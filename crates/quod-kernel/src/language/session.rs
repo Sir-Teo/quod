@@ -37,6 +37,14 @@ pub trait Outside: Send + Sync {
     fn reach(&self, w: &Wish) -> Result<Got, String> {
         Err(w.refused(""))
     }
+    /// A variable of the system, if there is one of this name.
+    fn variable(&self, _name: &str) -> Result<Option<String>, String> {
+        Err("The variables of the system are closed to a calculation here".into())
+    }
+    /// What the person in front of the program answers to this.
+    fn ask(&self, _prompt: &str) -> Result<String, String> {
+        Err("Nobody can be asked for a value in the middle of a calculation here. Give it a name before, as in n = 3".into())
+    }
 }
 
 /// xoshiro256**, by Blackman and Vigna, started with splitmix64 as they advise.
@@ -119,6 +127,9 @@ pub(crate) struct Session {
     /// What to go back to at the next `End` or `EndPackage`, and whether a package was begun.
     before: Vec<(String, Vec<String>, bool)>,
     packages: Vec<String>,
+    /// Where files are looked for, as seen from the folder where the program was started, and what `ResetDirectory` goes back to.
+    pub folder: String,
+    pub folders: Vec<String>,
     /// The names in contexts that were read so far, in full.
     names: HashSet<String>,
     forks: AtomicU64,
@@ -138,7 +149,7 @@ struct Nothing;
 impl Outside for Nothing {}
 impl Default for Session {
     fn default() -> Session {
-        Session { outside: Arc::new(Nothing), dice: Dice::new(0), sown: vec![], off: HashSet::new(), context: GLOBAL.into(), path: vec![], before: vec![], packages: vec![], names: HashSet::new(), forks: AtomicU64::new(0), once: HashMap::new(), asserts: false, tests: None, over: None, draft: false }
+        Session { outside: Arc::new(Nothing), dice: Dice::new(0), sown: vec![], off: HashSet::new(), context: GLOBAL.into(), path: vec![], before: vec![], packages: vec![], folder: String::new(), folders: vec![], names: HashSet::new(), forks: AtomicU64::new(0), once: HashMap::new(), asserts: false, tests: None, over: None, draft: false }
     }
 }
 impl Session {
@@ -147,7 +158,7 @@ impl Session {
         let mut s = self.dice.seed ^ (self.forks.fetch_add(1, Relaxed) + 1).rotate_left(32);
         let seed = split(&mut s) % Dice::MOST;
         let (context, path, packages, names) = (self.context.clone(), self.path.clone(), self.packages.clone(), self.names.clone());
-        Session { outside: self.outside.clone(), dice: Dice::new(seed), sown: vec![], off: self.off.clone(), context, path, before: self.before.clone(), packages, names, forks: AtomicU64::new(0), once: self.once.clone(), asserts: self.asserts, tests: None, over: None, draft: self.draft }
+        Session { outside: self.outside.clone(), dice: Dice::new(seed), sown: vec![], off: self.off.clone(), context, path, before: self.before.clone(), packages, folder: self.folder.clone(), folders: self.folders.clone(), names, forks: AtomicU64::new(0), once: self.once.clone(), asserts: self.asserts, tests: None, over: None, draft: self.draft }
     }
 }
 impl Kernel {
@@ -561,6 +572,8 @@ impl Cx<'_> {
             return self.refuse(Kind::Unsupported, w.refused("and a draft leaves nothing behind"));
         }
         self.spend(1000 + w.bytes().len() as u64 / 8)?;
+        let at = self.located(w.name())?;
+        let w = &w.at(&at);
         let got = match o.reach(w) {
             Ok(g) => g,
             Err(m) => return self.refuse(Kind::Unsupported, m),
@@ -713,8 +726,9 @@ fn back(cx: &mut Cx, package: bool) -> R {
 /// Longest file that is read.
 const FILE: usize = 1 << 24;
 fn read(cx: &mut Cx, name: &str) -> R {
-    let _ = cx.kernel()?;
-    let text = match cx.st_mut().session.outside.read(name) {
+    // A package is found by its context, wherever one stands
+    let at = if name.ends_with('`') { name.to_string() } else { cx.located(name)? };
+    let text = match cx.st_mut().session.outside.read(&at) {
         Ok(t) if t.len() <= FILE => t,
         Ok(_) => return cx.refuse(Kind::Budget, format!("{name} is too long")),
         Err(m) => return cx.refuse(Kind::Unsupported, m),

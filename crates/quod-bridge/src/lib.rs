@@ -45,8 +45,6 @@ const fn package(name: &'static str, functions: &'static [Function]) -> Package 
 pub const PACKAGES: &[Package] = &[
     package("special functions", special::FUNCTIONS),
     package("cube root", table::CUBE_ROOT),
-    package("whole numbers", table::WHOLE),
-    package("tests", table::TESTS),
     package("names", table::NAMES),
     package("algebra", table::SEARCHES),
     package("calculus", calculus::FUNCTIONS),

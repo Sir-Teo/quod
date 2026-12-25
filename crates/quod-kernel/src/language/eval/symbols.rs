@@ -177,7 +177,13 @@ impl Kernel {
         }
         let [s] = self.meant(a, true)?[..] else { return Ok(Out::Same) };
         self.told(s);
-        Ok(Out::Done(Expr::list(names(self.attrs(s)))))
+        // These have no row in the table that could say it
+        let own: &[&str] = match s.name() {
+            "Pi" | "E" | "Degree" | "GoldenRatio" | "EulerGamma" | "Catalan" => &["Constant", "Protected", "ReadProtected"],
+            "True" | "False" | "Null" | "List" => &["Locked", "Protected"],
+            _ => return Ok(Out::Done(Expr::list(names(self.attrs(s))))),
+        };
+        Ok(Out::Done(Expr::list(own.iter().map(|n| Expr::sym(n)).collect())))
     }
     /// `Protect` and `Unprotect` give the names of those they changed.
     pub(crate) fn protect(&mut self, a: &[Expr], on: bool) -> R<Out> {

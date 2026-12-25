@@ -59,16 +59,6 @@ fn done(cx: &mut Cx, v: Expr, a: &[Expr]) -> R {
     }
     Ok(Out::Eval(v))
 }
-/// Tests and whole numbers: the rule is the definition.
-pub fn define(cx: &mut Cx, name: &str, a: &[Expr]) -> R {
-    match ask(cx, name, a)? {
-        Some((v, said)) => {
-            said.iter().for_each(|s| cx.note(format!("{s}.")));
-            done(cx, v, a)
-        }
-        None => Ok(Out::Same),
-    }
-}
 /// Mathematical functions: what they become is an identity, so it is shown to the checker, and the result is as good as
 /// what the checker says.
 pub fn function(cx: &mut Cx, name: &str, a: &[Expr]) -> R {
@@ -141,9 +131,9 @@ pub fn step(s: &diff::Step) -> Step {
     t.inner = s.kids.iter().map(step).collect();
     t
 }
-/// What the checker says about a value that the kernel worked out by rules: the reason and the conditions of a proof,
+/// What the checker says about a value that the kernel worked out by rules: a proof, the reason and the conditions,
 /// nothing, or that the value is wrong. `args` are the arguments with their values.
-pub fn confirm(e: &Expr, args: &[Expr], v: &Expr) -> Result<Option<(String, Vec<Expr>)>, String> {
+pub fn confirm(e: &Expr, args: &[Expr], v: &Expr) -> Result<Option<(quod_check::Proof, String, Vec<Expr>)>, String> {
     let name = e.head_name().unwrap_or("");
     let mut out = Answer::new("");
     let (verdict, stopped) = quod_num::work::limited(60_000_000, || match (name, args) {
@@ -162,8 +152,11 @@ pub fn confirm(e: &Expr, args: &[Expr], v: &Expr) -> Result<Option<(String, Vec<
     }
     // A proof about real numbers is none for "There are no solutions".
     let less = out.words.as_deref() == Some("There are no real solutions");
-    if verdict.grade() != Grade::Proved || less {
+    // Of an integral between two ends the checker saw the antiderivative. That nothing breaks between them it did not.
+    let ends = matches!(name, "Integrate" | "NIntegrate") && args.get(1).is_some_and(|r| r.is_list());
+    if verdict.grade() != Grade::Proved || less || ends {
         return Ok(None);
     }
-    Ok(Some((verdict.reason.clone(), out.conditions.iter().chain(&verdict.conditions).cloned().collect())))
+    let (why, when) = (verdict.reason.clone(), out.conditions.iter().chain(&verdict.conditions).cloned().collect());
+    Ok(verdict.into_proof().map(|p| (p, why, when)))
 }

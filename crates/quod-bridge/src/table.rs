@@ -2,36 +2,12 @@
 use crate::calculus::unknown;
 use crate::claims;
 use crate::numeric::CBRT;
-use crate::old::{define, function, search};
+use crate::old::{function, search};
 use quod_expr::{sym, Expr};
-use quod_kernel::{attr::LISTABLE, Basis::Exact, Function};
+use quod_kernel::{attr::LISTABLE, Basis::Taught, Function};
 
-/// Name, numbers of arguments, usage, examples.
-macro_rules! rows {
-    ($id:ident $($n:literal $lo:literal $hi:tt $usage:literal $($q:literal => $a:literal),*;)*) => {
-        pub const $id: &[Function] = &[$(
-            Function::new($n, $usage).args($lo, rows!(@ $hi)).attrs(LISTABLE).run(Exact, |cx, a| define(cx, $n, a)).examples(&[$(($q, $a)),*])
-        ),*];
-    };
-    (@ any) => { usize::MAX };
-    (@ $n:literal) => { $n };
-}
-rows! { TESTS
-    "Divisible" 2 2 "Divisible[n, m]: is n a multiple of m?" "Divisible[12,4]" => "True";
-}
-rows! { WHOLE
-    "Prime" 1 2 "Prime[n] is the n-th prime number" "Prime[10]" => "29";
-    "PrimePi" 1 2 "how many prime numbers there are up to x" "PrimePi[100]" => "25";
-    "NextPrime" 1 2 "the next prime number" "NextPrime[13]" => "17";
-    "Divisors" 1 1 "the numbers that divide n" "Divisors[12]" => "{1,2,3,4,6,12}";
-    "DivisorSigma" 2 2 "DivisorSigma[k, n] is the sum of the k-th powers of the divisors" "DivisorSigma[1,6]" => "12";
-    "EulerPhi" 1 1 "how many numbers up to n share no factor with n" "EulerPhi[12]" => "4";
-    "MoebiusMu" 1 1 "0 if a square divides n, and otherwise 1 or -1 for an even or odd number of prime factors" "MoebiusMu[30]" => "-1";
-    "PowerMod" 3 3 "PowerMod[a, b, m] is the remainder of a^b on division by m" "PowerMod[2,10,7]" => "2";
-    "Fibonacci" 1 2 "the Fibonacci numbers 1, 1, 2, 3, 5, ..." "Fibonacci[10]" => "55";
-}
 pub const CUBE_ROOT: &[Function] = &[Function::new("Cbrt", "the real cube root").args(1, 1).numeric(&CBRT).derivative(&["1/(3 Cbrt[#]^2)&"]).domain("Element[#, Reals] &")
-    .run(Exact, |cx, a| function(cx, "Cbrt", a)).examples(&[("Cbrt[-8]", "-2")])];
+    .run(Taught, |cx, a| function(cx, "Cbrt", a)).examples(&[("Cbrt[-8]", "-2")])];
 macro_rules! names {
     ($($n:literal)*) => { &[$(Function::new($n, "a name that other functions understand")),*] };
 }
@@ -39,9 +15,9 @@ macro_rules! names {
 pub const NAMES: &[Function] = names!["Integer" "Real" "String" "Symbol" "All" "Automatic" "None" "Direction" "FromAbove" "FromBelow" "C" "O" "Out" "Slot" "SlotSequence" "Sequence"];
 /// Searches: name, arguments, attributes, the variables among the arguments, usage, what proves an answer, examples.
 macro_rules! searches {
-    ($($n:literal $lo:literal $hi:tt $attrs:expr, $vars:expr, $proof:expr, $usage:literal $($q:literal => $a:literal),*;)*) => {
+    ($($n:literal $lo:literal $hi:literal $attrs:expr, $vars:expr, $proof:expr, $usage:literal $($q:literal => $a:literal),*;)*) => {
         pub const SEARCHES: &[Function] = &[$(
-            Function::new($n, $usage).args($lo, rows!(@ $hi)).attrs($attrs).search(|cx, a| {
+            Function::new($n, $usage).args($lo, $hi).attrs($attrs).search(|cx, a| {
                 // A name that has a value has been replaced by it, and then the question is about something else.
                 let of: fn(&[Expr]) -> &[Expr] = $vars;
                 of(a).iter().try_for_each(|x| unknown(cx, x))?;

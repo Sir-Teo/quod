@@ -776,6 +776,44 @@ fn as_typed(cx: &mut Cx, a: &[Expr]) -> Result<Option<Expr>, Stop> {
     let numbers = |s: &Expr| s.is_list() && !s.is_empty() && s.args().iter().all(|r| r.args_if(sym::RULE).is_some_and(|r| r[1].variables().is_empty()));
     Ok(Some(v).filter(|v| v.is_list() && !v.is_empty() && v.args().iter().all(numbers) && v.args()[0].len() == unknowns(a).len()))
 }
+/// Tests of a number that no method for equations reads.
+pub fn tested(e: &Expr) -> bool {
+    e.any(&mut |t| matches!(t.head_name(), Some("EvenQ" | "OddQ" | "IntegerQ" | "PrimeQ")))
+}
+/// The parts of a statement without such tests, and those with one.
+fn tests(e: &Expr) -> Option<(Vec<Expr>, Vec<Expr>)> {
+    let v = e.args_if(sym::AND).or(e.args_if(sym::LIST)).map_or(vec![e.clone()], |v| v.to_vec());
+    let (t, rest): (Vec<Expr>, Vec<Expr>) = v.into_iter().partition(tested);
+    (!t.is_empty()).then_some((rest, t))
+}
+/// The solutions of `rest` that pass the tests, each tried by putting it in.
+fn sifted(cx: &mut Cx, name: &str, rest: Vec<Expr>, tests: Vec<Expr>, a: &[Expr]) -> F {
+    let no = |cx: &Cx| cx.refuse(Kind::Unsupported, "Such a test can only be tried on single numbers, and what else is said here does not leave a list of them");
+    if rest.is_empty() || a.len() < 2 {
+        return no(cx);
+    }
+    // A test of the unknown itself is passed by whole numbers only.
+    let whole = |x: &Expr| tests.iter().any(|t| matches!(t.head_name(), Some("EvenQ" | "OddQ" | "IntegerQ" | "PrimeQ")) && t.args() == std::slice::from_ref(x));
+    let domain = a.get(2).cloned().or_else(|| unknowns(a).iter().all(whole).then(|| Expr::symbol(sym::INTEGERS)));
+    let found = cx.value(&Expr::call("Solve", [vec![Expr::list(rest), a[1].clone()], domain.into_iter().collect()].concat()))?;
+    let Some(all) = found.args_if(sym::LIST) else { return no(cx) };
+    let mut out = vec![];
+    for s in all {
+        let at = s.args().iter().filter_map(|r| r.args_if(sym::RULE)).fold(Expr::of(sym::AND, tests.clone()), |c, r| c.subst_raw(&r[0], &r[1]));
+        if !at.variables().is_empty() || at.any(&mut |t| t.head_name() == Some("C")) {
+            return no(cx);
+        }
+        match cx.value(&at)? {
+            t if t.is(sym::TRUE) => out.push(s.clone()),
+            t if t.is(sym::FALSE) => {}
+            _ => return no(cx),
+        }
+    }
+    Ok(Found::Again(match name {
+        "Reduce" => Expr::of(sym::OR, out.iter().map(|s| Expr::of(sym::AND, s.args().iter().map(|r| Expr::of(sym::EQUAL, r.args().to_vec())).collect())).collect()),
+        _ => Expr::list(out),
+    }))
+}
 fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     let v = if a.len() > 1 { unknowns(a) } else { a[0].variables() };
     for x in &v {
@@ -784,6 +822,9 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     }
     if let Some(e) = asked(cx, name, a, v)? {
         return Ok(Found::Again(e));
+    }
+    if let Some((rest, tests)) = tests(&a[0]) {
+        return sifted(cx, name, rest, tests, a);
     }
     if name != "Reduce" && (a[0].is(sym::TRUE) || a[0].is(sym::FALSE)) {
         cx.note(if a[0].is(sym::TRUE) { EVERYWHERE } else { "There are no solutions" });

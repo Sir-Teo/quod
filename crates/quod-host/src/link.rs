@@ -22,7 +22,8 @@ fn basis(b: area::Basis) -> Basis {
         area::Basis::Sampled => Basis::Sampled,
         area::Basis::Sourced => Basis::Sourced,
         area::Basis::Certified => Basis::Certified,
-        area::Basis::Exact => Basis::Exact,
+        // The checker does not know the rules of an area.
+        area::Basis::Exact => Basis::Taught,
     }
 }
 /// What an entry may claim: what no person but its author has read is at most tried at some places.

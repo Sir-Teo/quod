@@ -9,7 +9,7 @@ use crate::pieces::choose;
 use crate::numeric::{INVERSE_ERF, INVERSE_ERFC};
 use quod_engine::numeric::real;
 use quod_expr::{flag, sym, Expr, Sym};
-use quod_kernel::{attr::*, Basis::Exact, Cx, Function, Kind, Out, Span, Stop};
+use quod_kernel::{attr::*, Basis::Taught, Cx, Function, Kind, Out, Span, Stop};
 use quod_num::Rat;
 
 struct Law {
@@ -841,29 +841,29 @@ laws! {
     "DiscreteUniformDistribution" 1 1 "DiscreteUniformDistribution[{a, b}] takes every whole number from a to b equally likely";
 }
 pub const FUNCTIONS: &[Function] = &[
-    f("PDF", "PDF[d, x] is the density of a distribution at x, or the probability of x for whole numbers", 1, 2).run(Exact, |cx, a| spread(cx, "PDF", a, density))
+    f("PDF", "PDF[d, x] is the density of a distribution at x, or the probability of x for whole numbers", 1, 2).run(Taught, |cx, a| spread(cx, "PDF", a, density))
         .examples(&[("PDF[BinomialDistribution[3,1/2],2]", "3/8"), ("PDF[NormalDistribution[],0]", "1/Sqrt[2 Pi]")]),
-    f("CDF", "CDF[d, x] is the probability of a value up to x", 1, 2).run(Exact, |cx, a| spread(cx, "CDF", a, |cx, d, x| side(cx, d, x, false)))
+    f("CDF", "CDF[d, x] is the probability of a value up to x", 1, 2).run(Taught, |cx, a| spread(cx, "CDF", a, |cx, d, x| side(cx, d, x, false)))
         .examples(&[("CDF[UniformDistribution[{0,4}],1]", "1/4"), ("CDF[NormalDistribution[],0]", "1/2")]),
-    f("SurvivalFunction", "SurvivalFunction[d, x] is the probability of a value above x", 1, 2).run(Exact, |cx, a| spread(cx, "SurvivalFunction", a, |cx, d, x| side(cx, d, x, true)))
+    f("SurvivalFunction", "SurvivalFunction[d, x] is the probability of a value above x", 1, 2).run(Taught, |cx, a| spread(cx, "SurvivalFunction", a, |cx, d, x| side(cx, d, x, true)))
         .examples(&[("SurvivalFunction[ExponentialDistribution[2],3]", "E^(-6)")]),
-    f("Mean", "Mean[d] is the average of a distribution", 1, 1).run(Exact, |cx, a| moment(cx, a, |l| l.mean, "average")).examples(&[("Mean[BinomialDistribution[10,1/5]]", "2")]),
-    f("Variance", "Variance[d] is the average square of the distance from the average", 1, 1).run(Exact, |cx, a| moment(cx, a, |l| l.variance, "variance")).examples(&[("Variance[UniformDistribution[{0,6}]]", "3")]),
-    f("StandardDeviation", "StandardDeviation[d] is the square root of the variance of a distribution", 1, 1).run(Exact, deviation).examples(&[("StandardDeviation[BinomialDistribution[100,1/2]]", "5")]),
-    f("Median", "Median[d] is the value that half of a distribution stays below", 1, 1).run(Exact, |cx, a| if Dist::read(cx, &a[0])?.is_none() { Ok(Out::Same) } else { Ok(Out::Eval(Expr::call("Quantile", vec![a[0].clone(), Expr::frac(1, 2)]))) })
+    f("Mean", "Mean[d] is the average of a distribution", 1, 1).run(Taught, |cx, a| moment(cx, a, |l| l.mean, "average")).examples(&[("Mean[BinomialDistribution[10,1/5]]", "2")]),
+    f("Variance", "Variance[d] is the average square of the distance from the average", 1, 1).run(Taught, |cx, a| moment(cx, a, |l| l.variance, "variance")).examples(&[("Variance[UniformDistribution[{0,6}]]", "3")]),
+    f("StandardDeviation", "StandardDeviation[d] is the square root of the variance of a distribution", 1, 1).run(Taught, deviation).examples(&[("StandardDeviation[BinomialDistribution[100,1/2]]", "5")]),
+    f("Median", "Median[d] is the value that half of a distribution stays below", 1, 1).run(Taught, |cx, a| if Dist::read(cx, &a[0])?.is_none() { Ok(Out::Same) } else { Ok(Out::Eval(Expr::call("Quantile", vec![a[0].clone(), Expr::frac(1, 2)]))) })
         .examples(&[("Median[ExponentialDistribution[1]]", "Log[2]")]),
-    f("Quantile", "Quantile[d, q] is the least value x of a distribution whose CDF is at least q", 2, 2).run(Exact, quantile)
+    f("Quantile", "Quantile[d, q] is the least value x of a distribution whose CDF is at least q", 2, 2).run(Taught, quantile)
         .examples(&[("Quantile[ExponentialDistribution[1],1/2]", "Log[2]"), ("Quantile[BinomialDistribution[10,1/2],1/2]", "5")]),
-    f("InverseCDF", "InverseCDF[d, q] is the same as Quantile[d, q]", 2, 2).run(Exact, |_, a| Ok(Out::Eval(Expr::call("Quantile", a.to_vec())))).examples(&[("InverseCDF[UniformDistribution[{0,8}],1/4]", "2")]),
+    f("InverseCDF", "InverseCDF[d, q] is the same as Quantile[d, q]", 2, 2).run(Taught, |_, a| Ok(Out::Eval(Expr::call("Quantile", a.to_vec())))).examples(&[("InverseCDF[UniformDistribution[{0,8}],1/4]", "2")]),
     f("Distributed", "Distributed[x, d] says that x is a random number with the distribution d", 2, 2),
-    f("Probability", "Probability[event, Distributed[x, d]] is how likely an event about x is", 2, 2).attrs(HOLD_ALL | CASES).binds(|a| a.get(1).and_then(|d| d.args().first().cloned()).into_iter().collect()).run(Exact, probability)
+    f("Probability", "Probability[event, Distributed[x, d]] is how likely an event about x is", 2, 2).attrs(HOLD_ALL | CASES).binds(|a| a.get(1).and_then(|d| d.args().first().cloned()).into_iter().collect()).run(Taught, probability)
         .examples(&[("Probability[x>=2,Distributed[x,BinomialDistribution[3,1/2]]]", "1/2"), ("Probability[Abs[x]<1,Distributed[x,UniformDistribution[{-2,2}]]]", "1/2")]),
-    f("Expectation", "Expectation[f, Distributed[x, d]] is the average of f over all x", 2, 2).attrs(HOLD_ALL | CASES).binds(|a| a.get(1).and_then(|d| d.args().first().cloned()).into_iter().collect()).run(Exact, expectation)
+    f("Expectation", "Expectation[f, Distributed[x, d]] is the average of f over all x", 2, 2).attrs(HOLD_ALL | CASES).binds(|a| a.get(1).and_then(|d| d.args().first().cloned()).into_iter().collect()).run(Taught, expectation)
         .examples(&[("Expectation[x^2,Distributed[x,NormalDistribution[1,2]]]", "5"), ("Expectation[x (x-1),Distributed[x,PoissonDistribution[3]]]", "9")]),
-    f("RandomVariate", "RandomVariate[d, n] is a list of n random numbers with the distribution d", 1, 2).run(Exact, variate)
+    f("RandomVariate", "RandomVariate[d, n] is a list of n random numbers with the distribution d", 1, 2).run(Taught, variate)
         .examples(&[("Length[RandomVariate[NormalDistribution[0,1],5]]", "5"), ("RandomVariate[DiscreteUniformDistribution[{3,3}]]", "3")]),
-    f("InverseErf", "InverseErf[x] is the number whose Erf is x", 1, 1).attrs(LISTABLE).numeric(&INVERSE_ERF).derivative(&["Sqrt[Pi]/2 Exp[InverseErf[#]^2]&"]).domain("-1 < # < 1 &").run(Exact, |cx, a| inverse(cx, &a[0], "InverseErf", [(-1, "-Infinity"), (0, "0"), (1, "Infinity")]))
+    f("InverseErf", "InverseErf[x] is the number whose Erf is x", 1, 1).attrs(LISTABLE).numeric(&INVERSE_ERF).derivative(&["Sqrt[Pi]/2 Exp[InverseErf[#]^2]&"]).domain("-1 < # < 1 &").run(Taught, |cx, a| inverse(cx, &a[0], "InverseErf", [(-1, "-Infinity"), (0, "0"), (1, "Infinity")]))
         .examples(&[("InverseErf[0]", "0"), ("Round[1000 InverseErf[1/2]]", "477")]),
-    f("InverseErfc", "InverseErfc[x] is the number whose Erfc is x", 1, 1).attrs(LISTABLE).numeric(&INVERSE_ERFC).derivative(&["-Sqrt[Pi]/2 Exp[InverseErfc[#]^2]&"]).domain("0 < # < 2 &").run(Exact, |cx, a| inverse(cx, &a[0], "InverseErfc", [(2, "-Infinity"), (1, "0"), (0, "Infinity")]))
+    f("InverseErfc", "InverseErfc[x] is the number whose Erfc is x", 1, 1).attrs(LISTABLE).numeric(&INVERSE_ERFC).derivative(&["-Sqrt[Pi]/2 Exp[InverseErfc[#]^2]&"]).domain("0 < # < 2 &").run(Taught, |cx, a| inverse(cx, &a[0], "InverseErfc", [(2, "-Infinity"), (1, "0"), (0, "Infinity")]))
         .examples(&[("InverseErfc[1]", "0"), ("Round[1000 InverseErfc[1/2]]", "477")]),
 ];

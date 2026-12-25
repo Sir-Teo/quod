@@ -34,6 +34,21 @@ pub struct Named {
     pub folder: bool,
     pub size: u64,
 }
+impl<'a> Wish<'a> {
+    /// The same wish about another place.
+    pub fn at(&self, n: &'a str) -> Wish<'a> {
+        match *self {
+            Wish::Read(_) => Wish::Read(n),
+            Wish::Write(_, b) => Wish::Write(n, b),
+            Wish::Replace(_, b) => Wish::Replace(n, b),
+            Wish::Append(_, b) => Wish::Append(n, b),
+            Wish::List(_) => Wish::List(n),
+            Wish::Remove(_) => Wish::Remove(n),
+            Wish::Folder(_) => Wish::Folder(n),
+            Wish::Fetch(_) => Wish::Fetch(n),
+        }
+    }
+}
 impl Wish<'_> {
     /// No more bytes than this come in at once.
     pub const MOST: u64 = 1 << 28;

@@ -12,7 +12,7 @@
 | Result | Exact check |
 |---|---|
 | Antiderivative | differentiate with the checker's own rules, prove equal to the integrand |
-| Definite integral | the above, plus interval arithmetic showing continuity on the whole range |
+| Definite integral | the above, plus interval arithmetic showing continuity on the whole range; the checker does not see the second half, so this is certified and not proved |
 | Rewriting (factor, simplify, ...) | prove input and output equal |
 | Solutions | substitute each one, and follow the equations to every place where a solution can be, to prove none is missing (`norm/whole.rs`) |
 | Finite sum | induction on the upper limit |
@@ -21,7 +21,7 @@
 | Decimal digits | interval arithmetic that encloses the true value |
 | Integer factors | multiply back; deterministic primality test below 3.3 × 10²⁴ |
 
-**"Proved" can't be awarded by accident.** `quod-check` returns a `Proof` value that no other crate can create, and `verdict.rs` accepts nothing else for that grade. The one exception is a value that is exact by definition, such as a legal conversion factor. A proof that something equals itself earns no badge, and the conditions a proof needs are always shown.
+**"Proved" can't be awarded by accident.** `quod-check` returns a `Proof` value that no other crate can create, and `verdict.rs` accepts nothing else for that grade. The one exception is a value that is exact by definition, such as a legal conversion factor. A proof that something equals itself earns no badge, and the conditions a proof needs are always shown. The kernel accepts a claim only about the question as it was typed (`Record::settle`): once `Zeta[2]` has become `Pi^2/6` by a formula, `Pi^2/6 == Pi^2/6` says nothing about `Zeta[2]`, and the answer stays exact. The grade on the screen is read from that record and from nowhere else.
 
 When the exact check doesn't succeed, a numerical one is tried, and success earns "checked". Limits, series and infinite sums only have numerical checks today. A grade covers the whole claim: where each solution is proved but not that there are no others, it is "checked" at most, and the sentence beside it says which part is certain.
 

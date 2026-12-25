@@ -172,6 +172,17 @@ impl Record {
     pub fn complete(&self) -> bool {
         !self.prov.whole().is_partial()
     }
+    /// The checker was asked about the whole question afterwards, as it was typed, and accepted this claim. How the value was
+    /// found no longer matters then, what it needs and where its figures come from does.
+    pub fn settle(&mut self, p: Proof, why: impl Into<String>) {
+        let Ok(v) = &self.value else { return };
+        if p.is_trivial() || v.flags() & flag::INEXACT != 0 {
+            return;
+        }
+        self.prov = self.prov.vouched().and(&Prov::proof(Arc::new(p), v.clone()));
+        self.proved = true;
+        self.because = self.reading.head_sym().map(|h| (h, self.grade(), why.into()));
+    }
     pub fn grade(&self) -> Grade {
         let Ok(v) = &self.value else { return Grade::NoClaim };
         if self.open || self.draft {
@@ -186,7 +197,7 @@ impl Record {
             Basis::Certified => Grade::Certified,
             _ if v.flags() & flag::INEXACT != 0 => Grade::Checked,
             Basis::Exact if self.proved => Grade::Proved,
-            Basis::Exact => Grade::Exact,
+            Basis::Exact | Basis::Taught => Grade::Exact,
         }
     }
     pub fn show(&self) -> String {
@@ -276,6 +287,7 @@ impl Kernel {
     pub fn answer(&mut self, e: &Expr, lim: work::Limits) -> Record {
         let _ = (self.take_notes(), std::mem::take(&mut self.cx.printed), self.cx.because.take(), self.cx.lost.take());
         self.cx.session.dice.next_input();
+        self.tell("$Line", Expr::from(self.history.len() as i64 + 1));
         let ran = work::within(lim, || {
             let e = self.in_context(e);
             self.eval(&e)
@@ -286,6 +298,7 @@ impl Kernel {
             (Ok(v), None) => {
                 let r = (Ok(v.expr().clone()), v.prov().clone());
                 self.history.push(v);
+                self.inputs.push(e.clone());
                 r
             }
             (Err(r), _) => (Err(r), Prov::NONE),

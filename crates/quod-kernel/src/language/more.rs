@@ -10,7 +10,7 @@ type R = Result<Out, Stop>;
 
 macro_rules! prelude {
     ($os:literal) => {
-        concat!("$Context=\"Global`\";$ContextPath=$Packages={\"System`\",\"Global`\"};$RecursionLimit=Infinity;$IterationLimit=Infinity;$HistoryLength=Infinity;$MaxExtraPrecision=50.;$MessageList={};$InputFileName=\"\";$ScriptCommandLine={};$KernelID=0;$KernelCount=0;$ProcessorCount=1;$Notebooks=False;$CharacterEncoding=\"UTF-8\";$VersionNumber=13.;$ReleaseNumber=0;$Version=\"Quod ", env!("CARGO_PKG_VERSION"), "\";$OperatingSystem=\"", $os, "\"")
+        concat!("$Context=\"Global`\";$ContextPath=$Packages={\"System`\",\"Global`\"};$RecursionLimit=Infinity;$IterationLimit=Infinity;$HistoryLength=Infinity;$Line=1;$MaxExtraPrecision=50.;$MessageList={};$InputFileName=\"\";$ScriptCommandLine={};$KernelID=0;$KernelCount=0;$ProcessorCount=1;$Notebooks=False;$CharacterEncoding=\"UTF-8\";$VersionNumber=13.;$ReleaseNumber=0;$Version=\"Quod ", env!("CARGO_PKG_VERSION"), "\";$OperatingSystem=\"", $os, "\"")
     };
 }
 pub(super) const PRELUDE: &str = if cfg!(windows) { prelude!("Windows") } else if cfg!(target_os = "macos") { prelude!("MacOSX") } else { prelude!("Unix") };
@@ -78,6 +78,7 @@ words! {
     "TimeConstraint" "TimeConstraint -> t: stop after t seconds";
     "MemoryConstraint" "MemoryConstraint -> b: stop at b bytes";
     "Assumptions" "Assumptions -> c: take c for granted";
+    "Method" "Method -> \"name\" names a way to work something out; Quod mostly chooses its own and says so";
 }
 /// Names with a value that a program may change.
 const fn open(name: &'static str, usage: &'static str) -> Function {

@@ -494,6 +494,12 @@ pub(super) fn binomial(cx: &mut Cx, a: &[Expr]) -> R {
     }
     Ok(Out::Done(times(cx, &v)?))
 }
+/// For long numbers the test is not a proof, but no exception is known. A proof is looked for where it is cheap.
+pub(super) fn sure(cx: &mut Cx, p: &Int) {
+    if !quod_num::prime::is_provable_range(p) && (p.bits() > 256 || quod_num::prime::certify(p) != Some(true)) {
+        cx.rests_on(crate::Basis::Sampled);
+    }
+}
 pub(super) fn is_prime(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(n) = a[0].as_int() else { return Ok(Out::Done(Expr::bool(false))) };
     // As in Wolfram, -7 is a prime number too.
@@ -501,22 +507,22 @@ pub(super) fn is_prime(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(1)?;
     match p {
         Some(b) => {
-            // For long numbers the test is not a proof, but no exception is known. A proof is looked for where it is cheap.
-            if b && !quod_num::prime::is_provable_range(&n.abs()) && (n.bits() > 256 || quod_num::prime::certify(&n.abs()) != Some(true)) {
-                cx.rests_on(crate::Basis::Sampled);
+            if b {
+                sure(cx, &n.abs());
             }
             Ok(Out::Done(Expr::bool(b)))
         }
         None => cx.refuse(Kind::Budget, "Whether this number is prime could not be found out"),
     }
 }
-/// Is it a number of this kind, as it stands? Names are none.
+/// Is it a number of this kind, as it stands? Names are none, and whole numbers were looked at before by `is_prime`.
 pub(super) fn is_number(cx: &Cx, a: &[Expr], h: &str) -> bool {
     let x = &a[0];
     match h {
         "EvenQ" => x.as_int().is_some_and(|n| n.is_even()),
         "OddQ" => x.as_int().is_some_and(|n| !n.is_even()),
         "IntegerQ" => x.as_int().is_some(),
+        "PrimeQ" => false,
         "NumberQ" => C::of(x).is_some(),
         _ => C::of(x).is_some() || x.flags() & flag::INFINITE == 0 && digits::is_constant(cx, x),
     }

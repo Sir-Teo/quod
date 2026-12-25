@@ -1,0 +1,101 @@
+# What is so (T) or not (F), the highest mark that is earned, and the statement. No answer is allowed, a wrong one or a higher mark is not.
+T	proved	2 + 2 == 4
+F	proved	2 + 2 == 5
+T	proved	Sqrt[8] == 2 Sqrt[2]
+F	proved	Sqrt[2] + Sqrt[3] == Sqrt[5]
+T	proved	Pi > 3
+F	proved	Pi > 22/7
+T	proved	E^Pi > Pi^E
+F	proved	E^Pi < Pi^E
+T	exact	Zeta[2] == Pi^2/6
+F	exact	Zeta[2] == Pi^2/8
+T	exact	BernoulliB[4] == -1/30
+F	exact	BernoulliB[4] == 1/30
+T	exact	Variance[PoissonDistribution[3]] == 3
+F	exact	Variance[PoissonDistribution[3]] == 9
+T	exact	Hypergeometric2F1[1, 1, 2, 1/2] == 2 Log[2]
+F	exact	Hypergeometric2F1[1, 1, 2, 1/2] == Log[2]
+T	exact	Total[Range[100]] == 5050
+F	exact	Total[Range[100]] == 5000
+T	exact	Zeta[2] > 3/2
+F	exact	Zeta[2] > 2
+T	proved	PrimeQ[97]
+F	proved	PrimeQ[91]
+T	proved	EvenQ[10^20]
+F	proved	OddQ[10^20]
+T	exact	IntegerQ[Sqrt[16]]
+F	exact	IntegerQ[Sqrt[17]]
+T	exact	Element[Sqrt[2], Reals]
+F	exact	Element[1/2, Integers]
+T	exact	Element[7, Primes]
+F	exact	Element[9, Primes]
+T	exact	MemberQ[{1, 2, 3}, 2]
+F	exact	MemberQ[{1, 2, 3}, 4]
+T	exact	PolynomialQ[x^2 + 1, x]
+F	exact	PolynomialQ[Sin[x], x]
+T	exact	Divisible[12, 4]
+F	exact	Divisible[12, 5]
+T	exact	CoprimeQ[8, 15]
+F	exact	CoprimeQ[8, 12]
+T	exact	SubsetQ[{1, 2, 3}, {1, 3}]
+F	exact	SubsetQ[{1, 2, 3}, {1, 4}]
+T	certified	Resolve[ForAll[x, x^2 >= 0]]
+F	certified	Resolve[ForAll[x, x^2 > 0]]
+T	certified	Resolve[Exists[x, x^3 == 2]]
+F	certified	Resolve[Exists[x, x^2 == -1]]
+T	certified	Resolve[ForAll[n, Exists[p, PrimeQ[p] && p > n]]]
+F	certified	Resolve[Exists[p, ForAll[n, PrimeQ[n] && n < p]]]
+T	certified	Resolve[Exists[p, PrimeQ[p]]]
+F	certified	Resolve[ForAll[n, PrimeQ[n]]]
+T	certified	Resolve[Exists[p, PrimeQ[p] && EvenQ[p]]]
+F	certified	Resolve[ForAll[p, Not[PrimeQ[p]]]]
+T	certified	Resolve[Exists[n, IntegerQ[n] && n > 5]]
+F	certified	Resolve[ForAll[n, IntegerQ[n]]]
+T	certified	Resolve[ForAll[n, Implies[Element[n, Integers], EvenQ[n (n + 1)]]]]
+F	certified	Resolve[ForAll[n, EvenQ[n (n + 1)]]]
+T	certified	Resolve[ForAll[n, Implies[PrimeQ[n] && n > 2, OddQ[n]]]]
+F	certified	Resolve[ForAll[n, Implies[PrimeQ[n], OddQ[n]]]]
+T	certified	Resolve[ForAll[x, NumericQ[x]]]
+F	certified	Resolve[ForAll[x, x === 1]]
+T	certified	Resolve[Exists[x, x === 1]]
+F	certified	Resolve[Exists[x, StringQ[x]]]
+T	certified	Resolve[Exists[{x, y}, x^2 + y^2 == 25 && x > y]]
+F	certified	Resolve[ForAll[{x, y}, x^2 + y^2 > 2 x y]]
+T	certified	Resolve[ForAll[{x, y}, x^2 + y^2 >= 2 x y]]
+F	certified	Resolve[ForAll[x, Implies[x > 0, x > 1]]]
+T	certified	Resolve[ForAll[x, Implies[x > 1, x > 0]]]
+F	certified	Resolve[ForAll[x, Exists[y, y^2 == x]]]
+T	certified	Resolve[ForAll[x, Exists[y, y^3 == x]]]
+F	certified	Resolve[Exists[y, ForAll[x, x + y == 0]]]
+T	certified	Resolve[ForAll[x, Abs[x] >= x]]
+F	certified	Resolve[ForAll[x, Abs[x] == x]]
+T	exact	Refine[OddQ[2 n + 1], Element[n, Integers]]
+F	exact	Refine[EvenQ[2 n + 1], Element[n, Integers]]
+T	exact	Assuming[Element[n, Integers], EvenQ[2 n]]
+F	exact	Assuming[Element[n, Integers], OddQ[2 n]]
+T	exact	Assuming[Element[n, Integers], IntegerQ[3 n]]
+F	exact	Assuming[Element[n, Integers], IntegerQ[n + 1/2]]
+T	exact	Assuming[Element[p, Primes], PrimeQ[p]]
+F	exact	Assuming[Element[n, Integers], EvenQ[4 n + 3]]
+T	exact	Refine[x^2 >= 0, Element[x, Reals]]
+F	exact	Refine[x > 0, x < 0]
+T	exact	Refine[Abs[x] == x, x > 0]
+F	exact	Refine[x^2 < 0, Element[x, Reals]]
+T	proved	Simplify[Sin[x]^2 + Cos[x]^2 == 1]
+F	exact	Simplify[Sin[1]^2 + Cos[1]^2 == 2]
+T	proved	Simplify[(x + 1)^2 == x^2 + 2 x + 1]
+F	exact	Simplify[1/3 + 1/6 == 1/3]
+T	certified	Reduce[x^2 + 1 > 0, x]
+F	certified	Reduce[x^2 + 1 < 0, x, Reals]
+T	exact	Sum[1/k^2, {k, 1, Infinity}] == Pi^2/6
+F	exact	Sum[1/k^2, {k, 1, Infinity}] == 2
+T	certified	Integrate[x^2, {x, 0, 1}] == 1/3
+F	certified	Integrate[x^2, {x, 0, 1}] == 1/2
+T	certified	Limit[Sin[x]/x, x -> 0] == 1
+F	certified	Limit[Sin[x]/x, x -> 0] == 0
+T	exact	Det[{{1, 2}, {3, 4}}] == -2
+F	exact	Det[{{1, 2}, {3, 4}}] == 2
+T	checked	NIntegrate[x^2, {x, 0, 1}] > 0.3
+F	checked	NIntegrate[x^2, {x, 0, 1}] > 0.4
+T	exact	AllTrue[{2, 3, 5, 7}, PrimeQ]
+F	exact	AllTrue[{2, 3, 5, 9}, PrimeQ]

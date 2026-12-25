@@ -266,6 +266,10 @@ impl State {
         }
         fine.then_some(v)
     }
+    /// Is an unknown of an equation or a statement in `e`? Nothing is known of it but that it is a number.
+    pub fn runs(&self, e: &Expr) -> bool {
+        self.facts.all().iter().any(|c| matches!(c.pred.args_if(sym::ELEMENT), Some([x, d]) if d.is(sym::COMPLEXES) && e.contains(x)))
+    }
     fn rely(&mut self, used: &[Cond]) {
         used.iter().for_each(|c| self.used.join(&Prov::cond(c.pred.clone(), c.why)));
     }
@@ -366,6 +370,12 @@ impl<'k> Cx<'k> {
     /// Does this function leave some of its arguments as they are typed?
     pub(crate) fn holds(&self, h: &Expr) -> bool {
         matches!((&self.0, h.as_sym()), (Host::Of(k), Some(s)) if k.attrs(s) & crate::attr::HOLD_ALL != 0)
+    }
+    pub(crate) fn attrs_of(&self, s: Sym) -> u32 {
+        match &self.0 {
+            Host::Of(k) => k.attrs(s),
+            Host::Bare(_) => 0,
+        }
     }
     /// Which arguments of this call `N` leaves as they are.
     pub(crate) fn n_holds(&self, e: &Expr) -> impl Fn(usize) -> bool {
@@ -570,6 +580,11 @@ impl<'k> Cx<'k> {
     /// Is something assumed about `x`? The variable of a range is another one, which only looks the same.
     pub fn assumes(&self, x: &Expr) -> bool {
         self.st().facts.all().iter().any(|c| c.pred.contains(x))
+    }
+    /// Does something in `e` stand for all numbers of a kind, as the unknown of an equation or the `n` of
+    /// `Assuming[Element[n, Integers], ...]` does? What a test says about the name itself is then no answer.
+    pub(crate) fn varies(&self, e: &Expr) -> bool {
+        !e.is_number() && self.st().facts.all().iter().any(|c| c.pred.args_if(sym::ELEMENT).is_some_and(|v| e.contains(&v[0])))
     }
     /// The assumptions in force.
     pub(crate) fn facts(&self) -> &Assumptions {

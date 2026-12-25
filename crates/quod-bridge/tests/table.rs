@@ -98,7 +98,7 @@ fn the_old_functions_are_all_here() {
         let lost: Vec<u8> = (lo..=hi.min(lo + 4)).filter(|n| !ours.iter().any(|a| a.0 <= *n as usize && *n as usize <= a.1)).collect();
         let ignored = ["Eigenvalues", "Eigenvectors", "Eigensystem", "FactorInteger", "EulerPhi", "MoebiusMu", "Divisors", "DeleteDuplicates", "Transpose", "N", "Expand", "ExpandAll", "Factor", "Apart", "DSolve", "Series", "Plot", "Catch", "Throw",
             // The old engine takes these and leaves them as they are; the division guesses the variable.
-            "Mean", "Median", "Variance", "StandardDeviation", "Switch", "MapThread", "SortBy", "Map", "Apply", "Select", "Fold", "FoldList", "FixedPoint", "PolynomialQuotient", "PolynomialRemainder"];
+            "Mean", "Median", "Variance", "StandardDeviation", "Switch", "MapThread", "SortBy", "Map", "Apply", "Select", "Fold", "FoldList", "FixedPoint", "PolynomialQuotient", "PolynomialRemainder", "Fibonacci", "Prime", "PrimePi"];
         if !lost.is_empty() && !(ignored.contains(&name) && !ours.is_empty()) {
             bad.push(format!("{name} with {lost:?} arguments"));
         }

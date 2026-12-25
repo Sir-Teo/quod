@@ -259,6 +259,11 @@ const COUNTS: &[&str] = &[
     "PartitionsQ[10^5]",
     "n=1;While[True,n=2n;{CatalanNumber[n],LucasL[n]}]",
     "LucasL[10^12]",
+    "n=1;While[True,n=2n+1;{Fibonacci[Mod[n,10^5]],Divisible[n,3],PowerMod[3,n,n+2],Divisors[Mod[n,10^6]],DivisorSigma[2,Mod[n,10^6]+1],EulerPhi[Mod[n,10^6]],MoebiusMu[Mod[n,10^6]]}]",
+    "While[True,PrimePi[10^7]+Prime[10^5]]",
+    "NextPrime[10^3000]",
+    "Divisors[(10^40+1)(10^50+7)(10^60+7)]",
+    "x=Interval[{1,2}];While[True,x=IntervalUnion[IntervalIntersection[x+Interval[{0,1}],Interval[{1,9}]],Interval[{2,3}]];IntervalMemberQ[x,2];IntervalArithmetic[Plus,{x,1}]]",
     "Subfactorial[10^6]",
     "BernoulliB[10^5]",
     "BernoulliB[2000,x]",
@@ -342,6 +347,11 @@ const SESSION: &[&str] = &[
     "Apply[Multinomial,Range[10^5]]",
     "While[True,Multinomial[100,200,300]]",
     "Quit[];Exit[]",
+    "While[True,In[1]]",
+    "f[n_]:=f[n+1];Trace[f[1]]",
+    "While[True,Length[Trace[Table[i^2,{i,100}]+1]];TreeForm[a+b^2]]",
+    // Folders and variables are refused here, which takes no time
+    "If[False,SetDirectory[\"none\"];ResetDirectory[];Environment[\"HOME\"]];While[True,Directory[]]",
     "While[True,Check[NotebookDirectory[],1]]",
 ];
 #[test]

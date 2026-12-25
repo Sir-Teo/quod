@@ -7,8 +7,10 @@ mod complex;
 mod counting;
 mod elementary;
 mod integers;
+mod interval;
 pub(crate) mod poly;
 mod precision;
+mod primes;
 mod simplify;
 mod transform;
 
@@ -23,10 +25,10 @@ use simplify::integrate;
 
 type R = Result<Out, Stop>;
 
-pub const PACKAGE: Package = Package { name: "arithmetic", version: env!("CARGO_PKG_VERSION"), functions: &ALL, prelude: "$MachinePrecision=15.954589770191003;$MachineEpsilon=2.220446049250313*^-16;" };
+pub const PACKAGE: Package = Package { name: "arithmetic", version: env!("CARGO_PKG_VERSION"), functions: &ALL, prelude: interval::PRELUDE };
 
 /// The tables of this folder in one.
-const ALL: [Function; FUNCTIONS.len() + classical::FUNCTIONS.len() + counting::FUNCTIONS.len() + precision::FUNCTIONS.len()] = crate::registry::joined(&[FUNCTIONS, classical::FUNCTIONS, counting::FUNCTIONS, precision::FUNCTIONS]);
+const ALL: [Function; FUNCTIONS.len() + classical::FUNCTIONS.len() + counting::FUNCTIONS.len() + precision::FUNCTIONS.len() + interval::FUNCTIONS.len() + primes::FUNCTIONS.len()] = crate::registry::joined(&[FUNCTIONS, classical::FUNCTIONS, counting::FUNCTIONS, precision::FUNCTIONS, interval::FUNCTIONS, primes::FUNCTIONS]);
 
 const FUNCTIONS: &[Function] = &[
     f("Plus", "a + b").attrs(LISTABLE | NUMERIC | FLAT | ORDERLESS | CANONICAL | ONE_IDENTITY).run(Exact, |cx, a| arith::plus(cx, a).map(Out::Done)).examples(&[("x+1+x", "1+2*x")]),
@@ -104,7 +106,7 @@ const FUNCTIONS: &[Function] = &[
     f("UnitStep", "0 for negative numbers and 1 from 0 on").args(1, usize::MAX).numeric(&complex::UNIT_STEP).run(Exact, complex::unit_step).examples(&[("UnitStep[{-1,0,Pi}]", "{0,1,1}"), ("UnitStep[1,-1]", "0")]),
     f("NumberQ", "is it a number written out?").args(1, 1).run(Exact, |cx, a| is(cx, a, "NumberQ")),
     f("NumericQ", "is it a number, as Sin[1] is?").args(1, 1).run(Exact, |cx, a| is(cx, a, "NumericQ")).examples(&[("NumericQ[Sin[1]]", "True")]),
-    f("PrimeQ", "is it a prime number?").attrs(LISTABLE).args(1, 1).run(Exact, integers::is_prime).examples(&[("PrimeQ[97]", "True")]),
+    f("PrimeQ", "is it a prime number?").attrs(LISTABLE).args(1, 1).run(Exact, is_prime).examples(&[("PrimeQ[97]", "True")]),
     f("Mod", "Mod[m, n] is the remainder of m divided by n, with the sign of n").args(2, 3).numeric(&integers::MOD).domain("#2 != 0 &").run(Exact, integers::modulo).examples(&[("Mod[-1,3]", "2")]),
     f("Quotient", "the whole part of m/n").attrs(LISTABLE | NUMERIC).args(2, 3).domain("#2 != 0 &").run(Exact, integers::quotient).examples(&[("Quotient[-7,2]", "-4")]),
     f("Floor", "the greatest whole number up to x").args(1, 2).numeric(&integers::FLOOR).run(Exact, |cx, a| integers::rounded(cx, sym::FLOOR, a)).examples(&[("Floor[-5/2]", "-3")]),
@@ -173,8 +175,28 @@ fn list(e: &Expr) -> &[Expr] {
 fn map(cx: &mut Cx, a: &[Expr], f: &dyn Fn(&mut Cx, &Expr) -> Result<Expr, Stop>) -> R {
     Ok(Out::Done(poly::each(cx, &a[0], f)?))
 }
-fn is(cx: &Cx, a: &[Expr], h: &str) -> R {
-    Ok(Out::Done(Expr::bool(integers::is_number(cx, a, h))))
+/// A name is no number, so these say False of it. Not where it stands for every number, or where something is said about it.
+fn is(cx: &mut Cx, a: &[Expr], h: &str) -> R {
+    if integers::is_number(cx, a, h) || !cx.varies(&a[0]) {
+        if matches!(h, "EvenQ" | "OddQ" | "PrimeQ") && a[0].as_sym().is_some_and(|s| !cx.is_built_in(s)) {
+            cx.note(format!("{h} is False for a name without a value, because that is no number"));
+        }
+        return Ok(Out::Done(Expr::bool(integers::is_number(cx, a, h))));
+    }
+    let of = |d: &str| Expr::fn2(sym::ELEMENT, a[0].clone(), Expr::sym(d));
+    let whole = matches!(h, "EvenQ" | "OddQ" | "IntegerQ" | "PrimeQ").then(|| cx.decide(&of("Integers"))).flatten();
+    let is = match h {
+        _ if whole == Some(false) => whole,
+        "IntegerQ" => whole,
+        "EvenQ" => cx.even(&a[0]),
+        "OddQ" => cx.even(&a[0]).map(|e| !e),
+        "PrimeQ" => cx.decide(&of("Primes")),
+        _ => None,
+    };
+    Ok(is.map_or(Out::Same, |b| Out::Done(Expr::bool(b))))
+}
+fn is_prime(cx: &mut Cx, a: &[Expr]) -> R {
+    if a[0].as_int().is_some() { integers::is_prime(cx, a) } else { is(cx, a, "PrimeQ") }
 }
 /// Whoever asks for 10 digits gets 10 that are right.
 fn numbers(cx: &mut Cx, a: &[Expr]) -> R {

@@ -5,8 +5,25 @@ use quod_check::Proof;
 use quod_expr::Data;
 use quod_num::RealBall;
 
+/// Tests that look at how something is written, and not at the number it is.
+const WRITTEN: &[&str] = &["SameQ", "UnsameQ", "TrueQ", "AtomQ", "MatchQ"];
+/// Functions that find their way themselves: a `Method` for them says how, and not what.
+const OWN_WAY: &[&str] = &[
+    "Solve", "NSolve", "Reduce", "FindRoot", "FindInstance", "Integrate", "NIntegrate", "Sum", "NSum", "NProduct", "Limit", "DSolve", "NDSolve", "NDSolveValue", "FindMinimum", "FindMaximum", "FindMinValue",
+    "FindMaxValue", "FindArgMin", "FindArgMax", "NMinimize", "NMaximize", "NMinValue", "NMaxValue", "NArgMin", "NArgMax", "Minimize", "Maximize", "LinearSolve", "Det", "Inverse", "Eigenvalues", "Eigenvectors",
+    "Eigensystem", "MatrixRank", "RowReduce", "NullSpace", "FindFit", "NonlinearModelFit", "PrimeQ", "FactorInteger", "Resultant", "GroebnerBasis",
+];
 impl Kernel {
     pub(super) fn builtin(&mut self, e: Expr, h: Sym, base: usize) -> R<Act> {
+        if self.vals.len() > base + 1 && self.vals.last().is_some_and(|v| v.head_sym() == Some(sym::RULE)) && OWN_WAY.contains(&h.name()) {
+            let way = |v: &Expr| v.args_if(sym::RULE).is_some_and(|r| r[0].is_sym("Method"));
+            while let Some(k) = (base + 1..self.vals.len()).find(|k| way(&self.vals[*k])) {
+                self.vprov.remove(k);
+                if !self.vals.remove(k).args()[1].is_sym("Automatic") {
+                    self.cx.note(format!("{h} chooses the way itself here, so Method was not used"));
+                }
+            }
+        }
         let Some(f) = self.reg.get(h) else { return Ok(self.rebuild(Expr::symbol(h), Some(&e), base)) };
         let (imp, (lo, hi), numeric, n) = (f.imp, f.arity, f.numeric, self.vals.len() - base);
         let (has_domain, binds, cases) = (!f.domain.is_empty(), f.binds, f.attrs & attr::CASES == attr::CASES || f.attrs & attr::NUMERIC != 0);
@@ -158,6 +175,8 @@ impl Kernel {
     fn ask_one(&mut self, h: Sym, imp: Imp, binds: Option<fn(&[Expr]) -> Vec<Expr>>, looks: bool, base: usize, proof: &mut Option<Arc<Proof>>) -> R<Out> {
         match imp {
             Imp::Core | Imp::Inert => Ok(Out::Same),
+            // How the unknown of a statement is written says nothing about the numbers it stands for.
+            Imp::Run(..) if !self.cx.facts.all().is_empty() && WRITTEN.contains(&h.name()) && self.vals[base..].iter().any(|v| self.cx.runs(v)) => Ok(Out::Same),
             // Whatever it said about the `If`, it might be another thing about the branch.
             Imp::Run(..) | Imp::Body(_) if looks && self.vals[base..].iter().any(|v| v.head_sym().is_some_and(crate::cx::is_branch)) => Ok(Out::Same),
             Imp::Run(by, f) => {

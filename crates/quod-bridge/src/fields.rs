@@ -5,7 +5,7 @@ use crate::decimals::{elements, R};
 use crate::sums::F;
 use quod_expr::{flag, sym, Expr};
 use quod_num::Rat;
-use quod_kernel::{attr::*, Basis::{self, Exact}, Cx, Found, Function, Kind, Out, Stop};
+use quod_kernel::{attr::*, Basis::{self, Taught}, Cx, Found, Function, Kind, Out, Stop};
 
 fn minus(e: Expr) -> Expr {
     times(vec![Expr::from(-1), e])
@@ -365,7 +365,7 @@ fn signs(cx: &mut Cx, m: &Expr, name: &str) -> Result<Option<[bool; 3]>, Stop> {
 }
 macro_rules! definite {
     ($name:literal, $usage:literal, $test:expr, $q:literal => $a:literal) => {
-        f($name, $usage, 1, 1).run(Exact, |cx, a| {
+        f($name, $usage, 1, 1).run(Taught, |cx, a| {
             let test: fn([bool; 3]) -> bool = $test;
             Ok(signs(cx, &a[0], $name)?.map_or(Out::Same, |s| Out::Done(Expr::bool(test(s)))))
         }).examples(&[($q, $a)])
@@ -375,29 +375,29 @@ const fn f(name: &'static str, usage: &'static str, lo: usize, hi: usize) -> Fun
     Function::new(name, usage).args(lo, hi)
 }
 pub const FUNCTIONS: &[Function] = &[
-    f("Grad", "Grad[f, {x, y, z}] is the list of the derivatives; Grad[f, {r, t}, \"Polar\"], and also \"Cylindrical\" and \"Spherical\", along the directions of these coordinates", 2, 3).run(Exact, grad)
+    f("Grad", "Grad[f, {x, y, z}] is the list of the derivatives; Grad[f, {r, t}, \"Polar\"], and also \"Cylindrical\" and \"Spherical\", along the directions of these coordinates", 2, 3).run(Taught, grad)
         .examples(&[("Grad[x^2 y,{x,y}]", "{2 x y,x^2}"), ("Grad[r^2 t,{r,t},\"Polar\"]", "{2 r t,r}")]),
-    f("Div", "Div[{u, v, w}, {x, y, z}] is the divergence of a field; the coordinates can be named as in Grad", 2, 3).run(Exact, div)
+    f("Div", "Div[{u, v, w}, {x, y, z}] is the divergence of a field; the coordinates can be named as in Grad", 2, 3).run(Taught, div)
         .examples(&[("Div[{x y,y^2},{x,y}]", "3 y"), ("Div[{r,0,0},{r,s,t},\"Spherical\"]", "3")]),
-    f("Curl", "Curl[{u, v, w}, {x, y, z}] is the curl of a field, and a single number for two variables; the coordinates can be named as in Grad", 2, 3).run(Exact, curl)
+    f("Curl", "Curl[{u, v, w}, {x, y, z}] is the curl of a field, and a single number for two variables; the coordinates can be named as in Grad", 2, 3).run(Taught, curl)
         .examples(&[("Curl[{-y,x,0},{x,y,z}]", "{0,0,2}"), ("Curl[{-y,x},{x,y}]", "2")]),
-    f("Laplacian", "Laplacian[f, {x, y, z}] is the sum of the second derivatives; the coordinates can be named as in Grad", 2, 3).run(Exact, laplacian)
+    f("Laplacian", "Laplacian[f, {x, y, z}] is the sum of the second derivatives; the coordinates can be named as in Grad", 2, 3).run(Taught, laplacian)
         .examples(&[("Laplacian[x^2+y^2,{x,y}]", "4"), ("Laplacian[r^2,{r,s,t},\"Spherical\"]", "6")]),
     f("SeriesCoefficient", "SeriesCoefficient[f, {x, a, n}] is the coefficient of (x - a)^n in the series of f about a", 2, 2).attrs(HOLD_FIRST).binds(crate::sums::second).search(coefficient, claims::never)
         .examples(&[("SeriesCoefficient[Exp[x],{x,0,3}]", "1/6"), ("SeriesCoefficient[1/Sin[x],{x,0,-1}]", "1")]),
-    f("KroneckerDelta", "KroneckerDelta[i, j] is 1 if all arguments are equal and otherwise 0; KroneckerDelta[n] compares with 0", 0, usize::MAX).run(Exact, |cx, a| if a.is_empty() { Ok(Out::Done(Expr::from(1))) } else { delta(cx, a) })
+    f("KroneckerDelta", "KroneckerDelta[i, j] is 1 if all arguments are equal and otherwise 0; KroneckerDelta[n] compares with 0", 0, usize::MAX).run(Taught, |cx, a| if a.is_empty() { Ok(Out::Done(Expr::from(1))) } else { delta(cx, a) })
         .examples(&[("KroneckerDelta[2,2]", "1"), ("KroneckerDelta[2,3]", "0")]),
-    f("HeavisideTheta", "HeavisideTheta[x] is 1 for x > 0 and 0 for x < 0, with no value at 0", 1, usize::MAX).derivative(&["DiracDelta[#]&"]).run(Exact, step)
+    f("HeavisideTheta", "HeavisideTheta[x] is 1 for x > 0 and 0 for x < 0, with no value at 0", 1, usize::MAX).derivative(&["DiracDelta[#]&"]).run(Taught, step)
         .examples(&[("HeavisideTheta[2]", "1"), ("HeavisideTheta[-2]", "0")]),
-    f("DiracDelta", "DiracDelta[x] is 0 everywhere but at 0, where it has a mass of 1: it means something under an integral", 1, usize::MAX).run(Exact, dirac)
+    f("DiracDelta", "DiracDelta[x] is 0 everywhere but at 0, where it has a mass of 1: it means something under an integral", 1, usize::MAX).run(Taught, dirac)
         .examples(&[("DiracDelta[2]", "0"), ("Integrate[Cos[x] DiracDelta[x],{x,-1,1}]", "1")]),
-    f("ReIm", "ReIm[z] is {Re[z], Im[z]}", 1, 1).attrs(LISTABLE).run(Exact, |_, a| Ok(Out::Eval(Expr::list(vec![Expr::call("Re", vec![a[0].clone()]), Expr::call("Im", vec![a[0].clone()])])))).examples(&[("ReIm[3-2 I]", "{3,-2}")]),
-    f("AbsArg", "AbsArg[z] is {Abs[z], Arg[z]}", 1, 1).attrs(LISTABLE).run(Exact, |_, a| Ok(Out::Eval(Expr::list(vec![Expr::fn1(sym::ABS, a[0].clone()), Expr::call("Arg", vec![a[0].clone()])])))).examples(&[("AbsArg[2 I]", "{2,Pi/2}")]),
-    f("Minors", "Minors[m, k] is the matrix of the determinants of all parts of m with k rows and columns; Minors[m] of those that are one smaller than m", 1, 2).run(Exact, minors)
+    f("ReIm", "ReIm[z] is {Re[z], Im[z]}", 1, 1).attrs(LISTABLE).run(Taught, |_, a| Ok(Out::Eval(Expr::list(vec![Expr::call("Re", vec![a[0].clone()]), Expr::call("Im", vec![a[0].clone()])])))).examples(&[("ReIm[3-2 I]", "{3,-2}")]),
+    f("AbsArg", "AbsArg[z] is {Abs[z], Arg[z]}", 1, 1).attrs(LISTABLE).run(Taught, |_, a| Ok(Out::Eval(Expr::list(vec![Expr::fn1(sym::ABS, a[0].clone()), Expr::call("Arg", vec![a[0].clone()])])))).examples(&[("AbsArg[2 I]", "{2,Pi/2}")]),
+    f("Minors", "Minors[m, k] is the matrix of the determinants of all parts of m with k rows and columns; Minors[m] of those that are one smaller than m", 1, 2).run(Taught, minors)
         .examples(&[("Minors[{{1,2,3},{4,5,6}},2]", "{{-3,-6,-3}}")]),
-    f("Factor", "Factor[p, Extension -> Sqrt[2]] allows this root in the coefficients of the factors; several are given as a list", 2, 2).run(Exact, crate::extension::factor)
+    f("Factor", "Factor[p, Extension -> Sqrt[2]] allows this root in the coefficients of the factors; several are given as a list", 2, 2).run(Taught, crate::extension::factor)
         .examples(&[("Factor[x^2-2,Extension->Sqrt[2]]", "(x-Sqrt[2]) (x+Sqrt[2])"), ("Factor[x^2+1,GaussianIntegers->True]", "(x-I) (x+I)")]),
-    f("ArrayFlatten", "ArrayFlatten[{{a, b}, {c, d}}] is one matrix from blocks; a number stands for a block that is full of it", 1, 1).run(Exact, flatten)
+    f("ArrayFlatten", "ArrayFlatten[{{a, b}, {c, d}}] is one matrix from blocks; a number stands for a block that is full of it", 1, 1).run(Taught, flatten)
         .examples(&[("ArrayFlatten[{{{{1,2}},0},{0,{{3},{4}}}}]", "{{1,2,0},{0,0,3},{0,0,4}}")]),
     definite!("PositiveDefiniteMatrixQ", "is x . m . x greater than 0 for every x but 0?", |s| s == [true, false, false], "PositiveDefiniteMatrixQ[{{2,1},{1,2}}]" => "True"),
     definite!("PositiveSemidefiniteMatrixQ", "is x . m . x never less than 0?", |s| !s[2], "PositiveSemidefiniteMatrixQ[{{1,1},{1,1}}]" => "True"),

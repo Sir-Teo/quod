@@ -4,12 +4,14 @@ pub(crate) mod eval;
 pub(crate) mod lower;
 pub(crate) mod fit;
 mod checks;
+mod desk;
 mod more;
 mod order;
 pub(crate) mod pat;
 mod random;
 mod search;
 pub(crate) mod session;
+mod trace;
 pub(crate) mod view;
 
 use crate::prov::Basis::*;
@@ -24,8 +26,8 @@ const NAMES: u32 = HOLD_ALL;
 pub const PACKAGE: Package = Package { name: "language", version: env!("CARGO_PKG_VERSION"), functions: &ALL, prelude: more::PRELUDE };
 
 /// The tables of this folder in one.
-const ALL: [Function; FUNCTIONS.len() + session::FUNCTIONS.len() + random::FUNCTIONS.len() + more::FUNCTIONS.len() + checks::FUNCTIONS.len()] =
-    crate::registry::joined(&[FUNCTIONS, session::FUNCTIONS, random::FUNCTIONS, &more::FUNCTIONS, checks::FUNCTIONS]);
+const ALL: [Function; FUNCTIONS.len() + session::FUNCTIONS.len() + random::FUNCTIONS.len() + more::FUNCTIONS.len() + checks::FUNCTIONS.len() + desk::FUNCTIONS.len() + trace::FUNCTIONS.len()] =
+    crate::registry::joined(&[FUNCTIONS, session::FUNCTIONS, random::FUNCTIONS, &more::FUNCTIONS, checks::FUNCTIONS, desk::FUNCTIONS, trace::FUNCTIONS]);
 
 const FUNCTIONS: &[Function] = &[
     f("Clear", "Clear[f] forgets the definitions of f, and Clear[\"tmp*\"] those of all names that begin with tmp").attrs(HOLD_ALL | ACTS).run(Exact, |cx, a| cx.kernel()?.clear(a, false)),

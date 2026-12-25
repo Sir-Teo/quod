@@ -267,6 +267,8 @@ pub struct Kernel {
     /// A variable of a `Module` was put where it may outlive it.
     escaped: bool,
     pub(crate) history: Vec<Val>,
+    /// The questions of these results, as they were entered.
+    pub(crate) inputs: Vec<Expr>,
     /// Most frames that may wait at once.
     pub depth: usize,
 }
@@ -280,7 +282,7 @@ impl Kernel {
         let (defs, serials) = reg.start.get().map_or_else(|| (Defs::new(), Serials::default()), |s| (s.0.fork(), s.1.copy()));
         Kernel {
             reg: reg.clone(), defs, cx: State::new(Some(reg)), prov: Prov::NONE, path: Prov::NONE, open: Prov::NONE, vals: vec![], vprov: vec![], env: vec![], eprov: vec![],
-            at: 0, frames: vec![], lambdas: HashMap::default(), sets: (0, HashMap::new()), ver: 0, serials, loading: false, inner: 0, bound: vec![], escaped: false, history: vec![], depth: 1_000_000,
+            at: 0, frames: vec![], lambdas: HashMap::default(), sets: (0, HashMap::new()), ver: 0, serials, loading: false, inner: 0, bound: vec![], escaped: false, history: vec![], inputs: vec![], depth: 1_000_000,
         }
     }
     /// A kernel with the same functions and nothing defined.
@@ -1516,6 +1518,10 @@ impl Kernel {
     /// Does this name mean anything here, from the table or from a definition?
     pub fn knows(&self, s: Sym) -> bool {
         self.reg.get(s).is_some() || self.defs.get(s).is_some()
+    }
+    /// Is it a function or name of the table?
+    pub(crate) fn is_built(&self, s: Sym) -> bool {
+        self.reg.get(s).is_some()
     }
     /// Was it given a value, as in `x = 3`?
     pub fn valued(&self, s: Sym) -> bool {

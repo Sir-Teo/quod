@@ -60,6 +60,9 @@ pub enum Basis {
     /// Certain by a method that is not the independent checker: rigorous bounds, or a certificate that the package's
     /// own checker went through.
     Certified,
+    /// Exact, by the rules of a function that the independent checker cannot work out again, such as `Zeta[2]`. A proof about
+    /// something made of such a value is no proof of what was asked, because the claim no longer mentions the function.
+    Taught,
     /// Follows from definitions and exact arithmetic, or carries a proof.
     Exact,
 }

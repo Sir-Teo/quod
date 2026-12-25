@@ -310,7 +310,7 @@ pub fn expression(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
         }
     }
     let late = last();
-    let rec = k.answer(e, limits());
+    let mut rec = k.answer(e, limits());
     let mut r = Reply { late: late.clone(), ..Reply::new(title(h), e, rec.grade()) };
     (r.notes, r.printed, r.reason) = (rec.notes().to_vec(), rec.printed().to_vec(), reason(&rec));
     let v = match rec.value() {
@@ -327,20 +327,22 @@ pub fn expression(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
     r.conditions = rec.conditions().iter().map(|c| c.pred.clone()).collect();
     // The answer is there. What is said about it has to come soon as well, or the answer is shown as it is.
     let bare = Reply { late: late.clone(), result: Some(v.clone()), value: Some(v.clone()), conditions: r.conditions.clone(), notes: r.notes.clone(), printed: r.printed.clone(), reason: r.reason.clone(), ..Reply::new(&r.title, e, r.grade) };
-    let ran = within(Limits { late, ..Default::default() }, || dressed(k, h, e, v, &rec, r));
-    let mut r = if ran.why.is_none() { ran.value? } else { bare };
+    let ran = within(Limits { late, ..Default::default() }, || dressed(k, h, e, v, &mut rec, r));
+    let mut r = if ran.why.is_none() { ran.value? } else { Reply { grade: rec.grade(), reason: reason(&rec), ..bare } };
     r.result = r.result.map(|v| k.brief(&v));
     r.record = Some(rec);
     Ok(r)
 }
 /// The value `v` of `e` as people want to see it.
-fn dressed(k: &mut Kernel, h: &str, e: &Expr, v: Expr, rec: &Record, mut r: Reply) -> Result<Reply, String> {
+fn dressed(k: &mut Kernel, h: &str, e: &Expr, v: Expr, rec: &mut Record, mut r: Reply) -> Result<Reply, String> {
     if matches!(r.grade, Grade::Exact | Grade::Certified) && !h.is_empty() && v.leaves() < 2000 && !crate::beside::defines(e) {
         let args = crate::beside::arguments(k, e);
         let own = args.iter().zip(e.args()).any(|(a, b)| canon(b) != *a);
         let asked = if own { e.with_args(args.clone()) } else { e.clone() };
-        if let Some((why, when)) = crate::old::confirm(&asked, &args, &v)? {
-            (r.grade, r.reason) = (Grade::Proved, why);
+        // What the session worked out before the checker saw it is not proved by a claim about the rest.
+        if let Some((p, why, when)) = crate::old::confirm(&asked, &args, &v)?.filter(|_| !own) {
+            rec.settle(p, why);
+            (r.grade, r.reason) = (rec.grade(), reason(rec));
             r.conditions.extend(when.into_iter().filter(|c| !r.conditions.contains(c)).collect::<Vec<_>>());
         }
     }
@@ -479,6 +481,12 @@ fn equation(k: &mut Kernel, h: &str, e: &Expr) -> Result<Reply, String> {
         r.conditions = conditions(&[a, b]);
         r.conditions.extend(p.conditions().iter().filter(|c| !r.conditions.contains(c)).cloned().collect::<Vec<_>>());
         r.reason = if p.is_trivial() { "Both sides are the same expression" } else { "The checker proved that both sides are equal" }.into();
+        // The two sides are different to look at, so the equation stays as it is; that their difference is 0 can be kept.
+        let mut rec = k.answer(&Expr::call("Simplify", vec![e.clone()]), limits());
+        if rec.value().is_ok_and(|v| v.is(sym::TRUE)) {
+            rec.settle(p, r.reason.clone());
+            r.record = Some(rec);
+        }
         return Ok(r);
     }
     if h == "Equal" && a.is_sym("y") && !b.contains(a) && b.variables().len() == 1 {

@@ -16,7 +16,11 @@ use std::time::Instant;
 struct Terminal {
     start: Instant,
     rights: Rights,
+    /// Is somebody there who can be asked, and are the lines typed not the questions themselves?
+    asks: bool,
 }
+/// What a script may know of the system. Others may hold passwords, so they stay closed.
+const VARIABLES: &[&str] = &["HOME", "USER", "USERNAME", "USERPROFILE", "PATH", "PWD", "SHELL", "LANG", "LC_ALL", "TERM", "TMPDIR", "TEMP", "HOSTNAME", "COMPUTERNAME", "EDITOR", "OS"];
 impl Outside for Terminal {
     fn seconds(&self) -> Option<f64> {
         Some(self.start.elapsed().as_secs_f64())
@@ -39,6 +43,17 @@ impl Outside for Terminal {
     }
     fn now(&self) -> Option<i64> {
         quod_ask::utc_now()
+    }
+    fn variable(&self, name: &str) -> Result<Option<String>, String> {
+        if VARIABLES.contains(&name) { Ok(std::env::var(name).ok()) } else { Err(format!("A calculation may read these variables of the system only, because others may hold passwords: {}", VARIABLES.join(", "))) }
+    }
+    fn ask(&self, prompt: &str) -> Result<String, String> {
+        let mut l = String::new();
+        if !self.asks || !std::io::stdin().is_terminal() {
+            return Err("There is nobody at the terminal who could be asked. Give the value a name before, as in n = 3".into());
+        }
+        eprint!("{prompt}");
+        match std::io::stdin().read_line(&mut l) { Ok(n) if n > 0 => Ok(l.trim_end_matches(['\n', '\r']).into()), _ => Err("Nothing was typed".into()) }
     }
     fn seed(&self) -> Option<u64> {
         // The standard library asks the system for random numbers for every new hasher.
@@ -203,7 +218,7 @@ pub fn run(st: &Style, args: &[String], how: How) -> i32 {
             return 2;
         }
     };
-    k.lend_outside(Arc::new(Terminal { start: started, rights }));
+    k.lend_outside(Arc::new(Terminal { start: started, rights, asks: !file || !args.is_empty() }));
     if file {
         let src = match args.first().map(std::fs::read_to_string) {
             Some(Ok(s)) => s,

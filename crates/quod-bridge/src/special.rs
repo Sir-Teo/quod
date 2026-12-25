@@ -93,7 +93,7 @@ macro_rules! special {
         }
         pub const ALL: &[&Special] = &[$(&with::$n),*];
         pub const FUNCTIONS: &[Function] = &[$(
-            Function::new(stringify!($n), $usage).args($lo, $hi).numeric(&with::$n).derivative(&$d).domain($domain).run(Basis::Exact, |cx, a| rule(cx, stringify!($n), a)).examples(&[($q, $a)])
+            Function::new(stringify!($n), $usage).args($lo, $hi).numeric(&with::$n).derivative(&$d).domain($domain).run(Basis::Taught, |cx, a| rule(cx, stringify!($n), a)).examples(&[($q, $a)])
         ),*];
     };
 }

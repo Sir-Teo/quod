@@ -1,5 +1,5 @@
 //! Exact statements about real and whole numbers: `quod-reals`, whose answers carry a certificate that it checks itself.
-use crate::calculus::unknown;
+use crate::calculus::{tested, unknown};
 use crate::claims;
 use crate::sums::{sentence, F};
 use quod_expr::{sym, Expr};
@@ -136,8 +136,41 @@ fn resolve(cx: &mut Cx, a: &[Expr]) -> F {
         return cx.refuse(Kind::Unsupported, "Resolve works over the real numbers here");
     }
     let e = opened(cx, &a[0])?;
+    if tested(&e) {
+        return by_example(cx, &e);
+    }
     let r = within(cx, || quod_reals::reduce::resolve(&statement(&e)))?;
     give(cx, r)
+}
+const NO_TESTS: &str = "No method decides this for tests such as PrimeQ and EvenQ, and trying small numbers did not settle it";
+/// The first of the numbers 0, 1, -1, 2, ... and, if `x` need not be whole, 1/2 for which `p` is `want`.
+fn tried(cx: &mut Cx, p: &Expr, x: &Expr, want: bool, whole: bool) -> Result<Option<Expr>, Stop> {
+    if x.as_sym().is_none() || p.variables().iter().any(|v| v != x) {
+        return Ok(None);
+    }
+    let whole_ones = (0..400i64).map(|k| Expr::from(if k % 2 == 1 { k / 2 + 1 } else { -k / 2 }));
+    for n in whole_ones.chain((!whole).then(|| Expr::frac(1, 2))) {
+        if cx.value(&p.subst_raw(x, &n))?.is(if want { sym::TRUE } else { sym::FALSE }) {
+            return Ok(Some(n));
+        }
+    }
+    Ok(None)
+}
+/// One number settles that something is so for some, or not for all.
+fn by_example(cx: &mut Cx, e: &Expr) -> F {
+    let some = e.head_name() == Some("Exists");
+    if let (true, [x, p @ ..]) = (some || e.head_name() == Some("ForAll"), e.args()) {
+        let p = match p {
+            [p] => p.clone(),
+            [c, p] => Expr::call(if some { "And" } else { "Implies" }, vec![c.clone(), p.clone()]),
+            _ => return Ok(Found::Nothing),
+        };
+        if let Some(n) = tried(cx, &p, x, some, false)? {
+            cx.note(format!("It is {} for {x} = {n}.", if some { "true" } else { "false" }));
+            return Ok(Found::Weak(Expr::bool(some), Basis::Certified));
+        }
+    }
+    cx.refuse(Kind::Unsupported, NO_TESTS)
 }
 fn instance(cx: &mut Cx, a: &[Expr]) -> F {
     let v = variables(cx, &a[1])?;
@@ -148,6 +181,16 @@ fn instance(cx: &mut Cx, a: &[Expr]) -> F {
         needs.push(statement(&e));
         all(needs)
     };
+    domain(cx, a.get(2))?;
+    if tested(&e) {
+        return match &v[..] {
+            [x] => match tried(cx, &e, x, true, a.len() > 2)? {
+                Some(n) => Ok(Found::Weak(Expr::list(vec![Expr::list(vec![Expr::fn2(sym::RULE, x.clone(), n)])]), Basis::Certified)),
+                None => cx.refuse(Kind::Unsupported, NO_TESTS),
+            },
+            _ => cx.refuse(Kind::Unsupported, NO_TESTS),
+        };
+    }
     let r = match domain(cx, a.get(2))? {
         Domain::Reals => within(cx, || quod_reals::reduce::find_instance(&e, &v))?,
         Domain::Integers => {
@@ -173,6 +216,9 @@ enum Want {
 fn optimum(cx: &mut Cx, a: &[Expr], up: bool, want: Want) -> F {
     let v = variables(cx, &a[1])?;
     let (e, needs) = about(cx, &a[0], &v)?;
+    if tested(&e) {
+        return cx.refuse(Kind::Unsupported, "No method looks for the least or greatest value under tests such as PrimeQ. Element[x, Integers] says that x is a whole number");
+    }
     let (f, cons) = match e.args_if(sym::LIST) {
         Some([f, c @ ..]) => (f.clone(), c.to_vec()),
         Some([]) => return cx.refuse(Kind::Input, "There is nothing to optimize"),
