@@ -91,6 +91,8 @@ transpose of [[1,2,3],[4,5,6]]	value	{{1, 4}, {2, 5}, {3, 6}}
 eigenvalues of [[2,1],[1,2]]	has	3
 rank of [[1,2],[2,4]]	value	1
 trace of [[1,2],[3,4]]	value	5
+|(3,4)|	value	5
+|(1,2,2)-(1,0,0)|	has	2*Sqrt[2]
 # --- sets and logic
 {1,2,3} union {3,4}	has	{1, 2, 3, 4}
 {1,2,3} intersect {2,3,5}	has	{2, 3}
@@ -99,5 +101,3 @@ is {1,2} a subset of {1,2,3}	has	Yes
 how many subsets does {1,2,3,4} have	value	16
 is p or not p a tautology	has	Yes
 truth table of p and q	has	
-|(3,4)|	value	5
-|(1,2,2)-(1,0,0)|	value	2 Sqrt[2] || 2*Sqrt[2]
