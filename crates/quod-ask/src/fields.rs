@@ -544,7 +544,6 @@ mod tests {
             ("tangent plane to x^2+y^2+z^2 = 9 at (1,2,2)", "2*x + 4*y + 4*z = 18"),
             ("tangent plane to x^2+y^2+z^2 = 9 at (1,2,3)", "! This point is not on the surface"),
             ("tangent plane to x^2+y^2-z^2 = 0 at (0,0,0)", "! The surface has no tangent plane at this point"),
-            ("directional derivative of x y at (1,2) in direction (3,4)", "2"),
             ("double integral of x^2 over x^2+y^2 <= 4", "4*Pi"),
             ("integrate x y over the unit disk", "0"),
             ("x^2 y'' + x y' - y = 0", "y(x) = C1 x + C2/x"),

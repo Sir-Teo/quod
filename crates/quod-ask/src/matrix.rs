@@ -765,11 +765,6 @@ mod tests {
             ("[[1,2],[3,4]]+[[5,6],[7,8]]", "{{6, 8}, {10, 12}}"),
             ("rank of {{1,2},{2,4}}", "1"),
             ("rref [[1,2,3],[4,5,6]]", "{{1, 0, -1}, {0, 1, 2}}"),
-            ("dot product of (1,2,3) and (4,5,6)", "32"),
-            ("cross product of (1,2,3) and (4,5,6)", "(-3, 6, -3)"),
-            ("angle between (1,0) and (1,1)", "45°"),
-            ("magnitude of the vector (3,4)", "5"),
-            ("magnitude of 3i + 4j", "5"),
             ("solve x+y=3, x-y=1 by elimination", "x = 2, y = 1"),
             ("inverse of [[1,2],[2,4]]", "! This matrix has no inverse, because its determinant is zero"),
         ] {

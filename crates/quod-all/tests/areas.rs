@@ -11,9 +11,10 @@ const SAMPLES: &[&Area] = &[&samples::coefficients::AREA, &samples::desk::AREA, 
 fn signed(a: &Area) -> String {
     a.entries.iter().map(|e| format!("{}\t{}\tthis test\t2026\n", a.name, e.signature())).collect()
 }
-/// The areas of the program and the samples. The sample about triangles has names that figures has as well.
+/// The areas of the program and the samples. The samples about triangles and lenses have names and wordings
+/// that figures and waves have as well.
 fn with_samples() -> Vec<&'static Area> {
-    quod_all::AREAS.iter().filter(|a| a.name != "figures").chain(SAMPLES).copied().collect()
+    quod_all::AREAS.iter().filter(|a| !matches!(a.name, "figures" | "waves")).chain(SAMPLES).copied().collect()
 }
 fn read(all: Vec<&'static Area>) -> System {
     System::new(&all, quod_all::SETTLED, &all.iter().filter(|a| a.name != "molecules").map(|a| signed(a)).chain([signed(&quod_area::BASICS)]).collect::<String>(), Arc::new(Nowhere)).unwrap()

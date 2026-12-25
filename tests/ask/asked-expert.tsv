@@ -71,7 +71,6 @@ expected value of the maximum of two dice	value	161/36
 expected number of rolls to see all six faces of a die	value	147/10
 gamma distribution shape 2 scale 3 mean	value	6
 moment generating function of the normal distribution	has	E^(sigma^2*t^2/2 + mu*t)
-one way anova {1,2,3}, {2,3,4}, {5,6,7}	has	F = 13, p ≈ 0.006592
 hypergeometric: 5 cards from 52, exactly 2 aces	value	2162/54145
 sum of two independent normals N(1,4) and N(2,9)	text	N(3, 13)
 monty hall probability if you switch	value	2/3

@@ -1,5 +1,8 @@
-# Isotopes, dating, sound and light: only the areas answer these.
+# Isotopes, dating, sound, light, tests and games: only the areas answer these.
 # Written by scripts/ask/corpus.py. Change it there.
+tell me a joke	has	square roots
+what is the meaning of life	has	42
+one way anova {1,2,3}, {2,3,4}, {5,6,7}	has	p = 0.00659
 half life of carbon-14	has	5700
 half life of iodine-131	has	8.02
 half life of carbon-12	has	stable

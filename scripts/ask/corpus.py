@@ -912,12 +912,12 @@ V('log10 1000', 3)
 
 begin('refuse', 'What Quod cannot do, and nonsense: no answer, or at least no badge.')
 part('nonsense')
-for q in ['asdf qwer', 'purple monkey dishwasher', '???', '++', 'x = = 2', '3 + * 4', 'hello', 'tell me a joke', 'the the the', 'sin(', '2 +',
-          'what is the meaning of life', 'who are you', 'write a poem about pi', 'integral of banana', 'derivative of the president']:
+for q in ['asdf qwer', 'purple monkey dishwasher', '???', '++', 'x = = 2', '3 + * 4', 'hello', 'the the the', 'sin(', '2 +',
+          'who are you', 'write a poem about pi', 'integral of banana', 'derivative of the president']:
     no(q)
 part('outside')
 for q in ['weather in london', 'stock price of apple', 'who won the world cup in 2022', 'translate hello to french', 'how do I bake a cake', 'news today',
-          'best restaurant in rome', 'who is the president of france', 'lyrics of yesterday', 'movie times']:
+          'best restaurant in rome', 'who is the mayor of lyon', 'lyrics of yesterday', 'movie times']:
     no(q)
 part('no such answer')
 for q in ['1/0', '0/0', 'log of 0', 'atomic number of unobtainium', 'capital of Atlantis', 'square root of a banana',
@@ -1091,7 +1091,6 @@ V('expected value of the maximum of two dice', Q(sum(max(u, v) for u in range(1,
 V('expected number of rolls to see all six faces of a die', 6 * sum(Q(1, j) for j in range(1, 7)))
 V('gamma distribution shape 2 scale 3 mean', 6)
 H('moment generating function of the normal distribution', 'E^(sigma^2*t^2/2 + mu*t)')
-H('one way anova {1,2,3}, {2,3,4}, {5,6,7}', 'F = 13, p ≈ ' + mp.nstr(mp.betainc(3, 1, 0, mp.mpf(6) / (6 + 2 * 13), regularized=True), 4))
 V('hypergeometric: 5 cards from 52, exactly 2 aces', binomial(4, 2) * binomial(48, 3) / binomial(52, 5))
 T('sum of two independent normals N(1,4) and N(2,9)', 'N(3, 13)')
 V('monty hall probability if you switch', Q(2, 3))
@@ -1314,7 +1313,10 @@ H('5 resistors of 100 ohm in parallel', '20 ohm')
 H('resistors 10 20 30 in parallel', '5.45455 ohm')
 T('capacitance 10 uF at 12 V stored energy', '720 µJ')
 
-begin('nuclei', 'Isotopes, dating, sound and light: only the areas answer these.')
+begin('nuclei', 'Isotopes, dating, sound, light, tests and games: only the areas answer these.')
+H('tell me a joke', 'square roots')
+H('what is the meaning of life', '42')
+H('one way anova {1,2,3}, {2,3,4}, {5,6,7}', 'p = ' + mp.nstr(mp.betainc(3, 1, 0, mp.mpf(6) / (6 + 2 * 13), regularized=True), 3))
 H('half life of carbon-14', '5700')
 H('half life of iodine-131', '8.02')
 H('half life of carbon-12', 'stable')

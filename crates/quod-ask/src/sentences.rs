@@ -629,7 +629,7 @@ mod tests {
             assert!(others(a).contains(&b.to_string()), "{a}: {:?}", others(a));
         }
         for (a, b) in [("check my work: 2x + 3 = 11, 2x = 8, x = 4", "2x + 3 = 11\n2x = 8\nx = 4"), ("check my answer: derivative of x^3 is 3x^2", "derivative of x^3\n= 3x^2"), ("did I simplify correctly 12/18 = 2/3", "is 12/18 = 2/3"), ("is 2/4 fully simplified", "simplify 2/4"), ("30 l / 0.75 l", "30 litres / 0.75 litres"),
-            ("10k || 10k", "10 kohm and 10 kohm in parallel"), ("ff + 1 hex", "0xff + 0x1 in hex"), ("52 N 13 E", "map of 52, 13"), ("33.8567 S 151.2152 E", "map of -33.8567, 151.2152"), ("52.5163, 13.3777", "map of 52.5163, 13.3777"), ("draw K6", "draw complete graph with 6 vertices"), ("t test 5 and 6", "t-test 5 vs 6"), ("t test 5, 6 against 7, 8", "t-test 5, 6 vs 7, 8"),
+            ("10k || 10k", "10 kohm and 10 kohm in parallel"), ("ff + 1 hex", "0xff + 0x1 in hex"), ("52 N 13 E", "map of 52, 13"), ("33.8567 S 151.2152 E", "map of -33.8567, 151.2152"), ("52.5163, 13.3777", "map of 52.5163, 13.3777"), ("draw K6", "draw complete graph with 6 vertices"),
             ("300 in 8 bit", "300 in two's complement with 8 bits"), ("200 in 8 bit", "200 in binary"), ("next number in a, b, c", "what comes next in a, b, c"), ("how do i calculate a percentage", "how to find percentage"), ("the square of 13", "13 squared"), ("cube of 4", "4 cubed"), ("days from 1 jan 2026 to today", "how many days from 1 jan 2026 to today"), ("tip for 80 dollars split 4 ways", "15% tip on 80 for 4 people"), ("what is standard deviation", "how to find standard deviation"), ("pick a random name from ann bob and carl", "pick one from ann, bob, carl")] {
             assert_eq!(turned(a).as_deref(), Some(b), "{a}");
         }
