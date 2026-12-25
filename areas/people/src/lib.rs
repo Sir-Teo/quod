@@ -7,7 +7,7 @@
 //! Bureau 2020 and US Social Security Administration for names
 //! Traps: Two calendars, and days that nobody knows; there was no year 0; two people of one name; lists of offices grow old; a
 //! frequent name in one country is a rare one in another
-//! Later: Meanings of names, names of other countries, films, books and sport
+//! Later: Meanings of names, names of other countries, films and books
 //!
 //! Of living people only holders of public office and winners of prizes are here, with office, prize and the birthday that an
 //! age needs. Nothing else about them belongs into this table.
