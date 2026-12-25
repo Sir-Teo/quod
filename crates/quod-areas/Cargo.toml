@@ -31,6 +31,7 @@ area-maps = { path = "../../areas/maps" }
 area-mechanics = { path = "../../areas/mechanics" }
 area-molecules = { path = "../../areas/molecules" }
 area-nature = { path = "../../areas/nature" }
+area-nuclei = { path = "../../areas/nuclei" }
 area-numerals = { path = "../../areas/numerals" }
 area-people = { path = "../../areas/people" }
 area-planets = { path = "../../areas/planets" }
@@ -43,4 +44,5 @@ area-society = { path = "../../areas/society" }
 area-solutions = { path = "../../areas/solutions" }
 area-strings = { path = "../../areas/strings" }
 area-tables = { path = "../../areas/tables" }
+area-waves = { path = "../../areas/waves" }
 area-words = { path = "../../areas/words" }

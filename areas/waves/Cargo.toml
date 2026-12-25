@@ -1,0 +1,11 @@
+[package]
+name = "area-waves"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+quod-area.workspace = true
+quod-expr.workspace = true
+quod-num.workspace = true
