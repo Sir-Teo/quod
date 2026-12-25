@@ -236,7 +236,10 @@ pub fn couples(t: &str) -> Option<Expr> {
         let col = |k: usize| Expr::list(p.args().iter().filter_map(|x| x.at(k)).collect());
         return Some(Expr::list(vec![col(0), col(1)]));
     }
-    pair(t).filter(is_couples)
+    // before 80, 85, 90 after 78, 80, 86
+    let t = fold(t.trim());
+    let t = t.trim_start_matches("before").trim_start_matches([':', ' ']);
+    pair(&t.replace("; after", " and").replace(", after", " and").replace(" after", " and").replace(" and:", " and")).filter(is_couples)
 }
 pub fn is_couples(e: &Expr) -> bool {
     is_pair(e) && { let v = open(e); v[0].v.len() == v[1].v.len() }

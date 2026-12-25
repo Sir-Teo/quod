@@ -217,6 +217,13 @@ pub fn spread(cx: &mut Cx, a: &[Expr]) -> R {
     r.interval("the ratio", level, f / q(level / 2.0, x, y), f * q(level / 2.0, y, x)).done(cx, a, p, level, "both groups scatter equally much", format!("The variances {t} differ by more than chance easily explains"), format!("The variances {t} differ by no more than chance easily explains"))
 }
 /// Pearson's correlation: is there any at all?
+/// From what a paper gives: r and the number of pairs.
+pub fn correlation_known(cx: &mut Cx, a: &[Expr]) -> R {
+    let (r, n) = (num(&a[0]).unwrap_or(0.0), num(&a[1]).unwrap_or(0.0));
+    if r.abs() > 1.0 { return cx.refuse(No::Input, "A correlation lies between -1 and 1"); }
+    if n < 3.0 || r.abs() == 1.0 { return cx.refuse(No::Undefined, "This needs three pairs or more, and a correlation that is not exactly 1 or -1"); }
+    related(cx, a, r, n, alpha(&a[3]))
+}
 pub fn correlation(cx: &mut Cx, a: &[Expr]) -> R {
     let g = groups_of(cx, &a[0], 3)?;
     let (x, y, n) = (&g[0].v, &g[1].v, g[0].v.len() as f64);
@@ -224,14 +231,16 @@ pub fn correlation(cx: &mut Cx, a: &[Expr]) -> R {
     let xy: f64 = x.iter().zip(y).map(|(x, y)| (x - m) * (y - w)).sum();
     let size = (squares(x) * squares(y)).sqrt();
     if size <= 0.0 { return cx.refuse(No::Undefined, "One of the lists has only equal values, so there is no correlation"); }
-    let (r, level) = ((xy / size).clamp(-1.0, 1.0), alpha(&a[2]));
+    let r = (xy / size).clamp(-1.0, 1.0);
     // On a line up to what the machine can tell
-    let r = if 1.0 - r.abs() < 1e-14 { r.signum() } else { r };
+    related(cx, a, if 1.0 - r.abs() < 1e-14 { r.signum() } else { r }, n, alpha(&a[2]))
+}
+fn related(cx: &mut Cx, a: &[Expr], r: f64, n: f64, level: f64) -> R {
     let t = r * ((n - 2.0) / (1.0 - r * r)).sqrt();
     let (up, low) = if r.abs() == 1.0 { if r > 0.0 { (0.0, 1.0) } else { (1.0, 0.0) } } else { (dist::t(t, n - 2.0), dist::t(-t, n - 2.0)) };
     let mut o = Result::new("CorrelationTest", "test of a correlation (Pearson)").called("Estimate", "correlation r", real(r));
     if t.is_finite() { o = o.called("Statistic", "t", real(t)).curve("t", &[n - 2.0]); }
-    let (mut o, p) = o.fig("DegreesOfFreedom", n - 2.0).sided(cx, side_of(&a[1]), up, low, (2.0 * up.min(low)).min(1.0));
+    let (mut o, p) = o.fig("DegreesOfFreedom", n - 2.0).sided(cx, side_of(&a[a.len() - 2]), up, low, (2.0 * up.min(low)).min(1.0));
     if n > 3.0 && r.abs() < 1.0 {
         let h = dist::normal_place(level / 2.0) / (n - 3.0).sqrt();
         o = o.interval("the correlation", level, (r.atanh() - h).tanh(), (r.atanh() + h).tanh());
@@ -239,6 +248,6 @@ pub fn correlation(cx: &mut Cx, a: &[Expr]) -> R {
     cx.supposes("independent", vec![])?;
     cx.supposes("normal", vec![])?;
     cx.note("This looks for a straight line only. And two things can go together without one being the cause of the other");
-    let r = figure(r);
-    o.called("Effect", "share of the spread that a line explains (r squared)", real((xy / size).powi(2))).called("N", "pairs", real(n)).done(cx, a, p, level, "there is no correlation at all", format!("The correlation {r} is further from 0 than chance easily explains"), format!("The correlation {r} is no further from 0 than chance easily explains"))
+    let show = figure(r);
+    o.called("Effect", "share of the spread that a line explains (r squared)", real(r * r)).called("N", "pairs", real(n)).done(cx, a, p, level, "there is no correlation at all", format!("The correlation {show} is further from 0 than chance easily explains"), format!("The correlation {show} is no further from 0 than chance easily explains"))
 }

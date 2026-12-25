@@ -63,11 +63,15 @@ pub fn potential(cx: &mut Cx, a: &[Expr]) -> R {
     }
 }
 pub fn conservative(cx: &mut Cx, a: &[Expr]) -> R {
-    let t = turning(cx, &a[0])?;
-    let yes = if t.iter().all(zero) { true } else { potential_of(cx, &a[0])?.is_some() };
-    cx.note(if yes { "Its curl is 0, so the work between two points does not depend on the way" } else { "Its curl is not 0, so the work between two points depends on the way" });
-    if yes { hole(cx, &a[0]) }
-    done(Expr::bool(yes))
+    // Without a hole the curl says all
+    if whole(&a[0]) && turning(cx, &a[0])?.iter().all(zero) { cx.note("Its curl is 0, so the work between two points does not depend on the way"); return done(Expr::bool(true)) }
+    let Some(p) = potential_of(cx, &a[0])? else { cx.note("Its curl is not 0, so the work between two points depends on the way"); return done(Expr::bool(false)) };
+    // Around the hole of (-y, x)/(x^2 + y^2) the work is 2 Pi, and its potential is an angle, which jumps after a turn
+    let jumps = |t: &Expr| matches!(t.head_name(), Some("ArcTan" | "ArcCot" | "ArcSin" | "ArcCos" | "ArcSec" | "ArcCsc")) && (t.args().len() > 1 || !whole(&t.args()[0]));
+    if p.any(&mut |t| jumps(t)) { return cx.refuse(No::Undefined, say!("Its curl is 0, but it has a hole, and the work once around it need not be 0. Only in a region without holes is it conservative, with the potential {p}", p)) }
+    cx.note("Its curl is 0 and there is a potential, so the work between two points does not depend on the way");
+    if !whole(&a[0]) { cx.note("Where the field has no value, no way may pass") }
+    done(Expr::bool(true))
 }
 fn on(e: &Expr, curve: &Expr) -> Expr {
     // All at once, because the curve may be written in x itself

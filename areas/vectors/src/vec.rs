@@ -164,7 +164,13 @@ pub fn direction(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn from_length(cx: &mut Cx, a: &[Expr]) -> R {
     if value(cx, &a[0]).is_some_and(|x| x < 0.0) { return cx.refuse(No::Input, "A length is not below 0") }
     rough(cx, &a[0]);
-    let v = ask(cx, "Simplify[{ll Cos[tt], ll Sin[tt]}]", &[("ll", &a[0]), ("tt", &a[1])])?;
+    // 43.3 N, because Sqrt[3]*25 N says nothing about a force
+    let (l, u) = match a[0].args_of("Quantity") { Some([l, u]) => (l.clone(), Some(u.clone())), _ => (a[0].clone(), None) };
+    let v = ask(cx, "Simplify[{ll Cos[tt], ll Sin[tt]}]", &[("ll", &l), ("tt", &a[1])])?;
+    let v = match u {
+        Some(u) => { let p = part(&v); cx.rests_on(quod_area::Basis::Machine); Expr::list(p.iter().map(|x| Expr::call("Quantity", vec![if x.as_rat().is_some() { x.clone() } else { value(cx, x).map_or(x.clone(), Expr::real) }, u.clone()])).collect()) }
+        None => v,
+    };
     cx.note("The angle is counted from the x-axis, counterclockwise");
     done(v)
 }
