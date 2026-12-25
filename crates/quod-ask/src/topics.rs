@@ -59,7 +59,6 @@ const TOPICS: &[Topic] = &[
     topic("reynolds air", P, "Reynolds number", ("Rey", "reynolds number", ""), "(1204/1000) v Dp/(182/10000000)", &[("v", "speed|velocity|flow speed", "m/s"), ("Dp", "diameter|pipe|length|chord", "m")], "reynolds number air pipe flowing flow tube through", "Air near 20 °C: density 1.204 kg/m³, viscosity 1.82 × 10^-5 Pa s"),
     topic("reynolds", P, "Reynolds number", ("Rey", "reynolds number", ""), "rho v Dp/mu", &[("v", "speed|velocity|flow speed", "m/s"), ("Dp", "diameter|pipe|length", "m"), ("rho", "density", "kg/m^3"), ("mu", "viscosity|dynamic viscosity", "Pa*s")], "reynolds number pipe fluid flow tube", ""),
     topic("stress|kN mm^2|N mm^2|kN over|N over", P, "Stress", ("pr", "stress|pressure", "Pa"), "Fl/Ar", &[POINT, ("Ar", "area|cross section|cross-section", "m^2")], "over stress on across tensile normal", "Force divided by area"),
-    topic("sound air|speed sound", P, "Speed of sound in air", ("v", "speed of sound|speed|velocity", "m/s"), "Sqrt[(7/5) Rg Te/Mair]", &[("Te", "temperature", "K")], "sound in dry air", "Dry air, treated as an ideal gas"),
     topic("deflection supported|deflection simply", P, "Greatest deflection", ("dl", "deflection|maximum deflection", "m"), "5 w L^4/(384 Ym Im)", &[LOAD, SPAN, YOUNG, SECOND], BEAM, "A beam resting on both ends with an even load; the greatest deflection is in the middle"),
     topic("deflection cantilever end|deflection cantilever point|deflection cantilever tip", P, "Greatest deflection", ("dl", "deflection|maximum deflection", "m"), "Fl L^3/(3 Ym Im)", &[POINT, SPAN, YOUNG, SECOND], "cantilever maximum max deflection beam bending under with a of end point load tip free e i p l f", "A beam clamped at one end with a load at the other"),
     topic("deflection cantilever", P, "Greatest deflection", ("dl", "deflection|maximum deflection", "m"), "w L^4/(8 Ym Im)", &[LOAD, SPAN, YOUNG, SECOND], "cantilever maximum max deflection beam bending under with a of uniform uniformly distributed e i w l", "A beam clamped at one end with an even load; the greatest deflection is at the free end"),
@@ -75,8 +74,6 @@ const TOPICS: &[Topic] = &[
     // ---------- light, heat ----------
     topic("black body wavelength|blackbody wavelength|black-body wavelength|wien's|wien wavelength|peak wavelength", P, "Wavelength of the strongest radiation", ("l", "wavelength|peak wavelength", "m"), "bW/Te", &[("Te", "temperature", "K")], "black body blackbody black-body peak wien wien's law displacement radiation emission sun star spectrum", "The body radiates as a black body"),
     topic("black body power|stefan boltzmann|blackbody power", P, "Radiated power", ("Pw", "power|radiated power", "W"), "sSB Ar Te^4", &[("Te", "temperature", "K"), ("Ar", "area|surface area", "m^2")], "black body blackbody stefan boltzmann stefan-boltzmann law radiation radiated emitted", "The body radiates as a black body"),
-    topic("lens|thin lens", P, "Distance of the image", ("di", "image distance|image", "m"), "1/(1/fl - 1/do)", &[("fl", "focal length", "m"), ("do", "object distance|object", "m")], "thin lens converging convex image where form forms in front", "A thin lens; a negative distance means an image on the side of the object"),
-    topic("snell's|snell|refraction", P, "Angle of refraction", ("th2", "angle of refraction|refracted angle", "rad"), "ArcSin[n1 Sin[th1]/n2]", &[("n1", "n1|first index", ""), ("n2", "n2|second index", ""), ("th1", "angle of incidence|incidence|incident angle|angle", "rad")], "snell snell's law refraction light refractive index", "Angles are measured from the line at a right angle to the surface"),
     // ---------- chemistry ----------
     topic("nernst", C, "Cell potential", ("Ec", "potential|cell potential", "V"), "E0 - Rg Te/(n Fa) Log[Qr]", &[("E0", "standard potential|e0|standard cell potential|eo", "V"), ("n", "electrons|n", ""), ("Qr", "reaction quotient|q|quotient", ""), ("Te", "temperature|t", "K")], "nernst equation cell potential", ""),
     topic("activation energy doubles|activation energy double", C, "Activation energy", ("Ea", "activation energy", "J/mol"), "Rg Log[2]/(1/T1 - 1/T2)", &[("T1", "first temperature", "K"), ("T2", "second temperature", "K")], "activation energy rate doubles double reaction when temperature rises goes speed", "The rate follows the law of Arrhenius, and doubling means a factor of 2"),
@@ -543,7 +540,6 @@ mod tests {
             ("10 kN over 25 mm^2 in MPa", "400 MPa"),
             ("nernst equation E0 = 1.10 V, n = 2, Q = 100 at 25 C", "≈ 1.0408407 V"),
             ("spring period of a banana 2 kg k = 50 N/m", "-"),
-            ("lens focal length 10 cm", "! Distance of the image also needs the object distance"),
         ] {
             assert_eq!(say(q), a, "{q}");
         }

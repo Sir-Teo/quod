@@ -1,0 +1,12 @@
+# Isotopes, dating, sound and light: only the areas answer these.
+# Written by scripts/ask/corpus.py. Change it there.
+half life of carbon-14	has	5700
+half life of iodine-131	has	8.02
+half life of carbon-12	has	stable
+iodine-131	has	8.0249
+half-life 5730 years, 25% left how old	has	11460
+half-life of 8 days, time until 10% is left	near	26.575424759098898783 days
+carbon dating 25% left	has	11400
+how old is a bone with 25% of its carbon 14 left	has	11400 yr
+speed of sound in air at 20 C	has	343.2
+speed of sound	near	343.2320180944865672 m/s

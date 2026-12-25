@@ -26,7 +26,6 @@ how many seconds in a leap year	near	31622400.0 seconds
 slope intercept form of 2x + 3y = 6	text	y = 2 - 2*x/3
 standard form of y = 2x/3 - 1/2	text	4*x - 6*y = 3
 slope intercept form of x = 3	declines	
-speed of sound	near	343.2320180944865672 m/s
 boiling point of water in fahrenheit	has	212 °F
 # --- several variables
 integral of 1/x over 1<=x<=2	value	Log[2]
@@ -58,6 +57,3 @@ sum of independent normals N(0,1) and N(0,1)	text	N(0, 2)
 # --- science
 how long does it take to fall 20 m	near	2.0196199771025520756 s
 molarity of 5 g NaCl in 250 ml	?near	0.34223134839151266256 mol/L
-half-life 5730 years, 25% left how old	has	11460
-half-life of 8 days, time until 10% is left	near	26.575424759098898783 days
-carbon dating 25% left	has	11400

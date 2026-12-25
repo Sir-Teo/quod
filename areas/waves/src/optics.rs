@@ -24,7 +24,7 @@ fn name(r: &[&'static str]) -> &'static str {
 /// `water`, `glass`, `diamond`, or the refractive index itself: `1.5`, `n = 1.5`.
 pub fn read_matter(t: &str) -> Option<Expr> {
     let l = low(t);
-    let l = l.strip_prefix("n = ").or(l.strip_prefix("n=")).or(l.strip_prefix("n ")).or(l.strip_prefix("index ")).unwrap_or(&l);
+    let l = ["n1", "n2", "n", "index"].iter().find_map(|w| l.strip_prefix(w).filter(|r| r.starts_with([' ', '=']))).map_or(l.as_str(), |r| r.trim_start_matches([' ', '=']));
     if matches!(l, "vacuum" | "empty space") { return Some(Expr::from(1)) }
     if let Some(n) = number(l) { return Some(Expr::rat(n)).filter(is_matter) }
     rows().find(|r| r[0].split(';').any(|n| n == l)).map(|r| text(name(&r)))

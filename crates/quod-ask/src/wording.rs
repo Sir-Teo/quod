@@ -35,10 +35,6 @@ pub fn turn(t: &str) -> Option<(String, Option<String>)> {
     if let Some(c) = fits(t, "(convert) how|number many|of (the) (number) (of) * (are) (there) in|(does) a leap year (have)").first() {
         return Some((format!("how many {} are in 366 days", c[0]), None));
     }
-    if ["(what) (is) (the) speed of sound (in) (air) (in) (m/s|km/h|mph)", "how fast does|is sound (travel) (in) (air) (in) (m/s|km/h|mph)"].iter().any(|p| !fits(t, p).is_empty()) {
-        let unit = ["km/h", "mph"].into_iter().find(|u| t.trim_end_matches('?').ends_with(u)).unwrap_or("m/s");
-        return Some((format!("speed of sound at 20 °C in {unit}"), Some("No temperature was given, so it is taken as 20 °C".into())));
-    }
     // "integral of x^2 over 0 <= x <= 1" would otherwise be the integral of a comparison
     if let Some(u) = fits(t, "(what|find|calculate|evaluate) (is) (the) (definite) integral (of) * over|on|for *").into_iter().chain(fits(t, "integrate * over|on|for *")).find_map(|c| {
         let w: Vec<&str> = c[1].split(['<', '≤']).map(|p| p.trim_start_matches('=').trim()).collect();
@@ -141,9 +137,6 @@ pub fn rephrase(t: &str) -> Vec<String> {
     /// Patterns, and the question with $1, $2 ... for the pieces
     const SAME: &[(&str, &str)] = &[
         ("* numerically", "$1"),
-        ("how old (is) (a|an|the) (old|dead|piece|bone|tree|wood|sample|fossil|charcoal|skeleton) (of) (bone|wood|charcoal) with|if|has|contains (only) * (of) (its|the) (original) carbon|c (-) 14|carbon-14|c-14 (is) (still) (left|remains|remaining)", "carbon dating $1 left"),
-        ("carbon-14|c-14 * left (how) (old)", "carbon dating $1 left"),
-        ("carbon 14 * left (how) (old)", "carbon dating $1 left"),
         ("how many amps|amperes (is|are|does|do) (a|an) * w|watt|watts (heater|kettle|device|lamp|motor|oven) (draw|use|need) at|on * v|volt|volts (draw|use|need)", "current of $1 W at $2 V"),
         ("* v|volt|volts * w|watt|watts (to|in) (how) (many) amps|amperes", "current of $2 W at $1 V"),
         ("* w|watt|watts (at) * v|volt|volts (to|in) (how) (many) amps|amperes", "current of $1 W at $2 V"),
