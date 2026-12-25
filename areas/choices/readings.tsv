@@ -7,7 +7,8 @@ minimize x^2 + y^2 subject to x + y = 1	SmallestUnder[x^2 + y^2, {x + y == 1}]
 minimise 3x + 4y with 2x + 5y at least 13, x and y whole numbers and x, y >= 0	SmallestUnder[3*x + 4*y, {2*x + 5*y >= 13, Element[x, Integers], Element[y, Integers], x >= 0, y >= 0}]	What the conditions allow
 can x >= 5, y >= 3 and x + y <= 7 all be true	ConditionsTogether[{x >= 5, y >= 3, x + y <= 7}]	
 are these conditions possible: x >= 1, y >= 2, x + y <= 7	ConditionsTogether[{x >= 1, y >= 2, x + y <= 7}]	
-what to pack: tent 3 kg worth 10, stove 2 kg worth 6, book 1 kg worth 3, camera 2 kg worth 9, at most 5 kg	BestPacking[{{"tent", {3, 10}}, {"stove", {2, 6}}, {"book", {1, 3}}, {"camera", {2, 9}}}, 5]	
+what to pack: tent 3 kg worth 10, stove 2 kg worth 6, book 1 kg worth 3, camera 2 kg worth 9, at most 5 kg	BestPacking[{{"tent", {Quantity[3, "kg"], 10}}, {"stove", {Quantity[2, "kg"], 6}}, {"book", {Quantity[1, "kg"], 3}}, {"camera", {Quantity[2, "kg"], 9}}}, Quantity[5, "kg"]]	
+what should i pack into 1 kg: camera 500 g worth 3, boots 700 g worth 4, map 400 g worth 2	BestPacking[{{"camera", {Quantity[500, "g"], 3}}, {"boots", {Quantity[700, "g"], 4}}, {"map", {Quantity[400, "g"], 2}}}, Quantity[1, "kg"]]	
 knapsack with weights 2, 3, 4, 5 and values 3, 4, 5, 6, capacity 5	KnapsackByLists[{2, 3, 4, 5}, {3, 4, 5, 6}, 5]	
 cheapest way to buy 23 eggs: 6 for 2.10, 10 for 3.20	CheapestPacks[23, {{6, 21/10}, {10, 16/5}}]	
 cheapest way to buy 12 cans with packs of 6 for $5 and 24 for $9	CheapestPacks[12, {{6, Quantity[5, "$"]}, {24, Quantity[9, "$"]}}]	
@@ -26,15 +27,17 @@ when can we meet: anna 9-12 and 14-17, ben 11 to 3pm	CommonFreeTime[{{"anna", {{
 common free time: anna 9-10, ben 9-12, carl 11-13	CommonFreeTime[{{"anna", {{9, 10}}}, {"ben", {{9, 12}}}, {"carl", {{11, 13}}}}]	
 how many talks can i attend: 9-11, 10-12, 11-13, 12:30-14	MostTalks[{{"", {{9, 11}}}, {"", {{10, 12}}}, {"", {{11, 13}}}, {"", {{25/2, 14}}}}]	
 how many rooms do we need for: 9-11, 10-12, 11-13, 10:30-11:30	RoomsNeeded[{{"", {{9, 11}}}, {"", {{10, 12}}}, {"", {{11, 13}}}, {"", {{21/2, 23/2}}}}]	
-in what order should i do: report 3 h due in 5 h, mail 1 h due in 2 h, call 1 h due in 6 h	JobOrder[{{"report", {3, 5}}, {"mail", {1, 2}}, {"call", {1, 6}}}]	
+in what order should i do: report 3 h due in 5 h, mail 1 h due in 2 h, call 1 h due in 6 h	JobOrder[{{"report", {Quantity[3, "h"], Quantity[5, "h"]}}, {"mail", {Quantity[1, "h"], Quantity[2, "h"]}}, {"call", {Quantity[1, "h"], Quantity[6, "h"]}}}]	
+in what order should i do: report 3 h due in 1 day, mail 30 min due in 2 h	JobOrder[{{"report", {Quantity[3, "h"], Quantity[1, "days"]}}, {"mail", {Quantity[30, "min"], Quantity[2, "h"]}}}]	
 critical path: a 3, b 2 after a, c 4 after a, d 1 after b and c	CriticalPath[{{"a", 3, {}}, {"b", 2, {"a"}}, {"c", 4, {"a"}}, {"d", 1, {"b", "c"}}}]	The plan as bars
-how long does the project take: dig 2 days, pour 1 day after dig, build 5 days after pour, paint 2 days after build	CriticalPath[{{"dig", 2, {}}, {"pour", 1, {"dig"}}, {"build", 5, {"pour"}}, {"paint", 2, {"build"}}}]	The plan as bars
+how long does the project take: dig 2 days, pour 1 day after dig, build 5 days after pour, paint 2 days after build	CriticalPath[{{"dig", Quantity[2, "days"], {}}, {"pour", Quantity[1, "days"], {"dig"}}, {"build", Quantity[5, "days"], {"pour"}}, {"paint", Quantity[2, "days"], {"build"}}}]	The plan as bars
+critical path of dig 2 days, pour 1 day after dig, dry 1 week after pour	CriticalPath[{{"dig", Quantity[2, "days"], {}}, {"pour", Quantity[1, "days"], {"dig"}}, {"dry", Quantity[1, "weeks"], {"pour"}}}]	The plan as bars
 gantt chart of a 3, b 2 after a, c 4 after a	ProjectBars[{{"a", 3, {}}, {"b", 2, {"a"}}, {"c", 4, {"a"}}}]	
 round robin schedule for 4 teams	TournamentRounds[4, False]	
 tournament schedule for 3 players	TournamentRounds[3, False]	
 tournament schedule for lions, tigers and bears	TeamRounds[{"lions", "tigers", "bears"}, False]	
 cheapest mix with 20 % protein from corn 10% at 2, soy 40% at 5, peas 25% at 4	CheapestMix[{{"corn", {10, 2}}, {"soy", {40, 5}}, {"peas", {25, 4}}}, 20]	
-what should i make: chairs profit 20 takes 2 h 3 kg; tables profit 50 takes 5 h 4 kg; i have 40, 36	BestProducts[{{"chairs", {20, 2, 3}}, {"tables", {50, 5, 4}}}, {40, 36}, True]	
+what should i make: chairs profit 20 takes 2 h 3 kg; tables profit 50 takes 5 h 4 kg; i have 40, 36	BestProducts[{{"chairs", {20, Quantity[2, "h"], Quantity[3, "kg"]}}, {"tables", {50, Quantity[5, "h"], Quantity[4, "kg"]}}}, {40, 36}, True]	
 decision matrix: red 7 8 5, blue 9 4 6	CompareOptions[{{"red", {7, 8, 5}}, {"blue", {9, 4, 6}}}]	
 decision matrix: red 7 8 5, blue 9 4 6 with weights 3, 1, 2	CompareWeighted[{{"red", {7, 8, 5}}, {"blue", {9, 4, 6}}}, {3, 1, 2}]	
 largest area with 100 m of fence	LargestFence[Quantity[100, "m"], 1, False]	

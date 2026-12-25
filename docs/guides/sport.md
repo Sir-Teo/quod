@@ -110,7 +110,6 @@ batting average 45 hits 150 at bats
 
 - KnockoutGames
 - RoundRobinGames
-- RoundRobinPlan
 - LeaguePoints
 - WinShare
 - BattingAverage

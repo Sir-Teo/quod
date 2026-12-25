@@ -1,9 +1,8 @@
 //! Questions that numbers alone answer: which degrees a graph can have, how many vertices, edges, faces, trees or colourings
-//! there are, and how long tasks take that wait for each other.
+//! there are.
 use crate::net::*;
-use quod_area::{say, unit, Cx, No, R};
+use quod_area::{say, Cx, No, R};
 use quod_expr::Expr;
-use quod_num::Rat;
 
 // ---------- degrees ----------
 pub fn is_degrees(e: &Expr) -> bool {
@@ -181,81 +180,4 @@ pub fn colourings(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("With {x} colours it says in how many ways the vertices can be coloured so that no edge joins two of the same", x = x.clone()));
     let p = cx.value(&Expr::call("Factor", vec![Expr::call("Plus", all)]))?;
     done(p)
-}
-
-// ---------- tasks that wait for each other ----------
-/// `{A, 3, {}}, {B, 2, {A}}`: a name, how long it takes, and what has to be done before.
-pub fn is_tasks(e: &Expr) -> bool {
-    e.is_list() && (1..=200).contains(&e.len()) && e.args().iter().all(|t| matches!(t.args(), [n, w, b] if t.is_list() && n.is_atom() && length(w).is_some_and(|w| !w.0.is_neg()) && b.is_list() && b.args().iter().all(Expr::is_atom)))
-}
-/// "A 3, B 2 after A, C 4 days after A, D 1 after B and C"
-pub fn tasks(t: &str) -> Option<Expr> {
-    let mut v: Vec<Expr> = vec![];
-    // "after B, C" goes on behind the comma: a piece without a number belongs to the one before
-    let mut pieces: Vec<String> = vec![];
-    for p in t.trim().trim_end_matches(['?', '.']).split([',', ';', '\n']).map(str::trim).filter(|p| !p.is_empty()) {
-        match pieces.last_mut() { Some(l) if !p.contains(|c: char| c.is_ascii_digit()) => *l = format!("{l} and {p}"), _ => pieces.push(p.trim_start_matches("and ").into()) }
-    }
-    for p in &pieces {
-        let (own, before) = [" after ", " needs ", " depends on ", " follows "].iter().find_map(|w| p.split_once(w)).unwrap_or((p, ""));
-        let own = own.replace([':', '=', '(', ')'], " ");
-        let (n, long) = own.trim().split_once(' ')?;
-        let long = long.trim();
-        let long = long.strip_prefix("takes ").unwrap_or(long);
-        let before = before.split(" and ").map(str::trim).filter(|b| !b.is_empty() && !matches!(*b, "nothing" | "none" | "-")).map(name).collect::<Option<Vec<_>>>()?;
-        v.push(Expr::list(vec![name(n)?, unit::exact(long).or_else(|| unit::read(long))?, Expr::list(before)]));
-    }
-    (v.len() > 1).then(|| Expr::list(v)).filter(is_tasks)
-}
-pub fn critical(cx: &mut Cx, a: &[Expr]) -> R {
-    let t: Vec<&[Expr]> = a[0].args().iter().map(Expr::args).collect();
-    let n = t.len();
-    cx.spend(100 * (n * n) as u64)?;
-    let mut names: Vec<&Expr> = t.iter().map(|t| &t[0]).collect();
-    names.sort_by(|a, b| quod_expr::cmp(a, b));
-    if names.windows(2).any(|w| w[0] == w[1]) {
-        return cx.refuse(No::Input, "Two tasks have the same name");
-    }
-    let (mut before, mut long, mut in_unit) = (vec![], vec![], None);
-    for x in &t {
-        let Some((mut w, u)) = length(&x[1]) else { return cx.refuse(No::Input, "Say how long each task takes, as in A 3, B 2 after A") };
-        let first = *in_unit.get_or_insert(u);
-        if first != u {
-            // "1 day" beside "2 days", or hours beside days
-            match (unit::unit(first), unit::unit(u)) { (Some(a), Some(b)) if a.dim == b.dim && a.pi == b.pi && a.root == b.root => w = &(&w * &b.factor) / &a.factor, _ => return cx.refuse(No::Input, "Give a time for each task, or a plain number for each") }
-        }
-        long.push(w);
-        let mut b = vec![];
-        for p in x[2].args() {
-            match t.iter().position(|y| y[0] == *p) { Some(k) => b.push(k), None => return cx.refuse(No::Input, say!("{x} waits for {p}, and there is no task {p}", x = x[0].clone(), p)) }
-        }
-        before.push(b);
-    }
-    // The end of each task, once those before it are known
-    let mut end: Vec<Option<Rat>> = vec![None; n];
-    let mut order = vec![];
-    while order.len() < n {
-        let Some(k) = (0..n).find(|k| end[*k].is_none() && before[*k].iter().all(|b| end[*b].is_some())) else { return cx.refuse(No::Undefined, "Some tasks wait for each other in a ring, so none of them can begin") };
-        let from = before[k].iter().filter_map(|b| end[*b].clone()).max().unwrap_or(Rat::zero());
-        end[k] = Some(&from + &long[k]);
-        order.push(k);
-    }
-    let end: Vec<Rat> = end.into_iter().flatten().collect();
-    let all = end.iter().max().cloned().unwrap_or(Rat::zero());
-    // How late each may end without making the whole later
-    let mut late = vec![all.clone(); n];
-    for k in order.iter().rev() {
-        for b in &before[*k] { let l = &late[*k] - &long[*k]; if l < late[*b] { late[*b] = l } }
-    }
-    let mut at = (0..n).find(|k| end[*k] == all).unwrap_or(0);
-    let mut path = vec![at];
-    while let Some(b) = before[at].iter().copied().find(|b| end[*b] == &end[at] - &long[at]) { path.push(b); at = b }
-    path.reverse();
-    let sized = |w: &Rat| match in_unit { Some(u) if !u.is_empty() => unit::quantity(Expr::rat(w.clone()), u), _ => Expr::rat(w.clone()) };
-    let slack: Vec<Expr> = (0..n).filter(|k| late[*k] != end[*k]).map(|k| Expr::call("Rule", vec![t[k][0].clone(), sized(&(&late[k] - &end[k]))])).collect();
-    if (0..n).any(|k| late[k] == end[k] && !path.contains(&k)) { cx.note("Other tasks may not be late either: there is more than one way as long as this one") }
-    cx.note("Tasks that do not wait for each other are done at the same time. If a task of this way is late, the whole is late");
-    if !slack.is_empty() { cx.note(say!("So much later may the others be: {slack}", slack = Expr::list(slack))) }
-    let rule = |w: &str, v: Expr| Expr::call("Rule", vec![Expr::str(w), v]);
-    done(Expr::list(vec![rule("time", sized(&all)), rule("critical path", Expr::list(path.into_iter().map(|k| t[k][0].clone()).collect()))]))
 }

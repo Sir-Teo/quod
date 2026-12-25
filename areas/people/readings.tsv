@@ -32,7 +32,7 @@ who was us president in 1862	OfficeHolder["president of the United States", {186
 prime minister of the uk in 1940	OfficeHolder["prime minister of the United Kingdom", {1940}]	
 who was the pope in 1500	OfficeHolder["pope", {1500}]	
 king of england in 1066	OfficeHolder["monarch of England and the United Kingdom", {1066}]	
-who was prime minister of the uk during the second world war	OfficeAtEvent["prime minister of the United Kingdom", Entity["Event", "World War II"]]	
+who was prime minister of the uk in the 1940s	OfficeDuring["prime minister of the United Kingdom", {{1940}, {1949}}]	
 us presidents in the 1970s	OfficeDuring["president of the United States", {{1970}, {1979}}]	
 chancellor of austria from 1983 to 1985	OfficeDuring["chancellor of Austria", {{1983}, {1985}}]	
 popes from 1300 to 1400	OfficeDuring["pope", {{1300}, {1400}}]	

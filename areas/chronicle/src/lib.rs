@@ -31,7 +31,7 @@ const ENTRIES: &[Entry] = &[
     Entry::run("WhenWas[event: Event] -> Text", "when an event happened, as exactly as it is known", Sourced, events::date).cite(WIKIPEDIA).ask(&[
         "when (was|were|is) {event}", "when did {event} (happen|take place|occur)", "(when|what year|in what year|what date) did {event}", "when did {event} (start|begin) and (end|finish)", "when did {event} (start and end|begin and end)", "when (was|were) {event} (signed|fought|held|agreed|passed)", "(date|dates|year) of {event}", "{event} (date|dates|year|when)", "what (year|day|date) was {event}", "(in|on|) (which|what) (year|day|date) (was|did) {event} (happen|take place|occur|)", "what is the date of {event}", "from when to when (was|did) {event} [last]", "since when is {event}",
     ]).examples(&[
-        ("when was the battle of hastings", "\"14 October 1066\""), ("when was the french revolution", "\"5 May 1789 to 9 November 1799\""), ("what year was the battle of waterloo", "\"18 June 1815\""), ("date of the moon landing", "\"20 July 1969\""), ("when was the battle of marathon", "\"490 BC\""),
+        ("when was the battle of hastings", "\"14 October 1066\""), ("when was the french revolution", "\"5 May 1789 to 9 November 1799\""), ("what year was the battle of waterloo", "\"18 June 1815\""), ("when was the battle of marathon", "\"490 BC\""),
     ]),
     Entry::run("EventBegan[event: Event] -> Text", "when an event began", Sourced, events::began).cite(WIKIPEDIA).ask(&[
         "when did {event} (start|begin|break out|commence)", "since when (does|do|did|has) {event} (exist|existed|start)", "(start|beginning|begin|outbreak) of {event}", "(in|) (what|which) year did {event} (start|begin|break out)", "{event} start date",

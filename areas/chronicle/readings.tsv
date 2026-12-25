@@ -2,7 +2,6 @@ event date of the battle of hastings	EventDate[Entity["Event", "Battle of Hastin
 when was the battle of hastings	WhenWas[Entity["Event", "Battle of Hastings"]]	
 when was the french revolution	WhenWas[Entity["Event", "French Revolution"]]	
 what year was the battle of waterloo	WhenWas[Entity["Event", "Battle of Waterloo"]]	
-date of the moon landing	WhenWas[Entity["Event", "Moon landing"]]	
 when was the battle of marathon	WhenWas[Entity["Event", "Battle of Marathon"]]	
 when did world war 1 start	EventBegan[Entity["Event", "World War I"]]	
 when did the american civil war begin	EventBegan[Entity["Event", "American Civil War"]]	

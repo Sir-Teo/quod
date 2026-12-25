@@ -122,7 +122,6 @@ how many points for 10 wins and 3 draws	LeaguePoints[10, 3, 0]
 league points for 20 wins 8 draws 10 losses	LeaguePoints[20, 8, 10]	
 how many games in a round robin with 8 teams	RoundRobinGames[8, 1]	A plan
 how many matches if 10 teams play each other 2 times	RoundRobinGames[10, 2]	A plan
-round robin schedule for 4 teams	RoundRobinPlan[4]	
 how many games in a knockout tournament with 16 teams	KnockoutGames[16]	
 single elimination bracket for 13 teams	KnockoutGames[13]	
 batting average of 30 hits in 100 at bats	BattingAverage[30, 100]	

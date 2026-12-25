@@ -1,7 +1,7 @@
 //! When: meetings, talks, rooms, the order of jobs, projects and tournaments.
 use crate::certify::pierced;
 use crate::read::*;
-use quod_area::draw::Picture;
+use quod_area::{draw::Picture, unit::quantity};
 use quod_area::{say, Cx, No, Out, R};
 use quod_expr::Expr;
 use quod_num::Rat;
@@ -86,7 +86,10 @@ pub fn rooms(cx: &mut Cx, a: &[Expr]) -> R {
 
 // ---------- jobs one after the other ----------
 pub fn order(cx: &mut Cx, a: &[Expr]) -> R {
-    let mut v = table(&a[0]).unwrap_or_default();
+    let (mut v, units) = measured(&a[0]).unwrap_or_default();
+    // When it is due in the unit of how long it takes
+    let Some((by, u)) = even([&quantity(1.into(), &units[0]), &quantity(1.into(), &units[1])]) else { return cx.refuse(No::Input, "How long a job takes and when it is due are both times") };
+    if units[0] == u { v.iter_mut().for_each(|x| x.1[1] = &x.1[1] * &by[1]) }
     v.sort_by(|x, y| x.1[1].cmp(&y.1[1]));
     let (mut now, mut late, mut out) = (Rat::zero(), (Rat::zero(), 0, Rat::zero()), vec![]);
     let mut lines = vec![];
@@ -94,14 +97,14 @@ pub fn order(cx: &mut Cx, a: &[Expr]) -> R {
         now = &now + &x[0];
         let l = &now - &x[1];
         if l > late.0 { late = (l.clone(), k, now.clone()) }
-        lines.push(rule(n.as_str(), text(format!("ready at {}, due at {}{}", tidy(&now), tidy(&x[1]), if l > Rat::zero() { format!(", {} late", tidy(&l)) } else { String::new() }))));
+        lines.push(rule(n.as_str(), text(format!("ready at {}, due at {}{}", sized(&now, &u), sized(&x[1], &u), if l > Rat::zero() { format!(", {} late", sized(&l, &u)) } else { String::new() }))));
     }
     out.push(rule("order", text(v.iter().map(|x| x.0.as_str()).collect::<Vec<_>>().join(", "))));
     out.push(rule("all in time", text(if late.0.is_zero() { "yes" } else { "no" })));
     out.extend(lines);
     if late.0.is_zero() { cx.note("What is due first comes first. Times are counted from now, and one job is done at a time") } else {
-        out.push(rule("largest delay", tidy(&late.0)));
-        cx.note(say!("No order has a smaller largest delay: {who} take {t} together, and none of them is due after {d}", who = v[..=late.1].iter().map(|x| x.0.as_str()).collect::<Vec<_>>().join(", "), t = tidy(&late.2), d = tidy(&v[late.1].1[1])));
+        out.push(rule("largest delay", quantity(tidy(&late.0), &u)));
+        cx.note(say!("No order has a smaller largest delay: {who} take {t} together, and none of them is due after {d}", who = v[..=late.1].iter().map(|x| x.0.as_str()).collect::<Vec<_>>().join(", "), t = sized(&late.2, &u), d = sized(&v[late.1].1[1], &u)));
     }
     done(out)
 }
@@ -148,19 +151,19 @@ fn schedule(cx: &Cx, t: &Tasks) -> R<Path> {
     Ok(Path { slack, end, chain, begin })
 }
 pub fn project(cx: &mut Cx, a: &[Expr]) -> R {
-    let t = tasks(&a[0]).unwrap_or_default();
+    let (t, u) = tasks(&a[0]).unwrap_or_default();
     cx.spend((40 * t.len() * t.len()) as u64)?;
     let p = schedule(cx, &t)?;
     // The chain is a reason that nobody has to believe: each waits for the one before, and together they take this long
     let together = p.chain.iter().fold(Rat::zero(), |s, k| &s + &t[*k].1);
     if together != p.end || p.chain.windows(2).any(|w| !t[w[1]].2.contains(&w[0])) { return cx.refuse(No::Unsupported, "The separate check did not accept the plan") }
-    let mut out = vec![rule("takes", tidy(&p.end)), rule("critical path", text(p.chain.iter().map(|k| t[*k].0.as_str()).collect::<Vec<_>>().join(" \u{2192} ")))];
-    out.extend((0..t.len()).map(|k| rule(t[k].0.as_str(), text(format!("from {} to {}{}", tidy(&p.begin[k]), tidy(&(&p.begin[k] + &t[k].1)), if p.slack[k].is_zero() { String::new() } else { format!(", can wait {}", tidy(&p.slack[k])) })))));
+    let mut out = vec![rule("takes", quantity(tidy(&p.end), &u)), rule("critical path", text(p.chain.iter().map(|k| t[*k].0.as_str()).collect::<Vec<_>>().join(" \u{2192} ")))];
+    out.extend((0..t.len()).map(|k| rule(t[k].0.as_str(), text(format!("from {} to {}{}", tidy(&p.begin[k]), sized(&(&p.begin[k] + &t[k].1), &u), if p.slack[k].is_zero() { String::new() } else { format!(", can wait {}", sized(&p.slack[k], &u)) })))));
     cx.note("It cannot be shorter: on the critical path each waits for the one before it. Everything else can go on beside it, if there are enough people");
     done(out)
 }
 pub fn bars(cx: &mut Cx, a: &[Expr]) -> R {
-    let t = tasks(&a[0]).unwrap_or_default();
+    let (t, u) = tasks(&a[0]).unwrap_or_default();
     if t.len() > 40 { return cx.refuse(No::Unsupported, "Up to 40 tasks fit into one picture") }
     let p = schedule(cx, &t)?;
     let (n, end) = (t.len() as f64, p.end.to_f64().max(1e-9));
@@ -180,7 +183,7 @@ pub fn bars(cx: &mut Cx, a: &[Expr]) -> R {
         g = g.text([-end * 0.01, y], x.0.as_str(), "ink", -1).area(bar(b, b + d), if critical { "series2" } else { "series1" }).mark(&x.0, say!("{n}, from {a} to {b}", n = x.0.as_str(), a = tidy(&p.begin[k]), b = tidy(&(&p.begin[k] + &x.1))), None);
         if !critical { let s = p.slack[k].to_f64(); g = g.line([[b + d, y], [b + d + s, y]], "dim", 1.0) }
     }
-    Ok(Out::Done(g.say(say!("{n} tasks as bars over {end}; those of the critical path have the other colour, and a thin line shows how long a task can wait", n = t.len(), end = tidy(&p.end))).done()))
+    Ok(Out::Done(g.say(say!("{n} tasks as bars over {end}; those of the critical path have the other colour, and a thin line shows how long a task can wait", n = t.len(), end = quantity(tidy(&p.end), &u))).done()))
 }
 
 // ---------- tournaments ----------

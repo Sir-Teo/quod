@@ -108,18 +108,75 @@ pub fn pieces(t: &str) -> Vec<&str> {
     let by: &[char] = if t.contains([';', '\n']) { &[';', '\n'] } else { &[','] };
     t.split(by).map(|p| p.trim().trim_start_matches("and ").trim()).filter(|p| !p.is_empty()).collect()
 }
-/// `tent 3 kg worth 10`: a name and its numbers in order. Without a name it gets a letter.
-pub fn named(p: &str, k: usize) -> Option<(String, Vec<Rat>)> {
-    let (mut name, mut v): (Vec<&str>, _) = (vec![], vec![]);
-    for w in p.split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty()) {
-        match figure(w) {
-            Some(n) => v.push(n),
-            None if FILL.contains(&w.trim_matches([':', '(', ')']).to_lowercase().as_str()) => {}
-            // A word that is no name behind the first number
-            None if !v.is_empty() => return None,
-            None => name.push(w.trim_end_matches(':')),
+/// The unit that a word behind a number stands for. Pounds may be money, so they are none.
+fn measure(w: &str) -> Option<&'static str> {
+    Some(match w.trim_matches([':', '(', ')']) {
+        "kg" | "kilos" => "kg", "g" => "g", "lb" | "lbs" => "lb", "oz" => "oz", "l" | "litres" | "liters" => "L",
+        "h" | "hr" | "hrs" | "hour" | "hours" => "h", "min" | "mins" | "minute" | "minutes" => "min", "day" | "days" => "days", "week" | "weeks" => "weeks",
+        _ => return None,
+    })
+}
+/// A number with its unit, if it has one.
+pub fn amount(e: &Expr) -> Option<(Rat, &str)> {
+    match e.args_of("Quantity") { Some([n, u]) => Some((crate::plan::number(n)?, u.as_str()?)), _ => Some((crate::plan::number(e)?, "")) }
+}
+/// Numbers that are compared or added, all in the first unit that one of them has: 500 g beside 3 kg is half a kilo and
+/// not five hundred. Without a unit a number has that of the others. Nothing if they do not measure the same.
+pub fn even<'a>(v: impl IntoIterator<Item = &'a Expr>) -> Option<(Vec<Rat>, String)> {
+    let v: Vec<(Rat, &str)> = v.into_iter().map(amount).collect::<Option<_>>()?;
+    let first = v.iter().map(|x| x.1).find(|u| !u.is_empty()).unwrap_or("");
+    let to = unit::unit(first)?;
+    let one = |(n, u): &(Rat, &str)| {
+        if u.is_empty() || *u == first { return Some(n.clone()) }
+        let u = unit::unit(u).filter(|u| u.dim == to.dim && u.zero.is_zero() && to.zero.is_zero())?;
+        Some(&(n * &u.factor) / &to.factor)
+    };
+    Some((v.iter().map(one).collect::<Option<_>>()?, first.to_string()))
+}
+/// `5/2 h` for a text, and `1 day`
+pub fn sized(n: &Rat, u: &str) -> String {
+    let u = if *n == Rat::one() && matches!(u, "days" | "weeks") { &u[..u.len() - 1] } else { u };
+    if u.is_empty() { tidy(n).to_string() } else { format!("{} {u}", tidy(n)) }
+}
+/// Numbers with their units in order, and what is left of the words. `2 h 30 min` is one time.
+fn figures<'a>(words: impl Iterator<Item = &'a str>) -> (Vec<Expr>, Vec<(usize, &'a str)>) {
+    let (mut v, mut other, mut last): (Vec<Expr>, _, bool) = (vec![], vec![], false);
+    for w in words {
+        let had = std::mem::replace(&mut last, false);
+        if let Some(n) = figure(w) {
+            let glued = measure(w.trim_start_matches(|c: char| !c.is_alphabetic()));
+            v.push(unit::quantity(tidy(&n), glued.unwrap_or("")));
+            last = true;
+        } else if let Some((u, l)) = measure(&w.to_lowercase()).zip(v.last_mut().filter(|l| had && l.args_of("Quantity").is_none())) {
+            *l = unit::quantity(l.clone(), u);
+            last = true;
+        } else { other.push((v.len(), w)) }
+        if let Some([.., a, b]) = v.get(..).filter(|_| last) {
+            let time = |e: &Expr, of: &str| amount(e).filter(|x| x.1 == of).map(|x| x.0);
+            if let Some((h, m)) = time(a, "h").zip(time(b, "min")).filter(|_| had) {
+                let all = unit::quantity(tidy(&(&h + &(&m / &Rat::from(60)))), "h");
+                v.truncate(v.len() - 2);
+                v.push(all);
+            }
         }
     }
+    (v, other)
+}
+/// `tent 3 kg worth 10`: a name and its numbers in order. Without a name it gets a letter.
+pub fn named(p: &str, k: usize) -> Option<(String, Vec<Expr>)> {
+    let mut name: Vec<&str> = vec![];
+    let words: Vec<&str> = p.split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty()).collect();
+    let (v, other) = figures(words.iter().copied());
+    for (before, w) in other {
+        match before {
+            _ if FILL.contains(&w.trim_matches([':', '(', ')']).to_lowercase().as_str()) => {}
+            // A word that is no name behind the first number
+            1.. => return None,
+            0 => name.push(w.trim_end_matches(':')),
+        }
+    }
+    // "10 kg: tent 3 kg": the kg in front belongs to what stands before it
+    if !name.is_empty() && words.first().is_some_and(|w| measure(w).is_some()) { return None }
     // In "a 3, b 2" the a is a name and no article
     let first = p.split_whitespace().next().unwrap_or("").trim_end_matches(':');
     let name = if !name.is_empty() { name.join(" ") } else if first.len() == 1 && first.starts_with(char::is_alphabetic) { first.into() } else { char::from(b'A' + (k % 26) as u8).to_string() };
@@ -130,28 +187,40 @@ fn rows(t: &str, n: usize) -> Option<Expr> {
     if t.len() > 5000 || !t.contains(|c: char| c.is_ascii_digit()) {
         return None;
     }
-    let v: Vec<(String, Vec<Rat>)> = pieces(t).into_iter().enumerate().map(|(k, p)| named(p, k)).collect::<Option<_>>()?;
+    // Two sorts of money cannot be compared
+    if ["$", "€", "£"].iter().filter(|c| t.contains(*c)).count() > 1 { return None }
+    let v: Vec<(String, Vec<Expr>)> = pieces(t).into_iter().enumerate().map(|(k, p)| named(p, k)).collect::<Option<_>>()?;
     let want = if n == 0 { v.first()?.1.len() } else { n };
     let mut names: Vec<&String> = v.iter().map(|x| &x.0).collect();
     names.sort_unstable();
     names.dedup();
-    (v.len() > 1 && names.len() == v.len() && v.iter().all(|x| x.1.len() == want)).then(|| list(v.iter().map(|(n, v)| list(vec![Expr::str(n.as_str()), list(v.iter().map(tidy).collect())])).collect()))
+    (v.len() > 1 && names.len() == v.len() && v.iter().all(|x| x.1.len() == want)).then(|| list(v.iter().map(|(n, v)| list(vec![Expr::str(n.as_str()), list(v.clone())])).collect())).filter(is_table)
 }
 pub fn numbers(e: &Expr) -> Option<Vec<Rat>> {
-    e.args_of("List")?.iter().map(crate::plan::number).collect()
+    even(e.args_of("List")?).map(|x| x.0)
 }
 pub type Rows = Vec<(String, Vec<Rat>)>;
 /// The rows of a call, also as a plain matrix, whose rows get letters.
-pub fn table(e: &Expr) -> Option<Rows> {
-    let v: Rows = e.args_of("List")?.iter().enumerate().map(|(k, r)| match r.args_of("List")? {
-        [n, v] if v.is_list() => Some((n.as_str()?.to_string(), numbers(v)?)),
-        [n, v @ ..] if n.as_str().is_some() => Some((n.as_str()?.to_string(), v.iter().map(crate::plan::number).collect::<Option<_>>()?)),
-        _ => Some((char::from(b'A' + (k % 26) as u8).to_string(), numbers(r)?)),
+fn cells(e: &Expr) -> Option<Vec<(String, &[Expr])>> {
+    let v: Vec<(String, &[Expr])> = e.args_of("List")?.iter().enumerate().map(|(k, r)| match r.args_of("List")? {
+        [n, v] if v.is_list() => Some((n.as_str()?.to_string(), v.args())),
+        [n, v @ ..] if n.as_str().is_some() => Some((n.as_str()?.to_string(), v)),
+        v => Some((char::from(b'A' + (k % 26) as u8).to_string(), v)),
     }).collect::<Option<_>>()?;
     (!v.is_empty() && v.iter().all(|r| r.1.len() == v[0].1.len() && !r.1.is_empty())).then_some(v)
 }
+/// The rows in numbers, and the unit of each column.
+pub fn measured(e: &Expr) -> Option<(Rows, Vec<String>)> {
+    let v = cells(e)?;
+    let by: Vec<(Vec<Rat>, String)> = (0..v[0].1.len()).map(|k| even(v.iter().map(|r| &r.1[k]))).collect::<Option<_>>()?;
+    Some((v.iter().enumerate().map(|(i, r)| (r.0.clone(), by.iter().map(|c| c.0[i].clone()).collect())).collect(), by.into_iter().map(|c| c.1).collect()))
+}
+pub fn table(e: &Expr) -> Option<Rows> {
+    measured(e).map(|x| x.0)
+}
 pub fn table_said(e: &Expr) -> String {
-    table(e).map_or_else(|| e.to_string(), |v| v.iter().map(|(n, v)| format!("{n} ({})", v.iter().map(|x| Expr::rat(x.clone()).to_string()).collect::<Vec<_>>().join(", "))).collect::<Vec<_>>().join(", "))
+    let one = |e: &Expr| amount(e).map_or(e.to_string(), |(n, u)| sized(&n, u));
+    cells(e).map_or_else(|| e.to_string(), |v| v.iter().map(|(n, v)| format!("{n} ({})", v.iter().map(one).collect::<Vec<_>>().join(", "))).collect::<Vec<_>>().join(", "))
 }
 fn wide(e: &Expr, n: usize) -> bool {
     table(e).is_some_and(|v| n == 0 || v[0].1.len() == n)
@@ -168,13 +237,19 @@ pub fn is_pairs(e: &Expr) -> bool {
 pub fn read_pairs(t: &str) -> Option<Expr> {
     rows(t, 2).filter(is_pairs)
 }
-/// `3, 4, 5` and `3 4 and 5`
+/// `3, 4, 5` and `3 4 and 5`, also with units
 pub fn read_numbers(t: &str) -> Option<Expr> {
-    let v: Vec<Expr> = t.replace(" and ", " ").trim_matches(['{', '}', '[', ']']).split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty() && !FILL.contains(w)).map(|w| figure(w).map(|r| tidy(&r))).collect::<Option<_>>()?;
-    (v.len() > 1).then(|| list(v))
+    let t = t.replace(" and ", " ");
+    let (v, other) = figures(t.trim_matches(['{', '}', '[', ']']).split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty()));
+    (v.len() > 1 && other.iter().all(|w| FILL.contains(&w.1))).then(|| list(v))
 }
 pub fn is_numbers(e: &Expr) -> bool {
-    numbers(e).is_some_and(|v| !v.is_empty())
+    e.args_of("List").is_some_and(|v| !v.is_empty() && v.iter().all(|x| amount(x).is_some_and(|a| unit::unit(a.1).is_some())))
+}
+/// `5` and `5 kg`: how much can be carried.
+pub fn read_room(t: &str) -> Option<Expr> {
+    let (v, other) = figures(t.split_whitespace());
+    match &v[..] { [x] if other.is_empty() => Some(x.clone()), [x] if other.len() == 1 && other[0] == (1, "pounds") => Some(unit::quantity(x.clone(), "lb")), _ => None }
 }
 
 // ---------- packs and pieces ----------
@@ -356,36 +431,39 @@ pub fn can_said(e: &Expr) -> String {
 /// `a 3 days, b 2 after a, c 4 after a and b`: how long, and what has to be done before.
 pub fn read_tasks(t: &str) -> Option<Expr> {
     if t.len() > 5000 || !t.contains(|c: char| c.is_ascii_digit()) || !t.contains([',', ';', '\n']) { return None }
-    let mut out = vec![];
-    for p in pieces(&t.trim().replace(" depends on ", " after ").replace(" needs ", " after ").replace(" following ", " after ").replace(" then ", " ")) {
-        let (own, before) = p.split_once(" after ").unwrap_or((p, ""));
+    let mut out: Vec<Expr> = vec![];
+    // "after b, c" goes on behind the comma: a piece without a number belongs to the one before
+    let mut whole: Vec<String> = vec![];
+    for p in pieces(&t.trim().replace(" depends on ", " after ").replace(" needs ", " after ").replace(" following ", " after ").replace(" follows ", " after ").replace(" then ", " ")) {
+        match whole.last_mut() { Some(l) if l.contains(" after ") && !p.contains(|c: char| c.is_ascii_digit()) => *l = format!("{l} {p}"), _ => whole.push(p.into()) }
+    }
+    for p in &whole {
+        let (own, before) = p.split_once(" after ").unwrap_or((p.as_str(), ""));
         let (n, v) = named(own, 0)?;
         let [d] = &v[..] else { return None };
         let b = before.replace(" and ", " ").split([' ', ',', '&', '+']).filter(|w| !w.is_empty()).map(Expr::str).collect();
-        out.push(list(vec![Expr::str(n), tidy(d), list(b)]));
+        out.push(list(vec![Expr::str(n), d.clone(), list(b)]));
     }
     Some(list(out)).filter(is_tasks)
 }
 pub type Tasks = Vec<(String, Rat, Vec<usize>)>;
-/// Every name that something waits for has to be there.
-pub fn tasks(e: &Expr) -> Option<Tasks> {
-    let v = e.args_of("List")?;
-    let names: Vec<String> = v.iter().map(|t| Some(t.args_of("List")?.first()?.as_str()?.to_string())).collect::<Option<_>>()?;
-    let t: Tasks = v.iter().map(|t| match t.args() {
-        [n, d, b] => Some((n.as_str()?.to_string(), d.as_rat().filter(|d| !d.is_neg())?, b.args_of("List")?.iter().map(|x| { let x = x.as_str()?; names.iter().position(|n| n.eq_ignore_ascii_case(x)) }).collect::<Option<_>>()?)),
-        _ => None,
-    }).collect::<Option<_>>()?;
-    let mut n = names.clone();
+/// The tasks, and the unit of their times. Every name that something waits for has to be there.
+pub fn tasks(e: &Expr) -> Option<(Tasks, String)> {
+    let v: Vec<(&str, &Expr, &[Expr])> = e.args_of("List")?.iter().map(|t| match t.args_of("List")? { [n, d, b] => Some((n.as_str()?, d, b.args_of("List")?)), _ => None }).collect::<Option<_>>()?;
+    let (long, unit) = even(v.iter().map(|t| t.1))?;
+    let at = |x: &Expr| { let x = x.as_str()?; v.iter().position(|t| t.0.eq_ignore_ascii_case(x)) };
+    let t: Tasks = v.iter().zip(long).map(|(t, d)| Some((t.0.to_string(), Some(d).filter(|d| !d.is_neg())?, t.2.iter().map(at).collect::<Option<_>>()?))).collect::<Option<_>>()?;
+    let mut n: Vec<&str> = v.iter().map(|t| t.0).collect();
     n.sort_unstable();
     n.dedup();
-    (n.len() == t.len() && t.len() > 1 && t.len() < 300).then_some(t)
+    (n.len() == t.len() && t.len() > 1 && t.len() < 300).then_some((t, unit))
 }
 pub fn is_tasks(e: &Expr) -> bool {
     tasks(e).is_some()
 }
 pub fn tasks_said(e: &Expr) -> String {
-    let v = tasks(e).unwrap_or_default();
-    v.iter().map(|(n, d, b)| format!("{n} takes {}{}", tidy(d), if b.is_empty() { String::new() } else { format!(" after {}", b.iter().map(|k| v[*k].0.as_str()).collect::<Vec<_>>().join(" and ")) })).collect::<Vec<_>>().join(", ")
+    let (v, u) = tasks(e).unwrap_or_default();
+    v.iter().map(|(n, d, b)| format!("{n} takes {}{}", sized(d, &u), if b.is_empty() { String::new() } else { format!(" after {}", b.iter().map(|k| v[*k].0.as_str()).collect::<Vec<_>>().join(" and ")) })).collect::<Vec<_>>().join(", ")
 }
 #[cfg(test)]
 mod tests {
@@ -403,10 +481,15 @@ mod tests {
     fn times_names_and_packs() {
         assert_eq!(free_said(&read_free("anna 9-12, ben 10:30 to 3pm, carl 11-1 and 2 to 5").unwrap()), "anna 9:00 to 12:00, ben 10:30 to 15:00, carl 11:00 to 13:00 and 2:00 to 5:00");
         assert_eq!(can_said(&read_can("anna mon tue, ben: tues wed").unwrap()), "anna: monday, tuesday; ben: tuesday, wednesday");
-        assert_eq!(tasks_said(&read_tasks("a 3 days, b 2 days after a, c 4 after a and b").unwrap()), "a takes 3, b takes 2 after a, c takes 4 after a and b");
+        assert_eq!(tasks_said(&read_tasks("a 3 days, b 2 days after a, c 4 after a and b").unwrap()), "a takes 3 days, b takes 2 days after a, c takes 4 days after a and b");
         assert!(read_tasks("a 3, b 2 after z").is_none());
+        assert_eq!(tasks_said(&read_tasks("dig 2 days, pour 1 day after dig, dry 1 week after dig, pour").unwrap()), "dig takes 2 days, pour takes 1 day after dig, dry takes 7 days after dig and pour");
+        assert!(read_tasks("a 3 days, b 2 kg after a").is_none());
         assert_eq!(packs_said(&read_packs("6 for $2.10 and 10 for $3.20").unwrap()), "6 for $2.10, 10 for $3.20");
-        assert_eq!(table_said(&read_pairs("tent 3 kg worth 10, stove 2 kg worth 6").unwrap()), "tent (3, 10), stove (2, 6)");
+        assert_eq!(table_said(&read_pairs("tent 3 kg worth 10, stove 2 kg worth 6").unwrap()), "tent (3 kg, 10), stove (2 kg, 6)");
+        assert_eq!(table(&read_pairs("tent 3 kg worth 10, stove 500 g worth 6").unwrap()).unwrap()[1].1[0], Rat::frac(1, 2));
+        assert!(read_pairs("tent 3 kg worth 10, stove 2 h worth 6").is_none() && read_pairs("tent 3 kg at $10, stove 2 kg at €6").is_none());
+        assert_eq!(numbers(&read_numbers("2 h 30 min, 1 h, 90 min").unwrap()), Some(vec![Rat::frac(5, 2), Rat::one(), Rat::frac(3, 2)]));
         assert_eq!(cuts_said(&read_cuts("3 pieces of 80 cm and 4 x 50 cm").unwrap()), "3 of 80 cm, 4 of 50 cm");
     }
 }

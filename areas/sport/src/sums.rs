@@ -48,20 +48,6 @@ pub fn knockout(cx: &mut Cx, a: &[Expr]) -> R {
     if byes > 0 { v.push(rule("teams that rest in the first round", Expr::from(byes))) }
     Ok(Out::Done(Expr::list(v)))
 }
-/// The first team stays and the others go round.
-pub fn schedule(cx: &mut Cx, a: &[Expr]) -> R {
-    let n = whole(cx, &a[0], 2, "Teams")?;
-    if n > 30 { return cx.refuse(No::Unsupported, "The plan is written for up to 30 teams") }
-    let m = n + n % 2;
-    let v = (0..m - 1).map(|r| {
-        let at = |k: i64| if k == 0 { 1 } else { (k - 1 + r) % (m - 1) + 2 };
-        let g: Vec<String> = (0..m / 2).map(|k| (at(k), at(m - 1 - k))).filter(|(a, b)| *a <= n && *b <= n).map(|(a, b)| format!("{a}-{b}")).collect();
-        rule(format!("round {}", r + 1), Expr::str(g.join(", ")))
-    }).collect();
-    note(cx, format!("Everybody plays everybody once: {} games", n * (n - 1) / 2));
-    if n % 2 == 1 { note(cx, "The team that is missing in a round rests") }
-    Ok(Out::Done(Expr::list(v)))
-}
 pub fn hits(cx: &mut Cx, a: &[Expr]) -> R {
     let (h, n) = (whole(cx, &a[0], 0, "Hits")?, whole(cx, &a[1], 1, "At bats")?);
     if h > n { return cx.refuse(No::Input, "There cannot be more hits than times at bat") }

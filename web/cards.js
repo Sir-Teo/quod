@@ -414,7 +414,7 @@ function picture(box, c) {
 function drawing(c) {
   const box = el('div', { className: 'drawing' }), told = el('p', { className: 'dim' }), at = {}, shown = {};
   told.setAttribute('role', 'status');
-  let held = null, last = null, asked = null, waiting = false; // the handle in the hand, where it was moved to, what is wanted next, a question under way
+  let held = null, last = null, asked = null, waiting = false, step = null; // the handle in the hand, where it was moved to, what is wanted next, a question under way, where the last arrow key led
   const fill = card => {
     c = card;
     box.innerHTML = c.svg;
@@ -475,7 +475,10 @@ function drawing(c) {
     e.stopPropagation();
     // On a grid the next place of it, otherwise a little
     const k = +h.dataset.handle, far = (+h.dataset.step || 8) * (e.shiftKey ? 4 : 1);
-    pull(k, at[k].map((x, j) => x + d[j] * far), false);
+    // Keys may come faster than the answers: each goes on from where the last one led
+    const from = waiting && step?.[0] === k ? step[1] : at[k];
+    step = [k, from.map((x, j) => x + d[j] * far)];
+    pull(...step, false);
   });
   const sliders = c.sliders.map(s => {
     const own = el('input', { type: 'range', min: s.from, max: s.to, step: (s.to - s.from) / 100, value: s.value }), says = el('output');

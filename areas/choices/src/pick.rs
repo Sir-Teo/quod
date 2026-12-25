@@ -28,8 +28,10 @@ const REFUSED: &str = "An answer was found, but the separate check did not accep
 
 // ---------- what to take along ----------
 pub fn pack(cx: &mut Cx, a: &[Expr]) -> R {
-    let rows = table(&a[0]).unwrap_or_default();
-    let room = crate::plan::number(&a[1]).filter(|r| !r.is_neg());
+    let (rows, units) = measured(&a[0]).unwrap_or_default();
+    // The room in the unit of the weights, whichever of the two has one
+    let Some((of, unit)) = even([&quantity(1.into(), &units[0]), &a[1]]) else { return cx.refuse(No::Input, "The weights and the room do not measure the same") };
+    let (used_in, room) = (|r: &Rat| quantity(tidy(r), &unit), Some(of[1].clone()).filter(|r| !r.is_neg()));
     let Some(room) = room else { return cx.refuse(No::Input, "The room has to be a number that is not below 0") };
     let (w, v): (Vec<Rat>, Vec<Rat>) = rows.iter().map(|r| (r.1[0].clone(), r.1[1].clone())).unzip();
     // What does not weigh a whole number of steps is no trouble for the room: only full steps count
@@ -53,7 +55,7 @@ pub fn pack(cx: &mut Cx, a: &[Expr]) -> R {
     if !packed(&w, &v, &most, &take) { return cx.refuse(No::Unsupported, REFUSED) }
     let used = sum(take.iter().map(|i| &rows[*i].1[0]));
     cx.note("Each thing can be taken once. Nothing is better: for every weight up to the limit and every thing, both leaving it and taking it were covered, and a separate check went through all of them");
-    done(vec![rule("take", if take.is_empty() { Expr::str("nothing: it is all too heavy") } else { words(take.iter().map(|i| rows[*i].0.as_str())) }), rule("value", tidy(&most[w.len()][cap])), rule("weight", tidy(&used)), rule("left over", tidy(&(&room - &used)))])
+    done(vec![rule("take", if take.is_empty() { Expr::str("nothing: it is all too heavy") } else { words(take.iter().map(|i| rows[*i].0.as_str())) }), rule("value", tidy(&most[w.len()][cap])), rule("weight", used_in(&used)), rule("left over", used_in(&(&room - &used)))])
 }
 pub fn pack_lists(cx: &mut Cx, a: &[Expr]) -> R {
     let (Some(w), Some(v)) = (numbers(&a[0]), numbers(&a[1])) else { return cx.refuse(No::Input, "Weights and values are two lists of numbers") };
@@ -61,7 +63,7 @@ pub fn pack_lists(cx: &mut Cx, a: &[Expr]) -> R {
         return cx.refuse(No::Input, say!("There are {n} weights and {m} values. Each thing needs both", n = w.len(), m = v.len()));
     }
     if w.iter().chain(&v).any(Rat::is_neg) { return cx.refuse(No::Input, "Weights and values cannot be below 0") }
-    let t = list(w.iter().zip(&v).enumerate().map(|(k, (w, v))| list(vec![Expr::str(format!("number {}", k + 1)), list(vec![tidy(w), tidy(v)])])).collect());
+    let t = list(a[0].args().iter().zip(a[1].args()).enumerate().map(|(k, (w, v))| list(vec![Expr::str(format!("number {}", k + 1)), list(vec![w.clone(), v.clone()])])).collect());
     pack(cx, &[t, a[2].clone()])
 }
 pub fn packs(cx: &mut Cx, a: &[Expr]) -> R {
@@ -166,7 +168,7 @@ pub fn cuts(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn share(cx: &mut Cx, a: &[Expr]) -> R {
     let k = a[1].as_i64().unwrap_or(0);
-    let v = numbers(&a[0]).unwrap_or_default();
+    let Some((v, unit)) = a[0].args_of("List").and_then(even) else { return cx.refuse(No::Input, "Only what is measured in the same way can be shared out together") };
     if k < 2 || k as usize > v.len() { return cx.refuse(No::Input, "There have to be at least two groups, and no more groups than numbers") }
     if v.len() > 60 || v.iter().any(Rat::is_neg) { return cx.refuse(No::Input, "Up to 60 numbers that are not below 0 can be shared out") }
     let (k, mut v) = (k as usize, v);
@@ -188,9 +190,9 @@ pub fn share(cx: &mut Cx, a: &[Expr]) -> R {
     let l = loads(&at);
     let mut order: Vec<usize> = (0..k).collect();
     order.sort_by_key(|b| at.iter().position(|x| x == b));
-    let mut out: Vec<Expr> = order.iter().enumerate().map(|(n, b)| rule(format!("group {}", n + 1), Expr::str(format!("{} = {}", at.iter().zip(&v).filter(|x| x.0 == b).map(|x| tidy(x.1).to_string()).collect::<Vec<_>>().join(" + "), tidy(&(&int(l[*b]) * &step)))))).collect();
+    let mut out: Vec<Expr> = order.iter().enumerate().map(|(n, b)| rule(format!("group {}", n + 1), Expr::str(format!("{} = {}", at.iter().zip(&v).filter(|x| x.0 == b).map(|x| tidy(x.1).to_string()).collect::<Vec<_>>().join(" + "), sized(&(&int(l[*b]) * &step), &unit))))).collect();
     let far = l.iter().max().unwrap_or(&0) - l.iter().min().unwrap_or(&0);
-    out.push(rule("difference", tidy(&(&int(far) * &step))));
+    out.push(rule("difference", quantity(tidy(&(&int(far) * &step)), &unit)));
     if k > 2 { cx.note("Fair means here that the largest group is as small as it can be") }
     if proved { cx.note(if *l.iter().max().unwrap_or(&0) == least { "Nothing is fairer: an equal share of the whole, or the largest number alone, is not smaller than the largest group" } else { "Nothing is fairer: every way with a smaller largest group was tried, and none works out" }) } else {
         cx.rests_on(Basis::Sampled);
@@ -231,7 +233,8 @@ fn hungarian(c: &[Vec<Rat>]) -> (Vec<usize>, Vec<Rat>, Vec<Rat>) {
     (job, u.split_off(1), v.split_off(1))
 }
 pub fn assign(cx: &mut Cx, a: &[Expr]) -> R {
-    let rows = table(&a[0]).unwrap_or_default();
+    let (rows, units) = measured(&a[0]).unwrap_or_default();
+    if units.iter().any(|u| *u != units[0]) { return cx.refuse(No::Input, "What the jobs cost has to be in the same unit for each of them") }
     let most = a[1].is_sym("True");
     let (m, n) = (rows.len(), rows[0].1.len());
     let k = m.max(n);
@@ -242,9 +245,9 @@ pub fn assign(cx: &mut Cx, a: &[Expr]) -> R {
     let c: Vec<Vec<Rat>> = (0..k).map(|i| (0..k).map(|j| at(i, j)).collect()).collect();
     let (job, u, v) = hungarian(&c);
     if !assigned(&c, &job, &u, &v) { return cx.refuse(No::Unsupported, REFUSED) }
-    let mut out: Vec<Expr> = (0..m).map(|i| rule(rows[i].0.as_str(), Expr::str(if job[i] < n { format!("job {}, {} {}", job[i] + 1, if most { "scores" } else { "costs" }, tidy(&rows[i].1[job[i]])) } else { "free".into() }))).collect();
+    let mut out: Vec<Expr> = (0..m).map(|i| rule(rows[i].0.as_str(), Expr::str(if job[i] < n { format!("job {}, {} {}", job[i] + 1, if most { "scores" } else { "costs" }, sized(&rows[i].1[job[i]], &units[0])) } else { "free".into() }))).collect();
     let total = sum((0..m).filter(|i| job[*i] < n).map(|i| &rows[i].1[job[i]]).collect::<Vec<_>>());
-    out.push(rule(if most { "together, the most possible" } else { "together, the least possible" }, tidy(&total)));
+    out.push(rule(if most { "together, the most possible" } else { "together, the least possible" }, quantity(tidy(&total), &units[0])));
     if m != n { cx.note(if m > n { "There are more people than jobs, so some are free" } else { "There are more jobs than people, so some jobs are left" }) }
     cx.note(if most { "Nothing is better: each person and each job got a number so that no pair scores more than its two numbers together, and this plan reaches them all" } else { "Nothing is cheaper: each person and each job got a number so that no pair costs less than its two numbers together, and this plan costs just as much as all of them" });
     done(out)
@@ -356,11 +359,14 @@ fn trimmed(x: &Rat) -> String {
     if Rat::parse(t).as_ref() == Some(x) { t.into() } else { format!("about {t}") }
 }
 pub fn products(cx: &mut Cx, a: &[Expr]) -> R {
-    let (rows, have) = (table(&a[0]).unwrap_or_default(), numbers(&a[1]).unwrap_or_default());
+    let ((rows, units), have) = (measured(&a[0]).unwrap_or_default(), a[1].args());
     let m = rows[0].1.len() - 1;
     if m == 0 || have.len() != m {
         return cx.refuse(No::Input, say!("Each thing needs its profit and then what it takes of each supply. They take {m} supplies, and {k} are given", m, k = have.len()));
     }
+    // Each supply in the unit in which the things take it
+    let one = |(h, u): (&Expr, &String)| even([&quantity(1.into(), u), h]).filter(|x| u.is_empty() || x.1 == *u).map(|x| x.0[1].clone());
+    let Some(have) = have.iter().zip(&units[1..]).map(one).collect::<Option<Vec<Rat>>>() else { return cx.refuse(No::Input, "What there is of a supply is measured in another way than what the things take of it") };
     let names: Vec<String> = rows.iter().map(|r| r.0.clone()).collect();
     let vars: Vec<Expr> = names.iter().map(|n| Expr::sym(n)).collect();
     let goal = said(&names, &rows.iter().map(|r| r.1[0].clone()).collect::<Vec<_>>(), "List", &Rat::zero()).args()[0].clone();

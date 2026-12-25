@@ -73,8 +73,6 @@ Dissolution of the Soviet Union	1988-11-16..1991-12-26	collapse of the soviet un
 Chernobyl disaster	1986-04-26	chernobyl|chernobyl accident|chernobyl nuclear disaster|chernobyl explosion
 Fukushima nuclear accident	2011-03-11	fukushima|fukushima disaster|fukushima nuclear disaster
 Three Mile Island accident	1979-03-28	three mile island
-Apollo 11	1969-07-16..1969-07-24
-Apollo 13	1970-04-11..1970-04-17
 Sputnik 1	1957-10-04	sputnik|launch of sputnik|sputnik launch|first satellite
 Vostok 1	1961-04-12	first human spaceflight|gagarin's flight
 Space Shuttle Challenger disaster	1986-01-28	challenger disaster|challenger explosion|challenger
