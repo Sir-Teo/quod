@@ -28,34 +28,42 @@ The order follows one rule: everyday questions first, and in every early wave so
 
 ## What is there today
 
-The areas of waves 1, 2 and 3 are built and joined. Counted with `cargo run -p quod-all -- score`:
+The areas of waves 1 to 4 are built and joined. Counted with `cargo run -p quod-all -- score`:
 
 | Wave | Area | Names | of these planned | Wordings | Examples |
 |---|---|---|---|---|---|
 | 1 | `lists` | 173 | 12 | 255 | 304 |
-| 1 | `strings` | 134 | 18 | 246 | 272 |
-| 1 | `school` | 221 | 40 | 297 | 477 |
-| 1 | `numerals` | 157 | 14 | 285 | 442 |
+| 1 | `strings` | 134 | 18 | 247 | 273 |
+| 1 | `school` | 221 | 40 | 297 | 480 |
+| 1 | `numerals` | 156 | 13 | 285 | 442 |
 | 1 | `figures` | 107 | 2 | 163 | 246 |
 | 1 | `mechanics` | 129 | 1 | 393 | 302 |
 | 1 | `clock` | 89 | 2 | 166 | 253 |
-| 1 | `body` | 77 | 2 | 130 | 142 |
-| 2 | `layout` | 14 | 7 | 36 | 27 |
+| 1 | `body` | 77 | 77 | 130 | 142 |
+| 2 | `layout` | 13 | 6 | 36 | 27 |
 | 2 | `plots` | 27 | 12 | 96 | 36 |
 | 2 | `files` | 61 | 15 | 54 | 119 |
 | 2 | `formats` | 31 | 1 | 44 | 132 |
 | 2 | `society` | 36 | 4 | 115 | 93 |
-| 2 | `home` | 78 | 3 | 259 | 188 |
-| 2 | `sky` | 60 | 5 | 162 | 98 |
+| 2 | `home` | 79 | 3 | 260 | 189 |
+| 2 | `sky` | 60 | 5 | 163 | 98 |
 | 2 | `food` | 37 | 3 | 121 | 107 |
-| 3 | `tables` | 36 | 1 | 2 | 131 |
-| 3 | `chance` | 83 | 2 | 171 | 210 |
-| 3 | `prices` | 28 | 1 | 65 | 99 |
-| 3 | `words` | 30 | 2 | 88 | 111 |
-| 3 | `heat` | 61 | 2 | 187 | 135 |
-| 3 | `nature` | 51 | 4 | 129 | 135 |
-| 3 | `solutions` | 72 | 7 | 161 | 190 |
-| 3 | `equations` | 26 | 7 | 36 | 53 |
+| 3 | `tables` | 40 | 1 | 2 | 150 |
+| 3 | `chance` | 97 | 2 | 209 | 256 |
+| 3 | `prices` | 40 | 4 | 95 | 136 |
+| 3 | `words` | 35 | 2 | 100 | 141 |
+| 3 | `heat` | 80 | 1 | 219 | 189 |
+| 3 | `nature` | 60 | 4 | 154 | 173 |
+| 3 | `solutions` | 80 | 7 | 182 | 231 |
+| 3 | `equations` | 26 | 7 | 36 | 70 |
+| 4 | `electricity` | 97 | 11 | 287 | 184 |
+| 4 | `controls` | 42 | 22 | 58 | 68 |
+| 4 | `documents` | 42 | 22 | 18 | 49 |
+| 4 | `maps` | 36 | 1 | 123 | 91 |
+| 4 | `earth` | 40 | 2 | 130 | 94 |
+| 4 | `people` | 78 | 3 | 349 | 120 |
+| 4 | `computing` | 69 | 2 | 180 | 138 |
+| 4 | `practice` | 16 | 4 | 46 | 91 |
 
 `layout` and `plots` look small because the values they add, such as `Style` and `PieChart`, are counted as kinds of things and not as names.
 
@@ -63,9 +71,11 @@ The areas of waves 1, 2 and 3 are built and joined. Counted with `cargo run -p q
 
 Of wave 3 these are left: example tables until a person has read their licences (`tables`); named lotteries and Markov chains (`chance`); income tax, which every country changes every year (`prices`); word origins and other languages (`words`); radiation between surfaces and walls of several layers (`heat`); what animals eat and where they live (`nature`); solubility, equilibrium constants, cell voltages, half reactions, drawings and names of molecules (`solutions`); partial, delayed and boundary eigenvalue problems, and the methods of Lie and Kovacic (`equations`). Yields of bonds, prices of options and how long savings last (`prices`) are built and switched off until somebody from the field has read them.
 
+Of wave 4 these are left: circuits with several loops, transistors, the resistor for a LED of which only the colour is known, lead batteries emptied quickly (`electricity`); keys and certificates, a cron line from words (`computing`); distances and times by road (`maps`); tides and the earthquakes of the last days (`earth`); what a first name means (`people`); clocks, points pulled in a picture, films and forms with two ends or two directions (`controls`); slides, looks of one's own, and every command that reaches into the notebook that is open (`documents`); mixed sheets, sheets by school year, word problems and guided work (`practice`). What a person owns and private lives stay out. Voltage drop, the resistance of a wire, wire gauges and three-phase power are built and switched off until an electrician has read them; for the size of a cable or a fuse Quod only says that an electrician has to answer.
+
 Still to come with wave 3: joining the readers of the older crates into the areas that now answer the same questions, and retiring them; and a pass over the questions that Ask reads in an odd way, whose answers now say what was read.
 
-No person has read an entry of these areas yet, so their answers count as "checked" unless the checker proved them or the kernel's own functions gave them. Reading them is the next thing that somebody can do for Quod. Begin with `body`, then with entries where a mistake costs something: concrete, paint and electricity in `home`, nutrients in `food`, the chance to live to an age in `society`. `quod-all review NAME` lists what waits.
+No person has read an entry of these areas yet, so their answers count as "checked" unless the checker proved them or the kernel's own functions gave them. Reading them is the next thing that somebody can do for Quod. Begin with `body` and with the entries of `electricity` that wait for an electrician, then with entries where a mistake costs something: concrete, paint and electricity in `home`, nutrients in `food`, the chance to live to an age in `society`. In `people` the file `inventions.txt` was written by hand and has the thinnest sources, and the word parts and lists of forms in `words` were written by hand too. `quod-all review NAME` lists what waits.
 
 Beside them `elements`, `graphs`, `molecules` and `planets` can compute something, with the numbers, units and shared forms that belong to the contract itself. What the areas do not read of money, chance, statistics, countries and much of the calculus is still answered by the older readers of `quod-ask`, which become areas one after the other.
 

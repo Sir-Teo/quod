@@ -48,7 +48,11 @@ They share one engine and one kind of result. Any answer of Ask opens as a noteb
 | Files and formats | broad | first versions: CSV, JSON, XML, workbooks, archives, pictures and sound as values, both ways; files only with leave. MATLAB files are next |
 | Daily life: food, home, sky, society | broad in Wolfram\|Alpha | first versions as areas, with their sources |
 | Assumptions and proof export (Lean) | partial | next |
-| Images, sound, signals, control, maps | broad | later |
+| Maps, the Earth, people | very broad | first versions as areas: distances, borders and maps of our own; earthquakes, volcanoes, climate; lives, offices and prizes |
+| Electricity, computers and codes | broad | first versions as areas: circuits of one source, colour codes, filters; addresses, check digits, characters, QR codes |
+| Exercises | in a product of its own | first version: sheets on 36 topics, answers judged for value and form, hints |
+| Controls and documents | excellent | first versions: forms and sliders on every page, notebooks as values and as web page, Markdown or LaTeX |
+| Images, sound, signals, control | broad | later |
 | Live feeds: weather, markets, sport | licensed data | not planned; needs paid sources and a server |
 
 ## Projects that stand alone
@@ -59,9 +63,9 @@ The number library, the plotter, the checker, the fact packs and the notebook fo
 
 1. **No wrong answer with a badge.** The trust gate (`tests/trust`) blocks everything else.
 2. **The foundation.** One kernel that every engine is written against, before any of them is joined to it: fast exact numbers, compact expressions, packed arrays, a real evaluator, assumptions, and results that carry their conditions and evidence.
-3. **Ask**: the new engines joined behind one box. The page is there: live graphs, steps, sources, links, use without a connection. Next: more questions understood, and answers that are maps.
+3. **Ask**: the new engines joined behind one box. The page is there: live graphs, steps, sources, links, use without a connection. Next: more questions understood.
 4. **Notebook** with live 2D and 3D graphics, and single-file documents.
-5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out. Waves 1, 2 and 3 are built.
+5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out. Waves 1 to 4 are built.
 6. **Depth**, area by area after that, with a published score: solved, refused, wrong.
 
 "Better than Mathematica" is a claim to be earned with that score, so it is not made anywhere yet.
