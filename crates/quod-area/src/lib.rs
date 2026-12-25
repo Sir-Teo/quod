@@ -20,6 +20,7 @@ pub mod layout;
 pub mod pack;
 mod random;
 mod say;
+pub mod series;
 pub mod tables;
 pub mod unit;
 pub use forms::FORMS;
