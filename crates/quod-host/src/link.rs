@@ -41,7 +41,7 @@ fn looked_up(t: &Table, f: &Form, args: &[Expr]) -> bool {
     f.entry.looks != Some(false) && (f.entry.looks == Some(true) || f.params.iter().zip(args).all(|(p, a)| !amount(p, a)))
 }
 fn weighed(s: &str) -> bool {
-    s.split_once(' ').is_some_and(|(n, _)| n.parse::<f64>().is_ok())
+    s.split_once(' ').is_some_and(|(n, _)| n.trim_end_matches(char::is_alphabetic).parse::<f64>().is_ok())
 }
 /// A definition that only hands its words on to another function is as good as what that one says.
 fn passes_on(e: &Expr) -> bool {

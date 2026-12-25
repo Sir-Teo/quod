@@ -44,7 +44,7 @@ mix 1 kg ice with 200 g water at 20 c	MixTemperature[{Quantity[1, "kg"], "ice", 
 mix 1 kg of water at 176 f with 1 kg at 68 f	MixTemperature[{Quantity[1, "kg"], "water", Quantity[176, "degF"]}, {Quantity[1, "kg"], "water", Quantity[68, "degF"]}]	
 a 0.5 kg copper block at 100 C is dropped into 1 kg of water at 20 C final temperature	MixTemperature[{Quantity[1/2, "kg"], "copper", Quantity[100, "degC"]}, {Quantity[1, "kg"], "water", Quantity[20, "degC"]}]	
 mix 200 g water at 80 C with 300 g water at 20 C final temperature	MixTemperature[{Quantity[200, "g"], "water", Quantity[80, "degC"]}, {Quantity[300, "g"], "water", Quantity[20, "degC"]}]	
-mix 1 kg of glycerin at 400 c with 1 kg of copper at 20 c	MixTemperature[{Quantity[1, "kg"], "glycerin", Quantity[400, "degC"]}, {Quantity[1, "kg"], "copper", Quantity[20, "degC"]}]	
+mix 1 kg of lead at 400 c with 1 kg of copper at 20 c	MixTemperature[{Quantity[1, "kg"], "lead", Quantity[400, "degC"]}, {Quantity[1, "kg"], "copper", Quantity[20, "degC"]}]	
 mix 1 l at 90 with 1 l at 10	MixWaterTemperature[Quantity[1, "l"], 90, Quantity[1, "l"], 10]	
 mix 1 l at 190 with 1 l at 10	MixWaterTemperature[Quantity[1, "l"], 190, Quantity[1, "l"], 10]	
 how much water at 10 c to cool 1 l of water at 90 c to 60 c	WaterToReach[{Quantity[1, "l"], "water", Quantity[90, "degC"]}, Quantity[10, "degC"], Quantity[60, "degC"]]	

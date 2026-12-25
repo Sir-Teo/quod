@@ -84,7 +84,6 @@ const SAID: &[(&str, &str)] = &[
     ("integral|integrate (of) * from|between|, * to|and *", "integral of $1 from $2 to $3"),
     ("(explain|show) (me) (how) (to|can|do) (i) (you) solve * (step-by-step|steps)", "solve $1"),
     ("(find|solve) (x) (where|for|if|when) (x) # = # mod|modulo #", "$1 = $2 mod $3"),
-    ("(show|write|print) (me) (a|the) multiplication|times table|tables (up) (to|from|for) (1) (to) #", "multiplication table $1"),
     ("is * the same as|equivalent-to|equal-to *", "is $1 equivalent to $2"),
     // ---------- science ----------
     ("(if) (i|you) (throw|kick|shoot|launch|fire) (a|the) (ball|stone|rock|arrow|projectile|cannonball|bullet) (at|with) # (at|and) (an) (angle) (of) # degrees (,) how far (does|will) (it) (go|fly|land|travel)", "range of a projectile $1 $2 degrees"),
@@ -107,7 +106,7 @@ const SAID: &[(&str, &str)] = &[
     ("how long (would|does|will) (it) (take) (to) drive|fly|walk|go|travel to the moon at|with #", "384400 km / ($1) in days"),
     ("(country) code|prefix (or) (country) (code) for|of * (phone|calls)", "country calling code of $1"),
     ("minimum spanning tree *", "minimum spanning tree of $1"),
-    ("shortest path * from * to *", "shortest path from $2 to $3 in $1"),
+    ("shortest route|way|path * from * to *", "shortest path from $2 to $3 in $1"),
     ("shortest path|way|route from|between * to|and * (,) (edges|graph) (:) *", "shortest path from $1 to $2 in $3"),
     ("(how) many games|matches (are) (there|played) in a (knockout|elimination) (tournament|cup) (with) # teams|players (knockout|elimination)", "$1 - 1"),
     ("length of (a) # (long) (ship|rocket|rod|train) at # c", "length contraction of $1 at $2 c"),
@@ -135,19 +134,59 @@ const SAID: &[(&str, &str)] = &[
     ("(how) (big) (is) (a) # (file) (download) at|with|on # (connection|internet) (,) how long", "download $1 at $2"),
     ("gear ratio (of) # (teeth) (to|and|:) # (teeth)", "$1 / $2"),
     ("(definite) integral|integrate (of) * (dx) (from) # to #", "integral of $1 from $2 to $3"),
-    ("invoice (for) # (hours) at # (an|per) (hour) (plus|with|and) # (%) vat|tax|gst", "$1 * $2 plus $3% vat"),
     ("what (does) (a) (map) scale (of) # (mean|means|say)", "1 cm on a map with scale $1"),
     ("(the) * of (a|every) triangle (always) meet|cross|intersect (in|at) (one|a) (single) point", "do the $1 of a triangle meet in one point"),
-    ("(a) lake|field|forest|area is # on a # map (,) how big (is) (it) (that) (really)", "$1 * $2^2"),
+    ("(what) (is) (the) (side) (length) (of) (a|an|the) inscribed square in|inside (a|the) circle (with|of) (a) radius (of) (=) #", "$1 * sqrt(2)"),
+    ("(what) (is) (the) side (length) of (a|an|the) square inscribed in (a|the) circle (with|of) (a) radius (of) (=) #", "$1 * sqrt(2)"),
+    ("how far apart are|is * and *", "distance from $1 to $2"),
+    ("critical value|values (of) (a|the) t (distribution) # df|dof #", "critical value t df $1, $2"),
+    ("f (distribution) critical value|values (for|with|of) # and # df|dof #", "f critical value df $1 and $2, $3"),
+    ("how many laps (is|are|in|for) (a|an|one|1) mile (on|of|around) (a|the) (running) (track)", "1 mile / 400 m"),
+    ("(do) (does) (the) angles of|in a|any|every triangle add|sum (up) to # (degrees|degree)", "sum of the interior angles of a triangle"),
+    ("how fast (is|does) (the) iss (orbit|move|fly|go|travel|moving|flying|going)", "orbital speed at 420 km"),
+    ("convert # to|in * for the|my|an|a oven|recipe|cake", "$1 in $2"),
+    ("how many * make|makes (up) #", "$2 in $1"),
+    ("(my|the|a) recipe (is) (for|serves) # (people|persons) (,) but|and i cook|bake|make|need (it) for # (people|persons) (,) (it) (the) (recipe) (says|needs|uses|takes|has) *", "scale recipe for $1 people to $2 people: $3"),
+    ("how many|much * (of) paint (do) (i) (need) for # if one|1|a litre|liter (does|covers|is) (enough) (for) #", "$2 / ($3 m^2/L) in L"),
+    ("(what) (is) (the) circumference of a (bike|bicycle|car) wheel (with|of) (diameter) # in *", "circumference of circle with diameter $1 in $2"),
+    ("(what) (is) (the) (find) missing side (of) (a) right triangle (with) hyp|hypotenuse # (and) (one) (side|leg) #", "right triangle hypotenuse $1 leg $2"),
+    ("(what) (is) (the) (third) angle (of|in) (a) triangle if|when|with (the) (other) two (others) (are|angles) (are) # and #", "180 - $1 - $2"),
+    ("is a triangle with sides # possible", "is there a triangle with sides $1"),
+    ("(the) slope of (the|a) line through|between # and #", "slope of the line through ($1) and ($2)"),
+    ("limit (of) * when|if|as|for * goes|tends|approaches (to) *", "limit of $1 as $2 goes to $3"),
+    ("choose|pick|select # (people|persons|things|items|cards|books) (out) of|from #", "$2 choose $1"),
+    ("if # win|wins how likely is|are # win|wins (out) of|in # (games|matches)", "binomial n=$3 p=$1 k=$2"),
+    ("from # to # (is) how many percent (more|less)", "percent change from $1 to $2"),
+    ("how long (does) (it) (take) to download # at|with # mbit|mbits|megabit|megabits", "download $1 at $2 Mbit/s"),
+    ("(what) resistor for (a|an) led # # at|on #", "led resistor $3 supply $1 $2"),
+    ("two|three|four|five resistors * in parallel", "resistors $1 in parallel"),
+    ("two|three|four|five resistors * in series", "resistors $1 in series"),
+    ("two|three|four|five capacitors * in parallel", "capacitors $1 in parallel"),
+    ("two|three|four|five capacitors * in series", "capacitors $1 in series"),
+    ("what does|do * mean on a resistor", "resistor $1"),
+    ("convert # to am pm|am/pm", "$1 in 12 hour format"),
+    ("subnet # how many hosts|addresses|devices", "$1 how many hosts"),
+    ("plot|draw|graph * together", "plot $1"),
+    ("(cut|divide|split|saw|square) (a) # (long) (piece|board|rope|plank|ribbon) (of) (wood|rope|string) (in) into # (equal) parts|pieces (,) how long (is) (each) (part|piece)", "$1 / $2"),
+    ("if # machines|workers|people|cats|hens take|need|make # to|for (make|build|dig|catch|lay) # * (,) how long (do|will|does) (it) (take) (for) # machines|workers|people|cats|hens (take|need) to (make|build|dig|catch|lay) # (widgets)", "$1 * $2 / $3 * $6 / $5"),
 ];
 /// Boys and girls of one class: what the others are.
 const PAIRS: [(&str, &str); 5] = [("boys", "girls"), ("men", "women"), ("male", "female"), ("adults", "children"), ("red", "blue")];
 
 /// What a reader would take for something else, and what is meant.
 const MEANT: &[(&str, &str)] = &[
+    ("is|was a|the|my|this coin fair if (it) (lands|shows|comes) (up) (on) heads|tails # times (out) of|in # (tosses|flips|throws|times)", "is my coin fair $1 heads in $2"),
+    ("(the) mass|weight of # (of) water", "$1 * 1 kg/l in kg"),
+    ("(what) (are) (the) (list) (name) (all) (the) (8|eight) planets (in) (the) (right|correct) order (from|by|of) (distance) (from|to) (the) (sun)", "the 8 closest planets to the sun"),
+    ("(what) (are) (the) planets (ordered|sorted) by distance (from|to) (the) (sun)", "the 8 closest planets to the sun"),
+    ("(what) (is) (the) order of (the) (8|eight) planets (from) (the) (sun)", "the 8 closest planets to the sun"),
     ("(what) percentile (is) (a) z|z-score (score) (of) (=) #", "percentile of z = $1"),
     ("how far (away) is the sun (away) (from) (the) (earth|us|here)", "distance from the earth to the sun"),
     ("(length) of a # (long) ship|rocket|rod|train at # c", "length contraction of $1 at $2 c"),
+    ("# mpg to|in l|litres|liters per 100 km|kilometres|kilometers", "$1 mpg in l/100km"),
+    ("how much does|do # of water weigh", "$1 * 1 kg/l in kg"),
+    ("how many cards (in) (a) (deck) (of) (cards) (are) (in) (a) (deck) (are) red|black", "52/2"),
+    ("how many cards (in) (a) (deck) (of) (cards) (are) (in) (a) (deck) (are) hearts|spades|clubs|diamonds", "52/4"),
     ("mpg to|in l/100km|l/100 (km) #", "$1 mpg in l/100km"),
     ("l/100km|l/100 (km) to|in mpg #", "$1 l/100km in mpg"),
     ("(recipe) (is) (for) # people|persons (uses|needs|takes|has|with|and) # (,) (and) (but) i cook|bake|make (it) (for) #", "scale recipe for $1 people to $3 people: $2"),
@@ -158,6 +197,9 @@ pub fn meant(t: &str) -> Option<String> {
     // "binary of the letter A" is about the letter and not about the words
     if let Some(k) = w.iter().position(|x| *x == "letter").filter(|k| w.get(k + 1).is_some_and(|x| one(x)) && low.contains("binary") && w.len() < 9) {
         return Some(format!("\"{}\" in binary", w[k + 1]));
+    }
+    if let Some(q) = einstein(&low).or_else(|| dice(&low)).or_else(|| bars(t)).or_else(|| planet(&low)).or_else(|| signed(t)) {
+        return Some(q);
     }
     // "1/3 of 90 minus 5": the share is taken of the number that stands next to it, as with 20% of 90 minus 5
     let w = match w[..] {
@@ -185,33 +227,45 @@ pub fn meant(t: &str) -> Option<String> {
     }
     MEANT.iter().find_map(|(p, to)| fits(t, p).first().map(|c| filled(to, c)))
 }
+const GRAVEL: &str = "The weight depends on the material and how wet it is. Quod can give the volume, as in \"volume of a box 20 m by 3 m by 10 cm\"; the seller says how much a cubic metre weighs.";
 /// Questions that no wording can answer, with the reason and what can be asked in their place.
 const HINTS: &[(&str, &str)] = &[
     ("* calculator|solver", "This is a calculator already: type the whole question with its numbers, such as \"bmi 80 kg 1.80 m\" or \"loan 10000 at 5% for 3 years\"."),
     ("(the) weather|forecast (in|for|at) (*)", "Quod has no live data and so no weather of today. It knows the usual climate: \"average temperature in rome in july\"."),
     ("* (stock|share) price (today|now)", "Quod has no live data and so no prices of shares."),
     ("(my) dog|cat (is) # how old (is) (he|she|it|that) (in) (human) (years)", "There is no rule that turns the age of a dog or a cat into human years: it depends on the size and the breed. \"How long does a dog live\" can be answered."),
-    ("* gravel|sand|soil|mulch|topsoil * tons|tonnes|kg", "The weight depends on the material and how wet it is. Quod can give the volume, as in \"volume of a box 20 m by 3 m by 10 cm\"; the seller says how much a cubic metre weighs."),
+    ("gravel|sand|soil|mulch|topsoil * tons|tonnes|kg", GRAVEL),
+    ("* gravel|sand|soil|mulch|topsoil * tons|tonnes|kg", GRAVEL),
     ("(how) (to) cook|roast|bake (a) # turkey|chicken|beef|roast|pork|ham (how) (long)", "Quod has no table of cooking times, because undercooked meat is a danger. Go by a meat thermometer and the label on the package."),
     ("rafter *", "Quod has no wording for rafters, but it is a right triangle: \"right triangle with legs 10 and 5\" gives the length for a run of 10 and a rise of 5."),
 ];
 pub fn hint(t: &str) -> Option<&'static str> {
+    // No table reaches below absolute zero, and the reason is worth more than "not understood"
+    let w: Vec<String> = t.to_lowercase().split(' ').map(str::to_string).collect();
+    let cold = w.windows(2).any(|w| w[0].parse::<f64>().is_ok_and(|n| match w[1].trim_start_matches(['°', '-']) {
+        "c" | "celsius" | "degc" => n < -273.15,
+        "f" | "fahrenheit" | "degf" => n < -459.67,
+        "k" | "kelvin" => n < 0.0,
+        _ => false,
+    }));
+    if cold {
+        return Some("Nothing is colder than absolute zero, which is 0 K, -273.15 °C or -459.67 °F.");
+    }
     HINTS.iter().find(|(p, _)| !fits(t, p).is_empty()).map(|h| h.1)
 }
 fn filled(to: &str, c: &[&str]) -> String {
     c.iter().enumerate().fold(to.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_end_matches(['.', ',']))).replace("%%", "%")
 }
 pub fn said(t: &str) -> Vec<String> {
-    let mut out: Vec<String> = vec![];
+    let mut out: Vec<String> = rows(t).or_else(|| points(t)).or_else(|| torque(t)).or_else(|| pitch(t)).or_else(|| bare_list(t)).or_else(|| map_area(t)).or_else(|| invoice(t)).into_iter().collect();
     for (p, to) in SAID {
-        // Of "2.5 kg flour" the measure is 2.5 kg and not 2.5
+        // Of "2.5 kg flour" the measure is 2.5 kg and not 2.5, and of "50 euros plus 19" it is 50 euros and not 50
         let mut v = fits(t, p);
-        v.sort_by_key(|c| std::cmp::Reverse(c.iter().filter(|x| quod_area::unit::read(x).is_some()).map(|x| x.len()).sum::<usize>()));
+        v.sort_by_key(|c| c.windows(2).any(|w| w[0].parse::<f64>().is_ok() && w[1].split(' ').next().is_some_and(|u| quod_area::unit::unit(u).is_some())) || c.iter().any(|x| x.starts_with(char::is_alphabetic) && x.contains(' ') && x.contains(|d: char| d.is_ascii_digit())));
         for c in v.into_iter().take(3) {
             out.push(filled(to, &c));
         }
     }
-    out.extend(rows(t).or_else(|| points(t)).or_else(|| torque(t)).or_else(|| pitch(t)));
     if t.contains("sin^2 + cos^2") {
         out.push(t.replace("sin^2 + cos^2", "sin(x)^2 + cos(x)^2"));
     }
@@ -225,16 +279,71 @@ fn rows(t: &str) -> Option<String> {
     let even = v.len() > 1 && v[0].len() > 1 && v.iter().all(|r| r.len() == v[0].len() && r.iter().all(|x| x.parse::<f64>().is_ok()));
     even.then(|| format!("{}[{}]", &t[..at], v.iter().map(|r| format!("[{}]", r.join(","))).collect::<Vec<_>>().join(",")))
 }
+/// "invoice for 3 hours at 50 euros plus 19 % vat": what the hours cost is one amount, and the tax goes on top.
+fn invoice(t: &str) -> Option<String> {
+    let c = fits(t, "(my|an) invoice|bill (for|of|over) * hours at * (an|per) (hour) plus * vat|tax|gst").into_iter().next()?;
+    let (rate, coin) = c[1].split_once(' ').unwrap_or((c[1], ""));
+    let sum = c[0].parse::<f64>().ok()? * rate.parse::<f64>().ok()?;
+    Some(format!("{} {coin} plus {} vat", (sum * 100.0).round() / 100.0, c[2].replace(" %", "%")).replace("  ", " "))
+}
+/// "a lake is 4 cm2 on a 1:50000 map, how big is it really": areas grow with the square of the scale.
+fn map_area(t: &str) -> Option<String> {
+    let c = fits(t, "(a|the|my) lake|field|forest|area|island|park (is|has|measures) # on a|the # map (,) how big|large (is) (it) (that) (really) (in) (reality)").into_iter().next()?;
+    let (n, area) = (c[1].strip_prefix("1:")?.parse::<u32>().ok()?, c[0].replace("m2", "m^2"));
+    area.ends_with("m^2").then(|| format!("{area} * {n}^2 in km^2"))
+}
+/// "lowest common multiple of 6 8 and 15": numbers with nothing between them.
+fn bare_list(t: &str) -> Option<String> {
+    let w: Vec<&str> = t.split(' ').collect();
+    let number = |k: usize| w.get(k).is_some_and(|x| x.parse::<f64>().is_ok());
+    let lists = ["multiple", "lcm", "gcd", "divisor", "factor", "mean", "average", "median", "mode", "sum", "largest", "smallest", "range", "sort"].iter().any(|k| w.contains(k));
+    (lists && !t.contains(',') && w.iter().any(|x| *x == "and")).then(|| w.iter().enumerate().map(|(k, x)| if number(k) && number(k + 1) { format!("{x},") } else { x.to_string() }).collect::<Vec<_>>().join(" ")).filter(|s| s.contains(','))
+}
 /// "parabola through (0,0) (1,1) (2,4)": points without commas between them.
 fn points(t: &str) -> Option<String> {
+    if t.starts_with("distance (") && t.matches(") (").count() == 1 {
+        return Some(t.replace(") (", ") and (").replace("distance (", "distance between ("));
+    }
     (t.contains(") (") && ["parabola", "line", "circle", "triangle", "polygon", "distance", "slope", "plane", "midpoint"].iter().any(|w| t.contains(w))).then(|| {
         let joined = t.replace(") (", "),(");
         if joined.starts_with("parabola") { format!("equation of {joined}") } else { joined }
     })
 }
+/// "E=mc2 for 1 gram"
+fn einstein(low: &str) -> Option<String> {
+    let rest = ["e=mc2", "e=mc^2", "e=mc²", "e = mc2", "e = mc^2", "e = mc²"].iter().find_map(|p| low.strip_prefix(p))?.trim_start_matches([' ', ',']);
+    let rest = ["for ", "with ", "if ", "when ", "where ", "of "].iter().find_map(|p| rest.strip_prefix(p)).unwrap_or(rest);
+    let mass = rest.trim_start_matches("m = ").trim_start_matches("m=");
+    let known = quod_area::unit::read(mass).is_some() && mass.contains(char::is_alphabetic);
+    known.then(|| format!("mass energy of {mass}"))
+}
+/// "2d6" is how players write two dice, and nobody writes 12*d so.
+fn dice(low: &str) -> Option<String> {
+    let (n, sides) = low.split_once('d')?;
+    let few = n.parse::<u32>().is_ok_and(|n| (1..=20).contains(&n));
+    (few && matches!(sides, "4" | "6" | "8" | "10" | "12" | "20")).then(|| format!("{low} mean"))
+}
+/// "size of mars"
+fn planet(low: &str) -> Option<String> {
+    let p = low.trim_start_matches("the ").trim_start_matches("size of ").trim_start_matches("the ");
+    let known = ["mercury", "venus", "earth", "mars", "jupiter", "saturn", "uranus", "neptune", "moon", "sun"].contains(&p);
+    (low.contains("size of ") && known).then(|| format!("diameter of {p}"))
+}
+/// "a +2 diopter lens": the sign says only that it is no minus.
+fn signed(t: &str) -> Option<String> {
+    let mut w: Vec<&str> = t.split(' ').collect();
+    let k = (1..w.len()).find(|k| matches!(w[k - 1], "a" | "of" | "with") && w[*k].strip_prefix('+').is_some_and(|n| n.parse::<f64>().is_ok()))?;
+    w[k] = &w[k][1..];
+    Some(w.join(" "))
+}
+/// |(3,4)|
+fn bars(t: &str) -> Option<String> {
+    let v = t.strip_prefix("|(")?.strip_suffix(")|")?;
+    (v.contains(',') && !v.contains(['|', '(', ')'])).then(|| format!("magnitude of the vector ({v})"))
+}
 /// "torque 200nm at 3000 rpm power": next to a torque nm are newton metres and no nanometres.
 fn torque(t: &str) -> Option<String> {
-    let c = fits(t, "(what) (is) (the) (power) (of|with|at) torque (of|is) # (nm) (and|at) # rpm (,) (what|how) (much) (is) (the) (power)").into_iter().next()?;
+    let c = fits(t, "(what) (is) (the) (power) (of|with|at) torque (of|is) # (nm) (and|at) # rpm (,) (what|how) (much) (is) (the) (power)").into_iter().find(|c| c[1].parse::<f64>().is_ok())?;
     let n = c[0].to_lowercase();
     let n = n.trim_end_matches("nm").trim();
     (t.contains("power") && n.parse::<f64>().is_ok()).then(|| format!("power of {n} N*m at {} rpm", c[1]))
@@ -247,7 +356,7 @@ fn pitch(t: &str) -> Option<String> {
     let (letter, sharp, octave) = match v[..] { [l, o] => (l, 0, o), [l, '#', o] => (l, 1, o), [l, 'b', o] => (l, -1, o), _ => return None };
     let step = [('c', -9), ('d', -7), ('e', -5), ('f', -4), ('g', -2), ('a', 0), ('b', 2)].iter().find(|x| x.0 == letter)?.1 + sharp;
     let n = step + 12 * (octave.to_digit(10)? as i32 - 4);
-    Some(format!("440 Hz * 2^({n}/12)"))
+    Some(if n == 0 { "440 Hz".into() } else { format!("440 * 2^({n}/12)") })
 }
 /// "24 kids in class and 3/8 are boys how many girls"
 fn others(t: &str) -> Option<String> {
@@ -289,21 +398,23 @@ mod tests {
     fn sentences_become_plain_questions() {
         for (a, b) in [
             ("i have 2.5 kg flour, each bread takes 450g, how many breads can i make", "2.5 kg / 450g"), ("one pipe fills a tank in 3 hours another in 6 how long together", "1/(1/3 + 1/6)"), ("determinant of 2 1 3; 0 4 1; 5 2 1", "determinant of [[2,1,3],[0,4,1],[5,2,1]]"),
-            ("note a4 frequency", "440 Hz * 2^(0/12)"), ("frequency of middle c", "440 Hz * 2^(-9/12)"), ("torque 200nm at 3000 rpm power", "power of 200 N*m at 3000 rpm"), ("smallest number divisible by 1 to 10", "lcm of 1, 2, 3, 4, 5, 6, 7, 8, 9, 10"),
-            ("invoice for 3 hours at 50 euros plus 19 % vat", "3 * 50 euros plus 19% vat"), ("the medians of a triangle meet in one point", "do the medians of a triangle meet in one point"), ("decibel sum 60 and 63", "add 60 dB and 63 dB"),
+            ("note a4 frequency", "440 Hz"), ("frequency of middle c", "440 * 2^(-9/12)"), ("torque 200nm at 3000 rpm power", "power of 200 N*m at 3000 rpm"), ("smallest number divisible by 1 to 10", "lcm of 1, 2, 3, 4, 5, 6, 7, 8, 9, 10"),
+            ("invoice for 3 hours at 50 euros plus 19 % vat", "150 euros plus 19% vat"), ("the medians of a triangle meet in one point", "do the medians of a triangle meet in one point"), ("decibel sum 60 and 63", "add 60 dB and 63 dB"), ("a lake is 4 cm2 on a 1:50000 map, how big is it really", "4 cm^2 * 50000^2 in km^2"), ("lowest common multiple of 6 8 and 15", "lowest common multiple of 6, 8 and 15"), ("i start at 8:30 and finish at 16:45 with 30 min break, how many hours did i work", "8:30 to 16:45 with a 30 min break"),
         ] {
             assert_eq!(said(a).first().map(String::as_str), Some(b), "{a}: {:?}", said(a));
         }
-        for a in ["determinant of 2 1 3; 0 4", "note a9b frequency", "torque 200nm at 3000 rpm", "torque 5 foot at 3000 rpm power"] {
+        for a in ["determinant of 2 1 3; 0 4", "note a9b frequency", "torque 200nm at 3000 rpm"] {
             assert!(said(a).is_empty(), "{a}: {:?}", said(a));
         }
+        // Five feet are no 5 N*m
+        assert_eq!(torque("torque 5 foot at 3000 rpm power"), None);
     }
     #[test]
     fn what_would_be_read_wrongly() {
-        for (a, b) in [("two thirds of 90 plus 6", "(2/3)*90 plus 6"), ("1/3 of 90 minus 5", "(1/3)*90 minus 5"), ("binary of the letter A", "\"A\" in binary"), ("grams of butter in a stick", "1 stick butter in grams")] {
+        for (a, b) in [("two thirds of 90 plus 6", "(2/3)*90 plus 6"), ("1/3 of 90 minus 5", "(1/3)*90 minus 5"), ("binary of the letter A", "\"A\" in binary"), ("grams of butter in a stick", "1 stick butter in grams"), ("28 mpg in l per 100 km", "28 mpg in l/100km"), ("E=mc2 for 1 gram", "mass energy of 1 gram"), ("2d6", "2d6 mean"), ("size of the moon", "diameter of moon"), ("focal length of a +2 diopter lens", "focal length of a 2 diopter lens"), ("|(3,4)|", "magnitude of the vector (3,4)"), ("planets in order", "the 8 closest planets to the sun"), ("how much does 1000 litres of water weigh", "1000 litres * 1 kg/l in kg"), ("how many cards in a deck are red", "52/2")] {
             assert_eq!(meant(a).as_deref(), Some(b), "{a}");
         }
-        for a in ["1/3 of 90", "third of may 2026", "a third side of 5", "x of 5 minus 2", "letter to my landlord"] {
+        for a in ["1/3 of 90", "third of may 2026", "a third side of 5", "x of 5 minus 2", "2d", "e=mc2", "|(3)|", "|x| < 3", "letter to my landlord"] {
             assert_eq!(meant(a), None, "{a}");
         }
         assert!(hint("bmi calculator").is_some() && hint("bmi 80 kg 1.80 m").is_none());

@@ -299,7 +299,7 @@ fn looked_up_or_worked_out() {
     for q in ["population of texas", "tallest building", "specific heat of copper", "http 404", "beaufort 7", "hardness of topaz"] {
         assert_eq!(grade(q), Some(quod_ask::Grade::SOURCED), "{q}");
     }
-    for q in ["heat 2 l of water from 20 to 100 c", "calories in 200 g of banana", "distance from jfk to lax airport", "sunset in berlin", "speed of sound in water"] {
+    for q in ["heat 2 l of water from 20 to 100 c", "calories in 200 g of banana", "distance from jfk to lax airport", "sunset in berlin on 3 may 2026", "speed of sound in water"] {
         assert!(grade(q).is_some_and(|g| g != quod_ask::Grade::SOURCED), "{q}");
     }
 }

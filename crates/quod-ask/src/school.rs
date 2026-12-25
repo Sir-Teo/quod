@@ -140,7 +140,10 @@ pub fn ambiguous(t: &str, cx: &Context, brain: &mut dyn Brain) -> Reply {
     }
     if let Some(n) = lo.strip_prefix("times table").or(lo.strip_prefix("multiplication table")).or(lo.strip_prefix("table of ").or(lo.strip_prefix("table for ")).filter(|n| whole(n).is_some())) {
         let n = n.trim().trim_start_matches("of ").trim_start_matches("for ").trim();
-        return table(n).map(Ok);
+        // "up to 12" is no number and asks for the whole square
+        if let Some(f) = table(n) {
+            return Some(Ok(f));
+        }
     }
     if let Some(f) = try_fit(&lo, &["(make) (a|the) multiplication|times table|tables up-to|to|until *", "(make) (a|the) multiplication|times table|tables from 1 to *"], |c| square(whole(c[0]).filter(|n| (1..=30).contains(n))?)) {
         return Some(Ok(f));

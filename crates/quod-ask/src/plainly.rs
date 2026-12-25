@@ -113,7 +113,6 @@ const SHAPES: &[(&str, &str)] = &[
     ("population of (people) named|called *", "how many people are named $1"),
     ("(what) (is) (the) latex (code) for|of (the) square root of *", "latex of sqrt($1)"),
     ("write|convert|put|give (me) * in|into|to|as latex", "latex of $1"),
-    ("invoice (for) * hours at * euros plus * vat", "$1 * $2 euros plus $3 vat"),
     ("invoice (for|of|over) (number) * including|incl * vat|tax (,) (net) (amount|price|total)", "$1 including $2 vat"),
     ("invoice (for|of|over) (number) * plus * vat|tax (,) (total|gross) (amount|price)", "$1 plus $2 vat"),
     ("invoice number * net * vat|tax *", "$2 plus $3 vat"),
@@ -676,6 +675,9 @@ pub fn others(t: &str) -> Vec<String> {
             add(v.join(" "));
         }
     }
+    // "square in a circle, radius 4" speaks of no 4 square inches
+    let inches = ["square in", "cubic in"].iter().any(|u| t.find(u).is_some_and(|k| !t[..k].trim_end().ends_with(|c: char| c.is_ascii_digit())));
+    out.retain(|q| !inches || !["square in", "cubic in"].iter().any(|u| q.ends_with(u)));
     out
 }
 
