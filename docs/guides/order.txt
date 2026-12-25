@@ -19,6 +19,7 @@ programs
 
 # School and science
 school
+practice
 numerals
 geometry
 units

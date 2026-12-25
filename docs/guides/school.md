@@ -68,9 +68,8 @@ Type your lines one below the other. Quod checks each step and says where it goe
 x = 6
 ```
 
-The tutorial for this is [Equations with every step](tutorial:equations).
+The tutorial for this is [Equations with every step](tutorial:equations). Exercises to practise with, and sheets to print, are in [Exercises](guide:practice).
 
 ## Not there yet
 
 - Reading a photo of an exercise. Quod does not guess what a picture says.
-- Exercises that are made for you.
