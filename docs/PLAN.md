@@ -236,7 +236,7 @@ Data: none; 500 exercises typed from textbooks that are out of copyright, as a t
 
 ### Wave 4: living documents, the Earth and its people, practising
 
-**`electricity`** (60). Ohm's law, power, resistors and capacitors in series and parallel, dividers, RC and RL times, alternating current, colour codes, wire tables, voltage drop, battery life, fields of coils and charges.
+**`electricity`** (60). Ohm's law, power, resistors and capacitors in series and parallel, dividers, RC and RL times, alternating current, colour codes, wire tables, voltage drop, battery life, fields of coils and charges. The first version is there; wires, voltage drop and three phases wait for an electrician. Still open: circuits with several loops and sources, transistors, Peukert's law.
 *resistor brown black red* · *12 V and 4 ohm, what current* · *100 and 220 ohm in parallel* · *wire for 20 A over 30 m*.
 Data: Tables of wire sizes and code colours, written from public standards. Truth: Checker on the relations; circuits solved a second time by the matrix of nodes. Traps: Peak against effective value; one or three phases; building rules differ by country and the page says that it does not replace them. Later: Circuits as values are in `circuits`; three-phase networks, machines.
 
@@ -260,7 +260,7 @@ Data: ICS chart (CC BY 4.0), USGS catalogue (public domain, cut by magnitude), W
 *when was marie curie born* · *how old was mozart when he died* · *nobel prize physics 1921* · *how common is the name emma*.
 Data: Wikidata cut (CC0; dead or holders of public office only), Nobel API (CC0), US Social Security names (CC0), US Census surnames (public domain). Truth: Second source for famous persons; ages computed from dates. Traps: No private facts of living people; persons of the same name shown side by side; age of the living needs today's date. Later: Family trees of rulers.
 
-**`computing`** (65). Bytes and data rates, screen sizes, characters and scripts, text codes, checksums, hashes, old ciphers, Morse, bar codes' numbers, network addresses, cryptography from the map.
+**`computing`** (65). Bytes and data rates, screen sizes, characters and scripts, text codes, checksums, hashes, old ciphers, Morse, bar codes' numbers, network addresses, cryptography from the map. The first version is there, with QR codes. Still open: keys and certificates, a cron line from words.
 *sha256 of hello* · *how long to download 5 GB at 50 Mbit/s* · *unicode for euro sign* · *morse code sos* · *192.168.1.0/24*.
 Data: Unicode names 174 KB (Unicode License v3). Truth: Python `hashlib`, `zlib`, `base64`, `ipaddress`, `unicodedata`; test vectors of the standards. Traps: MB against MiB, say which; a hash depends on the encoding of the text; ciphers for learning are named as unsafe. Later: Public key methods, certificates.
 
