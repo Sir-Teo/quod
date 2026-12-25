@@ -1,0 +1,47 @@
+Moons: size, mass (from GM and G = 6.6743e-20), distance from the planet, discovery: NASA/JPL Solar System Dynamics, 25 December 2026, time for one turn of NASA's Planetary Satellite Fact Sheets. Known moons then: Earth 1, Mars 2, Jupiter 115, Saturn 293, Uranus 29, Neptune 16, Pluto 5
+Ganymede		Jupiter	2631.20	1.48e+23	1070400	7.1546	1610	Galileo
+Titan		Saturn	2574.76	1.35e+23	1221900	15.945	1655	C. Huygens
+Callisto		Jupiter	2410.30	1.08e+23	1882700	16.689	1610	Galileo
+Io		Jupiter	1821.49	8.93e+22	421800	1.7691	1610	Galileo
+Moon		Earth	1737.4	7.35e+22	384400	27.322
+Europa		Jupiter	1560.80	4.8e+22	671100	3.5512	1610	Galileo
+Triton		Neptune	1352.60	2.14e+22	354800	5.8769	1846	W. Lassell
+Titania		Uranus	788.9	3.4e+21	436298	8.7059	1787	W. Herschel
+Rhea		Saturn	763.50	2.31e+21	527200	4.5175	1672	G.D. Cassini
+Oberon		Uranus	761.4	3.08e+21	583511	13.463	1787	W. Herschel
+Iapetus		Saturn	734.30	1.81e+21	3561700	79.33	1671	G.D. Cassini
+Charon		Pluto	606.0	1.59e+21	19600	6.3872	1978	J.W. Christy
+Umbriel		Uranus	584.7	1.28e+21	265986	4.1442	1851	W. Lassell
+Ariel		Uranus	578.9	1.25e+21	190929	2.5204	1851	W. Lassell
+Dione		Saturn	561.40	1.1e+21	377700	2.7369	1684	G.D. Cassini
+Tethys		Saturn	531.10	6.17e+20	295000	1.8878	1684	G.D. Cassini
+Enceladus		Saturn	252.10	1.08e+20	238400	1.3702	1789	W. Herschel
+Miranda		Uranus	235.8	6.44e+19	129846	1.4135	1948	G. Kuiper
+Proteus		Neptune	208.00	3.87e+19	117700	1.1223	1989	Voyager Science Team
+Mimas		Saturn	198.20	3.75e+19	186000	0.94242	1789	W. Herschel
+Nereid		Neptune	170.00		5513900	360.14	1949	G.P. Kuiper
+Hyperion		Saturn	135.00	5.55e+18	1481500	21.277	1848	W.C Bond, G.P. Bond, W. Lassell
+Phoebe		Saturn	106.50	8.31e+18	12929400	548	1898	W.H. Pickering
+Larissa		Neptune	96.00	3.82e+18	73600	0.55465	1989	Voyager Science Team
+Janus		Saturn	89.2	1.9e+18	151500	0.6945	1966, 1980	A. Dollfus (1966), D. Pascu (1980)
+Himalia		Jupiter	85.00	2.27e+18	11439000	250.57	1904	C.D. Perrine
+Amalthea		Jupiter	83.50	2.47e+18	181400	0.49818	1892	E.E. Barnard
+Galatea		Neptune	79.00	2.85e+18	62000	0.42874	1989	Voyager Science Team
+Despina		Neptune	74.00	1.75e+18	52600	0.33465	1989	Voyager Science Team
+Epimetheus		Saturn	58.2	5.26e+17	151400	0.6942	1977, 1980	J. Fountain, S. Larson (1977), D. Cruikshank (1980)
+Thebe		Jupiter	49.30	4.52e+17	221900	0.6745	1979	Voyager Science Team
+Prometheus		Saturn	43.1	1.6e+17	139400	0.613	1980	Voyager Science Team
+Pandora		Saturn	40.6	1.39e+17	141700	0.6285	1980	Voyager Science Team
+Thalassa		Neptune	40.00	3.53e+17	50100	0.31149	1989	Voyager Science Team
+Naiad		Neptune	29.00	1.28e+17	48300	0.2951	1989	Voyager Science Team
+Metis		Jupiter	21.50	3.75e+16	128000	0.29478	1979	Voyager Science Team
+Hydra		Pluto	18.5	3e+16	65200	38.2	2005	H.A. Weaver, S.A. Stern, M.J. Mutchler, A.J. Steffl, M.W. Buie, W.J. Merline, J.R. Spencer, E.F. Young, L.A. Young
+Helene		Saturn	18.00	7.19e+15	377600	2.7369	1980	P. Laques and J. Lecacheux
+Nix		Pluto	18.0	2.25e+16	49300	24.85	2005	H.A. Weaver, S.A. Stern, M.J. Mutchler, A.J. Steffl, M.W. Buie, W.J. Merline, J.R. Spencer, E.F. Young, L.A. Young
+Atlas		Saturn	15.1	5.54e+15	137700	0.6019	1980	Voyager Science Team
+Pan		Saturn	14.0	4.2e+15	133600	0.575	1990	M.R. Showalter
+Phobos		Mars	11.08	1.06e+16	9375	0.3187	1877	A. Hall
+Adrastea		Jupiter	8.20	2.1e+15	129000	0.29826	1979	Voyager Science Team
+Deimos		Mars	6.2	1.44e+15	23457	1.2625	1877	A. Hall
+Kerberos		Pluto	6.0		58300	32.17	2011	M.R. Showalter, D.P. Hamilton, S.A. Stern, H.A. Weaver, A.J. Steffl, L.A. Young
+Styx		Pluto	5.2		43200	20.16	2012	M.R. Showalter, H.A. Weaver, S.A. Stern, A.J. Steffl, M.W. Buie, W.J. Merline, M.J. Mutchler, R. Soummer, H.B. Throop

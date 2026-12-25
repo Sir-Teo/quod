@@ -1,0 +1,90 @@
+Missions: launch and rocket of the General Catalog of Artificial Space Objects (J. McDowell, CC BY 4.0), what they did and crews of the mission pages of NASA (public domain), 25 December 2026
+Sputnik 1	sputnik|ps-1	Soviet Union	1957-10-04	Sputnik		The first satellite of all. It beeped for three weeks
+Sputnik 2	laika's flight|ps-2	Soviet Union	1957-11-03	Sputnik		With the dog Laika, the first animal in orbit
+Explorer 1		United States	1958-02-01	Juno I		The first satellite of the United States. It found the belts of radiation round the Earth. In Florida it was still 31 January
+Luna 2	luna-2	Soviet Union	1959-09-12	Vostok-L		The first thing made by people that hit the Moon
+Luna 3	luna-3	Soviet Union	1959-10-04	Vostok-L		The first pictures of the far side of the Moon
+Vostok 1	gagarin's flight	Soviet Union	1961-04-12	Vostok	Yuri Gagarin	The first human in space, once round the Earth
+Mercury-Atlas 6	friendship 7|ma-6	United States	1962-02-20	Atlas D	John Glenn	The first American in orbit
+Mariner 2		United States	1962-08-27	Atlas Agena B		The first to reach another planet: it flew past Venus on 14 December 1962
+Vostok 6	vostok-6	Soviet Union	1963-06-16	Vostok	Valentina Tereshkova	The first woman in space
+Mariner 4		United States	1964-11-28	Atlas Agena D		The first close pictures of Mars, on 14 July 1965
+Voskhod 2	voskhod-2	Soviet Union	1965-03-18	Voskhod	Pavel Belyayev, Alexei Leonov	The first walk in space, by Leonov
+Luna 9	luna-9	Soviet Union	1966-01-31	Molniya		The first soft landing on the Moon
+Gemini 8		United States	1966-03-16	Titan II GLV	Neil Armstrong, David Scott	The first docking of two spacecraft
+Apollo 8		United States	1968-12-21	Saturn V	Frank Borman, James Lovell, William Anders	The first people who flew round the Moon
+Apollo 9		United States	1969-03-03	Saturn V	James McDivitt, David Scott, Rusty Schweickart	A test of the lunar module near the Earth
+Apollo 10		United States	1969-05-18	Saturn V	Thomas Stafford, John Young, Eugene Cernan	A rehearsal that went down to 15 km above the Moon
+Apollo 11	moon landing|first moon landing	United States	1969-07-16	Saturn V	Neil Armstrong, Buzz Aldrin, Michael Collins	The first people on the Moon: landed on 20 July 1969, back on 24 July 1969
+Apollo 12		United States	1969-11-14	Saturn V	Pete Conrad, Richard Gordon, Alan Bean	The second landing of people on the Moon, back on 24 November 1969
+Apollo 13		United States	1970-04-11	Saturn V	James Lovell, Jack Swigert, Fred Haise	An oxygen tank burst on the way, and the crew came back round the Moon on 17 April 1970
+Venera 7	venera-7	Soviet Union	1970-08-17	Molniya		The first to send data from the ground of another planet, Venus
+Luna 16	luna-16	Soviet Union	1970-09-12	Proton-K/D		The first robot that brought soil from the Moon
+Luna 17	lunokhod 1|lunokhod|luna-17	Soviet Union	1970-11-10	Proton-K/D		With Lunokhod 1, the first rover on another world
+Apollo 14		United States	1971-01-31	Saturn V	Alan Shepard, Stuart Roosa, Edgar Mitchell	The third landing of people on the Moon, back on 9 February 1971
+Salyut 1	salyut|first space station|salyut	Soviet Union	1971-04-19	Proton-K		The first space station
+Mariner 9		United States	1971-05-30	Atlas SLV-3C Centaur		The first to go into orbit round another planet: Mars, on 14 November 1971
+Apollo 15		United States	1971-07-26	Saturn V	David Scott, Alfred Worden, James Irwin	The first car on the Moon, back on 7 August 1971
+Pioneer 10		United States	1972-03-03	Atlas SLV-3C Centaur		The first at Jupiter, on 4 December 1973. Its last signal came on 23 January 2003
+Apollo 16		United States	1972-04-16	Saturn V	John Young, Ken Mattingly, Charles Duke	The fifth landing of people on the Moon, back on 27 April 1972
+Apollo 17	last moon landing|last mission to the moon	United States	1972-12-07	Saturn V	Eugene Cernan, Ronald Evans, Harrison Schmitt	The last landing of people on the Moon so far, back on 19 December 1972
+Pioneer 11		United States	1973-04-06	Atlas SLV-3D Centaur		At Jupiter on 3 December 1974 and as the first at Saturn on 1 September 1979
+Skylab	skylab 1	United States	1973-05-14	Saturn V		The first space station of the United States
+Mariner 10		United States	1973-11-03	Atlas SLV-3D Centaur		The first at Mercury, in March 1974
+Apollo-Soyuz	apollo soyuz|apollo soyuz test project|astp	United States, Soviet Union	1975-07-15	Saturn IB	Thomas Stafford, Vance Brand, Deke Slayton	The first meeting of spacecraft of two countries
+Viking 1	viking	United States	1975-08-20	Titan IIIE		Landed on Mars on 20 July 1976 and worked there until November 1982
+Viking 2		United States	1975-09-09	Titan IIIE		Landed on Mars on 3 September 1976 and worked there until April 1980
+Voyager 2		United States	1977-08-20	Titan IIIE		Jupiter on 9 July 1979, Saturn on 25 August 1981, Uranus on 24 January 1986, Neptune on 25 August 1989, outside of the bubble of the Sun since November 2018
+Voyager 1	voyager|farthest spacecraft|farthest space probe	United States	1977-09-05	Titan IIIE		Jupiter on 5 March 1979, Saturn on 12 November 1980, outside of the bubble of the Sun since August 2012. Nothing made by people is farther away
+STS-1	first space shuttle flight|first space shuttle|first shuttle flight|first space shuttle launch	United States	1981-04-12	Space Shuttle	John Young, Robert Crippen	The first flight of a space shuttle, Columbia
+Giotto		Europe	1985-07-02	Ariane 1		Flew past Halley's Comet in March 1986
+STS-51-L	challenger|challenger disaster|challenger explosion|challenger accident|space shuttle challenger|sts-51l	United States	1986-01-28	Space Shuttle	Dick Scobee, Michael Smith, Ellison Onizuka, Judith Resnik, Ronald McNair, Gregory Jarvis, Christa McAuliffe	The space shuttle Challenger broke apart 73 seconds after its start. All seven died
+Mir	mir space station|space station mir	Soviet Union	1986-02-19	Proton-K		A space station that was used until 2001
+Magellan	magellan spacecraft|sts-30	United States	1989-05-04	Space Shuttle		Mapped Venus by radar from August 1990 to October 1994
+Galileo	galileo probe|galileo spacecraft|galileo orbiter|sts-34	United States	1989-10-18	Space Shuttle		Round Jupiter from December 1995 until it was sent into the planet on 21 September 2003
+Hubble Space Telescope	hubble|hubble telescope|hst|sts-31	United States, Europe	1990-04-24	Space Shuttle		The best-known telescope in space, about 500 km above the Earth and still at work
+Mars Pathfinder	pathfinder|sojourner|mars pathfinder and sojourner	United States	1996-12-04	Delta 7925		Landed on Mars on 4 July 1997 with Sojourner, the first rover there
+Cassini-Huygens	cassini|huygens|cassini huygens|cassini	United States, Europe, Italy	1997-10-15	Titan 401B/Centaur		Round Saturn from 2004 until it was sent into the planet on 15 September 2017. Huygens landed on the moon Titan
+International Space Station	iss|the space station|space station|zarya|zarya	United States, Russia, Europe, Japan, Canada	1998-11-20	Proton-K		The date is that of its first part, Zarya. People have lived in it without a break since 2 November 2000
+Chandra	chandra x ray observatory|chandra x-ray observatory|sts-93	United States	1999-07-23	Space Shuttle		A telescope for X-rays
+STS-107	columbia disaster|space shuttle columbia disaster|columbia accident	United States	2003-01-16	Space Shuttle	Rick Husband, William McCool, Michael Anderson, Kalpana Chawla, David Brown, Laurel Clark, Ilan Ramon	The space shuttle Columbia broke apart on its way back on 1 February 2003. All seven died
+Mars Express		Europe	2003-06-02	Soyuz-FG		Round Mars since the end of 2003
+Spirit	spirit rover|mars rover spirit|mer-a	United States	2003-06-10	Delta 7925-9.5		Landed on Mars on 4 January 2004 and drove for more than six years
+Opportunity	opportunity rover|oppy|mars rover opportunity|mer-b	United States	2003-07-08	Delta 7925H		Landed on Mars on 25 January 2004 and drove for more than 14 years
+Shenzhou 5		China	2003-10-15	Chang Zheng 2F	Yang Liwei	The first flight of a Chinese astronaut
+Rosetta	philae|rosetta probe|rosetta mission	Europe	2004-03-02	Ariane 5G+		Its lander Philae was the first on a comet, 67P, on 12 November 2014
+MESSENGER	messenger probe|messenger spacecraft	United States	2004-08-03	Delta 7925H		The first in orbit round Mercury, from 18 March 2011 to 30 April 2015
+Mars Reconnaissance Orbiter	mro	United States	2005-08-12	Atlas V 401		Round Mars since 10 March 2006
+New Horizons	new horizons probe	United States	2006-01-19	Atlas V 551		The first at Pluto, on 14 July 2015
+Phoenix	phoenix lander	United States	2007-08-04	Delta 7925-9.5		Landed in the north of Mars on 25 May 2008
+Dawn	dawn spacecraft	United States	2007-09-27	Delta 7925H		Round the asteroid Vesta and then round the dwarf planet Ceres
+Kepler	kepler telescope|kepler space telescope	United States	2009-03-07	Delta 7925-10L		Found thousands of planets of other stars. Its work ended in October 2018
+Juno	juno probe|juno spacecraft	United States	2011-08-05	Atlas V 551		Round Jupiter since 4 July 2016
+Curiosity	curiosity rover|mars science laboratory|mars rover curiosity	United States	2011-11-26	Atlas V 541		Landed on Mars on 6 August 2012
+Gaia	gaia telescope|gaia spacecraft	Europe	2013-12-19	Soyuz-ST-B		Measured where nearly two thousand million stars are
+Hayabusa2	hayabusa 2|hayabusa|hayabusa-2	Japan	2014-12-03	H-IIA 202		Brought dust from the asteroid Ryugu
+OSIRIS-REx	osiris rex	United States	2016-09-08	Atlas V 411		Took a sample from the asteroid Bennu on 20 October 2020 and dropped it on the Earth on 24 September 2023
+TESS		United States	2018-04-18	Falcon 9		A telescope that looks for planets of other stars
+InSight	mars insight|insight lander	United States	2018-05-05	Atlas V 401		Landed on Mars on 26 November 2018 and listened to its quakes
+Parker Solar Probe	parker probe|parker	United States	2018-08-12	Delta 4H/Star 48BV		Flies closer to the Sun than anything before it, and is the fastest thing made by people
+BepiColombo		Europe, Japan	2018-10-20	Ariane 5ECA		Round Mercury since November 2026
+Chang'e 4	chang'e 4|change 4|chang'e-4	China	2018-12-07	Chang Zheng 3B		The first landing on the far side of the Moon
+Solar Orbiter		Europe	2020-02-10	Atlas V 411		Takes close pictures of the Sun
+Crew Dragon Demo-2	demo 2|crew dragon demo 2|first crew dragon flight|dragon dm-2	United States	2020-05-30	Falcon 9	Doug Hurley, Bob Behnken	The first people in orbit with a spacecraft of a company
+Tianwen-1	tianwen 1|zhurong	China	2020-07-23	Chang Zheng 5		The first landing of China on Mars, with the rover Zhurong
+Perseverance	perseverance rover|mars 2020|percy|ingenuity|mars rover perseverance|mars helicopter|mars 2020	United States	2020-07-30	Atlas V 541		Landed on Mars on 18 February 2021. Its helicopter Ingenuity made the first flight on another planet on 19 April 2021
+Chang'e 5	change 5|chang'e-5	China	2020-11-23	Chang Zheng 5		Brought soil from the Moon
+Tiangong	tiangong space station|chinese space station|china's space station|tianhe	China	2021-04-29	Chang Zheng 5B		The date is that of its first part, Tianhe
+Lucy	lucy probe|lucy spacecraft	United States	2021-10-16	Atlas V 401		On its way to asteroids near the orbit of Jupiter
+DART	dart mission	United States	2021-11-24	Falcon 9		Hit the small asteroid Dimorphos on 26 September 2022 and changed its orbit
+James Webb Space Telescope	james webb|jwst|webb telescope|webb|james webb telescope|jwst	United States, Europe, Canada	2021-12-25	Ariane 5ECA+		The largest telescope in space. It has been at the point L2, 1.5 million km from the Earth, since 24 January 2022
+Artemis I	artemis 1|artemis one	United States	2022-11-16	SLS Block 1		Round the Moon without people, back on 11 December 2022
+JUICE	jupiter icy moons explorer	Europe	2023-04-14	Ariane 5ECA+		It will reach Jupiter in July 2031
+Euclid	euclid telescope|euclid space telescope	Europe	2023-07-01	Falcon 9		A telescope that maps far galaxies
+Chandrayaan-3	chandrayaan 3|chandrayaan	India	2023-07-14	LVM3		The first landing near the south of the Moon
+Psyche	psyche mission|psyche spacecraft	United States	2023-10-13	Falcon Heavy		On its way to the asteroid Psyche, where it will be in August 2029
+Chang'e 6	change 6|chang'e-6	China	2024-05-03	Chang Zheng 5		Brought the first soil from the far side of the Moon
+Hera	hera mission	Europe	2024-10-07	Falcon 9		On its way to the asteroid that DART hit
+Europa Clipper		United States	2024-10-14	Falcon Heavy		It will reach Jupiter in April 2030 and look at the moon Europa
+Artemis II	artemis 2|artemis two	United States, Canada	2026-04-01	SLS Block 1	Reid Wiseman, Victor Glover, Christina Koch, Jeremy Hansen	The first people who flew round the Moon since 1972, back on 10 April 2026
+Roman Space Telescope	nancy grace roman space telescope|roman telescope	United States	2026-08-30	Falcon Heavy		A telescope that sees a hundred times as much of the sky at once as Hubble

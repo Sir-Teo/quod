@@ -52,6 +52,7 @@ body
 tables
 words
 computing
+colours
 chance
 games
 
@@ -65,3 +66,4 @@ chronicle
 sport
 sky
 planets
+space

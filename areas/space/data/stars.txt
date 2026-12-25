@@ -1,0 +1,368 @@
+Named stars: names, constellations and brightness of the IAU Catalog of Star Names of 4 April 2022 (CC BY); distance, spectrum, temperature, size and mass of Wikidata of 25 December 2026 (CC0)
+Sirius	alpha canis majoris|dog star	CMa	-1.45	8.60	A0mA1 Va+DA2	9800			With a white dwarf that goes round it in 50 years
+Canopus	alpha carinae	Car	-0.62	310	A9II	7560
+Alpha Centauri	alpha cen|rigil kentaurus|toliman|alpha centauri a|alpha centauri b	Cen	-0.27	4.39			1.23	1.1	Three stars: two like the Sun, which go round each other in about 80 years, and the faint Proxima Centauri, which is the nearest
+Proxima Centauri	proxima|proxima cen	Cen	11.01	4.25	M4.5		0.141	0.12
+Arcturus	alpha boötis	Boo	-0.05	36.7	K2IIIp	4250	25.4	1.3
+Vega	alpha lyrae	Lyr	0.03	25	A0Va	9550	2.82	2.13	In about 12,000 years it will be the star of the north
+Capella	alpha aurigae	Aur	0.08	42.4	G3III:	5270
+Rigel	beta orionis	Ori	0.18	860	B8Ia	12100	78.9	18
+Procyon	alpha canis minoris	CMi	0.40	11.40	F5IV-V+DQZ	6650	1.86	1.5
+Achernar	alpha eridani	Eri	0.45	144	B6Vpe	15000	7.3	6.7
+Betelgeuse	alpha orionis|beteigeuze|betelgeuze|beetlejuice star	Ori	0.45	548	M1-M2Ia-Iab	3650	768	17.8	Its distance is hard to measure, and it changes its brightness
+Hadar	beta centauri|agena	Cen	0.61	392	B1III	26700	7.07
+Altair	alpha aquilae	Aql	0.76	17.00	A7Vn	7380	1.7	1.7
+Acrux	alpha crux	Cru	0.77	320	B0.5IV
+Aldebaran	alpha tauri|aldeberan	Tau	0.87	65.1	K5III/M2V
+Antares	alpha scorpii	Sco	1.06	554	M1.5Iab	3660	883	12.4	Red, and larger than the orbit of Mars
+Spica	alpha virginis	Vir	0.98	250	B 2 V +B2V	25300	7.4
+Pollux	beta geminorum	Gem	1.16	33.7	K0III	4840	9.3	1.47
+Fomalhaut	alpha piscis austrini	PsA	1.17	25
+Deneb	alpha cygni	Cyg	1.25	1600	A2Ia	8700	203	21	Its distance is hard to measure. Estimates go from about 1,400 to 2,600 light years
+Mimosa	beta crux|becrux	Cru	1.25	277	B1IV	26800		16
+Regulus	alpha leonis	Leo	1.36	78.3				3.8
+Adhara	epsilon canis majoris	CMa	1.50	430	B1.5II	22200	13.9	12.6
+Castor	alpha geminorum	Gem	1.58	49.8	A1.5 IV+	9900	2.31	2.15
+Shaula	lambda scorpii	Sco	1.62	365
+Gacrux	gamma crux|gamma crucis	Cru	1.59	88	M3.5III	3400	84	3
+Bellatrix	gamma orionis	Ori	1.64	252	B2V	21800	6	8.4
+Elnath	beta tauri	Tau	1.65	134	B7III	14000	4.2
+Miaplacidus	beta carinae	Car	1.67	113	A1III-	8870	6.8	3.5
+Alnilam	epsilon orionis	Ori	1.69	1200	B0Ia	24700	24	34.6	Its distance is hard to measure. Estimates go from about 1,200 to 2,000 light years
+Alnitak	zeta orionis	Ori	1.74	1300	O9.7Ib+B0III		20
+Mirfak	alpha persei	Per	1.79	509	F3I	6580	55	7.3
+Dubhe	alpha ursae majoris	UMa	1.81	123	G9III+A7.5
+Alioth	epsilon ursae majoris	UMa	1.76	79.1	A1III-IVpkB9	9240	4.14	2.91
+Alkaid	eta ursae majoris	UMa	1.85	100	B3V	17900	3.4
+Wezen	delta canis majoris	CMa	1.83	1600	F8Ia	6480
+Menkalinan	beta aurigae	Aur	1.90	81.1	A1IV-Vp	9200
+Alhena	gamma geminorum	Gem	1.93	109	A1.5IV+	9100	4.4	2.8
+Polaris	alpha ursae minoris|north star|pole star|polar star|northern star|polestar	UMi	1.97	432	F7 :IB-II SB,V	6210	30	6	It stands almost above the North Pole, so it hardly moves in the night. It is not among the forty brightest stars
+Alphard	alpha hydrae	Hya	1.99	180	K3II/IIIBa1:	4100
+Algol	beta persei|demon star	Per	2.09	93	B8V	12400			It is dimmed every 2.87 days, when a fainter star passes in front of it
+Mizar	zeta ursae majoris	UMa	2.23	85.8	A1.5 Vas	9330
+Hamal	alpha arietis	Ari	2.01	65.9	K0III	4500	13.9	1.5
+Alpheratz	alpha andromedae	And	2.07	97	B8IV-VHgMn	13100	2.8	3.6
+Mirach	beta andromedae	And	2.07	199	M0III		130	3
+Diphda	beta ceti	Cet	2.04	96.3	G9 II-III	4850		2.8
+Saiph	kappa orionis	Ori	2.07	647	B0.5Ia	23200	22.2
+Algieba	gamma 1 leonis|gamma leonis	Leo	2.01	130	K1-III+G7IIIb	4340	31.9	1.23
+Mintaka	delta orionis	Ori	2.25	692	O9.5IINwk	30100	15.8
+Denebola	beta leonis	Leo	2.14	36.2	A3Va	8600	1.73	1.78
+Eltanin	gamma draconis	Dra	2.24	154	K5III	4080		1.72
+Schedar	alpha cassiopeiae	Cas	2.24	231	K0-IIIa	4660	37	4.5
+Enif	epsilon pegasi	Peg	2.38	670	K2Ib-II	4280	185
+Mira	omicron ceti	Cet	6.47	300	M5-9IIIe+DA	3000		1.2	Its brightness changes in 332 days, and in between nobody sees it without a telescope
+Albireo	beta cygni	Cyg	3.05	390
+Barnard's Star	barnards star	Oph	9.54	5.96	M3.5V	3280	0.178	0.163
+Wolf 359		Leo	13.5	7.86	M4.0	2520	0.144	0.11
+Lalande 21185		UMa	7.52	8.30	M	3580	0.393	0.46
+Luyten 726-8	uv ceti	Cet	12.1	8.73	M5		0.14	0.1
+Ross 154		Sgr	10.5	9.70	M3.5Ve	3240	0.24	0.17
+Ross 248		And	12.3	10.29	M5.0V	3080	0.16	0.136
+Epsilon Eridani	ran	Eri	3.73	10.50	K2V	5050	0.831	0.83
+Lacaille 9352		PsA	7.39	10.72	M1.0	3780	0.471	0.489
+Ross 128		Vir	11.2	11.01	M	3310	0.197	0.168
+61 Cygni		Cyg	5.22	11.36	K5V		0.665	0.7
+Groombridge 34		And	8.14	11.64
+Epsilon Indi		Ind	4.69	11.87
+Tau Ceti		Cet	3.5	11.91	G8V	5360	0.862	0.783
+Kapteyn's Star		Pic	8.85	12.83	M0.0	3670	0.29	0.281
+Luyten's Star		CMi	9.87	12.35	M	3420	0.293
+Teegarden's Star		Ari	15.1	12.50	M7.5		0.107	0.089
+UY Scuti		Sct	11.2	5900	M2/4I	3550	909	10	Once called the largest star. A better distance made it smaller
+VY Canis Majoris		CMa	7.95	1800	M2.5-4I		1420
+Stephenson 2-18	stephenson 2 dfk 1|stephenson 2 18	Sct		19000	M6		1840		Whether it is so far away, and therefore so large, is disputed
+Mu Cephei		Cep	4.08	6800	M2-Ia		762
+R136a1		Dor	12.8	160000	WN5h	53000	36	291
+TRAPPIST-1		Aqr	18.8	40.7	M8.0	2570	0.119	0.0898	A small red star with seven planets as large as the Earth
+51 Pegasi		Peg	5.46	50.6	G2V	5760	1.19	1.07
+Eta Carinae		Car	6.48	8000					Two very heavy stars in a cloud. One of them will explode one day
+Crab Pulsar		Tau	16.5	6500	F				A neutron star that turns 30 times in a second, left over from an explosion seen in 1054
+Sagittarius A*	sagittarius a|sgr a*|sgr a|black hole in the center of the milky way|black hole in the centre of the milky way|black hole at the center of the milky way	Sgr		26000				4020000	No star, but the black hole in the middle of the Milky Way
+Cygnus X-1		Cyg	8.91	7300	O9.7Iabpvar	31000	21	14.8	A blue giant and a black hole, which go round each other. The figures are those of the giant
+Tabby's Star	boyajian's star|kic 8462852	Cyg		1400
+Thuban	alpha draconis	Dra	3.67	261	A0III	10400	3.4	2.8	The star of the north when the pyramids were built
+Alcyone	eta tauri	Tau	2.85	370	B7III	13500
+Gliese 581		Lib	10.6	20.5	M3.0	3320	0.3	0.31
+Van Maanen's Star		Psc	12.4	14.07	DZ	6110	0.009	0.7
+Acamar	theta 1 eridani	Eri	2.88
+Achird	eta cassiopeiae	Cas	3.46
+Acrab	beta scorpii	Sco	2.56
+Acubens	alpha cancri	Cnc	4.26
+Adhafera	zeta leonis	Leo	3.43
+Adhil	xi andromedae	And	4.87
+Ain	epsilon tauri	Tau	3.53
+Ainalrami	nu 1 sagittarii	Sgr	4.86
+Aladfar	eta lyrae	Lyr	4.43
+Albaldah	pi sagittarii	Sgr	2.88
+Albali	epsilon aquarii	Aqr	3.78
+Alchiba	alpha corvi	Crv	4.02
+Alcor		UMa	3.99
+Alderamin	alpha cephei	Cep	2.45
+Aldhanab	gamma gruis	Gru	3.00
+Aldhibah	zeta draconis	Dra	3.17
+Aldulfin	epsilon delphini	Del	4.03
+Alfirk	beta cephei	Cep	3.23
+Algedi	alpha 2 capricorni	Cap	3.58
+Algenib	gamma pegasi	Peg	2.83
+Algorab	delta corvi	Crv	2.94
+Aljanah	epsilon cygni	Cyg	2.48
+Alkalurops	mu 1 boötis	Boo	4.31
+Alkaphrah	kappa ursae majoris	UMa	4.16
+Alkarab	upsilon pegasi	Peg	4.42
+Alkes	alpha crateris	Crt	4.08
+Almaaz	epsilon aurigae	Aur	3.03
+Almach	gamma andromedae	And	2.10
+Alnair	alpha gruis	Gru	1.73
+Alnasl	gamma 2 sagittarii	Sgr	2.98
+Alniyat	sigma scorpii	Sco	2.90
+Alphecca	alpha coronae borealis	CrB	2.22
+Alpherg	eta piscium	Psc	3.83
+Alrakis	mu draconis	Dra	5.55
+Alrescha	alpha piscium	Psc	3.82
+Alruba		Dra	5.75
+Alsafi	sigma draconis	Dra	4.67
+Alsciaukat		Lyn	4.25
+Alsephina	delta velorum	Vel	1.99
+Alshain	beta aquilae	Aql	3.71
+Alshat	nu capricorni	Cap	4.77
+Altais	delta draconis	Dra	3.07
+Alterf	lambda leonis	Leo	4.32
+Aludra	eta canis majoris	CMa	2.45
+Alula Australis	xi ursae majoris	UMa	4.41
+Alula Borealis	nu ursae majoris	UMa	3.49
+Alya	theta 1 serpentis	Ser	4.62
+Alzirr	xi geminorum	Gem	3.35
+Ancha	theta aquarii	Aqr	4.17
+Angetenar	tau 2 eridani	Eri	4.76
+Ankaa	alpha phoenicis	Phe	2.40
+Anser	alpha vulpeculae	Vul	4.44
+Arkab Posterior	beta 2 sagittarii	Sgr	4.27
+Arkab Prior	beta 1 sagittarii	Sgr	3.96
+Arneb	alpha leporis	Lep	2.58
+Ascella	zeta sagittarii	Sgr	2.60
+Asellus Australis	delta cancri	Cnc	3.94
+Asellus Borealis	gamma cancri	Cnc	4.66
+Ashlesha	epsilon hydrae	Hya	3.49
+Aspidiske	iota carinae	Car	2.21
+Asterope		Tau	5.76
+Athebyne	eta draconis	Dra	2.73
+Atik	omicron persei	Per	3.84
+Atlas		Tau	3.62
+Atria	alpha trianguli australis	TrA	1.91
+Avior	epsilon carinae	Car	1.86
+Azelfafage	pi 1 cygni	Cyg	4.69
+Azha	eta eridani	Eri	3.89
+Azmidi	xi puppis	Pup	3.45
+Baten Kaitos	zeta ceti	Cet	3.74
+Beemim	upsilon 3 eridani	Eri	3.97
+Beid	omicron 1 eridani	Eri	4.04
+Bharani		Ari	3.61
+Biham	theta pegasi	Peg	3.52
+Botein	delta arietis	Ari	4.35
+Brachium	sigma librae	Lib	3.25
+Bunda	xi aquarii	Aqr	4.80
+Caph	beta cassiopeiae	Cas	2.28
+Castula	upsilon 2 cassiopeiae	Cas	4.62
+Cebalrai	beta ophiuchi	Oph	2.76
+Celaeno		Tau	5.45
+Cervantes	mu arae	Ara	5.15
+Chalawan		UMa	5.03
+Chamukuy	theta 2 tauri	Tau	3.73
+Chara	beta canum venaticorum	CVn	4.24
+Chechia		Aql	6.44
+Chertan	theta leonis	Leo	3.33
+Citalá	citala	Mon	6.29
+Copernicus		Cnc	5.95
+Cor Caroli	alpha 2 canum venaticorum	CVn	2.89
+Cujam	omega herculis	Her	4.57
+Cursa	beta eridani	Eri	2.78
+Dabih	beta 1 capricorni	Cap	3.05
+Dalim	alpha fornacis	For	3.86
+Deneb Algedi	delta capricorni	Cap	2.85
+Diadem	alpha comae berenices	Com	4.85
+Dschubba	delta scorpii	Sco	2.29
+Dziban	psi 1 draconis	Dra	4.57
+Edasich	iota draconis	Dra	3.29
+Electra		Tau	3.72
+Elgafar	phi virginis	Vir	4.84
+Elkurud	theta columbae	Col	5.00
+Errai	gamma cephei	Cep	3.21
+Fafnir		Dra	4.82
+Fang	pi scorpii	Sco	2.89
+Fawaris	delta cygni	Cyg	2.90
+Felis		Hya	4.94
+Formosa		Leo	6.45
+Fulu	zeta cassiopeiae	Cas	3.69
+Fumalsamakah	beta piscium	Psc	4.48
+Furud	zeta canis majoris	CMa	3.02
+Fuyue		Sco	3.19
+Giausar	lambda draconis	Dra	3.82
+Gienah	gamma corvi	Crv	2.58
+Ginan	epsilon crux	Cru	3.59
+Gomeisa	beta canis minoris	CMi	2.89
+Grumium	xi draconis	Dra	3.73
+Gudja	kappa serpentis	Ser	4.09
+Gumala		Sgr	6.25
+Guniibuu		Oph	5.07
+Haedus	eta aurigae	Aur	3.18
+Hassaleh	iota aurigae	Aur	2.69
+Hatysa	iota orionis	Ori	2.80
+Helvetios		Peg	5.49
+Heze	zeta virginis	Vir	3.38
+Homam	zeta pegasi	Peg	3.41
+Iklil	rho scorpii	Sco	3.87
+Imai	delta crux	Cru	2.75
+Intercrus		UMa	5.41
+Izar	epsilon boötis	Boo	2.35
+Jabbah	nu scorpii	Sco	4.50
+Jishui	omicron geminorum	Gem	4.89
+Kaffaljidhma	gamma ceti	Cet	3.56
+Kang	kappa virginis	Vir	4.18
+Kaus Australis	epsilon sagittarii	Sgr	1.79
+Kaus Borealis	lambda sagittarii	Sgr	2.82
+Kaus Media	delta sagittarii	Sgr	2.72
+Keid	omicron 2 eridani	Eri	4.43
+Khambalia	lambda virginis	Vir	4.52
+Kitalpha	alpha equulei	Equ	3.92
+Kochab	beta ursae minoris	UMi	2.07
+Kornephoros	beta herculis	Her	2.78
+Kraz	beta corvi	Crv	2.65
+Kurhah	xi cephei	Cep	4.26
+La Superba		CVn	5.42
+Larawag	epsilon scorpii	Sco	2.29
+Lesath	upsilon scorpii	Sco	2.70
+Libertas	xi aquilae	Aql	4.71
+Lilii Borea		Ari	4.52
+Maasym	lambda herculis	Her	4.41
+Mago		Cam	6.43
+Mahasim	theta aurigae	Aur	2.65
+Maia		Tau	3.87
+Marfik	lambda ophiuchi	Oph	3.82
+Markab	alpha pegasi	Peg	2.49
+Markeb	kappa velorum	Vel	2.47
+Marsic	kappa herculis	Her	5.00
+Matar	eta pegasi	Peg	2.93
+Megrez	delta ursae majoris	UMa	3.32
+Meissa	lambda orionis	Ori	3.39
+Mekbuda	zeta geminorum	Gem	4.01
+Meleph	epsilon cancri	Cnc	6.29
+Menkar	alpha ceti	Cet	2.54
+Menkent	theta centauri	Cen	2.06
+Menkib	xi persei	Per	3.98
+Merak	beta ursae majoris	UMa	2.34
+Merga		Boo	5.76
+Meridiana	alpha coronae austrini	CrA	4.11
+Merope		Tau	4.14
+Mesarthim	gamma 2 arietis	Ari	4.75
+Minchir	sigma hydrae	Hya	4.45
+Minelauva	delta virginis	Vir	3.39
+Miram	eta persei	Per	3.77
+Mirzam	beta canis majoris	CMa	1.98
+Misam	kappa persei	Per	3.79
+Mothallah	alpha trianguli	Tri	3.42
+Muliphein	gamma canis majoris	CMa	4.11
+Muphrid	eta boötis	Boo	2.68
+Muscida	omicron ursae majoris	UMa	3.35
+Musica		Del	5.48
+Nahn	xi cancri	Cnc	5.70
+Naos	zeta puppis	Pup	2.21
+Nashira	gamma capricorni	Cap	3.69
+Nekkar	beta boötis	Boo	3.49
+Nembus		And	3.59
+Nganurganity	sigma canis majoris	CMa	3.49
+Nihal	beta leporis	Lep	2.83
+Nunki	sigma sagittarii	Sgr	2.05
+Nusakan	beta coronae borealis	CrB	3.90
+Okab	zeta aquilae	Aql	2.99
+Paikauhale	tau scorpii	Sco	2.82
+Peacock	alpha pavonis	Pav	1.94
+Phact	alpha columbae	Col	2.65
+Phecda	gamma ursae majoris	UMa	2.41
+Pherkad	gamma ursae minoris	UMi	3.00
+Piautos	lambda cancri	Cnc	5.92
+Pipirima	mu 2 scorpii	Sco	3.56
+Pleione		Tau	5.05
+Polaris Australis	sigma octantis	Oct	5.45
+Polis	mu sagittarii	Sgr	3.84
+Porrima	gamma virginis	Vir	3.44
+Praecipua		LMi	3.79
+Prima Hyadum	gamma tauri	Tau	3.65
+Propus	eta geminorum	Gem	3.32
+Rana	delta eridani	Eri	3.53
+Rasalas	mu leonis	Leo	3.88
+Rasalgethi	alpha 1 herculis	Her	3.37
+Rasalhague	alpha ophiuchi	Oph	2.08
+Rastaban	beta draconis	Dra	2.79
+Revati	zeta piscium	Psc	5.21
+Rotanev	beta delphini	Del	3.64
+Ruchbah	delta cassiopeiae	Cas	2.66
+Rukbat	alpha sagittarii	Sgr	3.96
+Sabik	eta ophiuchi	Oph	2.43
+Saclateni	zeta aurigae	Aur	3.69
+Sadachbia	gamma aquarii	Aqr	3.86
+Sadalbari	mu pegasi	Peg	3.51
+Sadalmelik	alpha aquarii	Aqr	2.95
+Sadalsuud	beta aquarii	Aqr	2.90
+Sadr	gamma cygni	Cyg	2.23
+Salm	tau pegasi	Peg	4.58
+Sargas	theta scorpii	Sco	1.86
+Sarin	delta herculis	Her	3.12
+Sceptrum		Eri	4.02
+Scheat	beta pegasi	Peg	2.44
+Secunda Hyadum	delta 1 tauri	Tau	3.78
+Segin	epsilon cassiopeiae	Cas	3.35
+Seginus	gamma boötis	Boo	3.04
+Sham	alpha sagittae	Sge	4.39
+Sheliak	beta lyrae	Lyr	3.60
+Sheratan	beta arietis	Ari	2.70
+Situla	kappa aquarii	Aqr	5.04
+Skat	delta aquarii	Aqr	3.27
+Sualocin	alpha delphini	Del	3.86
+Subra	omicron leonis	Leo	3.52
+Suhail	lambda velorum	Vel	2.23
+Sulafat	gamma lyrae	Lyr	3.25
+Syrma	iota virginis	Vir	4.07
+Tabit	pi 3 orionis	Ori	3.19
+Taiyangshou	chi ursae majoris	UMa	3.69
+Taiyi		Dra	5.23
+Talitha	iota ursae majoris	UMa	3.12
+Tania Australis	mu ursae majoris	UMa	3.06
+Tania Borealis	lambda ursae majoris	UMa	3.45
+Tarazed	gamma aquilae	Aql	2.72
+Tarf	beta cancri	Cnc	3.53
+Taygeta		Tau	4.30
+Tegmine	zeta 1 cancri	Cnc	5.24
+Tejat	mu geminorum	Gem	2.87
+Terebellum	omega sagittarii	Sgr	4.70
+Theemin	upsilon 2 eridani	Eri	3.81
+Tiaki	beta gruis	Gru	2.12
+Tianguan	zeta tauri	Tau	2.97
+Tianyi		Dra	5.43
+Titawin	upsilon andromedae	And	4.09
+Tonatiuh		Cam	5.80
+Torcular	omicron piscium	Psc	4.29
+Tureis	rho puppis	Pup	2.83
+Ukdah	iota hydrae	Hya	3.90
+Unukalhai	alpha serpentis	Ser	2.63
+Veritate		And	5.22
+Vindemiatrix	epsilon virginis	Vir	2.85
+Wasat	delta geminorum	Gem	3.52
+Wazn	beta columbae	Col	3.12
+Wurren	zeta phoenicis	Phe	4.02
+Xamidimura	mu 1 scorpii	Sco	3.00
+Xihe		Lyr	6.04
+Xuange	lambda boötis	Boo	4.18
+Yed Posterior	epsilon ophiuchi	Oph	3.23
+Yed Prior	delta ophiuchi	Oph	2.73
+Yildun	delta ursae minoris	UMi	4.35
+Zaniah	eta virginis	Vir	4.60
+Zaurak	gamma eridani	Eri	2.97
+Zavijava	beta virginis	Vir	3.59
+Zhang	upsilon 1 hydrae	Hya	4.11
+Zibal	zeta eridani	Eri	4.80
+Zosma	delta leonis	Leo	2.56
+Zubenelgenubi	alpha 2 librae	Lib	2.75
+Zubenelhakrabi	gamma librae	Lib	3.91
+Zubeneschamali	beta librae	Lib	2.61

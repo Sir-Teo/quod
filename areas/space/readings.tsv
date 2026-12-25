@@ -1,0 +1,81 @@
+facts about vega	SpaceFacts["Vega"]	Distance
+how far is the sun	SunDistance[]	
+how far is sirius	DistanceTo["Sirius"]	
+distance to the andromeda galaxy	DistanceTo["Andromeda Galaxy"]	
+temperature of betelgeuse	SpaceValue["Betelgeuse", "temperature"]	
+diameter of titan	SpaceValue["Titan", "size"]	
+spectral type of vega	SpaceValue["Vega", "type"]	
+how big is ceres	SpaceSize["Ceres"]	
+how massive is titan	SpaceMass["Titan"]	
+how hot is rigel	SpaceTemperature["Rigel"]	
+how bright is vega	SpaceBrightness["Vega"]	
+how old is the sun	SpaceAge["Sun"]	
+how often does halley's comet come back	SpacePeriod["Halley's Comet"]	
+who discovered titan	SpaceDiscovery["Titan"]	
+how long would it take to fly to proxima centauri at 17 km/s	SpaceJourney["Proxima Centauri", Quantity[17, "km/s"]]	
+how long would it take to drive to the moon at 100 km/h	SpaceJourney["Moon", Quantity[100, "km/h"]]	
+how long would it take to get to alpha centauri at 10% of the speed of light	SpaceJourney["Alpha Centauri", Quantity[149896229/5, "m/s"]]	
+how far is titan from saturn	MoonDistance["Titan", "Saturn"]	
+how far is titan from jupiter	MoonDistance["Titan", "Jupiter"]	
+which constellation is betelgeuse in	ConstellationOf["Betelgeuse"]	
+constellation of vega	ConstellationOf["Vega"]	
+brightest star in the night sky	SpaceRanking["brightest stars", 1]	The first one
+nearest star	SpaceRanking["nearest stars", 1]	The first one
+five largest moons	SpaceRanking["largest moons", 5]	The first one
+second largest moon in the solar system	SpaceRanking["largest moons", 1, 2]	The first one
+largest asteroid	SpaceRanking["largest asteroids", 1]	The first one
+largest constellation	SpaceRanking["largest constellations", 1]	The first one
+how many moons does jupiter have	MoonCount["Jupiter"]	The largest
+how many moons does venus have	MoonCount["Venus"]	
+number of moons of saturn	MoonCount["Saturn"]	The largest
+moons of mars	MoonsOf["Mars"]	The first one
+next return of halley's comet after 1 january 2027	CometReturn["Halley's Comet", DateObject[{2027, 1, 1}]]	
+dwarf planets	DwarfPlanets[]	
+is pluto a planet	IsPlutoAPlanet[]	
+how many stars are in the milky way	StarsInMilkyWay[]	
+largest moon of jupiter	LargestMoonOf["Jupiter"]	The first one
+black hole in the middle of the milky way	CentralBlackHole[]	Distance
+next comet after 1 january 2027	NextComets[DateObject[{2027, 1, 1}]]	The first one
+orion constellation	ConstellationFacts["Orion"]	Its stars with a name ; Picture
+stars of cassiopeia	ConstellationStars["Cassiopeia"]	The first one
+brightest star in orion	BrightestStarOf["Orion"]	The first one
+how many constellations are there	ConstellationCount[]	
+zodiac sign for 12 may	ZodiacSign[{5, 12}]	
+star sign of 1 january	ZodiacSign[{1, 1}]	
+aries dates	SignDates["Aries"]	
+perseids 2027	MeteorShower["Perseids", 2027]	Where they seem to come from
+when are the geminids in 2027	MeteorShower["Geminids", 2027]	Where they seem to come from
+meteor showers 2027	MeteorShowers[2027]	
+next meteor shower after 1 december 2027	NextMeteorShower[DateObject[{2027, 12, 1}]]	Where they seem to come from
+kepler-22 b	ExoplanetFacts["Kepler-22 b"]	Where water could be liquid
+planets of trappist-1	PlanetsOf["TRAPPIST-1"]	
+how many planets does trappist-1 have	PlanetCountOf["TRAPPIST-1"]	The planets
+how many exoplanets are known	ExoplanetCount[]	
+habitable zone of the sun	HabitableZoneOf["Sun"]	
+habitable zone	SunZone[]	
+apollo 11	MissionFacts["Apollo 11"]	Rockets sent to orbit in that year
+when was hubble launched	LaunchDate["Hubble Space Telescope"]	The mission
+launch date of voyager 1	LaunchDate["Voyager 1"]	The mission
+when was the first satellite launched	SputnikDay[]	
+crew of apollo 11	MissionCrew["Apollo 11"]	
+which rocket launched apollo 11	MissionRocket["Apollo 11"]	
+how far is voyager 1 on 1 january 2027	ProbeDistance["Voyager 1", DateObject[{2027, 1, 1}]]	
+where is the iss now	StationPlace[]	
+how many rocket launches in 2024	LaunchesIn[2024]	Year by year
+how many people have walked on the moon	MoonWalkerCount[]	Who they were
+who was the second man on the moon	SecondOnMoon[]	
+who was the last man on the moon	LastOnMoon[]	
+when was the first moon landing	MoonLanding[]	
+how long does it take to get to mars	FlightTime["Mars"]	
+how long does it take to get to the moon	FlightTime["Moon"]	
+how many earths fit in the sun	FitInside["Earth", "Sun"]	To scale
+how many moons fit inside the earth	FitInside["Moon", "Earth"]	To scale
+how big is titan compared to mercury	SizeAgainst["Titan", "Mercury"]	To scale
+rocket with exhaust speed 3 km/s and mass ratio 5	RocketSpeedOf[Quantity[3, "km/s"], 5]	As a decimal
+exhaust velocity for a specific impulse of 311 s	ExhaustSpeed[Quantity[311, "s"]]	
+hohmann transfer from 300 km to 35786 km	HohmannTransfer[Quantity[300, "km"], Quantity[35786, "km"]]	
+geostationary orbit	GeostationaryOrbit[]	
+absolute magnitude of a star with apparent magnitude 5 at a distance of 100 pc	AbsoluteMagnitude[5, Quantity[100, "pc"]]	
+distance of a star with apparent magnitude 10 and absolute magnitude 5	ModulusDistance[10, 5]	
+how much brighter is magnitude 1 than magnitude 6	TimesBrighter[1, 6]	
+distance of a star with a parallax of 0.1 arcsec	ParallaxDistance[Quantity[1/10, "arcsec"]]	

@@ -1,0 +1,129 @@
+Galaxies, nebulae and star clusters: distance and brightness of NASA's page on the Messier catalog of the Hubble telescope (public domain), those with w of Wikidata (CC0); kinds and names of d3-celestial (BSD)
+M1	messier 1|ngc 1952|crab nebula	Crab Nebula	what is left of an exploded star	Tau	8.4	6500
+M2	messier 2|ngc 7089		globular cluster	Aqr	6.3	37000
+M3	messier 3|ngc 5272		globular cluster	CVn	6.2	34000
+M4	messier 4|ngc 6121		globular cluster	Sco	5.9	5500
+M5	messier 5|ngc 5904		globular cluster	Ser	6.7	25000
+M6	messier 6|ngc 6405|butterfly cluster	Butterfly Cluster	open cluster	Sco	4.2	1300	w
+M7	messier 7|ngc 6475|ptolemy cluster	Ptolemy Cluster	open cluster	Sco	3.3	980
+M8	messier 8|ngc 6523|lagoon nebula	Lagoon Nebula	nebula in which stars are born	Sgr	6.0	5200
+M9	messier 9|ngc 6333		globular cluster	Oph	8.4	25000
+M10	messier 10|ngc 6254		globular cluster	Oph	6.4	15000
+M11	messier 11|ngc 6705|wild duck cluster	Wild Duck Cluster	open cluster	Sct	6.3	6200
+M12	messier 12|ngc 6218		globular cluster	Oph	7.7	23000
+M13	messier 13|ngc 6205|hercules cluster|great cluster in hercules|great hercules cluster|globular cluster in hercules	Hercules Cluster	globular cluster	Her	5.8	25000
+M14	messier 14|ngc 6402		globular cluster	Oph	8.3	29000
+M15	messier 15|ngc 7078		globular cluster	Peg	6.2	33600
+M16	messier 16|ngc 6611|eagle nebula|pillars of creation	Eagle Nebula	nebula in which stars are born	Ser	6.0	7000
+M17	messier 17|ngc 6618|omega nebula|swan nebula|horseshoe nebula	Omega Nebula	nebula in which stars are born	Sgr	6.0	5500
+M18	messier 18|ngc 6613		open cluster	Sgr	6.9	4230	w
+M19	messier 19|ngc 6273		globular cluster	Oph	7.7	28500
+M20	messier 20|ngc 6514|trifid nebula	Trifid Nebula	nebula in which stars are born	Sgr	6.3	5000
+M21	messier 21|ngc 6531		open cluster	Sgr	5.9	3930	w
+M22	messier 22|ngc 6656		globular cluster	Sgr	5.1	10000
+M23	messier 23|ngc 6494		open cluster	Sgr	5.5	2050	w
+M24	messier 24||sagittarius star cloud	Sagittarius Star Cloud	group of stars	Sgr	4.6	10000
+M25	messier 25|ic 4725		open cluster	Sgr	4.6	2000	w
+M26	messier 26|ngc 6694		open cluster	Sct	8	5160	w
+M27	messier 27|ngc 6853|dumbbell nebula	Dumbbell Nebula	planetary nebula	Vul	7.5	1200
+M28	messier 28|ngc 6626		globular cluster	Sgr	7.7	18000
+M29	messier 29|ngc 6913		open cluster	Cyg	6.6	3740	w
+M30	messier 30|ngc 7099		globular cluster	Cap	7.7	27500
+M31	messier 31|ngc 224|andromeda galaxy|andromeda|andromeda nebula|great andromeda nebula	Andromeda Galaxy	spiral galaxy	And	3.1	2500000
+M32	messier 32|ngc 221		elliptical galaxy	And	8.1	2500000
+M33	messier 33|ngc 598|triangulum galaxy	Triangulum Galaxy	spiral galaxy	Tri	5.7	3000000
+M34	messier 34|ngc 1039		open cluster	Per	5.2	1400	w
+M35	messier 35|ngc 2168		open cluster	Gem	5.3	2800
+M36	messier 36|ngc 1960		open cluster	Aur	6	4100	w
+M37	messier 37|ngc 2099		open cluster	Aur	5.6	4510	w
+M38	messier 38|ngc 1912		open cluster	Aur	6.4	4200	w
+M39	messier 39|ngc 7092		open cluster	Cyg	4.6	825	w
+M40	messier 40|wn 4		group of stars	UMa	8	455	w
+M41	messier 41|ngc 2287		open cluster	CMa	4.5	2300	w
+M42	messier 42|ngc 1976|orion nebula|great orion nebula|great nebula in orion	Orion Nebula	nebula in which stars are born	Ori	4.0	1500
+M43	messier 43|ngc 1982|de mairan's nebula	De Mairan's Nebula	nebula in which stars are born	Ori	9.0	1600
+M44	messier 44|ngc 2632|beehive cluster|praesepe|manger	Beehive Cluster	open cluster	Cnc	3.7	600
+M45	messier 45||pleiades|seven sisters|subaru star cluster|pleiades cluster	Pleiades	open cluster	Tau	1.6	445
+M46	messier 46|ngc 2437		open cluster	Pup	6.1	5400
+M47	messier 47|ngc 2422		open cluster	Pup	4.4	1600	w
+M48	messier 48|ngc 2548		open cluster	Hya	5.5	2500
+M49	messier 49|ngc 4472		elliptical galaxy	Vir	9.4	60000000
+M50	messier 50|ngc 2323		open cluster	Mon	5.9	2870	w
+M51	messier 51|ngc 5194/5|whirlpool galaxy	Whirlpool Galaxy	spiral galaxy	CVn	8.4	31000000
+M52	messier 52|ngc 7654		open cluster	Cas	6.9		w
+M53	messier 53|ngc 5024		globular cluster	Com	8.3	59700
+M54	messier 54|ngc 6715		globular cluster	Sgr	8.4	90000
+M55	messier 55|ngc 6809		globular cluster	Sgr	6.3	20000
+M56	messier 56|ngc 6779		globular cluster	Lyr	8.3	33000
+M57	messier 57|ngc 6720|ring nebula	Ring Nebula	planetary nebula	Lyr	8.8	2000
+M58	messier 58|ngc 4579		spiral galaxy	Vir	9.8	62000000
+M59	messier 59|ngc 4621		elliptical galaxy	Vir	9.8	60000000
+M60	messier 60|ngc 4649		elliptical galaxy	Vir	9.8	54000000
+M61	messier 61|ngc 4303		spiral galaxy	Vir	10.2	55000000
+M62	messier 62|ngc 6266		globular cluster	Oph	6.6	22200
+M63	messier 63|ngc 5055|sunflower galaxy	Sunflower Galaxy	spiral galaxy	CVn	9.3	27000000
+M64	messier 64|ngc 4826|black eye galaxy|blackeye galaxy	Black Eye Galaxy	spiral galaxy	Com	9.8	17000000
+M65	messier 65|ngc 3623		spiral galaxy	Leo	10.3	35000000
+M66	messier 66|ngc 3627		spiral galaxy	Leo	8.9	35000000
+M67	messier 67|ngc 2682		open cluster	Cnc	6.1	2800
+M68	messier 68|ngc 4590		globular cluster	Hya	8.0	33000
+M69	messier 69|ngc 6637		globular cluster	Sgr	8.3	29700
+M70	messier 70|ngc 6681		globular cluster	Sgr	9.1	30000
+M71	messier 71|ngc 6838		globular cluster	Sge	6.1	13000
+M72	messier 72|ngc 6981		globular cluster	Aqr	9.4	50000
+M73	messier 73|ngc 6994		group of stars	Aqr	10		w
+M74	messier 74|ngc 628		spiral galaxy	Psc	10.0	32000000
+M75	messier 75|ngc 6864		globular cluster	Sgr	8.6	67500
+M76	messier 76|ngc 650/1|little dumbbell nebula	Little Dumbbell Nebula	planetary nebula	Per	12.0	3400
+M77	messier 77|ngc 1068		spiral galaxy	Cet	9.6	45000000
+M78	messier 78|ngc 2068		reflection nebula	Ori	8.0	1600
+M79	messier 79|ngc 1904		globular cluster	Lep	8.0	41000
+M80	messier 80|ngc 6093		globular cluster	Sco	7.9	28000
+M81	messier 81|ngc 3031|bode's galaxy	Bode's Galaxy	spiral galaxy	UMa	6.9	11600000
+M82	messier 82|ngc 3034|cigar galaxy	Cigar Galaxy	irregular galaxy	UMa	8.4	12000000
+M83	messier 83|ngc 5236|southern pinwheel galaxy	Southern Pinwheel Galaxy	spiral galaxy	Hya	7.5	15000000
+M84	messier 84|ngc 4374		elliptical galaxy	Vir	10.1	60000000
+M85	messier 85|ngc 4382		elliptical galaxy	Com	9.2	60000000
+M86	messier 86|ngc 4406		elliptical galaxy	Vir	9.2	52000000
+M87	messier 87|ngc 4486|virgo a|m87*	Virgo A	elliptical galaxy	Vir	9.6	54000000
+M88	messier 88|ngc 4501		spiral galaxy	Com	9.5	63000000
+M89	messier 89|ngc 4552		elliptical galaxy	Vir	9.8	50000000
+M90	messier 90|ngc 4569		spiral galaxy	Vir	9.5	59000000
+M91	messier 91|ngc 4548		spiral galaxy	Com	11.0	60000000
+M92	messier 92|ngc 6341		globular cluster	Her	6.3	27000
+M93	messier 93|ngc 2447		open cluster	Pup	6.2	3380	w
+M94	messier 94|ngc 4736		spiral galaxy	CVn	9.0	16000000
+M95	messier 95|ngc 3351		spiral galaxy	Leo	9.7	33000000
+M96	messier 96|ngc 3368		spiral galaxy	Leo	10.1	35000000
+M97	messier 97|ngc 3587|owl nebula	Owl Nebula	planetary nebula	UMa	11.2	2870	w
+M98	messier 98|ngc 4192		spiral galaxy	Com	10.1	44000000
+M99	messier 99|ngc 4254		spiral galaxy	Com	10.4	55000000
+M100	messier 100|ngc 4321		spiral galaxy	Com	10.1	56000000
+M101	messier 101|ngc 5457|pinwheel galaxy	Pinwheel Galaxy	spiral galaxy	UMa	7.9	25000000
+M102	messier 102|ngc 5866		spiral galaxy	Dra	10.7	44000000
+M103	messier 103|ngc 581		open cluster	Cas	7.4	8500	w
+M104	messier 104|ngc 4594|sombrero galaxy	Sombrero Galaxy	spiral galaxy	Vir	8.0	28000000
+M105	messier 105|ngc 3379		elliptical galaxy	Leo	10.2	32000000
+M106	messier 106|ngc 4258		spiral galaxy	CVn	9.1	24000000
+M107	messier 107|ngc 6171		globular cluster	Oph	8.9	20000
+M108	messier 108|ngc 3556		spiral galaxy	UMa	10.0	46000000
+M109	messier 109|ngc 3992		spiral galaxy	UMa	9.8	60000000
+M110	messier 110|ngc 205		elliptical galaxy	And	8.0	2700000
+Large Magellanic Cloud	lmc|big magellanic cloud		irregular galaxy	Dor	0.4	163000	w
+Small Magellanic Cloud	smc		irregular galaxy	Tuc	2.2	196000	w
+Cartwheel Galaxy			ring galaxy	Scl	15.2	500000000	w
+Centaurus A	ngc 5128		galaxy with a black hole that throws out jets	Cen	6.84	10000000	w
+Sculptor Galaxy	ngc 253|silver coin galaxy		spiral galaxy	Scl	7.3	12100000	w
+IC 1101			elliptical galaxy	Vir	14.2	1070000000	w
+Helix Nebula	ngc 7293|eye of god nebula		planetary nebula	Aqr		655	w
+Horsehead Nebula	barnard 33		dark nebula	Ori		1500	w
+Carina Nebula	eta carinae nebula|ngc 3372		nebula in which stars are born	Car	3	7500
+Cat's Eye Nebula	ngc 6543		planetary nebula	Dra	11.3	5290	w
+NGC 6302	butterfly nebula|bug nebula		planetary nebula	Sco	10.1	2420	w
+Tarantula Nebula	30 doradus		nebula in which stars are born	Dor	8	179000	w
+North America Nebula	ngc 7000		nebula in which stars are born	Cyg	4	1950	w
+Veil Nebula	cygnus loop		what is left of an exploded star	Cyg	5	1470	w
+Hyades	hyades cluster		open cluster	Tau	0.5	153	w
+Omega Centauri	ngc 5139		globular cluster	Cen	5.33	16900	w
+47 Tucanae	ngc 104|47 tuc		globular cluster	Tuc	4.09	13500	w
+Sagittarius Dwarf Spheroidal Galaxy	sagittarius dwarf galaxy|sagittarius dwarf		small galaxy that the Milky Way is swallowing	Sgr	3.6	65200	w

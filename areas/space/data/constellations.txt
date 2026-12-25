@@ -1,0 +1,89 @@
+The 88 constellations: names and places of d3-celestial (Olaf Frohn, BSD licence), areas worked out from the borders of the IAU (Roman 1987, CDS VI/42), brightest star of Hipparcos
+And	Andromeda	Andromedae	Princess Andromeda	722.3	0.1	43		Alpheratz	2.07	8
+Ant	Antlia	Antliae	Air Pump	238.9	10.4	-36			4.28	0
+Aps	Apus	Apodis	Bird of Paradise	206.3	16.0	-74			3.83	2
+Aqr	Aquarius	Aquarii	Water Carrier	979.8	22.5	-5	z	Sadalsuud	2.9	9
+Aql	Aquila	Aquilae	Eagle	652.5	19.4	8		Altair	0.76	8
+Ara	Ara	Arae	Altar	237.1	17.2	-56			2.84	7
+Ari	Aries	Arietis	Ram	441.4	2.8	22	z	Hamal	2.01	4
+Aur	Auriga	Aurigae	Charioteer	657.4	5.5	37		Capella	0.08	9
+Boo	Boötes	Boötis	Herdsman	906.8	14.9	35		Arcturus	-0.05	8
+Cae	Caelum	Caeli	Graving tool	124.9	4.9	-42			4.44	0
+Cam	Camelopardalis	Camelopardalis	Giraffe	756.8	5.6	72			4.03	0
+Cnc	Cancer	Cancri	Crab	505.9	8.6	27	z	Tarf	3.53	2
+CVn	Canes Venatici	Canum Venaticorum	Hunting Dogs	465.2	12.8	43		Cor Caroli	2.89	1
+CMa	Canis Major	Canis Majoris	Great Dog	380.1	6.5	-26		Sirius	-1.44	11
+CMi	Canis Minor	Canis Minoris	Little Dog	183.4	7.3	5		Procyon	0.4	2
+Cap	Capricornus	Capricorni	Sea Goat	414.0	21.0	-22	z	Deneb Algedi	2.85	5
+Car	Carina	Carinae	Keel	494.2	9.6	-66		Canopus	-0.62	18
+Cas	Cassiopeia	Cassiopeiae	Queen Cassiopeia	598.4	23.6	56		Gamma Cassiopeiae	2.15	8
+Cen	Centaurus	Centauri	Centaur	1060.4	13.3	-40		Alpha Centauri	-0.27	21
+Cep	Cepheus	Cephei	King Cepheus	587.8	22.5	71		Alderamin	2.45	6
+Cet	Cetus	Ceti	Whale	1231.4	1.9	-5		Diphda	2.04	9
+Cha	Chamaeleon	Chamaeleontis	Chameleon	131.6	12.6	-81			4.05	0
+Cir	Circinus	Circini	Compass	93.4	14.5	-67			3.18	1
+Col	Columba	Columbae	Dove	270.2	5.7	-39		Phact	2.65	5
+Com	Coma Berenices	Comae Berenices	Berenice's Hair	386.5	12.9	24			4.23	0
+CrA	Corona Australis	Coronae Austrini	Southern Crown	127.7	18.8	-40			4.1	0
+CrB	Corona Borealis	Coronae Borealis	Northern Crown	178.7	15.9	32		Alphecca	2.22	3
+Crv	Corvus	Corvi	Crow	183.8	12.4	-20		Gienah	2.58	4
+Crt	Crater	Crateris	Cup	282.4	11.7	-15		Delta Crateris	3.56	1
+Cru	Crux	Crux	Southern Cross	68.4	12.9	-62		Acrux	0.77	5
+Cyg	Cygnus	Cygni	Swan	804.0	20.5	50		Deneb	1.25	15
+Del	Delphinus	Delphini	Dolphin	188.5	20.6	6		Rotanev	3.64	2
+Dor	Dorado	Doradus	Goldfish	179.2	5.1	-64			3.3	2
+Dra	Draco	Draconis	Dragon	1083.0	17.9	64		Eltanin	2.24	12
+Equ	Equuleus	Equulei	Colt	71.6	21.4	12		Kitalpha	3.92	1
+Eri	Eridanus	Eridani	Eridanus	1137.9	3.5	-18		Achernar	0.45	15
+For	Fornax	Fornacis	Furnace	397.5	2.7	-28		Dalim	3.8	1
+Gem	Gemini	Geminorum	Twins	513.8	7.2	24	z	Pollux	1.16	12
+Gru	Grus	Gruis	Crane	365.5	22.8	-42		Alnair	1.73	6
+Her	Hercules	Herculis	Hero Hercules	1225.2	16.9	35		Kornephoros	2.78	15
+Hor	Horologium	Horologii	Clock	248.9	3.4	-52			3.85	1
+Hya	Hydra	Hydrae	Water Snake	1302.8	10.0	-22		Alphard	1.99	12
+Hyi	Hydrus	Hydri	Little Water Snake	243.0	2.3	-72			2.82	3
+Ind	Indus	Indi	Indian	294.0	21.2	-56		Alpha Indi	3.11	2
+Lac	Lacerta	Lacertae	Lizard	200.7	22.8	47			3.76	1
+Leo	Leo	Leonis	Lion	947.0	10.6	15	z	Regulus	1.36	12
+LMi	Leo Minor	Leonis Minoris	Little Lion	232.0	10.5	30		Praecipua	3.79	1
+Lep	Lepus	Leporis	Hare	290.3	5.9	-25		Arneb	2.58	8
+Lib	Libra	Librae	Balance	538.1	15.4	-26	z	Zubeneschamali	2.61	6
+Lup	Lupus	Lupi	Wolf	333.7	15.2	-35		Alpha Lupi	2.3	12
+Lyn	Lynx	Lyncis	Lynx	545.4	8.1	49			3.14	2
+Lyr	Lyra	Lyrae	Lyre	286.5	18.6	30		Vega	0.03	3
+Men	Mensa	Mensae	Table Mountain	153.5	5.5	-80			5.08	0
+Mic	Microscopium	Microscopii	Microscope	209.5	21.1	-37			4.67	0
+Mon	Monoceros	Monocerotis	Unicorn	481.6	7.7	-6			3.76	3
+Mus	Musca	Muscae	Fly	138.4	13.0	-73			2.69	5
+Nor	Norma	Normae	Carpenter's Square	165.3	16.2	-52			4.01	0
+Oct	Octans	Octantis	Octant	291.0	20.0	-80			3.73	1
+Oph	Ophiuchus	Ophiuchi	Serpent Bearer	948.3	17.2	3		Rasalhague	2.08	13
+Ori	Orion	Orionis	Hunter	594.1	5.6	13		Rigel	0.18	15
+Pav	Pavo	Pavonis	Peacock	377.7	19.8	-62		Peacock	1.94	5
+Peg	Pegasus	Pegasi	Winged Horse	1120.8	22.3	16		Enif	2.38	10
+Per	Perseus	Persei	Hero Perseus	615.0	4.4	45		Mirfak	1.79	14
+Phe	Phoenix	Phoenicis	Phoenix	469.3	1.1	-43		Ankaa	2.4	7
+Pic	Pictor	Pictoris	Painter's Easel	246.7	5.5	-50			3.24	2
+Psc	Pisces	Piscium	Fishes	889.4	1.3	15	z	Alpherg	3.62	3
+PsA	Piscis Austrinus	Piscis Austrini	Southern Fish	245.4	22.2	-29		Fomalhaut	1.17	1
+Pup	Puppis	Puppis	Poop Deck	673.4	7.4	-46		Naos	2.21	11
+Pyx	Pyxis	Pyxidis	Ship's Compass	220.8	8.8	-24			3.68	2
+Ret	Reticulum	Reticuli	Net	113.9	3.7	-61			3.33	2
+Sge	Sagitta	Sagittae	Arrow	79.9	19.4	18			3.51	2
+Sgr	Sagittarius	Sagittarii	Archer	867.4	19.5	-34	z	Kaus Australis	1.79	16
+Sco	Scorpius	Scorpii	Scorpion	496.8	16.6	-38	z	Antares	1.06	20
+Scl	Sculptor	Sculptoris	Sculptor	474.8	0.1	-33			4.3	0
+Sct	Scutum	Scuti	Shield	109.1	18.8	-12			3.85	1
+Ser	Serpens	Serpentis	Serpent	636.9	15.5	5		Unukalhai	2.63	8
+Sex	Sextans	Sextantis	Sextant	313.5	10.5	-7			4.48	0
+Tau	Taurus	Tauri	Bull	797.3	3.6	15	z	Aldebaran	0.87	16
+Tel	Telescopium	Telescopii	Telescope	251.5	18.5	-54			3.49	1
+Tri	Triangulum	Trianguli	Triangle	131.9	1.8	34		Beta Trianguli	3	2
+TrA	Triangulum Australe	Trianguli Australis	Southern Triangle	110.0	16.0	-68		Atria	1.91	4
+Tuc	Tucana	Tucanae	Toucan	294.6	23.2	-64			2.87	2
+UMa	Ursa Major	Ursae Majoris	Great Bear	1279.6	11.0	48		Alioth	1.76	21
+UMi	Ursa Minor	Ursae Minoris	Little Bear	255.9	15.1	68		Polaris	1.97	3
+Vel	Vela	Velorum	Sails	499.6	9.6	-46		Gamma Velorum	1.75	14
+Vir	Virgo	Virginis	Virgin	1294.4	13.3	-4	z	Spica	0.98	9
+Vol	Volans	Volantis	Flying Fish	141.4	7.4	-73			3.77	5
+Vul	Vulpecula	Vulpeculae	Little Fox	268.2	19.7	21		Anser	4.44	0

@@ -1,0 +1,88 @@
+Comets (c) and asteroids (a): NASA/JPL Small-Body Database, 25 December 2026, and for the returns of comets the osculating elements of JPL Horizons nearest to each return
+c	Halley's Comet	halley|comet halley|1p|1p/halley|halleys comet|comet halleys comet|comet halley's comet	11.0	75.8	0.575		17.9	1986-02-08	2061-07-28
+c	Comet Encke	encke|2p|2p/encke	4.8	3.31	0.339		2.22	2023-10-22	2027-02-10 2030-06-01 2033-09-18 2037-01-07 2040-04-30 2043-08-21 2046-12-11 2050-03-24 2053-07-07 2056-10-18 2060-02-05 2063-05-26	1786 Jan 17	Mechain, Pierre F. A.
+c	Comet Biela	biela|3d|3d/biela		6.65	0.879		3.53	1832-11-26		1772 Mar 08	Montaigne
+c	Comet Faye	faye|4p|4p/faye	3.54	7.39	1.58		3.8	2021-09-05	2029-03-09 2036-09-04 2044-02-13 2051-07-05 2058-12-05	1843 Nov 23	Faye, Herve
+c	Comet d'Arrest	d'arrest|6p|6p/d'arrest	3.2	6.54	1.35		3.5	2021-09-17	2028-03-31 2034-10-10 2041-03-28 2047-07-29 2053-09-16 2060-04-05	1851 Jun 28	d'Arrest, Heinrich Louis
+c	Comet Pons-Winnecke	pons-winnecke|comet pons winnecke|pons winnecke|7p|7p/pons-winnecke	5.2	6.32	1.24		3.42		2027-08-25 2033-09-23 2039-08-28 2045-07-04 2051-04-17 2056-11-20 2062-06-17	1819 Jun 12	Pons, Jean Louis
+c	Comet Tuttle	tuttle|8p|8p/tuttle	4.5	13.6	1.03		5.7		2035-04-18 2049-01-21 2062-11-23	1790 Jan 09	Mechain, Pierre F. A.
+c	Comet Tempel 1	tempel 1|9p|9p/tempel 1	6.0	5.59	1.54		3.15		2028-02-12 2034-02-16 2040-05-09 2046-08-28 2052-12-22 2059-05-01 2065-09-06	1867 Apr 03	Tempel, William
+c	Comet Tempel 2	tempel 2|10p|10p/tempel 2	10.6	5.37	1.42		3.06		2026-08-02 2031-12-11 2037-04-26 2042-09-14 2048-02-11 2053-09-17 2059-04-26 2064-11-16	1873 Jul 03	Tempel, William
+c	Comet Pons-Brooks	pons-brooks|comet pons brooks|pons brooks|12p|12p/pons-brooks|devil comet|comet devil comet		71.2	0.781		17.2	2024-04-21	2095-08-15	1812 Jul 21	Pons, Jean Louis
+c	Comet Olbers	olbers|13p|13p/olbers		68.2	1.17		16.7	2024-06-30	2094-03-20	1815 Mar 06	Olbers, Heinrich Wilhelm
+c	Comet Holmes	holmes|17p|17p/holmes	3.42	6.9	2.07		3.63		2028-01-31 2035-01-10 2041-12-09 2048-11-05 2056-01-08 2063-04-03	1892 Nov 07	Holmes, Edwin
+c	Comet Borrelly	borrelly|19p|19p/borrelly	4.8	6.84	1.31		3.61	2022-02-01	2028-12-11 2035-10-29 2042-09-24 2049-08-21 2056-07-04 2063-05-09	1904 Dec 28	Borrelly
+c	Comet Giacobini-Zinner	giacobini-zinner|comet giacobini zinner|giacobini zinner|21p|21p/giacobini-zinner	2.0	6.54	1.01		3.5		2031-08-30 2038-05-16 2045-02-10 2051-11-24 2058-09-05 2065-06-13	1900 Dec 20	Giacobini, M.
+c	Comet Brorsen-Metcalf	brorsen-metcalf|comet brorsen metcalf|brorsen metcalf|23p|23p/brorsen-metcalf		70.6	0.479		17.1	1989-09-11	2059-06-08 2131-05-12	1847 Jul 20	Brorsen, T.
+c	Comet Grigg-Skjellerup	grigg-skjellerup|comet grigg skjellerup|grigg skjellerup|26p|26p/grigg-skjellerup	2.6	5.26	1.09		3.02		2029-03-18 2034-06-12 2039-09-09 2044-12-11 2050-06-13 2056-02-01 2061-08-23	1902 Jul 23	Grigg, John
+c	Comet Crommelin	crommelin|27p|27p/crommelin		27.4	0.734		9.09	2011-08-02	2039-05-27 2066-07-07 2093-07-04 2120-12-24	1818 Feb 23	Pons, Jean Louis
+c	Comet Schwassmann-Wachmann 1	schwassmann-wachmann 1|comet schwassmann wachmann 1|schwassmann wachmann 1|29p|29p/schwassmann-wachmann 1|schwassmann wachmann|comet schwassmann wachmann	60.4	14.9	5.78		6.05			1927 Nov 15	Schwassmann, A. and Wachmann, A. A.
+c	Comet Herschel-Rigollet	herschel-rigollet|comet herschel rigollet|herschel rigollet|35p|35p/herschel-rigollet		155	0.748		28.8	1939-08-09		1788 Dec 21	Herschel, Caroline
+c	Comet Stephan-Oterma	stephan-oterma|comet stephan oterma|stephan oterma|38p|38p/stephan-oterma		38.1	1.59		11.3	2018-11-10	2056-08-28 2095-02-26 2134-04-26	1867 Jan 22	Coggia, Jerome E.
+c	Comet Honda-Mrkos-Pajdusakova	honda-mrkos-pajdusakova|comet honda mrkos pajdusakova|honda mrkos pajdusakova|45p|45p/honda-mrkos-pajdusakova	1.6	5.26	0.533		3.03		2027-08-30 2032-11-10 2038-05-19 2043-11-14 2049-04-15 2054-09-09 2060-01-30 2065-06-19	1948 Dec 03	Honda, Minora
+c	Comet Wirtanen	wirtanen|46p|46p/wirtanen	1.2	5.45	1.06		3.09		2029-10-27 2035-04-15 2040-10-09 2046-06-30 2052-04-13 2059-06-02	1948 Jan 15	Wirtanen, Carl A.
+c	Comet Tempel-Tuttle	tempel-tuttle|comet tempel tuttle|tempel tuttle|55p|55p/tempel-tuttle	3.6	33.1	0.976		10.3	1998-02-28	2031-05-20 2065-03-13	1866 Jan 06	Tuttle, Horace
+c	Comet Tsuchinshan 1	tsuchinshan 1|62p|62p/tsuchinshan 1		6.38	1.38		3.44			1965 Jan 01
+c	Comet Swift-Gehrels	swift-gehrels|comet swift gehrels|swift gehrels|64p|64p/swift-gehrels	3.2	9.42	1.39		4.46	2018-11-03	2028-03-31 2037-08-20 2046-11-18 2056-02-29 2065-04-22	1889 Nov 16	Swift, Lewis
+c	Comet Churyumov-Gerasimenko	churyumov-gerasimenko|comet churyumov gerasimenko|churyumov gerasimenko|67p|67p/churyumov-gerasimenko|chury|rosetta comet|comet 67p|comet chury|comet rosetta comet	3.4	6.43	1.24		3.46		2028-04-09 2034-11-02 2041-06-18 2048-02-03 2054-09-20 2061-05-08	1969 Oct 22	Churyumov, Klim Ivanovic
+c	Comet Wild 2	wild 2|81p|81p/wild 2	4.0	6.41	1.6		3.45	2022-12-15	2029-05-14 2035-10-03 2042-02-23 2048-06-27 2054-09-30 2060-12-08	1978 Jan 06	Wild, Paul
+c	Comet Machholz 1	machholz 1|96p|96p/machholz 1|machholz|comet machholz	6.4	5.28	0.124		3.04		2028-05-12 2033-08-16 2038-11-20 2044-02-21 2049-05-24 2054-08-26 2059-12-13 2065-04-03	1986 May 12	Machholz, Donald E.
+c	Comet Hartley 2	hartley 2|103p|103p/hartley 2	1.6	6.49	1.06		3.48		2030-04-05 2036-09-27 2043-03-12 2049-08-19 2056-01-04 2062-03-17	1986 Mar 15	Hartley, Malcolm
+c	Comet Swift-Tuttle	swift-tuttle|comet swift tuttle|swift tuttle|109p|109p/swift-tuttle	26	133	0.96		26.1	1992-12-12	2126-07-12	1862 Jul 16	Swift, Lewis
+c	Comet de Vico	de vico|122p|122p/de vico		74.5	0.659		17.7	1995-10-06	2069-10-14	1846 Feb 20	de Vico, Francesco
+c	Comet Hale-Bopp	hale-bopp|comet hale bopp|hale bopp|c/1995 o1|c/1995 o1 (hale-bopp)	60	2400	0.891		177	1997-03-29
+c	Comet Hyakutake	hyakutake|c/1996 b2|c/1996 b2 (hyakutake)	4.2	98000	0.23		2120	1996-05-01
+c	Comet NEOWISE	neowise|c/2020 f3|c/2020 f3 (neowise)		6800	0.295		358	2020-07-03
+c	Comet Tsuchinshan-ATLAS	tsuchinshan-atlas|comet tsuchinshan atlas|tsuchinshan atlas|c/2023 a3|c/2023 a3 (tsuchinshan-atlas)			0.391			2024-09-27
+c	Comet McNaught	mcnaught|c/2006 p1|c/2006 p1 (mcnaught)			0.171			2007-01-12
+c	Comet Kohoutek	kohoutek|c/1973 e1|c/1973 e1 (kohoutek)			0.142			1973-12-28
+c	Comet Lovejoy	lovejoy|c/2011 w3|c/2011 w3 (lovejoy)		700	0.00555		78.7	2011-12-16
+c	Comet ISON	ison|c/2012 s1|c/2012 s1 (ison)			0.0125			2013-11-28
+c	Comet ATLAS	c/2024 g3|c/2024 g3 (atlas)|atlas g3|comet atlas g3			0.0935			2025-01-13
+c	'Oumuamua	comet 'oumuamua|1i|'oumuamua (a/2017 u1)|oumuamua|comet oumuamua			0.256		-1.27	2017-09-09
+c	Comet Borisov	borisov|2i|c/2019 q4 (borisov)			2.01			2019-12-08
+c	Comet 3I/ATLAS	3i|c/2025 n1 (atlas)|3i atlas|3i/atlas|comet 3i|comet 3i atlas			1.35			2025-10-29
+a	Ceres	1 ceres|asteroid ceres|dwarf planet ceres	939.4	4.6	2.55	9.074	2.77			1801 Jan 01	Piazzi, G.
+a	Pallas	2 pallas|asteroid pallas	513	4.6	2.13	7.813	2.77			1802 Mar 28	Olbers, H. W.
+a	Juno	3 juno|asteroid juno	246.6	4.35	1.99	7.21	2.67			1804 Sep 01	Harding, K.
+a	Vesta	4 vesta|asteroid vesta	522.8	3.64	2.15	5.342	2.36			1807 Mar 29	Olbers, H. W.
+a	Astraea	5 astraea|asteroid astraea	106.7	4.13	2.09	16.81	2.58			1845 Dec 08	Hencke, K. L.
+a	Hebe	6 hebe|asteroid hebe	185.2	3.78	1.94	7.274	2.43			1847 Jul 01	Hencke, K. L.
+a	Iris	7 iris|asteroid iris	199.8	3.7	1.84	7.139	2.39			1847 Aug 13	Hind, J. R.
+a	Flora	8 flora|asteroid flora	147.5	3.26	1.86	12.87	2.2			1847 Oct 18	Hind, J. R.
+a	Metis	9 metis|asteroid metis	190	3.7	2.09	5.079	2.39			1848 Apr 25	Graham, A.
+a	Hygiea	10 hygiea|asteroid hygiea	407.1	5.59	2.81	13.83	3.15			1849 Apr 12	De Gasparis, A.
+a	Eunomia	15 eunomia|asteroid eunomia	231.7	4.3	2.15	6.083	2.64			1851 Jul 29	De Gasparis, A.
+a	Psyche	16 psyche|asteroid psyche	222	5.01	2.53	4.196	2.93			1852 Mar 17	De Gasparis, A.
+a	Lutetia	21 lutetia|asteroid lutetia	98	3.81	2.03	8.165	2.43			1852 Nov 15	Goldschmidt, H.
+a	Euphrosyne	31 euphrosyne|asteroid euphrosyne	267.1	5.61	2.48	5.53	3.16			1854 Sep 01	Ferguson, J.
+a	Europa	52 europa|asteroid europa	303.9	5.45	2.75	5.63	3.09			1858 Feb 04	Goldschmidt, H.
+a	Cybele	65 cybele|asteroid cybele	237.3	6.3	2.97	6.081	3.41			1861 Mar 08	Tempel, E. W.
+a	Sylvia	87 sylvia|asteroid sylvia	253.1	6.52	3.16	5.184	3.49			1866 May 16	Pogson, N. R.
+a	Bennu	101955 bennu|asteroid bennu	0.4844	1.2	0.897	4.296	1.13			1999 Sep 11	LINEAR
+a	Ryugu	162173 ryugu|asteroid ryugu	0.896	1.3	0.963	7.633	1.19			1999 May 10	LINEAR
+a	Itokawa	25143 itokawa|asteroid itokawa	0.33	1.52	0.953	12.13	1.32			1998 Sep 26	LINEAR
+a	Eros	433 eros|asteroid eros	16.84	1.76	1.13	5.27	1.46			1898 Aug 13	Witt, G.
+a	Ida	243 ida|asteroid ida	32	4.85	2.73	4.634	2.86			1884 Sep 29	Palisa, J.
+a	Mathilde	253 mathilde|asteroid mathilde	52.8	4.3	1.95	417.7	2.65			1885 Nov 12	Palisa, J.
+a	Gaspra	951 gaspra|asteroid gaspra	12.2	3.29	1.83	7.042	2.21			1916 Jul 30	Neujmin, G.
+a	Apophis	99942 apophis|asteroid apophis	0.34	0.887	0.746	30.56	0.922			2004 Jun 19	Tholen, D. J.
+a	Didymos	65803 didymos|asteroid didymos	0.78	2.11	1.01	2.259	1.64			1996 Apr 11	Spacewatch
+a	Toutatis	4179 toutatis|asteroid toutatis	5.4	4.05	0.955	176	2.54			1989 Jan 04	Pollas, C.
+a	Icarus	1566 icarus|asteroid icarus	1	1.12	0.186	2.273	1.08			1949 Jun 27	Baade, W.
+a	Phaethon	3200 phaethon|asteroid phaethon	6.25	1.43	0.14	3.604	1.27			1983 Oct 11	IRAS
+a	Ganymed	1036 ganymed|asteroid ganymed	37.67	4.35	1.24	10.3	2.66			1924 Oct 23	Baade, W.
+a	Chiron	2060 chiron|asteroid chiron	166	50.7	8.49	5.918	13.7			1977 Oct 18	Kowal, C.
+a	Leucus	11351 leucus|asteroid leucus	34.16	12.2	4.97	445.9	5.31			1997 Oct 12	Beijing Schmidt CCD Asteroid Program
+a	Dinkinesh	152830 dinkinesh|asteroid dinkinesh	0.719	3.26	1.94	52.67	2.19			1999 Nov 04	LINEAR
+a	Potato	88705 potato|asteroid potato	4.76	5.5	2.89		3.12			2001 Sep 17	Yeung, W. K. Y.
+a	Kamo'oalewa	469219 kamo'oalewa|asteroid kamo'oalewa		1	0.898	0.467	1			2016 Apr 27	Pan-STARRS 1
+a	Duende	367943 duende|asteroid duende		0.868	0.829	8.724	0.911			2012 Feb 23	OAM
+a	Kleopatra	216 kleopatra|asteroid kleopatra	122	4.68	2.1	5.385	2.8			1880 Apr 10	Palisa, J.
+a	Davida	511 davida|asteroid davida	270.3	5.61	2.56	5.13	3.16			1903 May 30	Dugan, R. S.
+a	Interamnia	704 interamnia|asteroid interamnia	306.3	5.34	2.58	8.727	3.06			1910 Oct 02	Cerulli, V.
+a	Bamberga	324 bamberga|asteroid bamberga	220.7	4.38	1.77	29.43	2.68			1892 Feb 25	Palisa, J.
+a	Themis	24 themis|asteroid themis	198	5.59	2.78	8.374	3.14			1853 Apr 05	De Gasparis, A.
+a	Castalia	4769 castalia|asteroid castalia	1.4	1.1	0.549	4.095	1.06			1989 Aug 09	Helin, E. F.
+a	Apollo	1862 apollo|asteroid apollo	1.5	1.78	0.647	3.065	1.47			1932 Apr 24	Reinmuth, K.
+a	Cruithne	3753 cruithne|asteroid cruithne	2.071	0.997	0.484	27.31	0.998			1986 Oct 10	Waldron, D.

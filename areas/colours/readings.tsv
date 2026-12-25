@@ -1,0 +1,43 @@
+hex color to rgb ff8800	ScreenColorFacts[RGBColor["#ff8800"]]	Colour
+what color is #ff6347	ScreenColorFacts[RGBColor["#ff6347"]]	Colour
+rgb(255, 136, 0) to hex	ScreenColorHex[RGBColor["#ff8800"]]	Colour
+hex code for navy	ScreenColorHex[RGBColor["#000080"]]	Colour
+rgb to hex 18 52 86	ScreenColorHex[RGBColor["#123456"]]	Colour
+cmyk 0 50 100 0 to hex	ScreenColorHex[RGBColor["#ff8000"]]	Colour
+hex code for burgundy	ScreenColorHex[RGBColor["#610023"]]	Colour
+rgb(255, 0, 0) to cmyk	ColorConvert[RGBColor["#ff0000"], "cmyk"]	Colour
+cmyk of coral	ColorConvert[RGBColor["#ff7f50"], "cmyk"]	Colour
+#336699 to hsl	ColorConvert[RGBColor["#336699"], "hsl"]	Colour
+lab of red	ColorConvert[RGBColor["#ff0000"], "lab"]	Colour
+name of the color #ff7f50	ColorName[RGBColor["#ff7f50"]]	Colour
+what is #000080 called	ColorName[RGBColor["#000080"]]	Colour
+shades of cyan	NamedColors["cyan"]	Colours
+contrast ratio of #000000 and #ffffff	ContrastRatio[RGBColor["#000000"], RGBColor["#ffffff"]]	How it looks
+contrast of #777777 on white	ContrastRatio[RGBColor["#777777"], RGBColor["#ffffff"]]	How it looks
+black or white text on #336699	ReadableInk[RGBColor["#336699"]]	How it looks
+text colour on yellow	ReadableInk[RGBColor["#ffff00"]]	How it looks
+color difference between black and white	ColorDifference[RGBColor["#000000"], RGBColor["#ffffff"]]	
+how does red look to color blind people	ColorBlindView[RGBColor["#ff0000"]]	Side by side
+lighten #336699 by 20%	Lighter[RGBColor["#336699"], 1/5]	Colour ; In numbers
+darken #336699 by 20%	Darker[RGBColor["#336699"], 1/5]	Colour ; In numbers
+color between #000000 and #ffffff	ColorBetween[RGBColor["#000000"], RGBColor["#ffffff"]]	Colour ; In numbers
+5 colors from red to blue	ColorSteps[RGBColor["#ff0000"], RGBColor["#0000ff"], 5]	Colours
+#ff0000 at 50% opacity on white	OverlayColor[RGBColor["#ff0000"], 1/2, RGBColor["#ffffff"]]	Colour ; In numbers
+complementary color of #ff0000	OppositeColor[RGBColor["#ff0000"]]	Colour ; In numbers
+opposite color of #336699	OppositeColor[RGBColor["#336699"]]	Colour ; In numbers
+invert #336699	ColorNegate[RGBColor["#336699"]]	Colour ; In numbers
+triadic colors of red	ColorPalette[RGBColor["#ff0000"], "triadic"]	Colours
+analogous colours of #336699	ColorPalette[RGBColor["#336699"], "analogous"]	Colours
+what colours go with red	ColorMatches[RGBColor["#ff0000"]]	Colours
+shades of #336699	ShadesOf[RGBColor["#336699"]]	Colours
+mix yellow and blue	MixColors[{RGBColor["#ffff00"], RGBColor["#0000ff"]}]	Halfway
+what colour do red and green make	MixColors[{RGBColor["#ff0000"], RGBColor["#008000"]}]	Halfway
+mix red, yellow and blue	MixColors[{RGBColor["#ff0000"], RGBColor["#ffff00"], RGBColor["#0000ff"]}]	Halfway
+what colours make purple	ColorRecipe["purple"]	Colour
+how do you make orange	ColorRecipe["orange"]	Colour
+primary colors	PrimaryColors["primary"]	
+what are the secondary colours	PrimaryColors["secondary"]	
+colours of the rainbow	RainbowColors[]	Colours
+colour of 5000 K	TemperatureColor[Quantity[5000, "K"]]	Colour ; In numbers
+550 nm to rgb	SpectralColor[Quantity[550, "nm"]]	Colour ; In numbers
+colour temperature of warm white	LampWhite["warm white"]	

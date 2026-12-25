@@ -49,11 +49,7 @@ A check digit finds errors of typing. It does not say that the book, the account
 - IBANValid
 - LuhnValid
 
-## Colours, characters and QR codes
-
-```ask
-hex color to rgb ff8800
-```
+## Characters and QR codes
 
 ```ask
 unicode for euro sign
@@ -63,11 +59,11 @@ unicode for euro sign
 qr code for https://example.com
 ```
 
-- ScreenColorFacts
-- ContrastRatio
 - CharacterFacts
 - CharacterCalled
 - QRCode
+
+Colours and their codes have a [guide of their own](guide:colours).
 
 ## Passwords and old ciphers
 
