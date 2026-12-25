@@ -138,6 +138,11 @@ const SAID: &[(&str, &str)] = &[
     ("(the) * of (a|every) triangle (always) meet|cross|intersect (in|at) (one|a) (single) point", "do the $1 of a triangle meet in one point"),
     ("(what) (is) (the) (side) (length) (of) (a|an|the) inscribed square in|inside (a|the) circle (with|of) (a) radius (of) (=) #", "$1 * sqrt(2)"),
     ("(what) (is) (the) side (length) of (a|an|the) square inscribed in (a|the) circle (with|of) (a) radius (of) (=) #", "$1 * sqrt(2)"),
+    ("(the) (handshake) (problem) # people|persons (each) (all) shake (hands) (once) with everyone|each-other|everybody (else) (once) (,) how many handshakes", "how many handshakes with $1 people"),
+    ("(what) (is) (the) probability|chance|odds of getting|being|drawing (dealt) (a) blackjack (in|with) (the) (first) (two) (cards)", "probability of blackjack"),
+    ("(the) incircle (radius) of (a|the) triangle (with) (sides) *", "inradius of triangle $1"),
+    ("population *", "population of $1"),
+    ("capital *", "capital of $1"),
     ("how far apart are|is * and *", "distance from $1 to $2"),
     ("critical value|values (of) (a|the) t (distribution) # df|dof #", "critical value t df $1, $2"),
     ("f (distribution) critical value|values (for|with|of) # and # df|dof #", "f critical value df $1 and $2, $3"),
@@ -198,7 +203,7 @@ pub fn meant(t: &str) -> Option<String> {
     if let Some(k) = w.iter().position(|x| *x == "letter").filter(|k| w.get(k + 1).is_some_and(|x| one(x)) && low.contains("binary") && w.len() < 9) {
         return Some(format!("\"{}\" in binary", w[k + 1]));
     }
-    if let Some(q) = einstein(&low).or_else(|| dice(&low)).or_else(|| bars(t)).or_else(|| planet(&low)).or_else(|| signed(t)) {
+    if let Some(q) = einstein(&low).or_else(|| dice(&low)).or_else(|| bars(t)).or_else(|| planet(&low)).or_else(|| signed(t)).or_else(|| known_graph(t)) {
         return Some(q);
     }
     // "1/3 of 90 minus 5": the share is taken of the number that stands next to it, as with 20% of 90 minus 5
@@ -336,6 +341,11 @@ fn signed(t: &str) -> Option<String> {
     w[k] = &w[k][1..];
     Some(w.join(" "))
 }
+/// "Q3 graph" and "K5 graph" name a graph, and no function Q3.
+fn known_graph(t: &str) -> Option<String> {
+    let g = t.strip_suffix(" graph")?;
+    (g.starts_with(['K', 'Q', 'C', 'P', 'W']) && g.len() > 1 && g[1..].chars().all(|c| c.is_ascii_digit())).then(|| format!("draw the graph {g}"))
+}
 /// |(3,4)|
 fn bars(t: &str) -> Option<String> {
     let v = t.strip_prefix("|(")?.strip_suffix(")|")?;
@@ -411,7 +421,7 @@ mod tests {
     }
     #[test]
     fn what_would_be_read_wrongly() {
-        for (a, b) in [("two thirds of 90 plus 6", "(2/3)*90 plus 6"), ("1/3 of 90 minus 5", "(1/3)*90 minus 5"), ("binary of the letter A", "\"A\" in binary"), ("grams of butter in a stick", "1 stick butter in grams"), ("28 mpg in l per 100 km", "28 mpg in l/100km"), ("E=mc2 for 1 gram", "mass energy of 1 gram"), ("2d6", "2d6 mean"), ("size of the moon", "diameter of moon"), ("focal length of a +2 diopter lens", "focal length of a 2 diopter lens"), ("|(3,4)|", "magnitude of the vector (3,4)"), ("planets in order", "the 8 closest planets to the sun"), ("how much does 1000 litres of water weigh", "1000 litres * 1 kg/l in kg"), ("how many cards in a deck are red", "52/2")] {
+        for (a, b) in [("two thirds of 90 plus 6", "(2/3)*90 plus 6"), ("1/3 of 90 minus 5", "(1/3)*90 minus 5"), ("binary of the letter A", "\"A\" in binary"), ("grams of butter in a stick", "1 stick butter in grams"), ("28 mpg in l per 100 km", "28 mpg in l/100km"), ("E=mc2 for 1 gram", "mass energy of 1 gram"), ("2d6", "2d6 mean"), ("Q3 graph", "draw the graph Q3"), ("size of the moon", "diameter of moon"), ("focal length of a +2 diopter lens", "focal length of a 2 diopter lens"), ("|(3,4)|", "magnitude of the vector (3,4)"), ("planets in order", "the 8 closest planets to the sun"), ("how much does 1000 litres of water weigh", "1000 litres * 1 kg/l in kg"), ("how many cards in a deck are red", "52/2")] {
             assert_eq!(meant(a).as_deref(), Some(b), "{a}");
         }
         for a in ["1/3 of 90", "third of may 2026", "a third side of 5", "x of 5 minus 2", "2d", "e=mc2", "|(3)|", "|x| < 3", "letter to my landlord"] {
