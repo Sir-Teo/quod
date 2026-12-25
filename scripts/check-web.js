@@ -101,7 +101,7 @@ function look() {
   }
   const answered = (p, q) => p.waitForFunction(q => now && now.text === q && now.done, q, { timeout: 60000 });
   const check = async (p, where) => { for (const w of await p.evaluate(look)) fault(where, w); };
-  // ONLY=proof runs the tests with that word in their names
+  // ONLY=proof runs the tests with that word in their names. Some go on from the one before them and need it
   const test = async (name, f) => { if (process.env.ONLY && !name.includes(process.env.ONLY)) return; const n = wrong.length; try { await f(); } catch (e) { fault(name, e.message.split('\n')[0]); } console.log(`${wrong.length === n ? 'ok   ' : 'WRONG'}  ${name}`); };
   const same = (name, a, b) => { if (a !== b) fault(name, `${JSON.stringify(a)} instead of ${JSON.stringify(b)}`); };
 
@@ -522,13 +522,12 @@ function look() {
   });
   for (const width of [420, 1100]) await test(`a proof line by line, keyboard only, ${width} px`, async () => {
     const d = await open(width, 'light', { hasTouch: false, isMobile: false }, 'notebook.html');
-    const said = want => d.waitForFunction(want => document.querySelector('.cell.ask .out')?.innerText.includes(want), want, { timeout: 60000 });
-    const at = () => d.evaluate(() => { const n = document.activeElement; return n.className.includes('gap') ? 'gap' : (n.getAttribute('aria-label') || n.textContent || n.tagName).trim(); });
+    const said = want => d.waitForFunction(want => document.querySelector('.cell.ask .out')?.innerText.includes(want), want, { timeout: 60000 }).catch(async () => { throw Error(`no "${want}" in: ${await d.evaluate(() => document.querySelector('#doc').innerText)}`.replace(/\n+/g, ' / ')); });
+    const at = () => d.evaluate(() => { const n = document.activeElement; return (n.getAttribute('aria-label') || n.textContent || n.tagName).trim(); });
     const tab = async (want, key = 'Tab') => { for (let k = 0; k < 80 && !(await at()).startsWith(want); k++) await d.keyboard.press(key); if (!(await at()).startsWith(want)) throw Error(`${want} is not reached with ${key}`); };
     const line = async t => { await d.keyboard.type(t); await d.keyboard.press('Enter'); };
     await d.evaluate(() => { edit({ op: 'remove', ids: [...S.order] }); document.activeElement.blur(); document.querySelector('#doc').scrollIntoView(); });
-    await tab('Between two cells');
-    await d.keyboard.press('Alt+Digit6');
+    await tab('Proof'); await d.keyboard.press('Enter');
     same('the caret stands in the proof', (await at()).startsWith('Proof, line by line'), true);
     await line('if n is odd then n^2 is odd');
     await said('Ways to begin');
@@ -542,7 +541,7 @@ function look() {
     await d.keyboard.press('ArrowUp'); await d.keyboard.press('End');
     for (let k = 0; k < 4; k++) await d.keyboard.press('Backspace');
     await d.keyboard.type(' + 4k + 1'); await d.keyboard.press('Control+Enter');
-    await said('Not complete yet'); await d.waitForFunction(() => !document.querySelector('.cell.ask .out').innerText.includes('Does not follow'), null, { timeout: 60000 });
+    await said('No line that holds says yet'); await d.waitForFunction(() => !document.querySelector('.cell.ask .out').innerText.includes('Does not follow'), null, { timeout: 60000 });
     await d.keyboard.press('ArrowDown');
     await tab('Hint'); await d.keyboard.press('Enter');
     await said('Hint. ');
@@ -556,17 +555,24 @@ function look() {
     if (SHOTS) await d.screenshot({ path: path.join(SHOTS, `proof-${width}.png`), fullPage: true });
     // A form that is filled in, and the notebook as it is kept
     await d.evaluate(() => { edit({ op: 'remove', ids: [...S.order] }); document.activeElement.blur(); });
-    await tab('Between two cells'); await d.keyboard.press('Alt+Digit6');
+    await tab('Code'); await d.keyboard.press('Enter'); await d.keyboard.press('Alt+Digit6');
     await line('n^2 + n is even for every whole number n');
     await said('Cases'); await tab('Cases'); await d.keyboard.press('Enter');
     await said('Case 2');
-    for (let k = 0; k < 3; k++) await d.keyboard.press('ArrowUp');
-    await d.keyboard.press('End');
-    await line(''); await d.keyboard.press('ArrowUp'); await d.keyboard.type('n = 2k'); await d.keyboard.press('Control+Enter');
+    await d.keyboard.type('n = 2k'); await d.keyboard.press('Control+Enter');
     await said('Follows from line 1. k is a new letter');
     if (SHOTS) await d.screenshot({ path: path.join(SHOTS, `proof-cases-${width}.png`), fullPage: true });
     await d.reload(); await d.waitForSelector('html[data-ready]');
     same('it comes back as a proof', await d.evaluate(() => isProof(cells.get(S.order[0]).data)), true);
+    await d.context().close();
+  });
+  await test('the tutorial of proofs line by line', async () => {
+    const d = await open(420, 'light', {}, 'notebook.html#open=own-proofs');
+    const proofs = await d.evaluate(() => { const l = S.order.filter(id => isProof(cells.get(id).data)); run(l); return l.length; });
+    same('proofs in it', proofs > 5, true);
+    await d.waitForFunction(n => [...document.querySelectorAll('#doc .out')].filter(o => /Line by line|Write the first line/.test(o.textContent)).length >= n, proofs, { timeout: 60000 });
+    await check(d, 'the tutorial of proofs');
+    if (SHOTS) await d.screenshot({ path: path.join(SHOTS, 'proof-tutorial.png'), fullPage: true });
     await d.context().close();
   });
   await test('forms in a notebook that somebody sent', async () => {

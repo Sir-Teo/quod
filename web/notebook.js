@@ -332,7 +332,7 @@ const GAP = [['Code', 'code'], ['Text', 'text'], ['Heading', 'heading', 2], ['As
 function gap(at) {
   const g = el('div', { className: 'gap', tabIndex: -1, ariaLabel: 'Between two cells. Type to add a code cell, or choose a kind.' });
   g.setAttribute('role', 'group');
-  g.append(...GAP.map(([t, k, l]) => el('button', { type: 'button', textContent: t, onclick: () => place(at(), k, l) })));
+  g.append(...GAP.map(([t, k, l]) => el('button', { type: 'button', textContent: t, onclick: () => addCell(at(), k, l) })));
   g.addEventListener('focus', () => { mark1(g, true); });
   g.addEventListener('focusout', e => { if (!g.contains(e.relatedTarget)) mark1(g, false); });
   g.addEventListener('keydown', e => gapKey(e, at()));
@@ -343,7 +343,7 @@ function gap(at) {
 const STARTS = { slider: 'a = 1 from 0 to 10 step 1', proof: 'Prove: ' };
 // A proof is a question with more than one line: the statement, and the lines that show it
 const isProof = d => d.kind === 'ask' && d.attrs.look === 'proof';
-const place = (at, k, l) => k === 'proof' ? insert(at, 'ask', STARTS.proof, undefined, { look: 'proof' }) : insert(at, k, STARTS[k] || '', l);
+const addCell = (at, k, l) => k === 'proof' ? insert(at, 'ask', STARTS.proof, undefined, { look: 'proof' }) : insert(at, k, STARTS[k] || '', l);
 function toProof(id) {
   const t = cells.get(id).data.source.trim();
   convert(id, 'ask', undefined, t || STARTS.proof);
@@ -566,8 +566,8 @@ function card(c, x) {
   const button = (text, f, title) => { const b = el('button', { type: 'button', title }); b.append(text); b.onclick = f; return b; };
   const cards = QuodCards({
     ask: (text, q) => button(text, () => later('ask', q), 'Ask this in a new cell'),
-    // A hint and the parts of a form are written into the proof itself
-    sheet: isProof(c.data) ? (text, q) => button(text, () => { rewrite(c.data.id, q); run([c.data.id], false); focusCell(c.data.id, 'end'); }, q.split('\n').slice(-1)[0] === 'hint' ? 'One step of a proof from here' : 'Write the parts into this proof') : null,
+    // A hint and the parts of a form are written into the proof itself, and the caret goes to the first line that is to be filled
+    sheet: isProof(c.data) ? (text, q) => button(text, () => { rewrite(c.data.id, q); run([c.data.id], false); focusCell(c.data.id, q.indexOf('\n\n') + 1 || 'end'); }, q.split('\n').slice(-1)[0] === 'hint' ? 'One step of a proof from here' : 'Write the parts into this proof') : null,
     more: r => c.data.kind === 'code' && c.data.answers.length === 1 ? button('Keep this in the cell', () => { seal(); edit({ op: 'source', id: c.data.id, text: r.call }); seal(); draw(); run([c.data.id]); }, r.call) : button('Keep this in a new cell', () => later('code', r.call), r.call),
     open: code => code !== x.code && !(x.scene && x.scene.source === code) ? null : c.data.kind === 'code' ? null : button('Code in a new cell', () => later('code', code), code),
     say,
@@ -999,7 +999,7 @@ function gapKey(e, at) {
   if (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
   if (e.isComposing) return;
   const plain = !e.ctrlKey && !e.metaKey && !e.altKey, kind = kindKey(e);
-  if (kind) { e.preventDefault(); place(at, ...kind); }
+  if (kind) { e.preventDefault(); addCell(at, ...kind); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); if (at > 0) focusCell(seen(at - 1, -1), 'end'); }
   else if (e.key === 'ArrowDown') { e.preventDefault(); if (at < S.order.length) focusCell(S.order[at], 0); }
   else if (e.key === 'Backspace' && at > 0) { e.preventDefault(); pick([seen(at - 1, -1)]); }

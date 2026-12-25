@@ -123,10 +123,11 @@ pub fn sheet(text: &str) -> Option<Page> {
     p.answer = match &proof {
         Some((proof, _)) => {
             let big: Vec<String> = r.lines.iter().filter(|l| l.mark == Mark::Follows && !l.how.is_empty()).map(|l| l.number.to_string()).collect();
-            let mut lines: Vec<Piece> = vec!["Nothing is open".into()];
+            // A notebook shows the lines and not the title
+            let mut lines: Vec<Piece> = vec!["The proof is complete".into()];
             // A step may be as large as somebody likes, but it is said
             if !big.is_empty() { lines.push((if big.len() > 1 { format!("Large steps in lines {}: they follow, but the reasons are not written there", big.join(", ")) } else { format!("A large step in line {}: it follows, but the reason is not written there", big[0]) }).into()); }
-            answer("The proof is complete", lines, Grade::proved(proof), if r.own { "A separate checker accepted the proof file below. It was made from these lines" } else { "Every line follows. The proof file below is the machine's own, because these lines could not be put into one; a separate checker accepted it" })
+            answer("Nothing is open", lines, Grade::proved(proof), if r.own { "A separate checker accepted the proof file below. It was made from these lines" } else { "Every line follows. The proof file below is the machine's own, because these lines could not be put into one; a separate checker accepted it" })
         }
         None if r.lines.is_empty() => answer("To prove", vec!["Write the first line of the proof below the statement".into()], Grade::NO_CLAIM, ""),
         None => answer("Not complete yet", r.open.iter().map(|o| Piece::from(o.clone())).collect(), Grade::NO_CLAIM, ""),

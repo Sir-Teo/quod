@@ -1,6 +1,6 @@
 quod notebook 1
 title: Prove it yourself
-mode: manual
+mode: reactive
 
 --- heading h1 level=1
 Prove it yourself
@@ -167,4 +167,4 @@ When a proof is complete, there is a file with all its steps, which a small prog
 
 It also doesn't mind large steps. If a line follows only by a new idea, the page tells you that the step is large; whether your teacher takes it is another matter.
 
-To write a proof of your own, choose **Proof** between two cells, or press Alt+6. The guide [Is it true?](guide:proving) says what kinds of statements work.
+To write a proof of your own, choose **Proof** between two cells, or press Alt+6. The guide [Is it true?](docs/guide/proving.html) says what kinds of statements work.
