@@ -568,6 +568,8 @@ mod tests {
         let mut all = HEAD.to_vec();
         section(&mut all, 1, &[1, 0x60, 1, 0x7f, 1, 0x7f]);
         section(&mut all, 3, &[1, 0]);
+        // Rust's modules always have globals, and a list without one stands for them
+        section(&mut all, 6, &[0]);
         section(&mut all, 7, &[1, 1, b'f', 0, 0]);
         let step = [0x20, 0, 0x41, 1, 0x6a, 0x21, 1].repeat(12);
         let body = [&[1, 1, 0x7f, 2, 0x40, 0x20, 0, 0x45, 0x0d, 0][..], &step, &[0x20, 1, 0x0f, 0x0b, 0x41, 5, 0x21, 1, 0x41, 6, 0x21, 0, 0x20, 0, 0x20, 1, 0x6a, 0x0b]].concat();
@@ -586,8 +588,8 @@ mod tests {
         let (new, run) = apart(&all, &[0, 1, 3].into());
         let n = All::read(&new);
         assert_eq!((n.bodies.len(), run), (2, [0].into()));
-        // It gets x, returns y, and has y for itself, because what follows sets its own
-        assert_eq!(n.sig(1), &(vec![0x7f], vec![0x7f]));
+        // It gets x and y, because both are named outside of it as well, and returns y
+        assert_eq!(n.sig(1), &(vec![0x7f, 0x7f], vec![0x7f]));
         assert!(n.bodies[0].1 - n.bodies[0].0 < 40);
         // get x, call, keep, return: the places are the same as before
         assert_eq!(n.body(0, &mut || false).0.len(), 4);

@@ -99,6 +99,23 @@ fn shares(w: &[String]) -> Option<Vec<String>> {
 }
 /// Whole sentences of a shape that everybody uses, and the plain order of the same words.
 const SHAPES: &[(&str, &str)] = &[
+    ("(what|whats|what's) (is) (my) bmi (if) (i) (am|weigh|have) (am|weigh|have) * and|, *", "bmi $1 $2"),
+    ("(my) weight is * and|, i am|i'm * tall|high (and|,) what|whats|what's (is) (my) bmi", "bmi $2 $1"),
+    ("negative|minus * in|as|to * bits|bit", "-$1 in two's complement with $2 bits"),
+    ("(radius) (of) (the) circle inscribed in (a|the) triangle *", "inradius of triangle $1"),
+    ("how many edges|lines has|does|are (in) (the|a) complete graph on|with|of * vertices|nodes|points (have)", "number of edges of the complete graph with $1 vertices"),
+    ("gamma (function) of|at *", "Gamma[$1]"),
+    ("* in|with|over (the) integers", "solve $1 over the integers"),
+    ("sort * with|using|by quicksort|mergesort|heapsort|bubblesort", "sort $1"),
+    ("(relative|percent|percentage) error of * (measured) against|versus (the) (true|real|exact) (value) *", "percent error $1 and $2"),
+    ("crop factor (of) * with|and|on|at (a) *", "$1 times $2"),
+    ("two taps|pipes|hoses|pumps fill (a|the) (tank|pool|tub|bath) (in) (in) * and * hours (,) how long (does) (do) (it) (they) (take) (need) together", "one pipe fills a tank in $1 hours another in $2 hours how long together"),
+    ("(my) grades are|: * what|whats|what's (is) (my) gpa", "gpa of $1"),
+    ("battery (of) * mah at|with * ma", "battery life $1 mAh at $2 mA"),
+    ("vowels in *", "count vowels in $1"),
+    ("(the) number of times (that) * appears|occurs in *", "count $1 in $2"),
+    ("(what|which) (is) (the) position (is) (of) (the) letter *", "position of $1 in the alphabet"),
+    ("caesar (cipher) (with) (a) shift (of) * *", "caesar cipher of $2 with shift $1"),
     ("(how) (much) does|do|would * weigh in *", "weight of $1 in $2"),
     ("(the) * of (a|an|the) * is * (,) what|how|find|calculate (is|long|big|wide|high|tall) (is|are) (its|the) *", "$4 of a $2 with $1 $3"),
     ("(a|an|the) * has (a|an) * of * (,) (and) what|find|calculate (is) (its|the) *", "$4 of a $1 with $2 $3"),

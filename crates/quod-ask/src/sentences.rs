@@ -315,6 +315,10 @@ fn sums(t: &str, add: &mut dyn FnMut(String)) {
     for c in fits(t, "palindrome (check|test) (of|for) *") {
         add(format!("is {} a palindrome", c[0]));
     }
+    // The spaces of "dirty room" do not count
+    for c in fits(t, "is * (an) anagram of *").into_iter().filter(|c| c.iter().any(|w| w.contains(' '))) {
+        add(format!("is {} an anagram of {}", c[0].replace(' ', ""), c[1].replace(' ', "")));
+    }
     // Gandhi's birthday
     for (k, s) in t.match_indices("'s ").chain(t.match_indices("\u{2019}s ")).take(1) {
         let (who, what) = (t[..k].trim_start_matches("what is "), &t[k + s.len()..]);
