@@ -232,7 +232,7 @@ pub(crate) fn is_state(s: &str) -> bool {
 pub(crate) fn part_of(s: &str) -> Option<String> {
     let n = norm(s);
     if is_state(&n) {
-        return Some("a US state; the tables here have countries and cities, not states".into());
+        return Some("a US state; its people, area, capital and largest towns are known here, and nothing else about it".into());
     }
     if matches!(n.as_str(), "africa" | "asia" | "europe" | "north america" | "south america" | "latin america" | "oceania" | "antarctica" | "middle east") {
         return Some("a region, not one country; the tables here have single countries, the European Union and the world".into());

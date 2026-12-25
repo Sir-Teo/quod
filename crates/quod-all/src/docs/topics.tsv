@@ -16,7 +16,7 @@ equations	Equations	One unknown, two, squares, and inequalities.	school@solve x^
 algebra	Factoring and simplifying	Brackets out, brackets in, fractions with letters, and what a function does.	school@factor x^3 - 1
 shapes	Shapes and bodies	Areas, volumes, triangles, circles and lines, with a drawing.	figures | regions | +figures
 calculus	Derivatives and integrals	Limits, slopes, areas under curves, and turning points.	school@limit of sin(x)/x as x approaches 0 | curves
-sequences	Sums and sequences	Long sums, the next number, and series.	school@sum of 1/n^2 | games | counting
+sequences	Sums and sequences	Long sums, the next number, and series.	school@sum of 1/n^2 | counting
 primes	Primes and divisors	Factors, common divisors, multiples and remainders.	school@is 7919 prime
 angles	Angles and logarithms	Sine and cosine, degrees and radians, and logarithms.	school@sin 30 degrees
 graphs	Graphs and charts	Curves, bars, circles and points as pictures you can change.	plots
@@ -35,8 +35,11 @@ atoms	Atoms and light	Half-lives, photons and the constants of nature.	nuclei
 engineers	Transforms	Laplace, Fourier and what engineers need of them.	signals
 ## The world
 countries	Countries and cities	People, money, languages, areas and distances.	society | maps | +society
+places	States, airports and buildings	Capitals, ZIP codes, airport codes, the tallest and the longest.	places | +places
 planets	Planets and orbits	Sizes, moons, years and days of our neighbours.	planets | space
 sky	Sun, moon and sky	Sunrise, full moons, seasons and eclipses.	sky | +sky
+## Games
+puzzles	Games and puzzles	Sudoku, chess, what comes next, and old puzzles.	games | +games
 ## Words and lists
 lists	Lists	Sorting, counting, what two lists share, and what comes most often.	lists | logic | graphs | +lists
 words	Words and texts	Letters, vowels, palindromes, anagrams and syllables.	strings | words | formats | +strings

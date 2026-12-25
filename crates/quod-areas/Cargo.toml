@@ -23,6 +23,7 @@ area-figures = { path = "../../areas/figures" }
 area-files = { path = "../../areas/files" }
 area-food = { path = "../../areas/food" }
 area-formats = { path = "../../areas/formats" }
+area-games = { path = "../../areas/games" }
 area-graphs = { path = "../../areas/graphs" }
 area-heat = { path = "../../areas/heat" }
 area-home = { path = "../../areas/home" }
@@ -35,6 +36,7 @@ area-nature = { path = "../../areas/nature" }
 area-nuclei = { path = "../../areas/nuclei" }
 area-numerals = { path = "../../areas/numerals" }
 area-people = { path = "../../areas/people" }
+area-places = { path = "../../areas/places" }
 area-planets = { path = "../../areas/planets" }
 area-plots = { path = "../../areas/plots" }
 area-practice = { path = "../../areas/practice" }

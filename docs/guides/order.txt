@@ -49,10 +49,12 @@ tables
 words
 computing
 chance
+games
 
 # The world
 society
 maps
+places
 earth
 people
 sky

@@ -33,3 +33,15 @@ ethanol	molecules	solutions	its formula is counted from the structure there; eve
 acetic	molecules	solutions	its formula is counted from the structure there; everything else about it has one reading
 hex	computing	strings	six signs in base 16 and the name of a colour mean the colour
 wavelength	waves	electricity	a radio wave has 100 kHz or more, and what is below can be heard
+next	games	school	a sequence goes on by the plainest rule that fits, with the sentence that others are possible; school keeps the rule for term n
+airport	places	maps	an airport has a code and a place of its own
+distance	places	maps	both ends are airports by their codes or names; every other distance has one reading
+flight	places	maps	both ends are airports by their codes or names; every other flight has one reading
+map	places	maps	a state or a province is drawn with its outline; the other map shows a town of that name
+where	places	maps	a state, an airport or a famous building is named by its own word
+length	places	strings	the length of a bridge or a ship is a measure; a text stands in quotes
+abbreviation	places	words	a state has two letters; other words have one reading
+old	places	people	a famous building is named by its own word
+ohio	places	maps	the name alone means the state; the river has the word river with it
+colorado	places	maps	the name alone means the state; the river has the word river with it
+missouri	places	maps	the name alone means the state; the river has the word river with it

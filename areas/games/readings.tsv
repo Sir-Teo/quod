@@ -1,0 +1,43 @@
+next number in 2, 6, 12, 20	NextNumber[{2, 6, 12, 20}, 1]	The rule
+2, 3, 5, 7, 11 next number	NextNumber[{2, 3, 5, 7, 11}, 1]	The rule
+what comes next in 1, 11, 21, 1211, 111221	NextNumber[{1, 11, 21, 1211, 111221}, 1]	The rule
+what is the pattern in 1, 1, 2, 5, 14, 42	SequenceRule[{1, 1, 2, 5, 14, 42}]	How it goes on ; The next term
+next letter in O, T, T, F, F, S, S	NextLetter["O, T, T, F, F, S, S"]	
+solve sudoku 53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79	SudokuSolve["53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79"]	The solution
+legal moves in 8/8/8/8/8/5k2/8/7K w	ChessMoves["8/8/8/8/8/5k2/8/7K w"]	On the board
+is it checkmate after 1. f3 e5 2. g4 Qh4	ChessStatus["1. f3 e5 2. g4 Qh4"]	On the board
+fen after 1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O	ChessNotation["1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O"]	Legal moves ; On the board ; What it is
+what opening is 1. e4 c5	ChessOpening["1. e4 c5"]	On the board
+moves of the sicilian defence	OpeningMoves["sicilian defence"]	Legal moves ; On the board ; What it is
+where can a knight on e4 go	PieceMoves["knight", "e4"]	On the board
+knight from g1 to h8	KnightDistance["g1", "h8"]	
+how many squares are on a chessboard	BoardSquares[8]	
+how many rectangles are on a chessboard	BoardRectangles[8]	
+grains of wheat on a chessboard	GrainsOnBoard[64]	
+how many solutions does the eight queens puzzle have	QueensCount[8]	
+nim 3 4 5	NimMove[{3, 4, 5}]	
+misere nim 1 1 5	MisereNimMove[{1, 1, 5}]	
+nim sum of 3 4 5	NimSum[{3, 4, 5}]	
+tower of hanoi moves for 5 disks	HanoiMoves[5]	In short
+solve the tower of hanoi with 2 disks	HanoiSteps[2]	
+measure 4 litres with 3 and 5 litre jugs	JugSteps[4, {3, 5}]	
+wolf goat and cabbage puzzle	RiverCrossing[]	
+josephus problem with 41 people and 3	JosephusPlace[41, 3]	
+make 24 from 3 3 8 8	MakeNumber[{3, 3, 8, 8}, 24]	
+24 game 4 7 8 8	MakeNumber[{4, 7, 8, 8}, 24]	
+countdown 25 50 75 100 3 6 target 952	CountdownNumbers[{25, 50, 75, 100, 3, 6}, 952]	
+solve SEND + MORE = MONEY	LetterSumDigits["SEND + MORE = MONEY"]	
+3 by 3 magic square	MagicSquare[3]	
+who wins tic tac toe	CrossesOutcome[]	
+tic tac toe XX./OO./...	CrossesMove["XX./OO./..."]	
+how many combinations does a rubik's cube have	PuzzleCount["Rubik's cube"]	
+how many possible chess positions are there	ChessPositionEstimate[]	
+explain the prisoner's dilemma	GameEnd["prisoner's dilemma"]	The equilibria ; What each one gets
+nash equilibrium of 3,3 0,5; 5,0 1,1	NashEquilibria[{{{3, 3}, {0, 5}}, {{5, 0}, {1, 1}}}]	Dominant choices
+value of the game 2 -1; -1 1	GameValue[{{2, -1}, {-1, 1}}]	
+answer to life, the universe and everything	UltimateAnswer[]	
+what is the meaning of life	UltimateAnswer[]	
+riddle 2	Riddle[2]	
+answer to riddle 2	RiddleAnswer[2]	
+why did the chicken cross the road	QuotedQuestion["chicken"]	
+which came first, the chicken or the egg	QuotedQuestion["egg"]	

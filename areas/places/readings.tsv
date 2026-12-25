@@ -1,0 +1,74 @@
+capital of texas	RegionCapital["Texas, United States"]	In short
+what is the capital of new york state	RegionCapital["New York, United States"]	In short
+capital of bavaria	RegionCapital["Bavaria, Germany"]	In short
+capital of the province of british columbia	RegionCapital["British Columbia, Canada"]	In short
+is houston the capital of texas	IsRegionCapital["houston", "Texas, United States"]	In short
+is saint paul the capital of minnesota	IsRegionCapital["saint paul", "Minnesota, United States"]	In short
+population of texas	RegionPopulation["Texas, United States"]	In short ; People for each km²
+how big is alaska	RegionArea["Alaska, United States"]	In short ; On the map
+population density of new jersey	RegionDensity["New Jersey, United States"]	
+what country is bavaria in	RegionCountry["Bavaria, Germany"]	In short
+what states border texas	RegionNeighbours["Texas, United States"]	On the map
+is nevada next to california	RegionsTouch["Nevada, United States", "California, United States"]	The neighbours of the first
+does ohio border texas	RegionsTouch["Ohio, United States", "Texas, United States"]	The neighbours of the first
+what state is TX	RegionCard["Texas, United States"]	Largest towns ; On the map
+abbreviation for missouri	StateAbbreviation["Missouri, United States"]	
+when did hawaii become a state	StateJoined["Hawaii, United States"]	
+provinces of canada	RegionNames["Canada"]	Capitals ; On the map
+how many states are in the us	RegionCount["United States"]	
+how many cantons does switzerland have	RegionCount["Switzerland"]	
+state capitals of australia	RegionCapitals["Australia"]	
+largest state in the us	TopRegions["United States", "area", 1, 1, "largest"]	The first one
+3 most populated us states	TopRegions["United States", "population", 3, 1, "largest"]	The first one
+smallest canton of switzerland	TopRegions["Switzerland", "area", 1, 1, "smallest"]	The first one
+second largest state in the us	TopRegions["United States", "area", 1, 2, "largest"]	The first one
+largest city in texas	LargestTown["Texas, United States"]	The next ones
+3 largest cities in california	LargestTowns["California, United States", 3]	
+counties in delaware	CountyNames["Delaware, United States"]	
+how many counties are in texas	CountyCount["Texas, United States"]	
+how many counties does georgia have	CountyCount["Georgia, United States"]	
+what county is austin in	TownCounty["austin"]	
+what county is san francisco in	TownCounty["san francisco"]	In short
+population of cook county	CountyFacts["cook county"]	
+zip code 94110	ZipPlace["94110"]	
+where is zip code 10001	ZipPlace["10001"]	
+zip code 00000	ZipPlace["00000"]	
+zip codes of cambridge massachusetts	TownZips["cambridge massachusetts"]	
+area code 212	AreaCodePlace["212"]	
+where is area code 907	AreaCodePlace["907"]	
+area code of chicago	AreaCodes["chicago"]	
+area code for alaska	AreaCodes["alaska"]	
+what airport is LHR	AirportFacts["LHR airport"]	On the map
+airport code of lisbon	AirportCode["lisbon"]	
+airport code for munich	AirportCode["munich"]	
+airports in tokyo	AirportsIn["tokyo"]	
+distance from JFK to LHR	AirportDistance["JFK airport", "LHR airport"]	
+height of eiffel tower	LandmarkHeight["Eiffel Tower"]	In short
+how tall is the empire state building	LandmarkHeight["Empire State Building"]	In short
+how tall is the statue of liberty	LandmarkHeight["Statue of Liberty"]	In short
+golden gate bridge length	LandmarkLength["Golden Gate Bridge"]	In short
+how long is the channel tunnel	LandmarkLength["Channel Tunnel"]	In short
+how long was the titanic	LandmarkLength["Titanic"]	In short
+main span of the golden gate bridge	BridgeSpan["Golden Gate Bridge"]	
+how many floors does the empire state building have	FloorCount["Empire State Building"]	
+when was the eiffel tower built	LandmarkOpened["Eiffel Tower"]	In short
+when did the suez canal open	LandmarkOpened["Suez Canal"]	In short
+where is the burj khalifa	LandmarkCountry["Burj Khalifa"]	In short
+where is the channel tunnel	LandmarkCountry["Channel Tunnel"]	In short
+tallest building	TopThings["building", "the world", 1, 1, "height"]	The first one
+3 tallest buildings in the world	TopThings["building", "the world", 3, 1, "height"]	The first one
+tallest building in europe	TopThings["building", "Europe", 1, 1, "height"]	The first one
+longest tunnel in the world	TopThings["tunnel", "the world", 1, 1, "length"]	The first one
+longest suspension bridge in the world	TopThings["bridge", "the world", 1, 1, "span"]	The first one
+highest dam in the world	TopThings["dam", "the world", 1, 1, "height"]	The first one
+tallest building in new york	TopThings["building", "new york", 1, 1, "height"]	The first one
+tallest building in france	TopThings["building", "france", 1, 1, "height"]	
+when did the titanic sink	ShipSank["Titanic"]	In short
+when did the queen mary sink	ShipSank["RMS Queen Mary"]	
+when was the titanic built	ShipLaunched["Titanic"]	In short
+wingspan of the airbus a380	Wingspan["Airbus A380"]	In short
+first flight of concorde	FirstFlight["Concorde"]	In short
+when did the boeing 747 first fly	FirstFlight["Boeing 747"]	In short
+facts about the hoover dam	LandmarkCard["Hoover Dam"]	Its country on the map
+how many people speak portuguese	LanguageSpeakers["portuguese"]	Where
+where is icelandic spoken	LanguageCountries["icelandic"]	
