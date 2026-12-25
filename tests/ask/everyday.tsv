@@ -1060,8 +1060,8 @@ power of 230 v at 10 a	2300 W || 2.3 kW
 how many amps is 1500 watts at 120 volts	12.5 A
 resistors 100 and 220 in parallel	68.75
 100 ohm and 220 ohm in series	320
-resistor yellow violet red	4700 || 4.7 k
-resistor color code brown black red	1000 || 1 k
+resistor yellow violet red	4700 || 4.7 k || 4.7 kohm
+resistor color code brown black red	1000 || 1 k || 1 kohm
 capacitor 104	100 nF || 0.1 µF
 rc low pass 1 k 100 nf cutoff	1592 || 1.592 kHz
 time constant 10 k 100 uf	1 s

@@ -33,10 +33,6 @@ const M: &str = "finance";
 const SPEED: Input = ("v", "speed|velocity|initial speed|initial velocity|launch speed", "m/s");
 const ANGLE: Input = ("theta", "angle|launch angle", "rad");
 const MASS: Input = ("m", "mass", "kg");
-const OHMS: Input = ("R", "resistance|resistor|r", "ohm");
-const FARADS: Input = ("Cap", "capacitance|capacitor|c", "farad");
-const HENRYS: Input = ("Ind", "inductance|inductor|coil|l", "henry");
-const VOLTS: Input = ("U", "voltage|potential difference", "V");
 const LOAD: Input = ("w", "load|uniform load|distributed load", "N/m");
 const POINT: Input = ("Fl", "load|point load|force", "N");
 const SPAN: Input = ("L", "length|span", "m");
@@ -75,16 +71,6 @@ const TOPICS: &[Topic] = &[
     topic("moment inertia rod end", P, "Moment of inertia", ("J", "moment of inertia", "kg*m^2"), "m L^2/3", &[MASS, SPAN], "thin uniform rod about its one end the", "A thin rod, about one end"),
     topic("moment inertia rod", P, "Moment of inertia", ("J", "moment of inertia", "kg*m^2"), "m L^2/12", &[MASS, SPAN], "thin uniform rod about its the center centre middle", "A thin rod, about its middle"),
     // ---------- electricity ----------
-    topic("resonant frequency|resonance frequency|lc frequency|resonant|resonance", P, "Resonant frequency", ("f", "frequency|resonant frequency|resonance frequency", "Hz"), "1/(2 Pi Sqrt[Ind Cap])", &[HENRYS, FARADS], "resonant resonance lc circuit rlc", ""),
-    topic("rl time constant", P, "Time constant", ("tau", "time constant", "s"), "Ind/R", &[HENRYS, OHMS], "rl time constant circuit", ""),
-    topic("time constant|rc constant", P, "Time constant", ("tau", "time constant", "s"), "R Cap", &[OHMS, FARADS], "rc time constant circuit", ""),
-    topic("cutoff frequency|corner frequency|cut-off frequency", P, "Cutoff frequency", ("f", "cutoff frequency", "Hz"), "1/(2 Pi R Cap)", &[OHMS, FARADS], "rc low high pass filter cutoff cut-off corner", ""),
-    topic("energy capacitor|energy capacitance", P, "Energy in a capacitor", ("En", "energy", "J"), "Cap U^2/2", &[FARADS, VOLTS], "stored capacitor charged energy", ""),
-    topic("energy inductor|energy coil", P, "Energy in an inductor", ("En", "energy", "J"), "Ind Cu^2/2", &[HENRYS, ("Cu", "current", "A")], "stored inductor coil energy", ""),
-    topic("charge capacitor|charge capacitance|capacitor hold|capacitor store", P, "Charge on a capacitor", ("Qe", "charge", "coulomb"), "Cap U", &[FARADS, VOLTS], "stored capacitor charged charge hold store connected battery", ""),
-    topic("electric field charge|electric field from", P, "Electric field", ("Ef", "field|electric field", "V/m"), "Qe/(4 Pi eps0 r^2)", &[("Qe", "charge|point charge", "coulomb"), ("r", "distance", "m")], "electric field strength away point due near", "A point charge in empty space"),
-    topic("force charge field", P, "Force on a charge", ("Fl", "force", "N"), "Qe Ef", &[("Qe", "charge", "coulomb"), ("Ef", "field|electric field|field strength", "V/m")], "force electric field on in a uniform strength", ""),
-    topic("coulomb force|coulomb's law|force charges|force between charges", P, "Force between charges", ("Fl", "force", "N"), "Q1 Q2/(4 Pi eps0 r^2)", &[("Q1", "charge|first charge", "coulomb"), ("Q2", "second charge|charge", "coulomb"), ("r", "distance", "m")], "coulomb coulomb's law electric electrostatic charges apart separated two between point", "Point charges in empty space"),
     topic("charge battery|recharge battery|charge car|charging battery", P, "Charging time", ("t", "time", "h"), "En/Pw", &[("En", "energy|capacity", "J"), ("Pw", "power|charger", "W")], "long does it take charge recharge charging battery car charger phone fully empty full ev electric", "At steady power and without losses; a real charge takes longer"),
     // ---------- light, heat ----------
     topic("black body wavelength|blackbody wavelength|black-body wavelength|wien's|wien wavelength|peak wavelength", P, "Wavelength of the strongest radiation", ("l", "wavelength|peak wavelength", "m"), "bW/Te", &[("Te", "temperature", "K")], "black body blackbody black-body peak wien wien's law displacement radiation emission sun star spectrum", "The body radiates as a black body"),
@@ -376,63 +362,7 @@ fn answer(p: &Topic, given: &[Given], words: &[String], target: Option<&str>) ->
     Some(Ok(said.into_iter().fold(f, |f, s| f.as_usual(s))))
 }
 
-// ---------- several of a kind ----------
-/// Resistors, capacitors and coils side by side or one after the other
-fn combined(given: &[Given], words: &[String]) -> Reply {
-    // "2 resistors of 10 and 20 ohm", "5 resistors of 100 ohm": how many there are is no value
-    let kinds = ["resistor", "capacitor", "inductor", "coil", "identical", "equal"];
-    let count = given.first().filter(|g| g.dim.is_empty() && g.after.as_deref().is_some_and(|a| kinds.iter().any(|k| a.starts_with(k)))).and_then(|g| g.v.as_i64());
-    let several: Vec<Given>;
-    let given = match count {
-        Some(n) if n == given.len() as i64 - 1 => &given[1..],
-        Some(n) if given.len() == 2 && (2..=50).contains(&n) => {
-            several = vec![given[1].clone(); n as usize];
-            &several[..]
-        }
-        Some(_) => return Some(Err("Give the value of each one, or one value for all of them".into())),
-        None => given,
-    };
-    let w: Vec<String> = words.iter().map(|w| w.to_lowercase()).collect();
-    let has = |k: &str| w.iter().any(|w| w == k);
-    let (parallel, series) = (has("parallel"), has("series"));
-    if parallel == series || given.len() < 2 {
-        return None;
-    }
-    let ohm = dimension("ohm");
-    let (name, unit, sum) = if given.iter().all(|g| g.dim == ohm || g.dim.is_empty()) && (has("resistors") || has("resistor") || has("resistances") || has("resistance") || given.iter().all(|g| g.dim == ohm)) {
-        ("resistors", "ohm", series)
-    } else if given.iter().all(|g| g.dim == dimension("farad")) {
-        ("capacitors", "F", parallel)
-    } else if given.iter().all(|g| g.dim == dimension("henry")) {
-        ("inductors", "H", series)
-    } else {
-        return None;
-    };
-    let extra = "identical equal resistors resistor resistances resistance capacitors capacitor capacitance inductors inductor inductance coils parallel series total combined equivalent ohm ohms two three connected , or";
-    if !w.iter().all(|w| SKIP.split(' ').chain(extra.split(' ')).any(|k| k == w)) {
-        return None;
-    }
-    // "100, 220 and 330 ohm": the unit at the end belongs to all of them
-    let last = given.last()?;
-    let bare = given.iter().all(|g| g.dim.is_empty());
-    let scale = if !bare && given.iter().any(|g| g.dim.is_empty()) { let n = last.shown.trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, '.' | ' ' | ',')); measure(&format!("1 {n}"))?.0 } else { Expr::from(1i64) };
-    let vs: Vec<Expr> = given.iter().map(|g| if g.dim.is_empty() { neat(&mul(&g.v, &scale)) } else { g.v.clone() }).collect();
-    if !vs.iter().all(is_positive) {
-        return Some(Err("These values have to be greater than zero".into()));
-    }
-    let one = Expr::from(1i64);
-    let v = if sum { neat(&Expr::call("Plus", vs.clone())) } else { neat(&div(&one, &Expr::call("Plus", vs.iter().map(|v| div(&one, v)).collect()))) };
-    let (out, u) = scaled(&v, unit);
-    let u = u.replace("ohm", "Ω");
-    let how = if parallel { "in parallel" } else { "in series" };
-    let say = if sum { "The values add up" } else { "The reciprocals add up" };
-    let list = given.iter().map(|g| g.shown.clone()).collect::<Vec<_>>().join(", ");
-    let mut f = Found::new(P, format!("{name} {how}: {list}")).answer("Combined value", vec![format!("{} {u}", show(&out, 8)).into()], Grade::EXACT, "Exact arithmetic with the rule shown").value(&out);
-    f.answer.as_mut()?.decimal = None;
-    let line = if sum { format!("{} = {} {u}", vs.iter().map(|v| short(v, 8)).collect::<Vec<_>>().join(" + "), short(&out, 8)) } else { format!("1/({}) {} {u}", vs.iter().map(|v| format!("1/{}", short(v, 8))).collect::<Vec<_>>().join(" + "), show(&out, 8)) };
-    let f = if bare { f.as_usual("Values without a unit are taken as ohms") } else { f };
-    Some(Ok(f.steps(vec![Step::new(say, line)])))
-}
+// ---------- decibels ----------
 /// 20 dB as a ratio, and a ratio in dB
 fn decibels(t: &str) -> Reply {
     let ten = Expr::from(10i64);
@@ -568,9 +498,6 @@ pub fn read(t: &str) -> Reply {
         None => (t, None),
     };
     let (given, words) = scan(body);
-    if let Some(r) = combined(&given, &words) {
-        return Some(r);
-    }
     let seen: Vec<String> = words.iter().cloned().chain(given.iter().flat_map(|g| g.shown.split(' ').map(str::to_string))).collect();
     let mut why = None;
     for p in TOPICS.iter().filter(|p| p.key.split('|').any(|k| matching(k, &seen))) {
@@ -611,9 +538,6 @@ mod tests {
         for (q, a) in [
             ("time dilation factor at 0.8c", "≈ 1.6666667"),
             ("projectile launched at 20 m/s at 45 degrees range", "≈ 40.788649 m"),
-            ("resistors 100, 220 and 330 ohm in parallel", "≈ 56.896552 Ω"),
-            ("RC time constant 10 kohm 47 uF", "0.47 s"),
-            ("resonant frequency of L = 10 mH, C = 100 nF", "≈ 5032.9212 Hz"),
             ("20 dB as a power ratio", "100"),
             ("sharpe ratio return 12% risk free 3% volatility 18%", "0.5"),
             ("10 kN over 25 mm^2 in MPa", "400 MPa"),

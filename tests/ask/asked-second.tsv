@@ -19,8 +19,6 @@ bessel function J_0(1)	near	0.76519768655796655145
 J_1(2.5)	near	0.49709410246427403801
 use bisection to find root of x^2 - 3 between 1 and 2	has	1.731934 between 1.731445 and 1.732422
 bisection method for 1/x on [-1, 2]	declines	
-capacitance 10 uF at 12 V stored energy	text	720 μJ
-force on a 2 C charge in a field of 300 N/C	text	600 N
 [x**2 for x in range(5)]	text	[0, 1, 4, 9, 16]
 # --- found at a gate
 0.125 as a fraction	text	1/8

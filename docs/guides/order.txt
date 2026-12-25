@@ -27,6 +27,7 @@ mechanics
 statistics
 change
 heat
+electricity
 chemistry
 solutions
 nature
@@ -40,6 +41,7 @@ dates
 body
 tables
 words
+computing
 chance
 
 # The world
