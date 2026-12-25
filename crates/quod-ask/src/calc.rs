@@ -135,19 +135,15 @@ pub fn interval(t: &str) -> Option<(Expr, Expr)> {
 fn extremes(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
     let words = |max: bool| if max { "maximum" } else { "minimum" };
     let which = has_word(t, &["maximum", "max", "maximize", "maximise", "largest", "greatest", "highest", "maxima"]);
-    // With conditions or on an interval
-    if let Some(r) = try_fit(t, &["maximise|maximize|minimise|minimize * subject to *", "(what|find) (is) (the) maximum|minimum|max|min (value) of * subject to *", "maximise|maximize|minimise|minimize * on|for|over|between|where|with|if|when *", "(what|find) (is) (the) (absolute|global) maximum|minimum|max|min (value) of * on|for|over|between|where|if|when|from *"], |c| {
+    // On an interval; conditions belong to the area `choices`
+    if let Some(r) = try_fit(t, &["maximise|maximize|minimise|minimize * on|for|over|between|where|with|if|when *", "(what|find) (is) (the) (absolute|global) maximum|minimum|max|min (value) of * on|for|over|between|where|if|when|from *"], |c| {
         let f = function(c[0])?;
         let vars = f.variables();
         if vars.is_empty() {
             return None;
         }
-        let cons = if let (Some((a, b)), [x]) = (interval(c[1]), &vars[..]) {
-            vec![call("GreaterEqual", &[x, &a]), call("LessEqual", &[x, &b])]
-        } else {
-            let v: Vec<Expr> = parts(c[1]).iter().map(|p| math(p).filter(|e| matches!(e.head_name(), Some("Equal" | "Less" | "Greater" | "LessEqual" | "GreaterEqual" | "And" | "Inequality")))).collect::<Option<_>>()?;
-            v
-        };
+        let (Some((a, b)), [x]) = (interval(c[1]), &vars[..]) else { return None };
+        let cons = [call("GreaterEqual", &[x, &a]), call("LessEqual", &[x, &b])];
         let mut goal = vec![undecimal(&f)];
         goal.extend(cons.iter().map(undecimal));
         let mut all = Expr::list(goal.clone()).variables();
@@ -155,10 +151,7 @@ fn extremes(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
         let e = Expr::call(if which { "Maximize" } else { "Minimize" }, vec![Expr::list(goal), Expr::list(all)]);
         let r = depth::optimum(&e, which, &e.args()[0], &e.args()[1]);
         // Outside the reach of the exact method: the ends and the zeros of the derivative
-        Some(r.or_else(|m| match (&vars[..], interval(c[1])) {
-            ([x], Some((a, b))) => on_interval(&f, x, &a, &b, which, brain).ok_or(m),
-            _ => Err(m),
-        }))
+        Some(r.or_else(|m| on_interval(&f, x, &a, &b, which, brain).ok_or(m)))
     }) {
         return Some(r);
     }
