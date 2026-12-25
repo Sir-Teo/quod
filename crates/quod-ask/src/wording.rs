@@ -694,6 +694,11 @@ pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
 pub fn nothing(t: &str) -> Option<String> {
     let lo = t.to_lowercase();
     let w: Vec<&str> = lo.split_whitespace().map(|w| w.trim_end_matches(['?', '.', ','])).collect();
+    // "20% tip for 4 people": the people are not the bill, in no wording
+    let amounts = w.iter().filter(|x| x.contains(|c: char| c.is_ascii_digit()) && !x.ends_with('%')).count();
+    if w.contains(&"tip") && amounts < 2 && w.windows(2).any(|p| p[0].parse::<u32>().is_ok() && matches!(p[1], "people" | "persons" | "friends" | "guests" | "ways")) {
+        return Some("The size of the bill is missing. Ask for example: 20% tip on 80 for 4 people".into());
+    }
     let p = w.windows(2).find(|p| matches!(p[0], "0" | "zero" | "no") && matches!(p[1], "dice" | "die" | "coins"))?;
     Some(format!("Nothing can happen with {} {}. Say how many there are, at least one", p[0], p[1]))
 }

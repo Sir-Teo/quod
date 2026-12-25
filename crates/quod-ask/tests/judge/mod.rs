@@ -10,7 +10,7 @@
 //! | `value` | the value of the answer equals the truth, compared numerically (at sample points if it has variables) |
 //! | `near` | a line has a number that is the truth in every digit shown, at least four of them or all, before the unit given |
 //! | `roots` | the solutions of an equation in one variable are exactly the listed set, e.g. `{2, 3}` |
-//! | `proved` | like `text`, and the grade is "proved" |
+//! | `proved`, `certified` | like `text`, and the grade is this one |
 //! | `declines` | there is no answer, or one without a badge |
 //! | `offers` | there is an answer, and the page links to this other reading |
 //! | `corrects` | there is an answer, and the page shows that a word was read as this one |
@@ -147,7 +147,7 @@ fn judge(rule: &str, want: &str, p: &Page) -> Result<bool, String> {
     lines.extend(a.value.as_ref().map(|v| v.to_string()));
     let right = match rule {
         "text" => want.split(" || ").any(|w| lines.iter().any(|l| l == w)),
-        "proved" => want.split(" || ").any(|w| lines.iter().any(|l| l == w)) && a.grade.name() == "proved",
+        "proved" | "certified" => want.split(" || ").any(|w| lines.iter().any(|l| l == w)) && a.grade.name() == rule,
         "has" => want.split(" || ").any(|w| lines.iter().any(|l| l.contains(w)) || a.decimal.as_ref().is_some_and(|d| d.contains(w))),
         "near" => {
             let (n, u) = want.split_once(' ').unwrap_or((want, ""));

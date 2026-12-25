@@ -1451,7 +1451,7 @@ fn passwords(q: &mut Q) -> Out {
     }
     // "5 letters from 26 letters": one of the numbers is how many there are to choose from
     if let [(a, _, name), (b, _, other)] = &parts[..] {
-        let out_of = |m: i64| (0..q.len()).any(|i| matches!(q.raw(i), "from" | "of" | "using") && int(q, i + 1) == Some(m));
+        let out_of = |m: i64| (0..q.len()).any(|i| matches!(q.raw(i), "from" | "of" | "using") && q.t.get(i + 1).is_some_and(|n| n.num == Some(r(m))));
         if name == other && (out_of(*a) || out_of(*b)) {
             let (k, m) = if out_of(*b) { (*a, *b) } else { (*b, *a) };
             parts = vec![(k, m, format!("{name} out of {m}"))];

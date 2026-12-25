@@ -98,7 +98,7 @@ pub enum Found {
     Nothing,
     /// The kernel accepts it only if the entry's `answers` says that the proof is about this call and this value.
     Proved(Expr, Proof),
-    /// `Basis::Exact` counts as `Unchecked` here.
+    /// `Basis::Exact` and `Basis::Taught` count as `Unchecked` here.
     Weak(Expr, Basis),
     /// Another question that has the same answer by definition: this one with its arguments worked out, or
     /// `D[D[f, x], y]` for `D[f, x, y]`. It is evaluated, and what it rests on is what the answer rests on.

@@ -221,7 +221,7 @@ impl Kernel {
                 (Ok(Some(v)), Basis::Exact)
             }
             // A proof of something else, or of nothing, is not evidence for this answer.
-            Ok(Found::Proved(v, _) | Found::Weak(v, Basis::Exact)) => (Ok(Some(v)), Basis::Unchecked),
+            Ok(Found::Proved(v, _) | Found::Weak(v, Basis::Exact | Basis::Taught)) => (Ok(Some(v)), Basis::Unchecked),
             Ok(Found::Weak(v, b)) => (Ok(Some(v)), b),
         };
         match v {

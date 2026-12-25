@@ -38,6 +38,8 @@ pub fn first(e: &Expr, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
         // The kernel knows more forms of this call: a number of terms, and a variable without its range
         "FourierSeries" if !matches!(a, [_, r, n] if r.is_list() && n.as_sym().is_some()) => None,
         _ if quod_sums::HEADS.contains(&h) => quod_sums::call(e).map(|o| from_sums(e, o)),
+        // What this gives is a picture
+        "TreeForm" => Some(brain.run(e).and_then(|v| if quod_graphics::is_graphic(&v) { crate::graph::known(&v, brain).map(|f| f.code(e.to_string())) } else { Err("No tree was drawn".into()) })),
         _ if quod_graphics::is_graphic(e) => Some(crate::graph::known(e, brain)),
         // The lines before a picture say what is in it
         "CompoundExpression" if a.last().is_some_and(quod_graphics::is_graphic) => {

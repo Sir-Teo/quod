@@ -68,6 +68,8 @@ fn judge(rule: &str, want: &str, got: &Result<Got, String>) -> Result<bool, Stri
     let right = match rule {
         "text" => want.split(" || ").any(|w| w == a.shown),
         "proved" => want.split(" || ").any(|w| w == a.shown) && a.proved,
+        // The page says no more than that. The programs that ask one evaluator alone have their own names for it
+        "certified" => want.split(" || ").any(|w| w == a.shown) && a.badge,
         "value" => {
             let t = truth(want)?;
             // A single solution {{x -> v}} counts as the value v

@@ -306,6 +306,10 @@ pub fn ask(text: &str) -> Option<Result<FactAnswer, String>> {
     if t.contains(['=', '|', ';', '"', '\\', '_', '@', '#', '<', '>', '~', '$']) {
         return None;
     }
+    // There are towns called River and Lake City, and nobody means them by this
+    if let Some(x) = strip_word(t, &["where is the", "where is a", "where is"]).filter(|x| ["river", "lake", "mountain", "island", "city", "town", "village", "street", "beach"].contains(&x.trim().trim_end_matches('?').to_lowercase().as_str())) {
+        return Some(Err(format!("Which {}? Add its name", x.trim().trim_end_matches('?').to_lowercase())));
+    }
     if let Some(r) = amount(t) {
         return Some(r);
     }
@@ -1558,6 +1562,10 @@ fn amount(t: &str) -> Option<Result<FactAnswer, String>> {
     let name = clean_original(&w[a..b].join(" "));
     let others: Vec<String> = w[..k].iter().chain(&w[b..]).map(|x| x.to_lowercase()).collect();
     let wants = |xs: &[&str]| others.iter().any(|o| xs.contains(&o.as_str()));
+    // "1 kg ice at 0 c in 200 g water at 40 c" is about more than the one amount
+    if others.iter().any(|o| o.parse::<f64>().is_ok()) {
+        return None;
+    }
     // How much of one thing takes part in a reaction with another is not an amount of the other
     if others.iter().any(|o| ["neutrali", "react", "dissol", "produc", "burn", "combust", "need", "releas", "yield", "precipit", "titrat"].iter().any(|v| o.starts_with(v))) {
         return None;

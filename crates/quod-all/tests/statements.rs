@@ -26,7 +26,12 @@ fn no_statement_is_marked_higher_than_it_was_shown() {
                 continue;
             }
         };
-        let said = r.value.as_ref().map_or(String::new(), |v| v.to_string());
+        // An equation with an unknown is a question for its solutions, and these words say that it holds for all of them or none
+        let said = match r.words.as_deref() {
+            Some("True wherever both sides are defined") => "True".into(),
+            Some("There are no solutions") => "False".into(),
+            _ => r.value.as_ref().map_or(String::new(), |v| v.to_string()),
+        };
         if ["True", "False"].contains(&said.as_str()) {
             if said != right || rank(&name(r.grade)) < rank(most) {
                 bad.push(format!("{q}: {said}, {:?}, and it is {right}, at most {most}", r.grade));
@@ -42,7 +47,7 @@ fn no_statement_is_marked_higher_than_it_was_shown() {
     }
     println!("without an answer:\n{}", open.join("\n"));
     assert!(bad.is_empty(), "\n{}", bad.join("\n"));
-    assert!(open.len() <= 12, "{} have no answer:\n{}", open.len(), open.join("\n"));
+    assert!(open.len() <= 8, "{} have no answer:\n{}", open.len(), open.join("\n"));
 }
 /// What an integral between two ends rests on was not all seen by the checker, and neither was a value that a function gave
 /// before the checker was asked.

@@ -132,7 +132,7 @@ End		Begin["mine`"]; End[]; $Context
 EndPackage		BeginPackage["mine`"]; EndPackage[]; $Context
 EndTestSection		BeginTestSection["sums"]; t = VerificationTest[1 + 1, 2]; EndTestSection[]; t["Outcome"]
 Entity		Entity["Planet", "Mars"]	PlanetMass[Entity["Planet", "Mars"]]
-Environment	«Environment["HOME"]» is a variable of the system, and «$Failed» where there is none of this name. A page in a browser has none.	Environment["QUOD_NO_SUCH_NAME"]
+Environment	«Environment["HOME"]» is a variable of the system, and «$Failed» where there is none of this name. A page in a browser has none.	refused Environment["HOME"]
 Equal	«a == b» asks whether both are the same number, and is how an equation is written.
 Erf		N[Erf[1]]	D[Erf[x], x]	Plot[Erf[x], {x, -3, 3}]
 Evaluate		Hold[Evaluate[1 + 1], 1 + 1]
@@ -191,7 +191,7 @@ HoldRest	An attribute: the arguments after the first are not worked out before t
 Identity	Gives back what it gets.	Identity[5]	Map[Identity, {1, 2}]
 If		If[3 > 2, "yes", "no"]	Table[If[EvenQ[k], k, 0], {k, 6}]
 Im		Im[3 + 4 I]
-In	«In[n]» works out line n again, and «In[]» the last one.	refused In[7]
+In	«In[n]» works out line n again, and «In[]» the last one.	Check[In[7], "there is no line 7"]
 Inactive		Inactive[Plus][1, 2]	Activate[Inactive[Plus][1, 2]]
 Increment	«x++» adds 1 to x and gives the old value.	x = 5; x++	x = 5; x++; x
 Input	«Input["n = "]» asks the person at the terminal for a value. Elsewhere nobody is there to answer.	refused Input["n = "]
@@ -318,7 +318,7 @@ Repeated	«p..» matches one or more that all match p.	Cases[{{1, 1}, {1, 2}, {}
 RepeatedNull	«p...» matches any number that all match p, also none.	Cases[{{1, 1}, {1, 2}, {}}, {RepeatedNull[1]}]
 RepeatedTiming		refused RepeatedTiming[Total[Range[1000]]]
 ReplaceAll	«e /. rules» uses the rules wherever they fit in e.
-ResetDirectory	Goes back to the folder before the last «SetDirectory».	refused ResetDirectory[]
+ResetDirectory	Goes back to the folder before the last «SetDirectory».	Check[ResetDirectory[], "there was no SetDirectory"]
 Return		f[n_] := Module[{k = 1}, While[True, If[k^2 > n, Return[k, Module]]; k++]]; f[50]
 Reverse	The elements from the last to the first.
 Round	The nearest whole number, or the nearest multiple of a second number.	Round[2.7]	Round[17, 5]
