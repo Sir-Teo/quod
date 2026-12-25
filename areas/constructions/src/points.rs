@@ -4,7 +4,7 @@ use quod_area::{say, unit, Cx, No, Out, R};
 use quod_expr::Expr;
 
 type Q = P<Expr>;
-fn is_spot(e: &Expr) -> bool {
+pub fn is_spot(e: &Expr) -> bool {
     e.is_list() && e.args().len() == 2 && e.args().iter().all(|x| !x.is_list() && x.as_str().is_none() && x.variables().is_empty())
 }
 pub fn are_spots(e: &Expr) -> bool {
@@ -32,8 +32,18 @@ pub fn read_spots(t: &str) -> Option<Expr> {
     }
     (deep == 0 && t[from..].trim().is_empty()).then(|| Expr::list(v)).filter(are_spots)
 }
+/// `(1, 2)`, `A(1, 2)`, `A = (1, 2)`, `the origin`
+pub fn read_spot(t: &str) -> Option<Expr> {
+    let t = t.trim();
+    if matches!(t, "origin" | "the origin") { return Some(Expr::list(vec![Expr::from(0), Expr::from(0)])) }
+    let t = if t.starts_with(|c: char| c.is_ascii_uppercase()) { t[1..].trim_start().trim_start_matches('=') } else { t };
+    text::spot(t)
+}
+pub fn said_spot(e: &Expr) -> String {
+    match e.args() { [x, y] => format!("({x}, {y})"), _ => e.to_string() }
+}
 pub fn said_spots(e: &Expr) -> String {
-    e.args().iter().map(|p| format!("({}, {})", p.args()[0], p.args()[1])).collect::<Vec<_>>().join(", ")
+    e.args().iter().map(said_spot).collect::<Vec<_>>().join(", ")
 }
 fn spots(cx: &Cx, e: &Expr, n: usize) -> R<Vec<Q>> {
     let v: Vec<Q> = e.args().iter().filter(|e| is_spot(e)).map(|p| [p.args()[0].clone(), p.args()[1].clone()]).collect();

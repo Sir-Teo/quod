@@ -182,6 +182,33 @@ fn reachable(mut n: u64) -> bool {
     for p in [3, 5, 17, 257, 65537] { if n % p == 0 { n /= p } }
     n == 1
 }
+/// `17-gon`, `heptagon`, `polygon with 17 sides`
+pub fn sides(t: &str) -> Option<Expr> {
+    let t = t.trim().to_lowercase();
+    let n = |t: &str| t.trim().parse::<i64>().ok().filter(|n| *n > 2);
+    const FEW: &[(&str, i64)] = &[("square", 4), ("quadrilateral", 4), ("pentagon", 5), ("hexagon", 6)];
+    SIDES.iter().chain(FEW).find(|x| x.0 == t).map(|x| x.1)
+        .or_else(|| n(t.strip_suffix("-gon").or(t.strip_suffix(" gon")).or(t.strip_suffix("-sided polygon")).or_else(|| t.strip_prefix("polygon with ")?.strip_suffix(" sides"))?)).map(Expr::from)
+}
+pub fn is_sides(e: &Expr) -> bool {
+    e.as_int().is_some() && e.as_rat().is_some_and(|n| n >= 3.into())
+}
+pub fn said_sides(e: &Expr) -> String {
+    format!("{e}-gon")
+}
+/// `20`, `20 degrees`, `22.5°`
+pub fn degrees(t: &str) -> Option<Expr> {
+    let t = t.trim();
+    let n = ["degrees", "degree", "deg", "°"].iter().find_map(|w| t.strip_suffix(w)).unwrap_or(t).trim_end_matches([' ', '-']);
+    let n = quod_area::unit::exact(n)?;
+    Some(Expr::call("Quantity", vec![n, Expr::str("deg")]))
+}
+pub fn is_degrees(e: &Expr) -> bool {
+    matches!(e.args_of("Quantity"), Some([n, u]) if n.as_rat().is_some() && u.as_str() == Some("deg"))
+}
+pub fn said_degrees(e: &Expr) -> String {
+    format!("{} degrees", e.args()[0])
+}
 pub fn polygon(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(n) = a[0].as_i64().filter(|n| *n >= 3) else { return cx.refuse(No::Input, "A polygon has a whole number of sides, at least 3, and here less than 9 · 10^18") };
     let r = reachable(n as u64);

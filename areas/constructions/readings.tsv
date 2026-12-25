@@ -14,8 +14,8 @@ can you trisect an angle with compass and straightedge	CompassPossibleQ["trisect
 is it possible to square the circle	CompassPossibleQ["square the circle"]	
 can a regular 17-gon be constructed with compass and straightedge	ConstructiblePolygonQ[17]	
 is it possible to construct a regular heptagon	ConstructiblePolygonQ[7]	
-can an angle of 20 degrees be constructed with compass and straightedge	ConstructibleAngleQ[Quantity[20, "degrees"]]	
-can a 40 degree angle be constructed with compass and straightedge	ConstructibleAngleQ[Quantity[40, "degree"]]	
+can an angle of 20 degrees be constructed with compass and straightedge	ConstructibleAngleQ[Quantity[20, "deg"]]	
+can a 40 degree angle be constructed with compass and straightedge	ConstructibleAngleQ[Quantity[40, "deg"]]	
 angle bisector of A(0,0) B(4,0) C(0,3)	AngleBisector[{{0, 0}, {4, 0}, {0, 3}}]	Picture
 angle at (0,0) between (1,0) and (0,1)	AngleAtPoint[{1, 0}, {0, 0}, {0, 1}]	
 angles of the triangle (0,0), (1,0), (0,1)	CornerAngles[{{0, 0}, {1, 0}, {0, 1}}]	Picture
