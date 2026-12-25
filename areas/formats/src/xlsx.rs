@@ -1,5 +1,6 @@
 //! Workbooks as spreadsheets save them (ECMA-376): the values that were stored, with dates told by the format of their
-//! cells. Formulas are not worked out here; where a file has none of their results, the cell stays empty and it is said.
+//! cells. Formulas are not worked out here; where a file has none of their results, the cell stays empty and it is said. The
+//! area `sheet` asks for the formulas themselves with "Formulas".
 use crate::convert::rows_of;
 use crate::guess::{self, Cell};
 use crate::xml::{escaped, Piece, Pieces};
@@ -103,12 +104,14 @@ struct Book {
 }
 /// Cells that are far away from the others would make a table of nothing.
 const MOST: usize = 4_000_000;
-fn sheet(t: &str, b: &Book, notes: &mut Remarks) -> T<Vec<Vec<Cell>>> {
+fn sheet(t: &str, b: &Book, notes: &mut Remarks, formulas: bool) -> T<Vec<Vec<Cell>>> {
     let mut p = Pieces::new(t);
     let mut rows: Vec<Vec<Cell>> = vec![];
     let (mut at, mut next, mut kind, mut style, mut value, mut formula) = ((0, 0), (0, 0), String::new(), 0, None::<String>, false);
     // Which text is being read: of <v>, or of <t> in a cell
     let (mut into, mut data, mut skip, mut all) = (false, false, false, 0);
+    // The formula of a cell, and those that others share: one cell has the text, the rest only its number
+    let (mut of, mut now, mut inside, mut masters) = (None::<String>, String::new(), false, HashMap::<String, ((usize, usize), String)>::new());
     while let Some(x) = p.next()? {
         match x {
             Piece::Open(n, _, end) if bare(n) == "sheetData" => data = !end,
@@ -125,20 +128,32 @@ fn sheet(t: &str, b: &Book, notes: &mut Remarks) -> T<Vec<Vec<Cell>>> {
                     next.0 = at.0 + 1;
                     kind = attr(&a, "t").unwrap_or("n").into();
                     style = attr(&a, "s").and_then(|s| s.parse().ok()).unwrap_or(0);
-                    (value, formula, into) = (None, false, false);
+                    (value, formula, into, of, now) = (None, false, false, None, String::new());
                 }
-                "f" => formula = true,
+                "f" => {
+                    formula = true;
+                    inside = formulas && !end;
+                    if formulas && attr(&a, "t") == Some("shared") { of = attr(&a, "si").map(String::from) }
+                }
                 "v" | "t" => { into = !end; value.get_or_insert_default(); }
                 "rPh" => skip = !end,
                 _ => {}
             },
-            Piece::Text(t) => if into && !skip { value.get_or_insert_default().push_str(&t) },
+            Piece::Text(t) => if inside { now += &t } else if into && !skip { value.get_or_insert_default().push_str(&t) },
             Piece::Close(n) => match bare(n) {
                 "row" => next.1 += 1,
                 "v" | "t" => into = false,
+                "f" => inside = false,
                 "rPh" => skip = false,
                 "c" => {
-                    let c = match (kind.as_str(), value.take()) {
+                    // A copy says how far it lies from the cell whose formula it shares
+                    let own = match (of.take(), std::mem::take(&mut now)) {
+                        (None, f) if f.is_empty() => None,
+                        (None, f) => Some(format!("={f}")),
+                        (Some(k), f) if f.is_empty() => masters.get(&k).map(|(p, f)| format!("=\u{1}{},{}\u{1}{f}", at.1 as i64 - p.1 as i64, at.0 as i64 - p.0 as i64)),
+                        (Some(k), f) => { masters.insert(k, (at, f.clone())); Some(format!("={f}")) }
+                    };
+                    let c = if let Some(f) = own { Cell::Text(f) } else { match (kind.as_str(), value.take()) {
                         (_, None) => { notes.empty += formula as usize; Cell::Gap }
                         ("s", Some(v)) => match v.trim().parse::<usize>().ok().and_then(|k| b.shared.get(k)) { Some(t) => Cell::Text(t.clone()), None => return Err(say!("The workbook is damaged: a cell names a text that is not there")) },
                         ("b", Some(v)) => Cell::Truth(v.trim() == "1" || v.trim() == "true"),
@@ -156,7 +171,9 @@ fn sheet(t: &str, b: &Book, notes: &mut Remarks) -> T<Vec<Vec<Cell>>> {
                                 _ => return Err(say!("The workbook is damaged: {v} is no number", v = guess::shown(v))),
                             }
                         }
-                    };
+                    } };
+                    // With formulas around, a text that begins with = has to be told from one
+                    let c = match c { Cell::Text(t) if formulas && !formula && t.starts_with('=') => Cell::Text(format!("'{t}")), c => c };
                     // An empty text is an empty cell
                     if !matches!(&c, Cell::Gap) && !matches!(&c, Cell::Text(t) if t.is_empty()) {
                         all += at.1.saturating_sub(rows.len().saturating_sub(1)) + 1;
@@ -210,7 +227,7 @@ fn part(cx: &mut Cx, z: &Zip, name: &str) -> R<Option<String>> {
     crate::bytes::text(cx, &b).map(Some)
 }
 /// A table from the first sheet that has something in it (`"Tabular"`), the rows of all sheets (`"Data"` or nothing), the
-/// names of the sheets (`"Sheets"`), or the table of the sheet with this name.
+/// names of the sheets (`"Sheets"`), the first sheet with its formulas (`"Formulas"`), or the table of the sheet with this name.
 pub fn read(cx: &mut Cx, b: &[u8], want: &str) -> R {
     let z = Zip::open(cx, b)?;
     let (Some(book), Some(links)) = (part(cx, &z, "xl/workbook.xml")?, part(cx, &z, "xl/_rels/workbook.xml.rels")?) else { return cx.refuse(No::Input, "This archive holds no workbook") };
@@ -224,27 +241,27 @@ pub fn read(cx: &mut Cx, b: &[u8], want: &str) -> R {
     let of = Book { shared, styles, since_1904 };
     let mut notes = Remarks::default();
     let mut found = vec![];
-    let named = !matches!(want, "" | "Data" | "Tabular");
+    let named = !matches!(want, "" | "Data" | "Tabular" | "Formulas");
     if named && !all.iter().any(|s| s.0 == want) {
         return cx.refuse(No::Input, say!("There is no sheet {want}. There are {all}", want, all = all.iter().map(|s| s.0.as_str()).collect::<Vec<_>>().join(", ")));
     }
     for (name, file) in all.iter().filter(|s| !named || s.0 == want) {
         let Some(t) = part(cx, &z, file)? else { return cx.refuse(No::Input, say!("The workbook is damaged: the sheet {name} is missing", name)) };
         let _room = cx.room(4 * t.len() as u64)?;
-        let rows = ok!(sheet(&t, &of, &mut notes));
+        let rows = ok!(sheet(&t, &of, &mut notes, want == "Formulas"));
         let empty = rows.is_empty();
         found.push((name, rows));
-        if want == "Tabular" && !empty {
+        if matches!(want, "Tabular" | "Formulas") && !empty {
             break;
         }
     }
     if let Some(e) = &notes.errors {
         cx.note(say!("Cells with an error such as {e} are taken as no value", e));
     }
-    if notes.empty > 0 {
+    if notes.empty > 0 && want != "Formulas" {
         cx.note(say!("Formulas without a stored result, {n} of them, are empty cells here. Open it in a spreadsheet program and save it once", n = notes.empty));
     }
-    if matches!(want, "" | "Data") {
+    if matches!(want, "" | "Data" | "Formulas") {
         // One cell far below and one far to the right make rows that are all long
         let places: u64 = found.iter().map(|(_, r)| r.len() as u64 * r.iter().map(Vec::len).max().unwrap_or(0) as u64).sum();
         if places > MOST as u64 {
@@ -305,6 +322,12 @@ pub fn write(cx: &mut Cx, e: &Expr) -> R<Vec<u8>> {
         for (c, x) in r.iter().enumerate() {
             let at = format!("{}{}", letters(c), k + 1);
             let exact = x.as_int().is_some_and(|n| n.to_string().trim_start_matches('-').len() > 15);
+            if let Some([f, v]) = x.args_of("SheetFormula") {
+                // A formula with its last result, which programs work out again when they open the file
+                let (kind, v) = if let Some(t) = v.as_str() { (" t=\"str\"", escaped(t).to_string()) } else if v.is_sym("True") || v.is_sym("False") { (" t=\"b\"", (v.is_sym("True") as u8).to_string()) } else { ("", v.as_real().or_else(|| v.as_rat().map(|r| r.to_f64())).unwrap_or(0.0).to_string()) };
+                s += &format!("<c r=\"{at}\"{kind}><f>{}</f><v>{v}</v></c>", escaped(f.as_str().unwrap_or("").trim_start_matches('=')));
+                continue;
+            }
             let number = x.as_real().filter(|x| x.is_finite()).or_else(|| x.as_rat().map(|r| r.to_f64()));
             if let Some(v) = number.filter(|_| !exact) {
                 s += &format!("<c r=\"{at}\"><v>{v}</v></c>");

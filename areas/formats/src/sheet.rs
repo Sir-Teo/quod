@@ -19,8 +19,12 @@ pub fn looks_table(t: &str) -> Option<Between> {
     let rows: Vec<_> = csv::rows(t, sep).ok()?.into_iter().filter(|r| r.iter().any(|c| !c.trim().is_empty())).collect();
     let number = |c: &str| c.trim().starts_with(|c: char| c.is_ascii_digit() || "+-$€£.(".contains(c)) && c.contains(|c: char| c.is_ascii_digit());
     let first = rows.first().filter(|_| rows.len() > 1)?;
+    // Cells with formulas belong to the area `sheet`
+    if rows.iter().flatten().any(|c| c.trim_start().starts_with('=')) {
+        return None;
+    }
     // x = 1, y = 2 is work, and so are (1, 2) and [1, 2]
-    if sep != Between::Sign('\t') && (first.iter().any(|c| c.contains('=')) || rows.iter().any(|r| r[0].trim_start().starts_with('=')) || t.trim_start().starts_with(['(', '[', '{'])) {
+    if sep != Between::Sign('\t') && (first.iter().any(|c| c.contains('=')) || t.trim_start().starts_with(['(', '[', '{'])) {
         return None;
     }
     let typed = (0..first.len()).any(|k| rows[1..].iter().all(|r| r.get(k).is_none_or(|c| number(c) || c.trim().is_empty())) && rows[1..].iter().any(|r| r.get(k).is_some_and(|c| number(c))));
