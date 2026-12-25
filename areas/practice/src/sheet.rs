@@ -293,7 +293,24 @@ pub fn read_topic(t: &str) -> Option<Expr> {
     let t = t.strip_prefix("the ").unwrap_or(&t);
     let t = t.strip_prefix("simple ").or_else(|| t.strip_prefix("basic ")).unwrap_or(t);
     let hit = |t: &str| TOPICS.iter().find(|x| fold(x.name) == t || x.also.split('|').any(|w| fold(w) == t)).map(|x| text(x.name));
-    hit(t).or_else(|| hit(&format!("{t}s")))
+    hit(t).or_else(|| hit(&format!("{t}s"))).or_else(|| one_table(t))
+}
+/// `7 times table`, `7x table`, `times tables 7`, `the table of seven`.
+fn one_table(t: &str) -> Option<Expr> {
+    let t = t.replace("x table", " times table").replace("times tables", "table").replace("times table", "table").replace("tables", "table");
+    let (a, b) = t.split_once("table")?;
+    let n = format!("{} {}", a.trim(), b.trim().trim_start_matches("of ").trim_start_matches("the "));
+    let n = read_count(n.trim())?.as_i64()?;
+    topic(&format!("{n} times table")).map(|x| text(x.name))
+}
+/// For what there are no exercises, so that somebody learns what there is.
+pub fn missing(cx: &mut Cx, a: &[Expr]) -> R {
+    let t = a[0].as_str().unwrap_or("").trim().trim_end_matches('?').to_string();
+    if let Some(t) = read_topic(&t) { return practice(cx, &[t, Expr::from(10), text("mixed"), Expr::from(1)]) }
+    cx.refuse(No::Undefined, quod_area::Say::raw(format!("There are no exercises about \"{t}\" yet. There are {} topics, from times tables, fractions and percentages to equations, derivatives and integrals. Ask \"what can I practise\" for the list", TOPICS.len())))
+}
+pub fn own_hint(cx: &mut Cx, _: &[Expr]) -> R {
+    cx.refuse(No::Unsupported, "Hints belong to the exercises that are made here. For a task of your own type the task itself, such as \"solve 3x - 7 = 2x + 5\": the answer comes with its steps, and you can stop reading after the first one")
 }
 /// `another one` speaks of the last result. Where there is none, Out[] stands for itself, and that is said here.
 pub fn is_either(e: &Expr) -> bool {

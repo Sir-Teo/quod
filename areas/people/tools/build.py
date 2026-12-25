@@ -85,6 +85,28 @@ OFFICES = {
     "president of the Philippines": ("Q1209571", 1946, "", []),
     "president of Egypt": ("Q15618993", 1953, "Sufi Abu Taleb", []),
 }
+# Terms that a second list, the articles "List of ..." of the English Wikipedia, contradicts by more than a day or that leave a hole
+# to the next one. Seen on 25 December 2026. Bidault led a provisional government and was no president of the republic. U Thant
+# stood in from 3 November 1961 on and was appointed for good on 30 November 1962; the United Nations count from the first day.
+for office, terms in {
+    "prime minister of the United Kingdom": [("Stanley Baldwin", 1923, "23 May 1923", "22 January 1924")],
+    "monarch of England and the United Kingdom": [("Henry VI of England", 1470, "3 October 1470", "11 April 1471")],
+    "president of France": [("Georges Bidault", 1946, None, None)],
+    "prime minister of France": [("Raymond Barre", 1976, "26 August 1976", "21 May 1981"), ("Édouard Balladur", 1993, "29 March 1993", "17 May 1995"), ("François Fillon", 2007, "17 May 2007", "15 May 2012"), ("Bernard Cazeneuve", 2016, "6 December 2016", "15 May 2017")],
+    "chancellor of Germany": [("Konrad Adenauer", 1949, "15 September 1949", "15 October 1963")],
+    "pope": [("Pope Benedict XIII", 1724, "29 May 1724", "21 February 1730")],
+    "prime minister of Canada": [("Kim Campbell", 1993, "25 June 1993", "4 November 1993")],
+    "prime minister of New Zealand": [("Jenny Shipley", 1997, "8 December 1997", "10 December 1999")],
+    "prime minister of India": [("Atal Bihari Vajpayee", 1998, "19 March 1998", "22 May 2004")],
+    "prime minister of Italy": [("Lamberto Dini", 1995, "17 January 1995", "17 May 1996")],
+    "secretary-general of the United Nations": [("U Thant", 1961, "3 November 1961", "31 December 1971"), ("Ban Ki-moon", 2007, "1 January 2007", "31 December 2016")],
+    "president of the European Commission": [("Sicco Mansholt", 1972, "22 March 1972", "5 January 1973")],
+    "president of China": [("Yang Shangkun", 1988, "8 April 1988", "27 March 1993")],
+    "president of Turkey": [("Celâl Bayar", 1950, "22 May 1950", "27 May 1960"), ("Cemal Gürsel", 1961, "26 October 1961", "28 March 1966")],
+}.items():
+    OFFICES[office][3].extend(terms)
+# Fred Sinowatz, chancellor of Austria from 24 May 1983 to 16 June 1986, was not among the items that were fetched: his line in
+# offices.txt and in people.tsv is written by hand. Fetch his item with the others next time.
 YEARS_ONLY = {"Roman emperor"}
 LAST = {"Roman emperor": 235}  # and the end of a list that has no end today
 PRIZES = {"Q28835": "Fields Medal", "Q185667": "Turing Award", "Q188184": "Abel Prize"}
@@ -152,7 +174,8 @@ def show(w):
 
 # Where two witnesses speak against Wikidata, or its day is too exact: only the baptism of Beethoven is known, on the 17th;
 # the birth of Fermat in 1601 was that of a brother who died
-PUT_RIGHT = {("Q75655", "P569"): "about 1607", ("Q255", "P569"): "December 1770", ("Q102822", "P570"): "1 March 1911", ("Q160499", "P570"): "17 May 1838", ("Q153248", "P569"): "4 April 1914"}
+PUT_RIGHT = {("Q75655", "P569"): "about 1607", ("Q255", "P569"): "December 1770", ("Q102822", "P570"): "1 March 1911", ("Q160499", "P570"): "17 May 1838", ("Q153248", "P569"): "4 April 1914",
+             ("Q12306", "P569"): "7 January 1800"}
 
 
 def date(r, p, second):

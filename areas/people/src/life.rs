@@ -21,6 +21,14 @@ fn days(cx: &mut Cx, t: &str) {
     if t.contains("old style") { cx.note(OLD) }
     if t.starts_with("about") { cx.note("The sources do not agree on the date or do not know it exactly") }
 }
+/// England and its colonies, Sweden and Russia changed the calendar long after 1582, and our source does not always say which one it means.
+fn calendar(cx: &mut Cx, p: &Person, t: &str) {
+    let late = [("English", 1752), ("British", 1752), ("Scottish", 1752), ("Welsh", 1752), ("Irish", 1752), ("American", 1752), ("Swedish", 1753), ("Russian", 1917)];
+    let until = late.iter().filter(|(l, _)| has(p.about, l)).map(|x| x.1).max();
+    if !t.contains("old style") && when(t).zip(until).is_some_and(|((w, _, _), y)| w.d > 0 && (1583..=y).contains(&w.y)) {
+        cx.note("Two calendars were in use in these years, and the source does not say which one this date is by. Other books may have it 10 to 13 days earlier or later")
+    }
+}
 fn no_birth<T>(cx: &Cx, p: &Person) -> R<T> {
     cx.refuse(No::Undefined, Say::raw(format!("No birth date of {} is known well enough", p.key)))
 }
@@ -42,6 +50,7 @@ fn date(cx: &mut Cx, a: &[Expr], birth: bool) -> R {
         return cx.refuse(No::Undefined, Say::raw(if alive { format!("{} was alive when the table was made, on {d} {} {y}", p.key, MONTHS[m as usize - 1]) } else { format!("No {} date of {} is known well enough", if birth { "birth" } else { "death" }, p.key) }));
     }
     days(cx, t);
+    calendar(cx, p, t);
     Ok(Out::Done(Expr::str(t)))
 }
 pub fn born(cx: &mut Cx, a: &[Expr]) -> R {
@@ -276,11 +285,11 @@ pub fn bars(cx: &mut Cx, a: &[Expr]) -> R {
         pic = pic.area(bar(at(*b), at(*e), 0.18, 0.5), ["series1", "series2"][k % 2]).text([at(*b), y + 0.8], format!("{}, {} to {}", p.key, only_year(p.born), if p.died.is_empty() { "today".into() } else { only_year(p.died) }), "ink", 1);
         for t in office::of(p.key) {
             if let Some(((s, _, _), end)) = when(t.from).map(|s| (s, when(t.to).map_or(*e, |x| x.0))) {
-                pic = pic.area(bar(at(s), at(end), 0.05, 0.18), "accent").text([at(s), y + 0.62], t.office.split(" of ").next().unwrap_or("").to_string(), "dim", 1);
+                pic = pic.area(bar(at(s), at(end), 0.05, 0.18), "series3").text([at(s), y + 0.62], t.office.split(" of ").next().unwrap_or("").to_string(), "dim", 1);
             }
         }
         for x in prize::of(p.key) {
-            pic = pic.disc([x.year as f64 + 0.5, y + 0.34], 4.0, "accent");
+            pic = pic.disc([x.year as f64 + 0.5, y + 0.34], 4.0, "series3");
         }
         said.push(format!("{} lived from {} to {}", p.key, only_year(p.born), if p.died.is_empty() { "today".into() } else { only_year(p.died) }));
     }

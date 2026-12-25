@@ -1,5 +1,5 @@
 //! Who held an office, and when.
-use crate::table::{alike, at, cite, count, get, on, only_year, person, rule, show, when, wikidata, years, When, MADE};
+use crate::table::{alike, at, cite, count, get, on, only_year, person, rule, said_span, show, span, when, wikidata, years, When, MADE};
 use quod_area::{fold, pack, Cx, No, Out, Pack, Say, R};
 use quod_expr::Expr;
 use std::sync::OnceLock;
@@ -30,6 +30,18 @@ fn terms() -> &'static [Term] {
 }
 pub fn of(who: &str) -> impl Iterator<Item = &'static Term> + '_ {
     terms().iter().filter(move |t| t.who == who)
+}
+
+/// What was settled when the list was made and begins later. A term of the past has been, this one was only decided.
+static COMING: &[(Term, &str)] = &[(
+    Term { office: UN, who: "Catherine Pollard", from: "1 January 2027", to: "28 February 2027" },
+    "Catherine Pollard of Guyana leads as caretaker from 1 January to 28 February 2027: the General Assembly appointed her on 23 December 2026, because no successor of António Guterres had been chosen",
+)];
+/// The last day of a term that ends by law within a year of the list.
+const ENDS: &[(&str, &str)] = &[("president of Germany", "18 March 2027"), ("president of France", "13 May 2027"), ("president of India", "24 July 2027"), ("president of Argentina", "9 December 2027")];
+const UN: &str = "secretary-general of the United Nations";
+fn coming(o: &Office) -> Option<&'static (Term, &'static str)> {
+    COMING.iter().find(|c| c.0.office == o.key)
 }
 
 /// Offices as they are called, with the names of the country and its adjective. In the table are the terms of each since the
@@ -195,11 +207,16 @@ pub fn holders(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn holder(cx: &mut Cx, a: &[Expr]) -> R {
     let ((o, v), m) = (which(cx, &a[0])?, get(&a[1]));
-    if (m.y, m.m, m.d) > (MADE[0], MADE[1], MADE[2]) { return cx.refuse(No::Undefined, Say::raw(format!("The list ends on {}, when it was made", show(today())))) }
+    let later = if m > today() { coming(o) } else { None };
+    if m > today() && later.is_none() { return cx.refuse(No::Undefined, Say::raw(format!("The list ends on {}, when it was made", show(today())))) }
     // A term touches a year, a month or a day unless it ends before or begins after
     let head = |w: When| [w.y, w.m, w.d];
     let known = |a: [i64; 3], b: [i64; 3]| { let n = a.iter().zip(&b).take_while(|(x, y)| **x != 0 && **y != 0).count(); a[..n].cmp(&b[..n]) };
-    let hit: Vec<_> = v.iter().filter(|t| when(t.from).is_some_and(|s| known(head(s.0), head(m)).is_le()) && when(t.to).is_none_or(|e| known(head(e.0), head(m)).is_ge())).collect();
+    let hit: Vec<_> = v.iter().copied().chain(later.map(|c| &c.0)).filter(|t| when(t.from).is_some_and(|s| known(head(s.0), head(m)).is_le()) && when(t.to).is_none_or(|e| known(head(e.0), head(m)).is_ge())).collect();
+    if let Some((t, note)) = later {
+        if hit.is_empty() { return cx.refuse(No::Undefined, Say::raw(format!("{note}. Who follows was not known when the list was made, on {}", show(today())))) }
+        cx.note(Say::raw(format!("{note}. Who follows on {} was not known when the list was made", t.who)));
+    }
     if hit.is_empty() {
         let first = v.first().and_then(|t| when(t.from)).is_some_and(|s| m < s.0);
         return cx.refuse(No::Undefined, Say::raw(if first { format!("The list of this office begins in {}", o.since) } else { format!("The list has nobody in this office in {}: it was vacant, or somebody only stood in", show(m)) }));
@@ -207,10 +224,34 @@ pub fn holder(cx: &mut Cx, a: &[Expr]) -> R {
     if hit.len() > 1 && m.d == 0 { cx.note(Say::raw(format!("The office changed hands in {}", show(m)))) }
     if hit.iter().any(|t| t.to.is_empty()) { stand(cx) }
     if o.key.starts_with("monarch of England") && m.y < 1752 { since(cx, o) }
-    Ok(Out::Done(Expr::list(hit.into_iter().map(|t| entry(t)).collect())))
+    Ok(Out::Done(Expr::list(hit.into_iter().map(entry).collect())))
+}
+/// Everybody who held an office at some time between two moments.
+pub fn during(cx: &mut Cx, a: &[Expr]) -> R {
+    let ((o, v), [s, e]) = (which(cx, &a[0])?, span(&a[1]));
+    // The end of a year or a month is its last day
+    let e = When { m: if e.m == 0 { 12 } else { e.m }, d: if e.d == 0 { 31 } else { e.d }, ..e };
+    let first = v.first().and_then(|t| when(t.from)).map_or(s, |x| x.0);
+    if e < first { return cx.refuse(No::Undefined, Say::raw(format!("The list of this office begins in {}", o.since))) }
+    if s < first { since(cx, o) }
+    if e > today() { stand(cx) }
+    let hit: Vec<_> = v.into_iter().filter(|t| when(t.from).is_some_and(|x| x.0 <= e) && when(t.to).is_none_or(|x| x.0 >= s)).map(entry).collect();
+    if hit.is_empty() { return cx.refuse(No::Undefined, Say::raw(format!("The list has nobody in this office from {}: it was vacant, or somebody only stood in", said_span(&a[1])))) }
+    Ok(Out::Done(Expr::list(hit)))
+}
+/// The four presidents of the United States who were killed in office, with the day of their death.
+pub fn killed(cx: &mut Cx, _: &[Expr]) -> R {
+    wikidata(cx);
+    cx.note("The day of the death. James A. Garfield was shot on 2 July 1881 and William McKinley on 6 September 1901; the others died within a day");
+    Ok(Out::Done(Expr::list(["Abraham Lincoln", "James A. Garfield", "William McKinley", "John F. Kennedy"].iter().filter_map(|w| Some(rule(*w, Expr::str(at(w)?.died)))).collect())))
 }
 pub fn now(cx: &mut Cx, a: &[Expr]) -> R {
-    let ((_, v), day) = (which(cx, &a[0])?, on(cx, &a[1])?);
+    let t = current(cx, a)?;
+    Ok(Out::Done(Expr::list(vec![entry(t)])))
+}
+/// Whoever holds an office on the day of the question, as far as a list can know.
+fn current(cx: &mut Cx, a: &[Expr]) -> R<&'static Term> {
+    let ((o, v), day) = (which(cx, &a[0])?, on(cx, &a[1])?);
     let t = v.last().filter(|t| when(t.to).is_none_or(|e| e.0 >= today()));
     let Some(t) = t else { return cx.refuse(No::Undefined, Say::raw(format!("Nobody holds this office today. The last was {}", v.last().map_or("nobody", |t| t.who)))) };
     // After a year too much has changed for a list to speak about today
@@ -218,13 +259,22 @@ pub fn now(cx: &mut Cx, a: &[Expr]) -> R {
         return cx.refuse(No::Undefined, Say::raw(format!("My list was made on {} and is too old for today. Then it was {}, {}", show(today()), t.who, t.time())));
     }
     cite(cx, "Wikidata, compared with CIA World Leaders or a page of the office itself, December 2026");
+    if let Some((next, note)) = coming(o) {
+        cx.note(Say::raw((*note).into()));
+        if when(next.to).is_some_and(|e| day > e.0) { return cx.refuse(No::Undefined, Say::raw(format!("{note}. Who followed was not known when this list was made, on {}", show(today())))) }
+        if when(next.from).is_some_and(|s| day >= s.0) { return Ok(next) }
+    }
+    let end = ENDS.iter().find(|e| e.0 == o.key).map_or(t.to, |e| e.1);
+    if when(end).is_some_and(|e| day > e.0) {
+        return cx.refuse(No::Undefined, Say::raw(format!("My list was made on {}, and the term of {} ended on {end}. Who followed is not in it", show(today()), t.who)));
+    }
     stand(cx);
-    Ok(Out::Done(Expr::list(vec![entry(t)])))
+    Ok(t)
 }
 /// The refusals and the notes are those of [`now`].
 pub fn age_now(cx: &mut Cx, a: &[Expr]) -> R {
-    now(cx, a)?;
-    let who = which(cx, &a[0])?.1.last().map_or("", |t| t.who);
+    let who = current(cx, a)?.who;
+    if at(who).is_none() { return cx.refuse(No::Undefined, Say::raw(format!("That is {who}, whose birthday is not in this table"))) }
     cx.note(Say::raw(format!("That is {who}")));
     crate::life::age_on(cx, &[Expr::call("Entity", vec![Expr::str("Person"), Expr::str(who)]), a[1].clone()])
 }
@@ -307,6 +357,12 @@ fn beside(cx: &mut Cx, a: &[Expr], after: bool) -> R {
     for t in of(p.key) {
         let v: Vec<_> = terms().iter().filter(|x| x.office == t.office).collect();
         let k = v.iter().position(|x| std::ptr::eq(*x, t)).unwrap_or(0);
+        let next = if k + 1 == v.len() { office(t.office).and_then(coming) } else { None };
+        if let (true, Some((c, note))) = (after, next) {
+            cx.note(Say::raw((*note).into()));
+            out.push(rule(format!("{}, {}", t.office, t.time()), Expr::str(format!("{}, {}, as caretaker", c.who, c.time()))));
+            continue;
+        }
         let x = if after { v.get(k + 1) } else { k.checked_sub(1).map(|k| &v[k]) };
         out.push(match x {
             Some(x) => rule(format!("{}, {}", t.office, t.time()), Expr::str(format!("{}, {}", x.who, x.time()))),
@@ -378,6 +434,20 @@ mod tests {
             assert_eq!(read(o.key).unwrap().as_str(), Some(o.key));
         }
         assert!(terms().iter().all(|t| office(t.office).is_some() && at(t.who).is_some()));
+        assert!(ENDS.iter().all(|(o, d)| office(o).is_some() && when(d).is_some_and(|w| w.0 > today())));
+        assert!(COMING.iter().all(|(t, _)| office(t.office).is_some() && when(t.from).unwrap().0 > today()));
+    }
+    /// Nobody leaves an office long after the next one took it.
+    #[test]
+    fn terms_do_not_overlap() {
+        for o in OFFICES {
+            let v: Vec<_> = terms().iter().filter(|t| t.office == o.key).collect();
+            // William III and Mary II reigned together
+            for w in v.windows(2).filter(|w| w[0].who != "Mary II") {
+                let (e, s) = (when(w[0].to).unwrap().0, when(w[1].from).unwrap().0);
+                assert!(e <= s || e.d == 0 || s.d == 0 || count(e) - count(s) <= 1, "{}: {} {} {}", o.key, w[0].who, w[0].time(), w[1].from);
+            }
+        }
     }
     #[test]
     fn as_people_call_them() {

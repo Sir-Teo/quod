@@ -154,19 +154,123 @@ fn slid(cx: &mut Cx, a: &[Expr]) -> R {
     };
     Ok(Out::Done(Expr::call("Manipulate", vec![body, Expr::list(vec![n.clone(), a[2].clone(), a[3].clone()])])))
 }
+/// The axis of a graph is x, or t if there is no x.
+fn axis(f: &Expr) -> Option<Expr> {
+    let v = f.variables();
+    ["x", "t"].iter().find_map(|n| v.iter().find(|v| v.as_sym().is_some_and(|s| s.name() == *n))).map(|v| Expr::from(v.clone()))
+}
+/// Formulas of which only the letters are known. Each gets a slider, and the graph follows them.
+fn sliders(cx: &mut Cx, a: &[Expr]) -> R {
+    // y = m x + c is the graph of m x + c
+    let f = match (a[0].args_of("Equal"), a[0].args_of("Set")) { (Some([y, f]), _) | (_, Some([y, f])) if y.as_sym().is_some() && !f.any(&mut |t| t == y) => f, _ => &a[0] };
+    let all: Vec<Expr> = f.variables().into_iter().map(Expr::from).collect();
+    let mut n: Vec<Expr> = a[1].args_of("List").map_or(vec![], <[Expr]>::to_vec);
+    if let Some(n) = n.iter().find(|n| !all.contains(n)) { return cx.refuse(No::Input, say!("There is no {n} in {f}", n, f)) }
+    let x = axis(f).filter(|x| !n.contains(x) && (all.len() > 1 || !n.is_empty()));
+    if n.is_empty() { n = all.iter().filter(|v| Some(*v) != x.as_ref()).cloned().collect() }
+    if n.is_empty() || n.len() > 6 { return cx.refuse(No::Input, "This makes sliders for one to six letters of a formula, such as plot a sin(b x) with sliders for a and b") }
+    if let Some(v) = all.iter().find(|v| !n.contains(v) && Some(*v) != x.as_ref()) { return cx.refuse(No::Input, say!("{v} has neither a slider nor an axis. Name it as well", v)) }
+    cx.note("Every slider goes from -5 to 5 and begins at 1. For another range say, for example: with a slider for a from 0 to 10");
+    let body = match &x {
+        Some(x) => { cx.note(say!("The graph goes from {x} = -10 to 10", x)); Expr::call("Plot", vec![f.clone(), Expr::list(vec![x.clone(), Expr::from(-10), Expr::from(10)])]) }
+        None => f.clone(),
+    };
+    Ok(Out::Done(Expr::call("Manipulate", std::iter::once(body).chain(n.into_iter().map(|n| Expr::list(vec![Expr::list(vec![n, Expr::from(1)]), Expr::from(-5), Expr::from(5)]))).collect())))
+}
+/// The same as a film, where nobody says how long it runs.
+fn film(cx: &mut Cx, a: &[Expr]) -> R {
+    let f = &a[0];
+    let all: Vec<Expr> = f.variables().into_iter().map(Expr::from).collect();
+    let x = axis(f);
+    let [t] = &all.iter().filter(|v| Some(*v) != x.as_ref()).collect::<Vec<_>>()[..] else { return cx.refuse(No::Input, say!("A film needs an axis and one letter that runs, as in animate sin(x + t). In {f} that is not clear", f)) };
+    cx.note(say!("{t} runs from 0 to 10. For another range say: animate {f} for {t} from 0 to 6", t, f));
+    let v = slid(cx, &[f.clone(), (*t).clone(), Expr::from(0), Expr::from(10)])?;
+    match v { Out::Done(e) => Ok(Out::Done(Expr::call("Animate", e.args().to_vec()))), o => Ok(o) }
+}
+/// `0 to 10`, `from 0 to 10 step 2`, `0..10`, `(0, 10)`, `from 0 to 10 starting at 5`: the ends, the step and where it begins.
+fn read_range(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_end_matches('?').to_lowercase().replace(['(', ')', '{', '}'], " ").replace('∞', "infinity");
+    let mut t = t.trim();
+    let auto = Expr::sym("Automatic");
+    // The letter N of "in" and other words are none of these numbers
+    let number = |t: &str| quod_expr::parse_math(t.trim()).ok().filter(|e| e.variables().is_empty() && !t.trim().is_empty() && !e.any(&mut |x| x.as_str().is_some()));
+    let (mut step, mut first) = (auto.clone(), auto);
+    for _ in 0..2 {
+        for (words, to) in [(&[" in steps of ", " with steps of ", " with a step of ", " with step ", " step size ", " step ", " by "][..], &mut step), (&[" starting at ", " starting from ", " starting with ", " beginning at ", " that starts at ", " start at ", " start ", " set to "][..], &mut first)] {
+            if let Some((a, b)) = words.iter().find_map(|w| t.rsplit_once(w)) {
+                if let Some(n) = number(b.trim_end_matches(',')) {
+                    *to = n;
+                    t = a.trim().trim_end_matches(',');
+                }
+            }
+        }
+    }
+    let t = ["from ", "between ", "in ", "= "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(t).trim();
+    let (a, b) = [" to ", " and ", " until ", " up to ", "...", "..", ","].iter().find_map(|w| t.split_once(w)).or_else(|| t.split_once(' ').filter(|(a, b)| [a, b].iter().all(|x| x.trim().parse::<f64>().is_ok())))?;
+    Some(Expr::list(vec![number(a)?, number(b)?, step, first]))
+}
+fn is_range(e: &Expr) -> bool {
+    e.args_of("List").is_some_and(|l| l.len() == 4)
+}
+fn said_range(e: &Expr) -> String {
+    let [a, b, s, f] = e.args() else { return String::new() };
+    let more = |w: &str, x: &Expr| if x.is_sym("Automatic") { String::new() } else { format!("{w}{x}") };
+    format!("from {a} to {b}{}{}", more(" step ", s), more(" starting at ", f))
+}
+/// `slider a from 0 to 10`: with its letter, so that the line can be used in what follows.
+fn named(cx: &mut Cx, a: &[Expr]) -> R {
+    let [from, to, step, first] = a[1].args() else { return cx.refuse(No::Input, "A range has two ends, a step and a beginning") };
+    let Out::Done(v) = slider(cx, &[from.clone(), to.clone(), step.clone(), first.clone()])? else { return Ok(Out::Same) };
+    Ok(Out::Done(v.subst_raw(&Expr::sym("a"), &a[0])))
+}
+/// `slider n from 1 to 20 step 1, show n^2`
+fn followed(cx: &mut Cx, a: &[Expr]) -> R {
+    let Out::Done(v) = named(cx, a)? else { return Ok(Out::Same) };
+    let Some([from, to, step, first]) = a[1].args_of("List") else { return Ok(Out::Same) };
+    let Out::Done(m) = slid(cx, &[a[2].clone(), a[0].clone(), from.clone(), to.clone()])? else { return Ok(Out::Done(v)) };
+    let begins = if first.is_sym("Automatic") { a[0].clone() } else { Expr::list(vec![a[0].clone(), first.clone()]) };
+    let mut range = vec![begins, from.clone(), to.clone()];
+    if !step.is_sym("Automatic") { range.push(step.clone()) }
+    Ok(Out::Done(Expr::call("Manipulate", vec![m.args()[0].clone(), Expr::list(range)])))
+}
+/// What people want to do with a control, and how it is done. The first words stand for the task.
+const TASKS: &[(&str, &str)] = &[
+    ("slider|sliders|a slider|a control|an interactive slider", "Type slider a from 0 to 10 for a slider alone, or a sin(x) with a slider for a from 1 to 5 for a graph that follows it. In code that is Manipulate[Plot[a Sin[x], {x, -10, 10}], {a, 1, 5}]."),
+    ("button|buttons|a button", "In code a button gives a letter a new value: DynamicModule[{n = 0}, Column[{Button[\"more\", n = n + 1], Dynamic[n]}]]. A ready one is: click counter."),
+    ("checkbox|a checkbox|a tick box|a toggle|a switch", "Type checkbox for one alone. In a graph or a formula, a letter that is True or False gets one: Manipulate[If[b, a, -a], {a, 1, 5}, {b, {True, False}}]."),
+    ("menu|a menu|a dropdown|a dropdown menu|a drop down menu", "Type dropdown menu of red, green, blue. In code that is PopupMenu[Dynamic[a], {\"red\", \"green\", \"blue\"}]."),
+    ("animation|an animation|a graph move|a slider move by itself|the slider play automatically|the slider run by itself", "Press the play button beside a slider, or type animate sin(x + t) for t from 0 to 6. Nothing runs before you press it."),
+    ("remove slider|remove the slider|remove a slider|delete the slider|delete a slider|get rid of the slider", "The slider belongs to the line that made it. Delete that line, or in a notebook press Esc and then Delete; Ctrl+Z brings it back."),
+    ("start value|the slider start at|the slider start at another value|the start value of a slider|the slider begin at", "Add where it starts: slider a from 0 to 10 starting at 5. In Manipulate the first value stands beside the letter: {{a, 5}, 0, 10}."),
+];
+fn task(t: &str) -> Option<usize> {
+    let t = t.trim().trim_end_matches(['?', '.']).trim().to_lowercase();
+    // "the slider start at 5"
+    let t = t.trim_end_matches(|c: char| c.is_ascii_digit()).trim();
+    TASKS.iter().position(|(n, _)| n.split('|').any(|n| n == t))
+}
 /// `DynamicModule[{a = first}, Column[{input, Dynamic[a]}]]`
 fn alone(first: Expr, input: impl Fn(Expr) -> Expr) -> R {
     let (a, d) = (Expr::sym("a"), Expr::call("Dynamic", vec![Expr::sym("a")]));
     Ok(Out::Done(Expr::call("DynamicModule", vec![Expr::list(vec![Expr::call("Set", vec![a, first])]), Expr::call("Column", vec![Expr::list(vec![input(d.clone()), d])])])))
 }
 fn slider(cx: &mut Cx, a: &[Expr]) -> R {
+    if a[..2].iter().any(|e| e.any(&mut |t| t.is_sym("Infinity"))) { return cx.refuse(No::Input, "A slider needs a number at each end, and infinity is none") }
+    if a[..2].iter().any(|e| e.any(&mut |t| t.args_of("Quantity").is_some())) { return cx.refuse(No::Input, "A slider moves a number without a unit. Put the unit into what it moves, such as 5 a cm") }
     ends(cx, &a[0], &a[1])?;
+    let first = a.get(3).filter(|f| !f.is_sym("Automatic")).unwrap_or(&a[0]);
+    if [(&a[0], first), (first, &a[1])].iter().any(|(x, y)| cx.decide(&Expr::call("LessEqual", vec![(*x).clone(), (*y).clone()])) != Some(true)) { return cx.refuse(No::Input, say!("{first} is outside of the range from {a} to {b}", first, a = a[0], b = a[1])) }
     let mut r = vec![a[0].clone(), a[1].clone()];
     if !a[2].is_sym("Automatic") {
+        if a[2].as_rat().is_some_and(|s| !positive(&Expr::rat(s))) { return cx.refuse(No::Input, "A step must be more than 0") }
+        if let (Some(from), Some(to), Some(step)) = (a[0].as_rat(), a[1].as_rat(), a[2].as_rat()) {
+            let k = &(&to - &from) / &step;
+            if !k.is_int() && k.to_f64() > 1.0 { cx.note(say!("{b} is not reached in steps of {s}: the last place is {l}", b = a[1], s = a[2], l = Expr::rat(&from + &(&step * &Rat::from(k.floor().to_i64().unwrap_or(0)))))) }
+        }
         if matches!((a[0].as_rat(), a[1].as_rat(), a[2].as_rat()), (Some(from), Some(to), Some(step)) if from.to_f64() + step.to_f64() > to.to_f64()) { return cx.refuse(No::Input, say!("A step of {s} is longer than the way from {a} to {b}", s = a[2], a = a[0], b = a[1])) }
         r.push(a[2].clone())
     }
-    alone(a[0].clone(), |d| Expr::call("Slider", vec![d, Expr::list(r.clone())]))
+    alone(first.clone(), |d| Expr::call("Slider", vec![d, Expr::list(r.clone())]))
 }
 fn menu(_: &mut Cx, a: &[Expr]) -> R {
     alone(a[0].args()[0].clone(), |d| Expr::call("PopupMenu", vec![d, a[0].clone()]))
@@ -259,10 +363,40 @@ pub const AREA: Area = Area::new("controls", "Sliders and buttons", &[
     Entry::run("RunningFormula[f: Formula, letter: Variable, from: RealValue, to: RealValue] -> Any", "the graph of a formula while one of its letters runs through a range", Exact, |cx, a| match slid(cx, a)? { Out::Done(e) => Ok(Out::Done(Expr::call("Animate", e.args().to_vec()))), o => Ok(o) }).cite(TOLD)
         .ask(&["(animate|animation of) {f} for {letter} from {from} to {to}", "(animate|animation of) {f} (as|when|while|with|where) {letter} (goes|runs|moves|going|running|) from {from} to {to}", "(animate|animation of) {f} from {letter} = {from} to {to}", "(make|show|draw|create) [me] [an] animation of {f} for {letter} from {from} to {to}"])
         .examples(&[("animate sin(x + t) for t from 0 to 6", "Animate[Plot[Sin[t + x], {x, -10, 10}], {t, 0, 6}]")]),
+    Entry::kind("SliderRange", "from one number to another, perhaps with a step and a first value", is_range).read(read_range).said(said_range).samples(&[("0 to 10", "{0, 10, Automatic, Automatic}"), ("from 0 to 10 step 2", "{0, 10, 2, Automatic}"), ("1..5", "{1, 5, Automatic, Automatic}"), ("(0, 10)", "{0, 10, Automatic, Automatic}"), ("0 to 10 starting at 5", "{0, 10, Automatic, 5}")]),
+    Entry::kind("SliderLetters", "one or more letters: a, b and c", |e| e.is_sym("Automatic") || e.args_of("List").is_some_and(|l| !l.is_empty() && l.iter().all(|x| x.as_sym().is_some()))).read(|t| {
+        let v: Vec<&str> = t.split(',').flat_map(|p| p.split(" and ")).map(|p| p.trim().trim_start_matches("and ").trim()).filter(|p| !p.is_empty()).collect();
+        (v.len() < 7 && v.iter().all(|p| p.len() == 1 && p.bytes().all(|b| b.is_ascii_alphabetic()) && !matches!(*p, "e" | "i"))).then(|| Expr::list(v.iter().map(|p| Expr::sym(p)).collect())).filter(|l| !l.args().is_empty())
+    }).said(|e| if e.is_sym("Automatic") { "each of its other letters".into() } else { e.args().iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ") }).samples(&[("a", "{a}"), ("m and c", "{m, c}"), ("a, b and c", "{a, b, c}")]),
+    Entry::run("SlidersFor[f: Formula, letters: SliderLetters = Automatic] -> Any", "the graph of a formula with a slider for each of its other letters", Exact, sliders).cite(TOLD)
+        .ask(&["(plot|graph|draw|show|sketch|explore|) {f} with [(a|the)] (slider|sliders) for {letters}", "(plot|graph|draw|show|sketch|) {f} with (sliders|a slider)", "{f} (slider|sliders)", "(interactive|dynamic|movable) (plot|graph) of {f}", "(manipulate|explore) [the graph of] {f}", "[(two|three)] sliders [for] {letters} [,] (and|) (show|plot|compute|calculate) {f}"])
+        .examples(&[("plot sin(a x) with a slider for a", "Manipulate[Plot[Sin[a x], {x, -10, 10}], {{a, 1}, -5, 5}]"), ("show y = m x + c with sliders for m and c", "Manipulate[Plot[c + m x, {x, -10, 10}], {{m, 1}, -5, 5}, {{c, 1}, -5, 5}]"), ("interactive plot of a x^2 + b x + c", "SlidersFor[a x^2 + b x + c]"), ("two sliders a and b and show a + b", "Manipulate[a + b, {{a, 1}, -5, 5}, {{b, 1}, -5, 5}]"), ("SlidersFor[a x, {b}]", "refused There is no b"), ("SlidersFor[a b x, {a}]", "refused neither a slider nor an axis"), ("SlidersFor[2]", "refused one to six letters")]),
+    Entry::run("FilmOf[f: Formula] -> Any", "the graph of a formula while its other letter runs from 0 to 10", Exact, film).cite(TOLD)
+        .ask(&["(animate|animation of) [the graph of] {f}"]).examples(&[("animate sin(x + t)", "Animate[Plot[Sin[t + x], {x, -10, 10}], {t, 0, 10}]"), ("animate x^2", "refused A film needs an axis")]),
+    Entry::run("NamedSlider[letter: Variable, range: SliderRange] -> DynamicModule", "a slider for a letter, with its value beside it", Exact, named).cite(TOLD)
+        .ask(&["[(make|create|show|give me|add|i want|i need|use)] [a] slider [(for|called|named)] {letter} {range}", "[a] {letter} slider {range}", "{letter} = slider {range}", "let {letter} be a slider {range}"])
+        .examples(&[("slider for a from 0 to 10", "DynamicModule[{a = 0}, Column[{Slider[Dynamic[a], {0, 10}], Dynamic[a]}]]"), ("slider k 0 to 1", "DynamicModule[{k = 0}, Column[{Slider[Dynamic[k], {0, 1}], Dynamic[k]}]]"), ("slider a 0 10", "NamedSlider[a, {0, 10, Automatic, Automatic}]"), ("slider a from 0 to 10 step 2 starting at 4", "DynamicModule[{a = 4}, Column[{Slider[Dynamic[a], {0, 10, 2}], Dynamic[a]}]]"),
+            ("slider a from 0 to 10 step 0", "refused more than 0"), ("slider a from 0 to 10 starting at 50", "refused outside"), ("slider a from 0 to infinity", "refused infinity is none")]),
+    Entry::run("SliderThen[letter: Variable, range: SliderRange, f: Formula] -> Any", "a slider for a letter and the formula that follows it", Exact, followed).cite(TOLD)
+        .ask(&["[a] slider [for] {letter} {range} [,] (and|) (show|plot|compute|calculate|draw|with) {f}", "let {letter} (go|run|move|vary) {range} [,] and (plot|show|compute|draw) {f}"])
+        .examples(&[("slider n from 1 to 20 step 1 and show n^2", "Manipulate[n^2, {n, 1, 20, 1}]"), ("let a go from 1 to 10 and plot x^a", "Manipulate[Plot[x^a, {x, -10, 10}], {a, 1, 10}]")]),
+    Entry::means("CheckboxAlone -> DynamicModule", "a box to tick, and whether it is ticked", "DynamicModule[{a = True}, Row[{Checkbox[Dynamic[a]], Dynamic[If[a, \"ticked\", \"not ticked\"]]}, \" \"]]")
+        .ask(&["[(make|create|show|give me|add)] [a] (checkbox|check box|tick box|tickbox|toggle|toggle switch|toggle button)"]).cite(TOLD)
+        .examples(&[("checkbox", "DynamicModule[{a = True}, Row[{Checkbox[Dynamic[a]], Dynamic[If[a, \"ticked\", \"not ticked\"]]}, \" \"]]"), ("Part[ControlReplay[CheckboxAlone, {a -> False}], -1, 1, 2]", "\"not ticked\"")]),
+    Entry::means("FieldAlone -> DynamicModule", "a field for a number, with its square", "DynamicModule[{a = 5}, Grid[{{\"Number\", InputField[Dynamic[a], Number]}, {\"its square\", Dynamic[a^2]}}]]")
+        .ask(&["[(make|create|show|give me|add)] [(a|an)] (input field|input box|number field|text field|text box|entry field) [for a number]"]).cite(TOLD)
+        .examples(&[("make an input field", "DynamicModule[{a = 5}, Grid[{{\"Number\", InputField[Dynamic[a], Number]}, {\"its square\", Dynamic[a^2]}}]]"), ("Part[ControlReplay[FieldAlone, {a -> 7}], -1, 1, 2, 2]", "49")]),
+    Entry::means("DiceButton -> DynamicModule", "a button that throws a die", "DynamicModule[{n = \"press the button\"}, Row[{Button[\"Throw\", n = RandomInteger[{1, 6}]], Dynamic[n]}, \"  \"]]")
+        .ask(&["[a] button (that|which|to) (rolls|roll|throws|throw) [a] (die|dice)", "[a] (dice|die) (button|roller)"]).cite(TOLD)
+        .examples(&[("button that rolls a die", "DynamicModule[{n = \"press the button\"}, Row[{Button[\"Throw\", n = RandomInteger[{1, 6}]], Dynamic[n]}, \"  \"]]"), ("MemberQ[{\"1\", \"2\", \"3\", \"4\", \"5\", \"6\"}, Part[ControlReplay[DiceButton, {\"Throw\"}], -1, 1, 2]]", "True")]),
+    Entry::kind("ControlTask", "something to do with a control: a slider, a button, the slider play automatically", |e| e.as_str().is_some_and(|t| task(t).is_some())).read(|t| task(t).map(|k| Expr::str(TASKS[k].0.split('|').next().unwrap_or("")))).samples(&[("a slider", "\"slider\""), ("a dropdown menu", "\"menu\"")]),
+    Entry::run("ControlHelp[task: ControlTask] -> Text", "how a slider, a button or a menu is made", Exact, |_, a| Ok(Out::Done(Expr::str(TASKS[task(a[0].as_str().unwrap_or("")).unwrap_or(0)].1)))).cite("the examples in it are examples of this area")
+        .ask(&["how (do i|can i|to|do you) (make|add|create|use|get|insert|build|set|change|) {task}", "how (do i|can i|to) {task}"])
+        .examples(&[("how do I make a slider", "ControlHelp[\"slider\"]"), ("how to remove the slider", "ControlHelp[\"remove slider\"]"), ("how do I make the slider start at 5", "ControlHelp[\"start value\"]")]),
     Entry::kind("SliderStep", "a number above 0, or Automatic", |e| e.is_sym("Automatic") || positive(e)).read(|t| Rat::parse(t.trim()).map(Expr::rat).filter(positive)).samples(&[("0.1", "1/10"), ("2", "2")]),
     Entry::run("SliderOf[from: RealValue, to: RealValue, step: SliderStep = Automatic] -> DynamicModule", "a slider with its value beside it", Exact, slider).cite(TOLD)
         .ask(&["[a] slider from {from} to {to}", "slider {from} to {to}", "(make|create|show|give|draw) [me] [a] slider (going|that goes|that runs) from {from} to {to}", "[a] slider (between|for numbers from|with a range from|that goes from|going from) {from} (and|to) {to}", "(make|create|show|give|draw) [me] [a] slider from {from} to {to}", "[a] slider from {from} to {to} (in steps of|with step|with a step of|step|by) {step}", "(make|create|show|give|draw) [me] [a] slider from {from} to {to} (in steps of|with step|with a step of|step|by) {step}"])
-        .examples(&[("slider from 0 to 10", "DynamicModule[{a = 0}, Column[{Slider[Dynamic[a], {0, 10}], Dynamic[a]}]]"), ("a slider from 0 to 1 in steps of 0.1", "SliderOf[0, 1, 1/10]"), ("slider from 0 to 2 pi", "DynamicModule[{a = 0}, Column[{Slider[Dynamic[a], {0, 2 Pi}], Dynamic[a]}]]"), ("slider from 0 to 1000 step 50", "DynamicModule[{a = 0}, Column[{Slider[Dynamic[a], {0, 1000, 50}], Dynamic[a]}]]"), ("SliderOf[5, 1]", "refused smaller number"), ("SliderOf[0, 1, 2]", "refused longer than the way")]),
+        .examples(&[("slider from 0 to 10", "DynamicModule[{a = 0}, Column[{Slider[Dynamic[a], {0, 10}], Dynamic[a]}]]"), ("a slider from 0 to 1 in steps of 0.1", "SliderOf[0, 1, 1/10]"), ("slider from 0 to 2 pi", "DynamicModule[{a = 0}, Column[{Slider[Dynamic[a], {0, 2 Pi}], Dynamic[a]}]]"), ("slider from 0 to 1000 step 50", "DynamicModule[{a = 0}, Column[{Slider[Dynamic[a], {0, 1000, 50}], Dynamic[a]}]]"), ("SliderOf[0, 10, 3]", "DynamicModule[{a = 0}, Column[{Slider[Dynamic[a], {0, 10, 3}], Dynamic[a]}]]"), ("SliderOf[5, 1]", "refused smaller number"), ("SliderOf[0, 1, 2]", "refused longer than the way")]),
     Entry::run("MenuOf[choices: ChoiceList] -> DynamicModule", "a menu of some things, and what was chosen", Exact, menu).cite(TOLD)
         .ask(&["[a] (dropdown list|drop down list|drop-down list|select list) (of|with|for|from) {choices}", "(dropdown menu|drop down menu|drop-down menu|dropdown|drop down|drop-down|popup menu|select menu|select box) (of|with|for|from) {choices}", "(make|create|show|give) [me] [a] (dropdown menu|drop down menu|drop-down menu|dropdown|drop down|popup menu|select menu) (of|with|for|from) {choices}", "[a] menu (to choose|to pick|to select|for choosing) (from|between|) {choices}"])
         .examples(&[("dropdown menu of red, green, blue", "DynamicModule[{a = \"red\"}, Column[{PopupMenu[Dynamic[a], {\"red\", \"green\", \"blue\"}], Dynamic[a]}]]")]),
@@ -275,9 +409,9 @@ pub const AREA: Area = Area::new("controls", "Sliders and buttons", &[
     Entry::means("LinkTo[address: WebAddress] -> Hyperlink", "a link to an address", "Hyperlink[address]").ask(&["(make|create|give|show) [me] [a] (link|hyperlink|clickable link) to {address}", "(link|hyperlink|clickable link) to {address}"])
         .examples(&[("link to https://example.com", "Hyperlink[\"https://example.com\"]")]),
     // ---------- small calculators ----------
-    Entry::means("TipCalculator -> DynamicModule", "a form for a bill, a tip and the people who share it", "DynamicModule[{bill = 50, tip = 15, people = 2}, Grid[{{\"Bill\", InputField[Dynamic[bill], Number]}, {\"Tip in %\", Slider[Dynamic[tip], {0, 30, 1}]}, {\"People\", Slider[Dynamic[people], {1, 20, 1}]}, {\"Tip\", Dynamic[NumberForm[N[bill tip/100, 20], {12, 2}]]}, {\"Total\", Dynamic[NumberForm[N[bill (1 + tip/100), 20], {12, 2}]]}, {\"Each pays\", Dynamic[NumberForm[N[bill (1 + tip/100)/people, 20], {12, 2}]]}}]]")
+    Entry::means("TipCalculator -> DynamicModule", "a form for a bill, a tip and the people who share it", "DynamicModule[{bill = 50, tip = 15, people = 2}, Grid[{{\"Bill\", InputField[Dynamic[bill], Number]}, {\"Tip in %\", Slider[Dynamic[tip], {0, 30, 1}]}, {\"People\", Slider[Dynamic[people], {1, 20, 1}]}, {\"Tip\", Dynamic[If[bill < 0, \"none: the bill must not be below 0\", NumberForm[N[bill tip/100, 20], {12, 2}]]]}, {\"Total\", Dynamic[If[bill < 0, \"none\", NumberForm[N[bill (1 + tip/100), 20], {12, 2}]]]}, {\"Each pays\", Dynamic[If[bill < 0, \"none\", NumberForm[N[bill (1 + tip/100)/people, 20], {12, 2}]]]}}]]")
         .ask(&[concat!("[a] (tip|gratuity|tip and split|bill splitting|bill split|split the bill|restaurant tip) ", sort!())]).cite(SUMS)
-        .examples(&[("tip calculator", "DynamicModule[{bill = 50, tip = 15, people = 2}, Grid[{{\"Bill\", InputField[Dynamic[bill], Number]}, {\"Tip in %\", Slider[Dynamic[tip], {0, 30, 1}]}, {\"People\", Slider[Dynamic[people], {1, 20, 1}]}, {\"Tip\", Dynamic[NumberForm[N[bill tip/100, 20], {12, 2}]]}, {\"Total\", Dynamic[NumberForm[N[bill (1 + tip/100), 20], {12, 2}]]}, {\"Each pays\", Dynamic[NumberForm[N[bill (1 + tip/100)/people, 20], {12, 2}]]}}]]"), ("Part[ControlReplay[TipCalculator, {bill -> 80, tip -> 20, people -> 4}], -1, 1, 6, 2]", "NumberForm[N[24, 20], {12, 2}]"), ("Part[ControlReplay[TipCalculator, {bill -> 80, tip -> 20, people -> 4}], -1, 1, 4, 2]", "NumberForm[N[16, 20], {12, 2}]")]),
+        .examples(&[("tip calculator", "DynamicModule[{bill = 50, tip = 15, people = 2}, Grid[{{\"Bill\", InputField[Dynamic[bill], Number]}, {\"Tip in %\", Slider[Dynamic[tip], {0, 30, 1}]}, {\"People\", Slider[Dynamic[people], {1, 20, 1}]}, {\"Tip\", Dynamic[If[bill < 0, \"none: the bill must not be below 0\", NumberForm[N[bill tip/100, 20], {12, 2}]]]}, {\"Total\", Dynamic[If[bill < 0, \"none\", NumberForm[N[bill (1 + tip/100), 20], {12, 2}]]]}, {\"Each pays\", Dynamic[If[bill < 0, \"none\", NumberForm[N[bill (1 + tip/100)/people, 20], {12, 2}]]]}}]]"), ("Part[ControlReplay[TipCalculator, {bill -> 80, tip -> 20, people -> 4}], -1, 1, 6, 2]", "NumberForm[N[24, 20], {12, 2}]"), ("Part[ControlReplay[TipCalculator, {bill -> 80, tip -> 20, people -> 4}], -1, 1, 4, 2]", "NumberForm[N[16, 20], {12, 2}]"), ("Part[ControlReplay[TipCalculator, {bill -> -80}], -1, 1, 5, 2]", "\"none\"")]),
     Entry::run("TipForm[people: Integer] -> DynamicModule", "the form for a tip, set to a number of people", Exact, |cx, a| {
         if !(1..=20).contains(&a[0].as_i64().unwrap_or(0)) { return cx.refuse(No::Input, "The form is for 1 to 20 people") }
         let form = cx.value(&Expr::sym("TipCalculator"))?;
@@ -290,7 +424,7 @@ pub const AREA: Area = Area::new("controls", "Sliders and buttons", &[
         .examples(&[("percentage calculator", "DynamicModule[{p = 15, x = 80, a = 20, b = 25}, Grid[{{\"Percent\", InputField[Dynamic[p], Number]}, {\"of\", InputField[Dynamic[x], Number]}, {\"is\", Dynamic[p x/100]}, {\"First number\", InputField[Dynamic[a], Number]}, {\"Second number\", InputField[Dynamic[b], Number]}, {\"Change in %\", Dynamic[If[a > 0, 100 (b - a)/a, \"none: the first number must be above 0\"]]}, {\"First in % of second\", Dynamic[If[b > 0, 100 a/b, \"none: the second number must be above 0\"]]}}]]"), ("Part[ControlReplay[PercentCalculator, {p -> 20, x -> 60}], -1, 1, 3, 2]", "12"), ("Part[ControlReplay[PercentCalculator, {a -> 40, b -> 50}], -1, 1, 6, 2]", "25"), ("Part[ControlReplay[PercentCalculator, {a -> 40, b -> 50}], -1, 1, 7, 2]", "80"), ("Part[ControlReplay[PercentCalculator, {a -> 0}], -1, 1, 6, 2]", "\"none: the first number must be above 0\"")]),
     Entry::means("TemperatureConverter -> DynamicModule", "a slider for a temperature in Celsius, with Fahrenheit and Kelvin", "DynamicModule[{c = 20}, Grid[{{\"Celsius\", Slider[Dynamic[c], {-50, 150, 1}]}, {\"or type it\", InputField[Dynamic[c], Number]}, {\"Fahrenheit\", Dynamic[9 c/5 + 32]}, {\"Kelvin\", Dynamic[c + 27315/100]}}]]")
         .ask(&["[a] (temperature|celsius to fahrenheit|celsius fahrenheit|fahrenheit to celsius|temperature conversion) (converter|calculator|tool|slider)"]).cite(SUMS)
-        .examples(&[("temperature converter", "DynamicModule[{c = 20}, Grid[{{\"Celsius\", Slider[Dynamic[c], {-50, 150, 1}]}, {\"or type it\", InputField[Dynamic[c], Number]}, {\"Fahrenheit\", Dynamic[9 c/5 + 32]}, {\"Kelvin\", Dynamic[c + 27315/100]}}]]"), ("Part[ControlReplay[TemperatureConverter, {c -> 100}], -1, 1, 3, 2]", "212"), ("Part[ControlReplay[TemperatureConverter, {c -> -40}], -1, 1, 3, 2]", "-40")]),
+        .examples(&[("temperature converter", "DynamicModule[{c = 20}, Grid[{{\"Celsius\", Slider[Dynamic[c], {-50, 150, 1}]}, {\"or type it\", InputField[Dynamic[c], Number]}, {\"Fahrenheit\", Dynamic[9 c/5 + 32]}, {\"Kelvin\", Dynamic[c + 27315/100]}}]]"), ("Part[ControlReplay[TemperatureConverter, {c -> 100}], -1, 1, 3, 2]", "212"), ("Part[ControlReplay[TemperatureConverter, {c -> -40}], -1, 1, 3, 2]", "-40"), ("Part[ControlReplay[TemperatureConverter, {c -> -300}], -1, 1, 4, 2]", "refused lies outside")]),
     Entry::means("LengthConverter -> DynamicModule", "a form that changes a length from one unit to another", "DynamicModule[{x = 1, from = \"mi\", to = \"km\"}, Grid[{{\"Length\", InputField[Dynamic[x], Number]}, {\"in\", PopupMenu[Dynamic[from], {\"mm\", \"cm\", \"m\", \"km\", \"in\", \"ft\", \"yd\", \"mi\"}]}, {\"to\", PopupMenu[Dynamic[to], {\"mm\", \"cm\", \"m\", \"km\", \"in\", \"ft\", \"yd\", \"mi\"}]}, {\"is\", Dynamic[UnitConvert[Quantity[x, from], to]]}}]]")
         .ask(&["[a] (length|length unit|metric to imperial length|length conversion) (converter|calculator|tool)"]).cite(SUMS)
         .examples(&[("length converter", "DynamicModule[{x = 1, from = \"mi\", to = \"km\"}, Grid[{{\"Length\", InputField[Dynamic[x], Number]}, {\"in\", PopupMenu[Dynamic[from], {\"mm\", \"cm\", \"m\", \"km\", \"in\", \"ft\", \"yd\", \"mi\"}]}, {\"to\", PopupMenu[Dynamic[to], {\"mm\", \"cm\", \"m\", \"km\", \"in\", \"ft\", \"yd\", \"mi\"}]}, {\"is\", Dynamic[UnitConvert[Quantity[x, from], to]]}}]]"), ("Part[ControlReplay[LengthConverter, {x -> 2, from -> \"ft\", to -> \"in\"}], -1, 1, 4, 2]", "Quantity[24, \"in\"]"), ("Part[ControlReplay[LengthConverter, {x -> 1}], -1, 1, 4, 2]", "Quantity[1609344/1000000, \"km\"]")]),
@@ -316,10 +450,10 @@ pub const AREA: Area = Area::new("controls", "Sliders and buttons", &[
         .examples(&[("pythagoras calculator", "DynamicModule[{a = 3, b = 4}, Grid[{{\"a\", Slider[Dynamic[a], {1, 20, 1/2}]}, {\"b\", Slider[Dynamic[b], {1, 20, 1/2}]}, {\"long side c\", Dynamic[Sqrt[a^2 + b^2]]}, {\"area\", Dynamic[a b/2]}, {\"perimeter\", Dynamic[a + b + Sqrt[a^2 + b^2]]}}]]"), ("Part[ControlReplay[RightTriangleCalculator, {a -> 5, b -> 12}], -1, 1, 3, 2]", "13"), ("Part[ControlReplay[RightTriangleCalculator, {a -> 5, b -> 12}], -1, 1, 5, 2]", "30")]),
     Entry::means("CircleCalculator -> DynamicModule", "a slider for the radius of a circle, with its circumference and its area", "DynamicModule[{r = 5}, Grid[{{\"radius\", Slider[Dynamic[r], {0, 20, 1/2}]}, {\"or type it\", InputField[Dynamic[r], Number]}, {\"diameter\", Dynamic[2 r]}, {\"circumference\", Dynamic[N[2 Pi r, 6]]}, {\"area\", Dynamic[N[Pi r^2, 6]]}}]]")
         .ask(&[concat!("[a] (circle|circle area|area of a circle|circumference) ", sort!())]).cite(SUMS)
-        .examples(&[("circle calculator", "DynamicModule[{r = 5}, Grid[{{\"radius\", Slider[Dynamic[r], {0, 20, 1/2}]}, {\"or type it\", InputField[Dynamic[r], Number]}, {\"diameter\", Dynamic[2 r]}, {\"circumference\", Dynamic[N[2 Pi r, 6]]}, {\"area\", Dynamic[N[Pi r^2, 6]]}}]]"), ("Part[ControlReplay[CircleCalculator, {r -> 2}], -1, 1, 3, 2]", "4"), ("Part[ControlReplay[CircleCalculator, {r -> 2}], -1, 1, 5, 2]", "N[4 Pi, 6]")]),
-    Entry::means("SpeedCalculator -> DynamicModule", "a form for a distance and a time, with the speed and the time for each kilometre", "DynamicModule[{km = 10, min = 50}, Grid[{{\"Distance in km\", InputField[Dynamic[km], Number]}, {\"Time in minutes\", InputField[Dynamic[min], Number]}, {\"Speed in km/h\", Dynamic[If[min > 0, 60 km/min, \"none: the time must be above 0\"]]}, {\"Minutes for each km\", Dynamic[If[km > 0, min/km, \"none: the distance must be above 0\"]]}}]]")
+        .examples(&[("circle calculator", "DynamicModule[{r = 5}, Grid[{{\"radius\", Slider[Dynamic[r], {0, 20, 1/2}]}, {\"or type it\", InputField[Dynamic[r], Number]}, {\"diameter\", Dynamic[2 r]}, {\"circumference\", Dynamic[N[2 Pi r, 6]]}, {\"area\", Dynamic[N[Pi r^2, 6]]}}]]"), ("Part[ControlReplay[CircleCalculator, {r -> -2}], -1, 1, 5, 2]", "refused lies outside"), ("Part[ControlReplay[CircleCalculator, {r -> 2}], -1, 1, 3, 2]", "4"), ("Part[ControlReplay[CircleCalculator, {r -> 2}], -1, 1, 5, 2]", "N[4 Pi, 6]")]),
+    Entry::means("SpeedCalculator -> DynamicModule", "a form for a distance and a time, with the speed and the time for each kilometre", "DynamicModule[{km = 10, min = 50}, Grid[{{\"Distance in km\", InputField[Dynamic[km], Number]}, {\"Time in minutes\", InputField[Dynamic[min], Number]}, {\"Speed in km/h\", Dynamic[If[min > 0 && km >= 0, 60 km/min, \"none: the time must be above 0 and the distance not below it\"]]}, {\"Minutes for each km\", Dynamic[If[km > 0 && min >= 0, min/km, \"none: the distance must be above 0 and the time not below it\"]]}}]]")
         .ask(&[concat!("[a] (speed|speed distance time|distance speed time|distance time speed|average speed|pace|running pace) ", sort!())]).cite(SUMS)
-        .examples(&[("speed calculator", "DynamicModule[{km = 10, min = 50}, Grid[{{\"Distance in km\", InputField[Dynamic[km], Number]}, {\"Time in minutes\", InputField[Dynamic[min], Number]}, {\"Speed in km/h\", Dynamic[If[min > 0, 60 km/min, \"none: the time must be above 0\"]]}, {\"Minutes for each km\", Dynamic[If[km > 0, min/km, \"none: the distance must be above 0\"]]}}]]"), ("Part[ControlReplay[SpeedCalculator, {km -> 120, min -> 90}], -1, 1, 3, 2]", "80"), ("Part[ControlReplay[SpeedCalculator, {km -> 5, min -> 30}], -1, 1, 4, 2]", "6")]),
+        .examples(&[("speed calculator", "DynamicModule[{km = 10, min = 50}, Grid[{{\"Distance in km\", InputField[Dynamic[km], Number]}, {\"Time in minutes\", InputField[Dynamic[min], Number]}, {\"Speed in km/h\", Dynamic[If[min > 0 && km >= 0, 60 km/min, \"none: the time must be above 0 and the distance not below it\"]]}, {\"Minutes for each km\", Dynamic[If[km > 0 && min >= 0, min/km, \"none: the distance must be above 0 and the time not below it\"]]}}]]"), ("Part[ControlReplay[SpeedCalculator, {km -> 120, min -> 90}], -1, 1, 3, 2]", "80"), ("Part[ControlReplay[SpeedCalculator, {km -> 5, min -> 30}], -1, 1, 4, 2]", "6")]),
     Entry::means("ClickCounter -> DynamicModule", "a number with buttons that count up, down and back to 0", "DynamicModule[{n = 0}, Column[{Dynamic[Style[n, 32]], Row[{Button[\"+ 1\", n = n + 1], Button[\"- 1\", n = n - 1], Button[\"Back to 0\", n = 0]}, \" \"]}]]")
         .ask(&["(click|tally|people|head) (counter|counting app)", "(make|create|show|give) [me] [a] (click|tally|simple|people|) counter", "[a] counter with [a] (button|buttons|plus and minus buttons|plus button)", "[a] button that counts [(clicks|up)]"]).cite(SUMS)
         .examples(&[("click counter", "DynamicModule[{n = 0}, Column[{Dynamic[Style[n, 32]], Row[{Button[\"+ 1\", n = n + 1], Button[\"- 1\", n = n - 1], Button[\"Back to 0\", n = 0]}, \" \"]}]]"), ("Part[ControlReplay[ClickCounter, {\"+ 1\", \"+ 1\", \"+ 1\", \"- 1\"}], -1, 1, 1]", "Style[2, 32]")]),

@@ -17,6 +17,7 @@ mod help;
 mod value;
 
 const HAND: &str = "written by hand from docs/guides and the form of the .quod file";
+const MENUS: &str = "the menus and keys of the notebook, web/notebook.js; pressed by scripts/check-web.js";
 const MARK: &str = "CommonMark 0.31.2, 4.2 and 6.2; the page around it is written by hand";
 
 // ---------- how it looks ----------
@@ -238,6 +239,22 @@ fn read_markdown(t: &str) -> Option<Expr> {
 fn no_file(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| !t.trim().is_empty())
 }
+/// 3 columns and 4 rows, 4 rows x 3 columns, 2x3: rows come first where nothing is said, as in a matrix.
+fn read_size(t: &str) -> Option<Expr> {
+    let t = t.trim().to_lowercase().replace(['×', '*'], "x").replace(" by ", " x ").replace(" and ", " x ").replace(',', " x ");
+    let (a, b) = t.split_once('x').unwrap_or((&t, ""));
+    let read = |t: &str| -> Option<(i64, char)> {
+        let t = t.trim();
+        let (n, w) = t.split_at(t.find(|c: char| c != '-' && !c.is_ascii_digit()).unwrap_or(t.len()));
+        let k = match w.trim() { "" => ' ', "row" | "rows" => 'r', "column" | "columns" | "cols" | "col" => 'c', _ => return None };
+        Some((n.parse().ok()?, k))
+    };
+    let a = read(a)?;
+    // One of the two alone gets one of the other, so that 0 rows can be refused
+    let b = if b.trim().is_empty() { (1, if a.1 == 'c' { 'r' } else { 'c' }) } else { read(b)? };
+    let (r, c) = match (a.1, b.1) { ('c', 'r') => (b.0, a.0), ('r', 'c') => (a.0, b.0), (' ', ' ') if !t.ends_with(|c: char| c == ' ') && t.contains('x') => (a.0, b.0), _ => return None };
+    Some(Expr::ints(vec![r, c]))
+}
 macro_rules! make { () => { "(make|create|start|open|begin|give me|new)" } }
 
 pub const AREA: Area = Area::new("documents", "Notebooks and documents", &[
@@ -303,7 +320,7 @@ pub const AREA: Area = Area::new("documents", "Notebooks and documents", &[
         .ask(&["{name} (template|outline|structure|format|layout|skeleton)", "[(a|the)] (template|outline|structure|skeleton) (for|of) [(a|an)] {name}", concat!(make!(), " [me] [(a|an)] {name} (template|outline|skeleton|notebook|document)"), "how (to|do i|should i) (structure|write|set up|format) [(a|an)] {name}", "what (goes|should be|belongs) in [(a|an)] {name}"])
         .examples(&[("DocumentOutline[DocumentTemplate[\"meeting notes\"]]", "{{1, \"Meeting\"}, {2, \"Agenda\"}, {2, \"What was said\"}, {2, \"Decisions\"}, {2, \"To do\"}}"), ("Part[DocumentTemplate[\"lab report\"], 1, 1]", "Cell[\"Title of the experiment\", \"Title\"]"), ("Length[DocumentOutline[DocumentTemplate[\"homework\"]]]", "11")]),
     Entry::kind("NotebookTask", "something to do with the notebook: save it, print it, add a slider", |e| e.as_str().is_some_and(|t| help::read(t).is_some())).read(|t| help::read(t).map(|k| Expr::str(format!("{} notebook", help::TASKS[k].0.split('|').next().unwrap_or(""))))).samples(&[("save a notebook", "\"save notebook\""), ("export my notebook to html", "\"export notebook\""), ("add a slider to a notebook", "\"add a slider to notebook\"")]),
-    Entry::run("NotebookHelp[task: NotebookTask] -> Text", "how something is done in the notebook of this program", Exact, |_, a| Ok(Out::Done(Expr::str(help::TASKS[help::read(a[0].as_str().unwrap_or("")).unwrap_or(0)].1)))).cite("the menus and keys of the notebook, web/notebook.js; pressed by scripts/check-web.js")
+    Entry::run("NotebookHelp[task: NotebookTask] -> Text", "how something is done in the notebook of this program", Exact, |_, a| Ok(Out::Done(Expr::str(help::TASKS[help::read(a[0].as_str().unwrap_or("")).unwrap_or(0)].1)))).cite(MENUS)
         .ask(&["how (do i|do you|can i|to|do we|does one|would i) {task}", "(can i|is it possible to|i want to|help me|where can i|i would like to) {task}"])
         .examples(&[("how do I run a cell in the notebook", "\"Press Shift+Enter to run a cell and go on, or Ctrl+Enter to stay in it. Run all, at the top, runs everything.\""), ("how to undo in a notebook", "\"Press Ctrl+Z, or the arrow at the top. Ctrl+Y brings it back.\""), ("how can I move a cell in my notebook", "\"Press Alt with the up or down arrow.\""), ("NotebookHelp[\"cook notebook\"]", "refused")]),
     Entry::kind("NotebookFormat", "PDF, HTML, LaTeX, Markdown, Jupyter or Mathematica", |e| e.as_str().is_some_and(|t| help::FORMATS.contains(&t))).read(|t| {
@@ -314,7 +331,37 @@ pub const AREA: Area = Area::new("documents", "Notebooks and documents", &[
     Entry::run("NotebookFormatHelp[format: NotebookFormat] -> Text", "how the notebook is written in another format", Exact, |_, a| Ok(Out::Done(Expr::str(help::TASKS[help::read(&format!("export notebook to {}", a[0].as_str().unwrap_or(""))).unwrap_or(0)].1)))).cite("the menus of the notebook, web/notebook.js")
         .ask(&["(save|export|convert|turn|print|download|change) [(a|my|the|this)] notebook (as|to|into) {format}", "how (do i|can i|to) (save|convert|turn|download|change) [(a|my|the|this)] notebook (as|to|into) {format}", "[quod] notebook to {format}"])
         .examples(&[("save notebook as pdf", "\"Choose Print in the File menu, and in the window of the browser take Save as PDF as the printer.\""), ("export notebook to latex", "NotebookHelp[\"export notebook to latex\"]"), ("convert my notebook to jupyter", "NotebookHelp[\"export notebook to jupyter\"]")]),
+    Entry::kind("TableSize", "how many columns and rows: 3 columns and 4 rows, 2x3", |e| e.args_of("List").is_some_and(|l| l.len() == 2 && l.iter().all(|x| x.as_i64().is_some()))).read(read_size).samples(&[("3 columns and 4 rows", "{4, 3}"), ("2x3", "{2, 3}"), ("4 rows and 3 columns", "{4, 3}")]),
+    Entry::run("EmptyTable[size: TableSize] -> Any", "an empty table to fill in: as many rows and columns as you say", Exact, |cx, a| {
+        let (r, c) = (a[0].args()[0].as_i64().unwrap_or(0), a[0].args()[1].as_i64().unwrap_or(0));
+        if !(1..=100).contains(&r) || !(1..=26).contains(&c) { return cx.refuse(No::Input, "A table here has from 1 to 100 rows and from 1 to 26 columns") }
+        cx.note(say!("{r} rows and {c} columns. In a notebook, type into the code between the quotes", r, c));
+        let row = Expr::list(vec![Expr::str(""); c as usize]);
+        Ok(Out::Done(Expr::call("Grid", vec![Expr::list(vec![row; r as usize]), Expr::call("Rule", vec![Expr::sym("Frame"), Expr::sym("All")])])))
+    }).cite("counted")
+        .ask(&["[(make|create|insert|add|draw|give me|make me)] [(a|an)] [(empty|blank)] table (with|of) {size}", "[(make|create|insert|add|draw)] [(a|an)] [(empty|blank)] table {size}", "{size} table"])
+        .examples(&[("table 2x3", "Grid[{{\"\", \"\", \"\"}, {\"\", \"\", \"\"}}, Frame -> All]"), ("table with 2 columns and 1 row", "Grid[{{\"\", \"\"}}, Frame -> All]"), ("table with 0 rows and 3 columns", "refused from 1 to 100 rows"), ("EmptyTable[{4, -2}]", "refused from 1 to 26 columns")]),
+    // ---------- for people who do not say "notebook" ----------
+    Entry::means("HelpPdf[] -> Text", "how something is saved as a PDF", "\"In the notebook choose Print in the File menu, and in the window of the browser take Save as PDF as the printer. An answer on the Ask page is printed with Ctrl+P.\"").cite(MENUS)
+        .ask(&["[(how do i|how to|can i|how can i)] (export to pdf|save as pdf|export as pdf|print to pdf|export pdf|save as a pdf|make a pdf|create a pdf)", "[how to] print [(this|it|my work|this page)]"]).examples(&[("HelpPdf[]", "\"In the notebook choose Print in the File menu, and in the window of the browser take Save as PDF as the printer. An answer on the Ask page is printed with Ctrl+P.\"")]),
+    Entry::means("HelpSave[] -> Text", "how work is saved", "\"In the notebook press Ctrl+S, or choose Save in the File menu. You get a .quod file, which is plain text. The browser also keeps the last state by itself.\"").cite(MENUS)
+        .ask(&["[(how do i|how to|can i|how can i)] (save my work|save my answers|save this|save as|save my file|save a file|save my calculation|save my calculations)"]).examples(&[("HelpSave[]", "\"In the notebook press Ctrl+S, or choose Save in the File menu. You get a .quod file, which is plain text. The browser also keeps the last state by itself.\"")]),
+    Entry::means("HelpOpen[] -> Text", "how a saved file is opened", "\"In the notebook press Ctrl+O, or choose Open in the File menu, or drop the file onto the page. It opens .quod, .nb, .wl, .ipynb, .md and web pages saved here. Files stay on your device, so Quod cannot fetch one for you.\"").cite(MENUS)
+        .ask(&["[(how do i|how to|can i|how can i)] open [(a|my|the|an)] [(old|saved)] file [(i saved|that i saved|from last year|again)]", "[how do i] open my work"]).examples(&[("HelpOpen[]", "\"In the notebook press Ctrl+O, or choose Open in the File menu, or drop the file onto the page. It opens .quod, .nb, .wl, .ipynb, .md and web pages saved here. Files stay on your device, so Quod cannot fetch one for you.\"")]),
+    Entry::means("HelpHeadings[] -> Text", "how a heading is made", "\"In the notebook add a cell and press Alt+1 for a title, Alt+2 for a section or Alt+3 for a subsection. In Markdown # stands before a title and ## before a section, down to ######, the sixth level.\"").cite(MENUS)
+        .ask(&["[(how do i|how to|can i)] (make|add|insert|write|create) [a] (heading|section heading|subheading|subtitle)", "(heading|headings) in [(a|my|the)] (document|notebook|text)"]).examples(&[("HelpHeadings[]", "\"In the notebook add a cell and press Alt+1 for a title, Alt+2 for a section or Alt+3 for a subsection. In Markdown # stands before a title and ## before a section, down to ######, the sixth level.\"")]),
+    Entry::means("HelpMarks[] -> Text", "how bold, italic and lists are typed", "\"In a text cell of the notebook, and in Markdown: **bold**, *italic*, `code`. A line that begins with a - is a point of a list, and one that begins with 1. is a numbered point.\"").cite(MENUS)
+        .ask(&["[(how do i|how to|can i|make)] (bold text|make text bold|write bold|write in bold|italic text|make text italic|format text)", "[(how do i|how to|can i)] (make|add|insert|write|create) [a] (list with bullets|bullet list|bulleted list|bullet points|numbered list|list of bullets)"]).examples(&[("HelpMarks[]", "\"In a text cell of the notebook, and in Markdown: **bold**, *italic*, `code`. A line that begins with a - is a point of a list, and one that begins with 1. is a numbered point.\"")]),
+    Entry::means("HelpTextBesideFormula[] -> Text", "how text and formulas are written together", "\"In the notebook add a cell and press Alt+7 for text. Formulas stand in it between dollar signs: $x^2/3$. The calculation itself stands in a cell of its own below.\"").cite(MENUS)
+        .ask(&["[(how do i|how to|can i)] (write|put|add|insert) [a] text (next to|beside|around|with|between) [(a|the|my)] (formula|formulas|calculation|equation|equations)", "[how do i] (write|put|insert|add) [a] formula in [(a|the|my)] text"]).examples(&[("HelpTextBesideFormula[]", "\"In the notebook add a cell and press Alt+7 for text. Formulas stand in it between dollar signs: $x^2/3$. The calculation itself stands in a cell of its own below.\"")]),
     // ---------- not yet ----------
+    Entry::planned("PageBreaks[] -> Any", "a page break or a page number of your own; the browser breaks the pages when it prints and sets margins and numbers").ask(&["[(how do i|how to|can i|)] (insert|add|make) [a] (page break|new page)", "(page break|page breaks|page numbers|page margins)"]),
+    Entry::planned("PicturesInText[] -> Any", "a picture from a file in a notebook; graphs that Quod draws stand in it").ask(&["[(how do i|how to|can i)] (add|insert|put|paste) [(a|an)] (picture|image|photo) [(in|into) (my|the|a) (notebook|document|text)]"]),
+    Entry::planned("Footnotes[] -> Any", "footnotes and lists of sources; write them as text at the end").ask(&["[(how do i|how to|can i)] (add|insert|make|) [a] (footnote|footnotes|bibliography)", "(cite|citing) [a] (book|website|article|source) [in] [(apa|mla|chicago|harvard)] [style]"]),
+    Entry::planned("NumberedEquations[] -> Any", "numbers beside equations; write (1) in the text beside them").ask(&["(number|numbering) [(the|my)] equations", "equation numbers"]),
+    Entry::planned("ContentsPage[] -> Any", "a table of contents in the notebook; DocumentOutline[document] lists the headings of a document").ask(&["[(how do i|how to|can i)] (add|insert|make|create|) [a] table of contents"]),
+    Entry::planned("WordFiles[] -> Any", "files of Word and PowerPoint are not written; Export a page to read, in the File menu of the notebook, makes an HTML file that Word opens").ask(&["[(how do i|how to|can i)] (export|save|convert) [this] (to|as|into) [a] (word|docx|word file|word document|powerpoint)", "turn this into [a] (slides|presentation|slideshow|powerpoint)"]),
+    Entry::planned("LetterTemplate[] -> Any", "templates for letters, invoices and receipts; there are templates for lab reports, homework, meeting notes, essays, reports, calculations and study notes").ask(&["(letter|invoice|receipt|cv|resume|cover letter) template"]),
     Entry::planned("HTMLToMarkdown[text: Text = \"\"] -> Text", "Markdown from a web page").ask(&["(html to markdown|convert html to markdown|html to md)"]),
     Entry::planned("SlideShow[document: Any = Null] -> Any", "a document as slides").ask(&["(notebook|document) (as|to) (slides|presentation|slideshow|powerpoint)"]),
     Entry::planned("StyleSheet[styles: Any] -> Any", "a look of your own for the styles of a document"),

@@ -147,6 +147,40 @@ fn moment(t: &str) -> Option<Vec<i64>> {
     };
     is_moment_of(&v).then_some(v)
 }
+/// From one moment to another: `1939 to 1945`, `1939-1945`, `the 1990s`, `world war 2`.
+pub fn read_span(t: &str) -> Option<Expr> {
+    let t = fold(t).replace('\u{2013}', "-").replace("second world war", "world war 2").replace("first world war", "world war 1");
+    let t = t.trim().trim_end_matches('?').trim();
+    let t = t.strip_prefix("the ").unwrap_or(t);
+    let list = |a: Vec<i64>, b: Vec<i64>| Expr::list(vec![Expr::ints(a), Expr::ints(b)]);
+    let hit = match t {
+        "world war 2" | "world war ii" | "world war two" | "ww2" | "wwii" | "ww ii" | "ww 2" => list(vec![1939, 9, 1], vec![1945, 9, 2]),
+        "world war 1" | "world war i" | "world war one" | "ww1" | "wwi" | "ww i" | "ww 1" | "great war" => list(vec![1914, 7, 28], vec![1918, 11, 11]),
+        _ => match t.strip_suffix("'s").or(t.strip_suffix('s')).and_then(|y| y.parse::<i64>().ok()) {
+            Some(y) if y % 10 == 0 && (10..3000).contains(&y) => list(vec![y], vec![y + if y % 100 == 0 { 99 } else { 9 }]),
+            _ => {
+                let t = t.strip_prefix("from ").or(t.strip_prefix("between ")).unwrap_or(t);
+                let (a, b) = [" to ", " until ", " and "].iter().find_map(|w| t.split_once(w)).or_else(|| t.split_once('-').filter(|(a, b)| a.trim().len() == 4 && b.trim().len() == 4))?;
+                list(moment(a)?, moment(b)?)
+            }
+        }
+    };
+    is_span(&hit).then_some(hit)
+}
+fn ends(e: &Expr) -> Option<[Vec<i64>; 2]> {
+    let [a, b] = e.args() else { return None };
+    Some([numbers(a)?, numbers(b)?])
+}
+pub fn is_span(e: &Expr) -> bool {
+    ends(e).is_some_and(|[a, b]| is_moment_of(&a) && is_moment_of(&b) && a <= b)
+}
+pub fn span(e: &Expr) -> [When; 2] {
+    ends(e).unwrap_or_default().map(|v| get(&Expr::ints(v)))
+}
+pub fn said_span(e: &Expr) -> String {
+    let [a, b] = span(e);
+    if a.y == 0 { String::new() } else { format!("{} to {}", show(a), show(b)) }
+}
 fn is_moment_of(v: &[i64]) -> bool {
     let long = |y: i64, m: i64| match m { 2 => 28 + (y % 4 == 0 && (y % 100 != 0 || y % 400 == 0 || y < 1583)) as i64, 4 | 6 | 9 | 11 => 30, _ => 31 };
     match *v {
@@ -222,6 +256,8 @@ mod tests {
         }
         assert!(moment("april 23").is_none() && moment("april 23 bc").is_some() && moment("31 june 1900").is_none() && moment("march").is_none() && moment("0").is_none());
         assert_eq!(moment("44 BC").unwrap(), [-44]);
+        assert_eq!(["the 1990s", "1939-1945", "from 1939 to 1945", "WWII"].map(|t| said_span(&read_span(t).unwrap())), ["1990 to 1999", "1939 to 1945", "1939 to 1945", "1 September 1939 to 2 September 1945"]);
+        assert!(["1945 to 1939", "1990", "a to b", "1995s"].iter().all(|t| read_span(t).is_none()));
         assert!(read_birthday("30 february").is_none() && read_birthday("29 february").is_some());
     }
     #[test]
