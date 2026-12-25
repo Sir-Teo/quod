@@ -7,6 +7,8 @@ fn main() {
     v.sort();
     v.dedup();
     let list: String = v.iter().map(|n| format!("&area_{}::AREA, ", n.replace('-', "_"))).collect();
+    // For the browser: see `Area::later`
+    let each: String = v.iter().map(|n| n.replace('-', "_")).map(|n| format!("    pub use area_{n}::AREA as {};\n    pub fn {n}<const K: usize>() -> &'static quod_area::Entry {{\n        const {{ &{{ area_{n}::AREA.entries[K] }} }}\n    }}\n", n.to_uppercase())).collect();
     let mut all = read(Path::new("../quod-area"));
     for n in &v {
         // The folder and not reviewed.tsv in it: a file that is not there yet would have this built at every command
@@ -25,5 +27,5 @@ fn main() {
         }
     }
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
-    std::fs::write(out.join("areas.rs"), format!("pub const AREAS: &[&quod_area::Area] = &[{list}];\n/// Which person has read which entry as it is now.\npub const REVIEWED: &str = {done:?};\n/// What no person has read as it is now: area, signature, hash, hint.\npub const DUE: &str = {due:?};\n")).unwrap();
+    std::fs::write(out.join("areas.rs"), format!("pub const AREAS: &[&quod_area::Area] = &[{list}];\n/// Every area, and a function for its entry with the number `K`.\npub mod each {{\n{each}}}\n/// Which person has read which entry as it is now.\npub const REVIEWED: &str = {done:?};\n/// What no person has read as it is now: area, signature, hash, hint.\npub const DUE: &str = {due:?};\n")).unwrap();
 }

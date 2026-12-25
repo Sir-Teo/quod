@@ -60,7 +60,7 @@ sh scripts/build-web.sh
 python3 -m http.server 8731 --directory web
 ```
 
-Then open <http://localhost:8731>. Any static file host works. The engine is WebAssembly in two files of about 11 MB each, 4 MB each when the server compresses them, and everyday questions wait only for the first; the notebook adds 2 MB when it is opened, and a question about a town, food or a word fetches the table it needs, less than 1 MB or, for the dictionary, 4 MB. After the first visit both work without a connection.
+Then open <http://localhost:8731>. Any static file host works. The engine is WebAssembly in two files of 7.8 and 9.1 MB, 3.0 and 3.4 MB when the server compresses them, and everyday questions wait only for the first; the notebook adds 2 MB when it is opened, and a question about a town, food or a word fetches the table it needs, less than 1 MB or, for the dictionary, 4 MB. After the first visit both work without a connection.
 
 The first page is **Ask**: one box, and a page for every question with the result, how far it was checked, steps, graphs you can drag and zoom, properties and sources. The address holds the question, so a page can be linked and bookmarked. Any result opens in the **Notebook** (`notebook.html`), which keeps text, mathematics, code and graphics in one document.
 

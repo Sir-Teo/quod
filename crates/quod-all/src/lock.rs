@@ -14,7 +14,7 @@ pub fn readings(s: &System) -> BTreeMap<&'static str, String> {
     let mut out = BTreeMap::new();
     for a in &t.areas {
         let mut text = String::new();
-        for (q, _) in a.entries.iter().flat_map(|e| e.examples_of()).filter(|q| !q.0.contains('[')) {
+        for (q, _) in a.all().flat_map(|e| e.examples_of()).filter(|q| !q.0.contains('[')) {
             let p = s.ask(q);
             let all = p.answers.iter().flat_map(|x| x.also.iter().chain([&x.line.code])).chain(p.more.iter().map(|m| &m.1)).map(Expr::to_string);
             text += &format!("{q}\t{}\t{}\n", joined(all), joined(p.answers.iter().flat_map(|x| &x.cards).map(|c| c.title.clone())));

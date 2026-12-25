@@ -42,6 +42,6 @@ pub fn score(t: &Table) -> Vec<(&'static str, [usize; 6])> {
     t.areas.iter().map(|a| {
         let of = || t.of_area(a.name).map(|k| t.at(k));
         let planned = of().filter(|f| matches!(f.does, Does::Planned)).count();
-        (a.name, [of().count(), planned, of().map(|f| f.phrases.len()).sum(), a.entries.iter().map(|e| e.laws.len()).sum(), a.entries.iter().map(|e| e.examples.len()).sum(), of().filter(|f| f.reviewed).count()])
+        (a.name, [of().count(), planned, of().map(|f| f.phrases.len()).sum(), a.all().map(|e| e.laws.len()).sum(), a.all().map(|e| e.examples.len()).sum(), of().filter(|f| f.reviewed).count()])
     }).collect()
 }

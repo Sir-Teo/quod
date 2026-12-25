@@ -46,14 +46,22 @@ fn city_index() -> &'static HashMap<String, Vec<&'static City>> {
     })
 }
 
-/// Everything a misspelling could have meant, already normalised.
+/// Everything a misspelling could have meant, already normalised, without the cities: their table is a pack, and most words
+/// that are not known are no city.
 fn normal(s: &'static str) -> &'static str {
     static I: OnceLock<HashMap<&'static str, String>> = OnceLock::new();
     let all = I.get_or_init(|| {
-        let c = countries().iter().flat_map(|c| c.names.iter().copied()).chain(cities().iter().map(|c| c.name));
+        let c = countries().iter().flat_map(|c| c.names.iter().copied());
         c.chain(substances().iter().flat_map(|s| s.names.iter().copied())).chain(constants().iter().flat_map(|c| c.names.iter().copied())).map(|n| (n, norm(n))).collect()
     });
     all.get(s).map_or(s, |x| x)
+}
+
+/// The cities whose names are closest, among those that will do.
+pub(crate) fn nearest_city(word: &str, fits: impl Fn(&City) -> bool) -> Vec<&'static str> {
+    static I: OnceLock<Vec<String>> = OnceLock::new();
+    let normal = I.get_or_init(|| cities().iter().map(|c| norm(c.name).to_lowercase()).collect());
+    among(word, cities().iter().zip(normal).filter(|c| fits(c.0)).map(|(c, n)| (c.name, n.as_str())))
 }
 
 /// Lower case, no accents or punctuation, no "the".
@@ -157,12 +165,17 @@ pub(crate) fn slack(len: usize) -> usize {
 
 /// The closest names, best first, at most three.
 pub(crate) fn nearest(word: &str, all: impl Iterator<Item = &'static str>) -> Vec<&'static str> {
+    let lower: Vec<(&str, String)> = all.map(|n| (n, normal(n).to_lowercase())).collect();
+    among(word, lower.iter().map(|n| (n.0, n.1.as_str())))
+}
+/// The same with the names as they are compared beside them.
+fn among<'a>(word: &str, all: impl Iterator<Item = (&'static str, &'a str)>) -> Vec<&'static str> {
     let w = norm(word);
     let max = slack(w.chars().count());
     if max == 0 {
         return vec![];
     }
-    let mut hits: Vec<(usize, &'static str)> = all.filter_map(|n| Some((distance(&w, &normal(n).to_lowercase(), max)?, n))).filter(|h| h.0 > 0).collect();
+    let mut hits: Vec<(usize, &'static str)> = all.filter_map(|(n, plain)| Some((distance(&w, plain, max)?, n))).filter(|h| h.0 > 0).collect();
     hits.sort_by_key(|h| h.0);
     hits.dedup_by(|a, b| a.1 == b.1);
     let best = hits.first().map_or(0, |h| h.0);

@@ -19,6 +19,8 @@ pub(crate) enum Part {
     /// The entries that are kinds or tables, and those that are rules.
     Kinds,
     Rules,
+    /// Entries that take a pasted text.
+    Pasted,
     /// Entries that a person has read as they are now.
     Read,
     /// The number of the first form of every entry, and at the end how many forms there are.
@@ -46,7 +48,7 @@ pub(crate) enum Part {
     /// The phrases: see `Ask`. And how many wordings they have.
     Phrases,
     Wordings,
-    /// For each phrase the words that stand in every wording.
+    /// For each phrase the words that stand in every wording, and those of the choice that is met most seldom, marked with `ONE`.
     Always,
     AlwaysAt,
     /// The formulas, the first words of what they are called, and the formulas behind each.
@@ -75,6 +77,8 @@ pub(crate) struct Call {
     pub attrs: u32,
     pub searches: bool,
     pub binding: bool,
+    /// Does calculus or a plot know more about it?
+    pub maths: bool,
 }
 /// The wordings of a phrase, without having written them out.
 pub(crate) struct Ask {
@@ -143,7 +147,15 @@ impl Texts {
         (0..self.len()).map(move |k| self.get(k))
     }
 }
+/// Marks the words of which only one has to be there.
+const ONE: usize = 1 << 31;
 impl Index {
+    /// Can the phrase with this number be said with the words of a question? Most of those that share a word with it cannot,
+    /// and need not be taken apart to see it.
+    pub(crate) fn can(&self, k: usize, has: impl Fn(usize) -> bool) -> bool {
+        let (mut choice, mut met) = (false, false);
+        self.list(Part::Always, k).iter().all(|w| if w < ONE { has(w) } else { choice = true; met |= has(w - ONE); true }) && (met || !choice)
+    }
     /// The bytes that [`make`] gave.
     pub fn new(b: &'static [u8]) -> Option<Index> {
         let head = Row(b).cut(0, PARTS + 1);
@@ -172,7 +184,7 @@ impl Index {
         let r = self.row(Part::Calls);
         (0..r.len() / 7).map(move |k| {
             let x = |j: usize| r.at(7 * k + j);
-            Call { name: x(0).checked_sub(1), entry: x(1), args: (x(2), x(3)), revision: x(4) as u32, attrs: x(5) as u32, searches: x(6) & 1 > 0, binding: x(6) & 2 > 0 }
+            Call { name: x(0).checked_sub(1), entry: x(1), args: (x(2), x(3)), revision: x(4) as u32, attrs: x(5) as u32, searches: x(6) & 1 > 0, binding: x(6) & 2 > 0, maths: x(6) & 4 > 0 }
         })
     }
     pub(crate) fn ask(&self, k: usize) -> Ask {
@@ -244,10 +256,11 @@ pub(crate) fn all(areas: &[&'static Area]) -> Vec<&'static Area> {
 pub fn make(areas: &[&'static Area], reviewed: &str) -> Result<Vec<u8>, Bad> {
     let mut m = Making(vec![vec![]; PARTS]);
     let list = all(areas);
-    let entries: Vec<_> = list.iter().flat_map(|a| a.entries.iter().map(move |e| (*a, e))).collect();
+    let entries: Vec<_> = list.iter().flat_map(|a| a.all().map(move |e| (*a, e))).collect();
     let those = |f: &dyn Fn(&Body) -> bool| entries.iter().enumerate().filter(|x| f(&x.1 .1.body)).map(|x| x.0).collect::<Vec<_>>();
     m.row(Part::Kinds, those(&|b| matches!(b, Body::Kind(_) | Body::Facts(_) | Body::Packed(_) | Body::Pack(_))));
     m.row(Part::Rules, those(&|b| matches!(b, Body::Rule(..))));
+    m.row(Part::Pasted, entries.iter().enumerate().filter(|x| x.1 .1.pasted.is_some()).map(|x| x.0));
     let read: std::collections::HashSet<(&str, &str)> = reviewed.lines().filter_map(|l| { let mut f = l.split('\t'); Some((f.next()?, f.next()?)).filter(|_| f.next().is_some_and(|who| !who.is_empty())) }).collect();
     m.row(Part::Read, entries.iter().enumerate().filter(|(_, (a, e))| read.contains(&(a.name, e.sig))).map(|x| x.0));
     // The kinds are there from here on
@@ -273,7 +286,7 @@ pub fn make(areas: &[&'static Area], reviewed: &str) -> Result<Vec<u8>, Bad> {
     m.row(Part::Things, things.into_iter().flat_map(|(h, k)| [h, k]));
     m.row(Part::Off, t.forms().enumerate().filter(|(_, f)| !f.off.is_empty()).map(|x| x.0));
     let (calls, prelude) = link::calls(&t)?;
-    m.row(Part::Calls, calls.iter().flat_map(|(_, c)| [c.name.map_or(0, |n| n + 1), c.entry, c.args.0, c.args.1, c.revision as usize, c.attrs as usize, c.searches as usize | (c.binding as usize) << 1]));
+    m.row(Part::Calls, calls.iter().flat_map(|(_, c)| [c.name.map_or(0, |n| n + 1), c.entry, c.args.0, c.args.1, c.revision as usize, c.attrs as usize, c.searches as usize | (c.binding as usize) << 1 | (c.maths as usize) << 2]));
     m.texts(Part::Shown, calls.iter().map(|c| c.0.as_str()));
     m.0[Part::Prelude as usize] = prelude.into_bytes();
     words(&t, &mut m);
@@ -307,14 +320,20 @@ fn words(t: &Table, m: &mut Making) {
                     s.1.push(phrases.len());
                 }
             }
-            phrases.push((k, j, number, g.always));
+            phrases.push((k, j, number, g.always, g.choices));
             number += g.wordings;
         }
     }
-    m.row(Part::Phrases, phrases.iter().flat_map(|(form, k, number, always)| [*form, *k, *number as usize, always.iter().map(|w| seen[w].0).min().unwrap_or(u32::MAX) as usize]));
+    m.row(Part::Phrases, phrases.iter().flat_map(|(form, k, number, always, _)| [*form, *k, *number as usize, always.iter().map(|w| seen[w].0).min().unwrap_or(u32::MAX) as usize]));
     m.row(Part::Wordings, [number as usize]);
     let place: std::collections::HashMap<&str, usize> = seen.keys().enumerate().map(|(k, w)| (w.as_str(), k)).collect();
-    let always: Vec<Vec<usize>> = phrases.iter().map(|p| p.3.iter().map(|w| place[w.as_str()]).collect()).collect();
+    let often = |w: &String| seen[w].0 as usize;
+    let always: Vec<Vec<usize>> = phrases.iter().map(|(.., always, choices)| {
+        // Of each thing that can be chosen its rarest word; and of the choices the one that is met most seldom
+        let rare = choices.iter().map(|c| c.iter().filter_map(|a| a.iter().min_by_key(|w| often(w))).collect::<Vec<_>>());
+        let rare = rare.min_by_key(|c| c.iter().map(|w| often(w)).sum::<usize>()).unwrap_or_default();
+        always.iter().map(|w| place[w.as_str()]).chain(rare.into_iter().map(|w| place[w.as_str()] + ONE)).collect()
+    }).collect();
     m.lists(Part::Always, &always);
     m.texts(Part::Words, seen.keys().map(String::as_str));
     m.row(Part::Seen, seen.values().map(|s| s.0 as usize));

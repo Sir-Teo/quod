@@ -768,7 +768,7 @@ pub fn decline(t: &str) -> Option<String> {
     if let Some(p) = lo.split(['=', ' ', ',']).filter(|w| !w.is_empty()).collect::<Vec<_>>().windows(2).find(|w| w[0] == "p").and_then(|w| w[1].trim_end_matches('%').parse::<f64>().ok()).filter(|p| has("binomial") && !(0.0..=1.0).contains(p)) {
         return Some(format!("A probability lies between 0 and 1, so p = {p} is not possible"));
     }
-    if has_word(&lo, &["calories", "calorie", "kcal", "protein", "proteins", "carbs", "carbohydrates", "fat", "fibre", "fiber", "sugar", "sodium", "salt", "vitamin", "vitamins"]) && !has_word(&lo, &["blood", "need", "mmol", "mol"]) && !fits(&lo, "* in|does|has|have|contain|contains *").is_empty() {
+    if has_word(&lo, &["calories", "calorie", "kcal", "protein", "proteins", "carbs", "carbohydrates", "fat", "fibre", "fiber", "sugar", "sodium", "salt", "vitamin", "vitamins"]) && !has_word(&lo, &["blood", "need", "mmol", "mol", "sea", "seawater", "ocean", "dissolve", "dissolved", "freezing", "solution"]) && !fits(&lo, "* in|does|has|have|contain|contains *").is_empty() {
         return Some("The table of foods needs a plain question with a food and what you want to know, for example: calories in 2 eggs, protein in 200 g lentils, 1 cup of flour in grams".into());
     }
     if !digits && has("how many") && (has("fit") || has("fits")) {

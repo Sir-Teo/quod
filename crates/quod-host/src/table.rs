@@ -191,7 +191,7 @@ impl Table {
     pub fn with(areas: &[&'static Area], index: Index) -> Result<Table, Bad> {
         let areas = index::all(areas);
         let mut n = 0;
-        let starts = areas.iter().map(|a| { n += a.entries.len(); n - a.entries.len() }).collect();
+        let starts = areas.iter().map(|a| { n += a.count(); n - a.count() }).collect();
         let mut t = Table { areas, kinds: vec![], index, made: std::iter::repeat_with(OnceLock::new).take(n).collect(), starts, packed: vec![], kind_ix: HashMap::new(), heads: ["Rule", "List", "Quantity"].into() };
         for k in index.row(Part::Kinds).iter() {
             let (a, e) = t.entry(k);
@@ -239,7 +239,7 @@ impl Table {
     }
     pub(crate) fn entry(&self, k: usize) -> (&'static Area, &'static Entry) {
         let a = self.starts.partition_point(|s| *s <= k) - 1;
-        (self.areas[a], &self.areas[a].entries[k - self.starts[a]])
+        (self.areas[a], self.areas[a].entry(k - self.starts[a]))
     }
     /// How many forms there are.
     pub fn len(&self) -> usize {
@@ -262,7 +262,7 @@ impl Table {
     /// The numbers of the forms of an area.
     pub fn of_area(&self, name: &str) -> std::ops::Range<usize> {
         let first = self.index.row(Part::First);
-        self.areas.iter().position(|a| a.name == name).map_or(0..0, |a| first.at(self.starts[a])..first.at(self.starts[a] + self.areas[a].entries.len()))
+        self.areas.iter().position(|a| a.name == name).map_or(0..0, |a| first.at(self.starts[a])..first.at(self.starts[a] + self.areas[a].count()))
     }
     /// The numbers of the forms of a name.
     pub fn named(&self, name: &str) -> impl Iterator<Item = usize> + Clone {
@@ -349,7 +349,7 @@ impl Table {
             }
         }
         let mut rules = HashSet::new();
-        for (a, e) in self.areas.iter().flat_map(|a| a.entries.iter().map(move |e| (a, e))) {
+        for (a, e) in self.areas.iter().flat_map(|a| a.all().map(move |e| (a, e))) {
             let bad = |text: String| Bad { area: a.name, text: format!("{}: {text}", e.sig) };
             if let Body::Rule(a, b) = e.body {
                 for s in [a, b] {
@@ -518,7 +518,12 @@ impl Table {
     }
     /// The kind a value belongs to: the first that has something to show.
     pub fn kind_of(&self, e: &Expr) -> Option<&KindRow> {
-        (0..self.kinds.len()).filter(|k| !matches!(self.kinds[*k].name, "Any" | "Held") && self.fit(e, *k) == Fit::Yes).map(|k| &self.kinds[k]).max_by_key(|k| (!k.entry.cards.is_empty() || k.facts.is_some(), k.is.len()))
+        // The best first, so that no more kinds are asked than it takes: some look through a table for an answer. For a text, those
+        // that have nothing to show are not asked at all, and there are many of them
+        let shows = |k: &KindRow| !k.entry.cards.is_empty() || k.facts.is_some();
+        let mut v: Vec<usize> = (0..self.kinds.len()).filter(|k| !matches!(self.kinds[*k].name, "Any" | "Held") && (e.as_str().is_none() || shows(&self.kinds[*k]) || self.kinds[*k].def.short.is_some())).collect();
+        v.sort_by_key(|k| std::cmp::Reverse((shows(&self.kinds[*k]), self.kinds[*k].is.len(), *k)));
+        v.into_iter().find(|k| self.fit(e, *k) == Fit::Yes).map(|k| &self.kinds[k])
     }
     /// The members of a list. If one of them has no short decimal, 2/3, none is written as one: 0.5, 0.6, 2/3 is hard to compare.
     pub fn members(&self, l: &Expr) -> Vec<String> {
@@ -563,6 +568,14 @@ impl Table {
                         }
                     }
                     let number = v.as_int().and_then(|n| power(&n.to_string())).or(long.map(|r| format!("about {}", short(r.to_f64())))).unwrap_or_else(|| self.say(v));
+                    // An amount of money has its sign in front, and two places if it goes up in them
+                    if let (Some(sign), Some(r)) = (match u.as_str() { Some("$" | "USD") => Some("$"), Some("EUR") => Some("€"), Some("GBP") => Some("£"), _ => None }, v.as_rat()) {
+                        let (minus, r) = if r.is_neg() { ("-", -r) } else { ("", r) };
+                        return match (&r * &quod_num::Rat::from(100)).to_i64() {
+                            Some(c) => format!("{minus}{sign}{}.{:02}", c / 100, c % 100),
+                            None => format!("{minus}{sign}{}", decimal(&r).unwrap_or_else(|| format!("{:.2}", r.to_f64()))),
+                        };
+                    }
                     // 70°, and with its unit in letters behind a formula
                     let degrees = matches!(u.as_str(), Some("deg" | "°")) && (v.as_rat().is_some() || v.as_real().is_some());
                     if degrees { format!("{number}°") } else { format!("{number} {}", u.as_str().unwrap_or("")) }

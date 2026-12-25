@@ -156,13 +156,13 @@ pub fn typed(v: &Expr) -> String {
 }
 /// A question in words with its names replaced. A letter alone is a name there only if it is no word, as `a` is. `None` if
 /// the text would then say something else: `2 rent` is no 2 900, and the square of 5 cm is not 5 cm^2.
-fn question(t: &str, names: &[(String, Expr)]) -> Option<String> {
+fn question(t: &str, names: &[(String, Expr)], from: usize) -> Option<String> {
     let (mut used, mut spoken) = (false, false);
     let mut out = String::new();
     let all = words(t);
     for (k, w) in all.iter().enumerate() {
-        let Some(n) = names.iter().find(|n| n.0 == *w && !matches!(*w, "a" | "A")) else {
-            spoken |= w.chars().filter(|c| c.is_alphabetic()).count() > 2;
+        let Some(n) = names.iter().find(|n| n.0 == *w && k >= from && !matches!(*w, "a" | "A")) else {
+            spoken |= *w == "of" || w.chars().filter(|c| c.is_alphabetic()).count() > 2;
             out += w;
             continue;
         };
@@ -211,6 +211,23 @@ pub fn line(k: &Kernel, t: &str) -> Option<(Option<String>, Expr)> {
     let unit = v.and_then(|v| unit::named(v.args_of("Quantity")?.get(1)?.as_str()?));
     Some((name.map(String::from), unit.map_or(e.clone(), |u| Expr::call("ConvertTo", vec![e.clone(), Expr::str(u)]))))
 }
+/// A sentence of a session with the values of its names in it, for `side = 4` and then "area of a square with side side". A word
+/// that is also the name of what is asked, as `side` is there, stands for its value only at the end.
+pub fn sentences(k: &Kernel, t: &str) -> Vec<String> {
+    if t.len() > 2000 || t.contains(['[', '{', '"', '\n']) {
+        return vec![];
+    }
+    let all = words(t);
+    let mut names: Vec<(String, Expr)> = vec![];
+    for w in all.iter().filter(|w| w.chars().count() > 1 && w.starts_with(char::is_alphabetic) && k.valued(Sym::new(w))) {
+        let v = k.fork().answer(&Expr::sym(w), quod_host::page::limits(10_000_000)).value().ok().cloned();
+        names.extend(v.filter(|v| v.is_number() || unit::is(v)).map(|v| (w.to_string(), v)));
+    }
+    let Some(last) = all.iter().rposition(|w| names.iter().any(|n| n.0 == *w)) else { return vec![] };
+    let mut v: Vec<String> = [last, 0].iter().filter_map(|from| question(t, &names, *from)).collect();
+    v.dedup();
+    v
+}
 /// `kernel` works out names that are made of earlier ones, without what its session has defined.
 pub fn read(kernel: &Kernel, t: &str) -> Option<Small> {
     let parts = parts(t);
@@ -227,7 +244,7 @@ pub fn read(kernel: &Kernel, t: &str) -> Option<Small> {
             None if end && k > 0 => {
                 // A name alone asks for the formula that made its value, which also says how sure that is
                 let own = made.iter().find(|m| m.0 == *p).map(|m| m.1.clone());
-                last = own.or_else(|| formula(p, &names)).map(|e| Last::Formula(e, None)).or_else(|| question(p, &names).map(Last::Words))?;
+                last = own.or_else(|| formula(p, &names)).map(|e| Last::Formula(e, None)).or_else(|| question(p, &names, 0).map(Last::Words))?;
                 break;
             }
             None => return None,

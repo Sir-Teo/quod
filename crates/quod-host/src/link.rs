@@ -157,12 +157,16 @@ struct Choice {
     searches: bool,
     /// Has one of its forms a variable of its own? Then the arguments arrive as they were typed.
     binding: bool,
+    entry: usize,
 }
 type R = Result<Said, Stop>;
 fn out(o: Out) -> R {
     Ok(Said::Out(o))
 }
 impl Body for Choice {
+    fn usage(&self) -> &'static str {
+        self.table.entry(self.entry).1.usage
+    }
     fn searches(&self) -> bool {
         self.searches
     }
@@ -420,11 +424,11 @@ fn blank(t: &Table, name: &str, k: usize) -> Result<String, String> {
 /// nothing for it.
 pub(crate) fn calls(table: &Table) -> Result<(Vec<(String, Call)>, String), Bad> {
     let own = Registry::known(quod_bridge::PACKAGES);
-    let entries: Vec<_> = table.areas.iter().flat_map(|a| a.entries).collect();
+    let entries: Vec<_> = table.areas.iter().flat_map(|a| a.all()).collect();
     let entry = |e: &'static area::Entry| entries.iter().position(|x| std::ptr::eq(*x, e)).unwrap_or(0);
     // A kind whose values are calls of its name, with no function of that name to make them
     let heads = table.kinds.iter().filter(|k| k.def.is.is_none() && k.facts.is_none() && !matches!(k.name, "Quantity" | "Entity") && !own.contains_key(k.name) && !table.has(k.name));
-    let mut new: Vec<_> = heads.map(|k| (k.name.to_string(), Call { name: None, entry: entry(k.entry), args: (0, 0), revision: 1, attrs: attr::FORM | if k.def.held { attr::HOLD_ALL } else { 0 }, searches: false, binding: false })).collect();
+    let mut new: Vec<_> = heads.map(|k| (k.name.to_string(), Call { name: None, entry: entry(k.entry), args: (0, 0), revision: 1, attrs: attr::FORM | if k.def.held { attr::HOLD_ALL } else { 0 }, searches: false, binding: false, maths: false })).collect();
     let mut kept = String::new();
     // All of one area at once, for the person who has thirty of them
     let known = |k: &&Form| matches!(k.does, Does::Known) && !own.contains_key(k.name);
@@ -466,7 +470,7 @@ pub(crate) fn calls(table: &Table) -> Result<(Vec<(String, Call)>, String), Bad>
             }
         }
         let acts = if forms().any(|f| f.entry.acts) { attr::ACTS } else { 0 };
-        let call = Call { name: Some(number), entry: entry(first.entry), args, revision: forms().map(|f| f.entry.revision).max().unwrap_or(1), attrs: hold | acts | if value { attr::FORM } else { attr::STANDS }, searches: forms().any(|f| matches!(f.does, Does::Search(..))), binding };
+        let call = Call { name: Some(number), entry: entry(first.entry), args, revision: forms().map(|f| f.entry.revision).max().unwrap_or(1), attrs: hold | acts | if value { attr::FORM } else { attr::STANDS }, searches: forms().any(|f| matches!(f.does, Does::Search(..))), binding, maths: first.entry.maths.is_some() };
         new.push((shown, call));
     }
     // Calculating with something that only arranges others is a mistake, and says so instead of keeping a sum with it
@@ -480,12 +484,11 @@ pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Ta
     let mut new = vec![Function::new("Quantity", "Quantity[v, unit] is a measured or defined amount").attrs(attr::FORM), Function::new("Entity", "Entity[table, name] is a row of a table of facts").body(Box::leak(Box::new(Key(table.clone())))).attrs(attr::FORM)];
     let (names, shown) = (table.index.texts(Part::Names), table.index.texts(Part::Shown));
     for (k, c) in table.index.calls().enumerate() {
-        let e = table.entry(c.entry).1;
-        let mut f = Function::new(shown.get(k), e.usage).attrs(c.attrs);
+        let mut f = Function::new(shown.get(k), if c.name.is_none() { table.entry(c.entry).1.usage } else { "" }).attrs(c.attrs);
         if let Some(n) = c.name {
-            let choice = Choice { name: names.get(n), table: table.clone(), world: world.clone(), tamper: tamper.clone(), searches: c.searches, binding: c.binding };
+            let choice = Choice { name: names.get(n), table: table.clone(), world: world.clone(), tamper: tamper.clone(), searches: c.searches, binding: c.binding, entry: c.entry };
             f = f.args(c.args.0, c.args.1).revision(c.revision).body(Box::leak(Box::new(choice)));
-            if let Some(m) = e.maths {
+            if let Some(m) = c.maths.then(|| table.entry(c.entry).1.maths).flatten() {
                 f = f.derivative(m.slope).domain(m.domain);
                 if let Some(n) = m.number {
                     f = f.numeric(n);

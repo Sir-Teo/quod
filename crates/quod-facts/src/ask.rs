@@ -494,8 +494,9 @@ fn label(key: &str) -> String {
     long.into()
 }
 
-/// Names that would have worked, close to what was typed.
-fn suggestions(key: &str, words: &str) -> Vec<String> {
+/// Names that would have worked, close to what was typed. The `cities` are a pack, and are looked through only where a figure
+/// was asked for, not for every word that is still being typed.
+fn suggestions(key: &str, words: &str, cities: bool) -> Vec<String> {
     let mut all: Vec<&str> = Vec::new();
     if supports(key, 'c') {
         all.extend(countries().iter().flat_map(|c| c.names.iter().copied()));
@@ -510,8 +511,8 @@ fn suggestions(key: &str, words: &str) -> Vec<String> {
         all.extend(substances().iter().flat_map(|s| s.names.iter().copied()));
     }
     let mut near = names::nearest(words, all.into_iter());
-    if near.is_empty() && supports(key, 't') {
-        near = names::nearest(words, cities().iter().filter(|c| c.population.len() > 6).map(|c| c.name));
+    if cities && near.is_empty() && supports(key, 't') {
+        near = names::nearest_city(words, |c| c.population.len() > 6);
     }
     near.into_iter().map(String::from).collect()
 }
@@ -768,7 +769,7 @@ fn property(w: &Words, p: &(&str, &str, bool), at: (usize, usize)) -> Option<Res
         }
         if found.iter().any(Option::is_some) && (strong || compare) {
             let i = found.iter().position(Option::is_none)?;
-            return Some(Err(unknown(key, &list[i].1, &suggestions(key, &list[i].0))));
+            return Some(Err(unknown(key, &list[i].1, &suggestions(key, &list[i].0, true))));
         }
     }
     let ws: Vec<&str> = words.split(' ').collect();
@@ -778,7 +779,7 @@ fn property(w: &Words, p: &(&str, &str, bool), at: (usize, usize)) -> Option<Res
     if let Some(e) = isotope(&original).filter(|_| strong && supports(key, 'e')) {
         return Some(Err(e));
     }
-    let near = if words.len() >= 4 { suggestions(key, &words) } else { vec![] };
+    let near = if words.len() >= 4 { suggestions(key, &words, strong) } else { vec![] };
     let plain_words = ws.len() <= 4 && ws.iter().all(|x| x.chars().all(char::is_alphabetic));
     if key == "mass" || key == "density" || key == "mp" || key == "bp" || key == "state" {
         if let (Some(s), true) = (chem::named(&words), plain_words) {
@@ -1181,7 +1182,7 @@ fn distance(w: &Words) -> Option<Option<Result<FactAnswer, String>>> {
             if let Ok(Some(c)) = names::country(&x.0) {
                 return Some(Some(Err(format!("{} is a country; name a city to measure from.", c.names[0]))));
             }
-            let near = names::nearest(&x.0, cities().iter().map(|c| c.name));
+            let near = names::nearest_city(&x.0, |_| true);
             let hint = if near.is_empty() { String::new() } else { format!(" Did you mean {}?", near.join(" or ")) };
             Some(Err(format!("I don't know a town of 15,000 people called '{}'.{hint}", x.1)))
         }
@@ -1210,6 +1211,10 @@ fn share(w: &Words) -> Option<Result<FactAnswer, String>> {
     };
     let reading = format!("share of the mass of {} that is {}", f.text, e.name);
     let Some((_, _, _, c)) = m.parts.iter().find(|p| p.0 == e.symbol) else {
+        // Real gold has traces of other things in it, which its symbol does not tell
+        if m.parts.len() == 1 {
+            return Some(Err(format!("{} is an element, so by its formula there is no {} in it. How much is in a real piece depends on where it comes from, and is in no table here", f.text, e.name)));
+        }
         return Some(Ok(FactAnswer::new("compound", reading, format!("none: {} contains no {}", f.text, e.name), Status::Exact, "Counted from the formula.")));
     };
     if m.parts.len() == 1 {
@@ -1579,7 +1584,7 @@ fn amount(t: &str) -> Option<Result<FactAnswer, String>> {
     let (f, note) = match chem::resolve(&name) {
         Ok(x) => x,
         Err(e) => {
-            let near = suggestions("molar", &name);
+            let near = suggestions("molar", &name, false);
             return if !near.is_empty() {
                 Some(Err(format!("I don't know '{name}'. Did you mean {}?", near.join(" or "))))
             } else if e.contains(" could be ") || of && name.chars().any(|c| c.is_ascii_uppercase()) {

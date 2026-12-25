@@ -21,7 +21,7 @@ pub fn calls(s: &System) -> BTreeMap<&'static str, String> {
     for a in &t.areas {
         let samples = t.kinds.iter().filter(|k| k.area == a.name).flat_map(|k| k.def.samples.iter().map(|s| s.1).filter(|q| [k.name, "Quantity", "Entity"].iter().any(|n| q.starts_with(n))));
         let names: Vec<&str> = t.of_area(a.name).map(|k| t.at(k).name).collect();
-        let examples = a.entries.iter().filter_map(|e| e.examples_of().iter().map(|x| x.0).find(|q| q.contains('[') && parse(q).is_ok_and(|e| e.head_name().is_some_and(|h| h == "SolveFor" || names.contains(&h)))));
+        let examples = a.all().filter_map(|e| e.examples_of().iter().map(|x| x.0).find(|q| q.contains('[') && parse(q).is_ok_and(|e| e.head_name().is_some_and(|h| h == "SolveFor" || names.contains(&h)))));
         for q in samples.chain(examples) {
             if let Ok(e) = parse(q) {
                 // One line for each call: the ends of lines and the tabs inside of a text are written with a backslash

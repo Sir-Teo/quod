@@ -570,6 +570,11 @@ H('energy needed to heat 2 kg of water from 20 C to 80 C', '502 kJ')
 H('heat needed to raise 2 kg of water by 60 C', '502 kJ')
 
 
+part('repaired: words that say how a cipher and a day are named')
+H('caesar cipher hello shift 3', 'khoor')
+H('longest day of the year 2027 in Oslo', '21 June 2027')
+
+
 begin('geometry', 'Coordinates and angles.')
 part('lines, circles and conics')
 V('slope of the line through (1,2) and (3,8)', 3)
@@ -1281,6 +1286,23 @@ T('1/2 of 3 kg', '1.5 kg')
 T('half a mile in m', '804.672 m')
 T('6 x / 2 y', '3*x*y')
 
+part('the number stands before its word, one kind of thing among several, money as it is typed')
+V('positive test 1% prevalence 90% sensitivity 95% specificity', Q(2, 13))
+V('prevalence 1% sensitivity 90% specificity 95%', Q(2, 13))
+V('draw 2 aces from 52 cards', binomial(4, 2) / binomial(52, 2))
+V('chance of a royal flush', 4 / binomial(52, 5))
+T('{2, 3, 5}[[2]]', '3')
+T('45 dollars plus 11 dollars', '$56.00')
+T('3 times $4.50', '$13.50')
+T('$20 minus 7.50', '$12.50')
+no('lottery 50 from 49')
+no('probability of rolling a 6 with 0 dice')
+no('how many grams of vinegar neutralize 5 g baking soda')
+no('i dissolve 58.44 g of table salt in 2 liters of water, how strong is it')
+no('how much salt is in the sea')
+no('how much lead is in gold')
+no('3 m + 5 s')
+no('5 dollars plus 3 euros')
 
 
 for name, lines in files.items():

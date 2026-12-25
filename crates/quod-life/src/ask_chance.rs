@@ -439,6 +439,10 @@ fn dice(q: &mut Q) -> Out {
             }
         }
     }
+    if q.has(&["0 dice", "zero dice", "no dice"]) {
+        q.mark(0, q.len());
+        return Some(Err("Without a die nothing can be rolled".into()));
+    }
     let expected = q.takes(&["expected value", "expected total", "expected sum", "average", "mean", "expected"]);
     if let Some(s) = q.before(&["sided dice", "sided die", "sided", "sides", "sided fair dice", "sided fair die"]) {
         sides = s.to_i64();
@@ -1327,12 +1331,17 @@ fn lottery(q: &mut Q) -> Out {
     }
     let n = q.nums();
     let v: Vec<i64> = n.iter().filter_map(|&i| int(q, i)).collect();
+    let drawn = n.len() == 2 && (n[0]..n[1]).any(|i| matches!(q.raw(i), "from" | "of"));
     q.allow(CHANCE);
     q.allow(&["lottery", "lotto", "jackpot", "winning", "win", "pick", "picking", "numbers", "number", "from", "out", "of", "ticket", "one", "matching", "match", "all", "balls", "/", "a", "draw", "drawn", "choose", "single"]);
     let (Some(a), Some(b), 2) = (v.first(), v.get(1), n.len()) else {
         q.mark(0, q.len());
         return Some(Err("Lottery rules differ and change, so tell me how many numbers are drawn from how many, for example lottery 6 from 49".into()));
     };
+    if a > b && drawn {
+        q.mark(0, q.len());
+        return Some(Err(format!("No more than {b} numbers can be drawn from {b}")));
+    }
     n.iter().for_each(|&i| q.mark(i, 1));
     let (k, m) = (*a, *b);
     if k > m {

@@ -46,7 +46,7 @@ impl Kernel {
     /// The help text of a function of the table, or the text and the definitions that the user gave a name.
     pub(crate) fn told_about(&mut self, s: Sym) -> String {
         if let Some(f) = self.reg.get(s) {
-            let mut t = if f.usage.starts_with(f.name) { f.usage.to_string() } else { format!("{}: {}", f.name, f.usage) };
+            let mut t = if f.usage().starts_with(f.name) { f.usage().to_string() } else { format!("{}: {}", f.name, f.usage()) };
             for (q, a) in f.examples {
                 t += &format!("\n  {q}  gives  {a}");
             }

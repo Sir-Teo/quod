@@ -270,8 +270,8 @@ pub(crate) fn labels(f: &Form) -> Vec<(Vec<String>, Vec<usize>)> {
 pub(crate) fn glances(f: &Form) -> Vec<(usize, Glance<String>)> {
     f.phrases.iter().enumerate().skip(f.named()).map(|(k, p)| {
         let text = asked(&p.1).0;
-        let own = |g: Glance<&str>| Glance { wordings: g.wordings, words: g.words.into_iter().map(|w| (fold(w.0), w.1)).collect(), always: g.always.into_iter().map(fold).collect() };
-        let whole = || wordings(text).filter_map(|t| glance(&t).map(own)).fold(Glance { wordings: 0, words: vec![], always: vec![] }, |mut a, g| { a.wordings += g.wordings; a.words.extend(g.words); a });
+        let own = |g: Glance<&str>| Glance { wordings: g.wordings, words: g.words.into_iter().map(|w| (fold(w.0), w.1)).collect(), always: g.always.into_iter().map(fold).collect(), choices: g.choices.iter().map(|c| c.iter().map(|a| a.iter().map(|w| fold(w)).collect()).collect()).collect() };
+        let whole = || wordings(text).filter_map(|t| glance(&t).map(own)).fold(Glance { wordings: 0, words: vec![], always: vec![], choices: vec![] }, |mut a, g| { a.wordings += g.wordings; a.words.extend(g.words); a });
         (k, glance(text).map(own).unwrap_or_else(whole))
     }).collect()
 }
@@ -283,6 +283,8 @@ pub(crate) struct Glance<T> {
     pub words: Vec<(T, u32)>,
     /// Those that are in all of them.
     pub always: Vec<T>,
+    /// The choices of which each of them has one: "(calories|energy content) in {food}" has one.
+    pub choices: Vec<Vec<Vec<T>>>,
 }
 /// `None` where a bracket touches a word, `speed[s]`: such a phrase has to be written out.
 fn glance(p: &str) -> Option<Glance<&str>> {
@@ -290,6 +292,7 @@ fn glance(p: &str) -> Option<Glance<&str>> {
     let mut parts: Vec<(u32, usize)> = vec![(1, 0)];
     // A word, its optional part, and whether nothing can be said instead of it
     let mut found: Vec<(&str, usize, bool)> = vec![];
+    let mut choices = vec![];
     let (mut at, mut open, mut i, b) = (0, vec![], 0, p.as_bytes());
     let mut pieces = 1u32;
     while i < b.len() {
@@ -326,6 +329,9 @@ fn glance(p: &str) -> Option<Glance<&str>> {
                 }
                 let own = if empty { parts[at].0 *= 2; parts.push((1, at)); parts.len() - 1 } else { at };
                 let one = !inner.contains('|');
+                if own == 0 && !one {
+                    choices.push(inner.split('|').map(|a| a.split_whitespace().collect()).collect());
+                }
                 found.extend(inner.split('|').flat_map(str::split_whitespace).map(|w| (w, own, one)));
             }
             _ => {
@@ -347,7 +353,7 @@ fn glance(p: &str) -> Option<Glance<&str>> {
         there.push(there[*of] / (1 + inside) * inside);
     }
     let words = found.iter().map(|w| (w.0, there[w.1])).collect();
-    Some(Glance { wordings: there[0], words, always: found.iter().filter(|w| w.2 && w.1 == 0).map(|w| w.0).collect() })
+    Some(Glance { wordings: there[0], words, always: found.iter().filter(|w| w.2 && w.1 == 0).map(|w| w.0).collect(), choices })
 }
 fn bits(i: usize, j: usize) -> u64 {
     (i..j.min(64)).fold(0, |m, k| m | 1 << k)
@@ -485,7 +491,7 @@ impl Reader {
         for w in words {
             // Where a rarer word is in every wording, this one is not the rarest of any
             for (n, a) in self.table.index.list(In::Asks, w as usize).iter().map(|n| (n, self.table.index.ask(n))).filter(|a| a.1.least >= rarity(&w)) {
-                if done.insert(n) && (!fit || self.table.index.list(In::Always, n).iter().all(|w| ids.contains(&w))) {
+                if done.insert(n) && (!fit || self.table.index.can(n, |w| ids.contains(&w))) {
                     let (f, form) = (self.table.at(a.form), a.form);
                     let (lang, text) = &f.phrases[a.k];
                     let (text, tail) = asked(text);
@@ -569,7 +575,7 @@ impl Reader {
         if !t.contains(['\n', '\r']) && !t.trim_start().starts_with(['{', '[', '<']) {
             return None;
         }
-        let (n, e) = self.table.areas.iter().flat_map(|a| a.entries).enumerate().find_map(|(n, e)| Some((n, e.pasted?(t)?)))?;
+        let (n, e) = self.table.index.row(In::Pasted).iter().find_map(|n| Some((n, self.table.entry(n).1.pasted?(t)?)))?;
         // The entry that finds a question beside a table may pass it on to another, whose area and cards it then has
         let k = e.head_name().and_then(|h| self.table.named(h).next()).unwrap_or(self.table.index.row(In::First).at(n));
         Some(Reading { form: Some(k), ..Reading::value(self.table.at(k).gives, e, u64::MAX) })
@@ -1111,6 +1117,9 @@ impl Reader {
     /// The sentence of a formula that waits for its reader, if its name stands in the question: such a formula reads nothing.
     pub fn waiting(&self, raw: &str) -> Option<String> {
         let tok = tokens(raw);
+        if !tok.iter().any(|t| self.knows(&t.0)) {
+            return None;
+        }
         let named = |w: &Vec<String>| tok.windows(w.len()).any(|t| t.iter().zip(w).all(|(t, w)| t.0 == *w));
         let off = self.table.waiting().filter(|f| matches!(f.entry.body, Body::Relation(_) | Body::System(..)));
         off.flat_map(|f| f.entry.ask.first().into_iter().flat_map(|a| choices(a)).filter(|w| named(w)).map(move |w| (w.len(), f))).max_by_key(|(n, _)| *n).map(|(_, f)| f.waits())
@@ -1130,7 +1139,7 @@ impl Reader {
     /// The questions that show what the entries answer, without those that wait for a reader or for their code.
     pub fn examples(&self) -> impl Iterator<Item = &'static str> + '_ {
         let off: HashSet<*const quod_area::Entry> = self.table.waiting().map(|f| f.entry as *const _).collect();
-        self.table.areas.iter().flat_map(|a| a.entries).filter(move |e| !matches!(e.body, Body::Planned) && !off.contains(&(*e as *const _))).map(|e| e.shown).filter(|q| !q.is_empty())
+        self.table.areas.iter().flat_map(|a| a.all()).filter(move |e| !matches!(e.body, Body::Planned) && !off.contains(&(*e as *const _))).map(|e| e.shown).filter(|q| !q.is_empty())
     }
 }
 impl<'a> Text<'a> {

@@ -5,7 +5,8 @@ cd "$(dirname "$0")/.."
 T=target/wasm32-unknown-unknown/web
 # The lists of functions have their names in the newer way of writing them
 export RUSTFLAGS="-C link-arg=-zstack-size=16777216 -C symbol-mangling-version=v0"
-cargo build --profile web --target wasm32-unknown-unknown -p quod-wasm
+# The notes of the linker tell quod-split which texts and tables belong to which functions
+cargo rustc --profile web --target wasm32-unknown-unknown -p quod-wasm --lib -- -C link-arg=--emit-relocs
 cargo build --profile web --target wasm32-unknown-unknown -p quod-notebook --lib --features host
 RUSTFLAGS= cargo build --release -p quod-split -p quod-data
 # The tables that their crates call a pack (crates/quod-area/src/pack.rs) lie beside the engine, one file each

@@ -42,3 +42,20 @@ convert 0.75 to a fraction	text	3/4
 1/2 of 3 kg	text	1.5 kg
 half a mile in m	text	804.672 m
 6 x / 2 y	text	3*x*y
+# --- the number stands before its word, one kind of thing among several, money as it is typed
+positive test 1% prevalence 90% sensitivity 95% specificity	value	2/13
+prevalence 1% sensitivity 90% specificity 95%	value	2/13
+draw 2 aces from 52 cards	value	1/221
+chance of a royal flush	value	1/649740
+{2, 3, 5}[[2]]	text	3
+45 dollars plus 11 dollars	text	$56.00
+3 times $4.50	text	$13.50
+$20 minus 7.50	text	$12.50
+lottery 50 from 49	declines	
+probability of rolling a 6 with 0 dice	declines	
+how many grams of vinegar neutralize 5 g baking soda	declines	
+i dissolve 58.44 g of table salt in 2 liters of water, how strong is it	declines	
+how much salt is in the sea	declines	
+how much lead is in gold	declines	
+3 m + 5 s	declines	
+5 dollars plus 3 euros	declines	

@@ -347,15 +347,39 @@ pub struct Area {
     /// The folder, and `area-` + this is the crate.
     pub name: &'static str,
     pub title: &'static str,
+    /// As the author wrote them. Everybody else asks for them with [`Area::entry`], because the page has most of them
+    /// later than the rest.
     pub entries: &'static [Entry],
+    each: Option<Each>,
     /// Phrases and help in other languages: ("de", lines of `Name <tab> usage <tab> phrase ; phrase`).
     pub languages: &'static [(&'static str, &'static str)],
     /// Who has to have read an entry before it answers at all. Empty: everything answers, and says that nobody has read it.
     pub expert: &'static str,
 }
+/// One function for each entry.
+type Each = &'static [fn() -> &'static Entry];
 impl Area {
+    /// The same area with a function for each entry, which gives a copy of it. So the texts of an entry belong to one function,
+    /// and crates/quod-split can put those that everyday questions do not need into the half that the page fetches later. The
+    /// list for the browser is made of these: see crates/quod-all/build.rs.
+    #[doc(hidden)]
+    pub const fn later(a: &Area, each: Each) -> Area {
+        assert!(a.entries.len() == each.len());
+        Area { name: a.name, title: a.title, entries: &[], each: Some(each), languages: a.languages, expert: a.expert }
+    }
+    pub fn count(&self) -> usize {
+        self.each.map_or(self.entries.len(), |e| e.len())
+    }
+    /// The entry in this place.
+    pub fn entry(&self, k: usize) -> &'static Entry {
+        match self.each { Some(e) => e[k](), None => &self.entries[k] }
+    }
+    /// All of them, for lists and checks.
+    pub fn all(&self) -> impl ExactSizeIterator<Item = &'static Entry> + Clone + use<'_> {
+        (0..self.count()).map(|k| self.entry(k))
+    }
     pub const fn new(name: &'static str, title: &'static str, entries: &'static [Entry]) -> Area {
-        Area { name, title, entries, languages: &[], expert: "" }
+        Area { name, title, entries, each: None, languages: &[], expert: "" }
     }
     pub const fn languages(mut self, l: &'static [(&'static str, &'static str)]) -> Area {
         self.languages = l;

@@ -24,7 +24,8 @@ fn line(s: &Step) -> Working {
     };
     Working::new(say, s.from.clone(), s.to.clone(), s.inner.iter().map(line).collect())
 }
-/// The arguments with what the session has defined put in.
+/// The arguments with what the session has defined put in. A definition waits: `fib[n_] := fib[n - 1] + fib[n - 2]` has no end
+/// before `fib[0]` is known.
 pub fn arguments(k: &Kernel, e: &Expr) -> Vec<Expr> {
     // The right side of `fib[n_] := fib[n - 1] + fib[n - 2]` has no value, and to look for one takes as long as is allowed
     if defines(e) {

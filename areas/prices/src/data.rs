@@ -1,5 +1,5 @@
 //! The tables of this area, their names and their sources. `tools/build.py` makes them.
-use quod_area::{Cx, No, R};
+use quod_area::{pack, Cx, No, Pack, R};
 use quod_expr::Source;
 use quod_num::Rat;
 use std::sync::{Arc, OnceLock};
@@ -38,16 +38,15 @@ pub fn series(name: &str, monthly: bool) -> Option<&'static Series> {
     static ALL: OnceLock<Vec<Series>> = OnceLock::new();
     ALL.get_or_init(|| include_str!("series.txt").lines().filter_map(Series::of).collect()).iter().find(|s| s.name == name && s.monthly == monthly)
 }
-/// Units of a currency for one euro, the average of each month or year. A function of its own, and only called inside of a
-/// calculation: the browser fetches this table when somebody asks for it.
-#[inline(never)]
+static RATES: Pack = pack!("rates.deflate");
+/// Units of a currency for one euro, the average of each month or year. Only called inside of a calculation, because the
+/// browser fetches this table when it is needed.
 pub fn rates(cx: &Cx, code: &str, monthly: bool) -> R<&'static Series> {
     static TEXT: OnceLock<Option<Vec<Series>>> = OnceLock::new();
     cx.spend(200_000)?;
     let all = TEXT.get_or_init(|| {
-        let b = include_bytes!("rates.deflate");
-        let size = u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize;
-        let text: &'static str = String::from_utf8(quod_area::flate::inflate(&b[4..], size).ok()?).ok()?.leak();
+        let (size, b) = RATES.bytes().split_first_chunk::<4>()?;
+        let text: &'static str = String::from_utf8(quod_area::flate::inflate(b, u32::from_le_bytes(*size) as usize).ok()?).ok()?.leak();
         Some(text.lines().filter_map(Series::of).collect())
     });
     match all.iter().flatten().find(|s| s.name == code && s.monthly == monthly) {
