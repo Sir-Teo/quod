@@ -566,6 +566,7 @@ function card(c, x) {
       if (!out || out.error) throw Error(out ? out.error : 'it was stopped');
       return out;
     },
+    rules: ALONE ? null : 'docs/rule/', // a page that was saved stands by itself
     width: () => doc.clientWidth,
     wants: () => true,
   });

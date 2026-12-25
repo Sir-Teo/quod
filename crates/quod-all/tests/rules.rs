@@ -54,6 +54,13 @@ fn nothing_is_defined_twice() {
     }
     assert_eq!(bad, Vec::<String>::new());
 }
+/// A step names the rule that made it, and every such name is an entry with a sentence.
+#[test]
+fn every_rule_that_is_named_exists() {
+    let s = quod_all::system();
+    let bad: Vec<String> = quod_all::AREAS.iter().flat_map(|a| quod_all::lock::unknown_rules(&s, a.name)).collect();
+    assert_eq!(bad, Vec::<String>::new());
+}
 /// What was saved once is read for ever.
 #[test]
 fn saved_calls_still_mean_something() {

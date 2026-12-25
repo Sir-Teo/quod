@@ -467,12 +467,12 @@ fn working(s: &System, laws: Option<&quod_host::solve::Laws>, v: &[quod_kernel::
         let named = x.from.args_of("Equal").and_then(|v| Some((v[0].as_sym()?, &v[1]))).and_then(|(n, v)| Some((n, t.form(n.name()).map(|f| f.entry.ask.first().and_then(|a| a.split('|').next()))??, v)));
         if let (Some((n, word, v)), "solve-for") = (&named, x.rule) {
             let math = match x.to.args_of("Equal") { Some([a, b]) => format!("{} = {}", if a.is_sym(n.name()) { word.to_string() } else { a.to_string() }, t.say(b)).into(), _ => Piece::from(&x.to) };
-            out.push(Step { say: format!("Use the formula for {word}, ⟦{}⟧", shown(s, v)), from: None, math: Some(math), checked: false, steps: working(s, laws, &x.inner) });
+            out.push(Step { say: format!("Use the formula for {word}, ⟦{}⟧", shown(s, v)), from: None, math: Some(math), checked: false, rule: "", steps: working(s, laws, &x.inner) });
             continue;
         }
         let letter = x.to.args_of("Equal").and_then(|v| v[0].as_sym()).and_then(|n| laws.map(|l| (l, l.find(n.name())))).and_then(|(l, k)| Some(&l.letters[k?])).filter(|l| l.key != l.name);
         let (say, from) = if x.rule == "solve-for" { (letter.map_or("Use".into(), |l| format!("For the {}, use", l.key)) + &format!(" ⟦{}⟧", shown(s, &x.from)), None) } else if let Some(r) = t.rule(x.rule) { (capital(r.usage), Some(Piece::from(&x.from))) } else { continue };
-        out.push(Step { say, from, math: Some(match x.to.args_of("Equal").filter(|_| x.rule == "solve-for") { Some([a, b]) if b.any(&mut |t| t.head_name() == Some("Quantity")) => format!("{a} = {}", t.say(b)).into(), _ => Piece::from(&x.to) }), checked: false, steps: working(s, laws, &x.inner) });
+        out.push(Step { say, from, math: Some(match x.to.args_of("Equal").filter(|_| x.rule == "solve-for") { Some([a, b]) if b.any(&mut |t| t.head_name() == Some("Quantity")) => format!("{a} = {}", t.say(b)).into(), _ => Piece::from(&x.to) }), checked: false, rule: t.rule(x.rule).map_or("", |r| r.sig), steps: working(s, laws, &x.inner) });
     }
     out
 }

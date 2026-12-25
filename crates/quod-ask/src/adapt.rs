@@ -66,6 +66,7 @@ pub fn steps(v: &[diff::Step]) -> Vec<Step> {
                 from: (leads && t.lhs != t.rhs).then(|| Piece::from(&t.lhs)),
                 math: Some(if leads || t.lhs == t.rhs { Piece::from(to) } else { Piece::from(equals(&t.lhs, &t.rhs)) }),
                 checked: false,
+                rule: "",
                 steps: steps(&t.kids),
             }
         })
@@ -540,7 +541,7 @@ pub fn life(text: &str, cx: &Context) -> Reply {
     if let Some(t) = on {
         f = f.as_usual(format!("Today is taken to be {t}"));
     }
-    f = f.steps(a.steps.into_iter().map(|s| Step { say: s.what, from: None, math: (!s.math.is_empty()).then(|| s.math.into()), checked: false, steps: vec![] }).collect());
+    f = f.steps(a.steps.into_iter().map(|s| Step { say: s.what, from: None, math: (!s.math.is_empty()).then(|| s.math.into()), checked: false, rule: "", steps: vec![] }).collect());
     if let Some(t) = a.table {
         f = f.card("table", "Table", Body::Table { head: t.head, rows: t.rows });
     }

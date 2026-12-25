@@ -56,6 +56,10 @@ pub fn check(s: &System, only: &str) -> Report {
     for a in t.areas.iter().filter(|a| only.is_empty() || a.name == only) {
         t.of_area(a.name).for_each(|k| g.form(t, t.at(k)));
         a.entries.iter().for_each(|e| g.examples(t, a, e));
+        let used = crate::rules::at_work(s, a.name);
+        for e in a.entries.iter().filter(|e| matches!(e.body, quod_area::Body::Rule(..))) {
+            g.check(used.iter().any(|u| u.1.contains(&e.sig)), || format!("{}: the working of no example names the rule {}: give it one, .examples(&[(\"a call\", \"its value\")]), or take it out", a.name, e.sig));
+        }
         // All at once: there may be fifty of them
         if !g.few.is_empty() {
             g.report.gaps.push(format!("{}: the kernel answers few ordinary calls, so narrower kinds would try more of {}", a.name, std::mem::take(&mut g.few).join(", ")));

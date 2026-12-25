@@ -208,9 +208,14 @@ fn rows(h: &mut Html, v: &[Row]) {
 }
 fn step(h: &mut Html, s: &Step, deep: bool) {
     h.put(if deep { "<li class=\"in\"><div><p class=\"say\">" } else { "<li><div><p class=\"say\">" });
+    // An example stands one folder below the first page of the documentation, as the rules do
+    if !s.rule.is_empty() {
+        h.put("<a class=\"rule\"").attr("href", &format!("../rule/{}.html", s.rule)).put(">");
+    }
     for (k, t) in s.say.split(['⟦', '⟧']).enumerate().filter(|t| !t.1.is_empty()) {
         match quod_expr::parse(t) { Ok(e) if k % 2 == 1 => inline(h, &Piece::from(e)), _ => _ = h.prose(t) }
     }
+    h.put(if s.rule.is_empty() { "" } else { "</a>" });
     if s.checked {
         mark(h, "proved");
     }

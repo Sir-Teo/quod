@@ -96,6 +96,7 @@ const kit = () => cards ??= QuodCards({
     if (!r.scene && !r.svg) throw Error(r.error || 'it was stopped');
     return r;
   },
+  rules: `${DOCS}rule/`,
   width: () => width,
   wants: () => false,
 });
@@ -223,7 +224,7 @@ opened();
 
 // ---------- the search ----------
 const COMMON = new Set('a an the of is in to and or for with from by on at as it what how do does i if my are be that this which whats me you can function functions documentation help'.split(' '));
-const KINDS = { f: 'function', p: 'not yet', g: 'guide', t: 'tutorial', x: 'examples', q: 'example' };
+const KINDS = { f: 'function', p: 'not yet', g: 'guide', t: 'tutorial', x: 'examples', r: 'rule', q: 'example' };
 const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/colour/g, 'color').replace(/metre/g, 'meter').replace(/maths\b/g, 'math');
 const stem = w => w.length > 4 && w.endsWith('ies') ? `${w.slice(0, -3)}y` : w.length > 4 && /(ss|sh|ch|x)es$/.test(w) ? w.slice(0, -2) : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w;
 const split = t => plain(t).split(/[^\p{L}\p{N}$]+/u).filter(Boolean).map(stem);
