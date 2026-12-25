@@ -110,7 +110,7 @@ ol.working strong { font-weight: 600; }
 .qb-fence > div > .qb-grid > tbody > tr > :first-child { padding-left: 0; } .qb-fence > div > .qb-grid > tbody > tr > :last-child { padding-right: 0; }
 .qb-hint { position: relative; width: max-content; border-bottom: 1px dotted var(--axis); cursor: help; }
 .qb-hint:is(:hover, :focus)::after { content: attr(data-hint); position: absolute; z-index: 5; left: 0; top: calc(100% + .3em); width: max-content; max-width: 16em; padding: .3em .6em; border: 1px solid var(--axis); background: var(--page); color: var(--ink); font-size: .8em; }
-.qb svg:not(.qb-fence > svg) { display: block; width: 416px; max-width: 80vw; height: auto; }
+.qb svg:not(.qb-fence > svg, .knob svg) { display: block; width: 416px; max-width: 80vw; height: auto; }
 .qb img { display: block; max-width: 80vw; height: auto; }
 /* Two, three or four pictures side by side share the width; on a phone they stand below each other */
 .layout:has(img) { container-type: inline-size; }

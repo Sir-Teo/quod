@@ -103,7 +103,7 @@ ControlReplay[Manipulate[a^2, {a, 0, 5}], {a -> 3, a -> 1/2}]
 
 ## What stays
 
-In a notebook the positions of a `Manipulate` and of slider cells are saved with it. A `DynamicModule` begins with its first values again. Nothing moves by itself when a file is opened.
+In a notebook the positions of a `Manipulate` and of slider cells are saved with it. A `DynamicModule` begins with its first values again. Nothing runs or moves by itself when you open a file: results that were saved are shown, and *Run all* works out the others.
 
 ## Not there yet
 

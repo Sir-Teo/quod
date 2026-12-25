@@ -214,8 +214,8 @@ figure svg text { fill: var(--dim); font: 12px var(--ui); font-variant-numeric: 
 
 /* movable inputs */
 .knobs { display: grid; gap: 2px; padding: 3px 0; }
-/* A page without code: what is written stays in the file, and comes back where somebody is at work */
-.bare .cell.code:not(.active) .ed, .bare .cell.code:not(.active) .tag { display: none; }
+/* A page without code: what is written stays in the file. A cell without a result is still being written */
+.bare .cell.code:is(:not(.active), :has(.out > *)) :is(.ed, .tag) { display: none; }
 .knob .edit { font-size: 13px; color: var(--dim); opacity: 0; }
 .cell:hover .knob .edit, .knob .edit:focus-visible, .cell.active .knob .edit { opacity: 1; }
 .knob .edit:hover { text-decoration: underline; }

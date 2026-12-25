@@ -54,7 +54,7 @@ fn dynamic(e: &Expr) -> B {
 }
 fn button(e: &Expr) -> B {
     match e.args() {
-        [l, k] if k.args_of("Press").is_some() => Ok(Boxes::Press(k.args()[0].as_i64().and_then(|k| usize::try_from(k).ok()), Box::new(of(l)))),
+        [l, k] if live::pressed(k).is_some() => Ok(Boxes::Press(live::pressed(k), Box::new(of(l)))),
         [_, _, ..] => Err("A button changes a letter that has a first value: DynamicModule[{n = 0}, Column[{Button[\"more\", n = n + 1], Dynamic[n]}]]".into()),
         _ => Err(how(e, "Button[\"more\", n = n + 1]")),
     }
@@ -216,12 +216,12 @@ pub const AREA: Area = Area::new("controls", "Sliders and buttons", &[
         .examples(&[("ControlReplay[Manipulate[Expand[(x + a)^2], {a, 0, 5, 1}], {a -> 3}]", "{x^2, x^2 + 6 x + 9}")]),
     laid!("Animate", "the same as Manipulate, for one letter that runs by itself after its play button is pressed", whole, "Animate[Plot[Sin[x + t], {x, 0, 10}], {t, 0, 6}]"),
     laid!("DynamicModule", "letters with their first values, and the inputs, buttons and results that go with them", whole, "DynamicModule[{a = 3}, Column[{Slider[Dynamic[a], {0, 10}], Dynamic[a^2]}]]", "DynamicModule[{n = 0}, Column[{Button[\"more\", n = n + 1], Dynamic[n]}]]")
-        .examples(&[("ControlReplay[DynamicModule[{n = 0}, Row[{Button[\"more\", n = n + 1], Dynamic[n]}]], {\"more\"}]", "{Row[{Button[\"more\", Press[0]], 0}], Row[{Button[\"more\", Press[0]], 1}]}")]),
+        .examples(&[("ControlReplay[DynamicModule[{n = 0}, Row[{Button[\"more\", n = n + 1], Dynamic[n]}]], {\"more\"}]", "{Row[{Button[\"more\", {0}], 0}], Row[{Button[\"more\", {0}], 1}]}")]),
     laid!("Dynamic", "a result that is worked out again when a letter in it moves; inside of an input it names the letter that the input moves", dynamic, "Dynamic[a^2]"),
     Entry::run("ControlReplay[view: Held, events: Held] -> List", "what is shown at the beginning and after each thing somebody does: a -> 3 moves an input, and the name of a button in quotes presses it", Exact, replay).cite(TOLD)
         .examples(&[
             ("ControlReplay[Manipulate[a^2, {a, 0, 5}], {a -> 3, a -> 1/2}]", "{0, 9, 1/4}"),
-            ("ControlReplay[DynamicModule[{n = 0}, Dynamic[n] + Hold[Button[\"more\", n = n + 1]]], {}]", "{Hold[Button[\"more\", Press[0]]]}"),
+            ("ControlReplay[DynamicModule[{n = 0}, Dynamic[n] + Hold[Button[\"more\", n = n + 1]]], {}]", "{Hold[Button[\"more\", {0}]]}"),
             ("ControlReplay[Manipulate[If[b, a, -a], {a, 1, 5, 1}, {b, {True, False}}], {b -> False, a -> 4}]", "{1, -1, -4}"),
             ("ControlReplay[Manipulate[StringLength[t], {{t, \"ab\"}}], {t -> \"abcd\"}]", "{2, 4}"),
             ("ControlReplay[Manipulate[a, {a, 0, 5}], {a -> 9}]", "refused outside"),
@@ -239,7 +239,7 @@ pub const AREA: Area = Area::new("controls", "Sliders and buttons", &[
     laid!("RadioButtonBar", "a row of choices, of which one is taken", input, "RadioButtonBar[Dynamic[a], {1, 2, 3}]"),
     laid!("SetterBar", "a row of buttons, of which one is pressed", input, "SetterBar[Dynamic[a], {\"red\", \"blue\"}]"),
     laid!("InputField", "a field to type into: a Number, a String, or any Expression", input, "InputField[Dynamic[a]]", "InputField[Dynamic[a], Number]", "InputField[Dynamic[a], String]"),
-    laid!("Button", "a button that gives letters new values: n = n + 1, n++, n += 2, or several with ; between them", button, "Button[\"more\", Press[0]]"),
+    laid!("Button", "a button that gives letters new values: n = n + 1, n++, n += 2, or several with ; between them", button, "Button[\"more\", {0}]"),
     // ---------- what shows something ----------
     shown!("ProgressIndicator", "a bar that shows how much is done, from 0 to 1 or in a range", bar, "ProgressIndicator[0.3]", "ProgressIndicator[30, {0, 100}]"),
     shown!("TabView", "several things under titles, of which one is open", tabs, "TabView[{\"first\" -> 1, \"second\" -> 2}]", "TabView[{1, 2}]"),

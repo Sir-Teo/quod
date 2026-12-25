@@ -1559,19 +1559,22 @@ async function savePage(again) {
 function saveAs(format, again) { seal(); const r = core({ do: 'export', format }); save(r.name, r.mime, r.text, again); }
 const saveMain = () => ALONE ? savePage(true) : saveAs('quod', true);
 // `back`: the notebook that was here can be brought back.
-function openText(name, text, back = true) {
+// `theirs`: a file that somebody may have been sent. Nothing in it runs before the reader says so.
+function openText(name, text, back = true, theirs = false) {
   const old = back && S.order.length ? core({ do: 'export', format: 'quod' }).text : null;
   const s = core({ do: 'open', name, text });
   if (s.error) { banner(`${name} could not be opened. ${s.error}`); return false; }
   if (pumping) engine.stop('');
-  fresh(s);
+  fresh(s, theirs);
   handle = null;
   const from = { MathematicaNotebook: 'Mathematica notebook', MathematicaPackage: 'Wolfram Language file', Jupyter: 'Jupyter notebook', Markdown: 'Markdown file' }[s.source];
   const undo = old && old !== text && act('Bring back the one before', () => { if (openText('The notebook before', old)) store(); });
-  banner(from ? `Read from a ${from}.` : s.notes.length ? 'Opened with remarks.' : undo ? `${name === 'new.quod' ? 'New notebook' : S.title || name} is open.` : '', s.notes, s.notes.length ? 0 : 30000, undo);
+  const go = theirs && unfinished() && act('Run all', () => runAll(false));
+  banner(go ? `${S.title || name} is open. Some cells have no result yet, and nothing runs by itself.` : from ? `Read from a ${from}.` : s.notes.length ? 'Opened with remarks.' : undo ? `${name === 'new.quod' ? 'New notebook' : S.title || name} is open.` : '', s.notes, go || s.notes.length ? 0 : 30000, go, undo);
   return true;
 }
-function fresh(s) {
+const unfinished = () => S.order.some(id => ['new', 'stale'].includes(cells.get(id).data.status));
+function fresh(s, theirs = false) {
   for (const c of cells.values()) if (c.node) c.node.remove();
   cells.clear();
   group.key = here = null;
@@ -1580,19 +1583,19 @@ function fresh(s) {
   draw(s);
   scrollTo(0, 0);
   // Cells without results compute themselves; saved results stay as they were saved
-  if (S.mode === 'reactive' && S.order.some(id => ['new', 'stale'].includes(cells.get(id).data.status))) runAll(false);
+  if (!theirs && S.mode === 'reactive' && unfinished()) runAll(false);
   aged();
 }
 const picker = el('input', { type: 'file', accept: '.quod,.nb,.wl,.wls,.m,.ipynb,.md,.markdown,.html,.htm,.txt', hidden: true });
 document.body.append(picker);
-picker.addEventListener('change', async () => { const f = picker.files[0]; picker.value = ''; if (f && openText(f.name, await f.text())) store(); });
+picker.addEventListener('change', async () => { const f = picker.files[0]; picker.value = ''; if (f && openText(f.name, await f.text(), true, true)) store(); });
 addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
 addEventListener('drop', async e => {
   const f = e.dataTransfer.files[0];
   if (!f) return;
   e.preventDefault();
   if (!picker.accept.split(',').some(x => f.name.toLowerCase().endsWith(x))) return lend([...e.dataTransfer.files]);
-  if (openText(f.name, await f.text())) store();
+  if (openText(f.name, await f.text(), true, true)) store();
 });
 // A file of data that somebody chooses can be read by the calculations of this notebook, that one and no other. It stays in
 // the memory of this page: the notebook keeps what was worked out of it, and not the file.

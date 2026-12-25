@@ -57,6 +57,10 @@ fn text(e: &Expr) -> String {
         None => e.to_string(),
     }
 }
+/// What a settled button holds: its number, in braces.
+pub fn pressed(k: &Expr) -> Option<usize> {
+    match k.args_of("List")? { [k] => usize::try_from(k.as_i64()?).ok(), _ => None }
+}
 /// A value as somebody would type it into an input.
 pub fn typed(e: &Expr) -> String {
     text(e)
@@ -266,9 +270,9 @@ fn make(body: Expr, start: Vec<(String, Option<Expr>)>, own: bool, mut idle: Vec
     let known = |n: &str| start.iter().any(|s| s.0 == n) || controls.iter().any(|c| c.name == n);
     let (mut presses, mut wrong) = (vec![], None);
     let body = body.rebuild_with(&|_| None, &mut |t| match t.args_of("Button") {
-        Some([_, k]) if k.args_of("Press").is_some() => t,
+        Some([_, k]) if pressed(k).is_some() => t,
         Some([label, act, ..]) if wrong.is_none() => match action(act, &known) {
-            Ok(v) => { presses.push(v); Expr::call("Button", vec![label.clone(), Expr::call("Press", vec![Expr::from(presses.len() as i64 - 1)])]) }
+            Ok(v) => { presses.push(v); Expr::call("Button", vec![label.clone(), Expr::list(vec![Expr::from(presses.len() as i64 - 1)])]) }
             Err(m) => { wrong = Some(m); t }
         },
         _ => t,
@@ -328,7 +332,7 @@ impl Live {
     pub fn buttons(&self) -> Vec<String> {
         let mut v = vec![];
         self.body.any(&mut |t| {
-            if let Some([l, k]) = t.args_of("Button") { if k.args_of("Press").is_some() { v.push(words(l)) } }
+            if let Some([l, k]) = t.args_of("Button") { if pressed(k).is_some() { v.push(words(l)) } }
             false
         });
         v
@@ -398,7 +402,7 @@ mod tests {
     fn a_module_moves() {
         let mut l = of("DynamicModule[{a = 3, n = 0}, Column[{Slider[Dynamic[a], {0, 10}], InputField[Dynamic[a]], Button[\"more\", n++; a = a + n], Dynamic[a^2]}]]").unwrap();
         assert_eq!(l.controls.iter().map(|c| c.look).collect::<Vec<_>>(), [Look::Slider, Look::Field, Look::Hidden]);
-        assert_eq!(l.now().unwrap().to_string(), "Column[{Slider[Dynamic[\"a\"], \"3 (0 to 10)\"], InputField[Dynamic[\"a\"], \"3\"], Button[\"more\", Press[0]], 3^2}]");
+        assert_eq!(l.now().unwrap().to_string(), "Column[{Slider[Dynamic[\"a\"], \"3 (0 to 10)\"], InputField[Dynamic[\"a\"], \"3\"], Button[\"more\", {0}], 3^2}]");
         // Settled once, it has nothing left to move
         assert!(live(&l.now().unwrap()).is_none());
         l.put("a", "4.5").unwrap();
