@@ -1,6 +1,6 @@
 //! The one place where areas and the kernel meet: every signature of a name stands behind one function of the kernel.
 use crate::index::{Call, Part};
-use crate::table::{put, Bad, Chosen, Does, Form, KindRow, Table};
+use crate::table::{put, Bad, Chosen, Does, Form, KindRow, Param, Table};
 use crate::{claims, solve, World};
 use quod_area::{self as area, fold, unit, Host, No};
 use quod_expr::{Expr, Got, Source, Wish};
@@ -29,6 +29,23 @@ fn basis(b: area::Basis) -> Basis {
 /// What an entry may claim: what no person but its author has read is at most tried at some places.
 pub(crate) fn granted(f: &Form, b: area::Basis) -> Basis {
     basis(if f.reviewed { b } else { b.min(area::Basis::Sampled) })
+}
+/// Names went into the table and nothing was worked out: no formula stands behind it that somebody would have to read. The entry
+/// says so itself, or its kinds tell: an amount is a quantity, a broken number, a bare number that has no default, or a text that
+/// begins with one (`200 g of banana`).
+fn looked_up(t: &Table, f: &Form, args: &[Expr]) -> bool {
+    let amount = |p: &Param, a: &Expr| {
+        let bare = matches!(t.kinds[p.kind].name, "Integer" | "Number" | "Real") && p.default.is_none();
+        p.default.as_ref() != Some(a) && a.any(&mut |e| e.head_name() == Some("Quantity") || e.as_real().is_some() || e.as_rat().is_some() && (bare || e.as_i64().is_none()) || e.as_str().is_some_and(weighed))
+    };
+    f.entry.looks != Some(false) && (f.entry.looks == Some(true) || f.params.iter().zip(args).all(|(p, a)| !amount(p, a)))
+}
+fn weighed(s: &str) -> bool {
+    s.split_once(' ').is_some_and(|(n, _)| n.parse::<f64>().is_ok())
+}
+/// A definition that only hands its words on to another function is as good as what that one says.
+fn passes_on(e: &Expr) -> bool {
+    !e.any(&mut |t| matches!(t.head_name(), Some("Plus" | "Times" | "Power" | "Sqrt" | "Divide" | "Subtract")))
 }
 /// How the case is taken belongs to the result, not to the page: every door has to say it.
 pub(crate) fn inside_note(cx: &mut Cx, f: &Form) {
@@ -269,7 +286,7 @@ impl Choice {
             Does::System(_) => out(Out::Same),
             Does::Means(e) => {
                 inside_note(cx, f);
-                cx.rests_on(granted(f, area::Basis::Exact));
+                cx.rests_on(if passes_on(e.get()) { Basis::Taught } else { granted(f, area::Basis::Exact) });
                 out(Out::Eval(put(e.get(), &names(), args)))
             }
             Does::Relation(l) => {
@@ -277,6 +294,7 @@ impl Choice {
                 out(Out::Done(v[0].1.clone()))
             }
             Does::Code(by, run) => {
+                let asked = args.to_vec();
                 let args = made(t, f, args);
                 let r = inside(cx, t, &*self.world, f, |c| run(c, &args))?;
                 let o = match r {
@@ -285,7 +303,7 @@ impl Choice {
                     _ => return out(Out::Same),
                 };
                 inside_note(cx, f);
-                cx.rests_on(granted(f, *by));
+                cx.rests_on(if matches!(by, area::Basis::Sourced) && looked_up(t, f, &asked) { Basis::Sourced } else { granted(f, *by) });
                 // Looked up in a table that the entry names, and it said nothing more exact itself
                 if matches!(by, area::Basis::Sourced) && !f.entry.cite.is_empty() && !cx.sourced() {
                     cx.source(Arc::new(Source::new(f.entry.cite, f.entry.usage)));

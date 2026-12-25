@@ -149,7 +149,7 @@ pub const AREA: Area = Area::new("places", "States, airports and famous building
     Entry::run("AirportsIn[place: AirportPlace] -> List", "the airports of a country or a town that have flights by timetable", Sourced, airports::inside).cite(PLANES)
         .ask(&["[(list of|all|the|main|major|international|largest)] airports (in|of|near) {place}", "{place} airports", "(what|which) airports (are in|are there in|does) {place} [have]", "(what|which) airport (is in|is there in|serves) {place}"])
         .examples(&[("airports in tokyo", "{\"HND\" -> \"Tokyo Haneda International Airport\", \"NRT\" -> \"Narita International Airport, Tokyo\"}"), ("Head[AirportsIn[\"portugal\"]]", "List"), ("AirportsIn[\"Xyzzy\"]", "refused no airport in Xyzzy")]),
-    Entry::run("AirportDistance[from: AirportEnd, to: AirportEnd] -> Length", "how far it is from one airport to another", Sourced, airports::distance).cite(PLANES)
+    Entry::run("AirportDistance[from: AirportEnd, to: AirportEnd] -> Length", "how far it is from one airport to another", Sourced, airports::distance).worked_out().cite(PLANES)
         .ask(&["(distance|flight distance|air distance|air miles) (from|between) {from} (to|and) {to}", "how far is [it from] {from} (to|from) {to}", "{from} to {to} (distance|miles|km)", "(distance|flight distance|flight time) {from} (to|and) {to}", "how long is the flight from {from} to {to}", "flight time from {from} to {to}"])
         .examples(&[("distance from JFK to LHR", "Quantity[5555, \"km\"]"), ("AirportDistance[\"LHR airport\", \"heathrow airport\"]", "refused the same airport")]),
     // ---------- buildings, ships, aircraft ----------
