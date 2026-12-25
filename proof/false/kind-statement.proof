@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: KIND. `for all` needs a statement
+letter x
+a as (all x (+ x 1))
+show a
+end

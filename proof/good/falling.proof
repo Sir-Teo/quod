@@ -1,0 +1,60 @@
+quod proof 1
+# Whatever its mass, a body falls with the acceleration g. Written by hand.
+letter kg
+letter metre
+letter sec
+letter F
+letter m
+letter a
+letter g
+letter u
+letter f (-> bool bool)
+let mass (~ (= m 0))
+let law (= F (* m a))
+let weight (= F (* m g))
+
+u1  as (Pos kg)     "unit: the kilogram"
+u2  as (Pos metre)  "unit: the metre"
+u3  as (Pos sec)    "unit: the second"
+p   as mass         "the body has a mass"
+l1  as law          "law: Newton's second law"
+l2  as weight       "law: weight near the ground, and no other force"
+
+v1  ax inverse
+v2  sp v1 m
+v3  mp v2 p                                       # m * inv m = 1
+w1  rw (fun u (= u (* m g))) l1 l2                # m a = m g
+w2  ri a (+ (* (inv m) (* m a)) (* a (- 1 (* m (inv m)))))
+w3  rw (fun u (= a (+ (* (inv m) u) (* a (- 1 (* m (inv m))))))) w1 w2
+w4  rw (fun u (= a (+ (* (inv m) (* m g)) (* a (- 1 u))))) v3 w3
+w5  ri (+ (* (inv m) (* m g)) (* a (- 1 1))) (* g (* m (inv m)))
+w6  rw (fun u (= a u)) w5 w4
+w7  rw (fun u (= a (* g u))) v3 w6
+w8  ri (* g 1) g
+w9  rw (fun u (= a u)) w8 w7                      # a = g
+
+# the units are named although the proof does not need them: the example does
+x1  im (Pos sec) w9
+x2  im (Pos metre) x1
+x3  im (Pos kg) x2
+c   mp x3 u1 u2 u3
+
+# an example: 20 N pull 2 kg, and g is 10 metres per second per second
+let accel (* 10 metre (^ (inv sec) 2))
+n1  df ~
+n2  rf ~
+n3  rw (fun f (= f ~)) n1 n2
+z1  as (= (* 2 kg) 0)
+z2  ri kg (* 1/2 (* 2 kg))
+z3  rw (fun u (= kg (* 1/2 u))) z1 z2
+z4  ri (* 1/2 0) 0
+z5  rw (fun u (= kg u)) z4 z3
+z6  rw (fun u (Pos u)) z5 u1                      # 0 is above 0
+z7  ax pos_zero
+z8  rw (fun f (f (Pos 0))) n1 z7
+z9  mp z8 z6
+z10 im (= (* 2 kg) 0) z9
+y1  rw (fun f (f (= (* 2 kg) 0))) n3 z10
+y2  ri (* 20 kg metre (^ (inv sec) 2)) (* (* 2 kg) accel)
+show c holds y1 y2 y2 where F (* 20 kg metre (^ (inv sec) 2)) m (* 2 kg) a accel g accel
+end

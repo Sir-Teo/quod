@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: KIND. A number and a truth value are added
+a rf (+ 1 False)
+show a
+end

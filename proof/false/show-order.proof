@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 5: LINE. `where` stands without `holds`
+letter x
+h as (= x 1)
+show h where x 1
+end

@@ -1,0 +1,31 @@
+quod proof 1
+# REFUSED in line 29: LIMIT. The result is 0, and the way there takes 1024 times 130000 steps
+letter x
+letter a (-> num num)
+letter f (-> (-> num num) (-> num num))
+letter g (-> (-> (-> num num) (-> num num)) (-> (-> num num) (-> num num)))
+let two (fun f (fun a (f (f a))))
+let more (fun g (fun f (g (g f))))
+let n1 (more two)
+let n2 (more n1)
+let n3 (more n2)
+let n4 (fun f (n3 (n1 f)))
+let b0 (+ 1 1)
+let b1 (+ b0 b0)
+let b2 (+ b1 b1)
+let b3 (+ b2 b2)
+let b4 (+ b3 b3)
+let b5 (+ b4 b4)
+let b6 (+ b5 b5)
+let b7 (+ b6 b6)
+let b8 (+ b7 b7)
+let b9 (+ b8 b8)
+let b10 (+ b9 b9)
+let b11 (+ b10 b10)
+let b12 (+ b11 b11)
+let b13 (+ b12 b12)
+let b14 (+ b13 b13)
+let b15 (+ b14 b14)
+r rf (n4 (fun a (fun x b15)) (fun x x) 0)
+show r
+end

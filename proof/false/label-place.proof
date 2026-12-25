@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: LABEL. Only a supposition has a label. Elsewhere it would be left out in silence
+a rf 1 "a great theorem"
+show a
+end

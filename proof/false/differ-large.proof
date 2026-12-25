@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: DIFFER. Exponents above 1000 are not multiplied out
+letter x
+a ri (^ x 1001) (* x (^ x 1000))
+show a
+end

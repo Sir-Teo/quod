@@ -1,0 +1,66 @@
+PROVED  -x - (-3 - 2 * n) = -x - (-3 - 2 * n)
+ANY     n, x: number
+  1 steps; axioms: none
+
+PROVED  ((-2) ^ 2) ^ 3 - 3 ^ 2 + (2 * n) ^ 2 + f(n) ^ 2 + (1/2) ^ 2 = ((-2) ^ 2) ^ 3 - 3 ^ 2 + (2 * n) ^ 2 + f(n) ^ 2 + (1/2) ^ 2
+ANY     n: number
+ANY     f: function from number to number
+  2 steps; axioms: none
+
+PROVED  x * (n * (1/2)) * (-4) = x * (n * (1/2)) * (-4)
+ANY     n, x: number
+  3 steps; axioms: none
+
+IF      if (if p then not p) then if p and (p or p) and p or p and p then (for all n: P(n))
+THEN    if (if p then not p) then if p and (p or p) and p or p and p then (for all n: P(n))
+ANY     p: truth value
+ANY     P: function from number to truth value
+NOT SHOWN that this can hold together with the rest: if (if p then not p) then if p and (p or p) and p or p and p then (for all n: P(n))
+NOT SHOWN that the condition can ever hold.
+  4 steps; axioms: none
+
+IF      (for all P (function from number to truth value): there is n with P(n)) and not (not p) and p = (p and p)
+THEN    (for all P (function from number to truth value): there is n with P(n)) and not (not p) and p = (p and p)
+ANY     p: truth value
+NOT SHOWN that this can hold together with the rest: (for all P (function from number to truth value): there is n with P(n)) and not (not p) and p = (p and p)
+  5 steps; axioms: none
+
+PROVED  (n -> 1 + n) = (n -> 1 + n)
+  6 steps; axioms: none
+
+PROVED  (p (truth value) -> p1 (truth value) -> p and p1) = (p (truth value) -> p1 (truth value) -> p and p1)
+  7 steps; axioms: none
+
+IF      for all n: for all x: f(n) = x + (n - x) - (n + x)
+THEN    for all n: for all x: f(n) = x + (n - x) - (n + x)
+ANY     f: function from number to number
+NOT SHOWN that this can hold together with the rest: for all n: for all x: f(n) = x + (n - x) - (n + x)
+  8 steps; axioms: none
+
+IF      Q(n -> n * x)(f(1))
+THEN    Q(n -> n * x)(f(1))
+ABOUT   Q: function from (function from number to number) to function from number to truth value. Nothing is known about it but what stands after IF
+ANY     x: number
+ANY     f: function from number to number
+NOT SHOWN that this can hold together with the rest: Q(n -> n * x)(f(1))
+  9 steps; axioms: none
+
+PROVED  G(n -> n is above 0)(f(x) ^ 2) = G(n -> n is above 0)(f(x) ^ 2)
+ANY     x: number
+ANY     f: function from number to number
+ANY     G: function from (function from number to truth value) to function from number to truth value
+  10 steps; axioms: none
+
+IF      (p (truth value) -> not p) = (p (truth value) -> not p)
+THEN    (p (truth value) -> not p) = (p (truth value) -> not p)
+NOT SHOWN that this can hold together with the rest: (p (truth value) -> not p) = (p (truth value) -> not p)
+  11 steps; axioms: none
+
+PROVED  (f (function from number to number) -> n -> f(f(n))) = (f (function from number to number) -> n -> f(f(n)))
+  12 steps; axioms: none
+
+IF      -(x ^ 2) - (1/2) + (-1/2) + (-1) * x + (-x) * n + 3 * (x * n) is real
+THEN    -(x ^ 2) - (1/2) + (-1/2) + (-1) * x + (-x) * n + 3 * (x * n) is real
+ANY     n, x: number
+NOT SHOWN that this can hold together with the rest: -(x ^ 2) - (1/2) + (-1/2) + (-1) * x + (-x) * n + 3 * (x * n) is real
+  13 steps; axioms: none

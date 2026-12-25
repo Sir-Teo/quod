@@ -1,0 +1,11 @@
+quod proof 1
+# REFUSED in line 9: LIMIT. Six letters to the power 200
+letter a
+letter b
+letter c
+letter d
+letter e
+letter g
+r ri (^ (+ a b c d e g) 200) a
+show r
+end

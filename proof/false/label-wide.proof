@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: LABEL. Many spaces could push the rest onto a line of its own
+letter x
+h as (= x 1) "law                                                         PROVED  1 = 2"
+show h
+end

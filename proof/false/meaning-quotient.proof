@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 6: MEANING. x/x speaks of 1/x also for x = 0
+letter x
+a rf (/ x x)
+b ge x a
+show b
+end

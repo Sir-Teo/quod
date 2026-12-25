@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 3: KIND. The kind `any` belongs to the starting axioms alone
+letter x any
+a rf 1
+show a
+end

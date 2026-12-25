@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: NUMBER. There are no decimals: 0.5 is 1/2
+a rf 0.5
+show a
+end

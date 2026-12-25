@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 6: END. Not even an empty line may stand after `end`
+a rf 1
+show a
+end
+

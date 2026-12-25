@@ -1,0 +1,74 @@
+quod proof 1
+# If x^2 = 5 x, then x = 0 or x = 5. Written by hand.
+letter x
+letter u
+letter r bool
+letter p bool
+letter q bool
+letter b (-> bool (-> bool bool))
+let given (= (^ x 2) (* 5 x))
+let left (= x 0)
+let right (= x 5)
+let goal (| left right)
+
+h   as given
+o1  df |                                          # what `or` means, read both ways
+o2  rf |
+o3  rw (fun b (= b |)) o1 o2
+
+# x is 0 or not
+c1  ax either
+c2  sp c1 left
+c3  rw (fun b (b left (~ left))) o1 c2
+c4  sp c3 goal
+
+# if x = 0 then the goal
+a1  as left
+a2  as (=> left r)
+a3  mp a2 a1
+a4  im (=> right r) a3
+a5  im (=> left r) a4
+a6  ge r a5
+a7  rw (fun b (b left right)) o3 a6
+a8  im left a7
+
+# if x is not 0 then x = 5
+b1  as (~ left)
+b2  ax inverse
+b3  sp b2 x
+b4  mp b3 b1                                      # x * inv x = 1
+b5  ri x (+ (* (^ x 2) (inv x)) (* x (- 1 (* x (inv x)))))
+b6  rw (fun u (= x (+ (* (^ x 2) (inv x)) (* x (- 1 u))))) b4 b5
+b7  rw (fun u (= x (+ (* u (inv x)) (* x (- 1 1))))) h b6
+b8  ri (+ (* (* 5 x) (inv x)) (* x (- 1 1))) (* 5 (* x (inv x)))
+b9  rw (fun u (= x u)) b8 b7
+b10 rw (fun u (= x (* 5 u))) b4 b9
+b11 ri (* 5 1) 5
+b12 rw (fun u (= x u)) b11 b10                    # x = 5
+d1  as (=> right r)
+d2  mp d1 b12
+d3  im (=> right r) d2
+d4  im (=> left r) d3
+d5  ge r d4
+d6  rw (fun b (b left right)) o3 d5
+d7  im (~ left) d6
+
+t1  mp c4 a8 d7
+t2  im given t1
+t3  ge x t2
+
+# the condition can hold: x = 0
+letter g (-> num bool)
+letter e (-> (-> num bool) bool)
+s1  df some num
+s2  rf (fun g (some u (g u)))
+s3  rw (fun e (= e (fun g (some u (g u))))) s1 s2
+s4  as (all x (=> given r))
+s5  sp s4 0
+s6  ri (^ 0 2) (* 5 0)
+s7  mp s5 s6
+s8  im (all x (=> given r)) s7
+s9  ge r s8
+s10 rw (fun e (e (fun x given))) s3 s9
+show t3 can s10
+end

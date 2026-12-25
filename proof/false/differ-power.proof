@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: DIFFER. A power with a letter above is not multiplied out
+letter n
+a ri (^ 2 (+ n 1)) (* 2 (^ 2 n))
+show a
+end

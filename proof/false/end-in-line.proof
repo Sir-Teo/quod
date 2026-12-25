@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 5: BRACKET. The file ends in the middle of a step
+a rf 1
+show a
+b rf (+ 1

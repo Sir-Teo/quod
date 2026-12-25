@@ -1,0 +1,36 @@
+quod proof 1
+# How things are said: brackets, signs, functions, names of bound letters
+letter n
+letter x
+letter p bool
+letter f (-> num num)
+letter P (-> num bool)
+letter G (-> (-> num bool) (-> num bool))
+word Q (-> (-> num num) (-> num bool))
+a1 rf (- (- x) (- -3 (* 2 n)))
+show a1
+a2 rf (+ (^ (^ -2 2) 3) (- (^ 3 2)) (^ (* 2 n) 2) (^ (f n) 2) (^ 1/2 2))
+show a2
+a3 rf (* x (* n 1/2) (- 4))
+show a3
+a4 as (=> (=> p (~ p)) (| (& p (| p p) p) (& p p)) (all x (P x)))
+show a4
+a5 as (& (all P (some x (P x))) (~ (~ p)) (= p (& p p)))
+show a5
+a6 rf (+ 1)
+show a6
+a7 rf &
+show a7
+a8 as (all x (all n (= (f x) (+ n (- x n) (- (+ x n))))))
+show a8
+a9 as (Q (fun n (* n x)) (f 1))
+show a9
+b1 rf (G (fun x (Pos x)) (^ (f x) 2))
+show b1
+b2 as (= (fun p (~ p)) ~)
+show b2
+b3 rf (fun f (fun x (f (f x))))
+show b3
+b4 as (Real (+ (- (^ x 2)) (- 1/2) -1/2 (* (- 1) x) (* (- x) n) (* 3 (* x n))))
+show b4
+end

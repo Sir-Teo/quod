@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 3: SIGN. A Cyrillic letter that looks like x
+letter х
+a rf 1
+show a
+end

@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: NUMBER. There is no -0
+a rf -0
+show a
+end

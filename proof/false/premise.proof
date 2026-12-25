@@ -1,0 +1,8 @@
+quod proof 1
+# REFUSED in line 6: PREMISE. Not x = 0 but x = 1 is known
+letter x
+h as (=> (= x 0) (= x 1))
+k as (= x 1)
+a mp h k
+show a
+end

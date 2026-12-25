@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: NUMBER. 1e5 is not a number here
+a rf 1e5
+show a
+end

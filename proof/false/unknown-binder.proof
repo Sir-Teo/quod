@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: UNKNOWN. `word` cannot bind a letter
+letter x
+a rf (word x (= x x))
+show a
+end

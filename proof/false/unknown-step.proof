@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: UNKNOWN. A step that is not there
+a rf 1
+b mp a c
+show a
+end

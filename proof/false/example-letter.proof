@@ -1,0 +1,8 @@
+quod proof 1
+# REFUSED in line 7: EXAMPLE. A value may hold no letters but units
+letter x
+letter y
+h as (= x y)
+e rf y
+show h holds e where x y
+end

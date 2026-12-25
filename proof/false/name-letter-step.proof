@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: TAKEN. Letters and steps share their names
+letter a
+a rf 1
+show a
+end

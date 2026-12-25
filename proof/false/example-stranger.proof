@@ -1,0 +1,8 @@
+quod proof 1
+# REFUSED in line 7: EXAMPLE. Nothing is supposed about y
+letter x
+letter y
+h as (= x 1)
+e rf 1
+show h holds e where x 1 y 2
+end

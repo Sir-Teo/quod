@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 5: FORM. `mp` needs an if ... then
+letter p bool
+h as (& p p)
+a mp h h
+show a
+end

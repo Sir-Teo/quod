@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: SIGN. Remarks are read by people too: a sign that is not ASCII is refused there as well
+a rf 1 # é
+show a
+end

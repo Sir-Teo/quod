@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 6: EXAMPLE. One letter gets two values
+letter x
+h as (= x 1)
+e rf 1
+show h holds e where x 1 x 2
+end

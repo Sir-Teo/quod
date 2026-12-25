@@ -1,0 +1,7 @@
+quod proof 1
+# Two functions are equal when they agree everywhere: x + x and 2 x. Written by hand.
+letter x
+r1  ri (+ x x) (* 2 x)
+r2  ab x r1
+show r2
+end

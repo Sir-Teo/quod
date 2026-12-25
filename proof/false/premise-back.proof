@@ -1,0 +1,9 @@
+quod proof 1
+# REFUSED in line 7: PREMISE. From q does not follow p
+letter p bool
+letter q bool
+h as (=> p q)
+k as q
+a mp h k
+show a
+end

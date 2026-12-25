@@ -1,0 +1,4 @@
+# REFUSED in line 1: FIRST. The file begins with a remark
+a rf 1
+show a
+end

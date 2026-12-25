@@ -1,0 +1,83 @@
+quod proof 1
+# A trolley of 2 kg is pushed from rest by a steady force until it moves at 3 m/s. How much work was that? Written by hand.
+letter kg
+letter metre
+letter sec
+letter F
+letter m
+letter a
+letter t
+letter v
+letter s
+letter W
+letter u
+
+# units: positive, and nothing else is known about them
+k1  as (Pos kg)                          "unit: the kilogram"
+k2  as (Pos metre)                       "unit: the metre"
+k3  as (Pos sec)                         "unit: the second"
+# what is supposed
+l1  as (= F (* m a))                     "law: Newton's second law, for a steady force"
+l2  as (= v (* a t))                     "law: steady acceleration, starting from rest"
+l3  as (= s (* 1/2 v t))                 "law: the way of steady acceleration from rest"
+l4  as (= W (* F s))                     "definition: work is force times way"
+g1  as (= m (* 2 kg))                    "you said: 2 kg"
+g2  as (= v (* 3 metre (inv sec)))       "you said: 3 m/s"
+
+# W = F s = (m a)(v t/2) = 1/2 m v (a t) = 1/2 m v v, then the numbers
+w1  rw (fun u (= W (* F u))) l3 l4
+w2  rw (fun u (= W (* u (* 1/2 v t)))) l1 w1
+w3  ri (* (* m a) (* 1/2 v t)) (* 1/2 m v (* a t))
+w4  rw (fun u (= W u)) w3 w2
+v1  rf v
+v2  rw (fun u (= u v)) l2 v1                               # a t = v, the law read backwards
+w5  rw (fun u (= W (* 1/2 m v u))) v2 w4                    # W = 1/2 m v v
+w6  rw (fun u (= W (* 1/2 u v v))) g1 w5
+w7  rw (fun u (= W (* 1/2 (* 2 kg) u u))) g2 w6
+w8  ri (* 1/2 (* 2 kg) (* 3 metre (inv sec)) (* 3 metre (inv sec))) (* 9 kg (^ (/ metre sec) 2))
+w9  rw (fun u (= W u)) w8 w7
+# the units are named although only the second is needed: 1/sec must exist
+x1  im (Pos sec) w9
+x2  im (Pos metre) x1
+x3  im (Pos kg) x2
+c   mp x3 k1 k2 k3
+
+# every 1/sec has a value: if sec were 0, then 0 would be above 0
+n1  df ~
+n2  rf ~
+letter f (-> bool bool)
+n3  rw (fun f (= f ~)) n1 n2
+o   ax pos_zero
+o1  rw (fun f (f (Pos 0))) n1 o
+e   as (= sec 0)
+e1  rw (fun u (Pos u)) e k3
+e2  mp o1 e1
+e3  im (= sec 0) e2
+e4  rw (fun f (f (= sec 0))) n3 e3
+m1  im (= m (* 2 kg)) e4
+m2  im (= W (* F s)) m1
+m3  im (= s (* 1/2 v t)) m2
+m4  im (= v (* a t)) m3
+m5  im (= F (* m a)) m4
+m6  im (Pos sec) m5
+m7  im (Pos metre) m6
+q   im (Pos kg) m7
+
+# an example in which all of it holds, whatever the units are: 3 N push 2 kg for 2 s, over 3 m
+iv  ax inverse
+i1  sp iv sec
+i2  mp i1 e4                                          # sec * 1/sec = 1
+y1  ri (* 3 kg metre (^ (inv sec) 2)) (* (* 2 kg) (* 3/2 metre (^ (inv sec) 2)))
+r1  ri (* 3 metre (inv sec) 1) (* 3 metre (inv sec))
+r2  ri (* 3 metre (inv sec) (* sec (inv sec))) (* (* 3/2 metre (^ (inv sec) 2)) (* 2 sec))
+r3  rw (fun u (= (* 3 metre (inv sec) u) (* (* 3/2 metre (^ (inv sec) 2)) (* 2 sec)))) i2 r2
+y2  rw (fun u (= u (* (* 3/2 metre (^ (inv sec) 2)) (* 2 sec)))) r1 r3
+r4  ri (* 3 metre 1) (* 3 metre)
+r5  ri (* 3 metre (* sec (inv sec))) (* 1/2 (* 3 metre (inv sec)) (* 2 sec))
+r6  rw (fun u (= (* 3 metre u) (* 1/2 (* 3 metre (inv sec)) (* 2 sec)))) i2 r5
+y3  rw (fun u (= u (* 1/2 (* 3 metre (inv sec)) (* 2 sec)))) r4 r6
+y4  ri (* 9 kg (^ metre 2) (^ (inv sec) 2)) (* (* 3 kg metre (^ (inv sec) 2)) (* 3 metre))
+y5  rf (* 2 kg)
+y6  rf (* 3 metre (inv sec))
+show c means q holds y1 y2 y3 y4 y5 y6 where F (* 3 kg metre (^ (inv sec) 2)) m (* 2 kg) a (* 3/2 metre (^ (inv sec) 2)) t (* 2 sec) v (* 3 metre (inv sec)) s (* 3 metre) W (* 9 kg (^ metre 2) (^ (inv sec) 2))
+end
