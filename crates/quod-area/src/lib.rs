@@ -143,6 +143,9 @@ pub trait Host {
         false
     }
     fn line(&mut self, _: Line) {}
+    fn rule(&self, _: &str) -> Option<(&'static str, &'static str)> {
+        None
+    }
     fn solve(&mut self, m: &Expr, units: u64) -> R<Solved>;
     /// The seed of this session, and a number that no other call in it has.
     fn seed(&mut self) -> R<(u64, u64)>;
@@ -213,9 +216,13 @@ impl<'a> Cx<'a> {
     pub fn step(&mut self, rule: &'static str, from: Expr, to: Expr) {
         self.0.line(Line::new(rule, from, to))
     }
-    /// This result is no better supported than `b`.
+    /// The same with what has to hold, what falls away and the lines that show why.
     pub fn line(&mut self, l: Line) {
         self.0.line(l)
+    }
+    /// What a rule says and what helps without giving it away, also for a rule of another area.
+    pub fn rule(&self, name: &str) -> Option<(&'static str, &'static str)> {
+        self.0.rule(name)
     }
     /// The letters of a `Model`, from its relations. An area never writes a solver of its own.
     pub fn solve(&mut self, model: &Expr, units: u64) -> R<Solved> {
@@ -233,6 +240,7 @@ impl<'a> Cx<'a> {
         assert!(SUPPOSED.iter().any(|s| s.0 == name), "{name} is not in the list of what can be supposed");
         self.0.need(Expr::call("Supposed", [Expr::str(name)].into_iter().chain(about).collect()))
     }
+    /// This result is no better supported than `b`.
     pub fn rests_on(&mut self, b: Basis) {
         self.0.rests_on(b)
     }
@@ -564,7 +572,8 @@ impl Entry {
         Entry::new(name, usage, Body::System(letters, equations))
     }
     /// A rule that a working can name: `Entry::rule("ProductRule", "the derivative of a product", "D[f g, x]",
-    /// "f D[g, x] + g D[f, x]")`. The one line serves the working, the hint and the check of what a pupil wrote.
+    /// "f D[g, x] + g D[f, x]")`. The one line serves the working, the hint and its page in the documentation. Its example is
+    /// the first one of the area whose working names it. If there is none, it needs its own: a call with its value.
     pub const fn rule(name: &'static str, usage: &'static str, left: &'static str, right: &'static str) -> Entry {
         Entry::new(name, usage, Body::Rule(left, right))
     }

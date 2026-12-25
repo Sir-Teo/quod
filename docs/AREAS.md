@@ -31,7 +31,7 @@ Take the first form that is enough.
 | a function the kernel has already | `known`: only wordings, examples, laws |
 | an algorithm | `run`; if it looks for an answer, `search` with a claim for the checker |
 | a new sort of thing | `value`, `stored` (kept in a compact form), `kind` (given by a test), `measure` (a rare kind of quantity) |
-| one step of a working | `rule`: a name, a sentence, the left and the right side, and a hint |
+| one step of a working | `rule`: a name, a sentence, the left and the right side, and a hint; the step names it, `cx.step("PowerRule", from, to)` |
 | no time | `planned`: understood, and refused with a sentence |
 
 ```rust
@@ -136,6 +136,18 @@ It has no clock and no state between calls, and files and the network only as th
 **Pictures** are made with `draw::Picture` and its named colours. They are data, with a sentence for people who cannot see them. A place that can be pulled is a `handle`: a point, the line, path or plane it can move on, and what changes in the call. Pulling it computes the call again and draws the new picture; the page does nothing on its own.
 
 **What an answer rests on** (`Basis`): `Exact` only for exact arithmetic, never with a machine number on the way; `Certified` for computed bounds; `Machine`, `Sampled`, `Sourced`. "Proved" cannot be claimed: only the checker gives it, for a `Claim::Whole`, which says what makes any answer right.
+
+### The rules of a working
+
+A line of a working names the rule that made it, and that name is an entry:
+
+```rust
+Entry::rule("CommonDenominator", "write both fractions with the same denominator", "a_/b_ + c_/d_", "(a d)/(b d) + (c b)/(b d)").hint("Which number is a multiple of both denominators?")
+```
+
+The sentence stands on the page beside the line, so it says what is done, not why it is clever. The hint is what a teacher would say to somebody who is stuck: it leads to this step and does not take it. A rule of another area is named like one of your own; `cx.rule(name)` gives its sentence and its hint.
+
+Every rule has a page of its own with its sentence, its hint and an example. The example is the first one of your area whose working names the rule; if there is none, or a plainer one, give the rule one itself, a call with its value, `.examples(&[("Call[...]", "value")])`. `check` finds a rule that no example uses, a name in `.step(` or `Line::new(` that is no entry, also in a branch that no example comes to, and `cargo test -p quod-all --test rules` looks at all areas at once.
 
 ## Tables of facts
 

@@ -114,7 +114,8 @@ fn check(s: &System, only: &str, what: &[fn(&System, &str) -> usize], last: Opti
 }
 fn gated(s: &System, n: &str) -> usize {
     let start = quod_num::Busy::start();
-    let r = gate::check(s, n);
+    let mut r = gate::check(s, n);
+    r.faults.extend(quod_all::lock::unknown_rules(s, n));
     println!("{n:12} {:5} checks {:3} faults  {:?}", r.checks, r.faults.len(), start.took());
     r.faults.iter().for_each(|f| println!("    {f}"));
     r.open.iter().for_each(|f| println!("    has several readings: {f}"));

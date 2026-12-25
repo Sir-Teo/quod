@@ -23,7 +23,7 @@ pub fn sources() -> PathBuf {
 }
 /// Writes the pages, and takes away what an earlier run left there.
 pub fn write(site: &Site, to: &Path) -> std::io::Result<()> {
-    for f in ["ref", "guide", "tutorial", "examples"] {
+    for f in ["ref", "rule", "guide", "tutorial", "examples"] {
         match std::fs::remove_dir_all(to.join(f)) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e), _ => std::fs::create_dir_all(to.join(f))? }
     }
     site.files.iter().try_for_each(|(name, text)| std::fs::write(to.join(name), text))
@@ -33,6 +33,10 @@ pub fn help(name: &str) -> Result<String, String> {
     let s = crate::shared();
     if let Some(p) = sheet(s, name) {
         return Ok(p.text());
+    }
+    if let Some(r) = s.reader.table.rule(name) {
+        let hint = if r.hint.is_empty() { String::new() } else { format!("    As a hint: {}\n", html::sentence(r.hint)) };
+        return Ok(format!("{name}, a step of a working\n    {}\n{hint}", html::sentence(r.usage)));
     }
     let all = sheet::names(s);
     let small = name.to_lowercase();

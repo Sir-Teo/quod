@@ -37,6 +37,14 @@ pub fn folder(area: &str) -> std::path::PathBuf {
     let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     if crate::AREAS.iter().any(|a| a.name == area) { here.join("../../areas").join(area) } else { here.join("../quod-area/kept").join(area) }
 }
+/// Rules that the sources of an area name in a working and that are no entry of any area. The gate sees only the names that an
+/// example comes to.
+pub fn unknown_rules(s: &System, area: &str) -> Vec<String> {
+    let files = std::fs::read_dir(folder(area).join("src")).into_iter().flatten().flatten().map(|f| f.path()).filter(|f| f.extension().is_some_and(|e| e == "rs"));
+    let texts: Vec<String> = files.filter_map(|f| std::fs::read_to_string(f).ok()).collect();
+    let v: std::collections::BTreeSet<&str> = texts.iter().flat_map(|t| quod_host::rules::named(t)).filter(|n| s.reader.table.rule(n).is_none()).collect();
+    v.into_iter().map(|n| format!("{area}: a working names the rule {n}, which is no entry: write Entry::rule(\"{n}\", ...)")).collect()
+}
 /// `shared` stands beside the settled words.
 pub fn file(area: &str) -> std::path::PathBuf {
     if area == "shared" { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("shared.tsv") } else { folder(area).join("readings.tsv") }

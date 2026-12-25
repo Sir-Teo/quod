@@ -242,8 +242,10 @@ pub fn partial(cx: &mut Cx, a: &[Expr]) -> R {
     }
     let v = ask(cx, "Apart[ff, xx]", &with)?;
     let g = ask(cx, "Factor[qq]", &[("qq", &q)])?;
-    if g != q {
-        cx.step("FactorBelow", q.clone(), g);
+    // Together has factored it already, so the step starts from what was typed
+    let typed = ask(cx, "Denominator[ff]", &with)?;
+    if g != typed && typed.contains(&x) {
+        cx.step("FactorBelow", typed, g);
     }
     let high = coefficients(cx, &p, &x)?.len();
     if high >= n {

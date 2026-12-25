@@ -28,6 +28,7 @@ area-nature = { path = "../../areas/nature" }
 area-numerals = { path = "../../areas/numerals" }
 area-planets = { path = "../../areas/planets" }
 area-plots = { path = "../../areas/plots" }
+area-practice = { path = "../../areas/practice" }
 area-prices = { path = "../../areas/prices" }
 area-school = { path = "../../areas/school" }
 area-sky = { path = "../../areas/sky" }

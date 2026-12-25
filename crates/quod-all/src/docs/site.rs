@@ -48,9 +48,32 @@ struct World<'a> {
     told: HashMap<&'static str, Vec<usize>>,
     /// Which names speak of a name.
     speaks: HashMap<&'static str, Vec<&'static str>>,
+    /// The areas with rules, each with its rules and the examples whose working names them.
+    rules: Vec<(&'static quod_area::Area, Vec<Rule>)>,
+}
+/// A rule with the examples whose working names it.
+struct Rule {
+    entry: &'static quod_area::Entry,
+    at_work: Vec<&'static str>,
 }
 pub fn file(name: &str) -> String {
     format!("ref/{}.html", name.replace('$', "_"))
+}
+pub fn rule_file(name: &str) -> String {
+    format!("rule/{name}.html")
+}
+/// The rules of all areas, each with up to two examples.
+fn rules(s: &System) -> Vec<(&'static quod_area::Area, Vec<Rule>)> {
+    let areas = &s.reader.table.areas;
+    // Every calculation needs a deep stack, and areas have nothing to do with each other
+    let used: Vec<_> = std::thread::scope(|t| {
+        let all: Vec<_> = areas.iter().map(|a| std::thread::Builder::new().stack_size(1 << 28).spawn_scoped(t, || quod_host::rules::at_work(s, a.name)).expect("a thread")).collect();
+        all.into_iter().map(|t| t.join().expect("nobody panics")).collect()
+    });
+    areas.iter().zip(used).map(|(a, used)| {
+        let of = |n: &str| used.iter().filter(|(_, v)| v.contains(&n)).map(|u| u.0).take(2).collect();
+        (*a, a.entries.iter().filter(|e| matches!(e.body, quod_area::Body::Rule(..))).map(|e| Rule { entry: e, at_work: of(e.signature()) }).collect::<Vec<_>>())
+    }).filter(|a| !a.1.is_empty()).collect()
 }
 pub fn build(s: &System, from: &Path) -> Site {
     let t = &*s.reader.table;
@@ -72,10 +95,12 @@ pub fn build(s: &System, from: &Path) -> Site {
     guides.iter().for_each(|g| g.blocks.iter().for_each(|b| if let Block::Example { text, .. } = b { job(text, How::Short, None) }));
     topics.iter().for_each(|t| t.questions.iter().for_each(|(q, want)| job(q, How::Short, *want)));
     fields(sheet::OPTIONS).for_each(|f| job(&option_example(t, f[0], f[2]), How::Short, None));
+    let rules = rules(s);
+    rules.iter().flat_map(|a| &a.1).flat_map(|r| &r.at_work).for_each(|q| job(q, How::Whole, None));
     let jobs: Vec<Job> = jobs.into_values().collect();
     let answers = run::all(s, &jobs);
     let subjects = subjects(t, &sheets, &order);
-    let mut w = World { s, t, sheets, order, subjects, guides, tutorials, topics, answers, told: HashMap::new(), speaks: HashMap::new() };
+    let mut w = World { s, t, sheets, order, subjects, guides, tutorials, topics, answers, told: HashMap::new(), speaks: HashMap::new(), rules };
     w.connect();
     let mut site = Site { files: BTreeMap::new(), faults, gaps: vec![], unlike: vec![], answers: jobs.len() };
     w.check(&mut site);
@@ -250,11 +275,45 @@ impl World<'_> {
         for t in &self.topics {
             put(site, format!("examples/{}.html", t.name), page("../", &format!("{} · Examples · Quod", t.title), t.sentence, "topic", &self.topic(t)));
         }
+        for (a, v) in &self.rules {
+            for r in v {
+                let says = sentence(r.entry.usage);
+                if r.at_work.is_empty() {
+                    site.faults.push(format!("the working of no example of {} names the rule {}", a.name, r.entry.signature()));
+                }
+                put(site, rule_file(r.entry.signature()), page("../", &format!("{} · Quod", r.entry.signature()), &says, "sheet", &self.rule(a, r)));
+            }
+        }
+        put(site, "rules.html".into(), page("", "Rules of a working · Quod", "The steps that a working of Quod can name, each with a sentence and an example.", "index", &self.rule_list()));
         put(site, "examples.html".into(), page("", "Examples by topic · Quod", "Questions to tap: school, money, cooking, dates, science and the world, each with its answer.", "hub", &self.examples()));
         put(site, "names.html".into(), page("", "All functions · Quod", "Every function of Quod by subject and by letter.", "index", &self.names()));
         put(site, "kinds.html".into(), page("", "What an argument can be · Quod", "The kinds of values that functions of Quod take, with an example of each.", "index", &self.kinds()));
         put(site, "index.html".into(), page("", "Documentation · Quod", "What Quod can do and how to ask for it: guides, tutorials, examples by topic, and a page for every function.", "home", &self.home()));
         site.files.insert("search.js".into(), self.search());
+    }
+    // ---------- rules ----------
+    fn rule(&self, a: &quod_area::Area, r: &Rule) -> Html {
+        let mut h = Html::new();
+        h.put("<p class=\"path\">").link("../rules.html", "Rules").put(" <span aria-hidden=\"true\">/</span> ").link(&format!("../rules.html#{}", a.name), a.title).put("</p>\n<h1>").text(r.entry.signature()).put("</h1>\n<p class=\"lede\">").prose(&sentence(r.entry.usage)).put("</p>\n<p>This is the name of one step. When Quod shows how it got an answer, each line says by which rule it follows.</p>");
+        if !r.entry.hint.is_empty() {
+            h.part("hint", "As a hint", Html::new().put("<p>").prose(&sentence(r.entry.hint)).put("</p>"));
+        }
+        let mut b = Html::new();
+        r.at_work.iter().for_each(|q| self.example(&mut b, q, true));
+        h.part("examples", "Where it is used", &b);
+        h
+    }
+    fn rule_list(&self) -> Html {
+        let mut h = Html::new();
+        h.put("<h1>Rules of a working</h1>\n<p class=\"lede\">").text(&format!("{} rules. A working names one of them on each line, and so do the hints of an exercise.", self.rules.iter().map(|a| a.1.len()).sum::<usize>())).put("</p>\n");
+        for (a, v) in &self.rules {
+            h.put("<section class=\"group\"").attr("id", a.name).put("><h2>").text(a.title).put("</h2><dl class=\"names\">");
+            for r in v {
+                h.put("<div><dt><a class=\"name\"").attr("href", &rule_file(r.entry.signature())).put(">").code(r.entry.signature()).put("</a></dt><dd>").prose(&sentence(r.entry.usage)).put("</dd></div>");
+            }
+            h.put("</dl></section>\n");
+        }
+        h
     }
     // ---------- a function ----------
     fn sheet(&self, p: &Sheet) -> Html {
@@ -704,7 +763,7 @@ impl World<'_> {
         let mut b = Html::new();
         b.put("<ul class=\"tiles\">");
         self.subjects.iter().filter(|s| s.slug != "other").for_each(|s| _ = b.put("<li>").link(&format!("names.html#{}", s.slug), &s.title).put("</li>"));
-        b.put("</ul><p>").link("names.html", &format!("All {} names", self.order.len())).put(" ").link("names.html#letters", "By letter").put(" ").link("kinds.html", "What an argument can be").put("</p>");
+        b.put("</ul><p>").link("names.html", &format!("All {} names", self.order.len())).put(" ").link("names.html#letters", "By letter").put(" ").link("kinds.html", "What an argument can be").put(" ").link("rules.html", "Rules of a working").put("</p>");
         h.part("functions", "Functions by subject", &b);
         h
     }
@@ -741,6 +800,9 @@ impl World<'_> {
         }
         for g in &self.guides {
             row("g", &g.title, &format!("guide/{}.html", g.name), &guide::plain(&g.summary), "guide");
+        }
+        for (a, v) in &self.rules {
+            v.iter().for_each(|r| row("r", r.entry.signature(), &rule_file(r.entry.signature()), &sentence(r.entry.usage), &format!("rule {}", a.title)));
         }
         for t in &self.tutorials {
             row("t", &t.title, &format!("tutorial/{}.html", t.name), &guide::plain(&t.summary), "tutorial");

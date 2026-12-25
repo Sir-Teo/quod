@@ -39,6 +39,8 @@ ol.steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); counter
 ol.steps li::before { content: counter(step); color: var(--dim); font-size: 14px; line-height: 24px; font-variant-numeric: tabular-nums; }
 ol.steps li.in { margin-left: 26px; }
 ol.steps .say { font-size: 16px; }
+ol.steps .say .rule { color: inherit; text-decoration: underline dotted var(--dim); text-underline-offset: 4px; }
+ol.steps .say .rule:hover { text-decoration-style: solid; }
 ol.steps .say .mark { margin-left: 8px; }
 ol.steps .eq { font: 19px/1.5 var(--book); padding: 4px 0 2px; }
 .leads { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5em; }

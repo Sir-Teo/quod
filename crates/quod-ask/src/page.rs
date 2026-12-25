@@ -145,14 +145,16 @@ pub struct Step {
     pub math: Option<Piece>,
     /// Confirmed on its own by the checker
     pub checked: bool,
+    /// The rule that made it, if that is an entry with a page of its own; otherwise empty
+    pub rule: &'static str,
     pub steps: Vec<Step>,
 }
 impl Step {
     pub fn new(say: impl Into<String>, math: impl Into<Piece>) -> Step {
-        Step { say: say.into(), from: None, math: Some(math.into()), checked: false, steps: vec![] }
+        Step { say: say.into(), from: None, math: Some(math.into()), checked: false, rule: "", steps: vec![] }
     }
     pub fn words(say: impl Into<String>) -> Step {
-        Step { say: say.into(), from: None, math: None, checked: false, steps: vec![] }
+        Step { say: say.into(), from: None, math: None, checked: false, rule: "", steps: vec![] }
     }
 }
 /// How the question was understood.
@@ -334,7 +336,7 @@ impl Step {
             _ => esc(p),
         });
         let some = |p: &Option<Piece>| p.as_ref().map_or("null".into(), Piece::json);
-        format!("{{\"say\":[{}],\"from\":{},\"math\":{},\"checked\":{},\"steps\":{}}}", parts.collect::<Vec<_>>().join(","), some(&self.from), some(&self.math), self.checked, list(&self.steps, Step::json))
+        format!("{{\"say\":[{}],\"from\":{},\"math\":{},\"checked\":{},\"rule\":{},\"steps\":{}}}", parts.collect::<Vec<_>>().join(","), some(&self.from), some(&self.math), self.checked, esc(self.rule), list(&self.steps, Step::json))
     }
 }
 impl Card {

@@ -10,6 +10,7 @@ pub mod link;
 mod model;
 pub mod page;
 pub mod read;
+pub mod rules;
 pub mod shelf;
 pub mod solve;
 pub mod table;

@@ -3,7 +3,7 @@
 //   ask(text, query)  a link or a button that asks another question       more(reply)  what to do with a picture that was moved
 //   open(code)        opens code in a notebook, or null                   say(text)    tells it to a screen reader
 //   pull(msg), draw(msg)  promises of the engine's reply                  width()      how much room there is
-//   wants()           are the steps to be open from the start?
+//   wants()           are the steps to be open from the start?           rules         the way to the pages of the rules, or null
 'use strict';
 const QuodCards = host => {
 const el = (tag, props = {}, ...kids) => {
@@ -118,7 +118,7 @@ const CARDS = {
     const walk = (s, deep) => {
       const say = s.say.map(x => typeof x === 'string' ? prose(x) : inline(x));
       list.push(el('li', { className: deep ? 'in' : '' }, el('div', {},
-        el('p', { className: 'say' }, say, s.checked ? el('i', { className: 'mark proved', title: 'Checked on its own' }, el('span', { className: 'sr' }, 'Checked on its own')) : null),
+        el('p', { className: 'say' }, s.rule && host.rules ? el('a', { className: 'rule', href: `${host.rules}${s.rule}.html` }, say) : say, s.checked ? el('i', { className: 'mark proved', title: 'Checked on its own' }, el('span', { className: 'sr' }, 'Checked on its own')) : null),
         s.math ? el('div', { className: 'eq' }, wide(el('span', { className: 'leads' }, s.from ? [piece(s.from), el('span', { className: 'dim' }, '⇒')] : null, piece(s.math)), 'Formula')) : null)));
       text.push(`${'  '.repeat(deep)}${s.say.map(x => typeof x === 'string' ? x : x.text).join('')}${s.math ? `\n${'  '.repeat(deep + 1)}${s.from ? `${s.from.text}  =>  ` : ''}${s.math.text}` : ''}`);
       s.steps.forEach(x => walk(x, deep + 1));

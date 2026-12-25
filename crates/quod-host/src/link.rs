@@ -122,6 +122,9 @@ impl Host for Of<'_, '_> {
     fn line(&mut self, l: area::Line) {
         self.cx.step(line(l))
     }
+    fn rule(&self, name: &str) -> Option<(&'static str, &'static str)> {
+        self.table.rule(name).map(|e| (e.usage, e.hint))
+    }
     fn solve(&mut self, m: &Expr, units: u64) -> area::R<area::Solved> {
         let r = crate::model::solve(self.cx, self.table, m, units);
         self.keep(r)
