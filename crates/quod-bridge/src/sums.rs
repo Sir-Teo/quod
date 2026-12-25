@@ -213,7 +213,8 @@ fn plain(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
 fn periodic(cx: &mut Cx, a: &[Expr]) -> F {
     let pi = Expr::symbol(sym::PI);
     let r = match a[1].args_if(sym::LIST) {
-        Some(_) => a[1].clone(),
+        Some([_, _, _]) => a[1].clone(),
+        Some(_) => return cx.refuse(Kind::Input, "FourierSeries needs the letter and both ends of one period, such as {t, 0, 2}"),
         None => Expr::list(vec![a[1].clone(), Expr::fn2(sym::TIMES, Expr::from(-1), pi.clone()), pi]),
     };
     let many = a[2].as_i64();

@@ -61,7 +61,8 @@ fn places(cx: &mut Cx, a: &Expr) -> Result<Vec<(Expr, Vec<f64>)>, Stop> {
     };
     rows.iter().map(|r| {
         let r = list(r);
-        let x = cx.value(&r[0])?;
+        let Some(x) = r.first() else { return cx.refuse(Kind::Input, "A letter to look for is missing here") };
+        let x = cx.value(x)?;
         unknown(cx, &x)?;
         if x.as_sym().is_none() {
             return cx.refuse(Kind::Input, format!("{} is not a variable", x.text(60).0));
@@ -277,6 +278,9 @@ fn find_fit(cx: &mut Cx, a: &[Expr]) -> F {
 /// `InterpolatingFunction[{{a, b}}, {kind, xs, ys, ...}]`: "Local" is the cubic through the four nearest points, "Spline" has no
 /// kinks, "Hermite" knows the slopes, which come last.
 fn interpolation(cx: &mut Cx, a: &[Expr]) -> R {
+    if a[0].as_sym().is_some() {
+        return Ok(Out::Same);
+    }
     let mut kind = "Local";
     let mut order = 3;
     for o in &a[1..] {
