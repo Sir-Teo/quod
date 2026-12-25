@@ -1,0 +1,62 @@
+# IANA, HTTP Status Code Registry, CC0 1.0, 2026-12-25; what stands behind the second tab is our own wording after RFC 9110
+100	Continue	go on and send the rest
+101	Switching Protocols	the server changes to another protocol
+102	Processing	
+103	Early Hints	
+200	OK	everything went well
+201	Created	something new was made
+202	Accepted	taken in, but not finished yet
+203	Non-Authoritative Information	
+204	No Content	it went well, and there is nothing to send back
+205	Reset Content	
+206	Partial Content	only the part that was asked for
+207	Multi-Status	
+208	Already Reported	
+226	IM Used	
+300	Multiple Choices	
+301	Moved Permanently	the page has a new address for good
+302	Found	the page is at another address for now
+303	See Other	look at another address for the answer
+304	Not Modified	nothing has changed since you last asked, so the kept copy will do
+305	Use Proxy	
+307	Temporary Redirect	another address for now, and ask in the same way
+308	Permanent Redirect	another address for good, and ask in the same way
+400	Bad Request	the server could not understand the question
+401	Unauthorized	you have to say who you are first
+402	Payment Required	
+403	Forbidden	the server knows what you want and will not give it
+404	Not Found	there is nothing at this address
+405	Method Not Allowed	this address cannot be asked in this way
+406	Not Acceptable	nothing in a form that you accept
+407	Proxy Authentication Required	
+408	Request Timeout	the question took too long to arrive
+409	Conflict	this does not fit with the present state
+410	Gone	there was something here, and it is gone for good
+411	Length Required	the length is missing
+412	Precondition Failed	
+413	Content Too Large	what was sent is too large
+414	URI Too Long	the address is too long
+415	Unsupported Media Type	the server cannot read this kind of file
+416	Range Not Satisfiable	
+417	Expectation Failed	
+421	Misdirected Request	
+422	Unprocessable Content	it can be read, but it makes no sense
+423	Locked	locked by somebody
+424	Failed Dependency	
+425	Too Early	
+426	Upgrade Required	use a newer protocol
+428	Precondition Required	
+429	Too Many Requests	too many questions in a short time: wait
+431	Request Header Fields Too Large	the lines in front of the question are too long
+451	Unavailable For Legal Reasons	may not be shown for reasons of law
+500	Internal Server Error	something went wrong inside the server
+501	Not Implemented	the server cannot do this
+502	Bad Gateway	a server in between got a bad answer from the one behind it
+503	Service Unavailable	the server is overloaded or being repaired: try later
+504	Gateway Timeout	a server in between waited too long for the one behind it
+505	HTTP Version Not Supported	the server does not know this version of HTTP
+506	Variant Also Negotiates	
+507	Insufficient Storage	the server has no room left
+508	Loop Detected	
+510	Not Extended	
+511	Network Authentication Required	sign in to the network first, as in a hotel

@@ -1,0 +1,76 @@
+# IANA, Service Name and Transport Protocol Port Number Registry, CC0 1.0, 2026-12-25; a selection, and the explanations are our own
+20	ftp-data	FTP, the data of a file transfer
+21	ftp	FTP, the commands of a file transfer; not encrypted
+22	ssh	SSH, a remote terminal that is encrypted, also for SFTP
+23	telnet	Telnet, a remote terminal that is not encrypted
+25	smtp	SMTP, mail from server to server
+53	domain,dns	DNS, names of computers to addresses
+67	bootps,dhcp	DHCP, the server that hands out addresses
+68	bootpc	DHCP, the computer that asks for an address
+69	tftp	TFTP, a very simple file transfer
+80	http,www,web	HTTP, web pages that are not encrypted
+88	kerberos	Kerberos, signing in to a network
+110	pop3,pop	POP3, fetching mail
+119	nntp	NNTP, news groups
+123	ntp	NTP, the time
+137	netbios-ns	NetBIOS, names
+138	netbios-dgm	NetBIOS, messages
+139	netbios-ssn,netbios	NetBIOS, sessions, for older Windows shares
+143	imap	IMAP, reading mail on the server
+161	snmp	SNMP, watching over devices
+162	snmptrap	SNMP, messages from devices
+179	bgp	BGP, routes between networks
+389	ldap	LDAP, directories of people and devices
+443	https	HTTPS, web pages that are encrypted
+445	microsoft-ds,smb	SMB, Windows shares
+465	submissions,smtps	sending mail, encrypted from the start
+500	isakmp,ike	IKE, the keys of an IPsec tunnel
+514	syslog	Syslog, messages of the system
+515	printer,lpd	LPD, printing
+546	dhcpv6-client	DHCP for IPv6, the computer that asks
+547	dhcpv6-server	DHCP for IPv6, the server
+548	afpovertcp,afp	AFP, Apple shares
+554	rtsp	RTSP, streams
+587	submission	sending mail from a mail program
+631	ipp	IPP, printing
+636	ldaps	LDAP, encrypted
+853	domain-s	DNS, encrypted
+873	rsync	rsync, copying of folders
+989	ftps-data	FTPS, the data
+990	ftps	FTPS, a file transfer that is encrypted
+993	imaps	IMAP, encrypted
+995	pop3s	POP3, encrypted
+1080	socks	SOCKS, a proxy
+1194	openvpn	OpenVPN
+1433	ms-sql-s,mssql,sql server	Microsoft SQL Server
+1701	l2tp	L2TP, a tunnel
+1723	pptp	PPTP, an old tunnel
+1812	radius	RADIUS, signing in to a network
+1813	radius-acct	RADIUS, accounting
+1883	mqtt	MQTT, messages of small devices
+2049	nfs	NFS, Unix shares
+2375	docker	Docker, not encrypted
+2376	docker-s	Docker, encrypted
+3260	iscsi-target,iscsi	iSCSI, disks over the network
+3306	mysql	MySQL
+3389	ms-wbt-server,rdp,remote desktop	Remote Desktop of Windows
+3478	stun,turn	STUN and TURN, calls through a router
+4500	ipsec-nat-t	IPsec through a router
+5060	sip	SIP, telephone calls
+5061	sips	SIP, encrypted
+5222	xmpp-client,xmpp	XMPP, chat
+5269	xmpp-server	XMPP between servers
+5353	mdns	mDNS, names in the home network
+5432	postgresql,postgres	PostgreSQL
+5671	amqps	AMQP, encrypted
+5672	amqp	AMQP, messages between programs
+5900	rfb,vnc	VNC, a remote screen
+6379	redis	Redis
+6514	syslog-tls	Syslog, encrypted
+6697	ircs-u	IRC, encrypted
+8080	http-alt	HTTP, a second port for web pages and tests
+8883	secure-mqtt	MQTT, encrypted
+9100	pdl-datastream	printing straight to the printer
+9418	git	Git
+11211	memcache,memcached	Memcached
+27017	mongodb,mongo	MongoDB

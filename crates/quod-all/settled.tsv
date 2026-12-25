@@ -30,3 +30,4 @@ mean	numerals	words	letters that are a Roman numeral stand for a number
 exist	files	words	a name with a dot is a file
 ethanol	molecules	solutions	its formula is counted from the structure there; everything else about it has one reading
 acetic	molecules	solutions	its formula is counted from the structure there; everything else about it has one reading
+hex	computing	strings	six signs in base 16 and the name of a colour mean the colour

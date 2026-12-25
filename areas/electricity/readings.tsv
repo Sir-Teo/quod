@@ -1,0 +1,129 @@
+12 V over 4 ohm	SolveFor["OhmsLaw", {"u" -> Quantity[12, "V"], "r" -> Quantity[4, "ohm"]}]	Circuit
+current with 12 volts and 4 ohms	SolveFor["OhmsLaw", "i", {"u" -> Quantity[12, "volts"], "r" -> Quantity[4, "ohms"]}]	Circuit
+9v battery and 450 ohm resistor current	SolveFor["OhmsLaw", "i", {"u" -> Quantity[9, "V"], "r" -> Quantity[450, "ohm"]}]	Circuit
+how many amps is 1500 watts at 120 volts	SolveFor["OhmsLaw", "i", {"u" -> Quantity[120, "volts"], "p" -> Quantity[1500, "watts"]}]	Circuit
+12 volts 2 amps how many watts	SolveFor["OhmsLaw", "p", {"u" -> Quantity[12, "volts"], "i" -> Quantity[2, "amps"]}]	Circuit
+resistance with 2 A at 12 V	SolveFor["OhmsLaw", "r", {"u" -> Quantity[12, "V"], "i" -> Quantity[2, "A"]}]	Circuit
+current through 240 ohm at 260 V	SolveFor["OhmsLaw", "i", {"u" -> Quantity[260, "V"], "r" -> Quantity[240, "ohm"]}]	Circuit
+voltage for 0.5 A through 100 ohm	SolveFor["OhmsLaw", "u", {"i" -> Quantity[1/2, "A"], "r" -> Quantity[100, "ohm"]}]	Circuit
+how much current does a 60 w bulb draw at 12 v	SolveFor["OhmsLaw", "i", {"u" -> Quantity[12, "V"], "p" -> Quantity[60, "W"]}]	Circuit
+resistance of a 60 W bulb at 120 V	SolveFor["OhmsLaw", "r", {"u" -> Quantity[120, "V"], "p" -> Quantity[60, "W"]}]	Circuit
+voltage across 1.2k with 15 ma	SolveFor["OhmsLaw", "u", {"i" -> Quantity[15, "mA"], "r" -> Quantity[6/5, "kohm"]}]	Circuit
+ohms law formula	OhmsLawInWords	
+kirchhoff's laws	KirchhoffInWords	
+joule heating 2 A 10 ohm 60 s	ResistorHeat[Quantity[2, "A"], Quantity[10, "ohm"], Quantity[60, "s"]]	
+60 ohm, 100 ohm and 150 ohm in series	SeriesResistance[{Quantity[60, "ohm"], Quantity[100, "ohm"], Quantity[150, "ohm"]}]	Circuit
+100 ohm and 220 ohm in series	SeriesResistance[{Quantity[100, "ohm"], Quantity[220, "ohm"]}]	Circuit
+three 1k resistors in series	SeriesResistance[{Quantity[1, "kohm"], Quantity[1, "kohm"], Quantity[1, "kohm"]}]	Circuit
+2 resistors of 100 ohm and 220 ohm in series	SeriesResistance[{Quantity[100, "ohm"], Quantity[220, "ohm"]}]	Circuit
+resistors 2 3 and 4 ohm in series	SeriesResistance[{Quantity[2, "ohm"], Quantity[3, "ohm"], Quantity[4, "ohm"]}]	Circuit
+resistors 4k7 and 330 in series	SeriesResistance[{Quantity[47/10, "kohm"], Quantity[330, "ohm"]}]	Circuit
+resistors 100 and 220 in parallel	ParallelResistance[{Quantity[100, "ohm"], Quantity[220, "ohm"]}]	Circuit
+4 ohm, 8 ohm and 16 ohm in parallel	ParallelResistance[{Quantity[4, "ohm"], Quantity[8, "ohm"], Quantity[16, "ohm"]}]	Circuit
+five 40 ohm resistors in parallel	ParallelResistance[{Quantity[40, "ohm"], Quantity[40, "ohm"], Quantity[40, "ohm"], Quantity[40, "ohm"], Quantity[40, "ohm"]}]	Circuit
+two 8 ohm resistors in parallel	ParallelResistance[{Quantity[8, "ohm"], Quantity[8, "ohm"]}]	Circuit
+parallel resistance of 10k 4.7k 2.2k	ParallelResistance[{Quantity[10, "kohm"], Quantity[47/10, "kohm"], Quantity[11/5, "kohm"]}]	Circuit
+total resistance of 10k + (4.7k || 2.2k)	NetworkResistance[{"series", Quantity[10, "kohm"], {"parallel", Quantity[47/10, "kohm"], Quantity[11/5, "kohm"]}}]	Circuit
+resistance of 7 + (10 || 4)	NetworkResistance[{"series", Quantity[7, "ohm"], {"parallel", Quantity[10, "ohm"], Quantity[4, "ohm"]}}]	Circuit
+equivalent resistance of 100 in series with (220 || 330)	NetworkResistance[{"series", Quantity[100, "ohm"], {"parallel", Quantity[220, "ohm"], Quantity[330, "ohm"]}}]	Circuit
+which resistor in parallel with 8 ohm gives 6 ohm	ParallelPartner[Quantity[8, "ohm"], Quantity[6, "ohm"]]	
+capacitors 3 uF, 6 uF and 12 uF in series	SeriesCapacitance[{Quantity[3, "uF"], Quantity[6, "uF"], Quantity[12, "uF"]}]	Circuit
+two 100 nf capacitors in series	SeriesCapacitance[{Quantity[100, "nF"], Quantity[100, "nF"]}]	Circuit
+capacitors 15 uF, 10 uF and 3 uF in parallel	ParallelCapacitance[{Quantity[15, "uF"], Quantity[10, "uF"], Quantity[3, "uF"]}]	Circuit
+10 and 22 nf in parallel	ParallelCapacitance[{Quantity[10, "nF"], Quantity[22, "nF"]}]	Circuit
+inductors 10 mH and 22 mH in series	SeriesInductance[{Quantity[10, "mH"], Quantity[22, "mH"]}]	
+two 10 mH inductors in parallel	ParallelInductance[{Quantity[10, "mH"], Quantity[10, "mH"]}]	
+draw 100 ohm and 200 ohm in series	SeriesDrawing[{Quantity[100, "ohm"], Quantity[200, "ohm"]}]	
+draw 100 ohm and 200 ohm in parallel	ParallelDrawing[{Quantity[100, "ohm"], Quantity[200, "ohm"]}]	
+voltage divider 10k 4.7k at 12 v	VoltageDivider[Quantity[12, "V"], Quantity[10, "kohm"], Quantity[47/10, "kohm"]]	
+voltage divider with 1k and 2k from 9 V	VoltageDivider[Quantity[9, "V"], Quantity[1, "kohm"], Quantity[2, "kohm"]]	
+voltage divider 1k and 1k at 10 v with a load of 1k	LoadedDivider[Quantity[10, "V"], Quantity[1, "kohm"], Quantity[1, "kohm"], Quantity[1, "kohm"]]	
+current divider 3 A into 10 and 20 ohm	CurrentDivider[Quantity[3, "A"], {Quantity[10, "ohm"], Quantity[20, "ohm"]}]	
+wheatstone bridge r1 = 1 kohm r2 = 2 kohm r3 = 500 ohm	BridgeResistor[Quantity[1, "kohm"], Quantity[2, "kohm"], Quantity[500, "ohm"]]	
+led resistor 5 v supply 2 v 20 ma	LEDResistor[Quantity[5, "V"], Quantity[2, "V"], Quantity[20, "mA"], 1]	Circuit
+what resistor for a 3.2 v led at 20 ma on a 12 v battery	LEDResistor[Quantity[12, "V"], Quantity[16/5, "V"], Quantity[20, "mA"], 1]	Circuit
+resistor for 3 leds in series of 2 v and 20 ma on 9 v	LEDResistor[Quantity[9, "V"], Quantity[2, "V"], Quantity[20, "mA"], 3]	Circuit
+led resistor 2 v supply 3 v 20 ma	LEDResistor[Quantity[2, "V"], Quantity[3, "V"], Quantity[20, "mA"], 1]	
+led resistor 230 v supply 2 v 20 ma	LEDResistor[Quantity[230, "V"], Quantity[2, "V"], Quantity[20, "mA"], 1]	
+resistor yellow violet red gold	ResistorColors[{"yellow", "violet", "red", "gold"}]	Resistor
+resistor color code brown black red	ResistorColors[{"brown", "black", "red"}]	Resistor
+green blue black brown brown resistor	ResistorColors[{"green", "blue", "black", "brown", "brown"}]	Resistor
+color code for a 4.7k resistor	ResistorBands[Quantity[47/10, "kohm"]]	
+220 ohm resistor colours	ResistorBands[Quantity[220, "ohm"]]	
+smd resistor 103	SMDResistor["103"]	
+smd 4R7	SMDResistor["4R7"]	
+smd code 1002	SMDResistor["1002"]	
+smd resistor 01C	SMDResistor["01C"]	
+capacitor 104	CapacitorCode["104"]	
+capacitor 472J	CapacitorCode["472J"]	
+22 capacitor	CapacitorCode["22"]	
+capacitor code for 100 nF	CapacitorMark[Quantity[100, "nF"]]	
+e12 resistor values	PreferredValues["E12"]	
+nearest e24 value to 4.9 k	NearestPreferred[Quantity[49/10, "kohm"], "E24"]	
+nearest standard resistor to 500 ohm	NearestPreferred[Quantity[500, "ohm"], "E24"]	
+nearest e96 value to 500 ohm	NearestPreferred[Quantity[500, "ohm"], "E96"]	
+time constant of 100 ohm and 100 uF	TimeConstantRC[Quantity[100, "ohm"], Quantity[100, "uF"]]	
+time constant 10 k 100 uf	TimeConstantRC[Quantity[10, "kohm"], Quantity[100, "µF"]]	
+rc time constant of 1M and 1 uF	TimeConstantRC[Quantity[1, "Mohm"], Quantity[1, "uF"]]	
+how long to charge a 1000 uf capacitor through 1k ohm	FullCharge[Quantity[1, "kohm"], Quantity[1000, "µF"]]	
+time to charge 100 uf through 10k to 90 %	ShareCharge[Quantity[10, "kohm"], Quantity[100, "µF"], 9/10]	As a decimal
+rl time constant 10 mH 5 ohm	TimeConstantRL[Quantity[10, "mH"], Quantity[5, "ohm"]]	
+voltage of 100 uf charged through 10k from 5 v after 1 s	ChargingVoltage[Quantity[5, "V"], Quantity[10, "kohm"], Quantity[100, "µF"], Quantity[1, "s"]]	As a decimal
+how long to charge 100 uf to 4 v from 5 v through 10k	ChargingTime[Quantity[5, "V"], Quantity[4, "V"], Quantity[10, "kohm"], Quantity[100, "µF"]]	As a decimal
+voltage of 1 mf discharged through 1k from 10 v after 1 s	DischargingVoltage[Quantity[10, "V"], Quantity[1, "kohm"], Quantity[1, "mF"], Quantity[1, "s"]]	As a decimal
+energy in a 100 uf capacitor at 10 v	CapacitorEnergy[Quantity[100, "µF"], Quantity[10, "V"]]	
+charge on a 5 F capacitor at 2 V	CapacitorCharge[Quantity[5, "F"], Quantity[2, "V"]]	
+charge on a 100 uf capacitor at 12 v	CapacitorCharge[Quantity[100, "µF"], Quantity[12, "V"]]	
+energy in a 10 mh coil at 2 a	InductorEnergy[Quantity[10, "mH"], Quantity[2, "A"]]	
+plate capacitor with area 1 m^2, distance 1 mm and dielectric constant 1	PlateCapacitance[Quantity[1, "m^2"], Quantity[1, "mm"], 1]	
+how much charge flows with 2 a in 1 minute	ChargeMoved[Quantity[2, "A"], Quantity[1, "minute"]]	
+how much charge is 2 A for 30 s	ChargeMoved[Quantity[2, "A"], Quantity[30, "s"]]	
+how many electrons are in 1 coulomb	ElectronCount[Quantity[1, "coulomb"]]	As a decimal
+coulomb force 1 uc and 2 uc at 10 cm	CoulombForce[Quantity[1, "µC"], Quantity[2, "µC"], Quantity[10, "cm"]]	As a decimal
+force on 2 uc in a field of 1000 V/m	ForceOnCharge[Quantity[2, "µC"], Quantity[1000, "V/m"]]	
+electric field between plates at 12 V and 3 mm apart	PlateField[Quantity[12, "V"], Quantity[3, "mm"]]	
+force on a wire with current 10 A, length 50 cm and magnetic field 2 T	ForceOnWire[Quantity[2, "T"], Quantity[10, "A"], Quantity[50, "cm"]]	
+lorentz force charge 2 C speed 3 m/s magnetic field 4 T	LorentzForce[Quantity[2, "C"], Quantity[3, "m/s"], Quantity[4, "T"]]	
+motional emf with magnetic field 1/2 T, length 20 cm and speed 3 m/s	MotionVoltage[Quantity[1/2, "T"], Quantity[20, "cm"], Quantity[3, "m/s"]]	
+peak voltage of 10 V rms	SolveFor["SineVoltage", "p", {"e" -> Quantity[10, "V"]}]	As a decimal
+peak to peak of 230 V rms	SolveFor["SineVoltage", "s", {"e" -> Quantity[230, "V"]}]	As a decimal
+10 V peak to rms	SolveFor["SineVoltage", "e", {"p" -> Quantity[10, "V"]}]	As a decimal
+rc low pass 1 k 100 nf cutoff	CutoffRC[Quantity[1, "kohm"], Quantity[100, "nF"]]	As a decimal
+cutoff frequency of 10k and 10 nF	CutoffRC[Quantity[10, "kohm"], Quantity[10, "nF"]]	As a decimal
+resonant frequency of 1 H and 1 uF	ResonanceLC[Quantity[1, "H"], Quantity[1, "uF"]]	As a decimal
+lc resonance 100 uH 100 pF	ResonanceLC[Quantity[100, "uH"], Quantity[100, "pF"]]	As a decimal
+reactance of 1 uF at 1 kHz	CapacitorReactance[Quantity[1, "uF"], Quantity[1, "kHz"]]	As a decimal
+reactance of 0.4 H at 60 Hz	CoilReactance[Quantity[2/5, "H"], Quantity[60, "Hz"]]	As a decimal
+reactance of 10 mH at 50 Hz	CoilReactance[Quantity[10, "mH"], Quantity[50, "Hz"]]	As a decimal
+impedance of 3 ohm and 1 mh at 1 khz	ImpedanceRL[Quantity[3, "ohm"], Quantity[1, "mH"], Quantity[1, "kHz"]]	
+transformer with 250 and 50 turns at 240 V	TransformerVoltage[Quantity[240, "V"], 250, 50]	
+turns ratio 230 v to 11.5 v	TurnsRatio[Quantity[230, "V"], Quantity[23/2, "V"]]	
+4 AA batteries in series voltage	CellsInRow[4]	
+voltage of 3 aaa batteries in series	CellsInRow[3]	
+20000 mah at 3.7 v in wh	BatteryEnergy[Quantity[20000, "mAh"], Quantity[37/10, "V"]]	
+100 wh at 3.7 v in ah	SolveFor["BatteryEnergy", "q", {"u" -> Quantity[37/10, "V"], "BatteryEnergy" -> Quantity[100, "Wh"]}]	
+20000 mah to wh	PowerBankEnergy[Quantity[20000, "mAh"]]	
+power bank 10000 mah in wh	PowerBankEnergy[Quantity[10000, "mAh"]]	
+4s2p pack of 3.7 v 2500 mah cells	BatteryPack[{4, 2}, Quantity[37/10, "V"], Quantity[2500, "mAh"]]	
+linear regulator 12 v to 5 v at 500 ma	RegulatorHeat[Quantity[12, "V"], Quantity[5, "V"], Quantity[500, "mA"]]	
+555 timer 1k 10k 10 uf	Timer555[Quantity[1, "kohm"], Quantity[10, "kohm"], Quantity[10, "µF"]]	
+non inverting amplifier with 90k and 10k	NonInvertingGain[Quantity[90, "kohm"], Quantity[10, "kohm"]]	
+inverting amplifier with 100k and 10k	InvertingGain[Quantity[100, "kohm"], Quantity[10, "kohm"]]	
+resolution of a 10 bit adc at 5 v	ConverterStep[Quantity[5, "V"], 10]	
+12 v at 25% duty cycle	DutyVoltage[Quantity[12, "V"], 1/4]	
+buck converter 12 v to 3 v duty cycle	BuckDuty[Quantity[12, "V"], Quantity[3, "V"]]	
+boost converter 5 v to 20 v duty cycle	BoostDuty[Quantity[5, "V"], Quantity[20, "V"]]	
+20 dBm in mw	PowerOfLevel[20]	
+30 dbm to watts	PowerOfLevel[30]	
+how much power is -30 dbm	PowerOfLevel[-30]	
+100 mw in dbm	LevelOfPower[Quantity[100, "mW"]]	
+5 W to dbm	LevelOfPower[Quantity[5, "W"]]	
+gain in db from 1 V to 10 V	DecibelGain[Quantity[1, "V"], Quantity[10, "V"]]	
+gain from 1 W to 2 W	DecibelGain[Quantity[1, "W"], Quantity[2, "W"]]	
+wavelength of 100 MHz	RadioWaveLength[Quantity[100, "MHz"]]	
+wavelength of 433 mhz	RadioWaveLength[Quantity[433, "MHz"]]	
+half wave dipole for 145 MHz	DipoleLength[Quantity[145, "MHz"]]	
+quarter wave antenna for 433 MHz	QuarterWaveLength[Quantity[433, "MHz"]]	
+voltage drop 20 m of 2.5 mm2 at 16 a	VoltageDrop[Quantity[20, "m"], Quantity[5/2, "mm^2"], Quantity[16, "A"]]	
+resistance of 100 m of 1 mm^2 copper wire	WireResistance[Quantity[100, "m"], Quantity[1, "mm^2"], "copper"]	
+12 awg in mm2	GaugeSize[12]	
