@@ -10,6 +10,8 @@ use quod_expr::{Expr, Got, Leaf, Source, Wish};
 use std::sync::Arc;
 
 pub use quod_code::{Numeric, Program};
+/// Documents and inputs that move, as the notebook has them: cells, the .quod file, HTML, Markdown and LaTeX.
+pub use quod_document as document;
 pub use quod_expr::Named;
 pub mod draw;
 pub mod flate;

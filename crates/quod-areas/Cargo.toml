@@ -12,8 +12,10 @@ area-body = { path = "../../areas/body" }
 area-chance = { path = "../../areas/chance" }
 area-clock = { path = "../../areas/clock" }
 area-computing = { path = "../../areas/computing" }
-area-electricity = { path = "../../areas/electricity" }
+area-controls = { path = "../../areas/controls" }
+area-documents = { path = "../../areas/documents" }
 area-earth = { path = "../../areas/earth" }
+area-electricity = { path = "../../areas/electricity" }
 area-elements = { path = "../../areas/elements" }
 area-equations = { path = "../../areas/equations" }
 area-figures = { path = "../../areas/figures" }

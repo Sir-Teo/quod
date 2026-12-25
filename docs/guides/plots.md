@@ -66,6 +66,8 @@ Plot3D[Cos[x y], {x, -2, 2}, {y, -2, 2}]
 Manipulate[Plot[Sin[a x], {x, 0, 10}], {{a, 2}, 1, 6}]
 ```
 
+Menus, fields and buttons are in [Sliders and buttons](guide:controls).
+
 - Manipulate
 - Show
 - Graphics

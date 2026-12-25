@@ -1,0 +1,24 @@
+a sin(x) with a slider for a from 1 to 5	SlidFormula[a*Sin[x], a, 1, 5]	
+a^2 + 1 with a slider for a from 0 to 10	SlidFormula[a^2 + 1, a, 0, 10]	
+vary b from 0 to 3 in x^2 + b x	SlidFormula[x^2 + b*x, b, 0, 3]	
+animate sin(x + t) for t from 0 to 6	RunningFormula[Sin[x + t], t, 0, 6]	
+slider from 0 to 10	SliderOf[0, 10, Automatic]	
+a slider from 0 to 1 in steps of 0.1	SliderOf[0, 1, 1/10]	
+slider from 0 to 2 pi	SliderOf[0, 2*Pi, Automatic]	
+slider from 0 to 1000 step 50	SliderOf[0, 1000, 50]	
+dropdown menu of red, green, blue	MenuOf[{"red", "green", "blue"}]	
+radio buttons for small, medium, large	ChoicesOf[{"small", "medium", "large"}]	
+progress bar 30 %	ProgressOf[3/10, 1]	
+progress bar for 3 of 12	ProgressOf[3, 12]	
+link to https://example.com	LinkTo["https://example.com"]	
+tip calculator	TipCalculator	
+tip calculator for 4 people	TipForm[4]	
+percentage calculator	PercentCalculator	
+temperature converter	TemperatureConverter	
+length converter	LengthConverter	
+cm to inches converter	LengthForm["cm", "in"]	
+rule of three calculator	RuleOfThreeCalculator	
+pythagoras calculator	RightTriangleCalculator	
+circle calculator	CircleCalculator	
+speed calculator	SpeedCalculator	
+click counter	ClickCounter	

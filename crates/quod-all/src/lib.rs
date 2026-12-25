@@ -7,6 +7,7 @@ pub mod frozen;
 pub mod lock;
 pub mod names;
 mod reply;
+pub mod report;
 use quod_area::Area;
 use quod_areas::each;
 pub use quod_areas::{DUE, REVIEWED};

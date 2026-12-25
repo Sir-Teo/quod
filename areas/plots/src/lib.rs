@@ -75,7 +75,6 @@ pub const AREA: Area = Area::new("plots", "Plots and charts", &[
     drawn!("SphericalPlot3D", "a surface by its distance from the middle in each direction", "SphericalPlot3D[1, {t, 0, Pi}, {p, 0, 2 Pi}]").held(),
     drawn!("Show", "several pictures in one, with the looks of the first", "Show[Plot[x, {x, 0, 1}], ListPlot[{{0, 0}, {1, 1}}]]").held(),
     drawn!("Legended", "a picture with names for its curves", "Legended[Plot[Sin[x], {x, 0, 6}], \"sine\"]", "Legended[ListLinePlot[{{1, 4}, {2, 3}}], {\"us\", \"them\"}]").held(),
-    drawn!("Manipulate", "a picture with a slider for each letter that may change", "Manipulate[Plot[Sin[a x], {x, 0, 6}], {a, 1, 3}]").held(),
     together!("GraphicsRow", "pictures side by side", "GraphicsRow[{Plot[x, {x, 0, 1}], BarChart[{1, 2}]}]"),
     together!("GraphicsColumn", "pictures below each other", "GraphicsColumn[{Plot[x, {x, 0, 1}], BarChart[{1, 2}]}]"),
     together!("GraphicsGrid", "pictures in rows and columns", "GraphicsGrid[{{Plot[x, {x, 0, 1}], BarChart[{1, 2}]}}]"),

@@ -1,0 +1,9 @@
+[package]
+name = "quod-document"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+quod-expr.workspace = true

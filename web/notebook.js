@@ -159,7 +159,7 @@ onmessage = async ({ data }) => {
     await ready;
     if (data.lend) { const n = enc.encode(data.lend + '\\n'), b = new Uint8Array(n.length + data.bytes.length); b.set(n); b.set(data.bytes, n.length); input(b); w.quod_lend(); return; }
     if (data.reset) w.quod_reset();
-    const [f, t] = data.records ? ['quod_stale', data.records] : data.pull ? ['quod_pull', data.pull] : data.plot ? ['quod_plot', data.plot] : data.names ? ['quod_names', ''] : data.value ? ['quod_value', data.value] : ['quod_answer', data.who + '\\n' + data.text];
+    const [f, t] = data.records ? ['quod_stale', data.records] : data.pull ? ['quod_pull', data.pull] : data.turn ? ['quod_turn', data.turn] : data.plot ? ['quod_plot', data.plot] : data.names ? ['quod_names', ''] : data.value ? ['quod_value', data.value] : ['quod_answer', data.who + '\\n' + data.text];
     postMessage({ id: data.id, out: data.reset ? null : call(f, t, data.svg ? 1 : 0) });
   } catch (e) { postMessage({ id: data.id, crash: String(e && e.message || e) }); }
 };`;
@@ -322,6 +322,7 @@ function draw(s = core({ do: 'state' })) {
   for (const c of changed) patch(cells.get(c.id));
   group();
   if (document.activeElement !== $('#title')) $('#title').value = S.title;
+  document.body.classList.toggle('bare', bare());
   document.title = `${S.name} · Quod`;
   $('#undo').disabled = !S.undo;
   $('#redo').disabled = !S.redo;
@@ -549,7 +550,7 @@ function answer(c, a) {
 }
 /** What the page would show below the answer. A card from a file is the text of one; the picture comes back when the cell runs. */
 // Powers and π in a sentence, as on the page
-const { prose } = QuodCards({});
+const { prose, knob: turner, turned } = QuodCards({});
 function card(c, x) {
   if (!x.kind) return el('section', { className: 'card' }, el('h3', { textContent: x.title }), el('pre', { textContent: x.text }));
   const later = (kind, text) => run([insert(index(c.data.id) + 1, kind, text)]);
@@ -561,6 +562,7 @@ function card(c, x) {
     say,
     // While cells are running the picture stays as it is
     pull: async m => pumping ? null : (await engine.ask({ pull: `${m.handle} ${m.at.join(' ')}${m.draft ? ' draft' : ''}\n${m.source}` })).out,
+    turn: async m => pumping ? null : (await engine.ask({ turn: turned(m) })).out,
     draw: async m => {
       const { out } = await engine.ask({ plot: `${m.box.join(' ')}\n${m.source}`, svg: m.svg });
       if (!out || out.error) throw Error(out ? out.error : 'it was stopped');
@@ -715,75 +717,29 @@ function plot(p, W, names) {
 }
 
 // ---------- movable inputs ----------
-// Positions are computed on whole numbers, so that 0.1 + 0.2 is 0.3 on a slider.
-function grid(k) {
-  const d = Math.max(...[k.from, k.to, k.step].map(t => (t.split('.')[1] || '').length));
-  const big = t => { const [a, b = ''] = t.replace('-', '').split('.'); const v = BigInt((a || '0') + b.padEnd(d, '0')); return t.startsWith('-') ? -v : v; };
-  const plain = [k.from, k.to, k.step].every(t => /^-?\d*\.?\d*$/.test(t));
-  if (!plain) {
-    const [a, b, s] = [k.from, k.to, k.step].map(Number);
-    return { n: Math.floor((b - a) / s + 1e-9), at: i => String(+(a + i * s).toPrecision(12)), near: v => Math.round((v - a) / s) };
-  }
-  const [a, b, s] = [big(k.from), big(k.to), big(k.step)];
-  const text = v => {
-    const m = (v < 0n ? -v : v).toString().padStart(d + 1, '0');
-    const t = d ? `${m.slice(0, -d)}.${m.slice(-d)}`.replace(/\.?0+$/, '') : m;
-    return v < 0n ? `-${t}` : t;
-  };
-  return { n: Number((b - a) / s), at: i => text(a + BigInt(i) * s), near: v => Math.round((v - Number(k.from)) / Number(k.step)) };
-}
 const ICON = {
-  play: '<path d="M7 4.5v11l8.5-5.5z"/>', pause: '<path d="M7 5v10M13 5v10"/>',
   undo: '<path d="M7 5L3 9l4 4M3.5 9H12a4 4 0 010 8H9"/>', redo: '<path d="M13 5l4 4-4 4M16.5 9H8a4 4 0 000 8h3"/>',
 };
 const icon = n => { const s = svg('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' }); s.innerHTML = ICON[n]; return s; };
 function drawKnobs(c, ks) {
-  const shape = JSON.stringify(ks.map(k => [k.name, k.from, k.to, k.step, k.choices]));
+  const shape = JSON.stringify(ks.map(k => [k.name, k.from, k.to, k.step, k.choices, k.look, k.label]));
+  ks = ks.filter(k => k.look !== 'hidden');
   c.knobs.hidden = !ks.length;
   if (c.knobShape !== shape || !c.knobs.childElementCount) {
     c.knobShape = shape;
     c.dials = ks.map(k => knob(c, k));
-    c.knobs.replaceChildren(...c.dials.map(d => d.node));
+    c.knobs.replaceChildren(...c.dials.map(d => d.node), ...c.data.idle.length ? [el('p', { className: 'dim', textContent: `${c.data.idle.join(', ')}: this changes nothing here` })] : []);
   }
   ks.forEach((k, j) => c.dials[j].set(k.value));
 }
+// The parts to move are those of cards.js; what is moved here goes through the notebook, which keeps it in the file
 function knob(c, k) {
-  const id = c.data.id, put = value => { c.complaint = ''; slides.set(`${id} ${k.name}`, { id, name: k.name, value }); pump(); };
-  const name = el('label', { textContent: k.name });
-  if (k.choices) {
-    const bs = k.choices.map(v => el('button', { type: 'button', textContent: v, onclick: () => { seal(); put(v); } }));
-    return { node: el('div', { className: 'knob' }, name, el('div', { className: 'choices' }, ...bs)), set: v => bs.forEach((b, j) => { b.ariaPressed = String(k.choices[j] === v); }) };
-  }
-  const g = grid(k);
-  const r = el('input', { type: 'range', min: 0, max: g.n, step: 1, id: `k-${id}-${k.name}` });
-  name.htmlFor = r.id;
-  const num = el('input', { className: 'num', inputMode: 'decimal', ariaLabel: `Value of ${k.name}` });
-  const show = v => { if (!held) { r.value = g.near(Number(v)); r.setAttribute('aria-valuetext', v); } if (document.activeElement !== num) num.value = v; };
-  let held = false, timer = null, up = 1;
-  r.addEventListener('pointerdown', () => { held = true; });
-  for (const e of ['pointerup', 'pointercancel', 'blur']) r.addEventListener(e, () => { held = false; seal(); });
-  r.addEventListener('input', () => { const v = g.at(+r.value); num.value = v; r.setAttribute('aria-valuetext', v); put(v); });
-  num.addEventListener('change', () => { seal(); put(num.value.trim()); });
-  num.addEventListener('keydown', e => { if (e.key === 'Enter') num.blur(); });
-  const b = el('button', { className: 'icon', type: 'button', ariaLabel: `Play ${k.name}`, title: 'Play' }, icon('play'));
-  b.onclick = () => {
-    if (timer) { clearInterval(timer); timer = null; b.replaceChildren(icon('play')); b.ariaLabel = `Play ${k.name}`; seal(); return; }
-    b.replaceChildren(icon('pause'));
-    b.ariaLabel = `Pause ${k.name}`;
-    if (+r.value >= g.n) up = -1;
-    timer = setInterval(() => {
-      if (!b.isConnected) { clearInterval(timer); return; }
-      if (pumping) return; // the results set the pace
-      let i = +r.value + up * Math.max(1, Math.round(g.n / 100));
-      if (i >= g.n) { i = g.n; up = -1; } else if (i <= 0) { i = 0; up = 1; }
-      r.value = i;
-      const v = g.at(i);
-      num.value = v;
-      put(v);
-    }, 60);
-  };
-  const more = c.data.kind === 'slider' ? el('button', { className: 'edit', type: 'button', textContent: 'Edit', title: 'Change the name, range or step', onclick: () => { c.open = true; focusCell(id); } }) : null;
-  return { node: el('div', { className: 'knob' }, name, r, num, b, more), set: show };
+  const id = c.data.id;
+  return turner(k, {
+    id: `k-${id}-${k.name}`, rest: seal, busy: () => pumping, change() { c.complaint = ''; },
+    put: value => { slides.set(`${id} ${k.name}`, { id, name: k.name, value }); pump(); },
+    more: c.data.kind === 'slider' ? el('button', { className: 'edit', type: 'button', textContent: 'Edit', title: 'Change the name, range or step', onclick: () => { c.open = true; focusCell(id); } }) : null,
+  });
 }
 
 // ---------- colouring the code ----------
@@ -1605,19 +1561,22 @@ async function savePage(again) {
 function saveAs(format, again) { seal(); const r = core({ do: 'export', format }); save(r.name, r.mime, r.text, again); }
 const saveMain = () => ALONE ? savePage(true) : saveAs('quod', true);
 // `back`: the notebook that was here can be brought back.
-function openText(name, text, back = true) {
+// `theirs`: a file that somebody may have been sent. Nothing in it runs before the reader says so.
+function openText(name, text, back = true, theirs = false) {
   const old = back && S.order.length ? core({ do: 'export', format: 'quod' }).text : null;
   const s = core({ do: 'open', name, text });
   if (s.error) { banner(`${name} could not be opened. ${s.error}`); return false; }
   if (pumping) engine.stop('');
-  fresh(s);
+  fresh(s, theirs);
   handle = null;
   const from = { MathematicaNotebook: 'Mathematica notebook', MathematicaPackage: 'Wolfram Language file', Jupyter: 'Jupyter notebook', Markdown: 'Markdown file' }[s.source];
   const undo = old && old !== text && act('Bring back the one before', () => { if (openText('The notebook before', old)) store(); });
-  banner(from ? `Read from a ${from}.` : s.notes.length ? 'Opened with remarks.' : undo ? `${name === 'new.quod' ? 'New notebook' : S.title || name} is open.` : '', s.notes, s.notes.length ? 0 : 30000, undo);
+  const go = theirs && unfinished() && act('Run all', () => runAll(false));
+  banner(go ? `${S.title || name} is open. Some cells have no result yet, and nothing runs by itself.` : from ? `Read from a ${from}.` : s.notes.length ? 'Opened with remarks.' : undo ? `${name === 'new.quod' ? 'New notebook' : S.title || name} is open.` : '', s.notes, go || s.notes.length ? 0 : 30000, go, undo);
   return true;
 }
-function fresh(s) {
+const unfinished = () => S.order.some(id => ['new', 'stale'].includes(cells.get(id).data.status));
+function fresh(s, theirs = false) {
   for (const c of cells.values()) if (c.node) c.node.remove();
   cells.clear();
   group.key = here = null;
@@ -1626,19 +1585,19 @@ function fresh(s) {
   draw(s);
   scrollTo(0, 0);
   // Cells without results compute themselves; saved results stay as they were saved
-  if (S.mode === 'reactive' && S.order.some(id => ['new', 'stale'].includes(cells.get(id).data.status))) runAll(false);
+  if (!theirs && S.mode === 'reactive' && unfinished()) runAll(false);
   aged();
 }
 const picker = el('input', { type: 'file', accept: '.quod,.nb,.wl,.wls,.m,.ipynb,.md,.markdown,.html,.htm,.txt', hidden: true });
 document.body.append(picker);
-picker.addEventListener('change', async () => { const f = picker.files[0]; picker.value = ''; if (f && openText(f.name, await f.text())) store(); });
+picker.addEventListener('change', async () => { const f = picker.files[0]; picker.value = ''; if (f && openText(f.name, await f.text(), true, true)) store(); });
 addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
 addEventListener('drop', async e => {
   const f = e.dataTransfer.files[0];
   if (!f) return;
   e.preventDefault();
   if (!picker.accept.split(',').some(x => f.name.toLowerCase().endsWith(x))) return lend([...e.dataTransfer.files]);
-  if (openText(f.name, await f.text())) store();
+  if (openText(f.name, await f.text(), true, true)) store();
 });
 // A file of data that somebody chooses can be read by the calculations of this notebook, that one and no other. It stays in
 // the memory of this page: the notebook keeps what was worked out of it, and not the file.
@@ -1697,10 +1656,13 @@ $('#menu').onclick = e => menu(e.currentTarget, [
   ['Print…', `${MOD}P`, () => print()],
   ...ALONE ? [] : [null, ['Ask a question', '', () => { location.href = './'; }], ['Documentation', '', () => { window.open('docs/index.html', '_blank', 'noopener'); }]],
 ]);
+const bare = () => S.meta.code === 'hidden';
 const mode = m => { seal(); edit({ op: 'mode', mode: m }); seal(); core({ do: 'restart' }); draw(); };
 $('#settings').onclick = e => menu(e.currentTarget, [
   ['Keep results up to date', '', () => { mode('reactive'); runAll(false); }, S.mode === 'reactive', 'A change runs every cell that depends on it'],
   ['Mathematica order', '', () => mode('sequential'), S.mode === 'sequential', 'Cells run when you run them, one after another'],
+  null,
+  [bare() ? 'Show the code again' : 'Page without code', '', () => { seal(); edit({ op: 'code', show: bare() ? 'yes' : '' }); seal(); }, bare(), 'Text, inputs and results, for somebody who only uses it'],
   null,
   ...[['As the system', ''], ['Light', 'light'], ['Dark', 'dark']].map(([t, v]) => [t, '', () => { keep.set('quod.theme', v); theme(); }, (keep.get('quod.theme') || '') === v]),
   null,

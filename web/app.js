@@ -3,11 +3,12 @@
 'use strict';
 const $ = s => document.querySelector(s);
 // What cards.js needs to know from this page
-const { el, math, prose, piece, inline, sentence, GRADES, copy, wide, reach, CARDS, picture } = QuodCards({
+const { el, math, prose, piece, inline, sentence, GRADES, copy, wide, reach, CARDS, picture, turned } = QuodCards({
   ask: (text, q) => ask(text, q),
   more: r => ask('Everything about this', r.query),
   open: code => notebook(code),
   say: t => say(t),
+  turn: msg => busy() ? Promise.resolve(null) : engine.reply({ kind: 'turn', text: turned(msg) }),
   pull: msg => busy() ? Promise.resolve(null) : engine.reply({ kind: 'pull', ...msg }),
   draw: async msg => {
     if (busy() && now.page == null) throw Error('the engine is busy');
@@ -227,6 +228,7 @@ function finish() {
     say(now.why);
   } else {
     [...now.page.cards, ...now.cards].filter(c => TAIL.includes(c.kind) && !(c.code && /^[-\d/.]+$/.test(c.code))).reverse().forEach(place);
+    if (!now.why && !now.page.problem) page.append(report(now.whole || now.text));
     if (now.why) page.append(el('p', { className: 'pending' }, `${now.why} The rest of this page was not computed.`));
     seen.delete(now.key);
     // What time it was is not kept: it grows old
@@ -329,6 +331,22 @@ function place(c) {
   if (p) p.before(node); else page.append(node);
   if (c.kind === 'plot' || c.kind === 'bars') picture(node.querySelector('.body'), c);
   settle(node);
+}
+/** The whole answer as a file for somebody who wants to check it: reading, result, working, assumptions, sources, code. */
+function report(text) {
+  const told = el('span', { className: 'dim' });
+  told.setAttribute('role', 'status');
+  const file = (title, format, mime) => el('button', { type: 'button', textContent: title, onclick: async () => {
+    if (busy()) { told.textContent = 'The engine is busy.'; return; }
+    told.textContent = '';
+    const r = await engine.reply({ kind: 'report', text, format, ...who() });
+    if (r.text == null) { told.textContent = r.error || 'It was stopped.'; return; }
+    const a = el('a', { href: URL.createObjectURL(new Blob([r.text], { type: `${mime};charset=utf-8` })), download: `${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 50) || 'answer'}.${format}` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } });
+  return part('Report', 'report', [file('Web page', 'html', 'text/html'), file('Markdown', 'md', 'text/markdown'), file('LaTeX', 'tex', 'text/x-tex'), file('Notebook', 'quod', 'text/plain')],
+    el('p', { className: 'dim' }, 'This answer as a file: how it was read, the result, the working, what was assumed, and the sources. ', told));
 }
 // ---------- earlier questions ----------
 const list = () => { try { return JSON.parse(keep.get('quod.asked')) || []; } catch { return []; } };

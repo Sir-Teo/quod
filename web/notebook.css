@@ -214,17 +214,11 @@ figure svg text { fill: var(--dim); font: 12px var(--ui); font-variant-numeric: 
 
 /* movable inputs */
 .knobs { display: grid; gap: 2px; padding: 3px 0; }
-.knob { display: grid; grid-template-columns: minmax(28px, max-content) minmax(80px, 300px) 8ch 34px auto; gap: 14px; align-items: center; min-height: 36px; }
-.knob label { font: italic 19px var(--math); }
-.knob input[type="range"] { width: 100%; accent-color: var(--checked); margin: 0; height: 28px; }
-.knob input.num { width: 100%; border: 0; border-bottom: 1px solid var(--rule); background: none; font-variant-numeric: tabular-nums; padding: 2px 0; border-radius: 0; }
-.knob .icon { color: var(--dim); }
+/* A page without code: what is written stays in the file. A cell without a result is still being written */
+.bare .cell.code:is(:not(.active), :has(.out > *)) :is(.ed, .tag) { display: none; }
 .knob .edit { font-size: 13px; color: var(--dim); opacity: 0; }
 .cell:hover .knob .edit, .knob .edit:focus-visible, .cell.active .knob .edit { opacity: 1; }
 .knob .edit:hover { text-decoration: underline; }
-.choices { display: flex; flex-wrap: wrap; gap: 4px; }
-.choices button { padding: 3px 11px; border: 1px solid var(--bracket); border-radius: 4px; }
-.choices button[aria-pressed="true"] { background: var(--ink); color: var(--page); border-color: var(--ink); }
 
 /* ---------- the formula editor ---------- */
 .fx { position: relative; font: 21px/1.5 var(--math); padding: 4px 0; min-height: 42px; cursor: text; overflow-x: auto; overflow-y: hidden; white-space: nowrap; outline: 0; }
@@ -316,7 +310,6 @@ dialog .tool { background: var(--wash); }
   #palette .signs { grid-template-columns: repeat(9, 1fr); }
   #palette button { height: 40px; }
   #dock { padding: 4px 12px; gap: 12px; }
-  .knob { grid-template-columns: minmax(20px, max-content) minmax(60px, 1fr) 6ch 34px; gap: 10px; }
   .knob .edit { display: none; }
   .fold { left: -14px; width: 14px; opacity: 1; }
   .fold::before { left: 0; } .fold.shut::before { left: 3px; }

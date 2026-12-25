@@ -93,6 +93,23 @@ fn moving_a_slider() {
     s.run_with(&mut e, || true);
     assert_eq!(see(&s)[2], "49");
 }
+/// More forms of inputs than before: names for people, a box to tick, a menu. A position that was saved for a Manipulate
+/// counts, and one that its range no longer allows is forgotten.
+#[test]
+fn a_manipulate_with_all_inputs() {
+    let mut n = Notebook::default();
+    n.push(Kind::Code, "Manipulate[If[b, p r, -p], {{p, 2, \"price\"}, 0, 9, 1}, {b, {True, False}}, {r, {10, 20}, PopupMenu}, FrameLabel -> \"x\"]").set_attr("at-p", Some("3"));
+    n.cells[0].set_attr("at-r", Some("30"));
+    let mut s = Session::new(n, reader);
+    s.request_all();
+    assert!(s.run_with(&mut Quod::default(), || true));
+    assert_eq!(see(&s), ["30"]);
+    assert_eq!(s.controls(0).iter().map(|c| c.look.name()).collect::<Vec<_>>(), ["slider", "tick", "menu"]);
+    s.edit(Edit::Meta { name: "code".into(), value: Some("hidden".into()) }).unwrap();
+    assert!(s.notebook().bare() && !export::to_html(s.notebook()).contains("Manipulate"));
+    s.undo();
+    assert!(!s.notebook().bare() && export::to_html(s.notebook()).contains("Manipulate"));
+}
 #[test]
 fn mistakes_are_refused_with_a_reason() {
     let s = run(Mode::Reactive, &[(C, "Sin[x"), (C, "a = 1"), (C, "a = 2"), (C, "a"), (C, "1/0"), (Kind::Ask, "?? ##"), (C, "x + □")]);

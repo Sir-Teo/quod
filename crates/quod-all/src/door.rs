@@ -2,7 +2,7 @@
 //! understand goes to the older readers of `quod-ask`, until each of these is an area as well. Both give the same kind of
 //! page (docs/ASK.md).
 use crate::names::{gathered, typed, Last, Small};
-use quod_area::{draw, tables::Table};
+use quod_area::{document::{code::Look, live}, draw, tables::Table};
 use quod_ask::{Answer, Asked, Body, Brain, Card, Context, Credit, Grade, Link, Page, Piece, Problem, Reading, Row, Slider, Step};
 use quod_expr::{Expr, Node};
 use quod_host::{layout, page, table::Does, System};
@@ -231,7 +231,7 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let older = !errors && !code && crate::OLDER.lines().filter_map(|l| l.split('\t').next()).any(|o| leads.contains(&o));
     // A call that comes back as it was is no answer, unless it is one to look at, such as a grid. A pasted table belongs to nobody else, also
     // where it cannot be read
-    let looks = p.answers.iter().any(|a| a.line.record.value().is_ok_and(|v| !s.reader.table.picture(v) && (s.reader.table.boxes(v).is_some() || s.reader.table.wrong(v).is_some())));
+    let looks = p.answers.iter().any(|a| a.line.record.value().is_ok_and(|v| !s.reader.table.picture(v) && (live::live(v).is_some() || s.reader.table.boxes(v).is_some() || s.reader.table.wrong(v).is_some())));
     if errors || code || looks || pasted || !older && p.answers.iter().any(|a| a.line.record.value().is_ok_and(|v| *v != a.reading.expr)) {
         return (Asked::done(proved(show(s, &p), leads[0], || quod_ask::open(whole, cx, brain).page)), By::Areas);
     }
@@ -405,6 +405,16 @@ pub fn look_in(k: &Kernel, s: &System, title: &str, call: &Expr, v: &Expr, draft
     if v.head_name() == Some("Chart") {
         return Some(quod_ask::chart(k, if title == "Picture" { "Chart" } else { title }, v, draft));
     }
+    if let Some(l) = live::live(v) {
+        // A picture under sliders is drawn by the library for pictures, which moves it more smoothly
+        let plain = |l: &live::Live| l.idle.is_empty() && l.controls.iter().all(|c| matches!(c.look, Look::Slider | Look::Buttons) && c.names.is_empty());
+        let body = v.args().first().filter(|b| matches!(v.head_name(), Some("Manipulate" | "Animate")) && quod_graphics::is_graphic(b));
+        return Some(match (l, body) {
+            (Err(why), _) => Err(why),
+            (Ok(l), Some(_)) if plain(&l) => match quod_ask::chart(k, title, &Expr::call("Manipulate", v.args().to_vec()), draft) { Ok(c) => Ok(c), Err(_) => moved(k, s, title, v, l) },
+            (Ok(l), _) => moved(k, s, title, v, l),
+        });
+    }
     if let Some(t) = Table::of(v) {
         let (head, rows) = layout::first(&t, shown_of(t.rows), &|e| s.reader.table.say(e));
         return Some(Ok(Card::new("table", layout::counted(&t, shown_of(t.rows)), Body::Table { head, rows })));
@@ -418,10 +428,70 @@ pub fn look_in(k: &Kernel, s: &System, title: &str, call: &Expr, v: &Expr, draft
         return Some(Err(why));
     }
     if let Some(b) = s.reader.table.boxes(&numbered(s, v)) {
-        let door = layout::Door { table: &s.reader.table, html: &|e| inside(k, s, e), text: &|e| match look_in(k, s, "", e, e, false) { None => laid(s, e).text, Some(Err(why)) => why, Some(Ok(c)) => c.text().trim_end().replace("\n  ", "\n").trim_start().into() } };
-        return Some(Ok(Card::new("layout", if title == "Picture" { "Result" } else { title }, Body::Layout { html: door.html(&b), text: door.text(&b), code: call.to_string() })));
+        let (html, text) = boxed(k, s, &b);
+        return Some(Ok(Card::new("layout", if title == "Picture" { "Result" } else { title }, Body::Layout { html, text, code: call.to_string(), live: String::new() })));
     }
     drawing(k, s, title, call, v).map(Ok)
+}
+/// Boxes as markup and as lines of text.
+fn boxed(k: &Kernel, s: &System, b: &quod_area::layout::Boxes) -> (String, String) {
+    let door = layout::Door { table: &s.reader.table, html: &|e| inside(k, s, e), text: &|e| match look_in(k, s, "", e, e, false) { None => laid(s, e).text, Some(Err(why)) => why, Some(Ok(c)) => c.text().trim_end().replace("\n  ", "\n").trim_start().into() } };
+    (door.html(b), door.text(b))
+}
+/// What inputs move, as it is at this moment. A value that cannot be worked out leaves the inputs where they are, with the
+/// reason in its place, so that the next move can go on from there.
+fn moved(k: &Kernel, s: &System, title: &str, call: &Expr, l: live::Live) -> Result<Card, String> {
+    use quod_area::{document::json::Json, layout::Boxes};
+    let r = k.fork().answer(&l.now()?, page::limits(100_000_000));
+    let (b, grade) = match r.value() {
+        Ok(v) => {
+            let v = quod_ask::settled(k, v);
+            match s.reader.table.wrong(&v) {
+                Some(why) => (Boxes::Text(why), String::new()),
+                None => {
+                    // In words, as in an answer of its own
+                    let v = v.rebuild_with(&|e| matches!(e.as_sym()?.name(), "ComplexInfinity" | "Indeterminate").then(|| Expr::str("undefined")), &mut |t| t);
+                    (Boxes::Of(if l.decimal() { decimals(k, s, &v) } else { numbered(s, &v) }), reason(&r).to_string())
+                }
+            }
+        }
+        Err(e) => (Boxes::Text(e.text.clone()), String::new()),
+    };
+    // What has no place of its own in the body stands above it
+    let free: Vec<Boxes> = l.controls.iter().take(l.above).filter(|c| c.look != Look::Hidden).map(|c| Boxes::Input(c.name.clone(), c.said().into(), c.told())).collect();
+    let b = if free.is_empty() { b } else { Boxes::Column(free.into_iter().chain([b]).collect(), quod_area::layout::Side::Left) };
+    let own = r.notes().to_vec();
+    let (html, mut text) = boxed(k, s, &b);
+    let idle = (!l.idle.is_empty()).then(|| format!("{} {} nothing here", l.idle.join(", "), if l.idle.len() == 1 { "changes" } else { "change" }));
+    if let Some(t) = &idle { text += &format!("\n({t})") }
+    let said: Vec<String> = own.into_iter().chain(Some(grade).filter(|g| !g.is_empty())).chain(idle).chain((!l.own && !l.controls.is_empty()).then(|| "The letters move inside this result only".into())).collect();
+    let live = Json::obj(vec![("source", Json::s(call.to_string())), ("inputs", Json::Arr(l.controls.iter().map(live::json).collect())), ("said", Json::list(said))]).to_string();
+    Ok(Card::new("layout", if title == "Picture" { "Result" } else { title }, Body::Layout { html, text, code: call.to_string(), live }))
+}
+/// An input was moved or a button pressed: the letters of `source` with their values, and the card as it is then.
+pub fn turn(s: &System, own: &Kernel, source: &str, set: &[(&str, &str)], press: Option<usize>) -> Result<Card, String> {
+    let e = quod_expr::parse(source).map_err(|e| e.msg)?;
+    let mut l = live::live(&e).ok_or("Nothing moves in this")??;
+    for (n, v) in set { l.put(n, v)? }
+    if let Some(b) = press {
+        let r = own.fork().answer(&l.pressed(b)?, page::limits(50_000_000));
+        l.take(r.value().map_err(|e| e.text.clone())?)?;
+    }
+    moved(own, s, "Picture", &e, l)
+}
+/// Where a slider stands at 4.5, the square of it is wanted as 20.25 and its root as 2.12132: the numbers inside of `v` as
+/// decimals with six digits. Whole numbers stay.
+fn decimals(k: &Kernel, s: &System, v: &Expr) -> Expr {
+    fn number(s: &System, e: &Expr) -> bool {
+        e.is_number() || e.as_sym().is_some_and(|c| quod_expr::is_constant(c.name())) || !e.is_list() && !e.args().is_empty() && e.head_name().is_some_and(|h| !matches!(h, "Rule" | "Association") && s.reader.table.boxes(e).is_none()) && e.args().iter().all(|x| number(s, x))
+    }
+    let own = |e: &Expr| {
+        if e.as_int().is_some() || !number(s, e) { return None }
+        let x = k.fork().answer(&Expr::call("N", vec![e.clone()]), page::limits(5_000_000)).value().ok()?.as_real()?;
+        let r: f64 = format!("{x:.5e}").parse().ok()?;
+        Some(if r.fract() == 0.0 && r.abs() < 1e6 { Expr::from(r as i64) } else { Expr::real(r) })
+    };
+    numbered(s, &v.rebuild_with(&own, &mut |t| t))
 }
 /// `NumberForm[Pi, 5]` with the digits of Pi, which the areas have no way to work out.
 fn numbered(s: &System, v: &Expr) -> Expr {

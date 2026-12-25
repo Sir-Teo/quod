@@ -7,6 +7,7 @@
 use crate::format::{write, Outputs};
 use crate::model::Notebook;
 use crate::typeset::escape;
+pub use quod_document::import::{document, DOCUMENT};
 
 pub use quod_data::flate::{deflate, inflate};
 
@@ -41,7 +42,6 @@ pub fn squeeze(b: &[u8]) -> String {
 }
 
 // ---------- the file ----------
-pub(crate) const DOCUMENT: &str = "<script type=\"application/quod-notebook\" id=\"quod-document\">";
 /// What the page loads, in this order. In a single file each list is one part.
 pub const STYLES: [&str; 2] = ["cards.css", "notebook.css"];
 pub const SCRIPTS: [&str; 4] = ["plot.js", "plot3d.js", "cards.js", "notebook.js"];
@@ -96,15 +96,6 @@ pub fn single_file(n: &Notebook, p: &Parts) -> Result<String, String> {
 /// Keep text from ending the script element it is stored in.
 fn hide(t: &str) -> String {
     t.replace('&', "&amp;").replace('<', "&lt;")
-}
-fn unhide(t: &str) -> String {
-    t.replace("&lt;", "<").replace("&amp;", "&")
-}
-/// The .quod text inside a single-file page.
-pub fn document(html: &str) -> Result<String, String> {
-    let t = html.split_once(DOCUMENT).ok_or("This web page does not contain a Quod notebook")?.1;
-    let t = t.split_once("</script>").ok_or("This page ends too early")?.0;
-    Ok(unhide(t.strip_prefix('\n').unwrap_or(t)))
 }
 
 #[cfg(test)]

@@ -2,7 +2,7 @@
 // both use them. What differs between the two is in `host`:
 //   ask(text, query)  a link or a button that asks another question       more(reply)  what to do with a picture that was moved
 //   open(code)        opens code in a notebook, or null                   say(text)    tells it to a screen reader
-//   pull(msg), draw(msg)  promises of the engine's reply                  width()      how much room there is
+//   pull(msg), turn(msg), draw(msg)  promises of the engine's reply   width()      how much room there is
 //   value(code)       a promise of what code gives, as text, or null while the engine is busy
 //   wants()           are the steps to be open from the start?           rules         the way to the pages of the rules, or null
 'use strict';
@@ -172,6 +172,7 @@ const CARDS = {
   drawing: c => [[c.code ? host.open(c.code) : null], ...drawing(c)],
   // The engine wrote the markup and escaped what people wrote in it
   layout: c => {
+    if (c.live && host.turn) return [[c.code ? host.open(c.code) : null], ...moving(c)];
     const box = el('div', { className: 'layout', innerHTML: c.html });
     return [[c.code ? host.open(c.code) : null], wide(box, c.title), exercises(box)];
   },
@@ -211,6 +212,137 @@ function exercises(box) {
   const next = (l, n) => `Practice["${topic}", ${count}, "${l}", ${n}]`;
   return el('div', { className: 'more-steps' }, score, host.ask('Another sheet like this', next(level, +number + 1)), level === 'hard' ? null : host.ask('A harder one', next(level === 'easy' ? 'medium' : 'hard', number)),
     box.textContent.includes('Answers to sheet') ? null : host.ask('Answers', `AnswerKey[${all}]`));
+}
+
+// ---------- inputs ----------
+// Positions are computed on whole numbers, so that 0.1 + 0.2 is 0.3 on a slider.
+function grid(k) {
+  const d = Math.max(...[k.from, k.to, k.step].map(t => (t.split('.')[1] || '').length));
+  const big = t => { const [a, b = ''] = t.replace('-', '').split('.'); const v = BigInt((a || '0') + b.padEnd(d, '0')); return t.startsWith('-') ? -v : v; };
+  const plain = [k.from, k.to, k.step].every(t => /^-?\d*\.?\d*$/.test(t));
+  if (!plain) {
+    const [a, b, s] = [k.from, k.to, k.step].map(Number);
+    return { n: Math.floor((b - a) / s + 1e-9), at: i => String(+(a + i * s).toPrecision(12)), near: v => Math.round((v - a) / s) };
+  }
+  const [a, b, s] = [big(k.from), big(k.to), big(k.step)];
+  const text = v => {
+    const m = (v < 0n ? -v : v).toString().padStart(d + 1, '0');
+    const t = d ? `${m.slice(0, -d)}.${m.slice(-d)}`.replace(/\.?0+$/, '') : m;
+    return v < 0n ? `-${t}` : t;
+  };
+  return { n: Number((b - a) / s), at: i => text(a + BigInt(i) * s), near: v => Math.round((v - Number(k.from)) / Number(k.step)) };
+}
+const PLAY = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.5v11l8.5-5.5z"/></svg>', PAUSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M13 5v10"/></svg>';
+let seq = 0;
+/** One input with its label: `put(value)` for what it is moved to, `rest()` when the hand lets go. */
+function knob(k, { id = `in-${++seq}`, put, rest = () => {}, busy = () => false, change = () => {}, more = null }) {
+  const said = k.label || k.name, name = el('label', { textContent: said }), go = v => { change(); put(v); };
+  const shown = j => (k.names ? k.names[j] : human(k.choices[j]).replace(/^"(.*)"$/, '$1'));
+  const node = (...v) => el('div', { className: `knob ${k.look || 'slider'}` }, name, ...v, more);
+  if (k.look === 'tick') {
+    const b = el('input', { type: 'checkbox', id, onchange: () => { rest(); go(k.choices[+b.checked]); rest(); } });
+    name.htmlFor = id;
+    return { node: node(b), set: v => { b.checked = v === k.choices[1]; } };
+  }
+  if (k.look === 'menu') {
+    const m = el('select', { id, onchange: () => { rest(); go(k.choices[m.selectedIndex]); rest(); } }, k.choices.map((_, j) => el('option', {}, shown(j))));
+    name.htmlFor = id;
+    return { node: node(m), set: v => { m.selectedIndex = k.choices.indexOf(v); } };
+  }
+  if (k.choices) {
+    const bs = k.choices.map((v, j) => el('button', { type: 'button', textContent: shown(j), onclick: () => { rest(); go(v); } }));
+    const group = el('div', { className: 'choices' }, ...bs);
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', said);
+    return { node: node(group), set: v => bs.forEach((b, j) => b.setAttribute('aria-pressed', String(k.choices[j] === v))) };
+  }
+  if (k.from == null) {
+    const f = el('input', { className: 'field', id, value: k.value, autocomplete: 'off', spellcheck: false, onchange: () => { rest(); go(f.value); rest(); }, onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); f.blur(); } } });
+    name.htmlFor = id;
+    return { node: node(f), set: v => { if (document.activeElement !== f) f.value = v; } };
+  }
+  const g = grid(k);
+  const r = el('input', { type: 'range', min: 0, max: g.n, step: 1, id });
+  name.htmlFor = id;
+  const num = el('input', { className: 'num', inputMode: 'decimal', ariaLabel: `Value of ${said}` });
+  num.setAttribute('aria-label', `Value of ${said}`);
+  let held = false, timer = null, up = 1;
+  const show = v => { if (!held) { r.value = g.near(Number(v)); r.setAttribute('aria-valuetext', v); } if (document.activeElement !== num) num.value = v; };
+  r.addEventListener('pointerdown', () => { held = true; });
+  for (const e of ['pointerup', 'pointercancel', 'blur']) r.addEventListener(e, () => { held = false; rest(); });
+  r.addEventListener('input', () => { const v = g.at(+r.value); num.value = v; r.setAttribute('aria-valuetext', v); go(v); });
+  num.addEventListener('change', () => { rest(); go(num.value.trim()); });
+  num.addEventListener('keydown', e => { if (e.key === 'Enter') num.blur(); });
+  const b = el('button', { className: 'icon', type: 'button', title: 'Play', innerHTML: PLAY });
+  b.setAttribute('aria-label', `Play ${said}`);
+  b.onclick = () => {
+    if (timer) { clearInterval(timer); timer = null; b.innerHTML = PLAY; b.setAttribute('aria-label', `Play ${said}`); rest(); return; }
+    b.innerHTML = PAUSE;
+    b.setAttribute('aria-label', `Pause ${said}`);
+    if (+r.value >= g.n) up = -1;
+    timer = setInterval(() => {
+      if (!b.isConnected) { clearInterval(timer); return; }
+      if (busy()) return; // the results set the pace
+      let i = +r.value + up * Math.max(1, Math.round(g.n / 100));
+      if (i >= g.n) { i = g.n; up = -1; } else if (i <= 0) { i = 0; up = 1; }
+      r.value = i;
+      const v = g.at(i);
+      num.value = v;
+      go(v);
+    }, 60);
+  };
+  return { node: node(r, num, b), set: show };
+}
+/** Bring `a` into the form of `b`, and leave what somebody has in the hand: inputs, buttons and opened parts. */
+function morph(a, b) {
+  if (a.nodeName !== b.nodeName || a.dataset?.input !== b.dataset?.input) return a.replaceWith(b);
+  if (a.dataset?.input != null || a.isEqualNode(b)) return;
+  if (a.nodeType !== 1 || !a.querySelector('[data-input],[data-press],details')) return a.replaceWith(b);
+  if (a.nodeName !== 'DETAILS') for (const { name, value } of b.attributes) a.setAttribute(name, value);
+  const old = [...a.childNodes], fresh = [...b.childNodes];
+  fresh.forEach((n, k) => (old[k] ? morph(old[k], n) : a.append(n)));
+  old.slice(fresh.length).forEach(n => n.remove());
+}
+/** The message for the engine: the number of a button or nothing, the letters with their values, and what they stand in. */
+const turned = m => `${m.press ?? ''}\n${m.set.map(([n, v]) => `${n}\t${v}`).join('\n')}\n\n${m.source}`;
+/** A result with inputs in it. Each move is worked out by the engine; while it works, the last wish waits. */
+function moving(c) {
+  const box = el('div', { className: 'layout', innerHTML: c.html }), told = el('p', { className: 'dim' }), dials = [], source = c.live.source;
+  let values = new Map(), wish = false, presses = [], working = false;
+  const fill = card => {
+    if (card !== c) { const n = el('div', { innerHTML: card.html }); box.childNodes.length === n.childNodes.length ? [...box.childNodes].forEach((x, k) => morph(x, n.childNodes[k])) : box.replaceChildren(...n.childNodes); }
+    const seen = {}, all = card.live.inputs.filter(k => k.look !== 'hidden');
+    box.querySelectorAll('[data-input]').forEach(at => {
+      const name = at.dataset.input, k = all.filter(k => k.name === name)[seen[name] = (seen[name] ?? -1) + 1];
+      if (!k || at.firstElementChild) return;
+      const d = knob(k, { put: v => { values.set(name, v); wish = true; work(); }, busy: () => working });
+      dials.push([name, d]);
+      at.replaceChildren(d.node);
+    });
+    if (!wish) values = new Map(card.live.inputs.map(k => [k.name, k.value]));
+    for (const [n, d] of dials) d.set(values.get(n));
+    told.replaceChildren(prose(card.live.said.map(sentence).join(' ')));
+  };
+  const work = async () => {
+    if (working) return;
+    working = true;
+    while (wish || presses.length) {
+      const press = wish ? null : presses.shift(), set = [...values];
+      wish = false;
+      const r = await host.turn({ source, set, press });
+      if (r?.card) fill(r.card);
+      else if (r?.error) { told.textContent = sentence(r.error); values = new Map(set); }
+      else if (box.isConnected) {
+        // The engine has something else to do
+        await new Promise(f => setTimeout(f, 300));
+        if (press == null) wish = true; else presses.unshift(press);
+      }
+    }
+    working = false;
+  };
+  box.addEventListener('click', e => { const b = e.target.closest('[data-press]'); if (b) { presses.push(+b.dataset.press); work(); } });
+  fill(c);
+  return [wide(box, c.title), told];
 }
 
 // ---------- pictures ----------
@@ -335,5 +467,5 @@ function numberLine(spans) {
   }
   return n;
 }
-return { el, math, human, prose, piece, inline, sentence, GRADES, mark, copy, wide, reach, CARDS, picture };
+return { el, math, human, prose, piece, inline, sentence, GRADES, mark, copy, wide, reach, CARDS, picture, knob, turned };
 };

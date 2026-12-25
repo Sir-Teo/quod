@@ -34,7 +34,7 @@ pub fn import(name: &str, text: &str) -> Result<Imported, String> {
         Source::Jupyter
     } else if ext == "nb" || head.starts_with("(* Content-type: application/vnd.wolfram.mathematica") || head.starts_with("Notebook[{") {
         Source::MathematicaNotebook
-    } else if t.contains(crate::pack::DOCUMENT) {
+    } else if t.contains(DOCUMENT) {
         Source::QuodHtml
     } else {
         match ext.as_str() {
@@ -49,13 +49,22 @@ pub fn import(name: &str, text: &str) -> Result<Imported, String> {
     };
     let (notebook, notes) = match source {
         Source::Quod => format::parse_with_notes(t)?,
-        Source::QuodHtml => format::parse_with_notes(&crate::pack::document(t)?)?,
+        Source::QuodHtml => format::parse_with_notes(&document(t)?)?,
         Source::MathematicaNotebook => mathematica::read_nb(t)?,
         Source::MathematicaPackage => mathematica::read_wl(t)?,
         Source::Jupyter => read_ipynb(t)?,
         Source::Markdown => read_markdown(t),
     };
     Ok(Imported { notebook, source, notes })
+}
+
+/// The element of a page of its own that holds the notebook as text.
+pub const DOCUMENT: &str = "<script type=\"application/quod-notebook\" id=\"quod-document\">";
+/// The .quod text inside a single-file page.
+pub fn document(html: &str) -> Result<String, String> {
+    let t = html.split_once(DOCUMENT).ok_or("This web page does not contain a Quod notebook")?.1;
+    let t = t.split_once("</script>").ok_or("This page ends too early")?.0;
+    Ok(t.strip_prefix('\n').unwrap_or(t).replace("&lt;", "<").replace("&amp;", "&"))
 }
 
 /// Fences whose content Quod can run.

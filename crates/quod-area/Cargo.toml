@@ -9,3 +9,4 @@ license.workspace = true
 quod-num.workspace = true
 quod-expr.workspace = true
 quod-code.workspace = true
+quod-document.workspace = true

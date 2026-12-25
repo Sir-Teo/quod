@@ -178,6 +178,41 @@ function look() {
     await p.click('text=Everything about this');
     await p.waitForFunction(() => now.done && /7\.6 cm/.test(document.querySelector('.result')?.textContent || ''));
   });
+  await test('a form', async () => {
+    const q = 'tip calculator';
+    await p.goto(`${home}#q=${encodeURIComponent(q)}`);
+    await answered(p, q);
+    const has = t => p.waitForFunction(t => document.querySelector('.layout').textContent.includes(t), t, { timeout: 20000 });
+    await has('28.75');
+    await p.focus('.knob.field input');
+    await p.keyboard.press('Control+A');
+    await p.keyboard.type('100');
+    await p.keyboard.press('Enter');
+    await has('115.00');
+    await p.focus('.knob.slider input[type=range]');
+    await p.keyboard.press('ArrowRight');
+    await has('116.00');
+    same('the slider keeps the focus', await p.evaluate(() => document.activeElement.type), 'range');
+    await check(p, q);
+    for (const [name, says] of [['html', '<!doctype html>'], ['quod', 'quod notebook 1']]) {
+      const [d] = await Promise.all([p.waitForEvent('download'), p.click(`#part-report button:text-is("${{ html: 'Web page', quod: 'Notebook' }[name]}")`)]);
+      const t = fs.readFileSync(await d.path(), 'utf8');
+      if (!d.suggestedFilename().endsWith(name) || !t.startsWith(says)) fault('report', `${d.suggestedFilename()}: ${t.slice(0, 60)}`);
+    }
+    await p.setViewportSize({ width: 380, height: 800 });
+    const high = await p.evaluate(() => Math.max(...[...document.querySelectorAll('.layout tr')].map(r => r.getBoundingClientRect().height)));
+    if (high > 90) fault('a form on a phone', `a line is ${high} px high`);
+    await check(p, `${q}, 380 px`);
+    await p.setViewportSize({ width: 1280, height: 900 });
+    const count = 'click counter';
+    await p.goto(`${home}#q=${encodeURIComponent(count)}`);
+    await answered(p, count);
+    await p.focus('.qb-press');
+    for (let k = 0; k < 3; k++) await p.keyboard.press('Enter');
+    await p.waitForFunction(() => document.querySelector('.layout').textContent.startsWith('3'), null, { timeout: 20000 });
+    same('the button keeps the focus', await p.evaluate(() => document.activeElement.textContent), '+ 1');
+    await check(p, count);
+  });
   await test('sliders', async () => {
     const q = 'y = a x^2 + b x + c';
     await p.fill('#q', q); await p.press('#q', 'Enter'); await answered(p, q);
@@ -457,6 +492,35 @@ function look() {
     await said(id, 'kcal');
     // The table goes along when the notebook is saved as a page
     await alone(s, 'saved with a table', [['calories in 3 eggs', 'kcal', 'ask']]);
+    await c.close();
+  });
+  await test('forms in a notebook that somebody sent', async () => {
+    const c = await browser.newContext({ serviceWorkers: 'block' }), s = await c.newPage();
+    await s.goto(`${home}notebook.html`);
+    await s.waitForSelector('html[data-ready]', { timeout: 60000 });
+    const text = 'quod notebook 1\ntitle: Sent\n\n--- code\nDynamicModule[{n = 0}, Column[{Button["more", n = n + 1], Dynamic[n^2]}]]\n\n--- code\nManipulate[a^2, {a, 0, 10, 1}]\n';
+    await s.setInputFiles('input[accept*=".quod"]', { name: 'sent.quod', mimeType: 'text/plain', buffer: Buffer.from(text) });
+    await s.waitForSelector('#banner:not([hidden])');
+    await s.waitForTimeout(1500);
+    same('nothing runs when a file is opened', await s.evaluate(() => document.querySelectorAll('#doc .out > *').length), 0);
+    await s.click('#banner button:text-is("Run all")');
+    await s.waitForSelector('.qb-press', { timeout: 60000 });
+    await s.waitForSelector('.knob.slider input[type=range]');
+    await s.focus('.qb-press');
+    for (const want of ['1', '4', '9']) {
+      await s.keyboard.press('Enter');
+      await s.waitForFunction(want => [...document.querySelectorAll('.layout')].some(n => n.textContent.includes(want)), want, { timeout: 20000 });
+    }
+    if (await s.evaluate(() => document.body.innerText.includes('is not a function'))) fault('a form in a notebook', 'it speaks of its own parts');
+    await s.focus('.knobs input[type=range]');
+    for (let k = 0; k < 7; k++) await s.keyboard.press('ArrowRight');
+    await s.waitForFunction(() => [...document.querySelectorAll('.out')].some(n => n.textContent.includes('49')), null, { timeout: 20000 });
+    await s.click('#settings');
+    await s.click('text=Page without code');
+    await s.waitForTimeout(500);
+    if (await s.evaluate(() => /Manipulate\[|DynamicModule\[/.test(document.body.innerText))) fault('a page without code', 'it shows code');
+    if (!await s.evaluate(() => document.querySelector('.qb-press').checkVisibility() && document.querySelector('.knobs input').checkVisibility())) fault('a page without code', 'the inputs are gone');
+    if (SHOTS) await s.screenshot({ path: path.join(SHOTS, 'without-code.png') });
     await c.close();
   });
   await browser.close();

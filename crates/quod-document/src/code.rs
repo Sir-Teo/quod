@@ -55,7 +55,7 @@ fn scan(src: &[char], mut f: impl FnMut(usize, char, bool)) {
     }
 }
 /// Replace % by a name. In plain-English cells "15% of 80" stays a percentage.
-pub(crate) fn mark(src: &str, words: bool) -> String {
+pub fn mark(src: &str, words: bool) -> String {
     let cs: Vec<char> = src.chars().collect();
     let mut o = String::with_capacity(src.len());
     let mut run = false; // inside %%12
@@ -85,7 +85,7 @@ fn unmark(s: &str) -> String {
     s.replace(MARK, "%")
 }
 /// The reference a marked name stands for.
-pub(crate) fn as_ref(e: &Expr) -> Option<Ref> {
+pub fn as_ref(e: &Expr) -> Option<Ref> {
     if let Some(s) = e.as_sym() {
         let n = s.name();
         let d = n.trim_start_matches(MARK);
@@ -105,7 +105,7 @@ pub(crate) fn as_ref(e: &Expr) -> Option<Ref> {
     }
 }
 /// Every reference in a marked piece of text, for cells that are not code.
-pub(crate) fn refs_in(marked: &str) -> Vec<(std::ops::Range<usize>, Ref)> {
+pub fn refs_in(marked: &str) -> Vec<(std::ops::Range<usize>, Ref)> {
     let mut v = vec![];
     let mut at = 0;
     while let Some(k) = marked[at..].find(MARK) {
@@ -297,13 +297,47 @@ pub fn as_code(e: &Expr) -> String {
 pub enum Range {
     Between { from: String, to: String, step: String },
     Choice(Vec<String>),
+    /// Any expression, typed into a field.
+    Formula,
+    /// A number, typed into a field.
+    Number,
+    /// Any text, kept without its quotes.
+    Text,
+}
+/// What a reader sees of an input. The values it can have are in its [`Range`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Look {
+    #[default]
+    Slider,
+    Buttons,
+    Menu,
+    /// A box to tick. The second of the two choices is the ticked one.
+    Tick,
+    Field,
+    /// A letter that only buttons change.
+    Hidden,
+}
+impl Look {
+    pub fn name(self) -> &'static str {
+        match self { Look::Slider => "slider", Look::Buttons => "buttons", Look::Menu => "menu", Look::Tick => "tick", Look::Field => "field", Look::Hidden => "hidden" }
+    }
 }
 /// A named input. Numbers are kept as typed and used exactly: 0.1 is one tenth.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct Control {
     pub name: String,
     pub value: String,
     pub range: Range,
+    /// What stands beside it. Empty: its name.
+    pub label: String,
+    /// Names for the choices, if they have other ones than their values.
+    pub names: Vec<String>,
+    pub look: Look,
+}
+impl Default for Range {
+    fn default() -> Range {
+        Range::Formula
+    }
 }
 fn decimal(t: &str) -> Option<f64> {
     let t = t.trim();
@@ -345,7 +379,7 @@ pub fn slider(src: &str) -> Result<Control, String> {
         if !cs.iter().any(|c| c == v.trim()) {
             return Err(format!("The value {} is not among the choices", v.trim()));
         }
-        return Ok(Control { name: name.into(), value: v.trim().into(), range: Range::Choice(cs) });
+        return Ok(Control { name: name.into(), value: v.trim().into(), range: Range::Choice(cs), look: Look::Buttons, ..Control::default() });
     }
     let w: Vec<&str> = rest.split_whitespace().collect();
     let (v, a, b, st) = match w[..] {
@@ -371,7 +405,7 @@ fn split_commas(s: &str) -> Vec<String> {
     }
     v
 }
-fn between(name: &str, v: Option<&str>, a: &str, b: &str, st: Option<&str>) -> Result<Control, String> {
+pub(crate) fn between(name: &str, v: Option<&str>, a: &str, b: &str, st: Option<&str>) -> Result<Control, String> {
     let num = |t: &str| decimal(t).ok_or_else(|| format!("The slider {name} needs plain numbers, and “{t}” is not one"));
     let (x, y) = (num(a)?, num(b)?);
     if x >= y {
@@ -397,7 +431,7 @@ fn between(name: &str, v: Option<&str>, a: &str, b: &str, st: Option<&str>) -> R
     if z < x || z > y {
         return Err(format!("The value {v} of {name} lies outside {a} to {b}"));
     }
-    Ok(Control { name: name.into(), value: v.into(), range: Range::Between { from: a.into(), to: b.into(), step } })
+    Ok(Control { name: name.into(), value: v.into(), range: Range::Between { from: a.into(), to: b.into(), step }, ..Control::default() })
 }
 impl Control {
     /// The slider cell for this input, set to a new value.
@@ -405,67 +439,47 @@ impl Control {
         match &self.range {
             Range::Between { from, to, step } => format!("{} = {} from {from} to {to} step {step}", self.name, value.trim()),
             Range::Choice(c) => format!("{} = {} in {}", self.name, value.trim(), c.join(", ")),
+            Range::Formula | Range::Number | Range::Text => format!("{} = {}", self.name, value.trim()),
         }
     }
     /// The value as an exact expression.
     pub fn exact(&self) -> Result<Expr, String> {
+        if self.range == Range::Text { return Ok(Expr::str(&self.value)) }
         parse(&exact(&self.value)).map_err(|e| e.msg)
     }
-}
-/// `Manipulate[body, {a, 0, 10}, {{b, 2}, 0, 5, 1}, {c, {1, 2, 3}}]`.
-pub fn manipulate(e: &Expr) -> Option<Result<(Expr, Vec<Control>), String>> {
-    let [body, specs @ ..] = e.args_of("Manipulate")? else { return Some(Err(HELP.into())) };
-    const HELP: &str = "Write Manipulate[expression, {a, 0, 10}] with a range for each input";
-    let one = |s: &Expr| -> Result<Control, String> {
-        let v = s.args_of("List").ok_or(HELP)?;
-        let text = |e: &Expr| -> String {
-            // Whole and decimal bounds; 1/2 is also common
-            match e.as_int().map(|n| n.to_string()) {
-                Some(t) => t,
-                None => match quod_num_value(e) {
-                    Some(x) => x.to_string(),
-                    None => e.to_string(),
-                },
-            }
-        };
-        let (name, init) = match v.first().and_then(|h| h.args_of("List")) {
-            Some([n, i, ..]) => (n, Some(text(i))),
-            _ => (v.first().ok_or(HELP)?, None),
-        };
-        let name = name.as_sym().ok_or(HELP)?.name();
-        if let [_, l] = v {
-            if let Some(cs) = l.args_of("List").filter(|c| !c.is_empty()) {
-                let cs: Vec<String> = cs.iter().map(|c| c.to_string()).collect();
-                let value = init.filter(|i| cs.contains(i)).unwrap_or(cs[0].clone());
-                return Ok(Control { name: name.into(), value, range: Range::Choice(cs) });
-            }
+    /// Take a new value, or say why it cannot be one.
+    pub fn put(&mut self, value: &str) -> Result<(), String> {
+        let v = value.trim();
+        match &self.range {
+            Range::Between { from, to, step } => { between(&self.name, Some(v), from, to, Some(step))?; }
+            Range::Choice(c) => match c.iter().find(|c| *c == v || c.strip_prefix('"').and_then(|c| c.strip_suffix('"')) == Some(v)) {
+                Some(c) => { self.value = c.clone(); return Ok(()) }
+                None => return Err(format!("The value {v} is not among the choices")),
+            },
+            Range::Formula | Range::Number if v.is_empty() => return Err(format!("The field {} is empty", self.said())),
+            Range::Number => { parse(v).ok().filter(|e| crate::live::number(e).is_some()).ok_or_else(|| format!("“{v}” is no number{}", if v.contains(',') { ". Decimals are written with a point" } else { "" }))?; }
+            Range::Formula => { parse(v).map_err(|e| format!("I can't read “{v}”: {}", e.msg))?; }
+            Range::Text => {}
         }
-        match v {
-            [_, a, b] => between(name, init.as_deref(), &text(a), &text(b), None),
-            [_, a, b, s] => between(name, init.as_deref(), &text(a), &text(b), Some(&text(s))),
-            _ => Err(HELP.into()),
+        self.value = if self.range == Range::Text { value.into() } else { v.into() };
+        Ok(())
+    }
+    /// The value with what it may be, for places where nothing can move: `3 (0 to 10)`.
+    pub fn told(&self) -> String {
+        let shown = |v: &String| match &self.range { Range::Choice(c) => c.iter().position(|c| c == v).and_then(|k| self.names.get(k)).unwrap_or(v).clone(), _ => v.clone() };
+        match &self.range {
+            Range::Between { from, to, .. } => format!("{} ({from} to {to})", self.value),
+            Range::Choice(_) if self.look == Look::Tick => if self.value == "True" { "yes".into() } else { "no".into() },
+            Range::Choice(c) if c.len() < 13 => format!("{} ({})", shown(&self.value), c.iter().map(shown).collect::<Vec<_>>().join(", ")),
+            Range::Choice(c) => format!("{} (one of {})", shown(&self.value), c.len()),
+            _ => self.value.clone(),
         }
-    };
-    if specs.is_empty() {
-        return Some(Err(HELP.into()));
     }
-    Some(specs.iter().filter(|s| s.args_of("Rule").is_none()).map(one).collect::<Result<Vec<_>, _>>().map(|c| (body.clone(), c)))
-}
-/// Value of a number or a quotient of numbers.
-fn quod_num_value(e: &Expr) -> Option<f64> {
-    if let Node::Real(x) = e.node() {
-        return Some(*x);
-    }
-    if let Some(n) = e.as_i64() {
-        return Some(n as f64);
-    }
-    match (e.head_name()?, e.args()) {
-        ("Times", a) => a.iter().map(quod_num_value).product(),
-        ("Power", [b, n]) if n.is_int(-1) => quod_num_value(b).filter(|b| *b != 0.0).map(|b| 1.0 / b),
-        _ => None,
+    /// What people call it.
+    pub fn said(&self) -> &str {
+        if self.label.is_empty() { &self.name } else { &self.label }
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -536,13 +550,5 @@ mod tests {
             Range::Between { step, .. } => assert_eq!(step, "0.05"),
             _ => panic!(),
         }
-    }
-    #[test]
-    fn manipulate_forms() {
-        let m = |s: &str| manipulate(&parse(s).unwrap()).unwrap();
-        let (b, c) = m("Manipulate[Plot[Sin[a x], {x, 0, 1}], {a, 1, 5}, {{b, 2}, 0, 5, 1/2}, {c, {u, v}}]").unwrap();
-        assert_eq!(b.head_name(), Some("Plot"));
-        assert_eq!((c[0].value.as_str(), c[1].value.as_str(), c[2].value.as_str()), ("1", "2", "u"));
-        assert!(m("Manipulate[x]").is_err() && m("Manipulate[]").is_err() && m("Manipulate[x, {a, b, c}]").is_err());
     }
 }
