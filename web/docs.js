@@ -254,7 +254,9 @@ function fits(w, e, loose) {
   each(e.name, 12, 8);
   if (best < 12) each(e.words, 9, 5);
   if (!best) each(e.rest, 4, 2);
-  if (!best && loose && w.length > 3) for (const x of [...e.name, ...e.words]) if (x.length > 3 && slips(w, x, w.length > 6 ? 2 : 1) <= (w.length > 6 ? 2 : 1)) { best = 4; break; }
+  // One slip is likelier than two: Fatorial is Factorial before it is a tutorial
+  const most = w.length > 6 ? 2 : 1;
+  if (!best && loose && w.length > 3) for (const x of [...e.name, ...e.words]) if (x.length > 3) { const n = slips(w, x, most); if (n <= most) best = Math.max(best, n < 2 ? 4 : 1); }
   return best;
 }
 function find(text) {

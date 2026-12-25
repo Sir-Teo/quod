@@ -684,6 +684,13 @@ pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
 }
 
 // ---------- questions without an answer ----------
+/// Dice and coins of which there are none
+pub fn nothing(t: &str) -> Option<String> {
+    let lo = t.to_lowercase();
+    let w: Vec<&str> = lo.split_whitespace().map(|w| w.trim_end_matches(['?', '.', ','])).collect();
+    let p = w.windows(2).find(|p| matches!(p[0], "0" | "zero" | "no") && matches!(p[1], "dice" | "die" | "coins"))?;
+    Some(format!("Nothing can happen with {} {}. Say how many there are, at least one", p[0], p[1]))
+}
 /// The name of a statistic without any numbers, which must not be read as a formula
 pub fn empty(t: &str) -> Option<String> {
     let lo = t.to_lowercase();

@@ -41,7 +41,7 @@ fn a_session_answers_questions_in_words() {
     let r = ask("molar mass of glucose").unwrap();
     assert_eq!((r.shown().as_str(), r.grade), ("180.16 g/mol", quod_kernel::Grade::Sourced));
     assert!(r.sources().iter().any(|s| s.contains("IUPAC")) && r.notes[0] == "Read as molar mass of C6H12O6", "{:?}", r.notes);
-    for (q, a) in [("triangle with sides 3, 4, 5", "36.86"), ("probability of 3 heads in 5 coin flips", "5/16"), ("asymptotes of 1/(x-1)", "y = 0"), ("gradient of x^2 y", "{2*x*y, x^2}"), ("255 in hexadecimal", "FF"), ("0x1F in decimal", "31"), ("5 V * 3 A", "15 W"), ("10 N * 5 m", "50"), ("quartiles of 1, 2, 3, 4, 5", "Q2 = 3")] {
+    for (q, a) in [("triangle with sides 3, 4, 5", "36.86"), ("probability of 3 heads in 5 coin flips", "0.3125"), ("asymptotes of 1/(x-1)", "y = 0"), ("gradient of x^2 y", "{2*x*y, x^2}"), ("255 in hexadecimal", "FF"), ("0x1F in decimal", "31"), ("5 V * 3 A", "15 W"), ("10 N * 5 m", "50"), ("quartiles of 1, 2, 3, 4, 5", "Q2 = 3")] {
         assert!(ask(q).unwrap().shown().contains(a), "{q}");
     }
     for (q, m) in [("weather tomorrow", "no live data"), ("molar mass of", "Try, for example, molar mass of glucose"), ("asdfgh qwerty", "asdfgh"), ("Foo[", "ends too early")] {

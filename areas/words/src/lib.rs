@@ -94,7 +94,7 @@ pub const AREA: Area = Area::new("words", "Words", &[
 
     // ---------- sounds ----------
     Entry::run("Rhymes[word: EnglishWord] -> Any", "words that rhyme with this one, the common ones first", Sourced, sound::rhymes).cite(CMU)
-        .ask(&[concat!("(rhyme|rhymes|words that rhyme|words rhyming|rhyming words|what rhymes|what word rhymes|what words rhyme|a word that rhymes|word that rhymes|rhymes for) (with|for|to|) ", the!(), " {word}"), "{word} (rhymes|rhyme|rhyming words)"])
+        .ask(&[concat!("(rhyme|rhymes|words that rhyme|words rhyming|rhyming words|what rhymes|what are the rhymes|what are the rhymes of|rhymes of|rhyme of|the rhymes of|what word rhymes|what words rhyme|a word that rhymes|word that rhymes|rhymes for) (with|for|to|) ", the!(), " {word}"), "{word} (rhymes|rhyme|rhyming words)"])
         .examples(&[("Part[Rhymes[\"cat\"], 1, 1]", "\"at\""), ("what rhymes with orange", "\"no word in the pronouncing dictionary rhymes with orange\""), ("Part[Rhymes[\"nation\"], 1, 1]", "\"station\""), ("rhymes with ocean", "Row[{\"motion\", \"notion\", \"potion\", \"lotion\", \"commotion\", \"devotion\", \"emotion\", \"promotion\", \"demotion\", \"locomotion\"}, \", \"]"), ("Rhymes[\"flumpish\"]", "refused not in the dictionary")]),
     Entry::run("RhymeQ[word: EnglishWord, other: EnglishWord] -> Truth", "do two words rhyme?", Sourced, sound::rhyme).cite(CMU)
         .ask(&["(does|do) {word} rhyme with {other}", "(do|does) {word} and {other} rhyme"])

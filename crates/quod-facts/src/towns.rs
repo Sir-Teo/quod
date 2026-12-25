@@ -5,7 +5,7 @@ use crate::data::City;
 use crate::names::{country, norm, other_name, place};
 use quod_area::{pack, Pack};
 
-static TOWNS: Pack = pack!("../data/towns.txt");
+static TOWNS: Pack = pack!("../data/towns.txt", 0x533c90df695f650f);
 
 fn towns() -> impl Iterator<Item = City> {
     let mut head = ("", "", "");

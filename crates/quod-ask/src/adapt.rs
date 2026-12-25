@@ -253,10 +253,6 @@ fn condition(c: &Expr) -> Piece {
 }
 /// A finished answer of the evaluator as a page. Its grade and conditions are taken over as they are.
 pub fn from_kernel(a: reply::Reply, area: &'static str, text: Option<&str>) -> Found {
-    // The numbers of a chart had to be worked out, and now it can be drawn
-    if let Some(r) = a.result.as_ref().filter(|r| r.head_name().is_some_and(depth::of_data) && quod_graphics::is_graphic(r)) {
-        if let Ok(p) = crate::graph::picture(r, in_words(&a.question)) { return p }
-    }
     // Units are read as they were typed; the call that stands for them is for the notebook
     let input = Some(a.question.clone()).filter(|e| text.is_none() || !matches!(e.head_name(), Some("UnitConvert" | "Quantity" | "PhysicalConstant")));
     let working = beside::working(&a);
@@ -695,7 +691,7 @@ pub fn from_facts(a: quod_facts::FactAnswer) -> Found {
     // "2025" is a year, "2022 adjustment" an edition; "always" and "current" say nothing
     let v = a.valid.trim();
     if !v.contains("undated") && v.chars().any(|c| c.is_ascii_digit()) {
-        f = f.as_usual(if v.chars().any(char::is_alphabetic) { format!("Figures from the {v}") } else { format!("Figures for {v}") });
+        f = f.as_usual(if v.chars().any(char::is_alphabetic) { format!("Figures from {}{v}", if v.starts_with(|c: char| c.is_ascii_digit()) { "" } else { "the " }) } else { format!("Figures for {v}") });
     }
     if let Some(v) = a.value.as_ref().filter(|v| v.show_range() != "exact" && !a.notes.iter().any(|n| n.starts_with("The sources disagree"))) {
         f = f.note(if a.range_means.is_empty() { format!("Range: {}", v.show_range()) } else { format!("Range: {}: {}", v.show_range(), a.range_means) });

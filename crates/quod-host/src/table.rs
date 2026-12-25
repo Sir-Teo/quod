@@ -530,6 +530,10 @@ impl Table {
         if let Some(d) = e.as_rat().and_then(|r| decimal(&r)) {
             return d;
         }
+        // "16.7%" is ready to be read. To ask every kind whether it is one of theirs would fetch the tables of food and words
+        if let Some(t) = e.as_str().filter(|t| t.starts_with(|c: char| c.is_ascii_digit()) && !t.contains(char::is_alphabetic)) {
+            return t.into();
+        }
         if let (Some(a @ [f, .., given]), Some(form)) = (e.args_of("SolveFor"), e.args_of("SolveFor").and_then(|a| self.form(a[0].as_str()?))) {
             let (Does::Relation(l) | Does::System(l)) = &form.does else { return f.to_string() };
             let word = |e: &Expr| e.as_str().map_or(String::new(), |n| l.find(n).map_or(n.into(), |k| l.letters[k].key.clone()));
@@ -539,6 +543,10 @@ impl Table {
         }
         if let Some([k, v]) = e.args_of("Rule").filter(|r| r[0].as_str().is_some()) {
             return format!("{} = {}", k.as_str().unwrap_or(""), self.say(v));
+        }
+        // One of several answers that are lists of words each
+        if let Some([v, by]) = e.args_of("Row").filter(|r| r.len() == 2 && r[0].is_list()) {
+            return format!("{{{}}}", v.args().iter().map(|x| x.as_str().map_or_else(|| self.say(x), String::from)).collect::<Vec<_>>().join(by.as_str().unwrap_or(", ")));
         }
         // A kind that bears the name of the value says it, where a wider one has no words of its own.
         let own = || self.kinds.iter().position(|k| e.head_name() == Some(k.name)).filter(|k| self.fit(e, *k) == Fit::Yes).and_then(|k| self.kinds[k].def.short);

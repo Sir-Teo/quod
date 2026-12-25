@@ -27,4 +27,4 @@ power series solution of y' = y, y(0) = 1	PowerSeriesSolution[{{Derivative[1][y]
 series solution of y'' = x y, y(0) = 1, y'(0) = 0	PowerSeriesSolution[{{Derivative[2][y][x] == x*y[x], y[0] == 1, Derivative[1][y][0] == 0}, y, x}, 6]	
 find y(2) if y' = 2y, y(0) = 3	ODEValue[{{Derivative[1][y][x] == 2*y[x], y[0] == 3}, y, x}, 2]	As a decimal
 y' = x^2 + y^2, y(0) = 0, value at 1	ODEValue[{{Derivative[1][y][x] == x^2 + y[x]^2, y[0] == 0}, y, x}, 1]	
-euler's method for y' = y, y(0) = 1, h = 0.1, find y(0.5)	EulerSteps[{{Derivative[1][y][x] == y[x], y[0] == 1}, y, x}, 1/10, 1/2]	
+euler's method for y' = y, y(0) = 1, h = 0.1, find y(0.5)	EulerMethod[{{Derivative[1][y][x] == y[x], y[0] == 1}, y, x}, 1/10, 1/2]	

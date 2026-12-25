@@ -1,8 +1,21 @@
 # Quod
 
-A computer algebra system in Rust that says how far each answer has been verified.
+**Try it in your browser: [Ask a question](https://teozeng.dev/quod/), [open the notebook](https://teozeng.dev/quod/notebook.html) or [read the documentation](https://teozeng.dev/quod/docs/index.html).** Nothing to install, no account, and what you type stays on your device.
 
-Ask in plain words (`integrate x^2 sin x`, `solve y'' + y = sin(2x)`, `60 mph to m/s`) or in Wolfram-style code (`fib[n_] := fib[n-1] + fib[n-2]`). It runs in a terminal or entirely inside a browser tab. No server, no account, no third-party crates.
+Quod is a computer algebra system in Rust that says how far each answer has been verified. When it is not sure, it says so or refuses. It is for pupils who want to see the steps and for people who do mathematics for a living.
+
+Ask in plain words or in Wolfram-style code:
+
+| | |
+|---|---|
+| `integrate x^2 sin x` | the antiderivative, with steps and a graph |
+| `solve y'' + y = sin(2x)` | the solutions of a differential equation, proved |
+| `60 mph to m/s` | units, with exact legal definitions |
+| `chance of at least one 6 in 4 rolls` | the exact fraction, and 1,000 tries for comparison |
+| `ph of 0.1 M acetic acid` | worked out from the equilibrium |
+| `fib[n_] := fib[n-1] + fib[n-2]` | a small program |
+
+It runs in a terminal or entirely inside a browser tab. No server, no artificial intelligence, no third-party code.
 
 ```
 $ quod "simplify (x^2-1)/(x-1)"
@@ -31,7 +44,7 @@ For equations, "proved" covers the whole claim: each solution shown is one, and 
 
 ## Run it
 
-You need a recent stable Rust toolchain (developed on 1.90).
+The [live site](https://teozeng.dev/quod/) needs nothing. To run it yourself you need a recent stable Rust toolchain.
 
 Terminal:
 
@@ -47,7 +60,7 @@ sh scripts/build-web.sh
 python3 -m http.server 8731 --directory web
 ```
 
-Then open <http://localhost:8731>. Any static file host works. The engine is WebAssembly in two files of about 10.5 MB each, 4 MB each when the server compresses them, and everyday questions wait only for the first; the notebook adds 2 MB when it is opened. After the first visit both work without a connection.
+Then open <http://localhost:8731>. Any static file host works. The engine is WebAssembly in two files of about 11 MB each, 4 MB each when the server compresses them, and everyday questions wait only for the first; the notebook adds 2 MB when it is opened, and a question about a town, food or a word fetches the table it needs, less than 1 MB or, for the dictionary, 4 MB. After the first visit both work without a connection.
 
 The first page is **Ask**: one box, and a page for every question with the result, how far it was checked, steps, graphs you can drag and zoom, properties and sources. The address holds the question, so a page can be linked and bookmarked. Any result opens in the **Notebook** (`notebook.html`), which keeps text, mathematics, code and graphics in one document.
 
@@ -66,12 +79,20 @@ Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one ques
 - **Numbers:** exact integers and rationals of any size, factoring, primality, decimals to any precision with every digit guaranteed
 - **Algebra:** expand, factor over the rationals (several variables), simplify, partial fractions, Gröbner bases
 - **Calculus:** derivatives, integrals, limits, series, sums, with steps for derivatives and integrals
-- **Equations:** polynomial, trigonometric, exponential and radical equations, polynomial systems, inequalities, linear and separable differential equations with initial conditions
+- **Equations:** polynomial, trigonometric, exponential and radical equations, polynomial systems, inequalities
 - **Matrices:** determinant, inverse, rank, null space, eigenvalues and eigenvectors
 - **Language:** pattern matching, rules, recursion, `Module`/`Block`/`With`, functional operators
 - **Units:** conversions with exact legal definitions
 - **Graphics:** curves, surfaces, vector fields, polar and parametric plots, that say where a gap or spike could hide
-- **Everyday questions:** money, dates, chance, statistics, geometry, logic
+- **Differential equations:** the usual types by name, linear systems, start values, slope fields; every formula is put back into its equation
+- **Everyday questions:** money, dates, statistics, geometry, logic
+- **Chance:** dice, cards, coins, lotteries, birthdays, medical tests, distributions, random numbers with their seed
+- **Tables:** paste one and ask about it: averages by group, rows that fit, joins, gaps, doubtful entries
+- **Prices:** what money of earlier years is worth today, inflation, raw materials, pay per hour and year, each with its source and date
+- **Words:** meanings, synonyms, rhymes, anagrams, plurals, syllables
+- **Heat and weather:** heating, melting, mixing, cooling, wind chill, dew point, boiling at a height
+- **Living things:** animals and dinosaurs in figures, heredity, DNA to protein
+- **Solutions:** pH, dilution, molarity, reactions balanced, electron configurations
 - **Facts with sources:** countries, elements and compounds, constants, planets, distances
 - **Lists and texts:** sorting, picking, grouping, comparing; letters, words, palindromes, distances between texts
 - **Numbers as they are written:** Roman and other numerals, number words, bases, rounding, scientific notation, floating point
@@ -87,7 +108,7 @@ Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one ques
 
 ## What doesn't yet
 
-Quod covers a small part of what Mathematica, Wolfram|Alpha or MATLAB do. [The plan](docs/PLAN.md) says what comes in which order, and what stays out. Some names and wordings are already understood and answered with "This cannot be computed yet". Questions about the body (energy use, pulse, due dates, laboratory values) are built and switched off until a doctor or a nurse has read them. Missing so far: partial and most nonlinear differential equations, MATLAB files, and most world knowledge of the Wolfram|Alpha kind. Some of what Ask answers, such as 3D plots, the notebook cannot draw yet. See the [roadmap](docs/ROADMAP.md).
+Quod covers a small part of what Mathematica, Wolfram|Alpha or MATLAB do. [The plan](docs/PLAN.md) says what comes in which order, and what stays out. Some names and wordings are already understood and answered with "This cannot be computed yet". Questions about the body (energy use, pulse, due dates, laboratory values) are built and switched off until a doctor or a nurse has read them. Yields of bonds and prices of options wait for somebody from that field. Missing so far: partial and many nonlinear differential equations, MATLAB files, and most world knowledge of the Wolfram|Alpha kind. Some of what Ask answers, such as 3D plots, the notebook cannot draw yet. See the [roadmap](docs/ROADMAP.md).
 
 ## Tests
 

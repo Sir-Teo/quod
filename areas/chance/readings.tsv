@@ -42,6 +42,8 @@ probability of a full house	PokerChance["full house"]	All hands ; As a decimal
 odds of a royal flush	PokerChance["royal flush"]	All hands ; As a decimal
 chance of a pair in poker	PokerChance["one pair"]	All hands ; As a decimal
 how many full house hands are there	PokerCount["full house"]	All hands
+number of hands in poker	PokerDeals[5]	All hands
+how many different 7 card hands are there	PokerDeals[7]	
 5 red and 3 blue marbles, draw 2, probability both red	BagChance[{"red" -> 5, "blue" -> 3}, 2, {"red" -> "all"}, False]	All outcomes ; As a decimal ; Tried 1,000 times
 bag with 5 red and 3 blue marbles, draw 2, chance of different colours	BagChance[{"red" -> 5, "blue" -> 3}, 2, "different", False]	As a decimal ; Tried 1,000 times
 an urn contains 4 white and 6 black balls, draw 3, probability of exactly 2 white	BagChance[{"white" -> 4, "black" -> 6}, 3, {"white" -> {2, 2}}, False]	All outcomes ; Tried 1,000 times
@@ -57,6 +59,7 @@ odds of 6 out of 49	LotteryChance[{6, 49}, Automatic]	As a decimal ; How many ar
 chance of 3 right in lotto 6 from 49	LotteryChance[{6, 49}, 3]	As a decimal ; How many are right
 lottery 50 from 49	LotteryChance[{50, 49}, Automatic]	
 sensitivity 90%, specificity 91%, prevalence 1%	TestMeaning[1/100, 9/10, 91/100]	As a decimal ; As a picture ; Of 1,000 people
+positive test 1% prevalence 90% sensitivity 95% specificity	TestMeaning[1/100, 9/10, 19/20]	As a decimal ; As a picture ; Of 1,000 people
 test 99% accurate, prevalence 1%	TestAccurate[1/100, 99/100]	As a picture ; Of 1,000 people
 a test is 95% accurate and 1 in 1000 people have it	TestAccurate[1/1000, 19/20]	As a decimal ; As a picture ; Of 1,000 people
 sensitivity 80%, false positive rate 9.6%, prevalence 1%	TestFalseAlarm[1/100, 4/5, 12/125]	As a decimal ; As a picture ; Of 1,000 people

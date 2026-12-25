@@ -6,10 +6,10 @@ use std::cmp::Ordering;
 use std::sync::{Arc, OnceLock};
 
 // They lie beside the page, which fetches each when it is needed
-static DICTIONARY: Pack = pack!("dictionary.deflate");
-static LIST: Pack = pack!("list.deflate");
+static DICTIONARY: Pack = pack!("dictionary.deflate", 0xd87d6b45f742f539);
+static LIST: Pack = pack!("list.deflate", 0xe9e401bf7b7c8437);
 static FORMS: Pack = pack!("forms.deflate");
-static SOUNDS: Pack = pack!("sounds.deflate");
+static SOUNDS: Pack = pack!("sounds.deflate", 0x2affbc6549d40ff5);
 /// The text of a table: four bytes with its size, then DEFLATE.
 fn text(pack: &Pack) -> Option<&'static str> {
     let (size, rest) = pack.bytes().split_first_chunk::<4>()?;

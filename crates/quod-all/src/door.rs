@@ -19,6 +19,11 @@ pub enum By {
 pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
     let shorter = stepwise(text);
     let text = shorter.as_deref().unwrap_or(text);
+    if let Some(t) = program(text) {
+        let (mut a, by) = open(s, &t, cx, brain);
+        a.page.query = text.trim().into();
+        return (a, by);
+    }
     if let Some(n) = crate::names::read(&s.kernel(), text) {
         return (small(s, text, &n, cx, brain), By::Areas);
     }
@@ -29,6 +34,32 @@ pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Ask
         a.page.cards.push(Card::new("exactly", "Exactly", Body::Rows(vec![Row { label: "Without rounding".into(), value: exact, grade, query: None }])));
     }
     (a, by)
+}
+/// Several lines of the language on one: they are a program, and neither working to be checked nor a pasted table.
+fn program(text: &str) -> Option<String> {
+    // f(x) = x^2 and then f(3) wants the value, and claims nothing that could be checked
+    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    if let [before @ .., last] = &lines[..] {
+        let made: Option<Vec<&str>> = before.iter().map(|l| { let (n, r) = l.split_once('(')?; let (x, r) = r.split_once(')')?; (n.chars().all(char::is_alphabetic) && x.chars().count() == 1 && r.trim_start().starts_with('=') && !n.is_empty()).then_some(n) }).collect();
+        if made.is_some_and(|v| v.iter().any(|n| last.contains(&format!("{n}(")))) && !last.contains(['=', '<', '>', '≈', '≤', '≥', '→']) {
+            return Some(lines.join("; "));
+        }
+    }
+    if !text.trim().contains('\n') || !text.contains(":=") && !(text.contains('[') && text.lines().any(|l| l.trim_end().ends_with(';'))) {
+        return None;
+    }
+    let v: Vec<Expr> = quod_expr::parse_all(text).ok()?;
+    // A semicolon at the end of a line hides its result, and between two statements there is one anyhow
+    let last = v.len().checked_sub(1)?;
+    Some(v.iter().enumerate().map(|(k, e)| match e.args_of("CompoundExpression") {
+        Some([a @ .., n]) if n.is_sym("Null") && k < last => a.iter().map(Expr::to_string).collect::<Vec<_>>().join("; "),
+        _ => e.to_string(),
+    }).collect::<Vec<_>>().join("; "))
+}
+/// The question beside a pasted table, without the table once more.
+fn of_table(e: &Expr) -> Option<String> {
+    let [q, t] = e.args_of("TabularQuestion")? else { return None };
+    Some(format!("{}, for the table of {} lines", q.as_str()?.trim_end_matches(['?', '.', ':']), t.as_str()?.lines().filter(|l| !l.trim().is_empty()).count()))
 }
 /// "steps of sqrt(x + 3) = x - 3" in the words that the readers know.
 pub fn stepwise(text: &str) -> Option<String> {
@@ -311,7 +342,7 @@ pub fn reading(s: &System, text: &str, cx: &Context, brain: &dyn Brain, units: u
     let text = turned.as_ref().map_or(text, |t| &t.0);
     let h = s.reader.read(text);
     match h.readings.first() {
-        Some(r) if !text.contains('\n') || r.words == u64::MAX => Some(Reading { area: area(s, r), text: s.reader.echo(&r.expr), ..Reading::default() }),
+        Some(r) if !text.contains('\n') || r.words == u64::MAX => Some(Reading { area: area(s, r), text: of_table(&r.expr).unwrap_or_else(|| s.reader.echo(&r.expr)), ..Reading::default() }),
         _ => quod_ask::reading(text, cx, brain, units),
     }
 }
@@ -531,7 +562,7 @@ fn credits(s: &System, all: &[&Record]) -> Vec<Credit> {
     let mut v: Vec<Credit> = vec![];
     for (r, x) in all.iter().flat_map(|r| r.sources().into_iter().map(move |x| (r, x))) {
         // The value is what this source says only if there is no other
-        let value = r.value().ok().filter(|v| r.sources().len() == 1 && !v.is_list()).map_or(String::new(), |v| s.reader.table.say(v));
+        let value = r.value().ok().filter(|v| r.sources().len() == 1 && !v.is_list() && !matches!(v.head_name(), Some("Grid" | "Row" | "Column" | "Tabular"))).map_or(String::new(), |v| s.reader.table.say(v));
         let c = Credit { claim: x.claim.clone(), value, valid: x.valid.clone().unwrap_or_default(), source: x.name.clone(), licence: x.licence.clone(), url: String::new(), retrieved: x.retrieved.clone() };
         if !v.iter().any(|o| o.claim == c.claim && o.source == c.source) {
             v.push(c);
@@ -551,7 +582,7 @@ fn show(s: &System, p: &page::Page) -> Page {
     if !a.reading.unused.is_empty() {
         conventions.push(format!("These words make no difference: {}", a.reading.unused.join(", ")));
     }
-    let reading = Reading { area: area(s, &a.reading), text: a.says.clone(), conventions, others, ..Reading::default() };
+    let reading = Reading { area: area(s, &a.reading), text: of_table(&a.reading.expr).unwrap_or_else(|| a.says.clone()), conventions, others, ..Reading::default() };
     let mut out = Page { reading, ..Page::of(&p.query) };
     let v = match rec.value() {
         Ok(v) => v,

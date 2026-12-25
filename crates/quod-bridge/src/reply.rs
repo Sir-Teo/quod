@@ -118,9 +118,17 @@ fn program(k: &Kernel, src: &str) -> Option<Result<Expr, String>> {
             };
             Some(value.map(|v| Expr::call("Set", vec![Expr::sym(n), v])))
         }
-        _ if valued(src) => quod_expr::parse(src).ok().map(Ok),
+        _ if valued(src) && !sentence(k, src) => quod_expr::parse(src).ok().map(Ok),
         _ => None,
     }
+}
+/// Two words side by side, and one of them has no value: "a room at 20 c" is said to somebody, also after `room = 20`, and no
+/// product of its words.
+fn sentence(k: &Kernel, src: &str) -> bool {
+    let plain: String = src.split('"').step_by(2).collect::<Vec<_>>().join("\"");
+    let word = |w: &str| w.chars().count() > 1 && w.chars().all(char::is_alphabetic);
+    let v: Vec<&str> = plain.split_whitespace().collect();
+    v.windows(2).any(|p| word(p[0]) && word(p[1]) && !p.iter().all(|w| k.knows(Sym::new(w))))
 }
 /// The decimal of an answer that is there already may cost a second or two, and no more: a product of thousands of sines is so
 /// close to 0 that finding its first digit takes minutes.

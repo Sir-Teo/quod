@@ -137,7 +137,8 @@ pub fn valued(t: &str) -> Option<Expr> {
 /// Up to three figures that count, and never 100 or 0 for what is only near.
 pub fn percent(p: f64) -> String {
     let x = 100.0 * p;
-    if x == 0.0 || x == 100.0 { return format!("{x}%") }
+    // No bar at all adds up to -0
+    if x == 0.0 || x == 100.0 { return format!("{}%", x.abs()) }
     let small = x.min(100.0 - x);
     if small < 1e-7 { return if x < 50.0 { format!("{x:.2e}%") } else { "almost 100%".into() } }
     let digits = (2 - small.log10().floor() as i32).clamp(0, 12) as usize;

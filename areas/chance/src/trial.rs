@@ -230,7 +230,9 @@ pub fn picture(cx: &mut Cx, a: &[Expr]) -> R {
         if seen.len() <= 13 && *h > 0.04 * top { p = p.text([k0, h + 0.05 * top], percent(*h), "dim", 0); }
     }
     let asked: f64 = v.iter().filter(|x| x.2).map(|x| x.1).sum();
-    Ok(Out::Done(p.line([[-0.6, 0.0], [n - 0.4, 0.0]], "dim", 1.0).text([(n - 1.0) / 2.0, -0.2 * top], what, "dim", 0).say(say!("All outcomes as bars, those that are asked for in colour. Together they have {pct}", pct = percent(asked))).done()))
+    let p = p.line([[-0.6, 0.0], [n - 0.4, 0.0]], "dim", 1.0).text([(n - 1.0) / 2.0, -0.2 * top], what, "dim", 0);
+    let said = if v.iter().all(|x| x.2) { say!("All outcomes as bars") } else { say!("All outcomes as bars, those that are asked for in colour. Together they have {pct}", pct = percent(asked)) };
+    Ok(Out::Done(p.say(said).done()))
 }
 /// One run of the experiment: did it happen?
 fn happens(t: &Trial, event: &Expr, r: &mut quod_area::Random) -> bool {

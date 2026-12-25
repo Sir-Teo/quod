@@ -355,6 +355,10 @@ fn off(q: &mut Q) -> Out {
     if !(q.has(&["off", "discount", "discounted", "sale", "reduction"]) && q.nums().iter().any(|&i| q.t[i].pct)) {
         return None;
     }
+    // A sales tax is no sale
+    if q.has(&["tax", "vat", "gst"]) && !q.has(&["off", "discount", "discounted", "reduction"]) {
+        return None;
+    }
     let tax = q.has(&["tax", "vat", "gst"]).then(|| q.before(&["sales tax", "tax", "vat", "gst"]).or_else(|| q.after(&["sales tax", "tax", "vat", "gst"]))).flatten();
     q.claim("a discount");
     let back = q.takes(&["original price", "original cost", "original", "before the discount", "before discount", "price before", "full price", "regular price"]);
@@ -403,12 +407,20 @@ fn tax(q: &mut Q) -> Out {
     if !q.has(&["tax", "vat", "gst"]) || q.has(&["income", "bracket", "brackets", "after tax salary"]) {
         return None;
     }
-    let included = q.takes(&["included in", "including", "inclusive", "included", "includes", "before tax", "before vat", "without tax", "without vat", "excluding", "pre tax", "net of"]);
+    let included = q.takes(&["included in", "including", "inclusive", "included", "includes", "without tax", "without vat", "excluding", "pre tax", "net of"]);
+    // "price before 19% tax if it costs 119" starts from what is paid, and "100 before tax" from what the tax is added to
+    let paid = q.has(&["before"]) && q.takes(&["if it costs", "if the total is", "if i paid", "if i pay", "when it costs", "if the price is", "i paid", "costs", "paid", "total is"]);
+    let first = (1..q.len()).any(|i| q.raw(i) == "before" && q.is_num(i - 1));
+    if q.has(&["before"]) && !paid && !first && !included {
+        q.mark(0, q.len());
+        return Some(Err("Is this the price with the tax in it or without? Say for example 119 including 19% tax, or 100 plus 19% tax".into()));
+    }
+    let included = included || paid;
     q.takes(&["sales tax", "tax", "vat", "gst"]);
     let f = q.percent()?;
     let v = q.amount()?;
     q.claim("a sales tax");
-    q.allow(&["sales", "tax", "vat", "gst", "plus", "+", "and", "after", "rate", "add", "total", "before", "of", "final", "was"]);
+    q.allow(&["sales", "tax", "vat", "gst", "plus", "+", "and", "after", "rate", "add", "total", "before", "of", "final", "was", "with", "sale", "if", "it"]);
     q.allow(THING);
     if f.is_neg() {
         return Some(Err("A tax rate cannot be negative".into()));

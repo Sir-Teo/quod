@@ -508,6 +508,9 @@ fn given(t0: &str) -> Option<(String, Option<String>)> {
 
 /// Other wordings of the question, the nearest first.
 pub fn others(t: &str) -> Vec<String> {
+    if crate::wording::nothing(t).is_some() {
+        return vec![];
+    }
     // Whether a coin is fair is no other wording of how likely its flips are, who shares with whom hangs on the order, and what something
     // means is no mean
     if t.len() > 300 || t.ends_with(" mean") && has_word(t, &["does", "do", "did"]) || has_word(t, &["split", "share", "shared", "divide", "divided"]) && has_word(t, &["between", "among"]) || t.contains('\n') || has_word(t, &["fair", "biased", "loaded"]) && has_word(t, &["is", "was"]) {

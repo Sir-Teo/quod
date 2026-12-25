@@ -1,7 +1,7 @@
 murder rate in brazil	CountryFigure["homicide rate", "Brazil"]	Over the years
 how many doctors per 1000 people does cuba have	CountryFigure["number of doctors", "Cuba", 0]	Over the years
 exports of germany	CountryFigure["exports", "Germany"]	Over the years
-forest area of finland in percent	CountryFigure["forest area", "Finland", 0]	Over the years ; Over the years
+forest area of finland in percent	CountryFigure["forest area", "Finland", 0]	Over the years
 forest area finland	CountryFigure["forest area", "Finland"]	Over the years
 infant mortality in india in 2000	CountryFigure["infant mortality", "India", 2000]	Over the years
 share of people over 65 in japan	CountryFigure["share of people of 65 and over", "Japan", 0]	Over the years
@@ -22,7 +22,6 @@ how much bigger is russia than canada	LargerBy["Russia", "Canada"]
 how much more populous is india than japan	MorePeopleBy["India", "Japan"]	
 how many people per km2 in the netherlands	PeoplePerSquare["Netherlands", "kilometre"]	
 people per square mile in japan	PeoplePerSquareMile["Japan"]	
-100 dollars in 1980 worth today	MoneyThen[Quantity[100, "$"], 1980, 0]	
 100 euros in 2000 worth today in germany	MoneyThenIn["Germany", Quantity[100, "EUR"], 2000, 0]	
 if a town of 12000 grows 3% a year when does it reach 20000	YearsToGrow[12000, 3/100, 20000]	
 gini coefficient of 2 people with income 0 and 100	GiniOf[{0, 100}]	

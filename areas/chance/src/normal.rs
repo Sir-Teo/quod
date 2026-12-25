@@ -75,9 +75,8 @@ pub fn picture(cx: &mut Cx, a: &[Expr]) -> R {
     for k in (-top..=top).filter(|k| far < 6.0 || k % 2 == 0) {
         p = p.text([k as f64, -0.08], short(m + k as f64 * d), "ink", 0);
     }
-    let mid = 0.5 * (from + to);
     let text = percent(part(x, y));
-    p = if to - from > 1.2 && h(mid) > 0.3 { p.text([mid, 0.3 * h(mid)], text, "ground", 0) } else { p.text([if x.is_infinite() { -far } else { far }, 0.6], text, "series1", if x.is_infinite() { 1 } else { -1 }) };
+    p = p.text([if x.is_infinite() { -far } else { far }, 0.6], text, "series1", if x.is_infinite() { 1 } else { -1 });
     Ok(Out::Done(p.say(say!("A bell curve around {m}. The part that is asked for is coloured: {pct}", m = short(m), pct = percent(part(x, y)))).done()))
 }
 /// `PoissonChance[3, {2, 2}]`: events that come on average 3 times.

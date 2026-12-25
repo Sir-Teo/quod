@@ -27,7 +27,8 @@ pub fn calls(s: &System) -> BTreeMap<&'static str, String> {
                 // One line for each call: the ends of lines and the tabs inside of a text are written with a backslash
                 let line = format!("{}\t{}\n", e.to_string().replace('\n', "\\n").replace('\t', "\\t"), hex(&wire::encode(&e)));
                 let text = out.entry(a.name).or_default();
-                if e.head_name().is_some_and(|h| h != "List") && !text.contains(&line) { *text += &line; }
+                // An example that shows a refusal says nothing that has to be kept
+                if e.head_name().is_some_and(|h| h != "List") && !text.contains(&line) && faults(s, &line).is_empty() { *text += &line; }
             }
         }
     }

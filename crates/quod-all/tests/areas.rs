@@ -194,7 +194,7 @@ fn a_page_says_what_it_did() {
     assert_eq!(s.ask("radius of gold").misfit.unwrap(), "This needs a planet, and \"gold\" is a chemical element.");
     assert_eq!(s.ask("perimeter of a tone of 40 Hz").misfit.unwrap(), "This needs a triangle, and \"a tone of 40 Hz\" is a sound.");
     assert_eq!(s.ask("area of the triangle with sides 3, 4, 5").answers.len(), 1);
-    assert_eq!(s.ask("diameter of the crooked house").unknown, ["crooked", "house"]);
+    assert_eq!(s.ask("diameter of the crooked cottage").unknown, ["crooked", "cottage"]);
     assert!(s.ask("chromatic number of 1-2, 2-3").text(&s.reader).contains("cannot be computed yet"));
     assert_eq!(s.reader.read("density of iron and gold").readings[0].expr.len(), 2);
 }

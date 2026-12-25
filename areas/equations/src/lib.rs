@@ -90,7 +90,7 @@ pub const AREA: Area = Area::new("equations", "Differential equations", &[
     Entry::run("ODESteps[equation: ODE, step: ODEPlace, end: ODEPlace, method: Text = \"Runge-Kutta\"] -> Number", "the steps of Euler, Heun or Runge and Kutta one after the other", Machine, numbers::steps).cite(NUMBERS)
         .ask(&["(runge-kutta|runge kutta|rk4|runge-kutta method|runge kutta method|rk4 method|fourth order runge-kutta) [method] (for|with|on|) {equation} & (with|using|,|) (h =|step|step size|with step|with step size|step size of|h) {step} & [,] (find y at|find|y at|to|up to|until|estimate y at|approximate y at|at) {end}"])
         .examples(&[("ODESteps[{{Derivative[1][y][x] == x + y[x], y[0] == 1}, y, x}, 1/10, 1/5]", "1.242805142"), ("ODESteps[{{Derivative[1][y][x] == y[x], y[0] == 1}, y, x}, 1/10, 1/2, \"Euler\"]", "1.61051"), ("ODESteps[{{Derivative[1][y][x] == y[x], y[0] == 1}, y, x}, 1/10, 1/2]", "1.648720639")]),
-    Entry::means("EulerSteps[equation: ODE, step: ODEPlace, end: ODEPlace] -> Number", "the steps of Euler one after the other", "ODESteps[equation, step, end, \"Euler\"]")
+    Entry::means("EulerMethod[equation: ODE, step: ODEPlace, end: ODEPlace] -> Number", "the steps of Euler one after the other", "ODESteps[equation, step, end, \"Euler\"]")
         .ask(&["(euler's method|euler method|eulers method|method of euler|forward euler) (for|with|on|) {equation} & (with|using|,|) (h =|step|step size|with step|with step size|step size of|h) {step} & [,] (find y at|find|y at|to|up to|until|estimate y at|approximate y at|at) {end}"])
         .examples(&[("euler's method for y' = y, y(0) = 1, h = 0.1, find y(0.5)", "1.61051")]),
     // ---------- pictures ----------

@@ -55,9 +55,17 @@ impl Analysis {
 /// How plain-English cells are turned into expressions. None: the text is not mathematics.
 pub type Reader = fn(&str) -> Option<Expr>;
 
+/// Is this a question in words? A cell for questions always is one, and so is "calories in 3 eggs" in a cell for code: as code it
+/// would be the product of its words.
+pub fn asks(c: &Cell) -> bool {
+    const BETWEEN: &[&str] = &["of", "in", "from", "to", "at", "with", "per", "for", "is", "the", "how", "what", "many", "much"];
+    let words = || c.source.split_whitespace();
+    c.kind == Kind::Ask || c.kind == Kind::Code && !c.source.contains(['[', ']', '{', '}', '=', ';', '"', '(', '%', '\n']) && words().count() > 2 && words().any(|w| BETWEEN.contains(&w.to_lowercase().as_str()))
+        && words().filter(|w| w.chars().count() > 1 && w.chars().all(char::is_alphabetic)).count() > 1
+}
 pub fn analyse(c: &Cell, read_words: Reader) -> Analysis {
     let mut a = Analysis::default();
-    match &c.kind {
+    match if asks(c) { &Kind::Ask } else { &c.kind } {
         Kind::Slider => match code::slider(&c.source) {
             Ok(s) => {
                 let name = Sym::new(&s.name).name();

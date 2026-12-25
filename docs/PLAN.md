@@ -28,34 +28,46 @@ The order follows one rule: everyday questions first, and in every early wave so
 
 ## What is there today
 
-The areas of waves 1 and 2 are built and joined. Counted with `cargo run -p quod-all -- score`:
+The areas of waves 1, 2 and 3 are built and joined. Counted with `cargo run -p quod-all -- score`:
 
 | Wave | Area | Names | of these planned | Wordings | Examples |
 |---|---|---|---|---|---|
 | 1 | `lists` | 173 | 12 | 255 | 304 |
-| 1 | `strings` | 138 | 22 | 251 | 271 |
-| 1 | `school` | 221 | 40 | 296 | 476 |
-| 1 | `numerals` | 157 | 14 | 285 | 434 |
+| 1 | `strings` | 134 | 18 | 246 | 272 |
+| 1 | `school` | 221 | 40 | 297 | 477 |
+| 1 | `numerals` | 157 | 14 | 285 | 442 |
 | 1 | `figures` | 107 | 2 | 163 | 246 |
-| 1 | `mechanics` | 129 | 1 | 391 | 302 |
-| 1 | `clock` | 88 | 2 | 161 | 249 |
-| 1 | `body` | 76 | 2 | 124 | 141 |
-| 2 | `layout` | 12 | 8 | 22 | 16 |
-| 2 | `plots` | 28 | 16 | 84 | 28 |
-| 2 | `files` | 59 | 16 | 49 | 101 |
-| 2 | `formats` | 29 | 1 | 29 | 129 |
-| 2 | `society` | 21 | 4 | 81 | 65 |
-| 2 | `home` | 61 | 3 | 197 | 147 |
-| 2 | `sky` | 51 | 5 | 143 | 81 |
-| 2 | `food` | 27 | 3 | 95 | 84 |
+| 1 | `mechanics` | 129 | 1 | 393 | 302 |
+| 1 | `clock` | 89 | 2 | 166 | 253 |
+| 1 | `body` | 77 | 2 | 130 | 142 |
+| 2 | `layout` | 14 | 7 | 36 | 27 |
+| 2 | `plots` | 27 | 12 | 96 | 36 |
+| 2 | `files` | 61 | 15 | 54 | 119 |
+| 2 | `formats` | 31 | 1 | 44 | 132 |
+| 2 | `society` | 36 | 4 | 115 | 93 |
+| 2 | `home` | 78 | 3 | 259 | 188 |
+| 2 | `sky` | 60 | 5 | 162 | 98 |
+| 2 | `food` | 37 | 3 | 121 | 107 |
+| 3 | `tables` | 36 | 1 | 2 | 131 |
+| 3 | `chance` | 83 | 2 | 171 | 210 |
+| 3 | `prices` | 28 | 1 | 65 | 99 |
+| 3 | `words` | 30 | 2 | 88 | 111 |
+| 3 | `heat` | 61 | 2 | 187 | 135 |
+| 3 | `nature` | 51 | 4 | 129 | 135 |
+| 3 | `solutions` | 72 | 7 | 161 | 190 |
+| 3 | `equations` | 26 | 7 | 36 | 53 |
 
 `layout` and `plots` look small because the values they add, such as `Style` and `PieChart`, are counted as kinds of things and not as names.
 
-`body` is switched off as a whole until a doctor or a nurse has read it: its questions are understood, and the answer says who has to read it first. Only the body mass index is answered, by the older reader. What is planned is understood and refused with a sentence. Of wave 2 these are left: maps of the sky, stars, meteor showers and passes of satellites (`sky`); flags, crime, armed forces and forecasts (`society`); depth of field, curtains and roof tiles (`home`); losses in cooking, glycaemic index and substitutes (`food`); 16 further kinds of charts (`plots`); streams and running other programs (`files`); MATLAB files (`formats`).
+`body` is switched off as a whole until a doctor or a nurse has read it: its questions are understood, and the answer says who has to read it first. Only the body mass index is answered, by the older reader. What is planned is understood and refused with a sentence. Of wave 2 these are left: maps of the sky, stars, meteor showers and passes of satellites (`sky`); flags, crime, armed forces and forecasts (`society`); depth of field, curtains and roof tiles (`home`); losses in cooking, glycaemic index and substitutes (`food`); 12 further kinds of charts (`plots`); streams and running other programs (`files`); MATLAB files (`formats`).
+
+Of wave 3 these are left: example tables until a person has read their licences (`tables`); named lotteries and Markov chains (`chance`); income tax, which every country changes every year (`prices`); word origins and other languages (`words`); radiation between surfaces and walls of several layers (`heat`); what animals eat and where they live (`nature`); solubility, equilibrium constants, cell voltages, half reactions, drawings and names of molecules (`solutions`); partial, delayed and boundary eigenvalue problems, and the methods of Lie and Kovacic (`equations`). Yields of bonds, prices of options and how long savings last (`prices`) are built and switched off until somebody from the field has read them.
+
+Still to come with wave 3: joining the readers of the older crates into the areas that now answer the same questions, and retiring them; and a pass over the questions that Ask reads in an odd way, whose answers now say what was read.
 
 No person has read an entry of these areas yet, so their answers count as "checked" unless the checker proved them or the kernel's own functions gave them. Reading them is the next thing that somebody can do for Quod. Begin with `body`, then with entries where a mistake costs something: concrete, paint and electricity in `home`, nutrients in `food`, the chance to live to an age in `society`. `quod-all review NAME` lists what waits.
 
-Beside them `elements`, `graphs`, `molecules` and `planets` can compute something, with the numbers, units and shared forms that belong to the contract itself. Money, chance, statistics, countries and much of the calculus are still answered by the older readers of `quod-ask`, which become areas one after the other.
+Beside them `elements`, `graphs`, `molecules` and `planets` can compute something, with the numbers, units and shared forms that belong to the contract itself. What the areas do not read of money, chance, statistics, countries and much of the calculus is still answered by the older readers of `quod-ask`, which become areas one after the other.
 
 ## How much of the others this covers
 
@@ -82,10 +94,11 @@ The table is a forecast that counts a subject as soon as its area is there. What
 | All, after wave 1 | 1,271 | 790 (62 %) | 94 | 375 | 12 |
 | All, after the reader was widened | 1,271 | 842 (66 %) | 79 | 347 | 3 |
 | All, after wave 2 | 1,271 | 911 (72 %) | 67 | 292 | 1 |
-| of these the twenty areas that are there | 860 | 762 (89 %) | 32 | 66 | 0 |
-| and those still to come | 411 | 149 (36 %) | 35 | 226 | 1 |
+| All, after wave 3 | 1,271 | 1,002 (79 %) | 53 | 216 | 0 |
+| of these the 28 areas that are there | 1,017 | 920 (90 %) | 35 | 62 | 0 |
+| and those still to come | 254 | 82 (32 %) | 18 | 154 | 0 |
 
-`quod-all everyday NAME` shows the questions of one area that have no right answer, and `quod-all everyday each` every question. Whoever builds an area begins there. The rules of the reader and the areas of wave 2 were written with this list in sight, so it says how much of the everyday is covered, and nothing about questions that nobody thought of. The one that counts as wrong is "anagrams of tea": the list wants the words, and the page says how many orders of the letters there are.
+`quod-all everyday NAME` shows the questions of one area that have no right answer, and `quod-all everyday each` every question. Whoever builds an area begins there. The rules of the reader and the areas of waves 2 and 3 were written with this list in sight, so it says how much of the everyday is covered, and nothing about questions that nobody thought of.
 
 Of the 466 features 58 are refused on purpose, and 77 wait without a wave.
 

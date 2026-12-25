@@ -14,7 +14,7 @@
 //! The session never calls the engine itself. It hands out one request at a time
 //! (`next_action`) and takes the answer back (`reply`), which suits an engine in another thread;
 //! `run_with` is the same loop for an engine at hand.
-use crate::analyse::{analyse, Analysis, Names, Reader};
+use crate::analyse::{analyse, asks, Analysis, Names, Reader};
 use crate::code::{self, as_ref, Control, Ref, Statement};
 use crate::guard::{self, Variable};
 use crate::json::Json;
@@ -604,7 +604,7 @@ impl Session {
     /// Does this cell end in a result that % can stand for?
     fn gives(&self, k: usize, a: &Analysis) -> bool {
         match self.nb.cells[k].kind {
-            Kind::Ask => !self.nb.cells[k].source.trim().is_empty(),
+            _ if asks(&self.nb.cells[k]) => !self.nb.cells[k].source.trim().is_empty(),
             Kind::Code => a.error.is_some() || a.statements.last().is_some_and(|s| !matches!(s.expr.head_name(), Some("SetDelayed" | "Clear" | "ClearAll"))),
             _ => false,
         }
@@ -1078,7 +1078,7 @@ impl Session {
         if let Some(v) = self.values.get(&c.id) {
             return v.clone();
         }
-        let single = c.kind == Kind::Ask || self.info.get(&c.id).is_some_and(|i| i.1.statements.len() == 1 && i.1.statements[0].show);
+        let single = asks(c) || self.info.get(&c.id).is_some_and(|i| i.1.statements.len() == 1 && i.1.statements[0].show);
         match &c.outputs[..] {
             [Output { result: Some(t), .. }] if single && portable(t) => Value::Text(t.clone()),
             _ => Value::Nothing,
@@ -1318,7 +1318,7 @@ impl Session {
                 queue.push_back(Statement { expr: Expr::call("Set", vec![Expr::sym(&a.controls[0].name), v]), show: false });
             }
         }
-        let words = (c.kind == Kind::Ask && !c.source.trim().is_empty()).then(|| c.source.clone());
+        let words = (asks(c) && !c.source.trim().is_empty()).then(|| c.source.clone());
         if queue.is_empty() && words.is_none() {
             let g = self.graph();
             let c = &mut self.nb.cells[k];

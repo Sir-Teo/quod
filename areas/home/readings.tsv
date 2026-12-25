@@ -23,6 +23,8 @@ cost of a washing machine 1.2 kWh 3 times a week at 0.30 per kWh	OftenCost[Quant
 split 100 between 3	SplitBill[100, 3, 0]	
 split a bill of 86.40 between 4 with 15% tip	SplitBill[432/5, 4, 3/20]	
 split a bill of $100 between 3 people	SplitBill[Quantity[100, "$"], 3, 0]	
+split 120 between 4 with 18% tip	SplitBill[120, 4, 9/50]	
+split $85 3 ways with a 20% tip	SplitBill[Quantity[85, "$"], 3, 1/5]	
 13 tip on 45	TipShare[13, 45]	
 what percent is a $9 tip on $60	TipShare[Quantity[9, "$"], Quantity[60, "$"]]	
 cost to charge an electric car 60 kWh at 0.30 per kWh	EnergyCost[Quantity[60, "kWh"], Quantity[3/10, "1/kWh"]]	

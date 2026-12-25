@@ -109,18 +109,10 @@ pub fn density(cx: &mut Cx, a: &[Expr]) -> R {
 
 // ---------- money of other years ----------
 
-const COINS: &[(&str, &str)] = &[("$", "United States"), ("GBP", "United Kingdom"), ("JPY", "Japan"), ("CHF", "Switzerland"), ("SEK", "Sweden"), ("CAD", "Canada"), ("AUD", "Australia"), ("INR", "India")];
 /// By the prices of a country: what bought as much later as a sum did before.
-pub fn worth(cx: &mut Cx, a: &[Expr]) -> R {
-    valued(cx, a, None)
-}
 pub fn worth_in(cx: &mut Cx, a: &[Expr]) -> R {
-    valued(cx, &a[1..], a[0].as_str())
-}
-fn valued(cx: &mut Cx, a: &[Expr], country: Option<&str>) -> R {
+    let (country, a) = (a[0].as_str().unwrap_or(""), &a[1..]);
     let (sum, coin) = match a[0].args_of("Quantity") { Some([n, c]) => (n.as_rat(), c.as_str().unwrap_or("")), _ => (a[0].as_rat(), "") };
-    let country = country.or_else(|| COINS.iter().find(|c| c.0 == coin).map(|c| c.1));
-    let Some(country) = country else { return cx.refuse(No::Input, "Prices rose differently in each country: name it, as in 100 EUR in 2000 worth today in Germany") };
     let (Some(sum), Some(from)) = (sum, a[1].as_i64()) else { return cx.refuse(No::Input, "Give a sum and a year") };
     let Ok(t) = cx.attempt(&Expr::call("CountryTable", vec![Expr::str("inflation"), Expr::str(country)]), WORK)? else { return cx.refuse(No::Unsupported, Say::raw(format!("There are no yearly figures of prices for {country}"))) };
     let years: Vec<(i64, f64)> = t.args().iter().filter_map(|r| Some((r.args()[0].as_i64()?, r.args()[1].as_rat()?.to_f64()))).collect();

@@ -32,9 +32,12 @@ They share one engine and one kind of result. Any answer of Ask opens as a noteb
 | Algebra, calculus, equations | very deep | good basics, with an integrator by the Risch method |
 | Special functions | very deep | rigorous, any precision; answered in Ask |
 | Exact reals, inequalities, `Reduce` | deep | works for polynomials; answered in Ask |
-| Matrices, ODEs, optimization, FFT | very deep | the first three answered in Ask |
-| Statistics, probability, finance, dates | deep | everyday questions answered in Ask |
-| Chemistry, constants, planets, countries | very broad | a core with sources, answered in Ask |
+| Matrices, optimization, FFT | very deep | the first two answered in Ask |
+| Ordinary differential equations | very deep | the usual textbook types by name, linear systems, start values, slope fields; every formula is put back into its equation |
+| Statistics, probability, finance, dates | deep | first versions as areas: distributions, dice, cards, tests; prices of earlier years; the rest answered in Ask |
+| Chemistry, constants, planets, countries | very broad | a core with sources, answered in Ask; pH, dilution and balanced reactions as an area |
+| Heat, living things, words | very broad | first versions as areas: gas and weather formulas, animals and heredity, an English dictionary with rhymes and anagrams |
+| Tables that people paste | broad | first version: groups, filters, joins, gaps, and questions in plain words |
 | 2D and 3D graphics | excellent | live in Ask; the notebook draws in 2D; charts with options that are used or refused by name |
 | Notebook | excellent, paid | works in the browser and saves as one file; computes with the kernel and all areas |
 | Kernel: packed arrays, compiled functions, parallelism | good | built; everything runs on it, much of the calculus still through the older engine behind it |
@@ -58,7 +61,7 @@ The number library, the plotter, the checker, the fact packs and the notebook fo
 2. **The foundation.** One kernel that every engine is written against, before any of them is joined to it: fast exact numbers, compact expressions, packed arrays, a real evaluator, assumptions, and results that carry their conditions and evidence.
 3. **Ask**: the new engines joined behind one box. The page is there: live graphs, steps, sources, links, use without a connection. Next: more questions understood, and answers that are maps.
 4. **Notebook** with live 2D and 3D graphics, and single-file documents.
-5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out. Waves 1 and 2 are built.
+5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out. Waves 1, 2 and 3 are built.
 6. **Depth**, area by area after that, with a published score: solved, refused, wrong.
 
 "Better than Mathematica" is a claim to be earned with that score, so it is not made anywhere yet.

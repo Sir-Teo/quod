@@ -95,9 +95,11 @@ pub fn ambiguous(t: &str, cx: &Context, brain: &mut dyn Brain) -> Reply {
         }));
     }
     // A town or a letter on its own
-    if lo.len() > 3 && lo.chars().all(|c| c.is_alphabetic() || c == ' ') && !known(&lo) {
-        if let Some(Ok(f)) = adapt::facts(&format!("population of {t}")).filter(|_| !matches!(adapt::facts(t), Some(Ok(_)))) {
-            if f.reading.text.contains("city") {
+    if lo.len() > 3 && lo.chars().all(|c| c.is_alphabetic() || c == ' ') && !has_word(&lo, &["a", "an", "of", "in", "is"]) && !known(&lo) && quod_facts::maybe_city(t) && !matches!(adapt::facts(t), Some(Ok(_))) {
+        if let Some(Ok(f)) = adapt::facts(&format!("population of {t}")) {
+            // March, Time and National City are towns too, but who types march, time or national means none of them
+            let digits = f.answer.as_ref().and_then(|a| a.lines.first()).map_or(0, |l| l.text.chars().filter(char::is_ascii_digit).count());
+            if digits > if f.reading.text.to_lowercase().contains(&format!("city {lo} city,")) { 6 } else { 5 } {
                 return Some(Ok(f.as_usual("A town on its own is read as the question for its population").ask_next([format!("distance from {t} to Tokyo")])));
             }
         }

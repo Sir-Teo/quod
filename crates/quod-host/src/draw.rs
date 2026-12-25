@@ -36,8 +36,25 @@ pub fn svg(e: &Expr, width: f64, words: &dyn Fn(&Expr) -> String) -> Option<Stri
         let (ox, oy) = at([0f64.clamp(x0, x1), 0f64.clamp(y0, y1)]);
         _ = write!(s, "<path d=\"M8 {oy:.2}H{:.2}M{ox:.2} 8V{:.2}\" stroke=\"var(--dim)\"/>", width + 8.0, height + 8.0);
     }
-    for g in e.args()[0].args() {
+    let shapes = e.args()[0].args();
+    let mut done = 0;
+    for (n, g) in shapes.iter().enumerate() {
+        if n < done {
+            continue;
+        }
         let a = g.args();
+        // A thousand dots of one size and colour are one line that has only round ends
+        let alike = shapes[n..].iter().take_while(|d| d.args()[0].as_str() == Some("disc") && d.args()[2..4] == a[2..4] && mark(d, "say").is_none()).count();
+        if alike > 7 {
+            s.push_str("<path d=\"");
+            for d in &shapes[n..n + alike] {
+                let (x, y) = at(point(&d.args()[1])?);
+                _ = write!(s, "M{x:.1} {y:.1}h0");
+            }
+            _ = write!(s, "\" fill=\"none\" stroke=\"var(--{})\" stroke-width=\"{:.2}\" stroke-linecap=\"round\"/>", ink(&a[3]), 2.0 * num(&a[2])? * sx);
+            done = n + alike;
+            continue;
+        }
         let about = mark(g, "say").and_then(|e| told(e, words));
         if let Some(t) = &about {
             _ = write!(s, "<g data-id=\"{}\"><title>{}</title>", escaped(mark(g, "id").and_then(Expr::as_str).unwrap_or("")), escaped(t));

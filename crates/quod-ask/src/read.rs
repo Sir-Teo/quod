@@ -178,12 +178,18 @@ pub fn alone(text: &str, cx: &Context, brain: &mut dyn Brain) -> Option<Found> {
 }
 /// The same question in other words
 fn others(t: &str) -> Vec<String> {
+    if wording::nothing(t).is_some() {
+        return vec![];
+    }
     [claims::rephrase(t), wording::rephrase(t), everyday::rephrase(t), school::rephrase(t)].concat()
 }
 /// Every reader in turn. The error is the first reason given by a reader that knew the words, if one did.
 fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<String>> {
     if t.is_empty() {
         return Err(None);
+    }
+    if let Some(m) = wording::nothing(t) {
+        return Err(Some(m));
     }
     let mut why = None;
     let mut take = |r: Reply| match r {

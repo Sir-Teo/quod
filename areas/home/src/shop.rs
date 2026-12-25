@@ -328,7 +328,7 @@ pub fn split_bill(cx: &mut Cx, a: &[Expr]) -> R {
     let each = &all / &int(n);
     let mut out = vec![];
     if n > 1 { out.push(rule("for each person", money(cx, &each, &coin))) }
-    out.extend([rule("tip", money(cx, &more, &coin)), rule("in all", money(cx, &all, &coin))]);
+    if n == 1 || !tip.is_zero() { out.extend([rule("tip", money(cx, &more, &coin)), rule("in all", money(cx, &all, &coin))]) }
     // Whole cents for each do not always make the bill, so some pay a cent more
     if let Some(c) = (&all * &int(100)).to_i64().filter(|c| n > 1 && c % n != 0) {
         let say = |k: i64, c: i64| {

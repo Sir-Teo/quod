@@ -278,6 +278,13 @@ fn several(v: &[City], say: impl Fn(&City) -> String) -> String {
     format!("There is more than one {}, such as {} and {}. {fix}", v[0].name, names[..names.len() - 1].join(", "), names[names.len() - 1])
 }
 
+/// Can this be the name of a large city? A no is certain, and neither answer waits for a table: while somebody types sqrt(50),
+/// the page must not fetch the towns of the world.
+pub fn maybe_city(s: &str) -> bool {
+    let n = norm(s);
+    let is = |n: &str| quod_data::marked(MARKS, n);
+    is(&n) || is(&format!("{n} city")) || n.strip_suffix(" city").is_some_and(is) || other_name(&n).is_some_and(is)
+}
 /// "Valencia", "Valencia, Spain", "New York". Errors when two sizeable cities share the name and neither is far better known.
 pub(crate) fn city(s: &str) -> Result<Option<City>, String> {
     let n = norm(s);

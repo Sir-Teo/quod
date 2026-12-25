@@ -185,20 +185,6 @@ fn part(cx: &Cx, e: &Expr) -> R<Rat> {
 fn percent(r: &Rat) -> Expr {
     quantity(Expr::rat(round(&(r * &int(100)), 2)), "%")
 }
-pub fn split(cx: &mut Cx, a: &[Expr]) -> R {
-    let ((x, coin), n, tip) = (sum(cx, &a[0])?, number(cx, &a[1])?, part(cx, &a[2])?);
-    if n < int(1) { return cx.refuse(No::Undefined, "At least one person has to pay") }
-    let whole = &x * &(&int(1) + &tip);
-    let each = &whole * &n.recip();
-    let mut v = vec![rule("each", money(cx, &each, &coin))];
-    if !tip.is_zero() {
-        v.push(rule("tip", money(cx, &(&x * &tip), &coin)));
-        v.push(rule("with the tip", money(cx, &whole, &coin)));
-    }
-    let left = &round(&whole, 2) - &(&round(&each, 2) * &n);
-    if !left.is_zero() { cx.note(say!("Shares in whole cents make {d} {s} than the bill", d = quantity(Expr::rat(if left.is_neg() { -&left } else { left.clone() }), &coin), s = Expr::str(if left.is_neg() { "more" } else { "less" }))) }
-    Ok(Out::Done(Expr::list(v)))
-}
 /// Of every `get` things `pay` are paid.
 pub fn offer(cx: &mut Cx, a: &[Expr]) -> R {
     let (Some(get), Some(paid), (x, coin)) = (a[0].as_i64(), a[1].as_i64(), sum(cx, &a[2])?) else { return cx.refuse(No::Input, "An offer needs whole numbers: MultiBuy[3, 2, 4.99] is 3 for the price of 2") };

@@ -14,7 +14,7 @@ const ASK = [
   ['integrate x^2 sin x', 'Cos[x]'], ['derivative of ln x', '1/x'], ['limit of (1 + 1/n)^n as n -> infinity', 'E'], ['sum of 1/n^2 from n = 1 to infinity', 'Pi^2/6'],
   ["solve y'' + y = 0", 'y[x] = '], ['does the series 1/n converge', 'diverges'],
   ['inverse of [[1,2],[3,4]]', '3/2'], ['eigenvalues of [[2,1],[1,2]]', '3'], ['truth table for p and not q', '1 of 4'],
-  ['area of a circle with radius 5', '25*Pi'], ['standard deviation of 2, 4, 4, 6', '1.63'], ['distribution of the sum of 2 dice', '', 'bars'], ['rectangle 3 by 4', 'perimeter = 14', 'drawing'], ['kinetic energy of a 2 kg ball at 3 m/s', '9 J', 'steps'],
+  ['area of a circle with radius 5', '25*Pi'], ['standard deviation of 2, 4, 4, 6', '1.63'], ['distribution of the sum of 2 dice', '', 'drawing'], ['rectangle 3 by 4', 'perimeter = 14', 'drawing'], ['kinetic energy of a 2 kg ball at 3 m/s', '9 J', 'steps'],
   ['plot sin(x)/x', '', 'plot'], ['plot z = x^2 - y^2', '', 'plot'], ['vector field (-y, x)', '', 'plot'], ['range of x^2 + 1', '', 'number-line'],
   ['balance Fe + O2 -> Fe2O3', '4 Fe'], ['molar mass of glucose', '180.16', 'sources'], ['population of France', 'people', 'sources'], ['distance from Paris to Tokyo', 'km', 'sources'],
   ['72 fahrenheit in celsius', '22.2'], ['monthly payment on a 200000 loan at 6% for 30 years', '1,199.10', 'table'], ['what day of the week is 2000-01-01', 'Saturday'],
@@ -24,8 +24,26 @@ const ASK = [
   ['12/3/2024', ''], ['slove 3x = 12', 'x = 4'], ['2x + 3 = 7\n2x = 4\nx = 3', 'Line 3', 'working'], ['asdfgh qwerty', null],
 ];
 
+// The folder of the site; UNDER=/ serves the pages as their own site
+const UNDER = process.env.UNDER || '/quod/';
+
 const wrong = [];
 const fault = (where, what) => { wrong.push(`${where}: ${what}`); console.log(`  wrong  ${where}: ${what}`); };
+
+/** The files as they are published: nothing that only works here. */
+function files() {
+  const names = new Map(), all = fs.readdirSync(WEB, { recursive: true, withFileTypes: true });
+  for (const e of all) {
+    const f = path.join(e.parentPath, e.name), at = path.relative(WEB, f), low = at.toLowerCase();
+    if (names.has(low)) fault(at, `${names.get(low)} differs only in case`);
+    names.set(low, at);
+    if (e.name.startsWith('.')) fault(at, 'a hidden file is not published');
+    if (e.isSymbolicLink()) { fault(at, 'a link to another file'); continue; }
+    if (!e.isFile() || !/\.(html|css|js)$/.test(e.name)) continue;
+    const text = fs.readFileSync(f, 'utf8'), out = /\b(?:href|src|action)\s*=\s*["']?\/|url\(["']?\/|(?:fetch|Worker|register|open|URL|add)\(\s*["'`]\//.exec(text);
+    if (out) fault(at, `an address begins with "/": ${text.slice(out.index, out.index + 60)}`);
+  }
+}
 
 /** Runs in the page: what a person with a small screen, weak eyes or a screen reader would stumble over. */
 function look() {
@@ -58,14 +76,16 @@ function look() {
 }
 
 (async () => {
+  // The pages stand in a folder of a site, as GitHub Pages serves them, so an address that begins with "/" leads nowhere
   const server = http.createServer((q, r) => {
-    const f = path.join(WEB, path.normalize(decodeURIComponent(q.url.split(/[?#]/)[0]).replace(/\/$/, '/index.html')));
-    if (!f.startsWith(WEB) || !fs.existsSync(f)) { r.writeHead(404); r.end(); return; }
+    const at = decodeURIComponent(q.url.split(/[?#]/)[0]), f = path.join(WEB, path.normalize(`/${at.slice(UNDER.length)}`.replace(/\/$/, '/index.html')));
+    if (!at.startsWith(UNDER)) fault('server', `${at} is asked for, outside ${UNDER}`);
+    if (!at.startsWith(UNDER) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); r.end(); return; }
     r.writeHead(200, { 'Content-Type': TYPE[path.extname(f)] || 'application/octet-stream', 'Content-Length': fs.statSync(f).size });
     fs.createReadStream(f).pipe(r);
   });
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
-  const home = `http://127.0.0.1:${server.address().port}/`;
+  const home = `http://127.0.0.1:${server.address().port}${UNDER}`;
   const browser = await chromium.launch();
   /** A page that reports every error, every refusal by the content policy, and every request to somewhere else. */
   async function open(width, theme, more = {}, at = '') {
@@ -83,6 +103,7 @@ function look() {
   const test = async (name, f) => { const n = wrong.length; try { await f(); } catch (e) { fault(name, e.message.split('\n')[0]); } console.log(`${wrong.length === n ? 'ok   ' : 'WRONG'}  ${name}`); };
   const same = (name, a, b) => { if (a !== b) fault(name, `${JSON.stringify(a)} instead of ${JSON.stringify(b)}`); };
 
+  await test('the files as they are published', files);
   for (const [width, theme] of [[360, 'light'], [1280, 'dark']]) {
     const p = await open(width, theme, { reducedMotion: width === 360 ? 'reduce' : 'no-preference' });
     await test(`first page, ${width} px, ${theme}`, () => check(p, 'first page'));
@@ -292,7 +313,7 @@ function look() {
   await test('without a connection', async () => {
     await p.goto(home); await p.fill('#q', 'calories in 2 eggs'); await p.press('#q', 'Enter'); await answered(p, 'calories in 2 eggs');
     await p.goto(home);
-    await p.evaluate(() => navigator.serviceWorker.ready);
+    same('what the service worker answers for', await p.evaluate(async () => (await navigator.serviceWorker.ready).scope), home);
     await p.waitForFunction(async () => !!await caches.match('notebook.wasm') && !!navigator.serviceWorker.controller, null, { timeout: 60000 });
     await p.context().setOffline(true);
     await p.goto(`${home}#q=2%5E10`);
@@ -301,6 +322,7 @@ function look() {
     same('offline', await p.evaluate(() => document.querySelector('.result').textContent), '1024');
     await p.fill('#q', 'calories in 3 eggs'); await p.press('#q', 'Enter'); await answered(p, 'calories in 3 eggs');
     same('a table that was used before', await p.evaluate(() => !!now.page && !now.why), true);
+    for (const at of ['', 'notebook.html', 'docs/index.html']) { await p.goto(home + at); await p.waitForSelector('html[data-ready]', { timeout: 60000 }); }
   });
   /** Saves the open notebook as one page, opens that file with nothing else at hand, and lets it work something out. */
   const alone = async (p, name, table = []) => {
@@ -396,6 +418,15 @@ function look() {
     await d.goto(`${home}docs/ref/Integrate.html`);
     same('answers', await d.locator('.example .out .result').count() > 2, true);
     await c.close();
+  });
+  await test('documentation: a guide, and an example of it that is run', async () => {
+    const d = await open(420, 'light', {}, 'docs/guide/calculus.html');
+    await check(d, 'documentation, a guide');
+    const x = d.locator('.example').first();
+    await x.locator('textarea').fill('integrate x^2');
+    await x.locator('.run').click();
+    await d.waitForFunction(() => /x\^3\/3|x³|x3/.test(document.querySelector('.example .out').textContent), null, { timeout: 60000 });
+    await d.context().close();
   });
   await test('documentation: help beside the notebook', async () => {
     const d = await open(1280, 'light', {}, 'notebook.html#open=first-steps');

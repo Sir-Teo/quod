@@ -127,7 +127,7 @@ pub fn said(e: &Expr) -> String {
             let (n, u) = (plain(n), u.as_str().unwrap_or(""));
             match u { "$" | "EUR" | "GBP" => format!("{}{n}", match u { "EUR" => "€", "GBP" => "£", u => u }), u => format!("{n} {u}") }
         }
-        _ => plain(e),
+        _ => e.as_str().map_or_else(|| plain(e), String::from),
     }
 }
 /// At most six digits, without zeros at the end.

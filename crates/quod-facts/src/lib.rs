@@ -34,7 +34,7 @@ pub use data::{sources, City, Constant, Country, Element, Source, Substance};
 #[doc(hidden)]
 pub use facts::{states, years};
 #[doc(hidden)]
-pub use names::{city_names, position, Position};
+pub use names::{city_names, maybe_city, position, Position};
 pub use pack::packed_size;
 pub use value::Value;
 

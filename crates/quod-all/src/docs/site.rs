@@ -230,7 +230,9 @@ impl World<'_> {
     fn pages(&self, site: &mut Site) {
         for p in self.sheets.values() {
             let title = format!("{} · Quod", p.name);
-            put(site, file(p.name), page("../", &title, &sentence(&bare(&p.lede)), "sheet", &self.sheet(p)));
+            let mut h = self.sheet(p);
+            h.light(50_000);
+            put(site, file(p.name), page("../", &title, &sentence(&bare(&p.lede)), "sheet", &h));
         }
         for g in &self.guides {
             let h = self.guide(g, &mut site.faults);
@@ -311,7 +313,15 @@ impl World<'_> {
     fn asks(&self, p: &Sheet) -> Html {
         let mut h = Html::new();
         for (lang, title) in [("en", ""), ("de", "Auf Deutsch")] {
-            let v: Vec<&String> = p.ask.iter().filter(|a| a.0 == lang).map(|a| &a.1).take(8).collect();
+            // A wording is filled with samples, and some of them do not go together: "exactly 1 an ace", "3 card cards"
+            let odd = |q: &String| {
+                let w: Vec<&str> = q.split(' ').collect();
+                matches!(w.last(), Some(&("in" | "of" | "with" | "at" | "for")))
+                    || w.windows(2).any(|p| matches!(p[1], "a" | "an") && p[0].parse::<f64>().is_ok() || p[0] == p[1] || format!("{}s", p[0]) == p[1])
+            };
+            let all: Vec<&String> = p.ask.iter().filter(|a| a.0 == lang).map(|a| &a.1).collect();
+            let good: Vec<&String> = all.iter().copied().filter(|q| !odd(q)).collect();
+            let v: Vec<&String> = if good.is_empty() { all } else { good }.into_iter().take(8).collect();
             if v.is_empty() {
                 continue;
             }

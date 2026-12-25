@@ -18,7 +18,7 @@ z-score of 85 with mean 70 and standard deviation 10	value	3/2
 correlation of (1,2), (2,4), (3,5)	near	0.98198050606196563006
 linear regression of (1,2), (2,4), (3,6)	has	2*x
 quartiles of 1, 2, 3, 4, 5, 6, 7, 8	?has	4.5 || 9/2
-distribution of the sum of 2 dice	has	mean 7
+distribution of the sum of 2 dice	has	mean 7 || a table of 11 rows with sum, ways, chance
 # --- counting
 how many zeros at the end of 100!	value	24
 number of trailing zeros in 1000!	value	249

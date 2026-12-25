@@ -56,6 +56,7 @@ pub fn card_event(_: &mut Cx, a: &[Expr]) -> R {
 pub fn card_chance(cx: &mut Cx, a: &[Expr]) -> R {
     let Some([name, k]) = a[0].args_of("CardsOf") else { return Ok(Out::Same) };
     cx.note(say!("A pack has 52 cards without jokers, and {k} of them count here: {name}", k = k.clone(), name = name.as_str().unwrap_or("").to_string()));
+    if n(&a[2]) == 52 && !a[3].is_sym("True") { return cx.refuse(No::Input, "52 cards are the whole pack, with all four of every rank. Say how many are drawn, as in 2 aces in 5 cards"); }
     // "2 aces" without a number of cards are drawn in as many cards
     let most = match span(&a[1]) { Some((x, y)) => y.unwrap_or(x).max(1), None => return if n(&a[2]) > 0 { card_go(a, n(&a[2])) } else { cx.refuse(No::Input, "Say how many cards are drawn, as in all hearts in 5 cards") } };
     let draw = if n(&a[2]) > 0 { n(&a[2]) } else { most };
@@ -183,7 +184,7 @@ pub fn sums_table(cx: &mut Cx, a: &[Expr]) -> R {
         Column::of(cx, "ways", &list(v.iter().map(|x| Expr::int(x.clone())).collect()))?,
         Column::of(cx, "chance", &texts(v.iter().map(|x| percent(Rat::new(x.clone(), all.clone()).to_f64())).collect()))?,
     ];
-    cx.note(say!("There are {all} equally likely throws", all = Expr::int(all)));
+    cx.note(say!("There are {all} equally likely throws, with the mean {mean}", all = Expr::int(all), mean = Expr::rat(Rat::new(Int::from(k * (d + 1)), Int::from(2i64)))));
     table(cx, c)
 }
 /// The mean of a throw.

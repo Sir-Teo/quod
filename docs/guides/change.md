@@ -71,7 +71,7 @@ euler's method for y' = y, y(0) = 1, h = 0.1, find y(0.5)
 ```
 
 - ODEValue
-- EulerSteps
+- EulerMethod
 - ODESteps
 - NDSolve
 

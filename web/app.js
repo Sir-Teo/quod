@@ -259,7 +259,11 @@ function part(title, id, tools, ...body) {
   const head = el('header', {}, h);
   tools = tools.filter(Boolean);
   if (tools.length) { const t = el('div', { className: 'tools' }, tools); t.setAttribute('role', 'group'); t.setAttribute('aria-label', `${title}: copy and open`); head.append(t); }
-  return el('section', { className: 'part', id: `part-${id}` }, head, el('div', { className: 'body' }, body));
+  // An answer may have several tables: the first has the short address
+  const at = k => `part-${id}${k > 1 ? `-${k}` : ''}`;
+  let k = 1;
+  while (document.getElementById(at(k))) k++;
+  return el('section', { className: 'part', id: at(k) }, head, el('div', { className: 'body' }, body));
 }
 const notebook = code => el('a', { href: `notebook.html#code=${encodeURIComponent(code)}` }, 'Open in notebook');
 /** A wide formula is set smaller before it has to scroll. */

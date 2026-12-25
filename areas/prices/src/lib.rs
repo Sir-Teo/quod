@@ -36,7 +36,7 @@ pub const AREA: Area = Area::new("prices", "Prices and money", &[
     Entry::kind("PricedGood", "something with prices of the past: gold, silver, copper, oil, gasoline", ask::is_good).read(ask::read_good).samples(&[("gold", "\"gold\""), ("oil", "\"oil\"")]),
     Entry::kind("PriceAmount", "an amount of money, with a currency or without: 60k, $20", ask::is_price).read(ask::read_price).said(|e| ask::sum(e).map_or_else(|| e.as_rat().map_or(e.to_string(), |r| ask::plain(&r)), |_| ask::said_sum(e))).samples(&[("$20", "Quantity[20, \"$\"]"), ("60k", "60000"), ("4.99", "499/100")]),
     Entry::kind("PricePercent", "a percentage: 40 %", pay::is_percent).read(pay::read_percent).samples(&[("40%", "Quantity[40, \"%\"]"), ("18 percent", "Quantity[18, \"%\"]")]),
-    Entry::kind("HowOften", "an hour, a day, a week, a month or a year", pay::is_every).read(pay::read_every).samples(&[("month", "\"month\""), ("hourly", "\"hour\"")]),
+    Entry::kind("PayPeriod", "an hour, a day, a week, a month or a year", pay::is_every).read(pay::read_every).samples(&[("month", "\"month\""), ("hourly", "\"hour\"")]),
     Entry::kind("TimesAYear", "how often a year interest is added: monthly, 4 times a year", pay::is_times).read(pay::read_times).samples(&[("monthly", "12"), ("quarterly", "4"), ("daily", "365")]),
     Entry::kind("CoinOrNote", "a coin or a note: quarters, 20p coins, 50 euro notes", pay::is_coin).read(pay::read_coin).samples(&[("quarters", "Quantity[1/4, \"$\"]"), ("50 euro notes", "Quantity[50, \"EUR\"]")]),
     Entry::kind("CoinHeap", "several sorts of coins: 3 quarters, 2 dimes and a penny", pay::is_heap).read(pay::read_heap).said(pay::said_heap).samples(&[("3 quarters 2 dimes and 4 pennies", "{{3, Quantity[1/4, \"$\"]}, {2, Quantity[1/10, \"$\"]}, {4, Quantity[1/100, \"$\"]}}")]),
@@ -96,7 +96,7 @@ pub const AREA: Area = Area::new("prices", "Prices and money", &[
         .examples(&[("Part[CommodityHistory[\"gold\", 1978, 1980], 1]", "Tabular[{\"year\" -> {1978, 1979, 1980}, \"dollars per troy ounce\" -> {193.55, 307.5, 612.56}}]"), ("gold price from 1978 to 1980", "CommodityHistory[\"gold\", 1978, 1980]"), ("CommodityHistory[\"gold\", 1990, 1980]", "refused reach from")]),
 
     // ---------- pay and costs that come back ----------
-    Entry::run("PayConvert[pay: PriceAmount, from: HowOften, to: HowOften = \"year\", hours: Number = 40] -> Any", "pay by the hour, week, month and year", Exact, pay::pay).cite(COUNTED)
+    Entry::run("PayConvert[pay: PriceAmount, from: PayPeriod, to: PayPeriod = \"year\", hours: Number = 40] -> Any", "pay by the hour, week, month and year", Exact, pay::pay).cite(COUNTED)
         .ask(&["(pay|salary|wage) of {pay} (per|a|an) {from} (as pay per|as|in|per) {to}", "(pay|salary|wage) of {pay} (per|a|an) {from} (as pay per|as|in|per) {to} (for|at|with) {hours} hours a week"])
         .examples(&[
             ("60k salary per month", "{\"a month\" -> 5000, \"a week\" -> 115385/100, \"an hour\" -> 2885/100}"), ("salary of 60000 as an hourly rate", "{\"an hour\" -> 2885/100, \"a month\" -> 5000, \"a week\" -> 115385/100}"), ("20 dollars an hour yearly salary", "{\"a year\" -> Quantity[41600, \"$\"], \"a month\" -> Quantity[346667/100, \"$\"], \"a week\" -> Quantity[800, \"$\"]}"),
@@ -104,7 +104,7 @@ pub const AREA: Area = Area::new("prices", "Prices and money", &[
             ("PayConvert[20, \"hour\", \"year\", 0]", "refused more than 0"),
         ])
         .laws(&["Part[PayConvert[pay, \"month\", \"year\"], 1, 2] == 12 pay"]),
-    Entry::run("RecurringCost[amount: PriceAmount, every: HowOften, count: Number = 1, over: HowOften = \"year\"] -> PriceAmount", "what is paid every day, week or month, added up", Exact, pay::recurring).cite(COUNTED)
+    Entry::run("RecurringCost[amount: PriceAmount, every: PayPeriod, count: Number = 1, over: PayPeriod = \"year\"] -> PriceAmount", "what is paid every day, week or month, added up", Exact, pay::recurring).cite(COUNTED)
         .ask(&["{amount} (every|each) {every} for {count} {over}", "(cost of|pay|spend|save) {amount} (a|per|every|each) {every} for {count} {over}"])
         .examples(&[("15.99 a month for a year", "19188/100"), ("5 dollars a day how much a year", "Quantity[1825, \"$\"]"), ("spending 4.50 a day on coffee per year", "16425/10"), ("$12 a week for 3 years", "Quantity[1872, \"$\"]"), ("RecurringCost[5, \"day\", -1, \"year\"]", "refused longer than 0"), ("RecurringCost[5, \"hour\", 1, \"year\"]", "refused how often")]),
     Entry::run("OvertimePay[wage: PriceAmount, hours: Number, normal: Number = 40, factor: Number = 3/2] -> Any", "pay for a week with overtime", Exact, pay::overtime).cite("US Fair Labor Standards Act, section 7; the examples were worked again in Python with fractions")
@@ -112,9 +112,6 @@ pub const AREA: Area = Area::new("prices", "Prices and money", &[
         .examples(&[("45 hours at $20 an hour with overtime", "{\"pay\" -> Quantity[950, \"$\"], \"for the normal hours\" -> Quantity[800, \"$\"], \"for overtime\" -> Quantity[150, \"$\"]}"), ("OvertimePay[20, 10, 0]", "300"), ("OvertimePay[20, 48, 40, 2]", "{\"pay\" -> 1120, \"for the normal hours\" -> 800, \"for overtime\" -> 320}"), ("OvertimePay[20, 200]", "refused between 0 and 168")]),
 
     // ---------- bills, offers, trade ----------
-    Entry::run("SplitBill[bill: PriceAmount, people: Integer, tip: PricePercent = Quantity[0, \"%\"]] -> Any", "a bill for several people, with a tip", Exact, pay::split).cite(COUNTED)
-        .ask(&["split {bill} (between|among|by|with) {people} (people|friends|of us|persons|ways|) with (a|an|) {tip} tip", "split {bill} {people} ways with (a|an|) {tip} tip", "{people} people split {bill} with (a|an|) {tip} tip", "split (a bill of|the bill of|a|) {bill} (bill|) with {tip} tip (between|among) {people} (people|friends|)"])
-        .examples(&[("split 120 between 4 with 18% tip", "{\"each\" -> 354/10, \"tip\" -> 216/10, \"with the tip\" -> 1416/10}"), ("split $85 3 ways with a 20% tip", "{\"each\" -> Quantity[34, \"$\"], \"tip\" -> Quantity[17, \"$\"], \"with the tip\" -> Quantity[102, \"$\"]}"), ("SplitBill[100, 3]", "{\"each\" -> 3333/100}"), ("SplitBill[100, 0]", "refused At least one")]),
     Entry::run("MultiBuy[get: Integer, pay: Integer, price: PriceAmount, items: Integer = 0] -> Any", "an offer such as 3 for the price of 2: the price in all and for one", Exact, pay::offer).cite(COUNTED)
         .ask(&["{get} for (the price of|) {pay} (on|at|offer at|offer on|deal on|when one costs|if one costs) {price}", "{get} for {pay} (on|at) {price} for {items} (items|pieces|things|)", "{get} for the price of {pay} (on|at) {price} for {items} (items|pieces|things|)"])
         .examples(&[("3 for 2 on 4.99", "{\"for 3\" -> 998/100, \"for one of them\" -> 333/100, \"saved\" -> Quantity[3333/100, \"%\"]}"), ("MultiBuy[2, 1, 10]", "{\"for 2\" -> 10, \"for one of them\" -> 5, \"saved\" -> Quantity[50, \"%\"]}"), ("MultiBuy[3, 2, 5, 7]", "{\"for 7\" -> 25, \"for one of them\" -> 357/100, \"saved\" -> Quantity[2857/100, \"%\"]}"), ("buy 2 get 1 free 15 dollars each", "{\"for 3\" -> Quantity[30, \"$\"], \"for one of them\" -> Quantity[10, \"$\"], \"saved\" -> Quantity[3333/100, \"%\"]}"), ("MultiBuy[2, 3, 5]", "refused more things than are paid")]),

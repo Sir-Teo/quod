@@ -104,18 +104,24 @@ pub const fn first<const N: usize>(b: &[u8]) -> [u8; N] {
 }
 /// "This table is a pack": `static FIGURES: Pack = pack!("figures.txt");`. The path counts from the file it stands in, and
 /// `scripts/build-web.sh` finds it by this line, so the path is written out. See [`Pack`](crate::pack::Pack).
+///
+/// The compiler needs half a minute for the number of four million bytes. For such a file it is written behind the name,
+/// `pack!("figures.txt", 0x1234)`, and [`find`](crate::pack::find) says so if it is another one.
 #[macro_export]
 macro_rules! pack {
     ($file:literal) => {{
         #[allow(long_running_const_eval)]
         const MARK: u64 = $crate::pack::mark(include_bytes!($file));
+        $crate::pack!($file, MARK)
+    }};
+    ($file:literal, $mark:expr) => {{
         const LONG: usize = $crate::pack::head(include_bytes!($file));
         const HEAD: [u8; LONG] = $crate::pack::first(include_bytes!($file));
         #[cfg(target_family = "wasm")]
         const INSIDE: Option<&[u8]> = None;
         #[cfg(not(target_family = "wasm"))]
         const INSIDE: Option<&[u8]> = Some(include_bytes!($file));
-        $crate::pack::Pack::new(env!("CARGO_PKG_NAME"), $file, MARK, &HEAD, INSIDE)
+        $crate::pack::Pack::new(env!("CARGO_PKG_NAME"), $file, $mark, &HEAD, INSIDE)
     }};
 }
 /// Every file that a source under these folders calls a pack: its name and what lies beside the page.
@@ -134,8 +140,14 @@ pub fn find(folders: &[std::path::PathBuf]) -> Result<Vec<(String, Vec<u8>)>, St
                 } else if p.extension().is_some_and(|x| x == "rs") {
                     let text = String::from_utf8(read(&p)?).map_err(|e| e.to_string())?;
                     for l in text.lines().filter(|l| !l.trim_start().starts_with("//")) {
-                        let Some(file) = l.split_once("pack!(\"").and_then(|x| x.1.split_once("\")")).map(|x| x.0) else { continue };
+                        let Some((file, rest)) = l.split_once("pack!(\"").and_then(|x| x.1.split_once('"')) else { continue };
+                        let said = rest.strip_prefix(", ").and_then(|r| r.split_once(')')).map(|r| r.0);
+                        if said.is_none() && !rest.starts_with(')') { continue }
                         let b = read(&d.join(file))?;
+                        let number = format!("{:#018x}", mark(&b));
+                        if said.is_some_and(|s| s != number) {
+                            return Err(format!("{}: the number of {file} is {number}", p.display()));
+                        }
                         out.push((name(own, file, mark(&b)), made(&b)));
                     }
                 }
@@ -158,6 +170,10 @@ mod tests {
         let all = find(&[std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))]).unwrap();
         let one = all.iter().find(|p| p.0 == LICENCE.name()).unwrap();
         assert_eq!(opened(&one.1).unwrap(), b);
+        // The numbers that are written behind a name
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let folders: Vec<_> = std::fs::read_dir(root.join("areas")).unwrap().flatten().map(|d| d.path()).chain([root.join("crates/quod-facts")]).collect();
+        assert!(find(&folders).map_err(|e| panic!("{e}")).unwrap().len() > 9);
         // One sign more or less, or another one, is another pack
         assert!(mark(&b[1..]) != mark(b) && mark(&[b, b"\0"].concat()) != mark(b) && mark(&[&b[..9], b"#", &b[10..]].concat()) != mark(b));
     }

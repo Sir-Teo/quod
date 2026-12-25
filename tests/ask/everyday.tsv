@@ -911,7 +911,7 @@ two dice sum 7	1/6 || 0.1667
 probability of two sixes in 5 dice	0.1608 || 625/3888
 roll 3d6 at least 15	0.0926 || 5/54
 shared birthday among 23 people	0.5073
-odds of 6 out of 49	13983816
+odds of 6 out of 49	1/13983816
 chance of a full house	0.001441 || 6/4165
 chance of a pair in poker	0.4226
 probability of drawing an ace	1/13 || 0.0769
@@ -1003,7 +1003,7 @@ translate ATGGCC	Met & Ala || MA
 complement of ATGC	TACG || GCAT
 100 bacteria doubling every 20 min for 5 h	3276800
 life span of a cat	~14
-how much does a blue whale weigh	~140
+how much does a blue whale weigh	~149
 fastest animal	falcon || cheetah
 how many bones does a human have	206
 normal pulse	60 & 100

@@ -195,11 +195,44 @@ fn some(p: &str, there: &dyn Fn(&str) -> bool) -> Vec<String> {
         let a = p[..b].rfind('(').unwrap_or(0);
         return some(&format!("{}[{})]{}", &p[..a], &p[a..b], &p[b + 2..]), there);
     }
+    if !possible(p, there) {
+        return vec![];
+    }
     let Some(a) = p.find('[') else { return vec![p.into()] };
     let mut depth = 0;
     let b = p[a..].char_indices().find(|(_, c)| { depth += (*c == '[') as i32 - (*c == ']') as i32; depth == 0 }).map_or(p.len() - 1, |x| a + x.0);
     let with = Some(&p[a + 1..b]).filter(|i| words(i).all(there)).map(|i| format!("{}{i}{}", &p[..a], &p[b + 1..]));
     with.into_iter().chain([format!("{}{}", &p[..a], &p[b + 1..])]).flat_map(|q| some(&q, there)).collect()
+}
+/// Can this phrase fit where only these words are? What may be missing is not looked at, and of a choice one is enough. Without
+/// this a phrase with ten optional choices would be written out a thousand times for every question.
+fn possible(p: &str, there: &dyn Fn(&str) -> bool) -> bool {
+    let mut rest = p.trim_start();
+    while let Some(c) = rest.chars().next() {
+        let end = |close: char| { let mut depth = 0; rest.char_indices().find(|(_, x)| { depth += (*x == c) as i32 - (*x == close) as i32; depth == 0 }).map_or(rest.len(), |x| x.0 + 1) };
+        let k = match c {
+            '[' => end(']'),
+            '{' => end('}'),
+            '(' => {
+                let k = end(')');
+                let inner = rest[1..k].trim_end_matches(')');
+                if !inner.contains(['[', '{', '(']) && !inner.split('|').any(|a| a.split_whitespace().all(there)) {
+                    return false;
+                }
+                k
+            }
+            _ => {
+                let k = rest.find([' ', '{', '(', '[']).unwrap_or(rest.len());
+                // A word that touches a bracket is not known to be a whole one
+                if &rest[..k] != "and" && !rest[k..].starts_with('[') && !there(&rest[..k]) {
+                    return false;
+                }
+                k
+            }
+        };
+        rest = rest[k..].trim_start();
+    }
+    true
 }
 /// The words of a phrase that stand in no bracket. One that touches a bracket is not known to be a word.
 fn words(p: &str) -> impl Iterator<Item = &str> {

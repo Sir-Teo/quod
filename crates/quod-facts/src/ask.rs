@@ -1553,6 +1553,10 @@ fn amount(t: &str) -> Option<Result<FactAnswer, String>> {
     let name = clean_original(&w[a..b].join(" "));
     let others: Vec<String> = w[..k].iter().chain(&w[b..]).map(|x| x.to_lowercase()).collect();
     let wants = |xs: &[&str]| others.iter().any(|o| xs.contains(&o.as_str()));
+    // How much of one thing takes part in a reaction with another is not an amount of the other
+    if others.iter().any(|o| ["neutrali", "react", "dissol", "produc", "burn", "combust", "need", "releas", "yield", "precipit", "titrat"].iter().any(|v| o.starts_with(v))) {
+        return None;
+    }
     let target = if wants(&["molecules", "molecule", "particles", "units"]) {
         "molecules"
     } else if wants(&["atoms"]) {
