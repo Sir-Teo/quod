@@ -418,7 +418,7 @@ pub fn look_in(k: &Kernel, s: &System, title: &str, call: &Expr, v: &Expr, draft
         return Some(Err(why));
     }
     if let Some(b) = s.reader.table.boxes(&numbered(s, v)) {
-        let door = layout::Door { table: &s.reader.table, html: &|e| inside(k, s, e), text: &|e| match look_in(k, s, "", e, e, false) { None => piece(s, e).text, Some(Err(why)) => why, Some(Ok(c)) => c.text().trim_end().replace("\n  ", "\n").trim_start().into() } };
+        let door = layout::Door { table: &s.reader.table, html: &|e| inside(k, s, e), text: &|e| match look_in(k, s, "", e, e, false) { None => laid(s, e).text, Some(Err(why)) => why, Some(Ok(c)) => c.text().trim_end().replace("\n  ", "\n").trim_start().into() } };
         return Some(Ok(Card::new("layout", if title == "Picture" { "Result" } else { title }, Body::Layout { html: door.html(&b), text: door.text(&b), code: call.to_string() })));
     }
     drawing(k, s, title, call, v).map(Ok)
@@ -444,6 +444,10 @@ fn numbered(s: &System, v: &Expr) -> Expr {
 fn shown_of(rows: usize) -> usize {
     if rows <= 17 { rows } else { 12 }
 }
+/// What somebody laid out keeps its fractions.
+fn laid(s: &System, e: &Expr) -> Piece {
+    if e.as_rat().is_some() { Piece::from(e) } else { piece(s, e) }
+}
 /// A value inside a layout that is no layout itself.
 fn inside(k: &Kernel, s: &System, e: &Expr) -> layout::Shown {
     let markup = match e.head_name() {
@@ -451,8 +455,7 @@ fn inside(k: &Kernel, s: &System, e: &Expr) -> layout::Shown {
         Some("Drawing") => quod_host::draw::svg(e, WIDTH, &|e| s.reader.table.say(e)),
         _ => None,
     };
-    // What somebody laid out keeps its fractions
-    let p = if e.as_rat().is_some() { Piece::from(e) } else { piece(s, e) };
+    let p = laid(s, e);
     match (markup, p.math) {
         (Some(m), _) => layout::Shown::Markup(m),
         (_, Some(m)) if m.leaves() < 1500 => layout::Shown::Markup(quod_expr::to_mathml(&m)),
