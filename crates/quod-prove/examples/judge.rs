@@ -23,7 +23,7 @@ fn main() {
             Some(Proved(f) | Follows(_, f)) => (if matches!(j.as_ref().unwrap().outcome, Proved(_)) { "proved" } else { "follows" }, format!("{} steps, condition {:?}, {:?}", f.steps, f.said.condition, f.notes)),
             Some(TrueIf(c, f)) => ("true if", format!("{}; {} steps", c.iter().map(|c| c.say()).collect::<Vec<_>>().join(", "), f.steps)),
             Some(False(v, sides)) => ("false", format!("{v:?} {sides:?}")),
-            Some(DoesNotFollow { values, left, right, .. }) => ("does not follow", format!("{values}: {left} and {right}")),
+            Some(DoesNotFollow { values, says, .. }) => ("does not follow", format!("{values}: {says}")),
             Some(CannotTell(t)) => ("cannot tell", t.clone()),
             Some(Unread(w)) => ("not read", w.clone()),
             Some(AskedBack(a, b)) => ("asked back", format!("{a} or {b}")),

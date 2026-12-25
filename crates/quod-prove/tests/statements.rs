@@ -100,3 +100,26 @@ fn nothing_is_said_about_one_over_zero() {
         assert!(!["proved", "follows"].contains(&w), "{t}: {w}");
     }
 }
+/// The steps can be right and the sentence another one than was asked. Then only the reading can show it
+#[test]
+fn what_is_read_is_what_was_said() {
+    let (mut slow, mut other) = (vec![], vec![]);
+    for l in part("said and read") {
+        let f: Vec<&str> = l.split('\t').collect();
+        let (w, j) = (asked(f[1], &mut slow), judge(f[1]));
+        let reading = j.map_or(String::new(), |j| j.reading);
+        if w != f[0] || !reading.contains(f[2]) { other.push(format!("{}: {w}, not {}: {reading}", f[1], f[0])); }
+    }
+    assert!(other.is_empty() && slow.is_empty(), "{other:#?} longer than two seconds: {slow:#?}");
+}
+/// What says nothing is not called proved without a word, and a law that nothing rests on is not named as if it did
+#[test]
+fn nothing_hollow() {
+    let hollow = |t: &str| quod_prove::hollow(judge(t).expect(t).statement.as_ref().expect(t));
+    for t in ["if x > 2 and x < 1 then x = 7", "a^3 > b^3 if a > b > 0 and a < 0", "if x^2 = -1 then x = 5"] { assert!(hollow(t), "{t}"); }
+    for t in ["if x > 1 then x > 0", "x^2 >= 0", "if x^2 = 4 then x = 2 or x = -2"] { assert!(!hollow(t), "{t}"); }
+    let reading = |t: &str| judge(t).expect(t).reading;
+    assert!(reading("by friction: work to bring m from rest to v is m v^2/2").contains("Not needed for it: sliding friction"));
+    assert!(!reading("by Newton's second law: F = m a").contains("Not needed"));
+    assert!(reading("by Newton's second law: if F > 0 then a > 0").contains("if F > 0, then a > 0"));
+}

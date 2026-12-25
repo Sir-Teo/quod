@@ -44,6 +44,12 @@ is it true that x^2 = 5x
 if x^2 = 5x then x = 0 or x = 5
 ```
 
+Units are no letters: `1 h = 3600 s` is about an hour and a second.
+
+```ask
+is it true that 1 h = 3600 s
+```
+
 ## True, but not everywhere
 
 Nobody can divide by 0. Where a rule needs that something is not 0, the answer says so.

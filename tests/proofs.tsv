@@ -468,3 +468,50 @@ if n^2 is even then n is odd
 the difference of two odd numbers is odd
 if x + y + z = 1 then x^2 + y^2 + z^2 >= 1/2
 if a > 0 and b > 0 and c > 0 then a/b + b/c + c/a > 3
+
+## said and read
+# what was once read as something else, or is easily: the answer in a word, the statement, and a piece of what stands above the answer
+false	every number is a whole number	real number
+false	the product of two numbers is a whole number	real numbers
+false	2x is a whole number for every x	real number
+false	2^n >= 1 for every integer n	every whole number n
+false	is it true that 2^x >= 1	real number
+false	2^x is a whole number for every real x	real number
+false	if x > 0 and y > 0 or y = 5 then x > 0	(x > 0 and y > 0) or y = 5
+proved	if x > 0 and (y > 0 or y = 5) then x > 0	x > 0 and (y > 0 or y = 5)
+false	if x > a then x is above A	x, a and A
+false	the sum of the first n odd numbers is N^2	N^2
+not read	is it true that n >= n!	
+not read	x^2 + 1 > 0 for every complex number x	
+true if	x^0 = 1 for every x	x ≠ 0
+cannot tell	if x = 0 then 1/x = 5	
+proved	n^2 + n is even for every number n	whole number n
+proved	every whole number is even or odd	n is even or n is odd
+false	every whole number is divisible by 2 and 3	n is even and n is divisible by 3
+proved	n^2 leaves remainder 0 or 1 when divided by 4 for every whole number n	
+proved	n^2 never leaves remainder 2 or 3 when divided by 4	and
+false	if n is odd then n is not divisible by 2 or 3	and
+no statement	if n is not divisible by 2 and 3 then n is odd	
+no statement	if x = 1, x = 2 or x = 3 then x < 3	
+proved	if a, b > 0 then a + b > 0	a > 0 and b > 0
+false	if a, b and c are odd then a + b + c is even	
+proved	a/b + b/a >= 2 for positive a and b	a > 0 and b > 0
+false	x^2 = 4 only if x = 2	if x^2 = 4, then x = 2
+false	x > 0 implies x > 1	if x > 0
+false	for all real x and all natural n: x^n >= 0	real number x and every natural number n
+false	for every x and y with x < y: x^2 < y^2	if x < y
+false	if m and n are whole numbers then m/n is a whole number	
+false	every n is even	whole number n
+false	x is not x	x ≠ x
+false	(x-101)^2 > 0	
+false	(1000x - 1)(1000x - 2) >= 0	
+false	n != 12345 for every natural number n	
+proved	if n is not odd then n is even	if n is not odd, then n is even
+proved	if n is not divisible by 3 then n^2 leaves remainder 1 when divided by 3	n is not divisible by 3
+proved	if n is not even and m is not even then n m is odd	n is not even and m is not even
+proved	if n is not divisible by 2 and n is not divisible by 3 then n^2 leaves remainder 1 when divided by 24	
+false	if n is not divisible by 4 then n is odd	
+false	if n is not divisible by 3 then n^2 is even	
+proved	for all x > 0: x > -1 or x < 5	x > -1 or x < 5
+proved	10^20 + 1 > 10^20	
+false	10^20 + 1 = 10^20	

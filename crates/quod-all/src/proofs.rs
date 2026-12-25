@@ -15,16 +15,25 @@ fn verdict(p: &Page) -> bool {
 pub fn ask(s: &System, text: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&str, &mut dyn Brain) -> Asked) -> Option<Asked> {
     let t = text.trim();
     if t.len() > 600 || t.contains('\n') { return None }
-    if let Some(p) = figure(t, brain, old).or_else(|| denser(t)) { return Some(Asked::done(p)) }
+    if let Some(p) = figure(t, brain, old).or_else(|| denser(t)).or_else(|| quantities(t, brain, old)) { return Some(Asked::done(p)) }
     let low = t.to_lowercase();
     // Words that ask about a statement and nothing else
     let words = ["prove", "proof", "show that", "is it true", "verify", "can you prove", "does it hold", "true or false"].iter().any(|w| low.starts_with(w));
-    match quod_prove::read(t)? {
+    let Some(read) = quod_prove::read(t) else {
+        // The older readers get it first. What they say about a statement that they cannot read helps nobody
+        if !words && !["for all ", "for every ", "for any ", "for each ", "for nonzero ", "for positive ", "for negative ", "every ", "if ", "by newton", "there is "].iter().any(|w| low.starts_with(w)) && ![" for all ", " for every ", " divides ", " implies ", " only if "].iter().any(|w| low.contains(w)) { return None }
+        let o = old(t, brain);
+        if o.page.answer.is_some() || o.page.problem.is_none() { return Some(o) }
+        let message = "This statement was not understood, so nothing is said about it. Statements are read that speak of numbers and letters with =, <, >, \"even\", \"divisible by 6\", \"prime\", \"if ... then\", \"and\", \"or\" and \"for every\"";
+        return Some(Asked::done(Page { reading: Reading { area: "Proofs", text: t.into(), ..Reading::default() }, problem: Some(Problem { message: message.into(), word: None, nearest: o.page.problem.map_or(vec![], |p| p.nearest) }), ..Page::of(t) }));
+    };
+    match read {
         Read::Done(j) => {
             if let Outcome::Unread(w) = &j.outcome {
                 // "what is x if 4x = 36" and "sum of 1/k for k = 1 to infinity" have an if or a for, and are no statements
                 let formulas = sides(t);
                 if w.len() > 1 && w.chars().all(|c| c.is_ascii_uppercase()) { return Some(Asked::done(unread(t, w))) }
+                if let (false, Some(_)) = (words, formulas.as_ref().filter(|(a, b)| letters(a).is_empty() && letters(b).is_empty())) { return right(t, brain, old) }
                 if !words && (t.contains('[') || !formulas.as_ref().is_some_and(|(a, b)| rule(a, b))) { return None }
                 let mut o = old(t, brain);
                 // "verify that y = sin(x) is a solution of y'' + y = 0" has a reader of its own. A list of solutions is no answer to "prove"
@@ -46,28 +55,39 @@ pub fn ask(s: &System, text: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&s
         Read::Open(st, asked) => {
             // Whether 97 is prime is settled by a test that has no proof file
             if let (true, Claim::Prime(n)) = (st.letters.is_empty() && st.given.is_empty(), &st.claim) { return Some(old(&format!("is {n} prime"), brain)) }
-            // Sums of numbers have an older reader that says more about them
-            if st.letters.is_empty() && !words && matches!(st.claim, Claim::Rel(..)) || !asked && !plain(&st) { return None }
+            // Sums of numbers have an older reader that says more about them, but it takes decimals for rounded and calls 1/3 = 0.3333333333333333 true
+            let (numbers, decimals) = (st.letters.is_empty() && matches!(st.claim, Claim::Rel(..)), t.contains('.') && !st.has(DOTS));
+            // 0^0 = 1 is neither true nor false
+            let valueless = numbers && quod_prove::valueless(&st);
+            if numbers && !words && !decimals && !valueless || !asked && !numbers && !plain(&st) { return None }
             // "n is even" and "x is an integer" suppose something about a letter
             if let Claim::Rest { of: e, .. } | Claim::Whole(e) | Claim::Prime(e) = &st.claim {
                 if e.as_sym().is_some_and(|x| t.starts_with(&format!("{x} is "))) { return None }
             }
             // "x is 2" and "x^2 = 4 for x > 0" say something about an x that is to be found
-            let looked_for = !words && !["is ", "if "].iter().any(|w| low.starts_with(w)) && st.letters.len() == 1 && !st.has(DOTS) && matches!(st.claim, Claim::Rel(Rel::Eq, ..));
+            let looked_for = !words && !["is ", "if ", "for all ", "for every ", "for any ", "for each "].iter().any(|w| low.starts_with(w) || w.starts_with("for ") && low.contains(&format!(" {w}"))) && st.letters.len() == 1 && !st.has(DOTS) && matches!(st.claim, Claim::Rel(Rel::Eq, ..));
             let j = quod_prove::settle(st, asked);
             if looked_for && matches!(j.outcome, Outcome::False(..) | Outcome::CannotTell(_)) { return None }
-            if !asked {
+            if !asked && !numbers {
                 // An equation that does not always hold is one to solve or to draw, and a = b = 3 gives values, unless it looks like a rule that somebody has wrong
                 let claimed = j.statement.as_ref().is_some_and(|s| match &s.claim { Claim::Rel(r, a, b) => s.has(DOTS) || mistake(a) || mistake(b) || *r != Rel::Eq && rule(a, b), Claim::And(..) | Claim::Or(..) => false, _ => true });
                 match j.outcome { Outcome::Proved(_) | Outcome::TrueIf(..) => {} Outcome::False(..) if claimed => {} _ => return None }
             }
             if matches!(j.outcome, Outcome::CannotTell(_)) {
+                if numbers && !words && !valueless { return right(t, brain, old) }
                 let o = old(t, brain);
                 if verdict(&o.page) { return Some(o) }
             }
             Some(Asked::done(page(s, t, j)))
         }
     }
+}
+/// sqrt(2) = 1.41421356 and pi = 22/7 speak of numbers alone: they are right or not, and nothing is to be solved or set
+fn right(t: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&str, &mut dyn Brain) -> Asked) -> Option<Asked> {
+    let mut o = old(&format!("is it true that {t}"), brain);
+    if !verdict(&o.page) { return None }
+    o.page.query = t.into();
+    Some(o)
 }
 /// The question that asks whether an equation holds always, for the page that solves it
 pub fn other(text: &str) -> Option<Link> {
@@ -112,7 +132,7 @@ fn unread(t: &str, w: &str) -> Page {
 fn line(s: Option<&Statement>, reading: &str) -> Piece {
     match s {
         Some(s) if s.given.len() == s.added => match s.claim.formula() { Some(e) => Piece { text: s.claim.say(), math: Some(e) }, None => s.claim.say().into() },
-        Some(s) => format!("If {}, then {}", s.given[s.added..].iter().map(Claim::say).collect::<Vec<_>>().join(" and "), s.claim.say()).into(),
+        Some(s) => format!("If {}, then {}", conditions(&s.given[s.added..]), s.claim.say()).into(),
         None => reading.to_string().into(),
     }
 }
@@ -140,9 +160,10 @@ fn page(s: &System, t: &str, j: Judged) -> Page {
                     rests_on(&mut p, given);
                     r
                 }
+                _ if said.condition == Some(false) && st.is_some_and(quod_prove::hollow) => answer("Proved, but it says nothing", vec![line(st, &j.reading), "No numbers fit these conditions, and from what never holds everything follows".into()], grade, "A separate checker accepted the proof file below", vec![]),
                 _ => answer("Proved", vec![line(st, &j.reading)], grade, "A separate checker accepted the proof file below", vec![]),
             };
-            if said.condition == Some(false) { p.cards.push(Card::new("notes", "Notes", Body::Notes(vec!["No numbers were found that fit the conditions. If there are none, this says nothing".into()]))); }
+            if said.condition == Some(false) && p.answer.as_ref().is_some_and(|a| a.lines.len() < 2) { p.cards.push(Card::new("notes", "Notes", Body::Notes(vec!["No numbers were found that fit the conditions. If there are none, this says nothing".into()]))); }
             if !f.notes.is_empty() { p.cards.push(Card::new("steps", "Why", Body::Steps(f.notes.iter().map(Step::words).collect()))); }
             p.cards.push(taken(f));
         }
@@ -150,14 +171,18 @@ fn page(s: &System, t: &str, j: Judged) -> Page {
             let at = v.iter().map(|(x, r)| format!("{x} = {r}")).collect::<Vec<_>>().join(" and ");
             let mut lines: Vec<Piece> = vec![];
             let fits = if st.is_some_and(|s| !s.given.is_empty()) { ", which fits the condition," } else { "" };
+            // Of `A and B` the part that fails
+            let part = st.and_then(|s| quod_prove::broken(&s.claim, v)).map_or(String::new(), |c| format!(" in {}", c.say()));
             lines.push(match (sides, st.map(|s| &s.claim)) {
-                (Some((l, r)), _) if v.is_empty() => format!("The left side is {l} and the right side is {r}"),
-                (Some((l, r)), _) => format!("For {at}{fits} the left side is {l} and the right side is {r}"),
+                (Some((l, r)), _) if l == r => if v.is_empty() { format!("Both sides{part} are {l}") } else { format!("For {at}{fits} both sides{part} are {l}") },
+                (Some((l, r)), _) if v.is_empty() => format!("The left side{part} is {l} and the right side is {r}"),
+                (Some((l, r)), _) => format!("For {at}{fits} the left side{part} is {l} and the right side is {r}"),
                 (None, Some(c)) if v.is_empty() => format!("It does not hold{}", why(c, v)),
                 (None, Some(c)) => format!("For {at}{fits} it does not hold{}", why(c, v)),
                 _ => format!("For {at}{fits} it does not hold"),
             }.into());
             p.answer = answer("False", lines, Grade::EXACT, if v.is_empty() { "Worked out exactly" } else { "Worked out exactly for these numbers. One case where it fails is enough" }, vec![]);
+            if st.is_some_and(|s| s.letters.iter().any(|l| l.sort == Sort::Natural && v.get(&l.name).is_some_and(Rat::is_zero))) { p.cards.push(Card::new("notes", "Notes", Body::Notes(vec!["0 counts as a natural number here. If you begin with 1, say \"positive integer\"".into()]))); }
             if let Some(Claim::Rel(Rel::Eq, a, b)) = st.filter(|s| s.given.is_empty()).map(|s| &s.claim) {
                 let d = Expr::call("Expand", vec![Expr::call("Subtract", vec![a.clone(), b.clone()])]);
                 if let Some(d) = s.kernel().answer(&d, quod_host::page::limits(5_000_000)).value().ok().filter(|d| d.leaves() < 40 && !d.variables().is_empty()) {
@@ -165,11 +190,11 @@ fn page(s: &System, t: &str, j: Judged) -> Page {
                 }
             }
         }
-        Outcome::DoesNotFollow { given, values, left, right } => {
-            p.answer = answer("Does not follow", vec![format!("For {values}: it is {left}, and not {right}").into()], Grade::EXACT, "These numbers fit everything named below, and the statement is wrong for them", vec![]);
+        Outcome::DoesNotFollow { given, values, says } => {
+            p.answer = answer("Does not follow", vec![format!("For {values}: {says}").into()], Grade::EXACT, "These numbers fit everything named below, and the statement is wrong for them", vec![]);
             rests_on(&mut p, given);
         }
-        Outcome::CannotTell(why) => p.problem = Some(Problem { message: format!("I can't tell. {why}"), word: None, nearest: vec![] }),
+        Outcome::CannotTell(why) => p.problem = Some(Problem { message: if st.is_some_and(quod_prove::valueless) { why.clone() } else { format!("I can't tell. {why}") }, word: None, nearest: vec![] }),
         Outcome::Unread(w) => return unread(t, w),
         Outcome::AskedBack(a, b) => {
             p.reading.text = t.into();
@@ -229,6 +254,39 @@ fn figure(t: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&str, &mut dyn Bra
     a.title = "A source says".into();
     a.reason = format!("{}. No proof can show that a figure is right", a.reason.trim_end_matches('.'));
     p.query = t.into();
+    Some(p)
+}
+/// `1 h = 3600 s` speaks of an hour and not of a letter h. The conversion of units says whether it is right
+fn quantities(t: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&str, &mut dyn Brain) -> Asked) -> Option<Page> {
+    let claim = bare(t.strip_prefix("is ").or_else(|| t.strip_prefix("Is ")).filter(|r| !r.starts_with("it ")).unwrap_or(t));
+    let at = claim.find(['=', '<', '>', '≤', '≥'])?;
+    let (sign, end) = if claim[at..].starts_with('≤') { ("<=", 3) } else if claim[at..].starts_with('≥') { (">=", 3) } else { [("<=", 2), (">=", 2), ("==", 2), ("=", 1), ("<", 1), (">", 1)].into_iter().find(|(w, _)| claim[at..].starts_with(w))? };
+    let part = |p: &str| {
+        let p = p.trim();
+        let (n, unit) = p.split_at(p.find(|c: char| !c.is_ascii_digit() && !['.', ',', '/'].contains(&c))?);
+        let unit = unit.trim_start();
+        let mut names = unit.split(|c: char| !c.is_alphabetic()).filter(|w| !w.is_empty()).peekable();
+        // One letter is a unit only if everybody writes that unit so
+        let known = names.peek().is_some() && names.all(|w| w.chars().count() > 1 || "mshgNJWVAKCFLlt".contains(w));
+        let plain = unit.starts_with(char::is_alphabetic) && unit.chars().all(|c| c.is_ascii_alphanumeric() || " /^*µΩ".contains(c));
+        (known && plain).then_some((Rat::parse(&n.replace(',', ""))?, unit.to_string(), p.to_string()))
+    };
+    let ((n, a, left), (m, b, right)) = (part(&claim[..at])?, part(&claim[at + end..])?);
+    // 5 m = 3 m may be an equation for m
+    if a == b && !t.to_lowercase().starts_with("is ") { return None }
+    let made = old(&format!("{n} {a} to {b}"), brain).page;
+    let mut p = Page { reading: Reading { area: "Units", text: if a == b { format!("{left} {sign} {right}, where {a} is a unit") } else { format!("{left} {sign} {right}, where {a} and {b} are units") }, ..Reading::default() }, ..Page::of(t) };
+    // Letters that look like units can still be meant as letters
+    let letters: Vec<Link> = if a == b || a.len() > 1 || b.len() > 1 { vec![] } else { vec![Link::new(format!("a claim about the letters {a} and {b}"), format!("is it true that {n}*{a} {sign} {m}*{b}"))] };
+    let Some(answer) = made.answer.filter(|x| x.title == "Unit conversion") else {
+        let why = made.problem.filter(|p| p.message.contains(" measures "))?.message;
+        p.problem = Some(Problem { message: format!("Neither true nor false: {why}"), word: None, nearest: letters });
+        return Some(p);
+    };
+    let v = answer.value.as_ref()?.as_rat().filter(|_| answer.grade.name() == "exact")?;
+    let holds = match sign { "<=" => Rel::Le, ">=" => Rel::Ge, "<" => Rel::Lt, ">" => Rel::Gt, _ => Rel::Eq }.holds(&v, &m);
+    p.reading.others = letters;
+    p.answer = Some(Answer { title: if holds { "True" } else { "False" }.into(), value: None, decimal: None, unit: None, conditions: vec![], lines: if a == b { vec![format!("Both are in {a}").into()] } else { answer.lines.clone() }, ..answer });
     Some(p)
 }
 /// `Germany has more people per km^2 than France`, from two sources for each of the four figures

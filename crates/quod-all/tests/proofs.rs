@@ -130,3 +130,39 @@ fn a_letter_with_a_value() {
     title("Set[a, 0]");
     assert_ne!(title("(a+b)^2 = a^2 + b^2"), "False");
 }
+/// A page may be right and still mislead
+#[test]
+fn the_page_says_what_it_means() {
+    for (t, says) in [
+        ("0.1 + 0.2 = 0.30000000000000004", "False"),
+        ("1/3 = 0.33333333333333333333333333", "False"),
+        ("sqrt(2) = 1.4142135623730951", "No, "),
+        ("if x > 2 and x < 1 then x = 7", "Proved, but it says nothing"),
+        ("if x = 0 then 1/x = 5", "one side has no value"),
+        ("for all real x: x^2 > 0", "both sides are 0"),
+        ("n > 0 for every natural number n", "0 counts as a natural number here"),
+        ("by Newton's second law: if F > 0 then a > 0 and v > 0", "in v > 0 the left side is 0"),
+        ("there is a real number x with x^2 = -1", "This statement was not understood"),
+        ("x^2 = 4 if and only if x = 2", "This statement was not understood"),
+        ("2^x != 3 for every real x", "only if its exponent is a natural number"),
+    ] {
+        let text = page(t).text();
+        assert!(text.contains(says), "{t}\n{text}");
+    }
+    let mut k: Kernel = quod_all::shared().kernel();
+    for (t, title) in [("every number is a whole number", "False"), ("if x > 2 and x < 1 then x = 7", "Proved, but it says nothing"), ("0.1 + 0.2 = 0.30000000000000004", "False")] {
+        assert_eq!(quod_all::reply(&mut k, t, &cx()).unwrap_or_else(|m| panic!("{t}: {m}")).reply.title, title, "{t}");
+    }
+}
+/// `1 h = 3600 s` was once False, for h = 1 and s = 1
+#[test]
+fn an_hour_is_no_letter() {
+    for (t, says) in [
+        ("is it true that 1 h = 3600 s", "True"), ("1 h = 360 s", "False"), ("is it true that 1 N = 1 kg m/s^2", "True"), ("is it true that 1 J = 1 N m", "True"), ("is 3 m = 300 cm", "True"),
+        ("1 g > 1 kg", "False"), ("20 C = 68 F", "True"), ("1 inch = 2.5 cm", "False"), ("is it true that 5 m > 3 m", "True"),
+        ("is it true that 3*m = 3*s", "False"), ("3 m = 6", "Solutions"), ("2 a = 4 b", "Solutions"), ("is it true that 3 m + 2 m = 5 m", "Proved"),
+    ] {
+        assert_eq!(title(&page(t)), says, "{t}\n{}", page(t).text());
+    }
+    for t in ["3 m = 3 s", "0^0 = 1", "1/0 = 1/0", "is it true that 0 * (1/0) = 0"] { let p = page(t); assert!(p.answer.is_none() && p.text().to_lowercase().contains("neither true nor false"), "{t}\n{}", p.text()); }
+}

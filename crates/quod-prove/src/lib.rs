@@ -43,8 +43,8 @@ pub enum Outcome {
     False(Values, Option<(Rat, Rat)>),
     /// It follows from laws, figures and what you said
     Follows(Vec<laws::Given>, File),
-    /// Numbers for which all of it holds, what follows for them, and what was said
-    DoesNotFollow { given: Vec<laws::Given>, values: String, left: String, right: String },
+    /// Numbers for which all of it holds, and how what was said fails for them
+    DoesNotFollow { given: Vec<laws::Given>, values: String, says: String },
     /// With what was tried
     CannotTell(String),
     /// The word that has no meaning here
@@ -82,9 +82,20 @@ pub fn read(text: &str) -> Option<Read> {
 pub fn judge(text: &str) -> Option<Judged> {
     Some(match read(text)? { Read::Done(j) => j, Read::Open(s, asked) => settle(s, asked) })
 }
+/// Can its conditions never hold? Then it is true and says nothing
+pub fn hollow(s: &Statement) -> bool { !s.given.is_empty() && attempt(&Statement { claim: Claim::Rel(Rel::Eq, 0.into(), 1.into()), ..s.clone() }, false).is_some() }
+/// Does a side have no value whatever the letters are, as in 0^0 = 1 and 5 = 1/0?
+pub fn valueless(s: &Statement) -> bool {
+    let none = Values::new();
+    s.all_claims().any(|c| c.formulas().iter().any(|e| e.any(&mut |t| match (t.head_name(), t.args()) {
+        (Some("Power"), [b, n]) => value(b, &none).is_some_and(|b| b.is_zero()) && value(n, &none).is_some_and(|n| !(n > Rat::from(0))),
+        _ => false,
+    })))
+}
 /// Numbers that contradict it, or a proof, or neither
 pub fn settle(s: Statement, asked: bool) -> Judged {
     let done = |reading: String, s: Statement, outcome| Judged { reading, statement: Some(s), asked, outcome };
+    if valueless(&s) { return done(s.say(false), s, Outcome::CannotTell("This is neither true nor false: one side has no value, because nothing can be divided by 0 and 0^0 is not fixed.".into())) }
     let search = refute::search(&s);
     if let Some(v) = search.found {
         let sides = sides(&s.claim, &v);
@@ -99,18 +110,24 @@ pub fn settle(s: Statement, asked: bool) -> Judged {
     // Without an order it is tried for all numbers first, then for the real ones
     for any in if real && !s.all_claims().any(order) { &[true, false][..] } else { &[false][..] } {
         if let Some(f) = prove(&s, *any, search.fits.as_ref()) {
+            // x = 0 and 1/x cannot come together, so there is nothing to say about it
+            if !added.is_empty() && hollow(&s) { return done(s.say(*any), s, Outcome::CannotTell("Where the conditions hold, one side has no value, because something is divided by 0.".into())) }
             return done(s.say(*any), s, if added.is_empty() { Outcome::Proved(f) } else { Outcome::TrueIf(added, f) });
         }
     }
-    let why = if s.has("Sqrt") { format!("Roots can't stand in a proof yet. {}", tried) } else { format!("I have no proof. {}", tried) };
+    let exponent = s.letters.iter().any(|l| l.sort != Sort::Natural && s.all_claims().any(|c| c.formulas().iter().any(|e| e.any(&mut |t| matches!((t.head_name(), t.args()), (Some("Power"), [_, n]) if sentence::symbols(n).contains(&l.name))))));
+    let why = if s.has("Sqrt") { format!("Roots can't stand in a proof yet. {}", tried) }
+        else if exponent { format!("A power stands in a proof only if its exponent is a natural number. {tried}") } else { format!("I have no proof. {}", tried) };
     done(s.say(false), s, Outcome::CannotTell(why))
 }
+/// The part of `A and B` that fails for these numbers, if there are parts
+pub fn broken<'a>(c: &'a Claim, v: &Values) -> Option<&'a Claim> {
+    let Claim::And(l) = c else { return None };
+    l.iter().find(|c| c.holds(v) == Some(false)).map(|c| broken(c, v).unwrap_or(c))
+}
 fn sides(c: &Claim, v: &Values) -> Option<(Rat, Rat)> {
-    match c {
-        Claim::Rel(_, a, b) => Some((value(a, v)?, value(b, v)?)),
-        Claim::Or(l) | Claim::And(l) => l.iter().find(|c| c.holds(v) == Some(false)).and_then(|c| sides(c, v)).filter(|_| matches!(c, Claim::And(_))),
-        _ => None,
-    }
+    let Claim::Rel(_, a, b) = broken(c, v).unwrap_or(c) else { return None };
+    Some((value(a, v)?, value(b, v)?))
 }
 fn two_primes() -> String {
     const N: usize = 10_000;
@@ -127,7 +144,8 @@ fn two_primes() -> String {
 fn with_conditions(mut s: Statement) -> Statement {
     let mut below: Vec<Expr> = vec![];
     for c in s.all_claims() { for e in c.formulas() { e.any(&mut |t| {
-        if let (Some("Power"), [b, n]) = (t.head_name(), t.args()) { if n.as_i64().is_some_and(|n| n < 0) && b.as_rat().is_none() && !below.contains(b) {
+        // 0^0 has no value either
+        if let (Some("Power"), [b, n]) = (t.head_name(), t.args()) { if n.as_i64().is_some_and(|n| n <= 0) && b.as_rat().is_none() && !below.contains(b) {
             // A fraction inside another comes first
             let at = below.iter().position(|o| o.any(&mut |t| t == b)).unwrap_or(below.len());
             below.insert(at, b.clone());

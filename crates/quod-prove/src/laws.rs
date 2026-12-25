@@ -160,12 +160,12 @@ fn as_term(c: &Claim) -> Option<Term> {
 }
 /// The laws a sentence names, and what they are said to give
 fn named(t: &str) -> Option<Result<(Vec<&'static Law>, String), String>> {
-    let low = t.to_lowercase();
+    let low = t.to_ascii_lowercase();
     let (head, rest) = low.starts_with("by ").then(|| t[3..].split_once(": "))??;
     let mut laws: Vec<&Law> = vec![];
     for p in head.split(" and ").flat_map(|p| p.split(", ")) {
-        let p = p.trim().trim_start_matches("the ").to_lowercase().replace('’', "'");
-        match book().iter().find(|l| l.name.to_lowercase() == p || l.called.iter().any(|c| c.trim_start_matches("the ") == p)) { Some(l) => laws.push(l), None => return Some(Err(p)) }
+        let p = p.trim().trim_start_matches("the ").to_ascii_lowercase().replace('’', "'");
+        match book().iter().find(|l| l.name.to_ascii_lowercase() == p || l.called.iter().any(|c| c.trim_start_matches("the ") == p)) { Some(l) => laws.push(l), None => return Some(Err(p)) }
     }
     Some(Ok((laws, rest.trim().to_string())))
 }
@@ -178,11 +178,16 @@ pub fn judge(text: &str) -> Option<Judged> {
         Some(Ok(x)) => x,
         None => (vec![], t.to_string()),
     };
-    let low = rest.to_lowercase();
-    if let Some(j) = work(&rest).or_else(|| falling(&low)).or_else(|| stopping(&low)).or_else(|| twice(&low)) { return Some(j) }
-    if laws.is_empty() { None } else { formula(&laws, &rest) }
+    let low = rest.to_ascii_lowercase();
+    let mut j = match work(&rest).or_else(|| falling(&low)).or_else(|| stopping(&low)).or_else(|| twice(&low)) { Some(j) => j, None if laws.is_empty() => return None, None => formula(&laws, &rest)? };
+    // "By friction: ..." must not stand above something that has nothing to do with friction
+    if let Outcome::Follows(given, _) | Outcome::DoesNotFollow { given, .. } = &j.outcome {
+        for l in laws.iter().filter(|l| given.iter().all(|g| g.name != l.name)) { j.reading += &format!(". Not needed for it: {}", l.name); }
+    }
+    Some(j)
 }
 fn judged(reading: String, outcome: Outcome) -> Option<Judged> { Some(Judged { reading, statement: None, asked: true, outcome }) }
+fn is_not(is: String, said: String) -> String { format!("it is {is}, and not {said}") }
 const FOUR: [&str; 4] = ["Newton's second law", "speed after a steady acceleration from rest", "way of a steady acceleration from rest", "work is force times way"];
 
 /// `work to bring 2 kg from rest to 3 m/s is 9 J`
@@ -209,7 +214,7 @@ fn work(t: &str) -> Option<Judged> {
         let digits = w.split(' ').next().and_then(|n| n.split_once('.')).map_or(0, |n| n.1.len() as u32);
         let half = &Rat::frac(1, 2 * 10i64.pow(digits.min(9))) * &Rat::from(if w.ends_with("kJ") { 1000 } else { 1 });
         if !formula && (&claimed - &right).abs() <= half { return judged(reading, Outcome::CannotTell(format!("The laws give {}. {w} is this number rounded, and not exactly it.", joule(&right)))) }
-        return judged(reading, Outcome::DoesNotFollow { given: laws, values: format!("{} = {} kg, {} = {} m/s", if formula { &m.said } else { "m" }, decimal(&mm), if formula { &v.said } else { "v" }, decimal(&vv)), left: joule(&right), right: joule(&claimed) });
+        return judged(reading, Outcome::DoesNotFollow { given: laws, values: format!("{} = {} kg, {} = {} m/s", if formula { &m.said } else { "m" }, decimal(&mm), if formula { &v.said } else { "v" }, decimal(&vv)), says: is_not(joule(&right), joule(&claimed)) });
     }
     let mut given: Vec<(Term, Given)> = FOUR.iter().zip(laws).map(|(n, g)| Some((law_term(law(n))?, g))).collect::<Option<_>>()?;
     for (x, s) in [("m", &m), ("v", &v)] { if s.value.is_some() { given.push((eq(&name(x), &s.term), you(&s.said))); } }
@@ -254,7 +259,8 @@ fn formula(laws: &[&Law], t: &str) -> Option<Judged> {
         given.push(mass());
         labels.push(has_mass());
     }
-    supposed(format!("from {}: {}", laws.iter().map(|l| l.name.as_str()).collect::<Vec<_>>().join(" and "), s.claim.say()), given, labels, s.claim)
+    let when = if s.given.is_empty() { String::new() } else { format!("if {}, then ", conditions(&s.given)) };
+    supposed(format!("from {}: {when}{}", laws.iter().map(|l| l.name.as_str()).collect::<Vec<_>>().join(" and "), s.claim.say()), given, labels, s.claim)
 }
 /// Conditions with names, without units
 fn supposed(reading: String, given: Vec<Claim>, mut labels: Vec<Given>, claim: Claim) -> Option<Judged> {
@@ -263,8 +269,8 @@ fn supposed(reading: String, given: Vec<Claim>, mut labels: Vec<Given>, claim: C
     let s = Statement { letters, given, added: 0, claim };
     let found = refute::search(&s);
     if let Some(v) = found.found {
-        let (l, r) = crate::sides(&s.claim, &v).map_or((String::new(), String::new()), |(l, r)| (decimal(&l), decimal(&r)));
-        return judged(reading, Outcome::DoesNotFollow { given: labels, values: v.iter().map(|(x, r)| format!("{x} = {}", decimal(r))).collect::<Vec<_>>().join(", "), left: l, right: r });
+        let says = crate::sides(&s.claim, &v).map_or("it does not hold".to_string(), |(l, r)| format!("{}the left side is {} and the right side is {}", crate::broken(&s.claim, &v).map_or(String::new(), |c| format!("in {} ", c.say())), decimal(&l), decimal(&r)));
+        return judged(reading, Outcome::DoesNotFollow { given: labels, values: v.iter().map(|(x, r)| format!("{x} = {}", decimal(r))).collect::<Vec<_>>().join(", "), says });
     }
     let s = with_conditions(s);
     for c in s.given[..s.added].iter().rev() { labels.insert(0, Given { kind: "condition".into(), name: "every division has a value".into(), says: c.say(), more: String::new() }); }
@@ -306,7 +312,7 @@ fn stopping(t: &str) -> Option<Judged> {
         let low = d.0 > least;
         let (mu, g, tr, x) = if low { (&mu.1, &g.1, &tr.0, &least) } else { (&mu.0, &g.0, &tr.1, &most) };
         let one = |r: &Rat| { let n = (&(r * &10.into()) + &Rat::frac(1, 2)).floor(); decimal(&Rat::new(n, 10.into())) };
-        return judged(reading, Outcome::DoesNotFollow { given: laws, values: format!("friction number {}, g = {} m/s², reaction {} s", q(mu), q(g), q(tr)), left: format!("about {} m", one(x)), right: format!("{} {} m", if low { "at least" } else { "at most" }, q(if low { &d.0 } else { &d.1 })) });
+        return judged(reading, Outcome::DoesNotFollow { given: laws, values: format!("friction number {}, g = {} m/s², reaction {} s", q(mu), q(g), q(tr)), says: is_not(format!("about {} m", one(x)), format!("{} {} m", if low { "at least" } else { "at most" }, q(if low { &d.0 } else { &d.1 }))) });
     }
     // Letters: r the way of the reaction, s the way of braking, d both
     let (n, l) = (name, |r: &Rat| number(r.clone()));
@@ -341,7 +347,7 @@ fn twice(t: &str) -> Option<Judged> {
     let reading = format!("braking as hard as before, from {n} times the speed, takes {k} times the way");
     let names = ["speed after a steady acceleration from rest", "way of a steady acceleration from rest"];
     if k != n * n {
-        return judged(reading, Outcome::DoesNotFollow { given: names.iter().map(|n| law(n).given()).collect(), values: format!("braking with 1 m/s²: 2 m from 2 m/s, and {} m from {} m/s", 2 * n * n, 2 * n), left: format!("{} m", 2 * n * n), right: format!("{} m", 2 * k) });
+        return judged(reading, Outcome::DoesNotFollow { given: names.iter().map(|n| law(n).given()).collect(), values: format!("braking with 1 m/s²: 2 m from 2 m/s, and {} m from {} m/s", 2 * n * n, 2 * n), says: is_not(format!("{} m", 2 * n * n), format!("{} m", 2 * k)) });
     }
     let x = |a: &str| name(a);
     let both = |v: &str, t: &str, s: &str| [eq(&x(v), &times(&x("a"), &x(t))), eq(&x(s), &times(&times(&number(Rat::frac(1, 2)), &x(v)), &x(t)))];
@@ -370,7 +376,7 @@ pub fn denser(a: &Country, b: &Country) -> Option<Judged> {
         let (high, low) = (&most(&a.people) / &least(&a.land), &least(&b.people) / &most(&b.land));
         let given = labels.into_iter().map(|g| Given { name: g.name.replace(" at least", "").replace(" at most", ""), ..g }).collect();
         return judged(reading, if high <= low {
-            Outcome::DoesNotFollow { given, values: "the sources that speak most for it".into(), left: format!("{} people per km² in {} against {} in {}", whole(&high), a.name, whole(&low), b.name), right: "more".into() }
+            Outcome::DoesNotFollow { given, values: "the sources that speak most for it".into(), says: is_not(format!("{} people per km² in {} against {} in {}", whole(&high), a.name, whole(&low), b.name), "more".into()) }
         } else { Outcome::CannotTell(format!("The sources differ by more than the two countries do: {} to {} people per km² in {}, {} to {} in {}.", whole(&x), whole(&high), a.name, whole(&low), whole(&y), b.name)) });
     }
     // A short number between the two

@@ -579,7 +579,7 @@ class Reader:
             return self.single(p)
         first = p[0] if isinstance(p[0], str) else None
         if first in ("fun", "all", "some", "the"):
-            need(len(p) == 3, "KIND", f"{first} takes a letter and one expression")
+            need(len(p) == 3, "LINE", f"{first} takes a letter and one expression")
             x = self.named(p[1], "letter", "LETTER")
             need(x not in inside, "LETTER", f"{x.a} is bound twice")
             body = self.expr(p[2], inside | {x})

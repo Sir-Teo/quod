@@ -68,13 +68,18 @@ pub fn say(e: &Expr) -> String {
     t
 }
 impl Claim {
+    /// This one and all inside of it
+    pub fn each<'a>(&'a self, f: &mut dyn FnMut(&'a Claim)) {
+        f(self);
+        if let Claim::Or(v) | Claim::And(v) = self { v.iter().for_each(|c| c.each(f)); }
+    }
     pub fn say(&self) -> String {
-        let many = |v: &[Claim], w: &str| v.iter().map(Claim::say).collect::<Vec<_>>().join(w);
+        let many = |v: &[Claim], w: &str| v.iter().map(Claim::part).collect::<Vec<_>>().join(w);
         match self {
             Claim::Rel(r, a, b) => format!("{} {} {}", say(a), r.sign(), say(b)),
-            Claim::Rest { of, by: 2, rest, never } => format!("{} is {}{}", say(of), if *never { "never " } else { "" }, if *rest == 0 { "even" } else { "odd" }),
-            Claim::Rest { of, by, rest: 0, never } => format!("{} is {}divisible by {by}", say(of), if *never { "never " } else { "" }),
-            Claim::Rest { of, by, rest, never } => format!("{} {} remainder {rest} when divided by {by}", say(of), if *never { "never leaves" } else { "leaves" }),
+            Claim::Rest { of, by: 2, rest, never } => format!("{} is {}{}", say(of), if *never { "not " } else { "" }, if *rest == 0 { "even" } else { "odd" }),
+            Claim::Rest { of, by, rest: 0, never } => format!("{} is {}divisible by {by}", say(of), if *never { "not " } else { "" }),
+            Claim::Rest { of, by, rest, never } => format!("{} {} remainder {rest} when divided by {by}", say(of), if *never { "does not leave" } else { "leaves" }),
             Claim::Whole(e) => format!("{} is a whole number", say(e)),
             Claim::Prime(e) => format!("{} is prime", say(e)),
             Claim::TwoPrimes(e) => format!("{} is a sum of two primes", say(e)),
@@ -83,6 +88,8 @@ impl Claim {
             Claim::And(v) => many(v, " and "),
         }
     }
+    /// As a part of a longer sentence: `and` and `or` side by side are read in two ways
+    pub fn part(&self) -> String { if matches!(self, Claim::Or(_) | Claim::And(_)) { format!("({})", self.say()) } else { self.say() } }
     /// The formulas in it
     pub fn formulas(&self) -> Vec<&Expr> {
         match self {
@@ -101,6 +108,8 @@ impl Claim {
         }
     }
 }
+/// Conditions that all hold
+pub fn conditions(v: &[Claim]) -> String { if let [one] = v { one.say() } else { list(&v.iter().map(Claim::part).collect::<Vec<_>>()) } }
 fn list(v: &[String]) -> String {
     match v { [] => String::new(), [a] => a.clone(), [a @ .., z] => format!("{} and {z}", a.join(", ")) }
 }
@@ -113,7 +122,7 @@ impl Statement {
             if !v.is_empty() { kinds.push(format!("{} {one}{} {}", if v.len() > 1 { "all" } else { "every" }, if v.len() > 1 { "s" } else { "" }, list(&v))); }
         }
         let mut t = if kinds.is_empty() { String::new() } else { format!("for {}: ", list(&kinds)) };
-        if !self.given.is_empty() { t += &format!("if {}, then ", list(&self.given.iter().map(Claim::say).collect::<Vec<_>>())); }
+        if !self.given.is_empty() { t += &format!("if {}, then ", conditions(&self.given)); }
         t + &self.claim.say()
     }
     pub fn all_claims(&self) -> impl Iterator<Item = &Claim> { self.given.iter().chain([&self.claim]) }

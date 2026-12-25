@@ -72,11 +72,32 @@ fn small(s: &Statement, pass: usize) -> Vec<Vec<Rat>> {
         _ => fractions.clone(),
     }).collect()
 }
+/// For one letter: the numbers for which both sides of a relation are equal, and one between each two of them. A claim fails there
+/// if it fails anywhere, as long as all these numbers are fractions
+fn edges(s: &Statement) -> Option<Vec<Rat>> {
+    let [l] = &s.letters[..] else { return None };
+    let mut at: Vec<Rat> = vec![];
+    for c in s.all_claims() { c.each(&mut |c| if let Claim::Rel(_, a, b) = c {
+        let mut g = Gens::default();
+        g.index(&Expr::sym(&l.name));
+        let Some(p) = cleared(a, &mut g).and_then(|a| Some(a.sub_of(&cleared(b, &mut g)?))).filter(|p| g.all().len() == 1 && !p.is_zero()) else { return };
+        at.extend(factor(&p).1.into_iter().filter(|f| f.0.degree(0) == 1).map(|f| { let c = f.0.univariate(0).unwrap_or_default(); &-c[0].clone() / &c[1] }));
+    }); }
+    at.sort();
+    at.dedup();
+    let (low, high) = (at.first()? - &Rat::one(), at.last()? + &Rat::one());
+    let between: Vec<Rat> = at.windows(2).map(|w| &(&w[0] + &w[1]) / &2.into()).collect();
+    at.extend(between);
+    at.extend([low, high]);
+    if l.sort != Sort::Real { at = at.iter().map(Rat::floor).map(Rat::from).collect(); }
+    if l.sort == Sort::Natural { at.retain(|r| !r.is_neg()); }
+    Some(at)
+}
 pub fn search(s: &Statement) -> Search {
     let mut w = Walk { s, lists: vec![], shell: 0, at: Values::new(), left: 40_000, out: Search { found: None, tried: 0, fits: None } };
-    for pass in 0..3 {
+    for pass in 0..4 {
         if pass == 2 && s.letters.iter().all(|l| l.sort != Sort::Real) { continue }
-        w.lists = small(s, pass);
+        w.lists = if pass < 3 { small(s, pass) } else if let Some(v) = edges(s) { vec![v] } else { continue };
         for shell in 0..w.lists.iter().map(Vec::len).max().unwrap_or(1) {
             w.shell = shell;
             if w.go(0, shell == 0) { return w.out }

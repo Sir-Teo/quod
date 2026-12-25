@@ -19,6 +19,8 @@ fn rest_of(g: &Term) -> Option<Rest> {
     let c = a.poly(r)?.univariate(0)?;
     Some(Rest { k, of: t.clone(), by: c.get(1)?.to_i64()?, rest: c[0].to_i64()? })
 }
+/// Does it say of something that it leaves a remainder, or that it does not?
+fn on_rest(g: &Term) -> bool { rest_of(g).is_some() || g.of::<1>("~").is_some_and(|[p]| rest_of(p).is_some()) }
 /// The common multiple of all that is divided by
 fn modulus(t: &Term, m: &mut Int) {
     if let Some(r) = rest_of(t) { *m = m.lcm(&Int::from(r.by)); return }
@@ -42,8 +44,8 @@ impl Prover<'_, '_> {
     pub fn remainders(&mut self, goal: &Term) -> Try {
         if let Some(f) = self.settle(goal) { return Some(f) }
         // What is supposed about remainders goes into the statement, so that it changes with the letters
-        let f = self.cx.iter().filter(|f| rest_of(&f.says).is_some()).rev().fold(goal.clone(), |g, f| imp(&f.says, &g));
-        let given: Vec<Fact> = self.cx.iter().filter(|f| rest_of(&f.says).is_some()).cloned().collect();
+        let f = self.cx.iter().filter(|f| on_rest(&f.says)).rev().fold(goal.clone(), |g, f| imp(&f.says, &g));
+        let given: Vec<Fact> = self.cx.iter().filter(|f| on_rest(&f.says)).cloned().collect();
         let mut names = Default::default();
         f.names(&mut names);
         let letters: Vec<Term> = self.cx.iter().filter_map(|h| h.says.of::<1>("whole").or(h.says.of("Nat")).map(|t| t[0].clone())).filter(|t| t.as_name().is_some_and(|n| names.contains(n))).collect();
@@ -54,7 +56,7 @@ impl Prover<'_, '_> {
         let m = [1, 2, 3, 4].iter().map(|k| k * m).filter(|m| *m > 1 && m.pow(letters.len() as u32) <= 150).find(|m| all_settled(&f, &letters, *m))?;
         self.notes.push(format!("{} leaves one of the remainders 0 to {} when divided by {m}. In each of the {} cases the formula multiplied out shows it.", letters.iter().map(say).collect::<Vec<_>>().join(", and also "), m - 1, m.pow(letters.len() as u32)));
         let was = std::mem::take(&mut self.cx);
-        self.cx = was.iter().filter(|h| rest_of(&h.says).is_none()).cloned().collect();
+        self.cx = was.iter().filter(|h| !on_rest(&h.says)).cloned().collect();
         let done = self.each_rest(&f, &letters, m);
         self.cx = was;
         Some(self.w.rule_mp(&done?, &given.iter().collect::<Vec<_>>()))
@@ -122,8 +124,12 @@ impl Prover<'_, '_> {
         }
         self.settle(f)
     }
-    /// False, if t = by k + rest is not possible for a whole k
+    /// False, if t = by k + rest is not possible for a whole k, or if it is denied and holds
     fn impossible(&mut self, h: &Fact) -> Try {
+        if let Some([p]) = h.says.of("~") {
+            let f = self.settle(&p.clone())?;
+            return Some(self.w.clash(&f, h, &name("False")));
+        }
         let r = rest_of(&h.says)?;
         let (_, p) = self.normal(&r.of)?;
         let (_, d) = divided(&p.sub(&Poly::constant(r.rest.into())), r.by)?;
@@ -213,7 +219,7 @@ fn all_settled(f: &Term, letters: &[Term], m: i64) -> bool {
 }
 fn settled(f: &Term) -> bool {
     let rest = |g: &Term| { let r = rest_of(g)?; Some(divided(&Atoms::default().poly(&r.of)?.sub(&Poly::constant(r.rest.into())), r.by)?.1) };
-    if let Some([p, q]) = f.of("=>") { return rest(p).is_some_and(|d| d != 0) || settled(q) }
+    if let Some([p, q]) = f.of("=>") { return rest(p).is_some_and(|d| d != 0) || p.of("~").is_some_and(|[p]| rest(p) == Some(0)) || settled(q) }
     if let Some([p, q]) = f.of("|") { return settled(p) || settled(q) }
     if let Some([p, q]) = f.of("&") { return settled(p) && settled(q) }
     if let Some([p]) = f.of("~") { return rest(p).is_some_and(|d| d != 0) }

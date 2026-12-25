@@ -381,7 +381,7 @@ N and the word PROVED or REFUSED are the same in every checker. If one line has 
 | `SIGN` | a byte that is not allowed |
 | `LABEL` | a label without end, at a wrong place, or with spaces at a wrong place |
 | `BRACKET` | a bracket without partner, or around fewer than two parts |
-| `LINE` | not a line of section 5: wrong first part, wrong number or order of parts, a file's own axiom |
+| `LINE` | not a line of section 5: wrong first part, wrong number or order of parts, other than two parts behind `fun`, `all`, `some` or `the`, a file's own axiom |
 | `NAME` | not a name, reserved, or like a reserved word |
 | `TAKEN` | the name is in use |
 | `UNKNOWN` | a word, step, rule, axiom or definition that does not exist, or not yet |
@@ -444,3 +444,4 @@ A first trial of the format existed before this text. What it did without saying
 14. **The remark in `false/`** stands in the second line, since the first line of a proof file is fixed.
 15. **Four sentences were added** while the first checker was written from this text, because it did not say: that an abbreviation is not the name of a letter; that `mp` and `sp` with several things are one step; that `i` is no part of a single product; how long a sum may be. No rule was changed.
 16. **What the author of the second checker had to ask.** Whether `I` is reserved (it is not); in which order the values of an example are put in; what may stop a putting in that is not counted as work; whether an expression is measured before it is shortened; how a letter for a function is said when it stands alone. The answers stand in sections 2, 8, 10 and 11 now. None changes what a file means.
+17. **The reason for `(all x y p)`** and other binders with a wrong number of parts was not said, and the two checkers gave two. It is `LINE`.

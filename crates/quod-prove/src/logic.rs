@@ -90,6 +90,11 @@ impl Writer<'_> {
         }
         if let Some([a, n]) = t.of("^") {
             let (a, n) = (a.clone(), n.clone());
+            // 10^20 is a number: twenty factors would only make the file long, and Lean gives up on them
+            if let (Some(r), Some(k)) = (a.as_number(), natural(&n).filter(|k| *k <= 60)) {
+                let g = self.number_real(&(0..k).fold(Rat::from(1), |p, _| &p * r));
+                return Some(self.recast("Real", &g, t));
+            }
             let f = self.real(&a, known)?;
             if let Some(k) = natural(&n) {
                 // a a ... a, multiplied out
