@@ -320,8 +320,8 @@ pub struct Package {
     pub prelude: &'static str,
 }
 impl Function {
-    /// Can its formulas be read?
-    fn formulas(&self) -> Result<(), String> {
+    /// Can its formulas be read? Whoever makes a shelf asks, because nobody else looks at all of them.
+    pub fn formulas(&self) -> Result<(), String> {
         let read = |s: &&str| quod_expr::parse(s).map(drop).map_err(|e| format!("{}: {s}: {}", self.name, e.msg));
         self.derivative.iter().try_for_each(read)?;
         if self.domain.is_empty() { Ok(()) } else { read(&self.domain) }
@@ -358,10 +358,38 @@ pub struct Registry {
     /// By number of the symbol, in groups of 64, because the numbers grow with every name the program ever sees.
     by_id: Vec<Option<Box<Group>>>,
     packages: Vec<(&'static str, &'static str)>,
+    late: Option<Late>,
     /// The definitions of the preludes, from which every kernel starts.
     pub(crate) start: OnceLock<(Defs, Serials)>,
 }
 type Group = [Option<Box<Entry>>; 64];
+/// Functions that are looked up when their names occur. There are thousands of them, and a calculation needs a few: so a start
+/// does not depend on how many there are. None may have the name of a function in a package.
+pub trait Shelf: Send + Sync {
+    fn find(&self, name: &str) -> Option<Function>;
+    fn names(&self) -> Vec<&'static str>;
+}
+struct Late {
+    shelf: Box<dyn Shelf>,
+    /// What was found for each symbol that was asked about, by its number, in groups of `GROUP`.
+    seen: Vec<OnceLock<Vec<OnceLock<Option<Box<Entry>>>>>>,
+    /// Symbols with numbers beyond all groups, after a million others.
+    far: std::sync::Mutex<std::collections::HashMap<usize, Option<&'static Entry>>>,
+}
+const GROUP: usize = 1024;
+impl Late {
+    fn new(shelf: Box<dyn Shelf>) -> Late {
+        let slots = std::iter::repeat_with(OnceLock::new).take(GROUP).collect();
+        Late { shelf, seen: slots, far: Default::default() }
+    }
+    fn entry(&self, s: Sym) -> Option<&Entry> {
+        let find = || self.shelf.find(s.name()).map(|f| Box::new(Entry { f, domain: OnceLock::new(), behind: None }));
+        match self.seen.get(s.id() / GROUP) {
+            Some(g) => g.get_or_init(|| std::iter::repeat_with(OnceLock::new).take(GROUP).collect())[s.id() % GROUP].get_or_init(find).as_deref(),
+            None => *self.far.lock().unwrap_or_else(|e| e.into_inner()).entry(s.id()).or_insert_with(|| find().map(|e| &*Box::leak(e))),
+        }
+    }
+}
 impl Registry {
     /// The packages of this crate, and `more`.
     pub fn new(more: &[Package]) -> Result<Arc<Registry>, String> {
@@ -371,9 +399,13 @@ impl Registry {
     /// nothing to say, and lend them the numeric form, derivative and domain that they lack. So an older implementation
     /// stays in use exactly as far as nothing has replaced it.
     pub fn backed(more: &[Package], backing: &[Package]) -> Result<Arc<Registry>, String> {
+        Registry::shelved(more, backing, None)
+    }
+    /// As `backed`, with functions that are only looked up. The preludes may define something about them.
+    pub fn shelved(more: &[Package], backing: &[Package], shelf: Option<Box<dyn Shelf>>) -> Result<Arc<Registry>, String> {
         let packages = [crate::PACKAGES, more, backing].concat();
         let first = packages.len() - backing.len();
-        let mut r = Registry::default();
+        let mut r = Registry { late: shelf.map(Late::new), ..Default::default() };
         let mut lent = std::collections::HashSet::new();
         for (k, p) in packages.iter().enumerate() {
             r.packages.push((p.name, p.version));
@@ -433,7 +465,10 @@ impl Registry {
     }
     #[inline]
     fn entry(&self, s: Sym) -> Option<&Entry> {
-        if s.serial() != 0 { None } else { self.by_id.get(s.id() / 64)?.as_ref()?[s.id() % 64].as_deref() }
+        if s.serial() != 0 {
+            return None;
+        }
+        self.by_id.get(s.id() / 64).and_then(|g| g.as_ref()?[s.id() % 64].as_deref()).or_else(|| self.late.as_ref()?.entry(s))
     }
     #[inline]
     pub fn get(&self, s: Sym) -> Option<&Function> {
@@ -466,7 +501,8 @@ impl Registry {
         self.get(head.as_sym()?).filter(|f| f.takes(n))?.numeric.map(quod_code::Func::Known)
     }
     pub fn all(&self) -> impl Iterator<Item = &Function> {
-        self.by_id.iter().flatten().flat_map(|g| g.iter().flatten()).map(|e| &e.f)
+        let late = self.late.iter().flat_map(|l| l.shelf.names()).filter_map(|n| self.get(Sym::new(n)));
+        self.by_id.iter().flatten().flat_map(|g| g.iter().flatten()).map(|e| &e.f).chain(late)
     }
     /// Names for completion: those that start with the text, then those that contain it.
     pub fn complete(&self, part: &str) -> Vec<&'static str> {

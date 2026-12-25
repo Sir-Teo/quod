@@ -265,12 +265,11 @@ impl Index {
         let at = Row(self.0[p as usize + 1]);
         self.row(p).cut(at.at(k), at.at(k + 1))
     }
-    pub(crate) fn calls(&self) -> impl Iterator<Item = Call> {
+    /// The call with the number `k`, in the order of their names in `Shown`.
+    pub(crate) fn call(&self, k: usize) -> Call {
         let r = self.row(Part::Calls);
-        (0..r.len() / 7).map(move |k| {
-            let x = |j: usize| r.at(7 * k + j);
-            Call { name: x(0).checked_sub(1), entry: x(1), args: (x(2), x(3)), revision: x(4) as u32, attrs: x(5) as u32, searches: x(6) & 1 > 0, binding: x(6) & 2 > 0, maths: x(6) & 4 > 0 }
-        })
+        let x = |j: usize| r.at(7 * k + j);
+        Call { name: x(0).checked_sub(1), entry: x(1), args: (x(2), x(3)), revision: x(4) as u32, attrs: x(5) as u32, searches: x(6) & 1 > 0, binding: x(6) & 2 > 0, maths: x(6) & 4 > 0 }
     }
     pub(crate) fn ask(&self, k: usize) -> Ask {
         let r = self.row(Part::Phrases);

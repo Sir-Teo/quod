@@ -61,6 +61,10 @@ pub const PACKAGES: &[Package] = &[
 pub fn registry(more: &[Package]) -> Result<Arc<Registry>, String> {
     Registry::backed(more, PACKAGES)
 }
+/// The same with functions that are looked up when their names occur.
+pub fn shelved(more: &[Package], shelf: Box<dyn quod_kernel::Shelf>) -> Result<Arc<Registry>, String> {
+    Registry::shelved(more, PACKAGES, Some(shelf))
+}
 /// A session with these functions and no areas, for tests and examples. The program itself has all areas: see quod-all.
 pub fn session() -> Kernel {
     static TABLE: LazyLock<Arc<Registry>> = LazyLock::new(|| registry(&[]).expect("the packages of this crate fit together"));

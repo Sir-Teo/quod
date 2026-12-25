@@ -485,31 +485,58 @@ pub(crate) fn calls(table: &Table) -> Result<(Vec<(String, Call)>, String), Bad>
     for k in table.kinds.iter().filter(|k| k.def.boxes.is_some()) {
         kept += &format!("{0} /: Plus[___, a_{0}, ___] := LayoutOf[a];\n{0} /: Times[___, a_{0}, ___] := LayoutOf[a];\n{0} /: Power[a_{0}, _] := LayoutOf[a];\n{0} /: Power[_, a_{0}] := LayoutOf[a];\n", k.name);
     }
+    new.sort_by(|a, b| a.0.cmp(&b.0));
+    for (k, (name, c)) in new.iter().enumerate() {
+        let (area, e) = table.entry(c.entry);
+        let at = |text: String| Bad { area: area.name, text };
+        if own.contains_key(name.as_str()) || k > 0 && new[k - 1].0 == *name {
+            return Err(at(format!("{name} is defined twice")));
+        }
+        if let Some(m) = e.maths.filter(|_| c.maths) {
+            Function::new(e.sig, "").derivative(m.slope).domain(m.domain).formulas().map_err(at)?;
+        }
+    }
     Ok((new, kept))
 }
-/// The function table for the kernel. No entry is taken apart for it.
-pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Tamper>>) -> Result<Arc<Registry>, Bad> {
-    let mut new = vec![Function::new("Quantity", "Quantity[v, unit] is a measured or defined amount").attrs(attr::FORM), Function::new("Entity", "Entity[table, name] is a row of a table of facts").body(Box::leak(Box::new(Key(table.clone())))).attrs(attr::FORM)];
-    let (names, shown) = (table.index.texts(Part::Names), table.index.texts(Part::Shown));
-    for (k, c) in table.index.calls().enumerate() {
-        let mut f = Function::new(shown.get(k), if c.name.is_none() { table.entry(c.entry).1.usage } else { "" }).attrs(c.attrs);
+/// The functions of the areas. Each is made when its name occurs.
+struct Calls {
+    table: Arc<Table>,
+    world: Arc<dyn World>,
+    tamper: Option<Arc<Tamper>>,
+}
+impl quod_kernel::Shelf for Calls {
+    fn find(&self, name: &str) -> Option<Function> {
+        let t = &self.table;
+        let shown = t.index.texts(Part::Shown);
+        let k = shown.find(name)?;
+        let c = t.index.call(k);
+        let entry = t.entry(c.entry).1;
+        let mut f = Function::new(shown.get(k), if c.name.is_none() { entry.usage } else { "" }).attrs(c.attrs);
         if let Some(n) = c.name {
-            let choice = Choice { name: names.get(n), table: table.clone(), world: world.clone(), tamper: tamper.clone(), searches: c.searches, binding: c.binding, entry: c.entry };
+            let choice = Choice { name: t.index.texts(Part::Names).get(n), table: t.clone(), world: self.world.clone(), tamper: self.tamper.clone(), searches: c.searches, binding: c.binding, entry: c.entry };
             f = f.args(c.args.0, c.args.1).revision(c.revision).body(Box::leak(Box::new(choice)));
-            if let Some(m) = c.maths.then(|| table.entry(c.entry).1.maths).flatten() {
+            if let Some(m) = entry.maths.filter(|_| c.maths) {
                 f = f.derivative(m.slope).domain(m.domain);
                 if let Some(n) = m.number {
                     f = f.numeric(n);
                 }
             }
         }
-        new.push(f);
+        Some(f)
     }
+    fn names(&self) -> Vec<&'static str> {
+        self.table.index.texts(Part::Shown).iter().collect()
+    }
+}
+/// The function table for the kernel. No entry is taken apart for it.
+pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Tamper>>) -> Result<Arc<Registry>, Bad> {
+    let mut new = vec![Function::new("Quantity", "Quantity[v, unit] is a measured or defined amount").attrs(attr::FORM), Function::new("Entity", "Entity[table, name] is a row of a table of facts").body(Box::leak(Box::new(Key(table.clone())))).attrs(attr::FORM)];
     new.push(Function::new("LayoutOf", "how a layout answers when somebody calculates with it").attrs(attr::STANDS).run(quod_kernel::Basis::Exact, |cx, a| {
         cx.refuse(Kind::Input, crate::table::arranges(a.first().and_then(|a| a.head_name()).unwrap_or("A layout")))
     }));
     new.push(Function::new("SolveFor", "SolveFor[\"Circle\", \"area\", {\"radius\" -> 5}] is what follows from the formulas behind a name; without the second argument, everything").args(2, 3).attrs(attr::STANDS).body(Box::leak(Box::new(Turned(table.clone(), tamper.clone())))));
-    quod_bridge::registry(&[Package { name: "areas", version: "0", functions: Vec::leak(new), prelude: table.index.text(Part::Prelude) }]).map_err(|text| Bad { area: "basics", text })
+    let more = Package { name: "areas", version: "0", functions: Vec::leak(new), prelude: table.index.text(Part::Prelude) };
+    quod_bridge::shelved(&[more], Box::new(Calls { table: table.clone(), world, tamper })).map_err(|text| Bad { area: "basics", text })
 }
 /// `SolveFor["KineticEnergy", "v", {"m" -> Quantity[2, "kg"], "KineticEnergy" -> Quantity[9, "J"]}]`
 struct Turned(Arc<Table>, Option<Arc<Tamper>>);
