@@ -33,7 +33,7 @@ A name consists of the letters A to Z, a to z and the digits 0 to 9, begins with
 
 **A name is used once.** Letters, words, abbreviations and steps of a file share their names. The names of axioms are asked for only behind `ax`, so they are free for other use.
 
-**Reserved** is `i`, and in any mixture of large and small letters:
+**Reserved** is `i` (`I` is free, for a moment of inertia), and in any mixture of large and small letters:
 
 > for all there is with the if then and or not above real natural means number truth value function from to proved where about any alike shown refused quod proof letter word def let show can holds open end axiom base num bool fun some inv pos nat true false
 
@@ -228,7 +228,7 @@ From suppositions that contradict each other everything follows. So a file can g
 
 - `where` gives **values** to letters. Each letter is free in some supposition, stands there once, and gets an expression of its own kind.
 - **Units** are the suppositions of the form `(Pos x)` for a letter x that has no value here. The example has to hold for every size of a unit.
-- No letter is free in a value except the letters of units.
+- No letter is free in a value except the letters of units. So the order in which values are put in makes no difference to the result; for the limits of section 11 they are put in one after the other, in the order in which they stand behind `where`.
 - If there is at least one unit, every value of the kind `num` must be a single product: a number, a letter, `(* a b)` or `(inv a)` of single products, or `(^ a n)` of a single product a and a written whole number n of at least 0. So a height of 10 metres and 2 seconds is no value. Values that are functions are not tested in this way.
 - `holds` has one THING for each supposition that is not a unit, in their order: `open`, or the name of a step. The statement of the step must be the same as the supposition with all values put in, and all suppositions of the step must be units.
 
@@ -304,7 +304,7 @@ The word PROVED never stands above a result with suppositions.
 | `(all F)` | `for all N: [B]0` | 0 |
 | `(some F)` | `there is N with [B]0` | 0 |
 | `(the F)` | `the N with [B]0` | 0 |
-| a letter or a word that takes nothing more | its name | 11 |
+| a letter, a word of the file, `False`, `i`: alone, also if it is a function | its name | 11 |
 | applied, all else: `(A B)` | `[A]11([B]0)` | 11 |
 
 One space stands on each side of `-> or and = < <= + - * ^`, except that `-` as a sign and `/` have none.
@@ -336,7 +336,7 @@ Limits belong to the format. They are counted in the same way by every checker, 
 | units of multiplying out, section 7 | 20,000,000 |
 | exponent of an atom; binary digits in a polynomial, section 7 | 1,000,000; 70,000 |
 
-Depth and size hold for every finished expression that arises, also in between, also in the door: the results of putting in, the statements that are asked for, and all their parts. They are measured as if everything were written out. If an expression is kept once and used in many places, size and work are still counted for each place (store them beside it, and let them stop at a large number instead of overflowing 32 bits).
+Depth and size hold for every finished expression that arises, also in between, also in the door (but not for `fun x (A x)` before it is shortened, nor for `(fun x B)` applied to V before V is put in, for these are not finished): the results of putting in, the statements that are asked for, and all their parts. They are measured as if everything were written out. If an expression is kept once and used in many places, size and work are still counted for each place (store them beside it, and let them stop at a large number instead of overflowing 32 bits).
 
 **Work.** It begins at 0 after `base.txt`, and is the sum of:
 
@@ -347,7 +347,7 @@ Depth and size hold for every finished expression that arises, also in between, 
 - for every opening (section 8) of an expression: its size, and the work of every putting in to which it leads. Opened are the meaning at each `def`, once, and at each `show` the whole statement and the statement of `means`;
 - for every `show`: the size of the opened whole statement times (1 + its depth).
 
-Nothing else that the door does is counted.
+Nothing else that the door does is counted. But no single putting in may take more work than the limit, whether it is counted or not. Otherwise the values of an example could keep a checker busy forever.
 
 To test your counting, work and units for the files in `good/`:
 
@@ -405,6 +405,7 @@ A checker must not stop in any other way, whatever the file holds. If it runs ou
 - That the statement is the one you meant. The checker says what it has checked; compare it.
 - That a supposition is true. A law of nature, a figure from a table, a condition that you gave stand after IF, and the checker knows no more about them.
 - That a word of the file means what its name says. `def pi 3` is allowed, and the reader is told `WHERE   pi means 3`.
+- That every condition is found that might never hold. The door looks for *if* behind *for all* and behind other *if*, and nowhere else: not inside a word with a `def`, not inside *and*, *or*, *not*, *there is*. The reader sees such a statement as it is, with `WHERE`.
 - That an example is the case you have in mind. It shows only that the suppositions do not contradict each other.
 - That units fit in functions. Values that are functions are not tested for it.
 - That a refused statement is false.
@@ -434,3 +435,4 @@ A first trial of the format existed before this text. What it did without saying
 12. **The list of questions is flat.** In the trial brackets around *and* depended on the shape of the expression.
 13. **Names that are alike** are refused only near a reserved word. Otherwise the reader is told, because `I` and `l` belong together in half of mechanics.
 14. **The remark in `false/`** stands in the second line, since the first line of a proof file is fixed.
+15. **What the author of the second checker had to ask.** Whether `I` is reserved (it is not); in which order the values of an example are put in; what may stop a putting in that is not counted as work; whether an expression is measured before it is shortened; how a letter for a function is said when it stands alone. The answers stand in sections 2, 8, 10 and 11 now. None changes what a file means.
