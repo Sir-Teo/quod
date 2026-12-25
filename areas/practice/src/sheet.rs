@@ -312,6 +312,7 @@ pub fn missing(cx: &mut Cx, a: &[Expr]) -> R {
     let filler = |w: &&str| ["problems", "problem", "questions", "exercises", "tasks", "sums", "some", "random", "a", "of", "on", "for", "about", "the", "with", "practice"].contains(w);
     let known = (1..=words.len().min(5)).rev().flat_map(|n| words.windows(n).enumerate().map(move |(k, w)| (k, n, w))).filter(|(_, _, w)| *w != ["table"]).find_map(|(k, n, w)| Some((read_topic(&w.join(" "))?, words[..k].to_vec(), words[k + n..].to_vec())));
     if let Some((topic, mut rest, behind)) = known {
+        if topic.as_str() == Some("times tables") && rest.iter().chain(&behind).any(|w| w.trim_end_matches('x').parse::<i64>().is_ok()) { return cx.refuse(No::Unsupported, "A single table can be practised from 2 to 12, such as: practice the 7 times table") }
         // A number in front is how many
         let count = rest.iter().position(|w| w.parse::<i64>().is_ok()).map(|k| rest.remove(k)).and_then(|w| w.parse().ok()).unwrap_or(10);
         rest.extend(behind);
@@ -321,9 +322,6 @@ pub fn missing(cx: &mut Cx, a: &[Expr]) -> R {
         return cx.refuse(No::Unsupported, quod_area::Say::raw(format!("There are exercises on {topic}, but \"{}\" cannot be asked for. The levels are easy, medium and hard: 10 easy {topic}", rest.join(" "))));
     }
     cx.refuse(No::Undefined, quod_area::Say::raw(format!("There are no exercises about \"{t}\" yet. There are {} topics, from times tables, fractions and percentages to equations, derivatives and integrals. Ask \"what can I practise\" for the list", TOPICS.len())))
-}
-pub fn own_hint(cx: &mut Cx, _: &[Expr]) -> R {
-    cx.refuse(No::Unsupported, "Hints belong to the exercises that are made here. For a task of your own type the task itself, such as \"solve 3x - 7 = 2x + 5\": the answer comes with its steps, and you can stop reading after the first one")
 }
 /// `another one` speaks of the last result. Where there is none, Out[] stands for itself, and that is said here.
 pub fn is_either(e: &Expr) -> bool {

@@ -51,6 +51,7 @@ const ENTRIES: &[Entry] = &[
             concat!(want!(), "{level} ", work!(), " ", about!(), " {topic} ", whom!()),
             concat!(want!(), work!(), " ", about!(), " {topic} ", whom!()),
             concat!(want!(), "{topic} ", work!(), " ", whom!()),
+            "(practise|practice) my {topic}",
         ])
         .laws(&["Length[ExercisesOf[Practice[topic, count, level, number]]] == count"])
         .examples(&[
@@ -70,13 +71,13 @@ const ENTRIES: &[Entry] = &[
         .ask(&["[give me] {count} (hard|difficult|tricky|challenging) {topic}"]).examples(&[("10 hard integrals", "ExerciseSheet[\"integrals\", \"hard\", 1, 10]")]),
     Entry::means("EasyPractice[count: ExerciseCount, topic: ExerciseTopic] -> ExerciseSheet", "a sheet of easy exercises", "Practice[topic, count, \"easy\"]")
         .ask(&["[give me] {count} (easy|simple) {topic}"]).examples(&[("give me 5 easy derivatives", "ExerciseSheet[\"derivatives\", \"easy\", 1, 5]")]),
-    Entry::kind("PracticeWish", "what somebody wants to practise, in a few words", |e| e.as_str().is_some_and(|t| !t.trim().is_empty())).read(|t| Some(quod_expr::Expr::str(t.trim())).filter(|_| (2..100).contains(&t.trim().len()) && !t.contains(['=', '"', '[']))).samples(&[("the periodic table", "\"the periodic table\""), ("multiplication up to 12", "\"multiplication up to 12\"")]),
+    Entry::kind("PracticeWish", "what somebody wants to practise, in a few words", |e| e.as_str().is_some_and(|t| !t.trim().is_empty())).read(|t| Some(quod_expr::Expr::str(t.trim())).filter(|_| (2..100).contains(&t.trim().len()) && sheet::read_topic(t).is_none() && !t.contains(['=', '"', '[']))).samples(&[("the periodic table", "\"the periodic table\""), ("multiplication up to 12", "\"multiplication up to 12\"")]),
     Entry::run("OtherPractice[about: PracticeWish] -> ExerciseSheet", "exercises by any name of a topic, or that there are none about it", Exact, sheet::missing).cite("the list of topics, src/make.rs")
-        .ask(&["(practice|practise|i want to practice|i want to practise|quiz me on|test me on|drill me on) {about}", "(exercises|worksheet|worksheets|a worksheet|quiz|practice problems|practice questions|practice exercises) (on|about|for|of|with|) {about}", "(make|give|print|create) [me] [a] (worksheet|quiz|test) (on|about|for|of|with|) {about}", "mental {about} test", "random {about}", "problems with {about}"])
-        .examples(&[("test me on the periodic table", "refused There are no exercises about"), ("OtherPractice[\"surds\"]", "ExerciseSheet[\"roots\", \"mixed\", 1, 10]"), ("practice problems pythagoras", "ExerciseSheet[\"Pythagoras\", \"mixed\", 1, 10]"), ("make a worksheet of 20 multiplication problems up to 12", "refused cannot be asked for")]),
+        .ask(&["(practice|practise|i want to practice|i want to practise|i want to practice my|i want to practise my|quiz me on|test me on|drill me on) {about}", "(exercises|worksheet|worksheets|a worksheet|quiz|practice problems|practice questions|practice exercises) (on|about|for|of|with|) {about}", "(make|give|print|create) [me] [a] (worksheet|quiz|test) (on|about|for|of|with|) {about}", "mental {about} test", "random {about}", "problems with {about}"])
+        .examples(&[("test me on the periodic table", "refused There are no exercises about"), ("OtherPractice[\"surds\"]", "ExerciseSheet[\"roots\", \"mixed\", 1, 10]"), ("practice 13 times table", "refused from 2 to 12"), ("practice problems pythagoras", "ExerciseSheet[\"Pythagoras\", \"mixed\", 1, 10]"), ("make a worksheet of 20 multiplication problems up to 12", "refused cannot be asked for")]),
     Entry::kind("OwnTask", "an exercise from elsewhere: solving 3x - 7 = 2x + 5", |e| e.as_str().is_some_and(|t| !t.trim().is_empty())).read(|t| Some(quod_expr::Expr::str(t.trim())).filter(|_| t.bytes().any(|b| b.is_ascii_digit()) && t.len() < 200)).samples(&[("solving 3x = 5", "\"solving 3x = 5\"")]),
-    Entry::run("OwnHint[task: OwnTask] -> Text", "a hint for a task of your own, which is not made here", Exact, sheet::own_hint).cite("the list of topics, src/make.rs")
-        .ask(&["[give me] [a] hint (for|on|with|to|how to) {task}", "hint {task}"]).examples(&[("give me a hint for solving 3x - 7 = 2x + 5", "refused Hints belong to the exercises")]),
+    Entry::planned("OwnHint[task: OwnTask] -> Any", "a hint for a task of your own; type the task itself, such as \"solve 3x - 7 = 2x + 5\", and its answer comes with the steps")
+        .ask(&["[give me] [a] hint (for|on|with|to|how to) {task}", "hint {task}"]),
     Entry::run("PracticeWithAnswers[topic: ExerciseTopic, count: ExerciseCount = 10, level: ExerciseLevel = \"mixed\", number: Integer = 1] -> Any", "a sheet of exercises with the answers below it", Exact, sheet::with_answers)
         .ask(&[
             concat!(want!(), "{topic} ", work!(), " ", key!()),
@@ -95,7 +96,7 @@ const ENTRIES: &[Entry] = &[
             ("5 easy exercises on fractions with a key", "PracticeWithAnswers[\"fractions\", 5, \"easy\"]"),
         ]),
     Entry::run("PracticeTopics[] -> List", "the topics there are exercises for", Exact, sheet::topics)
-        .ask(&["(what|which) (topics|subjects|exercises|things) (can i practice|can i practise|are there to practice|are there to practise|do you have|are there|do you have exercises for|are there exercises for)", "what can i (practice|practise)", "(practice|exercise) topics", "[(ten|some|more|give me some|give me ten)] (exercises|worksheets|practice problems|practice questions|practice exercises)", "[(some|give me some|easy|hard|ten|i need)] (math|maths|mathematics) (practice|exercises|questions|problems|worksheets|worksheet|quiz|test|drills)", "(something|anything) to (practice|practise)", "what kind of [(math|maths)] (problems|questions|exercises|sheets|worksheets) (can you make|do you have|are there)", "(list|show) [me] [all] [the] (practice|exercise) topics"])
+        .ask(&["what can i practise", "(what|which) (topics|subjects|exercises|things) (can i practice|can i practise|are there to practice|are there to practise|do you have|are there|do you have exercises for|are there exercises for)", "what can i (practice|practise)", "(practice|exercise) topics", "[(ten|some|more|give me some|give me ten)] (exercises|worksheets|practice problems|practice questions|practice exercises)", "[(some|give me some|easy|hard|ten|i need)] (math|maths|mathematics) (practice|exercises|questions|problems|worksheets|worksheet|quiz|test|drills)", "(something|anything) to (practice|practise)", "what kind of [(math|maths)] (problems|questions|exercises|sheets|worksheets) (can you make|do you have|are there)", "(list|show) [me] [all] [the] (practice|exercise) topics"])
         .laws(&["Length[Union[PracticeTopics[]]] == 36"])
         .examples(&[("Length[PracticeTopics[]]", "36"), ("First[PracticeTopics[]]", "\"times tables\""), ("MemberQ[PracticeTopics[], \"Pythagoras\"]", "True")]),
     Entry::run("ExercisesOf[sheet: ExerciseSheet] -> List", "the exercises of a sheet, one by one", Exact, sheet::exercises_of)
