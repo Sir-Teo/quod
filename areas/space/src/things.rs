@@ -88,7 +88,7 @@ fn cite(cx: &mut Cx, t: &Thing) {
         }
         Deep if t.f[7] == "w" => source(cx, "Wikidata", "distance and brightness", "CC0 1.0"),
         Deep => source(cx, "NASA", "Hubble's Messier Catalog, science.nasa.gov", "public domain"),
-        Moon => source(cx, "NASA/JPL Solar System Dynamics", "size, orbit and discovery of moons", "NASA data, free to use with credit"),
+        Moon => source(cx, "NASA/JPL Solar System Dynamics", "size, orbit and discovery of moons; periods from the satellite fact sheets of NASA", "NASA data, free to use with credit"),
         Comet | Asteroid => source(cx, "NASA/JPL Small-Body Database", "size, orbit and discovery", "NASA data, free to use with credit"),
         Other => source(cx, "NASA", "facts on the Sun, dwarf planets and the Milky Way, science.nasa.gov", "public domain"),
     }
@@ -418,7 +418,7 @@ pub fn moons(cx: &mut Cx, a: &[Expr]) -> R {
     let n = counts().iter().find(|c| c.0 == p).map_or(0, |c| c.1);
     if n == 0 { return cx.refuse(No::Undefined, say!("{p} has no moon", p)) }
     let v: Vec<Expr> = all().iter().filter(|t| t.sort == Moon && t.f[2] == p).map(|t| rule(t.name, about(2.0 * number(t.f[3]).unwrap_or(0.0), 4, "km"))).collect();
-    source(cx, "NASA/JPL Solar System Dynamics", "size, orbit and discovery of moons", "NASA data, free to use with credit");
+    source(cx, "NASA/JPL Solar System Dynamics", "size, orbit and discovery of moons; periods from the satellite fact sheets of NASA", "NASA data, free to use with credit");
     if n > v.len() as i64 { cx.note(say!("The largest, with their diameters. {n} moons of {p} were known on 25 December 2026", n, p)) } else { cx.note("With their diameters") }
     done(list(v))
 }

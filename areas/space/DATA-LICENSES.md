@@ -7,7 +7,7 @@
 | `stars.txt` | IAU Catalog of Star Names, 4 April 2022: names, constellations, brightness; Wikidata: distance, spectrum, temperature, size, mass | CC BY 4.0; CC0 1.0 |
 | `constellations.txt`, `figures.txt` | d3-celestial by Olaf Frohn: names, places, lines, stars; areas worked out from the borders of N. G. Roman, 1987, CDS VI/42 | BSD 3-clause, below; free data of the CDS |
 | `deep.txt` | NASA, Hubble's Messier Catalog; Wikidata for rows with `w`; kinds and names of d3-celestial | public domain; CC0 1.0; BSD 3-clause |
-| `moons.txt`, `small.txt` | NASA/JPL Solar System Dynamics, Small-Body Database, Horizons | NASA data, free to use with credit |
+| `moons.txt`, `small.txt` | NASA/JPL Solar System Dynamics, Small-Body Database, Horizons; the periods of the moons of Jupiter to Neptune from the Planetary Satellite Fact Sheets of NASA, nssdc.gsfc.nasa.gov | NASA data, free to use with credit |
 | `others.txt` | NASA, pages on the Sun, the dwarf planets and the Milky Way; IAU 2015 Resolution B3 | public domain |
 | `exoplanets.txt` | Open Exoplanet Catalogue, state of October 2023 | MIT, below |
 | `launches.txt`, `missions.txt` | General Catalog of Artificial Space Objects, J. C. McDowell, planet4589.org/space/gcat; what the missions did: NASA | CC BY 4.0; public domain |
