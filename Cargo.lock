@@ -507,6 +507,16 @@ name = "quod-proof"
 version = "0.1.0"
 
 [[package]]
+name = "quod-prove"
+version = "0.1.0"
+dependencies = [
+ "quod-expr",
+ "quod-num",
+ "quod-poly",
+ "quod-proof",
+]
+
+[[package]]
 name = "quod-reals"
 version = "0.1.0"
 dependencies = [

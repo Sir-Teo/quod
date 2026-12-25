@@ -1,0 +1,1011 @@
+//! Writes `src/lemmas.proof`: the lemmas that the proof files use, each proved from the axioms and the lemmas above it.
+//!
+//!     cargo run -p quod-prove --example lemmas > crates/quod-prove/src/lemmas.proof
+//!
+//! The file is what counts. Both checkers and Lean read it, and a test compares it with what this program writes.
+use quod_prove::logic::*;
+use quod_prove::term::*;
+use quod_prove::write::{Book, Fact, Writer};
+
+type Done = Result<Fact, ()>;
+const LETTERS: &[(&str, &str)] = &[
+    ("ua", ""), ("ub", ""), ("uc", ""), ("ud", ""), ("xa", ""), ("xb", ""), ("xc", ""), ("xd", ""), ("na", ""), ("nb", ""), ("ma", ""), ("mb", ""), ("ka", ""), ("kb", ""),
+    ("qa", ""), ("qb", ""), ("qc", ""), ("ra", ""), ("rb", ""), ("rc", ""),
+    ("pa", "bool"), ("pb", "bool"), ("pc", "bool"), ("Pa", "(-> num bool)"), ("ga", "(-> bool bool)"), ("gb", "(-> bool (-> bool bool))"), ("gc", "(-> num bool)"),
+    ("gd", "(-> num (-> num bool))"), ("gq", "(-> (-> num bool) bool)"), ("gr", "(-> (-> (-> num num) bool) bool)"), ("Pf", "(-> (-> num num) bool)"), ("Fa", "(-> num num)"),
+];
+/// The definitions of base.txt that are opened here
+const FALSE: &str = "(all pa pa)";
+const NOT: &str = "(fun pa (=> pa False))";
+const AND: &str = "(fun pa (fun pb (all pc (=> (=> pa pb pc) pc))))";
+const OR: &str = "(fun pa (fun pb (all pc (=> (=> pa pc) (=> pb pc) pc))))";
+const SOME: &str = "(fun Pa (all pc (=> (all ua (=> (Pa ua) pc)) pc)))";
+const REAL: &str = "(fun xa (| (= xa 0) (Pos xa) (Pos (- xa))))";
+const LT: &str = "(fun xa (fun xb (Pos (- xb xa))))";
+const LE: &str = "(fun xa (fun xb (| (< xa xb) (= xa xb))))";
+const NAT: &str = "(fun na (all Pa (=> (Pa 0) (all ka (=> (Pa ka) (Pa (+ ka 1)))) (Pa na))))";
+const WHOLE: &str = "(fun na (| (Nat na) (Nat (- na))))";
+
+struct Maker {
+    book: Book,
+    text: String,
+}
+impl Maker {
+    fn line(&mut self, l: &str) {
+        self.book.add(l);
+        self.text += &format!("{l}\n");
+    }
+    /// The sentence is proved from the inside: its letters and suppositions are taken off, `f` proves what is left
+    fn lemma(&mut self, name: &str, says: &str, f: impl FnOnce(&mut Writer, &[Fact]) -> Done) {
+        let whole = read(says);
+        let mut w = Writer::new(&self.book, vec![]).unwrap();
+        let (mut letters, mut given, mut rest) = (vec![], vec![], whole.clone());
+        loop {
+            if let Some((x, b)) = rest.binds("all") {
+                letters.push((given.len(), x));
+                rest = b;
+            } else if let Some([p, q]) = rest.of("=>") {
+                let (p, q) = (p.clone(), q.clone());
+                given.push(w.rule_as(&p));
+                rest = q;
+            } else {
+                break;
+            }
+        }
+        let mut c = f(&mut w, &given).unwrap_or_else(|_| panic!("{name} is not proved"));
+        assert!(c.says.same(&rest), "{name}: wanted {rest}\ngot {}", c.says);
+        for (k, p) in given.iter().enumerate().rev() {
+            for (_, x) in letters.iter().rev().filter(|l| l.0 == k + 1) { c = w.rule_ge(x, &c); }
+            c = w.rule_im(&p.says, &c);
+        }
+        for (_, x) in letters.iter().rev().filter(|l| l.0 == 0) { c = w.rule_ge(x, &c); }
+        assert!(c.says.same(&whole), "{name}: {}", c.says);
+        // s12 becomes NAME12, and the last step NAME
+        let last = c.id.to_string();
+        let new = |p: &str| if p == last { name.to_string() } else if p.len() > 1 && p.starts_with('s') && p[1..].chars().all(|c| c.is_ascii_digit()) { format!("{name}{}", &p[1..]) } else { p.to_string() };
+        let lines = w.into_lines();
+        self.line("");
+        self.line(&format!("# lemma {name}: {whole}"));
+        for l in lines {
+            let mut t = String::new();
+            let mut at = 0;
+            for (k, m) in l.match_indices([' ', '(', ')']) {
+                t += &new(&l[at..k]);
+                t += m;
+                at = k + 1;
+            }
+            t += &new(&l[at..]);
+            self.line(&t);
+            // What stands behind the step that is the lemma is not needed
+            if t.split(' ').next() == Some(name) { break }
+        }
+    }
+}
+/// (WORD things), from its meaning: `kind` is the letter for words of this kind
+fn fold(w: &mut Writer, letter: &str, word: &str, kind: &str, meaning: &str, things: &[&Term], h: &Fact) -> Fact {
+    let (d, r) = (w.rule_df(word, kind, meaning), w.rule_rf(&name(word)));
+    let f = name(letter);
+    let back = w.rule_rw(letter, &eq(&f, &name(word)), &d, &r);
+    w.rule_rw(letter, &things.iter().fold(f, |f, x| f.apply(x)), &back, h)
+}
+fn unfold(w: &mut Writer, letter: &str, word: &str, kind: &str, meaning: &str, things: &[&Term], h: &Fact) -> Fact {
+    let d = w.rule_df(word, kind, meaning);
+    w.rule_rw(letter, &things.iter().fold(name(letter), |f, x| f.apply(x)), &d, h)
+}
+fn ax(w: &mut Writer, n: &str) -> Fact {
+    let says = include_str!("../../../proof/base.txt").lines().find_map(|l| l.strip_prefix("axiom ")?.trim_start().strip_prefix(n)?.strip_prefix(' ')).expect("an axiom");
+    // The letters of base.txt are not those of this file
+    let says = says.replace("(all x ", "(all xa ").replace("(all y ", "(all xb ").replace("(all z ", "(all xc ").replace("(all n ", "(all na ").replace("(all p ", "(all pa ");
+    let says: String = says.split_inclusive([' ', '(', ')']).map(|p| {
+        let end = p.len() - usize::from(p.ends_with([' ', '(', ')']));
+        let new = match &p[..end] { "x" => "xa", "y" => "xb", "z" => "xc", "n" => "na", "p" => "pa", other => other };
+        format!("{new}{}", &p[end..])
+    }).collect();
+    w.rule_ax(n, &says)
+}
+fn n(k: i64) -> Term { number(k) }
+
+fn main() { print!("{}", make()) }
+
+pub fn make() -> String {
+    let mut m = Maker { book: Book::read(""), text: String::from("quod proof 1\n# The lemmas that proof files of Quod use. Written by examples/lemmas.rs; every file takes the ones it needs.\n") };
+    for (x, k) in LETTERS { m.line(format!("letter {x} {k}").trim_end()); }
+    logic(&mut m);
+    signs(&mut m);
+    naturals(&mut m);
+    wholes(&mut m);
+    m.text + "show wholeRest\nend\n"
+}
+
+fn logic(m: &mut Maker) {
+    let [pa, pb, pc] = ["pa", "pb", "pc"].map(name);
+    m.lemma("andMake", "(all pa (all pb (=> pa pb (& pa pb))))", |w, g| {
+        let f = w.suppose::<()>(&imp(&name("pa"), &imp(&name("pb"), &name("pc"))), |w, h| Ok(w.rule_mp(h, &[&g[0], &g[1]])))?;
+        let f = w.rule_ge("pc", &f);
+        Ok(fold(w, "gb", "&", "", AND, &[&name("pa"), &name("pb")], &f))
+    });
+    for (n, k) in [("andLeft", 0), ("andRight", 1)] {
+        m.lemma(n, &format!("(all pa (all pb (=> (& pa pb) {})))", ["pa", "pb"][k]), |w, g| {
+            let (pa, pb) = (name("pa"), name("pb"));
+            let u = unfold(w, "gb", "&", "", AND, &[&pa, &pb], &g[0]);
+            let r = [&pa, &pb][k];
+            let u = w.rule_sp(&u, &[r]);
+            let f = w.suppose::<()>(&pa, |w, a| w.suppose(&pb, |_, b| Ok([a, b][k].clone())))?;
+            Ok(w.rule_mp(&u, &[&f]))
+        });
+    }
+    for (n, k) in [("orLeft", 0), ("orRight", 1)] {
+        m.lemma(n, &format!("(all pa (all pb (=> {} (| pa pb))))", ["pa", "pb"][k]), |w, g| {
+            let (pa, pb, pc) = (name("pa"), name("pb"), name("pc"));
+            let f = w.suppose::<()>(&imp(&pa, &pc), |w, a| w.suppose(&imp(&pb, &pc), |w, b| Ok(w.rule_mp([a, b][k], &[&g[0]]))))?;
+            let f = w.rule_ge("pc", &f);
+            Ok(fold(w, "gb", "|", "", OR, &[&pa, &pb], &f))
+        });
+    }
+    m.lemma("orCases", "(all pa (all pb (all pc (=> (| pa pb) (=> pa pc) (=> pb pc) pc))))", |w, g| {
+        let u = unfold(w, "gb", "|", "", OR, &[&pa, &pb], &g[0]);
+        let u = w.rule_sp(&u, &[&pc]);
+        Ok(w.rule_mp(&u, &[&g[1], &g[2]]))
+    });
+    m.lemma("notMake", "(all pa (=> (=> pa False) (~ pa)))", |w, g| Ok(fold(w, "ga", "~", "", NOT, &[&name("pa")], &g[0])));
+    m.lemma("falseAny", "(all pa (=> False pa))", |w, g| {
+        let d = w.rule_df("False", "", FALSE);
+        let u = w.rule_rw("pb", &name("pb"), &d, &g[0]);
+        Ok(w.rule_sp(&u, &[&name("pa")]))
+    });
+    m.lemma("clash", "(all pa (all pb (=> pa (~ pa) pb)))", |w, g| {
+        let u = unfold(w, "ga", "~", "", NOT, &[&name("pa")], &g[1]);
+        let f = w.rule_mp(&u, &[&g[0]]);
+        Ok(w.anything(&f, &name("pb")))
+    });
+    m.lemma("eitherWay", "(all pa (| pa (~ pa)))", |w, _| { let e = ax(w, "either"); Ok(w.rule_sp(&e, &[&name("pa")])) });
+    m.lemma("contrary", "(all pa (=> (=> (~ pa) False) pa))", |w, g| {
+        let e = ax(w, "either");
+        let pa = name("pa");
+        let e = w.rule_sp(&e, &[&pa]);
+        w.cases(&e, &pa, |_, h| Ok(h.clone()), |w, h| { let f = w.rule_mp(&g[0], &[h]); Ok(w.anything(&f, &pa)) })
+    });
+    m.lemma("someMake", "(all Pa (all xa (=> (Pa xa) (some ua (Pa ua)))))", |w, g| {
+        let (p, xa) = (name("Pa"), name("xa"));
+        let f = w.suppose::<()>(&read("(all ua (=> (Pa ua) pc))"), |w, h| { let u = w.rule_sp(h, &[&xa]); Ok(w.rule_mp(&u, &[&g[0]])) })?;
+        let f = w.rule_ge("pc", &f);
+        Ok(fold(w, "gq", "some", "num", SOME, &[&p], &f))
+    });
+    m.lemma("someUse", "(all Pa (all pa (=> (some ua (Pa ua)) (all ua (=> (Pa ua) pa)) pa)))", |w, g| {
+        let u = unfold(w, "gq", "some", "num", SOME, &[&name("Pa")], &g[0]);
+        let u = w.rule_sp(&u, &[&name("pa")]);
+        Ok(w.rule_mp(&u, &[&g[1]]))
+    });
+}
+
+fn signs(m: &mut Maker) {
+    let (a, b) = (name("xa"), name("xb"));
+    m.lemma("posZero", "(~ (Pos 0))", |w, _| Ok(ax(w, "pos_zero")));
+    m.lemma("posAdd", "(all xa (all xb (=> (Pos xa) (Pos xb) (Pos (+ xa xb)))))", |w, g| { let f = ax(w, "pos_add"); let f = w.rule_sp(&f, &[&a, &b]); Ok(w.rule_mp(&f, &[&g[0], &g[1]])) });
+    m.lemma("posMul", "(all xa (all xb (=> (Pos xa) (Pos xb) (Pos (* xa xb)))))", |w, g| { let f = ax(w, "pos_mul"); let f = w.rule_sp(&f, &[&a, &b]); Ok(w.rule_mp(&f, &[&g[0], &g[1]])) });
+    m.lemma("posNotZero", "(all xa (=> (Pos xa) (~ (= xa 0))))", |w, g| w.deny(&zero(&a), |w, h| {
+        let f = w.replaced(h, &g[0]);
+        let z = ax(w, "pos_zero");
+        Ok(w.clash(&f, &z, &name("False")))
+    }));
+    m.lemma("posClash", "(all xa (=> (Pos xa) (Pos (- xa)) False))", |w, g| {
+        let f = w.lemma("posAdd", &[&a, &neg(&a)], &[&g[0], &g[1]]);
+        let f = w.recast("Pos", &f, &n(0));
+        let z = ax(w, "pos_zero");
+        Ok(w.clash(&f, &z, &name("False")))
+    });
+    m.lemma("negNotZero", "(all xa (=> (Pos (- xa)) (~ (= xa 0))))", |w, g| w.deny(&zero(&a), |w, h| {
+        let f = w.replaced(h, &g[0]);
+        let f = w.recast("Pos", &f, &n(0));
+        let z = ax(w, "pos_zero");
+        Ok(w.clash(&f, &z, &name("False")))
+    }));
+    m.lemma("realMake", "(all xa (=> (| (= xa 0) (Pos xa) (Pos (- xa))) (Real xa)))", |w, g| Ok(fold(w, "gc", "Real", "", REAL, &[&a], &g[0])));
+    m.lemma("realUse", "(all xa (=> (Real xa) (| (= xa 0) (Pos xa) (Pos (- xa)))))", |w, g| Ok(unfold(w, "gc", "Real", "", REAL, &[&a], &g[0])));
+    m.lemma("posReal", "(all xa (=> (Pos xa) (Real xa)))", |w, g| { let f = w.left(&g[0], &pos(&neg(&a))); let f = w.right(&zero(&a), &f); Ok(w.lemma("realMake", &[&a], &[&f])) });
+    m.lemma("negReal", "(all xa (=> (Pos (- xa)) (Real xa)))", |w, g| { let f = w.right(&pos(&a), &g[0]); let f = w.right(&zero(&a), &f); Ok(w.lemma("realMake", &[&a], &[&f])) });
+    m.lemma("zeroReal", "(all xa (=> (= xa 0) (Real xa)))", |w, g| { let f = w.left(&g[0], &or(&pos(&a), &pos(&neg(&a)))); Ok(w.lemma("realMake", &[&a], &[&f])) });
+    m.lemma("realZero", "(Real 0)", |w, _| { let f = w.rule_rf(&n(0)); Ok(w.lemma("zeroReal", &[&n(0)], &[&f])) });
+    m.lemma("realNeg", "(all xa (=> (Real xa) (Real (- xa))))", |w, g| {
+        let goal = real(&neg(&a));
+        let f = w.lemma("realUse", &[&a], &[&g[0]]);
+        w.cases(&f, &goal, |w, h| {
+            let r = w.rule_ri(&neg(&a), &times(&n(-1), &a));
+            let r = w.rule_rw("ua", &eq(&neg(&a), &times(&n(-1), &name("ua"))), h, &r);
+            let z = w.rule_ri(&times(&n(-1), &n(0)), &n(0));
+            let r = w.rule_rw("ua", &eq(&neg(&a), &name("ua")), &z, &r);
+            Ok(w.lemma("zeroReal", &[&neg(&a)], &[&r]))
+        }, |w, h| w.cases(h, &goal, |w, h| {
+            let f = w.recast("Pos", h, &neg(&neg(&a)));
+            Ok(w.lemma("negReal", &[&neg(&a)], &[&f]))
+        }, |w, h| Ok(w.lemma("posReal", &[&neg(&a)], &[h]))))
+    });
+    m.lemma("realAdd", "(all xa (all xb (=> (Real xa) (Real xb) (Real (+ xa xb)))))", |w, g| { let f = ax(w, "real_add"); let f = w.rule_sp(&f, &[&a, &b]); Ok(w.rule_mp(&f, &[&g[0], &g[1]])) });
+    m.lemma("realInv", "(all xa (=> (~ (= xa 0)) (Real xa) (Real (inv xa))))", |w, g| { let f = ax(w, "real_inv"); let f = w.rule_sp(&f, &[&a]); Ok(w.rule_mp(&f, &[&g[0], &g[1]])) });
+    m.lemma("mulZero", "(all xa (all xb (=> (= xa 0) (= (* xa xb) 0))))", |w, g| {
+        let r = w.rule_rf(&times(&a, &b));
+        let r = w.rule_rw("ua", &eq(&times(&a, &b), &times(&name("ua"), &b)), &g[0], &r);
+        let z = w.rule_ri(&times(&n(0), &b), &n(0));
+        Ok(w.rule_rw("ua", &eq(&times(&a, &b), &name("ua")), &z, &r))
+    });
+    m.lemma("realMul", "(all xa (all xb (=> (Real xa) (Real xb) (Real (* xa xb)))))", |w, g| {
+        let p = times(&a, &b);
+        let goal = real(&p);
+        let (f, h) = (w.lemma("realUse", &[&a], &[&g[0]]), w.lemma("realUse", &[&b], &[&g[1]]));
+        w.cases(&f, &goal, |w, z| { let f = w.lemma("mulZero", &[&a, &b], &[z]); Ok(w.lemma("zeroReal", &[&p], &[&f])) }, |w, s| {
+            w.cases(&h, &goal, |w, z| {
+                let f = w.lemma("mulZero", &[&b, &a], &[z]);
+                let e = w.rule_ri(&times(&b, &a), &p);
+                let f = w.rule_rw("ua", &zero(&name("ua")), &e, &f);
+                Ok(w.lemma("zeroReal", &[&p], &[&f]))
+            }, |w, t| {
+                let one = |w: &mut Writer, x: &Fact, y: &Fact, same: bool| {
+                    let [s, t] = [x, y].map(|f| f.says.of::<1>("Pos").unwrap()[0].clone());
+                    let f = w.lemma("posMul", &[&s, &t], &[x, y]);
+                    let f = w.recast("Pos", &f, &if same { p.clone() } else { neg(&p) });
+                    Ok(w.lemma(if same { "posReal" } else { "negReal" }, &[&p], &[&f]))
+                };
+                w.cases(s, &goal, |w, x| w.cases(t, &goal, |w, y| one(w, x, y, true), |w, y| one(w, x, y, false)), |w, x| w.cases(t, &goal, |w, y| one(w, x, y, false), |w, y| one(w, x, y, true)))
+            })
+        })
+    });
+    m.lemma("ltMake", "(all xa (all xb (=> (Pos (- xb xa)) (< xa xb))))", |w, g| Ok(fold(w, "gd", "<", "", LT, &[&a, &b], &g[0])));
+    m.lemma("ltUse", "(all xa (all xb (=> (< xa xb) (Pos (- xb xa)))))", |w, g| Ok(unfold(w, "gd", "<", "", LT, &[&a, &b], &g[0])));
+    m.lemma("ltLe", "(all xa (all xb (=> (< xa xb) (<= xa xb))))", |w, g| { let f = w.left(&g[0], &eq(&a, &b)); Ok(fold(w, "gd", "<=", "", LE, &[&a, &b], &f)) });
+    m.lemma("eqLe", "(all xa (all xb (=> (= xa xb) (<= xa xb))))", |w, g| { let f = w.right(&lt(&a, &b), &g[0]); Ok(fold(w, "gd", "<=", "", LE, &[&a, &b], &f)) });
+    m.lemma("leCases", "(all xa (all xb (=> (<= xa xb) (| (< xa xb) (= xa xb)))))", |w, g| Ok(unfold(w, "gd", "<=", "", LE, &[&a, &b], &g[0])));
+    // 0 <= x as a statement about one number
+    m.lemma("posNn", "(all xa (=> (Pos xa) (<= 0 xa)))", |w, g| { let f = w.recast("Pos", &g[0], &minus(&a, &n(0))); let f = w.lemma("ltMake", &[&n(0), &a], &[&f]); Ok(w.lemma("ltLe", &[&n(0), &a], &[&f])) });
+    m.lemma("nnZero", "(<= 0 0)", |w, _| { let f = w.rule_rf(&n(0)); Ok(w.lemma("eqLe", &[&n(0), &n(0)], &[&f])) });
+    m.lemma("zeroNn", "(all xa (=> (= xa 0) (<= 0 xa)))", |w, g| { let f = w.turned(&g[0]); Ok(w.lemma("eqLe", &[&n(0), &a], &[&f])) });
+    m.lemma("nnCases", "(all xa (=> (<= 0 xa) (| (Pos xa) (= xa 0))))", |w, g| {
+        let f = w.lemma("leCases", &[&n(0), &a], &[&g[0]]);
+        let goal = or(&pos(&a), &zero(&a));
+        w.cases(&f, &goal, |w, h| { let f = w.lemma("ltUse", &[&n(0), &a], &[h]); let f = w.recast("Pos", &f, &a); Ok(w.left(&f, &zero(&a))) }, |w, h| { let f = w.turned(h); Ok(w.right(&pos(&a), &f)) })
+    });
+    m.lemma("leMake", "(all xa (all xb (=> (<= 0 (- xb xa)) (<= xa xb))))", |w, g| {
+        let d = minus(&b, &a);
+        let f = w.lemma("nnCases", &[&d], &[&g[0]]);
+        w.cases(&f, &le(&a, &b), |w, h| { let f = w.lemma("ltMake", &[&a, &b], &[h]); Ok(w.lemma("ltLe", &[&a, &b], &[&f])) }, |w, h| {
+            let r = w.rule_ri(&b, &plus(&a, &d));
+            let r = w.rule_rw("ua", &eq(&b, &plus(&a, &name("ua"))), h, &r);
+            let z = w.rule_ri(&plus(&a, &n(0)), &a);
+            let r = w.rule_rw("ua", &eq(&b, &name("ua")), &z, &r);
+            let r = w.turned(&r);
+            Ok(w.lemma("eqLe", &[&a, &b], &[&r]))
+        })
+    });
+    m.lemma("subZero", "(all xa (all xb (=> (= xa xb) (= (- xa xb) 0))))", |w, g| {
+        let r = w.rule_rf(&minus(&a, &b));
+        let r = w.rule_rw("ua", &eq(&minus(&a, &b), &minus(&name("ua"), &b)), &g[0], &r);
+        let z = w.rule_ri(&minus(&b, &b), &n(0));
+        Ok(w.rule_rw("ua", &eq(&minus(&a, &b), &name("ua")), &z, &r))
+    });
+    m.lemma("zeroSub", "(all xa (all xb (=> (= (- xa xb) 0) (= xa xb))))", |w, g| {
+        let r = w.rule_ri(&a, &plus(&b, &minus(&a, &b)));
+        let r = w.rule_rw("ua", &eq(&a, &plus(&b, &name("ua"))), &g[0], &r);
+        let z = w.rule_ri(&plus(&b, &n(0)), &b);
+        Ok(w.rule_rw("ua", &eq(&a, &name("ua")), &z, &r))
+    });
+    m.lemma("leUse", "(all xa (all xb (=> (<= xa xb) (<= 0 (- xb xa)))))", |w, g| {
+        let f = w.lemma("leCases", &[&a, &b], &[&g[0]]);
+        let d = minus(&b, &a);
+        w.cases(&f, &nn(&d), |w, h| { let f = w.lemma("ltUse", &[&a, &b], &[h]); Ok(w.lemma("posNn", &[&d], &[&f])) }, |w, h| {
+            let f = w.turned(h);
+            let f = w.lemma("subZero", &[&b, &a], &[&f]);
+            Ok(w.lemma("zeroNn", &[&d], &[&f]))
+        })
+    });
+    m.lemma("nnReal", "(all xa (=> (<= 0 xa) (Real xa)))", |w, g| { let f = w.lemma("nnCases", &[&a], &[&g[0]]); w.cases(&f, &real(&a), |w, h| Ok(w.lemma("posReal", &[&a], &[h])), |w, h| Ok(w.lemma("zeroReal", &[&a], &[h]))) });
+    m.lemma("posNnAdd", "(all xa (all xb (=> (Pos xa) (<= 0 xb) (Pos (+ xa xb)))))", |w, g| {
+        let f = w.lemma("nnCases", &[&b], &[&g[1]]);
+        w.cases(&f, &pos(&plus(&a, &b)), |w, h| Ok(w.lemma("posAdd", &[&a, &b], &[&g[0], h])), |w, h| {
+            let f = w.recast("Pos", &g[0], &plus(&a, &n(0)));
+            let z = w.turned(h);
+            Ok(w.rule_rw("ua", &pos(&plus(&a, &name("ua"))), &z, &f))
+        })
+    });
+    m.lemma("nnAdd", "(all xa (all xb (=> (<= 0 xa) (<= 0 xb) (<= 0 (+ xa xb)))))", |w, g| {
+        let f = w.lemma("nnCases", &[&a], &[&g[0]]);
+        w.cases(&f, &nn(&plus(&a, &b)), |w, h| { let f = w.lemma("posNnAdd", &[&a, &b], &[h, &g[1]]); Ok(w.lemma("posNn", &[&plus(&a, &b)], &[&f])) }, |w, h| {
+            let f = w.recast("0<=", &g[1], &plus(&n(0), &b));
+            let z = w.turned(h);
+            Ok(w.rule_rw("ua", &nn(&plus(&name("ua"), &b)), &z, &f))
+        })
+    });
+    m.lemma("nnMul", "(all xa (all xb (=> (<= 0 xa) (<= 0 xb) (<= 0 (* xa xb)))))", |w, g| {
+        let p = times(&a, &b);
+        let (f, h) = (w.lemma("nnCases", &[&a], &[&g[0]]), w.lemma("nnCases", &[&b], &[&g[1]]));
+        w.cases(&f, &nn(&p), |w, x| w.cases(&h, &nn(&p), |w, y| { let f = w.lemma("posMul", &[&a, &b], &[x, y]); Ok(w.lemma("posNn", &[&p], &[&f])) }, |w, y| {
+            let f = w.lemma("mulZero", &[&b, &a], &[y]);
+            let e = w.rule_ri(&times(&b, &a), &p);
+            let f = w.rule_rw("ua", &zero(&name("ua")), &e, &f);
+            Ok(w.lemma("zeroNn", &[&p], &[&f]))
+        }), |w, x| { let f = w.lemma("mulZero", &[&a, &b], &[x]); Ok(w.lemma("zeroNn", &[&p], &[&f])) })
+    });
+    m.lemma("nnSquare", "(all xa (=> (Real xa) (<= 0 (* xa xa))))", |w, g| {
+        let s = times(&a, &a);
+        let f = w.lemma("realUse", &[&a], &[&g[0]]);
+        w.cases(&f, &nn(&s), |w, h| { let f = w.lemma("mulZero", &[&a, &a], &[h]); Ok(w.lemma("zeroNn", &[&s], &[&f])) }, |w, h| w.cases(h, &nn(&s), |w, h| {
+            let f = w.lemma("posMul", &[&a, &a], &[h, h]);
+            Ok(w.lemma("posNn", &[&s], &[&f]))
+        }, |w, h| {
+            let f = w.lemma("posMul", &[&neg(&a), &neg(&a)], &[h, h]);
+            let f = w.recast("Pos", &f, &s);
+            Ok(w.lemma("posNn", &[&s], &[&f]))
+        }))
+    });
+    m.lemma("nnClash", "(all xa (=> (<= 0 xa) (Pos (- xa)) False))", |w, g| {
+        let f = w.lemma("posNnAdd", &[&neg(&a), &a], &[&g[1], &g[0]]);
+        let f = w.recast("Pos", &f, &n(0));
+        let z = ax(w, "pos_zero");
+        Ok(w.clash(&f, &z, &name("False")))
+    });
+    m.lemma("signs", "(all xa (=> (Real xa) (| (<= 0 xa) (Pos (- xa)))))", |w, g| {
+        let goal = or(&nn(&a), &pos(&neg(&a)));
+        let f = w.lemma("realUse", &[&a], &[&g[0]]);
+        w.cases(&f, &goal, |w, h| { let f = w.lemma("zeroNn", &[&a], &[h]); Ok(w.left(&f, &pos(&neg(&a)))) }, |w, h| w.cases(h, &goal, |w, h| { let f = w.lemma("posNn", &[&a], &[h]); Ok(w.left(&f, &pos(&neg(&a)))) }, |w, h| Ok(w.right(&nn(&a), h))))
+    });
+    m.lemma("nnBoth", "(all xa (=> (<= 0 xa) (<= 0 (- xa)) (= xa 0)))", |w, g| {
+        let f = w.lemma("nnCases", &[&neg(&a)], &[&g[1]]);
+        w.cases(&f, &zero(&a), |w, h| { let f = w.lemma("nnClash", &[&a], &[&g[0], h]); Ok(w.anything(&f, &zero(&a))) }, |w, h| {
+            let r = w.rule_ri(&a, &times(&n(-1), &neg(&a)));
+            let r = w.rule_rw("ua", &eq(&a, &times(&n(-1), &name("ua"))), h, &r);
+            let z = w.rule_ri(&times(&n(-1), &n(0)), &n(0));
+            Ok(w.rule_rw("ua", &eq(&a, &name("ua")), &z, &r))
+        })
+    });
+    m.lemma("inverse", "(all xa (=> (~ (= xa 0)) (= (* xa (inv xa)) 1)))", |w, g| { let f = ax(w, "inverse"); let f = w.rule_sp(&f, &[&a]); Ok(w.rule_mp(&f, &[&g[0]])) });
+    m.lemma("cancel", "(all xa (all xb (=> (~ (= xa 0)) (= (* xa xb) 0) (= xb 0))))", |w, g| {
+        let e = w.lemma("inverse", &[&a], &[&g[0]]);
+        let i = inv(&a);
+        let r = w.rule_ri(&b, &plus(&times(&times(&a, &b), &i), &times(&b, &minus(&n(1), &times(&a, &i)))));
+        let r = w.rule_rw("ua", &eq(&b, &plus(&times(&times(&a, &b), &i), &times(&b, &minus(&n(1), &name("ua"))))), &e, &r);
+        let r = w.rule_rw("ua", &eq(&b, &plus(&times(&name("ua"), &i), &times(&b, &minus(&n(1), &n(1))))), &g[1], &r);
+        let z = w.rule_ri(&plus(&times(&n(0), &i), &times(&b, &minus(&n(1), &n(1)))), &n(0));
+        Ok(w.rule_rw("ua", &eq(&b, &name("ua")), &z, &r))
+    });
+    m.lemma("productZero", "(all xa (all xb (=> (= (* xa xb) 0) (| (= xa 0) (= xb 0)))))", |w, g| {
+        let e = ax(w, "either");
+        let e = w.rule_sp(&e, &[&zero(&a)]);
+        w.cases(&e, &or(&zero(&a), &zero(&b)), |w, h| Ok(w.left(h, &zero(&b))), |w, h| { let f = w.lemma("cancel", &[&a, &b], &[h, &g[0]]); Ok(w.right(&zero(&a), &f)) })
+    });
+    m.lemma("mulNotZero", "(all xa (all xb (=> (~ (= xa 0)) (~ (= xb 0)) (~ (= (* xa xb) 0)))))", |w, g| {
+        w.deny(&zero(&times(&a, &b)), |w, h| { let f = w.lemma("cancel", &[&a, &b], &[&g[0], h]); Ok(w.clash(&f, &g[1], &name("False"))) })
+    });
+    m.lemma("oneNotZero", "(~ (= 1 0))", |w, _| { let f = w.rule_li(&1.into()); Ok(w.lemma("posNotZero", &[&n(1)], &[&f])) });
+    m.lemma("invNotZero", "(all xa (=> (~ (= xa 0)) (~ (= (inv xa) 0))))", |w, g| {
+        let i = inv(&a);
+        w.deny(&zero(&i), |w, h| {
+            let e = w.lemma("inverse", &[&a], &[&g[0]]);
+            let f = w.lemma("mulZero", &[&i, &a], &[h]);
+            let c = w.rule_ri(&times(&i, &a), &times(&a, &i));
+            let f = w.rule_rw("ua", &zero(&name("ua")), &c, &f);
+            let f = w.rule_rw("ua", &zero(&name("ua")), &e, &f);
+            let o = w.lemma("oneNotZero", &[], &[]);
+            Ok(w.clash(&f, &o, &name("False")))
+        })
+    });
+    m.lemma("invIs", "(all xa (all xb (=> (~ (= xa 0)) (= (* xa xb) 1) (= xb (inv xa)))))", |w, g| {
+        let i = inv(&a);
+        let e = w.lemma("inverse", &[&a], &[&g[0]]);
+        // b = b (a 1/a) + ... = (a b) 1/a
+        let r = w.rule_ri(&b, &plus(&times(&times(&a, &b), &i), &times(&b, &minus(&n(1), &times(&a, &i)))));
+        let r = w.rule_rw("ua", &eq(&b, &plus(&times(&times(&a, &b), &i), &times(&b, &minus(&n(1), &name("ua"))))), &e, &r);
+        let r = w.rule_rw("ua", &eq(&b, &plus(&times(&name("ua"), &i), &times(&b, &minus(&n(1), &n(1))))), &g[1], &r);
+        let z = w.rule_ri(&plus(&times(&n(1), &i), &times(&b, &minus(&n(1), &n(1)))), &i);
+        Ok(w.rule_rw("ua", &eq(&b, &name("ua")), &z, &r))
+    });
+    m.lemma("posInv", "(all xa (=> (Pos xa) (Pos (inv xa))))", |w, g| {
+        let i = inv(&a);
+        let z = w.lemma("posNotZero", &[&a], &[&g[0]]);
+        let r = w.lemma("posReal", &[&a], &[&g[0]]);
+        let r = w.lemma("realInv", &[&a], &[&z, &r]);
+        let f = w.lemma("realUse", &[&i], &[&r]);
+        let goal = pos(&i);
+        w.cases(&f, &goal, |w, h| { let f = w.lemma("invNotZero", &[&a], &[&z]); Ok(w.clash(h, &f, &goal)) }, |w, h| w.cases(h, &goal, |_, h| Ok(h.clone()), |w, h| {
+            let e = w.lemma("inverse", &[&a], &[&z]);
+            let f = w.lemma("posMul", &[&a, &neg(&i)], &[&g[0], h]);
+            let f = w.recast("Pos", &f, &neg(&times(&a, &i)));
+            let f = w.rule_rw("ua", &pos(&neg(&name("ua"))), &e, &f);
+            let o = w.rule_li(&1.into());
+            let f = w.lemma("posClash", &[&n(1)], &[&o, &f]);
+            Ok(w.anything(&f, &goal))
+        }))
+    });
+    m.lemma("posDivide", "(all xa (all xb (=> (Pos xa) (Pos (* xa xb)) (Pos xb))))", |w, g| {
+        let i = inv(&a);
+        let z = w.lemma("posNotZero", &[&a], &[&g[0]]);
+        let e = w.lemma("inverse", &[&a], &[&z]);
+        let f = w.lemma("posInv", &[&a], &[&g[0]]);
+        let f = w.lemma("posMul", &[&i, &times(&a, &b)], &[&f, &g[1]]);
+        let f = w.recast("Pos", &f, &times(&times(&a, &i), &b));
+        let f = w.rule_rw("ua", &pos(&times(&name("ua"), &b)), &e, &f);
+        Ok(w.recast("Pos", &f, &b))
+    });
+    m.lemma("nnContrary", "(all xa (=> (Real xa) (=> (Pos (- xa)) False) (<= 0 xa)))", |w, g| {
+        let f = w.lemma("signs", &[&a], &[&g[0]]);
+        w.cases(&f, &nn(&a), |_, h| Ok(h.clone()), |w, h| { let f = w.rule_mp(&g[1], &[h]); Ok(w.anything(&f, &nn(&a))) })
+    });
+    m.lemma("posContrary", "(all xa (=> (Real xa) (=> (<= 0 (- xa)) False) (Pos xa)))", |w, g| {
+        let f = w.lemma("realNeg", &[&a], &[&g[0]]);
+        let f = w.lemma("signs", &[&neg(&a)], &[&f]);
+        w.cases(&f, &pos(&a), |w, h| { let f = w.rule_mp(&g[1], &[h]); Ok(w.anything(&f, &pos(&a))) }, |w, h| Ok(w.recast("Pos", h, &a)))
+    });
+    // The square of a real number that is not 0 is above 0
+    m.lemma("posSquare", "(all xa (=> (Real xa) (~ (= xa 0)) (Pos (* xa xa))))", |w, g| {
+        let s = times(&a, &a);
+        let f = w.lemma("nnSquare", &[&a], &[&g[0]]);
+        let f = w.lemma("nnCases", &[&s], &[&f]);
+        w.cases(&f, &pos(&s), |_, h| Ok(h.clone()), |w, h| { let f = w.lemma("cancel", &[&a, &a], &[&g[1], h]); Ok(w.clash(&f, &g[1], &pos(&s))) })
+    });
+    m.lemma("nnDivide", "(all xa (all xb (=> (Pos xa) (<= 0 (* xa xb)) (<= 0 xb))))", |w, g| {
+        let i = inv(&a);
+        let z = w.lemma("posNotZero", &[&a], &[&g[0]]);
+        let e = w.lemma("inverse", &[&a], &[&z]);
+        let f = w.lemma("posInv", &[&a], &[&g[0]]);
+        let f = w.lemma("posNn", &[&i], &[&f]);
+        let f = w.lemma("nnMul", &[&i, &times(&a, &b)], &[&f, &g[1]]);
+        let f = w.recast("0<=", &f, &times(&times(&a, &i), &b));
+        let f = w.rule_rw("ua", &nn(&times(&name("ua"), &b)), &e, &f);
+        Ok(w.recast("0<=", &f, &b))
+    });
+}
+
+fn naturals(m: &mut Maker) {
+    let (x, k, p) = (name("na"), name("ka"), name("Pa"));
+    let next = |t: &Term| plus(t, &n(1));
+    let step = "(all ka (=> (Pa ka) (Pa (+ ka 1))))";
+    m.lemma("natZero", "(Nat 0)", |w, _| {
+        let f = w.suppose::<()>(&read("(Pa 0)"), |w, h| w.suppose(&read(step), |_, _| Ok(h.clone())))?;
+        let f = w.rule_ge("Pa", &f);
+        Ok(fold(w, "gc", "Nat", "", NAT, &[&n(0)], &f))
+    });
+    m.lemma("natNext", "(all na (=> (Nat na) (Nat (+ na 1))))", |w, g| {
+        let u = unfold(w, "gc", "Nat", "", NAT, &[&x], &g[0]);
+        let u = w.rule_sp(&u, &[&p]);
+        let f = w.suppose::<()>(&read("(Pa 0)"), |w, h| w.suppose(&read(step), |w, s| { let f = w.rule_mp(&u, &[h, s]); let s = w.rule_sp(s, &[&x]); Ok(w.rule_mp(&s, &[&f])) }))?;
+        let f = w.rule_ge("Pa", &f);
+        Ok(fold(w, "gc", "Nat", "", NAT, &[&next(&x)], &f))
+    });
+    m.lemma("induct", "(all Pa (=> (Pa 0) (all ka (=> (Nat ka) (Pa ka) (Pa (+ ka 1)))) (all na (=> (Nat na) (Pa na)))))", |w, g| {
+        // For the property "natural, and Pa"
+        let q = |t: &Term| and(&nat(t), &p.apply(t));
+        let u = unfold(w, "gc", "Nat", "", NAT, &[&x], &g[2]);
+        let u = w.rule_sp(&u, &[&fun("ua", &q(&name("ua")))]);
+        let z = w.lemma("natZero", &[], &[]);
+        let z = w.both(&z, &g[0]);
+        let s = w.suppose::<()>(&q(&k), |w, h| {
+            let (a, b) = w.halves(h).unwrap();
+            let f = w.rule_sp(&g[1], &[&k]);
+            let f = w.rule_mp(&f, &[&a, &b]);
+            let c = w.lemma("natNext", &[&k], &[&a]);
+            Ok(w.both(&c, &f))
+        })?;
+        let s = w.rule_ge("ka", &s);
+        let f = w.rule_mp(&u, &[&z, &s]);
+        Ok(w.halves(&f).unwrap().1)
+    });
+    // A proof by induction over `na`: the property as a function, its beginning, its step
+    fn induct(w: &mut Writer, p: &Term, t: &Term, h: &Fact, zero: &Fact, step: impl FnOnce(&mut Writer, &Fact, &Fact) -> Done) -> Done {
+        let k = name("ka");
+        let s = w.suppose::<()>(&nat(&k), |w, h| w.suppose(&p.apply(&k), |w, i| step(w, h, i)))?;
+        let s = w.rule_ge("ka", &s);
+        let f = w.lemma("induct", &[p], &[zero, &s]);
+        let f = w.rule_sp(&f, &[t]);
+        Ok(w.rule_mp(&f, &[h]))
+    }
+    m.lemma("natAdd", "(all ma (all na (=> (Nat ma) (Nat na) (Nat (+ ma na)))))", |w, g| {
+        let a = name("ma");
+        let z = w.recast("Nat", &g[0], &plus(&a, &n(0)));
+        induct(w, &fun("ua", &nat(&plus(&a, &name("ua")))), &x, &g[1], &z, |w, _, i| { let f = w.lemma("natNext", &[&plus(&a, &k)], &[i]); Ok(w.recast("Nat", &f, &plus(&a, &next(&k)))) })
+    });
+    m.lemma("natMul", "(all ma (all na (=> (Nat ma) (Nat na) (Nat (* ma na)))))", |w, g| {
+        let a = name("ma");
+        let z = w.lemma("natZero", &[], &[]);
+        let z = w.recast("Nat", &z, &times(&a, &n(0)));
+        induct(w, &fun("ua", &nat(&times(&a, &name("ua")))), &x, &g[1], &z, |w, _, i| { let f = w.lemma("natAdd", &[&times(&a, &k), &a], &[i, &g[0]]); Ok(w.recast("Nat", &f, &times(&a, &next(&k)))) })
+    });
+    m.lemma("natNn", "(all na (=> (Nat na) (<= 0 na)))", |w, g| {
+        let z = w.lemma("nnZero", &[], &[]);
+        induct(w, &fun("ua", &nn(&name("ua"))), &x, &g[0], &z, |w, _, i| {
+            let o = w.rule_li(&1.into());
+            let f = w.lemma("posNnAdd", &[&n(1), &k], &[&o, i]);
+            let f = w.recast("Pos", &f, &next(&k));
+            Ok(w.lemma("posNn", &[&next(&k)], &[&f]))
+        })
+    });
+    m.lemma("natReal", "(all na (=> (Nat na) (Real na)))", |w, g| { let f = w.lemma("natNn", &[&x], &[&g[0]]); Ok(w.lemma("nnReal", &[&x], &[&f])) });
+    m.lemma("natCases", "(all na (=> (Nat na) (| (= na 0) (some ua (& (Nat ua) (= na (+ ua 1)))))))", |w, g| {
+        let q = |t: &Term| or(&zero(t), &some("ub", &and(&nat(&name("ub")), &eq(t, &next(&name("ub"))))));
+        let z = w.rule_rf(&n(0));
+        let t = q(&n(0));
+        let z = w.left(&z, t.of::<2>("|").unwrap()[1]);
+        let p = fun("ua", &q(&name("ua")));
+        induct(w, &p, &x, &g[0], &z, |w, h, _| {
+            let r = w.rule_rf(&next(&k));
+            let f = w.both(h, &r);
+            let f = w.there_is("ub", &and(&nat(&name("ub")), &eq(&next(&k), &next(&name("ub")))), &k, &f);
+            Ok(w.right(&zero(&next(&k)), &f))
+        })
+    });
+    m.lemma("powNext", "(all xa (all na (=> (Nat na) (= (^ xa (+ na 1)) (* xa (^ xa na))))))", |w, g| { let f = ax(w, "power_1"); let f = w.rule_sp(&f, &[&name("xa"), &x]); Ok(w.rule_mp(&f, &[&g[0]])) });
+    // Zero, or one more than a natural number: one step of going through the remainders
+    m.lemma("natStep", "(all Pa (=> (Pa 0) (all ka (=> (Nat ka) (Pa (+ ka 1)))) (all na (=> (Nat na) (Pa na)))))", |w, g| {
+        let f = w.lemma("natCases", &[&x], &[&g[2]]);
+        let goal = p.apply(&x);
+        w.cases(&f, &goal, |w, h| { let e = w.turned(h); Ok(w.rule_rw("ua", &p.apply(&name("ua")), &e, &g[0])) }, |w, h| w.take(h, &goal, |w, h| {
+            let (a, b) = w.halves(h).unwrap();
+            let f = w.rule_sp(&g[1], &[&name("ua")]);
+            let f = w.rule_mp(&f, &[&a]);
+            let e = w.turned(&b);
+            Ok(w.rule_rw("ub", &p.apply(&name("ub")), &e, &f))
+        }))
+    });
+    m.lemma("natPow", "(all xa (all na (=> (Nat xa) (Nat na) (Nat (^ xa na)))))", |w, g| {
+        let a = name("xa");
+        let z = w.lemma("natZero", &[], &[]);
+        let z = w.lemma("natNext", &[&n(0)], &[&z]);
+        let z = w.recast("Nat", &z, &power(&a, &n(0)));
+        induct(w, &fun("ua", &nat(&power(&a, &name("ua")))), &x, &g[1], &z, |w, h, i| { let f = w.lemma("natMul", &[&a, &power(&a, &k)], &[&g[0], i]); powered(w, "Nat", &a, &k, h, &f) })
+    });
+    fn powered(w: &mut Writer, word: &str, a: &Term, k: &Term, h: &Fact, f: &Fact) -> Done {
+        let e = w.lemma("powNext", &[a, k], &[h]);
+        let e = w.turned(&e);
+        Ok(w.rule_rw("ua", &call(word, &[&name("ua")]), &e, f))
+    }
+    for (l, word, mul, one) in [("posPow", "Pos", "posMul", "posNn"), ("realPow", "Real", "realMul", "posReal")] {
+        m.lemma(l, &format!("(all xa (all na (=> ({word} xa) (Nat na) ({word} (^ xa na)))))"), |w, g| {
+            let a = name("xa");
+            let z = w.rule_li(&1.into());
+            let z = if word == "Pos" { z } else { w.lemma(one, &[&n(1)], &[&z]) };
+            let z = w.recast(word, &z, &power(&a, &n(0)));
+            induct(w, &fun("ua", &call(word, &[&power(&a, &name("ua"))])), &x, &g[1], &z, |w, h, i| { let f = w.lemma(mul, &[&a, &power(&a, &k)], &[&g[0], i]); powered(w, word, &a, &k, h, &f) })
+        });
+    }
+    // b^n is at least 1 if b is
+    m.lemma("powOne", "(all xa (all na (=> (<= 0 (- xa 1)) (Nat na) (<= 0 (- (^ xa na) 1)))))", |w, g| {
+        let a = name("xa");
+        let z = w.lemma("nnZero", &[], &[]);
+        let z = w.recast("0<=", &z, &minus(&power(&a, &n(0)), &n(1)));
+        induct(w, &fun("ua", &nn(&minus(&power(&a, &name("ua")), &n(1)))), &x, &g[1], &z, |w, h, i| {
+            // a b - 1 = (a - 1)(b - 1) + (a - 1) + (b - 1)
+            let (s, t) = (minus(&a, &n(1)), minus(&power(&a, &k), &n(1)));
+            let f = w.lemma("nnMul", &[&s, &t], &[&g[0], i]);
+            let f = w.lemma("nnAdd", &[&times(&s, &t), &s], &[&f, &g[0]]);
+            let f = w.lemma("nnAdd", &[&plus(&times(&s, &t), &s), &t], &[&f, i]);
+            let f = w.recast("0<=", &f, &minus(&times(&a, &power(&a, &k)), &n(1)));
+            let e = w.lemma("powNext", &[&a, &k], &[h]);
+            let e = w.turned(&e);
+            Ok(w.rule_rw("ua", &nn(&minus(&name("ua"), &n(1))), &e, &f))
+        })
+    });
+    // Natural numbers without a gap between 0 and 1
+    m.lemma("natGap", "(all na (=> (Nat na) (Pos na) (<= 0 (- na 1))))", |w, g| {
+        let f = w.lemma("natCases", &[&x], &[&g[0]]);
+        let goal = nn(&minus(&x, &n(1)));
+        w.cases(&f, &goal, |w, h| { let f = w.lemma("posNotZero", &[&x], &[&g[1]]); Ok(w.clash(h, &f, &goal)) }, |w, h| w.take(h, &goal, |w, h| {
+            let (a, b) = w.halves(h).unwrap();
+            let u = name("ua");
+            let f = w.lemma("natNn", &[&u], &[&a]);
+            let f = w.recast("0<=", &f, &minus(&next(&u), &n(1)));
+            let e = w.turned(&b);
+            Ok(w.rule_rw("ub", &nn(&minus(&name("ub"), &n(1))), &e, &f))
+        }))
+    });
+    // n - m is natural if it is not below 0
+    m.lemma("natSub", "(all na (all ma (=> (Nat na) (Nat ma) (<= 0 (- na ma)) (Nat (- na ma)))))", |w, g| {
+        let a = name("ma");
+        // By induction over ma: n - m is natural, or below 0
+        let q = |t: &Term| or(&nat(&minus(&x, t)), &pos(&minus(t, &x)));
+        let z = w.recast("Nat", &g[0], &minus(&x, &n(0)));
+        let z = w.left(&z, &pos(&minus(&n(0), &x)));
+        let f = induct(w, &fun("ua", &q(&name("ua"))), &a, &g[1], &z, |w, _, i| {
+            let t = next(&k);
+            let goal = q(&t);
+            w.cases(i, &goal, |w, h| {
+                let d = minus(&x, &k);
+                let f = w.lemma("natCases", &[&d], &[h]);
+                w.cases(&f, &goal, |w, h| {
+                    let o = w.rule_li(&1.into());
+                    let e = w.turned(h);
+                    let f = w.recast("Pos", &o, &minus(&n(1), &n(0)));
+                    let f = w.rule_rw("ua", &pos(&minus(&n(1), &name("ua"))), &e, &f);
+                    let f = w.recast("Pos", &f, &minus(&t, &x));
+                    Ok(w.right(&nat(&minus(&x, &t)), &f))
+                }, |w, h| w.take(h, &goal, |w, h| {
+                    let (a, b) = w.halves(h).unwrap();
+                    let u = name("ua");
+                    let f = w.recast("Nat", &a, &minus(&next(&u), &n(1)));
+                    let e = w.turned(&b);
+                    let f = w.rule_rw("ub", &nat(&minus(&name("ub"), &n(1))), &e, &f);
+                    let f = w.recast("Nat", &f, &minus(&x, &t));
+                    Ok(w.left(&f, &pos(&minus(&t, &x))))
+                }))
+            }, |w, h| {
+                let o = w.rule_li(&1.into());
+                let f = w.lemma("posAdd", &[&minus(&k, &x), &n(1)], &[h, &o]);
+                let f = w.recast("Pos", &f, &minus(&t, &x));
+                Ok(w.right(&nat(&minus(&x, &t)), &f))
+            })
+        })?;
+        let goal = nat(&minus(&x, &a));
+        w.cases(&f, &goal, |_, h| Ok(h.clone()), |w, h| { let f = w.recast("Pos", h, &neg(&minus(&x, &a))); let f = w.lemma("nnClash", &[&minus(&x, &a)], &[&g[2], &f]); Ok(w.anything(&f, &goal)) })
+    });
+}
+
+fn wholes(m: &mut Maker) {
+    let (x, y) = (name("na"), name("ma"));
+    m.line("");
+    m.line(&format!("def whole {WHOLE}"));
+    m.lemma("natWhole", "(all na (=> (Nat na) (whole na)))", |w, g| { let f = w.left(&g[0], &nat(&neg(&x))); Ok(fold(w, "gc", "whole", "", WHOLE, &[&x], &f)) });
+    m.lemma("minusWhole", "(all na (=> (Nat (- na)) (whole na)))", |w, g| { let f = w.right(&nat(&x), &g[0]); Ok(fold(w, "gc", "whole", "", WHOLE, &[&x], &f)) });
+    m.lemma("wholeCases", "(all na (=> (whole na) (| (Nat na) (Nat (- na)))))", |w, g| Ok(unfold(w, "gc", "whole", "", WHOLE, &[&x], &g[0])));
+    m.lemma("wholeNeg", "(all na (=> (whole na) (whole (- na))))", |w, g| {
+        let f = w.lemma("wholeCases", &[&x], &[&g[0]]);
+        w.cases(&f, &whole(&neg(&x)), |w, h| { let f = w.recast("Nat", h, &neg(&neg(&x))); Ok(w.lemma("minusWhole", &[&neg(&x)], &[&f])) }, |w, h| Ok(w.lemma("natWhole", &[&neg(&x)], &[h])))
+    });
+    m.lemma("wholeReal", "(all na (=> (whole na) (Real na)))", |w, g| {
+        let f = w.lemma("wholeCases", &[&x], &[&g[0]]);
+        w.cases(&f, &real(&x), |w, h| Ok(w.lemma("natReal", &[&x], &[h])), |w, h| { let f = w.lemma("natReal", &[&neg(&x)], &[h]); let f = w.lemma("realNeg", &[&neg(&x)], &[&f]); Ok(w.recast("Real", &f, &x)) })
+    });
+    m.lemma("natMinus", "(all na (all ma (=> (Nat na) (Nat ma) (whole (- na ma)))))", |w, g| {
+        let d = minus(&x, &y);
+        let (a, b) = (w.lemma("natReal", &[&x], &[&g[0]]), w.lemma("natReal", &[&y], &[&g[1]]));
+        let b = w.lemma("realNeg", &[&y], &[&b]);
+        let r = w.lemma("realAdd", &[&x, &neg(&y)], &[&a, &b]);
+        let f = w.lemma("signs", &[&d], &[&r]);
+        w.cases(&f, &whole(&d), |w, h| { let f = w.lemma("natSub", &[&x, &y], &[&g[0], &g[1], h]); Ok(w.lemma("natWhole", &[&d], &[&f])) }, |w, h| {
+            let f = w.recast("Pos", h, &minus(&y, &x));
+            let f = w.lemma("posNn", &[&minus(&y, &x)], &[&f]);
+            let f = w.lemma("natSub", &[&y, &x], &[&g[1], &g[0], &f]);
+            let f = w.recast("Nat", &f, &neg(&d));
+            Ok(w.lemma("minusWhole", &[&d], &[&f]))
+        })
+    });
+    m.lemma("wholeAdd", "(all na (all ma (=> (whole na) (whole ma) (whole (+ na ma)))))", |w, g| {
+        let s = plus(&x, &y);
+        let goal = whole(&s);
+        let (f, h) = (w.lemma("wholeCases", &[&x], &[&g[0]]), w.lemma("wholeCases", &[&y], &[&g[1]]));
+        w.cases(&f, &goal, |w, a| w.cases(&h, &goal, |w, b| { let f = w.lemma("natAdd", &[&x, &y], &[a, b]); Ok(w.lemma("natWhole", &[&s], &[&f])) }, |w, b| {
+            let f = w.lemma("natMinus", &[&x, &neg(&y)], &[a, b]);
+            Ok(w.recast("whole", &f, &s))
+        }), |w, a| w.cases(&h, &goal, |w, b| { let f = w.lemma("natMinus", &[&y, &neg(&x)], &[b, a]); Ok(w.recast("whole", &f, &s)) }, |w, b| {
+            let f = w.lemma("natAdd", &[&neg(&x), &neg(&y)], &[a, b]);
+            let f = w.recast("Nat", &f, &neg(&s));
+            Ok(w.lemma("minusWhole", &[&s], &[&f]))
+        }))
+    });
+    m.lemma("wholeMul", "(all na (all ma (=> (whole na) (whole ma) (whole (* na ma)))))", |w, g| {
+        let s = times(&x, &y);
+        let goal = whole(&s);
+        let (f, h) = (w.lemma("wholeCases", &[&x], &[&g[0]]), w.lemma("wholeCases", &[&y], &[&g[1]]));
+        let mut one = |w: &mut Writer, a: &Fact, b: &Fact, same: bool| {
+            let [p, q] = [a, b].map(|f| f.says.of::<1>("Nat").unwrap()[0].clone());
+            let f = w.lemma("natMul", &[&p, &q], &[a, b]);
+            let f = w.recast("Nat", &f, &if same { s.clone() } else { neg(&s) });
+            Ok::<Fact, ()>(w.lemma(if same { "natWhole" } else { "minusWhole" }, &[&s], &[&f]))
+        };
+        let one = std::cell::RefCell::new(&mut one);
+        w.cases(&f, &goal, |w, a| w.cases(&h, &goal, |w, b| (one.borrow_mut())(w, a, b, true), |w, b| (one.borrow_mut())(w, a, b, false)), |w, a| w.cases(&h, &goal, |w, b| (one.borrow_mut())(w, a, b, false), |w, b| (one.borrow_mut())(w, a, b, true)))
+    });
+    m.lemma("wholePow", "(all xa (all na (=> (whole xa) (Nat na) (whole (^ xa na)))))", |w, g| {
+        let (a, k) = (name("xa"), name("ka"));
+        let p = fun("ua", &whole(&power(&a, &name("ua"))));
+        let z = w.lemma("natZero", &[], &[]);
+        let z = w.lemma("natNext", &[&n(0)], &[&z]);
+        let z = w.lemma("natWhole", &[&plus(&n(0), &n(1))], &[&z]);
+        let z = w.recast("whole", &z, &power(&a, &n(0)));
+        let s = w.suppose::<()>(&nat(&k), |w, h| w.suppose(&p.apply(&k), |w, i| {
+            let f = w.lemma("wholeMul", &[&a, &power(&a, &k)], &[&g[0], i]);
+            let e = w.lemma("powNext", &[&a, &k], &[h]);
+            let e = w.turned(&e);
+            Ok(w.rule_rw("ua", &whole(&name("ua")), &e, &f))
+        }))?;
+        let s = w.rule_ge("ka", &s);
+        let f = w.lemma("induct", &[&p], &[&z, &s]);
+        let f = w.rule_sp(&f, &[&x]);
+        Ok(w.rule_mp(&f, &[&g[1]]))
+    });
+    // A whole number above 0 is natural, and at least 1
+    m.lemma("wholeNat", "(all na (=> (whole na) (<= 0 na) (Nat na)))", |w, g| {
+        let f = w.lemma("wholeCases", &[&x], &[&g[0]]);
+        w.cases(&f, &nat(&x), |_, h| Ok(h.clone()), |w, h| {
+            let f = w.lemma("natNn", &[&neg(&x)], &[h]);
+            let e = w.lemma("nnBoth", &[&x], &[&g[1], &f]);
+            let e = w.turned(&e);
+            let z = w.lemma("natZero", &[], &[]);
+            Ok(w.rule_rw("ua", &nat(&name("ua")), &e, &z))
+        })
+    });
+    // m z = c with a whole number z and 0 < c < m is not possible
+    m.lemma("wholeNone", "(all na (all xa (all xb (=> (whole na) (= (* xa na) xb) (Pos xb) (Pos (- xa xb)) False))))", |w, g| {
+        let (a, c) = (name("xa"), name("xb"));
+        let o = w.lemma("wholeReal", &[&x], &[&g[0]]);
+        let f = w.lemma("signs", &[&x], &[&o]);
+        let sum = w.lemma("posAdd", &[&c, &minus(&a, &c)], &[&g[2], &g[3]]);
+        let sum = w.recast("Pos", &sum, &a);
+        let fail = name("False");
+        w.cases(&f, &fail, |w, h| {
+            let f = w.lemma("wholeNat", &[&x], &[&g[0], h]);
+            let e = w.lemma("nnCases", &[&x], &[h]);
+            w.cases(&e, &fail, |w, h| {
+                // n >= 1, so m n - m >= 0, but m n = c < m
+                let f = w.lemma("natGap", &[&x], &[&f, h]);
+                let s = w.lemma("posNn", &[&a], &[&sum]);
+                let f = w.lemma("nnMul", &[&a, &minus(&x, &n(1))], &[&s, &f]);
+                let f = w.recast("0<=", &f, &minus(&times(&a, &x), &a));
+                let f = w.rule_rw("ua", &nn(&minus(&name("ua"), &a)), &g[1], &f);
+                let k = w.recast("Pos", &g[3], &neg(&minus(&c, &a)));
+                Ok(w.lemma("nnClash", &[&minus(&c, &a)], &[&f, &k]))
+            }, |w, h| {
+                let f = w.lemma("mulZero", &[&x, &a], &[h]);
+                let r = w.rule_ri(&times(&x, &a), &times(&a, &x));
+                let f = w.rule_rw("ua", &zero(&name("ua")), &r, &f);
+                let f = w.rule_rw("ua", &zero(&name("ua")), &g[1], &f);
+                let z = w.lemma("posNotZero", &[&c], &[&g[2]]);
+                Ok(w.clash(&f, &z, &fail))
+            })
+        }, |w, h| {
+            let f = w.lemma("posMul", &[&a, &neg(&x)], &[&sum, h]);
+            let f = w.recast("Pos", &f, &neg(&times(&a, &x)));
+            let f = w.rule_rw("ua", &pos(&neg(&name("ua"))), &g[1], &f);
+            Ok(w.lemma("posClash", &[&c], &[&g[2], &f]))
+        })
+    });
+    // Division with remainder: n = m q + r with 0 <= r < m
+    let rest = |n: &Term, m: &Term| {
+        let (q, r) = (name("ua"), name("ub"));
+        some("ua", &some("ub", &and(&whole(&q), &and(&nat(&r), &and(&eq(n, &plus(&times(m, &q), &r)), &pos(&minus(m, &r)))))))
+    };
+    // Puts such a sentence together again
+    fn made(w: &mut Writer, n: &Term, m: &Term, q: &Term, r: &Term, f: [&Fact; 4]) -> Fact {
+        let (a, b) = (name("ua"), name("ub"));
+        let inside = |q: &Term, r: &Term| and(&whole(q), &and(&nat(r), &and(&eq(n, &plus(&times(m, q), r)), &pos(&minus(m, r)))));
+        let g = w.both(f[2], f[3]);
+        let g = w.both(f[1], &g);
+        let g = w.both(f[0], &g);
+        let g = w.there_is("ub", &inside(q, &b), r, &g);
+        w.there_is("ua", &some("ub", &inside(&a, &b)), q, &g)
+    }
+    fn apart(w: &mut Writer, h: &Fact) -> [Fact; 4] {
+        let (a, h) = w.halves(h).unwrap();
+        let (b, h) = w.halves(&h).unwrap();
+        let (c, d) = w.halves(&h).unwrap();
+        [a, b, c, d]
+    }
+    let natural_rest = format!("(all na (all ma (=> (Nat ma) (Pos ma) (Nat na) {})))", rest(&x, &y));
+    m.lemma("natRest", &natural_rest, |w, g| {
+        let k = name("ka");
+        let p = fun("uc", &rest(&name("uc"), &y));
+        let next = plus(&k, &n(1));
+        let z = {
+            let t = w.lemma("natZero", &[], &[]);
+            let q = w.lemma("natWhole", &[&n(0)], &[&t]);
+            let e = w.rule_ri(&n(0), &plus(&times(&y, &n(0)), &n(0)));
+            let d = w.recast("Pos", &g[1], &minus(&y, &n(0)));
+            made(w, &n(0), &y, &n(0), &n(0), [&q, &t, &e, &d])
+        };
+        let s = w.suppose::<()>(&nat(&k), |w, _| w.suppose(&p.apply(&k), |w, i| {
+            let goal = p.apply(&next);
+            w.take(i, &goal, |w, i| w.take(i, &goal, |w, h| {
+                let (q, r) = (name("ua"), name("ub"));
+                let [fq, fr, fe, fd] = apart(w, h);
+                // r + 1 is below m, or m itself
+                let r1 = plus(&r, &n(1));
+                let gap = minus(&y, &r);
+                let f = w.lemma("posNn", &[&gap], &[&fd]);
+                let f = w.lemma("natSub", &[&y, &r], &[&g[0], &fr, &f]);
+                let f = w.lemma("natGap", &[&gap], &[&f, &fd]);
+                let f = w.lemma("nnCases", &[&minus(&gap, &n(1))], &[&f]);
+                let e = w.rule_rf(&next);
+                let e = w.rule_rw("uc", &eq(&next, &plus(&name("uc"), &n(1))), &fe, &e);
+                w.cases(&f, &goal, |w, h| {
+                    let d = w.recast("Pos", h, &minus(&y, &r1));
+                    let b = w.lemma("natNext", &[&r], &[&fr]);
+                    let c = w.rule_ri(&plus(&plus(&times(&y, &q), &r), &n(1)), &plus(&times(&y, &q), &r1));
+                    let e = w.rule_rw("uc", &eq(&next, &name("uc")), &c, &e);
+                    Ok(made(w, &next, &y, &q, &r1, [&fq, &b, &e, &d]))
+                }, |w, h| {
+                    let t = w.lemma("natZero", &[], &[]);
+                    let o = w.lemma("natNext", &[&n(0)], &[&t]);
+                    let o = w.lemma("natWhole", &[&plus(&n(0), &n(1))], &[&o]);
+                    let o = w.recast("whole", &o, &n(1));
+                    let q1 = plus(&q, &n(1));
+                    let a = w.lemma("wholeAdd", &[&q, &n(1)], &[&fq, &o]);
+                    let d = w.recast("Pos", &g[1], &minus(&y, &n(0)));
+                    // m q + r + 1 = m (q + 1) - (m - r - 1)
+                    let c = w.rule_ri(&plus(&plus(&times(&y, &q), &r), &n(1)), &minus(&times(&y, &q1), &minus(&gap, &n(1))));
+                    let c = w.rule_rw("uc", &eq(&plus(&plus(&times(&y, &q), &r), &n(1)), &minus(&times(&y, &q1), &name("uc"))), h, &c);
+                    let e = w.rule_rw("uc", &eq(&next, &name("uc")), &c, &e);
+                    let c = w.rule_ri(&minus(&times(&y, &q1), &n(0)), &plus(&times(&y, &q1), &n(0)));
+                    let e = w.rule_rw("uc", &eq(&next, &name("uc")), &c, &e);
+                    Ok(made(w, &next, &y, &q1, &n(0), [&a, &t, &e, &d]))
+                })
+            }))
+        }))?;
+        let s = w.rule_ge("ka", &s);
+        let f = w.lemma("induct", &[&p], &[&z, &s]);
+        let f = w.rule_sp(&f, &[&x]);
+        Ok(w.rule_mp(&f, &[&g[2]]))
+    });
+    // The step from p and q to m q - p ... : the smaller pair in the proof that no fraction has the square k
+    m.lemma("noRoot", "(all kb (all mb (=> (Nat kb) (Nat mb) (Pos (- kb (* mb mb))) (Pos (- (* (+ mb 1) (+ mb 1)) kb)) (all na (=> (Nat na) (all ma (all ub (=> (Nat ma) (Nat ub) (<= 0 (- na ub)) (= (* ma ma) (* kb (* ub ub))) (= ub 0)))))))))", |w, g| {
+        let (kb, mb, k, a, b) = (name("kb"), name("mb"), name("ka"), name("ma"), name("ub"));
+        let body = |t: &Term| read("(all ma (all ub (=> (Nat ma) (Nat ub) (<= 0 (- uc ub)) (= (* ma ma) (* kb (* ub ub))) (= ub 0))))").put("uc", t);
+        let p = fun("uc", &body(&name("uc")));
+        let square = eq(&times(&a, &a), &times(&kb, &times(&b, &b)));
+        let goal = zero(&b);
+        let nat_q = |w: &mut Writer, h: &Fact| w.lemma("natNn", &[&b], &[h]);
+        let z = w.suppose::<()>(&nat(&a), |w, _| w.suppose(&nat(&b), |w, fb| w.suppose(&nn(&minus(&n(0), &b)), |w, h| w.suppose(&square, |w, _| {
+            let f = nat_q(w, fb);
+            let h = w.recast("0<=", h, &neg(&b));
+            Ok(w.lemma("nnBoth", &[&b], &[&f, &h]))
+        }))))?;
+        let z = w.rule_ge("ub", &z);
+        let z = w.rule_ge("ma", &z);
+        let s = w.suppose::<()>(&nat(&k), |w, _| w.suppose(&body(&k), |w, i| {
+            let f = w.suppose::<()>(&nat(&a), |w, fa| w.suppose(&nat(&b), |w, fb| w.suppose(&nn(&minus(&plus(&k, &n(1)), &b)), |w, h| w.suppose(&square, |w, e| {
+                let f = nat_q(w, fb);
+                let f = w.lemma("nnCases", &[&b], &[&f]);
+                w.cases(&f, &goal, |w, pb| {
+                    // With d = p - m q and c = k q - m p: c^2 = k d^2 and 0 < d < q
+                    let d = minus(&a, &times(&mb, &b));
+                    let mq = w.lemma("natMul", &[&mb, &b], &[&g[1], fb]);
+                    let known_real = |w: &mut Writer, t: &Term, f: &Fact| w.lemma("natReal", &[t], &[f]);
+                    let (ra, rmq) = (known_real(w, &a, fa), known_real(w, &times(&mb, &b), &mq));
+                    let nmq = w.lemma("realNeg", &[&times(&mb, &b)], &[&rmq]);
+                    let rd = w.lemma("realAdd", &[&a, &neg(&times(&mb, &b))], &[&ra, &nmq]);
+                    let sum = plus(&a, &times(&mb, &b));
+                    let (na, nq) = (w.lemma("natNn", &[&a], &[fa]), w.lemma("natNn", &[&times(&mb, &b)], &[&mq]));
+                    let ns = w.lemma("nnAdd", &[&a, &times(&mb, &b)], &[&na, &nq]);
+                    // d (p + m q) = (k - m^2) q^2 is above 0
+                    let bb = w.lemma("posMul", &[&b, &b], &[pb, pb]);
+                    let low = minus(&kb, &times(&mb, &mb));
+                    let f = w.lemma("posMul", &[&low, &times(&b, &b)], &[&g[2], &bb]);
+                    let f = w.recast("Pos", &f, &minus(&times(&kb, &times(&b, &b)), &times(&times(&mb, &mb), &times(&b, &b))));
+                    let back = w.turned(e);
+                    let f = w.rule_rw("uc", &pos(&minus(&name("uc"), &times(&times(&mb, &mb), &times(&b, &b)))), &back, &f);
+                    let above = w.recast("Pos", &f, &times(&d, &sum));
+                    let sign = w.lemma("signs", &[&d], &[&rd]);
+                    let fd = w.cases(&sign, &pos(&d), |w, h| {
+                        let c = w.lemma("nnCases", &[&d], &[h]);
+                        w.cases(&c, &pos(&d), |_, h| Ok(h.clone()), |w, h| {
+                            let f = w.lemma("mulZero", &[&d, &sum], &[h]);
+                            let g = w.lemma("posNotZero", &[&times(&d, &sum)], &[&above]);
+                            Ok(w.clash(&f, &g, &pos(&d)))
+                        })
+                    }, |w, h| {
+                        let f = w.lemma("posNn", &[&neg(&d)], &[h]);
+                        let f = w.lemma("nnMul", &[&neg(&d), &sum], &[&f, &ns]);
+                        let g = w.recast("Pos", &above, &neg(&times(&neg(&d), &sum)));
+                        let f = w.lemma("nnClash", &[&times(&neg(&d), &sum)], &[&f, &g]);
+                        Ok(w.anything(&f, &pos(&d)))
+                    })?;
+                    // (m + 1) q - p, times (m + 1) q + p, is ((m + 1)^2 - k) q^2 and above 0
+                    let m1 = plus(&mb, &n(1));
+                    let (t, up) = (minus(&times(&m1, &b), &a), plus(&times(&m1, &b), &a));
+                    let high = minus(&times(&m1, &m1), &kb);
+                    let f = w.lemma("posMul", &[&high, &times(&b, &b)], &[&g[3], &bb]);
+                    let f = w.recast("Pos", &f, &minus(&times(&times(&m1, &m1), &times(&b, &b)), &times(&kb, &times(&b, &b))));
+                    let f = w.rule_rw("uc", &pos(&minus(&times(&times(&m1, &m1), &times(&b, &b)), &name("uc"))), &back, &f);
+                    let above2 = w.recast("Pos", &f, &times(&t, &up));
+                    let m1q = {
+                        let f = w.lemma("natNext", &[&mb], &[&g[1]]);
+                        w.lemma("natMul", &[&m1, &b], &[&f, fb])
+                    };
+                    let nm1q = w.lemma("natNn", &[&times(&m1, &b)], &[&m1q]);
+                    let nup = w.lemma("nnAdd", &[&times(&m1, &b), &a], &[&nm1q, &na]);
+                    let rt = {
+                        let f = w.lemma("natReal", &[&times(&m1, &b)], &[&m1q]);
+                        let h = w.lemma("realNeg", &[&a], &[&ra]);
+                        w.lemma("realAdd", &[&times(&m1, &b), &neg(&a)], &[&f, &h])
+                    };
+                    let sign = w.lemma("signs", &[&t], &[&rt]);
+                    let ft = w.cases(&sign, &pos(&t), |w, h| {
+                        let c = w.lemma("nnCases", &[&t], &[h]);
+                        w.cases(&c, &pos(&t), |_, h| Ok(h.clone()), |w, h| {
+                            let f = w.lemma("mulZero", &[&t, &up], &[h]);
+                            let g = w.lemma("posNotZero", &[&times(&t, &up)], &[&above2]);
+                            Ok(w.clash(&f, &g, &pos(&t)))
+                        })
+                    }, |w, h| {
+                        let f = w.lemma("posNn", &[&neg(&t)], &[h]);
+                        let f = w.lemma("nnMul", &[&neg(&t), &up], &[&f, &nup]);
+                        let g = w.recast("Pos", &above2, &neg(&times(&neg(&t), &up)));
+                        let f = w.lemma("nnClash", &[&times(&neg(&t), &up)], &[&f, &g]);
+                        Ok(w.anything(&f, &pos(&t)))
+                    })?;
+                    // d and c are natural
+                    let f = w.lemma("posNn", &[&d], &[&fd]);
+                    let nd = w.lemma("natSub", &[&a, &times(&mb, &b)], &[fa, &mq, &f]);
+                    let c = minus(&times(&kb, &b), &times(&mb, &a));
+                    // c q = p^2 - m p q = p d is not below 0
+                    let f = w.lemma("nnMul", &[&a, &d], &[&na, &f]);
+                    let f = w.recast("0<=", &f, &minus(&times(&a, &a), &times(&times(&mb, &a), &b)));
+                    let f = w.rule_rw("uc", &nn(&minus(&name("uc"), &times(&times(&mb, &a), &b))), e, &f);
+                    let f = w.recast("0<=", &f, &times(&b, &c));
+                    let f = w.lemma("nnDivide", &[&b, &c], &[pb, &f]);
+                    let kq = w.lemma("natMul", &[&kb, &b], &[&g[0], fb]);
+                    let mp = w.lemma("natMul", &[&mb, &a], &[&g[1], fa]);
+                    let nc = w.lemma("natSub", &[&times(&kb, &b), &times(&mb, &a)], &[&kq, &mp, &f]);
+                    // c^2 = k d^2
+                    let cc = times(&c, &c);
+                    let form = |u: &Term| plus(&times(&kb, &times(&d, &d)), &times(&minus(&kb, &times(&mb, &mb)), &minus(&times(&kb, &times(&b, &b)), u)));
+                    let r = w.rule_ri(&cc, &form(&times(&a, &a)));
+                    let r = w.rule_rw("uc", &eq(&cc, &form(&name("uc"))), e, &r);
+                    let v = w.rule_ri(&form(&times(&kb, &times(&b, &b))), &times(&kb, &times(&d, &d)));
+                    let sq = w.rule_rw("uc", &eq(&cc, &name("uc")), &v, &r);
+                    // d <= q - 1 <= ka, so d = 0 by the step before: but d is above 0
+                    let gap = minus(&b, &d);
+                    let fg = w.recast("Pos", &ft, &gap);
+                    let f = w.lemma("posNn", &[&gap], &[&fg]);
+                    let f = w.lemma("natSub", &[&b, &d], &[fb, &nd, &f]);
+                    let f = w.lemma("natGap", &[&gap], &[&f, &fg]);
+                    let f = w.lemma("nnAdd", &[&minus(&gap, &n(1)), &minus(&plus(&k, &n(1)), &b)], &[&f, h]);
+                    let f = w.recast("0<=", &f, &minus(&k, &d));
+                    let i = w.rule_sp(i, &[&c, &d]);
+                    let f = w.rule_mp(&i, &[&nc, &nd, &f, &sq]);
+                    let nz = w.lemma("posNotZero", &[&d], &[&fd]);
+                    Ok(w.clash(&f, &nz, &goal))
+                }, |_, h| Ok(h.clone()))
+            }))))?;
+            let f = w.rule_ge("ub", &f);
+            Ok(w.rule_ge("ma", &f))
+        }))?;
+        let s = w.rule_ge("ka", &s);
+        let f = w.lemma("induct", &[&p], &[&z, &s]);
+        let f = w.rule_sp(&f, &[&x]);
+        // The lemma binds its two letters behind the supposition that na is natural
+        Ok({ let f = w.rule_mp(&f, &[&g[4]]); let f = w.rule_sp(&f, &[&a, &b]); w.rule_mp(&f, &[&g[5], &g[6], &g[7], &g[8]]) })
+    });
+    let whole_rest = format!("(all na (all ma (=> (Nat ma) (Pos ma) (whole na) {})))", rest(&x, &y));
+    m.lemma("wholeRest", &whole_rest, |w, g| {
+        let goal = rest(&x, &y);
+        let f = w.lemma("wholeCases", &[&x], &[&g[2]]);
+        w.cases(&f, &goal, |w, h| Ok(w.lemma("natRest", &[&x, &y], &[&g[0], &g[1], h])), |w, h| {
+            let f = w.lemma("natRest", &[&neg(&x), &y], &[&g[0], &g[1], h]);
+            w.take(&f, &goal, |w, f| w.take(f, &goal, |w, h| {
+                let (q, r) = (name("ua"), name("ub"));
+                let [fq, fr, fe, fd] = apart(w, h);
+                let nq = w.lemma("wholeNeg", &[&q], &[&fq]);
+                // n = m (-q) - r
+                let e = w.rule_ri(&x, &neg(&neg(&x)));
+                let e = w.rule_rw("uc", &eq(&x, &neg(&name("uc"))), &fe, &e);
+                let c = w.lemma("natCases", &[&r], &[&fr]);
+                w.cases(&c, &goal, |w, h| {
+                    let e = w.rule_rw("uc", &eq(&x, &neg(&plus(&times(&y, &q), &name("uc")))), h, &e);
+                    let c = w.rule_ri(&neg(&plus(&times(&y, &q), &n(0))), &plus(&times(&y, &neg(&q)), &n(0)));
+                    let e = w.rule_rw("uc", &eq(&x, &name("uc")), &c, &e);
+                    let t = w.lemma("natZero", &[], &[]);
+                    let d = w.recast("Pos", &g[1], &minus(&y, &n(0)));
+                    Ok(made(w, &x, &y, &neg(&q), &n(0), [&nq, &t, &e, &d]))
+                }, |w, h| {
+                    // r is above 0: n = m (-q - 1) + (m - r)
+                    let pr = w.take(h, &pos(&r), |w, h| {
+                        let (a, b) = w.halves(h).unwrap();
+                        let f = w.lemma("natNn", &[&q], &[&a]);
+                        let o = w.rule_li(&1.into());
+                        let f = w.lemma("posNnAdd", &[&n(1), &q], &[&o, &f]);
+                        let f = w.recast("Pos", &f, &plus(&q, &n(1)));
+                        let e = w.turned(&b);
+                        Ok(w.rule_rw("uc", &pos(&name("uc")), &e, &f))
+                    })?;
+                    let q1 = plus(&neg(&q), &n(-1));
+                    let t = w.lemma("natZero", &[], &[]);
+                    let o = w.lemma("natNext", &[&n(0)], &[&t]);
+                    let o = w.recast("Nat", &o, &neg(&n(-1)));
+                    let o = w.lemma("minusWhole", &[&n(-1)], &[&o]);
+                    let a = w.lemma("wholeAdd", &[&neg(&q), &n(-1)], &[&nq, &o]);
+                    let r1 = minus(&y, &r);
+                    let f = w.lemma("posNn", &[&r1], &[&fd]);
+                    let b = w.lemma("natSub", &[&y, &r], &[&g[0], &fr, &f]);
+                    let c = w.rule_ri(&neg(&plus(&times(&y, &q), &r)), &plus(&times(&y, &q1), &r1));
+                    let e = w.rule_rw("uc", &eq(&x, &name("uc")), &c, &e);
+                    let d = w.recast("Pos", &pr, &minus(&y, &r1));
+                    Ok(made(w, &x, &y, &q1, &r1, [&a, &b, &e, &d]))
+                })
+            }))
+        })
+    });
+}

@@ -15,6 +15,7 @@ quod-expr = { path = "crates/quod-expr" }
 quod-poly = { path = "crates/quod-poly" }
 quod-check = { path = "crates/quod-check" }
 quod-proof = { path = "crates/quod-proof" }
+quod-prove = { path = "crates/quod-prove" }
 quod-code = { path = "crates/quod-code" }
 quod-kernel = { path = "crates/quod-kernel" }
 quod-bridge = { path = "crates/quod-bridge" }
