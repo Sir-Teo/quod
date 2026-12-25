@@ -46,7 +46,4 @@ weight of 60 kg on mars
 
 When they stand in your sky is in [Sun, moon and sky](guide:sky).
 
-## Not there yet
-
-- Other stars, galaxies and space probes.
-- How to get there.
+Other stars, galaxies, probes and how long a flight takes are in [Stars and space flight](guide:space).

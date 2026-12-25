@@ -1,0 +1,7 @@
+Bodies of their own kind: NASA science.nasa.gov, facts on the Sun, Pluto, Eris, Haumea and Makemake, and imagine.gsfc.nasa.gov on the Milky Way, 25 December 2026 (public domain); radius and temperature of the Sun: IAU 2015 Resolution B3
+Sun	the sun	yellow dwarf star, spectral type G2 V	diameter=1391400 km;mass=1.988e30 kg;surface temperature=5772 K;temperature in the middle=15000000 degC;age=4600000000 yr;distance from the middle of the Milky Way=26000 ly;time for one round about it=230000000 yr;Earths that would fill it=1300000;Earths that weigh as much=333000
+Milky Way	milky way galaxy|our galaxy|the galaxy	spiral galaxy, the one we live in	diameter=100000 ly;stars="more than 100 billion";distance of the Sun from the middle=26000 ly;time in which the Sun goes round once=230000000 yr
+Pluto	planet pluto|dwarf planet pluto	dwarf planet since 2006, before that called the ninth planet	diameter=2377 km;mean distance from the Sun=39 au;period=248 yr;length of a day=153 h;moons=5;discovered="1930 by Clyde Tombaugh"
+Eris	dwarf planet eris	dwarf planet beyond Pluto	diameter=2400 km;mean distance from the Sun=68 au;period=557 yr;moons=1;discovered="January 2005"
+Haumea	dwarf planet haumea	dwarf planet beyond Neptune, long as an egg	diameter=1740 km;mean distance from the Sun=43 au;period=285 yr;moons=2
+Makemake	dwarf planet makemake	dwarf planet beyond Pluto	diameter=1430 km;mean distance from the Sun=45.8 au;period=305 yr;moons=1

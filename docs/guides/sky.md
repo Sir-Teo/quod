@@ -61,6 +61,6 @@ Say the place and the day. Without a day Quod takes today, and it writes below w
 
 ## Not there yet
 
-- Stars, constellations and a map of the sky.
-- Meteor showers and the space station.
+- Where the stars stand at your place, and a map of the sky. What is known of stars and constellations, and the nights of shooting stars, are in [Stars and space flight](guide:space).
+- When the space station passes over.
 - Clouds: a sunrise that is worked out can still be grey.

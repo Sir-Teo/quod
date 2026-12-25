@@ -53,3 +53,9 @@ gradient	vectors	school	at a point with two parts the gradient of a function of 
 hex	colours	strings	a word that is the name of a colour is meant as one; a text stands in quotes
 halfway	colours	maps	only what is a colour on both sides is read as colours
 kelvin	colours	sky	daylight in kelvin is the colour of a lamp and no length of a day
+old	space	people	the Sun is named by its own word
+hot	space	earth	a star is named by its own word
+discovered	space	people	a moon, a comet or an asteroid is named by its own word
+next	space	clock	a comet comes back on a day that is worked out; the calendar knows no comets
+when	space	clock	a sign of the zodiac has days of its own; the calendar knows no signs
+size	space	lists	a moon or a star is named by its own word

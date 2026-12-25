@@ -30,6 +30,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-colours"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+]
+
+[[package]]
 name = "area-computing"
 version = "0.1.0"
 dependencies = [
@@ -329,6 +337,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-space"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-strings"
 version = "0.1.0"
 dependencies = [
@@ -420,6 +437,7 @@ dependencies = [
  "area-body",
  "area-chance",
  "area-clock",
+ "area-colours",
  "area-computing",
  "area-constructions",
  "area-controls",
@@ -454,6 +472,7 @@ dependencies = [
  "area-sky",
  "area-society",
  "area-solutions",
+ "area-space",
  "area-strings",
  "area-tables",
  "area-tests",

@@ -46,6 +46,7 @@ area-school = { path = "../../areas/school" }
 area-sky = { path = "../../areas/sky" }
 area-society = { path = "../../areas/society" }
 area-solutions = { path = "../../areas/solutions" }
+area-space = { path = "../../areas/space" }
 area-strings = { path = "../../areas/strings" }
 area-tables = { path = "../../areas/tables" }
 area-tests = { path = "../../areas/tests" }
