@@ -94,7 +94,7 @@ pub fn groups(cx: &mut Cx, a: &[Expr]) -> R {
     for y in marks(lo, hi) { p = p.line([[0.0, y], [k, y]], "faint", 1.0).text([-0.03, y - 0.015 * h], figure(y), "dim", -1); }
     for (j, (g, e)) in g.iter().zip(&ends).enumerate() {
         let (x, c) = (j as f64 + 0.5, ["series1", "series2", "series3", "series4", "series5", "series6", "series7", "series8"][j % 8]);
-        for (n, y) in g.v.iter().enumerate() { p = p.disc([x + 0.09 * ((n % 3) as f64 - 1.0), *y], 3.0, c); }
+        for (n, y) in g.v.iter().enumerate() { p = p.disc([x + 0.09 * ((n % 3) as f64 - 1.0), *y], 0.007 * (k + 0.45), c); }
         let r = x + 0.27;
         p = p.line([[r, e.1.max(lo)], [r, e.2.min(hi)]], "ink", 1.5).line([[r - 0.05, e.0], [r + 0.05, e.0]], "ink", 3.0).mark(&format!("g{j}"), say!("{name}: mean {m}, 95% interval {a} to {b}", name = g.name.clone(), m = figure(e.0), a = figure(e.1), b = figure(e.2)), None);
         p = p.text([x, lo - 0.12 * h], g.name.clone(), "ink", 0);
@@ -155,7 +155,7 @@ pub fn quantiles(cx: &mut Cx, a: &[Expr]) -> R {
     let mut p = Picture::new([-1.32 * e, 1.08 * e], [lo - 0.14 * h, hi + 0.06 * h]).option("stretch", Expr::bool(true));
     for y in marks(lo, hi) { p = p.line([[-e, y], [e, y]], "faint", 1.0).text([-1.03 * e, y - 0.015 * h], figure(y), "dim", -1); }
     p = p.line([[-e, m - e * d], [e, m + e * d]], "dim", 1.5);
-    for q in q { p = p.disc(q, 3.5, "series1"); }
+    for q in q { p = p.disc(q, 0.016 * e, "series1"); }
     p = p.text([0.0, lo - 0.11 * h], "where a bell curve would have them", "dim", 0);
     cx.rests_on(quod_area::Basis::Machine);
     Ok(Out::Done(p.say("The values in order against the places that a bell curve would give them. The closer to the line, the more they look like one").done()))

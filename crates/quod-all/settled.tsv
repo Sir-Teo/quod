@@ -32,3 +32,8 @@ length	maps	strings	the length of a thing is a measure; a text stands in quotes
 ethanol	molecules	solutions	its formula is counted from the structure there; everything else about it has one reading
 acetic	molecules	solutions	its formula is counted from the structure there; everything else about it has one reading
 hex	computing	strings	six signs in base 16 and the name of a colour mean the colour
+value	tests	words	a p value is a word of testing, and no word of the dictionary
+hypothesis	tests	words	null hypothesis is a word of testing
+out	tests	home	8 out of 10 is a share and no price
+groups	tests	lists	groups of numbers are measured values; for things that both have there are lists
+gradient	vectors	school	at a point with two parts the gradient of a function of x and y is meant

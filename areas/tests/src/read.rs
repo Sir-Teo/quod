@@ -146,6 +146,12 @@ pub fn is_four(e: &Expr) -> bool {
 /// 60 of 100, 60 heads in 100 flips, 60/100, 60 out of 100
 pub fn share(t: &str) -> Option<Expr> {
     let t = fold(t.trim()).replace(',', "");
+    // "a coin 100 times and got 60 heads" says it the other way round
+    let turned = t.strip_prefix("a coin ").or(t.strip_prefix("the coin ")).or(t.strip_prefix("my coin ")).unwrap_or(&t);
+    if let Some((n, k)) = [" and got ", " and had ", " and saw ", " got ", " with ", " and it landed on heads ", " and it was heads "].iter().find_map(|w| turned.split_once(w)) {
+        let one = |t: &str| count(t.split_whitespace().next()?);
+        if n.ends_with(" times") || n.ends_with(" coins") { return Some(Expr::list(vec![Expr::rat(one(k)?), Expr::rat(one(n)?)])).filter(is_share) }
+    }
     let (a, b) = [" out of ", " of the ", " of ", " from ", " in ", "/"].iter().find_map(|w| t.split_once(w))?;
     let first = |t: &str| { let mut w = t.split_whitespace(); let n = count(w.next()?)?; w.all(|x| x.chars().all(|c| c.is_alphabetic() || c == '-')).then_some(n) };
     let word = a.split_whitespace().nth(1).map(|w| w.trim_end_matches('s').to_string());
@@ -289,23 +295,34 @@ pub fn report(t: &str) -> Option<Expr> {
     let want = match name { "t" | "chi2" | "r" => 1, "f" => 2, "z" => 0, _ => return None };
     if df.len() != want || df.iter().any(|d| num(d).is_none_or(|d| d <= 0.0 || d > 1e9)) { return None }
     let (sign, p) = if let Some(p) = p.strip_prefix('=') { ("=", p) } else if let Some(p) = p.strip_prefix('<') { ("<", p) } else { (">", p.strip_prefix('>')?) };
-    let places = |x: &str| x.split_once('.').map_or(0, |x| x.1.len() as i64);
-    let one = |x: &str| unit::exact(&if let Some(r) = x.strip_prefix('.') { format!("0.{r}") } else { x.to_string() }).filter(|v| v.as_rat().is_some());
-    let (v, q) = (one(x)?, one(p).filter(|q| num(q).is_some_and(|q| (0.0..=1.0).contains(&q)))?);
-    Some(Expr::list(vec![s(name), Expr::list(df), v, Expr::from(places(x)), s(sign), q, Expr::from(places(p))])).filter(is_report)
+    // As it is printed, because 2.20 says more than 2.2
+    let one = |x: &str| { let x = if x.starts_with('.') { format!("0{x}") } else { x.replacen("-.", "-0.", 1) }; digits(&x).is_some().then(|| s(&x)) };
+    Some(Expr::list(vec![s(name), Expr::list(df), one(x)?, s(sign), one(p)?])).filter(is_report)
+}
+/// A printed number, and the place of its last digit
+pub fn digits(x: &str) -> Option<(f64, i32)> {
+    let n = x.strip_prefix('-').unwrap_or(x);
+    let places = n.split_once('.').map_or(0, |p| p.1.len());
+    (n.starts_with(|c: char| c.is_ascii_digit()) && n.len() <= 20 && n.chars().all(|c| c.is_ascii_digit() || c == '.') && places <= 15).then(|| Some((x.parse().ok()?, places as i32)))?
 }
 pub fn is_report(e: &Expr) -> bool {
-    matches!(e.args(), [n, d, x, a, g, p, b] if matches!(n.as_str(), Some("t" | "f" | "chi2" | "z" | "r")) && d.is_list() && d.len() == match n.as_str() { Some("f") => 2, Some("z") => 0, _ => 1 } && data(d).len() == d.len() && data(d).iter().all(|d| *d > 0.0)
-        && num(x).is_some() && [a, b].iter().all(|k| k.as_i64().is_some_and(|k| (0..=15).contains(&k))) && matches!(g.as_str(), Some("=" | "<" | ">")) && num(p).is_some_and(|p| (0.0..=1.0).contains(&p)))
+    matches!(e.args(), [n, d, x, g, p] if e.is_list() && matches!(n.as_str(), Some("t" | "f" | "chi2" | "z" | "r")) && d.is_list() && d.len() == match n.as_str() { Some("f") => 2, Some("z") => 0, _ => 1 } && data(d).len() == d.len() && data(d).iter().all(|d| *d > 0.0)
+        && x.as_str().and_then(digits).is_some() && matches!(g.as_str(), Some("=" | "<" | ">")) && p.as_str().and_then(digits).is_some_and(|p| (0.0..=1.0).contains(&p.0)))
 }
 pub fn said_report(e: &Expr) -> String {
     let a = e.args();
     let d: Vec<String> = data(&a[1]).iter().map(f64::to_string).collect();
-    let fix = |x: &Expr, k: &Expr| format!("{:.*}", k.as_i64().unwrap_or(2) as usize, num(x).unwrap_or(0.0));
-    format!("{}{} = {}, p {} {}", match a[0].as_str() { Some("f") => "F", Some("chi2") => "χ²", Some(n) => n, None => "" }, if d.is_empty() { String::new() } else { format!("({})", d.join(", ")) }, fix(&a[2], &a[3]), a[4].as_str().unwrap_or(""), fix(&a[5], &a[6]))
+    let word = |k: usize| a[k].as_str().unwrap_or("").to_string();
+    format!("{}{} = {}, p {} {}", match word(0).as_str() { "f" => "F".into(), "chi2" => "χ²".into(), _ => word(0) }, if d.is_empty() { String::new() } else { format!("({})", d.join(", ")) }, word(2), word(3), word(4))
 }
 /// The call for such a line, or what it gives.
 pub fn is_printed(e: &Expr) -> bool {
+    line(e).is_some_and(is_report)
+}
+fn line(e: &Expr) -> Option<&Expr> {
     let call = e.args_of("TestResult").and_then(|r| r.first()?.args_of("Hold")?.first()).unwrap_or(e);
-    matches!(call.args_of("CheckReport"), Some([r]) if is_report(r))
+    call.args_of("CheckReport")?.first()
+}
+pub fn said_printed(e: &Expr) -> String {
+    line(e).map_or(String::new(), said_report)
 }

@@ -35,7 +35,7 @@ pub fn correct(cx: &mut Cx, a: &[Expr]) -> R {
     let few = |v: &[f64]| v.iter().filter(|x| **x < alpha(&a[1])).count();
     cx.note(say!("Below {l} are {n} of {m} as they stand, {h} after Holm and {b} after Benjamini and Hochberg", l, n = few(&p), m = p.len(), h = few(&h), b = few(&b)));
     cx.note("Bonferroni and Holm keep the chance of even one false alarm small, and Holm never finds less. Benjamini and Hochberg allow a small part of the findings to be false, which suits a search among many");
-    tabular(cx, vec![("p", (0..p.len()).filter_map(|k| a[0].at(k)).collect()), ("Bonferroni", c(p.iter().map(|x| (x * p.len() as f64).min(1.0)).collect())), ("Holm", c(h)), ("Benjamini-Hochberg", c(b))])
+    tabular(cx, vec![("p", (0..p.len()).filter_map(|k| a[0].at(k)).collect()), ("Bonferroni", c(p.iter().map(|x| (x * p.len() as f64).min(1.0)).collect())), ("Holm", c(h.clone())), ("Benjamini-Hochberg", c(b)), ("Holds after Holm", h.iter().map(|x| s(if *x < alpha(&a[1]) { "yes" } else { "no" })).collect())])
 }
 
 // ---------- how many ----------
@@ -74,7 +74,8 @@ pub fn power(cx: &mut Cx, a: &[Expr]) -> R {
     cx.rests_on(quod_area::Basis::Machine);
     let (two, one) = (power_of(d, n, true, level), power_of(d, n, false, level));
     cx.note(say!("Effect {d}, {n} in each group, two-sided at the {l} level. If those {n} are pairs or one group, the power is {p}", d = figure(d), n = n as i64, l = percent(level), p = percent(one)));
-    Ok(Out::Done(real(two)))
+    // Ten digits: the last ones of the sum are no better than that
+    Ok(Out::Done(real((two * 1e10).round() / 1e10)))
 }
 pub fn size_shares(cx: &mut Cx, a: &[Expr]) -> R {
     let (p, q, power, level) = (num(&a[0]).unwrap_or(0.0), num(&a[1]).unwrap_or(0.0), num(&a[2]).unwrap_or(0.8), alpha(&a[3]));
@@ -91,7 +92,8 @@ pub fn size_shares(cx: &mut Cx, a: &[Expr]) -> R {
 // ---------- a line of a paper ----------
 pub fn check(cx: &mut Cx, a: &[Expr]) -> R {
     let e = a[0].args();
-    let (name, df, x, half) = (e[0].as_str().unwrap_or(""), data(&e[1]), num(&e[2]).unwrap_or(0.0).abs(), 0.5 * 10f64.powi(-(e[3].as_i64().unwrap_or(2) as i32)));
+    let printed = |k: usize| e[k].as_str().and_then(digits).unwrap_or((0.0, 2));
+    let (name, df, x, half) = (e[0].as_str().unwrap_or(""), data(&e[1]), printed(2).0.abs(), 0.5 * 10f64.powi(-printed(2).1));
     if name == "r" && x > 1.0 { return cx.refuse(No::Input, "A correlation lies between -1 and 1"); }
     let p = |x: f64| { let x = x.max(0.0); match name {
         "t" => 2.0 * dist::t(x, df[0]), "z" => 2.0 * dist::normal(x), "f" => dist::f(x, df[0], df[1]), "chi2" => dist::chi(x, df[0]),
@@ -99,17 +101,17 @@ pub fn check(cx: &mut Cx, a: &[Expr]) -> R {
     }.min(1.0) };
     // What was printed is rounded, and so is p
     let (now, hi, lo) = (p(x), p(x - half), p(x + half));
-    let (said, slip) = (num(&e[5]).unwrap_or(0.0), 0.5 * 10f64.powi(-(e[6].as_i64().unwrap_or(2) as i32)));
-    let fits = |k: f64| { let (l, h) = (lo * k, hi * k); match e[4].as_str() { Some("<") => l < said, Some(">") => h > said, _ => h >= said - slip * (1.0 + 1e-9) && l <= said + slip * (1.0 + 1e-9) } };
+    let (said, slip) = (printed(4).0, 0.5 * 10f64.powi(-printed(4).1));
+    let fits = |k: f64| { let (l, h) = (lo * k, hi * k); match e[3].as_str() { Some("<") => l < said, Some(">") => h > said, _ => h >= said - slip * (1.0 + 1e-9) && l <= said + slip * (1.0 + 1e-9) } };
     let both = matches!(name, "t" | "z" | "r");
     let (ok, one) = (fits(1.0), both && fits(0.5));
-    let turns = !ok && match e[4].as_str() { Some("=") => (said < 0.05) != (now < 0.05), Some("<") => said <= 0.05 && now >= 0.05, _ => now < 0.05 };
+    let turns = !ok && match e[3].as_str() { Some("=") => (said < 0.05) != (now < 0.05), Some("<") => said <= 0.05 && now >= 0.05, _ => now < 0.05 };
     let text = if ok { format!("This fits: {} is what the figures give{}", p_text(now), if both { " on both sides" } else { "" }) } else if one { format!("This fits only a one-sided test: on both sides {}, on one side {}", p_text(now), p_text(now / 2.0)) } else { format!("This does not fit: the figures give {}{}", p_text(now), if both { " on both sides" } else { "" }) };
     cx.note("Figures in papers are rounded, and that is allowed for. A line that does not fit is a reason to ask, and no proof of a fault");
     if turns { cx.note(if one { "On both sides this would not be significant at the 5% level" } else { "It also changes whether this is significant at the 5% level" }); }
     let mut r = Result::new("CheckReport", "a figure from a paper, worked out again").says(text).row("P", real(now));
     if both { r = r.called("P1", "p, one-sided", real(now / 2.0)); }
-    r.row("given", s(format!("p {} {}", e[4].as_str().unwrap_or(""), chance(said).replace("less than 0.000001", "0")))).row("fits", s(if ok { "yes" } else if one { "one-sided only" } else { "no" })).end(cx, a)
+    r.row("given", s(format!("p {} {}", e[3].as_str().unwrap_or(""), chance(said).replace("less than 0.000001", "0")))).row("fits", s(if ok { "yes" } else if one { "one-sided only" } else { "no" })).end(cx, a)
 }
 
 // ---------- which test ----------
@@ -215,4 +217,8 @@ pub fn is_term(e: &Expr) -> bool {
 }
 pub fn explain(_: &mut Cx, a: &[Expr]) -> R {
     Ok(WORDS.iter().find(|w| a[0].as_str() == Some(w.0)).map_or(Out::Same, |w| Out::Done(s(w.2))))
+}
+/// The call for such a word, or what it says.
+pub fn is_told(e: &Expr) -> bool {
+    e.args_of("ExplainTerm").is_some_and(|a| a.len() == 1 && is_term(&a[0])) || WORDS.iter().any(|w| e.as_str() == Some(w.2))
 }
