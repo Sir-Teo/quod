@@ -1,0 +1,237 @@
+#CIA World Factbook, last edition, February 2026; public domain; read 2026-12-25; made by tools/lands.py
+AD	Andorra	ES63 FR55	0	Pic de Coma Pedrosa	2946	Riu Runer	840	1996
+AE	United Arab Emirates	OM609 SA457	1318	Jabal Bil 'Ays	1905	Persian Gulf	0	149
+AF	Afghanistan	PK2670 TJ1357 IR921 TM804 UZ144 CN91	0	Noshak	7492	Amu Darya	258	1884
+AG	Antigua and Barbuda		153	Mount Obama	402	Caribbean Sea	0	
+AI	Anguilla		61	Crocus Hill	73	Caribbean Sea	0	
+AL	Albania	GR212 ME186 MK181 XK112	362	Maja e Korabit	2764	Adriatic Sea	0	708
+AM	Armenia	AZ996 TR311 GE219 IR44	0	Aragats Lerrnagagat'	4090	Debed River	400	1792
+AO	Angola	CD2646 NA1427 ZM1065 CG231	1600	Moco	2620	Atlantic Ocean	0	1112
+AQ	Antarctica		17968	Vinson Massif	4892	Denman Glacier	-3500	2300
+AR	Argentina	CL6691 PY2531 BR1263 BO942 UY541	4989	Cerro Aconcagua	6962	Laguna del Carbón	-105	595
+AS	American Samoa		116	Lata Mountain	964	Pacific Ocean	0	
+AT	Austria	DE801 IT404 CZ402 HU321 SI299 CH158 SK105 LI34	0	Grossglockner	3798	Neusiedler See	115	910
+AU	Australia		25760	Mount Kosciuszko	2228	Lake Eyre	-15	330
+AW	Aruba		68.5	Ceru Jamanota	188	Caribbean Sea	0	
+AZ	Azerbaijan	AM996 IR689 GE428 RU338 TR17	0	Bazarduzu Dagi	4466	Caspian Sea	-28	384
+BA	Bosnia and Herzegovina	HR956 RS345 ME242	20	Maglic	2386	Adriatic Sea	0	500
+BB	Barbados		97	Mount Hillaby	336	Atlantic Ocean	0	
+BD	Bangladesh	IN4142 MM271	580	Mowdok Taung	1060	Bay of Bengal	0	85
+BE	Belgium	FR556 NL478 DE133 LU130	66.5	Botrange	694	North Sea	0	181
+BF	Burkina Faso	ML1325 NE622 GH602 CI545 BJ386 TG131	0	Tena Kourou	749	Mouhoun River	200	297
+BG	Bulgaria	RO605 GR472 RS344 TR223 MK162	354	Musala	2925	Black Sea	0	472
+BH	Bahrain		161	Jabal ad Dukhan	135	Persian Gulf	0	
+BI	Burundi	TZ589 RW315 CD236	0	an unnamed elevation on Mukike Range	2685	Lake Tanganyika	772	1504
+BJ	Benin	NG809 TG651 BF386 NE277	121	an unnamed elevation	675	Atlantic Ocean	0	273
+BL	Saint Barthélemy			Morne du Vitet	286	Caribbean Sea	0	
+BM	Bermuda		103	Town Hill	79	Atlantic Ocean	0	
+BN	Brunei	MY266	161	Bukit Pagon	1850	South China Sea	0	478
+BO	Bolivia	BR3403 PE1212 AR942 CL942 PY753	0	Nevado Sajama	6542	Rio Paraguay	90	1192
+BR	Brazil	BO3403 PE2659 VE2137 CO1790 PY1371 GY1308 AR1263 UY1050 GF649 SR515	7491	Pico da Neblina	2994	Atlantic Ocean	0	320
+BS	Bahamas		3542	1.3 km NE of Old Bight on Cat Island	64	Atlantic Ocean	0	
+BT	Bhutan	IN659 CN477	0	Gangkar Puensum	7570	Drangeme Chhu	97	2220
+BW	Botswana	ZA1969 NA1544 ZW834 ZM0.15	0	Manyelanong Hill	1495	junction of the Limpopo and Shashe Rivers	513	1013
+BY	Belarus	RU1312 UA1111 LT640 PL375 LV161	0	Dzyarzhynskaya Hara	346	Nyoman River	90	160
+BZ	Belize	MX276 GT266	386	Doyle's Delight	1124	Caribbean Sea	0	173
+CA	Canada	US8891 DK1.3	202080	Mount Logan	5959	Atlantic/Pacific/Arctic Oceans	0	487
+CD	Democratic Republic of the Congo	AO2646 ZM2332 CG1775 CF1747 UG877 SS714 TZ479 BI236 RW221	37	Pic Marguerite on Mont Ngaliema	5110	Atlantic Ocean	0	726
+CF	Central African Republic	CD1747 TD1556 SS1055 CM901 SD174	0	Mont Ngaoui	1410	Oubangui River	335	635
+CG	Republic of the Congo	GA2567 CD1775 CM494 CF487 AO231	169	Mont Nabeba	1020	Atlantic Ocean	0	430
+CH	Switzerland	IT698 FR525 DE348 AT158 LI41	0	Dufourspitze on Monte Rosa	4634	Lake Maggiore	195	1350
+CI	Ivory Coast	GN816 LR778 GH720 ML599 BF545	515	Monts Nimba	1752	Gulf of Guinea	0	250
+CK	Cook Islands		120	Te Manga	652	Pacific Ocean	0	
+CL	Chile	AR6691 BO942 PE168	6435	Nevado Ojos del Salado	6893	Pacific Ocean	0	1871
+CM	Cameroon	NG1975 TD1116 CF901 CG494 GA349 GQ183	402	Fako on Mont Cameroun	4045	Atlantic Ocean	0	667
+CN	China	MN4630 RU4179 IN2659 MM2129 KZ1765 NP1389 KP1352 VN1297 KG1063 BT477 TJ477 LA475 PK438 AF91	14500	Mount Everest	8849	Turpan Pendi	-154	1840
+CO	Colombia	VE2341 BR1790 PE1494 EC708 PA339	3208	Pico Cristobal Colon	5730	Pacific Ocean	0	593
+CR	Costa Rica	PA348 NI313	1290	Cerro Chirripo	3819	Pacific Ocean	0	746
+CU	Cuba		3735	Pico Turquino	1974	Caribbean Sea	0	108
+CV	Cabo Verde		965	Mt. Fogo	2829	Atlantic Ocean	0	
+CW	Curaçao		364	Mt. Christoffel	372	Caribbean Sea	0	
+CY	Cyprus		648	Mount Olympus	1951	Mediterranean Sea	0	91
+CZ	Czechia	DE704 PL699 AT402 SK241	0	Snezka	1602	Labe River	115	433
+DE	Germany	AT801 CZ704 NL575 PL447 FR418 CH348 DK140 BE133 LU128	2389	Zugspitze	2963	Neuendorf bei Wilster	-3.5	263
+DJ	Djibouti	ET342 ER125 SO61	314	Moussa Ali	2021	Lac Assal	-155	430
+DK	Denmark	DE140 CA1.3	7314	Store Mollehoj	171	Lammefjord	-7	34
+DM	Dominica		148	Morne Diablotins	1447	Caribbean Sea	0	
+DO	Dominican Republic	HT376	1288	Pico Duarte	3098	Lago Enriquillo	-46	424
+DZ	Algeria	MA1941 ML1359 TN1034 LY989 NE951 MR460	998	Tahat	2908	Chott Melrhir	-40	800
+EC	Ecuador	PE1529 CO708	2237	Chimborazo	6267	Pacific Ocean	0	1117
+EE	Estonia	LV333 RU324	3794	Suur Munamagi	318	Baltic Sea	0	61
+EG	Egypt	SD1276 LY1115 IL208 PS13	2450	Mount Catherine	2629	Qattara Depression	-133	321
+EH	Western Sahara	DZ41	1110	an unnamed elevation	805	Sebjet Tah	-55	256
+ER	Eritrea	ET1033 SD682 DJ125	2234	Soira	3018	near Kulul within the Danakil Depression	-75	853
+ES	Spain	PT1224 FR646 AD63 MA8 GI1.2	4964	Pico de Teide on Canary Islands	3718	Atlantic Ocean	0	660
+ET	Ethiopia	SO1640 SS1299 ER1033 KE867 SD744 DJ342	0	Ras Dejen	4550	Danakil Depression	-125	1330
+FI	Finland	RU1309 NO709 SE545	1250	Halti	1328	Baltic Sea	0	164
+FJ	Fiji		1129	Tomanivi	1324	Pacific Ocean	0	
+FK	Falkland Islands		1288	Mount Usborne	705	Atlantic Ocean	0	
+FM	Micronesia		6112	Nanlaud on Pohnpei	782	Pacific Ocean	0	
+FO	Faroe Islands		1117	Slaettaratindur	882	Atlantic Ocean	0	
+FR	France	ES646 BE556 CH525 IT476 DE418 LU69 AD55 MC6	4853	Mont Blanc	4810	Rhone River delta	-2	375
+GA	Gabon	CG2567 CM349 GQ345	885	Mont Bengoue	1050	Atlantic Ocean	0	377
+GB	United Kingdom	IE499	12429	Ben Nevis	1345	The Fens	-4	162
+GD	Grenada		121	Mount Saint Catherine	840	Caribbean Sea	0	
+GE	Georgia	RU894 AZ428 TR273 AM219	310	Mt'a Shkhara	5193	Black Sea	0	1432
+GG	Guernsey		50	Le Moulin on Sark	114	English Channel	0	
+GH	Ghana	TG1098 CI720 BF602	539	Mount Afadjato	885	Atlantic Ocean	0	190
+GI	Gibraltar	ES1.2	12	Rock of Gibraltar	426	Mediterranean Sea	0	
+GL	Greenland		44087	Gunnbjorn Fjeld	3694	Atlantic Ocean	0	1792
+GM	Gambia	SN749	80	an unnamed elevation	63	Atlantic Ocean	0	34
+GN	Guinea	ML1062 CI816 SL794 LR590 GW421 SN363	320	Mont Nimba	1752	Atlantic Ocean	0	472
+GQ	Equatorial Guinea	GA345 CM183	296	Pico Basile	3008	Atlantic Ocean	0	577
+GR	Greece	BG472 MK234 AL212 TR192	13676	Mount Olympus	2917	Mediterranean Sea	0	498
+GS	South Georgia and the South Sandwich Islands			Mount Paget	2934	Atlantic Ocean	0	
+GT	Guatemala	MX958 BZ266 HN244 SV199	400	Volcan Tajumulco	4220	Pacific Ocean	0	759
+GU	Guam		125.5	Mount Lamlam	406	Pacific Ocean	0	
+GW	Guinea-Bissau	GN421 SN341	350	Dongol Ronde	277	Atlantic Ocean	0	70
+GY	Guyana	BR1308 SR836 VE789	459	Laberintos del Norte on Mount Roraima	2775	Atlantic Ocean	0	207
+HK	Hong Kong		733	Tai Mo Shan	958	South China Sea	0	
+HM	Heard Island and McDonald Islands		101.9	Mawson Peak on Big Ben volcano	2745	Indian Ocean	0	
+HN	Honduras	NI940 SV391 GT244	823	Cerro Las Minas	2870	Caribbean Sea	0	684
+HR	Croatia	BA956 SI600 HU348 RS314 ME19	5835	Dinara	1831	Adriatic Sea	0	331
+HT	Haiti	DO376	1771	Pic la Selle	2674	Caribbean Sea	0	470
+HU	Hungary	SK627 RO424 HR348 AT321 RS164 UA128 SI94	0	Kekes	1014	Tisza River	78	143
+ID	Indonesia	MY1881 PG824 TL253	54716	Puncak Jaya	4884	Indian/Pacific Oceans	0	367
+IE	Ireland	GB499	1448	Carrauntoohil	1041	Atlantic Ocean	0	118
+IL	Israel	PS389 JO327 EG208 SY83 LB81	273	Mitspe Shlagim	2224	Dead Sea	-431	508
+IM	Isle of Man		160	Snaefell	621	Irish Sea	0	
+IN	India	BD4142 PK3190 CN2659 NP1770 MM1468 BT659	7000	Kanchenjunga	8586	Indian Ocean	0	160
+IO	British Indian Ocean Territory		698	ocean-side dunes on Diego Garcia	9	Indian Ocean	0	
+IQ	Iraq	IR1599 SA811 SY599 TR367 KW254 JO179	58	Cheekha Dar	3611	Persian Gulf	0	312
+IR	Iran	IQ1599 TM1148 PK959 AF921 AZ689 TR534 AM44	2440	Kuh-e Damavand	5625	Caspian Sea	-28	1305
+IS	Iceland		4970	Hvannadalshnukur	2110	Atlantic Ocean	0	557
+IT	Italy	CH698 FR476 AT404 SI218 SM37 VA3.4	7600	Mont Blanc de Courmayeur	4748	Mediterranean Sea	0	538
+JE	Jersey		70	Les Platons	136	English Channel	0	
+JM	Jamaica		1022	Blue Mountain Peak	2256	Caribbean Sea	0	18
+JO	Jordan	SA731 SY379 IL307 IQ179 PS148	26	Jabal Umm ad Dami	1854	Dead Sea	-431	812
+JP	Japan		29751	Mount Fuji	3776	Hachiro-gata	-4	438
+KE	Kenya	ET867 UG814 TZ775 SO684 SS317	536	Mount Kenya	5199	Indian Ocean	0	762
+KG	Kyrgyzstan	UZ1314 KZ1212 CN1063 TJ984	0	Jengish Chokusu	7439	Kara-Daryya	132	2988
+KH	Cambodia	VN1158 TH817 LA555	443	Phnum Aoral	1810	Gulf of Thailand	0	126
+KI	Kiribati		1143	an unnamed elevation on Banaba	81	Pacific Ocean	0	2
+KM	Comoros		340	Karthala	2360	Indian Ocean	0	
+KN	Saint Kitts and Nevis		135	Mount Liamuiga	1156	Caribbean Sea	0	
+KP	North Korea	CN1352 KR237 RU18	2495	Paektu-san	2744	Sea of Japan	0	600
+KR	South Korea	KP237	2413	Halla-san	1950	Sea of Japan	0	282
+KW	Kuwait	IQ254 SA221	499	3.6 km W. of Al-Salmi Border Post	300	Persian Gulf	0	108
+KY	Cayman Islands		160	1 km SW of The Bluff on Cayman Brac	50	Caribbean Sea	0	
+KZ	Kazakhstan	RU7644 UZ2330 CN1765 KG1212 TM413	0	Pik Khan-Tengri	7010	Qauyndy Oyysy	-132	387
+LA	Laos	VN2161 TH1845 KH555 CN475 MM238	0	Phu Bia	2817	Mekong River	70	710
+LB	Lebanon	SY403 IL81	225	Qornet es Saouda	3088	Mediterranean Sea	0	1250
+LC	Saint Lucia		158	Mount Gimie	948	Caribbean Sea	0	
+LI	Liechtenstein	CH41 AT34	0	Vorder-Grauspitz	2599	Ruggeller Riet	430	
+LK	Sri Lanka		1340	Pidurutalagala	2524	Indian Ocean	0	228
+LR	Liberia	CI778 GN590 SL299	579	Mount Wuteve	1447	Atlantic Ocean	0	243
+LS	Lesotho	ZA1106	0	Thabana Ntlenyana	3482	junction of the Orange and Makhaleng Rivers	1400	2161
+LT	Lithuania	BY640 LV544 RU261 PL100	90	Aukstojas	294	Baltic Sea	0	110
+LU	Luxembourg	BE130 DE128 FR69	0	Buurgplaatz	559	Moselle River	133	325
+LV	Latvia	LT544 EE333 RU332 BY161	498	Gaizina Kalns	312	Baltic Sea	0	87
+LY	Libya	EG1115 TD1050 DZ989 TN461 SD382 NE342	1770	Bikku Bitti	2267	Sabkhat Ghuzayyil	-47	423
+MA	Morocco	DZ1941 MR1564 ES8	2945	Jebel Toubkal	4165	Sebkha Tah	-59	909
+MC	Monaco	FR6	4.1	Chemin des Revoires on Mont Agel	162	Mediterranean Sea	0	
+MD	Moldova	UA1202 RO683	0	Dealul Balanesti	430	Dniester	2	139
+ME	Montenegro	BA242 AL186 RS157 XK76 HR19	293.5	Zia Kolata	2534	Adriatic Sea	0	1086
+MF	Saint Martin	SX16	58.9	Pic du Paradis	424	Caribbean Sea	0	
+MG	Madagascar		4828	Maromokotro	2876	Indian Ocean	0	615
+MH	Marshall Islands		370.4	East-central Airik Island, Maloelap Atoll	14	Pacific Ocean	0	2
+MK	North Macedonia	GR234 AL181 BG162 XK160 RS101	0	Golem Korab	2764	Vardar River	50	741
+ML	Mali	MR2236 DZ1359 BF1325 GN1062 NE838 CI599	0	Hombori Tondo	1155	Senegal River	23	343
+MM	Myanmar	TH2416 CN2129 IN1468 BD271 LA238	1930	Gamlang Razi	5870	Andaman Sea/Bay of Bengal	0	702
+MN	Mongolia	CN4630 RU3452	0	Nayramadlin Orgil	4374	Hoh Nuur	560	1528
+MO	Macao		41	Alto Coloane	172	South China Sea	0	
+MP	Northern Mariana Islands		1482	Agrihan Volcano	965	Pacific Ocean	0	
+MR	Mauritania	ML2236 MA1564 SN742 DZ460	754	Kediet Ijill	915	Sebkhet Te-n-Dghamcha	-5	276
+MS	Montserrat		40	Soufriere Hills volcano	915	Caribbean Sea	0	
+MT	Malta		196.8	Ta'Dmejrek on Dingli Cliffs	253	Mediterranean Sea	0	
+MU	Mauritius		177	Mont Piton	828	Indian Ocean	0	
+MV	Maldives		644	8th tee, golf course, Villingi Island	5	Indian Ocean	0	2
+MW	Malawi	MZ1498 ZM847 TZ512	0	Sapitwa	3002	junction of the Shire River and international boundary with Mozambique	37	779
+MX	Mexico	US3155 GT958 BZ276	9330	Volcan Pico de Orizaba	5636	Laguna Salada	-10	1111
+MY	Malaysia	ID1881 TH595 BN266	4675	Gunung Kinabalu	4095	Indian Ocean	0	419
+MZ	Mozambique	MW1498 ZW1402 TZ840 ZA496 ZM439 SZ108	2470	Monte Binga	2436	Indian Ocean	0	345
+NA	Namibia	BW1544 AO1427 ZA1005 ZM244	1572	Konigstein on Brandberg	2573	Atlantic Ocean	0	1141
+NC	New Caledonia		2254	Mont Panie	1628	Pacific Ocean	0	
+NE	Niger	NG1608 TD1196 DZ951 ML838 BF622 LY342 BJ277	0	Idoukal-n-Taghes	2022	Niger River	200	474
+NF	Norfolk Island		32	Mount Bates	319	Pacific Ocean	0	
+NG	Nigeria	CM1975 NE1608 BJ809 TD85	853	Chappal Waddi	2419	Atlantic Ocean	0	380
+NI	Nicaragua	HN940 CR313	910	Mogoton	2085	Pacific Ocean	0	298
+NL	Netherlands	DE575 BE478	451	Mount Scenery	862	Zuidplaspolder	-7	30
+NO	Norway	SE1666 FI709 RU191	25148	Galdhopiggen	2469	Norwegian Sea	0	460
+NP	Nepal	IN1770 CN1389	0	Mount Everest	8849	Kanchan Kalan	70	2565
+NR	Nauru		30	Command Ridge	70	Pacific Ocean	0	
+NU	Niue		64	an unnamed elevation 1.4 km east of Hikutavake	80	Pacific Ocean	0	
+NZ	New Zealand		15134	Aoraki/Mount Cook	3724	Pacific Ocean	0	388
+OM	Oman	SA658 AE609 YE294	2092	Jabal Shams	3004	Arabian Sea	0	310
+PA	Panama	CR348 CO339	2490	Volcan Baru	3475	Pacific Ocean	0	360
+PE	Peru	BR2659 EC1529 CO1494 BO1212 CL168	2414	Nevado Huascaran	6746	Pacific Ocean	0	1555
+PF	French Polynesia		2525	Mont Orohena	2241	Pacific Ocean	0	
+PG	Papua New Guinea	ID824	5152	Mount Wilhelm	4509	Pacific Ocean	0	667
+PH	Philippines		36289	Mount Apo	2954	Philippine Sea	0	442
+PK	Pakistan	IN3190 AF2670 IR959 CN438	1046	K2	8611	Arabian Sea	0	900
+PL	Poland	CZ699 SK517 UA498 DE467 BY375 LT100	440	Rysy	2499	near Raczki Elblaskie	-2	173
+PM	Saint Pierre and Miquelon		120	Morne de la Grande Montagne	240	Atlantic Ocean	0	
+PN	Pitcairn		51	Palwala Valley Point on Big Ridge	347	Pacific Ocean	0	
+PR	Puerto Rico		501	Cerro de Punta	1338	Caribbean Sea	0	261
+PS	Palestine	IL389 EG13 JO148	40	Khallat al Batrakh	1020	Dead Sea	-431	
+PT	Portugal	ES1224	1793	Ponta do Pico on Ilha do Pico in the Azores	2351	Atlantic Ocean	0	372
+PW	Palau		1519	Mount Ngerchelchuus	242	Pacific Ocean	0	
+PY	Paraguay	AR2531 BR1371 BO753	0	Cerro Pero	842	junction of Río Paraguay and Río Paraná	46	178
+QA	Qatar	SA87	563	Tuwayyir al Hamir	103	Persian Gulf	0	28
+RO	Romania	MD683 BG605 UA601 RS531 HU424	225	Moldoveanu	2544	Black Sea	0	414
+RS	Serbia	RO531 XK366 BA345 BG344 HR314 HU164 ME157 MK101	0	Midzor	2169	Danube and Timok Rivers	35	442
+RU	Russia	KZ7644 CN4133 MN3452 UA1944 BY1312 FI1309 GE894 AZ338 LV332 EE324 LT261 PL209 NO191 KP18	37653	Gora El'brus	5642	Caspian Sea	-28	600
+RW	Rwanda	BI315 TZ222 CD221 UG172	0	Volcan Karisimbi	4519	Rusizi River	950	1598
+SA	Saudi Arabia	YE1307 IQ811 JO731 OM658 AE457 KW221 QA87	2640	As Sarawat range	3000	Persian Gulf	0	665
+SB	Solomon Islands		5313	Mount Popomanaseu	2335	Pacific Ocean	0	
+SC	Seychelles		491	Morne Seychellois	905	Indian Ocean	0	
+SD	Sudan	SS2158 TD1403 EG1276 ET744 ER682 LY382 CF174	853	Jabal Marrah	3042	Red Sea	0	568
+SE	Sweden	NO1666 FI545	3218	Kebnekaise South	2100	reclaimed bay of Lake Hammarsjon, near Kristianstad	-2.4	320
+SG	Singapore		193	Bukit Timah	166	Singapore Strait	0	
+SH	Saint Helena		60	Queen Mary's Peak on Tristan da Cunha	2060	Atlantic Ocean	0	
+SI	Slovenia	HR600 AT299 IT218 HU94	46.6	Triglav	2864	Adriatic Sea	0	492
+SK	Slovakia	HU627 PL517 CZ241 AT105 UA97	0	Gerlachovsky Stit	2655	Bodrok River	94	458
+SL	Sierra Leone	GN794 LR299	402	Loma Mansa	1948	Atlantic Ocean	0	279
+SM	San Marino	IT37	0	Monte Titano	739	Torrente Ausa	55	
+SN	Senegal	GM749 MR742 ML489 GN363 GW341	531	an unnamed elevation 2.8 km southeast of Nepen Diaka	648	Atlantic Ocean	0	69
+SO	Somalia	ET1640 KE684 DJ61	3025	Mount Shimbiris	2460	Indian Ocean	0	410
+SR	Suriname	GY836 GF556 BR515	386	Juliana Top	1230	an unnamed location in the coastal plain	-2	246
+SS	South Sudan	SD2158 ET1299 CF1055 CD714 UG475 KE317	0	Kinyeti	3187	White Nile	381	
+ST	São Tomé and Príncipe		209	Pico de Sao Tome	2024	Atlantic Ocean	0	
+SV	El Salvador	HN391 GT199	307	Cerro El Pital	2730	Pacific Ocean	0	442
+SX	Sint Maarten	MF16	58.9	250 m SW of Mount Flagstaff summit	383	Caribbean Sea	0	
+SY	Syria	TR899 IQ599 LB403 JO379 IL83	193	Mount Hermon	2814	Yarmuk River	-66	514
+SZ	Eswatini	ZA438 MZ108	0	Emlembe	1862	Great Usutu River	21	305
+TC	Turks and Caicos Islands		389	Blue Hill on Providenciales and Flamingo Hill on East Caicos	48	Atlantic Ocean	0	
+TD	Chad	CF1556 SD1403 NE1196 CM1116 LY1050 NG85	0	Emi Koussi	3445	Djourab	160	543
+TG	Togo	GH1098 BJ651 BF131	56	Mont Agou	986	Atlantic Ocean	0	236
+TH	Thailand	MM2416 LA1845 KH817 MY595	3219	Doi Inthanon	2565	Gulf of Thailand	0	287
+TJ	Tajikistan	AF1357 UZ1312 KG984 CN477	0	Qullai Somoniyon	7495	Syr Darya	300	3186
+TL	Timor-Leste	ID253	706	Foho Tatamailau	2963	Timor Sea, Savu Sea, and Banda Sea	0	
+TM	Turkmenistan	UZ1793 IR1148 AF804 KZ413	0	Gora Ayribaba	3139	Vpadina Akchanaya	-81	230
+TN	Tunisia	DZ1034 LY461	1148	Jebel ech Chambi	1544	Shatt al Gharsah	-17	246
+TO	Tonga		419	Kao Volcano on Kao Island	1046	Pacific Ocean	0	
+TR	Turkey	SY899 IR534 IQ367 AM311 GE273 BG223 GR192 AZ17	7200	Mount Ararat	5137	Mediterranean Sea	0	1132
+TT	Trinidad and Tobago		362	El Cerro del Aripo	940	Caribbean Sea	0	83
+TV	Tuvalu		24	an unnamed location	5	Pacific Ocean	0	2
+TW	Taiwan		1566.3	Yu Shan	3952	South China Sea	0	1150
+TZ	Tanzania	MZ840 KE775 BI589 MW512 CD479 UG391 ZM353 RW222	1424	Kilimanjaro	5895	Indian Ocean	0	1018
+UA	Ukraine	RU1944 MD1202 BY1111 RO601 PL498 HU128	2782	Hora Hoverla	2061	Black Sea	0	175
+UG	Uganda	CD877 KE814 SS475 TZ391 RW172	0	Margherita Peak on Mount Stanley	5110	Albert Nile	614	
+US	United States	CA8891 MX3111	19924	Mount McKinley	6190	Death Valley	-86	760
+UY	Uruguay	BR1050 AR541	660	Cerro Catedral	514	Atlantic Ocean	0	109
+UZ	Uzbekistan	KZ2330 TM1793 KG1314 TJ1312 AF144	0	Xazrat Sulton Tog'	4643	Sariqamish Kuli	-12	
+VA	Vatican City	IT3.4	0	Vatican Gardens	78	Saint Peter's Square	19	
+VC	Saint Vincent and the Grenadines		84	La Soufriere	1234	Caribbean Sea	0	
+VE	Venezuela	CO2341 BR2137 GY789	2800	Pico Bolivar	4978	Caribbean Sea	0	450
+VG	British Virgin Islands		80	Mount Sage	521	Caribbean Sea	0	
+VI	U.S. Virgin Islands		188	Crown Mountain	474	Caribbean Sea	0	
+VN	Vietnam	LA2161 CN1297 KH1158	3444	Fan Si Pan	3144	South China Sea	0	398
+VU	Vanuatu		2528	Tabwemasana	1877	Pacific Ocean	0	
+WF	Wallis and Futuna		129	Mont Singavi	522	Pacific Ocean	0	
+WS	Samoa		403	Mount Silisili	1857	Pacific Ocean	0	
+XK	Kosovo	RS366 MK160 AL112 ME76	0	Gjeravica/Deravica	2656	Drini i Bardhe/Beli Drim	297	450
+YE	Yemen	SA1307 OM294	1906	Jabal an Nabi Shu'ayb	3666	Arabian Sea	0	999
+ZA	South Africa	BW1969 LS1106 NA1005 MZ496 SZ438 ZW230	2798	Ntheledi	3450	Atlantic/Indian Oceans	0	1034
+ZM	Zambia	CD2332 AO1065 MW847 ZW763 MZ439 TZ353 NA244 BW0.15	0	Mafinga Central	2330	Zambezi river	329	1138
+ZW	Zimbabwe	MZ1402 BW834 ZM763 ZA230	0	Inyangani	2592	junction of the Runde and Save Rivers	162	961

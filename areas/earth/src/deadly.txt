@@ -1,0 +1,143 @@
+#NOAA NCEI/WDS Global Significant Earthquake Database, 10,000 deaths and more, doi 10.7289/V5TD9V7K, public domain, taken 2026-12-25
+#date, magnitude if known, deaths with those of the tsunami and fires, nearest country, place, position
+1556-01-23	8	830000	CN	China: Shaanxi Province	34.5 109.7
+2010-01-12	7	316000	HT	Haiti: Port-Au-Prince	18.457 -72.533
+115-12-13	7.5	260000	TR	Turkey: Antakya (Antioch)	36.1 36.1
+525-05-29	7	250000	TR	Turkey: Antakya (Antioch), Samandag	36.25 36.1
+1976-07-27	7.5	242769	CN	China: Ne: Tangshan	39.57 117.98
+1920-12-16	8.3	235502	CN	China: Gansu Province, Shanxi Province	36.601 105.317
+1139		230000	AZ	Azerbaijan: Gyzndzha	40.3 46.3
+2004-12-26	9.1	227899	ID	Indonesia: Sumatra: Aceh: Off West Coast	3.295 95.982
+856-12-22	7.9	200000	IR	Iran: Damghan, Qumis	36.2 54.3
+893-12-28		150000	AM	Armenia: Dvin	40 44.6
+1948-10-05	7.2	110000	TM	Turkmenistan: Ashkhabad	38.084 58.364
+1923-09-01	7.9	105385	JP	Japan: Tokyo, Yokohama	35.1 139.5
+1290-09-27	6.8	100000	CN	China: Nei Mongol: Ningcheng	41.5 119.3
+2008-05-12	7.9	87652	CN	China: Sichuan Province	30.98 103.396
+458-09		80000	TR	Turkey: Antakya (Antioch)	36.2 36.1
+1169		80000	SY	Syria: Halab (Aleppo),Dimashq (Damascus)	36.2 37.2
+1667-11	6.9	80000	AZ	Azerbaijan: Shemakha (Samaxi)	40.6 48.6
+1908-12-28	7	80000	IT	Italy: Messina, Sicily, Calabria	38.17 15.58
+1727-11-18		77000	IR	Iran: Tabriz	38 46.3
+2005-10-08	7.6	76213	PK	Pakistan: Muzaffarabad, Uri, Anantnag, Baramula	34.451 73.649
+1718-06-19	7.5	73000	CN	China: Gansu Province	35 105.2
+847		70000	IQ	Iraq: Al-Mawsil	36.21 42.08
+1868-08-16	7.7	70000	EC	Ecuador: Guayaquil,Ibarra	0.31 -78.18
+1033-12-05		70000	IL	Israel: Ramala, Gaza, Nablus	33 35
+1970-05-31	7.9	66794	PE	Peru: Northern, Pisco, Chiclayo	-9.2 -78.8
+587-09-30		60000	TR	Turkey: Antakya (Antioch)	36.25 36.1
+1101	6.5	60000	IR	Iran: Khorasan	36 59
+1693-01-09	6	60000	IT	Italy: Sicily, Calabria, Catania	37.333 15.167
+1935-05-30	7.5	60000	PK	Pakistan: Quetta	29.5 66.8
+1598-05		60000	TR	Turkey: Amasya, Corum	40.4 35.4
+2023-02-06	7.8	56697	TR	Turkey: Kahramanmaras	37.166 37.042
+844-09-18		50000	SY	Syria: Dimashq (Damascus)	33.5 36.3
+845-09-06		50000	IQ	Iraq: Al-Mawsil	36.2 43.1
+1042-11-04	7.6	50000	IR	Iran: Tabriz	38.1 46.3
+1739-01-03	8	50000	CN	China: Ningxia	38.9 106.5
+1755-11-01	8.5	50000	PT	Portugal: Lisbon	37 -10
+1780-01-08	7.7	50000	IR	Iran: Tabriz	38 46.2
+850-07-15		45000	IR	Iran: Rey (Ray)	35.3 51.2
+856-12		45000	GR	Greece: Korinthos,Patrai (Patras)	37.9 22.9
+856-12-03		45000	TN	Tunisia: Tunis	36.8 10.2
+1668-07-25	8.5	42578	CN	China: Shandong Province	35.3 118.6
+1927-05-22	7.7	40912	CN	China: Gansu Province	37.666 102.493
+341		40000	TR	Turkey: Antakya (Antioch)	36.2 36.1
+662-04-26		40000	IR	Iran: Qumis: Semnan,Damghan	35.3 54
+1703-01-14		40000	IT	Italy: Central Apennino, Norcia, L'aquila, Perugia	42.78 13.1
+1721-04-26	7.7	40000	IR	Iran: Tabriz	37.9 46.7
+1754-10		40000	EG	Egypt: Al-Qahirah (Cairo)	30.8 31
+1755-06-07		40000	IR	Iran: N: Tabriz,Kashan	34 51.5
+1797-02-04	8.3	40000	EC	Ecuador: Riobamba, Quito, Cuzco	-1.64 -78.67
+1990-06-20	7.3	40000	IR	Iran: Rasht, Qazvin, Zanjan,  Rudbar, Manjil	36.957 49.409
+1782-05-22		40000	TW	Taiwan: Tainan	24.5 120.5
+1939-12-26	7.8	32700	TR	Turkey: Erzincan	39.907 39.586
+1038-01-09	7.3	32300	CN	China: Shaanxi Province: Dingxiang, Xinxian	38.4 112.9
+1457		32000	EG	Israel: Palestine	31.2 34.2
+1458		32000	TR	Turkey: Erzincan,Erzurum	39.9 40.4
+2003-12-26	6.6	31000	IR	Iran: Southeastern: Bam, Baravat	28.995 58.311
+-33		30000	EG	Israel: Palestine	31.2 34.2
+565		30000	TR	Turkey: Antakya (Antioch)	36.2 36.1
+1202-05-20	7.6	30000	SY	Syria: Southwestern	33.5 36
+1444		30000	TR	Turkey: Nemrut Mtns	38.7 42.2
+1456-12-05		30000	IT	Italy: Avellino,Napoli,Abruzzi, Brindisi,Benevento	40.4 14.5
+1482	7.5	30000	TR	Turkey: Erzincan,Erzurum	39.9 40.4
+1531-01-26	7.7	30000	PT	Portugal: Lisbon	38.7 -9.1
+1641-02-05		30000	IR	Iran: Tabriz, Kurdistan	38 46.1
+1759-11-25	7.4	30000	IL	Lebanon-Syria: Baalbec	33.3 35.7
+1778-01-30		30000	IR	Iran: Kashan	33.6 51.3
+1783-02-05	6.9	30000	IT	Italy: Tyrrhenian Calabria	38.3 15.967
+1939-01-25	8.3	30000	CL	Chile: Chillan	-36.25 -72.25
+1915-01-13	7.5	29978	IT	Italy: Marsica, Avezzano, Abruzzi	42 13.5
+1896-06-15	8.3	27122	JP	Japan: Sanriku	39.5 144
+1812-03-26	7.7	26000	VE	Venezuela: La Guaira	10.6 -66.9
+1057	6.8	25000	CN	China: Beijing	39.7 116.3
+1868-08-13	8.5	25000	PE	Chile: Arica	-18.6 -71
+1988-12-07	6.8	25000	AM	Armenia: Leninakan, Spitak, Kirovakan	40.987 44.185
+1293-05-27	7.1	23024	JP	Japan: Kamakura	35.2 139.4
+1976-02-04	7.5	23000	GT	Guatemala: Chimaltenango, Guatemala City	15.324 -89.101
+1037-12		22391	CN	China: Jiangsu Province: Taichou	32 119
+1879-07-01	8	22000	CN	China: Gansu Province	33.2 104.7
+1850-09-12	7.5	20650	CN	China: Sichuan: Xichang	27.8 102.3
+2001-01-26	7.6	20005	IN	India: Gujarat: Bhuj, Ahmadabad, Rajokot	23.388 70.326
+871-11-18	6.8	20000	IR	Iran: Saimareh	33.2 47.2
+1158		20000	TR	Syria: Malatya,Dimashq	38.4 38.35
+1183		20000	SY	Syria: Dimashq	34.5 36.5
+1336-10-21	7.6	20000	IR	Iran: Khaf	34.7 59.7
+1695-05-18	8	20000	CN	China: Shanxi Province: Linfen	36 111.5
+1716-05		20000	DZ	Algeria: Algiers	36.8 3
+1752-07-21		20000		Israel: Palestine
+1822-08-13		20000	TR	Turkey: Antakya	36 36
+1974-05-10	7.1	20000	CN	China: Yunnan and Sichuan Provinces, Chao-T'ung	28.24 104.01
+1978-09-16	7.4	20000	IR	Iran: Tabas	33.205 57.478
+1905-04-04	7.9	19000	IN	India: Kangra	32.597 76.916
+2011-03-11	9.1	18423	JP	Japan: Honshu	38.297 142.373
+1893-11-17	6.6	18000	IR	Iran: Quchan, Mashhad, Bojnurd	37.2 58.4
+1668-07-10	6.6	17500	TR	Turkey	38.4 27.1
+1999-08-17	7.6	17118	TR	Turkey: Istanbul, Kocaeli, Sakarya	40.76 29.97
+1007-09-17		16000	IQ	Iran-Iraq: Dinavar,Baghdad, Tigris-Ktesiphon	33.2 44.2
+1008-04-11	6.5	16000	IR	Iran-Iraq: Dainawar	27.665 52.348
+1169-02-04		16000	IT	Italy: Sicily: Siracusa (Syracuse)	37.3 15.03
+1688-07-10	7	16000	TR	Turkey: Izmir	38.4 26.9
+1797-12-14		16000	VE	Venezuela: Cumana, Cariaco	10.6 -64.1
+1970-01-04	7.1	15621	CN	China: Yunnan Province	24.157 102.474
+838-11-23		15000	UZ	Uzbekistan: Fergana	40.4 71.3
+1137		15000	IT	Italy: Sicily: Catania	37.3 15.1
+1268		15000	TR	Turkey: Erzincan	39.75 39.5
+1859-06-02	6.1	15000	TR	Turkey: Erzurum	39.9 41.3
+1883-10-15	7.3	15000	GR	Turkey: Ayvalik, Izmir, Cesme	38.3 26.2
+1861-03-20		14000	AR	Argentina: Mendoza, San Luiz	-32.8 -68.8
+1679-09-02	8	13162	CN	China: Hebei Province	40 117
+1960-02-29	5.9	13100	MA	Morocco: Agadir	30.45 -9.62
+1815-10-23	6.8	13000	CN	China: Shanxi Province	34.8 111.2
+1853-04-22		13000	IR	Iran: Shiraz	29.6 52.5
+1962-09-01	7.2	12225	IR	Iran:  Buyin-Zara	35.63 49.87
+858-01	5.2	12000	AM	Turkey	40 44.6
+1222-12-25		12000	IT	Italy: Brescia	45.55 10.22
+1622-10-25	7	12000	CN	China: Ningxia: Pingliang, Longde	36.5 106.3
+1639-05-04		12000	IR	Iran: Qazvin	36.2 50
+1667-11-18		12000	IR	Iran: Shirvan, Shamkha	37.2 57.5
+1847-05-08	7.4	12000	JP	Japan: Zenkoji, Nagano	37 138
+1907-10-21	7.4	12000	UZ	Tajikistan:  Karatag	38.5 67.9
+1815-11-22	7.3	11453	ID	Indonesia: Bali	-8.1 114.9
+1654		11000	PE	Peru: Lima	-12.1 -76.6
+1657		11000	PE	Peru: Lima,Callao	-12.4 -76.8
+1993-09-29	6.2	11000	IN	India: Latur-Osmanabad, Killari	18.066 76.451
+1934-01-15	8	10600	NP	Nepal	26.773 86.762
+1968-08-31	7.1	10488	IR	Iran: Dasht-E-Bayaz	34.158 59.083
+1654-07-21	8	10400	CN	China: Gansu Province: Tianshui	34.3 105.5
+1143-04	6	10000	CN	China: Ningxia	38.5 106.3
+1219-06-02	6.5	10000	CN	China: Ningxia	36 106.2
+1289-08		10000	CN	China: Beijing	40 116.5
+1499		10000	CN	China: Yunnan Province: Yi Liang	25 103
+1500-01-04		10000	CN	China: Yunnan Province: Yiliang	24.9 103.1
+1703-02-02	6.7	10000	IT	Italy: L'aquila (Aquila)	42.467 13.2
+1757-08-06		10000	IT	Italy: Siracusa (Syracuse)	37 15
+1779-12-27	6.5	10000	IR	Iran: Tabriz	38 46.7
+1857-09-16		10000	IT	Italy: Calabria,Montemurro	39.4 16.4
+1857-12-16	6.5	10000	IT	Italy: Campania, Potenza	40.3 16
+1931-08-10	8	10000	CN	China: Xinjiang Weiwuer Zizhiqu Province: N	47.1 89.8
+1944-01-15	6.9	10000	AR	Argentina: San Juan Province	-31.496 -68.491
+1972-12-23	6.2	10000	NI	Nicaragua: Managua	12.4 -86.1
+1921-04-12	6.2	10000	CN	China: Ningxia	36.826 100.953
+1952-11-04	9	10000	RU	Russia: Kamchatka Peninsula	52.755 160.057

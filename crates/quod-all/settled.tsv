@@ -28,6 +28,7 @@ aquarium	home	figures	an aquarium with a floor and a depth has that much water; 
 pythagoras	school	figures	two numbers do not say which sides they are; school shows both cases
 mean	numerals	words	letters that are a Roman numeral stand for a number
 exist	files	words	a name with a dot is a file
+length	maps	strings	the length of a thing is a measure; a text stands in quotes
 ethanol	molecules	solutions	its formula is counted from the structure there; everything else about it has one reading
 acetic	molecules	solutions	its formula is counted from the structure there; everything else about it has one reading
 hex	computing	strings	six signs in base 16 and the name of a colour mean the colour

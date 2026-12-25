@@ -77,7 +77,7 @@ pub fn svg(e: &Expr, width: f64, words: &dyn Fn(&Expr) -> String) -> Option<Stri
     Some(s + "</svg>")
 }
 /// The colours of a file that stands alone, those of the light page, in the order of [`COLOURS`].
-const PAPER: [&str; 14] = ["#191919", "#5f5f5f", "#f4f5f5", "#ffffff", "#006c10", "#b3261e", "#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+const PAPER: [&str; 18] = ["#191919", "#5f5f5f", "#f4f5f5", "#ffffff", "#006c10", "#b3261e", "#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647", "#c8def7", "#bfede4", "#fce9bf", "#fcdccb"];
 /// The picture as an SVG file: with colours of its own instead of those of a page, and without places to drag.
 pub fn file(e: &Expr, words: &dyn Fn(&Expr) -> String) -> Option<String> {
     let [marks, about, _] = e.args_of("Drawing")? else { return None };

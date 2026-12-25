@@ -1,0 +1,1556 @@
+#NOAA NCEI/WDS Global Volcano Locations Database, public domain, taken 2026-12-25
+#name, nearest country, position, height in m, form, last eruption in or after
+Abu	JP	34.483 131.517	641	Shield volcano
+Acamarachi	CL	-23.292 -67.618	6023	Stratovolcano
+Acatenango	GT	14.501 -90.876	3976	Stratovolcano	1964
+Acigol-Nevsehir	TR	38.537 34.621	1683	Maar
+Adams	US	46.206 -121.49	3742	Stratovolcano	1
+Adams Seamount	PN	-25.37 -129.27	-39	Submarine	BC
+Adatarayama	JP	37.647 140.281	1728	Stratovolcano	1964
+Adwa	ET	10.063 40.831	1670	Stratovolcano
+Afdera	ET	13.088 40.853	1250	Stratovolcano
+Agrigan	MP	18.77 145.67	965	Stratovolcano	1900
+Agua	GT	14.465 -90.743	3760	Stratovolcano
+Agua de Pau	PT	37.77 -25.47	947	Stratovolcano	1500
+Aguilera	CL	-50.33 -73.75	2546	Stratovolcano	BC
+Agung	ID	-8.343 115.508	2997	Stratovolcano	1964
+Ahyi	MP	20.42 145.03	-55	Submarine volcano
+Aira	JP	31.577 130.659	1117	Stratovolcano	1964
+Akademia Nauk	RU	53.98 159.45	1180	Stratovolcanoes	1900
+Akagisan	JP	36.56 139.193	1828	Stratovolcano	1
+Akan	JP	43.384 144.013	1499	Caldera	1964
+Akandanayama	JP	36.2 137.573	2109	Stratovolcano
+Akhtang	RU	55.43 158.65	1956	Shield volcano
+Akita-Komagatake	JP	39.761 140.799	1637	Stratovolcano	1964
+Akita-Yakeyama	JP	39.964 140.757	1366	Complex volcano	1964
+Akusekijima	JP	29.465 129.594	555	Stratovolcanoes
+Akutan	US	54.134 -165.986	1303	Stratovolcano	1964
+Alaid	RU	50.861 155.565	2285	Stratovolcano	1964
+Alamagan	MP	17.6 145.83	744	Stratovolcano	1
+Alaska Peninsula Arc at 155.4°W	US	57.87 -155.411	402	Lava dome
+Alayta	ET	12.888 40.573	1496	Shield volcano	1900
+Alcedo	EC	-0.43 -91.12	1130	Shield volcano	1964
+Ale Bagu	ET	13.512 40.631	988	Stratovolcano
+Alid	ER	14.88 39.92	904	Stratovolcano
+Aliso	EC	-0.53 -78	4267	Stratovolcano	BC
+Alligator Lake	CA	60.42 -135.42	2217	Volcanic field
+Almolonga	GT	14.797 -91.519	3173	Stratovolcano	1800
+Alney-Chashakondzha	RU	56.656 159.647	2570	Stratovolcano
+Alngey	RU	57.702 160.418	1822	Stratovolcano
+Altar	EC	-1.67 -78.42	5321	Stratovolcano
+Alu-Dalafilla	ET	13.793 40.553	578	Fissure vent
+Aluto	ET	7.77 38.78	2335	Stratovolcano
+Amak	US	55.418 -163.147	547	Stratovolcano	1700
+Amasing	ID	-0.525 127.496	1006	Stratovolcano
+Ambae	VU	-15.389 167.835	1496	Shield volcano	1964
+Ambalatungan Group	PH	17.32 121.1	2329	Compound volcano
+Ambang	ID	0.75 124.42	1795	Complex volcano	1800
+Ambitle	PG	-4.08 153.65	450	Stratovolcano	BC
+Ambre-Bobaomby	MG	-12.6 49.15	1475	Volcanic field
+Ambrym	VU	-16.25 168.12	1334	Pyroclastic shield	1964
+Amorong	PH	15.828 120.805	376	Unknown
+Amsterdam Island		-37.83 77.52	881	Stratovolcano
+Amukta	US	52.5 -171.252	1066	Stratovolcano	1964
+Anatahan	MP	16.35 145.67	790	Stratovolcano
+Anaun	RU	56.32 158.83	1828	Stratovolcano
+Andahua-Orcopampa	PE	-15.42 -72.33	4713	Lava dome
+Andrus	AQ	-75.8 -132.33	2978	Shield volcano
+Aneityum	VU	-20.2 169.78	852	Stratovolcano
+Aniakchak	US	56.88 -158.17	1341	Caldera	1900
+Ankaizina Field	MG	-14.3 48.67	2878	Cinder cone
+Antillanca Volcanic Complex	CL	-40.783 -72.15	1979	Stratovolcano
+Antipodes Island		-49.683 178.767	402	Pyroclastic cones
+Antisana	EC	-0.481 -78.141	5753	Stratovolcano	1800
+Antofagasta Volcanic Field	AR	-26.12 -67.4	3495	Scoria cones
+Antuco	CL	-37.406 -71.349	2979	Stratovolcano	1800
+Aogashima	JP	32.458 139.759	423	Stratovolcano	1700
+Apagado	CL	-41.88 -72.58	1210	Cinder cone
+Apaneca Range	SV	13.872 -89.742	2028	Stratovolcano
+Apastepeque Field	SV	13.72 -88.77	700	Volcanic field
+Apo	PH	6.989 125.269	2938	Stratovolcano
+Apoyeque	NI	12.242 -86.342	518	Pyroclastic shield	BC
+Aracar	AR	-24.29 -67.783	6095	Stratovolcano
+Aragats	AM	40.53 44.2	4095	Stratovolcano
+Aramuaca, Laguna	SV	13.428 -88.105	181	Maar
+Ararat	TR	39.7 44.3	5165	Stratovolcano
+Arayat	PH	15.2 120.742	1026	Stratovolcano
+Ardoukoba	DJ	11.58 42.47	298	Fissure vent	1964
+Arenal	CR	10.463 -84.703	1670	Stratovolcano	1964
+Arenales	CL	-47.2 -73.483	3437	Stratovolcano	1900
+Arhab, Harra of	YE	15.603 44.098	3100	Volcanic field	1
+Arjuno-Welirang	ID	-7.733 112.575	3343	Stratovolcano	1900
+Arxan-Chaihe	CN	47.45 120.8	1677	Cinder cones
+Asacha	RU	52.355 157.827	1910	Pyroclastic cone
+Asamayama	JP	36.406 138.523	2568	Complex volcano	1964
+Asavyo	ET	13.098 41.599	1338	Shield volcano
+Ascension	SH	-7.95 -14.37	822	Stratovolcano
+Ash Shaam, Harrat	JO	32.333 37.583	1100	Volcanic field
+Ashikule Volcanic Field	CN	35.742 81.646	5090	Pyroclastic cone	1900
+Askja	IS	65.033 -16.783	1080	Stratovolcano	1900
+Asosan	JP	32.885 131.085	1592	Caldera	1964
+Assab Volcanic Field	ER	12.95 42.43	987	Volcanic field
+Asuncion	MP	19.671 145.406	857	Stratovolcano	1900
+Ata	JP	31.22 130.57	924	Caldera	1
+Atacazo	EC	-0.353 -78.617	4463	Stratovolcano	BC
+Atakor Volcanic Field	DZ	23.33 5.83	2918	Scoria cones
+Atitlan	GT	14.583 -91.186	3535	Stratovolcano	1800
+Atka Volcanic Complex	US	52.331 -174.139	1518	Stratovolcano	1964
+Atlin Volcanic Field	CA	59.708 -133.358	1880	Cinder cone	1800
+Atlixcos, Los	MX	19.81 -96.527	775	Shield volcano
+Atuel, Caldera del	AR	-34.592 -69.921	5189	Caldera
+Auckland Volcanic Field	NZ	-36.89 174.81	260	Volcanic field	1
+Augustine	US	59.363 -153.435	1218	Lava dome	1964
+Auquihuato, Cerro	PE	-15.07 -73.18	5001	Stratovolcano
+Avachinsky	RU	53.256 158.836	2717	Stratovolcano	1964
+Awu	ID	3.689 125.447	1318	Stratovolcano	1964
+Axial Seamount		45.95 -130	-1410	Submarine volcano	1964
+Ayelu	ET	10.082 40.702	2145	Stratovolcano
+Azas Plateau	RU	52.433 98.303	2765	Cinder cone
+Azufral	CO	1.08 -77.68	4070	Stratovolcano	BC
+Azufre, Cerro del	CL	-21.787 -68.237	5846	Stratovolcano
+Azul, Cerro	EC	-0.92 -91.408	1640	Shield volcano	1964
+Azul, Cerro	CL	-35.653 -70.761	3788	Stratovolcano	1964
+Azul, Volcan	NI	12.53 -83.87	201	Cinder cone
+Azumayama	JP	37.735 140.244	1949	Stratovolcano	1964
+Babuyan Claro	PH	19.524 121.95	1064	Stratovolcano	1900
+Bachelor	US	43.979 -121.688	2763	Stratovolcano	BC
+Bagana	PG	-6.137 155.196	1855	Lava cone	1964
+Bakening	RU	53.905 158.07	2278	Stratovolcano	1964
+Baker	US	48.777 -121.813	3285	Stratovolcano	1800
+Balatocan	PH	8.8 124.92	2450	Compound volcano
+Balbi	PG	-5.916 155.001	2715	Stratovolcano
+Bald Knoll	US	37.328 -112.408	2135	Cinder cone
+Balhaf-Bir Ali Volcanic Field	YE	14.067 48.3	604	Volcanic field
+Baluan	PG	-2.57 147.28	254	Stratovolcano
+Baluran	ID	-7.85 114.37	1247	Stratovolcano
+Balut	PH	5.398 125.376	840	Stratovolcano
+Bam	PG	-3.613 144.818	685	Stratovolcano	1900
+Bamus	PG	-5.2 151.23	2248	Stratovolcano	1800
+Banahaw	PH	14.07 121.48	2158	Complex volcano
+Banda Api	ID	-4.523 129.881	596	Caldera	1964
+Bandaisan	JP	37.601 140.072	1816	Stratovolcano	1800
+Banua Wuhu	ID	3.138 125.491	-5	Submarine volcano	1900
+Barcena	MX	19.3 -110.82	332	Cinder cone	1900
+Bardarbunga	IS	64.633 -17.516	2000	Stratovolcano	1900
+Barkhatnaya Sopka	RU	52.802 158.24	874	Lava dome	BC
+Barren Island	IN	12.278 93.858	354	Stratovolcano	1964
+Barrier, The	KE	2.32 36.57	1032	Shield volcano	1900
+Baru	PA	8.808 -82.543	3474	Complex volcano	1500
+Barva	CR	10.135 -84.1	2906	Complex volcano	BC
+Bas Dong Nai	VN	10.8 107.2	392	Volcanic field
+Basile, Pico	GQ	3.588 8.762	2999	Shield volcano	1900
+Batur	ID	-8.24 115.378	1711	Caldera	1964
+Bayo Gorbea, Cerro	AR	-25.414 -68.588	5413	Complex volcano
+Bayuda Volcanic Field	SD	18.33 32.75	670	Cinder cone	1
+Bazman	IR	28.07 60	3490	Stratovolcano
+Behm Canal-Rudyerd Bay	US	55.35 -131	500	Cinder cone
+Belenkaya	RU	51.75 157.27	892	Stratovolcano
+Belknap	US	44.285 -121.841	2094	Shield volcano	1
+Bely	RU	57.88 160.53	2080	Shield volcano
+Berlin	AQ	-76.05 -136	3478	Shield volcano
+Beru	ET	8.95 39.75	1100	Volcanic field
+Berutarubesan [Berutarube]	RU	44.462 146.932	1221	Stratovolcano
+Besar	ID	-4.43 103.67	1899	Stratovolcano	1900
+Bezymianny	RU	55.972 160.595	2882	Stratovolcano	1964
+Bibinoi	ID	-0.761 127.725	932	Stratovolcano
+Big Cave	US	40.955 -121.365	1259	Shield volcano
+Bilate River Field	ET	7.07 38.1	1700	Maar
+Biliran	PH	11.523 124.535	1301	Compound volcano	1900
+Billy Mitchell	PG	-6.09 155.225	1544	Pyroclastic shield	1500
+Bir Borhut	YE	15.515 50.935	464	Volcanic field
+Birk, Harrat al	SA	18.37 41.63	587	Volcanic field
+Bishoftu Volcanic Field	ET	8.78 38.98	1850	Fissure vent
+Biu Plateau	NG	10.75 12	0	Volcanic field
+Black Butte Crater Lava Field	US	43.183 -114.352	1478	Cinder cone
+Black Peak	US	56.552 -158.785	1032	Stratovolcano	BC
+Black Rock Desert	US	38.97 -112.5	1800	Volcanic field	1
+Blanca, Laguna	AR	-39.02 -70.37	1700	Volcanic field
+Blancas, Lomas	CL	-36.286 -71.009	2268	Stratovolcano
+Blanco, Cerro	AR	-26.766 -67.746	4670	Caldera
+Bliznets	RU	56.97 159.78	1244	Stratovolcano
+Bliznetsy	RU	57.35 161.37	265	Lava cone	BC
+Blue Lake Crater	US	44.413 -121.769	1136	Maar	BC
+Blup Blup	PG	-3.507 144.605	402	Stratovolcano
+Bobrof	US	51.91 -177.438	738	Stratovolcano
+Bogoslof	US	53.93 -168.03	150	Submarine volcano	1964
+Boisa	PG	-3.994 144.963	240	Stratovolcano
+Bola	PG	-5.141 150.038	1116	Stratovolcano
+Bolshe-Bannaya	RU	52.9 157.78	1200	Lava dome
+Bolshoi Payalpan	RU	55.88 157.78	1906	Shield volcano
+Bolshoi Semiachik	RU	54.32 160.02	1720	Stratovolcano	BC
+Bolshoi-Kekuknaysky	RU	56.483 157.917	1401	Shield volcano
+Bombalai	MY	4.4 117.88	531	Pyroclastic cone
+Boomerang Seamount		-37.722 77.822	-650	Submarine volcano	1900
+Bora Ale	ET	13.725 40.6	668	Stratovolcano
+Bora-Bericcio	ET	8.221 39.05	2267	Pumice cone
+Bora-Bericha-Tullu Moye	ET	8.211 39.081	2345	Pumice cone	1900
+Borawli	ET	13.304 40.987	784	Stratovolcano
+Borawli Complex	ET	11.63 41.45	875	Lava dome
+Boset	ET	8.558 39.475	2447	Stratovolcano
+Bouvet		-54.408 3.351	741	Shield volcano	BC
+Brava	CV	14.851 -24.704	956	Stratovolcano
+Bravo, Cerro	CO	5.091 -75.293	3985	Stratovolcano	1700
+Brennisteinsfjoll	IS	63.933 -21.783	610	Crater rows	1
+Bridge River Cones	CA	50.8 -123.4	2500	Volcanic field
+Bridgeman Island	AQ	-62.063 -56.713	240	Stratovolcano
+Brimstone Island		-30.23 -178.92	-2000	Submarine volcano
+Bristol Island	GS	-59.017 -26.533	1100	Stratovolcano	1900
+Brothers	NZ	-34.875 179.075	-1350	Submarine volcano
+Brushy Butte	US	41.178 -121.443	1174	Shield volcano
+Buckle Island	AQ	-66.78 163.25	1239	Stratovolcano	1800
+Bud Dajo	PH	5.95 121.07	440	Pyroclastic cone	1800
+Bufumbira	UG	-1.304 29.683	2100	Cinder cone
+Buldir	US	52.35 175.911	656	Stratovolcano
+Bulusan	PH	12.769 124.056	1535	Stratovolcano	1964
+Bunyaruguru	UG	-0.2 30.08	1554	Explosion crater
+Burney, Monte	CL	-52.33 -73.4	1758	Stratovolcano	1900
+Bus-Obo	MN	47.12 109.08	1162	Cinder cone
+Butajiri-Silti Field	ET	8.05 38.35	2281	Fissure vent
+Buyan-Bratan	ID	-8.283 115.133	2244	Caldera
+Buzzard Creek	US	64.062 -148.433	830	Tuff rings	BC
+Cabalian	PH	10.285 125.218	912	Stratovolcano
+Caburgua-Huelemolle	CL	-39.25 -71.75	1652	Cinder cone	BC
+Cagua	PH	18.222 122.123	1133	Stratovolcano
+Caichinque	CL	-23.949 -67.74	4458	Maar
+Calabozos	CL	-35.558 -70.496	3508	Caldera
+Calatrava Volcanic Field	ES	38.87 -4.02	1117	Pyroclastic cones	BC
+Calbuco	CL	-41.33 -72.618	1974	Stratovolcano	1900
+Callaqui	CL	-37.92 -71.45	3099	Stratovolcano	1964
+Cameroon	CM	4.203 9.17	4095	Stratovolcano	1964
+Camiguin	PH	9.203 124.673	1552	Stratovolcano	1900
+Camiguin de Babuyanes	PH	18.83 121.86	712	Stratovolcano	1800
+Campi Flegrei	IT	40.827 14.139	458	Caldera	1500
+Campi Flegrei del Mar di Sicilia	IT	37.1 12.7	-8	Submarine volcanoes	1800
+Candlemas Island	GS	-57.08 -26.67	550	Stratovolcano	1900
+Carlisle	US	52.894 -170.054	1620	Stratovolcano	1800
+Carran-Los Venados	CL	-40.35 -72.07	1114	Pyroclastic cone	1964
+Carrizozo	US	33.78 -105.93	1731	Cinder cone
+Casiri, Nevados	PE	-17.485 -69.789	5626	Stratovolcano
+Cay	CL	-45.059 -72.984	2090	Stratovolcano
+Cayambe	EC	0.029 -77.986	5790	Compound volcano	1700
+Cayley Volcanic Field	CA	50.12 -123.28	2375	Volcanic field
+Cayute-La Vigueria	CL	-41.25 -72.27	506	Pyroclastic cone
+Cayutue-La Vigueria	CL	-41.3 -72.27	506	Pyroclastic cones	BC
+Ceboruco	MX	21.125 -104.508	2280	Stratovolcano	1800
+Cendres, Ile des	VN	10.158 109.014	-20	Submarine volcanoes	1900
+Central Andean Arc at 25.1°S	AR	-25.078 -68.266	4652	Pyroclastic cone
+Ch'uga-ryong	KP	38.33 127.33	452	Shield volcano
+Chacana	EC	-0.375 -78.25	4643	Caldera	1700
+Chachadake [Tiatia]	RU	44.353 146.252	1772	Stratovolcano	1964
+Chachani, Nevado	PE	-16.191 -71.53	5626	Stratovolcano
+Chachimbiro	EC	0.468 -78.287	4106	Caldera	BC
+Chagulak	US	52.577 -171.13	1028	Stratovolcano
+Chaine des Puys	FR	45.786 2.981	1464	Cinder cone	BC
+Chaiten	CL	-42.835 -72.651	1122	Caldera	1964
+Changbaishan	KP	41.98 128.08	2744	Stratovolcano	1700
+Cherny	RU	56.82 159.67	1778	Stratovolcano
+Cherpuk Group	RU	55.55 157.47	1868	Pyroclastic cones	BC
+Chichinautzin	MX	19.139 -99.16	3938	Volcanic field	1
+Chichon, El	MX	17.36 -93.23	1150	Tuff cone	1964
+Chiginagak	US	57.135 -156.99	2221	Stratovolcano	1964
+Chikurachki	RU	50.324 155.461	1781	Stratovolcano	1964
+Chiles-Cerro Negro	EC	0.817 -77.938	4698	Stratovolcano	1900
+Chiliques	CL	-23.58 -67.7	5778	Stratovolcano
+Chillan, Nevados de	CL	-36.868 -71.378	3180	Stratovolcano	1964
+Chimborazo	EC	-1.469 -78.817	6261	Stratovolcano	1
+Chinameca	SV	13.478 -88.33	1300	Stratovolcano
+Chingo	GT	14.12 -89.73	1775	Stratovolcano
+Chiquimula Volcanic Field	GT	14.83 -89.55	1192	Cinder cone
+Chiracha	ET	6.65 38.12	1636	Stratovolcano
+Chirinkotan	RU	48.98 153.48	724	Stratovolcano	1964
+Chirippusan [Chirip]	RU	45.338 147.92	1587	Stratovolcano	1800
+Chirpoi	RU	46.532 150.871	742	Caldera	1964
+Chokaisan	JP	39.099 140.049	2236	Stratovolcano	1964
+Churchill	US	61.38 -141.75	5005	Stratovolcano	1
+Chyulu Hills	KE	-2.68 37.88	2188	Volcanic field	1800
+Ciguatepe, Cerro El	NI	12.53 -86.142	603	Stratovolcano
+Cinnamon Butte	US	43.241 -122.111	1958	Cinder cone
+Cinotepeque, Cerro	SV	14.02 -89.25	665	Volcanic field
+Ciremai	ID	-6.895 108.408	3039	Stratovolcano	1900
+Clark	NZ	-36.446 177.839	-860	Submarine volcano
+Clear Lake Volcanic Field	US	38.97 -122.77	1439	Volcanic field
+Cleft Segment		44.83 -130.3	-2140	Submarine volcano	1964
+Cleveland	US	52.825 -169.944	1730	Stratovolcano	1964
+CoAxial Segment		46.52 -129.58	-2400	Submarine	1964
+Coatepeque Caldera	SV	13.87 -89.55	746	Caldera
+Cobb Segment		46.88 -129.33	-2100	Submarine volcano	1964
+Cochons, Ile Aux	TF	-46.1 50.23	775	Stratovolcano
+Cofre de Perote	MX	19.492 -97.15	4282	Shield volcano	1
+Colachi	CL	-23.236 -67.645	5631	Stratovolcano
+Coleman Seamount	SB	-8.841 157.16	-717	Submarine volcano
+Colima	MX	19.514 -103.62	3850	Stratovolcano	1964
+Colli Albani	IT	41.757 12.725	949	Caldera
+Colo	ID	-0.162 121.601	404	Stratovolcano	1964
+Comondu-La Purisima	MX	26 -111.92	780	Volcanic field
+Concepcion	NI	11.538 -85.622	1700	Stratovolcano	1964
+Conchagua	SV	13.277 -87.853	1250	Stratovolcano
+Conchaguita	SV	13.22 -87.765	550	Stratovolcano	1800
+Condor, El	AR	-26.632 -68.361	6373	Stratovolcano
+Copahue	CL	-37.856 -71.183	2953	Stratovolcano	1964
+Copiapo	CL	-27.3 -69.13	6052	Stratovolcano
+Corbetti	ET	7.193 38.39	2289	Caldera
+Corcovado	CL	-43.189 -72.794	1826	Stratovolcanoes	BC
+Cordon de Puntas Negras	CL	-23.743 -67.534	5852	Stratovolcano
+Cordon del Azufre	AR	-25.336 -68.521	5481	Complex volcano
+Coronado	MX	29.08 -113.513	440	Stratovolcano
+Coropuna	PE	-15.52 -72.65	6377	Stratovolcano	1964
+Corrida de Cori Volcanic Field	AR	-25.083 -68.367	5451	Stratovolcano
+Corvo	PT	39.699 -31.111	718	Stratovolcano
+Cosiguina	NI	12.98 -87.57	872	Stratovolcano	1800
+Coso Volc Field	US	36.03 -117.82	2400	Lava dome
+Cotopaxi	EC	-0.677 -78.436	5911	Stratovolcano	1900
+Crater Basalt Volcanic Field	AR	-42.018 -70.194	1344	Cinder cones
+Crater Lake	US	42.942 -122.107	2487	Caldera	BC
+Crater Mountain	PG	-6.58 145.08	3233	Stratovolcano
+Craters of the Moon	US	43.371 -113.493	2005	Cinder cone	BC
+Crow Lagoon	CA	54.7 -130.23	335	Pyroclastic cone
+Cuernos de Negros	PH	9.25 123.17	1862	Stratovolcano
+Cuicocha	EC	0.308 -78.364	3246	Stratovolcano
+Cuilapa-Barbarena	GT	14.33 -90.4	1454	Volcanic field
+Cumbal	CO	0.95 -77.87	4764	Stratovolcano	1900
+Cumbres, Las	MX	19.15 -97.27	3940	Stratovolcano	BC
+Curacoa	WS	-15.62 -173.67	-33	Submarine volcano	1900
+Curtis Island		-30.543 -178.556	47	Submarine volcano
+Dabbahu	ET	12.595 40.48	1401	Stratovolcano
+Dabbayra	ET	12.38 40.07	1302	Shield volcano
+Dacht-I-Navar Group	AF	33.95 67.92	3800	Lava dome
+Daikoku	MP	21.324 144.194	-323	Submarine volcano
+Dakataua	PG	-5.046 150.1	408	Caldera	1800
+Dalaffilla	ET	13.792 40.55	613	Stratovolcano
+Dallol	ET	14.242 40.3	-48	Explosion crater	1900
+Dama Ali	ET	11.28 41.63	1068	Shield volcano	1500
+Damavand	IR	35.951 52.109	5670	Stratovolcano
+Dana	US	55.641 -161.214	1354	Stratovolcano	BC
+Dariganga Volcanic Field	MN	45.754 114.279	1778	Cinder cone
+Darwin	EC	-0.18 -91.28	1330	Shield volcano	1800
+Daun, Bukit	ID	-3.38 102.37	2467	Stratovolcano
+Davidof	US	51.97 178.33	328	Stratovolcano
+Davis Lake	US	43.57 -121.82	2163	Volcanic field	BC
+Dawson Strait Group	PG	-9.62 150.88	500	Volcanic field	1
+Deception Island	AQ	-62.957 -60.637	602	Caldera	1964
+Dempo	ID	-4.016 103.121	3142	Stratovolcano	1964
+Denison	US	58.418 -154.449	2287	Stratovolcano
+Descabezado Grande	CL	-35.58 -70.75	3953	Stratovolcano	1900
+Devils Garden	US	43.512 -120.861	1698	Volcanic field
+Dhamar, Harras of	YE	14.57 44.67	3500	Volcanic field	1900
+Diables, Morne aux	DM	15.612 -61.43	861	Stratovolcano
+Diablotins, Morne	DM	15.503 -61.397	1430	Stratovolcano
+Diamond Craters	US	43.1 -118.75	1435	Volcanic field
+Didicas	PH	19.077 122.202	228	Compound volcano	1964
+Dieng Volcanic Complex	ID	-7.2 109.879	2565	Complex volcano	1964
+Diky Greben	RU	51.452 156.978	1040	Lava dome	1
+Dofen	ET	9.35 40.13	1151	Stratovolcano
+Doma Peaks	PG	-5.9 143.15	3568	Stratovolcano
+Domuyo	AR	-36.638 -70.432	4702	Stratovolcano
+Don Joao de Castro Bank	PT	38.23 -26.63	-13	Submarine volcano	1700
+Dona Juana	CO	1.5 -76.936	4137	Stratovolcano	1900
+Dotsero	US	39.661 -107.036	2230	Maar	BC
+Douglas	US	58.855 -153.542	2140	Stratovolcano
+Doyo Seamount	JP	27.68 140.8	-590	Submarine volcano
+Dubbi	ER	13.579 41.809	1625	Stratovolcano	1800
+Dugong	WF	-15.431 -175.725	-1170	Submarine
+Dukono	ID	1.699 127.878	1273	Complex volcano	1964
+Duncan Canal	US	56.5 -133.1	15	Unknown
+Durango Volcanic Field	MX	24.15 -104.45	2075	Cinder cone
+Dutton	US	55.183 -162.276	1465	Stratovolcano
+Dzenzursky	RU	53.637 158.922	2285	Compound volcano
+Eagle Lake Field	US	40.63 -120.83	1652	Fissure vent
+East Blanco Depression		44.267 -129.879	-3000	Submarine
+East Chamo Basin	ET	5.708 37.713	1150	Cinder cone
+East Diamante	MP	15.93 145.67	-127	Submarine volcano	1964
+East Epi	VU	-16.68 168.389	833	Stratovolcano	1964
+East Gakkel Ridge at 85°E		85.608 85.25	-3800	Submarine volcano
+East Ziway	ET	7.874 38.902	1889	Fissure vent
+Ebeko	RU	50.686 156.014	1103	Somma volcano	1964
+Ebulobo	ID	-8.817 121.191	2096	Stratovolcano	1964
+Eburru, Ol Doinyo	KE	-0.65 36.22	2856	Complex volcano
+Ecuador	EC	-0.02 -91.546	790	Shield volcano
+Edgecumbe	US	57.05 -135.75	970	Stratovolcano	BC
+Edziza	CA	57.72 -130.63	2786	Stratovolcano	1
+Eggella	RU	56.57 158.52	1046	Shield volcano
+Egon	ID	-8.676 122.455	1661	Stratovolcano	1900
+Ekarma	RU	48.958 153.93	1170	Stratovolcano	1964
+Elbrus	RU	43.351 42.442	5642	Stratovolcano	1
+Eldey	IS	63.733 -23	70	Submarine	1900
+Elmenteita Badlands	KE	-0.546 36.249	2126	Pyroclastic cone
+Elovsky	RU	57.55 160.53	1381	Shield volcano
+Emmons Lake Volcanic Center	US	55.352 -162.045	1534	Caldera
+Emperor of China	ID	-6.62 124.22	-2850	Submarine volcano
+Emuruangogolak	KE	1.5 36.33	1285	Shield volcano	1900
+Endeavour Segment	CA	47.95 -129.1	-2050	Submarine volcano	1964
+Erciyes Volcanic Complex	TR	38.531 35.447	3864	Stratovolcano
+Erebus	AQ	-77.53 167.17	3794	Stratovolcano	1964
+Erta Ale	ET	13.601 40.666	585	Shield volcano	1964
+Es Safa	SY	33.08 37.15	979	Volcanic field	1800
+Esan	JP	41.805 141.166	617	Stratovolcano	1800
+Escanaba Segment		40.98 -127.5	-1700	Submarine volcano	BC
+Esjufjoll	IS	64.25 -16.583	1620	Stratovolcano	1900
+Esmeralda Bank	MP	14.958 145.249	-74	Submarine volcano
+Espenberg	US	66.35 -164.33	243	Volcanic field	BC
+Est, Ile de l'	TF	-46.43 52.2	1090	Stratovolcano
+Esteli	NI	13.17 -86.4	899	Fissure vent
+Etna	IT	37.748 14.999	3357	Stratovolcano	1964
+Etorofu-Atosanupuri [Atosanupuri]	RU	44.808 147.131	1209	Stratovolcano	1900
+Etorofu-Yakeyama [Grozny Group]	RU	45.012 147.871	1147	Complex volcano	1964
+Eyjafjallajokull	IS	63.633 -19.633	1651	Stratovolcano	1964
+Fagradalsfjall	IS	63.895 -22.258	250	Fissure vent	1964
+Falso Azufre	AR	-26.8 -68.37	5906	Scoria cone
+Fani Maore	FR	-12.912 45.708	-2500	Cone	1964
+Farallon de Pajaros	MP	20.546 144.893	337	Stratovolcano	1964
+Fayal	PT	38.576 -28.713	1041	Stratovolcano	1900
+Fedotych	RU	57.13 160.4	965	Shield volcano
+Fentale	ET	8.985 39.906	2007	Stratovolcano	1800
+Fernandina	EC	-0.37 -91.55	1476	Shield volcano	1964
+Fisher	US	54.65 -164.43	1112	Stratovolcano	1800
+Flores	GT	14.308 -89.992	1600	Volcanic field
+Flores	PT	39.462 -31.216	914	Stratovolcano	BC
+Fogo	CV	14.95 -24.35	2829	Stratovolcano	1964
+Fonuafo'ou	TO	-20.32 -175.42	-17	Submarine volcano	1900
+Fonualei	TO	-18.023 -174.317	188	Stratovolcano	1900
+Forecast Seamount	GU	13.4 143.92	-1456	Submarine volcano
+Fort Portal Volcanic Field	UG	0.7 30.25	1615	Tuff cone
+Fort Selkirk	CA	62.93 -137.38	1239	Volcanic field
+Four Craters Lava Field	US	43.361 -120.669	1501	Volcanic field
+Fournaise, Piton de la	FR	-21.244 55.708	2632	Shield volcano	1964
+Fourpeaked	US	58.77 -153.672	2105	Stratovolcano
+Fremrinamar	IS	65.416 -16.666	970	Stratovolcano	BC
+Frosty	US	55.067 -162.835	1728	Stratovolcano
+Fuego	GT	14.473 -90.88	3799	Stratovolcano	1964
+Fueguino	CL	-54.97 -70.262	157	Lava dome
+Fuerteventura	ES	28.358 -14.02	529	Fissure vent
+Fujisan	JP	35.361 138.728	3776	Stratovolcano	1700
+Fukue	JP	32.657 128.849	315	Shield volcanoes	BC
+Fukujin		21.93 143.47	-217	Submarine volcano	1964
+Fukutoku-Oka-no-Ba	JP	24.285 141.481	-29	Submarine volcano	1964
+Funka Asane	JP	25.424 141.284	-20	Stratovolcano	1900
+Furnas	PT	37.77 -25.32	805	Stratovolcano	1500
+Fuss Peak	RU	50.267 155.246	1742	Stratovolcano	1800
+Gabillema	ET	11.08 41.27	1459	Stratovolcano
+Gada Ale	ET	13.975 40.408	287	Stratovolcano
+Galapagos Rift		0.792 -86.15	-2430	Submarine volcano	1964
+Galapagos Rift at 86°W		0.792 -86.15	-2430	Submarine volcano	1900
+Galeras	CO	1.22 -77.37	4276	Complex volcano	1964
+Gallego	SB	-9.35 159.73	1000	Volcanic field
+Galunggung	ID	-7.25 108.058	2168	Stratovolcano	1964
+Gamalama	ID	0.81 127.332	1714	Stratovolcano	1964
+Gamchen	RU	54.974 160.703	2539	Complex volcano
+Gamkonora	ID	1.38 127.53	1635	Stratovolcano	1964
+Gareloi	US	51.79 -178.794	1573	Stratovolcano	1964
+Garibaldi	CA	49.85 -123	2678	Stratovolcano	BC
+Garibaldi Lake	CA	49.933 -123	2316	Volcanic field
+Garove	PG	-4.687 149.511	368	Stratovolcano
+Garua Harbour	PG	-5.3 150.07	565	Volcanic field
+Gaua	VU	-14.281 167.514	729	Stratovolcano	1964
+Gede-Pangrango	ID	-6.786 106.983	3026	Stratovolcano	1900
+Gedemsa	ET	8.363 39.172	1909	Caldera
+Gemini-Oscostar	VU	-20.957 170.13	-33	Submarine volcano	1964
+Genovesa	EC	0.32 -89.958	64	Shield volcano
+Geodesistoy	RU	56.33 158.67	1170	Shield volcano
+Ghegham Volcanic Ridge	AM	40.283 45	3597	Volcanic field
+Giggenbach		-30.036 -178.712	-65	Submarine volcano
+Girekol	TR	39.17 43.33	0	Unknown
+Glacier Peak	US	48.112 -121.113	3213	Stratovolcano	1700
+Gloria, La	MX	19.33 -97.25	3500	Volcanic field
+Golaya	RU	52.263 157.787	858	Shield volcano
+Golden Trout Creek	US	36.358 -118.32	2886	Volcanic field	BC
+Gollu Dag	TR	38.25 34.57	2143	Lava dome
+Goodenough	PG	-9.358 150.246	220	Volcanic field
+Gordon	US	62.13 -143.08	2755	Cinder cone
+Gorely	RU	52.555 158.036	1799	Caldera	1964
+Goriaschaia Sopka	RU	46.83 151.75	891	Stratovolcano	1900
+Gorny Institute	RU	57.33 160.2	2125	Stratovolcano
+Graciosa	PT	39.02 -27.97	402	Stratovolcano
+Gran Canaria	ES	28 -15.58	1950	Fissure vent	BC
+Granada	NI	11.9 -85.979	250	Fissure vent
+Great Sitkin	US	52.076 -176.13	1740	Stratovolcano	1964
+Griggs	US	58.354 -155.092	2317	Stratovolcano
+Grille, La	KM	-11.47 43.33	1064	Shield volcano
+Grimsnes	IS	64.05 -20.883	200	Crater rows	BC
+Grimsvotn	IS	64.416 -17.316	1719	Caldera	1964
+Groppo	ET	11.816 40.242	852	Stratovolcano
+Guadalupe	MX	29.07 -118.28	1100	Shield volcano
+Guagua Pichincha	EC	-0.171 -78.598	4784	Stratovolcano	1964
+Guallatiri	CL	-18.42 -69.092	6071	Stratovolcano	1900
+Guayaques	CL	-22.895 -67.566	5598	Lava dome
+Guazapa	SV	13.9 -89.12	1438	Stratovolcano
+Gufa	ER	12.55 42.53	600	Volcanic field
+Guguan	MP	17.307 145.845	232	Stratovolcano	1800
+Guntur	ID	-7.143 107.841	2251	Complex volcano	1800
+Hachijojima	JP	33.137 139.766	854	Stratovolcano	1500
+Hachimantai	JP	39.958 140.854	1613	Stratovolcano
+Hainan Volcanic Field	CN	19.905 110.229	196	Pyroclastic cones	1900
+Hakkodasan	JP	40.659 140.877	1584	Stratovolcano
+Hakoneyama	JP	35.233 139.021	1438	Complex volcano	BC
+Hakusan	JP	36.155 136.771	2702	Stratovolcano	1500
+Haleakala	US	20.708 -156.25	3053	Shield volcano	1700
+Halla	KR	33.361 126.53	1919	Shield volcano	1
+Hanish	YE	13.72 42.73	422	Shield volcano
+Hankow Reef	PG	-4.883 146.717	-5	Unknown
+Hargy	PG	-5.33 151.1	1148	Stratovolcano	1
+Haruj	LY	27.25 17.5	1200	Scoria cone
+Harunasan	JP	36.477 138.851	1449	Stratovolcano	1
+Hasandag-Keciboyduran Volcanic Complex	TR	38.13 34.17	3253	Stratovolcano
+Haut Dong Nai	VN	11.6 108.2	1000	Volcanic field
+Havre Seamount		-31.08 -179.033	-897	Submarine	1964
+Hayes	US	61.64 -152.411	3034	Stratovolcano	1
+Haylan, Jabal	YE	15.4 45.1	1550	Volcanic field	BC
+Hayli Gubbi	ET	13.51 40.722	493	Shield volcano
+Healy	NZ	-35.004 178.973	-980	Submarine volcano	1
+Heard	HM	-53.106 73.513	2745	Stratovolcano	1964
+Heart Peaks	CA	58.6 -131.97	2012	Shield volcano
+Heidarspordar	IS	65.583 -16.817	490	Fissure vent	BC
+Hekla	IS	63.983 -19.666	1490	Stratovolcano	1964
+Helgrindur	IS	64.866 -23.283	986	Pyroclastic cone
+Hell's Half Acre	US	43.492 -112.45	1632	Shield volcano	BC
+Hengill	IS	64.083 -21.416	803	Crater rows	1
+Herbert	US	52.742 -170.111	1280	Stratovolcano
+Hertali	ET	9.78 40.33	900	Fissure vent
+Hierro	ES	27.73 -18.03	1500	Shield volcano	1700
+Hijiori	JP	38.599 140.162	552	Caldera	BC
+Hiri	ID	0.9 127.32	630	Stratovolcano
+Hitokappu Volcano Group	RU	44.857 147.403	1610	Stratovolcano
+Hiuchigatake	JP	36.955 139.285	2356	Stratovolcano	1500
+Hobicha Caldera	ET	6.78 37.83	1800	Caldera
+Hodson	GS	-56.712 -27.176	835	Stratovolcano
+Hofsjokull	IS	64.833 -18.766	1765	Subglacial volcano
+Hokkaido-Komagatake	JP	42.063 140.677	1131	Stratovolcano	1964
+Hollister Ridge		-53.998 -139.845	-1000	Submarine volcano
+Homa Mountain	KE	-0.38 34.5	1751	Complex volcano
+Home Reef	TO	-18.992 -174.775	-10	Submarine volcano	1964
+Honggeertu	CN	41.59 113.111	1605	Cinder cone
+Hood	US	45.374 -121.695	3426	Stratovolcano	1800
+Hoodoo Mountain	CA	56.78 -131.28	1850	Subglacial volcano
+Hornopiren	CL	-41.874 -72.431	1572	Stratovolcano
+Hromundartindur	IS	64.083 -21.333	550	Stratovolcano
+Hualalai	US	19.692 -155.87	2523	Shield volcano	1800
+Huambo	PE	-15.78 -72.08	4554	Stratovolcano
+Huanquihue Group	AR	-39.887 -71.58	2189	Pyroclastic cone
+Huaynaputina	PE	-16.614 -70.854	4679	Stratovolcano	1500
+Hudson Mountains	AQ	-74.33 -99.42	749	Stratovolcano
+Hudson, Cerro	CL	-45.9 -72.97	1905	Stratovolcano	1964
+Huequi	CL	-42.377 -72.578	1318	Stratovolcano	1900
+Huila, Nevado del	CO	2.93 -76.03	5364	Stratovolcano	1500
+Hulubelu	ID	-5.334 104.59	849	Caldera
+Hululais	ID	-3.247 102.239	2122	Compound volcano
+Humeros, Los	MX	19.68 -97.45	3150	Caldera
+Hunga Tonga-Hunga Ha'apai	TO	-20.553 -175.384	114	Submarine volcano	1964
+Hunter Island	FJ	-22.4 172.05	297	Stratovolcano	1900
+Hutapanjang	ID	-2.33 101.6	2021	Stratovolcano
+Hutapanjang	ID	-2.333 101.6	2021	Stratovolcano
+Hydrographers Range	PG	-9 148.37	1915	Stratovolcano
+Iamalele	PG	-9.506 150.524	194	Lava dome
+Ibu	ID	1.488 127.63	1357	Stratovolcano	1964
+Ichinsky	RU	55.678 157.718	3596	Stratovolcano
+Iettunup	RU	58.4 161.08	1340	Shield volcano
+Igwisi Hills	TZ	-4.889 31.933	1146	Tuff cone
+Ijen	ID	-8.058 114.242	2769	Stratovolcano	1964
+Iktunup	RU	58.08 160.77	2300	Shield volcano
+Iliamna	US	60.032 -153.09	3053	Stratovolcano	1900
+Iliboleng	ID	-8.342 123.258	1659	Stratovolcano	1964
+Iliinsky	RU	51.498 157.203	1555	Stratovolcano	1900
+Ililabalekan	ID	-8.55 123.38	1018	Stratovolcano
+Ilimuda	ID	-8.479 122.761	881	Stratovolcano
+Iliniza	EC	-0.662 -78.716	5162	Stratovolcano
+Iliwerung	ID	-8.532 123.573	583	Complex volcano	1964
+Ilopango	SV	13.672 -89.053	450	Caldera	1800
+Imbabura	EC	0.258 -78.183	4609	Compound volcano	1700
+Imun	ID	2.15 98.93	1505	Unknown
+Imuruk Lake	US	65.6 -163.92	610	Shield volcano	1
+Imuruk Lake	US	65.517 -163.45	610	Shield volcano
+Incahuasi, Nevado de	AR	-27.033 -68.296	6638	Complex volcano
+Indian Heaven	US	45.93 -121.82	1806	Shield volcano	BC
+Infiernillo	AR	-35.123 -69.9	3007	Lava dome
+Ingakslugwat Hills	US	61.43 -164.47	190	Cinder cone
+Inielika	ID	-8.73 120.98	1559	Complex volcano	1900
+Inierie	ID	-8.875 120.95	2245	Stratovolcano
+Inyo Craters	US	37.692 -119.02	2629	Lava dome	1
+Io-Torishima	JP	27.881 128.223	212	Complex volcano	1964
+Ioto	JP	24.751 141.289	172	Caldera	1964
+Ipala	GT	14.55 -89.63	1650	Stratovolcano
+Iraya	PH	20.469 122.01	1009	Stratovolcano	1
+Irazu	CR	9.979 -83.852	3436	Stratovolcano	1964
+Iriga	PH	13.458 123.451	1138	Stratovolcano	1500
+Irruputuncu	BO	-20.73 -68.55	5163	Stratovolcano	1964
+Isabel, Isla	MX	21.848 -105.886	95	Stratovolcano
+Isanotski	US	54.765 -163.723	2446	Stratovolcano	1800
+Isarog	PH	13.658 123.38	1966	Stratovolcano
+Ischia	IT	40.73 13.897	789	Complex volcano	1
+Iskut-Unuk River Cones	CA	56.567 -130.75	1880	Cinder cone	1800
+Isluga	CL	-19.15 -68.83	5550	Stratovolcano	1900
+Itasy Volcanic Field	MG	-19.033 46.7	1800	Scoria cone	BC
+Ithnayn, Harrat	SA	26.58 40.2	1625	Volcanic field
+Ivao Group	RU	45.759 149.676	1426	Cinder cone
+Iwakisan	JP	40.656 140.303	1624	Stratovolcano	1800
+Iwatesan	JP	39.853 141.001	2038	Complex volcano	1900
+Ixtepeque	GT	14.42 -89.68	1292	Lava dome
+Iya	ID	-8.891 121.641	618	Stratovolcano	1964
+Iyang-Argapura	ID	-7.97 113.57	3088	Complex volcano
+Izalco	SV	13.813 -89.633	1950	Stratovolcano	1964
+Iztaccihuatl	MX	19.179 -98.642	5230	Stratovolcano
+Izu-Oshima	JP	34.724 139.394	758	Stratovolcano	1964
+Izu-Tobu	JP	34.9 139.098	580	Pyroclastic cone	1964
+Izu-Torishima	JP	30.484 140.303	394	Stratovolcano	1964
+Izumbwe-Mpoli	TZ	-8.93 33.4	1568	Pyroclastic cone
+Jackson Segment	US	42.15 -127.05	-3100	Submarine
+Jailolo	ID	1.08 127.439	993	Stratovolcano
+Jalua	ER	15.042 39.82	713	Stratovolcano
+Jan Mayen	NO	71.082 -8.155	2197	Stratovolcano	1964
+Jaraguay Volcanic Field	MX	29.33 -114.5	960	Cinder cone
+Jatun Mundo Quri Warani	BO	-19.78 -66.48	5438	Lava domes
+Jayu Khota, Laguna	BO	-19.463 -67.432	3650	Maars
+Jefferson	US	44.674 -121.8	3199	Stratovolcano	1
+Jingpohu	CN	44.08 128.83	1000	Volcanic field	BC
+Jocotitlan	MX	19.73 -99.758	3911	Stratovolcano	1
+Jombolok	RU	52.713 99.021	2047	Cinder cone
+Jordan Craters	US	43.147 -117.46	1473	Volcanic field
+Jumaytepeque	GT	14.34 -90.271	1802	Volcanic field
+Kaba	ID	-3.522 102.615	1962	Stratovolcano	1900
+Kabargin Oth Group	GE	42.55 44	3650	Cinder cone
+Kadovar	PG	-3.608 144.588	365	Stratovolcano
+Kagamil	US	52.974 -169.72	893	Stratovolcano	1900
+Kaguyak	US	58.611 -154.025	901	Stratovolcano	BC
+Kaikata Seamount	JP	26.667 140.929	-165	Submarine volcano
+Kaikohe-Bay of Islands	NZ	-35.3 173.9	388	Volcanic field	1
+Kaileney	RU	57.8 160.67	1582	Shield volcano
+Kaitoku Seamount	JP	26.122 141.096	-95	Submarine volcano	1964
+Kalatungan	PH	7.95 124.8	2824	Stratovolcano
+Kamaehuakanaloa	US	18.92 -155.27	-975	Submarine volcano	1964
+Kambalny	RU	51.306 156.875	2116	Stratovolcano
+Kamen	RU	56.02 160.593	4585	Stratovolcano
+Kana Keoki	SB	-8.75 157.03	-700	Submarine volcano
+Kanaga	US	51.923 -177.168	1307	Stratovolcano	1964
+Kanlaon	PH	10.41 123.13	2422	Stratovolcano	1964
+Kao	TO	-19.668 -175.016	1009	Stratovolcano
+Karaca Dag	TR	37.67 39.83	1957	Shield volcano
+Karaha, Kawah	ID	-7.12 108.08	1155	Fumarole field
+Karang	ID	-6.268 106.05	1768	Stratovolcano
+Karangetang	ID	2.781 125.407	1797	Stratovolcano	1964
+Karapinar Field	TR	37.667 33.6	1302	Cinder cone	BC
+Karisimbi	RW	-1.506 29.45	4490	Stratovolcano
+Karkar	PG	-4.647 145.976	1839	Stratovolcano	1964
+Karpinsky Group	RU	50.148 155.373	1326	Cone	1900
+Kars Plateau	TR	40.75 42.9	3000	Volcanic field
+Karthala	KM	-11.75 43.38	2350	Shield volcano	1964
+Karymsky	RU	54.049 159.443	1513	Stratovolcano	1964
+Kasatochi	US	52.177 -175.508	314	Stratovolcano	1964
+Kasuga 1		21.765 143.71	-598	Submarine volcano
+Kasuga 2		21.6 143.637	-274	Submarine volcano
+Katla	IS	63.633 -19.083	1490	Subglacial volcano	1900
+Katmai	US	58.279 -154.953	2047	Stratovolcano	1900
+Katunga	UG	-0.471 30.191	1707	Tuff cone
+Katwe-Kikorongo	UG	-0.08 29.92	1067	Tuff cone
+Kavachi	SB	-8.991 157.979	-20	Submarine volcano	1964
+Kawi-Butak	ID	-7.92 112.45	2651	Stratovolcano
+Kazbek	GE	42.7 44.5	5004	Stratovolcano	BC
+Kebeney	RU	57.1 159.93	1527	Shield volcano
+Kekurny	RU	56.4 158.85	1377	Shield volcano
+Kelimutu	ID	-8.77 121.82	1639	Complex volcano	1964
+Kell	RU	51.65 157.35	900	Stratovolcano
+Kelud	ID	-7.935 112.314	1730	Stratovolcano	1964
+Keluo Group	CN	49.37 125.92	670	Pyroclastic cone
+Kendang	ID	-7.245 107.709	2594	Stratovolcano
+Kerguelen Islands	TF	-49.58 69.5	1840	Stratovolcano
+Kerinci	ID	-1.697 101.264	3800	Stratovolcano	1964
+Kermadec Arc at 24.8°S		-24.8 -177.02	-385	Submarine volcano
+Ketoi	RU	47.35 152.475	1172	Stratovolcano	1900
+Khangar	RU	54.761 157.407	1967	Stratovolcano	BC
+Khanuy Gol	MN	48.67 102.75	1886	Volcanic field
+Kharimkotan	RU	49.12 154.508	1145	Stratovolcano	1900
+Khaybar, Harrat	SA	25.5 40	2093	Volcanic field	1
+Khodutka	RU	52.062 157.711	2039	Stratovolcano	BC
+Khoid Naiman Nuur	MN	46.646 101.798	2532	Unknown
+Kialagvik	US	57.203 -156.745	1677	Stratovolcano
+Kiaraberes-Gagak	ID	-6.73 106.65	1511	Stratovolcano	1900
+Kick 'em Jenny	GD	12.3 -61.64	-185	Submarine volcano	1964
+Kie Besi	ID	0.32 127.4	1357	Stratovolcano	1964
+Kie Matubu	ID	0.662 127.403	1713	Stratovolcano
+Kikai	JP	30.793 130.305	704	Caldera	1964
+Kikhpinych	RU	54.489 160.251	1515	Stratovolcano	1500
+Kilauea	US	19.421 -155.287	1222	Shield volcano	1964
+Kilimanjaro	TZ	-3.07 37.35	5895	Stratovolcano
+Kinenin	RU	57.35 160.97	583	Maar	1
+Kirishimayama	JP	31.934 130.862	1700	Shield volcano	1964
+Kishb, Harrat	SA	22.8 41.38	1475	Volcanic field
+Kiska	US	52.103 177.602	1220	Stratovolcano	1964
+Kita-Bayonnaise	JP	32.1 139.85	-360	Submarine volcano
+Kita-Fukutokutai	JP	24.417 141.417	-73	Submarine volcano
+Kizimen	RU	55.131 160.32	2334	Stratovolcano	1900
+Klabat	ID	1.454 125.031	1968	Stratovolcano
+Klyuchevskoy	RU	56.056 160.642	4754	Stratovolcano	1964
+Kolbeinsey Ridge	IS	66.67 -18.5	5	Submarine volcano	1700
+Kolokol Group	RU	46.042 150.083	1328	Somma volcano	1964
+Kolumbo	GR	36.524 25.483	-18	Volcanic complex	1500
+Komarov	RU	55.033 160.725	2065	Stratovolcano
+Kone	ET	8.811 39.695	1380	Caldera	1800
+Koniuji	US	52.22 -175.13	273	Stratovolcano
+Kookooligit Mountains	US	63.6 -170.43	673	Shield volcano
+Koranga	PG	-7.33 146.708	1500	Explosion crater
+Korath Range	ET	5.117 35.892	912	Tuff cone
+Koro	FJ	-17.32 179.4	522	Cinder cone
+Korosi	KE	0.77 36.12	1446	Shield volcano
+Korovin	US	52.381 -174.166	1518	Stratovolcano(es)	1964
+Koryaksky	RU	53.321 158.712	3430	Stratovolcano	1900
+Koshelev	RU	51.356 156.753	1822	Stratovolcano	1500
+Kostakan	RU	53.833 158.052	1150	Stratovolcano	BC
+Koussi, Emi	TD	19.8 18.53	3415	Stratovolcano
+Kozushima	JP	34.219 139.153	572	Lava dome	1
+Kozyrevsky	RU	55.58 158.38	2016	Shield volcano
+Krafla	IS	65.715 -16.728	800	Caldera	1964
+Krainy	RU	56.37 159.03	1554	Shield volcano
+Krakagiger	IS	63.98 -19.7	1491	Stratovolcano	1964
+Krakatau	ID	-6.101 105.423	285	Caldera	1964
+Krasheninnikov	RU	54.596 160.27	1816	Caldera	1500
+Kristnitokugigar	IS	63.98 -21.42	301	Crater rows
+Kronotsky	RU	54.753 160.533	3482	Stratovolcano	1900
+Krummel-Garbuna-Welcker	PG	-5.416 150.027	564	Stratovolcano
+Krysuvik-Trolladyngja	IS	63.917 -22.067	360	Crater rows	1
+Ksudach	RU	51.844 157.572	1007	Stratovolcano	1900
+Kuchino-shima	JP	29.97 129.93	627	Stratovolcano	BC
+Kuchinoerabujima	JP	30.443 130.217	657	Stratovolcano	1964
+Kuchinoshima	JP	29.968 129.926	628	Stratovolcanoes	1
+Kueishantao	TW	24.841 121.953	361	Stratovolcano
+Kuh-e Nader	IR	28.17 60.67	1500	Volcanic field
+Kujusan	JP	33.086 131.249	1791	Stratovolcano	1964
+Kukak	US	58.453 -154.355	2043	Stratovolcano
+Kula	TR	38.58 28.52	750	Cinder cone
+Kulkev	RU	56.37 158.37	915	Shield volcano
+Kupreanof	US	56.011 -159.797	1895	Stratovolcano	1964
+Kurikomayama	JP	38.961 140.788	0	Stratovolcano	1900
+Kuril Arc at 46.3°N	RU	46.294 150.853	-100	Submarine volcano
+Kurile Lake	RU	51.45 157.12	81	Caldera	BC
+Kurose Hole	JP	33.4 139.68	-114	Submarine volcano
+Kurub	ET	11.88 41.208	625	Shield volcano
+Kusatsu-Shiranesan	JP	36.618 138.528	2165	Stratovolcano	1964
+Kussharo	JP	43.615 144.427	574	Caldera	1
+Kuttara	JP	42.491 141.16	549	Stratovolcano	1800
+Kutum Volcanic Field	SD	14.57 25.85	1779	Scoria cone
+Kuwae	VU	-16.83 168.523	-2	Caldera	1964
+Kverkfjoll	IS	64.653 -16.647	1930	Stratovolcano	1964
+Kyejo	TZ	-9.229 33.792	2176	Stratovolcano	1800
+La Palma	ES	28.57 -17.83	2426	Stratovolcano	1964
+Laguna Caldera	PH	14.42 121.27	743	Fumarole field
+Lajas, Las	NI	12.3 -85.73	926	Shield volcano
+Lakagigar	IS	64.42 -17.33	1725	Caldera	1964
+Lake Turkana Central Island	KE	3.496 36.04	518	Stratovolcano
+Lake Turkana North Island	KE	4.063 36.046	490	Tuff cone
+Lake Turkana South Island	KE	2.636 36.596	800	Stratovolcano	1800
+Lambafit	IS	64.08 -19.4	550	Crater rows	1964
+Lamington	PG	-8.95 148.15	1680	Stratovolcano	1900
+Lamongan	ID	-7.981 113.341	1641	Stratovolcano	1800
+Langila	PG	-5.525 148.42	1330	Complex volcano	1964
+Lanin	AR	-39.637 -71.502	3776	Stratovolcano
+Lanzarote	ES	29.03 -13.63	670	Fissure vent	1800
+Larderello	IT	43.25 10.87	500	Explosion crater	1
+Las Pilas-El Hoyo Complex	NI	12.492 -86.679	1088	Complex volcano	1900
+Lascar	CL	-23.37 -67.73	5592	Stratovolcano	1964
+Lassen Volcanic Center	US	40.492 -121.508	3187	Stratovolcano	1900
+Lastarria	CL	-25.168 -68.507	5706	Stratovolcano
+Late	TO	-18.806 -174.65	540	Stratovolcano	1800
+Lateiki	TO	-19.18 -174.87	43	Submarine volcano	1964
+Latukan	PH	7.65 124.47	2338	Stratovolcano
+Lautaro	CL	-49.019 -73.504	3542	Stratovolcano	1900
+Lavic Lake	US	34.75 -116.625	1495	Volcanic field
+Lawu	ID	-7.625 111.192	3265	Stratovolcano
+Leizhou Bandao	CN	20.83 109.78	259	Volcanic field
+Lengai, Ol Doinyo	TZ	-2.764 35.914	2962	Stratovolcano	1964
+Leonard Range	PH	7.382 126.047	1080	Stratovolcano
+Leroboleng	ID	-8.365 122.833	1095	Complex volcano	1800
+Leskov Island	GS	-56.656 -28.14	190	Stratovolcano
+Leutongey	RU	57.306 159.827	1318	Shield volcano
+Level Mountain	CA	58.42 -131.35	2164	Shield volcano
+Lewotobi	ID	-8.542 122.775	1703	Stratovolcano	1964
+Lewotobi Perempuan	ID	-8.575 122.78	1703	Stratovolcano	1964
+Lewotolok	ID	-8.274 123.508	1431	Stratovolcano	1900
+Liado Hayk	ET	9.57 40.28	878	Maar
+Liamuiga	KN	17.37 -62.8	1156	Stratovolcano	1
+Licancabur	CL	-22.83 -67.88	5916	Stratovolcano
+Licto	EC	-1.786 -78.614	3322	Scoria cone
+Lihir	PG	-3.125 152.642	700	Volcanic complex
+Lindenberg Island	AQ	-65.03 -60.05	368	Pyroclastic cone
+Lipari	IT	38.49 14.933	590	Stratovolcanoes	1
+Little Sitkin	US	51.95 178.543	1174	Stratovolcano	1800
+Ljosufjoll	IS	64.9 -22.483	1063	Fissure vent	1
+Llaima	CL	-38.692 -71.729	3125	Stratovolcano	1964
+Llullaillaco	AR	-24.72 -68.53	6739	Stratovolcano	1800
+Lobster	WF	-15.333 -176.283	-1500	Submarine
+Lokon-Empung	ID	1.358 124.792	1580	Stratovolcano	1964
+Lolo	PG	-5.466 150.509	796	Stratovolcano
+Lolobau	PG	-4.916 151.162	878	Caldera	1900
+Loloru	PG	-6.52 155.62	1887	Pyroclastic shield	BC
+Lomonosov Group	RU	50.25 155.43	1681	Cinder cone
+Long Island	PG	-5.358 147.12	1263	Complex volcano	1964
+Longavi, Nevado de	CL	-36.196 -71.164	3175	Stratovolcano
+Longgang Group	CN	42.33 126.5	1000	Cinder cone	1700
+Longonot	KE	-0.914 36.446	2776	Stratovolcano	1800
+Lonquimay	CL	-38.379 -71.586	2832	Stratovolcano	1964
+Lopevi	VU	-16.507 168.346	1413	Stratovolcano	1964
+Lower Chindwin	MM	22.28 95.1	385	Volcanic field
+Lubukraya	ID	1.478 99.209	1862	Stratovolcano
+Lumut Balai, Bukit	ID	-4.22 103.62	2055	Stratovolcano
+Lunayyir, Harrat	SA	25.17 37.75	1370	Volcanic field	1
+Lurus	ID	-7.7 113.58	539	Complex volcano
+Ly Son Group	VN	15.38 109.12	157	Volcanic field
+Ma Alalta	ET	13.013 40.185	1745	Stratovolcano
+Maca	CL	-45.1 -73.17	2960	Stratovolcano
+Macauley		-30.21 -178.475	238	Caldera
+Macdonald		-28.98 -140.25	-39	Submarine volcano	1964
+Machin	CO	4.487 -75.389	2749	Stratovolcano	1
+Madeira	PT	32.73 -16.97	1862	Shield volcano	BC
+Maderas	NI	11.446 -85.515	1394	Stratovolcano
+Madilogo	PG	-9.2 147.57	850	Pyroclastic cone
+Mageik	US	58.195 -155.253	2165	Stratovolcano	1900
+Mahagnao	PH	10.882 124.888	860	Stratovolcano
+Mahawu	ID	1.352 124.865	1299	Stratovolcano	1964
+Maipo	AR	-34.164 -69.832	5323	Caldera	1900
+Makaturing	PH	7.644 124.317	1818	Stratovolcano
+Makushin	US	53.891 -166.923	1800	Stratovolcano	1964
+Malabar	ID	-7.13 107.65	2343	Stratovolcano
+Malang Plain	ID	-8.02 112.68	680	Maar
+Malinao	PH	13.422 123.597	1548	Stratovolcano
+Malinche, La	MX	19.231 -98.032	4461	Stratovolcano	BC
+Malindang	PH	8.22 123.63	2404	Stratovolcano
+Malindig	PH	13.24 122.018	1157	Stratovolcano
+Malintang	ID	0.47 99.67	1988	Stratovolcano
+Mallahle	ET	13.27 41.65	1875	Stratovolcano
+Malumalu	AS	-14.601 -169.787	-145	Stratovolcano
+Maly Payalpan	RU	55.82 157.98	1802	Shield volcano
+Maly Semyachik	RU	54.135 159.674	1527	Caldera	1900
+Mammoth Mountain	US	37.631 -119.032	3369	Cinder cone
+Managlase Plateau	PG	-9.08 148.33	1342	Volcanic field
+Manam	PG	-4.08 145.037	1807	Stratovolcano	1964
+Manareyjar	IS	66.3 -17.1	0	Submarine volcano	1800
+Manda Gargori	ET	11.75 41.48	700	Fissure vents
+Manda Hararo	ET	12.17 40.82	600	Shield volcano
+Manda-Inakir	ET	12.38 42.2	600	Fissure vent	1900
+Mandalagan	PH	10.65 123.25	1885	Stratovolcano
+Manengouba	CM	5.03 9.83	2411	Stratovolcano
+Manuk	ID	-5.543 130.303	257	Stratovolcano
+Manzaz Volcanic Field	DZ	23.92 5.83	1672	Scoria cones
+Marapi	ID	-0.38 100.474	2885	Complex volcano	1964
+Marchena	EC	0.33 -90.47	343	Shield volcano	1964
+Mare	ID	0.57 127.4	308	Unknown
+Marha, Jabal el-	YE	15.245 44.236	2506	Tuff cone
+Mariana Back-Arc Segment at 15.5°N	MP	15.406 144.506	-4100	Submarine	1964
+Marion Island	ZA	-46.9 37.75	1230	Shield volcano	1964
+Mariveles	PH	14.527 120.482	1388	Stratovolcano	BC
+Mariñaqui, Laguna	CL	-38.255 -71.167	2108	Stratovolcano
+Markagunt Plateau	US	37.58 -112.67	2840	Volcanic field	1
+Maroa	NZ	-38.42 176.08	897	Caldera	1
+Marra, Jebel	SD	12.95 24.27	3042	Volcanic field	BC
+Marsabit	KE	2.32 37.97	1707	Shield volcano
+Marsili	IT	39.284 14.399	-779	Submarine	BC
+Martin	US	58.172 -155.361	1863	Stratovolcano	1900
+Maruyama	JP	43.418 143.031	1692	Lava dome	1800
+Masaraga	PH	13.31 123.598	1294	Stratovolcano
+Masaya	NI	11.984 -86.169	594	Caldera	1964
+Mascota Volcanic Field	MX	20.567 -104.817	2525	Shield volcano
+Mashkovtsev	RU	51.1 156.72	503	Stratovolcano
+Mashu	JP	43.572 144.561	857	Caldera	1
+Mat Ala	ET	13.106 41.161	493	Shield volcano
+Matthew Island	VU	-22.33 171.32	177	Stratovolcano	1900
+Matutum	PH	6.36 125.077	2262	Stratovolcano
+Maug Islands	MP	20.02 145.22	227	Stratovolcano
+Maule, Laguna del	CL	-36.058 -70.492	2162	Stratovolcano
+Mauna Kea	US	19.82 -155.47	4205	Shield volcano	BC
+Mauna Loa	US	19.475 -155.608	4170	Shield volcano	1964
+May-ya-moto	CD	-0.93 29.33	950	Fumarole field
+Mayon	PH	13.257 123.685	2462	Stratovolcano	1964
+Mayotte	FR	-12.83 45.17	660	Shield	1964
+McBride Volcanic Province	AU	-18.367 144.567	1020	Volcanic field	BC
+McDonald Islands	HM	-53.03 72.6	263	Complex volcano	1964
+McMurdo Province at 76.8°S	AQ	-76.83 163	-500	Submarine volcano
+Meager	CA	50.63 -123.5	2680	Complex volcano	BC
+Medicine Lake	US	41.611 -121.554	2412	Shield volcano	1
+Mega Volcanic Field	ET	3.971 38.213	1500	Pyroclastic cone
+Megata	JP	39.95 139.73	160	Maar	BC
+Mehetia	PF	-17.874 -148.068	389	Stratovolcano
+Meidob Volcanic Field	SD	15.32 26.47	2000	Scoria cone	BC
+Melbourne	AQ	-74.35 164.7	2732	Stratovolcano	1700
+Melebingoy	PH	6.113 124.892	1824	Stratovolcano	1500
+Melimoyu	CL	-44.08 -72.88	2400	Cinder cone
+Melkassa	ET	8.43 39.35	1765	Pyroclastic cone
+Melville	AQ	-62.02 -57.67	549	Stratovolcano
+Menengai	KE	-0.2 36.07	2278	Shield volcano	BC
+Mentolat	CL	-44.7 -73.08	1603	Cinder cone
+Merapi	ID	-7.54 110.446	2910	Stratovolcano	1964
+Merbabu	ID	-7.454 110.44	3118	Stratovolcano	1700
+Mere Lava	VU	-14.45 168.05	1028	Stratovolcano
+Meru	TZ	-3.244 36.75	4550	Stratovolcano	1900
+Methana	GR	37.619 23.333	380	Lava dome	BC
+Meullin	CL	-45.22 -73.05	1080	Volcanic field
+Mezhdusopochny	RU	57.47 160.25	1641	Shield volcano
+Michinmahuida	CL	-42.799 -72.445	2452	Stratovolcano	1800
+Michoacan-Guanajuato	MX	19.85 -101.75	3860	Cinder cone	1900
+Midagahara	JP	36.571 137.59	2621	Stratovolcano	1800
+Middle Gobi	MN	45.28 106.7	1120	Cinder cone
+Mikurajima	JP	33.874 139.602	851	Submarine volcano
+Milbanke Sound Group	CA	52.498 -128.723	233	Cinder cone
+Milna	RU	46.815 151.786	1504	Somma volcano
+Milos	GR	36.699 24.439	751	Stratovolcano
+Minami-Hiyoshi		23.5 141.935	-107	Submarine volcano	1964
+Miniques	CL	-23.82 -67.77	5910	Stratovolcano
+Miravalles	CR	10.748 -85.153	2028	Stratovolcano	1900
+Misti, El	PE	-16.294 -71.409	5793	Stratovolcano	1700
+Miyakejima	JP	34.094 139.526	775	Stratovolcano	1964
+Mocho-Choshuenco	CL	-39.927 -72.027	2422	Stratovolcano	1900
+Moekeshiwan [Lvinaya Past]	RU	44.608 146.994	528	Stratovolcano	BC
+Moffett	US	51.944 -176.747	1196	Stratovolcano
+Mojanda	EC	0.13 -78.27	4263	Stratovolcanoes
+Mokuyo Seamount	JP	28.327 140.572	-933	Submarine volcano
+Mombacho	NI	11.826 -85.968	1344	Stratovolcano
+Momotombo	NI	12.423 -86.539	1270	Stratovolcano	1900
+Monaco Bank	PT	37.6 -25.88	-197	Submarine volcano	1900
+Mono Lake Volcanic Field	US	38 -119.03	2121	Cinder cone	1700
+Mono-Inyo Craters	US	37.804 -119.029	2796	Lava dome	1
+Monowai		-25.887 -177.188	-132	Submarine volcano	1964
+Montagu Island	GS	-58.445 -26.374	1370	Shield volcano	1964
+Morning	AQ	-78.5 163.53	2723	Shield volcano
+Moti	ID	0.454 127.411	927	Stratovolcano
+Motlav	VU	-13.67 167.67	411	Stratovolcano
+Moua Pihaa	PF	-18.325 -148.525	-312	Submarine volcano
+Mount Haddington Volcanic Field	AQ	-64.15 -57.75	1544	Shield
+Mousa Alli	DJ	12.469 42.404	1993	Stratovolcano
+Moyorodake [Medvezhia]	RU	45.389 148.838	1124	Somma volcano	1964
+Moyuta	GT	14.03 -90.1	1662	Stratovolcano
+Mugogo	CD	-1.369 29.48	2338	Cone	1900
+Muhavura	RW	-1.383 29.678	4103	Stratovolcano
+Mundafell	IS	63.98 -19.7	1491	Stratovolcano	1964
+Mundua	PG	-4.624 149.339	171	Complex volcano
+Muria	ID	-6.62 110.88	1625	Stratovolcano	BC
+Musa River	PG	-9.308 148.13	808	Hydrothermal field
+Musuan	PH	7.877 125.07	610	Tuff cone	1800
+Mutnovsky	RU	52.449 158.196	2288	Complex volcano	1900
+Myojinsho	JP	31.888 139.918	11	Submarine volcano	1964
+Myokosan	JP	36.891 138.114	2454	Stratovolcano	BC
+NE Shepherd Islands	VU	-16.992 168.592	216	Stratovolcano
+NW Eifuku		21.485 144.043	-1535	Submarine volcano
+NW Rota-1	MP	14.601 144.775	-455	Submarine volcano	1964
+Nabro	ER	13.37 41.7	2218	Stratovolcano
+Nabukelevu	FJ	-19.118 177.982	791	Lava domes	1500
+Nakanoshima	JP	29.859 129.857	979	Stratovolcano	1900
+Namarunu	KE	1.98 36.43	817	Shield volcano	BC
+Nantaisan	JP	36.765 139.491	2486	Stratovolcano
+Naolinco Volcanic Field	MX	19.67 -96.75	2000	Pyroclastic cone
+Narcondum	IN	13.43 94.28	710	Stratovolcano
+Naruko	JP	38.729 140.734	470	Caldera	1
+Nasudake	JP	37.125 139.963	1915	Stratovolcano	1900
+Natib	PH	14.72 120.4	1253	Stratovolcano
+Nazko	CA	52.928 -123.732	1238	Cinder cone	BC
+Ndali-Kasenda Volcanic Field	UG	0.45 30.25	1300	Tuff cone
+Ndete Napu	ID	-8.72 121.78	750	Fumarole field
+Negra, Sierra	EC	-0.83 -91.17	1124	Shield volcano	1964
+Negrillar, El	CL	-24.18 -68.25	3500	Pyroclastic cone
+Negrillar, La	CL	-24.319 -68.59	4220	Pyroclastic cone
+Negro, Cerro	NI	12.506 -86.702	728	Cinder cone	1964
+Nejapa-Miraflores	NI	12.12 -86.32	360	Fissure vent
+Nemo Peak	RU	49.57 154.808	994	Caldera	1900
+Nemrut Dagi	TR	38.654 42.229	2948	Stratovolcano	1
+Nevada, Sierra	AR	-26.48 -68.58	6173	Stratovolcano
+Nevis Peak	KN	17.15 -62.58	985	Stratovolcano
+New Georgia at 8.9°S	SB	-8.92 158.03	-240	Submarine volcanoes
+Newberry	US	43.722 -121.229	2434	Shield volcano	1
+Newer Volcanics Province	AU	-37.77 142.5	1011	Shield volcano	BC
+Ngaoundere Plateau	CM	7.25 13.67	0	Volcanic field
+Ngauruhoe	NZ	-39.158 175.63	2291	Stratovolcano	1964
+Ngozi	TZ	-9.004 33.552	2614	Caldera
+Nguna-Emau	VU	-17.452 168.353	589	Stratovolcano
+Nicholson, Cerro	PE	-16.261 -71.754	2525	Cinder cone
+Nieuwerkerk	ID	-6.6 124.675	-2285	Submarine volcano
+Nightingale Island		-37.42 -12.48	365	Stratovolcano	1964
+Niigata-Yakeyama	JP	36.921 138.036	2400	Lava dome	1964
+Niijima	JP	34.397 139.27	432	Lava dome	1
+Nikko		23.078 142.326	-392	Submarine volcano
+Nikko-Shiranesan	JP	36.799 139.376	2578	Shield volcano	1800
+Nila	ID	-6.73 129.5	781	Stratovolcano	1964
+Niseko	JP	42.875 140.659	1308	Stratovolcano
+Nishinoshima	JP	27.247 140.874	160	Caldera	1900
+Nisyros	GR	36.589 27.155	698	Stratovolcano	1800
+Niuafo'ou	WF	-15.6 -175.63	260	Shield volcano	1964
+Niuatahi	WS	-15.379 -174.003	-1270	Caldera
+Norikuradake	JP	36.106 137.554	3026	Stratovolcano	BC
+North Gorda Ridge Segment	US	42.67 -126.78	-3000	Submarine volcano	1900
+Northern EPR at 10.7°N		10.73 -103.58	-2900	Submarine volcano	1964
+Northern EPR at 16°N		15.83 -105.43	-2300	Submarine volcano	BC
+Northern EPR at 17°N	MX	16.55 -105.32	-2700	Submarine	BC
+Northern EPR at 9.8°N		9.83 -104.3	-2500	Submarine volcano	1964
+Northern Lake Abaya Volcanic Field	ET	6.76 37.97	1594	Volcanic field
+Nosy-Be	MG	-13.32 48.48	214	Cinder cone
+Novarupta	US	58.266 -155.159	841	Caldera	1900
+Numazawa	JP	37.444 139.566	835	Shield volcano	BC
+Nyambeni Hills	KE	0.23 37.87	750	Shield volcano
+Nyamulagira	CD	-1.408 29.2	3058	Shield volcano	1964
+Nyiragongo	CD	-1.52 29.25	3470	Stratovolcano	1964
+Nylgimelkin	RU	57.97 160.65	1764	Shield volcano
+Odamoisan [Tebenkov]	RU	45.028 147.918	1208	Stratovolcano
+Oddnyjarhnjukur-Langjokull	IS	64.85 -19.7	1100	Stratovolcano	1
+Ofu-Olosega	AS	-14.175 -169.618	639	Shield volcano	1800
+Ojos del Salado, Nevados	AR	-27.109 -68.541	6879	Stratovolcano
+Okataina	NZ	-38.157 176.507	1111	Lava dome	1964
+Oki-Dogo	JP	36.176 133.334	151	Shield volcano
+Okmok	US	53.43 -168.13	1073	Shield volcano	1964
+Oku Volcanic Field	CM	6.25 10.5	3011	Maar	1500
+Ol Kokwe	KE	0.62 36.075	1130	Shield volcano
+Olca-Paruma	BO	-20.939 -68.413	5705	Stratovolcano	1800
+Olkaria	KE	-0.904 36.292	2434	Pumice cone	1700
+Olkoviy-Ozernoy Volcanic Field	RU	52.02 157.53	681	Volcanic field
+Olot Volcanic Field	ES	42.17 2.53	893	Pyroclastic cone
+Omanago Group	JP	36.807 139.476	2341	Lava dome
+Ontakesan	JP	35.893 137.48	3067	Complex volcano	1964
+Opala	RU	52.543 157.339	2439	Caldera	1
+Oraefajokull	IS	64 -16.65	2010	Stratovolcano	1700
+Orizaba, Pico de	MX	19.03 -97.27	5564	Stratovolcano	1500
+Ormus Islands	IR	26 57	0	Submarine volcano	1900
+Orosi	CR	10.98 -85.473	1659	Stratovolcano
+Oshima-Oshima	JP	41.51 139.367	732	Stratovolcano	1700
+Osorezan	JP	41.279 141.12	878	Stratovolcano	1700
+Osorno	CL	-41.105 -72.496	2659	Stratovolcano	1800
+Ostanets	RU	52.146 157.322	719	Shield volcano
+Ostry	RU	58.18 160.82	2552	Stratovolcano
+Otdelniy	RU	52.221 157.435	814	Shield volcano
+Overo, Cerro	CL	-23.52 -67.67	4555	Maar
+Ozernoy	RU	51.88 157.38	562	Shield volcano
+Pacaya	GT	14.382 -90.601	2569	Complex volcano	1964
+Paco	PH	9.593 125.52	524	Stratovolcano
+Pagan	MP	18.13 145.8	570	Stratovolcano	1964
+Paka	KE	0.92 36.18	1697	Shield volcano	BC
+Palena Volcanic Group	CL	-43.42 -72.83	2991	Stratovolcano	1800
+Pali-Aike Volcanic Field	CL	-52.082 -69.698	282	Cinder cone	BC
+Palinuro	IT	39.48 14.83	-70	Submarine volcano	BC
+Palomo	CL	-34.608 -70.295	4860	Stratovolcano
+Paluweh	ID	-8.32 121.708	875	Stratovolcano	1964
+Pampa Luxsar	BO	-20.85 -68.2	5543	Volcanic field
+Panarea	IT	38.638 15.064	399	Stratovolcano	1
+Pantelleria	IT	36.77 12.02	836	Shield volcano	1800
+Pantojo, Cerro	CL	-40.77 -71.95	1897	Stratovolcano
+Papandayan	ID	-7.32 107.73	2643	Stratovolcano	1900
+Papayo	MX	19.308 -98.7	3600	Lava dome
+Paricutin Volcanic Field	MX	19.48 -102.25	3860	Cinder cone	1900
+Parinacota	CL	-18.166 -69.142	6336	Stratovolcano
+Patah	ID	-4.257 103.306	2836	Unknown
+Patoc	PH	17.147 120.98	1865	Stratovolcano
+Patuha	ID	-7.162 107.4	2422	Stratovolcano
+Paulet	AQ	-63.579 -55.78	353	Cinder cone
+Pavlof	US	55.417 -161.894	2493	Stratovolcano	1964
+Pavlof Sister	US	55.457 -161.854	2142	Stratovolcano	1700
+Payun Matru	AR	-36.422 -69.241	3715	Shield volcano
+Peinado	AR	-26.623 -68.116	5741	Stratovolcano
+Pelee	FR	14.809 -61.166	1372	Stratovolcano	1900
+Penanggungan	ID	-7.616 112.62	1631	Stratovolcano
+Pendan	ID	-2.82 102.02	0	Unknown
+Penguin Island	AQ	-62.1 -57.93	180	Stratovolcano	1900
+Perbakti-Gagak	ID	-6.75 106.675	1726	Stratovolcano
+Petacas	CO	1.57 -76.78	3280	Lava dome
+Peter I Island	AQ	-68.85 -90.58	1640	Shield volcano
+Peuet Sague	ID	4.903 96.289	2785	Complex volcano	1964
+Pico	PT	38.47 -28.4	2351	Stratovolcano	1700
+Pico Fracture Zone		38.75 -38.08	-4200	Submarine volcano	1800
+Picos Fissural Volcanic System	PT	37.78 -25.67	350	Pyroclastic cone	1500
+Piip	RU	55.42 167.33	-300	Submarine volcano	BC
+Pinacate	MX	31.85 -113.5	1183	Cinder cone
+Pinatubo	PH	15.13 120.35	1486	Stratovolcano	1964
+Pinta	EC	0.58 -90.75	729	Shield volcano	1900
+Piparo	TT	10 -61	140	Mud volcano	1964
+Piratkovsky	RU	52.113 157.849	1322	Stratovolcano
+Planchon-Peteroa	CL	-35.223 -70.568	3977	Caldera	1964
+Plat Pays, Morne	DM	15.255 -61.341	940	Stratovolcano	1500
+Platanar	CR	10.3 -84.366	2267	Stratovolcano
+Pleiades, The	AQ	-72.67 165.5	3040	Stratovolcano	BC
+Plosky	RU	55.2 158.47	1236	Shield volcano
+Plosky	RU	57.83 160.25	1255	Shield volcano
+Poas	CR	10.2 -84.233	2697	Stratovolcano	1964
+Pocdol Mountains	PH	13.05 123.958	1102	Compound volcano
+Poco Leok	ID	-8.68 120.48	1675	Unknown
+Pogranychny	RU	56.85 159.8	1427	Shield volcano
+Popa	MM	20.92 95.25	1518	Stratovolcano	BC
+Popocatepetl	MX	19.023 -98.622	5393	Stratovolcano	1964
+Porak	AM	40.028 45.74	3029	Stratovolcano	BC
+Possession, Ile de la	TF	-46.42 51.75	934	Stratovolcano
+Prestahnukur	IS	64.583 -20.666	1385	Subglacial volcano	BC
+Prevo Peak	RU	47.014 152.117	1360	Stratovolcano	1800
+Prieto, Cerro	MX	32.418 -115.305	223	Lava dome
+Prince Edward Island	ZA	-46.63 37.95	672	Shield volcano
+Protector Seamounts		-55.912 -28.167	-55	Submarine volcano	1900
+Puesto Cortaderas	AR	-37.567 -69.617	970	Pyroclastic cone
+Pular	CL	-24.188 -68.054	6233	Stratovolcano	1964
+Pulosari	ID	-6.343 105.978	1324	Caldera
+Pululahua	EC	0.046 -78.49	3360	Caldera	BC
+Puntiagudo-Cordon Cenizos	CL	-40.969 -72.264	2493	Stratovolcano	1800
+Purace	CO	2.32 -76.4	4650	Stratovolcano	1964
+Purico Complex	CL	-23 -67.75	5703	Pyroclastic shield
+Putana	BO	-22.557 -67.853	5884	Stratovolcano	1964
+Puyehue-Cordon Caulle	CL	-40.59 -72.117	2236	Stratovolcano
+Puyuhuapi	CL	-44.3 -72.53	524	Stratovolcano
+Qal'eh Hasan Ali	IR	29.4 57.57	0	Maar
+Qualibou	LC	13.83 -61.05	777	Caldera	1700
+Quetrupillan	CL	-39.496 -71.722	2360	Caldera	1800
+Quezaltepeque	GT	14.57 -89.45	1200	Volcanic field
+Quill, The	NL	17.478 -62.96	601	Stratovolcano	1
+Quilotoa	EC	-0.859 -78.904	3914	Caldera	1
+Quimsachata-Oroscocha	PE	-14.131 -71.363	3848	Stratovolcano
+Rabaul	PG	-4.246 152.194	688	Pyroclastic shield	1964
+Ragang	PH	7.691 124.507	2790	Stratovolcano	1900
+Rahah, Harrat ar	SA	27.8 36.17	1950	Volcanic field
+Rahat, Harrat	SA	23.08 39.78	1744	Volcanic field	1
+Raikoke	RU	48.292 153.25	551	Stratovolcano	1900
+Rainier	US	46.853 -121.76	4392	Stratovolcano	1800
+Rajabasa	ID	-5.78 105.625	1281	Stratovolcano
+Rakkibetsudake [Demon]	RU	45.5 148.85	1205	Stratovolcano
+Ranakah	ID	-8.637 120.53	2288	Lava dome	1964
+Ranau	ID	-4.871 103.925	1854	Caldera
+Raoul Island		-29.27 -177.92	516	Stratovolcano	1964
+Rapa Nui	CL	-27.114 -109.356	501	Shield volcanoes
+Rasshua	RU	47.77 153.02	956	Stratovolcano	1900
+Raung	ID	-8.119 114.056	3260	Stratovolcano	1964
+Rausudake	JP	44.076 145.122	1660	Stratovolcano	1800
+Raususan [Mendeleev]	RU	43.979 145.733	882	Stratovolcano	1800
+Recheschnoi	US	53.157 -168.539	1984	Stratovolcano
+Reclus	CL	-50.964 -73.58	1403	Stratovolcano	BC
+Red Hill-Quemado	US	34.25 -108.83	2300	Volcanic field	BC
+Redoubt	US	60.485 -152.742	3108	Stratovolcano	1964
+Reporoa	NZ	-38.42 176.33	592	Caldera	1
+Resago, Volcan	AR	-36.461 -70.903	1890	Cinder cone
+Reventador	EC	-0.077 -77.656	3562	Stratovolcano	1964
+Reykjanes	IS	63.817 -22.717	140	Crater rows	1
+Reykjaneshryggur	IS	63.67 -23.33	80	Submarine volcanoes	1964
+Riendengan-Sempu	ID	1.13 124.758	1549	Caldera
+Rincon de la Vieja	CR	10.83 -85.324	1729	Complex volcano	1964
+Rinjani	ID	-8.42 116.47	3726	Stratovolcano	1964
+Risco Plateado	AR	-34.917 -69.981	4999	Stratovolcano
+Rishirizan	JP	45.179 141.242	1721	Stratovolcano	BC
+Ritter Island	PG	-5.519 148.115	75	Stratovolcano	1964
+Robinson Crusoe	CL	-33.658 -78.85	922	Shield volcano	1800
+Rocard	PF	-17.662 -148.586	-2515	Submarine volcano
+Romanche Fracture Zone		-0.433 -19.596	-1528	Submarine volcano	1800
+Romanovka	RU	55.65 158.8	1442	Stratovolcano
+Romeral	CO	5.203 -75.363	3769	Stratovolcano	1700
+Rota	NI	12.55 -86.75	832	Stratovolcano
+Roundtop	US	54.8 -163.589	1871	Stratovolcano
+Royal Society Range	AQ	-78.25 163.33	3000	Cinder cone
+Ruang	ID	2.3 125.37	703	Stratovolcano	1900
+Ruapehu	NZ	-39.28 175.57	2797	Stratovolcano	1964
+Ruby	MP	15.605 145.572	-174	Submarine volcano	1900
+Rucharuyama [Golets-Tornyi Group]	RU	45.25 148.35	442	Pyroclastic cone
+Rudakov	RU	45.874 149.819	532	Stratovolcano
+Ruiz, Nevado del	CO	4.892 -75.324	5279	Stratovolcano	1964
+Rumble II West	NZ	-35.353 178.527	-1200	Submarine volcano
+Rumble III	NZ	-35.745 178.478	-220	Submarine volcano	1964
+Rumble IV	NZ	-36.13 178.05	-500	Submarine volcano
+Rumble V	NZ	-36.142 178.196	-400	Submarine volcano
+Rungwe	TZ	-9.135 33.668	2953	Stratovolcano
+Ruruidake [Smirnov]	RU	44.454 146.139	1481	Stratovolcano
+SW Usangu Basin	TZ	-8.75 33.8	2179	Lava dome
+Saba	NL	17.63 -63.23	887	Stratovolcano	1500
+Sabalan	IR	38.268 47.835	4784	Stratovolcano
+Sabancaya	PE	-15.787 -71.857	5960	Stratovolcanoes	1964
+Sahand	IR	37.75 46.43	3707	Stratovolcano
+Sairecabur	CL	-22.719 -67.891	5961	Stratovolcano
+Sakar	PG	-5.414 148.094	947	Stratovolcano
+Salak	ID	-6.716 106.733	2218	Stratovolcano	1900
+Salton Buttes	US	33.197 -115.616	-40	Cinder cone
+Samsari Volcanic Center	GE	41.542 43.7	3290	Lava cone
+San Borja Volcanic Field	MX	28.5 -113.75	1360	Cinder cone
+San Carlos	GQ	3.35 8.52	2260	Shield volcano
+San Cristobal	NI	12.702 -87.004	1745	Stratovolcano	1964
+San Cristobal	EC	-0.88 -89.5	707	Shield volcano
+San Diego	SV	14.27 -89.48	781	Volcanic field
+San Felix		-26.27 -80.12	183	Shield volcano
+San Francisco Volcanic Field	US	35.347 -111.678	3850	Cinder cone	1
+San Joaquin	GQ	3.35 8.63	2009	Shield volcano
+San Jose	CL	-33.789 -69.895	6070	Stratovolcano	1900
+San Luis, Isla	MX	29.973 -114.408	183	Tuff cone
+San Marcelino	SV	13.853 -89.63	2381	Stratovolcano	1900
+San Martin	MX	18.57 -95.2	1660	Shield volcano	1700
+San Miguel	SV	13.434 -88.269	2130	Stratovolcano	1964
+San Pablo Volcanic Field	PH	14.12 121.3	1090	Stratovolcano
+San Pedro-Pellado	CL	-35.989 -70.849	3621	Stratovolcano
+San Pedro-San Pablo	CL	-21.888 -68.391	6142	Stratovolcano	1900
+San Quintin Volcanic Field	MX	30.468 -115.996	260	Cinder cone
+San Salvador	SV	13.734 -89.294	1893	Stratovolcano	1900
+San Vicente	SV	13.595 -88.837	2149	Stratovolcano
+Sanbesan	JP	35.141 132.622	1126	Caldera	BC
+Sand Mountain Field	US	44.38 -121.93	1664	Cinder cone	BC
+Sanford	US	62.22 -144.13	4949	Shield volcano
+Sanganguey	MX	21.45 -104.73	2340	Stratovolcano
+Sangay	EC	-2.005 -78.341	5286	Stratovolcano	1964
+Sangeang Api	ID	-8.2 119.07	1912	Complex volcano	1964
+Sano, Wai	ID	-8.735 120.007	1319	Caldera
+Santa Ana	SV	13.853 -89.63	2381	Stratovolcano	1900
+Santa Clara	US	37.257 -113.625	1465	Volcanic field
+Santa Cruz	EC	-0.62 -90.33	864	Shield volcano
+Santa Isabel	CO	4.818 -75.365	4944	Shield volcano	BC
+Santa Maria	GT	14.757 -91.552	3745	Stratovolcano	1964
+Santiago	EC	-0.22 -90.77	920	Shield volcano	1900
+Santiago, Cerro	GT	14.33 -89.87	1192	Volcanic field
+Santo Antao	CV	17.07 -25.17	1979	Stratovolcano
+Santo Tomas	PH	16.33 120.55	2260	Stratovolcano
+Santorini	GR	36.404 25.396	367	Shield volcano	1900
+Sao Jorge	PT	38.65 -28.08	1053	Fissure vent	1900
+Sao Tome	ST	0.32 6.72	2024	Shield volcano
+Sara Sara	PE	-15.33 -73.45	5522	Cinder cone
+Sarigan	MP	16.708 145.78	494	Stratovolcano
+Sarik-Gajah	ID	0.074 100.189	737	Pyroclastic cone
+Sarychev Peak	RU	48.092 153.2	1496	Stratovolcano	1964
+Sashiusudake [Baransky]	RU	45.1 148.019	1128	Stratovolcano	1900
+Satah Mountain	CA	52.47 -124.7	1921	Volcanic field
+Saunders	GS	-57.8 -26.483	843	Stratovolcano	1800
+Savaii	WS	-13.612 -172.525	1858	Shield volcano	1900
+Savo	SB	-9.13 159.82	455	Stratovolcano	1800
+Sawad, Harra Es-	YE	13.58 46.12	1737	Volcanic field	1
+Schmidt	RU	54.92 160.63	2020	Shield volcano
+Seal Nunataks Group	AQ	-65.03 -60.05	368	Pyroclastic cone	1800
+Seamount X	GU	13.25 144.02	-1230	Submarine volcano
+Sedanka Lava Field	RU	57.317 160.067	1399	Shield volcano
+Segererua Plateau	KE	1.57 37.9	699	Pyroclastic cone
+Seguam	US	52.315 -172.51	1054	Stratovolcano	1964
+Segula	US	52.015 178.136	1160	Stratovolcano
+Sekincau Belirang	ID	-5.107 104.317	1717	Caldera
+Semeru	ID	-8.108 112.922	3657	Stratovolcano	1964
+Semisopochnoi	US	51.93 179.58	1221	Stratovolcano	1964
+Serdan-Oriental Volcanic Field	MX	19.27 -97.47	3485	Tuff cone
+Sergief	US	52.03 -174.93	560	Stratovolcano
+Serua	ID	-6.312 130.017	608	Stratovolcano	1900
+Sessagara	PG	-9.549 149.151	493	Unknown
+Sessagara Hills	PG	-9.554 149.128	493	Pyroclastic cone	1900
+Sete Cidades	PT	37.865 -25.785	842	Stratovolcano	1800
+Seulawah Agam	ID	5.448 95.658	1810	Stratovolcano	1800
+Severny	RU	58.28 160.87	1936	Shield volcano
+Shala	ET	7.457 38.557	2075	Stratovolcano
+Sharat Kovakab	SY	36.536 40.858	516	Volcanic field
+Shasta	US	41.409 -122.193	4317	Stratovolcano	1700
+Sheveluch	RU	56.653 161.36	3283	Stratovolcano	1964
+Shiga	JP	36.688 138.519	2041	Shield volcano
+Shikaribetsu Group	JP	43.28 143.08	1430	Lava dome
+Shikotsu	JP	42.688 141.38	1320	Caldera	1964
+Shiretoko-Iozan	JP	44.133 145.161	1562	Stratovolcano	1900
+Shirinki	RU	50.2 154.98	693	Stratovolcano
+Shishaldin	US	54.756 -163.97	2857	Stratovolcano	1964
+Shisheika	RU	57.153 161.09	355	Lava dome	BC
+Shishel	RU	57.45 160.37	2525	Shield volcano
+Sibualbuali	ID	1.556 99.255	1819	Stratovolcano
+Silali	KE	1.15 36.23	1528	Shield volcano	BC
+Silay	PH	10.77 123.23	1510	Stratovolcano
+Silverthrone	CA	51.518 -126.113	2860	Caldera
+Simbo	SB	-8.292 156.52	335	Stratovolcano
+Sinabung	ID	3.17 98.392	2460	Stratovolcano
+Sinarka	RU	48.873 154.182	911	Stratovolcano	1800
+Singkut	ID	3.238 98.513	2181	Stratovolcano	1800
+Singu Plateau	MM	22.7 95.98	507	Fissure vent
+Singuil, Cerro	SV	14.054 -89.631	926	Cinder cone
+Siple	AQ	-73.43 -126.67	3110	Shield volcano
+Sirung	ID	-8.497 124.131	1347	Complex volcano	1964
+Slamet	ID	-7.242 109.208	3428	Stratovolcano	1964
+Smith Volcano	PH	19.523 121.94	2090	Stratovolcano	1900
+Snaefell	IS	64.798 -15.56	1833	Stratovolcano
+Snaefellsjokull	IS	64.8 -23.783	1446	Stratovolcano	1
+Snegovoy	RU	58.2 160.97	2169	Shield volcano
+Snezhniy	RU	58.02 160.8	2169	Shield volcano
+Snowy Mountain	US	58.336 -154.682	2162	Stratovolcano
+Soche	EC	0.552 -77.58	3955	Stratovolcano	BC
+Socompa	AR	-24.396 -68.246	6031	Stratovolcano	BC
+Socorro	MX	18.78 -110.95	1050	Shield volcano	1964
+Soda Lakes	US	39.525 -118.878	1251	Lava dome
+Sofugan		29.794 140.342	99	Submarine volcano
+Sollipulli	CL	-38.97 -71.52	2282	Caldera	1
+Solo, El	CL	-27.105 -68.713	6205	Complex volcano
+Soputan	ID	1.112 124.737	1785	Stratovolcano	1964
+Sorikmarapi	ID	0.686 99.539	2145	Stratovolcano	1964
+Sork Ale	ET	13.18 41.725	1611	Stratovolcano
+Sotara	CO	2.108 -76.592	4400	Stratovolcano
+Soufriere Guadeloupe	FR	16.044 -61.664	1467	Stratovolcano	1964
+Soufriere Hills	MS	16.72 -62.18	915	Stratovolcano	1964
+Soufriere St. Vincent	VC	13.33 -61.18	1220	Stratovolcano	1964
+South Sarigan Seamount	MP	16.58 145.78	-184	Submarine	1964
+South Sister	US	44.1 -121.77	3157	Complex volcano	BC
+Southern EPR at 17.5°S-Segment K		-17.436 -113.206	-2566	Submarine volcano	1900
+Southern EPR at 18.2°S-Segment J		-18.175 -113.35	-2650	Submarine volcano	1800
+Southern EPR at 18.5°S-Segment I		-18.53 -113.42	-2600	Submarine volcano	1900
+Southern EPR at 8°S		-8.27 -107.95	-2800	Submarine volcano	1900
+Southern Sikhote-Alin	RU	44.5 135.5	0	Volcanic field
+Southern Thule	GS	-59.442 -27.225	1075	Stratovolcano	1964
+Spectrum Range	CA	57.43 -130.68	2430	Shield volcano
+Spokoiny	RU	58.13 160.82	2171	Stratovolcano	BC
+Spurr	US	61.299 -152.251	3374	Stratovolcano	1964
+Squaw Ridge Field	US	43.472 -120.754	1711	Volcanic field
+Srednii	RU	47.586 152.893	36	Submarine volcano
+St. Andrew Strait	PG	-2.38 147.35	270	Complex volcano	1900
+St. Catherine	GD	12.15 -61.67	840	Stratovolcano
+St. Helens	US	46.2 -122.18	2549	Stratovolcano	1964
+St. Michael	US	63.45 -162.12	715	Shield volcano
+St. Paul		-38.72 77.53	268	Stratovolcano	1700
+St. Paul Island	US	57.167 -170.213	203	Shield	BC
+Steller	US	58.43 -154.39	2279	Unknown
+Stepovak Bay 2	US	55.913 -160.041	1323	Cinder cone
+Stepovak Bay 3	US	55.929 -160.002	1555	Cinder cone
+Stepovak Bay 4	US	55.954 -159.954	1557	Stratovolcano
+Stepovak Bay Group	US	55.917 -160.017	1633	Volcanic field
+Stromboli	IT	38.789 15.213	924	Stratovolcano	1964
+Sturge Island	AQ	-67.4 164.83	1167	Stratovolcano
+Submarine Volcano NNE of Iriomotejima	JP	24.57 123.93	-200	Submarine volcano	1900
+Suchitan	GT	14.4 -89.78	2042	Stratovolcano
+Suiyo Seamount	JP	28.575 140.633	-991	Submarine volcano
+Sukaria Caldera	ID	-8.792 121.77	1500	Caldera
+Sulu Range	PG	-5.5 150.942	610	Hydrothermal field
+Sumaco	EC	-0.538 -77.626	3990	Stratovolcano	1800
+Sumbing	ID	-2.414 101.728	2507	Stratovolcano	1900
+Sumbing	ID	-7.384 110.07	3370	Stratovolcano	1700
+Sumisujima	JP	31.44 140.051	136	Submarine volcano	1900
+Sundoro	ID	-7.302 109.996	3149	Stratovolcano	1964
+Suoh	ID	-5.25 104.27	1000	Maar	1900
+Suphan Dagi	TR	38.92 42.82	4434	Stratovolcano
+Supply Reef	MP	20.13 145.1	-8	Submarine volcano	1964
+Suretamatai	VU	-13.8 167.47	921	Complex volcano	1964
+Suswa	KE	-1.151 36.357	2356	Shield volcano
+Suwanosejima	JP	29.638 129.714	796	Stratovolcano	1964
+Ta'u	AS	-14.23 -169.454	931	Shield volcano
+Taal	PH	14.011 120.998	311	Stratovolcano	1964
+Taapaca	CL	-18.1 -69.5	5860	Lava dome
+Taburete	SV	13.435 -88.532	1172	Stratovolcano
+Tacana	GT	15.132 -92.109	4064	Stratovolcano	1964
+Tacora	CL	-17.721 -69.773	5960	Stratovolcano
+Tafahi	WS	-15.85 -173.72	546	Submarine volcano	1964
+Taftan	IR	28.6 61.13	3940	Stratovolcano
+Tafu-Maka	WS	-15.37 -174.23	-1400	Submarine volcano	1964
+Tahalra Volcanic Field	DZ	22.67 5	1467	Pyroclastic cones
+Tahual	GT	14.43 -89.9	1716	Stratovolcano
+Tair, Jebel at	YE	15.55 41.83	244	Stratovolcano	1800
+Taisetsuzan	JP	43.664 142.854	2291	Stratovolcano	1
+Tajumulco	GT	15.043 -91.903	4203	Stratovolcano
+Takaharayama	JP	36.9 139.777	1795	Stratovolcano
+Takahe	AQ	-76.28 -112.08	3460	Shield volcano	BC
+Takawangha	US	51.873 -178.006	1449	Stratovolcano
+Takuan Group	PG	-6.442 155.608	2210	Volcanic complex
+Talagabodas	ID	-7.208 108.07	2201	Stratovolcano
+Talakmau	ID	0.079 99.98	2911	Complex volcano
+Talang	ID	-0.979 100.681	2575	Stratovolcano	1964
+Tambo Quemado	BO	-18.62 -68.75	4215	Maar
+Tambora	ID	-8.25 118	2850	Stratovolcano	1964
+Tampomas	ID	-6.764 107.961	1690	Stratovolcano
+Tana	US	52.83 -169.77	1170	Stratovolcanoes
+Tanaga	US	51.885 -178.146	1806	Stratovolcano	1900
+Tandikat-Singgalang	ID	-0.39 100.331	2879	Stratovolcano	1900
+Tangaroa	NZ	-36.321 178.028	-600	Submarine volcano
+Tangkoko-Duasudara	ID	1.518 125.185	1334	Stratovolcano	1800
+Tangkuban Parahu	ID	-6.77 107.6	2084	Stratovolcano	1964
+Tao-Rusyr Caldera	RU	49.34 154.725	1272	Stratovolcano	1900
+Tara, Batu	ID	-7.791 123.585	633	Stratovolcano	1800
+Tarakan	ID	1.832 127.825	317	Pyroclastic cone
+Taranaki	NZ	-39.3 174.07	2518	Stratovolcano	1700
+Taryatu-Chulutu	MN	48.133 99.95	2326	Volcanic field
+Tat Ali	ET	13.284 41.063	655	Shield volcano
+Tata Sabaya	BO	-19.13 -68.53	5430	Unknown
+Tatun Volcanic Group	TW	25.178 121.553	1120	Stratovolcano
+Taunshits	RU	54.528 159.804	2301	Stratovolcano	BC
+Taupo	NZ	-38.781 175.893	760	Caldera	1
+Taveuni	FJ	-16.841 -179.964	1241	Shield volcano	BC
+Tavui	PG	-4.109 152.213	200	Caldera	BC
+Teahitia	PF	-17.564 -148.821	-1743	Submarine volcano
+Tecapa	SV	13.494 -88.502	1593	Stratovolcano
+Tecuamburro	GT	14.156 -90.407	1845	Stratovolcano	BC
+Telica	NI	12.606 -86.84	1036	Stratovolcano	1964
+Telomoyo	ID	-7.362 110.4	1864	Stratovolcano
+Telong, Bur ni	ID	4.769 96.821	2617	Stratovolcano	1900
+Tenchozan	JP	44.044 145.086	1046	Crater rows
+Tenduruk Dagi	TR	39.356 43.874	3514	Shield volcano
+Tenerife	ES	28.271 -16.641	3715	Stratovolcano	1900
+Tengchong	CN	25.23 98.5	2865	Pyroclastic cone	1500
+Tengger Caldera	ID	-7.942 112.95	2329	Stratovolcano	1964
+Tenorio	CR	10.673 -85.015	1916	Stratovolcano
+Teon	ID	-6.976 129.144	728	Stratovolcano	1900
+Tepi	ET	7.42 35.43	2728	Shield volcano
+Terceira	PT	38.73 -27.32	1023	Stratovolcano	1964
+Terpuk	RU	57.2 159.83	765	Shield volcano	BC
+Theistareykir	IS	65.883 -16.967	563	Shield volcano	BC
+Thompson Island		-53.93 5.5	0	Submarine volcano
+Thordarhyrna	IS	62.27 -17.6	1659	Stratovolcano	1900
+Thordarhyrna	IS	64.267 -17.617	1650	Stratovolcano	1900
+Three Sisters	US	44.133 -121.767	3159	Complex volcano	1
+Tianshan Volc Group	CN	42.5 82.5	0	Volcanic field	1
+Ticsani	PE	-16.759 -70.598	5382	Stratovolcano
+Tigalalu	ID	0.07 127.42	422	Unknown
+Tigre, El	SV	13.47 -88.43	1640	Stratovolcano
+Tigre, Isla del	HN	13.274 -87.639	774	Stratovolcano
+Tilocalar	CL	-23.97 -68.13	3109	Stratovolcano
+Tin Zaouatene Volcanic Field	ML	19.83 2.83	700	Volcanic field
+Tinakula	SB	-10.386 165.804	796	Stratovolcano	1964
+Tindfjallajokull	IS	63.783 -19.716	1464	Stratovolcano
+Tinguiririca	CL	-34.814 -70.352	4280	Stratovolcano	1900
+Tipas	AR	-27.196 -68.561	6658	Complex volcano
+Titan Ridge	PG	-3.03 147.78	-1300	Submarine volcano	1964
+Titila	RU	57.406 160.108	1523	Shield volcano
+Tjornes Fracture Zone	IS	66.309 -17.118	-75	Submarine volcano	1800
+Tlevak Strait-Suemez Island	US	55.25 -133.3	50	Volcanic field
+Toba	ID	2.608 98.842	2157	Caldera
+Tobaru	ID	1.63 127.67	1035	Unknown
+Todoko-Ranu	ID	1.239 127.456	979	Caldera
+Todra Volcanic Field	NE	17.68 8.5	1780	Volcanic field
+Tofua	TO	-19.75 -175.07	515	Caldera	1900
+Tofua Arc at 18.3°S	TO	-18.325 -174.365	-40	Submarine volcano	1964
+Tofua Arc at 20.9°S	TO	-20.852 -175.55	-296	Submarine volcano	1964
+Tofua Arc at 21.1°S	TO	-21.15 -175.75	-65	Submarine volcano
+Tofua Arc at 21.3°S	TO	-21.338 -175.65	-68	Submarine volcano	1900
+Toh, Tarso	TD	21.33 16.33	2000	Volcanic field
+Tokachidake	JP	43.418 142.686	2077	Stratovolcano	1964
+Tolbachik	RU	55.832 160.326	3611	Shield volcano	1964
+Tolhuaca	CL	-38.31 -71.645	2739	Stratovolcano
+Tolima, Nevado del	CO	4.658 -75.33	5215	Stratovolcano	1900
+Toliman	GT	14.612 -91.189	3158	Stratovolcano
+Tolmachev Dol	RU	52.63 157.58	1021	Cinder cone
+Toluca, Nevado de	MX	19.108 -99.758	4680	Stratovolcano	BC
+Tomariyama [Golovnin]	RU	43.844 145.504	535	Caldera	1800
+Tombel Graben	CM	4.758 9.717	500	Cinder cones
+Tondano Caldera	ID	1.23 124.83	1202	Caldera
+Toney Mountain	AQ	-75.8 -115.83	3595	Shield volcano
+Tongariro	NZ	-39.157 175.632	1978	Stratovolcano	1964
+Tore	PG	-5.835 154.935	2175	Lava cone
+Torfajokull	IS	63.892 -19.122	1280	Stratovolcano	1
+Toroeng Prong	VN	14.93 108	800	Cinder cone
+Tortuga, Isla	MX	27.438 -111.881	224	Shield volcano
+Tosa Sucha	ET	5.92 37.57	1650	Cinder cone
+Toshima	JP	34.52 139.279	508	Stratovolcano
+Tousside, Tarso	TD	21.03 16.45	3299	Stratovolcano
+Towada	JP	40.51 140.88	1011	Caldera	1
+Toya	JP	42.544 140.839	733	Stratovolcano	1964
+Traitor's Head	VU	-18.754 169.238	817	Stratovolcano	1800
+Tralihue	CL	-38.509 -70.898	2448	Cinder cone
+Tres Virgenes	MX	27.47 -112.591	1934	Stratovolcano	BC
+Tri Sestry	RU	45.93 149.92	998	Stratovolcano
+Trident	US	58.236 -155.1	1864	Stratovolcano	1964
+Trindade		-20.514 -29.331	600	Stratovolcano
+Tristan da Cunha		-37.092 -12.28	2060	Stratovolcano	1900
+Trois Pitons, Morne	DM	15.37 -61.33	1387	Lava dome	1800
+Trollagigar	IS	64.43 -18.13	1000	Crater rows	1800
+Trolon	AR	-37.738 -70.906	2360	Lava domes
+Tromen	AR	-37.142 -70.03	3978	Stratovolcano
+Tromen Volcanic Plateau	AR	-37.144 -70.033	4114	Pyroclastic cone
+Tronador	CL	-41.157 -71.885	3478	Stratovolcano
+Tseax River Cone	CA	55.111 -128.899	612	Pyroclastic cone	1700
+Tshibinda	CD	-2.32 28.75	1460	Cinder cone
+Tskhouk-Karckar	AZ	39.742 45.992	3139	Pyroclastic cones	BC
+Tuhua/Mayor Island	NZ	-37.28 176.25	355	Shield volcano	BC
+Tujle, Cerro	CL	-23.83 -67.95	3550	Stratovolcano
+Tumble Buttes	US	40.68 -121.55	2191	Cinder cone
+Tungnafellsjokull	IS	64.75 -17.916	1523	Stratovolcano
+Tungurahua	EC	-1.467 -78.442	5023	Stratovolcano	1964
+Tunkin Depression	RU	51.5 102.5	1200	Volcanic field
+Tupungatito	AR	-33.425 -69.797	5660	Stratovolcano	1964
+Turfan	CN	42.9 89.25	0	Cone	1
+Turrialba	CR	10.025 -83.767	3340	Stratovolcano	1800
+Tutuila	AS	-14.29 -170.702	653	Tuff cone
+Tutupaca	PE	-17.026 -70.372	5801	Stratovolcano	1900
+Tuya Volcanic Field	CA	59.37 -130.58	2123	Volcanic field
+Tuzgle	AR	-24.05 -66.48	5486	Stratovolcano
+Tuzovsky	RU	57.32 159.967	1516	Shield volcano
+Twin Buttes	US	40.78 -121.6	1631	Cinder cone
+Ubehebe Craters	US	37.02 -117.45	752	Maar
+Ubinas	PE	-16.345 -70.897	5608	Stratovolcano	1964
+Udina	RU	55.758 160.527	2886	Stratovolcano
+Udintsev Transform		-56.153 -143.373	-5700	Submarine volcano
+Udokan Plateau	RU	56.28 117.77	2180	Shield volcano	BC
+Ugashik-Peulik	US	57.751 -156.368	1474	Stratovolcano	1800
+Uinkaret Field	US	36.38 -113.13	1555	Volcanic field
+Uka	RU	57.706 160.59	1607	Shield volcano
+Ukinrek Maars	US	57.834 -156.52	91	Maar	1964
+Uksichan	RU	56.08 158.38	1692	Shield volcano
+Ulawun	PG	-5.05 151.33	2334	Stratovolcano	1964
+Uliaga	US	53.065 -169.77	888	Stratovolcano
+Ulleungdo	KR	37.5 130.87	984	Stratovolcano	BC
+Umboi	PG	-5.592 147.892	1335	Complex volcano
+Umm Arafieb, Jebel	SD	18.17 33.83	0	Shield volcano
+Ungaran	ID	-7.188 110.346	2033	Stratovolcano
+Unzendake	JP	32.761 130.299	1483	Complex volcano	1964
+Upolu	WS	-13.935 -171.72	1100	Shield volcano
+Uratman	RU	47.12 152.25	678	Somma volcano
+Ushishur	RU	47.513 152.814	357	Caldera	1800
+Ushkovsky	RU	56.113 160.509	3943	Compound volcano	1800
+Usulutan	SV	13.419 -88.471	1449	Stratovolcano
+Utila Island	HN	16.1 -86.9	74	Pyroclastic cone
+Uwayrid, Harrat	SA	27.08 37.25	1920	Volcanic field	1
+Uzon	RU	54.489 159.974	1617	Caldera	BC
+Vailulu'u	AS	-14.215 -169.058	-592	Submarine volcano
+Vaiyots-Sar	AM	39.797 45.497	2575	Unknown
+Vakak Group	AF	34.25 67.97	3190	Volcanic field
+Vakinankaratra	MG	-19.85 46.942	2644	Cinder cone
+Valle, El	PA	8.58 -80.17	1185	Stratovolcano
+Veer	RU	53.753 158.448	520	Stratovolcano	BC
+Veniaminof	US	56.17 -159.38	2507	Stratovolcano	1964
+Verkhovoy	RU	56.52 159.53	1400	Shield volcano
+Vernadsky Ridge	RU	50.55 155.97	1183	Cinder cone
+Vestmannaeyjar	IS	63.416 -20.266	283	Submarine volcano	1964
+Vesuvius	IT	40.821 14.426	1281	Complex volcano	1900
+Veteran	VN	9.83 109.05	-50	Submarine volcano
+Victory	PG	-9.2 149.072	1832	Stratovolcano	1900
+Viedma, Volcan	AR	-49.358 -73.28	1300	Subglacial volcano	1964
+Villarrica	CL	-39.42 -71.93	2847	Stratovolcano	1964
+Vilyuchinsky	RU	52.7 158.28	2173	Stratovolcano	BC
+Visoke	RW	-1.458 29.485	3696	Stratovolcano	1900
+Visokiy	RU	52.435 157.933	1227	Shield volcano
+Vitim Volcanic Field	RU	53.75 113.25	1250	Cinder cone
+Voon, Tarso	TD	20.92 17.28	3100	Stratovolcano
+Voyampolsky	RU	58.374 160.631	1103	Shield volcano
+Vsevidof	US	53.13 -168.693	2160	Stratovolcano	1800
+Vulcano	IT	38.404 14.962	500	Stratovolcano	1800
+Vulsini	IT	42.6 11.93	800	Caldera	BC
+Vysoky	RU	55.064 160.765	2129	Stratovolcano
+Waesche	AQ	-77.17 -126.88	3292	Shield volcano
+Wallis Islands	WF	-13.3 -176.17	143	Shield volcano
+Walvis Ridge at 33°S		-32.958 -5.22	-1200	Submarine	1964
+Wapi Lava Field	US	42.886 -113.217	1597	Shield volcano	BC
+Washiba-Kumonotaira	JP	36.408 137.594	2924	Shield volcano	BC
+Watt, Morne	DM	15.307 -61.305	1224	Stratovolcanoes	1900
+Wau-en-Namus	LY	25.05 17.55	547	Caldera
+Wayang-Windu	ID	-7.208 107.63	2182	Lava dome
+Wells Gray-Clearwater	CA	52.33 -120.57	950	Cinder cone	1500
+West Crater	US	45.88 -122.08	1329	Volcanic field	BC
+West Eifel Volcanic Field	DE	50.17 6.85	600	Maar	BC
+West Mata	WS	-15.1 -173.75	-1174	Submarine volcano	1964
+West Valley Segment	CA	48.78 -128.64	-2550	Submarine
+Westdahl	US	54.516 -164.65	1563	Stratovolcano	1964
+Wetar	ID	-6.642 126.65	282	Stratovolcano	1500
+Whakaari/White Island	NZ	-37.52 177.18	294	Stratovolcano	1964
+Whangarei	NZ	-35.75 174.27	397	Cinder cone
+Wilis	ID	-7.808 111.758	2563	Stratovolcano
+Witori	PG	-5.575 150.516	724	Caldera	1900
+Wolf	EC	0.02 -91.35	1710	Shield volcano	1964
+Wrangell	US	62.006 -144.017	4278	Shield volcano	1900
+Wright		-31.85 -179.18	-900	Submarine volcanoes
+Wudalianchi	CN	48.722 126.15	597	Volcanic field	1700
+Wurlali	ID	-7.125 128.675	868	Stratovolcano	1800
+Xianjindao	KP	41.33 128	0	Unknown	1500
+Yakedake	JP	36.227 137.587	2455	Stratovolcano	1964
+Yali	GR	36.671 27.14	180	Lava dome
+Yangudi	ET	10.58 41.042	1383	Complex volcano
+Yantarni	US	57.019 -157.185	1345	Stratovolcano	BC
+Yanteles	CL	-43.469 -72.782	1790	Stratovolcano	1800
+Yar, Jabal	SA	17.05 42.83	305	Volcanic field	1800
+Yasur	VU	-19.532 169.447	361	Stratovolcano	1964
+Yate	CL	-41.755 -72.396	2187	Stratovolcano
+Yavinsky	RU	51.533 156.629	646	Cinder cone
+Yelia	PG	-7.05 145.858	3384	Stratovolcano
+Yellowstone	US	44.43 -110.67	2805	Caldera	BC
+Yersey	ID	-7.53 123.95	-3800	Submarine volcano
+Yojoa, Lago	HN	14.964 -87.983	1060	Volcanic field
+Yokoatejima	JP	28.797 128.997	495	Stratovolcano
+Yokodake	JP	36.087 138.32	2480	Stratovolcano
+Yonemaru-Sumiyoshiike	JP	31.771 130.592	40	Maar	BC
+Yoteizan	JP	42.827 140.812	1898	Stratovolcano	BC
+Young Island	AQ	-66.42 162.47	1340	Stratovolcano
+Yucamane	PE	-17.184 -70.196	5495	Stratovolcano	1700
+Yufu-Tsurumi	JP	33.282 131.39	0	Lava dome	1
+Yumia, Cerro	BO	-21.5 -67.5	4050	Cone
+Yunaska	US	52.639 -170.632	550	Shield volcano	1900
+Zacate Grande, Isla	HN	13.33 -87.63	640	Stratovolcano
+Zaozan [Zaosan]	JP	38.144 140.44	1841	Complex volcano	1900
+Zaozerny	RU	56.88 159.95	1349	Shield volcano
+Zapatera	NI	11.73 -85.82	629	Shield volcano
+Zavaritsky	RU	53.905 158.385	1547	Cinder cones	BC
+Zavaritzki Caldera	RU	46.918 151.952	612	Caldera	1900
+Zavodovski	GS	-56.3 -27.57	551	Stratovolcano	1800
+Zealandia Bank	MP	16.88 145.85	0	Stratovolcano
+Zengyu	TW	26.18 122.458	-418	Submarine volcano	1900
+Zheltovsky	RU	51.577 157.328	1926	Stratovolcano	1964
+Zhupanovsky	RU	53.589 159.15	2899	Compound volcano	1900
+Zimina	RU	55.862 160.603	3057	Stratovolcano
+Zitacuaro-Valle de Bravo	MX	19.4 -100.25	3500	Stratovolcano	1
+Zubair Group	YE	15.05 42.18	191	Shield volcano	1800
+Zukur	YE	14.02 42.75	624	Shield volcano
+Zuni-Bandera	US	34.8 -108	2550	Volcanic field	BC

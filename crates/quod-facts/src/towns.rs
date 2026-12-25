@@ -7,7 +7,7 @@ use quod_area::{pack, Pack};
 
 static TOWNS: Pack = pack!("../data/towns.txt", 0x533c90df695f650f);
 
-fn towns() -> impl Iterator<Item = City> {
+pub(crate) fn towns() -> impl Iterator<Item = City> {
     let mut head = ("", "", "");
     TOWNS.text().lines().filter(|l| !l.starts_with('#')).filter_map(move |l| {
         let f: Vec<&'static str> = l.split(['\t', ' ']).collect();

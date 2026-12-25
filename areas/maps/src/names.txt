@@ -1,0 +1,483 @@
+rNile
+rAmazon|amazonas|amazonas river
+rYangtze|yangtse|yangzi|chang jiang
+rMississippi
+rMissouri
+rYenisey|yenisei
+rYellow River|huang he|hwang ho
+rOb
+rIrtysh
+rParaná
+rCongo
+rAmur
+rLena
+rMekong
+rMackenzie
+rNiger
+rBrahmaputra
+rMurray
+rDarling
+rTocantins
+rVolga
+rEuphrates
+rTigris
+rMadeira
+rPurus
+rYukon
+rIndus
+rSão Francisco
+rSyr Darya
+rSalween
+rSt. Lawrence|saint lawrence river
+rRio Grande|rio bravo
+rLower Tunguska
+rDanube|donau
+rIrrawaddy|ayeyarwady
+rZambezi
+rVilyuy
+rAraguaia
+rGanges|ganga
+rAmu Darya
+rJapurá
+rParaguay
+rKolyma
+rOrinoco
+rSnake River
+rUral
+rArkansas
+rColorado
+rDnieper|dnepr|dnipro
+rOrange River
+rPechora
+rColumbia
+rOhio
+rSenegal
+rLimpopo
+rOkavango
+rBlue Nile
+rWhite Nile
+lCaspian Sea|caspian
+lLake Superior
+lLake Victoria
+lLake Huron
+lLake Michigan
+lLake Tanganyika
+lLake Baikal
+lGreat Bear Lake
+lLake Malawi|lake nyasa
+lGreat Slave Lake
+lLake Erie
+lLake Winnipeg
+lLake Ontario
+lLake Ladoga
+lLake Balkhash
+lLake Onega
+lLake Titicaca
+lLake Nicaragua
+lLake Athabasca
+lLake Turkana|lake rudolf
+lIssyk-Kul|issyk kul|ysyk kol
+lAral Sea
+lLake Chad
+lVänern|vanern
+lVättern|vattern
+lMälaren
+lLake Saimaa
+lLake Peipus|lake chudskoye
+lLake Geneva|lac leman|lake leman
+lLake Constance|bodensee
+lLake Garda|lago di garda|gardasee
+lLake Como|lago di como
+lLake Maggiore|lago maggiore
+lLake Lucerne|vierwaldstattersee
+lLake Zurich
+lLake Neuchâtel
+lLake Balaton
+lLake Ohrid
+lLoch Ness
+lLoch Lomond
+lWindermere
+lLough Neagh
+lDead Sea
+lSea of Galilee|lake tiberias|kinneret|lake kinneret
+lCrater Lake
+lLake Tahoe
+lGreat Salt Lake
+lLake Champlain
+lLake Vostok
+lLake O'Higgins
+lLake Matano
+lLake Toba
+lLake Biwa
+lLake Van
+lLake Sevan
+lQinghai Lake|koko nor
+lPoyang Lake
+lTonlé Sap
+lLake Taupo
+lLake Eyre
+lLake Albert
+lLake Kivu
+lLake Volta
+lLake Kariba
+lLake Nasser
+lLake Tana
+lLake Mead
+lLake Powell
+lLake Okeechobee
+lReindeer Lake
+lNettilling Lake
+lLake Urmia
+lLake Bled
+lChiemsee
+lLake Maracaibo
+lLake Khövsgöl|khuvsgul
+lInarijärvi
+mMount Everest|everest|chomolungma|sagarmatha|qomolangma
+mK2|mount godwin austen|chogori
+mKanchenjunga|kangchenjunga
+mLhotse
+mMakalu
+mCho Oyu
+mDhaulagiri
+mManaslu
+mNanga Parbat
+mAnnapurna
+mGasherbrum I
+mBroad Peak
+mGasherbrum II
+mShishapangma
+mBen Nevis
+mSnowdon|yr wyddfa
+mScafell Pike
+mSlieve Donard
+mCarrauntoohil|carrantuohill
+mZugspitze
+mGroßglockner|grossglockner
+mMonte Rosa
+mEiger
+mJungfrau
+mMatterhorn|monte cervino
+mMont Blanc|monte bianco|mount blanc
+mMount Ventoux
+mTriglav|mount triglav
+mMount Olympus|olympus
+mMount Vesuvius|vesuvius|vesuv
+mMount Etna|etna|aetna
+mStromboli
+mMount Fuji|fuji|fujiyama|fujisan
+mTeide|pico de teide|mount teide|pico del teide
+mMount Pico
+mMulhacén
+mAneto
+mGaldhøpiggen
+mKebnekaise
+mHvannadalshnúkur
+mTable Mountain
+mMount Kosciuszko|kosciuszko
+mAoraki Mount Cook|aoraki|mount cook|aoraki mount cook
+mMauna Loa
+mMauna Kea
+mPikes Peak
+mMount St. Helens|mount saint helens|st helens
+mMount Hood
+mMount Washington
+mMount Rainier|rainier
+mMount Whitney
+mMount Elbert
+mMount Sinai|jebel musa
+mMount Elbrus|elbrus
+mGerlachovský štít|gerlach
+mRysy
+mMusala
+mMoldoveanu Peak|moldoveanu
+mHoverla
+mKrakatoa|krakatau
+mMount Tambora|tambora
+mMount Pinatubo|pinatubo
+mMount Merapi
+mMount Rinjani
+mMount Kinabalu|kinabalu
+mCotopaxi
+mChimborazo
+mAdam's Peak
+mUluru|ayers rock
+mMount Kilimanjaro|kilimanjaro|kilimandscharo|uhuru peak
+mMount Kenya
+mMount Stanley
+mRas Dashen
+mMount Karisimbi
+mMount Elgon
+mMount Cameroon
+mToubkal|jebel toubkal
+mAconcagua|cerro aconcagua
+mOjos del Salado
+mHuascarán
+mLlullaillaco
+mIllimani
+mNevado Sajama
+mDenali|mount mckinley|mckinley
+mMount Logan
+mPico de Orizaba|citlaltepetl
+mMount Saint Elias
+mPopocatépetl|popo
+mIztaccíhuatl
+mMount Foraker
+mVinson Massif|mount vinson
+mMount Erebus
+mPuncak Jaya|carstensz pyramid
+mMount Wilhelm
+mMount Ararat|ararat|agri dagi
+mMount Damavand|damavand|demavend
+mDykh-Tau
+mShkhara
+mKazbek
+mWeisshorn
+mDom
+mBarre des Écrins
+mGran Paradiso
+mPiz Bernina
+mOrtler
+mMarmolada
+mWildspitze
+mWatzmann
+mSäntis
+mBrocken
+mSněžka|schneekoppe
+mNanda Devi
+mKailash
+mMount Aso
+mPaektu|mount paektu|paektu mountain|baekdu|baekdusan|changbai
+mHallasan
+mEmi Koussi
+mSugarloaf Mountain|sugarloaf|pao de acucar
+mMount Roraima
+mFitz Roy
+mPico Bolívar
+mPico Cristóbal Colón
+mMount Shasta
+mGrand Teton
+mEl Capitan
+mHalf Dome
+mMount Mitchell
+mClingmans Dome
+mMount Robson
+mVaalserberg
+mSignal de Botrange
+mMøllehøj
+mMount Ossa
+mMount Taranaki
+mMount Ruapehu
+mPiton de la Fournaise
+mPiton des Neiges
+mMount Nyiragongo
+mMount Olympus in Washington
+dSahara|sahara desert
+dArabian Desert
+dGobi
+dKalahari
+dPatagonian Desert
+dSyrian Desert
+dGreat Basin Desert
+dChihuahuan Desert
+dGreat Victoria Desert
+dKarakum Desert|karakum
+dSonoran Desert|sonora desert
+dKyzylkum Desert|kyzylkum
+dTaklamakan Desert|taklamakan|taklimakan
+dThar Desert|thar|great indian desert
+dGreat Sandy Desert
+dSimpson Desert
+dGibson Desert
+dAtacama Desert|atacama
+dNamib|namib desert
+dMojave Desert|mojave
+dNegev|negev desert
+dRub al Khali|empty quarter
+dLibyan Desert
+dDasht-e Kavir
+dDasht-e Lut
+dTabernas Desert
+dNubian Desert
+dDanakil Desert
+IGreenland
+iNew Guinea
+iBorneo|kalimantan
+IMadagascar
+iBaffin Island
+iSumatra
+iHonshu
+iVictoria Island
+iGreat Britain
+iEllesmere Island
+iSulawesi
+iSouth Island
+iJava
+iNorth Island
+iLuzon
+iNewfoundland
+ICuba
+IIceland
+iMindanao
+IIreland
+iHokkaido
+iHispaniola
+iSakhalin
+iBanks Island
+ISri Lanka
+iTasmania
+iDevon Island
+iTierra del Fuego
+iAxel Heiberg Island
+iSouthampton Island
+iSpitsbergen
+iNew Britain
+ITaiwan
+iKyushu
+iHainan
+iPrince of Wales Island
+iTimor
+iVancouver Island
+iSicily
+iSardinia
+iShikoku
+ICyprus
+iCorsica|corse
+iCrete|kreta
+iZealand|sjaelland
+IJamaica
+IPuerto Rico
+iHawaii Island|big island|the big island
+iMaui
+iOahu
+iLong Island
+iManhattan
+iStaten Island
+ITrinidad
+iMallorca|majorca
+iMenorca|minorca
+iIbiza
+iTenerife
+iGran Canaria
+iLanzarote
+iFuerteventura
+iLa Palma
+iMadeira
+iSão Miguel
+IMalta
+iRhodes
+iCorfu
+iLesbos
+iEuboea
+iSantorini|thera
+iBali
+iLombok
+iFlores
+iPhuket
+iZanzibar
+IMauritius
+IRéunion
+iEaster Island|rapa nui
+iTahiti
+IGuam
+IIsle of Man
+iIsle of Wight
+iIsle of Skye|skye
+iLewis and Harris|isle of lewis
+iAnglesey
+IJersey
+iGotland
+iÖland
+iBornholm
+iRügen|rugen
+iSaaremaa
+iElba
+iCapri
+iJeju
+iOkinawa
+iGuadalcanal
+iBougainville
+iViti Levu
+iMarajó
+iPalawan
+iNegros
+iSamar
+iKangaroo Island
+iStewart Island
+iCape Breton Island
+iSeverny Island
+iWrangel Island
+iSocotra
+iBioko
+IBarbados
+ICuraçao
+IAruba
+IMartinique
+IGuadeloupe
+iKey West
+iAlcatraz Island
+iSylt
+iTexel
+rMagdalena
+rGodavari
+rKrishna
+rYamuna
+rRhine|rhein|rhin
+rElbe|labe
+rLoire
+rVistula|wisla|weichsel
+rOder|odra
+rRhône
+rSeine
+rThames
+rSevern
+rShannon
+rTrent
+rTagus|tajo|tejo
+rEbro
+rDouro|duero
+rGuadalquivir
+rPo
+rTiber|tevere
+rArno
+rMeuse|maas
+rMoselle|mosel
+rMain
+rWeser
+rInn
+rSava
+rTisza
+rDon
+rDniester
+rNeva
+rDaugava
+rHudson
+rPotomac
+rTennessee
+rSacramento
+rFraser
+rJordan
+rUcayali
+rXingu
+rPearl River
+rKama
+rAldan
+rUruguay
+rAngara
+rPeace River
+rGaronne
+rClyde
+rMersey
+rVltava|moldau
+rIsar
+rSpree
+rHavel
+rAare
+rMississippi-Missouri
+rYenisey-Angara
+rOb-Irtysh
+oPacific Ocean|pacific#Challenger Deep in the Mariana Trench#4080
+oAtlantic Ocean|atlantic#Puerto Rico Trench#3646
+oIndian Ocean#Java Trench#3741
+oSouthern Ocean|antarctic ocean#the southern end of the South Sandwich Trench#3270
+oArctic Ocean#Molloy Deep#1205

@@ -123,6 +123,31 @@ fn city(cx: &mut Cx, a: &[Expr]) -> R {
         Err(m) => cx.refuse(Kind::Input, m),
     }
 }
+/// What a map wants to know about a country. An empty list says that there is no country of this name.
+fn country_position(cx: &mut Cx, a: &[Expr]) -> R {
+    let c = match quod_facts::country(a[0].as_str().unwrap_or("")) {
+        Ok(Some(c)) if !c.is_group() => c,
+        Ok(_) => return Ok(Out::Done(Expr::list(vec![]))),
+        Err(m) => return cx.refuse(Kind::Input, m),
+    };
+    let town = quod_facts::position(&format!("{}, {}", c.capital, c.names[0])).ok().flatten();
+    let number = |t: Option<&str>| t.and_then(Rat::parse).map_or_else(Expr::null, Expr::rat);
+    let mut s = quod_expr::Source::new("GeoNames", "countries, their capitals and neighbours");
+    s.licence = "CC BY 4.0".into();
+    cx.source(std::sync::Arc::new(s));
+    Ok(Out::Done(Expr::list(vec![Expr::str(c.names[0]), Expr::str(c.iso2), Expr::str(c.continent), Expr::str(c.capital), number(town.as_ref().map(|t| t.lat)), number(town.as_ref().map(|t| t.lon)), Expr::list(c.neighbours.iter().map(|n| Expr::str(*n)).collect())])))
+}
+/// The towns around a place, for areas that deal with maps.
+fn towns_near(cx: &mut Cx, a: &[Expr]) -> R {
+    let n: Vec<f64> = a.iter().filter_map(|x| x.as_real().or_else(|| x.as_rat().map(|r| r.to_f64()))).collect();
+    let [lat, lon, km, people] = n[..] else { return Ok(Out::Same) };
+    let v = quod_facts::towns_near(lat, lon, km, people.max(0.0) as u64);
+    let mut s = quod_expr::Source::new("GeoNames", "position of towns, to a hundredth of a degree, and their people");
+    s.licence = "CC BY 4.0".into();
+    cx.source(std::sync::Arc::new(s));
+    let number = |t: &str| Rat::parse(t).map_or_else(Expr::null, Expr::rat);
+    Ok(Out::Done(Expr::list(v.into_iter().map(|(p, n, _)| Expr::list(vec![Expr::str(p.name), Expr::str(p.country), number(p.lat), number(p.lon), Expr::from(n as i64)])).collect())))
+}
 /// One figure of all states, or of one country year by year: for areas that compare them.
 fn country_table(cx: &mut Cx, a: &[Expr]) -> R {
     let key = a[0].as_str().unwrap_or("");
@@ -143,6 +168,8 @@ pub const FUNCTIONS: &[Function] = &[
     Function::new("Quantity", "Quantity[5, \"km\"] is a number with a unit; Quantity[\"5 km + 3 m\"] works out what is written").attrs(FORM).args(1, 2).run(Basis::Exact, measure).examples(&[("Quantity[\"2 km + 500 m\"]", "Quantity[5/2,\"km\"]")]),
     Function::new("UnitConvert", "UnitConvert[quantity, unit]").args(2, 2).run(Basis::Exact, convert).examples(&[("UnitConvert[Quantity[1,\"mi\"],\"km\"]", "Quantity[201168/125000,\"km\"]")]),
     Function::new("CityPosition", "CityPosition[\"Berlin\"] is {name with country, country, latitude, longitude, zone of time} of a town, in degrees").args(1, 1).run(Basis::Exact, city).examples(&[("CityPosition[\"Berlin\"]", "{\"Berlin, Germany\", \"Germany\", 1313/25, 1341/100, \"Europe/Berlin\"}")]),
+    Function::new("CountryPosition", "CountryPosition[\"France\"] is {name, two letters, continent, capital, its latitude and longitude, the letters of the neighbours} of a country, and {} if there is none of this name").args(1, 1).run(Basis::Sourced, country_position).examples(&[("CountryPosition[\"holland\"][[1]]", "\"Netherlands\""), ("CountryPosition[\"Paris\"]", "{}")]),
+    Function::new("TownsNear", "TownsNear[latitude, longitude, kilometres, people] is {name with country, country, latitude, longitude, people} of the towns of at least this size around a place, nearest first").args(4, 4).run(Basis::Sourced, towns_near).examples(&[("TownsNear[52.5, 13.4, 10, 1000000][[1, 1]]", "\"Berlin, Germany\"")]),
     Function::new("CountryTable", "CountryTable[\"population\"] is {name, continent, number, year} of every state and of the world; CountryTable[\"inflation\", \"Japan\"] is {year, number} of one country").args(1, 2).run(Basis::Sourced, country_table).examples(&[("Length[CountryTable[\"area\"]] > 190", "True"), ("CountryTable[\"inflation\", \"United States\"][[1]]", "{1960,3/2}")]),
     Function::new("PhysicalConstant", "PhysicalConstant[\"speed of light\"]").args(1, 1).run(Basis::Exact, physical),
 ];

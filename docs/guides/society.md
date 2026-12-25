@@ -50,5 +50,5 @@ what do i need on my next test to average 85 with 80, 82, 88
 
 ## Not there yet
 
-- Cities, languages, flags, laws and who governs.
+- Languages, flags, laws and who governs. Borders and maps are there: see [Places and maps](guide:maps).
 - Forecasts. A line that goes on is a guess, and Quod does not make it.
