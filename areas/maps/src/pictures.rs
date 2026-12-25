@@ -111,7 +111,11 @@ pub fn route(cx: &mut Cx, a: &[Expr]) -> R {
     let (p, q) = (place(cx, &a[0])?, place(cx, &a[1])?);
     let w = between(p.at, q.at);
     if w.metres < 1000.0 { return cx.refuse(No::Input, "Both places are the same here, so there is no way to draw") }
-    let way: Vec<P> = along(p.at, q.at, 128).into_iter().map(|p| [p[1], p[0]]).collect();
+    let mut way: Vec<P> = along(p.at, q.at, 128).into_iter().map(|p| [p[1], p[0]]).collect();
+    // A line along the meridian of 180° is taken for the seam of the map and left out, so the way runs a kilometre beside it, all on
+    // the side of the place that lies there
+    let side = if [&p, &q].iter().any(|p| p.at[1] <= -179.989) { -179.989 } else { 179.989 };
+    for x in way.iter_mut().filter(|x| x[0].abs() > 179.989) { x[0] = side }
     let far = w.metres > 1.1e7;
     let mut m = if far { Map::world() } else { let c = way[way.len() / 2]; Map::new(View::Around([c[1], c[0]]), &way, 1.35) };
     let notes = around(&mut m, if w.metres < 1.5e6 { 5 } else { 0 });
