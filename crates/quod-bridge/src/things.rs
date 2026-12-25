@@ -27,9 +27,14 @@ fn plot(cx: &mut Cx, a: &[Expr]) -> R {
         return cx.refuse(Kind::Input, "The plot range must go from a smaller number to a larger one");
     }
     let y = Expr::sym("\u{1}x");
-    let f = match cx.at_once(&crate::calculus::renamed(cx, &a[0], x, &y), &y, &[Expr::fn2(sym::GREATER_EQUAL, y.clone(), Expr::real(lo)), Expr::fn2(sym::LESS_EQUAL, y.clone(), Expr::real(hi))], Span::Interval)? {
-        Ok(f) => f,
-        Err(why) => return cx.refuse(Kind::Unsupported, why.replace('\u{1}', "")),
+    let body = crate::calculus::renamed(cx, &a[0], x, &y);
+    let window = [Expr::fn2(sym::GREATER_EQUAL, y.clone(), Expr::real(lo)), Expr::fn2(sym::LESS_EQUAL, y.clone(), Expr::real(hi))];
+    let f = match cx.at_once(&body, &y, &window, Span::Interval) {
+        Ok(Ok(f)) => f,
+        Ok(Err(why)) => return cx.refuse(Kind::Unsupported, why.replace('\u{1}', "")),
+        // fib[x] with a letter goes down for ever, and fib[3] has a value
+        Err(Stop::Refuse(r)) if r.kind == Kind::Budget => return one_by_one(cx, &body, &y, lo, hi, Stop::Refuse(r)),
+        Err(e) => return Err(e),
     };
     let fs = f.args_if(sym::LIST).map_or(vec![f.clone()], |v| v.to_vec());
     let p = match cx.compile(&fs, std::slice::from_ref(&y)) {
@@ -39,11 +44,31 @@ fn plot(cx: &mut Cx, a: &[Expr]) -> R {
         Err(e) => return cx.refuse(Kind::Unsupported, format!("{} has no value that could be drawn", e.subst_raw(&y, x).text(60).0)),
     };
     cx.spend(SAMPLES as u64 * 4 * p.as_ref().map_or(f.size() * 8, |p| p.len() as u64))?;
-    let mut lines: Vec<Vec<Vec<Expr>>> = vec![vec![vec![]]; fs.len()];
+    drawn(cx, lo, hi, fs.len(), |_, t| Ok(p.as_ref().map_or_else(|| Some(fs.iter().map(|f| quod_engine::numeric::at(f, &y, t).unwrap_or(f64::NAN)).collect()), |p| p.run(&[t]))))
+}
+/// A function that has no formula, asked for its value at one point after the other.
+fn one_by_one(cx: &mut Cx, body: &Expr, y: &Expr, lo: f64, hi: f64, why: Stop) -> R {
+    let n = body.args_if(sym::LIST).map_or(1, <[Expr]>::len);
+    let at = |cx: &mut Cx, t: f64| -> Result<Option<Vec<f64>>, Stop> {
+        let v = cx.quietly(&Expr::call("N", vec![body.subst_raw(y, &Expr::real(t))]), 3_000_000)?;
+        let real = |e: &Expr| quod_engine::numeric::real(e).unwrap_or(f64::NAN);
+        Ok(v.map(|v| v.args_if(sym::LIST).map_or_else(|| vec![real(&v)], |l| l.iter().map(real).collect())).filter(|v: &Vec<f64>| v.len() == n))
+    };
+    // Where not one of a few points has a value, 801 of them would only take long
+    for k in 0..5 {
+        if at(cx, lo + (hi - lo) * (k as f64 + 0.37) / 5.0)?.is_some_and(|v| v.iter().any(|v| v.is_finite())) {
+            return drawn(cx, lo, hi, n, at);
+        }
+    }
+    Err(why)
+}
+/// The curves through the values at evenly spaced points.
+fn drawn(cx: &mut Cx, lo: f64, hi: f64, n: usize, at: impl Fn(&mut Cx, f64) -> Result<Option<Vec<f64>>, Stop>) -> R {
+    let mut lines: Vec<Vec<Vec<Expr>>> = vec![vec![vec![]]; n];
     let mut seen = 0;
     for k in 0..SAMPLES {
         let t = lo + (hi - lo) * k as f64 / (SAMPLES - 1) as f64;
-        let v = p.as_ref().map_or_else(|| Some(fs.iter().map(|f| quod_engine::numeric::at(f, &y, t).unwrap_or(f64::NAN)).collect()), |p| p.run(&[t]));
+        let v = at(cx, t)?;
         for (j, l) in lines.iter_mut().enumerate() {
             match v.as_ref().map(|v| v[j]).filter(|v| v.is_finite()) {
                 Some(v) => {
@@ -61,7 +86,7 @@ fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(format!("Sampled at {SAMPLES} points in machine precision; features narrower than the spacing can be missed."));
     let line = |l: Vec<Vec<Expr>>| Expr::call("Line", vec![Expr::list(l.into_iter().filter(|s| s.len() > 1).map(Expr::list).collect())]);
     // Inside a table or a frame it is still a graph: with axes, wider than high, and curves that can be told apart
-    let line = |(k, l): (usize, Vec<Vec<Expr>>)| if fs.len() > 1 { Expr::list(vec![Expr::sym(["Blue", "Orange", "Cyan", "Pink", "Green", "Purple", "Red"][k % 7]), line(l)]) } else { line(l) };
+    let line = |(k, l): (usize, Vec<Vec<Expr>>)| if n > 1 { Expr::list(vec![Expr::sym(["Blue", "Orange", "Cyan", "Pink", "Green", "Purple", "Red"][k % 7]), line(l)]) } else { line(l) };
     let opt = |k: &str, v: Expr| Expr::call("Rule", vec![Expr::sym(k), v]);
     Ok(Out::Done(Expr::call("Graphics", vec![Expr::list(lines.into_iter().enumerate().map(line).collect()), opt("Axes", Expr::sym("True")), opt("AspectRatio", Expr::rat(Rat::frac(3, 5)))])))
 }

@@ -59,7 +59,11 @@ impl Help for Hand {
             }
             let at: Vec<Expr> = x.iter().map(|x| Expr::real(*x)).collect();
             let one = Limits { units: Some(30_000_000), ..limits() };
-            k.lock().ok().and_then(|k| number(k.fork().answer(&Expr::call("N", vec![put(&e, &own, &at)]), one).value().ok()?)).unwrap_or(f64::NAN)
+            // The study of a curve also asks far outside of the window. There fib[-10^6] goes down for ever, and must not
+            // take the time of the points that are seen
+            let mut k = match k.lock() { Ok(k) => k.fork(), Err(_) => return f64::NAN };
+            k.depth = quod_bridge::beside::LOOK;
+            k.answer(&Expr::call("N", vec![put(&e, &own, &at)]), one).value().ok().and_then(number).unwrap_or(f64::NAN)
         };
         // Something that has no value anywhere is no function
         let known = [0.37, 1.73, 2.0, 5.0, -1.0].iter().any(|t| f(&vec![*t; vars.len()]).is_finite());

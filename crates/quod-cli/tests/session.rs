@@ -71,6 +71,11 @@ fn questions_in_words_show_everything() {
 }
 /// The program opens nothing outside of the folder it was started in, whatever leads there.
 #[test]
+fn a_script_draws_what_has_a_value_only_at_numbers() {
+    let (code, out, err) = script("fib", "fib[0]=0;fib[1]=1;fib[n_]:=fib[n]=fib[n-1]+fib[n-2];\nPlot[fib[Floor[x]],{x,0,5}]");
+    assert!(code == 0 && out.contains("Graphics[") && out.contains("{5., 5.}"), "{err}");
+}
+#[test]
 fn a_refuted_statement_says_so_first() {
     let o = Command::new(env!("CARGO_BIN_EXE_quod")).arg("(a+b)^2 = a^2 + b^2").output().unwrap();
     let o = String::from_utf8(o.stdout).unwrap();

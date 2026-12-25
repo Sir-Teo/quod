@@ -160,7 +160,7 @@ fn zips() -> impl Iterator<Item = (String, [&'static str; 3])> {
         ends.split(' ').map(|e| (format!("{head}{e}"), [s, t, k])).collect()
     })
 }
-const ZIP_NOTE: &str = "By the area that the Census Bureau draws for a ZIP code. The post office names towns in its own way, so an address there can carry another name";
+const ZIP_NOTE: &str = "By the area that the Census Bureau draws for a ZIP code. The post office names towns in its own way: 90210, for example, is written Beverly Hills, and most of its land is in the city of Los Angeles";
 pub fn zip(cx: &mut Cx, a: &[Expr]) -> R {
     let z = arg(&a[0]);
     if z.len() != 5 { return cx.refuse(No::Input, "A ZIP code of the United States has five digits, as in 94110. Postcodes of other countries are not here yet") }
@@ -170,7 +170,7 @@ pub fn zip(cx: &mut Cx, a: &[Expr]) -> R {
     };
     cx.note(ZIP_NOTE);
     let mut v = vec![];
-    if !t.is_empty() { v.push(rule("town", Expr::str(t))) }
+    if !t.is_empty() { v.push(rule("most of its land in", Expr::str(t))) }
     v.push(rule("county", Expr::str(k)));
     v.push(rule("state", Expr::str(name(s))));
     done(Expr::list(v))
