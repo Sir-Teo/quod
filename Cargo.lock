@@ -347,6 +347,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-tests"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "area-vectors"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-waves"
 version = "0.1.0"
 dependencies = [
@@ -438,6 +456,8 @@ dependencies = [
  "area-solutions",
  "area-strings",
  "area-tables",
+ "area-tests",
+ "area-vectors",
  "area-waves",
  "area-words",
  "quod-area",

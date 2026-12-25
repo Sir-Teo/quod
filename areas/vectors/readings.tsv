@@ -1,0 +1,93 @@
+magnitude of (3, 4)	VectorLength[{3, 4}]	Its direction ; One unit long
+length of the vector 2i - 3j + 6k	VectorLength[{2, -3, 6}]	Its direction ; One unit long
+unit vector of (3, 4)	VectorAlong[{3, 4}]	
+normalize <1, 2, 2>	VectorAlong[{1, 2, 2}]	
+dot product of (1, 2, 3) and (4, 5, 6)	DotProduct[{1, 2, 3}, {4, 5, 6}]	The angle between them
+scalar product of 3i + 4j and i - 2j	DotProduct[{3, 4}, {1, -2}]	The angle between them
+(1, 2) dot (3, 4)	DotProduct[{1, 2}, {3, 4}]	The angle between them
+cross product of (1, 2, 3) and (4, 5, 6)	CrossProduct[{1, 2, 3}, {4, 5, 6}]	The area that they span
+(1, 0, 0) cross (0, 1, 0)	CrossProduct[{1, 0, 0}, {0, 1, 0}]	The area that they span
+vector perpendicular to (1, 2, 0) and (0, 1, 1)	CrossProduct[{1, 2, 0}, {0, 1, 1}]	The area that they span
+angle between (1, 0) and (1, 1)	AngleBetweenVectors[{1, 0}, {1, 1}]	Picture
+angle between the vectors (3, 4) and (4, 3)	AngleBetweenVectors[{3, 4}, {4, 3}]	Picture
+angle between (1, 2, 3) and (4, 5, 6)	AngleBetweenVectors[{1, 2, 3}, {4, 5, 6}]	
+projection of (1, 2) onto (3, 4)	Projection[{1, 2}, {3, 4}]	How long, with its sign ; Picture
+project (1, 2, 3) onto (4, 5, 6)	Projection[{1, 2, 3}, {4, 5, 6}]	How long, with its sign
+scalar projection of (3, 4) onto (1, 1)	ScalarProjection[{3, 4}, {1, 1}]	As a decimal
+component of (1, 2) along (-1, 0)	ScalarProjection[{1, 2}, {-1, 0}]	
+add the vectors (1, 2) and (3, 4)	VectorSum[{{1, 2}, {3, 4}}]	Its direction ; Picture
+resultant of (1, 2, 0), (0, -1, 4) and (2, 2, 2)	VectorSum[{{1, 2, 0}, {0, -1, 4}, {2, 2, 2}}]	Its direction
+subtract the vector (1, 2) from (5, 3)	VectorDifference[{5, 3}, {1, 2}]	
+direction of the vector (3, 4)	VectorDirection[{3, 4}]	
+magnitude and direction of (0, 2)	LengthAndDirection[{0, 2}]	
+components of a 50 N force at 30 degrees	VectorFromLength[Quantity[50, "N"], 30*Pi/180]	
+components of a vector with length 10 at 30 degrees	VectorFromLength[10, 30*Pi/180]	
+vector with magnitude 2 at 90 degrees	VectorFromLength[2, 90*Pi/180]	
+are (1, 2) and (2, 4) linearly independent	LinearlyIndependentQ[{{1, 2}, {2, 4}}]	
+are the vectors (1, 0, 1), (0, 1, 1), (1, 1, 0) linearly independent	LinearlyIndependentQ[{{1, 0, 1}, {0, 1, 1}, {1, 1, 0}}]	
+dimension of the span of (1, 2, 3), (2, 4, 6) and (0, 1, 0)	SpanDimension[{{1, 2, 3}, {2, 4, 6}, {0, 1, 0}}]	
+basis for the space spanned by (1, 2, 3), (2, 4, 6) and (0, 1, 0)	SpanBasis[{{1, 2, 3}, {2, 4, 6}, {0, 1, 0}}]	
+write (5, 6) as a linear combination of (1, 2) and (3, 4)	LinearCombination[{5, 6}, {{1, 2}, {3, 4}}]	
+is (1, 1, 1) in the span of (1, 0, 0) and (0, 1, 0)	LinearCombination[{1, 1, 1}, {{1, 0, 0}, {0, 1, 0}}]	
+gram schmidt (1, 1, 0) and (1, 0, 1)	GramSchmidt[{{1, 1, 0}, {1, 0, 1}}]	
+triple product of (1, 2, 3), (4, 5, 6) and (7, 8, 10)	TripleProduct[{{1, 2, 3}, {4, 5, 6}, {7, 8, 10}}]	
+volume of the parallelepiped spanned by (1, 2, 3), (4, 5, 6) and (7, 8, 10)	ParallelepipedVolume[{{1, 2, 3}, {4, 5, 6}, {7, 8, 10}}]	
+are (1, 0, 0), (0, 1, 0) and (1, 1, 0) coplanar	CoplanarQ[{{1, 0, 0}, {0, 1, 0}, {1, 1, 0}}]	
+are the vectors (1, 2, 3), (4, 5, 6) and (7, 8, 10) coplanar	CoplanarQ[{{1, 2, 3}, {4, 5, 6}, {7, 8, 10}}]	
+area of the parallelogram spanned by (1, 2, 3) and (4, 5, 6)	SpannedArea[{1, 2, 3}, {4, 5, 6}]	As a decimal
+area of the triangle in space with the corners (1, 0, 0), (0, 2, 0) and (0, 0, 3)	SpaceTriangleArea[{{1, 0, 0}, {0, 2, 0}, {0, 0, 3}}]	
+rotation matrix for 90 degrees	RotationMatrix[90*Pi/180]	What it does
+rotation matrix 30 degrees	RotationMatrix[30*Pi/180]	What it does
+rotation matrix by 90 degrees clockwise	RotationMatrix[-(90*Pi/180)]	What it does
+rotation matrix by 90 degrees about the z-axis	RotationMatrix[90*Pi/180, {0, 0, 1}]	
+rotation matrix for 120 degrees around (1, 1, 1)	RotationMatrix[120*Pi/180, {1, 1, 1}]	
+rotation matrix about x by 90 degrees	RotationMatrix[90*Pi/180, {1, 0, 0}]	
+rotation matrix for roll 0, pitch 30 degrees, yaw 90 degrees	RollPitchYawMatrix[0, 30*Pi/180, 90*Pi/180]	
+reflection matrix with normal (0, 0, 1)	ReflectionMatrix[{0, 0, 1}]	
+reflection matrix across the line along (1, 2)	LineReflectionMatrix[{1, 2}]	What it does
+scaling matrix (2, 3)	ScalingMatrix[{2, 3}]	
+shear matrix with factor 2	ShearingMatrix[2, "x"]	
+properties of the matrix {{2, 1}, {1, 2}}	MatrixProperties[{{2, 1}, {1, 2}}]	
+is {{0, 1}, {-1, 0}} orthogonal	OrthogonalMatrixQ[{{0, 1}, {-1, 0}}]	
+is the matrix {{1, 1}, {0, 1}} orthogonal	OrthogonalMatrixQ[{{1, 1}, {0, 1}}]	
+is {{1, 2}, {3, 4}} invertible	InvertibleMatrixQ[{{1, 2}, {3, 4}}]	
+does {{1, 2}, {2, 4}} have an inverse	InvertibleMatrixQ[{{1, 2}, {2, 4}}]	
+is {{1, 2}, {2, 4}} singular	SingularMatrixQ[{{1, 2}, {2, 4}}]	
+is {{1, 2}, {3, 4}} singular	SingularMatrixQ[{{1, 2}, {3, 4}}]	
+is {{1, 2}, {2, 1}} symmetric	SymmetricMatrixQ[{{1, 2}, {2, 1}}]	
+is the matrix {{1, 2}, {3, 1}} symmetric	SymmetricMatrixQ[{{1, 2}, {3, 1}}]	
+svd of {{3, 0}, {0, 2}}	SingularValues[{{3, 0}, {0, 2}}]	
+kronecker product of {{1, 2}, {3, 4}} and {{1, 0}, {0, 1}}	KroneckerProduct[{{1, 2}, {3, 4}}, {{1, 0}, {0, 1}}]	
+pseudoinverse of {{1, 2}, {3, 4}, {5, 6}}	PseudoInverse[{{1, 2}, {3, 4}, {5, 6}}]	
+3x3 identity matrix	IdentityMatrix[3]	
+identity matrix of size 2	IdentityMatrix[2]	
+diagonal matrix with (1, 2)	DiagonalMatrix[{1, 2}]	
+3x3 hilbert matrix	HilbertMatrix[3]	
+vandermonde matrix of (1, 2, 3)	VandermondeMatrix[{1, 2, 3}]	
+toeplitz matrix of (1, 2, 3)	ToeplitzMatrix[{1, 2, 3}]	
+hankel matrix of (1, 2, 3)	HankelMatrix[{1, 2, 3}]	
+circulant matrix of (1, 2, 3)	CirculantMatrix[{1, 2, 3}]	
+hadamard matrix of size 4	HadamardMatrix[4]	
+pauli matrix y	PauliMatrix[2]	
+cross product matrix of (1, 2, 3)	CrossMatrix[{1, 2, 3}]	
+(1, 1) in polar coordinates	ToPolarCoordinates[{1, 1}]	
+polar coordinates of (-1, 0)	ToPolarCoordinates[{-1, 0}]	
+polar coordinates (2, pi/3) to cartesian	FromPolarCoordinates[{2, Pi/3}]	
+(0, 0, 2) in spherical coordinates	ToSphericalCoordinates[{0, 0, 2}]	
+spherical coordinates of (1, 1, 0)	ToSphericalCoordinates[{1, 1, 0}]	
+spherical coordinates (2, pi/2, pi/2) to cartesian	FromSphericalCoordinates[{2, Pi/2, Pi/2}]	
+(1, 1, 5) in cylindrical coordinates	ToCylindricalCoordinates[{1, 1, 5}]	
+cylindrical coordinates (2, pi/2, 3) to cartesian	FromCylindricalCoordinates[{2, Pi/2, 3}]	
+gradient of x^2 y at (1, 2)	GradientAt[x^2*y, {1, 2}]	
+directional derivative of x^2 y at (1, 2) in the direction of (3, 4)	DirectionalDerivative[x^2*y, {1, 2}, {3, 4}]	
+is (2 x y, x^2) conservative	ConservativeQ[{2*x*y, x^2}]	
+is the field (-y, x) conservative	ConservativeQ[{-y, x}]	
+potential function of (2 x y, x^2)	PotentialFunction[{2*x*y, x^2}]	
+line integral of (y, x) along (t, t^2) for t = 0 to 1	WorkAlong[{y, x}, {t, t^2}, {t, 0, 1}]	
+work done by (-y, x) along (cos t, sin t) for t = 0 to 2 pi	WorkAlong[{-y, x}, {Cos[t], Sin[t]}, {t, 0, 2*Pi}]	As a decimal
+work done by (y, 2 x) from (0, 0) to (1, 2)	WorkStraight[{y, 2*x}, {0, 0}, {1, 2}]	
+arc length of (cos t, sin t, t) for t = 0 to 2 pi	CurveLength[{Cos[t], Sin[t], t}, {t, 0, 2*Pi}]	As a decimal
+scalar line integral of x + y along (t, t) for t = 0 to 1	ScalarLineIntegral[x + y, {t, t}, {t, 0, 1}]	
+flux of (x, y, z) through (u, v, 1 - u - v) for u = 0 to 1 and v = 0 to 1	SurfaceFlux[{x, y, z}, {u, v, 1 - u - v}, {u, 0, 1}, {v, 0, 1}]	
+flux of (x, y, z) out of a sphere with radius 2	SphereFlux[{x, y, z}, 2]	As a decimal
+pca (1, 1), (2, 2), (3, 3)	MainDirections[{{1, 1}, {2, 2}, {3, 3}}]	Picture

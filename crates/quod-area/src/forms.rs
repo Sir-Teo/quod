@@ -10,7 +10,7 @@
 //! | `Model[letters, relations, wanted]` | a letter is `{name, {lo, hi}, {"unit" -> u, "given" -> v, "start" -> v}}` |
 //! | `Chart[table, {"x" -> column, ...}, layers, options]` | drawn by quod-graphics, chart.rs, which knows the row of every mark |
 //! | `Grid[rows]` and whatever else arranges values | a kind made with `Entry::layout`; see layout.rs |
-//! | `TestResult[call, rules]`, `FittedModel[call, rules]` | the call that made it, and `"Estimate"`, `"Interval"`, `"P"` and so on |
+//! | `TestResult[call, rules]`, `FittedModel[call, rules]` | the call that made it, and `"Estimate"`, `"Interval"`, `"P"` and so on; `"Says"` is the sentence, see [`result_rows`] |
 //! | `Diagram[blocks, wires]` | parts and what joins them; it can become a `Model` |
 //!
 //! Inside the relations of a model these names are reserved and refused until somebody builds them: `Derivative`,
@@ -58,7 +58,7 @@ pub const FORMS: Area = Area::new("forms", "Tables, arrays, series and models", 
     Entry::kind("Picture", "a picture that is drawn from a call", |_| false),
     Entry::layout("Grid", "values in rows and columns", |e| grid(e).ok()).why(|e| grid(e).err())
         .samples(&[("Grid[{{1, x}, {\"a\", 2}}]", "Grid[{{1, x}, {\"a\", 2}}]"), ("Grid[{{1, 2}, {3, 4}}, Frame -> All, Alignment -> Center]", "Grid[{{1, 2}, {3, 4}}, Frame -> All, Alignment -> Center]")]),
-    Entry::value("TestResult", "what a statistical test says, with the call that made it").formed(is_result).samples(&[("TestResult[Hold[f[x]], {\"P\" -> 1/4}]", "TestResult[Hold[f[x]], {\"P\" -> 1/4}]")]),
+    Entry::value("TestResult", "what a statistical test says, with the call that made it").formed(is_result).short(result_text).samples(&[("TestResult[Hold[f[x]], {\"P\" -> 1/4}]", "TestResult[Hold[f[x]], {\"P\" -> 1/4}]")]),
     Entry::value("FittedModel", "a model that was fitted to data, with the call that made it").formed(is_result).samples(&[("FittedModel[Hold[f[x]], {\"Estimate\" -> {1, 2}}]", "FittedModel[Hold[f[x]], {\"Estimate\" -> {1, 2}}]")]),
     Entry::value("Diagram", "parts and what joins them").formed(|e| matches!(e.args(), [b, w] if b.is_list() && w.is_list())).samples(&[("Diagram[{{\"a\", \"source\"}, {\"b\", \"sink\"}}, {{\"a\", \"b\"}}]", "Diagram[{{\"a\", \"source\"}, {\"b\", \"sink\"}}, {{\"a\", \"b\"}}]")]),
 ]);
@@ -218,6 +218,37 @@ fn is_chart(e: &Expr) -> bool {
 }
 fn is_result(e: &Expr) -> bool {
     matches!(e.args(), [_, r] if rules(r))
+}
+/// What a test says in one sentence. A result without one is named by its call.
+fn result_text(e: &Expr) -> String {
+    let [call, r] = e.args() else { return e.to_string() };
+    said(r, "Says").and_then(Expr::as_str).map_or_else(|| call.args().first().unwrap_or(call).to_string(), String::from)
+}
+/// Four figures that count, and no power of ten where a person reads.
+pub fn figure(x: f64) -> String {
+    if x == 0.0 || !x.is_finite() { return if x == 0.0 { "0".into() } else { x.to_string() } }
+    if x.abs() < 1e-6 || x.abs() >= 1e9 { return quod_expr::powers(&format!("{x:.3e}").replacen('e', "*^", 1)) }
+    let t = format!("{:.*}", (3 - x.abs().log10().floor() as i32).clamp(0, 10) as usize, x);
+    if t.contains('.') { t.trim_end_matches('0').trim_end_matches('.').into() } else { t }
+}
+/// A p-value: three figures, and only a bound where nobody could tell the difference.
+pub fn chance(p: f64) -> String {
+    if p < 1e-6 { "less than 0.000001".into() } else { let t = format!("{:.*}", (2 - p.log10().floor() as i32).clamp(2, 9) as usize, p); t.trim_end_matches('0').trim_end_matches('.').into() }
+}
+/// The rows of the table that a result is shown as. `"Names" -> {"Statistic" -> "t"}` says what a figure is called in this
+/// test, and `"Says"` stands above the table.
+pub fn result_rows(e: &Expr) -> Option<Vec<Vec<String>>> {
+    let [_, r] = e.args_of("TestResult")? else { return None };
+    let names = said(r, "Names").cloned().unwrap_or_else(|| Expr::list(vec![]));
+    let one = |x: &Expr| x.as_str().map(String::from).or_else(|| crate::draw::num(x).map(|v| if x.as_int().is_some() { x.to_string() } else { figure(v) })).unwrap_or_else(|| x.to_string());
+    Some(r.args().iter().filter_map(|r| r.args_of("Rule")).filter_map(|r| {
+        let (k, v) = (r[0].as_str()?, &r[1]);
+        if matches!(k, "Says" | "Names") { return None }
+        let name = said(&names, k).and_then(Expr::as_str).unwrap_or(match k { "P" => "p", "DegreesOfFreedom" => "degrees of freedom", "N" => "how many values", k => k });
+        let mut name = name.to_string();
+        if let Some(c) = name.get(..1).map(str::to_uppercase).filter(|_| name.len() > 2) { name.replace_range(..1, &c) }
+        Some(vec![name, match (k, crate::draw::num(v)) { ("P", Some(p)) => chance(p), _ if v.is_list() && v.len() == 2 && k.starts_with("Interval") => format!("{} to {}", one(&v.args()[0]), one(&v.args()[1])), _ if v.is_list() => v.args().iter().map(one).collect::<Vec<_>>().join(", "), _ => one(v) }])
+    }).collect())
 }
 fn solve(cx: &mut Cx, a: &[Expr]) -> R {
     use crate::Solved::*;

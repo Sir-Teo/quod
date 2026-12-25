@@ -1,0 +1,55 @@
+t test {5,7,8}, {9,10,12}	TTest[{{5, 7, 8}, {9, 10, 12}}, "two-sided", 1/20]	Like a bell curve? ; The groups ; p as an area
+is there a significant difference between 5, 7, 8 and 9, 10, 12	TTest[{{5, 7, 8}, {9, 10, 12}}, "two-sided", 1/20]	Like a bell curve? ; The groups ; p as an area
+t test 5 7 8 vs 9 10 12 at the 1% level	TTest[{{5, 7, 8}, {9, 10, 12}}, "two-sided", 1/100]	Like a bell curve? ; The groups ; p as an area
+one-tailed t test 5, 7, 8 and 9, 10, 12	TTest[{{5, 7, 8}, {9, 10, 12}}, "one-sided", 1/20]	Like a bell curve? ; The groups ; p as an area
+one sample t test 5, 7, 8, 6 against 5	TTest[{5, 7, 8, 6}, 5, "two-sided", 1/20]	Like a bell curve? ; The values ; p as an area
+is the mean of 5, 7, 8, 6 significantly different from 5	TTest[{5, 7, 8, 6}, 5, "two-sided", 1/20]	Like a bell curve? ; The values ; p as an area
+t test mean 5.2, sd 1.1, n 20 vs mean 6.1, sd 1.3, n 22	TTestSummary[{26/5, 11/10, 20}, {61/10, 13/10, 22}, "two-sided", 1/20]	p as an area
+t test mean 105, sd 15, n 36 against 100	TTestSummary[{105, 15, 36}, 100, "two-sided", 1/20]	p as an area
+t test with equal variances 5, 7, 8 and 9, 10, 12	PooledTTest[{{5, 7, 8}, {9, 10, 12}}, "two-sided", 1/20]	Do they scatter equally much? ; The groups ; p as an area
+paired t test 5, 7, 8 and 9, 10, 12	PairedTTest[{{5, 7, 8}, {9, 10, 12}}, "two-sided", 1/20]	Without the bell curve ; p as an area
+z test mean 105, population mean 100, sd 15, n 36	ZTest[105, 100, 15, 36, "two-sided", 1/20]	p as an area
+anova {1,2,3}, {2,4,5}, {6,7,8}	AnovaTest[{{1, 2, 3}, {2, 4, 5}, {6, 7, 8}}, 1/20]	Each with each ; The groups ; Without the bell curve ; p as an area
+one way anova 1,2,3; 2,4,5; 6,7,8	AnovaTest[{{1, 2, 3}, {2, 4, 5}, {6, 7, 8}}, 1/20]	Each with each ; The groups ; Without the bell curve ; p as an area
+welch anova 1,2,3 and 2,4,5 and 6,7,8	WelchAnovaTest[{{1, 2, 3}, {2, 4, 5}, {6, 7, 8}}, 1/20]	The groups ; p as an area
+post hoc test 5,7,8 and 9,10,12	PairwiseTests[{{5, 7, 8}, {9, 10, 12}}]	The groups
+cohen's d for 5, 7, 8 and 9, 10, 12	EffectSize[{{5, 7, 8}, {9, 10, 12}}]	The groups
+levene test 1,2,3; 2,4,5; 6,7,8	LeveneTest[{{1, 2, 3}, {2, 4, 5}, {6, 7, 8}}, 1/20]	The groups ; p as an area
+f test 1, 2, 9 and 4, 5, 6	VarianceTest[{{1, 2, 9}, {4, 5, 6}}, "two-sided", 1/20]	A test that bears more ; p as an area
+is a coin with 60 heads in 100 flips fair	BinomialTest[{60, 100}, 1/2, "two-sided", 1/20]	All outcomes
+60 heads in 100 flips, is the coin fair	BinomialTest[{60, 100}, 1/2, "two-sided", 1/20]	All outcomes
+binomial test 20 of 60 against 1/6	BinomialTest[{20, 60}, 1/6, "two-sided", 1/20]	All outcomes
+200 of 5000 vs 250 of 5000	TwoSharesTest[{200, 5000}, {250, 5000}, "two-sided", 1/20]	p as an area
+a/b test 200/5000 and 250/5000	TwoSharesTest[{200, 5000}, {250, 5000}, "two-sided", 1/20]	p as an area
+compare the counts 30 and 45	TwoCountsTest[30, 45, 1/20]	
+is a die with 18, 22, 16, 25, 9, 10 fair	ChiSquareFitTest[{18, 22, 16, 25, 9, 10}, {}, 1/20]	p as an area
+chi square test 315, 108, 101, 32 expected 9, 3, 3, 1	ChiSquareFitTest[{315, 108, 101, 32}, {9, 3, 3, 1}, 1/20]	p as an area
+chi square test {{10, 20}, {30, 25}}	IndependenceTest[{{10, 20}, {30, 25}}, 1/20]	What would be expected without a relation ; p as an area
+expected counts of {{10, 20}, {30, 25}}	ExpectedCounts[{{10, 20}, {30, 25}}]	
+fisher exact test 3 1 1 3	FisherExactTest[{{3, 1}, {1, 3}}, "two-sided", 1/20]	
+mcnemar test {{30, 5}, {15, 50}}	McNemarTest[{{30, 5}, {15, 50}}, 1/20]	
+mcnemar test 10 and 25	McNemarTest[10, 25]	
+mann whitney 5,7,8 and 9,10,12	MannWhitneyTest[{{5, 7, 8}, {9, 10, 12}}, "two-sided", 1/20]	The groups
+wilcoxon signed rank test 5,7,8 and 9,10,12	SignedRankTest[{{5, 7, 8}, {9, 10, 12}}, "two-sided", 1/20]	
+sign test 5,7,8 and 9,10,12	SignTest[{{5, 7, 8}, {9, 10, 12}}, "two-sided", 1/20]	
+kruskal wallis 1,2,3; 2,4,5; 6,7,8	KruskalWallisTest[{{1, 2, 3}, {2, 4, 5}, {6, 7, 8}}, 1/20]	The groups
+friedman test 1,2,3 and 2,4,5 and 6,7,8	FriedmanTest[{{1, 2, 3}, {2, 4, 5}, {6, 7, 8}}, 1/20]	
+ks test 5,7,8 and 9,10,12	KolmogorovSmirnovTest[{{5, 7, 8}, {9, 10, 12}}, 1/20]	The groups
+permutation test 5,7,8 and 9,10,12	PermutationTest[{{5, 7, 8}, {9, 10, 12}}, "two-sided", 1/20]	The groups
+is the correlation between 1,2,3,4 and 2,4,5,9 significant	CorrelationTest[{{1, 2, 3, 4}, {2, 4, 5, 9}}, "two-sided", 1/20]	By ranks ; The points ; p as an area
+is a correlation of 0.4 with 30 people significant	CorrelationTest[2/5, 30, "two-sided", 1/20]	p as an area
+spearman correlation 1,2,3 and 1,2,4	SpearmanRankTest[{{1, 2, 3}, {1, 2, 4}}, "two-sided", 1/20]	The points
+kendall's tau 1,2,3 and 1,2,4	KendallTauTest[{{1, 2, 3}, {1, 2, 4}}, "two-sided", 1/20]	
+is 1, 2, 3, 4, 10 normally distributed	ShapiroWilkTest[{1, 2, 3, 4, 10}, 1/20]	Against the bell curve
+outlier test 9, 10, 11, 12, 30	GrubbsTest[{9, 10, 11, 12, 30}, 1/20]	The values
+runs test 1,1,1,1,1,0,0,0,0,0	RunsTest[{1, 1, 1, 1, 1, 0, 0, 0, 0, 0}, 1/20]	
+compare the groups 5,7,8 and 9,10,12	CompareGroups[{{5, 7, 8}, {9, 10, 12}}]	The groups
+which test should i use for two groups	WhichTest[{"two groups", "normal"}]	All of them
+which statistical test should i use	TestGuide[]	
+sample size for effect size 0.5	SampleSizeForMeans[1/2, 4/5, 1/20]	
+how many visitors do i need to detect a change from 4% to 5%	SampleSizeForShares[1/25, 1/20, 4/5, 1/20]	
+power with effect size 0.5 and 64 per group	PowerOfTest[1/2, 64, 1/20]	
+t(28) = 2.20, p = .01	CheckReport[{"t", {28}, "2.20", "=", "0.01"}]	What p means
+bonferroni 0.01, 0.04, 0.03	CorrectPValues[{1/100, 1/25, 3/100}, 1/20]	
+what is a p value	ExplainTerm["p-value"]	Which test for what
+explain statistical power	ExplainTerm["power"]	Which test for what

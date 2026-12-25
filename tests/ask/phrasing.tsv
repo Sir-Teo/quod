@@ -11,7 +11,6 @@ rearrange v = u + at for t	has	t = (v - u)/a || t = -(u - v)/a
 perpendicular bisector of (0,0) and (2,4)	has	y = 5/2 - x/2 || y = -x/2 + 5/2 || y = (5 - x)/2
 is (1,2), (2,4), (3,6) collinear	has	Yes
 are the points (0,0), (1,1), (2,3) collinear	has	No
-cross product (1,0,0) x (0,1,0)	has	(0, 0, 1)
 solve [[1,2],[3,4]] x = [5,6]	has	x1 = -4, x2 = 9/2
 10th term of the arithmetic sequence with first term 3 and difference 4	value	39
 sum of the first 8 terms of a geometric sequence with first term 2 and ratio 3	value	6560

@@ -45,3 +45,8 @@ old	places	people	a famous building is named by its own word
 ohio	places	maps	the name alone means the state; the river has the word river with it
 colorado	places	maps	the name alone means the state; the river has the word river with it
 missouri	places	maps	the name alone means the state; the river has the word river with it
+value	tests	words	a p value is a word of testing, and no word of the dictionary
+hypothesis	tests	words	null hypothesis is a word of testing
+out	tests	home	8 out of 10 is a share and no price
+groups	tests	lists	groups of numbers are measured values; for things that both have there are lists
+gradient	vectors	school	at a point with two parts the gradient of a function of x and y is meant

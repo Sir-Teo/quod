@@ -630,97 +630,6 @@ fn operate(how: &str, m: &Mat, n: &Mat) -> Option<Result<Found, String>> {
     }
     Some(Ok(result(format!("matrix product of {} and {}", show(m), show(n)), "Matrix product", &show(&v), g, why).as_usual("Read as the matrix product, rows times columns, not entry by entry").steps(steps).code(format!("{} . {}", show(m), show(n)))))
 }
-fn vectors(t: &str) -> Option<Result<Found, String>> {
-    let dot = |a: &[Expr], b: &[Expr]| neat(&Expr::call("Plus", a.iter().zip(b).map(|(x, y)| mul(x, y)).collect()));
-    let size = |a: &[Expr]| neat(&sqrt(&dot(a, a)));
-    let two = |c: &[&str]| -> Option<Result<(Vec<Expr>, Vec<Expr>), String>> {
-        let (mut a, mut b) = (vector(c[0])?, vector(c[1])?);
-        // 3i + 4j has no third part unless the other one does
-        if a.len() == 3 && b.len() == 2 && a[2].is_int(0) && !c[0].contains(',') {
-            a.pop();
-        } else if b.len() == 3 && a.len() == 2 && b[2].is_int(0) && !c[1].contains(',') {
-            b.pop();
-        }
-        Some(if a.len() == b.len() { Ok((a, b)) } else { Err("The two vectors have different numbers of parts".into()) })
-    };
-    let sum = |a: &[Expr], b: &[Expr], d: &Expr| Step::new("Multiply the parts in pairs and add", format!("{} = {d}", a.iter().zip(b).map(|(x, y)| format!("({x})*({y})")).collect::<Vec<_>>().join(" + ")));
-    if let Some(r) = try_fit(t, &["(what|find|calculate) (is) (the) dot|scalar|inner product of|between (the) (vectors) * and|with *", "(what|find|calculate) (is) * dot *"], |c| {
-        Some(two(c)?.map(|(a, b)| {
-            let d = dot(&a, &b);
-            let p = result(format!("dot product of {} and {}", point(&a), point(&b)), "Dot product", &d, Grade::EXACT, "Multiply the parts in pairs and add, exactly").steps(vec![sum(&a, &b, &d)]);
-            if d.is_int(0) { p.note("The dot product is zero, so the vectors are perpendicular.") } else { p }
-        }))
-    }) {
-        return Some(r);
-    }
-    if let Some(r) = try_fit(t, &["(what|find|calculate) (is) (the) cross|vector product of|between (the) (vectors) * and|with *", "(what|find|calculate) (is) * cross *", "(what|find|calculate) (is) (the) (vector) (cross) product (of) * x|×|and *"], |c| {
-        let (a, b) = match two(c)? {
-            Ok(v) => v,
-            Err(m) => return Some(Err(m)),
-        };
-        if a.len() != 3 {
-            return Some(Err("The cross product needs vectors with three parts".into()));
-        }
-        let p = |j: usize, k: usize| neat(&sub(&mul(&a[j], &b[k]), &mul(&a[k], &b[j])));
-        let v = vec![p(1, 2), p(2, 0), p(0, 1)];
-        let steps = [(1, 2, "First"), (2, 0, "Second"), (0, 1, "Third")].iter().zip(&v).map(|((j, k, w), r)| Step::new(format!("{w} part"), format!("({})*({}) - ({})*({}) = {r}", a[*j], b[*k], a[*k], b[*j]))).collect();
-        let len = size(&v);
-        let mut f = Found::new(AREA, format!("cross product of {} and {}", point(&a), point(&b))).answer("Cross product", vec![point(&v).into()], Grade::EXACT, "Exact arithmetic with the definition").steps(steps);
-        f.answer.as_mut().unwrap().value = Some(Expr::list(v));
-        Some(Ok(f.rows("properties", "Also", vec![Row::new("Area of the parallelogram they span", &len, Grade::EXACT)])))
-    }) {
-        return Some(r);
-    }
-    if let Some(r) = try_fit(t, &["(what|find|calculate) (is) (the) angle between (the) (vectors) * and *"], |c| {
-        let (a, b) = match two(c)? {
-            Ok(v) => v,
-            Err(m) => return Some(Err(m)),
-        };
-        let (la, lb) = (size(&a), size(&b));
-        if la.is_int(0) || lb.is_int(0) {
-            return Some(Err("The zero vector has no direction, so there is no angle".into()));
-        }
-        let d = dot(&a, &b);
-        let k = neat(&div(&d, &mul(&la, &lb)));
-        let v = neat(&Expr::call("ArcCos", vec![k.clone()]));
-        let p = Found::new(AREA, format!("angle between {} and {}", point(&a), point(&b))).answer("Angle", vec![degrees(&v).into()], Grade::EXACT, "The dot product divided by both lengths is the cosine of the angle").value(&v);
-        Some(Ok(p.steps(vec![sum(&a, &b, &d), Step::new("Divide by both lengths", format!("{d}/({la} * {lb}) = {k}")), Step::new("The angle with this cosine, in radians", &v)])))
-    }) {
-        return Some(r);
-    }
-    if let Some(r) = try_fit(t, &["(what|find|calculate) (is) (the) projection of (the) (vector) * onto|on (the) (vector) *"], |c| {
-        let (a, b) = match two(c)? {
-            Ok(v) => v,
-            Err(m) => return Some(Err(m)),
-        };
-        let bb = dot(&b, &b);
-        if bb.is_int(0) {
-            return Some(Err("Nothing can be projected onto the zero vector".into()));
-        }
-        let k = neat(&div(&dot(&a, &b), &bb));
-        let v: Vec<Expr> = b.iter().map(|x| neat(&mul(&k, x))).collect();
-        let mut f = Found::new(AREA, format!("projection of {} onto {}", point(&a), point(&b))).answer("Projection", vec![point(&v).into()], Grade::EXACT, "The part of the first vector that points along the second, exactly").steps(vec![Step::new("Dot product over the square of the second length", format!("{}/{bb} = {k}", dot(&a, &b))), Step::new("Times the second vector", point(&v))]);
-        f.answer.as_mut().unwrap().value = Some(Expr::list(v));
-        Some(Ok(f))
-    }) {
-        return Some(r);
-    }
-    try_fit(t, &["(what|find|calculate) (is) (the) magnitude|length|norm|size of (the) (vector) *", "(what|find|calculate) (is) (the) (a) unit vector (in) (the) (direction) of|along (the) (vector) *", "normalise|normalize (the) (vector) *"], |c| {
-        let v = vector(c[0])?;
-        let l = size(&v);
-        if v.iter().all(|e| numeric::real(e) == Some(0.0)) && !has_word(t, &["magnitude", "length", "norm", "size"]) {
-            return Some(Err("The zero vector has no direction".into()));
-        }
-        let root = Step::new("Add the squares and take the root", format!("sqrt({}) = {l}", v.iter().map(|x| format!("({x})^2")).collect::<Vec<_>>().join(" + ")));
-        if has_word(t, &["magnitude", "length", "norm", "size"]) {
-            return Some(Ok(Found::exact(AREA, format!("length of the vector {}", point(&v)), "Length", &l, "The theorem of Pythagoras applied to the parts").steps(vec![root])));
-        }
-        let u: Vec<Expr> = v.iter().map(|x| neat(&div(x, &l))).collect();
-        let mut f = Found::new(AREA, format!("unit vector along {}", point(&v))).answer("Unit vector", vec![point(&u).into()], Grade::EXACT, "The vector divided by its length").steps(vec![root, Step::new("Divide every part by the length", point(&u))]);
-        f.answer.as_mut().unwrap().value = Some(Expr::list(u));
-        Some(Ok(f))
-    })
-}
 /// Linear systems by elimination, substitution or Cramer's rule, when the method is named
 fn systems(t: &str) -> Option<Result<Found, String>> {
     try_fit(t, &["solve (the) (system) (of) (equations) * by|using|with (gaussian|gauss) elimination", "solve (the) (system) (of) (equations) * by|using|with cramer's rule", "(use) gaussian elimination (to) (solve) (on|for) *"], |c| {
@@ -813,7 +722,7 @@ pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
     if !t.contains(['(', '[', '{', '<', '⟨']) && !t.contains(" i") && !t.contains('j') {
         return None;
     }
-    decompose(t, brain).or_else(|| vectors(t)).or_else(|| matrices(t, brain))
+    decompose(t, brain).or_else(|| matrices(t, brain))
 }
 
 #[cfg(test)]

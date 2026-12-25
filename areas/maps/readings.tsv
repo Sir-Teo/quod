@@ -42,9 +42,6 @@ coastline of norway	CoastLength["Norway"]
 highest mountain in japan	HighestPoint["Japan"]	On the map
 lowest point in the netherlands	LowestPoint["Netherlands"]	
 landlocked countries in south america	LandlockedCountries["South America"]	
-capital of texas	StateCapital["Texas"]	On the map
-what is the capital of scotland	StateCapital["Scotland"]	On the map
-capital of the state of georgia	StateCapital["Georgia"]	On the map
 which country has the code CH	CountryOfCode["CH"]	
 country code de	CountryOfCode["DE"]	
 distance to the horizon from 100 m	HorizonDistance[Quantity[100, "m"]]	
