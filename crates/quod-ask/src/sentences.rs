@@ -422,6 +422,12 @@ fn checked(t: &str) -> Option<String> {
     Some(lines)
 }
 fn plainly(t: &str) -> Option<String> {
+    // "30 l / 0.75 l": what stands behind both numbers with a space is the litre or the tonne, and no letter of a formula
+    if let [a, u, "/", b, v] = t.split(' ').collect::<Vec<_>>()[..] {
+        if let (true, Some(w)) = (u == v && number(a) && number(b), match u { "l" => Some("litres"), "t" => Some("tonnes"), _ => None }) {
+            return Some(format!("{a} {w} / {b} {w}"));
+        }
+    }
     if !fits(t, "how (do|to|can|does|would|should) (i|you|we|one) calculate|find|get|work-out|compute|figure-out|do (a|the) percentage|percentages|percent").is_empty() {
         return Some("how to find percentage".into());
     }
@@ -537,7 +543,7 @@ mod tests {
         ] {
             assert!(others(a).contains(&b.to_string()), "{a}: {:?}", others(a));
         }
-        for (a, b) in [("check my work: 2x + 3 = 11, 2x = 8, x = 4", "2x + 3 = 11\n2x = 8\nx = 4"), ("check my answer: derivative of x^3 is 3x^2", "derivative of x^3\n= 3x^2"), ("did I simplify correctly 12/18 = 2/3", "is 12/18 = 2/3"), ("is 2/4 fully simplified", "simplify 2/4"), ("how do i calculate a percentage", "how to find percentage"), ("the square of 13", "13 squared"), ("cube of 4", "4 cubed"), ("days from 1 jan 2026 to today", "how many days from 1 jan 2026 to today"), ("tip for 80 dollars split 4 ways", "15% tip on 80 for 4 people"), ("what is standard deviation", "how to find standard deviation"), ("pick a random name from ann bob and carl", "pick one from ann, bob, carl")] {
+        for (a, b) in [("check my work: 2x + 3 = 11, 2x = 8, x = 4", "2x + 3 = 11\n2x = 8\nx = 4"), ("check my answer: derivative of x^3 is 3x^2", "derivative of x^3\n= 3x^2"), ("did I simplify correctly 12/18 = 2/3", "is 12/18 = 2/3"), ("is 2/4 fully simplified", "simplify 2/4"), ("30 l / 0.75 l", "30 litres / 0.75 litres"), ("how do i calculate a percentage", "how to find percentage"), ("the square of 13", "13 squared"), ("cube of 4", "4 cubed"), ("days from 1 jan 2026 to today", "how many days from 1 jan 2026 to today"), ("tip for 80 dollars split 4 ways", "15% tip on 80 for 4 people"), ("what is standard deviation", "how to find standard deviation"), ("pick a random name from ann bob and carl", "pick one from ann, bob, carl")] {
             assert_eq!(turned(a).as_deref(), Some(b), "{a}");
         }
         for a in ["what is the mean of 2, 4, 9", "what is speed", "the square of x", "derivative of x^2", "what is a mean"] {

@@ -99,6 +99,9 @@ fn shares(w: &[String]) -> Option<Vec<String>> {
 }
 /// Whole sentences of a shape that everybody uses, and the plain order of the same words.
 const SHAPES: &[(&str, &str)] = &[
+    ("invoice (for|of|over) (number) * including|incl * vat|tax (,) (net) (amount|price|total)", "$1 including $2 vat"),
+    ("invoice (for|of|over) (number) * plus * vat|tax (,) (total|gross) (amount|price)", "$1 plus $2 vat"),
+    ("invoice number * net * vat|tax *", "$2 plus $3 vat"),
     ("(what|whats|what's) (is) (my) bmi (if) (i) (am|weigh|have) (am|weigh|have) * and|, *", "bmi $1 $2"),
     ("(my) weight is * and|, i am|i'm * tall|high (and|,) what|whats|what's (is) (my) bmi", "bmi $2 $1"),
     ("negative|minus * in|as|to * bits|bit", "-$1 in two's complement with $2 bits"),
