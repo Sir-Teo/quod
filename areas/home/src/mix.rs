@@ -39,11 +39,14 @@ pub fn mixture(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(ADDS);
     done(list(vec![rule("strength", strength(&mixed)), rule("amount", shown(cx, &all, u, &a[0].args()[0])?)]))
 }
+fn hundredths(r: &Rat) -> String {
+    format!("{}", (r * &Rat::from(100)).to_f64())
+}
 pub fn dilute(cx: &mut Cx, a: &[Expr]) -> R {
     let (x, u, s) = part(cx, &a[0])?;
     let Some(t) = a[1].as_rat() else { return cx.refuse(No::Input, "The strength is a number from 0 to 1") };
     if t.is_zero() || t >= s {
-        return cx.refuse(No::Input, "With water it can only get weaker, and never down to 0. The strength to reach has to lie between");
+        return cx.refuse(No::Input, say!("With water it can only get weaker, and never down to 0. The strength to reach has to lie between 0 % and {s} %, and it is {t} %", s = hundredths(&s), t = hundredths(&t)));
     }
     let all = &(&x * &s) / &t;
     let like = &a[0].args()[0];

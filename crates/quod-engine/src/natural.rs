@@ -255,8 +255,7 @@ fn percents(t: &str) -> Result<String, String> {
         }
         if b.starts_with(|c: char| c.is_alphanumeric() || c == '(') {
             // "sea water 3.5% salt" is a share of something, and no remainder
-            let word = b.chars().take_while(|c| c.is_alphabetic()).count() > 1;
-            return Err(if word { "It is not clear what this is a percentage of. 5% of 80 and 80 plus 5% are understood" } else { "Write 5 mod 3 for a remainder, or 5% of 3 for a percentage" }.into());
+            return Err("It is not clear what this is a percentage of. 5% of 80 and 80 plus 5% are understood, and 5 mod 3 is a remainder".into());
         }
         let head = a[..st].trim_end();
         if head.ends_with(|c: char| c.is_alphanumeric() || matches!(c, '^' | '_' | ')')) {

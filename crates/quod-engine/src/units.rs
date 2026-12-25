@@ -156,6 +156,12 @@ fn word(w: &str, notes: &mut Vec<String>) -> Result<Option<Unit>, String> {
     if let Some(u) = t.names.get(&lo) {
         return Ok(Some(Unit { sym: w.into(), ..u.clone() }));
     }
+    // A megayear and a gibibit are rarer than what people mean by these
+    let meant = match w { "ma" => "mA", "kib" => "KiB", "mib" => "MiB", "gib" => "GiB", "tib" => "TiB", _ => "" };
+    if let Some(u) = t.syms.get(meant).and_then(|v| v.first()) {
+        note(notes, &format!("{w} was read as {meant} ({}); unit symbols are case-sensitive.", u.long));
+        return Ok(Some(u.clone()));
+    }
     let mut cand: Vec<&Unit> = t.syms.iter().filter(|(k, _)| k.to_lowercase() == lo).flat_map(|(_, v)| v).collect();
     cand.sort_by(|a, b| a.sym.cmp(&b.sym));
     let plain = w.chars().count() > 1 && (w == lo || w == w.to_uppercase());

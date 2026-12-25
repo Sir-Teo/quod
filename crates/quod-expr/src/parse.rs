@@ -131,7 +131,7 @@ impl Lexer<'_> {
         if c == '%' && !self.math {
             let before = self.s[..self.i].iter().rev().find(|c| !c.is_whitespace());
             if before.is_some_and(|c| c.is_alphanumeric() || matches!(c, ')' | ']' | '}' | '%' | '\'' | '"')) {
-                return self.err("% stands for the last result, so it can't follow a value. Write 5 mod 3 for a remainder, or 5% of 3 for a percentage");
+                return self.err("It is not clear what this is a percentage of. 5% of 80 and 80 plus 5% are understood, and 5 mod 3 is a remainder");
             }
             let n = (0..).take_while(|k| self.peek(*k) == '%').count();
             self.i += n;

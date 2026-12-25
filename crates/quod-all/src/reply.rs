@@ -31,8 +31,19 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
         }
         return told(door::small(shared(), src, &small, cx, k).finish(k)).map_err(|m| m.unwrap_or("This calculation has no answer".into()));
     }
-    // A curve with letters in it, unless they are more than letters here
     let own = |k: &Kernel, e: &Expr| e.variables().iter().any(|v| v.as_sym().is_some_and(|s| k.knows(s)));
+    // A word by itself is no product of its letters: "csv" is a kind of file
+    let word = src.trim().trim_end_matches('?');
+    if let Some(e) = Some(word).filter(|w| w.len() > 2 && w.bytes().all(|c| c.is_ascii_alphabetic())).and_then(quod_ask::formula).filter(|e| letters(e) && !own(k, e)) {
+        return told(door::open(shared(), src, cx, k).0.finish(k)).map_err(|m| m.unwrap_or(format!("\"{word}\" is not known here. If its letters are factors of a product, write {e}")));
+    }
+    // U+2713 is a character and no sum
+    if word.len() > 4 && word.get(..2).is_some_and(|u| u.eq_ignore_ascii_case("u+")) && word[2..].bytes().all(|c| c.is_ascii_hexdigit()) {
+        if let Ok(t) = told(door::open(shared(), src, cx, k).0.finish(k)) {
+            return Ok(t);
+        }
+    }
+    // A curve with letters in it, unless they are more than letters here
     if let Some(page) = quod_ask::family(src).filter(|_| quod_ask::formula(src).is_none_or(|e| !own(k, &e))) {
         if let Ok(t) = told(door::drawn(shared(), page)) {
             return Ok(t);
@@ -109,6 +120,11 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
     }
     r.notes.extend(dated.map(|d| d.1));
     Ok(r.into())
+}
+/// Is this a product of single letters?
+fn letters(e: &Expr) -> bool {
+    let one = |e: &Expr| e.as_sym().is_some_and(|s| s.name().chars().count() == 1);
+    e.args_of("Times").is_some_and(|v| v.iter().all(|f| one(f) || f.args_of("Power").is_some_and(|p| one(&p[0]))))
 }
 /// The points of the kernel's Plot are not shown, so what is said of them is not either: the picture says how it was drawn.
 fn pictured(mut r: Reply, card: Card) -> Told {
@@ -187,9 +203,12 @@ fn told(page: Page) -> Result<Told, Option<String>> {
         None => {
             let mut r = Reply::new("Picture", &Expr::null(), Grade::NoClaim);
             r.words = Some(page.reading.text.clone());
-            // A drawing says itself what it shows
-            if let Some(c) = page.cards.iter().find(|c| matches!(c.body, Body::Drawing { .. })) {
-                r.words = c.text().lines().next().map(|t| t.trim().into());
+            // A drawing says itself what it shows, and of a word it is the meaning that was asked for
+            if let Some(c) = page.cards.iter().find(|c| matches!(c.body, Body::Drawing { .. } | Body::Layout { .. })) {
+                if matches!(c.body, Body::Layout { .. }) {
+                    r.title = "Result".into();
+                }
+                r.words = c.text().lines().map(str::trim).find(|t| !t.is_empty()).map(String::from);
             }
             r
         }

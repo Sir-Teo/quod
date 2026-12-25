@@ -249,7 +249,14 @@ pub fn turned(t: &str) -> Option<(String, Option<String>)> {
     if t.len() > 300 || t.contains(['\n', '"']) {
         return None;
     }
-    comma(t).or_else(|| powers(t)).or_else(|| grouped(t)).or_else(|| slipped(t)).or_else(|| increased(t)).or_else(|| money(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t))
+    comma(t).or_else(|| pause(t)).or_else(|| powers(t)).or_else(|| grouped(t)).or_else(|| slipped(t)).or_else(|| increased(t)).or_else(|| money(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t))
+}
+/// "who is older, joe biden or donald trump": the comma belongs to none of the names.
+fn pause(t: &str) -> Option<(String, Option<String>)> {
+    let (a, b) = t.split_once(", ")?;
+    let w: Vec<&str> = a.split(' ').collect();
+    let asks = matches!(w[..], [q, is, _] if self::is(q, &["who", "which", "what"]) && self::is(is, &["is", "was", "are", "were", "came", "lived"]));
+    (asks && !b.contains(',') && b.contains(" or ")).then(|| (format!("{a} {b}"), None))
 }
 /// "1500 sq ft in m2" and "2 h 50": a unit with its power behind it, and minutes behind hours.
 fn powers(t: &str) -> Option<(String, Option<String>)> {

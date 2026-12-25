@@ -288,9 +288,13 @@ pub fn travel_time(cx: &mut Cx, a: &[Expr]) -> R {
 /// What electricity costs, as for charging a car.
 pub fn energy_cost(cx: &mut Cx, a: &[Expr]) -> R {
     let (p, coin) = price(cx, &a[1], "kWh")?;
-    cx.note("Energy times price. Charging loses some of it: a car takes about a tenth more from the socket than its battery stores");
+    cx.note("Energy times price");
     let e = money(cx, &(&number(cx, &a[0], "kWh")? * &p), &coin);
     done(e)
+}
+pub fn charging_cost(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.note("Charging loses some of the electricity: a car takes about a tenth more from the socket than its battery stores");
+    energy_cost(cx, a)
 }
 pub fn race_time(cx: &mut Cx, a: &[Expr]) -> R {
     let s = round(&(&number(cx, &a[0], "km")? * &number(cx, &a[1], "s/km")?), 0).to_i64().unwrap_or(0);

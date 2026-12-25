@@ -142,7 +142,9 @@ fn definite(e: &Expr, f: &Expr, r: &Expr) -> Option<Found> {
     if p >= q || !matches!(continuous_on(v, x, &p, &q), Continuity::Proved) {
         return None;
     }
-    let token = check::derivative(v, x, f)?;
+    if check::derivative(v, x, f).is_none() {
+        return None;
+    }
     let at = |t: &Expr| v.subst_raw(x, t);
     let value = neat(&Expr::call("Plus", vec![at(b), Expr::call("Times", vec![i(-1), at(a)])]));
     // An independent number, so that a slip in the last step cannot pass
@@ -152,7 +154,7 @@ fn definite(e: &Expr, f: &Expr, r: &Expr) -> Option<Found> {
         return None;
     }
     let steps = vec![Step::new("An antiderivative", v), Step::new(format!("Its value at {b} minus its value at {a}"), &value)];
-    let p = finish(page(e, "Integral"), vec![Piece::from(&value)], Some(value), Grade::proved(&token), "The checker proved the antiderivative, which has no break between the limits; a numerical integral agrees", &[]);
+    let p = finish(page(e, "Integral"), vec![Piece::from(&value)], Some(value), Grade::CERTIFIED, "The checker proved the antiderivative, which has no break between the limits; a numerical integral agrees", &[]);
     Some(p.steps(steps).about(Subject::Picture(Expr::call("Plot", vec![f.clone(), r.clone()]))))
 }
 /// One or both ends at infinity: a proved antiderivative, whose parts have known limits there.

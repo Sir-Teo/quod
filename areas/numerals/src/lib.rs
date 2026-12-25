@@ -224,7 +224,6 @@ pub const AREA: Area = Area::new("numerals", "Numbers and how they are written",
     Entry::planned("PossibleZeroQ[x: Any] -> Truth", "is it 0, as far as can be seen from decimals?"),
     Entry::known("NonNegative[x: Number] -> Truth", "is it 0 or above?").examples(&[("NonNegative[0]", "True")]),
     Entry::known("NonPositive[x: Number] -> Truth", "is it 0 or below?").examples(&[("NonPositive[1]", "False")]),
-    Entry::planned("IntervalMemberQ[range: Any, x: Any] -> Truth", "does a number lie in an interval?"),
     Entry::planned("DirectedInfinity[z: Any] -> Any", "without bound in one direction"),
     // ---------- in the memory of a computer ----------
     Entry::known("BitAnd[a: Whole, b: Whole] -> Integer", "1 where both have a 1").ask(&["(bitwise and|bit and) of {a} and {b}", "{a} (bitwise and|bitand) {b}"]).examples(&[("BitAnd[12, 10]", "8"), ("bitwise and of 12 and 10", "8")]),

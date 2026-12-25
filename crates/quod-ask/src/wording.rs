@@ -141,6 +141,12 @@ pub fn rephrase(t: &str) -> Vec<String> {
     /// Patterns, and the question with $1, $2 ... for the pieces
     const SAME: &[(&str, &str)] = &[
         ("* numerically", "$1"),
+        ("how old (is) (a|an|the) (old|dead|piece|bone|tree|wood|sample|fossil|charcoal|skeleton) (of) (bone|wood|charcoal) with|if|has|contains (only) * (of) (its|the) (original) carbon|c (-) 14|carbon-14|c-14 (is) (still) (left|remains|remaining)", "carbon dating $1 left"),
+        ("carbon-14|c-14 * left (how) (old)", "carbon dating $1 left"),
+        ("carbon 14 * left (how) (old)", "carbon dating $1 left"),
+        ("how many amps|amperes (is|are|does|do) (a|an) * w|watt|watts (heater|kettle|device|lamp|motor|oven) (draw|use|need) at|on * v|volt|volts (draw|use|need)", "current of $1 W at $2 V"),
+        ("* v|volt|volts * w|watt|watts (to|in) (how) (many) amps|amperes", "current of $2 W at $1 V"),
+        ("* w|watt|watts (at) * v|volt|volts (to|in) (how) (many) amps|amperes", "current of $1 W at $2 V"),
         ("(numerically) (find) (a|the) numerical solution|solutions of|to *", "solve $1"),
         ("* (,) leave|leaving|give|giving|with (your|the) (answer|answers) in|as (simplest|simplified) surd|surds|exact|radical (form)", "$1"),
         ("* (,) in|as (simplest|simplified) surd|surds|exact|radical form", "$1"),

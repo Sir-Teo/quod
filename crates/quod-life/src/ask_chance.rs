@@ -998,7 +998,9 @@ fn urn(q: &mut Q) -> Out {
                 break;
             }
             // Once drawing words begin, counts describe the draw
-            if (0..i).any(|k| matches!(q.raw(k), "draw" | "drawing" | "drawn" | "pick" | "picking" | "picked" | "chosen")) && !kinds.is_empty() {
+            let verb = (0..i).rev().find(|k| matches!(q.raw(*k), "draw" | "drawing" | "drawn" | "pick" | "picking" | "picked" | "chosen"));
+            // "draw 2 from an urn with 4 red 6 white" goes on to say what is in it
+            if verb.is_some_and(|k| !(k..i).any(|j| matches!(q.raw(j), "from" | "with" | "containing" | "contains" | "holding"))) && !kinds.is_empty() {
                 break;
             }
             kinds.push((c, n));
@@ -1050,10 +1052,16 @@ fn urn(q: &mut Q) -> Out {
             break;
         }
     }
+    if let Some(n) = n.filter(|n| *n > all && !back) {
+        q.mark(0, q.len());
+        return Some(Err(format!("{n} cannot be drawn, because there are only {all} in it")));
+    }
     let differ = q.takes(&["different color", "different colour", "different colors", "different colours", "not the same color", "not the same colour"]);
     let same = q.takes(&["same color", "same colour", "matching pair", "match", "matching", "same"]);
     // "The first is red and the second is blue", "one after the other"
-    let turn = q.takes(&["first is", "first one is", "first ball is", "first marble is", "first"]) && q.takes(&["second is", "second one is", "second ball is", "second marble is", "second"]);
+    let first = q.takes(&["first is", "first one is", "first ball is", "first marble is", "first"]);
+    let second = q.takes(&["second is", "second one is", "second ball is", "second marble is", "second"]);
+    let turn = first && second;
     if q.has(&["both"]) || turn {
         n = n.filter(|n| *n > 1).or(Some(2));
     }
@@ -1175,6 +1183,13 @@ fn urn(q: &mut Q) -> Out {
     }
     let goal = q.raw(at[0]).to_string();
     let good = size(&goal)?;
+    // Of one draw alone nothing is known but what was in the bag, whichever it is
+    if first != second && !q.has(&["both", "all", "none", "neither", "not", "at least", "at most", "exactly", "given", "if"]) {
+        q.mark(at[0], 1);
+        allow(q);
+        let n = n.unwrap_or(1).max(1 + second as i64);
+        return Some(drawable(n).map(|()| fair(ans("Drawing from a bag", format!("the probability that the {} of {n} drawn is {goal}, from {inside}, {how}", if first { "first" } else { "second" })).chance(&Num::exact(fr(good, all))).step("In the bag", format!("{all}, of which {good} are {goal}")).note("Every draw has the same chance as long as nobody has looked at the others"))));
+    }
     let none = n.unwrap_or(1) == 1 && at[0] > 0 && q.raw(at[0] - 1) == "not";
     if none {
         q.mark(at[0] - 1, 1);
@@ -1434,8 +1449,16 @@ fn passwords(q: &mut Q) -> Out {
         }
         parts.push((k, size, name.join(" and ")));
     }
+    // "5 letters from 26 letters": one of the numbers is how many there are to choose from
+    if let [(a, _, name), (b, _, other)] = &parts[..] {
+        let out_of = |m: i64| (0..q.len()).any(|i| matches!(q.raw(i), "from" | "of" | "using") && int(q, i + 1) == Some(m));
+        if name == other && (out_of(*a) || out_of(*b)) {
+            let (k, m) = if out_of(*b) { (*a, *b) } else { (*b, *a) };
+            parts = vec![(k, m, format!("{name} out of {m}"))];
+        }
+    }
     q.allow(COUNT);
-    q.allow(&["password", "passwords", "pin", "pins", "codes", "code", "license", "plates", "plate", "followed", "and", "then", "with", "numbers", "strings", "length", "characters", "passcodes", "passcode", "case", "long", "character", "only", "using", "made", "digits", "have", "exist", "be", "made?", "repetition", "allowed", "car"]);
+    q.allow(&["from", "password", "passwords", "pin", "pins", "codes", "code", "license", "plates", "plate", "followed", "and", "then", "with", "numbers", "strings", "length", "characters", "passcodes", "passcode", "case", "long", "character", "only", "using", "made", "digits", "have", "exist", "be", "made?", "repetition", "allowed", "car"]);
     let n: i64 = parts.iter().map(|p| p.0).sum();
     if !(1..=2000).contains(&n) {
         return Some(Err("I need a length from 1 to 2000".into()));
@@ -1574,8 +1597,41 @@ fn roles(q: &mut Q) -> Out {
     q.allow(&[",", "and", "choose", "elect", "select", "pick", "choosing", "chosen", "elected", "selected", "people", "members", "club", "group", "class", "students", "candidates", "person", "committee", "officers", "team", "be"]);
     Some(Ok(counted(ans("Filling posts", format!("ways to give {k} different posts to {k} of {m} people")), &permutations(m, k)).step("Choices for each post in turn", format!("{m} × {} × ... ({k} factors)", m - 1)).assume("nobody holds two posts")))
 }
+/// So many from two groups, with a condition on one of them.
+fn with_some(q: &mut Q, size: usize, groups: [usize; 2], few: usize) -> Out {
+    let single = |w: &str| match w { "men" => "man".into(), "women" => "woman".into(), w => w.trim_end_matches('s').to_string() };
+    let word = |q: &Q, i: usize| q.raw(i + 1).to_string();
+    let [g, h] = groups;
+    if few <= size || few < h || !(size..g).any(|i| q.raw(i) == "from") {
+        return None;
+    }
+    let who = single(&word(q, few));
+    let (this, other) = if who == single(&word(q, g)) { (g, h) } else if who == single(&word(q, h)) { (h, g) } else { return None };
+    let (n, good, rest, k) = (int(q, size)?, int(q, this)?, int(q, other)?, int(q, few).unwrap_or(1));
+    let (lo, hi, how) = if few > 1 && q.at(few - 2, "at least") > 0 { (k, n, "at least ") } else if few > 1 && q.at(few - 2, "at most") > 0 { (0, k, "at most ") } else { (k, k, "exactly ") };
+    let (one, two) = (word(q, this), word(q, other));
+    q.claim("choosing from two groups");
+    q.mark(0, q.len());
+    if [n, good, rest].iter().any(|v| *v > 2000) {
+        return Some(Err(BUDGET.into()));
+    }
+    let ways = |j: i64| choose(good, j) * choose(rest, n - j);
+    let all: Vec<i64> = (lo.max(0)..=hi.min(n).min(good)).filter(|j| n - j <= rest).collect();
+    let v = all.iter().fold(Int::ZERO, |s, j| s + ways(*j));
+    let parts = all.iter().take(12).map(|j| format!("C({good},{j})·C({rest},{})", n - j)).collect::<Vec<_>>().join(" + ");
+    Some(Ok(counted(ans("Counting selections", format!("ways to choose {n} from {good} {one} and {rest} {two}, with {how}{k} {who}")), &v)
+        .step("Add up the ways for every number that is allowed", if parts.is_empty() { "there is none".into() } else { parts })))
+}
 /// "3 men and 2 women from 7 men and 5 women": choose each kind by itself.
 fn committee(q: &mut Q) -> Out {
+    // "a committee of 3 from 5 men and 4 women with at least one woman"
+    if !asks_chance(q) && q.has(&["ways", "how many", "committee", "committees", "team", "teams"]) {
+        let mut n = q.nums();
+        n.extend((n.len() == 3).then(|| (0..q.len()).find(|&i| q.raw(i) == "one")).flatten());
+        if let Some(r) = if let [size, a, b, few] = n[..] { with_some(q, size, [a, b], few) } else { None } {
+            return Some(r);
+        }
+    }
     if !q.has(&["ways", "how many"]) || asks_chance(q) || !q.has(&["choose", "chosen", "select", "selected", "pick", "picked", "form", "formed", "from", "committee", "team", "committees", "teams"]) {
         return None;
     }

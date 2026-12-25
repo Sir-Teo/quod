@@ -2,6 +2,9 @@
 #![forbid(unsafe_code)]
 use quod_host::{gate, help, page, System};
 fn main() {
+    // A reader that has seen enough, as in `quod-all page ... | head`, is no mistake
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |p| if p.to_string().contains("failed printing to stdout") { std::process::exit(0) } else { hook(p) }));
     let a: Vec<String> = std::env::args().skip(1).collect();
     // TRIAL=1 answers what waits for an expert, for the expert and the author
     let s = if matches!(a.first().map(String::as_str), Some("gate" | "teeth" | "check")) || std::env::var_os("TRIAL").is_some() { quod_all::trial() } else { quod_all::system() };

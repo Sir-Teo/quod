@@ -206,12 +206,22 @@ pub fn markup(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("A markup is a part of the cost, a margin is a part of the price");
     Ok(Out::Done(Expr::list(v)))
 }
+/// The part of the cost that a part of the price comes to.
+fn over_cost(cx: &Cx, m: &Rat) -> R<Expr> {
+    if *m >= int(1) { return cx.refuse(No::Undefined, "A margin is a part of the price, so it stays below 100 %. A markup can be more") }
+    Ok(percent(&(m * &(&int(1) - m).recip())))
+}
+pub fn markup_of(cx: &mut Cx, a: &[Expr]) -> R {
+    let m = part(cx, &a[0])?;
+    cx.note("A margin is a part of the price, a markup is a part of the cost");
+    Ok(Out::Done(over_cost(cx, &m)?))
+}
 pub fn margin(cx: &mut Cx, a: &[Expr]) -> R {
     let ((cost, coin), m) = (sum(cx, &a[0])?, part(cx, &a[1])?);
-    if m >= int(1) { return cx.refuse(No::Undefined, "A margin is a part of the price, so it stays below 100 %. A markup can be more") }
+    let up = over_cost(cx, &m)?;
     let price = &cost * &(&int(1) - &m).recip();
     let gain = &price - &cost;
-    let v = vec![rule("price", money(cx, &price, &coin)), rule("profit", money(cx, &gain, &coin)), rule("markup", percent(&(&m * &(&int(1) - &m).recip())))];
+    let v = vec![rule("price", money(cx, &price, &coin)), rule("profit", money(cx, &gain, &coin)), rule("markup", up)];
     cx.note("A margin is a part of the price, a markup is a part of the cost");
     Ok(Out::Done(Expr::list(v)))
 }

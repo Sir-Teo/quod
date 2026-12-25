@@ -428,6 +428,17 @@ pub fn with_conditions(l: &[Expr], y: &Expr, x: &Expr) -> Option<Ode> {
     let mut given = vec![];
     let mut open = false;
     let mut sols = std::mem::take(&mut ode.solutions);
+    // On the left of 0 the antiderivative of 1/x is Log[-x]
+    let (log, places) = (Expr::call("Log", vec![x.clone()]), points(&conds, y));
+    let left = |s: &Expr| numeric::real(s).is_some_and(|p| p < 0.0);
+    if sols.iter().any(|t| t.contains(&log)) && places.iter().any(left) {
+        if !places.iter().all(left) {
+            return None;
+        }
+        let minus = Expr::call("Log", vec![simplify(&Expr::call("Times", vec![i(-1), x.clone()]))]);
+        sols.iter_mut().for_each(|t| *t = subst(t, &log, &minus));
+        push(&mut ode.conditions, Expr::call("Less", vec![x.clone(), i(0)]));
+    }
     if ode.integer {
         // Try the integers that small conditions call for.
         ode.complete = false;

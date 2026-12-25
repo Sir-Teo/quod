@@ -124,6 +124,9 @@ pub const AREA: Area = Area::new("prices", "Prices and money", &[
     Entry::run("PriceWithMargin[cost: PriceAmount, margin: PricePercent] -> Any", "the price that leaves a margin, with profit and markup", Exact, pay::margin).cite(COUNTED)
         .ask(&["(selling price|price|sale price) (for|with) (a|) cost (of|) {cost} (and|with) (a|) {margin} margin", "(selling price|price|sale price) (for|with) (a|) {margin} margin (on|at|with) (a|) cost (of|) {cost}"])
         .examples(&[("price for a cost of 60 and a 40% margin", "{\"price\" -> 100, \"profit\" -> 40, \"markup\" -> Quantity[6667/100, \"%\"]}"), ("PriceWithMargin[60, Quantity[100, \"%\"]]", "refused below 100 %")]),
+    Entry::run("MarkupOfMargin[margin: PricePercent] -> Quantity", "the markup that leaves a margin", Exact, pay::markup_of).cite(COUNTED)
+        .ask(&["(markup|what markup|which markup) (of|for|from|gives|is|equals|leaves) [a] {margin} margin", "{margin} margin (to|as|in|into) markup", "(convert|) {margin} margin (to|into) [a] markup"])
+        .examples(&[("markup of 25% margin", "Quantity[3333/100, \"%\"]"), ("50% margin as markup", "Quantity[100, \"%\"]"), ("MarkupOfMargin[Quantity[100, \"%\"]]", "refused below 100 %")]),
     Entry::run("SalesCommission[sales: PriceAmount, rate: PricePercent] -> Any", "a commission on what was sold", Exact, pay::commission).cite(COUNTED)
         .ask(&["{rate} commission on {sales}", "commission (of|at) {rate} on {sales}", "commission on {sales} at {rate}"])
         .examples(&[("6% commission on 300000", "{\"commission\" -> 18000, \"what is left\" -> 282000}"), ("commission on $450 at 2.5%", "{\"commission\" -> Quantity[1125/100, \"$\"], \"what is left\" -> Quantity[43875/100, \"$\"]}")]),

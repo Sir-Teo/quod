@@ -142,7 +142,12 @@ pub fn between(text: &str) -> Option<Between> {
         let v: Vec<usize> = r.iter().map(Vec::len).filter(|n| *n > 0).collect();
         v.len() > 2 && v[0] > 1 && 3 * v.iter().filter(|n| **n == v[0]).count() >= 2 * v.len()
     });
-    let numbers = |s: &Between| rows(t, *s).is_ok_and(|r| r.iter().skip(1).flatten().all(|c| c.parse::<f64>().is_ok()));
+    let numbers = |s: &Between| rows(t, *s).is_ok_and(|r| {
+        let number = |c: &std::borrow::Cow<str>| c.parse::<f64>().is_ok();
+        // Names above, and a column of numbers beside names: Ann 34
+        let names = r.len() > 2 && !r[0].iter().any(number) && (0..r[0].len()).any(|k| r[1..].iter().all(|r| r.get(k).is_some_and(number)));
+        names || r.iter().skip(1).flatten().all(number)
+    });
     const SIGNS: [char; 4] = ['\t', ';', '|', ','];
     SIGNS.into_iter().find_map(|c| fits(Between::Sign(c))).or_else(|| fits(Between::Spaces)).or_else(|| fits(Between::Any).filter(numbers)).or_else(|| SIGNS.into_iter().map(Between::Sign).find(nearly))
 }

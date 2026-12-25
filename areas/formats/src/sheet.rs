@@ -47,14 +47,19 @@ pub fn pasted(t: &str) -> Option<Expr> {
     if t.trim_start().starts_with('<') {
         return (t.len() < 1 << 20 && crate::xml::tree(t).is_ok()).then(|| Expr::call("ImportString", vec![Expr::str(t), Expr::str("XML")]));
     }
-    let asked = |q: &str, t: &str| Expr::call("TabularQuestion", vec![Expr::str(q.trim()), Expr::str(t)]);
+    // "mean of height (cm)" names the column as it stands above the values, and its unit is no word of the question
+    let bare = |q: &str, t: &str| t.trim_start().lines().next().unwrap_or("").split([',', ';', '\t', '|']).map(str::trim).filter(|n| n.ends_with(')')).fold(q.to_string(), |q, n| q.replace(n, n.split('(').next().unwrap_or(n).trim()));
+    let asked = |q: &str, t: &str| Expr::call("TabularQuestion", vec![Expr::str(bare(q, t).trim()), Expr::str(t)]);
     let (first, rest) = t.trim_start_matches(['\n', '\r']).split_once('\n').unwrap_or((t, ""));
     let (before, last) = t.trim_end().rsplit_once('\n').unwrap_or(("", t));
-    if asks(first, rest) && table(rest) {
+    if asks(first, rest) && (table(rest) || column(rest)) {
         return Some(asked(first, rest));
     }
-    if asks(last, before) && table(before) {
+    if (asks(last, before) || about(last, before)) && table(before) || asks(last, before) && column(before) {
         return Some(asked(last, before));
+    }
+    if let Some((t, q)) = glued(t).filter(|(t, _)| table(t)) {
+        return Some(asked(q, t));
     }
     if table(t) {
         return Some(read(t));
@@ -72,6 +77,7 @@ const BEGINS: &[&str] = &[
     "how", "what", "whats", "what's", "which", "who", "where", "when", "is", "are", "does", "do", "show", "list", "find", "give", "get", "make", "draw", "plot", "chart", "bar", "pie", "line", "scatter", "histogram", "please", "can", "could", "calculate", "compute", "tell", "i",
     "sort", "sorted", "order", "ordered", "rank", "top", "bottom", "first", "last", "rows", "row", "only", "keep", "filter", "select", "remove", "delete", "drop", "add", "rename", "group", "pivot", "join", "merge", "combine", "clean", "check", "summary", "summarize", "summarise", "statistics", "stats", "describe",
     "convert", "turn", "to", "as", "csv", "tsv", "json", "excel", "decimal", "comma", "thousands", "day", "days", "month", "months", "dd/mm/yyyy", "mm/dd/yyyy", "no", "without", "with", "missing", "unique", "distinct", "different", "duplicates", "duplicate", "outliers", "correlation", "transpose",
+    "growth", "change", "changes", "weighted", "running", "cumulative", "fit", "regression", "difference", "trend", "cheapest", "dearest", "predict", "oldest", "youngest", "longest", "shortest", "mode",
 ];
 /// Is this line a question about the table `t` beside it, and not a row of it? A row has as many values as the others.
 fn asks(l: &str, t: &str) -> bool {
@@ -82,6 +88,29 @@ fn asks(l: &str, t: &str) -> bool {
         long(l.trim()) == long(t.trim_start_matches(['\n', '\r'])) && !["by", "of", "per", "above", "below", "with", "is", "are", "to", "than"].iter().any(|w| low.split(' ').any(|x| x == *w))
     });
     BEGINS.contains(&first) && !l.contains('\t') && !row()
+}
+/// "visits per month" under a table begins with the name of a column, and has none of the signs between the values.
+fn about(l: &str, t: &str) -> bool {
+    let low = fold(l);
+    ([" per ", " by ", " of ", " than "].iter().any(|w| low.contains(w)) || [" range", " average", " mean", " median", " total", " sum", " mode"].iter().any(|w| low.ends_with(w)))
+        && !l.contains([',', ';', '|', '\t']) && csv::between(t).is_some_and(|s| matches!(s, Between::Sign(_)))
+}
+/// One name with nothing but numbers under it.
+fn column(t: &str) -> bool {
+    let v: Vec<&str> = t.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let number = |l: &str| l.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | '.')) && l.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'-' | b'.'));
+    v.len() > 2 && v[0].starts_with(char::is_alphabetic) && !v[0].contains('=') && v[1..].iter().all(|l| number(l))
+}
+/// "Bob,9 average score": the question stands behind the last row, without a new line. Where the number ends, and a word follows
+/// with which a question begins.
+fn glued(t: &str) -> Option<(&str, &str)> {
+    let t = t.trim_end();
+    let from = t.rfind('\n')? + 1;
+    let last = t[from..].rfind([',', ';', '\t', '|'])? + from + 1;
+    let cell = t[last..].trim_start();
+    let end = cell.find(' ').filter(|k| cell[..*k].ends_with(|c: char| c.is_ascii_digit()))?;
+    let q = cell[end..].trim();
+    (q.contains(' ') && BEGINS.contains(&fold(q).split(' ').next()?)).then(|| (&t[..t.len() - cell.len() + end], q))
 }
 pub fn lines(e: &Expr) -> usize {
     e.as_str().unwrap_or("").trim().lines().count()
@@ -117,7 +146,7 @@ pub fn semantic(cx: &mut Cx, a: &[Expr]) -> R {
         _ => t,
     };
     // Lines such as 1,5 are one column, if the comma is a decimal sign and no other sign parts the values
-    let sep = csv::between(t).map(|s| if s == Between::Sign(',') && decimal == Some(',') && !t.contains('"') { Between::Sign('\t') } else { s });
+    let sep = csv::between(t).map(|s| if s == Between::Sign(',') && decimal == Some(',') && !t.contains('"') { Between::Sign('\t') } else { s }).or(column(t).then_some(Between::Sign('\t')));
     let Some(sep) = sep else {
         // A quote that is never closed is why nothing fits
         if let Err(m) = csv::rows(t, Between::Sign(',')) {

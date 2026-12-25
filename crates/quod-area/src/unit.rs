@@ -98,7 +98,10 @@ fn one(name: &str) -> Option<Unit> {
     let plural = |n: &str| !n.ends_with('s') && !n.ends_with("et") && !matches!(n, "hertz" | "lux" | "inch");
     let find = |n: &str| t.1.get(n).or_else(|| n.strip_suffix('s').filter(|n| plural(n)).and_then(|n| t.1.get(n))).copied();
     find(&name).map(|k| row(k, None)).or_else(|| PREFIXES.iter().find_map(|p| find(name.strip_prefix(p.1)?).filter(|k| with(&p, *k)).map(|k| row(k, Some(p)))))
+        .or_else(|| SLACK.iter().find(|s| s.0 == name).and_then(|s| one(s.1)))
 }
+/// Symbols typed without their capitals, where nothing else is meant by that. `mw` and `mpa` may be two things each.
+const SLACK: &[(&str, &str)] = &[("v", "V"), ("kv", "kV"), ("w", "W"), ("kw", "kW"), ("kwh", "kWh"), ("wh", "Wh"), ("ma", "mA"), ("ah", "Ah"), ("mah", "mAh"), ("hz", "Hz"), ("khz", "kHz"), ("mhz", "MHz"), ("ghz", "GHz"), ("kj", "kJ"), ("hpa", "hPa"), ("kpa", "kPa")];
 /// Units of several words as the one word that the table has: `fluid ounce`, `imperial pint`, `degrees celsius`.
 pub fn spelled(t: &str) -> String {
     let mut s = format!(" {t} ");

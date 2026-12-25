@@ -3,7 +3,7 @@
 //! What cannot be settled stays text: a wrong number is worse than none.
 use crate::csv::{Between, Row};
 use quod_area::tables::{Column, Table};
-use quod_area::{say, unit, Cx, No, Say, R};
+use quod_area::{fold, say, unit, Cx, No, Say, R};
 use quod_expr::Expr;
 use quod_num::Int;
 use std::collections::HashSet;
@@ -205,7 +205,7 @@ fn listed(v: Vec<Num>) -> Expr {
     Expr::list(v.iter().map(Num::expr).collect())
 }
 /// One column of a text, and what there is to say about it.
-fn column(name: &str, cells: &[&str], told: Told, whole: Option<bool>, sep: Between, at: &Place, notes: &mut Vec<Say>) -> Column {
+fn column(name: &str, given: &str, cells: &[&str], told: Told, whole: Option<bool>, sep: Between, at: &Place, notes: &mut Vec<Say>) -> Column {
     let there = || cells.iter().enumerate().filter(|c| !c.1.is_empty());
     let count = there().count();
     let gaps = |also: bool| -> Vec<usize> { (0..cells.len()).filter(|k| cells[*k].is_empty() || also && nothing(cells[*k])).collect() };
@@ -227,7 +227,8 @@ fn column(name: &str, cells: &[&str], told: Told, whole: Option<bool>, sep: Betw
     if !u.is_empty() && !known(u) {
         u = "";
     }
-    let read = |k: usize| parts[k].filter(|p| p.2 == u || p.2.is_empty() && p.1 == "0").and_then(|(minus, d, _)| number(minus, d, point));
+    // Under "weight (kg)" a 60 and a "71 kg" are the same kind of thing
+    let read = |k: usize| parts[k].filter(|p| p.2 == u || p.2.is_empty() && (p.1 == "0" || !u.is_empty() && u == given)).and_then(|(minus, d, _)| number(minus, d, point));
     let numbers: Vec<Option<Num>> = (0..cells.len()).map(|k| if cells[k].is_empty() { None } else { read(k) }).collect();
     let n = numbers.iter().flatten().count();
     let none = there().filter(|c| nothing(c.1)).count();
@@ -248,6 +249,15 @@ fn column(name: &str, cells: &[&str], told: Told, whole: Option<bool>, sep: Betw
         }
         let u = match u { "€" => "EUR", "£" => "GBP", u => u };
         return made("number", u, listed(numbers.into_iter().map(|n| n.unwrap_or(Num::Whole(0))).collect()), gaps(true));
+    }
+    // 7:30 under "hours" is a time that was worked, and no time of day
+    let worked = ["hours", "hrs", "duration"].iter().any(|w| fold(name).split(' ').any(|x| x == *w)) || given == "h";
+    let spans: Vec<Option<f64>> = cells.iter().map(|c| { let (h, m) = c.split_once(':')?; (digits(h) && digits(m) && m.len() == 2).then(|| Some(h.parse::<f64>().ok()? + m.parse::<f64>().ok().filter(|m| *m < 60.0)? / 60.0))? }).collect();
+    if worked && count > 0 && spans.iter().flatten().count() + none == count {
+        if let Some((k, c)) = there().find(|(k, _)| spans[*k].is_some()) {
+            notes.push(say!("In {name} {c} is read as {v} hours", name, c = *c, v = format!("{}", (spans[k].unwrap_or(0.0) * 100.0).round() / 100.0)));
+        }
+        return made("number", "h", Expr::reals(spans.iter().map(|x| x.unwrap_or(0.0)).collect()), gaps(true));
     }
     // Dates
     let dates: Vec<Option<Day>> = cells.iter().map(|c| date(c)).collect();
@@ -276,6 +286,13 @@ fn column(name: &str, cells: &[&str], told: Told, whole: Option<bool>, sep: Betw
     let t = there().filter(|c| truth(c.1).is_some()).count();
     if t > 0 && t + none == count {
         return made("truth", "", Expr::list(cells.iter().map(|c| Expr::bool(truth(c).unwrap_or(false))).collect()), gaps(true));
+    }
+    let mut coins: Vec<&str> = parts.iter().flatten().map(|p| p.2).filter(|u| ["$", "EUR", "GBP", "USD", "€", "£", "CHF", "JPY"].contains(u)).collect();
+    coins.sort();
+    coins.dedup();
+    if coins.len() > 1 && parts.iter().flatten().count() + none == count {
+        notes.push(say!("{name} is text, because it has amounts in {coins}, and these cannot be added without a rate", name, coins = coins.join(" and ")));
+        return text();
     }
     // Nearly all are numbers: somebody will want to know which are not
     if n > 2 && 4 * (count - n) <= count {
@@ -382,7 +399,7 @@ pub fn table(cx: &mut Cx, mut rows: Vec<Row>, sep: Between, told: Told) -> R<Tab
     let mut columns = vec![];
     for (k, (name, u)) in named.into_iter().enumerate() {
         let cells: Vec<&str> = if head { below[k].clone() } else { std::iter::once(first[k]).chain(below[k].iter().copied()).collect() };
-        columns.push(with_unit(column(&name, &cells, told, whole, sep, &place, &mut notes), u));
+        columns.push(with_unit(column(&name, &u, &cells, told, whole, sep, &place, &mut notes), u));
     }
     done(cx, columns, notes)
 }

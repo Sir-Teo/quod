@@ -59,3 +59,15 @@ how much salt is in the sea	declines
 how much lead is in gold	declines	
 3 m + 5 s	declines	
 5 dollars plus 3 euros	declines	
+# --- one of several drawn, a committee with conditions, people who are no bill
+bag with 5 red and 3 blue marbles, draw 2, chance first is red	value	5/8
+committee of 3 from 5 men and 4 women with at least one woman	value	74
+5 letter passwords from 26 letters without repeating	value	7893600
+5 letter passwords from 26 letters	value	11881376
+draw 12 balls from an urn with 4 red 6 white	declines	
+20% tip for 4 people	declines	
+how old is a bone with 25% of its carbon 14 left	has	11400 years
+how many amps is 1500 w at 110 v	near	13.636363636363636364 A
+110 v 1500 w amps	near	13.636363636363636364 A
+1 tb in gib	near	931.32257461547851563 gib
+convert 500 ma to amps	near	0.5 amps

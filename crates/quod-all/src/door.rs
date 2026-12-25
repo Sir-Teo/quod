@@ -45,6 +45,14 @@ fn program(text: &str) -> Option<String> {
             return Some(lines.join("; "));
         }
     }
+    // Values given to names, and then calls such as Total[data]: each call has a result of its own
+    let word = |t: &str| t.starts_with(char::is_alphabetic) && t.chars().all(char::is_alphanumeric);
+    let given = |l: &&&str| l.split_once('=').is_some_and(|(n, v)| word(n.trim()) && !v.starts_with('='));
+    let calls = &lines[lines.iter().take_while(given).count()..];
+    if lines.len() > 1 && !calls.is_empty() && calls.iter().all(|l| l.starts_with(char::is_uppercase) && l.ends_with(']') && l.split_once('[').is_some_and(|(n, _)| word(n))) && quod_expr::parse_all(text).is_ok_and(|v| v.len() == lines.len()) {
+        let last = if let [one] = calls { one.to_string() } else { format!("{{{}}}", calls.join(", ")) };
+        return Some([&lines[..lines.len() - calls.len()], &[last.as_str()]].concat().join("; "));
+    }
     if !text.trim().contains('\n') || !text.contains(":=") && !(text.contains('[') && text.lines().any(|l| l.trim_end().ends_with(';'))) {
         return None;
     }
@@ -443,7 +451,8 @@ fn inside(k: &Kernel, s: &System, e: &Expr) -> layout::Shown {
         Some("Drawing") => quod_host::draw::svg(e, WIDTH, &|e| s.reader.table.say(e)),
         _ => None,
     };
-    let p = piece(s, e);
+    // What somebody laid out keeps its fractions
+    let p = if e.as_rat().is_some() { Piece::from(e) } else { piece(s, e) };
     match (markup, p.math) {
         (Some(m), _) => layout::Shown::Markup(m),
         (_, Some(m)) if m.leaves() < 1500 => layout::Shown::Markup(quod_expr::to_mathml(&m)),
@@ -555,6 +564,8 @@ pub fn reason(r: &Record) -> &'static str {
     match r.grade() {
         G::Proved => "A separate checker proved it",
         G::Exact => "It follows by exact arithmetic from definitions",
+        // y[x] = 3 E^(2 x) has no digits that a bound could guarantee
+        G::Certified if r.value().is_ok_and(|v| !v.variables().is_empty()) => "It follows from exact steps that were tested one by one",
         G::Certified => "Rigorous bounds guarantee every digit",
         G::Sourced => "It was read from the source named below",
         G::Checked if r.value().is_ok_and(|v| v.any(&mut |t| t.as_real().is_some())) => "It was worked out with machine numbers",

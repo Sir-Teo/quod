@@ -304,7 +304,9 @@ fn tip(q: &mut Q) -> Out {
     let people = split(q);
     let tax = q.has(&["tax"]);
     let p = q.percent();
-    let Some(bill) = q.amount() else { return Some(Err("I need the size of the bill, for example 15% tip on 45.60".into())) };
+    // "20% tip for 4 people" names no bill, and the people are none
+    let bill = if people.is_some() && q.nums().iter().filter(|i| !q.t[**i].pct).count() < 2 { None } else { q.amount() };
+    let Some(bill) = bill else { return Some(Err("I need the size of the bill, for example 15% tip on 45.60".into())) };
     q.allow(&["and", "including", "split", "leave", "included", "add", "plus", "+", "should", "good", "?"]);
     q.allow(THING);
     if tax {

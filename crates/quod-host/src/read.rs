@@ -133,7 +133,9 @@ fn tokens(t: &str) -> Vec<(String, usize, usize)> {
         } else if c.is_whitespace() || c == '=' {
             if let Some(f) = from.take() {
                 let w = &t[f..k];
-                let cut = w.trim_end_matches([',', '?', '!', ';']);
+                // The question marks of "crossword ca??" are letters that are not known yet
+                let gaps = w.ends_with("??") && w.starts_with(|c: char| c.is_ascii_alphabetic() || c == '?') && t[..f].contains("word");
+                let cut = if gaps { w } else { w.trim_end_matches([',', '?', '!', ';']) };
                 // "sort these: 3, 1", and not "2:1" or a colon by itself
                 let cut = if cut.len() > 1 { cut.trim_end_matches(':') } else { cut };
                 // 5! is a factorial, and "Hello!" is not
