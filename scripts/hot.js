@@ -39,23 +39,16 @@ const SPARED = 0.08;
 const HEAD = '2026-12-31 en-GB 1798711200';
 
 /** The exports of a module; `seen` hears the names of the packs that are read. */
-async function load(bytes, more, seen = () => {}) {
+async function load(module, more, seen = () => {}) {
   const pack = (at, n) => {
     const name = new TextDecoder().decode(new Uint8Array(w.memory.buffer, at, n)), b = fs.readFileSync(path.join(WEB, 'packs', `${name}.pack`));
     seen(name);
     const p = w.quod_input(b.length);
     new Uint8Array(w.memory.buffer, p, b.length).set(b);
   };
-  const w = (await WebAssembly.instantiate(await WebAssembly.compile(bytes), { env: { quod_now: () => performance.now() / 1000, quod_pack: pack, ...more } })).exports;
+  const w = (await WebAssembly.instantiate(module, { env: { quod_now: () => performance.now() / 1000, quod_pack: pack, ...more } })).exports;
   return w;
 }
-/** A module that says a number: its one function has a body of so many bytes, and the machine names that when it translates it. */
-function mark(n) {
-  const u = v => { const o = []; do { o.push(v & 127 | (v > 127 ? 128 : 0)); v >>>= 7; } while (v); return o; };
-  const body = Buffer.concat([Buffer.from([0]), Buffer.alloc(n, 1), Buffer.from([0x0b])]), size = u(body.length);
-  new WebAssembly.Instance(new WebAssembly.Module(Buffer.concat([Buffer.from([0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 0x60, 0, 0, 3, 2, 1, 0, 7, 5, 1, 1, 102, 0, 0, 10, ...u(1 + size.length + body.length), 1, ...size]), body]))).exports.f();
-}
-const MARK = 1 << 20;
 function ask(w, q) {
   const input = t => {
     const b = new TextEncoder().encode(t), p = w.quod_input(b.length);
@@ -75,54 +68,13 @@ function ask(w, q) {
   while (r.more) all.push(r = call('quod_ask_next', '', 100));
   return JSON.stringify(all);
 }
-/** The names in a mangled name, as `path` in crates/quod-split does it. */
-function names(n) {
-  if (!n.startsWith('_R')) return n;
-  const v = [];
-  for (let i = 2; i < n.length;) {
-    if (n[i] === 'K') { const k = n.indexOf('_', i), to = k < 0 ? n.length : k; v.push(n.slice(i, to)); i = to + 1; }
-    else if (n[i] === 's' || n[i] === 'B') {
-      const k = n.indexOf('_', i), to = k < 0 ? n.length : k + 1;
-      if (n[i] === 's' && n[i - 1] !== 'C') v.push(n.slice(i, to));
-      i = to;
-    }
-    else if (/[1-9]/.test(n[i])) {
-      const d = n.slice(i).match(/^\d+/)[0], from = i + d.length + (n[i + d.length] === '_'), to = Math.min(from + +d, n.length);
-      v.push(n.slice(from, to));
-      i = to;
-    } else i++;
-  }
-  return v.join('.');
-}
-/** The names in a module, by the number of the function. */
-function table(file) {
-  const [s] = WebAssembly.Module.customSections(new WebAssembly.Module(fs.readFileSync(file)), 'name'), b = new Uint8Array(s || 0), out = [];
-  let i = 0;
-  const u = () => { let r = 0, k = 0, c; do { c = b[i++]; r += (c & 127) * 2 ** k; k += 7; } while (c > 127); return r; };
-  while (i < b.length) {
-    const kind = b[i++], end = u() + i;
-    if (kind === 1) for (let n = u(); n > 0; n--) { const k = u(), l = u(); out[k] = Buffer.from(b.subarray(i, i + l)).toString(); i += l; }
-    i = end;
-  }
-  if (!out.length) throw new Error(`${file} has no names`);
-  return out;
-}
-
 (async () => {
-  if (process.argv[2] === 'run') {
-    // A section of its own makes each copy a module that is translated anew, so the functions of each question are seen
-    const bytes = fs.readFileSync(WHOLE);
-    for (const [k, q] of ASK.entries()) {
-      const w = await load(Buffer.concat([bytes, Buffer.from([0, 4, 1, 0x71, k & 127, k >> 7])]));
-      mark(MARK + k);
-      ask(w, q);
-    }
-  } else if (process.argv[2] === 'check') {
-    const whole = await load(fs.readFileSync(WHOLE)), core = fs.readFileSync(path.join(WEB, 'core.wasm')), second = fs.readFileSync(path.join(WEB, 'rest.wasm'));
+  if (process.argv[2] === 'check') {
+    const read = f => new WebAssembly.Module(fs.readFileSync(f)), whole = await load(read(WHOLE)), core = read(path.join(WEB, 'core.wasm')), second = read(path.join(WEB, 'rest.wasm'));
     let late = [], wrong = 0, packs = [];
     for (const q of ASK) {
       let rest = false;
-      const w = await load(core, { quod_load() { rest = true; new WebAssembly.Instance(new WebAssembly.Module(second), { core: w }); } }, n => packs.push(`${q} (${n.replace(/-[0-9a-f]+$/, '')})`));
+      const w = await load(core, { quod_load() { rest = true; new WebAssembly.Instance(second, { core: w }); } }, n => packs.push(`${q} (${n.replace(/-[0-9a-f]+$/, '')})`));
       if (ask(w, q) !== ask(whole, q)) { wrong++; console.log(`  another answer: ${q}`); }
       if (rest) late.push(q);
     }
@@ -131,21 +83,30 @@ function table(file) {
     // More than a few means that the list does not belong to this engine, and everybody waits for all of it
     process.exitCode = wrong || late.length > ASK.length / 10 ? 1 : 0;
   } else {
-    // The machine says which functions it translates, and it translates a function when it first runs
-    const r = spawnSync(process.execPath, ['--wasm-lazy-compilation', '--wasm-lazy-validation', '--no-wasm-tier-up', '--trace-wasm-compilation-times', __filename, 'run'], { encoding: 'utf8', maxBuffer: 1 << 28 });
-    if (r.status) throw new Error(r.stderr || r.stdout.slice(-2000));
-    const all = table(WHOLE), size = [], asked = [];
-    for (const [, f, n] of r.stdout.matchAll(/#(\d+) using.*?bodysize (\d+)/g)) {
-      if (n > MARK && f === '0') asked.push(new Set());
-      else { size[f] = +n; asked.at(-1)?.add(+f); }
+    // A copy of the engine notes the places it comes to, in globals with a bit for each
+    const MARKED = WHOLE.replace('.wasm', '.marked.wasm'), MARKS = WHOLE.replace('.wasm', '.marks.txt');
+    const r = spawnSync(process.env.SPLIT || path.join(ROOT, 'target/release/quod-split'), [WHOLE, MARKED, MARKS], { encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(r.stderr || String(r.error));
+    const size = [], names = [], from = [];
+    for (const l of fs.readFileSync(MARKS, 'utf8').trim().split('\n')) {
+      const [n, ...v] = l.split(' ');
+      from.push(size.length); names.push(n); size.push(...v.map(Number));
     }
-    if (asked.length !== ASK.length) throw new Error(`${asked.length} of ${ASK.length} questions were seen`);
+    const module = new WebAssembly.Module(fs.readFileSync(MARKED));
+    fs.rmSync(MARKED); fs.rmSync(MARKS);
+    const asked = [];
+    for (const q of ASK) {
+      const w = await load(module), hit = new Set();
+      ask(w, q);
+      for (let g = 0; g * 32 < size.length; g++) for (let v = w[`c${g}`].value, k = 32 * g; v; v >>>= 1, k++) if (v & 1) hit.add(k);
+      asked.push(hit);
+    }
     // With the function for an entry of an area go the texts of the entry. A question that is refused looks through every
     // entry for something like it, and that may take the second half
-    const each = new Set(all.keys().filter(f => names(all[f] || '').startsWith('quod_areas.each.')));
-    each.forEach(f => { if (size[f]) size[f] += 600; });
+    const each = new Set(from.filter((_, k) => names[k].startsWith('quod_areas.each.')));
+    each.forEach(f => { size[f] += 600; });
     asked.forEach((s, k) => { if ([...s].filter(f => each.has(f)).length > 1000) { asked[k] = new Set([...s].filter(f => !each.has(f))); } });
-    // Who else runs this function? What few questions run goes with them: a map that four of them draw is as large as one
+    // Who else comes to this place? What few questions come to goes with them: a map that four of them draw is as large as one
     // that is drawn for one of them
     const users = [];
     const left = new Set(ASK.keys().filter(k => !LATER.includes(ASK[k]) || k >= TYPED.length + LATER.length));
@@ -157,8 +118,9 @@ function table(file) {
       left.delete(k);
       asked[k].forEach(f => users[f]--);
     }
-    const hot = new Set([...left].flatMap(k => [...asked[k]]).map(f => names(all[f])));
-    fs.writeFileSync(LIST, [...hot].sort().join('\n') + '\n');
-    console.log(`${hot.size} names of functions that everyday questions run`);
+    const hot = new Set([...left].flatMap(k => [...asked[k]])), run = from.map((f, k) => [f, names[k]]).filter(f => hot.has(f[0]));
+    // The numbers of places fit this very engine, the names of functions roughly any
+    fs.writeFileSync(LIST, process.argv[2] ? `marks\n${[...hot].sort((a, b) => a - b).join('\n')}\n` : `${[...new Set(run.map(f => f[1]))].sort().join('\n')}\n`);
+    console.log(`${run.length} functions are run by everyday questions, and ${hot.size} of ${size.length} places in them and others are come to`);
   }
 })();

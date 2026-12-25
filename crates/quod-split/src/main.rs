@@ -2,10 +2,12 @@
 //! fetches afterwards or when a function in it is first called.
 //!
 //!     quod-split all.wasm hot.txt core.wasm rest.wasm
+//!     quod-split all.wasm marked.wasm marks.txt        an engine that notes which places it comes to, and what they are
 //!     quod-split all.wasm whole.wasm                   only takes out the names
 //!
-//! No source changes. `hot.txt` names the functions that everyday questions run (`scripts/hot.js` finds them out); they and
-//! nothing else make the core. A function of the rest that the core can call gets a place in the table of the module, and in
+//! No source changes. `hot.txt` says which places everyday questions come to (`scripts/hot.js` finds them out with the marked
+//! engine); they and nothing else make the core, also inside of functions (see [`parts`]). Where nobody has found them out, it
+//! names functions, and those are taken whole. A function of the rest that the core can call gets a place in the table of the module, and in
 //! the core a small body that asks the host for the rest if it is not there yet and then calls through that place. The rest,
 //! when it arrives, writes its real functions into the places. Both share one memory and one stack, so nothing is copied and
 //! nothing is translated, and an answer cannot depend on where a function lies. A name that is missing from the list, because
@@ -18,6 +20,7 @@
 //! together with the rest. Without the notes all of it is in the core. Large tables that few questions need are not in the
 //! module at all: they are packs (`quod_area::pack`).
 #![forbid(unsafe_code)]
+mod parts;
 use std::collections::{BTreeMap, BTreeSet};
 
 struct In<'a>(&'a [u8], usize);
@@ -441,7 +444,7 @@ fn numbers(m: &Module, from: usize, which: &[usize], by: &[usize]) -> Vec<usize>
 const TOP: usize = 128;
 const HEAD: &[u8] = b"\0asm\x01\0\0\0";
 /// Core and rest; `mark` tells this module from every other.
-fn cut(m: &Module, hot: &BTreeSet<&str>, mark: &str) -> (Vec<u8>, Vec<u8>) {
+fn cut(m: &Module, hot: &dyn Fn(usize) -> bool, mark: &str) -> (Vec<u8>, Vec<u8>) {
     let all = m.types.len();
     let mut exports: Vec<(&[u8], u8, usize)> = vec![];
     let mut x = In(m.section(7), 0);
@@ -451,7 +454,7 @@ fn cut(m: &Module, hot: &BTreeSet<&str>, mark: &str) -> (Vec<u8>, Vec<u8>) {
         exports.push((&x.0[at..x.1], x.byte(), x.n()));
     }
     let entry: BTreeSet<usize> = exports.iter().filter(|e| e.1 == 0).map(|e| e.2).collect();
-    let stays = |f: usize| f < m.imported || entry.contains(&f) || hot.contains(path(&m.names[f]).as_str());
+    let stays = |f: usize| f < m.imported || entry.contains(&f) || hot(f);
     let (core, rest): (Vec<usize>, Vec<usize>) = (m.imported..all).partition(|f| stays(*f));
     let cold: BTreeSet<usize> = rest.iter().copied().collect();
     let (late, known) = m.cold(&core);
@@ -603,33 +606,48 @@ fn cut(m: &Module, hot: &BTreeSet<&str>, mark: &str) -> (Vec<u8>, Vec<u8>) {
 }
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let (from, whole, cuts) = match &a[..] {
-        [from, whole] => (from, Some(whole), None),
-        [from, list, core, rest] => (from, None, Some((list, core, rest))),
-        _ => {
-            eprintln!("quod-split all.wasm hot.txt core.wasm rest.wasm, or quod-split all.wasm whole.wasm");
-            std::process::exit(2);
-        }
-    };
-    let bytes = std::fs::read(from).expect("a module");
-    let m = Module::read(&bytes);
     let write = |file: &str, b: &[u8]| {
         std::fs::write(file, b).expect("written");
         println!("{:>10} bytes  {file}", b.len());
     };
-    let mut plain = HEAD.to_vec();
-    m.sections.iter().filter(|s| s.0 != 0).for_each(|(id, b)| section(&mut plain, *id, b));
-    if let Some(whole) = whole {
-        write(whole, &plain);
+    let bytes = a.first().map(|f| std::fs::read(f).expect("a module")).unwrap_or_default();
+    match &a[..] {
+        [_, whole] => write(whole, &plain(&bytes)),
+        [_, marked, list] => {
+            let names: Vec<String> = Module::read(&bytes).names.iter().map(|n| path(n)).collect();
+            let (m, l) = parts::marked(&bytes, &names);
+            write(marked, &m);
+            write(list, l.as_bytes());
+        }
+        [_, list, core, rest] => {
+            let mark = format!("quod-{:016x}", plain(&bytes).iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100_0000_01b3)));
+            let list = std::fs::read_to_string(list).expect("the list of functions");
+            // Which marks were come to, or without them the names of functions
+            let (c, r) = match list.strip_prefix("marks\n") {
+                Some(l) => {
+                    let (all, run) = parts::apart(&bytes, &l.lines().map(|n| n.parse().expect("the number of a mark")).collect());
+                    cut(&Module::read(&all), &|f| run.contains(&f), &mark)
+                }
+                None => {
+                    let (m, hot) = (Module::read(&bytes), list.lines().collect::<BTreeSet<_>>());
+                    assert!(m.names.iter().any(|n| !n.is_empty()), "to be cut, a module needs the names of its functions");
+                    cut(&m, &|f| hot.contains(path(&m.names[f]).as_str()), &mark)
+                }
+            };
+            write(core, &c);
+            write(rest, &r);
+        }
+        _ => {
+            eprintln!("quod-split all.wasm hot.txt core.wasm rest.wasm, or all.wasm marked.wasm marks.txt, or all.wasm whole.wasm");
+            std::process::exit(2);
+        }
     }
-    if let Some((list, core, rest)) = cuts {
-        assert!(m.names.iter().any(|n| !n.is_empty()), "to be cut, a module needs the names of its functions");
-        let list = std::fs::read_to_string(list).expect("the list of functions");
-        let mark = format!("quod-{:016x}", plain.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100_0000_01b3)));
-        let (c, r) = cut(&m, &list.lines().collect(), &mark);
-        write(core, &c);
-        write(rest, &r);
-    }
+}
+/// A module without its names and notes.
+fn plain(b: &[u8]) -> Vec<u8> {
+    let mut o = HEAD.to_vec();
+    Module::read(b).sections.iter().filter(|s| s.0 != 0).for_each(|(id, b)| section(&mut o, *id, b));
+    o
 }
 #[cfg(test)]
 mod tests {
@@ -657,7 +675,7 @@ mod tests {
         section(&mut all, 10, &[3, 6, 0, 0x20, 0, 0x10, 1, 0x0b, 7, 0, 0x20, 0, 0x23, 0, 0x6a, 0x0b, 4, 0, 0x20, 0, 0x0b]);
         let m = Module::read(&all);
         assert_eq!((m.types.len(), m.table.get(&1)), (3, Some(&2)));
-        let (core, rest) = cut(&m, &BTreeSet::new(), "mark");
+        let (core, rest) = cut(&m, &|_| false, "mark");
         let (c, r) = (Module::read(&core), In(&rest, 8));
         // `quod_load` and who calls it come first now, and `twice` has a place behind the one of `lone`
         assert_eq!((c.imported, c.types.len()), (1, 5));
@@ -691,7 +709,7 @@ mod tests {
         custom(&mut all, "linking", &[&[2, 8, things.len() as u8][..], &things].concat());
         custom(&mut all, "reloc.CODE", &[6, 2, 4, 4, 0, 0, 4, 14, 1, 0]);
         custom(&mut all, "reloc.DATA", &[7, 1, 5, 6, 2, 0]);
-        let (core, rest) = cut(&Module::read(&all), &BTreeSet::new(), "mark");
+        let (core, rest) = cut(&Module::read(&all), &|_| false, "mark");
         let has = |m: &[u8], t: &str| m.windows(t.len()).any(|w| w == t.as_bytes());
         // Three or four bytes between two others are not worth a piece of their own: the core has zeros there
         assert_eq!(Module::read(&core).data, [(16, &b"hot\0\0\0\0deep"[..])]);
