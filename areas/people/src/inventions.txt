@@ -1,0 +1,70 @@
+telephone|phone	Alexander Graham Bell	1876	He got the patent. Antonio Meucci, Elisha Gray and Philipp Reis had built speaking or sounding devices before or at the same time, and who was first is still argued about
+light bulb|lightbulb|incandescent light bulb|electric light|electric bulb	Thomas Edison	1879	He made the first one that lasted and could be sold. Joseph Swan and others had glowing lamps before him
+airplane|aeroplane|plane|powered flight	the Wright brothers, Orville and Wilbur	1903	The first controlled flight with an engine, on 17 December 1903. Gliders had flown before
+printing press|movable type printing press|book printing	Johannes Gutenberg	about 1440	In Europe. Movable type was used in China by Bi Sheng about 1040, and in Korea before Gutenberg
+world wide web|www|web	Tim Berners-Lee	1989	The web is one use of the internet, which is older
+internet		1969	No single person. The ARPANET began in 1969; Vint Cerf and Robert Kahn designed its present rules, TCP/IP, in 1974
+computer		1941	No single person. Charles Babbage planned a programmable machine in 1837, Konrad Zuse built one that worked in 1941, and Alan Turing described in 1936 what such machines can do
+dynamite	Alfred Nobel	1867	
+penicillin	Alexander Fleming	1928	A discovery. Howard Florey and Ernst Chain made a medicine of it from 1939 on
+x-rays|x-ray|xrays|x rays	Wilhelm Röntgen	1895	A discovery
+steam engine	Thomas Newcomen	1712	His was the first that was used widely, after a steam pump by Thomas Savery in 1698. James Watt made it far better from 1769 on
+telescope	Hans Lippershey	1608	He asked for the first patent, and others claimed it too. Galileo built his own a year later and turned it to the sky
+barometer|mercury barometer	Evangelista Torricelli	1643	
+battery|electric battery|voltaic pile	Alessandro Volta	1800	He described his pile in 1800
+radio|wireless telegraphy		1895	No single person. Guglielmo Marconi sent the first messages by radio waves from 1895 on, after the discoveries of Heinrich Hertz; Nikola Tesla, Oliver Lodge, Jagadish Chandra Bose and Alexander Popov worked on it at the same time
+television|tv		1926	No single person. John Logie Baird showed moving pictures in 1926, and Philo Farnsworth a fully electronic television in 1927
+phonograph|record player	Thomas Edison	1877	
+car|automobile|motor car	Carl Benz	1886	The first practical car with a petrol engine. Vehicles with steam engines are older
+diesel engine	Rudolf Diesel	1893	The patent; the first engine that ran well followed in 1897
+hot air balloon|hot-air balloon	the Montgolfier brothers, Joseph-Michel and Jacques-Étienne	1783	
+lightning rod|lightning conductor	Benjamin Franklin	about 1752	
+morse code|electric telegraph	Samuel Morse	about 1837	With Alfred Vail. In the same year Charles Wheatstone and William Cooke had another electric telegraph in England
+braille	Louis Braille	1824	
+periodic table|periodic table of elements	Dmitri Mendeleev	1869	Lothar Meyer had a similar table at the same time
+vaccination|vaccine|smallpox vaccine	Edward Jenner	1796	Against smallpox
+polio vaccine	Jonas Salk	1955	In the year of its licence. Albert Sabin made the one that is swallowed
+structure of dna|double helix	James Watson and Francis Crick	1953	A discovery that rests on X-ray pictures by Rosalind Franklin and Raymond Gosling and on work by Maurice Wilkins
+theory of relativity|relativity|general relativity	Albert Einstein	1905	Special relativity in 1905, general relativity in 1915
+theory of evolution|natural selection|evolution	Charles Darwin	1859	In the year of his book. Alfred Russel Wallace found natural selection by himself, and both were read out in 1858
+law of gravity|gravity|law of gravitation|gravitation	Isaac Newton	1687	The law, in his Principia. That things fall was no discovery
+electron	J. J. Thomson	1897	A discovery
+neutron	James Chadwick	1932	A discovery
+radium|polonium	Marie Curie	1898	A discovery, with Pierre Curie
+oxygen	Carl Wilhelm Scheele	1771	Joseph Priestley found it by himself in 1774 and was first to publish it; Antoine Lavoisier gave it the name and explained burning
+uranus	William Herschel	1781	A discovery
+neptune	Johann Gottfried Galle	1846	Where Urbain Le Verrier had calculated it to be
+pluto	Clyde Tombaugh	1930	A discovery
+moons of jupiter	Galileo Galilei	1610	The four large ones
+transistor	John Bardeen, Walter Brattain and William Shockley	1947	
+integrated circuit|microchip|chip	Jack Kilby	1958	Robert Noyce followed within months with a form that was easier to make
+laser	Theodore Maiman	1960	He built the first one. Charles Townes, Arthur Schawlow and Gordon Gould had worked out how
+jeans|blue jeans	Levi Strauss and Jacob Davis	1873	The patent for trousers with rivets
+zipper|zip	Gideon Sundback	1913	In the form of today, after a clasp by Whitcomb Judson in 1893
+velcro|hook and loop fastener	George de Mestral	1941	The idea; the patent came in 1955
+ballpoint pen|biro	László Bíró	1938	The first that wrote well. John Loud had a patent in 1888
+rubik's cube|rubiks cube|magic cube	Ernő Rubik	1974	
+basketball	James Naismith	1891	
+safety pin	Walter Hunt	1849	
+sewing machine	Elias Howe	1846	The patent for the lockstitch. Barthélemy Thimonnier had built one by 1830, and Isaac Singer made it popular
+cotton gin	Eli Whitney	1793	
+helicopter	Igor Sikorsky	1939	The first practical one with a single main rotor. Paul Cornu left the ground in 1907, and Henrich Focke's machine flew well in 1936
+jet engine	Frank Whittle and Hans von Ohain	1930	Each by himself: Whittle had the patent in 1930, von Ohain the first jet that flew, in 1939
+pasteurization|pasteurisation	Louis Pasteur	1864	
+stethoscope	René Laennec	1816	
+insulin	Frederick Banting and Charles Best	1921	A discovery, in the laboratory of John Macleod and with the help of James Collip
+calculus|differential calculus|infinitesimal calculus	Isaac Newton and Gottfried Wilhelm Leibniz	about 1666	Each by himself. Leibniz published first, in 1684
+logarithms|logarithm	John Napier	1614	
+analytical engine	Charles Babbage	1837	It was never finished
+c programming language	Dennis Ritchie	1972	
+python programming language	Guido van Rossum	1991	In the year it was published
+linux|linux kernel	Linus Torvalds	1991	
+bitcoin	Satoshi Nakamoto	2008	The name on the paper. Who is behind it is not known
+wikipedia	Jimmy Wales and Larry Sanger	2001	
+geiger counter	Hans Geiger	1908	With Ernest Rutherford; in the form of today with Walther Müller in 1928
+fahrenheit|fahrenheit scale	Daniel Gabriel Fahrenheit	1724	
+celsius|celsius scale	Anders Celsius	1742	
+seismograph	Zhang Heng	132	The first instrument that showed earthquakes, in China. The ones of today go back to John Milne about 1880
+wheel			Nobody knows. The oldest wheels are more than 5,000 years old
+fire			Nobody invented it. People have used it for hundreds of thousands of years
+zero|number zero			No single person. As a number with rules of its own it is first in Brahmagupta's book of 628 in India

@@ -198,6 +198,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-people"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+]
+
+[[package]]
 name = "area-planets"
 version = "0.1.0"
 dependencies = [
@@ -347,6 +355,7 @@ dependencies = [
  "area-molecules",
  "area-nature",
  "area-numerals",
+ "area-people",
  "area-planets",
  "area-plots",
  "area-practice",

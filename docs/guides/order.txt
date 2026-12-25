@@ -48,5 +48,6 @@ chance
 society
 maps
 earth
+people
 sky
 planets
