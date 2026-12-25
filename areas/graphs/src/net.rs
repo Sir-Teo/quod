@@ -409,6 +409,10 @@ pub fn neighbours(cx: &mut Cx, a: &[Expr]) -> R {
 /// `1-2, 2-3`, `a-b-c-a`, `a->b, b->c`, `London-Paris 340 km, Paris-Lyon 390 km`, `K5`, `K3,3`, `AB BC CA`
 pub fn typed(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches(['?', '.']);
+    // Their number or their list is asked for, not the graph
+    if t.starts_with("edges of ") {
+        return None;
+    }
     let (t, behind) = match t.strip_suffix(" graph") { Some(r) => (r, true), None => (t, false) };
     // Words that say that it is a graph; without them one edge alone is none that somebody would type: x-3 is a difference,
     // and iodine-131 a substance
@@ -417,6 +421,13 @@ pub fn typed(t: &str) -> Option<Expr> {
     while let Some(w) = ["the ", "a ", "an ", "directed ", "undirected ", "weighted ", "graph ", "network ", "digraph ", "road map ", "map ", "tree ", "complete ", "bipartite ", "cycle ", "ring ", "path ", "hypercube ", "cube ", "graph: ", "with ", "of ", "edges ", "edges: ", "edge ", "lines ", "roads ", "roads: ", "links ", "connections ", "connections: ", "whose ", "are "].iter().find(|w| rest.get(..w.len()).is_some_and(|r| r.eq_ignore_ascii_case(w))) {
         told |= !matches!(*w, "the " | "a " | "an " | "with " | "of " | "whose " | "are ");
         rest = rest[w.len()..].trim_start();
+    }
+    // One vertex alone, and "4-cube", which is no edge between 4 and a cube
+    if told && ["one vertex", "1 vertex", "single vertex", "only one vertex"].contains(&rest) {
+        return typed("K1");
+    }
+    if let Some(d) = rest.strip_suffix("-cube").and_then(|n| n.parse::<i64>().ok()).filter(|n| (1..9).contains(n)) {
+        return typed(&format!("graph Q{d}"));
     }
     if let Some(g) = lettered(rest, told).or_else(|| pairs(rest, told)) {
         return Some(g);
@@ -503,6 +514,10 @@ fn chain(p: &str, out: &mut Vec<Expr>) -> Option<()> {
     }
     let mut v = front.iter().map(|t| name(t.trim())).collect::<Option<Vec<_>>>()?;
     v.push(last);
+    // "a 3-regular graph" is no edge from 3 to a vertex called regular
+    if v.iter().any(|x| x.as_i64().is_some()) && v.iter().any(|x| x.to_string().bytes().filter(u8::is_ascii_lowercase).count() > 3) {
+        return None;
+    }
     for q in v.windows(2) {
         let pair = if arrow { Expr::call("Rule", q.to_vec()) } else { Expr::list(q.to_vec()) };
         out.push(match (&w, arrow) { (None, _) => pair, (Some(w), true) => Expr::list(vec![pair, w.clone()]), (Some(w), false) => Expr::list(vec![q[0].clone(), q[1].clone(), w.clone()]) });

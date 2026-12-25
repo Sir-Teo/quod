@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 /// {4, 6, 3, "high"}: four dice with six faces, of which the three highest count.
 pub fn is_kept(e: &Expr) -> bool {
-    matches!(e.args(), [n, f, k, w] if e.is_list() && n.as_i64().is_some_and(|n| (2..=10).contains(&n) && k.as_i64().is_some_and(|k| (1..n).contains(&k))) && f.as_i64().is_some_and(|f| (2..=100).contains(&f)) && matches!(w.as_str(), Some("high" | "low")))
+    matches!(e.args(), [n, f, k, w] if e.is_list() && n.as_i64().is_some_and(|n| (2..=10).contains(&n) && k.as_i64().is_some_and(|k| (1..=n).contains(&k))) && f.as_i64().is_some_and(|f| (2..=100).contains(&f)) && matches!(w.as_str(), Some("high" | "low")))
 }
 /// `4d6 drop lowest`, `4d6 keep highest 3`, `2d20 with advantage`, `4d6dl1`
 pub fn read_kept(t: &str) -> Option<Expr> {
@@ -34,7 +34,7 @@ pub fn read_kept(t: &str) -> Option<Expr> {
     Some(Expr::list(vec![n.into(), f.into(), keep.into(), Expr::str(which)])).filter(is_kept)
 }
 pub fn said_kept(e: &Expr) -> String {
-    match e.args() { [n, f, k, w] => format!("{n}d{f}, the {}est {k} count", w.as_str().unwrap_or("")), _ => e.to_string() }
+    match e.args() { [n, f, k, _] if n == k => format!("{n}d{f}"), [n, f, k, w] => format!("{n}d{f}, the {}est {k} count", w.as_str().unwrap_or("")), _ => e.to_string() }
 }
 /// How often each sum comes, for all throws. Face after face from the one that counts most, with how many dice show it.
 fn sums(cx: &mut Cx, e: &Expr) -> R<Vec<Rat>> {

@@ -4,17 +4,27 @@ what comes next in 1, 11, 21, 1211, 111221	NextNumber[{1, 11, 21, 1211, 111221},
 what is the pattern in 1, 1, 2, 5, 14, 42	SequenceRule[{1, 1, 2, 5, 14, 42}]	How it goes on ; The next term
 next letter in O, T, T, F, F, S, S	NextLetter["O, T, T, F, F, S, S"]	
 solve sudoku 53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79	SudokuSolve["53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79"]	The solution
+sudoku 53007	SudokuTooShort["53007"]	
 legal moves in 8/8/8/8/8/5k2/8/7K w	ChessMoves["8/8/8/8/8/5k2/8/7K w"]	On the board
 is it checkmate after 1. f3 e5 2. g4 Qh4	ChessStatus["1. f3 e5 2. g4 Qh4"]	On the board
 fen after 1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O	ChessNotation["1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O"]	Legal moves ; On the board ; What it is
+perft 3	ChessMoveCount["start", 3]	
+how many moves can white make at the start of a chess game	ChessMoveCount["start", 1]	
+how many different chess positions after 2 plies	ChessPositionCount[2, "start"]	Ways to play them
+fen rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2 mate in 1	MateIn["rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2", 1]	On the board
 what opening is 1. e4 c5	ChessOpening["1. e4 c5"]	On the board
 moves of the sicilian defence	OpeningMoves["sicilian defence"]	Legal moves ; On the board ; What it is
 where can a knight on e4 go	PieceMoves["knight", "e4"]	On the board
 knight from g1 to h8	KnightDistance["g1", "h8"]	
+how many knights moves from a1 to h8	KnightDistance["a1", "h8"]	
 how many squares are on a chessboard	BoardSquares[8]	
 how many rectangles are on a chessboard	BoardRectangles[8]	
 grains of wheat on a chessboard	GrainsOnBoard[64]	
 how many solutions does the eight queens puzzle have	QueensCount[8]	
+how many ways to place 3 queens on a 3 x 3 board	QueensCount[3]	
+8 queens	QueensBoard[8]	How many ways there are
+knight tour on a 4x4 board	KnightTour[4]	
+can a knight visit every square of a 5x5 board	KnightTourQ[5]	One way
 nim 3 4 5	NimMove[{3, 4, 5}]	
 misere nim 1 1 5	MisereNimMove[{1, 1, 5}]	
 nim sum of 3 4 5	NimSum[{3, 4, 5}]	
@@ -28,9 +38,24 @@ make 24 from 3 3 8 8	MakeNumber[{3, 3, 8, 8}, 24]
 countdown 25 50 75 100 3 6 target 952	CountdownNumbers[{25, 50, 75, 100, 3, 6}, 952]	
 solve SEND + MORE = MONEY	LetterSumDigits["SEND + MORE = MONEY"]	
 3 by 3 magic square	MagicSquare[3]	
+2x2 magic square	MagicSquare[2]	
+who wins tic tac toe if both play perfectly	CrossesOutcome[]	
 who wins tic tac toe	CrossesOutcome[]	
+how many possible tic tac toe games are there	CrossesGames[]	Positions
+how many positions does tic tac toe have	CrossesPositions[]	Games
 tic tac toe XX./OO./...	CrossesMove["XX./OO./..."]	
 how many combinations does a rubik's cube have	PuzzleCount["Rubik's cube"]	
+how many ways can you shuffle a deck of cards	DeckOrders[52]	
+is this 15 puzzle solvable: 1 2 3 4 5 6 7 8 9 10 11 12 13 15 14 0	SlidingSolvableQ[{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 14, 0}]	
+average of 4d6 drop lowest	KeptDiceMean[{4, 6, 3, "high"}]	As a decimal
+expected value of rolling 4d6 drop lowest	KeptDiceMean[{4, 6, 3, "high"}]	As a decimal
+probability of rolling an 18 with 4d6 drop lowest	KeptDiceChance[{4, 6, 3, "high"}, 18]	As a decimal
+probability of getting yahtzee in three rolls	YahtzeeChance[3]	As a decimal
+what is the probability of winning at craps	CrapsChance[]	As a decimal ; What the house keeps
+what is the house edge in European roulette	HouseEdge["European roulette"]	As a decimal
+who wins in checkers with perfect play	PerfectPlay["checkers"]	
+is chess solved	PerfectPlay["chess"]	
+elo expected score 1600 vs 1400	EloExpected[1600, 1400]	
 how many possible chess positions are there	ChessPositionEstimate[]	
 explain the prisoner's dilemma	GameEnd["prisoner's dilemma"]	The equilibria ; What each one gets
 nash equilibrium of 3,3 0,5; 5,0 1,1	NashEquilibria[{{{3, 3}, {0, 5}}, {{5, 0}, {1, 1}}}]	Dominant choices

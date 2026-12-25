@@ -1,9 +1,13 @@
 petersen graph	PetersenGraph[5, 2]	Average degree ; Diameter ; Edges ; In one piece ; Picture ; Vertices
+adjacency matrix of the cycle C4	AdjacencyMatrix[Graph[{1, 2, 3, 4}, {{1, 2}, {2, 3}, {3, 4}, {1, 4}}]]	
 adjacency matrix of 1-2, 2-3	AdjacencyMatrix[Graph[{{1, 2}, {2, 3}}]]	
+complement of C5	GraphComplement[Graph[{1, 2, 3, 4, 5}, {{1, 2}, {2, 3}, {3, 4}, {4, 5}, {1, 5}}]]	Average degree ; Diameter ; Edges ; In one piece ; Picture ; Vertices
 complement of 1-2, 2-3	GraphComplement[Graph[{{1, 2}, {2, 3}}]]	Average degree ; Diameter ; Edges ; In one piece ; Picture ; Vertices
 how many vertices does the petersen graph have	VertexCount[PetersenGraph[5, 2]]	
+how many edges does the graph Q3 have	EdgeCount[Graph[{0, 1, 2, 3, 4, 5, 6, 7}, {{0, 1}, {0, 2}, {0, 4}, {1, 3}, {1, 5}, {2, 3}, {2, 6}, {3, 7}, {4, 5}, {4, 6}, {5, 7}, {6, 7}}]]	
 how many edges has the complete graph on 6 vertices	EdgeCount[CompleteGraph[6]]	
 number of edges in K7	EdgeCount[Graph[{1, 2, 3, 4, 5, 6, 7}, {{1, 2}, {1, 3}, {1, 4}, {1, 5}, {1, 6}, {1, 7}, {2, 3}, {2, 4}, {2, 5}, {2, 6}, {2, 7}, {3, 4}, {3, 5}, {3, 6}, {3, 7}, {4, 5}, {4, 6}, {4, 7}, {5, 6}, {5, 7}, {6, 7}}]]	
+edges of the 4-cube	EdgeCount[Graph[{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}, {{0, 1}, {0, 2}, {0, 4}, {0, 8}, {1, 3}, {1, 5}, {1, 9}, {2, 3}, {2, 6}, {2, 10}, {3, 7}, {3, 11}, {4, 5}, {4, 6}, {4, 12}, {5, 7}, {5, 13}, {6, 7}, {6, 14}, {7, 15}, {8, 9}, {8, 10}, {8, 12}, {9, 11}, {9, 13}, {10, 11}, {10, 14}, {11, 15}, {12, 13}, {12, 14}, {13, 15}, {14, 15}}]]	
 average degree of 1-2, 2-3	AverageDegree[Graph[{{1, 2}, {2, 3}}]]	As a decimal
 degree of node 3 in 1-2, 2-3, 3-1, 3-4	VertexDegree[Graph[{{1, 2}, {2, 3}, {3, 1}, {3, 4}}], 3]	
 degree sequence of 1-2, 2-3, 3-1, 3-4	DegreeSequence[Graph[{{1, 2}, {2, 3}, {3, 1}, {3, 4}}]]	
@@ -12,33 +16,43 @@ shortest path from 1 to 4 in 1-2, 2-3, 3-1, 3-4	FindShortestPath[Graph[{{1, 2}, 
 shortest route from a to d with a-b 4, a-c 2, b-d 5, c-d 8, c-b 1	FindShortestPath[Graph[{{a, b, 4}, {a, c, 2}, {b, d, 5}, {c, d, 8}, {c, b, 1}}], a, d]	Picture
 in a-b, b-c the shortest route from a to c	FindShortestPath[Graph[{{a, b}, {b, c}}], a, c]	Picture
 shortest path from a to c in a->b, b->c, c->a	FindShortestPath[Graph[{a -> b, b -> c, c -> a}], a, c]	Picture
+shortest path from a to d in a->b 4, a->c 2, b->c -3, c->d 5	FindShortestPath[Graph[{{a -> b, 4}, {a -> c, 2}, {b -> c, -3}, {c -> d, 5}}], a, d]	Picture
+shortest path from A to C in A->B 4, B->C -10, C->A 3	FindShortestPath[Graph[{{A -> B, 4}, {B -> C, -10}, {C -> A, 3}}], A, C]	
+shortest path from A to C with AB 2, BC 2, AC 5	FindShortestPath[Graph[{{A, B, 2}, {B, C, 2}, {A, C, 5}}], A, C]	Picture
 how far is it from Rome to Milan with Rome-Florence 270 km, Florence-Bologna 100 km, Bologna-Milan 210 km	GraphDistance[Graph[{{Rome, Florence, Quantity[270, "km"]}, {Florence, Bologna, Quantity[100, "km"]}, {Bologna, Milan, Quantity[210, "km"]}}], Rome, Milan]	
 is a-b, c-d connected	ConnectedQ[Graph[{{a, b}, {c, d}}]]	
 is 1->2, 2->3 connected	ConnectedQ[Graph[{1 -> 2, 2 -> 3}]]	
 diameter of the complete graph with 6 vertices	GraphDiameter[CompleteGraph[6]]	
 connected components of a-b, c-d, d-e	ConnectedComponents[Graph[{{a, b}, {c, d}, {d, e}}]]	
+strongly connected components of 1->2, 2->3, 3->1, 3->4	ConnectedComponents[Graph[{1 -> 2, 2 -> 3, 3 -> 1, 3 -> 4}]]	
 how many connected components does a-b, c-d, e-f have	ComponentCount[Graph[{{a, b}, {c, d}, {e, f}}]]	
 cut vertices of 1-2, 2-3, 3-1, 3-4	CutVertices[Graph[{{1, 2}, {2, 3}, {3, 1}, {3, 4}}]]	Picture
 bridges in 1-2, 2-3, 3-1, 3-4	BridgeEdges[Graph[{{1, 2}, {2, 3}, {3, 1}, {3, 4}}]]	Picture
 is a-b, b-c, b-d a tree	TreeGraphQ[Graph[{{a, b}, {b, c}, {b, d}}]]	
 minimum spanning tree of a-b 4, b-c 8, a-c 5	FindSpanningTree[Graph[{{a, b, 4}, {b, c, 8}, {a, c, 5}}]]	Average degree ; Diameter ; Edges ; In one piece ; Picture ; Vertices
+mst AB3 BC4 AC5	FindSpanningTree[Graph[{{A, B, 3}, {B, C, 4}, {A, C, 5}}]]	Average degree ; Diameter ; Edges ; In one piece ; Picture ; Vertices
 how many spanning trees does K5 have	SpanningTreeCount[Graph[{1, 2, 3, 4, 5}, {{1, 2}, {1, 3}, {1, 4}, {1, 5}, {2, 3}, {2, 4}, {2, 5}, {3, 4}, {3, 5}, {4, 5}}]]	
 order the tasks shop->cook, cook->eat, eat->wash, shop->bake, bake->eat	TopologicalSort[Graph[{shop -> cook, cook -> eat, eat -> wash, shop -> bake, bake -> eat}]]	
 find a cycle in 1-2, 2-3, 3-1, 3-4	FindCycle[Graph[{{1, 2}, {2, 3}, {3, 1}, {3, 4}}]]	Picture
 euler path in 1-2, 2-3, 3-1, 3-4	FindEulerianPath[Graph[{{1, 2}, {2, 3}, {3, 1}, {3, 4}}]]	
 can you draw 1-2, 2-3, 3-4, 4-1, 1-3, 2-4 without lifting the pen	OneLineQ[Graph[{{1, 2}, {2, 3}, {3, 4}, {4, 1}, {1, 3}, {2, 4}}]]	
 can you draw a-b, b-c, c-d, d-a, a-c, b-d, d-e, e-c in one line	OneLineQ[Graph[{{a, b}, {b, c}, {c, d}, {d, a}, {a, c}, {b, d}, {d, e}, {e, c}}]]	
+does the graph AB BC CA AD have an euler path	OneLineQ[Graph[{{A, B}, {B, C}, {C, A}, {A, D}}]]	
 is 1-2, 2-3, 3-1, 3-4 eulerian	EulerianGraphQ[Graph[{{1, 2}, {2, 3}, {3, 1}, {3, 4}}]]	
+does the graph AB CD have an euler circuit	EulerianGraphQ[Graph[{{A, B}, {C, D}}]]	
 is a-b, b-c, c-d hamiltonian	HamiltonianGraphQ[Graph[{{a, b}, {b, c}, {c, d}}]]	
 shortest round trip with a-b 10, a-c 15, a-d 20, b-c 35, b-d 25, c-d 30	FindShortestTour[Graph[{{a, b, 10}, {a, c, 15}, {a, d, 20}, {b, c, 35}, {b, d, 25}, {c, d, 30}}]]	Picture
 maximum flow from s to t in s->a 10, s->b 5, a->b 15, a->t 5, b->t 10	FindMaximumFlow[Graph[{{s -> a, 10}, {s -> b, 5}, {a -> b, 15}, {a -> t, 5}, {b -> t, 10}}], s, t]	
 is a-b, b-c, c-a bipartite	BipartiteGraphQ[Graph[{{a, b}, {b, c}, {c, a}}]]	
 is 1-2, 2-3, 3-4, 4-1 bipartite	BipartiteGraphQ[Graph[{{1, 2}, {2, 3}, {3, 4}, {4, 1}}]]	
+chromatic number of C5	ChromaticNumber[Graph[{1, 2, 3, 4, 5}, {{1, 2}, {2, 3}, {3, 4}, {4, 5}, {1, 5}}]]	Picture
+chromatic number of a cycle with 5 vertices	ChromaticNumber[CycleGraph[5]]	Picture
 how many colours do I need for 1-2, 2-3, 3-1, 3-4	ChromaticNumber[Graph[{{1, 2}, {2, 3}, {3, 1}, {3, 4}}]]	Picture
 chromatic number of K5	ChromaticNumber[Graph[{1, 2, 3, 4, 5}, {{1, 2}, {1, 3}, {1, 4}, {1, 5}, {2, 3}, {2, 4}, {2, 5}, {3, 4}, {3, 5}, {4, 5}}]]	Picture
 largest clique in 1-2, 2-3, 3-1, 3-4	FindClique[Graph[{{1, 2}, {2, 3}, {3, 1}, {3, 4}}]]	
 smallest vertex cover of a-b, b-c, b-d	FindVertexCover[Graph[{{a, b}, {b, c}, {b, d}}]]	
 is K5 planar	PlanarGraphQ[Graph[{1, 2, 3, 4, 5}, {{1, 2}, {1, 3}, {1, 4}, {1, 5}, {2, 3}, {2, 4}, {2, 5}, {3, 4}, {3, 5}, {4, 5}}]]	
+is a graph with one vertex planar	PlanarGraphQ[Graph[{1}, {}]]	
 betweenness of 1-2, 2-3, 3-1, 3-4	BetweennessCentrality[Graph[{{1, 2}, {2, 3}, {3, 1}, {3, 4}}]]	
 pagerank of a->b, b->a	PageRankCentrality[Graph[{a -> b, b -> a}], 17/20]	
 complete graph K4	GraphPlot[Graph[{1, 2, 3, 4}, {{1, 2}, {1, 3}, {1, 4}, {2, 3}, {2, 4}, {3, 4}}]]	
@@ -57,3 +71,22 @@ how much dna do I share with my cousin	SharedDNA[{"cousin"}]
 how much dna do you share with your brother	SharedDNA[{"brother"}]	
 how many great-grandparents do I have	AncestorCount[{"great-grandparent"}]	
 how many ancestors did I have 10 generations ago	AncestorsBack[10]	
+dijkstra A-B 1, B-C 2, A-C 5 from A	GraphDistances[Graph[{{A, B, 1}, {B, C, 2}, {A, C, 5}}], A]	
+is there a graph with degree sequence 3 3 2 2 2	GraphicalSequenceQ[{3, 3, 2, 2, 2}]	One such graph
+is there a graph with degree sequence 3,3,3,1	GraphicalSequenceQ[{3, 3, 3, 1}]	
+degree sequence 3 2 2	GraphicalSequenceQ[{3, 2, 2}]	
+how many edges are in a graph with 6 vertices where every vertex has degree 4	RegularEdgeCount[6, 4]	
+how many edges does a 3-regular graph with 8 vertices have	RegularEdgeCount[8, 3]	
+how many vertices in a graph with 15 edges where every vertex has degree 3	RegularVertexCount[15, 3]	
+how many vertices with 7 edges if every vertex has degree 3	RegularVertexCount[7, 3]	
+how many edges in a tree with 10 vertices	TreeEdgeCount[10]	
+number of trees on 6 labelled vertices	LabeledTreeCount[6]	
+eulers formula for a planar graph with 8 vertices and 12 edges how many faces	PlanarFaceCount[8, 12]	
+can the Königsberg bridges be crossed exactly once	KonigsbergBridges[]	
+can you cross the seven bridges of konigsberg exactly once	KonigsbergBridges[]	
+seven bridges of konigsberg	KonigsbergBridges[]	
+how many Hamiltonian cycles in K5	HamiltonianCycleCount[Graph[{1, 2, 3, 4, 5}, {{1, 2}, {1, 3}, {1, 4}, {1, 5}, {2, 3}, {2, 4}, {2, 5}, {3, 4}, {3, 5}, {4, 5}}]]	
+chromatic polynomial of K3	ChromaticPolynomial[Graph[{1, 2, 3}, {{1, 2}, {1, 3}, {2, 3}}], x]	
+eigenvalues of the complete graph K4	GraphSpectrum[Graph[{1, 2, 3, 4}, {{1, 2}, {1, 3}, {1, 4}, {2, 3}, {2, 4}, {3, 4}}]]	
+critical path A 3, B 2 after A, C 4 after A, D 1 after B and C	CriticalPath[{{A, 3, {}}, {B, 2, {A}}, {C, 4, {A}}, {D, 1, {B, C}}}]	
+critical path of dig 2 days, pour 1 day after dig, dry 3 days after pour	CriticalPath[{{dig, Quantity[2, "days"], {}}, {pour, Quantity[1, "day"], {dig}}, {dry, Quantity[3, "days"], {pour}}}]	

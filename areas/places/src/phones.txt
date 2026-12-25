@@ -1,6 +1,7 @@
-#libphonenumber, geocoding for +1, Apache License 2.0; read 2026-12-25; made by tools/codes.py
+#libphonenumber, geocoding for +1, Apache License 2.0; the newest codes and those laid over others: Wikipedia, List of North American Numbering Plan area codes, facts only; read 2026-12-25; made by tools/codes.py
 201	NJ	;Jersey City;Hackensack;Fort Lee;Teaneck
 202	DC	
+203	CT	;New Haven;Stamford;Norwalk;Bridgeport
 204	Manitoba	;Winnipeg;Brandon;Portage la Prairie;Winkler
 205	AL	;Birmingham;Tuscaloosa;Bessemer;Jasper
 206	WA	;Seattle;Mercer Island;Shoreline;Bainbridge Isle
@@ -16,42 +17,47 @@
 217	IL	;Springfield;Champaign;Urbana;Decatur
 218	MN	;Duluth;Brainerd;Moorhead;Bemidji
 219	IN	;Valparaiso;Hammond;Merrillville;Gary
-220	OH	
-223	PA	
+220	OH	;Newark;Zanesville;Lancaster;Chillicothe
+223	PA	;Harrisburg;York;Lancaster;Mechanicsburg
 224	IL	;North Chicago;Schaumburg
 225	LA	;Baton Rouge;Denham Springs;Prairieville;Gonzales
 226	Ontario	;London
-227	MD	
+227	MD	;Bethesda;Rockville;Gaithersburg;Silver Spring
 228	MS	;Gulfport;Biloxi;Pascagoula;Bay St. Louis
 229	GA	;Albany;Valdosta;Tifton;Thomasville
 231	MI	;Muskegon;Traverse City;Petoskey;Cadillac
 234	OH	;Akron
-235	MO	
-236	British Columbia	
+235	MO	;Columbia;Jefferson City;Cape Girardeau;Rolla
+236	British Columbia	;Vancouver;Victoria;Surrey;Kelowna
 239	FL	;Naples;Fort Myers;Cape Coral;Bonita Springs
 240	MD	;Rockville;Frederick;Hagerstown;Gaithersburg
+242	Bahamas	
+246	Barbados	
 248	MI	;Troy;Southfield;Waterford Township;Novi
-249	Ontario	
+249	Ontario	;Greater Sudbury;Sault Ste. Marie;Barrie;North Bay
 250	British Columbia	;Victoria;Kelowna;Kamloops;Nanaimo
 251	AL	;Mobile;Foley;Theodore;Daphne
 252	NC	;Greenville;Rocky Mount;Wilson;Kinston
 253	WA	;Tacoma;Kent;Puyallup;Auburn
 254	TX	;Waco;Killeen;Temple;Fort Hood
 256	AL	;Huntsville;Decatur;Anniston;Gadsden
-257	British Colombia	
+257	British Columbia	;Vancouver;Victoria;Surrey;Kelowna
 260	IN	;Fort Wayne;Huntington;Angola;Columbia City
 262	WI	;Waukesha;Kenosha;Racine;Mequon
-263	QC	Montreal
+263	Quebec	Montreal
+264	Anguilla	
 267	PA	;Philadelphia;Doylestown
+268	Antigua and Barbuda	
 269	MI	;Kalamazoo;Portage;St. Joseph;Benton Harbor
 270	KY	;Bowling Green;Elizabethtown;Paducah;Glasgow
-272	PA	
+272	PA	;Scranton;Kingston;Wilkes-Barre;Hazleton
 273	Quebec	
-274	WI	
+274	WI	;Green Bay;Appleton;De Pere;Neenah
 276	VA	;Bristol;Martinsville;Abingdon;Wytheville
-279	CA	
+279	CA	;Sacramento;Folsom;Elk Grove;Rancho Cordova
 281	TX	;Houston;Spring;Katy;Sugar Land
-283	OH	
+283	OH	;Cincinnati;Hamilton;Mason;Middletown
+284	British Virgin Islands	
 289	Ontario	;Hamilton;Oshawa;Niagara Falls;Burlington
 301	MD	;Bethesda;Silver Spring;Gaithersburg;Rockville
 302	DE	;Wilmington;Newark;Dover;Hockessin
@@ -62,6 +68,7 @@
 307	WY	;Casper;Cheyenne;Gillette;Jackson
 308	NE	;Grand Island;Kearney;North Platte;Scottsbluff
 309	IL	;Peoria;Bloomington;Moline;Normal
+310	CA	;Los Angeles;Santa Monica;Torrance;Beverly Hills
 312	IL	Chicago
 313	MI	;Detroit;Dearborn;Taylor;Redford Charter Township
 314	MO	;St. Louis;Florissant;Hazelwood;Bridgeton
@@ -73,38 +80,40 @@
 320	MN	;Saint Cloud;Willmar;Alexandria;Hutchinson
 321	FL	;Melbourne;Titusville;Merritt Island;Cocoa
 323	CA	;Los Angeles;South Gate;Montebello;Beverly Hills
-324	FL	
+324	FL	;Jacksonville;St. Augustine;Orange Park;Fernandina Beach
 325	TX	;San Angelo;Abilene;Brownwood;Sweetwater
-326	OH	
-327	AR	
-329	NY	
+326	OH	;Dayton;Springfield;Beavercreek;Bellefontaine
+327	AR	;Jonesboro;Pine Bluff;El Dorado;Paragould
+329	NY	;Poughkeepsie;Middletown;Kingston;Wappingers Falls
 330	OH	;Akron;Youngstown;Warren;Canton
-331	IL	
+331	IL	;Aurora;Naperville;Elmhurst;Bensenville
 332	NY	New York
 334	AL	;Montgomery;Dothan;Auburn;Opelika
 336	NC	;Greensboro;Winston-Salem;Burlington;Lexington
 337	LA	;Lafayette;Lake Charles;New Iberia;Sulphur
-339	MA	
-341	CA	
-343	Ontario	
-346	TX	
+339	MA	;Woburn;Burlington;Lexington;Malden
+340	U.S. Virgin Islands	;St. Croix
+341	CA	;Oakland;Fremont;Berkeley;Hayward
+343	Ontario	;Ottawa;Kingston;Kanata;Orléans
+345	Cayman Islands	
+346	TX	;Houston;Spring;Katy;Sugar Land
 347	NY	;Brooklyn;Bronx
-350	CA	
-351	MA	
+350	CA	;Modesto;Stockton;Lodi;Merced
+351	MA	;Lowell;Beverly;Salem;Peabody
 352	FL	;Ocala;Gainesville;Leesburg;Spring Hill
-353	WI	
-354	Quebec	
+353	WI	;Madison;La Crosse;Beloit;Janesville
+354	Quebec	;Longueuil;Saint-Hyacinthe;Saint-Jean-sur-Richelieu;Saint-Jérôme
 360	WA	;Vancouver;Olympia;Bellingham;Longview
 361	TX	;Corpus Christi;Alice;Victoria;Kingsville
-363	NY	
-364	KY	
-365	Ontario	
-367	Quebec	
-368	Alberta	
-369	CA	
-380	OH	
-382	Ontario	
-385	UT	
+363	NY	;Valley Stream;Great Neck;Farmingdale;Westbury
+364	KY	;Bowling Green;Elizabethtown;Paducah;Glasgow
+365	Ontario	;Mississauga;Hamilton;Brampton;Oshawa
+367	Quebec	;Quebec City;Chicoutimi;Levis;Rimouski
+368	Alberta	;Calgary;Edmonton;Lethbridge;Grande Prairie
+369	CA	;Santa Rosa;Petaluma;Vacaville;Eureka
+380	OH	;Columbus;Dublin;Westerville;Hilliard
+382	Ontario	;London;Kitchener;Windsor;Cambridge
+385	UT	;Salt Lake City;Ogden;Provo;Bountiful
 386	FL	;Daytona Beach;Palm Coast;New Smyrna Beach;Ormond Beach
 401	RI	;Providence;Woonsocket;Cranston;Warwick
 402	NE	;Omaha;Lincoln;Norfolk;Bellevue
@@ -125,32 +134,36 @@
 418	Quebec	;Quebec City;Chicoutimi;Levis;Rimouski
 419	OH	;Toledo;Mansfield;Sandusky;Lima
 423	TN	;Chattanooga;Johnson City;Kingsport;Cleveland
-424	CA	
+424	CA	;Los Angeles;Santa Monica;Torrance;Beverly Hills
 425	WA	;Bellevue;Everett;Renton;Issaquah
-428	New Brunswick	
-430	TX	
-431	Manitoba	
+428	New Brunswick	;Saint John;Moncton;Nelson-Miramichi;Edmundston
+430	TX	;Tyler;Longview;Texarkana;Sherman
+431	Manitoba	;Winnipeg;Brandon;Portage la Prairie;Winkler
 432	TX	;Odessa;Midland;Big Spring;Pecos
 434	VA	;Charlottesville;Lynchburg;Danville;Emporia
 435	UT	;St. George;Logan;Park City;Cedar City
-437	ON	Toronto
+436	OH	;Cleveland;Lorain;Elyria;Painesville
+437	Ontario	Toronto
 438	Quebec	;Montreal
 440	OH	;Cleveland;Lorain;Elyria;Painesville
-442	CA	
+441	Bermuda	
+442	CA	;Vista;Carlsbad;Escondido;Palm Desert
 443	MD	;Baltimore;Annapolis;Salisbury;Owings Mills
 445	PA	Philadelphia
-447	IL	
-448	FL	
+447	IL	;Springfield;Champaign;Urbana;Decatur
+448	FL	;Tallahassee;Pensacola;Panama City;Fort Walton Bch
 450	Quebec	;Longueuil;Saint-Hyacinthe;Saint-Jean-sur-Richelieu;Saint-Jérôme
-458	OR	
-463	IN	
-464	IL	
-468	Quebec	
+457	LA	;Shreveport;Monroe;Alexandria;Bossier City
+458	OR	;Eugene;Bend;Medford;Corvallis
+463	IN	;Indianapolis;Carmel;Greenwood;Noblesville
+464	IL	;Oak Park;Orland Park;Tinley Park;Cicero
+468	Quebec	;Gatineau;Sherbrooke;Trois-Rivières;Victoriaville
 469	TX	;Plano;Dallas;McKinney;Cedar Hill
-470	GA	
-472	NC	
-474	Saskatchewan	
-475	CT	
+470	GA	;Atlanta;Alpharetta;Marietta;Lawrenceville
+472	NC	;Wilmington;Fayetteville;Jacksonville;Lumberton
+473	Grenada	
+474	Saskatchewan	;Saskatoon;Regina;Moose Jaw;Prince Albert
+475	CT	;New Haven;Stamford;Norwalk;Bridgeport
 478	GA	;Macon;Warner Robins;Milledgeville;Dublin
 479	AR	;Fort Smith;Fayetteville;Rogers;Springdale
 480	AZ	;Scottsdale;Mesa;Tempe;Chandler
@@ -175,34 +188,34 @@
 519	Ontario	;London;Kitchener;Windsor;Cambridge
 520	AZ	;Tucson;Sierra Vista;Casa Grande;Nogales
 530	CA	;Yuba City;Chico;South Lake Tahoe;Grass Valley
-531	NE	
-534	WI	
-539	OK	
+531	NE	;Omaha;Lincoln;Norfolk;Bellevue
+534	WI	;Eau Claire;Wisconsin Rapids;Superior;Menomonie
+539	OK	;Tulsa;Broken Arrow;McAlester;Tahlequah
 540	VA	;Roanoke;Fredericksburg;Winchester;Harrisonburg
 541	OR	;Eugene;Bend;Medford;Corvallis
-548	Ontario	
-551	NJ	
-557	MO	
+548	Ontario	;London;Kitchener;Windsor;Cambridge
+551	NJ	;Jersey City;Hackensack;Fort Lee;Teaneck
+557	MO	;St. Louis;Florissant;Hazelwood;Bridgeton
 559	CA	;Fresno;Visalia;Clovis;Madera
 561	FL	;Boca Raton;West Palm Beach;Delray Beach;Boynton Beach
 562	CA	;Long Beach;Whittier;Downey;Paramount
 563	IA	;Davenport;Dubuque;Clinton;Muscatine
-564	WA	
-567	OH	
+564	WA	;Vancouver;Olympia;Bellingham;Longview
+567	OH	;Toledo;Mansfield;Sandusky;Lima
 570	PA	;Scranton;Kingston;Wilkes-Barre;Hazleton
 571	VA	;Manassas;Gainesville;Ashburn;Woodbridge
-572	OK	
+572	OK	;Oklahoma City;Norman;Edmond;Stillwater
 573	MO	;Columbia;Jefferson City;Cape Girardeau;Rolla
 574	IN	;Elkhart;South Bend;Goshen;Warsaw
 575	NM	;Las Cruces;Hobbs;Roswell;Clovis
-579	Quebec	
+579	Quebec	;Longueuil;Saint-Hyacinthe;Saint-Jean-sur-Richelieu;Saint-Jérôme
 580	OK	;Lawton;Enid;Ada;Ardmore
-581	Quebec	
-582	PA	
-584	Manitoba	
+581	Quebec	;Quebec City;Chicoutimi;Levis;Rimouski
+582	PA	;Erie;Johnstown;State College;Meadville
+584	Manitoba	;Winnipeg;Brandon;Portage la Prairie;Winkler
 585	NY	;Rochester;Fairport;Webster;Pittsford
 586	MI	;Sterling Heights;Warren;Clinton Twp;Chesterfield
-587	Alberta	
+587	Alberta	;Calgary;Edmonton;Lethbridge;Grande Prairie
 601	MS	;Jackson;Hattiesburg;Meridian;Vicksburg
 602	AZ	;Phoenix;Glendale
 603	NH	;Manchester;Nashua;Portsmouth;Dover
@@ -213,7 +226,7 @@
 608	WI	;Madison;La Crosse;Beloit;Janesville
 609	NJ	;Trenton;Princeton;Ewing Township;Forked River
 610	PA	;Allentown;Reading;Bethlehem;West Chester
-612	MN	;Minneapolis;South 7th Street, Minneapolis;Richfield
+612	MN	;Minneapolis;Richfield
 613	Ontario	;Ottawa;Kingston;Kanata;Orléans
 614	OH	;Columbus;Dublin;Westerville;Hilliard
 615	TN	;Nashville;Murfreesboro;Franklin;Brentwood
@@ -222,37 +235,45 @@
 618	IL	;Belleville;Granite City;East St. Louis;Edwardsville
 619	CA	;San Diego;Chula Vista;El Cajon;La Mesa
 620	KS	;Hutchinson;Pittsburg;Garden City;Emporia
+621	TX	;Houston;Spring;Katy;Sugar Land
 623	AZ	;Phoenix;Glendale;Buckeye;Peoria
+624	NY	;Niagara Falls;Jamestown;Buffalo;Lockport
 626	CA	;Pasadena;Alhambra;Covina;El Monte
-628	CA	
-629	TN	
+628	CA	;San Francisco;San Rafael;Novato;Mill Valley
+629	TN	;Nashville;Murfreesboro;Franklin;Brentwood
 630	IL	;Aurora;Naperville;Elmhurst;Bensenville
 631	NY	;Deer Park;Bay Shore;Lindenhurst;Farmingdale
 636	MO	;St. Charles;O'Fallon;Fenton;Chesterfield
-639	Saskatchewan	
-640	NJ	
+639	Saskatchewan	;Saskatoon;Regina;Moose Jaw;Prince Albert
+640	NJ	;Trenton;Princeton;Ewing Township;Forked River
 641	IA	;Mason City;Fairfield;Ottumwa;Marshalltown
-645	FL	
+645	FL	;Miami;Hialeah;Miami Beach;Homestead
 646	NY	;New York
-647	Ontario	
+647	Ontario	;Toronto;North York;Etobicoke;Scarborough
+649	Turks and Caicos Islands	
 650	CA	;Redwood City;San Mateo;Palo Alto;Daly City
 651	MN	;Saint Paul;Stillwater;Eagan;Red Wing
-656	FL	
-657	CA	
+656	FL	;Tampa;Brandon;Plant City;Zephyrhills
+657	CA	;Anaheim;Orange;Santa Ana;Fullerton
+658	Jamaica	
 659	AL	;Lincoln;Berry;Guin;Jemiison
 660	MO	;Kirksville;Sedalia;Moberly;Warrensburg
 661	CA	;Bakersfield;Palmdale;Lancaster;Santa Clarita
 662	MS	;Tupelo;Columbus;Southaven;Oxford
-667	MD	
-669	CA	
-672	British Columbia	
+664	Montserrat	
+667	MD	;Baltimore;Annapolis;Columbia;Salisbury
+669	CA	;San Jose;Santa Clara;Milpitas;Sunnyvale
+670	Northern Mariana Islands	
+671	Guam	
+672	British Columbia	;Vancouver;Victoria;Surrey;Kelowna
 678	GA	;Lawrenceville;Alpharetta;Cumming;Duluth
-680	NY	
-681	WV	
+680	NY	;Syracuse;Utica;Rome;Liverpool
+681	WV	;Morgantown;Charleston;Wheeling;Huntington
 682	TX	;Mansfield;Fort Worth
-683	Ontario	
-686	VA	
-689	FL	
+683	Ontario	;Greater Sudbury;Sault Ste. Marie;Barrie;North Bay
+684	American Samoa	
+686	VA	;Richmond;Midlothian;Mechanicsville;Chester
+689	FL	;Orlando;Kissimmee;Winter Park;Sanford
 701	ND	;Fargo;Bismarck;Grand Forks;Minot
 702	NV	;Las Vegas;Henderson;North Las Vegas;Boulder City
 703	VA	;Alexandria;Arlington;Fairfax;Manassas
@@ -263,35 +284,41 @@
 708	IL	;Oak Park;Orland Park;Tinley Park;Cicero
 709	Newfoundland and Labrador	;St. John's;Gander;Corner Brook;Marystown
 712	IA	;Sioux City;Council Bluffs;Spencer;Manning
+713	TX	;Houston;Pasadena;Pearland
 714	CA	;Anaheim;Orange;Santa Ana;Fullerton
 715	WI	;Eau Claire;Wisconsin Rapids;Superior;Menomonie
 716	NY	;Niagara Falls;Jamestown;Buffalo;Lockport
 717	PA	;Harrisburg;York;Lancaster;Mechanicsburg
+718	NY	;Brooklyn;Bronx;Staten Island;Jamaica
 719	CO	;Colorado Springs;Pueblo;Cañon City;La Junta
 720	CO	;Denver;Aurora;Littleton;Highlands Ranch
+721	Sint Maarten	
 724	PA	;Butler;New Castle;Washington;New Kensington
-725	NV	
+725	NV	;Las Vegas;Henderson;North Las Vegas;Boulder City
 726	TX	San Antonio
 727	FL	;St. Petersburg;Clearwater;Tarpon Springs;Hudson
 728	FL	Palm Beach
-730	IL	
+729	TN	;Chattanooga;Johnson City;Kingsport;Cleveland
+730	IL	;Belleville;Granite City;East St. Louis;Edwardsville
 731	TN	;Jackson;Dyersburg;Paris;Martin
 732	NJ	;Toms River;Edison;Brick;East Brunswick
 734	MI	;Ann Arbor;Livonia;Ypsilanti;Monroe
-737	TX	
-738	CA	
+737	TX	;Austin;Round Rock;Georgetown;San Marcos
+738	CA	;Los Angeles;South Gate;Montebello;Beverly Hills
 740	OH	;Newark;Zanesville;Lancaster;Chillicothe
-742	Ontario	
-743	NC	
-747	CA	
-748	CO	
-753	Ontario	
-754	FL	
+742	Ontario	;Mississauga;Hamilton;Brampton;Oshawa
+743	NC	;Greensboro;Winston-Salem;Burlington;Lexington
+747	CA	;Burbank;Glendale;Van Nuys;North Hollywood
+748	CO	;Fort Collins;Greeley;Loveland;Durango
+753	Ontario	;Ottawa;Kingston;Kanata;Orléans
+754	FL	;Fort Lauderdale;Coral Springs;Deerfield Beach;Pompano Beach
 757	VA	;Virginia Beach;Norfolk;Newport News;Hampton
+758	Saint Lucia	
 760	CA	;Vista;Carlsbad;Escondido;Palm Desert
-762	GA	
+762	GA	;Augusta;Columbus;Athens;Rome
 763	MN	;Elk River;Maple Grove;Minneapolis;Becker
 765	IN	;Lafayette;Marion;Richmond;West Lafayette
+767	Dominica	
 769	MS	;Jackson
 770	GA	;Alpharetta;Norcross;Marietta;Atlanta
 771	DC	
@@ -303,9 +330,11 @@
 779	IL	;Rockford
 780	Alberta	;Edmonton;Grande Prairie;Fort McMurray;Sherwood Park
 781	MA	;Woburn;Burlington;Lexington;Malden
-782	Nova Scotia/Prince Edward Island	
+782	Nova Scotia/Prince Edward Island	;Halifax;Charlottetown;New Glasgow;Dartmouth
+784	Saint Vincent and the Grenadines	
 785	KS	;Topeka;Lawrence;Salina;Manhattan
 786	FL	;Miami;Homestead;South Miami
+787	Puerto Rico	
 801	UT	;Salt Lake City;Ogden;Provo;Bountiful
 802	VT	;Brattleboro;Rutland;Montpelier;Burlington
 803	SC	;Columbia;Sumter;Rock Hill;Lexington
@@ -314,6 +343,7 @@
 806	TX	;Amarillo;Lubbock;Plainview;Dalhart
 807	Ontario	;Thunder Bay;Kenora;Dryden;Marathon
 808	HI	;Honolulu;Hilo;Kaneohe;Kailua-Kona
+809	Dominican Republic	
 810	MI	;Flint;Brighton;Port Huron;Flint Township
 812	IN	;Terre Haute;Evansville;Bloomington;Columbus
 813	FL	;Tampa;Brandon;Plant City;Zephyrhills
@@ -323,43 +353,51 @@
 817	TX	;Fort Worth;Arlington;Cleburne;Weatherford
 818	CA	;Burbank;Glendale;Van Nuys;North Hollywood
 819	Quebec	;Gatineau;Sherbrooke;Trois-Rivières;Victoriaville
-820	CA	
-821	SC	
-825	Alberta	
-826	VA	
+820	CA	;Simi Valley;Santa Maria;Santa Barbara;Oxnard
+821	SC	;Greenville;Spartanburg;Anderson;Greer
+825	Alberta	;Calgary;Edmonton;Lethbridge;Grande Prairie
+826	VA	;Roanoke;Fredericksburg;Winchester;Harrisonburg
 828	NC	;Asheville;Hickory;Morganton;Boone
+829	Dominican Republic	
 830	TX	;New Braunfels;Boerne;Kerrville;Seguin
 831	CA	;Salinas;Santa Cruz;Monterey;Watsonville
 832	TX	;Houston;Katy;League City;Humble
-835	PA	
-838	NY	
-839	SC	
-840	CA	
+835	PA	;Allentown;Bethlehem;Reading;West Chester
+837	CA	;Yuba City;Chico;South Lake Tahoe;Grass Valley
+838	NY	;Albany;Schenectady;Saratoga Springs;Latham
+839	SC	;Columbia;Sumter;Rock Hill;Lexington
+840	CA	;Rancho Cucamonga;Ontario;Fontana;Chino
 843	SC	;Charleston;Myrtle Beach;Florence;Hilton Head Isle
 845	NY	;Poughkeepsie;Middletown;Kingston;Wappingers Falls
 847	IL	;Schaumburg;Elgin;Evanston;Northbrook
-848	NJ	
+848	NJ	;Toms River;Edison;Brick;East Brunswick
+849	Dominican Republic	
 850	FL	;Tallahassee;Pensacola;Panama City;Fort Walton Bch
-854	SC	
+854	SC	;Charleston;Myrtle Beach;Florence;Hilton Head Isle
 856	NJ	;Cherry Hill;Camden;Vineland;Marlton
 857	MA	;Boston
 858	CA	;San Diego;La Jolla;Poway;Rancho Santa Fe
 859	KY	;Lexington;Florence;Danville;Richmond
 860	CT	;Hartford;West Hartford;New Britain;Middletown
+861	IL	;Peoria;Bloomington;Moline;Normal
 862	NJ	;Fairfield;East Orange;Irvington
 863	FL	;Lakeland;Sebring;Winter Haven;Okeechobee
 864	SC	;Greenville;Spartanburg;Anderson;Greer
 865	TN	;Knoxville;Maryville;Sevierville;Oak Ridge
 867	Northwest Territories/Nunavut/Yukon	;Whitehorse;Yellowknife;Rankin Inlet;Fort Simpson
+868	Trinidad and Tobago	
+869	Saint Kitts and Nevis	
 870	AR	;Jonesboro;Pine Bluff;El Dorado;Paragould
 872	IL	Chicago
-873	Quebec	
-878	PA	
-879	Newfoundland and Labrador	
+873	Quebec	;Gatineau;Sherbrooke;Trois-Rivières;Victoriaville
+876	Jamaica	
+878	PA	;Pittsburgh;Butler;Monroeville;New Castle
+879	Newfoundland and Labrador	;St. John's;Gander;Corner Brook;Marystown
 901	TN	;Memphis;Collierville;Covington;Millington
 902	Nova Scotia/Prince Edward Island	;Halifax;Charlottetown;New Glasgow;Dartmouth
 903	TX	;Tyler;Longview;Texarkana;Sherman
 904	FL	;Jacksonville;St. Augustine;Orange Park;Fernandina Beach
+905	Ontario	;Mississauga;Hamilton;Brampton;Oakville
 906	MI	;Marquette;Escanaba;Sault Ste. Marie;Iron Mountain
 907	AK	;Anchorage;Juneau;Wasilla;Fairbanks
 908	NJ	;Elizabeth;Union;Hillsborough Township;Flemington
@@ -370,42 +408,43 @@
 914	NY	;White Plains;Yonkers;New Rochelle;Port Chester
 915	TX	;El Paso;Fabens;Canutillo;Anthony
 916	CA	;Sacramento;Folsom;Elk Grove;Rancho Cordova
-917	NY	
+917	NY	;New York;Brooklyn;Bronx;Staten Island
 918	OK	;Tulsa;Broken Arrow;McAlester;Tahlequah
 919	NC	;Raleigh;Durham;Chapel Hill;Goldsboro
 920	WI	;Green Bay;Appleton;De Pere;Neenah
 925	CA	;Walnut Creek;Pleasanton;Concord;Livermore
 928	AZ	;Flagstaff;Prescott;Yuma;Lake Havasu City
-929	NY	
-930	IN	
+929	NY	;Brooklyn;Bronx;Staten Island;Jamaica
+930	IN	;Terre Haute;Evansville;Bloomington;Columbus
 931	TN	;Clarksville;Cookeville;Columbia;Crossville
 934	NY	New York
 936	TX	;Conroe;Huntsville;Lufkin;Montgomery
 937	OH	;Dayton;Springfield;Beavercreek;Bellefontaine
-938	AL	
+938	AL	;Huntsville;Decatur;Anniston;Gadsden
+939	Puerto Rico	
 940	TX	;Wichita Falls;Denton;Gainesville;Mineral Wells
 941	FL	;Sarasota;Bradenton;Port Charlotte;Venice
-942	ON	Toronto
-943	GA	
-945	TX	
-947	MI	
-948	VA	
+942	Ontario	Toronto
+943	GA	;Atlanta;Alpharetta;Marietta;Norcross
+945	TX	;Dallas;Plano;Irving;Garland
+947	MI	;Troy;Southfield;Waterford Township;Novi
+948	VA	;Virginia Beach;Norfolk;Newport News;Hampton
 949	CA	;Irvine;Newport Beach;Costa Mesa;San Clemente
 951	CA	;Riverside;Temecula;Corona;Moreno Valley
 952	MN	;Burnsville;Eden Prairie;Shakopee;Chaska
 954	FL	;Fort Lauderdale;Coral Springs;Deerfield Beach;Pompano Beach
 956	TX	;McAllen;Brownsville;Laredo;Harlingen
-959	CT	
+959	CT	;Hartford;West Hartford;New Britain;Middletown
 970	CO	;Fort Collins;Greeley;Loveland;Durango
 971	OR	;Portland
 972	TX	;Dallas;Plano;Irving;Richardson
 973	NJ	;Newark;Paterson;Morristown;Wayne
-975	MO	
+975	MO	;Kansas City;Independence;St. Joseph;Lee's Summit
 978	MA	;Lowell;Beverly;Salem;Peabody
 979	TX	;Bryan;Brenham;Lake Jackson;Bay City
 980	NC	;Charlotte;Shelby
-983	CO	
-984	NC	
+983	CO	;Denver;Aurora;Littleton;Boulder
+984	NC	;Raleigh;Durham;Chapel Hill;Goldsboro
 985	LA	;Houma;Covington;Slidell;Hammond
-986	ID	
+986	ID	;Boise;Meridian;Coeur d'Alene;Idaho Falls
 989	MI	;Saginaw;Bay City;Midland;Mount Pleasant

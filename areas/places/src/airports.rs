@@ -154,6 +154,7 @@ pub fn read_place(t: &str) -> Option<Expr> {
     let bad = ["what", "which", "where", "my", "me", "all", "code", "codes", "airport", "airports", "world", "a", "an", "it", "there", "near", "iata", "from"];
     (p.len() > 1 && !known(t.trim()) && p.split(' ').count() < 6 && !p.split(' ').any(|w| bad.contains(&w)) && p.chars().all(|c| c.is_alphabetic() || c == ' ')).then(|| Expr::str(t.trim()))
 }
+pub fn is_town(e: &Expr) -> bool { is_place(e) && !is(e) }
 /// A town where only a flight can be meant; three capitals are the code of an airport.
 pub fn read_town(t: &str) -> Option<Expr> { read_place(t).filter(|_| !code(t.trim())) }
 pub fn is_place(e: &Expr) -> bool {

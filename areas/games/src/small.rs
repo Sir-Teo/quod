@@ -153,6 +153,13 @@ pub fn board(n: usize) -> Picture {
     p.line([[0., 0.], [e, 0.], [e, e], [0., e], [0., 0.]], "ink", 1.2)
 }
 /// A knight over every field once, always on to the field with the fewest ways out.
+/// "5x5", "5 by 5" or "5"; the two sides have to be equal.
+pub fn read_side(t: &str) -> Option<Expr> {
+    let t = t.trim().to_lowercase();
+    let (a, b) = t.split_once('x').or_else(|| t.split_once(" by ")).unwrap_or((&t, &t));
+    let n: i64 = a.trim().parse().ok()?;
+    (b.trim() == a.trim()).then(|| n.into())
+}
 pub fn tour(cx: &mut Cx, a: &[Expr]) -> R {
     let n = n_of(cx, &a[0], 1, 12, "a side")?;
     if (2..5).contains(&n) { return cx.refuse(No::Input, say!("On a board of {n} by {n} no knight can go over every field once. Take one of 5 by 5 or more", n)) }

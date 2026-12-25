@@ -1,11 +1,13 @@
 capital of texas	RegionCapital["Texas, United States"]	In short
 what is the capital of new york state	RegionCapital["New York, United States"]	In short
 capital of bavaria	RegionCapital["Bavaria, Germany"]	In short
+capital NY	RegionCapital["New York, United States"]	In short
 capital of the province of british columbia	RegionCapital["British Columbia, Canada"]	In short
 is houston the capital of texas	IsRegionCapital["houston", "Texas, United States"]	In short
 is saint paul the capital of minnesota	IsRegionCapital["saint paul", "Minnesota, United States"]	In short
 population of texas	RegionPopulation["Texas, United States"]	In short ; People for each km²
 how big is alaska	RegionArea["Alaska, United States"]	In short ; On the map
+area of florida	RegionArea["Florida, United States"]	In short ; On the map
 population density of new jersey	RegionDensity["New Jersey, United States"]	
 what country is bavaria in	RegionCountry["Bavaria, Germany"]	In short
 what states border texas	RegionNeighbours["Texas, United States"]	On the map
@@ -27,22 +29,36 @@ largest city in texas	LargestTown["Texas, United States"]	The next ones
 counties in delaware	CountyNames["Delaware, United States"]	
 how many counties are in texas	CountyCount["Texas, United States"]	
 how many counties does georgia have	CountyCount["Georgia, United States"]	
+which state is Chicago in	TownState["Chicago"]	The county
 what county is austin in	TownCounty["austin"]	
 what county is san francisco in	TownCounty["san francisco"]	In short
 population of cook county	CountyFacts["cook county"]	
 zip code 94110	ZipPlace["94110"]	
 where is zip code 10001	ZipPlace["10001"]	
+zip code 90210	ZipPlace["90210"]	
+which state is zip code 60614 in	ZipPlace["60614"]	
 zip code 00000	ZipPlace["00000"]	
 zip codes of cambridge massachusetts	TownZips["cambridge massachusetts"]	
+zip codes of beverly hills	TownZips["beverly hills"]	
+zip code Aspen CO	TownZips["Aspen CO"]	
 area code 212	AreaCodePlace["212"]	
 where is area code 907	AreaCodePlace["907"]	
 area code of chicago	AreaCodes["chicago"]	
+area code of Houston	AreaCodes["Houston"]	
 area code for alaska	AreaCodes["alaska"]	
 what airport is LHR	AirportFacts["LHR airport"]	On the map
+elevation of Denver airport	AirportHeight["Denver airport"]	
+what country is the airport code CDG in	AirportCountry["CDG airport"]	In short
 airport code of lisbon	AirportCode["lisbon"]	
 airport code for munich	AirportCode["munich"]	
 airports in tokyo	AirportsIn["tokyo"]	
 distance from JFK to LHR	AirportDistance["JFK airport", "LHR airport"]	
+flight distance from San Francisco to Tokyo Haneda	AirportDistance["San Francisco", "Tokyo Haneda airport"]	
+flight distance from LHR to Singapore	AirportDistance["LHR airport", "Singapore"]	
+how far is it by plane from Boston to London Heathrow	AirportDistance["Boston", "London Heathrow airport"]	
+flight time from JFK to LHR	AirportFlightTime["JFK airport", "LHR airport"]	How far
+flight time from Paris to JFK	AirportFlightTime["Paris", "JFK airport"]	
+flight time from SFO to Tokyo	AirportFlightTime["SFO airport", "Tokyo"]	
 height of eiffel tower	LandmarkHeight["Eiffel Tower"]	In short
 how tall is the empire state building	LandmarkHeight["Empire State Building"]	In short
 how tall is the statue of liberty	LandmarkHeight["Statue of Liberty"]	In short
@@ -53,6 +69,7 @@ main span of the golden gate bridge	BridgeSpan["Golden Gate Bridge"]
 how many floors does the empire state building have	FloorCount["Empire State Building"]	
 when was the eiffel tower built	LandmarkOpened["Eiffel Tower"]	In short
 when did the suez canal open	LandmarkOpened["Suez Canal"]	In short
+when was taipei 101 built	LandmarkOpened["Taipei 101"]	In short
 where is the burj khalifa	LandmarkCountry["Burj Khalifa"]	In short
 where is the channel tunnel	LandmarkCountry["Channel Tunnel"]	In short
 tallest building	TopThings["building", "the world", 1, 1, "height"]	The first one
@@ -66,6 +83,8 @@ tallest building in france	TopThings["building", "france", 1, 1, "height"]
 when did the titanic sink	ShipSank["Titanic"]	In short
 when did the queen mary sink	ShipSank["RMS Queen Mary"]	
 when was the titanic built	ShipLaunched["Titanic"]	In short
+when was the costa concordia launched	ShipLaunched["Costa Concordia"]	In short
+maiden voyage of the titanic	ShipFirstVoyage["Titanic"]	In short
 wingspan of the airbus a380	Wingspan["Airbus A380"]	In short
 first flight of concorde	FirstFlight["Concorde"]	In short
 when did the boeing 747 first fly	FirstFlight["Boeing 747"]	In short

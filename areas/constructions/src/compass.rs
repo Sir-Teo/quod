@@ -22,6 +22,11 @@ const ALL: &[Task] = &[
         ("Draw a circle around A through D", "p = circle A D"),
         ("Draw a circle around D through A", "q = circle D A"),
         ("Draw the line from S through a point P in which these two circles cross. It halves the angle", "P = meet p q second, w = line S P")] },
+    Task { name: "copy of an angle", also: &["copy an angle", "copy of a given angle", "angle equal to a given angle", "transfer an angle", "duplicate an angle", "same angle"], given: "S=(-4,-1), A=(-1,-1), B=(-2,1), a = line S A, b = line S B, T=(1,-1), E = shift T S A, l = line T E", steps: &[
+        ("Draw a circle around the corner S. It cuts the arms in A and D", "k = circle S A, D = meet b k second"),
+        ("With the same opening draw a circle around T, where the new corner is to be. It cuts the new arm in E", "q = circle T E"),
+        ("Open the compass from A to D, and draw a circle with this opening around E. It cuts the last circle in F", "F = shift T S D, p = circle E F"),
+        ("Draw the line from T through F. The angle at T is as large as the one at S, because the triangles SAD and TEF have the same three sides", "w = line T F")] },
     Task { name: "perpendicular at a point of a line", also: &["perpendicular line", "a perpendicular", "right angle", "90 degree angle", "90 degrees angle", "90° angle", "perpendicular through a point on a line", "perpendicular to a line", "perpendicular line through a point on the line"], given: "P=(0,0), A=(2,0), l = line P A", steps: &[
         ("Draw a circle around P. It cuts the line in A and B", "k = circle P A, B = meet l k"),
         ("Draw a circle around A through B", "a = circle A B"),
@@ -32,7 +37,7 @@ const ALL: &[Task] = &[
         ("Draw a circle around A through P", "a = circle A P"),
         ("Draw a circle around B through P. It crosses the last one in P and in Q", "b = circle B P, Q = mirror P l"),
         ("The line through P and Q is at a right angle to the line, and meets it in F", "m = line P Q, F = meet m l")] },
-    Task { name: "parallel through a point", also: &["parallel line", "parallel lines", "a parallel", "parallel line through a point", "line parallel to another", "line parallel to a given line"], given: "A=(-3,-1), G=(4,-1), P=(-1,2), l = line A G", steps: &[
+    Task { name: "parallel through a point", also: &["parallel line", "parallel lines", "a parallel", "parallel line through a point", "line parallel to another", "line parallel to a given line", "a line parallel to a line through a point", "a parallel to a line through a point", "parallel to a line through a point"], given: "A=(-3,-1), G=(4,-1), P=(-1,2), l = line A G", steps: &[
         ("Draw a circle around a point A of the line through P. It cuts the line in B", "k = circle A P, B = meet l k second"),
         ("With the same opening draw a circle around B", "b = circle B A"),
         ("With the same opening draw a circle around P. The two cross in A and in Q", "p = circle P A, Q = shift P A B"),
