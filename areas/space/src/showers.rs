@@ -94,6 +94,13 @@ pub fn next(cx: &mut Cx, a: &[Expr]) -> R {
     let best = [y, y + 1].into_iter().flat_map(|y| ALL.iter().map(move |x| (moment(x, y), x, y))).filter(|(t, ..)| julian(evening(*t)) >= from).min_by(|a, b| a.0.total_cmp(&b.0));
     match best { Some((_, x, y)) => facts(cx, &[text(x.name), Expr::from(y)]), None => cx.refuse(No::Unsupported, "None was found") }
 }
+/// "next perseids": the stream of this year if its night is still to come.
+pub fn next_of(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(x) = a[0].as_str().and_then(find) else { return cx.refuse(No::Input, "This shower is not in the table here") };
+    let d = given(cx, &a[1])?;
+    let y = year(cx, &Expr::from(d[0]), 1950, 2099)?;
+    facts(cx, &[a[0].clone(), Expr::from(if julian(evening(moment(x, y))) >= julian(d) { y } else { y + 1 })])
+}
 pub fn read_alone(t: &str) -> Option<Expr> {
     let p = plain(t);
     let (name, y) = match p.rsplit_once(' ') { Some((n, y)) if y.len() == 4 && y.bytes().all(|b| b.is_ascii_digit()) => (n.strip_suffix(" in").unwrap_or(n), Some(y.parse::<i64>().ok()?)), _ => (p.as_str(), None) };

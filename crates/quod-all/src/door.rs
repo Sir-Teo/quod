@@ -266,7 +266,7 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     // The reason that says more is shown, if both have none but a reason.
     let says = |p: &Page| p.problem.as_ref().map_or(String::new(), |p| p.message.clone());
     let vague = |m: &str| m.starts_with("This cannot be computed yet") || m.ends_with("fits these values");
-    let general = |m: &str| m.starts_with("This was not understood") || m.starts_with("The word") || vague(m);
+    let general = |m: &str| unread(m) || vague(m);
     if vague(&says(&mine)) && !general(&says(&old.page)) { (old, By::Before) } else { (Asked::done(mine), By::Areas) }
 }
 /// Does this only say that nobody understood the text? Any other reason is a better answer than a reading that nearly fits.

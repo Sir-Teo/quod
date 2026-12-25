@@ -117,6 +117,14 @@ Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one ques
 - **Vectors and fields:** products, angles, gradient, divergence, curl, line and surface integrals, rotations, decompositions of matrices
 - **Statistical tests:** some thirty by name, with what they suppose, the size of the effect, power and sample size
 - **Constructions:** with compass and straightedge, step by step; points of a triangle, and whether a statement of geometry always holds
+- **Best choices:** the cheapest mix, a suitcase, who does which job, the plan of a project, a tournament; with the reason why nothing is better
+- **Curves through points:** lines, splines and 25 named curves, with intervals and what is left over; reading a value back
+- **Signals:** Fourier, Laplace and Z transforms, spectra, filters from a specification, peaks
+- **Spreadsheets:** formulas as you know them, what each part of one does, and checks that find a typed number among formulas
+- **History:** wars, battles, revolutions, treaties and discoveries with their dates; what happened on a day; who was in office then
+- **Sport:** rules, sizes of fields, champions, Olympic medals, world records, results of national teams, running paces
+- **Stars and space flight:** stars, constellations, planets of other stars, comets, nights of shooting stars, missions, rockets
+- **Colours:** names, codes, mixing, contrast, palettes, what a colour-blind person sees
 - **Other areas:** molecules
 - **Is it always true?** "is it true that (a+b)^2 = a^2 + b^2" gets numbers for which it fails, or a [proof file](proof/README.md) that two small checkers and Lean 4 can read, or "I can't tell". What rests on a law of nature is called *follows*, and the law is named
 - **Your own working:** pasted line by line, it finds the first line that does not follow
