@@ -52,7 +52,7 @@ Four people slept 5, 6, 7 and 8 hours, and four others 6, 8, 9 and 11. Does that
 t test 5 6 7 8 and 6 8 9 11
 ```
 
-Not with so few people. That does not mean that there is none. It also works with `chi square test 10 20 30` and `confidence interval mean 50 sd 5 n 30`.
+Not with so few people. That does not mean that there is none. It also works with `chi square test 10 20 30` and `confidence interval mean 50 sd 5 n 30`. Three groups, counts, ranks and which test to take are in [Is it more than chance?](guide:tests).
 
 ## Counting the cases
 
@@ -87,5 +87,5 @@ Every run gives other numbers. [Chance](tutorial:chance) throws the dice ten tho
 
 ## Not there yet
 
-- Comparing more than two groups in one test.
+- Two causes at once, such as a drug and the age (analysis of variance with two factors).
 - Whether the numbers were taken in a fair way. No formula can see that.

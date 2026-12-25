@@ -25,9 +25,11 @@ school
 practice
 numerals
 geometry
+vectors
 units
 mechanics
 statistics
+tests
 change
 heat
 electricity

@@ -66,6 +66,8 @@ Cross[{1, 0, 0}, {0, 1, 0}]
 - Cross
 - VectorBetween
 
+Angles, projections, rotations and fields have a guide of their own: [Vectors](guide:vectors).
+
 ## See it
 
 ```quod
