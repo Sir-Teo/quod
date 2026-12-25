@@ -31,10 +31,12 @@ units
 mechanics
 statistics
 tests
+fits
 change
 heat
 electricity
 waves
+signals
 nuclei
 chemistry
 solutions

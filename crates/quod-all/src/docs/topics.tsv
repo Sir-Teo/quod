@@ -22,7 +22,7 @@ angles	Angles and logarithms	Sine and cosine, degrees and radians, and logarithm
 graphs	Graphs and charts	Curves, bars, circles and points as pictures you can change.	plots
 steps	With the working shown	Every step written out, and what was done in it.	school@show the steps for integrating x e^x
 numbers	Ways to write numbers	Roman numerals, words, binary, rounding and powers of ten.	numerals | computing | +numerals
-statistics	Averages and spread	Mean, median, quartiles, and lines through points.	chance@mean of 3, 5, 8, 9 | fits | tests | +tests | measuring | tables
+statistics	Averages and spread	Mean, median, quartiles, and lines through points.	chance@mean of 3, 5, 8, 9 | fits | +fits | tests | +tests | measuring | tables
 probability	Chance and counting	Dice, cards, birthdays, and in how many ways.	chance@three heads in 5 flips | school@10 choose 3
 matrices	Vectors and matrices	Determinants, inverses, lengths and angles.	school@inverse of {{1,2},{3,4}} | vectors | +vectors
 complex	Complex numbers and long digits	Numbers with i, and as many digits of pi as you like.	school@100 digits of pi
@@ -32,7 +32,7 @@ motion	Movement and forces	Falling, throwing, braking, springs and energy.	mecha
 electricity	Electricity and heat	Current, resistors, gases and warm water.	electricity | heat | waves
 chemistry	Elements and molecules	Formulas, masses, melting points, and equations that balance.	elements | molecules | solutions | +molecules
 atoms	Atoms and light	Half-lives, photons and the constants of nature.	nuclei
-engineers	Transforms	Laplace, Fourier and what engineers need of them.	signals
+engineers	Signals and transforms	Frequencies, filters, Laplace, Fourier and what engineers need of them.	signals | +signals
 ## The world
 countries	Countries and cities	People, money, languages, areas and distances.	society | maps | +society
 places	States, airports and buildings	Capitals, ZIP codes, airport codes, the tallest and the longest.	places | +places
