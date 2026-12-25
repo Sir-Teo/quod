@@ -105,7 +105,14 @@ pub fn svg(e: &Expr, width: f64, words: &dyn Fn(&Expr) -> String) -> Option<Stri
     }
     for (k, h) in e.args()[2].args().iter().enumerate().filter(|(_, h)| !matches!(Way::of(&h.args()[1]), Some(Way::Slider(..)))) {
         let (x, y) = at(point(&h.args()[0])?);
-        _ = write!(s, "<circle class=\"handle\" data-handle=\"{k}\" cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"7\" fill=\"var(--ground)\" stroke=\"var(--series1)\" stroke-width=\"2\"/>");
+        // The large circle that nobody sees is what a finger can hit
+        let bare = mark(h, "bare").is_some();
+        let (class, r, look) = if bare { ("handle bare", 16, "fill=\"transparent\" stroke=\"none\"") } else { ("handle", 7, "fill=\"var(--ground)\" stroke=\"var(--series1)\"") };
+        _ = write!(s, "<g class=\"{class}\" data-handle=\"{k}\"");
+        if let Some([p, q]) = quod_area::draw::step(h) {
+            _ = write!(s, " data-step=\"{:.2}\"", p as f64 / q as f64 * sx.min(sy));
+        }
+        _ = write!(s, "><title>{}</title><circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"18\" fill=\"transparent\"/><circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"{r}\" {look} stroke-width=\"2\"/></g>", escaped(&mark(h, "say").and_then(|e| told(e, words)).unwrap_or("A point that can be moved".into())));
     }
     Some(s + "</svg>")
 }
@@ -157,14 +164,24 @@ fn scale(e: &Expr, width: f64) -> Option<Scale> {
     Some(([x0, x1], [y0, y1], sx, if setting(e, "stretch").is_some_and(|v| v.is_sym("True")) { 0.62 * width / (y1 - y0) } else { sx }))
 }
 /// Handle `k` pulled to the place `to`, in the units of the picture: what the program is to change, as a list of rules. The
-/// place counts as the nearest one that the handle can have, and its numbers are rounded to a thousandth of their range, so
-/// that what stands in the notebook is a number that a person can read.
+/// place counts as the nearest one that the handle can have, and its numbers are rounded to its step, or to a thousandth of
+/// their range, so that what stands in the notebook is a number that a person can read.
 pub fn pulled(e: &Expr, k: usize, to: [f64; 2]) -> Option<Expr> {
     let h = e.args_of("Drawing")?.get(2)?.args().get(k)?.args();
     let round = |x: f64, r: [f64; 2]| {
         let places = (3.0 - (r[1] - r[0]).log10().floor()).clamp(0.0, 12.0) as i32;
         let ten = 10i64.pow(places as u32);
         Expr::frac((x.clamp(r[0], r[1]) * ten as f64).round() as i64, ten)
+    };
+    // The nearest multiple of the step that is still inside
+    let step = h.get(3).and(quod_area::draw::step(&e.args()[2].args()[k]));
+    let round = |x: f64, r: [f64; 2]| match step {
+        Some([p, q]) => {
+            let one = p as f64 / q as f64;
+            let n = (x / one).round().clamp((r[0] / one - 1e-9).ceil(), (r[1] / one + 1e-9).floor());
+            if n.is_finite() && n.abs() < 1e12 { Expr::frac(n as i64 * p, q) } else { round(x, r) }
+        }
+        None => round(x, r),
     };
     let along = |p: &[[f64; 2]], r: [f64; 2]| round(r[0] + part(p, to) * (r[1] - r[0]), r);
     let v = match Way::of(&h[1])? {

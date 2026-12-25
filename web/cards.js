@@ -380,9 +380,9 @@ function drawing(c) {
     c = card;
     box.innerHTML = c.svg;
     box.querySelectorAll('[data-handle]').forEach(h => {
-      const k = +h.dataset.handle;
-      at[k] = [+h.getAttribute('cx'), +h.getAttribute('cy')];
-      for (const [n, v] of [['tabindex', '0'], ['role', 'button'], ['aria-label', 'A point that can be moved with the arrow keys']]) h.setAttribute(n, v);
+      const k = +h.dataset.handle, c = h.querySelector('circle');
+      at[k] = [+c.getAttribute('cx'), +c.getAttribute('cy')];
+      for (const [n, v] of [['tabindex', '0'], ['role', 'button'], ['aria-label', `${h.querySelector('title').textContent}. Move it with the arrow keys`]]) h.setAttribute(n, v);
       if (k === held) h.classList.add('held');
     });
     for (const s of c.sliders) shown[s.handle]?.(s.value);
@@ -410,8 +410,10 @@ function drawing(c) {
   };
   const place = e => { const s = box.firstElementChild, p = new DOMPoint(e.clientX, e.clientY).matrixTransform(s.getScreenCTM().inverse()); return [p.x, p.y]; };
   box.addEventListener('pointerdown', e => {
-    const h = e.target.closest('[data-handle]');
-    if (!h) return;
+    if (!e.target.closest('[data-handle]')) return;
+    // Of two points that lie close together the nearer one is meant
+    const p = place(e), far = h => Math.hypot(...at[+h.dataset.handle].map((x, j) => x - p[j]));
+    const h = [...box.querySelectorAll('[data-handle]')].reduce((a, b) => far(b) < far(a) ? b : a);
     e.preventDefault();
     h.focus({ preventScroll: true });
     held = +h.dataset.handle;
@@ -430,7 +432,8 @@ function drawing(c) {
     if (!h || !d) return;
     e.preventDefault();
     e.stopPropagation();
-    const k = +h.dataset.handle, far = e.shiftKey ? 32 : 8;
+    // On a grid the next place of it, otherwise a little
+    const k = +h.dataset.handle, far = (+h.dataset.step || 8) * (e.shiftKey ? 4 : 1);
     pull(k, at[k].map((x, j) => x + d[j] * far), false);
   });
   const sliders = c.sliders.map(s => {
