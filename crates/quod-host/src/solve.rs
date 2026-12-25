@@ -132,8 +132,13 @@ impl Look {
         }
         if let (Some(n), true) = (self.length.as_ref().filter(|_| l.law().bare), flat) {
             u = if k.dim[0] == unit::WHOLE { n.clone() } else { format!("{n}^{}", k.dim[0] / unit::WHOLE) };
-        } else if let Some(n) = l.entry.units.iter().find(|n| unit::unit(n).is_some_and(|n| n.dim == k.dim)) {
-            u = n.to_string();
+        } else {
+            // Of several that fit the largest in which the number is not below 1, or the last: 0.0000001 F is 100 nF
+            let fit: Vec<(&str, f64)> = l.entry.units.iter().filter_map(|n| unit::unit(n).filter(|u| u.dim == k.dim).map(|u| (*n, u.factor.to_f64()))).collect();
+            let x = if fit.len() > 1 { number(cx, v)?.map(f64::abs).filter(|x| *x > 0.0) } else { None };
+            if let Some(n) = x.map_or(fit.first(), |x| fit.iter().find(|n| n.1 <= x * (1.0 + 1e-12)).or(fit.last())) {
+                u = n.0.to_string();
+            }
         }
         u = u.replace("XXX", self.coin.unwrap_or("XXX"));
         let Some(k) = unit::unit(&u).filter(|_| !u.is_empty()) else { return Ok(v.clone()) };

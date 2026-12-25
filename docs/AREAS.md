@@ -89,7 +89,7 @@ Entry::relation("SlidingForce[mu: Number, n: Force] -> Force", "the friction of 
 
 **Questions for a formula**: the first phrase of `ask` is its name, with other names behind `|` (`"kinetic energy|energy of motion"`); the letters may then come in any order and with their names. Every further phrase is a whole question and has all letters but one, the one it asks for.
 
-**Units of results** are those of the kind: seconds, joules, metres, or the unit of length that was given. Where people expect others, say so with `.units(&["h", "kcal"])`; each serves the letters that it fits.
+**Units of results** are those of the kind: seconds, joules, metres, or the unit of length that was given. Where people expect others, say so with `.units(&["h", "kcal"])`; each serves the letters that it fits. Of several for the same kind, written from large to small as in `&["F", "mF", "µF", "nF"]`, the largest is taken in which the number is not below 1.
 
 **Angles** are numbers in a `relation` or a `system`. In a `means` and in Rust they are quantities, and `Sin`, `Cos` and `Tan` take them.
 
