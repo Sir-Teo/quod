@@ -57,7 +57,7 @@ They share one engine and one kind of result. Any answer of Ask opens as a noteb
 
 ## Projects that stand alone
 
-The number library, the plotter, the checker, the fact packs and the notebook format are separate crates that others can use without the rest. Two larger ideas come after the notebook: **Sheet**, a spreadsheet whose cells hold exact values, units and unknowns, and **Forge**, which turns a formula into fast code with a stated error bound.
+The number library, the plotter, the checker, the fact packs and the notebook format are separate crates that others can use without the rest. Two larger ideas come after the notebook: **Sheet**, a spreadsheet whose cells hold exact values, units and unknowns (the area `sheet` is its first part: formulas, checks and files, without typing into the cells yet), and **Forge**, which turns a formula into fast code with a stated error bound.
 
 ## Order of work
 

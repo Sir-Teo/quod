@@ -276,6 +276,7 @@ impl<'a> Engine<'a> {
         use Look::*;
         let look = match (op, p, q) {
             (Op::Add, Date, Plain | Percent) | (Op::Add, Plain | Percent, Date) | (Op::Sub, Date, Plain | Percent) => Date,
+            (Op::Add | Op::Sub, Time, Time | Plain) | (Op::Add, Plain, Time) => Time,
             (Op::Add | Op::Sub, Percent, Percent) => Percent,
             (Op::Add | Op::Sub, Money(a), Money(b)) if a == b => p,
             (Op::Add | Op::Sub, Money(_), Plain) | (Op::Mul | Op::Div, Money(_), Plain | Percent) => p,

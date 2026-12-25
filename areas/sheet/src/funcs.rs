@@ -2,7 +2,7 @@
 use crate::engine::{order, Engine, Grid, A};
 use crate::help;
 use crate::parse::{letters, F};
-use crate::value::{civil, dated, fixed, month, month_days, number, round, serial, thousands, Fault, Look, FIRST, N, V};
+use crate::value::{seconds, civil, dated, fixed, month, month_days, number, round, serial, thousands, Fault, Look, FIRST, N, V};
 use quod_area::say;
 use quod_expr::Expr;
 use quod_num::{Int, Rat};
@@ -64,7 +64,6 @@ fn yes(b: bool) -> Q {
 
 impl Engine<'_> {
     pub fn call(&mut self, name: &str, a: &[F]) -> A {
-        let name = name.strip_prefix("_XLFN.").unwrap_or(name);
         let Some(h) = help::find(name) else {
             let s = match name {
                 "TODAY" | "NOW" | "RAND" | "RANDBETWEEN" | "RANDARRAY" => say!("{n} gives something else every time, so it is not worked out here. Type the value itself", n = name),
@@ -257,25 +256,33 @@ impl Engine<'_> {
                 let r = n.rat();
                 V::Num(N::Exact(if name == "ROUND" { round(&r, k) } else { steps(&r, &Rat::from(10).pow(-k), name == "ROUNDUP") }), l)
             }
-            "MROUND" | "CEILING" | "FLOOR" => {
-                let (x, m) = (self.n(&a[0])?.rat(), match arg(1) { Some(m) => self.n(m)?.rat().abs(), None => Rat::one() });
+            "MROUND" | "CEILING" | "FLOOR" | "CEILING.MATH" | "FLOOR.MATH" => {
+                let (x, m) = (self.n(&a[0])?.rat(), match arg(1) { Some(m) => self.n(m)?.rat(), None => Rat::one() });
+                let (old, down) = (!name.ends_with(".MATH"), name.starts_with("FLOOR"));
+                if old && m.is_neg() && !x.is_neg() && !x.is_zero() { return Err(self.fault(Fault::Number, say!("The number and the multiple need the same sign"))) }
+                // Two negative numbers turn the older pair round: up is away from 0 for them
+                let down = down != (old && m.is_neg());
+                let m = m.abs();
                 if m.is_zero() { return Ok(V::int(0)) }
                 let q = &x / &m;
-                let k = match name { "MROUND" => round(&q, 0), "FLOOR" => Rat::from(q.floor()), _ => -&Rat::from((-&q).floor()) };
+                let k = match name { "MROUND" => round(&q, 0), _ if down => Rat::from(q.floor()), _ => -&Rat::from((-&q).floor()) };
                 V::n(N::Exact(&k * &m))
             }
             "EVEN" | "ODD" => {
                 let x = self.n(&a[0])?.rat();
                 let (s, x) = (x.is_neg(), x.abs());
                 let up = -(-&x).floor();
-                let up = if (up.to_i64().unwrap_or(0) % 2 == 0) == (name == "EVEN") { up } else { &up + &Int::ONE };
+                let up = if (up.to_i64().ok_or(V::Fault(Fault::Number))? % 2 == 0) == (name == "EVEN") { up } else { &up + &Int::ONE };
                 V::n(N::Exact(Rat::from(if s { -up } else { up })))
             }
             "MOD" | "QUOTIENT" => {
-                let (x, y) = (self.n(&a[0])?.rat(), self.n(&a[1])?.rat());
+                let v = self.single(&a[0])?;
+                let ((x, l), y) = (self.num(&v)?, self.n(&a[1])?.rat());
+                let x = x.rat();
                 if y.is_zero() { return Err(self.fault(Fault::Div, say!("Something is divided by 0 or by an empty cell"))) }
                 let q = &x / &y;
-                V::n(N::Exact(if name == "MOD" { &x - &(&Rat::from(q.floor()) * &y) } else { steps(&q, &Rat::one(), false) }))
+                // MOD(end - start, 1) is how a time over midnight is taken
+                V::Num(N::Exact(if name == "MOD" { &x - &(&Rat::from(q.floor()) * &y) } else { steps(&q, &Rat::one(), false) }), if l == Look::Time && name == "MOD" { l } else { Look::Plain })
             }
             "GCD" | "LCM" => {
                 let mut r = if name == "GCD" { Int::ZERO } else { Int::ONE };
@@ -438,6 +445,27 @@ impl Engine<'_> {
                 // Day 2 is a Monday in this way of counting
                 match match arg(1) { Some(k) => self.int(k)?, None => 1 } { 1 => V::int((n - 1).rem_euclid(7) + 1), 2 => V::int((n - 2).rem_euclid(7) + 1), 3 => V::int((n - 2).rem_euclid(7)), _ => return Err(self.fault(Fault::Number, say!("The way of counting is 1, 2 or 3: from Sunday, from Monday, or from Monday as 0"))) }
             }
+            "WEEKNUM" => {
+                let y = self.ymd(&a[0])?.0;
+                let (n, first) = (self.int(&a[0])?, serial(y, 1, 1));
+                // Sunday is 1 of the numbers that leave no rest
+                let k = match arg(1) { Some(k) => self.int(k)?, None => 1 };
+                if !(1..3).contains(&k) { return Err(self.fault(Fault::Number, say!("The week begins with Sunday (1) or Monday (2) here; ISOWEEKNUM counts as calendars in Europe do"))) }
+                V::int((n - first + (first - k).rem_euclid(7)) / 7 + 1)
+            }
+            "HOUR" | "MINUTE" | "SECOND" => {
+                let n = self.n(&a[0])?;
+                if n.below() { return bad(Fault::Number) }
+                let s = seconds(&n).ok_or(V::Fault(Fault::Number))?;
+                V::int(match name { "HOUR" => s / 3600 % 24, "MINUTE" => s / 60 % 60, _ => s % 60 })
+            }
+            "TIME" => {
+                let (h, m, s) = (self.int(&a[0])?, self.int(&a[1])?, self.int(&a[2])?);
+                if [h, m, s].iter().any(|x| x.abs() > 32_767) { return bad(Fault::Number) }
+                let t = 3600 * h + 60 * m + s;
+                if t < 0 { return bad(Fault::Number) }
+                V::Num(N::Exact(Rat::frac(t % 86_400, 86_400)), Look::Time)
+            }
             "ISOWEEKNUM" => { self.ymd(&a[0])?; let n = self.int(&a[0])?; let th = n - (n - 2).rem_euclid(7) + 3; let y = civil(th).map_or(1900, |c| c.0); V::int((th - serial(y, 1, 1)) / 7 + 1) }
             "EDATE" | "EOMONTH" => { let (y, m, d) = self.ymd(&a[0])?; let k = self.int(&a[1])?; if k.abs() > 100_000 { return bad(Fault::Number) } let last = month_days(y, m + k); self.day(serial(y, m + k, if name == "EDATE" { d.min(last) } else { last }))? }
             "DAYS" => { self.ymd(&a[0])?; self.ymd(&a[1])?; V::int(self.int(&a[0])? - self.int(&a[1])?) }
@@ -469,6 +497,12 @@ impl Engine<'_> {
             }
             // ---------- money ----------
             "PMT" | "PV" | "FV" | "NPER" | "RATE" | "IPMT" | "PPMT" | "SLN" => self.money(name, a, &|k| k < a.len() && !matches!(src[k], F::Nothing))?,
+            "EFFECT" | "NOMINAL" => {
+                let (r, n) = (self.f(&a[0])?, self.int(&a[1])?);
+                if r <= 0.0 || n < 1 { return bad(Fault::Number) }
+                let n = n as f64;
+                V::Num(N::About(if name == "EFFECT" { (n * (r / n).ln_1p()).exp_m1() } else { n * (r.ln_1p() / n).exp_m1() }), Look::Percent)
+            }
             "NPV" => {
                 let r = self.n(&a[0])?.add(&N::int(1));
                 if r.zero() { return bad(Fault::Div) }
@@ -653,6 +687,12 @@ fn root(f: &dyn Fn(f64) -> f64) -> Option<f64> {
 /// A few patterns that are used most: 0.00, #,##0.0, 0%, $#,##0.00, and dates.
 pub fn format(n: &N, p: &str) -> Option<String> {
     let l = p.to_lowercase();
+    if let Some((h, rest)) = l.split_once(':').filter(|x| matches!(x.0, "h" | "hh" | "[h]")) {
+        let s = seconds(n).filter(|s| *s >= 0)?;
+        let t = if h == "[h]" { s / 3600 } else { s / 3600 % 24 };
+        let t = if h == "hh" { format!("{t:02}") } else { t.to_string() };
+        return match rest { "mm" => Some(format!("{t}:{:02}", s / 60 % 60)), "mm:ss" => Some(format!("{t}:{:02}:{:02}", s / 60 % 60, s % 60)), _ => None };
+    }
     if l.contains(['y', 'd']) || l.contains("mm") {
         let days = n.rat().floor().to_i64()?;
         let (y, m, d) = civil(days)?;

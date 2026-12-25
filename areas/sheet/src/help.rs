@@ -17,7 +17,7 @@ impl Help {
     }
 }
 /// Newer names of the same thing.
-const SAME: &[(&str, &str)] = &[("STDEV.S", "STDEV"), ("STDEV.P", "STDEVP"), ("VAR.S", "VAR"), ("VAR.P", "VARP"), ("RANK.EQ", "RANK"), ("MODE.SNGL", "MODE"), ("PERCENTILE.INC", "PERCENTILE"), ("QUARTILE.INC", "QUARTILE"), ("FORECAST.LINEAR", "FORECAST"), ("CEILING.MATH", "CEILING"), ("FLOOR.MATH", "FLOOR")];
+const SAME: &[(&str, &str)] = &[("STDEV.S", "STDEV"), ("STDEV.P", "STDEVP"), ("VAR.S", "VAR"), ("VAR.P", "VARP"), ("RANK.EQ", "RANK"), ("MODE.SNGL", "MODE"), ("PERCENTILE.INC", "PERCENTILE"), ("QUARTILE.INC", "QUARTILE"), ("FORECAST.LINEAR", "FORECAST")];
 pub fn find(name: &str) -> Option<&'static Help> {
     let name = SAME.iter().find(|s| s.0 == name).map_or(name, |s| s.1);
     ALL.iter().find(|h| h.name == name)
@@ -71,6 +71,8 @@ pub const ALL: &[Help] = table![
     "ROUNDDOWN" "number, [places]" "rounds towards 0" "=ROUNDDOWN(3.29, 1)" "3.2"
     "MROUND" "number, multiple" "the nearest multiple" "=MROUND(17, 5)" "15"
     "CEILING" "number, [multiple]" "the next multiple above" "=CEILING(17, 5)" "20"
+    "CEILING.MATH" "number, [multiple]" "the next multiple above, also for negative numbers" "=CEILING.MATH(-5.5, 2)" "-4"
+    "FLOOR.MATH" "number, [multiple]" "the next multiple below, also for negative numbers" "=FLOOR.MATH(-5.5, 2)" "-6"
     "FLOOR" "number, [multiple]" "the next multiple below" "=FLOOR(17, 5)" "15"
     "INT" "number" "the next whole number below" "=INT(-2.5)" "-3"
     "TRUNC" "number, [places]" "cuts the places off" "=TRUNC(-2.57, 1)" "-2.5"
@@ -148,6 +150,11 @@ pub const ALL: &[Help] = table![
     "MONTH" "date" "the month of a date, from 1 to 12" "=MONTH(A1) with A1 = 2026-12-25" "12"
     "DAY" "date" "the day of a date, from 1 to 31" "=DAY(A1) with A1 = 2026-12-25" "25"
     "WEEKDAY" "date, [way of counting]" "the day of the week, 1 for Sunday; with 2 as the way of counting, 1 is Monday" "=WEEKDAY(A1, 2) with A1 = 2026-12-25" "5"
+    "WEEKNUM" "date, [first day]" "the number of the week, when the week with 1 January is the first; the week begins with Sunday (1) or Monday (2)" "=WEEKNUM(A1, 2) with A1 = 2026-12-25" "52"
+    "HOUR" "time" "the hours of a time" "=HOUR(A1) with A1 = 17:45" "17"
+    "MINUTE" "time" "the minutes of a time" "=MINUTE(A1) with A1 = 17:45" "45"
+    "SECOND" "time" "the seconds of a time" "=SECOND(A1) with A1 = 17:45:20" "20"
+    "TIME" "hours, minutes, seconds" "a time from its parts" "=TIME(8, 30, 0)" "8:30"
     "ISOWEEKNUM" "date" "the number of the week, as calendars in Europe have it" "=ISOWEEKNUM(A1) with A1 = 2027-01-01" "53"
     "EDATE" "date, months" "the same day so many months later" "=EDATE(A1, 1) with A1 = 2026-01-31" "2026-02-28"
     "EOMONTH" "date, months" "the last day of a month" "=EOMONTH(A1, 0) with A1 = 2028-02-10" "2028-02-29"
@@ -163,6 +170,8 @@ pub const ALL: &[Help] = table![
     "IPMT" "rate, which payment, number, loan, [left at the end], [at the start]" "the interest in one payment" "=ROUND(IPMT(5%/12, 1, 360, -200000), 2)" "833.33"
     "PPMT" "rate, which payment, number, loan, [left at the end], [at the start]" "what one payment pays back" "=ROUND(PPMT(5%/12, 1, 360, -200000), 2)" "240.31"
     "SLN" "cost, rest, years" "how much something loses each year, by equal parts" "=SLN(10000, 1000, 9)" "1000"
+    "EFFECT" "rate, times a year" "the rate for a year that comes of a named rate paid in parts" "=ROUND(EFFECT(5%, 12), 6)" "5.1162%"
+    "NOMINAL" "rate, times a year" "the named rate that gives this rate for a year" "=ROUND(NOMINAL(5%, 12), 6)" "4.8889%"
     "NPV" "rate, value, …" "what later payments are worth today; the first one comes after one year" "=ROUND(NPV(10%, 110, 121), 2)" "200"
     "IRR" "range, [guess]" "the rate at which money that goes out and comes back is worth 0 today" "=ROUND(IRR(A1:A2), 6) with A1:A2 = -100, 110" "10%"
     "ISBLANK" "value" "whether a cell is empty" "=ISBLANK(A1) with B1 = 3" "TRUE"
@@ -205,12 +214,13 @@ pub const WISHES: &[Wish] = wishes![
     "weighted average|mean" "a weighted mean, with the weights in the second column" "=SUMPRODUCT(A1:A2, B1:B2)/SUM(B1:B2) with A1:A2 = 80, 90; B1:B2 = 1, 3" "87.5"
     "percentage|percent|% !change,increase,decrease,growth,difference,tax,vat,off,discount,more,less,add,subtract,reduce,raise" "what share one number is of another; show it as percent" "=A1/B1 with A1 = 30; B1 = 120" "0.25"
     "percentage|percent|% change|increase|decrease|growth|difference" "the change from the first to the second; show it as percent" "=(B1-A1)/A1 with A1 = 80; B1 = 100" "0.25"
-    "add|increase|raise percent|percentage|%|tax|vat" "a number with 5 % more" "=A1*(1+5%) with A1 = 200" "210"
-    "subtract|discount|reduce|off percent|percentage|%|discount" "a number with 5 % off" "=A1*(1-5%) with A1 = 200" "190"
+    "add|increase|raise percent|percentage|%|tax|vat" "a number with so many percent more" "=A1*(1+5%) with A1 = 200" "210"
+    "subtract|discount|reduce|off percent|percentage|%|discount" "a number with so many percent off" "=A1*(1-5%) with A1 = 200" "190"
     "round nearest|decimals|places|cents|number|up|down !up,down" "round to two places" "=ROUND(A1, 2) with A1 = 2.675" "2.68"
     "round up" "round up to a whole number" "=ROUNDUP(A1, 0) with A1 = 2.1" "3"
     "round down" "round down to a whole number" "=ROUNDDOWN(A1, 0) with A1 = 2.9" "2"
     "age birth|birthday|birthdate|age|date" "full years between two dates" "=DATEDIF(A1, B1, \"Y\") with A1 = 1990-05-17; B1 = 2026-05-16" "35"
+    "hours|hour|time|overtime|timesheet worked|work|between|difference|total|start|decimal !days" "the hours between two times as a number; without *24 they are shown as 8:30" "=(B1-A1)*24 with A1 = 8:30; B1 = 17:00" "8.5"
     "days between !working,business,work" "days between two dates" "=B1-A1 with A1 = 2026-01-01; B1 = 2026-12-25" "358"
     "working|work|business days|day" "working days between two dates, with both ends" "=NETWORKDAYS(A1, B1) with A1 = 2026-12-21; B1 = 2026-12-31" "9"
     "months between" "full months between two dates" "=DATEDIF(A1, B1, \"M\") with A1 = 2026-01-15; B1 = 2026-12-25" "11"
@@ -221,7 +231,8 @@ pub const WISHES: &[Wish] = wishes![
     "concatenate|concat|join|merge" "join two cells with a space between them" "=A1&\" \"&B1 with A1 = Ada; B1 = Lovelace" "Ada Lovelace"
     "index match" "find a value and take the cell beside it, also to the left" "=INDEX(A1:A3, MATCH(\"tea\", B1:B3, 0)) with A1:A3 = 1.2, 3.5, 0.9; B1:B3 = milk, tea, salt" "3.5"
     "first name|word" "the first word of a cell" "=LEFT(A1, FIND(\" \", A1)-1) with A1 = Ada Lovelace" "Ada"
-    "last name|word" "what stands behind the first space" "=MID(A1, FIND(\" \", A1)+1, 99) with A1 = Ada Lovelace" "Lovelace"
+    "last word" "the last word of a cell" "=TRIM(RIGHT(SUBSTITUTE(A1, \" \", REPT(\" \", 99)), 99)) with A1 = Ada King Lovelace" "Lovelace"
+    "last|second|family name" "what stands behind the first space, so a second first name comes with it" "=MID(A1, FIND(\" \", A1)+1, 99) with A1 = Ada Lovelace" "Lovelace"
     "remove|delete|trim|extra spaces|space|blanks" "take away spaces that are too many" "=TRIM(A1) with A1 = a   b" "a b"
     "replace|substitute|change text|character|word|letter|commas" "put one text in the place of another" "=SUBSTITUTE(A1, \"-\", \"/\") with A1 = 1-2-3" "1/2/3"
     "convert|change|turn text number|numbers" "make a number of a text" "=VALUE(A1) with A1 = '1250" "1250"

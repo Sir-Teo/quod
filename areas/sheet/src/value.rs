@@ -12,6 +12,8 @@ pub enum N {
 pub enum Look {
     Plain,
     Date,
+    /// A part of a day that is shown as hours and minutes; more than 24 hours stay hours.
+    Time,
     Percent,
     Money(char),
 }
@@ -123,7 +125,11 @@ pub fn digits(n: &N, k: i32) -> String {
     let x = r.to_f64();
     if x == 0.0 || !x.is_finite() { return if x == 0.0 { "0".into() } else { "#NUM!".into() } }
     let e = x.abs().log10().floor() as i32;
-    if !(-6..k.max(15)).contains(&e) { return format!("{:.*e}", k as usize - 1, x).replace("e", "E") }
+    if !(-6..k.max(15)).contains(&e) {
+        let t = format!("{:.*e}", k as usize - 1, x);
+        let (m, e) = t.split_once('e').unwrap_or((&t, "0"));
+        return format!("{}E{}{e}", m.trim_end_matches('0').trim_end_matches('.'), if e.starts_with('-') { "" } else { "+" });
+    }
     let places = (k - 1 - e).max(0);
     let t = fixed(&r, places as i64);
     if t.contains('.') { t.trim_end_matches('0').trim_end_matches('.').to_string() } else { t }
@@ -206,6 +212,7 @@ impl V {
     pub fn shown(&self) -> String {
         match self {
             V::Num(n, Look::Date) => match n.rat().floor().to_i64().and_then(civil) { Some((y, m, d)) => format!("{y}-{m:02}-{d:02}"), None => short(n) },
+            V::Num(n, Look::Time) => clock(n),
             V::Num(n, Look::Percent) => format!("{}%", short(&n.mul(&N::int(100)))),
             V::Num(n, Look::Money(c)) => { let t = thousands(&fixed(&n.rat().abs(), 2)); format!("{}{c}{t}", if n.below() { "-" } else { "" }) }
             V::Num(n, _) => short(n),
@@ -214,13 +221,14 @@ impl V {
     }
     /// As it is written into a file, so that it is read back as the same.
     pub fn typed(&self) -> String {
-        match self { V::Num(n, Look::Plain) => digits(n, 15), V::Num(n, Look::Percent) => format!("{}%", digits(&n.mul(&N::int(100)), 15)), v => v.shown() }
+        match self { V::Num(n, Look::Plain) => digits(n, 15), V::Num(n, Look::Percent) => format!("{}%", digits(&n.mul(&N::int(100)), 15)), V::Num(n, Look::Time) if !(&n.rat() * &Rat::from(86_400)).is_int() => digits(n, 15), v => v.shown() }
     }
     pub fn expr(&self) -> Expr {
         let plain = |n: &N| match n { N::Exact(r) => Expr::rat(r.clone()), N::About(x) => Expr::real(*x) };
         match self {
             V::Empty => Expr::str(""),
             V::Num(n, Look::Date) => match n.rat().floor().to_i64().and_then(civil) { Some((y, m, d)) => Expr::call("DateObject", vec![Expr::list(vec![y.into(), m.into(), d.into()])]), None => plain(n) },
+            V::Num(n, Look::Time) => Expr::call("Quantity", vec![plain(&n.mul(&N::int(24))), Expr::str("h")]),
             V::Num(n, Look::Percent) => Expr::call("Quantity", vec![plain(&n.mul(&N::int(100))), Expr::str("%")]),
             V::Num(n, Look::Money(c)) => Expr::call("Quantity", vec![plain(n), Expr::str(match c { '$' => "$", '\u{a3}' => "GBP", _ => "EUR" })]),
             V::Num(n, _) => plain(n),
@@ -239,7 +247,7 @@ impl V {
             _ if e.as_str().is_some() => { let t = e.as_str()?; FAULTS.into_iter().find(|f| f.sign() == t).map_or_else(|| V::Text(t.into()), V::Fault) }
             Some("Quantity") => {
                 let (n, u) = (num(e.args().first()?)?, e.args().get(1)?.as_str()?);
-                match u { "%" => V::Num(n.div(&N::int(100))?, Look::Percent), "$" => V::Num(n, Look::Money('$')), "EUR" => V::Num(n, Look::Money('\u{20ac}')), "GBP" => V::Num(n, Look::Money('\u{a3}')), _ => return None }
+                match u { "h" => V::Num(n.div(&N::int(24))?, Look::Time), "%" => V::Num(n.div(&N::int(100))?, Look::Percent), "$" => V::Num(n, Look::Money('$')), "EUR" => V::Num(n, Look::Money('\u{20ac}')), "GBP" => V::Num(n, Look::Money('\u{a3}')), _ => return None }
             }
             Some("DateObject") => match e.args().first()?.args_of("List")? { [y, m, d, ..] => { let (y, m, d) = (y.as_i64()?, m.as_i64()?, d.as_i64()?); V::date(Some(serial(y, m, d)).filter(|n| civil(*n) == Some((y, m, d)))?) } _ => return None },
             _ => V::n(num(e)?),
@@ -258,10 +266,29 @@ pub fn typed(t: &str) -> V {
 }
 pub fn number(t: &str) -> Option<V> {
     let (sign, u) = t.strip_prefix('-').map_or((1, t), |u| (-1, u));
+    if let Some(n) = timed(u) { return Some(V::Num(N::Exact(if sign < 0 { -&n } else { n }), Look::Time)) }
     let (look, u) = match u.chars().next()? { c @ ('$' | '\u{20ac}' | '\u{a3}') => (Look::Money(c), u[c.len_utf8()..].trim_start()), _ => match u.strip_suffix('%') { Some(u) => (Look::Percent, u.trim_end()), None => match u.strip_suffix(['\u{20ac}', '\u{a3}']) { Some(w) => (Look::Money(u.chars().last()?), w.trim_end()), None => (Look::Plain, u) } } };
     let n = plain(u)?;
     let n = if sign < 0 { -&n } else { n };
     Some(V::Num(N::Exact(if look == Look::Percent { &n / &Rat::from(100) } else { n }), look))
+}
+/// `8:30` or `17:05:30` as a part of a day.
+fn timed(t: &str) -> Option<Rat> {
+    let v: Vec<&str> = t.split(':').collect();
+    let n = |t: &str, most: usize| Some(t).filter(|t| (1..=most).contains(&t.len()) && t.bytes().all(|c| c.is_ascii_digit())).and_then(|t| t.parse::<i64>().ok());
+    let (h, m, s) = match v[..] { [h, m] => (n(h, 4)?, m, "00"), [h, m, s] => (n(h, 4)?, m, s), _ => return None };
+    if m.len() != 2 || s.len() != 2 { return None }
+    let (m, s) = (n(m, 2)?, n(s, 2)?);
+    if m > 59 || s > 59 { None } else { Some(Rat::frac(3600 * h + 60 * m + s, 86_400)) }
+}
+/// The nearest second of a part of a day, from its beginning.
+pub fn seconds(n: &N) -> Option<i64> {
+    round(&(&n.rat() * &Rat::from(86_400)), 0).to_i64()
+}
+fn clock(n: &N) -> String {
+    let Some(s) = seconds(n) else { return short(n) };
+    let a = s.unsigned_abs();
+    format!("{}{}:{:02}{}", if s < 0 { "-" } else { "" }, a / 3600, a / 60 % 60, if a % 60 == 0 { String::new() } else { format!(":{:02}", a % 60) })
 }
 fn plain(u: &str) -> Option<Rat> {
     let (u, e) = match u.split_once(['e', 'E']) { Some((u, e)) => (u, e.parse::<i64>().ok().filter(|e| e.abs() < 300)?), None => (u, 0) };
@@ -308,7 +335,7 @@ mod tests {
         assert_eq!(civil(60), None);
         let show = |t: &str| typed(t).shown();
         assert_eq!(["1,234.5", "12%", "$1234.5", "2026-12-25", "25/12/2026", "3/4/2026", "0.1", "1e3", "-$5", "12,34", "007"].map(show), ["1234.5", "12%", "$1,234.50", "2026-12-25", "2026-12-25", "3/4/2026", "0.1", "1000", "-$5.00", "12,34", "7"]);
-        assert_eq!([short(&N::Exact(Rat::frac(2, 3))), short(&N::About(0.1 + 0.2)), short(&N::About(1e20)), fixed(&Rat::frac(-1, 1000), 2)], ["0.6666666667", "0.3", "1.000000000E20", "0.00"]);
+        assert_eq!([short(&N::Exact(Rat::frac(2, 3))), short(&N::About(0.1 + 0.2)), short(&N::About(1e20)), fixed(&Rat::frac(-1, 1000), 2)], ["0.6666666667", "0.3", "1E+20", "0.00"]);
         assert_eq!(round(&Rat::frac(-5, 2), 0), Rat::from(-3));
         assert_eq!(N::About(0.1 + 0.2).rat(), Rat::frac(3, 10));
     }

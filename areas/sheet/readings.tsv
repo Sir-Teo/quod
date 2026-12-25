@@ -1,0 +1,38 @@
+=SUMIF(A1:A5, ">5") with A1:A5 = 3, 7, 9, 2, 6	SheetValue["=SUMIF(A1:A5, \">5\")", Sheet[{{3}, {7}, {9}, {2}, {6}}]]	
+=ROUND(PMT(5%/12, 360, -200000), 2)	SheetValue["=ROUND(PMT(5%/12, 360, -200000), 2)", Sheet[{}]]	
+=VLOOKUP("tea", A1:B3, 2, FALSE) with A1:A3 = milk, tea, salt; B1:B3 = 1.2, 3.5, 0.9	SheetValue["=VLOOKUP(\"tea\", A1:B3, 2, FALSE)", Sheet[{{"milk", 6/5}, {"tea", 7/2}, {"salt", 9/10}}]]	
+=-2^2	SheetValue["=-2^2", Sheet[{}]]	
+=2^3^2	SheetValue["=2^3^2", Sheet[{}]]	
+=DATE(2026, 12, 25) + 7	SheetValue["=DATE(2026, 12, 25) + 7", Sheet[{}]]	
+=IF(A1>=50, "passed", "failed") with A1 = 72	SheetValue["=IF(A1>=50, \"passed\", \"failed\")", Sheet[{{72}}]]	
+=0.1+0.2=SUM(0.3)	SheetValue["=0.1+0.2=SUM(0.3)", Sheet[{}]]	
+=A1/B1 with A1 = 5; B1 = 0	SheetValue["=A1/B1", Sheet[{{5, 0}}]]	
+=SUM(A1:A3)	SheetValue["=SUM(A1:A3)", Sheet[{}]]	
+=A1+1 with A1 = B1+1, B1 = A1	SheetValue["=A1+1", Sheet[{{"=B1+1", "=A1"}}]]	
+=TODAY()	SheetValue["=TODAY()", Sheet[{}]]	
+=SUM(1, 2	SheetValue["=SUM(1, 2", Sheet[{}]]	
+=SUMM(1, 2)	SheetValue["=SUMM(1, 2)", Sheet[{}]]	
+=1+"a"&B1 with B1 = 2	SheetValue["=1+\"a\"&B1", Sheet[{{"", 2}}]]	
+A1=3, B1=4, C1=A1*B1	SheetCalculate[Sheet[{{3, 4, "=A1*B1"}}]]	What looks unusual
+item,price,number,total
+tea,3.50,2,=B2*C2
+milk,1.20,4,=B3*C3
+sum,,,=SUM(D2:D3)	SheetCalculate[Sheet[{{"item", "price", "number", "total"}, {"tea", 7/2, 2, "=B2*C2"}, {"milk", 6/5, 4, "=B3*C3"}, {"sum", "", "", "=SUM(D2:D3)"}}]]	What looks unusual
+check this spreadsheet
+item,price,with tax
+tea,3,=B2*1.2
+milk,2,=B3*1.2
+salt,1,1.3
+bread,4,=B5*1.2
+sum,=SUM(B2:B4),=SUM(C2:C5)	SheetCheck[Sheet[{{"item", "price", "with tax"}, {"tea", 3, "=B2*1.2"}, {"milk", 2, "=B3*1.2"}, {"salt", 1, 13/10}, {"bread", 4, "=B5*1.2"}, {"sum", "=SUM(B2:B4)", "=SUM(C2:C5)"}}]]	
+check this spreadsheet	SheetCheck[Sheet[{}]]	
+copy =A1*$B$1 from C1 to C5	SheetCopied["=A1*$B$1", "C1", "C5"]	
+what must A1 be so that C1 is 100: A1=3, B1=4, C1=A1*B1	SheetGoal[Sheet[{{3, 4, "=A1*B1"}}], "C1", 100, "A1"]	
+what depends on A1: A1=3, B1=4, C1=A1*B1	SheetUses[Sheet[{{3, 4, "=A1*B1"}}], "A1"]	
+what does VLOOKUP do	SheetHelp["VLOOKUP", "a spreadsheet"]	
+countif formula	SheetHelp["COUNTIF", "a spreadsheet"]	
+formula to count cells greater than 5	SheetRecipe["count cells greater than 5", "a spreadsheet"]	
+how do i combine two cells in a spreadsheet	SheetRecipe["combine two cells", "a spreadsheet"] ; SheetRecipe["how do i combine two cells", "a spreadsheet"]	
+explain =IFERROR(VLOOKUP(A2, D:E, 2, FALSE), 0)	SheetInWords["=IFERROR(VLOOKUP(A2, D:E, 2, FALSE), 0)"]	
+what does #REF! mean	SheetError["#REF!", "a spreadsheet"]	
+what does #DIV/0! mean	SheetError["#DIV/0!", "a spreadsheet"]	

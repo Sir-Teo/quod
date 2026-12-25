@@ -229,20 +229,20 @@ impl<'a> Reader<'a> {
             self.at += n;
             self.eat("(");
             let mut a = vec![];
-            if self.eat(")") { return Ok(F::Call(w.to_uppercase(), a)) }
+            if self.eat(")") { return Ok(F::Call(called(w), a)) }
             loop {
                 self.space();
                 a.push(if self.t[self.at..].starts_with([',', ';', ')']) { F::Nothing } else { self.compare()? });
                 if self.eat(")") { break }
                 if !self.eat(",") && !self.eat(";") { return Err(self.odd()) }
             }
-            return Ok(F::Call(w.to_uppercase(), a));
+            return Ok(F::Call(called(w), a));
         }
         if let Some(c) = cell(w) {
             self.at += n;
             return Ok(F::Cell(c));
         }
-        match &w.to_uppercase()[..] {
+        match &called(w)[..] {
             "TRUE" => { self.at += n; Ok(F::Const(Lit(V::Bool(true)))) }
             "FALSE" => { self.at += n; Ok(F::Const(Lit(V::Bool(false)))) }
             _ => Err(say!("{w} is no cell and no function. A text stands between quotes", w = Expr::str(w))),
@@ -307,9 +307,26 @@ impl F {
             f => f.clone(),
         }
     }
+    /// With the sign that files put before the names of newer functions.
+    pub fn filed(&self) -> F {
+        let b = |f: &F| Box::new(f.filed());
+        match self {
+            F::Neg(f) => F::Neg(b(f)),
+            F::Percent(f) => F::Percent(b(f)),
+            F::Two(o, x, y) => F::Two(*o, b(x), b(y)),
+            F::Call(n, a) => F::Call(if NEWER.contains(&n.as_str()) { format!("_xlfn.{n}") } else { n.clone() }, a.iter().map(F::filed).collect()),
+            f => f.clone(),
+        }
+    }
     pub fn text(&self) -> String {
         format!("={}", self.write(&Cell::show, false))
     }
+}
+/// Names that came after the first form of the files, which carry a sign there; other programs know them only with it.
+const NEWER: &[&str] = &["CONCAT", "IFS", "MAXIFS", "MINIFS", "SWITCH", "TEXTJOIN", "XLOOKUP", "IFNA", "XOR", "DAYS", "ISOWEEKNUM", "STDEV.S", "STDEV.P", "VAR.S", "VAR.P", "RANK.EQ", "MODE.SNGL", "PERCENTILE.INC", "QUARTILE.INC", "FORECAST.LINEAR", "CEILING.MATH", "FLOOR.MATH"];
+fn called(name: &str) -> String {
+    let n = name.to_uppercase();
+    n.strip_prefix("_XLFN.").map(String::from).unwrap_or(n)
 }
 #[cfg(test)]
 mod tests {
@@ -327,6 +344,7 @@ mod tests {
         assert_eq!([name(0, 0), name(9, 26), name(0, 701), name(0, 702)], ["A1", "AA10", "ZZ1", "AAA1"]);
         for t in ["=SUM(", "=A1+", "=foo", "=1 2", "=Data!A1", "=\"x", ""] { assert!(formula(t).is_err(), "{t}") }
         assert_eq!(formula("=A1+$B$1+C$1").unwrap().moved(2, 1).text(), "=B3+$B$1+D$1");
+        assert_eq!(formula("=_xlfn.IFS(A1, -XOR(B1, 2))").unwrap().filed().text(), "=_xlfn.IFS(A1, -_xlfn.XOR(B1, 2))");
         assert_eq!(formula("=A1").unwrap().moved(-1, 0).text(), "=#REF!");
         assert!(formula(&format!("={}1{}", "(".repeat(100), ")".repeat(100))).is_err());
     }

@@ -95,7 +95,10 @@ pub fn cells(t: &str) -> Option<Sheet> {
         let (rows, cols) = (b.row + 1 - a.row, b.col + 1 - a.col);
         if rows.checked_mul(cols).is_none_or(|n| n > 10_000) { return None }
         if rows * cols == 1 {
-            if !s.set(a.row, a.col, one(v)) { return None }
+            // =B1*2 and then words is no text of a cell: the question is another one
+            let v = one(v);
+            if matches!(&v, What::Is(V::Text(t)) if t.contains('*') && t.contains(' ')) { return None }
+            if !s.set(a.row, a.col, v) { return None }
             continue;
         }
         let v: Vec<&str> = v.trim_matches(['{', '}']).split([',', ';', '\n']).map(str::trim).collect();

@@ -244,7 +244,7 @@ fn to_book(cx: &mut Cx, a: &[Expr]) -> R {
     let e = all(cx, &s)?;
     // An empty cell is a text without signs; a date and a sum of money go as what they are
     let plain = |v: V| match v { V::Num(n, value::Look::Date) => V::Num(n, value::Look::Date).expr(), V::Num(n, _) => V::n(n).expr(), v => v.expr() };
-    let cell = |r: usize, c: usize| match s.at(r, c) { What::Is(v) => plain(v.clone()), w => Expr::call("SheetFormula", vec![w.expr(), match e.get(r, c) { V::Num(n, _) => V::n(n).expr(), v => v.expr() }]) };
+    let cell = |r: usize, c: usize| match s.at(r, c) { What::Is(v) => plain(v.clone()), w => Expr::call("SheetFormula", vec![if let What::Formula(f) = w { Expr::str(f.filed().text()) } else { w.expr() }, match e.get(r, c) { V::Num(n, _) => V::n(n).expr(), v => v.expr() }]) };
     let rows = Expr::list((0..s.rows.len()).map(|r| Expr::list((0..s.wide()).map(|c| cell(r, c)).collect())).collect());
     Ok(Out::Eval(Expr::call("ExportByteArray", vec![rows, Expr::str("XLSX")])))
 }
@@ -486,7 +486,7 @@ pub const AREA: Area = Area::new("sheet", "Spreadsheets", &[
         .ask(&["(explain|what does|explain the formula|what does the formula|explain this formula|understand|in words) [:] {formula} [(do|mean|calculate)]"])
         .examples(&[("explain =IFERROR(VLOOKUP(A2, D:E, 2, FALSE), 0)", "{\"IFERROR\" -> \"something else where a formula ends in an error\", \"VLOOKUP\" -> \"looks for a value in the first column of a table and gives the cell of another column in that row; FALSE as the last argument asks for exactly this value\", \"uses the cells\" -> \"A2, D:E\"}")]),
     Entry::run("SheetError[error: SheetFault, place: SheetProgram = \"a spreadsheet\"] -> Text", "what an error in a cell means and what to do about it", Exact, error).cite(ODF)
-        .ask(&["(what does|what is|why does it say|why do i get|how do i fix|fix|meaning of|explain|how to fix) [the] [(error|a|an)] {error} [(error|errors)] [(mean|do|in a cell|in a sheet)]", "(what does|what is|why does it say|why do i get|how do i fix|meaning of|how to fix) [the] [(error|a|an)] {error} [error] [mean] in {place}", "{error} (error|errors|meaning|fix|mean)", "{error} [(error|errors|meaning|fix)] in (a spreadsheet|the spreadsheet|a sheet|spreadsheets|google sheets|excel)"])
+        .ask(&["(what does|what is|why does it say|why do i get|how do i fix|fix|meaning of|explain|how to fix) [the] [(error|a|an)] {error} [(error|errors)] [(mean|do|in a cell|in a sheet)]", "(what does|what is|why does it say|why do i get|how do i fix|meaning of|how to fix) [the] [(error|a|an)] {error} [error] [mean] in {place}", "why does {place} (say|show|give) [me] {error}", "{error} (error|errors|meaning|fix|mean)", "{error} [(error|errors|meaning|fix)] in (a spreadsheet|the spreadsheet|a sheet|spreadsheets|google sheets|excel)"])
         .examples(&[("what does #REF! mean", "\"a cell is gone: a row or column that the formula used was deleted, or the formula was copied over the edge\""), ("what does #DIV/0! mean", "\"something is divided by 0 or by an empty cell. Look at the divisor, or write IFERROR around it\"")]),
 
     // ---------- understood, and not there yet ----------
