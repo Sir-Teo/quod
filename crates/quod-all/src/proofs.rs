@@ -4,7 +4,8 @@ use quod_ask::{Answer, Asked, Body, Brain, Card, Credit, Grade, Link, Page, Piec
 use quod_expr::Expr;
 use quod_host::System;
 use quod_num::Rat;
-use quod_prove::{laws::Given, statement::*, File, Judged, Outcome, Read};
+use quod_graphics::scene::esc;
+use quod_prove::{laws::Given, sheet::{Mark, Sheet}, statement::*, File, Judged, Outcome, Read};
 
 /// The answers of the older readers that settle a claim, and are no solution of an equation
 fn verdict(p: &Page) -> bool {
@@ -100,6 +101,82 @@ pub fn other(text: &str) -> Option<Link> {
         Read::Open(st, false) if !st.letters.is_empty() && matches!(&st.claim, Claim::Rel(Rel::Eq, a, b) if a.as_sym().is_none() && b.as_sym().is_none()) => Some(Link::new("a claim about all numbers", format!("is it true that {t}"))),
         _ => None,
     }
+}
+/// A statement, and below it lines that are to prove it. None if the text is something else
+pub fn sheet(text: &str) -> Option<Page> {
+    let (first, rest) = text.trim_start().split_once('\n')?;
+    let first = first.trim();
+    let named = ["prove that ", "prove: ", "prove ", "show that ", "show: ", "to prove: ", "to show: ", "claim: ", "statement: ", "theorem: "].iter().find_map(|w| first.get(..w.len()).filter(|p| p.eq_ignore_ascii_case(w)).map(|_| &first[w.len()..]));
+    let marked = rest.trim_start().get(..5).is_some_and(|w| w.eq_ignore_ascii_case("proof"));
+    // "if n is odd then n^2 is odd" above other lines is a claim. An equation above others begins a calculation
+    let claims = ["if ", "for all ", "for every ", "for any ", "for each ", "there is ", "there are ", "there exists "].iter().any(|w| first.get(..w.len()).is_some_and(|p| p.eq_ignore_ascii_case(w)));
+    if named.is_none() && !marked && !(claims && quod_prove::read(first).is_some()) { return None }
+    let r = quod_prove::sheet::sheet(rest, named.unwrap_or(first).trim());
+    let mut p = Page { reading: Reading { area: "Proofs", text: r.reading.clone(), ..Reading::default() }, ..Page::of(text) };
+    if let Some(m) = &r.stop {
+        p.problem = Some(Problem { message: m.clone(), word: None, nearest: vec![] });
+        return Some(p);
+    }
+    let proof = r.file.as_ref().filter(|_| r.complete).and_then(|f| quod_check::Proof::file(&f.text).filter(|p| p.1 == f.said));
+    let answer = |title: &str, lines: Vec<Piece>, grade: Grade, reason: &str| Some(Answer { title: title.into(), lines, value: None, decimal: None, unit: None, grade, reason: reason.into(), conditions: vec![] });
+    let bad = |m| r.lines.iter().filter(|l| l.mark == m).map(|l| l.number.to_string()).collect::<Vec<_>>();
+    p.answer = match &proof {
+        Some((proof, _)) => {
+            let big: Vec<String> = r.lines.iter().filter(|l| l.mark == Mark::Follows && !l.how.is_empty()).map(|l| l.number.to_string()).collect();
+            // A notebook shows the lines and not the title
+            let mut lines: Vec<Piece> = vec!["The proof is complete".into()];
+            // A step may be as large as somebody likes, but it is said
+            if !big.is_empty() { lines.push((if big.len() > 1 { format!("Large steps in lines {}: they follow, but the reasons are not written there", big.join(", ")) } else { format!("A large step in line {}: it follows, but the reason is not written there", big[0]) }).into()); }
+            answer("Nothing is open", lines, Grade::proved(proof), if r.own { "A separate checker accepted the proof file below. It was made from these lines" } else { "Every line follows. The proof file below is the machine's own, because these lines could not be put into one; a separate checker accepted it" })
+        }
+        None if r.lines.is_empty() => answer("To prove", vec!["Write the first line of the proof below the statement".into()], Grade::NO_CLAIM, ""),
+        None => answer("Not complete yet", r.open.iter().map(|o| Piece::from(o.clone())).collect(), Grade::NO_CLAIM, ""),
+    };
+    let missing: Vec<String> = [(Mark::Wrong, "does not follow", "do not follow"), (Mark::Open, "is not settled", "are not settled"), (Mark::Unread, "was not read", "were not read")].into_iter().filter_map(|(m, one, many)| { let v = bad(m); (!v.is_empty()).then(|| format!("Line{} {} {}", plural(&v), v.join(", "), if v.len() > 1 { many } else { one })) }).collect();
+    if let (Some(a), false) = (&mut p.answer, missing.is_empty()) { a.lines.insert(0, missing.join(". ").into()); }
+    let forms = if r.lines.is_empty() { r.statement.as_ref().map_or(vec![], quod_prove::sheet::forms) } else { vec![] };
+    p.cards.push(Card::new("sheet", if r.lines.is_empty() { "Ways to begin" } else { "Line by line" }, Body::Working { json: report(&r, text, &forms), text: plain_lines(&r, &forms) }));
+    if let (Some(f), Some(_)) = (&r.file, proof) { p.cards.push(taken(f)); }
+    Some(p)
+}
+fn plural(v: &[String]) -> &'static str { if v.len() > 1 { "s" } else { "" } }
+/// The kind of a line for the page, and its words
+fn mark(m: Mark) -> (&'static str, &'static str) {
+    match m {
+        // These two say themselves from what they come
+        Mark::Given => ("given", ""),
+        Mark::Follows => ("follows", ""),
+        Mark::Wrong => ("breaks", "Does not follow"),
+        Mark::Open => ("cannot-tell", "Can't tell"),
+        Mark::Unread => ("unread", "Not read"),
+        Mark::Part => ("part", ""),
+        Mark::Word => ("word", ""),
+    }
+}
+fn report(r: &Sheet, text: &str, forms: &[(&str, String)]) -> String {
+    let list = |v: Vec<String>| v.join(",");
+    let text = text.trim_end();
+    let lines = r.lines.iter().map(|l| {
+        let (kind, word) = mark(l.mark);
+        format!("{{\"number\":{},\"source\":{},\"status\":\"{kind}\",\"word\":\"{word}\",\"depth\":{},\"read\":{},\"why\":{},\"how\":[{}]}}", l.number, esc(&l.source), l.depth, esc(&l.read), esc(&l.why), list(l.how.iter().map(|h| esc(h)).collect()))
+    });
+    // A sheet begins without the mark behind the statement that keeps it open
+    let begin = text.lines().next().unwrap_or("");
+    let forms = forms.iter().map(|(name, t)| format!("{{\"text\":{},\"query\":{}}}", esc(name), esc(&format!("{begin}\n{t}"))));
+    let hint = if r.complete { "null".into() } else { esc(&format!("{text}\nhint")) };
+    format!("{{\"proof\":true,\"lines\":[{}],\"hints\":[{}],\"hint\":{hint},\"forms\":[{}]}}", list(lines.collect()), list(r.hints.iter().map(|h| esc(h)).collect()), list(forms.collect()))
+}
+fn plain_lines(r: &Sheet, forms: &[(&str, String)]) -> String {
+    let mut o = String::new();
+    for l in &r.lines {
+        let words: Vec<&str> = [mark(l.mark).1, &l.why].into_iter().filter(|w| !w.is_empty()).collect();
+        o += &format!("{:>3}  {}{}\n", l.number, "  ".repeat(l.depth), l.source);
+        if !l.read.is_empty() && l.mark != Mark::Unread { o += &format!("     {}read as {}\n", "  ".repeat(l.depth), l.read); }
+        if !words.is_empty() { o += &format!("     {}{}\n", "  ".repeat(l.depth), words.join(". ")); }
+    }
+    for (name, t) in forms { o += &format!("{name}\n"); t.lines().for_each(|l| o += &format!("     {l}\n")); }
+    for h in &r.hints { o += &format!("Hint: {h}\n"); }
+    o
 }
 fn letters(e: &Expr) -> Vec<String> {
     let mut v: Vec<String> = e.variables().iter().map(|x| x.to_string()).collect();
@@ -271,11 +348,16 @@ fn taken(f: &File) -> Card {
 /// equations gets a proof; the others keep the answer of the area, which has tried them.
 fn plane(s: &System, t: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&str, &mut dyn Brain) -> Asked) -> Option<Asked> {
     let low = t.to_lowercase();
-    if !["angle", "circle", "line", "lateral", "parallelogram", "rhombus", "theorem", "chord", "midpoint", "altitude", "always true"].iter().any(|w| low.contains(w)) { return None }
+    if !["angle", "circle", "line", "lateral", "parallelogram", "rhombus", "theorem", "chord", "midpoint", "altitude", "always true", "median", "bisector", "diagonal"].iter().any(|w| low.contains(w)) { return None }
     let mut k = s.kernel();
-    let asked = quod_host::page::ask(&s.reader, &mut k, t);
+    let form = |a: &quod_host::page::Page| match a.answers.first()?.reading.expr.head_name() { Some("PlaneStatementQ") => Some("StatementFormula"), Some("AlwaysTrueQ") => Some("ClaimFormula"), _ => None };
+    let mut asked = quod_host::page::ask(&s.reader, &mut k, t);
+    // "the medians of a triangle meet in one point" says it, and asks for nothing else
+    let said = [" meet", " bisect", " are ", " cross", " halve", " cut", " lie", " stand", " intersect", " divides", " is "].iter().any(|w| low.contains(w)) && !low.contains(['=', '?', '(']) && ["the ", "a ", "an ", "every ", "all ", "in ", "any "].iter().any(|w| low.starts_with(w));
+    let whole = format!("prove that {t}");
+    let t = if form(&asked).is_none() && said { asked = quod_host::page::ask(&s.reader, &mut k, &whole); whole.as_str() } else { t };
+    let formula = form(&asked)?;
     let call = &asked.answers.first()?.reading.expr;
-    let formula = match call.head_name() { Some("PlaneStatementQ") => "StatementFormula", Some("AlwaysTrueQ") => "ClaimFormula", _ => return None };
     let holds = asked.answers[0].line.record.value().is_ok_and(|v| v.is_sym("True"));
     let mut o = old(t, brain);
     let units = quod_host::page::limits(20_000_000);

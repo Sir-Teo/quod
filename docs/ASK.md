@@ -92,6 +92,16 @@ An equation stays an equation. Without such words a relation is a statement only
 
 `the population of France is 68 million` gets the figure of the source beside it and no verdict.
 
+### A proof line by line
+
+A text whose first line is a statement ("Prove: ...", or a sentence with "if", "for every" or "there is") and that goes on below it is a sheet: a person proves something there. `quod_prove::sheet` judges each line by itself. It looks for numbers that fit everything above and not this line, then for a proof of the line from as few of the lines above as will do. A line that is wrong, open or not read is not used further down. If the lines above cannot all be so, as in a proof by contradiction, a line counts only if it follows from a part of them that can.
+
+Words that name a part open a box: `Case 1: n is even`, `Suppose n is odd`, `By induction on n`, `Start: n = 1`, `Step: from n to n + 1`, `From left to right`. What was found inside is not known outside; the box gives back what it has shown. A supposition that is no case, no opposite and no direction makes the statement narrower, and the rest stays open.
+
+At the end the lines are put together to one proof file for the statement (`compose.rs`). The proof is called complete only if every part is closed, no line is left that did not hold, and the checker accepts a file. If these lines could not be put into one, the machine's own proof is offered, and the page says so. The words `hint` on lines at the end ask for that many steps of a proof from there.
+
+`tests/sheets.tsv` has wrong lines of the kind pupils write, proofs that are never complete, and whole ones.
+
 ## The page as JSON, version 1
 
 `version` changes only when a program that reads the old form would misread the new one. New fields and new kinds of cards can appear without that, so skip what you don't know.
@@ -142,7 +152,7 @@ A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **lin
 | `sources` | `sources`: `claim`, `value`, `valid`, `source`, `licence`, `url`, `retrieved`. Always show this card: the licences ask for it |
 | `code` | `code`: input for the notebook with the same result. Left out where the notebook cannot compute it yet |
 | `files` | `said`: what the checker of proof files said, to be shown letter by letter; `files`: `name`, `about`, `text` for each file to take along. Id: `proof` |
-| `working` | `report`: the report of `quod-work` |
+| `working` | `report`: the report of `quod-work`; with `proof: true` a proof line by line: `lines` (`number`, `source`, `status`, `word`, `depth`, `read`, `why`, `how`), `hints`, `hint` (the text that asks for one more, or null) and `forms` (`text`, `query`) |
 
 ## Tests
 

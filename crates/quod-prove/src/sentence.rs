@@ -15,6 +15,8 @@ pub enum Reading {
     Two(String, String),
     /// `there are infinitely many primes`, or that there are not
     Primes(bool),
+    /// There are only finitely many even primes, or there is no end of them
+    EvenPrimes(bool),
     /// Nobody has settled it so far
     Open(&'static str),
 }
@@ -36,6 +38,7 @@ pub fn read(text: &str) -> Option<Reading> {
     if let Some((e, p)) = strip(&t, "is ").as_deref().and_then(|r| r.split_once(" always ")) { t = format!("{e} is {p}"); asked = true; }
     // `no even number above 2 is prime` says it of every one
     if let Some(r) = strip(&t, "no ").filter(|r| r.matches(" is ").count() == 1 && !r.contains(" is not ")) { t = format!("every {}", r.replace(" is ", " is not ")); }
+    if let Some(r) = squares(&t) { t = r; asked = true; }
     // The opposite of a sentence, once or twice
     let mut not = false;
     loop {
@@ -74,12 +77,55 @@ pub fn read(text: &str) -> Option<Reading> {
         _ => None,
     }
 }
+/// One line of a proof: its claim, and the letters in it that are not among the known ones
+pub fn line(text: &str, known: &[Letter]) -> Result<(Claim, Vec<Letter>), String> {
+    let mut t = tidy(text);
+    if t.contains('|') { t = bars(&t); }
+    if t.to_ascii_lowercase().starts_with("if ") { t = t.replacen(", then ", " then ", 1); }
+    if let Some(w) = t.split(|c: char| !c.is_alphanumeric()).find(|w| w.len() > 1 && w.chars().all(|c| c.is_ascii_uppercase())) { return Err(format!("The word \"{w}\" was not understood")) }
+    if let Some((a, b)) = two_ways(&t) { return Err(format!("This can be read in two ways: {a}, or {b}. Write the one that you mean")) }
+    let mut r = Reader { letters: known.to_vec(), given: vec![], asked: true, fresh: vec![], any: vec![], same: None, there: false, stronger: None, unless: false };
+    let no = |e: Stop| match e { Stop::Word(w) => format!("The word \"{w}\" was not understood"), Stop::No => "This was not understood. Write one claim on a line, such as \"n = 2k + 1\" or \"n^2 is odd\"".to_string() };
+    // `if p then q`: q, or p does not hold
+    let when = strip(&t, "if ").and_then(|r| r.split_once(" then ").map(|(p, q)| (p.to_string(), q.to_string())));
+    let claim = if let Some((p, q)) = when { let (p, q) = (r.claim(&p).map_err(no)?, r.claim(&q).map_err(no)?); Claim::Or(vec![p.negated(), q]) } else {
+        // a = 2k + 1, b = 2m + 1
+        let v = split(&t, ", ").into_iter().map(|p| r.claim(strip(p, "and ").as_deref().unwrap_or(p))).collect::<Got<Vec<_>>>().map_err(no)?;
+        let mut v: Vec<Claim> = v.into_iter().flat_map(|c| if let Claim::And(v) = c { v } else { vec![c] }).collect();
+        if v.len() == 1 { v.remove(0) } else { Claim::And(v) }
+    };
+    if !r.given.is_empty() || r.stronger.is_some() || r.there { return Err("Write a claim about the letters that stand above".into()) }
+    let s = r.finish(claim, vec![]).map_err(no)?;
+    Ok((s.claim, s.letters.into_iter().filter(|l| !known.iter().any(|k| k.name == l.name)).collect()))
+}
+/// `a whole number`, `real numbers`: a kind of number and nothing else
+pub fn kind(t: &str) -> Option<Sort> { noun(article(&t.to_ascii_lowercase())).ok().filter(|n| n.1.is_empty() && t.to_ascii_lowercase().contains("number") || t.contains("integer")).map(|n| n.0.unwrap_or(Sort::Real)) }
+/// Can this stand behind `it is`?
+pub fn adjective(t: &str) -> bool { ["even", "odd", "divisible", "a multiple", "positive", "negative", "zero", "prime", "a prime", "a whole", "an integer", "above", "below", "at least", "at most", "greater", "less", "larger", "smaller", "not "].iter().any(|w| t.to_ascii_lowercase().starts_with(w)) }
+/// `every square is not negative`, `squares are never negative`: the square of any real number
+fn squares(t: &str) -> Option<String> {
+    let t = t.to_ascii_lowercase().replace("perfect square", "square");
+    let r = ["every ", "all ", "each ", "any ", "a ", "the "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(&t);
+    let r = r.strip_prefix("squares").or(r.strip_prefix("square"))?;
+    let r = [" of a real number", " of any real number", " of every real number", " of real numbers", " of a number", " of any number", " of every number", " of numbers"].iter().find_map(|w| r.strip_prefix(w)).unwrap_or(r);
+    let sign = match r.replace(" are ", " is ").replace(" can't be ", " is never ").replace(" cannot be ", " is never ").replace(" always ", " ").trim() {
+        "is not negative" | "is never negative" | "is nonnegative" | "is non-negative" | "is at least 0" | "is at least zero" | "is positive or zero" | "is zero or positive" => ">=",
+        "is positive" | "is above 0" | "is greater than 0" => ">",
+        "is negative" => "<",
+        "is not positive" | "is never positive" => "<=",
+        _ => return None,
+    };
+    Some(format!("x^2 {sign} 0 for every real number x"))
+}
 /// Sentences about all primes, which have a proof of their own or none so far
 fn famous(t: &str) -> Option<Reading> {
     let t = t.trim_start_matches("that ").replace("prime numbers", "primes").replace("prime number", "prime").replace("infinitely many", "infinite").replace("an infinite number of", "infinite");
     Some(match t.as_str() {
-        "there are infinite primes" | "there are infinite many primes" | "there is no largest prime" | "there is no greatest prime" | "there is no biggest prime" | "there is no last prime" | "the number of primes is infinite" | "the primes are infinite" | "primes are infinite" | "the primes never end" | "there are not only finitely many primes" | "there is always a larger prime" => Reading::Primes(true),
+        "infinite primes" | "there are infinite primes" | "there are infinite many primes" | "there is no largest prime" | "there is no greatest prime" | "there is no biggest prime" | "there is no last prime" | "the number of primes is infinite" | "the primes are infinite" | "primes are infinite" | "the primes never end" | "there are not only finitely many primes" | "there is always a larger prime" => Reading::Primes(true),
         "there are finitely many primes" | "there are only finitely many primes" | "there is a largest prime" | "there is a greatest prime" | "there is a biggest prime" | "the number of primes is finite" | "there are not infinite primes" => Reading::Primes(false),
+        "there are infinite even primes" | "infinite even primes" | "there is always a larger even prime" => Reading::EvenPrimes(false),
+        "there are finitely many even primes" | "there are only finitely many even primes" | "there are not infinite even primes" | "there is only one even prime" | "there is just one even prime" | "2 is the only even prime" | "the only even prime is 2" => Reading::EvenPrimes(true),
+        "there are infinite odd primes" | "infinite odd primes" => Reading::Open("It is right, but no single proof of it is written here. Two that are: there are infinitely many primes, and every even prime is 2. So all primes but one are odd."),
         "there are infinite twin primes" | "there are infinite prime twins" | "there are infinite pairs of twin primes" | "there are only finitely many twin primes" => Reading::Open("Whether there are infinitely many pairs of primes such as 11 and 13 is an old question. Many believe so, and nobody has a proof so far."),
         "there is an odd perfect number" | "there is no odd perfect number" | "every perfect number is even" | "all perfect numbers are even" => Reading::Open("Nobody has found an odd perfect number, and nobody has proved so far that there is none."),
         "the riemann hypothesis" | "the riemann hypothesis is" => Reading::Open("Nobody has proved or refuted the hypothesis of Riemann so far."),
@@ -439,7 +485,7 @@ impl Reader {
         let typed = what;
         let low = what.to_ascii_lowercase();
         let what = low.as_str();
-        match what { "positive" if !never => return Ok(Claim::Rel(Rel::Gt, self.about(s)?, Expr::from(0))), "negative" if !never => return Ok(Claim::Rel(Rel::Lt, self.about(s)?, Expr::from(0))), "zero" | "0" => return Ok(Claim::Rel(if never { Rel::Ne } else { Rel::Eq }, self.about(s)?, Expr::from(0))), _ => {} }
+        match what { "positive" => return Ok(Claim::Rel(if never { Rel::Le } else { Rel::Gt }, self.about(s)?, Expr::from(0))), "negative" => return Ok(Claim::Rel(if never { Rel::Ge } else { Rel::Lt }, self.about(s)?, Expr::from(0))), "zero" | "0" => return Ok(Claim::Rel(if never { Rel::Ne } else { Rel::Eq }, self.about(s)?, Expr::from(0))), _ => {} }
         if (what == "irrational" && !never) || (what == "rational" && never) || what == "an irrational number" {
             let k = s.to_ascii_lowercase();
             let k = ["sqrt(", "sqrt ", "the square root of ", "square root of ", "root of "].iter().find_map(|w| k.strip_prefix(w)).ok_or(Stop::Word("irrational".into()))?;
@@ -564,10 +610,17 @@ impl Reader {
         check(&e)?;
         Ok(e)
     }
-    /// 1 + 3 + 5 + ... + (2n - 1): the last term is the rule, and the first terms have to fit it
+    /// 1 + 3 + 5 + ... + (2n - 1): the last term is the rule, and the first terms have to fit it. More may be added behind it
     fn dots(&mut self, t: &str) -> Got<Expr> {
         let v = split(t, "+");
-        let k = v.iter().position(|p| *p == "...").filter(|k| *k > 0 && k + 2 == v.len()).ok_or(Stop::No)?;
+        let k = v.iter().position(|p| *p == "...").filter(|k| *k > 0 && k + 2 <= v.len()).ok_or(Stop::No)?;
+        if k + 2 < v.len() {
+            let from = v[k + 2].as_ptr() as usize - t.as_ptr() as usize;
+            let sum = self.dots(t[..from].trim_end().trim_end_matches('+').trim_end())?;
+            let mut all = vec![sum];
+            for p in &v[k + 2..] { all.push(self.formula(p)?); }
+            return Ok(Expr::call("Plus", all));
+        }
         let last = self.formula(v[k + 1])?;
         let first: Vec<Expr> = v[..k].iter().map(|p| self.formula(p)).collect::<Got<_>>()?;
         let names = symbols(&last);

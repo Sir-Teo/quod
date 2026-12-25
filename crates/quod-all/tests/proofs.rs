@@ -204,3 +204,34 @@ fn an_hour_is_no_letter() {
     }
     for t in ["3 m = 3 s", "0^0 = 1", "1/0 = 1/0", "is it true that 0 * (1/0) = 0"] { let p = page(t); assert!(p.answer.is_none() && p.text().to_lowercase().contains("neither true nor false"), "{t}\n{}", p.text()); }
 }
+#[test]
+fn a_proof_line_by_line() {
+    let report = |p: &Page| p.cards.iter().find_map(|c| match &c.body { Body::Working { json, .. } => Some(json.clone()), _ => None }).expect("a report");
+    let whole = "Prove: if n is odd then n^2 is odd\nn = 2k + 1\nn^2 = 4k^2 + 4k + 1\n= 2(2k^2 + 2k) + 1\nso n^2 is odd";
+    let p = page(whole);
+    assert_eq!((title(&p).as_str(), p.answer.as_ref().unwrap().grade.name()), ("Nothing is open", "proved"), "{}", p.text());
+    assert!(p.answer.as_ref().unwrap().lines[0].text == "The proof is complete");
+    assert!(files(&p).is_some_and(|(said, v)| said.starts_with("PROVED") && v.len() == 2));
+    // Part of a proof is a claim of nobody, and no praise is given
+    for t in ["Prove: if n is odd then n^2 is odd\n", "Prove: if n is odd then n^2 is odd\nn = 2k + 1", "if n is odd then n^2 is odd\nproof:\nn = 2k + 1\nn^2 = 4k^2 + 1\nn^2 is odd"] {
+        let p = page(t);
+        assert!(p.answer.as_ref().is_some_and(|a| a.grade.name() == "none") && files(&p).is_none(), "{t}\n{}", p.text());
+    }
+    assert!(report(&page("Prove: if n is odd then n^2 is odd\nn = 2k + 1\nn^2 = 4k^2 + 1")).contains("\"status\":\"breaks\",\"word\":\"Does not follow\""));
+    // A hint is one step, and only for whoever asks at the end
+    let hints = |t: &str| report(&page(t)).split("\"hints\":[").nth(1).unwrap().split(']').next().unwrap().matches("\",\"").count() + usize::from(!report(&page(t)).contains("\"hints\":[]"));
+    let t = "Prove: n^3 - n is divisible by 6 for every whole number n\n";
+    assert_eq!([hints(t), hints(&format!("{t}hint")), hints(&format!("{t}hint\nhint")), hints(&format!("{t}hint\nn^3 - n = n(n^2 - 1)"))], [0, 1, 2, 0]);
+    // What is false is not there to be proved, and letters keep out of the way of values
+    assert!(page("Prove: if x^2 = 4 then x = 2\nx = 2").problem.is_some_and(|p| p.message.contains("x = -2")));
+    let mut k = quod_all::shared().kernel();
+    quod_all::reply(&mut k, "n = 4", &cx()).unwrap();
+    assert_eq!(quod_all::reply(&mut k, whole, &cx()).unwrap().reply.title, "Nothing is open");
+    // A calculation in lines stays one
+    assert!(!page("2x + 3 = 11\n2x = 8\nx = 4").text().contains("The proof"));
+}
+#[test]
+fn other_words_for_statements() {
+    for (t, want) in [("twice the speed means twice the energy", "Does not follow"), ("twice the speed means four times the energy", "Follows"), ("if x is not negative then x + 1 > 0", "Proved"), ("no square is negative", "Proved"), ("every square is positive", "False"),
+        ("there are infinitely many even primes", "False"), ("2 is the only even prime", "Proved"), ("the medians of a triangle meet in one point", "Proved"), ("the diagonals of a parallelogram bisect each other", "Proved"), ("median of 3, 4, 9", "Median")] { assert_eq!(title(&page(t)), want, "{t}"); }
+}

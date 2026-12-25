@@ -328,11 +328,11 @@ function draw(s = core({ do: 'state' })) {
   $('#redo').disabled = !S.redo;
   dock();
 }
-const GAP = [['Code', 'code'], ['Text', 'text'], ['Heading', 'heading', 2], ['Ask in words', 'ask'], ['Slider', 'slider']];
+const GAP = [['Code', 'code'], ['Text', 'text'], ['Heading', 'heading', 2], ['Ask in words', 'ask'], ['Slider', 'slider'], ['Proof', 'proof']];
 function gap(at) {
   const g = el('div', { className: 'gap', tabIndex: -1, ariaLabel: 'Between two cells. Type to add a code cell, or choose a kind.' });
   g.setAttribute('role', 'group');
-  g.append(...GAP.map(([t, k, l]) => el('button', { type: 'button', textContent: t, onclick: () => insert(at(), k, STARTS[k] || '', l) })));
+  g.append(...GAP.map(([t, k, l]) => el('button', { type: 'button', textContent: t, onclick: () => addCell(at(), k, l) })));
   g.addEventListener('focus', () => { mark1(g, true); });
   g.addEventListener('focusout', e => { if (!g.contains(e.relatedTarget)) mark1(g, false); });
   g.addEventListener('keydown', e => gapKey(e, at()));
@@ -340,7 +340,16 @@ function gap(at) {
   g.addEventListener('mousedown', e => { if (e.target === g) { e.preventDefault(); g.focus({ preventScroll: true }); } });
   return g;
 }
-const STARTS = { slider: 'a = 1 from 0 to 10 step 1' };
+const STARTS = { slider: 'a = 1 from 0 to 10 step 1', proof: 'Prove: ' };
+// A proof is a question with more than one line: the statement, and the lines that show it
+const isProof = d => d.kind === 'ask' && d.attrs.look === 'proof';
+const addCell = (at, k, l) => k === 'proof' ? insert(at, 'ask', STARTS.proof, undefined, { look: 'proof' }) : insert(at, k, STARTS[k] || '', l);
+function toProof(id) {
+  const t = cells.get(id).data.source.trim();
+  convert(id, 'ask', undefined, t || STARTS.proof);
+  edit({ op: 'attr', id, name: 'look', value: 'proof' });
+  focusCell(id, 'end');
+}
 function mark1(g, on) { document.querySelectorAll('.gap.on').forEach(x => x.classList.remove('on')); g.classList.toggle('on', on); }
 function make(c) {
   const id = c.data.id;
@@ -352,7 +361,7 @@ function make(c) {
 const cls = c => `cell ${c.kind === 'code' || c.kind === 'ask' || c.kind === 'slider' || c.kind === 'heading' ? c.kind : 'text'}${c.kind === 'heading' ? ` l${c.level}` : ''} ${c.status}${c.kind === 'code' && !c.answers.length ? ' plain' : ''}`;
 function patch(c) {
   const d = c.data, look = d.kind === 'code' && d.attrs.look === 'formula';
-  const shape = `${d.kind} ${look}`;
+  const shape = `${d.kind} ${look || isProof(d)}`;
   if (c.shape !== shape) { c.shape = shape; build(c, look); }
   const keepers = ['sel', 'active', 'closed-in'].filter(k => c.node.classList.contains(k));
   c.node.className = [cls(d), ...keepers].join(' ');
@@ -386,7 +395,7 @@ function build(c, look) {
   const bracket = title => el('span', { className: 'br', title, onmousedown: e => { e.preventDefault(); pick([d.id], e.shiftKey); } });
   const area = holder => {
     const names = { code: 'Code', ask: 'Question in words', slider: 'Slider', heading: 'Heading' };
-    const a = el('textarea', { rows: 1, spellcheck: !runs(d), autocapitalize: 'off', autocomplete: 'off', placeholder: holder || '', ariaLabel: names[d.kind] || 'Text' });
+    const a = el('textarea', { rows: 1, spellcheck: !runs(d), autocapitalize: 'off', autocomplete: 'off', placeholder: holder || '', ariaLabel: isProof(d) ? 'Proof, line by line: the statement, then one step on each line' : names[d.kind] || 'Text' });
     a.setAttribute('autocorrect', 'off');
     a.addEventListener('input', () => typed(c, a));
     a.addEventListener('keydown', e => areaKey(e, c, a));
@@ -416,7 +425,7 @@ function build(c, look) {
     c.fx = new Formula(c);
     c.ed = c.fx.node;
   } else {
-    c.area = area(d.kind === 'ask' ? 'Ask in words, such as: integrate x^2 from 0 to 1' : '');
+    c.area = area(isProof(d) ? 'Prove: if n is odd then n^2 is odd' : d.kind === 'ask' ? 'Ask in words, such as: integrate x^2 from 0 to 1' : '');
     c.hl = el('div', { className: 'hl', ariaHidden: 'true' });
     c.ed = el('div', { className: 'ed' }, d.kind === 'code' ? c.hl : '', c.area);
   }
@@ -557,6 +566,8 @@ function card(c, x) {
   const button = (text, f, title) => { const b = el('button', { type: 'button', title }); b.append(text); b.onclick = f; return b; };
   const cards = QuodCards({
     ask: (text, q) => button(text, () => later('ask', q), 'Ask this in a new cell'),
+    // A hint and the parts of a form are written into the proof itself, and the caret goes to the first line that is to be filled
+    sheet: isProof(c.data) ? (text, q) => button(text, () => { rewrite(c.data.id, q); run([c.data.id], false); focusCell(c.data.id, q.indexOf('\n\n') + 1 || 'end'); }, q.split('\n').slice(-1)[0] === 'hint' ? 'One step of a proof from here' : 'Write the parts into this proof') : null,
     more: r => c.data.kind === 'code' && c.data.answers.length === 1 ? button('Keep this in the cell', () => { seal(); edit({ op: 'source', id: c.data.id, text: r.call }); seal(); draw(); run([c.data.id]); }, r.call) : button('Keep this in a new cell', () => later('code', r.call), r.call),
     open: code => code !== x.code && !(x.scene && x.scene.source === code) ? null : c.data.kind === 'code' ? null : button('Code in a new cell', () => later('code', code), code),
     say,
@@ -798,9 +809,11 @@ function typed(c, a) {
   suggest(c, a);
   hint(c);
 }
+function rewrite(id, text) { seal(); edit({ op: 'source', id, text }); seal(); }
 function convert(id, kind, level, text) {
   seal();
   const list = [{ op: 'kind', id, kind, level }];
+  if (isProof(cells.get(id).data)) list.push({ op: 'attr', id, name: 'look', value: null });
   if (text != null) list.push({ op: 'source', id, text });
   edit({ op: 'many', list });
   seal();
@@ -902,7 +915,7 @@ function accept() {
 
 // ---------- keys ----------
 const mod = e => MAC ? e.metaKey : e.ctrlKey;
-const KINDS = { Digit1: ['heading', 1], Digit2: ['heading', 2], Digit3: ['heading', 3], Digit7: ['text'], Digit8: ['slider'], Digit9: ['code'], Digit0: ['ask'] };
+const KINDS = { Digit1: ['heading', 1], Digit2: ['heading', 2], Digit3: ['heading', 3], Digit6: ['proof'], Digit7: ['text'], Digit8: ['slider'], Digit9: ['code'], Digit0: ['ask'] };
 // Alt and a digit choose a kind of cell, but on many keyboards AltGr or Option and a digit write brackets
 const kindKey = e => e.altKey && !e.getModifierState('AltGraph') && !/^[[\]{}|\\@~#]$/.test(e.key) && KINDS[e.code];
 const writes = e => e.key.length === 1 && e.key !== ' ' && !e.metaKey && (e.altKey || e.getModifierState('AltGraph') ? !/^[a-z0-9]$/i.test(e.key) : !e.ctrlKey);
@@ -912,12 +925,14 @@ function common(e, c) {
   if (e.key === 'Enter' && (e.shiftKey || mod(e))) {
     e.preventDefault();
     popdown();
+    // A statement alone would be answered with the machine's own proof
+    if (isProof(c.data) && c.area && !c.data.source.includes('\n')) rewrite(id, `${c.data.source}\n`);
     if (runs(c.data)) run([id]);
     if (e.shiftKey) onward(id);
     return true;
   }
   const kind = kindKey(e);
-  if (kind) { e.preventDefault(); const [k, l] = kind; convert(id, k, l, k === 'slider' && !c.data.source.trim() ? STARTS.slider : null); return true; }
+  if (kind) { e.preventDefault(); const [k, l] = kind; if (k === 'proof') toProof(id); else convert(id, k, l, k === 'slider' && !c.data.source.trim() ? STARTS.slider : null); return true; }
   if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); shift(id, e.key === 'ArrowUp' ? -1 : 1); return true; }
   if (mod(e) && e.key.toLowerCase() === 'm') { e.preventDefault(); formula(id); return true; }
   return false;
@@ -949,6 +964,8 @@ function areaKey(e, c, a) {
   if (common(e, c)) return;
   const id = c.data.id, t = a.value, s = a.selectionStart, flat = s === a.selectionEnd;
   const only = !e.shiftKey && !e.altKey && !mod(e) && flat;
+  // The line that is finished is judged, and the next one begins
+  if (e.key === 'Enter' && isProof(c.data)) { e.preventDefault(); a.setRangeText('\n', s, a.selectionEnd, 'end'); typed(c, a); if (!TOUCH) a.scrollIntoView({ block: 'nearest' }); run([id], false); return; }
   if (e.key === 'Enter' && (c.data.kind === 'ask' || c.data.kind === 'slider')) { e.preventDefault(); run([id]); if (c.data.kind === 'slider') { c.open = false; a.blur(); patch(c); } onward(id); return; }
   if (e.key === 'Enter' && c.data.kind === 'heading') { e.preventDefault(); focusGap(index(id) + 1); return; }
   if (e.key === 'Enter' && c.data.kind === 'code') {
@@ -982,7 +999,7 @@ function gapKey(e, at) {
   if (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
   if (e.isComposing) return;
   const plain = !e.ctrlKey && !e.metaKey && !e.altKey, kind = kindKey(e);
-  if (kind) { e.preventDefault(); const [k, l] = kind; insert(at, k, STARTS[k] || '', l); }
+  if (kind) { e.preventDefault(); addCell(at, ...kind); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); if (at > 0) focusCell(seen(at - 1, -1), 'end'); }
   else if (e.key === 'ArrowDown') { e.preventDefault(); if (at < S.order.length) focusCell(S.order[at], 0); }
   else if (e.key === 'Backspace' && at > 0) { e.preventDefault(); pick([seen(at - 1, -1)]); }
@@ -1440,7 +1457,8 @@ function cellMenu(at, c) {
   menu(at, [
     c.data.kind === 'code' && [c.fx ? 'Show as code' : 'Show as formula', `${MOD}M`, () => formula(id)],
     c.data.kind === 'code' && null,
-    ...kinds.map(([t, kd, l]) => [t, `Alt+${l || keys[kd]}`, () => convert(id, kd, l, kd === 'slider' && !c.data.source.trim() ? STARTS.slider : null), kd === c.data.kind && (!l || l === c.data.level)]),
+    ['Proof, line by line', 'Alt+6', () => toProof(id), isProof(c.data)],
+    ...kinds.map(([t, kd, l]) => [t, `Alt+${l || keys[kd]}`, () => convert(id, kd, l, kd === 'slider' && !c.data.source.trim() ? STARTS.slider : null), kd === c.data.kind && !isProof(c.data) && (!l || l === c.data.level)]),
     null,
     k > 0 && ['Move up', 'Alt+↑', () => shift(id, -1)],
     k < S.order.length - 1 && ['Move down', 'Alt+↓', () => shift(id, 1)],
@@ -1679,7 +1697,7 @@ theme();
 const KEYS = [
   ['Shift+Enter', 'Run the cell and go on'], [`${MOD}Enter`, 'Run the cell and stay'], ['=', 'At the start of a cell: ask in words'], ['↑ ↓', 'Between cells; typing there adds a cell'],
   ['Esc', 'Select the whole cell, then: Enter edits, Delete removes, Shift+↑ ↓ selects more'], ['Alt+↑ ↓', 'Move the cell'], ['Alt+1 2 3', 'Title, section, subsection'],
-  ['Alt+7 8 9 0', 'Text, slider, code, question'], [`${MOD}M`, 'Code as a formula, and back'], ['/ ^ Space', 'In a formula: fraction, power, step out'], ['Tab', 'Next empty box; accept a suggestion'],
+  ['Alt+6 7 8 9 0', 'Proof, text, slider, code, question'], [`${MOD}M`, 'Code as a formula, and back'], ['/ ^ Space', 'In a formula: fraction, power, step out'], ['Tab', 'Next empty box; accept a suggestion'],
   ['Ctrl+Space', 'Suggest names'], ...ALONE ? [] : [['F1', 'In a name: the page about it'], ['?Plot', 'As a cell: the page about Plot']], ['Ctrl+.', 'Stop'], [`${MOD}Z`, 'Undo'], [`${MOD}S`, 'Save'],
 ];
 function help() {

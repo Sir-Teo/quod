@@ -377,24 +377,37 @@ fn stopping(t: &str) -> Option<Judged> {
     let (given, f) = Problem { units: vec![], given, goal, values, hints }.follows(&reading)?;
     judged(reading, Outcome::Follows(given, f))
 }
-/// `twice the speed needs twice the way`
+/// `twice the speed needs twice the way`, `twice the speed means twice the energy`: of a body, before and after
 fn twice(t: &str) -> Option<Judged> {
     let times_of = |w: &str| Some(match w.trim() { "the same" | "" => 1, "twice" | "two times" | "double" => 2, "three times" | "triple" => 3, "four times" => 4, "five times" => 5, "nine times" => 9, w => w.strip_suffix(" times")?.parse().ok()? });
-    let (a, b) = t.split_once(" the speed needs ")?;
-    let (n, k): (i64, i64) = (times_of(a)?, times_of(b.strip_suffix(" the way").or(b.strip_suffix(" way"))?)?);
+    let (a, b) = [" the speed needs ", " the speed means ", " the speed gives ", " the speed has ", " the speed is ", " the speed takes "].iter().find_map(|w| t.split_once(w))?;
+    let (b, moves) = match b.strip_suffix(" the way").or(b.strip_suffix(" way")).or(b.strip_suffix(" the braking distance")) { Some(b) => (b, false), None => ([" the kinetic energy", " the energy of motion", " the energy", " kinetic energy", " energy"].iter().find_map(|w| b.strip_suffix(w))?, true) };
+    let (n, k): (i64, i64) = (times_of(a)?, times_of(b)?);
     if !(1..=1000).contains(&n) { return None }
-    let reading = format!("braking as hard as before, from {n} times the speed, takes {k} times the way");
-    let names = ["speed after a steady acceleration from rest", "way of a steady acceleration from rest"];
+    let reading = if moves { format!("a body at {n} times the speed has {k} times the energy of motion, as much as the work of a steady force that brought it from rest to this speed") } else { format!("braking as hard as before, from {n} times the speed, takes {k} times the way") };
+    let names = if moves { &FOUR[..] } else { &FOUR[1..3] };
     if k != n * n {
-        return judged(reading, Outcome::DoesNotFollow { given: names.iter().map(|n| law(n).given()).collect(), values: format!("braking with 1 m/s²: 2 m from 2 m/s, and {} m from {} m/s", 2 * n * n, 2 * n), says: is_not(format!("{} m", 2 * n * n), format!("{} m", 2 * k)) });
+        let (one, values) = if moves { ("J", format!("a body of 4 kg: 2 J at 1 m/s, and {} J at {n} m/s", 2 * n * n)) } else { ("m", format!("braking with 1 m/s²: 2 m from 2 m/s, and {} m from {} m/s", 2 * n * n, 2 * n)) };
+        return judged(reading, Outcome::DoesNotFollow { given: names.iter().map(|n| law(n).given()).collect(), values, says: is_not(format!("{} {one}", 2 * n * n), format!("{} {one}", 2 * k)) });
     }
     let x = |a: &str| name(a);
-    let both = |v: &str, t: &str, s: &str| [eq(&x(v), &times(&x("a"), &x(t))), eq(&x(s), &times(&times(&number(Rat::frac(1, 2)), &x(v)), &x(t)))];
-    let mut given = vec![(not(&zero(&x("a"))), Given { kind: "condition".into(), name: "it brakes at all".into(), says: "a ≠ 0".into(), more: String::new() })];
-    given.extend(both("v", "t", "s").into_iter().chain(both("w", "h", "r")).zip(names.iter().cycle().map(|n| law(n).given())));
+    // The same body and the same acceleration a, once with the speed v and once with w
+    let both = |v: &str, t: &str, s: &str, e: &str| {
+        let mut l = vec![eq(&x("F"), &times(&x("m"), &x("a"))), eq(&x(v), &times(&x("a"), &x(t))), eq(&x(s), &times(&times(&number(Rat::frac(1, 2)), &x(v)), &x(t))), eq(&x(e), &times(&x("F"), &x(s)))];
+        if !moves { l = l[1..3].to_vec(); }
+        l
+    };
+    let what = if moves { "it is brought to the speed at all" } else { "it brakes at all" };
+    let mut given = vec![(not(&zero(&x("a"))), Given { kind: "condition".into(), name: what.into(), says: "a ≠ 0".into(), more: String::new() })];
+    // The force is the same both times, so its law stands there once
+    given.extend(both("v", "t", "s", "D").into_iter().zip(names.iter().map(|n| law(n).given())));
+    given.extend(both("w", "h", "r", "E").into_iter().zip(names.iter().map(|n| law(n).given())).skip(usize::from(moves)));
     given.push((eq(&x("w"), &times(&number(n), &x("v"))), you(&format!("{n} times the speed"))));
-    let values = [("a", 1), ("v", 2), ("t", 2), ("s", 2), ("w", 2 * n), ("h", 2 * n), ("r", 2 * n * n)].iter().map(|(a, b)| (a.to_string(), number(*b))).collect();
-    let (given, f) = Problem { units: vec![], given, goal: eq(&x("r"), &times(&number(k), &x("s"))), values, hints: vec![] }.follows(&reading)?;
+    let mut values: Vec<(&str, i64)> = vec![("a", 1), ("v", 2), ("t", 2), ("s", 2), ("w", 2 * n), ("h", 2 * n), ("r", 2 * n * n)];
+    if moves { values.extend([("m", 1), ("F", 1), ("D", 2), ("E", 2 * n * n)]); }
+    let (to, from) = if moves { ("E", "D") } else { ("r", "s") };
+    let hints = if moves { vec![eq(&x("r"), &times(&number(k), &x("s")))] } else { vec![] };
+    let (given, f) = Problem { units: vec![], given, goal: eq(&x(to), &times(&number(k), &x(from))), values: values.into_iter().map(|(a, b)| (a.to_string(), number(b))).collect(), hints }.follows(&reading)?;
     judged(reading, Outcome::Follows(given, f))
 }
 /// People and land of a country by two sources each: the number, and who says so

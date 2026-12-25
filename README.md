@@ -13,6 +13,7 @@ Ask in plain words or in Wolfram-style code:
 | `60 mph to m/s` | units, with exact legal definitions |
 | `chance of at least one 6 in 4 rolls` | the exact fraction, and 1,000 tries for comparison |
 | `ph of 0.1 M acetic acid` | worked out from the equilibrium |
+| `Prove: if n is odd then n^2 is odd`, and below it your own proof | which lines follow, which don't, and what is still open |
 | `fib[n_] := fib[n-1] + fib[n-2]` | a small program |
 
 It runs in a terminal or entirely inside a browser tab. No server, no artificial intelligence, no third-party code.
@@ -151,7 +152,7 @@ cargo build --release -p quod-cli && python3 tests/oracle/compare.py 1 50
 | `quod-poly` | polynomials, factoring, Gröbner bases |
 | `quod-check` | the independent checker |
 | `quod-proof` | the checker of [proof files](proof/FORMAT.md), which needs nothing else from Quod; also a program, `quod-proof FILE` |
-| `quod-prove` | reads statements, looks for numbers against them and for proofs, and writes proof files, also for Lean 4; nothing in it is trusted |
+| `quod-prove` | reads statements and proofs line by line, looks for numbers against them and for proofs, and writes proof files, also for Lean 4; nothing in it is trusted |
 | `quod-kernel`, `quod-code` | the [evaluator](docs/FOUNDATION.md), in which every value carries its conditions, and compiled numerics |
 | `quod-bridge` | what the kernel does not have itself, from the engine and the specialised crates; replies as screens show them |
 | `quod-engine` | older calculus, solvers and checks behind the bridge; plain-English input |

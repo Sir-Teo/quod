@@ -2,7 +2,7 @@
 //! session has defined. A sentence goes to the readers of the page, so that the two never say different things about what can
 //! be answered, and comes back with everything that the page would show.
 use crate::{door, names, shared};
-use quod_ask::{Body, Card, Context, Page};
+use quod_ask::{Asked, Body, Card, Context, Page};
 use quod_bridge::{beside, reply as bridge, reply::Reply};
 use quod_expr::{Expr, Sym};
 use quod_kernel::{Grade, Kernel};
@@ -22,6 +22,8 @@ impl From<Reply> for Told {
 /// Read a question and answer it. `cx` lends the date and the customs of the person asking.
 pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
     let late = quod_num::work::after(3.0);
+    // A proof line by line: its letters are its own, whatever they mean elsewhere here
+    if let Some(p) = crate::proofs::sheet(src) { return told(Asked::done(p).finish(k)).map_err(|m| m.unwrap_or("There is no answer".into())) }
     let shorter = door::stepwise(src);
     let src = shorter.as_deref().unwrap_or(src);
     if let Some(small) = names::read(k, src).filter(|s| s.last != names::Last::Nothing) {

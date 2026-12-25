@@ -75,6 +75,12 @@ impl<'a> Writer<'a> {
         let prefix = ["s", "t", "h", "q"].into_iter().find(|p| !taken(p))?;
         Some(Writer { book, lines: vec![], done: HashMap::new(), letters, prefix: prefix.into(), count: 0, most: 15_000 })
     }
+    /// More letters for the file. False if a lemma needs one of these names
+    pub fn declare(&mut self, more: &[(Arc<str>, String)]) -> bool {
+        more.iter().all(|l| if self.letters.iter().any(|o| o == l) { true } else { let free = !self.book.knows(&l.0) && !self.letters.iter().any(|o| o.0 == l.0); if free { self.letters.push(l.clone()); } free })
+    }
+    /// Does the step c need one of these lemmas?
+    pub fn needs(&self, c: &Fact, lemmas: &[&str]) -> bool { self.used(&c.id).any(|l| l.split(' ').nth(2).is_some_and(|w| lemmas.contains(&w))) }
     pub fn count(&self) -> usize { self.count }
     pub fn stuck(&self) -> bool { self.count > self.most }
     fn step(&mut self, how: String, says: Term) -> Fact {
