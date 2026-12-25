@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: LINE. `rw` needs three parts
+a rf 1
+b rw a a
+show a
+end

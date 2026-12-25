@@ -1,0 +1,3 @@
+PROVED  exp(1) = exp(1)
+ABOUT   exp: function from number to number. Nothing is known about it but what stands after IF
+  1 steps; axioms: none

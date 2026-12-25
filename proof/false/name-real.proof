@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 4: NAME. A word of the core cannot get another meaning
+letter x
+def Real (fun x (= x x))
+a rf 1
+show a
+end

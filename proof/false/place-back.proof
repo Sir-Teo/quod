@@ -1,0 +1,9 @@
+quod proof 1
+# REFUSED in line 7: PLACE. An equation is used from left to right only
+letter x
+letter u
+h as (= x 1)
+k rf 1
+a rw (fun u (= u 1)) h k
+show a
+end

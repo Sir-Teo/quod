@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: BRACKET. Brackets around one thing
+a rf (1)
+show a
+end

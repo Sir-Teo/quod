@@ -90,6 +90,10 @@ impl Card {
             }
             Body::Layout { text, .. } => text.lines().for_each(|l| o += &format!("  {l}\n")),
             Body::Call(_) => {}
+            Body::Files { said, files } => {
+                said.lines().for_each(|l| o += &format!("  {l}\n"));
+                files.iter().for_each(|f| o += &format!("  {}: {}\n", f.name, f.about));
+            }
             Body::Working { text, .. } => text.lines().for_each(|l| o += &format!("  {l}\n")),
         }
         o

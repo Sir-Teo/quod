@@ -71,6 +71,12 @@ fn questions_in_words_show_everything() {
 }
 /// The program opens nothing outside of the folder it was started in, whatever leads there.
 #[test]
+fn a_refuted_statement_says_so_first() {
+    let o = Command::new(env!("CARGO_BIN_EXE_quod")).arg("(a+b)^2 = a^2 + b^2").output().unwrap();
+    let o = String::from_utf8(o.stdout).unwrap();
+    assert!(o.trim_start().starts_with("False. For a = 1"), "{o}");
+}
+#[test]
 fn files_stay_in_their_folder() {
     let top = std::env::temp_dir().join(format!("quod-rights-{}", std::process::id()));
     let here = top.join("here");

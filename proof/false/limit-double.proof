@@ -1,0 +1,25 @@
+quod proof 1
+# REFUSED in line 21: LIMIT. Each line doubles the one before: too large an expression
+letter x
+let d0 (+ x x)
+let d1 (+ d0 d0)
+let d2 (+ d1 d1)
+let d3 (+ d2 d2)
+let d4 (+ d3 d3)
+let d5 (+ d4 d4)
+let d6 (+ d5 d5)
+let d7 (+ d6 d6)
+let d8 (+ d7 d7)
+let d9 (+ d8 d8)
+let d10 (+ d9 d9)
+let d11 (+ d10 d10)
+let d12 (+ d11 d11)
+let d13 (+ d12 d12)
+let d14 (+ d13 d13)
+let d15 (+ d14 d14)
+let d16 (+ d15 d15)
+let d17 (+ d16 d16)
+let d18 (+ d17 d17)
+a rf 1
+show a
+end

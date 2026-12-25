@@ -326,6 +326,7 @@ dependencies = [
  "quod-areas",
  "quod-ask",
  "quod-bridge",
+ "quod-check",
  "quod-data",
  "quod-engine",
  "quod-expr",
@@ -334,6 +335,7 @@ dependencies = [
  "quod-host",
  "quod-kernel",
  "quod-num",
+ "quod-prove",
  "quod-special",
 ]
 
@@ -438,6 +440,7 @@ dependencies = [
  "quod-expr",
  "quod-num",
  "quod-poly",
+ "quod-proof",
 ]
 
 [[package]]
@@ -587,6 +590,20 @@ version = "0.1.0"
 dependencies = [
  "quod-expr",
  "quod-num",
+]
+
+[[package]]
+name = "quod-proof"
+version = "0.1.0"
+
+[[package]]
+name = "quod-prove"
+version = "0.1.0"
+dependencies = [
+ "quod-expr",
+ "quod-num",
+ "quod-poly",
+ "quod-proof",
 ]
 
 [[package]]

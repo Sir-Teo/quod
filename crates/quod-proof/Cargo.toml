@@ -1,0 +1,9 @@
+[package]
+name = "quod-proof"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# Nothing may ever stand here, not even a crate of our own: see proof/FORMAT.md and tests/size.rs
+[dependencies]

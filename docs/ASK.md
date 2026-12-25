@@ -20,7 +20,7 @@ while let Some(card) = asked.next(&mut brain, 100_000_000) {
 
 The evaluator stands behind the trait `Brain` (`run`, `answer`, `answer_text`, `fresh`), implemented for `quod_kernel::Kernel`. Another evaluator needs only these four functions.
 
-On the command line: `quod ask "..."`, with `--json`, `--today 2026-12-31`, `--day-first` or `--month-first`. Without a question it reads standard input, for working of several lines.
+On the command line: `quod ask "..."`, with `--json`, `--proof` or `--lean` (only the proof file of a statement), `--today 2026-12-31`, `--day-first` or `--month-first`. Without a question it reads standard input, for working of several lines.
 
 In the browser, `quod-wasm` has these functions. The input of the first three is `2026-12-31 en-GB`, a new line and the question.
 
@@ -82,6 +82,16 @@ The phrases are sorted by subject, one file each in `crates/quod-ask/src`:
 
 When the evaluator leaves an integral, sum, limit, equation or optimum unanswered, the specialised crates are asked (`depth.rs`), and their status and conditions are taken over.
 
+## Statements
+
+"is it true that ...", "prove that ...", "for all ...", "if ... then ..." and rules such as `(a+b)^2 = a^2 + 2 a b + b^2` go to `quod-prove` before any other reader (`quod-all`, `proofs.rs`). It reads the tree of what was typed, before anything is calculated, looks for numbers that contradict it, and only then for a proof. The grade is made from the proof file itself, which the checker reads again at the door; if its sentence is not the statement that is shown, there is no answer.
+
+A number and a unit on both sides, as in `1 h = 3600 s`, is no statement about letters: the conversion of units says whether it is right, with a link to the letters if both units have one. `3 m = 3 s` and `0^0 = 1` are neither true nor false, and the page says why. A statement whose conditions no number fits is proved, and the title says that it says nothing.
+
+An equation stays an equation. Without such words a relation is a statement only if it can be proved, or if both sides speak of the same two or more letters and a sum under a power, root or line is taken apart wrongly. So `x^2 = 5x` is solved, `x y = x + y` is a curve, and both have a link to the other reading. Statements with functions that `quod-prove` doesn't know, such as Sin, are left to the older reader of claims, which has no file to offer.
+
+`the population of France is 68 million` gets the figure of the source beside it and no verdict.
+
 ## The page as JSON, version 1
 
 `version` changes only when a program that reads the old form would misread the new one. New fields and new kinds of cards can appear without that, so skip what you don't know.
@@ -105,6 +115,7 @@ A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **lin
 | Grade | Meaning | Badge |
 |---|---|---|
 | `proved` | the checker returned a proof | yes |
+| `follows` | the checker accepted a proof file that starts from suppositions: laws, figures or values, which the card `rests` names | yes |
 | `exact` | worked out exactly by one method, without a second one to confirm it | yes |
 | `certified` | every digit shown is guaranteed by error bounds | yes |
 | `checked` | numerical evidence agrees; not a proof | yes |
@@ -130,6 +141,7 @@ A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **lin
 | `links` | `links`. Id: `related`; each was tried and works |
 | `sources` | `sources`: `claim`, `value`, `valid`, `source`, `licence`, `url`, `retrieved`. Always show this card: the licences ask for it |
 | `code` | `code`: input for the notebook with the same result. Left out where the notebook cannot compute it yet |
+| `files` | `said`: what the checker of proof files said, to be shown letter by letter; `files`: `name`, `about`, `text` for each file to take along. Id: `proof` |
 | `working` | `report`: the report of `quod-work` |
 
 ## Tests

@@ -1,0 +1,10 @@
+IF      kg is above 0      (the file calls it "unit: the kilogram")
+IF      metre is above 0      (the file calls it "unit: the metre")
+IF      sec is above 0      (the file calls it "unit: the second")
+IF      not m = 0      (the file calls it "the body has a mass")
+IF      F = m * a      (the file calls it "law: Newton's second law")
+IF      F = m * g      (the file calls it "law: weight near the ground, and no other force")
+THEN    a = g
+ANY     kg, metre, sec, F, m, a, g: number
+An example in which all of this holds: checked.
+  37 steps; axioms: inverse, pos_zero

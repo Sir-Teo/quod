@@ -101,6 +101,8 @@ fn show(st: &Style, k: &Kernel, t: &Told, with_steps: bool) {
     let beside = related(k, r);
     let drawn = picture(k, r).filter(|_| r.result.is_none() && r.words.is_none());
     match (&r.words, &r.result) {
+        // The numbers that refute a statement say nothing to somebody who does not see that it is refuted
+        (Some(w), _) if ["False", "Does not follow", "Follows", "Proved, but it says nothing"].contains(&r.title.as_str()) && !w.starts_with(&r.title) => println!("\n  {}", st.paint("1", &format!("{}. {w}", r.title))),
         (Some(w), _) => println!("\n  {}", st.paint("1", w)),
         (None, Some(v)) => println!("\n  {}", st.paint("1", &quod_expr::powers(&v.text(4000).0))),
         (None, None) => drawn.iter().for_each(plot),

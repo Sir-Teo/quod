@@ -13,6 +13,9 @@ quod-host.workspace = true
 quod-kernel.workspace = true
 quod-bridge.workspace = true
 quod-ask.workspace = true
+quod-check.workspace = true
+quod-facts.workspace = true
+quod-prove.workspace = true
 quod-engine.workspace = true
 quod-areas.workspace = true
 quod-graphics.workspace = true
@@ -24,5 +27,4 @@ quod-host.workspace = true
 
 [dev-dependencies]
 quod-data.workspace = true
-quod-facts.workspace = true
 quod-special.workspace = true

@@ -71,6 +71,8 @@ pub enum Kind {
     Order,
     /// Enclosed in an interval narrow enough to confirm the digits.
     Enclosure,
+    /// A proof file that `quod-proof` accepted. The claim is the sentence of that checker, the conditions are what it supposes.
+    File,
     /// Several statements of different kinds.
     Several,
 }
@@ -101,6 +103,12 @@ impl Proof {
     /// What the statement needs beyond both sides being defined.
     pub fn conditions(&self) -> &[Expr] {
         &self.given
+    }
+    /// The one result of a proof file (proof/FORMAT.md), with what the checker says about it. None if the file is refused.
+    pub fn file(text: &str) -> Option<(Proof, quod_proof::Shown)> {
+        let mut all = quod_proof::check(text, &quod_proof::Limits::default()).ok()?;
+        let said = all.pop().filter(|_| all.is_empty())?;
+        Some((Proof::new(Kind::File, Expr::str(&said.then), said.ifs.iter().map(|p| Expr::str(&p.0)).collect()), said))
     }
     /// All of the statements together. None for an empty list: that would prove nothing.
     pub fn all(ps: Vec<Proof>) -> Option<Proof> {

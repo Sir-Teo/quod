@@ -1,6 +1,7 @@
 # Begin here
 asking
 trust
+proving
 gallery
 
 # The language

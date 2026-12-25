@@ -1,0 +1,9 @@
+quod proof 1
+# REFUSED in line 7: PLACE. The place names another statement
+letter x
+letter u
+h as (= x 1)
+k as (= x 2)
+a rw (fun u (= u 3)) h k
+show a
+end

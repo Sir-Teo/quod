@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: LIMIT. A label has at most 100 signs
+letter x
+h as (= x 1) "ababababababababababababababababababababababababababababababababababababababababababababababababababab"
+show h
+end

@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: LIMIT. x to the power of a thousand million
+letter x
+r ri (^ (^ (^ x 1000) 1000) 1000) x
+show r
+end

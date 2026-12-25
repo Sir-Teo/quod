@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 4: EXAMPLE. Nothing is supposed, so there is nothing to give an example for
+a rf 1
+show a holds a
+end

@@ -1,0 +1,11 @@
+quod proof 1
+# REFUSED in line 10: EXAMPLE. One step for two suppositions
+letter x
+letter y
+letter u
+h as (= x 1)
+k as (= y x)
+r rw (fun u (= y u)) h k
+e rf 1
+show r holds e where x 1 y 1
+end

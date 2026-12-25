@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 3: NAME. i is the root of -1 and cannot be a letter
+letter i
+a rf 1
+show a
+end

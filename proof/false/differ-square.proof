@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 5: DIFFER. (a + b)^2 is not a^2 + b^2
+letter a
+letter b
+c ri (^ (+ a b) 2) (+ (^ a 2) (^ b 2))
+show c
+end

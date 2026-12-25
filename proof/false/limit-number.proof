@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: LIMIT. A number with 300 million digits
+r ri (^ (^ (^ 2 1000) 1000) 1000) 1
+show r
+end

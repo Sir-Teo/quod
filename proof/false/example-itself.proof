@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 5: EXAMPLE. The example supposes what it should show
+letter x
+h as (= x 1)
+show h holds h where x 1
+end

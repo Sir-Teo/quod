@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 6: KIND. A truth value as the value of a number
+letter x
+h as (= x 1)
+e rf 1
+show h holds e where x False
+end

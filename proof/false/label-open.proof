@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: LABEL. The label has no end
+letter x
+h as (= x 1) "law
+show h
+end

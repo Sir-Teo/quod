@@ -1,0 +1,7 @@
+quod proof 1
+# A word without a meaning
+word exp (-> num num)
+letter f (-> num num)
+a rf (exp 1)
+show a
+end

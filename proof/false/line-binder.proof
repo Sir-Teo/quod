@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 5: LINE. `all` is followed by a letter and one expression, not by a statement about functions alone
+letter x
+letter P (-> num bool)
+h as (all P)
+show h
+end

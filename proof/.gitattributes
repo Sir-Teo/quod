@@ -1,0 +1,4 @@
+# Every byte counts in these files: no change of line ends.
+*.proof -text
+*.said -text
+base.txt -text

@@ -6,6 +6,7 @@ pub mod everyday;
 pub mod frozen;
 pub mod lock;
 pub mod names;
+pub mod proofs;
 mod reply;
 pub mod report;
 use quod_area::Area;

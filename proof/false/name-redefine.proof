@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 4: TAKEN. A word of the file is defined a second time
+def pi 3
+def pi 4
+a df pi
+show a
+end

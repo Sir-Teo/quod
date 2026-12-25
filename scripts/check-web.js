@@ -22,6 +22,7 @@ const ASK = [
   ['0.125 as a fraction', '1/8'], ['60 km / 1.5 h', '40 km/h'], ['factor 2^67 - 1', '193707721'], ['250!/248!', '62250'], ['3^40 mod 1000007', '436843'],
   ['Row[{Style["one", Red], Style["two", Orange], Style["three", Yellow], Style["four", Pink]}]', null, 'layout'],
   ['12/3/2024', ''], ['slove 3x = 12', 'x = 4'], ['2x + 3 = 7\n2x = 4\nx = 3', 'Line 3', 'working'], ['asdfgh qwerty', null],
+  ['(a+b)^2 = a^2 + b^2', 'the left side is 4 and the right side is 2'], ['prove that a^2 + b^2 >= 2 a b', '2*', 'files'], ['work to bring 2 kg from rest to 3 m/s is 9 J', '9', 'files'], ['x^2 = 5x', 'x = 5'],
 ];
 
 // The folder of the site; UNDER=/ serves the pages as their own site

@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 5: SUPPOSED. From x = 0 does not follow that every x is 0
+letter x
+h as (= x 0)
+a ge x h
+show a
+end

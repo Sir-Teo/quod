@@ -1,0 +1,125 @@
+//! The statements of tests/proofs.tsv: the forty of the plan come out as wanted, nothing false is ever called proved, and most of
+//! the true ones are proved. Every accepted file is asked for its sentence again.
+use quod_prove::{judge, laws, Outcome};
+use std::time::{Duration, Instant};
+
+#[allow(dead_code)]
+#[path = "../examples/lemmas.rs"]
+mod lemmas;
+
+fn part(title: &str) -> Vec<&'static str> {
+    let all = include_str!("../../../tests/proofs.tsv").split("\n## ").find(|p| p.starts_with(title)).expect("a part of the file");
+    all.lines().skip(1).filter(|l| !l.is_empty() && !l.starts_with('#')).collect()
+}
+fn word(o: &Outcome) -> &'static str {
+    match o {
+        Outcome::Proved(_) => "proved",
+        Outcome::TrueIf(..) => "true if",
+        Outcome::Follows(..) => "follows",
+        Outcome::False(..) => "false",
+        Outcome::DoesNotFollow { .. } => "does not follow",
+        Outcome::CannotTell(_) => "cannot tell",
+        Outcome::Unread(_) => "not read",
+        Outcome::AskedBack(..) => "asked back",
+    }
+}
+/// The answer in a word, and the longest that one took. In a build without optimisation nothing is said about time
+fn asked(t: &str, slow: &mut Vec<String>) -> &'static str {
+    let start = Instant::now();
+    let j = judge(t);
+    if start.elapsed() > Duration::from_secs(2) && !cfg!(debug_assertions) { slow.push(t.into()); }
+    let Some(j) = j else { return "no statement" };
+    if let Outcome::Proved(f) | Outcome::TrueIf(_, f) | Outcome::Follows(_, f) = &j.outcome {
+        let said = quod_proof::check(&f.text, &quod_proof::Limits::default()).expect("the checker accepts the file");
+        assert_eq!(said, [f.said.clone()], "{t}");
+        // A file with suppositions is never called proved
+        assert_eq!(said[0].ifs.is_empty(), !matches!(j.outcome, Outcome::Follows(..)), "{t}");
+        assert!(f.text.is_ascii() && quod_prove::lean::lean(&f.text).is_some(), "{t}");
+    }
+    word(&j.outcome)
+}
+#[test]
+fn the_forty_of_the_plan() {
+    let (all, mut slow, mut other) = (part("the 40"), vec![], vec![]);
+    assert_eq!(all.len(), 40);
+    for l in all {
+        let f: Vec<&str> = l.split('\t').collect();
+        // These two need figures. The door has them: crates/quod-all/tests/proofs.rs
+        let figures = f[0] == "a source says" || f[1].starts_with("Germany");
+        let w = asked(f[1], &mut slow);
+        if w != if figures { "no statement" } else { f[0] } { other.push(format!("{}: {w}, not {}", f[1], f[0])); }
+    }
+    assert!(other.is_empty() && slow.is_empty(), "{other:#?} longer than two seconds: {slow:#?}");
+}
+#[test]
+fn nothing_false_is_proved() {
+    let (all, mut slow) = (part("false"), vec![]);
+    assert_eq!(all.len(), 200);
+    let said: Vec<_> = all.iter().map(|t| (*t, asked(t, &mut slow))).filter(|(_, w)| ["proved", "true if", "follows"].contains(w)).collect();
+    assert!(said.is_empty(), "{said:#?}");
+    let found = all.iter().filter(|t| asked(t, &mut slow) == "false").count();
+    assert!(found >= 195 && slow.is_empty(), "numbers for {found} of 200; longer than two seconds: {slow:#?}");
+}
+#[test]
+fn most_of_what_is_true_is_proved() {
+    let (all, mut slow) = (part("true"), vec![]);
+    assert_eq!(all.len(), 200);
+    let (yes, no): (Vec<_>, Vec<_>) = all.iter().map(|t| (*t, asked(t, &mut slow))).partition(|(_, w)| ["proved", "true if"].contains(w));
+    assert!(no.iter().all(|(_, w)| *w != "false"), "{no:#?}");
+    assert!(yes.len() >= 195 && slow.is_empty(), "{} of 200; not proved: {no:#?}; longer than two seconds: {slow:#?}", yes.len());
+}
+/// The lemmas stand in the repository as text, because that is what people and other checkers read
+#[test]
+fn the_lemmas_are_what_the_program_writes() {
+    assert!(lemmas::make() == include_str!("../src/lemmas.proof"), "run: cargo run -p quod-prove --example lemmas > crates/quod-prove/src/lemmas.proof");
+}
+/// A law is only as good as its wording. When a person has compared one with its source, the name and the day go into laws.txt
+#[test]
+fn the_laws_say_who_has_read_them() {
+    assert_eq!(laws::book().len(), 8);
+    for l in laws::book() {
+        assert!(["law", "definition", "model"].contains(&l.kind.as_str()) && [&l.says, &l.holds, &l.source, &l.read_by].iter().all(|t| !t.is_empty()) && l.revision > 0, "{}", l.name);
+    }
+}
+/// Without one of the laws that an answer names, it does not follow any more
+#[test]
+fn every_law_that_is_named_is_needed() {
+    let Some(Outcome::Follows(given, f)) = judge("work to bring 2 kg from rest to 3 m/s is 9 J").map(|j| j.outcome) else { panic!() };
+    assert_eq!(given.len(), 6);
+    for g in f.text.lines().filter(|l| l.contains(" as ") && l.ends_with('"') && !l.contains("\"unit: ")) {
+        let id = g.split(' ').next().unwrap();
+        let without: String = f.text.lines().filter(|l| *l != g).map(|l| format!("{l}\n")).collect();
+        assert!(quod_proof::check(&without, &quod_proof::Limits::default()).is_err(), "{id} is not needed");
+    }
+}
+/// Dividing by 0 has no value. An answer may not depend on which one somebody gives it
+#[test]
+fn nothing_is_said_about_one_over_zero() {
+    for t in ["1/0 = 0", "is it true that x/x = 1", "is it true that x (1/x) = 1", "is it true that 0 (1/x) = 0", "is it true that 1/0 = 1/0", "is it true that x/0 = 0"] {
+        let w = judge(t).map_or("no statement", |j| word(&j.outcome));
+        assert!(!["proved", "follows"].contains(&w), "{t}: {w}");
+    }
+}
+/// The steps can be right and the sentence another one than was asked. Then only the reading can show it
+#[test]
+fn what_is_read_is_what_was_said() {
+    let (mut slow, mut other) = (vec![], vec![]);
+    for l in part("said and read") {
+        let f: Vec<&str> = l.split('\t').collect();
+        let (w, j) = (asked(f[1], &mut slow), judge(f[1]));
+        let reading = j.map_or(String::new(), |j| j.reading);
+        if w != f[0] || !reading.contains(f[2]) { other.push(format!("{}: {w}, not {}: {reading}", f[1], f[0])); }
+    }
+    assert!(other.is_empty() && slow.is_empty(), "{other:#?} longer than two seconds: {slow:#?}");
+}
+/// What says nothing is not called proved without a word, and a law that nothing rests on is not named as if it did
+#[test]
+fn nothing_hollow() {
+    let hollow = |t: &str| quod_prove::hollow(judge(t).expect(t).statement.as_ref().expect(t));
+    for t in ["if x > 2 and x < 1 then x = 7", "a^3 > b^3 if a > b > 0 and a < 0", "if x^2 = -1 then x = 5"] { assert!(hollow(t), "{t}"); }
+    for t in ["if x > 1 then x > 0", "x^2 >= 0", "if x^2 = 4 then x = 2 or x = -2"] { assert!(!hollow(t), "{t}"); }
+    let reading = |t: &str| judge(t).expect(t).reading;
+    assert!(reading("by friction: work to bring m from rest to v is m v^2/2").contains("Not needed for it: sliding friction"));
+    assert!(!reading("by Newton's second law: F = m a").contains("Not needed"));
+    assert!(reading("by Newton's second law: if F > 0 then a > 0").contains("if F > 0, then a > 0"));
+}

@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 4: UNKNOWN. A word cannot stand in its own definition
+letter p bool
+def liar (~ liar)
+a rf 1
+show a
+end
