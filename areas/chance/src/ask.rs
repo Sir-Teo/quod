@@ -67,7 +67,8 @@ fn card_go(a: &[Expr], draw: i64) -> R {
     chance(call("CardDraw", vec![a[0].clone(), Expr::from(draw), a[3].clone()]), call("CardEvent", vec![a[0].clone(), a[1].clone()]))
 }
 /// How many are drawn if nobody says so: as many as the event speaks of.
-fn drawn_for(event: &Expr) -> Option<i64> {
+fn drawn_for(event: &Expr, colours: usize) -> Option<i64> {
+    if event.as_str() == Some("different") { return Some(colours as i64) }
     let v: Vec<&[Expr]> = event.args().iter().filter_map(|r| r.args_of("Rule")).collect();
     match &v[..] {
         [] => None,
@@ -77,7 +78,7 @@ fn drawn_for(event: &Expr) -> Option<i64> {
 }
 /// `BagTries["2 red", {"red" -> 5, "blue" -> 3}, 0]`: the draw that a question means.
 pub fn bag_draw(cx: &mut Cx, a: &[Expr]) -> R {
-    let Some(k) = Some(n(&a[1])).filter(|k| *k > 0).or_else(|| drawn_for(&a[2])) else { return cx.refuse(No::Input, "Say how many are drawn, as in: 5 red and 3 blue marbles, draw 2, chance of both red") };
+    let Some(k) = Some(n(&a[1])).filter(|k| *k > 0).or_else(|| drawn_for(&a[2], a[0].len())) else { return cx.refuse(No::Input, "Say how many are drawn, as in: 5 red and 3 blue marbles, draw 2, chance of both red") };
     let have: i64 = a[0].args().iter().filter_map(|r| r.args_of("Rule")).map(|r| n(&r[1])).sum();
     let back = a[3].is_sym("True");
     if !back && k > have { return cx.refuse(No::Input, say!("There are only {have} to draw", have)); }
@@ -89,6 +90,66 @@ pub fn bag_chance(cx: &mut Cx, a: &[Expr]) -> R {
     let k = draw.args().get(1).map_or(0, n);
     cx.note(if a[3].is_sym("True") { say!("{k} are drawn, and each is put back before the next", k = k as usize) } else if k == 1 { "One is drawn".into() } else { say!("{k} are drawn, and nothing is put back", k = k as usize) });
     chance(draw, a[2].clone())
+}
+/// The chance that the third one is red is that of the first: nothing is known about those before it.
+pub fn bag_place(cx: &mut Cx, a: &[Expr]) -> R {
+    let (name, place, draw) = (a[2].as_str().unwrap_or(""), n(&a[1]), n(&a[3]));
+    let v: Vec<(&str, i64)> = a[0].args().iter().filter_map(|r| r.args_of("Rule")).filter_map(|r| Some((r[0].as_str()?, n(&r[1])))).collect();
+    let all: i64 = v.iter().map(|x| x.1).sum();
+    let Some(x) = v.iter().find(|x| x.0 == name) else { return cx.refuse(No::Input, say!("There is nothing {name} in the bag, which has {all}", name = name.to_string(), all = v.iter().map(|x| x.0).collect::<Vec<_>>().join(", "))) };
+    if all == 0 || place > all || draw > all || draw > 0 && place > draw { return cx.refuse(No::Input, "So many are not drawn") }
+    placed(cx, &Rat::frac(x.1, all))
+}
+fn placed(cx: &mut Cx, p: &Rat) -> R {
+    cx.spend(1)?;
+    cx.note("It is the same for every place in the row, with or without putting back, as long as nobody says what the others are");
+    note(cx, p);
+    Ok(Out::Done(Expr::rat(p.clone())))
+}
+pub fn card_place(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some([_, k]) = a[1].args_of("CardsOf") else { return Ok(Out::Same) };
+    if n(&a[0]) > 52 || n(k) == 0 { return cx.refuse(No::Input, "Ask about one kind of card and one of the 52 places") }
+    placed(cx, &Rat::frac(n(k), 52))
+}
+/// "It was heads 5 times. And now?"
+pub fn next_flip(cx: &mut Cx, a: &[Expr]) -> R {
+    let k = n(&a[0]);
+    cx.spend(1)?;
+    cx.note(say!("A fair coin has no memory: what came {k} times before changes nothing", k = Expr::from(k)));
+    cx.note(say!("Before the first flip, {k} the same in a row and one more had the chance {p}. Now {k} of them have happened already", k = Expr::from(k), p = percent(0.5f64.powf(k as f64 + 1.0))));
+    if k > 6 { cx.note("So long a row is rare, so ask yourself whether the coin is fair at all") }
+    Ok(Out::Done(Expr::rat(Rat::frac(1, 2))))
+}
+pub fn two_children(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.spend(1)?;
+    let some = a[0].as_str() == Some("at least one");
+    cx.step("ListThem", s("two children in the order of birth"), s(if some { "BB, BG, GB are left, and one of them is BB" } else { "BB, BG are left, and one of them is BB" }));
+    cx.note("A boy and a girl are taken as equally likely, and the two children as independent");
+    cx.note(if some { "This holds if all that is known is that not both are of the other sex. If one certain child was seen, say the older one, the chance is 1/2: how one came to know it matters" } else { "One certain child is known, so only the other one is open. If all that is known were “at least one of the two”, the chance would be 1/3" });
+    Ok(Out::Done(Expr::rat(Rat::frac(1, if some { 3 } else { 2 }))))
+}
+pub fn roulette(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some(k), wheel) = (bet_wins(&a[0]), n(&a[1])) else { return Ok(Out::Same) };
+    cx.spend(1)?;
+    cx.note(if wheel == 37 { "A European wheel has 37 numbers with one zero. An American one has 38 with two, which makes every bet worse" } else { "An American wheel has 38 numbers with two zeros" });
+    Ok(Out::Done(Expr::rat(Rat::frac(k, wheel))))
+}
+/// "Odds of 3 to 1" without a word more is said in two ways.
+pub fn odds_meaning(cx: &mut Cx, a: &[Expr]) -> R {
+    let (x, y) = (n(&a[0].args()[0]), n(&a[0].args()[1]));
+    cx.spend(1)?;
+    let share = |k: i64| s(&{ let r = Rat::frac(k, x + y); format!("{r} = {}", percent(r.to_f64())) });
+    cx.note("Bookmakers give odds against: 3 to 1 is a win of 3 for a stake of 1, which is fair for a chance of 1 in 4. They pay a little less than is fair, so the real chance is smaller");
+    Ok(Out::Done(list(vec![rule("against, as bookmakers say it", share(y)), rule("in favour", share(x))])))
+}
+pub fn odds_payout(cx: &mut Cx, a: &[Expr]) -> R {
+    let ((x, y), Some((v, u))) = ((n(&a[0].args()[0]), n(&a[0].args()[1])), money(&a[1])) else { return Ok(Out::Same) };
+    cx.spend(1)?;
+    let win = &v * &Rat::frac(x, y);
+    let coin = |r: Rat| if u.is_empty() { Expr::rat(r) } else { quod_area::unit::quantity(Expr::rat(r), &u) };
+    cx.note(say!("If the bet wins, {x} are won for every {y}, and the stake comes back. If not, the stake is lost", x = Expr::from(x), y = Expr::from(y)));
+    cx.note(say!("Such odds would be fair for a chance of {p}. The real one is mostly smaller", p = percent(y as f64 / (x + y) as f64)));
+    Ok(Out::Done(list(vec![rule("won", coin(win.clone())), rule("paid out with the stake", coin(&win + &v))])))
 }
 /// How many people it takes until two of them share a birthday with this chance.
 pub fn people(cx: &mut Cx, a: &[Expr]) -> R {
@@ -112,7 +173,7 @@ fn table(cx: &Cx, c: Vec<Column>) -> R {
 fn texts(v: Vec<String>) -> Expr {
     list(v.iter().map(|t| s(t)).collect())
 }
-fn one_in(p: &Rat) -> String {
+pub fn one_in(p: &Rat) -> String {
     if p.is_zero() { return "never".into() }
     let x = p.recip();
     if x.is_int() { format!("1 in {}", grouped(x.num())) } else { let f = x.to_f64(); if f < 100.0 { format!("1 in {}", format!("{f:.2}").trim_end_matches('0').trim_end_matches('.')) } else { format!("1 in {}", quod_area::tables::grouped(f.round() as usize)) } }
@@ -141,24 +202,36 @@ pub fn lottery(cx: &mut Cx, a: &[Expr]) -> R {
         let extra = choose(m as u64, e as u64);
         cx.step("ExtraNumbers", s(&format!("C({m}, {e}), and all of these have to be right as well")), Expr::int(extra.clone()));
         ways = &ways * &extra;
+        if h < k {
+            let alone = Rat::new(good.clone(), choose(all, k));
+            cx.note(say!("Read as {h} right in the first drum and all of the second. Without a look at the second drum it is {p}, {one}", h = h as usize, p = percent(alone.to_f64()), one = one_in(&alone)));
+        }
     }
     let p = Rat::new(good, ways);
-    cx.note(say!("For one ticket with {k} numbers out of {n}: {one}", k = k as usize, n = all as usize, one = one_in(&p)));
+    match a[0].args() {
+        [_, _, e, m] => cx.note(say!("For one ticket with {k} numbers out of {n}, and {e} out of {m} in the second drum: {one}", k = k as usize, n = all as usize, e = e.clone(), m = m.clone(), one = one_in(&p))),
+        _ => cx.note(say!("For one ticket with {k} numbers out of {n}: {one}", k = k as usize, n = all as usize, one = one_in(&p))),
+    }
     cx.note("It is the same for every row of numbers, also for 1, 2, 3, 4, 5, 6");
     Ok(Out::Done(Expr::rat(p)))
 }
 pub fn lottery_table(cx: &mut Cx, a: &[Expr]) -> R {
     let (k, all) = ticket(cx, a)?;
     if k > 50 { return cx.refuse(No::Unsupported, "At most 50 numbers are drawn here"); }
-    cx.spend(100 * k * k)?;
-    let ways = choose(all, k);
-    let v: Vec<Int> = (0..=k).rev().map(|h| &choose(k, h) * &choose(all - k, k - h)).collect();
-    let c = vec![
-        Column::of(cx, "right", &list((0..=k).rev().map(|h| Expr::from(h as i64)).collect()))?,
+    // Without a second drum there is one way to have none of it right
+    let (e, m) = match a[0].args() { [_, _, e, m] => (n(e) as u64, n(m) as u64), _ => (0, 0) };
+    if e > 10 { return cx.refuse(No::Unsupported, "At most 10 numbers are drawn from the second drum here"); }
+    cx.spend(100 * k * k * (e + 1))?;
+    let ways = &choose(all, k) * &choose(m, e);
+    let rows: Vec<(u64, u64)> = (0..=k).rev().flat_map(|h| (0..=e).rev().map(move |x| (h, x))).collect();
+    let v: Vec<Int> = rows.iter().map(|(h, x)| &(&choose(k, *h) * &choose(all - k, k - h)) * &(&choose(e, *x) * &choose(m - e, e - x))).collect();
+    let mut c = vec![Column::of(cx, "right", &list(rows.iter().map(|r| Expr::from(r.0 as i64)).collect()))?];
+    if e > 0 { c.push(Column::of(cx, "right in the second drum", &list(rows.iter().map(|r| Expr::from(r.1 as i64)).collect()))?); }
+    c.extend([
         Column::of(cx, "tickets", &list(v.iter().map(|x| Expr::int(x.clone())).collect()))?,
         Column::of(cx, "chance", &texts(v.iter().map(|x| percent(Rat::new(x.clone(), ways.clone()).to_f64())).collect()))?,
         Column::of(cx, "about", &texts(v.iter().map(|x| one_in(&Rat::new(x.clone(), ways.clone()))).collect()))?,
-    ];
+    ]);
     table(cx, c)
 }
 /// "A sum of 7", and what else might be meant by "a 6 with two dice".

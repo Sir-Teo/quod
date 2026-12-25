@@ -43,6 +43,10 @@ pub fn called(name: &str, said: &[&str]) -> bool {
     let n: Vec<&str> = n.split(' ').collect();
     n.len() == said.len() && n.iter().zip(said).all(|(a, b)| alike(a, b))
 }
+/// Is this name one of these words?
+pub fn among(name: &str, words: &[&str]) -> bool {
+    words.iter().any(|w| called(name, &[w]))
+}
 /// What people do, and the columns that say how much of it.
 const SAME: &[(&[&str], &[&str])] = &[
     (&["earn", "earns", "earned", "earning", "paid", "makes"], &["salary", "income", "pay", "wage", "earnings"]), (&["cost", "costs", "costing", "price"], &["price", "cost", "amount"]), (&["weigh", "weighs", "weighing"], &["weight", "mass"]),

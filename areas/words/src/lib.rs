@@ -15,6 +15,7 @@ mod data;
 mod dict;
 mod find;
 mod form;
+mod part;
 mod sound;
 
 const WORDNET: &str = "Open English WordNet 2026, CC BY 4.0, derived from Princeton WordNet";
@@ -67,7 +68,7 @@ pub const AREA: Area = Area::new("words", "Words", &[
     Entry::run("WordChoice[word: EnglishWord, other: EnglishWord] -> Layout", "two words that are easily mixed up: affect or effect, center or centre", Sourced, dict::choose).cite(WORDNET)
         .ask(&["(difference|differences|the difference) between (the words|the word) {word} and {other}", "is it (spelled|spelt|written|) {word} or {other}", "(spelling|which spelling is right|which is correct|which is right|which word is right) {word} or {other}", "(when to use|should i use|do i write|do i use|when do i use) {word} (or|and) {other}"])
         .examples(&[
-            ("is it recieve or receive", "Grid[{{\"receive\", \"verb: get something; come into possession of\"}}]"), ("is it center or centre", "WordChoice[\"center\", \"centre\"]"),
+            ("is it recieve or receive", "Grid[{{\"receive\", \"verb: get something; come into possession of\"}}]"), ("is receive or recieve correct", "Grid[{{\"receive\", \"verb: get something; come into possession of\"}}]"), ("is it center or centre", "WordChoice[\"center\", \"centre\"]"),
             ("Part[WordChoice[\"affect\", \"effect\"], 1, 2]", "{\"effect\", \"noun: a phenomenon that follows and is caused by some previous phenomenon\"}"), ("WordChoice[\"flumpish\", \"zorple\"]", "refused Neither of the two"), ("WordChoice[\"cat\", \"cat\"]", "refused same word twice"),
         ]),
     Entry::run("SpellingVariants[word: EnglishWord] -> Any", "the American and the British spelling of a word", Sourced, form::spellings).cite(SCOWL)
@@ -75,22 +76,22 @@ pub const AREA: Area = Area::new("words", "Words", &[
         .examples(&[("british spelling of color", "{\"American\" -> \"color\", \"British\" -> \"colour\"}"), ("american spelling of centre", "{\"American\" -> \"center\", \"British\" -> \"centre\"}"), ("SpellingVariants[\"table\"]", "refused one spelling")]),
 
     // ---------- forms ----------
-    Entry::run("Pluralize[noun: EnglishWord] -> Text", "the plural of a noun", Sourced, form::plural).cite(SCOWL)
+    Entry::run("Pluralize[noun: EnglishWord] -> Text", "the plural of a noun", Sourced, form::plural).revision(2).cite(SCOWL)
         .ask(&[concat!("(plural|plurals|plural form) (of|for|) ", the!(), " {noun}"), "{noun} (plural|in the plural|plural form)", "more than one {noun}"])
-        .examples(&[("plural of mouse", "\"mice\""), ("plural of child", "\"children\""), ("plural of box", "\"boxes\""), ("plural of information", "refused hardly ever"), ("plural of city", "\"cities\""), ("plural of sheep", "\"sheep\""), ("plural of octopus", "\"octopuses\""), ("Pluralize[\"mother-in-law\"]", "\"mothers-in-law\""), ("Pluralize[\"mice\"]", "refused plural of mouse already")]),
+        .examples(&[("plural of mouse", "\"mice\""), ("plural of child", "\"children\""), ("plural of box", "\"boxes\""), ("plural of information", "refused hardly ever"), ("plural of city", "\"cities\""), ("plural of sheep", "\"sheep\""), ("plural of person", "\"people\""), ("plural of staff", "\"staffs\""), ("plural of genius", "\"geniuses\""), ("Pluralize[\"attorney general\"]", "\"attorneys general\""), ("Pluralize[\"major general\"]", "\"major generals\""), ("plural of octopus", "\"octopuses\""), ("Pluralize[\"mother-in-law\"]", "\"mothers-in-law\""), ("Pluralize[\"mice\"]", "refused plural of mouse already")]),
     Entry::run("Singularize[noun: EnglishWord] -> Text", "the singular of a plural", Sourced, form::singular).cite(SCOWL)
         .ask(&[concat!("(singular|singular form) (of|for) ", the!(), " {noun}"), "{noun} (singular|in the singular)"])
         .examples(&[("singular of geese", "\"goose\""), ("singular of criteria", "\"criterion\""), ("Singularize[\"boxes\"]", "\"box\""), ("Singularize[\"happy\"]", "refused not the plural")]),
-    Entry::run("PastTense[verb: EnglishWord] -> Text", "the past tense of a verb", Sourced, form::past).cite(SCOWL)
+    Entry::run("PastTense[verb: EnglishWord] -> Text", "the past tense of a verb", Sourced, form::past).revision(2).cite(SCOWL)
         .ask(&[concat!("(past tense|simple past|past form|past) of ", the!(), " {verb}"), "{verb} (past tense|in the past tense|simple past)"])
         .cards(&[("All forms", "VerbForms[verb]")])
-        .examples(&[("past tense of go", "\"went\""), ("past tense of swim", "\"swam\""), ("past tense of stop", "\"stopped\""), ("past tense of play", "\"played\""), ("past tense of lead", "\"led\""), ("PastTense[\"went\"]", "refused the past tense of go"), ("PastTense[\"table\"]", "\"tabled\"")]),
-    Entry::run("VerbForms[verb: EnglishWord] -> Any", "all forms of a verb", Sourced, form::verbs).cite(SCOWL)
+        .examples(&[("past tense of go", "\"went\""), ("past tense of swim", "\"swam\""), ("past tense of stop", "\"stopped\""), ("past tense of play", "\"played\""), ("past tense of lead", "\"led\""), ("past tense of cost", "\"cost\""), ("past tense of relay", "\"relayed\""), ("PastTense[\"went\"]", "refused the past tense of go"), ("PastTense[\"table\"]", "\"tabled\"")]),
+    Entry::run("VerbForms[verb: EnglishWord] -> Any", "all forms of a verb", Sourced, form::verbs).revision(2).cite(SCOWL)
         .ask(&[concat!("(conjugate|conjugation of|verb forms of|forms of the verb|principal parts of) ", the!(), " {verb}"), concat!("(past participle|present participle|participle|ing form|gerund|third person) (of|for) ", the!(), " {verb}"), "{verb} (past participle|verb forms|conjugation)"])
         .examples(&[("past participle of write", "{\"base form\" -> \"write\", \"he, she, it\" -> \"writes\", \"past tense\" -> \"wrote\", \"past participle\" -> \"written\", \"-ing form\" -> \"writing\"}"), ("VerbForms[\"be\"]", "{\"base form\" -> \"be\", \"he, she, it\" -> \"is\", \"past tense\" -> \"was\", \"past participle\" -> \"been\", \"-ing form\" -> \"being\"}"), ("VerbForms[\"beauty\"]", "refused as a verb")]),
-    Entry::run("ComparativeForms[adjective: EnglishWord] -> Any", "the comparative and the superlative of an adjective or an adverb", Sourced, form::compare).cite(SCOWL)
+    Entry::run("ComparativeForms[adjective: EnglishWord] -> Any", "the comparative and the superlative of an adjective or an adverb", Sourced, form::compare).revision(2).cite(SCOWL)
         .ask(&[concat!("(comparative|superlative|comparative form|superlative form|comparative and superlative|comparison) (of|for) ", the!(), " {adjective}"), "{adjective} (comparative|superlative|comparative and superlative)"])
-        .examples(&[("comparative of good", "{\"comparative\" -> \"better\", \"superlative\" -> \"best\"}"), ("superlative of happy", "{\"comparative\" -> \"happier\", \"superlative\" -> \"happiest\"}"), ("comparative of big", "{\"comparative\" -> \"bigger\", \"superlative\" -> \"biggest\"}"), ("ComparativeForms[\"beautiful\"]", "{\"comparative\" -> \"more beautiful\", \"superlative\" -> \"most beautiful\"}"), ("ComparativeForms[\"table\"]", "refused neither as an adjective")]),
+        .examples(&[("comparative of good", "{\"comparative\" -> \"better\", \"superlative\" -> \"best\"}"), ("superlative of happy", "{\"comparative\" -> \"happier\", \"superlative\" -> \"happiest\"}"), ("comparative of fun", "{\"comparative\" -> \"more fun\", \"superlative\" -> \"most fun\"}"), ("comparative of big", "{\"comparative\" -> \"bigger\", \"superlative\" -> \"biggest\"}"), ("ComparativeForms[\"beautiful\"]", "{\"comparative\" -> \"more beautiful\", \"superlative\" -> \"most beautiful\"}"), ("ComparativeForms[\"table\"]", "refused neither as an adjective")]),
 
     // ---------- sounds ----------
     Entry::run("Rhymes[word: EnglishWord] -> Any", "words that rhyme with this one, the common ones first", Sourced, sound::rhymes).cite(CMU)
@@ -105,20 +106,26 @@ pub const AREA: Area = Area::new("words", "Words", &[
     Entry::run("Pronunciation[word: EnglishWord] -> Text", "how a word is said, in the International Phonetic Alphabet", Sourced, sound::pronunciation).cite(CMU)
         .ask(&[concat!("how (do you|do i|to|is) (pronounce|say the word) ", the!(), " {word}"), concat!("(pronunciation|phonetic spelling|ipa|phonetic transcription) (of|for) ", the!(), " {word}"), "{word} (pronunciation|ipa|pronounced)", "how is {word} pronounced"])
         .examples(&[("Pronunciation[\"happy\"]", "\"/\u{2c8}h\u{e6}pi/\""), ("Pronunciation[\"colonel\"]", "\"/\u{2c8}k\u{25d}n\u{259}l/\""), ("Pronunciation[\"flumpish\"]", "refused not in the dictionary")]),
+    Entry::run("ArticleBefore[word: EnglishWord] -> Text", "does a or an stand before a word?", Sourced, sound::article).cite(CMU)
+        .ask(&["(a or an|article|article a or an|is it a or an|a or an article|do you say a or an) [(before|with|in front of|for)] {word}"])
+        .examples(&[("a or an hour", "\"an hour\""), ("article a or an before university", "\"a university\""), ("is it a or an apple", "\"an apple\""), ("ArticleBefore[\"honest\"]", "\"an honest\""), ("ArticleBefore[\"flumpish\"]", "refused not in the dictionary")]),
     Entry::run("WordSyllables[text: SpokenText] -> Integer", "how many syllables a word or a sentence has as it is said", Sourced, sound::count).cite(CMU)
         .ask(&["how many syllables are in {text}", "how many syllables [(are|are there)] in [(the word|the name|the phrase|the sentence|the text|the following text)] {text}", "how many syllables (does|has) [(the word|the name|the phrase|the sentence|the text)] {text} [have]", "(syllables|number of syllables|syllable count) (of|in|for) [(the word|the name|the phrase|the sentence|the text)] {text}"])
         .examples(&[("how many syllables in banana", "3"), ("syllables in people", "2"), ("WordSyllables[\"strengths\"]", "1"), ("how many syllables in an old silent pond", "5"), ("syllables in \"A frog jumps into the pond.\"", "7"), ("WordSyllables[\"17\"]", "refused sentence in letters")]),
 
     // ---------- letters ----------
     Entry::run("FindWords[search: WordSearch, most: WordsShown = 60] -> Layout", "words with a length, a beginning, an ending, letters or gaps, the common ones first", Sourced, find::find).cite(SCOWL)
-        .ask(&["(crossword|crossword clue|crossword solver|find) {search}"])
+        .ask(&["(find|crossword|crossword clue|crossword solver) {search}"])
         .examples(&[
             ("5 letter words starting with qu", "FindWords[{\"length\" -> 5, \"starts\" -> \"qu\"}]"), ("cl_t_h", "Row[{\"clutch\"}, \", \"]"), ("Part[FindWords[{\"letters\" -> \"q\", \"without\" -> \"u\", \"length\" -> 2}], 1]", "{\"qi\"}"),
-            ("FindWords[{\"length\" -> 9, \"starts\" -> \"xzq\"}]", "refused none of them fits"), ("4 letter words with two o's and k and b", "Row[{\"book\", \"kobo\"}, \", \"]"), ("words ending in endous", "Row[{\"horrendous\", \"tremendous\", \"stupendous\"}, \", \"]"),
+            ("FindWords[{\"length\" -> 9, \"starts\" -> \"xzq\"}]", "refused none of them fits"), ("4 letter words with two o's and k and b", "Row[{\"book\", \"kobo\"}, \", \"]"), ("4 letter words not ending in s", "FindWords[{\"length\" -> 4, \"not ends\" -> \"s\"}]"), ("5 letter words that do not contain e", "FindWords[{\"length\" -> 5, \"without\" -> \"e\"}]"), ("words starting with a or b", "FindWords[{\"starts\" -> \"a|b\"}]"),
+            ("words with at least 20 letters starting with un", "FindWords[{\"least\" -> 20, \"starts\" -> \"un\"}]"), ("5 letter words with y in the middle", "FindWords[{\"length\" -> 5, \"pattern\" -> \"__y__\"}]"),
+            ("FindWords[{\"length\" -> 3, \"starts\" -> \"zo|zi\", \"not ends\" -> \"t\"}]", "Row[{\"zip\", \"zoo\", \"zig\", \"zoa\", \"zin\", \"zos\"}, \", \"]"), ("words ending in endous", "Row[{\"horrendous\", \"tremendous\", \"stupendous\"}, \", \"]"),
         ]),
     Entry::run("AlphabeticalRow[words: WordQuestion] -> Layout", "the words of an answer in the order of the alphabet", Exact, find::sorted).cite("the order of the alphabet")
         .examples(&[("AlphabeticalRow[Rhymes[\"ocean\"]]", "Row[{\"commotion\", \"demotion\", \"devotion\", \"emotion\", \"locomotion\", \"lotion\", \"motion\", \"notion\", \"potion\", \"promotion\"}, \", \"]"), ("AlphabeticalRow[Homophones[\"flour\"]]", "refused six words or more")]),
     Entry::run("CountWords[search: WordSearch] -> Integer", "how many words of the list fit", Sourced, find::count).cite(SCOWL)
+        .ask(&["how many {search} [(are there|exist)]"])
         .examples(&[("CountWords[{\"length\" -> 2, \"starts\" -> \"q\"}]", "1"), ("how many 5 letter words start with qu", "CountWords[{\"length\" -> 5, \"starts\" -> \"qu\"}]")]),
     Entry::run("Anagrams[letters: LetterTiles] -> Layout", "words with exactly these letters", Sourced, find::anagrams).cite(SCOWL)
         .ask(&[concat!("(anagram|anagrams|anagram solver) (of|for|from|) ", the!(), " {letters}"), "{letters} (anagram|anagrams)"])
@@ -132,6 +139,21 @@ pub const AREA: Area = Area::new("words", "Words", &[
     Entry::run("RandomWord[length: Integer = 0] -> Text", "a common word by chance; 0 stands for any length", Sourced, find::random).cite(SCOWL)
         .ask(&["(random word|random english word|a random word|pick a word|random word generator)", "(random|pick a random) {length} letter word"])
         .examples(&[("StringLength[RandomWord[7]]", "7"), ("DictionaryWordQ[RandomWord[]]", "True"), ("RandomWord[39]", "refused no common word")]),
+
+    // ---------- small things ----------
+    Entry::kind("WordPart", "a beginning or an ending of words with its hyphen: bio-, -itis", part::is_part).read(part::read).said(dict::said_word).samples(&[("bio-", "\"bio-\""), ("-itis", "\"-itis\"")]),
+    Entry::run("WordPartMeaning[part: WordPart] -> Text", "what a prefix or a suffix means", Sourced, part::meaning).cite("the usual meanings as school books of English give them, written down for Quod")
+        .ask(&["(meaning of|what does|what is) [the] [(prefix|suffix|ending|beginning)] {part} [(mean|meaning|in words)]", "(prefix|suffix|ending) {part} [(mean|meaning|means)]"])
+        .examples(&[("what does -itis mean", "\"inflammation\""), ("prefix bio- meaning", "\"life\""), ("WordPartMeaning[\"-xyz\"]", "refused is not among them")]),
+    Entry::run("PigLatin[text: SpokenText] -> Text", "a word or a sentence in pig latin", Exact, part::pig_latin).cite("the rules of the game: the consonants before the first vowel go to the end, and ay follows")
+        .ask(&["pig latin (for|of) {text}", "{text} in pig latin", "(translate|say|write) {text} (to|into|in) pig latin"])
+        .examples(&[("pig latin for string", "\"ingstray\""), ("PigLatin[\"quick apple\"]", "\"ickquay appleway\""), ("PigLatin[\"rhythm\"]", "\"ythmrhay\"")]),
+    Entry::run("PagesOfWords[words: Number] -> Any", "about how many pages a number of words fills", Exact, part::pages).cite("the usual 250 words for a page with double spacing")
+        .ask(&["how many pages (is|are|do|does|for) {words} words [(fill|make|take)]", "{words} words (in pages|is how many pages|to pages|how many pages)"])
+        .examples(&[("how many pages is 1500 words", "{\"pages with single spacing, about\" -> 3., \"pages with double spacing, about\" -> 6.}"), ("PagesOfWords[0]", "refused 1 or more")]),
+    Entry::run("WordsPerMinute[words: Number, minutes: Number] -> Number", "how fast somebody types, reads or speaks", Exact, part::speed).cite("a division")
+        .ask(&["[(how many)] words per minute [(is|are|for|if)] {words} words in {minutes} minutes", "{words} words in {minutes} minutes [(is how many|how many|in)] (words per minute|wpm)", "wpm {words} words [in] {minutes} minutes"])
+        .examples(&[("how many words per minute 300 words in 5 minutes", "60"), ("WordsPerMinute[100, 0]", "refused longer than 0")]),
 
     // ---------- waits for data ----------
     Entry::planned("WordOrigin[word: EnglishWord] -> Text", "where a word comes from. There is no dictionary of origins with a licence that Quod can use")
