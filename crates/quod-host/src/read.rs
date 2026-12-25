@@ -1120,8 +1120,9 @@ impl Reader {
         // The optional part stays: it names what was assumed
         wording(p, &f.names(), &|k| e.args().get(f.prefix.len() + k).map_or(String::new(), |a| part(k, a)))
     }
-    /// The one place of a phrase that did not get what it needs, as a sentence.
-    pub fn misfit(&self, raw: &str) -> Option<String> {
+    /// The one place of a phrase that did not get what it needs, as a sentence. Unless the author asks, only where one value
+    /// is wrong and the words around it say what is meant: `sure` is for the author.
+    pub fn misfit(&self, raw: &str, sure: bool) -> Option<String> {
         let t = self.text(after_how(raw).unwrap_or(raw));
         t.loose.set(true);
         let n = t.tok.len();
@@ -1136,6 +1137,9 @@ impl Reader {
         let r = all.into_iter().filter(|r| places(&r.expr).len() == 1).max_by_key(|r| (r.words.count_ones(), std::cmp::Reverse(r.expr.to_string())))?;
         let p = places(&r.expr).pop()?;
         let (kind, text) = (p[0].as_i64()? as usize, p[1].as_str()?);
+        if !sure && (text.contains(' ') || !text.starts_with(|c: char| c.is_ascii_digit() || c == '-') || r.words.count_ones() < 2) {
+            return None;
+        }
         let low = fold(text);
         let is = p.get(2).and_then(Expr::as_i64).map(|k| k as usize).or_else(|| { let t = self.table.tables_with(&low); self.table.flagged(flag::HEAD | flag::FACTS).find(|k| t.contains(k) || self.table.has_flag(*k, flag::READS) && self.typed(*k, text).is_some()) });
         Some(format!("This needs {}, and \"{text}\" is {}.", self.table.describe(kind), is.map_or("none that is known here".into(), |k| self.table.describe(k))))

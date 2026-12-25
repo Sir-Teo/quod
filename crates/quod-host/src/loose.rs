@@ -14,7 +14,7 @@ use std::collections::{HashMap, HashSet};
 
 /// Words that carry a sentence and say nothing about what is asked.
 const FILL: &str = "a an the some of for in with at on to from by into onto as and , = is are was were be been being am do does did done can could would will shall should may might must has have had having got get gets getting \
-i me my mine we us our you your he his she her they them their it its this that these those there here want need needs like know tell show give find calculate compute determine work out figure see please help let make makes say \
+i me my mine we us our you your he his she her they them their it its this that these those there here want need needs like know tell show give find calculate compute determine work out figure see please help let say go goes \
 what whats what's which how so ok okay then just exactly actually really roughly about approximately approx if given suppose i'm im i'd i've it's that's use using";
 /// These too, inside of a question. At its beginning they ask for something.
 const INSIDE: &[&str] = &["when", "where", "while"];
@@ -27,8 +27,10 @@ const TRUTH: &[&str] = &["is", "are", "was", "were", "does", "do", "did", "can",
 const SAME: &[&str] = &[
     "weigh weight mass heavy", "high height tall", "far distance", "long length duration time", "old age", "fast speed velocity quickly", "cost price", "probability chance odds likelihood", "average mean", "biggest largest greatest", "maximum max highest",
     "smallest least", "minimum min lowest", "colour color", "hex hexadecimal", "needed required necessary", "amount quantity", "salary wage pay", "phone telephone", "centre center", "tyre tire", "temperature temp", "movie film", "photo picture image", "boiling boil boils", "melting melt melts", "freezing freeze freezes",
-    "born birthday birth", "died death die", "people persons person", "many number", "tooth teeth", "foot feet", "vertex vertices", "matrix matrices", "size big large dimensions", "revolutions rpm", "falling fall falls dropped drop", "strength force", "decimals decimal", "metre meter", "litre liter", "km kilometres kilometers", "electricity power energy", "draw plot graph", "need required",
+    "born birthday birth", "died death die", "people persons person", "tooth teeth", "foot feet", "vertex vertices", "matrix matrices", "revolutions rpm", "falling fall falls dropped drop", "strength force", "decimals decimal", "metre meter", "litre liter", "km kilometres kilometers", "electricity power energy", "draw plot graph", "need required",
 ];
+/// Never read over, also where another wording has them.
+const HARD: &[&str] = &["not", "no", "without", "than", "below", "above", "under", "over", "before", "after", "between", "or", "biased", "unfair", "loaded", "largest", "smallest", "most", "least", "first", "last"];
 /// So many places are tried in one text.
 const MOST: u32 = 60_000;
 
@@ -41,6 +43,7 @@ fn forms(w: &str) -> Vec<String> {
         if let Some(s) = w.strip_suffix("es") { add(s.into()) }
         if let Some(s) = w.strip_suffix('s').filter(|s| !s.ends_with('s')) { add(s.into()) }
         if let Some(s) = w.strip_suffix('y') { add(format!("{s}ies")) }
+        if let Some(s) = w.strip_suffix("ed") { [s.to_string(), format!("{s}e")].into_iter().for_each(&mut add) }
         if let Some(s) = w.strip_suffix("ing") { [s.to_string(), format!("{s}e")].into_iter().for_each(&mut add) }
         if !w.ends_with('s') { [format!("{w}s"), format!("{w}es")].into_iter().for_each(&mut add) }
     }
@@ -78,6 +81,8 @@ struct Try<'a> {
     form: &'a Form,
     shape: Shape,
     /// For each word of the text the numbers that it can stand for.
+    /// One of its places takes any words. Then the others have to stand there as the wording has them.
+    greedy: bool,
     ids: &'a [Vec<u32>],
     fills: &'a [bool],
     /// The words of all wordings with this meaning: "a 10 k resistor and a 10 uF capacitor" says no more than the values do.
@@ -98,7 +103,7 @@ impl Reader {
     /// The readings of a text that only nearly fits. Empty if there is any doubt.
     pub fn nearly(&self, raw: &str) -> Vec<Reading> {
         let mut t = self.text(raw);
-        if t.tok.is_empty() || t.tok.len() > 40 {
+        if t.tok.len() < 2 || t.tok.len() > 40 {
             return vec![];
         }
         // "how many litres are ..." and "... in inches": the answer in that unit
@@ -191,18 +196,19 @@ impl Reader {
                 }
                 let begins = text.trim_start_matches(['(', '[']).split([' ', '|', ')', ']']).next().unwrap_or("");
                 let kind = self.table.name(form.gives);
-                if truth && kind != "Truth" && !TRUTH.contains(&begins) || asks && begins != t.tok[0].0 {
+                if truth != (kind == "Truth" || TRUTH.contains(&begins)) || asks && begins != t.tok[0].0 {
                     continue;
                 }
                 let mut own = None;
                 for v in some(&bare(text), &has) {
                     let Ok((parts, tail_read)) = self.parts(form, &v, tail, None) else { continue };
                     let shape = Shape::of(&parts, &small, &|w| texts.get(w as usize));
-                    if shape.lits.is_empty() {
+                    if shape.lits.is_empty() || shape.holes.is_empty() && shape.lits.len() < 2 {
                         continue;
                     }
                     let own = own.get_or_insert_with(|| self.vocabulary_of(form, tail));
-                    let run = Try { form, shape, ids: &ids, fills: &fills, own, left: &left };
+                    let greedy = shape.holes.iter().any(|h| self.greedy(form.holes()[h.1].1));
+                    let run = Try { form, shape, greedy, ids: &ids, fills: &fills, own, left: &left };
                     let mut all = vec![];
                     let first = Found { args: vec![None; form.holes().len()], at: vec![], words: 0, held: 0, unused: vec![] };
                     run.step(self, t, 0, 0, &first, &mut all);
@@ -227,7 +233,7 @@ impl Reader {
     /// The words of the wordings of a form that ask for the same thing, and what its letters are called.
     fn vocabulary_of(&self, form: &Form, tail: &str) -> HashSet<u32> {
         let texts = form.phrases.iter().skip(form.named()).filter(|p| p.0 == "en").map(|p| asked(&p.1)).filter(|p| p.1 == tail).map(|p| p.0);
-        let words = texts.flat_map(|t| t.split(['{', '}']).step_by(2)).flat_map(|t| t.split([' ', '(', ')', '|', '[', ']', '&'])).filter(|w| !w.is_empty() && !["not", "no", "without", "than", "below", "above", "under", "over", "before", "after", "between"].contains(w));
+        let words = texts.flat_map(|t| t.split(['{', '}']).step_by(2)).flat_map(|t| t.split([' ', '(', ')', '|', '[', ']', '&'])).filter(|w| !w.is_empty() && !HARD.contains(w));
         words.filter_map(|w| self.word(w).or_else(|| self.word(&quod_area::fold(w)))).collect()
     }
     /// A kind that takes any words would swallow what was not understood.
@@ -271,7 +277,7 @@ impl Try<'_> {
         let mut met = false;
         for (k, (at, alts)) in s.lits.iter().enumerate().filter(|x| used & 1 << x.0 == 0) {
             // The words of a name stand side by side: "boiling point"
-            for a in alts.iter().filter(|a| i + a.len() <= t.tok.len() && a.iter().enumerate().all(|(d, w)| self.ids[i + d].contains(w))) {
+            for a in alts.iter().filter(|a| i + a.len() <= t.tok.len() && a.iter().enumerate().all(|(d, w)| if self.greedy { t.ids[i + d] == Some(*w) } else { self.ids[i + d].contains(w) })) {
                 met = true;
                 let mut g = f.clone();
                 g.at.push((*at, i));
@@ -279,7 +285,7 @@ impl Try<'_> {
                 self.step(r, t, i + a.len(), used | 1 << k, &g, out);
             }
         }
-        if self.fills[i] || !met && self.ids[i].iter().any(|w| self.own.contains(w)) {
+        if self.fills[i] || !met && !self.greedy && self.beside(t, i) && self.ids[i].iter().any(|w| self.own.contains(w)) {
             self.step(r, t, i + 1, used, f, out);
         } else if !met && THINGS.contains(&t.tok[i].0.as_str()) && (i > 0 && t.tok[i - 1].0.contains(|c: char| c.is_ascii_digit()) || i > 1 && t.tok[i - 2].0.contains(|c: char| c.is_ascii_digit()) || i > 0 && matches!(&*t.tok[i - 1].0, "a" | "an" | "the" | "my")) {
             let mut g = f.clone();
@@ -288,7 +294,7 @@ impl Try<'_> {
         }
         for (at, h, _) in s.holes.iter().filter(|h| f.args[h.1].is_none()) {
             let kind = self.form.holes()[*h].1;
-            let greedy = r.greedy(kind);
+            let greedy = self.greedy && r.greedy(kind);
             for e in (i + 1..=t.tok.len().min(i + 24)).rev() {
                 // A value neither begins nor ends with a word that only joins, unless it is all there is
                 if e - i > 1 && (self.fills[i] && !matches!(&*t.tok[i].0, "a" | "an" | "the") || self.fills[e - 1]) || e - i == 1 && self.fills[i] || greedy && e - i > 1 {
@@ -309,6 +315,13 @@ impl Try<'_> {
             }
         }
     }
+    /// Does the word `i` stand by a value, as in "a 10 k resistor" and "petrol costs 1.65"?
+    fn beside(&self, t: &Text, i: usize) -> bool {
+        let digit = |k: usize| t.tok.get(k).is_some_and(|w| w.0.contains(|c: char| c.is_ascii_digit()));
+        let next = |k: usize| (k..t.tok.len()).find(|j| !self.fills[*j]).is_some_and(digit);
+        let unit = |k: usize| k > 1 && digit(k - 2) && !self.fills[k - 1];
+        digit(i.wrapping_sub(1)) || unit(i) || next(i + 1) || t.tok.get(i + 1).is_some_and(|_| !self.fills[i + 1] && next(i + 2))
+    }
     /// Of several ways to give the values their places, the one that the words themselves tell. None, if they do not.
     fn settle(&self, t: &Text, all: Vec<Found>) -> Vec<Found> {
         let place = |k: usize| self.shape.holes.iter().find(|h| h.0 == k);
@@ -316,7 +329,7 @@ impl Try<'_> {
         let prep = |i: usize| i.checked_sub(1).map(|j| t.tok[j].0.as_str()).or(Some("")).map(|w| if matches!(w, "a" | "an" | "the") && i > 1 { t.tok[i - 2].0.as_str() } else { w }).unwrap_or("");
         let kin = |w: &str| if w == "into" { "to" } else { w }.to_string();
         let judge = |f: &Found| {
-            let mut agree = 0;
+            let (mut agree, mut missing) = (0, 0);
             for (at, i) in &f.at {
                 let Some((_, _, own)) = place(*at) else { continue };
                 let p = kin(prep(*i));
@@ -325,10 +338,12 @@ impl Try<'_> {
                 if !mine && (strong(&p) && !(own.is_empty() && p != "from") || WEAK.contains(&&*p) && !own.is_empty() && own.iter().all(|o| strong(&kin(o)))) {
                     return None;
                 }
+                missing += (!mine && !strong(&p) && own.iter().any(|o| strong(o))) as usize;
                 agree += (mine && (strong(&p) || WEAK.contains(&&*p))) as usize;
             }
             let order: Vec<usize> = f.at.iter().map(|x| x.0).collect();
-            Some((order.windows(2).all(|w| w[0] < w[1]), agree))
+            let ordered = order.windows(2).all(|w| w[0] < w[1]);
+            (missing < 2 && (ordered || !self.greedy)).then_some((ordered, agree))
         };
         let mut v: Vec<(bool, usize, Found)> = all.into_iter().filter_map(|f| judge(&f).map(|(o, a)| (o, a, f))).collect();
         // Two values of one kind can change places

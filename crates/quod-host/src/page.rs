@@ -51,7 +51,7 @@ const WORKED: usize = 4;
 pub fn explain(r: &Reader, k: &mut Kernel, query: &str) -> Page {
     let mut page = ask(r, k, query);
     if page.answers.is_empty() {
-        (page.unknown, page.misfit) = (r.odd(query), r.misfit(query));
+        (page.unknown, page.misfit) = (r.odd(query), r.misfit(query, true));
     }
     page
 }

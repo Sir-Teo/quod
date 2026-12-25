@@ -230,7 +230,7 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
                 (Asked::done(page), By::Areas)
             }
             None if named || long || old.page.problem.is_none() => (nearby(s, text, old, cx, brain), By::Before),
-            None => reworded(s, text, &ask, cx, brain).or_else(|| respelt(s, text, cx, brain)).or_else(|| Some(page::nearly(&s.reader, &mut session(), text)).filter(answered).map(|p| (Asked::done(Page { query: text.trim().into(), ..show(s, &p) }), By::Areas))).unwrap_or_else(|| (nearby(s, text, old, cx, brain), By::Before)),
+            None => reworded(s, text, &ask, cx, brain).or_else(|| respelt(s, text, cx, brain)).or_else(|| old.page.problem.as_ref().filter(|p| unread(&p.message)).map(|_| page::nearly(&s.reader, &mut session(), text)).filter(answered).map(|p| (Asked::done(Page { query: text.trim().into(), ..show(s, &p) }), By::Areas))).unwrap_or_else(|| (nearby(s, text, old, cx, brain), By::Before)),
         };
     };
     let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.at(k).name)]);
@@ -267,6 +267,10 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let vague = |m: &str| m.starts_with("This cannot be computed yet") || m.ends_with("fits these values");
     let general = |m: &str| m.starts_with("This was not understood") || m.starts_with("The word") || vague(m);
     if vague(&says(&mine)) && !general(&says(&old.page)) { (old, By::Before) } else { (Asked::done(mine), By::Areas) }
+}
+/// Does this only say that nobody understood the text? Any other reason is a better answer than a reading that nearly fits.
+fn unread(m: &str) -> bool {
+    m.starts_with("The word") || m.starts_with("This was not understood") || ["is not a unit that is known", "can't make sense", "side by side", "looks like a unit", "I don't know what", "Some numbers come before", "The input ends"].iter().any(|t| m.contains(t))
 }
 /// Did the areas answer this, with more than the question itself?
 fn answered(p: &page::Page) -> bool {
@@ -340,8 +344,8 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
         p.message = m;
     }
     // The place of a phrase that did not get what it needs says more than that nothing was understood
-    if p.message.starts_with("The word") || p.message.starts_with("This was not understood") {
-        if let Some(m) = Some(text).filter(|t| t.len() < 400).and_then(|t| s.reader.misfit(t)) {
+    if unread(&p.message) {
+        if let Some(m) = Some(text).filter(|t| t.len() < 400).and_then(|t| s.reader.misfit(t, false)) {
             p.message = m;
         }
     }
