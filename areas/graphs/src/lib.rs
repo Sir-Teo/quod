@@ -1,139 +1,116 @@
-//! Graphs: a value of its own, algorithms, a picture.
+//! Graphs and networks: points with lines between them, and what people ask about them. Family relations are ways in such a
+//! graph.
+//!
+//! Typical questions: shortest path from A to D in A-B 4, A-C 2, B-D 5, C-D 8 | is a-b, b-c, c-a bipartite | how many colours
+//! does ... need | order the tasks a->b, b->c | what is my mother's brother's son to me | what is a second cousin
+//! Truth: NetworkX beside it on random graphs; published numbers of named graphs (Petersen, cube); every answer that comes with
+//! a witness (a colouring, a cut, a ring) is checked by the witness
+//! Traps: arrows or none; an edge named twice; lengths in different units; for hard questions a limit and an honest "not known";
+//! the same graph has to look the same each time
+//! Later: planarity drawing, isomorphism of large graphs, flows with costs, timetables, two streets between the same places
 #![forbid(unsafe_code)]
-use quod_area::{draw::Picture, Area, Basis::{Exact, Machine}, Cx, Entry, No, Out, Say, Stored, R, say};
-use quod_expr::{Expr, Leaf};
+use quod_area::{Area, Basis::{Exact, Machine}, Entry};
+mod family;
+mod net;
+mod paths;
+mod picture;
+mod sets;
+use net::Net;
+
+const BOOK: &str = "Diestel, Graph Theory, 5th edition; the examples were worked again with NetworkX";
+const DIJKSTRA: &str = "Dijkstra 1959; the examples were worked again with NetworkX";
+const KIN: &str = "Merriam-Webster and the Family History Guide of the US National Archives for the names of cousins";
+/// The picture of an answer that belongs to a graph.
+const WAY: &[(&str, &str)] = &[("Picture", "GraphPlot[g, Highlight -> #]")];
 
 pub const AREA: Area = Area::new("graphs", "Graphs and networks", &[
-    Entry::stored::<Net>("Graph", "a graph").read(typed).short(|e| match e.args() { [v, e] => format!("a graph with {} vertices and {} edges", v.len(), e.len()), _ => "a graph".into() })
-        .samples(&[("1-2, 2-3, 3-1, 3-4", "Graph[{{1,2},{2,3},{3,1},{3,4}}]"), ("a-b, c-d", "Graph[{{a,b},{c,d}}]"), ("1-2, 2-3", "Graph[{{1,2},{2,3}}]"), ("5-6, 6-7, 7-8, 8-9, 9-5, 5-7", "Graph[{{5,6},{6,7},{7,8},{8,9},{9,5},{5,7}}]")])
+    Entry::stored::<Net>("Graph", "a graph").read(net::typed).short(net::short)
+        .samples(&[("1-2, 2-3, 3-1, 3-4", "Graph[{{1,2},{2,3},{3,1},{3,4}}]"), ("a-b, c-d", "Graph[{{a,b},{c,d}}]"), ("1-2, 2-3", "Graph[{{1,2},{2,3}}]"), ("5-6, 6-7, 7-8, 8-9, 9-5, 5-7", "Graph[{{5,6},{6,7},{7,8},{8,9},{9,5},{5,7}}]"), ("1->2, 2->3, 3->1, 2->4", "Graph[{1->2,2->3,3->1,2->4}]"), ("1-2 4, 1-3 2, 3-2 1, 2-4 5", "Graph[{{1,2,4},{1,3,2},{3,2,1},{2,4,5}}]")])
         .cards(&[("Picture", "GraphPlot[#]"), ("Vertices", "VertexCount[#]"), ("Edges", "EdgeCount[#]"), ("Average degree", "AverageDegree[#]"), ("In one piece", "ConnectedQ[#]"), ("Diameter", "GraphDiameter[#]")]),
-    Entry::kind("Vertex", "a vertex", |e| e.is_atom()).read(vertex).samples(&[("1", "1"), ("2", "2")]),
-    Entry::run("Graph[edges: List, more: List = {}] -> Graph", "a graph from pairs of vertices, or from vertices and pairs", Exact, graph).cite("definition").examples(&[("Graph[{{2,1},{1,2}}]", "Graph[{1,2},{{1,2}}]"), ("Graph[{{1,2,3}}]", "refused an edge")]),
+    Entry::kind("Vertex", "a vertex", |e| e.is_atom()).read(net::name).samples(&[("1", "1"), ("2", "2")]),
+    Entry::run("Graph[edges: List, more: List = {}] -> Graph", "a graph from pairs of vertices, or from vertices and pairs. A pair can have a length, and an arrow a -> b goes one way only", Exact, net::graph).cite(BOOK).revision(2).examples(&[("Graph[{{2,1},{1,2}}]", "Graph[{1,2},{{1,2}}]"), ("Graph[{a -> b, b -> c}]", "Graph[{a,b,c},{a -> b, b -> c}]"), ("Graph[{{a, b, 5}, {b, c, 3}}]", "Graph[{a,b,c},{{a,b,5},{b,c,3}}]"), ("Graph[{{1,2},{1,2,3,4}}]", "refused an edge"), ("Graph[{{1,2},{2,3,4}}]", "refused all of them"), ("Graph[{{1,2,3},{1,2,4}}]", "refused two different lengths")]),
     Entry::means("CompleteGraph[n: Integer] -> Graph", "every vertex joined to every other", "Graph[Range[n], Subsets[Range[n], {2}]]").valid(&["n >= 1"]).ask(&["complete graph (with|on) {n} (vertices|nodes|points)"]).laws(&["EdgeCount[CompleteGraph[Mod[n, 7] + 1]] == (Mod[n, 7] + 1) Mod[n, 7]/2"]).examples(&[("CompleteGraph[2]", "Graph[{1,2},{{1,2}}]"), ("EdgeCount[CompleteGraph[5]]", "10"), ("CompleteGraph[-2]", "refused only where n >= 1")]),
+    Entry::run("CompleteGraph[m: Integer, n: Integer] -> Graph", "two groups, with every vertex of the one joined to every vertex of the other", Exact, net::halves).cite(BOOK).ask(&["complete bipartite graph (with|on|of) {m} and {n} (vertices|nodes|points)"]).examples(&[("CompleteGraph[1, 2]", "Graph[{1,2,3},{{1,2},{1,3}}]"), ("EdgeCount[CompleteGraph[3, 4]]", "12"), ("PlanarGraphQ[CompleteGraph[3, 3]]", "False"), ("CompleteGraph[0, 3]", "refused from 1")]),
+    Entry::run("CycleGraph[n: Integer] -> Graph", "a ring of n vertices", Exact, net::cycle).cite(BOOK).ask(&["(cycle|ring|circle) graph (with|on|of) {n} (vertices|nodes|points)"]).examples(&[("CycleGraph[4]", "Graph[{1,2,3,4},{{1,2},{1,4},{2,3},{3,4}}]"), ("ChromaticNumber[CycleGraph[5]]", "3"), ("CycleGraph[2]", "refused from 3")]),
+    Entry::run("StarGraph[n: Integer] -> Graph", "one vertex in the middle joined to all others, n vertices together", Exact, net::star).cite(BOOK).ask(&["star graph (with|on|of) {n} (vertices|nodes|points)"]).examples(&[("StarGraph[4]", "Graph[{1,2,3,4},{{1,2},{1,3},{1,4}}]"), ("TreeGraphQ[StarGraph[7]]", "True")]),
+    Entry::run("WheelGraph[n: Integer] -> Graph", "a ring with one more vertex in the middle that is joined to all, n vertices together", Exact, net::wheel).cite(BOOK).ask(&["wheel graph (with|on|of) {n} (vertices|nodes|points)"]).examples(&[("WheelGraph[4]", "Graph[{1,2,3,4},{{1,2},{1,3},{1,4},{2,3},{2,4},{3,4}}]"), ("EdgeCount[WheelGraph[6]]", "10"), ("ChromaticNumber[WheelGraph[6]]", "4"), ("WheelGraph[3]", "refused from 4")]),
+    Entry::run("HypercubeGraph[d: Integer] -> Graph", "the corners and edges of a cube with d dimensions", Exact, net::hypercube).cite(BOOK).ask(&["(hypercube|cube) graph (with|of|in) {d} dimensions"]).examples(&[("EdgeList[HypercubeGraph[2]]", "{{1,2},{1,3},{2,4},{3,4}}"), ("HypercubeGraph[1]", "Graph[{1,2},{{1,2}}]"), ("EdgeCount[HypercubeGraph[3]]", "12"), ("GraphDiameter[HypercubeGraph[4]]", "4")]),
+    Entry::means("PathGraph[n: Integer] -> Graph", "n vertices in a row", "Graph[Range[n], Table[{k, k + 1}, {k, 1, n - 1}]]").valid(&["n >= 1"]).cite(BOOK).ask(&["path graph (with|on|of) {n} (vertices|nodes|points)"]).examples(&[("PathGraph[3]", "Graph[{1,2,3},{{1,2},{2,3}}]"), ("GraphDiameter[PathGraph[6]]", "5")]),
+    Entry::run("GridGraph[rows: Integer, columns: Integer] -> Graph", "crossings of streets, in so many rows and columns", Exact, net::grid).cite(BOOK).ask(&["grid graph {rows} (by|x) {columns}"]).examples(&[("GridGraph[2, 2]", "Graph[{1,2,3,4},{{1,2},{1,3},{2,4},{3,4}}]"), ("EdgeCount[GridGraph[3, 4]]", "17"), ("BipartiteGraphQ[GridGraph[3, 3]]", "True")]),
+    Entry::run("PetersenGraph[n: Integer = 5, k: Integer = 2] -> Graph", "a ring outside and a star inside, joined by spokes; without numbers the graph of Petersen with 10 vertices", Exact, net::petersen).cite(BOOK).ask(&["petersen graph"]).examples(&[("petersen graph", "PetersenGraph[]"), ("EdgeCount[PetersenGraph[]]", "15"), ("ChromaticNumber[PetersenGraph[]]", "3"), ("GraphGirth[PetersenGraph[]]", "5"), ("HamiltonianGraphQ[PetersenGraph[]]", "False"), ("PlanarGraphQ[PetersenGraph[]]", "False"), ("ConnectedQ[PetersenGraph[6, 2]]", "True"), ("PetersenGraph[5, 3]", "refused from 1 to 2")]),
+    Entry::run("RandomGraph[vertices: Integer, edges: Integer] -> Graph", "a graph with so many edges between vertices chosen at random", Exact, net::random).cite(BOOK).ask(&["random graph with {vertices} (vertices|nodes|points) and {edges} edges"]).examples(&[("RandomGraph[3, 3]", "Graph[{1,2,3},{{1,2},{1,3},{2,3}}]"), ("EdgeCount[RandomGraph[8, 12]]", "12"), ("VertexCount[RandomGraph[8, 12]]", "8"), ("RandomGraph[3, 4]", "refused from 0 to 3")]),
+    Entry::run("AdjacencyMatrix[g: Graph] -> List", "a table with 1 where two vertices are joined and 0 elsewhere", Exact, net::matrix).cite(BOOK).ask(&["adjacency matrix of {g}"]).laws(&["AdjacencyGraph[AdjacencyMatrix[g]] === g || Length[Flatten[EdgeList[g]]] != 2 EdgeCount[g] || VertexList[g] =!= Range[VertexCount[g]]"]).examples(&[("adjacency matrix of 1-2, 2-3", "{{0,1,0},{1,0,1},{0,1,0}}"), ("AdjacencyMatrix[Graph[{1 -> 2}]]", "{{0,1},{0,0}}")]),
+    Entry::run("AdjacencyGraph[matrix: List] -> Graph", "the graph that belongs to a table of ones and zeros", Exact, net::from_matrix).cite(BOOK).ask(&["graph (with|from|of) adjacency matrix {matrix}"]).examples(&[("AdjacencyGraph[{{0,1},{1,0}}]", "Graph[{1,2},{{1,2}}]"), ("AdjacencyGraph[{{0,1},{0,0}}]", "Graph[{1,2},{1 -> 2}]"), ("AdjacencyGraph[{{0,2},{2,0}}]", "refused a 1 or a 0")]),
+    Entry::run("GraphComplement[g: Graph] -> Graph", "the same vertices, joined where they were not", Exact, net::complement).cite(BOOK).ask(&["complement of [graph] {g}"]).laws(&["!UndirectedGraphQ[g] || EdgeCount[GraphComplement[g]] + EdgeCount[g] == VertexCount[g] (VertexCount[g] - 1)/2"]).examples(&[("complement of 1-2, 2-3", "Graph[{1,2,3},{{1,3}}]")]),
+    Entry::run("LineGraph[g: Graph] -> Graph", "a vertex for every edge, joined where two edges meet", Exact, net::line_graph).cite(BOOK).ask(&["line graph of {g}"]).examples(&[("EdgeCount[LineGraph[CompleteGraph[4]]]", "12"), ("LineGraph[Graph[{{a,b},{b,c}}]]", "Graph[{1,2},{{1,2}}]")]),
+    Entry::run("UndirectedGraph[g: Graph] -> Graph", "the same graph without its arrows", Exact, net::undirected).cite(BOOK).examples(&[("UndirectedGraph[Graph[{1 -> 2, 2 -> 1}]]", "Graph[{1,2},{{1,2}}]")]),
+    Entry::run("UndirectedGraphQ[g: Graph] -> Truth", "is it a graph without arrows?", Exact, |cx, a| net::truth(!net::net(cx, a)?.arrows)).cite(BOOK).examples(&[("UndirectedGraphQ[Graph[{1 -> 2}]]", "False"), ("UndirectedGraphQ[CycleGraph[3]]", "True")]),
+    Entry::run("Subgraph[g: Graph, vertices: List] -> Graph", "only these vertices and the edges between them", Exact, net::subgraph).cite(BOOK).examples(&[("Subgraph[Graph[{{1,2},{2,3},{3,1},{3,4}}], {1, 2, 3}]", "Graph[{1,2,3},{{1,2},{1,3},{2,3}}]"), ("Subgraph[Graph[{{1,2}}], {5}]", "refused no vertex 5")]),
+    Entry::run("VertexDelete[g: Graph, v: Vertex] -> Graph", "the graph without one vertex and its edges", Exact, net::without).cite(BOOK).examples(&[("VertexDelete[Graph[{{1,2},{2,3},{3,1},{3,4}}], 3]", "Graph[{1,2,4},{{1,2}}]")]),
+    Entry::run("GraphProduct[g: Graph, h: Graph] -> Graph", "the Cartesian product, as a grid is the product of two rows", Exact, net::product).cite(BOOK).examples(&[("GraphProduct[PathGraph[2], PathGraph[2]]", "Graph[{1, 2, 3, 4}, {{1, 2}, {1, 3}, {2, 4}, {3, 4}}]"), ("VertexCount[GraphProduct[PathGraph[2], PathGraph[3]]]", "6"), ("IsomorphicGraphQ[GraphProduct[PathGraph[3], PathGraph[4]], GridGraph[3, 4]]", "True"), ("IsomorphicGraphQ[GraphProduct[CycleGraph[4], PathGraph[2]], HypercubeGraph[3]]", "True")]),
     Entry::means("VertexList[g: Graph] -> List", "the vertices", "Part[g, 1]").examples(&[("VertexList[Graph[{{b,a}}]]", "{a,b}")]),
-    Entry::means("VertexCount[g: Graph] -> Integer", "how many vertices there are", "Length[Part[g, 1]]").ask(&["number of (vertices|nodes) (in|of) {g}"]).examples(&[("VertexCount[Graph[{{1,2}}]]", "2")]),
-    Entry::means("EdgeCount[g: Graph] -> Integer", "how many edges there are", "Length[Part[g, 2]]").ask(&["number of edges (in|of) {g}"]).examples(&[("EdgeCount[Graph[{{1,2}}]]", "1")]),
+    Entry::run("EdgeList[g: Graph] -> List", "the edges", Exact, net::edge_list).cite(BOOK).examples(&[("EdgeList[Graph[{{c,a},{b,a}}]]", "{{a,b},{a,c}}"), ("EdgeList[Graph[{{a -> b, 3}}]]", "{{a -> b, 3}}")]),
+    Entry::means("VertexCount[g: Graph] -> Integer", "how many vertices there are", "Length[Part[g, 1]]").ask(&["number of (vertices|nodes) (in|of) {g}", "how many (vertices|nodes) (does|has|are in|in) {g} [have]"]).examples(&[("VertexCount[Graph[{{1,2}}]]", "2"), ("how many vertices does the petersen graph have", "10")]),
+    Entry::means("EdgeCount[g: Graph] -> Integer", "how many edges there are", "Length[Part[g, 2]]").ask(&["number of edges (in|of) {g}", "how many edges (does|has|are in|in) {g} [have]"]).examples(&[("EdgeCount[Graph[{{1,2}}]]", "1"), ("how many edges has the complete graph on 6 vertices", "15"), ("number of edges in K7", "21")]),
     Entry::means("AverageDegree[g: Graph] -> Number", "edges at a vertex, on average", "2 EdgeCount[g]/VertexCount[g]").ask(&["average degree of {g}"]).examples(&[("average degree of 1-2, 2-3", "4/3")]),
-    Entry::run("VertexDegree[g: Graph, v: Vertex] -> Integer", "how many edges end at a vertex", Exact, degree).ask(&["(degree|valency) of (vertex|node) {v} in {g}"])
-        .laws(&["Total[Map[Function[w, VertexDegree[g, w]], VertexList[g]]] == 2 EdgeCount[g]"]).examples(&[("degree of node 3 in 1-2, 2-3, 3-1, 3-4", "3")]),
-    Entry::run("FindShortestPath[g: Graph, from: Vertex, to: Vertex] -> List", "a path with the fewest edges, {} if there is none", Exact, path).ask(&["shortest (path|route|way) & from {from} to {to} & in {g}", "how to get from {from} to {to} in {g}"])
-        .laws(&["Length[FindShortestPath[g, from, to]] == Length[FindShortestPath[g, to, from]]"]).cite("breadth-first search").examples(&[("shortest path from 1 to 4 in 1-2, 2-3, 3-1, 3-4", "{1,3,4}"), ("in a-b, b-c the shortest route from a to c", "{a,b,c}"), ("FindShortestPath[Graph[{{1,2}}], 1, 9]", "refused no vertex 9"), ("FindShortestPath[5, 1, 2]", "refused needs a graph")]),
-    Entry::run("ConnectedQ[g: Graph] -> Truth", "is there a way from every vertex to every other?", Exact, |cx, a| { let g = cx.stored(&a[0])?; Ok(Out::Done(Expr::bool(far(cx, g, 0)?.iter().all(Option::is_some)))) }).ask(&["is {g} connected"])
-        .laws(&["!ConnectedQ[g] || EdgeCount[g] >= VertexCount[g] - 1"]).examples(&[("is a-b, c-d connected", "False")]),
-    Entry::run("GraphDiameter[g: Graph] -> Any", "the longest of all shortest paths", Exact, diameter).ask(&["diameter of {g}"]).laws(&["GraphDiameter[g] <= VertexCount[g] - 1 || !ConnectedQ[g]"]).examples(&[("diameter of the complete graph with 6 vertices", "1"), ("GraphDiameter[Graph[{{a,b},{c,d}}]]", "Infinity")]),
-    Entry::run("GraphPlot[g: Graph, Radius -> Number = 80] -> Drawing", "a picture of a graph with its vertices on a circle", Machine, plot).ask(&["(draw|plot) {g}"]).examples(&[("GraphPlot[Graph[{{1,2}}]]", "Drawing[{{\"line\", {{0., 80.}, {0., -80.}}, \"dim\", 1.}, {\"disc\", {0., 80.}, 9., \"ground\"}, {\"circle\", {0., 80.}, 9., \"ink\", 1.}, {\"text\", {0., 80.}, \"1\", \"ink\", 0}, {\"disc\", {0., -80.}, 9., \"ground\"}, {\"circle\", {0., -80.}, 9., \"ink\", 1.}, {\"text\", {0., -80.}, \"2\", \"ink\", 0}}, {\"range\" -> {{-100., 100.}, {-100., 100.}}, \"say\" -> Say[\"{v} vertices on a circle and {e} edges between them\", {\"v\" -> 2, \"e\" -> 1}]}, {}]"), ("GraphPlot[Graph[{{1,2}}], Radius -> 80] === GraphPlot[Graph[{{1,2}}]]", "True"), ("GraphPlot[Graph[{{1,2}}], Radius -> 40] === GraphPlot[Graph[{{1,2}}]]", "False")]),
-    Entry::planned("ChromaticNumber[g: Graph] -> Integer", "the fewest colours so that no edge joins two of the same").ask(&["chromatic number of {g}"]),
+    Entry::run("VertexDegree[g: Graph, v: Vertex] -> Integer", "how many edges end at a vertex", Exact, net::degree).cite(BOOK).ask(&["(degree|valency) of (vertex|node|point|) {v} in {g}"]).laws(&["Total[Map[Function[w, VertexDegree[g, w]], VertexList[g]]] == 2 EdgeCount[g]"]).examples(&[("degree of node 3 in 1-2, 2-3, 3-1, 3-4", "3"), ("VertexDegree[Graph[{1 -> 2, 3 -> 2}], 2]", "2")]),
+    Entry::run("DegreeSequence[g: Graph] -> List", "how many edges end at each vertex, the largest number first", Exact, net::sequence).cite(BOOK).ask(&["degree sequence of {g}"]).examples(&[("degree sequence of 1-2, 2-3, 3-1, 3-4", "{3,2,2,1}")]),
+    Entry::run("AdjacencyList[g: Graph, v: Vertex] -> List", "the vertices that are joined to this one", Exact, net::neighbours).cite(BOOK).ask(&["(neighbours|neighbors) of {v} in {g}", "who is (connected|joined|linked) to {v} in {g}"]).examples(&[("neighbours of 3 in 1-2, 2-3, 3-1, 3-4", "{1,2,4}")]),
+    Entry::means("GraphDensity[g: Graph] -> Number", "the share of all possible edges that are there", "If[UndirectedGraphQ[g], 2, 1] EdgeCount[g]/(VertexCount[g] (VertexCount[g] - 1))").valid(&["VertexCount[g] > 1"]).cite(BOOK).ask(&["density of (graph|network) {g}"]).examples(&[("GraphDensity[Graph[{{1,2},{2,3},{3,1},{3,4}}]]", "2/3"), ("GraphDensity[Graph[{1 -> 2, 2 -> 1}]]", "1")]),
+    Entry::run("FindShortestPath[g: Graph, from: Vertex, to: Vertex] -> List", "the shortest way from one vertex to another, {} if there is none. Without lengths it is the one with the fewest edges", Exact, paths::path).cite(DIJKSTRA).revision(2).cards(WAY).ask(&["shortest (path|route|way|connection) & from {from} to {to} & (in|with|on|using|for|given|if|when|where) {g}", "shortest (path|route|way|connection) between {from} and {to} (in|with|on|using|for|given|if|when|where) {g}", "(how to get|how do I get|quickest way|fastest way|cheapest way|fastest route|quickest route|cheapest route|quickest path|fastest path) [to go] from {from} to {to} (in|with|on|using|for|given|if|when|where) {g}"]).laws(&["Length[FindShortestPath[g, from, to]] == Length[FindShortestPath[g, to, from]] || !UndirectedGraphQ[g] || Length[Flatten[EdgeList[g]]] != 2 EdgeCount[g]"]).examples(&[("shortest path from 1 to 4 in 1-2, 2-3, 3-1, 3-4", "{1,3,4}"), ("shortest route from a to d with a-b 4, a-c 2, b-d 5, c-d 8, c-b 1", "{a,c,b,d}"), ("in a-b, b-c the shortest route from a to c", "{a,b,c}"), ("shortest path from a to c in a->b, b->c, c->a", "{a,b,c}"), ("FindShortestPath[Graph[{a -> b}], b, a]", "{}"), ("FindShortestPath[Graph[{{1,2}}], 1, 9]", "refused no vertex 9"), ("FindShortestPath[Graph[{{1,2,-1}}], 1, 2]", "refused negative length"), ("FindShortestPath[5, 1, 2]", "refused needs a graph")]),
+    Entry::run("GraphDistance[g: Graph, from: Vertex, to: Vertex] -> Any", "how long the shortest way is", Exact, paths::distance).cite(DIJKSTRA).ask(&["(distance|length of the shortest path|length of the shortest way|length of the shortest route) (from|between) {from} (to|and) {to} (in|with|on|using|given|if|when|where) {g}", "how far is it from {from} to {to} (in|with|on|using|given|if|when|where) {g}", "how far is {from} from {to} (in|with|on|using|given|if|when|where) {g}"]).examples(&[("GraphDistance[Graph[{{a,b,4},{a,c,2},{b,d,5},{c,d,8},{c,b,1}}], a, d]", "8"), ("how far is it from Rome to Milan with Rome-Florence 270 km, Florence-Bologna 100 km, Bologna-Milan 210 km", "Quantity[580, \"km\"]"), ("GraphDistance[Graph[{{a,b},{c,d}}], a, d]", "Infinity")]),
+    Entry::run("ConnectedQ[g: Graph] -> Truth", "is there a way from every vertex to every other?", Exact, paths::connected).cite(BOOK).ask(&["is {g} (connected|in one piece)", "does {g} hang together"]).laws(&["!ConnectedQ[g] || EdgeCount[g] >= VertexCount[g] - 1"]).examples(&[("is a-b, c-d connected", "False"), ("is 1->2, 2->3 connected", "False"), ("ConnectedQ[Graph[{1 -> 2, 2 -> 3, 3 -> 1}]]", "True")]),
+    Entry::run("GraphDiameter[g: Graph] -> Any", "the longest of all shortest ways", Exact, paths::diameter).cite(DIJKSTRA).ask(&["diameter of (graph|network|) {g}"]).laws(&["GraphDiameter[g] <= VertexCount[g] - 1 || !ConnectedQ[g] || Length[Flatten[EdgeList[g]]] != 2 EdgeCount[g]"]).examples(&[("diameter of the complete graph with 6 vertices", "1"), ("GraphDiameter[Graph[{{a,b,4},{a,c,2},{b,d,5},{c,d,8},{c,b,1}}]]", "8"), ("GraphDiameter[Graph[{{a,b},{c,d}}]]", "Infinity")]),
+    Entry::run("GraphRadius[g: Graph] -> Any", "how far the vertex in the middle is from the one farthest away", Exact, paths::radius).cite(DIJKSTRA).ask(&["radius of (graph|network) {g}"]).examples(&[("GraphRadius[PathGraph[6]]", "3")]),
+    Entry::run("GraphCenter[g: Graph] -> List", "the vertices from which the farthest other one is nearest", Exact, paths::center).cite(DIJKSTRA).ask(&["(center|centre|middle) of (graph|network) {g}"]).cards(WAY).examples(&[("GraphCenter[PathGraph[5]]", "{3}"), ("GraphCenter[Graph[{{a,b},{c,d}}]]", "refused in the middle")]),
+    Entry::run("GraphDistanceMatrix[g: Graph] -> List", "the length of the shortest way from every vertex to every other", Exact, paths::distances).cite(DIJKSTRA).ask(&["(distance matrix|table of distances|all distances) (of|in|for) {g}"]).examples(&[("GraphDistanceMatrix[PathGraph[3]]", "{{0,1,2},{1,0,1},{2,1,0}}")]),
+    Entry::run("ConnectedComponents[g: Graph] -> List", "the parts that hang together, the largest first", Exact, paths::components).cite(BOOK).ask(&["(components|connected components|parts|pieces) of {g}"]).examples(&[("connected components of a-b, c-d, d-e", "{{c,d,e},{a,b}}"), ("ConnectedComponents[Graph[{1 -> 2, 2 -> 3, 3 -> 2}]]", "{{2,3},{1}}")]),
+    Entry::run("ComponentCount[g: Graph] -> Integer", "how many separate parts a graph has", Exact, paths::component_count).cite(BOOK).ask(&["how many (components|connected components|separate parts|parts|pieces) (does|has|are in|in) {g} [have]", "number of (components|connected components|parts|pieces) (of|in) {g}"]).examples(&[("how many connected components does a-b, c-d, e-f have", "3"), ("ComponentCount[Graph[{a, b, c}, {{a, b}}]]", "2"), ("ComponentCount[Graph[{a -> b, b -> c, c -> b}]]", "2")]),
+    Entry::run("CutVertices[g: Graph] -> List", "vertices without which the graph falls apart", Exact, paths::cuts).cite(BOOK).ask(&["(cut vertices|articulation points|weak points) (of|in) {g}"]).cards(&[("Picture", "GraphPlot[g, VertexColors -> Map[Function[v, v -> 4], #]]")]).examples(&[("cut vertices of 1-2, 2-3, 3-1, 3-4", "{3}"), ("CutVertices[CycleGraph[5]]", "{}")]),
+    Entry::run("BridgeEdges[g: Graph] -> List", "edges without which the graph falls apart", Exact, paths::bridges).cite(BOOK).ask(&["(bridges|bridge edges|cut edges) (of|in) {g}"]).cards(WAY).examples(&[("bridges in 1-2, 2-3, 3-1, 3-4", "{{3,4}}")]),
+    Entry::run("TreeGraphQ[g: Graph] -> Truth", "is it in one piece and without a ring?", Exact, paths::tree).cite(BOOK).ask(&["is {g} a tree"]).examples(&[("is a-b, b-c, b-d a tree", "True"), ("TreeGraphQ[CycleGraph[4]]", "False")]),
+    Entry::run("AcyclicGraphQ[g: Graph] -> Truth", "is there no ring in it, along the arrows if it has some?", Exact, paths::acyclic).cite(BOOK).ask(&["is {g} (acyclic|without a cycle|cycle free)"]).examples(&[("AcyclicGraphQ[Graph[{1 -> 2, 2 -> 3, 1 -> 3}]]", "True"), ("AcyclicGraphQ[CycleGraph[3]]", "False")]),
+    Entry::run("FindSpanningTree[g: Graph] -> Graph", "a tree that joins all vertices with the least length of edges", Exact, paths::spanning).cite("Kruskal 1956; the examples were worked again with NetworkX").ask(&["(minimum|minimal|shortest|cheapest|) spanning tree (of|for|in) {g}", "(cheapest|shortest) (network|way|wiring|cable|cables) (to connect|connecting|to join|that connects) (all|everything|all places|all houses) (in|with|from|of) {g}"]).cards(&[("Picture", "GraphPlot[g, Highlight -> EdgeList[#]]")]).examples(&[("minimum spanning tree of a-b 4, b-c 8, a-c 5", "Graph[{a,b,c},{{a,b,4},{a,c,5}}]"), ("Total[Map[Last, EdgeList[FindSpanningTree[Graph[{{a,b,7},{a,d,5},{b,c,8},{b,d,9},{b,e,7},{c,e,5},{d,e,15},{d,f,6},{e,f,8},{e,g,9},{f,g,11}}]]]]]", "39"), ("FindSpanningTree[Graph[{{1,2},{3,4}}]]", "refused one piece")]),
+    Entry::run("SpanningTreeCount[g: Graph] -> Integer", "how many different trees join all vertices", Exact, paths::trees).cite("Kirchhoff 1847; Cayley 1889").ask(&["(number of|how many) spanning trees (of|in|does|has) {g} [have]"]).laws(&["SpanningTreeCount[CompleteGraph[Mod[VertexCount[g], 6] + 2]] == (Mod[VertexCount[g], 6] + 2)^Mod[VertexCount[g], 6]"]).examples(&[("how many spanning trees does K5 have", "125"), ("SpanningTreeCount[PetersenGraph[]]", "2000"), ("SpanningTreeCount[CycleGraph[7]]", "7")]),
+    Entry::run("TopologicalSort[g: Graph] -> List", "an order in which every arrow points forwards, as for tasks of which some have to be done first", Exact, paths::order).cite("Kahn 1962; the examples were worked again with NetworkX").ask(&["(topological sort|topological order) of {g}", "(order|sort|schedule) [the] (tasks|steps|jobs|courses) {g}", "(in what order|in which order) (to do|should I do|do I do|can I do) [the] (tasks|steps|jobs|) {g}"]).examples(&[("order the tasks shop->cook, cook->eat, eat->wash, shop->bake, bake->eat", "{shop,bake,cook,eat,wash}"), ("TopologicalSort[Graph[{1 -> 2, 2 -> 3, 3 -> 1}]]", "refused round in a ring"), ("TopologicalSort[Graph[{{1,2}}]]", "refused needs arrows")]),
+    Entry::run("GraphGirth[g: Graph] -> Any", "how many edges the shortest ring has", Exact, paths::girth).cite(BOOK).ask(&["girth of {g}"]).examples(&[("GraphGirth[HypercubeGraph[3]]", "4"), ("GraphGirth[PathGraph[3]]", "Infinity")]),
+    Entry::run("FindCycle[g: Graph] -> List", "a shortest ring, {} if there is none", Exact, paths::cycle).cite(BOOK).ask(&["[a] (cycle|ring|loop) in {g}", "is there [a] (cycle|ring|loop) in {g}"]).cards(WAY).examples(&[("find a cycle in 1-2, 2-3, 3-1, 3-4", "{2,3,1,2}"), ("FindCycle[Graph[{1 -> 2, 1 -> 3}]]", "{}")]),
+    Entry::run("FindEulerianPath[g: Graph] -> List", "a way along every edge once, as one draws a figure without lifting the pen; {} if there is none", Exact, paths::euler).cite("Euler 1736; Hierholzer 1873").ask(&["(euler|eulerian) (path|trail|walk|tour|circuit|cycle) (in|of|for) {g}"]).examples(&[("euler path in 1-2, 2-3, 3-1, 3-4", "{3,1,2,3,4}"), ("FindEulerianPath[CompleteGraph[4]]", "{}")]),
+    Entry::run("OneLineQ[g: Graph] -> Truth", "can one draw it in one go, every edge once, without lifting the pen?", Exact, paths::traceable).cite("Euler 1736; Hierholzer 1873").ask(&["(draw|trace|drawing) {g} (without lifting the pen|without lifting the pencil|without lifting your pen|in one line|in one go|in one stroke)", "can (I|one|you|it be done to) (draw|trace) {g} (without lifting the pen|without lifting the pencil|in one line|in one go|in one stroke)", "can (I|one|you) (walk|cross|use) every (street|bridge|edge|road|path|line) (once|exactly once|only once|just once) in {g}", "does {g} have (an euler|a euler|an eulerian|eulerian) (path|trail|walk)"]).examples(&[("can you draw 1-2, 2-3, 3-4, 4-1, 1-3, 2-4 without lifting the pen", "False"), ("can you draw a-b, b-c, c-d, d-a, a-c, b-d, d-e, e-c in one line", "True")]),
+    Entry::run("EulerianGraphQ[g: Graph] -> Truth", "is there a round trip along every edge once?", Exact, paths::eulerian).cite("Euler 1736; Hierholzer 1873").ask(&["is {g} eulerian", "does {g} have (an euler|an eulerian|eulerian) (circuit|cycle|tour)"]).examples(&[("EulerianGraphQ[CompleteGraph[5]]", "True"), ("is 1-2, 2-3, 3-1, 3-4 eulerian", "False")]),
+    Entry::run("FindHamiltonianCycle[g: Graph] -> List", "a round trip through every vertex once, {} if there is none", Exact, paths::hamilton).cite(BOOK).ask(&["(hamilton|hamiltonian) (cycle|circuit|tour) (in|of|for) {g}"]).cards(WAY).examples(&[("FindHamiltonianCycle[CycleGraph[4]]", "{1,2,3,4,1}"), ("FindHamiltonianCycle[PetersenGraph[]]", "{}")]),
+    Entry::run("HamiltonianGraphQ[g: Graph] -> Truth", "is there a round trip through every vertex once?", Exact, paths::hamiltonian).cite(BOOK).ask(&["is {g} hamiltonian", "does {g} have a (hamilton|hamiltonian) (cycle|circuit)"]).examples(&[("HamiltonianGraphQ[HypercubeGraph[3]]", "True"), ("is a-b, b-c, c-d hamiltonian", "False")]),
+    Entry::run("FindShortestTour[g: Graph] -> List", "the shortest round trip that comes to every place", Exact, paths::tour).cite("Held and Karp 1962; the examples were worked again by trying all orders").ask(&["shortest (round trip|tour|round) (in|with|of|through|for|on|given) {g}", "(travelling salesman|traveling salesman|tsp) (in|with|of|for|on|) {g}"]).cards(WAY).examples(&[("shortest round trip with a-b 10, a-c 15, a-d 20, b-c 35, b-d 25, c-d 30", "{a,c,d,b,a}"), ("FindShortestTour[PathGraph[3]]", "{1,2,3,2,1}"), ("FindShortestTour[CycleGraph[30]]", "refused 2 to 13")]),
+    Entry::run("FindMaximumFlow[g: Graph, from: Vertex, to: Vertex] -> Any", "how much can go from one vertex to another at the same time, when the number of an edge says how much it lets through", Exact, sets::most).cite("Ford and Fulkerson 1956; the examples were worked again with NetworkX").ask(&["(maximum flow|max flow|largest flow) from {from} to {to} (in|with|through|of|for|given) {g}", "how much can flow from {from} to {to} (in|with|through|given) {g}"]).examples(&[("maximum flow from s to t in s->a 10, s->b 5, a->b 15, a->t 5, b->t 10", "15"), ("FindMaximumFlow[CompleteGraph[4], 1, 2]", "3"), ("FindMaximumFlow[CompleteGraph[3], 1, 1]", "refused another one")]),
+    Entry::run("EdgeConnectivity[g: Graph] -> Integer", "how many edges have to go until the graph falls apart", Exact, sets::edge_cut).cite(BOOK).ask(&["edge connectivity of {g}"]).examples(&[("EdgeConnectivity[PetersenGraph[]]", "3"), ("EdgeConnectivity[Graph[{{a,b},{c,d}}]]", "0")]),
+    Entry::run("BipartiteGraphQ[g: Graph] -> Truth", "can the vertices be put on two sides so that every edge goes across?", Exact, sets::bipartite).cite("König 1916").ask(&["is {g} bipartite", "is the graph {g} bipartite", "is this graph bipartite {g}"]).laws(&["BipartiteGraphQ[g] === (ChromaticNumber[g] < 3)"]).examples(&[("is a-b, b-c, c-a bipartite", "False"), ("is 1-2, 2-3, 3-4, 4-1 bipartite", "True"), ("BipartiteGraphQ[HypercubeGraph[4]]", "True")]),
+    Entry::run("ChromaticNumber[g: Graph] -> Integer", "the fewest colours so that no edge joins two of the same", Exact, sets::colours).cite("Brélaz 1979 for the order; the examples are published numbers").ask(&["chromatic number of {g}", "(smallest|least|fewest|lowest) [number of] (colours|colors) (for|of) {g}", "how many (colours|colors) (are needed for|do I need for|do you need for|does|for|to colour|to color) {g} [need]"]).cards(&[("Picture", "GraphPlot[g, VertexColors -> VertexColoring[g]]")]).examples(&[("how many colours do I need for 1-2, 2-3, 3-1, 3-4", "3"), ("chromatic number of K5", "5"), ("ChromaticNumber[GridGraph[4, 5]]", "2"), ("ChromaticNumber[Graph[{{a, a}}]]", "refused joined with itself")]),
+    Entry::run("VertexColoring[g: Graph] -> List", "a colour for every vertex, with as few as can be", Exact, sets::colour_list).cite(BOOK).ask(&["(colour|color) [the] (graph|map|network|) {g}"]).cards(&[("Picture", "GraphPlot[g, VertexColors -> #]")]).examples(&[("VertexColoring[Graph[{{a,b},{b,c}}]]", "{a -> 2, b -> 1, c -> 2}"), ("Max[Map[Last, VertexColoring[PetersenGraph[]]]]", "3")]),
+    Entry::run("FindClique[g: Graph] -> List", "a largest group in which everybody is joined with everybody", Exact, sets::all_joined).cite("Bron and Kerbosch 1973; the examples were worked again with NetworkX").ask(&["(largest|biggest|maximum|max) clique (in|of) {g}"]).examples(&[("largest clique in 1-2, 2-3, 3-1, 3-4", "{1,2,3}"), ("Length[FindClique[PetersenGraph[]]]", "2")]),
+    Entry::run("FindIndependentVertexSet[g: Graph] -> List", "a largest group in which nobody is joined with anybody", Exact, sets::none_joined).cite("Bron and Kerbosch 1973; the examples were worked again with NetworkX").ask(&["(largest|maximum|max|biggest) independent set (in|of) {g}"]).laws(&["Length[FindIndependentVertexSet[g]] + Length[FindVertexCover[g]] == VertexCount[g]"]).examples(&[("Length[FindIndependentVertexSet[PetersenGraph[]]]", "4"), ("FindIndependentVertexSet[StarGraph[4]]", "{2,3,4}")]),
+    Entry::run("FindVertexCover[g: Graph] -> List", "a smallest group of vertices that touches every edge", Exact, sets::cover).cite("Gallai 1959; the examples were worked again with NetworkX").ask(&["(smallest|minimum|min) vertex cover (in|of) {g}"]).examples(&[("FindVertexCover[PathGraph[4]]", "{2,4}"), ("smallest vertex cover of a-b, b-c, b-d", "{b}"), ("Length[FindVertexCover[PetersenGraph[]]]", "6")]),
+    Entry::run("FindMatching[g: Graph] -> List", "as many pairs of neighbours as can be formed at the same time", Exact, sets::pairs).cite("Edmonds 1965; the examples were worked again with NetworkX").ask(&["(maximum|largest|max|best) matching (in|of|for) {g}"]).cards(WAY).examples(&[("FindMatching[Graph[{{ann, x}, {ann, y}, {bob, x}, {cid, z}, {cid, y}}]]", "{{ann,y},{bob,x},{cid,z}}"), ("Length[FindMatching[PetersenGraph[]]]", "5"), ("Length[FindMatching[StarGraph[6]]]", "1")]),
+    Entry::run("PlanarGraphQ[g: Graph] -> Truth", "can it be drawn on paper so that no two edges cross?", Exact, sets::planar).cite("Kuratowski 1930; Demoucron, Malgrange and Pertuiset 1964").ask(&["is {g} planar", "is the graph {g} planar", "can {g} be drawn without (crossings|crossing|crossing edges)"]).examples(&[("is K5 planar", "False"), ("PlanarGraphQ[CompleteGraph[4]]", "True"), ("PlanarGraphQ[HypercubeGraph[3]]", "True"), ("PlanarGraphQ[HypercubeGraph[4]]", "False")]),
+    Entry::run("IsomorphicGraphQ[g: Graph, h: Graph] -> Truth", "are two graphs the same apart from the names of their vertices?", Exact, sets::alike).cite(BOOK).ask(&["(are|is) {g} and {h} (isomorphic|the same graph)"]).examples(&[("IsomorphicGraphQ[Graph[{{1,2},{2,3}}], Graph[{{a,b},{a,c}}]]", "True"), ("IsomorphicGraphQ[CompleteGraph[3, 3], PetersenGraph[3, 1]]", "False")]),
+    Entry::run("BetweennessCentrality[g: Graph] -> List", "for every vertex, how many shortest ways between two others lead through it", Exact, sets::betweenness).cite("Freeman 1977; Brandes 2001; the examples were worked again with NetworkX").ask(&["betweenness [centrality] (of|in|for) {g}", "(who|which vertex|which node|which point|which one) is (the most important|most important|the most central) in {g}"]).examples(&[("betweenness of 1-2, 2-3, 3-1, 3-4", "{1 -> 0, 2 -> 0, 3 -> 2, 4 -> 0}"), ("BetweennessCentrality[CycleGraph[4]]", "{1 -> 1/2, 2 -> 1/2, 3 -> 1/2, 4 -> 1/2}")]),
+    Entry::run("ClosenessCentrality[g: Graph] -> List", "for every vertex, how near it is to all others, 1 if it is joined with all", Exact, sets::closeness).cite("Bavelas 1950; the examples were worked again with NetworkX").ask(&["closeness [centrality] (of|in|for) {g}"]).examples(&[("ClosenessCentrality[PathGraph[3]]", "{1 -> 2/3, 2 -> 1, 3 -> 2/3}")]),
+    Entry::run("PageRankCentrality[g: Graph, follow: Number = 17/20] -> List", "how often somebody who follows random links comes to each vertex", Machine, sets::pagerank).cite("Brin and Page 1998; the examples were worked again with NetworkX").ask(&["pagerank (of|in|for) {g}"]).examples(&[("pagerank of a->b, b->a", "{a -> 0.5, b -> 0.5}"), ("PageRankCentrality[Graph[{a -> c, b -> c, c -> a}]]", "{a -> 0.4635135135, b -> 0.05, c -> 0.4864864865}"), ("PageRankCentrality[CycleGraph[3], 1/2]", "{1 -> 0.3333333333, 2 -> 0.3333333333, 3 -> 0.3333333333}"), ("PageRankCentrality[CycleGraph[3], 2]", "refused below 1")]),
+    Entry::run("ClusteringCoefficient[g: Graph] -> Number", "how often two neighbours of a vertex are neighbours themselves", Exact, sets::clustering).cite("Newman, Networks, 7.3 (transitivity); the examples were worked again with NetworkX").ask(&["clustering [coefficient] of {g}", "transitivity of {g}"]).examples(&[("ClusteringCoefficient[Graph[{{1,2},{2,3},{3,1},{3,4}}]]", "3/5"), ("ClusteringCoefficient[Graph[{{1,2}}]]", "refused two neighbours")]),
+    Entry::run("GraphPlot[g: Graph, Radius -> Number = 80, GraphLayout -> Text = \"Automatic\", VertexCoordinates -> List = {}, Highlight -> List = {}, VertexColors -> List = {}] -> Drawing", "a picture of a graph. Every vertex can be pulled to another place", Machine, picture::plot).cite("Kamada and Kawai 1989 for the places of the vertices").revision(2).ask(&["(draw|plot|show|picture of|drawing of) (graph|network|) {g}", "[draw] (graph|network) (with|of) {g}", "(draw|sketch) {g}", "(complete graph|complete bipartite graph) {g}"]).examples(&[("complete graph K4", "GraphPlot[CompleteGraph[4]]"), ("draw 1-2, 2-3, 3-1, 3-4", "GraphPlot[Graph[{{1,2},{2,3},{3,1},{3,4}}]]"), ("GraphPlot[Graph[{{a, b, 4}, {a, c, 2}, {c, b, 1}}], Highlight -> {a, c, b}] === GraphPlot[Graph[{{a, b, 4}, {a, c, 2}, {c, b, 1}}]]", "False"), ("GraphPlot[Graph[{{1,2}}], Radius -> 80] === GraphPlot[Graph[{{1,2}}]]", "True"), ("GraphPlot[Graph[{{1,2}}], Radius -> 40] === GraphPlot[Graph[{{1,2}}]]", "False"), ("Part[GraphPlot[CycleGraph[4], VertexCoordinates -> {{0, 0}, {50, 0}, {50, 50}, {0, 50}}], 1, 1]", "{\"line\", {{0., 0.}, {50., 0.}}, \"dim\", 1.}"), ("GraphPlot[CompleteGraph[4], GraphLayout -> \"Tree\"]", "refused no tree"), ("Part[GraphPlot[Graph[{{1,2}}], VertexColors -> {1 -> 2}], 1, 2, 4]", "\"tint2\""), ("GraphPlot[Graph[{{1,2}}], Highlight -> {7}]", "refused neither a vertex")]),
+    Entry::kind("FamilyWay", "relatives one after the other, such as my mother's brother", family::is_way).read(family::read).said(family::said).samples(&[("my mother's brother", "{\"mother\", \"brother\"}"), ("my cousin", "{\"cousin\"}"), ("my great-grandparents", "{\"great-grandparent\"}")]),
+    Entry::kind("KinWord", "a word for a relative, such as second cousin", family::is_kin).read(family::read_kin).samples(&[("second cousin", "\"second cousin\""), ("great-aunt", "\"great-aunt\""), ("sister-in-law", "\"sister-in-law\"")]),
+    Entry::run("FamilyRelation[way: FamilyWay] -> Text", "what a relative of a relative is called", Exact, family::relation).cite(KIN).ask(&["{way} to me", "{way} called", "(what relation|how|who) (is|are) {way} [related] to me", "what relation (is|are) {way}", "relation (of|to) {way}", "how am I related to {way}", "(what do you call|what do I call|what does one call|what to call|name for|word for|relationship to) {way}", "who is {way} to me", "who is {way}"]).examples(&[("what is my mother's brother's son to me", "\"first cousin\""), ("what do you call your grandmother's sister", "\"great-aunt\""), ("how am I related to my cousin's daughter", "\"first cousin once removed\""), ("what relation is my wife's brother to me", "\"brother-in-law\""), ("what is the son of my nephew called", "\"great-nephew\""), ("who is my father's mother to me", "\"grandmother\""), ("FamilyRelation[{\"mother\", \"sister\", \"husband\"}]", "\"uncle by marriage\""), ("FamilyRelation[{\"brother\", \"brother\"}]", "\"you yourself, or brother\""), ("FamilyRelation[{\"son\", \"wife\", \"mother\"}]", "refused no usual word")]),
+    Entry::run("RelationBack[way: FamilyWay] -> Text", "what I am to a relative", Exact, family::back).cite(KIN).ask(&["what am I to {way}", "am I to {way}", "what (does|do) {way} call me"]).examples(&[("what am I to my mother's brother's son", "\"first cousin\""), ("what am I to my brother's son", "\"aunt or uncle\""), ("RelationBack[{\"grandmother\"}]", "\"grandchild\"")]),
+    Entry::run("KinshipMeaning[word: KinWord] -> Text", "who is meant by a word for relatives", Exact, family::meaning).cite(KIN).examples(&[("KinshipMeaning[\"second cousin\"]", "\"a child of a first cousin of one of your parents. The nearest ancestors that you share are great-grandparents\""), ("KinshipMeaning[\"first cousin once removed\"]", "\"a child of your first cousin, or a first cousin of one of your parents\""), ("KinshipMeaning[\"great-aunt\"]", "\"a sister of your grandparent\""), ("KinshipMeaning[\"sister-in-law\"]", "\"the sister of your husband or wife, or the wife of your brother\"")]),
+    Entry::kind("CousinDegree", "first, second, third and so on", family::is_degree).read(family::degree).said(family::said_degree).samples(&[("first", "1"), ("second", "2")]),
+    Entry::kind("Removals", "once, twice or three times", family::is_times).read(family::removals).said(family::said_times).samples(&[("once", "1"), ("twice", "2")]),
+    Entry::run("CousinMeaning[degree: CousinDegree, removed: Removals = 0] -> Text", "what second cousin once removed means", Exact, family::cousin).cite(KIN).ask(&["[a] {degree} cousin {removed} removed", "[a] {degree} (cousin|cousins)", "(who is|who are|explain|what does) [a] {degree} (cousin|cousins) [mean]"]).examples(&[("what is a first cousin once removed", "\"a child of your first cousin, or a first cousin of one of your parents\""), ("what is a second cousin twice removed", "\"a grandchild of your second cousin, or a second cousin of one of your grandparents\""), ("CousinMeaning[2]", "\"a child of a first cousin of one of your parents. The nearest ancestors that you share are great-grandparents\"")]),
+    Entry::run("SharedDNA[way: FamilyWay] -> Share", "the share of the genes that two relatives have from the same ancestors, on average", Exact, family::genes).cite("Wright 1922, coefficients of relationship").ask(&["(what percentage of|what percent of|what share of|how many percent of) dna (do I|does one|do you) share with {way}", "how much dna (do I|does one|do you) share with {way}", "(shared dna|dna shared) (with|of) {way}", "how much dna do {way} share"]).examples(&[("how much dna do I share with my cousin", "1/8"), ("how much dna do you share with your brother", "1/2"), ("SharedDNA[{\"second cousin\"}]", "1/32"), ("SharedDNA[{\"wife\"}]", "0"), ("SharedDNA[{\"brother-in-law\"}]", "refused more than one person")]),
+    Entry::run("AncestorCount[kin: FamilyWay] -> Integer", "how many parents, grandparents or great-grandparents everybody has", Exact, family::ancestors).cite("two to the power of the generation").ask(&["how many {kin} (do I|does everyone|does everybody|do you|does a person|does one) have"]).examples(&[("how many great-grandparents do I have", "8"), ("AncestorCount[{\"grandmother\"}]", "2"), ("AncestorCount[{\"cousin\"}]", "refused the same for everybody")]),
+    Entry::run("AncestorsBack[generations: Integer] -> Integer", "how many places the family tree has so many generations back", Exact, family::generation).cite("two to the power of the generation").ask(&["how many ancestors (do I have|did I have|does everyone have|) {generations} generations (back|ago)"]).examples(&[("how many ancestors did I have 10 generations ago", "1024"), ("AncestorsBack[0]", "refused from 1 to 60")]),
+    Entry::planned("FindIsomorphicSubgraph[g: Graph, h: Graph] -> List", "where a small graph can be found inside of a large one"),
+    Entry::planned("EdgeChromaticNumber[g: Graph] -> Integer", "the fewest colours for the edges so that none of the same colour meet").ask(&["edge chromatic number of {g}", "chromatic index of {g}"]),
+    Entry::planned("ChromaticPolynomial[g: Graph, k: Variable = x] -> Any", "how many ways there are to colour a graph with k colours").ask(&["chromatic polynomial of {g}"]),
+    Entry::planned("FindMinimumCostFlow[g: Graph, from: Vertex, to: Vertex] -> List", "the cheapest way to send goods through a network").ask(&["(minimum cost flow|cheapest flow) from {from} to {to} in {g}"]),
+    Entry::planned("CommunityGraph[g: Graph] -> List", "groups that are more joined inside than outside").ask(&["(communities|clusters) (in|of) {g}"]),
 ]).languages(&[("de", include_str!("graphs.de.tsv"))]);
-/// Vertices in canonical order, edges as places in that order.
-pub struct Net {
-    v: Vec<Expr>,
-    e: Vec<(usize, usize)>,
-}
-impl Leaf for Net {
-    fn to_expr(&self) -> Expr {
-        let e = self.e.iter().map(|e| Expr::list(vec![self.v[e.0].clone(), self.v[e.1].clone()])).collect();
-        Expr::call("Graph", vec![Expr::list(self.v.clone()), Expr::list(e)])
-    }
-}
-impl Stored for Net {
-    fn from_expr(e: &Expr) -> Option<Net> {
-        match e.args() { [v, e] => net(v, e).ok(), _ => None }
-    }
-}
-fn graph(cx: &mut Cx, a: &[Expr]) -> R {
-    let (more, pairs) = if a[1].is_empty() && a[0].args().iter().all(Expr::is_list) { (&a[1], &a[0]) } else { (&a[0], &a[1]) };
-    cx.spend(100 * (more.len() + pairs.len()) as u64)?;
-    net(more, pairs).map_or_else(|m| cx.refuse(No::Input, m), |n| Ok(Out::Done(Expr::leaf(n))))
-}
-fn net(more: &Expr, pairs: &Expr) -> Result<Net, Say> {
-    let mut v = more.args().to_vec();
-    for p in pairs.args() {
-        if p.len() != 2 || !p.is_list() {
-            return Err(say!("{p} is not an edge: an edge is a list of its two vertices", p));
-        }
-        v.extend(p.args().iter().cloned());
-    }
-    v.sort_by(quod_expr::cmp);
-    v.dedup();
-    let at = |x: &Expr| v.binary_search_by(|y| quod_expr::cmp(y, x)).unwrap_or(0);
-    let mut e: Vec<_> = pairs.args().iter().map(|p| (at(&p.args()[0]), at(&p.args()[1]))).map(|(a, b)| (a.min(b), a.max(b))).collect();
-    e.sort();
-    e.dedup();
-    Ok(Net { v, e })
-}
-/// Distance and previous vertex on the way from `s`.
-fn far(cx: &Cx, g: &Net, s: usize) -> R<Vec<Option<(usize, usize)>>> {
-    cx.spend(4 * (g.v.len() + g.e.len()) as u64)?;
-    let mut next = vec![vec![]; g.v.len()];
-    g.e.iter().for_each(|&(a, b)| { next[a].push(b); next[b].push(a); });
-    let mut d = vec![None; g.v.len()];
-    if s < d.len() {
-        d[s] = Some((0, s));
-    }
-    let mut todo = std::collections::VecDeque::from([s]);
-    while let Some((x, n)) = todo.pop_front().and_then(|x| Some((x, d.get(x).copied()??.0))) {
-        for &y in &next[x] {
-            if d[y].is_none() {
-                d[y] = Some((n + 1, x));
-                todo.push_back(y);
-            }
-        }
-    }
-    Ok(d)
-}
-fn find(cx: &Cx, g: &Net, v: &Expr) -> R<usize> {
-    g.v.iter().position(|x| x == v).map_or_else(|| cx.refuse(No::Input, say!("The graph has no vertex {v}", v)), Ok)
-}
-fn degree(cx: &mut Cx, a: &[Expr]) -> R {
-    let g: &Net = cx.stored(&a[0])?;
-    let k = find(cx, g, &a[1])?;
-    cx.spend(g.e.len() as u64)?;
-    Ok(Out::Done(Expr::from(g.e.iter().map(|e| (e.0 == k) as i64 + (e.1 == k) as i64).sum::<i64>())))
-}
-fn path(cx: &mut Cx, a: &[Expr]) -> R {
-    let g: &Net = cx.stored(&a[0])?;
-    let (s, t) = (find(cx, g, &a[1])?, find(cx, g, &a[2])?);
-    let d = far(cx, g, t)?;
-    let mut v = vec![];
-    let mut at = d[s].map(|_| s);
-    while let Some(x) = at {
-        v.push(g.v[x].clone());
-        at = if x == t { None } else { d[x].map(|p| p.1) };
-    }
-    Ok(Out::Done(Expr::list(v)))
-}
-fn diameter(cx: &mut Cx, a: &[Expr]) -> R {
-    let g: &Net = cx.stored(&a[0])?;
-    let mut most = 0;
-    for s in 0..g.v.len() {
-        for x in far(cx, g, s)? {
-            let Some((n, _)) = x else { return Ok(Out::Done(Expr::sym("Infinity"))) };
-            most = most.max(n);
-        }
-    }
-    Ok(Out::Done(Expr::from(most as i64)))
-}
-fn plot(cx: &mut Cx, a: &[Expr]) -> R {
-    let g: &Net = cx.stored(&a[0])?;
-    cx.spend(100 * (g.v.len() + g.e.len()) as u64)?;
-    let r = a[1].as_rat().map(|r| r.to_f64()).filter(|r| (1.0..=100.0).contains(r));
-    let Some(r) = r else { return cx.refuse(No::Input, "The radius of the picture has to be between 1 and 100") };
-    let p = |k: usize| { let t = std::f64::consts::TAU * k as f64 / g.v.len() as f64; [r * t.sin(), r * t.cos()] };
-    let mut s = Picture::new([-100.0, 100.0], [-100.0, 100.0]);
-    s = g.e.iter().fold(s, |s, e| s.line([p(e.0), p(e.1)], "dim", 1.0));
-    s = g.v.iter().enumerate().fold(s, |s, (k, v)| s.disc(p(k), 9.0, "ground").circle(p(k), 9.0, "ink", 1.0).text(p(k), v.to_string(), "ink", 0));
-    Ok(Out::Done(s.say(say!("{v} vertices on a circle and {e} edges between them", v = g.v.len(), e = g.e.len())).done()))
-}
-/// `1-2, 2-3` or `a-b, b-c`
-fn typed(t: &str) -> Option<Expr> {
-    // x-3 is a difference, and iodine-131 a substance: one edge alone is no graph that somebody would type
-    if !t.contains(',') {
-        return None;
-    }
-    let pair = |p: &str| p.trim().split_once('-').and_then(|(a, b)| Some(Expr::list(vec![vertex(a)?, vertex(b)?])));
-    Some(Expr::call("Graph", vec![Expr::list(t.split(',').map(pair).collect::<Option<_>>()?)]))
-}
-fn vertex(t: &str) -> Option<Expr> {
-    let ok = !t.is_empty() && t.chars().all(char::is_alphanumeric) && (t.chars().all(|c| c.is_ascii_digit()) || t.starts_with(char::is_alphabetic));
-    if !ok { None } else if t.starts_with(|c: char| c.is_ascii_digit()) { quod_expr::parse(t).ok() } else { Some(Expr::sym(t)) }
-}

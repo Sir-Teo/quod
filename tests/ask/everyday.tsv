@@ -698,6 +698,27 @@ shortest path from a to d in a-b, b-d, a-c, c-d	3 || a & d
 complete graph K5	picture
 how many edges has the complete graph on 6 vertices	15
 is K5 planar	no || False
+quickest way from home to work with home-school 5, school-work 7, home-shop 4, shop-work 10	school
+shortest round trip with a-b 10, a-c 15, a-d 20, b-c 35, b-d 25, c-d 30	a & c & d & b
+in what order should I do the tasks shop->cook, cook->eat, eat->wash	shop & cook & eat & wash
+can you draw a-b, b-c, c-d, d-a, a-c in one line	yes || True
+how many colours do I need for a-b, b-c, c-a, c-d	3
+what is my mother's brother's son to me	cousin
+what is a first cousin once removed	cousin & parents
+how many great-grandparents do I have	8
+## constructions
+angle bisector of A(0,0) B(4,0) C(0,3)	y
+circle through (0,0),(1,0),(0,1)	1/2
+is triangle (0,0),(1,0),(0,1) right	yes || True
+reflect (2,3) in y = x	3 & 2
+how do I bisect an angle with a compass	circle & line & picture
+how to construct a perpendicular bisector	circle & picture
+can you trisect an angle with compass and straightedge	no || False
+do the medians of a triangle meet in one point	yes || True
+do the diagonals of a rectangle meet at right angles	no || False
+what shape is (0,0), (2,1), (3,3), (1,2)	rhombus
+orthocenter of the triangle (0,0), (4,0), (1,3)	1 & 1
+tangents from (5,0) to the circle with center (0,0) and radius 3	y = 3*x/4 - 15/4 & y = 15/4 - 3*x/4
 ## plots
 plot sin x	picture
 plot sin(x)/x	picture

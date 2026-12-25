@@ -77,5 +77,4 @@ Try [Geometry you can pull](tutorial:geometry).
 
 ## Not there yet
 
-- Building a drawing step by step with ruler and compass.
 - The area of any region that a formula describes.
