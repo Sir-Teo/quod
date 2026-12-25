@@ -1,0 +1,132 @@
+//! Statements at the door: the forty of the plan on the page, equations that stay equations, and the same answers in a notebook.
+use quod_all::door;
+use quod_ask::{Body, Context, Page};
+use quod_kernel::Kernel;
+use std::time::{Duration, Instant};
+
+fn cx() -> Context { Context::of_locale("en-GB", Some((2026, 12, 31))) }
+fn page(t: &str) -> Page {
+    let s = quod_all::shared();
+    let mut k = s.kernel();
+    door::open(s, t, &cx(), &mut k).0.finish(&mut k)
+}
+fn title(p: &Page) -> String { p.answer.as_ref().map_or(String::new(), |a| a.title.clone()) }
+fn files(p: &Page) -> Option<(&str, Vec<&quod_ask::Taken>)> { p.cards.iter().find_map(|c| match &c.body { Body::Files { said, files } => Some((said.as_str(), files.iter().collect())), _ => None }) }
+
+#[test]
+fn the_forty_of_the_plan_on_the_page() {
+    let part = include_str!("../../../tests/proofs.tsv").split("\n## ").find(|p| p.starts_with("the 40")).unwrap();
+    let mut wrong = vec![];
+    for l in part.lines().skip(1).filter(|l| !l.is_empty()) {
+        let f: Vec<&str> = l.split('\t').collect();
+        let start = Instant::now();
+        let p = page(f[1]);
+        let time = start.elapsed();
+        let message = p.problem.as_ref().map_or("", |p| p.message.as_str());
+        let grade = p.answer.as_ref().map_or("", |a| a.grade.name());
+        let good = match f[0] {
+            "proved" => title(&p) == "Proved" && grade == "proved" && files(&p).is_some_and(|(said, v)| said.starts_with("PROVED") && v.len() == 2),
+            "true if" => title(&p).starts_with("True, where") && grade == "proved" && !p.answer.as_ref().unwrap().conditions.is_empty() && files(&p).is_some(),
+            "follows" => title(&p) == "Follows" && grade == "follows" && files(&p).is_some_and(|(said, _)| said.starts_with("IF")) && p.cards.iter().any(|c| c.id == "rests"),
+            "false" => title(&p) == "False" && grade == "exact",
+            "does not follow" => title(&p) == "Does not follow" && grade == "exact" && p.cards.iter().any(|c| c.id == "rests"),
+            "cannot tell" => message.starts_with("I can't tell"),
+            "not read" => message.contains("can't prove statements with sin yet"),
+            "asked back" => p.problem.as_ref().is_some_and(|p| p.nearest.len() == 2),
+            "a source says" => title(&p) == "A source says" && grade == "sourced" && p.cards.iter().any(|c| c.id == "sources"),
+            w => panic!("{w}"),
+        };
+        // The numbers of the plan: a=3, b=4: 5 and 7
+        let text = p.text().replace(['≠', ' '], "");
+        let numbers = f.get(2).filter(|_| ["false", "does not follow", "cannot tell"].contains(&f[0])).map_or(vec![], |t| t.split(|c: char| !(c.is_ascii_digit() || c == ',' || c == '-')).map(|t| t.trim_matches(',')).filter(|t| !t.is_empty()).collect());
+        let lacks: Vec<_> = numbers.into_iter().filter(|n| !text.contains(n)).collect();
+        if !good || !lacks.is_empty() || time > Duration::from_secs(if cfg!(debug_assertions) { 60 } else { 2 }) { wrong.push(format!("{} {time:?} lacks {lacks:?}\n{}", f[1], p.text())); }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
+}
+#[test]
+fn equations_stay_equations() {
+    for (t, line) in [("x^2 = 5x", "x = 0"), ("x is 2", ""), ("2x + 3 = 11", "x = 4"), ("x^2 = 4 for x > 0", ""), ("what is x if 4x = 36", "x = 9"), ("1/2x = 5", "x = 10"), ("a = b = 3", ""), ("1 < x < 3", "x < 3"), ("x > 2 and x < 5", "")] {
+        let p = page(t);
+        assert!(!["Proved", "False"].contains(&title(&p).as_str()) && p.text().contains(line), "{t}\n{}", p.text());
+    }
+    // The other reading is one click away
+    let link = |t: &str| page(t).reading.others.iter().map(|l| l.query.clone()).collect::<Vec<_>>();
+    assert!(link("x^2 = 5x").contains(&"is it true that x^2 = 5x".to_string()));
+    assert!(link("(a+b)^2 = a^2 + b^2").contains(&"solve (a+b)^2 = a^2 + b^2 for a".to_string()));
+    assert_eq!(title(&page("is it true that x^2 = 5x")), "False");
+    for t in ["(a+b)^2 = a^2 + b^2", "x^2+1 > 0", "a^2 + b^2 > 2 a b", "1/x + 1/y = (x+y)/(x y)"] {
+        let q = link(t);
+        assert!(page(&q[0]).answer.is_some_and(|a| !["Proved", "False"].contains(&a.title.as_str())), "{q:?}");
+    }
+    // Curves are drawn, and a law with a letter alone on one side is a formula
+    for t in ["x^2 + y^2 = 25", "y = 2x + 1", "x y = x + y", "x^2+y^2 = 2 x y", "F = m a"] { assert!(!["Proved", "False"].contains(&title(&page(t)).as_str()), "{t}"); }
+}
+#[test]
+fn what_the_older_readers_know_is_kept() {
+    for (t, begins) in [("prove that sin(x)^2 + cos(x)^2 = 1", "Yes"), ("prove that sin(2x) = 2 sin(x)", "No"), ("is 2+2 = 5", "No")] {
+        let p = page(t);
+        assert!(p.answer.as_ref().is_some_and(|a| a.lines[0].text.starts_with(begins)), "{t}\n{}", p.text());
+    }
+    // A proof that sin x = x is not the list of all x for which it is so
+    assert!(!title(&page("prove that sin(x) = x")).starts_with("Solution"));
+}
+/// The files that the page offers are what the checker has read, and the grade comes from them
+#[test]
+fn the_files_are_the_ones_that_were_checked() {
+    for t in ["(a+b)^2 = a^2 + 2 a b + b^2", "sqrt(2) is irrational", "work to bring 2 kg from rest to 3 m/s is 9 J", "Germany has more people per km^2 than France"] {
+        let p = page(t);
+        let (said, files) = files(&p).expect(t);
+        let (proof, again) = quod_check::Proof::file(&files[0].text).expect("the checker accepts it");
+        assert_eq!(again.to_string(), said);
+        assert_eq!(quod_ask::Grade::proved(&proof), p.answer.as_ref().unwrap().grade);
+        assert!(files[1].text.contains("theorem shown") && !files[1].text.contains("sorry"));
+        assert!(p.json().contains("\"kind\":\"files\""));
+    }
+    let l = page("work to bring 2 kg from rest to 3 m/s is 9 J").text();
+    assert!(l.contains("Newton's second law") && l.contains("No person has compared our wording"), "{l}");
+}
+#[test]
+fn figures_come_from_sources() {
+    let p = page("the population of France is 1000");
+    assert_eq!(title(&p), "A source says");
+    // France has fewer people on a square kilometre by all sources, which is no proof of the opposite question but numbers against it
+    assert_eq!(title(&page("France has more people per km^2 than Germany")), "Does not follow");
+    // Two sources for the land of France are 18 % apart
+    let p = page("France has more people per km^2 than Spain");
+    assert_eq!(title(&p), "Follows", "{}", p.text());
+}
+#[test]
+fn a_notebook_says_the_same() {
+    let ask = |t: &str| { let mut k: Kernel = quod_all::shared().kernel(); quod_all::reply(&mut k, t, &cx()) };
+    let r = ask("prove that (a+b)^2 = a^2 + 2 a b + b^2").unwrap_or_else(|m| panic!("{m}"));
+    assert_eq!((r.reply.title.as_str(), r.reply.grade), ("Proved", quod_kernel::Grade::Proved));
+    assert!(r.cards.iter().any(|c| matches!(c.body, Body::Files { .. })));
+    for (t, title) in [("is it true that (a+b)^2 = a^2 + b^2", "False"), ("a^2 + b^2 >= 2 a b", "Proved"), ("if x^2 = 5x then x = 5", "False"), ("(a+b)^2 = a^2 + b^2", "False"), ("work to bring 2 kg from rest to 3 m/s is 9 J", "Follows")] {
+        let r = ask(t).unwrap_or_else(|m| panic!("{t}: {m}"));
+        assert_eq!(r.reply.title, title, "{t}: {:?}", r.reply.words);
+        // What rests on a law has no mark of the kernel, which knows no word for it
+        if title == "Follows" { assert_eq!(r.reply.grade, quod_kernel::Grade::NoClaim); }
+    }
+    assert!(ask("every even number above 2 is a sum of two primes").is_err_and(|m| m.starts_with("I can't tell")));
+}
+/// Without words such as "is it true", a letter with a property is something that is supposed
+#[test]
+fn letters_and_numbers_alone() {
+    for t in ["n is even", "n is prime", "x is an integer"] { assert!(page(t).answer.is_none(), "{t}"); }
+    assert!(page("prove that P = NP").problem.is_some_and(|p| p.message.contains("NP")));
+    assert!(!["Proved", "False"].contains(&title(&page("AB = BA")).as_str()));
+    for (t, begins) in [("3 is prime", "Yes"), ("prove that sqrt(4) is irrational", "It does not hold: √4 = 2"), ("prove that 97 is prime", "Yes"), ("is it true that 91 is prime", "No, 91 = 7 * 13"), ("12 is divisible by 5", "It does not hold: 12 leaves the remainder 2"), ("6 is even", "6 is even")] {
+        let p = page(t);
+        assert!(p.answer.as_ref().is_some_and(|a| a.lines[0].text.starts_with(begins)), "{t}\n{}", p.text());
+    }
+}
+/// A session may have given a letter a value: then it is no letter of a rule any more
+#[test]
+fn a_letter_with_a_value() {
+    let mut k: Kernel = quod_all::shared().kernel();
+    let mut title = |t: &str| quod_all::reply(&mut k, t, &cx()).map_or(String::new(), |r| r.reply.title);
+    assert_eq!(title("(a+b)^2 = a^2 + b^2"), "False");
+    title("Set[a, 0]");
+    assert_ne!(title("(a+b)^2 = a^2 + b^2"), "False");
+}

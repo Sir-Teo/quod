@@ -80,6 +80,6 @@ The part of Quod that finds proofs is large and may have faults. It doesn't matt
 - It can't read your own proof yet and tell you which line is wrong.
 - Numbers from the world, such as a population, can't be proved. A source says them.
 
-```ask
+```ask refused
 every even number above 2 is a sum of two primes
 ```

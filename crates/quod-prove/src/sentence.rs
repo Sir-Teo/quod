@@ -29,6 +29,8 @@ pub fn read(text: &str) -> Option<Reading> {
     if let Some(r) = strip(&t, "is ").filter(|r| relation(r).is_some() || r.contains(" for all ") || r.contains(" for every ")) { t = r; asked = true; }
     if let Some(r) = strip_end(&t, &[" is true", " true"]) { t = r; }
     if let Some(k) = t.find(" true for ") { t.replace_range(k..k + 5, ""); }
+    // P = NP is no statement about N times P, and AB = BA may speak of matrices
+    if let Some(w) = t.split(|c: char| !c.is_alphanumeric()).find(|w| w.len() > 1 && w.chars().all(|c| c.is_ascii_uppercase())) { return asked.then(|| Reading::Unread(w.into(), true)) }
     let mut r = Reader { letters: vec![], given: vec![], asked, fresh: vec!["n", "m", "k", "j"], numbers: false };
     match r.sentence(&t) {
         Ok(claim) => {

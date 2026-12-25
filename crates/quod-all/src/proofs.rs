@@ -16,16 +16,21 @@ pub fn ask(s: &System, text: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&s
     let t = text.trim();
     if t.len() > 600 || t.contains('\n') { return None }
     if let Some(p) = figure(t, brain, old).or_else(|| denser(t)) { return Some(Asked::done(p)) }
-    let words = ["prove", "proof", "show", "is it true", "verify", "can you prove", "does it hold"].iter().any(|w| t.to_lowercase().starts_with(w));
+    let low = t.to_lowercase();
+    // Words that ask about a statement and nothing else
+    let words = ["prove", "proof", "show that", "is it true", "verify", "can you prove", "does it hold", "true or false"].iter().any(|w| low.starts_with(w));
     match quod_prove::read(t)? {
         Read::Done(j) => {
             if let Outcome::Unread(w) = &j.outcome {
+                // "what is x if 4x = 36" and "sum of 1/k for k = 1 to infinity" have an if or a for, and are no statements
                 let formulas = sides(t);
-                if !j.asked && !formulas.as_ref().is_some_and(|(a, b)| rule(a, b)) { return None }
+                if w.len() > 1 && w.chars().all(|c| c.is_ascii_uppercase()) { return Some(Asked::done(unread(t, w))) }
+                if !words && (t.contains('[') || !formulas.as_ref().is_some_and(|(a, b)| rule(a, b))) { return None }
                 let mut o = old(t, brain);
-                if verdict(&o.page) || o.page.answer.is_some() && !words && j.asked { return Some(o) }
+                // "verify that y = sin(x) is a solution of y'' + y = 0" has a reader of its own. A list of solutions is no answer to "prove"
+                if verdict(&o.page) || o.page.answer.as_ref().is_some_and(|a| !a.title.starts_with("Solution")) { return Some(o) }
                 // The claim itself is what the older readers know under the words around it
-                if let Some((a, b)) = formulas.filter(|_| words || !j.asked) {
+                if let Some((a, b)) = formulas {
                     let c = old(&format!("is {a} = {b} right"), brain);
                     if verdict(&c.page) { o = c; o.page.query = t.into(); return Some(o) }
                 }
@@ -39,16 +44,22 @@ pub fn ask(s: &System, text: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&s
             Some(Asked::done(page(s, t, j)))
         }
         Read::Open(st, asked) => {
+            // Whether 97 is prime is settled by a test that has no proof file
+            if let (true, Claim::Prime(n)) = (st.letters.is_empty() && st.given.is_empty(), &st.claim) { return Some(old(&format!("is {n} prime"), brain)) }
             // Sums of numbers have an older reader that says more about them
-            if st.letters.is_empty() && !words {
-                let o = old(t, brain);
-                return if o.page.problem.is_none() { Some(o) } else { Some(Asked::done(page(s, t, quod_prove::settle(st, asked)))) };
+            if st.letters.is_empty() && !words && matches!(st.claim, Claim::Rel(..)) || !asked && !plain(&st) { return None }
+            // "n is even" and "x is an integer" suppose something about a letter
+            if let Claim::Rest { of: e, .. } | Claim::Whole(e) | Claim::Prime(e) = &st.claim {
+                if e.as_sym().is_some_and(|x| t.starts_with(&format!("{x} is "))) { return None }
             }
-            if !asked && !plain(&st) { return None }
+            // "x is 2" and "x^2 = 4 for x > 0" say something about an x that is to be found
+            let looked_for = !words && !["is ", "if "].iter().any(|w| low.starts_with(w)) && st.letters.len() == 1 && !st.has(DOTS) && matches!(st.claim, Claim::Rel(Rel::Eq, ..));
             let j = quod_prove::settle(st, asked);
+            if looked_for && matches!(j.outcome, Outcome::False(..) | Outcome::CannotTell(_)) { return None }
             if !asked {
-                let common = j.statement.as_ref().is_some_and(|s| matches!(&s.claim, Claim::Rel(_, a, b) if mistake(a) || mistake(b)));
-                match j.outcome { Outcome::Proved(_) | Outcome::TrueIf(..) => {} Outcome::False(..) if common => {} _ => return None }
+                // An equation that does not always hold is one to solve or to draw, and a = b = 3 gives values, unless it looks like a rule that somebody has wrong
+                let claimed = j.statement.as_ref().is_some_and(|s| match &s.claim { Claim::Rel(r, a, b) => s.has(DOTS) || mistake(a) || mistake(b) || *r != Rel::Eq && rule(a, b), Claim::And(..) | Claim::Or(..) => false, _ => true });
+                match j.outcome { Outcome::Proved(_) | Outcome::TrueIf(..) => {} Outcome::False(..) if claimed => {} _ => return None }
             }
             if matches!(j.outcome, Outcome::CannotTell(_)) {
                 let o = old(t, brain);
@@ -83,9 +94,8 @@ fn rule(a: &Expr, b: &Expr) -> bool { !a.is_atom() && !b.is_atom() && letters(a)
 fn plain(s: &Statement) -> bool {
     if !s.given.is_empty() { return true }
     match &s.claim {
-        Claim::Rel(Rel::Eq, a, b) => !a.is_atom() && !b.is_atom() && letters(a) == letters(b),
-        // x^2 + 1 > 0 is an inequality to be solved, with all numbers as its answer
-        Claim::Rel(_, a, b) => { let mut v = letters(a); v.extend(letters(b)); v.sort(); v.dedup(); v.len() > 1 && [a, b].iter().all(|e| e.as_sym().is_none()) }
+        Claim::Rel(Rel::Eq, a, b) => s.has(DOTS) || !a.is_atom() && !b.is_atom() && letters(a) == letters(b),
+        Claim::Rel(_, a, b) => a.as_sym().is_none() && b.as_sym().is_none(),
         _ => true,
     }
 }
@@ -111,8 +121,8 @@ fn page(s: &System, t: &str, j: Judged) -> Page {
     let mut p = Page { reading: Reading { area: "Proofs", text: j.reading.clone(), ..Reading::default() }, ..Page::of(t) };
     let st = j.statement.as_ref();
     // Whoever typed only an equation may want it solved
-    if let (false, Some(Claim::Rel(Rel::Eq, a, b)), Some(x)) = (j.asked, st.map(|s| &s.claim), st.and_then(|s| s.letters.first())) {
-        p.reading.others.push(Link::new(format!("an equation for {}", x.name), format!("solve {a} = {b} for {}", x.name)));
+    if let (false, Some(Claim::Rel(r, ..)), Some(x)) = (j.asked, st.filter(|s| !s.has(DOTS)).map(|s| &s.claim), st.and_then(|s| s.letters.first())) {
+        p.reading.others.push(Link::new(format!("an {} for {}", if *r == Rel::Eq { "equation" } else { "inequality" }, x.name), format!("solve {t} for {}", x.name)));
     }
     let answer = |title: &str, lines: Vec<Piece>, grade: Grade, reason: &str, conditions: Vec<Piece>| Some(Answer { title: title.into(), lines, value: None, decimal: None, unit: None, grade, reason: reason.into(), conditions });
     match &j.outcome {
@@ -143,10 +153,11 @@ fn page(s: &System, t: &str, j: Judged) -> Page {
             lines.push(match (sides, st.map(|s| &s.claim)) {
                 (Some((l, r)), _) if v.is_empty() => format!("The left side is {l} and the right side is {r}"),
                 (Some((l, r)), _) => format!("For {at}{fits} the left side is {l} and the right side is {r}"),
+                (None, Some(c)) if v.is_empty() => format!("It does not hold{}", why(c, v)),
                 (None, Some(c)) => format!("For {at}{fits} it does not hold{}", why(c, v)),
                 _ => format!("For {at}{fits} it does not hold"),
             }.into());
-            p.answer = answer("False", lines, Grade::EXACT, "Worked out exactly for these numbers. One case where it fails is enough", vec![]);
+            p.answer = answer("False", lines, Grade::EXACT, if v.is_empty() { "Worked out exactly" } else { "Worked out exactly for these numbers. One case where it fails is enough" }, vec![]);
             if let Some(Claim::Rel(Rel::Eq, a, b)) = st.filter(|s| s.given.is_empty()).map(|s| &s.claim) {
                 let d = Expr::call("Expand", vec![Expr::call("Subtract", vec![a.clone(), b.clone()])]);
                 if let Some(d) = s.kernel().answer(&d, quod_host::page::limits(5_000_000)).value().ok().filter(|d| d.leaves() < 40 && !d.variables().is_empty()) {
@@ -175,6 +186,7 @@ fn why(c: &Claim, v: &Values) -> String {
         Claim::Prime(e) => at(e).and_then(|r| { let n = r.to_i64()?; let p = (2..).take_while(|p| p * p <= n).find(|p| n % p == 0)?; Some(format!(": {n} = {p} * {}", n / p)) }).unwrap_or_default(),
         Claim::Rest { of, by, .. } => at(of).map_or(String::new(), |r| format!(": {r} leaves the remainder {} when divided by {by}", r.num().div_floor(&(*by).into()).1)),
         Claim::Whole(e) => at(e).map_or(String::new(), |r| format!(": this gives {r}")),
+        Claim::NoRoot(n) => (0..=*n).take_while(|r| r.saturating_mul(*r) <= *n).find(|r| r * r == *n).map_or(String::new(), |r| format!(": √{n} = {r}")),
         _ => String::new(),
     }
 }

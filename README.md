@@ -104,6 +104,7 @@ Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one ques
 - **People and countries:** some eighty figures by year with their source, the chance to live to an age, school marks
 - **Files:** a pasted table, CSV or JSON becomes a table with charts; workbooks, archives, pictures and sound in the language, with your leave
 - **Other areas:** graphs, molecules
+- **Is it always true?** "is it true that (a+b)^2 = a^2 + b^2" gets numbers for which it fails, or a [proof file](proof/README.md) that two small checkers and Lean 4 can read, or "I can't tell". What rests on a law of nature is called *follows*, and the law is named
 - **Your own working:** pasted line by line, it finds the first line that does not follow
 
 ## What doesn't yet
@@ -137,6 +138,7 @@ cargo build --release -p quod-cli && python3 tests/oracle/compare.py 1 50
 | `quod-poly` | polynomials, factoring, Gröbner bases |
 | `quod-check` | the independent checker |
 | `quod-proof` | the checker of [proof files](proof/FORMAT.md), which needs nothing else from Quod; also a program, `quod-proof FILE` |
+| `quod-prove` | reads statements, looks for numbers against them and for proofs, and writes proof files, also for Lean 4; nothing in it is trusted |
 | `quod-kernel`, `quod-code` | the [evaluator](docs/FOUNDATION.md), in which every value carries its conditions, and compiled numerics |
 | `quod-bridge` | what the kernel does not have itself, from the engine and the specialised crates; replies as screens show them |
 | `quod-engine` | older calculus, solvers and checks behind the bridge; plain-English input |

@@ -90,7 +90,7 @@ pub fn settle(s: Statement, asked: bool) -> Judged {
         let sides = sides(&s.claim, &v);
         return done(s.say(false), s, Outcome::False(v, sides));
     }
-    let tried = || format!("I found no numbers that contradict it, among {} sets that fit the conditions.", search.tried);
+    let tried = if s.letters.is_empty() { "It speaks of these numbers only, and I could not work it out.".into() } else { format!("I found no numbers that contradict it, among {} sets that fit the conditions.", search.tried) };
     if s.all_claims().any(|c| matches!(c, Claim::TwoPrimes(_))) { return done(s.say(false), s, Outcome::CannotTell(two_primes())) }
     let s = with_conditions(s);
     let added: Vec<Claim> = s.given[..s.added].to_vec();
@@ -102,7 +102,7 @@ pub fn settle(s: Statement, asked: bool) -> Judged {
             return done(s.say(*any), s, if added.is_empty() { Outcome::Proved(f) } else { Outcome::TrueIf(added, f) });
         }
     }
-    let why = if s.has("Sqrt") { format!("Roots can't stand in a proof yet. {}", tried()) } else { format!("I have no proof. {}", tried()) };
+    let why = if s.has("Sqrt") { format!("Roots can't stand in a proof yet. {}", tried) } else { format!("I have no proof. {}", tried) };
     done(s.say(false), s, Outcome::CannotTell(why))
 }
 fn sides(c: &Claim, v: &Values) -> Option<(Rat, Rat)> {

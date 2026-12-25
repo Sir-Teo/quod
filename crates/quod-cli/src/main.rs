@@ -43,6 +43,7 @@ For questions about dates:
 
 After ask:
   --json                   the page as JSON, described in docs/ASK.md
+  --proof, --lean          only the proof file of a statement, for a checker or for Lean 4
   Without a question the text is read from standard input, several lines at once,
   so that working can be checked line by line.
 
@@ -80,7 +81,9 @@ fn who(args: &mut Vec<String>) -> Result<quod_ask::Context, &'static str> {
     Ok(cx)
 }
 fn ask(mut args: Vec<String>, cx: quod_ask::Context) -> i32 {
-    let json = args.iter().position(|a| a == "--json").map(|k| args.remove(k)).is_some();
+    let mut option = |name: &str| args.iter().position(|a| a == name).map(|k| args.remove(k)).is_some();
+    let json = option("--json");
+    let file = if option("--proof") { Some(0) } else if option("--lean") { Some(1) } else { None };
     let mut q = args.join(" ");
     if q.is_empty() && std::io::stdin().read_to_string(&mut q).is_err() {
         eprintln!("Can't read the question");
@@ -89,6 +92,16 @@ fn ask(mut args: Vec<String>, cx: quod_ask::Context) -> i32 {
     let areas = quod_all::system();
     let mut k = areas.kernel();
     let page = quod_all::door::open(&areas, &q, &cx, &mut k).0.finish(&mut k);
+    if let Some(n) = file {
+        // The file and nothing else, so that it can go to a checker
+        let text = page.cards.iter().find_map(|c| match &c.body { quod_ask::Body::Files { files, .. } => files.get(n), _ => None });
+        let Some(f) = text else {
+            eprint!("There is no proof file for this.\n\n{}", page.text());
+            return 1;
+        };
+        print!("{}", f.text);
+        return 0;
+    }
     if json { println!("{}", page.json()) } else { print!("{}", page.text()) }
     page.problem.is_some() as i32
 }

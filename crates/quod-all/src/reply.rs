@@ -31,6 +31,13 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
         }
         return told(door::small(shared(), src, &small, cx, k).finish(k)).map_err(|m| m.unwrap_or("This calculation has no answer".into()));
     }
+    // A statement, unless its letters have a value here or it is written in the language
+    let words = src.split(|c: char| !c.is_alphanumeric()).filter(|w| w.starts_with(char::is_alphabetic));
+    if !src.contains(['[', '{', '"', ';']) && !src.contains("==") && !words.clone().any(|w| k.knows(Sym::new(w))) {
+        if let Some(a) = crate::proofs::ask(shared(), src, k, &mut |t, k| door::open(shared(), t, cx, k).0) {
+            return told(a.finish(k)).map_err(|m| m.unwrap_or("There is no answer".into()));
+        }
+    }
     // A curve with letters in it, unless they are more than letters here
     let own = |k: &Kernel, e: &Expr| e.variables().iter().any(|v| v.as_sym().is_some_and(|s| k.knows(s)));
     if let Some(page) = quod_ask::family(src).filter(|_| quod_ask::formula(src).is_none_or(|e| !own(k, &e))) {
