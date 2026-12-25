@@ -7,6 +7,7 @@ pub mod help;
 pub mod index;
 pub mod layout;
 pub mod link;
+mod loose;
 mod model;
 pub mod page;
 pub mod read;

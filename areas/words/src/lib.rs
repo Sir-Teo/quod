@@ -76,20 +76,20 @@ pub const AREA: Area = Area::new("words", "Words", &[
         .examples(&[("british spelling of color", "{\"American\" -> \"color\", \"British\" -> \"colour\"}"), ("american spelling of centre", "{\"American\" -> \"center\", \"British\" -> \"centre\"}"), ("SpellingVariants[\"table\"]", "refused one spelling")]),
 
     // ---------- forms ----------
-    Entry::run("Pluralize[noun: EnglishWord] -> Text", "the plural of a noun", Sourced, form::plural).revision(2).cite(SCOWL)
+    Entry::run("Pluralize[noun: EnglishWord] -> Text", "the plural of a noun", Sourced, form::plural).worked_out().revision(2).cite(SCOWL)
         .ask(&[concat!("(plural|plurals|plural form) (of|for|) ", the!(), " {noun}"), "{noun} (plural|in the plural|plural form)", "more than one {noun}"])
         .examples(&[("plural of mouse", "\"mice\""), ("plural of child", "\"children\""), ("plural of box", "\"boxes\""), ("plural of information", "refused hardly ever"), ("plural of city", "\"cities\""), ("plural of sheep", "\"sheep\""), ("plural of person", "\"people\""), ("plural of staff", "\"staffs\""), ("plural of genius", "\"geniuses\""), ("Pluralize[\"attorney general\"]", "\"attorneys general\""), ("Pluralize[\"major general\"]", "\"major generals\""), ("plural of octopus", "\"octopuses\""), ("Pluralize[\"mother-in-law\"]", "\"mothers-in-law\""), ("Pluralize[\"mice\"]", "refused plural of mouse already")]),
-    Entry::run("Singularize[noun: EnglishWord] -> Text", "the singular of a plural", Sourced, form::singular).cite(SCOWL)
+    Entry::run("Singularize[noun: EnglishWord] -> Text", "the singular of a plural", Sourced, form::singular).worked_out().cite(SCOWL)
         .ask(&[concat!("(singular|singular form) (of|for) ", the!(), " {noun}"), "{noun} (singular|in the singular)"])
         .examples(&[("singular of geese", "\"goose\""), ("singular of criteria", "\"criterion\""), ("Singularize[\"boxes\"]", "\"box\""), ("Singularize[\"happy\"]", "refused not the plural")]),
-    Entry::run("PastTense[verb: EnglishWord] -> Text", "the past tense of a verb", Sourced, form::past).revision(2).cite(SCOWL)
+    Entry::run("PastTense[verb: EnglishWord] -> Text", "the past tense of a verb", Sourced, form::past).worked_out().revision(2).cite(SCOWL)
         .ask(&[concat!("(past tense|simple past|past form|past) of ", the!(), " {verb}"), "{verb} (past tense|in the past tense|simple past)"])
         .cards(&[("All forms", "VerbForms[verb]")])
         .examples(&[("past tense of go", "\"went\""), ("past tense of swim", "\"swam\""), ("past tense of stop", "\"stopped\""), ("past tense of play", "\"played\""), ("past tense of lead", "\"led\""), ("past tense of cost", "\"cost\""), ("past tense of relay", "\"relayed\""), ("PastTense[\"went\"]", "refused the past tense of go"), ("PastTense[\"table\"]", "\"tabled\"")]),
-    Entry::run("VerbForms[verb: EnglishWord] -> Any", "all forms of a verb", Sourced, form::verbs).revision(2).cite(SCOWL)
+    Entry::run("VerbForms[verb: EnglishWord] -> Any", "all forms of a verb", Sourced, form::verbs).worked_out().revision(2).cite(SCOWL)
         .ask(&[concat!("(conjugate|conjugation of|verb forms of|forms of the verb|principal parts of) ", the!(), " {verb}"), concat!("(past participle|present participle|participle|ing form|gerund|third person) (of|for) ", the!(), " {verb}"), "{verb} (past participle|verb forms|conjugation)"])
         .examples(&[("past participle of write", "{\"base form\" -> \"write\", \"he, she, it\" -> \"writes\", \"past tense\" -> \"wrote\", \"past participle\" -> \"written\", \"-ing form\" -> \"writing\"}"), ("VerbForms[\"be\"]", "{\"base form\" -> \"be\", \"he, she, it\" -> \"is\", \"past tense\" -> \"was\", \"past participle\" -> \"been\", \"-ing form\" -> \"being\"}"), ("VerbForms[\"beauty\"]", "refused as a verb")]),
-    Entry::run("ComparativeForms[adjective: EnglishWord] -> Any", "the comparative and the superlative of an adjective or an adverb", Sourced, form::compare).revision(2).cite(SCOWL)
+    Entry::run("ComparativeForms[adjective: EnglishWord] -> Any", "the comparative and the superlative of an adjective or an adverb", Sourced, form::compare).worked_out().revision(2).cite(SCOWL)
         .ask(&[concat!("(comparative|superlative|comparative form|superlative form|comparative and superlative|comparison) (of|for) ", the!(), " {adjective}"), "{adjective} (comparative|superlative|comparative and superlative)"])
         .examples(&[("comparative of good", "{\"comparative\" -> \"better\", \"superlative\" -> \"best\"}"), ("superlative of happy", "{\"comparative\" -> \"happier\", \"superlative\" -> \"happiest\"}"), ("comparative of fun", "{\"comparative\" -> \"more fun\", \"superlative\" -> \"most fun\"}"), ("comparative of big", "{\"comparative\" -> \"bigger\", \"superlative\" -> \"biggest\"}"), ("ComparativeForms[\"beautiful\"]", "{\"comparative\" -> \"more beautiful\", \"superlative\" -> \"most beautiful\"}"), ("ComparativeForms[\"table\"]", "refused neither as an adjective")]),
 
@@ -106,10 +106,10 @@ pub const AREA: Area = Area::new("words", "Words", &[
     Entry::run("Pronunciation[word: EnglishWord] -> Text", "how a word is said, in the International Phonetic Alphabet", Sourced, sound::pronunciation).cite(CMU)
         .ask(&[concat!("how (do you|do i|to|is) (pronounce|say the word) ", the!(), " {word}"), concat!("(pronunciation|phonetic spelling|ipa|phonetic transcription) (of|for) ", the!(), " {word}"), "{word} (pronunciation|ipa|pronounced)", "how is {word} pronounced"])
         .examples(&[("Pronunciation[\"happy\"]", "\"/\u{2c8}h\u{e6}pi/\""), ("Pronunciation[\"colonel\"]", "\"/\u{2c8}k\u{25d}n\u{259}l/\""), ("Pronunciation[\"flumpish\"]", "refused not in the dictionary")]),
-    Entry::run("ArticleBefore[word: EnglishWord] -> Text", "does a or an stand before a word?", Sourced, sound::article).cite(CMU)
+    Entry::run("ArticleBefore[word: EnglishWord] -> Text", "does a or an stand before a word?", Sourced, sound::article).worked_out().cite(CMU)
         .ask(&["(a or an|article|article a or an|is it a or an|a or an article|do you say a or an) [(before|with|in front of|for)] {word}"])
         .examples(&[("a or an hour", "\"an hour\""), ("article a or an before university", "\"a university\""), ("is it a or an apple", "\"an apple\""), ("ArticleBefore[\"honest\"]", "\"an honest\""), ("ArticleBefore[\"flumpish\"]", "refused not in the dictionary")]),
-    Entry::run("WordSyllables[text: SpokenText] -> Integer", "how many syllables a word or a sentence has as it is said", Sourced, sound::count).cite(CMU)
+    Entry::run("WordSyllables[text: SpokenText] -> Integer", "how many syllables a word or a sentence has as it is said", Sourced, sound::count).worked_out().cite(CMU)
         .ask(&["how many syllables are in {text}", "how many syllables [(are|are there)] in [(the word|the name|the phrase|the sentence|the text|the following text)] {text}", "how many syllables (does|has) [(the word|the name|the phrase|the sentence|the text)] {text} [have]", "(syllables|number of syllables|syllable count) (of|in|for) [(the word|the name|the phrase|the sentence|the text)] {text}"])
         .examples(&[("how many syllables in banana", "3"), ("syllables in people", "2"), ("WordSyllables[\"strengths\"]", "1"), ("how many syllables in an old silent pond", "5"), ("syllables in \"A frog jumps into the pond.\"", "7"), ("WordSyllables[\"17\"]", "refused sentence in letters")]),
 

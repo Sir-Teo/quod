@@ -15,6 +15,12 @@ fn int(n: i64) -> Int {
     Int::from(n)
 }
 pub fn rational(t: &str) -> Option<Rat> {
+    // "1,234" is one number; "1,2" and "(4,6)" are two and never 12 or 46
+    let b = t.trim().as_bytes();
+    let digits = |k: usize| b[k + 1..].iter().take_while(|c| c.is_ascii_digit()).count();
+    if (0..b.len()).any(|k| b[k] == b',' && (k == 0 || !b[k - 1].is_ascii_digit() || digits(k) != 3)) {
+        return None;
+    }
     let t = t.trim().replace(',', "");
     Rat::parse(&t).or_else(|| quod_engine::arith::canon(&undecimal(&constant(&t)?)).as_rat())
 }

@@ -29,16 +29,16 @@ pub fn is(e: &Expr) -> bool {
 pub fn is_any(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| find(t).is_some())
 }
-/// The rocks that the pages of the USGS name, and three more, with their kind and how they form.
-const ROCKS: [(&str, &str, &str); 14] = [
+/// The rocks that the pages of the USGS name, and two more, with their kind and how they form.
+const ROCKS: [(&str, &str, &str); 13] = [
     ("granite diorite gabbro peridotite", "igneous, intrusive", "from molten rock that cools very slowly deep inside the Earth, so its grains are coarse"),
     ("basalt andesite rhyolite", "igneous, extrusive", "from lava that cools quickly at the surface, so its grains are very fine"), ("obsidian", "igneous, extrusive", "from lava that cools so quickly that it becomes a glass"),
     ("shale", "sedimentary", "from clay that is buried, pressed and cemented"), ("siltstone", "sedimentary", "from silt that is buried, pressed and cemented"), ("sandstone", "sedimentary", "from sand that is buried, pressed and cemented"),
     ("conglomerate", "sedimentary", "from pebbles in sand or mud that are buried, pressed and cemented"), ("limestone", "sedimentary", "from the remains of living things, or directly out of water"),
     ("phyllite schist gneiss", "metamorphic", "from another rock that is changed by heat and pressure without melting; its flat grains lie in one direction"),
     ("quartzite", "metamorphic", "from another rock, mostly sandstone, that is changed by heat and pressure without melting"), ("marble", "metamorphic", "from another rock, mostly limestone, that is changed by heat and pressure without melting"),
-    // From here on by Wikipedia
-    ("slate", "metamorphic", "from shale that is changed by pressure and mild heat; it splits into thin plates"), ("chalk", "sedimentary", "from the hard parts of tiny living things on the floor of a sea; it is a soft limestone"), ("pumice", "igneous, extrusive", "from lava full of gas that a volcano throws out; it is a foam of glass"),
+    // From here on by the National Park Service
+    ("slate", "metamorphic", "from another rock that is changed by heat and pressure without melting; it is made of sheets that show the direction of the pressure"), ("pumice", "igneous, extrusive", "from lava full of gas in a great explosive eruption; it is a froth of very thin walls and weighs very little"),
 ];
 fn rock_of(t: &str) -> Option<(&'static str, usize)> {
     let t = plain(t);
@@ -52,7 +52,7 @@ pub fn is_rock(e: &Expr) -> bool {
 }
 pub fn rock(cx: &mut Cx, a: &[Expr]) -> R {
     let Some((_, k)) = a[0].as_str().and_then(rock_of) else { return cx.refuse(No::Input, say!("There is no rock {e} here", e = a[0])) };
-    if k > 10 { source(cx, "Wikipedia", "the articles Slate, Chalk and Pumice", "CC BY-SA 4.0") } else { source(cx, "U.S. Geological Survey", "What are igneous, sedimentary and metamorphic rocks?", "public domain") }
+    if k > 10 { source(cx, "U.S. National Park Service", "Metamorphic Rocks; Igneous Rocks", "public domain") } else { source(cx, "U.S. Geological Survey", "What are igneous, sedimentary and metamorphic rocks?", "public domain") }
     done(Expr::list(vec![rule("kind", Expr::str(ROCKS[k].1)), rule("how it forms", Expr::str(ROCKS[k].2))]))
 }
 fn from(cx: &mut Cx) {

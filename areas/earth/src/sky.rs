@@ -5,7 +5,8 @@ use quod_area::{say, Cx, No, R};
 use quod_expr::Expr;
 use quod_num::Rat;
 
-/// First km/h, tenths of m/s, knots and mph of each force. The steps are rounded in each unit by itself, so the unit of the question decides.
+/// First km/h, tenths of m/s, knots and mph of each force. The km/h are the first whole number at or above 3.6 * 0.836 (B - 1/2)^(3/2),
+/// the formula of the scale in the NOAA handbook; only force 1 begins at 1, because calm ends there. The steps are rounded in each unit by itself, so the unit of the question decides.
 const WIND: [[i64; 4]; 13] = [[0, 0, 0, 0], [1, 3, 1, 1], [6, 16, 4, 4], [12, 34, 7, 8], [20, 55, 11, 13], [29, 80, 17, 19], [39, 108, 22, 25], [50, 139, 28, 32], [62, 172, 34, 39], [75, 208, 41, 47], [89, 245, 48, 55], [103, 285, 56, 64], [118, 327, 64, 73]];
 const NAMES: [(&str, &str); 13] = [
     ("calm", "smoke rises straight up"), ("light air", "smoke shows the direction, wind vanes do not move"), ("light breeze", "felt on the face; leaves rustle"), ("gentle breeze", "leaves and small twigs move all the time; a light flag stands out"),

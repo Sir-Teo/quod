@@ -76,7 +76,7 @@ pub const AREA: Area = Area::new("prices", "Prices and money", &[
             ("InflationRate[2022, \"UK\"]", "Quantity[91/10, \"%\"]"), ("InflationRate[1975, \"UK\"]", "Quantity[242/10, \"%\"]"), ("InflationRate[2022, \"EA\"]", "Quantity[84/10, \"%\"]"),
             ("inflation in 1980", "{\"United States, 1980\" -> Quantity[27/2, \"%\"], \"United Kingdom, 1980\" -> Quantity[18, \"%\"]}"),
         ]),
-    Entry::run("InflationBetween[from: PastTime, to: PastTime = \"today\", place: PricePlace = \"US\"] -> Any", "how much consumer prices rose between two times", Sourced, past::risen).cite(PRICES)
+    Entry::run("InflationBetween[from: PastTime, to: PastTime = \"today\", place: PricePlace = \"US\"] -> Any", "how much consumer prices rose between two times", Sourced, past::risen).worked_out().cite(PRICES)
         .ask(&["inflation (between|from) {from} (and|to) {to} in {place}", "(inflation|cumulative inflation|total inflation) (between|from) {from} (and|to) {to}", "how much have prices (risen|gone up|increased) since {from}"])
         .examples(&[("InflationBetween[{2000, 1}, {2010, 1}]", "{\"prices rose by\" -> Quantity[284/10, \"%\"], \"on average every year\" -> Quantity[25/10, \"%\"]}"), ("InflationBetween[2020, 1990]", "refused earlier one"), ("inflation between 1990 and 2020", "InflationBetween[1990, 2020, \"US\"]")]),
     Entry::run("BuyingPowerLost[risen: MoneyQuestion] -> Any", "what part of its value money lost while prices rose, from the result of InflationBetween", Exact, past::lost).cite("prices that are twice as high leave half of the value")

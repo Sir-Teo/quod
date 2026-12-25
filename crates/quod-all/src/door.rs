@@ -211,11 +211,12 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let around = text.split_once('"').and_then(|(a, r)| Some([a, r.rsplit_once('"')?.1])).map_or(text.to_string(), |p| p.concat());
     let long = !pasted && (around.contains('\n') || around.len() > 1500 || text.len() > 200_000);
     let files = brain.outside();
-    let ask = |t: &str| {
+    let session = || {
         let mut k = dated(s.kernel(), cx);
         files.iter().for_each(|f| k.lend_outside(f.clone()));
-        page::ask(&s.reader, &mut k, t)
+        k
     };
+    let ask = |t: &str| page::ask(&s.reader, &mut session(), t);
     let mine = if named || long { None } else { Some(ask(units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
     let Some(p) = mine else {
         let old = quod_ask::open(whole, cx, brain);
@@ -229,7 +230,7 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
                 (Asked::done(page), By::Areas)
             }
             None if named || long || old.page.problem.is_none() => (nearby(s, text, old, cx, brain), By::Before),
-            None => reworded(s, text, &ask, cx, brain).or_else(|| respelt(s, text, cx, brain)).unwrap_or_else(|| (nearby(s, text, old, cx, brain), By::Before)),
+            None => reworded(s, text, &ask, cx, brain).or_else(|| respelt(s, text, cx, brain)).or_else(|| old.page.problem.as_ref().filter(|p| unread(&p.message)).map(|_| page::nearly(&s.reader, &mut session(), text)).filter(answered).map(|p| (Asked::done(Page { query: text.trim().into(), ..show(s, &p) }), By::Areas))).unwrap_or_else(|| (nearby(s, text, old, cx, brain), By::Before)),
         };
     };
     let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.at(k).name)]);
@@ -266,6 +267,10 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let vague = |m: &str| m.starts_with("This cannot be computed yet") || m.ends_with("fits these values");
     let general = |m: &str| m.starts_with("This was not understood") || m.starts_with("The word") || vague(m);
     if vague(&says(&mine)) && !general(&says(&old.page)) { (old, By::Before) } else { (Asked::done(mine), By::Areas) }
+}
+/// Does this only say that nobody understood the text? Any other reason is a better answer than a reading that nearly fits.
+fn unread(m: &str) -> bool {
+    m.starts_with("The word") || m.starts_with("This was not understood") || ["is not a unit that is known", "can't make sense", "side by side", "looks like a unit", "I don't know what", "Some numbers come before", "The input ends"].iter().any(|t| m.contains(t))
 }
 /// Did the areas answer this, with more than the question itself?
 fn answered(p: &page::Page) -> bool {
@@ -338,6 +343,15 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
     if let Some(m) = s.reader.waiting(text).or_else(|| s.reader.lacking(text)) {
         p.message = m;
     }
+    // The place of a phrase that did not get what it needs says more than that nothing was understood
+    if unread(&p.message) {
+        if let Some(m) = Some(text).filter(|t| t.len() < 400).and_then(|t| s.reader.misfit(t, false)) {
+            p.message = m;
+        }
+    }
+    if let Some(m) = quod_ask::hint(&text.to_lowercase()).filter(|_| unread(&p.message)) {
+        p.message = m.into();
+    }
     let mut near: Vec<Link> = vec![];
     if let [(w, v, _)] = &slips(s, text)[..] {
         let meant: Vec<&String> = v.iter().take(4).filter(|v| first(s, &text.replace(w.as_str(), v), cx, brain).0.page.answer.is_some()).collect();
@@ -345,6 +359,13 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
             let v: Vec<&str> = meant.iter().map(|m| m.as_str()).collect();
             p.message = format!("The word \"{w}\" is not known here. Did you mean {}?", v.join(" or "));
             near.extend(meant.iter().map(|m| text.replace(w.as_str(), m)).map(|t| Link::new(t.clone(), t)));
+        }
+    }
+    if near.is_empty() && unread(&p.message) && !quod_ask::EXAMPLES.contains(&text) {
+        let cuts: Vec<(String, String)> = s.reader.without(text).into_iter().filter(|c| first(s, &c.1, cx, brain).0.page.answer.is_some()).take(2).collect();
+        if let Some((w, rest)) = cuts.first() {
+            p.message = format!("This was understood only without the word \"{w}\": \"{rest}\". If that is what you mean, choose it below.");
+            near.extend(cuts.iter().map(|c| Link::new(c.1.clone(), c.1.clone())));
         }
     }
     let own = std::mem::take(&mut p.nearest);

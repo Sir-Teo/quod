@@ -522,6 +522,9 @@ pub struct Entry {
     pub acts: bool,
     #[doc(hidden)]
     pub pasted: Option<fn(&str) -> Option<Expr>>,
+    /// `Some(true)` after `read_off`, `Some(false)` after `worked_out`
+    #[doc(hidden)]
+    pub looks: Option<bool>,
 }
 /// Finds slips in signatures while the area compiles.
 const fn check(s: &str) {
@@ -559,7 +562,7 @@ impl Entry {
     const fn new(sig: &'static str, usage: &'static str, body: Body) -> Entry {
         check(sig);
         assert!(!usage.is_empty(), "say what it is");
-        Entry { sig, usage, body, ask: &[], examples: &[], shown: "", laws: &[], cite: "", cards: &[], taken: "", rests: None, maths: None, revision: 1, valid: &[], letters: &[], units: &[], case: &[], binds: "", hint: "", expert: "", acts: false, pasted: None }
+        Entry { sig, usage, body, ask: &[], examples: &[], shown: "", laws: &[], cite: "", cards: &[], taken: "", rests: None, maths: None, revision: 1, valid: &[], letters: &[], units: &[], case: &[], binds: "", hint: "", expert: "", acts: false, pasted: None, looks: None }
     }
     /// The laws from which a relation or a system follows: `.rests(|| "W: Work[W, F, s]; Weight[F, m, g]")`, described in
     /// docs/AREAS.md. The answer then names them and offers the proof file; the tests refuse a line from which it does not follow.
@@ -689,6 +692,17 @@ impl Entry {
     /// Statements that are true for all arguments of the right kinds, in the names of the parameters.
     pub const fn laws(mut self, laws: &'static [&'static str]) -> Entry {
         self.laws = if cfg!(target_family = "wasm") { &[] } else { laws };
+        self
+    }
+    /// For `Sourced`: its bare numbers are names in the table and no amounts, as in `WebStatus[404]`. The answer then says that it
+    /// was read from the source; without this a call with a number says that it was worked out.
+    pub const fn read_off(mut self) -> Entry {
+        self.looks = Some(true);
+        self
+    }
+    /// For `Sourced`: it calculates with the figures of the source also where the call has only names, as the distance of two airports.
+    pub const fn worked_out(mut self) -> Entry {
+        self.looks = Some(false);
         self
     }
     /// It reaches outside: reads, writes or loads something. Without this its calls to `read` and the like are refused.

@@ -18,7 +18,7 @@ const SAME: &[(&str, &str)] = &[
     ("wat", "what"), ("waht", "what"), ("wht", "what"), ("hwo", "how"), ("wich", "which"), ("teh", "the"), ("procent", "percent"), ("prozent", "percent"),
     ("squareroot", "square root"), ("cuberoot", "cube root"), ("sq", "square"), ("sqrd", "squared"), ("kilo", "kg"), ("kilos", "kg"), ("whats", "what is"), ("picking", "drawing"), ("choosing", "drawing"), ("selecting", "drawing"), ("pulling", "drawing"),
     ("integrating", "integrate"), ("differentiating", "differentiate"), ("solving", "solve"), ("factoring", "factor"), ("factorising", "factor"), ("factorizing", "factor"), ("expanding", "expand"), ("simplifying", "simplify"), ("converting", "convert"), ("rounding", "round"), ("adding", "add"),
-    ("alphabetize", "sort alphabetically"), ("alphabetise", "sort alphabetically"), ("rect", "rectangle"), ("ke", "kinetic energy"), ("pe", "potential energy"), ("calculator", ""), ("smallest", "minimum"), ("biggest", "largest"), ("inscribed", "in"), ("edges", "sides"),
+    ("im", "i am"), ("i'm", "i am"), ("ive", "i have"), ("i've", "i have"), ("theres", "there is"), ("there's", "there is"), ("horsepower", "hp"), ("litre", "liter"), ("alphabetize", "sort alphabetically"), ("alphabetise", "sort alphabetically"), ("rect", "rectangle"), ("ke", "kinetic energy"), ("pe", "potential energy"), ("calculator", ""), ("smallest", "minimum"), ("biggest", "largest"), ("inscribed", "in"), ("edges", "sides"),
 ];
 const JOINS: &[&str] = &["of", "for", "in", "by", "from", "with", "at", "on", "between", "to", "into", "as", "than", "per"];
 const PARTS: &[&str] = &["half", "third", "quarter", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
@@ -113,7 +113,6 @@ const SHAPES: &[(&str, &str)] = &[
     ("population of (people) named|called *", "how many people are named $1"),
     ("(what) (is) (the) latex (code) for|of (the) square root of *", "latex of sqrt($1)"),
     ("write|convert|put|give (me) * in|into|to|as latex", "latex of $1"),
-    ("invoice (for) * hours at * euros plus * vat", "$1 * $2 euros plus $3 vat"),
     ("invoice (for|of|over) (number) * including|incl * vat|tax (,) (net) (amount|price|total)", "$1 including $2 vat"),
     ("invoice (for|of|over) (number) * plus * vat|tax (,) (total|gross) (amount|price)", "$1 plus $2 vat"),
     ("invoice number * net * vat|tax *", "$2 plus $3 vat"),
@@ -200,6 +199,9 @@ fn units(w: &[String]) -> Vec<String> {
     }
     out
 }
+fn edge(w: &str) -> bool {
+    w.split_once('-').is_some_and(|(a, b)| [a, b].iter().all(|x| (1..4).contains(&x.len()) && x.chars().all(char::is_alphanumeric)))
+}
 /// "add up 3 5 8 9" and "sort banana cherry apple": a list that is only lined up.
 fn listed(w: &[String]) -> Option<String> {
     let runs = |from: usize| w[from..].iter().take_while(|x| number(x) && !x.ends_with(',')).count();
@@ -207,6 +209,14 @@ fn listed(w: &[String]) -> Option<String> {
         let n = runs(k);
         // "3 5 and 8", and not "3 5 8 cm"
         return (k + n == w.len() || w[k + n].len() > 2).then(|| [&w[..k], &[w[k..k + n].join(", ")], &w[k + n..]].concat().join(" "));
+    }
+    // "a-b 1 b-c 2 a-c 3": edges with their lengths
+    if let Some(k) = w.iter().position(|x| edge(x)) {
+        let n = w[k..].chunks(2).take_while(|p| p.len() == 2 && edge(&p[0]) && number(&p[1]) && !p[1].ends_with(',')).count();
+        if n > 1 {
+            let list: Vec<String> = w[k..k + 2 * n].chunks(2).map(|p| p.join(" ")).collect();
+            return Some([&w[..k], &[list.join(", ")], &w[k + 2 * n..]].concat().join(" "));
+        }
     }
     let verb = w.first().filter(|x| is(x, &["sort", "order", "arrange", "put", "join", "alphabetically"]))?;
     let from = 1 + is(w.get(1)?, &["alphabetically"]) as usize;
@@ -291,7 +301,7 @@ pub fn turned(t: &str) -> Option<(String, Option<String>)> {
     if t.len() > 300 || t.contains(['\n', '"']) {
         return None;
     }
-    crate::sentences::turned(t).map(|t| (t, None)).or_else(|| comma(t)).or_else(|| pause(t)).or_else(|| powers(t)).or_else(|| grouped(t)).or_else(|| slipped(t)).or_else(|| increased(t)).or_else(|| money(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t))
+    crate::said::meant(t).or_else(|| crate::sentences::turned(t)).map(|t| (t, None)).or_else(|| comma(t)).or_else(|| pause(t)).or_else(|| powers(t)).or_else(|| grouped(t)).or_else(|| slipped(t)).or_else(|| increased(t)).or_else(|| money(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t))
 }
 /// "who is older, joe biden or donald trump": the comma belongs to none of the names.
 fn pause(t: &str) -> Option<(String, Option<String>)> {
@@ -602,6 +612,7 @@ pub fn others(t: &str) -> Vec<String> {
         return sentences;
     }
     let mut out = sentences;
+    out.extend(crate::said::said(polite(t)));
     let mut add = |q: String| if !q.is_empty() && q != t && !out.contains(&q) && out.len() < MOST { out.push(q) };
     let clean = polite(t);
     // A colon after words is a pause, one between digits is not
@@ -641,6 +652,7 @@ pub fn others(t: &str) -> Vec<String> {
     for f in &forms {
         let t = f.join(" ");
         add(t.clone());
+        crate::said::said(&t).into_iter().for_each(&mut add);
         units(f).into_iter().for_each(&mut add);
         shaped(&t).into_iter().for_each(&mut add);
     }
@@ -663,6 +675,9 @@ pub fn others(t: &str) -> Vec<String> {
             add(v.join(" "));
         }
     }
+    // "square in a circle, radius 4" speaks of no 4 square inches
+    let inches = ["square in", "cubic in"].iter().any(|u| t.find(u).is_some_and(|k| !t[..k].trim_end().ends_with(|c: char| c.is_ascii_digit())));
+    out.retain(|q| !inches || !["square in", "cubic in"].iter().any(|u| q.ends_with(u)));
     out
 }
 

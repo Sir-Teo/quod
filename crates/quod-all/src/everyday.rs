@@ -113,7 +113,7 @@ pub fn judge(p: &Page, want: &str) -> (How, String) {
     let named = p.cards.iter().filter(|_| bare).find_map(|c| match &c.body { Body::Rows(r) => Some(r), _ => None }).into_iter().flatten().map(|r| r.value.text.clone());
     let text = lines.chain(named).chain(laid.take(1)).chain(more).collect::<Vec<_>>().join(" ; ");
     if let Some(m) = p.problem.as_ref().filter(|_| text.is_empty()) {
-        let unclear = m.message.starts_with("This was not understood") || m.message.starts_with("The word");
+        let unclear = m.message.starts_with("This was not understood") || m.message.starts_with("This was understood only without") || m.message.starts_with("The word");
         return (if unclear { How::Unclear } else if want == "refuse" { How::Right } else { How::Refused }, m.message.clone());
     }
     let part = |w: &str| match w { "picture" => picture, "steps" => steps, w => says(&text, w) };

@@ -714,7 +714,7 @@ pub fn from_facts(a: quod_facts::FactAnswer) -> Found {
         f = f.note(if a.range_means.is_empty() { format!("Range: {}", v.show_range()) } else { format!("Range: {}: {}", v.show_range(), a.range_means) });
     }
     if f.reading.text.ends_with(" of Georgia") {
-        f = f.note("This is the country. For the state in the United States write: the state of Georgia");
+        f = f.note("This is the country. For the state in the United States, whose capital is Atlanta, write: the state of Georgia");
     }
     for n in a.notes {
         f = f.note(n);

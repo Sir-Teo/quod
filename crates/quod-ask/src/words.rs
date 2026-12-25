@@ -5,7 +5,7 @@ use quod_expr::Expr;
 // ---------- phrases ----------
 /// Every way in which the whole of `t` fits the pattern, as the pieces under its stars. Words match whatever their case
 /// and the punctuation after them. In a pattern `a|b` is either word, `(the)` may be missing, `a-b` stands for "a b" or "a-b" and `*`
-/// takes one or more words. The whole text has to fit, so no word can be skipped.
+/// takes one or more words, `#` such ones with a digit among them. The whole text has to fit, so no word can be skipped.
 pub fn fits<'a>(t: &'a str, pattern: &str) -> Vec<Vec<&'a str>> {
     let words: Vec<(usize, usize, String)> = spans(t).into_iter().map(|(a, b)| (a, b, plain(&t[a..b]))).collect();
     let items: Vec<&str> = pattern.split(' ').collect();
@@ -41,8 +41,12 @@ fn go<'a>(t: &'a str, w: &[(usize, usize, String)], p: &[&str], got: &mut Vec<&'
         }
         return;
     };
-    if *first == "*" {
+    if matches!(*first, "*" | "#") {
         for n in 1..=w.len() {
+            // A # stands for a number or a measure
+            if *first == "#" && !t[w[0].0..w[n - 1].1].contains(|c: char| c.is_ascii_digit()) {
+                continue;
+            }
             got.push(t[w[0].0..w[n - 1].1].trim_end_matches([',', ';', ':']).trim());
             go(t, &w[n..], rest, got, out);
             got.pop();

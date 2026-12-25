@@ -35,6 +35,8 @@ mod numbers;
 mod page;
 mod plainly;
 mod read;
+mod said;
+pub use said::hint;
 mod school;
 mod sentences;
 mod sets;

@@ -16,7 +16,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 #[derive(Clone, Debug)]
-enum Part {
+pub(crate) enum Part {
     /// Any one of these word sequences.
     Lit(Vec<Vec<u32>>),
     Hole(usize),
@@ -24,7 +24,7 @@ enum Part {
 /// What a phrase of a formula says without words: the letter that it asks for, and letters with the values they have in
 /// this case, such as a speed of 0 m/s for "from rest".
 #[derive(Clone, Debug, Default)]
-struct Tail {
+pub(crate) struct Tail {
     want: Option<usize>,
     set: Vec<(usize, Expr)>,
 }
@@ -86,15 +86,15 @@ fn after_how(raw: &str) -> Option<&str> {
     let n = HOW.iter().map(|f| f.split(' ').collect::<Vec<_>>()).find(|f| tok.len() > f.len() && f.iter().zip(&tok).all(|(a, b)| *a == b.0))?.len();
     Some(&raw[tok[n].1..])
 }
-const SMALL: &[&str] = &["the", "a", "an", "der", "die", "das"];
+pub(crate) const SMALL: &[&str] = &["the", "a", "an", "der", "die", "das"];
 /// Between the numbers of a formula question.
-const LINKS: &[&str] = &["of", "with", "at", "is", "and", "for", "has", "having", "that", "=", ",", "in", "to", "by", "when", "if", "its", "from", "on", "are", "whose", "it", "each"];
+pub(crate) const LINKS: &[&str] = &["of", "with", "at", "is", "and", "for", "has", "having", "that", "=", ",", "in", "to", "by", "when", "if", "its", "from", "on", "are", "whose", "it", "each"];
 /// "circle area 50 find the radius": words that ask for what stands behind them.
-const ASKS: &[&str] = &["find", "what", "calculate", "determine"];
+pub(crate) const ASKS: &[&str] = &["find", "what", "calculate", "determine"];
 /// "30 cm high", "how high is it": the measure that such a word speaks of.
-const AFTER: &[(&str, &str)] = &[("high", "height"), ("tall", "height"), ("long", "length"), ("wide", "width"), ("deep", "depth"), ("across", "diameter"), ("thick", "thickness")];
+pub(crate) const AFTER: &[(&str, &str)] = &[("high", "height"), ("tall", "height"), ("long", "length"), ("wide", "width"), ("deep", "depth"), ("across", "diameter"), ("thick", "thickness")];
 /// Shown as not used.
-const THINGS: &[&str] = &["ball", "car", "object", "body", "stone", "block", "moving", "travelling", "lifted", "falling", "weight", "box", "crate", "rock", "person", "man", "woman", "child", "boy", "girl", "train", "truck", "lorry", "bus", "bike", "bicycle", "cyclist", "runner", "plane", "boat", "something", "bullet", "arrow", "cannonball", "hammer", "brick", "cart", "trolley", "sled", "load", "motorcycle", "motorbike", "airplane", "aircraft", "ship", "rocket", "satellite", "asteroid", "meteor", "skier", "skydiver", "player", "bird", "dog", "cat", "horse", "elephant"];
+pub(crate) const THINGS: &[&str] = &["ball", "car", "object", "body", "stone", "block", "moving", "travelling", "lifted", "falling", "weight", "box", "crate", "rock", "person", "man", "woman", "child", "boy", "girl", "train", "truck", "lorry", "bus", "bike", "bicycle", "cyclist", "runner", "plane", "boat", "something", "bullet", "arrow", "cannonball", "hammer", "brick", "cart", "trolley", "sled", "load", "motorcycle", "motorbike", "airplane", "aircraft", "ship", "rocket", "satellite", "asteroid", "meteor", "skier", "skydiver", "player", "bird", "dog", "cat", "horse", "elephant"];
 /// The language of a reading that was typed as a call.
 pub const CODE: &str = "code";
 const DEEPEST: usize = 3;
@@ -104,13 +104,13 @@ const LISTED: usize = 300;
 /// So many meanings of a list of things are kept.
 const MOST: usize = 32;
 
-struct Text<'a> {
-    raw: &'a str,
+pub(crate) struct Text<'a> {
+    pub raw: &'a str,
     /// Small letters without accents, and where it stands.
-    tok: Vec<(String, usize, usize)>,
-    ids: Vec<Option<u32>>,
+    pub tok: Vec<(String, usize, usize)>,
+    pub ids: Vec<Option<u32>>,
     near: Rc<Near>,
-    held: RefCell<HashMap<(usize, usize, usize), Vec<Reading>>>,
+    pub held: RefCell<HashMap<(usize, usize, usize), Vec<Reading>>>,
     /// Put `Expected[kind, words]` where nothing fits, to say what is wrong.
     loose: Cell<bool>,
     /// A list whose parts can mean too many things together.
@@ -204,7 +204,7 @@ fn article(v: &str) -> &'static str {
     }
 }
 /// `how far from rest at {a} in {t} -> s, u = 0 m/s`: the words, and what stands behind the arrow.
-fn asked(p: &str) -> (&str, &str) {
+pub(crate) fn asked(p: &str) -> (&str, &str) {
     p.split_once(" -> ").unwrap_or((p, ""))
 }
 /// Every way to take or leave the parts in brackets; "(the|)" is another way to write "[(the)]".
@@ -212,7 +212,7 @@ fn variants(p: &str) -> Vec<String> {
     some(p, &|_| true)
 }
 /// Those of them whose optional parts have only words that are there.
-fn some(p: &str, there: &dyn Fn(&str) -> bool) -> Vec<String> {
+pub(crate) fn some(p: &str, there: &dyn Fn(&str) -> bool) -> Vec<String> {
     if let Some(b) = p.find("|)") {
         let a = p[..b].rfind('(').unwrap_or(0);
         return some(&format!("{}[{})]{}", &p[..a], &p[a..b], &p[b + 2..]), there);
@@ -400,7 +400,7 @@ impl Reader {
         Ok(Reader { table, settled })
     }
     /// The number of a word that a phrase has.
-    fn word(&self, w: &str) -> Option<u32> {
+    pub(crate) fn word(&self, w: &str) -> Option<u32> {
         self.table.index.texts(In::Words).find(w).map(|k| k as u32)
     }
     /// How often it occurs in all wordings.
@@ -454,7 +454,7 @@ impl Reader {
     }
     /// One wording as words and holes, and what stands behind its arrow. A formula with a result needs none if one letter is
     /// missing. With the words of a question it is only what they can be: a choice that needs another word is left out.
-    fn parts(&self, f: &Form, p: &str, tail: &str, there: Option<&HashMap<&str, u32>>) -> Result<(Vec<Part>, Tail), String> {
+    pub(crate) fn parts(&self, f: &Form, p: &str, tail: &str, there: Option<&HashMap<&str, u32>>) -> Result<(Vec<Part>, Tail), String> {
         let mut out = vec![];
         let id = |w: &str| match there {
             Some(t) => t.get(w).or_else(|| t.get(fold(w).as_str())).copied().ok_or_else(String::new),
@@ -541,7 +541,7 @@ impl Reader {
         let all = self.near(0..words as u32, false);
         (all.phrases.len(), words, all.index.values().map(Vec::len).max().unwrap_or(0))
     }
-    fn text<'a>(&self, raw: &'a str) -> Text<'a> {
+    pub(crate) fn text<'a>(&self, raw: &'a str) -> Text<'a> {
         let mut tok = tokens(raw);
         while let Some(n) = FRAMES.iter().map(|f| f.split(' ').collect::<Vec<_>>()).find(|f| tok.len() > f.len() && f.iter().zip(&tok).all(|(a, b)| *a == b.0)).map(|f| f.len()) {
             tok.drain(..n);
@@ -709,21 +709,7 @@ impl Reader {
         let form = self.table.at(p.form);
         let Some(part) = p.parts.get(k) else {
             if i == j {
-                let inner = || args.iter().flatten();
-                let read = |gives: usize, expr: Expr| Reading { form: Some(p.form), gives, expr, words: inner().fold(words, |w, r| w | r.words), unused: inner().flat_map(|r| r.unused.clone()).collect(), assumed: inner().flat_map(|r| r.assumed.clone()).collect(), lang: p.lang };
-                if let Some(e) = solved(form, args, &p.tail) {
-                    out.push(read(p.tail.want.map_or(form.gives, |k| form.holes()[k].1), e));
-                    return;
-                }
-                let mut a: Vec<Expr> = vec![];
-                for (x, q) in args.iter().zip(&form.params) {
-                    match (x, &q.default) {
-                        (Some(r), _) => a.push(r.expr.clone()),
-                        (None, Some(d)) => a.push(d.clone()),
-                        _ => match self.letter(form, args) { Some(x) => a.push(x), None => return },
-                    }
-                }
-                out.push(read(form.gives, form.call(a)));
+                out.extend(self.done(p.form, args, &p.tail, words, p.lang));
             }
             return;
         };
@@ -772,6 +758,24 @@ impl Reader {
             self.fit(t, p, k, i + 1, j, depth, args, words, out);
         }
     }
+    /// What a wording says whose places are filled, if none is left open that needs a value.
+    pub(crate) fn done(&self, number: usize, args: &[Option<Reading>], tail: &Tail, words: u64, lang: &'static str) -> Option<Reading> {
+        let form = self.table.at(number);
+        let inner = || args.iter().flatten();
+        let read = |gives: usize, expr: Expr| Reading { form: Some(number), gives, expr, words: inner().fold(words, |w, r| w | r.words), unused: inner().flat_map(|r| r.unused.clone()).collect(), assumed: inner().flat_map(|r| r.assumed.clone()).collect(), lang };
+        if let Some(e) = solved(form, args, tail) {
+            return Some(read(tail.want.map_or(form.gives, |k| form.holes()[k].1), e));
+        }
+        let mut a: Vec<Expr> = vec![];
+        for (x, q) in args.iter().zip(&form.params) {
+            match (x, &q.default) {
+                (Some(r), _) => a.push(r.expr.clone()),
+                (None, Some(d)) => a.push(d.clone()),
+                _ => a.push(self.letter(form, args)?),
+            }
+        }
+        Some(read(form.gives, form.call(a)))
+    }
     /// The letter that a formula is about: the only one, or x or t of several.
     fn letter(&self, form: &Form, args: &[Option<Reading>]) -> Option<Expr> {
         let mut v: Vec<Expr> = vec![];
@@ -781,7 +785,7 @@ impl Reader {
         match &v[..] { [] => Some(Expr::sym("x")), [x] => Some(x.clone()), v => ["x", "t"].iter().find_map(|n| v.iter().find(|x| x.is_sym(n))).cloned() }
     }
     /// Values of a kind that the words from `i` to `j` name, write out or ask for.
-    fn hole(&self, t: &Text, kind: usize, i: usize, j: usize, depth: usize) -> Vec<Reading> {
+    pub(crate) fn hole(&self, t: &Text, kind: usize, i: usize, j: usize, depth: usize) -> Vec<Reading> {
         if let Some(v) = t.held.borrow().get(&(kind, i, j)) {
             return v.clone();
         }
@@ -848,7 +852,7 @@ impl Reader {
         }
         v
     }
-    fn typed(&self, kind: usize, text: &str) -> Option<Expr> {
+    pub(crate) fn typed(&self, kind: usize, text: &str) -> Option<Expr> {
         self.table.kinds[kind].def.read?(text)
     }
     /// `base64 of Hello, World!`: a kind that takes every text as it stands takes the sign at its end as well. A question
@@ -874,7 +878,7 @@ impl Reader {
         out
     }
     /// Formulas and systems: numbers and names of letters in any order. A name without a number is what is asked for.
-    fn relation(&self, t: &Text) -> Vec<Reading> {
+    pub(crate) fn relation(&self, t: &Text) -> Vec<Reading> {
         let mut tried = HashSet::new();
         t.tok.iter().flat_map(|w| self.labelled(&w.0)).filter(|r| tried.insert(*r)).filter_map(|r| self.law(t, r)).collect()
     }
@@ -1116,8 +1120,9 @@ impl Reader {
         // The optional part stays: it names what was assumed
         wording(p, &f.names(), &|k| e.args().get(f.prefix.len() + k).map_or(String::new(), |a| part(k, a)))
     }
-    /// The one place of a phrase that did not get what it needs, as a sentence.
-    pub fn misfit(&self, raw: &str) -> Option<String> {
+    /// The one place of a phrase that did not get what it needs, as a sentence. Unless the author asks, only where one value
+    /// is wrong and the words around it say what is meant: `sure` is for the author.
+    pub fn misfit(&self, raw: &str, sure: bool) -> Option<String> {
         let t = self.text(after_how(raw).unwrap_or(raw));
         t.loose.set(true);
         let n = t.tok.len();
@@ -1132,6 +1137,9 @@ impl Reader {
         let r = all.into_iter().filter(|r| places(&r.expr).len() == 1).max_by_key(|r| (r.words.count_ones(), std::cmp::Reverse(r.expr.to_string())))?;
         let p = places(&r.expr).pop()?;
         let (kind, text) = (p[0].as_i64()? as usize, p[1].as_str()?);
+        if !sure && (text.contains(' ') || !text.starts_with(|c: char| c.is_ascii_digit() || c == '-') || r.words.count_ones() < 2) {
+            return None;
+        }
         let low = fold(text);
         let is = p.get(2).and_then(Expr::as_i64).map(|k| k as usize).or_else(|| { let t = self.table.tables_with(&low); self.table.flagged(flag::HEAD | flag::FACTS).find(|k| t.contains(k) || self.table.has_flag(*k, flag::READS) && self.typed(*k, text).is_some()) });
         Some(format!("This needs {}, and \"{text}\" is {}.", self.table.describe(kind), is.map_or("none that is known here".into(), |k| self.table.describe(k))))

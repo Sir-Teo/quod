@@ -272,3 +272,34 @@ fn lists_are_read_as_people_write_them() {
     let (read, answer) = shown(&format!("sort {}", long.join(", ")));
     assert!(read == "sort 90; 89; 88; 87; 86; ...; 1 (90 in all)" && answer.starts_with("{1, 2, 3, "), "{read} | {answer}");
 }
+/// A question that only nearly fits a wording is read when every word of it is accounted for, and never past a word that changes
+/// what is asked.
+#[test]
+fn nearly_fitting_questions() {
+    let show = |q: &str| {
+        let (p, _) = open(&SYSTEM, q, &Context::default(), &mut brain());
+        p.page.answer.map(|a| a.lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join("; ")).ok_or(p.page.problem.map_or(String::new(), |p| p.message))
+    };
+    for (q, a) in [
+        ("wind chill at -5 with 30 km/h wind", "-13"), ("how much power to lift 100 kg 2 m in 4 s", "490.3325 W"), ("shortest path 1-2 5, 2-3 4, 1-3 12 from 1 to 3", "{1, 2, 3}"), ("is there an euler path in K5", "Yes"), ("image of an object 30 cm from a lens with focal length 10 cm", "15 cm"),
+        ("what is the power of a 3 ohm resistor with 4 volts across it", "5.33333 W"), ("magnitude 7 vs magnitude 5 earthquake energy", "1000"), ("100 people, 55 prefer A, is that significant", "not significant"), ("a lake is 4 cm2 on a 1:50000 map, how big is it really", "1 km^2"),
+    ] {
+        assert!(show(q).is_ok_and(|s| s.contains(a)), "{q}: {:?}", show(q));
+    }
+    for q in ["boiling point of water not at 3000 m", "wind chill without wind at -5", "shortest path avoiding 2 in 1-2 5, 2-3 4, 1-3 12 from 1 to 3", "power of a 3 ohm resistor below 4 volts", "join a, b, c with dashes", "tallest building except in dubai", "half life of carbon 14 minus 3 years"] {
+        assert!(show(q).is_err(), "{q}: {:?}", show(q));
+    }
+    // What is locked until an expert has read it is not computed by the way of a sentence
+    assert!(show("3 phase 400v 16a power").is_err() && show("3 phase power 400 V 16 A").is_err());
+}
+/// What was looked up says that it was read from a source; what was worked out from such figures does not.
+#[test]
+fn looked_up_or_worked_out() {
+    let grade = |q: &str| open(&SYSTEM, q, &Context::default(), &mut brain()).0.page.answer.map(|a| a.grade);
+    for q in ["population of texas", "tallest building", "specific heat of copper", "http 404", "beaufort 7", "hardness of topaz"] {
+        assert_eq!(grade(q), Some(quod_ask::Grade::SOURCED), "{q}");
+    }
+    for q in ["heat 2 l of water from 20 to 100 c", "calories in 200 g of banana", "distance from jfk to lax airport", "sunset in berlin on 3 may 2026", "speed of sound in water"] {
+        assert!(grade(q).is_some_and(|g| g != quod_ask::Grade::SOURCED), "{q}");
+    }
+}
