@@ -1,0 +1,990 @@
+president of the United States	George Washington	30 April 1789	4 March 1797
+president of the United States	John Adams	4 March 1797	4 March 1801
+president of the United States	Thomas Jefferson	4 March 1801	4 March 1809
+president of the United States	James Madison	4 March 1809	4 March 1817
+president of the United States	James Monroe	4 March 1817	4 March 1825
+president of the United States	John Quincy Adams	4 March 1825	4 March 1829
+president of the United States	Andrew Jackson	4 March 1829	4 March 1837
+president of the United States	Martin Van Buren	4 March 1837	4 March 1841
+president of the United States	William Henry Harrison	4 March 1841	4 April 1841
+president of the United States	John Tyler	4 April 1841	4 March 1845
+president of the United States	James K. Polk	4 March 1845	4 March 1849
+president of the United States	Zachary Taylor	4 March 1849	9 July 1850
+president of the United States	Millard Fillmore	9 July 1850	4 March 1853
+president of the United States	Franklin Pierce	4 March 1853	4 March 1857
+president of the United States	James Buchanan	4 March 1857	4 March 1861
+president of the United States	Abraham Lincoln	4 March 1861	15 April 1865
+president of the United States	Andrew Johnson	15 April 1865	4 March 1869
+president of the United States	Ulysses S. Grant	4 March 1869	4 March 1877
+president of the United States	Rutherford B. Hayes	4 March 1877	4 March 1881
+president of the United States	James A. Garfield	4 March 1881	19 September 1881
+president of the United States	Chester A. Arthur	19 September 1881	4 March 1885
+president of the United States	Grover Cleveland	4 March 1885	4 March 1889
+president of the United States	Benjamin Harrison	4 March 1889	4 March 1893
+president of the United States	Grover Cleveland	4 March 1893	4 March 1897
+president of the United States	William McKinley	4 March 1897	14 September 1901
+president of the United States	Theodore Roosevelt	14 September 1901	4 March 1909
+president of the United States	William Howard Taft	4 March 1909	4 March 1913
+president of the United States	Woodrow Wilson	4 March 1913	4 March 1921
+president of the United States	Warren G. Harding	4 March 1921	2 August 1923
+president of the United States	Calvin Coolidge	2 August 1923	4 March 1929
+president of the United States	Herbert Hoover	4 March 1929	4 March 1933
+president of the United States	Franklin D. Roosevelt	4 March 1933	12 April 1945
+president of the United States	Harry S. Truman	12 April 1945	20 January 1953
+president of the United States	Dwight D. Eisenhower	20 January 1953	20 January 1961
+president of the United States	John F. Kennedy	20 January 1961	22 November 1963
+president of the United States	Lyndon B. Johnson	22 November 1963	20 January 1969
+president of the United States	Richard Nixon	20 January 1969	9 August 1974
+president of the United States	Gerald Ford	9 August 1974	20 January 1977
+president of the United States	Jimmy Carter	20 January 1977	20 January 1981
+president of the United States	Ronald Reagan	20 January 1981	20 January 1989
+president of the United States	George H. W. Bush	20 January 1989	20 January 1993
+president of the United States	Bill Clinton	20 January 1993	20 January 2001
+president of the United States	George W. Bush	20 January 2001	20 January 2009
+president of the United States	Barack Obama	20 January 2009	20 January 2017
+president of the United States	Donald Trump	20 January 2017	20 January 2021
+president of the United States	Joe Biden	20 January 2021	20 January 2025
+president of the United States	Donald Trump	20 January 2025	
+vice president of the United States	John Adams	21 April 1789	4 March 1797
+vice president of the United States	Thomas Jefferson	4 March 1797	4 March 1801
+vice president of the United States	Aaron Burr	4 March 1801	4 March 1805
+vice president of the United States	George Clinton	4 March 1805	20 April 1812
+vice president of the United States	Elbridge Gerry	4 March 1813	23 November 1814
+vice president of the United States	Daniel D. Tompkins	4 March 1817	4 March 1825
+vice president of the United States	John C. Calhoun	4 March 1825	28 December 1832
+vice president of the United States	Martin Van Buren	4 March 1833	4 March 1837
+vice president of the United States	Richard Mentor Johnson	4 March 1837	4 March 1841
+vice president of the United States	John Tyler	4 March 1841	4 April 1841
+vice president of the United States	George M. Dallas	4 March 1845	4 March 1849
+vice president of the United States	Millard Fillmore	4 March 1849	9 July 1850
+vice president of the United States	William R. King	4 March 1853	18 April 1853
+vice president of the United States	John C. Breckinridge	4 March 1857	4 March 1861
+vice president of the United States	Hannibal Hamlin	4 March 1861	4 March 1865
+vice president of the United States	Andrew Johnson	4 March 1865	15 April 1865
+vice president of the United States	Schuyler Colfax	4 March 1869	4 March 1873
+vice president of the United States	Henry Wilson	4 March 1873	22 November 1875
+vice president of the United States	William A. Wheeler	4 March 1877	4 March 1881
+vice president of the United States	Chester A. Arthur	4 March 1881	19 September 1881
+vice president of the United States	Thomas A. Hendricks	4 March 1885	25 November 1885
+vice president of the United States	Levi P. Morton	4 March 1889	4 March 1893
+vice president of the United States	Adlai Stevenson I	4 March 1893	4 March 1897
+vice president of the United States	Garret Hobart	4 March 1897	21 November 1899
+vice president of the United States	Theodore Roosevelt	4 March 1901	14 September 1901
+vice president of the United States	Charles W. Fairbanks	4 March 1905	4 March 1909
+vice president of the United States	James S. Sherman	4 March 1909	30 October 1912
+vice president of the United States	Thomas R. Marshall	4 March 1913	4 March 1921
+vice president of the United States	Calvin Coolidge	4 March 1921	2 August 1923
+vice president of the United States	Charles G. Dawes	4 March 1925	4 March 1929
+vice president of the United States	Charles Curtis	4 March 1929	4 March 1933
+vice president of the United States	John Nance Garner	4 March 1933	20 January 1941
+vice president of the United States	Henry A. Wallace	20 January 1941	20 January 1945
+vice president of the United States	Harry S. Truman	20 January 1945	12 April 1945
+vice president of the United States	Alben W. Barkley	20 January 1949	20 January 1953
+vice president of the United States	Richard Nixon	20 January 1953	20 January 1961
+vice president of the United States	Lyndon B. Johnson	20 January 1961	22 November 1963
+vice president of the United States	Hubert Humphrey	20 January 1965	20 January 1969
+vice president of the United States	Spiro Agnew	20 January 1969	10 October 1973
+vice president of the United States	Gerald Ford	6 December 1973	9 August 1974
+vice president of the United States	Nelson Rockefeller	19 December 1974	20 January 1977
+vice president of the United States	Walter Mondale	20 January 1977	20 January 1981
+vice president of the United States	George H. W. Bush	20 January 1981	20 January 1989
+vice president of the United States	Dan Quayle	20 January 1989	20 January 1993
+vice president of the United States	Al Gore	20 January 1993	20 January 2001
+vice president of the United States	Dick Cheney	20 January 2001	20 January 2009
+vice president of the United States	Joe Biden	20 January 2009	20 January 2017
+vice president of the United States	Mike Pence	20 January 2017	20 January 2021
+vice president of the United States	Kamala Harris	20 January 2021	20 January 2025
+vice president of the United States	JD Vance	20 January 2025	
+prime minister of the United Kingdom	Robert Walpole	April 1721	11 February 1742
+prime minister of the United Kingdom	Lord Wilmington	16 February 1742	2 July 1743
+prime minister of the United Kingdom	Henry Pelham	27 August 1743	6 March 1754
+prime minister of the United Kingdom	Duke of Newcastle	16 March 1754	16 November 1756
+prime minister of the United Kingdom	Duke of Devonshire	16 November 1756	25 June 1757
+prime minister of the United Kingdom	Duke of Newcastle	2 July 1757	26 May 1762
+prime minister of the United Kingdom	Lord Bute	26 May 1762	8 April 1763
+prime minister of the United Kingdom	George Grenville	16 April 1763	13 July 1765
+prime minister of the United Kingdom	Lord Rockingham	13 July 1765	30 July 1766
+prime minister of the United Kingdom	Lord Chatham	30 July 1766	14 October 1768
+prime minister of the United Kingdom	Duke of Grafton	14 October 1768	28 January 1770
+prime minister of the United Kingdom	Frederick North	28 January 1770	22 March 1782
+prime minister of the United Kingdom	Lord Rockingham	27 March 1782	1 July 1782
+prime minister of the United Kingdom	Lord Shelburne	4 July 1782	2 April 1783
+prime minister of the United Kingdom	Duke of Portland	2 April 1783	19 December 1783
+prime minister of the United Kingdom	William Pitt the Younger	19 December 1783	14 March 1801
+prime minister of the United Kingdom	Henry Addington	14 March 1801	10 May 1804
+prime minister of the United Kingdom	William Pitt the Younger	10 May 1804	23 January 1806
+prime minister of the United Kingdom	Lord Grenville	11 February 1806	31 March 1807
+prime minister of the United Kingdom	Duke of Portland	31 March 1807	4 October 1809
+prime minister of the United Kingdom	Spencer Perceval	4 October 1809	11 May 1812
+prime minister of the United Kingdom	Lord Liverpool	8 June 1812	9 April 1827
+prime minister of the United Kingdom	George Canning	10 April 1827	8 August 1827
+prime minister of the United Kingdom	Lord Goderich	31 August 1827	21 January 1828
+prime minister of the United Kingdom	Duke of Wellington	22 January 1828	16 November 1830
+prime minister of the United Kingdom	Earl Grey	22 November 1830	16 July 1834
+prime minister of the United Kingdom	Lord Melbourne	16 July 1834	14 November 1834
+prime minister of the United Kingdom	Duke of Wellington	17 November 1834	9 December 1834
+prime minister of the United Kingdom	Robert Peel	10 December 1834	8 April 1835
+prime minister of the United Kingdom	Lord Melbourne	18 April 1835	30 August 1841
+prime minister of the United Kingdom	Robert Peel	30 August 1841	29 June 1846
+prime minister of the United Kingdom	Earl Russell	30 June 1846	23 February 1852
+prime minister of the United Kingdom	Lord Derby	23 February 1852	19 December 1852
+prime minister of the United Kingdom	Lord Aberdeen	19 December 1852	30 January 1855
+prime minister of the United Kingdom	Lord Palmerston	6 February 1855	19 February 1858
+prime minister of the United Kingdom	Lord Derby	20 February 1858	11 June 1859
+prime minister of the United Kingdom	Lord Palmerston	12 June 1859	18 October 1865
+prime minister of the United Kingdom	Earl Russell	29 October 1865	28 June 1866
+prime minister of the United Kingdom	Lord Derby	28 June 1866	27 February 1868
+prime minister of the United Kingdom	Benjamin Disraeli	27 February 1868	1 December 1868
+prime minister of the United Kingdom	William Ewart Gladstone	3 December 1868	17 February 1874
+prime minister of the United Kingdom	Benjamin Disraeli	20 February 1874	21 April 1880
+prime minister of the United Kingdom	William Ewart Gladstone	23 April 1880	9 June 1885
+prime minister of the United Kingdom	Lord Salisbury	23 June 1885	28 January 1886
+prime minister of the United Kingdom	William Ewart Gladstone	1 February 1886	20 July 1886
+prime minister of the United Kingdom	Lord Salisbury	25 July 1886	11 August 1892
+prime minister of the United Kingdom	William Ewart Gladstone	15 August 1892	2 March 1894
+prime minister of the United Kingdom	Lord Rosebery	5 March 1894	22 June 1895
+prime minister of the United Kingdom	Lord Salisbury	25 June 1895	11 July 1902
+prime minister of the United Kingdom	Arthur Balfour	11 July 1902	5 December 1905
+prime minister of the United Kingdom	Henry Campbell-Bannerman	5 December 1905	3 April 1908
+prime minister of the United Kingdom	H. H. Asquith	8 April 1908	5 December 1916
+prime minister of the United Kingdom	David Lloyd George	6 December 1916	19 October 1922
+prime minister of the United Kingdom	Bonar Law	23 October 1922	22 May 1923
+prime minister of the United Kingdom	Stanley Baldwin	23 May 1923	16 January 1924
+prime minister of the United Kingdom	Ramsay MacDonald	22 January 1924	4 November 1924
+prime minister of the United Kingdom	Stanley Baldwin	4 November 1924	5 June 1929
+prime minister of the United Kingdom	Ramsay MacDonald	5 June 1929	7 June 1935
+prime minister of the United Kingdom	Stanley Baldwin	7 June 1935	28 May 1937
+prime minister of the United Kingdom	Neville Chamberlain	28 May 1937	10 May 1940
+prime minister of the United Kingdom	Winston Churchill	10 May 1940	26 July 1945
+prime minister of the United Kingdom	Clement Attlee	26 July 1945	26 October 1951
+prime minister of the United Kingdom	Winston Churchill	26 October 1951	5 April 1955
+prime minister of the United Kingdom	Anthony Eden	6 April 1955	9 January 1957
+prime minister of the United Kingdom	Harold Macmillan	10 January 1957	19 October 1963
+prime minister of the United Kingdom	Alec Douglas-Home	19 October 1963	16 October 1964
+prime minister of the United Kingdom	Harold Wilson	16 October 1964	19 June 1970
+prime minister of the United Kingdom	Edward Heath	19 June 1970	4 March 1974
+prime minister of the United Kingdom	Harold Wilson	4 March 1974	5 April 1976
+prime minister of the United Kingdom	James Callaghan	5 April 1976	4 May 1979
+prime minister of the United Kingdom	Margaret Thatcher	4 May 1979	28 November 1990
+prime minister of the United Kingdom	John Major	28 November 1990	2 May 1997
+prime minister of the United Kingdom	Tony Blair	2 May 1997	27 June 2007
+prime minister of the United Kingdom	Gordon Brown	27 June 2007	11 May 2010
+prime minister of the United Kingdom	David Cameron	11 May 2010	13 July 2016
+prime minister of the United Kingdom	Theresa May	13 July 2016	24 July 2019
+prime minister of the United Kingdom	Boris Johnson	24 July 2019	6 September 2022
+prime minister of the United Kingdom	Liz Truss	6 September 2022	25 October 2022
+prime minister of the United Kingdom	Rishi Sunak	25 October 2022	5 July 2024
+prime minister of the United Kingdom	Keir Starmer	5 July 2024	20 July 2026
+prime minister of the United Kingdom	Andy Burnham	20 July 2026	
+monarch of England and the United Kingdom	Harold Godwinson	5 January 1066	14 October 1066
+monarch of England and the United Kingdom	William the Conqueror	25 December 1066	9 September 1087
+monarch of England and the United Kingdom	William II of England	26 September 1087	2 August 1100
+monarch of England and the United Kingdom	Henry I of England	2 August 1100	1 December 1135
+monarch of England and the United Kingdom	Stephen	22 December 1135	25 October 1154
+monarch of England and the United Kingdom	Henry II of England	19 December 1154	6 July 1189
+monarch of England and the United Kingdom	Richard I of England	3 September 1189	6 April 1199
+monarch of England and the United Kingdom	King John	6 April 1199	19 October 1216
+monarch of England and the United Kingdom	Henry III of England	28 October 1216	16 November 1272
+monarch of England and the United Kingdom	Edward I	16 November 1272	7 July 1307
+monarch of England and the United Kingdom	Edward II	7 July 1307	25 January 1327
+monarch of England and the United Kingdom	Edward III	25 January 1327	21 June 1377
+monarch of England and the United Kingdom	Richard II of England	21 June 1377	30 September 1399
+monarch of England and the United Kingdom	Henry IV of England	30 September 1399	20 March 1413
+monarch of England and the United Kingdom	Henry V of England	20 March 1413	31 August 1422
+monarch of England and the United Kingdom	Henry VI of England	31 August 1422	4 March 1461
+monarch of England and the United Kingdom	Edward IV	4 March 1461	3 October 1470
+monarch of England and the United Kingdom	Henry VI of England	3 October 1470	4 April 1471
+monarch of England and the United Kingdom	Edward IV	11 April 1471	9 April 1483
+monarch of England and the United Kingdom	Edward V	9 April 1483	26 June 1483
+monarch of England and the United Kingdom	Richard III of England	26 June 1483	22 August 1485
+monarch of England and the United Kingdom	Henry VII of England	22 August 1485	21 April 1509
+monarch of England and the United Kingdom	Henry VIII	21 April 1509	28 January 1547
+monarch of England and the United Kingdom	Edward VI	28 January 1547	6 July 1553
+monarch of England and the United Kingdom	Mary I	19 July 1553	17 November 1558
+monarch of England and the United Kingdom	Elizabeth I	17 November 1558	24 March 1603
+monarch of England and the United Kingdom	James VI and I	24 March 1603	27 March 1625
+monarch of England and the United Kingdom	Charles I of England	27 March 1625	30 January 1649
+monarch of England and the United Kingdom	Charles II of England	29 May 1660	6 February 1685
+monarch of England and the United Kingdom	James II of England	6 February 1685	11 December 1688
+monarch of England and the United Kingdom	Mary II	13 February 1689	28 December 1694
+monarch of England and the United Kingdom	William III of England	13 February 1689	8 March 1702
+monarch of England and the United Kingdom	Queen Anne	8 March 1702	1 August 1714
+monarch of England and the United Kingdom	George I of Great Britain	1 August 1714	11 June 1727
+monarch of England and the United Kingdom	George II of Great Britain	11 June 1727	25 October 1760
+monarch of England and the United Kingdom	George III	25 October 1760	29 January 1820
+monarch of England and the United Kingdom	George IV	29 January 1820	26 June 1830
+monarch of England and the United Kingdom	William IV	26 June 1830	20 June 1837
+monarch of England and the United Kingdom	Queen Victoria	20 June 1837	22 January 1901
+monarch of England and the United Kingdom	Edward VII	22 January 1901	6 May 1910
+monarch of England and the United Kingdom	George V	6 May 1910	20 January 1936
+monarch of England and the United Kingdom	Edward VIII	20 January 1936	11 December 1936
+monarch of England and the United Kingdom	George VI	11 December 1936	6 February 1952
+monarch of England and the United Kingdom	Elizabeth II	6 February 1952	8 September 2022
+monarch of England and the United Kingdom	Charles III	8 September 2022	
+president of France	Adolphe Thiers	31 August 1871	24 May 1873
+president of France	Patrice de MacMahon	24 May 1873	30 January 1879
+president of France	Jules Grévy	30 January 1879	2 December 1887
+president of France	Sadi Carnot	3 December 1887	25 June 1894
+president of France	Jean Casimir-Perier	27 June 1894	16 January 1895
+president of France	Félix Faure	17 January 1895	16 February 1899
+president of France	Émile Loubet	18 February 1899	18 February 1906
+president of France	Armand Fallières	18 February 1906	18 February 1913
+president of France	Raymond Poincaré	18 February 1913	18 February 1920
+president of France	Paul Deschanel	18 February 1920	21 September 1920
+president of France	Alexandre Millerand	23 September 1920	11 June 1924
+president of France	Gaston Doumergue	13 June 1924	13 June 1931
+president of France	Paul Doumer	13 June 1931	7 May 1932
+president of France	Albert Lebrun	10 May 1932	11 July 1940
+president of France	Georges Bidault	24 June 1946	14 October 1946
+president of France	Vincent Auriol	16 January 1947	16 January 1954
+president of France	René Coty	16 January 1954	8 January 1959
+president of France	Charles de Gaulle	8 January 1959	28 April 1969
+president of France	Georges Pompidou	20 June 1969	2 April 1974
+president of France	Valéry Giscard d'Estaing	27 May 1974	21 May 1981
+president of France	François Mitterrand	21 May 1981	17 May 1995
+president of France	Jacques Chirac	17 May 1995	16 May 2007
+president of France	Nicolas Sarkozy	16 May 2007	15 May 2012
+president of France	François Hollande	15 May 2012	14 May 2017
+president of France	Emmanuel Macron	14 May 2017	
+prime minister of France	Michel Debré	8 January 1959	14 April 1962
+prime minister of France	Georges Pompidou	14 April 1962	10 July 1968
+prime minister of France	Maurice Couve de Murville	10 July 1968	20 June 1969
+prime minister of France	Jacques Chaban-Delmas	20 June 1969	6 July 1972
+prime minister of France	Pierre Messmer	6 July 1972	27 May 1974
+prime minister of France	Jacques Chirac	27 May 1974	25 August 1976
+prime minister of France	Raymond Barre	26 August 1976	22 May 1981
+prime minister of France	Pierre Mauroy	21 May 1981	17 July 1984
+prime minister of France	Laurent Fabius	17 July 1984	20 March 1986
+prime minister of France	Jacques Chirac	20 March 1986	10 May 1988
+prime minister of France	Michel Rocard	10 May 1988	15 May 1991
+prime minister of France	Édith Cresson	15 May 1991	2 April 1992
+prime minister of France	Pierre Bérégovoy	2 April 1992	29 March 1993
+prime minister of France	Édouard Balladur	29 March 1993	10 May 1995
+prime minister of France	Alain Juppé	17 May 1995	2 June 1997
+prime minister of France	Lionel Jospin	3 June 1997	6 May 2002
+prime minister of France	Jean-Pierre Raffarin	6 May 2002	31 May 2005
+prime minister of France	Dominique de Villepin	31 May 2005	17 May 2007
+prime minister of France	François Fillon	17 May 2007	16 May 2012
+prime minister of France	Jean-Marc Ayrault	15 May 2012	31 March 2014
+prime minister of France	Manuel Valls	31 March 2014	6 December 2016
+prime minister of France	Bernard Cazeneuve	6 December 2016	10 May 2017
+prime minister of France	Édouard Philippe	15 May 2017	3 July 2020
+prime minister of France	Jean Castex	3 July 2020	16 May 2022
+prime minister of France	Élisabeth Borne	16 May 2022	9 January 2024
+prime minister of France	Gabriel Attal	9 January 2024	5 September 2024
+prime minister of France	Michel Barnier	5 September 2024	13 December 2024
+prime minister of France	François Bayrou	13 December 2024	9 September 2025
+prime minister of France	Sébastien Lecornu	9 September 2025	
+chancellor of Germany	Konrad Adenauer	20 September 1949	15 October 1963
+chancellor of Germany	Ludwig Erhard	16 October 1963	1 December 1966
+chancellor of Germany	Kurt Georg Kiesinger	1 December 1966	21 October 1969
+chancellor of Germany	Willy Brandt	21 October 1969	7 May 1974
+chancellor of Germany	Helmut Schmidt	16 May 1974	1 October 1982
+chancellor of Germany	Helmut Kohl	1 October 1982	26 October 1998
+chancellor of Germany	Gerhard Schröder	27 October 1998	22 November 2005
+chancellor of Germany	Angela Merkel	22 November 2005	8 December 2021
+chancellor of Germany	Olaf Scholz	8 December 2021	6 May 2025
+chancellor of Germany	Friedrich Merz	6 May 2025	
+president of Germany	Theodor Heuss	12 September 1949	12 September 1959
+president of Germany	Heinrich Lübke	13 September 1959	30 June 1969
+president of Germany	Gustav Heinemann	1 July 1969	30 June 1974
+president of Germany	Walter Scheel	1 July 1974	30 June 1979
+president of Germany	Karl Carstens	1 July 1979	30 June 1984
+president of Germany	Richard von Weizsäcker	1 July 1984	30 June 1994
+president of Germany	Roman Herzog	1 July 1994	30 June 1999
+president of Germany	Johannes Rau	1 July 1999	30 June 2004
+president of Germany	Horst Köhler	1 July 2004	31 May 2010
+president of Germany	Christian Wulff	30 June 2010	17 February 2012
+president of Germany	Joachim Gauck	18 March 2012	18 March 2017
+president of Germany	Frank-Walter Steinmeier	19 March 2017	
+pope	Pope Clement VIII	30 January 1592	3 March 1605
+pope	Pope Leo XI	1 April 1605	27 April 1605
+pope	Pope Paul V	16 May 1605	28 January 1621
+pope	Pope Gregory XV	9 February 1621	8 July 1623
+pope	Pope Urban VIII	6 August 1623	29 July 1644
+pope	Pope Innocent X	15 September 1644	7 January 1655
+pope	Pope Alexander VII	7 April 1655	22 May 1667
+pope	Pope Clement IX	20 June 1667	9 December 1669
+pope	Pope Clement X	29 April 1670	22 July 1676
+pope	Pope Innocent XI	21 September 1676	12 August 1689
+pope	Pope Alexander VIII	6 October 1689	1 February 1691
+pope	Pope Innocent XII	12 July 1691	27 September 1700
+pope	Pope Clement XI	23 November 1700	19 March 1721
+pope	Pope Innocent XIII	8 May 1721	7 March 1724
+pope	Pope Benedict XIII	29 May 1724	23 February 1730
+pope	Pope Clement XII	12 July 1730	6 February 1740
+pope	Pope Benedict XIV	17 August 1740	3 May 1758
+pope	Pope Clement XIII	6 July 1758	2 February 1769
+pope	Pope Clement XIV	19 May 1769	22 September 1774
+pope	Pope Pius VI	15 February 1775	29 August 1799
+pope	Pope Pius VII	14 March 1800	20 August 1823
+pope	Pope Leo XII	28 September 1823	10 February 1829
+pope	Pope Pius VIII	31 March 1829	30 November 1830
+pope	Pope Gregory XVI	2 February 1831	1 June 1846
+pope	Pope Pius IX	16 June 1846	7 February 1878
+pope	Pope Leo XIII	20 February 1878	20 July 1903
+pope	Pope Pius X	4 August 1903	20 August 1914
+pope	Pope Benedict XV	3 September 1914	22 January 1922
+pope	Pope Pius XI	6 February 1922	10 February 1939
+pope	Pope Pius XII	2 March 1939	9 October 1958
+pope	Pope John XXIII	28 October 1958	3 June 1963
+pope	Pope Paul VI	21 June 1963	6 August 1978
+pope	Pope John Paul I	26 August 1978	28 September 1978
+pope	Pope John Paul II	16 October 1978	2 April 2005
+pope	Pope Benedict XVI	19 April 2005	28 February 2013
+pope	Pope Francis	13 March 2013	21 April 2025
+pope	Pope Leo XIV	8 May 2025	
+Roman emperor	Augustus	27 BC	14
+Roman emperor	Tiberius	14	37
+Roman emperor	Caligula	37	41
+Roman emperor	Claudius	41	54
+Roman emperor	Nero	54	68
+Roman emperor	Galba	68	69
+Roman emperor	Otho	69	69
+Roman emperor	Vitellius	69	69
+Roman emperor	Vespasian	69	79
+Roman emperor	Titus	79	81
+Roman emperor	Domitian	81	96
+Roman emperor	Nerva	96	98
+Roman emperor	Trajan	98	117
+Roman emperor	Hadrian	117	138
+Roman emperor	Antoninus Pius	138	161
+Roman emperor	Lucius Verus	161	169
+Roman emperor	Marcus Aurelius	161	180
+Roman emperor	Commodus	177	192
+Roman emperor	Pertinax	193	193
+Roman emperor	Didius Julianus	193	193
+Roman emperor	Septimius Severus	193	211
+Roman emperor	Caracalla	198	217
+Roman emperor	Geta	209	211
+Roman emperor	Macrinus	217	218
+Roman emperor	Diadumenian	218	218
+Roman emperor	Elagabalus	218	222
+Roman emperor	Severus Alexander	222	235
+Roman emperor	Maximinus Thrax	235	238
+prime minister of Canada	John A. Macdonald	1 July 1867	5 November 1873
+prime minister of Canada	Alexander Mackenzie	7 November 1873	8 October 1878
+prime minister of Canada	John A. Macdonald	17 October 1878	6 June 1891
+prime minister of Canada	John Abbott	16 June 1891	24 November 1892
+prime minister of Canada	John Sparrow David Thompson	5 December 1892	12 December 1894
+prime minister of Canada	Mackenzie Bowell	21 December 1894	27 April 1896
+prime minister of Canada	Charles Tupper	1 May 1896	8 July 1896
+prime minister of Canada	Wilfrid Laurier	11 July 1896	6 October 1911
+prime minister of Canada	Robert Borden	10 October 1911	10 July 1920
+prime minister of Canada	Arthur Meighen	10 July 1920	29 December 1921
+prime minister of Canada	William Lyon Mackenzie King	29 December 1921	28 June 1926
+prime minister of Canada	Arthur Meighen	29 June 1926	25 September 1926
+prime minister of Canada	William Lyon Mackenzie King	25 September 1926	7 August 1930
+prime minister of Canada	R. B. Bennett	7 August 1930	23 October 1935
+prime minister of Canada	William Lyon Mackenzie King	23 October 1935	15 November 1948
+prime minister of Canada	Louis St. Laurent	15 November 1948	21 June 1957
+prime minister of Canada	John Diefenbaker	21 June 1957	22 April 1963
+prime minister of Canada	Lester B. Pearson	22 April 1963	20 April 1968
+prime minister of Canada	Pierre Trudeau	20 April 1968	4 June 1979
+prime minister of Canada	Joe Clark	4 June 1979	3 March 1980
+prime minister of Canada	Pierre Trudeau	3 March 1980	30 June 1984
+prime minister of Canada	John Turner	30 June 1984	17 September 1984
+prime minister of Canada	Brian Mulroney	17 September 1984	25 June 1993
+prime minister of Canada	Kim Campbell	25 June 1993	3 November 1993
+prime minister of Canada	Jean Chrétien	4 November 1993	12 December 2003
+prime minister of Canada	Paul Martin	12 December 2003	6 February 2006
+prime minister of Canada	Stephen Harper	6 February 2006	4 November 2015
+prime minister of Canada	Justin Trudeau	4 November 2015	14 March 2025
+prime minister of Canada	Mark Carney	14 March 2025	
+prime minister of Australia	Edmund Barton	1 January 1901	24 September 1903
+prime minister of Australia	Alfred Deakin	24 September 1903	27 April 1904
+prime minister of Australia	Chris Watson	27 April 1904	18 August 1904
+prime minister of Australia	George Reid	18 August 1904	5 July 1905
+prime minister of Australia	Alfred Deakin	5 July 1905	13 November 1908
+prime minister of Australia	Andrew Fisher	13 November 1908	2 June 1909
+prime minister of Australia	Alfred Deakin	2 June 1909	29 April 1910
+prime minister of Australia	Andrew Fisher	29 April 1910	24 June 1913
+prime minister of Australia	Joseph Cook	24 June 1913	17 September 1914
+prime minister of Australia	Andrew Fisher	17 September 1914	27 October 1915
+prime minister of Australia	Billy Hughes	27 October 1915	9 February 1923
+prime minister of Australia	Stanley Bruce	9 February 1923	22 October 1929
+prime minister of Australia	James Scullin	22 October 1929	6 January 1932
+prime minister of Australia	Joseph Lyons	6 January 1932	7 April 1939
+prime minister of Australia	Earle Page	7 April 1939	26 April 1939
+prime minister of Australia	Robert Menzies	26 April 1939	29 August 1941
+prime minister of Australia	Arthur Fadden	29 August 1941	7 October 1941
+prime minister of Australia	John Curtin	7 October 1941	5 July 1945
+prime minister of Australia	Frank Forde	6 July 1945	13 July 1945
+prime minister of Australia	Ben Chifley	13 July 1945	19 December 1949
+prime minister of Australia	Robert Menzies	19 December 1949	26 January 1966
+prime minister of Australia	Harold Holt	26 January 1966	17 December 1967
+prime minister of Australia	John McEwen	19 December 1967	10 January 1968
+prime minister of Australia	John Gorton	10 January 1968	10 March 1971
+prime minister of Australia	William McMahon	10 March 1971	5 December 1972
+prime minister of Australia	Gough Whitlam	5 December 1972	11 November 1975
+prime minister of Australia	Malcolm Fraser	11 November 1975	11 March 1983
+prime minister of Australia	Bob Hawke	11 March 1983	20 December 1991
+prime minister of Australia	Paul Keating	20 December 1991	11 March 1996
+prime minister of Australia	John Howard	11 March 1996	3 December 2007
+prime minister of Australia	Kevin Rudd	3 December 2007	24 June 2010
+prime minister of Australia	Julia Gillard	24 June 2010	27 June 2013
+prime minister of Australia	Kevin Rudd	27 June 2013	18 September 2013
+prime minister of Australia	Tony Abbott	18 September 2013	15 September 2015
+prime minister of Australia	Malcolm Turnbull	15 September 2015	24 August 2018
+prime minister of Australia	Scott Morrison	24 August 2018	23 May 2022
+prime minister of Australia	Anthony Albanese	23 May 2022	
+prime minister of New Zealand	Michael Joseph Savage	6 December 1935	27 March 1940
+prime minister of New Zealand	Peter Fraser	27 March 1940	13 December 1949
+prime minister of New Zealand	Sidney Holland	13 December 1949	20 September 1957
+prime minister of New Zealand	Keith Holyoake	20 September 1957	12 December 1957
+prime minister of New Zealand	Walter Nash	12 December 1957	12 December 1960
+prime minister of New Zealand	Keith Holyoake	12 December 1960	7 February 1972
+prime minister of New Zealand	Jack Marshall	7 February 1972	8 December 1972
+prime minister of New Zealand	Norman Kirk	8 December 1972	31 August 1974
+prime minister of New Zealand	Bill Rowling	6 September 1974	12 December 1975
+prime minister of New Zealand	Robert Muldoon	12 December 1975	26 July 1984
+prime minister of New Zealand	David Lange	26 July 1984	8 August 1989
+prime minister of New Zealand	Geoffrey Palmer	8 August 1989	4 September 1990
+prime minister of New Zealand	Mike Moore	4 September 1990	2 November 1990
+prime minister of New Zealand	Jim Bolger	2 November 1990	8 December 1997
+prime minister of New Zealand	Jenny Shipley	8 December 1997	5 December 1999
+prime minister of New Zealand	Helen Clark	10 December 1999	19 November 2008
+prime minister of New Zealand	John Key	19 November 2008	12 December 2016
+prime minister of New Zealand	Bill English	12 December 2016	26 October 2017
+prime minister of New Zealand	Jacinda Ardern	26 October 2017	25 January 2023
+prime minister of New Zealand	Chris Hipkins	25 January 2023	27 November 2023
+prime minister of New Zealand	Christopher Luxon	27 November 2023	
+prime minister of India	Jawaharlal Nehru	15 August 1947	27 May 1964
+prime minister of India	Gulzarilal Nanda	27 May 1964	9 June 1964
+prime minister of India	Lal Bahadur Shastri	9 June 1964	11 January 1966
+prime minister of India	Gulzarilal Nanda	11 January 1966	24 January 1966
+prime minister of India	Indira Gandhi	24 January 1966	24 March 1977
+prime minister of India	Morarji Desai	24 March 1977	28 July 1979
+prime minister of India	Charan Singh	28 July 1979	14 January 1980
+prime minister of India	Indira Gandhi	14 January 1980	31 October 1984
+prime minister of India	Rajiv Gandhi	31 October 1984	2 December 1989
+prime minister of India	V. P. Singh	2 December 1989	10 November 1990
+prime minister of India	Chandra Shekhar	10 November 1990	21 June 1991
+prime minister of India	P. V. Narasimha Rao	21 June 1991	16 May 1996
+prime minister of India	Atal Bihari Vajpayee	16 May 1996	1 June 1996
+prime minister of India	H. D. Deve Gowda	1 June 1996	21 April 1997
+prime minister of India	Inder Kumar Gujral	21 April 1997	19 March 1998
+prime minister of India	Atal Bihari Vajpayee	19 March 1998	19 May 2004
+prime minister of India	Manmohan Singh	22 May 2004	26 May 2014
+prime minister of India	Narendra Modi	26 May 2014	
+president of India	Rajendra Prasad	26 January 1950	13 May 1962
+president of India	Sarvepalli Radhakrishnan	13 May 1962	13 May 1967
+president of India	Zakir Husain	13 May 1967	3 May 1969
+president of India	V. V. Giri	24 August 1969	24 August 1974
+president of India	Fakhruddin Ali Ahmed	24 August 1974	11 February 1977
+president of India	Neelam Sanjiva Reddy	25 July 1977	25 July 1982
+president of India	Zail Singh	25 July 1982	25 July 1987
+president of India	Ramaswamy Venkataraman	25 July 1987	25 July 1992
+president of India	Shankar Dayal Sharma	25 July 1992	25 July 1997
+president of India	K. R. Narayanan	25 July 1997	25 July 2002
+president of India	A. P. J. Abdul Kalam	25 July 2002	25 July 2007
+president of India	Pratibha Patil	25 July 2007	25 July 2012
+president of India	Pranab Mukherjee	25 July 2012	25 July 2017
+president of India	Ram Nath Kovind	25 July 2017	25 July 2022
+president of India	Droupadi Murmu	25 July 2022	
+prime minister of Italy	Alcide De Gasperi	14 July 1946	17 August 1953
+prime minister of Italy	Giuseppe Pella	17 August 1953	18 January 1954
+prime minister of Italy	Amintore Fanfani	18 January 1954	10 February 1954
+prime minister of Italy	Mario Scelba	10 February 1954	6 July 1955
+prime minister of Italy	Antonio Segni	6 July 1955	19 May 1957
+prime minister of Italy	Adone Zoli	19 May 1957	1 July 1958
+prime minister of Italy	Amintore Fanfani	1 July 1958	15 February 1959
+prime minister of Italy	Antonio Segni	15 February 1959	25 March 1960
+prime minister of Italy	Fernando Tambroni	25 March 1960	26 July 1960
+prime minister of Italy	Amintore Fanfani	26 July 1960	21 June 1963
+prime minister of Italy	Giovanni Leone	21 June 1963	4 December 1963
+prime minister of Italy	Aldo Moro	4 December 1963	24 June 1968
+prime minister of Italy	Giovanni Leone	24 June 1968	12 December 1968
+prime minister of Italy	Mariano Rumor	12 December 1968	6 August 1970
+prime minister of Italy	Emilio Colombo	6 August 1970	17 February 1972
+prime minister of Italy	Giulio Andreotti	17 February 1972	7 July 1973
+prime minister of Italy	Mariano Rumor	7 July 1973	23 November 1974
+prime minister of Italy	Aldo Moro	23 November 1974	29 July 1976
+prime minister of Italy	Giulio Andreotti	29 July 1976	4 August 1979
+prime minister of Italy	Francesco Cossiga	4 August 1979	18 October 1980
+prime minister of Italy	Arnaldo Forlani	18 October 1980	28 June 1981
+prime minister of Italy	Giovanni Spadolini	28 June 1981	1 December 1982
+prime minister of Italy	Amintore Fanfani	1 December 1982	4 August 1983
+prime minister of Italy	Bettino Craxi	4 August 1983	17 April 1987
+prime minister of Italy	Amintore Fanfani	17 April 1987	28 July 1987
+prime minister of Italy	Giovanni Goria	28 July 1987	13 April 1988
+prime minister of Italy	Ciriaco De Mita	13 April 1988	22 July 1989
+prime minister of Italy	Giulio Andreotti	22 July 1989	28 June 1992
+prime minister of Italy	Giuliano Amato	28 June 1992	28 April 1993
+prime minister of Italy	Carlo Azeglio Ciampi	28 April 1993	10 May 1994
+prime minister of Italy	Silvio Berlusconi	10 May 1994	17 January 1995
+prime minister of Italy	Lamberto Dini	17 January 1995	18 May 1996
+prime minister of Italy	Romano Prodi	17 May 1996	21 October 1998
+prime minister of Italy	Massimo D'Alema	21 October 1998	25 April 2000
+prime minister of Italy	Giuliano Amato	25 April 2000	11 June 2001
+prime minister of Italy	Silvio Berlusconi	11 June 2001	17 May 2006
+prime minister of Italy	Romano Prodi	17 May 2006	8 May 2008
+prime minister of Italy	Silvio Berlusconi	8 May 2008	16 November 2011
+prime minister of Italy	Mario Monti	16 November 2011	28 April 2013
+prime minister of Italy	Enrico Letta	28 April 2013	21 February 2014
+prime minister of Italy	Matteo Renzi	22 February 2014	12 December 2016
+prime minister of Italy	Paolo Gentiloni	12 December 2016	1 June 2018
+prime minister of Italy	Giuseppe Conte	1 June 2018	13 February 2021
+prime minister of Italy	Mario Draghi	13 February 2021	22 October 2022
+prime minister of Italy	Giorgia Meloni	22 October 2022	
+president of Italy	Enrico De Nicola	1 January 1948	12 May 1948
+president of Italy	Luigi Einaudi	12 May 1948	11 May 1955
+president of Italy	Giovanni Gronchi	11 May 1955	11 May 1962
+president of Italy	Antonio Segni	11 May 1962	6 December 1964
+president of Italy	Giuseppe Saragat	29 December 1964	29 December 1971
+president of Italy	Giovanni Leone	29 December 1971	15 June 1978
+president of Italy	Sandro Pertini	9 July 1978	29 June 1985
+president of Italy	Francesco Cossiga	3 July 1985	28 April 1992
+president of Italy	Oscar Luigi Scalfaro	28 May 1992	15 May 1999
+president of Italy	Carlo Azeglio Ciampi	18 May 1999	15 May 2006
+president of Italy	Giorgio Napolitano	15 May 2006	14 January 2015
+president of Italy	Sergio Mattarella	3 February 2015	
+prime minister of Japan	Kantarō Suzuki	7 April 1945	17 August 1945
+prime minister of Japan	Prince Naruhiko Higashikuni	17 August 1945	9 October 1945
+prime minister of Japan	Kijūrō Shidehara	9 October 1945	22 May 1946
+prime minister of Japan	Shigeru Yoshida	22 May 1946	24 May 1947
+prime minister of Japan	Tetsu Katayama	24 May 1947	10 March 1948
+prime minister of Japan	Hitoshi Ashida	10 March 1948	15 October 1948
+prime minister of Japan	Shigeru Yoshida	15 October 1948	10 December 1954
+prime minister of Japan	Ichirō Hatoyama	10 December 1954	23 December 1956
+prime minister of Japan	Tanzan Ishibashi	23 December 1956	25 February 1957
+prime minister of Japan	Nobusuke Kishi	25 February 1957	19 July 1960
+prime minister of Japan	Hayato Ikeda	19 July 1960	9 November 1964
+prime minister of Japan	Eisaku Satō	9 November 1964	7 July 1972
+prime minister of Japan	Kakuei Tanaka	7 July 1972	9 December 1974
+prime minister of Japan	Takeo Miki	9 December 1974	24 December 1976
+prime minister of Japan	Takeo Fukuda	24 December 1976	7 December 1978
+prime minister of Japan	Masayoshi Ōhira	7 December 1978	12 June 1980
+prime minister of Japan	Zenkō Suzuki	17 July 1980	27 November 1982
+prime minister of Japan	Yasuhiro Nakasone	27 November 1982	6 November 1987
+prime minister of Japan	Noboru Takeshita	6 November 1987	3 June 1989
+prime minister of Japan	Sōsuke Uno	3 June 1989	10 August 1989
+prime minister of Japan	Toshiki Kaifu	10 August 1989	5 November 1991
+prime minister of Japan	Kiichi Miyazawa	5 November 1991	9 August 1993
+prime minister of Japan	Morihiro Hosokawa	9 August 1993	28 April 1994
+prime minister of Japan	Tsutomu Hata	28 April 1994	30 June 1994
+prime minister of Japan	Tomiichi Murayama	30 June 1994	11 January 1996
+prime minister of Japan	Ryutaro Hashimoto	11 January 1996	30 July 1998
+prime minister of Japan	Keizō Obuchi	30 July 1998	5 April 2000
+prime minister of Japan	Yoshirō Mori	5 April 2000	26 April 2001
+prime minister of Japan	Junichiro Koizumi	26 April 2001	26 September 2006
+prime minister of Japan	Shinzo Abe	26 September 2006	25 September 2007
+prime minister of Japan	Yasuo Fukuda	26 September 2007	24 September 2008
+prime minister of Japan	Tarō Asō	24 September 2008	16 September 2009
+prime minister of Japan	Yukio Hatoyama	16 September 2009	8 June 2010
+prime minister of Japan	Naoto Kan	8 June 2010	2 September 2011
+prime minister of Japan	Yoshihiko Noda	2 September 2011	26 December 2012
+prime minister of Japan	Shinzo Abe	26 December 2012	16 September 2020
+prime minister of Japan	Yoshihide Suga	16 September 2020	4 October 2021
+prime minister of Japan	Fumio Kishida	4 October 2021	1 October 2024
+prime minister of Japan	Shigeru Ishiba	1 October 2024	21 October 2025
+prime minister of Japan	Sanae Takaichi	21 October 2025	
+emperor of Japan	Emperor Meiji	3 February 1867	30 July 1912
+emperor of Japan	Emperor Taishō	30 July 1912	25 December 1926
+emperor of Japan	Hirohito	25 December 1926	7 January 1989
+emperor of Japan	Akihito	7 January 1989	30 April 2019
+emperor of Japan	Naruhito	1 May 2019	
+president of Russia	Boris Yeltsin	10 July 1991	31 December 1999
+president of Russia	Vladimir Putin	7 May 2000	7 May 2008
+president of Russia	Dmitry Medvedev	7 May 2008	7 May 2012
+president of Russia	Vladimir Putin	7 May 2012	
+leader of the Soviet Union	Joseph Stalin	3 April 1922	5 March 1953
+leader of the Soviet Union	Nikita Khrushchev	14 September 1953	14 October 1964
+leader of the Soviet Union	Leonid Brezhnev	14 October 1964	10 November 1982
+leader of the Soviet Union	Yuri Andropov	12 November 1982	9 February 1984
+leader of the Soviet Union	Konstantin Chernenko	13 February 1984	10 March 1985
+leader of the Soviet Union	Mikhail Gorbachev	11 March 1985	24 August 1991
+Taoiseach of Ireland	Éamon de Valera	29 December 1937	18 February 1948
+Taoiseach of Ireland	John A. Costello	18 February 1948	13 June 1951
+Taoiseach of Ireland	Éamon de Valera	13 June 1951	2 June 1954
+Taoiseach of Ireland	John A. Costello	2 June 1954	20 March 1957
+Taoiseach of Ireland	Éamon de Valera	20 March 1957	23 June 1959
+Taoiseach of Ireland	Seán Lemass	23 June 1959	10 November 1966
+Taoiseach of Ireland	Jack Lynch	10 November 1966	14 March 1973
+Taoiseach of Ireland	Liam Cosgrave	14 March 1973	5 July 1977
+Taoiseach of Ireland	Jack Lynch	5 July 1977	11 December 1979
+Taoiseach of Ireland	Charles Haughey	11 December 1979	30 June 1981
+Taoiseach of Ireland	Garret FitzGerald	30 June 1981	9 March 1982
+Taoiseach of Ireland	Charles Haughey	9 March 1982	14 December 1982
+Taoiseach of Ireland	Garret FitzGerald	14 December 1982	10 March 1987
+Taoiseach of Ireland	Charles Haughey	10 March 1987	11 February 1992
+Taoiseach of Ireland	Albert Reynolds	11 February 1992	15 December 1994
+Taoiseach of Ireland	John Bruton	15 December 1994	26 June 1997
+Taoiseach of Ireland	Bertie Ahern	26 June 1997	7 May 2008
+Taoiseach of Ireland	Brian Cowen	7 May 2008	9 March 2011
+Taoiseach of Ireland	Enda Kenny	9 March 2011	14 June 2017
+Taoiseach of Ireland	Leo Varadkar	14 June 2017	27 June 2020
+Taoiseach of Ireland	Micheál Martin	27 June 2020	17 December 2022
+Taoiseach of Ireland	Leo Varadkar	17 December 2022	9 April 2024
+Taoiseach of Ireland	Simon Harris	9 April 2024	23 January 2025
+Taoiseach of Ireland	Micheál Martin	23 January 2025	
+president of Ireland	Douglas Hyde	25 June 1938	24 June 1945
+president of Ireland	Seán T. O'Kelly	25 June 1945	24 June 1959
+president of Ireland	Éamon de Valera	25 June 1959	24 June 1973
+president of Ireland	Erskine Hamilton Childers	25 June 1973	17 November 1974
+president of Ireland	Cearbhall Ó Dálaigh	19 December 1974	22 October 1976
+president of Ireland	Patrick Hillery	3 December 1976	2 December 1990
+president of Ireland	Mary Robinson	3 December 1990	12 September 1997
+president of Ireland	Mary McAleese	11 November 1997	10 November 2011
+president of Ireland	Michael D. Higgins	11 November 2011	10 November 2025
+president of Ireland	Catherine Connolly	11 November 2025	
+secretary-general of the United Nations	Trygve Lie	2 February 1946	10 November 1952
+secretary-general of the United Nations	Dag Hammarskjöld	10 April 1953	18 September 1961
+secretary-general of the United Nations	U Thant	30 November 1961	31 December 1971
+secretary-general of the United Nations	Kurt Waldheim	1 January 1972	31 December 1981
+secretary-general of the United Nations	Javier Pérez de Cuéllar	1 January 1982	31 December 1991
+secretary-general of the United Nations	Boutros Boutros-Ghali	1 January 1992	31 December 1996
+secretary-general of the United Nations	Kofi Annan	1 January 1997	31 December 2006
+secretary-general of the United Nations	Ban Ki-moon	1 January 2007	1 January 2017
+secretary-general of the United Nations	António Guterres	1 January 2017	31 December 2026
+president of the European Commission	Walter Hallstein	7 January 1958	30 June 1967
+president of the European Commission	Jean Rey	2 July 1967	30 June 1970
+president of the European Commission	Franco Maria Malfatti	2 July 1970	1 March 1972
+president of the European Commission	Sicco Mansholt	22 March 1972	6 January 1973
+president of the European Commission	François-Xavier Ortoli	5 January 1973	5 January 1977
+president of the European Commission	Roy Jenkins	6 January 1977	5 January 1981
+president of the European Commission	Gaston Thorn	20 January 1981	6 January 1985
+president of the European Commission	Jacques Delors	7 January 1985	24 January 1995
+president of the European Commission	Jacques Santer	25 January 1995	15 March 1999
+president of the European Commission	Romano Prodi	16 September 1999	30 October 2004
+president of the European Commission	José Manuel Barroso	22 November 2004	31 October 2014
+president of the European Commission	Jean-Claude Juncker	1 November 2014	30 November 2019
+president of the European Commission	Ursula von der Leyen	1 December 2019	
+president of South Africa	Nelson Mandela	10 May 1994	14 June 1999
+president of South Africa	Thabo Mbeki	14 June 1999	24 September 2008
+president of South Africa	Kgalema Motlanthe	25 September 2008	9 May 2009
+president of South Africa	Jacob Zuma	9 May 2009	14 February 2018
+president of South Africa	Cyril Ramaphosa	15 February 2018	
+president of China	Li Xiannian	18 June 1983	8 April 1988
+president of China	Yang Shangkun	9 April 1988	27 March 1993
+president of China	Jiang Zemin	27 March 1993	15 March 2003
+president of China	Hu Jintao	15 March 2003	14 March 2013
+president of China	Xi Jinping	14 March 2013	
+prime minister of Spain	Adolfo Suárez	5 July 1976	26 February 1981
+prime minister of Spain	Leopoldo Calvo-Sotelo	26 February 1981	2 December 1982
+prime minister of Spain	Felipe González	2 December 1982	4 May 1996
+prime minister of Spain	José María Aznar	4 May 1996	17 April 2004
+prime minister of Spain	José Luis Rodríguez Zapatero	16 April 2004	21 December 2011
+prime minister of Spain	Mariano Rajoy	20 December 2011	1 June 2018
+prime minister of Spain	Pedro Sánchez	2 June 2018	
+king of Spain	Juan Carlos I	22 November 1975	17 June 2014
+king of Spain	Felipe VI	19 June 2014	
+president of Brazil	José Sarney	15 March 1985	15 March 1990
+president of Brazil	Fernando Collor de Mello	15 March 1990	29 December 1992
+president of Brazil	Itamar Franco	29 December 1992	1 January 1995
+president of Brazil	Fernando Henrique Cardoso	1 January 1995	1 January 2003
+president of Brazil	Luiz Inácio Lula da Silva	1 January 2003	1 January 2011
+president of Brazil	Dilma Rousseff	1 January 2011	31 August 2016
+president of Brazil	Michel Temer	31 August 2016	1 January 2019
+president of Brazil	Jair Bolsonaro	1 January 2019	1 January 2023
+president of Brazil	Luiz Inácio Lula da Silva	1 January 2023	
+president of Mexico	Lázaro Cárdenas	1 December 1934	30 November 1940
+president of Mexico	Manuel Ávila Camacho	1 December 1940	30 November 1946
+president of Mexico	Miguel Alemán Valdés	1 December 1946	30 November 1952
+president of Mexico	Adolfo Ruiz Cortines	1 December 1952	30 November 1958
+president of Mexico	Adolfo López Mateos	1 December 1958	30 November 1964
+president of Mexico	Gustavo Díaz Ordaz	1 December 1964	30 November 1970
+president of Mexico	Luis Echeverría	1 December 1970	30 November 1976
+president of Mexico	José López Portillo	1 December 1976	30 November 1982
+president of Mexico	Miguel de la Madrid	1 December 1982	30 November 1988
+president of Mexico	Carlos Salinas de Gortari	1 December 1988	30 November 1994
+president of Mexico	Ernesto Zedillo	1 December 1994	30 November 2000
+president of Mexico	Vicente Fox	1 December 2000	30 November 2006
+president of Mexico	Felipe Calderón	1 December 2006	1 December 2012
+president of Mexico	Enrique Peña Nieto	1 December 2012	1 December 2018
+president of Mexico	Andrés Manuel López Obrador	1 December 2018	30 September 2024
+president of Mexico	Claudia Sheinbaum	1 October 2024	
+president of Argentina	Raúl Alfonsín	10 December 1983	8 July 1989
+president of Argentina	Carlos Menem	8 July 1989	10 December 1999
+president of Argentina	Fernando de la Rúa	10 December 1999	21 December 2001
+president of Argentina	Adolfo Rodríguez Saá	23 December 2001	30 December 2001
+president of Argentina	Eduardo Duhalde	2 January 2002	25 May 2003
+president of Argentina	Néstor Kirchner	25 May 2003	10 December 2007
+president of Argentina	Cristina Fernández de Kirchner	10 December 2007	9 December 2015
+president of Argentina	Mauricio Macri	10 December 2015	10 December 2019
+president of Argentina	Alberto Fernández	10 December 2019	10 December 2023
+president of Argentina	Javier Milei	10 December 2023	
+prime minister of Israel	David Ben-Gurion	14 May 1948	26 January 1954
+prime minister of Israel	Moshe Sharett	26 January 1954	3 November 1955
+prime minister of Israel	David Ben-Gurion	3 November 1955	26 June 1963
+prime minister of Israel	Levi Eshkol	26 June 1963	26 February 1969
+prime minister of Israel	Golda Meir	17 March 1969	3 June 1974
+prime minister of Israel	Yitzhak Rabin	3 June 1974	20 June 1977
+prime minister of Israel	Menachem Begin	20 June 1977	10 October 1983
+prime minister of Israel	Yitzhak Shamir	10 October 1983	13 September 1984
+prime minister of Israel	Shimon Peres	13 September 1984	20 October 1986
+prime minister of Israel	Yitzhak Shamir	20 October 1986	13 July 1992
+prime minister of Israel	Yitzhak Rabin	13 July 1992	4 November 1995
+prime minister of Israel	Shimon Peres	4 November 1995	18 June 1996
+prime minister of Israel	Benjamin Netanyahu	18 June 1996	6 July 1999
+prime minister of Israel	Ehud Barak	6 July 1999	7 March 2001
+prime minister of Israel	Ariel Sharon	7 March 2001	14 April 2006
+prime minister of Israel	Ehud Olmert	14 April 2006	31 March 2009
+prime minister of Israel	Benjamin Netanyahu	31 March 2009	13 June 2021
+prime minister of Israel	Naftali Bennett	13 June 2021	1 July 2022
+prime minister of Israel	Yair Lapid	1 July 2022	29 December 2022
+prime minister of Israel	Benjamin Netanyahu	29 December 2022	10 December 2026
+prime minister of Israel	Gadi Eisenkot	10 December 2026	
+president of Ukraine	Leonid Kravchuk	5 December 1991	19 July 1994
+president of Ukraine	Leonid Kuchma	19 July 1994	23 January 2005
+president of Ukraine	Viktor Yushchenko	23 January 2005	25 February 2010
+president of Ukraine	Viktor Yanukovych	25 February 2010	22 February 2014
+president of Ukraine	Petro Poroshenko	7 June 2014	20 May 2019
+president of Ukraine	Volodymyr Zelenskyy	20 May 2019	
+president of Poland	Wojciech Jaruzelski	19 July 1989	22 December 1990
+president of Poland	Lech Wałęsa	22 December 1990	22 December 1995
+president of Poland	Aleksander Kwaśniewski	23 December 1995	23 December 2005
+president of Poland	Lech Kaczyński	23 December 2005	10 April 2010
+president of Poland	Bronisław Komorowski	6 August 2010	6 August 2015
+president of Poland	Andrzej Duda	6 August 2015	6 August 2025
+president of Poland	Karol Nawrocki	6 August 2025	
+president of Turkey	Mustafa Kemal Atatürk	29 October 1923	10 November 1938
+president of Turkey	İsmet İnönü	11 November 1938	22 May 1950
+president of Turkey	Celâl Bayar	27 May 1950	27 May 1960
+president of Turkey	Cemal Gürsel	10 November 1961	2 February 1966
+president of Turkey	Cevdet Sunay	28 March 1966	28 March 1973
+president of Turkey	Fahri Korutürk	6 April 1973	6 April 1980
+president of Turkey	Kenan Evren	12 September 1980	9 November 1989
+president of Turkey	Turgut Özal	9 November 1989	17 April 1993
+president of Turkey	Süleyman Demirel	16 May 1993	16 May 2000
+president of Turkey	Ahmet Necdet Sezer	16 May 2000	28 August 2007
+president of Turkey	Abdullah Gül	28 August 2007	28 August 2014
+president of Turkey	Recep Tayyip Erdoğan	28 August 2014	
+chancellor of Austria	Bruno Kreisky	21 April 1970	24 May 1983
+chancellor of Austria	Franz Vranitzky	16 June 1986	28 January 1997
+chancellor of Austria	Viktor Klima	28 January 1997	4 February 2000
+chancellor of Austria	Wolfgang Schüssel	4 February 2000	11 January 2007
+chancellor of Austria	Alfred Gusenbauer	11 January 2007	2 December 2008
+chancellor of Austria	Werner Faymann	2 December 2008	9 May 2016
+chancellor of Austria	Christian Kern	17 May 2016	18 December 2017
+chancellor of Austria	Sebastian Kurz	18 December 2017	28 May 2019
+chancellor of Austria	Brigitte Bierlein	3 June 2019	7 January 2020
+chancellor of Austria	Sebastian Kurz	7 January 2020	11 October 2021
+chancellor of Austria	Alexander Schallenberg	11 October 2021	6 December 2021
+chancellor of Austria	Karl Nehammer	6 December 2021	10 January 2025
+chancellor of Austria	Alexander Schallenberg	10 January 2025	3 March 2025
+chancellor of Austria	Christian Stocker	3 March 2025	
+president of Austria	Karl Renner	20 December 1945	31 December 1950
+president of Austria	Theodor Körner	21 June 1951	4 January 1957
+president of Austria	Adolf Schärf	22 May 1957	28 February 1965
+president of Austria	Franz Jonas	9 June 1965	24 April 1974
+president of Austria	Rudolf Kirchschläger	8 July 1974	8 July 1986
+president of Austria	Kurt Waldheim	8 July 1986	8 July 1992
+president of Austria	Thomas Klestil	8 July 1992	6 July 2004
+president of Austria	Heinz Fischer	8 July 2004	8 July 2016
+president of Austria	Alexander Van der Bellen	26 January 2017	
+prime minister of the Netherlands	Willem Schermerhorn	25 June 1945	3 July 1946
+prime minister of the Netherlands	Louis Beel	3 July 1946	7 August 1948
+prime minister of the Netherlands	Willem Drees	7 August 1948	22 December 1958
+prime minister of the Netherlands	Louis Beel	22 December 1958	19 May 1959
+prime minister of the Netherlands	Jan de Quay	19 May 1959	24 July 1963
+prime minister of the Netherlands	Victor Marijnen	24 July 1963	14 April 1965
+prime minister of the Netherlands	Jo Cals	14 April 1965	22 November 1966
+prime minister of the Netherlands	Jelle Zijlstra	22 November 1966	5 April 1967
+prime minister of the Netherlands	Piet de Jong	5 April 1967	6 July 1971
+prime minister of the Netherlands	Barend Biesheuvel	6 July 1971	11 May 1973
+prime minister of the Netherlands	Joop den Uyl	11 May 1973	19 December 1977
+prime minister of the Netherlands	Dries van Agt	19 December 1977	4 November 1982
+prime minister of the Netherlands	Ruud Lubbers	4 November 1982	21 August 1994
+prime minister of the Netherlands	Wim Kok	22 August 1994	22 July 2002
+prime minister of the Netherlands	Jan Peter Balkenende	22 July 2002	14 October 2010
+prime minister of the Netherlands	Mark Rutte	14 October 2010	2 July 2024
+prime minister of the Netherlands	Dick Schoof	2 July 2024	23 February 2026
+prime minister of the Netherlands	Rob Jetten	23 February 2026	
+monarch of the Netherlands	William I of the Netherlands	16 March 1815	7 October 1840
+monarch of the Netherlands	William II of the Netherlands	7 October 1840	17 March 1849
+monarch of the Netherlands	William III of the Netherlands	17 March 1849	23 November 1890
+monarch of the Netherlands	Wilhelmina of the Netherlands	23 November 1890	4 September 1948
+monarch of the Netherlands	Juliana of the Netherlands	4 September 1948	30 April 1980
+monarch of the Netherlands	Beatrix of the Netherlands	30 April 1980	30 April 2013
+monarch of the Netherlands	Willem-Alexander of the Netherlands	30 April 2013	
+king of the Belgians	Leopold I of Belgium	21 July 1831	10 December 1865
+king of the Belgians	Leopold II of Belgium	17 December 1865	17 December 1909
+king of the Belgians	Albert I of Belgium	23 December 1909	17 February 1934
+king of the Belgians	Leopold III of Belgium	23 February 1934	16 July 1951
+king of the Belgians	Baudouin of Belgium	17 July 1951	31 July 1993
+king of the Belgians	Albert II of Belgium	9 August 1993	21 July 2013
+king of the Belgians	Philippe of Belgium	21 July 2013	
+prime minister of Belgium	Paul-Henri Spaak	13 March 1946	31 March 1946
+prime minister of Belgium	Achille Van Acker	31 March 1946	3 August 1946
+prime minister of Belgium	Camille Huysmans	3 August 1946	20 March 1947
+prime minister of Belgium	Paul-Henri Spaak	20 March 1947	11 August 1949
+prime minister of Belgium	Gaston Eyskens	11 August 1949	8 June 1950
+prime minister of Belgium	Jean Duvieusart	8 June 1950	16 August 1950
+prime minister of Belgium	Joseph Pholien	16 August 1950	15 January 1952
+prime minister of Belgium	Jean Van Houtte	15 January 1952	23 April 1954
+prime minister of Belgium	Achille Van Acker	23 April 1954	26 June 1958
+prime minister of Belgium	Gaston Eyskens	26 June 1958	25 April 1961
+prime minister of Belgium	Théo Lefèvre	25 April 1961	28 July 1965
+prime minister of Belgium	Pierre Harmel	28 July 1965	19 March 1966
+prime minister of Belgium	Paul Vanden Boeynants	19 March 1966	17 June 1968
+prime minister of Belgium	Gaston Eyskens	17 July 1968	26 January 1973
+prime minister of Belgium	Edmond Leburton	26 January 1973	25 April 1974
+prime minister of Belgium	Leo Tindemans	25 April 1974	20 October 1978
+prime minister of Belgium	Paul Vanden Boeynants	20 October 1978	3 April 1979
+prime minister of Belgium	Wilfried Martens	3 April 1979	31 March 1981
+prime minister of Belgium	Mark Eyskens	6 April 1981	17 December 1981
+prime minister of Belgium	Wilfried Martens	17 December 1981	7 March 1992
+prime minister of Belgium	Jean-Luc Dehaene	7 March 1992	12 July 1999
+prime minister of Belgium	Guy Verhofstadt	12 July 1999	20 March 2008
+prime minister of Belgium	Yves Leterme	20 March 2008	30 December 2008
+prime minister of Belgium	Herman Van Rompuy	30 December 2008	25 November 2009
+prime minister of Belgium	Yves Leterme	25 November 2009	6 December 2011
+prime minister of Belgium	Elio Di Rupo	6 December 2011	11 October 2014
+prime minister of Belgium	Charles Michel	11 October 2014	27 October 2019
+prime minister of Belgium	Sophie Wilmès	27 October 2019	1 October 2020
+prime minister of Belgium	Alexander De Croo	1 October 2020	3 February 2025
+prime minister of Belgium	Bart De Wever	3 February 2025	
+monarch of Sweden	Charles XIV John	5 February 1818	8 March 1844
+monarch of Sweden	Oscar I of Sweden	8 March 1844	8 July 1859
+monarch of Sweden	Charles XV	8 July 1859	18 September 1872
+monarch of Sweden	Oscar II	18 September 1872	8 December 1907
+monarch of Sweden	Gustaf V	8 December 1907	29 October 1950
+monarch of Sweden	Gustaf VI Adolf	29 October 1950	15 September 1973
+monarch of Sweden	Carl XVI Gustaf	15 September 1973	
+prime minister of Sweden	Tage Erlander	11 October 1946	14 October 1969
+prime minister of Sweden	Olof Palme	14 October 1969	8 October 1976
+prime minister of Sweden	Thorbjörn Fälldin	8 October 1976	18 October 1978
+prime minister of Sweden	Ola Ullsten	18 October 1978	12 October 1979
+prime minister of Sweden	Thorbjörn Fälldin	12 October 1979	8 October 1982
+prime minister of Sweden	Olof Palme	8 October 1982	28 February 1986
+prime minister of Sweden	Ingvar Carlsson	1 March 1986	4 October 1991
+prime minister of Sweden	Carl Bildt	4 October 1991	7 October 1994
+prime minister of Sweden	Ingvar Carlsson	7 October 1994	22 March 1996
+prime minister of Sweden	Göran Persson	22 March 1996	6 October 2006
+prime minister of Sweden	Fredrik Reinfeldt	6 October 2006	3 October 2014
+prime minister of Sweden	Stefan Löfven	3 October 2014	30 November 2021
+prime minister of Sweden	Magdalena Andersson	30 November 2021	18 October 2022
+prime minister of Sweden	Ulf Kristersson	18 October 2022	
+king of Norway	Haakon VII	18 November 1905	21 September 1957
+king of Norway	Olav V	21 September 1957	17 January 1991
+king of Norway	Harald V	17 January 1991	28 August 2026
+king of Norway	Haakon VIII	28 August 2026	
+prime minister of Norway	Einar Gerhardsen	25 June 1945	19 November 1951
+prime minister of Norway	Oscar Torp	19 November 1951	22 January 1955
+prime minister of Norway	Einar Gerhardsen	22 January 1955	28 August 1963
+prime minister of Norway	John Lyng	28 August 1963	25 September 1963
+prime minister of Norway	Einar Gerhardsen	25 September 1963	12 October 1965
+prime minister of Norway	Per Borten	12 October 1965	17 March 1971
+prime minister of Norway	Trygve Bratteli	17 March 1971	18 October 1972
+prime minister of Norway	Lars Korvald	18 October 1972	16 October 1973
+prime minister of Norway	Trygve Bratteli	16 October 1973	15 January 1976
+prime minister of Norway	Odvar Nordli	15 January 1976	4 January 1981
+prime minister of Norway	Gro Harlem Brundtland	4 January 1981	14 October 1981
+prime minister of Norway	Kåre Willoch	14 October 1981	9 May 1986
+prime minister of Norway	Gro Harlem Brundtland	9 May 1986	16 October 1989
+prime minister of Norway	Jan P. Syse	16 October 1989	3 November 1990
+prime minister of Norway	Gro Harlem Brundtland	3 November 1990	25 October 1996
+prime minister of Norway	Thorbjørn Jagland	25 October 1996	17 October 1997
+prime minister of Norway	Kjell Magne Bondevik	17 October 1997	17 March 2000
+prime minister of Norway	Jens Stoltenberg	17 March 2000	19 October 2001
+prime minister of Norway	Kjell Magne Bondevik	19 October 2001	17 October 2005
+prime minister of Norway	Jens Stoltenberg	17 October 2005	16 October 2013
+prime minister of Norway	Erna Solberg	16 October 2013	14 October 2021
+prime minister of Norway	Jonas Gahr Støre	14 October 2021	
+monarch of Denmark	Frederick VI of Denmark	13 March 1808	3 December 1839
+monarch of Denmark	Christian VIII	3 December 1839	20 January 1848
+monarch of Denmark	Frederick VII of Denmark	20 January 1848	15 November 1863
+monarch of Denmark	Christian IX	15 November 1863	29 January 1906
+monarch of Denmark	Frederick VIII of Denmark	29 January 1906	14 May 1912
+monarch of Denmark	Christian X	14 May 1912	20 April 1947
+monarch of Denmark	Frederik IX	20 April 1947	14 January 1972
+monarch of Denmark	Margrethe II	14 January 1972	14 January 2024
+monarch of Denmark	Frederik X	14 January 2024	
+prime minister of Denmark	Vilhelm Buhl	5 May 1945	7 November 1945
+prime minister of Denmark	Knud Kristensen	7 November 1945	13 November 1947
+prime minister of Denmark	Hans Hedtoft	13 November 1947	30 October 1950
+prime minister of Denmark	Erik Eriksen	30 October 1950	30 September 1953
+prime minister of Denmark	Hans Hedtoft	30 September 1953	29 January 1955
+prime minister of Denmark	H. C. Hansen	1 February 1955	19 February 1960
+prime minister of Denmark	Viggo Kampmann	21 February 1960	3 September 1962
+prime minister of Denmark	Jens Otto Krag	3 September 1962	2 February 1968
+prime minister of Denmark	Hilmar Baunsgaard	2 February 1968	11 October 1971
+prime minister of Denmark	Jens Otto Krag	11 October 1971	5 October 1972
+prime minister of Denmark	Anker Jørgensen	5 October 1972	19 December 1973
+prime minister of Denmark	Poul Hartling	19 December 1973	13 February 1975
+prime minister of Denmark	Anker Jørgensen	13 February 1975	10 September 1982
+prime minister of Denmark	Poul Schlüter	10 September 1982	25 January 1993
+prime minister of Denmark	Poul Nyrup Rasmussen	25 January 1993	27 November 2001
+prime minister of Denmark	Anders Fogh Rasmussen	27 November 2001	5 April 2009
+prime minister of Denmark	Lars Løkke Rasmussen	5 April 2009	3 October 2011
+prime minister of Denmark	Helle Thorning-Schmidt	3 October 2011	27 June 2015
+prime minister of Denmark	Lars Løkke Rasmussen	28 June 2015	27 June 2019
+prime minister of Denmark	Mette Frederiksen	27 June 2019	
+prime minister of Portugal	Mário Soares	23 July 1976	28 August 1978
+prime minister of Portugal	Alfredo Nobre da Costa	28 August 1978	22 November 1978
+prime minister of Portugal	Carlos Mota Pinto	22 November 1978	1 August 1979
+prime minister of Portugal	Maria de Lourdes Pintasilgo	1 August 1979	3 January 1980
+prime minister of Portugal	Francisco Sá Carneiro	3 January 1980	4 December 1980
+prime minister of Portugal	Diogo Freitas do Amaral	4 December 1980	9 January 1981
+prime minister of Portugal	Francisco Pinto Balsemão	9 January 1981	9 June 1983
+prime minister of Portugal	Mário Soares	9 June 1983	6 November 1985
+prime minister of Portugal	Aníbal Cavaco Silva	6 November 1985	28 October 1995
+prime minister of Portugal	António Guterres	28 October 1995	6 April 2002
+prime minister of Portugal	José Manuel Barroso	6 April 2002	17 July 2004
+prime minister of Portugal	Pedro Santana Lopes	17 July 2004	12 March 2005
+prime minister of Portugal	José Sócrates	12 March 2005	21 June 2011
+prime minister of Portugal	Pedro Passos Coelho	21 June 2011	26 November 2015
+prime minister of Portugal	António Costa	26 November 2015	2 April 2024
+prime minister of Portugal	Luís Montenegro	2 April 2024	
+president of Portugal	António Ramalho Eanes	14 July 1976	9 March 1986
+president of Portugal	Mário Soares	9 March 1986	9 March 1996
+president of Portugal	Jorge Sampaio	9 March 1996	9 March 2006
+president of Portugal	Aníbal Cavaco Silva	9 March 2006	9 March 2016
+president of Portugal	Marcelo Rebelo de Sousa	9 March 2016	9 March 2026
+president of Portugal	António José Seguro	9 March 2026	
+president of Finland	Kaarlo Juho Ståhlberg	25 July 1919	2 March 1925
+president of Finland	Lauri Kristian Relander	2 March 1925	1 March 1931
+president of Finland	Pehr Evind Svinhufvud	1 March 1931	1 March 1937
+president of Finland	Kyösti Kallio	1 March 1937	19 December 1940
+president of Finland	Risto Ryti	19 December 1940	1 August 1944
+president of Finland	Carl Gustaf Emil Mannerheim	4 August 1944	4 March 1946
+president of Finland	Juho Kusti Paasikivi	11 March 1946	1 March 1956
+president of Finland	Urho Kekkonen	1 March 1956	27 January 1982
+president of Finland	Mauno Koivisto	27 January 1982	1 March 1994
+president of Finland	Martti Ahtisaari	1 March 1994	1 March 2000
+president of Finland	Tarja Halonen	1 March 2000	1 March 2012
+president of Finland	Sauli Niinistö	1 March 2012	1 March 2024
+president of Finland	Alexander Stubb	1 March 2024	
+president of South Korea	Syngman Rhee	24 July 1948	27 April 1960
+president of South Korea	Yun Po-sun	13 August 1960	24 March 1962
+president of South Korea	Park Chung Hee	24 March 1962	26 October 1979
+president of South Korea	Choi Kyu-hah	26 October 1979	16 August 1980
+president of South Korea	Chun Doo-hwan	27 August 1980	24 February 1988
+president of South Korea	Roh Tae-woo	25 February 1988	24 February 1993
+president of South Korea	Kim Young-sam	25 February 1993	24 February 1998
+president of South Korea	Kim Dae-jung	25 February 1998	24 February 2003
+president of South Korea	Roh Moo-hyun	25 February 2003	24 February 2008
+president of South Korea	Lee Myung-bak	25 February 2008	24 February 2013
+president of South Korea	Park Geun-hye	25 February 2013	10 March 2017
+president of South Korea	Moon Jae-in	10 May 2017	9 May 2022
+president of South Korea	Yoon Suk Yeol	10 May 2022	4 April 2025
+president of South Korea	Lee Jae Myung	4 June 2025	
+president of Indonesia	Sukarno	18 August 1945	12 March 1967
+president of Indonesia	Suharto	12 March 1967	21 May 1998
+president of Indonesia	B. J. Habibie	21 May 1998	20 October 1999
+president of Indonesia	Abdurrahman Wahid	20 October 1999	23 July 2001
+president of Indonesia	Megawati Sukarnoputri	23 July 2001	20 October 2004
+president of Indonesia	Susilo Bambang Yudhoyono	20 October 2004	20 October 2014
+president of Indonesia	Joko Widodo	20 October 2014	20 October 2024
+president of Indonesia	Prabowo Subianto	20 October 2024	
+president of the Philippines	Manuel Roxas	28 May 1946	15 April 1948
+president of the Philippines	Elpidio Quirino	17 April 1948	30 December 1953
+president of the Philippines	Ramon Magsaysay	30 December 1953	17 March 1957
+president of the Philippines	Carlos P. Garcia	17 March 1957	30 December 1961
+president of the Philippines	Diosdado Macapagal	30 December 1961	30 December 1965
+president of the Philippines	Ferdinand Marcos	30 December 1965	25 February 1986
+president of the Philippines	Corazon Aquino	25 February 1986	30 June 1992
+president of the Philippines	Fidel V. Ramos	30 June 1992	30 June 1998
+president of the Philippines	Joseph Estrada	30 June 1998	20 January 2001
+president of the Philippines	Gloria Macapagal Arroyo	20 January 2001	30 June 2010
+president of the Philippines	Benigno Aquino III	30 June 2010	30 June 2016
+president of the Philippines	Rodrigo Duterte	30 June 2016	30 June 2022
+president of the Philippines	Bongbong Marcos	30 June 2022	
+president of Egypt	Mohamed Naguib	18 June 1953	14 November 1954
+president of Egypt	Gamal Abdel Nasser	23 June 1956	28 September 1970
+president of Egypt	Anwar Sadat	28 September 1970	6 October 1981
+president of Egypt	Hosni Mubarak	14 October 1981	11 February 2011
+president of Egypt	Mohamed Morsi	30 June 2012	3 July 2013
+president of Egypt	Adly Mansour	3 July 2013	8 June 2014
+president of Egypt	Abdel Fattah el-Sisi	8 June 2014	

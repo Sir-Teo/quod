@@ -43,5 +43,6 @@ chance
 
 # The world
 society
+people
 sky
 planets
