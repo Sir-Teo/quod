@@ -14,7 +14,7 @@ This page is for people who write or read an area. What comes when is in the [pl
 | `quod-areas` | the list of areas, one line each in its `Cargo.toml` |
 | `quod-all` | all of them as one program, with an index made while it is built, and the files that settle questions between areas |
 | `quod-data` | tables of facts: their format, and a tool that makes, checks and packs them |
-| `quod-split` | cuts the engine for the browser into a core, which everyday questions need, and the rest, which the page fetches afterwards. Large tables are in neither: they are packs, see below |
+| `quod-split` | cuts the engine for the browser into a core, the functions and the branches in them that everyday questions come to, and the rest, which the page fetches afterwards. Large tables are in neither: they are packs, see below |
 
 A question goes to the areas first. What they do not understand, the older readers of `quod-ask` answer, until each of those has become an area as well. `crates/quod-all/older.tsv` lists where the older reader still leads, with the reason.
 
@@ -193,7 +193,15 @@ Make the table with a recipe (`areas/planets/src/planets.recipe` is an example) 
 
 ## What an area costs
 
-Next to nothing at the start, however many there are. While `quod-all` is built, its `build.rs` asks the areas for everything that has to be known about all of them at once: which names there are, which words occur in which wording, which entry belongs to which kind. The program carries that index (`quod_host::index`) as bytes and looks things up in it. `cargo run --profile quick -p quod-all --example scale -- start` measures the start with none, ours, and up to 200 more areas.
+Next to nothing at the start, however many there are. While `quod-all` is built, its `build.rs` asks the areas for everything that has to be known about all of them at once: which names there are, which words occur in which wording, which entry belongs to which kind. The program carries that index (`quod_host::index`) as bytes and looks things up in it.
+
+A start opens nothing: neither an area, nor a kind, nor a table, nor a function. An entry is opened when a question can mean it, and the index says so.
+
+- **Functions** are made when their name occurs (`quod_kernel::Shelf`). Only definitions for functions of the kernel itself, such as adding two quantities, and names without arguments run at the start.
+- **Kinds** are opened by number (`quod_host::table::Kinds`). The index knows their names, what each belongs to, what stands in for what and which can be turned into which. It also knows what the values of each look like, tried with the samples and examples of all areas, so that the kind of an answer is found without asking 700 of them. A build with checks asks them all the same and stops where the two differ: then the kind needs a sample that shows such a value.
+- **Tables** are unpacked when a name in the question can be one of theirs.
+
+So an area adds to the first download only its lines in the index and what the questions in `scripts/hot.js` read of it. Put a question there only if many people ask it. `cargo run --profile quick -p quod-all --example scale -- start` measures the start with none, ours, and up to 200 more areas.
 
 Signatures, wordings, conditions and laws are text, and are parsed when a question comes to them. In release builds a mistake in one would show only then, so test builds and `quod-all gate` parse them all. Do not rely on a user to find it.
 

@@ -11,8 +11,8 @@ cargo build --profile web --target wasm32-unknown-unknown -p quod-notebook --lib
 RUSTFLAGS= cargo build --release -p quod-split -p quod-data
 # The tables that their crates call a pack (crates/quod-area/src/pack.rs) lie beside the engine, one file each
 target/release/quod-data packs web/packs areas/* crates/quod-facts
-# What everyday questions run makes the first half. Node finds it out for this very engine; the list that is kept here
-# may be older, which costs time and never an answer
+# What everyday questions run makes the first half. Node finds it out for this very engine, down to the branches of its
+# functions; the list that is kept here names functions only and may be older, which costs time and never an answer
 HOT=scripts/hot.txt
 if command -v node > /dev/null && node scripts/hot.js target/hot.txt; then HOT=target/hot.txt; fi
 target/release/quod-split $T/quod_wasm.wasm $HOT web/core.wasm web/rest.wasm

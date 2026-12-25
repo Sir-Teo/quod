@@ -575,7 +575,7 @@ impl Table {
         let mut found = None;
         e.visit(&mut |t| {
             if t.head_name().is_some_and(|h| WORK.contains(&h)) {
-                found = t.args().iter().find_map(|a| if self.picture(a) { Some(format!("{}[...] is a picture, and nothing can be calculated with it", a.head_name()?)) } else { self.boxes(a).and(a.head_name()).map(arranges) });
+                found = t.args().iter().find_map(|a| if self.picture(a) { Some(format!("{}[...] is a picture, and nothing can be calculated with it", a.head_name()?)) } else { self.boxes(a).and(a.head_name()).map(quod_kernel::arranges) });
             }
             found.is_none()
         });
@@ -836,9 +836,6 @@ fn short(x: f64) -> String {
     let places = 5 - (x.abs().log10().floor() as i32).clamp(-9, 5);
     let s = format!("{x:.*}", places as usize);
     if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').into() } else { s }
-}
-pub fn arranges(name: &str) -> String {
-    format!("{name}[...] only arranges what is shown, and nothing can be calculated with it. Calculate first, and put the result into {name}[...]")
 }
 /// 54289/10000 as 5.4289
 fn decimal(r: &quod_num::Rat) -> Option<String> {

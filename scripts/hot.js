@@ -1,7 +1,8 @@
-// Which functions of the engine do everyday questions run? Writes their names to a list, from which crates/quod-split
-// makes the core of the engine, the part that the Ask page loads first.
-//   node scripts/hot.js [file]          find them out; scripts/build-web.sh does so. Without a file the list goes to
-//                                       scripts/hot.txt, which serves where there is no Node
+// Which parts of the engine do everyday questions run? crates/quod-split makes the core of the engine from them, the part
+// that the Ask page loads first. For this it sets a mark at every branch of the engine, and the marks that a question
+// comes to are the parts it needs.
+//   node scripts/hot.js file            find them out, for the engine that was just built: scripts/build-web.sh does so
+//   node scripts/hot.js                 write the names of the functions to scripts/hot.txt, which serves where there is no Node
 //   node scripts/hot.js check           which of these questions need the rest of the engine, and which a table that is fetched
 // A list that is out of date costs time and never an answer: what is not in the core comes with the rest.
 'use strict';

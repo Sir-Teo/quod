@@ -63,8 +63,8 @@ pub fn pictures(t: &Table) -> Vec<&'static str> {
 /// Every name that has a page, in the order of the alphabet.
 pub fn names(s: &System) -> Vec<&'static str> {
     let t = &s.reader.table;
-    // `SortOf` is what the program itself calls where `Sort` of a kernel also has quantities, `LayoutOf` what a layout becomes
-    let inner = |n: &&str| t.named(n).next().is_none() && n.strip_suffix("Of").is_some_and(|m| m == "Layout" || s.registry.get(quod_expr::Sym::new(m)).is_some() || t.has(m));
+    // `SortOf` is what the program itself calls where `Sort` of a kernel also has quantities
+    let inner = |n: &&str| t.named(n).next().is_none() && n.strip_suffix("Of").is_some_and(|m| s.registry.get(quod_expr::Sym::new(m)).is_some() || t.has(m));
     let mut v: Vec<&str> = s.registry.all().map(Function::name).filter(|n| !inner(n)).chain(t.names()).chain(t.kinds.iter().filter(|k| has_page(k)).map(|k| k.name)).chain(fields(OPTIONS).map(|f| f[0])).collect();
     v.sort_by_key(|n| (n.trim_start_matches('$').to_lowercase(), *n));
     v.dedup();

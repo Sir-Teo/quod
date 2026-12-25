@@ -787,6 +787,13 @@ impl Kernel {
                 }
             }
         }
+        if let Some(sym::PLUS | sym::TIMES | sym::POWER) = e.head().as_sym() {
+            let plain = |h: &Sym| matches!(*h, sym::PLUS | sym::TIMES | sym::POWER);
+            let mut heads = self.vals[base..].iter().filter(|x| !x.is_atom()).filter_map(|x| x.head_sym()).filter(|h| !plain(h));
+            if let Some(h) = heads.find(|h| self.reg.get(*h).is_some_and(|f| f.attrs & attr::ARRANGES != 0)) {
+                return self.cx.refuse(Kind::Input, crate::registry::arranges(h.name()));
+            }
+        }
         if self.defs.ups != 0 && at & attr::COMPLETE == 0 {
             if let Some(rules) = self.ups(base) {
                 if let Some(h) = e.head().as_sym().filter(|_| at & (attr::FLAT | attr::ORDERLESS | attr::LISTABLE) != 0) {

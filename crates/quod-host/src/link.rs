@@ -1,6 +1,6 @@
 //! The one place where areas and the kernel meet: every signature of a name stands behind one function of the kernel.
 use crate::index::{Call, Part};
-use crate::table::{put, Bad, Chosen, Does, Form, Table};
+use crate::table::{put, Bad, Chosen, Does, Form, KindRow, Table};
 use crate::{claims, solve, World};
 use quod_area::{self as area, fold, unit, Host, No};
 use quod_expr::{Expr, Got, Source, Wish};
@@ -434,9 +434,10 @@ pub(crate) fn calls(table: &Table) -> Result<(Vec<(String, Call)>, String), Bad>
     let own = Registry::known(quod_bridge::PACKAGES);
     let entries: Vec<_> = table.areas.iter().flat_map(|a| a.all()).collect();
     let entry = |e: &'static area::Entry| entries.iter().position(|x| std::ptr::eq(*x, e)).unwrap_or(0);
+    let arranges = |k: &KindRow| if k.def.boxes.is_some() { attr::ARRANGES } else { 0 };
     // A kind whose values are calls of its name, with no function of that name to make them
     let heads = table.kinds.iter().filter(|k| k.def.is.is_none() && k.facts.is_none() && !matches!(k.name, "Quantity" | "Entity") && !own.contains_key(k.name) && !table.has(k.name));
-    let mut new: Vec<_> = heads.map(|k| (k.name.to_string(), Call { name: None, entry: entry(k.entry), args: (0, 0), revision: 1, attrs: attr::FORM | if k.def.held { attr::HOLD_ALL } else { 0 }, searches: false, binding: false, maths: false })).collect();
+    let mut new: Vec<_> = heads.map(|k| (k.name.to_string(), Call { name: None, entry: entry(k.entry), args: (0, 0), revision: 1, attrs: attr::FORM | arranges(k) | if k.def.held { attr::HOLD_ALL } else { 0 }, searches: false, binding: false, maths: false })).collect();
     let mut kept = String::new();
     // All of one area at once, for the person who has thirty of them
     let known = |k: &&Form| matches!(k.does, Does::Known) && !own.contains_key(k.name);
@@ -478,12 +479,8 @@ pub(crate) fn calls(table: &Table) -> Result<(Vec<(String, Call)>, String), Bad>
             }
         }
         let acts = if forms().any(|f| f.entry.acts) { attr::ACTS } else { 0 };
-        let call = Call { name: Some(number), entry: entry(first.entry), args, revision: forms().map(|f| f.entry.revision).max().unwrap_or(1), attrs: hold | acts | if value { attr::FORM } else { attr::STANDS }, searches: forms().any(|f| matches!(f.does, Does::Search(..))), binding, maths: first.entry.maths.is_some() };
+        let call = Call { name: Some(number), entry: entry(first.entry), args, revision: forms().map(|f| f.entry.revision).max().unwrap_or(1), attrs: hold | acts | if value { attr::FORM | table.kind(name).map_or(0, |k| arranges(&table.kinds[k])) } else { attr::STANDS }, searches: forms().any(|f| matches!(f.does, Does::Search(..))), binding, maths: first.entry.maths.is_some() };
         new.push((shown, call));
-    }
-    // Calculating with something that only arranges others is a mistake, and says so instead of keeping a sum with it
-    for k in table.kinds.iter().filter(|k| k.def.boxes.is_some()) {
-        kept += &format!("{0} /: Plus[___, a_{0}, ___] := LayoutOf[a];\n{0} /: Times[___, a_{0}, ___] := LayoutOf[a];\n{0} /: Power[a_{0}, _] := LayoutOf[a];\n{0} /: Power[_, a_{0}] := LayoutOf[a];\n", k.name);
     }
     new.sort_by(|a, b| a.0.cmp(&b.0));
     for (k, (name, c)) in new.iter().enumerate() {
@@ -531,9 +528,6 @@ impl quod_kernel::Shelf for Calls {
 /// The function table for the kernel. No entry is taken apart for it.
 pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Tamper>>) -> Result<Arc<Registry>, Bad> {
     let mut new = vec![Function::new("Quantity", "Quantity[v, unit] is a measured or defined amount").attrs(attr::FORM), Function::new("Entity", "Entity[table, name] is a row of a table of facts").body(Box::leak(Box::new(Key(table.clone())))).attrs(attr::FORM)];
-    new.push(Function::new("LayoutOf", "how a layout answers when somebody calculates with it").attrs(attr::STANDS).run(quod_kernel::Basis::Exact, |cx, a| {
-        cx.refuse(Kind::Input, crate::table::arranges(a.first().and_then(|a| a.head_name()).unwrap_or("A layout")))
-    }));
     new.push(Function::new("SolveFor", "SolveFor[\"Circle\", \"area\", {\"radius\" -> 5}] is what follows from the formulas behind a name; without the second argument, everything").args(2, 3).attrs(attr::STANDS).body(Box::leak(Box::new(Turned(table.clone(), tamper.clone())))));
     let more = Package { name: "areas", version: "0", functions: Vec::leak(new), prelude: table.index.text(Part::Prelude) };
     quod_bridge::shelved(&[more], Box::new(Calls { table: table.clone(), world, tamper })).map_err(|text| Bad { area: "basics", text })

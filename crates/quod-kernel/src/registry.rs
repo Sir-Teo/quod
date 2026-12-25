@@ -45,6 +45,8 @@ pub mod attr {
     pub const CASES: u32 = GENERIC | 1 << 24;
     /// A name of the table with a value that a program may change, such as `$RecursionLimit`.
     pub const SETTABLE: u32 = 1 << 27;
+    /// Its calls only arrange what is shown, like `Row`. Adding to one is a mistake, and says so instead of keeping a sum with it.
+    pub const ARRANGES: u32 = 1 << 28;
     pub const PROTECTED: u32 = 512;
     /// `N` leaves the first argument as it is, or all others.
     pub const N_HOLD_FIRST: u32 = 1 << 13;
@@ -309,6 +311,10 @@ pub(crate) const fn joined<const N: usize>(tables: &[&[Function]]) -> [Function;
     }
     assert!(n == N);
     all
+}
+/// What somebody hears who calculates with a call that only arranges others: see [`attr::ARRANGES`].
+pub fn arranges(name: &str) -> String {
+    format!("{name}[...] only arranges what is shown, and nothing can be calculated with it. Calculate first, and put the result into {name}[...]")
 }
 #[derive(Clone, Copy)]
 pub struct Package {
