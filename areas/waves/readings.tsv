@@ -13,10 +13,14 @@ speed of sound in a bar with young's modulus 200 GPa and density 8000 kg/m^3	Bar
 wavelength of 440 hz	SoundWavelength[Quantity[440, "Hz"], "air", Quantity[20, "degC"]]	
 wavelength of a 1 khz tone in water	SoundWavelength[Quantity[1, "kHz"], "water", Quantity[20, "degC"]]	
 frequency of a sound with wavelength 1 m	SoundOfWavelength[Quantity[1, "m"], "air", Quantity[20, "degC"]]	
+how far away is a thunderstorm if there are 9 seconds between lightning and thunder	LightningDistance[Quantity[9, "seconds"], Quantity[20, "degC"]]	
 I hear the thunder 6 seconds after the lightning, how far away is it	LightningDistance[Quantity[6, "seconds"], Quantity[20, "degC"]]	
 thunder 3 seconds	LightningDistance[Quantity[3, "seconds"], Quantity[20, "degC"]]	
 how far away is lightning if thunder comes 5 s later	LightningDistance[Quantity[5, "s"], Quantity[20, "degC"]]	
 thunder after 10 seconds how far	LightningDistance[Quantity[10, "seconds"], Quantity[20, "degC"]]	
+how long after the lightning do I hear the thunder if it is 2 km away	ThunderDelay[Quantity[2, "km"], Quantity[20, "degC"]]	
+how long does it take for thunder to travel 1 mile	ThunderDelay[Quantity[1, "mile"], Quantity[20, "degC"]]	
+echo comes back after 3 seconds, how far is the cliff	EchoDistance[Quantity[3, "seconds"], "air", Quantity[20, "degC"]]	
 echo after 2 s how far	EchoDistance[Quantity[2, "s"], "air", Quantity[20, "degC"]]	
 sonar echo 0.5 s in sea water how deep	EchoDistance[Quantity[1/2, "s"], "sea water", Quantity[20, "degC"]]	
 doppler shift 300 hz 75 mph	DopplerEffect[Quantity[300, "Hz"], Quantity[75, "mph"], Quantity[20, "degC"]]	
@@ -29,14 +33,21 @@ how loud are 10 machines of 80 db together	SameSources[10, 80]	Loudness of famil
 how much louder is 80 db than 60 db	LevelDifference[80, 60]	
 90 db at 1 m how loud at 10 m	LevelAtDistance[90, Quantity[1, "m"], Quantity[10, "m"]]	Loudness of familiar sounds
 sound level 100 db at 2 m at 4 m	LevelAtDistance[100, Quantity[2, "m"], Quantity[4, "m"]]	Loudness of familiar sounds
+sound level at 10 m if it is 90 dB at 1 m	LevelAtDistance[90, Quantity[1, "m"], Quantity[10, "m"]]	Loudness of familiar sounds
+how much quieter is it at 20 m than at 5 m	LevelDrop[Quantity[20, "m"], Quantity[5, "m"]]	
 sound intensity of 60 db	LevelMeans[60]	
 sound level of 0.02 Pa	LevelOf[Quantity[1/50, "Pa"]]	Loudness of familiar sounds
 decibels of 1e-4 W/m^2	LevelOf[Quantity[1/10000, "W/m^2"]]	Loudness of familiar sounds
 how loud is a concert	HowLoud["music through headphones at maximum volume, sporting events and concerts"]	
 how loud is a siren	HowLoud["sirens"]	
 decibel chart	FamiliarSounds[]	
+is 20 kHz audible	Audible[Quantity[20, "kHz"]]	
+can humans hear 10 hz	Audible[Quantity[10, "Hz"]]	
+can people hear 1000 Hz	Audible[Quantity[1000, "Hz"]]	
+fundamental frequency of a 65 cm guitar string with wave speed 286 m/s	StringToneAt[Quantity[65, "cm"], Quantity[286, "m/s"]]	How it swings
 guitar string 65 cm tension 70 N linear density 0.4 g/m	StringTone[Quantity[65, "cm"], Quantity[70, "N"], Quantity[2/5, "g/m"]]	How it swings
 frequency of an open pipe of 1 m	PipeTones[Quantity[1, "m"], "open", Quantity[20, "degC"]]	How the air swings
+fundamental frequency of an organ pipe 1 m closed at one end	PipeTones[Quantity[1, "m"], "closed", Quantity[20, "degC"]]	How the air swings
 closed pipe 50 cm	PipeTones[Quantity[50, "cm"], "closed", Quantity[20, "degC"]]	How the air swings
 beats between 256 and 260 hz	BeatFrequency[{Quantity[256, "Hz"], Quantity[260, "Hz"]}]	
 beat frequency of 440 hz and 443 hz	BeatFrequency[{Quantity[440, "Hz"], Quantity[443, "Hz"]}]	
@@ -56,31 +67,48 @@ speed of light in water	LightSpeedIn["water", Quantity[5893/10, "nm"]]
 snell's law n1=1 n2=1.5 angle 30 degrees	Refraction[Quantity[30, "degrees"], 3/2, 1]	The rays
 snell's law into water at 30 degrees	Refraction[Quantity[30, "degrees"], "water", "air"]	The rays
 snell's law from 1.5 to 1 at 60 degrees	Refraction[Quantity[60, "degrees"], 1, 3/2]	The rays
+angle of refraction when light goes from glass (n=1.5) into air at 60 degrees	Refraction[Quantity[60, "degrees"], "air", 3/2]	The rays
 critical angle of 1.5	CriticalAngle[3/2, "air"]	
 critical angle of water	CriticalAngle["water", "air"]	
+critical angle glass air	CriticalAngle[{"glass", "air"}]	
 brewster angle of water	BrewsterAngle["water", "air"]	
+brewster angle for glass n=1.5	BrewsterAngle[3/2, "air"]	
 how much light does 1.5 reflect	ReflectedLight[3/2, Quantity[0, "deg"], "air"]	
 reflectance of 1.5 at 60 degrees	ReflectedLight[3/2, Quantity[60, "degrees"], "air"]	
 apparent depth of 2 m of water	ApparentDepth[Quantity[2, "m"], "water"]	
 minimum deviation of a 60 degree glass prism	PrismDeviation[Quantity[60, "degree"], "glass"]	
 rainbow angle	RainbowAngle[]	
 lens f = 20 cm object 50 cm	LensImage[Quantity[20, "cm"], Quantity[50, "cm"]]	The rays
+object at the focal point of a converging lens f = 10 cm	ObjectInFocus[Quantity[10, "cm"]]	
 diverging lens f = 20 cm object 30 cm	DivergingLens[Quantity[20, "cm"], Quantity[30, "cm"]]	
 concave mirror focal length 10 cm object 30 cm	MirrorImage[Quantity[10, "cm"], Quantity[30, "cm"]]	
+concave mirror with radius 40 cm, object at 30 cm, where is the image	RoundMirror[Quantity[40, "cm"], Quantity[30, "cm"]]	
+convex mirror with radius 20 cm, object at 30 cm	RoundBulgingMirror[Quantity[20, "cm"], Quantity[30, "cm"]]	
 convex mirror focal length 10 cm object 30 cm	BulgingMirror[Quantity[10, "cm"], Quantity[30, "cm"]]	
+a 3 cm tall object is 30 cm in front of a lens with focal length 10 cm. how tall is the image	ImageHeight[Quantity[3, "cm"], Quantity[30, "cm"], Quantity[10, "cm"]]	
+magnification if the object is 20 cm from the lens and the image 60 cm	ImageMagnification[Quantity[20, "cm"], Quantity[60, "cm"]]	
 focal length with object 30 cm and image 60 cm	FocalLength[Quantity[30, "cm"], Quantity[60, "cm"]]	
 power of a lens with focal length 50 cm	LensPower[Quantity[50, "cm"]]	
+power of a lens with focal length -40 cm	LensPower[Quantity[-40, "cm"]]	
 focal length of a 4 diopter lens	LensFocalLength[4]	
 focal length of a -2.5 diopter lens	LensFocalLength[-5/2]	
+my glasses are -2.5 diopters, what is the far point	FarPoint[-5/2]	
+diameter of the aperture at f/2.8 with a 50 mm lens	ApertureDiameter[Quantity[50, "mm"], 14/5]	
 lensmaker 1.5 radii 20 cm and 20 cm	LensMaker[3/2, Quantity[20, "cm"], Quantity[20, "cm"]]	
 focal length of two lenses with focal lengths 20 cm and 30 cm	TwoLenses[Quantity[20, "cm"], Quantity[30, "cm"]]	
+focal length of two lenses with focal lengths 20 cm and -30 cm	TwoLenses[Quantity[20, "cm"], Quantity[-30, "cm"]]	
 magnification of a telescope with 1000 mm focal length and 10 mm eyepiece	TelescopeMagnification[Quantity[1000, "mm"], Quantity[10, "mm"]]	
 magnification of a magnifying glass with focal length 5 cm	MagnifierPower[Quantity[5, "cm"]]	
 field of view of a 50 mm lens	FieldOfView[Quantity[50, "mm"], {36, 24}]	
 single slit 0.1 mm at 650 nm	SingleSlit[Quantity[1/10, "mm"], Quantity[650, "nm"], 1]	
+double slit: wavelength 600 nm, slit spacing 0.2 mm, screen 2 m, fringe spacing	DoubleSlit[Quantity[1/5, "mm"], Quantity[600, "nm"], Quantity[2, "m"]]	
 double slit 0.5 mm with 600 nm light and screen 2 m	DoubleSlit[Quantity[1/2, "mm"], Quantity[600, "nm"], Quantity[2, "m"]]	
 diffraction grating 600 lines per mm at 532 nm	GratingAngles[Quantity[1/600, "mm"], Quantity[532, "nm"]]	
+diffraction grating 500 lines per mm, 600 nm, first order angle	GratingAngle[Quantity[1/500, "mm"], Quantity[600, "nm"], 1]	All orders
+highest order for a grating with 500 lines/mm at 600 nm	HighestOrder[Quantity[1/500, "mm"], Quantity[600, "nm"]]	Where they are
+resolving power of a telescope with 10 cm aperture at 550 nm	ResolvingPower[Quantity[10, "cm"], Quantity[550, "nm"]]	
 angular resolution of a 10 cm telescope	ResolvingPower[Quantity[10, "cm"], Quantity[550, "nm"]]	
 antireflection coating with 1.38 at 550 nm	AntireflectionLayer[69/50, Quantity[550, "nm"]]	
 bragg angle for spacing 0.282 nm and wavelength 0.154 nm	BraggAngle[Quantity[141/500, "nm"], Quantity[77/500, "nm"], 1]	
+intensity of unpolarized light through two polarizers at 60 degrees	OrdinaryShare[Quantity[60, "degrees"]]	
 malus law at 30 degrees	PolarizedShare[Quantity[30, "degrees"]]	

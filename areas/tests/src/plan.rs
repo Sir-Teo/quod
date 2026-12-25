@@ -89,6 +89,44 @@ pub fn size_shares(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(Expr::list(vec![rule("in each of two groups", Expr::from(n.ceil() as i64)), rule("in both together", Expr::from(2 * n.ceil() as i64))])))
 }
 
+// ---------- borders ----------
+/// The place on a curve beyond which the level lies.
+fn border(cx: &mut Cx, level: f64) -> R<()> {
+    cx.spend(100_000)?;
+    cx.rests_on(quod_area::Basis::Machine);
+    cx.note(say!("A test at the {l} level is significant if its figure lies beyond this", l = percent(level)));
+    Ok(())
+}
+/// Ten digits, because the search ends in the last ones.
+fn ten(x: f64) -> Expr {
+    let k = 10f64.powi(9 - x.abs().max(1e-300).log10().floor() as i32);
+    real((x * k).round() / k)
+}
+pub fn border_t(cx: &mut Cx, a: &[Expr]) -> R {
+    let (df, l) = (num(&a[0]).unwrap_or(1.0), alpha(&a[1]));
+    border(cx, l)?;
+    Ok(Out::Done(Expr::list(vec![rule("two-sided", ten(dist::t_place(l / 2.0, df))), rule("one-sided", ten(dist::t_place(l, df)))])))
+}
+pub fn border_chi(cx: &mut Cx, a: &[Expr]) -> R {
+    let (df, l) = (num(&a[0]).unwrap_or(1.0), alpha(&a[1]));
+    border(cx, l)?;
+    Ok(Out::Done(ten(dist::place(|x| dist::chi(x, df), l, 0.0, 10.0))))
+}
+pub fn border_f(cx: &mut Cx, a: &[Expr]) -> R {
+    let (m, n, l) = (num(&a[0]).unwrap_or(1.0), num(&a[1]).unwrap_or(1.0), alpha(&a[2]));
+    border(cx, l)?;
+    cx.note("The first number belongs to the groups, above the fraction, and the second to the values within them");
+    Ok(Out::Done(ten(dist::place(|x| dist::f(x, m, n), l, 0.0, 10.0))))
+}
+/// What one p says, and what it does not.
+pub fn p_means(cx: &mut Cx, a: &[Expr]) -> R {
+    let (p, l) = (num(&a[0]).unwrap_or(1.0), alpha(&a[1]));
+    cx.note("The level is settled before the test. Just below and just above it the evidence is nearly the same");
+    cx.note("How large the difference is and whether it matters, p does not say. An interval says more");
+    let head = if p < l { format!("Significant at the {} level", percent(l)) } else { format!("Not significant at the {} level, which is no proof that there is nothing", percent(l)) };
+    Ok(Out::Done(s(format!("{head}. If there were really nothing to find, chance alone would give data at least this far off in about {} of studies. It is not the chance that there is nothing, nor is {} the chance that you are right", percent(p), percent(1.0 - p)))))
+}
+
 // ---------- a line of a paper ----------
 pub fn check(cx: &mut Cx, a: &[Expr]) -> R {
     let e = a[0].args();
@@ -157,7 +195,17 @@ pub fn which(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("You decide whether it fits. Settle on a test before you look at p, and do not try several until one is significant");
     let mut v = vec![rule("test", s(if crooked { k.else_ } else { k.test })), rule("name here", s(if crooked { k.else_ } else { k.name }))];
     if !crooked && k.else_ != k.name { v.push(rule(if matches!(k.name, "TwoSharesTest" | "IndependenceTest") { "with small counts" } else { "if the values are far from a bell curve" }, s(k.else_))); }
-    v.push(rule("ask it as", s(k.ask)));
+    // The question for the test that is named, not for the one that needs a bell curve
+    let ranks = match (crooked, k.name, k.else_) {
+        (true, "TTest", "MannWhitneyTest") => "mann whitney test 5, 7, 8 and 9, 10, 12",
+        (true, "PairedTTest", _) => "signed rank test 5, 7, 8, 6 and 6, 9, 8, 9",
+        (true, "TTest", _) => "signed rank test 5, 7, 8, 6, 9 against 4",
+        (true, "AnovaTest", _) => "kruskal wallis test 1, 2, 3 and 2, 4, 5 and 6, 7, 8",
+        (true, "CorrelationTest", _) => "spearman correlation 1, 2, 3, 4 and 2, 4, 5, 9",
+        (true, _, "FisherExactTest") => "fisher exact test 3 1 1 3",
+        _ => k.ask,
+    };
+    v.push(rule("ask it as", s(ranks)));
     Ok(Out::Done(Expr::list(v)))
 }
 /// Three questions, and the test behind every answer.

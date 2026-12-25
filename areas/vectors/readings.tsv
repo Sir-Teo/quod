@@ -3,6 +3,7 @@ length of the vector 2i - 3j + 6k	VectorLength[{2, -3, 6}]	Its direction ; One u
 unit vector of (3, 4)	VectorAlong[{3, 4}]	
 normalize <1, 2, 2>	VectorAlong[{1, 2, 2}]	
 dot product of (1, 2, 3) and (4, 5, 6)	DotProduct[{1, 2, 3}, {4, 5, 6}]	The angle between them
+dot product (1,2,3) (4,-5,6)	DotProduct[{1, 2, 3}, {4, -5, 6}]	The angle between them
 scalar product of 3i + 4j and i - 2j	DotProduct[{3, 4}, {1, -2}]	The angle between them
 (1, 2) dot (3, 4)	DotProduct[{1, 2}, {3, 4}]	The angle between them
 cross product of (1, 2, 3) and (4, 5, 6)	CrossProduct[{1, 2, 3}, {4, 5, 6}]	The area that they span
@@ -35,6 +36,14 @@ volume of the parallelepiped spanned by (1, 2, 3), (4, 5, 6) and (7, 8, 10)	Para
 are (1, 0, 0), (0, 1, 0) and (1, 1, 0) coplanar	CoplanarQ[{{1, 0, 0}, {0, 1, 0}, {1, 1, 0}}]	
 are the vectors (1, 2, 3), (4, 5, 6) and (7, 8, 10) coplanar	CoplanarQ[{{1, 2, 3}, {4, 5, 6}, {7, 8, 10}}]	
 area of the parallelogram spanned by (1, 2, 3) and (4, 5, 6)	SpannedArea[{1, 2, 3}, {4, 5, 6}]	As a decimal
+resultant of two forces 10 N and 15 N at an angle of 60 degrees	TwoForces[Quantity[10, "N"], Quantity[15, "N"], 60*Pi/180]	
+two forces of 5 N and 12 N at right angles, what is the resultant	TwoForces[Quantity[5, "N"], Quantity[12, "N"]]	
+resultant of 3 N east and 4 N north	CompassForces[{Quantity[3, "N"], 90}, {Quantity[4, "N"], 0}]	
+bearing from (0,0) to (1,1)	BearingBetween[{0, 0}, {1, 1}]	
+bearing from (0,0) to (-1,0)	BearingBetween[{0, 0}, {-1, 0}]	
+bearing from (1,1) to (1,1)	BearingBetween[{1, 1}, {1, 1}]	
+direction cosines of (1,2,2)	DirectionCosines[{1, 2, 2}]	
+area of the triangle with vertices (0,0,0),(1,0,0),(0,1,0)	SpaceTriangleArea[{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}]	
 area of the triangle in space with the corners (1, 0, 0), (0, 2, 0) and (0, 0, 3)	SpaceTriangleArea[{{1, 0, 0}, {0, 2, 0}, {0, 0, 3}}]	
 rotation matrix for 90 degrees	RotationMatrix[90*Pi/180]	What it does
 rotation matrix 30 degrees	RotationMatrix[30*Pi/180]	What it does
@@ -73,6 +82,7 @@ cross product matrix of (1, 2, 3)	CrossMatrix[{1, 2, 3}]
 (1, 1) in polar coordinates	ToPolarCoordinates[{1, 1}]	
 polar coordinates of (-1, 0)	ToPolarCoordinates[{-1, 0}]	
 polar coordinates (2, pi/3) to cartesian	FromPolarCoordinates[{2, Pi/3}]	
+polar 2 60 deg to cartesian	FromPolarCoordinates[{2, 60*Pi/180}]	
 (0, 0, 2) in spherical coordinates	ToSphericalCoordinates[{0, 0, 2}]	
 spherical coordinates of (1, 1, 0)	ToSphericalCoordinates[{1, 1, 0}]	
 spherical coordinates (2, pi/2, pi/2) to cartesian	FromSphericalCoordinates[{2, Pi/2, Pi/2}]	
@@ -91,3 +101,16 @@ scalar line integral of x + y along (t, t) for t = 0 to 1	ScalarLineIntegral[x +
 flux of (x, y, z) through (u, v, 1 - u - v) for u = 0 to 1 and v = 0 to 1	SurfaceFlux[{x, y, z}, {u, v, 1 - u - v}, {u, 0, 1}, {v, 0, 1}]	
 flux of (x, y, z) out of a sphere with radius 2	SphereFlux[{x, y, z}, 2]	As a decimal
 pca (1, 1), (2, 2), (3, 3)	MainDirections[{{1, 1}, {2, 2}, {3, 3}}]	Picture
+equation of the plane through (1,0,0), (0,1,0) and (0,0,1)	PlaneThrough[{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}]	
+plane through (0,0,0), (1,1,1), (2,2,2)	PlaneThrough[{{0, 0, 0}, {1, 1, 1}, {2, 2, 2}}]	
+equation of the plane with normal vector (1,2,3) through the point (1,1,1)	PlaneFromNormal[{1, 2, 3}, {1, 1, 1}]	
+plane through (0,0,1) perpendicular to (2,0,0)	PlaneFromNormal[{2, 0, 0}, {0, 0, 1}]	
+distance from the point (1,2,3) to the plane 2x - y + 2z = 5	PlaneDistance[{1, 2, 3}, 2*x - y + 2*z == 5]	As a decimal
+distance from (0,0,0) to the plane x + y + z = 1	PlaneDistance[{0, 0, 0}, x + y + z == 1]	As a decimal
+distance from the origin to the plane 3x + 4y + 0z = 10	PlaneDistance[3*x + 4*y + 0*z == 10]	
+is the point (1,2,3) on the plane x+y+z=6	OnPlane[{1, 2, 3}, x + y + z == 6]	
+is (1,2,3) on the plane x+y+z=5	OnPlane[{1, 2, 3}, x + y + z == 5]	
+angle between the planes x+y+z=1 and x-y+z=2	PlaneAngle[x + y + z == 1, x - y + z == 2]	
+does the line (0,0,0)+t(1,2,3) lie in the plane x+y-z=0	LineInPlane[{{0, 0, 0}, {1, 2, 3}}, x + y - z == 0]	
+where does the line (1,2,3)+t(1,1,1) meet the plane x+y+z=12	LineMeetsPlane[{{1, 2, 3}, {1, 1, 1}}, x + y + z == 12]	
+distance between the skew lines (0,0,0)+t(1,0,0) and (0,1,1)+s(0,1,0)	LineDistance[{{0, 0, 0}, {1, 0, 0}}, {{0, 1, 1}, {0, 1, 0}}]	

@@ -65,8 +65,10 @@ pub fn mann_whitney(cx: &mut Cx, a: &[Expr]) -> R {
 fn differences(cx: &mut Cx, e: &Expr) -> R<Vec<f64>> {
     let g = groups_of(cx, e, 2)?;
     let d: Vec<f64> = g[0].v.iter().zip(&g[1].v).map(|(x, y)| x - y).collect();
-    // 0.3 - 0.1 and 0.4 - 0.2 are the same difference for people
-    let d: Vec<f64> = d.iter().map(|x| (x * 1e10).round() / 1e10).filter(|x| *x != 0.0).collect();
+    // 0.3 - 0.1 and 0.4 - 0.2 are the same difference for people. The grid goes with the values, because they may be tiny
+    let top = g.iter().flat_map(|g| &g.v).fold(0.0, |m: f64, x| m.max(x.abs()));
+    let grid = 10f64.powi(12 - top.max(f64::MIN_POSITIVE).log10().floor().clamp(-280.0, 280.0) as i32);
+    let d: Vec<f64> = d.iter().map(|x| (x * grid).round() / grid).filter(|x| *x != 0.0).collect();
     if d.is_empty() { return cx.refuse(No::Undefined, "No pair differs, so there is nothing to test"); }
     let gone = g[0].v.len() - d.len();
     if gone > 0 { cx.note(if gone == 1 { say!("One pair without a difference was left out") } else { say!("{gone} pairs without a difference were left out", gone) }); }
