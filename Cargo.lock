@@ -30,6 +30,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-earth"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-elements"
 version = "0.1.0"
 dependencies = [
@@ -119,6 +128,15 @@ dependencies = [
 
 [[package]]
 name = "area-lists"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "area-maps"
 version = "0.1.0"
 dependencies = [
  "quod-area",
@@ -283,6 +301,7 @@ dependencies = [
  "area-body",
  "area-chance",
  "area-clock",
+ "area-earth",
  "area-elements",
  "area-equations",
  "area-figures",
@@ -294,6 +313,7 @@ dependencies = [
  "area-home",
  "area-layout",
  "area-lists",
+ "area-maps",
  "area-mechanics",
  "area-molecules",
  "area-nature",

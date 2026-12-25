@@ -1,0 +1,484 @@
+#Wikidata, CC0 1.0, and CIA World Factbook, last edition, February 2026, public domain; read 2026-12-25; made by tools/things.py
+Africa				6650w		
+South America				6400w		
+Asia				6300w		
+North America				3766w		
+North America				3726w		
+Asia				3487w		
+Asia				5464w		
+Asia				3650w		
+Asia				4248w		
+South America				4880w		
+Africa				4700w		
+Asia				4444f 2824w		
+Asia				4294w		
+Asia				4500w		
+North America				1738w		
+Africa				4180w		
+Asia				2900w		
+Oceania				2508w		
+Oceania				1472w		
+South America				2450w		
+Europe				3530w		
+Asia				2800w		
+Asia				1850w		
+South America				1450w		
+South America				2960w		
+North America				3190w		
+Asia				3180w		
+South America				2814w		
+Asia				2212w		
+Asia				3200w		
+North America				1197w		
+North America				3051w		
+Asia				2989w		
+Europe				2850w		
+Asia				2170w		
+Africa				2574w		
+Asia				2650w		
+South America				1910w		
+Asia				2525w		
+Asia				2620w		
+South America				2820w		
+South America				2621w		
+Asia				2129w		
+South America				2140w		
+North America				1735w		
+Europe,Asia				2428w		
+North America				2364w		
+North America				2334w		
+Europe				2285w		
+Africa				2200w		
+Europe				1809w		
+North America				2000w		
+North America				1579w		
+Africa				1050w		
+Africa				1750w		
+Africa				1600w		
+Africa				1783w		
+Africa				2620w		
+Europe,Asia	KZ TM IR AZ RU	42.00 50.50			386400w 374000f	1025w
+North America	US CA	47.73 -88.20	183w		82350w	406w
+Africa	TZ UG KE	-1.27 32.87	1133w		68100w 62940f	83w
+North America	CA US	44.69 -82.29	176w		59600w	230w
+North America	US	43.88 -87.09	176w		57750w	281w
+Africa	TZ CD ZM BI	-6.07 29.46	773w		32900w	1433w
+Asia	RU	53.63 108.16	456w		31722w	1642w
+North America	CA	65.93 -120.35	155w		31153w	446w
+Africa	MW MZ TZ	-11.95 34.51	474w		29600w 22490f	704w
+North America	CA	61.82 -113.93	156w		27209w 28568f	614w
+North America	US CA	42.25 -80.97	173w		25744w	64w
+North America	CA	52.40 -97.48	217w		24400w	12w
+North America	CA US	43.85 -77.65	74.1w		18529w	244w
+Europe	RU	60.84 31.66	4.8w		17700w	230w
+Asia	KZ	45.90 73.95	342w		18200w	25w
+Europe	RU	61.89 35.56	33w		9800w	127w
+South America	BO PE	-15.82 -69.32	3812w		8372w	
+North America	NI CR	11.57 -85.31	32w		8264w	60w
+North America	CA	59.04 -110.20	213w		7850w	
+Africa	KE ET	3.53 36.08	360w		6405w	109w
+Asia	KG	42.45 77.04	1606w		6236w	668w
+Asia	KZ UZ	45.00 60.00	31w		8303w	42w
+Africa	TD CM	13.06 14.54	100w		1540w	10.5w
+Europe	SE	58.88 13.59	44.4w		5650w	106w
+Europe	SE	58.33 14.47	88.5w		1893w	128w
+Europe	SE	59.52 16.85	0.7w		1072w	64w
+Europe	FI	62.33 29.54	75.7w		4400w	82w
+Europe	EE RU	58.63 27.49	30w		3543w	8w
+Europe	CH FR	46.36 6.26	372w		581w	309w
+Europe	DE CH AT	47.66 9.34	395w		536w	251w
+Europe	IT	45.63 10.67	65w		370w	346w
+Europe	IT	46.00 9.27	198w		145w	410w
+Europe	CH IT	46.10 8.71	193w		212w	372w
+Europe	CH	47.02 8.40	434w		114w	214w
+Europe	CH	47.25 8.68	406w		88.7w	136w
+Europe	CH	46.90 6.85	429w		218w	152w
+Europe	HU	46.88 17.82	104w		592w	12.5w
+Europe	MK AL	41.03 20.72	695w		349w	289w
+Europe	GB	57.25 -4.51	16w		56.4w	272w
+Europe	GB	56.15 -4.65	79w		71w	190w
+Europe	GB	54.36 -2.94	39w		14.7w	66.8w
+Europe	GB	54.62 -6.42	16w		392w	25w
+Asia	JO PS IL	31.54 35.48			605w	
+Asia	IL JO	32.80 35.58			168w	44w
+North America	US	42.94 -122.11	1883w		53.2w	594w
+North America	US	39.10 -120.05	1900w		502w	501w
+North America	US	41.18 -112.58	1283w		4400w	10.7w
+North America	US CA	44.42 -73.32	30w		1269w	122w
+Antarctica	AQ	-77.50 106.00			14000w	1000w
+South America	AR CL	-48.83 -72.60	285w		1058w	836w
+Asia	ID	-2.47 121.33	394w		164w	600w
+Asia	ID	2.67 98.89	905w		1145w	529w
+Asia	JP	35.26 136.08	84.4w		669w	104w
+Asia	TR	38.66 42.82	1640w		3755w	171w
+Asia	AM AZ	40.38 45.36	1900w		1271w	81w
+Asia	CN	37.00 100.00	3266w		4400w	21w
+Asia	CN	29.07 116.38	12w		5100w	25w
+Asia	KH	12.82 104.03	1.5w		2700w	
+Oceania	NZ	-38.81 175.94	356w		616w	186w
+Oceania	AU	-28.41 137.30			9300w	6w
+Africa	UG CD	1.71 31.01	619w		5270w	58w
+Africa	CD RW	-2.03 29.24	1463w		2700w	485w
+Africa	GH	7.73 0.07	85w		8502w	75w
+Africa	ZW ZM	-17.23 27.59	485w		5400w	
+Africa	EG SD	22.80 32.58	179w		5250w	25w
+Africa	ET	11.96 37.28	1788w		2156w	14w
+North America	US	36.21 -114.01	372w		640w	162w
+North America	US	37.42 -110.69	1129w		658w	150w
+North America	US	26.94 -80.85			1890w	3w
+North America	CA	57.22 -102.34	337w		6500w	219w
+North America	CA	66.50 -70.38	30w		5051w	132w
+Asia	IR	37.70 45.51	1270w		5200w	15w
+Europe	SI	46.36 14.09	475w		1.4w	30.6w
+Europe	DE	47.89 12.47	518w		79.9w	72w
+South America	VE	9.82 -71.56	0w		13210w	60w
+Asia	MN	51.10 100.50	1645w		2760w	262w
+Europe	FI	68.96 27.60	118w		1082w	92w
+Asia	CN NP	27.99 86.93	8849f			
+Asia	CN PK	35.88 76.51	8611f			
+Asia	IN NP	27.70 88.15	8586f			
+Asia	NP CN	27.96 86.93	8516f			
+Asia	CN NP	27.89 87.09	8485f			
+Asia	NP CN	28.09 86.66	8188f			
+Asia	NP	28.70 83.49	8167f			
+Asia	NP	28.55 84.56	8156f			
+Asia	PK	35.24 74.59	8125f			
+Asia	NP	28.60 83.82	8091f			
+Asia	CN PK	35.72 76.70	8080w			
+Asia	CN PK	35.81 76.57	8051w			
+Asia	CN PK	35.76 76.65	8034w			
+Asia	CN	28.35 85.78	8027w			
+Europe	GB	56.80 -5.00	1345w			
+Europe	GB	53.07 -4.08	1085w			
+Europe	GB	54.45 -3.21	978w			
+Europe	GB	54.18 -5.92	849w			
+Europe	IE	52.00 -9.74	1039w			
+Europe	DE AT	47.42 10.99	2962w			
+Europe	AT	47.07 12.69	3798w			
+Europe	IT CH	45.94 7.87	4634w			
+Europe	CH	46.58 8.01	3967w			
+Europe	CH	46.54 7.96	4158w			
+Europe	CH IT	45.98 7.66	4478w			
+Europe	IT FR	45.83 6.86	4806w			
+Europe	FR	44.17 5.28	1910w			
+Europe	SI	46.38 13.84	2864w			
+Europe	GR	40.08 22.35	2918w			
+Europe	IT	40.82 14.43	1281w			
+Europe	IT	37.75 14.99	3403w			
+Europe	IT	38.80 15.22	926w			
+Asia	JP	35.36 138.73	3776f			
+Africa	ES	28.27 -16.64	3715w			
+Europe	PT	38.47 -28.40	2351w			
+Europe	ES	37.05 -3.31	3479w			
+Europe	ES	42.63 0.66	3404w			
+Europe	NO	61.63 8.30	2469w			
+Europe	SE	67.88 18.55	2097w			
+Europe	IS	64.01 -16.68	2110w			
+Africa	ZA	-33.96 18.41	1085w			
+Oceania	AU	-36.46 148.26	2228w			
+Oceania	NZ	-43.59 170.14	3724w			
+Oceania	US	19.48 -155.60	4169w			
+Oceania	US	19.82 -155.47	4207f			
+North America	US	38.84 -105.04	4302w			
+North America	US	46.20 -122.19	2549w			
+North America	US	45.37 -121.70	3425w			
+North America	US	44.27 -71.30	1917w			
+North America	US	46.85 -121.76	4389w			
+North America	US	36.58 -118.29	4421w			
+North America	US	39.12 -106.45	4401w			
+Asia	EG	28.54 33.98	2287w			
+Europe	RU	43.35 42.44	5642w			
+Europe	SK	49.16 20.13	2654w			
+Europe	SK PL	49.18 20.09	2501w			
+Europe	BG	42.18 23.59	2925w			
+Europe	RO	45.60 24.74	2544w			
+Europe	UA	48.16 24.50	2061w			
+Asia	ID	-6.10 105.42	813w			
+Asia	ID	-8.25 117.99	2722w			
+Asia	PH	15.13 120.35	1486w			
+Asia	ID	-7.54 110.45	2968w			
+Asia	ID	-8.42 116.47	3726f			
+Asia	MY	6.08 116.56	4095w			
+South America	EC	-0.68 -78.44	5897w			
+South America	EC	-1.47 -78.82	6263w			
+Asia	LK	6.81 80.50	2243w			
+Oceania	AU	-25.34 131.04	863w			
+Africa	TZ	-3.07 37.36	5895w			
+Africa	KE	-0.10 37.20	5199w			
+Africa	UG CD	0.39 29.87	5109w			
+Africa	ET	13.24 38.37	4533w			
+Africa	RW CD	-1.50 29.45	4507w			
+Africa	UG KE	1.12 34.53	4321w			
+Africa	CM	4.22 9.17	4040w			
+Africa	MA	31.06 -7.92	4167w			
+South America	AR	-32.65 -70.01	6962w			
+South America	AR CL	-27.11 -68.54	6893w			
+South America	PE	-9.12 -77.60	6768w			
+South America	AR CL	-24.72 -68.54	6723w			
+South America	BO	-16.63 -67.79	6438w			
+South America	BO	-18.11 -68.88	6542w			
+North America	US	63.07 -151.01	6190w			
+North America	CA	60.57 -140.40	5959w			
+North America	MX	19.03 -97.27	5636w			
+North America	CA US	60.29 -140.93	5489w			
+North America	MX	19.02 -98.62	5393w			
+North America	MX	19.18 -98.64	5230w			
+North America	US	62.96 -151.40	5304w			
+Antarctica	AQ	-78.53 -85.62	4892w			
+Antarctica	AQ	-77.53 167.28	3794w			
+Oceania	ID	-4.08 137.18	4884f			
+Oceania	PG	-5.78 145.03	4509w			
+Asia	TR	39.70 44.30	5137w			
+Asia	IR	35.96 52.11	5610w			
+Europe	RU	43.05 43.13	5204w			
+Europe,Asia	RU GE	43.00 43.11	5193w			
+Europe,Asia	GE	42.70 44.52	5033w			
+Europe	CH	46.10 7.72	4505w			
+Europe	CH	46.09 7.86	4546w			
+Europe	FR	44.92 6.36	4102w			
+Europe	IT	45.53 7.27	4061w			
+Europe	CH IT	46.38 9.91	4048w			
+Europe	IT	46.51 10.54	3905w			
+Europe	IT	46.42 11.85	3343w			
+Europe	AT	46.89 10.87	3768w			
+Europe	DE	47.55 12.92	2713w			
+Europe	CH	47.25 9.34	2501w			
+Europe	DE	51.80 10.62	1141w			
+Europe	CZ PL	50.74 15.74	1603w			
+Asia	IN	30.37 79.97	7816w			
+Asia	CN	31.07 81.31	6638w			
+Asia	JP	32.88 131.10				
+Asia	KP CN	41.99 128.08	2744w			
+Asia	KR	33.35 126.52	1947w			
+Africa	TD	19.79 18.55	3445w			
+South America	BR	-22.95 -43.16	395w			
+South America	VE	5.14 -60.76	2810w		50w	
+South America	AR	-49.27 -73.04	3406w			
+South America	VE	8.54 -71.05	4978w			
+South America	CO	10.84 -73.69	5775w			
+North America	US	41.41 -122.19	4322w			
+North America	US	43.74 -110.80	4199w			
+North America	US	37.73 -119.64	2307w			
+North America	US	37.75 -119.53	2693w			
+North America	US	35.76 -82.27	2037w			
+North America	US	35.56 -83.50	2025w			
+North America	CA	53.11 -119.16	3954w			
+Europe	DE NL BE	50.75 6.02	322w			
+Europe	BE	50.50 6.09	694w			
+Europe	DK	55.98 9.83	171w			
+Oceania	AU	-41.87 146.03	1617w			
+Oceania	NZ	-39.30 174.06	2518w			
+Oceania	NZ	-39.28 175.57	2797w			
+Africa	FR	-21.24 55.71	2621w			
+Africa	FR	-21.10 55.48	3070w			
+Africa	CD	-1.52 29.25	3470w			
+North America	US	47.80 -123.71	2432w			
+Africa		23.08 12.62			9200000w	
+Asia		18.27 42.37			2330000w	
+Asia		42.50 103.00				
+Africa		-23.00 22.00			930000w	
+South America		-41.32 -69.32				
+Asia		33.40 38.75			518000w	
+North America		39.01 -114.22			492000w	
+North America		30.54 -103.84			362600w	
+Oceania		-29.15 129.27			348750w	
+Asia		39.00 60.00			400000w	
+North America		32.27 -112.93			310800w	
+Asia		42.44 63.46			298000w	
+Asia		38.90 82.20			337000w	
+Asia		26.98 71.00			200000w	
+Oceania		-20.00 125.00			284993w	
+Oceania		-24.57 137.42			176500w	
+Oceania		-23.73 128.00			155000w	
+South America		-24.50 -69.25				
+Africa		-23.00 15.00			81000w	
+North America		35.01 -115.48			124000w	
+Asia		30.50 34.92			13000w	
+Asia		20.00 50.00			680000w	
+Africa		24.00 25.00				
+Asia		34.74 54.83			55000w	
+Asia		30.26 59.24				
+Europe		37.00 -2.45				
+Africa		20.50 33.00				
+Africa		14.24 40.30			136956w	
+North America	GL	72.00 -40.00			2166086w	
+Oceania	ID PG	-5.00 140.00			785753w	
+Asia	ID MY BN	-1.00 114.00			748168w	
+Africa	MG	-20.00 47.00			587295w	
+North America	CA	68.93 -72.95			507451w	
+Asia	ID	-0.30 101.27			473481w	
+Asia	JP	36.00 138.00			227940w	
+North America	CA	71.45 -113.75			217291w	
+Europe	GB	53.83 -2.42			209331w	
+North America	CA	79.37 -76.40			196235w	
+Asia	ID	-2.00 121.00			174600w	
+Oceania	NZ	-43.60 170.40			150437w	
+Asia	ID	-7.31 109.42			128297w	
+Oceania	NZ	-39.00 176.00			113729w	
+Asia	PH	16.00 121.00			109965w	
+North America	CA	48.54 -56.12			108860w	
+North America	CU	22.00 -79.50			109884w	
+Europe	IS	65.00 -19.00			103004w	
+Asia	PH	7.50 125.00			97530w	
+Europe	IE GB	53.35 -7.92			84421w	
+Asia	JP	43.00 142.00			77984w	
+North America	DO HT	19.00 -71.00			76420w	
+Asia	RU	50.50 143.00			74718w	
+North America	CA	72.75 -121.50			70028w	
+Asia	LK	7.00 81.00			65610w	
+Oceania	AU	-42.00 147.00			68401w	
+North America	CA	74.97 -87.12			55247w	
+South America	AR CL	-54.22 -67.68			47992w	
+North America	CA	79.75 -91.00			43178w	
+North America	CA	64.33 -84.67			41214w	
+Europe	NO	78.75 16.00			39044w	
+Oceania	PG	-5.75 150.60			36520w	
+Asia	TW	24.00 121.00			36197w	
+Asia	JP	33.00 131.00			36782w	
+Asia	CN	20.03 110.32			33920w	
+North America	CA	72.67 -99.00			33339w	
+Asia	ID TL	-9.08 125.08			30777w	
+North America	CA	49.63 -125.70			32134w	
+Europe	IT	37.60 14.02			25711w	
+Europe	IT	40.00 9.00			23949w	
+Asia	JP	33.75 133.50			18297w	
+Asia,Europe	CY	35.00 33.00			9242w	
+Europe	FR	42.15 9.08			8680w	
+Europe	GR	35.31 24.89			8336w	
+Europe	DK	55.57 11.89			7031w	
+North America	JM	18.18 -77.40			10992w	
+North America	PR	18.25 -66.50			9104w	
+Oceania	US	19.59 -155.44			10434w	
+Oceania	US	20.77 -156.27			1883w	
+Oceania	US	21.48 -157.96			1545w	
+North America	US	40.79 -73.23			3566w	
+North America	US	40.73 -73.99				
+North America	US	40.57 -74.15				
+North America	TT	10.46 -61.25			4768w	
+Europe	ES	39.62 2.98			3620w	
+Europe	ES	39.97 4.08			692w	
+Europe	ES	38.98 1.43			577w	
+Africa	ES	28.27 -16.61			2034w	
+Africa	ES	27.96 -15.59			1560w	
+Africa	ES	29.04 -13.63			791w	
+Africa	ES	28.40 -14.00			1633w	
+Africa	ES	28.66 -17.86			708w	
+Africa	PT	32.75 -16.98			741w	
+Europe	PT	37.80 -25.50			745w	
+Europe	MT	35.90 14.45			246w	
+Europe	GR	36.17 27.92			1400w	
+Europe	GR	39.60 19.87				
+Europe	GR	39.21 26.28			1641w	
+Europe	GR	38.50 24.00			3670w	
+Europe	GR	36.41 25.43			79.2w	
+Asia	ID	-8.50 115.00			5780w	
+Asia	ID	-8.63 116.32			4514w	
+Asia	ID	-8.71 121.50			13540w	
+Asia	TH	7.89 98.40			543w	
+Africa	TZ	-5.90 39.30				
+					2011w	
+Africa	FR	-21.11 55.53			2512w	
+Oceania	CL	-27.12 -109.35			164w	
+Oceania	PF	-17.70 -149.50			1042w	
+Oceania	GU	13.50 144.80			544w	
+Europe	IM	54.23 -4.53			572w	
+Europe	GB	50.70 -1.30			380w	
+Europe	GB	57.35 -6.30			1656w	
+Europe	GB	58.25 -6.67			2086w	
+Europe	GB	53.29 -4.38			749w	
+Europe	JE	49.19 -2.11			118w	
+Europe	SE	57.50 18.55			2968w	
+Europe	SE	56.73 16.67			1347w	
+Europe	DK	55.12 14.92			588w	
+Europe	DE	54.45 13.40			926w	
+Europe	EE	58.42 22.50			2672w	
+Europe	IT	42.78 10.28			223w	
+Europe	IT	40.55 14.23			10.4w	
+Asia	KR	33.38 126.55			1848w	
+Asia	JP	26.48 127.95			1208w	
+Oceania	SB	-9.59 160.23			5302w	
+Oceania	PG	-6.24 155.38			9318w	
+Oceania	FJ	-17.80 178.00			10531w	
+South America	BR	-0.98 -49.58			40100w	
+Asia	PH	10.00 118.83				
+Asia	PH	10.00 123.00			13075w	
+Asia	PH	12.05 125.12			13429w	
+Oceania	AU	-35.80 137.30			4374w	
+Oceania	NZ	-47.00 167.90			1746w	
+North America	CA	46.19 -60.77			10311w	
+Europe	RU	75.45 60.20			47079w	
+Asia	RU	71.23 -179.40			7600w	
+Asia	YE	12.51 53.92			3796w	
+Africa	GQ	3.50 8.70			1935w	
+North America	BB	13.17 -59.55			439w	
+North America	CW	12.20 -69.00			444w	
+North America	AW	12.52 -69.98			193w	
+North America	FR	14.65 -61.02			1128w	
+North America	FR	16.25 -61.50			1628w	
+North America	US	24.56 -81.78			18.8w	
+North America	US	37.83 -122.42			0.1w	
+Europe	DE	54.90 8.33				
+Europe	NL	53.07 4.80			463w	
+South America				1528w		
+Asia				1465w		
+Asia				1280w		
+Asia				1376w		
+Europe				1233w		
+Europe				1094w		
+Europe				1006w		
+Europe				1047w		
+Europe				854w		
+Europe				812w		
+Europe				777w		
+Europe				334w		
+Europe				354w		
+Europe				368w		
+Europe				298w		
+Europe				1007w		
+Europe				910w		
+Europe				897w		
+Europe				657w		
+Europe				652w		
+Europe				405w		
+Europe				241w		
+Europe				950w		
+Europe				544w		
+Europe				524w		
+Europe				451w		
+Europe				517w		
+Europe				945w		
+Europe				966w		
+Europe				1870w		
+Europe				1352w		
+Europe				74w		
+Europe				1020w		
+North America				492w		
+North America				665w		
+North America				1049w		
+North America				644w		
+North America						
+Asia				252w		
+South America				1460w		
+South America				1640w		
+Asia				2400w		
+Europe				1805w		
+Asia				2273w		
+South America				1790w		
+Asia				1779w		
+North America				1923w		
+Europe				647w		
+Europe				176w		
+Europe				112w		
+Europe				430w		
+Europe				292w		
+Europe				382w		
+Europe				325w		
+Europe				295w		
+North America				6275f		
+Asia				5539f		
+Asia				5410f		
+		0.00 -160.00			168723000f	10924f
+		0.00 -25.00			85133000f	8605f
+		-20.00 80.00			70560000f	7192f
+		-65.00 90.00			21960000f	7434f
+		90.00 0.00			15558000f	5577f

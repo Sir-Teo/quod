@@ -43,5 +43,7 @@ chance
 
 # The world
 society
+maps
+earth
 sky
 planets

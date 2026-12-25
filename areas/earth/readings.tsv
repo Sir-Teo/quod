@@ -1,0 +1,25 @@
+energy of a magnitude 6 earthquake	EarthquakeEnergy[6]	What people notice
+how much stronger is magnitude 7 than magnitude 5	EarthquakeRatio[7, 5]	
+what does a magnitude 5 earthquake feel like	EarthquakeEffect[5]	
+strongest earthquake ever	GroundRanking["earthquake", "strongest", "the world", -9999, 9999, 1]	
+deadliest volcanic eruption	GroundRanking["eruption", "deadliest", "the world", -9999, 9999, 1]	
+highest volcano in italy	GroundRanking["volcano", "highest", "italy", -9999, 9999, 1]	
+how many earthquakes are there in a year	EarthquakesPerYear[]	
+when was the jurassic	AgeSpan["Jurassic"]	All ages
+what happened 66 million years ago	EarthAt[66]	All ages
+when did the last ice age end	EarthEventTime["last ice age"]	All ages
+how old is the earth	AgeOfEarth[]	
+hardness of quartz	MineralHardness["Quartz"]	In short ; The scale
+mohs scale	MohsScale[]	
+does diamond scratch glass	Scratches["Diamond", "Glass"]	
+what is harder, topaz or quartz	HarderThing["Topaz", "Quartz"]	In short
+average temperature in rome in july	MonthTemperature["rome", 7]	Through the year
+average temperature in rome	TownTemperature["rome"]	Through the year
+average high in chicago in july	DayHigh["chicago", 7]	
+average low in chicago in january	NightLow["chicago", 1]	
+rainfall in seattle	TownRain["seattle"]	Through the year
+rain in seattle in november	MonthRain["seattle", 11]	Through the year
+wettest month in seattle	ExtremeMonth["seattle", "wettest"]	Through the year
+co2 in 1980	CarbonDioxide[1980]	Since 1959
+composition of air	AirComposition[]	
+gravity in mexico city	LocalGravity["mexico city"]	

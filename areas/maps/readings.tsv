@@ -1,0 +1,32 @@
+distance from paris to tokyo	GeoDistance["paris", "tokyo"]	Direction ; In a plane ; The way on the map
+how far is it from london to new york	GeoDistance["london", "new york"]	Direction ; In a plane ; The way on the map
+bearing from rome to mecca	GeoDirection["rome", "mecca"]	The way on the map
+500 km north-east of paris	GeoDestination["paris", Quantity[500, "km"], Quantity[45, "deg"]]	On the map
+midpoint between london and new york	GeoMidpoint["london", "new york"]	On the map
+opposite point of madrid	GeoAntipode["madrid"]	On the map
+flight time from london to new york	FlightTime["london", "new york"]	
+which is further north, rome or new york	FurtherOut["north", "rome", "new york"]	Between them
+is rome north of new york	LiesBeyond["rome", "north", "new york"]	
+coordinates of berlin	GeoCoordinates["berlin"]	On the map
+where is lake baikal	FeaturePlace["Lake Baikal"]	On the map
+where is mount kilimanjaro	FeaturePlace["Mount Kilimanjaro"]	On the map
+51.5 N 0.125 W in degrees minutes and seconds	GeoSexagesimal[{103/2, -1/8}]	
+which country is at 48.86 N 2.35 E	GeoCountry[GeoPosition[{2443/50, 47/20}]]	
+height of everest	MountainHeight["Mount Everest"]	In short ; On the map
+how high is mont blanc	MountainHeight["Mont Blanc"]	In short ; On the map
+how long is the danube	RiverLength["Danube"]	On the map
+depth of lake baikal	WaterDepth["Lake Baikal"]	In short ; On the map
+how deep is lake superior	WaterDepth["Lake Superior"]	In short ; On the map
+how big is lake superior	NaturalSurface["Lake Superior"]	In short ; On the map
+facts about lake geneva	FeatureCard["Lake Geneva"]	On the map
+3 longest rivers in the world	TopFeatures["river", "length", "the world", 3, 1]	On the map
+second highest mountain in the world	TopFeatures["mountain", "height", "the world", 1, 2]	On the map
+which countries border spain	BorderingCountries["Spain"]	On the map
+how long is the border between the united states and canada	BorderLength["United States", "Canada"]	
+does france border germany	CountriesTouch["France", "Germany"]	On the map
+coastline of norway	CoastLength["Norway"]	
+highest mountain in japan	HighestPoint["Japan"]	On the map
+lowest point in the netherlands	LowestPoint["Netherlands"]	
+landlocked countries in south america	LandlockedCountries["South America"]	
+distance to the horizon from 100 m	HorizonDistance[Quantity[100, "m"]]	
+circumference of the earth	EarthCircumference[]	

@@ -11,6 +11,7 @@ quod-area.workspace = true
 area-body = { path = "../../areas/body" }
 area-chance = { path = "../../areas/chance" }
 area-clock = { path = "../../areas/clock" }
+area-earth = { path = "../../areas/earth" }
 area-elements = { path = "../../areas/elements" }
 area-equations = { path = "../../areas/equations" }
 area-figures = { path = "../../areas/figures" }
@@ -22,6 +23,7 @@ area-heat = { path = "../../areas/heat" }
 area-home = { path = "../../areas/home" }
 area-layout = { path = "../../areas/layout" }
 area-lists = { path = "../../areas/lists" }
+area-maps = { path = "../../areas/maps" }
 area-mechanics = { path = "../../areas/mechanics" }
 area-molecules = { path = "../../areas/molecules" }
 area-nature = { path = "../../areas/nature" }

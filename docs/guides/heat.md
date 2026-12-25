@@ -107,4 +107,4 @@ heat loss through a wall of 20 m^2 with u value 0.3 at 20 c inside and -5 c outs
 
 - Heat that travels as light, from the sun or from a stove.
 - Walls of several layers in one question. Ask for each layer.
-- The weather of tomorrow, or of a place. The formulas need your numbers.
+- The weather of tomorrow. What is usual in a town is there: see [The Earth](guide:earth).
