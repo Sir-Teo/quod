@@ -1,0 +1,29 @@
+fft of 1,2,3,4	FFT[{1, 2, 3, 4}]	How strong each frequency is
+dft of 0, 1, 0, 0, 0, 0, 0, 0	FFT[{0, 1, 0, 0, 0, 0, 0, 0}]	How strong each frequency is
+strongest frequency in 0,1,0,-1,0,1,0,-1 sampled at 8 Hz	StrongestFrequency[{0, 1, 0, -1, 0, 1, 0, -1}, Quantity[8, "Hz"]]	How strong each frequency is
+spectrum of 1,0,-1,0 sampled at 4 Hz	Spectrum[{1, 0, -1, 0}, Quantity[4, "Hz"], "rectangular"]	Picture
+spectrogram of 0,1,0,-1,0,1,0,-1,0,1,0,-1	SpectrumOverTime[{0, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0, -1}, 0, 0]	
+dct of 1,2,3,4	CosineTransform[{1, 2, 3, 4}, 2]	
+haar transform of 1,2,3,4	HaarTransform[{1, 2, 3, 4}]	
+hann window with 5 values	WindowValues["hann", 5]	Other windows ; Picture
+draw a hamming window	WindowPlot["hamming"]	
+window functions	SignalWindows[]	
+butterworth low pass 1 kHz sampled at 8 kHz order 2	FilterDesign["low pass", Quantity[1, "kHz"], Quantity[8, "kHz"], 2, "butterworth"]	Its numbers ; What it lets through
+low pass filter 100 Hz	FilterDesign["low pass", Quantity[100, "Hz"], 0, 4, "butterworth"]	
+60 Hz notch filter sampled at 500 Hz	FilterDesign["band stop", Quantity[60, "Hz"], Quantity[500, "Hz"], 4, "butterworth"]	Its numbers ; What it lets through
+apply a low pass filter at 10 Hz to 1,0,0,0 sampled at 100 Hz	FilterValues[{1, 0, 0, 0}, "low pass", Quantity[10, "Hz"], Quantity[100, "Hz"], 4]	What the filter lets through
+moving median of 1,9,2,3,2 with window 3	MovingMedian[{1, 9, 2, 3, 2}, 3]	
+exponential moving average of 1,2,3 with alpha 0.5	ExponentialMovingAverage[{1, 2, 3}, 1/2]	
+3 point moving average of 1,2,3,4,5	MovingAverage[{1, 2, 3, 4, 5}, 3]	
+moving average of 2,4,6,8 with window 2	MovingAverage[{2, 4, 6, 8}, 2]	
+find peaks in 1,3,2,5,1	FindPeaks[{1, 3, 2, 5, 1}, 0]	Picture
+autocorrelation of 1,2,3,4,5 at lag 1	Autocorrelation[{1, 2, 3, 4, 5}, 1]	For every shift
+delay between 0,1,2,1,0,0,0 and 0,0,0,1,2,1,0	SignalDelay[{{0, 1, 2, 1, 0, 0, 0}, {0, 0, 0, 1, 2, 1, 0}}, 0]	
+convolution of 1,2 and 1,1	ConvolveLists[{{1, 2}, {1, 1}}]	
+convolve 1,2,3 and 0,1,0.5	ConvolveLists[{{1, 2, 3}, {0, 1, 1/2}}]	
+nyquist frequency of 44.1 kHz	NyquistFrequency[Quantity[441/10, "kHz"]]	
+alias of 7 kHz sampled at 8 kHz	AliasFrequency[Quantity[7, "kHz"], Quantity[8, "kHz"]]	The two waves
+fourier series of a square wave	WaveSeries["square", 5]	
+laplace transform table	TransformTable["laplace"]	
+fourier transform table	FourierTable[]	
+z transform table	ZTable[]	

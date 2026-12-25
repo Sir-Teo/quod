@@ -191,7 +191,18 @@ pub fn fit(cx: &mut Cx, call: Expr, p: &Points, k: &Kind) -> R {
     }
     more(k, &b.p, &mut rows);
     let through = matches!(k.named, Some(c) if c.name == "proportional" || c.name == "inverse proportion");
-    if spread > 0.0 && !through { rows.push(rule("RSquared", Expr::real(1.0 - b.sum / spread))); names.push(rule("RSquared", s("R squared, the share of the ups and downs that the curve follows"))); }
+    // In fractions, where the points and the letters are such
+    let share = exact.as_ref().zip(p.exact.as_ref()).and_then(|(e, (x, y))| {
+        let mean = &y.iter().fold(Rat::zero(), |s, y| &s + y) / &Rat::from(y.len() as i64);
+        let (mut left, mut all) = (Rat::zero(), Rat::zero());
+        for (x, y) in x.iter().zip(y) {
+            let at = e.iter().fold(Rat::zero(), |s, c| &(&s * x) + c);
+            let (a, b) = (y - &at, y - &mean);
+            (left, all) = (&left + &(&a * &a), &all + &(&b * &b));
+        }
+        (!all.is_zero()).then(|| &Rat::from(1) - &(&left / &all)).filter(|r| r.den().bits() < 40)
+    });
+    if spread > 0.0 && !through { rows.push(rule("RSquared", share.map_or_else(|| Expr::real(1.0 - b.sum / spread), Expr::rat))); names.push(rule("RSquared", s("R squared, the share of the ups and downs that the curve follows"))); }
     if free > 0 { rows.push(rule("Scatter", real(var.sqrt()))); names.push(rule("Scatter", s("usual distance of a point from the curve"))); }
     rows.push(rule("N", Expr::from(n as i64)));
     names.push(rule("N", s("points")));
