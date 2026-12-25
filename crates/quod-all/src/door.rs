@@ -211,11 +211,12 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let around = text.split_once('"').and_then(|(a, r)| Some([a, r.rsplit_once('"')?.1])).map_or(text.to_string(), |p| p.concat());
     let long = !pasted && (around.contains('\n') || around.len() > 1500 || text.len() > 200_000);
     let files = brain.outside();
-    let ask = |t: &str| {
+    let session = || {
         let mut k = dated(s.kernel(), cx);
         files.iter().for_each(|f| k.lend_outside(f.clone()));
-        page::ask(&s.reader, &mut k, t)
+        k
     };
+    let ask = |t: &str| page::ask(&s.reader, &mut session(), t);
     let mine = if named || long { None } else { Some(ask(units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
     let Some(p) = mine else {
         let old = quod_ask::open(whole, cx, brain);
@@ -229,7 +230,7 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
                 (Asked::done(page), By::Areas)
             }
             None if named || long || old.page.problem.is_none() => (nearby(s, text, old, cx, brain), By::Before),
-            None => reworded(s, text, &ask, cx, brain).or_else(|| respelt(s, text, cx, brain)).unwrap_or_else(|| (nearby(s, text, old, cx, brain), By::Before)),
+            None => reworded(s, text, &ask, cx, brain).or_else(|| respelt(s, text, cx, brain)).or_else(|| Some(page::nearly(&s.reader, &mut session(), text)).filter(answered).map(|p| (Asked::done(Page { query: text.trim().into(), ..show(s, &p) }), By::Areas))).unwrap_or_else(|| (nearby(s, text, old, cx, brain), By::Before)),
         };
     };
     let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.at(k).name)]);
@@ -337,6 +338,12 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
     let Some(p) = &mut old.page.problem else { return old };
     if let Some(m) = s.reader.waiting(text).or_else(|| s.reader.lacking(text)) {
         p.message = m;
+    }
+    // The place of a phrase that did not get what it needs says more than that nothing was understood
+    if p.message.starts_with("The word") || p.message.starts_with("This was not understood") {
+        if let Some(m) = Some(text).filter(|t| t.len() < 400).and_then(|t| s.reader.misfit(t)) {
+            p.message = m;
+        }
     }
     let mut near: Vec<Link> = vec![];
     if let [(w, v, _)] = &slips(s, text)[..] {

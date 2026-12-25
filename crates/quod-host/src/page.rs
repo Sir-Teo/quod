@@ -1,6 +1,6 @@
 //! A page is a list of titles and expressions, each worked out by the kernel. So every line has its own grade, conditions
 //! and sources, an author of cards cannot claim anything, and the same lines are the cells of a notebook.
-use crate::read::{Reader, Reading};
+use crate::read::{Heard, Reader, Reading};
 use crate::table::{put, slot, Does, Fit, KindRow};
 use quod_expr::Expr;
 use quod_kernel::{Kernel, Record};
@@ -56,8 +56,14 @@ pub fn explain(r: &Reader, k: &mut Kernel, query: &str) -> Page {
     page
 }
 pub fn ask(r: &Reader, k: &mut Kernel, query: &str) -> Page {
+    of(r, k, query, r.read(query))
+}
+/// As `ask` for a text that fits no wording word for word: see `loose`.
+pub fn nearly(r: &Reader, k: &mut Kernel, query: &str) -> Page {
+    of(r, k, query, Heard { readings: r.nearly(query), settled: vec![] })
+}
+fn of(r: &Reader, k: &mut Kernel, query: &str, h: Heard) -> Page {
     let mut page = Page { query: query.into(), ..Default::default() };
-    let h = r.read(query);
     // What would only be refused is not offered
     page.settled = h.settled.iter().filter(|(x, _)| k.fork().answer(&x.expr, limits(10_000_000)).value().is_ok()).map(|(x, why)| (r.echo(&x.expr), why.clone())).collect();
     page.answers = h.readings.iter().take(WORKED).map(|f| answer(r, k, f)).collect();
