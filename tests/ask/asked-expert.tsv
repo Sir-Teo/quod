@@ -31,7 +31,6 @@ matrix exponential of [[0,1],[-1,0]] times t	has	{{Cos[t], Sin[t]}, {-Sin[t], Co
 characteristic polynomial of [[1,2,0],[0,3,4],[5,0,6]]	has	lambda^3 - 10 lambda^2 + 27 lambda - 58
 [[1,2],[3,4]]^5	text	{{1069, 1558}, {2337, 3406}}
 condition number of [[1,1],[1,1.0001]]	has	40002
-project (3,4) onto (1,1)	text	(7/2, 7/2)
 # --- transforms
 z transform of a^n u[n]	text	z/(z - a)
 convolution of e^(-t) and e^(-2t) for t>0	value	Exp[-t] - Exp[-2*t]

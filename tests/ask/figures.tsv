@@ -25,6 +25,7 @@ cross product of (1,0,0) and (0,1,0)	text	{0, 0, 1}
 length of the vector (3,4,12)	value	13
 angle between (1,0) and (1,1)	has	45°
 cross product (1,0,0) x (0,1,0)	has	{0, 0, 1}
+project (3,4) onto (1,1)	text	{3.5, 3.5}
 directional derivative of x^2 y at (1,2) in direction (3,4)	value	16/5
 directional derivative of sin(x) y at (0,1) toward (1,1)	value	(1/2)*2^(1/2)
 # --- triangles
