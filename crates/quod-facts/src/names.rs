@@ -359,6 +359,19 @@ pub fn position(s: &str) -> Result<Option<Position>, String> {
     Ok(town(s)?.map(|(c, others)| Position { name: towns::full(&c), country: country_name(c.country), lat: c.lat, lon: c.lon, zone: c.zone, others }))
 }
 
+/// The towns with so many people within so many kilometres of a place, on a sphere, and the kilometres, nearest first. Whoever
+/// needs the way to the metre measures it again.
+pub fn towns_near(lat: f64, lon: f64, km: f64, people: u64) -> Vec<(Position, u64, f64)> {
+    let mut v: Vec<_> = towns::towns().filter(|c| c.people() >= people).filter_map(|c| {
+        let (a, b): (f64, f64) = (c.lat.parse().ok()?, c.lon.parse().ok()?);
+        let half = |x: f64| (x.to_radians() / 2.0).sin().powi(2);
+        let way = 2.0 * 6371.0088 * (half(a - lat) + lat.to_radians().cos() * a.to_radians().cos() * half(b - lon)).sqrt().min(1.0).asin();
+        (way <= km).then(|| (Position { name: towns::full(&c), country: country_name(c.country), lat: c.lat, lon: c.lon, zone: c.zone, others: vec![] }, c.people(), way))
+    }).collect();
+    v.sort_by(|a, b| a.2.total_cmp(&b.2));
+    v
+}
+
 pub(crate) fn country_name(iso2: &str) -> &'static str {
     countries().iter().find(|c| c.iso2 == iso2).map_or("?", |c| c.names[0])
 }
