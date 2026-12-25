@@ -57,9 +57,6 @@ mean of the beta distribution alpha 2 beta 3	value	2/5
 sum of independent normals N(0,1) and N(0,1)	text	N(0, 2)
 # --- science
 how long does it take to fall 20 m	near	2.0196199771025520756 s
-2 resistors of 100 ohm and 200 ohm in parallel	near	66.666666666666666667 Ω
-5 resistors of 100 ohm in parallel	near	20.0 Ω
-resistors 10 20 30 in parallel	near	5.4545454545454545455 Ω
 molarity of 5 g NaCl in 250 ml	?near	0.34223134839151266256 mol/L
 half-life 5730 years, 25% left how old	has	11460
 half-life of 8 days, time until 10% is left	near	26.575424759098898783 days

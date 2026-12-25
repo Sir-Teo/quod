@@ -1,0 +1,11 @@
+# Circuits and fields: only the area answers these.
+# Written by scripts/ask/corpus.py. Change it there.
+resistors 100, 220 and 330 ohm in parallel	has	56.8966 ohm
+resonant frequency of L = 10 mH, C = 100 nF	has	5*Sqrt[10]/Pi kHz
+RC time constant 10 kohm 47 uF	has	470 ms
+charge on a 100 uF capacitor at 12 V	has	1.2 mC
+electric field 1 m from a 1 microcoulomb charge	has	8987.55
+2 resistors of 100 ohm and 200 ohm in parallel	has	66.6667 ohm
+5 resistors of 100 ohm in parallel	has	20 ohm
+resistors 10 20 30 in parallel	has	5.45455 ohm
+capacitance 10 uF at 12 V stored energy	text	720 µJ

@@ -84,9 +84,6 @@ time dilation factor at 0.8c	near	1.6666666666666666667
 projectile launched at 20 m/s at 45 degrees range	near	40.788648519117129703 m
 10 kN over 25 mm^2 in MPa	has	400 MPa
 reynolds number water 2 m/s in a 5 cm pipe	has	100000
-resistors 100, 220 and 330 ohm in parallel	near	56.896551724137931034
-resonant frequency of L = 10 mH, C = 100 nF	near	5032.9212104487035036 Hz
-RC time constant 10 kohm 47 uF	has	0.47 s
 orbital period at 400 km above earth	near	5544.8550959807925411 s
 moment of inertia of a solid sphere mass 2 kg radius 10 cm	has	0.008 kg
 maximum deflection of simply supported beam uniform load w length L	has	5*w*L^4/(384*
@@ -94,8 +91,6 @@ speed of sound in air at 20 C	has	343.2
 20 dB as a power ratio	has	100
 how long to charge a 60 kWh battery at 11 kW	near	5.4545454545454545455 h
 black body peak wavelength at 5778 K	near	501.51816458982346833 nm
-charge on a 100 uF capacitor at 12 V	has	1.2 mC
-electric field 1 m from a 1 microcoulomb charge	has	8987.6
 # --- chemistry
 pH of 0.1 M acetic acid	has	2.88
 grams of water from burning 10 g of hydrogen	has	89.3
