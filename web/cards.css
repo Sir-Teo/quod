@@ -111,6 +111,9 @@ ol.working strong { font-weight: 600; }
 .qb div:has(> .qb-grid) { max-width: none; }
 .qb-row, .qb-fence { display: flex; align-items: center; gap: .5em; }
 .qb-column { display: flex; flex-direction: column; gap: .35em; align-items: flex-start; }
+/* Sentences in a grid are broken where the page ends */
+.layout > .qb:has(.qb-long) { width: auto; max-width: max-content; }
+.qb-grid .qb-long { white-space: normal; min-width: 11em; }
 /* A line of text is no wider than a phone; a table or a picture has its own width */
 .layout .qb-column > div:not(:has(table, svg, img, math, input)) { max-width: calc(100vw - 32px); overflow-wrap: anywhere; }
 .qb-column.qb-middle { align-items: center; }

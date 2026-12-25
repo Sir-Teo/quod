@@ -158,7 +158,9 @@ pub fn refraction_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let (m, n) = (index(cx, &a[1], YELLOW)?, index(cx, &a[2], YELLOW)?);
     let called = |e: &Expr, n: f64| e.as_str().map_or(format!("n = {n:.3}"), |t| format!("{t}, n = {n:.3}"));
     let from = [-t.sin(), t.cos()];
-    let mut p = Picture::new([-1.15, 1.15], [-1.1, 1.1]).area([[-1.15, -1.1], [1.15, -1.1], [1.15, 0.0], [-1.15, 0.0]], "tint1").line([[-1.15, 0.0], [1.15, 0.0]], "ink", 1.5).line([[0.0, -1.05], [0.0, 1.05]], "dim", 1.0)
+    // The denser side is the blue one: water below air, and above it where the light comes out of the water
+    let dense = if n > m { 1.1 } else { -1.1 };
+    let mut p = Picture::new([-1.15, 1.15], [-1.1, 1.1]).area([[-1.15, dense], [1.15, dense], [1.15, 0.0], [-1.15, 0.0]], "tint1").line([[-1.15, 0.0], [1.15, 0.0]], "ink", 1.5).line([[0.0, -1.05], [0.0, 1.05]], "dim", 1.0)
         .text([1.1, 0.95], called(&a[2], n), "ink", -1).text([1.1, -1.0], called(&a[1], m), "ink", -1);
     p = ray(p, from, [0.0, 0.0], "series1").text([-0.06, 0.8], format!("{:.1}°", t.to_degrees()), "ink", -1);
     let (s, r) = (n * t.sin() / m, fresnel(n, m, t));

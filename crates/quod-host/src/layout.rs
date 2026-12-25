@@ -29,7 +29,9 @@ pub fn first(t: &tables::Table, n: usize, say: &dyn Fn(&Expr) -> String) -> (Vec
     let head = t.columns.iter().map(|c| if c.unit.is_empty() { c.name.clone() } else { format!("{} ({})", c.name, c.unit) }).collect();
     // "980." is how the language writes a machine number, and a table is read by people
     let plain = |t: String| t.strip_suffix('.').map(String::from).unwrap_or(t);
-    let cell = |c: &tables::Column, k: usize| match c.values.at(k).filter(|_| !c.missing(k)) { Some(v) => v.as_str().map_or_else(|| plain(say(&v)), String::from), None => "–".into() };
+    // All sixteen digits of something that was worked out are in the value; nobody reads them in a table
+    let short = |v: Expr| match v.as_real() { Some(x) if x.to_string().bytes().filter(u8::is_ascii_digit).count() > 12 && (1e-6..1e9).contains(&x.abs()) => { let n = (5 - x.abs().log10().floor() as i32).max(0) as usize; Expr::real(format!("{x:.n$}").parse().unwrap_or(x)) } _ => v };
+    let cell = |c: &tables::Column, k: usize| match c.values.at(k).filter(|_| !c.missing(k)).map(short) { Some(v) => v.as_str().map_or_else(|| plain(say(&v)), String::from), None => "–".into() };
     (head, (0..t.rows.min(n)).map(|k| t.columns.iter().map(|c| cell(c, k)).collect()).collect())
 }
 /// `The first 20 of 1,000,000 rows, 3 values are missing`
@@ -83,7 +85,10 @@ impl Door<'_> {
                 let row = |(n, r): (usize, &Vec<Boxes>)| {
                     let cell = |(k, b): (usize, &Boxes)| {
                         let (tag, scope) = if g.head && n == 0 { ("th", " scope=\"col\"") } else if g.stub && k == 0 { ("th", " scope=\"row\"") } else { ("td", "") };
-                        format!("<{tag}{scope} class=\"{}\">{}</{tag}>", class(self.side(g, k, b)), one(b))
+                        // A sentence may have several lines, a figure has one
+                        let text = match b { Boxes::Text(t) => Some(&t[..]), Boxes::Of(e) => e.as_str(), _ => None };
+                        let long = if text.is_some_and(|t| t.len() > 40) { " qb-long" } else { "" };
+                        format!("<{tag}{scope} class=\"{}{long}\">{}</{tag}>", class(self.side(g, k, b)), one(b))
                     };
                     format!("<tr>{}</tr>", r.iter().enumerate().map(cell).collect::<String>())
                 };
