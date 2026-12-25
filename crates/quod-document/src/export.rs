@@ -407,6 +407,7 @@ pub fn to_html(n: &Notebook) -> String {
             Kind::Heading(l) => {
                 let _ = writeln!(o, "<h{l}>{}</h{l}>", typeset::inline(&c.source));
             }
+            Kind::Code if n.bare() => {}
             Kind::Code | Kind::Ask | Kind::Slider => {
                 let tag = c.label.map_or(String::new(), |n| format!("<span class=\"n\">In[{n}]</span>"));
                 let _ = writeln!(o, "<pre>{tag}{}</pre>", escape(&c.source));

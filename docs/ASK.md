@@ -34,12 +34,16 @@ In the browser, `quod-wasm` has these functions. The input of the first three is
 | `quod_ask_next(millions)` | `{"card": ..., "more": true}` until `card` is null |
 | `quod_plot(svg)` | a picture drawn again: `{"scene": ...}`, or `{"svg": "..."}` if `svg` is 1, or `{"error": "..."}`. The input is the window `x0 x1 y0 y1` with the width and height in pixels, or only the size, ` draft` behind them for fewer points, then a new line and the `source` of the scene |
 | `quod_pull()` | the call behind a drawing computed again after one of its handles was moved: `{"card": ..., "reading": "...", "query": "...", "call": "..."}` or `{"error": "..."}`. `query` asks for the page about it, `call` draws it. The input is `number x y` with the place in the units of the picture, or `number value 0` for a slider, and ` draft` behind it while something is moving: then `"draft": true` is in the reply, the picture may be coarser, and it has to be asked for again without the word before anybody keeps it. It ends with a new line and the `source` of the card |
+| `quod_turn()` | a `layout` with `live` after an input in it was moved or a button pressed: `{"card": ...}` or `{"error": "..."}`. The input is the number of the button or an empty line, one line `letter`, tab, `value` for each letter, an empty line, and the `source` in `live` |
+| `quod_report()` | the page asked for last, with the cards that were fetched, as a document: `{"text": "..."}` or `{"error": "..."}`. The input is `html`, `md`, `tex` or `quod` |
 
 `web/worker.js` wraps them. The page compiles `core.wasm` and sends it with `{wasm: module}`, so that a stopped worker is replaced at once; when `rest.wasm`, the other half of the engine, has arrived, it sends that with `{rest: module}`. If a question needs the rest earlier, the worker breaks off with `{id, wait: true}`, and the page asks the question again, from the beginning, when the rest is there. A table that few questions need is fetched by the worker itself in the middle of the answer (`quod_pack`, which the module imports as it does its clock); without a connection the reply is an `error` that says so. A file that somebody opens in the page goes to the worker as `{kind: 'lend', name, bytes}`, and without `bytes` it is taken back. Then the page posts `{id, kind, ...}`:
 
 - `ask` with `text`, `today`, `locale`: replies `{id, out, ms}`, then `{id, card, more}` for every card and `{id, done: true}` at the end. If `out.more` is false, nothing follows. Definitions of earlier questions are forgotten, so the same address gives the same page. A new question stops the cards of the old one.
 - `reading` with the same fields: replies `{id, reading, formula}`.
 - `pull` with `source`, `handle` and `at`: replies `{id, card, reading, query, call}` or `{id, error}`.
+- `turn` with `text`, the input of `quod_turn`: replies `{id, card}` or `{id, error}`.
+- `report` with `text`, `today`, `locale` and `format`: asks the question again with all cards and replies `{id, text}` or `{id, error}`.
 - `plot` with `source`, `box` (the numbers above) and `svg`: replies `{id, scene}`, `{id, svg}` or `{id, error}`.
 
 `web/cards.js` draws the cards for the page and for the notebook.
@@ -120,7 +124,7 @@ A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **lin
 | `rows` | `rows`: `label`, `value` (piece), `grade`, `query` (or null). Ids: `properties`, `shape`, `calculus`, `forms`, `features`, `alternatives` |
 | `table` | `head`, `rows`: lists of strings. Id `names`: names and their values, which the page keeps for later questions |
 | `bars` | `bars`: `label`, `height`, `marked` |
-| `layout` | `html`: markup with the classes `qb-…` of `cards.css` and no styles, with all text escaped; `code`: the call that makes it |
+| `layout` | `html`: markup with the classes `qb-…` of `cards.css` and no styles, with all text escaped; `code`: the call that makes it. If something in it can be moved, `live`: `source`, `said` (sentences) and `inputs`, each with `name`, `value`, `look` (`slider`, `buttons`, `menu`, `tick`, `field`, `hidden`), perhaps `label`, and `from`, `to`, `step` or `choices` with `names`. The k-th element with `data-input="a"` is the place of the k-th input for `a`; an element with `data-press` is a button |
 | `notes` | `notes`: sentences. Ids: `notes`, `assumptions` |
 | `links` | `links`. Id: `related`; each was tried and works |
 | `sources` | `sources`: `claim`, `value`, `valid`, `source`, `licence`, `url`, `retrieved`. Always show this card: the licences ask for it |

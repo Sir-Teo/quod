@@ -7,6 +7,7 @@ pub mod frozen;
 pub mod lock;
 pub mod names;
 mod reply;
+pub mod report;
 pub use quod_areas::{AREAS, DUE, REVIEWED};
 pub use reply::{json, reply, Told};
 

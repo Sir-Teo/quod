@@ -7,6 +7,7 @@
 use crate::builtins::BUILTINS;
 use crate::code::{self, as_ref, CodeError, Control, Ref, Statement};
 use crate::guard::{self, Variable};
+use crate::live;
 use crate::model::{Cell, Kind};
 use quod_expr::{Expr, Node, Sym};
 use std::collections::BTreeSet;
@@ -44,6 +45,8 @@ pub struct Analysis {
     pub statements: Vec<Statement>,
     /// Inputs of a slider cell or of a Manipulate.
     pub controls: Vec<Control>,
+    /// Options that change nothing here.
+    pub idle: Vec<String>,
     pub error: Option<CodeError>,
 }
 impl Analysis {
@@ -82,23 +85,30 @@ pub fn analyse(c: &Cell, read_words: Reader) -> Analysis {
         },
         Kind::Code => match code::statements(&c.source) {
             Ok(mut v) => {
-                if let Some(m) = v.iter().find_map(|s| code::manipulate(&s.expr)) {
+                if let Some(m) = v.iter().filter(|s| matches!(s.expr.head_name(), Some("Manipulate" | "Animate"))).find_map(|s| live::live(&s.expr)) {
                     if v.len() > 1 {
                         a.error = Some(CodeError { msg: "Give Manipulate a cell of its own".into(), pos: 0 });
                         return a;
                     }
                     match m {
-                        Ok((body, mut cs)) => {
-                            for k in &mut cs {
+                        Ok(mut l) => {
+                            let names: Vec<String> = l.controls.iter().map(|k| k.name.clone()).collect();
+                            for n in names {
                                 // Positions the reader has chosen are kept with the cell
-                                let kept = c.attr(&format!("at-{}", k.name)).map(|v| k.source(v)).and_then(|s| code::slider(&s).ok());
-                                if let Some(s) = kept {
-                                    k.value = s.value;
+                                // One that the input no longer allows is forgotten
+                                if let Some(v) = c.attr(&format!("at-{n}")) {
+                                    _ = l.clone().put(&n, v).and_then(|()| l.put(&n, v));
                                 }
                             }
-                            let e = cs.iter().fold(body, |e, k| k.exact().map_or(e.clone(), |x| e.subst_raw(&Expr::sym(&k.name), &x)));
-                            v = vec![Statement { expr: e, show: true }];
-                            a.controls = cs;
+                            match l.now() {
+                                Ok(e) => v = vec![Statement { expr: e, show: true }],
+                                Err(m) => {
+                                    a.error = Some(CodeError { msg: m, pos: 0 });
+                                    return a;
+                                }
+                            }
+                            a.idle = l.idle;
+                            a.controls = l.controls;
                         }
                         Err(m) => {
                             a.error = Some(CodeError { msg: m, pos: 0 });
@@ -303,7 +313,7 @@ impl Walk {
                     }
                 }
             }
-            ("Module" | "With" | "Block", [vars, body @ ..]) => {
+            ("Module" | "With" | "Block" | "DynamicModule", [vars, body @ ..]) => {
                 let mut ns = vec![];
                 for v in vars.args() {
                     let n = match v.args_of("Set").or(v.args_of("SetDelayed")) {
@@ -317,7 +327,7 @@ impl Walk {
                 }
                 self.within(ns, |w| body.iter().for_each(|b| w.eager(b)));
             }
-            ("Table" | "Do" | "Sum" | "Product" | "Plot" | "NIntegrate" | "NSum" | "Plot3D" | "ContourPlot" | "DensityPlot" | "ParametricPlot" | "PolarPlot" | "Manipulate" | "Array2D", [body, specs @ ..]) => {
+            ("Table" | "Do" | "Sum" | "Product" | "Plot" | "NIntegrate" | "NSum" | "Plot3D" | "ContourPlot" | "DensityPlot" | "ParametricPlot" | "PolarPlot" | "Manipulate" | "Animate" | "Array2D", [body, specs @ ..]) => {
                 let mut ns = vec![];
                 for s in specs {
                     if let Some([v, rest @ ..]) = s.args_of("List") {

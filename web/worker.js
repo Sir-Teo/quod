@@ -65,6 +65,14 @@ const KINDS = {
     const p = reading ? null : call('quod_preview', text);
     postMessage({ id, reading, formula: p && p.ok ? p.reading : null });
   },
+  /** An input of a result was moved, or a button in it pressed. */
+  turn({ id, text }) { postMessage({ id, ...call('quod_turn', text) }); },
+  /** A page as a document. It is asked again with all its cards, because the engine may have answered another question since. */
+  report({ id, text, today, locale, format }) {
+    wasm.quod_reset();
+    if (call('quod_ask', `${head(today, locale)}\n${text}`).more) while (call('quod_ask_next', '', 100).more);
+    postMessage({ id, ...call('quod_report', format) });
+  },
   /** A handle of a drawing was dragged to a place in its markup. */
   pull({ id, source, handle, at, draft }) {
     postMessage({ id, ...call('quod_pull', `${handle} ${at.join(' ')}${draft ? ' draft' : ''}\n${source}`) });

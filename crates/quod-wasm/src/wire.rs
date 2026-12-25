@@ -162,6 +162,32 @@ pub extern "C" fn quod_pull() -> *const u8 {
         }
     })
 }
+/// An input of a card was moved or a button in it pressed. The first line of the input is the number of the button or nothing,
+/// the next ones are the letters and their values, `a\t3.5`, then stand an empty line and the `source` of the card. The reply
+/// is `{"card": ...}`, or `{"error": "..."}` if the value cannot be one.
+#[no_mangle]
+pub extern "C" fn quod_turn() -> *const u8 {
+    say(|q| {
+        let (head, source) = q.split_once("\n\n").unwrap_or(("", q));
+        let mut lines = head.split('\n');
+        let press = lines.next().and_then(|t| t.parse().ok());
+        let set: Vec<(&str, &str)> = lines.filter_map(|l| l.split_once('\t')).collect();
+        match KERNEL.with(|own| quod_all::door::turn(shared(), &own.borrow(), source, &set, press)) {
+            Ok(c) => format!("{{\"card\":{}}}", c.json()),
+            Err(m) => format!("{{\"error\":{}}}", esc(&m)),
+        }
+    })
+}
+/// The page that was asked for last, with all its cards, as a document: the input is `html`, `md`, `tex` or `quod`, and the
+/// reply `{"text": "..."}`.
+#[no_mangle]
+pub extern "C" fn quod_report() -> *const u8 {
+    say(|q| PAGE.with(|p| match p.borrow().as_ref().map(|a| quod_all::report::text(&a.page, q)) {
+        Some(Ok(t)) => format!("{{\"text\":{}}}", esc(&t)),
+        Some(Err(m)) => format!("{{\"error\":{}}}", esc(&m)),
+        None => "{\"error\":\"Nothing has been asked yet\"}".into(),
+    }))
+}
 /// Draw a picture again. The first line of the input is the window `x0 x1 y0 y1` and the size in pixels, or only the size;
 /// the picture follows in the language, as a scene names it in `source`. The reply is `{"scene": ...}`, or `{"svg": "..."}` if
 /// `svg` isn't 0, or `{"error": "..."}`.

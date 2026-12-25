@@ -157,7 +157,8 @@ Specialised crates, each usable by itself:
 | `quod-integrate` | antiderivatives by the Risch method and special forms |
 | `quod-numeric` | numerical integrals, roots, optimisation, differential equations, matrices |
 | `quod-graphics` | plots in two and three dimensions |
-| `quod-notebook` | notebooks, saved as single files |
+| `quod-document` | the notebook as a value: its file, its cells, its controls, export |
+| `quod-notebook` | notebooks with an engine, saved as single files |
 | `quod-reals` | exact real algebra, `Reduce` and quantifiers |
 | `quod-sums` | sums, recurrences and transforms |
 

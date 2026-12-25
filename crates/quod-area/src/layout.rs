@@ -36,6 +36,22 @@ pub enum Boxes {
     Fence(char, Box<Boxes>, char),
     /// The second appears when somebody points at the first; in a terminal it stands behind it.
     Hint(Box<Boxes>, Box<Boxes>),
+    /// The place of an input that moves this letter: the letter, what it is called, and what it is now. Where nothing can move,
+    /// the last two are read.
+    Input(String, String, String),
+    /// A button, with its number among those of the whole; without one it does nothing here.
+    Press(Option<usize>, Box<Boxes>),
+    /// Titles that open what stands under them; the number says which one is open at the start.
+    Folds(Vec<(Boxes, Boxes)>, Option<usize>),
+    /// A text that opens an address: [`address`] says which are allowed.
+    Link(Box<Boxes>, String),
+    /// How much of something is done, from 0 to 1.
+    Bar(f64),
+}
+/// May a link lead there? Only to pages and to a mail: an address can also be a program.
+pub fn address(t: &str) -> bool {
+    let l = t.to_ascii_lowercase();
+    ["https://", "http://", "mailto:"].iter().any(|p| l.starts_with(p) && l.len() > p.len()) && !t.contains(|c: char| c.is_whitespace() || c.is_control() || "\"<>\\".contains(c))
 }
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub enum Side {

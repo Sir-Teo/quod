@@ -133,6 +133,8 @@ pub enum Edit {
     Attr { id: String, name: String, value: Option<String> },
     Title(String),
     Mode(Mode),
+    /// A line in the head of the file, or none with this name.
+    Meta { name: String, value: Option<String> },
     Many(Vec<Edit>),
 }
 impl Edit {
@@ -174,6 +176,12 @@ impl Edit {
                 Edit::Attr { id, name, value: old }
             }
             Edit::Title(t) => Edit::Title(std::mem::replace(&mut n.title, tidy(&t))),
+            Edit::Meta { name, value } => {
+                let at = n.meta.iter().position(|m| m.0 == name);
+                let old = at.map(|k| n.meta.remove(k).1);
+                n.meta.extend(value.map(|v| (name.clone(), tidy(&v))));
+                Edit::Meta { name, value: old }
+            }
             Edit::Mode(m) => Edit::Mode(std::mem::replace(&mut n.mode, m)),
             Edit::Many(v) => {
                 let mut back = vec![];

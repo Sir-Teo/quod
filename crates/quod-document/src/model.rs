@@ -268,6 +268,10 @@ impl Notebook {
         let h = self.cells.iter().find(|c| matches!(c.kind, Kind::Heading(_)) && !c.source.is_empty());
         h.map_or("Untitled".into(), |c| c.source.lines().next().unwrap_or("").trim().to_string())
     }
+    /// Is it shown as a page without code? `code: hidden` stands in the head of the file.
+    pub fn bare(&self) -> bool {
+        self.meta.iter().any(|m| m.0 == "code" && m.1 == "hidden")
+    }
     pub fn without_outputs(&self) -> Notebook {
         let mut n = self.clone();
         n.cells.iter_mut().for_each(Cell::forget);
@@ -276,19 +280,19 @@ impl Notebook {
 }
 
 /// Line ends are always \n; other control characters are dropped.
-pub(crate) fn tidy(s: &str) -> String {
+pub fn tidy(s: &str) -> String {
     if !s.contains(|c: char| c.is_control() && c != '\n' && c != '\t') {
         return s.into();
     }
     s.replace("\r\n", "\n").replace('\r', "\n").chars().filter(|c| !c.is_control() || *c == '\n' || *c == '\t').collect()
 }
 /// Force a string into the characters allowed for ids and names.
-pub(crate) fn word(s: &str) -> String {
+pub fn word(s: &str) -> String {
     let t: String = s.trim().chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '-' }).collect();
     if t.is_empty() || t.starts_with('-') { format!("x{t}") } else { t }
 }
 /// FNV-1a, 64 bits. A fingerprint, not a security feature.
-pub(crate) fn hash(parts: &[&str]) -> String {
+pub fn hash(parts: &[&str]) -> String {
     let mut h = 0xcbf29ce484222325u64;
     for p in parts {
         for b in p.bytes().chain([0xff]) {

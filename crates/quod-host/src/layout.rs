@@ -102,6 +102,15 @@ impl Door<'_> {
             Boxes::Fence(l, b, r) => format!("<div class=\"qb-fence\">{}<div>{}</div>{}</div>", fence(*l), one(b), fence(*r)),
             // It can be reached with the keyboard and with a finger, which the title of the browser cannot
             Boxes::Hint(b, t) => { let t = escaped(&self.text(t)); format!("<div class=\"qb-hint\" tabindex=\"0\" data-hint=\"{t}\" aria-description=\"{t}\">{}</div>", one(b)) }
+            Boxes::Input(n, l, v) => format!("<div class=\"qb-input\" data-input=\"{}\">{} = {}</div>", escaped(n), escaped(l), escaped(v)),
+            Boxes::Press(k, b) => format!("<button type=\"button\" class=\"qb-press\"{}>{}</button>", k.map_or(" disabled".into(), |k| format!(" data-press=\"{k}\"")), one(b).replace("<div", "<span").replace("</div>", "</span>")),
+            // One is open at a time where they share a name, and the browser knows the keys for them
+            Boxes::Folds(v, at) => {
+                let name = if v.len() > 1 { format!(" name=\"{}\"", quod_area::document::model::hash(&[&format!("{v:?}")])) } else { String::new() };
+                v.iter().enumerate().map(|(k, (t, b))| format!("<details class=\"qb-fold\"{name}{}><summary>{}</summary>{}</details>", if *at == Some(k) { " open" } else { "" }, one(t), one(b))).collect()
+            }
+            Boxes::Link(b, a) => if quod_area::layout::address(a) { format!("<a href=\"{}\" rel=\"noopener noreferrer\">{}</a>", escaped(a), one(b)) } else { one(b) },
+            Boxes::Bar(x) => format!("<progress value=\"{x:.4}\" max=\"1\" aria-label=\"{0} %\"></progress> {0} %", (x * 1000.0).round() / 10.0),
         }
     }
 
@@ -165,6 +174,11 @@ impl Door<'_> {
             Boxes::Above(a, b) => signed(one(a), '^', one(b)),
             Boxes::Below(a, b) => signed(one(a), '_', one(b)),
             Boxes::Hint(b, t) => beside(vec![one(b), vec![format!("({})", one(t).join(" "))]], 1),
+            Boxes::Input(_, l, v) => vec![format!("{l} = {v}")],
+            Boxes::Press(_, b) => vec![format!("[ {} ]", one(b).join(" "))],
+            Boxes::Folds(v, _) => v.iter().flat_map(|(t, b)| one(t).into_iter().map(|t| format!("▸ {t}")).chain(one(b).into_iter().map(|l| format!("    {l}")))).collect(),
+            Boxes::Link(b, a) => { let t = one(b); if t.join(" ") == *a { t } else { beside(vec![t, vec![format!("({a})")]], 1) } }
+            Boxes::Bar(x) => { let n = (x * 20.0).round() as usize; vec![format!("[{}{}] {} %", "█".repeat(n.min(20)), "░".repeat(20 - n.min(20)), (x * 1000.0).round() / 10.0)] }
             Boxes::Fence(l, b, r) => {
                 let v = one(b);
                 let w = wide(&v);

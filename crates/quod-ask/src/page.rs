@@ -257,7 +257,8 @@ pub enum Body {
     /// next one, `code` the call that drew this one.
     Drawing { svg: String, source: String, code: String, handles: usize, sliders: Vec<Slider> },
     /// A value that arranges others, as markup with classes only and as lines of text; `code` is the call that makes it.
-    Layout { html: String, text: String, code: String },
+    /// `live` is empty, or the JSON of the inputs that move in it: `{"source": "...", "inputs": [...], "said": "..."}`.
+    Layout { html: String, text: String, code: String, live: String },
     /// The call of a picture that is still to be drawn. Whoever knows the areas puts the drawing there or leaves it out.
     Call(Expr),
     /// The report of quod-work on pasted working, as its own JSON and as text
@@ -358,7 +359,7 @@ impl Card {
             ),
             Body::Code(t) => ("code", format!("\"code\":{}", cut(t))),
             Body::Drawing { svg, source, code, handles, sliders } => ("drawing", format!("\"svg\":{},\"source\":{},\"code\":{},\"handles\":{handles},\"sliders\":{}", esc(svg), esc(source), esc(code), list(sliders, |s| format!("{{\"handle\":{},\"name\":{},\"value\":{},\"from\":{},\"to\":{}}}", s.handle, esc(&s.name), end(Some(s.value)), end(Some(s.from)), end(Some(s.to)))))),
-            Body::Layout { html, code, .. } => ("layout", format!("\"html\":{},\"code\":{}", esc(html), esc(code))),
+            Body::Layout { html, code, live, .. } => ("layout", format!("\"html\":{},\"code\":{}{}", esc(html), esc(code), if live.is_empty() { String::new() } else { format!(",\"live\":{live}") })),
             Body::Call(e) => ("code", format!("\"code\":{}", cut(&e.to_string()))),
             Body::Working { json, .. } => ("working", format!("\"report\":{json}")),
         };

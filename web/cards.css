@@ -151,3 +151,28 @@ mtd { padding: .2em .5em; }
   ol.steps[hidden], ol.steps li[hidden] { display: grid !important; }
   .mark, mtable { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+
+/* Inputs that can be moved, on the page and in the notebook */
+.knob { display: grid; grid-template-columns: minmax(28px, max-content) minmax(80px, 300px) 8ch 34px auto; gap: 14px; align-items: center; min-height: 36px; }
+.knob:not(.slider) { grid-template-columns: minmax(28px, max-content) minmax(80px, max-content) auto; }
+.knob label { font: italic 19px var(--math, var(--book)); }
+.knob input[type="range"] { width: 100%; accent-color: var(--checked, var(--s1)); margin: 0; height: 28px; }
+.knob input:is(.num, .field) { width: 100%; border: 0; border-bottom: 1px solid var(--rule); background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; padding: 2px 0; border-radius: 0; }
+.knob input.field { width: 16ch; }
+.knob input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--s1); }
+.knob select { font: inherit; color: inherit; background: var(--page, transparent); border: 1px solid var(--axis); border-radius: 4px; padding: 3px 6px; min-height: 30px; }
+.knob .icon { color: var(--dim); background: none; border: 0; padding: 4px; }
+.knob .icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.choices { display: flex; flex-wrap: wrap; gap: 4px; }
+.choices button, .qb-press { padding: 3px 11px; border: 1px solid var(--axis); border-radius: 4px; background: none; color: inherit; font: inherit; min-height: 30px; }
+.choices button[aria-pressed="true"] { background: var(--ink); color: var(--page, var(--ground)); border-color: var(--ink); }
+.qb-press:hover { border-color: var(--ink); }
+.qb-press:disabled { opacity: .6; }
+.layout progress { width: 220px; max-width: 60vw; accent-color: var(--s1); vertical-align: middle; }
+.qb-fold > summary { cursor: pointer; padding: .3em 0; } .qb-fold > summary > * { display: inline; }
+.qb-fold > :not(summary) { padding: 0 0 .5em 1.1em; }
+td > .qb-input > .knob > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+td > .qb-input > .knob { grid-template-columns: minmax(80px, 300px) 8ch 34px; } td > .qb-input > .knob:not(.slider) { grid-template-columns: max-content; }
+@media (max-width: 620px) { .knob { grid-template-columns: minmax(20px, max-content) minmax(60px, 1fr) 6ch 34px; gap: 10px; } td > .qb-input > .knob { grid-template-columns: minmax(70px, 1fr) 6ch 34px; } }
+@media (pointer: coarse) { .choices button, .qb-press, .knob select { min-height: 40px; } }
+@media print { .knob .icon { display: none; } }

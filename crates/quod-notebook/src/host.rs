@@ -1,11 +1,11 @@
 //! The notebook behind a page: one function that takes a command and returns an answer,
 //! both JSON. web/notebook.js talks to it through three C functions (feature "host"). The
 //! page never decides anything about the document; it draws what this module says.
-use crate::code::{self, Range};
+use crate::code;
 use crate::json::Json;
 use crate::model::*;
 use crate::session::{Action, Edit, Reply, Session};
-use crate::{builtins, export, format, import, pack, typeset};
+use crate::{builtins, export, format, import, live, pack, typeset};
 use quod_expr::Expr;
 use std::collections::HashMap;
 
@@ -88,9 +88,9 @@ impl Host {
             "slide" => {
                 let id = j.text("id").to_string();
                 let k = self.s.notebook().find(&id).ok_or("There is no such cell")?;
-                let c = self.s.controls(k).into_iter().find(|c| c.name == j.text("name")).ok_or("There is no such input")?;
+                let mut c = self.s.controls(k).into_iter().find(|c| c.name == j.text("name")).ok_or("There is no such input")?;
+                c.put(j.text("value"))?;
                 let text = c.source(j.text("value"));
-                code::slider(&text)?;
                 self.s.edit(if self.s.notebook().cells[k].kind == Kind::Slider {
                     Edit::Source { id, text }
                 } else {
@@ -185,6 +185,7 @@ impl Host {
             "kind" => Edit::Kind { id, kind: kind() },
             "attr" => Edit::Attr { id, name: e.text("name").into(), value: e.get("value").str().map(String::from) },
             "title" => Edit::Title(e.text("text").into()),
+            "code" => Edit::Meta { name: "code".into(), value: e.text("show").is_empty().then(|| "hidden".into()) },
             "mode" => Edit::Mode(Mode::from_name(e.text("mode")).ok_or("Unknown mode")?),
             "many" => Edit::Many(e.get("list").arr().iter().map(|x| self.read_edit(x, made)).collect::<Result<_, _>>()?),
             w => return Err(format!("Unknown edit “{w}”")),
@@ -200,6 +201,7 @@ impl Host {
             let problem = self.s.problem(k);
             let controls = self.s.controls(k);
             let sets: Vec<&str> = self.s.analysis(k).sets().into_iter().collect();
+            let idle = self.s.analysis(k).idle.clone();
             let nb = self.s.notebook();
             let c = &nb.cells[k];
             let live = self.s.answers(&c.id);
@@ -211,14 +213,6 @@ impl Host {
                 }
                 a
             });
-            let controls = controls.iter().map(|c| {
-                let mut v = vec![("name", Json::s(&c.name)), ("value", Json::s(&c.value))];
-                match &c.range {
-                    Range::Between { from, to, step } => v.extend([("from", Json::s(from)), ("to", Json::s(to)), ("step", Json::s(step))]),
-                    Range::Choice(l) => v.push(("choices", Json::list(l))),
-                }
-                Json::obj(v)
-            });
             let mut v = vec![
                 ("id", Json::s(&c.id)),
                 ("kind", Json::s(c.kind.name())),
@@ -228,7 +222,8 @@ impl Host {
                 ("status", Json::s(status.name())),
                 ("label", c.label.map_or(Json::Null, |n| Json::n(n as usize))),
                 ("answers", Json::Arr(answers.collect())),
-                ("controls", Json::Arr(controls.collect())),
+                ("controls", Json::Arr(controls.iter().map(live::json).collect())),
+                ("idle", Json::list(idle)),
                 ("sets", Json::list(sets)),
                 ("needs", Json::list(g.deps[k].iter().map(|d| nb.cells[*d].id.as_str()))),
             ];

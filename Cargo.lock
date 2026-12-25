@@ -30,6 +30,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-controls"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "area-documents"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+]
+
+[[package]]
 name = "area-elements"
 version = "0.1.0"
 dependencies = [
@@ -272,6 +289,7 @@ name = "quod-area"
 version = "0.1.0"
 dependencies = [
  "quod-code",
+ "quod-document",
  "quod-expr",
  "quod-num",
 ]
@@ -283,6 +301,8 @@ dependencies = [
  "area-body",
  "area-chance",
  "area-clock",
+ "area-controls",
+ "area-documents",
  "area-elements",
  "area-equations",
  "area-figures",
@@ -388,6 +408,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "quod-document"
+version = "0.1.0"
+dependencies = [
+ "quod-expr",
+]
+
+[[package]]
 name = "quod-engine"
 version = "0.1.0"
 dependencies = [
@@ -477,6 +504,7 @@ dependencies = [
  "quod-all",
  "quod-ask",
  "quod-data",
+ "quod-document",
  "quod-engine",
  "quod-expr",
  "quod-kernel",
