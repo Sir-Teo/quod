@@ -108,7 +108,7 @@ fn transforms(t: &str) -> Option<Result<Found, String>> {
             let e = f(c[0])?;
             let x = var(&e, from)?;
             let y = if x.is_sym(to) { s("u") } else { s(to) };
-            let name = p[0].split(") ").last()?.trim_end_matches(" of *").to_string();
+            let name = p[0].split(") ").last()?.trim_end_matches(" of *").split('|').next()?.to_string();
             ask(Expr::call(head, vec![e.clone(), x, y]), format!("{name} of {e}"))
         }) {
             return Some(r);

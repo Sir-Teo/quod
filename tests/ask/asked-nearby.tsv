@@ -18,9 +18,7 @@ laplace transform of u(t-1) t	value	(s + 1)*Exp[-s]/s^2
 laplace transform of t^2 u(t-2)	value	2*(2*s^2 + 2*s + 1)*Exp[-2*s]/s^3
 laplace transform of u(t-3)	value	Exp[-3*s]/s
 laplace transform of u(t-1) + t	declines	
-convolution of [1,2,3] and [0,1]	text	{0, 1, 2, 3}
 ZTransform[Cos[n], n, z]	value	z*(z - Cos[1])/(z^2 - 2*z*Cos[1] + 1)
-dft of [1,0,0,0]	text	1, 1, 1, 1
 # --- school wording
 how many seconds in a leap year	near	31622400.0 seconds
 slope intercept form of 2x + 3y = 6	text	y = 2 - 2*x/3

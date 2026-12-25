@@ -1,4 +1,4 @@
-//! Statistics of data: averages, spread, quartiles, regression, tests, confidence intervals.
+//! Statistics of data: averages, spread, quartiles, correlation, tests, confidence intervals.
 use crate::dist::Dist;
 use crate::num::{ceil, eq, fixed, fr, join, near, pct, plural, pretty, r, show, sig, sqrt, Num};
 use crate::stats::*;
@@ -823,22 +823,17 @@ fn chi(q: &mut Q) -> Out {
 
 // ---------- two lists ----------
 fn pairs(q: &mut Q) -> Out {
-    let fit = q.takes(&["linear regression", "line of best fit", "best fit line", "least squares line", "regression line", "regression", "least squares", "trend line", "trendline", "linear fit", "fit a line", "best fit", "best fitting line"]);
     let spearman = q.takes(&["spearman correlation", "spearmans correlation", "spearman rank correlation", "spearmans rank correlation", "rank correlation", "spearmans rho", "spearman"]);
-    let square = q.takes(&["r squared", "r 2", "r2", "r ²", "coefficient of determination"]);
     let cov = q.takes(&["covariance", "cov"]);
     let cor = q.takes(&["pearson correlation coefficient", "correlation coefficient", "pearson correlation", "pearsons r", "r value", "correlation", "corr", "pearson"]);
-    if !(fit || spearman || square || cov || cor) {
+    if !(spearman || cov || cor) {
         return None;
     }
-    q.claim(if fit { "a line of best fit" } else { "a correlation" });
+    q.claim("a correlation");
     let population = q.takes(&["population"]);
-    // Prediction: "predict y at x = 5", "when x is 10"
-    let at = if fit { q.after(&["predict y at x", "predict at x", "predict for x", "predict y when x", "when x is", "when x", "at x", "predict y for x", "for x", "predict at", "predict"]) } else { None };
-    if at.is_some() { q.takes(&["predict"]); }
     let l = lists(q, true);
     q.allow(LEGAL);
-    q.allow(&["x", "y", "xs", "ys", "between", "vs", "versus", "through", "line", "fit", "linear", "against", "predict", "slope", "intercept", "equation", "sample", "a", "coefficient"]);
+    q.allow(&["x", "y", "xs", "ys", "between", "vs", "versus", "linear", "against", "sample", "a", "coefficient"]);
     let (x, y): (Vec<Rat>, Vec<Rat>) = if l.len() == 2 && l[0].len() > 2 || l.len() == 2 && !q.t.iter().any(|t| t.raw == "(") {
         (l[0].clone(), l[1].clone())
     } else if l.len() >= 2 && l.iter().all(|p| p.len() == 2) {
@@ -859,42 +854,11 @@ fn pairs(q: &mut Q) -> Out {
         }
         let ranked = (ranks(&x), ranks(&y));
         let (u, v) = if spearman { (&ranked.0, &ranked.1) } else { (&x, &y) };
-        let f = regression(u, v);
         let flat = "One of the lists does not vary, so a correlation is undefined";
-        if !fit {
-            let f = f.map_err(|_| flat.to_string())?;
-            let (r2, neg) = f.r2.ok_or(flat)?;
-            let c = signed_root(&r2, neg);
-            if square { return Ok(ans("R squared", format!("the share of the variation of y explained by a straight line, for {read}")).rat(&r2)); }
-            let mut a = ans(if spearman { "Spearman rank correlation" } else { "Correlation" }, format!("the {} correlation of {read}", if spearman { "Spearman (rank)" } else { "Pearson" })).number(&c);
-            if spearman { a = a.step("Ranks of x", listing(u)).step("Ranks of y", listing(v)).note("Equal values share the average of their ranks"); } else { a = a.step("Sum of products over the root of the sums of squares", format!("{} / √({} × {})", show(&sxy(u, v)), show(&sxx(u)), show(&sxx(v)))); }
-            return Ok(a.note(format!("R squared is {}", short(&Num::exact(r2)))).note("Correlation measures how close the points are to a line; it does not show that one causes the other"));
-        }
-        let f = f?;
-        let line = |s: &dyn Fn(&Rat) -> String| {
-            let (m, b) = (&f.slope, &f.intercept);
-            let head = if m.is_zero() { String::new() } else if m.is_one() { "x".into() } else if (-m).is_one() { "-x".into() } else { format!("{} x", s(m)) };
-            if head.is_empty() { format!("y = {}", s(b)) } else if b.is_zero() { format!("y = {head}") } else { format!("y = {head} {} {}", if b.is_neg() { "-" } else { "+" }, s(&b.abs())) }
-        };
-        let approx = |x: &Rat| near(x).trim_start_matches("≈ ").to_string();
-        let mut rows = vec![vec!["Slope".into(), short(&Num::exact(f.slope.clone()))], vec!["Intercept".into(), short(&Num::exact(f.intercept.clone()))]];
-        if let Some((r2, neg)) = &f.r2 {
-            rows.push(vec!["Correlation r".into(), dec(&signed_root(r2, *neg))]);
-            rows.push(vec!["R squared".into(), short(&Num::exact(r2.clone()))]);
-        }
-        let mut a = ans("Line of best fit", format!("the least-squares line through {read}")).words(line(&show));
-        let d = line(&approx);
-        if a.result != d { a.decimal = Some(d); }
-        a.expr = Some(format!("({})*x + ({})", f.slope, f.intercept));
-        a = a.step("Slope: Σ(x - x̄)(y - ȳ) / Σ(x - x̄)²", format!("{} / {} {}", show(&sxy(&x, &y)), show(&sxx(&x)), eq(&f.slope))).step("Intercept: ȳ - slope × x̄", format!("{} - {} × {} {}", show(&mean(&y)), show(&f.slope), show(&mean(&x)), eq(&f.intercept)));
-        if let Some(at) = at {
-            let v = &f.slope * &at + &f.intercept;
-            let l = a.result.clone();
-            a.title = "Prediction from a line of best fit".into();
-            a = a.rat(&v).step(format!("Put x = {} into {l}", show(&at)), short(&Num::exact(v.clone())));
-            let s = sorted(&x);
-            if at < s[0] || at > s[s.len() - 1] { a = a.note("This x lies outside the data, so the prediction is an extrapolation and less trustworthy"); }
-        }
-        Ok(a.rows(&["", "Value"], rows).note("The line minimises the sum of squared vertical distances"))
+        let (r2, neg) = regression(u, v).map_err(|_| flat.to_string())?.r2.ok_or(flat)?;
+        let c = signed_root(&r2, neg);
+        let mut a = ans(if spearman { "Spearman rank correlation" } else { "Correlation" }, format!("the {} correlation of {read}", if spearman { "Spearman (rank)" } else { "Pearson" })).number(&c);
+        if spearman { a = a.step("Ranks of x", listing(u)).step("Ranks of y", listing(v)).note("Equal values share the average of their ranks"); } else { a = a.step("Sum of products over the root of the sums of squares", format!("{} / √({} × {})", show(&sxy(u, v)), show(&sxx(u)), show(&sxx(v)))); }
+        Ok(a.note(format!("R squared is {}", short(&Num::exact(r2)))).note("Correlation measures how close the points are to a line; it does not show that one causes the other"))
     })())
 }

@@ -252,7 +252,12 @@ pub fn chance(p: f64) -> String {
 pub fn result_rows(e: &Expr) -> Option<Vec<Vec<String>>> {
     let [_, r] = ["TestResult", "FittedModel", "Findings"].iter().find_map(|h| e.args_of(h))? else { return None };
     let names = said(r, "Names").cloned().unwrap_or_else(|| Expr::list(vec![]));
-    let one = |x: &Expr| x.as_str().map(String::from).or_else(|| crate::draw::num(x).map(|v| if x.as_int().is_some() { x.to_string() } else { figure(v) })).unwrap_or_else(|| x.to_string());
+    // 2, 1.5 ± 0.2887, 2 Hz
+    fn one(x: &Expr) -> String {
+        if let Some([v, e]) = x.args_of("Around") { return format!("{} ± {}", one(v), one(e)) }
+        if let Some([v, u]) = x.args_of("Quantity") { if let Some(u) = u.as_str() { return format!("{} {u}", one(v)) } }
+        x.as_str().map(String::from).or_else(|| crate::draw::num(x).map(|v| if x.as_int().is_some() { x.to_string() } else { figure(v) })).unwrap_or_else(|| x.to_string())
+    }
     Some(r.args().iter().filter_map(|r| r.args_of("Rule")).filter_map(|r| {
         let (k, v) = (r[0].as_str()?, &r[1]);
         if matches!(k, "Says" | "Names") { return None }

@@ -35,7 +35,6 @@ condition number of [[1,1],[1,1.0001]]	has	40002
 z transform of a^n u[n]	text	z/(z - a)
 convolution of e^(-t) and e^(-2t) for t>0	value	Exp[-t] - Exp[-2*t]
 laplace transform of the heaviside step u(t-2)	text	E^(-2*s)/s
-dft of [1,2,3,4]	has	10, 2*i - 2, -2, -2 - 2*i
 # --- algebra and numbers
 for which k does x^2 + k x + 9 = 0 have two real roots	has	k < -6 or k > 6
 prove that x^2 + y^2 >= 2xy	has	True for all real numbers

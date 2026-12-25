@@ -1000,32 +1000,6 @@ fn parameter(t: &str, brain: &mut dyn Brain) -> Reply {
 
 // ---------- signals ----------
 pub fn transforms(t: &str) -> Reply {
-    if let Some(r) = try_fit(t, &["(what|find|compute) (is) (the) dft|fft|discrete-fourier-transform (of) *", "(what|find|compute) (is) (the) discrete|fast fourier transform of *"], |c| {
-        let v: Vec<Expr> = parts(c[0].trim_matches(['[', ']', '{', '}', '(', ')', '?', ' '])).iter().map(|p| num(p)).collect::<Option<_>>()?;
-        let n = v.len() as i64;
-        if !(2..=64).contains(&n) {
-            return Some(Err("The transform is worked out here for 2 to 64 numbers".into()));
-        }
-        let exact = matches!(n, 2 | 3 | 4 | 6 | 8 | 12);
-        let term = |k: i64| -> Expr {
-            let part = |h: &str, g: i64| neat(&Expr::call("Plus", v.iter().enumerate().map(|(j, x)| mul(&mul(&i(g), x), &neat(&call(h, &[&mul(&q(2 * (j as i64 * k % n), n), &pi())])))).collect()));
-            let (re, im) = (part("Cos", 1), part("Sin", -1));
-            if exact { neat(&add(&re, &mul(&s("I"), &im))) } else { add(&re, &mul(&s("I"), &im)) }
-        };
-        let show = |e: &Expr| {
-            if exact { return e.to_string() }
-            let z = numeric::eval(e, &[]).map_or((0.0, 0.0), |z| (z.re, z.im));
-            let r = |v: f64| { let t = format!("{:.6}", v + 0.0); let t = t.trim_end_matches('0').trim_end_matches('.').to_string(); if t == "-0" { "0".into() } else { t } };
-            if r(z.1) == "0" { r(z.0) } else { format!("{} {} {}i", r(z.0), if z.1 < 0.0 { "-" } else { "+" }, r(z.1.abs())) }
-        };
-        let out: Vec<Expr> = (0..n).map(term).collect();
-        let line = out.iter().map(show).collect::<Vec<_>>().join(", ").replace("*I", "*i").replace(" I", " i").replace("(I", "(i");
-        let mut f = Found::new("signals", format!("discrete Fourier transform of {}", v.iter().map(|e| e.to_string()).collect::<Vec<_>>().join(", "))).answer("Transform", vec![line.into()], if exact { Grade::EXACT } else { Grade::CHECKED }, if exact { "The defining sum, worked out exactly" } else { "The defining sum, rounded to six decimals" });
-        f = f.as_usual("Without a factor in front, and with e^(-2 pi i j k/n) in the sum, as most software has it").steps(vec![Step::new("Each entry", "X(k) = sum of x(j) e^(-2 pi i j k/n) for j = 0 to n - 1")]);
-        Some(Ok(f.table("Entries", &["k", "X(k)", "size"], out.iter().enumerate().map(|(k, e)| vec![k.to_string(), show(e).replace("*I", "*i"), numeric::eval(e, &[]).map_or(String::new(), |z| format!("{:.6}", z.re.hypot(z.im)))]).collect())))
-    }) {
-        return Some(r);
-    }
     // A short table; the letters are those of the question
     if let Some(r) = try_fit(t, &["(what|find) (is) (the) z transform of *", "(what|find) (is) (the) z-transform of *"], |c| {
         let u: String = c[0].trim_end_matches('?').chars().filter(|c| !matches!(c, ' ' | '*')).collect();
@@ -1074,19 +1048,6 @@ fn convolution(t: &str, brain: &mut dyn Brain) -> Reply {
         let mut p = Found::new("signals", format!("convolution of {f} and {g} for t > 0")).answer("Convolution", vec![Piece::from(&r)], Grade::CHECKED, "The integral was worked out exactly and agrees with a numerical sum at two points").value(&r);
         p = p.as_usual("Both functions are taken to be 0 before t = 0").steps(vec![Step::new("The definition", format!("integral of f(u) g(t - u) du from 0 to t")), Step::new("Here the integrand is", &e)]);
         Some(Ok(p.when(["t > 0".into()]).about(Subject::Function(r, v))))
-    }) {
-        return Some(r);
-    }
-    // Two lists of numbers
-    if let Some(r) = try_fit(t, &["(what|find) (is) (the) convolution of * and|with *", "convolve * with|and *"], |c| {
-        let list = |x: &str| -> Option<Vec<Expr>> { parts(x.trim_end_matches('?').strip_prefix(['[', '{'])?.strip_suffix([']', '}'])?).iter().map(|p| num(p)).collect() };
-        let (a, b) = (list(c[0])?, list(c[1])?);
-        if a.is_empty() || b.is_empty() || a.len() + b.len() > 100 {
-            return None;
-        }
-        let show = |v: &[Expr]| v.iter().map(|e| e.to_string()).collect::<Vec<_>>().join(", ");
-        let out: Vec<Expr> = (0..a.len() + b.len() - 1).map(|n| canon(&Expr::call("Plus", (0..a.len()).filter(|k| n >= *k && n - k < b.len()).map(|k| mul(&a[k], &b[n - k])).collect()))).collect();
-        Some(Ok(Found::exact("signals", format!("convolution of the lists {} and {}", show(&a), show(&b)), "Convolution", &Expr::list(out), "Every product was added up exactly").steps(vec![Step::new("Entry n", "sum of a(k) b(n - k) over all k")])))
     }) {
         return Some(r);
     }
@@ -1151,8 +1112,6 @@ mod tests {
             ("two's complement of 11010110", "00101010"),
             ("npv at 10% of -100, 110", "0"),
             ("cube roots of 8", "2 | Sqrt[3]*I - 1 | -1 - Sqrt[3]*I"),
-            ("dft of [1,0,0,0]", "1, 1, 1, 1"),
-            ("convolution of [1,2] and [1,1]", "{1, 3, 2}"),
             ("convolution of t and t", "t^3/6"),
         ] {
             assert_eq!(say(q), a, "{q}");
