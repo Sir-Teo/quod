@@ -224,7 +224,8 @@ fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<Str
                 .or_else(|| take(methods::read(t, brain)))
                 .or_else(|| take(fields::read(t, brain)))
                 .or_else(|| take(everyday::read(t)))
-                .or_else(|| take(topics::read(t)));
+                .or_else(|| take(topics::read(t)))
+                .or_else(|| take(crate::sentences::read(t)));
             if let Some(f) = f {
                 return Ok(f);
             }

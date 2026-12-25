@@ -36,6 +36,7 @@ mod page;
 mod plainly;
 mod read;
 mod school;
+mod sentences;
 mod sets;
 mod study;
 mod suggest;

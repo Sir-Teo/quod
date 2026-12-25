@@ -529,7 +529,7 @@ function answer(c, a) {
     const [n] = GRADES[a.grade];
     // An answer that came with the file is what the file says, not what this engine found
     add(el('p', { className: `grade ${a.live ? a.grade : ''}` }, a.live ? mark(a.grade) : null, el('strong', { textContent: a.live ? n : `Saved as ${n.toLowerCase()}` }),
-      el('span', { textContent: a.live ? a.reason : `${a.reason ? a.reason.replace(/\.?$/, '. ') : ''}${a.aged ? 'A function that was used has changed since, so run the cell again.' : 'Run the cell to check it here.'}` })));
+      a.live ? el('span', {}, because(a.reason)) : el('span', { textContent: `${a.reason ? a.reason.replace(/\.?$/, '. ') : ''}${a.aged ? 'A function that was used has changed since, so run the cell again.' : 'Run the cell to check it here.'}` })));
   } else if (!a.live && a.result) add(el('p', { className: 'grade', textContent: 'Saved with the file, not computed here yet' }));
   if (a.conditions.length) add(el('p', { className: 'when' }, el('span', { className: 'dim', textContent: 'Valid when' }), ...a.conditions.map(x => show(x))));
   if (a.notes.length) add(el('ul', { className: 'notes' }, ...a.notes.map(n => el('li', {}, prose(n)))));
@@ -550,7 +550,7 @@ function answer(c, a) {
 }
 /** What the page would show below the answer. A card from a file is the text of one; the picture comes back when the cell runs. */
 // Powers and π in a sentence, as on the page
-const { prose, knob: turner, turned } = QuodCards({});
+const { prose, because, knob: turner, turned } = QuodCards({});
 function card(c, x) {
   if (!x.kind) return el('section', { className: 'card' }, el('h3', { textContent: x.title }), el('pre', { textContent: x.text }));
   const later = (kind, text) => run([insert(index(c.data.id) + 1, kind, text)]);

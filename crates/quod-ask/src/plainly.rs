@@ -9,12 +9,13 @@ use quod_engine::units;
 use quod_num::Rat;
 
 /// So many wordings are tried. A question that nobody understands should not take long either.
-const MOST: usize = 60;
+const MOST: usize = 80;
 /// In front of a question and behind it, without a meaning of their own.
 const FRONT: &str = "can you|could you|would you|will you|please|pls|plz|kindly|hey|hi|hello|ok|okay|so|just|quickly|tell me|show me|give me|help me|let me know|i want to know|i would like to know|i'd like to know|i need to know|i want|i need|do you know|i wonder|how do i|how do you|how do we|how can i|how can we|how would i|how would you|how to|what is|what's|whats|what are|what would be|what will be|work out|figure out|find out|find|list|calculate|calc|compute|determine|get|do|the|answer|answer to|solution to|solution of";
 const BEHIND: &str = "please|pls|plz|thanks|thank you|thx|for me|right now|if you can|equals|equal|be|worth it";
 /// Words that say the same.
 const SAME: &[(&str, &str)] = &[
+    ("wat", "what"), ("waht", "what"), ("wht", "what"), ("hwo", "how"), ("wich", "which"), ("teh", "the"), ("procent", "percent"), ("prozent", "percent"),
     ("squareroot", "square root"), ("cuberoot", "cube root"), ("sq", "square"), ("sqrd", "squared"), ("kilo", "kg"), ("kilos", "kg"), ("whats", "what is"), ("picking", "drawing"), ("choosing", "drawing"), ("selecting", "drawing"), ("pulling", "drawing"),
     ("integrating", "integrate"), ("differentiating", "differentiate"), ("solving", "solve"), ("factoring", "factor"), ("factorising", "factor"), ("factorizing", "factor"), ("expanding", "expand"), ("simplifying", "simplify"), ("converting", "convert"), ("rounding", "round"), ("adding", "add"),
     ("alphabetize", "sort alphabetically"), ("alphabetise", "sort alphabetically"), ("rect", "rectangle"), ("ke", "kinetic energy"), ("pe", "potential energy"), ("calculator", ""), ("smallest", "minimum"), ("biggest", "largest"), ("inscribed", "in"), ("edges", "sides"),
@@ -249,7 +250,7 @@ pub fn turned(t: &str) -> Option<(String, Option<String>)> {
     if t.len() > 300 || t.contains(['\n', '"']) {
         return None;
     }
-    comma(t).or_else(|| pause(t)).or_else(|| powers(t)).or_else(|| grouped(t)).or_else(|| slipped(t)).or_else(|| increased(t)).or_else(|| money(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t))
+    crate::sentences::turned(t).map(|t| (t, None)).or_else(|| comma(t)).or_else(|| pause(t)).or_else(|| powers(t)).or_else(|| grouped(t)).or_else(|| slipped(t)).or_else(|| increased(t)).or_else(|| money(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t))
 }
 /// "who is older, joe biden or donald trump": the comma belongs to none of the names.
 fn pause(t: &str) -> Option<(String, Option<String>)> {
@@ -548,12 +549,13 @@ pub fn others(t: &str) -> Vec<String> {
     if crate::wording::nothing(t).is_some() {
         return vec![];
     }
+    let sentences = if t.len() > 300 { vec![] } else { crate::sentences::others(polite(t)) };
     // Whether a coin is fair is no other wording of how likely its flips are, who shares with whom hangs on the order, as does what
     // is drawn from what in a lottery, no dice are none in any order, and what something means is no mean
     if t.len() > 300 || has_word(t, &["lottery", "lotto"]) || has_word(t, &["dice"]) && has_word(t, &["0", "no", "zero"]) || t.ends_with(" mean") && has_word(t, &["does", "do", "did"]) || has_word(t, &["split", "share", "shared", "divide", "divided"]) && has_word(t, &["between", "among"]) || t.contains('\n') || has_word(t, &["fair", "biased", "loaded"]) && has_word(t, &["is", "was"]) {
-        return vec![];
+        return sentences;
     }
-    let mut out: Vec<String> = vec![];
+    let mut out = sentences;
     let mut add = |q: String| if !q.is_empty() && q != t && !out.contains(&q) && out.len() < MOST { out.push(q) };
     let clean = polite(t);
     // A colon after words is a pause, one between digits is not

@@ -60,6 +60,9 @@ const GRADES = {
   proved: 'Proved', follows: 'Follows', exact: 'Exact', certified: 'Certified', checked: 'Checked', sourced: 'Sourced', derived: 'Derived from sources',
   estimate: 'Estimate', unverified: 'Not verified',
 };
+/** This stands below most answers with units, so it is short there, and says all of it when somebody asks. */
+const because = r => !r.includes('no person has read over the formula') ? prose(sentence(r))
+  : el('details', { className: 'why' }, el('summary', {}, 'Nobody has proofread the formula yet'), `${sentence(r)} So a mistake in the formula itself is possible.`);
 const mark = g => GRADES[g] ? el('i', { className: `mark ${g}`, title: GRADES[g] }, el('span', { className: 'sr' }, GRADES[g])) : null;
 
 
@@ -470,5 +473,5 @@ function numberLine(spans) {
   }
   return n;
 }
-return { el, math, human, prose, piece, inline, sentence, GRADES, mark, copy, wide, reach, CARDS, picture, knob, turned };
+return { el, math, human, prose, piece, inline, sentence, because, GRADES, mark, copy, wide, reach, CARDS, picture, knob, turned };
 };

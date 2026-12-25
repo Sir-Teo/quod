@@ -3,7 +3,7 @@
 'use strict';
 const $ = s => document.querySelector(s);
 // What cards.js needs to know from this page
-const { el, math, prose, piece, inline, sentence, GRADES, copy, wide, reach, CARDS, picture, turned } = QuodCards({
+const { el, math, prose, piece, inline, sentence, because, GRADES, copy, wide, reach, CARDS, picture, turned } = QuodCards({
   ask: (text, q) => ask(text, q),
   more: r => ask('Everything about this', r.query),
   open: code => notebook(code),
@@ -310,7 +310,7 @@ function result(p, a, code) {
   wide(box, a.title),
   a.decimal && !a.lines.some(l => l.text.replace(/,/g, '').startsWith(a.decimal)) ? el('p', { className: 'also' }, `${a.ends ? '=' : '≈'} ${a.decimal}`) : null,
   a.conditions.length ? el('p', { className: 'when' }, el('span', { className: 'dim' }, 'This holds when'), a.conditions.flatMap((c, k) => [k ? el('span', { className: 'dim' }, 'and') : null, inline(c)])) : null,
-  g ? el('p', { className: `grade ${a.grade}` }, el('i', { className: `mark ${a.grade}`, ariaHidden: 'true' }), el('span', {}, el('a', { href: 'credits.html#marks', title: 'What the marks mean' }, g), '. ', prose(sentence(a.reason))))
+  g ? el('p', { className: `grade ${a.grade}` }, el('i', { className: `mark ${a.grade}`, ariaHidden: 'true' }), el('span', {}, el('a', { href: 'credits.html#marks', title: 'What the marks mean' }, g), '. ', because(a.reason)))
     : a.reason ? el('p', { className: 'grade' }, el('span', { className: 'whole' }, prose(sentence(a.reason)))) : null);
 }
 function trouble(text, nearest, hint) {

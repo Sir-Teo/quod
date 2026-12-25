@@ -207,3 +207,5 @@ td > .qb-input > .knob { grid-template-columns: minmax(80px, 300px) 8ch 34px; } 
 @media (max-width: 620px) { .knob { grid-template-columns: minmax(20px, max-content) minmax(60px, 1fr) 6ch 34px; gap: 10px; } td > .qb-input > .knob { grid-template-columns: minmax(70px, 1fr) 6ch 34px; } }
 @media (pointer: coarse) { .choices button, .qb-press, .knob select { min-height: 40px; } }
 @media print { .knob .icon { display: none; } }
+/* The short word for a long reason */
+.why, .why summary { display: inline; } .why summary { cursor: pointer; text-decoration: underline dotted; } .why[open] summary { display: none; }
