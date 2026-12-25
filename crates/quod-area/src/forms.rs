@@ -6,16 +6,18 @@
 //! |---|---|
 //! | `NumericArray[numbers, type, sizes]` | one packed list, rows first; `type` is the name of the memory: `"F64"`, `"F32"`, `"C64"`, `"I64"`, `"U8"` |
 //! | `Tabular[{{name, kind, unit, values, gaps}, ...}, {"rows" -> n, ...}]` | columns; a gap is a number of a row in `gaps`, and what stands at its place in `values` means nothing |
-//! | `TimeSeries[times, values, {"unit" -> u, "zone" -> z}]` | `times` is a list, or `{"every", start, step}` |
+//! | `TimeSeries[times, values, {"unit" -> u, "clock" -> u, "zone" -> z}]` | `times` is a list, or `{"every", start, step}`; made, read and drawn in series.rs |
 //! | `Model[letters, relations, wanted]` | a letter is `{name, {lo, hi}, {"unit" -> u, "given" -> v, "start" -> v}}` |
 //! | `Chart[table, {"x" -> column, ...}, layers, options]` | drawn by quod-graphics, chart.rs, which knows the row of every mark |
 //! | `Grid[rows]` and whatever else arranges values | a kind made with `Entry::layout`; see layout.rs |
-//! | `TestResult[call, rules]`, `FittedModel[call, rules]` | the call that made it, and `"Estimate"`, `"Interval"`, `"P"` and so on; `"Says"` is the sentence, see [`result_rows`] |
+//! | `LinearSystem[{"transfer", over, under}, about]` | the highest power first; `{"sections", {{b0, b1, b2, a0, a1, a2}, ...}}` are parts of the second order that follow each other, in powers of 1/z; `about` has the `"variable"`, `"s"` or `"z"`, for z the `"rate"` in values per second, and perhaps a sentence, `"Says"` |
+//! | `TestResult[call, rules]`, `FittedModel[call, rules]`, `Findings[call, rules]` | the call that made it, and `"Estimate"`, `"Interval"`, `"P"` and so on; `"Says"` is the sentence, see [`result_rows`]. `Findings` is for whatever else is some figures and a sentence |
+//! | a `FittedModel` has beside these | `"Form"`, the curve with its letters, `"Variable"`, `"Estimate" -> {"a" -> 2, ...}`, `"Covariance"` of the letters in this order, `"Freedom"`, and `"Formula"`, the curve with its figures. The first argument of its call are the points, `{{x, y}, ...}` |
 //! | `Diagram[blocks, wires]` | parts and what joins them; it can become a `Model` |
 //!
 //! Inside the relations of a model these names are reserved and refused until somebody builds them: `Derivative`,
 //! `WhenEvent`, `Sampled`, `Distributed`, `Connect`.
-use crate::{layout, say, tables, unit, Area, Basis, Basis::Exact, Basis::Unchecked, Cx, Entry, No, Out, R};
+use crate::{layout, say, series, tables, unit, Area, Basis, Basis::Exact, Basis::Unchecked, Cx, Entry, No, Out, R};
 use quod_expr::{Data, Expr};
 
 pub const FORMS: Area = Area::new("forms", "Tables, arrays, series and models", &[
@@ -40,7 +42,17 @@ pub const FORMS: Area = Area::new("forms", "Tables, arrays, series and models", 
     Entry::run("Length[t: Tabular] -> Integer", "the number of rows", Exact, tables::long).laws(&["Length[t] >= 0"]).examples(&[("Length[Tabular[{\"a\" -> {1, 2, 5}}]]", "3")]),
     Entry::run("TableColumn[t: Tabular, name: Text] -> List", "a column of a table, with its unit and its gaps", Exact, tables::column).cite("Codd, A Relational Model of Data for Large Shared Data Banks (1970)")
         .examples(&[("TableColumn[Tabular[{\"mass\" -> {Quantity[3, \"kg\"], Missing[]}}], \"mass\"]", "{Quantity[3, \"kg\"], Missing[]}"), ("TableColumn[Tabular[{\"mass\" -> {1}}], \"size\"]", "refused no column")]),
-    Entry::value("TimeSeries", "values in the course of time").formed(is_series).samples(&[("TimeSeries[{\"every\", 0, 1}, {3, 4, 5}, {}]", "TimeSeries[{\"every\", 0, 1}, {3, 4, 5}, {}]"), ("TimeSeries[{0, 1, 5}, {3, 4, 5}, {\"unit\" -> \"m\"}]", "TimeSeries[{0, 1, 5}, {3, 4, 5}, {\"unit\" -> \"m\"}]")]),
+    Entry::value("TimeSeries", "values in the course of time").formed(series::formed).short(series::text).cards(&[("In the course of time", "SeriesPicture[#]")]).samples(&[("TimeSeries[{\"every\", 0, 1}, {3, 4, 5}, {}]", "TimeSeries[{\"every\", 0, 1}, {3, 4, 5}, {}]"), ("TimeSeries[{0, 1, 5}, {3, 4, 5}, {\"unit\" -> \"m\"}]", "TimeSeries[{0, 1, 5}, {3, 4, 5}, {\"unit\" -> \"m\"}]")]),
+    Entry::run("TimeSeries[data: List, every: List = {}] -> TimeSeries", "a series from {time, value} for each value, or from the values alone with the start and the step, {0, 1} if nothing is said", Exact, series::make).cite("quod-area, series.rs")
+        .examples(&[("Normal[TimeSeries[{{2, 5}, {1, 3}}]]", "{{1, 3}, {2, 5}}"), ("Normal[TimeSeries[{3, 5, 4}, {DateObject[{2024, 1, 31}], \"Month\"}]]", "{{DateObject[{2024, 1, 31}], 3}, {DateObject[{2024, 2, 29}], 5}, {DateObject[{2024, 3, 31}], 4}}"), ("TimeSeries[{Quantity[3, \"degC\"], Missing[]}, {0, Quantity[2, \"h\"]}]", "TimeSeries[{\"every\", 0, 2}, {3, Missing[]}, {\"clock\" -> \"h\", \"unit\" -> \"degC\"}]"),
+            ("TimeSeries[{{1, 2}, {1, 3}}]", "refused the same time"), ("TimeSeries[{}]", "refused needs values"), ("TimeSeries[{1, 2}, {0, -1}]", "refused above 0"), ("TimeSeries[{{1, 2}, {3, 4}}, {0, 1}]", "refused too much")]),
+    Entry::run("TimeSeries[times: List, values: List, about: List] -> TimeSeries", "the form in which a series is kept: times or {\"every\", start, step}, values, and rules for the units", Exact, series::kept).cite("quod-area, series.rs")
+        .examples(&[("TimeSeries[{\"every\", 0, 1}, {3, 4, 5}, {}]", "TimeSeries[{\"every\", 0, 1}, {3, 4, 5}, {}]"), ("TimeSeries[{2, 1}, {3, 4}, {}]", "refused later than the one before"), ("TimeSeries[{1, 2}, {3}, {}]", "refused equally many")]),
+    Entry::run("Normal[s: TimeSeries] -> List", "the values of a series, each with its time", Exact, series::pairs).laws(&["Length[Normal[s]] === Length[s]"]).examples(&[("Normal[TimeSeries[{3, 5, 4}, {10, 1/2}]]", "{{10, 3}, {21/2, 5}, {11, 4}}")]),
+    Entry::run("SeriesTimes[s: TimeSeries] -> List", "when the values of a series are", Exact, series::times).laws(&["Length[SeriesTimes[s]] === Length[s]"]).examples(&[("SeriesTimes[TimeSeries[{3, 5, 4}, {0, Quantity[2, \"s\"]}]]", "{Quantity[0, \"s\"], Quantity[2, \"s\"], Quantity[4, \"s\"]}")]),
+    Entry::run("SeriesValues[s: TimeSeries] -> List", "the values of a series without their times", Exact, series::values).laws(&["Length[SeriesValues[s]] === Length[s]"]).examples(&[("SeriesValues[TimeSeries[{{0, Quantity[3, \"m\"]}, {1, Missing[]}}]]", "{Quantity[3, \"m\"], Missing[]}")]),
+    Entry::run("Length[s: TimeSeries] -> Integer", "how many values a series has, gaps included", Exact, series::long).laws(&["Length[s] >= 0"]).examples(&[("Length[TimeSeries[{3, 5, 4}]]", "3")]),
+    Entry::run("SeriesPicture[s: TimeSeries] -> Picture", "a series as a line, with dates below if it has some", Unchecked, series::picture).examples(&[("SeriesPicture[TimeSeries[{3, 5, 4}]]", "ListLinePlot[{{0., 3.}, {1., 5.}, {2., 4.}}]")]),
     Entry::value("Model", "letters, what holds between them, and what is wanted").formed(is_model)
         .samples(&[("Model[{{\"x\", {0, Infinity}, {\"unit\" -> \"m\"}}}, {x^2 == Quantity[4, \"m^2\"]}, {\"find\" -> {\"x\"}}]", "Model[{{\"x\", {0, Infinity}, {\"unit\" -> \"m\"}}}, {x^2 == Quantity[4, \"m^2\"]}, {\"find\" -> {\"x\"}}]")]),
     Entry::run("SolveModel[m: Model] -> List", "every way in which all relations of a model hold, each a list of rules", Exact, solve).cite("each answer is put into the relations")
@@ -51,7 +63,7 @@ pub const FORMS: Area = Area::new("forms", "Tables, arrays, series and models", 
             ("SolveModel[Model[{{\"x\", {-Infinity, Infinity}, {\"unit\" -> \"m\"}}}, {x == Quantity[4, \"s\"]}, {}]]", "refused different things"),
             ("SolveModel[Model[{{\"x\", {-Infinity, Infinity}, {}}, {\"y\", {-Infinity, Infinity}, {}}}, {x + y == 3}, {}]]", "refused too few"),
         ]),
-    Entry::value("LinearSystem", "a system that is linear in what goes in, by its transfer function or its states").formed(is_linear).samples(&[("LinearSystem[{\"transfer\", {{1}}, {{1, 1}}}, {\"variable\" -> \"s\"}]", "LinearSystem[{\"transfer\", {{1}}, {{1, 1}}}, {\"variable\" -> \"s\"}]")]),
+    Entry::value("LinearSystem", "a system that is linear in what goes in, by its transfer function, its parts or its states").formed(is_linear).short(system_text).samples(&[("LinearSystem[{\"transfer\", {{1}}, {{1, 1}}}, {\"variable\" -> \"s\"}]", "LinearSystem[{\"transfer\", {{1}}, {{1, 1}}}, {\"variable\" -> \"s\"}]")]),
     Entry::value("Chart", "a table with what is shown of it, and how").formed(is_chart).short(|e| format!("a chart of {}", tables::said(&e.args()[0])))
         .samples(&[("Chart[Tabular[{\"a\" -> {1, 2}}], {\"y\" -> \"a\"}, {\"points\"}, {}]", "Chart[Tabular[{\"a\" -> {1, 2}}], {\"y\" -> \"a\"}, {\"points\"}, {}]")]),
     Entry::kind("Layout", "something that arranges other values", |_| false),
@@ -59,7 +71,8 @@ pub const FORMS: Area = Area::new("forms", "Tables, arrays, series and models", 
     Entry::layout("Grid", "values in rows and columns", |e| grid(e).ok()).why(|e| grid(e).err())
         .samples(&[("Grid[{{1, x}, {\"a\", 2}}]", "Grid[{{1, x}, {\"a\", 2}}]"), ("Grid[{{1, 2}, {3, 4}}, Frame -> All, Alignment -> Center]", "Grid[{{1, 2}, {3, 4}}, Frame -> All, Alignment -> Center]")]),
     Entry::value("TestResult", "what a statistical test says, with the call that made it").formed(is_result).short(result_text).samples(&[("TestResult[Hold[f[x]], {\"P\" -> 1/4}]", "TestResult[Hold[f[x]], {\"P\" -> 1/4}]")]),
-    Entry::value("FittedModel", "a model that was fitted to data, with the call that made it").formed(is_result).samples(&[("FittedModel[Hold[f[x]], {\"Estimate\" -> {1, 2}}]", "FittedModel[Hold[f[x]], {\"Estimate\" -> {1, 2}}]")]),
+    Entry::value("FittedModel", "a model that was fitted to data, with the call that made it").formed(is_result).short(result_text).samples(&[("FittedModel[Hold[f[x]], {\"Estimate\" -> {1, 2}}]", "FittedModel[Hold[f[x]], {\"Estimate\" -> {1, 2}}]")]),
+    Entry::value("Findings", "some figures with a sentence about them, and the call that found them").formed(is_result).short(result_text).samples(&[("Findings[Hold[f[x]], {\"Says\" -> \"It is so\", \"width\" -> 3}]", "Findings[Hold[f[x]], {\"Says\" -> \"It is so\", \"width\" -> 3}]")]),
     Entry::value("Diagram", "parts and what joins them").formed(|e| matches!(e.args(), [b, w] if b.is_list() && w.is_list())).samples(&[("Diagram[{{\"a\", \"source\"}, {\"b\", \"sink\"}}, {{\"a\", \"b\"}}]", "Diagram[{{\"a\", \"source\"}, {\"b\", \"sink\"}}, {{\"a\", \"b\"}}]")]),
 ]);
 
@@ -197,11 +210,6 @@ fn lists(cx: &mut Cx, a: &[Expr]) -> R {
 }
 
 // ---------- series, models, results ----------
-fn is_series(e: &Expr) -> bool {
-    let [t, v, about] = e.args() else { return false };
-    let every = matches!(t.args(), [w, _, step] if w.as_str() == Some("every") && !step.as_rat().is_some_and(|s| s.is_zero() || s.is_neg()));
-    t.is_list() && v.is_list() && (every || t.len() == v.len()) && rules(about) && said(about, "unit").is_none_or(|u| u.as_str().is_some_and(|u| unit::unit(u).is_some()))
-}
 /// Names that a relation of a model may have one day, and not yet.
 pub const RESERVED: &[&str] = &["Derivative", "WhenEvent", "Sampled", "Distributed", "Connect"];
 fn is_model(e: &Expr) -> bool {
@@ -211,13 +219,17 @@ fn is_model(e: &Expr) -> bool {
     letters.is_list() && letters.args().iter().all(letter) && relations.is_list() && relations.args().iter().all(relation) && rules(wanted)
 }
 fn is_linear(e: &Expr) -> bool {
-    matches!(e.args(), [s, about] if s.is_list() && matches!((s.args().first().and_then(Expr::as_str), s.len()), (Some("transfer"), 3) | (Some("states"), 5)) && rules(about))
+    matches!(e.args(), [s, about] if s.is_list() && matches!((s.args().first().and_then(Expr::as_str), s.len()), (Some("transfer"), 3) | (Some("sections"), 2) | (Some("states"), 5)) && rules(about))
 }
 fn is_chart(e: &Expr) -> bool {
     matches!(e.args(), [t, c, l, o] if t.head_name() == Some("Tabular") && rules(c) && l.is_list() && rules(o))
 }
 fn is_result(e: &Expr) -> bool {
     matches!(e.args(), [_, r] if rules(r))
+}
+/// A system that says what it is, such as a filter, or its form.
+fn system_text(e: &Expr) -> String {
+    e.args().get(1).and_then(|r| said(r, "Says")).and_then(Expr::as_str).map_or_else(|| e.to_string(), String::from)
 }
 /// What a test says in one sentence. A result without one is named by its call.
 fn result_text(e: &Expr) -> String {
@@ -236,15 +248,16 @@ pub fn chance(p: f64) -> String {
     if p < 1e-6 { "less than 0.000001".into() } else { let t = format!("{:.*}", (2 - p.log10().floor() as i32).clamp(2, 9) as usize, p); t.trim_end_matches('0').trim_end_matches('.').into() }
 }
 /// The rows of the table that a result is shown as. `"Names" -> {"Statistic" -> "t"}` says what a figure is called in this
-/// test, and `"Says"` stands above the table.
+/// test, or hides it with `""`, and `"Says"` stands above the table.
 pub fn result_rows(e: &Expr) -> Option<Vec<Vec<String>>> {
-    let [_, r] = e.args_of("TestResult")? else { return None };
+    let [_, r] = ["TestResult", "FittedModel", "Findings"].iter().find_map(|h| e.args_of(h))? else { return None };
     let names = said(r, "Names").cloned().unwrap_or_else(|| Expr::list(vec![]));
     let one = |x: &Expr| x.as_str().map(String::from).or_else(|| crate::draw::num(x).map(|v| if x.as_int().is_some() { x.to_string() } else { figure(v) })).unwrap_or_else(|| x.to_string());
     Some(r.args().iter().filter_map(|r| r.args_of("Rule")).filter_map(|r| {
         let (k, v) = (r[0].as_str()?, &r[1]);
         if matches!(k, "Says" | "Names") { return None }
         let name = said(&names, k).and_then(Expr::as_str).unwrap_or(match k { "P" => "p", "DegreesOfFreedom" => "degrees of freedom", "N" => "how many values", k => k });
+        if name.is_empty() { return None }
         let mut name = name.to_string();
         if let Some(c) = name.get(..1).map(str::to_uppercase).filter(|_| name.len() > 2) { name.replace_range(..1, &c) }
         Some(vec![name, match (k, crate::draw::num(v)) { ("P", Some(p)) => chance(p), _ if v.is_list() && v.len() == 2 && k.starts_with("Interval") => format!("{} to {}", one(&v.args()[0]), one(&v.args()[1])), _ if v.is_list() => v.args().iter().map(one).collect::<Vec<_>>().join(", "), _ => one(v) }])

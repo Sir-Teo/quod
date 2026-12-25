@@ -437,7 +437,7 @@ pub fn look_in(k: &Kernel, s: &System, title: &str, call: &Expr, v: &Expr, draft
         return Some(Ok(Card::new("table", layout::counted(&t, shown_of(t.rows)), Body::Table { head, rows })));
     }
     if let Some(rows) = quod_area::forms::result_rows(v) {
-        return Some(Ok(Card::new("table", "The test in figures", Body::Table { head: vec![String::new(), "Value".into()], rows })));
+        return Some(Ok(Card::new("table", match v.head_name() { Some("FittedModel") => "The fit in figures", Some("Findings") => "In figures", _ => "The test in figures" }, Body::Table { head: vec![String::new(), "Value".into()], rows })));
     }
     // The curves of a Plot are drawn from their formulas, which say more than the points that came of them
     let curves = v.head_name() == Some("Graphics") && call.head_name() == Some("Plot");
