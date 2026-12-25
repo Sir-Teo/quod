@@ -43,4 +43,6 @@ area-society = { path = "../../areas/society" }
 area-solutions = { path = "../../areas/solutions" }
 area-strings = { path = "../../areas/strings" }
 area-tables = { path = "../../areas/tables" }
+area-tests = { path = "../../areas/tests" }
+area-vectors = { path = "../../areas/vectors" }
 area-words = { path = "../../areas/words" }
