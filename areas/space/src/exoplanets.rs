@@ -19,16 +19,26 @@ fn bare(t: &str) -> String {
     let t = if t == "proxima" || t == "proxima b" { t.replace("proxima", "proxima centauri") } else { t };
     t.chars().filter(|c| c.is_alphanumeric()).collect()
 }
+/// Do these letters and digits begin like a name of the catalogue? Nearly every question has digits, and none of them may
+/// fetch the table for nothing.
+fn like_one(p: &str) -> bool {
+    const LISTS: &str = " bd blg cfbds cfbdsir cfhtwiroph chxr coconuts corot corotid dmpp epic g gaia gj gl gliese gsc hatp hats hd hip hr ic itg k kelt kepler kic kmt koi kps l lhs lkca lp lspmj ltt lupustr mascara moa moabin mu ngc ngts nsvs ogle ogletr oph pds ph pots pr psi psoj psr psrb psrj qatar ross roxs sand sdssj simp sr sweeps tap tcpj tic toi trappist tres tvlm tyc ukirt usco uscoctio v vhs wasp wd wendelstein wise wiseaj wisej wolf wts xo ybp yses ";
+    const PLACES: [&str; 23] = ["and", "aquarii", "ari", "boo", "cancri", "cet", "cma", "cnc", "com", "cygni", "del", "dra", "eri", "her", "leonis", "lyn", "mass", "peg", "rxs", "sex", "um", "ursaemin", "vir"];
+    let Some(k) = p.find(|c: char| c.is_ascii_digit()) else { return ["proxima", "tauceti", "teegarden", "kapteyn", "betapic"].iter().any(|n| p.starts_with(n)) };
+    if k > 0 { return LISTS.contains(&format!(" {} ", &p[..k])) }
+    let after = p.trim_start_matches(|c: char| c.is_ascii_digit());
+    PLACES.iter().any(|n| after.starts_with(n)) || p.strip_prefix("2m").is_some_and(|r| r.len() > 4 && r.bytes().take(4).all(|b| b.is_ascii_digit()))
+}
 pub fn planet(t: &str) -> Option<Row> {
     let p = bare(t);
     // Without a look into the packed table where the text cannot be one of these names
-    if p.len() < 4 || p.len() > 24 || !p.ends_with(|c: char| c.is_ascii_lowercase()) || !p.contains(|c: char| c.is_ascii_digit()) && !["proxima", "tauceti", "teegarden"].iter().any(|n| p.starts_with(n)) { return None }
+    if p.len() < 4 || p.len() > 24 || !p.ends_with(|c: char| c.is_ascii_lowercase()) || !like_one(&p) { return None }
     all().find(|r| bare(r[0]) == p)
 }
 fn system(t: &str) -> Option<Vec<Row>> {
     let p = bare(t);
     let p = p.strip_suffix("system").unwrap_or(&p);
-    if p.len() < 4 || p.len() > 24 || !p.contains(|c: char| c.is_ascii_digit()) && !["proximacentauri", "tauceti", "kapteyn", "betapic", "teegardensstar"].contains(&p) { return None }
+    if p.len() < 4 || p.len() > 24 || !like_one(p) { return None }
     let v: Vec<Row> = all().filter(|r| star(r[0]) != r[0] && bare(star(r[0])) == p).collect();
     (!v.is_empty()).then_some(v)
 }
@@ -131,4 +141,14 @@ pub fn is_sunlike(e: &Expr) -> bool {
 pub fn read_sunlike(t: &str) -> Option<Expr> {
     if ["our star", "the solar system", "our solar system", "solar system"].contains(&t.trim()) { return Some(text("Sun")) }
     crate::things::find(t).map(|x| text(x.name)).filter(is_sunlike).or_else(|| read_star(t))
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn names_with_figures_are_looked_up_and_sums_are_not() {
+        let lost: Vec<&str> = all().map(|r| r[0]).filter(|n| n.contains(|c: char| c.is_ascii_digit()) && bare(n).len() < 25 && !like_one(&bare(n))).collect();
+        assert!(lost.is_empty(), "{lost:?}");
+        for t in ["3/4 + 5/6", "is 97 prime", "2 m 30 cm", "x^2 + 1 = 0", "average of 4, 8, 15", "5 feet in cm", "12 volts and 3 ohm", "sqrt(50)", "1010 in binary", "2x + 3 = 7"] { assert!(!like_one(&bare(t)), "{t}") }
+    }
 }

@@ -18,7 +18,7 @@ derivative of the president	declines
 # --- outside
 weather in london	declines	
 stock price of apple	declines	
-who won the world cup in 2022	has	Argentina
+who won the world cup in 2022	?has	Argentina
 translate hello to french	declines	
 how do I bake a cake	declines	
 news today	declines	
@@ -63,4 +63,4 @@ population of Narnia in 2020	word	Narnia
 0b2 in decimal	declines	
 binary 1010 plus 11	declines	
 letters in france	declines	
-mix red and blue	has	as paint = purple
+mix red and blue	?has	as paint = purple

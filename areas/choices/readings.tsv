@@ -7,6 +7,7 @@ minimize x^2 + y^2 subject to x + y = 1	SmallestUnder[x^2 + y^2, {x + y == 1}]
 minimise 3x + 4y with 2x + 5y at least 13, x and y whole numbers and x, y >= 0	SmallestUnder[3*x + 4*y, {2*x + 5*y >= 13, Element[x, Integers], Element[y, Integers], x >= 0, y >= 0}]	What the conditions allow
 can x >= 5, y >= 3 and x + y <= 7 all be true	ConditionsTogether[{x >= 5, y >= 3, x + y <= 7}]	
 are these conditions possible: x >= 1, y >= 2, x + y <= 7	ConditionsTogether[{x >= 1, y >= 2, x + y <= 7}]	
+feasible region of x + y <= 4, x >= 0, y >= 0	AllowedRegion[{x + y <= 4, x >= 0, y >= 0}]	
 what to pack: tent 3 kg worth 10, stove 2 kg worth 6, book 1 kg worth 3, camera 2 kg worth 9, at most 5 kg	BestPacking[{{"tent", {Quantity[3, "kg"], 10}}, {"stove", {Quantity[2, "kg"], 6}}, {"book", {Quantity[1, "kg"], 3}}, {"camera", {Quantity[2, "kg"], 9}}}, Quantity[5, "kg"]]	
 what should i pack into 1 kg: camera 500 g worth 3, boots 700 g worth 4, map 400 g worth 2	BestPacking[{{"camera", {Quantity[500, "g"], 3}}, {"boots", {Quantity[700, "g"], 4}}, {"map", {Quantity[400, "g"], 2}}}, Quantity[1, "kg"]]	
 knapsack with weights 2, 3, 4, 5 and values 3, 4, 5, 6, capacity 5	KnapsackByLists[{2, 3, 4, 5}, {3, 4, 5, 6}, 5]	

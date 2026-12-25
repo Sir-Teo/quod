@@ -769,7 +769,14 @@ fn show(s: &System, p: &page::Page) -> Page {
             // A table of an entry has the title that its author gave it, and says how many rows there are if some are left out
             Some(t) if matches!(t.body, Body::Table { .. }) => out.cards.push(Card { title: if t.title.starts_with("The first") { format!("{}. {}", c.title, t.title) } else { c.title.clone() }, ..t }),
             Some(c) => out.cards.push(c),
-            None => rows.push(Row { label: c.title.clone(), value: piece(s, v), grade: Grade::of(c.record.grade()), query: c.next.clone() }),
+            None => {
+                // Many facts of one thing stand below each other, as they do where they are the answer
+                let facts: Option<Vec<_>> = v.args_of("List").filter(|l| l.len() > 3 && c.next.is_none()).and_then(|l| l.iter().map(|x| x.args_of("Rule").and_then(|r| Some((r[0].as_str()?, r.get(1)?)))).collect());
+                match facts.filter(|f| f.iter().any(|(_, x)| x.args_of("Quantity").is_some() || x.is_list() || x.as_str().is_some())) {
+                    Some(f) => out.cards.push(Card::new("shape", &c.title, Body::Rows(f.into_iter().map(|(n, x)| Row { label: n.into(), value: beside(s, x), grade: Grade::of(c.record.grade()), query: None }).collect()))),
+                    None => rows.push(Row { label: c.title.clone(), value: piece(s, v), grade: Grade::of(c.record.grade()), query: c.next.clone() }),
+                }
+            }
         }
         notes.extend(c.record.notes().iter().filter(|n| !rec.notes().contains(n)).map(|n| format!("{}: {n}", c.title)));
         notes.extend(c.record.conditions().iter().filter(|k| !rec.conditions().iter().any(|r| r.pred == k.pred)).map(|k| format!("{} holds when {}", c.title, condition(&k.pred).text)));

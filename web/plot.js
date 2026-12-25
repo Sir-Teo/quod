@@ -159,10 +159,10 @@ const sequential = (t, dark) => along(BLUES, dark ? 1 - t : t);
 const diverging = (t, dark) => { const arm = t < 0 ? COOL : WARM; return along([hex(dark ? 0x383838 : 0xefefef), ...(dark ? [...arm].reverse() : arm)], Math.abs(t)); };
 const rgb = c => `rgb(${c.join()})`;
 const light = c => c.map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((a, v, k) => a + v * [0.2126, 0.7152, 0.0722][k], 0);
-/** `c` as far towards `ink` as words need to be read on `bg`: 4.5 to 1. */
+/** `c` as far towards `ink`, or else black or white, as words need to be read on `bg`: 4.5 to 1. */
 const legible = (c, ink, bg) => {
   const g = document.createElement('canvas').getContext('2d'), of = c => { g.fillStyle = c; return g.fillStyle[0] === '#' ? hex(parseInt(g.fillStyle.slice(1), 16)) : null; };
-  const [a, b, w] = [of(c), of(ink), light(of(bg) || [255, 255, 255])];
+  const w = light(of(bg) || [255, 255, 255]), [a, b] = [of(c), of(ink || (w > 0.18 ? '#000' : '#fff'))];
   if (!a || !b) return c;
   for (let t = 0; ; t += 0.1) { const m = along([a, b], t), [x, y] = [light(m), w].sort((p, q) => q - p); if (t >= 1 || (x + 0.05) / (y + 0.05) >= 4.5) return rgb(m); }
 };
@@ -334,6 +334,12 @@ function plane(host, first, opts) {
     for (const n of [title, legend]) { const w = D.words || {}; Object.assign(n.style, { color: w.c == null ? '' : paint(w.c), fontSize: w.size ? `${w.size + (n === title ? 2 : 0)}px` : '', fontWeight: w.bold ? 'bold' : '', fontStyle: w.italic ? 'italic' : '' }); }
     cache.clear();
   }
+  /** The colour of the filled shape that the words of `i` stand on: they have to be read there and not on the page. */
+  const under = i => {
+    const holds = p => { let r = false; for (let k = 0, j = p.length - 2; k < p.length; j = k, k += 2) if (p[k + 1] > i.at[1] !== p[j + 1] > i.at[1] && i.at[0] < (p[j] - p[k]) * (i.at[1] - p[k + 1]) / (p[j + 1] - p[k + 1]) + p[k]) r = !r; return r; };
+    const a = scene.items.slice(0, scene.items.indexOf(i)).findLast(a => a.k === 'area' && (a.a ?? 1) > 0.9 && a.p.filter(holds).length % 2);
+    return a && paint(a.c);
+  };
   const paint = c => typeof c === 'number' ? ink.s[c % 8] : c === 'ink' ? ink.ink : c === 'dim' ? ink.dim : c === 'surface' ? ink.bg : typeof c === 'string' ? (c[0] === 's' ? ink.tones[+c[1]] : c) : rgb(sequential(dark ? 0.25 + 0.75 * c.t : 0.2 + 0.8 * c.t, dark));
 
   function frameBox() {
@@ -547,7 +553,7 @@ function plane(host, first, opts) {
         g.fillText(t, x, y + 0.35 * e + (k - (lines.length - 1) / 2) * (e + 2));
       });
     },
-    text(i) { g.fillStyle = legible(paint(i.c), ink.ink, ink.bg); g.font = `14px ${ink.font}`; g.textAlign = ['right', 'center', 'left'][i.anchor + 1]; g.fillText(i.t, X(i.at[0]), Y(i.at[1]) + 5); },
+    text(i) { const u = under(i); g.fillStyle = legible(paint(i.c), u ? null : ink.ink, u || ink.bg); g.font = `14px ${ink.font}`; g.textAlign = ['right', 'center', 'left'][i.anchor + 1]; g.fillText(i.t, X(i.at[0]), Y(i.at[1]) + 5); },
     arrow(i) {
       DRAW.line({ ...i, p: [i.p] });
       const n = i.p.length, x = X(i.p[n - 2]), y = Y(i.p[n - 1]), dx = x - X(i.p[n - 4]), dy = y - Y(i.p[n - 3]), m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m, k = 7 + 2 * (i.w || 2);

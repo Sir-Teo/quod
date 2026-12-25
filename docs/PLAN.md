@@ -77,7 +77,7 @@ The areas of waves 1 to 6 are built and joined. Counted with `cargo run -p quod-
 | 6 | `space` | 77 | 4 | 278 | 126 |
 | 6 | `colours` | 44 | 3 | 95 | 85 |
 | 6 | `signals` | 54 | 3 | 52 | 116 |
-| 6 | `choices` | 38 | 4 | 76 | 86 |
+| 6 | `choices` | 39 | 4 | 78 | 88 |
 | 6 | `fits` | 32 | 2 | 57 | 92 |
 | 6 | `sheet` | 21 | 2 | 28 | 56 |
 

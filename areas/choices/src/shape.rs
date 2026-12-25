@@ -153,12 +153,16 @@ fn cut(shape: &[P], a: f64, b: f64, c: f64) -> Vec<P> {
     }
     out
 }
+/// The same picture without a goal.
+pub fn region(cx: &mut Cx, a: &[Expr]) -> R {
+    picture(cx, &[Expr::from(0), a[0].clone(), Expr::bool(false)])
+}
 pub fn picture(cx: &mut Cx, a: &[Expr]) -> R {
     let vars = letters(&a[0], &a[1]);
     let p = Plan::of(&a[0], &a[1], vars, a[2].is_sym("True")).filter(|p| p.vars.len() == 2 && !p.conds.is_empty());
     let Some(p) = p else { return cx.refuse(No::Unsupported, "A picture shows a plan with two letters where everything is linear") };
     let rows = p.rows();
-    let best = match solve(cx, &p.c, &rows)? { Lp::Best(x, _) => Some(x), Lp::None(_) => return cx.refuse(No::Undefined, "Nothing keeps all the conditions, so there is nothing to draw"), Lp::Endless => None };
+    let best = match solve(cx, &p.c, &rows)? { Lp::Best(x, _) => (!p.c.iter().all(Rat::is_zero)).then_some(x), Lp::None(_) => return cx.refuse(No::Undefined, "Nothing keeps all the conditions, so there is nothing to draw"), Lp::Endless => None };
     // The corners: where two edges cross and everything else holds
     let mut corners: Vec<[Rat; 2]> = vec![];
     for i in 0..rows.len() {
@@ -203,6 +207,7 @@ pub fn picture(cx: &mut Cx, a: &[Expr]) -> R {
             g = g.disc(q, 0.012 * (x[1] - x[0]), "series2").text([q[0] + 0.02 * (x[1] - x[0]), q[1] + 0.03 * (y[1] - y[0])], format!("({}, {}): {}", tidy(&b[0]), tidy(&b[1]), tidy(&p.value(&v))), "ink", 1);
             say!("What the conditions allow is coloured. The other line holds all points with the best value, {v}, and touches the area at {x}, {y}", v = tidy(&p.value(&v)), x = tidy(&b[0]), y = tidy(&b[1]))
         }
+        None if p.c.iter().all(Rat::is_zero) => say!("What the conditions allow is coloured"),
         None => say!("What the conditions allow is coloured, and it goes on without end"),
     };
     Ok(Out::Done(g.say(say).done()))
