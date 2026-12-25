@@ -46,11 +46,22 @@ pub fn bare(t: &str) -> Option<Expr> {
     let low = t.trim().to_lowercase();
     read(&low).filter(|_| low.starts_with('#') || low.starts_with("rgb(")).map(|c| Expr::call("WebColor", vec![c]))
 }
+/// A name for a hue, for whoever cannot read `#005aff`.
+fn hue(c: [u8; 3]) -> &'static str {
+    let [r, g, b] = c.map(f64::from);
+    let (top, low) = (r.max(g).max(b), r.min(g).min(b));
+    let d = top - low;
+    if d < 0.1 * top.max(1.0) { return if top > 230.0 { "white" } else if top < 26.0 { "black" } else { "grey" } }
+    let h = 60.0 * if top == r { (g - b) / d + if g < b { 6.0 } else { 0.0 } } else if top == g { (b - r) / d + 2.0 } else { (r - g) / d + 4.0 };
+    match h as u32 { 0..=14 | 345.. => "red", 15..=44 => "orange", 45..=69 => "yellow", 70..=164 => "green", 165..=194 => "cyan", 195..=254 => "blue", 255..=289 => "violet", _ => "magenta" }
+}
 /// The hue turned by half a circle: largest and smallest number change places, and the one between moves along.
-pub fn opposite(_: &mut Cx, a: &[Expr]) -> R {
+pub fn opposite(cx: &mut Cx, a: &[Expr]) -> R {
     let c = three(&a[0]).map(u16::from);
     let sum = c.iter().max().unwrap_or(&0) + c.iter().min().unwrap_or(&0);
-    Ok(Out::Done(Expr::str(&web(c.map(|x| (sum - x) as u8)))))
+    let c = c.map(|x| (sum - x) as u8);
+    cx.note(quod_area::say!("That is a kind of {hue}. It holds for light on a screen; among paints red is opposite green", hue = hue(c)));
+    Ok(Out::Done(Expr::str(&web(c))))
 }
 pub fn is(e: &Expr) -> bool {
     get(e).is_some()
@@ -60,6 +71,9 @@ fn web(c: [u8; 3]) -> String {
 }
 pub fn said(e: &Expr) -> String {
     get(e).map_or(String::new(), web)
+}
+pub fn both(e: &Expr) -> String {
+    get(e).map_or(String::new(), |c| format!("{} = rgb({}, {}, {})", web(c), c[0], c[1], c[2]))
 }
 fn three(e: &Expr) -> [u8; 3] {
     get(e).unwrap_or([0; 3])
@@ -91,8 +105,9 @@ pub fn contrast(cx: &mut Cx, a: &[Expr]) -> R {
     let (x, y) = (bright(three(&a[0])), bright(three(&a[1])));
     let c = (x.max(y) + 0.05) / (x.min(y) + 0.05);
     cx.note(if c >= 7.0 { "Enough for every text, also after the stricter rule (AAA)" } else if c >= 4.5 { "Enough for text of any size (AA)" } else if c >= 3.0 { "Enough only for large text, from 24 pixels or 19 pixels in bold (AA)" } else { "Too little for text: WCAG asks for 4.5 to 1, and for 3 to 1 in large letters" });
-    // Cut and not rounded, so that 4.499 does not read as 4.5
-    Ok(Out::Done(Expr::str(&format!("{:.2} to 1", (c * 100.0 + 1e-9).floor() / 100.0))))
+    // 4.499 does not read as 4.5, the line it stays below
+    let short = [3.0, 4.5, 7.0].iter().any(|l| c < *l && c >= l - 0.005);
+    Ok(Out::Done(Expr::str(&format!("{:.2} to 1", if short { (c * 100.0).floor() / 100.0 } else { c }))))
 }
 pub fn mix(cx: &mut Cx, a: &[Expr]) -> R {
     let (x, y) = (three(&a[0]), three(&a[1]));

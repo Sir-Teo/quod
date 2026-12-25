@@ -137,7 +137,7 @@ pub fn together(cx: &mut Cx, a: &[Expr]) -> R {
             let gap = years(t, from).1;
             format!("no: {} died about {gap} years before {} was born", if d == Some(t) { p.key } else { q.key }, if from == b { p.key } else { q.key }).replace("about 0 years", "less than a year").replace("about 1 years", "about a year")
         }
-        Some(t) => format!("yes: both lived from {} to {}", year(from.y), year(t.y)),
+        Some(t) => format!("yes: both were alive from {} to {}", year(from.y), year(t.y)),
         None => format!("yes: both have lived since {}", year(from.y)),
     })))
 }

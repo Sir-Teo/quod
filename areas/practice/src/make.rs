@@ -1113,7 +1113,7 @@ pub const TOPICS: &[Topic] = topics![
     "subtraction", "subtracting|subtract|taking away|minus|subtraction with borrowing|borrowing", subtracting;
     "multiplication", "multiplying|multiply|long multiplication|times", multiplying;
     "division", "dividing|divide|long division|division with remainder|division with remainders|remainders|short division", dividing;
-    "negative numbers", "integers|signed numbers|directed numbers|adding and subtracting integers|negatives|negative number", negative;
+    "negative numbers", "integers|signed numbers|directed numbers|adding and subtracting integers|adding negative numbers|subtracting negative numbers|adding and subtracting negative numbers|negatives|negative number", negative;
     "order of operations", "bodmas|pemdas|bidmas|brackets", order;
     "rounding", "rounding numbers|round|significant figures|rounding to significant figures|rounding to decimal places|decimal places", rounding;
     "decimals", "decimal|decimal numbers|adding decimals|multiplying decimals", decimals;

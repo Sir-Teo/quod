@@ -334,6 +334,8 @@ pub fn read(t: &str) -> Option<Expr> {
     }
     let (n, u) = (t[..k].trim_end_matches(['/', ' ']), t[k..].trim());
     let u = &powers(n, u);
+    // 5 v is said back as 5 V
+    let u = SLACK.iter().find(|s| s.0 == *u).map_or(&u[..], |s| s.1);
     if let Some(m) = u.find(|c: char| c.is_ascii_digit()).filter(|m| *m > 0 && !u[..*m].ends_with(['^', '(', '-', '*', '/'])) {
         return several(n, &u[..m], &u[m..]);
     }

@@ -1244,7 +1244,7 @@ trappist-1	7
 rgb of coral	255 & 127 & 80
 #ff8800	255 & 136 & 0
 mix red and blue	purple || magenta || #800080
-complementary colour of orange	blue
+complementary colour of orange	#005aff || blue
 contrast of grey on white	3.95
 hex code for navy	#000080 || 000080
 ## signals

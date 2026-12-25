@@ -307,11 +307,6 @@ fn over_cost(cx: &Cx, m: &Rat) -> R<Expr> {
     if *m >= int(1) { return cx.refuse(No::Undefined, "A margin is a part of the price, so it stays below 100 %. A markup can be more") }
     Ok(percent(&(m * &(&int(1) - m).recip())))
 }
-pub fn markup_of(cx: &mut Cx, a: &[Expr]) -> R {
-    let m = part(cx, &a[0])?;
-    cx.note("A margin is a part of the price, a markup is a part of the cost");
-    Ok(Out::Done(over_cost(cx, &m)?))
-}
 pub fn margin(cx: &mut Cx, a: &[Expr]) -> R {
     let ((cost, coin), m) = (sum(cx, &a[0])?, part(cx, &a[1])?);
     let up = over_cost(cx, &m)?;
