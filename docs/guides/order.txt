@@ -50,6 +50,7 @@ body
 tables
 words
 computing
+colours
 chance
 games
 

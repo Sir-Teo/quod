@@ -1,10 +1,10 @@
-//! Computers and codes: sizes of files, screens and disks, addresses in the internet, check digits, colours, passwords, characters
+//! Computers and codes: sizes of files, screens and disks, addresses in the internet, check digits, passwords, characters
 //! and their names, old ciphers, the rights of files and times for tasks.
 //!
 //! Typical questions: 1 tb drive shows 931 gb | how many pixels is 4k | pixels per inch 1920x1080 24 inch | subnet 192.168.1.0/26 |
-//! how many hosts in a /24 network | what is port 443 | error 404 | is 9780306406157 a valid isbn | hex color ff8800 | password with
+//! how many hosts in a /24 network | what is port 443 | error 404 | is 9780306406157 a valid isbn | password with
 //! 12 random letters how many possibilities | unicode for euro sign | u+2713 | vigenere cipher hello key lemon | chmod 755
-//! Truth: Python ipaddress, unicodedata and colorsys; the RFCs, ISO 2108, ISO 13616, ISO/IEC 7812 and WCAG 2.2 with their examples
+//! Truth: Python ipaddress and unicodedata; the RFCs, ISO 2108, ISO 13616 and ISO/IEC 7812 with their examples
 //! Traps: MB counts 1000 kB and MiB 1024 KiB, and Windows calls the second by the name of the first; a check digit finds typing
 //! errors and proves nothing else; a cipher for learning is called unsafe; zeros in front of the parts of an address
 //! Later: public keys and certificates, regular expressions
@@ -14,7 +14,6 @@ use quod_area::{Area, Basis::Exact, Basis::Machine, Basis::Sourced, Cx, Entry, N
 use quod_expr::Expr;
 use quod_num::Rat;
 mod check;
-mod color;
 mod net;
 mod qr;
 mod secret;
@@ -51,7 +50,6 @@ fn diagonal(t: &str) -> Option<Expr> {
 
 const RFC: &str = "RFC 4632 (networks), RFC 3021 (nets of two); compared with Python ipaddress";
 const CIPHER: &str = "F. L. Bauer, Decrypted Secrets, 4th edition (Springer 2007)";
-const CSS: &str = "W3C, CSS Color Module Level 4 (6.1 named colours, 7 HSL)";
 const UNICODE: &str = "Unicode 17.0, UnicodeData.txt, © 1991-2026 Unicode, Inc., Unicode License v3, 2026-12-25";
 macro_rules! dec { () => { "(decode|decrypt|decipher|solve|undo|break)" } }
 macro_rules! enc { () => { "(encode|encrypt|encipher|write|put)" } }
@@ -69,7 +67,6 @@ pub const AREA: Area = Area::new("computing", "Computers and codes", &[
     Entry::kind("IPv6Network", "a network of version 6: an address and how many bits name the network", net::is_long_network).read(net::long_network).samples(&[("2001:db8:1:2:3:4:5:0/112", "\"2001:db8:1:2:3:4:5:0/112\""), ("2001:db8::/32", "\"2001:db8::/32\"")]),
     Entry::kind("NetworkService", "the name of a service: https, ssh, mysql", net::is_service).read(net::service).samples(&[("ssh", "\"ssh\""), ("https", "\"https\"")]),
     Entry::kind("CodeNumber", "the number on a thing, with its spaces and hyphens: 978-0-306-40615-7", check::is_code).read(check::code).samples(&[("978-0-306-40615-7", "\"978-0-306-40615-7\""), ("0306406152", "\"0306406152\"")]),
-    Entry::kind("ScreenColor", "a colour: #ff8800, rgb(255, 136, 0) or a name such as tomato", color::is).read(color::read).said(color::said).samples(&[("#ff8800", "{255, 136, 0}"), ("ff8800", "{255, 136, 0}"), ("rgb(255, 136, 0)", "{255, 136, 0}"), ("tomato", "{255, 99, 71}")]),
     Entry::kind("PasswordSigns", "what a password is made of: letters, digits, letters and digits, symbols, words", secret::is_signs).read(secret::signs).said(secret::said_signs).samples(&[("random letters", "26"), ("letters and digits", "62")]),
     Entry::kind("CipherText", "a text for a cipher, best in quotes", secret::is_text).read(secret::text).samples(&[("attack at dawn", "\"attack at dawn\""), ("\"HELLO\"", "\"HELLO\"")]),
     Entry::kind("KeyWord", "a key made of letters from a to z", secret::is_key).read(secret::key).samples(&[("lemon", "\"lemon\"")]),
@@ -170,21 +167,6 @@ pub const AREA: Area = Area::new("computing", "Computers and codes", &[
     Entry::run("ISSNValid[number: CodeNumber] -> Truth", "does the check digit of the number of a journal fit?", Exact, check::journal).cite("ISO 3297:2022; 0317-8471 is its example").ask(&[concat!("(is|check|verify|validate) [the] [issn] {number} [(is|as)] ", ok!(), " issn"), "(check|verify|validate) [the] issn {number}", "issn check {number}", "issn {number} (valid|check|correct)"]).examples(&[("is 0317-8471 a valid issn", "True"), ("check issn 1050-124X", "True"), ("ISSNValid[\"0317-8472\"]", "False")]),
     Entry::run("IMEIValid[number: CodeNumber] -> Truth", "does the check digit of the number of a mobile telephone fit?", Exact, check::phone).cite("3GPP TS 23.003, annex B").ask(&[concat!("(is|check|verify|validate) [the] [imei] {number} [(is|as)] ", ok!(), " (imei|imei number)"), "(check|verify|validate) [the] imei [number] {number}", "imei check {number}", "imei {number} (valid|check|correct)"]).examples(&[("is 490154203237518 a valid imei", "True"), ("IMEIValid[\"490154203237517\"]", "False")]),
     Entry::run("VINValid[number: CodeNumber] -> Truth", "does the check digit of the number of a car fit?", Exact, check::car).cite("49 CFR 565.15 (US government work)").ask(&[concat!("(is|check|verify|validate) [the] [vin] {number} [(is|as)] ", ok!(), " (vin|vin number)"), "(check|verify|validate) [the] vin [number] {number}", "vin check {number}", "vin {number} (valid|check|correct)"]).examples(&[("is 1M8GDM9AXKP042788 a valid vin", "True"), ("VINValid[\"1M8GDM9A1KP042788\"]", "False")]),
-    // ---------- colours ----------
-    Entry::run("ScreenColorFacts[color: ScreenColor] -> List", "a colour of the screen in numbers, as hex and as hsl", Exact, color::facts).cite(CSS).cards(&[("Colour", "ColorSwatch[color]")])
-        .ask(&["(hex color to rgb|hex colour to rgb|hex to rgb|hex color|hex colour|color|colour|rgb of|rgb color|rgb colour|color code|colour code|html color|html colour|css color|css colour|hex color code|color hex|rgb value of|rgb values of|rgb for) [(of|for)] {color}", "{color} (to rgb|in rgb|as rgb|to hsl|in hsl|as hsl|rgb|hsl|hex color|hex colour|color|colour|rgb value|rgb values|color code|colour code)", "(convert|change) {color} (to|into) (rgb|hsl)", "(hsl of|hsl for|hsl value of) {color}", "(what color is|what colour is|show color|show colour|show me the color) {color}"])
-        .examples(&[("hex color to rgb ff8800", "{\"red, green, blue\" -> {255, 136, 0}, \"hex\" -> \"#ff8800\", \"hsl\" -> \"hsl(32, 100%, 50%)\"}"), ("what color is #ff6347", "{\"red, green, blue\" -> {255, 99, 71}, \"hex\" -> \"#ff6347\", \"hsl\" -> \"hsl(9, 100%, 64%)\", \"name\" -> \"tomato\"}")]),
-    Entry::value("WebColor", "a colour of the screen").read(color::bare).formed(|e| e.args().len() == 1 && color::is(&e.args()[0])).short(|e| e.args().first().map_or(String::new(), color::both)).samples(&[("#ff8800", "WebColor[{255, 136, 0}]"), ("rgb(18, 52, 86)", "WebColor[{18, 52, 86}]")]).cards(&[("In numbers", "ScreenColorFacts[Part[#, 1]]"), ("Colour", "ColorSwatch[Part[#, 1]]")]),
-    Entry::run("OppositeColor[color: ScreenColor] -> Text", "the colour on the other side of the wheel of colours, as light and as strong", Exact, color::opposite).cite(CSS).cards(&[("Colour", "ColorSwatch[#]")]).ask(&["(complementary color|complementary colour|opposite color|opposite colour|complement) (of|for|to) {color}", "{color} (complementary color|complementary colour|opposite color|opposite colour)"])
-        .examples(&[("complementary color of #ff0000", "\"#00ffff\""), ("opposite color of #336699", "\"#996633\"")]),
-    Entry::run("ScreenColorHex[color: ScreenColor] -> Text", "the hex code of a colour", Exact, color::to_hex).cite(CSS).cards(&[("Colour", "ColorSwatch[color]")]).ask(&["{color} (to|in|as|into) (hex|hex code|hexadecimal color|html)", "(rgb to hex|hex code for|hex code of|hex of|hex for|hex color for|hex colour for|hex value of|html code for color|html color code for|hex color code for) [the] [color] {color}", "(convert|change) {color} (to|into) hex"])
-        .examples(&[("rgb(255, 136, 0) to hex", "\"#ff8800\""), ("hex code for navy", "\"#000080\""), ("rgb to hex 18 52 86", "\"#123456\"")]),
-    Entry::run("ContrastRatio[ink: ScreenColor, ground: ScreenColor] -> Text", "how well a text can be read on a ground", Machine, color::contrast).cite("W3C, Web Content Accessibility Guidelines 2.2, contrast ratio").laws(&["ContrastRatio[ink, ground] === ContrastRatio[ground, ink]"]).ask(&["(contrast|contrast ratio|color contrast|colour contrast|wcag contrast) (of|between|for|) {ink} (and|on|against|to|vs|with) {ground}", "is {ink} (on|against) {ground} (readable|accessible|enough contrast)", "{ink} on {ground} (contrast|contrast ratio)"])
-        .examples(&[("contrast ratio of #000000 and #ffffff", "\"21.00 to 1\""), ("contrast of #777777 on white", "\"4.48 to 1\""), ("ContrastRatio[{119, 119, 115}, {255, 255, 255}]", "\"4.49 to 1\"")]),
-    Entry::run("ColorBetween[a: ScreenColor, b: ScreenColor] -> Text", "the colour in the middle of two colours of the screen", Exact, color::mix).cite("the mean of each of the three numbers").taken("The middle of the numbers on a screen. Paints mix in another way: blue and yellow paint give green.").cards(&[("Colour", "ColorSwatch[#]")]).ask(&["(color|colour) (between|halfway between|in the middle of) {a} and {b}"])
-        .examples(&[("color between #000000 and #ffffff", "\"#808080\"")]),
-    Entry::run("ColorSwatch[color: AnyColor] -> Picture", "a piece of a colour", Exact, |cx, a| { let c = a[0].as_str().and_then(color::read).unwrap_or(a[0].clone()); color::swatch(cx, &[c]) }).cite(CSS).examples(&[("ColorSwatch[{255, 136, 0}][[1, 1]]", "RGBColor[\"#ff8800\"]"), ("ColorSwatch[\"#336699\"]", "Graphics[{RGBColor[\"#336699\"], Rectangle[{0, 0}, {6, 2}], RGBColor[\"#ffffff\"], Text[\"#336699\", {3, 1}]}]"), ("ColorSwatch[\"#ff8800\"] === ColorSwatch[{255, 136, 0}]", "True")]),
-    Entry::kind("AnyColor", "a colour as three numbers or as its hex code", |e| color::is(e) || e.as_str().is_some_and(|t| color::read(t).is_some())).samples(&[("#ff8800", "\"#ff8800\"")]),
     Entry::run("QRCode[text: CodedText] -> Picture", "a square of black and white that telephones read", Exact, qr::picture).cite("ISO/IEC 18004:2015, bytes at level M; compared square by square with python-qrcode and read back by ZXing")
         .ask(&["(qr code|qr-code|qr code for|make a qr code for|create a qr code for|generate a qr code for|make qr code|create qr code|generate qr code|qr code of|qr code with) [the] [(text|link|url|address)] {text}", "(turn|convert) {text} (into|to) [a] qr code", "{text} (as a qr code|as qr code|to qr code|to qr|qr code)"])
         .examples(&[("Part[QRCode[\"HELLO WORLD\"], 2]", "PlotRange -> {{-4, 25}, {-4, 25}}"), ("Part[QRCode[\"HELLO WORLD\"], 1, 2]", "Rectangle[{-4, -4}, {25, 25}]"), ("Part[QRCode[\"HELLO WORLD\"], 1, 4]", "Rectangle[{0, 20}, {7, 21}]")]),

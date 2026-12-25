@@ -56,16 +56,6 @@ is 0317-8471 a valid issn	ISSNValid["0317-8471"]
 check issn 1050-124X	ISSNValid["1050-124X"]	
 is 490154203237518 a valid imei	IMEIValid["490154203237518"]	
 is 1M8GDM9AXKP042788 a valid vin	VINValid["1M8GDM9AXKP042788"]	
-hex color to rgb ff8800	ScreenColorFacts[{255, 136, 0}]	Colour
-what color is #ff6347	ScreenColorFacts[{255, 99, 71}]	Colour
-complementary color of #ff0000	OppositeColor[{255, 0, 0}]	Colour
-opposite color of #336699	OppositeColor[{51, 102, 153}]	Colour
-rgb(255, 136, 0) to hex	ScreenColorHex[{255, 136, 0}]	Colour
-hex code for navy	ScreenColorHex[{0, 0, 128}]	Colour
-rgb to hex 18 52 86	ScreenColorHex[{18, 52, 86}]	Colour
-contrast ratio of #000000 and #ffffff	ContrastRatio[{0, 0, 0}, {255, 255, 255}]	
-contrast of #777777 on white	ContrastRatio[{119, 119, 119}, {255, 255, 255}]	
-color between #000000 and #ffffff	ColorBetween[{0, 0, 0}, {255, 255, 255}]	Colour
 truth table of a nand gate	LogicGateTable["nand"]	
 xor gate	LogicGateTable["xor"]	
 how safe is an 8 character random password with letters and digits	PasswordStrength[8, 62]	
