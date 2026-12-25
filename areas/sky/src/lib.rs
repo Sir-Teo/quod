@@ -181,7 +181,6 @@ pub const AREA: Area = Area::new("sky", "The sky", &[
     // ---------- not yet ----------
     Entry::planned("StarPosition[star: Words, place: SkyPlace] -> List", "where a star or a constellation stands").ask(&["where is the star {star} in {place}"]),
     Entry::planned("ConstellationsAt[place: SkyPlace] -> List", "the constellations that stand in the sky of a place").ask(&["(constellations|constellations visible|which constellations can i see|stars visible) [tonight] (in|from) {place}"]),
-    Entry::planned("MeteorShowers[year: YearNumber] -> List", "the nights with many shooting stars").ask(&["(meteor showers|meteor shower|shooting stars) [in] {year}"]),
     Entry::planned("StationPasses[place: SkyPlace] -> List", "when the space station passes over").ask(&["(when does the iss pass over|iss over|iss passes) {place}", "when can i see the iss (in|from) {place}"]),
     Entry::planned("SkyMap[place: SkyPlace] -> Drawing", "a map of the sky at a place").ask(&["(sky map|star map|star chart|night sky) (of|for|in) {place}"]),
 ]);
