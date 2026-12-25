@@ -151,7 +151,12 @@ impl Reader {
         }
         let may = |w: &str| w.len() > 1 && !fill(w) && !HARD.contains(&w) && !TURNS.contains(&w) && !w.contains(|c: char| c.is_ascii_digit()) && unit::unit(w).is_none();
         let cuts = (0..n).filter(|k| may(&t.tok[*k].0)).map(|k| (t.raw[t.tok[k].1..t.tok[k].2].to_string(), format!("{} {}", t.raw[..t.tok[k].1].trim_end(), t.raw[t.tok[k].2..].trim_start()).trim().to_string()));
-        cuts.filter(|c| !c.1.rsplit(' ').next().is_some_and(fill)).filter(|c| !self.read(&c.1).readings.is_empty() || !self.nearly(&c.1).is_empty()).collect()
+        // "when did constantinople fall" without the name is no question any more, and "what on july 20" is no English
+        let whole = |c: &(String, String)| {
+            let w: Vec<String> = c.1.to_lowercase().split_whitespace().map(String::from).collect();
+            w.iter().filter(|w| !fill(w) && !INSIDE.contains(&&***w)).count() > 1 && !w.windows(2).any(|p| ASKS.contains(&&*p[0]) && WEAK.contains(&&*p[1]))
+        };
+        cuts.filter(whole).filter(|c| !c.1.rsplit(' ').next().is_some_and(fill)).filter(|c| !self.read(&c.1).readings.is_empty() || !self.nearly(&c.1).is_empty()).collect()
     }
     /// The text of a formula question without the words that only carry the sentence, and "10 m high" as "height 10 m".
     fn spoken(&self, t: &Text) -> Option<String> {

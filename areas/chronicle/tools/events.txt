@@ -65,7 +65,7 @@ Bay of Pigs Invasion	1961-04-17..1961-04-20	bay of pigs	won by Cuba
 Korean War	1950-06-25..1953-07-27		no winner: an armistice
 Vietnam War	1955-11-01..1975-04-30		won by North Vietnam
 Tet Offensive	1968-01-30..1968-09-23			The first and strongest phase ended in March	!
-Fall of Saigon	1975-04-30	capture of saigon	won by North Vietnam
+Fall of Saigon	1975-04-30	capture of saigon|saigon fall	won by North Vietnam
 Battle of Dien Bien Phu	1954-03-13..1954-05-07	dien bien phu	won by Viet Minh
 Prague Spring	1968-01-05..1968-08-21
 Hungarian Revolution of 1956	1956-10-23..1956-11	hungarian uprising|hungarian revolution	won by Soviet Union	The Soviet attack on Budapest began on 4 November	!
@@ -148,7 +148,7 @@ Third Crusade	1189..1192
 Fourth Crusade	1202..1204
 Crusades	1095..1291	the crusades
 Siege of Jerusalem (1099)	1099-06-07..1099-07-15	siege of jerusalem	won by the crusaders
-Fall of Constantinople	1453-05-29	conquest of constantinople|siege of constantinople|capture of constantinople	won by Ottoman Empire	The siege had begun on 6 April	!
+Fall of Constantinople	1453-05-29	conquest of constantinople|siege of constantinople|capture of constantinople|constantinople fall	won by Ottoman Empire	The siege had begun on 6 April	!
 Fall of the Western Roman Empire	0476-09-04	fall of rome|collapse of the roman empire|fall of the roman empire		The day on which Odoacer deposed the last emperor in the west, Romulus Augustulus. The decline had taken more than a century, and the empire in the east lasted until 1453	!
 Battle of Tours	0732-10-10	battle of poitiers 732	won by the Franks
 Battle of Lepanto	1571-10-07	lepanto	won by the Holy League
@@ -370,7 +370,7 @@ Treaty of Tordesillas	1494-06-07	tordesillas
 Peace of Augsburg	1555-09-25
 Edict of Nantes	1598-04-13
 St. Bartholomew's Day massacre	1572-08-24	st bartholomew's day massacre|massacre of st bartholomew
-Fall of Tenochtitlan	1521-08-13	conquest of the aztecs|conquest of the aztec empire|fall of the aztec empire	won by Spain	The siege had begun in May	!
+Fall of Tenochtitlan	1521-08-13	conquest of the aztecs|conquest of the aztec empire|fall of the aztec empire|tenochtitlan fall	won by Spain	The siege had begun in May	!
 Spanish conquest of the Inca Empire	1532..1572	conquest of the incas|conquest of the inca empire|fall of the inca empire	won by Spain
 Magellan expedition	1519-09-20..1522-09-06	magellan's voyage
 Battle of Plassey	1757-06-23	plassey	won by the East India Company

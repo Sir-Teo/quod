@@ -17,7 +17,8 @@ pub fn readings(s: &System) -> BTreeMap<&'static str, String> {
         for (q, _) in a.all().flat_map(|e| e.examples_of()).filter(|q| !q.0.contains('[')) {
             let p = s.ask(q);
             let all = p.answers.iter().flat_map(|x| x.also.iter().chain([&x.line.code])).chain(p.more.iter().map(|m| &m.1)).map(Expr::to_string);
-            text += &format!("{q}\t{}\t{}\n", joined(all), joined(p.answers.iter().flat_map(|x| &x.cards).map(|c| c.title.clone())));
+            // A question that brings a pasted table has several lines
+            text += &format!("{}\t{}\t{}\n", q.replace('\n', "\\n"), joined(all), joined(p.answers.iter().flat_map(|x| &x.cards).map(|c| c.title.clone())));
         }
         if !text.is_empty() {
             out.insert(a.name, text);

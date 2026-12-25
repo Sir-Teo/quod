@@ -233,7 +233,7 @@ const ENTRIES: &[Entry] = &[
     Entry::run("MoonWalkerCount[] -> Integer", "how many people have walked on the Moon", Sourced, flights::walker_count).cite(FLOWN)
         .ask(&["how many (people|men|humans|astronauts|persons) (have|) (walked|been|landed|stepped|were|set foot) on the moon", "number of people who (walked|have walked|have been) on the moon"]).cards(&[("Who they were", "MoonWalkers[]")])
         .examples(&[("how many people have walked on the moon", "12")]),
-    Entry::run("MoonWalker[place: Integer] -> Text", "who was the first, second or last to walk on the Moon", Sourced, flights::walker).cite(FLOWN)
+    Entry::run("MoonWalker[place: Integer] -> Text", "who was the first, second or last to walk on the Moon", Sourced, flights::walker).read_off().cite(FLOWN)
         .ask(&[])
         .examples(&[("MoonWalker[3]", "\"Pete Conrad\""), ("MoonWalker[13]", "refused Twelve people")]),
     Entry::means("SecondOnMoon[] -> Text", "the second person on the Moon", "MoonWalker[2]")

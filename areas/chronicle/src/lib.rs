@@ -73,7 +73,7 @@ const ENTRIES: &[Entry] = &[
     ]).examples(&[("which came first the american revolutionary war or the french revolution", "\"American Revolutionary War\""), ("was the battle of cannae before the battle of marathon", "\"Battle of Marathon\"")]),
     // ---------- a day, a year, an age ----------
     Entry::run("OnThisDay[day: DayOfYear] -> List", "events on a day of the year, whatever the year", Sourced, events::on_day).cite(WIKIPEDIA).ask(&[
-        "what happened on {day}", "(events|historical events|historic events|history|famous events) (on|of|for) {day}", "{day} in history", "on this day {day}", "what (historical|historic|important|) (events|event) happened on {day}",
+        "what happened on {day} [in history]", "(events|historical events|historic events|history|famous events) (on|of|for) {day}", "{day} in history", "on this day {day}", "what (historical|historic|important|) (events|event) happened on {day}",
     ]).examples(&[
         ("what happened on 9 november", "{\"1799\" -> \"Coup of 18 Brumaire\", \"1799\" -> \"French Revolution ends\", \"1918\" -> \"German Empire ends\", \"1923\" -> \"Beer Hall Putsch ends\", \"1938\" -> \"Kristallnacht begins\", \"1989\" -> \"Fall of the Berlin Wall\"}"), ("Part[OnThisDay[{7, 14}], 1]", "\"1789\" -> \"Storming of the Bastille\""),
     ]).cards(&[("Born on this day", "BornOnDay[#]")]),

@@ -217,9 +217,9 @@ pub fn at(cx: &mut Cx, a: &[Expr]) -> R {
 fn inside(e: &Event) -> Vec<&'static Event> {
     let k = e.key.to_lowercase();
     let same: &[&str] = match e.key { "World War II" => &["second world war"], "World War I" => &["first world war"], _ => &[] };
-    let mut v: Vec<&Event> = all().iter().filter(|x| x.key != e.key && x.part.split('|').any(|p| { let p = p.to_lowercase(); p == k || same.contains(&&p[..]) })).collect();
+    let mut v: Vec<&Event> = all().iter().filter(|x| x.key != e.key && x.part.split("; ").any(|p| { let p = p.to_lowercase(); p == k || same.contains(&&p[..]) })).collect();
     // What was a part of a part, such as a battle of a campaign
-    let more: Vec<&Event> = all().iter().filter(|x| x.key != e.key && !v.iter().any(|y| y.key == x.key) && x.part.split('|').next().is_some_and(|p| v.iter().any(|y| y.key.eq_ignore_ascii_case(p)))).collect();
+    let more: Vec<&Event> = all().iter().filter(|x| x.key != e.key && !v.iter().any(|y| y.key == x.key) && x.part.split("; ").next().is_some_and(|p| v.iter().any(|y| y.key.eq_ignore_ascii_case(p)))).collect();
     v.extend(more);
     v
 }

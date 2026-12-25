@@ -418,7 +418,7 @@ def write(rows):
                 had.add(x.lower())
                 names.append(x)
         d = " to ".join(show(x) if not (old and x[2]) else f"{show(x)} old style ({show(shift(x))})" for x in v)
-        out.append("\t".join((key, "|".join(names), d, where, sort, won, desc, "|".join(up), note)))
+        out.append("\t".join((key, "|".join(names), d, where, sort, won, desc, "; ".join(up), note)))
     return out
 
 

@@ -51,7 +51,7 @@ fn pointing(t: &str) -> bool {
 }
 /// A text that is to be written in a code. Digits belong to it, but nothing that is a number, and no question about the code.
 pub fn message(t: &str) -> Option<Expr> {
-    const NO: &[&str] = &["code", "codes", "cipher", "table", "translator", "how", "what", "why", "when", "who", "is", "count", "counting", "convert", "add", "multiply", "minus", "negative", "pi", "half", "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "thousand", "million", "billion"];
+    const NO: &[&str] = &["code", "codes", "color", "colors", "colour", "colours", "flag", "of", "cipher", "table", "translator", "how", "what", "why", "when", "who", "is", "count", "counting", "convert", "add", "multiply", "minus", "negative", "pi", "half", "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "thousand", "million", "billion"];
     let t = bare_text(t);
     if quoted(t).is_some() { return quoted(t).filter(|q| !q.trim().is_empty() && crate::code::signals(t).is_none()).map(Expr::str) }
     let low = t.to_lowercase();
