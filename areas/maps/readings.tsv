@@ -1,5 +1,11 @@
 distance from paris to tokyo	GeoDistance["paris", "tokyo"]	Direction ; In a plane ; The way on the map
 how far is it from london to new york	GeoDistance["london", "new york"]	Direction ; In a plane ; The way on the map
+berlin munich km	GeoDistance["berlin", "munich"]	Direction ; In a plane ; The way on the map
+distance from texas to florida	GeoDistance["texas", "florida"]	Direction ; In a plane ; The way on the map
+berlin munich miles	MilesBetween["berlin", "munich"]	The way on the map
+how many miles is it from london to new york	MilesBetween["london", "new york"]	The way on the map
+how far is it from the north pole to the equator	EquatorDistance[{90, 0}]	
+how far is singapore from the equator	EquatorDistance["singapore"]	
 bearing from rome to mecca	GeoDirection["rome", "mecca"]	The way on the map
 500 km north-east of paris	GeoDestination["paris", Quantity[500, "km"], Quantity[45, "deg"]]	On the map
 midpoint between london and new york	GeoMidpoint["london", "new york"]	On the map
@@ -8,9 +14,17 @@ flight time from london to new york	FlightTime["london", "new york"]
 which is further north, rome or new york	FurtherOut["north", "rome", "new york"]	Between them
 is rome north of new york	LiesBeyond["rome", "north", "new york"]	
 coordinates of berlin	GeoCoordinates["berlin"]	On the map
+convert 40°26'46"N 79°58'56"W to decimal degrees	GeoCoordinates[{72803/1800, -17996/225}]	On the map
 where is lake baikal	FeaturePlace["Lake Baikal"]	On the map
 where is mount kilimanjaro	FeaturePlace["Mount Kilimanjaro"]	On the map
 51.5 N 0.125 W in degrees minutes and seconds	GeoSexagesimal[{103/2, -1/8}]	
+utm coordinates of 48.8566, 2.3522	UTMPosition[{244283/5000, 11761/5000}]	
+which utm zone is new york in	UTMPosition["new york"]	
+convert UTM 32U 691604 5334758 to latitude and longitude	FromUTM["32U 691604 5334758"]	On the map
+utm 33U 391000 5820000	FromUTM["33U 391000 5820000"]	On the map
+geohash of 57.64911, 10.40744	GeohashOf[{5764911/100000, 130093/12500}, 9]	
+geohash of paris	GeohashOf["paris", 9]	
+geohash u4pruydqqvj	FromGeohash["u4pruydqqvj"]	On the map
 which country is at 48.86 N 2.35 E	GeoCountry[GeoPosition[{2443/50, 47/20}]]	
 height of everest	MountainHeight["Mount Everest"]	In short ; On the map
 how high is mont blanc	MountainHeight["Mont Blanc"]	In short ; On the map
@@ -28,5 +42,11 @@ coastline of norway	CoastLength["Norway"]
 highest mountain in japan	HighestPoint["Japan"]	On the map
 lowest point in the netherlands	LowestPoint["Netherlands"]	
 landlocked countries in south america	LandlockedCountries["South America"]	
+capital of texas	StateCapital["Texas"]	On the map
+what is the capital of scotland	StateCapital["Scotland"]	On the map
+capital of the state of georgia	StateCapital["Georgia"]	On the map
+which country has the code CH	CountryOfCode["CH"]	
+country code de	CountryOfCode["DE"]	
 distance to the horizon from 100 m	HorizonDistance[Quantity[100, "m"]]	
 circumference of the earth	EarthCircumference[]	
+how long is one degree of latitude	DegreeLengths[]	

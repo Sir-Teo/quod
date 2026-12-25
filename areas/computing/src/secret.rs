@@ -28,8 +28,11 @@ pub fn password(cx: &mut Cx, a: &[Expr]) -> R {
     let all = n.pow(k as u64);
     let bits = k as f64 * n.to_f64().log2();
     // Half of all is the mean number of attempts
-    let years = 2f64.powf((bits - 1.0 - 1e10f64.log2()).min(1000.0)) / 31_557_600.0;
-    let long = if years < 1.0 / 31_557_600.0 { "less than a second".into() } else if years < 1.0 / 8766.0 { "less than an hour".into() } else if years < 1.0 / 365.25 { "less than a day".into() } else if years < 1.0 { "less than a year".into() } else if years < 10.0 { format!("some {years:.1} years") } else if years < 1e6 { format!("some {} years", crate::two_digits(years)) } else { "over a million years".to_string() };
+    let seconds = 2f64.powf((bits - 1.0 - 1e10f64.log2()).min(1000.0));
+    let years = seconds / 31_557_600.0;
+    let about = |x: f64, unit: &str| { let n = if x < 9.5 { format!("{}", x.round()) } else { crate::two_digits(x) }; format!("about {n} {unit}{}", if n == "1" { "" } else { "s" }) };
+    let long = if seconds < 1.0 { "less than a second".into() } else if seconds < 90.0 { about(seconds, "second") } else if seconds < 5400.0 { about(seconds / 60.0, "minute") } else if seconds < 129_600.0 { about(seconds / 3600.0, "hour") } else if years < 1.0 { about(seconds / 86400.0, "day") } else if years < 10.0 { format!("some {years:.1} years") } else if years < 1e6 { format!("some {} years", crate::two_digits(years)) } else { "over a million years".to_string() };
+    cx.note("The time is for half of the possibilities, which is the mean. 10^10 a second is one good computer against a password that was stored badly; against a website a few a second are possible, against a good store some thousands");
     cx.note("Only for a password that a machine or dice chose at random. One that a person thinks up is found much sooner, however long it is, and one that was used elsewhere at once");
     Ok(Out::Done(list(vec![rule("possibilities", Expr::int(all)), rule("bits", Expr::rat(quod_num::Rat::frac((bits * 10.0).round() as i64, 10))), rule("found after, with 10^10 attempts a second", Expr::str(&long))])))
 }

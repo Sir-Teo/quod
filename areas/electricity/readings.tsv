@@ -3,6 +3,7 @@ current with 12 volts and 4 ohms	SolveFor["OhmsLaw", "i", {"u" -> Quantity[12, "
 9v battery and 450 ohm resistor current	SolveFor["OhmsLaw", "i", {"u" -> Quantity[9, "V"], "r" -> Quantity[450, "ohm"]}]	Circuit
 how many amps is 1500 watts at 120 volts	SolveFor["OhmsLaw", "i", {"u" -> Quantity[120, "volts"], "p" -> Quantity[1500, "watts"]}]	Circuit
 12 volts 2 amps how many watts	SolveFor["OhmsLaw", "p", {"u" -> Quantity[12, "volts"], "i" -> Quantity[2, "amps"]}]	Circuit
+I have a 9V battery and a 330 ohm resistor, what current flows?	SolveFor["OhmsLaw", "i", {"u" -> Quantity[9, "V"], "r" -> Quantity[330, "ohm"]}]	Circuit
 resistance with 2 A at 12 V	SolveFor["OhmsLaw", "r", {"u" -> Quantity[12, "V"], "i" -> Quantity[2, "A"]}]	Circuit
 current through 240 ohm at 260 V	SolveFor["OhmsLaw", "i", {"u" -> Quantity[260, "V"], "r" -> Quantity[240, "ohm"]}]	Circuit
 voltage for 0.5 A through 100 ohm	SolveFor["OhmsLaw", "u", {"i" -> Quantity[1/2, "A"], "r" -> Quantity[100, "ohm"]}]	Circuit
@@ -43,17 +44,25 @@ wheatstone bridge r1 = 1 kohm r2 = 2 kohm r3 = 500 ohm	BridgeResistor[Quantity[1
 led resistor 5 v supply 2 v 20 ma	LEDResistor[Quantity[5, "V"], Quantity[2, "V"], Quantity[20, "mA"], 1]	Circuit
 what resistor for a 3.2 v led at 20 ma on a 12 v battery	LEDResistor[Quantity[12, "V"], Quantity[16/5, "V"], Quantity[20, "mA"], 1]	Circuit
 resistor for 3 leds in series of 2 v and 20 ma on 9 v	LEDResistor[Quantity[9, "V"], Quantity[2, "V"], Quantity[20, "mA"], 3]	Circuit
+which resistor for a blue LED 3.2 V 20 mA on 12 V	LEDResistor[Quantity[12, "V"], Quantity[16/5, "V"], Quantity[20, "mA"], 1]	Circuit
+what resistor do I need for a red LED on 5 V, LED 2 V 20 mA	LEDResistor[Quantity[5, "V"], Quantity[2, "V"], Quantity[20, "mA"], 1]	Circuit
+what resistor for a 3.6 V LED on a 3.3 V supply at 20 mA	LEDResistor[Quantity[33/10, "V"], Quantity[18/5, "V"], Quantity[20, "mA"], 1]	
 led resistor 2 v supply 3 v 20 ma	LEDResistor[Quantity[2, "V"], Quantity[3, "V"], Quantity[20, "mA"], 1]	
 led resistor 230 v supply 2 v 20 ma	LEDResistor[Quantity[230, "V"], Quantity[2, "V"], Quantity[20, "mA"], 1]	
 resistor yellow violet red gold	ResistorColors[{"yellow", "violet", "red", "gold"}]	Resistor
 resistor color code brown black red	ResistorColors[{"brown", "black", "red"}]	Resistor
 green blue black brown brown resistor	ResistorColors[{"green", "blue", "black", "brown", "brown"}]	Resistor
+what is the value of a resistor with the colours brown black red gold	ResistorColors[{"brown", "black", "red", "gold"}]	Resistor
+resistor with colours gold red brown black	ResistorColors[{"gold", "red", "brown", "black"}]	
+4k7 colours	ResistorBands[Quantity[47/10, "kohm"]]	
 color code for a 4.7k resistor	ResistorBands[Quantity[47/10, "kohm"]]	
 220 ohm resistor colours	ResistorBands[Quantity[220, "ohm"]]	
+colour code for a 4.7k resistor with 5% tolerance	TolerancedBands[Quantity[47/10, "kohm"], 1/20]	
 smd resistor 103	SMDResistor["103"]	
 smd 4R7	SMDResistor["4R7"]	
 smd code 1002	SMDResistor["1002"]	
 smd resistor 01C	SMDResistor["01C"]	
+what does the capacitor code 104 mean	CapacitorCode["104"]	
 capacitor 104	CapacitorCode["104"]	
 capacitor 472J	CapacitorCode["472J"]	
 22 capacitor	CapacitorCode["22"]	
@@ -67,6 +76,7 @@ time constant 10 k 100 uf	TimeConstantRC[Quantity[10, "kohm"], Quantity[100, "µ
 rc time constant of 1M and 1 uF	TimeConstantRC[Quantity[1, "Mohm"], Quantity[1, "uF"]]	
 how long to charge a 1000 uf capacitor through 1k ohm	FullCharge[Quantity[1, "kohm"], Quantity[1000, "µF"]]	
 time to charge 100 uf through 10k to 90 %	ShareCharge[Quantity[10, "kohm"], Quantity[100, "µF"], 9/10]	As a decimal
+time constant of a 10 mH coil and 5 ohm	TimeConstantRL[Quantity[10, "mH"], Quantity[5, "ohm"]]	
 rl time constant 10 mH 5 ohm	TimeConstantRL[Quantity[10, "mH"], Quantity[5, "ohm"]]	
 voltage of 100 uf charged through 10k from 5 v after 1 s	ChargingVoltage[Quantity[5, "V"], Quantity[10, "kohm"], Quantity[100, "µF"], Quantity[1, "s"]]	As a decimal
 how long to charge 100 uf to 4 v from 5 v through 10k	ChargingTime[Quantity[5, "V"], Quantity[4, "V"], Quantity[10, "kohm"], Quantity[100, "µF"]]	As a decimal
@@ -78,8 +88,10 @@ energy in a 10 mh coil at 2 a	InductorEnergy[Quantity[10, "mH"], Quantity[2, "A"
 plate capacitor with area 1 m^2, distance 1 mm and dielectric constant 1	PlateCapacitance[Quantity[1, "m^2"], Quantity[1, "mm"], 1]	
 how much charge flows with 2 a in 1 minute	ChargeMoved[Quantity[2, "A"], Quantity[1, "minute"]]	
 how much charge is 2 A for 30 s	ChargeMoved[Quantity[2, "A"], Quantity[30, "s"]]	
+how many electrons are in one coulomb	ElectronCount[Quantity[1, "C"]]	As a decimal
 how many electrons are in 1 coulomb	ElectronCount[Quantity[1, "coulomb"]]	As a decimal
 coulomb force 1 uc and 2 uc at 10 cm	CoulombForce[Quantity[1, "µC"], Quantity[2, "µC"], Quantity[10, "cm"]]	As a decimal
+force between two charges of 1 uC 10 cm apart	EqualCharges[Quantity[1, "uC"], Quantity[10, "cm"]]	As a decimal
 force on 2 uc in a field of 1000 V/m	ForceOnCharge[Quantity[2, "µC"], Quantity[1000, "V/m"]]	
 electric field between plates at 12 V and 3 mm apart	PlateField[Quantity[12, "V"], Quantity[3, "mm"]]	
 force on a wire with current 10 A, length 50 cm and magnetic field 2 T	ForceOnWire[Quantity[2, "T"], Quantity[10, "A"], Quantity[50, "cm"]]	
@@ -88,6 +100,7 @@ motional emf with magnetic field 1/2 T, length 20 cm and speed 3 m/s	MotionVolta
 peak voltage of 10 V rms	SolveFor["SineVoltage", "p", {"e" -> Quantity[10, "V"]}]	As a decimal
 peak to peak of 230 V rms	SolveFor["SineVoltage", "s", {"e" -> Quantity[230, "V"]}]	As a decimal
 10 V peak to rms	SolveFor["SineVoltage", "e", {"p" -> Quantity[10, "V"]}]	As a decimal
+cutoff frequency of a low pass with 1k and 100 nF	CutoffRC[Quantity[1, "kohm"], Quantity[100, "nF"]]	As a decimal
 rc low pass 1 k 100 nf cutoff	CutoffRC[Quantity[1, "kohm"], Quantity[100, "nF"]]	As a decimal
 cutoff frequency of 10k and 10 nF	CutoffRC[Quantity[10, "kohm"], Quantity[10, "nF"]]	As a decimal
 resonant frequency of 1 H and 1 uF	ResonanceLC[Quantity[1, "H"], Quantity[1, "uF"]]	As a decimal
@@ -95,17 +108,29 @@ lc resonance 100 uH 100 pF	ResonanceLC[Quantity[100, "uH"], Quantity[100, "pF"]]
 reactance of 1 uF at 1 kHz	CapacitorReactance[Quantity[1, "uF"], Quantity[1, "kHz"]]	As a decimal
 reactance of 0.4 H at 60 Hz	CoilReactance[Quantity[2/5, "H"], Quantity[60, "Hz"]]	As a decimal
 reactance of 10 mH at 50 Hz	CoilReactance[Quantity[10, "mH"], Quantity[50, "Hz"]]	As a decimal
+impedance of 100 ohm and 0.1 H in series at 50 Hz	ImpedanceRL[Quantity[100, "ohm"], Quantity[1/10, "H"], Quantity[50, "Hz"]]	
 impedance of 3 ohm and 1 mh at 1 khz	ImpedanceRL[Quantity[3, "ohm"], Quantity[1, "mH"], Quantity[1, "kHz"]]	
 transformer with 250 and 50 turns at 240 V	TransformerVoltage[Quantity[240, "V"], 250, 50]	
+a transformer has 1000 turns on the primary at 230 V and 50 turns on the secondary, what is the output voltage	TransformerVoltage[Quantity[230, "V"], 1000, 50]	
 turns ratio 230 v to 11.5 v	TurnsRatio[Quantity[230, "V"], Quantity[23/2, "V"]]	
 4 AA batteries in series voltage	CellsInRow[4]	
 voltage of 3 aaa batteries in series	CellsInRow[3]	
 20000 mah at 3.7 v in wh	BatteryEnergy[Quantity[20000, "mAh"], Quantity[37/10, "V"]]	
 100 wh at 3.7 v in ah	SolveFor["BatteryEnergy", "q", {"u" -> Quantity[37/10, "V"], "BatteryEnergy" -> Quantity[100, "Wh"]}]	
+how many kWh are in a 12V 100Ah battery	BatteryEnergy[Quantity[100, "Ah"], Quantity[12, "V"]]	
+how long will a 12 v 100 ah battery run a 60 w load	BatteryRunTime[Quantity[100, "Ah"], Quantity[12, "V"], Quantity[60, "W"]]	
+how long does a 5000 mAh power bank run a 10 W device	PowerBankRunTime[Quantity[5000, "mAh"], Quantity[10, "W"]]	
+terminal voltage of a 12 V battery with internal resistance 0.5 ohm and a load of 5.5 ohm	TerminalVoltage[Quantity[12, "V"], Quantity[1/2, "ohm"], Quantity[11/2, "ohm"]]	
+what power does a 60 W 230 V bulb have on 115 V	PowerAtVoltage[Quantity[60, "W"], Quantity[230, "V"], Quantity[115, "V"]]	
+power factor with 8 kW real power and 10 kVA apparent power	PowerFactor[Quantity[8, "kW"], Quantity[10, "kW"]]	
+convert 30 kVA at power factor 0.9 to kW	RealPower[Quantity[30, "kW"], 9/10]	
+real power at 100 VA and a power factor of 0.8	RealPower[Quantity[100, "W"], 4/5]	
+real power at 100 VA and a power factor of 1.2	RealPower[Quantity[100, "W"], 6/5]	
 20000 mah to wh	PowerBankEnergy[Quantity[20000, "mAh"]]	
 power bank 10000 mah in wh	PowerBankEnergy[Quantity[10000, "mAh"]]	
 4s2p pack of 3.7 v 2500 mah cells	BatteryPack[{4, 2}, Quantity[37/10, "V"], Quantity[2500, "mAh"]]	
 linear regulator 12 v to 5 v at 500 ma	RegulatorHeat[Quantity[12, "V"], Quantity[5, "V"], Quantity[500, "mA"]]	
+frequency of a 555 timer in astable mode with R1 = 1k, R2 = 10k and C = 10 uF	Timer555[Quantity[1, "kohm"], Quantity[10, "kohm"], Quantity[10, "uF"]]	
 555 timer 1k 10k 10 uf	Timer555[Quantity[1, "kohm"], Quantity[10, "kohm"], Quantity[10, "µF"]]	
 non inverting amplifier with 90k and 10k	NonInvertingGain[Quantity[90, "kohm"], Quantity[10, "kohm"]]	
 inverting amplifier with 100k and 10k	InvertingGain[Quantity[100, "kohm"], Quantity[10, "kohm"]]	
@@ -120,6 +145,8 @@ how much power is -30 dbm	PowerOfLevel[-30]
 5 W to dbm	LevelOfPower[Quantity[5, "W"]]	
 gain in db from 1 V to 10 V	DecibelGain[Quantity[1, "V"], Quantity[10, "V"]]	
 gain from 1 W to 2 W	DecibelGain[Quantity[1, "W"], Quantity[2, "W"]]	
+how many dB is a voltage gain of 10	GainLevel[10]	
+power gain of 10 in db	PowerGainLevel[10]	
 wavelength of 100 MHz	RadioWaveLength[Quantity[100, "MHz"]]	
 wavelength of 433 mhz	RadioWaveLength[Quantity[433, "MHz"]]	
 half wave dipole for 145 MHz	DipoleLength[Quantity[145, "MHz"]]	

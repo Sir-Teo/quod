@@ -39,13 +39,17 @@ pub fn plain(t: &str) -> String {
 // ---------- how strong ----------
 
 pub fn is_magnitude(e: &Expr) -> bool {
-    num(e).is_some_and(|m| (-3.0..=10.0).contains(&m)) && e.args_of("Quantity").is_none()
+    num(e).is_some_and(|m| (-3.0..=99.0).contains(&m)) && e.args_of("Quantity").is_none()
 }
 fn joule(m: f64) -> f64 {
     10f64.powf(1.5 * m + 4.8)
 }
+/// Fault lines are only so long: what is above 10 is a slip of the pen or a film.
+fn strength(cx: &Cx, e: &Expr) -> R<f64> {
+    match num(e) { Some(m) if m <= 10.0 => Ok(m), _ => cx.refuse(No::Undefined, "No earthquake has such a magnitude. The strongest ever measured had 9.5, in Chile in 1960, and no fault is long enough for much more than 10") }
+}
 pub fn energy(cx: &mut Cx, a: &[Expr]) -> R {
-    let m = num(&a[0]).unwrap_or(0.0);
+    let m = strength(cx, &a[0])?;
     let j = joule(m);
     // A ton of TNT is 4.184e9 J by definition; the bomb of Hiroshima had about 15,000 of them
     let tnt = j / 4.184e9;
@@ -60,7 +64,7 @@ fn three(x: f64) -> Expr {
     if (100.0..1e18).contains(&x) { Expr::from(x as i64) } else { Expr::real(x) }
 }
 pub fn compare(cx: &mut Cx, a: &[Expr]) -> R {
-    let (p, q) = (num(&a[0]).unwrap_or(0.0), num(&a[1]).unwrap_or(0.0));
+    let (p, q) = (strength(cx, &a[0])?, strength(cx, &a[1])?);
     let (p, q) = (p.max(q), p.min(q));
     if p == q { return cx.refuse(No::Input, "Both have the same magnitude, so they are equally strong") }
     cx.note(say!("Magnitude {p} against magnitude {q}. The scale is made of powers: one step is 10 times the swing of the ground, and 32 times the energy", p = rounded(p, 2), q = rounded(q, 2)));
@@ -68,7 +72,7 @@ pub fn compare(cx: &mut Cx, a: &[Expr]) -> R {
 }
 /// What people notice, by the U.S. Geological Survey's comparison of magnitude and intensity.
 pub fn felt(cx: &mut Cx, a: &[Expr]) -> R {
-    let m = num(&a[0]).unwrap_or(0.0);
+    let m = strength(cx, &a[0])?;
     let t = match m {
         m if m < 3.0 => "hardly anybody feels it; instruments record it",
         m if m < 4.0 => "a few people feel it, mostly on upper floors; it is like a passing truck",

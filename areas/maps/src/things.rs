@@ -77,6 +77,14 @@ pub fn find_as(sorts: &[Sort], t: &str) -> Option<usize> {
         [bare.to_string(), format!("{w} {bare}"), format!("{bare} {w}")].iter().find_map(|t| at(t).filter(|k| names()[*k].sort == *s))
     })
 }
+/// The name by which a thing is found again: a river that is called like a country keeps its word, the Niger River.
+pub fn own_name(k: usize) -> String {
+    let n = &names()[k];
+    own(n.sort, n.land, n.name)
+}
+fn own(sort: Sort, land: bool, name: &str) -> String {
+    if land && sort == River { format!("{name} River") } else { name.into() }
+}
 /// A thing by its own name, where nothing else in the question says what is meant.
 pub fn find(t: &str) -> Option<usize> {
     let t = folded(t);
@@ -90,6 +98,7 @@ pub fn find(t: &str) -> Option<usize> {
 static THINGS: Pack = pack!("things.txt");
 pub struct Thing {
     pub sort: Sort,
+    land: bool,
     pub name: &'static str,
     pub parts: &'static str,
     /// Countries where it lies, by two letters.
@@ -106,7 +115,7 @@ fn things() -> &'static [Thing] {
         let cell = |k: usize| c.get(k).copied().unwrap_or("");
         let figure = |k| cell(k).split(' ').filter(|x| x.len() > 1).map(|x| (&x[..x.len() - 1], x.ends_with('f'))).collect();
         let at = cell(2).split_once(' ').and_then(|(a, b)| Some([a.parse().ok()?, b.parse().ok()?]));
-        Thing { sort: n.sort, name: n.name, parts: cell(0), lands: cell(1).split(' ').filter(|x| !x.is_empty()).collect(), at, figures: [figure(3), figure(4), figure(5), figure(6)], deep: n.deep }
+        Thing { sort: n.sort, land: n.land, name: n.name, parts: cell(0), lands: cell(1).split(' ').filter(|x| !x.is_empty()).collect(), at, figures: [figure(3), figure(4), figure(5), figure(6)], deep: n.deep }
     }).collect())
 }
 pub fn thing(k: usize) -> &'static Thing {
@@ -223,7 +232,7 @@ pub fn read_top(t: &str) -> Option<Expr> {
 }
 pub fn is_top(e: &Expr) -> bool {
     // As it is asked, and as it is answered
-    let row = |r: &Expr| r.args_of("Rule").is_some_and(|r| r[1].args_of("Quantity").is_some() && r[0].as_str().is_some_and(|n| names().iter().any(|x| x.name == n)));
+    let row = |r: &Expr| r.args_of("Rule").is_some_and(|r| r[1].args_of("Quantity").is_some() && r[0].as_str().is_some_and(|n| names().iter().any(|x| own(x.sort, x.land, x.name) == n)));
     e.args_of("TopFeatures").is_some_and(|a| a.len() == 5) || e.is_list() && !e.args().is_empty() && e.args().iter().all(row)
 }
 pub fn said_top(e: &Expr) -> String {
@@ -284,7 +293,7 @@ pub fn top(cx: &mut Cx, a: &[Expr]) -> R {
         _ => {}
     }
     for x in v { from_quiet(cx, x, f) }
-    done(Expr::list(v.iter().map(|t| rule(t.name, t.figure(f).unwrap_or(Expr::null()))).collect()))
+    done(Expr::list(v.iter().map(|t| rule(own(t.sort, t.land, t.name), t.figure(f).unwrap_or(Expr::null()))).collect()))
 }
 fn from_quiet(cx: &mut Cx, t: &Thing, f: Figure) {
     if let Some(x) = t.figures[f as usize].first() { source_of(cx, x.1) }
@@ -293,7 +302,7 @@ fn from_quiet(cx: &mut Cx, t: &Thing, f: Figure) {
 pub fn about(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(k) = a[0].as_str().and_then(find) else { return cx.refuse(No::Input, say!("There is no mountain, river, lake, island, desert or ocean of the name {e} in the table here", e = a[0])) };
     let t = thing(k);
-    let mut v = vec![rule("name", Expr::str(t.name)), rule("what", Expr::str(t.sort.one()))];
+    let mut v = vec![rule("name", Expr::str(own_name(k))), rule("what", Expr::str(t.sort.one()))];
     for f in [Figure::Height, Figure::Length, Figure::Area, Figure::Depth] {
         if let Some(x) = t.figure(f) {
             from(cx, t, f);

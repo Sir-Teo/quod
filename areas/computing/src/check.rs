@@ -19,6 +19,12 @@ fn digits(t: &str) -> Option<Vec<u32>> {
     t.chars().map(|c| c.to_digit(10)).collect()
 }
 /// The digit that ends an article number: the digit before it counts three times, the next one once, and so on.
+/// The eleven digits that the first seven of a UPC-E stand for: the last of them says where zeros were left out.
+fn long_upc(d: &[u32]) -> Option<Vec<u32>> {
+    let [s @ (0 | 1), a, b, c, e, f, k] = *d else { return None };
+    let z = 0;
+    Some(match k { 0..=2 => vec![s, a, b, k, z, z, z, z, c, e, f], 3 => vec![s, a, b, c, z, z, z, z, z, e, f], 4 => vec![s, a, b, c, e, z, z, z, z, z, f], _ => vec![s, a, b, c, e, f, z, z, z, z, k] })
+}
 fn goods(d: &[u32]) -> u32 {
     let s: u32 = d.iter().rev().enumerate().map(|(i, x)| if i % 2 == 0 { 3 * x } else { *x }).sum();
     (10 - s % 10) % 10
@@ -83,6 +89,13 @@ pub fn book_other(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn article(cx: &mut Cx, a: &[Expr]) -> R {
     let (d, c) = cut(cx, &a[0], &[8, 12, 13, 14], "The number under a bar code has 8, 12, 13 or 14 digits")?;
+    // Eight digits that begin with 0 or 1 can be the short form of a UPC, whose check digit is that of the long one
+    if let (Some(long), Some(last)) = (long_upc(&d), c.to_digit(10)) {
+        if goods(&d) != last && goods(&long) == last {
+            cx.note(say!("This is the short form UPC-E of {long}, whose check digit fits", long = long.iter().chain([&last]).map(u32::to_string).collect::<String>()));
+            return Ok(Out::Done(Expr::sym("True")));
+        }
+    }
     judge(cx, c, char::from(b'0' + goods(&d) as u8), "an article")
 }
 pub fn article_digit(cx: &mut Cx, a: &[Expr]) -> R {

@@ -71,17 +71,21 @@ pub fn resistor(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn colours_of(cx: &mut Cx, a: &[Expr]) -> R {
     let r = above(cx, &a[0], "ohm")?;
+    let last = match a.get(1).map(|t| t.as_rat().map(|t| &t * &Rat::from(10_000))) {
+        None => None,
+        Some(t) => match COLOURS.iter().find(|c| c.4 > 0 && t == Some(Rat::from(c.4))) { Some(c) => Some(c.0), None => return cx.refuse(No::Input, "There is no colour for this tolerance. Usual are 1 %, 2 %, 5 % and 10 %, and finer ones of 0.5, 0.25 and 0.1 %") },
+    };
     let mut rows = vec![];
     for digits in [2u32, 3] {
         let Some((n, k)) = split(&r, digits).filter(|x| (-3..=9).contains(&x.1)) else { continue };
         let ten = |p: i32| COLOURS.iter().find(|c| c.3 == p).map_or("", |c| c.0);
         let ds = (0..digits).rev().map(|p| COLOURS[(n / 10i64.pow(p) % 10) as usize].0);
-        rows.push(rule(if digits == 2 { "four bands" } else { "five bands" }, Expr::str(ds.chain([ten(k)]).collect::<Vec<_>>().join(" "))));
+        rows.push(rule(if digits == 2 { "four bands" } else { "five bands" }, Expr::str(ds.chain([ten(k)]).chain(last).collect::<Vec<_>>().join(" "))));
     }
     if rows.is_empty() {
         return cx.refuse(No::Input, "The bands have room for two or three digits and powers of ten from a thousandth to a thousand million. This value does not fit");
     }
-    cx.note("One more band follows for the tolerance: gold for 5 %, brown for 1 %");
+    if last.is_none() { cx.note("One more band follows for the tolerance: gold for 5 %, brown for 1 %") }
     Ok(Out::Done(list(rows)))
 }
 /// `r` as a whole number of so many digits times a power of ten.
