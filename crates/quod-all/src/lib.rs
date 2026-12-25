@@ -45,7 +45,8 @@ pub fn trial() -> quod_host::System {
 }
 pub fn system() -> quod_host::System {
     let world = || std::sync::Arc::new(Here);
-    let ready = quod_host::index::Index::new(INDEX).and_then(|x| quod_host::System::ready(AREAS, x, SETTLED, world()).ok());
+    static OPEN: std::sync::LazyLock<Option<quod_host::index::Index>> = std::sync::LazyLock::new(|| quod_host::index::Index::open(INDEX));
+    let ready = OPEN.and_then(|x| quod_host::System::ready(AREAS, x, SETTLED, world()).ok());
     // Without an index the areas are read now, and the one that does not fit is left out
     ready.unwrap_or_else(|| quod_host::System::new(AREAS, SETTLED, REVIEWED, world()).expect("the numbers and units work without any area"))
 }

@@ -2,7 +2,12 @@
 //! gives no index. Then the program puts its areas together when it starts, and says which one was left out and why.
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
-    let index = quod_host::index::make(quod_areas::AREAS, quod_areas::REVIEWED).unwrap_or_else(|b| {
+    let index = quod_host::index::make(quod_areas::AREAS, quod_areas::REVIEWED).map(|b| {
+        let index = quod_host::index::Index::new(Vec::leak(b)).unwrap();
+        let small = quod_host::index::packed(&index);
+        assert!(quod_host::index::Index::open(&small) == Some(index), "the packed index is another one");
+        small
+    }).unwrap_or_else(|b| {
         println!("cargo:warning={}: {}", b.area, b.text);
         vec![]
     });

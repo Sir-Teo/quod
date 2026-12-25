@@ -142,6 +142,9 @@ fn definitions_are_exact_measurements_are_not() {
     assert_eq!(ok("population of france").status, Status::Sourced);
     assert_eq!(ok("molar mass of water").status, Status::Derived);
     assert_eq!(ok("distance between paris and london").status, Status::Estimate);
+    // Nobody travels between a town and itself: no estimate, no margin
+    let same = ok("distance between london and london");
+    assert_eq!((same.status == Status::Estimate, same.text.as_str()), (false, "0 km: both are the same place"));
 }
 
 #[test]

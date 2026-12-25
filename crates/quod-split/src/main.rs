@@ -91,7 +91,7 @@ fn section(o: &mut Vec<u8>, id: u8, body: &[u8]) {
     o.extend(body);
 }
 /// Goes through the instructions of a body and calls `f` with each place that names a function (0) or a global (1), and with
-/// each constant (2) and distance (3) of an address: where it begins, where it ends, and the number.
+/// each constant (2), distance (3) of an address and type of a call through the table (4): where it begins, where it ends, and the number.
 fn walk(code: &[u8], f: &mut dyn FnMut(u8, usize, usize, usize)) {
     let mut r = In(code, 0);
     for _ in 0..r.n() {
@@ -114,7 +114,8 @@ fn walk(code: &[u8], f: &mut dyn FnMut(u8, usize, usize, usize)) {
                 f(1, at, r.1, n);
             }
             0x11 | 0x13 => {
-                r.n();
+                let n = r.n();
+                f(4, at, r.1, n);
                 r.n();
             }
             0x28..=0x3e => {
@@ -146,7 +147,7 @@ fn walk(code: &[u8], f: &mut dyn FnMut(u8, usize, usize, usize)) {
     }
 }
 /// The names in a mangled name (RFC 2603) without the hashes of crates: `_RNvNtCs1a_9quod_expr5parse5parse` is
-/// `quod_expr.parse.parse`. So a list of names outlives a new compiler and a new version.
+/// `quod_expr.parse.parse`, and the second closure in it `quod_expr.parse.parse.s_`. So a list of names outlives a new compiler and a new version.
 fn path(name: &str) -> String {
     let b = name.as_bytes();
     let (mut v, mut i): (Vec<&str>, usize) = (vec![], if name.starts_with("_R") { 2 } else { return name.into() });
@@ -158,8 +159,15 @@ fn path(name: &str) -> String {
                 v.push(&name[i..to]);
                 i = to + 1;
             }
-            // A hash or a number, up to its underscore
-            b's' | b'B' => i += name[i..].find('_').map_or(b.len(), |n| n + 1),
+            // The hash of a crate, or the place of a name said before
+            b's' | b'B' => {
+                let to = name[i..].find('_').map_or(b.len(), |n| i + n + 1);
+                // The closures of one function differ by a number alone
+                if b[i] == b's' && b[i - 1] != b'C' {
+                    v.push(&name[i..to]);
+                }
+                i = to;
+            }
             b'1'..=b'9' => {
                 let digits = b[i..].iter().take_while(|c| c.is_ascii_digit()).count();
                 let from = i + digits + (b.get(i + digits) == Some(&b'_')) as usize;
@@ -188,11 +196,18 @@ struct Module<'a> {
     /// What lies in the memory at the start: where, and what.
     data: Vec<(usize, &'a [u8])>,
 }
-/// What the linker noted: which bytes of the memory each name stands for, and who names whom.
+/// What a name of the linker stands for.
+enum Thing {
+    /// The piece of the memory, and from where to where in it.
+    Data(usize, usize, usize),
+    /// A function, by its number. Who names it like a text keeps its place in the table and may call it later.
+    Code(usize),
+    Other,
+}
+/// What the linker noted: what each name stands for, and who names whom.
 #[derive(Default)]
 struct Notes {
-    /// The piece of the memory, and from where to where in it.
-    things: Vec<Option<(usize, usize, usize)>>,
+    things: Vec<Thing>,
     /// Which thing is named at this place of the code.
     code: Vec<(usize, usize)>,
     data: Vec<(usize, usize)>,
@@ -276,19 +291,25 @@ impl<'a> Module<'a> {
                 let (kind, flags) = (r.byte(), r.n());
                 // A thing that is only named here has no number and no place
                 let (away, named) = (flags & 0x10 != 0, flags & 0x40 != 0);
-                t.things.push(None);
+                t.things.push(Thing::Other);
                 match kind {
                     1 => {
                         r.name();
                         if !away {
                             let (seg, at) = (r.n(), r.n());
                             // The end of the stack and the like are numbers and lie in no piece
-                            *t.things.last_mut()? = Some((seg, at, at + r.n())).filter(|_| flags & 0x200 == 0);
+                            let to = at + r.n();
+                            if flags & 0x200 == 0 {
+                                *t.things.last_mut()? = Thing::Data(seg, at, to);
+                            }
                         }
                     }
                     3 => _ = r.n(),
                     _ => {
-                        r.n();
+                        let n = r.n();
+                        if kind == 0 {
+                            *t.things.last_mut()? = Thing::Code(n);
+                        }
                         if !away || named {
                             r.name();
                         }
@@ -307,7 +328,8 @@ impl<'a> Module<'a> {
                         r.s();
                         to.push((at, thing));
                     }
-                    0..=2 | 6 | 7 | 10 | 13 | 20 => {}
+                    1 | 2 => to.push((at, thing)),
+                    0 | 6 | 7 | 10 | 13 | 20 => {}
                     k => panic!("a note of the kind {k} is not expected"),
                 }
             }
@@ -315,10 +337,12 @@ impl<'a> Module<'a> {
         }
         Some(t)
     }
-    /// For each piece of the memory which bytes only functions of the rest can come to.
-    fn cold(&self, core: &[usize]) -> Vec<Vec<bool>> {
+    /// For each piece of the memory which bytes only functions of the rest can come to, and the functions whose place in the
+    /// table the core knows.
+    fn cold(&self, core: &[usize]) -> (Vec<Vec<bool>>, BTreeSet<usize>) {
         let mut all: Vec<Vec<bool>> = self.data.iter().map(|d| vec![false; d.1.len()]).collect();
-        let Some(notes) = self.notes() else { return all };
+        let Some(notes) = self.notes() else { return (all, self.table.values().copied().collect()) };
+        let mut known = BTreeSet::new();
         // Where a body or a piece begins, as the notes count: from the beginning of its section
         let from = |id: u8, b: &[u8]| b.as_ptr() as usize - self.section(id).as_ptr() as usize;
         let mut wanted = vec![false; notes.things.len()];
@@ -332,7 +356,14 @@ impl<'a> Module<'a> {
             if std::mem::replace(&mut wanted[k], true) {
                 continue;
             }
-            let Some((seg, a, b)) = notes.things[k] else { continue };
+            let (seg, a, b) = match notes.things[k] {
+                Thing::Data(seg, a, b) => (seg, a, b),
+                Thing::Code(f) => {
+                    known.insert(f);
+                    continue;
+                }
+                Thing::Other => continue,
+            };
             let at = from(11, self.data[seg].1);
             let (a, b) = (notes.data.partition_point(|n| n.0 < at + a), notes.data.partition_point(|n| n.0 < at + b));
             open.extend(notes.data[a..b].iter().map(|n| n.1));
@@ -340,12 +371,12 @@ impl<'a> Module<'a> {
         // Two names may share bytes, and bytes without a name stay
         for hot in [false, true] {
             for (_, t) in notes.things.iter().enumerate().filter(|t| wanted[t.0] == hot) {
-                if let Some((seg, a, b)) = t {
+                if let Thing::Data(seg, a, b) = t {
                     all[*seg][*a..*b].fill(!hot);
                 }
             }
         }
-        all
+        (all, known)
     }
     fn body(&self, f: usize) -> &'a [u8] {
         self.code[f - self.imported]
@@ -395,6 +426,19 @@ fn renumbered(old: &[u8], of: impl Fn(u8, usize) -> usize) -> Vec<u8> {
     new.extend(&old[from..]);
     new
 }
+/// The numbers of functions, `from` and up, in an order that makes the calls short: the hundred that are named most often
+/// come first and need one byte. The others stay side by side with those they resemble, which a compressed file likes.
+fn numbers(m: &Module, from: usize, which: &[usize], by: &[usize]) -> Vec<usize> {
+    let mut often = vec![0u32; m.types.len()];
+    by.iter().for_each(|f| walk(m.body(*f), &mut |w, _, _, n| if w == 0 { often[n] += 1; }));
+    let mut top = which.to_vec();
+    top.sort_by_key(|f| std::cmp::Reverse(often[*f]));
+    top.truncate(TOP.saturating_sub(from));
+    let few: BTreeSet<usize> = top.iter().copied().collect();
+    top.extend(which.iter().filter(|f| !few.contains(f)));
+    top
+}
+const TOP: usize = 128;
 const HEAD: &[u8] = b"\0asm\x01\0\0\0";
 /// Core and rest; `mark` tells this module from every other.
 fn cut(m: &Module, hot: &BTreeSet<&str>, mark: &str) -> (Vec<u8>, Vec<u8>) {
@@ -410,25 +454,29 @@ fn cut(m: &Module, hot: &BTreeSet<&str>, mark: &str) -> (Vec<u8>, Vec<u8>) {
     let stays = |f: usize| f < m.imported || entry.contains(&f) || hot.contains(path(&m.names[f]).as_str());
     let (core, rest): (Vec<usize>, Vec<usize>) = (m.imported..all).partition(|f| stays(*f));
     let cold: BTreeSet<usize> = rest.iter().copied().collect();
-    let late = m.cold(&core);
-    // Functions of the rest that the core can come to, and their places in the table: old ones, and new ones at its end
-    let mut place: BTreeMap<usize, usize> = m.table.iter().rev().filter(|s| cold.contains(s.1)).map(|s| (*s.1, *s.0)).collect();
+    let (late, known) = m.cold(&core);
+    // Functions of the rest that the core can come to, and their places in the table: old ones, and new ones at its end. An old
+    // one that only the rest knows stays empty until that is there
+    let called: BTreeSet<usize> = core.iter().flat_map(|f| m.uses(*f, 0)).filter(|f| cold.contains(f)).collect();
+    let mut place: BTreeMap<usize, usize> = m.table.iter().rev().filter(|s| cold.contains(s.1) && (known.contains(s.1) || called.contains(s.1))).map(|s| (*s.1, *s.0)).collect();
     let end = m.table.last_key_value().map_or(1, |s| s.0 + 1);
     let mut fresh: Vec<usize> = vec![];
-    for f in core.iter().flat_map(|f| m.uses(*f, 0)).filter(|f| cold.contains(f)) {
+    for f in called {
         place.entry(f).or_insert_with(|| { fresh.push(f); end + fresh.len() - 1 });
     }
 
     // ---------- the rest ----------
     let need: BTreeSet<usize> = rest.iter().flat_map(|f| m.uses(*f, 0)).filter(|f| !cold.contains(f)).collect();
     let globals: BTreeSet<usize> = rest.iter().flat_map(|f| m.uses(*f, 1)).collect();
+    let rest = numbers(m, need.len(), &rest, &rest);
+    let need = numbers(m, 0, &need.into_iter().collect::<Vec<_>>(), &rest);
     let number: BTreeMap<usize, usize> = need.iter().chain(&rest).enumerate().map(|(n, f)| (*f, n)).collect();
     let global: BTreeMap<usize, usize> = globals.iter().enumerate().map(|(n, g)| (*g, n)).collect();
     let mut r = HEAD.to_vec();
     section(&mut r, 1, m.section(1));
     let mut b = vec![];
     u(&mut b, (need.len() + globals.len() + 3) as u64);
-    for f in &need { name(&mut b, "core"); name(&mut b, &format!("f{f}")); b.push(0); u(&mut b, m.types[*f] as u64); }
+    for f in &need { name(&mut b, "core"); name(&mut b, &format!("f{}", number[f])); b.push(0); u(&mut b, m.types[*f] as u64); }
     for g in &globals { name(&mut b, "core"); name(&mut b, &format!("g{g}")); b.extend([3, 0x7f, 1]); }
     name(&mut b, "core"); name(&mut b, mark); b.extend([3, 0x7f, 1]);
     name(&mut b, "core"); name(&mut b, "memory"); b.extend([2, 0, 1]);
@@ -455,9 +503,14 @@ fn cut(m: &Module, hot: &BTreeSet<&str>, mark: &str) -> (Vec<u8>, Vec<u8>) {
     section(&mut r, 11, &pieces(m, 0, |k, i| late[k][i]));
 
     // ---------- the core ----------
-    // `quod_load` comes after the other functions of the host, and moves those of the module by one
+    // `quod_load` comes after the other functions of the host, and then `there`, which calls it if the rest is not there yet.
+    // What only the rest calls has no place in the core
     let load = m.imported;
-    let now = |f: usize| f + (f >= load) as usize;
+    let there = load + 1;
+    let mut order = numbers(m, there + 1, &core, &core);
+    order.extend(place.keys());
+    let mut now: Vec<usize> = (0..all).collect();
+    order.iter().enumerate().for_each(|(k, f)| now[*f] = there + 1 + k);
     let mut g = In(m.section(6), 0);
     let (own, inits) = (g.n(), g.1);
     let mut types = m.section(1).to_vec();
@@ -480,6 +533,11 @@ fn cut(m: &Module, hot: &BTreeSet<&str>, mark: &str) -> (Vec<u8>, Vec<u8>) {
                 b.extend(&old[i.1..]);
                 name(&mut b, "env"); name(&mut b, "quod_load"); b.push(0); u(&mut b, count as u64);
             }
+            3 => {
+                u(&mut b, order.len() as u64 + 1);
+                u(&mut b, count as u64);
+                order.iter().for_each(|f| u(&mut b, m.types[*f] as u64));
+            }
             4 => {
                 assert_eq!((i.n(), i.byte()), (1, 0x70), "one table of functions");
                 let limited = i.byte();
@@ -496,38 +554,39 @@ fn cut(m: &Module, hot: &BTreeSet<&str>, mark: &str) -> (Vec<u8>, Vec<u8>) {
             }
             7 => {
                 u(&mut b, (exports.len() + need.len() + globals.len() + 2) as u64);
-                for (n, kind, k) in &exports { b.extend(*n); b.push(*kind); u(&mut b, if *kind == 0 { now(*k) } else { *k } as u64); }
-                for f in &need { name(&mut b, &format!("f{f}")); b.push(0); u(&mut b, now(*f) as u64); }
+                for (n, kind, k) in &exports { b.extend(*n); b.push(*kind); u(&mut b, if *kind == 0 { now[*k] } else { *k } as u64); }
+                for f in &need { name(&mut b, &format!("f{}", number[f])); b.push(0); u(&mut b, now[*f] as u64); }
                 for g in &globals { name(&mut b, &format!("g{g}")); b.push(3); u(&mut b, *g as u64); }
                 name(&mut b, mark); b.push(3); u(&mut b, own as u64);
                 name(&mut b, "table"); b.extend([1, 0]);
             }
-            8 => u(&mut b, now(i.n()) as u64),
+            8 => u(&mut b, now[i.n()] as u64),
             9 => {
-                let places: Vec<(usize, usize)> = m.table.iter().map(|s| (*s.0, *s.1)).chain(fresh.iter().enumerate().map(|(k, f)| (end + k, *f))).collect();
+                let places: Vec<(usize, usize)> = m.table.iter().map(|s| (*s.0, *s.1)).chain(fresh.iter().enumerate().map(|(k, f)| (end + k, *f))).filter(|p| !cold.contains(&p.1) || place.contains_key(&p.1)).collect();
                 let runs: Vec<&[(usize, usize)]> = places.chunk_by(|a, b| a.0 + 1 == b.0).collect();
                 u(&mut b, runs.len() as u64);
                 for run in runs {
                     b.extend([0, 0x41]); s(&mut b, run[0].0 as i64); b.push(0x0b);
                     u(&mut b, run.len() as u64);
-                    run.iter().for_each(|p| u(&mut b, now(p.1) as u64));
+                    run.iter().for_each(|p| u(&mut b, now[p.1] as u64));
                 }
             }
             10 => {
-                u(&mut b, m.code.len() as u64);
-                for f in m.imported..all {
+                u(&mut b, order.len() as u64 + 1);
+                // if not there { quod_load(); there = 1 }
+                let mut one = vec![0, 0x23];
+                u(&mut one, own as u64); one.extend([0x45, 0x04, 0x40, 0x10]); u(&mut one, load as u64);
+                one.extend([0x41, 1, 0x24]); u(&mut one, own as u64); one.extend([0x0b, 0x0b]);
+                u(&mut b, one.len() as u64);
+                b.extend(one);
+                for f in &order {
                     let mut one = vec![0];
-                    match place.get(&f) {
-                        _ if !cold.contains(&f) => one = renumbered(m.body(f), |w, n| if w == 0 { now(n) } else { n }),
-                        Some(at) => {
-                            // if not there { quod_load(); there = 1 }
-                            one.push(0x23); u(&mut one, own as u64); one.extend([0x45, 0x04, 0x40, 0x10]); u(&mut one, load as u64);
-                            one.extend([0x41, 1, 0x24]); u(&mut one, own as u64); one.push(0x0b);
-                            (0..m.params[m.types[f]]).for_each(|p| { one.push(0x20); u(&mut one, p as u64); });
-                            one.push(0x41); s(&mut one, *at as i64); one.push(0x11); u(&mut one, m.types[f] as u64); one.extend([0, 0x0b]);
-                        }
-                        // Only the rest calls it
-                        None => one.extend([0x00, 0x0b]),
+                    if cold.contains(f) {
+                        one.push(0x10); u(&mut one, there as u64);
+                        (0..m.params[m.types[*f]]).for_each(|p| { one.push(0x20); u(&mut one, p as u64); });
+                        one.push(0x41); s(&mut one, place[f] as i64); one.push(0x11); u(&mut one, m.types[*f] as u64); one.extend([0, 0x0b]);
+                    } else {
+                        one = renumbered(m.body(*f), |w, n| if w == 0 { now[n] } else { n });
                     }
                     u(&mut b, one.len() as u64);
                     b.extend(one);
@@ -580,9 +639,10 @@ mod tests {
         assert_eq!(path("_RNvNtCs1a_9quod_expr5parse5parse"), "quod_expr.parse.parse");
         assert_eq!(path("_RNvNtCsZZ9_9quod_expr5parse5parse"), "quod_expr.parse.parse");
         assert_eq!(path("memcpy"), "memcpy");
+        assert_eq!(path("_RNCNvNtCs1a_9quod_expr5parse5parses0_0B7_"), "quod_expr.parse.parse.s0_");
         assert_eq!(path("_RINvNtCs1a_10quod_areas4each4bodyKj1f_ECs2b_8quod_all"), "quod_areas.each.body.Kj1f.quod_all");
     }
-    /// `answer(x) = twice(x)`, and `twice`, `lone` in the rest: the core keeps every number, the rest only its own bodies.
+    /// `answer(x) = twice(x)`, and `twice`, `lone` in the rest: each has only its own bodies.
     #[test]
     fn a_small_module() {
         let mut all = HEAD.to_vec();
@@ -599,11 +659,11 @@ mod tests {
         assert_eq!((m.types.len(), m.table.get(&1)), (3, Some(&2)));
         let (core, rest) = cut(&m, &BTreeSet::new(), "mark");
         let (c, r) = (Module::read(&core), In(&rest, 8));
-        // `quod_load` comes first now, and `twice` has a place behind the one of `lone`
-        assert_eq!((c.imported, c.types.len()), (1, 4));
-        assert_eq!(c.table, BTreeMap::from([(1, 3), (2, 2)]));
-        assert_eq!(c.uses(1, 0), BTreeSet::from([2]));
-        assert_eq!(c.uses(2, 0), BTreeSet::from([0]), "asks the host, then calls through the table");
+        // `quod_load` and who calls it come first now, and `twice` has a place behind the one of `lone`
+        assert_eq!((c.imported, c.types.len()), (1, 5));
+        assert_eq!(c.table, BTreeMap::from([(1, 4), (2, 3)]));
+        assert_eq!(c.uses(2, 0), BTreeSet::from([3]));
+        assert_eq!((c.uses(1, 0), c.uses(3, 0)), (BTreeSet::from([0]), BTreeSet::from([1])), "asks the host, then calls through the table");
         assert!(r.more() && rest.windows(4).any(|w| w == b"mark"));
     }    /// `main` names "hot" and the pointer in it to "deep"; `lone`, which it does not call, names "cold".
     #[test]

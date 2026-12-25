@@ -50,7 +50,8 @@ codegen-units = 16
 incremental = true
 
 # The browser build. What reads a question, finds it in a table and says the answer is built to be small, because everybody
-# downloads it; what works through many steps is built to be quicker, and the arithmetic to be as quick as can be
+# downloads it; what works through many steps is built to be quicker, and the arithmetic to be as quick as can be. The kernel,
+# the polynomials and the real algebra gained nothing that could be measured from more room
 [profile.web]
 inherits = "release"
 opt-level = "z"
@@ -61,18 +62,12 @@ strip = false
 opt-level = 3
 
 [profile.web.package.quod-poly]
-opt-level = 3
+opt-level = "s"
 
 [profile.web.package.quod-expr]
 opt-level = "s"
 
 [profile.web.package.quod-code]
-opt-level = "s"
-
-[profile.web.package.quod-kernel]
-opt-level = "s"
-
-[profile.web.package.quod-reals]
 opt-level = "s"
 
 [profile.web.package.quod-sums]

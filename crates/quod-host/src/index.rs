@@ -62,6 +62,26 @@ pub(crate) enum Part {
     SpokenAt,
 }
 const PARTS: usize = Part::SpokenAt as usize + 1;
+/// How a part is written in the packed index, which is what a browser downloads.
+enum Way {
+    Text,
+    /// Rows of so many numbers, column by column, each as the step from the one above.
+    Steps(usize),
+    /// Each number for itself, with the highest bit last.
+    Plain,
+}
+fn way(p: usize) -> Way {
+    match p {
+        _ if [Part::Names, Part::Shown, Part::Prelude, Part::Words, Part::Labels, Part::Spoken].iter().any(|t| *t as usize == p) => Way::Text,
+        _ if p == Part::Always as usize || p == Part::Seen as usize => Way::Plain,
+        _ if p == Part::Things as usize => Way::Steps(2),
+        _ if p == Part::Phrases as usize => Way::Steps(PHRASE),
+        _ if p == Part::Calls as usize => Way::Steps(7),
+        _ => Way::Steps(1),
+    }
+}
+/// The numbers of a phrase. The last is what `Always` and `Seen` say already.
+const PHRASE: usize = 4;
 /// Only to know that nothing has a name: whoever finds it looks at the table itself.
 pub(crate) fn hash(t: &str) -> usize {
     t.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193)) as usize
@@ -90,7 +110,7 @@ pub(crate) struct Ask {
     /// How often its rarest word occurs that stands in every wording.
     pub least: u32,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Index([&'static [u8]; PARTS]);
 /// A row of numbers.
 #[derive(Clone, Copy)]
@@ -165,6 +185,38 @@ impl Index {
         }
         (head.len() == PARTS + 1 && head.at(PARTS) == b.len()).then_some(Index(parts))
     }
+    /// What [`packed`] made smaller, as it was. It takes a millisecond, and the program keeps it.
+    pub fn open(b: &[u8]) -> Option<Index> {
+        let mut m = Making(vec![vec![]; PARTS]);
+        let mut at = 0;
+        for (p, part) in m.0.iter_mut().enumerate() {
+            let n = number(b, &mut at)? as usize;
+            if let Way::Text = way(p) {
+                *part = b.get(at..at + n)?.to_vec();
+                at += n;
+                continue;
+            }
+            *part = vec![0; 4 * n];
+            let w = if let Way::Steps(w) = way(p) { w } else { 1 };
+            for c in 0..w {
+                let mut last = 0u32;
+                for x in part.chunks_exact_mut(4).skip(c).step_by(w) {
+                    let v = number(b, &mut at)?;
+                    last = if let Way::Plain = way(p) { v.rotate_right(1) } else { last.wrapping_add(v >> 1 ^ (v & 1).wrapping_neg()) };
+                    x.copy_from_slice(&last.to_le_bytes());
+                }
+            }
+        }
+        let mut phrases = std::mem::take(&mut m.0[Part::Phrases as usize]);
+        let at_of = |p: Part, k: usize| m.0[p as usize].get(4 * k..4 * k + 4).map_or(0, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
+        for (k, r) in phrases.chunks_exact_mut(4 * PHRASE).enumerate() {
+            let words = (at_of(Part::AlwaysAt, k)..at_of(Part::AlwaysAt, k + 1)).map(|j| at_of(Part::Always, j));
+            let least = words.filter(|w| *w < ONE).map(|w| at_of(Part::Seen, w) as u32).min().unwrap_or(u32::MAX);
+            r[4 * PHRASE - 4..].copy_from_slice(&least.to_le_bytes());
+        }
+        m.0[Part::Phrases as usize] = phrases;
+        (at == b.len()).then(|| m.so_far())
+    }
     pub(crate) fn row(&self, p: Part) -> Row {
         Row(self.0[p as usize])
     }
@@ -204,6 +256,56 @@ impl Index {
     pub(crate) fn asks(&self) -> usize {
         self.row(Part::Phrases).len() / 4
     }
+}
+/// Reads a number of [`packed`]: seven bits in each byte, the lowest first.
+fn number(b: &[u8], at: &mut usize) -> Option<u32> {
+    let mut v = 0;
+    for k in 0..5 {
+        let x = *b.get(*at)?;
+        *at += 1;
+        v |= u32::from(x & 127) << (7 * k);
+        if x < 128 {
+            return Some(v);
+        }
+    }
+    None
+}
+/// An index that [`make`] made, in a good half of the room and better to compress. The browser downloads it before it can
+/// answer anything.
+pub fn packed(index: &Index) -> Vec<u8> {
+    let mut out = vec![];
+    for (p, part) in index.0.iter().enumerate() {
+        let r = Row(part);
+        let w = match way(p) {
+            Way::Text => {
+                put(&mut out, part.len() as u32);
+                out.extend(*part);
+                continue;
+            }
+            Way::Steps(w) => w,
+            Way::Plain => 1,
+        };
+        put(&mut out, r.len() as u32);
+        for c in 0..w {
+            let mut last = 0;
+            for x in (c..r.len()).step_by(w).map(|k| r.at(k) as u32) {
+                put(&mut out, match way(p) {
+                    Way::Plain => x.rotate_left(1),
+                    _ if p == Part::Phrases as usize && c == PHRASE - 1 => 0,
+                    _ => { let step = x.wrapping_sub(last) as i32; (step << 1 ^ step >> 31) as u32 }
+                });
+                last = x;
+            }
+        }
+    }
+    out
+}
+fn put(out: &mut Vec<u8>, mut v: u32) {
+    while v > 127 {
+        out.push(v as u8 | 128);
+        v >>= 7;
+    }
+    out.push(v as u8);
 }
 /// An index while it is made.
 struct Making(Vec<Vec<u8>>);

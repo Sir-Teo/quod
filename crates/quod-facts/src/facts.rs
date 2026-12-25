@@ -461,6 +461,11 @@ fn city_fact(key: &str, c: &City) -> Result<FactAnswer, String> {
 /// Great-circle distance on a sphere of the Earth's mean radius. The Earth's flattening
 /// moves true distances by up to 0.56% either way; coordinates here are to 0.01 degree.
 pub(crate) fn city_distance(a: &City, b: &City) -> FactAnswer {
+    if (a.name, a.lat, a.lon) == (b.name, b.lat, b.lon) {
+        let r = format!("distance between {} and {}", place(a), place(b));
+        let t = "0 km: both are the same place";
+        return text_fact("city", r.clone(), t.into(), "current", vec![receipt(&r, t.into(), None, "", "current entry", "geonames")]);
+    }
     let rad = |s: &str| s.parse::<f64>().unwrap_or(0.0).to_radians();
     let (p1, l1, p2, l2) = (rad(a.lat), rad(a.lon), rad(b.lat), rad(b.lon));
     let h = ((p2 - p1) / 2.0).sin().powi(2) + p1.cos() * p2.cos() * ((l2 - l1) / 2.0).sin().powi(2);

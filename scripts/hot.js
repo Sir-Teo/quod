@@ -78,7 +78,11 @@ function names(n) {
   const v = [];
   for (let i = 2; i < n.length;) {
     if (n[i] === 'K') { const k = n.indexOf('_', i), to = k < 0 ? n.length : k; v.push(n.slice(i, to)); i = to + 1; }
-    else if (n[i] === 's' || n[i] === 'B') { const k = n.indexOf('_', i); i = k < 0 ? n.length : k + 1; }
+    else if (n[i] === 's' || n[i] === 'B') {
+      const k = n.indexOf('_', i), to = k < 0 ? n.length : k + 1;
+      if (n[i] === 's' && n[i - 1] !== 'C') v.push(n.slice(i, to));
+      i = to;
+    }
     else if (/[1-9]/.test(n[i])) {
       const d = n.slice(i).match(/^\d+/)[0], from = i + d.length + (n[i + d.length] === '_'), to = Math.min(from + +d, n.length);
       v.push(n.slice(from, to));
