@@ -283,7 +283,6 @@ pub const AREA: Area = Area::new("numerals", "Numbers and how they are written",
     Entry::known("StirlingS1[n: Integer, k: Integer] -> Integer", "with sign, how many orders of n things have k cycles").examples(&[("StirlingS1[5, 2]", "-50")]),
     Entry::known("StirlingS2[n: Integer, k: Integer] -> Integer", "in how many ways n things make k groups").examples(&[("StirlingS2[5, 2]", "15")]),
     Entry::run("PythagoreanTriples[largest: Integer] -> List", "whole sides of right triangles", Exact, whole::pythagorean).cite("OEIS A009000 for the longest sides").taken("Up to this length of the longest side, multiples such as 6, 8, 10 included.").ask(&["pythagorean triples up to {largest}", "pythagorean triples (up to|below|under) {largest}", "(list|show) pythagorean triples up to {largest}"]).examples(&[("pythagorean triples up to 15", "{{3, 4, 5}, {6, 8, 10}, {5, 12, 13}, {9, 12, 15}}"), ("Length[PythagoreanTriples[100]]", "52"), ("PythagoreanTriples[1]", "{}")]),
-    Entry::planned("SequenceRule[terms: List] -> Any", "rules that fit the first terms of a sequence; no finite list fixes one").ask(&["rule (in|of|for) {terms}"]),
     // ---------- numbers of the processor, and options ----------
     Entry::planned("Undefined -> Any", "no value at all"),
     Entry::means("$MachinePrecision -> Number", "how many digits the numbers of the processor have", "N[53 Log[10, 2]]").examples(&[("Round[1000 $MachinePrecision]", "15955")]),

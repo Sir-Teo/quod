@@ -7,9 +7,10 @@
 //! CIA World Factbook, which are named and both given where they differ; outlines from Natural Earth
 //! Traps: A name can be a town, a country, a river and a state; Africa is as large as the map shows it only on some maps; the
 //! length of a river or a coast depends on who measures; borders are disputed; the shortest way is not a straight line on a map
-//! Later: Ways by road, states and provinces, addresses, time zones on a map, terrain
+//! Later: Ways by road, addresses, time zones on a map, terrain
 //!
-//! Population, area, capital and currency of a country belong to `quod-facts`, figures of the World Bank to `society`.
+//! Population, area, capital and currency of a country belong to `quod-facts`, figures of the World Bank to `society`, states,
+//! provinces, airports and buildings to `places`.
 #![forbid(unsafe_code)]
 use quod_area::{Area, Basis::Certified, Basis::Machine, Basis::Sourced, Entry};
 mod geodesic;

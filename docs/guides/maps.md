@@ -102,4 +102,4 @@ which is further north, rome or new york
 
 - Ways by road, by train or on foot.
 - Smaller mountains, rivers and islands: the table has some 400 of the best known.
-- States, provinces and streets.
+- Streets and addresses. States, provinces and airports are in [States, airports and famous buildings](guide:places).

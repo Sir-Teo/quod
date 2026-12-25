@@ -127,6 +127,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-games"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-graphs"
 version = "0.1.0"
 dependencies = [
@@ -220,6 +229,15 @@ version = "0.1.0"
 dependencies = [
  "quod-area",
  "quod-expr",
+]
+
+[[package]]
+name = "area-places"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
 ]
 
 [[package]]
@@ -367,6 +385,7 @@ dependencies = [
  "area-files",
  "area-food",
  "area-formats",
+ "area-games",
  "area-graphs",
  "area-heat",
  "area-home",
@@ -378,6 +397,7 @@ dependencies = [
  "area-nature",
  "area-numerals",
  "area-people",
+ "area-places",
  "area-planets",
  "area-plots",
  "area-practice",

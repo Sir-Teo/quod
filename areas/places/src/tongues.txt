@@ -1,0 +1,147 @@
+#Unicode CLDR 49, territory information, Unicode License v3, copyright Unicode, Inc.; read 2026-12-25; made by tools/things.py
+English	1700000000	US IN PK NG PH GB TZ CA SD AU ZA MW CM KE GH ZW MG IE NZ PG SG LR ER HK SS ZM SL JM RW BW UG PR TT GM MU SZ FJ GY SB LS MT BS BZ BB VU NA GU LC KI GD JE VC IM AG VI MH DM GG BM KY TC FM KN MP AS VG SC SX TO GI AI NR CK BI SH WS IO MS FK PW NF CX NU TV TK DG CQ UM CC PN GS	official
+Chinese|mandarin|mandarin chinese	1300000000	CN TW HK SG MO	official
+Hindi	580000000	IN	official
+Spanish	510000000	MX AR ES CO VE PE CL EC GT CU HN DO BO SV NI PY CR PA UY PR IC GQ EA	official
+Arabic	380000000	EG SA DZ SD IQ YE MA SY JO TN AE LY PS LB SO MR TD OM KW QA IL BH EH KM ER DJ	official
+French	330000000	FR CD CM DZ MA CA CI BI MG TN BF BJ HT SN BE GN ML CG TG CH NE TD CF GA MU RW RE LU GQ DJ GP MQ NC PF KM GF YT VU SC MC MF WF BL PM	official
+Urdu	310000000	PK	official
+Bengali|bangla	280000000	BD	official
+Portuguese	250000000	BR AO PT MZ GW TL CV ST MO GQ	official
+Russian	210000000	RU UA KZ BY KG	official
+Swahili		TZ KE UG	official
+Indonesian	180000000	ID	official
+German	140000000	DE AT CH BE LU LI	official
+Japanese	120000000	JP	official
+Telugu	100000000	IN	
+Marathi	99000000	IN	
+Javanese		ID	
+Vietnamese	92000000	VN	official
+Tamil	91000000	IN LK SG	official
+Persian|farsi	89000000	IR AF	official
+Wu Chinese	85000000	CN	
+Turkish	82000000	TR CY	official
+Cantonese	82000000	CN MO	official
+Korean	79000000	KR KP	official
+Filipino|tagalog	73000000	PH	official
+Italian	70000000	IT CH SM VA	official
+Gujarati	66000000	IN	
+Pashto		PK AF	official
+Thai	56000000	TH	official
+Kannada	52000000	IN	
+Nigerian Pidgin		NG	
+Malayalam	46000000	IN	
+Odia|oriya	45000000	IN	
+Sindhi		PK	
+Polish	42000000	PL	official
+Min Nan Chinese		CN TW	official
+Amharic		ET	official
+Oromo		ET	
+Burmese	37000000	MM	official
+Malay		MY SG BN	official
+Hakka Chinese		CN TW	official
+Bhojpuri		IN	
+Sundanese		ID	
+Uzbek	34000000	UZ	official
+Dutch|flemish		NL BE SR AW CW BQ SX	official
+Azerbaijani		IR AZ	official
+Yoruba		NG	official
+Igbo	31000000	NG	
+Cebuano		PH	
+Malagasy	27000000	MG	official
+Ukrainian		UA	official
+Nepali		NP	official
+Maithili		IN	
+Romanian|moldovan		RO MD	official
+Nyanja		MW	official
+Somali		SO	official
+Assamese		IN	
+Magahi		IN	
+Marwari		IN	
+Khmer	15000000	KH	official
+Zulu		ZA	
+Sinhala	15000000	LK	official
+Kazakh	15000000	KZ	official
+Shona		ZW	official
+Akan		GH	
+Swedish	13000000	SE FI AX	official
+Czech	13000000	CZ	official
+Wolof		SN	official
+Hungarian	12000000	HU	official
+Greek	12000000	GR CY	official
+Kurdish		TR	
+Kinyarwanda		RW	official
+Quechua		PE BO EC	official
+Tajik		TJ	official
+Tigrinya		ET ER	official
+Xhosa		ZA	
+Afrikaans		ZA	
+Kikuyu		KE	
+Haitian Creole		HT	official
+Hebrew	9400000	IL	official
+Rundi		BI	official
+Catalan	8200000	ES AD	official
+Uyghur|uighur		CN	
+Serbian	7800000	RS ME BA XK	official
+Santali		IN	
+Bulgarian	7700000	BG	official
+Danish	7200000	DK	official
+Turkmen		TM	official
+Tok Pisin		PG	official
+Southern Sotho		ZA LS	official
+Slovak	6800000	SK	official
+Albanian		AL XK	official
+Croatian	6800000	HR BA	official
+Mongolian		CN MN	official
+Tswana		ZA BW	official
+Ganda		UG	
+Kashmiri		IN	
+Finnish	5800000	FI	official
+Norwegian	5500000	NO	official
+Lao		LA	official
+Armenian		AM	official
+Ewe		GH	
+Guarani		PY	official
+Konkani		IN	
+Georgian	4400000	GE	official
+Lombard		IT	
+Bosnian		BA	official
+Kabyle		DZ	
+Central Atlas Tamazight		MA	official
+Kyrgyz		KG	official
+Tatar		RU	
+Galician		ES	
+Tibetan		CN	
+Belarusian		BY	official
+Aymara		BO	official
+Sango		CF	official
+Lithuanian	2400000	LT	official
+Swati		ZA SZ	official
+North Ndebele		ZW	official
+Occitan		FR	
+Slovenian	2000000	SI	official
+Macedonian		MK	official
+Venetian		IT	
+Irish|irish gaelic|gaelic		IE	official
+Latvian		LV	official
+Sardinian		IT	
+Basque	1000000	ES	
+Welsh	920000	GB	
+Western Frisian		NL	
+Breton		FR	
+Maltese	470000	MT	official
+Luxembourgish	450000	LU	official
+Divehi		MV	official
+Fijian		FJ	official
+Icelandic	360000	IS	official
+Samoan		WS AS	official
+Navajo	170000	US	
+Corsican		FR	
+Māori		NZ	official
+Tongan		TO	official
+Scottish Gaelic|scots gaelic	75000	GB	
+Faroese	73000	FO	official
+Greenlandic|kalaallisut	56000	GL	official
+Romansh		CH	
+Hawaiian	30000	US	
+Cherokee		US	
