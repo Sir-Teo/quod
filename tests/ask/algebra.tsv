@@ -69,7 +69,8 @@ minimum of x^2 - 4x + 7	value	3
 maximum of -x^2 + 6x	value	9
 maximise x(10 - x)	value	25
 minimize x + 1/x for x > 0	value	2
-minimum of x^2 + y^2 subject to x + y = 1	value	1/2
+# alone the older reader says 1/2; with the areas the answer is a table with the point beside it, and says 0.5
+minimum of x^2 + y^2 subject to x + y = 1	has	1/2 || minimum = 0.5
 # --- functions
 domain of sqrt(x-1)	has	x >= 1
 domain of 1/(x-2)	has	x != 2
