@@ -1,8 +1,9 @@
-//! Calls into the old engine: its built-in functions with arguments that the kernel has evaluated.
+//! Calls into the old engine with arguments that the kernel has evaluated: its searches as functions of these, and what is
+//! left of its built-in functions through its evaluator.
 use quod_check as check;
 use quod_engine::answer::{Answer, Grade};
 use quod_engine::verdict::Verdict;
-use quod_engine::{arith::canon, diff, verify, Engine};
+use quod_engine::{arith::canon, diff, searches, verify, Engine};
 use quod_expr::{sym, Expr, Node, Sym};
 use quod_kernel::{Basis, Cx, Found, Kind, Out, Step, Stop};
 
@@ -11,7 +12,13 @@ pub type R = Result<Out, Stop>;
 /// The old engine's value of the call, with its caveats, or `None` if it leaves the call as it is.
 pub fn ask(cx: &mut Cx, name: &str, a: &[Expr]) -> Result<Option<(Expr, Vec<String>)>, Stop> {
     let mut failed = None;
-    let (r, said) = {
+    // Several ranges are taken one after the other by who asks
+    let (r, said) = if searches::NAMES.contains(&name) && !(name == "Integrate" && a.len() > 2) {
+        let (args, mut said): (Vec<Expr>, _) = (a.iter().map(canon).collect(), vec![]);
+        let (r, stopped) = quod_num::work::limited(quod_engine::eval::WORK, || searches::search(name, &args, &mut said));
+        let same = |v: &Expr| v.head_name() == Some(name) && v.args() == args;
+        (stopped.map_or(r, Err).map(|v| v.filter(|v| !same(v))), said)
+    } else {
         // Names and functions of the user are none of its business: their values come from here.
         let mut host = |e: &Expr| cx.value(e).map_err(|s| failed = Some(s)).ok();
         let mut en = Engine::hosted(&mut host);
