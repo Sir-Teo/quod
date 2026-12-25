@@ -307,6 +307,19 @@ fn one_table(t: &str) -> Option<Expr> {
 pub fn missing(cx: &mut Cx, a: &[Expr]) -> R {
     let t = a[0].as_str().unwrap_or("").trim().trim_end_matches('?').to_string();
     if let Some(t) = read_topic(&t) { return practice(cx, &[t, Expr::from(10), text("mixed"), Expr::from(1)]) }
+    // practice problems pythagoras; multiplication problems up to 12: the topic is known, the limit is not kept in silence
+    let words: Vec<&str> = t.split_whitespace().collect();
+    let filler = |w: &&str| ["problems", "problem", "questions", "exercises", "tasks", "sums", "some", "random", "a", "of", "on", "for", "about", "the", "with", "practice"].contains(w);
+    let known = (1..=words.len().min(5)).rev().flat_map(|n| words.windows(n).enumerate().map(move |(k, w)| (k, n, w))).filter(|(_, _, w)| *w != ["table"]).find_map(|(k, n, w)| Some((read_topic(&w.join(" "))?, words[..k].to_vec(), words[k + n..].to_vec())));
+    if let Some((topic, mut rest, behind)) = known {
+        // A number in front is how many
+        let count = rest.iter().position(|w| w.parse::<i64>().is_ok()).map(|k| rest.remove(k)).and_then(|w| w.parse().ok()).unwrap_or(10);
+        rest.extend(behind);
+        while rest.first().is_some_and(filler) { rest.remove(0); }
+        if rest.iter().all(filler) { return practice(cx, &[topic, Expr::from(count), text("mixed"), Expr::from(1)]) }
+        let topic = topic.as_str().unwrap_or("").to_string();
+        return cx.refuse(No::Unsupported, quod_area::Say::raw(format!("There are exercises on {topic}, but \"{}\" cannot be asked for. The levels are easy, medium and hard: 10 easy {topic}", rest.join(" "))));
+    }
     cx.refuse(No::Undefined, quod_area::Say::raw(format!("There are no exercises about \"{t}\" yet. There are {} topics, from times tables, fractions and percentages to equations, derivatives and integrals. Ask \"what can I practise\" for the list", TOPICS.len())))
 }
 pub fn own_hint(cx: &mut Cx, _: &[Expr]) -> R {

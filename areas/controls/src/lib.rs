@@ -189,11 +189,17 @@ fn film(cx: &mut Cx, a: &[Expr]) -> R {
 }
 /// `0 to 10`, `from 0 to 10 step 2`, `0..10`, `(0, 10)`, `from 0 to 10 starting at 5`: the ends, the step and where it begins.
 fn read_range(t: &str) -> Option<Expr> {
-    let t = t.trim().trim_end_matches('?').to_lowercase().replace(['(', ')', '{', '}'], " ").replace('∞', "infinity");
+    let t = t.trim().trim_end_matches('?').replace(['(', ')', '{', '}'], " ").replace('∞', "infinity");
     let mut t = t.trim();
     let auto = Expr::sym("Automatic");
     // The letter N of "in" and other words are none of these numbers
-    let number = |t: &str| quod_expr::parse_math(t.trim()).ok().filter(|e| e.variables().is_empty() && !t.trim().is_empty() && !e.any(&mut |x| x.as_str().is_some()));
+    let number = |t: &str| {
+        let t = t.trim();
+        // 100 °C, 20 kHz: read, so that it can be said why it does not go
+        let n = t.trim_end_matches(|c: char| c.is_alphabetic() || c == '°' || c == '%').trim();
+        if n.len() < t.len() && n.parse::<f64>().is_ok() && !matches!(&t[n.len()..], "pi" | " pi") { return Some(Expr::call("Quantity", vec![quod_expr::parse_math(n).ok()?, Expr::str(t[n.len()..].trim())])) }
+        quod_expr::parse_math(t).ok().filter(|e| e.variables().is_empty() && !t.trim().is_empty() && !e.any(&mut |x| x.as_str().is_some()))
+    };
     let (mut step, mut first) = (auto.clone(), auto);
     for _ in 0..2 {
         for (words, to) in [(&[" in steps of ", " with steps of ", " with a step of ", " with step ", " step size ", " step ", " by "][..], &mut step), (&[" starting at ", " starting from ", " starting with ", " beginning at ", " that starts at ", " start at ", " start ", " set to "][..], &mut first)] {
@@ -210,10 +216,12 @@ fn read_range(t: &str) -> Option<Expr> {
     Some(Expr::list(vec![number(a)?, number(b)?, step, first]))
 }
 fn is_range(e: &Expr) -> bool {
-    e.args_of("List").is_some_and(|l| l.len() == 4)
+    e.is_sym("Automatic") || e.args_of("List").is_some_and(|l| l.len() == 4)
 }
 fn said_range(e: &Expr) -> String {
-    let [a, b, s, f] = e.args() else { return String::new() };
+    let [a, b, s, f] = e.args() else { return "without its ends".into() };
+    let plain = |e: &Expr| match e.args_of("Quantity") { Some([n, u]) => format!("{n} {}", u.as_str().unwrap_or("")), _ => e.to_string() };
+    let (a, b) = (plain(a), plain(b));
     let more = |w: &str, x: &Expr| if x.is_sym("Automatic") { String::new() } else { format!("{w}{x}") };
     format!("from {a} to {b}{}{}", more(" step ", s), more(" starting at ", f))
 }
@@ -222,6 +230,19 @@ fn named(cx: &mut Cx, a: &[Expr]) -> R {
     let [from, to, step, first] = a[1].args() else { return cx.refuse(No::Input, "A range has two ends, a step and a beginning") };
     let Out::Done(v) = slider(cx, &[from.clone(), to.clone(), step.clone(), first.clone()])? else { return Ok(Out::Same) };
     Ok(Out::Done(v.subst_raw(&Expr::sym("a"), &a[0])))
+}
+/// `slider for the angle from 0 to 360`: a name instead of a letter, written in front.
+fn called(cx: &mut Cx, a: &[Expr]) -> R {
+    let what = a[0].as_str().unwrap_or("").trim().trim_start_matches("the ").to_string();
+    if what.len() == 1 && !a[1].is_sym("Automatic") && quod_expr::parse_math(&what).is_ok_and(|e| e.variables().len() == 1) { return named(cx, &[Expr::sym(&what), a[1].clone()]) }
+    if quod_expr::parse_math(&what).is_ok_and(|e| e.variables().is_empty()) {
+        return cx.refuse(No::Input, quod_area::Say::raw(format!("{what} is not a letter that a slider can move. Take another one, such as a")));
+    }
+    if a[1].is_sym("Automatic") { return cx.refuse(No::Input, quod_area::Say::raw(format!("Say from where to where it goes: slider for {what} from 0 to 10"))) }
+    let Out::Done(v) = slider(cx, a[1].args())? else { return Ok(Out::Same) };
+    let row = |i: &Expr| Expr::list(std::iter::once(Expr::str(&*what)).chain(i.args().iter().cloned()).collect());
+    let [set, body] = v.args() else { return Ok(Out::Done(v)) };
+    Ok(Out::Done(Expr::call("DynamicModule", vec![set.clone(), Expr::call("Row", vec![row(&body.args()[0]), Expr::str("  ")])])))
 }
 /// `slider n from 1 to 20 step 1, show n^2`
 fn followed(cx: &mut Cx, a: &[Expr]) -> R {
@@ -378,8 +399,18 @@ pub const AREA: Area = Area::new("controls", "Sliders and buttons", &[
         .examples(&[("slider for a from 0 to 10", "DynamicModule[{a = 0}, Column[{Slider[Dynamic[a], {0, 10}], Dynamic[a]}]]"), ("slider k 0 to 1", "DynamicModule[{k = 0}, Column[{Slider[Dynamic[k], {0, 1}], Dynamic[k]}]]"), ("slider a 0 10", "NamedSlider[a, {0, 10, Automatic, Automatic}]"), ("slider a from 0 to 10 step 2 starting at 4", "DynamicModule[{a = 4}, Column[{Slider[Dynamic[a], {0, 10, 2}], Dynamic[a]}]]"),
             ("slider a from 0 to 10 step 0", "refused more than 0"), ("slider a from 0 to 10 starting at 50", "refused outside"), ("slider a from 0 to infinity", "refused infinity is none")]),
     Entry::run("SliderThen[letter: Variable, range: SliderRange, f: Formula] -> Any", "a slider for a letter and the formula that follows it", Exact, followed).cite(TOLD)
-        .ask(&["[a] slider [for] {letter} {range} [,] (and|) (show|plot|compute|calculate|draw|with) {f}", "let {letter} (go|run|move|vary) {range} [,] and (plot|show|compute|draw) {f}"])
+        .ask(&["[a] slider [for] {letter} {range} [,] (and|) (show|plot|compute|calculate|draw|with) {f}", "let {letter} (go|run|move|vary) {range} [,] and (plot|show|compute|draw) {f}", "animate {f} [(for|with|as)] {letter} (=|goes|) {range}"])
         .examples(&[("slider n from 1 to 20 step 1 and show n^2", "Manipulate[n^2, {n, 1, 20, 1}]"), ("let a go from 1 to 10 and plot x^a", "Manipulate[Plot[x^a, {x, -10, 10}], {a, 1, 10}]")]),
+    Entry::kind("SliderName", "what a slider stands for, such as the angle", |e| e.as_str().is_some_and(|t| !t.trim().is_empty())).read(|t| Some(Expr::str(t.trim())).filter(|_| t.trim().len() > 1 && t.len() < 60 && !t.bytes().any(|b| b.is_ascii_digit()) && !["from", "between", "in", "to"].contains(&t.split_whitespace().last().unwrap_or("")))).samples(&[("the angle", "\"the angle\"")]),
+    Entry::run("SliderCalled[what: SliderName, range: SliderRange = Automatic] -> DynamicModule", "a slider for something with a name, such as the angle", Exact, called).cite(TOLD)
+        .ask(&["[(make|create|show|give me|add|i want|i need)] [a] slider for {what} [{range}]", "let me change {what} with a slider [{range}]", "[a] knob for {what} [{range}]"])
+        .examples(&[("slider for angle from 0 to 360", "DynamicModule[{a = 0}, Row[{\"angle\", Slider[Dynamic[a], {0, 360}], Dynamic[a]}, \"  \"]]"), ("slider for temperature from 0 °C to 100 °C", "refused without a unit"), ("let me change the interest rate with a slider", "refused from where to where"), ("SliderCalled[\"pi\", {3, 4, Automatic, Automatic}]", "refused not a letter")]),
+    Entry::run("SliderStart[first: RealValue] -> Text", "how a slider begins at another value", Exact, |_, a| Ok(Out::Done(Expr::str(format!("Add where it starts: slider a from 0 to 10 starting at {f}. In code the first value stands beside the letter: Manipulate[a^2, {{{{a, {f}}}, 0, 10}}]", f = a[0]))))).cite("the examples of NamedSlider")
+        .ask(&["(make|let|have) [(the|a|my)] slider (start|begin) (at|with|from) {first}"]).examples(&[("make the slider start at 5", "SliderStart[5]"), ("StringContainsQ[SliderStart[5], \"{{a, 5}, 0, 10}\"]", "True")]),
+    Entry::run("SliderGone[] -> Text", "how a control is taken away again", Exact, |_, _| Ok(Out::Done(Expr::str(TASKS[5].1)))).cite("the keys of the notebook, web/notebook.js")
+        .ask(&["(remove|delete|hide) [(the|a|my)] (slider|sliders|checkbox|button|control|controls)"]).examples(&[("remove the slider", "ControlHelp[\"remove slider\"]")]),
+    Entry::run("SliderPlays[] -> Text", "how a slider moves by itself", Exact, |_, _| Ok(Out::Done(Expr::str(TASKS[4].1)))).cite("the play button beside a slider, web/cards.js")
+        .ask(&["play [the] slider [automatically]", "(make|let) [the] slider (move|play|run) [by itself] [automatically]", "(make|let) a graph move"]).examples(&[("play the slider automatically", "ControlHelp[\"animation\"]")]),
     Entry::means("CheckboxAlone -> DynamicModule", "a box to tick, and whether it is ticked", "DynamicModule[{a = True}, Row[{Checkbox[Dynamic[a]], Dynamic[If[a, \"ticked\", \"not ticked\"]]}, \" \"]]")
         .ask(&["[(make|create|show|give me|add)] [a] (checkbox|check box|tick box|tickbox|toggle|toggle switch|toggle button)"]).cite(TOLD)
         .examples(&[("checkbox", "DynamicModule[{a = True}, Row[{Checkbox[Dynamic[a]], Dynamic[If[a, \"ticked\", \"not ticked\"]]}, \" \"]]"), ("Part[ControlReplay[CheckboxAlone, {a -> False}], -1, 1, 2]", "\"not ticked\"")]),
