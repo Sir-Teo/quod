@@ -29,7 +29,7 @@ pub fn password(cx: &mut Cx, a: &[Expr]) -> R {
     let bits = k as f64 * n.to_f64().log2();
     // Half of all is the mean number of attempts
     let years = 2f64.powf((bits - 1.0 - 1e10f64.log2()).min(1000.0)) / 31_557_600.0;
-    let long = if years < 1.0 / 31_557_600.0 { "less than a second".into() } else if years < 1.0 / 8766.0 { "less than an hour".into() } else if years < 1.0 / 365.25 { "less than a day".into() } else if years < 1.0 { "less than a year".into() } else if years < 1e6 { format!("some {} years", crate::two_digits(years)) } else { "over a million years".to_string() };
+    let long = if years < 1.0 / 31_557_600.0 { "less than a second".into() } else if years < 1.0 / 8766.0 { "less than an hour".into() } else if years < 1.0 / 365.25 { "less than a day".into() } else if years < 1.0 { "less than a year".into() } else if years < 10.0 { format!("some {years:.1} years") } else if years < 1e6 { format!("some {} years", crate::two_digits(years)) } else { "over a million years".to_string() };
     cx.note("Only for a password that a machine or dice chose at random. One that a person thinks up is found much sooner, however long it is, and one that was used elsewhere at once");
     Ok(Out::Done(list(vec![rule("possibilities", Expr::int(all)), rule("bits", Expr::rat(quod_num::Rat::frac((bits * 10.0).round() as i64, 10))), rule("found after, with 10^10 attempts a second", Expr::str(&long))])))
 }

@@ -41,7 +41,7 @@ pub fn neat(r: Rat, of: &str) -> Expr {
 /// `100 ohm`, `10k`, `4k7`, `4R7`, `1 meg`, `100n`, `20 ma`: the letter of a prefix may stand alone or take the place of the point.
 /// `words` are the unit in small letters. A number without any unit is only an amount of ohms.
 fn part(t: &str, unit: &str, words: &[&str]) -> Option<Expr> {
-    let t = t.trim().replace('\u{2126}', "Ω").replace('μ', "µ");
+    let t = t.trim().replace('\u{2126}', "Ω").replace('μ', "µ").replace("kilohm", "kohm").replace("kiloohm", "kohm");
     if let Some(e) = unit::read_as(&t, unit).filter(|e| is(e, unit)) {
         return Some(e);
     }
