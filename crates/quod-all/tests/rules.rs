@@ -14,7 +14,9 @@ fn needs(manifest: &Path) -> Vec<String> {
 fn areas_know_only_the_contract() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let below = ["quod-num", "quod-expr", "quod-code"];
-    let mut bad: Vec<String> = needs(&root.join("crates/quod-area/Cargo.toml")).into_iter().filter(|n| !below.contains(&n.as_str())).map(|n| format!("quod-area needs {n}")).collect();
+    // The contract also hands on documents, which are data and know nothing but expressions; an area does not name that crate itself
+    assert_eq!(needs(&root.join("crates/quod-document/Cargo.toml")), ["quod-expr"]);
+    let mut bad: Vec<String> = needs(&root.join("crates/quod-area/Cargo.toml")).into_iter().filter(|n| !below.contains(&n.as_str()) && n != "quod-document").map(|n| format!("quod-area needs {n}")).collect();
     for a in quod_all::AREAS {
         let d = root.join("areas").join(a.name);
         let n = needs(&d.join("Cargo.toml"));

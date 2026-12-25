@@ -11,7 +11,7 @@ pub const TASKS: &[(&str, &str)] = &[
     ("export to markdown|export as markdown|convert to markdown", "Choose Export Markdown in the File menu. In code, DocumentText[notebook, \"Markdown\"] gives the text."),
     ("export to jupyter|export as ipynb|convert to jupyter|export to ipynb", "Choose Export Jupyter in the File menu. The cells keep their code, which only a Wolfram kernel can run there."),
     ("export to mathematica|export to wolfram language|use in mathematica|convert to mathematica", "Choose Export Wolfram Language in the File menu. You get a .wl file. Functions that only Quod has do not run in Mathematica."),
-    ("share|send|send someone|publish", "Choose Save as one web page in the File menu. The file has the notebook and the engine in it and opens in any browser, also without a connection. Nothing is sent anywhere by the notebook itself."),
+    ("share|send|send to a friend|send to someone|send someone|publish", "Choose Save as one web page in the File menu. The file has the notebook and the engine in it and opens in any browser, also without a connection. Nothing is sent anywhere by the notebook itself."),
     ("run|run a cell in|run all cells in|evaluate|run code in|execute a cell in", "Press Shift+Enter to run a cell and go on, or Ctrl+Enter to stay in it. Run all, at the top, runs everything."),
     ("stop|stop a calculation in|interrupt|cancel a calculation in", "Press Ctrl+. (the point), or the Stop button that is there while something runs."),
     ("undo|undo a change in|go back in", "Press Ctrl+Z, or the arrow at the top. Ctrl+Y brings it back."),

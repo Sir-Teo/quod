@@ -80,9 +80,11 @@ tip calculator
 ```
 
 - TipCalculator
+- TipForm
 - PercentCalculator
 - TemperatureConverter
 - LengthConverter
+- LengthForm
 - RuleOfThreeCalculator
 - RightTriangleCalculator
 - CircleCalculator

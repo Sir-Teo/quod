@@ -6,7 +6,7 @@
 //! - [`import()`]: Mathematica .nb, .wl and .m, Jupyter .ipynb, Markdown, and Quod's own HTML
 //! - [`export`]: Markdown, LaTeX, .ipynb, HTML, .wl
 //! - [`live`]: sliders, menus, fields and buttons inside an expression
-#![deny(unsafe_code)]
+#![forbid(unsafe_code)]
 pub mod code;
 pub mod export;
 pub mod format;

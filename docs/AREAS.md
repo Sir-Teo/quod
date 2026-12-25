@@ -8,7 +8,7 @@ This page is for people who write or read an area. What comes when is in the [pl
 
 | Crate | Job |
 |---|---|
-| `quod-area` | the contract: entries, kinds, units, pictures, sentences. An area sees this, `quod-expr`, `quod-num` and `quod-code`, and nothing else |
+| `quod-area` | the contract: entries, kinds, units, pictures, sentences. An area sees this, `quod-expr`, `quod-num` and `quod-code`, and nothing else. It hands on `quod-document` as `quod_area::document` |
 | `areas/*` | the subjects. None knows another, or the kernel, or the page |
 | `quod-host` | joins areas to the kernel: reads questions, chooses the form, builds the page, solves formulas, checks entries |
 | `quod-areas` | the list of areas, one line each in its `Cargo.toml` |

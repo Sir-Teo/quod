@@ -233,7 +233,7 @@ fn is_cells(e: &Expr) -> bool {
 /// Something with a mark of Markdown in it, so that no plain sentence is taken for it.
 fn read_markdown(t: &str) -> Option<Expr> {
     let t = t.trim().trim_start_matches(':').trim();
-    (t.starts_with(['#', '*', '-', '>', '`', '[']) || t.contains("**") || t.contains("](") || t.contains("\n") || t.matches(['*', '`', '_']).count() > 1).then(|| Expr::str(t))
+    (t.starts_with(['#', '*', '-', '>', '`', '[']) || t.contains("**") || t.contains("](") || t.contains("\n") || t.matches(['*', '`', '_', '$']).count() > 1 || t.split_once(". ").is_some_and(|(n, _)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))).then(|| Expr::str(t))
 }
 fn no_file(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| !t.trim().is_empty())
@@ -296,7 +296,7 @@ pub const AREA: Area = Area::new("documents", "Notebooks and documents", &[
     // ---------- in words ----------
     Entry::kind("NewTitle", "the title of a new document", no_file).read(|t| { let t = t.trim().trim_matches('"').trim(); (!t.is_empty() && t.len() < 200 && !t.contains(['[', '{', '='])).then(|| Expr::str(t)) }).samples(&[("Falling bodies", "\"Falling bodies\"")]),
     Entry::run("NewDocument[title: NewTitle = \"Untitled\"] -> Notebook", "an empty document with a title", Exact, named).cite(HAND)
-        .ask(&[concat!(make!(), " [(a|an)] [new] [empty] (notebook|document) (called|titled|named|with the title|with title) {title}"), concat!(make!(), " [(a|an)] [new] (notebook|document)"), "[(a|an)] (new|blank|empty) (notebook|document)"])
+        .ask(&[concat!(make!(), " [(a|an)] [new] [empty] (notebook|document) (called|titled|named|with the title|with title) {title}"), concat!(make!(), " [(a|an)] [new] (notebook|document)"), "[(a|an)] (new|blank|empty) [(blank|empty)] (notebook|document)"])
         .examples(&[("create a notebook called Falling bodies", "Notebook[{Cell[\"Falling bodies\", \"Title\"]}, WindowTitle -> \"Falling bodies\"]")]),
     Entry::kind("DocumentPattern", "a lab report, homework, meeting notes, an essay, a report, a calculation, study notes", |e| e.as_str().is_some_and(|t| help::template(t).is_some())).read(|t| help::template(t).map(|k| Expr::str(help::TEMPLATES[k].0.split('|').next().unwrap_or("")))).samples(&[("lab report", "\"lab report\""), ("meeting minutes", "\"meeting notes\"")]),
     Entry::run("DocumentTemplate[name: DocumentPattern] -> Notebook", "the headings that such a document usually has, to fill in", Exact, from_template).cite("headings that schools and offices commonly ask for; there is no standard")
