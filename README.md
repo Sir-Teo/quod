@@ -136,6 +136,7 @@ cargo build --release -p quod-cli && python3 tests/oracle/compare.py 1 50
 | `quod-expr` | expressions, both parsers, MathML and TeX output, saved form |
 | `quod-poly` | polynomials, factoring, Gröbner bases |
 | `quod-check` | the independent checker |
+| `quod-proof` | the checker of [proof files](proof/FORMAT.md), which needs nothing else from Quod; also a program, `quod-proof FILE` |
 | `quod-kernel`, `quod-code` | the [evaluator](docs/FOUNDATION.md), in which every value carries its conditions, and compiled numerics |
 | `quod-bridge` | what the kernel does not have itself, from the engine and the specialised crates; replies as screens show them |
 | `quod-engine` | older calculus, solvers and checks behind the bridge; plain-English input |

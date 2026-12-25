@@ -25,6 +25,7 @@ quod-expr    Expr Sym Leaf, parsers, printing, wire (the saved form)            
 quod-poly    Poly Sparse UPoly Gens, gcd, factoring, Groebner bases             uses num expr
 quod-code    Program Scalar Numeric Func Elementary: compiled numerics          uses num expr
 quod-check   Proof, and the checkers that alone can make one                    uses num expr poly
+quod-proof   the checker of proof files, see proof/FORMAT.md                    uses nothing, ever
 quod-numeric matrices of machine numbers                                        uses num expr
 quod-special special functions with error bounds                                uses num expr
 quod-kernel  Kernel Cx Prov Val Fact Registry Record Step                       uses all of the above

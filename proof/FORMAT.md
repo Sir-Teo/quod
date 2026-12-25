@@ -108,6 +108,8 @@ A part in brackets, by its first part:
 | `(=> A B C ...)` `(& A B C ...)` `(\| A B C ...)` | with three or more: `(=> A (=> B C))` and so on, from the right |
 | `(F A B ...)` in all other cases | F applied to A, the result to B, and so on. F is any expression |
 
+**The name of a letter** is asked for behind `fun`, `all`, `some`, `the`, `ge`, `ab` and `where`. An abbreviation that stands for a letter is not its name, and is refused there with `LETTER`.
+
 **A letter is not bound twice**, one inside the other: within `(all x E)` no `fun`, `all`, `some` or `the` that is written in the same line may bind x again. An abbreviation that was finished in an earlier line may hold any bound letters, since their names are gone. If an abbreviation has x as a free letter, `(all x ...)` around it binds that x too, just as if the expression stood there.
 
 `(+ A)` is a function (the sum of A and something), `(- A)` is a number. `(& p)` is a function and not a statement, so it is refused wherever a statement is asked for.
@@ -154,6 +156,7 @@ A part in brackets, by its first part:
 | `ax NAME [KIND]` | nothing | \|- the axiom | see below |
 | `df WORD [KIND]` | nothing | \|- (= WORD its definition) | WORD has a definition, in `base.txt` or by a `def` of the file above |
 
+- A line is one step, also with several k or t behind `mp` or `sp`. The results in between have to keep the limits, but only the last one is counted as a step and by its size.
 - h, k, e are names of steps **above** this line. All else are expressions, except x, NAME, WORD and KIND.
 - In `rw`, `(P s)` is finished as in section 4 and must be the same as the statement of h. The equation is used from left to right only. For the other direction: from `(= s t)` and `rf s` with `(fun u (= u s))` comes `(= t s)`.
 - `(all F)`: a statement `(all P)` for a letter P counts as well, for it is the same as `(all x (P x))`.
@@ -229,7 +232,7 @@ From suppositions that contradict each other everything follows. So a file can g
 - `where` gives **values** to letters. Each letter is free in some supposition, stands there once, and gets an expression of its own kind.
 - **Units** are the suppositions of the form `(Pos x)` for a letter x that has no value here. The example has to hold for every size of a unit.
 - No letter is free in a value except the letters of units.
-- If there is at least one unit, every value of the kind `num` must be a single product: a number, a letter, `(* a b)` or `(inv a)` of single products, or `(^ a n)` of a single product a and a written whole number n of at least 0. So a height of 10 metres and 2 seconds is no value. Values that are functions are not tested in this way.
+- If there is at least one unit, every value of the kind `num` must be a single product: a number, a letter, `(* a b)` or `(inv a)` of single products, or `(^ a n)` of a single product a and a written whole number n of at least 0. So a height of 10 metres and 2 seconds is no value. Neither is a multiple of `i`, which is a word and none of these. Values that are functions are not tested in this way.
 - `holds` has one THING for each supposition that is not a unit, in their order: `open`, or the name of a step. The statement of the step must be the same as the supposition with all values put in, and all suppositions of the step must be units.
 
 A supposition with `open`, and every supposition that is not a unit if `holds` is missing, is named to the reader as not shown. That is no reason to refuse, for nobody can give an example for the hypothesis of Riemann. `holds` is refused if every supposition is a unit, or if there is none.
@@ -336,7 +339,7 @@ Limits belong to the format. They are counted in the same way by every checker, 
 | units of multiplying out, section 7 | 20,000,000 |
 | exponent of an atom; binary digits in a polynomial, section 7 | 1,000,000; 70,000 |
 
-Depth and size hold for every finished expression that arises, also in between, also in the door: the results of putting in, the statements that are asked for, and all their parts. They are measured as if everything were written out. If an expression is kept once and used in many places, size and work are still counted for each place (store them beside it, and let them stop at a large number instead of overflowing 32 bits).
+Depth and size hold for every finished expression that arises, also in between, also in the door: the results of putting in, the statements that are asked for, and all their parts. They are measured as if everything were written out. A sum or a product of n terms in one pair of brackets has at least the depth 2n - 2, because `(+ A B)` is `((+ A) B)` and A holds all terms before the last. So 1001 terms are the most, and a longer sum needs brackets inside. If an expression is kept once and used in many places, size and work are still counted for each place (store them beside it, and let them stop at a large number instead of overflowing 32 bits).
 
 **Work.** It begins at 0 after `base.txt`, and is the sum of:
 
@@ -434,3 +437,4 @@ A first trial of the format existed before this text. What it did without saying
 12. **The list of questions is flat.** In the trial brackets around *and* depended on the shape of the expression.
 13. **Names that are alike** are refused only near a reserved word. Otherwise the reader is told, because `I` and `l` belong together in half of mechanics.
 14. **The remark in `false/`** stands in the second line, since the first line of a proof file is fixed.
+15. **Four sentences were added** while the first checker was written from this text, because it did not say: that an abbreviation is not the name of a letter; that `mp` and `sp` with several things are one step; that `i` is no part of a single product; how long a sum may be. No rule was changed.
