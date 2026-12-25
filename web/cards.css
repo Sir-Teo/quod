@@ -33,6 +33,28 @@
 .sources p { color: var(--dim); }
 .sources .claims { color: var(--ink); overflow-wrap: anywhere; }
 
+/* ---------- exercises ---------- */
+.layout:has(.exercise) { container: sheet / inline-size; white-space: normal; }
+.exercise .line { display: none; }
+.exercise td { vertical-align: top; }
+.exercise .try > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.exercise input { font: inherit; width: 11em; max-width: 100%; padding: 3px 7px; color: inherit; background: var(--page); border: 1px solid var(--axis); border-radius: 3px; }
+.exercise :is(button, a) { color: var(--checked); font-size: 15px; padding: 3px 0; }
+.exercise .told { font-size: 15px; color: var(--dim); max-width: 44ch; padding-top: 3px; }
+.exercise .told:empty { display: none; }
+.exercise .told.good { color: var(--proved); }
+.exercise .told.bad { color: var(--error); }
+
+@media screen {
+  @container sheet (width < 40rem) {
+    .layout .qb:has(tr.exercise) { width: auto; }
+    .layout .qb-grid:has(> tbody > tr.exercise), .layout .qb-grid:has(> tbody > tr.exercise) > tbody { display: block; }
+    .layout .qb-grid tr.exercise { display: grid; grid-template-columns: 2.4em minmax(0, 1fr); }
+    .layout .qb-grid tr.exercise > td { white-space: normal; }
+    .layout .qb-grid tr.exercise > td:last-child { grid-column: 2; padding: 0 0 1em; }
+  }
+}
+
 /* ---------- steps and working ---------- */
 ol.steps { counter-reset: step; display: grid; gap: 14px; }
 ol.steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); counter-increment: step; }
@@ -149,6 +171,9 @@ mtd { padding: .2em .5em; }
 }
 @media (forced-colors: active) { .mark { forced-color-adjust: none; } }
 @media print {
+  .exercise .line { display: inline; }
+  .exercise .try { display: none !important; }
+  .layout .key { break-before: page; }
   .more-steps, .sliders { display: none !important; }
   ol.steps[hidden], ol.steps li[hidden] { display: grid !important; }
   .mark, mtable { print-color-adjust: exact; -webkit-print-color-adjust: exact; }

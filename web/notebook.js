@@ -159,7 +159,7 @@ onmessage = async ({ data }) => {
     await ready;
     if (data.lend) { const n = enc.encode(data.lend + '\\n'), b = new Uint8Array(n.length + data.bytes.length); b.set(n); b.set(data.bytes, n.length); input(b); w.quod_lend(); return; }
     if (data.reset) w.quod_reset();
-    const [f, t] = data.records ? ['quod_stale', data.records] : data.pull ? ['quod_pull', data.pull] : data.plot ? ['quod_plot', data.plot] : data.names ? ['quod_names', ''] : ['quod_answer', data.who + '\\n' + data.text];
+    const [f, t] = data.records ? ['quod_stale', data.records] : data.pull ? ['quod_pull', data.pull] : data.plot ? ['quod_plot', data.plot] : data.names ? ['quod_names', ''] : data.value ? ['quod_value', data.value] : ['quod_answer', data.who + '\\n' + data.text];
     postMessage({ id: data.id, out: data.reset ? null : call(f, t, data.svg ? 1 : 0) });
   } catch (e) { postMessage({ id: data.id, crash: String(e && e.message || e) }); }
 };`;
@@ -566,6 +566,7 @@ function card(c, x) {
       if (!out || out.error) throw Error(out ? out.error : 'it was stopped');
       return out;
     },
+    value: async code => { const { out } = pumping ? {} : await engine.ask({ value: code }); return out ? out.value : null; },
     rules: ALONE ? null : 'docs/rule/', // a page that was saved stands by itself
     width: () => doc.clientWidth,
     wants: () => true,

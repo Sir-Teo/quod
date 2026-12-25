@@ -96,6 +96,7 @@ const kit = () => cards ??= QuodCards({
     if (!r.scene && !r.svg) throw Error(r.error || 'it was stopped');
     return r;
   },
+  value: code => busy ? Promise.resolve(null) : engine.reply({ kind: 'value', code }).then(r => r.value ?? null),
   rules: `${DOCS}rule/`,
   width: () => width,
   wants: () => false,

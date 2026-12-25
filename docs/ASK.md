@@ -32,6 +32,7 @@ In the browser, `quod-wasm` has these functions. The input of the first three is
 | `quod_lend()` | takes a file that calculations may read, until the page is closed: its name, a new line and its bytes; a name alone takes it back. Nothing is returned |
 | `quod_ask_reading()` | `{"reading": ...}`: how the text would be read, for showing it while somebody types; null where it is not understood or would take long to settle |
 | `quod_ask_next(millions)` | `{"card": ..., "more": true}` until `card` is null |
+| `quod_value()` | `{"value": "..."}`: what a call gives, as text, without touching the session; null if there is no value. The fields of a sheet of exercises ask with it |
 | `quod_plot(svg)` | a picture drawn again: `{"scene": ...}`, or `{"svg": "..."}` if `svg` is 1, or `{"error": "..."}`. The input is the window `x0 x1 y0 y1` with the width and height in pixels, or only the size, ` draft` behind them for fewer points, then a new line and the `source` of the scene |
 | `quod_pull()` | the call behind a drawing computed again after one of its handles was moved: `{"card": ..., "reading": "...", "query": "...", "call": "..."}` or `{"error": "..."}`. `query` asks for the page about it, `call` draws it. The input is `number x y` with the place in the units of the picture, or `number value 0` for a slider, and ` draft` behind it while something is moving: then `"draft": true` is in the reply, the picture may be coarser, and it has to be asked for again without the word before anybody keeps it. It ends with a new line and the `source` of the card |
 

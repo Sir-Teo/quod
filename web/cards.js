@@ -3,6 +3,7 @@
 //   ask(text, query)  a link or a button that asks another question       more(reply)  what to do with a picture that was moved
 //   open(code)        opens code in a notebook, or null                   say(text)    tells it to a screen reader
 //   pull(msg), draw(msg)  promises of the engine's reply                  width()      how much room there is
+//   value(code)       a promise of what code gives, as text, or null while the engine is busy
 //   wants()           are the steps to be open from the start?           rules         the way to the pages of the rules, or null
 'use strict';
 const QuodCards = host => {
@@ -170,8 +171,47 @@ const CARDS = {
   'number-line': c => [[], numberLine(c.spans)],
   drawing: c => [[c.code ? host.open(c.code) : null], ...drawing(c)],
   // The engine wrote the markup and escaped what people wrote in it
-  layout: c => [[c.code ? host.open(c.code) : null], wide(el('div', { className: 'layout', innerHTML: c.html }), c.title)],
+  layout: c => {
+    const box = el('div', { className: 'layout', innerHTML: c.html });
+    return [[c.code ? host.open(c.code) : null], wide(box, c.title), exercises(box)];
+  },
 };
+
+// ---------- exercises ----------
+/** A sheet of exercises gets a field for each answer, and so does a single one. On paper it is a sheet again, with lines to write on. */
+function exercises(box) {
+  // The last line of a sheet names it, whatever it was asked for with
+  const [all, kind, topic, level, number, count] = / comes again with ((Exercise|ExerciseSheet)\["([^"]+)", "(\w+)", (\d+), (\d+)\])/.exec(box.textContent)?.slice(1) || [];
+  if (!all || !host.value) return null;
+  const done = new Set(), score = el('p', { className: 'score', role: 'status' });
+  const field = (one, k, of) => {
+    const input = el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: false, ariaLabel: `Answer to exercise ${k + 1}` });
+    const told = el('p', { className: 'told', role: 'status' });
+    let hint = 0;
+    const tell = (v, kind = '') => { told.className = `told ${kind}`; told.replaceChildren(prose(v)); };
+    const get = async (code, put) => { const v = await host.value(code).catch(() => null); if (v == null) tell('That could not be done just now. Try it again in a moment.'); else put(v); };
+    const mark = v => {
+      const right = /^Right\./.test(v);
+      tell(v, right ? 'good' : /^Not right/.test(v) ? 'bad' : '');
+      if (right) done.add(k); else done.delete(k);
+      score.textContent = done.size && of > 1 ? `${done.size} of ${of} right` : '';
+    };
+    const check = () => input.value.trim() && get(`CheckExercise[${one}, ${JSON.stringify(input.value)}]`, mark);
+    const small = (text, onclick) => el('button', { type: 'button', onclick, ariaLabel: `${text}, exercise ${k + 1}` }, text);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); check(); } });
+    return el('div', { className: 'try' }, el('div', {}, input, small('Check', check), small('Hint', () => get(`HintFor[${one}, ${hint + 1}]`, v => { hint++; tell(v); })), host.ask('Solution', `SolutionOf[${one}]`)), told);
+  };
+  if (kind === 'Exercise') return el('div', { className: 'exercise' }, field(all, 0, 1), el('div', { className: 'more-steps' }, host.ask('Another one like this', `AnotherOne[${all}]`)));
+  [...box.querySelectorAll('td')].filter(d => /^_{9,}$/.test(d.textContent)).forEach((cell, k) => {
+    cell.parentNode.classList.add('exercise');
+    cell.replaceChildren(el('span', { className: 'line' }, cell.textContent), field(`ExercisesOf[${all}][[${k + 1}]]`, k, +count));
+  });
+  // The key goes onto a page of its own
+  [...box.querySelectorAll('.qb-bold')].find(d => d.textContent.startsWith('Answers to sheet'))?.parentNode.classList.add('key');
+  const next = (l, n) => `Practice["${topic}", ${count}, "${l}", ${n}]`;
+  return el('div', { className: 'more-steps' }, score, host.ask('Another sheet like this', next(level, +number + 1)), level === 'hard' ? null : host.ask('A harder one', next(level === 'easy' ? 'medium' : 'hard', number)),
+    box.textContent.includes('Answers to sheet') ? null : host.ask('Answers', `AnswerKey[${all}]`));
+}
 
 // ---------- pictures ----------
 const save = (blob, name) => { const a = el('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };

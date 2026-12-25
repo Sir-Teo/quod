@@ -77,6 +77,8 @@ const KINDS = {
     input(b);
     wasm.quod_lend();
   },
+  /** What a call gives, as text, without disturbing the page. */
+  value({ id, code }) { postMessage({ id, ...call('quod_value', code) }); },
   /** A picture drawn again, for another window or as SVG. */
   plot({ id, source, box, svg }) {
     postMessage({ id, ...call('quod_plot', `${box.join(' ')}\n${source}`, svg ? 1 : 0) });

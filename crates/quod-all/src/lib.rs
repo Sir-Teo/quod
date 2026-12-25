@@ -26,6 +26,11 @@ impl quod_host::World for Here {
         quod_ask::svg(&shared().kernel(), e)
     }
 }
+/// What a call gives, as text: a string without its quotes. The session is left as it was.
+pub fn value(k: &quod_kernel::Kernel, call: &str) -> Option<String> {
+    let v = k.fork().answer(&quod_expr::parse(call).ok()?, quod_host::page::limits(100_000_000)).value().ok()?.clone();
+    Some(v.as_str().map_or_else(|| v.to_string(), str::to_string))
+}
 /// The system that whoever asks in words shares. It holds no definitions, so it is made once.
 pub fn shared() -> &'static quod_host::System {
     static SYSTEM: std::sync::LazyLock<quod_host::System> = std::sync::LazyLock::new(system);
