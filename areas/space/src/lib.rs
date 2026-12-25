@@ -66,7 +66,7 @@ const ENTRIES: &[Entry] = &[
         .examples(&[("facts about vega", "{\"name\" -> \"Vega\", \"what it is\" -> \"star\", \"constellation\" -> \"Lyra\", \"brightness\" -> 3/100, \"distance\" -> Quantity[25, \"ly\"], \"spectral type\" -> \"A0Va\", \"surface temperature\" -> Quantity[9550, \"K\"], \"radius in Suns\" -> 141/50, \"mass in Suns\" -> 213/100, \"light in Suns\" -> 60}"), ("SpaceFacts[\"Titan\"][[3]]", "\"diameter\" -> Quantity[5150, \"km\"]"), ("SpaceFacts[\"Zorg\"]", "refused a star, a galaxy")]),
     Entry::run("SpaceDistance[thing: SpaceThing] -> Any", "how far a star, a galaxy or a nebula is away, and when its light left; for moons, comets and dwarf planets their orbit", Sourced, things::distance).cite(SKY)
         .ask(&[])
-        .examples(&[("SpaceDistance[\"Polaris\"][[1]]", "\"distance\" -> Quantity[432, \"ly\"]")]),
+        .examples(&[("SpaceDistance[\"Polaris\"][[1]]", "\"distance\" -> Quantity[432, \"ly\"]"), ("SpaceDistance[\"Polaris\"][[-1]]", "\"its light left\" -> \"432 years ago\"")]),
     Entry::means("SunDistance[] -> Length", "how far the Sun is away, on average", "SpaceDistance[\"Sun\"]")
         .ask(&["how (far|far away) is the sun [away] (from earth|from us|from here|from the earth|)", "distance (to|of|from earth to|from the earth to) the sun"])
         .examples(&[("how far is the sun", "Quantity[149600000, \"km\"]")]),
@@ -151,7 +151,7 @@ const ENTRIES: &[Entry] = &[
         .examples(&[("brightest star in orion", "{\"Rigel\" -> 9/50}")]),
     Entry::run("Constellations[] -> List", "the names of the 88 constellations", Sourced, figures::names).cite(BORDERS)
         .ask(&["constellations", "all constellations", "list of constellations", "names of constellations", "the 88 constellations", "names of the constellations"])
-        .examples(&[("Length[Constellations[]]", "88")]),
+        .examples(&[("Length[Constellations[]]", "88"), ("Constellations[][[1]]", "\"Andromeda\"")]),
     Entry::means("ConstellationCount[] -> Integer", "how many constellations there are", "Length[Constellations[]]")
         .ask(&["how many constellations (are there|exist|)", "number of constellations"])
         .examples(&[("how many constellations are there", "88")]),
@@ -160,7 +160,7 @@ const ENTRIES: &[Entry] = &[
         .examples(&[("zodiac sign for 12 may", "\"Taurus\""), ("star sign of 1 january", "\"Capricorn\""), ("ZodiacSign[{2, 19}]", "\"Pisces\"")]),
     Entry::run("ZodiacSigns[] -> List", "the twelve signs of the zodiac and their dates", Sourced, figures::signs).cite(BORDERS)
         .ask(&["zodiac signs", "star signs", "signs of the zodiac", "the twelve signs of the zodiac", "dates of the zodiac signs", "zodiac dates", "zodiac signs dates", "zodiac signs and their dates", "list of zodiac signs", "star sign dates", "zodiac"])
-        .examples(&[("ZodiacSigns[][[2]]", "\"Taurus\" -> \"20 April to 20 May\"")]),
+        .examples(&[("ZodiacSigns[][[2]]", "\"Taurus\" -> \"20 April to 20 May\""), ("ZodiacSigns[][[-1]]", "\"Pisces\" -> \"19 February to 20 March\"")]),
     Entry::run("SignDates[sign: ZodiacName] -> Text", "the days of a sign of the zodiac", Sourced, figures::sign_dates).cite(BORDERS)
         .ask(&["(dates|days|dates of|days of|dates for|birthday|birthdays) [of] {sign}", "{sign} (dates|days|birthdays|birth dates|zodiac dates|star sign dates|date range|season)", "(when is|when does) {sign} (start|begin|end|season|)", "when is somebody (a|an) {sign}", "what dates are {sign}", "{sign} birthday (dates|date)"])
         .examples(&[("aries dates", "\"21 March to 19 April\"")]),
@@ -189,7 +189,7 @@ const ENTRIES: &[Entry] = &[
         .examples(&[("how many exoplanets are known", "\"more than 6,300\"")]),
     Entry::run("MildExoplanets[count: Integer = 10] -> List", "the nearest small planets at a distance from their star where water could be liquid", Sourced, exoplanets::mild).cite(WORLDS)
         .ask(&["(habitable planets|habitable exoplanets|potentially habitable planets|potentially habitable exoplanets|earth like planets|earth-like planets|planets like earth|earthlike planets|nearest habitable planet|closest habitable planet|nearest habitable planets|nearest earth-like planet|closest earth-like planet|planets where life could exist|planets that could support life|planets in the habitable zone|exoplanets in the habitable zone)", "(closest|nearest) potentially habitable (planet|exoplanet)"])
-        .examples(&[("First[MildExoplanets[3]]", "\"Proxima Centauri b\" -> Quantity[211/50, \"ly\"]")]),
+        .examples(&[("Length[MildExoplanets[3]]", "3"), ("First[MildExoplanets[3]]", "\"Proxima Centauri b\" -> Quantity[211/50, \"ly\"]")]),
     Entry::run("HabitableZone[radius: Number, temperature: Temperature] -> List", "how far from a star water could be liquid on a planet, from the radius of the star in Suns and its temperature", Machine, exoplanets::habitable).cite(ZONE)
         .ask(&["habitable zone (of|for|around) a star [with] [a] radius [of] {radius} (suns|solar radii|times the sun|) [and] [with] [a] temperature [of] {temperature}"])
         .examples(&[("HabitableZone[1, Quantity[5772, \"K\"]]", "{\"from\" -> Quantity[951/1000, \"au\"], \"to\" -> Quantity[42/25, \"au\"]}"), ("HabitableZone[2, Quantity[20000, \"K\"]]", "refused 2600 to 7200 K")]),
