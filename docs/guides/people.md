@@ -114,4 +114,3 @@ Of living people only holders of public office and winners of these prizes are i
 
 - What a name means and where it comes from.
 - Names in other countries than the United States.
-- Events: battles, treaties and discoveries by date.

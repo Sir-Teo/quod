@@ -1,0 +1,339 @@
+s football|soccer|association football
+s futsal|indoor football
+s beach soccer|beach football
+s basketball
+s 3x3 basketball|3x3|three on three basketball|3 on 3 basketball
+s american football|gridiron|nfl football
+s rugby union|rugby|rugby football
+s rugby sevens|sevens|rugby 7s
+s rugby league
+s ice hockey
+s field hockey
+s handball|team handball
+s volleyball|indoor volleyball
+s beach volleyball
+s tennis|lawn tennis
+s table tennis|ping pong|ping-pong
+s badminton
+s squash
+s padel|padel tennis
+s pickleball
+s baseball
+s softball
+s cricket
+s golf
+s bowling|ten-pin bowling|tenpin bowling|10-pin bowling
+s snooker
+s pool|pool billiards|eight-ball|8-ball|nine-ball|9-ball|pocket billiards
+s darts
+s water polo|waterpolo
+s curling
+s boxing
+s netball
+s lacrosse|field lacrosse
+s australian rules football|australian football|afl|aussie rules|footy
+s kabaddi
+s fencing
+s judo
+s sumo|sumo wrestling
+s running track|athletics track|track|track and field|athletics|400 m track
+s swimming|swimming pool|olympic pool|olympic size pool|olympic-size pool|olympic swimming pool|olympic size swimming pool|olympic-size swimming pool|50 m pool
+s hurdles|hurdling
+s shot put|shot|shotput
+s discus|discus throw
+s hammer throw|hammer
+s javelin|javelin throw
+s triathlon
+s hockey
+c World Cup|fifa world cup|football world cup|soccer world cup|men's world cup|mens world cup|world cup in football|world cup of football|fifa men's world cup
+c Women's World Cup|womens world cup|women world cup|fifa women's world cup|fifa womens world cup|women's football world cup|women's soccer world cup
+c European Championship|euro|euros|the euros|uefa euro|european football championship|european cup of nations|uefa european championship|euro cup|european championships
+c Copa América|copa america|south american championship|copa
+c Africa Cup of Nations|african cup of nations|afcon|africa cup|african cup|can
+c Asian Cup|afc asian cup|asia cup of football|asian football championship
+c Gold Cup|concacaf gold cup
+c Champions League|uefa champions league|european cup|ucl|european champions cup|champions cup|european champion clubs' cup
+c English league|premier league|english premier league|epl|english football league|english championship|english football championship|english football champions|england league|first division|english first division
+c Bundesliga|german football championship|german championship|german league|german football league|german football champions|german football champion
+c La Liga|laliga|spanish league|spanish football league|spanish championship|primera division|spanish football championship|spanish football champions
+c Serie A|italian league|italian football league|italian championship|scudetto|italian football championship|italian football champions
+c Super Bowl|superbowl|nfl championship|nfl title|nfl|nfl champions|super bowl champions
+c NBA Finals|nba|nba championship|nba title|nba finals|nba champions|basketball championship
+c World Series|mlb|mlb championship|baseball championship|baseball world series|major league baseball
+c Stanley Cup|nhl|nhl championship|stanley cup finals|ice hockey championship nhl
+c Rugby World Cup|rugby union world cup|men's rugby world cup|world cup in rugby|world cup of rugby
+c Cricket World Cup|men's cricket world cup|world cup in cricket|world cup of cricket|odi world cup|icc cricket world cup
+c Formula One|formula 1|f1|formula 1 world|f1 world|formula one world|f1 world championship|formula one world championship|formula 1 world championship|f1 championship|formula one championship|world drivers' championship|f1 drivers championship|grand prix world championship
+c Wimbledon, men|wimbledon men's singles|wimbledon mens singles|wimbledon gentlemen's singles|wimbledon men|wimbledon men's|wimbledon mens|wimbledon gentlemen's|wimbledon gentlemens|wimbledon championships men's singles|wimbledon championships mens singles|wimbledon championships gentlemen's singles|wimbledon championships men|wimbledon championships men's|wimbledon championships mens|wimbledon championships gentlemen's|wimbledon championships gentlemens|wimbledon title men's singles|wimbledon title mens singles|wimbledon title gentlemen's singles|wimbledon title men|wimbledon title men's|wimbledon title mens|wimbledon title gentlemen's|wimbledon title gentlemens|wimbledon tennis men's singles|wimbledon tennis mens singles|wimbledon tennis gentlemen's singles|wimbledon tennis men|wimbledon tennis men's|wimbledon tennis mens|wimbledon tennis gentlemen's|wimbledon tennis gentlemens|men's wimbledon|gentlemen's wimbledon|mens wimbledon|wimbledon|wimbledon championships|wimbledon title|wimbledon tennis
+c Wimbledon, women|wimbledon women's singles|wimbledon womens singles|wimbledon ladies' singles|wimbledon women|wimbledon women's|wimbledon womens|wimbledon ladies'|wimbledon ladies|wimbledon championships women's singles|wimbledon championships womens singles|wimbledon championships ladies' singles|wimbledon championships women|wimbledon championships women's|wimbledon championships womens|wimbledon championships ladies'|wimbledon championships ladies|wimbledon title women's singles|wimbledon title womens singles|wimbledon title ladies' singles|wimbledon title women|wimbledon title women's|wimbledon title womens|wimbledon title ladies'|wimbledon title ladies|wimbledon tennis women's singles|wimbledon tennis womens singles|wimbledon tennis ladies' singles|wimbledon tennis women|wimbledon tennis women's|wimbledon tennis womens|wimbledon tennis ladies'|wimbledon tennis ladies|women's wimbledon|ladies' wimbledon|womens wimbledon
+c US Open, men|us open men's singles|us open mens singles|us open gentlemen's singles|us open men|us open men's|us open mens|us open gentlemen's|us open gentlemens|us open tennis men's singles|us open tennis mens singles|us open tennis gentlemen's singles|us open tennis men|us open tennis men's|us open tennis mens|us open tennis gentlemen's|us open tennis gentlemens|us open in tennis men's singles|us open in tennis mens singles|us open in tennis gentlemen's singles|us open in tennis men|us open in tennis men's|us open in tennis mens|us open in tennis gentlemen's|us open in tennis gentlemens|american open men's singles|american open mens singles|american open gentlemen's singles|american open men|american open men's|american open mens|american open gentlemen's|american open gentlemens|men's us open|gentlemen's us open|mens us open|us open|us open tennis|us open in tennis|american open
+c US Open, women|us open women's singles|us open womens singles|us open ladies' singles|us open women|us open women's|us open womens|us open ladies'|us open ladies|us open tennis women's singles|us open tennis womens singles|us open tennis ladies' singles|us open tennis women|us open tennis women's|us open tennis womens|us open tennis ladies'|us open tennis ladies|us open in tennis women's singles|us open in tennis womens singles|us open in tennis ladies' singles|us open in tennis women|us open in tennis women's|us open in tennis womens|us open in tennis ladies'|us open in tennis ladies|american open women's singles|american open womens singles|american open ladies' singles|american open women|american open women's|american open womens|american open ladies'|american open ladies|women's us open|ladies' us open|womens us open
+c French Open, men|french open men's singles|french open mens singles|french open gentlemen's singles|french open men|french open men's|french open mens|french open gentlemen's|french open gentlemens|roland garros men's singles|roland garros mens singles|roland garros gentlemen's singles|roland garros men|roland garros men's|roland garros mens|roland garros gentlemen's|roland garros gentlemens|roland-garros men's singles|roland-garros mens singles|roland-garros gentlemen's singles|roland-garros men|roland-garros men's|roland-garros mens|roland-garros gentlemen's|roland-garros gentlemens|french open tennis men's singles|french open tennis mens singles|french open tennis gentlemen's singles|french open tennis men|french open tennis men's|french open tennis mens|french open tennis gentlemen's|french open tennis gentlemens|men's french open|gentlemen's french open|mens french open|french open|roland garros|roland-garros|french open tennis
+c French Open, women|french open women's singles|french open womens singles|french open ladies' singles|french open women|french open women's|french open womens|french open ladies'|french open ladies|roland garros women's singles|roland garros womens singles|roland garros ladies' singles|roland garros women|roland garros women's|roland garros womens|roland garros ladies'|roland garros ladies|roland-garros women's singles|roland-garros womens singles|roland-garros ladies' singles|roland-garros women|roland-garros women's|roland-garros womens|roland-garros ladies'|roland-garros ladies|french open tennis women's singles|french open tennis womens singles|french open tennis ladies' singles|french open tennis women|french open tennis women's|french open tennis womens|french open tennis ladies'|french open tennis ladies|women's french open|ladies' french open|womens french open
+c Australian Open, men|australian open men's singles|australian open mens singles|australian open gentlemen's singles|australian open men|australian open men's|australian open mens|australian open gentlemen's|australian open gentlemens|australian open tennis men's singles|australian open tennis mens singles|australian open tennis gentlemen's singles|australian open tennis men|australian open tennis men's|australian open tennis mens|australian open tennis gentlemen's|australian open tennis gentlemens|men's australian open|gentlemen's australian open|mens australian open|australian open|australian open tennis
+c Australian Open, women|australian open women's singles|australian open womens singles|australian open ladies' singles|australian open women|australian open women's|australian open womens|australian open ladies'|australian open ladies|australian open tennis women's singles|australian open tennis womens singles|australian open tennis ladies' singles|australian open tennis women|australian open tennis women's|australian open tennis womens|australian open tennis ladies'|australian open tennis ladies|women's australian open|ladies' australian open|womens australian open
+c Tour de France|tour|le tour|tour de france men
+c Masters|masters tournament|the masters|us masters|masters golf|augusta masters|golf masters
+m Australasia
+m Bohemia
+m British West Indies
+m Ceylon
+m Chinese Taipei|taiwan
+m East Germany|gdr|german democratic republic
+m FR Yugoslavia
+m Formosa
+m Great Britain|united kingdom|uk|gb|britain|team gb|england
+m Independent Olympic Athletes
+m Independent Olympic Participants
+m Individual Neutral Athletes
+m Ireland|republic of ireland
+m Ivory Coast|cote d'ivoire
+m Macedonia
+m Mixed team
+m Netherlands Antilles
+m Olympic Athletes from Russia
+m ROC|russian olympic committee
+m Refugee Olympic Team
+m Russian Empire
+m Serbia and Montenegro
+m Soviet Union|ussr|cccp
+m Unified Team|eun
+m United Arab Republic
+m United Team of Germany
+m Virgin Islands
+m West Germany|frg
+t Afghanistan
+t Albania
+t Alderney
+t Algeria
+t American Samoa
+t Andorra
+t Angola
+t Anguilla
+t Antigua and Barbuda
+t Argentina|argentine|albiceleste
+t Armenia
+t Aruba
+t Australia
+t Austria
+t Azerbaijan
+t Bahamas
+t Bahrain
+t Bangladesh
+t Barbados
+t Basque Country
+t Belarus
+t Belgium
+t Belize
+t Benin
+t Bermuda
+t Bhutan
+t Bolivia
+t Bonaire
+t Bosnia and Herzegovina|bosnia
+t Botswana
+t Brazil|brasil|brazilian|selecao
+t British Virgin Islands
+t Brunei
+t Bulgaria
+t Burkina Faso
+t Burundi
+t Cambodia
+t Cameroon
+t Canada
+t Cape Verde
+t Catalonia
+t Cayman Islands
+t Central African Republic
+t Chad
+t Chile
+t China|china pr
+t Colombia
+t Comoros
+t Congo
+t Cook Islands
+t Costa Rica
+t Croatia
+t Cuba
+t Curaçao
+t Cyprus
+t Czech Republic|czechia
+t Czechoslovakia
+t DR Congo|congo dr|democratic republic of the congo
+t Denmark
+t Djibouti
+t Dominica
+t Dominican Republic
+t Ecuador
+t Egypt
+t El Salvador
+t England|english|three lions
+t Equatorial Guinea
+t Eritrea
+t Estonia
+t Eswatini|swaziland
+t Ethiopia
+t Faroe Islands
+t Fiji
+t Finland
+t France|french|les bleus
+t French Guiana
+t Gabon
+t Gambia
+t Georgia
+t German DR|east germany|gdr
+t Germany|west germany|german|germans
+t Ghana
+t Gibraltar
+t Greece
+t Greenland
+t Grenada
+t Guadeloupe
+t Guam
+t Guatemala
+t Guernsey
+t Guinea
+t Guinea-Bissau
+t Guyana
+t Haiti
+t Honduras
+t Hong Kong
+t Hungary
+t Iceland
+t India
+t Indonesia
+t Iran
+t Iraq
+t Isle of Man
+t Isle of Wight
+t Israel
+t Italy|italian|azzurri
+t Ivory Coast|cote d'ivoire
+t Jamaica
+t Japan
+t Jersey
+t Jordan
+t Kazakhstan
+t Kenya
+t Kosovo
+t Kuwait
+t Kyrgyzstan
+t Laos
+t Latvia
+t Lebanon
+t Lesotho
+t Liberia
+t Libya
+t Liechtenstein
+t Lithuania
+t Luxembourg
+t Macau
+t Madagascar
+t Malawi
+t Malaysia
+t Maldives
+t Mali
+t Malta
+t Martinique
+t Mauritania
+t Mauritius
+t Mexico
+t Moldova
+t Mongolia
+t Montenegro
+t Montserrat
+t Morocco
+t Mozambique
+t Myanmar
+t Namibia
+t Nepal
+t Netherlands|holland|the netherlands|dutch
+t New Caledonia
+t New Zealand
+t Nicaragua
+t Niger
+t Nigeria
+t North Korea
+t North Macedonia|macedonia
+t Northern Ireland
+t Norway
+t Oman
+t Padania
+t Pakistan
+t Palestine
+t Panama
+t Papua New Guinea
+t Paraguay
+t Peru
+t Philippines
+t Poland
+t Portugal
+t Puerto Rico
+t Qatar
+t Republic of Ireland|ireland|eire
+t Romania
+t Russia|soviet union|ussr
+t Rwanda
+t Réunion
+t Saint Kitts and Nevis
+t Saint Lucia
+t Saint Martin
+t Saint Vincent and the Grenadines
+t Samoa
+t San Marino
+t Saudi Arabia
+t Scotland
+t Senegal
+t Serbia
+t Seychelles
+t Shetland
+t Sierra Leone
+t Singapore
+t Sint Maarten
+t Slovakia
+t Slovenia
+t Solomon Islands
+t Somalia
+t South Africa
+t South Korea|korea|korea republic
+t South Sudan
+t Spain|spanish|la roja
+t Sri Lanka
+t Sudan
+t Suriname
+t Sweden
+t Switzerland
+t Syria
+t São Tomé and Príncipe
+t Tahiti
+t Taiwan
+t Tajikistan
+t Tanzania
+t Thailand
+t Timor-Leste
+t Togo
+t Tonga
+t Trinidad and Tobago|trinidad
+t Tunisia
+t Turkey|turkiye
+t Turkmenistan
+t Turks and Caicos Islands
+t Uganda
+t Ukraine
+t United Arab Emirates|uae|emirates
+t United States|usa|us|u.s.|u.s.a.|america|united states of america|usmnt
+t United States Virgin Islands
+t Uruguay
+t Uzbekistan
+t Vanuatu
+t Venezuela
+t Vietnam
+t Vietnam Republic
+t Wales
+t Yemen
+t Ynys Môn
+t Yugoslavia
+t Zambia
+t Zanzibar
+t Zimbabwe
+t Åland Islands

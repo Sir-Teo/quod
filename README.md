@@ -188,5 +188,5 @@ The facts in `crates/quod-facts/data` (countries, elements, constants, planets) 
 their own terms, mostly CC BY 4.0, which asks for visible credit. They are listed in
 [DATA-LICENSES.md](crates/quod-facts/data/DATA-LICENSES.md). The tables of the areas name their sources in their first lines. The site credits all of them in `web/credits.html`; a test fails if one is missing there.
 
-A few tables of materials in `areas/heat` and rocks in `areas/earth` come from Wikipedia under CC BY-SA 4.0: whoever passes on a changed
+A few tables of materials in `areas/heat` and rocks in `areas/earth`, the events in `areas/chronicle` and the champions, medals and records in `areas/sport` come from Wikipedia under CC BY-SA 4.0: whoever passes on a changed
 version of those tables has to keep that licence. The code around them stays MIT.
