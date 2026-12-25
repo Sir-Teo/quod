@@ -32,7 +32,6 @@ boiling point of water in fahrenheit	has	212 °F
 integral of 1/x over 1<=x<=2	value	Log[2]
 double integral of x^2 over x^2+y^2 <= 4	value	4*Pi
 double integral of x+y over 0<=x<=1, 0<=y<=2	value	3
-directional derivative of sin(x) y at (0,1) toward (1,1)	value	(1/2)*2^(1/2)
 tangent plane to x^2+y^2+z^2 = 9 at (1,2,2)	text	2*x + 4*y + 4*z = 18
 tangent plane to x^2+y^2+z^2 = 9 at (1,2,3)	declines	
 # --- matrices

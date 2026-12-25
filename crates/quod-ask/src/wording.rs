@@ -187,7 +187,6 @@ pub fn rephrase(t: &str) -> Vec<String> {
         ("(find|solve) (x|theta) (if|when|given|where|for) (that) * (and|where|when|if|given|with) (x|theta) (is) (an) obtuse (angle)", "solve $1 for 90 < x < 180 degrees"),
         ("(find|solve) (x|theta) (if|when|given|where|for) (that) * (and|where|when|if|given|with) (x|theta) (is) (a) reflex (angle)", "solve $1 for 180 < x < 360 degrees"),
         ("(a|an|the|my) * (costs|cost|is|was|priced) (at) * (and) with|has (a) * discount|off (,) (what|how) (much) (do|will|would|does|is) (i|you|it|the) (have) (to) (pay|cost|price)", "$2 with $3 off"),
-        ("project (the) (vector) * onto|on (the) (vector) *", "projection of $1 onto $2"),
         ("(what) (is) (the) density of|if (a|an) (object|mass) (mass|of) * with|and|has|in (a) (volume) (of|is) *", "$1 / $2"),
         ("(what) (is) (the) density if|when (the) mass is * and (the) volume is *", "$1 / $2"),
         ("(3d) surface|3d plot|graph (of) *", "plot z = $1"),

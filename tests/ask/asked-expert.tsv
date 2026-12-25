@@ -13,7 +13,6 @@ volume of the solid when y = sqrt(x), 0<=x<=4 is rotated about the x-axis	value	
 tangent plane to z = x^2 + y^2 at (1,1)	has	z = 2*(x + y - 1)
 implicit derivative dy/dx of x^2 + x y + y^2 = 7	value	-(2*x + y)/(x + 2*y)
 ∫ ln(x)/(1+x^2) dx from 0 to ∞	value	0
-directional derivative of x^2 y at (1,2) in direction (3,4)	value	16/5
 laplacian of 1/sqrt(x^2+y^2+z^2)	value	0
 # --- differential equations
 logistic equation y' = r y (1 - y/K)	has	y[x] = K

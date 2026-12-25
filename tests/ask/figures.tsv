@@ -1,4 +1,4 @@
-# Shapes, triangles and solids.
+# Shapes, triangles and solids; vectors.
 # Written by scripts/ask/corpus.py. Change it there.
 # --- flat shapes
 area of a circle with radius 5	value	25*Pi
@@ -19,6 +19,14 @@ sum of interior angles of a hexagon	has	720
 interior angle of a regular octagon	has	135
 area of a sector with radius 6 and angle 60 degrees	value	6*Pi
 arc length of radius 10 and angle 90 degrees	value	5*Pi
+# --- vectors
+dot product of (1,2,3) and (4,5,6)	value	32
+cross product of (1,0,0) and (0,1,0)	text	{0, 0, 1}
+length of the vector (3,4,12)	value	13
+angle between (1,0) and (1,1)	has	45°
+cross product (1,0,0) x (0,1,0)	has	{0, 0, 1}
+directional derivative of x^2 y at (1,2) in direction (3,4)	value	16/5
+directional derivative of sin(x) y at (0,1) toward (1,1)	value	(1/2)*2^(1/2)
 # --- triangles
 hypotenuse of a right triangle with legs 3 and 4	value	5
 right triangle with legs 5 and 12	has	13

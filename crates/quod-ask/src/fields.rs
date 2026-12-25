@@ -51,7 +51,7 @@ fn planes(t: &str) -> Reply {
     }) {
         return Some(r);
     }
-    if let Some(r) = try_fit(t, &["(what|find) (is) (the) (equation) (of) (the) tangent plane to|of (the) (surface) (graph) (of) * at (the) (point) *"], |c| {
+    try_fit(t, &["(what|find) (is) (the) (equation) (of) (the) tangent plane to|of (the) (surface) (graph) (of) * at (the) (point) *"], |c| {
         let f = surface(c[0])?;
         let p = coordinates(c[1])?;
         let (x, y) = (s("x"), s("y"));
@@ -67,27 +67,6 @@ fn planes(t: &str) -> Reply {
         let plane = tidy(&sp::expand(&add(&h, &add(&mul(&a, &sub(&x, &p[0])), &mul(&b, &sub(&y, &p[1]))))));
         let r = equals(&s("z"), &plane);
         Some(Ok(Found::new(AREA, format!("tangent plane to z = {f} at ({}, {})", p[0], p[1])).answer("Tangent plane", vec![Piece::from(&r)], Grade::EXACT, "Exact derivatives at the point").value(&r).steps(vec![Step::new("Height at the point", format!("z = {h}")), Step::new("Slopes along x and y", format!("{a} and {b}")), Step::new("The plane through the point with these slopes", format!("z = {h} + ({a})*(x - ({})) + ({b})*(y - ({}))", p[0], p[1]))]).about(Subject::Picture(f))))
-    }) {
-        return Some(r);
-    }
-    const AT_FIRST: &str = "(what|find) (is) (the) directional derivative of * at (the) (point) * in|along|toward|towards (the) (direction) (of) (the) (vector) *";
-    try_fit(t, &[AT_FIRST, "(what|find) (is) (the) directional derivative of * in|along|toward|towards (the) (direction) (of) (the) (vector) * at (the) (point) *"], |c| {
-        let f = surface(c[0])?;
-        let (p, u) = (coordinates(c[1])?, coordinates(c[2])?);
-        let (p, u) = if fits(t, AT_FIRST).is_empty() { (u, p) } else { (p, u) };
-        if p.len() != u.len() || !(2..=3).contains(&p.len()) || p.len() == 2 && f.contains(&s("z")) {
-            return None;
-        }
-        let v = [s("x"), s("y"), s("z")];
-        let at = |e: &Expr| neat(&v.iter().zip(&p).fold(e.clone(), |e, (x, p)| subst(&e, x, p)));
-        let g: Vec<Expr> = v.iter().take(p.len()).map(|x| at(&d(&f, x))).collect();
-        let l = neat(&sqrt(&Expr::call("Plus", u.iter().map(|x| powi(x, 2)).collect())));
-        if l.is_int(0) {
-            return Some(Err("The zero vector has no direction".into()));
-        }
-        let dot = neat(&Expr::call("Plus", g.iter().zip(&u).map(|(a, b)| mul(a, b)).collect()));
-        let r = neat(&div(&dot, &l));
-        Some(Ok(Found::exact(AREA, format!("directional derivative of {f} at {} along {}", point(&p), point(&u)), "Directional derivative", &r, "Exact derivatives at the point").steps(vec![Step::new("Gradient at the point", point(&g)), Step::new("Dot product with the direction", &dot), Step::new("Divide by the length of the direction", format!("{dot}/{l} = {r}"))]).as_usual("The direction counts as a unit vector, whatever its length")))
     })
 }
 /// a <= x <= b as low end, letter, high end
