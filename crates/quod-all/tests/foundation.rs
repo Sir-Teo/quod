@@ -192,7 +192,7 @@ fn options_of_a_layout_are_used_or_refused_by_their_name() {
 #[test]
 fn one_drawing_for_all_doors_and_text_is_escaped() {
     let q = "Boxed[\"<b onclick=x>\", Grid[{{\"<script>\", 12.5}, {x^2, Quantity[3, \"kg\"]}, {Tabular[{\"<i>\" -> {\"</td>\", Missing[]}}], Boxed[\"in\", {1, 2}]}}]]";
-    let Body::Layout { html, text, code } = card(q).unwrap().body else { panic!() };
+    let Body::Layout { html, text, code, .. } = card(q).unwrap().body else { panic!() };
     for bad in ["<b ", "<script", "<i>", "</td></td>", "style="] {
         assert!(!html.contains(bad), "{bad} in {html}");
     }

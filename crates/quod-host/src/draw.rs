@@ -8,6 +8,11 @@ use std::fmt::Write;
 pub(crate) fn escaped(t: &str) -> String {
     t.chars().filter(|c| !c.is_control()).map(|c| match c { '&' => "&amp;".into(), '<' => "&lt;".into(), '>' => "&gt;".into(), '"' => "&quot;".into(), '\'' => "&#39;".into(), c => c.to_string() }).collect()
 }
+/// Tenths as a number: 15 is 1.5 and 3 is .3
+fn short(v: i64) -> String {
+    let t = format!("{}", v as f64 / 10.0);
+    t.strip_prefix("0.").map_or(t.clone(), |r| format!(".{r}"))
+}
 fn told(e: &Expr, words: &dyn Fn(&Expr) -> String) -> Option<String> {
     Say::of(e).map(|s| s.text(words))
 }
@@ -22,7 +27,24 @@ pub fn svg(e: &Expr, width: f64, words: &dyn Fn(&Expr) -> String) -> Option<Stri
     let ink = |e: &Expr| COLOURS.iter().find(|c| e.as_str() == Some(**c)).copied().unwrap_or("ink");
     let path = |e: &Expr| -> Option<String> {
         let mut s = String::new();
-        for (k, p) in points(e)?.into_iter().enumerate() {
+        let all = points(e)?;
+        // A coast has thousands of points: in tenths of a pixel, each from the one before, they take half the room
+        if all.len() > 8 {
+            let mut from = (0, 0);
+            for (k, p) in all.into_iter().enumerate() {
+                let (x, y) = at(p);
+                let to = ((x * 10.0).round() as i64, (y * 10.0).round() as i64);
+                let step = |v: i64| format!("{}{}", if v < 0 { "-" } else if k == 0 { "" } else { " " }, short(v.abs()));
+                if k == 0 {
+                    _ = write!(s, "M{}{}l", short(to.0), if to.1 < 0 { step(to.1) } else { format!(" {}", short(to.1)) });
+                } else if to != from {
+                    _ = write!(s, "{}{}", step(to.0 - from.0), step(to.1 - from.1));
+                }
+                from = to;
+            }
+            return Some(if s.ends_with('l') { s + "0 0" } else { s });
+        }
+        for (k, p) in all.into_iter().enumerate() {
             let (x, y) = at(p);
             _ = write!(s, "{}{x:.2} {y:.2}", if k == 0 { 'M' } else { 'L' });
         }
@@ -53,6 +75,17 @@ pub fn svg(e: &Expr, width: f64, words: &dyn Fn(&Expr) -> String) -> Option<Stri
             }
             _ = write!(s, "\" fill=\"none\" stroke=\"var(--{})\" stroke-width=\"{:.2}\" stroke-linecap=\"round\"/>", ink(&a[3]), 2.0 * num(&a[2])? * sx);
             done = n + alike;
+            continue;
+        }
+        // So are the coasts and borders of a map, of one width and colour
+        let same = shapes[n..].iter().take_while(|d| d.args()[0].as_str() == Some("line") && d.args()[2..4] == a[2..4] && mark(d, "say").is_none()).count();
+        if same > 7 {
+            s.push_str("<path d=\"");
+            for d in &shapes[n..n + same] {
+                s += &path(&d.args()[1])?;
+            }
+            _ = write!(s, "\" fill=\"none\" stroke=\"var(--{})\" stroke-width=\"{:.2}\"/>", ink(&a[2]), num(&a[3])?);
+            done = n + same;
             continue;
         }
         let about = mark(g, "say").and_then(|e| told(e, words));

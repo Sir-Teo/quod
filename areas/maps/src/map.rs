@@ -115,9 +115,14 @@ impl Map {
         }
         self.thin(v)
     }
+    /// An island smaller than two points of the screen. Thousands of them would be most of the picture and nobody would see one.
+    fn speck(&self, l: &[P]) -> bool {
+        let e = ends(l);
+        (e[1] - e[0]).max(e[3] - e[2]) < 2.0 * self.dot
+    }
     fn fill(&mut self, l: &[P], colour: &str) {
         let v = self.cut(l);
-        if v.len() > 2 { self.draw(|p| p.area(v, colour)) }
+        if v.len() > 2 && !self.speck(&v) { self.draw(|p| p.area(v, colour)) }
     }
     fn draw(&mut self, f: impl FnOnce(Picture) -> Picture) {
         let p = std::mem::replace(&mut self.picture, Picture::new([0.0, 1.0], [0.0, 1.0]));
@@ -146,7 +151,7 @@ impl Map {
             }
         }
         if piece.len() > 1 { all.push(piece) }
-        for v in all { let v = self.thin(v); if v.len() > 1 { self.draw(|p| p.line(v, colour, width)) } }
+        for v in all { let v = self.thin(v); let round = v.len() > 2 && v[0] == v[v.len() - 1]; if v.len() > 1 && !(round && self.speck(&v)) { self.draw(|p| p.line(v, colour, width)) } }
     }
     /// Where the way from an inner to an outer place meets the frame.
     fn edge(&self, a: P, b: P) -> P {

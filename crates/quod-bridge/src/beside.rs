@@ -32,6 +32,8 @@ pub fn arguments(k: &Kernel, e: &Expr) -> Vec<Expr> {
         return e.args().to_vec();
     }
     let mut side = k.fork();
+    // fib[x] with a letter goes down for ever; a look ahead need not follow it as far as an answer may go
+    side.depth = LOOK;
     // The variable of a plot or an integral stands for itself there, whatever value it has outside.
     for x in e.args().iter().skip(1).filter_map(|r| r.args_of("List").filter(|r| r.len() == 3)?[0].as_sym()).filter(|x| k.valued(*x)) {
         let _ = side.answer(&Expr::call("Unset", vec![Expr::symbol(x)]), limits());
@@ -39,6 +41,8 @@ pub fn arguments(k: &Kernel, e: &Expr) -> Vec<Expr> {
     let own = e.variables().iter().any(|v| v.as_sym().is_some_and(|s| k.knows(s))) || e.any(&mut |t| t.head_sym().is_some_and(|s| quod_engine::eval::builtin_info(s.name()).is_none() && k.knows(s)));
     e.args().iter().map(|a| if own { side.answer(a, limits()).value().cloned().unwrap_or(a.clone()) } else { quod_engine::arith::canon(a) }).collect()
 }
+/// How deep a recursion may go where an expression with a letter in it is only tried.
+pub const LOOK: usize = 20_000;
 /// Does this give a name another meaning? Doing it a second time could change more than was asked for.
 pub fn defines(e: &Expr) -> bool {
     e.any(&mut |t| matches!(t.head_name(), Some("Set" | "SetDelayed" | "UpSet" | "UpSetDelayed" | "TagSet" | "TagSetDelayed" | "Clear" | "ClearAll" | "Unset" | "AddTo" | "SubtractFrom" | "TimesBy" | "DivideBy" | "Increment" | "Decrement" | "PreIncrement" | "PreDecrement")))

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Makes src/people.txt, src/offices.txt and src/prizes.txt out of the files that were fetched on 24 and 25 December 2026.
+"""Makes src/people.tsv, src/offices.txt and src/prizes.txt out of the files that were fetched on 24 and 25 December 2026.
 
-    build.py <folder>        then: quod-data pack src/people.txt
+    build.py <folder>        then: quod-data pack src/people.tsv
 
 items.jsonl, more.jsonl, heads.jsonl, prize.jsonl, other.jsonl: one item of Wikidata a line (CC0), from Special:EntityData
 titles.tsv:    item number and name of the article, desc.tsv: item and short description, from the dumps of Wikipedia.
@@ -490,7 +490,7 @@ SHORT = {"Mao Zedong": "mao, chairman mao", "Galileo Galilei": "galileo", "Dante
          "Genghis Khan": "chinggis khan", "Mother Teresa": "saint teresa of calcutta", "Diana": "lady di, princess diana, lady diana", "Alexander the Great": "alexander iii of macedon", "Muhammad": "the prophet muhammad, mohammed"}
 for q, k, *_ in rows:
     extra[q] += [t for t in SHORT.get(k, "").split(", ") if t and t not in full and t not in extra[q]]
-with open(SRC / "people.txt", "w", encoding="utf-8") as f:
+with open(SRC / "people.tsv", "w", encoding="utf-8") as f:
     f.write("#edition\t2026-12\n#source\tWikidata\tCC0 1.0\t2026-12-25\n")
     f.write("key\tnames\tBirthDate:Text:birth date,date of birth,birthday,birthdate\tDeathDate:Text:death date,date of death,day of death\tBirthPlace:Text:birthplace,place of birth,birth place\tDeathPlace:Text:place of death,death place\tProfession:Text:profession,occupation,job\tDescription:Text:description,short description\n")
     for q, k, born, died, a, b, jobs, about in rows:

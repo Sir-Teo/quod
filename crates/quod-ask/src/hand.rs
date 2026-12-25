@@ -17,8 +17,9 @@ struct Hand {
     late: Arc<AtomicBool>,
 }
 impl Hand {
-    fn run(&self, e: &Expr, lim: Limits) -> Result<Expr, String> {
+    fn run(&self, e: &Expr, lim: Limits, depth: Option<usize>) -> Result<Expr, String> {
         let mut k = self.kernel.lock().map_err(|_| "The evaluator broke off")?.fork();
+        k.depth = depth.unwrap_or(k.depth);
         k.answer(e, lim).value().cloned().map_err(|r| r.text.clone())
     }
 }
@@ -34,15 +35,15 @@ fn number(e: &Expr) -> Option<f64> {
 }
 impl Help for Hand {
     fn value(&self, e: &Expr) -> Result<Expr, String> {
-        let v = self.run(e, limits())?;
+        let v = self.run(e, limits(), None)?;
         // 10^20 Pi - Floor[10^20 Pi] has no digit left in machine numbers
         let open = v.any(&mut |t| t.head_name().is_some_and(|h| !matches!(h, "List" | "Rule" | "Labeled" | "Style" | "Missing" | "Association" | "Quantity")));
-        let n = |v: &Expr| self.run(&Expr::call("N", vec![v.clone(), Expr::from(20)]), limits()).ok();
+        let n = |v: &Expr| self.run(&Expr::call("N", vec![v.clone(), Expr::from(20)]), limits(), None).ok();
         Ok(if open { n(&v).unwrap_or(v) } else { v })
     }
     fn formula(&self, e: &Expr, vars: &[Expr]) -> Option<Expr> {
         let own = fresh(vars);
-        let v = self.run(&put(e, vars, &own), Limits { units: Some(300_000_000), late: after(3.0), ..limits() }).ok()?;
+        let v = self.run(&put(e, vars, &own), Limits { units: Some(300_000_000), late: after(3.0), ..limits() }, Some(quod_bridge::beside::LOOK)).ok()?;
         Some(put(&v, &own, vars)).filter(|v| v != e)
     }
     fn points(&self, e: &Expr, vars: &[Expr]) -> Option<Points> {

@@ -40,16 +40,28 @@ impl Html {
         self.0.push_str(&other.0);
         self
     }
-    /// A formula as MathML or a picture as SVG, made by this program.
-    /// A page stays light: later pictures leave it, from the last one on, until it has at most so many bytes. The first stays.
+    /// A page stays light: pictures that alone are too much leave it, such as a map of the world, and then the later ones,
+    /// from the last on, until it has at most so many bytes. The first of the others stays.
     pub fn light(&mut self, most: usize) {
+        const RUN: &str = "<p class=\"dim\">Run it to see the picture.</p>";
         const PICTURES: [(&str, &str); 2] = [("<div class=\"drawing\"><svg", "</svg></div>"), ("<img class=\"graph\"", ">")];
+        for (start, end) in PICTURES {
+            let mut at = 0;
+            while let Some(from) = self.0[at..].find(start).map(|k| k + at) {
+                let Some(to) = self.0[from..].find(end) else { return };
+                if to > most * 3 / 4 {
+                    self.0.replace_range(from..from + to + end.len(), RUN);
+                }
+                at = from + 1;
+            }
+        }
         while self.0.len() > most && PICTURES.iter().map(|p| self.0.matches(p.0).count()).sum::<usize>() > 1 {
             let Some((from, end)) = PICTURES.iter().filter_map(|p| Some((self.0.rfind(p.0)?, p.1))).max() else { return };
             let Some(to) = self.0[from..].find(end) else { return };
-            self.0.replace_range(from..from + to + end.len(), "<p class=\"dim\">Run it to see the picture.</p>");
+            self.0.replace_range(from..from + to + end.len(), RUN);
         }
     }
+    /// A formula as MathML or a picture as SVG, made by this program.
     pub fn drawn(&mut self, markup: &str) -> &mut Html {
         self.0.push_str(markup);
         self

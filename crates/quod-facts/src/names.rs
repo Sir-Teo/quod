@@ -345,6 +345,9 @@ pub(crate) fn city(s: &str) -> Result<Option<City>, String> {
 
 /// A town of any size from the larger table, which knows its zone and its state, and the others that share its name.
 fn town(s: &str) -> Result<Option<(City, Vec<String>)>, String> {
+    if norm(s) == "atlantis" {
+        return Err("Atlantis is a legend and lies nowhere. The town of that name in South Africa is known here as Atlantis, South Africa.".into());
+    }
     // Where the state or the country was named, the first is meant
     let (mut v, named) = towns::find(s)?;
     let Some(k) = meant(&norm(s), &v).or((named && !v.is_empty()).then_some(0)) else {
