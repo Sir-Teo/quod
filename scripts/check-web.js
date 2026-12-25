@@ -200,6 +200,8 @@ function look() {
       if (!d.suggestedFilename().endsWith(name) || !t.startsWith(says)) fault('report', `${d.suggestedFilename()}: ${t.slice(0, 60)}`);
     }
     await p.setViewportSize({ width: 380, height: 800 });
+    // The page fits itself to a new width with the next picture, and a busy computer can be asked before that
+    await p.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
     const high = await p.evaluate(() => Math.max(...[...document.querySelectorAll('.layout tr')].map(r => r.getBoundingClientRect().height)));
     if (high > 90) fault('a form on a phone', `a line is ${high} px high`);
     await check(p, `${q}, 380 px`);

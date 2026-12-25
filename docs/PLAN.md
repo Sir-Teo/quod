@@ -97,7 +97,7 @@ Counted from three maps: the names of functions weighted by how often public Mat
 | 10 | 97 % | 91 % | 91 % |
 | 11 | 97 % | 91 % | 94 % |
 
-The table is a forecast that counts a subject as soon as its area is there. What people get today is counted by asking: `cargo run -p quod-all -- everyday` puts the 1,271 questions of `tests/ask/everyday.tsv` to the page and compares the answers with truths that were worked out elsewhere. The questions are our own words, short notes and whole sentences, each subject with as many as fits how often it is asked. Those whose area is still to come count as well.
+The table is a forecast that counts a subject as soon as its area is there. What people get today is counted by asking: `cargo run -p quod-all -- everyday` puts the 1,285 questions of `tests/ask/everyday.tsv` to the page and compares the answers with truths that were worked out elsewhere. With wave 4 came 14 questions about practising; and for a name typed alone, such as that of Marie Curie, the first card counts as part of the answer, because the answer itself is only the name. The questions are our own words, short notes and whole sentences, each subject with as many as fits how often it is asked. Those whose area is still to come count as well.
 
 | | Asked | Right | Refused | Not understood | Wrong |
 |---|---|---|---|---|---|
@@ -105,10 +105,11 @@ The table is a forecast that counts a subject as soon as its area is there. What
 | All, after the reader was widened | 1,271 | 842 (66 %) | 79 | 347 | 3 |
 | All, after wave 2 | 1,271 | 911 (72 %) | 67 | 292 | 1 |
 | All, after wave 3 | 1,271 | 1,002 (79 %) | 53 | 216 | 0 |
-| of these the 28 areas that are there | 1,017 | 920 (90 %) | 35 | 62 | 0 |
-| and those still to come | 254 | 82 (32 %) | 18 | 154 | 0 |
+| All, after wave 4 | 1,285 | 1,086 (85 %) | 48 | 151 | 0 |
+| of these the 36 areas that are there | 1,118 | 1,021 (91 %) | 37 | 60 | 0 |
+| and those still to come | 167 | 65 (39 %) | 11 | 91 | 0 |
 
-`quod-all everyday NAME` shows the questions of one area that have no right answer, and `quod-all everyday each` every question. Whoever builds an area begins there. The rules of the reader and the areas of waves 2 and 3 were written with this list in sight, so it says how much of the everyday is covered, and nothing about questions that nobody thought of.
+`quod-all everyday NAME` shows the questions of one area that have no right answer, and `quod-all everyday each` every question. Whoever builds an area begins there. The rules of the reader and the areas of waves 2 to 4 were written with this list in sight, so it says how much of the everyday is covered, and nothing about questions that nobody thought of.
 
 Of the 466 features 58 are refused on purpose, and 77 wait without a wave.
 
