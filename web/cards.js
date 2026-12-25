@@ -56,7 +56,7 @@ const inline = (p, area) => { const n = piece(p, area); n.querySelector('math')?
 const sentence = t => t ? (/^[a-z]{2}/.test(t) ? t[0].toUpperCase() + t.slice(1) : t) + (/[.!?…]$/.test(t) ? '' : '.') : '';
 
 const GRADES = {
-  proved: 'Proved', exact: 'Exact', certified: 'Certified', checked: 'Checked', sourced: 'Sourced', derived: 'Derived from sources',
+  proved: 'Proved', follows: 'Follows', exact: 'Exact', certified: 'Certified', checked: 'Checked', sourced: 'Sourced', derived: 'Derived from sources',
   estimate: 'Estimate', unverified: 'Not verified',
 };
 const mark = g => GRADES[g] ? el('i', { className: `mark ${g}`, title: GRADES[g] }, el('span', { className: 'sr' }, GRADES[g])) : null;
@@ -158,6 +158,9 @@ const CARDS = {
       el('p', { className: 'claims' }, prose(v.map(s => `${s.claim}${s.value ? `: ${s.value}` : ''}${s.valid ? ` (${s.valid})` : ''}`).join('; '), area)),
       el('p', {}, /^https?:/.test(v[0].url) ? el('a', { href: v[0].url, rel: 'noopener noreferrer' }, v[0].source) : v[0].source, `. ${v[0].licence ? sentence(v[0].licence) : ''}${v[0].retrieved ? ` Retrieved ${v[0].retrieved}.` : ''}`))))];
   },
+  // The words of the checker stay as they are: nothing may stand between them and the reader
+  files: c => [[copy('Copy', c.said, 'Copy what the checker says')], el('p', {}, 'This is what the checker read in the proof file, in its own words:'), wide(el('pre', { className: 'said' }, c.said.trim()), 'What the checker says'),
+    el('ul', { className: 'links' }, c.files.map(f => el('li', {}, el('button', { type: 'button', textContent: `Save ${f.name}`, onclick: () => save(new Blob([f.text], { type: 'text/plain' }), f.name) }), ` ${f.about}`)))],
   working(c) {
     const STATUS = { follows: 'proved', checked: 'checked', conditional: 'estimate', 'cannot-tell': 'unverified', breaks: 'breaks' };
     const WORD = { given: 'Start', follows: 'Follows', checked: 'Tested', conditional: 'Holds under a condition', 'cannot-tell': 'Not settled', breaks: 'Does not follow' };

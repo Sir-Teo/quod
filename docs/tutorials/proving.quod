@@ -1,0 +1,105 @@
+quod notebook 1
+title: Is it always true?
+mode: reactive
+
+--- heading h1 level=1
+Is it always true?
+
+--- text t1
+You have seen a rule, or made one up. It worked three times. Does it work always? This page shows how to find out: break it with numbers, or prove it.
+
+--- heading h2 level=2
+Try to break it
+
+--- text t2
+Many people write the square of a sum like this. Ask if it is right:
+
+--- ask a1
+is it true that (a+b)^2 = a^2 + b^2
+
+--- text t3
+The answer begins with numbers. Check them in your head: $1 + 1 = 2$, and $2^2 = 4$, but $1^2 + 1^2 = 2$. One case is enough, and the rule is gone.
+
+Now the right one:
+
+--- ask a2
+is it true that (a+b)^2 = a^2 + 2 a b + b^2
+
+--- text t4
+This says **Proved**. Nobody tried all numbers, because that is impossible. Multiplying out works in the same way whatever $a$ and $b$ are, and that is the proof.
+
+--- heading h3 level=2
+Many good cases are no proof
+
+--- text t5
+The formula $n^2 + n + 41$ gives prime numbers for $n = 0, 1, 2, 3$. Try some more:
+
+--- code c1
+Table[PrimeQ[n^2 + n + 41], {n, 0, 20}]
+
+--- text t6
+All of them! So is it always a prime?
+
+--- ask a3
+n^2 + n + 41 is prime for every natural number n
+
+--- text t7
+It goes well forty times and then breaks. This is why a pile of examples is not called a proof here, however high it is.
+
+--- heading h4 level=2
+Prove it with steps
+
+--- text t8
+Add up the numbers from 1 to $n$. There is a short formula, and the proof goes like dominoes: it holds for the first number, and if it holds for one number it holds for the next.
+
+--- ask a4
+1 + 2 + ... + n = n(n+1)/2
+
+--- text t9
+Another way is to look at remainders. Take a whole number, multiply it by itself three times, and take the number away again. The result can always be divided by 6:
+
+--- ask a5
+n^3 - n is divisible by 6 for every whole number n
+
+--- heading h5 level=2
+The small print
+
+--- text t10
+Some rules are right except in one place. Which $x$ is not allowed here?
+
+--- ask a6
+is it true that (x^2-1)/(x-1) = x + 1
+
+--- text t11
+And some need a condition from the start. Without *x > 0* the next one is wrong. Take the condition away and run it again:
+
+--- ask a7
+x + 1/x >= 2 for x > 0
+
+--- heading h6 level=2
+When there is no answer
+
+--- text t12
+Every even number that people have ever tried is a sum of two primes, such as $10 = 3 + 7$. Is it always so?
+
+--- ask a8 refused=yes
+every even number above 2 is a sum of two primes
+
+--- text t13
+Nobody knows, for almost 300 years now. Quod doesn't either, and says so. **I can't tell** is not a no.
+
+--- heading h7 level=2
+Your turn
+
+--- text t14
+Guess first, then ask. Which of these are always true?
+
+- The sum of two odd numbers is even. Write it as `(2a+1) + (2b+1) is even for all whole numbers a and b`.
+- If $a < b$, then $a^2 < b^2$.
+- $a^2 + b^2$ is never smaller than $2ab$.
+
+--- ask a9
+if a < b then a^2 < b^2
+
+--- text t15
+The guide [Is it true?](guide:proving) says what kinds of statements work, and what a proof file is good for.

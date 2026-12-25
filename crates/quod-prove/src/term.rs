@@ -85,6 +85,15 @@ impl Term {
         let [f] = self.of(word)?;
         Some(if let Fun(x, b) = f.node() { (x.clone(), b.clone()) } else { ("pa".into(), f.apply(&name("pa"))) })
     }
+    /// The names in it that are no words of the format, in the order in which they are written
+    pub fn letters(&self) -> Vec<Arc<str>> {
+        const WORDS: [&str; 16] = ["=>", "&", "|", "~", "False", "+", "*", "^", "inv", "=", "Pos", "Real", "Nat", "<", "<=", "whole"];
+        match self.node() {
+            Name(n) if !WORDS.contains(&&**n) => vec![n.clone()],
+            Apply(a, b) => { let mut v = a.letters(); for n in b.letters() { if !v.contains(&n) { v.push(n); } } v }
+            _ => vec![],
+        }
+    }
     pub fn names(&self, out: &mut BTreeSet<Arc<str>>) {
         match self.node() {
             Number(_) => {}

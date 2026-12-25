@@ -17,7 +17,7 @@ impl Prover<'_, '_> {
         let m = (0..).find(|m| (m + 1) * (m + 1) > k)?;
         if m * m == k { return None }
         let (kb, mb, q) = (number(k), number(m), name(&y));
-        self.notes.push(format!("Suppose p^2 = {k} q^2 with natural numbers, q as small as it can be. {m} < p/q < {}, so {} is above 0 and smaller than q, and {k} q - {m} p over this number has the same square. That cannot be.", m + 1, if m == 1 { "p - q".into() } else { format!("p - {m} q") }));
+        self.notes.push(format!("Suppose p^2 = {k} q^2 with natural numbers, q as small as it can be. {m} < p/q < {}, so {} is above 0 and smaller than q, and {k} q - {}p over this number has the same square. That cannot be.", m + 1, if m == 1 { "p - q".into() } else { format!("p - {m} q") }, if m == 1 { String::new() } else { format!("{m} ") }));
         let done = self.refuse(&p, |me, h| me.take(h, &x, &name("False"), |me, h| me.take(h, &y, &name("False"), |me, h| {
             let (fp, r) = me.w.halves(h)?;
             let (fq, r) = me.w.halves(&r)?;

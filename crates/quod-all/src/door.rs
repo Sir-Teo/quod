@@ -27,7 +27,15 @@ pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Ask
     if let Some(n) = crate::names::read(&s.kernel(), text) {
         return (small(s, text, &n, cx, brain), By::Areas);
     }
-    let (mut a, by) = asked(s, text, cx, brain);
+    let mut before = |t: &str, brain: &mut dyn Brain| asked(s, t, cx, brain).0;
+    let (mut a, by) = match crate::proofs::ask(s, text, brain, &mut before) {
+        Some(a) => (a, By::Areas),
+        None => {
+            let (mut a, by) = asked(s, text, cx, brain);
+            a.page.reading.others.extend(crate::proofs::other(text).filter(|_| a.page.answer.is_some()));
+            (a, by)
+        }
+    };
     a.page = drawn(s, a.page);
     if let Some(exact) = a.page.answer.as_mut().and_then(quod_ask::Answer::readable) {
         let grade = a.page.answer.as_ref().map_or(Grade::NO_CLAIM, |a| a.grade);

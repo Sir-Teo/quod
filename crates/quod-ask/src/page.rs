@@ -17,6 +17,8 @@ enum Level {
     Exact,
     Certified,
     Checked,
+    /// Proved from suppositions, which are named beside it.
+    Follows,
     Sourced,
     Derived,
     Estimate,
@@ -41,7 +43,8 @@ impl Grade {
 
     /// A proof that something equals itself says nothing, so it earns nothing.
     pub fn proved(p: &Proof) -> Grade {
-        if p.is_trivial() { Grade::NO_CLAIM } else { Grade(Level::Proved) }
+        // What rests on suppositions is never called proved
+        if p.is_trivial() { Grade::NO_CLAIM } else if p.kind() == quod_check::Kind::File && !p.conditions().is_empty() { Grade(Level::Follows) } else { Grade(Level::Proved) }
     }
     /// The same for a result that exact rewriting gave: where the proof is trivial, it is that rewriting that vouches.
     pub fn exact_or_proved(p: &Proof) -> Grade {
@@ -70,7 +73,8 @@ impl Grade {
             Level::Sourced | Level::Derived => G::Sourced,
             Level::Checked => G::Checked,
             Level::Estimate | Level::Unverified => G::Unverified,
-            Level::NoClaim => G::NoClaim,
+            // The kernel has no word for it, and its nearest one claims too much
+            Level::Follows | Level::NoClaim => G::NoClaim,
         }
     }
     pub fn name(self) -> &'static str {
@@ -79,6 +83,7 @@ impl Grade {
             Level::Exact => "exact",
             Level::Certified => "certified",
             Level::Checked => "checked",
+            Level::Follows => "follows",
             Level::Sourced => "sourced",
             Level::Derived => "derived",
             Level::Estimate => "estimate",
@@ -260,8 +265,17 @@ pub enum Body {
     Layout { html: String, text: String, code: String },
     /// The call of a picture that is still to be drawn. Whoever knows the areas puts the drawing there or leaves it out.
     Call(Expr),
+    /// What a checker of proofs said about a file, word for word, and the files to take along
+    Files { said: String, files: Vec<Taken> },
     /// The report of quod-work on pasted working, as its own JSON and as text
     Working { json: String, text: String },
+}
+/// A file that a card offers.
+#[derive(Clone, Debug)]
+pub struct Taken {
+    pub name: &'static str,
+    pub about: String,
+    pub text: String,
 }
 /// A number that a picture depends on, changed beside it.
 #[derive(Clone, Debug)]
@@ -360,6 +374,7 @@ impl Card {
             Body::Drawing { svg, source, code, handles, sliders } => ("drawing", format!("\"svg\":{},\"source\":{},\"code\":{},\"handles\":{handles},\"sliders\":{}", esc(svg), esc(source), esc(code), list(sliders, |s| format!("{{\"handle\":{},\"name\":{},\"value\":{},\"from\":{},\"to\":{}}}", s.handle, esc(&s.name), end(Some(s.value)), end(Some(s.from)), end(Some(s.to)))))),
             Body::Layout { html, code, .. } => ("layout", format!("\"html\":{},\"code\":{}", esc(html), esc(code))),
             Body::Call(e) => ("code", format!("\"code\":{}", cut(&e.to_string()))),
+            Body::Files { said, files } => ("files", format!("\"said\":{},\"files\":{}", esc(said), list(files, |f| format!("{{\"name\":{},\"about\":{},\"text\":{}}}", esc(f.name), esc(&f.about), esc(&f.text))))),
             Body::Working { json, .. } => ("working", format!("\"report\":{json}")),
         };
         format!("{{\"id\":\"{}\",\"kind\":\"{kind}\",\"title\":{},{body}}}", self.id, esc(&self.title))

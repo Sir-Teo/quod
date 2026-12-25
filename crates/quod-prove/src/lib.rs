@@ -3,6 +3,8 @@
 //! Nothing in this crate is trusted: an answer that says "proved" says what the checker said about the file.
 #![forbid(unsafe_code)]
 pub mod door;
+pub mod laws;
+pub mod lean;
 pub mod logic;
 pub mod refute;
 pub mod sentence;
@@ -17,6 +19,7 @@ use quod_num::Rat;
 use quod_poly::{convert::{from_poly, to_poly, Gens}, factor};
 use sentence::Reading;
 use statement::*;
+use std::sync::Arc;
 use term::{inv, name, number, Term};
 use ways::{algebra::Atoms, equal::inverses, Prover};
 use write::{questions, Book, Example, Fact, Writer};
@@ -38,6 +41,10 @@ pub enum Outcome {
     TrueIf(Vec<Claim>, File),
     /// Numbers for which the conditions hold and the claim does not; both sides of the claim, if it has sides
     False(Values, Option<(Rat, Rat)>),
+    /// It follows from laws, figures and what you said
+    Follows(Vec<laws::Given>, File),
+    /// Numbers for which all of it holds, what follows for them, and what was said
+    DoesNotFollow { given: Vec<laws::Given>, values: String, left: String, right: String },
     /// With what was tried
     CannotTell(String),
     /// The word that has no meaning here
@@ -55,14 +62,29 @@ pub struct Judged {
     pub outcome: Outcome,
 }
 
+/// A text that was read, before anything is looked for
+pub enum Read {
+    /// There is nothing more to look for
+    Done(Judged),
+    /// A statement, and whether words such as `prove` say that it is one and no equation to solve
+    Open(Statement, bool),
+}
 /// None if the text is no statement
+pub fn read(text: &str) -> Option<Read> {
+    if let Some(j) = laws::judge(text) { return Some(Read::Done(j)) }
+    let done = |asked, outcome| Some(Read::Done(Judged { reading: String::new(), statement: None, asked, outcome }));
+    match sentence::read(text)? {
+        Reading::Claim(s, asked) => Some(Read::Open(s, asked)),
+        Reading::Unread(w, asked) => done(asked, Outcome::Unread(w)),
+        Reading::Two(a, b) => done(false, Outcome::AskedBack(a, b)),
+    }
+}
 pub fn judge(text: &str) -> Option<Judged> {
-    let (s, asked) = match sentence::read(text)? {
-        Reading::Claim(s, asked) => (s, asked),
-        Reading::Unread(w) => return Some(Judged { reading: String::new(), statement: None, asked: true, outcome: Outcome::Unread(w) }),
-        Reading::Two(a, b) => return Some(Judged { reading: String::new(), statement: None, asked: false, outcome: Outcome::AskedBack(a, b) }),
-    };
-    let done = |reading: String, s: Statement, outcome| Some(Judged { reading, statement: Some(s), asked, outcome });
+    Some(match read(text)? { Read::Done(j) => j, Read::Open(s, asked) => settle(s, asked) })
+}
+/// Numbers that contradict it, or a proof, or neither
+pub fn settle(s: Statement, asked: bool) -> Judged {
+    let done = |reading: String, s: Statement, outcome| Judged { reading, statement: Some(s), asked, outcome };
     let search = refute::search(&s);
     if let Some(v) = search.found {
         let sides = sides(&s.claim, &v);
@@ -179,7 +201,7 @@ pub fn prove(s: &Statement, any: bool, fits: Option<&Values>) -> Option<File> {
         let at: Vec<Term> = sums.chain(s.letters.iter().map(|l| Some(number(fits?.get(&l.name)?.clone())))).collect::<Option<_>>()?;
         p.example(q, &at)
     }));
-    accept(&w, &s.say(any), &e, &c, means.as_ref(), can.as_ref(), None, notes)
+    accept(&w, &s.say(any), &[], &[], &c, means.as_ref(), can.as_ref(), None, notes)
 }
 /// S(n) = F in the statement: the function that has these values
 fn closed_form(e: &Term, s: &str) -> Option<Term> {
@@ -191,7 +213,7 @@ fn closed_form(e: &Term, s: &str) -> Option<Term> {
 }
 /// Hands the file to the checker. Its sentence has to be the one that was to be proved
 #[allow(clippy::too_many_arguments)]
-fn accept(w: &Writer, about: &str, e: &Term, c: &Fact, means: Option<&Fact>, can: Option<&Fact>, example: Option<&Example>, notes: Vec<String>) -> Option<File> {
+fn accept(w: &Writer, about: &str, given: &[(Term, String)], free: &[Arc<str>], c: &Fact, means: Option<&Fact>, can: Option<&Fact>, example: Option<&Example>, notes: Vec<String>) -> Option<File> {
     let about: String = about.replace('≤', "<=").replace('≥', ">=").replace('≠', "!=").replace('√', "root ").chars().filter(char::is_ascii).collect();
     let text = w.file(&about, c, means, can, example);
     let mut shown = match quod_proof::check(&text, &quod_proof::Limits::default()) {
@@ -199,8 +221,10 @@ fn accept(w: &Writer, about: &str, e: &Term, c: &Fact, means: Option<&Fact>, can
         Err(e) => { debug_assert!(false, "refused: {e:?} {}", text.lines().nth(e.line - 1).unwrap_or("")); return None }
     };
     let said = shown.pop()?;
-    let want = w.expected(e, &[], &format!("show {}", c.id));
-    if said.then != want || !said.ifs.is_empty() { debug_assert!(false, "said  {}\nmeant {want}", said.then); return None }
+    let more = format!("show {}", c.id);
+    let want = w.expected(&c.says, free, &more);
+    let ifs: Vec<(String, Option<String>)> = given.iter().map(|(t, l)| (w.expected(t, free, &more), Some(l.clone()))).collect();
+    if said.then != want || said.ifs != ifs { debug_assert!(false, "said  {} {:?}\nmeant {want} {ifs:?}", said.then, said.ifs); return None }
     let mut seen: Vec<String> = vec![];
     notes.into_iter().for_each(|n| if !seen.contains(&n) { seen.push(n) });
     let steps = said.steps;

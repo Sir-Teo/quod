@@ -9,8 +9,8 @@ use std::sync::Arc;
 pub enum Reading {
     /// The statement, and whether words like `prove` or `if` say that it is one
     Claim(Statement, bool),
-    /// The word that has no meaning here
-    Unread(String),
+    /// The word that has no meaning here, and as in a claim
+    Unread(String, bool),
     /// It can be read in two ways: the two sentences
     Two(String, String),
 }
@@ -34,9 +34,9 @@ pub fn read(text: &str) -> Option<Reading> {
         Ok(claim) => {
             if let Some((a, b)) = two_ways(&t) { return Some(Reading::Two(a, b)) }
             let given = std::mem::take(&mut r.given);
-            match r.finish(claim, given) { Ok(s) => Some(Reading::Claim(s, r.asked)), Err(Stop::Word(w)) if r.asked => Some(Reading::Unread(w)), Err(_) => None }
+            match r.finish(claim, given) { Ok(s) => Some(Reading::Claim(s, r.asked)), Err(Stop::Word(w)) if r.asked => Some(Reading::Unread(w, true)), Err(_) => None }
         }
-        Err(Stop::Word(w)) if r.asked || known_function(&w) => Some(Reading::Unread(w)),
+        Err(Stop::Word(w)) if r.asked || known_function(&w) => Some(Reading::Unread(w, r.asked)),
         _ => None,
     }
 }

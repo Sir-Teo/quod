@@ -256,6 +256,7 @@ dependencies = [
  "quod-areas",
  "quod-ask",
  "quod-bridge",
+ "quod-check",
  "quod-data",
  "quod-engine",
  "quod-expr",
@@ -264,6 +265,7 @@ dependencies = [
  "quod-host",
  "quod-kernel",
  "quod-num",
+ "quod-prove",
  "quod-special",
 ]
 
@@ -359,6 +361,7 @@ dependencies = [
  "quod-expr",
  "quod-num",
  "quod-poly",
+ "quod-proof",
 ]
 
 [[package]]

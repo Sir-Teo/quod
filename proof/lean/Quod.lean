@@ -451,6 +451,9 @@ theorem li_int (p : _root_.Nat) : Pos (int ((p + 1 : _root_.Nat) : Int)) :=
 theorem unit_ (q : _root_.Nat) : ((q + 1 : _root_.Nat) : C) * inv ((q + 1 : _root_.Nat) : C) = 1 :=
   inv_spec fun h => absurd (nat_inj (m := q + 1) (n := 0) h) (by omega)
 
+/-- 1/q = k (1/D) for D = k q. With one fraction in the place of all of them `grind` finds what it does not find otherwise. -/
+theorem part_ {a b q k D : C} (h1 : q * a = 1) (h2 : D * b = 1) (h3 : D = k * q) : a = k * b := by grind
+
 theorem li_frac (p q : _root_.Nat) : Pos (frac ((p + 1 : _root_.Nat) : Int) (q + 1)) := by
   obtain ⟨s, hs⟩ := real_inverse ((q + 1 : _root_.Nat) : R) (fun h => lt_irrefl 0 (by have := nat_pos q; rwa [h] at this))
   have pos : 0 < s := by

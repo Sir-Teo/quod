@@ -335,6 +335,14 @@ fn solve(parts: &[Part], free: &[&Poly]) -> Option<(Vec<Rat>, Vec<Rat>)> {
         let cost = parts.get(k).map_or(0.5, |p| 1.0 + p.what.len() as f64 + p.square.as_ref().map_or(0.0, |s| s.len() as f64) + p.poly.len() as f64 * 0.1);
         (c.iter().map(|(r, x)| (*r, about(x))).collect(), cost)
     }).collect();
+    // Millions of people beside a few per km^2: every row and every part is brought to numbers around 1, which changes the weights
+    // and not which parts are needed
+    let mut largest = vec![0.0f64; n];
+    for c in &rough { for (r, x) in &c.0 { largest[*r] = largest[*r].max(x.abs()); } }
+    for c in &mut rough {
+        let most = c.0.iter().filter(|e| e.0 > 0).map(|(r, x)| x.abs() / largest[*r]).fold(0.0, f64::max);
+        for (r, x) in &mut c.0 { if *r > 0 { *x /= largest[*r] * most; } }
+    }
     // A number of either sign is the difference of two
     for k in parts.len()..columns.len() { let c = &rough[k]; let c = (c.0.iter().map(|(r, x)| (*r, -x)).collect(), c.1); rough.push(c); }
     let mut used: Vec<usize> = simplex(&rough, n)?.into_iter().map(|k| if k >= columns.len() { k - free.len() } else { k }).collect();

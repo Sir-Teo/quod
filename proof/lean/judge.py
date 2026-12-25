@@ -8,6 +8,7 @@ Lean is a tool for tests here, without Mathlib. It is no part of Quod, and nobod
 second/check.py; the words, axioms and rules are in Quod.lean. A file that check.py refuses is not given to Lean.
 """
 import argparse
+import math
 import os
 import pathlib
 import re
@@ -190,7 +191,19 @@ class Translate:
             return atom(u, self.text(u))
         left, right = go(s), go(t)
         binders = f" ({' '.join(f'a{i}' for i in range(len(atoms)))} : {C})" if atoms else ""
-        self.out.append(f"theorem {name}_out{binders}{''.join(f' (g{i} : {g})' for i, g in enumerate(given))} : {left} = {right} := by grind")
+        # several fractions: each is so many times the one below their common denominator
+        parts = [(i, k) for i, k in enumerate(given) if k.endswith(" = 1")]
+        first = ""
+        if len(parts) > 1:
+            of = {i: int(k[1:].split(" ")[0]) for i, k in parts}
+            whole = math.lcm(*of.values())
+            given.append(f"({whole} : {C}) * d = 1")
+            proofs.append(f"(Quod.unit_ {whole - 1})")
+            binders += f" (d : {C})"
+            atoms.append(f"(Quod.inv (Quod.int {whole}))")
+            first = "".join(f"have e{i} : {k.split('* ')[1].split(' ')[0]} = ({whole // of[i]} : {C}) * d := Quod.part_ g{i} g{len(given) - 1} (by grind); " for i, k in parts)
+            first += f"clear {' '.join(f'g{i}' for i, _ in parts)}; "
+        self.out.append(f"theorem {name}_out{binders}{''.join(f' (g{i} : {g})' for i, g in enumerate(given))} : {left} = {right} := by {first}subst_vars; grind")
         return " ".join([f"{name}_out", *atoms, *proofs])
 
     # -- the file

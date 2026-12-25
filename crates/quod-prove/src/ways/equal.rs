@@ -28,7 +28,7 @@ impl Prover<'_, '_> {
     pub fn helpers(&mut self, of: &[&Term]) -> Vec<Fact> {
         let mut eqs = self.equations();
         // What is known not to be 0 can be divided by
-        let not_zero: Vec<Fact> = self.cx.iter().filter_map(|f| { let [p] = f.says.of("~")?; let [s, z] = p.of("=")?; (*z == number(0) && eqs.len() < 4 && s.as_name().is_some()).then(|| (s.clone(), f.clone())) }).collect::<Vec<_>>().into_iter().map(|(s, f)| self.w.lemma("inverse", &[&s], &[&f])).collect();
+        let not_zero: Vec<Fact> = self.cx.iter().filter_map(|f| { let [p] = f.says.of("~")?; let [s, z] = p.of("=")?; (*z == number(0) && eqs.len() < 8 && s.as_name().is_some()).then(|| (s.clone(), f.clone())) }).collect::<Vec<_>>().into_iter().map(|(s, f)| self.w.lemma("inverse", &[&s], &[&f])).collect();
         let more: Vec<Term> = of.iter().map(|t| (*t).clone()).chain(eqs.iter().flat_map(|f| f.says.split().1.into_iter().cloned().collect::<Vec<_>>())).collect();
         for f in self.inverse_facts(&more.iter().collect::<Vec<_>>()).into_iter().chain(if eqs.is_empty() { vec![] } else { not_zero }) {
             if !eqs.iter().any(|e| e.says == f.says) { eqs.push(f); }

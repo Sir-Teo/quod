@@ -175,6 +175,7 @@ fn card(h: &mut Html, c: &Card, how: How) {
         }
         Body::Table { head, rows } if whole || c.id == "table" => table(h, &c.title, head, rows),
         Body::Rows(v) if whole && c.id != "alternatives" => rows(h, v),
+        Body::Files { said, .. } => _ = h.put("<pre>").text(said).put("</pre>"),
         Body::Working { text, .. } => _ = h.put("<pre>").text(text).put("</pre>"),
         _ => {}
     }

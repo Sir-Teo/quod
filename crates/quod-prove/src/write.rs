@@ -187,6 +187,12 @@ impl<'a> Writer<'a> {
         }
         keep.into_iter().rev()
     }
+    /// Which of these suppositions the step c rests on
+    pub fn rests_on(&self, c: &Fact, given: &[Fact]) -> Vec<bool> {
+        let more = c.id.to_string();
+        let used: BTreeSet<&str> = self.used(&more).filter_map(|l| l.split(' ').next()).collect();
+        given.iter().map(|g| used.contains(&*g.id)).collect()
+    }
     fn needed(&self, more: &str) -> Vec<usize> {
         let mut open: Vec<&str> = self.used(more).chain([more]).flat_map(words).collect();
         let (mut lines, mut seen) = (BTreeSet::new(), BTreeSet::new());

@@ -6,6 +6,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+quod-proof.workspace = true
 quod-num.workspace = true
 quod-expr.workspace = true
 quod-poly.workspace = true

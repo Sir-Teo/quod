@@ -87,7 +87,7 @@ math[display="block"] { width: max-content; }
 .grade .whole { grid-column: 1 / -1; }
 .grade a { font-weight: 600; text-decoration: none; }
 .grade a:hover { text-decoration: underline; }
-.grade.proved a, .grade.exact a, .grade.certified a { color: var(--proved); } .grade.checked a { color: var(--checked); }
+.grade.proved a, .grade.exact a, .grade.certified a, .grade.follows a { color: var(--proved); } .grade.checked a { color: var(--checked); }
 .grade.sourced a, .grade.derived a { color: var(--sourced); } .grade.estimate a, .grade.unverified a { color: var(--unverified); }
 .when { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: baseline; margin-top: 8px; font-size: 16px; }
 .when math { font-size: 1.15em; }
