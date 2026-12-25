@@ -5,6 +5,7 @@
 # The two other parts are 200 true and 200 false statements. They were written before the writers of proofs existed, so they show what
 # is understood and proved and not only that a mistake does not come back. A false one must never be called proved or said to follow. How many of
 # the true ones are proved is counted; the plan asks for 140.
+# The second slice are 100 true and 100 false statements about what the first could not read: written before the repairs, too.
 
 ## the 40 statements of the plan
 proved	(a+b)^2 = a^2 + 2 a b + b^2
@@ -515,3 +516,212 @@ false	if n is not divisible by 3 then n^2 is even
 proved	for all x > 0: x > -1 or x < 5	x > -1 or x < 5
 proved	10^20 + 1 > 10^20	
 false	10^20 + 1 = 10^20	
+proved	no even number above 2 is prime	n is not prime
+false	is x^2 - 1 always positive	x^2 - 1 > 0
+proved	x^2 is never negative	x^2 ≥ 0
+follows	by Newton's second law: if F = 3 m then a = 3	F = 3*m
+refuted	there is a whole number n with n^2 = 50	there is a whole number n
+
+## the second slice: true
+n is even if and only if n^2 is even
+n is odd if and only if n^2 is odd
+n is divisible by 3 if and only if n^2 is divisible by 3
+x^2 = 4 if and only if x = 2 or x = -2
+a b = 0 if and only if a = 0 or b = 0
+a + b is even if and only if a - b is even for all whole numbers a and b
+x > 3 iff x - 3 > 0
+x^2 = 0 iff x = 0
+n^2 is even unless n is odd
+x^2 > 0 unless x = 0
+n^2 leaves remainder 1 when divided by 3 unless n is divisible by 3
+for all whole numbers n at least one of n and n+1 is even
+at least one of n, n+1 and n+2 is divisible by 3 for every whole number n
+exactly one of n and n+1 is even for every whole number n
+exactly one of n, n+1, n+2 is divisible by 3 for every whole number n
+if a b is odd then both a and b are odd
+if a and b are both even then a + b is even
+if neither a nor b is even then a b is odd
+neither n^2 + 1 nor n^2 + 2 is divisible by 4 for every even n
+there is a whole number n with n^2 = 49
+there is a natural number n with n^2 = n + 6
+there is a number x with 2x = 7
+there is a real number x such that x^2 = 9/4
+there are whole numbers a and b with 3a + 5b = 1
+there is no whole number n with n^2 = 2
+there is no real number x with x^2 = -1
+there is no whole number n with 2n = 7
+2 divides n^2 + n for every whole number n
+if a divides b and b divides c then a divides c
+if a divides b and a divides c then a divides b + c
+if a divides b then a divides b c for all whole numbers a, b and c
+a divides a^2 for every whole number a
+a - b divides a^2 - b^2 for all whole numbers a and b
+if a divides b then a^2 divides b^2
+for every even n, n^2 is divisible by 4
+for every odd n, n^2 - 1 is divisible by 8
+for all odd a and b, a + b is even
+n^3 is even for all even n
+it is not true that all odd numbers are prime
+it is not true that (a+b)^2 = a^2 + b^2
+it is not true that x^2 > x for every real x
+it is false that every prime number is odd
+for all primes p, p > 1
+for all primes p, p^2 > p
+every prime number above 2 is odd
+if p is prime and p > 2 then p is odd
+for all primes p, p = 2 or p is odd
+if p is prime and p > 3 then p^2 - 1 is divisible by 24
+half of an even number is a whole number
+twice a whole number is even
+the square of an odd number is odd
+the sum of an odd number and an even number is odd
+the product of two consecutive whole numbers is even
+x^2 >= x for every whole number x
+n^2 >= n for all whole numbers n
+n^2 + n >= 0 for every whole number n
+n^3 >= n for every natural number n
+2^n > n^2 for every natural number n >= 5
+if n >= 5 then 2^n > n^2
+2^n >= n^2 for all natural n >= 4
+2^n > 0 for every natural number n
+2^n >= n + 1 for every natural number n
+3^n > n for every natural number n
+3^n >= 2^n for every natural number n
+3^n > 2^n for every natural number n > 0
+n^2 > 2n + 1 for every natural number n >= 3
+n < n + 1 for every whole number n
+if n > 1 and n is a whole number then n^2 > n
+if a and b are whole numbers and a < b then a + 1 <= b
+if 2n > 7 and n is a whole number then n >= 4
+|x| >= 0
+|x| >= x
+|x|^2 = x^2
+|x y| = |x| |y|
+|a + b| <= |a| + |b|
+|a - b| = |b - a|
+|-x| = |x|
+if |x| = 3 then x = 3 or x = -3
+if |x| < 1 then x^2 < 1
+|x| = 0 if and only if x = 0
+sqrt(x^2) = |x|
+sqrt(x)^2 = x for x >= 0
+sqrt(a b) = sqrt(a) sqrt(b) for a >= 0 and b >= 0
+sqrt(a b) <= (a + b)/2 for a >= 0 and b >= 0
+if 0 <= a < b then sqrt(a) < sqrt(b)
+sqrt(x) >= 0 for x >= 0
+there are infinitely many primes
+by Newton's second law: if m = 3 and a = 4 then F = 12
+by weight = m g: if g = 10 and m = 5 then F = 50
+why has 2 kg at 3 m/s an energy of 9 J
+why does 4 kg at 5 m/s have a kinetic energy of 50 J
+a body of 6 kg at 2 m/s has a kinetic energy of 12 J
+by steady motion: if v = 5 and t = 4 then s = 20
+by steady motion: s/t = v if t > 0
+by kinetic energy: if v is 3 m/s and m is 2 kg then K = 9 J
+(a+b)^2 - (a-b)^2 = 4 a b
+x^2 - 6x + 10 > 0
+2 + 4 + ... + 2n = n(n+1)
+7^n - 1 is divisible by 6 for every natural number n
+if x > 0 and y > 0 then x/y + y/x >= 2
+
+## the second slice: false
+n is even if and only if n is divisible by 4
+x^2 = 4 if and only if x = 2
+x > 1 iff x^2 > 1
+a b is even if and only if a and b are even
+a^2 = b^2 if and only if a = b
+n is prime if and only if n is odd
+x^2 > x unless x = 0
+n^2 is odd unless n is divisible by 4
+x/x = 2 unless x = 0
+n is odd unless n is divisible by 6
+at least one of n and n+2 is even for every whole number n
+at least one of n and n+1 is divisible by 3 for every whole number n
+exactly one of n and n+2 is even for every whole number n
+exactly one of n and n+1 is divisible by 3 for every whole number n
+exactly one of n, n+1, n+2 is even for every whole number n
+if a b is even then both a and b are even
+if a + b is even then both a and b are even
+if neither a nor b is divisible by 4 then a b is not divisible by 4
+neither n nor n+1 is even for every whole number n
+neither n^2 + 1 nor n^2 + 2 is divisible by 3 for every whole number n
+there is a whole number n with n^2 = 50
+there is a natural number n with n + 5 = 2
+there is a real number x with x^2 + 1 = 0
+there is a whole number n with 2n = 9
+there are whole numbers a and b with 4a + 6b = 1
+there is no whole number n with n^2 = 49
+there is no real number x with x^2 = x
+there is no prime number p with p^2 = 9
+3 divides n^2 + n for every whole number n
+if a divides b then b divides a
+if a divides b c then a divides b or a divides c
+if a divides b + c then a divides b
+a divides a + 1 for every whole number a
+a + b divides a^2 + b^2 for all whole numbers a and b
+if a divides c and b divides c then a b divides c
+for every even n, n^2 is divisible by 8
+for every odd n, n^2 - 1 is divisible by 16
+for all odd a and b, a + b is divisible by 4
+for all even n, n/2 is even
+it is not true that n^2 + n is even for every whole number n
+it is not true that (a+b)^2 = a^2 + 2 a b + b^2
+it is not true that x^2 >= 0 for every real x
+it is false that 2 + 2 = 4
+for all primes p, p is odd
+for all primes p, p + 2 is prime
+for all primes p, p > 2
+every odd number above 1 is prime
+if p is prime then p^2 - 1 is divisible by 24
+the sum of two primes is even
+half of an even number is even
+half of an even number is odd
+twice an odd number is divisible by 4
+the square of an even number is divisible by 8
+the product of two consecutive whole numbers is odd
+the sum of three odd numbers is even
+x^2 >= x for every real number x
+x^2 > x for every whole number x
+n^3 >= n for every whole number n
+2^n > n^2 for every natural number n
+2^n > n^2 for every natural number n >= 3
+2^n > n^3 for all natural n >= 5
+2^n > 1 for every natural number n
+2^n >= 2n + 1 for every natural number n
+3^n > 2^n for every natural number n
+n^2 > 2n for every natural number n >= 2
+if a and b are whole numbers and a < b then a + 2 <= b
+if 2n > 7 then n >= 4
+if 2n > 7 and n is a whole number then n >= 5
+|x| > 0
+|x| = x
+|a + b| = |a| + |b|
+|a - b| = |a| - |b|
+|a - b| <= |a| - |b|
+if |x| = 3 then x = 3
+if |a| = |b| then a = b
+if x < 1 then |x| < 1
+|x|^3 = x^3
+sqrt(x^2) = x
+sqrt(a + b) = sqrt(a) + sqrt(b) for a >= 0 and b >= 0
+sqrt(x) <= x for x >= 0
+sqrt(a b) >= (a + b)/2 for a >= 0 and b >= 0
+sqrt(4 x) = 4 sqrt(x) for x >= 0
+if sqrt(x) = 3 then x = 3
+there are infinitely many even primes
+there are only finitely many primes
+by Newton's second law: if m = 3 and a = 4 then F = 7
+by weight = m g: if g = 10 and m = 5 then F = 15
+why has 2 kg at 3 m/s an energy of 18 J
+why does 4 kg at 5 m/s have a kinetic energy of 100 J
+a body of 6 kg at 2 m/s has a kinetic energy of 24 J
+by steady motion: if v = 5 and t = 4 then s = 9
+by steady motion: if v is twice as large then s is the same
+by kinetic energy: if v is 3 m/s and m is 2 kg then K = 6 J
+by kinetic energy: twice the speed means twice the energy
+(a+b)^2 - (a-b)^2 = 2 a b
+x^2 - 6x + 8 > 0
+2 + 4 + ... + 2n = n^2 + 1
+7^n - 1 is divisible by 12 for every natural number n
+if x > 0 then 1/x < x
+1/a + 1/b = 2/(a + b)

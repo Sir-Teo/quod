@@ -32,6 +32,10 @@ pub fn read(text: &str) -> Option<Reading> {
         if let Some(r) = strip(&t, w) { t = r; asked = true; break }
     }
     if let Some(r) = famous(&t.to_ascii_lowercase()) { return Some(r) }
+    for (a, b) in [(" is never negative", " >= 0"), (" is not negative", " >= 0"), (" is never positive", " <= 0"), (" is not positive", " <= 0"), (" is always ", " is ")] { if t.contains(a) && !t.starts_with("if ") { t = t.replace(a, b); } }
+    if let Some((e, p)) = strip(&t, "is ").as_deref().and_then(|r| r.split_once(" always ")) { t = format!("{e} is {p}"); asked = true; }
+    // `no even number above 2 is prime` says it of every one
+    if let Some(r) = strip(&t, "no ").filter(|r| r.matches(" is ").count() == 1 && !r.contains(" is not ")) { t = format!("every {}", r.replace(" is ", " is not ")); }
     // The opposite of a sentence, once or twice
     let mut not = false;
     loop {

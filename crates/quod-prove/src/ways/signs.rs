@@ -154,10 +154,14 @@ impl Prover<'_, '_> {
             let h = self.w.lemma("wholeSplit", &[&t], &[&wt]);
             if self.cx.iter().any(|f| h.says.of::<2>("|").is_some_and(|[p, q]| f.says == *p || f.says == *q)) { continue }
             self.halved += 1;
+            let before = self.notes.len();
             let f = self.split(&h, goal, |me, _| me.direct(goal).or_else(|| me.by_wholes(goal)));
             self.halved -= 1;
             if f.is_some() {
+                // Of the two sides only the gaps are worth telling
+                let more: Vec<String> = self.notes.drain(before..).filter(|n| n.contains(" is a whole number, so ")).collect();
                 self.notes.push(format!("{x} is a whole number, so {x} <= {k} or {x} >= {}. {}", k + 1, if not { "Neither side of this gap fits the equation." } else { "In both cases the difference of the sides is not below 0." }).replace("<=", "≤").replace(">=", "≥"));
+                self.notes.extend(more);
                 return f;
             }
         }
@@ -282,7 +286,7 @@ impl Prover<'_, '_> {
                 factors.push((times(&s, &s), self.w.lemma("nnSquare", &[&s], &[&r]), false));
             }
             if p.what.contains(&last) { if p.what.len() == 1 && p.square.is_none() { said.push(None); } else { said.push(Some(String::new())); } } else {
-                said.push(Some(factors.iter().map(|f| { let [a, b] = match f.0.of::<2>("*") { Some(v) => v, None => return bracket(&f.0) }; if a == b { format!("({})^2", say(a)) } else { bracket(&f.0) } }).collect::<Vec<_>>().join(" ")));
+                said.push(Some(factors.iter().map(|f| { let one = || { let b = bracket(&f.0); if b.starts_with('-') { format!("({b})") } else { b } }; let [a, b] = match f.0.of::<2>("*") { Some(v) => v, None => return one() }; if a == b { format!("({})^2", say(a)) } else { one() } }).collect::<Vec<_>>().join(" ")));
             }
             for (u, f, s) in factors {
                 t = Some(match t {
@@ -316,7 +320,7 @@ impl Prover<'_, '_> {
             let right = list.iter().map(|l| l.0.clone()).collect::<Vec<_>>().join(" + ");
             let strict = !orders[last].1;
             self.notes.push(format!("Take the smaller side from the larger one. We have to see that {left} is {}.", if strict { "above 0" } else { "not below 0" }));
-            if right != left { self.notes.push(format!("Write it in another way: {left} = {right}. Multiply it out to check.")); }
+            if right.replace(['(', ')'], "") != left { self.notes.push(format!("Write it in another way: {left} = {right}. Multiply it out to check.")); }
             self.notes.push(format!("{}, so the sum is {}.", if list.iter().any(|l| l.1) { "A square is never below 0, and nothing else in it is" } else { "No part of it is below 0" }, if strict { "above 0" } else { "not below 0" }));
         } else {
             let used: Vec<String> = orders.iter().enumerate().filter(|(i, _)| *i != last && parts.iter().zip(&weights).any(|(p, w)| !w.is_zero() && p.what.contains(i))).map(|(_, o)| { let t = say(o.0.says.split().1.last().expect("a side")); format!("{t} {} 0", if o.1 { ">" } else { "≥" }) }).collect();

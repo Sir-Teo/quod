@@ -154,7 +154,11 @@ impl<'a, 'b> Prover<'a, 'b> {
         if self.about_wholes(goal) {
             return self.descent(goal).or_else(|| self.divides(goal)).or_else(|| self.by_primes(goal)).or_else(|| self.remainders(goal)).or_else(|| self.induction(goal));
         }
-        if goal.of::<1>("~").is_some_and(|[p]| p.of::<1>("prime").is_some()) { return self.no_prime(goal) }
+        if goal.of::<1>("~").is_some_and(|[p]| p.of::<1>("prime").is_some()) {
+            let [p] = goal.of("~")?;
+            let p = p.clone();
+            return self.no_prime(goal).or_else(|| self.refuse(&p, |me, _| me.by_primes(&name("False"))));
+        }
         if goal.of::<1>("prime").is_some() { return self.is_prime(goal) }
         self.powers(goal);
         self.direct(goal).or_else(|| self.by_primes(goal)).or_else(|| self.by_cases(goal)).or_else(|| self.by_wholes(goal)).or_else(|| self.induction(goal))

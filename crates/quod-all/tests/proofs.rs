@@ -142,8 +142,11 @@ fn the_page_says_what_it_means() {
         ("for all real x: x^2 > 0", "both sides are 0"),
         ("n > 0 for every natural number n", "0 counts as a natural number here"),
         ("by Newton's second law: if F > 0 then a > 0 and v > 0", "in v > 0 the left side is 0"),
-        ("there is a real number x with x^2 = -1", "This statement was not understood"),
-        ("x^2 = 4 if and only if x = 2", "This statement was not understood"),
+        ("there is a real number x with x^2 = -1", "The opposite is proved: for every real number x: x^2 ≠ -1"),
+        ("there is a whole number n with n^2 = 49", "For example n = "),
+        ("x^2 = 4 if and only if x = 2", "For x = -2 it does not hold"),
+        ("there are infinitely many primes", "for every natural number n there is a prime above n"),
+        ("why has 2 kg at 3 m/s an energy of 9 J", "Put the numbers in: 2 · 3^2/2 = 9"),
         ("2^x != 3 for every real x", "only if its exponent is a natural number"),
     ] {
         let text = page(t).text();
@@ -153,6 +156,41 @@ fn the_page_says_what_it_means() {
     for (t, title) in [("every number is a whole number", "False"), ("if x > 2 and x < 1 then x = 7", "Proved, but it says nothing"), ("0.1 + 0.2 = 0.30000000000000004", "False")] {
         assert_eq!(quod_all::reply(&mut k, t, &cx()).unwrap_or_else(|m| panic!("{t}: {m}")).reply.title, title, "{t}");
     }
+}
+/// A formula of an area with a line `.rests(...)` follows from the laws in it, the file shows it, and a wrong formula has no way
+#[test]
+fn formulas_follow_from_the_laws_they_name() {
+    use quod_area::Body as Form;
+    let t = &quod_all::shared().reader.table;
+    let (mut seen, mut wrong, mut before) = (0, vec![], "");
+    for f in t.forms() {
+        let e = f.entry;
+        let Some(line) = e.rests.filter(|_| std::mem::replace(&mut before, e.sig) != e.sig) else { continue };
+        let (name, formulas) = match e.body { Form::Relation(f) => (e.sig.split('[').next(), vec![f]), Form::System(_, v) => (None, v.to_vec()), _ => { wrong.push(format!("{}: only a relation or a system rests on laws", e.sig)); continue } };
+        seen += 1;
+        match quod_prove::rests::rests(name, &formulas, line()) {
+            // Said to rest on laws, so never proved
+            Ok(r) => assert!(!r.file.said.ifs.is_empty() && !r.given.is_empty() && r.file.said.to_string().starts_with("IF"), "{}", e.sig),
+            Err(m) => wrong.push(format!("{}: {m}", e.sig)),
+        }
+    }
+    assert!(wrong.is_empty() && seen > 50, "{seen} formulas\n{}", wrong.join("\n"));
+    for (name, formula, line, says) in [
+        ("KineticEnergy", "m v^2", "W: Work[W, F, s]; Newton2[F, m, a]; Speeding[v, 0, a, t]; Way[s, 0, v, t]", "does not follow"),
+        ("LiftingEnergy", "m h", "W: Work[W, F, h]; Weight[F, m, g]", "does not follow"),
+        ("WorkDone", "f s", "W: Work[W, f, s]; Weight[f, m, g]", "not needed"),
+    ] {
+        let e = quod_prove::rests::rests(Some(name), &[formula], line).err().unwrap_or_default();
+        assert!(e.contains(says), "{name}: {e}");
+    }
+}
+#[test]
+fn an_answer_of_mechanics_names_its_laws() {
+    let p = page("kinetic energy of 2 kg at 3 m/s");
+    assert!(p.cards.iter().any(|c| c.id == "rests") && files(&p).is_some_and(|(said, _)| said.starts_with("IF")), "{}", p.text());
+    assert!(p.text().contains("Newton's second law") && p.text().contains("No person has compared our wording"), "{}", p.text());
+    // The laws make no answer more than it was
+    assert_ne!(p.answer.unwrap().grade.name(), "proved");
 }
 /// `1 h = 3600 s` was once False, for h = 1 and s = 1
 #[test]

@@ -249,7 +249,7 @@ pub fn resting(entry: &quod_area::Entry, p: &mut Page) {
 }
 /// The laws and figures behind an answer. Nobody may take our wording of a law for the law
 fn rests_on(p: &mut Page, given: &[Given]) {
-    let rows = given.iter().filter(|g| !g.name.ends_with("is a real number")).map(|g| Row { label: format!("{} ({})", capital(&g.name), g.kind), value: if g.says.is_empty() { "supposed".into() } else { Piece::from(g.says.clone()) }, grade: Grade::NO_CLAIM, query: None });
+    let rows = given.iter().filter(|g| !g.name.ends_with("is a real number")).map(|g| Row { label: format!("{} ({})", if g.kind == "condition" && g.more.is_empty() { g.name.clone() } else { capital(&g.name) }, g.kind), value: if g.says.is_empty() { "supposed".into() } else { Piece::from(g.says.clone()) }, grade: Grade::NO_CLAIM, query: None });
     p.cards.push(Card::new("rests", "It rests on", Body::Rows(rows.collect())));
     let mut notes: Vec<String> = vec![];
     if given.iter().any(|g| g.more.contains("nobody yet")) { notes.push("No person has compared our wording of these laws with their sources yet".into()); }

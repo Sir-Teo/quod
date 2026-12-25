@@ -93,9 +93,10 @@ impl Prover<'_, '_> {
                 let nd = self.nat(&n)?;
                 let one = self.w.rule_li(&(d - 1).into());
                 let one = self.w.recast("Pos", &one, &minus(&n, &number(1)));
+                let before = self.notes.len();
                 let h = self.w.lemma("primeRest", &[&p, &n], &[&f, &nd, &one]);
                 let g = self.split(&h, goal, |me, h| {
-                    if h.says != is { return me.solve(goal) }
+                    if h.says != is { if let Some(f) = me.absurd() { return Some(me.w.anything(&f, goal)) } return me.solve(goal) }
                     if let Some(f) = me.absurd() { return Some(me.w.anything(&f, goal)) }
                     // The goal for this one number
                     let there = goal.swap(&p, &n);
@@ -104,7 +105,10 @@ impl Prover<'_, '_> {
                     let inside = goal.swap(&p, &name("ua"));
                     Some(me.w.rule_rw("ua", &inside, &back, &f))
                 })?;
-                self.notes.push(format!("A prime {} is {d}, or it is not a multiple of {d}.", say(&p)));
+                // First the two cases, then what was needed in them
+                let more: Vec<String> = self.notes.drain(before..).filter(|n| !n.starts_with("Suppose ")).collect();
+                self.notes.push(format!("A prime {} is {d}, or it is not a multiple of {d}. We look at both.", say(&p)));
+                self.notes.extend(more);
                 return Some(g);
             }
         }

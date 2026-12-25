@@ -18,6 +18,8 @@ fn word(o: &Outcome) -> &'static str {
         Outcome::Follows(..) => "follows",
         Outcome::False(..) => "false",
         Outcome::DoesNotFollow { .. } => "does not follow",
+        Outcome::Shown(..) => "shown",
+        Outcome::Refuted(..) => "refuted",
         Outcome::CannotTell(_) => "cannot tell",
         Outcome::Unread(_) => "not read",
         Outcome::AskedBack(..) => "asked back",
@@ -29,7 +31,7 @@ fn asked(t: &str, slow: &mut Vec<String>) -> &'static str {
     let j = judge(t);
     if start.elapsed() > Duration::from_secs(2) && !cfg!(debug_assertions) { slow.push(t.into()); }
     let Some(j) = j else { return "no statement" };
-    if let Outcome::Proved(f) | Outcome::TrueIf(_, f) | Outcome::Follows(_, f) = &j.outcome {
+    if let Outcome::Proved(f) | Outcome::TrueIf(_, f) | Outcome::Follows(_, f) | Outcome::Shown(_, Some(f)) | Outcome::Refuted(_, f) = &j.outcome {
         let said = quod_proof::check(&f.text, &quod_proof::Limits::default()).expect("the checker accepts the file");
         assert_eq!(said, [f.said.clone()], "{t}");
         // A file with suppositions is never called proved
@@ -68,6 +70,34 @@ fn most_of_what_is_true_is_proved() {
     assert!(no.iter().all(|(_, w)| *w != "false"), "{no:#?}");
     assert!(yes.len() >= 195 && slow.is_empty(), "{} of 200; not proved: {no:#?}; longer than two seconds: {slow:#?}", yes.len());
 }
+/// If and only if, unless, exactly one, neither, there is, divides, primes, roots, absolute values, physics in words
+#[test]
+fn the_second_slice() {
+    let (yes, no, mut slow) = (part("the second slice: true"), part("the second slice: false"), vec![]);
+    assert_eq!((yes.len(), no.len()), (100, 100));
+    let ask = |v: Vec<&'static str>, slow: &mut Vec<String>, good: &[&str], bad: &[&str]| {
+        let all: Vec<_> = v.into_iter().map(|t| (t, asked(t, slow))).collect();
+        let wrong: Vec<_> = all.iter().filter(|(_, w)| bad.contains(w)).collect();
+        assert!(wrong.is_empty(), "{wrong:#?}");
+        all.iter().filter(|(_, w)| good.contains(w)).count()
+    };
+    let (yes_words, no_words) = (["proved", "true if", "follows", "shown"], ["false", "does not follow", "refuted"]);
+    let (y, n) = (ask(yes, &mut slow, &yes_words, &no_words), ask(no, &mut slow, &no_words, &yes_words));
+    assert!(y == 100 && n >= 97 && slow.is_empty(), "{y} true ones shown, {n} false ones refused; longer than two seconds: {slow:#?}");
+}
+/// In `F = 3 m` the m is a mass and no metre, and a rule that can be read in two ways is asked back
+#[test]
+fn what_may_be_meant_otherwise() {
+    for (t, w) in [
+        ("by Newton's second law: if F = 3 m then a = 3", "follows"), ("by Newton's second law: if F = 3 m then a = 4", "does not follow"),
+        ("by kinetic energy: if v is 3 m/s and m is 2 kg then K = 9 J", "follows"), ("why has 2 kg at 3 m/s an energy of 10 J", "does not follow"),
+        ("there are infinitely many primes", "proved"), ("there are only finitely many primes", "refuted"),
+        ("half of an even number is a whole number", "proved"), ("half of an even number is even", "false"),
+        ("sqrt(x^2) = |x|", "proved"), ("sqrt(x^2) = x", "false"), ("sqrt(x)^2 = x", "true if"),
+    ] {
+        assert_eq!(asked(t, &mut vec![]), w, "{t}");
+    }
+}
 /// The lemmas stand in the repository as text, because that is what people and other checkers read
 #[test]
 fn the_lemmas_are_what_the_program_writes() {
@@ -76,7 +106,7 @@ fn the_lemmas_are_what_the_program_writes() {
 /// A law is only as good as its wording. When a person has compared one with its source, the name and the day go into laws.txt
 #[test]
 fn the_laws_say_who_has_read_them() {
-    assert_eq!(laws::book().len(), 8);
+    assert_eq!(laws::book().len(), 26);
     for l in laws::book() {
         assert!(["law", "definition", "model"].contains(&l.kind.as_str()) && [&l.says, &l.holds, &l.source, &l.read_by].iter().all(|t| !t.is_empty()) && l.revision > 0, "{}", l.name);
     }
