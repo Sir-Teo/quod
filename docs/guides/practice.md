@@ -16,6 +16,12 @@ practice problems for quadratic equations
 
 Without a level a sheet begins easy and ends hard. There are 36 topics, from the times tables to integrals; PracticeTopics lists them.
 
+A single times table, from 2 to 12, is a topic of its own.
+
+```ask
+practice the 7 times table
+```
+
 For one at a time, ask for one. After it say *another one like this* or *give me a harder one*, in the notebook and in the terminal; on the page there are links for that.
 
 ```ask

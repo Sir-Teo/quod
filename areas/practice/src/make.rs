@@ -181,6 +181,14 @@ fn times_tables(d: &mut Dice, l: usize) -> Exercise {
         e.by("MultiplyInParts", format!("{big} × {small}"), format!("{near} × {small} + {} × {small}", big - near)).by("PlusLast", format!("{} + {}", near * small, (big - near) * small), (a * b).to_string())
     }
 }
+/// One table alone: up to ten times, up to twelve times, and backwards.
+fn one_table<const N: i64>(d: &mut Dice, l: usize) -> Exercise {
+    let b = d.of(if l == 0 { 1 } else { 2 }, if l == 0 { 10 } else { 12 });
+    let p = N * b;
+    if l == 2 { return whole("", format!("{p} ÷ {N}"), b).by("AskBackwards", format!("{p} ÷ {N}"), b.to_string()) }
+    let on = if d.of(0, 1) == 0 { format!("{b} × {N}") } else { format!("{N} × {b}") };
+    whole("", on.clone(), p).by("CountInSteps", on, p.to_string())
+}
 fn adding(d: &mut Dice, l: usize) -> Exercise {
     let (lo, hi) = [(5, 60), (100, 900), (1000, 9000)][l];
     let (a, b) = (d.of(lo, hi), d.of(lo, hi));
@@ -1104,7 +1112,7 @@ fn integrals(d: &mut Dice, l: usize) -> Exercise {
 }
 
 macro_rules! topics {
-    ($($name:literal, $also:literal, $make:ident;)*) => { &[$(Topic { name: $name, also: $also, make: $make }),*] };
+    ($($name:literal, $also:literal, $make:expr;)*) => { &[$(Topic { name: $name, also: $also, make: $make }),*] };
 }
 /// The order is the order of a schoolbook. Names stay for ever, for they are part of every link to a sheet.
 pub const TOPICS: &[Topic] = topics![
@@ -1115,7 +1123,7 @@ pub const TOPICS: &[Topic] = topics![
     "division", "dividing|divide|long division|division with remainder|division with remainders|remainders|short division", dividing;
     "negative numbers", "integers|signed numbers|directed numbers|adding and subtracting integers|adding negative numbers|subtracting negative numbers|adding and subtracting negative numbers|negatives|negative number", negative;
     "order of operations", "bodmas|pemdas|bidmas|brackets", order;
-    "rounding", "rounding numbers|round|significant figures|rounding to significant figures|rounding to decimal places|decimal places", rounding;
+    "rounding", "rounding numbers|round|significant figures|rounding to significant figures|rounding to decimal places|decimal places|rounding to the nearest ten|rounding to the nearest hundred|rounding to the nearest 10|rounding to the nearest 100", rounding;
     "decimals", "decimal|decimal numbers|adding decimals|multiplying decimals", decimals;
     "simplifying fractions", "reducing fractions|cancelling fractions|equivalent fractions|simplify fractions|fractions in lowest terms", simplify_fractions;
     "fractions", "fraction|adding fractions|add fractions|subtracting fractions|adding and subtracting fractions|addition of fractions|fraction addition|fraction subtraction|fraction sums|mixed numbers", add_fractions;
@@ -1140,13 +1148,27 @@ pub const TOPICS: &[Topic] = topics![
     "sequences", "sequence|arithmetic sequences|geometric sequences|arithmetic progressions|nth term|number sequences", sequences;
     "slopes and lines", "slope|slope intercept form|slope-intercept form|linear functions|gradient|gradients|slopes|equations of lines|equation of a line|straight lines|straight line graphs|lines", slopes;
     "Pythagoras", "the pythagorean theorem|pythagorean theorem|pythagoras theorem|pythagoras' theorem|right triangles", pythagoras;
-    "area and perimeter", "area|perimeter|areas|circle area|area of circles|area of a circle|circumference|area of triangles|perimeters|geometry|area of shapes|circles", area;
+    "area and perimeter", "area|perimeter|areas|circle area|area of circles|area of a circle|circumference|area of triangles|area of rectangles|area of a rectangle|perimeters|geometry|area of shapes|circles", area;
     "averages", "mean|median|mean and median|median and mean|averages and range|mean median and range|mean median mode|mean median mode range|average|statistics|the mean|the median", averages;
     "derivatives", "derivative|differentiation|differentiating|chain rule|product rule|the chain rule|the product rule|power rule|calculus", derivatives;
     "integrals", "integral|integration|integrating|antiderivatives|indefinite integrals", integrals;
 ];
+/// They belong to "times tables" and are not in the list of topics.
+pub const TABLES: &[Topic] = topics![
+    "2 times table", "", one_table::<2>;
+    "3 times table", "", one_table::<3>;
+    "4 times table", "", one_table::<4>;
+    "5 times table", "", one_table::<5>;
+    "6 times table", "", one_table::<6>;
+    "7 times table", "", one_table::<7>;
+    "8 times table", "", one_table::<8>;
+    "9 times table", "", one_table::<9>;
+    "10 times table", "", one_table::<10>;
+    "11 times table", "", one_table::<11>;
+    "12 times table", "", one_table::<12>;
+];
 pub fn topic(name: &str) -> Option<&'static Topic> {
-    TOPICS.iter().find(|t| t.name == name)
+    TOPICS.iter().chain(TABLES).find(|t| t.name == name)
 }
 
 #[cfg(test)]
@@ -1156,7 +1178,7 @@ mod tests {
     /// A sheet that is printed comes again in ten years. If this fails, take the change back: a better exercise is a new topic.
     #[test]
     fn never_changes() {
-        for (t, frozen) in TOPICS.iter().zip(FROZEN) {
+        for (t, frozen) in TOPICS.iter().zip(FROZEN).chain(TABLES.iter().zip(FROZEN_TABLES)) {
             let all = [(0, 1), (0, 7), (1, 1), (1, 7), (2, 1), (2, 7)].into_iter().flat_map(|(l, s)| series(t, l, s, 60));
             let text: String = all.map(|e| format!("{}|{}|{};", e.task, e.on, e.answer)).collect();
             let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
@@ -1164,10 +1186,11 @@ mod tests {
         }
         assert_eq!(TOPICS.len(), FROZEN.len());
     }
+    const FROZEN_TABLES: [u64; 11] = [0x927c46eb83c8d2c1, 0x7779159c8237743a, 0x8bf4c00de8276306, 0x0d48eada58fa92a8, 0x8a65a64a41de015f, 0xab9507f6860a2045, 0x4d1c53eefc15330a, 0xcb0f7ab2fee4db99, 0x9fdda874ff516eb7, 0x1012a7e4fc99549e, 0x1a34a3cf7ec530c1];
     const FROZEN: [u64; 36] = [0xce761e938a3a3ec8, 0x88be95e14605a36a, 0xe6e3a395f0438cea, 0xe16f330064e801ce, 0x8f37040aada737fd, 0x0eccb5d8dac326a8, 0x63da922749abd2ee, 0x9e668f9bd9ffdd28, 0x9ff01acf0574fcba, 0x077c4c9c636f0be2, 0x27d57c9b0cf0f079, 0x0b9dc435a5896a45, 0x8ded577f51e1b7ea, 0xc280cf237dda084a, 0x80c3e3de1e1e6dd4, 0x65f2d5b020ab26ce, 0xa23777e1319e5ebe, 0x58f1840257e43100, 0x644ef13b6a79f236, 0xd305d3fadf42c53b, 0x1be8e9b6ee35c681, 0xe941d384690bff52, 0x5679551ae780641f, 0xb94808b0d4dccba5, 0x77637cd29299fb79, 0x86eb1f02b71049de, 0xf4c2597343c81bc3, 0x347c783110a93c3d, 0x119d509b8c8e9939, 0x5194c9e32bcef833, 0xaab865eebb58da7d, 0x20359caefa139add, 0x74a9ee8d4ec98ee4, 0x6dc21500ac951a17, 0x145bdec3c7fdc191, 0x8e725fee459f635d];
     #[test]
     fn its_own_answer_is_right() {
-        for t in TOPICS {
+        for t in TOPICS.iter().chain(TABLES) {
             for l in 0..3 {
                 for e in series(t, l, 3, 200) {
                     assert_eq!(judge(&e, &e.answer).0, Mark::Right, "{} {} {}", e.task, e.on, e.answer);

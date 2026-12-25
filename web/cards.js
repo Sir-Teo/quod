@@ -6,6 +6,7 @@
 //   value(code)       a promise of what code gives, as text, or null while the engine is busy
 //   wants()           are the steps to be open from the start?           rules         the way to the pages of the rules, or null
 'use strict';
+let knobs = 0; // the notebook makes these cards twice, and an id stands on a page once
 const QuodCards = host => {
 const el = (tag, props = {}, ...kids) => {
   const n = Object.assign(document.createElement(tag), props);
@@ -239,9 +240,8 @@ function grid(k) {
   return { n: Number((b - a) / s), at: i => text(a + BigInt(i) * s), near: v => Math.round((v - Number(k.from)) / Number(k.step)) };
 }
 const PLAY = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.5v11l8.5-5.5z"/></svg>', PAUSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M13 5v10"/></svg>';
-let seq = 0;
 /** One input with its label: `put(value)` for what it is moved to, `rest()` when the hand lets go. */
-function knob(k, { id = `in-${++seq}`, put, rest = () => {}, busy = () => false, change = () => {}, more = null }) {
+function knob(k, { id = `in-${++knobs}`, put, rest = () => {}, busy = () => false, change = () => {}, more = null }) {
   const said = k.label || k.name, name = el('label', { textContent: said }), go = v => { change(); put(v); };
   const shown = j => (k.names ? k.names[j] : human(k.choices[j]).replace(/^"(.*)"$/, '$1'));
   const node = (...v) => el('div', { className: `knob ${k.look || 'slider'}` }, name, ...v, more);
@@ -354,21 +354,40 @@ function moving(c) {
 // ---------- pictures ----------
 const save = (blob, name) => { const a = el('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 const pictures = new WeakMap(); // the open view of each picture, for saving what is seen
+const sources = new WeakMap(); // and its source, with the inputs where they were moved to
 function svgButton(c) {
   if (!c.scene.source) return null;
   const b = el('button', { type: 'button', textContent: 'SVG', title: 'Save as an SVG drawing' });
   b.setAttribute('aria-label', 'Save this picture as an SVG drawing');
   b.onclick = async () => {
     const v = c.scene.dim === 2 && pictures.get(c)?.view;
-    try { save(new Blob([(await host.draw({ source: c.scene.source, box: v ? [...v.x, ...v.y, 720, 460] : [720, 460], svg: true })).svg], { type: 'image/svg+xml' }), 'quod-plot.svg'); }
+    try { save(new Blob([(await host.draw({ source: sources.get(c) || c.scene.source, box: v ? [...v.x, ...v.y, 720, 460] : [720, 460], svg: true })).svg], { type: 'image/svg+xml' }), 'quod-plot.svg'); }
     catch (e) { host.say(`The drawing could not be saved: ${e.message}`); }
   };
   return b;
 }
-const readable = s => ({ ...s, legend: s.legend.map(([c, n]) => [c, human(n.replace(/[\s+*/(-]*\w*(\.\.\.|…)$/, ' …'))]), ...s.features && { features: s.features.map(f => ({ ...f, text: human(f.text) })) } });
+// The pieces are copies: the plot notes things in them, and an answer that changes is drawn again under the reader's hand
+const readable = s => ({ ...s, items: s.items?.map(i => ({ ...i })), legend: s.legend.map(([c, n]) => [c, human(n.replace(/[\s+*/(-]*\w*(\.\.\.|…)$/, ' …'))]), ...s.features && { features: s.features.map(f => ({ ...f, text: human(f.text) })) } });
+/** The source of a Manipulate whose inputs begin where they were moved to. The inputs stand behind the picture, so each is looked for from the end. */
+function moved(scene, values) {
+  return scene.controls.reduce((t, k) => {
+    const v = k.options ? k.options[values[k.name]] : String(values[k.name]).replace('e', '*^'), at = [`{{${k.name}, `, `{${k.name}, `].map(s => t.lastIndexOf(s)), first = at[0] >= 0;
+    const from = first ? at[0] : at[1];
+    if (from < 0) return t;
+    if (!first) return `${t.slice(0, from)}{{${k.name}, ${v}}, ${t.slice(from + k.name.length + 3)}`;
+    const old = from + k.name.length + 4, end = old + t.slice(old).search(/[,}]/);
+    return t.slice(0, old) + v + t.slice(end);
+  }, scene.source);
+}
 function picture(box, c) {
   const scene = c.kind === 'bars' ? columns(c) : c.scene;
-  pictures.set(c, QuodPlot.mount(box, readable(scene), c.kind === 'plot' && scene.source ? { resample: async b => readable((await host.draw({ source: scene.source, box: [...b.x, ...b.y, b.width, b.height] })).scene) } : {}));
+  if (c.kind !== 'plot' || !scene.source) { pictures.set(c, QuodPlot.mount(box, readable(scene))); return; }
+  sources.set(c, scene.source);
+  const at = async (x, y, w, h) => readable((await host.draw({ source: sources.get(c), box: [...x, ...y, w, h] })).scene);
+  pictures.set(c, QuodPlot.mount(box, readable(scene), {
+    resample: b => at(b.x, b.y, b.width, b.height),
+    control: (v, b) => { sources.set(c, moved(scene, v)); const d = box.querySelector('canvas'); return at(b ? b.x : [], b ? b.y : [], d.clientWidth, d.clientHeight); },
+  }));
 }
 /** A drawing from an area. What can be pulled is worked out again by the engine for every place, so the picture never shows
     something that was not computed. The markup is our own, like the formulas. */

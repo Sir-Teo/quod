@@ -227,6 +227,28 @@ function look() {
     same('the slider keeps the focus', await p.evaluate(() => document.activeElement.type), 'range');
     await check(p, q);
   });
+  await test('a graph follows its slider, on the page and in a notebook', async () => {
+    const q = 'a sin(x) with a slider for a from 1 to 5';
+    const picture = p => p.evaluate(() => { const c = [...document.querySelectorAll('canvas')].at(-1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let dark = 0; for (let k = 0; k < d.length; k += 4) dark += d[k] + d[k + 1] + d[k + 2] < 30; return { all: c.toDataURL(), black: dark > d.length / 16 }; });
+    const moves = async (p, at) => {
+      await p.waitForSelector(at, { timeout: 60000 });
+      await p.waitForTimeout(500);
+      const b = await picture(p);
+      if (b.black) fault('a graph with a slider', 'it is black');
+      await p.focus(at);
+      for (let k = 0; k < 5; k++) await p.keyboard.press('ArrowRight');
+      for (let k = 0; k < 50 && (await picture(p)).all === b.all; k++) await p.waitForTimeout(100);
+      if ((await picture(p)).all === b.all) fault('a graph with a slider', 'it stays as it was');
+      same('the slider keeps the focus', await p.evaluate(() => document.activeElement.type), 'range');
+    };
+    await p.fill('#q', q); await p.press('#q', 'Enter'); await answered(p, q);
+    await moves(p, '.qp-controls input');
+    const n = await open(1280, 'light', {}, 'notebook.html');
+    await n.evaluate(q => run([insert(cells.size, 'ask', q)]), q);
+    await moves(n, '.qp-controls input');
+    await check(n, 'a graph with a slider in a notebook');
+    await n.context().close();
+  });
   await test('names for later questions', async () => {
     const ask = async q => { await p.fill('#q', q); await p.press('#q', 'Enter'); await answered(p, q); return p.evaluate(() => document.querySelector('.result')?.textContent); };
     await ask('rent = 900');

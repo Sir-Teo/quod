@@ -12,6 +12,20 @@ a sin(x) with a slider for a from 1 to 5
 animate sin(x + t) for t from 0 to 6
 ```
 
+Without a range every other letter gets a slider from -5 to 5.
+
+```quod
+show y = m x + c with sliders for m and c
+```
+
+```quod
+slider a from 0 to 10 step 2 starting at 4
+```
+
+- SlidersFor
+- SliderThen
+- NamedSlider
+
 An animation begins when you press the triangle beside its slider, and not before.
 
 ## A formula that follows

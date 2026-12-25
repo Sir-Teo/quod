@@ -12,6 +12,16 @@ how do I save a notebook
 how can I export my notebook to pdf
 ```
 
+```quod
+make a heading
+```
+
+```quod
+table with 3 columns and 4 rows
+```
+
+- EmptyTable
+
 ## An answer as a report
 
 Below every answer on the Ask page stands *Report*. It writes the answer as a web page, as Markdown, as LaTeX or as a notebook: how the question was read, the result and what vouches for it, the working, what was assumed, the sources, and the call that gives the same result again. That is for somebody who wants to check it.
@@ -74,6 +84,8 @@ Under Options in the notebook, *Page without code* leaves the text, the inputs a
 
 ## Not there yet
 
+- Pictures from a file, footnotes, page breaks and numbers beside equations.
+- Templates for letters, invoices and receipts.
 - Slides, style sheets of your own, and page numbers on paper.
 - Several people who write in one document at the same time.
 - Code that changes the notebook in which it stands. That is on purpose for now: running a cell never changes what you wrote.

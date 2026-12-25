@@ -149,7 +149,7 @@ prime minister of the United Kingdom	Henry Campbell-Bannerman	5 December 1905	3 
 prime minister of the United Kingdom	H. H. Asquith	8 April 1908	5 December 1916
 prime minister of the United Kingdom	David Lloyd George	6 December 1916	19 October 1922
 prime minister of the United Kingdom	Bonar Law	23 October 1922	22 May 1923
-prime minister of the United Kingdom	Stanley Baldwin	23 May 1923	16 January 1924
+prime minister of the United Kingdom	Stanley Baldwin	23 May 1923	22 January 1924
 prime minister of the United Kingdom	Ramsay MacDonald	22 January 1924	4 November 1924
 prime minister of the United Kingdom	Stanley Baldwin	4 November 1924	5 June 1929
 prime minister of the United Kingdom	Ramsay MacDonald	5 June 1929	7 June 1935
@@ -193,7 +193,7 @@ monarch of England and the United Kingdom	Henry IV of England	30 September 1399	
 monarch of England and the United Kingdom	Henry V of England	20 March 1413	31 August 1422
 monarch of England and the United Kingdom	Henry VI of England	31 August 1422	4 March 1461
 monarch of England and the United Kingdom	Edward IV	4 March 1461	3 October 1470
-monarch of England and the United Kingdom	Henry VI of England	3 October 1470	4 April 1471
+monarch of England and the United Kingdom	Henry VI of England	3 October 1470	11 April 1471
 monarch of England and the United Kingdom	Edward IV	11 April 1471	9 April 1483
 monarch of England and the United Kingdom	Edward V	9 April 1483	26 June 1483
 monarch of England and the United Kingdom	Richard III of England	26 June 1483	22 August 1485
@@ -235,7 +235,6 @@ president of France	Alexandre Millerand	23 September 1920	11 June 1924
 president of France	Gaston Doumergue	13 June 1924	13 June 1931
 president of France	Paul Doumer	13 June 1931	7 May 1932
 president of France	Albert Lebrun	10 May 1932	11 July 1940
-president of France	Georges Bidault	24 June 1946	14 October 1946
 president of France	Vincent Auriol	16 January 1947	16 January 1954
 president of France	René Coty	16 January 1954	8 January 1959
 president of France	Charles de Gaulle	8 January 1959	28 April 1969
@@ -252,22 +251,22 @@ prime minister of France	Maurice Couve de Murville	10 July 1968	20 June 1969
 prime minister of France	Jacques Chaban-Delmas	20 June 1969	6 July 1972
 prime minister of France	Pierre Messmer	6 July 1972	27 May 1974
 prime minister of France	Jacques Chirac	27 May 1974	25 August 1976
-prime minister of France	Raymond Barre	26 August 1976	22 May 1981
+prime minister of France	Raymond Barre	26 August 1976	21 May 1981
 prime minister of France	Pierre Mauroy	21 May 1981	17 July 1984
 prime minister of France	Laurent Fabius	17 July 1984	20 March 1986
 prime minister of France	Jacques Chirac	20 March 1986	10 May 1988
 prime minister of France	Michel Rocard	10 May 1988	15 May 1991
 prime minister of France	Édith Cresson	15 May 1991	2 April 1992
 prime minister of France	Pierre Bérégovoy	2 April 1992	29 March 1993
-prime minister of France	Édouard Balladur	29 March 1993	10 May 1995
+prime minister of France	Édouard Balladur	29 March 1993	17 May 1995
 prime minister of France	Alain Juppé	17 May 1995	2 June 1997
 prime minister of France	Lionel Jospin	3 June 1997	6 May 2002
 prime minister of France	Jean-Pierre Raffarin	6 May 2002	31 May 2005
 prime minister of France	Dominique de Villepin	31 May 2005	17 May 2007
-prime minister of France	François Fillon	17 May 2007	16 May 2012
+prime minister of France	François Fillon	17 May 2007	15 May 2012
 prime minister of France	Jean-Marc Ayrault	15 May 2012	31 March 2014
 prime minister of France	Manuel Valls	31 March 2014	6 December 2016
-prime minister of France	Bernard Cazeneuve	6 December 2016	10 May 2017
+prime minister of France	Bernard Cazeneuve	6 December 2016	15 May 2017
 prime minister of France	Édouard Philippe	15 May 2017	3 July 2020
 prime minister of France	Jean Castex	3 July 2020	16 May 2022
 prime minister of France	Élisabeth Borne	16 May 2022	9 January 2024
@@ -275,7 +274,7 @@ prime minister of France	Gabriel Attal	9 January 2024	5 September 2024
 prime minister of France	Michel Barnier	5 September 2024	13 December 2024
 prime minister of France	François Bayrou	13 December 2024	9 September 2025
 prime minister of France	Sébastien Lecornu	9 September 2025	
-chancellor of Germany	Konrad Adenauer	20 September 1949	15 October 1963
+chancellor of Germany	Konrad Adenauer	15 September 1949	15 October 1963
 chancellor of Germany	Ludwig Erhard	16 October 1963	1 December 1966
 chancellor of Germany	Kurt Georg Kiesinger	1 December 1966	21 October 1969
 chancellor of Germany	Willy Brandt	21 October 1969	7 May 1974
@@ -311,7 +310,7 @@ pope	Pope Alexander VIII	6 October 1689	1 February 1691
 pope	Pope Innocent XII	12 July 1691	27 September 1700
 pope	Pope Clement XI	23 November 1700	19 March 1721
 pope	Pope Innocent XIII	8 May 1721	7 March 1724
-pope	Pope Benedict XIII	29 May 1724	23 February 1730
+pope	Pope Benedict XIII	29 May 1724	21 February 1730
 pope	Pope Clement XII	12 July 1730	6 February 1740
 pope	Pope Benedict XIV	17 August 1740	3 May 1758
 pope	Pope Clement XIII	6 July 1758	2 February 1769
@@ -385,7 +384,7 @@ prime minister of Canada	Joe Clark	4 June 1979	3 March 1980
 prime minister of Canada	Pierre Trudeau	3 March 1980	30 June 1984
 prime minister of Canada	John Turner	30 June 1984	17 September 1984
 prime minister of Canada	Brian Mulroney	17 September 1984	25 June 1993
-prime minister of Canada	Kim Campbell	25 June 1993	3 November 1993
+prime minister of Canada	Kim Campbell	25 June 1993	4 November 1993
 prime minister of Canada	Jean Chrétien	4 November 1993	12 December 2003
 prime minister of Canada	Paul Martin	12 December 2003	6 February 2006
 prime minister of Canada	Stephen Harper	6 February 2006	4 November 2015
@@ -442,7 +441,7 @@ prime minister of New Zealand	David Lange	26 July 1984	8 August 1989
 prime minister of New Zealand	Geoffrey Palmer	8 August 1989	4 September 1990
 prime minister of New Zealand	Mike Moore	4 September 1990	2 November 1990
 prime minister of New Zealand	Jim Bolger	2 November 1990	8 December 1997
-prime minister of New Zealand	Jenny Shipley	8 December 1997	5 December 1999
+prime minister of New Zealand	Jenny Shipley	8 December 1997	10 December 1999
 prime minister of New Zealand	Helen Clark	10 December 1999	19 November 2008
 prime minister of New Zealand	John Key	19 November 2008	12 December 2016
 prime minister of New Zealand	Bill English	12 December 2016	26 October 2017
@@ -464,7 +463,7 @@ prime minister of India	P. V. Narasimha Rao	21 June 1991	16 May 1996
 prime minister of India	Atal Bihari Vajpayee	16 May 1996	1 June 1996
 prime minister of India	H. D. Deve Gowda	1 June 1996	21 April 1997
 prime minister of India	Inder Kumar Gujral	21 April 1997	19 March 1998
-prime minister of India	Atal Bihari Vajpayee	19 March 1998	19 May 2004
+prime minister of India	Atal Bihari Vajpayee	19 March 1998	22 May 2004
 prime minister of India	Manmohan Singh	22 May 2004	26 May 2014
 prime minister of India	Narendra Modi	26 May 2014	
 president of India	Rajendra Prasad	26 January 1950	13 May 1962
@@ -513,7 +512,7 @@ prime minister of Italy	Giulio Andreotti	22 July 1989	28 June 1992
 prime minister of Italy	Giuliano Amato	28 June 1992	28 April 1993
 prime minister of Italy	Carlo Azeglio Ciampi	28 April 1993	10 May 1994
 prime minister of Italy	Silvio Berlusconi	10 May 1994	17 January 1995
-prime minister of Italy	Lamberto Dini	17 January 1995	18 May 1996
+prime minister of Italy	Lamberto Dini	17 January 1995	17 May 1996
 prime minister of Italy	Romano Prodi	17 May 1996	21 October 1998
 prime minister of Italy	Massimo D'Alema	21 October 1998	25 April 2000
 prime minister of Italy	Giuliano Amato	25 April 2000	11 June 2001
@@ -630,17 +629,17 @@ president of Ireland	Michael D. Higgins	11 November 2011	10 November 2025
 president of Ireland	Catherine Connolly	11 November 2025	
 secretary-general of the United Nations	Trygve Lie	2 February 1946	10 November 1952
 secretary-general of the United Nations	Dag Hammarskjöld	10 April 1953	18 September 1961
-secretary-general of the United Nations	U Thant	30 November 1961	31 December 1971
+secretary-general of the United Nations	U Thant	3 November 1961	31 December 1971
 secretary-general of the United Nations	Kurt Waldheim	1 January 1972	31 December 1981
 secretary-general of the United Nations	Javier Pérez de Cuéllar	1 January 1982	31 December 1991
 secretary-general of the United Nations	Boutros Boutros-Ghali	1 January 1992	31 December 1996
 secretary-general of the United Nations	Kofi Annan	1 January 1997	31 December 2006
-secretary-general of the United Nations	Ban Ki-moon	1 January 2007	1 January 2017
+secretary-general of the United Nations	Ban Ki-moon	1 January 2007	31 December 2016
 secretary-general of the United Nations	António Guterres	1 January 2017	31 December 2026
 president of the European Commission	Walter Hallstein	7 January 1958	30 June 1967
 president of the European Commission	Jean Rey	2 July 1967	30 June 1970
 president of the European Commission	Franco Maria Malfatti	2 July 1970	1 March 1972
-president of the European Commission	Sicco Mansholt	22 March 1972	6 January 1973
+president of the European Commission	Sicco Mansholt	22 March 1972	5 January 1973
 president of the European Commission	François-Xavier Ortoli	5 January 1973	5 January 1977
 president of the European Commission	Roy Jenkins	6 January 1977	5 January 1981
 president of the European Commission	Gaston Thorn	20 January 1981	6 January 1985
@@ -656,7 +655,7 @@ president of South Africa	Kgalema Motlanthe	25 September 2008	9 May 2009
 president of South Africa	Jacob Zuma	9 May 2009	14 February 2018
 president of South Africa	Cyril Ramaphosa	15 February 2018	
 president of China	Li Xiannian	18 June 1983	8 April 1988
-president of China	Yang Shangkun	9 April 1988	27 March 1993
+president of China	Yang Shangkun	8 April 1988	27 March 1993
 president of China	Jiang Zemin	27 March 1993	15 March 2003
 president of China	Hu Jintao	15 March 2003	14 March 2013
 president of China	Xi Jinping	14 March 2013	
@@ -740,8 +739,8 @@ president of Poland	Andrzej Duda	6 August 2015	6 August 2025
 president of Poland	Karol Nawrocki	6 August 2025	
 president of Turkey	Mustafa Kemal Atatürk	29 October 1923	10 November 1938
 president of Turkey	İsmet İnönü	11 November 1938	22 May 1950
-president of Turkey	Celâl Bayar	27 May 1950	27 May 1960
-president of Turkey	Cemal Gürsel	10 November 1961	2 February 1966
+president of Turkey	Celâl Bayar	22 May 1950	27 May 1960
+president of Turkey	Cemal Gürsel	26 October 1961	28 March 1966
 president of Turkey	Cevdet Sunay	28 March 1966	28 March 1973
 president of Turkey	Fahri Korutürk	6 April 1973	6 April 1980
 president of Turkey	Kenan Evren	12 September 1980	9 November 1989
@@ -751,6 +750,7 @@ president of Turkey	Ahmet Necdet Sezer	16 May 2000	28 August 2007
 president of Turkey	Abdullah Gül	28 August 2007	28 August 2014
 president of Turkey	Recep Tayyip Erdoğan	28 August 2014	
 chancellor of Austria	Bruno Kreisky	21 April 1970	24 May 1983
+chancellor of Austria	Fred Sinowatz	24 May 1983	16 June 1986
 chancellor of Austria	Franz Vranitzky	16 June 1986	28 January 1997
 chancellor of Austria	Viktor Klima	28 January 1997	4 February 2000
 chancellor of Austria	Wolfgang Schüssel	4 February 2000	11 January 2007

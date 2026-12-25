@@ -577,7 +577,8 @@ function card(c, x) {
   if (!make) return null;
   const [tools, ...body] = make(x, ''), used = tools.filter(Boolean);
   const n = el('section', { className: `card ${x.kind}` }, el('h3', { textContent: x.title }), used.length ? el('div', { className: 'tools' }, ...used) : null, el('div', { className: 'body' }, ...body.filter(Boolean)));
-  if (x.kind === 'plot' || x.kind === 'bars') cards.picture(n.lastChild, x);
+  // Its colours and its width are those of the page, so it is drawn when it stands there
+  if (x.kind === 'plot' || x.kind === 'bars') requestAnimationFrame(() => { if (n.isConnected) cards.picture(n.lastChild, x); });
   requestAnimationFrame(() => cards.reach(n));
   return n;
 }
