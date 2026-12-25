@@ -226,6 +226,9 @@ pub fn said_solution(e: &Expr) -> String {
 }
 pub fn solutions(t: &str) -> Option<Expr> {
     if let Some(s) = solution(t) { return Some(list(vec![s])); }
+    // 0.1 M acetic acid 0.2 M sodium acetate: no word between them, so the second number begins the second one
+    let at = t.char_indices().filter(|(k, c)| *c == ' ' && t[k + 1..].starts_with(|c: char| c.is_ascii_digit())).map(|x| x.0);
+    if let Some(v) = at.filter_map(|k| Some(vec![solution(&t[..k])?, solution(&t[k..])?])).find(|v| v[0].args().len() == v[1].args().len()) { return Some(list(v)); }
     let v: Vec<Expr> = parts(t).iter().map(|p| solution(p)).collect::<Option<_>>()?;
     let n = v.iter().filter(|s| s.args().len() == 3).count();
     ((1..5).contains(&v.len()) && (n == 0 || n == v.len())).then(|| list(v))
@@ -281,7 +284,7 @@ pub fn said_composition(e: &Expr) -> String {
 }
 /// So much water or solution, by weight or by volume.
 pub fn read_portion(t: &str) -> Option<Expr> {
-    unit::read(t.trim().trim_end_matches(" of water").trim_end_matches(" water").trim_end_matches(" of solution")).filter(is_portion).or_else(|| one_of(t))
+    unit::read(t.trim().trim_end_matches(" of water").trim_end_matches(" water").trim_end_matches(" of solution")).filter(is_portion).or_else(|| one_of(t)).or_else(|| matches!(t.trim().trim_end_matches(" of water").trim_end_matches(" water"), "kg" | "a kg" | "one kg" | "kilogram" | "a kilogram" | "one kilogram" | "kilo" | "a kilo").then(|| quantity(Expr::from(1), "kg")))
 }
 pub fn is_portion(e: &Expr) -> bool {
     is(e, "kg") || is(e, "L")

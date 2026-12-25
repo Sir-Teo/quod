@@ -113,6 +113,10 @@ impl Host for Of<'_, '_> {
         let r = self.cx.attempt(e, units);
         self.keep(r).map(|r| r.map_err(|m| area::Say::raw(m.text)))
     }
+    fn quietly(&mut self, e: &Expr, units: u64) -> area::R<Option<Expr>> {
+        let r = self.cx.quietly(e, units);
+        self.keep(r)
+    }
     fn compile(&self, es: &[Expr], vars: &[Expr]) -> Result<area::Program, Expr> {
         self.cx.compile(es, vars)
     }

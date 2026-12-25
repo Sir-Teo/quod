@@ -530,9 +530,19 @@ pub fn bond(cx: &mut Cx, a: &[Expr]) -> R {
         return done(Expr::str(if metal(z) { "metallic" } else if f.atoms[&z] == int(1) && group(z) == 18 { "single atoms" } else { "nonpolar covalent" }));
     }
     let i = ions(&f);
-    if let Some(i) = i.as_ref().filter(|i| parse_formula(i.minus.1).is_ok_and(|m| m.atoms.len() > 1) || i.plus == "NH4") {
-        cx.note(say!("Between the ions {p} and {m} it is ionic; inside {m} the atoms are bound covalently", p = i.plus, m = i.minus.1));
-        return done(Expr::str("ionic"));
+    if let Some(i) = i.as_ref() {
+        let many = parse_formula(i.minus.1).is_ok_and(|m| m.atoms.len() > 1);
+        if many || i.plus == "NH4" {
+            let inside = if many && i.plus == "NH4" { format!("{} and {}", i.plus, i.minus.1) } else if many { i.minus.1.to_string() } else { i.plus.to_string() };
+            cx.note(say!("Between the ions {p} and {m} it is ionic; inside {inside} the atoms are bound covalently", p = i.plus, m = i.minus.1, inside = &*inside));
+            return done(Expr::str("ionic"));
+        }
+    }
+    if let (Some(1), [m]) = (zs.first(), &zs[1..]) {
+        if metal(*m) && matches!(m, 3 | 11 | 19 | 20 | 37 | 38 | 55 | 56) {
+            cx.note("These metals give their electron to hydrogen, which stands in it as the ion H-. The rule of thumb by electronegativity would put it on the border");
+            return done(Expr::str("ionic"));
+        }
     }
     if let [x, y] = zs[..] {
         let mut en = |z: u8| -> R<f64> {

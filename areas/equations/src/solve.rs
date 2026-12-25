@@ -13,13 +13,25 @@ pub fn solve(cx: &mut Cx, a: &[Expr]) -> R<quod_area::Found> {
     let o = open(cx, &a[0])?;
     if o.order > 1 || first::types(cx, &o)?.list.iter().any(|t| matches!(*t, "linear" | "separable" | "direct integration")) || o.order == 0 {
         let q = o.dsolve(true);
+        const NONE: &str = "No solution of this equation meets all of these conditions";
+        // y(0) = 1 and y(0) = 2
+        for (k, c) in o.at.iter().enumerate() {
+            for d in &o.at[..k] { if c.0 == d.0 && c.1 == d.1 && zero(cx, &minus(&c.2, &d.2))? == Some(false) { return cx.refuse(No::Undefined, NONE); } }
+        }
         // Values at two places may have no solution, and an empty list is no sentence
-        if o.at.iter().any(|c| c.1 != o.at[0].1) && cx.attempt(&q, 40_000_000)?.is_ok_and(|v| v.is_list() && v.is_empty()) {
-            return cx.refuse(No::Undefined, "No solution of this equation meets all of these conditions");
+        if o.at.iter().any(|c| c.1 != o.at[0].1) && cx.quietly(&q, 40_000_000)?.is_some_and(|v| v.is_list() && v.is_empty()) {
+            return cx.refuse(No::Undefined, NONE);
         }
         // A usual right side needs no trial, which would take half of the time there is
         let usual = o.order > 1 && constant(cx, &o)? && { let r = (0..=o.order).fold(o.f.clone(), |f, k| at(&f, &o.yy(k), &Expr::from(0))); gentle(&r, &o.x) };
-        if usual || dsolve(cx, &q)?.is_some() { return Ok(quod_area::Found::Again(q)); }
+        if usual { return Ok(quod_area::Found::Again(q)); }
+        if let Some(v) = kernel(cx, &o, true)? {
+            let mut sound = true;
+            for e in &v { sound &= imaginary(&o.f) || !unreal(cx, e)?; if o.order == 1 { sound &= gap(cx, &o, e)?.is_none(); } }
+            // y' = x/y has no slope at (0, 0): then it is told what goes through
+            sound &= stuck(cx, &o).is_ok();
+            if sound { return Ok(quod_area::Found::Again(q)); }
+        }
     }
     // Put back into the equation there, but by the same kernel: no proof of the checker
     Ok(match by_type(cx, a)? { quod_area::Out::Done(v) => quod_area::Found::Answer(v, Basis::Sampled), _ => quod_area::Found::Nothing })
@@ -27,7 +39,7 @@ pub fn solve(cx: &mut Cx, a: &[Expr]) -> R<quod_area::Found> {
 /// Linear with numbers before y and its derivatives?
 fn constant(cx: &mut Cx, o: &Ode) -> R<bool> {
     if !is_linear(cx, o)? { return Ok(false); }
-    for k in 0..=o.order { let d = slope(cx, &o.f, &o.yy(k))?; let d = cx.value(&d)?; if !free(&d).is_empty() { return Ok(false); } }
+    for k in 0..=o.order { let d = slope(cx, &o.f, &o.yy(k))?; let d = plainly(cx, &d)?; if !free(&d).is_empty() { return Ok(false); } }
     Ok(true)
 }
 /// Sums and products of powers, E^(a x), Sin and Cos of a x: what the textbook has on the right side.
@@ -56,6 +68,10 @@ pub fn by_type(cx: &mut Cx, a: &[Expr]) -> R {
         // It may still be one that the kernel solves
         if let Some(v) = kernel(cx, &o, true)? { return done(list(v.into_iter().map(|e| o.is(e)).collect())); }
         stuck(cx, &o)?;
+        // Log[x] with a start at x = -1 has to be turned round first
+        if !o.at.is_empty() && is_linear(cx, &o)? {
+            if let Some(v) = kernel(cx, &o, false)? { return present(cx, &o, Found { kind: "linear", notes: vec![], general: v.into_iter().map(Form::Is).collect(), lost: vec![], all: true }); }
+        }
         let near = if o.at.len() == o.order && o.at.iter().all(|c| c.1 == o.at[0].1) { "Ask for its value at a place, such as the value at 2, or for its graph: both work without a formula" } else { "With start values its graph and its values can be worked out without a formula" };
         return cx.refuse(No::Unsupported, say!("No method here finds a formula for the solutions of {eq}. Many equations have none. {near}", eq = crate::read::said(&a[0]), near));
     };
@@ -64,11 +80,26 @@ pub fn by_type(cx: &mut Cx, a: &[Expr]) -> R {
 /// A start where the equation itself has no slope: y' = 1/x at x = 0.
 fn stuck(cx: &mut Cx, o: &Ode) -> R<()> {
     let ([(0, x0, y0)], 1) = (&o.at[..], o.order) else { return Ok(()) };
+    let typed = o.f.any(&mut |t| t.args_of("Power").is_some_and(|v| v[1].as_rat().is_some_and(|n| !n.is_int())));
     for f in o.slopes(cx)? {
-        let f = at(&at(&f, &o.x, x0), &o.yy(0), y0);
-        if free(&f).is_empty() && value_of(cx, &f).is_none() { return cx.refuse(No::Undefined, say!("At {x} = {x0}, {y} = {y0} the equation gives no slope, so this start fixes no solution. Choose another one", x = o.x, x0 = x0, y = o.y, y0 = y0)); }
+        let g = at(&at(&f, &o.x, x0), &o.yy(0), y0);
+        let mut roots = vec![];
+        g.any(&mut |t| { if let Some([u, n]) = t.args_of("Power") { if n.as_rat().is_some_and(|n| !n.is_int()) { roots.push(u.clone()); } } false });
+        for u in roots { if value_of(cx, &u).is_some_and(|v| v < 0.0) { return cx.refuse(No::Undefined, say!("At {x} = {x0}, {y} = {y0} the equation has a root of a negative number, so no real solution goes through this place{more}", x = o.x, x0 = x0, y = o.y, y0 = y0, more = if typed { ". Where a third root of -1 is meant to be -1, write it with Abs or with whole powers" } else { "" })); } }
+        if free(&g).is_empty() && value_of(cx, &g).is_none() { return cx.refuse(No::Undefined, say!("At {x} = {x0}, {y} = {y0} the equation gives no slope, so this start fixes no solution. Choose another one", x = o.x, x0 = x0, y = o.y, y0 = y0)); }
     }
     Ok(())
+}
+/// A formula with logarithms of negative numbers only, turned round if that solves the equation as well.
+fn mended(cx: &mut Cx, o: &Ode, e: &Expr) -> R<Option<Expr>> {
+    if imaginary(&o.f) || !unreal(cx, e)? { return Ok(Some(e.clone())); }
+    let mut wrong: Vec<Expr> = vec![];
+    e.any(&mut |t| { if let Some([u]) = t.args_of("Log") { wrong.push(u.clone()); } false });
+    let mut below = vec![];
+    for u in wrong { if unreal(cx, &Expr::call("Log", vec![u.clone()]))? { below.push(u); } }
+    if below.is_empty() { return Ok(None); }
+    let f = turned(e, &mut |u| below.contains(u));
+    Ok((!unreal(cx, &f)? && o.solves(cx, &f)? == Some(true)).then_some(f))
 }
 /// Is the curve G = C one of solutions? Its slope is -Gx/Gy.
 fn follows(cx: &mut Cx, o: &Ode, g: &Expr) -> R<Option<bool>> {
@@ -93,16 +124,36 @@ fn present(cx: &mut Cx, o: &Ode, r: Found) -> R {
     let Found { kind, notes, general, lost, all } = r;
     cx.step("ODEKind", o.eq.clone(), Expr::str(kind));
     for n in notes { cx.note(n); }
-    let (mut good, mut sure) = (vec![], true);
+    let (mut good, mut sure, mut complex) = (vec![], true, 0);
+    let mut lost = lost;
     for g in general {
+        let g = match g {
+            Form::Is(e) => match mended(cx, o, &e)? {
+                Some(e) => Form::Is(e),
+                None => {
+                    // C E^(I x) is real for C = 0 alone
+                    complex += 1;
+                    let mut e0 = Some(e);
+                    for k in 1..=o.order { e0 = match e0 { Some(e) => found(cx, "ee", &[("ee", &at(&e, &constant_of(k), &Expr::from(0)))])?, None => None }; }
+                    if let Some(e0) = e0 { if !unreal(cx, &e0)? && !lost.contains(&e0) { lost.push(e0); } }
+                    continue;
+                }
+            },
+            // One of three cube roots is real
+            Form::Curve(e) if imaginary(&e) && !imaginary(&o.f) => { complex += 1; continue; }
+            g => g,
+        };
         let ok = match &g { Form::Is(e) => o.solves(cx, e)?, Form::Curve(e) => follows(cx, o, e)?, Form::By(x, y) => runs(cx, o, x, y)? };
-        if ok == Some(false) { continue; }
+        // Sin[x + C] for y' = Sqrt[1 - y^2]: right wherever it rises
+        if ok == Some(false) && !match &g { Form::Is(e) => partly(cx, o, e)?, _ => false } { continue; }
         sure &= ok == Some(true);
         good.push(g);
     }
     let mut extra = vec![];
     for l in lost {
-        let l = cx.value(&l)?;
+        let l = plainly(cx, &l)?;
+        if has_head(&l, "DirectedInfinity") || l.any(&mut |t| t.is_sym("Infinity")) { continue; }
+        if !imaginary(&o.f) && unreal(cx, &l)? { complex += 1; continue; }
         if o.solves(cx, &l)? != Some(true) { continue; }
         // C = 0 may give it back
         let mut back = false;
@@ -114,11 +165,32 @@ fn present(cx: &mut Cx, o: &Ode, r: Found) -> R {
         }
         if back { cx.note(say!("C[1] = 0 gives {y} = {l} back", y = o.y.to_string(), l = l)); } else { extra.push(l); }
     }
+    if good.is_empty() && extra.is_empty() && complex > 0 {
+        return cx.refuse(No::Undefined, "The solutions that the method finds are not real: no real function was found that solves this equation");
+    }
+    if complex > 0 { cx.note("Forms that gave no real number at any place that was tried are left out"); }
     if good.is_empty() && extra.is_empty() {
         return cx.refuse(No::Unsupported, say!("The method for the type {kind} did not lead to a formula that fits the equation", kind));
     }
     if !sure { cx.rests_on(Basis::Sampled); cx.note(TRIED); }
+    for g in &good {
+        let Form::Is(e) = g else { continue };
+        if o.at.is_empty() { pieces(cx, o, e)?; }
+    }
     if !o.at.is_empty() { return start(cx, o, good, extra); }
+    for g in &good {
+        let Form::Is(e) = g else { continue };
+        // Log[u] ends where u is 0; on the other side Log[-u] has the same slope
+        let mut logs = vec![];
+        e.any(&mut |t| { if let (Some("Log"), [u]) = (t.head_name(), t.args()) { if u.contains(&o.x) { logs.push(u.clone()); } } false });
+        logs.retain(|u| !matches!(u.head_name(), Some("Abs")));
+        if logs.is_empty() { continue; }
+        let Some(other) = attempt(cx, "ee", &[("ee", &turned(e, &mut |u| logs.contains(u)))])? else { continue };
+        let r = o.residual(cx, &other)?;
+        if scan(cx, &r)?.is_some_and(|s| s.real > 0 && s.off.is_empty()) {
+            cx.note(say!("Where the logarithm has a negative number in it, the solution goes on as {other}", other = plain(&other)));
+        }
+    }
     let curves = good.iter().any(|g| matches!(g, Form::Curve(_)));
     let mut out: Vec<Expr> = vec![];
     for g in &good {
@@ -140,6 +212,128 @@ fn present(cx: &mut Cx, o: &Ode, r: Found) -> R {
     }
     done(list(out))
 }
+/// A place where the formula does not solve the equation. Simplifying takes the positive root, so ask numbers on both sides.
+fn gap(cx: &mut Cx, o: &Ode, e: &Expr) -> R<Option<String>> {
+    let r = o.residual(cx, e)?;
+    Ok(scan(cx, &r)?.filter(|s| s.off.len() > 2).and_then(|s| s.off.into_iter().next()).map(|p| p.iter().map(|(v, x)| format!("{v} = {x}")).collect::<Vec<_>>().join(", ")))
+}
+/// Does it solve the equation in a good part of the plane, though not everywhere?
+fn partly(cx: &mut Cx, o: &Ode, e: &Expr) -> R<bool> {
+    let r = o.residual(cx, e)?;
+    Ok(scan(cx, &r)?.is_some_and(|s| s.near.1 >= 6 && 4 * s.near.1 >= s.near.0))
+}
+/// Does it solve the equation to the right or to the left of the start? `None` when no number says so.
+fn beside(cx: &mut Cx, o: &Ode, e: &Expr) -> R<Option<bool>> {
+    let r = o.residual(cx, e)?;
+    let mut seen = false;
+    // N gives no number for a difference that it cannot tell from 0; doubles do
+    let (Some(x0), Ok(p)) = (value_of(cx, &o.at[0].1), cx.compile(std::slice::from_ref(&r), std::slice::from_ref(&o.x))) else { return Ok(None) };
+    for side in [0.01, -0.01] {
+        let v: Vec<f64> = [1.0, 7.0, 13.0].iter().filter_map(|k| p.run(&[x0 + side * k])).map(|v| v[0]).filter(|v| v.is_finite()).collect();
+        if v.len() == 3 { seen = true; if v.iter().all(|v| v.abs() < 1e-9) { return Ok(Some(true)); } }
+    }
+    Ok(seen.then_some(false))
+}
+fn pieces(cx: &mut Cx, o: &Ode, e: &Expr) -> R<()> {
+    if let Some(place) = gap(cx, o, e)? {
+        cx.note(say!("Not every piece of {e} solves the equation: with {place} it does not. A root that was squared on the way must not be negative", e = plain(e), place));
+    }
+    Ok(())
+}
+fn constant_of(k: usize) -> Expr {
+    Expr::call("C", vec![Expr::from(k as i64)])
+}
+/// The constants that fit: one equation with one unknown after the other, and only when there is none, all at once.
+fn constants(cx: &mut Cx, eqs: &[Expr], names: &[Expr]) -> R<Vec<Vec<(Expr, Expr)>>> {
+    let has = |e: &Expr| names.iter().filter(|n| e.contains(n)).cloned().collect::<Vec<_>>();
+    let mut left = vec![];
+    for q in eqs {
+        let q = q.clone();
+        if has(&q).is_empty() {
+            let [a, b] = q.args() else { continue };
+            if zero(cx, &minus(a, b))? != Some(true) { return Ok(vec![]); }
+        } else { left.push(q); }
+    }
+    if left.is_empty() { return Ok(vec![vec![]]); }
+    let Some(k) = left.iter().position(|q| has(q).len() == 1) else {
+        let v = found(cx, "Solve[ee, vv]", &[("ee", &list(left)), ("vv", &list(names.to_vec()))])?;
+        return Ok(v.filter(|v| v.is_list()).map(|v| v.args().iter().map(|s| s.args().iter().filter_map(|r| r.args_of("Rule").map(|r| (r[0].clone(), r[1].clone()))).collect()).collect()).unwrap_or_default());
+    };
+    let q = left.remove(k);
+    let n = has(&q).remove(0);
+    let mut out = vec![];
+    for r in roots(cx, &q, &n)?.unwrap_or_default() {
+        // One root for each whole number: two of them, and what is the same function again is dropped later
+        let whole: Vec<Expr> = free(&r).into_iter().filter(|c| c.head_name() == Some("C")).collect();
+        let each: Vec<Expr> = if whole.is_empty() { vec![r] } else { (0..2).map(|k| whole.iter().fold(r.clone(), |r, c| at(&r, c, &Expr::from(k)))).collect() };
+        for r in each {
+            let rest: Vec<Expr> = left.iter().map(|q| at(q, &n, &r)).collect();
+            for mut s in constants(cx, &rest, names)? { s.insert(0, (n.clone(), r.clone())); out.push(s); }
+        }
+    }
+    Ok(out)
+}
+/// The conditions with `e` put in, or nothing where it has no value.
+fn conditions(cx: &mut Cx, o: &Ode, e: &Expr) -> R<Option<Vec<Expr>>> {
+    let mut eqs = vec![];
+    for (n, a, b) in &o.at {
+        let mut d = e.clone();
+        for _ in 0..*n { d = diff(cx, &d, &o.x)?; }
+        let Some(v) = found(cx, "Simplify[dd]", &[("dd", &at(&d, &o.x, a))])? else { return Ok(None) };
+        eqs.push(equal(v, b.clone()));
+    }
+    Ok(Some(eqs))
+}
+/// |u| and what else stands for two branches that meet at the start: u and -u.
+fn both_branches(e: &Expr, x: &Expr) -> Vec<Expr> {
+    let mut inside = None;
+    e.any(&mut |t| { if let Some([u]) = t.args_of("Abs") { if u.contains(x) { inside = Some((t.clone(), u.clone())); } } false });
+    match inside { Some((t, u)) => vec![at(e, &t, &u), at(e, &t, &Expr::call("Times", vec![Expr::from(-1), u.clone()]))], None => vec![e.clone()] }
+}
+/// The solutions of one form that go through the start. The second value: constants had to be 0 for a value there at all.
+fn through(cx: &mut Cx, o: &Ode, e: &Expr) -> R<(Vec<Expr>, bool)> {
+    let need = o.order;
+    let names: Vec<Expr> = (1..=need).map(|k| sym(&format!("kk{k}"))).collect();
+    let e = names.iter().enumerate().fold(e.clone(), |e, (k, n)| at(&e, &constant_of(k + 1), n));
+    let mut ways: Vec<usize> = (0..1 << need).collect();
+    ways.sort_by_key(|m| m.count_ones());
+    let mut out: Vec<Expr> = vec![];
+    for m in ways {
+        let e = names.iter().enumerate().filter(|(k, _)| m >> k & 1 == 1).fold(e.clone(), |e, (_, n)| at(&e, n, &Expr::from(0)));
+        let Some(e) = found(cx, "ee", &[("ee", &e)])? else { continue };
+        // Log[x] with a start at x = -1 is Log[-x], and with a constant in it either may be meant
+        let (a, mut turns) = (&o.at[0].1, vec![e.clone()]);
+        let mut below = vec![];
+        e.any(&mut |t| { let u = match (t.head_name(), t.args()) { (Some("Log"), [u]) => u, (Some("Power"), [u, n]) if n.as_rat().is_some_and(|n| !n.is_int()) => u, _ => return false }; if u.contains(&o.x) { below.push(u.clone()); } false });
+        let mut negative = vec![];
+        for u in &below { if value_of(cx, &at(u, &o.x, a)).is_some_and(|v| v < 0.0) { negative.push(u.clone()); } }
+        if !negative.is_empty() { turns = vec![turned(&e, &mut |u| negative.contains(u))]; }
+        if below.iter().any(|u| names.iter().any(|n| u.contains(n))) { turns.push(turned(&e, &mut |u| names.iter().any(|n| u.contains(n)))); }
+        let mut any = false;
+        for e in turns {
+            let Some(eqs) = conditions(cx, o, &e)? else { continue };
+            any = true;
+            for s in constants(cx, &eqs, &names)? {
+                let e = s.iter().fold(e.clone(), |e, (n, v)| at(&e, n, v));
+                let e = names.iter().enumerate().fold(e, |e, (k, n)| at(&e, n, &constant_of(k + 1)));
+                let e = simple(cx, &e)?;
+                for e in both_branches(&e, &o.x) {
+                    let real = imaginary(&o.f) || !unreal(cx, &e)?;
+                    // a root may have chosen the other branch
+                    let Some(eqs) = conditions(cx, o, &e)? else { continue };
+                    let mut fits = real && match (o.solves(cx, &e)?, beside(cx, o, &e)?) { (Some(true), b) => b != Some(false), (_, b) => b == Some(true) && partly(cx, o, &e)? };
+                    for q in &eqs { fits = fits && value_of(cx, &minus(&q.args()[0], &q.args()[1])).is_none_or(|v| v.abs() < 1e-9); }
+                    if !fits { continue; }
+                    let mut new = true;
+                    for f in &out { new = new && !alike(cx, f, &e)?; }
+                    if new { out.push(e); }
+                }
+            }
+        }
+        if any || !out.is_empty() { return Ok((out, m > 0)); }
+    }
+    Ok((out, false))
+}
 /// Those that go through the given place.
 fn start(cx: &mut Cx, o: &Ode, good: Vec<Form>, extra: Vec<Expr>) -> R {
     let need = o.order;
@@ -148,36 +342,12 @@ fn start(cx: &mut Cx, o: &Ode, good: Vec<Form>, extra: Vec<Expr>) -> R {
     if o.at.iter().any(|c| c.0 >= need) { return cx.refuse(No::Input, "The start values are for the function and its derivatives below the highest one"); }
     let mut out: Vec<Expr> = vec![];
     let mut whole = vec![];
-    let cs: Vec<Expr> = (1..=need).map(|k| Expr::call("C", vec![Expr::from(k as i64)])).collect();
-    let names: Vec<Expr> = (1..=need).map(|k| sym(&format!("kk{k}"))).collect();
     for g in &good {
         match g {
             Form::Is(e) => {
-                let mut e = e.clone();
-                for (c, n) in cs.iter().zip(&names) { e = at(&e, c, n); }
-                let mut eqs = vec![];
-                for (n, a, b) in &o.at {
-                    let mut d = e.clone();
-                    for _ in 0..*n { d = diff(cx, &d, &o.x)?; }
-                    let Some(v) = found(cx, "Simplify[dd]", &[("dd", &at(&d, &o.x, a))])? else { eqs.clear(); break };
-                    eqs.push(equal(v, b.clone()));
-                }
-                if eqs.is_empty() { continue; }
-                let sols: Vec<Vec<(Expr, Expr)>> = if need == 1 {
-                    roots(cx, &eqs[0], &names[0])?.unwrap_or_default().into_iter().map(|v| vec![(names[0].clone(), v)]).collect()
-                } else {
-                    let v = found(cx, "Solve[ee, vv]", &[("ee", &list(eqs)), ("vv", &list(names.clone()))])?;
-                    v.filter(|v| v.is_list()).map(|v| v.args().iter().map(|s| s.args().iter().filter_map(|r| r.args_of("Rule").map(|r| (r[0].clone(), r[1].clone()))).collect()).collect()).unwrap_or_default()
-                };
-                for s in sols {
-                    let mut e = e.clone();
-                    for (n, v) in &s { e = at(&e, n, v); }
-                    for (c, n) in cs.iter().zip(&names) { e = at(&e, n, c); }
-                    let e = simple(cx, &e)?;
-                    // a root may have chosen the other branch
-                    let fits = o.at.iter().filter(|c| c.0 == 0).all(|(_, a, b)| { let d = Expr::call("Plus", vec![at(&e, &o.x, a), Expr::call("Times", vec![Expr::from(-1), b.clone()])]); value_of(cx, &d).is_none_or(|v| v.abs() < 1e-9) });
-                    if fits && o.solves(cx, &e)? != Some(false) && !out.contains(&e) { out.push(e); }
-                }
+                let (v, forced) = through(cx, o, e)?;
+                if forced && !v.is_empty() { cx.note(say!("With another constant the formula {e} has no value at this start", e = plain(e))); }
+                for e in v { let mut new = true; for f in &out { new = new && !alike(cx, f, &e)?; } if new { out.push(e); } }
             }
             Form::Curve(c) if need == 1 => {
                 let (_, a, b) = &o.at[0];
@@ -186,6 +356,8 @@ fn start(cx: &mut Cx, o: &Ode, good: Vec<Form>, extra: Vec<Expr>) -> R {
             _ => {}
         }
     }
+    // Does one of them rest for a while, and then leave?
+    let mut rest = false;
     for l in extra {
         let mut fits = true;
         for (n, a, b) in &o.at {
@@ -194,13 +366,17 @@ fn start(cx: &mut Cx, o: &Ode, good: Vec<Form>, extra: Vec<Expr>) -> R {
             let e = Expr::call("Plus", vec![at(&d, &o.x, a), Expr::call("Times", vec![Expr::from(-1), b.clone()])]);
             fits &= zero(cx, &e)? == Some(true);
         }
-        if fits && !out.contains(&l) { out.push(l); whole.clear(); }
+        let mut new = true;
+        for f in &out { new = new && !alike(cx, f, &l)?; }
+        if fits && new { rest = !out.is_empty() && !l.contains(&o.x) && !o.f.contains(&o.x); out.push(l); whole.clear(); }
     }
     if out.is_empty() && whole.is_empty() {
         stuck(cx, o)?;
         return cx.refuse(No::Undefined, "The equation has solutions, but none of the forms found here goes through this place");
     }
+    for e in &out { pieces(cx, o, e)?; }
     if out.len() > 1 { cx.note("More than one solution goes through this place: the start value does not decide"); }
+    if rest { cx.note("One of them is constant. A solution can also follow it for any time and only then leave it, so there are more than these"); }
     if let ([e], true) = (&out[..], need == 1) { ends(cx, o, e)?; }
     let mut v: Vec<Expr> = out.iter().map(|e| o.is(e.clone())).collect();
     v.extend(whole);
@@ -364,8 +540,8 @@ pub fn factor(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn check(cx: &mut Cx, a: &[Expr]) -> R {
     let o = open(cx, &a[1])?;
     let s = match a[0].args_of("Equal") { Some([l, r]) if *l == o.y || *l == o.call() => r.clone(), Some(_) => return cx.refuse(No::Input, "Write the function as y = ..."), None => a[0].clone() };
-    let r = o.residual(cx, &s)?;
-    let r = simple(cx, &r)?;
+    let raw = o.residual(cx, &s)?;
+    let r = simple(cx, &raw)?;
     let ok = zero(cx, &r)?;
     let mut right = true;
     for (n, x0, y0) in &o.at {
@@ -375,9 +551,21 @@ pub fn check(cx: &mut Cx, a: &[Expr]) -> R {
         right &= zero(cx, &e)? == Some(true);
     }
     match ok {
-        Some(true) if right => { cx.note("Put into the equation, both sides are the same"); done(sym("True")) }
+        Some(true) if right => {
+            // The rules of Simplify take x > 0 in a root for granted; numbers on both sides show where that goes wrong
+            match scan(cx, &raw)?.and_then(|s| s.off.into_iter().next()) {
+                Some(p) => cx.note(say!("Both sides are the same in one part of the plane only: not with {place}", place = p.iter().map(|(v, x)| format!("{v} = {x}")).collect::<Vec<_>>().join(", "))),
+                None => cx.note("Put into the equation, both sides are the same"),
+            }
+            done(sym("True"))
+        }
         Some(true) => { cx.note("It fits the equation, but not the start values"); done(sym("False")) }
         Some(false) => { cx.note(say!("Put into the equation, the left side minus the right side is {r}, and not 0", r)); done(sym("False")) }
+        // y = x^2/4 for y' = Sqrt[y]: right for x > 0 alone, so neither yes nor no
+        None if scan(cx, &raw)?.is_some_and(|s| !s.off.is_empty() && s.off.len() < s.real) => {
+            let p = scan(cx, &raw)?.and_then(|s| s.off.into_iter().next()).unwrap_or_default();
+            cx.refuse(No::Undefined, say!("In one part only: with {place} the two sides differ, elsewhere they are the same. A root or an absolute value has the other sign there", place = p.iter().map(|(v, x)| format!("{v} = {x}")).collect::<Vec<_>>().join(", ")))
+        }
         None => cx.refuse(No::Unsupported, say!("Whether {r} is 0 everywhere could not be decided", r)),
     }
 }

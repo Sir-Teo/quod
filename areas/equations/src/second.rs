@@ -102,7 +102,7 @@ pub fn solve(cx: &mut Cx, o: &Ode) -> R<Option<Found>> {
 fn joined(cx: &mut Cx, v: &[Expr], more: Option<Expr>) -> R<Expr> {
     let mut t: Vec<Expr> = v.iter().enumerate().map(|(k, e)| Expr::call("Times", vec![Expr::call("C", vec![Expr::from(k as i64 + 1)]), e.clone()])).collect();
     t.extend(more);
-    cx.value(&Expr::call("Plus", t))
+    plainly(cx, &Expr::call("Plus", t))
 }
 /// A particular solution from two of the homogeneous equation.
 fn particular(cx: &mut Cx, x: &Expr, u: &Expr, v: &Expr, g: &Expr) -> R<Option<Expr>> {
@@ -231,19 +231,27 @@ fn missing_x(cx: &mut Cx, o: &Ode) -> R<Option<Found>> {
     let top = slope(cx, &o.f, &o.yy(2))?;
     if moves(cx, &top, &o.yy(2))? { return Ok(None); }
     let rest = at(&o.f, &o.yy(2), &Expr::from(0));
-    let top = cx.value(&top)?;
-    let h = &cx.value(&Expr::call("Times", vec![Expr::from(-1), rest, upside(&top)]))?;
+    let top = plainly(cx, &top)?;
+    let h = &plainly(cx, &Expr::call("Times", vec![Expr::from(-1), rest, upside(&top)]))?;
     let mut notes = vec![say!("{x} does not stand in the equation. With p = {y}' as a function of {y} it is {y}'' = p dp/d{y}, of the first order", x, y = o.y.to_string())];
     let mut general: Vec<Form> = vec![];
     // the first constant comes with p, the second with the way back
     let mark = c1();
-    let all = speeds(cx, h, &y, &p, &mark)?;
+    let mut all = speeds(cx, h, &y, &p, &mark)?;
+    // With y and y' known at one place the first constant is a number, which spares a formula for all of them
+    if let [(0, a, y0), (1, b, p0)] | [(1, b, p0), (0, a, y0)] = &o.at[..] {
+        if a == b {
+            let mut exact = vec![];
+            for p in &all { for c in roots(cx, &equal(at(p, &y, y0), p0.clone()), &mark)?.unwrap_or_default() { let e = simple(cx, &at(p, &mark, &c))?; if !exact.contains(&e) { exact.push(e); } } }
+            if !exact.is_empty() { all = exact; }
+        }
+    }
     let still = at(&at(&o.f, &p, &Expr::from(0)), &o.yy(2), &Expr::from(0));
     for p in &all {
         let Some(v) = separate(cx, &Expr::from(1), p, x, &y, &c2())?.and_then(|s| s.explicit) else { general.clear(); break };
         general.extend(v.iter().cloned().map(Form::Is));
         // where the formula for all k says nothing for k = 0
-        let p0 = cx.value(&at(p, &mark, &Expr::from(0)))?;
+        let p0 = plainly(cx, &at(p, &mark, &Expr::from(0)))?;
         if p0.contains(&y) && v.iter().any(|e| found(cx, "ee", &[("ee", &at(e, &mark, &Expr::from(0)))]).ok().flatten().is_none_or(|e| !e.contains(x))) {
             if let Some(v) = separate(cx, &Expr::from(1), &p0, x, &y, &c2())?.and_then(|s| s.explicit) { general.extend(v.into_iter().map(Form::Is)); }
         }

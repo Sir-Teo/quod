@@ -118,6 +118,22 @@ fn index(f: f64, h: f64) -> f64 {
     if h < 13.0 && (80.0..=112.0).contains(&f) { x - (13.0 - h) / 4.0 * ((17.0 - (f - 95.0).abs()) / 17.0).sqrt() }
     else if h > 85.0 && (80.0..=87.0).contains(&f) { x + (h - 85.0) / 10.0 * (87.0 - f) / 5.0 } else { x }
 }
+/// Environment Canada's index, from the dew point or from the humidity: 5/9 of what the vapour pressure has above 10 hPa is added.
+pub fn humidex(cx: &mut Cx, a: &[Expr]) -> R {
+    let c = celsius(cx, &a[0])?;
+    let d = if a[1].as_rat().is_some() { let c = humid_air(cx, &a[0])?; dew(full(c) * share(&a[1])) } else { celsius(cx, &a[1])? };
+    if d > c + 1e-9 {
+        return cx.refuse(No::Input, "The dew point cannot be above the temperature of the air");
+    }
+    if !(20.0..=50.0).contains(&c) {
+        return cx.refuse(No::Unsupported, "The humidex is given for warm air, from 20 to 50 \u{b0}C");
+    }
+    let e = 6.11 * (5417.753 * (1.0 / 273.16 - 1.0 / (d + 273.15))).exp();
+    let h = c + 5.0 / 9.0 * (e - 10.0);
+    cx.note("By the formula of Environment Canada, with the dew point of the air. It is an index, not a temperature, and gives other numbers than the American heat index. From 30 on some discomfort, from 40 on great discomfort, from 45 on dangerous");
+    if h < c { cx.note("So dry an air counts as no more than its temperature") }
+    done(places(h.max(c), 0))
+}
 pub fn heat_index(cx: &mut Cx, a: &[Expr]) -> R {
     let (c, h) = (celsius(cx, &a[0])?, share(&a[1]) * 100.0);
     let f = c * 1.8 + 32.0;

@@ -81,7 +81,7 @@ coast redwood,redwood|Sequoia sempervirens|Plantae|Tracheophyta|Pinopsida|Pinale
 giant sequoia,sequoia|Sequoiadendron giganteum|Plantae|Tracheophyta|Pinopsida|Pinales|Cupressaceae
 cedar of lebanon,cedar|Cedrus libani|Plantae|Tracheophyta|Pinopsida|Pinales|Pinaceae
 western red cedar|Thuja plicata|Plantae|Tracheophyta|Pinopsida|Pinales|Cupressaceae
-western hemlock,hemlock|Tsuga heterophylla|Plantae|Tracheophyta|Pinopsida|Pinales|Pinaceae
+western hemlock|Tsuga heterophylla|Plantae|Tracheophyta|Pinopsida|Pinales|Pinaceae
 ginkgo|Ginkgo biloba|Plantae|Tracheophyta|Ginkgoopsida|Ginkgoales|Ginkgoaceae
 date palm,palm|Phoenix dactylifera|Plantae|Tracheophyta|Liliopsida|Arecales|Arecaceae
 dog rose,rose|Rosa canina|Plantae|Tracheophyta|Magnoliopsida|Rosales|Rosaceae

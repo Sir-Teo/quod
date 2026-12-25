@@ -224,8 +224,8 @@ bearded dragon|Pogona vitticeps|Reptilia|Squamata|Agamidae|385|12||75|19
 leopard gecko,gecko|Eublepharis macularius|Reptilia|Squamata|Eublepharidae|35.5|28.5||53|2
 tuatara|Sphenodon punctatus|Reptilia|Rhynchocephalia|Sphenodontidae|430|90||330|12
 sand lizard|Lacerta agilis|Reptilia|Squamata|Lacertidae|9.87|12||48|5.8
-green anaconda,anaconda|Eunectes murinus|Reptilia|Squamata|Boidae|97500|31.8|||35
-ball python,royal python|Python regius|Reptilia|Squamata|Pythonidae|8860|47.5||68|7.3
+green anaconda,anaconda|Eunectes murinus|Reptilia|Squamata|Boidae||31.8|||35
+ball python,royal python|Python regius|Reptilia|Squamata|Pythonidae||47.5||68|7.3
 king cobra,cobra|Ophiophagus hannah|Reptilia|Squamata|Elapidae|8000|22.5||73|34
 common european adder,adder|Vipera berus|Reptilia|Squamata|Viperidae|279|19|||10
 corn snake|Pantherophis guttatus|Reptilia|Squamata|Colubridae|900|32.3||61|12

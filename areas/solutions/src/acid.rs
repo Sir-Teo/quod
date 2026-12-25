@@ -44,6 +44,14 @@ const BASES: &[(&str, &str)] = &[("NH3", "NH4^+"), ("NH4OH", "NH4^+"), ("CH3NH2"
 /// The bases that dissolve badly: how much of them does, from log K of M(OH)2 + 2 H+ = M2+ + 2 H2O in the same table.
 const SCARCE: &[(&str, f64)] = &[("Mg(OH)2", 16.844), ("Ca(OH)2", 22.804)];
 
+/// Solids of which so little dissolves that a strength of them means nothing: the salts of the heavier metals of group 2 with
+/// these ions, and two acids.
+fn barely(f: &Formula) -> Option<&'static str> {
+    match f.text.as_str() { "C7H6O2" | "C6H5COOH" => return Some("about 3 g"), "C7H6O3" => return Some("about 2 g"), _ => {} }
+    let i = ions(f)?;
+    let ion = ["CO3", "PO4", "HPO4", "SO3", "F"].iter().any(|m| i.minus.1.split('^').next() == Some(m)) || i.minus.1.starts_with("SO4") && i.plus != "Mg";
+    (["Mg", "Ca", "Sr", "Ba"].contains(&i.plus) && ion).then_some("very little")
+}
 fn same(a: &str, f: &Formula) -> bool {
     parse_formula(a).is_ok_and(|g| g.atoms == f.atoms && g.charge == f.charge)
 }
@@ -175,6 +183,9 @@ fn mixed(cx: &mut Cx, e: &Expr) -> R<Water> {
         if c > 20.0 {
             return cx.refuse(No::Input, "More than 20 mol in a litre is no solution in water");
         }
+        if let Some(much) = barely(&f).filter(|_| c > 0.01) {
+            return cx.refuse(No::Undefined, say!("{f} hardly dissolves in water, {much} in a litre at room temperature, so there is no solution of this strength and no pH of it", f = f.text.clone(), much));
+        }
         if let Some((_, k)) = SCARCE.iter().find(|x| x.0 == f.text) {
             let most = (10f64.powf(k - 2.0 * PKW) / 4.0).cbrt();
             if c > most && e.args().len() == 1 {
@@ -214,6 +225,30 @@ pub fn ph(cx: &mut Cx, a: &[Expr]) -> R {
 fn capital(t: &str) -> String {
     let mut c = t.chars();
     c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+}
+/// The same solution after water was poured to it.
+pub fn ph_watered(cx: &mut Cx, a: &[Expr]) -> R {
+    let s = a[0].args();
+    if s.len() != 3 {
+        return cx.refuse(No::Input, "Say how much of the solution there is, such as 10 ml of 0.1 M HCl");
+    }
+    let f = formula(cx, &s[2])?;
+    let (v, w) = (size(cx, &s[0], "L")?.to_f64(), size(cx, &a[1], "L")?.to_f64());
+    let c = strength_in(cx, &s[1], &f)? * v / (v + w);
+    cx.note(say!("The water makes it {c} mol/L. The volumes are taken to add up", c = plain(&figures(c, 3))));
+    ph(cx, &[list(vec![list(vec![conc(c), s[2].clone()])])])
+}
+/// Two solutions of which only the pH is known. That is enough only where no weak acid or base holds anything back.
+pub fn ph_of_two(cx: &mut Cx, a: &[Expr]) -> R {
+    let (v, p, w, q) = (size(cx, &a[0], "L")?.to_f64(), f64_of(&a[1]).unwrap_or(7.0), size(cx, &a[2], "L")?.to_f64(), f64_of(&a[3]).unwrap_or(7.0));
+    if (p - 7.0) * (q - 7.0) < 0.0 {
+        return cx.refuse(No::Unsupported, "Where an acid meets a base the pH alone does not say what comes out: that depends on how much acid and base stands behind it. Say what is in them, such as 100 ml of 0.001 M HCl and 100 ml of 0.001 M NaOH");
+    }
+    let net = |p: f64| 10f64.powf(-p) - 10f64.powf(p - PKW);
+    let d = (v * net(p) + w * net(q)) / (v + w);
+    let x = -(((d * d + 4.0 * 10f64.powf(-PKW)).sqrt() + d) / 2.0).log10();
+    cx.note("Only for strong acids or strong bases in water. Weak ones and buffers hold more back than their pH shows, and then it comes out differently. The average of the two pH values is never right");
+    done(two(x))
 }
 // ---------- pH, pOH, ions ----------
 pub fn ph_from_ions(cx: &mut Cx, a: &[Expr]) -> R {
@@ -311,7 +346,8 @@ pub fn constant(cx: &mut Cx, a: &[Expr]) -> R {
 /// Moles of H+ that one mole gives in the end, below 0 for what a base takes.
 fn worth(cx: &mut Cx, f: &Formula) -> R<f64> {
     if let Some(a) = find(f) {
-        return Ok(a.pk.len() as f64);
+        // Hydrogen that sits firmer than this stays even in lye, as the second one of salicylic acid does
+        return Ok(a.pk.iter().filter(|p| **p < 13.0).count() as f64);
     }
     let w = dissolve(cx, f)?;
     // a base: the charge that acids must bring
@@ -342,6 +378,23 @@ pub fn neutralise(cx: &mut Cx, a: &[Expr]) -> R {
     sources(cx, &w);
     cx.note(say!("The mixture then has pH {p}, which is 7 only for a strong acid with a strong base", p = plain(&places(w.ph(), 1))));
     done(litres(v))
+}
+/// The strength of what stood in the flask, from what was needed to neutralise it.
+pub fn titrated(cx: &mut Cx, a: &[Expr]) -> R {
+    let t = a[2].args();
+    if t.len() != 3 {
+        return cx.refuse(No::Input, "Say how much was needed, such as 20 ml of 0.1 M NaOH");
+    }
+    let (fs, ft) = (formula(cx, &a[1])?, formula(cx, &t[2])?);
+    let (ws, wt) = (worth(cx, &fs)?, worth(cx, &ft)?);
+    if ws * wt > 0.0 {
+        return cx.refuse(No::Input, "An acid is titrated with a base, and a base with an acid");
+    }
+    let n = size(cx, &t[0], "L")?.to_f64() * strength_in(cx, &t[1], &ft)? * wt.abs();
+    let c = n / ws.abs() / size(cx, &a[0], "L")?.to_f64();
+    cx.note(say!("{n} mol of H+ or OH- were needed, and as many were in the flask", n = plain(&figures(n, 4))));
+    if wt.abs() > 1.0 || ws.abs() > 1.0 { cx.note(say!("One {a} counts for {x}, one {b} for {y}: every hydrogen of the acid is taken", a = ft.text.clone(), x = wt.abs() as i64, b = fs.text.clone(), y = ws.abs() as i64)); }
+    done(quant(c, "mol/L"))
 }
 pub fn curve(cx: &mut Cx, a: &[Expr]) -> R {
     let (s, t) = (a[0].args(), a[1].args());

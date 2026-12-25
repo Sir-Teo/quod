@@ -274,6 +274,12 @@ pub fn empirical(cx: &mut Cx, a: &[Expr]) -> R {
     done(Expr::str(write(m as i64)))
 }
 /// Pairs of cleaners that make a poisonous gas. CDC: never mix household cleaners.
+/// One thing from the cupboard that people think of mixing with bleach.
+pub fn read_cleaner(t: &str) -> Option<Expr> {
+    const KNOWN: &[&str] = &["ammonia", "vinegar", "white vinegar", "alcohol", "rubbing alcohol", "isopropyl alcohol", "ethanol", "acetone", "nail polish remover", "hydrogen peroxide", "peroxide", "acid", "hydrochloric acid", "muriatic acid", "citric acid", "lemon juice", "descaler", "limescale remover", "rust remover", "toilet cleaner", "toilet bowl cleaner", "drain cleaner", "glass cleaner", "window cleaner", "windex", "urine", "baking soda", "detergent", "laundry detergent", "dish soap", "washing up liquid", "soap", "oven cleaner"];
+    let t = t.trim().to_lowercase();
+    KNOWN.contains(&t.as_str()).then(|| Expr::str(t))
+}
 pub fn mixing(cx: &mut Cx, a: &[Expr]) -> R {
     let t = text(&a[0]).to_lowercase();
     let has = |v: &[&str]| v.iter().any(|w| t.contains(w));
@@ -282,11 +288,23 @@ pub fn mixing(cx: &mut Cx, a: &[Expr]) -> R {
     s.licence = "US government work, public domain".into();
     s.retrieved = "2026-12-24".into();
     let why = if bleach && has(&["ammonia", "nh3", "windex", "urine"]) {
-        "No, never. Bleach and ammonia give off chloramine, a poisonous gas that harms the lungs"
-    } else if bleach && has(&["vinegar", "acid", "descaler", "toilet", "lemon", "rust remover", "drain", "hcl"]) {
-        "No, never. Bleach and an acid give off chlorine, a poisonous gas that harms the lungs"
+        "Never mix them. Bleach and ammonia give off chloramine, a poisonous gas that harms the lungs"
+    } else if bleach && has(&["alcohol", "ethanol", "spirit", "acetone", "nail polish"]) {
+        "Never mix them. Bleach and alcohol or acetone make chloroform and other poisonous substances"
+    } else if bleach && has(&["peroxide"]) {
+        "Never mix them. Bleach and hydrogen peroxide react at once and give off so much oxygen that it sprays or bursts the bottle"
+    } else if bleach && has(&["drain"]) {
+        "Never mix them. Some drain cleaners are acids, and with bleach these give off chlorine, a poisonous gas; others are strong lyes that get hot and spray"
+    } else if bleach && has(&["vinegar", "acid", "descaler", "toilet", "lemon", "rust remover", "limescale", "lime remover", "hcl"]) {
+        "Never mix them. Bleach and an acid give off chlorine, a poisonous gas that harms the lungs"
+    } else if bleach && has(&["water"]) && !has(&["cleaner", "soap", "detergent"]) {
+        cx.source(std::sync::Arc::new(s));
+        cx.note("Never with vinegar, ammonia or any other cleaner, and with open windows");
+        return done(Expr::str("Water is the one thing that bleach is mixed with, to make it thinner. Take as much as the label of the bottle says"));
     } else if bleach {
-        "No. Do not mix bleach with any other cleaner: it can release vapours that are dangerous to breathe"
+        "Do not mix them. Bleach with any other cleaner can release vapours that are dangerous to breathe"
+    } else if has(&["peroxide"]) && has(&["vinegar", "acid"]) {
+        return cx.refuse(No::Unsupported, "Do not put them into one bottle: vinegar and hydrogen peroxide make peracetic acid, which burns the skin, the eyes and the lungs");
     } else {
         return cx.refuse(No::Unsupported, "Whether two things may be mixed is not worked out here, only the warning about bleach. Do not mix household cleaners; the labels say what they must not meet");
     };
@@ -296,7 +314,7 @@ pub fn mixing(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn read_mixed(t: &str) -> Option<Expr> {
     let t = quod_area::fold(t);
-    let cleaners = ["bleach", "ammonia", "windex", "cleaner", "cleaners", "drain cleaner", "toilet cleaner", "descaler", "chlorine", "hypochlorite"];
+    let cleaners = ["bleach", "ammonia", "windex", "cleaner", "cleaners", "drain cleaner", "toilet cleaner", "descaler", "chlorine", "hypochlorite", "peroxide"];
     let two = [" and ", " with ", " or ", " + ", " to "].iter().any(|w| t.contains(w));
     (two && t.len() < 80 && cleaners.iter().any(|c| t.split([' ', ',']).any(|w| w == *c))).then(|| Expr::str(t.trim()))
 }

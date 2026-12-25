@@ -29,6 +29,33 @@ pub fn doubling(cx: &mut Cx, a: &[Expr]) -> R {
     }
     Ok(Out::Eval(quod_expr::parse(&format!("N[({n}) 2^({k})]")).unwrap_or(Expr::null())))
 }
+/// So much more each time, of what is there by then.
+pub fn by_part(cx: &mut Cx, a: &[Expr]) -> R {
+    let (n, r, t) = (positive(cx, &a[0])?.to_f64(), a[1].as_rat().map_or(0.0, |r| r.to_f64()), a[2].as_rat().map_or(0.0, |t| t.to_f64()));
+    let v = n * (1.0 + r).powf(t);
+    if !v.is_finite() {
+        return cx.refuse(No::Unsupported, "Nothing grows like that: the number is beyond all counting");
+    }
+    cx.note("The start times (1 + the rate) to the power of the steps. As long as the rate stays the same, which it seldom does for long");
+    done(quod_area::unit::number(&format!("{v:.5e}")).map_or(Expr::real(v), Expr::rat))
+}
+pub fn from_one(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.note("For each one at the start, because the question does not say how many there are. For 100 it is a hundred times as many");
+    doubling(cx, &[Expr::from(1), a[0].clone(), a[1].clone()])
+}
+/// The time divided by the number of doublings between two counts.
+pub fn doubling_time(cx: &mut Cx, a: &[Expr]) -> R {
+    let (n, m) = (positive(cx, &a[0])?, positive(cx, &a[1])?);
+    if m <= n {
+        return cx.refuse(No::Input, "The second number has to be larger than the first");
+    }
+    seconds(cx, &a[2])?;
+    let k = (&m / &n).to_f64().log2();
+    cx.note(say!("Doublings: {k}", k = Expr::real((k * 100.0).round() / 100.0)));
+    cx.note("As long as it grows at the same pace all the time");
+    let v = a[2].args()[0].as_rat().map_or(0.0, |r| r.to_f64()) / k;
+    done(quantity(quod_area::unit::number(&format!("{v:.3e}")).map_or(Expr::real(v), Expr::rat), a[2].args()[1].as_str().unwrap_or("min")))
+}
 pub fn doubling_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let (n, d, t) = (positive(cx, &a[0])?.to_f64(), seconds(cx, &a[1])?.to_f64(), seconds(cx, &a[2])?.to_f64());
     if !(d > 0.0 && t > 0.0 && t / d < 900.0) {

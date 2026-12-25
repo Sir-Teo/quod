@@ -486,6 +486,15 @@ impl<'k> Cx<'k> {
         }
         Ok(r)
     }
+    /// The value of `e` in a trial of its own, for choosing among ways whose outcome is tested afterwards: neither its notes nor
+    /// the conditions it met go into the result, only what it rests on. `None`: it gave no value within `units`.
+    pub fn quietly(&mut self, e: &Expr, units: u64) -> R<Option<Expr>> {
+        let (r, _) = self.trial(units, |cx| cx.value(e))?;
+        Ok(r.map(|(v, p)| {
+            self.st_mut().used.join(&p.unconditional());
+            v
+        }))
+    }
     /// A program for formulas in `vars`, with every numeric function of the table. The error is the first part that
     /// cannot be compiled.
     pub fn compile(&self, es: &[Expr], vars: &[Expr]) -> Result<quod_code::Program, Expr> {

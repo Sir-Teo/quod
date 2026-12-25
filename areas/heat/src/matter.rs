@@ -4,7 +4,7 @@ use quod_area::fold;
 
 /// OpenStax, Physics (2020), tables 11.1 and 11.2, for heat; OpenStax, University Physics volume 2 (2016), tables 1.2 and
 /// 1.5, for expansion and conduction. Both CC BY 4.0. Values there that other tables contradict (polystyrene foam, the
-/// latent heats of silver, copper and tungsten) are left out.
+/// latent heats of silver, copper and tungsten) are left out; for dry air it has 1015 J/(kg K), and here stand the usual 1005.
 pub struct Material {
     names: &'static str,
     /// kg/m^3, only where people measure it by volume
@@ -56,7 +56,9 @@ pub const ALL: &[Material] = &[
     solid("glass|window glass|ordinary glass", 840.0, 0.84, 9.0),
     solid("pyrex|borosilicate glass|pyrex glass", 0.0, 0.0, 3.0),
     solid("quartz|fused quartz", 0.0, 0.0, 0.4),
-    solid("concrete|brick|bricks|a concrete", 840.0, 0.84, 12.0),
+    // The table gives one line for "concrete brick"; that figure is one of bricks, and dense concrete lets twice as much through
+    solid("concrete|a concrete", 840.0, 0.0, 12.0),
+    solid("brick|bricks|a brick", 840.0, 0.84, 0.0),
     solid("granite", 840.0, 0.0, 0.0),
     solid("marble", 0.0, 0.0, 2.5),
     solid("wood|timber", 1700.0, 0.12, 0.0),
@@ -76,6 +78,19 @@ pub const ALL: &[Material] = &[
     solid("nitrogen|n2|liquid nitrogen", 1040.0, 0.0, 0.0).turns((-210.0, 25.5), (-195.8, 201.0)),
     solid("oxygen|o2|liquid oxygen", 913.0, 0.0, 0.0).turns((-218.8, 13.8), (-183.0, 213.0)),
 ];
+/// Above these degrees Celsius a material is no longer what its figures are for: it melts, boils, softens or burns. Rounded
+/// down, and only for those without a melting or boiling point above.
+const ENDS: &[(&str, f64, &str)] = &[
+    ("copper", 1080.0, "melts"), ("steel", 1400.0, "melts"), ("silver", 960.0, "melts"), ("brass", 900.0, "melts"), ("glass", 550.0, "gets soft"), ("concrete", 500.0, "falls apart"), ("brick", 1000.0, "gets soft"), ("granite", 1000.0, "melts"), ("wood", 200.0, "chars and burns"),
+    ("glycerin", 290.0, "boils"), ("mercury", 356.0, "boils"), ("benzene", 80.0, "boils"), ("human body", 45.0, "is dead"),
+];
+impl Material {
+    /// Where the figures end on the way between two temperatures, and why.
+    pub fn end(&self, low: f64, high: f64) -> Option<(f64, &'static str)> {
+        let on = |t: f64| low < t && high > t;
+        self.melts.filter(|x| on(x.0)).map(|x| (x.0, "melts or freezes")).or(self.boils.filter(|x| on(x.0)).map(|x| (x.0, "boils or condenses"))).or_else(|| ENDS.iter().find(|e| e.0 == self.name() && on(e.1)).map(|e| (e.1, e.2)))
+    }
+}
 pub fn material(t: &str) -> Option<&'static Material> {
     let t = fold(t.trim().trim_end_matches('?').trim());
     ALL.iter().find(|m| m.names.split('|').any(|n| n == t))

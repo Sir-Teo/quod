@@ -12,16 +12,23 @@ pub fn put(text: &str, with: &[(&str, &Expr)]) -> Expr {
     e.rebuild_with(&|t| t.as_sym().and_then(|s| with.iter().find(|w| w.0 == s.name())).map(|w| w.1.clone()), &mut |t| t)
 }
 pub fn ask(cx: &mut Cx, text: &str, with: &[(&str, &Expr)]) -> R<Expr> {
-    // As a trial, because the conditions of these steps are about letters that nobody has typed.
-    match cx.attempt(&put(text, with), 20_000_000)? { Ok(e) => Ok(e), Err(why) => cx.refuse(No::Unsupported, why) }
+    // In silence, because the notes and conditions of these steps are about letters that nobody has typed. What comes out in
+    // the end is put back into the equation.
+    let e = put(text, with);
+    if let Some(v) = cx.quietly(&e, 20_000_000)? { return Ok(v); }
+    match cx.attempt(&e, 20_000_000)? { Ok(e) => Ok(e), Err(why) => cx.refuse(No::Unsupported, why) }
+}
+/// The value of `e`, in silence like all the steps here.
+pub fn plainly(cx: &mut Cx, e: &Expr) -> R<Expr> {
+    ask(cx, "ee", &[("ee", e)])
 }
 /// The value, or nothing when the kernel gives up. Work is limited, because this is a guess among several.
 pub fn attempt(cx: &mut Cx, text: &str, with: &[(&str, &Expr)]) -> R<Option<Expr>> {
-    Ok(cx.attempt(&put(text, with), 3_000_000)?.ok())
+    cx.quietly(&put(text, with), 3_000_000)
 }
 /// The kernel's own DSolve gets more work: what it finds is proved.
 pub fn dsolve(cx: &mut Cx, q: &Expr) -> R<Option<Expr>> {
-    Ok(cx.attempt(q, 40_000_000)?.ok().filter(|v| v.is_list() && !v.is_empty() && !has_head(v, "DSolve") && !has_head(v, "Integrate") && !bad(v)))
+    Ok(cx.quietly(q, 40_000_000)?.filter(|v| v.is_list() && !v.is_empty() && !has_head(v, "DSolve") && !has_head(v, "Integrate") && !bad(v)))
 }
 /// Like `attempt`, but nothing also when a call with this head is left in the result.
 pub fn found(cx: &mut Cx, text: &str, with: &[(&str, &Expr)]) -> R<Option<Expr>> {
@@ -49,7 +56,7 @@ pub fn equal(a: Expr, b: Expr) -> Expr {
     Expr::call("Equal", vec![a, b])
 }
 pub fn value_of(cx: &mut Cx, e: &Expr) -> Option<f64> {
-    let v = cx.attempt(&Expr::call("N", vec![e.clone()]), 500_000).ok()?.ok()?;
+    let v = cx.quietly(&Expr::call("N", vec![e.clone()]), 500_000).ok()??;
     num(&v)
 }
 /// Is it 0 for every value of its letters? First by the kernel; `Some(true)` only when it says so. A number that is far from 0
@@ -109,6 +116,69 @@ pub fn vanishes(cx: &mut Cx, e: &Expr) -> bool {
         if seen == 8 { break; }
     }
     seen > 2
+}
+/// What a formula gives at places on both sides of 0, near and far.
+pub struct Scan {
+    /// At how many of them it is a real number.
+    pub real: usize,
+    /// Where it is a real number and not 0.
+    pub off: Vec<Vec<(Expr, Expr)>>,
+    /// Of the places with small numbers: how many there are, and at how many it is 0. Far out E^(-x) is 0 as well.
+    pub near: (usize, usize),
+}
+/// `None` when no number comes out anywhere, not even a complex one.
+pub fn scan(cx: &mut Cx, e: &Expr) -> R<Option<Scan>> {
+    let vars = free(e);
+    let program = cx.compile(std::slice::from_ref(e), &vars).ok();
+    let mut s = Scan { real: 0, off: vec![], near: (0, 0) };
+    let mut known = program.is_some();
+    for seed in 0..if program.is_some() { 96i64 } else { 9 } {
+        let place: Vec<Expr> = (0..vars.len() as i64).map(|k| Expr::frac((2 * ((37 * (seed + 1) + 61 * k * (seed + 2)) % 59) - 57) * [1, 10, 1, 100][(seed >> (2 * k).min(6)) as usize % 4], 20)).collect();
+        let v = match &program {
+            Some(p) => p.run(&place.iter().filter_map(num).collect::<Vec<f64>>()).map(|v| v[0]).filter(|v| v.is_finite()),
+            None => {
+                let f = vars.iter().zip(&place).fold(e.clone(), |f, (v, p)| at(&f, v, p));
+                let v = cx.quietly(&Expr::call("N", vec![f]), 500_000)?;
+                known |= v.as_ref().is_some_and(|v| num(v).is_some() || v.variables().is_empty() && imaginary(v));
+                v.as_ref().and_then(num)
+            }
+        };
+        let Some(v) = v else { continue };
+        s.real += 1;
+        if place.iter().filter_map(num).all(|v| v.abs() <= 3.0) { s.near.0 += 1; s.near.1 += (v.abs() < 1e-9) as usize; }
+        if v.abs() > 1e-3 { s.off.push(vars.iter().cloned().zip(place).collect()); }
+    }
+    Ok(known.then_some(s))
+}
+/// Does the letter I stand in it?
+pub fn imaginary(e: &Expr) -> bool {
+    e.to_string().split(|c: char| !c.is_alphanumeric()).any(|w| w == "I")
+}
+/// Is it a real number nowhere?
+pub fn unreal(cx: &mut Cx, e: &Expr) -> R<bool> {
+    Ok(scan(cx, e)?.is_some_and(|s| s.real == 0))
+}
+pub fn minus(a: &Expr, b: &Expr) -> Expr {
+    Expr::call("Plus", vec![a.clone(), Expr::call("Times", vec![Expr::from(-1), b.clone()])])
+}
+/// The same function, on both sides of 0?
+pub fn alike(cx: &mut Cx, a: &Expr, b: &Expr) -> R<bool> {
+    Ok(a == b || scan(cx, &minus(a, b))?.is_some_and(|s| s.real > 0 && s.off.is_empty()))
+}
+/// `e` with the logarithms and roots turned round that `wrong` names: Log[-u] for Log[u].
+pub fn turned(e: &Expr, wrong: &mut dyn FnMut(&Expr) -> bool) -> Expr {
+    let neg = |u: &Expr| Expr::call("Times", vec![Expr::from(-1), u.clone()]);
+    let mut all: Vec<(Expr, Expr)> = vec![];
+    e.any(&mut |t| {
+        match (t.head_name(), t.args()) {
+            (Some("Log"), [u]) => all.push((t.clone(), Expr::call("Log", vec![neg(u)]))),
+            (Some("Power"), [u, n]) if n.as_rat().is_some_and(|n| !n.is_int()) => all.push((t.clone(), Expr::call("Power", vec![neg(u), n.clone()]))),
+            _ => {}
+        }
+        false
+    });
+    all.retain(|(t, _)| wrong(&t.args()[0]));
+    all.iter().fold(e.clone(), |e, (t, new)| at(&e, t, new))
 }
 /// The derivative by the rules and nothing else: not simplified, and without a word about where it holds. For choosing a method.
 pub fn slope(cx: &mut Cx, e: &Expr, x: &Expr) -> R<Expr> {

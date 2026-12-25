@@ -216,8 +216,8 @@ pub fn separate(cx: &mut Cx, g: &Expr, h: &Expr, x: &Expr, y: &Expr, c: &Expr) -
         Some(t) => { let (a, b): (Vec<Expr>, Vec<Expr>) = t.iter().cloned().partition(|t| !t.contains(y)); (a, Expr::call("Times", b)) }
         None => (vec![], h.clone()),
     };
-    let h = &cx.value(&h)?;
-    let g = &if own.is_empty() { g.clone() } else { cx.value(&Expr::call("Times", own.into_iter().chain([g.clone()]).collect()))? };
+    let h = &plainly(cx, &h)?;
+    let g = &if own.is_empty() { g.clone() } else { plainly(cx, &Expr::call("Times", own.into_iter().chain([g.clone()]).collect()))? };
     let one_over = ask(cx, "oo", &[("oo", &upside(h))])?;
     let (Some(left), Some(right)) = (integral(cx, &one_over, y)?, integral(cx, g, x)?) else { return Ok(None) };
     let smooth = !h.any(&mut |t| t.args_of("Power").is_some_and(|a| a[0].contains(y) && a[1].as_rat().is_none_or(|n| !n.is_int())) || matches!(t.head_name(), Some("Abs" | "Log")) && t.contains(y));
@@ -301,7 +301,23 @@ pub fn solve(cx: &mut Cx, o: &Ode) -> R<Option<Found>> {
             if let Some(c) = linear_quotient(cx, &m, &n, &x, &y)? { if let Some(r) = homogeneous(cx, o, &f, Some(c))? { return Ok(Some(r)); } }
         }
     }
-    Ok(None)
+    swapped(cx, o, &f)
+}
+/// y' = 1/(a(y) x + b(y)): then x as a function of y is linear, x' = a x + b.
+fn swapped(cx: &mut Cx, o: &Ode, f: &Expr) -> R<Option<Found>> {
+    let (x, y) = (&o.x, o.yy(0));
+    let g = ask(cx, "Simplify[1/(ff)]", &[("ff", f)])?;
+    let a = { let d = diff(cx, &g, x)?; simple(cx, &d)? };
+    if a.contains(x) || !g.contains(&y) { return Ok(None); }
+    let b = simple(cx, &at(&g, x, &Expr::from(0)))?;
+    let Some(own) = linear(cx, &a, &b, &y, &c1())? else { return Ok(None) };
+    // x = C h(y) + k(y), so (x - k)/h stays constant
+    let k = at(&own, &c1(), &Expr::from(0));
+    let curve = ask(cx, "Simplify[(xx - (kk))/(ee - (kk))]", &[("xx", x), ("kk", &k), ("ee", &at(&own, &c1(), &one()))])?;
+    let lost: Vec<Expr> = roots(cx, &equal(f.clone(), Expr::from(0)), &y)?.unwrap_or_default().into_iter().filter(|l| !l.contains(x)).collect();
+    let mut notes = vec![say!("Not linear in {y}, but linear in {x}: as a function of {y} it is d{x}/d{y} = {g}", x = x, y = o.y.to_string(), g = g.clone())];
+    if !lost.is_empty() { notes.push(say!("Turning the equation round loses {all}", all = listed(&lost, o))); }
+    Ok(Some(Found { kind: "linear in x as a function of y", notes, general: vec![Form::Curve(curve)], lost, all: false }))
 }
 /// g(x) and h(y) of a product, taken at a place where neither is 0.
 pub fn halves(cx: &mut Cx, f: &Expr, x: &Expr, y: &Expr) -> R<Option<(Expr, Expr)>> {
@@ -313,8 +329,8 @@ pub fn halves(cx: &mut Cx, f: &Expr, x: &Expr, y: &Expr) -> R<Option<(Expr, Expr
         let parts = if e.head_name() == Some("Times") { e.args().to_vec() } else { vec![e] };
         if parts.iter().all(|t| !t.contains(x) || !t.contains(y)) {
             let (a, b): (Vec<Expr>, Vec<Expr>) = parts.into_iter().partition(|t| !t.contains(y));
-            let g = if a.is_empty() { one() } else { cx.value(&Expr::call("Times", a))? };
-            let h = cx.value(&Expr::call("Times", b))?;
+            let g = if a.is_empty() { one() } else { plainly(cx, &Expr::call("Times", a))? };
+            let h = plainly(cx, &Expr::call("Times", b))?;
             return Ok(Some((g, h)));
         }
     }
@@ -428,7 +444,7 @@ fn exact(cx: &mut Cx, o: &Ode, m: &Expr, n: &Expr, mu: Option<&Expr>) -> R<Optio
     let v = isolate_curve(cx, &phi, &y)?;
     let mut notes = vec![];
     if let Some(mu) = mu { notes.push(say!("With the integrating factor {mu} it becomes exact", mu = mu.clone())); }
-    notes.push(say!("Exact: ({m}) dx + ({n}) dy is the change of {phi}, which therefore stays constant", m = m.clone(), n = n.clone(), phi = phi.clone()));
+    notes.push(say!("Exact: ({m}) dx + ({n}) dy is the change of {phi}, which therefore stays constant", m = ask(cx, "mm", &[("mm", m)])?, n = ask(cx, "nn", &[("nn", n)])?, phi = phi.clone()));
     let mut lost = vec![];
     if let Some(mu) = mu.filter(|mu| mu.contains(&y)) {
         // Where the factor is infinite, a solution may have been divided away
@@ -533,7 +549,10 @@ fn branches(cx: &mut Cx, o: &Ode) -> R<Option<Found>> {
     let v = o.slopes(cx)?;
     if v.is_empty() || v.len() > 3 { return Ok(None); }
     let mut all = Found { kind: "not linear in y'", notes: vec![say!("Solved for {y}' first: {n} equations", y = o.y.to_string(), n = v.len())], general: vec![], lost: vec![], all: false };
+    let real = v.iter().any(|f| !imaginary(f));
     for f in v {
+        // Two of the three cube roots are complex
+        if real && imaginary(&f) && !imaginary(&o.f) { continue; }
         let one = Ode { f: ask(cx, "pp - ff", &[("pp", &o.yy(1)), ("ff", &f)])?, eq: equal(Expr::sym("pp"), f.clone()), order: 1, y: o.y.clone(), x: o.x.clone(), at: vec![] };
         let lin = { let d = diff(cx, &f, &o.yy(0))?; let d2 = diff(cx, &d, &o.yy(0))?; is_zero(cx, &d2)?.then_some(d) };
         if let Some(d) = lin {
@@ -544,6 +563,7 @@ fn branches(cx: &mut Cx, o: &Ode) -> R<Option<Found>> {
             continue;
         }
         let Some(r) = solve(cx, &one)? else { return Ok(None) };
+        if r.kind == "separable" { all.notes.extend(r.notes.into_iter().skip(1)); }
         all.general.extend(r.general);
         for l in r.lost { if !all.lost.contains(&l) { all.lost.push(l); } }
     }

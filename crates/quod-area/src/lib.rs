@@ -136,6 +136,9 @@ pub trait Host {
     fn attempt(&mut self, e: &Expr, _: u64) -> R<Result<Expr, Say>> {
         self.value(e).map(Ok)
     }
+    fn quietly(&mut self, e: &Expr, units: u64) -> R<Option<Expr>> {
+        self.attempt(e, units).map(Result::ok)
+    }
     fn compile(&self, es: &[Expr], _: &[Expr]) -> Result<Program, Expr> {
         Err(es[0].clone())
     }
@@ -202,6 +205,11 @@ impl<'a> Cx<'a> {
     /// Try something that may fail, with so much work at most. The error is the sentence for a person.
     pub fn attempt(&mut self, e: &Expr, units: u64) -> R<Result<Expr, Say>> {
         self.0.attempt(e, units)
+    }
+    /// Like `attempt`, for steps with letters that nobody has typed: what they say and the conditions they meet stay out of the
+    /// result. So whoever uses it has to test what comes out, as by putting a solution back into its equation.
+    pub fn quietly(&mut self, e: &Expr, units: u64) -> R<Option<Expr>> {
+        self.0.quietly(e, units)
     }
     /// Formulas in `vars` as a program for machine numbers, balls or intervals: for plots and everything that asks for
     /// thousands of values. The error is the first part that cannot be compiled.
