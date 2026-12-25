@@ -1,4 +1,4 @@
-# Isotopes, dating, sound, light, tests and games: only the areas answer these.
+# Isotopes, dating, sound, light, tests, games, curves and signals: only the areas answer these.
 # Written by scripts/ask/corpus.py. Change it there.
 tell me a joke	has	square roots
 what is the meaning of life	has	42
@@ -13,3 +13,11 @@ carbon dating 25% left	has	11400
 how old is a bone with 25% of its carbon 14 left	has	11400 yr
 speed of sound in air at 20 C	has	343.2
 speed of sound	near	343.2320180944865672 m/s
+linear regression of (1,2), (2,4), (3,6)	has	y = 2 x
+linear regression (1,2),(2,3),(3,5),(4,4)	has	y = 0.8 x + 1.5
+line of best fit x: 1,2,3 y: 2,4,6	has	y = 2 x
+r squared of (1,2),(2,3),(3,5)	near	0.96428571428571428571
+linear regression (1,2),(2,3),(3,5) predict y at x = 5	has	y = 7.833
+dft of [1,2,3,4]	has	10, 2*I - 2, -2, -2 - 2*I
+convolution of [1,2,3] and [0,1]	text	{0, 1, 2, 3}
+dft of [1,0,0,0]	text	{1, 1, 1, 1}
