@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: DIFFER. inv 2 is a letter for `ri`, even though it is 1/2
+a ri (inv 2) 1/2
+show a
+end

@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 4: CONDITION. The result has no condition
+a rf 1
+show a can a
+end

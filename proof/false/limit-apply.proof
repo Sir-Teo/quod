@@ -1,0 +1,12 @@
+quod proof 1
+# REFUSED in line 10: LIMIT. A function that is applied 256 times and doubles its number each time
+letter x
+letter f (-> num num)
+letter g (-> (-> num num) (-> num num))
+let two (fun f (fun x (f (f x))))
+let more (fun g (fun f (g (g f))))
+letter h (-> (-> (-> num num) (-> num num)) (-> (-> num num) (-> num num)))
+let most (fun h (fun g (h (h g))))
+a rf (most more (more two) (fun x (+ x x)) 1)
+show a
+end

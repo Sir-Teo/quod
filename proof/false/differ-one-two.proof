@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: DIFFER. 1 = 2
+a ri 1 2
+show a
+end

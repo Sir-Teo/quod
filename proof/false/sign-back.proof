@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: SIGN. A backspace could wipe out what is shown before it
+letter x
+h as (= x 1) "lawfact"
+show h
+end

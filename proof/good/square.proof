@@ -1,0 +1,147 @@
+quod proof 1
+# The square of a real number is at least 0. Written by hand.
+letter x
+letter y
+letter u
+letter r bool
+letter b (-> bool (-> bool bool))
+letter f (-> num bool)
+letter g (-> num (-> num bool))
+let q (^ x 2)
+let null (= x 0)
+let plus (Pos x)
+let minus (Pos (- x))
+
+o1  df |
+o2  rf |
+o3  rw (fun b (= b |)) o1 o2
+h   as (Real x)
+h1  df Real
+h2  rw (fun f (f x)) h1 h                         # x = 0, or x above 0, or -x above 0
+h3  rw (fun b (b null (b plus minus))) o1 h2
+h4  sp h3 r
+
+# whatever follows from q = 0 and from q above 0 holds: three cases
+a1  as (=> (= q 0) r)
+a2  as (=> (Pos q) r)
+b1  as null
+b2  rf q
+b3  rw (fun u (= q (^ u 2))) b1 b2
+b4  ri (^ 0 2) 0
+b5  rw (fun u (= q u)) b4 b3
+b6  mp a1 b5
+b7  im null b6
+c1  as plus
+c2  ax pos_mul
+c3  sp c2 x x
+c4  mp c3 c1 c1
+c5  ri (* x x) q
+c6  rw (fun u (Pos u)) c5 c4
+c7  mp a2 c6
+c8  im plus c7
+d1  as minus
+d2  sp c2 (- x) (- x)
+d3  mp d2 d1 d1
+d4  ri (* (- x) (- x)) q
+d5  rw (fun u (Pos u)) d4 d3
+d6  mp a2 d5
+d7  im minus d6
+e1  as (all r (=> (=> plus r) (=> minus r) r))
+e2  sp e1 r
+e3  mp e2 c8 d7
+e4  im (all r (=> (=> plus r) (=> minus r) r)) e3
+t1  mp h4 b7 e4
+t2  im (=> (Pos q) r) t1
+t3  im (=> (= q 0) r) t2
+t4  ge r t3                                       # q = 0 or q above 0, in long hand
+
+# so 0 <= q
+v1  df <=
+v2  rf <=
+v3  rw (fun g (= g <=)) v1 v2
+w1  df <
+w2  rf <
+w3  rw (fun g (= g <)) w1 w2
+l1  sp t4 (<= 0 q)
+m1  as (= q 0)
+m2  rf q
+m3  rw (fun u (= u q)) m1 m2                      # 0 = q
+m4  as (=> (= 0 q) r)
+m5  mp m4 m3
+m6  im (=> (= 0 q) r) m5
+m7  im (=> (< 0 q) r) m6
+m8  ge r m7
+m9  rw (fun b (b (< 0 q) (= 0 q))) o3 m8
+m10 rw (fun g (g 0 q)) v3 m9
+m11 im (= q 0) m10
+n1  as (Pos q)
+n2  ri q (- q 0)
+n3  rw (fun u (Pos u)) n2 n1
+n4  rw (fun g (g 0 q)) w3 n3                      # 0 < q
+n5  as (=> (< 0 q) r)
+n6  mp n5 n4
+n7  im (=> (= 0 q) r) n6
+n8  im (=> (< 0 q) r) n7
+n9  ge r n8
+n10 rw (fun b (b (< 0 q) (= 0 q))) o3 n9
+n11 rw (fun g (g 0 q)) v3 n10
+n12 im (Pos q) n11
+t5  mp l1 m11 n12
+t6  im (Real x) t5
+t7  ge x t6
+
+# and q is real, so that <= has a meaning
+r1  rf Real
+r2  rw (fun f (= f Real)) h1 r1
+p1  sp t4 (Real q)
+let two (| (Pos q) (Pos (- q)))
+p2  as (= q 0)
+p3  as (=> (= q 0) r)
+p4  mp p3 p2
+p5  im (=> two r) p4
+p6  im (=> (= q 0) r) p5
+p7  ge r p6
+p8  rw (fun b (b (= q 0) two)) o3 p7
+p9  rw (fun f (f q)) r2 p8
+p10 im (= q 0) p9
+q1  as (Pos q)
+q2  as (=> (Pos q) r)
+q3  mp q2 q1
+q4  im (=> (Pos (- q)) r) q3
+q5  im (=> (Pos q) r) q4
+q6  ge r q5
+q7  rw (fun b (b (Pos q) (Pos (- q)))) o3 q6
+q8  as (=> two r)
+q9  mp q8 q7
+q10 im (=> two r) q9
+q11 im (=> (= q 0) r) q10
+q12 ge r q11
+q13 rw (fun b (b (= q 0) two)) o3 q12
+q14 rw (fun f (f q)) r2 q13
+q15 im (Pos q) q14
+p11 mp p1 p10 q15
+p12 im (Real x) p11
+p13 ge x p12
+
+# the condition can hold: 0 is real
+letter k (-> num bool)
+letter e (-> (-> num bool) bool)
+s1  df some num
+s2  rf (fun k (some u (k u)))
+s3  rw (fun e (= e (fun k (some u (k u))))) s1 s2
+z1  rf 0
+z2  as (=> (= 0 0) r)
+z3  mp z2 z1
+z4  im (=> (| (Pos 0) (Pos (- 0))) r) z3
+z5  im (=> (= 0 0) r) z4
+z6  ge r z5
+z7  rw (fun b (b (= 0 0) (| (Pos 0) (Pos (- 0))))) o3 z6
+z8  rw (fun f (f 0)) r2 z7                        # 0 is real
+s4  as (all x (=> (Real x) r))
+s5  sp s4 0
+s6  mp s5 z8
+s7  im (all x (=> (Real x) r)) s6
+s8  ge r s7
+s9  rw (fun e (e Real)) s3 s8
+show t7 means p13 can s9
+end

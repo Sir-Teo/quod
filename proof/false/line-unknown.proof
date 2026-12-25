@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: UNKNOWN. There is no such line and no such rule
+oracle (= 1 2)
+show oracle
+end

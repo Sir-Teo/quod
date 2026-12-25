@@ -1,0 +1,8 @@
+quod proof 1
+# REFUSED in line 7: CONDITION. Another statement is shown than that the condition can hold
+letter x
+h as (= x 1)
+a im (= x 1) h
+b rf 1
+show a can b
+end

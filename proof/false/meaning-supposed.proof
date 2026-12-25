@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 6: MEANING. The meaning itself is only supposed
+letter x
+a rf (inv x)
+b as (~ (= x 0))
+show a means b
+end

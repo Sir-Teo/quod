@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 3: NAME. A name like a formula
+def x^2 1
+a rf 1
+show a
+end

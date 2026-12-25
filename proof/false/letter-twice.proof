@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: LETTER. The same letter is bound twice, one inside the other
+letter x
+a as (all x (=> (= x 1) (some x (= x 2))))
+show a
+end

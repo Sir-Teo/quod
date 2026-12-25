@@ -1,0 +1,3 @@
+PROVED  for all x: if x is real then 0 <= x ^ 2
+The condition can hold: checked.
+  120 steps; axioms: pos_mul

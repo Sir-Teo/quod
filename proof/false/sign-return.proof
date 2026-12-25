@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: SIGN. The line ends as on Windows
+a rf 1
+show a
+end

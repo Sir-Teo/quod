@@ -1,0 +1,11 @@
+quod proof 1
+# REFUSED in line 9: SUPPOSED. Something is supposed about the helping letter after it was made
+letter x
+letter y
+letter u
+a as (= x (^ y 2))
+b as (= y i)
+c rw (fun u (= x (^ u 2))) b a
+d ge y c
+show c
+end

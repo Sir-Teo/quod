@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 6: MEANING. 1/x is hidden in a word of the file
+letter x
+def turned (fun x (/ 1 x))
+a rf (turned x)
+show a
+end

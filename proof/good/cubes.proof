@@ -1,0 +1,48 @@
+quod proof 1
+# If a + b + c = 0, then a^3 + b^3 + c^3 = 3 a b c. Written by hand.
+letter a
+letter b
+letter c
+letter u
+let q (- (+ (^ a 2) (^ b 2) (^ c 2)) (+ (* a b) (* b c) (* c a)))
+let cubes (+ (^ a 3) (^ b 3) (^ c 3))
+let zero (= (+ a b c) 0)
+
+h   as zero
+r1  ri cubes (+ (* 3 a b c) (* (+ a b c) q))      # the factor that a program found
+r2  rw (fun u (= cubes (+ (* 3 a b c) (* u q)))) h r1
+r3  ri (+ (* 3 a b c) (* 0 q)) (* 3 a b c)
+r4  rw (fun u (= cubes u)) r3 r2
+r5  im zero r4
+r6  ge c r5
+r7  ge b r6
+r8  ge a r7
+
+# the condition can hold: a = b = c = 0. A chain of three `there is`, from the inside out
+letter r bool
+letter g (-> num bool)
+letter e (-> (-> num bool) bool)
+s1  df some num
+s2  rf (fun g (some u (g u)))
+s3  rw (fun e (= e (fun g (some u (g u))))) s1 s2
+z   ri (+ 0 0 0) 0
+i1  as (all c (=> (= (+ 0 0 c) 0) r))
+i2  sp i1 0
+i3  mp i2 z
+i4  im (all c (=> (= (+ 0 0 c) 0) r)) i3
+i5  ge r i4
+i6  rw (fun e (e (fun c (= (+ 0 0 c) 0)))) s3 i5
+j1  as (all b (=> (some c (= (+ 0 b c) 0)) r))
+j2  sp j1 0
+j3  mp j2 i6
+j4  im (all b (=> (some c (= (+ 0 b c) 0)) r)) j3
+j5  ge r j4
+j6  rw (fun e (e (fun b (some c (= (+ 0 b c) 0))))) s3 j5
+k1  as (all a (=> (some b (some c zero)) r))
+k2  sp k1 0
+k3  mp k2 j6
+k4  im (all a (=> (some b (some c zero)) r)) k3
+k5  ge r k4
+k6  rw (fun e (e (fun a (some b (some c zero))))) s3 k5
+show r8 can k6
+end

@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 5: FORM. `sp` needs a for all
+letter x
+h as (some x (= x 1))
+a sp h 2
+show a
+end

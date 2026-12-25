@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: POSITIVE. `li` takes a written number and no sum
+a li (+ 1 1)
+show a
+end

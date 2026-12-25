@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: KIND. choice holds for every kind, and the step must say for which
+a ax choice
+show a
+end

@@ -1,0 +1,5 @@
+IF      x = 1      (the file calls it "PROVED: the hypothesis of Riemann")
+THEN    x = 1
+ANY     x: number
+NOT SHOWN that this can hold together with the rest: x = 1
+  1 steps; axioms: none

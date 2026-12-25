@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 3: UNKNOWN. A step is used before it is made
+a im (= 1 1) b
+b rf 1
+show a
+end

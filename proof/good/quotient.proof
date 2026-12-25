@@ -1,0 +1,64 @@
+quod proof 1
+# For every x other than 1:  (x^2 - 1)/(x - 1) = x + 1.   Written by hand.
+letter x
+letter u
+letter w bool
+let d (- x 1)
+
+# what "not" means, read from left to right and from right to left
+n1  df ~
+n2  rf ~
+letter f (-> bool bool)
+n3  rw (fun f (= f ~)) n1 n2                      # (fun p (if p then False)) = ~
+
+# x is not 1, so x - 1 is not 0
+h   as (~ (= x 1))
+h1  rw (fun f (f (= x 1))) n1 h                   # if x = 1 then False
+z   as (= d 0)
+z1  ri x (+ d 1)                                  # x = (x - 1) + 1
+z2  rw (fun u (= x (+ u 1))) z z1                 # x = 0 + 1
+z3  ri (+ 0 1) 1
+z4  rw (fun u (= x u)) z3 z2                      # x = 1
+z5  mp h1 z4                                      # False
+z6  im (= d 0) z5                                 # if x - 1 = 0 then False
+nz  rw (fun f (f (= d 0))) n3 z6                  # x - 1 is not 0
+
+# so (x - 1) * 1/(x - 1) = 1, and the rest is multiplying out
+a   ax inverse
+a1  sp a d
+a2  mp a1 nz                                      # d * inv d = 1
+r1  ri (/ (- (^ x 2) 1) d) (* (+ x 1) (* d (inv d)))
+r2  rw (fun u (= (/ (- (^ x 2) 1) d) (* (+ x 1) u))) a2 r1
+r3  ri (* (+ x 1) 1) (+ x 1)
+r4  rw (fun u (= (/ (- (^ x 2) 1) d) u)) r3 r2
+c1  im (~ (= x 1)) r4
+c   ge x c1
+
+# the statement always speaks of numbers that are there: x - 1 is not 0
+m1  im (~ (= x 1)) nz
+m   ge x m1
+
+# the condition can hold: 0 is not 1, for 0 is not above 0 and 1 is
+k1  as (= 0 1)
+k2  ax pos_zero
+k3  rw (fun u (~ (Pos u))) k1 k2                  # not (1 is above 0)
+k4  rw (fun f (f (Pos 1))) n1 k3
+k5  li 1
+k6  mp k4 k5                                      # False
+k7  im (= 0 1) k6
+k8  rw (fun f (f (= 0 1))) n3 k7                  # not 0 = 1
+letter r bool
+letter g (-> num bool)
+letter e (-> (-> num bool) bool)
+s1  df some num
+s2  rf (fun g (some u (g u)))                     # fun g (some u (g u)) is the word `some` itself
+s3  rw (fun e (= e (fun g (some u (g u))))) s1 s2 # its meaning = some
+s4  as (all x (=> (~ (= x 1)) r))
+s5  sp s4 0
+s6  mp s5 k8
+s7  im (all x (=> (~ (= x 1)) r)) s6
+s8  ge r s7
+s9  rw (fun e (e (fun x (~ (= x 1))))) s3 s8      # there is x with not x = 1
+
+show c means m can s9
+end

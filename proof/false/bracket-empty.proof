@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: BRACKET. Empty brackets say nothing
+a rf ()
+show a
+end

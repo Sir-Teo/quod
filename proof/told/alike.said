@@ -1,0 +1,6 @@
+IF      I = 2 * l
+THEN    I = 2 * l
+ANY     l, I: number
+ALIKE   l, I: different names
+An example in which all of this holds: checked.
+  2 steps; axioms: none

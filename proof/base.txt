@@ -1,0 +1,115 @@
+quod base 1
+# What every checker of `quod proof 1` starts from. Part of FORMAT.md, and trusted like it.
+# Words without a definition:  => = all the + * ^ inv i Pos
+#
+# In Lean: every line below is true when the words are read as follows (Mathlib, Lean 4).
+#   num    the complex numbers C, so that Sqrt[-1] is a number. R and N below are the real and the natural numbers
+#   bool   Prop
+#   =>     if ... then
+#   =      equality; between statements: the same truth value
+#   all    for every
+#   the    Classical.epsilon: some thing with this property, if there is one
+#   + *    of C
+#   ^      the power of C with a complex exponent, Complex.cpow
+#   inv    the inverse of C, Inv.inv
+#   i      Complex.I
+#   Pos z  there is a real number r above 0 with (r : C) = z
+# Real z then means that z = (r : C) for a real r, and Nat z that z = (n : C) for a natural n (shown below).
+# Nothing here says what inv 0 is, or a power with an exponent that is not natural, or `the` where no such thing exists, or which one
+# it is where there are several. Every other choice of those values makes all lines true as well. FORMAT.md, section 9, rests on that.
+
+letter p bool
+letter q bool
+letter r bool
+letter x num
+letter y num
+letter z num
+letter n num
+letter k num
+letter b num
+letter s num
+letter u any
+letter v any
+letter A (-> any bool)
+letter P (-> num bool)
+
+# ---- words with a definition. A definition is true because the word is nothing but a shorter way to write it. Where Lean has
+# a word of its own, the reason says why the two agree.
+
+# False: every statement holds. In Lean False is a type without members; from it everything follows, and "everything holds" gives False.
+def False (all p p)
+
+# not p: from p follows False. In Lean: the definition of Not.
+def ~     (fun p (=> p False))
+
+# p and q: whatever follows from p and q together holds. In Lean: take r := p and q for one direction, And.left and And.right for the other.
+def &     (fun p (fun q (all r (=> (=> p q r) r))))
+
+# p or q: whatever follows from p and also from q holds. In Lean: Or.elim one way, r := p or q the other.
+def |     (fun p (fun q (all r (=> (=> p r) (=> q r) r))))
+
+# there is u with A u: whatever follows from A u for every u holds. In Lean: Exists.elim one way, r := "there is u with A u" the other.
+def some  (fun A (all r (=> (all u (=> (A u) r)) r)))
+
+# x is real: it is 0, or above 0, or its negative is. In Lean: lt_trichotomy for the real number behind x.
+def Real  (fun x (| (= x 0) (Pos x) (Pos (- x))))
+
+# x < y: y - x is above 0. For real numbers this is the order of R (sub_pos). Between other numbers it is never asked: see "meaning" in FORMAT.md.
+def <     (fun x (fun y (Pos (- y x))))
+
+# x <= y: x < y or x = y. In Lean: le_iff_lt_or_eq.
+def <=    (fun x (fun y (| (< x y) (= x y))))
+
+# n is natural (0, 1, 2, ...): it has every property that 0 has and that passes from k to k + 1. In Lean: induction on N gives that
+# every (n : C) is such a number; the property "is (m : C) for some m : N" gives the other direction. So induction is one use of `sp`.
+def Nat   (fun n (all P (=> (P 0) (all k (=> (P k) (P (+ k 1)))) (P n))))
+
+# ---- axioms of logic
+
+# Statements that follow from each other are equal. In Lean: propext.
+axiom same      (all p (all q (=> (=> p q) (=> q p) (= p q))))
+
+# If something has the property A, then `the v with A v` has it. In Lean: Classical.epsilon_spec.
+axiom choice    (all A (all u (=> (A u) (A (the v (A v))))))
+
+# Every statement holds or does not. In Lean: Classical.em.
+axiom either    (all p (| p (~ p)))
+
+# ---- axioms of numbers
+
+# A number that is not 0 times its inverse is 1. In Lean: mul_inv_cancel with a subscript 0
+# at the end of its name. Nothing is said about inv 0.
+axiom inverse   (all z (=> (~ (= z 0)) (= (* z (inv z)) 1)))
+
+# The sum of two numbers above 0 is above 0. In Lean: add_pos for the real numbers behind them.
+axiom pos_add   (all x (all y (=> (Pos x) (Pos y) (Pos (+ x y)))))
+
+# Their product too. In Lean: mul_pos.
+axiom pos_mul   (all x (all y (=> (Pos x) (Pos y) (Pos (* x y)))))
+
+# 0 is not above 0. In Lean: lt_irrefl, since a real number with (r : C) = 0 is 0.
+axiom pos_zero  (~ (Pos 0))
+
+# The sum of real numbers is real. In Lean: Complex.ofReal_add.
+axiom real_add  (all x (all y (=> (Real x) (Real y) (Real (+ x y)))))
+
+# The inverse of a real number other than 0 is real. In Lean: Complex.ofReal_inv. For 0 nothing is said.
+axiom real_inv  (all x (=> (~ (= x 0)) (Real x) (Real (inv x))))
+
+# Real numbers without gaps: if P holds for some number, only for real numbers, and all of them lie below a real b, then there is
+# a least real number s that none of them exceeds. In Lean: isLUB_csSup, with s := sSup of the real numbers r with P r.
+axiom complete  (all P (=> (some x (P x)) (all x (=> (P x) (Real x))) (some b (& (Real b) (all x (=> (P x) (<= x b))))) (some s (& (Real s) (all x (=> (P x) (<= x s))) (all b (=> (Real b) (all x (=> (P x) (<= x b))) (<= s b)))))))
+
+# i times i is -1. In Lean: Complex.I_mul_I.
+axiom i         (= (* i i) -1)
+
+# Every number is x + i y with real x and y. In Lean: Complex.re_add_im.
+axiom parts     (all z (some x (some y (& (Real x) (Real y) (= z (+ x (* i y)))))))
+
+# z to the power 0 is 1, also for z = 0. In Lean: Complex.cpow_zero.
+axiom power_0   (all z (= (^ z 0) 1))
+
+# One more in the exponent is one more factor, for natural exponents. In Lean: Complex.cpow_natCast turns both sides into powers with
+# a natural exponent, then pow_succ'.
+axiom power_1   (all z (all n (=> (Nat n) (= (^ z (+ n 1)) (* z (^ z n))))))
+end

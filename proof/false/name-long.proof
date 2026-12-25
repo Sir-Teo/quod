@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 3: LIMIT. A name has at most 40 signs
+letter xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+a rf 1
+show a
+end

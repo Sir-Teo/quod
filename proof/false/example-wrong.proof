@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 6: EXAMPLE. x = 1 does not hold for x = 2
+letter x
+h as (= x 1)
+e rf 2
+show h holds e where x 2
+end

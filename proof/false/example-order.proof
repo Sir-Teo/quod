@@ -1,0 +1,12 @@
+quod proof 1
+# REFUSED in line 11: EXAMPLE. The steps stand in the order of the suppositions
+letter x
+letter y
+letter u
+h as (= x 1)
+k as (= y x)
+r rw (fun u (= y u)) h k
+e rf 1
+g ri (+ 0 1) 1
+show r holds g e where x 1 y 1
+end
