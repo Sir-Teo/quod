@@ -31,6 +31,10 @@
 //! `Function[v, {"#" -> Triangle[3, 4, v]}]`. `"#"` is the thing that the picture is about, the first argument of the call
 //! that drew it; any other name is one of the document. The program works out everything that follows, so a picture on a
 //! page, a slider and a construction are one mechanism, and what a pull did can stand in a notebook.
+//!
+//! A handle may end with a list of rules, as a shape may: `"say" -> "the point A"`, what it is called when somebody points at
+//! it or moves it with the keys, and for a plane `"step" -> 1/2`: both of its numbers are multiples of a half then.
+//! `"bare" -> True` says that the picture shows something in this place already, so that no ring is drawn over it.
 use crate::Say;
 use quod_expr::Expr;
 
@@ -113,10 +117,25 @@ impl Way {
     }
 }
 fn handle(e: &Expr) -> bool {
-    let [at, way, f] = e.args() else { return false };
+    let (at, way, f, more) = match e.args() { [at, way, f] => (at, way, f, None), [at, way, f, more] => (at, way, f, Some(more)), _ => return false };
     let letters = match Way::of(way) { None => return false, Some(Way::Plane(_)) => 2, _ => 1 };
+    let known = |r: &Expr| match r.args()[0].as_str() {
+        Some("say") => Say::of(&r.args()[1]).is_some(),
+        Some("bare") => r.args()[1].is_sym("True"),
+        Some("step") => letters == 2 && step(e).is_some(),
+        _ => false,
+    };
+    if more.is_some_and(|m| !rules(m) || !m.args().iter().all(known)) {
+        return false;
+    }
     let Some([x, body]) = f.args_of("Function") else { return false };
     point(at).is_some() && (if x.is_list() { x.len() } else { 1 }) == letters && rules(body)
+}
+/// The two numbers of a handle in a plane are multiples of this fraction.
+pub fn step(handle: &Expr) -> Option<[i64; 2]> {
+    let r = mark(handle, "step")?.as_rat()?;
+    let one = [r.num().to_i64()?, r.den().to_i64()?];
+    one.iter().all(|x| (1..=1_000_000).contains(x)).then_some(one)
 }
 /// Nothing else is a picture: no text with code in it, no colour or shape that a door does not know.
 pub fn is(e: &Expr) -> bool {
@@ -193,6 +212,22 @@ impl Picture {
         let body = Expr::list(changes.iter().map(|(n, e)| Expr::call("Rule", vec![Expr::str(*n), e.clone()])).collect());
         let f = Expr::call("Function", vec![if x.len() == 1 { x[0].clone() } else { Expr::list(x) }, body]);
         self.handles.push(Expr::list(vec![self.pair(at), way.expr(&self), f]));
+        self
+    }
+    /// What the last handle is called, and for one in a plane the grid that it keeps to, as a fraction: `Some([1, 2])` for halves.
+    pub fn grip(self, s: impl Into<Say>, step: Option<[i64; 2]>) -> Picture {
+        self.gripped(s.into(), step, false)
+    }
+    /// The same for a handle whose place has its own mark in the picture, such as a vertex with its name: no ring is drawn.
+    pub fn bare(self, s: impl Into<Say>, step: Option<[i64; 2]>) -> Picture {
+        self.gripped(s.into(), step, true)
+    }
+    fn gripped(mut self, s: Say, step: Option<[i64; 2]>, bare: bool) -> Picture {
+        if let Some(l) = self.handles.pop() {
+            let rule = |k: &str, v: Expr| Expr::call("Rule", vec![Expr::str(k), v]);
+            let r = [rule("say", s.expr())].into_iter().chain(step.map(|s| rule("step", Expr::frac(s[0], s[1])))).chain(bare.then(|| rule("bare", Expr::bool(true)))).collect();
+            self.handles.push(Expr::list(l.args().iter().cloned().chain([Expr::list(r)]).collect()));
+        }
         self
     }
     /// A number that is changed beside the picture and not in it. `changes` as for a handle, with the letter `v`.

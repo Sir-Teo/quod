@@ -95,7 +95,11 @@ ol.working strong { font-weight: 600; }
 .drawing svg { display: block; width: 100%; height: auto; }
 .drawing text { font: 15px var(--book); }
 .drawing .handle { cursor: grab; touch-action: none; }
-.drawing .handle.held { cursor: grabbing; fill: var(--s1); }
+.drawing .handle.held { cursor: grabbing; }
+.drawing .handle.held:not(.bare) :last-child { fill: var(--s1); }
+.drawing .bare.held :last-child, .drawing .bare:focus-visible :last-child { stroke: var(--s1); }
+.drawing .handle:focus { outline: none; }
+.drawing .handle:focus-visible :last-child { stroke-width: 4; }
 .line text { fill: var(--ink); font: 15px var(--book); text-anchor: middle; }
 .sliders { display: grid; grid-template-columns: fit-content(9em) minmax(0, 1fr) 3.4em; gap: 4px 10px; max-width: 416px; margin: 10px 0 4px; }
 .sliders label { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; font: 18px var(--book); }

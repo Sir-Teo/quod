@@ -358,6 +358,20 @@ fn a_search_has_its_variable_to_itself() {
     assert!(r.grade() != Grade::Proved, "its claim was about another name");
     assert_eq!(r.show(), "75/2", "the answer speaks about x, which is 5 now");
 }
+/// A point in the plane keeps to its grid and to its range, and says what it is.
+#[test]
+fn a_point_in_the_plane_is_pulled_on_its_grid() {
+    use quod_area::draw::{Picture, Way};
+    let x = [Expr::sym("x"), Expr::sym("y")];
+    let v = Picture::new([-5.0, 5.0], [-5.0, 5.0]).handle([1.0, 1.0], Way::Plane([[-5.0, 5.0], [-5.0, 5.0]]), &["x", "y"], &[("#", Expr::list(x.to_vec()))]).bare("Point A", Some([1, 2])).done();
+    assert!(quod_area::draw::is(&v));
+    let svg = quod_host::draw::svg(&v, 400.0, &|e| e.to_string()).unwrap();
+    assert!(svg.contains("Point A") && svg.contains("data-step") && svg.contains("bare"), "{svg}");
+    let s = everything();
+    let to = |at| s.kernel().answer(&quod_host::draw::pulled(&v, 0, at).unwrap(), Default::default()).value().unwrap().to_string();
+    assert_eq!(to([2.3, -1.8]), "{\"#\" -> {5/2, -2}}");
+    assert_eq!(to([99.0, 0.1]), "{\"#\" -> {5, 0}}");
+}
 /// What the contract offers beside values: random numbers, what is only supposed, rules in a working, models.
 #[test]
 fn chance_suppositions_rules_and_models() {
