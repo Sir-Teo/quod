@@ -15,6 +15,8 @@ jobs:
       - run: test "$(cargo metadata --format-version 1 --locked | python3 -c 'import json,sys; print(sum(p["source"] is not None for p in json.load(sys.stdin)["packages"]))')" = 0
         name: No third-party crates
       - run: scripts/test.sh
+      - run: python3 proof/second/test.py && python3 -I proof/second/door.py 1 5000
+        name: The second checker of proof files
       - run: grep -L '^test result. ok' target/test-out/*.txt | xargs -r tail -n 60
         name: What the failed programs said
         if: failure()

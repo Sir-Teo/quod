@@ -541,7 +541,7 @@ class Reader:
         self.defs = dict(base.defs) if base else {}     # word -> (the word as an expression, its meaning)
         self.opened = {}                # word of the file -> its meaning, opened
         self.supposed = {}              # statement -> (place of the first `as`, label)
-        self.steps, self.work, self.units, self.shown = 0, 0, 0, []
+        self.steps, self.work, self.units, self.shown, self.results = 0, 0, 0, [], []
 
     def pay(self, n):
         self.work += n
@@ -828,6 +828,7 @@ class Reader:
         open_ones = self.example(ifs, things, where)
         used = set().union(c.axioms, *(s.axioms for s in found.values()),
                            *(self.names[t][1].axioms for t in things or () if t != "open"))
+        self.results.append(c)
         self.shown.append(Said(self, ifs, c.says).lines(open_ones, can, used))
 
     def meaning(self, whole, means):
@@ -1052,13 +1053,21 @@ def check(data, start=None):
 
 def deep(job):
     """Runs a job with room for expressions of the greatest depth, and gives back what it returns."""
-    out = []
+    out, failed = [], []
+
+    def work():
+        try:
+            out.append(job())
+        except BaseException as e:      # handed on to whoever asked for the job
+            failed.append(e)
     sys.set_int_max_str_digits(0)
     sys.setrecursionlimit(400_000)
     threading.stack_size(1 << 29)
-    t = threading.Thread(target=lambda: out.append(job()))
+    t = threading.Thread(target=work)
     t.start()
     t.join()
+    if failed:
+        raise failed[0]
     return out[0]
 
 
