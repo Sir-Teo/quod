@@ -186,6 +186,24 @@ pub fn typed(t: &str) -> Option<Expr> {
     Steps::of(s.args()).ok()?;
     Some(Expr::call("Construction", vec![s]))
 }
+/// With the places of the points that can be pulled: the page says this after every pull, and a hand that cannot see the picture
+/// has nothing else to go by.
 pub fn short(e: &Expr) -> String {
-    format!("a construction with {} steps", e.args().first().map_or(0, |l| l.args().len()))
+    let Some(l) = e.args().first() else { return "a construction".into() };
+    // Whole numbers and short fractions as they are, anything else to two places
+    let told = |x: &Expr| match quod_area::draw::num(x) { Some(v) if x.to_string().len() > 5 => format!("{}", (v * 100.0).round() / 100.0), _ => x.to_string() };
+    let free: Vec<String> = l.args().iter().filter_map(|r| {
+        let (n, w) = (r.args().first()?.as_str()?, r.args().get(1)?.args());
+        match (w.first()?.as_str(), w) {
+            (None, [x, y]) => Some(format!("{n}({}, {})", told(x), told(y))),
+            // On a circle the place is an angle
+            (Some("on"), [_, on, v]) => {
+                let round = l.args().iter().any(|r| r.args().first() == Some(on) && r.args().get(1).and_then(|w| w.args().first()?.as_str()).is_some_and(|k| k.contains("circle")));
+                Some(format!("{n} on {} at {}{}", on.as_str()?, told(v), if round { "°" } else { "" }))
+            }
+            _ => None,
+        }
+    }).collect();
+    let from = if free.is_empty() || free.len() > 8 { String::new() } else { format!(" from {}", free.join(", ")) };
+    format!("a construction with {} steps{from}", l.args().len())
 }
