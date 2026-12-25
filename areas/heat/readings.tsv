@@ -38,7 +38,7 @@ temperature rise of 1 kg of ice from 100 kJ	WarmedBy[Quantity[1, "kg"], "ice", Q
 temperature rise of 100 g of copper from 1 MJ	WarmedBy[Quantity[100, "g"], "copper", Quantity[1, "MJ"]]	
 specific heat with heat 9000 J, mass 0.5 kg and temperature change 20 K	SolveFor["HeatStored", "c", {"m" -> Quantity[1/2, "kg"], "dt" -> Quantity[20, "K"], "HeatStored" -> Quantity[9000, "J"]}]	
 mix 2 l of water at 80 c with 3 l at 20 c	MixTemperature[{Quantity[2, "l"], "water", Quantity[80, "degC"]}, {Quantity[3, "l"], "water", Quantity[20, "degC"]}]	
-drop 500 g iron at 200 C into 2 l of water at 20 C	MixTemperature[{Quantity[500, "g"], "steel", Quantity[200, "degC"]}, {Quantity[2, "l"], "water", Quantity[20, "degC"]}]	
+drop 500 g iron at 200 C into 2 l of water at 20 C	MixTemperature[{Quantity[500, "g"], "iron", Quantity[200, "degC"]}, {Quantity[2, "l"], "water", Quantity[20, "degC"]}]	
 mix 100 g ice with 1 l of water at 20 c	MixTemperature[{Quantity[100, "g"], "ice", Quantity[0, "degC"]}, {Quantity[1, "l"], "water", Quantity[20, "degC"]}]	
 mix 1 kg ice with 200 g water at 20 c	MixTemperature[{Quantity[1, "kg"], "ice", Quantity[0, "degC"]}, {Quantity[200, "g"], "water", Quantity[20, "degC"]}]	
 mix 1 kg of water at 176 f with 1 kg at 68 f	MixTemperature[{Quantity[1, "kg"], "water", Quantity[176, "degF"]}, {Quantity[1, "kg"], "water", Quantity[68, "degF"]}]	

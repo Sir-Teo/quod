@@ -44,17 +44,17 @@ fn other_units(cx: &mut Cx, j: f64) {
 
 // ---------- water from ice to steam ----------
 
-const ICE: f64 = 2090.0;
+const ICE: f64 = 2050.0;
 const WATER: f64 = 4186.0;
-const STEAM: f64 = 2020.0;
+const STEAM: f64 = 2030.0;
 const MELT: f64 = 334e3;
-const BOIL: f64 = 2256e3;
+const BOIL: f64 = 2257e3;
 /// What a kilogram holds at so many degrees, counted from ice at 0. At 0 and at 100 degrees the other end of the way says
 /// whether it is ice, water or steam.
 fn content(t: f64, other: f64) -> f64 {
     if t < 0.0 || t == 0.0 && other < 0.0 { ICE * t } else if t < 100.0 || t == 100.0 && other <= 100.0 { MELT + WATER * t } else { MELT + WATER * 100.0 + BOIL + STEAM * (t - 100.0) }
 }
-const FIGURES: &str = "With rounded textbook figures: water 4186 J/(kg K), ice 2090, steam 2020, 334 kJ/kg to melt and 2256 kJ/kg to boil away. Good to about 1 %";
+const FIGURES: &str = "With rounded figures: water 4186 J/(kg K), ice 2050, steam 2030, 334 kJ/kg to melt and 2257 kJ/kg to boil away. Good to about 1 %";
 const LOSSES: &str = "This is what goes into it. Pots, kettles and stoves need more, because some of the heat gets lost";
 
 /// The energy between two temperatures in degrees Celsius for one kilogram.
@@ -273,7 +273,7 @@ pub fn mix(cx: &mut Cx, a: &[Expr]) -> R {
         cx.note("All of it is ice then");
     }
     cx.note("What one part gives off the other takes up. No heat is lost to the pot or to the air, which in a kitchen makes a few degrees");
-    if p.iter().any(|x| !wet(x.0) || x.0.name() == "ice") { cx.note("With rounded textbook figures for the materials") }
+    if p.iter().any(|x| !wet(x.0) || x.0.name() == "ice") { cx.note("With rounded figures for the materials") }
     done(degrees(t + 273.15, p[0].3, 1))
 }
 /// How much cold water brings hot water to a temperature.
