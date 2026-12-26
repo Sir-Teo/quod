@@ -490,7 +490,51 @@ function drawing(c) {
   fill(c);
   const points = c.handles - c.sliders.length;
   told.textContent = [points ? `Drag the round point${points > 1 ? 's' : ''}.` : '', sliders.length ? `Move the slider${sliders.length > 1 ? 's' : ''} to see what the letter${sliders.length > 1 ? 's do' : ' does'}.` : ''].filter(Boolean).join(' ');
-  return [box, sliders.length ? el('div', { className: 'sliders' }, sliders) : null, c.handles ? told : null];
+  return [box, c.sound ? player(c) : null, sliders.length ? el('div', { className: 'sliders' }, sliders) : null, c.handles ? told : null];
+}
+// One sound at a time, and none before somebody asks for it. The loudness stays for the next one.
+let speaker = null, playing = null, loudness = 0.3;
+/** The button under a picture of a sound: play and stop, how loud, and the file. It begins and ends softly, for the ears and
+    against the click of a wave that is cut. */
+function player(c) {
+  const bytes = () => Uint8Array.from(atob(c.sound), x => x.charCodeAt(0));
+  const b = el('button', { className: 'icon', type: 'button' }), loud = el('input', { type: 'range', min: 0, max: 1, step: 0.01, value: loudness, ariaLabel: 'How loud' }), told = el('span', { className: 'dim' });
+  told.setAttribute('role', 'status');
+  const show = on => { b.innerHTML = on ? PAUSE : PLAY; b.title = on ? 'Stop' : 'Play'; b.setAttribute('aria-label', on ? 'Stop the sound' : 'Play the sound'); };
+  let own = null, buffer = null;
+  const stop = () => {
+    if (!own) return;
+    const { source, gain } = own, t = speaker.currentTime;
+    own = playing = null;
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setTargetAtTime(0, t, 0.01);
+    source.onended = null;
+    source.stop(t + 0.06);
+    show(false);
+  };
+  b.onclick = async () => {
+    if (own) return stop();
+    playing?.();
+    try {
+      speaker ||= new AudioContext();
+      await speaker.resume();
+      buffer ||= await speaker.decodeAudioData(bytes().buffer);
+    } catch { told.textContent = 'This browser cannot play the sound. The file can be saved.'; return; }
+    playing?.();
+    const source = speaker.createBufferSource(), gain = speaker.createGain();
+    source.buffer = buffer;
+    gain.gain.setValueAtTime(0, speaker.currentTime);
+    gain.gain.linearRampToValueAtTime(loud.value ** 2, speaker.currentTime + 0.05);
+    source.connect(gain).connect(speaker.destination);
+    source.onended = () => { own = playing = null; show(false); };
+    source.start();
+    own = { source, gain };
+    playing = stop;
+    show(true);
+  };
+  loud.oninput = () => { loudness = +loud.value; own?.gain.gain.setTargetAtTime(loudness ** 2, speaker.currentTime, 0.02); };
+  show(false);
+  return el('div', { className: 'sliders' }, el('label', {}, b, loud, told), el('button', { type: 'button', textContent: 'Save WAV', onclick: () => save(new Blob([bytes()], { type: 'audio/wav' }), 'quod-sound.wav') }));
 }
 /** A list of labelled heights as a scene for plot.js. Its grade is that of the page, so the picture states none. */
 function columns(c) {

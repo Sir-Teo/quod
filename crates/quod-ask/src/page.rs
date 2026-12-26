@@ -261,8 +261,8 @@ pub enum Body {
     /// Input for the notebook that gives the same result
     Code(String),
     /// A picture that an area drew, as markup, with places to drag and sliders; `source` is what `quod_pull` needs to draw the
-    /// next one, `code` the call that drew this one.
-    Drawing { svg: String, source: String, code: String, handles: usize, sliders: Vec<Slider> },
+    /// next one, `code` the call that drew this one. `sound` is empty, or a WAV file in Base64 to be heard with it.
+    Drawing { svg: String, source: String, code: String, handles: usize, sliders: Vec<Slider>, sound: String },
     /// A value that arranges others, as markup with classes only and as lines of text; `code` is the call that makes it.
     /// `live` is empty, or the JSON of the inputs that move in it: `{"source": "...", "inputs": [...], "said": "..."}`.
     Layout { html: String, text: String, code: String, live: String },
@@ -374,7 +374,7 @@ impl Card {
                 format!("\"sources\":{}", list(v, |c| format!("{{\"claim\":{},\"value\":{},\"valid\":{},\"source\":{},\"licence\":{},\"url\":{},\"retrieved\":{}}}", esc(&c.claim), esc(&c.value), esc(&c.valid), esc(&c.source), esc(&c.licence), esc(&c.url), esc(&c.retrieved)))),
             ),
             Body::Code(t) => ("code", format!("\"code\":{}", cut(t))),
-            Body::Drawing { svg, source, code, handles, sliders } => ("drawing", format!("\"svg\":{},\"source\":{},\"code\":{},\"handles\":{handles},\"sliders\":{}", esc(svg), esc(source), esc(code), list(sliders, |s| format!("{{\"handle\":{},\"name\":{},\"value\":{},\"from\":{},\"to\":{}}}", s.handle, esc(&s.name), end(Some(s.value)), end(Some(s.from)), end(Some(s.to)))))),
+            Body::Drawing { svg, source, code, handles, sliders, sound } => ("drawing", format!("\"svg\":{},\"source\":{},\"code\":{},\"handles\":{handles},\"sound\":{},\"sliders\":{}", esc(svg), esc(source), esc(code), esc(sound), list(sliders, |s| format!("{{\"handle\":{},\"name\":{},\"value\":{},\"from\":{},\"to\":{}}}", s.handle, esc(&s.name), end(Some(s.value)), end(Some(s.from)), end(Some(s.to)))))),
             Body::Layout { html, code, live, .. } => ("layout", format!("\"html\":{},\"code\":{}{}", esc(html), esc(code), if live.is_empty() { String::new() } else { format!(",\"live\":{live}") })),
             Body::Call(e) => ("code", format!("\"code\":{}", cut(&e.to_string()))),
             Body::Files { said, files } => ("files", format!("\"said\":{},\"files\":{}", esc(said), list(files, |f| format!("{{\"name\":{},\"about\":{},\"text\":{}}}", esc(f.name), esc(&f.about), esc(&f.text))))),

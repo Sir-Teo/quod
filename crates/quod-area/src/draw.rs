@@ -16,7 +16,8 @@
 //! Colours are names of [`COLOURS`], so that a picture can be drawn on any ground. The tints, blue, green, yellow and orange,
 //! are for areas with words on them, such as the sea and the countries of a map. Options: `"range" -> {{x0, x1}, {y0, y1}}`
 //! (needed), `"axes" -> True`, `"stretch" -> True` (one unit need not be as long both ways), `"title" -> "..."`, and
-//! `"say" -> "..."`, one sentence for somebody who does not see the picture.
+//! `"say" -> "..."`, one sentence for somebody who does not see the picture. `"sound" -> "..."` is a WAV file in Base64: the
+//! page puts a button beside the picture that plays it, and never plays it by itself.
 //!
 //! A handle is a place that a person can drag: `{{x, y}, way, f}`. The ways:
 //!
@@ -81,7 +82,7 @@ fn option(e: &Expr) -> bool {
     match k.as_str() {
         Some("range") => points(v).is_some_and(|v| v.len() == 2 && v.iter().all(|p| p[0] < p[1])),
         Some("axes" | "stretch") => v.is_sym("True") || v.is_sym("False"),
-        Some("title") => v.as_str().is_some(),
+        Some("title" | "sound") => v.as_str().is_some(),
         Some("say") => Say::of(v).is_some(),
         _ => false,
     }
