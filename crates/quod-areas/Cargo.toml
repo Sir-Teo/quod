@@ -21,7 +21,9 @@ area-documents = { path = "../../areas/documents" }
 area-earth = { path = "../../areas/earth" }
 area-electricity = { path = "../../areas/electricity" }
 area-elements = { path = "../../areas/elements" }
+area-engineering = { path = "../../areas/engineering" }
 area-equations = { path = "../../areas/equations" }
+area-feedback = { path = "../../areas/feedback" }
 area-figures = { path = "../../areas/figures" }
 area-files = { path = "../../areas/files" }
 area-fits = { path = "../../areas/fits" }
