@@ -16,14 +16,30 @@ Say how long the beam is, what it carries and where. It lies on two supports unl
 deflection of a 3 m steel beam 50 x 100 mm with 500 N in the middle
 ```
 
-The first size is the width, the second one the height. A board that stands is much stiffer than one that lies.
+The first size is the width, the second one the height. A board that stands is much stiffer than one that lies. A shelf works as well:
+
+```ask
+how much does a 90 cm oak shelf 20 mm thick 250 mm deep bend with 20 kg in the middle
+```
 
 - BeamAnalysis
 - BeamDeflection
 - BeamMoment
 - BeamReactions
 - CantileverAnalysis
+- ProppedAnalysis
 - BeamPlot
+
+## Columns
+
+```ask
+buckling load of a steel column 3 m long 50 mm diameter
+```
+
+A long thin column gives way to the side long before it is crushed. If yours is too short for the formula, the answer says so and gives no figure.
+
+- ColumnBuckling
+- EulerLoad
 
 ## Sections
 
@@ -36,6 +52,14 @@ second moment of area of a box 40 x 40 x 3 mm
 - BendingModulus
 - SectionPlot
 
+A sawn board is smaller than its name:
+
+```ask
+actual size of a 2x4
+```
+
+- LumberSize
+
 ## Stress and stretch
 
 ```ask
@@ -44,6 +68,7 @@ stress in a 10 mm bolt with 5 kn
 
 - TensileStress
 - RodStress
+- HangingStress
 - RodStretch
 - Strain
 - HookeStress
@@ -52,7 +77,6 @@ stress in a 10 mm bolt with 5 kn
 - ShaftStress
 - ShaftTwist
 - HoopStress
-- EulerLoad
 - VonMisesStress
 - SpringRate
 - SafetyFactor
@@ -89,9 +113,12 @@ m6 tap drill
 
 - ThreadCard
 - ThreadPitch
+- ThreadsPerInch
 - TapDrill
 - StressedArea
 - BoltGrade
+- BoltPull
+- PreloadTorque
 - TighteningTorque
 
 ## Wheels that turn each other
@@ -125,4 +152,5 @@ hydropower of 2 m^3/s falling 50 m
 - What a rope, a hook or a hoist may lift. That stays with the plate on the tool and with people who know the rules.
 - Beams that stick out over a support or lie on more than two, frames and trusses.
 - The torque for a certain bolt, wrench sizes, clearance holes and fits such as H7/g6: their tables are not free.
-- Brass, cast iron, concrete, glass and plastics.
+- Strength of brass, cast iron, concrete, glass and plastics, and the sizes of rolled shapes such as IPE 200.
+- Where the electricity of a country comes from.

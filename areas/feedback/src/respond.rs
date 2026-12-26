@@ -159,6 +159,20 @@ pub fn ends(v: &[[f64; 2]], k: usize) -> [f64; 2] {
     let (a, b) = v.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| (a.min(p[k]), b.max(p[k])));
     [a, b]
 }
+/// Figures along the axes through 0, about five each way and none at 0, where the lines cross.
+pub fn numbered(mut p: Picture, x: [f64; 2], y: [f64; 2]) -> Picture {
+    let ticks = |[a, b]: [f64; 2]| {
+        let ten = 10f64.powf(((b - a) / 5.0).log10().floor());
+        let step = ten * [1.0, 2.0, 5.0, 10.0].into_iter().find(|k| k * ten * 5.5 >= b - a).unwrap_or(10.0);
+        // What stands at the very edge would be cut off
+        let room = 0.03 * (b - a);
+        (((a + room) / step).ceil() as i64..=((b - room) / step).floor() as i64).filter(|k| *k != 0).map(move |k| k as f64 * step)
+    };
+    let (w, h) = (x[1] - x[0], y[1] - y[0]);
+    for v in ticks(x) { p = p.line([[v, 0.0], [v, -0.012 * h]], "dim", 1.0).text([v, -0.045 * h], figure(v), "dim", 0) }
+    for v in ticks(y) { p = p.line([[0.0, v], [-0.01 * w, v]], "dim", 1.0).text([-0.018 * w, v], figure(v), "dim", -1) }
+    p
+}
 fn drawn(cx: &mut Cx, a: &[Expr], knock: bool) -> R {
     let g = in_time(cx, &a[0])?;
     let (num, den) = seen(&g);
@@ -176,7 +190,8 @@ fn drawn(cx: &mut Cx, a: &[Expr], knock: bool) -> R {
     lo = lo.min(0.0);
     hi = hi.max(0.0).max(last.unwrap_or(0.0));
     let gap = if hi > lo { hi - lo } else { 1.0 };
-    let mut p = Picture::new([-0.02 * end, 1.02 * end], [lo - 0.05 * gap, hi + 0.12 * gap]).option("stretch", Expr::bool(true)).option("axes", Expr::bool(true));
+    let (x, y) = ([-0.14 * end, 1.04 * end], [lo - 0.12 * gap, hi + 0.12 * gap]);
+    let mut p = numbered(Picture::new(x, y).option("stretch", Expr::bool(true)).option("axes", Expr::bool(true)), x, y);
     if let Some(l) = last { p = p.line([[0.0, l], [end, l]], "faint", 1.5) }
     p = p.line(v, "series1", 2.5);
     let text = open(&a[0]).map_or(String::new(), |p| p.text());
@@ -198,7 +213,8 @@ pub fn loop_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let end = 0.8 * window(&g.den).0.min(if ok { window(&den).0 } else { f64::INFINITY });
     let v = Run::new(&num, &den, false).curve(end, cx.fine(600));
     let v: Vec<[f64; 2]> = v.into_iter().take_while(|p| p[1].abs() < 4.0).collect();
-    let mut p = Picture::new([-0.02 * end, 1.02 * end], [-1.05, 2.55]).option("stretch", Expr::bool(true)).option("axes", Expr::bool(true));
+    let (x, y) = ([-0.14 * end, 1.04 * end], [-1.05, 2.55]);
+    let mut p = numbered(Picture::new(x, y).option("stretch", Expr::bool(true)).option("axes", Expr::bool(true)), x, y);
     p = p.line([[0.0, 1.0], [end, 1.0]], "faint", 1.5).line(v.into_iter().map(|p| [p[0], p[1].clamp(-1.05, 2.55)]).collect::<Vec<_>>(), if ok { "series1" } else { "bad" }, 2.5);
     let k = k.to_f64();
     let top = crate::stable::critical(&g.num, &g.den).map_or(4.0 * k, |c| 1.3 * c.0 .0.to_f64()).max(1.2 * k);

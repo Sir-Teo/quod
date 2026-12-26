@@ -72,6 +72,10 @@ pub fn pitch(cx: &mut Cx, a: &[Expr]) -> R {
         }
     }))
 }
+/// Threads to the inch: 25.4 mm by the pitch.
+pub fn per_inch(cx: &mut Cx, a: &[Expr]) -> R {
+    Ok(Out::Done(Expr::rat(match open(cx, &a[0])? { Kind::Metric { p, .. } => { cx.note("A metric thread is named by its pitch in mm; this is 25.4 mm divided by it"); figures(&(&Rat::frac(254, 10) / &p), 4) } Kind::Unified { row } => Rat::parse(row[2]).unwrap_or_else(Rat::one) })))
+}
 pub fn drill(cx: &mut Cx, a: &[Expr]) -> R {
     match open(cx, &a[0])? {
         Kind::Metric { d, p, .. } => {
@@ -144,6 +148,16 @@ pub fn strength(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("The stressed area times the nominal strengths of the class, for a slow pull straight along the bolt, with enough thread in the nut");
     cx.note("No design approval, and no load that you may hang on it: that is several times smaller, and for lifting there are eye bolts with their own plate and rules");
     Ok(Out::Done(Expr::list(vec![rule("breaks at about", best(&near(pull, 3), &["kN", "N"], 3)), rule("stays longer from about", best(&near(pull * y.to_f64() / 10.0, 3), &["kN", "N"], 3))])))
+}
+
+/// T = K F d for the two values of K that the handbook names.
+pub fn preload(cx: &mut Cx, a: &[Expr]) -> R {
+    let (d, u) = match open(cx, &a[0])? { Kind::Metric { d, .. } => (rat(d, "mm"), "N*m"), Kind::Unified { row } => (rat(Rat::parse(row[1]).unwrap_or_else(Rat::one), "in"), "lbf*ft") };
+    let t = &need(cx, &a[1], "The pull needs a unit of force, such as 25 kN")? * &need(cx, &d, "The diameter needs a unit")?;
+    let at = |k: Rat| rat(figures(&per(&(&t * &k), u), 3), u);
+    cx.note("T = K F d. The handbook: K is commonly taken as 0.2, which should not be used blindly, and 0.15 is more typical for steel on steel. Oil makes it smaller, so that the same torque pulls harder");
+    cx.note("For wheels, brakes and anything that holds people take the figure of the maker. Nothing here checks whether the bolt bears this pull: BoltPull says when one breaks");
+    Ok(Out::Done(Expr::list(vec![rule("for K = 0.15", at(Rat::frac(3, 20))), rule("for K = 0.2", at(Rat::frac(1, 5)))])))
 }
 
 // ---------- wheels with teeth ----------

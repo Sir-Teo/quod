@@ -262,7 +262,13 @@ pub fn read(t: &str) -> Option<Expr> {
 pub fn read_cantilever(t: &str) -> Option<Expr> {
     read_as(t, Some("cantilever"))
 }
-const FILLER: &[&str] = &["a", "an", "the", "beam", "with", "of", "and", "that", "is", "has", "having", "load", "loads", "loaded", "loading", "point", "force", "forces", "weight", "carrying", "carries", "under", "on", "span", "spanning", "long", "length", "in", "its", "by", "downward", "down", "concentrated", "bar", "e", "i", "+", "for", "placed", "acting", "applied", "hanging", "hung", "from", "one", "end", "ends", "made", "section", "cross", "cross-section", "if", "when", "wide", "high", "deep", "it", "total", "single", "each", "shelf", "plank", "board", "joist", "girder", "it's", "everything", "sits", "thick", "thickness", "height", "tall", "width", "depth", "diameter", "dia", "across", "evenly", "center-loaded", "side", "supported", "supports", "rests", "resting", "two", "over", "per", "at", "each", "to"];
+pub fn read_propped(t: &str) -> Option<Expr> {
+    read_as(t, Some("propped"))
+}
+pub fn held(e: &Expr, kind: &str) -> bool {
+    e.args_of("Beam").and_then(|a| a.get(1)).and_then(Expr::as_str) == Some(kind)
+}
+const FILLER: &[&str] = &["a", "an", "the", "beam", "with", "of", "and", "that", "is", "has", "having", "load", "loads", "loaded", "loading", "point", "force", "forces", "weight", "carrying", "carries", "under", "on", "span", "spanning", "long", "length", "in", "its", "by", "downward", "down", "concentrated", "bar", "e", "i", "+", "for", "placed", "acting", "applied", "hanging", "hung", "from", "one", "end", "ends", "made", "section", "cross", "cross-section", "if", "when", "wide", "high", "deep", "it", "total", "single", "each", "shelf", "plank", "board", "joist", "girder", "it's", "everything", "sits", "thick", "thickness", "height", "tall", "width", "depth", "diameter", "dia", "across", "evenly", "person", "people", "man", "woman", "someone", "standing", "stands", "sitting", "side", "supported", "supports", "rests", "resting", "two", "over", "per", "at", "each", "to"];
 pub fn read_as(t: &str, kind: Option<&str>) -> Option<Expr> {
     let low = quod_area::fold(t);
     let mut low = format!(" {low} ").replace(" mid-span", " middle").replace(" midspan", " middle").replace(" mid span", " middle").replace(" centre", " middle").replace(" center", " middle").replace(" midpoint", " middle").replace(" half way", " middle").replace(" halfway", " middle").replace("youngs modulus", "e").replace("young's modulus", "e").replace("moment of inertia", "i").replace("second moment of area", "i").replace("aluminum", "aluminium");
@@ -305,6 +311,8 @@ pub fn read_as(t: &str, kind: Option<&str>) -> Option<Expr> {
             Piece::Of(e) if over(e, "kg") || over(e, "kg/m") => loads.push((k, pressed(e)?)),
             Piece::Of(e) if over(e, "Pa") => if young.replace(e.clone()).is_some() { return None },
             Piece::Of(e) if over(e, "m^4") => if second.replace(e.clone()).is_some() { return None },
+            // aluminium 6061
+            Piece::Num(n) if n.is_int() && *n >= int(300) && !name.is_empty() => name.push(n.to_string()),
             Piece::Of(_) | Piece::Num(_) | Piece::By => return None,
             Piece::Word(w) => match w.as_str() {
                 "middle" => middle = true,
@@ -446,7 +454,8 @@ fn column(a: &[Expr]) -> Expr {
 pub fn read_column(t: &str) -> Option<Expr> {
     let t = quod_area::fold(t);
     let words = ["column", "post", "strut", "pole", "pillar"];
-    let left: Vec<&str> = t.split_whitespace().filter(|w| !words.contains(w)).collect();
+    // How high it stands is its length here, and no side of the section
+    let left: Vec<&str> = t.split_whitespace().filter(|w| !words.contains(w)).map(|w| if matches!(w, "tall" | "high") { "long" } else { w }).collect();
     if left.len() == t.split_whitespace().count() { return None }
     let b = read_as(&format!("{} 1 n", left.join(" ")), None)?;
     let [l, k, _, more] = b.args() else { return None };
@@ -475,7 +484,7 @@ pub fn buckles(cx: &mut Cx, a: &[Expr]) -> R {
     let limit = match option(&b, "material") { Some(m) => matter::rows(cx, m)?.iter().filter_map(matter::Matter::squashed).map(|s| s.0).min(), None => None };
     let mpa = |x: f64| best(&near(x, 3), &["MPa", "kPa"], 3);
     if let Some(y) = limit.map(|y| y.to_f64()) {
-        if stress > 0.5 * y { return cx.refuse(No::Undefined, say!("This column is too short for the formula of Euler: by it the stress would have to reach {s}, and the material bears {y} at least. It gives way before it bends out like a long one, at a load that this formula puts too high", s = mpa(stress), y = mpa(y))) }
+        if stress > 0.5 * y { return cx.refuse(No::Undefined, say!("This column is not slender enough for the formula of Euler. By it the stress would reach {s}, and it can be trusted only up to about half of what the material bears, which is {y} at least. A column like this gives way earlier than the formula says, so there is no figure here", s = mpa(stress), y = mpa(y))) }
     } else { cx.note("Whether it is slender enough depends on what the material bears: the stress below has to stay under half of that") }
     cx.rests_on(Basis::Machine);
     let force: &[&str] = if units(&b).0 == "ft" { &["kip", "lbf"] } else { &["kN", "N"] };

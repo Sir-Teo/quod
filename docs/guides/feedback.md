@@ -13,6 +13,8 @@ is 1/(s^2+s+1) stable
 The answer is counted in fractions, after Routh, and not read off rounded poles. A pole and a zero that cancel each other on paper are named, because in the real thing they are still there.
 
 - StableSystem
+- StableLoop
+- StableMatrix
 - SystemPoles
 - SystemZeros
 - PoleZeroPlot

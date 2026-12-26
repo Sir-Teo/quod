@@ -2,7 +2,7 @@
 //! the gain is 1 or the phase is a half turn are zeros of polynomials with fractions, so none is missed between two points.
 use crate::plant::{self, in_time, open, Given};
 use crate::poly::{self, add, at_c, degree, int, mul, scale, sides, size, sub, trim, Zeros, P};
-use crate::respond::{ends, seen};
+use crate::respond::{ends, numbered, seen};
 use crate::stable::{cancelled, critical, listed, rule, stable};
 use quod_area::draw::Picture;
 use quod_area::forms::figure;
@@ -165,24 +165,24 @@ pub fn bode(cx: &mut Cx, a: &[Expr]) -> R {
     let gain: Vec<[f64; 2]> = w.iter().map(|w| [w.log10(), decibel(size(answer(&num, &den, *w))).clamp(-300.0, 300.0)]).collect();
     let turn: Vec<[f64; 2]> = w.iter().map(|w| [w.log10(), phase.at(*w)]).collect();
     // Two fields, one above the other; what is seen is 0 to 1 in each
-    let mut p = Picture::new([-0.13, 1.03], [-1.28, 1.1]).option("stretch", Expr::bool(true));
+    let mut p = Picture::new([-0.13, 1.03], [-1.42, 1.1]).option("stretch", Expr::bool(true));
     let x = |l: f64| (l - lo) / (hi - lo);
     for (v, bottom, step, name, colour, mark) in [(gain, 0.0, 20.0, "gain in dB", "series1", 0.0), (turn, -1.15, 45.0, "phase in degrees", "series2", -180.0)] {
         let [a, b] = ends(&v, 1);
-        let step = if (b - a) / step > 9.0 { step * 2.0 } else { step };
+        let step = [1.0, 2.0, 4.0, 8.0].into_iter().map(|k| k * step).find(|s| (b - a) / s <= 4.0).unwrap_or(16.0 * step);
         let (a, b) = ((a / step - 0.05).floor() * step, (b / step + 0.05).ceil() * step);
         let y = |v: f64| bottom + (v - a) / (b - a);
         let mut k = a;
         while k <= b + 1e-9 { p = p.line([[0.0, y(k)], [1.0, y(k)]], if k == mark { "dim" } else { "faint" }, if k == mark { 1.5 } else { 0.7 }).text([-0.012, y(k)], figure(k), "dim", -1); k += step }
         let mut l = lo;
-        while l <= hi + 1e-9 { p = p.line([[x(l), bottom], [x(l), bottom + 1.0]], "faint", 0.7); if bottom < 0.0 { p = p.text([x(l), bottom - 0.07], figure(10f64.powf(l)), "dim", 0) } l += 1.0 }
+        while l <= hi + 1e-9 { p = p.line([[x(l), bottom], [x(l), bottom + 1.0]], "faint", 0.7); if bottom < 0.0 { p = p.text([x(l), bottom - 0.09], figure(10f64.powf(l)), "dim", 0) } l += 1.0 }
         p = p.line(v.iter().map(|q| [x(q[0]), y(q[1])]).collect::<Vec<_>>(), colour, 2.5).text([0.01, bottom + 1.05], name, colour, 1);
         for (at, value) in if bottom < 0.0 { m.one.iter().map(|q| (q.0, phase.at(q.0))).collect::<Vec<_>>() } else { m.back.iter().map(|q| (q.0, -decibel(q.1))).collect() } {
             p = p.line([[x(at.log10()), y(mark)], [x(at.log10()), y(value)]], "bad", 2.0);
         }
     }
     let text = open(&a[0]).map_or(String::new(), |p| p.text());
-    p = p.text([1.0, -1.28], "rad/s", "dim", -1);
+    p = p.text([1.0, -1.35], "rad/s", "dim", -1);
     let end = if m.one.is_empty() && m.back.is_empty() { "" } else { ". The upright lines are the margins: how far the gain is from 1 where the phase is a half turn, and how far the phase is from a half turn where the gain is 1" };
     Ok(Out::Done(p.say(say!("Gain and phase of {t} from {lo} to {hi} rad/s{end}", t = text, lo = figure(10f64.powf(lo)), hi = figure(10f64.powf(hi)), end)).done()))
 }
@@ -215,7 +215,7 @@ pub fn nyquist(cx: &mut Cx, a: &[Expr]) -> R {
     let gap = 0.06 * (rx[1] - rx[0]).max(2.0 * h);
     let (rx, ry) = ([rx[0] - gap, rx[1] + gap], [-h - gap, h + gap]);
     let ring: Vec<[f64; 2]> = (0..=90).map(|k| C64::cis(TAU * k as f64 / 90.0)).map(|z| [z.re, z.im]).collect();
-    let mut p = Picture::new(rx, ry).option("axes", Expr::bool(true));
+    let mut p = numbered(Picture::new(rx, ry).option("axes", Expr::bool(true)), rx, ry);
     let inside: Vec<C64> = ring.iter().map(|q| c64(q[0], q[1])).collect();
     for l in pieces(&inside, rx, ry) { p = p.line(l, "faint", 1.0) }
     let mirror: Vec<C64> = v.iter().map(|z| c64(z.re, -z.im)).collect();
@@ -231,7 +231,7 @@ pub fn nyquist(cx: &mut Cx, a: &[Expr]) -> R {
     p = p.disc([-1.0, 0.0], 0.1 * gap.max(0.15), "bad").text([-1.0, 0.45 * gap.max(0.1)], "-1", "bad", 0);
     let (open_right, closed) = (sides(&den).right, sides(&add(&num, &den)));
     let round = closed.right as i64 - open_right as i64;
-    let verdict = if closed.on > 0 { "It passes through -1: the closed loop is on the edge".to_string() } else { format!("With its mirror image it goes around -1 {} times {}, the open loop has {open_right} poles on the right, so the closed one has {}: it is {}", round.abs(), if round < 0 { "against the clock" } else { "with the clock" }, closed.right, if closed.right == 0 { "stable" } else { "not stable" }) };
+    let verdict = if closed.on > 0 { "It passes through -1: the closed loop is on the edge".to_string() } else { let turns = match round { 0 => "does not go around -1".to_string(), n => format!("goes around -1 {} {}", if n.abs() == 1 { "once".into() } else { format!("{} times", n.abs()) }, if n < 0 { "against the clock" } else { "with the clock" }) }; format!("With its mirror image it {turns}, the open loop has {open_right} poles on the right, so the closed one has {}: it is {}", closed.right, if closed.right == 0 { "stable" } else { "not stable" }) };
     if edge { cx.note("There is a pole on the edge, so the line comes from infinity, and only the part around -1 is shown") }
     Ok(Out::Done(p.say(say!("{v}. The counts are exact", v = verdict)).done()))
 }
@@ -297,6 +297,7 @@ pub fn locus(cx: &mut Cx, a: &[Expr]) -> R {
         for (w, z) in ways.iter_mut().zip(&now) { w.push(*z) }
     }
     let mut pic = Picture::new(rx, ry).option("axes", Expr::bool(true)).area([[rx[0], ry[0]], [0.0, ry[0]], [0.0, ry[1]], [rx[0], ry[1]]], "tint3");
+    pic = numbered(pic, rx, ry);
     for (k, w) in ways.iter().enumerate() { for l in pieces(w, rx, ry) { pic = pic.line(l, ["series1", "series2", "series3", "series4", "series5", "series6"][k % 6], 2.2) } }
     let s = 0.022 * r;
     for q in &p { pic = cross(pic, *q, s, "ink") }
@@ -321,6 +322,7 @@ pub fn places(cx: &mut Cx, a: &[Expr]) -> R {
     let mut pic = Picture::new(rx, ry).option("axes", Expr::bool(true));
     let ring: Vec<[f64; 2]> = (0..=90).map(|k| C64::cis(TAU * k as f64 / 90.0)).map(|z| [z.re, z.im]).collect();
     pic = if round { pic.area(ring.clone(), "tint3").line(ring, "faint", 1.5) } else { pic.area([[rx[0], ry[0]], [0.0, ry[0]], [0.0, ry[1]], [rx[0], ry[1]]], "tint3") };
+    pic = numbered(pic, rx, ry);
     for q in &p { pic = cross(pic, *q, 0.025 * r, "bad") }
     for q in &z { pic = pic.circle([q.re, q.im], 0.025 * r, "series1", 2.2) }
     let zeros = if z.is_empty() { "no zeros".to_string() } else { format!("zeros at {}", listed(&g.num)) };
