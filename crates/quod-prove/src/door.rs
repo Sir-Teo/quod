@@ -97,7 +97,7 @@ impl Speaker<'_> {
     }
     fn piece(&self, e: &Term, scope: &mut Vec<Arc<str>>) -> (u8, String) {
         if let Some(r) = e.as_number() {
-            return (if natural(e).is_some() { 11 } else { 6 }, r.to_string());
+            return (if r.is_int() && !r.is_neg() { 11 } else { 6 }, r.to_string());
         }
         let (head, things) = e.split();
         let minus = |t: &Term| t.of::<2>("*").filter(|[a, _]| a.as_number().is_some_and(|r| *r == Rat::from(-1))).map(|[_, b]| b.clone());

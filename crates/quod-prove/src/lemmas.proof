@@ -6124,6 +6124,225 @@ limSame38 ge xa limSame37
 limSame39 ge Fb limSame38
 limSame40 ge Fa limSame39
 limSame ge Pa limSame40
+
+# lemma reducedRoot: (all qc (all ra (=> (Nat ra) (=> (Pos (- ra 1)) (=> (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (~ (= mb 0)) (=> (= (^ ma 2) (* qc (^ mb 2))) (=> (| (~ (some ud (& (whole ud) (= ma (* ra ud))))) (~ (some ud (& (whole ud) (= mb (* ra ud)))))) False))))))) (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (~ (= mb 0)) (=> (= (^ ma 2) (* qc (^ mb 2))) False)))))))))))
+reducedRoot1 as (Nat ra)
+reducedRoot2 as (Pos (- ra 1))
+reducedRoot3 as (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (~ (= mb 0)) (=> (= (^ ma 2) (* qc (^ mb 2))) (=> (| (~ (some ud (& (whole ud) (= ma (* ra ud))))) (~ (some ud (& (whole ud) (= mb (* ra ud)))))) False)))))))
+reducedRoot4 as (Nat ma)
+reducedRoot5 as (Nat mb)
+reducedRoot6 as (~ (= mb 0))
+reducedRoot7 as (= (^ ma 2) (* qc (^ mb 2)))
+reducedRoot8 as (<= 0 (- 0 mb))
+reducedRoot9 sp natNn mb
+reducedRoot10 mp reducedRoot9 reducedRoot5
+reducedRoot11 ri (- 0 mb) (- mb)
+reducedRoot12 rw (fun ua (<= 0 ua)) reducedRoot11 reducedRoot8
+reducedRoot13 sp nnBoth mb
+reducedRoot14 mp reducedRoot13 reducedRoot10 reducedRoot12
+reducedRoot15 sp clash (= mb 0) False
+reducedRoot16 mp reducedRoot15 reducedRoot14 reducedRoot6
+reducedRoot17 im (<= 0 (- 0 mb)) reducedRoot16
+reducedRoot18 im (= (^ ma 2) (* qc (^ mb 2))) reducedRoot17
+reducedRoot19 im (~ (= mb 0)) reducedRoot18
+reducedRoot20 im (Nat mb) reducedRoot19
+reducedRoot21 im (Nat ma) reducedRoot20
+reducedRoot22 ge mb reducedRoot21
+reducedRoot23 ge ma reducedRoot22
+reducedRoot24 as (Nat ka)
+reducedRoot25 as (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (~ (= mb 0)) (=> (= (^ ma 2) (* qc (^ mb 2))) (=> (<= 0 (- ka mb)) False)))))))
+reducedRoot26 as (<= 0 (- (+ ka 1) mb))
+reducedRoot27 sp eitherWay (some ud (& (whole ud) (= ma (* ra ud))))
+reducedRoot28 as (some ud (& (whole ud) (= ma (* ra ud))))
+reducedRoot29 sp eitherWay (some ud (& (whole ud) (= mb (* ra ud))))
+reducedRoot30 as (some ud (& (whole ud) (= mb (* ra ud))))
+reducedRoot31 as (& (whole xc) (= ma (* ra xc)))
+reducedRoot32 sp andLeft (whole xc) (= ma (* ra xc))
+reducedRoot33 mp reducedRoot32 reducedRoot31
+reducedRoot34 sp andRight (whole xc) (= ma (* ra xc))
+reducedRoot35 mp reducedRoot34 reducedRoot31
+reducedRoot36 as (& (whole xd) (= mb (* ra xd)))
+reducedRoot37 sp andLeft (whole xd) (= mb (* ra xd))
+reducedRoot38 mp reducedRoot37 reducedRoot36
+reducedRoot39 sp andRight (whole xd) (= mb (* ra xd))
+reducedRoot40 mp reducedRoot39 reducedRoot36
+reducedRoot41 sp natReal ra
+reducedRoot42 mp reducedRoot41 reducedRoot1
+reducedRoot43 as (<= 0 (- ra))
+reducedRoot44 sp natNn ra
+reducedRoot45 mp reducedRoot44 reducedRoot1
+reducedRoot46 li 1/2
+reducedRoot47 sp posMul 1/2 (- ra 1)
+reducedRoot48 mp reducedRoot47 reducedRoot46 reducedRoot2
+reducedRoot49 sp posAdd 1/2 (* 1/2 (- ra 1))
+reducedRoot50 mp reducedRoot49 reducedRoot46 reducedRoot48
+reducedRoot51 sp posNn 1/2
+reducedRoot52 mp reducedRoot51 reducedRoot46
+reducedRoot53 sp nnMul 1/2 (- ra)
+reducedRoot54 mp reducedRoot53 reducedRoot52 reducedRoot43
+reducedRoot55 sp posNnAdd (+ 1/2 (* 1/2 (- ra 1))) (* 1/2 (- ra))
+reducedRoot56 mp reducedRoot55 reducedRoot50 reducedRoot54
+reducedRoot57 ri (+ 1/2 (* 1/2 (- ra 1)) (* 1/2 (- ra))) 0
+reducedRoot58 rw (fun ua (Pos ua)) reducedRoot57 reducedRoot56
+reducedRoot59 sp clash (Pos 0) False
+reducedRoot60 mp reducedRoot59 reducedRoot58 posZero
+reducedRoot61 im (<= 0 (- ra)) reducedRoot60
+reducedRoot62 sp posContrary ra
+reducedRoot63 mp reducedRoot62 reducedRoot42 reducedRoot61
+reducedRoot64 as (Pos (- xc))
+reducedRoot65 sp posMul ra (- xc)
+reducedRoot66 mp reducedRoot65 reducedRoot63 reducedRoot64
+reducedRoot67 sp natNn ma
+reducedRoot68 mp reducedRoot67 reducedRoot4
+reducedRoot69 rw (fun uc (<= 0 uc)) reducedRoot35 reducedRoot68
+reducedRoot70 ri (* ra (- xc)) (- (* ra xc))
+reducedRoot71 rw (fun ua (Pos ua)) reducedRoot70 reducedRoot66
+reducedRoot72 sp nnClash (* ra xc)
+reducedRoot73 mp reducedRoot72 reducedRoot69 reducedRoot71
+reducedRoot74 im (Pos (- xc)) reducedRoot73
+reducedRoot75 sp wholeReal xc
+reducedRoot76 mp reducedRoot75 reducedRoot33
+reducedRoot77 sp nnContrary xc
+reducedRoot78 mp reducedRoot77 reducedRoot76 reducedRoot74
+reducedRoot79 sp wholeNat xc
+reducedRoot80 mp reducedRoot79 reducedRoot33 reducedRoot78
+reducedRoot81 as (Pos (- xd))
+reducedRoot82 sp posMul ra (- xd)
+reducedRoot83 mp reducedRoot82 reducedRoot63 reducedRoot81
+reducedRoot84 rw (fun uc (<= 0 uc)) reducedRoot40 reducedRoot10
+reducedRoot85 ri (* ra (- xd)) (- (* ra xd))
+reducedRoot86 rw (fun ua (Pos ua)) reducedRoot85 reducedRoot83
+reducedRoot87 sp nnClash (* ra xd)
+reducedRoot88 mp reducedRoot87 reducedRoot84 reducedRoot86
+reducedRoot89 im (Pos (- xd)) reducedRoot88
+reducedRoot90 sp wholeReal xd
+reducedRoot91 mp reducedRoot90 reducedRoot38
+reducedRoot92 sp nnContrary xd
+reducedRoot93 mp reducedRoot92 reducedRoot91 reducedRoot89
+reducedRoot94 sp wholeNat xd
+reducedRoot95 mp reducedRoot94 reducedRoot38 reducedRoot93
+reducedRoot96 as (= xd 0)
+reducedRoot97 ri mb (+ 0 (* 1 (- mb (* ra xd))) (* ra (- xd 0)))
+reducedRoot98 rw (fun ua (= mb (+ 0 (* 1 (- ua (* ra xd))) (* ra (- xd 0))))) reducedRoot40 reducedRoot97
+reducedRoot99 rw (fun ua (= mb (+ 0 (* 1 (- (* ra xd) (* ra xd))) (* ra (- ua 0))))) reducedRoot96 reducedRoot98
+reducedRoot100 ri (+ 0 (* 1 (- (* ra xd) (* ra xd))) (* ra (- 0 0))) 0
+reducedRoot101 rw (fun ua (= mb ua)) reducedRoot100 reducedRoot99
+reducedRoot102 mp reducedRoot15 reducedRoot101 reducedRoot6
+reducedRoot103 im (= xd 0) reducedRoot102
+reducedRoot104 sp notMake (= xd 0)
+reducedRoot105 mp reducedRoot104 reducedRoot103
+reducedRoot106 rw (fun uc (= (^ uc 2) (* qc (^ mb 2)))) reducedRoot35 reducedRoot7
+reducedRoot107 rw (fun uc (= (^ (* ra xc) 2) (* qc (^ uc 2)))) reducedRoot40 reducedRoot106
+reducedRoot108 ri (* ra ra (- (^ xc 2) (* qc (^ xd 2)))) (+ 0 (* 1 (- (^ (* ra xc) 2) (* qc (^ (* ra xd) 2)))))
+reducedRoot109 rw (fun ua (= (* ra ra (- (^ xc 2) (* qc (^ xd 2)))) (+ 0 (* 1 (- ua (* qc (^ (* ra xd) 2))))))) reducedRoot107 reducedRoot108
+reducedRoot110 ri (+ 0 (* 1 (- (* qc (^ (* ra xd) 2)) (* qc (^ (* ra xd) 2))))) 0
+reducedRoot111 rw (fun ua (= (* ra ra (- (^ xc 2) (* qc (^ xd 2)))) ua)) reducedRoot110 reducedRoot109
+reducedRoot112 sp posNotZero ra
+reducedRoot113 mp reducedRoot112 reducedRoot63
+reducedRoot114 sp mulNotZero ra ra
+reducedRoot115 mp reducedRoot114 reducedRoot113 reducedRoot113
+reducedRoot116 sp cancel (* ra ra) (- (^ xc 2) (* qc (^ xd 2)))
+reducedRoot117 mp reducedRoot116 reducedRoot115 reducedRoot111
+reducedRoot118 sp zeroSub (^ xc 2) (* qc (^ xd 2))
+reducedRoot119 mp reducedRoot118 reducedRoot117
+reducedRoot120 sp natNn xd
+reducedRoot121 mp reducedRoot120 reducedRoot95
+reducedRoot122 sp nnCases xd
+reducedRoot123 mp reducedRoot122 reducedRoot121
+reducedRoot124 as (Pos xd)
+reducedRoot125 im (Pos xd) reducedRoot124
+reducedRoot126 sp clash (= xd 0) (Pos xd)
+reducedRoot127 mp reducedRoot126 reducedRoot96 reducedRoot105
+reducedRoot128 im (= xd 0) reducedRoot127
+reducedRoot129 sp orCases (Pos xd) (= xd 0) (Pos xd)
+reducedRoot130 mp reducedRoot129 reducedRoot123 reducedRoot125 reducedRoot128
+reducedRoot131 sp posMul (- ra 1) xd
+reducedRoot132 mp reducedRoot131 reducedRoot2 reducedRoot130
+reducedRoot133 ri (* (- ra 1) xd) (- (- mb xd) (- mb (* ra xd)))
+reducedRoot134 rw (fun ua (= (* (- ra 1) xd) (- (- mb xd) (- ua (* ra xd))))) reducedRoot40 reducedRoot133
+reducedRoot135 ri (- (- mb xd) (- (* ra xd) (* ra xd))) (- mb xd)
+reducedRoot136 rw (fun ua (= (* (- ra 1) xd) ua)) reducedRoot135 reducedRoot134
+reducedRoot137 rw (fun uc (Pos uc)) reducedRoot136 reducedRoot132
+reducedRoot138 sp natWhole mb
+reducedRoot139 mp reducedRoot138 reducedRoot5
+reducedRoot140 sp natNext 0
+reducedRoot141 mp reducedRoot140 natZero
+reducedRoot142 ri (+ 0 1) 1
+reducedRoot143 rw (fun ua (Nat ua)) reducedRoot142 reducedRoot141
+reducedRoot144 sp natWhole 1
+reducedRoot145 mp reducedRoot144 reducedRoot143
+reducedRoot146 sp wholeNeg 1
+reducedRoot147 mp reducedRoot146 reducedRoot145
+reducedRoot148 ri (- 1) -1
+reducedRoot149 rw (fun ua (whole ua)) reducedRoot148 reducedRoot147
+reducedRoot150 sp wholeMul -1 xd
+reducedRoot151 mp reducedRoot150 reducedRoot149 reducedRoot38
+reducedRoot152 sp wholeAdd (- xd) mb
+reducedRoot153 mp reducedRoot152 reducedRoot151 reducedRoot139
+reducedRoot154 ri (+ (- xd) mb) (- mb xd)
+reducedRoot155 rw (fun ua (whole ua)) reducedRoot154 reducedRoot153
+reducedRoot156 sp wholeStrict (- mb xd)
+reducedRoot157 mp reducedRoot156 reducedRoot155 reducedRoot137
+reducedRoot158 sp nnAdd (- (- mb xd) 1) (- (+ ka 1) mb)
+reducedRoot159 mp reducedRoot158 reducedRoot157 reducedRoot26
+reducedRoot160 ri (+ (- (- mb xd) 1) (- (+ ka 1) mb)) (- ka xd)
+reducedRoot161 rw (fun ua (<= 0 ua)) reducedRoot160 reducedRoot159
+reducedRoot162 sp reducedRoot25 xc xd
+reducedRoot163 mp reducedRoot162 reducedRoot80 reducedRoot95 reducedRoot105 reducedRoot119 reducedRoot161
+reducedRoot164 im (& (whole xd) (= mb (* ra xd))) reducedRoot163
+reducedRoot165 ge xd reducedRoot164
+reducedRoot166 sp someUse (fun ud (& (whole ud) (= mb (* ra ud)))) False
+reducedRoot167 mp reducedRoot166 reducedRoot30 reducedRoot165
+reducedRoot168 im (& (whole xc) (= ma (* ra xc))) reducedRoot167
+reducedRoot169 ge xc reducedRoot168
+reducedRoot170 sp someUse (fun ud (& (whole ud) (= ma (* ra ud)))) False
+reducedRoot171 mp reducedRoot170 reducedRoot28 reducedRoot169
+reducedRoot172 im (some ud (& (whole ud) (= mb (* ra ud)))) reducedRoot171
+reducedRoot173 as (~ (some ud (& (whole ud) (= mb (* ra ud)))))
+reducedRoot174 sp orRight (~ (some ud (& (whole ud) (= ma (* ra ud))))) (~ (some ud (& (whole ud) (= mb (* ra ud)))))
+reducedRoot175 mp reducedRoot174 reducedRoot173
+reducedRoot176 sp reducedRoot3 ma mb
+reducedRoot177 mp reducedRoot176 reducedRoot4 reducedRoot5 reducedRoot6 reducedRoot7 reducedRoot175
+reducedRoot178 im (~ (some ud (& (whole ud) (= mb (* ra ud))))) reducedRoot177
+reducedRoot179 sp orCases (some ud (& (whole ud) (= mb (* ra ud)))) (~ (some ud (& (whole ud) (= mb (* ra ud))))) False
+reducedRoot180 mp reducedRoot179 reducedRoot29 reducedRoot172 reducedRoot178
+reducedRoot181 im (some ud (& (whole ud) (= ma (* ra ud)))) reducedRoot180
+reducedRoot182 as (~ (some ud (& (whole ud) (= ma (* ra ud)))))
+reducedRoot183 sp orLeft (~ (some ud (& (whole ud) (= ma (* ra ud))))) (~ (some ud (& (whole ud) (= mb (* ra ud)))))
+reducedRoot184 mp reducedRoot183 reducedRoot182
+reducedRoot185 mp reducedRoot176 reducedRoot4 reducedRoot5 reducedRoot6 reducedRoot7 reducedRoot184
+reducedRoot186 im (~ (some ud (& (whole ud) (= ma (* ra ud))))) reducedRoot185
+reducedRoot187 sp orCases (some ud (& (whole ud) (= ma (* ra ud)))) (~ (some ud (& (whole ud) (= ma (* ra ud))))) False
+reducedRoot188 mp reducedRoot187 reducedRoot27 reducedRoot181 reducedRoot186
+reducedRoot189 im (<= 0 (- (+ ka 1) mb)) reducedRoot188
+reducedRoot190 im (= (^ ma 2) (* qc (^ mb 2))) reducedRoot189
+reducedRoot191 im (~ (= mb 0)) reducedRoot190
+reducedRoot192 im (Nat mb) reducedRoot191
+reducedRoot193 im (Nat ma) reducedRoot192
+reducedRoot194 ge mb reducedRoot193
+reducedRoot195 ge ma reducedRoot194
+reducedRoot196 im (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (~ (= mb 0)) (=> (= (^ ma 2) (* qc (^ mb 2))) (=> (<= 0 (- ka mb)) False))))))) reducedRoot195
+reducedRoot197 im (Nat ka) reducedRoot196
+reducedRoot198 ge ka reducedRoot197
+reducedRoot199 sp induct (fun uc (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (~ (= mb 0)) (=> (= (^ ma 2) (* qc (^ mb 2))) (=> (<= 0 (- uc mb)) False))))))))
+reducedRoot200 mp reducedRoot199 reducedRoot23 reducedRoot198
+reducedRoot201 sp reducedRoot200 mb
+reducedRoot202 mp reducedRoot201 reducedRoot5
+reducedRoot203 sp reducedRoot202 ma mb
+reducedRoot204 ri 0 (- mb mb)
+reducedRoot205 rw (fun ua (<= 0 ua)) reducedRoot204 nnZero
+reducedRoot206 mp reducedRoot203 reducedRoot4 reducedRoot5 reducedRoot6 reducedRoot7 reducedRoot205
+reducedRoot207 im (= (^ ma 2) (* qc (^ mb 2))) reducedRoot206
+reducedRoot208 im (~ (= mb 0)) reducedRoot207
+reducedRoot209 im (Nat mb) reducedRoot208
+reducedRoot210 im (Nat ma) reducedRoot209
+reducedRoot211 ge mb reducedRoot210
+reducedRoot212 ge ma reducedRoot211
+reducedRoot213 im (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (~ (= mb 0)) (=> (= (^ ma 2) (* qc (^ mb 2))) (=> (| (~ (some ud (& (whole ud) (= ma (* ra ud))))) (~ (some ud (& (whole ud) (= mb (* ra ud)))))) False))))))) reducedRoot212
+reducedRoot214 im (Pos (- ra 1)) reducedRoot213
+reducedRoot215 im (Nat ra) reducedRoot214
+reducedRoot216 ge ra reducedRoot215
+reducedRoot ge qc reducedRoot216
 show wholeRest
 show euclid
 end

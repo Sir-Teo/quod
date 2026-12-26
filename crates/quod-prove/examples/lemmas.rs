@@ -135,6 +135,7 @@ pub fn make() -> String {
     orders(&mut m);
     powers(&mut m);
     limits(&mut m);
+    fractions(&mut m);
     m.text + "show wholeRest\nshow euclid\nend\n"
 }
 
@@ -2192,5 +2193,79 @@ fn limits(m: &mut Maker) {
             })?;
             made(w, &goal, &name("sb"), &[&x[0], &every])
         })
+    });
+}
+
+/// Every fraction can be reduced: if p^2 = k q^2 leads to a contradiction where r does not divide both, it does so always
+fn fractions(m: &mut Maker) {
+    let [r, k, p, q, n, u, v] = ["ra", "qc", "ma", "mb", "ka", "xc", "xd"].map(name);
+    let two = number(2);
+    let root = |p: &Term, q: &Term| eq(&power(p, &two), &times(&k, &power(q, &two)));
+    let given = |more: &[Term], p: &Term, q: &Term| [nat(p), nat(q), not(&zero(q)), root(p, q)].into_iter().chain(more.iter().cloned()).rev().fold(name("False"), |s, g| imp(&g, &s));
+    let every = |more: &[Term]| all("ma", &all("mb", &given(more, &p, &q)));
+    let reduced = or(&not(&div(&r, &p)), &not(&div(&r, &q)));
+    let small = |n: &Term| nn(&minus(n, &q));
+    m.lemma("reducedRoot", &format!("(all qc (all ra (=> (Nat ra) (Pos (- ra 1)) {} {})))", every(&[reduced]), every(&[])), |w, g| {
+        // For all q up to n, by going from n to n + 1
+        let form = every(&[small(&name("uc"))]);
+        let zero_ = inside(w, &form.put("uc", &number(0)), &mut vec![], |w, h, _| {
+            let f = w.lemma("natNn", &[&q], &[&h[1]]);
+            let g = w.recast("0<=", &h[4], &neg(&q));
+            let z = w.lemma("nnBoth", &[&q], &[&f, &g]);
+            Ok(w.clash(&z, &h[2], &name("False")))
+        })?;
+        let f = induct(w, &fun("uc", &form), &q, &g[4], &zero_, |w, _, i| inside(w, &form.put("uc", &plus(&n, &number(1))), &mut vec![], |w, h, _| {
+            let no = name("False");
+            let first = |w: &mut Writer, or_: Fact| { let f = w.rule_sp(&g[2], &[&p, &q]); Ok::<_, ()>(w.rule_mp(&f, &[&h[0], &h[1], &h[2], &h[3], &or_])) };
+            let c = w.lemma("eitherWay", &[&div(&r, &p)], &[]);
+            w.cases(&c, &no, |w, dp| {
+                let c = w.lemma("eitherWay", &[&div(&r, &q)], &[]);
+                w.cases(&c, &no, |w, dq| open(w, dp, "xc", &no, |w, x| open(w, dq, "xd", &no, |w, y| {
+                    // p = r u and q = r v, and v is smaller than q
+                    let pr = by(w, &[&g[0], &g[1]], &pos(&r))?;
+                    let natural = |w: &mut Writer, t: &Term, wt: &Fact, x: &Term, nx: &Fact, e: &Fact| -> Done {
+                        let f = w.suppose::<()>(&pos(&neg(t)), |w, h| {
+                            let f = w.lemma("posMul", &[&r, &neg(t)], &[&pr, h]);
+                            let l = w.lemma("natNn", &[x], &[nx]);
+                            let l = w.rule_rw("uc", &nn(&name("uc")), e, &l);
+                            let f = w.recast("Pos", &f, &neg(&times(&r, t)));
+                            Ok(w.lemma("nnClash", &[&times(&r, t)], &[&l, &f]))
+                        })?;
+                        let rt = w.lemma("wholeReal", &[t], &[wt]);
+                        let l = w.lemma("nnContrary", &[t], &[&rt, &f]);
+                        Ok(w.lemma("wholeNat", &[t], &[wt, &l]))
+                    };
+                    let (nu, nv) = (natural(w, &u, &x[0], &p, &h[0], &x[1])?, natural(w, &v, &y[0], &q, &h[1], &y[1])?);
+                    let zv = w.deny::<()>(&zero(&v), |w, z| { let e = by(w, &[&y[1], z], &zero(&q))?; Ok(w.clash(&e, &h[2], &no)) })?;
+                    // (r u)^2 = k (r v)^2
+                    let e = w.rule_rw("uc", &eq(&power(&name("uc"), &two), &times(&k, &power(&q, &two))), &x[1], &h[3]);
+                    let e = w.rule_rw("uc", &eq(&power(&times(&r, &u), &two), &times(&k, &power(&name("uc"), &two))), &y[1], &e);
+                    let d = minus(&power(&u, &two), &times(&k, &power(&v, &two)));
+                    let e = by(w, &[&e], &zero(&times(&times(&r, &r), &d)))?;
+                    let zr = w.lemma("posNotZero", &[&r], &[&pr]);
+                    let zr = w.lemma("mulNotZero", &[&r, &r], &[&zr, &zr]);
+                    let e = w.lemma("cancel", &[&times(&r, &r), &d], &[&zr, &e]);
+                    let e = w.lemma("zeroSub", &[&power(&u, &two), &times(&k, &power(&v, &two))], &[&e]);
+                    // q - v = (r - 1) v is above 0, so v is at most q - 1
+                    let nnv = w.lemma("natNn", &[&v], &[&nv]);
+                    let c = w.lemma("nnCases", &[&v], &[&nnv]);
+                    let pv = w.cases(&c, &pos(&v), |w, h| if h.says == pos(&v) { Ok(h.clone()) } else { Ok(w.clash(h, &zv, &pos(&v))) }, |w, h| if h.says == pos(&v) { Ok(h.clone()) } else { Ok(w.clash(h, &zv, &pos(&v))) })?;
+                    let f = w.lemma("posMul", &[&minus(&r, &number(1)), &v], &[&g[1], &pv]);
+                    let s = by(w, &[&y[1]], &eq(&times(&minus(&r, &number(1)), &v), &minus(&q, &v)))?;
+                    let f = w.rule_rw("uc", &pos(&name("uc")), &s, &f);
+                    let wq = w.lemma("natWhole", &[&q], &[&h[1]]);
+                    let wd = by(w, &[&wq, &y[0]], &whole(&minus(&q, &v)))?;
+                    let f = w.lemma("wholeStrict", &[&minus(&q, &v)], &[&wd, &f]);
+                    let low = w.lemma("nnAdd", &[&minus(&minus(&q, &v), &number(1)), &minus(&plus(&n, &number(1)), &q)], &[&f, &h[4]]);
+                    let low = w.recast("0<=", &low, &minus(&n, &v));
+                    let f = w.rule_sp(i, &[&u, &v]);
+                    Ok(w.rule_mp(&f, &[&nu, &nv, &zv, &e, &low]))
+                })), |w, no_q| { let f = w.right(&not(&div(&r, &p)), no_q); first(w, f) })
+            }, |w, no_p| { let f = w.left(no_p, &not(&div(&r, &q))); first(w, f) })
+        }))?;
+        let f = w.rule_sp(&f, &[&p, &q]);
+        let z = w.lemma("nnZero", &[], &[]);
+        let z = w.recast("0<=", &z, &minus(&q, &q));
+        Ok(w.rule_mp(&f, &[&g[3], &g[4], &g[5], &g[6], &z]))
     });
 }

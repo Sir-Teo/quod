@@ -132,6 +132,8 @@ fn same_letters(c: &[&Claim]) -> Vec<Arc<str>> {
     for x in c.iter().flat_map(|c| c.formulas()).flat_map(symbols) { if !out.contains(&x) { out.push(x); } }
     out
 }
+/// The first prime that is in k an odd number of times. There is one if the root of k is no whole number
+pub(crate) fn odd_prime(k: i64) -> Option<i64> { (2..=k).find(|p| k % p == 0 && { let (mut m, mut e) = (k, 0); while m % p == 0 { m /= p; e += 1; } e % 2 == 1 }) }
 fn state(known: &[Known], u: &[usize], letters: &[Letter], claim: &Claim) -> Statement {
     let given: Vec<Claim> = u.iter().map(|k| known[*k].claim.clone()).collect();
     let used = same_letters(&given.iter().chain([claim]).collect::<Vec<_>>());
@@ -976,7 +978,7 @@ impl Page {
         }
         let (p, q, two) = (Expr::sym("p"), Expr::sym("q"), Expr::from(2));
         let square = |x: &Expr| Expr::call("Power", vec![x.clone(), two.clone()]);
-        let prime = (2..=k).find(|p| k % p == 0 && { let (mut m, mut e) = (k, 0); while m % p == 0 { m /= p; e += 1; } e % 2 == 1 });
+        let prime = odd_prime(k);
         let eq = Claim::Rel(Rel::Eq, square(&p), Expr::call("Times", vec![k.into(), square(&q)]));
         for x in ["p", "q"] { self.letters.push(Letter { name: x.into(), sort: Sort::Natural }); if !self.all.iter().any(|a| **a == *x) { self.all.push(x.into()); } }
         self.open(n, source, Part::Against, eq);

@@ -37,6 +37,8 @@ fn whole_proofs_are_complete() {
     for (l, s) in part("whole proofs") {
         for x in &s.lines { assert!(holds(x.mark), "{l}\n{x:?}"); }
         if !s.own { println!("by the machine: {l}"); }
+        // The lines of the pupil are the proof in the file, with a lemma for "every fraction can be reduced"
+        assert!(s.own || !l.contains("irrational"), "{l}");
         assert!(s.complete && s.open.is_empty(), "{l}\n{:?}", s.open);
         let f = s.file.expect("a file");
         assert_eq!(quod_proof::check(&f.text, &quod_proof::Limits::default()).expect("accepted"), [f.said.clone()], "{l}");
