@@ -425,8 +425,8 @@ impl Reader {
                 }
                 // Whoever says this wording, whichever of the choices he takes, finds the phrase under one of his words
                 let missing = |way: usize| {
-                    let has = |w: usize| parts.iter().any(|p| matches!(p, Part::Lit(a) if a[way % a.len()].contains(&(w as u32))));
-                    !ix.can(k, has) || !(0..ix.row(In::Seen).len()).filter(|w| has(*w)).any(|w| ix.list(In::Asks, w).iter().any(|n| n == k))
+                    let said: Vec<u32> = parts.iter().filter_map(|p| if let Part::Lit(a) = p { Some(&a[way % a.len()]) } else { None }).flatten().copied().collect();
+                    !ix.can(k, |w| said.contains(&(w as u32))) || !said.iter().any(|w| ix.list(In::Asks, *w as usize).iter().any(|n| n == k))
                 };
                 if (0..parts.iter().map(|p| if let Part::Lit(a) = p { a.len() } else { 1 }).max().unwrap_or(1)).any(missing) {
                     return Err(bad(format!("\"{v}\" would not be found")));
@@ -598,7 +598,7 @@ impl Reader {
     /// The kinds that read this whole text although their signs and names say that they cannot. There must be none: such a
     /// question would not be understood. Builds with checks look at every text that comes to [`Self::typed`].
     pub fn overlooked(&self, raw: &str) -> Vec<&'static str> {
-        self.table.flagged(flag::READS).filter(|k| !self.table.index.may(*k, raw) && self.table.kinds[*k].def.read.is_some_and(|read| read(raw).is_some())).map(|k| self.table.name(k)).collect()
+        self.table.flagged(flag::CARDS).filter(|k| !self.table.index.may(*k, raw) && self.table.kinds[*k].def.read.is_some_and(|read| read(raw).is_some())).map(|k| self.table.name(k)).collect()
     }
     /// The readings that are left when everything has been compared, in an order that depends on nothing but them.
     pub fn read(&self, raw: &str) -> Heard {

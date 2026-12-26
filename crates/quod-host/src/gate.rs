@@ -190,7 +190,7 @@ impl Gate<'_> {
             if let Some(read) = kind.def.read {
                 let got = read(&typed).map(|e| self.answer(&e));
                 self.check(got.is_some_and(|g| g.value() == Ok(v)), || at("is read as something else"));
-                self.check(!self.s.reader.overlooked(&typed).contains(&kind.name), || at("has none of the signs and names of its kind"));
+                self.check(t.index.may(k, &typed), || at("has none of the signs and names of its kind"));
             }
             for (other, how) in kind.def.becomes {
                 let r = quod_expr::parse(how).ok().map(|h| self.answer(&crate::table::slot(&h, v)));
