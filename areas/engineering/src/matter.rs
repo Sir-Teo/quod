@@ -40,6 +40,8 @@ impl Matter {
     pub fn breaks(&self) -> Option<Span> { if self.wood { None } else { times(span(self.f[7]), &one("ksi")) } }
     fn bends(&self) -> Option<Span> { if self.wood { times(span(self.f[4]), &int(1000)) } else { None } }
     fn crushed(&self) -> Option<Span> { if self.wood { times(span(self.f[5]), &int(1000)) } else { None } }
+    /// The pressure that it bears: a metal until it yields, wood along the grain until it is crushed.
+    pub fn squashed(&self) -> Option<Span> { if self.wood { self.crushed() } else { self.yields() } }
     fn form(&self) -> &'static str { self.f[8] }
     fn source(&self) -> &'static str { self.f[9] }
 }
@@ -56,7 +58,7 @@ fn plain(t: &str) -> String {
     let t = quod_area::fold(t.trim()).replace("aluminum", "aluminium");
     t.strip_prefix("the ").or(t.strip_prefix("a piece of ")).unwrap_or(&t).to_string()
 }
-const GROUPS: &[(&str, &str)] = &[("steel", "steel"), ("stainless steel", "stainless steel"), ("stainless", "stainless steel"), ("aluminium", "aluminium"), ("aluminium alloy", "aluminium"), ("titanium", "titanium"), ("wood", "wood"), ("timber", "wood"), ("bronze", "bronze"), ("magnesium", "magnesium"), ("maple", "maple")];
+const GROUPS: &[(&str, &str)] = &[("steel", "steel"), ("stainless steel", "stainless steel"), ("stainless", "stainless steel"), ("aluminium", "aluminium"), ("aluminium alloy", "aluminium"), ("titanium", "titanium"), ("wood", "wood"), ("wooden", "wood"), ("timber", "wood"), ("bronze", "bronze"), ("magnesium", "magnesium"), ("maple", "maple")];
 pub fn named(t: &str) -> Option<String> {
     let t = plain(t);
     if let Some(g) = GROUPS.iter().find(|g| g.0 == t && g.1 != "maple") { return Some(g.1.into()) }
@@ -175,6 +177,27 @@ pub fn stronger(cx: &mut Cx, a: &[Expr]) -> R {
     cite(cx, &p);
     cite(cx, &q);
     Ok(Out::Done(Expr::list(out)))
+}
+
+/// What people often ask about and this table does not have.
+const MISSING: &[&str] = &["brass", "cast iron", "wrought iron", "iron", "concrete", "glass", "nylon", "abs", "pla", "petg", "acrylic", "plexiglass", "polycarbonate", "plastic", "pvc", "carbon fibre", "carbon fiber", "kevlar", "rubber", "lead", "zinc", "nickel", "tungsten", "gold", "silver", "tin", "plywood", "mdf", "bamboo", "granite", "brick", "bone", "spider silk", "graphene", "stone", "marble"];
+pub fn is_missing(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| MISSING.contains(&t))
+}
+pub fn read_missing(t: &str) -> Option<Expr> {
+    Some(Expr::str(quod_area::fold(t.trim()))).filter(is_missing)
+}
+/// `IPE 200`, `HEB 160`, `W8x31`: shapes whose sizes stand in the table of a maker.
+pub fn is_rolled(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| read_rolled(t).is_some())
+}
+pub fn read_rolled(t: &str) -> Option<Expr> {
+    let t = quod_area::fold(t.trim()).to_uppercase();
+    let t = ["A ", "AN ", "THE "].iter().find_map(|a| t.strip_prefix(a)).unwrap_or(&t).trim_end_matches(" BEAM").to_string();
+    let k = t.find(|c: char| c.is_ascii_digit())?;
+    let (name, size) = (t[..k].trim_end_matches([' ', '-']), &t[k..]);
+    let plain = size.chars().all(|c| c.is_ascii_digit() || c == 'X') && size.len() < 9;
+    (plain && (matches!(name, "IPE" | "IPN" | "HEA" | "HEB" | "HEM" | "UPN" | "UPE" | "INP" | "UB" | "UC") && !size.contains('X') || matches!(name, "W" | "S" | "HP" | "C") && size.contains('X'))).then(|| Expr::str(format!("{name}{}{size}", if name.len() > 1 { " " } else { "" })))
 }
 
 // ---------- what a piece weighs ----------

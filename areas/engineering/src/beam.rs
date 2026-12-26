@@ -4,6 +4,7 @@ use crate::matter;
 use crate::read::*;
 use crate::section::{self, Section};
 use quod_area::draw::Picture;
+use quod_area::unit::quantity;
 use quod_area::{say, Basis, Cx, No, Out, R};
 use quod_expr::Expr;
 use quod_num::Rat;
@@ -204,10 +205,8 @@ fn stiff(cx: &mut Cx, e: &Expr) -> R<Stiff> {
 fn units(e: &Expr) -> (&'static str, &'static [&'static str], &'static [&'static str]) {
     match e.args()[0].args()[1].as_str() { Some("ft" | "in") => ("ft", &["kip", "lbf"], &["lbf*ft"]), _ => ("m", &["kN", "N"], &["kN*m", "N*m"]) }
 }
-/// kip is not in every table of units
 fn forced(x: &Rat, u: &[&str]) -> Expr {
-    let u: Vec<&str> = u.iter().copied().filter(|u| *u != "kip").collect();
-    best(x, &u, 5)
+    best(x, u, 5)
 }
 fn answer(cx: &mut Cx, e: &Expr, first: &str) -> R {
     let b = open(cx, e)?;
@@ -263,12 +262,12 @@ pub fn read(t: &str) -> Option<Expr> {
 pub fn read_cantilever(t: &str) -> Option<Expr> {
     read_as(t, Some("cantilever"))
 }
-const FILLER: &[&str] = &["a", "an", "the", "beam", "with", "of", "and", "that", "is", "has", "having", "load", "loads", "loaded", "loading", "point", "force", "forces", "weight", "carrying", "carries", "under", "on", "span", "spanning", "long", "length", "in", "its", "by", "downward", "down", "concentrated", "bar", "e", "i", "+", "for", "placed", "acting", "applied", "hanging", "hung", "from", "one", "end", "ends", "made", "section", "cross", "cross-section", "if", "when", "wide", "high", "deep", "it", "total", "single", "each", "side", "supported", "supports", "rests", "resting", "two", "over", "per", "at", "each", "to"];
+const FILLER: &[&str] = &["a", "an", "the", "beam", "with", "of", "and", "that", "is", "has", "having", "load", "loads", "loaded", "loading", "point", "force", "forces", "weight", "carrying", "carries", "under", "on", "span", "spanning", "long", "length", "in", "its", "by", "downward", "down", "concentrated", "bar", "e", "i", "+", "for", "placed", "acting", "applied", "hanging", "hung", "from", "one", "end", "ends", "made", "section", "cross", "cross-section", "if", "when", "wide", "high", "deep", "it", "total", "single", "each", "shelf", "plank", "board", "joist", "girder", "it's", "everything", "sits", "thick", "thickness", "height", "tall", "width", "depth", "diameter", "dia", "across", "evenly", "center-loaded", "side", "supported", "supports", "rests", "resting", "two", "over", "per", "at", "each", "to"];
 pub fn read_as(t: &str, kind: Option<&str>) -> Option<Expr> {
     let low = quod_area::fold(t);
     let mut low = format!(" {low} ").replace(" mid-span", " middle").replace(" midspan", " middle").replace(" mid span", " middle").replace(" centre", " middle").replace(" center", " middle").replace(" midpoint", " middle").replace(" half way", " middle").replace(" halfway", " middle").replace("youngs modulus", "e").replace("young's modulus", "e").replace("moment of inertia", "i").replace("second moment of area", "i").replace("aluminum", "aluminium");
     let mut kind = kind.map(String::from);
-    for (words, k) in [("fixed at both ends", "fixed"), ("clamped at both ends", "fixed"), ("built in at both ends", "fixed"), ("built-in at both ends", "fixed"), ("held at both ends", "fixed"), ("fixed-fixed", "fixed"), ("fixed fixed", "fixed"), ("both ends fixed", "fixed"), ("propped cantilever", "propped"), ("fixed-pinned", "propped"), ("simply supported", "simple"), ("simply-supported", "simple"), ("simple supported", "simple"), ("supported at both ends", "simple"), ("supported at the ends", "simple"), ("on two supports", "simple"), ("resting on both ends", "simple"), ("cantilevered", "cantilever"), ("cantilever", "cantilever"), ("fixed at one end", "cantilever"), ("clamped at one end", "cantilever"), ("simple beam", "simple"), ("fixed", "fixed"), ("encastre", "fixed"), ("clamped", "fixed")] {
+    for (words, k) in [("fixed at both ends", "fixed"), ("clamped at both ends", "fixed"), ("built in at both ends", "fixed"), ("built-in at both ends", "fixed"), ("held at both ends", "fixed"), ("fixed-fixed", "fixed"), ("fixed fixed", "fixed"), ("both ends fixed", "fixed"), ("propped cantilever", "propped"), ("fixed-pinned", "propped"), ("simply supported", "simple"), ("simply-supported", "simple"), ("simple supported", "simple"), ("supported at both ends", "simple"), ("supported at the ends", "simple"), ("on two supports", "simple"), ("resting on both ends", "simple"), ("cantilevered", "cantilever"), ("cantilever", "cantilever"), ("fixed at one end", "cantilever"), ("clamped at one end", "cantilever"), ("simple beam", "simple"), ("pinned at both ends", "simple"), ("hinged at both ends", "simple"), ("pinned-pinned", "simple"), ("pinned", "simple"), ("hinged", "simple"), ("fixed at the bottom and free at the top", "cantilever"), ("fixed at the base", "cantilever"), ("fixed-free", "cantilever"), ("fixed", "fixed"), ("encastre", "fixed"), ("clamped", "fixed")] {
         if low.contains(&format!(" {words} ")) {
             if kind.as_deref().is_some_and(|x| x != k) { return None }
             kind = Some(k.into());
@@ -277,6 +276,7 @@ pub fn read_as(t: &str, kind: Option<&str>) -> Option<Expr> {
     }
     let spread = ["uniformly distributed", "uniform distributed", "evenly distributed", "evenly spread", "uniformly", "uniform", "udl", "distributed", "spread", "all along", "along its whole length", "over its whole length", "over the whole length", "along its length", "entire length", "over its entire length"].iter().any(|w| low.contains(&format!(" {w} ")));
     for w in ["uniformly distributed", "uniform distributed", "evenly distributed", "evenly spread", "over its entire length", "along its whole length", "over its whole length", "over the whole length", "along its length", "all along", "uniformly", "uniform", "udl", "distributed", "spread"] { low = low.replace(&format!(" {w} "), " ") }
+    let low = planed(&low).unwrap_or(low);
     let p = pieces(&low)?;
     let (mut groups, mut rest) = sides(&p)?;
     // "2 m 50 x 100 mm" reads as it is; a single box of three sides is a tube with its wall
@@ -286,6 +286,8 @@ pub fn read_as(t: &str, kind: Option<&str>) -> Option<Expr> {
     let (mut length, mut places, mut loads, mut young, mut second, mut name) = (None, vec![], vec![], None, None, vec![]);
     let (mut middle, mut tip) = (false, false);
     let mut used = vec![false; rest.len()];
+    // Thick or high, wide, deep, across: which words have a size already
+    let (mut side, mut taken): ([Option<Expr>; 4], Option<usize>) = ([None, None, None, None], None);
     for k in 0..rest.len() {
         if used[k] { continue }
         match &rest[k].1 {
@@ -295,11 +297,12 @@ pub fn read_as(t: &str, kind: Option<&str>) -> Option<Expr> {
                     let mut side = "left";
                     for (j, u) in used.iter_mut().enumerate().take(k + 7).skip(k + 1) { match word(j) { "right" => { side = "right"; *u = true } "left" | "support" | "wall" | "along" | "away" => *u = true, "from" | "the" | "end" | "side" | "a" | "an" | "one" => {} _ => break } }
                     places.push((k, e.clone(), side));
+                } else if let Some(j) = named_side(before, word(k + 1), &mut taken, k) {
+                    if side[j].replace(e.clone()).is_some() { return None }
                 } else if length.replace(e.clone()).is_some() { return None }
             }
             Piece::Of(e) if over(e, "N") || over(e, "N/m") => loads.push((k, e.clone())),
-            Piece::Of(e) if over(e, "kg") => loads.push((k, rat(&si(e)? * &Rat::frac(980665, 100000), "N"))),
-            Piece::Of(e) if over(e, "kg/m") => loads.push((k, rat(&si(e)? * &Rat::frac(980665, 100000), "N/m"))),
+            Piece::Of(e) if over(e, "kg") || over(e, "kg/m") => loads.push((k, pressed(e)?)),
             Piece::Of(e) if over(e, "Pa") => if young.replace(e.clone()).is_some() { return None },
             Piece::Of(e) if over(e, "m^4") => if second.replace(e.clone()).is_some() { return None },
             Piece::Of(_) | Piece::Num(_) | Piece::By => return None,
@@ -316,10 +319,15 @@ pub fn read_as(t: &str, kind: Option<&str>) -> Option<Expr> {
     let ln = si(&l)?;
     if loads.is_empty() || ln.is_neg() || ln.is_zero() { return None }
     let shape = ["rectangular", "rectangle", "square", "box", "hollow", "tube", "round", "circular", "pipe", "solid", "rod"];
-    let form: Vec<String> = name.iter().filter(|w| shape.contains(&w.as_str())).cloned().collect();
+    let mut form: Vec<String> = name.iter().filter(|w| shape.contains(&w.as_str())).cloned().collect();
     name.retain(|w| !shape.contains(&w.as_str()));
     let mut more = vec![];
     if !name.is_empty() { more.push(rule("material", matter::material(&name.join(" "))?)) }
+    if let Some(g) = side_by_name(side)? {
+        if !groups.is_empty() { return None }
+        if g.len() == 1 { more.push(rule("section", Expr::list(vec![Expr::str("circle"), g[0].clone()]))) } else { groups.push(g) }
+        form.retain(|w| !matches!(w.as_str(), "round" | "solid" | "rod" | "circular"));
+    }
     if let Some(g) = groups.pop() {
         let sides = g.iter().map(show).collect::<Vec<_>>().join(" x ");
         let hollow = g.len() == 3 || form.iter().any(|w| matches!(w.as_str(), "tube" | "pipe" | "hollow" | "box"));
@@ -361,10 +369,50 @@ pub fn read_as(t: &str, kind: Option<&str>) -> Option<Expr> {
     if !more.is_empty() { a.push(Expr::list(more)) }
     Some(Expr::call("Beam", a)).filter(formed)
 }
+/// What a weight presses with: pounds stay pounds, kilograms become newtons.
+fn pressed(e: &Expr) -> Option<Expr> {
+    let [v, u] = e.args() else { return None };
+    Some(match u.as_str()? { "lb" => quantity(v.clone(), "lbf"), "lb/ft" => quantity(v.clone(), "lbf/ft"), _ => rat(&si(e)? * &Rat::frac(980665, 100000), if over(e, "kg") { "N" } else { "N/m" }) })
+}
 /// This part of a length, in its unit.
 fn quantity_like(l: &Expr, part: Rat) -> Expr {
     let [v, u] = l.args() else { return l.clone() };
     rat(&v.as_rat().unwrap_or_else(Rat::zero) * &part, u.as_str().unwrap_or("m"))
+}
+/// Which side of the section a length belongs to, by the word behind or before it: 0 thick or high, 1 wide, 2 deep, 3 across.
+fn named_side(before: &str, after: &str, taken: &mut Option<usize>, k: usize) -> Option<usize> {
+    let of = |w: &str| match w { "thick" | "thickness" | "high" | "height" | "tall" => Some(0), "wide" | "width" => Some(1), "deep" | "depth" => Some(2), "diameter" | "dia" | "across" => Some(3), _ => None };
+    let free = !taken.is_some_and(|t| t + 1 == k);
+    if free && matches!(before, "thickness" | "height" | "width" | "depth" | "diameter" | "dia") { return of(before) }
+    if let Some(j) = of(after) { *taken = Some(k + 1); return Some(j) }
+    None
+}
+/// Width and height out of the named sides. A shelf is deep where a joist is high, so deep is the side that is still missing.
+/// Outer `None`: they do not make a section.
+fn side_by_name([high, wide, deep, across]: [Option<Expr>; 4]) -> Option<Option<Vec<Expr>>> {
+    Some(Some(match (high, wide, deep, across) {
+        (None, None, None, None) => return Some(None),
+        (None, None, None, Some(d)) => vec![d],
+        (Some(h), Some(w), None, None) | (Some(h), None, Some(w), None) | (None, Some(w), Some(h), None) => vec![w, h],
+        _ => return None,
+    }))
+}
+/// A board by its name, `2x4`, has the size that is left of it.
+fn planed(t: &str) -> Option<String> {
+    let mut w: Vec<String> = t.split(' ').map(String::from).collect();
+    let at = |w: &[String], k: usize| w.get(k).cloned().unwrap_or_default();
+    for k in 0..w.len() {
+        let Some((a, b)) = w[k].split_once('x').filter(|x| x.0.starts_with(|c: char| c.is_ascii_digit())).and_then(|_| crate::lumber::name(&w[k])) else { continue };
+        let next = at(&w, k + 1);
+        let wood = |n: &str| matter::named(n).is_some_and(|n| n == "wood" || matter::all().any(|m| m.wood && m.key == n));
+        if next.is_empty() || (next != "in" || !wood(&at(&w, k + 2))) && unit_named(&next).is_some() || next == "x" { continue }
+        let (x, y) = crate::lumber::true_size(&a, &b)?;
+        // "in" stands before the wood here and is no inch
+        if next == "in" { w[k + 1].clear() }
+        w[k] = format!("{} x {} in", decimal(&x), decimal(&y));
+        return Some(w.join(" "));
+    }
+    None
 }
 /// What stands before and behind the word beam.
 pub fn is_half(e: &Expr) -> bool {
@@ -374,7 +422,7 @@ pub fn half(t: &str) -> Option<Expr> {
     let t = t.trim();
     // Only what can belong to a beam, so that no other question with this word is taken
     let p = pieces(&quod_area::fold(t))?;
-    let known = ["simply", "supported", "simple", "cantilever", "fixed", "uniform", "uniformly", "distributed", "middle", "centre", "center", "midspan", "mid", "kind", "propped", "clamped", "tip", "free", "left", "right", "support", "wall", "both", "udl", "loaded", "steel", "wood", "wooden", "timber", "aluminium", "aluminum", "oak", "tube", "box", "round", "rectangular", "square", "solid"];
+    let known = ["fixed-fixed", "simply-supported", "fixed-pinned", "built-in", "encastre", "cantilevered", "all", "along", "whole", "entire", "evenly", "spread", "steel", "stainless", "simply", "supported", "simple", "cantilever", "fixed", "uniform", "uniformly", "distributed", "middle", "centre", "center", "midspan", "mid", "kind", "propped", "clamped", "tip", "free", "left", "right", "support", "wall", "both", "udl", "loaded", "tube", "box", "round", "rectangular", "square", "solid"];
     let fits = p.iter().all(|x| match x { Piece::Word(w) => FILLER.contains(&w.as_str()) || known.contains(&w.as_str()) || matter::named(w).is_some(), _ => true });
     (fits && t.len() < 200 && !p.is_empty()).then(|| Expr::str(t))
 }
@@ -384,6 +432,56 @@ pub fn halves(cx: &mut Cx, a: &[Expr]) -> R {
         Some(b) => { cx.note(say!("Taken as {b}", b = said(&b))); Ok(Out::Eval(Expr::call("BeamAnalysis", vec![b]))) }
         None => cx.refuse(No::Input, "Say how long the beam is, which load it carries and where, as in: simply supported beam 3 m, 1 kN in the middle"),
     }
+}
+
+// ---------- columns ----------
+
+/// A column is written as a beam that carries nothing yet: its length, how its ends are held, material and section.
+pub fn is_column(e: &Expr) -> bool {
+    e.args_of("Column").is_some_and(|a| a.len() == 3 && over(&a[0], "m") && a[1].as_str().is_some_and(|k| KINDS.iter().any(|x| x.0 == k)) && a[2].is_list() && option(&column(a), "section").is_some())
+}
+fn column(a: &[Expr]) -> Expr {
+    Expr::call("Beam", vec![a[0].clone(), a[1].clone(), Expr::list(vec![Expr::list(vec![Expr::str("force"), rat(Rat::one(), "N"), a[0].clone()])]), a[2].clone()])
+}
+pub fn read_column(t: &str) -> Option<Expr> {
+    let t = quod_area::fold(t);
+    let words = ["column", "post", "strut", "pole", "pillar"];
+    let left: Vec<&str> = t.split_whitespace().filter(|w| !words.contains(w)).collect();
+    if left.len() == t.split_whitespace().count() { return None }
+    let b = read_as(&format!("{} 1 n", left.join(" ")), None)?;
+    let [l, k, _, more] = b.args() else { return None };
+    Some(Expr::call("Column", vec![l.clone(), k.clone(), more.clone()])).filter(is_column)
+}
+pub fn said_column(e: &Expr) -> String {
+    let [l, k, more] = e.args() else { return e.to_string() };
+    let ends = match k.as_str() { Some("cantilever") => "fixed at the foot and free at the top", Some("fixed") => "fixed at both ends", Some("propped") => "fixed at one end and hinged at the other", _ => "hinged at both ends" };
+    let of: Vec<String> = more.args().iter().filter_map(|r| r.args_of("Rule")).map(|r| match r[0].as_str() { Some("section") => section::said(&r[1]), Some(n) if n != "material" => format!("{n} = {}", show(&r[1])), _ => r[1].as_str().unwrap_or("").into() }).collect();
+    format!("a column {} long, {ends}; {}", show(l), of.join(", "))
+}
+/// Pi^2 E I/(k l)^2, only where the column is slender enough: the stress has to stay below half of what the material bears.
+pub fn buckles(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(v) = a[0].args_of("Column").filter(|_| is_column(&a[0])) else { return cx.refuse(No::Input, "Say how long the column is, what it is made of and its section, as in: steel column 3 m long, 50 mm diameter") };
+    let b = column(v);
+    let s = stiff(cx, &b)?;
+    let Some(sec) = option(&b, "section").and_then(section::of) else { return cx.refuse(No::Input, "The walls are as thick as the whole shape, so nothing is left inside") };
+    let Some(ei) = s.ei else { return cx.refuse(No::Input, say!("Add {missing}", missing = s.missing)) };
+    let weak = if sec.iy < sec.ix { &sec.iy } else { &sec.ix };
+    // Half the wave of the bent line is k l long; 0.6992 is pi over the first solution of tan x = x
+    let k = match v[1].as_str() { Some("cantilever") => 2.0, Some("fixed") => 0.5, Some("propped") => 0.699156, _ => 1.0 };
+    let l = si(&v[0]).map_or(1.0, |l| l.to_f64()) * k;
+    let f = std::f64::consts::PI.powi(2) * (&(&ei * weak) / &sec.ix).to_f64() / (l * l);
+    let stress = f / sec.area.to_f64();
+    let slender = l / (weak / &sec.area).to_f64().sqrt();
+    let limit = match option(&b, "material") { Some(m) => matter::rows(cx, m)?.iter().filter_map(matter::Matter::squashed).map(|s| s.0).min(), None => None };
+    let mpa = |x: f64| best(&near(x, 3), &["MPa", "kPa"], 3);
+    if let Some(y) = limit.map(|y| y.to_f64()) {
+        if stress > 0.5 * y { return cx.refuse(No::Undefined, say!("This column is too short for the formula of Euler: by it the stress would have to reach {s}, and the material bears {y} at least. It gives way before it bends out like a long one, at a load that this formula puts too high", s = mpa(stress), y = mpa(y))) }
+    } else { cx.note("Whether it is slender enough depends on what the material bears: the stress below has to stay under half of that") }
+    cx.rests_on(Basis::Machine);
+    let force: &[&str] = if units(&b).0 == "ft" { &["kip", "lbf"] } else { &["kN", "N"] };
+    cx.note(say!("Euler's formula, \u{3c0}\u{b2} E I/(k l)\u{b2} with k = {k} for {held}. If the ends are held in another way it changes up to sixteenfold", k = decimal(&near(k, 3)), held = match v[1].as_str() { Some("cantilever") => "a fixed foot and a free top", Some("fixed") => "two fixed ends", Some("propped") => "one fixed and one hinged end", _ => "two hinged ends" }));
+    cx.note("A real column is never quite straight and never loaded quite in the middle, so it gives way earlier. No design approval: a column that holds up something over people is worked out by an engineer, with safety factors");
+    Ok(Out::Done(Expr::list(vec![rule("buckles at about", best(&near(f, 3), force, 3)), rule("stress then", mpa(stress)), rule("slenderness", Expr::rat(near(slender, 3)))])))
 }
 
 // ---------- the picture ----------

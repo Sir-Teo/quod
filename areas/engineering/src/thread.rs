@@ -79,7 +79,7 @@ pub fn drill(cx: &mut Cx, a: &[Expr]) -> R {
             Ok(Out::Done(rat(&d - &p, "mm")))
         }
         Kind::Unified { row } => {
-            cx.note(say!("Drill {name}, {size} in: it leaves {part} % of the full depth of the thread. It is the hole for cutting a thread, not the wider one that a bolt passes through", name = row[4], size = decimal(&Rat::parse(row[5]).unwrap_or_else(Rat::one)), part = depth(&row).round()));
+            cx.note(say!("Drill {name}, {size} in: it leaves {part} % of the full depth of the thread. It is the hole for cutting a thread, not the wider one that a bolt passes through", name = row[4], size = decimal(&Rat::parse(row[5]).unwrap_or_else(Rat::one)), part = depth(&row).round() as i64));
             Ok(Out::Done(rat(Rat::parse(row[5]).unwrap_or_else(Rat::one), "in")))
         }
     }
@@ -144,8 +144,9 @@ pub fn is_pair(e: &Expr) -> bool {
     teeth(e).is_some()
 }
 pub fn read_pair(t: &str) -> Option<Expr> {
-    let t = quod_area::fold(t).replace("teeth", " ").replace("tooth", " ").replace("chainring", " ").replace("sprocket", " ").replace("cog", " ").replace("front", " ").replace("rear", " ").replace(" on ", "/").replace(" x ", "/").replace(" and ", "/").replace(" by ", "/").replace(" to ", "/").replace([':', '-', '×'], "/");
-    let (a, b) = t.split_once('/')?;
+    let t = quod_area::fold(t).replace("teeth", " ").replace("tooth", " ").replace("chainring", " ").replace("sprocket", " ").replace("cog", " ").replace("in the ", " ").replace("at the ", " ").replace("front", " ").replace("rear", " ").replace("back", " ").replace(" on ", "/").replace(" x ", "/").replace(" and ", "/").replace(" by ", "/").replace(" to ", "/").replace([':', '-', '×'], "/");
+    // "44 front 11 back" has nothing between its two numbers
+    let (a, b) = t.split_once('/').or_else(|| t.trim().split_once(' '))?;
     Some(Expr::list(vec![Expr::rat(Rat::parse(a.trim())?), Expr::rat(Rat::parse(b.trim())?)])).filter(is_pair)
 }
 pub fn said_pair(e: &Expr) -> String {

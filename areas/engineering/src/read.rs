@@ -50,8 +50,10 @@ pub fn near(x: f64, n: i32) -> Rat {
 }
 /// In the first of these units, written from large to small, in which it is not below 1.
 pub fn best(x: &Rat, units: &[&str], n: i32) -> Expr {
-    let u = units.iter().find(|u| per(&x.abs(), u) >= Rat::one()).or(units.last()).copied().unwrap_or("");
-    rat(figures(&per(x, u), n), if x.is_zero() { units[0] } else { u })
+    // Not every table of units has kip and ksi; the last one is a plain one
+    let known: Vec<&str> = units.iter().copied().filter(|u| unit::unit(u).is_some()).collect();
+    let u = known.iter().find(|u| per(&x.abs(), u) >= Rat::one()).or(known.last()).copied().unwrap_or("");
+    rat(figures(&per(x, u), n), if x.is_zero() { known.first().copied().unwrap_or("") } else { u })
 }
 /// As the page writes it in a sentence: `1.25 mm`.
 pub fn show(e: &Expr) -> String {
