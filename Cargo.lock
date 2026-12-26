@@ -180,6 +180,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-fluids"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-food"
 version = "0.1.0"
 dependencies = [
@@ -253,6 +262,15 @@ dependencies = [
 
 [[package]]
 name = "area-maps"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "area-marrays"
 version = "0.1.0"
 dependencies = [
  "quod-area",
@@ -573,6 +591,7 @@ dependencies = [
  "area-figures",
  "area-files",
  "area-fits",
+ "area-fluids",
  "area-food",
  "area-formats",
  "area-games",
@@ -582,6 +601,7 @@ dependencies = [
  "area-layout",
  "area-lists",
  "area-maps",
+ "area-marrays",
  "area-measuring",
  "area-mechanics",
  "area-models",

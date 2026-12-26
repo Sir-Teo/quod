@@ -66,6 +66,6 @@ What you can ask a pasted table is in [Tables](guide:tables). [Your own table](t
 ## Not there yet
 
 - Fetching something from the internet.
-- MATLAB files.
+- `.mat` files of MATLAB. Its programs run: see [Programs with arrays](guide:marrays).
 
 Spreadsheets with formulas are opened and saved as [sheets](guide:sheet).
