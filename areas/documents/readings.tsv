@@ -1,3 +1,6 @@
+html to markdown <b>hello</b>	HTMLToMarkdown["<b>hello</b>"]	
+convert html to markdown: <h1>Title</h1>	HTMLToMarkdown["<h1>Title</h1>"]	
+html to markdown	HTMLToMarkdown[""]	
 markdown to html: # Hello	MarkdownTo["# Hello", "HTML"]	
 convert markdown to html: some **bold** words	MarkdownTo["some **bold** words", "HTML"]	
 convert markdown to latex: some *soft* words	MarkdownTo["some *soft* words", "LaTeX"]	

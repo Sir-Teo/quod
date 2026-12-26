@@ -237,7 +237,7 @@ fn second(text: &str, p: &Page) -> Option<Link> {
     p.answer.as_ref()?;
     match () {
         _ if all(5, u8::is_ascii_digit) => Some(Link::new(format!("the ZIP code {t}"), format!("zip code {t}"))),
-        _ if all(3, u8::is_ascii_alphabetic) && p.reading.area == "people" => Some(Link::new(format!("the airport {}", t.to_uppercase()), format!("airport {t}"))),
+        _ if all(3, u8::is_ascii_alphabetic) && p.reading.area.starts_with("People") => Some(Link::new(format!("the airport {}", t.to_uppercase()), format!("airport {t}"))),
         // The country, and the state of the same name
         _ if t.to_lowercase().trim_end_matches('?').ends_with(" of georgia") => Some(Link::new("Georgia in the United States", format!("{}, united states", t.trim_end_matches('?')))),
         _ => None,

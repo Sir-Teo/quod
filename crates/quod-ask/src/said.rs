@@ -14,7 +14,7 @@ const SAID: &[(&str, &str)] = &[
     ("(i) (we) earn|make|get # (a|per) (month|year|week) (and) (but) pay|lose # (tax|taxes|in) (tax|taxes) (,) (what|how) (much) (is|do) (i|we) (left|keep|have|remains) (left|over)", "$1 minus $2"),
     ("(if) (something|it|a|an|the) (*) costs|cost # after (a|an) # discount|off|reduction|sale (,) what|how (much) (was|did) (it|the) (original|old) (price) (cost) (before) (originally)", "what was the price before a $3 discount if it is now $2"),
     ("how many * (are) (in) (a) dozen", "12"),
-    ("(what) (is) (how) (much|many) (is) (a) dozen", "12"),
+    ("what|whats|how (is) (much|many) (is) (a) dozen", "12"),
     ("how big|large|much is (a|an|one) hectare", "1 hectare in m^2"),
     ("how big|large|much is (a|an|one) acre", "1 acre in m^2"),
     ("(how) (much|many) (litres|liters) (of) water (is|are|fits) (in) (a) # (by|x) # (swimming) pool (that|which) (is) # deep", "volume of a box $1 by $2 by $3 in L"),
