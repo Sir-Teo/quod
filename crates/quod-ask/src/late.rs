@@ -62,7 +62,7 @@ const LATE: &[(&str, &str, &str)] = &[
     ("(what) (is) (the) (income) tax (do) (i) (pay) on|of # (salary|income|a-year) in|for (the) *", "income tax on $1 in $2", ""),
     ("(how) (much) (income) tax (is) on # (income|salary) in (the) *", "income tax on $1 in $2", ""),
     // ---------- time ----------
-    ("what|which day (of) (the) (week) will|does|did|is|was * (be) (fall|falls) (on) in|on #", "what day is $1 $2", ""),
+    ("how fast is # in # in *", "$1 in $2 in $3", ""),
     ("(for) how long|many (days) have|am|has|is i|he|she been|old alive (for) if|when i|he|she (was) (were) born (on) *", "how many days from $1 to today", ""),
     ("how many days (old) (am|have|is) (i|he|she) (been) (alive|old) (if|when) (i|he|she) (was|were) born (on) *", "how many days from $1 to today", ""),
     ("(i) sleep|slept|work|worked|go-to-bed|went-to-bed at|from # (and) (until|till|to) (wake|woke|get|got|finish|finished|stop|stopped) (up) (at) # (,) how long|many (hours) (do|did) (i) (sleep|work) (sleep|work)", "$1 to $2", ""),
@@ -79,6 +79,14 @@ const LATE: &[(&str, &str, &str)] = &[
     ("(race) (time) (for) # from (a) # (run|race) in #", "predict $1 time from $2 in $3", ""),
     ("(a) positive test (,) # ill|sick|infected|prevalence (,) # sensitivity|sensitive (,) (and) # specificity|specific", "medical test $2 sensitive $3 specific prevalence $1 chance ill if positive", ""),
     ("lever (with) # at # (,) (and) (the) load|weight (at) #", "$1 * $2 / ($3)", "The load that this force balances, with the distances taken from the pivot"),
+    ("(the) (a) temperature|length|distance|weight|mass|height|volume|speed|pressure|area (of) # in|to|as *", "$1 in $2", ""),
+    ("logistic growth (with) k (=|is) # p0|n0 (=|is) # r (=|is) # t (=|is) #", "logistic growth from $2 capacity $1 rate $3 after $4", "K is the most that there can be, P0 where it begins, r the rate and t the time"),
+    ("(*) grew|grows|grow|increased|increases from # to # in # (what|how) (is|long) (the|is) (its|the) doubling time", "doubling time from $2 to $3 in $4", ""),
+    ("cooling|cool (of) (a|an|the) (cup) (of) * from # to # (degrees) in # in a room of|at # (degrees) (,) when is it #", "coffee cools from $2 to $3 in $4 in a room of $5 when is it $6", ""),
+    ("spring constant (with|for|of) # n|newton|newtons (and) (stretch|extension) #", "spring constant from force $1 N and extension $2", ""),
+    ("(frequency|pitch) (of) (a|an) # hz * coming|approaching (towards) (me|us) (at) #", "doppler $1 hz source approaching at $3", ""),
+    ("(a|my|the) * reads|shows|measured # °c|c|°f|f * should be # °c|c|°f|f (what|find) (is) (the) percent|percentage error", "percent error of $2 against $4", "On another scale of temperature the share would be another one, because its zero lies elsewhere"),
+    ("how old is the *", "when was the $1 made", "Read as when it was made"),
     ("wien|wien's (at|for|of) # k|kelvin", "wien's law $1 K", ""),
     ("(how) (far) (is) (it) (from) * to * by|via|in|on car|road|train|bus|bike|foot|rail|driving", "distance between $1 and $2", ROADS),
     ("how many films|movies did|has * direct|directed|make|made", "films directed by $1", "The list has the well-known ones only"),
@@ -113,7 +121,7 @@ pub fn late(t: &str) -> Vec<Said> {
     for (p, to, note) in LATE {
         let named = to.contains("the words") || to.contains("dictionary");
         // What stands for a number is a number, perhaps with its unit
-        let short = |c: &[&str]| p.split(' ').filter(|x| x.contains(['#', '*'])).zip(c).all(|(x, v)| !x.contains('#') || v.split(' ').count() < 4 && !v.starts_with(char::is_alphabetic));
+        let short = |c: &[&str]| p.split(' ').filter(|x| x.contains(['#', '*'])).zip(c).all(|(x, v)| !x.contains('#') || v.split(' ').count() < 5 && !v.starts_with(char::is_alphabetic));
         for c in fits(t, p).into_iter().filter(|c| short(c) && (!named || c.iter().all(|x| thing(x)))).take(3) {
             let fill = |s: &str| c.iter().enumerate().fold(s.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_matches(|c| matches!(c, ',' | '"' | '\u{201c}' | '\u{201d}'))));
             out.push((fill(to), (!note.is_empty()).then(|| fill(note))));
@@ -241,7 +249,7 @@ fn labelled(t: &str) -> Option<Said> {
     if let ["logistic", "regression", x, y] = names[..] {
         return Some((format!("logistic regression x {a} y {b}"), Some(format!("x is \"{x}\" and y is \"{y}\""))));
     }
-    if names.first() == Some(&"correlation") {
+    if names.first() == Some(&"correlation") || names.last() == Some(&"correlation") {
         return Some((format!("correlation {a} and {b}"), None));
     }
     let both = b.split(',').all(|x| matches!(x, "0" | "1")) && names.len() == 2;
@@ -285,6 +293,9 @@ pub fn early(t: &str) -> Option<Said> {
         _ if has("sum of ") && has(" from ") && has(" inf") => endless(t),
         _ if has(" comes after ") => named(t),
         _ if t.starts_with("join ") => joined(t),
+        // "Easter be in 2031" was taken for 2031 days after the next Easter
+        _ if t.starts_with("what day ") && has(" in ") => fits(t, "what day (of) (the) (week) will|does|did|is|was * (be) (fall|falls) (on) in #").into_iter()
+            .find(|c| c[0] != "it" && number(&c[1]) && c[1].len() == 4).map(|c| (format!("what day is {} {}", c[0], c[1]), None)),
         _ if has("x2 ") && t.ends_with("= 0") => doubled(t),
         _ if has("a prime ") => fits(t, "(is) there (is) (always) a prime (number) between # and #").first().map(|c| (format!("prime numbers between {} and {}", c[0], c[1]), Some("The answer lists them, and an empty list {} says that there is none".into()))),
         _ if has("2 h") || has("4 h") || has("military") => clock(t),
@@ -332,7 +343,9 @@ mod tests {
     #[test]
     fn a_last_time() {
         for (q, a) in [
-            ("17 modulo 5", "17 mod 5"), ("lever 100 N at 2 m, load at 0.5 m", "100 N * 2 m / (0.5 m)"), ("a quarter of a million", "1/4 of 1000000"), ("1.5 million / 3", "1500000 / 3"), ("perfect numbers below 1000", "Select[Range[1000 - 1], PerfectNumberQ]"), ("what is mcmxcix", "what is MCMXCIX"), ("what quarter is august in", "Ceiling[8/3]"),
+            ("17 modulo 5", "17 mod 5"), ("height 150,160,170 weight 50,60,65 correlation", "correlation 150,160,170 and 50,60,65"), ("logistic growth K 1000 P0 10 r 0.5 t 10", "logistic growth from 10 capacity 1000 rate 0.5 after 10"),
+            ("A bacteria culture grew from 100 to 800 in 6 hours. What is the doubling time?", "doubling time from 100 to 800 in 6 hours"), ("cooling coffee from 90 to 60 degrees in 10 minutes in a room of 20, when is it 40?", "coffee cools from 90 to 60 in 10 minutes in a room of 20 when is it 40"),
+            ("lever 100 N at 2 m, load at 0.5 m", "100 N * 2 m / (0.5 m)"), ("a quarter of a million", "1/4 of 1000000"), ("1.5 million / 3", "1500000 / 3"), ("perfect numbers below 1000", "Select[Range[1000 - 1], PerfectNumberQ]"), ("what is mcmxcix", "what is MCMXCIX"), ("what quarter is august in", "Ceiling[8/3]"),
             ("quadradic x2+3x-4=0", "solve x^2+3x-4=0"), ("hex ff + 1", "0xff + 0x1 in hex"), ("inverse of matrix 2 1 / 5 3", "inverse of {{2, 1}, {5, 3}}"), ("is (1,2) inside the circle x^2 + y^2 = 9", "(1)^2 + (2)^2 < 9"), ("join a, b, c with dashes", "StringRiffle[{\"a\", \"b\", \"c\"}, \"-\"]"), ("split \"a,b,c\" at the comma", "StringSplit[\"a,b,c\", \",\"]"), ("scale 1:87 of 25 m", "25 m / 87 in cm"), ("king of spain", "who is the king of spain"), ("is 00ff00 green", "color name of #00ff00"),
             ("hours 1,2,3 passed 0,0,1", "logistic regression x 1,2,3 y 0,0,1"), ("16:9 width 1280 height", "1280 * 9/16"), ("limit (1+1/n)^n", "limit (1+1/n)^n as n -> infinity"),
             ("when do the clocks change in the uk in 2027", "when do the clocks change in london in 2027"), ("is gold a metal", "does the dictionary put gold under metal"), ("convert the markdown \"# Title\" to html", "markdown to html: # Title"),

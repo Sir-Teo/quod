@@ -213,8 +213,9 @@ pub fn is_kind(cx: &mut Cx, a: &[Expr]) -> R {
     let (_, wide, u) = look(cx, word(cx, &a[1])?)?;
     cite_dictionary(cx);
     let nouns = |v: Vec<Sense>| v.into_iter().filter(|s| d.kind(*s) == 'n' && !d.rude(*s)).collect::<Vec<_>>();
-    // In a rare meaning of the word water is an element, as the ancients thought, and in another a cow is a person
-    let (v, wide) = (nouns(v), nouns(wide).into_iter().take(3).collect::<Vec<_>>());
+    // The first meanings are the usual ones. In a rare meaning of both words water is an element, as the ancients thought, and
+    // in another a cow is a person
+    let (v, wide) = (nouns(v), nouns(wide));
     for (n, s) in v.iter().enumerate() {
         let (mut all, mut k) = (vec![*s], 0);
         while k < all.len() && all.len() < 200 {
@@ -224,7 +225,7 @@ pub fn is_kind(cx: &mut Cx, a: &[Expr]) -> R {
             k += 1;
         }
         let someone = n > 0 && all.iter().any(|x| d.members(*x).any(|m| m == "person"));
-        if !someone && all[1..].iter().any(|x| wide.contains(x)) { return Ok(Out::Done(text(format!("yes, in the meaning: {}", d.meaning(*s))))) }
+        if !someone && all[1..].iter().any(|x| wide.iter().take(6_usize.saturating_sub(n)).any(|w| w == x)) { return Ok(Out::Done(text(format!("yes, in the meaning: {}", d.meaning(*s))))) }
     }
     let Some(s) = v.first() else { return cx.refuse(No::Undefined, say!("The dictionary has no thing called {w}", w = text(w))) };
     let above: Vec<&str> = std::iter::successors(d.above(*s).next(), |x| d.above(*x).next()).take(3).filter_map(|x| d.members(x).next()).collect();

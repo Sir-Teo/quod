@@ -349,7 +349,7 @@ fn the_last_wordings() {
     let cx = Context { now: Some(1_798_718_400), ..Context::of_locale("en-GB", Some((2026, 12, 31))) };
     let mut k = brain();
     for (q, a) in [
-        ("difference between 1998 and 2026", "28"), ("difference between 9 and 5", "4"), ("sum of 1/n^2 from 1 to infinity", "Pi^2/6"), ("sum of 1/2^n from n=0 to infinity", "2"), ("3/8 of a cup in tablespoons", "6 tablespoons"),
+        ("difference between 1998 and 2026", "28"), ("difference between 9 and 5", "4"), ("what day will easter be in 2031", "13 April 2031"), ("cooling coffee from 90 to 60 degrees in 10 minutes in a room of 20, when is it 40?", "22.4 min"), ("what comes after a quadrillion", "1000000000000001"), ("sum of 1/n^2 from 1 to infinity", "Pi^2/6"), ("sum of 1/2^n from n=0 to infinity", "2"), ("3/8 of a cup in tablespoons", "6 tablespoons"),
         ("how many liters of soil for a bed 2m by 1m by 30cm", "600"), ("what comes after a trillion", "1000000000001"), ("vat on 120 at 20%", "144"), ("profit if i buy for 40 and sell for 55", "15"),
         ("a train leaves at 9:40 and arrives at 13:05 how long is the trip", "3 hours 25 minutes"), ("is spain in the eu", "Yes, since 1986"), ("is norway in the eu", "No"), ("is the sun a star", "yes"), ("is a tomato a fruit", "does not say"),
         ("collatz 7", "{7, 22, 11, 34, 17, 52, 26, 13, 40, 20, 10, 5, 16, 8, 4, 2, 1}"), ("perfect numbers below 1000", "{6, 28, 496}"), ("2300 hours in 12 hour format", "11:00 pm"), ("hex ff + 1", "100"), ("convert the markdown \"# Title\" to html", "<h1>Title</h1>"),
