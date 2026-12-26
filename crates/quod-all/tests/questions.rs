@@ -318,14 +318,14 @@ fn nearly_fitting_questions() {
     for (q, a) in [
         ("wind chill at -5 with 30 km/h wind", "-13"), ("how much power to lift 100 kg 2 m in 4 s", "490.3325 W"), ("shortest path 1-2 5, 2-3 4, 1-3 12 from 1 to 3", "{1, 2, 3}"), ("is there an euler path in K5", "Yes"), ("image of an object 30 cm from a lens with focal length 10 cm", "15 cm"),
         ("nash equilibrium of [[3,0],[5,1]] and [[3,5],[0,1]]", "1"), ("average of 4 8 times 3", "18"), ("is titan a planet", "No: Titan is a moon"), ("which is heavier 1 l of water or 1 l of mercury", "1 l of mercury"),
-        ("who is older barack obama or george w bush", "George W. Bush was born first"), ("is (4,6) a multiple of (2,3)", "Yes"), ("two odd numbers have an even sum", "n + m is even"), ("a in nato alphabet", "Alfa"), ("5k in miles", "3.1068"),
+        ("who is older barack obama or george w bush", "George W. Bush was born first"), ("is (4,6) a multiple of (2,3)", "Yes"), ("two odd numbers have an even sum", "n + m is even"), ("a in nato alphabet", "Alfa"), ("join a, b, c with dashes", "a-b-c"), ("5k in miles", "3.1068"),
         ("take 15 away from 40", "25"), ("is olive oil lighter than water", "Yes"), ("us size 10 men in eu", "42.5"), ("does gold sink in mercury", "Yes: gold is heavier than mercury"), ("is a kilo heavier than 2 pounds", "Yes"), ("which weighs more a ton of feathers or a ton of steel", "the same"),
         ("matrix multiply [[1,2],[3,4]] [[5,6],[7,8]]", "19, 22"), ("if x is 5 what is 2x + 3", "13"),
         ("what is the power of a 3 ohm resistor with 4 volts across it", "5.33333 W"), ("magnitude 7 vs magnitude 5 earthquake energy", "1000"), ("100 people, 55 prefer A, is that significant", "not significant"), ("a lake is 4 cm2 on a 1:50000 map, how big is it really", "1 km^2"),
     ] {
         assert!(show(q).is_ok_and(|s| s.contains(a)), "{q}: {:?}", show(q));
     }
-    for q in ["boiling point of water not at 3000 m", "wind chill without wind at -5", "shortest path avoiding 2 in 1-2 5, 2-3 4, 1-3 12 from 1 to 3", "power of a 3 ohm resistor below 4 volts", "join a, b, c with dashes", "tallest building except in dubai", "half life of carbon 14 minus 3 years"] {
+    for q in ["boiling point of water not at 3000 m", "wind chill without wind at -5", "shortest path avoiding 2 in 1-2 5, 2-3 4, 1-3 12 from 1 to 3", "power of a 3 ohm resistor below 4 volts", "join a, b, c with alternating dashes", "join a, b, c not with dashes", "tallest building except in dubai", "half life of carbon 14 minus 3 years"] {
         assert!(show(q).is_err(), "{q}: {:?}", show(q));
     }
     // What is locked until an expert has read it is not computed by the way of a sentence
@@ -351,7 +351,7 @@ fn the_last_wordings() {
     for (q, a) in [
         ("difference between 1998 and 2026", "28"), ("difference between 9 and 5", "4"), ("what day will easter be in 2031", "13 April 2031"), ("cooling coffee from 90 to 60 degrees in 10 minutes in a room of 20, when is it 40?", "22.4 min"), ("what comes after a quadrillion", "1000000000000001"), ("sum of 1/n^2 from 1 to infinity", "Pi^2/6"), ("sum of 1/2^n from n=0 to infinity", "2"), ("3/8 of a cup in tablespoons", "6 tablespoons"),
         ("how many liters of soil for a bed 2m by 1m by 30cm", "600"), ("what comes after a trillion", "1000000000001"), ("vat on 120 at 20%", "144"), ("profit if i buy for 40 and sell for 55", "15"),
-        ("a train leaves at 9:40 and arrives at 13:05 how long is the trip", "3 hours 25 minutes"), ("is spain in the eu", "Yes, since 1986"), ("is norway in the eu", "No"), ("is the sun a star", "yes"), ("is a tomato a fruit", "does not say"),
+        ("a train leaves at 9:40 and arrives at 13:05 how long is the trip", "3 hours 25 minutes"), ("is spain in the eu", "Yes, since 1986"), ("is norway in the eu", "No"), ("is the sun a star", "yes"), ("is any of 3, 5, 8 even", "True"), ("is a tomato a fruit", "does not say"),
         ("collatz 7", "{7, 22, 11, 34, 17, 52, 26, 13, 40, 20, 10, 5, 16, 8, 4, 2, 1}"), ("perfect numbers below 1000", "{6, 28, 496}"), ("2300 hours in 12 hour format", "11:00 pm"), ("hex ff + 1", "100"), ("convert the markdown \"# Title\" to html", "<h1>Title</h1>"),
         ("how old was mozart when he wrote the magic flute", "35"), ("how old was obama when he became president", "47"), ("hours 1,2,3 passed 0,0,1", "separation"), ("tax on 50000 in the uk", "tax on an income"), ("is every prime odd", "n = 2"), ("are all multiples of 6 even", "divisible by 6"),
         ("the best film", "no opinion"), ("greatest football player of all time", "matter of taste"), ("who will win the next election", "nobody can know"), ("how much sleep do i need", "doctor or a nurse"), ("what quarter is august in", "3"),

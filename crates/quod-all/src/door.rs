@@ -213,9 +213,11 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
             (a, by) = (Asked::done(p), By::Areas);
         }
     }
-    if a.page.problem.is_some() {
-        // Where an area has refused, only an answer is better
-        if let Some(x) = later(s, text, cx, brain).filter(|x| x.0.page.problem.is_none() || !matches!(by, By::Areas)) {
+    // Other words change nothing about a price of today or kilograms in metres, and the last wordings wait in the second half
+    let settled = |m: &str| ["no live", "different things", "converted to the other"].iter().any(|t| m.contains(t));
+    if a.page.problem.as_ref().is_some_and(|p| !settled(&p.message)) {
+        // Where an area has refused, only an answer is better, and that of the dictionary is not: "people do not agree which are the big cats"
+        if let Some(x) = later(s, text, cx, brain).filter(|x| !matches!(by, By::Areas) || x.0.page.problem.is_none() && !x.0.page.reading.text.starts_with("does the dictionary")) {
             (a, by) = x;
         }
     }

@@ -587,7 +587,7 @@ pub fn claim(t: &str) -> Option<String> {
         return Some(format!("the {} of two {} numbers is {}", if t.to_lowercase().ends_with("sum") { "sum" } else { "product" }, c[0], c[1]));
     }
     // "is every prime odd", "are all multiples of 6 even": what is said of them begins after the noun or its number
-    for (p, all, is) in [("is every|each|any *", "every", "is"), ("are all *", "all", "are")] {
+    for (p, all, is) in [("is every|each *", "every", "is"), ("are all *", "all", "are")] {
         const SAYS: [&str; 16] = ["odd", "even", "prime", "composite", "positive", "negative", "divisible", "greater", "less", "larger", "smaller", "rational", "irrational", "a", "an", "at"];
         let Some(r) = fits(t, p).first().map(|c| c[0].to_lowercase()) else { continue };
         let w: Vec<&str> = r.split(' ').collect();

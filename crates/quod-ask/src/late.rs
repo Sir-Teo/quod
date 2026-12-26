@@ -123,7 +123,7 @@ pub fn late(t: &str) -> Vec<Said> {
         // What stands for a number is a number, perhaps with its unit
         let short = |c: &[&str]| p.split(' ').filter(|x| x.contains(['#', '*'])).zip(c).all(|(x, v)| !x.contains('#') || v.split(' ').count() < 5 && !v.starts_with(char::is_alphabetic));
         for c in fits(t, p).into_iter().filter(|c| short(c) && (!named || c.iter().all(|x| thing(x)))).take(3) {
-            let fill = |s: &str| c.iter().enumerate().fold(s.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_matches(|c| matches!(c, ',' | '"' | '\u{201c}' | '\u{201d}'))));
+            let fill = |s: &str| c.iter().enumerate().fold(s.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_matches(|c| matches!(c, ',' | '"' | '\u{201c}' | '\u{201d}')).trim_end_matches('.')));
             out.push((fill(to), (!note.is_empty()).then(|| fill(note))));
         }
     }
@@ -186,7 +186,7 @@ fn inside(t: &str) -> Option<Said> {
 fn joined(t: &str) -> Option<Said> {
     const SIGNS: [(&str, &str); 12] = [("dash", "-"), ("hyphen", "-"), ("comma", ","), ("space", " "), ("underscore", "_"), ("slash", "/"), ("semicolon", ";"), ("colon", ":"), ("dot", "."), ("point", "."), ("plus", "+"), ("bar", "|")];
     let sign = |w: &str| SIGNS.iter().find(|s| w == s.0 || w.strip_prefix(s.0).is_some_and(|r| matches!(r, "s" | "es"))).map(|s| s.1);
-    if let Some(c) = fits(t, "join * with|by|using (a|the) *").into_iter().find(|c| c[0].contains(',') && !c[0].contains(['"', '[', '{'])) {
+    if let Some(c) = fits(t, "join * with|by|using (a|the) *").into_iter().find(|c| c[0].contains(',') && !c[0].contains(['"', '[', '{']) && !has_word(c[0], &["not"])) {
         let parts: Vec<String> = c[0].split(',').map(|p| format!("\"{}\"", p.trim().trim_start_matches("and "))).collect();
         return Some((format!("StringRiffle[{{{}}}, \"{}\"]", parts.join(", "), sign(c[1])?), None));
     }
