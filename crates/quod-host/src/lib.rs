@@ -42,6 +42,8 @@ pub struct System {
     pub registry: Arc<Registry>,
     /// Areas that could not be used, with the reason. The others work. The gate does not let such a program pass.
     pub left_out: Vec<(&'static str, String)>,
+    /// What the program lends the areas. The gate plants its mistakes in a table of its own, which needs the same
+    pub(crate) world: Arc<dyn World>,
 }
 impl System {
     /// `settled`: words with two meanings, `word <tab> area taken <tab> area left <tab> reason`. `reviewed`: who has read
@@ -58,7 +60,7 @@ impl System {
                 Ok((read::Reader::new(table, settled)?, registry))
             };
             match one() {
-                Ok((reader, registry)) => return Ok(System { reader, registry, left_out }),
+                Ok((reader, registry)) => return Ok(System { reader, registry, left_out, world }),
                 Err(b) if areas.iter().any(|a| a.name == b.area) => {
                     areas.retain(|a| a.name != b.area);
                     left_out.push((b.area, b.text));
@@ -70,8 +72,8 @@ impl System {
     /// The areas that a program was built with, and the index that was made of them then. Nothing of them is read here.
     pub fn ready(areas: &[&'static quod_area::Area], index: index::Index, settled: &str, world: Arc<dyn World>) -> Result<System, table::Bad> {
         let table = Arc::new(table::Table::with(areas, index));
-        let registry = link::registry(&table, world, None)?;
-        Ok(System { reader: read::Reader::new(table, settled)?, registry, left_out: vec![] })
+        let registry = link::registry(&table, world.clone(), None)?;
+        Ok(System { reader: read::Reader::new(table, settled)?, registry, left_out: vec![], world })
     }
     pub fn kernel(&self) -> Kernel {
         session(&self.registry)

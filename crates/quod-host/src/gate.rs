@@ -5,7 +5,7 @@ use crate::page::limits;
 use crate::read::{wording, Reader};
 use crate::solve::Laws;
 use crate::table::{put, Does, Fit, Form, Table};
-use crate::{Nowhere, System};
+use crate::System;
 use quod_area::{unit, Area, Basis, Entry};
 use quod_expr::{wire, Expr};
 use quod_kernel::{Grade, Kind as No, Record, Registry};
@@ -87,7 +87,7 @@ pub fn teeth(s: &System, only: &str) -> (Vec<String>, usize) {
                 c.fetch_or(w != *v, std::sync::atomic::Ordering::Relaxed);
                 w
             });
-            let Ok(registry) = link::registry(&t, Arc::new(Nowhere), Some(Arc::new(Tamper { form: k, how }))) else { continue };
+            let Ok(registry) = link::registry(&t, s.world.clone(), Some(Arc::new(Tamper { form: k, how }))) else { continue };
             let mut g = Gate { s, registry, report: Report::default(), few: vec![] };
             g.examples(&t, t.areas.iter().find(|a| a.name == only).expect("an area"), f.entry);
             g.laws(&t, f);
