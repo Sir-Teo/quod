@@ -559,7 +559,7 @@ function answer(c, a) {
 }
 /** What the page would show below the answer. A card from a file is the text of one; the picture comes back when the cell runs. */
 // Powers and π in a sentence, as on the page
-const { prose, because, knob: turner, turned } = QuodCards({});
+const { prose, because, knob: turner, turned, lent } = QuodCards({});
 function card(c, x) {
   if (!x.kind) return el('section', { className: 'card' }, el('h3', { textContent: x.title }), el('pre', { textContent: x.text }));
   const later = (kind, text) => run([insert(index(c.data.id) + 1, kind, text)]);
@@ -1625,16 +1625,19 @@ const data = el('input', { type: 'file', multiple: true, hidden: true });
 document.body.append(data);
 data.addEventListener('change', () => { const l = [...data.files]; data.value = ''; lend(l); });
 async function lend(files) {
-  const ids = [];
+  const ids = [], notes = [];
   for (const f of files) {
     if (f.size > 1 << 26) { banner(`${f.name} is larger than 67 MB, which is more than this page takes.`); continue; }
-    const name = f.name.replace(/[\/\\\s"]+/g, '_') || 'file', bytes = new Uint8Array(await f.arrayBuffer());
-    engine.files.set(name, bytes);
-    engine.worker.postMessage({ lend: name, bytes });
-    ids.push(insert(S.order.length, 'ask', `open ${name}`));
+    try {
+      const { name, bytes, said } = await lent(f);
+      engine.files.set(name, bytes);
+      engine.worker.postMessage({ lend: name, bytes });
+      ids.push(insert(S.order.length, 'ask', `open ${name}`));
+      if (said) notes.push(said);
+    } catch (e) { banner(e.message); }
   }
   if (!ids.length) return;
-  banner('Calculations here can read this file and no other. It stays on this device and is not saved with the notebook.', [], 12000);
+  banner('Calculations here can read this file and no other. It stays on this device and is not saved with the notebook.', notes, 12000);
   run(ids);
 }
 let hiding = 0;
