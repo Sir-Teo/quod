@@ -393,6 +393,38 @@ pub fn inflate(src: &[u8], max: usize) -> Result<Vec<u8>, String> {
     }
 }
 
+/// The sums of check of PNG, ZIP and gzip, and of zlib.
+pub fn crc32(b: &[u8]) -> u32 {
+    const TABLE: [u32; 256] = {
+        let (mut t, mut k) = ([0u32; 256], 0);
+        while k < 256 {
+            let (mut c, mut j) = (k as u32, 0);
+            while j < 8 {
+                c = if c & 1 == 1 { 0xedb8_8320 ^ (c >> 1) } else { c >> 1 };
+                j += 1;
+            }
+            t[k] = c;
+            k += 1;
+        }
+        t
+    };
+    !b.iter().fold(!0u32, |c, x| TABLE[((c ^ *x as u32) & 255) as usize] ^ (c >> 8))
+}
+pub fn adler32(b: &[u8]) -> u32 {
+    let (mut x, mut y) = (1u32, 0u32);
+    for c in b.chunks(5000) {
+        for v in c {
+            x += *v as u32;
+            y += x;
+        }
+        (x, y) = (x % 65521, y % 65521);
+    }
+    y << 16 | x
+}
+/// DEFLATE in the wrapping of zlib (RFC 1950).
+pub fn zlib(b: &[u8]) -> Vec<u8> {
+    [&[0x78, 0x9c], &deflate(b)[..], &adler32(b).to_be_bytes()].concat()
+}
 #[cfg(test)]
 mod tests {
     use super::*;

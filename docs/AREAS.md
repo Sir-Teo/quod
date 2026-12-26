@@ -86,7 +86,7 @@ quod-num.workspace = true    # whole numbers and fractions of any size: Int, Rat
 
 The first wording of a formula has the names of the thing itself, `kinetic energy|energy of motion`, and people put the values and the names of the letters around it as they like. Further wordings are phrases as everywhere, with a gap for every letter that is given: `acceleration of {m} pushed with {NewtonForce}` asks for the letter that is missing, and in a system the letter behind an arrow, `how high does it fly at {v} -> h`; without one it asks for everything that follows. Behind the arrow stand also values that the words imply: `how far from rest at {a} in {t} -> s, u = 0 m/s`. The page shows them with the others.
 
-**Kinds** say what an argument can be. General: Any, Held, Number, Integer, Truth, List, Text (in quotes), Words (a name without quotes), Formula, Variable, Quantity, Entity, Drawing, NumericArray, Tabular, Chart, Layout, Picture. Quantities: Length, Mass, Speed and some fifty more, with their units, in `crates/quod-area/src/lib.rs`; Size is a length or a plain number. If a common kind or unit is missing, it is added there and not in an area.
+**Kinds** say what an argument can be. General: Any, Held, Number, Integer, Truth, List, Text (in quotes), Words (a name without quotes), Formula, Variable, Quantity, Entity, Drawing, Image, NumericArray, Tabular, Chart, Layout, Picture. Quantities: Length, Mass, Speed and some fifty more, with their units, in `crates/quod-area/src/lib.rs`; Size is a length or a plain number. If a common kind or unit is missing, it is added there and not in an area.
 
 - *Number* is any number, also one that is not written out: `Sqrt[2]`, `ArcTan[2]`, `Zeta[3]`. It never has a unit. "5 %" is not a Number, because nobody could say whether 5 or 0.05 is meant.
 - *Share* is a part of a whole, from 0 to 1. People type `0.75` or `75 %`: efficiencies, rates, chances.
@@ -143,6 +143,8 @@ It has no clock and no state between calls, and files and the network only as th
 **Texts that are pasted** as a whole, such as the lines of a table, fit no phrase. One entry says `.pasted(fn(&str) -> Option<Expr>)`: the call that the text stands for, or nothing. It is asked before all phrases about every text with several lines or with a bracket in front, so it says no at once, and it claims only what can be nothing else, because no other reader is asked afterwards. `area-formats` has the one there is.
 
 **A drawing as a file**: `cx.svg(&e)` gives a `Drawing`, a `Chart` or a graph as the text of an SVG file. Compressed data is packed and unpacked by `quod_area::flate`, which needs to be told how large the result may become.
+
+**Pictures made of points**: `Image[data]` holds a `NumericArray` of kind `"U8"`, rows from above, with 1 (grey), 3 (colours) or 4 channels (colours and how solid they are). `quod_area::pixels::Pixels` reads one, makes one and writes it as PNG. A drawing shows one with the shape `{"image", {{x0, y0}, {x1, y1}}, "the PNG in base64"}`; a large one is made smaller for that, and the value stays whole.
 
 **Drafts.** While somebody drags a point, the picture is computed again as a draft, and once more in full when nothing moves. Ask for the number of steps with `cx.fine(800)`: it gives 800, and a hundred in a draft. Everything else stays the same, above all the axes. `cx.drafts()` tells it for other savings. You need not say anything: a draft is called one wherever it is shown, has no grade, cannot be kept, and may change nothing outside.
 

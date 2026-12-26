@@ -5,6 +5,7 @@
 //! | form | |
 //! |---|---|
 //! | `NumericArray[numbers, type, sizes]` | one packed list, rows first; `type` is the name of the memory: `"F64"`, `"F32"`, `"C64"`, `"I64"`, `"U8"` |
+//! | `Image[NumericArray[numbers, "U8", {rows, columns}]]` | a picture made of points, rows from above; `{rows, columns, 3}` with colours; see pixels.rs |
 //! | `Tabular[{{name, kind, unit, values, gaps}, ...}, {"rows" -> n, ...}]` | columns; a gap is a number of a row in `gaps`, and what stands at its place in `values` means nothing |
 //! | `TimeSeries[times, values, {"unit" -> u, "clock" -> u, "zone" -> z}]` | `times` is a list, or `{"every", start, step}`; made, read and drawn in series.rs |
 //! | `Model[letters, relations, wanted]` | a letter is `{name, {lo, hi}, {"unit" -> u, "given" -> v, "start" -> v}}` |
@@ -17,7 +18,7 @@
 //!
 //! Inside the relations of a model these names are reserved and refused until somebody builds them: `Derivative`,
 //! `WhenEvent`, `Sampled`, `Distributed`, `Connect`.
-use crate::{layout, say, series, tables, unit, Area, Basis, Basis::Exact, Basis::Unchecked, Cx, Entry, No, Out, R};
+use crate::{layout, pixels, say, series, tables, unit, Area, Basis, Basis::Exact, Basis::Unchecked, Cx, Entry, No, Out, R};
 use quod_expr::{Data, Expr};
 
 pub const FORMS: Area = Area::new("forms", "Tables, arrays, series and models", &[
@@ -32,6 +33,10 @@ pub const FORMS: Area = Area::new("forms", "Tables, arrays, series and models", 
     Entry::run("Length[a: NumericArray] -> Integer", "the number of numbers, or of rows", Exact, long).laws(&["Length[a] === Length[Normal[a]]"]).examples(&[("Length[NumericArray[{{1, 2, 3}, {4, 5, 6}}]]", "2")]),
     Entry::run("Total[a: NumericArray] -> Number", "the sum of all numbers in an array", Exact, total).laws(&["Total[a] == Total[Flatten[Normal[a]]]"])
         .examples(&[("Total[NumericArray[{{1, 2}, {3, 4}}, \"I64\"]]", "10"), ("Total[NumericArray[{10^16, 1., -10^16}]]", "1."), ("Total[NumericArray[{1, Infinity}]]", "refused infinite numbers"), ("Total[NumericArray[{9*10^18, 9*10^18}, \"I64\"]]", "18000000000000000000")]),
+    Entry::value("Image", "a picture made of points").formed(pixels::is).short(pixels::short)
+        .samples(&[("the example picture", "Image[NumericArray[{0, 128, 255, 60}, \"U8\", {2, 2}]]"), ("the example picture", "Image[NumericArray[{255, 0, 0, 0, 0, 255, 90, 90, 90, 255, 255, 255}, \"U8\", {2, 2, 3}]]")]),
+    Entry::run("Image[data: Any] -> Image", "a picture from rows of numbers, 0 for black and 1 or 255 for white, or of points with red, green and blue", Exact, pixels::make).cite("quod-area, pixels.rs")
+        .examples(&[("Image[{{0, 1}, {1, 0}}]", "Image[NumericArray[{0, 255, 255, 0}, \"U8\", {2, 2}]]"), ("Image[{{{255, 0, 0}, {0, 0, 255}}}]", "Image[NumericArray[{255, 0, 0, 0, 0, 255}, \"U8\", {1, 2, 3}]]"), ("Image[{{1, 300}}]", "refused A picture is made of")]),
     Entry::value("Tabular", "a table with named columns").formed(tables::formed).short(tables::said)
         .samples(&[("Tabular[{\"price\" -> {3, 4}, \"name\" -> {\"tea\", \"milk\"}}]", "Tabular[{\"price\" -> {3, 4}, \"name\" -> {\"tea\", \"milk\"}}]"), ("Tabular[{\"mass\" -> {Quantity[3, \"kg\"], Missing[], Quantity[5, \"kg\"]}}]", "Tabular[{\"mass\" -> {Quantity[3, \"kg\"], Missing[], Quantity[5, \"kg\"]}}]")]),
     Entry::run("Tabular[columns: List, about: List = {}] -> Tabular", "a table of columns such as \"price\" -> {3, 4}, or of rows and the names of their columns; Missing[] is a gap", Exact, tables::make).cite("Codd, A Relational Model of Data for Large Shared Data Banks (1970)")

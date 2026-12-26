@@ -97,6 +97,12 @@ pub fn svg(e: &Expr, width: f64, words: &dyn Fn(&Expr) -> String) -> Option<Stri
             "area" => _ = write!(s, "<path d=\"{}Z\" fill=\"var(--{})\"/>", path(&a[1])?, ink(&a[2])),
             "circle" => { let (x, y) = at(point(&a[1])?); _ = write!(s, "<circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"{:.2}\" fill=\"none\" stroke=\"var(--{})\" stroke-width=\"{:.2}\"/>", num(&a[2])? * sx, ink(&a[3]), num(&a[4])?) }
             "disc" => { let (x, y) = at(point(&a[1])?); _ = write!(s, "<circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"{:.2}\" fill=\"var(--{})\"/>", num(&a[2])? * sx, ink(&a[3])) }
+            // The points of a small picture are squares and no blur
+            "image" => {
+                let p = points(&a[1])?;
+                let ((x, top), (right, y)) = (at([p[0][0], p[1][1]]), at([p[1][0], p[0][1]]));
+                _ = write!(s, "<image x=\"{x:.2}\" y=\"{top:.2}\" width=\"{:.2}\" height=\"{:.2}\"{} href=\"data:image/png;base64,{}\"/>", right - x, y - top, if p[1][0] - p[0][0] <= 100.0 { " image-rendering=\"pixelated\"" } else { "" }, a[2].as_str()?);
+            }
             _ => { let (x, y) = at(point(&a[1])?); _ = write!(s, "<text x=\"{x:.2}\" y=\"{y:.2}\" fill=\"var(--{})\" text-anchor=\"{}\">{}</text>", ink(&a[3]), ["end", "middle", "start"][(a[4].as_i64()? + 1) as usize], escaped(a[2].as_str()?)) }
         }
         if about.is_some() {

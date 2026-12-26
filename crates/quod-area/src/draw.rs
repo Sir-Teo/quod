@@ -9,6 +9,7 @@
 //! | `{"circle", {x, y}, r, colour, width}` | |
 //! | `{"disc", {x, y}, r, colour}` | |
 //! | `{"text", {x, y}, "text", colour, side}` | side -1: ends there, 0: in the middle, 1: begins there |
+//! | `{"image", {{x0, y0}, {x1, y1}}, "..."}` | a PNG file in Base64 between these corners; made by `pixels.rs` |
 //!
 //! A shape may end with a list of rules: `"id" -> "c"`, a name for it; `"say" -> "the side c, 5 cm long"`, what is said when
 //! somebody taps on it or cannot see it; `"of" -> expression`, what it stands for. Rules that a door does not know are kept.
@@ -74,6 +75,7 @@ fn shape(e: &Expr) -> bool {
         (Some("circle"), [p, r, c, w]) => point(p).is_some() && size(r) && colour(c) && size(w),
         (Some("disc"), [p, r, c]) => point(p).is_some() && size(r) && colour(c),
         (Some("text"), [p, t, c, s]) => point(p).is_some() && t.as_str().is_some() && colour(c) && s.as_i64().is_some_and(|s| s.abs() < 2),
+        (Some("image"), [p, d]) => points(p).is_some_and(|p| p.len() == 2 && p[0][0] < p[1][0] && p[0][1] < p[1][1]) && d.as_str().is_some_and(|d| d.starts_with("iVBORw0KGgo") && d.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'/' | b'='))),
         _ => false,
     }
 }
@@ -193,6 +195,10 @@ impl Picture {
     pub fn text(self, at: P, text: impl Into<String>, colour: &str, side: i64) -> Picture {
         let p = self.pair(at);
         self.shape("text", [p, Expr::str(text), Expr::str(colour), Expr::from(side)])
+    }
+    pub(crate) fn with(mut self, shape: Expr) -> Picture {
+        self.shapes.push(shape);
+        self
     }
     /// The whole picture in one sentence, for somebody who does not see it.
     pub fn say(self, s: impl Into<Say>) -> Picture {
