@@ -1,0 +1,46 @@
+simulate a pendulum on the moon	PendulumWorld[Quantity[1, "m"], Quantity[30, "deg"], 0, "Moon"]	How it works ; What it leaves out
+pendulum simulation with length 2 m	PendulumWorld[Quantity[2, "m"], Quantity[30, "deg"], 0, Quantity[981/100, "m/s^2"]]	How it works ; What it leaves out
+throw a ball at 45 degrees on the moon	ThrowWorld[Quantity[20, "m/s"], Quantity[45, "degrees"], Quantity[0, "m"], "Moon", 0]	How it works ; What it leaves out
+hit a golf ball on Mars	ThrowWorld[Quantity[20, "m/s"], Quantity[45, "deg"], Quantity[0, "m"], "Mars", 0]	How it works ; What it leaves out
+simulate a throw at 30 m/s and 60 degrees	ThrowWorld[Quantity[30, "m/s"], Quantity[60, "degrees"], Quantity[0, "m"], Quantity[981/100, "m/s^2"], 0]	How it works ; What it leaves out
+mass on a spring with friction	SpringWorld[Quantity[1, "kg"], Quantity[20, "N/m"], 1/2, Quantity[10, "cm"]]	How it works ; What it leaves out
+simulate 2 kg on a spring	SpringWorld[Quantity[2, "kg"], Quantity[20, "N/m"], 1/2, Quantity[10, "cm"]]	How it works ; What it leaves out
+simulate a planet at 35 km/s	PlanetWorld[Quantity[1, "au"], Quantity[35, "km/s"]]	How it works ; What it leaves out
+gas in a box	GasWorld[30, 1, 1]	How it works ; What it leaves out
+simulate a gas with 50 particles	GasWorld[50, 1, 1]	How it works ; What it leaves out
+standing wave	WaveWorld[1, Quantity[2, "m"], 1, Quantity[2, "m"], -1, Quantity[1, "m/s"]]	How it works ; What it leaves out
+how does a capacitor charge	CircuitWorld[Quantity[9, "V"], Quantity[10, "kohm"], Quantity[100, "uF"]]	How it works ; What it leaves out
+simulate an rc circuit with 5 kohm and 200 uF	CircuitWorld[Quantity[9, "V"], Quantity[5, "kohm"], Quantity[200, "uF"]]	How it works ; What it leaves out
+heat in a rod	HeatWorld[Quantity[100, "degC"], Quantity[0, "degC"], Quantity[20, "degC"], Quantity[1/2, "m"], 100]	How it works ; What it leaves out
+simulate heat in a rod between 200 °C and 50 °C	HeatWorld[Quantity[200, "°C"], Quantity[50, "°C"], Quantity[20, "degC"], Quantity[1/2, "m"], 100]	How it works ; What it leaves out
+logistic growth	PopulationWorld[10, 1/2, 1000]	How it works ; What it leaves out
+simulate a population of 50 with a limit of 2000	PopulationWorld[50, 1/2, 2000]	How it works ; What it leaves out
+predator and prey	PredatorPreyWorld[10, 5, 1, 1/10, 3/2, 3/40]	How it works ; What it leaves out
+40 rabbits and 9 foxes	PredatorPreyWorld[40, 9, 1, 1/10, 3/2, 3/40]	How it works ; What it leaves out
+lotka volterra	PredatorPreyWorld[10, 5, 1, 1/10, 3/2, 3/40]	How it works ; What it leaves out
+coins piling up	CoinWorld[10, 1/2, 1]	How it works ; What it leaves out
+galton board	CoinWorld[10, 1/2, 1]	How it works ; What it leaves out
+simulate flipping 5 coins	CoinWorld[5, 1/2, 1]	How it works ; What it leaves out
+simulate a queue with 3 checkouts	QueueWorld[10, 12, 3, 1]	How it works ; What it leaves out
+why do queues form	QueueWorld[10, 12, 1, 1]	How it works ; What it leaves out
+sir model	EpidemicWorld[2, Quantity[7, "d"], 1/1000, 0]	How it works ; What it leaves out
+simulate an epidemic with r0 of 3	EpidemicWorld[3, Quantity[7, "d"], 1/1000, 0]	How it works ; What it leaves out
+how do traffic jams form	TrafficWorld[18, 5, 3/10, 1]	How it works ; What it leaves out
+simulate traffic with 30 cars	TrafficWorld[30, 5, 3/10, 1]	How it works ; What it leaves out
+simulate a pendulum	OpenWorld["pendulum", {}]	How it works ; What it leaves out
+projectile motion simulation	OpenWorld["throw", {}]	How it works ; What it leaves out
+orbit simulation	OpenWorld["planet", {}]	How it works ; What it leaves out
+simulate an RC circuit	OpenWorld["circuit", {}]	How it works ; What it leaves out
+queue simulation	OpenWorld["queue", {}]	How it works ; What it leaves out
+simulate an epidemic	OpenWorld["epidemic", {}]	How it works ; What it leaves out
+table of the epidemic simulation	WorldTable["epidemic", {}, 20]	
+chart of the pendulum simulation	WorldChart["pendulum", {}, Automatic]	
+equations of the epidemic model	WorldEquations["epidemic"]	
+how does the pendulum simulation work	WorldEquations["pendulum"]	
+is the epidemic model a forecast	WorldLimits["epidemic"]	
+what does the pendulum simulation leave out	WorldLimits["pendulum"]	
+settings of the traffic simulation	WorldSettings["traffic"]	
+which simulations are there	Worlds[]	
+what can you simulate	Worlds[]	
+herd immunity threshold for r0 = 4	ImmuneShare[4]	
+final size of an epidemic with r0 of 2	EpidemicSize[2]	

@@ -1,0 +1,946 @@
+# Twenty lessons, written for Quod from nothing else than the subject. Not yet read by a teacher.
+# @ name | grades | title        G goal   N what one has to know before   R to read   X a worked example, question => way
+# T a task    A its answer: n number, f fraction in lowest terms, r solutions, e formula, p product, w words, q quotient and
+#   remainder, o a point, d a rounded number ; places    U the unit    C the same for the engine    H a hint    W the way
+#   S a common slip => what to say to it        L for the teacher
+@ mental arithmetic|2-4|Adding and taking away in your head
+G You split numbers so that you can add and take away without paper.
+N Numbers up to 100
+R Nobody has to add from the right. Take the tens first and the ones afterwards. Or go to the next round number, and put right at the end what was too much.
+X 47 + 38 => 47 + 30 is 77. 77 + 8 is 85.
+T What is 56 + 27?
+A n 83
+C 56 + 27
+H Add 20 first, and then the 7.
+H 56 + 20 is 76. Now go on by 7.
+W 56 + 20 = 76, and 76 + 7 = 83.
+S 73 => The ones make 13. One ten of that has still to be added.
+S 713 => 5 + 2 are tens and 6 + 7 are ones. The 13 ones hold another ten.
+T What is 82 − 35?
+A n 47
+C 82 - 35
+H Take away 30 first, and then 5.
+H 82 − 30 is 52. Now take 5 away: go to 50 first.
+W 82 − 30 = 52, and 52 − 5 = 47.
+S 53 => You took the smaller one from the larger one, 5 − 2. But 5 has to be taken away from 82.
+S 57 => A ten was broken for the ones, so there is one ten less.
+T What is 199 + 64?
+A n 263
+C 199 + 64
+H 199 is nearly a round number.
+H Add 200 instead. How much was too much?
+W 200 + 64 = 264. That was 1 too much, so it is 263.
+S 265 => 200 is 1 more than 199. So 1 has to be taken away at the end, and not added.
+T A book has 120 pages. Mia has read 78. How many pages are left?
+A n 42
+U pages
+C 120 - 78
+H How far is it from 78 to 120?
+H From 78 to 80 it is 2. And from 80 to 120?
+W From 78 to 80 it is 2, from 80 to 120 it is 40. Together 42 pages.
+S 198 => The pages that are read are a part of the 120, so nothing is added.
+S 52 => From 78 to 80 it is 2, and from 80 to 120 it is 40, not 50.
+T Which number has to be added to 65 to get 100?
+A n 35
+C 100 - 65
+H How far is it from 65 to 70?
+H 5 to get to 70. And from 70 to 100?
+W 65 + 5 = 70, and 70 + 30 = 100. So it is 35.
+S 45 => The 5 makes a new ten: 65 + 45 is 110.
+L Let the children tell how they went before you show a way: three ways to 56 + 27 on the board are worth more than ten sums. Slips to look out for: the smaller digit taken from the larger one, and the forgotten ten.
+@ multiplication|3-5|Multiplying large numbers in parts
+G You take a multiplication apart into pieces that you know.
+N Times tables up to 10
+R A rectangle of 7 by 24 can be cut into 7 by 20 and 7 by 4. Nothing gets lost by the cut. So 7 × 24 is 7 × 20 and 7 × 4 together.
+X 6 × 37 => 6 × 30 is 180, and 6 × 7 is 42. Together 222.
+T What is 7 × 24?
+A n 168
+C 7 24
+H Cut 24 into 20 and 4.
+H 7 × 20 is 140. What is 7 × 4?
+W 7 × 20 = 140 and 7 × 4 = 28. Together 168.
+S 148 => 20 and 4 both have to be multiplied by 7. Here the 4 was only doubled or added.
+S 144 => The 4 has to be multiplied by 7 as well.
+T What is 30 × 40?
+A n 1200
+C 30 40
+H What is 3 × 4?
+H Each of the two numbers has one 0 at the end.
+W 3 × 4 = 12, and both zeros come back: 1200.
+S 120 => Each of the two numbers has a 0, so two zeros come back.
+S 12000 => There are two zeros and not three.
+T What is 23 × 14?
+A n 322
+C 23 14
+H Cut 14 into 10 and 4.
+H 23 × 10 is 230. Now 23 × 4.
+W 23 × 10 = 230 and 23 × 4 = 92. Together 322.
+S 212 => Tens times tens and ones times ones are only two of the four pieces. Draw the rectangle of 23 by 14.
+S 115 => The 1 of 14 stands for ten: 23 × 10 is 230.
+T A box holds 12 eggs. How many eggs are in 25 boxes?
+A n 300
+U eggs
+C 12 25
+H Four boxes have 48 eggs. Or cut 12 into 10 and 2.
+H 25 × 10 is 250, and 25 × 2 is 50.
+W 25 × 10 = 250 and 25 × 2 = 50. Together 300 eggs.
+S 37 => Every one of the 25 boxes has 12 eggs. So it is multiplied and not added.
+T What is 99 × 8?
+A n 792
+C 99 8
+H 99 is nearly a round number.
+H 100 × 8 is 800. By how much is that too much?
+W 100 × 8 = 800. That is one 8 too much, so 792.
+S 799 => 100 × 8 has one whole 8 too much, and not 1.
+S 808 => 99 is less than 100, so the 8 is taken away.
+L Draw the rectangle with its cut first and write the numbers into the pieces. Whoever gets 212 for 23 × 14 has forgotten two of the four pieces, and sees them in the drawing.
+@ division|3-5|Division with a remainder
+G You share things equally and say what is left.
+N Times tables up to 10
+R 17 sweets for 5 children: everybody gets 3, and 2 are left. One writes 17 : 5 = 3 remainder 2. The check is 5 × 3 + 2 = 17. What is left is always less than the number of children, or one could go on sharing.
+X 29 : 4 => 4 × 7 is 28, and 4 × 8 would be too much. So it is 7 remainder 1.
+T What is 38 : 5? Write it as: 3 remainder 2
+A q 7,3
+C {Quotient[38, 5], Mod[38, 5]}
+H Which number of the 5 times table is just below 38?
+H 5 × 7 is 35. How much is missing to 38?
+W 5 × 7 = 35, and 38 − 35 = 3. So 7 remainder 3.
+S 6 r 8 => The remainder is larger than 5. So another 5 can be shared out.
+S 8 r 2 => 5 × 8 is 40, and that is more than 38.
+T What is 100 : 8? Write it as: 3 remainder 2
+A q 12,4
+C {Quotient[100, 8], Mod[100, 8]}
+H 8 × 10 is 80. How much is left then?
+H 20 are left. How often does 8 go into 20?
+W 8 × 12 = 96, and 100 − 96 = 4. So 12 remainder 4.
+S 10 r 20 => 20 are left, and 8 goes into 20 two more times.
+S 12 r 5 => 8 × 12 is right. Now take 96 from 100 again.
+T 26 children go by car. In each car there is room for 4 of them. How many cars are needed?
+A n 7
+U cars
+C Ceiling[26/4]
+H How many children fit into 6 cars?
+H 24 children fit into 6 cars. What about the other two?
+W 26 : 4 = 6 remainder 2. The 2 children need a car too, so 7 cars.
+S 6 => In 6 cars there is room for 24 children. Two would have to stay at home.
+S 6.5 => There is no half of a car.
+T Which number divided by 7 is 5 remainder 4?
+A n 39
+C 7 5 + 4
+H Go backwards: what is 7 × 5?
+H 35, and what was left comes back.
+W 7 × 5 + 4 = 39.
+S 35 => The remainder is still missing.
+S 63 => First 7 × 5, and only then the 4 is added.
+T Today is Monday. Which day of the week is it in 30 days?
+A w wednesday|wed
+C 30 == 4 7 + 2
+H After 7 days it is Monday again.
+H How many days of 30 are left after whole weeks?
+W 30 : 7 = 4 remainder 2. After 28 days it is Monday, two days later Wednesday.
+S tuesday => 4 weeks are 28 days, and then 2 days are left and not 1.
+S thursday => 4 weeks are 28 days. Count 2 days on from Monday.
+L Always ask for the check, 5 × 7 + 3. The task with the cars shows that the answer to the question is not always the answer to the sum: talk about it. In the notebook a colon or a slash means division.
+@ equal fractions|4-6|What a fraction is, and equal fractions
+G You see that 1/2, 2/4 and 50/100 are the same number.
+N Times tables
+R 3/4 means: something is cut into 4 equal parts, and 3 of them are taken. If every part is cut in two once more, there are 8 parts, and 6 of them are taken. Nothing has changed: 3/4 = 6/8. So the top and the bottom may be multiplied or divided by the same number.
+X Simplify 12/18 => 6 divides both. 12 : 6 is 2, and 18 : 6 is 3. So 2/3.
+T A pizza is cut into 8 equal pieces, and 3 are eaten. Which fraction is left?
+A f 5/8
+C 1 - 3/8
+H How many pieces are left?
+H Below stands into how many pieces the whole pizza was cut.
+W 8 − 3 = 5 pieces of 8 are left: 5/8.
+S 3/8 => That is what was eaten.
+S 5/3 => Below stands the number of all pieces, and that is 8.
+T Simplify 15/20 as far as possible.
+A f 3/4
+C 15/20
+H Which number divides 15 and 20?
+H Divide both by 5.
+W 15 : 5 = 3 and 20 : 5 = 4. So 3/4.
+S 5/10 => Top and bottom are divided, not made smaller by 10 each.
+S 1/2 => If the same is taken away from top and bottom, the fraction changes. Divide instead.
+T 2/3 = ?/12. Which number belongs at the place of the question mark?
+A n 8
+C 12 2/3
+H By what was the 3 multiplied to get 12?
+H By 4. The top has to be multiplied by the same.
+W 3 × 4 = 12, and so 2 × 4 = 8.
+S 11 => From 3 to 12 it is not + 9 but × 4.
+S 4 => 4 is what both are multiplied by. The question is for 2 × 4.
+T Which is larger, 3/5 or 5/8? Write the larger one.
+A f 5/8
+C Max[3/5, 5/8]
+H Give both the same bottom.
+H 3/5 = 24/40. What is 5/8 with 40 below?
+W 3/5 = 24/40 and 5/8 = 25/40. So 5/8 is larger.
+S 3/5 => Larger parts are not enough: compare 24/40 and 25/40.
+T Which fraction of an hour are 45 minutes?
+A f 3/4
+C 45/60
+H How many minutes has an hour?
+H 45/60. Which number divides both?
+W 45/60 = 3/4: 15 divides both.
+S 45/100 => An hour has 60 minutes and not 100.
+L Fold paper before you write rules. The slip behind most others: top and bottom are taken for two numbers that have nothing to do with each other. Then + 9 looks as good as × 4.
+@ adding fractions|5-7|Adding and taking away fractions
+G You add fractions with different bottoms.
+N Equal fractions
+R 1/4 and 2/4 are three quarters: the bottom says what is counted, the top how many of them. Halves and thirds cannot be counted together. So both are cut into sixths first: 1/2 = 3/6 and 1/3 = 2/6. Together that is 5/6.
+X 1/4 + 1/6 => Both can be cut into twelfths: 3/12 + 2/12 = 5/12.
+T What is 2/7 + 3/7?
+A f 5/7
+C 2/7 + 3/7
+H Two sevenths and three sevenths. How many sevenths?
+H Only the tops are added.
+W 2 + 3 = 5, and they are still sevenths: 5/7.
+S 5/14 => The bottom says what is counted. Sevenths stay sevenths.
+T What is 1/2 + 1/3?
+A f 5/6
+C 1/2 + 1/3
+H Which number is in the 2 times table and in the 3 times table?
+H Cut both into sixths: 1/2 = 3/6.
+W 3/6 + 2/6 = 5/6.
+S 2/5 => 2/5 is less than 1/2, and something was added to 1/2. Tops and bottoms cannot be added on their own.
+S 2/6 => The parts are sixths, but 1/2 is 3 sixths and 1/3 is 2 sixths.
+T What is 3/4 − 1/6?
+A f 7/12
+C 3/4 - 1/6
+H Which number is a multiple of 4 and of 6?
+H 12: 3/4 = 9/12, and 1/6 = ?/12
+W 9/12 − 2/12 = 7/12.
+S 2/2 => Tops and bottoms cannot be taken away on their own. Write both as twelfths.
+S 1 => Tops and bottoms cannot be taken away on their own. Write both as twelfths.
+S 8/12 => 1/6 is 2/12, and not 1/12.
+T What is 1 1/2 + 3/4?
+A f 9/4
+C 3/2 + 3/4
+H Write 1 1/2 as one fraction first.
+H 3/2 = 6/4
+W 6/4 + 3/4 = 9/4, which is 2 1/4.
+S 5/4 => That is 1/2 + 3/4. The whole 1 is still missing.
+S 1 4/6 => Tops and bottoms cannot be added on their own.
+T Tom drinks 1/3 of a bottle, and Ada drinks 2/5. Which fraction is left?
+A f 4/15
+C 1 - 1/3 - 2/5
+H How much have both drunk together?
+H 5/15 + 6/15 = 11/15 are gone.
+W 1/3 + 2/5 = 11/15. So 4/15 are left.
+S 11/15 => That is what both have drunk. The question is what is left.
+S 5/8 => Tops and bottoms cannot be added on their own.
+L The slip 1/2 + 1/3 = 2/5 comes back for years. Ask whether 2/5 can be right: it is less than the half one began with. A guess before each sum helps more than another rule. For grade 7: let them find two different fractions that add up to 1/2.
+@ multiplying fractions|6-7|Multiplying and dividing by fractions
+G You multiply and divide fractions, and know why the result can be smaller or larger.
+N Equal fractions
+R Half of 3/4 is 3/8: "of" means times. Tops are multiplied with each other, and so are bottoms. Dividing by 1/4 asks how many quarters fit into it: 3 : 1/4 = 12. So dividing by a fraction is multiplying by it turned over.
+X 2/3 : 4/5 => 2/3 × 5/4 = 10/12 = 5/6
+T What is 2/3 × 4/5?
+A f 8/15
+C 2/3 4/5
+H Top times top.
+H And bottom times bottom.
+W 2 × 4 = 8 and 3 × 5 = 15: 8/15.
+S 6/8 => Here it is times and not plus.
+S 10/12 => That is 2/3 : 4/5. For times nothing is turned over.
+T How much is 3/4 of 20?
+A n 15
+C 20 3/4
+H How much is 1/4 of 20?
+H 5. And three times as much?
+W 20 : 4 = 5, and 3 × 5 = 15.
+S 5 => That is only one quarter.
+S 17 => 3/4 of 20 means three of four equal parts of 20.
+T What is 5 : 1/2?
+A n 10
+C 5/(1/2)
+H How many halves fit into 5?
+H Two halves fit into every whole.
+W 2 halves in every whole, so 5 × 2 = 10.
+S 5/2 => That is 5 : 2. Here it is asked how many halves fit into 5.
+S 2.5 => That is 5 : 2. Here it is asked how many halves fit into 5.
+T What is 3/8 : 3/4?
+A f 1/2
+C (3/8)/(3/4)
+H Turn the second fraction over.
+H 3/8 × 4/3
+W 3/8 × 4/3 = 12/24 = 1/2.
+S 9/32 => That is times. For division the second fraction is turned over first.
+S 2 => The first fraction was turned over. It has to be the second one.
+T A recipe needs 2/3 cup of milk. How much is needed for half of the recipe? (in cups)
+A f 1/3
+U cups
+C 2/3/2
+H Half of two thirds.
+H Two things, halved, are one of them.
+W Half of 2/3 is 1/3.
+S 4/3 => That is twice as much.
+S 3/2 => Half of 2/3 means that the top is halved: two things become one.
+L "Times makes larger" has to be unlearned here. Let them guess before each sum: larger or smaller than the first number? Turning over the wrong fraction shows at once that way.
+@ decimals|4-6|Decimal numbers
+G You compare decimal numbers and calculate with them.
+N Tenths and hundredths
+R In 3.47 the 4 stands for tenths and the 7 for hundredths. A 0 at the end changes nothing: 0.5 = 0.50. So numbers can be given equally many places before they are compared or added, point below point.
+X 2.5 + 0.75 => 2.50 + 0.75 = 3.25
+T Which is larger, 0.7 or 0.65? Write the larger one.
+A n 7/10
+C Max[7/10, 65/100]
+H Write both with two places.
+H 0.70 and 0.65
+W 0.70 is larger than 0.65.
+S 0.65 => 65 is larger than 7, but here 70 hundredths stand against 65 hundredths.
+T What is 3.4 + 0.27?
+A n 367/100
+C 34/10 + 27/100
+H Write the points below each other.
+H 3.40 + 0.27
+W 3.40 + 0.27 = 3.67
+S 0.61 => The points have to stand below each other: 3.40 and 0.27.
+S 6.1 => The points have to stand below each other: 3.40 and 0.27.
+T What is 5 − 1.35?
+A n 365/100
+C 5 - 135/100
+H Write 5 as 5.00.
+H From 1.35 to 2 it is 0.65.
+W 5.00 − 1.35 = 3.65
+S 4.35 => From 1.35 to 5 it is less than 4: to 2 it is 0.65, and then 3 more.
+S 3.75 => Nearly: 0.35 + 0.65 make a whole one.
+T What is 0.3 × 0.4?
+A n 12/100
+C 3/10 4/10
+H What is 3 × 4?
+H Tenths times tenths are hundredths.
+W 3 × 4 = 12, and the result has two places: 0.12.
+S 1.2 => 0.3 of 0.4 must be less than 0.4.
+S 0.7 => That is plus.
+T A bottle holds 0.75 litres. How many litres are in 6 bottles?
+A n 45/10
+U litres|litre|l|liters|liter
+C 75/100 6
+H How much are 2 bottles?
+H 2 bottles hold 1.5 litres.
+W 2 bottles are 1.5 litres, 6 are three times that: 4.5 litres.
+S 45 => 6 bottles of less than a litre are less than 6 litres.
+S 0.45 => One bottle alone holds more than that.
+L Whoever thinks that 0.65 is larger than 0.7 reads the places behind the point as a whole number. Write prices or lengths beside it. In some countries a comma stands in place of the point: both are read here.
+@ percentages|6-8|Percentages
+G You find a part, a percentage and the whole.
+N Fractions and decimals
+R 1 % is one of a hundred. So 25 % of 80 is a quarter of 80, which is 20. Always ask first: what is the whole, the 100 %? When a price rises by 20 %, the new one is 120 % of the old one.
+X 15 % of 60 => 10 % is 6, 5 % is half of that, 3. Together 9.
+T What is 30 % of 50?
+A n 15
+C 50 30/100
+H What is 10 % of 50?
+H 10 % is 5. And three times that?
+W 10 % of 50 is 5, so 30 % is 15.
+S 20 => 30 % of 50 is not 50 − 30. 10 % are 5.
+S 1500 => Percent means hundredths: divide by 100 as well.
+T 12 of 48 pupils come by bus. What percentage is that?
+A n 25
+U %|percent|per cent
+C 100 12/48
+H Which fraction of all of them is it?
+H 12/48 = 1/4
+W 12/48 = 1/4 = 25 %.
+S 12 => 12 would be right if there were 100 pupils.
+S 400 => It has to be 12/48 and not 48/12: the whole stands below.
+S 4 => It is every fourth one. What percentage is a quarter?
+T A jacket costs 80 euros. It gets 15 % cheaper. What does it cost now, in euros?
+A n 68
+U euros|euro|€|eur
+C 80 85/100
+H What is 10 % of 80, and what is 5 %?
+H 15 % of 80 is 12.
+W 15 % of 80 is 12, and 80 − 12 = 68 euros.
+S 12 => That is what it gets cheaper by.
+S 65 => 15 % of 80 is not 15 euros.
+S 92 => It gets cheaper.
+T 30 % of a number is 60. What is the number?
+A n 200
+C 60/(30/100)
+H How much is 10 % of it?
+H 10 % is 20.
+W 10 % is 60 : 3 = 20, so 100 % is 200.
+S 18 => That is 30 % of 60. Here 60 is the part, and the whole is wanted.
+S 78 => 60 is the part and not the whole.
+T A price rises by 10 % and then falls by 10 %. What percentage of the first price is it then?
+A n 99
+U %|percent|per cent
+C 100 110/100 90/100
+H Begin with a price of 100.
+H 100 becomes 110. What is 10 % of 110?
+W 100 becomes 110. 10 % of that is 11, so 99 are left: 99 %.
+S 100 => The second 10 % are taken of 110 and not of 100.
+S 101 => It falls by 10 % of 110, and that is 11.
+L The question behind every task is: of what? Let them write "100 % is ..." before each sum. The last task is worth a talk: why is it less than before, and would it be the same the other way round?
+@ ratios|6-8|Ratio and proportion
+G You share in a ratio and calculate from one amount to another.
+N Multiplying, simple fractions
+R If 3 pens cost 6 euros, then 1 pen costs 2 and 5 pens cost 10: go by way of one. 2 : 3 means that for every 2 parts of the one there are 3 of the other. That makes 5 parts together.
+X Share 20 in the ratio 2 : 3 => 5 parts, each of them 4. So 8 and 12.
+T 4 notebooks cost 6 euros. What do 10 notebooks cost, in euros?
+A n 15
+U euros|euro|€|eur
+C 10 6/4
+H What does one notebook cost?
+H One costs 1.50 euros.
+W One costs 6 : 4 = 1.50 euros, ten cost 15 euros.
+S 12 => 6 more notebooks do not cost 6 euros more. What does one cost?
+S 60 => 6 euros is the price of four and not of one.
+T Paint is mixed from blue and white in the ratio 2 : 5. How much white belongs to 6 litres of blue?
+A n 15
+U litres|litre|l|liters|liter
+C 6 5/2
+H How many litres is one part?
+H 2 parts are 6 litres, so one part is 3 litres.
+W One part is 3 litres. 5 parts are 15 litres.
+S 9 => From 2 to 6 it is × 3 and not + 4.
+S 2.4 => It was calculated the wrong way round: there is more white than blue.
+T Share 35 euros in the ratio 3 : 4. What is the larger share, in euros?
+A n 20
+U euros|euro|€|eur
+C 35 4/7
+H How many parts are there together?
+H 7 parts, each of 5 euros.
+W 3 + 4 = 7 parts, 35 : 7 = 5. The larger share is 4 × 5 = 20 euros.
+S 15 => That is the smaller share.
+S 5 => That is one part. The larger share has four of them.
+T On a map of 1 : 50000 two places are 6 cm apart. How far is that really, in km?
+A n 3
+U km|kilometres|kilometers
+C 6 50000/100000
+H 1 cm on the map is 50000 cm in reality.
+H 50000 cm are 500 m.
+W 1 cm is 500 m, so 6 cm are 3000 m = 3 km.
+S 30 => 50000 cm are 500 m and not 5 km.
+S 300000 => That is in cm. 100000 cm are one km.
+T 3 people paint a fence in 4 hours. How long do 6 people need if all work equally fast? (in hours)
+A n 2
+U hours|hour|h
+C 3 4/6
+H Do more people need more time or less?
+H One alone would need 12 hours.
+W It is 12 hours of work. 12 : 6 = 2 hours.
+S 8 => More people are done sooner.
+L The last task is there on purpose: not everything that grows grows together. Ask for "what happens if it is twice as much" before each sum. + 4 in place of × 3 is the slip to look out for.
+@ negative numbers|6-7|Negative numbers
+G You calculate with numbers below zero.
+N The number line
+R On the number line it goes to the left for ever: −1, −2, −3. Adding a negative number is going to the left. Taking one away is going to the right, because a debt that is taken away makes one richer: 5 − (−3) = 8. Two different signs give minus for times and divided by, and two equal ones give plus.
+X −4 − (−7) => −4 + 7 = 3
+T It is −3 °C, and it gets 8 degrees warmer. What is the temperature then, in °C?
+A n 5
+U °c|degrees|°|c
+C -3 + 8
+H Go to the right from −3.
+H 3 steps to zero. And how many are left?
+W −3 + 8 = 5
+S 11 => It begins below zero. First 3 degrees are needed to reach zero.
+S -11 => Warmer is to the right.
+T What is −6 − 5?
+A n -11
+C -6 - 5
+H Where does taking away go on the number line?
+H From −6 five steps to the left.
+W From −6 five steps to the left: −11.
+S -1 => That is −6 + 5.
+S 11 => Two minus signs give plus only for times, or when they stand beside each other. Here it goes on to the left.
+S 1 => Taking away goes to the left.
+T What is 4 − (−9)?
+A n 13
+C 4 - (-9)
+H What happens if a debt is taken away?
+H Two minus signs beside each other become a plus.
+W 4 + 9 = 13
+S -5 => That is 4 − 9. Taking away a negative number makes it larger.
+T What is −7 × (−6)?
+A n 42
+C (-7) (-6)
+H Multiply without the signs first.
+H Are both signs equal?
+W 7 × 6 = 42, and two equal signs give plus.
+S -42 => Two equal signs give plus.
+S -13 => That is plus and not times.
+T What is −20 : 4 + 3?
+A n -2
+C -20/4 + 3
+H Dividing comes before adding.
+H −20 : 4 = −5
+W −5 + 3 = −2
+S -8 => From −5 three steps to the right.
+S 8 => −20 : 4 has two different signs, so it is −5.
+L "Minus and minus is plus" is the source of most wrong answers here, because it is used for −6 − 5 as well. Say it in full: for times, and for two signs beside each other. A lift with floors below the ground helps many.
+@ order of operations|5-7|Which part comes first
+G You know what is calculated first when there are several signs.
+N The four basic operations
+R Brackets come first, then powers, then times and divided by, then plus and minus. What has the same rank goes from the left to the right. Then everybody gets the same result from the same line.
+X 20 − 2 × (3 + 4) => The brackets are 7, twice that is 14, and 20 − 14 = 6.
+T What is 3 + 4 × 5?
+A n 23
+C 3 + 4 5
+H Is there a times in it?
+H 4 × 5 comes first.
+W 4 × 5 = 20, and 3 + 20 = 23.
+S 35 => That is (3 + 4) × 5. Without brackets times comes first.
+T What is (12 − 4) × 2?
+A n 16
+C (12 - 4) 2
+H Begin in the brackets.
+H 8 × 2
+W 12 − 4 = 8, and 8 × 2 = 16.
+S 4 => That is 12 − 4 × 2. The brackets come first.
+T What is 20 − 8 + 5?
+A n 17
+C 20 - 8 + 5
+H Plus and minus have the same rank.
+H Go from the left to the right.
+W 20 − 8 = 12, and 12 + 5 = 17.
+S 7 => That is 20 − (8 + 5). Go from the left to the right.
+T What is 2 × 3²?
+A n 18
+C 2 3^2
+H The small 2 belongs only to the 3.
+H 3² = 9
+W 3² = 9, and 2 × 9 = 18.
+S 36 => That is (2 × 3)². The power belongs only to the 3.
+S 12 => 3² is 3 × 3 and not 3 × 2.
+T What is 24 : 4 × 3?
+A n 18
+C 24/4 3
+H Times and divided by have the same rank.
+H Go from the left to the right: 24 : 4
+W 24 : 4 = 6, and 6 × 3 = 18.
+S 2 => That is 24 : (4 × 3). Go from the left to the right.
+L Words such as BODMAS or PEMDAS mislead: they sound as if division came before multiplication. Let them put brackets into 3 + 4 × 5 so that something else comes out.
+@ area and perimeter|4-6|Area and perimeter
+G You tell the line around a figure from the area inside, and work out both.
+N Multiplication, cm and m
+R The perimeter is the way around: all sides together, in cm. The area says how many squares of 1 cm fit into it, in cm². For a rectangle that is length times width. A triangle is half of a rectangle.
+X A rectangle of 5 cm by 3 cm => Around it: 5 + 3 + 5 + 3 = 16 cm. Inside: 5 × 3 = 15 cm².
+T What is the area of a rectangle of 8 cm by 5 cm, in cm²?
+A n 40
+U cm²|cm2|cm^2|square centimetres|square centimeters|sq cm
+C 8 5
+H How many squares lie in one row?
+H 8 in a row, and 5 rows.
+W 8 × 5 = 40 cm²
+S 26 => That is the perimeter, the way around.
+S 13 => That is one length and one width. For the area they are multiplied.
+T What is the perimeter of the same rectangle, 8 cm by 5 cm, in cm?
+A n 26
+U cm|centimetres|centimeters
+C 2 (8 + 5)
+H Go once around it.
+H Every side is there twice.
+W 8 + 5 + 8 + 5 = 26 cm
+S 40 => That is the area.
+S 13 => That is only half of the way: every side is there twice.
+T A square has a perimeter of 36 m. What is its area, in m²?
+A n 81
+U m²|m2|m^2|square metres|square meters|sq m
+C (36/4)^2
+H How long is one side?
+H All four sides are equal: 36 : 4
+W A side is 36 : 4 = 9 m long, and 9 × 9 = 81 m².
+S 9 => That is one side.
+S 1296 => 36 m is the way around all four sides, and not one side.
+T A triangle has a base of 10 cm and a height of 6 cm. What is its area, in cm²?
+A n 30
+U cm²|cm2|cm^2|square centimetres|square centimeters|sq cm
+C 10 6/2
+H How large is the rectangle around it?
+H The triangle is half of it.
+W 10 × 6 = 60, and half of that is 30 cm².
+S 60 => That is the rectangle around it. The triangle is half of it.
+S 16 => Base and height are multiplied and not added.
+T A room of 4 m by 3.5 m gets a new floor for 20 euros a square metre. What does it cost, in euros?
+A n 280
+U euros|euro|€|eur
+C 4 35/10 20
+H How many square metres has the room?
+H 4 × 3.5 = 14
+W 4 × 3.5 = 14 m², and 14 × 20 = 280 euros.
+S 300 => 4 × 3.5 is 14: twice 3.5 is 7.
+S 150 => The floor is an area: 4 × 3.5 square metres.
+L Both words are mixed up as long as they are only words. A string around a table and sheets of paper upon it make the difference clear. For the quick ones: which rectangle with a perimeter of 20 cm has the largest area?
+@ linear equations|7-9|Linear equations
+G You find the unknown number by doing the same on both sides.
+N Negative numbers, brackets
+R An equation is like a pair of scales in balance. It stays in balance if the same is done on both sides. So everything beside x is taken away step by step, until x stands alone. The check: put your number into the first line.
+X 3x + 5 = 20 => Take 5 away on both sides: 3x = 15. Divide by 3: x = 5. Check: 15 + 5 = 20.
+T Solve x + 7 = 12.
+A r 5
+C x /. Solve[x + 7 == 12, x]
+H What has to go so that x stands alone?
+H Take 7 away on both sides.
+W x = 12 − 7 = 5
+S 19 => 19 + 7 is not 12. Take the 7 away on both sides.
+T Solve 4x − 3 = 17.
+A r 5
+C x /. Solve[4 x - 3 == 17, x]
+H Add 3 on both sides first.
+H 4x = 20
+W 4x = 20, so x = 5.
+S 3.5 => 17 − 3 is wrong here: the − 3 goes away by adding 3.
+S 7/2 => 17 − 3 is wrong here: the − 3 goes away by adding 3.
+S 20 => That is 4x. Divide by 4.
+T Solve 5x + 2 = 3x + 10.
+A r 4
+C x /. Solve[5 x + 2 == 3 x + 10, x]
+H Bring all x to one side.
+H Take 3x away on both sides: 2x + 2 = 10
+W 2x + 2 = 10, 2x = 8, x = 4.
+S 1 => 5x and 3x stand on different sides, so 3x is taken away and not added.
+S 6 => The 2 has to be taken away from the 10 and not added.
+T Solve 2(x − 3) = 10.
+A r 8
+C x /. Solve[2 (x - 3) == 10, x]
+H Divide both sides by 2 first, or multiply out the brackets.
+H x − 3 = 5
+W x − 3 = 5, so x = 8.
+S 6.5 => The 2 multiplies the 3 as well: 2x − 6.
+S 2 => −3 goes away by adding 3.
+T I think of a number, double it and add 9. That gives 25. What was the number?
+A r 8
+C x /. Solve[2 x + 9 == 25, x]
+H Write it as an equation with x.
+H 2x + 9 = 25
+W 2x + 9 = 25, 2x = 16, x = 8.
+S 17 => It has to be 9 taken away and then halved: 25 − 9 = 16.
+S 16 => That is twice the number.
+L Ask for the check every time: whoever puts the number back in needs nobody who marks the sheet. "To the other side with the other sign" works without being understood; say "the same on both sides" for some weeks before.
+@ straight lines|8-9|Straight lines
+G You read slope and starting point from an equation and find the equation from two points.
+N Coordinates, linear equations
+R In y = 2x + 1 the 1 says where the line crosses the y-axis. The 2 is the slope: one step to the right, two steps up. A line with a negative slope goes down.
+X The line through (0, 3) and (2, 7) => From x = 0 to 2 it goes up by 4, so 2 for each step. It begins at 3. So y = 2x + 3.
+T What is the slope of y = 3x − 5?
+A n 3
+C D[3 x - 5, x]
+H Which number stands before x?
+H One step to the right: by how much does y change?
+W The number before x: 3.
+S -5 => There the line crosses the y-axis.
+S 3x => The slope is only the number before x.
+T Where does y = 3x − 5 cross the y-axis? Write y.
+A n -5
+C 3 x - 5 /. x -> 0
+H On the y-axis x is 0.
+H 3 × 0 − 5
+W For x = 0 it is y = −5.
+S 5 => The minus sign belongs to it.
+S 3 => That is the slope.
+T What is the slope of the line through (1, 2) and (4, 11)?
+A n 3
+C (11 - 2)/(4 - 1)
+H How far is it to the right, and how far up?
+H 3 to the right and 9 up.
+W (11 − 2)/(4 − 1) = 9/3 = 3
+S 1/3 => The way up stands above, and the way to the right below.
+S 9 => That is the way up. It has to be divided by the way to the right.
+T Write the equation of the line with slope 2 through (0, −1).
+A e 2 x - 1
+C 2 x - 1
+H It crosses the y-axis at −1.
+H y = 2x + ?
+W y = 2x − 1
+S 2x+1 => At x = 0 this one is at 1 and not at −1.
+S -x+2 => The slope belongs to x: 2x.
+T At which point do y = x + 1 and y = 7 − x cross? Write it as (x, y).
+A o 3,4
+C {x, y} /. Solve[{y == x + 1, y == 7 - x}, {x, y}][[1]]
+H There both y are equal.
+H x + 1 = 7 − x
+W x + 1 = 7 − x, so 2x = 6 and x = 3. Then y = 4: the point (3, 4).
+S (4,3) => First comes x, and then y.
+L Let them draw first and calculate afterwards. In the notebook, Plot[3 x - 5, {x, -5, 5}] shows each line, and a slider for the slope makes the lesson short: Manipulate[Plot[m x + b, {x, -5, 5}], {m, -3, 3}, {b, -5, 5}].
+@ powers and roots|8-9|Powers and roots
+G You calculate with powers and square roots.
+N Multiplication, negative numbers
+R 2³ means 2 × 2 × 2. In 2³ × 2⁴ there are 3 + 4 = 7 factors, so it is 2⁷. A square root asks backwards: √49 is 7, because 7 × 7 = 49.
+X 3² × 3 => Two factors and one factor: 3³ = 27.
+T What is 2⁵?
+A n 32
+C 2^5
+H 2 × 2 × 2 × 2 × 2
+H 2, 4, 8, ...
+W 2, 4, 8, 16, 32
+S 10 => 2⁵ is not 2 × 5 but five factors 2.
+S 25 => That is 5².
+T Write x³ · x⁴ as one power of x.
+A e x^7
+C x^3 x^4
+H Write out all factors.
+H How many x are there altogether?
+W 3 + 4 = 7 factors: x⁷
+S x^12 => The factors are counted together: 3 + 4.
+S 2x^7 => There is only one product, and no 2 in it.
+T What is √81?
+A n 9
+C Sqrt[81]
+H Which number times itself is 81?
+H 9 × 9
+W 9 × 9 = 81, so √81 = 9.
+S 40.5 => A root is not half of the number.
+S 6561 => That is 81². The question goes the other way round.
+S -9 => (−9)² is 81 too, but the root is agreed to be the one that is not negative.
+T What is √(9 + 16)?
+A n 5
+C Sqrt[9 + 16]
+H The sum stands under the root, so it comes first.
+H √25
+W √25 = 5
+S 7 => √9 + √16 is something else: the sum comes first.
+T What is 2⁻³?
+A f 1/8
+C 2^-3
+H Go on backwards: 2² = 4, 2¹ = 2, 2⁰ = 1, 2⁻¹ = ?
+H Each step halves it.
+W 1, 1/2, 1/4, 1/8
+S -8 => A negative exponent makes a fraction and no negative number.
+S -6 => A negative exponent makes a fraction and no negative number.
+L The row 8, 4, 2, 1, 1/2, 1/4 explains the exponents 0 and −1 better than any rule. √(9 + 16) = 7 comes from the wish to do everything one by one: let them try numbers.
+@ pythagoras|8-9|The theorem of Pythagoras
+G You work out the third side of a triangle with a right angle.
+N Powers and roots
+R In a triangle with a right angle the squares upon the two short sides are together as large as the square upon the longest one: a² + b² = c². c is always the side opposite the right angle.
+X Short sides of 6 cm and 8 cm => 36 + 64 = 100, and √100 = 10 cm.
+T The two short sides are 3 cm and 4 cm. How long is the longest one, in cm?
+A n 5
+U cm
+C Sqrt[3^2 + 4^2]
+H Square both sides and add.
+H 9 + 16 = 25
+W 9 + 16 = 25, and √25 = 5 cm.
+S 7 => The sides themselves cannot be added. The straight way is shorter.
+S 25 => That is c². The root is still missing.
+T The longest side is 13 cm, and one short side is 5 cm. How long is the other one, in cm?
+A n 12
+U cm
+C Sqrt[13^2 - 5^2]
+H Which of them is c?
+H 169 − 25 = 144
+W 169 − 25 = 144, and √144 = 12 cm.
+S 8 => The squares are taken from each other, and not the sides.
+S 144 => The root is still missing.
+S 13.93 => The longest side is given already. So it is c² − a².
+T A ladder of 2.5 m stands 0.7 m from the wall. How high does it reach, in m?
+A n 24/10
+U m
+C Sqrt[(25/10)^2 - (7/10)^2]
+H The ladder is the longest side.
+H 6.25 − 0.49 = 5.76
+W 6.25 − 0.49 = 5.76, and √5.76 = 2.4 m.
+S 1.8 => The squares are taken from each other, and not the lengths.
+S 2.6 => The ladder is the longest side, so it is minus and not plus.
+T Is a triangle with the sides 5, 6 and 8 a right one? Write yes or no.
+A w no
+C 5^2 + 6^2 == 8^2
+H Compare the squares.
+H 25 + 36, and 64
+W 25 + 36 = 61, and 64 is not 61. So no.
+S yes => 25 + 36 is 61, and 8² is 64.
+T How long is the diagonal of a square with sides of 1? Round to two places.
+A d 1.41 ; 2
+C Sqrt[2]
+H The diagonal is the longest side of half the square.
+H 1 + 1 = 2
+W √(1 + 1) = √2 = 1.41...
+S 2 => That is the square of the diagonal.
+S 1 => The diagonal is longer than a side.
+L First of all let them mark the right angle and the side opposite it. Nearly all wrong answers come from a c that is none. For the quick ones: which triangles with whole numbers are there besides 3, 4, 5?
+@ circles|7-9|Circles
+G You work out the way around a circle and the area inside.
+N Area, multiplication of decimals
+R However large a circle is: the way around is always 3.14159... times as long as the way across. This number is called π. So the circumference is 2 π r and the area π r², where r is the way from the middle to the edge.
+X r = 3 cm => Around: 2 × 3.14 × 3 = 18.8 cm. Inside: 3.14 × 9 = 28.3 cm².
+T A circle has a diameter of 14 cm. What is its radius, in cm?
+A n 7
+U cm
+C 14/2
+H The diameter goes through the middle, from edge to edge.
+H Half of it.
+W 14 : 2 = 7 cm
+S 28 => The radius is shorter than the diameter.
+T What is the circumference of a circle with radius 5 cm, in cm? Round to one place.
+A d 31.4 ; 1
+U cm
+C 2 Pi 5
+H Circumference: 2 π r
+H 2 × 3.14159 × 5
+W 2 × π × 5 = 31.4 cm
+S 78.5 => That is the area.
+S 15.7 => That is π r. The whole way around is 2 π r.
+T What is the area of a circle with radius 5 cm, in cm²? Round to one place.
+A d 78.5 ; 1
+U cm²|cm2|cm^2|square centimetres|square centimeters|sq cm
+C Pi 5^2
+H Area: π r²
+H 5² = 25
+W π × 25 = 78.5 cm²
+S 31.4 => That is the circumference.
+S 246.7 => Only the radius is squared, and not π.
+S 314.2 => 10 is the diameter. For the area the radius is needed.
+T A wheel has a diameter of 70 cm. How many metres does it roll in one turn? Round to one place.
+A d 2.2 ; 1
+U m|metres|meters
+C Pi 7/10
+H In one turn it rolls as far as it is around.
+H π × 70 cm
+W π × 70 cm = 219.9 cm = 2.2 m
+S 4.4 => 70 cm is the diameter, so π × 70 and not 2 × π × 70.
+S 219.9 => That is in cm.
+T A pizza of 40 cm across: how many times as large is it as one of 20 cm across?
+A n 4
+C (40/20)^2
+H Compare the areas.
+H π × 20² and π × 10²
+W 400 π against 100 π: 4 times as large.
+S 2 => It is twice as wide and twice as long.
+L Measure first: cans, plates and a tape. Whoever has found 3.1 or 3.2 alone does not forget π. The pizza is the task for the talk at the end: what would be a fair price?
+@ averages|6-8|Mean and median
+G You find the mean and the median and know when they differ.
+N Division
+R For the mean everything is put together and shared out equally. For the median the numbers are put in order, and the one in the middle is taken; with an even number of them the middle of the two middle ones. One very large number pulls the mean up and leaves the median alone.
+X 2, 3, 10 => Mean: 15 : 3 = 5. Median: 3.
+T What is the mean of 4, 8, 6 and 10?
+A n 7
+C Mean[{4, 8, 6, 10}]
+H Add them all up.
+H 28 : 4
+W 28 : 4 = 7
+S 28 => That is the sum. It has to be shared out among the four.
+T What is the median of 7, 1, 9, 3 and 5?
+A n 5
+C Median[{7, 1, 9, 3, 5}]
+H Put them in order first.
+H 1, 3, 5, 7, 9
+W 1, 3, 5, 7, 9: in the middle stands 5.
+S 9 => Put them in order before you take the one in the middle.
+T What is the median of 2, 4, 7 and 20?
+A n 11/2
+C Median[{2, 4, 7, 20}]
+H There are two in the middle.
+H Halfway between 4 and 7.
+W (4 + 7) : 2 = 5.5
+S 8.25 => That is the mean.
+S 4 => There are two in the middle: 4 and 7.
+S 7 => There are two in the middle: 4 and 7.
+T After three tests Ben has a mean of 80 points. How many points does he need in the fourth for a mean of 85?
+A n 100
+U points
+C 4 85 - 3 80
+H How many points does he have altogether after three tests?
+H 240. And how many must there be after four?
+W 4 × 85 = 340, and 340 − 240 = 100 points.
+S 90 => (80 + 90) : 2 is 85, but the 80 count for three tests.
+S 85 => Then the mean would be a little above 80.
+T Five people earn 2, 2, 3, 3 and 40 thousand a month. Which says more about most of them, mean or median?
+A w median|the median
+C Mean[{2, 2, 3, 3, 40}] > 2 Median[{2, 2, 3, 3, 40}]
+H Work out both.
+H The mean is 10. Who earns about that much?
+W The mean is 10, and nobody earns nearly that. The median is 3.
+S mean => The mean is 10, and nobody earns nearly that.
+S the mean => The mean is 10, and nobody earns nearly that.
+L The heights or ways to school of the class make better numbers than any book. Ask: how must one number change so that the mean moves and the median does not?
+@ chance|6-9|Chance
+G You count cases and say how likely something is.
+N Fractions
+R If all cases are equally likely, the chance is the number of good cases, divided by the number of all cases. It lies between 0, never, and 1, always. For two dice count the pairs: there are 36.
+X An even number with one die => 2, 4 and 6 are three of six cases: 3/6 = 1/2.
+T What is the chance of a 5 or a 6 with one die?
+A f 1/3
+C 2/6
+H How many good cases are there, and how many altogether?
+H 2 of 6
+W 2/6 = 1/3
+S 1/6 => That is for only one of the two.
+S 11 => A chance is never more than 1.
+T A bag holds 3 red and 5 blue balls. What is the chance to draw a red one?
+A f 3/8
+C 3/(3 + 5)
+H How many balls are there altogether?
+H 8 balls, and 3 of them are red.
+W 3 of 8: 3/8
+S 3/5 => Below stand all balls and not only the blue ones.
+S 5/8 => That is for blue.
+T A coin is flipped twice. What is the chance of heads both times?
+A f 1/4
+C (1/2)^2
+H Write down all cases: HH, HT, ...
+H HH, HT, TH, TT
+W One of four cases: 1/4
+S 1/3 => One head and one tail can come in two ways, so there are four cases and not three.
+S 1/2 => That is for one flip.
+S 1 => Halves are multiplied here and not added.
+T What is the chance of a sum of 7 with two dice?
+A f 1/6
+C Count[Flatten[Table[a + b, {a, 6}, {b, 6}]], 7]/36
+H Which pairs have the sum 7?
+H 1 + 6, 2 + 5, 3 + 4, and the other way round
+W 6 of 36 pairs: 1/6
+S 1/12 => 1 + 6 and 6 + 1 are two different cases.
+S 1/11 => The eleven sums are not equally likely.
+T A coin showed heads five times in a row. What is the chance of heads next time?
+A f 1/2
+C 1/2
+H Does the coin remember anything?
+H It is a new flip of the same coin.
+W The coin has no memory: 1/2.
+S 1/64 => That is the chance of six heads in a row before the first flip. Five of them are there already.
+S 1/32 => That was the chance of the five that have been there.
+L Let them flip and roll before they count, and put the results of the whole class together: simulate coins shows the same for a thousand throws. The five heads are worth a vote before the sum.
+@ quadratic equations|9-10|Quadratic equations
+G You solve equations with x² in them, and know how many solutions there are.
+N Linear equations, multiplying out brackets, roots
+R x² = 9 has two solutions, 3 and −3. If a product is 0, one of its factors has to be 0: from (x − 2)(x − 5) = 0 follows x = 2 or x = 5. So bring everything to one side and look for two numbers with the right product and the right sum. If none can be seen, the formula always helps: x = (−b ± √(b² − 4ac))/(2a).
+X x² − 7x + 12 = 0 => Two numbers with the product 12 and the sum 7: 3 and 4. So (x − 3)(x − 4) = 0, and x = 3 or x = 4.
+T Solve x² = 49. Write all solutions.
+A r -7,7
+C x /. Solve[x^2 == 49, x]
+H Which numbers have the square 49?
+H There is a negative one too.
+W 7 × 7 = 49 and (−7) × (−7) = 49: x = 7 or x = −7.
+S 24.5 => x² is x times x and not twice x.
+T Write x² + 5x + 6 as a product of two brackets.
+A p (x + 2)(x + 3)
+C Factor[x^2 + 5 x + 6]
+H Which two numbers have the product 6 and the sum 5?
+H 2 and 3
+W 2 × 3 = 6 and 2 + 3 = 5: (x + 2)(x + 3)
+S (x+1)(x+6) => The product is right, but 1 + 6 is 7 and not 5.
+S (x-2)(x-3) => With these signs 5x becomes −5x.
+T Solve x² + 5x + 6 = 0. Write all solutions.
+A r -3,-2
+C x /. Solve[x^2 + 5 x + 6 == 0, x]
+H Use the product from the task before.
+H When is x + 2 = 0, and when is x + 3 = 0?
+W (x + 2)(x + 3) = 0, so x = −2 or x = −3.
+S 2, 3 => x + 2 is 0 for x = −2. Put your numbers into the equation.
+T Solve x² = 4x. Write all solutions.
+A r 0,4
+C x /. Solve[x^2 == 4 x, x]
+H Bring everything to one side. Do not divide by x.
+H x(x − 4) = 0
+W x² − 4x = x(x − 4) = 0, so x = 0 or x = 4.
+S 4 => x = 0 fits too. It gets lost when one divides by x.
+T Solve 2x² − 3x − 2 = 0 with the formula. Write all solutions.
+A r -1/2,2
+C x /. Solve[2 x^2 - 3 x - 2 == 0, x]
+H a = 2, b = −3, c = −2
+H Under the root: 9 + 16 = 25
+W x = (3 ± 5)/4, so x = 2 or x = −1/2.
+S 1/2, -2 => −b is +3 here.
+S 4, -1 => Divide by 2a, which is 4, and not by 2.
+T How many solutions does x² + 2x + 5 = 0 have among the real numbers?
+A n 0
+C Length[Solve[x^2 + 2 x + 5 == 0, x, Reals]]
+H What stands under the root in the formula?
+H 4 − 20
+W 4 − 20 = −16 is negative, and there is no real root of it. So there is no solution.
+S 2 => Under the root there would be 4 − 20, a negative number.
+S 1 => There is one solution only if a 0 stands under the root.
+L The lost solution 0 of x² = 4x is worth five minutes. Show the graphs: where does x² + 2x + 5 meet the axis? Whoever only knows the formula should solve x² = 49 with it once, and see that there are shorter ways.

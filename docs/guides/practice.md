@@ -33,6 +33,8 @@ give me a quadratic equation to solve
 - OneExercise
 - PracticeTopics
 
+For a topic with a short explanation, or for a grade, see the lessons: *lesson on percentages*, *math worksheet for grade 7*.
+
 On the page every exercise has a field. Type your answer and press Enter: it says whether it is right. **Hint** helps without giving the answer away, and **Solution** shows the whole way. The fields and buttons are not printed, so the same page is also the sheet for paper.
 
 ## The same sheet again
