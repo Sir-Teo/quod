@@ -83,7 +83,7 @@ pub fn said(e: &Expr) -> String {
 fn cite(cx: &mut Cx, t: &Thing) {
     match t.sort {
         Star => {
-            source(cx, "IAU Catalog of Star Names", "names, constellations and brightness, 4 April 2022", "CC BY");
+            source(cx, "IAU Catalog of Star Names", "names, constellations and brightness, compared with the list of 25 December 2026 at exopla.net/star-names", "CC BY");
             source(cx, "Wikidata", "distance, temperature, size and mass of stars", "CC0 1.0");
         }
         Deep if t.f[7] == "w" => source(cx, "Wikidata", "distance and brightness", "CC0 1.0"),
@@ -233,6 +233,7 @@ pub fn value(cx: &mut Cx, a: &[Expr]) -> R {
             cx.note(say!("That is {m} times the mass of the Sun", m = v));
             return done(about(m * SUN_KG, 3, "kg"));
         }
+        ("temperature", _) if t.name == "Sun" => cx.note("That is the surface that we see. In the middle it is about 15 million degrees Celsius"),
         ("light", _) => cx.note("Times the light of the Sun, from its radius and its temperature, so only roughly"),
         _ => {}
     }

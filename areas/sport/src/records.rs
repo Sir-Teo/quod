@@ -1,5 +1,5 @@
 //! World records in athletics and swimming, and the distances of races.
-use crate::common::{note, plain, rule, text, value, wikipedia, DAY};
+use crate::common::{note, plain, rule, source, text, value, DAY};
 use quod_area::{pack, unit, Cx, No, Out, Pack, Say, R};
 use quod_expr::Expr;
 use quod_num::{Int, Rat};
@@ -65,7 +65,8 @@ fn found(cx: &mut Cx, e: &Expr) -> R<Vec<[&'static str; 8]>> {
     let (n, who) = (text(&e.args()[0]), text(&e.args()[1]));
     let v: Vec<_> = rows().filter(|r| (r[2] == n || r[2].strip_prefix(n).is_some_and(|x| x.starts_with(", "))) && (who == "both" || r[1] == who)).collect();
     if v.is_empty() { return cx.refuse(No::Undefined, Say::raw(format!("There is no world record of {} for {n} in the table", if who == "both" { "men or women" } else { who }))) }
-    wikipedia(cx, if v[0][0] == "swimming" { "List of world records in swimming, long course, December 2026" } else { "List of world records in athletics, December 2026" });
+    let (who, what) = if v[0][0] == "swimming" { ("Swimming World", "world records in swimming, long course, December 2026") } else { ("Track & Field News", "world records in athletics, December 2026") };
+    source(cx, who, what, "facts, looked up mark by mark");
     note(cx, format!("As of {DAY}{}", if v[0][0] == "swimming" { ", in a pool of 50 m" } else { "" }));
     Ok(v)
 }

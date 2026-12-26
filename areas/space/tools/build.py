@@ -58,7 +58,8 @@ for t,d in wd.items():
     if a and p and abs(a[0]/p[0]-1)>.12: print("DIST",key,a,p)
     conq=best(d,"P59"); 
     ly=""if L is None else (f"{L:.2f}" if L<20 else g(L,3 if L<1000 else 2))
-    if key=="Alpha Centauri": ly="4.39"
+    # Parallax 747.17 mas: Kervella and others 2016, arXiv 1610.06185
+    if key=="Alpha Centauri": ly="4.37"
     mag=n[2] if n else vmag(d); 
     con_=n[1] if n else {"Q10538":"CMa","Q8844":"Cen","Q8853":"Leo","Q8918":"UMa","Q8839":"Cet","Q8866":"Sgr","Q9256":"And","Q10409":"PsA","Q8842":"Vir","Q8921":"Cyg","Q10450":"Ind","Q10486":"Pic","Q9305":"CMi","Q10584":"Ari","Q10529":"Sct","Q10468":"Cep","Q8837":"Dor","Q10576":"Aqr","Q10470":"Car","Q10570":"Tau","Q10580":"Lib","Q8679":"Psc","Q8864":"Peg","Q10433":"Eri","Q8906":"Oph","Q8860":"Ori"}.get(conq[0] if conq else "","?"+str(conq))
     q=lambda x,u: next((g(v[0]) for v in best(d,x) if v[1]==u),"")
@@ -343,5 +344,51 @@ for f in("joviansatfact","saturniansatfact","uraniansatfact","neptuniansatfact")
 print("periods of the fact sheets",put)
 t[0]=t[0].replace("time for one turn, discovery","discovery").replace(". Known moons then",", time for one turn of NASA's Planetary Satellite Fact Sheets. Known moons then")
 open(O+"moons.txt","w").write("\n".join([t[0]]+["\t".join(cur[l.split("\t")[0]]) for l in t[1:] if l])+"\n")
+# Phobos and Deimos stand in a table of another form, marsfact.html: 0.31891 and 1.26244 days
+t=open(O+"moons.txt").read(); t=re.sub(r"(?m)^((?:Phobos)\t(?:[^\t]*\t){5})[\d.]+",r"\g<1>0.3189",t); t=re.sub(r"(?m)^((?:Deimos)\t(?:[^\t]*\t){5})[\d.]+",r"\g<1>1.2624",t); open(O+"moons.txt","w").write(t)
 t=open(O+"exoplanets.txt").read(); assert "\nGAT 1370 b\t" in t
 open(O+"exoplanets.txt","w").write(t.replace("\nGAT 1370 ","\nTeegarden's Star "))
+# A second witness for the planets of other stars: the Encyclopaedia of Exoplanetary Systems (exoplanet.eu, eu.csv). None of
+# its figures is taken; where the two are far apart, the figure is left out, for one of them is wrong and nobody here knows which.
+GEN={'cancri':'cnc','aquarii':'aqr','leonis':'leo','virginis':'vir','ursae minoris':'umi','ursae majoris':'uma','eridani':'eri','ceti':'cet','cygni':'cyg','pegasi':'peg','andromedae':'and','draconis':'dra','bootis':'boo','coronae borealis':'crb','herculis':'her','tauri':'tau','pictoris':'pic','mensae':'men','arae':'ara','librae':'lib','capricorni':'cap','gliese':'gj','gl ':'gj ','fomalhaut':'fomalhaut','reticuli':'ret','octantis':'oct','piscium':'psc','sagittae':'sge','serpentis':'ser','ophiuchi':'oph','scorpii':'sco','hydrae':'hya','horologii':'hor','indi':'ind','canis majoris':'cma','geminorum':'gem','lupi':'lup','lyncis':'lyn','persei':'per','2mass':'2m','j0':'0','j1':'1','j2':'2','proxima centauri':'proxima cen','epsilon':'eps','upsilon':'ups','lambda':'lam','kappa':'kap','alpha':'alf','omega':'ome','gamma':'gam','beta':'bet','omicron':'omi','theta':'tet','eta':'eta',"star":''}
+def letters(n):
+    n=n.lower()
+    for a,b in GEN.items(): n=n.replace(a,b)
+    return re.sub("[^a-z0-9]","",n)
+EU={}
+for r in csv.DictReader(open(D+"eu.csv",encoding="utf-8")):
+    last=r["name"].rsplit(" ",1)[-1]
+    for a in [r["name"]]+r["alternate_names"].split(",")+([a+" "+last for a in r["star_alternate_names"].split(",") if a.strip()] if len(last)==1 else []):
+        if a.strip(): EU.setdefault(letters(a),r)
+num=lambda x: float(x) if re.fullmatch(r"[\d.eE+-]+",x or "") and float(x) else None
+t=open(O+"exoplanets.txt").read().split("\n"); out=collections.Counter(); left=[]
+for i,l in enumerate(t[1:],1):
+    if not l: continue
+    c=(l.split("\t")+[""]*11)[:11]; n=c[0]
+    r=EU.get(letters(n)) or EU.get(letters(re.sub(r" A? ?([b-z])$",r" \1",n))) or EU.get(letters(re.sub(r" ([b-z])$",r" A \1",n)))
+    if not r: out["not in the other catalogue"]+=1; continue
+    for k,v,far_ in((1,(num(r["mass"]) or num(r["mass_sini"]) or 0)*317.83,1.5),(2,(num(r["radius"]) or 0)*11.209,1.3),(3,num(r["orbital_period"]),1.02),(4,num(r["semi_major_axis"]),1.2),(8,(num(r["star_distance"]) or 0)*3.261564,1.2)):
+        if num(c[k]) and v and max(num(c[k])/v,v/num(c[k]))>far_: out[k]+=1; left.append((n,k,c[k],round(v,4))); c[k]=""
+    if c[6] and r["discovered"] and abs(int(c[6])-int(r["discovered"][:4]))>1: out["year"]+=1; c[6]=""
+    t[i]="\t".join(c).rstrip("\t")
+print("planets, left out by column",out)
+t[0]=t[0].split(". A mass, ")[0]+". A mass, radius, period, distance or year far from that of exoplanet.eu (25 December 2026) is left out"
+open(O+"exoplanets.txt","w").write("\n".join(t))
+
+# The list of names as it is today, on the page of the working group (exopla.net/star-names/modern-iau-star-names, exopla.html).
+# It has the light of both where a star is double; that is what the eye sees. Stars that change by themselves keep their old
+# figure, and so does Alrescha, whose new one is a whole magnitude away from that of all other lists. Hipparcos (van Leeuwen 2007, I/311/hip2 of
+# VizieR, hip.csv) is the second witness of the distances.
+page=[[re.sub(r"\s+"," ",html.unescape(re.sub("<[^>]+>","",c))).strip() for c in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>",r,re.S)] for r in re.findall(r"<tr.*?</tr>",open(D+"exopla.html",encoding="utf-8").read(),re.S)]
+now={r[0]:r for r in page if len(r)>15}
+t=[(l.split("\t")+[""]*10)[:10] for l in open(O+"stars.txt").read().rstrip("\n").split("\n")]
+FAR={"Adhara":("405",""),"Alnitak":(None,"Its distance is hard to measure: Hipparcos found about 740 light years, a later measurement about 1,300"),"Shaula":(None,"Its distance is hard to measure: Hipparcos found about 570 light years, the orbits of its stars give 365"),"Thuban":(None,"The star of the north when the pyramids were built. Hipparcos had put it at 303 light years")}
+for c in t[1:]:
+    r=now.get(c[0])
+    if r:
+        assert r[6]==c[2],(c,r)
+        if re.fullmatch(r"-?[\d.]+",r[15]) and float(c[3])-float(r[15])>.15 and c[0] not in("Antares","Rasalgethi","La Superba","Mekbuda","Sheliak","Alrescha"): print("double",c[0],c[3],r[15]); c[3]=f"{float(r[15]):.2f}"
+    if c[0] in FAR: c[4]=FAR[c[0]][0] or c[4]; c[9]=FAR[c[0]][1] or c[9]
+    if c[0]=="Mu Cephei": c[1]="garnet star"
+t[0][0]=t[0][0].replace("(CC BY); distance","(CC BY), compared with the list of 25 December 2026; distance")
+open(O+"stars.txt","w").write("\n".join("\t".join(c).rstrip("\t") for c in t)+"\n")

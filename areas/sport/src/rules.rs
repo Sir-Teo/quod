@@ -26,7 +26,7 @@ fn row(cx: &mut Cx, e: &Expr) -> R<[&'static str; 9]> {
     let Some(l) = SPORTS.text().lines().find(|l| l.split(['|', '\t']).next() == e.as_str()) else { return cx.refuse(No::Input, "This sport is not in the table here") };
     let mut c = l.split('\t');
     let r: [&str; 9] = std::array::from_fn(|_| c.next().unwrap_or(""));
-    source(cx, r[8], "the rules of the game, as in December 2026; compared with the articles of Wikipedia", "facts of the rules, written down for this table");
+    source(cx, r[8], "the rules of the game, as in December 2026", "facts of the rules, written down for this table");
     Ok(r)
 }
 /// `length=105 m;width=68 m` as a list; a part without a name is given back by itself.
@@ -67,6 +67,7 @@ pub fn area(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn ball(cx: &mut Cx, a: &[Expr]) -> R {
     let r = row(cx, &a[0])?;
     if matches!(text(&a[0]), "ice hockey" | "badminton" | "curling") { said(cx, &r) }
+    if text(&a[0]) == "football" { note(cx, "This is association football, soccer; the ball of American football is 11 to 11.25 inches long and weighs 14 to 15 oz, 397 to 425 g") }
     Ok(Out::Done(Expr::list(list(cx, &r, BALL, "ball")?)))
 }
 pub fn goal(cx: &mut Cx, a: &[Expr]) -> R {

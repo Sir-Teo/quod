@@ -33,7 +33,7 @@ pub fn sized(t: &str, unit: &str) -> Expr {
 pub fn round(x: f64, digits: i32) -> Expr {
     if x == 0.0 || !x.is_finite() { return Expr::from(0) }
     let p = digits - 1 - x.abs().log10().floor() as i32;
-    let t = if p <= 0 { format!("{:.0}", (x * 10f64.powi(p)).round() * 10f64.powi(-p)) } else { format!("{x:.*}", p as usize) };
+    let t = if p <= 0 { format!("{:.0}{}", (x * 10f64.powi(p)).round(), "0".repeat(-p as usize)) } else { format!("{x:.*}", p as usize) };
     exact(&t).unwrap_or(Expr::null())
 }
 pub fn about(x: f64, digits: i32, unit: &str) -> Expr {

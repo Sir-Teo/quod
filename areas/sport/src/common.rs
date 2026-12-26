@@ -13,8 +13,8 @@ pub fn source(cx: &mut Cx, who: &str, what: &str, licence: &str) {
     (s.licence, s.retrieved) = (licence.into(), "2026-12-25".into());
     cx.source(Arc::new(s));
 }
-pub fn wikipedia(cx: &mut Cx, what: &str) {
-    source(cx, "Wikipedia", what, "CC BY-SA 4.0");
+pub fn wikidata(cx: &mut Cx, what: &str) {
+    source(cx, "Wikidata", what, "CC0 1.0");
 }
 pub fn rule(a: impl Into<String>, b: Expr) -> Expr {
     Expr::call("Rule", vec![Expr::str(a.into()), b])

@@ -1,5 +1,5 @@
 //! Olympic Games: medals of every country at all Games, places and dates.
-use crate::common::{named, note, plain, rule, text, wikipedia, DAY};
+use crate::common::{named, note, plain, rule, source, text, wikidata, DAY};
 use quod_area::{pack, Cx, No, Out, Pack, Say, R};
 use quod_expr::Expr;
 
@@ -51,6 +51,9 @@ fn game(e: &Expr) -> [&'static str; 4] {
     GAMES.text().lines().filter_map(|l| l.strip_prefix("G\t")?.split('\t').collect::<Vec<_>>().try_into().ok()).find(|g: &[&str; 6]| g[0] == s && g[1].parse() == Ok(y)).map_or([""; 4], |g| [g[2], g[3], g[4], g[5]])
 }
 type Medals = [i64; 3];
+fn medal_source(cx: &mut Cx) {
+    source(cx, "Wikidata and Olympedia", "medals by country, December 2026; what is missing or wrong in Wikidata was looked up on olympedia.org", "CC0 1.0, facts");
+}
 fn row(r: &'static str) -> Option<(&'static str, Medals)> {
     let (n, v) = r.split_once(':')?;
     let v: Vec<i64> = v.split(',').filter_map(|x| x.parse().ok()).collect();
@@ -62,9 +65,10 @@ fn tables() -> impl Iterator<Item = (&'static str, i64, &'static str)> {
 fn medals(cx: &mut Cx, e: &Expr) -> R<Vec<(&'static str, Medals)>> {
     let (y, s) = key(e);
     let Some(t) = tables().find(|t| t.0 == s && t.1 == y) else { return cx.refuse(No::Undefined, Say::raw(format!("The {s} Games of {y} had not taken place when the table was made on {DAY}"))) };
-    wikipedia(cx, "medal tables of all Olympic Games, December 2026");
+    medal_source(cx);
     Ok(t.2.split(';').filter_map(row).collect())
 }
+const ART: &str = "At the Games from 1912 to 1948 there were also medals for art, which are not counted here; some lists count them";
 fn told([g, s, b]: Medals) -> String {
     format!("{g} gold, {s} silver, {b} bronze, {} in all", g + s + b)
 }
@@ -72,7 +76,7 @@ fn told([g, s, b]: Medals) -> String {
 fn limits(cx: &mut Cx, e: &Expr) {
     let (y, s) = key(e);
     note(cx, format!("As of {DAY}: medals are taken away and given to others for years, mostly because of doping"));
-    if s == "summer" && (1912..=1948).contains(&y) { note(cx, "At the Games from 1912 to 1948 there were also medals for art. The International Olympic Committee counts them again since 2021, and some lists leave them out") }
+    if s == "summer" && (1912..=1948).contains(&y) { note(cx, ART) }
     if s == "summer" && NAMES.iter().any(|g| g.0 == y && !g.2) { note(cx, format!("These are the summer Games; there were also winter Games in {y}")) }
     if s == "summer" && y < 1908 { note(cx, "Not everybody agrees which events of the first Games were Olympic") }
 }
@@ -129,14 +133,14 @@ const TOGETHER: &str = "Every team by the name that it had: the Soviet Union, Ea
 pub fn ever(cx: &mut Cx, a: &[Expr]) -> R {
     let who = text(&a[0]);
     let Some((_, m, n)) = sums().into_iter().find(|x| x.0 == who) else { return cx.refuse(No::Undefined, Say::raw(format!("No team with the name {who} has won a medal at the Olympic Games up to 2026"))) };
-    wikipedia(cx, "medal tables of all Olympic Games, December 2026, added up");
+    medal_source(cx);
     let mut v = vec![];
     for k in [0, 1] {
         if n[k] > 0 { v.push(rule(season(k == 0), Expr::str(format!("{}, at {} Games", told(m[k]), n[k])))) }
     }
     if n[0] * n[1] > 0 { v.push(rule("both", Expr::str(told([0, 1, 2].map(|i| m[0][i] + m[1][i]))))) }
     note(cx, format!("As of {DAY}. {TOGETHER}"));
-    note(cx, "The medals for art from 1912 to 1948 are counted, as the International Olympic Committee does since 2021");
+    note(cx, ART);
     Ok(Out::Done(Expr::list(v)))
 }
 pub fn record(cx: &mut Cx, a: &[Expr]) -> R {
@@ -144,9 +148,9 @@ pub fn record(cx: &mut Cx, a: &[Expr]) -> R {
     let at = |x: &(&str, [Medals; 2], [usize; 2])| match want { "summer" => x.1[0], "winter" => x.1[1], _ => [0, 1, 2].map(|i| x.1[0][i] + x.1[1][i]) };
     let mut v = sums();
     v.sort_by_key(|x| std::cmp::Reverse(at(x)));
-    wikipedia(cx, "medal tables of all Olympic Games, December 2026, added up");
+    medal_source(cx);
     note(cx, format!("{} Games up to 2026, by gold. {TOGETHER}", match want { "summer" => "Summer", "winter" => "Winter", _ => "Summer and winter" }));
-    note(cx, "The medals for art from 1912 to 1948 are counted, as the International Olympic Committee does since 2021");
+    note(cx, ART);
     Ok(Out::Done(Expr::list(v.iter().take(10).map(|x| rule(x.0, Expr::str(told(at(x))))).collect())))
 }
 pub fn read_season(t: &str) -> Option<Expr> {
@@ -158,14 +162,14 @@ pub fn is_season(e: &Expr) -> bool {
 }
 pub fn place(cx: &mut Cx, a: &[Expr]) -> R {
     let g = game(&a[0]);
-    wikipedia(cx, "lists of the summer and winter Olympic Games, December 2026");
+    wikidata(cx, "the summer and winter Olympic Games, December 2026");
     note(cx, g[2]);
     if key(&a[0]).0 == 1956 && key(&a[0]).1 == "summer" { note(cx, "The riders were in Stockholm in June, because horses could not enter Australia without a long quarantine") }
     Ok(Out::Done(Expr::str(format!("{}, {}", g[0], g[1]))))
 }
 pub fn card(cx: &mut Cx, a: &[Expr]) -> R {
     let g = game(&a[0]);
-    wikipedia(cx, "lists of the summer and winter Olympic Games, December 2026");
+    wikidata(cx, "the summer and winter Olympic Games, December 2026");
     let mut v = vec![rule("city", Expr::str(g[0])), rule("country", Expr::str(g[1])), rule("dates", Expr::str(g[2]))];
     if let Ok(n) = g[3].parse::<i64>() { v.push(rule("people who took part", Expr::from(n))) }
     if let Some(t) = { let (y, s) = key(&a[0]); tables().find(|t| t.0 == s && t.1 == y) } {

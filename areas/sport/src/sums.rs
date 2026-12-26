@@ -60,6 +60,13 @@ pub fn batting(cx: &mut Cx, a: &[Expr]) -> R {
     note(cx, "Runs divided by the times that the batter was out; innings that ended not out add runs and no time out");
     Ok(Out::Done(rounded(&Rat::frac(r, n), 2)))
 }
+/// Innings that ended not out are no time out.
+pub fn innings(cx: &mut Cx, a: &[Expr]) -> R {
+    let (n, k) = (whole(cx, &a[1], 1, "Innings")?, whole(cx, &a[2], 0, "Not out")?);
+    if k > n { return cx.refuse(No::Input, "There are more innings not out than there are innings") }
+    if k == 0 { note(cx, "Every innings is counted as one that ended out") }
+    batting(cx, &[a[0].clone(), Expr::from(n - k)])
+}
 pub fn strike(cx: &mut Cx, a: &[Expr]) -> R {
     let (r, n) = (whole(cx, &a[0], 0, "Runs")?, whole(cx, &a[1], 1, "Balls")?);
     note(cx, "Runs from 100 balls");
@@ -103,6 +110,37 @@ pub fn handicap(cx: &mut Cx, a: &[Expr]) -> R {
     let more = rating - par;
     note(cx, "Index times slope divided by 113, plus course rating minus par, rounded to a whole number");
     Ok(Out::Done(Expr::int((&(&(&(&h * &slope) * &Rat::frac(1, 113)) + &more) + &Rat::frac(1, 2)).floor())))
+}
+
+fn slope(cx: &mut Cx, s: &Rat) -> R<()> {
+    if *s < Rat::from(55) || *s > Rat::from(155) { return cx.refuse(No::Input, "A slope lies between 55 and 155") }
+    Ok(())
+}
+pub fn differential(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = a.iter().map(number).collect::<Option<Vec<Rat>>>();
+    let Some([score, rating, s]) = v.as_deref() else { return cx.refuse(No::Input, "Numbers are needed, such as a score of 95, a course rating of 73.5 and a slope of 130") };
+    slope(cx, s)?;
+    if score.is_neg() || rating < &Rat::from(20) || score < &Rat::from(18) { return cx.refuse(No::Input, "A round has at least 18 strokes; the course rating is the score that a very good player is expected to have, about 72") }
+    note(cx, "113 divided by the slope, times the score minus the course rating. A handicap index is no single round: it is the mean of the best 8 of the last 20 of these numbers");
+    note(cx, "Very bad holes are cut first (net double bogey), and on days with odd weather the system adds a correction");
+    Ok(Out::Done(rounded(&(&(&(score - rating) * &Rat::from(113)) * &s.recip()), 1)))
+}
+/// The change of a rating: K times what was won minus what was expected.
+pub fn elo(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = [&a[0], &a[1], &a[3]].map(|e| number(e).map_or(0.0, |r| r.to_f64()));
+    let got = match text(&a[2]) { "win" => 1.0, "draw" => 0.5, "loss" => 0.0, _ => return cx.refuse(No::Input, "The game ends with a win, a draw or a loss") };
+    let [own, other, k] = v;
+    if !(1.0..=5000.0).contains(&own) || !(1.0..=5000.0).contains(&other) || !(1.0..=200.0).contains(&k) { return cx.refuse(No::Input, "Ratings lie between 1 and 5000 here, and the factor K between 1 and 200") }
+    let hope = 1.0 / (1.0 + 10f64.powf((other - own) / 400.0));
+    note(cx, format!("K = {k}, times the result {got} minus {hope:.2}, which was expected. The other one's rating changes by as much the other way if K is the same"));
+    note(cx, "K is 40 for new players, 20 for most and 10 above 2400 in FIDE, and often 32 elsewhere. FIDE takes the expected result from a table of two decimals");
+    let c = (k * (got - hope) * 10.0).round() / 10.0;
+    Ok(Out::Done(Expr::real(if c == 0.0 { 0.0 } else { c })))
+}
+pub fn hockey(cx: &mut Cx, a: &[Expr]) -> R {
+    let (w, l, o) = (whole(cx, &a[0], 0, "Wins")?, whole(cx, &a[1], 0, "Losses")?, whole(cx, &a[2], 0, "Losses in overtime")?);
+    note(cx, format!("{w} times 2 and {o} times 1, nothing for {l} losses in regular time. That is the NHL; many leagues in Europe give 3 points for a win in regular time"));
+    Ok(Out::Done(Expr::from(2 * w + o)))
 }
 
 // ---------- decathlon and heptathlon ----------
@@ -195,7 +233,8 @@ pub fn checkout(cx: &mut Cx, a: &[Expr]) -> R {
 /// `X X 9/ 7 2 -`: the balls of a game of bowling as numbers.
 pub fn read_rolls(t: &str) -> Option<Expr> {
     let mut v: Vec<i64> = vec![];
-    for c in t.replace("10", "X").chars() {
+    let t = [("strikes", "X"), ("strike", "X"), ("spare", "/"), ("gutter", "-"), ("miss", "-"), ("10", "X")].iter().fold(t.to_lowercase(), |t, (a, b)| t.replace(a, b));
+    for c in t.chars() {
         match c {
             'x' | 'X' => v.push(10),
             '0'..='9' => v.push(c as i64 - 48),

@@ -56,6 +56,7 @@ pub fn is_told(e: &Expr) -> bool {
 fn cite(cx: &mut Cx) {
     source(cx, "Open Exoplanet Catalogue", "planets of other stars, October 2023", "MIT");
     cx.note(DATED);
+    cx.note("A figure far from that of a second catalogue, exoplanet.eu, is left out");
 }
 fn how(t: &str) -> &'static str {
     match t { "t" => "it darkens its star when it passes in front", "v" => "it makes its star sway", "l" => "its gravity bent the light of a star behind", "i" => "it was photographed", "p" => "it shifts the beat of its star", "a" => "its star wobbles in place", _ => "it stirs the dust around its star" }

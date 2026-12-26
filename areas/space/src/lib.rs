@@ -22,7 +22,7 @@ mod showers;
 mod things;
 use things::Sort::{Asteroid, Comet, Deep, Moon, Star};
 
-const SKY: &str = "IAU Catalog of Star Names, 2022; Wikidata, 2026-12-25; NASA, Hubble's Messier Catalog; NASA/JPL Solar System Dynamics";
+const SKY: &str = "IAU Catalog of Star Names, 2022, compared with exopla.net/star-names of 2026-12-25; Wikidata, 2026-12-25; NASA, Hubble's Messier Catalog; NASA/JPL Solar System Dynamics";
 const BORDERS: &str = "d3-celestial (BSD); IAU borders of the constellations, Roman 1987";
 const MDC: &str = "IAU Meteor Data Center; NASA, meteor showers; Astronomical Almanac, low precision Sun";
 const WORLDS: &str = "Open Exoplanet Catalogue, October 2023";
@@ -61,10 +61,10 @@ const ENTRIES: &[Entry] = &[
     Entry::kind("ZodiacName", "a sign of the zodiac", figures::is_sign).read(figures::read_sign).samples(&[("aries", "\"Aries\""), ("scorpio", "\"Scorpio\"")]),
     Entry::kind("YearDay", "a day of the year, such as 12 May", figures::is_day).read(figures::read_day).said(figures::said_day).samples(&[("12 may", "{5, 12}"), ("march 3rd, 1990", "{3, 3}")]),
     // ---------- stars, galaxies, moons, comets ----------
-    Entry::run("SpaceFacts[thing: SpaceThing] -> List", "what is known of a star, a galaxy, a moon, a comet or an asteroid", Sourced, things::facts).cite(SKY)
+    Entry::run("SpaceFacts[thing: SpaceThing] -> List", "what is known of a star, a galaxy, a moon, a comet or an asteroid", Sourced, things::facts).revision(2).cite(SKY)
         .ask(&["facts about {thing}", "(facts about|tell me about|information about|info on|facts on) {thing}", "what (kind of star is|sort of star is|type of star is) {thing}", "about {thing}"])
         .examples(&[("facts about vega", "{\"name\" -> \"Vega\", \"what it is\" -> \"star\", \"constellation\" -> \"Lyra\", \"brightness\" -> 3/100, \"distance\" -> Quantity[25, \"ly\"], \"spectral type\" -> \"A0Va\", \"surface temperature\" -> Quantity[9550, \"K\"], \"radius in Suns\" -> 141/50, \"mass in Suns\" -> 213/100, \"light in Suns\" -> 60}"), ("SpaceFacts[\"Titan\"][[3]]", "\"diameter\" -> Quantity[5150, \"km\"]"), ("SpaceFacts[\"Zorg\"]", "refused a star, a galaxy")]),
-    Entry::run("SpaceDistance[thing: SpaceThing] -> Any", "how far a star, a galaxy or a nebula is away, and when its light left; for moons, comets and dwarf planets their orbit", Sourced, things::distance).cite(SKY)
+    Entry::run("SpaceDistance[thing: SpaceThing] -> Any", "how far a star, a galaxy or a nebula is away, and when its light left; for moons, comets and dwarf planets their orbit", Sourced, things::distance).revision(2).cite(SKY)
         .ask(&[])
         .examples(&[("SpaceDistance[\"Polaris\"][[1]]", "\"distance\" -> Quantity[432, \"ly\"]"), ("SpaceDistance[\"Polaris\"][[-1]]", "\"its light left\" -> \"432 years ago\"")]),
     Entry::means("SunDistance[] -> Length", "how far the Sun is away, on average", "SpaceDistance[\"Sun\"]")
@@ -73,7 +73,7 @@ const ENTRIES: &[Entry] = &[
     Entry::means("DistanceTo[thing: FarThing] -> Any", "how far a star, a galaxy, a comet or a moon is away", "SpaceDistance[thing]")
         .ask(&["distance to {thing}", "(light|the light) from {thing}", "how long does (light|the light) (from|of|take from|take to reach us from|take to come from) {thing} (take|take to reach us|take to reach the earth|take to get here|need|)", "(distance|distance to|distance of|distance from earth to|distance from the earth to|distance between earth and|light years to) {thing} (from earth|from us|from here|from the earth|) (in km|in kilometers|in kilometres|in miles|in light years|)", "how (far|far away|distant) is {thing} [away] (from earth|from us|from here|from the earth|)", "how (far|far away|distant) is {thing} in (light years|km|kilometers|kilometres|miles)", "how many light years (away is|away|is|to) {thing} [away] (from earth|from us|from here|from the earth|)", "{thing} distance [from earth]", "how far is it to {thing}"])
         .examples(&[("how far is sirius", "{\"distance\" -> Quantity[43/5, \"ly\"], \"in km\" -> Quantity[81400000000000, \"km\"], \"in miles\" -> Quantity[50600000000000, \"miles\"], \"its light left\" -> \"8.6 years ago\"}"), ("distance to the andromeda galaxy", "{\"distance\" -> Quantity[2500000, \"ly\"], \"in km\" -> Quantity[23700000000000000000, \"km\"], \"in miles\" -> Quantity[14700000000000000000, \"miles\"], \"its light left\" -> \"2.5 million years ago\"}"), ("DistanceTo[\"Titan\"]", "Quantity[1221900, \"km\"]")]),
-    Entry::run("SpaceValue[thing: SpaceThing, what: SpaceQuality] -> Any", "one figure of a star, a galaxy, a moon, a comet or an asteroid: brightness, temperature, size, radius, mass, type, period, discovery, light, age", Sourced, things::value).cite(SKY)
+    Entry::run("SpaceValue[thing: SpaceThing, what: SpaceQuality] -> Any", "one figure of a star, a galaxy, a moon, a comet or an asteroid: brightness, temperature, size, radius, mass, type, period, discovery, light, age", Sourced, things::value).revision(2).cite(SKY)
         .ask(&["{what} of [the] (object|star|moon|comet|asteroid|galaxy|) {thing}", "what {what} (does|has) {thing} [have]"])
         .examples(&[("temperature of betelgeuse", "Quantity[3650, \"K\"]"), ("diameter of titan", "Quantity[5150, \"km\"]"), ("spectral type of vega", "\"A0Va\""), ("SpaceValue[\"Orion Nebula\", \"mass\"]", "refused no figure for the mass")]),
     Entry::means("SpaceSize[thing: SpaceThing] -> Any", "how large a star, a moon or an asteroid is", "SpaceValue[thing, \"size\"]")
@@ -97,16 +97,16 @@ const ENTRIES: &[Entry] = &[
     Entry::means("SpaceDiscovery[thing: SpaceThing] -> Any", "who found a moon, a comet or an asteroid, and when", "SpaceValue[thing, \"discovery\"]")
         .ask(&["who discovered {thing}", "who (discovered|found) {thing}", "{thing} (discovery|discoverer)", "when was {thing} (discovered|found)"])
         .examples(&[("who discovered titan", "\"1655 by C. Huygens\"")]),
-    Entry::run("SpaceJourney[thing: SpaceThing, speed: FastSpeed] -> Time", "how long a journey to a star, the Sun or the Moon would take at a speed", Sourced, things::journey).cite(SKY)
+    Entry::run("SpaceJourney[thing: SpaceThing, speed: FastSpeed] -> Time", "how long a journey to a star, the Sun or the Moon would take at a speed", Sourced, things::journey).revision(2).cite(SKY)
         .ask(&["how long (would it take|does it take|will it take|to) [to] (fly|travel|get|go|drive|walk) to {thing} (at|with) {speed}", "(time|travel time|flight time) to {thing} at {speed}", "how long (would it take|does it take|will it take|to) [to] (reach|travel to|get to) {thing} (at|with) {speed}"])
-        .examples(&[("how long would it take to fly to proxima centauri at 17 km/s", "Quantity[74900, \"yr\"]"), ("how long would it take to drive to the moon at 100 km/h", "Quantity[160, \"days\"]"), ("how long would it take to get to alpha centauri at 10% of the speed of light", "Quantity[439/10, \"yr\"]"), ("SpaceJourney[\"Vega\", Quantity[400000, \"km/s\"]]", "refused faster than light")]),
+        .examples(&[("how long would it take to fly to proxima centauri at 17 km/s", "Quantity[74900, \"yr\"]"), ("how long would it take to drive to the moon at 100 km/h", "Quantity[160, \"days\"]"), ("how long would it take to get to alpha centauri at 10% of the speed of light", "Quantity[437/10, \"yr\"]"), ("SpaceJourney[\"Vega\", Quantity[400000, \"km/s\"]]", "refused faster than light")]),
     Entry::run("MoonDistance[moon: MoonName, planet: MoonedPlanet] -> Length", "how far a moon is from its planet", Sourced, things::from_planet).cite(SHEETS)
         .ask(&["how (far|far away) is {moon} from {planet}", "distance (between|from|of) {moon} (and|to|from) {planet}"])
         .examples(&[("how far is titan from saturn", "Quantity[1221900, \"km\"]"), ("how far is titan from jupiter", "refused goes round Saturn")]),
-    Entry::run("ConstellationOf[thing: StarName] -> Text", "the constellation in which a star, a galaxy or a nebula lies", Sourced, things::in_constellation).cite(SKY)
+    Entry::run("ConstellationOf[thing: StarName] -> Text", "the constellation in which a star, a galaxy or a nebula lies", Sourced, things::in_constellation).revision(2).cite(SKY)
         .ask(&["constellation of {thing}", "(constellation of|which constellation is|what constellation is|in which constellation is|in what constellation is|what constellation has|which constellation has|which constellation contains) {thing} (in|part of|located in|found in|)", "{thing} (constellation|star constellation)", "where (is|do i find|can i find) [the star] {thing} [in the sky]"])
         .examples(&[("which constellation is betelgeuse in", "\"Orion\""), ("constellation of vega", "\"Lyra\"")]),
-    Entry::run("SpaceRanking[order: SpaceOrder, count: Integer = 8, from: Integer = 1] -> List", "the brightest, nearest or largest stars, galaxies, nebulae, moons, asteroids or constellations", Sourced, things::ranking).cite(SKY)
+    Entry::run("SpaceRanking[order: SpaceOrder, count: Integer = 8, from: Integer = 1] -> List", "the brightest, nearest or largest stars, galaxies, nebulae, moons, asteroids or constellations", Sourced, things::ranking).revision(2).cite(SKY)
         .ask(&[])
         .examples(&[("brightest star in the night sky", "{\"Sirius\" -> -29/20}"), ("nearest star", "{\"Proxima Centauri\" -> Quantity[17/4, \"ly\"]}"), ("five largest moons", "{\"Ganymede\" -> Quantity[5262, \"km\"], \"Titan\" -> Quantity[5150, \"km\"], \"Callisto\" -> Quantity[4821, \"km\"], \"Io\" -> Quantity[3643, \"km\"], \"Moon\" -> Quantity[3475, \"km\"]}"), ("second largest moon in the solar system", "{\"Titan\" -> Quantity[5150, \"km\"]}"), ("largest asteroid", "{\"Ceres\" -> Quantity[4697/5, \"km\"]}"), ("largest constellation", "{\"Hydra\" -> Quantity[6514/5, \"deg^2\"]}"), ("SpaceRanking[\"nearest stars\", 3, 20]", "refused sure of the first 12")]),
     Entry::run("MoonCount[planet: MoonedPlanet] -> Integer", "how many moons of a planet are known", Sourced, things::moon_count).cite(SHEETS)
@@ -143,7 +143,7 @@ const ENTRIES: &[Entry] = &[
     Entry::run("ConstellationPicture[name: Constellation] -> Picture", "a constellation as it looks in the sky", Sourced, figures::picture).cite(BORDERS)
         .ask(&["draw {name}", "draw the constellation {name}", "(draw|show|picture of|show me|image of|map of|drawing of|what does|plot|sketch) (the constellation|constellation|the constellation of|the) {name} [look like]", "(draw|show|picture of|show me|image of|map of|drawing of|plot) {name} [constellation]", "{name} constellation (picture|map|image|drawing|shape)"])
         .examples(&[("Head[ConstellationPicture[\"Orion\"]]", "Graphics"), ("Part[ConstellationPicture[\"Orion\"], 1, -8]", "Text[\"Betelgeuse\", {-6.65, 0.48}, {-1, 0}]"), ("ConstellationPicture[\"Crux\"][[1, 1]]", "GrayLevel[0.6]")]),
-    Entry::run("ConstellationStars[name: Constellation] -> List", "the stars of a constellation that have a name", Sourced, figures::stars).cite(SKY)
+    Entry::run("ConstellationStars[name: Constellation] -> List", "the stars of a constellation that have a name", Sourced, figures::stars).revision(2).cite(SKY)
         .ask(&["(stars|main stars|brightest stars|names of the stars|which stars are|bright stars) (in|of) (the constellation|constellation|) {name}", "{name} stars"])
         .examples(&[("stars of cassiopeia", "{\"Schedar\" -> 56/25, \"Caph\" -> 57/25, \"Ruchbah\" -> 133/50, \"Segin\" -> 67/20, \"Achird\" -> 173/50, \"Fulu\" -> 369/100, \"Castula\" -> 231/50}")]),
     Entry::means("BrightestStarOf[name: Constellation] -> List", "the brightest star of a constellation", "{First[ConstellationStars[name]]}")
@@ -178,19 +178,19 @@ const ENTRIES: &[Entry] = &[
         .ask(&["(when is|when are|) [the] next {stream} [(meteor shower|meteors)]", "(when is|when are|) [the] next {stream} [(meteor shower|meteors)] after {from}"])
         .examples(&[("NextMeteorShower[\"Perseids\", DateObject[{2026, 12, 31}]][[2]]", "\"best night\" -> \"12 to 13 August 2027\""), ("NextMeteorShower[\"Perseids\", DateObject[{2027, 8, 12}]][[2]]", "\"best night\" -> \"12 to 13 August 2027\""), ("next perseids after 14 august 2027", "NextMeteorShower[\"Perseids\", DateObject[{2027, 8, 14}]]")]),
     // ---------- planets of other stars ----------
-    Entry::run("ExoplanetFacts[planet: ExoplanetName] -> List", "what is known of a planet of another star", Sourced, exoplanets::facts).cite(WORLDS)
-        .ask(&["(facts about|tell me about|information about|exoplanet|planet) {planet}", "about {planet}"])
-        .examples(&[("kepler-22 b", "{\"name\" -> \"Kepler-22 b\", \"star\" -> \"Kepler-22\", \"radius in Earths\" -> 243/100, \"year\" -> Quantity[290, \"days\"], \"distance from its star\" -> Quantity[849/1000, \"au\"], \"temperature\" -> Quantity[250, \"K\"], \"distance from us\" -> Quantity[587, \"ly\"], \"light it gets, Earth = 1\" -> 11/10, \"found in\" -> 2011, \"found because\" -> \"it darkens its star when it passes in front\"}"), ("ExoplanetFacts[\"Kepler-9999 b\"]", "refused a planet of another star")]),
-    Entry::run("PlanetsOf[star: PlanetStar] -> List", "the known planets of a star with the time that each needs for one round", Sourced, exoplanets::of_star).cite(WORLDS)
+    Entry::run("ExoplanetFacts[planet: ExoplanetName] -> List", "what is known of a planet of another star", Sourced, exoplanets::facts).revision(2).cite(WORLDS)
+        .ask(&["(facts about|tell me about|information about|exoplanet|planet) {planet}", "about {planet}", "(size|radius|mass|temperature|year|orbital period|distance) of [the] (planet|exoplanet) {planet}", "how (big|heavy|hot|far|far away) is [the] (planet|exoplanet) {planet}"])
+        .examples(&[("kepler-22 b", "{\"name\" -> \"Kepler-22 b\", \"star\" -> \"Kepler-22\", \"radius in Earths\" -> 243/100, \"year\" -> Quantity[290, \"days\"], \"distance from its star\" -> Quantity[849/1000, \"au\"], \"temperature\" -> Quantity[250, \"K\"], \"distance from us\" -> Quantity[587, \"ly\"], \"light it gets, Earth = 1\" -> 11/10, \"found in\" -> 2011, \"found because\" -> \"it darkens its star when it passes in front\"}"), ("Head[ExoplanetFacts[\"TRAPPIST-1 e\"]]", "List"), ("how big is the planet trappist-1 e", "ExoplanetFacts[\"TRAPPIST-1 e\"]"), ("size of the planet trappist-1 e", "ExoplanetFacts[\"TRAPPIST-1 e\"]"), ("mass of the exoplanet 51 pegasi b", "ExoplanetFacts[\"51 Peg b\"]"), ("ExoplanetFacts[\"Kepler-9999 b\"]", "refused a planet of another star")]),
+    Entry::run("PlanetsOf[star: PlanetStar] -> List", "the known planets of a star with the time that each needs for one round", Sourced, exoplanets::of_star).revision(2).cite(WORLDS)
         .ask(&["planets of {star}", "(planets|exoplanets|known planets|the planets|list the planets) (of|around|orbiting) [the star] {star}", "{star} (planets|system|exoplanets)"]).cards(&[("Where water could be liquid", "HabitableZoneOf[star]")])
         .examples(&[("planets of trappist-1", "{\"TRAPPIST-1 b\" -> Quantity[1511/1000, \"days\"], \"TRAPPIST-1 c\" -> Quantity[1211/500, \"days\"], \"TRAPPIST-1 d\" -> Quantity[81/20, \"days\"], \"TRAPPIST-1 e\" -> Quantity[61/10, \"days\"], \"TRAPPIST-1 f\" -> Quantity[4603/500, \"days\"], \"TRAPPIST-1 g\" -> Quantity[247/20, \"days\"], \"TRAPPIST-1 h\" -> Quantity[1877/100, \"days\"]}"), ("PlanetsOf[\"Vega 9\"]", "refused a star with known planets")]),
-    Entry::run("PlanetCountOf[star: PlanetStar] -> Integer", "how many planets of a star are known", Sourced, exoplanets::count).cite(WORLDS)
+    Entry::run("PlanetCountOf[star: PlanetStar] -> Integer", "how many planets of a star are known", Sourced, exoplanets::count).revision(2).cite(WORLDS)
         .ask(&["number of planets of {star}", "how many (planets|exoplanets|known planets) (does|has|orbit|are around|are there around|circle|go around|are orbiting) [the star] {star} (have|got|)", "number of (planets|exoplanets) (of|around) [the star] {star}"]).cards(&[("The planets", "PlanetsOf[star]")])
         .examples(&[("how many planets does trappist-1 have", "7")]),
-    Entry::run("ExoplanetCount[] -> Text", "how many planets of other stars are known", Sourced, exoplanets::number).cite(WORLDS)
+    Entry::run("ExoplanetCount[] -> Text", "how many planets of other stars are known", Sourced, exoplanets::number).revision(2).cite(WORLDS)
         .ask(&["how many (exoplanets|extrasolar planets|planets outside our solar system|planets outside the solar system|planets around other stars|planets of other stars) (are known|are there|have been found|have been discovered|are confirmed|do we know|have we found|exist|)", "number of (exoplanets|known exoplanets|confirmed exoplanets)", "exoplanets"])
         .examples(&[("how many exoplanets are known", "\"more than 6,300\"")]),
-    Entry::run("MildExoplanets[count: Integer = 10] -> List", "the nearest small planets at a distance from their star where water could be liquid", Sourced, exoplanets::mild).cite(WORLDS)
+    Entry::run("MildExoplanets[count: Integer = 10] -> List", "the nearest small planets at a distance from their star where water could be liquid", Sourced, exoplanets::mild).revision(2).cite(WORLDS)
         .ask(&["(habitable planets|habitable exoplanets|potentially habitable planets|potentially habitable exoplanets|earth like planets|earth-like planets|planets like earth|earthlike planets|nearest habitable planet|closest habitable planet|nearest habitable planets|nearest earth-like planet|closest earth-like planet|planets where life could exist|planets that could support life|planets in the habitable zone|exoplanets in the habitable zone)", "(closest|nearest) potentially habitable (planet|exoplanet)"])
         .examples(&[("Length[MildExoplanets[3]]", "3"), ("First[MildExoplanets[3]]", "\"Proxima Centauri b\" -> Quantity[211/50, \"ly\"]")]),
     Entry::run("HabitableZone[radius: Number, temperature: Temperature] -> List", "how far from a star water could be liquid on a planet, from the radius of the star in Suns and its temperature", Machine, exoplanets::habitable).cite(ZONE)
@@ -235,15 +235,15 @@ const ENTRIES: &[Entry] = &[
     Entry::run("MoonWalkerCount[] -> Integer", "how many people have walked on the Moon", Sourced, flights::walker_count).cite(FLOWN)
         .ask(&["how many (people|men|humans|astronauts|persons) (have|) (walked|been|landed|stepped|were|set foot) on the moon", "number of people who (walked|have walked|have been) on the moon"]).cards(&[("Who they were", "MoonWalkers[]")])
         .examples(&[("how many people have walked on the moon", "12")]),
-    Entry::run("MoonWalker[place: Integer] -> Text", "who was the first, second or last to walk on the Moon", Sourced, flights::walker).read_off().cite(FLOWN)
+    Entry::run("MoonWalker[place: Integer] -> Text", "who was the first, second or last to walk on the Moon", Sourced, flights::walker).read_off().revision(2).cite(FLOWN)
         .ask(&[])
         .examples(&[("MoonWalker[3]", "\"Pete Conrad\""), ("MoonWalker[13]", "refused Twelve people")]),
     Entry::means("SecondOnMoon[] -> Text", "the second person on the Moon", "MoonWalker[2]")
         .ask(&["(second|the second|2nd|the 2nd) (man|person|human|astronaut) (on|to walk on|to step on|to set foot on|who walked on) the moon", "who was the (second|2nd) (man|person|human|astronaut) (on|to walk on|to step on|to set foot on) the moon", "who was the second on the moon", "who was second on the moon"])
         .examples(&[("who was the second man on the moon", "\"Buzz Aldrin\"")]),
-    Entry::means("LastOnMoon[] -> Text", "the last person who stepped on the Moon", "MoonWalker[-1]")
+    Entry::means("LastOnMoon[] -> Text", "the last person who stood on the Moon", "MoonWalker[-1]")
         .ask(&["(last|the last) (man|person|human|astronaut) (on|to walk on|to step on|to set foot on|who walked on) the moon", "who was the last (man|person|human|astronaut) (on|to walk on|to step on|to set foot on) the moon", "who was the last on the moon", "who was last on the moon"])
-        .examples(&[("who was the last man on the moon", "\"Harrison Schmitt\"")]),
+        .examples(&[("who was the last man on the moon", "\"Eugene Cernan\""), ("MoonWalker[12]", "\"Harrison Schmitt\"")]),
     Entry::run("MoonLanding[] -> DateObject", "when people first landed on the Moon", Sourced, flights::first_landing).cite(FLOWN)
         .ask(&["when was the (moon landing|first moon landing|first manned moon landing|landing on the moon)", "(moon landing|first moon landing|moon landing date|date of the moon landing|date of the first moon landing)", "when did (man|people|humans|we|astronauts|men|neil armstrong|the us|apollo 11|the americans) (first|) (land|walk|step|set foot|arrive|get) on the moon", "what year was the moon landing", "when did (man|people|humans|we) first land on the moon"])
         .examples(&[("when was the first moon landing", "DateObject[{1969, 7, 20}]")]),
@@ -283,6 +283,12 @@ const ENTRIES: &[Entry] = &[
     Entry::relation("TimesBrighter[bright: Number, faint: Number] -> Number", "how many times brighter one magnitude is than another", "100^((faint - bright)/5)").letters(&[("bright", "brighter magnitude"), ("faint", "fainter magnitude")]).cite(LIGHT)
         .ask(&["brightness ratio of two stars|magnitude ratio", "how (many times|much) brighter is (a star of|) magnitude {bright} than (a star of|) magnitude {faint}", "how (many times|much) brighter is magnitude {bright} than {faint}", "brightness ratio of (magnitude|magnitudes) {bright} and [magnitude] {faint}"])
         .examples(&[("how much brighter is magnitude 1 than magnitude 6", "100")]),
+    Entry::relation("MagnitudeStep[difference: Number] -> Number", "how many times brighter a star is for a difference in magnitude", "100^(difference/5)").letters(&[("difference", "difference in magnitude|magnitude difference|difference of magnitudes")]).cite(LIGHT)
+        .ask(&["(magnitude difference|difference in magnitude|difference of magnitudes|difference in magnitudes) [of] {difference} [(how many times brighter|in brightness|brightness ratio|as a ratio|how much brighter)]", "how (many times|much) brighter (is|for) [a] (magnitude difference|difference in magnitude|difference) of {difference} [magnitudes]"])
+        .examples(&[("how many times brighter is a magnitude difference of 5", "100"), ("MagnitudeStep[10]", "10000")]),
+    Entry::relation("LineRedshift[observed: Length, emitted: Length] -> Number", "the redshift of a spectral line, from its wavelength here and at the source", "observed/emitted - 1").letters(&[("observed", "observed wavelength"), ("emitted", "emitted wavelength|rest wavelength")]).cite("OpenStax, Astronomy 2e, 5.6 and 26.5").valid(&["observed > Quantity[0, \"m\"]", "emitted > Quantity[0, \"m\"]"]).taken("Below zero it is a blueshift: the source comes nearer.")
+        .ask(&["redshift of a line|redshift of a spectral line", "redshift (of|for|from) [a line] [(at|of|from)] {emitted} (observed at|seen at|observed as|measured at|shifted to) {observed}", "redshift (of|for) [an] observed [wavelength] {observed} [and] (emitted|rest) [wavelength] {emitted}"])
+        .examples(&[("redshift of 500 nm observed at 600 nm", "1/5"), ("LineRedshift[Quantity[656, \"nm\"], Quantity[656, \"nm\"]]", "0")]),
     Entry::relation("ParallaxDistance[angle: Angle] -> Length", "how far a star is, from how much it seems to move as the Earth goes round the Sun", "Quantity[1, \"pc\"] Quantity[1, \"arcsec\"]/angle").letters(&[("angle", "parallax|parallax angle")]).cite(LIGHT).valid(&["angle > Quantity[0, \"deg\"]"]).units(&["pc", "ly"])
         .ask(&["distance of a star|star distance|parallax distance", "(distance|how far is a star) (from|with|for) [a] parallax [of] {angle}", "parallax [of] {angle} (distance|to distance|in light years|to light years|to parsecs)", "parallax (of|) {angle}"])
         .examples(&[("distance of a star with a parallax of 0.1 arcsec", "Quantity[10, \"pc\"]")]),

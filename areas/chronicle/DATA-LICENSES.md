@@ -1,14 +1,14 @@
 # The data of this area and its licences
 
-`tools/build.py` makes `events.tsv` from the articles of the English Wikipedia in the dump of 3 December 2026 (https://dumps.wikimedia.org), read on 25 December 2026. `quod-data pack` makes `events.pack` from it.
+`tools/build.py` makes `events.tsv` from Wikidata, dump of December 2026 (https://dumps.wikimedia.org/wikidatawiki/), read on 25 December 2026, and from the list by hand beside it. `quod-data pack` makes `events.pack` from it.
 
 | File | Source | Licence |
 | --- | --- | --- |
-| `events.tsv`, `events.pack` | English Wikipedia: dates, places and results from the infoboxes, and the short descriptions of the articles. About 1,200 events, chosen by the number of languages with an article | CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/ |
-| `tools/events.txt` | written for this table: dates, other names and remarks of some 480 events | MIT, as the program |
+| `events.tsv`, `events.pack` | Wikidata: dates, places, the bigger event around an event, and the short descriptions. Some 1,160 events, chosen by the number of languages with an article | CC0 1.0 |
+| `tools/events.txt` | written for this table: dates, other names, winners and remarks of some 490 events. Where Wikidata does not say a date, the row names the page in which it was looked up | MIT, as the program |
 
-**Changed:** dates are brought into one form, links and notes are cut out, texts are cut at the first line. Whoever passes on a changed version of `events.tsv` has to name Wikipedia and keep the licence CC BY-SA 4.0. The code around it stays MIT.
+**What was here before.** Until December 2026 the table was made from the infoboxes of the English Wikipedia (CC BY-SA 4.0). Nothing of its text is left: descriptions are those of Wikidata, remarks are our own. The former table was only read as a witness, to see where the two differ.
 
-**How the dates were checked.** The 480 events of `tools/events.txt` were written down first and then compared with infobox and text of the article. Where the two did not agree, both were looked at, with Wikidata as a third witness for the 120 or so that had been read from it, and the row was settled by hand; it has a `!` in `tools/events.txt` and a remark that says what is disputed. Of all other events only those are in the table whose infobox and short description name the same years, and their day only if the text of the article names it too. Crimes against one person are left out unless the list by hand has them.
+**How the dates were checked.** A day in `tools/events.txt` stays if Wikidata has it too or if its row names a source: governments and archives (history.state.gov, archives.gov, nasa.gov), museums, encyclopaedias and newspapers. Every other event has only as much of its date as Wikidata and the former table share; where they had nothing in common, the event was left out, 52 in all. A row with `!` has a remark that says what is disputed. Who won stands only in the list by hand. Crimes against one person are left out unless that list has them.
 
 Dates before 15 October 1582 are by the Julian calendar. In countries that changed later, a date is marked `old style` with the other one in brackets; where that was not clear, only the year is given.

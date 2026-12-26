@@ -88,11 +88,16 @@ pub fn walker_count(cx: &mut Cx, _: &[Expr]) -> R {
     done(Expr::from(12))
 }
 pub fn walker(cx: &mut Cx, a: &[Expr]) -> R {
-    let k = match a[0].as_i64() { Some(-1) => 12, Some(n @ 1..=12) => n as usize, _ => return cx.refuse(No::Undefined, "Twelve people have walked on the Moon so far") };
+    if a[0].as_i64() == Some(-1) {
+        moon_source(cx);
+        cx.note("He went up the ladder last, on 14 December 1972. Harrison Schmitt had been the last to step out, three days before");
+        return done(text("Eugene Cernan"));
+    }
+    let k = match a[0].as_i64() { Some(n @ 1..=12) => n as usize, _ => return cx.refuse(No::Undefined, "Twelve people have walked on the Moon so far") };
     let w = WALKERS[k - 1];
     moon_source(cx);
     cx.note(say!("With Apollo {n} in {when}", n = w.1, when = w.2));
-    if k == 12 { cx.note("He was the last to step out. Eugene Cernan was the last to leave, on 14 December 1972") }
+    if k == 12 { cx.note("He was the last to step out. Eugene Cernan was the last to leave the Moon, on 14 December 1972") }
     done(text(w.0))
 }
 pub fn first_landing(cx: &mut Cx, _: &[Expr]) -> R {

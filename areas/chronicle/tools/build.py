@@ -1,175 +1,24 @@
 #!/usr/bin/env python3
-"""Makes src/events.tsv out of articles of the English Wikipedia, the short descriptions of its articles and a list by hand.
+"""Makes src/events.tsv out of Wikidata (CC0) and the list by hand beside this file.
 
-    python3 build.py FOLDER
+    python3 build.py FOLDER FORMER.tsv
 
-FOLDER holds `pages.jsonl` (one article a line: `t` its title, `x` its text; dump of 3 December 2026, taken with ranges of
-the multistream file so that only the needed parts are loaded), `cand.tsv` (languages, Wikidata number, title, short
-description) and `items.jsonl` (what Wikidata says, as far as it was read). `events.txt` beside this file is the list by hand.
+FOLDER holds `items.jsonl`, one entity a line as {id, label, desc, n: its languages, P: {property: [[rank, value, qualifiers], ..]}}, cut out of
+the dump of dumps.wikimedia.org with ranges of the multistream file; `wanted.tsv` (number, title) and `names.tsv` (number, English name
+of a place or of a bigger event). FORMER.tsv is an older table that serves as a second witness: it was made from another source.
 
-A day stays only if two say it: the infobox or the text of the article, and the list by hand or the short description. Wikidata is
-only printed beside a disagreement. Where the infobox and
-the short description have different years the event is left out, and what was left out is printed.
+`events.txt` is the list by hand. A day of it stays if Wikidata says it too, or if its row names the source in which it was looked up;
+what has neither is printed and left out. Of all other events the table has only as much of the date as Wikidata and the former table share.
 """
-import collections, html, json, re, sys
+import collections, json, re, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 D = Path(sys.argv[1])
 MONTHS = "January February March April May June July August September October November December".split()
-MON = "|".join(MONTHS)
-
-
-# ---------- wikitext ----------
-
-def close(x, i):
-    """The end of the braces that begin at i."""
-    n = 0
-    for m in re.finditer(r"\{\{|\}\}", x[i:]):
-        n += 1 if m[0] == "{{" else -1
-        if n == 0:
-            return i + m.end()
-    return len(x)
-
-
-def split(x):
-    """The parts of a template between bars that are not inside of anything."""
-    out, n, last = [], 0, 0
-    for m in re.finditer(r"\{\{|\}\}|\[\[|\]\]|\|", x):
-        if m[0] == "|":
-            if n == 0:
-                out.append(x[last:m.start()])
-                last = m.end()
-        else:
-            n += 1 if m[0] in ("{{", "[[") else -1
-    return out + [x[last:]]
-
-
-def bare(x):
-    x = re.sub(r"<!--.*?-->", "", x, flags=re.S)
-    x = re.sub(r"<ref[^>/]*/>|<ref.*?</ref>", "", x, flags=re.S)
-    return html.unescape(x)
-
-
-def infobox(x):
-    x = bare(x)
-    m = re.search(r"\{\{\s*[Ii]nfobox\s+([^\n|]*)", x)
-    if not m:
-        return "", {}
-    f = {}
-    for p in split(x[m.start() + 2:close(x, m.start()) - 2])[1:]:
-        k, _, v = p.partition("=")
-        if v.strip():
-            f.setdefault(k.strip().lower(), v.strip())
-    return m[1].strip().lower(), f
-
-
-def template(m):
-    a = [p.strip() for p in split(m)]
-    name = a[0].lower()
-    v = [p for p in a[1:] if not re.match(r"[a-z_ ]+=", p, re.I)]
-    if re.match(r"(start( |-)?(and end )?dates?|end date|date|start and end date|start-date|film date)", name) and v and re.fullmatch(r"\d{1,4}", v[0]):
-        n = [int(p) for p in v if re.fullmatch(r"\d{1,4}", p)]
-        bc = " BC" if any(p in ("BC", "BCE") for p in v) else ""
-        d = lambda n: (f"{n[2]} {MONTHS[n[1] - 1]} {n[0]}" if len(n) > 2 else f"{MONTHS[n[1] - 1]} {n[0]}" if len(n) > 1 else str(n[0])) + bc
-        return d(n[:3]) if "end dates" not in name and "and end" not in name or len(n) < 4 else d(n[:3]) + " – " + d(n[3:6]) if len(n) == 6 else d(n[:2]) + " – " + d(n[2:4]) if len(n) == 4 else "?"
-    if re.match(r"(start|end|date)", name) and v:
-        return v[0]
-    if name in ("circa", "c.", "ca.", "c", "ca", "circa/sandbox"):
-        return "c. " + (v[0] if v else "") + (" – c. " + v[1] if len(v) > 1 else "")
-    if name in ("snd", "spnd", "spaced ndash", "ndash", "spaced en dash", "en dash", "nbndash", "dash"):
-        return " – "
-    if name in ("nbsp", "space", "thinsp"):
-        return " "
-    if name in ("nowrap", "nobreak", "nobr", "nwr", "small", "ubl", "ublist", "unbulleted list", "plainlist", "plain list", "bulleted list", "flatlist", "longitem", "bold", "b", "no bold", "nobold", "tooltip", "abbr", "center", "hlist", "resize", "big", "flagu", "flagcountry", "flag", "flagdeco", "flagicon", "lang", "langx", "native name", "transliteration", "avoid wrap", "tree list", "collapsible list", "treelist"):
-        if name in ("flagdeco", "flagicon"):
-            return ""
-        if name in ("lang", "langx", "native name", "transliteration"):
-            return v[-1] if v else ""
-        return "\n".join(v[:1] if name in ("flag", "flagcountry", "flagu", "abbr", "tooltip") else v)
-    if name in ("okina", "'"):
-        return "'"
-    if name in ("oldstyledate", "old style date"):
-        return f"OS {v[0]} {v[1]}" if len(v) > 1 else "OS"
-    return ""
-
-
-def plain(x):
-    for _ in range(8):
-        y = re.sub(r"\{\{([^{}]*)\}\}", lambda m: template(m[1]), x)
-        if y == x:
-            break
-        x = y
-    x = re.sub(r"\[\[(?:File|Image):[^\]]*\]\]", "", x)
-    x = re.sub(r"\[\[(?:[^\]|]*\|)?([^\]]*)\]\]", r"\1", x)
-    x = re.sub(r"<br\s*/?>", "\n", x)
-    x = re.sub(r"<[^>]+>", "", x)
-    x = re.sub(r"'{2,}", "", x)
-    return re.sub(r"[ \t\xa0\u202f\u2009]+", " ", x).strip()
 
 
 # ---------- dates ----------
-
-def day(y, m=0, d=0, bc=False, about=False):
-    return (-int(y) if bc else int(y), MONTHS.index(m) + 1 if m else 0, int(d) if d else 0, about)
-
-
-ERA = r"(?: ?(BCE?|AD|CE))?"
-C = r"((?:c\.|ca\.|circa|about|around) ?)?"
-ONE = [
-    (rf"(\d{{1,2}}) ({MON}),? {C}(?:AD )?(\d{{1,4}}){ERA}", lambda g: (g[3], g[1], g[0], g[4], g[2])),
-    (rf"({MON}) (\d{{1,2}}),? {C}(?:AD )?(\d{{1,4}}){ERA}", lambda g: (g[3], g[0], g[1], g[4], g[2])),
-    (rf"({MON}),? {C}(?:AD )?(\d{{1,4}}){ERA}", lambda g: (g[2], g[0], 0, g[3], g[1])),
-    (rf"{C}(?:AD )?(\d{{1,4}}){ERA}(?!\d|s\b|th|st|nd|rd| ?(?:{MON}))", lambda g: (g[1], 0, 0, g[2], g[0])),
-]
-HALF = [(rf"(\d{{1,2}}) ({MON})", lambda g: (g[1], g[0])), (rf"({MON}) (\d{{1,2}})", lambda g: (g[0], g[1])), (rf"({MON})", lambda g: (g[0], 0)), (r"(\d{1,2})", lambda g: (None, g[0]))]
-TO = r"\s*(?:–|—|-|−|to|until|and|/)\s*"
-
-
-def one(t):
-    for r, f in ONE:
-        m = re.match(r, t)
-        if m:
-            y, mo, d, era, c = f([g if g else "" for g in m.groups()])
-            if len(y) < 3 and not era and not re.match(r"AD|c", t):
-                return None, 0, ""
-            return day(y, mo, d, era.startswith("BC"), bool(c)), m.end(), era
-    return None, 0, ""
-
-
-def dates(t):
-    """Begin and end, as the first words of a date field say them; None if they say it in another way."""
-    t = re.sub(r"^(OS )?[*() ]+", "", t.strip()).replace("\n", " ")
-    t = re.sub(r"^(?:from |between )", "", t, flags=re.I)
-    # July 1–3, 1863
-    m = re.match(rf"({MON}) (\d{{1,2}}){TO}(\d{{1,2}}),? (\d{{3,4}}){ERA}", t)
-    if m:
-        a, b = (day(m[4], m[1], k, (m[5] or "").startswith("BC")) for k in (m[2], m[3]))
-        return (a, b) if a < b else None
-    a, n, era = one(t)
-    if a:
-        m = re.match(TO, t[n:])
-        if m:
-            b, k, e = one(t[n + m.end():])
-            if b:
-                if e.startswith("BC") and not era and b[0] < 0:
-                    a = (-abs(a[0]), *a[1:])
-                # 1914–18
-                if 0 < b[0] < 100 and a[0] > 1000 and not b[1]:
-                    b = (a[0] - a[0] % 100 + b[0], *b[1:])
-                return (a, b) if b[:3] > a[:3] or b[0] > a[0] else None
-        return a, None
-    # 1–3 July 1863, 28 June – 4 July 1862, April – May 1940
-    for r, f in HALF:
-        m = re.match(r + TO, t)
-        if m:
-            b, _, _ = one(t[m.end():])
-            if b and b[1]:
-                mo, d = f(m.groups())
-                a = (b[0], MONTHS.index(mo) + 1 if mo else b[1], int(d or 0), b[3])
-                return (a, b) if a[1:3] < b[1:3] else None
-    return None
-
 
 def show(d):
     y, m, k, about = d
@@ -193,39 +42,6 @@ def years(t):
 
 # ---------- the parts of an event ----------
 
-def told(lead, d):
-    """Whether the text of the article says this day too, in one of the two orders."""
-    y, m, k, _ = d
-    if not k:
-        return True
-    a, b = f"{k} {MONTHS[m - 1]}", f"{MONTHS[m - 1]} {k}"
-    return any(re.search(rf"(?<!\d){t}(?!\d)", lead) for t in (a, b)) or bool(re.search(rf"(?<!\d){k}\s?[–-]\s?\d+ {MONTHS[m - 1]}|(?<!\d)\d+\s?[–-]\s?{k} {MONTHS[m - 1]}|{MONTHS[m - 1]} \d+\s?[–-]\s?{k}(?!\d)|{MONTHS[m - 1]} {k}\s?[–-]", lead))
-
-
-def lead(x):
-    x = bare(x)
-    i = x.find("'''")
-    return plain(x[max(i, 0):max(i, 0) + 9000])
-
-
-def place(f):
-    t = plain(f.get("location") or f.get("place") or f.get("location_signed") or f.get("country") or f.get("site") or "")
-    t = re.sub(r"\([^()]*\)|\[[^\]]*\]", "", t.lstrip("* \n").split("\n")[0])
-    t = re.sub(r"\s+,", ",", re.sub(r"\s+", " ", t)).strip(" ,;:.*")
-    return t if 2 < len(t) < 90 and not re.search(r"[{}|=]|https?|°|present-day$|See ", t) and t[0].isupper() else ""
-
-
-def result(f):
-    t = plain(f.get("result") or f.get("outcome") or "").lstrip("* \n").split("\n")[0]
-    t = re.split(r"(?<=[a-z])(?=[A-Z])|,? see\b", re.sub(r"\([^()]*\)|\[[^\]]*\]", "", t))[0].strip(" ,;:.*")
-    return t if 5 < len(t) < 90 and re.search(r"(?i)victory|defeat|stalemate|inconclusive|indecisive|draw\b|armistice|ceasefire|status quo", t) and not re.search(r"[{}|=]|See |https?", t) else ""
-
-
-def part(f):
-    t = bare(f.get("part_of") or f.get("partof") or "")
-    return [re.sub(r"\s*\(.*\)", "", m).split("#")[0] for m in re.findall(r"\[\[([^\]|]*)", t) if m and ":" not in m and len(m) < 60][:4]
-
-
 def broad(r):
     """A conquest or a rising that went on for more than five years is no battle."""
     ends = r[3]
@@ -245,27 +61,6 @@ KINDS = [
 ]
 
 
-def sort_of(title, box, desc, up):
-    if re.search(r"earthquake|occurrence|wildfire|famine|disease|disaster", box):
-        return "disaster"
-    if "country" in box or box == "former subdivision":
-        return "state"
-    if "historical era" in box:
-        return "age"
-    if re.search(r"treaty|council|legislation|document|constitution|summit", box):
-        return "treaty"
-    kind = next((k for k, r in KINDS if re.search(r, title)), "")
-    if "military conflict" in box:
-        return kind if kind in ("battle", "war", "revolution") else "event" if re.search(r"(?i)massacre|crisis|attack|genocide|riot|days|march", title) else "battle" if up else "war"
-    # Only the title says of anything else that it was a war or a battle
-    kind = kind or next((k for k, r in KINDS[3:] if re.search(r, desc or "")), "event")
-    return "event" if kind == "state" else kind
-
-
-WANTED = r"conflict|event|attack|treaty|council|famine|earthquake|country|former|era$|historical|occurrence|summit|outbreak|disaster|wildfire|document|crisis|strike|protest|legislation|constitution"
-BRITISH = r"England|English|Scot|Brit|Irish|Ireland|London|Wales|colon|Massachusetts|Virginia"
-
-
 def shift(d):
     """A day of the Julian calendar in the one of today."""
     y, m, k, a = d
@@ -283,111 +78,226 @@ def mine(t):
     return [d(p) for p in t.split("..")] if t else []
 
 
+# Where the group of the former table was wrong
+REGROUPED = {"Cold War", "Reconquista", "Mongol conquests", "Great Depression", "Meiji Restoration", "Year Without a Summer", "Reign of Terror", "Boston Marathon bombing", "Oklahoma City bombing", "Manchester Arena bombing", "2015 European migrant crisis", "May 68", "Commonwealth of England", "Fascist Italy", "The Fronde", "Black September", "First Fitna", "Washington Naval Conference", "Sicilian Expedition", "Space Race", "Dissolution of Czechoslovakia", "Old Kingdom of Egypt", "Early Dynastic Period of Egypt", "First Intermediate Period of Egypt", "Late Period of Egypt", "Third Intermediate Period of Egypt", "Great Smog of London", "Ottoman Interregnum"}
+
+
+def sort_of(title, is_a, desc):
+    """By the title, then by what Wikidata calls it, then by the description."""
+    kind = next((k for k, r in KINDS if re.search(r, title)), "")
+    if re.search(r"(?i)massacre|crisis|attacks?$|genocide|riot|bombings? of|bombings?$|shooting|trials?$|^Dissolution|^Breakup|reunification|unification", title) and not re.search(r"^Battle|Siege", title):
+        return "event"
+    if title.endswith(" Expedition") and re.search(r"(?i)military|war\b", desc):
+        return "battle"
+    if kind in ("", "battle", "state", "treaty"):
+        for k, r in (("state", r"(?i)historical country|empire|former country|sovereign state|dynasty|kingdom"), ("age", r"(?i)\bera\b|\bage\b|period"), ("disaster", r"(?i)earthquake|eruption|aviation accident|disaster|pandemic|famine|shipwreck|flood|wildfire"), ("treaty", r"(?i)treaty|agreement|council|constitution|\blaw\b|act of|conference|convention"), ("war", r"(?i)\bwar\b|conflict|rebellion|uprising"), ("battle", r"(?i)battle|siege|military operation|campaign")):
+            if not kind and any(re.search(r, a) for a in is_a) or k == "state" == kind:
+                return k
+    if not kind:
+        kind = next((k for k, r in KINDS[1:] if k != "state" and re.search(r, desc)), "event")
+    return kind
+
+
+# ---------- what Wikidata says ----------
+
+def moment(v):
+    """(year, month, day, calendar) of a time value; None if it is known only to the century."""
+    if not (isinstance(v, list) and len(v) == 3 and v[2] in ("J", "G") and v[1] > 8):
+        return None
+    m = re.match(r"([+-])0*(\d+)-(\d\d)-(\d\d)", v[0])
+    return (int(m[1] + m[2]), int(m[3]) if v[1] > 9 else 0, int(m[4]) if v[1] > 10 else 0, v[2]) if m else None
+
+
+def said(j, p):
+    """The values of a property that count: the preferred ones, or all that are not withdrawn. With them, whether they are only about right."""
+    v = [s for s in j["P"].get(p, []) if s[0] != "d"]
+    v = [s for s in v if s[0] == "p"] or v
+    return [(moment(s[1]), any("Q5727902" in q for q in s[2].get("P1480", []))) for s in v if moment(s[1])]
+
+
+def ends(j):
+    """Begin and end: of what lasted, of what existed, or a point in time."""
+    for a, b in (("P580", "P582"), ("P571", "P576")):
+        a, b = said(j, a), said(j, b)
+        if a and b:
+            return a[0], b[-1]
+        if a and not said(j, "P585"):
+            return (a[0],)
+    v = said(j, "P585")
+    return (v[0],) if v else ()
+
+
+def witnesses(j):
+    """All moments that Wikidata has about it, whatever they are, by both calendars."""
+    out = set()
+    for p in ("P585", "P580", "P582", "P571", "P576", "P577", "P1619", "P3999", "P527", "P31", "P1366", "P1365", "P793"):
+        for s in j["P"].get(p, []):
+            if s[0] != "d":
+                for m in [moment(s[1]), *(moment(x) for k in ("P585", "P580", "P582") for x in s[2].get(k, []))]:
+                    if m:
+                        out.add(m[:3])
+                        if m[2]:
+                            out.add(shift((*m[:3], False))[:3] if m[3] == "J" else back(m[:3]))
+    y = years(j["desc"])
+    return out | {(a, 0, 0) for a in y} | days_in(j["desc"])
+
+
+def days_in(t):
+    """The days that a description names: `9–10 November 1938`, `from 5 January to 21 August 1968`, `June 30 to July 2, 1934`."""
+    out = set()
+    M = "|".join(MONTHS)
+    for y in re.findall(r"\b\d{4}\b", t):
+        for a, b, m in re.findall(rf"(?:(\d{{1,2}})(?: ?[–-] ?| to | and ))?(\d{{1,2}})(?:th|st|nd|rd)? ({M})", t):
+            out |= {(int(y), MONTHS.index(m) + 1, int(k)) for k in (a, b) if k}
+        for m, a, b in re.findall(rf"({M}) (\d{{1,2}})(?!\d)(?: ?[–-] ?(\d{{1,2}})(?!\d))?", t):
+            out |= {(int(y), MONTHS.index(m) + 1, int(k)) for k in (a, b) if k}
+        out |= {(int(y), MONTHS.index(m) + 1, 0) for m in re.findall(rf"({M})", t)}
+    return out
+
+
+def back(d):
+    """A day of today's calendar in the Julian one."""
+    y, m, k = d
+    for n in range(0, 20):
+        for yy, mm, kk in ((y, m, k - n), (y, m - 1, k - n + 31), (y, m - 1, k - n + 30), (y, m - 1, k - n + 29), (y, m - 1, k - n + 28), (y - 1, 12, k - n + 31)):
+            if 1 <= mm <= 12 and 1 <= kk <= 31 and (kk > 0):
+                try:
+                    if shift((yy, mm, kk, False))[:3] == d:
+                        return yy, mm, kk
+                except StopIteration:
+                    pass
+    return d
+
+
+same = lambda a, b: a[0] == b[0] and all(x == y or 0 in (x, y) for x, y in zip(a[1:3], b[1:3]))
+full = lambda d: (d[1] > 0) + (d[2] > 0)
+
+
+def former(path):
+    """The days of the older table, and the groups that this program put its events into."""
+    out, group = {}, {}
+    for l in Path(path).read_text(encoding="utf-8").splitlines()[3:]:
+        c = l.split("\t")
+        v = []
+        for t in c[2].split(" to "):
+            m = re.fullmatch(r"(about )?(?:(\d+) )?(?:([A-Z][a-z]+) )?(\d+)( BC)?(?: old style \((.*)\))?", t)
+            v.append(((-1 if m[5] else 1) * int(m[4]), MONTHS.index(m[3]) + 1 if m[3] else 0, int(m[2] or 0), bool(m[1]), bool(m[6])))
+        out[c[0]] = v
+        group[c[0]] = c[4]
+        for n in c[1].split("|"):
+            out.setdefault(n, v)
+    return out, group
+
+
+# ---------- the table ----------
+
 def main():
-    P = {}
-    for l in open(D / "pages.jsonl", encoding="utf-8"):
-        j = json.loads(l)
-        P[j["t"]] = j["x"]
-    W = {}
+    J = {}
     for l in open(D / "items.jsonl", encoding="utf-8"):
         j = json.loads(l)
-        W[j["t"]] = j
-    cand = {}
-    for l in open(D / "cand.tsv", encoding="utf-8"):
-        n, q, t, d = l.rstrip("\n").split("\t")
-        cand[t] = (int(n), d)
-    rows, ask = [], []
-    seen = set()
+        if "P" in j:
+            J[j["id"]] = j
+    names = dict(l.rstrip("\n").split("\t") for l in open(D / "names.tsv", encoding="utf-8"))
+    T = {}
+    for l in open(D / "wanted.tsv", encoding="utf-8"):
+        q, t = l.rstrip("\n").split("\t")[:2]
+        if q in J:
+            T[t] = J[q]
+    old, group = former(sys.argv[2])
+    bare = lambda t: re.sub(r"\s*\((?!\d+ BC)[^)]*\)$", "", t)
+    name = lambda q: re.sub(r"\s*\([^)]*\)$", "", names.get(q, ""))
+    what = lambda j, p: [n for n in (name(s[1]) for s in j["P"].get(p, []) if s[0] != "d" and isinstance(s[1], str)) if n]
+
+    def place(j):
+        v = what(j, "P276")
+        if not v:
+            v = what(j, "P17") if "Flight" not in j.get("label", "") else []
+            return v[0] if len(v) == 1 else ""
+        return ", ".join(dict.fromkeys(v)) if len(v) < 3 else ""
+
+    raw = lambda j: [names.get(s[1], "") for s in j["P"].get("P361", []) if s[0] != "d" and isinstance(s[1], str)]
+    ABOVE = {"Pacific War": "World War II", "Air raids on Japan": "World War II", "Battle of France": "World War II", "Waterloo campaign": "Hundred Days", "Hundred Days": "Napoleonic Wars", "Western Front": "World War I"}
+
+    def bigger(t, j, desc):
+        """What it is a part of, and what that is a part of in turn: a battle of the Eastern Front is one of World War II."""
+        out, todo = [], raw(j)
+        for n in todo:
+            m = re.search(r"World War II?\b", n)
+            up = raw(T[n]) if n in T else []
+            todo += [x for x in [m and m[0], ABOVE.get(bare(n)), *up] if x and x not in todo and x != t and len(todo) < 12]
+        m = re.search(r"World War II?\b", desc)
+        if m and re.match(r"Battle|Siege|Operation", t) and m[0] not in todo:
+            todo.append(m[0])
+        for n in map(bare, todo):
+            if n and n not in out and n != bare(t) and not re.match(r"List of|History of|Conflicts in|Terrorism in", n):
+                out.append(n)
+        return out[:5]
+
+    def row(t, j, v, names, won, note, old_style, sort):
+        desc = j["desc"].strip()
+        y = {abs(d[0]) for d in v}
+        # A description that names other years is about something else, or wrong
+        if desc.startswith("Wikimedia") or any(a > 99 and a not in y for a in map(abs, years(desc))):
+            desc = ""
+        return [j["n"], t, names, v, "" if place(j) == bare(t) else place(j), sort or (group.get(bare(t)) if bare(t) not in REGROUPED else None) or sort_of(t, what(j, "P31"), desc), won or next((f"won by {w}" for w in what(j, "P1346")), ""), bigger(t, j, j["desc"]), desc[:1].upper() + desc[1:], note, old_style]
+
+    rows, ask, seen = [], [], set()
     for l in (HERE / "events.txt").read_text(encoding="utf-8").splitlines():
         if not l or l[0] == "#":
             continue
-        # title, days, other names, who won, a remark, ! and perhaps the sort if the days are settled, or J for the Julian calendar after 1582
-        c = l.split("\t") + [""] * 5
-        t, days, names, won, note, mark = (x.strip() for x in c[:6])
+        c = l.split("\t") + [""] * 7
+        t, days, others, won, note, mark, source, site = (x.strip() for x in c[:8])
         seen.add(t)
-        box, f = infobox(P.get(t, ""))
-        info = dates(plain(f.get("date") or f.get("date_signed") or f.get("date_created") or f.get("event_date") or ""))
-        info = [x for x in info if x] if info else []
-        me = mine(days)
-        n, desc = cand.get(t, (30, ""))
-        lead_ = lead(P.get(t, ""))
-        why = ""
-        if "!" not in mark and "J" not in mark:
-            if info and me:
-                same = lambda a, b: a[0] == b[0] and (a[1] == b[1] or 0 in (a[1], b[1])) and (a[2] == b[2] or 0 in (a[2], b[2]))
-                if len(info) != len(me) or not all(map(same, info, me)):
-                    why = f"infobox {' to '.join(map(show, info))}, list {' to '.join(map(show, me))}"
-            elif t not in P:
-                why = "the article was not read"
-            elif me and not all(told(lead_, x) for x in me):
-                why = f"no infobox, and the text does not say {' to '.join(map(show, me))}"
-            elif not me and not info:
-                why = "no day at all"
-            elif not me:
-                me = info
-        if why:
-            w = W.get(t)
-            ask.append(f"{t}: {why}" + (f"; Wikidata {[(p, v[1][0]) for p in ('P585', 'P580', 'P582') for v in w['P'].get(p, [])]}" if w else "") + f"; {desc}")
+        me, j = mine(days), T.get(t)
+        if not j:
+            ask.append(f"{t}: no entity")
+            j = {"P": {}, "desc": "", "n": 30}
+        w = witnesses(j)
+        lone = [show(d) for d in me if not any(same(d, x) and full(x) >= full(d) for x in w)]
+        if lone and not source:
+            ask.append(f"{t}: nobody says {' and '.join(lone)}; {j['desc']}; Wikidata {[show(x[0][:3] + (x[1],)) for x in ends(j)]}")
             continue
-        # Two estimated years are the limits of an age
-        sort = mark[1:] or ("age" if len(me) == 2 and me[0][3] and me[1][3] else sort_of(t, box, desc, part(f)))
-        rows.append([n + 1000, t, names, me, place(f), sort, result(f) or won, part(f), desc, note, "J" in mark])
-    skipped = collections.Counter()
-    for t, (n, desc) in cand.items():
-        if t in seen or t not in P:
+        note = "; ".join(x for x in (note, source and f"source of the date: {source}") if x)
+        sort = mark.strip("!J ")
+        r = row(t, j, me, others, won, note[:1].upper() + note[1:], "J" in mark, sort or ("age" if len(me) == 2 and me[0][3] and me[1][3] else ""))
+        r[0] += 1000
+        r[4] = site or r[4]
+        rows.append(r)
+    skipped = collections.defaultdict(list)
+    for t, j in T.items():
+        if t in seen:
             continue
-        box, f = infobox(P[t])
-        # Crimes against one person are nobody's business here, unless the list by hand has them
-        if re.match(r"(Murder|Killing|Death|Disappearance|Kidnapping|Trial|Shooting|Execution|Rape)s? of", t) or not re.search(WANTED, box) or re.search(r"sport|football|recurring|music|media|election|athletic|games|unit|organi", box):
-            skipped["not an event"] += 1
+        v, o = ends(j), old.get(t) or (old.get(bare(t)) if bare(t) not in T else None)
+        if v and o and len(o) == 1 and len(v) == 2 and len({o[0][0], *(d[0] for d, _ in v)}) == 1:
+            o = o * 2
+        elif v and o and len(o) == 2 and len(v) == 1 and {abs(p[0]) for p in o} == {abs(y) for y in years(j["desc"])}:
+            v = [((p[0], 0, 0, "G"), False) for p in o]
+        if not v or not o or len(v) != len(o):
+            skipped["not in the former table" if not o else "Wikidata has no date" if not v else "one says a day, the other a span"].append(f"{t}: {[show((*d[:3], a)) for d, a in v]}, before {[show(p[:4]) for p in o or []]}; {j['desc']}")
             continue
-        said = years(desc)
-        if "country" in box or "former" in box:
-            a, b = (plain(f.get(k, "")).split("\n")[0] for k in ("year_start", "year_end"))
-            a, b = one(re.sub(r"^AD ", "", a))[0], one(re.sub(r"^AD ", "", b))[0]
-            if not a or not b:
-                skipped["a state without two years"] += 1
+        got = []
+        for (d, about), p in zip(v, o):
+            # A Julian day after 1582 in the calendar of today, as the table counts
+            x = shift((*d[:3], False))[:3] if d[3] == "J" and d[0] > 1582 and d[2] and not p[4] else d[:3]
+            y = next((y for y in (x, d[:3], back(d[:3]) if d[2] and 0 < d[0] else x) if same(y, p[:3])), None)
+            if not y and x[0] == p[0]:
+                y = (x[0], x[1] if x[1] == p[1] else 0, 0)
+            got.append(y and (y[0], y[1] and p[1], y[2] and p[2], about or p[3]))
+        if None in got:
+            # Two witnesses against one: the description of Wikidata names the years of one of the two
+            told = years(j["desc"])
+            a, b = [d[0] for d, _ in v], [p[0] for p in o]
+            year = next((x for x in (b, a) if len(told) == len(x) and {abs(y) for y in x} == {abs(y) for y in told}), None)
+            if not year and all(abs(x - y) <= 10 and x < 1000 for x, y in zip(a, b)):
+                got = [(y, 0, 0, True) for y in a]
+            elif year:
+                got = [(y, 0, 0, p[3]) for y, p in zip(year, o)]
+            else:
+                skipped["the years differ"].append(f"{t}: {[show((*d[:3], a)) for d, a in v]}, before {[show(p[:4]) for p in o]}; {j['desc']}")
                 continue
-            if a[0] > b[0] > 0 and "BC" in f.get("year_end", "") + f.get("year_start", ""):
-                a = (-a[0], *a[1:])
-            v = [a, b]
-            if len(said) >= 2 and not {a[0], b[0]} <= said or len(said) == 1 and not said & {a[0], b[0]}:
-                skipped["other years in the short description"] += 1
-                continue
-            v = [(y, 0, 0, c) for y, _, _, c in v]
-        elif "era" in box.split():
-            a, b = (one(plain(f.get(k, "")))[0] for k in ("start", "end"))
-            if not a or not b:
-                skipped["an age without two years"] += 1
-                continue
-            v = [a, b]
-        else:
-            v = dates(plain(f.get("date") or f.get("date_signed") or f.get("date_created") or f.get("event_date") or ""))
-            v = [x for x in v if x] if v else []
-            if not v:
-                skipped["no date"] += 1
-                continue
-            # Several dates, of which not all were understood, or one that is not over
-            raw = plain(f.get("date") or f.get("date_signed") or f.get("date_created") or f.get("event_date") or "")
-            if {int(y) for y in re.findall(r"\b1\d{3}\b|\b20[0-2]\d\b", raw)} - {x[0] for x in v} or re.search(r"(?i)present|ongoing", raw + desc):
-                skipped["more dates than one"] += 1
-                continue
-            if said and not {x[0] for x in v} <= said and not ({x[0] for x in v} & said and len(said) == 1):
-                skipped["other years in the short description"] += 1
-                continue
-            text = lead(P[t])
-            british = re.search(BRITISH, " ".join((desc, place(f), " ".join(part(f)))))
-            if not said and not all(str(abs(x[0])) in text for x in v):
-                skipped["the text does not say the year"] += 1
-                continue
-            if not all(told(text, x) for x in v) or any(1582 < x[0] < 1753 and british or x[0] > 1582 and re.search(r"O\.? ?S\.?|Old Style|Julian", P[t][:6000]) for x in v):
-                v = [(y, 0, 0, a) for y, _, _, a in v]
-        if len(v) == 2 and v[0][:3] == v[1][:3]:
-            v = v[:1]
-        if len(v) == 2 and v[0][:3] > v[1][:3] or v[-1][0] > 2026:
-            skipped["the end before the beginning"] += 1
-            continue
-        rows.append(broad([n, t, "", v, place(f), sort_of(t, box, desc, part(f)), result(f), part(f), desc, "", False]))
+        if len(got) == 2 and got[0][:3] == got[1][:3]:
+            got = got[:1]
+        rows.append(broad(row(t, j, got, "", "", "", any(p[4] for p in o), "")))
     rows.sort(key=lambda r: -r[0])
     return rows, ask, skipped
 
@@ -395,12 +305,13 @@ def main():
 def write(rows):
     used, out = set(), []
     fold = lambda t: re.sub(r"[^\w]+", " ", t.lower()).strip()
+    keys, twice = set(), collections.Counter(re.sub(r"\s*\((?!\d+ BC)[^)]*\)$", "", r[1]) for r in rows)
     for r in rows:
-        used.add(fold(re.sub(r"\s*\([^)]*\)$", "", r[1])))
-    keys = set()
+        b = re.sub(r"\s*\([^)]*\)$", "", r[1])
+        used.add(fold(r[1] if twice[b] > 1 else b))
     for n, t, names, v, where, sort, won, up, desc, note, old in rows:
         key = re.sub(r"\s*\((?!\d+ BC)[^)]*\)$", "", t)
-        if key in keys:
+        if key in keys or twice[key] > 1:
             key = t
         keys.add(key)
         more = [x for x in names.split("|") if x]
@@ -417,6 +328,8 @@ def write(rows):
                 used.add(fold(x))
                 had.add(x.lower())
                 names.append(x)
+        if len(v) == 2 and v[0][0] == v[1][0] and v[0][1] and not v[0][2] and not v[1][1]:
+            v = v[1:]  # "August 1945 to 1945" says no more than the year
         d = " to ".join(show(x) if not (old and x[2]) else f"{show(x)} old style ({show(shift(x))})" for x in v)
         out.append("\t".join((key, "|".join(names), d, where, sort, won, desc, "; ".join(up), note)))
     return out
@@ -425,6 +338,8 @@ def write(rows):
 if __name__ == "__main__":
     rows, ask, skipped = main()
     print("\n".join(ask))
-    print(len(rows), "events;", dict(skipped), collections.Counter(r[5] for r in rows))
-    head = "#edition\t2026-12\n#source\tWikipedia, infoboxes and short descriptions of its articles, 3 December 2026; the best known compared with a list by hand\tCC BY-SA 4.0\t2026-12-25\nkey\tnames\tEventDate:Text:event date,date of the event\tEventSite:Text:site of the event\tEventSort:Text:sort of event\tEventOutcome:Text:event outcome\tEventAbout:Text:short description of the event\tEventPart:Text:bigger event around it\tEventNote:Text:remark on the event\n"
+    for k, v in skipped.items():
+        print(f"== {k}: {len(v)}", *v, sep="\n  ")
+    print(len(rows), "events;", collections.Counter(r[5] for r in rows))
+    head = "#edition\t2026-12\n#source\tWikidata, dump of December 2026; the best known events compared with a list by hand, whose remarks name other sources\tCC0 1.0\t2026-12-25\nkey\tnames\tEventDate:Text:event date,date of the event\tEventSite:Text:site of the event\tEventSort:Text:sort of event\tEventOutcome:Text:event outcome\tEventAbout:Text:short description of the event\tEventPart:Text:bigger event around it\tEventNote:Text:remark on the event\n"
     (HERE.parent / "src" / "events.tsv").write_text(head + "\n".join(write(rows)) + "\n", encoding="utf-8")

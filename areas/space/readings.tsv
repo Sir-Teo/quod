@@ -49,6 +49,9 @@ meteor showers 2027	MeteorShowers[2027]
 next meteor shower after 1 december 2027	NextMeteorShower[DateObject[{2027, 12, 1}]]	Where they seem to come from
 next perseids after 14 august 2027	NextMeteorShower["Perseids", DateObject[{2027, 8, 14}]]	Where they seem to come from
 kepler-22 b	ExoplanetFacts["Kepler-22 b"]	Where water could be liquid
+how big is the planet trappist-1 e	ExoplanetFacts["TRAPPIST-1 e"]	
+size of the planet trappist-1 e	ExoplanetFacts["TRAPPIST-1 e"]	
+mass of the exoplanet 51 pegasi b	ExoplanetFacts["51 Peg b"]	Where water could be liquid
 planets of trappist-1	PlanetsOf["TRAPPIST-1"]	
 how many planets does trappist-1 have	PlanetCountOf["TRAPPIST-1"]	The planets
 how many exoplanets are known	ExoplanetCount[]	
@@ -78,4 +81,6 @@ geostationary orbit	GeostationaryOrbit[]
 absolute magnitude of a star with apparent magnitude 5 at a distance of 100 pc	AbsoluteMagnitude[5, Quantity[100, "pc"]]	
 distance of a star with apparent magnitude 10 and absolute magnitude 5	ModulusDistance[10, 5]	
 how much brighter is magnitude 1 than magnitude 6	TimesBrighter[1, 6]	
+how many times brighter is a magnitude difference of 5	MagnitudeStep[5]	
+redshift of 500 nm observed at 600 nm	LineRedshift[Quantity[600, "nm"], Quantity[500, "nm"]]	
 distance of a star with a parallax of 0.1 arcsec	ParallaxDistance[Quantity[1/10, "arcsec"]]	
