@@ -320,7 +320,9 @@ pub fn around_text(e: &Expr) -> String {
         return format!("{} ± 0", e.args()[0]);
     }
     let places = 1 - format!("{s:.1e}").split_once('e').and_then(|x| x.1.parse::<i32>().ok()).unwrap_or(0);
-    let round = |x: f64| if places >= 0 { format!("{x:.*}", places as usize) } else { let u = 10f64.powi(-places); format!("{:.0}", (x / u).round() * u) };
+    // A half goes away from 0, as everywhere here
+    let up = |x: f64| { let y = x * 10f64.powi(places); if y.abs() < 1e15 { y.round() / 10f64.powi(places) } else { x } };
+    let round = |x: f64| if places >= 0 { format!("{:.*}", places as usize, up(x)) } else { let u = 10f64.powi(-places); format!("{:.0}", (x / u).round() * u) };
     let (mut v, mut s) = (round(v), round(s));
     while s.contains('.') && s.ends_with('0') && v.ends_with('0') || s.ends_with('.') {
         s.pop();
