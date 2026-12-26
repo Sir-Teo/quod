@@ -116,6 +116,10 @@ impl Host for Of<'_, '_> {
             None => self.world.svg(e).map_err(|m| self.refuse(No::Unsupported, area::Say::raw(m))),
         }
     }
+    fn certify(&mut self, e: &Expr) -> area::R<Expr> {
+        self.spend(5_000_000)?;
+        self.world.certify(e).map_err(|m| self.refuse(No::Unsupported, area::Say::raw(m)))
+    }
     fn incomplete(&mut self) {
         self.cx.incomplete()
     }

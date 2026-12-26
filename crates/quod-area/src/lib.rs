@@ -161,6 +161,9 @@ pub trait Host {
     fn svg(&mut self, _: &Expr) -> R<String> {
         Err(self.refuse(No::Unsupported, "There is nothing here that could draw this".into()))
     }
+    fn certify(&mut self, _: &Expr) -> R<Expr> {
+        Err(self.refuse(No::Unsupported, "There is no checker for proofs here".into()))
+    }
     fn reach(&mut self, w: Wish) -> R<Got> {
         Err(self.refuse(No::Unsupported, Say::raw(w.refused(""))))
     }
@@ -292,6 +295,11 @@ impl<'a> Cx<'a> {
     /// them on the page.
     pub fn svg(&mut self, e: &Expr) -> R<String> {
         self.0.svg(e)
+    }
+    /// A proof file that the checker of the program has accepted, or what it says about one. What can be asked for stands in
+    /// `quod_prove::certify`; an area makes no proof of its own.
+    pub fn certify(&mut self, what: &Expr) -> R<Expr> {
+        self.0.certify(what)
     }
     /// The bytes of a file, if whoever started the program allows it. The result then says which file it was, when it was
     /// read and what its content is called by SHA-256. An entry that uses this or one of the next five says `.acts()`.

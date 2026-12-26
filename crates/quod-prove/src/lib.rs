@@ -2,6 +2,7 @@
 //! that contradict it are looked for ([`refute`]); then the ways to prove ([`ways`]) write a proof file, which quod-proof checks.
 //! Nothing in this crate is trusted: an answer that says "proved" says what the checker said about the file.
 #![forbid(unsafe_code)]
+pub mod certify;
 mod compose;
 pub mod door;
 pub mod laws;

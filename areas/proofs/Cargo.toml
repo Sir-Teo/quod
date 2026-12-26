@@ -1,0 +1,11 @@
+[package]
+name = "area-proofs"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+quod-expr.workspace = true
+quod-area.workspace = true
+quod-num.workspace = true

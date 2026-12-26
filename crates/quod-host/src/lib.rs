@@ -25,6 +25,10 @@ pub trait World: Send + Sync {
     fn svg(&self, _: &quod_expr::Expr) -> Result<String, String> {
         Err("There is nothing here that could draw this".into())
     }
+    /// A proof file that the checker has accepted, or what it says about one.
+    fn certify(&self, _: &quod_expr::Expr) -> Result<quod_expr::Expr, String> {
+        Err("There is no checker for proofs here".into())
+    }
     /// Where random numbers start. The page says it, so that the same ones can be had again.
     fn seed(&self) -> u64 {
         1

@@ -28,11 +28,14 @@ const INDEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/index"));
 pub fn functions() -> std::sync::Arc<quod_kernel::Registry> {
     shared().registry.clone()
 }
-/// What this program lends the areas: the drawing of charts and graphs.
+/// What this program lends the areas: the drawing of charts and graphs, and the checker of proofs.
 struct Here;
 impl quod_host::World for Here {
     fn svg(&self, e: &quod_expr::Expr) -> Result<String, String> {
         quod_ask::svg(&shared().kernel(), e)
+    }
+    fn certify(&self, e: &quod_expr::Expr) -> Result<quod_expr::Expr, String> {
+        quod_prove::certify::answer(e)
     }
 }
 /// What a call gives, as text: a string without its quotes. The session is left as it was.
