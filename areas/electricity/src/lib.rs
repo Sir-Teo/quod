@@ -9,7 +9,8 @@
 //! Traps: peak and effective value; `m` before ohm means a thousandth to one and a million to another and is not read alone;
 //! colours of a tolerance changed in 2016; a mistake at the mains can kill, so everything about wires, fuses and three phases
 //! waits for an electrician and answers nobody until then
-//! Later: circuits with several loops, transistors, three-phase networks, machines; cable sizes and fuses by country
+//! Circuits with several loops and transistors are in `circuits`
+//! Later: three-phase networks, machines; cable sizes and fuses by country
 #![forbid(unsafe_code)]
 use quod_area::{Area, Basis::Exact, Basis::Machine, Entry};
 mod circuit;
@@ -368,7 +369,5 @@ pub const AREA: Area = Area::new("electricity", "Electricity", &[
     Entry::planned("CableCurrent[area: Surface] -> Quantity", "how much current a cable may carry: that depends on the way it is laid, its insulation, the warmth and the rules of the country, and an electrician has to answer it").expert("an electrician").ask(&["(how much current|how many amps|what current) (can|may|does|will) [a] {area} [(copper|aluminium)] (cable|wire) (carry|take|handle|stand)", "(ampacity|current capacity|current rating) of [a] {area} [copper] (cable|wire)"]),
     // ---------- still to come ----------
     Entry::planned("LEDByColor[supply: Volts] -> List", "the resistor for a LED of which only the colour is known: the voltage differs between makes, so give it with the current, as in: resistor for 2 V 20 mA led on 5 V").ask(&["(what resistor do i need|what resistor|which resistor|resistor) for [(a|an)] (red|green|yellow|blue|white|orange) led (at|with|on|from) [a] {supply} [(supply|battery)]"]),
-    Entry::planned("CircuitSolve[circuit: Any] -> List", "voltages and currents in a circuit with several loops"),
     Entry::planned("PeukertTime[q: CellCharge, i: Amps, k: Number] -> Time", "how long a lead battery lasts when it is emptied quickly"),
-    Entry::planned("TransistorResistor[u: Volts, i: Amps, gain: Number] -> Quantity", "the resistor at the base of a transistor that switches"),
 ]);

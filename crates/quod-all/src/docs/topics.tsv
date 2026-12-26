@@ -26,17 +26,21 @@ numbers	Ways to write numbers	Roman numerals, words, binary, rounding and powers
 statistics	Averages and spread	Mean, median, quartiles, and lines through points.	chance@mean of 3, 5, 8, 9 | fits | +fits | tests | +tests | measuring | tables
 probability	Chance and counting	Dice, cards, birthdays, and in how many ways.	chance@three heads in 5 flips | school@10 choose 3
 matrices	Vectors and matrices	Determinants, inverses, lengths and angles.	school@inverse of {{1,2},{3,4}} | vectors | +vectors
+lessons	Lessons and sheets	Short lessons with tasks that are marked, sheets to print, and notes for teachers.	lessons | +lessons
+worlds	Small worlds to play with	A pendulum, foxes and rabbits, a queue: settings to move, and the laws behind them.	worlds | +worlds
 complex	Complex numbers and long digits	Numbers with i, and as many digits of pi as you like.	school@100 digits of pi
 ## How things work
 units	Units	Miles, pounds, cups and degrees into what you know, and speeds from ways and times.	mechanics@60 mph to m/s
 motion	Movement and forces	Falling, throwing, braking, springs and energy.	mechanics@falling from 20 m | +mechanics
-electricity	Electricity and heat	Current, resistors, gases and warm water.	electricity | heat | waves
+electricity	Electricity and heat	Current, resistors, gases and warm water.	electricity | heat | waves | +circuits
 chemistry	Elements and molecules	Formulas, masses, melting points, and equations that balance.	elements | molecules | solutions | +molecules
 atoms	Atoms and light	Half-lives, photons and the constants of nature.	nuclei
 engineers	Signals and transforms	Frequencies, filters, Laplace, Fourier and what engineers need of them.	signals | +signals
 building	Beams, bolts and materials	How a beam bends, which drill a thread needs, and what steel bears and weighs.	engineering | +engineering
-loops	Control	Is it stable, for which gains, and what happens after a step.	+feedback
+loops	Control	Is it stable, for which gains, and what happens after a step.	+feedback | +machines
 code	Formulas in programs	A formula for Python, C or Excel, why 1/2 can be 0, and small things that everybody looks up.	code | +code
+flow	Water, steam and pipes	What steam holds, what a pipe costs in pressure, and how damp the air is.	fluids | +fluids
+arrays	Programs with arrays	Lines in the notation of MATLAB, run here, and what its functions do.	marrays | +marrays
 ## The world
 countries	Countries and cities	People, money, languages, areas and distances.	society | maps | +society
 places	States, airports and buildings	Capitals, ZIP codes, airport codes, the tallest and the longest.	places | +places

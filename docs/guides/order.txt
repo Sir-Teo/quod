@@ -42,9 +42,11 @@ change
 heat
 fluids
 electricity
+circuits
 waves
 signals
 feedback
+machines
 nuclei
 chemistry
 solutions

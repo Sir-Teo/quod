@@ -47,6 +47,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-circuits"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-clock"
 version = "0.1.0"
 dependencies = [
@@ -280,6 +289,15 @@ dependencies = [
 
 [[package]]
 name = "area-lists"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "area-machines"
 version = "0.1.0"
 dependencies = [
  "quod-area",
@@ -601,6 +619,7 @@ dependencies = [
  "quod-document",
  "quod-expr",
  "quod-num",
+ "quod-numeric",
 ]
 
 [[package]]
@@ -612,6 +631,7 @@ dependencies = [
  "area-chance",
  "area-choices",
  "area-chronicle",
+ "area-circuits",
  "area-clock",
  "area-code",
  "area-colours",
@@ -639,6 +659,7 @@ dependencies = [
  "area-layout",
  "area-lessons",
  "area-lists",
+ "area-machines",
  "area-maps",
  "area-marrays",
  "area-measuring",
