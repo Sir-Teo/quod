@@ -27,7 +27,8 @@ fn main() {
             Some(Fails(t)) => ("false", t.clone()),
             Some(Shown(v, f)) => ("shown", format!("{v:?}{}", if f.is_some() { ", with a file" } else { "" })),
             Some(Refuted(o, f)) => ("refuted", format!("{} steps: {o} {:?}", f.steps, f.notes)),
-            Some(CannotTell(t)) => ("cannot tell", t.clone()),
+            Some(Tried(yes, t)) => (if *yes { "shown" } else { "false" }, t.clone()),
+            Some(CannotTell(t) | Said(t)) => ("cannot tell", t.clone()),
             Some(Unread(w)) => ("not read", w.clone()),
             Some(AskedBack(a, b)) => ("asked back", format!("{a} or {b}")),
         };

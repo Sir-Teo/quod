@@ -1083,7 +1083,8 @@ pub fn sheet(text: &str, statement: &str) -> Sheet {
         Some(sentence::Reading::Claim(s, _)) => s,
         Some(sentence::Reading::Two(a, b)) => return stop(out, format!("The statement can be read in two ways: \"{a}\" or \"{b}\". Write the one that you mean")),
         Some(sentence::Reading::Unread(w, _)) => return stop(out, format!("The word \"{w}\" was not understood in the statement")),
-        Some(sentence::Reading::Primes(_) | sentence::Reading::EvenPrimes(_)) => return stop(out, "This statement speaks of all primes, and a proof of it can't be followed line by line yet".into()),
+        Some(sentence::Reading::Primes(_) | sentence::Reading::By(_)) => return stop(out, "This statement speaks of all primes, and a proof of it can't be followed line by line yet".into()),
+        Some(sentence::Reading::Fails(t)) => return stop(out, format!("The statement is wrong: {t}")),
         Some(sentence::Reading::Open(t)) => return stop(out, t.into()),
         None => return stop(out, "The first line has to be a statement, such as \"if n is odd then n^2 is odd\"".into()),
     };

@@ -76,8 +76,33 @@ impl Prover<'_, '_> {
         self.notes.push(format!("Put this in: {} = {} · ({}), and what stands in the bracket is a whole number.", say(&b), { let a = say(&a); if a.contains(' ') { format!("({a})") } else { a } }, say(&quotient)));
         Some(self.w.there_is(&k, &body, &quotient, &h))
     }
+    /// p divides the prime q: q = p k, and one of the two factors is 1
+    fn prime_factor(&mut self, goal: &Term) -> Try {
+        for at in 0..self.cx.len() {
+            let h = self.cx[at].clone();
+            let Some((_, a, q)) = quotient(&h.says) else { continue };
+            let Some(prime) = self.cx.iter().find(|f| f.says.of::<1>("prime").is_some_and(|[t]| *t == q)).cloned() else { continue };
+            if a.as_number().is_some() || goal.has(&name("qa")) || self.cx.iter().any(|f| f.says.has(&name("qa"))) { continue }
+            self.cx.remove(at);
+            let f = self.take(&h, "qa", goal, |me, _| {
+                let k = name("qa");
+                let (na, nk) = (me.natural_number(&a)?, me.natural_number(&k)?);
+                let e = me.cx.iter().find(|f| f.says == eq(&q, &times(&a, &k)))?.clone();
+                let f = me.w.lemma("primeUse", &[&q], &[&prime]);
+                let (_, f) = me.w.halves(&f)?;
+                let (_, only) = me.w.halves(&f)?;
+                let f = me.w.rule_sp(&only, &[&a, &k]);
+                let f = me.w.rule_mp(&f, &[&na, &nk, &e]);
+                me.split(&f, goal, |me, _| if let Some(f) = me.absurd() { Some(me.w.anything(&f, goal)) } else { me.solve(goal) })
+            });
+            self.cx.insert(at, h);
+            if f.is_some() { self.notes.insert(0, format!("{0} is {1} times a whole number. {0} is prime, so one of these two factors is 1.", say(&q), say(&a))); return f }
+        }
+        None
+    }
     /// A prime is 2 or not even, 3 or not divisible by 3: for the numbers that the goal divides by
     pub fn by_primes(&mut self, goal: &Term) -> Try {
+        if let Some(f) = self.prime_factor(goal) { return Some(f) }
         let primes: Vec<_> = self.cx.iter().filter(|f| f.says.of::<1>("prime").is_some()).cloned().collect();
         let mut m = Int::from(1);
         modulus(goal, &mut m);

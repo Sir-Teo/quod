@@ -16,11 +16,11 @@ fn word(o: &Outcome) -> &'static str {
         Outcome::Proved(_) => "proved",
         Outcome::TrueIf(..) => "true if",
         Outcome::Follows(..) => "follows",
-        Outcome::False(..) | Outcome::Fails(_) => "false",
+        Outcome::False(..) | Outcome::Fails(_) | Outcome::Tried(false, _) => "false",
         Outcome::DoesNotFollow { .. } => "does not follow",
-        Outcome::Shown(..) => "shown",
+        Outcome::Shown(..) | Outcome::Tried(true, _) => "shown",
         Outcome::Refuted(..) => "refuted",
-        Outcome::CannotTell(_) => "cannot tell",
+        Outcome::CannotTell(_) | Outcome::Said(_) => "cannot tell",
         Outcome::Unread(_) => "not read",
         Outcome::AskedBack(..) => "asked back",
     }
@@ -87,10 +87,10 @@ fn the_second_slice() {
 }
 /// Each has its answer in the table. No false one is proved, whatever the table says
 #[test]
-fn the_third_and_fourth_slice() {
+fn the_later_slices() {
     let mut slow = vec![];
     let (wrong_for_true, wrong_for_false) = (["false", "does not follow", "refuted", ""], ["proved", "true if", "follows", "shown"]);
-    for (title, least, bad) in [("the third slice: true", 80, wrong_for_true), ("the third slice: false", 80, wrong_for_false), ("the fourth slice: true", 30, wrong_for_true), ("the fourth slice: false", 15, wrong_for_false)] {
+    for (title, least, bad) in [("the third slice: true", 80, wrong_for_true), ("the third slice: false", 80, wrong_for_false), ("the fourth slice: true", 30, wrong_for_true), ("the fourth slice: false", 15, wrong_for_false), ("the fifth slice: true", 40, wrong_for_true), ("the fifth slice: false", 200, wrong_for_false)] {
         let list: Vec<_> = part(title).into_iter().map(|l| l.split_once('\t').expect("an answer and a statement")).collect();
         assert!(list.len() >= least, "{title}: {}", list.len());
         let wrong: Vec<_> = list.iter().map(|(w, t)| (*w, asked(t, &mut slow), *t)).filter(|(w, said, _)| w != said || bad.contains(said)).collect();

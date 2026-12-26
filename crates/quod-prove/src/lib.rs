@@ -56,8 +56,12 @@ pub enum Outcome {
     Shown(Values, Option<File>),
     /// The opposite, and its proof
     Refuted(String, File),
+    /// There are only so many numbers that it can speak about, and all of them were tried: whether it holds, and what was seen
+    Tried(bool, String),
     /// With what was tried
     CannotTell(String),
+    /// What can be said about it instead
+    Said(String),
     /// The word that has no meaning here
     Unread(String),
     /// The two sentences that may be meant
@@ -84,6 +88,7 @@ pub enum Read {
 pub fn read(text: &str) -> Option<Read> {
     if let Some(j) = laws::judge(text).or_else(|| sets::judge(text)) { return Some(Read::Done(j)) }
     let done = |asked, outcome| Some(Read::Done(Judged { reading: String::new(), statement: None, asked, outcome }));
+    let said = |outcome| Some(Read::Done(Judged { reading: text.trim().into(), statement: None, asked: true, outcome }));
     match sentence::read(text)? {
         Reading::Claim(s, asked) => Some(Read::Open(s, asked)),
         Reading::Unread(w, asked) => done(asked, Outcome::Unread(w)),
@@ -93,15 +98,15 @@ pub fn read(text: &str) -> Option<Read> {
             let (reading, outcome) = if yes { (format!("there are infinitely many primes: {says}"), Outcome::Proved(f)) } else { ("there are only finitely many primes".into(), Outcome::Refuted(says, f)) };
             Some(Read::Done(Judged { reading, statement: None, asked: true, outcome }))
         }
-        Reading::EvenPrimes(few) => {
-            let Reading::Claim(s, _) = sentence::read("if p is prime and p is even then p = 2")? else { return None };
-            let says = "every even prime is 2, so there is only one".to_string();
+        Reading::By(b) => {
+            let Reading::Claim(s, _) = sentence::read(b.proved)? else { return None };
             let mut f = prove(&s, true, refute::search(&s).fits.as_ref())?;
-            f.notes = vec!["2 divides every even number.".into(), "Only 1 and the prime itself divide a prime. So if 2 divides it, it is 2.".into()];
-            let (reading, outcome) = if few { (format!("there are only finitely many even primes: {says}"), Outcome::Proved(f)) } else { ("there are infinitely many even primes".into(), Outcome::Refuted(says, f)) };
+            f.notes = b.notes.iter().map(|n| n.to_string()).collect();
+            let (reading, outcome) = if b.yes { (format!("{}: {}", b.reading, b.says), Outcome::Proved(f)) } else { (b.reading.into(), Outcome::Refuted(b.says.into(), f)) };
             Some(Read::Done(Judged { reading, statement: None, asked: true, outcome }))
         }
-        Reading::Open(why) => done(true, Outcome::CannotTell(why.into())),
+        Reading::Open(why) => said(Outcome::Said(why.into())),
+        Reading::Fails(how) => said(Outcome::Fails(how.into())),
     }
 }
 /// There is always another prime. The whole proof stands among the lemmas
@@ -135,8 +140,11 @@ pub fn settle(s: Statement, asked: bool) -> Judged {
         let sides = sides(&s.claim, &v);
         return done(s.say(false), s, Outcome::False(v, sides));
     }
+    // `for n below 20`: a proof is better, but all of them is enough
+    let few = || { let Outcome::Tried(_, why) = none_of(&s, false)? else { return None }; Some(done(s.say(false), s.clone(), Outcome::Tried(true, match few(&s, &s.given) { Some((n, _)) if n > 1 => format!("All {n} numbers that fit the condition were tried, and it holds for each"), _ => why }))) };
     let tried = if s.letters.is_empty() { "It speaks of these numbers only, and I could not work it out.".into() } else { format!("I found no numbers that contradict it, among {} sets that fit the conditions.", search.tried) };
     if s.all_claims().any(|c| matches!(c, Claim::TwoPrimes(_))) { return done(s.say(false), s, Outcome::CannotTell(two_primes())) }
+    let few = few();
     let s = with_conditions(s);
     let added: Vec<Claim> = s.given[..s.added].to_vec();
     let roots = s.has("Sqrt") || s.has("Abs");
@@ -150,6 +158,7 @@ pub fn settle(s: Statement, asked: bool) -> Judged {
             return done(s.say(*any), s, if added.is_empty() { Outcome::Proved(f) } else { Outcome::TrueIf(added, f) });
         }
     }
+    if let Some(j) = few { return j }
     let exponent = s.letters.iter().any(|l| l.sort != Sort::Natural && s.all_claims().any(|c| c.formulas().iter().any(|e| e.any(&mut |t| matches!((t.head_name(), t.args()), (Some("Power"), [_, n]) if sentence::symbols(n).contains(&l.name))))));
     // 97 is prime: a test decides it, and there is no file
     if s.letters.is_empty() && s.given.is_empty() && s.claim.holds(&Values::new()) == Some(true) { return done(s.say(false), s, Outcome::Shown(Values::new(), None)) }
@@ -157,15 +166,61 @@ pub fn settle(s: Statement, asked: bool) -> Judged {
         else if exponent { format!("A power stands in a proof only if its exponent is a natural number. {tried}") } else { format!("I have no proof. {}", tried) };
     done(s.say(false), s, Outcome::CannotTell(why))
 }
+/// How many numbers fit the conditions, and which stand in the whole range that they give, if one whole letter has two ends that
+/// are numbers and every condition can be decided for all in between
+fn few(s: &Statement, given: &[Claim]) -> Option<(usize, Vec<Rat>)> {
+    let [l] = &s.letters[..] else { return None };
+    let x = Expr::sym(&l.name);
+    let (mut low, mut high) = ((l.sort == Sort::Natural).then_some(Rat::zero()), None::<Rat>);
+    for g in given {
+        let Claim::Rel(r, a, b) = g else { continue };
+        let (r, c) = if *a == x { (*r, b.as_rat()?) } else if *b == x { (match r { Rel::Lt => Rel::Gt, Rel::Le => Rel::Ge, Rel::Gt => Rel::Lt, Rel::Ge => Rel::Le, r => *r }, a.as_rat()?) } else { continue };
+        if matches!(r, Rel::Gt | Rel::Ge) && low.as_ref().is_none_or(|l| c > *l) { low = Some(c.clone()); }
+        if matches!(r, Rel::Lt | Rel::Le) && high.as_ref().is_none_or(|h| c < *h) { high = Some(c.clone()); }
+    }
+    let (low, high) = (low?.floor().to_i64()?, high?.floor().to_i64()?);
+    if l.sort == Sort::Real || high.checked_sub(low)? > 2000 || high > 1_000_000_000 { return None }
+    let (mut n, mut all) = (0, vec![]);
+    for k in low..=high {
+        let at = Values::from([(l.name.clone(), Rat::from(k))]);
+        let v = given.iter().map(|g| g.holds(&at)).collect::<Option<Vec<_>>>()?;
+        n += usize::from(!v.contains(&false));
+        all.push(k.into());
+    }
+    Some((n, all))
+}
+/// That none of the few numbers that come into question fits: 25 = 5 * 5, 26 = 2 * 13, 27 = 3 * 9. Without `there` the numbers
+/// looked for are those that contradict the statement
+fn none_of(s: &Statement, there: bool) -> Option<Outcome> {
+    let mut parts: Vec<Claim> = s.given.clone();
+    match &s.claim { c if !there => parts.push(c.negated()), Claim::And(v) => parts.extend(v.iter().cloned()), c => parts.push(c.clone()) }
+    let (0, all) = few(s, &parts)? else { return None };
+    let (prime, rest): (Vec<Claim>, Vec<Claim>) = parts.into_iter().partition(|c| matches!(c, Claim::Prime(_)));
+    let x = &s.letters[0].name;
+    let at = |k: &Rat| Values::from([(x.clone(), k.clone())]);
+    let left: Vec<Rat> = all.into_iter().filter(|k| rest.iter().all(|c| c.holds(&at(k)) == Some(true))).collect();
+    Some(Outcome::Tried(false, match (&prime[..], &left[..]) {
+        (_, []) => "There is no whole number at all that fits the other conditions".into(),
+        ([Claim::Prime(e)], v) if v.len() <= 12 => {
+            let why: Vec<String> = v.iter().filter_map(|k| { let n = value(e, &at(k))?.to_i64()?; Some(match (2..).take_while(|d| d * d <= n).find(|d| n % d == 0) { Some(d) => format!("{n} = {d} * {}", n / d), None => format!("{n} is no prime by what the word means") }) }).collect();
+            why.join(", ")
+        }
+        (_, v) => format!("None of the {} whole numbers in question fits: all of them were tried", v.len()),
+    }))
+}
 /// `there is a number with ...`: one that fits, or a proof that none does
 fn there(s: &Statement) -> Outcome {
     let none = s.none();
     let search = refute::search(&none);
     if let Some(v) = search.found { let f = shown(s, &v); return Outcome::Shown(v, f) }
+    // For primes the divisors say more than a proof
+    let mut prime = false;
+    s.all_claims().for_each(|c| c.each(&mut |c| prime |= matches!(c, Claim::Prime(_))));
+    if let Some(o) = none_of(s, true).filter(|_| prime) { return o }
     let none = with_conditions(none);
     match prove(&none, false, search.fits.as_ref()) {
         Some(f) => Outcome::Refuted(none.say(false), f),
-        None => Outcome::CannotTell(format!("Among {} sets of whole numbers and fractions there was none that fits, and I have no proof that there is none.", search.tried)),
+        None => if let Some(o) = none_of(s, true) { o } else { Outcome::CannotTell(format!("Among {} sets of whole numbers and fractions there was none that fits, and I have no proof that there is none.", search.tried)) },
     }
 }
 /// The file for a number that is there
@@ -204,7 +259,7 @@ fn with_conditions(mut s: Statement) -> Statement {
     let mut below: Vec<(Expr, bool)> = vec![];
     for c in s.all_claims() { for e in c.formulas() { e.any(&mut |t| {
         // 0^0 has no value either
-        let new = match (t.head_name(), t.args()) { (Some("Power"), [b, n]) if n.as_i64().is_some_and(|n| n <= 0) => Some((b, false)), (Some("Sqrt"), [b]) => Some((b, true)), _ => None };
+        let new = match (t.head_name(), t.args()) { (Some("Power"), [b, n]) if n.as_i64().is_some_and(|n| n <= 0) => Some((b, false)), (Some("Sqrt" | FACTORIAL), [b]) => Some((b, true)), _ => None };
         if let Some((b, root)) = new.filter(|n| n.0.as_rat().is_none() && !below.iter().any(|o| o.0 == *n.0 && o.1 == n.1)) {
             // A fraction inside another comes first
             let at = below.iter().position(|o| o.0.any(&mut |t| t == b)).unwrap_or(below.len());
@@ -314,11 +369,24 @@ fn renamed(notes: Vec<String>, s: &Statement, l: &Lowered) -> Vec<String> {
             if c != '\0' { out.push(c); }
         }
         if divided { out = out.replace("Take the smaller side from the larger one.", "Take the smaller side from the larger one, and multiply by the denominators where there are any."); }
-        light(&out)
+        light(&factorials(&out, l))
     }));
     let power = |e: &Expr| matches!((e.head_name(), e.args()), (Some("Power"), [_, n]) if n.as_rat().is_none());
     if let (true, Claim::Rel(_, a, b)) = (out.is_empty(), &s.claim) { if power(a) && b.is_int(0) || power(b) && a.is_int(0) { out.push("A power is a product of numbers above 0, and such a product is above 0.".into()); } }
     out
+}
+/// F(n) is n! where F stands for the factorial
+fn factorials(t: &str, l: &Lowered) -> String {
+    let Some(f) = l.sums.iter().find(|s| s.next.of::<2>("*").is_some_and(|[_, b]| matches!(b.node(), term::Node::Apply(g, _) if g.is(&s.name)))) else { return t.into() };
+    let (open, mut t) = (format!("{}(", f.name), t.to_string());
+    while let Some(k) = t.find(&open) {
+        let (mut depth, from) = (1, k + open.len());
+        let Some(end) = t[from..].char_indices().find(|c| { depth += match c.1 { '(' => 1, ')' => -1, _ => 0 }; depth == 0 }).map(|c| from + c.0) else { return t };
+        let inside = &t[from..end];
+        let one = inside.chars().all(char::is_alphanumeric);
+        t = format!("{}{}{}", &t[..k], if one { format!("{inside}!") } else { format!("({inside})!") }, &t[end + 1..]);
+    }
+    t
 }
 /// `(x - 0) (x - (-2))` is x (x + 2)
 fn light(t: &str) -> String {

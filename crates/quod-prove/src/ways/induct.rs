@@ -36,25 +36,76 @@ impl Prover<'_, '_> {
     }
     /// S(n + 1) = S(n) + the next term, for the sums in the goal and in what is known
     pub fn sums(&mut self, goal: &Term) {
+        self.factorial_sizes();
         let rules: Vec<_> = self.cx.iter().filter_map(|r| { let (_, b) = r.says.binds("all")?; let [_, e] = b.of("=>")?; let [l, _] = e.of("=")?; let Node::Apply(f, _) = l.node() else { return None }; Some((f.clone(), r.clone())) }).collect();
         for (f, r) in rules {
             let mut list = vec![];
             calls_in(goal, &f, &mut list);
             self.cx.iter().for_each(|h| calls_in(&h.says, &f, &mut list));
-            for n in list { let _ = self.sum(&f, &r, &n); }
+            for n in &list { let _ = self.sum(&f, &r, n, &list); }
         }
     }
-    fn sum(&mut self, f: &Term, rule: &crate::write::Fact, n: &Term) -> Option<()> {
+    /// n! is a natural number above 0: by induction, once, as nothing about orders or divisors can be said without it
+    fn factorial_sizes(&mut self) {
+        let sized = |f: &Term| { let u = name("uc"); and(&nat(&f.apply(&u)), &pos(&f.apply(&u))) };
+        for r in self.cx.clone() {
+            let Some(f) = (|| { let (v, b) = r.says.binds("all")?; let [_, e] = b.of("=>")?; let [_, e] = e.of("=")?; let [_, x] = e.of("*")?; let Node::Apply(f, x) = x.node() else { return None }; x.is(&v).then(|| f.clone()) })() else { continue };
+            let p = fun("uc", &sized(&f));
+            let at = |t: &Term| sized(&f).swap(&name("uc"), t);
+            let says = all("ka", &imp(&nat(&name("ka")), &at(&name("ka"))));
+            if self.cx.iter().any(|g| g.says.same(&says)) { continue }
+            let done = (|| {
+                let start = self.equations().into_iter().find(|e| e.says.of::<2>("=").is_some_and(|[l, r]| *l == f.apply(&number(0)) && r.as_number().is_some_and(Rat::is_one)))?;
+                let (one, k) = (number(1), name("ka"));
+                let next = plus(&k, &one);
+                let put = |me: &mut Self, e: &crate::write::Fact, t: &Term| { let (n, p) = (me.nat(t)?, me.sure_pos(t)?); let (b, e) = (me.w.both(&n, &p), me.w.turned(e)); Some(me.w.rule_rw("ua", &and(&nat(&name("ua")), &pos(&name("ua"))), &e, &b)) };
+                let z = put(self, &start, &one)?;
+                let was = std::mem::take(&mut self.cx);
+                let s = self.suppose(&nat(&k), |me, nk| {
+                    let g = me.w.rule_sp(&r, &[&k]);
+                    let g = me.w.rule_mp(&g, &[nk]);
+                    let low = me.w.lemma("natNn", &[&k], &[nk]);
+                    me.know(&low);
+                    me.suppose(&at(&k), |me, _| put(me, &g, &times(&next, &f.apply(&k))))
+                });
+                self.cx = was;
+                let s = self.w.rule_ge("ka", &s?);
+                Some(self.w.lemma("induct", &[&p], &[&z, &s]))
+            })();
+            if let Some(f) = done { self.know(&f); }
+        }
+    }
+    /// n - 1 is natural too, if n is and is not below 1
+    fn natural(&mut self, t: &Term) -> Try {
+        self.nat(t).or_else(|| { let (w, l) = (self.known(|w, k| w.whole(t, k))?, self.known(|w, k| w.nonneg(t, k))?); Some(self.w.lemma("wholeNat", &[t], &[&w, &l])) })
+    }
+    /// From the number in front of it, 3 for 3 and n for n + 2, or from the lowest of the others that differ by a number
+    fn sum(&mut self, f: &Term, rule: &crate::write::Fact, n: &Term, others: &[Term]) -> Option<()> {
         let mut a = Atoms::default();
         let p = a.poly(n)?;
-        let c = p.terms().find(|t| t.0.iter().all(|e| *e == 0)).map_or(0, |t| t.1.to_i64().unwrap_or(-1));
-        if !(1..=60).contains(&c) { return None }
+        let count = |p: &Poly| p.terms().find(|t| t.0.iter().all(|e| *e == 0)).map_or(0, |t| t.1.to_i64().unwrap_or(-1));
+        let mut c = count(&p);
+        for m in others { if let Some(d) = a.poly(m).map(|m| p.sub(&m)).filter(|d| d.as_constant().is_some()) { c = c.max(count(&d)) } }
+        if !(0..=60).contains(&c) { return None }
         let front = p.sub(&Poly::constant(c.into()));
         let mut t = a.term(&front);
-        let mut nk = self.nat(&t)?;
+        let mut nk = self.natural(&t)?;
+        let sizes: Vec<_> = self.cx.iter().filter(|g| g.says.binds("all").and_then(|(v, b)| { let [_, b] = b.of("=>")?; let [n, _] = b.of("&")?; let [n] = n.of("Nat")?; Some(*n == f.apply(&name(&v))) }).unwrap_or(false)).cloned().collect();
+        let sized = |me: &mut Self, t: &Term, nt: &crate::write::Fact| for g in &sizes { let g = me.w.rule_sp(g, &[t]); let g = me.w.rule_mp(&g, &[nt]); me.know(&g); };
+        sized(self, &t, &nk);
+        // From 0 on every value is a number, and is worked out
+        let mut value = self.cx.iter().find(|e| t == number(0) && e.says.of::<2>("=").is_some_and(|[l, r]| *l == f.apply(&t) && r.as_number().is_some())).cloned();
         for _ in 0..c {
             let g = self.w.rule_sp(rule, &[&t]);
             let g = self.w.rule_mp(&g, &[&nk]);
+            value = value.and_then(|v| self.next_value(f, &t, &v, &g));
+            if let Some(v) = &value {
+                self.know(v);
+                nk = self.w.lemma("natNext", &[&t], &[&nk]);
+                t = number(t.as_number()? + &Rat::one());
+                nk = self.w.recast("Nat", &nk, &t);
+                continue;
+            }
             self.know(&g);
             nk = self.w.lemma("natNext", &[&t], &[&nk]);
             // 0 + 1 is 1, as the next rule begins with it
@@ -62,8 +113,22 @@ impl Prover<'_, '_> {
             t = match t.as_number() { Some(r) => number(r + &Rat::one()), None => up.clone() };
             if t != up { nk = self.w.recast("Nat", &nk, &t); self.same_place(f, &up, &t); }
         }
-        if t != *n { self.same_place(f, n, &t); }
+        if c > 0 { sized(self, &t, &nk); }
+        if t != *n { self.same_place(f, n, &t); if let Some(nn) = self.natural(n) { sized(self, n, &nn); } }
         Some(())
+    }
+    /// f(4) = 24 from f(3) = 6 and f(3 + 1) = (3 + 1) f(3)
+    fn next_value(&mut self, f: &Term, t: &Term, v: &crate::write::Fact, g: &crate::write::Fact) -> Try {
+        let [l, r] = g.says.of("=")?;
+        let [_, v0] = v.says.of("=")?;
+        let (l, r, v0, u) = (l.clone(), r.clone(), v0.clone(), name("ua"));
+        let g = self.w.rule_rw("ua", &eq(&l, &r.swap(&f.apply(t), &u)), v, g);
+        let r = r.swap(&f.apply(t), &v0);
+        let c = number(Atoms::default().poly(&r)?.as_constant()?);
+        let e = self.w.rule_ri(&r, &c);
+        let g = self.w.rule_rw("ua", &eq(&l, &u), &e, &g);
+        let e = self.w.rule_ri(&plus(t, &number(1)), &number(t.as_number()? + &Rat::one()));
+        Some(self.w.rule_rw("ua", &eq(&f.apply(&u), &c), &e, &g))
     }
     /// f(s) = f(t), where s and t are the same number
     fn same_place(&mut self, f: &Term, s: &Term, t: &Term) {
@@ -128,8 +193,9 @@ impl Prover<'_, '_> {
         let k = ["ka", "kb"].into_iter().find(|k| !self.cx.iter().any(|f| f.says.has(&name(k))))?;
         self.induced.push(n.to_string());
         let before = self.notes.len();
-        // What is supposed about n goes with it; powers bring their rules anew
-        let given: Vec<_> = self.cx.iter().filter(|f| f.says.has(&n) && f.says != nat(&n) && !has_power(&f.says)).cloned().collect();
+        // What is supposed about n goes with it; powers and factorials bring their rules anew
+        let of_rule = |f: &Term| f.of::<1>("Nat").or(f.of::<1>("Pos")).map(|[t]| t).or(f.of::<2>("=").map(|[l, _]| l)).is_some_and(|t| matches!(t.node(), Node::Apply(f, _) if f.as_name().is_some_and(|f| f.starts_with(char::is_uppercase))));
+        let given: Vec<_> = self.cx.iter().filter(|f| f.says.has(&n) && f.says != nat(&n) && !has_power(&f.says) && !of_rule(&f.says)).cloned().collect();
         let f = given.iter().rev().fold(goal.clone(), |g, f| imp(&f.says, &g));
         let was = std::mem::take(&mut self.cx);
         self.cx = was.iter().filter(|f| !f.says.has(&n)).cloned().collect();
@@ -199,17 +265,20 @@ impl Prover<'_, '_> {
         let mut list = vec![];
         powers_in(goal, &mut list);
         let grow: Vec<String> = list.iter().filter(|p| p.1 == *n).map(|p| format!("{0}^({k} + 1) is {0} times {0}^{k}", { let b = say(&p.0); if b.chars().all(char::is_alphanumeric) { b } else { format!("({b})") } })).collect();
+        let mut grow = grow;
+        if let Some(f) = self.cx.iter().find_map(|r| { let (_, b) = r.says.binds("all")?; let [_, e] = b.of("=>")?; let [_, e] = e.of("=")?; let [_, x] = e.of("*")?; let Node::Apply(f, _) = x.node() else { return None }; f.as_name().filter(|f| f.starts_with(char::is_uppercase) && goal.has(&name(f))).map(String::from) }) { grow.push(format!("{f}({k} + 1) is {k} + 1 times {f}({k})")); }
         let step = |me: &mut Self| if !grow.is_empty() { me.notes.push(format!("Step: {}. Put this in, use what holds for {k}, and what is wanted for {k} + 1 comes out.", grow.join(", and "))) };
         let Some((a, sign, b)) = sides(goal) else { return step(self) };
         // S(n) = F(n): what the next number adds, and what the formula gains
         let sum = |t: &Term| match t.node() { Node::Apply(f, x) if x == n => f.as_name().filter(|f| f.len() == 1 && f.starts_with(char::is_uppercase)).map(String::from), _ => None };
-        if let (Some(f), "=") = (sum(&a), sign) {
+        // What a sum adds. n! is a function with a rule too, and adds nothing
+        let adds = |me: &Self, f: &str| me.cx.iter().find_map(|r| { let (x, b) = r.says.binds("all")?; let [_, e] = b.of("=>")?; let [l, r] = e.of("=")?; if !l.has(&name(f)) { return None } let [_, more] = r.of("+")?; Some(say(&more.swap(&name(&x), &k))) });
+        if let (Some(adds), "=") = (sum(&a).and_then(|f| adds(self, &f)), sign) {
             let mut at = Atoms::default();
             let gain = (|| { let d = at.poly(&b.swap(n, &next))?.sub(&at.poly(&b.swap(n, &k))?); Some(say(&at.term(&d))) })();
             let zero = Atoms::default().poly(&b.swap(n, &number(0))).and_then(|p| p.as_constant());
             if let Some(z) = zero { self.notes.push(format!("Beginning: for {n} = 0 nothing is added yet, and the formula gives {z}, as it must.")); }
-            let adds = self.cx.iter().find_map(|r| { let (x, b) = r.says.binds("all")?; let [_, e] = b.of("=>")?; let [l, r] = e.of("=")?; if !l.has(&name(&f)) { return None } let [_, more] = r.of("+")?; Some(say(&more.swap(&name(&x), &k))) });
-            if let (Some(gain), Some(adds)) = (gain, adds) { self.notes.push(format!("Step: from {k} to {k} + 1 the sum grows by {adds}. The formula for {k} + 1 minus the formula for {k} is {gain}, which is the same.")); }
+            if let Some(gain) = gain { self.notes.push(format!("Step: from {k} to {k} + 1 the sum grows by {adds}. The formula for {k} + 1 minus the formula for {k} is {gain}, which is the same.")); }
             return;
         }
         if a.to_string().contains('(') || b.as_name().is_some() || b.as_number().is_some() {

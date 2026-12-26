@@ -181,6 +181,38 @@ pub fn expanded(cx: &mut Cx, a: &[Expr]) -> R {
     if a[2].is_sym("Infinity") { cx.note("The factor is that of a bell curve. If the uncertainty comes from few repeated measurements, name its degrees of freedom, one less than there are values: the factor is then larger") } else { rows.push(rule("degrees of freedom", a[2].clone())) }
     findings("ExpandedUncertainty", a, rows)
 }
+/// Between standard and expanded uncertainty by a factor that is given, as certificates state it
+pub fn by_factor(cx: &mut Cx, a: &[Expr], up: bool) -> R {
+    let u = open(cx, &a[0])?;
+    let u = if u.e > 0.0 { Value { v: u.e, ..u } } else { u };
+    let k = num(&a[1]).unwrap_or(0.0);
+    if u.v <= 0.0 || k <= 0.0 || !k.is_finite() { return cx.refuse(No::Input, "An uncertainty and its coverage factor k are above 0") }
+    let (to, sign, label) = if up { (u.v * k, "×", "expanded uncertainty") } else { (u.v / k, "/", "standard uncertainty") };
+    if cx.explains() { cx.step("CoverageStep", s(format!("{} {sign} {}", small(u.v, ""), figure(k))), s(small(to, &u.unit))) }
+    cx.rests_on(Basis::Machine);
+    if up { cx.note("For a bell curve k = 2 stands for about 95% of the values. From few measurements the same k covers less") }
+    findings(if up { "ExpandedByFactor" } else { "StandardFromExpanded" }, a, vec![row("Says", format!("{label} {}", small(to, &u.unit))), rule(label, unit::quantity(Expr::real(to), &u.unit)), rule("coverage factor", a[1].clone())])
+}
+pub fn relative(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = open(cx, &a[0])?;
+    if v.v == 0.0 { return cx.refuse(No::Undefined, "A relative uncertainty is divided by the value, and this one is 0. Give the uncertainty itself") }
+    if scale(cx, &v.unit)?.1 != 0.0 { return cx.refuse(No::Input, "Degrees Celsius and Fahrenheit begin at a zero of their own, so a percentage of them means nothing. Write the temperature in K") }
+    let r = (v.e / v.v).abs();
+    cx.rests_on(Basis::Machine);
+    if cx.explains() { cx.step("OfTrueValueStep", s(format!("{} / {}", figure(v.e), figure(v.v.abs()))), s(percent(r))) }
+    findings("RelativeUncertainty", a, vec![row("Says", percent(r)), rule("relative uncertainty", Expr::real(r)), hidden("relative uncertainty"), row("of", pm(v.v, v.e, &v.unit))])
+}
+/// The error of a mean where only the scatter and the number of values are told
+pub fn of_mean(cx: &mut Cx, a: &[Expr]) -> R {
+    let (d, n) = (open(cx, &a[0])?, num(&a[1]).unwrap_or(0.0));
+    if d.v <= 0.0 || n < 2.0 { return cx.refuse(No::Input, "Give a standard deviation above 0 and at least 2 measurements") }
+    let u = d.v / n.sqrt();
+    cx.rests_on(Basis::Machine);
+    if cx.explains() { cx.step("MeanErrorStep", s(format!("{} / √{}", figure(d.v), figure(n))), s(small(u, &d.unit))) }
+    if n < 10.0 { cx.note("The standard deviation of so few values is itself uncertain. For an interval take a factor of t, as ExpandedUncertainty does") }
+    cx.note("This holds for independent measurements. What is wrong with the instrument itself stays the same however often one measures");
+    findings("MeanUncertainty", a, vec![row("Says", format!("standard uncertainty of the mean {}", small(u, &d.unit))), rule("standard uncertainty of the mean", unit::quantity(Expr::real(u), &d.unit)), rule("measurements", a[1].clone())])
+}
 /// Welch and Satterthwaite: {{u, degrees of freedom}, ...}
 pub fn effective(cx: &mut Cx, a: &[Expr]) -> R {
     let mut v = vec![];
@@ -293,6 +325,7 @@ const WORDS: &[(&str, &[&str], &str)] = &[
     ("plus or minus", &["±", "+-", "+/-", "plus or minus", "plus minus", "± sign", "plus-minus sign", "error bar", "error bars"], "The number behind ± says how far the value may be off. In science it is mostly one standard deviation: about two of three values lie within it. In a data sheet or on a drawing it is mostly a limit that is never passed. The two differ, so look for a remark."),
     ("limits and the root of 3", &["divide by the square root of 3", "dividing by the square root of 3", "divide by root 3", "rectangular distribution", "uniform distribution of an error"], "If only limits ± a are known and every value between them is equally likely, the standard deviation of these values is a/√3. So a limit is divided by √3 before it is put together with standard uncertainties."),
     ("repeating a measurement", &["repeating a measurement", "repeated measurement", "repeated measurements", "halve the error", "averaging measurements"], "The error of a mean falls with the root of the number of measurements: four times as many halve it, a hundred times as many make it a tenth. What is wrong with the instrument itself stays."),
+    ("one reading", &["one reading", "a single reading", "single reading", "one measurement", "single measurement"], "One value alone shows no scatter: the standard deviation divides by the number of values minus 1, which is 0 here. Measure several times and give all values, or take the uncertainty from the smallest step of the instrument, as in “uncertainty from a resolution of 1 mm”."),
     ("propagation of errors", &["propagation of errors", "propagation of error", "error propagation", "uncertainty propagation", "propagation of uncertainty", "gaussian error propagation"], "Errors go through a formula by its slopes: each error is multiplied by how much the result changes with that value, and the products are added by their squares. For sums the absolute errors are added this way, for products the relative ones."),
 ];
 /// For the index: a text without one of these is none of this kind.

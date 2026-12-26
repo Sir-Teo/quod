@@ -273,13 +273,13 @@ pub fn run(cx: &mut Cx, name: &'static str, a: &[Expr]) -> R {
             match f.kind {
                 Kind::Odds => { let k = f.target.iter().sum::<f64>(); rows.push(rule("happened", s(format!("{} of {n}", k as usize)))); cx.note("The figures with × are odds ratios: 2 means that the odds double. Odds are not chances: odds of 1 to 1 are 50%, 2 to 1 are 67%") }
                 Kind::Count => { let q = f.pearson / (n - p) as f64; rows.push(rule("Dispersion", Expr::real(q))); hide.push(("Dispersion", "scatter against that of pure counts, 1 is expected")); if q > 1.5 { cx.note(say!("The counts scatter {q} times as much as pure chance would have it. The ranges are then too narrow", q = figure(q))) } }
-                _ => { rows.push(rule("events", s(format!("{} in {n} rows", f.event.iter().filter(|e| **e).count())))); cx.note("The figures with × are hazard ratios: 2 means that at each moment the event is twice as frequent among those who are left. The model supposes that this factor stays the same all the time; the curves of the groups should then not cross") }
+                _ => { rows.push(rule("events", s(format!("{} in {n} rows", f.event.iter().filter(|e| **e).count())))); cx.note("The figures with × are hazard ratios: 2 means that at each moment the event is twice as frequent among those who are left. The model supposes that this factor stays the same all the time; the curves of the groups should then not cross. Rows with the same time are taken by Efron's way; other programs may take Breslow's, which gives slightly other figures") }
             }
             cx.note("A dependence is no proof of a cause: something else can stand behind both");
         }
     }
     let aic = 2.0 * (p + usize::from(f.kind == Kind::Line)) as f64 - 2.0 * f.like;
-    if sure { rows.push(rule("AIC", Expr::real(aic))) }
+    if sure { rows.push(rule("AIC", Expr::real(aic))); if f.kind == Kind::Line { cx.note("The AIC counts the scatter as one of the parameters. A program that does not gives a number smaller by 2, and the comparison of models stays the same") } }
     rows.push(rule("N", Expr::from(n as i64)));
     hide.push(("N", "rows used"));
     // What others can calculate with

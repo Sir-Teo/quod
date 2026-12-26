@@ -200,6 +200,7 @@ pub fn is_shape(e: &Expr) -> bool {
 // ---------- a formula and its letters ----------
 /// Things whose formula people take for granted: words, formula, and its letters with their names.
 type Thing = (&'static [&'static str], &'static str, &'static [(&'static str, &'static [&'static str])]);
+const MOVES: &[&str] = &["i", "you", "he", "she", "it", "we", "they", "a", "the", "car", "runner", "sprinter", "train", "bike", "cyclist", "ran", "run", "runs", "walked", "walk", "drove", "drive", "drives", "cycled", "travelled", "traveled", "travels", "moved", "moves", "goes", "went", "swam", "rolled", "rolls", "ball"];
 /// What a letter of such a formula is measured in, so that values without a name find their place: 9.8 s is no distance.
 const IN: &[(&str, &str)] = &[("m", "kg"), ("V", "m^3"), ("s", "m"), ("t", "s"), ("U", "V"), ("I", "A"), ("L", "m"), ("T", "s"), ("l", "m"), ("w", "m"), ("h", "m"), ("a", "m"), ("r", "m"), ("b", "m")];
 fn suits(letter: &str, v: &Expr) -> bool {
@@ -257,7 +258,7 @@ pub fn parsed(formula: &str, letters: &[String]) -> Result<Expr, String> {
 }
 const ASKING: &[&str] = &[
     "what do i get for", "how much is", "what is", "what's", "whats", "what are", "calculate", "find", "compute", "work out", "determine", "give me", "give", "show", "please", "estimate", "the", "an", "a", "propagate", "propagation of", "error propagation", "uncertainty propagation", "propagate error", "propagate the error",
-    "propagated error", "propagated uncertainty", "combined standard uncertainty", "combined uncertainty", "standard uncertainty", "uncertainty budget", "error budget", "budget", "uncertainties", "uncertainty", "errors", "error", "error bars", "error bar", "absolute", "relative", "total", "value and", "and its", "of", "in", "on", "for", "through", "from", "to", "resulting", "result", "how big is", "how large is", "how uncertain is", "how accurate is", "how precise is", ":", ",", "?", "value",
+    "propagated error", "propagated uncertainty", "combined standard uncertainty", "combined uncertainty", "standard uncertainty", "uncertainty budget", "error budget", "budget", "uncertainties", "uncertainty", "errors", "error", "error bars", "error bar", "absolute", "relative", "total", "value and", "and its", "of", "in", "on", "for", "through", "from", "to", "resulting", "result", "how big is", "how large is", "how uncertain is", "how accurate is", "how precise is", "what does", "look like", ":", ",", "?", "value",
 ];
 /// Without the words of the question in front.
 fn body(t: &str) -> &str {
@@ -372,6 +373,7 @@ pub fn case(t: &str) -> Option<Expr> {
     let t = signs(t);
     if !t.contains('±') && !t.contains(')') { return None }
     let t = t.trim().trim_end_matches(['?', '.']);
+    let t = ["with its uncertainty", "with uncertainty", "with its error", "with error", "and its uncertainty", "and its error"].iter().find_map(|w| t.strip_suffix(w)).unwrap_or(t).trim_end_matches([' ', ',']);
     if let Some(e) = spoken(t) { return Some(e) }
     let mut left = vec![];
     let mut letters: Vec<(String, Expr)> = vec![];
@@ -385,7 +387,7 @@ pub fn case(t: &str) -> Option<Expr> {
         // density if m = 25.3 ± 0.1 g and V = 3.2 ± 0.2 cm^3
         if let Some(th) = THINGS.iter().find(|th| th.0.contains(&&text.to_lowercase()[..])) { return (th.2.len() == letters.len() && th.2.iter().all(|f| letters.iter().any(|l| l.0 == f.0))).then(|| call(th.1, letters)) }
         // R = U/I is said as its right side
-        let f = text.split_once('=').filter(|(l, _)| name(l.trim())).map_or(text, |p| p.1.trim());
+        let f = text.split_once('=').filter(|(l, _)| l.split_whitespace().all(|w| name(w)) && l.split_whitespace().count() < 4).map_or(text, |p| p.1.trim());
         if f.is_empty() || f.contains('=') { return None }
         let names: Vec<String> = letters.iter().map(|l| l.0.clone()).collect();
         // "kinetic energy 1/2 m v^2": the name in front of the formula says nothing more
@@ -393,7 +395,10 @@ pub fn case(t: &str) -> Option<Expr> {
         // A letter without a value is named when it is worked out; anything else that is no formula is not for this reader
         return match parsed(f, &names) { Ok(_) => Some(call(f, letters)), Err(w) if name(&w) && w.chars().count() < 3 && f.contains(['*', '/', '+', '-', '^']) => Some(call(f, letters)), Err(_) => None };
     }
-    thing(t).or_else(|| if left.len() == 1 { inline(body(t)) } else { None })
+    // "relative uncertainty of 5.0 ± 0.2" asks for a percentage, and has its own wording
+    let low = t.to_lowercase();
+    let share = ["relative ", "percent", "fractional "].iter().any(|w| low.contains(w));
+    thing(t).or_else(|| if left.len() == 1 { inline(body(t)).filter(|e| !share || e.args()[0].as_str() != Some("a")) } else { None })
 }
 /// `divide 100 ± 2 by 5.0 ± 0.1`, `the sum of 3.2 ± 0.1 and 4.5 ± 0.2`
 fn spoken(t: &str) -> Option<Expr> {
@@ -402,7 +407,7 @@ fn spoken(t: &str) -> Option<Expr> {
         ("add ", &[" and ", " to ", " plus "], "a + b"), ("sum of ", &[" and "], "a + b"), ("subtract ", &[" from "], "b - a"), ("difference of ", &[" and "], "a - b"), ("difference between ", &[" and "], "a - b"),
     ];
     let t = body(t);
-    const ONE: &[(&str, &str, &str)] = &[("half of ", "", "a / 2"), ("twice ", "", "2 a"), ("", " squared", "a^2"), ("", " cubed", "a^3")];
+    const ONE: &[(&str, &str, &str)] = &[("half of ", "", "a / 2"), ("square of ", "", "a^2"), ("cube of ", "", "a^3"), ("reciprocal of ", "", "1 / a"), ("twice ", "", "2 a"), ("", " squared", "a^2"), ("", " cubed", "a^3")];
     if let Some(e) = ONE.iter().find_map(|(before, after, f)| value(t.strip_prefix(before)?.strip_suffix(after)?).filter(is_uncertain).map(|a| call(f, vec![("a".into(), a)]))) { return Some(e) }
     HOW.iter().find_map(|(w, by, f)| {
         let r = t.get(..w.len()).filter(|h| h.eq_ignore_ascii_case(w)).map(|_| &t[w.len()..])?;
@@ -421,11 +426,14 @@ fn thing(t: &str) -> Option<Expr> {
     let (th, w) = THINGS.iter().find_map(|th| th.0.iter().filter(|w| low.starts_with(**w)).max_by_key(|w| w.len()).map(|w| (th, w)))?;
     let mut free: Vec<_> = th.2.iter().collect();
     let mut v = vec![];
-    for p in split(text[w.len()..].trim(), &[", and ", ", ", " and ", " by ", " x ", " times ", " × "]) {
+    for p in split(text[w.len()..].trim(), &[", and ", ", ", " and ", " by ", " x ", " times ", " × ", " in "]) {
         let p = ["if", "with", "of", "from", "that is", "where", "when", "sides", "a", "the", "for"].iter().fold(p, |p, w| p.strip_prefix(w).filter(|r| r.starts_with(' ')).map_or(p, str::trim_start));
         let at = p.find(|c: char| c.is_ascii_digit() || c == '(')?;
         let (word, val) = (p[..at].trim().trim_end_matches(['=', ':']).trim(), value(&p[at..])?);
         let word = word.trim_end_matches(" of").trim_end_matches(" is").trim().to_lowercase();
+        // "if i ran 100 m" names nothing, and of "a block with mass 54.2 g" the mass is named
+        let word = if !word.is_empty() && word.split(' ').all(|w| MOVES.contains(&w)) { String::new() } else { word };
+        let word = match word.rsplit_once(' ') { Some((front, last)) if front.split(' ').all(|w| crate::story::FILL.contains(&w)) && th.2.iter().any(|f| f.1.contains(&last)) => last.to_string(), _ => word };
         let k = if word.is_empty() { free.iter().position(|f| suits(f.0, &val))? } else { free.iter().position(|f| f.1.contains(&&word[..]) || f.0 == word)? };
         if k >= free.len() { return None }
         if !suits(free[k].0, &val) { return None }
@@ -454,3 +462,17 @@ pub fn is_letters(e: &Expr) -> bool {
 pub fn said_letters(e: &Expr) -> String {
     e.args().iter().filter_map(|r| r.args_of("Rule")).map(|r| format!("{} = {}", r[0].as_str().unwrap_or(""), said_value(&r[1]))).collect::<Vec<_>>().join(", ")
 }
+
+/// Uncertainties with their degrees of freedom: `0.1 with 4 and 0.2 with 10 degrees of freedom`, `{{0.1, 4}, {0.2, 10}}`
+pub fn freedoms(t: &str) -> Option<Expr> {
+    if t.trim().starts_with('{') { return quod_expr::parse(t).ok().filter(is_freedoms) }
+    let t = fold(t.trim()).replace(" degrees of freedom", "").replace(" df", "");
+    let v = split(&t, &[", and ", ", ", "; ", " and "]).into_iter().map(|p| {
+        let p = p.split_once('=').map_or(p, |x| x.1.trim());
+        let (u, n) = [" with ", " on ", " at "].iter().find_map(|w| p.split_once(w))?;
+        Some(Expr::list(vec![plain(u)?, free(n)?]))
+    }).collect::<Option<Vec<_>>>()?;
+    Some(Expr::list(v)).filter(is_freedoms)
+}
+pub fn is_freedoms(e: &Expr) -> bool { e.is_list() && !e.args().is_empty() && e.args().iter().all(|p| p.is_list() && p.args().len() == 2) }
+pub fn said_freedoms(e: &Expr) -> String { e.args().iter().map(|p| format!("{} with {} degrees of freedom", said_value(&p.args()[0]), p.args()[1])).collect::<Vec<_>>().join(", ") }

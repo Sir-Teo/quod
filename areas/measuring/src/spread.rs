@@ -211,6 +211,9 @@ pub fn table(cx: &mut Cx, a: &[Expr]) -> R {
     for k in &order {
         out.push(rule(&format!("from {}", label(&b, *k)), s(format!("{}{}", small(b.parts[*k].abs(), &b.unit), if all > 0.0 { format!(", {} of the square of the error", percent(b.parts[*k].powi(2) / all)) } else { String::new() }))));
     }
+    if b.middle.is_some() {
+        for k in &order { let v = &b.values[*k]; let z = v.v.abs() / v.e; if z > 0.0 && z < 2.0 { cx.note(say!("{name} is not clearly different from 0: about {p} of its values lie on the other side. Dividing by it, or a root or logarithm of it, can then give nearly anything", name = label(&b, *k), p = percent(quod_area::tails::normal(z)))) } }
+    }
     let shared = b.values.iter().enumerate().any(|(i, v)| b.values[..i].iter().any(|w| v.from.iter().any(|x| w.from.iter().any(|y| x.0 == y.0))));
     if order.is_empty() { cx.note("None of the values has an error, so the result has none") }
     else {

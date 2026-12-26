@@ -19,12 +19,23 @@ how many measurements for an error of 0.1 with standard deviation 0.5	Measuremen
 expanded uncertainty of 32 nm at 99% with 16 degrees of freedom	ExpandedUncertainty[Quantity[32, "nm"], 99/100, 16]	
 95% interval of 5.2 ± 0.1	ExpandedUncertainty[Around[26/5, 1/10], 19/20, Infinity]	
 coverage factor for 99% with 16 degrees of freedom	CoverageFactor[99/100, 16]	
+expanded uncertainty with k=2 of a standard uncertainty of 0.15 mm	ExpandedByFactor[Quantity[3/20, "mm"], 2]	
+standard uncertainty from an expanded uncertainty of 0.0008 g at k = 2	StandardFromExpanded[Quantity[1/1250, "g"], 2]	Error or uncertainty?
+A certificate says 100.0021 g with expanded uncertainty 0.0008 g at k = 2. What is the standard uncertainty?	StandardFromExpanded[Quantity[1/1250, "g"], 2]	Error or uncertainty?
+relative uncertainty of 5.0 ± 0.2	RelativeUncertainty[Around[5, 1/5]]	Error or uncertainty?
+my kitchen scale shows 250 g and is accurate to 2 g. what is the percentage uncertainty	RelativeUncertainty[Quantity[Around[250, 2], "g"]]	Error or uncertainty?
+uncertainty of the mean of 25 readings with standard deviation 0.5	MeanUncertainty[1/2, 25]	
+effective degrees of freedom of u1 = 0.1 with 4 and u2 = 0.2 with 10	EffectiveDegreesOfFreedom[{{1/10, 4}, {1/5, 10}}]	
 standard uncertainty of a tolerance of 4	LimitUncertainty[4, "rectangle"]	
 uncertainty of a triangular distribution with half width 4	LimitUncertainty[4, "triangle"]	
-uncertainty from a resolution of 1 mm	ResolutionUncertainty[Quantity[1, "mm"]]	
+uncertainty from a resolution of 1 mm	ResolutionUncertainty[Quantity[1, "mm"]]	Error or uncertainty?
+digital scale resolution 0.01 g standard uncertainty	ResolutionUncertainty[Quantity[1/100, "g"]]	Error or uncertainty?
 error of a reading of 40 V with an accuracy of 2%	InstrumentAccuracy[Quantity[40, "V"], Quantity[2, "%"]]	Error or uncertainty?
+absolute uncertainty of 230 V with 1.5% accuracy	InstrumentAccuracy[Quantity[230, "V"], Quantity[3/2, "%"]]	Error or uncertainty?
 2% of full scale 100 V at a reading of 40 V	InstrumentAccuracy[Quantity[40, "V"], Quantity[2, "%"], Quantity[100, "V"]]	Error or uncertainty?
 tolerance of three parts 10 +- 0.1	ToleranceStack[{Around[10, 1/10], Around[10, 1/10], Around[10, 1/10]}]	Error or uncertainty?
 tolerance stack of 10 ± 0.1 mm, 5 ± 0.05 mm	ToleranceStack[{Quantity[Around[10, 1/10], "mm"], Quantity[Around[5, 1/20], "mm"]}]	Error or uncertainty?
 difference between accuracy and precision	MeasuringTerm["accuracy and precision"]	Another pair of words
+uncertainty of a single reading 9.8	MeasuringTerm["one reading"]	Another pair of words
+standard deviation of one measurement 5.3	MeasuringTerm["one reading"]	Another pair of words
 what does ± mean	MeasuringTerm["plus or minus"]	Another pair of words
