@@ -56,8 +56,10 @@ fn letter(t: &str) -> Option<Expr> {
     if k.is_neg() || k.is_zero() { return None }
     named(w.trim()).map(|w| if k.is_one() { w } else { Expr::call("Times", vec![Expr::rat(k), w]) })
 }
+/// A word such as "equations" is no controlled source E: only the common parts have names without a digit, Rload and Vsupply.
 fn named(t: &str) -> bool {
-    kind(t).is_some() && t.len() < 12 && t.chars().skip(1).all(|c| c.is_ascii_alphanumeric() || c == '_') && !matches!(t.to_lowercase().as_str(), "is" | "in" | "if" | "for" | "from" | "circuit" | "of" | "find" | "draw" | "solve" | "from:" | "values" | "gnd" | "ground" | "do" | "does" | "given" | "graph" | "drop")
+    let word = t.len() > 3 && t.bytes().all(|b| b.is_ascii_alphabetic()) && !t.starts_with(|c: char| "VIRCLDQvirclqd".contains(c));
+    kind(t).is_some() && !word && t.len() < 12 && t.chars().skip(1).all(|c| c.is_ascii_alphanumeric() || c == '_') && !matches!(t.to_lowercase().as_str(), "is" | "in" | "if" | "for" | "from" | "circuit" | "of" | "find" | "draw" | "solve" | "from:" | "values" | "gnd" | "ground" | "do" | "does" | "given" | "graph" | "drop")
 }
 fn node(t: &str) -> bool {
     !t.is_empty() && t.len() < 16 && t.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '+' | '-' | '\''))

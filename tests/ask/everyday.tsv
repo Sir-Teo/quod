@@ -1096,21 +1096,21 @@ energy in a 100 uf capacitor at 10 v	0.005 J || 5 mJ
 ## circuits
 solve the circuit 12 V across 4 ohm + (6 ohm || 3 ohm)	2 A & 4 V
 voltage at out in V1 in 0 9V; R1 in out 1k; R2 out 0 2k	6 V
-thevenin equivalent of V1 in 0 12V; R1 in out 10k; R2 out 0 10k	6 V & 5 k
-what is a wheatstone bridge	R1/R2
-what does a voltage divider do	share a voltage
+thevenin equivalent of V1 in 0 12V; R1 in out 10k; R2 out 0 10k	6 V & 5 kohm
+what is a wheatstone bridge	measure resistances || R1/R2
+what does a voltage divider do	Vin & R1 & R2
 draw a voltage divider	picture
 bode plot of an rc low pass with 1 k and 100 nF	picture
 delta to star 30 ohm, 30 ohm and 30 ohm	10
 how do I wire a light switch	refuse
 ## machines
 period of a 2 kg mass on a 200 N/m spring	~0.6283 s
-simulate a mass on a spring	picture || 20 N/m
+simulate a mass on a spring	N/m = 20
 simulate a thermostat between 20 and 22 degrees	picture || 20 & 22
 simulate x' = -2x; x(0) = 5	picture
 simulate a dc motor starting up	picture || 12 V
 bouncing ball from 1 m	picture || 1 m
-equations of battery a 12 V; resistor a b 4 ohm; capacitor b 0 1 F	12 - b
+equations of battery a 12 V; resistor a b 4 ohm; capacitor b 1 F	12 - b
 simulate three bodies in space	refuse
 ## maps
 distance from paris to tokyo	~9712 km
@@ -1373,6 +1373,7 @@ erf(1)	0.8427
 ## regions
 volume of a dodecahedron with edge 2	61.30
 ## fluids
+reynolds number water 2 m/s in a 5 cm pipe	~99660
 enthalpy of steam at 10 bar and 250 C	~2943
 what is the enthalpy of saturated steam at 10 bar	~2777
 steam properties at 5 bar and 200 c	~2856 & ~2.35
