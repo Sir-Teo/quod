@@ -237,7 +237,7 @@ def main():
         desc = j["desc"].strip()
         y = {abs(d[0]) for d in v}
         # A description that names other years is about something else, or wrong
-        if any(a > 99 and a not in y for a in map(abs, years(desc))):
+        if desc.startswith("Wikimedia") or any(a > 99 and a not in y for a in map(abs, years(desc))):
             desc = ""
         return [j["n"], t, names, v, "" if place(j) == bare(t) else place(j), sort or (group.get(bare(t)) if bare(t) not in REGROUPED else None) or sort_of(t, what(j, "P31"), desc), won or next((f"won by {w}" for w in what(j, "P1346")), ""), bigger(t, j, j["desc"]), desc[:1].upper() + desc[1:], note, old_style]
 

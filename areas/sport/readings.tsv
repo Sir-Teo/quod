@@ -40,17 +40,17 @@ winner of the 2014 world cup	Champion["World Cup", 2014]	Most titles ; Who came 
 who won the 1966 world cup	Champion["World Cup", 1966]	Most titles ; Who came second
 who won the super bowl in 2015	Champion["Super Bowl", 2015]	Most titles ; Who came second
 nba champion 1998	Champion["NBA Finals", 1998]	Most titles ; Who came second
-who won wimbledon in 2008	Champion["Wimbledon, men", 2008]	Most titles ; Who came second
-women's wimbledon champion 1999	Champion["Wimbledon, women", 1999]	Most titles ; Who came second
+who won wimbledon in 2008	Champion["Wimbledon, men", 2008]	Most titles
+women's wimbledon champion 1999	Champion["Wimbledon, women", 1999]	Most titles
 formula 1 champion 2008	Champion["Formula One", 2008]	Most titles
 who won the champions league in 2005	Champion["Champions League", 2005]	Most titles ; Who came second
 euro 2004 winner	Champion["European Championship", 2004]	Most titles ; Who came second
-who won the tour de france in 1998	Champion["Tour de France", 1998]	Most titles
+who won the tour de france in 1998	Champion["Tour de France", 1998]	Most titles ; Who came second
 world series 2016 winner	Champion["World Series", 2016]	Most titles ; Who came second
 who won the premier league in 2016	Champion["English league", 2016]	Most titles ; Who came second
 who won the bundesliga in 2004	Champion["Bundesliga", 2004]	Most titles ; Who came second
 rugby world cup 2003 winner	Champion["Rugby World Cup", 2003]	Most titles ; Who came second
-masters 1997 winner	Champion["Masters", 1997]	Most titles ; Who came second
+masters 1997 winner	Champion["Masters", 1997]	Most titles
 who won the world cup in 1999	Champion["World Cup", 1999]	
 who won the world cup in 2050	Champion["World Cup", 2050]	
 who won the tour de france in 2003	Champion["Tour de France", 2003]	
@@ -58,11 +58,14 @@ who won the world cup in 1942	Champion["World Cup", 1942]
 who lost the world cup final in 1998	RunnerUp["World Cup", 1998]	
 runner up of the 2014 world cup	RunnerUp["World Cup", 2014]	
 who lost the 2008 wimbledon final	RunnerUp["Wimbledon, men", 2008]	
+who lost the world series in 2016	RunnerUp["World Series", 2016]	
+runner up of the 1994 stanley cup	RunnerUp["Stanley Cup", 1994]	
 score of the world cup final 1954	FinalScore["World Cup", 1954]	
 result of the 1966 world cup final	FinalScore["World Cup", 1966]	
 world cup final 2006	FinalScore["World Cup", 2006]	
 champions league final 1999	FinalScore["Champions League", 1999]	
 world cup 1998	WorldCup[1998]	Host ; Most goals
+super bowl 2015	SuperBowl[2015]	The result
 euro 2004	Euro[2004]	Host
 who hosted the 1998 world cup	HostOf["World Cup", 1998]	
 where was the world cup in 2010	HostOf["World Cup", 2010]	
@@ -113,6 +116,7 @@ predict 10 km from 5 km in 20 min	RaceForecast[Quantity[5, "km"], Quantity[20, "
 brazil against germany results	HeadToHead["Brazil", "Germany"]	The matches
 germany vs brazil 2014	MatchesBetween["Germany", "Brazil", 2014]	
 score of england against germany 1966	MatchesBetween["England", "Germany", 1966]	
+score of the 2014 world cup semi final brazil germany	MatchesBetween["Brazil", "Germany", 2014]	
 argentina vs england 1986	MatchesBetween["Argentina", "England", 1986]	
 last matches of germany	LastMatches["Germany"]	
 france at the 1998 world cup	AtWorldCup["France", 1998]	
@@ -120,16 +124,26 @@ win percentage 12 wins 4 losses	WinShare[12, 4, 0]
 winning percentage of 10 wins and 6 losses	WinShare[10, 6, 0]	
 how many points for 10 wins and 3 draws	LeaguePoints[10, 3, 0]	
 league points for 20 wins 8 draws 10 losses	LeaguePoints[20, 8, 10]	
+points for 10 wins and 3 losses 2 ot losses hockey	HockeyPoints[10, 3, 2]	
 how many games in a round robin with 8 teams	RoundRobinGames[8, 1]	A plan
 how many matches if 10 teams play each other 2 times	RoundRobinGames[10, 2]	A plan
 how many games in a knockout tournament with 16 teams	KnockoutGames[16]	
 single elimination bracket for 13 teams	KnockoutGames[13]	
+knockout tournament with 13 teams how many byes	KnockoutGames[13]	
 batting average of 30 hits in 100 at bats	BattingAverage[30, 100]	
 batting average of 6996 runs and 70 dismissals	CricketAverage[6996, 70]	
+cricket batting average 500 runs 10 innings 2 not out	CricketAverageOf[500, 10, 2]	
 strike rate of 75 runs off 50 balls	StrikeRate[75, 50]	
 economy rate of 27 runs in 4.3 overs	EconomyRate[27, 43/10]	
+run rate 250 runs in 47.3 overs	RunRate[250, 473/10]	
 era of 20 earned runs in 60 innings	EarnedRunAverage[20, 60]	
+nfl passer rating 20 of 30 for 250 yards 2 td 1 int	PasserRating[20, 30, 250, 2, 1]	
+what is 7 under par on a par 72	ScoreUnderPar[7, 72]	
+golf score 4 over par on a par 71	ScoreOverPar[4, 71]	
 course handicap index 12.4 slope 130	CourseHandicap[62/5, 130, 0, 0]	
+score differential score 95 course rating 73.5 slope 130	ScoreDifferential[95, 147/2, 130]	
+golf handicap score 90 course rating 72 slope 130	ScoreDifferential[90, 72, 130]	
+elo rating 1600 beats 1800 k 32	EloChange[1600, 1800, "win", 32]	
 decathlon points for long jump 7.76 m	CombinedPoints["long jump", 194/25, "decathlon"]	
 heptathlon points for high jump 1.82 m	CombinedPoints["high jump", 91/50, "heptathlon"]	
 darts checkout for 170	DartsFinish[170]	
@@ -137,5 +151,6 @@ darts checkout 40	DartsFinish[40]
 how to finish 100 in darts	DartsFinish[100]	
 darts checkout 169	DartsFinish[169]	
 bowling score X X X X X X X X X X X X	BowlingScore[{10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10}]	
+bowling score strike strike strike strike strike strike strike strike strike strike strike strike	BowlingScore[{10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10}]	
 bowling score 9- 9- 9- 9- 9- 9- 9- 9- 9- 9-	BowlingScore[{9, 0, 9, 0, 9, 0, 9, 0, 9, 0, 9, 0, 9, 0, 9, 0, 9, 0, 9, 0}]	
 bowling score 5/ 5/ 5/ 5/ 5/ 5/ 5/ 5/ 5/ 5/ 5	BowlingScore[{5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5}]	

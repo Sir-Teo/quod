@@ -52,7 +52,7 @@ fn game(e: &Expr) -> [&'static str; 4] {
 }
 type Medals = [i64; 3];
 fn medal_source(cx: &mut Cx) {
-    source(cx, "Wikidata and Olympedia", "medals by country, December 2026; for some Games counted event by event on olympedia.org", "facts");
+    source(cx, "Wikidata and Olympedia", "medals by country, December 2026; what is missing or wrong in Wikidata was looked up on olympedia.org", "CC0 1.0, facts");
 }
 fn row(r: &'static str) -> Option<(&'static str, Medals)> {
     let (n, v) = r.split_once(':')?;

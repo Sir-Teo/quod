@@ -64,6 +64,14 @@ pub fn outcome(cx: &mut Cx, a: &[Expr]) -> R {
     said(cx, e);
     Ok(Out::Done(Expr::str(e.result.strip_prefix("won by ").unwrap_or(e.result))))
 }
+/// The list has no losers, and the winner alone would look like the answer.
+pub fn loser(cx: &mut Cx, a: &[Expr]) -> R {
+    let e = event(cx, &a[0])?;
+    if let Some(w) = e.result.strip_prefix("won by ") { return cx.refuse(No::Undefined, Say::raw(format!("The table names only who won {}: {w}", e.key))) }
+    if e.result.is_empty() { return cx.refuse(No::Undefined, Say::raw(format!("The table does not say who lost {}", e.key))) }
+    said(cx, e);
+    Ok(Out::Done(Expr::str(e.result)))
+}
 pub fn card(cx: &mut Cx, a: &[Expr]) -> R {
     let e = event(cx, &a[0])?;
     cite(cx);

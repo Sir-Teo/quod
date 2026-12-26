@@ -25,7 +25,7 @@ Guadalcanal campaign	1942-08-07..1943-02-09	guadalcanal|battle of guadalcanal	wo
 Battle of the Atlantic	1939-09-03..1945-05-08		won by Allies
 The Blitz	1940-09-07..1941-05	blitz|london blitz		The end is given as 11 or 16 May	!
 Atomic bombings of Hiroshima and Nagasaki	1945-08-06..1945-08-09	hiroshima|nagasaki|atomic bomb|bombing of hiroshima|hiroshima bombing|atomic bombing|atomic bombings|atomic bombing of hiroshima|dropping of the atomic bomb					Hiroshima and Nagasaki, Japan
-Victory in Europe Day	1945-05-08	ve day|v-e day
+Victory in Europe Day	1945-05-08	ve day|v-e day|end of world war 2 in europe|end of ww2 in europe|end of the war in europe|ww2 in europe
 Surrender of Japan	1945-09-02	japanese surrender|vj day|v-j day
 Yalta Conference	1945-02-04..1945-02-11						Yalta, Crimea
 Potsdam Conference	1945-07-17..1945-08-02						Potsdam, Germany
@@ -57,7 +57,7 @@ Russian Civil War	1917-11-07..1922-10-25		won by Bolsheviks
 Murder of the Romanov family	1918-07-17	murder of the romanov family|murder of the romanovs|death of the romanovs		In the night from 16 to 17 July; by the calendar that Russia had used until February, 4 July	!	history.com, "Romanov family executed", which has the night of 16 July
 Spanish flu	1918..1920	1918 flu pandemic|spanish influenza|spanish flu pandemic|1918 influenza pandemic
 Cold War	1947..1991			It has no first and last day on which everybody agrees; it is often counted from March 1947 to the end of the Soviet Union on 26 December 1991	!
-Fall of the Berlin Wall	1989-11-09	berlin wall|berlin wall came down|fall of berlin wall|end of the berlin wall|opening of the berlin wall
+Fall of the Berlin Wall	1989-11-09	berlin wall came down|fall of berlin wall|end of the berlin wall|opening of the berlin wall
 German reunification	1990-10-03	reunification of germany|germany reunify|germany reunite|germany reunified|germany was reunified		The wall had opened on 9 November 1989	!
 Berlin Blockade	1948-06-24..1949-05-12	berlin airlift
 Cuban Missile Crisis	1962-10-14..1962-10-28			From the first pictures of the missiles, taken by an aeroplane on 14 October; others count thirteen days from 16 October, when the president saw them		history.state.gov, Milestones, "The Cuban Missile Crisis, October 1962"	Cuba
@@ -175,7 +175,7 @@ English Civil War	1642..1651	civil war in england	won by Parliament	Three wars, 
 Battle of Naseby	1645-06-14	naseby	won by Parliament
 Trial and execution of Charles I	1649-01-30			The day of the execution. England still began the year in March, so papers of the time have 1648	J	history.com, "King Charles I executed for treason"
 Great Fire of London	1666-09-02..1666-09-06	fire of london			J
-Great Plague of London	1665..1666	plague of london
+Great Plague of London	1665..1666	plague of london|great plague
 Glorious Revolution	1688..1689			William of Orange landed on 5 November 1688 by the calendar of England then, 15 November by ours	!
 Salem witch trials	1692-02..1693-05	salem witch trial					Salem, Massachusetts
 Acts of Union 1707	1707-05-01	act of union|acts of union
@@ -499,3 +499,5 @@ Bloody Sunday (1905)	1905-01-22			9 January by the calendar that Russia still ha
 Columbus reaching America	1492-10-12	columbus discover america|discovery of america|discovery of the americas|columbus reach america|columbus arrive in america|columbus land in america|columbus sail to america|columbus discovering america		He had left Spain on 3 August and landed on an island of the Bahamas; people had lived in America long before	!event	history.com, "Columbus reaches the New World"	an island of the Bahamas
 Caucasian War	1817..1864-06-02		won by Russia	Some let it begin in 1763. It ended on 2 June 1864, 21 May by the calendar of Russia	!	pbs.org, "Explore Chechnya's Turbulent Past"; eng.kavkaz-uzel.eu, "Caucasian War"	Caucasus
 Battle of Sluys	1340-06-24		won by England				off Sluys, in today's Netherlands
+Berlin Wall	1961-08-13..1989-11-09			Built in the night to 13 August 1961. The border was opened on 9 November 1989; most of the wall was torn down in 1990	!event	aljazeera.com, "The Berlin Wall: Timeline"; history.com, "Berlin Wall"	Berlin, Germany
+French First Republic	1792-09-22..1804-05-18	first french republic|french republic		The Convention had abolished the monarchy the day before, and Year I was counted from 22 September. The present French republic is the fifth	!state	history.com, "Monarchy abolished in France"; sparknotes.com, "The National Convention and the French Republic"; the end as in the row of the First French Empire	France

@@ -225,40 +225,22 @@ def scorers():
 
 
 # ---------- Olympic Games: G season, year, town, country, days, people; M season, year, teams ----------
-# The numbers of the pages of Olympedia for the Games on which Wikidata is silent or behind the decisions about doping
-PAGES = {("summer", y): n for y, n in ((1896, 1), (1900, 2), (1904, 3), (1912, 6), (1920, 7), (1924, 8), (1928, 9), (1932, 10), (1936, 11), (1948, 12), (1952, 13), (1960, 15), (1996, 24), (2000, 25), (2004, 26), (2012, 54), (2016, 59), (2020, 61), (2024, 63))} | {("winter", y): n for y, n in ((1924, 29), (2010, 57), (2014, 58), (2022, 62))}
-
-
-def counted(page):
-    """Medals by country, counted event by event, without those in art, mountaineering and flying (1912 to 1948), which the usual tables leave out."""
-    n = collections.defaultdict(lambda: [0, 0, 0])
-    text = re.sub(r"<h2>(Architecture|Literature|Music|Painting|Sculpture|Alpinism|Aeronautics)</h2>.*?(?=<h2>|$)", "", (D / "olympedia" / str(page)).read_text(encoding="utf-8"), flags=re.S)
-    for row in re.findall(r'<tr class="top.*?</tr>', text, re.S):
-        cells = re.findall(r"<td.*?</td>", row, re.S)
-        for k, c in enumerate(cells[2:7:2]):
-            for code in re.findall(r'/countries/([A-Z]{3})"', c):
-                n[code][k] += 1
-    return n
-
-
 def games():
     E = {j["id"]: j["P"] for j in map(json.loads, open(D / "teams.jsonl", encoding="utf-8")) if "P" in j}
     by_hand = hand("medals.tsv")
-    code = {c: n for k, c, n in (l[:3] for l in by_hand if l[0] == "C")}
     text, table = "".join("G\t" + "\t".join(l[1:]) + "\n" for l in by_hand if l[0] == "G"), collections.defaultdict(dict)
     for s, y, n, q in (l.rstrip("\n").split("\t") for l in open(D / "teams.tsv", encoding="utf-8")):
         v = [[int(x[0]) for m in E.get(q, {}).get("P166", []) if m[1] == k and m[0] != "d" for x in m[2].get("P1114", [])] for k in ("Q15243387", "Q15889641", "Q15889643")]
         if any(v):
             table[s, int(y)][n] = [x[0] if x else 0 for x in v]
-    for (s, y), page in PAGES.items():
-        was, table[s, y] = table[s, y], {code.get(f"{c} {y}") or code[c]: v for c, v in counted(page).items()}
-        off = [n for n in was if was[n] != table[s, y].get(n)]
-        print(f"{y} {s}: {len(table[s, y])} teams counted, other figures in Wikidata: {', '.join(off) or 'none'}")
     for l in by_hand:
         if l[0] == "M":
             for r in l[3].split(";"):
                 n, v = r.split(":")
-                table[l[1], int(l[2])][n] = [int(x) for x in v.split(",")]
+                if v == "-":
+                    del table[l[1], int(l[2])][n]
+                else:
+                    table[l[1], int(l[2])][n] = [int(x) for x in v.split(",")]
     for (s, y), t in sorted(table.items()):
         text += f"M\t{s}\t{y}\t" + ";".join(f"{n}:{a},{b},{c}" for n, (a, b, c) in sorted(t.items(), key=lambda x: ([-k for k in x[1]], x[0]))) + "\n"
     return text
