@@ -18,7 +18,7 @@ pub struct Source {
 }
 
 const GOT: &str = "2026-12-23";
-static SOURCES: [Source; 11] = [
+static SOURCES: [Source; 12] = [
     Source { id: "codata", name: "CODATA 2022 recommended values (Mohr, Newell, Taylor, Tiesinga, arXiv:2409.03787)", licence: "CC BY 4.0", url: "https://arxiv.org/abs/2409.03787", retrieved: GOT },
     Source { id: "si", name: "SI Brochure, 9th edition (BIPM)", licence: "CC BY 4.0", url: "https://www.bipm.org/en/publications/si-brochure", retrieved: GOT },
     Source { id: "iau", name: "International Astronomical Union, resolution B2 of 2012 and the Julian year", licence: "definition, free to quote", url: "https://www.iau.org", retrieved: GOT },
@@ -29,6 +29,7 @@ static SOURCES: [Source; 11] = [
     Source { id: "nssdc", name: "NASA Planetary Fact Sheet (D. R. Williams, NSSDCA)", licence: "US government work, public domain", url: "https://nssdc.gsfc.nasa.gov/planetary/factsheet/", retrieved: GOT },
     Source { id: "worldbank", name: "World Bank, World Development Indicators", licence: "CC BY 4.0", url: "https://data.worldbank.org", retrieved: GOT },
     Source { id: "geonames", name: "GeoNames", licence: "CC BY 4.0", url: "https://www.geonames.org", retrieved: GOT },
+    Source { id: "europa", name: "European Union, EU countries (european-union.europa.eu)", licence: "CC BY 4.0", url: "https://european-union.europa.eu/principles-countries-history/eu-countries_en", retrieved: "2026-12-26" },
     Source { id: "quod", name: "worked out by Quod", licence: "MIT", url: "https://github.com/Sir-Teo/quod", retrieved: GOT },
 ];
 
@@ -39,7 +40,7 @@ pub fn sources() -> &'static [Source] {
 
 pub(crate) fn source(id: &str) -> Source {
     let id = if id.starts_with("jpl") { "jpl" } else { id };
-    *SOURCES.iter().find(|s| s.id == id).unwrap_or(&SOURCES[10])
+    *SOURCES.iter().find(|s| s.id == id).unwrap_or(&SOURCES[11])
 }
 
 fn rows(k: usize) -> impl Iterator<Item = &'static str> {

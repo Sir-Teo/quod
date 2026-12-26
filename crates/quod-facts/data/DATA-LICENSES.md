@@ -6,7 +6,7 @@ compact form (made by `scripts/facts/pack.py`), so the same terms apply to them,
 that contains it. A program that shows these facts should show the attributions too;
 `quod_facts::sources()` returns them.
 
-Everything was retrieved on 2026-12-23.
+Everything was retrieved on 2026-12-23, unless a line says otherwise.
 
 | File | Source | Terms |
 |---|---|---|
@@ -22,6 +22,7 @@ Everything was retrieved on 2026-12-23.
 | `countries.tsv`, `cities.tsv` | GeoNames, <https://www.geonames.org> (`countryInfo.txt`, `cities15000.zip`) | CC BY 4.0 |
 | `towns.txt` | GeoNames, <https://www.geonames.org> (cities1000 and cities15000), as carried by the Python package geonamescache 3.0.2 | CC BY 4.0 |
 | `countries.tsv`, columns `*_wikidata` | Wikidata, <https://www.wikidata.org> | CC0 1.0 |
+| `../src/unions.rs` | European Union, EU countries, <https://european-union.europa.eu/principles-countries-history/eu-countries_en>, years of joining, read on 2026-12-26 | CC BY 4.0 |
 | `areas/solutions/src/substances.tsv` | written for Quod, compared with PubChem and Wikidata; a few names neither lists were checked by hand | MIT, like the code |
 | `../tests/truth/worldbank.tsv` (tests only, not in the program) | The World Bank: World Development Indicators, <https://data.worldbank.org>, a random selection of figures as published | CC BY 4.0 |
 | `../tests/truth/molar.tsv` (tests only) | sums of the atomic weights above, made by `scripts/facts/make_truth.py` | figures quoted as facts |

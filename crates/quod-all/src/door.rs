@@ -213,6 +213,12 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
             (a, by) = (Asked::done(p), By::Areas);
         }
     }
+    if a.page.problem.is_some() {
+        // Where an area has refused, only an answer is better
+        if let Some(x) = later(s, text, cx, brain).filter(|x| x.0.page.problem.is_none() || !matches!(by, By::Areas)) {
+            (a, by) = x;
+        }
+    }
     if let Some(other) = second(text, &a.page) {
         a.page.reading.others.push(other);
     }
@@ -229,6 +235,20 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
         }
     }
     (a, by)
+}
+/// The last wordings to try. A refusal with a reason of its own, as "every country has other rules for the tax on an income", is an
+/// answer to these as well.
+fn later(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> Option<(Asked, By)> {
+    quod_ask::late(text).into_iter().find_map(|(q, said)| {
+        let turned = quod_ask::turned(&q);
+        let mut x = first(s, turned.as_ref().map_or(&q, |t| &t.0), cx, brain);
+        if x.0.page.problem.as_ref().is_some_and(|p| unread(&p.message) || p.message.starts_with("This was understood only")) {
+            return None;
+        }
+        x.0.page.query = text.trim().into();
+        x.0.page.reading.conventions.extend(said.into_iter().chain(turned.and_then(|t| t.1)));
+        Some(x)
+    })
 }
 /// JFK is an airport too, and 90210 a town.
 fn second(text: &str, p: &Page) -> Option<Link> {
@@ -314,7 +334,7 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
 }
 /// Does this only say that nobody understood the text? Any other reason is a better answer than a reading that nearly fits.
 fn unread(m: &str) -> bool {
-    m.starts_with("The word") || m.starts_with("This was not understood") || ["is not a unit that is known", "can't make sense", "side by side", "looks like a unit", "I don't know what", "Some numbers come before", "The input ends", "Say how many degrees", "I don't know how to convert"].iter().any(|t| m.contains(t))
+    m.starts_with("The word") || m.starts_with("This was not understood") || ["is not a unit that is known", "can't make sense", "side by side", "looks like a unit", "I don't know what", "Some numbers come before", "The input ends", "Say how many degrees", "I don't know how to convert", "is a time of day: "].iter().any(|t| m.contains(t))
 }
 /// Did the areas answer this, with more than the question itself?
 fn answered(p: &page::Page) -> bool {

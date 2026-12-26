@@ -317,6 +317,11 @@ pub fn ask(text: &str) -> Option<Result<FactAnswer, String>> {
     if w.w.is_empty() || w.w.len() > 25 {
         return None;
     }
+    if w.w.iter().any(|x| matches!(x.0.as_str(), "eu" | "european" | "euro" | "eurozone" | "schengen")) {
+        if let Some(r) = crate::unions::ask(&w.text()) {
+            return Some(r);
+        }
+    }
     if let Some(r) = constant_question(&w) {
         return Some(r);
     }
@@ -1096,9 +1101,9 @@ fn element_by_number(w: &Words) -> Option<Result<FactAnswer, String>> {
     for p in ["element with symbol ", "element has symbol ", "element is ", "element with chemical symbol ", "element has chemical symbol "] {
         if t.starts_with(p) {
             let o = w.raw.last()?;
-            return Some(match elements().iter().find(|e| e.symbol == o || e.name == norm(o)) {
+            return Some(match elements().iter().find(|e| e.symbol.eq_ignore_ascii_case(o) || e.name == norm(o)) {
                 Some(e) => Ok(element_card(e)),
-                None => Err(format!("No element has the symbol '{o}'. Symbols start with a capital letter.")),
+                None => Err(format!("No element has the symbol '{o}'.")),
             });
         }
     }

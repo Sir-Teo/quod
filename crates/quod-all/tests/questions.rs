@@ -342,3 +342,28 @@ fn looked_up_or_worked_out() {
         assert!(grade(q).is_some_and(|g| g != quod_ask::Grade::SOURCED), "{q}");
     }
 }
+/// What nobody understood at first and what was read in another way than it is meant. Expected is a part of the answer or of
+/// the refusal; the figures were worked out by hand or with SymPy, the years of the Union are those of its own page.
+#[test]
+fn the_last_wordings() {
+    let cx = Context { now: Some(1_798_718_400), ..Context::of_locale("en-GB", Some((2026, 12, 31))) };
+    let mut k = brain();
+    for (q, a) in [
+        ("difference between 1998 and 2026", "28"), ("difference between 9 and 5", "4"), ("sum of 1/n^2 from 1 to infinity", "Pi^2/6"), ("sum of 1/2^n from n=0 to infinity", "2"), ("3/8 of a cup in tablespoons", "6 tablespoons"),
+        ("how many liters of soil for a bed 2m by 1m by 30cm", "600"), ("what comes after a trillion", "1000000000001"), ("vat on 120 at 20%", "144"), ("profit if i buy for 40 and sell for 55", "15"),
+        ("a train leaves at 9:40 and arrives at 13:05 how long is the trip", "3 hours 25 minutes"), ("is spain in the eu", "Yes, since 1986"), ("is norway in the eu", "No"), ("is the sun a star", "yes"), ("is a tomato a fruit", "does not say"),
+        ("collatz 7", "{7, 22, 11, 34, 17, 52, 26, 13, 40, 20, 10, 5, 16, 8, 4, 2, 1}"), ("perfect numbers below 1000", "{6, 28, 496}"), ("2300 hours in 12 hour format", "11:00 pm"), ("hex ff + 1", "100"), ("convert the markdown \"# Title\" to html", "<h1>Title</h1>"),
+        ("how old was mozart when he wrote the magic flute", "35"), ("how old was obama when he became president", "47"), ("hours 1,2,3 passed 0,0,1", "separation"), ("tax on 50000 in the uk", "tax on an income"), ("is every prime odd", "n = 2"), ("are all multiples of 6 even", "divisible by 6"),
+        ("the best film", "no opinion"), ("greatest football player of all time", "matter of taste"), ("who will win the next election", "nobody can know"), ("how much sleep do i need", "doctor or a nurse"), ("what quarter is august in", "3"),
+        ("x2 + 5x + 6 = 0", "x = -3"), ("bpm for one beat every 0.5 s", "120"), ("decibels of two 60 db sounds together", "63.01"), ("king of spain", "Felipe VI"), ("how much is 17 modulo 5", "2"),
+    ] {
+        let p = open(&SYSTEM, q, &cx, &mut k).0.finish(&mut k);
+        let said = p.answer.as_ref().map(|a| a.lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join(" ; ")).or(p.problem.as_ref().map(|p| p.message.clone())).unwrap_or_default();
+        assert!(said.contains(a), "{q}: {said}");
+        assert_eq!(p.query, q);
+    }
+    // No word of these may be lost on the way to an answer
+    for q in ["what would new year be in 2028 beans", "how much paint for a 12 by 14 heart rate", "is x2 + x1 = 3 for x = 1 in the eu", "difference between my square and a loan of 5"] {
+        assert!(open(&SYSTEM, q, &cx, &mut k).0.page.answer.is_none(), "{q}");
+    }
+}
