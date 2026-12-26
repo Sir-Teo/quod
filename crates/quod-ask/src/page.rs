@@ -225,7 +225,7 @@ pub struct Row {
     pub query: Option<String>,
 }
 /// Where a figure comes from. Many licences ask for this to be visible.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Credit {
     pub claim: String,
     pub value: String,

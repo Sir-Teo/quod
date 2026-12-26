@@ -952,7 +952,7 @@ fn factors(t: &str) -> Option<Found> {
         };
         let line = yes(want == is, format!("{} is {}", c[0], if is { "rational" } else { "irrational" }), format!("{} is {}", c[0], if is { "rational" } else { "irrational" }));
         let why = if is { "It is a fraction of whole numbers" } else if e.args_of("Power").is_some() { "The root of a fraction is rational only if it comes out exactly, and this one does not" } else { "A classical theorem" };
-        Some(words_answer(format!("is {} rational?", c[0]), "Kind of number", line, why))
+        Some(words_answer(format!("is {} {}?", c[0], if want { "rational" } else { "irrational" }), "Kind of number", line, why))
     })
 }
 fn primes(t: &str) -> Option<Found> {

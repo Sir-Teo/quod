@@ -54,6 +54,32 @@ fn a_session_answers_questions_in_words() {
         assert_eq!(r.grade, quod_kernel::Grade::Checked, "{q}");
     }
 }
+/// Two things of different tables, or two measures, and what floats. Expected are the word and the figures that decide.
+#[test]
+fn two_things_beside_each_other() {
+    let cx = Context::of_locale("en-GB", Some((2026, 12, 31)));
+    let mut k = brain();
+    let mut say = |q: &str| {
+        let p = open(&SYSTEM, q, &cx, &mut k).0.page;
+        let notes: Vec<String> = p.reading.others.iter().map(|l| l.query.clone()).collect();
+        p.answer.map_or(p.problem.map_or(String::new(), |p| p.message), |a| a.lines.iter().map(|l| l.text.clone()).chain(notes).chain(a.conditions.iter().map(|c| c.text.clone())).collect::<Vec<_>>().join("; "))
+    };
+    for (q, a) in [
+        ("is texas bigger than france", "Yes: 695668 km^2 for Texas"), ("is brazil bigger than australia", "Yes: 8,5"), ("is mars bigger than earth", "No: 6779.0 km for Mars"), ("does china have more people than india", "No: 1,4"),
+        ("is lead heavier than gold", "No: 11.342 g/cm^3 for lead"), ("is venus hotter than mercury", "Yes: 464"), ("which is taller mount everest or k2", "Mount Everest: 8849 m"),
+        ("which is longer 5 miles or 7 km", "5 miles: 5 miles is 8.047 km"), ("who is taller 5'9 or 175 cm", "5'9: 5'9 is 175.3 cm"), ("which is colder -10 c or 10 f", "10 f: -10 c is 14 degF"), ("is 5 km more than 3 miles", "Yes: 5 km is 3.107"),
+        ("which is heavier a ton of feathers or a ton of bricks", "the same"), ("is 1000 m longer than 1 km", "No, they are the same"), ("is 5 kg longer than 3 m", "not understood"),
+        ("does ice float", "Yes: ice is lighter"), ("does gold sink in water", "Yes: gold is heavier"), ("does iron float", "No: iron is heavier"), ("how heavy is a cubic meter of water", "1000 kg"), ("weight of 2 m3 of iron in tonnes", "15.75 tonnes"), ("volume of 2 kg of silver", "190.5 cm^3"),
+        ("is 5 more than 3", "Yes: 5 > 3"), ("5 more than 3", "8"), ("convolve [1,2,3] and [1,1]", "{1, 3, 5, 3}"), ("frobnicate [1,2,3]", "not understood"), ("battle of narnia", "\"narnia\" was not understood"),
+        ("90210", "zip code 90210"), ("JFK", "airport JFK"), ("capital of georgia", "united states"), ("30 off 80", "a part or an amount"), ("1000 litres of water in g", "1000000 g"), ("planets in order", "Saturn, Uranus, Neptune"),
+    ] {
+        let t = say(q);
+        assert!(t.contains(a), "{q}: {t}");
+    }
+    // What holds without any letter in it is no condition
+    let t = say("how much of 100 mg is left after 3 days with a half-life of 8 days");
+    assert!(!t.contains("3 days >") && !t.contains("> 0"), "{t}");
+}
 /// Decimals, pictures and related questions beside an answer have the same clock as the answer.
 #[test]
 fn what_is_said_beside_an_answer_does_not_run_on() {

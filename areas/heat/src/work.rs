@@ -378,6 +378,11 @@ pub fn specific_heat(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("A rounded textbook value near room temperature. It is the heat that warms one kilogram by one degree");
     done(quantity(Expr::from(m.heat as i64), "J/(kg*K)"))
 }
+pub fn material_density(cx: &mut Cx, a: &[Expr]) -> R {
+    let m = stuff(cx, &a[0])?;
+    cx.note(match m.name() { "water" => "A litre of cold water weighs 1 kg. Hot water is a little lighter, 4 % at the boiling point", "ice" => "Lighter than water: ice floats, with nine tenths of it under the surface", _ => "A rounded textbook value at 20 \u{b0}C" });
+    done(quantity(Expr::from(m.density as i64), "kg/m^3"))
+}
 pub fn conductivity(cx: &mut Cx, a: &[Expr]) -> R {
     let m = with_conduction(cx, &a[0])?;
     cx.note("A rounded textbook value near room temperature. Alloys, damp and density change it");

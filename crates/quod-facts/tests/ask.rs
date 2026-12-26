@@ -418,7 +418,7 @@ fn isotopes_are_not_counts_or_charges() {
 #[test]
 fn rankings_drop_no_words() {
     // World Bank figures for those years
-    text("top 5 countries by gdp in 2000", "United States, Japan, Germany, ...");
+    text("top 5 countries by gdp in 2000", "United States, Japan, Germany, United Kingdom, France");
     starts("largest country by population in 1960", "China: 667,070,000");
     starts("second largest country", "Canada");
     starts("2nd largest city in france", "Marseille");

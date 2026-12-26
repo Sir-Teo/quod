@@ -192,6 +192,13 @@ pub fn is_amount(e: &Expr) -> bool {
 pub fn substance(t: &str) -> Option<Expr> {
     material(t).map(|m| Expr::str(m.name()))
 }
+/// Those with a density in the table. Mercury is a planet and an element too, and air has its density by temperature.
+pub fn weighed(t: &str) -> Option<Expr> {
+    material(t).filter(|m| m.density > 0.0 && !matches!(m.name(), "mercury" | "air")).map(|m| Expr::str(m.name()))
+}
+pub fn is_weighed(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| weighed(t).is_some())
+}
 pub fn is_substance(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| !t.trim().is_empty())
 }

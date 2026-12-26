@@ -14,6 +14,7 @@ use quod_area::layout::{Boxes, Look, Side};
 use quod_area::{say, Area, Basis::Exact, Basis::Sourced, Cx, Entry, No, Out, R};
 use quod_expr::Expr;
 mod help;
+mod html;
 mod value;
 
 const HAND: &str = "written by hand from docs/guides and the form of the .quod file";
@@ -236,6 +237,18 @@ fn read_markdown(t: &str) -> Option<Expr> {
     let t = t.trim().trim_start_matches(':').trim();
     (t.starts_with(['#', '*', '-', '>', '`', '[']) || t.contains("**") || t.contains("](") || t.contains("\n") || t.matches(['*', '`', '_', '$']).count() > 1 || t.split_once(". ").is_some_and(|(n, _)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))).then(|| Expr::str(t))
 }
+fn read_html(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_start_matches(':').trim();
+    (t.starts_with('<') && t.contains('>') && t[1..].starts_with(|c: char| c.is_ascii_alphabetic() || c == '!')).then(|| Expr::str(t))
+}
+fn from_html(cx: &mut Cx, a: &[Expr]) -> R {
+    let t = a[0].as_str().unwrap_or("");
+    if t.is_empty() { return cx.refuse(No::Input, "Put the HTML behind it, as in: html to markdown <b>hello</b>") }
+    cx.spend(50 * t.len() as u64)?;
+    let (out, lost) = html::markdown(t);
+    if !lost.is_empty() { cx.note(say!("Markdown has nothing for these, and only the text in them is left: {tags}", tags = lost.join(", "))) }
+    Ok(Out::Done(Expr::str(out)))
+}
 fn no_file(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| !t.trim().is_empty())
 }
@@ -306,6 +319,9 @@ pub const AREA: Area = Area::new("documents", "Notebooks and documents", &[
     Entry::run("NotebookOpen[path: NotebookPath] -> Notebook", "the document in a file. Nothing in it runs", Sourced, open).acts().examples(&[("NotebookOpen[\"example.csv\"]", "refused what kind of file"), ("CompoundExpression[NotebookSave[Notebook[{Cell[\"a\", \"Text\"]}], \"new.quod\"], NotebookOpen[\"new.quod\"]]", "Notebook[{Cell[\"a\", \"Text\"]}]")]),
     Entry::run("NotebookSave[document: DocumentValue, path: NotebookPath] -> Text", "write a document into a new file; the ending says how: .quod, .html, .md, .tex, .ipynb, .wl, .txt", Exact, save).cite(HAND).acts()
         .examples(&[("NotebookSave[Notebook[{Cell[\"a\", \"Text\"]}], \"new.md\"]", "\"new.md\""), ("NotebookSave[Notebook[{Cell[\"a\", \"Text\"]}], \"a.docx\"]", "refused The ending"), ("NotebookSave[Notebook[{Cell[\"a\", \"Text\"]}], \"a.nb\"]", "refused .wl")]),
+    Entry::kind("HTMLText", "a text with marks of HTML: <b>hello</b>", |e| e.as_str().is_some()).read(read_html).samples(&[("<b>hello</b>", "\"<b>hello</b>\""), ("<h1>Title</h1>", "\"<h1>Title</h1>\"")]),
+    Entry::run("HTMLToMarkdown[text: HTMLText = \"\"] -> Text", "Markdown from the HTML of a page", Exact, from_html).cite(MARK).ask(&["[convert] html (to|into|in|as) (markdown|md) [:] {text}", "convert {text} (to|into) (markdown|md)", "{text} (to|as|in) (markdown|md)", "(html to markdown|convert html to markdown|html to md|html into markdown)"])
+        .examples(&[("html to markdown <b>hello</b>", "\"**hello**\""), ("convert html to markdown: <h1>Title</h1>", "\"# Title\""), ("HTMLToMarkdown[\"<ul><li>one</li><li>two</li></ul>\"]", "\"- one\\n- two\""), ("html to markdown", "refused Put the HTML behind")]),
     Entry::kind("MarkdownText", "a text with marks of Markdown: # Title, **bold**", no_file).read(read_markdown).samples(&[("# Hello", "\"# Hello\""), ("some **bold** words", "\"some **bold** words\"")]),
     Entry::run("MarkdownTo[text: MarkdownText, format: DocumentForm = \"HTML\"] -> Text", "Markdown as HTML or LaTeX, without a page around it", Exact, |cx, a| if matches!(a[1].as_str(), Some("HTML" | "LaTeX")) { markdown(cx, a) } else { cx.refuse(No::Unsupported, "Markdown is turned into HTML or LaTeX here") }).cite(MARK)
         .ask(&["(convert|turn|change|translate) [this] (markdown|md) (to|into) {format} [:] {text}", "(markdown|md) (to|as|in|into) {format} [:] {text}", "{text} (from markdown to|markdown to) {format}"])
@@ -368,7 +384,6 @@ pub const AREA: Area = Area::new("documents", "Notebooks and documents", &[
     Entry::planned("ContentsPage[] -> Any", "a table of contents in the notebook; DocumentOutline[document] lists the headings of a document").ask(&["[(how do i|how to|can i)] (add|insert|make|create|) [a] table of contents"]),
     Entry::planned("WordFiles[] -> Any", "files of Word and PowerPoint are not written; Export a page to read, in the File menu of the notebook, makes an HTML file that Word opens").ask(&["export to word", "docx", "word file", "[(how do i|how to|can i)] (export|save|convert) [this] (to|as|into) [a] (word|docx|word file|word document|powerpoint)"]),
     Entry::planned("LetterTemplate[] -> Any", "templates for letters, invoices and receipts; there are templates for lab reports, homework, meeting notes, essays, reports, calculations and study notes").ask(&["(letter|invoice|receipt|cv|resume|cover letter) template"]),
-    Entry::planned("HTMLToMarkdown[text: Text = \"\"] -> Text", "Markdown from a web page").ask(&["(html to markdown|convert html to markdown|html to md)"]),
     Entry::planned("SlideShow[document: Any = Null] -> Any", "a document as slides").ask(&["(notebook|document) (as|to) (slides|presentation|slideshow|powerpoint)"]),
     Entry::planned("StyleSheet[styles: Any] -> Any", "a look of your own for the styles of a document"),
     Entry::planned("StyleDefinitions[document: Any] -> Any", "the look that a document has chosen"),
