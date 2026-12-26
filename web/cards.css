@@ -213,8 +213,8 @@ mtd { padding: .2em .5em; }
 .knob input.field { width: 16ch; }
 .knob input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--s1); }
 .knob select { font: inherit; color: inherit; background: var(--page, transparent); border: 1px solid var(--axis); border-radius: 4px; padding: 3px 6px; min-height: 30px; }
-.knob .icon { color: var(--dim); background: none; border: 0; padding: 4px; }
-.knob .icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.knob .icon, .sliders .icon { color: var(--dim); background: none; border: 0; padding: 4px; }
+.knob .icon svg, .sliders .icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .choices { display: flex; flex-wrap: wrap; gap: 4px; }
 .choices button, .qb-press { padding: 3px 11px; border: 1px solid var(--axis); border-radius: 4px; background: none; color: inherit; font: inherit; min-height: 30px; }
 .choices button[aria-pressed="true"] { background: var(--ink); color: var(--page, var(--ground)); border-color: var(--ink); }

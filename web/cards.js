@@ -27,9 +27,9 @@ const call = (_, f, a) => {
   if (f === 'Sqrt') return /^[\w.π]+$/.test(a) ? `√${a}` : `√(${a})`;
   return `${NAMES[f] || (/^[A-Z][a-z]+$/.test(f) ? f.toLowerCase() : f)}(${a})`;
 };
-/** Text from the engine writes formulas as the language does: Sqrt[x], 2*Pi. People write √x, 2π. */
+/** Text from the engine writes formulas as the language does: Sqrt[x], 2*Pi, 1.5*^-6. People write √x, 2π, 1.5 × 10 to the −6. */
 function human(text) {
-  let t = String(text).replace(/\bPi\b/g, 'π').replace(/\b(Infinity|infinity)\b/g, '∞').replace(/\bE\^/g, 'e^'), before;
+  let t = String(text).replace(/(\d)\*\^(-?\d+)/g, '$1 × 10^$2').replace(/\bPi\b/g, 'π').replace(/\b(Infinity|infinity)\b/g, '∞').replace(/\bE\^/g, 'e^'), before;
   do { before = t; t = t.replace(/\b([A-Za-z]\w*)\[([^[\]]*)\]/g, call); } while (t !== before);
   t = t.replace(/(?<![A-Za-z_]\d*)(\d)\*(?=[a-zA-Zπ√(])/g, '$1').replace(/ \* /g, ' × ').replace(/\*/g, '·')
     .replace(/<=/g, '≤').replace(/>=/g, '≥').replace(/!=/g, '≠').replace(/->/g, '→').replace(/==/g, '=')

@@ -165,9 +165,9 @@ pub fn bode(cx: &mut Cx, a: &[Expr]) -> R {
     let gain: Vec<[f64; 2]> = w.iter().map(|w| [w.log10(), decibel(size(answer(&num, &den, *w))).clamp(-300.0, 300.0)]).collect();
     let turn: Vec<[f64; 2]> = w.iter().map(|w| [w.log10(), phase.at(*w)]).collect();
     // Two fields, one above the other; what is seen is 0 to 1 in each
-    let mut p = Picture::new([-0.13, 1.03], [-1.42, 1.1]).option("stretch", Expr::bool(true));
+    let mut p = Picture::new([-0.13, 1.03], [-1.56, 1.1]).option("stretch", Expr::bool(true));
     let x = |l: f64| (l - lo) / (hi - lo);
-    for (v, bottom, step, name, colour, mark) in [(gain, 0.0, 20.0, "gain in dB", "series1", 0.0), (turn, -1.15, 45.0, "phase in degrees", "series2", -180.0)] {
+    for (v, bottom, step, name, colour, mark) in [(gain, 0.0, 20.0, "gain in dB", "series1", 0.0), (turn, -1.26, 45.0, "phase in degrees", "series2", -180.0)] {
         let [a, b] = ends(&v, 1);
         let step = [1.0, 2.0, 4.0, 8.0].into_iter().map(|k| k * step).find(|s| (b - a) / s <= 4.0).unwrap_or(16.0 * step);
         let (a, b) = ((a / step - 0.05).floor() * step, (b / step + 0.05).ceil() * step);
@@ -175,14 +175,14 @@ pub fn bode(cx: &mut Cx, a: &[Expr]) -> R {
         let mut k = a;
         while k <= b + 1e-9 { p = p.line([[0.0, y(k)], [1.0, y(k)]], if k == mark { "dim" } else { "faint" }, if k == mark { 1.5 } else { 0.7 }).text([-0.012, y(k)], figure(k), "dim", -1); k += step }
         let mut l = lo;
-        while l <= hi + 1e-9 { p = p.line([[x(l), bottom], [x(l), bottom + 1.0]], "faint", 0.7); if bottom < 0.0 { p = p.text([x(l), bottom - 0.09], figure(10f64.powf(l)), "dim", 0) } l += 1.0 }
+        while l <= hi + 1e-9 { p = p.line([[x(l), bottom], [x(l), bottom + 1.0]], "faint", 0.7); if bottom < 0.0 { p = p.text([x(l), bottom - 0.13], figure(10f64.powf(l)), "dim", 0) } l += 1.0 }
         p = p.line(v.iter().map(|q| [x(q[0]), y(q[1])]).collect::<Vec<_>>(), colour, 2.5).text([0.01, bottom + 1.05], name, colour, 1);
         for (at, value) in if bottom < 0.0 { m.one.iter().map(|q| (q.0, phase.at(q.0))).collect::<Vec<_>>() } else { m.back.iter().map(|q| (q.0, -decibel(q.1))).collect() } {
             p = p.line([[x(at.log10()), y(mark)], [x(at.log10()), y(value)]], "bad", 2.0);
         }
     }
     let text = open(&a[0]).map_or(String::new(), |p| p.text());
-    p = p.text([1.0, -1.35], "rad/s", "dim", -1);
+    p = p.text([1.0, -1.5], "rad/s", "dim", -1);
     let end = if m.one.is_empty() && m.back.is_empty() { "" } else { ". The upright lines are the margins: how far the gain is from 1 where the phase is a half turn, and how far the phase is from a half turn where the gain is 1" };
     Ok(Out::Done(p.say(say!("Gain and phase of {t} from {lo} to {hi} rad/s{end}", t = text, lo = figure(10f64.powf(lo)), hi = figure(10f64.powf(hi)), end)).done()))
 }

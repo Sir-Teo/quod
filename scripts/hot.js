@@ -34,7 +34,7 @@ const ASK = [...TYPED, ...LATER, ...SETS.flatMap(f => fs.readFileSync(path.join(
 
 // So many of the questions from the tests may need the second half: those that would bring the most into the first one that
 // few others use. The ones that are typed above are all answered without it.
-const SPARED = 0.08;
+const SPARED = 0.085;
 
 // As web/worker.js says who asks: the date, the language and the time
 const HEAD = '2026-12-31 en-GB 1798711200';

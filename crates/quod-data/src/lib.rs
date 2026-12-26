@@ -113,9 +113,9 @@ pub fn names<'a>(r: &'a [&'a str]) -> impl Iterator<Item = String> + 'a {
 }
 /// Larger tables than this go into the program in the compact form.
 pub const PLAIN: usize = 50_000;
-/// "quod-data 3", a line, the length of the whole text, of its head and of the marks; the head as it is, the marks, and the
+/// "quod-data 4", a line, the length of the whole text, of its head and of the marks; the head as it is, the marks, and the
 /// rest of the text compressed.
-const MARK: &[u8] = b"quod-data 3\n";
+const MARK: &[u8] = b"quod-data 4\n";
 /// Tables packed before December 2026 have four bits for a name, and are read as well.
 const OLD: &[u8] = b"quod-data 2\n";
 /// A packed table before it is unpacked. The head says which functions there are; the marks say which names are not in it.
@@ -125,7 +125,7 @@ pub struct Packed<'a> {
     pub head: &'a str,
     marks: &'a [u8],
     /// How many of the marks belong to a name.
-    bits: usize,
+    bits: fn(&str) -> usize,
     rest: &'a [u8],
     size: usize,
     /// Where the rows are if they are not in `rest`.
@@ -142,12 +142,12 @@ fn places(name: &str, n: usize, k: usize) -> impl Iterator<Item = usize> {
 }
 /// What tells most other words from these names. Two bytes a name: one other word in 400 looks like one of them.
 pub fn marks(names: &[String]) -> Vec<u8> {
-    marks_of(names, 4)
+    marks_of(names, |_| 4)
 }
-fn marks_of(names: &[String], k: usize) -> Vec<u8> {
+fn marks_of(names: &[String], bits: fn(&str) -> usize) -> Vec<u8> {
     let mut marks = vec![0u8; 2 * names.len()];
     let n = 8 * marks.len();
-    names.iter().flat_map(|w| places(w, n, k)).for_each(|p| marks[p / 8] |= 1 << (p % 8));
+    names.iter().flat_map(|w| places(w, n, bits(w))).for_each(|p| marks[p / 8] |= 1 << (p % 8));
     marks
 }
 /// False: this is none of the names. True: it may be one.
@@ -158,14 +158,18 @@ fn marked_with(marks: &[u8], name: &str, k: usize) -> bool {
     !marks.is_empty() && places(name, 8 * marks.len(), k).all(|p| marks[p / 8] >> (p % 8) & 1 == 1)
 }
 /// With two bytes a name, eleven bits for each name tell the most: one other word in 2,000 looks like one. A question of ten
-/// words is looked up in fifty pieces, and each mistake fetches a table for nothing.
-const BITS: usize = 11;
+/// words is looked up in fifty pieces, and each mistake fetches a table for nothing. A key such as "Vertigo (1958 film)" is
+/// looked up by programs and hardly ever typed. It gets five bits, which leaves room between the others: where four names in
+/// ten are of this kind, one other word in 16,000 looks like a name.
+fn bits(name: &str) -> usize {
+    if name.ends_with(')') && name.contains(" (") { 5 } else { 11 }
+}
 /// Packs a table; the text has to be one that [`parse`] reads.
 pub fn pack(text: &str) -> Result<Vec<u8>, String> {
     let s = parse(text)?;
     let head = text.len() - head(text)?.1.len();
     let all: Vec<String> = s.rows.iter().flat_map(|r| names(r)).collect();
-    let marks = marks_of(&all, BITS);
+    let marks = marks_of(&all, bits);
     let numbers = [text.len(), head, marks.len()].map(|n| (n as u32).to_le_bytes()).concat();
     Ok([MARK, &numbers, &text.as_bytes()[..head], &marks, &flate::deflate(&text.as_bytes()[head..])].concat())
 }
@@ -180,7 +184,7 @@ impl<'a> Packed<'a> {
         Ok(Packed { pack: Some(p), ..Packed::begun(p.head)? })
     }
     fn begun(b: &'a [u8]) -> Result<Packed<'a>, String> {
-        let (b, bits) = b.strip_prefix(MARK).map(|r| (r, BITS)).or(b.strip_prefix(OLD).map(|r| (r, 4))).filter(|r| r.0.len() > 12).ok_or("this is no packed table")?;
+        let (b, bits) = b.strip_prefix(MARK).map(|r| (r, bits as fn(&str) -> usize)).or(b.strip_prefix(OLD).map(|r| (r, (|_| 4) as fn(&str) -> usize))).filter(|r| r.0.len() > 12).ok_or("this is no packed table")?;
         let n = |k: usize| u32::from_le_bytes([b[4 * k], b[4 * k + 1], b[4 * k + 2], b[4 * k + 3]]) as usize;
         let (size, head, marks) = (n(0), n(1), n(2));
         let (Some(h), Some(m), Some(rest)) = (b.get(12..12 + head), b.get(12 + head..12 + head + marks), b.get(12 + head + marks..)) else { return Err("a part of this table is missing".into()) };
@@ -191,7 +195,7 @@ impl<'a> Packed<'a> {
     }
     /// False: no row has this name. True: one may have it.
     pub fn may_have(&self, name: &str) -> bool {
-        marked_with(self.marks, name, self.bits)
+        marked_with(self.marks, name, (self.bits)(name))
     }
     /// The text of the rows.
     pub fn rows(&self) -> Result<String, String> {

@@ -2,7 +2,7 @@
 
 | File | Source | Licence |
 | --- | --- | --- |
-| `works.pack` | Wikidata, https://www.wikidata.org, fetched on 25 and 26 December 2026: makers, years, lengths, sizes, places and prizes of works and characters with articles in many languages | CC0 1.0 |
+| `works.pack`, and `shared.bin` with sums of its titles | Wikidata, https://www.wikidata.org, fetched on 25 and 26 December 2026: makers, years, lengths, sizes, places and prizes of works and characters with articles in many languages | CC0 1.0 |
 
 `tools/fetch.py` fetches the items one by one and slowly, `tools/build.py` makes `works.tsv` from them, and `quod-data pack areas/arts/src/works.tsv` the pack.
 

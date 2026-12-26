@@ -184,11 +184,33 @@ pub fn rule(a: impl Into<String>, b: Expr) -> Expr {
 pub fn list(v: impl IntoIterator<Item = Expr>) -> Expr {
     Expr::list(v.into_iter().collect())
 }
-/// Whether more than one work has this title, or one has it and came out in the year that stands behind it.
+/// Three bytes that stand for a title.
+fn sum(t: &str) -> [u8; 3] {
+    let h = t.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193)).to_be_bytes();
+    [h[0] ^ h[3], h[1], h[2]]
+}
+/// The sums of all titles that more than one work has, in order. Without them the page would fetch the table for every
+/// question of several words. The test below makes the file.
+const SHARED: &[u8] = include_bytes!("shared.bin");
+/// Whether more than one work has this title, or one of them came out in the year that stands behind it.
 pub fn shared(t: &str) -> bool {
     let p = plain(t);
+    let may = |t: &str| SHARED.as_chunks().0.binary_search(&sum(t)).is_ok();
     if let Some((name, year)) = p.rsplit_once(' ').filter(|x| x.1.len() == 4 && x.1.bytes().all(|b| b.is_ascii_digit())) {
-        if rows(name).iter().any(|k| all()[*k].when() == Some(year)) { return true }
+        if may(name) && rows(name).iter().any(|k| all()[*k].when() == Some(year)) { return true }
     }
-    rows(&p).len() > 1
+    may(&p) && rows(&p).len() > 1
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// With MARK=1 it writes the file, after the works were made anew.
+    #[test]
+    fn shared_titles_are_marked() {
+        let mut v: Vec<[u8; 3]> = titles().iter().flat_map(|m| m.keys()).filter(|t| rows(t).len() > 1).map(|t| sum(t)).collect();
+        v.sort();
+        v.dedup();
+        if std::env::var("MARK").is_ok() { std::fs::write("src/shared.bin", v.concat()).unwrap() }
+        assert!(v.concat() == SHARED, "run MARK=1 cargo test -p area-arts, and then once more without it");
+    }
 }
