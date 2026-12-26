@@ -176,7 +176,7 @@ const CITE: &str = "Written from the public descriptions of the notation and fro
 
 pub const AREA: Area = Area::new("marrays", "Programs with arrays", &[
     Entry::kind("ArrayCode", "a program in the notation of MATLAB and Octave: x = [1 2; 3 4]; x'", |e| e.as_str().is_some_and(|t| syntax::program(t).is_ok_and(|p| !p.main.is_empty()))).read(code).samples(&[("x = [1 2; 3 4]", "\"x = [1 2; 3 4]\""), ("sum([1 2 3])", "\"sum([1 2 3])\"")]),
-    Entry::kind("ArrayFunctionName", "the name of a function of that notation: repmat, zeros, linspace", |e| e.as_str().is_some_and(|t| name(t).is_some())).read(name).samples(&[("repmat", "\"repmat\""), ("linspace", "\"linspace\"")]),
+    Entry::kind("ArrayFunctionName", "the name of a function of that notation: repmat, zeros, linspace", |e| e.as_str().is_some_and(|t| name(t).is_some())).read(name).names(library::known).samples(&[("repmat", "\"repmat\""), ("linspace", "\"linspace\"")]),
     Entry::kind("ArrayFunctionGroup", "a group of functions: matrices, texts, plots, statistics", |e| e.as_str().is_some_and(|t| t == "all" || library::rows().any(|r| r[1] == t))).read(group).samples(&[("plots", "\"plots\""), ("statistics", "\"statistics\"")]),
     Entry::kind("ArrayWish", "what a function should do: inverse of a matrix, spaced numbers", |e| e.as_str().is_some_and(|t| wish(t).is_some())).read(wish).samples(&[("the inverse of a matrix", "\"the inverse of a matrix\""), ("evenly spaced numbers", "\"evenly spaced numbers\"")]),
     Entry::layout("ArrayOutput", "what a program with arrays has printed and drawn", output).examples(&[("ArrayOutput[\"x = 5\\n\"]", "ArrayOutput[\"x = 5\\n\"]")]),

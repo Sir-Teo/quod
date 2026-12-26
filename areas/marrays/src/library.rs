@@ -11,18 +11,22 @@ pub fn rows() -> impl Iterator<Item = [&'static str; 4]> {
     NAMES.lines().filter(|l| !l.is_empty()).map(|l| { let mut p = l.split('\t'); std::array::from_fn(|_| p.next().unwrap_or("")) })
 }
 pub fn is(n: &str) -> bool { rows().any(|r| r[0].split(' ').any(|x| x == n)) }
+/// Every name that somebody can ask for, for the index.
+pub fn known(f: &mut dyn FnMut(&str)) {
+    rows().map(|r| r[0]).chain(MISSING.iter().map(|m| m.0)).flat_map(|n| n.split(' ')).for_each(f);
+}
 /// Names that people know and that are not here, with what to do.
 pub fn missing(n: &str) -> Option<&'static str> {
-    const M: &[(&str, &str)] = &[
-        ("load save fopen fclose fgetl fgets fread fwrite textscan csvread csvwrite dlmread dlmwrite readtable writetable importdata imread imwrite xlsread xlswrite dir mkdir delete fullfile fileparts pwd cd ls which mfilename addpath genpath rmpath run", "programs here cannot reach files. Write the values into the text"),
-        ("i j complex conj imag angle fft ifft fft2 fftshift", "complex numbers are planned"),
-        ("surf mesh contour contourf surfc meshc plot3 imagesc imshow colormap colorbar image quiver patch fill polar polarplot text annotation set get gca gcf line drawnow saveas print view shading animatedline area pie errorbar", "of the plots there are plot, scatter, bar, stem, histogram and those with logarithmic axes"),
-        ("ode45 ode15s ode23 fminsearch fminunc fmincon fminbnd lsqcurvefit lsqnonlin fsolve optimset optimoptions linprog quadprog", "of these there are only fzero and integral"),
-        ("syms sym solve diff_ simplify expand vpa subs", "ask Quod without a program: it calculates with letters by itself"),
-        ("table containers datetime datestr datenum clock cputime now timer parpool regexp regexprep regexpi textread inputParser javaObject mex system input keyboard inputname evalin assignin eval evalc uigetfile uicontrol", "it is planned or belongs to another program"),
-    ];
-    M.iter().find(|m| m.0.split(' ').any(|x| x == n)).map(|m| m.1)
+    MISSING.iter().find(|m| m.0.split(' ').any(|x| x == n)).map(|m| m.1)
 }
+const MISSING: &[(&str, &str)] = &[
+    ("load save fopen fclose fgetl fgets fread fwrite textscan csvread csvwrite dlmread dlmwrite readtable writetable importdata imread imwrite xlsread xlswrite dir mkdir delete fullfile fileparts pwd cd ls which mfilename addpath genpath rmpath run", "programs here cannot reach files. Write the values into the text"),
+    ("i j complex conj imag angle fft ifft fft2 fftshift", "complex numbers are planned"),
+    ("surf mesh contour contourf surfc meshc plot3 imagesc imshow colormap colorbar image quiver patch fill polar polarplot text annotation set get gca gcf line drawnow saveas print view shading animatedline area pie errorbar", "of the plots there are plot, scatter, bar, stem, histogram and those with logarithmic axes"),
+    ("ode45 ode15s ode23 fminsearch fminunc fmincon fminbnd lsqcurvefit lsqnonlin fsolve optimset optimoptions linprog quadprog", "of these there are only fzero and integral"),
+    ("syms sym solve diff_ simplify expand vpa subs", "ask Quod without a program: it calculates with letters by itself"),
+    ("table containers datetime datestr datenum clock cputime now timer parpool regexp regexprep regexpi textread inputParser javaObject mex system input keyboard inputname evalin assignin eval evalc uigetfile uicontrol", "it is planned or belongs to another program"),
+];
 fn arr(a: Arr) -> W<Vec<V>> { Ok(vec![V::Arr(a)]) }
 fn num(x: f64) -> W<Vec<V>> { Ok(vec![V::num(x)]) }
 fn yes(b: bool) -> W<Vec<V>> { Ok(vec![V::truth(b)]) }
