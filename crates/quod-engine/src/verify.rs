@@ -623,8 +623,8 @@ fn expansion(f0: &Expr, x: &Expr, p: &Expr, degree: &Expr, r: &Expr, out: &mut A
     }
 }
 fn sum(f0: &Expr, k: &Expr, lo: &Expr, hi: &Expr, r: &Expr, out: &mut Answer) -> Verdict {
-    if r.is_sym("Infinity") {
-        out.words = Some("This sum diverges: it grows without bound".into());
+    if is_infinite(r) {
+        out.words = r.is_sym("Infinity").then(|| "This sum diverges: it grows without bound".into());
         return Verdict::unverified("Found from a formula for the partial sums; not independently verified");
     }
     if hi.as_sym().is_some() && !is_infinite(hi) {

@@ -20,6 +20,9 @@ pub fn formula(cx: &mut Cx, f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Result<
     let count = plus(vec![hi.clone(), minus(lo), n(1)]);
     let whole = cx.value(&Expr::call("Factor", vec![Expr::call("Together", vec![f.clone()])]))?;
     // What is raised to the number of factors, as far as it is a number.
+    if whole.is_int(0) {
+        return Ok(Some(whole));
+    }
     let (mut out, mut base) = (vec![], Rat::one());
     // k + s with its exponent. Those with k - s are counted from the other end.
     let mut line: Vec<(Expr, i64)> = vec![];

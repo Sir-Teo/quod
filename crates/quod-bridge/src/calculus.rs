@@ -538,7 +538,8 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     }
     if whole.is_none() && !is_infinite(&hi) {
         // From 1/2 to Pi: the index goes up in steps of 1 as long as it is not above the end.
-        let steps = cx.value(&Expr::call("Floor", vec![Expr::call("Subtract", vec![hi.clone(), lo.clone()])]))?;
+        let far = cx.value(&Expr::call("Subtract", vec![hi.clone(), lo.clone()]))?;
+        let steps = if far.variables().is_empty() { cx.value(&Expr::call("Floor", vec![far]))? } else { far };
         if steps.as_i64().is_some() {
             let at = Expr::fn2(sym::PLUS, lo.clone(), k.clone());
             return Ok(Found::Again(Expr::call(name, vec![a[0].subst_raw(&k, &at), Expr::list(vec![k, Expr::from(0), steps])])));
@@ -561,6 +562,18 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     given.extend((!is_infinite(&hi)).then(|| Expr::fn2(sym::LESS_EQUAL, k.clone(), hi.clone())));
     if lo.as_i64().is_none() {
         given.remove(0);
+    }
+    // 0^k is 0 where k is above 0 in the whole range.
+    let mut gone = vec![];
+    a[0].any(&mut |t| {
+        gone.extend(t.args_if(sym::POWER).filter(|p| p[0].is_int(0) && p[1].contains(&k)).map(|p| (t.clone(), p[1].clone())));
+        false
+    });
+    let mut a = a.clone();
+    for (t, e) in gone {
+        if cx.case(&Expr::fn2(sym::GREATER, e, Expr::from(0)), &given)?.is(sym::TRUE) {
+            a[0] = a[0].subst_raw(&t, &Expr::from(0));
+        }
     }
     if let ("Sum", None) = (name, count) {
         if let Some(v) = pieces::sum(cx, &a[0], &k, &lo, &hi, &given)? {
@@ -621,9 +634,15 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     let none = Expr::from((name == "Product") as i64);
     let at = |t: &Expr| v.subst_raw(&n, t);
     let put = |c: &Expr| c.subst_raw(&n, &hi);
+    // If nothing in the call had to be worked out, a proof is about the call itself.
+    let as_typed = n == hi && f == typed[0] && typed[1].args() == [k.clone(), lo.clone(), hi.clone()];
     let Some(low) = lo.as_i64() else {
         whole_range(cx, &lo, &hi, &lo)?;
-        if let Some(p) = Some(()).filter(|_| name == "Sum" && n != hi).and_then(|_| check::sum(&v, &f, &k, &lo, &n)) {
+        // What the proof asks of the upper end is part of that.
+        if let Some(p) = Some(()).filter(|_| name == "Sum").and_then(|_| check::sum(&v, &f, &k, &lo, &n)) {
+            if as_typed {
+                return Ok(Found::Proved(v, p));
+            }
             p.conditions().iter().filter(|c| !c.contains(&n)).try_for_each(|c| cx.covers(c.clone()))?;
             return Ok(Found::Weak(put(&v), Basis::Certified));
         }
@@ -639,8 +658,7 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     }
     if name == "Sum" {
         if let Some(p) = check::sum(&v, &f, &k, &lo, &n) {
-            // If nothing in the call had to be worked out, the proof is about the call itself.
-            if n == hi && f == typed[0] && typed[1].args() == [k.clone(), lo.clone(), hi.clone()] {
+            if as_typed {
                 return Ok(Found::Proved(v, p));
             }
             p.conditions().iter().filter(|c| count.is_none() || !c.contains(&n)).try_for_each(|c| cx.covers(put(c)))?;

@@ -90,6 +90,8 @@ fn never_overclaims() {
             let a = ask(q);
             assert!(a.result.is_none() && a.grade == NoClaim, "{q}: {}", a.shown());
         }
+        let a = ask("Cancel[(x^2-1)/(x-1)]");
+        assert_eq!((a.shown(), a.conditions.iter().map(|c| c.to_string()).collect::<Vec<_>>()), ("x + 1".into(), vec!["x - 1 != 0".to_string()]));
         for q in ["who is the president", "hello world", "5 kg to miles", "integrate"] {
             assert!(reply(&mut quod_bridge::session(), q).is_err(), "{q}");
         }
@@ -119,9 +121,11 @@ fn sums_products_and_decimals() {
         // 0^0 has no value, whether the terms are added up or a formula was found.
         ("Sum[0^k,{k,0,3}]", "One of the terms has no value, so the sum has none", Exact),
         ("Sum[0^k,{k,0,n}]", "One of the terms has no value, so the sum has none", Checked),
-        ("Sum[0^k,{k,1,n}]", "0", Checked),
+        ("Sum[0^k,{k,1,n}]", "0", Certified),
+        ("Sum[k,{k,3/2,n}]", "n*(n + 1)/2 - 3/8", Proved),
+        ("Product[0,{k,1,n}]", "0", Certified),
         ("Sum[k,{k,n,2n}]", "3*n*(n + 1)/2", Certified),
-        ("Sum[2^k,{k,n,2n}]", "2^n*(2*2^n - 1)", Certified),
+        ("Sum[2^k,{k,n,2n}]", "2*2^(2*n) - 2^n", Certified),
         ("Sum[Binomial[2n,k],{k,0,2n}]", "4^n", Checked),
         ("NSolve[x^2==2,x]", "{{x -> -1.4142135623730951}, {x -> 1.4142135623730951}}", Checked),
         ("NSolve[{x+y==3,x-y==1/3},{x,y}]", "{{x -> 1.6666666666666667, y -> 1.3333333333333333}}", Checked),
