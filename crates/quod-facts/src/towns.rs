@@ -10,14 +10,14 @@ static TOWNS: Pack = pack!("../data/towns.txt", 0x533c90df695f650f);
 pub(crate) fn towns() -> impl Iterator<Item = City> {
     let mut head = ("", "", "");
     TOWNS.text().lines().filter(|l| !l.starts_with('#')).filter_map(move |l| {
-        let f: Vec<&'static str> = l.split(['\t', ' ']).collect();
         if let Some(l) = l.strip_prefix('=') {
             let f: Vec<&'static str> = l.split('\t').collect();
             head = (f[0], f[1], f[2]);
             return None;
         }
         let name = l.split('\t').next()?;
-        let [lat, lon, people] = f[f.len() - 3..] else { return None };
+        let mut last = l.rsplit(['\t', ' ']);
+        let (people, lon, lat) = (last.next()?, last.next()?, last.next()?);
         let population = people.trim_end_matches('*');
         Some(City { name, ascii: "", country: head.1, population, lat, lon, capital: population != people, updated: "", part: head.2, zone: head.0 })
     })

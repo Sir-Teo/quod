@@ -93,6 +93,14 @@ fn index() -> &'static [HashMap<String, usize>; 2] {
 fn country(t: &str) -> Option<usize> {
     index()[0].get(&plain(t)).copied()
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn figure_names(f: &mut dyn FnMut(&str)) {
+    series().iter().for_each(|x| x.words.split(',').chain([x.name]).for_each(&mut *f))
+}
+/// For the index: a text without one of these is none of this kind.
+pub fn country_names(f: &mut dyn FnMut(&str)) {
+    index()[0].keys().for_each(|n| f(n))
+}
 fn figure(t: &str) -> Option<usize> {
     index()[1].get(&plain(t)).copied()
 }

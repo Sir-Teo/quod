@@ -62,6 +62,7 @@ impl Cup {
         self.lines.last().map_or("", |l| l[0])
     }
 }
+pub fn names(f: &mut dyn FnMut(&str)) { crate::common::known('c', f) }
 pub fn read(t: &str) -> Option<Expr> {
     let t = plain(t);
     let t = [" final", " finals", " title", " titles", " trophy", " championship", " championships", " tournament", " tournaments"].iter().find_map(|e| t.strip_suffix(e)).filter(|t| named('c', t).is_some()).unwrap_or(&t);

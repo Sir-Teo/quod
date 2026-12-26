@@ -13,6 +13,10 @@ fn code(t: &str) -> bool { t.len() == 3 && t.bytes().all(|b| b.is_ascii_uppercas
 fn known(t: &str) -> bool {
     code(t) && include_str!("codes.names").trim().as_bytes().chunks(3).any(|c| c == t.as_bytes())
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    NICK.iter().for_each(|n| f(n.0))
+}
 pub fn read_alone(t: &str) -> Option<Expr> { read(t).map(|a| Expr::call("AirportFacts", vec![a])) }
 /// "LHR", "JFK airport", "heathrow airport", "airport of lisbon": looked up when the answer is worked out.
 pub fn read(t: &str) -> Option<Expr> {

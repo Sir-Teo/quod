@@ -57,7 +57,7 @@ pub const AREA: Area = Area::new("solutions", "Solutions and reactions", &[
     Entry::kind("GramsOrMoles", "grams or moles in a litre: 9 g/l", read::is_grams_or_moles).read(read::read_grams_or_moles).said(read::said_quantity).samples(&[("9 g/l", "Quantity[9, \"g/l\"]")]),
     Entry::kind("GasPortion", "an amount of a gas: 2 moles of gas, 44 g of CO2", read::is_gas_portion).read(read::gas_portion).said(read::said_gas).samples(&[("2 moles of gas", "Quantity[2, \"mol\"]"), ("44 g of co2", "{Quantity[44, \"g\"], \"CO2\"}")]),
     Entry::kind("GasState", "the conditions of a gas: STP, 1 atm, room temperature", read::is_gas_state).read(read::gas_state).samples(&[("stp", "\"STP\""), ("room temperature", "\"25\"")]),
-    Entry::kind("FamilyName", "a family of elements: halogens, noble gases", read::is_family).read(read::family).samples(&[("halogens", "\"halogen\""), ("noble gases", "\"noble gas\"")]).cards(&[("Its elements", "ElementFamily[#]")]),
+    Entry::kind("FamilyName", "a family of elements: halogens, noble gases", read::is_family).read(read::family).names(read::family_names).samples(&[("halogens", "\"halogen\""), ("noble gases", "\"noble gas\"")]).cards(&[("Its elements", "ElementFamily[#]")]),
     Entry::kind("IonName", "an ion, or an element that makes one: sulfate, iron", is_text).read(read::read_ion).samples(&[("sulfate", "\"SO4^2-\""), ("iron", "\"Fe\"")]),
     // ---------- how much reacts ----------
     Entry::run("ReactionAmounts[amounts: ChemAmounts, reaction: Reaction = \"usual\"] -> List", "what amounts of substances give when they react, what runs out first and what is left", Exact, amount::amounts).cite(WEIGHTS)

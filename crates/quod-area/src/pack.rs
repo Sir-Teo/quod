@@ -172,7 +172,7 @@ mod tests {
         assert_eq!(opened(&one.1).unwrap(), b);
         // The numbers that are written behind a name
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let folders: Vec<_> = std::fs::read_dir(root.join("areas")).unwrap().flatten().map(|d| d.path()).chain([root.join("crates/quod-facts")]).collect();
+        let folders: Vec<_> = std::fs::read_dir(root.join("areas")).unwrap().flatten().map(|d| d.path()).chain(["facts", "prove"].map(|c| root.join(format!("crates/quod-{c}")))).collect();
         assert!(find(&folders).map_err(|e| panic!("{e}")).unwrap().len() > 9);
         // One sign more or less, or another one, is another pack
         assert!(mark(&b[1..]) != mark(b) && mark(&[b, b"\0"].concat()) != mark(b) && mark(&[&b[..9], b"#", &b[10..]].concat()) != mark(b));

@@ -58,6 +58,10 @@ pub fn read(t: &str) -> Option<Expr> {
 pub fn is_particle(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| look(t).is_some_and(|p| p.name() == t))
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    rows().map(|row| Particle { row, anti: false }).for_each(|p| p.field(1).split(';').chain([p.name(), p.field(7), &format!("anti{}", p.name())]).for_each(&mut *f))
+}
 /// Without a word beside it: `top`, `strange` and `tau` mean other things, and the electron is known elsewhere.
 pub fn read_alone(t: &str) -> Option<Expr> {
     let l = low(t);

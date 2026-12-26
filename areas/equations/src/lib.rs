@@ -32,7 +32,7 @@ pub const AREA: Area = Area::new("equations", "Differential equations", &[
         .samples(&[("x' = y, y' = -x", "{{Derivative[1][x][t] == y[t], Derivative[1][y][t] == -x[t]}, {x, y}, t}")]),
     Entry::kind("PlaneSystem", "two equations of the first order or one of the second", |e| read::is_system(e) || read::is_single(e)).read(|t| read::system(t).or_else(|| read::single(t))).said(read::said)
         .samples(&[("x' = y, y' = -x", "{{Derivative[1][x][t] == y[t], Derivative[1][y][t] == -x[t]}, {x, y}, t}"), ("x'' + x = 0", "{{Derivative[2][x][t] + x[t] == 0}, x, t}")]),
-    Entry::kind("SolvedODE", "the solutions of an equation that is typed alone", |e| e.is_list()).read(read::typed).samples(&[("y'' + y = 0", "SolveODE[{{Derivative[2][y][x] + y[x] == 0}, y, x}]")]).cards(&[("Some of them", "SolutionCurves[#]")]),
+    Entry::kind("SolvedODE", "the solutions of an equation that is typed alone", |e| e.is_list()).read(read::typed).only("=&'|=&’|=&′|=&`|=&\"|=&”|=&/d|=&/ d|=&y^(|=&ẏ|=&ẋ|=&ÿ|=&ẍ|=&dx|=&dt").samples(&[("y'' + y = 0", "SolveODE[{{Derivative[2][y][x] + y[x] == 0}, y, x}]")]).cards(&[("Some of them", "SolutionCurves[#]")]),
     Entry::kind("ODETry", "a function that may be a solution: y = E^x", read::is_try).read(read::attempt).samples(&[("y = e^x", "y == E^x"), ("sin(x)", "Sin[x]")]),
     Entry::kind("ODETypeName", "separable, linear, nonlinear, exact, homogeneous, autonomous or Bernoulli", |e| e.as_str().is_some()).read(read::type_name).samples(&[("separable", "\"separable\""), ("a linear equation", "\"linear\"")]),
     Entry::kind("ODERange", "from where to where, or Automatic", |e| e.is_sym("Automatic") || e.is_list() && e.len() == 2).read(read::range).samples(&[("0 to 5", "{0, 5}"), ("-2 to 2", "{-2, 2}")]),

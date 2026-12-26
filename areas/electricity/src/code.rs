@@ -12,6 +12,10 @@ const COLOURS: &[Colour] = &[
     Colour("yellow", "#ffe000", 4, 4, 2, 25), Colour("green", "#008a2e", 5, 5, 50, 20), Colour("blue", "#0047c8", 6, 6, 25, 10), Colour("violet", "#8a2be2", 7, 7, 10, 5),
     Colour("grey", "#8c8c8c", 8, 8, 1, 1), Colour("white", "#ffffff", 9, 9, -1, -1), Colour("gold", "#c9a227", -1, -1, 500, -1), Colour("silver", "#c0c0c0", -1, -2, 1000, -1), Colour("pink", "#ff9ecb", -1, -3, -1, -1),
 ];
+/// For the index: a text without one of these is none of this kind.
+pub fn colour_names(f: &mut dyn FnMut(&str)) {
+    COLOURS.iter().map(|c| c.0).chain(["gray", "purple"]).for_each(f)
+}
 fn colour(name: &str) -> Option<&'static Colour> {
     let n = match name.trim() { "gray" => "grey", "purple" => "violet", n => n };
     COLOURS.iter().find(|c| c.0 == n)

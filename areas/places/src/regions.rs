@@ -80,6 +80,10 @@ pub fn read_region(t: &str) -> Option<Expr> { read_card(t).filter(|_| t.len() > 
 pub fn read_named(t: &str) -> Option<Expr> {
     find(t, true).filter(|_| t.len() > 1 && !matches!(plain(t).as_str(), "georgia" | "niger")).map(|k| Expr::str(all()[k].full()))
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    all().iter().for_each(|r| { f(r.name); r.also.iter().for_each(|a| f(a)) })
+}
 pub fn read_alone(t: &str) -> Option<Expr> { read_card(t).map(|r| Expr::call("RegionCard", vec![r])) }
 pub fn read_card(t: &str) -> Option<Expr> {
     find(t, false).map(|k| Expr::str(all()[k].full()))

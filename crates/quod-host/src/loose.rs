@@ -5,7 +5,7 @@
 //! the text, and every word of the text is such a word, a value for a place of the wording, or one of [`FILL`]. A word that
 //! is not known, or that changes the meaning ("not", "below", "without", "per"), is therefore never skipped. Values that
 //! could change places keep the order of the wording or its own prepositions; otherwise nothing is read.
-use crate::read::{asked, some, Reader, Reading, Text, AFTER, ASKS, LINKS, SMALL, THINGS};
+use crate::read::{asked, glances, some, Reader, Reading, Text, AFTER, ASKS, LINKS, SMALL, THINGS};
 use crate::table::Form;
 use quod_area::unit;
 use quod_expr::Expr;
@@ -198,17 +198,21 @@ impl Reader {
         let ix = &self.table.index;
         let texts = ix.texts(crate::index::Part::Words);
         let has = |w: &str| fill(w) || self.word(w).or_else(|| self.word(&quod_area::fold(w))).is_some_and(|k| there.contains(&k));
-        for w in &there {
+        for w in there.union(&small) {
             for a in ix.list(crate::index::Part::Asks, *w as usize).iter() {
                 if !done.insert(a) || !ix.can(a, |w| there.contains(&(w as u32)) || small.contains(&(w as u32))) {
                     continue;
                 }
-                let ask = ix.ask(a);
-                let form = self.table.at(ask.form);
+                let (number, k) = ix.ask(a);
+                let form = self.table.at(number);
                 if !form.off.is_empty() {
                     continue;
                 }
-                let (lang, text) = &form.phrases[ask.k];
+                let (lang, text) = &form.phrases[form.named() + k];
+                // Small words alone are no question
+                if !glances(text).words.iter().any(|w| self.word(w).is_some_and(|w| there.contains(&w))) {
+                    continue;
+                }
                 let (text, tail) = asked(text);
                 if *lang != "en" {
                     continue;
@@ -231,7 +235,7 @@ impl Reader {
                     let mut all = vec![];
                     let first = Found { args: vec![None; form.holes().len()], at: vec![], words: 0, held: 0, unused: vec![] };
                     run.step(self, t, 0, 0, &first, &mut all);
-                    out.extend(run.settle(t, all).into_iter().filter_map(|f| self.told(ask.form, f, &tail_read)));
+                    out.extend(run.settle(t, all).into_iter().filter_map(|f| self.told(number, f, &tail_read)));
                 }
             }
         }

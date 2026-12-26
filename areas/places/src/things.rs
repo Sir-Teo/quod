@@ -38,6 +38,10 @@ pub fn is(e: &Expr, sorts: &str) -> bool { given(e, sorts).is_some() }
 pub fn read(t: &str, sorts: &str) -> Option<Expr> {
     find(t, true).filter(|k| sorts.contains(names()[*k].sort)).map(|k| Expr::str(names()[k].name))
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn every(f: &mut dyn FnMut(&str)) {
+    names().iter().for_each(|n| { f(n.name); n.also.iter().for_each(|a| f(a)) })
+}
 pub fn read_alone(t: &str) -> Option<Expr> { find(t, false).map(|k| Expr::call("LandmarkCard", vec![Expr::str(names()[k].name)])) }
 fn is_name(e: &Expr) -> bool { e.as_str().is_some_and(|t| names().iter().any(|n| n.name == t)) }
 

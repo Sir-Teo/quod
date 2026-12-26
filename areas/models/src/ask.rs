@@ -345,6 +345,10 @@ const WORDS: &[(&str, &[&str], &str)] = &[
     ("adjusted for", &["adjusted for", "adjusting", "adjusted", "controlled for", "controlling for", "holding constant", "all else equal", "adjusted odds ratio", "adjusted for confounders"], "Adjusted for age means: compared as if the ages were the same. The model holds that cause still while it looks at another one. It can only do so for causes that are in the table."),
     ("complete separation", &["complete separation", "perfect separation", "quasi-complete separation", "separation"], "There is complete separation if a cause tells an outcome of two kinds without a mistake, such as every customer above 60 stayed. The best odds ratio is then infinite, and programs that give a figure all the same give a meaningless one."),
 ];
+/// For the index: a text without one of these is none of this kind.
+pub fn terms(f: &mut dyn FnMut(&str)) {
+    WORDS.iter().for_each(|w| { f(w.0); w.1.iter().for_each(|w| f(w)) })
+}
 pub fn term(t: &str) -> Option<Expr> {
     let t = fold(t.trim());
     let t = t.trim_end_matches('?').trim().trim_start_matches("the ").trim_start_matches("an ").trim_start_matches("a ");

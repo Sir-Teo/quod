@@ -2,6 +2,7 @@
 //! [`Writer`] that begin with `rule`. Whatever is written here is checked again by quod-proof, so a slip costs an answer and no more.
 use crate::door::{asks, condition, Speaker};
 use crate::term::*;
+use quod_area::{pack, Pack};
 use quod_num::Rat;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, OnceLock};
@@ -41,8 +42,9 @@ impl Book {
         self.lines.push(line.into());
     }
     pub fn shared() -> &'static Book {
+        static LEMMAS: Pack = pack!("lemmas.proof");
         static BOOK: OnceLock<Book> = OnceLock::new();
-        BOOK.get_or_init(|| Book::read(include_str!("lemmas.proof")))
+        BOOK.get_or_init(|| Book::read(LEMMAS.text()))
     }
     pub fn knows(&self, n: &str) -> bool { self.made.contains_key(n) }
     fn kind(&self, letter: &str) -> Option<String> {

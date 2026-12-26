@@ -22,6 +22,10 @@ pub fn is(e: &Expr) -> bool { e.as_str().and_then(find).is_some() }
 pub fn read(t: &str) -> Option<Expr> { find(t).map(|r| text(r[0])) }
 /// Names of these missions are something else as well.
 const OTHER: &[&str] = &["kepler", "galileo", "juno", "dawn", "phoenix", "spirit", "opportunity", "curiosity", "perseverance", "viking", "parker", "mir", "magellan", "lucy", "hera", "psyche", "gaia", "euclid", "dart", "juice", "insight", "messenger", "pathfinder", "huygens", "voyager", "challenger", "rosetta", "cassini", "webb", "percy", "galileo probe", "euclid", "tess", "hubble", "ingenuity", "zarya", "parker", "salyut"];
+/// For the index: a text without one of these is none of this kind.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    rows(MISSIONS).for_each(|r| r[1].split('|').chain([r[0]]).for_each(&mut *f))
+}
 pub fn read_alone(t: &str) -> Option<Expr> {
     if OTHER.contains(&plain(t).as_str()) && !["hubble", "voyager", "cassini", "rosetta", "salyut", "tess"].contains(&plain(t).as_str()) { return None }
     find(t).map(|r| Expr::call("MissionFacts", vec![text(r[0])]))
@@ -160,6 +164,11 @@ pub fn trip(cx: &mut Cx, a: &[Expr]) -> R {
 // ---------- sizes ----------
 
 /// The name of a ball and its radius in km.
+/// For the index: a text without one of these is none of this kind.
+pub fn ball_names(f: &mut dyn FnMut(&str)) {
+    PLANETS.iter().for_each(|p| f(p.0));
+    things::names(f)
+}
 fn ball(t: &str) -> Option<(&'static str, f64)> {
     planet(t).map(|p| (p.0, p.1)).or_else(|| things::find(t).and_then(|x| Some((x.name, things::radius(x)?))))
 }

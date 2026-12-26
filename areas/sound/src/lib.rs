@@ -45,7 +45,7 @@ pub const AREA: Area = Area::new("sound", "Music and sound", &[
     Entry::kind("NoteValue", "how long a note is: quarter note, dotted eighth, crotchet, 1/16 note", read::is_value).read(read::read_value).samples(&[("quarter note", "\"quarter note\""), ("dotted eighth note", "\"dotted eighth note\""), ("quaver", "\"eighth note\"")]),
     Entry::kind("BeatsPerMinute", "a tempo: 120, 128 bpm", read::is_bpm).read(read::read_bpm).said(read::said_bpm).samples(&[("120 bpm", "120"), ("96", "96")]),
     Entry::kind("TimeSignature", "how many beats a bar has: 4/4, 6/8, waltz time", read::is_meter).read(read::read_meter).said(read::said_meter).samples(&[("4/4", "{4, 4}"), ("6/8", "{6, 8}")]),
-    Entry::kind("TempoMark", "an Italian word for a tempo: allegro, andante, largo", music::is_mark).read(music::read_mark).samples(&[("allegro", "\"allegro\""), ("andante", "\"andante\"")]).cards(&[("What it means", "TempoMeaning[#]")]),
+    Entry::kind("TempoMark", "an Italian word for a tempo: allegro, andante, largo", music::is_mark).read(music::read_mark).names(music::mark_names).samples(&[("allegro", "\"allegro\""), ("andante", "\"andante\"")]).cards(&[("What it means", "TempoMeaning[#]")]),
     Entry::kind("ToneWave", "the shape of a wave: sine, square, triangle, sawtooth, plucked", read::is_wave).read(read::read_wave).samples(&[("square", "\"square\""), ("sawtooth wave", "\"sawtooth\"")]),
     Entry::kind("NoiseColour", "white, pink or brown", read::is_noise).read(read::read_noise).samples(&[("white", "\"white\""), ("pink", "\"pink\"")]),
     Entry::kind("TonePitch", "a frequency that can be a tone: 440 Hz, 2 kHz", read::is_pitch).read(read::read_pitch).samples(&[("440 hz", "Quantity[440, \"Hz\"]"), ("2 kHz", "Quantity[2, \"kHz\"]")]),

@@ -142,6 +142,10 @@ pub const MARKS: &[(&str, &str, i64, i64)] = &[
     ("andante", "at a walking pace", 56, 108), ("andantino", "slightly faster than andante", 80, 108), ("moderato", "at a moderate speed", 108, 120), ("allegretto", "moderately fast", 112, 120), ("allegro", "fast and bright", 120, 156), ("vivace", "lively and fast", 156, 176),
     ("presto", "very fast", 168, 200), ("prestissimo", "extremely fast", 200, 0),
 ];
+/// For the index: a text without one of these is none of this kind.
+pub fn mark_names(f: &mut dyn FnMut(&str)) {
+    MARKS.iter().for_each(|m| f(m.0))
+}
 pub fn read_mark(t: &str) -> Option<Expr> {
     let t = quod_area::fold(t);
     MARKS.iter().find(|m| m.0 == t.trim()).map(|m| Expr::str(m.0))

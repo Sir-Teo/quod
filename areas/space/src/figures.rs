@@ -27,6 +27,15 @@ pub fn is(e: &Expr) -> bool {
 pub fn read(t: &str) -> Option<Expr> {
     find(t).map(|c| text(c.name))
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn called(f: &mut dyn FnMut(&str)) {
+    all().map(|c| c.name).chain(ALSO.iter().map(|a| a.0)).for_each(f)
+}
+/// The same with the short and the English names, which need not stand alone.
+pub fn called_too(f: &mut dyn FnMut(&str)) {
+    called(f);
+    all().flat_map(|c| [c.short, c.english]).for_each(f)
+}
 /// Alone, names that are a sign, a person or an animal as well need the word constellation.
 pub fn read_alone(t: &str) -> Option<Expr> {
     let p = plain(t);
@@ -68,7 +77,7 @@ pub fn by_size(large: bool) -> Vec<(&'static str, Expr)> {
 }
 pub fn stars(cx: &mut Cx, a: &[Expr]) -> R {
     let c = one(cx, &a[0])?;
-    let mut v: Vec<_> = rows(crate::things::STARS).filter(|s| s[2] == c.short).collect();
+    let mut v: Vec<_> = rows(crate::things::stars()).filter(|s| s[2] == c.short).collect();
     v.sort_by(|a, b| num(a[3]).total_cmp(&num(b[3])));
     if v.is_empty() { return cx.refuse(No::Unsupported, say!("No star of {n} has a name in the table here", n = c.name)) }
     cx.note("Its stars with a name, and their brightness: smaller is brighter");

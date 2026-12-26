@@ -132,6 +132,11 @@ pub const COINS: &[Coin] = &[
 pub fn by_code(code: &str) -> Option<&'static Coin> {
     COINS.iter().find(|c| c.code == if code == "$" { "USD" } else { code })
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    COINS.iter().map(|c| c.words).chain(GOODS.iter().map(|g| g.words)).chain(crate::ask::EVERY.iter().map(|e| e.1)).chain(crate::pay::PIECES.iter().map(|p| p.0)).for_each(|w| w.split('|').for_each(&mut *f));
+    ["inflation", "cpi", "price", "prices", "salary", "wage", "income", "cost"].into_iter().for_each(f)
+}
 pub fn by_word(w: &str) -> Option<&'static Coin> {
     COINS.iter().find(|c| c.words.split('|').any(|x| x == w))
 }

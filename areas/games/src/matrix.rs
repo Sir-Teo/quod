@@ -155,6 +155,10 @@ fn named(t: &str) -> Option<&'static Named> {
 pub fn is_named(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| named(t).is_some())
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    NAMED.iter().flat_map(|n| n.names).for_each(|n| f(n))
+}
 pub fn read_named(t: &str) -> Option<Expr> {
     named(t).map(|n| Expr::str(n.names[0]))
 }

@@ -41,6 +41,10 @@ fn told(t: &str) -> Option<Told> {
     }
     Some(Told { values, gaps })
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn told_by(f: &mut dyn FnMut(&str)) {
+    [MISS, AGREE, MEAN, AGAIN, STACK, DEVICE, DIGITS].into_iter().flatten().for_each(|w| f(w))
+}
 /// The sentence as a call.
 pub fn story(t: &str) -> Option<Expr> {
     if t.len() > 400 || !t.contains(|c: char| c.is_ascii_digit()) || !t.contains(' ') { return None }

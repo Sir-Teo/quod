@@ -1,6 +1,6 @@
 # The data of this area and its licences
 
-`tools/build.py` made the tables from files fetched on 24 to 26 December 2026. Each table names its source in its first line.
+`tools/build.py` made the tables from files fetched on 24 to 26 December 2026. Each table names its source in its first line; `stars.txt`, `deep.txt`, `moons.txt`, `small.txt` and `others.txt` are the parts of `things.txt`, in this order.
 
 | File | Source | Licence |
 | --- | --- | --- |

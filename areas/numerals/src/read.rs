@@ -85,6 +85,10 @@ pub const TENS: [&str; 10] = ["", "", "twenty", "thirty", "forty", "fifty", "six
 /// 1000^(k + 1) in the short scale, which English has everywhere today.
 pub const LARGE: [&str; 21] = ["thousand", "million", "billion", "trillion", "quadrillion", "quintillion", "sextillion", "septillion", "octillion", "nonillion", "decillion", "undecillion", "duodecillion", "tredecillion", "quattuordecillion",
     "quindecillion", "sexdecillion", "septendecillion", "octodecillion", "novemdecillion", "vigintillion"];
+/// For the index: a text without one of these is none of this kind.
+pub fn small_names(f: &mut dyn FnMut(&str)) {
+    ["ten", "tens"].into_iter().for_each(f)
+}
 /// How many zeros the number of this name has.
 pub fn zeros(name: &str) -> Option<u64> {
     let w = name.trim().to_lowercase();

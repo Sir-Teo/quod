@@ -1,4 +1,4 @@
-//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `docs <folder>` (the documentation; `docs --check` only looks for faults), `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`, `everyday [right|refused|unclear|wrong|each] [area]`
+//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `docs <folder>` (the documentation; `docs --check` only looks for faults), `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`, `size <costs> <core.wasm> <limit>` (what each area costs the first download; it fails above the limit), `everyday [right|refused|unclear|wrong|each] [area]`
 #![forbid(unsafe_code)]
 use quod_host::{gate, help, page, System};
 fn main() {
@@ -6,6 +6,7 @@ fn main() {
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |p| if p.to_string().contains("failed printing to stdout") { std::process::exit(0) } else { hook(p) }));
     let a: Vec<String> = std::env::args().skip(1).collect();
+    if a.first().is_some_and(|w| w == "size") { size(&a[1..]) }
     // TRIAL=1 answers what waits for an expert, for the expert and the author
     let s = if matches!(a.first().map(String::as_str), Some("gate" | "teeth" | "check")) || std::env::var_os("TRIAL").is_some() { quod_all::trial() } else { quod_all::system() };
     s.left_out.iter().for_each(|(a, why)| eprintln!("The area {a} is left out: {why}"));
@@ -55,8 +56,15 @@ fn main() {
             let all = p.answers.iter().flat_map(|a| std::iter::once(&a.line).chain(&a.cards));
             match all.filter_map(|l| quod_host::draw::svg(l.record.value().ok()?, 400.0, &|e| t.say(e))).next() { Some(x) => println!("{x}"), None => println!("There is no picture") }
         }
-        _ => println!("ask, page, eval, help, docs, complete, about, check, gate, teeth, review, lock, freeze, draw, credits, score or everyday"),
+        _ => println!("ask, page, eval, help, docs, complete, about, check, gate, teeth, review, lock, freeze, draw, credits, score, size or everyday"),
     }
+}
+/// `scripts/build-web.sh` asks for it with what `quod-split` wrote.
+fn size(a: &[String]) -> ! {
+    let [costs, core, limit] = a else { println!("size <costs> <core.wasm> <limit>"); std::process::exit(2) };
+    let (text, fits) = quod_all::size::report(&std::fs::read_to_string(costs).expect("a list of costs"), &std::fs::read(core).expect("the first half"), limit.parse().expect("a number of bytes"));
+    print!("{text}");
+    std::process::exit(!fits as i32)
 }
 /// The documentation, into the folder of this name; with --check it is only made and looked at.
 fn docs(to: &str) {

@@ -295,6 +295,10 @@ const WORDS: &[(&str, &[&str], &str)] = &[
     ("repeating a measurement", &["repeating a measurement", "repeated measurement", "repeated measurements", "halve the error", "averaging measurements"], "The error of a mean falls with the root of the number of measurements: four times as many halve it, a hundred times as many make it a tenth. What is wrong with the instrument itself stays."),
     ("propagation of errors", &["propagation of errors", "propagation of error", "error propagation", "uncertainty propagation", "propagation of uncertainty", "gaussian error propagation"], "Errors go through a formula by its slopes: each error is multiplied by how much the result changes with that value, and the products are added by their squares. For sums the absolute errors are added this way, for products the relative ones."),
 ];
+/// For the index: a text without one of these is none of this kind.
+pub fn terms(f: &mut dyn FnMut(&str)) {
+    WORDS.iter().flat_map(|w| w.1).for_each(|w| f(w))
+}
 pub fn term(t: &str) -> Option<Expr> {
     let t = quod_area::fold(t.trim());
     let t = t.trim_end_matches('?').trim().trim_start_matches("the ").trim_start_matches("an ").trim_start_matches("a ");

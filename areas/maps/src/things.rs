@@ -85,6 +85,10 @@ pub fn own_name(k: usize) -> String {
 fn own(sort: Sort, land: bool, name: &str) -> String {
     if land && sort == River { format!("{name} River") } else { name.into() }
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn every(f: &mut dyn FnMut(&str)) {
+    names().iter().for_each(|n| { f(n.name); n.also.iter().for_each(|a| f(a)) })
+}
 /// A thing by its own name, where nothing else in the question says what is meant.
 pub fn find(t: &str) -> Option<usize> {
     let t = folded(t);
