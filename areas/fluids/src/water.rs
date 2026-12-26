@@ -269,7 +269,9 @@ pub fn chart(kind: &str, states: &[State], path: &[State], fine: usize) -> Pictu
         for c in [100.0, 200.0, 300.0, 400.0, 500.0, 600.0] {
             let l: Vec<[f64; 2]> = (0..=60).filter_map(|k| steam::at(10f64.powf(8.0 - 5.0 * k as f64 / 60.0), c + 273.15).ok()).map(|s| place(&s)).filter(inside).collect();
             let end = l[l.len() - 1];
-            p = p.line(l, "faint", 1.0).text([end[0], -1.9], format!("{c} \u{b0}C"), "dim", 0);
+            p = p.line(l, "faint", 1.0);
+            // Every other one, above the numbers of the axis: there is no room for more
+            if c % 200.0 == 0.0 { p = p.text([end[0], -1.45], format!("{c}\u{b0}C"), "dim", 0) }
         }
         for (k, n) in [(-2, "0.01"), (-1, "0.1"), (0, "1"), (1, "10"), (2, "100")] { p = p.line([[0.0, k as f64], [x[1], k as f64]], "faint", 0.5).text([30.0, k as f64 + 0.09], format!("{n} bar"), "dim", 1) }
         for k in 1..=3 { p = p.text([k as f64 * 1000.0, -2.12], format!("{}", k * 1000), "dim", 0) }
@@ -278,7 +280,7 @@ pub fn chart(kind: &str, states: &[State], path: &[State], fine: usize) -> Pictu
     if path.len() > 1 { p = p.line(path.iter().map(place), "series2", 2.5) }
     for (k, s) in states.iter().enumerate() {
         let q = place(s);
-        p = p.disc(q, 4.0, "bad").mark(&format!("s{k}"), say!("{what} at {t} and {p}", what = called(s), t = warmth(s.t, false), p = pressure(s.p, false)), None);
+        p = p.disc(q, 0.012 * (x[1] - x[0]), "bad").mark(&format!("s{k}"), say!("{what} at {t} and {p}", what = called(s), t = warmth(s.t, false), p = pressure(s.p, false)), None);
         if states.len() > 1 { p = p.text([q[0] + (x[1] - x[0]) * 0.015, q[1] + (y[1] - y[0]) * 0.03], format!("{}", k + 1), "ink", 1) }
     }
     p

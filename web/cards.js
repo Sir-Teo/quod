@@ -31,15 +31,17 @@ const call = (_, f, a) => {
 function human(text) {
   let t = String(text).replace(/(\d)\*\^(-?\d+)/g, '$1 × 10^$2').replace(/\bPi\b/g, 'π').replace(/\b(Infinity|infinity)\b/g, '∞').replace(/\bE\^/g, 'e^'), before;
   do { before = t; t = t.replace(/\b([A-Za-z]\w*)\[([^[\]]*)\]/g, call); } while (t !== before);
-  t = t.replace(/(?<![A-Za-z_]\d*)(\d)\*(?=[a-zA-Zπ√(])/g, '$1').replace(/ \* /g, ' × ').replace(/\*/g, '·')
+  t = t.replace(/ deg([CF])\b/g, ' °$1').replace(/(?<![A-Za-z_]\d*)(\d)\*(?=[a-zA-Zπ√(])/g, '$1').replace(/ \* /g, ' × ').replace(/\*/g, '·')
     .replace(/<=/g, '≤').replace(/>=/g, '≥').replace(/!=/g, '≠').replace(/->/g, '→').replace(/==/g, '=')
     .replace(/ - /g, ' − ').replace(/(^|[\s(,=^[{/|])-(?=[\d.√π∞(|]|[a-z]\b)/g, '$1−');
   return t;
 }
 /** The same with powers and indices set as such. */
 function prose(text, area) {
-  const t = human(text);
   const out = document.createDocumentFragment(), chem = area === 'chemistry';
+  // There the signs are what somebody typed or is going to paste: a**b is no a··b
+  if (['Program code', 'Programs with arrays', 'Texts'].includes(area)) { out.append(text); return out; }
+  const t = human(text);
   const re = chem ? /\^(\d*[+−-]|\d+)|(?<=[A-Za-z)])(\d+)(?=[A-Z()+\s^.,·]|$)/g : /\^(\((?:[^()]|\([^()]*\))*\)|−?[\w.π]+(?:′|')?)|_(\w)\b/g;
   let at = 0;
   for (const m of t.matchAll(re)) {
@@ -52,7 +54,7 @@ function prose(text, area) {
   return out;
 }
 // A long number breaks over lines as text; as MathML it would run off the page
-const piece = (p, area) => p.mathml && !/^-?\d[\d.]{20,}$/.test(p.text) ? math(p) : el('span', {}, prose(p.text, area));
+const piece = (p, area) => p.mathml && !/^-?\d[\d.]{20,}$/.test(p.text) ? math(p) : el('span', { className: area === 'Program code' ? 'qb-mono' : '' }, prose(p.text, area));
 const inline = (p, area) => { const n = piece(p, area); n.querySelector('math')?.removeAttribute('display'); return n; };
 /** Reasons come as phrases; on the page they are sentences. A single letter in front is a variable and stays small. */
 const sentence = t => t ? (/^[a-z]{2}/.test(t) ? t[0].toUpperCase() + t.slice(1) : t) + (/[.!?…]$/.test(t) ? '' : '.') : '';
@@ -264,7 +266,7 @@ const PLAY = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.5v11l8.5
 function knob(k, { id = `in-${++knobs}`, put, rest = () => {}, busy = () => false, change = () => {}, more = null }) {
   const said = k.label || k.name, name = el('label', { textContent: said }), go = v => { change(); put(v); };
   const shown = j => (k.names ? k.names[j] : human(k.choices[j]).replace(/^"(.*)"$/, '$1'));
-  const node = (...v) => el('div', { className: `knob ${k.look || 'slider'}` }, name, ...v, more);
+  const node = (...v) => el('div', { className: `knob ${k.look || 'slider'}${said.length > 12 ? ' long' : ''}` }, name, ...v, more);
   if (k.look === 'tick') {
     const b = el('input', { type: 'checkbox', id, onchange: () => { rest(); go(k.choices[+b.checked]); rest(); } });
     name.htmlFor = id;

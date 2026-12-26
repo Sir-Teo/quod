@@ -921,7 +921,8 @@ fn show(s: &System, p: &page::Page) -> Page {
         out.cards.push(Card::new("sources", "Sources", Body::Sources(credits)));
     }
     // Every answer of an area is a call, and the notebook knows the areas. A picture is a call itself, whose options can be changed
-    let code = if t.picture(v) || t.boxes(v).is_some() { v } else { &a.reading.expr }.to_string();
+    // while it is short: the bars of a bar code, one by one, tell nobody anything, nor what a program has printed
+    let code = Some(v).filter(|v| t.picture(v) || t.boxes(v).is_some()).map(Expr::to_string).filter(|c| c.len() < 400 && !c.contains('\n')).unwrap_or_else(|| a.reading.expr.to_string());
     if code.len() < 2000 {
         out.cards.push(Card::new("code", "For the notebook", Body::Code(code)));
     }

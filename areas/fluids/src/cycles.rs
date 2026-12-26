@@ -46,10 +46,10 @@ pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     let down = curve(hot[0], 1.0, hot[1], hot[0]);
     let last = down[down.len() - 1];
     let inside: Vec<[f64; 2]> = up.iter().chain(&down).copied().collect();
-    let p = Picture::new([0.0, 1.05], [0.0, hot[1] * 1.08]).option("axes", Expr::sym("True")).option("stretch", Expr::sym("True"))
+    let p = Picture::new([0.0, 1.1], [hot[1] * -0.1, hot[1] * 1.08]).option("axes", Expr::sym("True")).option("stretch", Expr::sym("True"))
         .area(inside, "tint1").line(up, "series1", 2.0).line([[1.0 / r, top], hot], "series2", 2.5).line(down, "series1", 2.0).line([last, [1.0, 1.0]], "series3", 2.0)
-        .text([1.0, 1.0 + hot[1] * 0.02], "1", "ink", -1).text([1.0 / r + 0.01, top * 0.97], "2", "ink", 1).text([hot[0] + 0.01, hot[1] * 1.03], "3", "ink", 1).text([1.0, last[1] + hot[1] * 0.03], "4", "ink", -1)
-        .text([1.04, hot[1] * 0.02], "volume", "dim", -1).text([0.3, hot[1] * 1.03], "pressure, as multiples of the start", "dim", 1);
+        .text([1.015, 1.0 - hot[1] * 0.035], "1", "ink", 1).text([1.0 / r + 0.01, top * 0.97], "2", "ink", 1).text([hot[0] + 0.01, hot[1] * 1.03], "3", "ink", 1).text([1.015, last[1] + hot[1] * 0.02], "4", "ink", 1)
+        .text([0.9, hot[1] * -0.07], "volume", "dim", -1).text([0.3, hot[1] * 1.03], "pressure, as multiples of the start", "dim", 1);
     cx.note("Drawn for a fuel that doubles the pressure (petrol) or the volume (diesel) while it burns; the shape is the same for others");
     done(p.say("Pressure against volume. 1 to 2 pressing together, 2 to 3 burning, 3 to 4 the working stroke, 4 to 1 letting the gas out. The area inside is the work").done())
 }

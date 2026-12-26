@@ -331,7 +331,7 @@ pub fn chart(cx: &mut Cx, a: &[Expr]) -> R {
     let at = |v: f64| [unit(v * area(d)), (l.loss(v) + l.climb()) / 1e5];
     let end = at(most);
     let mut p = Picture::new([0.0, end[0]], [0.0, end[1] * 1.05]).option("axes", Expr::sym("True")).option("stretch", Expr::sym("True")).line((0..=n).map(|k| at(most * k as f64 / n as f64)), "series1", 2.0);
-    if num(c, "flow").or(num(c, "speed")).is_some() { p = p.disc(at(most / 1.5), 4.0, "bad") }
+    if num(c, "flow").or(num(c, "speed")).is_some() { p = p.disc(at(most / 1.5), 0.012 * end[0], "bad") }
     cx.note(BY);
     done(p.text([end[0] * 0.02, end[1]], "bar", "dim", 1).text([end[0], end[1] * 0.02], if most * area(d) < 1e-3 { "L/min" } else { "L/s" }, "dim", -1).say("The pressure that the pipe takes against the flow. Twice the flow costs nearly four times the pressure").done())
 }

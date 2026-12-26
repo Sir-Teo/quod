@@ -199,7 +199,7 @@ pub fn chart(cx: &mut Cx, a: &[Expr]) -> R {
     if states.len() > 1 { pic = pic.line(states.iter().map(|s| [s.t - 273.15, 1e3 * s.w]), "series2", 2.5) }
     for (k, s) in states.iter().enumerate() {
         let q = [s.t - 273.15, 1e3 * s.w];
-        pic = pic.disc(q, 4.0, "bad").mark(&format!("a{k}"), say!("{t}, {f}, {w} of water", t = warmth(s.t, false), f = of(100.0 * s.humidity(), 3, "%"), w = of(1e3 * s.w, 3, "g/kg")), None);
+        pic = pic.disc(q, 0.012 * (hi - lo), "bad").mark(&format!("a{k}"), say!("{t}, {f}, {w} of water", t = warmth(s.t, false), f = of(100.0 * s.humidity(), 3, "%"), w = of(1e3 * s.w, 3, "g/kg")), None);
         let dew = air::dew(air::vapour(s.w, p)) - 273.15;
         if s.w > 1e-6 && dew > lo { pic = pic.line([q, [dew, q[1]]], "series3", 1.0) }
     }

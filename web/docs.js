@@ -106,10 +106,10 @@ const kit = () => cards ??= QuodCards({
 let busy = null; // the example that is being worked out
 const PICTURES = ['plot', 'bars', 'drawing', 'layout', 'numberline', 'table'], LATER = ['code', 'links', 'sources'];
 /** The answer of the program as the page shows it: see show.rs in crates/quod-all, which writes the same. */
-function answer(a) {
+function answer(a, area) {
   const { piece, inline, prose, sentence, GRADES, wide } = kit();
   const long = a.lines.some(l => l.text.length > 46 && (!l.mathml || /^-?[\d.]+$/.test(l.text)));
-  const box = el('div', { className: `result${long ? ' long' : a.lines.length > 4 ? ' many' : ''}` }, a.lines.map((l, k) => el('div', { className: k && a.lines.length === 2 && !l.mathml ? 'small' : '' }, piece(l), k === 0 && a.unit && !l.mathml ? ` ${a.unit}` : '')));
+  const box = el('div', { className: `result${long ? ' long' : a.lines.length > 4 ? ' many' : ''}` }, a.lines.map((l, k) => el('div', { className: k && a.lines.length === 2 && !l.mathml ? 'small' : '' }, piece(l, area), k === 0 && a.unit && !l.mathml ? ` ${a.unit}` : '')));
   return [wide(box, a.title),
     a.decimal && !a.lines.some(l => l.text.replace(/,/g, '').startsWith(a.decimal)) ? el('p', { className: 'also' }, `${a.decimal.replace(/\D/g, '').length < 10 ? '=' : '≈'} ${a.decimal}`) : null,
     a.conditions.length ? el('p', { className: 'when' }, el('span', { className: 'dim' }, 'This holds when'), a.conditions.flatMap((c, k) => [k ? el('span', { className: 'dim' }, 'and') : null, inline(c)])) : null,
@@ -186,7 +186,7 @@ function live(box) {
           if (p.problem.nearest.length) out.append(el('p', { className: 'dim' }, 'These work: ', p.problem.nearest.slice(0, 4).flatMap((l, k) => [k ? ', ' : null, el('a', { href: link(l.query) }, l.text)])));
           say(p.problem.message);
         } else {
-          out.replaceChildren(...(p.answer && p.answer.lines.length ? answer(p.answer).filter(Boolean) : []));
+          out.replaceChildren(...(p.answer && p.answer.lines.length ? answer(p.answer, p.reading?.area).filter(Boolean) : []));
           p.cards.forEach(place);
           reach(out);
           say(p.answer && p.answer.lines.length ? p.answer.lines.map(l => l.text).join(', ') : 'The picture is drawn.');
