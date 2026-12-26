@@ -13,6 +13,7 @@ area-body = { path = "../../areas/body" }
 area-chance = { path = "../../areas/chance" }
 area-choices = { path = "../../areas/choices" }
 area-chronicle = { path = "../../areas/chronicle" }
+area-circuits = { path = "../../areas/circuits" }
 area-clock = { path = "../../areas/clock" }
 area-colours = { path = "../../areas/colours" }
 area-computing = { path = "../../areas/computing" }
@@ -36,6 +37,7 @@ area-heat = { path = "../../areas/heat" }
 area-home = { path = "../../areas/home" }
 area-layout = { path = "../../areas/layout" }
 area-lists = { path = "../../areas/lists" }
+area-machines = { path = "../../areas/machines" }
 area-maps = { path = "../../areas/maps" }
 area-measuring = { path = "../../areas/measuring" }
 area-mechanics = { path = "../../areas/mechanics" }

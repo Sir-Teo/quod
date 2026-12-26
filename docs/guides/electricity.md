@@ -119,5 +119,6 @@ coulomb force 1 uc and 2 uc at 10 cm
 ## Not there yet
 
 - Wires and the mains. Voltage drop, wire gauges and three phases are written, but they stay off until an electrician has read them. Which cable or fuse is enough only an electrician can say, and Quod will not guess.
-- Circuits with several sources or loops.
-- Transistors, and a resistor for a LED of which only the colour is known.
+- A resistor for a LED of which only the colour is known.
+
+Circuits with several sources or loops, amplifiers and transistors are in [Circuits](guide:circuits).
