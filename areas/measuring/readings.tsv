@@ -1,0 +1,30 @@
+2.30 +- 0.05 times 4.1 +- 0.1	UncertaintyBudget["a * b", {"a" -> Around[23/10, 1/20], "b" -> Around[41/10, 1/10]}]	Which value matters most
+volume of a cylinder with radius 2.0 ± 0.1 cm and height 5.0 ± 0.2 cm	UncertaintyBudget["pi*r^2*h", {"r" -> Quantity[Around[2, 1/10], "cm"], "h" -> Quantity[Around[5, 1/5], "cm"]}]	Which value matters most
+7.5 ± 0.3 squared	UncertaintyBudget["a^2", {"a" -> Around[15/2, 3/10]}]	
+1.2345(67) times 2	UncertaintyBudget["a* 2", {"a" -> Around[2469/2000, 67/10000]}]	
+divide 100 ± 2 by 5.0 ± 0.1	UncertaintyBudget["a / b", {"a" -> Around[100, 2], "b" -> Around[5, 1/10]}]	Which value matters most
+speed from 9.8 ± 0.1 s and 100 ± 1 m	UncertaintyBudget["s/t", {"s" -> Quantity[Around[100, 1], "m"], "t" -> Quantity[Around[49/5, 1/10], "s"]}]	Which value matters most
+round 3.14159 ± 0.0234	RoundMeasurement[Around[314159/100000, 117/5000]]	Error or uncertainty?
+percent error measured 9.5 true 10	MeasurementError[19/2, 10]	Error or uncertainty?
+error of 9.8 measured against 9.81	MeasurementError[49/5, 981/100]	Error or uncertainty?
+relative error of 9.8 and 9.81	MeasurementError[49/5, 981/100]	Error or uncertainty?
+mean of 9.8, 10.1, 9.9 with its error	RepeatedMeasurement[{49/5, 101/10, 99/10}, 0.95]	Accuracy and precision ; Error or uncertainty? ; The values and their mean
+uncertainty of the readings 5.1 5.3 5.2 cm	RepeatedMeasurement[{Quantity[51/10, "cm"], Quantity[53/10, "cm"], Quantity[26/5, "cm"]}, 0.95]	Accuracy and precision ; Error or uncertainty? ; The values and their mean
+weighted mean of 5.2 ± 0.1, 5.0 ± 0.2, 5.4 ± 0.1	CombineMeasurements[{Around[26/5, 1/10], Around[5, 1/5], Around[27/5, 1/10]}]	Error or uncertainty?
+does 5.2 +- 0.1 agree with 5.0 +- 0.05	MeasurementsAgree[Around[26/5, 1/10], Around[5, 1/20]]	Both with their errors ; Error or uncertainty?
+is 9.7 ± 0.05 m/s^2 consistent with 9.81 m/s^2	MeasurementsAgree[Quantity[Around[97/10, 1/20], "m/s^2"], Quantity[981/100, "m/s^2"]]	Both with their errors ; Error or uncertainty?
+combine uncertainties 0.3 and 0.4	CombineUncertainties[{3/10, 2/5}]	
+combined uncertainty of 12 and 8.7 uV	CombineUncertainties[{Quantity[12, "uV"], Quantity[87/10, "uV"]}]	
+how many measurements for an error of 0.1 with standard deviation 0.5	MeasurementsNeeded[1/2, 1/10]	
+expanded uncertainty of 32 nm at 99% with 16 degrees of freedom	ExpandedUncertainty[Quantity[32, "nm"], 99/100, 16]	
+95% interval of 5.2 ± 0.1	ExpandedUncertainty[Around[26/5, 1/10], 19/20, Infinity]	
+coverage factor for 99% with 16 degrees of freedom	CoverageFactor[99/100, 16]	
+standard uncertainty of a tolerance of 4	LimitUncertainty[4, "rectangle"]	
+uncertainty of a triangular distribution with half width 4	LimitUncertainty[4, "triangle"]	
+uncertainty from a resolution of 1 mm	ResolutionUncertainty[Quantity[1, "mm"]]	
+error of a reading of 40 V with an accuracy of 2%	InstrumentAccuracy[Quantity[40, "V"], Quantity[2, "%"]]	Error or uncertainty?
+2% of full scale 100 V at a reading of 40 V	InstrumentAccuracy[Quantity[40, "V"], Quantity[2, "%"], Quantity[100, "V"]]	Error or uncertainty?
+tolerance of three parts 10 +- 0.1	ToleranceStack[{Around[10, 1/10], Around[10, 1/10], Around[10, 1/10]}]	Error or uncertainty?
+tolerance stack of 10 ± 0.1 mm, 5 ± 0.05 mm	ToleranceStack[{Quantity[Around[10, 1/10], "mm"], Quantity[Around[5, 1/20], "mm"]}]	Error or uncertainty?
+difference between accuracy and precision	MeasuringTerm["accuracy and precision"]	Another pair of words
+what does ± mean	MeasuringTerm["plus or minus"]	Another pair of words
