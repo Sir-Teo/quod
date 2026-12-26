@@ -12,6 +12,8 @@ use std::sync::Arc;
 pub use quod_code::{Numeric, Program};
 /// Documents and inputs that move, as the notebook has them: cells, the .quod file, HTML, Markdown and LaTeX.
 pub use quod_document as document;
+/// Differential equations in steps, with events: the one solver that areas use when no formula is known.
+pub use quod_numeric::ode;
 pub use quod_expr::Named;
 pub mod draw;
 pub mod flate;
