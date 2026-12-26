@@ -33,11 +33,12 @@ pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Ask
     if let Some(n) = crate::names::read(&s.kernel(), text) {
         return (small(s, text, &n, cx, brain), By::Areas);
     }
-    let mut before = |t: &str, brain: &mut dyn Brain| asked(s, t, cx, brain).0;
+    // A part of a statement, as "what percent of 80" in "what percent of 80 is 12", needs no last wordings
+    let mut before = |t: &str, brain: &mut dyn Brain| asked(s, t, cx, brain, t == text.trim()).0;
     let (mut a, by) = match crate::proofs::ask(s, text, brain, &mut before) {
         Some(a) => (a, By::Areas),
         None => {
-            let (mut a, by) = asked(s, text, cx, brain);
+            let (mut a, by) = asked(s, text, cx, brain, true);
             a.page.reading.others.extend(crate::proofs::other(text).filter(|_| a.page.answer.is_some()));
             (a, by)
         }
@@ -123,7 +124,7 @@ pub fn small(s: &System, text: &str, n: &Small, cx: &Context, brain: &mut dyn Br
     let names = Card::new("names", "What the names stand for", Body::Table { head: vec!["Name".into(), "Value".into()], rows: n.names.iter().map(|(name, v)| vec![name.clone(), value(s, n, v)]).collect() });
     let mut a = match &n.last {
         Last::Words(t) => {
-            let mut a = asked(s, t, cx, brain).0;
+            let mut a = asked(s, t, cx, brain, true).0;
             a.page = drawn(s, a.page);
             a
         }
@@ -186,7 +187,7 @@ fn dated(mut k: Kernel, cx: &Context) -> Kernel {
     }
     k
 }
-fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
+fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool) -> (Asked, By) {
     // What would be read, but not as it is meant
     let turned = quod_ask::turned(text);
     let (mut a, mut by) = first(s, turned.as_ref().map_or(text, |t| &t.0), cx, brain);
@@ -215,7 +216,7 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     }
     // Other words change nothing about a price of today or kilograms in metres, and the last wordings wait in the second half
     let settled = |m: &str| ["no live", "different things", "converted to the other"].iter().any(|t| m.contains(t));
-    if a.page.problem.as_ref().is_some_and(|p| !settled(&p.message)) {
+    if last && a.page.problem.as_ref().is_some_and(|p| !settled(&p.message)) {
         // Where an area has refused, only an answer is better, and that of the dictionary is not: "people do not agree which are the big cats"
         if let Some(x) = later(s, text, cx, brain).filter(|x| !matches!(by, By::Areas) || x.0.page.problem.is_none() && !x.0.page.reading.text.starts_with("does the dictionary")) {
             (a, by) = x;
