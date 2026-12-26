@@ -2,18 +2,23 @@ line of best fit (1,2),(2,3),(3,5)	CurveFit[{{1, 2}, {2, 3}, {3, 5}}, "line"]	Th
 linear regression x 1 2 3 y 2 4 6	CurveFit[{{1, 2}, {2, 4}, {3, 6}}, "line"]	The curve and the points ; What is left over ; Which curve fits?
 exponential fit 1 2, 2 4, 3 8	CurveFit[{{1, 2}, {2, 4}, {3, 8}}, "exponential"]	The curve and the points ; What is left over ; Which curve fits?
 fit a parabola to (0,1), (1,2), (2,5), (3,10), (4,18)	CurveFit[{{0, 1}, {1, 2}, {2, 5}, {3, 10}, {4, 18}}, "parabola"]	The curve and the points ; What is left over ; Which curve fits?
+weighted linear fit of (1,1), (2,2), (3,4) with weights 1, 1, 2	WeightedFit[{{1, 1}, {2, 2}, {3, 4}}, {1, 1, 2}, "line"]	
 fit y = a exp(-k t) to (0,5),(1,3),(2,2),(3,1.1),(4,0.7)	NonlinearModelFit[{{0, 5}, {1, 3}, {2, 2}, {3, 11/10}, {4, 7/10}}, a*Exp[-k*t]]	The curve and the points ; What is left over
 fit y1 ~ a x1^2 + b to (1,3),(2,9),(3,19)	NonlinearModelFit[{{1, 3}, {2, 9}, {3, 19}}, a*x^2 + b]	The curve and the points ; What is left over
 half-life from (0,100),(5,60),(10,37),(15,22)	HalfLifeFit[{{0, 100}, {5, 60}, {10, 37}, {15, 22}}]	The curve and the points
 km and vmax from (1,2.5),(2,4),(5,6.2),(10,7.7),(20,8.7)	EnzymeFit[{{1, 5/2}, {2, 4}, {5, 31/5}, {10, 77/10}, {20, 87/10}}]	The curve and the points ; What is left over
 ic50 of (0.1,98),(0.3,95),(1,85),(3,60),(10,28),(30,10),(100,4)	EffectiveDoseFit[{{1/10, 98}, {3/10, 95}, {1, 85}, {3, 60}, {10, 28}, {30, 10}, {100, 4}}]	The curve and the points ; What is left over
 robust line (1,2),(2,4),(3,5),(4,8),(5,10),(6,30)	RobustLine[{{1, 2}, {2, 4}, {3, 5}, {4, 8}, {5, 10}, {6, 30}}]	The line of least squares
+standard error of the slope for (1,2), (2,3), (3,5), (4,4)	SlopeError[{{1, 2}, {2, 3}, {3, 5}, {4, 4}}]	95% interval ; The line and the points
+95% confidence interval for the slope of (1,2), (2,3), (3,5), (4,4)	SlopeInterval[{{1, 2}, {2, 3}, {3, 5}, {4, 4}}]	
 r squared of (1,2),(2,3),(3,5)	RSquared[{{1, 2}, {2, 3}, {3, 5}}, "line"]	As a decimal ; The curve and the points
 predict y at x = 6 from (1,2),(2,3),(3,5),(4,4),(5,6)	PredictFrom[{{1, 2}, {2, 3}, {3, 5}, {4, 4}, {5, 6}}, 6, "line"]	The curve and the points
 if x is 1,2,3 and y is 2,4,6 what is y at 10	PredictFrom[{{1, 2}, {2, 4}, {3, 6}}, 10, "line"]	The curve and the points
 when does the line through (1,2),(2,4),(3,6) reach 5	ReadBack[{{1, 2}, {2, 4}, {3, 6}}, 5, "line"]	The curve and the points
 residuals of the line of best fit (1,2),(2,3),(4,9)	ResidualsOf[{{1, 2}, {2, 3}, {4, 9}}, "line"]	Picture
+residuals of the line y = 2x + 1 for (1,3), (2,6), (3,7)	ResidualsFrom[{{1, 3}, {2, 6}, {3, 7}}, 2*x + 1]	
 which curve fits (1,2.1),(2,7.8),(3,18.5),(4,31),(5,51),(6,72)	CompareCurves[{{1, 21/10}, {2, 39/5}, {3, 37/2}, {4, 31}, {5, 51}, {6, 72}}, {}]	
+is a line or a parabola the better model for (1,1.1), (2,3.9), (3,9.2), (4,15.8), (5,25.1), (6,36)	BetterCurve[{{1, 11/10}, {2, 39/10}, {3, 46/5}, {4, 79/5}, {5, 251/10}, {6, 36}}, "line", "parabola"]	
 types of regression	FitCurves[]	
 draw the line of best fit for (1,2),(2,3),(3,5),(4,4)	CurveFit[{{1, 2}, {2, 3}, {3, 5}, {4, 4}}, "line"] ; FitPlot[{{1, 2}, {2, 3}, {3, 5}, {4, 4}}, "line"]	The curve and the points ; What is left over
 interpolate between (1,10) and (3,20) at 2	InterpolateAt[{{1, 10}, {3, 20}}, 2]	
