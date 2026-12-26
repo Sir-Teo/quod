@@ -580,14 +580,14 @@ impl Reader {
                 }
             }
         }
-        if let Some(e) = unit::sum::read(&t.raw[t.tok[0].1..t.tok[n - 1].2]) {
-            v.push(Reading::value(self.table.kind("Any").unwrap_or(0), e, 0));
-        }
-        if v.is_empty() {
+        // A formula with a value such as 5.0 ± 0.1 asks for the error of the result, and a kind that says how it comes about goes before
+        let formula = |r: &Reading| r.form.is_some_and(|f| matches!(self.table.at(f).does, Does::Relation(_) | Does::System(_)));
+        if v.is_empty() || ["±", "+-", "+/-"].iter().any(|w| t.raw.contains(w)) && v.iter().all(formula) {
             // A value by itself, if there is something to say about it. A kind that reads whole questions gives a call, and
             // the entry of its name has the cards.
             let form = |e: &Expr| e.head_name().and_then(|h| self.table.named(h).next());
-            v.extend(self.table.flagged(flag::CARDS).filter(|k| self.table.has_flag(*k, flag::READS)).filter_map(|k| { let e = self.typed(k, t.slice(0, n))?; Some(Reading { form: form(&e), ..Reading::value(k, e, 0) }) }));
+            let whole: Vec<Reading> = self.table.flagged(flag::CARDS).filter(|k| self.table.has_flag(*k, flag::READS)).filter_map(|k| { let e = self.typed(k, t.slice(0, n))?; Some(Reading { form: form(&e), ..Reading::value(k, e, 0) }) }).collect();
+            if !whole.is_empty() { v = whole }
         }
         // One question for each of several, unless the same function takes them all at once: two groups for a t test are no
         // three tests against one number each

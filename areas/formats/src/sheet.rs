@@ -53,7 +53,7 @@ pub fn pasted(t: &str) -> Option<Expr> {
     }
     // "mean of height (cm)" names the column as it stands above the values, and its unit is no word of the question
     let bare = |q: &str, t: &str| t.trim_start().lines().next().unwrap_or("").split([',', ';', '\t', '|']).map(str::trim).filter(|n| n.ends_with(')')).fold(q.to_string(), |q, n| q.replace(n, n.split('(').next().unwrap_or(n).trim()));
-    let asked = |q: &str, t: &str| Expr::call("TabularQuestion", vec![Expr::str(bare(q, t).trim()), Expr::str(t)]);
+    let asked = |q: &str, t: &str| Expr::call(if models(q) { "ModelQuestion" } else { "TabularQuestion" }, vec![Expr::str(bare(q, t).trim()), Expr::str(t)]);
     let (first, rest) = t.trim_start_matches(['\n', '\r']).split_once('\n').unwrap_or((t, ""));
     let (before, last) = t.trim_end().rsplit_once('\n').unwrap_or(("", t));
     // "pivot: region,product,sales": the question and the names of the columns on one line
@@ -89,7 +89,16 @@ const BEGINS: &[&str] = &[
     "sort", "sorted", "order", "ordered", "rank", "top", "bottom", "first", "last", "rows", "row", "only", "keep", "filter", "select", "remove", "delete", "drop", "add", "rename", "group", "pivot", "join", "merge", "combine", "clean", "check", "summary", "summarize", "summarise", "statistics", "stats", "describe",
     "convert", "turn", "to", "as", "csv", "tsv", "json", "excel", "decimal", "comma", "thousands", "day", "days", "month", "months", "dd/mm/yyyy", "mm/dd/yyyy", "no", "without", "with", "missing", "unique", "distinct", "different", "duplicates", "duplicate", "outliers", "correlation", "transpose",
     "growth", "change", "changes", "weighted", "running", "cumulative", "fit", "regression", "difference", "trend", "cheapest", "dearest", "predict", "oldest", "youngest", "longest", "shortest", "mode",
+    "survival", "kaplan-meier", "kaplan", "cox", "hazard", "logistic", "linear", "multiple", "poisson", "odds", "anova", "tukey", "log-rank", "logrank", "effect", "influence", "analysis", "two-way", "model", "interaction", "probability", "chance", "will",
 ];
+/// Does the question ask what goes along with what? Then it is for the area of models, which hands it on if it is not.
+fn models(q: &str) -> bool {
+    const WORDS: &[&str] = &["model", "interaction", "depend", "depends", "effect", "influence", "influences", "affect", "affects", "explain", "explains", "predict", "predicts", "regression", "anova", "tukey", "logistic", "odds", "poisson", "survival", "kaplan-meier", "kaplan", "cox", "hazard", "log-rank", "logrank", "controlling", "adjusted", "matter", "matters", "impact", "drives", "would", "probability", "chance", "often", "likely", "cause", "causes", "depending", "dependent", "differ", "differs", "expect", "expected", "help", "helps", "~"];
+    let q = fold(q);
+    // No question that the area of tables knows begins like this
+    if ["does ", "do ", "will "].iter().any(|w| q.starts_with(w)) { return true }
+    [" go up with ", " goes up with ", " go down with ", " goes down with "].iter().any(|w| q.contains(w)) || q.split([' ', ',', ':', '?']).any(|w| WORDS.contains(&w))
+}
 /// Is this line a question about the table `t` beside it, and not a row of it? A row has as many values as the others.
 fn asks(l: &str, t: &str) -> bool {
     let low = fold(l);
@@ -103,7 +112,7 @@ fn asks(l: &str, t: &str) -> bool {
 /// "visits per month" under a table begins with the name of a column, and has none of the signs between the values.
 fn about(l: &str, t: &str) -> bool {
     let low = fold(l);
-    ([" per ", " by ", " of ", " than "].iter().any(|w| low.contains(w)) || [" range", " average", " mean", " median", " total", " sum", " mode"].iter().any(|w| low.ends_with(w)))
+    ([" per ", " by ", " of ", " than ", " ~ ", " depend"].iter().any(|w| low.contains(w)) || [" range", " average", " mean", " median", " total", " sum", " mode"].iter().any(|w| low.ends_with(w)))
         && !l.contains([',', ';', '|', '\t']) && csv::between(t).is_some_and(|s| matches!(s, Between::Sign(_)))
 }
 /// One name with nothing but numbers under it.

@@ -37,7 +37,9 @@ area-home = { path = "../../areas/home" }
 area-layout = { path = "../../areas/layout" }
 area-lists = { path = "../../areas/lists" }
 area-maps = { path = "../../areas/maps" }
+area-measuring = { path = "../../areas/measuring" }
 area-mechanics = { path = "../../areas/mechanics" }
+area-models = { path = "../../areas/models" }
 area-molecules = { path = "../../areas/molecules" }
 area-nature = { path = "../../areas/nature" }
 area-nuclei = { path = "../../areas/nuclei" }

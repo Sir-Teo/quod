@@ -158,21 +158,6 @@ fn change(q: &mut Q) -> Out {
     if n.len() == 2 && pcts == 0 {
         let (a, b) = (q.val(n[0]), q.val(n[1]));
         let ask = q.has(&["percent", "percentage", "%", "pct"]);
-        if ask && q.has(&["error"]) {
-            let actual = q.after_at(&["actual", "true", "expected", "theoretical", "real", "accepted", "exact"]);
-            let t = actual.unwrap_or(n[1]);
-            let m = if t == n[0] { n[1] } else { n[0] };
-            q.mark(n[0], 1);
-            q.mark(n[1], 1);
-            q.claim("a percentage error");
-            q.allow(&["percent", "percentage", "%", "error", "measured", "observed", "estimate", "estimated", "experimental", "and", "value", "actual", "guess", "approximate", "approximation", "between"]);
-            let (t, m) = (q.val(t), q.val(m));
-            if t.is_zero() {
-                return Some(Err("A percentage error compares with the true value, which cannot be 0".into()));
-            }
-            let x = (&m - &t).abs() / t.abs();
-            return Some(Ok(percent_answer(ans("Percentage error", format!("the error of {} against the true value {}", show(&m), show(&t))), &x).step("Size of the miss divided by the true value", format!("|{} - {}| / {} {}", show(&m), show(&t), show(&t.abs()), eq(&x)))));
-        }
         if ask && q.takes(&["difference"]) {
             q.mark(n[0], 1);
             q.mark(n[1], 1);

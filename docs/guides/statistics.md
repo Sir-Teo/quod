@@ -85,7 +85,8 @@ CDF[NormalDistribution[100, 15], 130]
 
 Every run gives other numbers. [Chance](tutorial:chance) throws the dice ten thousand times.
 
+Several causes at once, such as a drug and the age, are in [Models with several causes](guide:models), and values with a ± in [Measured values and their errors](guide:measuring).
+
 ## Not there yet
 
-- Two causes at once, such as a drug and the age (analysis of variance with two factors).
 - Whether the numbers were taken in a fair way. No formula can see that.

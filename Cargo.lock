@@ -261,10 +261,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-measuring"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-code",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-mechanics"
 version = "0.1.0"
 dependencies = [
  "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "area-models"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-code",
  "quod-expr",
  "quod-num",
 ]
@@ -562,7 +582,9 @@ dependencies = [
  "area-layout",
  "area-lists",
  "area-maps",
+ "area-measuring",
  "area-mechanics",
+ "area-models",
  "area-molecules",
  "area-nature",
  "area-nuclei",

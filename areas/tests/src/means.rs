@@ -1,5 +1,6 @@
 //! Tests about averages and spread that rest on the normal curve.
-use crate::{dist, out::*, read::*};
+use crate::{out::*, read::*};
+use quod_area::tails as dist;
 use quod_area::forms::figure;
 use quod_area::{say, Cx, No, R};
 use quod_expr::Expr;

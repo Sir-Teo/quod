@@ -124,7 +124,6 @@ const SHAPES: &[(&str, &str)] = &[
     ("gamma (function) of|at *", "Gamma[$1]"),
     ("* in|with|over (the) integers", "solve $1 over the integers"),
     ("sort * with|using|by quicksort|mergesort|heapsort|bubblesort", "sort $1"),
-    ("(relative|percent|percentage) error of * (measured) against|versus (the) (true|real|exact) (value) *", "percent error $1 and $2"),
     ("crop factor (of) * with|and|on|at (a) *", "$1 times $2"),
     ("two taps|pipes|hoses|pumps fill (a|the) (tank|pool|tub|bath) (in) (in) * and * hours (,) how long (does) (do) (it) (they) (take) (need) together", "one pipe fills a tank in $1 hours another in $2 hours how long together"),
     ("(my) grades are|: * what|whats|what's (is) (my) gpa", "gpa of $1"),
@@ -230,7 +229,9 @@ fn pieces(w: &[String]) -> Vec<String> {
     for (k, x) in w.iter().enumerate() {
         // "30 by 40 cm" is one size
         let size = is(x, &["by"]) && k > 0 && (digit(&w[k - 1]) || k > 1 && digit(&w[k - 2])) && w.get(k + 1).is_some_and(|x| digit(x));
-        let start = is(x, JOINS) && !(range && is(x, &["to"])) && !size;
+        // and "5 of 20" one count: with "of 20" elsewhere it would be another
+        let count = is(x, &["of"]) && k > 0 && number(&w[k - 1]) && w.get(k + 1).is_some_and(|x| number(x));
+        let start = is(x, JOINS) && !(range && is(x, &["to"])) && !size && !count;
         // "from 80 to 92 percent change": behind a value begins something else, if it is no unit of it
         let after = k > 0 && digit(&w[k - 1]) && !w[k - 1].ends_with(',') && !digit(x) && x.chars().all(char::is_alphabetic) && x.len() > 2 && !unit_word(x) && !is(x, &["and", "years", "days", "plus", "minus", "times"]);
         if k == 0 || start || after {
