@@ -43,10 +43,14 @@ pub const PENDULUM: World = World {
 };
 
 // ---------- a throw ----------
+/// The first speed along the ground and upwards. Written with two sines, 90 degrees goes exactly straight up.
+fn sent(p: &[f64]) -> (f64, f64) {
+    (p[0] * (90.0 - p[1]).to_radians().sin(), p[0] * p[1].to_radians().sin())
+}
 // Settings: speed, angle, height, gravity, air. The time is the part of the flight. State: seconds, x, y and the two speeds.
 fn flight(p: &[f64], parts: &[f64]) -> Vec<Vec<f64>> {
-    let (a, g) = (p[1].to_radians(), p[3]);
-    let (vx, vy) = (p[0] * a.cos(), p[0] * a.sin());
+    let g = p[3];
+    let (vx, vy) = sent(p);
     if p[4] == 0.0 {
         let whole = (vy + (vy * vy + 2.0 * g * p[2]).sqrt()) / g;
         return parts.iter().map(|q| q / 100.0 * whole).map(|t| vec![t, vx * t, (p[2] + vy * t - g * t * t / 2.0).max(0.0), vx, vy - g * t]).collect();
@@ -84,7 +88,7 @@ fn throw_draw(p: &[f64], _: f64, s: &[f64], _: &[f64], all: &[Vec<f64>]) -> Pict
     let last = &all[all.len() - 1];
     let high = all.iter().map(|s| s[2]).fold(0.0, f64::max);
     // The same throw without air, to compare
-    let (vx, vy) = (p[0] * p[1].to_radians().cos(), p[0] * p[1].to_radians().sin());
+    let (vx, vy) = sent(p);
     let end = (vy + (vy * vy + 2.0 * p[3] * p[2]).sqrt()) / p[3];
     let free: Vec<[f64; 2]> = if p[4] > 0.0 { (0..=60).map(|k| end * k as f64 / 60.0).map(|t| [vx * t, p[2] + vy * t - p[3] * t * t / 2.0]).collect() } else { vec![] };
     let (far, top) = free.iter().fold((last[1], high), |m, q| (m.0.max(q[0]), m.1.max(q[1])));
@@ -97,7 +101,7 @@ fn throw_draw(p: &[f64], _: f64, s: &[f64], _: &[f64], all: &[Vec<f64>]) -> Pict
     let gone: Vec<[f64; 2]> = all.iter().filter(|q| q[0] < s[0]).map(|q| at(q[1], q[2])).chain([at(s[1], s[2])]).collect();
     let c = if free.is_empty() { c } else { legend(c.line(free.iter().map(|q| at(q[0], q[1])), "series2", 1.2), 72.5, &[("with air", "series1"), ("without", "series2")]) };
     c.line(gone, "series1", 2.0).disc(at(s[1], s[2]), 1.8, "series1")
-        .text([50.0, 5.0], format!("It lands {} m away after {} s. Highest point: {} m", fig(last[1]), fig(last[0]), fig(high)), "dim", 0)
+        .text([50.0, 5.0], format!("Lands {} m away after {} s; highest point {} m", fig(last[1]), fig(last[0]), fig(high)), "dim", 0)
 }
 fn throw_energy(p: &[f64], s: &[f64]) -> f64 {
     (s[3] * s[3] + s[4] * s[4]) / 2.0 + p[3] * s[2]

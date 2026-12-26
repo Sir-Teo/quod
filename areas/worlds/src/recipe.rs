@@ -100,8 +100,8 @@ fn follow(p: &[f64], s: &mut Vec<f64>, now: &mut f64, to: f64, rate: fn(&[f64], 
 
 /// Four figures, as a person reads them.
 pub fn fig(x: f64) -> String {
-    let t = quod_area::forms::figure(x);
-    // -0 is no number that anybody writes
+    // What is left over from rounding is 0, and -0 is no number that anybody writes
+    let t = quod_area::forms::figure(if x.abs() < 1e-9 { 0.0 } else { x });
     if t.trim_start_matches(['-', '0', '.']).is_empty() { "0".into() } else { t.replace('-', "\u{2212}") }
 }
 /// The end of an axis: the next 1, 2, 5 or 10 above `x`, with the steps between.
