@@ -251,7 +251,7 @@ pub fn chart(kind: &str, states: &[State], path: &[State], fine: usize) -> Pictu
     let ts = kind != "p-h";
     let place = |s: &State| if ts { [s.s / 1e3, s.t - 273.15] } else { [s.h / 1e3, (s.p / 1e5).log10()] };
     let (x, y) = if ts { ([0.0, 9.5], [0.0, 700.0]) } else { ([0.0, 4000.0], [-2.0, 3.0]) };
-    let mut p = Picture::new([x[0] - (x[1] - x[0]) * 0.02, x[1]], [y[0] - (y[1] - y[0]) * 0.03, y[1]]).option("stretch", Expr::sym("True"));
+    let mut p = Picture::new([x[0] - (x[1] - x[0]) * 0.02, x[1]], [y[0] - (y[1] - y[0]) * if ts { 0.1 } else { 0.03 }, y[1]]).option("stretch", Expr::sym("True"));
     if ts { p = p.option("axes", Expr::sym("True")) }
     let ends: Vec<[State; 2]> = (0..=fine).map(|k| 1.0 - (1.0 - k as f64 / fine as f64).powi(2)).map(|k| steam::pair(steam::boils_under(273.16 + k * (646.9 - 273.16)))).collect();
     let dome: Vec<[f64; 2]> = ends.iter().map(|e| place(&e[0])).chain(ends.iter().rev().map(|e| place(&e[1]))).collect();
@@ -262,9 +262,9 @@ pub fn chart(kind: &str, states: &[State], path: &[State], fine: usize) -> Pictu
             let [w, s] = steam::pair(bar * 1e5);
             let l: Vec<[f64; 2]> = [place(&w), place(&s)].into_iter().chain((1..=20).filter_map(|k| steam::at(bar * 1e5, s.t + k as f64 / 20.0 * (973.15 - s.t)).ok()).map(|s| place(&s))).filter(inside).collect();
             let end = l[l.len() - 1];
-            p = p.line(l, "faint", 1.0).text([end[0], end[1] - 25.0], format!("{bar} bar"), "dim", if end[0] > 9.0 { -1 } else { 1 });
+            p = p.line(l, "faint", 1.0).text([end[0], end[1] - 25.0], format!("{bar} bar"), "dim", -1);
         }
-        p = p.text([9.4, 20.0], "entropy in kJ/(kg K)", "dim", -1).text([0.1, 680.0], "temperature in \u{b0}C", "dim", 1);
+        p = p.text([9.4, -45.0], "entropy in kJ/(kg K)", "dim", -1).text([0.1, 680.0], "temperature in \u{b0}C", "dim", 1);
     } else {
         for c in [100.0, 200.0, 300.0, 400.0, 500.0, 600.0] {
             let l: Vec<[f64; 2]> = (0..=60).filter_map(|k| steam::at(10f64.powf(8.0 - 5.0 * k as f64 / 60.0), c + 273.15).ok()).map(|s| place(&s)).filter(inside).collect();

@@ -91,7 +91,7 @@ The areas of waves 1 to 8 are built and joined, but for `tax`, whose tables need
 | 8 | `circuits` | 36 | 4 | 79 | 67 |
 | 8 | `fluids` | 64 | 3 | 133 | 179 |
 | 8 | `machines` | 27 | 4 | 41 | 55 |
-| 8 | `marrays` | 5 | 0 | 13 | 41 |
+| 8 | `marrays` | 5 | 0 | 13 | 42 |
 | 8 | `code` | 18 | 3 | 41 | 58 |
 | 8 | `worlds` | 27 | 3 | 86 | 89 |
 | 8 | `lessons` | 21 | 3 | 40 | 77 |

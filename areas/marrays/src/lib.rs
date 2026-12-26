@@ -157,9 +157,9 @@ fn rows(t: &str) -> bool {
 fn pasted(t: &str) -> Option<Expr> {
     if t.len() > 200_000 { return None }
     let t = t.trim();
-    // "matlab code:" on a line of its own above a program
+    // "matlab code:" on a line of its own above a program. One with a slip is refused as a program, and not read as a pupil's working
     let named = t.split_once('\n').filter(|(a, _)| matches!(&*a.trim().trim_end_matches(':').to_lowercase(), "matlab" | "octave" | "matlab code" | "octave code" | "matlab program" | "run this matlab code" | "run this in matlab" | "in matlab")).map(|(_, p)| p.trim());
-    if let Some(e) = named.and_then(code) { return Some(Expr::call("ArrayProgram", vec![e])) }
+    if let Some(p) = named { return Some(Expr::call("ArrayProgram", vec![Expr::str(p)])) }
     // Quod's own language, C and Python have these; a table has no =
     if t.contains("[[") || t.contains(":=") || t.contains("->") || t.contains("//") || t.contains("def ") || t.contains("import ") || t.contains("#include") || !t.contains(['=', '(']) { return None }
     if !t.contains('\n') && !rows(t) { return None }
