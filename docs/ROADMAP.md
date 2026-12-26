@@ -54,7 +54,8 @@ They share one engine and one kind of result. Any answer of Ask opens as a noteb
 | Controls and documents | excellent | first versions: forms and sliders on every page, notebooks as values and as web page, Markdown or LaTeX |
 | Best choices, curves through points, signals, spreadsheets | broad | first versions as areas: linear and whole-number planning with the reason why nothing is better, 25 curves by name with intervals, transforms and filters, more than 150 functions of spreadsheets and the checking of files |
 | History, sport, stars and space flight, colours | very broad | first versions as areas, each table with its source and date; no leagues and no live results |
-| Images, sound, control | broad | later |
+| Sound | broad | first version: tones, chords, scales, tempo, heard, drawn and saved as WAV. Reading sound files is next |
+| Images, control | broad | later |
 | Live feeds: weather, markets, sport | licensed data | not planned; needs paid sources and a server |
 
 ## Projects that stand alone

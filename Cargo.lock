@@ -3,6 +3,15 @@
 version = 4
 
 [[package]]
+name = "area-arts"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-body"
 version = "0.1.0"
 dependencies = [
@@ -391,6 +400,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-sound"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-space"
 version = "0.1.0"
 dependencies = [
@@ -497,6 +515,7 @@ dependencies = [
 name = "quod-areas"
 version = "0.1.0"
 dependencies = [
+ "area-arts",
  "area-body",
  "area-chance",
  "area-choices",
@@ -541,6 +560,7 @@ dependencies = [
  "area-sky",
  "area-society",
  "area-solutions",
+ "area-sound",
  "area-space",
  "area-sport",
  "area-strings",

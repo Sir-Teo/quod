@@ -127,4 +127,4 @@ Books differ about the Fourier transform. Here F(w) is the integral of f(t) e^(i
 
 - Filters without feedback (FIR), also those of equal ripple.
 - Other wavelets than that of Haar.
-- Sound files: a signal is typed or pasted as numbers.
+- Reading sound files: a signal is typed or pasted as numbers, or comes from a sound that is made here, see [Music and sound](guide:sound).

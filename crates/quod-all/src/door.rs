@@ -656,7 +656,8 @@ fn drawing(k: &Kernel, s: &System, title: &str, call: &Expr, v: &Expr) -> Option
     // The shapes are in the markup already. What dragging needs is the rest, and the call that drew it.
     let source = Expr::list(vec![call.clone(), Expr::call("Drawing", vec![Expr::list(vec![]), v.args()[1].clone(), v.args()[2].clone()])]);
     let sliders = quod_host::draw::sliders(v).into_iter().map(|s| Slider { handle: s.handle, name: s.name, value: s.value, from: s.range[0], to: s.range[1] }).collect();
-    Some(Card::new("picture", title, Body::Drawing { svg, source: if handles > 0 { source.to_string() } else { String::new() }, code: call.to_string(), handles, sliders }))
+    let sound = quod_area::draw::setting(v, "sound").and_then(Expr::as_str).unwrap_or("").to_string();
+    Some(Card::new("picture", title, Body::Drawing { svg, source: if handles > 0 { source.to_string() } else { String::new() }, code: call.to_string(), handles, sliders, sound }))
 }
 /// Rules that are entries say what they are; the kernel's own have their sentences elsewhere. `laws` knows what the letters
 /// stand for.
