@@ -86,7 +86,7 @@ pub fn tune(cx: &mut Cx, a: &[Expr]) -> R {
     let near = grid.iter().min_by(|a, b| (a.1 - o).abs().total_cmp(&(b.1 - o).abs())).copied();
     let Some((z, _)) = best.or(near) else { return cx.refuse(No::Unsupported, "No PID with these poles makes this loop stable") };
     let Some((c, got, on, cd)) = tried(z) else { return cx.refuse(No::Unsupported, "No PID with these poles makes this loop stable") };
-    if best.is_none() && (got - o).abs() > 0.01 { cx.note(say!("With this way of placing the poles the overshoot cannot be {o}%; the nearest is {got}%", o = figure(100.0 * o), got = figure(100.0 * got))) }
+    if best.is_none() && (got - o).abs() > 0.002 { cx.note(say!("With this way of placing the poles the overshoot cannot be {o}%; the nearest is {got}%", o = figure(100.0 * o), got = figure(100.0 * got))) }
     let f = features(&on, &cd);
     cx.rests_on(Basis::Machine);
     let says = format!("Kp = {}, Ki = {}, Kd = {}. Tried out in the calculation: {}% too far after a step, and within 2% after {} s", figure(c[0]), figure(c[1]), figure(c[2]), figure(100.0 * got), figure(f.settle));
@@ -190,6 +190,16 @@ fn judged(cx: &mut Cx, a: &[Expr], call: &str, seen: bool) -> R {
         (true, false) => format!("Not observable: what comes out tells only {k} of {n} directions"),
     };
     Ok(crate::stable::findings(call, a, says, vec![rule(if seen { "Observable" } else { "Controllable" }, Expr::bool(k == n)), rule("Rank", whole(k as i64)), rule("Matrix", list(&q))]))
+}
+/// x' = A x has the zeros of det(s 1 - A) as its poles.
+pub fn stable_matrix(cx: &mut Cx, a: &[Expr]) -> R {
+    let n = a[0].args().len();
+    let line = |k: usize| Expr::list((0..k).map(|_| whole(0)).collect());
+    let e = Expr::call("LinearSystem", vec![Expr::list(vec![Expr::str("states"), a[0].clone(), Expr::list((0..n).map(|_| line(1)).collect()), Expr::list(vec![line(n)]), Expr::list(vec![line(1)])]), Expr::list(vec![rule("variable", Expr::str("s"))])]);
+    let Some(m) = states(&e) else { return cx.refuse(No::Input, "The matrix needs as many rows as columns, and plain numbers: {{0, 1}, {-2, -3}}") };
+    cx.spend(3000 * (n as u64 + 1).pow(4))?;
+    let den = transfer(&m).1;
+    crate::stable::judged(cx, "StableMatrix", a, plant::Given { num: vec![Rat::one()], den, var: 's', rate: None })
 }
 pub fn controllable(cx: &mut Cx, a: &[Expr]) -> R { judged(cx, a, "ControllableSystem", false) }
 pub fn observable(cx: &mut Cx, a: &[Expr]) -> R { judged(cx, a, "ObservableSystem", true) }

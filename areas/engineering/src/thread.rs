@@ -135,6 +135,17 @@ pub fn grade(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(Expr::list(vec![rule("tensile strength", rat(breaks, "MPa")), rule("yield strength", rat(y, "MPa"))])))
 }
 
+/// The pull at which a bolt of this class breaks: the nominal strength times the area that bears it.
+pub fn strength(cx: &mut Cx, a: &[Expr]) -> R {
+    let (d, p) = match open(cx, &a[0])? { Kind::Metric { d, p, .. } => (d.to_f64(), p.to_f64()), Kind::Unified { .. } => return cx.refuse(No::Input, "The classes 8.8, 10.9 and 12.9 belong to metric bolts, M3 and the like") };
+    let Some((x, y)) = a[1].as_str().and_then(|t| t.split_once('.')).and_then(|(x, y)| Some((Rat::parse(x)?, Rat::parse(y)?))) else { return cx.refuse(No::Input, "Give the class on its head, such as 8.8") };
+    let pull = 100.0 * x.to_f64() * stressed(d, p);
+    cx.rests_on(quod_area::Basis::Machine);
+    cx.note("The stressed area times the nominal strengths of the class, for a slow pull straight along the bolt, with enough thread in the nut");
+    cx.note("No design approval, and no load that you may hang on it: that is several times smaller, and for lifting there are eye bolts with their own plate and rules");
+    Ok(Out::Done(Expr::list(vec![rule("breaks at about", best(&near(pull, 3), &["kN", "N"], 3)), rule("stays longer from about", best(&near(pull * y.to_f64() / 10.0, 3), &["kN", "N"], 3))])))
+}
+
 // ---------- wheels with teeth ----------
 
 fn teeth(e: &Expr) -> Option<(i64, i64)> {

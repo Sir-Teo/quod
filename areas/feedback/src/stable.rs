@@ -103,7 +103,10 @@ pub fn cancelled(cx: &mut Cx, g: &Given) -> P {
     c
 }
 pub fn check(cx: &mut Cx, a: &[Expr]) -> R {
-    let mut g = need(cx, &a[0])?;
+    let g = need(cx, &a[0])?;
+    judged(cx, "StableSystem", a, g)
+}
+pub fn judged(cx: &mut Cx, call: &str, a: &[Expr], mut g: Given) -> R {
     // A polynomial alone is what stands below the line of a closed loop
     if degree(&g.den) == 0 { cx.note("A polynomial alone is taken as what stands below the fraction line: the question is where its zeros lie"); g.den = std::mem::replace(&mut g.num, vec![Rat::one()]); }
     let s = places(&g.den, g.var);
@@ -113,6 +116,7 @@ pub fn check(cx: &mut Cx, a: &[Expr]) -> R {
     let n = degree(&g.den);
     let all = listed(&g.den);
     let says = if stable(&s) { if n == 0 { "Stable: there is no pole at all".to_string() } else { format!("Stable: {} {good}", if n == 1 { "its pole lies".into() } else { format!("all {n} poles lie") }) } }
+        else if n == 1 && s.right > 0 { format!("Not stable: its pole lies {bad}, so what comes out grows without end") }
         else if s.right > 0 { format!("Not stable: {} of {n} poles {} {bad}, so what comes out grows without end", s.right, if s.right == 1 { "lies" } else { "lie" }) }
         else if s.twice { "Not stable: a pole on the edge counts more than once, so what comes out grows without end".into() }
         else { format!("On the edge, and so not stable: {} of {n} poles {} on the edge and none beyond it. It goes on swinging or drifting and never comes to rest", s.on, if s.on == 1 { "lies" } else { "lie" }) };
@@ -122,7 +126,7 @@ pub fn check(cx: &mut Cx, a: &[Expr]) -> R {
         if stable(&outside) != stable(&s) { more.push(rule("Stable from outside", Expr::bool(stable(&outside)))) }
     }
     cx.note("Whether it is stable was counted in fractions, by Routh, and does not depend on the rounded poles");
-    Ok(findings("StableSystem", a, says, more))
+    Ok(findings(call, a, says, more))
 }
 
 // ---------- the table of Routh ----------

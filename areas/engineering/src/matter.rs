@@ -58,10 +58,10 @@ fn plain(t: &str) -> String {
     let t = quod_area::fold(t.trim()).replace("aluminum", "aluminium");
     t.strip_prefix("the ").or(t.strip_prefix("a piece of ")).unwrap_or(&t).to_string()
 }
-const GROUPS: &[(&str, &str)] = &[("steel", "steel"), ("stainless steel", "stainless steel"), ("stainless", "stainless steel"), ("aluminium", "aluminium"), ("aluminium alloy", "aluminium"), ("titanium", "titanium"), ("wood", "wood"), ("wooden", "wood"), ("timber", "wood"), ("bronze", "bronze"), ("magnesium", "magnesium"), ("maple", "maple")];
+const GROUPS: &[(&str, &str)] = &[("steel", "steel"), ("stainless steel", "stainless steel"), ("stainless", "stainless steel"), ("aluminium", "aluminium"), ("aluminium alloy", "aluminium"), ("titanium", "titanium"), ("wood", "wood"), ("wooden", "wood"), ("timber", "wood"), ("bronze", "bronze"), ("magnesium", "magnesium"), ("pine", "pine"), ("pine wood", "pine")];
 pub fn named(t: &str) -> Option<String> {
     let t = plain(t);
-    if let Some(g) = GROUPS.iter().find(|g| g.0 == t && g.1 != "maple") { return Some(g.1.into()) }
+    if let Some(g) = GROUPS.iter().find(|g| g.0 == t) { return Some(g.1.into()) }
     all().find(|m| m.key.to_lowercase() == t || m.f[0].split('|').any(|n| n == t)).map(|m| m.key.to_string())
 }
 pub fn is_material(e: &Expr) -> bool {
@@ -75,7 +75,7 @@ pub fn rows(cx: &Cx, e: &Expr) -> R<Vec<Matter>> {
     let Some(n) = e.as_str().and_then(named) else { return cx.refuse(No::Input, "This material is not in the table. It has steels, aluminium, titanium, magnesium, copper, bronze and woods") };
     let one: Vec<Matter> = all().filter(|m| m.key == n).collect();
     // Stainless steel is steel as well
-    Ok(if one.is_empty() { all().filter(|m| m.group() == n || n == "steel" && m.group() == "stainless steel").collect() } else { one })
+    Ok(if one.is_empty() { all().filter(|m| m.group() == n || n == "steel" && m.group() == "stainless steel" || n == "pine" && m.key.ends_with(" pine")).collect() } else { one })
 }
 fn cite(cx: &mut Cx, m: &[Matter]) {
     let mut seen: Vec<&str> = vec![];
