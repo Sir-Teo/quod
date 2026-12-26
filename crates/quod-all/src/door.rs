@@ -700,9 +700,14 @@ fn credits(s: &System, all: &[&Record]) -> Vec<Credit> {
     }
     v
 }
-/// The proof files that belong to an answer: of the laws under its formula, or its own
+/// The proof files that belong to an answer: of the laws under its formula, or its own. A certificate keeps its file also where
+/// the question has a second reading that is refused
 fn with_files(s: &System, p: &page::Page, mut page: Page) -> Page {
-    if let ([a], Some(k)) = (&p.answers[..], p.answers[0].reading.form) { if let Ok(v) = a.line.record.value() { let f = s.reader.table.at(k); crate::proofs::resting(f.entry, &mut page); crate::proofs::certificate(f.area, f.name, v, &mut page); } }
+    let mut some = p.answers.iter().filter_map(|a| Some((s.reader.table.at(a.reading.form?), a.line.record.value().ok()?)));
+    if let (Some((f, v)), None) = (some.next(), some.next()) {
+        if p.answers.len() == 1 { crate::proofs::resting(f.entry, &mut page); }
+        crate::proofs::certificate(f.area, f.name, v, &mut page);
+    }
     page
 }
 /// The page of the areas in the form that every door shows.

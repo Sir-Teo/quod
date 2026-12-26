@@ -17,7 +17,7 @@ fn with_samples() -> Vec<&'static Area> {
     quod_all::AREAS.iter().filter(|a| !matches!(a.name, "figures" | "waves" | "constructions")).chain(SAMPLES).copied().collect()
 }
 fn read(all: Vec<&'static Area>) -> System {
-    System::new(&all, quod_all::SETTLED, &all.iter().filter(|a| a.name != "molecules").map(|a| signed(a)).chain([signed(&quod_area::BASICS)]).collect::<String>(), Arc::new(Nowhere)).unwrap()
+    System::new(&all, quod_all::SETTLED, &all.iter().filter(|a| a.name != "molecules").map(|a| signed(a)).chain([signed(&quod_area::BASICS)]).collect::<String>(), quod_all::shared().world.clone()).unwrap()
 }
 /// As if somebody had read all of it.
 fn everything() -> System {
@@ -112,7 +112,7 @@ fn read_all() -> String {
 }
 fn with(more: &[&'static Area], reviewed: &str) -> System {
     let all: Vec<_> = with_samples().into_iter().chain(more.iter().copied()).collect();
-    System::new(&all, quod_all::SETTLED, &all.iter().filter(|a| !more.iter().any(|m| m.name == a.name) && a.name != "molecules").map(|a| signed(a)).chain([signed(&quod_area::BASICS), reviewed.into()]).collect::<String>(), Arc::new(Nowhere)).unwrap()
+    System::new(&all, quod_all::SETTLED, &all.iter().filter(|a| !more.iter().any(|m| m.name == a.name) && a.name != "molecules").map(|a| signed(a)).chain([signed(&quod_area::BASICS), reviewed.into()]).collect::<String>(), quod_all::shared().world.clone()).unwrap()
 }
 #[test]
 fn every_mistake_is_seen() {
