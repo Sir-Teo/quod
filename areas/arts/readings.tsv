@@ -1,0 +1,52 @@
+who directed vertigo	DirectorOf["vertigo"]	Everything known here
+director of the godfather	DirectorOf["godfather"]	Everything known here
+who directed psycho 1960	DirectorOf["psycho 1960"]	Everything known here
+who wrote 1984	AuthorOf["1984"]	Everything known here
+who wrote hamlet	AuthorOf["hamlet"]	Everything known here
+author of don quixote	AuthorOf["don quixote"]	Everything known here
+who is the author of the hobbit	AuthorOf["hobbit"]	Everything known here
+war and peace author	AuthorOf["war and peace"]	Everything known here
+who painted the mona lisa	ArtistOf["mona lisa"]	Everything known here
+who painted guernica	ArtistOf["guernica"]	Everything known here
+painter of the starry night	ArtistOf["starry night"]	Everything known here
+who composed carmen	ComposerOf["carmen"]	
+composer of the magic flute	ComposerOf["magic flute"]	
+who wrote the music for titanic 1997	ComposerOf["titanic 1997"]	
+who sings bohemian rhapsody	SingerOf["bohemian rhapsody"]	
+who sang billie jean	SingerOf["billie jean"]	
+who created sherlock holmes	CreatorOf["sherlock holmes"]	
+creator of the simpsons	CreatorOf["the simpsons"]	
+cast of titanic 1997	CastOf["titanic 1997"]	
+when did inception come out	WorkDate["inception"]	
+when was moby dick published	WorkDate["moby dick"]	
+release date of the matrix	WorkDate["the matrix"]	
+runtime of the godfather	FilmLength["godfather"]	
+how long is the movie titanic 1997	FilmLength["titanic 1997"]	
+how many seasons does game of thrones have	EpisodesOf["game of thrones"]	
+how many episodes of breaking bad are there	EpisodesOf["breaking bad"]	
+how many oscars did ben-hur 1959 win	OscarsOf["ben-hur 1959"]	
+oscars of gladiator 2000	OscarsOf["gladiator 2000"]	
+how big is the painting mona lisa	SizeOfWork["mona lisa"]	
+which museum has the mona lisa	PlaceOfWork["mona lisa"]	
+where is the mona lisa	WhereIsWork["mona lisa"]	
+how big is the mona lisa	HowBigIsWork["mona lisa"]	
+the film casablanca	WorkFacts["casablanca"]	
+what book is hercule poirot from	CharacterFrom["hercule poirot"]	
+films by nobody known	WorksBy["films", "nobody known"]	
+what did tolkien write	WrittenBy["tolkien"]	
+hitchcock films	FilmsBy["hitchcock"]	
+beatles songs	SongsBy["beatles"]	
+pink floyd albums	AlbumsBy["pink floyd"]	
+what did mozart compose	MusicBy["mozart"]	
+van gogh paintings	PaintingsBy["van gogh"]	
+films with liv ullmann	FilmsWith["liv ullmann"]	
+operas of 1853	WorksOfYear["operas", 1853]	
+movies 1994	FilmsOfYear[1994]	
+which album won album of the year in 1984	PrizeWinner["Grammy for Album of the Year", 1984]	
+best picture 1998	BestPicture[1998]	
+booker prize 1981	BookerWinner[1981]	
+how many lines does a sonnet have	PoemRules["sonnet"]	
+rhyme scheme of a limerick	PoemRules["limerick"]	
+haiku syllables	PoemRules["haiku"]	
+iambic pentameter meaning	MetreMeaning["iambic pentameter"]	
+what is a dactyl in poetry	MetreMeaning["dactyl"]	

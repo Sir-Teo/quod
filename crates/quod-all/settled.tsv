@@ -59,3 +59,29 @@ discovered	space	people	a moon, a comet or an asteroid is named by its own word
 next	space	clock	a comet comes back on a day that is worked out; the calendar knows no comets
 when	space	clock	a sign of the zodiac has days of its own; the calendar knows no signs
 size	space	lists	a moon or a star is named by its own word
+allegro	sound	words	a tempo in music: how fast it is says more than the dictionary
+andante	sound	words	a tempo in music: how fast it is says more than the dictionary
+adagio	sound	words	a tempo in music: how fast it is says more than the dictionary
+largo	sound	words	a tempo in music: how fast it is says more than the dictionary
+lento	sound	words	a tempo in music: how fast it is says more than the dictionary
+presto	sound	words	a tempo in music: how fast it is says more than the dictionary
+vivace	sound	words	a tempo in music: how fast it is says more than the dictionary
+moderato	sound	words	a tempo in music: how fast it is says more than the dictionary
+allegretto	sound	words	a tempo in music: how fast it is says more than the dictionary
+iambic	arts	words	a metre of poems: its feet and syllables say more than the dictionary
+trochee	arts	words	a metre of poems: its feet and syllables say more than the dictionary
+dactyl	arts	words	a metre of poems: its feet and syllables say more than the dictionary
+anapest	arts	words	a metre of poems: its feet and syllables say more than the dictionary
+spondee	arts	words	a metre of poems: its feet and syllables say more than the dictionary
+sherlock	arts	people	a character of a book, and no invention
+frankenstein	arts	people	a character of a book, and no invention
+play	sound	strings	a text in Morse code that is to be played is a sound
+hear	sound	strings	a text in Morse code that is to be heard is a sound
+haiku	arts	words	the syllables and rhymes of a form of poem, and not those of the word itself
+sonnet	arts	words	the syllables and rhymes of a form of poem, and not those of the word itself
+limerick	arts	words	the syllables and rhymes of a form of poem, and not those of the word itself
+crotchet	sound	words	the value of a note in music has another name in the other English
+quaver	sound	words	the value of a note in music has another name in the other English
+minim	sound	words	the value of a note in music has another name in the other English
+semibreve	sound	words	the value of a note in music has another name in the other English
+semiquaver	sound	words	the value of a note in music has another name in the other English

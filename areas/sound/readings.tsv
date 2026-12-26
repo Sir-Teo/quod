@@ -1,0 +1,118 @@
+c major chord	ChordNotes["C"]	Listen ; On a guitar ; On a piano
+notes in an e minor chord	ChordNotes["Em"]	Listen ; On a guitar ; On a piano
+what notes are in a d7 chord	ChordNotes["D7"]	Listen ; On a guitar ; On a piano
+Bbmaj7 chord	ChordNotes["Bbmaj7"]	Listen ; On a guitar ; On a piano
+notes of a c sharp diminished seventh chord	ChordNotes["C#dim7"]	Listen ; On a guitar ; On a piano
+what chord is C E G	ChordFromNotes[{"C", "E", "G"}]	On a piano
+which chord has the notes a c e g	ChordFromNotes[{"A", "C", "E", "G"}]	On a piano
+what chord is e g c	ChordFromNotes[{"E", "G", "C"}]	On a piano
+how to play a G chord on guitar	GuitarChord["G", "guitar"]	Listen ; Where the fingers go
+guitar chord Am	GuitarChord["Am", "guitar"]	Listen ; Where the fingers go
+F major on the guitar	GuitarChord["F", "guitar"]	Listen ; Where the fingers go
+D guitar chord	GuitarChord["D", "guitar"]	Listen ; Where the fingers go
+C on the ukulele	GuitarChord["C", "ukulele"]	Listen ; Where the fingers go
+a minor scale	ScaleNotes[{"A", "minor"}]	Listen ; On a piano
+notes in d minor	ScaleNotes[{"D", "minor"}]	Listen ; On a piano
+which notes are in the key of E flat major	ScaleNotes[{"Eb", "major"}]	Listen ; On a piano
+f sharp major scale	ScaleNotes[{"F#", "major"}]	Listen ; On a piano
+a harmonic minor scale	ScaleNotes[{"A", "harmonic minor"}]	Listen ; On a piano
+a minor pentatonic scale	ScaleNotes[{"A", "minor pentatonic"}]	Listen ; On a piano
+e blues scale	ScaleNotes[{"E", "blues"}]	Listen ; On a piano
+d dorian scale	ScaleNotes[{"D", "dorian"}]	Listen ; On a piano
+key signature of d major	KeySignature[{"D", "major"}]	The circle of fifths
+how many flats does a flat major have	KeySignature[{"Ab", "major"}]	The circle of fifths
+how many sharps are in e minor	KeySignature[{"E", "minor"}]	The circle of fifths
+what key has five sharps	KeyWithSigns[5]	
+which key has 3 sharps	KeyWithSigns[3]	
+what key has 4 flats	KeyWithFlats[4]	
+relative minor of c major	RelativeKey[{"C", "major"}]	
+relative major of e minor	RelativeKey[{"E", "minor"}]	
+relative minor of E flat major	RelativeKey[{"Eb", "major"}]	
+chords in the key of g	ChordsInKey[{"G", "major"}]	
+what chords are in a minor	ChordsInKey[{"A", "minor"}]	
+I V vi IV in G	ChordProgression[{"I", "V", "vi", "IV"}, {"G", "major"}]	Listen
+ii V I in c major	ChordProgression[{"ii", "V", "I"}, {"C", "major"}]	Listen
+1 5 6 4 in the key of d	ChordProgression[{"1", "5", "6", "4"}, {"D", "major"}]	Listen
+what key is C G Am F in	KeyOfChords[{"C", "G", "Am", "F"}]	
+what key is Em C G D	KeyOfChords[{"Em", "C", "G", "D"}]	
+transpose c g am f up 2	TransposeChords[{"C", "G", "Am", "F"}, {"up", 2}]	Listen
+transpose Em C G D down 2	TransposeChords[{"Em", "C", "G", "D"}, {"down", 2}]	Listen
+transpose G D Em C from G to C	TransposeChords[{"G", "D", "Em", "C"}, {{"G", "major"}, {"C", "major"}}]	Listen
+transpose C E G up 3	TransposeNotes[{"C", "E", "G"}, {"up", 3}]	
+transpose c4 e4 g4 up an octave	TransposeNotes[{"C4", "E4", "G4"}, {"up", "octave"}]	
+transpose the notes D F A down a perfect fifth	TransposeNotes[{"D", "F", "A"}, {"down", "perfect fifth"}] ; TransposeNotes[{"D", "F"}, {"down", "perfect fifth"}]	
+capo 3 g d em c	CapoChords[{"G", "D", "Em", "C"}, 3]	
+C G Am F with capo on 2	CapoChords[{"C", "G", "Am", "F"}, 2]	
+capo to play in B flat with G shapes	CapoFret[{"Bb", "major"}, {"G", "major"}]	
+concert pitch of a written C on alto sax	SoundingNote["C", "alto saxophone"]	Its notes ; Listen ; On a guitar ; On a piano
+what note sounds when a trumpet plays a D	SoundingNote["D", "trumpet"]	Its notes ; Listen ; On a guitar ; On a piano
+concert B flat on trumpet	WrittenNote["Bb", "trumpet"]	Its notes ; Listen ; On a guitar ; On a piano
+concert C for alto sax	WrittenNote["C", "alto saxophone"]	Its notes ; Listen ; On a guitar ; On a piano
+interval between c and g	IntervalBetween["C", "G"]	
+how many semitones from e to c	IntervalBetween["E", "C"]	
+interval from c to d sharp	IntervalBetween["C", "D#"]	
+is c sharp the same as d flat	SameOnPiano["C#", "Db"]	
+are e and f flat the same	SameOnPiano["E", "Fb"]	
+is b the same as c	SameOnPiano["B", "C"]	
+what is a major third above E	NoteAbove["E", "major third"]	Its notes ; Listen ; On a guitar ; On a piano
+perfect fifth above d	NoteAbove["D", "perfect fifth"]	Its notes ; Listen ; On a guitar ; On a piano
+minor sixth above C4	NoteAbove["C4", "minor sixth"]	
+perfect fourth below c	NoteBelow["C", "perfect fourth"]	Its notes ; Listen ; On a guitar ; On a piano
+minor third below A4	NoteBelow["A4", "minor third"]	
+how many semitones in a perfect fifth	IntervalSemitones["perfect fifth"]	Listen
+half steps in an octave	IntervalSemitones["octave"]	Listen
+tritone in semitones	IntervalSemitones["augmented fourth"]	Listen
+which interval is 7 semitones	IntervalName[7]	
+enharmonic equivalent of c sharp	NoteNamesAbroad["C#"]	
+what is H in music	NoteNamesAbroad["B"]	
+b flat in german	NoteNamesAbroad["Bb"]	
+frequency of a4	NoteFrequency["A4", Quantity[440, "Hz"]]	Listen
+frequency of middle c	NoteFrequency["C4", Quantity[440, "Hz"]]	Listen
+frequency of e2	NoteFrequency["E2", Quantity[440, "Hz"]]	Listen
+c sharp 5 in hz	NoteFrequency["C#5", Quantity[440, "Hz"]]	Listen
+frequency of middle c with a = 432 hz	NoteFrequency["C4", Quantity[432, "Hz"]]	Listen
+what note is 440 hz	NearestNote[Quantity[440, "Hz"], Quantity[440, "Hz"]]	Listen
+nearest note to 450 hz	NearestNote[Quantity[450, "Hz"], Quantity[440, "Hz"]]	Listen
+cents between 440 hz and 432 hz	CentsBetween[Quantity[440, "Hz"], Quantity[432, "Hz"]]	
+cents from 440 hz to 880 hz	CentsBetween[Quantity[440, "Hz"], Quantity[880, "Hz"]]	
+midi number of middle c	MidiNumber["C4"]	
+a4 midi	MidiNumber["A4"]	
+midi note 60	NoteOfMidi[60]	
+piano key 49	PianoKey[49]	
+guitar tuning	StringTuning["guitar"]	Tune by ear
+how is a violin tuned	StringTuning["violin"]	Tune by ear
+note at fret 5 on the A string	FretNote[5, "A"]	Its notes ; Listen ; On a guitar ; On a piano
+tempo 120 delay	DelayTimes[120]	
+how long is a dotted eighth note at 120 bpm	NoteLength["dotted eighth note", 120]	
+length of a sixteenth note at 90 bpm	NoteLength["sixteenth note", 90]	
+a crotchet at 60 bpm	NoteLength["quarter note", 60]	
+bpm 128 length of 32 bars	BarsDuration[32, 128, {4, 4}]	
+how long are 16 bars at 120 bpm	BarsDuration[16, 120, {4, 4}]	
+8 bars of 3/4 at 90 bpm	BarsDuration[8, 90, {3, 4}]	
+how long is a bar at 120 bpm	BarsDuration[1, 120, {4, 4}]	
+how many bars in 3 minutes at 120 bpm	BarsInTime[Quantity[3, "minutes"], 120, {4, 4}]	
+what tempo if 4 bars last 8 seconds	TempoFromBars[4, Quantity[8, "seconds"], {4, 4}]	
+pitch change from 120 to 128 bpm	SpeedAndPitch[120, 128]	
+how fast is allegro	TempoMeaning["allegro"]	
+andante bpm	TempoMeaning["andante"]	
+what does largo mean in music	TempoMeaning["largo"]	
+tempo marking for 130 bpm	TempoMarks[130]	
+how many sixteenth notes are in a half note	NotesInNote["sixteenth note", "half note"]	
+how many eighth notes make a dotted quarter note	NotesInNote["eighth note", "dotted quarter note"]	
+how many quavers in a crotchet	NotesInNote["eighth note", "quarter note"]	
+crotchet in american english	NoteValueName["quarter note"]	
+how many beats in a dotted half note	NoteValueName["dotted half note"]	
+play 440 hz	Tone[Quantity[440, "Hz"], Quantity[2, "s"], "sine"]	A few swings ; Listen ; Which frequencies are in its first fifth of a second
+tone of 1 khz for 3 seconds	Tone[Quantity[1, "kHz"], Quantity[3, "seconds"], "sine"]	A few swings ; Listen ; Which frequencies are in its first fifth of a second
+440 hz square wave	Tone[Quantity[440, "Hz"], Quantity[2, "s"], "square"]	A few swings ; Listen ; Which frequencies are in its first fifth of a second
+what does 50 hz sound like	Tone[Quantity[50, "Hz"], Quantity[2, "s"], "sine"]	A few swings ; Listen ; Which frequencies are in its first fifth of a second
+play 440 hz and 442 hz together	TonesTogether[{Quantity[440, "Hz"], Quantity[442, "Hz"]}, Quantity[3, "s"]]	A few swings ; Listen ; Which frequencies are in its first fifth of a second
+play middle c	PlayNote["C4", Quantity[1, "s"], "plucked"]	A few swings ; Listen ; Which frequencies are in its first fifth of a second
+play the note a4 for 3 s	PlayNote["A4", Quantity[3, "s"], "plucked"]	A few swings ; Listen ; Which frequencies are in its first fifth of a second
+play c d e c	PlayNotes[{"C", "D", "E", "C"}, 120]	A few swings ; Listen ; Which frequencies are in its first fifth of a second
+play a d minor scale	PlayScale[{"D", "minor"}]	A few swings ; Listen ; On a piano ; Which frequencies are in its first fifth of a second
+play pink noise for 20 s	Noise["pink", Quantity[20, "s"]]	A few swings ; Listen ; Which frequencies are in its first fifth of a second
+white noise	Noise["white", Quantity[10, "s"]]	A few swings ; Listen ; Which frequencies are in its first fifth of a second
+sweep from 100 hz to 1 khz in 5 s	ToneSweep[Quantity[100, "Hz"], Quantity[1, "kHz"], Quantity[5, "s"]]	A few swings ; Listen ; Which frequencies are in its first fifth of a second
+metronome 60 bpm for 2 s	Metronome[60, {4, 4}, Quantity[2, "s"]]	A few swings ; Listen ; Which frequencies are in its first fifth of a second
+play sos in morse	MorseSound["sos", 12]	A few swings ; Listen ; Which frequencies are in its first fifth of a second

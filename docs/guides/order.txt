@@ -55,6 +55,7 @@ choices
 words
 computing
 colours
+sound
 chance
 games
 
@@ -64,6 +65,7 @@ maps
 places
 earth
 people
+arts
 chronicle
 sport
 sky
