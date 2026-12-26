@@ -25,6 +25,11 @@ pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Ask
         a.page.query = text.trim().into();
         return (a, by);
     }
+    if let Some(t) = quod_ask::claim(text) {
+        let (mut a, by) = open(s, &t, cx, brain);
+        a.page.query = text.trim().into();
+        return (a, by);
+    }
     if let Some(n) = crate::names::read(&s.kernel(), text) {
         return (small(s, text, &n, cx, brain), By::Areas);
     }
@@ -134,7 +139,7 @@ pub fn small(s: &System, text: &str, n: &Small, cx: &Context, brain: &mut dyn Br
                     let (mut k, exact) = (s.kernel(), value(s, n, v));
                     let about = k.answer(&Expr::call("N", vec![v.clone()]), page::limits(10_000_000)).value().ok().map(|d| s.reader.table.say(&rounded(d, 9))).filter(|d| d.replace(". ", " ").trim_end_matches('.') != exact && !v.is_sym("Undefined"));
                     let line = if gathered(v).args_of("Quantity").is_some() || n.points && v.as_rat().is_some() { exact.into() } else if v.as_rat().is_some() { Piece::from(v) } else { piece(s, v) };
-                    p.answer = Some(Answer { title: name.as_ref().map_or("Result".into(), |n| format!("{n} is")), decimal: about.filter(|d| *d != line.text), lines: vec![line], value: Some(v.clone()), unit: None, grade: Grade::of(r.grade()), reason: if matches!(r.grade(), quod_kernel::Grade::Exact | quod_kernel::Grade::Proved) { "Worked out from the values that you gave" } else { reason(&r) }.into(), conditions: r.conditions().iter().map(|c| condition(&c.pred)).collect() });
+                    p.answer = Some(Answer { title: name.as_ref().map_or("Result".into(), |n| format!("{n} is")), decimal: about.filter(|d| *d != line.text), lines: vec![line], value: Some(v.clone()), unit: None, grade: Grade::of(r.grade()), reason: if matches!(r.grade(), quod_kernel::Grade::Exact | quod_kernel::Grade::Proved) { "Worked out from the values that you gave" } else { reason(&r) }.into(), conditions: conditions(s, &r).map(|p| condition(&p)).collect() });
                 }
                 Err(e) => p.problem = Some(Problem { message: e.text.clone(), word: None, nearest: vec![] }),
             }
@@ -184,7 +189,33 @@ fn dated(mut k: Kernel, cx: &Context) -> Kernel {
 fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
     // What would be read, but not as it is meant
     let turned = quod_ask::turned(text);
-    let (mut a, by) = first(s, turned.as_ref().map_or(text, |t| &t.0), cx, brain);
+    let (mut a, mut by) = first(s, turned.as_ref().map_or(text, |t| &t.0), cx, brain);
+    // "convolve [1,2,3] with [1,1]": where the list is no matrix for the older readers, the areas may know it as {1, 2, 3}. A call of
+    // a word that nobody knows is no answer
+    let echo = |p: &Page| p.answer.as_ref().filter(|_| !text.contains('(')).and_then(|a| a.value.as_ref()).is_some_and(|v| v.any(&mut |t| t.head_name().is_some_and(|h| h.len() > 3 && h.bytes().all(|c| c.is_ascii_lowercase()) && text.contains(&format!("{h} ")))));
+    if matches!(by, By::Before) && (a.page.problem.is_some() || echo(&a.page)) {
+        let braced = quod_ask::braces(text).map(|t| first(s, &t, cx, brain)).filter(|x| x.0.page.answer.is_some() && !echo(&x.0.page));
+        if let Some(x) = braced {
+            (a, by) = x;
+            a.page.query = text.trim().into();
+        } else if echo(&a.page) {
+            let why = Problem { message: "This was not understood as a question that can be worked out.".into(), word: None, nearest: vec![] };
+            a = nearby(s, text, Asked::done(Page { problem: Some(why), ..Page::of(text) }), cx, brain);
+        }
+    }
+    // Two things that no reader has beside each other, or only beside each other: "which is longer 5 miles or 7 km"
+    let pair = |p: &Page| p.answer.as_ref().and_then(|a| a.value.as_ref()).is_some_and(|v| v.args_of("List").is_some_and(|v| v.len() == 2 && v.iter().all(|x| x.args_of("Quantity").is_some())));
+    let weight = || quod_ask::fits(text, "* heavier|lighter *").first().is_some();
+    // "Brazil has 1.107 times the area of Australia" leaves it to the reader whether that is a yes
+    let times = |p: &Page| p.reading.text.starts_with("size of ") || p.answer.as_ref().is_some_and(|a| a.lines.len() == 1 && a.lines[0].text.contains(" times the "));
+    if a.page.problem.is_some() || pair(&a.page) || times(&a.page) || weight() {
+        if let Some(p) = crate::versus::read(text, &mut |t| first(s, t, cx, brain).0.page) {
+            (a, by) = (Asked::done(p), By::Areas);
+        }
+    }
+    if let Some(other) = second(text, &a.page) {
+        a.page.reading.others.push(other);
+    }
     if let Some((_, said)) = turned {
         a.page.query = text.trim().into();
         a.page.reading.conventions.extend(said);
@@ -198,6 +229,19 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
         }
     }
     (a, by)
+}
+/// JFK is an airport too, and 90210 a town.
+fn second(text: &str, p: &Page) -> Option<Link> {
+    let t = text.trim();
+    let all = |n: usize, f: fn(&u8) -> bool| t.len() == n && t.bytes().all(|c| f(&c));
+    p.answer.as_ref()?;
+    match () {
+        _ if all(5, u8::is_ascii_digit) => Some(Link::new(format!("the ZIP code {t}"), format!("zip code {t}"))),
+        _ if all(3, u8::is_ascii_alphabetic) && p.reading.area.starts_with("People") => Some(Link::new(format!("the airport {}", t.to_uppercase()), format!("airport {t}"))),
+        // The country, and the state of the same name
+        _ if t.to_lowercase().trim_end_matches('?').ends_with(" of georgia") => Some(Link::new("Georgia in the United States", format!("{}, united states", t.trim_end_matches('?')))),
+        _ => None,
+    }
 }
 fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
     let whole = text;
@@ -271,7 +315,7 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
 }
 /// Does this only say that nobody understood the text? Any other reason is a better answer than a reading that nearly fits.
 fn unread(m: &str) -> bool {
-    m.starts_with("The word") || m.starts_with("This was not understood") || ["is not a unit that is known", "can't make sense", "side by side", "looks like a unit", "I don't know what", "Some numbers come before", "The input ends"].iter().any(|t| m.contains(t))
+    m.starts_with("The word") || m.starts_with("This was not understood") || ["is not a unit that is known", "can't make sense", "side by side", "looks like a unit", "I don't know what", "Some numbers come before", "The input ends", "Say how many degrees", "I don't know how to convert"].iter().any(|t| m.contains(t))
 }
 /// Did the areas answer this, with more than the question itself?
 fn answered(p: &page::Page) -> bool {
@@ -353,6 +397,16 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
     if let Some(m) = quod_ask::hint(&text.to_lowercase()).filter(|_| unread(&p.message)) {
         p.message = m.into();
     }
+    // Of "battle of narnia" an area knows the battles, and what nobody knows is the name
+    let odd = p.message.strip_prefix("The word \"").and_then(|m| m.strip_suffix("\" was not understood in this question.")).filter(|w| s.reader.knows(&w.to_lowercase()));
+    if let ([w], Some(_)) = (&slips(s, text)[..], odd) {
+        p.message = format!("The word \"{}\" was not understood in this question.", w.0);
+    }
+    // Another wording of the same is known and switched off, and the reason is worth more than "not understood"
+    if unread(&p.message) {
+        let off = quod_ask::others(text).iter().take(20).find_map(|t| page::ask(&s.reader, &mut dated(s.kernel(), cx), t).answers.iter().find_map(|a| a.line.record.value().err().map(|e| e.text.clone()).filter(|m| m.contains("stays off until"))));
+        p.message = off.unwrap_or(std::mem::take(&mut p.message));
+    }
     let mut near: Vec<Link> = vec![];
     if let [(w, v, _)] = &slips(s, text)[..] {
         let meant: Vec<&String> = v.iter().take(4).filter(|v| first(s, &text.replace(w.as_str(), v), cx, brain).0.page.answer.is_some()).collect();
@@ -363,7 +417,9 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
         }
     }
     if near.is_empty() && unread(&p.message) && !quod_ask::EXAMPLES.contains(&text) {
-        let cuts: Vec<(String, String)> = s.reader.without(text).into_iter().filter(|c| first(s, &c.1, cx, brain).0.page.answer.is_some()).take(2).collect();
+        // "New" is a part of a name and no word too many
+        let part = |w: &str| matches!(&w.to_lowercase()[..], "new" | "san" | "los" | "las" | "saint" | "st" | "north" | "south" | "east" | "west" | "great");
+        let cuts: Vec<(String, String)> = s.reader.without(text).into_iter().filter(|c| !part(&c.0) && first(s, &c.1, cx, brain).0.page.answer.is_some()).take(2).collect();
         if let Some((w, rest)) = cuts.first() {
             p.message = format!("This was understood only without the word \"{w}\": \"{rest}\". If that is what you mean, choose it below.");
             near.extend(cuts.iter().map(|c| Link::new(c.1.clone(), c.1.clone())));
@@ -618,6 +674,15 @@ fn capital(t: &str) -> String {
     let mut c = t.chars();
     c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
 }
+/// What an answer still depends on. "If 3 days > 0" has no letter in it: it is worked out, and what holds is not said.
+fn conditions(s: &System, rec: &Record) -> impl Iterator<Item = Expr> {
+    let k = s.kernel();
+    let open = |p: &Expr| {
+        let plain = p.rebuild_with(&|t| t.args_of("Quantity").and_then(|_| quod_area::unit::base(t)).map(|b| b.0), &mut |t| t);
+        p.args_of("Supposed").is_some() || !plain.variables().is_empty() || !k.fork().answer(&plain, page::limits(1_000_000)).value().is_ok_and(|v| v.is_sym("True"))
+    };
+    rec.conditions().into_iter().map(|c| c.pred).filter(|p| open(p)).collect::<Vec<_>>().into_iter()
+}
 /// `x > 0`, or what is supposed, in words.
 fn condition(p: &Expr) -> Piece {
     let supposed = p.args_of("Supposed").and_then(|a| quod_area::SUPPOSED.iter().find(|s| a.first().and_then(Expr::as_str) == Some(s.0)));
@@ -749,7 +814,7 @@ fn show(s: &System, p: &page::Page) -> Page {
                 None => lines,
             };
             let lines = solutions(s, v).unwrap_or(lines);
-            let conditions = rec.conditions().iter().map(|c| condition(&c.pred)).collect();
+            let conditions = conditions(s, rec).map(|p| condition(&p)).collect();
             let title = if p.answers.len() > 1 && !a.label.is_empty() { a.label.clone() } else { "Result".into() };
             out.answer = Some(Answer { title, lines, value: Some(v.clone()), decimal, unit: None, grade: Grade::of(rec.grade()), reason: reason(rec).into(), conditions });
         }
@@ -779,7 +844,7 @@ fn show(s: &System, p: &page::Page) -> Page {
             }
         }
         notes.extend(c.record.notes().iter().filter(|n| !rec.notes().contains(n)).map(|n| format!("{}: {n}", c.title)));
-        notes.extend(c.record.conditions().iter().filter(|k| !rec.conditions().iter().any(|r| r.pred == k.pred)).map(|k| format!("{} holds when {}", c.title, condition(&k.pred).text)));
+        notes.extend(conditions(s, &c.record).filter(|k| !rec.conditions().iter().any(|r| r.pred == *k)).map(|k| format!("{} holds when {}", c.title, condition(&k).text)));
     }
     if !rows.is_empty() {
         out.cards.push(Card::new("properties", "Properties", Body::Rows(rows)));

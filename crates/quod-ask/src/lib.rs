@@ -36,7 +36,7 @@ mod page;
 mod plainly;
 mod read;
 mod said;
-pub use said::hint;
+pub use said::{braces, claim, hint};
 mod school;
 mod sentences;
 mod sets;
@@ -54,7 +54,7 @@ pub use hand::request;
 pub use page::*;
 pub use plainly::{others, turned};
 pub use suggest::{close, EXAMPLES};
-pub use words::{doubtful, known, nearest, respell};
+pub use words::{doubtful, fits, known, nearest, respell};
 
 use cards::Task;
 use std::collections::VecDeque;

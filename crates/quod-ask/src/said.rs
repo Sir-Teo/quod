@@ -7,6 +7,76 @@ const SAID: &[(&str, &str)] = &[
     ("(if|when) (i) (need|have|want) # (of) (sugar|flour|butter|milk|water|rice|oil) but|and (i|am) (am) doubling|double|doubled (the|my) (recipe) (,) how (much) (is) (do) (it|that|i) (need)", "$1 * 2"),
     ("double|twice #", "$1 * 2"),
     ("triple|thrice #", "$1 * 3"),
+    ("# tripled", "$1 * 3"),
+    ("# halved", "$1 / 2"),
+    ("halve #", "$1 / 2"),
+    ("(i) (we) bought|buy|ordered|order|got|have # * at|for # each|apiece (,) how much (is|does|do|will|did) (that|it|i|we) (cost|pay|spend) (in) (total|all|altogether)", "$1 * $3"),
+    ("(i) (we) earn|make|get # (a|per) (month|year|week) (and) (but) pay|lose # (tax|taxes|in) (tax|taxes) (,) (what|how) (much) (is|do) (i|we) (left|keep|have|remains) (left|over)", "$1 minus $2"),
+    ("(if) (something|it|a|an|the) (*) costs|cost # after (a|an) # discount|off|reduction|sale (,) what|how (much) (was|did) (it|the) (original|old) (price) (cost) (before) (originally)", "what was the price before a $3 discount if it is now $2"),
+    ("how many * (are) (in) (a) dozen", "12"),
+    ("what|whats|how (is) (much|many) (is) (a) dozen", "12"),
+    ("how big|large|much is (a|an|one) hectare", "1 hectare in m^2"),
+    ("how big|large|much is (a|an|one) acre", "1 acre in m^2"),
+    ("(how) (much|many) (litres|liters) (of) water (is|are|fits) (in) (a) # (by|x) # (swimming) pool (that|which) (is) # deep", "volume of a box $1 by $2 by $3 in L"),
+    ("(how) (much|many) (litres|liters) (of) water (is|are|fits) (in) (a) (swimming) pool (that|which) (is) (of) # by|x # (by|x|and) # (deep)", "volume of a box $1 by $2 by $3 in L"),
+    ("add # and|to|plus #", "$1 + $2"),
+    ("(what|whats|what's) time is # in|at *", "$1 in $2"),
+    ("take|subtract # away from #", "$2 - $1"),
+    ("(what) (number) plus|and # is|equals|gives|makes|=|equal-to #", "x + $1 = $2"),
+    ("(what) (number) minus|less # is|equals|gives|makes|=|equal-to #", "x - $1 = $2"),
+    ("(what) (number) times|multiplied-by # is|equals|gives|makes|=|equal-to #", "x * $1 = $2"),
+    ("(what) (number) divided-by|over # is|equals|gives|makes|=|equal-to #", "x / $1 = $2"),
+    ("(what|which|in) (what|which) country is * (in|located|situated) (in)", "where is $1"),
+    ("fibonacci # number|term", "$1 fibonacci number"),
+    ("# people|persons|friends|kids|children (and|,) # * (,) how many (does|do|for|is|are) (it) (each|per) (one|person) (each) (get|gets)", "$2 / $1"),
+    ("circumference (of|is) # (,) (find|what|whats) (is) (the) diameter", "diameter of a circle with circumference $1"),
+    ("circumference (of|is) # (,) (find|what|whats) (is) (the) radius", "radius of a circle with circumference $1"),
+    ("(equation) (of) (the|a) line through|at * parallel to *", "line parallel to $2 through $1"),
+    ("(equation) (of) (the|a) line through|at * perpendicular to *", "line perpendicular to $2 through $1"),
+    ("(equation) (of) (the|a) parallel line to * through *", "line parallel to $1 through $2"),
+    ("(equation) (of) (the|a) perpendicular line to * through *", "line perpendicular to $1 through $2"),
+    ("quadratic (formula) (with) (for) # # #", "($1)x^2 + ($2)x + ($3) = 0"),
+    ("poisson (distribution) (with) lambda|mean|rate (=|of) # (and|,) x|k|for (=) #", "poisson($1) P(X=$2)"),
+    ("urlencode *", "url encode $1"),
+    ("(how) (much) (is) (what) (is) a|one half (of) # in|to *", "1/2 * $1 in $2"),
+    ("(how) (much) (is) (what) (is) half (of) # in|to *", "1/2 * $1 in $2"),
+    ("(how) (much) (is) (what) (is) a|one third (of) # in|to *", "1/3 * $1 in $2"),
+    ("is # (on) (a) (the) weekend|weekday|workday", "day of the week $1"),
+    ("one|1 and a half *", "1.5 $1"),
+    ("two|2 and a half *", "2.5 $1"),
+    ("three|3 and a half *", "3.5 $1"),
+    ("(if) x is|equals # (,) (then) what|whats|what's (is) *", "$2 where x = $1"),
+    ("area of (a) trapezoid|trapezium (with) (sides) # # height #", "area of trapezoid $1 $2 $3"),
+    ("(how) (much|many) (liters|litres) (of) (water) fits|fit|goes|is (fit) in|into (a|an|the) cylinder|tube|glass|vase|bucket|tank # wide|diameter (and|,) (is) # high|tall|deep|long", "volume of cylinder with diameter $1 and height $2 in L"),
+    ("water freezing point *", "freezing point of water $1"),
+    ("water boiling point in *", "boiling point of water in $1"),
+    ("(how) (many) (days|long) (are|is) (in) a mars|martian year", "how long is a year on mars"),
+    ("what time is noon in * in *", "noon in $1 in $2"),
+    ("(what) (is) (the) 2's|2s|twos|two's complement of # in|with|using # bit|bits", "$1 in two's complement $2 bits"),
+    ("(how) (much) force is|does|do # (have|exert)", "weight of $1"),
+    ("convert # to|in|into (an|the) (ip|address) range", "ip range of $1"),
+    ("(i|we) (drove|did|went|got) # on|with|using # liters|litres|l (of) (gas|fuel|petrol|diesel) (,) (what|whats) (is) (was) (my|the) (fuel|gas) (consumption|mileage|economy)", "fuel consumption $1 $2 liters"),
+    ("(i|we) (drove|did|went|got) # on|with|using # gallons|gallon|gal (of) (gas|fuel|petrol|diesel) (,) (what|whats) (is) (was) (my|the) (fuel|gas) (consumption|mileage|economy)", "fuel consumption $1 $2 gallons"),
+    ("(if) a|my|the|our car|truck|van uses|needs|burns|consumes # (of) (gas|fuel|petrol|diesel) per|every|for # (,) how much|many (gas|fuel|petrol|diesel|liters|litres|gallons) (does|do|will|is) (it|i|we) (need|use|needed) for|in|on #", "$1 * ($3) / ($2)"),
+    ("(how) (many) liters|litres (are) (fit) in|of (a|an) # (fish|gas|fuel|water) tank|bucket|barrel|aquarium|jug|container|keg|drum", "$1 in liters"),
+    ("(how) (many) gallons (are) (fit) in|of (a|an) # (fish|gas|fuel|water) tank|bucket|barrel|aquarium|jug|container|keg|drum", "$1 in gallons"),
+    ("million vs|versus|or billion", "how many millions are in a billion"),
+    ("billion vs|versus|or trillion", "how many billions are in a trillion"),
+    ("(whats|what's|what) (is) (the) diff between|of * and *", "difference between $1 and $2"),
+    ("(my) height (is|of) # in|to *", "$1 in $2"),
+    ("(what) (is) (the) voltage|tension (drop) (across|over|at|on) (a) # (resistor|resistance) at|with|and|for (a) (current) (of) #", "voltage for $1 and $2"),
+    ("(what) (is) (the) current (through|in) (a) # (resistor|resistance) at|with|and|for (a) (voltage) (of) #", "current for $1 and $2"),
+    ("(how) (many) subsets (does|has|of|in) (are) (there) (of|in) (a|the) (set) (of|with) # (elements|items|members|things) (have)", "2^$1"),
+    ("(how) (many) (aa|aaa|c|d) batteries (of) (1.5) (v|volts) (do) (i) (need) for|to-make|to-get # v|volt|volts", "$1 V / 1.5 V"),
+    ("(what) (is) (how) (long) (is) (a) # k|km at (a) (pace) (of) # per|a|/ km|kilometer|kilometre", "finishing time for a $1 km at $2 per km"),
+    ("(what) (is) (how) (long) (is) (a) # k|km at (a) (pace) (of) # /km", "finishing time for a $1 km at $2 per km"),
+    ("(what) (are) (the) angles in|of|inside (a|an) *", "sum of the interior angles of a $1"),
+    ("(how) (many) combinations (are|does|do) (there) (of|with|in|for|has|have) (a) # digits|digit (code|lock|pin|number|padlock) (have)", "10^$1"),
+    ("who was|were (the) president (of) (the) (us|usa) in #", "who was the president of the united states in $1"),
+    ("(what|which) (is) (the) closest|nearest exoplanet|extrasolar-planet (to) (us|earth|the|from) (earth) (sun)", "planets of proxima centauri"),
+    ("which exoplanet is (the) closest|nearest (to) (us|earth)", "planets of proxima centauri"),
+    ("half life|half-life of * (,) how much (is) (left|remains) (is) (left) after *", "how much $1 is left after $2"),
+    ("(what) (does) a|an|one * weigh|weighs", "how heavy is a $1"),
     ("(i) (have|got|with) # (of) *, each|every|one|per # takes|needs|uses|requires|weighs (about) # (,) how many # (can) (could) (will) (i|we|do|it) (make|bake|get|makes)", "$1 / $4"),
     ("(oven|recipe|it|cooker) (says) gas mark # (what|how|is) (is) (that|it|much|hot) (in) (degrees|celsius)", "gas mark $1 in celsius"),
     ("(oven|recipe|it|cooker) (says) gas mark # (what|how|is) (is) (that|it|much|hot) (in) fahrenheit", "gas mark $1 in fahrenheit"),
@@ -53,7 +123,12 @@ const SAID: &[(&str, &str)] = &[
     ("# people|persons|users|voters (,) (and) # prefer|choose|like|chose|picked|liked|preferred * (,) is that|this|it (statistically) significant", "binomial test $2 of $1"),
     ("(what) percentile (is) (a) z|z-score (score) (of) (=) #", "percentile of z = $1"),
     ("z|z-score (score) (of) (=) # (to|as|in) (a) percentile", "percentile of z = $1"),
+    ("* # (chance|probability) (,) two|2 days|times|years (in) (a) (row|running) (*)", "($2)^2"),
+    ("* # (chance|probability) (,) three|3 days|times|years (in) (a) (row|running) (*)", "($2)^3"),
     // ---------- calendar ----------
+    ("if today is|was * (,) what|which (day|weekday) (of) (the) (week) (is|will) (it) (be) in # days", "$2 days after $1"),
+    ("if today is|was * (,) what|which (day|weekday) (of) (the) (week) (is|will) (it) (be) # days from now|today", "$2 days after $1"),
+    ("working|business days between # and #", "working days from $1 to $2"),
     ("how many weekends (are|does) (there) (have) (in) #", "number of saturdays in $1"),
     ("(my) (flight|train|bus|plane) leaves|departs|starts (at) # (and) takes|lasts|needs # (,) (what|when) (is) (the) (does|do|will) (it|we|i) (arrival|arrive|land) (time) (in) (the) (same) (timezone|zone)", "$1 plus $2"),
     ("(i) start|started|begin|work (work) (at|from) # (and|to|until) (finish|finished|end|stop|leave) (at) # with (a|an) # (min|minutes|minute|hour) break (,) (how) (many|long) (hours) (did|do) (i) (work|worked)", "$1 to $2 with a $3 min break"),
@@ -105,6 +180,8 @@ const SAID: &[(&str, &str)] = &[
     ("gear (with) # teeth drives|drive|turns|and # teeth (gear) at #", "gears with $1 and $2 teeth at $3"),
     ("how long (would|does|will) (it) (take) (to) drive|fly|walk|go|travel to the moon at|with #", "384400 km / ($1) in days"),
     ("(country) code|prefix (or) (country) (code) for|of * (phone|calls)", "country calling code of $1"),
+    ("(how) (long) (to) (does) (it) (take) (to) download|upload # at|with # mbit|mbits|mbps|megabit|megabits", "how long to download $1 at $2 Mbit/s"),
+    ("(how) (long) (is) (for) # at (a) pace (of) #", "time for $1 at $2 min per km"),
     ("minimum spanning tree *", "minimum spanning tree of $1"),
     ("shortest route|way|path * from * to *", "shortest path from $2 to $3 in $1"),
     ("shortest path|way|route from|between * to|and * (,) (edges|graph) (:) *", "shortest path from $1 to $2 in $3"),
@@ -114,6 +191,18 @@ const SAID: &[(&str, &str)] = &[
     ("convert # utc|gmt to *", "$1 utc in $2"),
     ("(does|will) ice float|floats (in|on) (water)", "does ice float on water"),
     // ---------- one more round ----------
+    ("(what) year was (it) # years ago", "$1 years ago"),
+    ("(what) (is) (the) blood type|types|group|groups of|for (a|the|my) child|baby|kid|children|kids if|when|with (the|their|my|both) parents (are|have) (blood) (type|types|group) * and *", "blood types of parents $1 and $2"),
+    ("limit (of) * at #", "limit of $1 as x goes to $2"),
+    ("(what|which) (is) (the) element (has|with|that) (has) (atomic) (number) # protons", "atomic number $1"),
+    ("how fast (do|must|should|would) (i|you|we) (have|need) (to) run|go|jog (to) (run) (for) (a|the) * in|under #", "pace for a $1 in $2"),
+    ("am i overweight|underweight|obese|fat (at|with|if) (i) (am|weigh) # (and) (i) (weigh) #", "bmi $2 $1"),
+    ("(what) (is) (my) (the) max|maximum (heart) rate|pulse (at|for) (age) # (years) (old)", "maximum heart rate at age $1"),
+    ("(is) (this) (a) (valid) credit card number (valid) (:) #", "is $1 a valid credit card number"),
+    ("us size # men|men's|mens (shoe|shoes) (in|to) (eu|european) (size)", "us men's shoe size $1 in eu"),
+    ("us size # women|women's|womens|ladies (shoe|shoes) (in|to) (eu|european) (size)", "us women's shoe size $1 in eu"),
+    ("us men|men's|mens size # (shoe|shoes) (in|to) (eu|european) (size)", "us men's shoe size $1 in eu"),
+    ("why (is) (does) 0! (=|equal|equals|is) (to) (1|one)", "0!"),
     ("(how) (many) * (are) (there) (is|are) (in) (there) (in) half (a|an) *", "1/2 $2 in $1"),
     ("(i) (have|got|with) # (of) * (,) (and) each|every|one|per * takes|needs|uses|requires|weighs (about) # (,) how many * (can) (could) (will) (i|we|do|it) (make|bake|get|makes)", "$1 / $4"),
     ("(if) one|a|the pipe|person|worker|painter|man|hose|tap|machine|pump * in # (hours|minutes|days) (and) (,) (the) another|other|second (pipe|person|worker|painter|man|hose|tap|machine|pump) (one) (takes|does|fills|empties|needs|can) (do) (it) (in) # (hours|minutes|days) (,) how long (does|do|will|would) (it) (take) (they|them|for) (take) (both) (work|working) together", "1/(1/$2 + 1/$3)"),
@@ -149,7 +238,7 @@ const SAID: &[(&str, &str)] = &[
     ("how many laps (is|are|in|for) (a|an|one|1) mile (on|of|around) (a|the) (running) (track)", "1 mile / 400 m"),
     ("(do) (does) (the) angles of|in a|any|every triangle add|sum (up) to # (degrees|degree)", "sum of the interior angles of a triangle"),
     ("how fast (is|does) (the) iss (orbit|move|fly|go|travel|moving|flying|going)", "orbital speed at 420 km"),
-    ("convert # to|in * for the|my|an|a oven|recipe|cake", "$1 in $2"),
+    ("convert # to|in * for (the|my|an|a) oven|recipe|cake|baking|cooking", "$1 in $2"),
     ("how many * make|makes (up) #", "$2 in $1"),
     ("(my|the|a) recipe (is) (for|serves) # (people|persons) (,) but|and i cook|bake|make|need (it) for # (people|persons) (,) (it) (the) (recipe) (says|needs|uses|takes|has) *", "scale recipe for $1 people to $2 people: $3"),
     ("how many|much * (of) paint (do) (i) (need) for # if one|1|a litre|liter (does|covers|is) (enough) (for) #", "$2 / ($3 m^2/L) in L"),
@@ -182,6 +271,18 @@ const PAIRS: [(&str, &str); 5] = [("boys", "girls"), ("men", "women"), ("male", 
 const MEANT: &[(&str, &str)] = &[
     ("is|was a|the|my|this coin fair if (it) (lands|shows|comes) (up) (on) heads|tails # times (out) of|in # (tosses|flips|throws|times)", "is my coin fair $1 heads in $2"),
     ("(the) mass|weight of # (of) water", "$1 * 1 kg/l in kg"),
+    ("(how) (many) (is|are) (in) # dozen (eggs|donuts|doughnuts|roses|cookies|bagels|rolls|bottles|people|pencils|apples|oranges)", "$1 * 12"),
+    ("scale|convert|adapt|change (a|the|my) recipe for # (people|persons|servings) with|of|that (has|uses|needs|takes) * to|for # (people|persons|servings)", "scale recipe for $1 people to $3 people: $2"),
+    ("(what) (is) (the) each interior angle (of|in) *", "interior angle of $1"),
+    ("what does unicode (character) # mean", "unicode $1"),
+    // The electricians read the 3 of "power ratio of 3 dB" as the ratio
+    ("(what) (is) (the) power ratio (of|for) # db|decibel|decibels", "10^($1/10)"),
+    // "5 more than 3" is 8, but "is 5 more than 3" asks which is larger
+    ("is # more|greater than #", "is $1 greater than $2"),
+    ("is # less than #", "is $2 greater than $1"),
+    ("(what) (is) (the) price|amount|cost|total before|without|excluding tax|vat|gst (of|if|for) (it) (is) # with|at|including|includes # (tax|vat|gst) (included)", "$1 including $2 tax"),
+    ("how many words (are) (there) (in) (the|this) sentence|text|phrase (:) *", "how many words in \"$1\""),
+    ("(run|running|finish) (a|the) marathon in # (hours|h)", "pace for a marathon in $1"),
     ("(what) (are) (the) (list) (name) (all) (the) (8|eight) planets (in) (the) (right|correct) order (from|by|of) (distance) (from|to) (the) (sun)", "the 8 closest planets to the sun"),
     ("(what) (are) (the) planets (ordered|sorted) by distance (from|to) (the) (sun)", "the 8 closest planets to the sun"),
     ("(what) (is) (the) order of (the) (8|eight) planets (from) (the) (sun)", "the 8 closest planets to the sun"),
@@ -195,13 +296,218 @@ const MEANT: &[(&str, &str)] = &[
     ("mpg to|in l/100km|l/100 (km) #", "$1 mpg in l/100km"),
     ("l/100km|l/100 (km) to|in mpg #", "$1 l/100km in mpg"),
     ("(recipe) (is) (for) # people|persons (uses|needs|takes|has|with|and) # (,) (and) (but) i cook|bake|make (it) (for) #", "scale recipe for $1 people to $3 people: $2"),
+    // The day decides how far a planet is, and the page of the distance says how long light needs
+    ("how far (away) is (the) * (away) (from) (the) (earth|us|here) (now|today) in light minutes|seconds|hours", "how far is $1 today"),
+    ("how long (does|would|will) (it) (take) (sunlight|light) (take|need) (to) reach|get-to (the) earth (from) (the) (sun)", "how long does sunlight take to reach earth"),
+    ("how long does|would|will light take|need to reach|get-to|travel-to * (from) (the) (earth)", "how far is $1 today"),
+    ("(what) (is) (the) distance (from) (the) (earth) to|of (the) * in light minutes|seconds|hours", "how far is $1 today"),
+    ("(the) abbreviation|symbol of|for (the) constellation *", "the constellation $1"),
+    ("(what|which) (is) (the) assignment (problem) (of|for) *", "assignment problem $1"),
+    ("(the) (fewest|least) coins|change (for|of|to) (make) # cents|cent|¢", "$1 in coins of {25, 10, 5, 1}"),
+    ("(the) (smallest|fewest) (number) (of) coins (for|to) (make) # pence|pennies|p", "$1 in coins of {50, 20, 10, 5, 2, 1}"),
+    ("(what) (is) (are) (the) nearest|closest (named) color|colour (name) to|of|for *", "name of the color $1"),
+    // "5k in miles" is a race and no temperature
+    ("(convert) (a) 5k (run|race) in|to miles|mi", "5 km in miles"),
+    ("(convert) (a) 10k (run|race) in|to miles|mi", "10 km in miles"),
+    ("pascal's|pascals triangle (first) # rows", "Table[Binomial[n, k], {n, 0, $1 - 1}, {k, 0, n}]"),
+    ("(the) (first) # rows|lines of|in (the) pascal's|pascals triangle", "Table[Binomial[n, k], {n, 0, $1 - 1}, {k, 0, n}]"),
+    // The letter, and not the word "a"
+    ("(the) (letter) a in (the) nato|phonetic|spelling (phonetic|spelling) alphabet", "\"a\" in the nato alphabet"),
+    // The rain changes nothing about the units, and "rain" alone is a question about the weather
+    ("(how) (many) inches (of) rain|rainfall|snow is|in|are #", "$1 in inches"),
+    ("(how) (many) mm|millimeters|millimetres (of) rain|rainfall|snow is|in|are #", "$1 in mm"),
+    ("(what) (is) # doubled", "twice of $1"),
 ];
+/// "quarter cup of sugar", "double the recipe 2/3 cup": a share of a unit in words, and one amount without a food, which is no recipe.
+fn cook(low: &str, w: &[&str]) -> Option<String> {
+    let k = (0..w.len().saturating_sub(1)).find(|k| matches!(w[*k], "quarter" | "third") && matches!(w[k + 1], "cup" | "teaspoon" | "tsp" | "tablespoon" | "tbsp" | "pound" | "lb" | "mile" | "liter" | "litre" | "inch" | "ounce" | "oz"));
+    if let Some(k) = k {
+        let (d, before) = (if w[k] == "quarter" { 4 } else { 3 }, k.checked_sub(1).map_or("", |b| w[b]));
+        let n = match before { "a" | "one" => Some(1), "three" if d == 4 => Some(3), "two" if d == 3 => Some(2), _ => None };
+        if n.is_some() || !before.starts_with(|c: char| c.is_ascii_digit()) {
+            return Some([&w[..k - n.is_some() as usize], &[&format!("{}/{d}", n.unwrap_or(1)), w[k + 1]], &w[k + 2..]].concat().join(" "));
+        }
+    }
+    // An ounce of a volume is a fluid ounce
+    let volume = |u: &str| matches!(u.trim_end_matches('s'), "gallon" | "quart" | "pint" | "cup" | "litre" | "liter" | "ml" | "milliliter" | "millilitre");
+    if let Some(c) = fits(low, "how many ounces|oz (are|is) (there) in *").first() {
+        let c = c[0].strip_prefix("a ").or_else(|| c[0].strip_prefix("one ")).map_or(c[0].to_string(), |u| format!("1 {u}"));
+        return c.split_once(' ').filter(|(n, u)| volume(u) && n.starts_with(|c: char| c.is_ascii_digit())).map(|_| format!("{c} in fl oz"));
+    }
+    // "teaspoons in 3 tablespoons" is no product of units and inches
+    if let [u, "in", rest @ ..] = w {
+        let counted = rest.first().is_some_and(|x| x.starts_with(|c: char| c.is_ascii_digit()));
+        let rest = match rest { ["a" | "an" | "one", r @ ..] => [&["1"], r].concat(), _ => rest.to_vec() }.join(" ");
+        if u.len() > 2 && u.chars().all(char::is_alphabetic) && quod_area::unit::unit(u).is_some() && rest.starts_with(|c: char| c.is_ascii_digit()) && quod_area::unit::read(&rest).is_some() {
+            let fluid = matches!(*u, "ounce" | "ounces") && rest.split_once(' ').is_some_and(|(_, x)| volume(x));
+            return (counted || fluid).then(|| format!("{rest} in {}", if fluid { "fl oz" } else { u }));
+        }
+    }
+    // "raise from 2400 to 2550 percent": such numbers are amounts, and the percentage is what is asked for
+    if let Some(c) = fits(low, "(a) (the) raise|increase|rise|change|growth|drop|decrease (in) (salary|pay|price) from # to # (in) percent|percentage|%").first() {
+        let big = |x: &str| x.parse::<f64>().is_ok_and(|x| x > 100.0);
+        return (big(c[0]) && big(c[1])).then(|| format!("percent change from {} to {}", c[0], c[1]));
+    }
+    // "5 people share 3 pizzas how much each"
+    if let Some(c) = fits(low, "# people|persons|friends|kids|children|students|guests share|split # * (,) how much|many (is|does|do|for|per) each|everyone|everybody (person|one|get|gets)").first() {
+        return [c[0], c[1]].iter().all(|x| x.parse::<u32>().is_ok()).then(|| format!("{} / {}", c[1], c[0]));
+    }
+    if let [n, "oz" | "ounces" | "ounce", "in" | "to" | "into", u] = w {
+        return (volume(u) && n.starts_with(|c: char| c.is_ascii_digit())).then(|| format!("{n} fl oz in {u}"));
+    }
+    if let ["a", big @ ("million" | "billion" | "trillion"), "minus" | "plus" | "times", ..] = w {
+        return Some([&["one", *big], &w[2..]].concat().join(" "));
+    }
+    if let Some(k) = w.windows(3).position(|x| x[0].starts_with("barrel") && x[1] == "of" && matches!(x[2], "oil" | "crude" | "petroleum")) {
+        let one = if w[..k].last().is_some_and(|x| matches!(*x, "a" | "one" | "per")) { "1 bbl" } else { "bbl" };
+        return Some([&w[..k - (one.len() > 3 && w[k - 1] != "per") as usize], &[one], &w[k + 3..]].concat().join(" "));
+    }
+    // "600 g pasta for 4 people how much for 7": the amount is in front of the food
+    if let Some(c) = fits(low, "# for # people|persons|servings|guests (,) how much|many (is|do|would) (i|we) (need) (for) # (people|persons|servings|guests)").first() {
+        let v: Vec<&str> = c[0].split(' ').collect();
+        let one = if v.len() > 1 && quod_area::unit::unit(v[1]).is_some() { v[..2].join(" ") } else { v[0].to_string() };
+        return [&one, c[1], c[2]].iter().all(|x| x.starts_with(|c: char| c.is_ascii_digit())).then(|| format!("{one} * {} / {}", c[2], c[1]));
+    }
+    // "is (3,4,5) a right triangle"
+    if let Some(c) = ["(is) (a) (triangle) # (a) right|right-angled (angled) triangle", "(is) (a) triangle # right|right-angled"].iter().find_map(|p| fits(low, p).into_iter().next()) {
+        let sides = c[0].trim_start_matches('(').trim_end_matches(')');
+        return (sides.split([',', ' ']).filter(|x| !x.is_empty()).all(|x| x.parse::<f64>().is_ok())).then(|| format!("is a triangle with sides {sides} right"));
+    }
+    if let Some(c) = fits(low, "(what) (does) (the) morse (code) * mean").first().filter(|c| c[0].chars().all(|c| matches!(c, '.' | '-' | ' ' | '/' | '·' | '−'))) {
+        return Some(format!("what does \"{}\" mean in morse code", c[0]));
+    }
+    let c = fits(low, "double|triple|halve|half|doubling|halving|tripling (a|the|my) recipe (of|with|for|:) #").into_iter().next()?;
+    let v: Vec<&str> = c[0].split(' ').collect();
+    let measure = v.len() < 4 && v[..v.len() - 1].iter().all(|x| x.starts_with(|c: char| c.is_ascii_digit())) && quod_area::unit::unit(v[v.len() - 1]).is_some();
+    measure.then(|| format!("{} {}", c[0], if low.starts_with('d') { "* 2" } else if low.starts_with('t') { "* 3" } else { "/ 2" }))
+}
+/// "fft of [1,2,3]": a list in square brackets behind a word, as other programs write it. The areas write {1, 2, 3}.
+pub fn braces(t: &str) -> Option<String> {
+    let mut depth = 0;
+    let (mut outside, mut inside) = (false, false);
+    for c in t.chars() {
+        match c {
+            '[' => depth += 1,
+            ']' => depth -= 1,
+            _ if depth == 0 => outside |= c.is_alphabetic(),
+            // No code: Sin[x] stays as it is
+            _ if c.is_alphabetic() => return None,
+            _ => inside |= c.is_ascii_digit(),
+        }
+    }
+    (outside && inside && depth == 0 && t.contains(" [")).then(|| t.replace('[', "{").replace(']', "}"))
+}
+/// "[[3,0],[5,1]]" as its rows of numbers.
+fn table(t: &str) -> Option<Vec<Vec<String>>> {
+    let t: String = t.chars().filter(|c| *c != ' ').map(|c| match c { '{' => '[', '}' => ']', c => c }).collect();
+    let v: Vec<Vec<String>> = t.strip_prefix("[[")?.strip_suffix("]]")?.split("],[").map(|r| r.split(',').map(String::from).collect()).collect();
+    v.iter().all(|r| r.len() == v[0].len() && r.iter().all(|x| x.parse::<f64>().is_ok())).then_some(v)
+}
+/// Games, coins, limits and polynomials, as other programs and books write them down.
+fn noted(t: &str) -> Option<String> {
+    // Two tables are one game: what the first one gets and what the second one gets
+    if let Some(c) = fits(t, "(what) (is|are|find) (the) (all) nash equilibrium|equilibria (of|for|in) (the) (game) (with) (payoffs) * and|, *").into_iter().find(|c| table(c[0]).is_some()) {
+        let (a, b) = (table(c[0])?, table(c[1])?);
+        return (a.len() == b.len() && a[0].len() == b[0].len()).then(|| format!("nash equilibrium of {}", a.iter().zip(&b).map(|(a, b)| a.iter().zip(b).map(|(a, b)| format!("({a},{b})")).collect::<Vec<_>>().join(",")).collect::<Vec<_>>().join(";")));
+    }
+    if let Some(v) = fits(t, "(value) (of) (solve) (the) (a) zero-sum (game|matrix) *").iter().find_map(|c| table(c[0])) {
+        return Some(format!("value of the zero sum game {{{}}}", v.iter().map(|r| format!("{{{}}}", r.join(","))).collect::<Vec<_>>().join(",")));
+    }
+    if let Some(v) = fits(t, "(solve) (the) assignment (problem) *").iter().find_map(|c| table(c[0])) {
+        return Some(format!("assignment problem: {}", v.iter().enumerate().take(26).map(|(k, r)| format!("{} {}", (b'a' + k as u8) as char, r.join(" "))).collect::<Vec<_>>().join(", ")));
+    }
+    // "change 30 with 1 15 25"
+    if let Some(c) = fits(t, "(make) change # with|using|from (coins) (of) *").first() {
+        let coins: Vec<&str> = c[1].split([' ', ',']).filter(|x| !x.is_empty()).collect();
+        return (coins.len() > 1 && [&coins[..], &[c[0]]].concat().iter().all(|x| x.parse::<f64>().is_ok())).then(|| format!("{} in coins of {{{}}}", c[0], coins.join(", ")));
+    }
+    // "max 5x+4y; 6x+4y<=24; x+2y<=6"
+    if let Some((goal, limits)) = t.split_once(';').filter(|x| ["max ", "min ", "maximize ", "maximise ", "minimize ", "minimise "].iter().any(|w| x.0.to_lowercase().starts_with(w))) {
+        let (word, f) = goal.split_once(' ')?;
+        let limits: Vec<&str> = limits.split([';', ',']).map(str::trim).filter(|x| !x.is_empty()).collect();
+        return limits.iter().all(|x| x.contains(['<', '>', '=', '≤', '≥'])).then(|| format!("{} {} subject to {}", if word.to_lowercase().starts_with("max") { "maximize" } else { "minimize" }, f.trim(), limits.join(", ")));
+    }
+    points_of(t)
+}
+/// "polynomial of degree 3 through (0,0), (1,1), (2,8), (3,27)" and "polyfit (0,0) (1,2) (2,8) degree 2"
+fn points_of(t: &str) -> Option<String> {
+    let apart = |p: &str| p.replace(") (", "), (").replace(")(", "), (").replace("),(", "), (");
+    let points = |p: &str| p.starts_with('(') && p.ends_with(')') && p.contains(',');
+    let few = |d: &str| d.parse::<usize>().ok().filter(|d| (1..12).contains(d));
+    if let Some(c) = fits(t, "(find|what) (is) (the|a) polynomial of|with degree # (passing|going|that) (goes) through|for|to (the) (points) *").into_iter().find(|c| points(c[1])) {
+        // Any other number of points leaves coefficients open, or is a fit
+        return few(c[0]).filter(|d| c[1].matches('(').count() == d + 1).map(|_| format!("polynomial through {}", apart(c[1])));
+    }
+    let fit = |d: usize, p: &str| match d { 1 => format!("fit a line to the points {}", apart(p)), _ => format!("fit a polynomial of degree {d} to the points {}", apart(p)) };
+    for (p, d, at) in [("polyfit (of) (degree) # (to|for|on) *", 0, 1), ("polyfit (of|to|for|on) * (with|of) (degree|order|deg) #", 1, 0)] {
+        if let Some((d, c)) = fits(t, p).into_iter().filter(|c| points(c[at])).find_map(|c| Some((few(c[d])?, c))) {
+            return Some(fit(d, c[at]));
+        }
+    }
+    fits(t, "lagrange (polynomial|interpolation) (of|for|through) (the) (points) *").into_iter().find(|c| points(c[0])).map(|c| format!("interpolating polynomial {}", apart(c[0])))
+}
+/// Numbers of one list, and what is then done to the whole: "sum of 1 2 3 divided by 2", "average of 4 8 times 3".
+fn whole_list(low: &str) -> Option<String> {
+    let c = fits(low, "(what) (is) (the) sum|total|average|mean|product of * times|plus|minus|divided-by|multiplied-by|x *").into_iter().chain(fits(low, "* sum|total|average|mean|product times|plus|minus|divided-by|multiplied-by|x *")).find(|c| c[1].parse::<f64>().is_ok())?;
+    let v: Vec<&str> = c[0].trim_matches(['{', '}', '[', ']', '(', ')']).split([' ', ',']).filter(|x| !x.is_empty() && *x != "and").collect();
+    let all = v.len() > 1 && v.iter().all(|x| x.parse::<f64>().is_ok());
+    let op = [(" times ", "*"), (" plus ", "+"), (" minus ", "-"), (" divided by ", "/"), (" multiplied by ", "*"), (" x ", "*")].iter().find(|o| low.contains(o.0))?.1;
+    let (sum, count) = (v.join(" + "), v.len());
+    // Of "the sum of 5 and 3 times 2" nobody can tell where it ends
+    let open = v.len() == 2 && !low.contains(['{', '[', '(']);
+    match () {
+        _ if !all => None,
+        _ if ["average", "mean"].iter().any(|w| low.contains(w)) => Some(format!("({sum})/{count} {op} {}", c[1])),
+        _ if low.contains("product") => Some(format!("{} {op} {}", v.join(" * "), c[1])),
+        _ if open => None,
+        _ => Some(format!("({sum}) {op} {}", c[1])),
+    }
+}
+const MONTHS: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+/// "between 3 and 7 may 2027" and "from may 3 to 7": the month belongs to both days. "3 dozen plus 5" is 36 plus 5.
+fn shared(low: &str, w: &[&str]) -> Option<String> {
+    let day = |x: &str| x.trim_end_matches(|c: char| c.is_ascii_alphabetic()).parse::<u8>().is_ok_and(|d| (1..32).contains(&d)) && x.len() < 5;
+    let month = |x: &str| x.len() > 2 && MONTHS.iter().any(|m| x.to_lowercase().starts_with(m)) && x.chars().all(char::is_alphabetic) && x.len() < 10;
+    let join = |x: &str| matches!(x, "and" | "to" | "until" | "till" | "-" | "through");
+    // "from may 3 to 7 2027"
+    if let Some(k) = (1..w.len().saturating_sub(3)).find(|k| matches!(w[k - 1], "between" | "from") && month(w[*k]) && day(w[k + 1]) && join(w[k + 2]) && day(w[k + 3])) {
+        let year = w.get(k + 4).filter(|y| y.len() == 4 && y.parse::<u16>().is_ok());
+        return Some([&w[..k + 2], year.map_or(&[][..], std::slice::from_ref), &w[k + 2..k + 3], &w[k..k + 1], &w[k + 3..]].concat().join(" "));
+    }
+    if let Some(k) = (1..w.len().saturating_sub(3)).find(|k| matches!(w[k - 1], "between" | "from") && day(w[*k]) && join(w[k + 1]) && day(w[k + 2]) && month(w[k + 3])) {
+        let year = w.get(k + 4).filter(|y| y.len() == 4 && y.parse::<u16>().is_ok());
+        let of = [vec![w[k + 3]], year.map(|y| vec![*y]).unwrap_or_default()].concat();
+        return Some([&w[..=k], &of, &w[k + 1..]].concat().join(" "));
+    }
+    let c = fits(low, "(what) (is) (how) (much|many) (is) # dozen (plus|minus|times|+|-|*) (*)").into_iter().find(|c| c[0].parse::<f64>().is_ok() && c[1].split(' ').next().is_some_and(|x| x.parse::<f64>().is_ok()))?;
+    let op = w.iter().skip_while(|x| !x.eq_ignore_ascii_case("dozen")).nth(1).filter(|x| matches!(**x, "plus" | "minus" | "times" | "+" | "-" | "*"))?;
+    Some(format!("{} * 12 {op} {}", c[0], c[1]))
+}
+/// "two odd numbers have an even sum": a statement in the words that the prover knows.
+pub fn claim(t: &str) -> Option<String> {
+    let t = t.trim().trim_end_matches(['?', '.', ' ']);
+    let parity = |x: &str| matches!(&x.to_lowercase()[..], "odd" | "even");
+    if let Some(c) = fits(t, "(do|does) (any) two * numbers|integers (always) have|has|make|give (a|an) * sum|product").into_iter().find(|c| c.iter().all(|x| parity(x))) {
+        return Some(format!("the {} of two {} numbers is {}", if t.to_lowercase().ends_with("sum") { "sum" } else { "product" }, c[0], c[1]));
+    }
+    fits(t, "is (the) * of two * numbers|integers (always) *").into_iter().find(|c| matches!(c[0], "sum" | "product") && parity(c[1]) && parity(c[2])).map(|c| format!("the {} of two {} numbers is {}", c[0], c[1], c[2]))
+}
+fn factorable(t: &str) -> Option<String> {
+    let c = fits(t, "is|can * (be) factorable|factorizable|factored|factorised|factorized|reducible|irreducible").into_iter().find(|c| c[0].contains('^'))?;
+    Some(format!("factor {}", c[0]))
+}
 pub fn meant(t: &str) -> Option<String> {
     let (low, w) = (t.to_lowercase(), t.split(' ').collect::<Vec<_>>());
+    if let Some(q) = noted(t).or_else(|| whole_list(&low)).or_else(|| shared(&low, &w)).or_else(|| factorable(t)) {
+        return Some(q);
+    }
     let one = |x: &str| x.chars().count() == 1 && x.chars().all(char::is_alphabetic);
     // "binary of the letter A" is about the letter and not about the words
     if let Some(k) = w.iter().position(|x| *x == "letter").filter(|k| w.get(k + 1).is_some_and(|x| one(x)) && low.contains("binary") && w.len() < 9) {
         return Some(format!("\"{}\" in binary", w[k + 1]));
+    }
+    if let Some(q) = cook(&low, &w) {
+        return Some(q);
     }
     if let Some(q) = einstein(&low).or_else(|| dice(&low)).or_else(|| planet(&low)).or_else(|| signed(t)).or_else(|| known_graph(t)) {
         return Some(q);
@@ -236,12 +542,31 @@ const GRAVEL: &str = "The weight depends on the material and how wet it is. Quod
 /// Questions that no wording can answer, with the reason and what can be asked in their place.
 const HINTS: &[(&str, &str)] = &[
     ("* calculator|solver", "This is a calculator already: type the whole question with its numbers, such as \"bmi 80 kg 1.80 m\" or \"loan 10000 at 5% for 3 years\"."),
+    ("how long (does|do|should|must) (it|i|you|we) (take) (to) boil|cook|bake|steam|fry|roast (a|an|the|my) (hard|soft|boiled|fresh) egg|eggs|pasta|spaghetti|rice|potatoes|potato|bread|pizza|cake (for|in|at) (*)", "Quod has no table of cooking times. The package or the recipe says how long."),
+    ("(what) (is) (the) chance|probability of rain|snow (today|tomorrow|tonight|now)", "Quod has no live data and so no weather of today."),
+    ("(what) (is) (a) (the) normal|good|healthy blood pressure", "A mistake here could hurt somebody, so the classes of blood pressure stay off until a doctor or a nurse has read them."),
+    ("how many calories should|do|must i|you|we (need|eat|to) (to) (eat|a|per|each|every|day|daily|lose|weight) (*)", "A mistake here could hurt somebody, so the energy that a body needs stays off until a doctor or a nurse has read it. The energy of a food can be asked: \"calories in 2 eggs\"."),
+    ("calorie|calories needs|need|requirement|requirements (of|for|per) *", "A mistake here could hurt somebody, so the energy that a body needs stays off until a doctor or a nurse has read it. The energy of a food can be asked: \"calories in 2 eggs\"."),
+    ("(how) (long) (is) (a|the) flight time|duration|length (from|between) *", "Quod has no timetables of flights. It knows how far places are apart, as in \"distance from london to new york\"."),
     ("(the) weather|forecast (in|for|at) (*)", "Quod has no live data and so no weather of today. It knows the usual climate: \"average temperature in rome in july\"."),
     ("* (stock|share) price (today|now)", "Quod has no live data and so no prices of shares."),
     ("(my) dog|cat (is) # how old (is) (he|she|it|that) (in) (human) (years)", "There is no rule that turns the age of a dog or a cat into human years: it depends on the size and the breed. \"How long does a dog live\" can be answered."),
     ("gravel|sand|soil|mulch|topsoil * tons|tonnes|kg", GRAVEL),
     ("* gravel|sand|soil|mulch|topsoil * tons|tonnes|kg", GRAVEL),
     ("(how) (to) cook|roast|bake (a) # turkey|chicken|beef|roast|pork|ham (how) (long)", "Quod has no table of cooking times, because undercooked meat is a danger. Go by a meat thermometer and the label on the package."),
+    ("is * magnetic|ferromagnetic|a-magnet", "Quod has no table that says which materials are magnetic."),
+    ("(how) (many) (db) (is) twice|half|double as loud", "How loud something seems is a matter of hearing, and no formula settles it. Of the sound itself this can be asked: \"add 60 dB and 60 dB\" or \"2x power in db\"."),
+    ("how loud is|are (a|an|the) *", "Quod has no table of how loud things are."),
+    ("how many * (are) (there) in (a|one) shot (glass)", "A shot is no fixed amount: it differs between countries and from bar to bar. With its size it can be converted, as in \"1.5 fl oz in ml\"."),
+    ("# shot|shots (glass|glasses) (in|to) *", "A shot is no fixed amount: it differs between countries and from bar to bar. With its size it can be converted, as in \"1.5 fl oz in ml\"."),
+    ("(find) (the|a) polynomial of|with degree # (passing) (going) through|for|to *", "A polynomial of degree 2 is settled by 3 points, one of degree 3 by 4 points, and so on. Through fewer points go many, and through more mostly none. The nearest one can be found: \"fit a polynomial of degree 2 to (0,0), (1,2), (2,8), (3,1)\"."),
+    ("(does|do|will|can) (a|an|the) wood|brick|stone|rock|plastic|rubber|soap|oak|pine|glass (float|sink) (in|on) (water)", "That depends on the kind, and no density is known here for a material as general as this. With its density it can be told: \"does a 600 kg/m3 block float\"."),
+    ("is # hot|cold|warm|cool|freezing", "Whether that is much is for you to say. The other scale can help: \"20 c in f\" or \"100 f in c\"."),
+    ("(*) password (*)", "Quod cannot tell how good a password is that somebody chose. For one that was drawn at random it can: \"how safe is an 8 character random password with letters and digits\"."),
+    ("(how) (long) (would|does|will) (it) (take) (to) get|fly|travel|go to mars|venus|mercury|jupiter|saturn|uranus|neptune (at|with|from) *", "How far a planet is from the Earth changes from day to day, and no rocket flies there in a straight line. \"how far is mars today\" can be answered."),
+    ("(how) (hot) (is|temperature) (of) (the) (core|center|centre) of the sun|earth", "Quod knows the temperature at the surface only, as in \"temperature of the sun\"."),
+    ("(how) (many) steps (are) (there) (in|per|to) (a|one) mile|kilometer|kilometre|km", "That depends on how long a step is. With its length it can be worked out: \"1 mile / 75 cm\"."),
+    ("what time is it (now)", "Name a place, as in \"what time is it in london\"."),
     ("rafter *", "Quod has no wording for rafters, but it is a right triangle: \"right triangle with legs 10 and 5\" gives the length for a run of 10 and a rise of 5."),
 ];
 pub fn hint(t: &str) -> Option<&'static str> {
@@ -255,6 +580,9 @@ pub fn hint(t: &str) -> Option<&'static str> {
     }));
     if cold {
         return Some("Nothing is colder than absolute zero, which is 0 K, -273.15 °C or -459.67 °F.");
+    }
+    if fits(t, "(how) (much) (is) # off #").iter().any(|c| c.iter().all(|x| x.parse::<f64>().is_ok())) {
+        return Some("This can mean a part or an amount. \"30% off 80\" takes 30 percent away, and \"80 - 30\" takes 30 away.");
     }
     HINTS.iter().find(|(p, _)| !fits(t, p).is_empty()).map(|h| h.1)
 }
@@ -271,11 +599,38 @@ pub fn said(t: &str) -> Vec<String> {
             out.push(filled(to, &c));
         }
     }
+    // "thanksgiving 2027"
+    if let Some((day, _)) = t.rsplit_once(' ').filter(|(d, y)| y.len() == 4 && y.starts_with(['1', '2']) && y.bytes().all(|c| c.is_ascii_digit()) && d.split(' ').count() < 4 && !d.contains(|c: char| c.is_ascii_digit()) && !d.starts_with("when")) {
+        out.push(format!("when is {day} {}", &t[day.len() + 1..]));
+    }
+    out.extend(grand(t));
+    // "matrix multiply [[1,2],[3,4]] [[5,6],[7,8]]"
+    if let Some((a, b)) = t.split_once("]] [[").or_else(|| t.split_once("]] and [[")).or_else(|| t.split_once("]] by [[")).filter(|_| t.contains("multipl")) {
+        out.push(format!("{}]] * [[{b}", &a[a.find('[').unwrap_or(0)..]));
+    }
     if t.contains("sin^2 + cos^2") {
         out.push(t.replace("sin^2 + cos^2", "sin(x)^2 + cos(x)^2"));
     }
     out.extend(others(t).or_else(|| ages(t)).or_else(|| consecutive(t)).or_else(|| all_of(t)));
     out
+}
+/// "1 billion divided by 7": the number in digits.
+fn grand(t: &str) -> Option<String> {
+    let mut w: Vec<String> = t.split(' ').map(str::to_string).collect();
+    let words = ["million", "billion", "trillion", "divided", "by", "times", "plus", "minus", "multiplied", "what", "is"];
+    let zeros = |x: &str| match x { "million" => Some(1e6), "billion" => Some(1e9), "trillion" => Some(1e12), _ => None };
+    if w.iter().any(|x| x.starts_with(char::is_alphabetic) && !words.contains(&x.as_str())) { return None }
+    let mut any = false;
+    for k in (1..w.len()).rev() {
+        let (Some(z), Ok(n)) = (zeros(&w[k]), w[k - 1].parse::<f64>()) else { continue };
+        // Whole and small enough to be exact in a float
+        let whole = (n * z).round();
+        if whole.abs() >= 9e15 || (n * z - whole).abs() > 1e-15 * z { return None }
+        w[k - 1] = format!("{whole}");
+        w.remove(k);
+        any = true;
+    }
+    any.then(|| w.join(" "))
 }
 /// "determinant of 2 1 3; 0 4 1; 5 2 1": the rows of a matrix end with semicolons.
 fn rows(t: &str) -> Option<String> {
@@ -403,24 +758,48 @@ mod tests {
     fn sentences_become_plain_questions() {
         for (a, b) in [
             ("i have 2.5 kg flour, each bread takes 450g, how many breads can i make", "2.5 kg / 450g"), ("one pipe fills a tank in 3 hours another in 6 how long together", "1/(1/3 + 1/6)"), ("determinant of 2 1 3; 0 4 1; 5 2 1", "determinant of [[2,1,3],[0,4,1],[5,2,1]]"),
+            ("if something costs 90 after a 10% discount what was it before", "what was the price before a 10% discount if it is now 90"), ("if a coat costs 90 after a 10% discount what was it before", "what was the price before a 10% discount if it is now 90"),
             ("note a4 frequency", "440 Hz"), ("frequency of middle c", "440 * 2^(-9/12)"), ("torque 200nm at 3000 rpm power", "power of 200 N*m at 3000 rpm"), ("smallest number divisible by 1 to 10", "lcm of 1, 2, 3, 4, 5, 6, 7, 8, 9, 10"),
             ("invoice for 3 hours at 50 euros plus 19 % vat", "150 euros plus 19% vat"), ("the medians of a triangle meet in one point", "do the medians of a triangle meet in one point"), ("decibel sum 60 and 63", "add 60 dB and 63 dB"), ("a lake is 4 cm2 on a 1:50000 map, how big is it really", "4 cm^2 * 50000^2 in km^2"), ("lowest common multiple of 6 8 and 15", "lowest common multiple of 6, 8 and 15"), ("i start at 8:30 and finish at 16:45 with 30 min break, how many hours did i work", "8:30 to 16:45 with a 30 min break"),
         ] {
             assert_eq!(said(a).first().map(String::as_str), Some(b), "{a}: {:?}", said(a));
         }
+        for (a, b) in [("take 15 away from 40", "40 - 15"), ("what number times 7 is 84", "x * 7 = 84"), ("what plus 15 equals 42", "x + 15 = 42"), ("1 billion divided by 7", "1000000000 divided by 7"), ("1.1 million plus 5", "1100000 plus 5"),
+            ("a car uses 8 l per 100 km how much for 350 km", "8 l * (350 km) / (100 km)"), ("2's complement of 5 in 8 bits", "5 in two's complement 8 bits"), ("how many liters in a 10 gallon tank", "10 gallon in liters")] {
+            assert!(said(a).iter().any(|x| x == b), "{a}: {:?}", said(a));
+        }
+        assert_eq!(grand("2 million people in france"), None);
         for a in ["determinant of 2 1 3; 0 4", "note a9b frequency", "torque 200nm at 3000 rpm"] {
             assert!(said(a).is_empty(), "{a}: {:?}", said(a));
         }
         // Five feet are no 5 N*m
         assert_eq!(torque("torque 5 foot at 3000 rpm power"), None);
     }
+    /// A template that names a piece which its pattern has not would leave "$3" in the question, an amount of money.
+    #[test]
+    fn every_piece_is_there() {
+        for (p, to) in SAID.iter().chain(MEANT) {
+            let pieces = p.split(' ').filter(|w| w.contains(['*', '#'])).count();
+            assert!((pieces + 1..10).all(|k| !to.contains(&format!("${k}"))), "{p}: {to}");
+        }
+    }
     #[test]
     fn what_would_be_read_wrongly() {
-        for (a, b) in [("two thirds of 90 plus 6", "(2/3)*90 plus 6"), ("1/3 of 90 minus 5", "(1/3)*90 minus 5"), ("binary of the letter A", "\"A\" in binary"), ("grams of butter in a stick", "1 stick butter in grams"), ("28 mpg in l per 100 km", "28 mpg in l/100km"), ("E=mc2 for 1 gram", "mass energy of 1 gram"), ("2d6", "2d6 mean"), ("Q3 graph", "draw the graph Q3"), ("size of the moon", "diameter of moon"), ("focal length of a +2 diopter lens", "focal length of a 2 diopter lens"), ("planets in order", "the 8 closest planets to the sun"), ("how much does 1000 litres of water weigh", "1000 litres * 1 kg/l in kg"), ("how many cards in a deck are red", "52/2")] {
+        for (a, b) in [("two thirds of 90 plus 6", "(2/3)*90 plus 6"), ("1/3 of 90 minus 5", "(1/3)*90 minus 5"), ("binary of the letter A", "\"A\" in binary"), ("how many tablespoons in a quarter cup", "how many tablespoons in 1/4 cup"), ("three quarter cup sugar", "3/4 cup sugar"), ("double the recipe 2/3 cup", "2/3 cup * 2"), ("price per barrel of oil", "price per 1 bbl"), ("600 g pasta for 4 people how much for 7", "600 g * 7 / 4"), ("is (3,4,5) a right triangle", "is a triangle with sides 3,4,5 right"), ("what does morse ... --- ... mean", "what does \"... --- ...\" mean in morse code"), ("3 dozen eggs", "3 * 12"), ("is 5 more than 3", "is 5 greater than 3"), ("is 0.5 less than 0.4", "is 0.4 greater than 0.5"), ("price before vat of 119 at 19%", "119 including 19% tax"), ("how many ounces in a gallon", "1 gallon in fl oz"), ("12 oz in ml", "12 fl oz in ml"), ("a million minus one", "one million minus one"), ("hectares in 2 km^2", "2 km^2 in hectares"), ("teaspoons in 3 tablespoons", "3 tablespoons in teaspoons"), ("ounces in a pint", "1 pint in fl oz"), ("grams in 2 kg", "2 kg in grams"), ("5 people share 3 pizzas how much each", "3 / 5"), ("raise from 2400 to 2550 percent", "percent change from 2400 to 2550"), ("grams of butter in a stick", "1 stick butter in grams"), ("28 mpg in l per 100 km", "28 mpg in l/100km"), ("E=mc2 for 1 gram", "mass energy of 1 gram"), ("2d6", "2d6 mean"), ("Q3 graph", "draw the graph Q3"), ("size of the moon", "diameter of moon"), ("focal length of a +2 diopter lens", "focal length of a 2 diopter lens"), ("planets in order", "the 8 closest planets to the sun"), ("how much does 1000 litres of water weigh", "1000 litres * 1 kg/l in kg"), ("how many cards in a deck are red", "52/2")] {
             assert_eq!(meant(a).as_deref(), Some(b), "{a}");
         }
-        for a in ["1/3 of 90", "third of may 2026", "a third side of 5", "x of 5 minus 2", "2d", "e=mc2", "|x| < 3", "letter to my landlord"] {
+        for (a, b) in [("average of 4 8 times 3", "(4 + 8)/2 * 3"), ("{1,2,3} sum times 2", "(1 + 2 + 3) * 2"), ("days from may 3 to 7 2027", "days from may 3 2027 to may 7 2027"), ("working days between 3 and 7 may 2027", "working days between 3 may 2027 and 7 may 2027"),
+            ("3 dozen plus 5", "3 * 12 plus 5"), ("10k in miles", "10 km in miles"), ("pascals triangle 6 rows", "Table[Binomial[n, k], {n, 0, 6 - 1}, {k, 0, n}]"), ("is x^2 - 1 factorable", "factor x^2 - 1")] {
+            assert_eq!(meant(a).as_deref(), Some(b), "{a}");
+        }
+        assert_eq!(whole_list("sum of 5 and 3 times 2"), None);
+        assert_eq!(claim("two odd numbers have an even sum?").as_deref(), Some("the sum of two odd numbers is even"));
+        assert_eq!(claim("two odd numbers have an equal sum"), None);
+        for a in ["1/3 of 90", "third of may 2026", "a third side of 5", "x of 5 minus 2", "how many ounces in a pound", "raise from 19 to 21 percent", "people in france", "hectares in a square km", "12 oz in g", "5 more than 3", "119 plus 19% tax", "a quarter of the cup", "double the recipe: 300 g flour, 2 eggs", "is (0,0),(1,0),(0,1) a right triangle", "2d", "e=mc2", "|x| < 3", "letter to my landlord"] {
             assert_eq!(meant(a), None, "{a}");
+        }
+        for (a, b) in [("fft of [1,2]", Some("fft of {1,2}")), ("f [[1,2],[3,1]]", Some("f {{1,2},{3,1}}")), ("Sin[1]", None), ("plot [x, 2]", None), ("[1,2]", None)] {
+            assert_eq!(braces(a).as_deref(), b, "{a}");
         }
         assert!(hint("bmi calculator").is_some() && hint("bmi 80 kg 1.80 m").is_none());
     }

@@ -1461,7 +1461,7 @@ fn ranking(w: &Words) -> Option<Result<FactAnswer, String>> {
     let from = format!("{}{} first", if nth > 0 { format!("{} from the ", ORDINALS[nth - 1].0) } else { String::new() }, if up { "highest" } else { "lowest" });
     let from = if nth > 0 { from.replace(" first", "") } else { from };
     let reading = format!("{group} by {what}{when}, {from}{}", place.or(within.map(|c| c.names[0])).map_or(String::new(), |p| format!(", {p}")));
-    let text = if many { shown.iter().take(3).map(|r| r.0.as_str()).collect::<Vec<_>>().join(", ") + if shown.len() > 3 { ", ..." } else { "" } } else { format!("{}: {}", rows[nth].0, rows[nth].2) };
+    let text = if many { shown.iter().take(if shown.len() > 10 { 3 } else { 10 }).map(|r| r.0.as_str()).collect::<Vec<_>>().join(", ") + if shown.len() > 10 { ", ..." } else { "" } } else { format!("{}: {}", rows[nth].0, rows[nth].2) };
     let mut a = FactAnswer::new("ranking", reading.clone(), text, Status::Derived, "The figures are sourced; only the sorting is Quod's.");
     if !many {
         a.value = Some(rows[nth].1.clone());

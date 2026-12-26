@@ -62,6 +62,8 @@ coffee cools from 90 c to 70 c in 10 min in a room at 20 c how warm is it after 
 specific heat of water	SpecificHeatOf["water"]	
 specific heat capacity of copper	SpecificHeatOf["copper"]	
 specific heat of brass	SpecificHeatOf["brass"]	
+density of ice	MaterialDensity["ice"]	
+density of water	MaterialDensity["water"]	
 latent heat of fusion of water	LatentHeatOf["water"]	
 latent heat of gold	LatentHeatOf["gold"]	
 thermal conductivity of copper	ConductivityOf["copper"]	

@@ -901,6 +901,17 @@ fn factors(t: &str) -> Option<Found> {
         return Some(f);
     }
     let yes = |b: bool, y: String, n: String| if b { format!("Yes: {y}") } else { format!("No: {n}") };
+    // In brackets these are vectors: there is one number that takes each part to the other
+    if let Some(f) = try_fit(t, &["is * a (scalar) multiple of *"], |c| {
+        let v = |t: &str| parts(t.strip_prefix(['(', '[', '{', '<'])?.strip_suffix([')', ']', '}', '>'])?).iter().map(|x| constant(x).map(|e| quod_engine::arith::canon(&undecimal(&e)))?.as_rat()).collect::<Option<Vec<_>>>().filter(|v| v.len() > 1);
+        let (a, b) = (v(c[0])?, v(c[1])?);
+        let k = b.iter().position(|x| !x.is_zero()).filter(|_| a.len() == b.len())?;
+        let k = &a[k] / &b[k];
+        let fits = a.iter().zip(&b).all(|(a, b)| *a == &k * b);
+        Some(words_answer(format!("is {} a multiple of {}?", c[0], c[1]), "Multiple", yes(fits, format!("{} is {k} times {}", c[0], c[1]), "no one number takes every part of the second to that of the first".into()), "Each part was compared"))
+    }) {
+        return Some(f);
+    }
     if let Some(f) = try_fit(t, &["is * divisible|a-multiple by|of *", "is * a factor|divisor of *", "does * divide|go-into *"], |c| {
         let (a, b) = (natural_number(c[0])?, natural_number(c[1])?);
         let (n, d) = if has_word(t, &["divisible", "multiple"]) { (a, b) } else { (b, a) };
@@ -952,7 +963,7 @@ fn factors(t: &str) -> Option<Found> {
         };
         let line = yes(want == is, format!("{} is {}", c[0], if is { "rational" } else { "irrational" }), format!("{} is {}", c[0], if is { "rational" } else { "irrational" }));
         let why = if is { "It is a fraction of whole numbers" } else if e.args_of("Power").is_some() { "The root of a fraction is rational only if it comes out exactly, and this one does not" } else { "A classical theorem" };
-        Some(words_answer(format!("is {} rational?", c[0]), "Kind of number", line, why))
+        Some(words_answer(format!("is {} {}?", c[0], if want { "rational" } else { "irrational" }), "Kind of number", line, why))
     })
 }
 fn primes(t: &str) -> Option<Found> {

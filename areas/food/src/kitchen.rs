@@ -63,7 +63,11 @@ pub fn convert(cx: &mut Cx, a: &[Expr]) -> R {
         let (n, used) = count(&w)?;
         Some(n * volume(&stem(w.get(used)?))?.0 / volume(&u.to_ascii_lowercase())?.0)
     });
-    let x = num(round(poured.unwrap_or(i.grams / each), 3));
+    // 1 kg is 1000 g exactly. What went through the table of weights has no more digits than that: 1000 l of water are 1000000 g and
+    // not 1000895 g
+    let exact = weight(&u.to_ascii_lowercase()).is_some() && a[0].as_str().is_some_and(|t| { let w = words(t); count(&w).and_then(|c| weight(&stem(w.get(c.1)?))).is_some() });
+    let x = poured.unwrap_or(i.grams / each);
+    let x = num(if poured.is_some() || exact || x < 1000.0 { round(x, 3) } else { let p = 10f64.powi(x.log10().floor() as i32 - 2); (x / p).round() * p });
     Ok(Out::Done(if u.is_empty() { x } else { unit::quantity(x, u) }))
 }
 
@@ -174,6 +178,8 @@ pub fn read_recipe(t: &str) -> Option<Expr> {
     let t = t.strip_prefix("for ").unwrap_or(t).split_once(" with ").filter(|(n, _)| { let n = words(n.trim_end_matches(" people").trim_end_matches(" persons")); count(&n).is_some_and(|c| c.1 == n.len()) }).map_or(t, |(_, r)| r);
     let t = ["with ", "of "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(t);
     // "for 6 people: 300 g flour" has been cut in the wrong place
+    // Nor has "g flour to 6", which has lost its number
+    if words(t).first().is_some_and(|w| weight(&stem(w)).is_some()) { return None }
     if ["people", "persons", "servings", "portions", "recipe", "the", "this"].iter().any(|w| t.trim_end_matches(':').starts_with(w)) { return None }
     (t.chars().any(|c| c.is_ascii_digit()) && t.chars().any(char::is_alphabetic) || count(&words(t)).is_some_and(|(_, u)| words(t).len() > u)).then(|| Expr::str(t))
 }

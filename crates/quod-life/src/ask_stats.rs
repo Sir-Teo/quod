@@ -143,6 +143,11 @@ fn summary(q: &mut Q) -> Out {
         q.claim("a question about a list of numbers");
         return Some(Err("Some numbers come before the word for the statistic and some after it, so I can't tell which ones are the data. Put all the data together, for example mean of 3, 4, 5".into()));
     }
+    // "4 8 times 3": the 3 is none of the data
+    if at.iter().skip(1).any(|&i| matches!(q.raw(i - 1), "times" | "x")) {
+        q.claim("a question about a list of numbers");
+        return Some(Err("I can't tell whether “times” belongs to the last number or to the result. Write it with brackets, for example (1 + 2 + 3) * 2".into()));
+    }
     // Totals and extremes alone belong to ordinary arithmetic
     if want.iter().all(|w| matches!(w.1, What::Sum | What::Count | What::Min | What::Max)) && q.nums().len() < 3 {
         return None;

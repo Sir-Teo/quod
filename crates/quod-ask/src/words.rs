@@ -5,7 +5,7 @@ use quod_expr::Expr;
 // ---------- phrases ----------
 /// Every way in which the whole of `t` fits the pattern, as the pieces under its stars. Words match whatever their case
 /// and the punctuation after them. In a pattern `a|b` is either word, `(the)` may be missing, `a-b` stands for "a b" or "a-b" and `*`
-/// takes one or more words, `#` such ones with a digit among them. The whole text has to fit, so no word can be skipped.
+/// takes one or more words, `(*)` also none, which is an empty piece, `#` such ones with a digit among them. The whole text has to fit, so no word can be skipped.
 pub fn fits<'a>(t: &'a str, pattern: &str) -> Vec<Vec<&'a str>> {
     let words: Vec<(usize, usize, String)> = spans(t).into_iter().map(|(a, b)| (a, b, plain(&t[a..b]))).collect();
     let items: Vec<&str> = pattern.split(' ').collect();
@@ -41,6 +41,14 @@ fn go<'a>(t: &'a str, w: &[(usize, usize, String)], p: &[&str], got: &mut Vec<&'
         }
         return;
     };
+    if *first == "(*)" {
+        // An empty piece, so that the others keep their numbers
+        got.push("");
+        go(t, w, rest, got, out);
+        got.pop();
+        go(t, w, &[&["*"], rest].concat(), got, out);
+        return;
+    }
     if matches!(*first, "*" | "#") {
         for n in 1..=w.len() {
             // A # stands for a number or a measure
@@ -506,6 +514,7 @@ mod tests {
         assert_eq!(fits("The slope of the line through (1, 2) and (3, 8)?", "(the) slope|gradient of (the) line through *"), vec![vec!["(1, 2) and (3, 8)?"]]);
         assert!(fits("area of a blue circle", "area of (a) circle").is_empty());
         assert_eq!(fits("a and b and c", "* and *").len(), 2);
+        assert!(!fits("weather in rome", "weather (*)").is_empty() && !fits("weather", "weather (*)").is_empty() && fits("whether", "weather (*)").is_empty());
         assert_eq!(fits("y intercept of x + 1", "y-intercept of *").len(), 1);
     }
     #[test]

@@ -871,6 +871,9 @@ impl Reader {
             return vec![];
         }
         let low = t.tok[i..j].iter().map(|t| t.0.as_str()).collect::<Vec<_>>().join(" ");
+        // "george w bush" is George W. Bush, and "king jr" King Jr.
+        let short = |w: &str| w.len() == 1 && w.starts_with(char::is_alphabetic) || matches!(w, "jr" | "sr");
+        let low = if j - i > 1 && t.tok[i..j].iter().any(|t| short(&t.0)) && self.table.tables_with(&low).is_empty() { low.split(' ').map(|w| if short(w) { format!("{w}.") } else { w.into() }).collect::<Vec<_>>().join(" ") } else { low };
         let mut out = vec![];
         for k in self.table.tables_with(&low) {
             let r = &self.table.kinds[k];

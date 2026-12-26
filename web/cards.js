@@ -414,7 +414,7 @@ function picture(box, c) {
 function drawing(c) {
   const box = el('div', { className: 'drawing' }), told = el('p', { className: 'dim' }), at = {}, shown = {};
   told.setAttribute('role', 'status');
-  let held = null, last = null, asked = null, waiting = false, step = null; // the handle in the hand, where it was moved to, what is wanted next, a question under way, where the last arrow key led
+  let held = null, last = null, asked = null, waiting = false, goal = null; // the handle in the hand, where it was moved to, what is wanted next, a question under way, the last place asked for
   const fill = card => {
     c = card;
     box.innerHTML = c.svg;
@@ -429,6 +429,7 @@ function drawing(c) {
   // While something is moving a draft will do. The full picture has to follow, however busy the engine is.
   const pull = async (k, to, draft) => {
     asked = [k, to, draft];
+    goal = [k, to];
     if (waiting) return;
     waiting = true;
     while (asked) {
@@ -475,10 +476,9 @@ function drawing(c) {
     e.stopPropagation();
     // On a grid the next place of it, otherwise a little
     const k = +h.dataset.handle, far = (+h.dataset.step || 8) * (e.shiftKey ? 4 : 1);
-    // Keys may come faster than the answers: each goes on from where the last one led
-    const from = waiting && step?.[0] === k ? step[1] : at[k];
-    step = [k, from.map((x, j) => x + d[j] * far)];
-    pull(...step, false);
+    // Keys may come faster than the answers: each goes on from the last place asked for, whether a key or the mouse led there
+    const from = waiting && goal[0] === k ? goal[1] : at[k];
+    pull(k, from.map((x, j) => x + d[j] * far), false);
   });
   const sliders = c.sliders.map(s => {
     const own = el('input', { type: 'range', min: s.from, max: s.to, step: (s.to - s.from) / 100, value: s.value }), says = el('output');
