@@ -187,7 +187,7 @@ pub fn matrix(e: &Expr) -> Option<Mat> {
 pub fn from_matrix(m: &Mat) -> Expr {
     Expr::list(m.iter().map(|r| Expr::list(r.clone())).collect())
 }
-pub fn identity(n: usize) -> Mat {
+fn identity(n: usize) -> Mat {
     (0..n).map(|r| (0..n).map(|c| i((r == c) as i64)).collect()).collect()
 }
 pub fn transpose(m: &Mat) -> Mat {
@@ -205,7 +205,7 @@ pub fn dot(a: &Mat, b: &Mat) -> Option<Mat> {
 }
 /// Reduced row echelon form, its pivots, and the determinant factor accumulated on the way.
 /// A stopped computation breaks off; its result is not used.
-pub fn rref(m: &Mat) -> (Mat, Vec<usize>, Expr) {
+fn rref(m: &Mat) -> (Mat, Vec<usize>, Expr) {
     let mut m = m.clone();
     let (rows, cols) = (m.len(), m[0].len());
     let (mut r, mut piv, mut det) = (0, vec![], i(1));

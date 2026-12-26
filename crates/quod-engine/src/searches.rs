@@ -140,47 +140,14 @@ pub fn search(h: &str, a: &[Expr], said: &mut Vec<String>) -> Found {
             let ps: Option<Vec<_>> = l.iter().map(|e| c.frac(&solve::residual(e)).map(|t| t.0)).collect();
             Ok(ps.and_then(|p| quod_poly::groebner(&p, 5000)).map(|g| Expr::list(g.iter().rev().map(|p| c.expr(p)).collect())))
         }
-        ("Det" | "Inverse" | "Transpose" | "RowReduce" | "MatrixRank" | "Tr" | "Eigenvalues" | "Eigenvectors" | "Eigensystem" | "NullSpace" | "CharacteristicPolynomial" | "MatrixPower", [m, rest @ ..]) => {
+        ("Eigenvalues" | "Eigenvectors" | "Eigensystem" | "CharacteristicPolynomial", [m, rest @ ..]) => {
             // Numbers that are equal have to look equal, or a pivot is 0 unseen.
             let Some(m) = discrete::matrix(&solve::one_form(m)) else { return Ok(None) };
-            let square = m.len() == m[0].len();
-            if !square && !matches!(h, "Transpose" | "RowReduce" | "MatrixRank" | "NullSpace" | "Tr") {
+            if m.len() != m[0].len() {
                 return err(format!("{h} needs a square matrix, but this one is {}×{}", m.len(), m[0].len()));
             }
             Ok(match h {
-                "Det" => discrete::det(&m),
-                "Inverse" => match discrete::inverse(&m) {
-                    Some(v) => Some(discrete::from_matrix(&v)),
-                    None => return err("This matrix is singular, so it has no inverse"),
-                },
-                "Transpose" => Some(discrete::from_matrix(&discrete::transpose(&m))),
-                "RowReduce" => Some(discrete::from_matrix(&discrete::rref(&m).0)),
-                "MatrixRank" => Some(i(discrete::rref(&m).1.len() as i64)),
-                "Tr" => Some(plus((0..m.len().min(m[0].len())).map(|k| m[k][k].clone()).collect())),
-                "NullSpace" => Some(Expr::list(discrete::null_space(&m).into_iter().map(Expr::list).collect())),
                 "CharacteristicPolynomial" => rest.first().map(|x| discrete::char_poly(&m, x)),
-                "MatrixPower" => match rest.first().and_then(|n| n.as_i64()) {
-                    Some(n) => {
-                        let mut b = if n < 0 {
-                            match discrete::inverse(&m) {
-                                Some(v) => v,
-                                None => return err("This matrix is singular, so it has no negative powers"),
-                            }
-                        } else {
-                            m.clone()
-                        };
-                        let (mut r, mut e) = (discrete::identity(m.len()), n.unsigned_abs());
-                        while e > 0 {
-                            if e & 1 == 1 {
-                                r = discrete::dot(&r, &b).unwrap();
-                            }
-                            b = discrete::dot(&b, &b).unwrap();
-                            e >>= 1;
-                        }
-                        Some(sp::expand(&discrete::from_matrix(&r)))
-                    }
-                    None => None,
-                },
                 "Eigenvalues" => discrete::eigenvalues(&m).map(|v| Expr::list(v.0)),
                 _ => {
                     let Some((vals, _)) = discrete::eigenvalues(&m) else { return Ok(None) };
