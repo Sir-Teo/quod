@@ -207,8 +207,8 @@ const ENTRIES: &[Entry] = &[
         .examples(&[("HarderOne[Exercise[\"fractions\", \"easy\", 1, 1]]", "Exercise[\"fractions\", \"medium\", 1, 1]"), ("HarderOne[Exercise[\"fractions\", \"hard\", 1, 1]]", "refused hardest level")]),
     Entry::planned("MixedPractice[topics: List = {}] -> ExerciseSheet", "one sheet about several topics is not made yet; make a sheet for each topic")
         .ask(&["(mixed|revision|review) (practice|exercises|worksheet|problems|questions)"]),
-    Entry::planned("YearPractice[year: Integer = 0] -> ExerciseSheet", "the exercises are sorted by topic, not by school year; ask: what can I practise")
-        .ask(&["(math|maths|mathematics) (worksheet|worksheets|exercises|problems|questions|practice) for (grade|year|class|form) {year}", "(grade|year|class) {year} (math|maths|mathematics) (worksheet|worksheets|exercises|problems|questions|practice)", "exercises for (grade|year|class) {year}", "(ks1|ks2|ks3|ks4|gcse|a level|sat|primary school|middle school|high school) (math|maths) (worksheet|worksheets|exercises|problems|questions|practice)"]),
+    Entry::planned("SchoolPractice[school: Text = \"\"] -> ExerciseSheet", "the exercises are sorted by topic, not by kind of school; ask: what can I practise")
+        .ask(&["(ks1|ks2|ks3|ks4|gcse|a level|sat|primary school|middle school|high school) (math|maths) (worksheet|worksheets|exercises|problems|questions|practice)"]),
     Entry::planned("WordProblems[topic: ExerciseTopic] -> ExerciseSheet", "word problems are not made yet; the exercises about percentages, ratios and area have some in words")
         .ask(&["word problems (for|on|about|with) {topic}", "{topic} word problems"]),
     Entry::planned("GuidedSolution[exercise: Exercise] -> Any", "working through an exercise step by step, with each step checked, is not built yet; HintFor gives the hint for a step"),
