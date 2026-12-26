@@ -61,7 +61,8 @@ qr code for https://example.com
 
 - CharacterFacts
 - CharacterCalled
-- QRCode
+
+QR codes for a wireless network, bar codes, and reading both are in [Pictures](guide:images).
 
 Colours and their codes have a [guide of their own](guide:colours).
 

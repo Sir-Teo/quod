@@ -116,6 +116,8 @@ End[]; EndPackage[]; ring[1, 2]
 
 The tutorial is [Your own functions and rules](tutorial:programs). If you know Mathematica, read [Coming from Mathematica](tutorial:mathematica).
 
+A formula for a program in Python, C or Excel is in [Formulas in programs](guide:code).
+
 ## Not there yet
 
 - Stopping inside a program to look at its values, and `Trace`. Put `Echo` around a part to see it.
