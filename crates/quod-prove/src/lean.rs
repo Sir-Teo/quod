@@ -109,8 +109,9 @@ impl Reader {
                     "False" | "inv" | "i" | "Pos" | "Real" | "Nat" => format!("Quod.{n}"),
                     "=" => "(fun x y => x = y)".into(),
                     "some" => format!("(@Quod.some {C})"),
-                    // The word for functions, which a file never writes alone
+                    // The words for functions and for sets, which a file never writes alone
                     "someF" => format!("(@Quod.some ({C} → {C}))"),
+                    "someS" => format!("(@Quod.some ({C} → Prop))"),
                     "whole" | "prime" => format!("w_{n}"),
                     n => format!("x_{n}"),
                 }
@@ -206,7 +207,7 @@ impl Reader {
             "df" => {
                 let word = if a[0] == "some" { format!("(@Quod.some {})", kind(a[1])) } else { self.plain(&name(a[0])) };
                 let m = self.meaning(a)?;
-                let s = eq(&name(if a == ["some", "num"] || a[0] != "some" { a[0] } else { "someF" }), &m);
+                let s = eq(&name(match a { ["some", "(-> num bool)"] => "someS", ["some", k] if *k != "num" => "someF", _ => a[0] }), &m);
                 self.out.push(format!("theorem s_{n} : {word} = {} := rfl", self.plain(&m)));
                 self.steps.insert(n.into(), Step { says: s, rests: BTreeSet::new(), needs: BTreeSet::new() });
                 return Some(());
@@ -223,13 +224,14 @@ impl Reader {
     /// What a word means, in letters of this file: the lemmas are proved from these meanings
     fn meaning(&mut self, a: &[&str]) -> Option<Term> {
         let mut want = |n: &str, k: &str| if self.at(n).is_none() { self.names.push((n.into(), k.into())) };
-        for (n, k) in [("pa", "bool"), ("pb", "bool"), ("pc", "bool"), ("ua", "num"), ("xa", "num"), ("xb", "num"), ("na", "num"), ("ka", "num"), ("ma", "num"), ("mb", "num"), ("Pa", "(-> num bool)"), ("Fa", "(-> num num)"), ("Pf", "(-> (-> num num) bool)")] { want(n, k); }
+        for (n, k) in [("pa", "bool"), ("pb", "bool"), ("pc", "bool"), ("ua", "num"), ("xa", "num"), ("xb", "num"), ("na", "num"), ("ka", "num"), ("ma", "num"), ("mb", "num"), ("Pa", "(-> num bool)"), ("Fa", "(-> num num)"), ("Pf", "(-> (-> num num) bool)"), ("gq", "(-> (-> num bool) bool)")] { want(n, k); }
         Some(read(match a {
             ["False"] => "(all pa pa)",
             ["~"] => "(fun pa (=> pa False))",
             ["&"] => "(fun pa (fun pb (all pc (=> (=> pa pb pc) pc))))",
             ["|"] => "(fun pa (fun pb (all pc (=> (=> pa pc) (=> pb pc) pc))))",
             ["some", "num"] => "(fun Pa (all pc (=> (all ua (=> (Pa ua) pc)) pc)))",
+            ["some", "(-> num bool)"] => "(fun gq (all pc (=> (all Pa (=> (gq Pa) pc)) pc)))",
             ["some", _] => "(fun Pf (all pc (=> (all Fa (=> (Pf Fa) pc)) pc)))",
             ["Real"] => "(fun xa (| (= xa 0) (Pos xa) (Pos (- xa))))",
             ["<"] => "(fun xa (fun xb (Pos (- xb xa))))",

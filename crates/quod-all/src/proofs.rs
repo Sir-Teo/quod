@@ -28,7 +28,8 @@ pub fn ask(s: &System, text: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&s
         // The older readers get it first. What they say about a statement that they cannot read helps nobody
         if !words && !["for all ", "for every ", "for any ", "for each ", "for nonzero ", "for positive ", "for negative ", "every ", "if ", "by newton", "there is ", "there are ", "there exists ", "it is not true", "neither ", "exactly one ", "at least one ", "unless ", "why has ", "why does "].iter().any(|w| low.starts_with(w)) && ![" for all ", " for every ", " divides ", " implies ", " only if ", " if and only if ", " iff ", " unless "].iter().any(|w| low.contains(w)) { return None }
         let o = old(t, brain);
-        if o.page.answer.is_some() || o.page.problem.is_none() { return Some(o) }
+        // An area that has read it and refuses knows better than we do why
+        if o.page.answer.is_some() || o.page.problem.is_none() || !o.page.reading.text.is_empty() { return Some(o) }
         let message = "This statement was not understood, so nothing is said about it. Statements are read that speak of numbers and letters with =, <, >, \"even\", \"divisible by 6\", \"prime\", \"if ... then\", \"and\", \"or\" and \"for every\"";
         return Some(Asked::done(Page { reading: Reading { area: "Proofs", text: t.into(), ..Reading::default() }, problem: Some(Problem { message: message.into(), word: None, nearest: o.page.problem.map_or(vec![], |p| p.nearest) }), ..Page::of(t) }));
     };
@@ -42,7 +43,7 @@ pub fn ask(s: &System, text: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&s
                 if !words && (t.contains('[') || !formulas.as_ref().is_some_and(|(a, b)| rule(a, b))) { return None }
                 let mut o = old(t, brain);
                 // "verify that y = sin(x) is a solution of y'' + y = 0" has a reader of its own. A list of solutions is no answer to "prove"
-                if verdict(&o.page) || o.page.answer.as_ref().is_some_and(|a| !a.title.starts_with("Solution")) { return Some(o) }
+                if verdict(&o.page) || o.page.answer.as_ref().is_some_and(|a| !a.title.starts_with("Solution")) || o.page.answer.is_none() && !o.page.reading.text.is_empty() { return Some(o) }
                 // The claim itself is what the older readers know under the words around it
                 if let Some((a, b)) = formulas {
                     let c = old(&format!("is {a} = {b} right"), brain);
@@ -283,13 +284,14 @@ fn page(s: &System, t: &str, j: Judged) -> Page {
             }.into());
             p.answer = answer("False", lines, Grade::EXACT, if v.is_empty() { "Worked out exactly" } else { "Worked out exactly for these numbers. One case where it fails is enough" }, vec![]);
             if st.is_some_and(|s| s.letters.iter().any(|l| l.sort == Sort::Natural && v.get(&l.name).is_some_and(Rat::is_zero))) { p.cards.push(Card::new("notes", "Notes", Body::Notes(vec!["0 counts as a natural number here. If you begin with 1, say \"positive integer\"".into()]))); }
-            if let Some(Claim::Rel(Rel::Eq, a, b)) = st.filter(|s| s.given.is_empty()).map(|s| &s.claim) {
+            if let Some(Claim::Rel(Rel::Eq, a, b)) = st.filter(|s| s.given.is_empty() && !s.has(DOTS)).map(|s| &s.claim) {
                 let d = Expr::call("Expand", vec![Expr::call("Subtract", vec![a.clone(), b.clone()])]);
                 if let Some(d) = s.kernel().answer(&d, quod_host::page::limits(5_000_000)).value().ok().filter(|d| d.leaves() < 40 && !d.variables().is_empty()) {
                     p.cards.push(Card::new("difference", "How far apart they are", Body::Rows(vec![Row { label: "Left side minus right side".into(), value: d.into(), grade: Grade::EXACT, query: None }])));
                 }
             }
         }
+        Outcome::Fails(how) => p.answer = answer("False", vec![how.as_str().into()], Grade::EXACT, "Worked out exactly. One case where it fails is enough", vec![]),
         Outcome::DoesNotFollow { given, values, says } => {
             p.answer = answer("Does not follow", vec![format!("For {values}: {says}").into()], Grade::EXACT, "These numbers fit everything named below, and the statement is wrong for them", vec![]);
             rests_on(&mut p, given);

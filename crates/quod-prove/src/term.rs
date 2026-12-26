@@ -177,6 +177,8 @@ impl Term {
             ("all" | "some" | "the", [f]) => {
                 let (x, body) = match f.node() {
                     Fun(x, b) => (x.clone(), b.clone()),
+                    // Of a set: that there is one with something in it
+                    Name(n) if **n == *"some" => ("Pa".into(), f.apply(&name("Pa"))),
                     _ => { let u = if f.has(&name("ua")) || bound.iter().any(|b| **b == *"ua") { "uc" } else { "ua" }; (u.into(), f.apply(&name(u))) }
                 };
                 return binding(word, &x, &body, bound);

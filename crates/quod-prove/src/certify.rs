@@ -27,12 +27,13 @@ pub fn answer(e: &Expr) -> Result<Expr, String> {
         "prime" => prime_file(&int(&of(1)?)?)?,
         "factors" => factors(&int(&of(1)?)?)?,
         "gcd" => gcd(&int(&of(1)?)?, &int(&of(2)?)?)?,
+        "gcd is" => { let (g, a, b) = (int(&of(1)?)?, int(&of(2)?)?, int(&of(3)?)?); let c = gcd(&a, &b)?; if !c.0.starts_with(&format!("{g} is ")) { return Err(format!("This is false: {}.", c.0)) } c }
         "same" => same(&of(1)?, &of(2)?)?,
         "ideal" => ideal(&of(1)?, of(2)?.args())?,
         "squares" => squares(&of(1)?)?,
         "derivative" => derivative(&of(1)?, &of(2)?, &of(3)?)?,
         "sum" => sum(&of(1)?, &of(2)?, &of(3)?, &of(4)?)?,
-        "limit" => limit(&of(1)?, &of(2)?, &of(3)?)?,
+        "limit" => limit(&of(1)?, &of(2)?, &of(3)?, a.get(4))?,
         _ => return Err("There is no certificate of this kind.".into()),
     };
     Ok(Expr::call("Certificate", vec![Expr::str(&says), Expr::call("List", f.notes.iter().map(|n| Expr::str(n)).collect()), Expr::str(&f.text)]))
@@ -379,7 +380,27 @@ fn same(a: &Expr, b: &Expr) -> Made {
     of_judged(settle(Statement { there: false, letters: ls, given: vec![], added: 0, claim: Claim::Rel(Rel::Eq, a.clone(), b.clone()) }, true), &t)
 }
 /// f(from) + ... + f(n) = s, by going from n to n + 1
+/// 2^(k - 1) as 2^k/2 and 2^(-n) as 1/2^n: exponents in a file are natural
+fn upwards(e: &Expr) -> Expr {
+    let Some(h) = e.head_name() else { return e.clone() };
+    let a: Vec<Expr> = e.args().iter().map(upwards).collect();
+    if let ("Power", [b, x]) = (h, &a[..]) {
+        if b.as_rat().is_some_and(|b| !b.is_zero()) && x.as_rat().is_none() {
+            let terms = if x.head_name() == Some("Plus") { x.args().to_vec() } else { vec![x.clone()] };
+            let below = |t: &Expr| t.as_rat().or(t.args().first().filter(|_| t.head_name() == Some("Times")).and_then(Expr::as_rat)).is_some_and(|r| r.is_neg());
+            let (down, up): (Vec<_>, Vec<_>) = terms.into_iter().partition(below);
+            if !down.is_empty() {
+                let part = |v: Vec<Expr>| if v.len() == 1 && v[0].is_int(1) { b.clone() } else { Expr::call("Power", vec![b.clone(), if v.len() == 1 { v[0].clone() } else { Expr::call("Plus", v) }]) };
+                let down = part(down.iter().map(|t| match t.as_rat() { Some(r) => Expr::from(-r), None => { let c = -t.args()[0].as_rat().expect("a factor"); let more = &t.args()[1..]; if c == Rat::one() && more.len() == 1 { more[0].clone() } else { Expr::call("Times", [Expr::from(c)].into_iter().chain(more.iter().cloned()).collect()) } } }).collect());
+                let under = Expr::call("Power", vec![down, (-1).into()]);
+                return if up.is_empty() { under } else { Expr::call("Times", vec![part(up), under]) };
+            }
+        }
+    }
+    Expr::call(h, a)
+}
 fn sum(f: &Expr, k: &Expr, range: &Expr, s: &Expr) -> Made {
+    let (f, s) = (&upwards(f), &upwards(s));
     let [from, n] = range.args() else { return Err("A sum needs a first and a last number.".into()) };
     let (Some(k), Some(n)) = (k.as_sym(), n.as_sym()) else { return Err("This certificate is for sums up to a letter.".into()) };
     if from.as_i64().is_none_or(|a| !(0..=1000).contains(&a)) { return Err("This certificate is for sums that begin at a number from 0 to 1000.".into()) }
@@ -387,8 +408,10 @@ fn sum(f: &Expr, k: &Expr, range: &Expr, s: &Expr) -> Made {
     let counter = Expr::sym("k#");
     let text = format!("the sum of {} from {k} = {from} to {n}", crate::statement::say(f));
     let dots = Expr::call(crate::statement::DOTS, vec![f.subst_raw(&k.into(), &counter), Expr::call("List", vec![counter, from.clone(), n.into()]), Expr::str(&text)]);
-    let st = Statement { there: false, letters: vec![Letter { name: n.to_string().into(), sort: Sort::Natural }], given: vec![Claim::Rel(Rel::Ge, n.into(), from.clone())], added: 0, claim: Claim::Rel(Rel::Eq, dots, s.clone()) };
-    of_judged(settle(st, true), &text)
+    let ask = |given| settle(Statement { there: false, letters: vec![Letter { name: n.to_string().into(), sort: Sort::Natural }], given, added: 0, claim: Claim::Rel(Rel::Eq, dots.clone(), s.clone()) }, true);
+    // From 0 on there is no condition. From 1 on the statement may hold for n = 0 as well, where nothing is added, and that is easier with powers
+    let first = if from.is_int(0) { ask(vec![]) } else { ask(vec![Claim::Rel(Rel::Ge, n.into(), from.clone())]) };
+    of_judged(if from.is_int(1) && matches!(first.outcome, Outcome::CannotTell(_)) { ask(vec![]) } else { first }, &text)
 }
 fn ideal(f: &Expr, gs: &[Expr]) -> Made {
     let mut below = vec![];
@@ -595,7 +618,8 @@ fn derivative(big: &Expr, small: &Expr, x: &Expr) -> Made {
     Ok((format!("the derivative of {w1} is {w2}{where_}"), f))
 }
 /// The limit of a fraction of polynomials at a number
-fn limit(f: &Expr, x: &Expr, at: &Expr) -> Made {
+/// `claimed`: what somebody says that the limit is
+fn limit(f: &Expr, x: &Expr, at: &Expr, claimed: Option<&Expr>) -> Made {
     let mut below = vec![];
     let tf = term(f, &mut below)?;
     let xs = &*x.as_sym().ok_or("The second thing has to be a letter.")?.to_string();
@@ -614,6 +638,7 @@ fn limit(f: &Expr, x: &Expr, at: &Expr) -> Made {
     let words = crate::statement::say(f);
     if value(&d1).is_zero() { return Err(format!("{words} grows without bound near {xs} = {r}, so there is no number that is its limit.")) }
     let l = &value(&n1) / &value(&d1);
+    if let Some(c) = claimed.filter(|c| c.as_rat().as_ref() != Some(&l)) { return Err(format!("This is false: the limit of {words} as {xs} approaches {r} is {l} and not {}.", crate::statement::say(c))) }
     let (ta, tl) = (number(r.clone()), number(l.clone()));
     let (en, ed) = (nested(&atoms, &n1, 0, &u), nested(&atoms, &d1, 0, &u));
     let form = if d1.as_constant().is_some() { nested(&atoms, &n1.scale(&value(&d1).recip()), 0, &u) } else { times(&en, &inv(&ed)) };

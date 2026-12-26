@@ -1,4 +1,4 @@
-//! Certificates for the requests in the input, one in a line: "prime 97", "gcd 12 18", "limit (x^2 - 4)/(x - 2) ; x ; 2".
+//! Certificates for the requests in the input, one in a line: "prime 97", "gcd 12 ; 18", "limit (x^2 - 4)/(x - 2) ; x ; 2".
 //! With a folder, the proof files and the Lean files are written there.
 use quod_expr::Expr;
 use quod_prove::{sentence, statement::Claim};

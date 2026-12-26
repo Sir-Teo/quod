@@ -226,7 +226,7 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
         let again = fixed.map(|(t, words)| (ask(&t), words)).filter(|(p, _)| answered(p));
         return match again {
             Some((p, words)) => {
-                let mut page = Page { query: text.trim().into(), ..show(s, &p) };
+                let mut page = Page { query: text.trim().into(), ..with_files(s, &p, show(s, &p)) };
                 page.reading.corrected = words;
                 (Asked::done(page), By::Areas)
             }
@@ -243,9 +243,8 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     // where it cannot be read
     let looks = p.answers.iter().any(|a| a.line.record.value().is_ok_and(|v| !s.reader.table.picture(v) && (live::live(v).is_some() || s.reader.table.boxes(v).is_some() || s.reader.table.wrong(v).is_some())));
     if errors || code || looks || pasted || !older && p.answers.iter().any(|a| a.line.record.value().is_ok_and(|v| *v != a.reading.expr)) {
-        let mut page = proved(show(s, &p), leads[0], || quod_ask::open(whole, cx, brain).page);
-        if let ([a], Some(k)) = (&p.answers[..], p.answers[0].reading.form) { if let Ok(v) = a.line.record.value() { let f = s.reader.table.at(k); crate::proofs::resting(f.entry, &mut page); crate::proofs::certificate(f.area, f.name, v, &mut page); } }
-        return (Asked::done(page), By::Areas);
+        let page = proved(show(s, &p), leads[0], || quod_ask::open(whole, cx, brain).page);
+        return (Asked::done(with_files(s, &p, page)), By::Areas);
     }
     // There is no digit 9 in base 2. An older reader that takes this for something else would only be wrong
     if !older && p.answers.iter().all(|a| matches!(a.line.record.value(), Err(e) if e.kind == Kind::Undefined)) {
@@ -282,7 +281,7 @@ fn reworded(s: &System, text: &str, ask: &dyn Fn(&str) -> page::Page, cx: &Conte
     quod_ask::others(text).iter().find_map(|t| {
         let p = ask(t);
         if answered(&p) {
-            return Some((Asked::done(Page { query: text.trim().into(), ..show(s, &p) }), By::Areas));
+            return Some((Asked::done(Page { query: text.trim().into(), ..with_files(s, &p, show(s, &p)) }), By::Areas));
         }
         let mut old = quod_ask::understood(t, cx, brain).filter(|a| a.page.answer.as_ref().is_some_and(|a| !a.lines.is_empty()))?;
         old.page.query = text.trim().into();
@@ -700,6 +699,11 @@ fn credits(s: &System, all: &[&Record]) -> Vec<Credit> {
         }
     }
     v
+}
+/// The proof files that belong to an answer: of the laws under its formula, or its own
+fn with_files(s: &System, p: &page::Page, mut page: Page) -> Page {
+    if let ([a], Some(k)) = (&p.answers[..], p.answers[0].reading.form) { if let Ok(v) = a.line.record.value() { let f = s.reader.table.at(k); crate::proofs::resting(f.entry, &mut page); crate::proofs::certificate(f.area, f.name, v, &mut page); } }
+    page
 }
 /// The page of the areas in the form that every door shows.
 fn show(s: &System, p: &page::Page) -> Page {

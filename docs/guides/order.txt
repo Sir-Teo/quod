@@ -2,6 +2,7 @@
 asking
 trust
 proving
+certificates
 gallery
 
 # The language

@@ -11,6 +11,7 @@ pub mod logic;
 pub mod refute;
 pub mod rests;
 pub mod sentence;
+pub mod sets;
 pub mod sheet;
 pub mod statement;
 pub mod term;
@@ -49,6 +50,8 @@ pub enum Outcome {
     Follows(Vec<laws::Given>, File),
     /// Numbers for which all of it holds, and how what was said fails for them
     DoesNotFollow { given: Vec<laws::Given>, values: String, says: String },
+    /// An example for which it is wrong, as a sentence, where the example is no number
+    Fails(String),
     /// There is such a number: this one. With a file, if the format has words for all of it
     Shown(Values, Option<File>),
     /// The opposite, and its proof
@@ -79,7 +82,7 @@ pub enum Read {
 }
 /// None if the text is no statement
 pub fn read(text: &str) -> Option<Read> {
-    if let Some(j) = laws::judge(text) { return Some(Read::Done(j)) }
+    if let Some(j) = laws::judge(text).or_else(|| sets::judge(text)) { return Some(Read::Done(j)) }
     let done = |asked, outcome| Some(Read::Done(Judged { reading: String::new(), statement: None, asked, outcome }));
     match sentence::read(text)? {
         Reading::Claim(s, asked) => Some(Read::Open(s, asked)),

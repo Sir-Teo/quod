@@ -16,7 +16,7 @@ fn word(o: &Outcome) -> &'static str {
         Outcome::Proved(_) => "proved",
         Outcome::TrueIf(..) => "true if",
         Outcome::Follows(..) => "follows",
-        Outcome::False(..) => "false",
+        Outcome::False(..) | Outcome::Fails(_) => "false",
         Outcome::DoesNotFollow { .. } => "does not follow",
         Outcome::Shown(..) => "shown",
         Outcome::Refuted(..) => "refuted",
@@ -87,11 +87,12 @@ fn the_second_slice() {
 }
 /// Each has its answer in the table. No false one is proved, whatever the table says
 #[test]
-fn the_third_slice() {
+fn the_third_and_fourth_slice() {
     let mut slow = vec![];
-    for (title, bad) in [("the third slice: true", ["false", "does not follow", "refuted", ""]), ("the third slice: false", ["proved", "true if", "follows", "shown"])] {
+    let (wrong_for_true, wrong_for_false) = (["false", "does not follow", "refuted", ""], ["proved", "true if", "follows", "shown"]);
+    for (title, least, bad) in [("the third slice: true", 80, wrong_for_true), ("the third slice: false", 80, wrong_for_false), ("the fourth slice: true", 30, wrong_for_true), ("the fourth slice: false", 15, wrong_for_false)] {
         let list: Vec<_> = part(title).into_iter().map(|l| l.split_once('\t').expect("an answer and a statement")).collect();
-        assert!(list.len() >= 80, "{title}: {}", list.len());
+        assert!(list.len() >= least, "{title}: {}", list.len());
         let wrong: Vec<_> = list.iter().map(|(w, t)| (*w, asked(t, &mut slow), *t)).filter(|(w, said, _)| w != said || bad.contains(said)).collect();
         assert!(wrong.is_empty(), "{title}: {wrong:#?}");
     }

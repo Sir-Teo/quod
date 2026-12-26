@@ -962,3 +962,72 @@ false	if a + b > 0 then a > 0 and b > 0
 cannot tell	if x >= 0 and x^2 = 2 then x < 7/5
 not read	if a < b then there is x with x < a and x > b
 no statement	for every n there is m with m^2 = n
+false	if n is odd then n^2 + 1 is divisible by 4
+false	n^2 + 3n is odd
+false	if a divides b then b divides a
+false	sqrt(25) is irrational
+false	|a + b| = |a| + |b|
+false	if a < b and c < d then a c < b d
+false	n^2 - n + 11 is prime
+false	5^n - 1 is divisible by 5
+
+## the fourth slice: true
+# Sets, and sums as people say them
+proved	A ∩ (B ∪ C) = (A ∩ B) ∪ (A ∩ C)
+proved	A union (B intersect C) = (A union B) intersect (A union C)
+proved	prove that A intersect B is a subset of A
+proved	if A is a subset of B then A union B = B
+proved	if A ⊆ B and B ⊆ C then A ⊆ C
+proved	(A ∪ B)' = A' ∩ B'
+proved	the complement of (A intersect B) is equal to A' ∪ B'
+proved	A \ (B ∪ C) = (A \ B) ∩ (A \ C)
+proved	A ⊆ B if and only if A ∩ B = A
+proved	for all sets A, B and C: if A ⊆ B then A ∩ C ⊆ B ∩ C
+proved	if A ⊆ B and B ⊆ A then A = B
+proved	if x ∈ A and A ⊆ B then x ∈ B
+proved	x ∈ A ∩ B if and only if x ∈ A and x ∈ B
+proved	the empty set is a subset of A
+proved	A ∪ A = A
+proved	if A and B are disjoint then A \ B = A
+proved	A \ B = A ∩ B'
+proved	A ∩ ∅ = ∅
+proved	prove that the union of A and B is equal to the union of B and A
+proved	A ∪ (A ∩ B) = A
+proved	if A is a subset of B then the complement of B is a subset of the complement of A
+proved	A ⊆ A ∪ B
+proved	B ⊆ A ∪ B
+proved	A ⊆ A
+proved	A ⊆ B if and only if A ∪ B = B
+proved	A \ B ⊆ A
+proved	the sum of 2^k for k from 0 to n is 2^(n+1) - 1
+proved	the sum of 2^k from k = 1 to n is 2*2^n - 2
+proved	the sum of 3^k from k = 0 to n is (3^(n+1) - 1)/2
+proved	the sum of 1/2^k from k = 1 to n is 1 - 1/2^n
+proved	the sum of k from k = 0 to n is n(n+1)/2
+proved	the sum of k 2^k from k = 1 to n is (n - 1) 2^(n+1) + 2
+proved	the sum of k^2 from 1 to n is n(n+1)(2n+1)/6
+proved	the sum of the first n cubes is n^2(n+1)^2/4
+proved	the sum of the first n squares equals n(n+1)(2n+1)/6
+proved	the sum of the first n odd numbers equals n^2
+
+## the fourth slice: false
+false	prove that A \ B = B \ A
+false	A ∪ B = A ∩ B
+false	is it true that (A ∪ B)' = A' ∪ B'
+false	if A ∪ B = A ∪ C then B = C
+false	if A ⊆ B then B ⊆ A
+false	if A ∩ B = ∅ then A = ∅
+false	if x ∈ A ∪ B then x ∈ A
+false	A \ (B \ C) = (A \ B) \ C
+false	if A ⊆ C and B ⊆ C then A = B
+false	(A ∪ B) \ B = A
+false	if x ∈ A and A ∩ B = ∅ then x ∈ B
+false	the sum of k for k = 1 to n equals n^2
+false	the sum of 2^k from k = 0 to n = 2^(n+1)
+false	the sum of the first n cubes is n^3
+false	the sum of 2^k from k = 1 to n is 2^(n+1) - 1
+cannot tell	if A = ∅ and A' = ∅ then B = C
+# Books differ in what comes first here
+no statement	A ∪ B ∩ C = A
+no statement	{1,2} ∪ {2,3}
+no statement	P(A ∪ B) = P(A) + P(B)
