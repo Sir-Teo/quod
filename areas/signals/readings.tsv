@@ -24,7 +24,11 @@ autocorrelation of 1,2,3,4,5 at lag 1	Autocorrelation[{1, 2, 3, 4, 5}, 1]	For ev
 delay between 0,1,2,1,0,0,0 and 0,0,0,1,2,1,0	SignalDelay[{{0, 1, 2, 1, 0, 0, 0}, {0, 0, 0, 1, 2, 1, 0}}, 0]	
 convolution of 1,2 and 1,1	ConvolveLists[{{1, 2}, {1, 1}}]	
 convolve 1,2,3 and 0,1,0.5	ConvolveLists[{{1, 2, 3}, {0, 1, 1/2}}]	
+circular convolution of 1,2,3,4 and 1,1,0,0	CircularConvolution[{{1, 2, 3, 4}, {1, 1, 0, 0}}]	
+frequency resolution of a 1024 point fft at 48 kHz	FrequencyResolution[Quantity[48, "kHz"], 1024]	
+dynamic range of a 16 bit adc	ConverterRange[16]	
 nyquist frequency of 44.1 kHz	NyquistFrequency[Quantity[441/10, "kHz"]]	
+a 7 kHz tone is sampled at 10 kHz, at which frequency does it appear	AliasFrequency[Quantity[7, "kHz"], Quantity[10, "kHz"]]	The two waves
 alias of 7 kHz sampled at 8 kHz	AliasFrequency[Quantity[7, "kHz"], Quantity[8, "kHz"]]	The two waves
 downsample 1,2,3,4,5,6 by 2	Downsample[{1, 2, 3, 4, 5, 6}, 2]	
 fourier series of a square wave	WaveSeries["square", 5]	

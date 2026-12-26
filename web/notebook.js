@@ -568,7 +568,8 @@ function card(c, x) {
     ask: (text, q) => button(text, () => later('ask', q), 'Ask this in a new cell'),
     // A hint and the parts of a form are written into the proof itself, and the caret goes to the first line that is to be filled
     sheet: isProof(c.data) ? (text, q) => button(text, () => { rewrite(c.data.id, q); run([c.data.id], false); focusCell(c.data.id, q.indexOf('\n\n') + 1 || 'end'); }, q.split('\n').slice(-1)[0] === 'hint' ? 'One step of a proof from here' : 'Write the parts into this proof') : null,
-    more: r => c.data.kind === 'code' && c.data.answers.length === 1 ? button('Keep this in the cell', () => { seal(); edit({ op: 'source', id: c.data.id, text: r.call }); seal(); draw(); run([c.data.id]); }, r.call) : button('Keep this in a new cell', () => later('code', r.call), r.call),
+    // The name that the cell gives to its value stays, and other lines in it are not lost
+    more: r => c.data.kind === 'code' && c.data.answers.length === 1 && !/[;\n]/.test(c.data.source.trim()) ? button('Keep this in the cell', () => { seal(); edit({ op: 'source', id: c.data.id, text: (/^\s*[A-Za-z]\w*\s*=(?!=)\s*/.exec(c.data.source)?.[0] || '') + r.call }); seal(); draw(); run([c.data.id]); }, r.call) : button('Keep this in a new cell', () => later('code', r.call), r.call),
     open: code => code !== x.code && !(x.scene && x.scene.source === code) ? null : c.data.kind === 'code' ? null : button('Code in a new cell', () => later('code', code), code),
     say,
     // While cells are running the picture stays as it is

@@ -115,6 +115,36 @@ fn fit(v: &[usize], boxes: usize, size: usize, steps: &mut usize) -> Option<Opti
     go(v, 0, &mut vec![0; boxes], &mut at, size, spare, steps).map(|ok| ok.then_some(at))
 }
 const TRIES: usize = 400_000;
+/// So few boxes of one size that everything fits in.
+pub fn bins(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some((all, unit)) = a[0].args_of("List").and_then(|l| even(l.iter().chain([&a[1]]))) else { return cx.refuse(No::Input, "The things and the box do not measure the same") };
+    let Some((s, _)) = steps(&all).filter(|s| s.0[s.0.len() - 1] > 0) else { return cx.refuse(No::Input, "The sizes have to be numbers that are not below 0, and the box larger than 0") };
+    let (mut v, size) = (s[..s.len() - 1].to_vec(), s[s.len() - 1]);
+    if v.len() > 200 { return cx.refuse(No::Unsupported, "At most 200 things can be planned at once") }
+    if let Some(k) = v.iter().position(|x| *x > size) { return cx.refuse(No::Undefined, say!("{x} is larger than a box", x = Expr::str(sized(&all[k], &unit)))) }
+    let mut order: Vec<usize> = (0..v.len()).collect();
+    order.sort_by(|x, y| v[*y].cmp(&v[*x]));
+    v.sort_by(|x, y| y.cmp(x));
+    cx.spend(3_000_000)?;
+    let least = v.iter().sum::<usize>().div_ceil(size).max(v.iter().filter(|x| **x * 2 > size).count()).max(1);
+    let mut proved = true;
+    for n in least..=v.len().max(1) {
+        match fit(&v, n, size, &mut TRIES.clone()) {
+            None => proved = false,
+            Some(None) => {}
+            Some(Some(at)) => {
+                let mut out = vec![rule(if proved { "boxes" } else { "boxes, the best plan found" }, (n as i64).into())];
+                out.extend((0..n).map(|b| rule(format!("box {}", b + 1), words((0..v.len()).filter(|k| at[*k] == b).map(|k| sized(&all[order[k]], &unit))))));
+                if proved { cx.note("Fewer boxes are not possible: everything together is larger, too many things are larger than half a box, or every way with one box less was tried") } else {
+                    cx.rests_on(Basis::Sampled);
+                    cx.note(say!("This plan is the best that was found. Fewer than {k} boxes are certainly not enough, and whether {n} can be beaten was not settled in the time there is", k = least as i64, n = n as i64));
+                }
+                return done(out);
+            }
+        }
+    }
+    cx.refuse(No::Unsupported, "No plan was found in the time there is")
+}
 pub fn cuts(cx: &mut Cx, a: &[Expr]) -> R {
     let (Some(board), saw) = (millimetres(&a[1]), if a[2].as_i64() == Some(0) { Rat::zero() } else { millimetres(&a[2]).unwrap_or_else(Rat::zero) }) else { return cx.refuse(No::Input, "The board needs a length with its unit") };
     let mut v: Vec<(Rat, &Expr)> = vec![];

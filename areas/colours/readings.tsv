@@ -1,19 +1,43 @@
 hex color to rgb ff8800	ScreenColorFacts[RGBColor["#ff8800"]]	Colour
+#f00 hsl	ScreenColorFacts[RGBColor["#ff0000"]]	Colour
 what color is #ff6347	ScreenColorFacts[RGBColor["#ff6347"]]	Colour
 rgb(255, 136, 0) to hex	ScreenColorHex[RGBColor["#ff8800"]]	Colour
 hex code for navy	ScreenColorHex[RGBColor["#000080"]]	Colour
 rgb to hex 18 52 86	ScreenColorHex[RGBColor["#123456"]]	Colour
 cmyk 0 50 100 0 to hex	ScreenColorHex[RGBColor["#ff8000"]]	Colour
 hex code for burgundy	ScreenColorHex[RGBColor["#610023"]]	Colour
+hex code for navy blue	ScreenColorHex[RGBColor["#000080"]]	Colour
+hsl(400, 50%, 50%) to hex	ScreenColorHex[RGBColor["#bf9540"]]	Colour
+oklch(0.452 0.313 264.1) to hex	ScreenColorHex[RGBColor["#0100ff"]]	Colour
 rgb(255, 0, 0) to cmyk	ColorConvert[RGBColor["#ff0000"], "cmyk"]	Colour
 cmyk of coral	ColorConvert[RGBColor["#ff7f50"], "cmyk"]	Colour
 #336699 to hsl	ColorConvert[RGBColor["#336699"], "hsl"]	Colour
 lab of red	ColorConvert[RGBColor["#ff0000"], "lab"]	Colour
+blue to oklch	ColorConvert[RGBColor["#0000ff"], "oklch"]	Colour
+yellow to oklch	ColorConvert[RGBColor["#ffff00"], "oklch"]	Colour
+#ff000080 to rgb	ClearColorFacts[{RGBColor["#ff0000"], 0.502}]	On white
+rgba(0, 0, 0, 0.5) to hex	ClearColorFacts[{RGBColor["#000000"], 0.5}]	On white
+lab(50 40 20) to hex	LabOnScreen["lab(50 40 20)"]	In CSS
+convert rgb(300, 0, 0) to hex	ColorFault["rgb(300, 0, 0)"]	
+convert #12345 to rgb	ColorFault["#12345"]	
+#12g456 to rgb	ColorFault["#12g456"]	
+cmyk(0, 120, 0, 0) to rgb	ColorFault["cmyk(0, 120, 0, 0)"]	
+oklch(0.7 0.4 150) to hex	ColorFault["oklch(0.7 0.4 150)"]	
+hue of #336699	ColorPart["hue", RGBColor["#336699"]]	In numbers
+what is the saturation of #336699	ColorPart["saturation", RGBColor["#336699"]]	In numbers
+lightness of #336699	ColorPart["lightness", RGBColor["#336699"]]	In numbers
+hue of #808080	ColorPart["hue", RGBColor["#808080"]]	
 name of the color #ff7f50	ColorName[RGBColor["#ff7f50"]]	Colour
 what is #000080 called	ColorName[RGBColor["#000080"]]	Colour
 shades of cyan	NamedColors["cyan"]	Colours
 contrast ratio of #000000 and #ffffff	ContrastRatio[RGBColor["#000000"], RGBColor["#ffffff"]]	How it looks
 contrast of #777777 on white	ContrastRatio[RGBColor["#777777"], RGBColor["#ffffff"]]	How it looks
+does #777777 on white pass AA	ContrastRatio[RGBColor["#777777"], RGBColor["#ffffff"]]	How it looks
+is dark grey text #555555 on #eeeeee readable enough	ContrastRatio[RGBColor["#555555"], RGBColor["#eeeeee"]]	How it looks
+contrast ratio of #333333	ContrastEnds[RGBColor["#333333"]]	On white
+relative luminance of #808080	RelativeLuminance[RGBColor["#808080"]]	
+lightest grey that passes AA on white	LastReadableGrey[RGBColor["#ffffff"], "AA"]	Colour ; How it looks ; In numbers
+darkest grey that passes AAA on a black background	LastReadableGrey[RGBColor["#000000"], "AAA"]	Colour ; How it looks ; In numbers
 black or white text on #336699	ReadableInk[RGBColor["#336699"]]	How it looks
 text colour on yellow	ReadableInk[RGBColor["#ffff00"]]	How it looks
 color difference between black and white	ColorDifference[RGBColor["#000000"], RGBColor["#ffffff"]]	
@@ -40,4 +64,5 @@ what are the secondary colours	PrimaryColors["secondary"]
 colours of the rainbow	RainbowColors[]	Colours
 colour of 5000 K	TemperatureColor[Quantity[5000, "K"]]	Colour ; In numbers
 550 nm to rgb	SpectralColor[Quantity[550, "nm"]]	Colour ; In numbers
+wavelength of magenta	NoWavelength["magenta"]	
 colour temperature of warm white	LampWhite["warm white"]	

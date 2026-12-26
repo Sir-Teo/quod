@@ -13,8 +13,11 @@ Two lists do as well: `linear regression x 1 2 3 y 2 4 6`. In the picture the po
 - CurveFit
 - FitPlot
 - RSquared
+- SlopeError
+- SlopeInterval
 - ResidualPlot
 - RobustLine
+- WeightedFit
 
 ## A curve with a name
 
@@ -62,6 +65,7 @@ Two ranges belong to it. The narrow one is for the curve, the wide one for a new
 - ModelInverse
 - ModelValue
 - ModelResiduals
+- ResidualsFrom
 
 ## Which curve?
 
@@ -72,6 +76,7 @@ which curve fits (1,2.1),(2,7.8),(3,18.5),(4,31),(5,51),(6,72)
 A curve with more letters always comes nearer, so each letter has a price here. A good fit does not prove a formula, and **no fit shows what causes what**.
 
 - CompareCurves
+- BetterCurve
 
 ## Through every point
 

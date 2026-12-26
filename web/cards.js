@@ -180,7 +180,7 @@ const CARDS = {
   drawing: c => [[c.code ? host.open(c.code) : null], ...drawing(c)],
   // The engine wrote the markup and escaped what people wrote in it
   layout: c => {
-    if (c.live && host.turn) return [[c.code ? host.open(c.code) : null], ...moving(c)];
+    if (c.live && host.turn) return [[c.code ? host.open(c.code) : null], ...(c.live.cells ? cells : moving)(c)];
     const box = el('div', { className: 'layout', innerHTML: c.html });
     return [[c.code ? host.open(c.code) : null], wide(box, c.title), exercises(box)];
   },
@@ -369,6 +369,122 @@ function moving(c) {
   box.addEventListener('click', e => { const b = e.target.closest('[data-press]'); if (b) { presses.push(+b.dataset.press); work(); } });
   fill(c);
   return [wide(box, c.title), told];
+}
+
+// ---------- a sheet ----------
+/** A sheet whose cells are typed into. The engine works out every change and gives a new sheet; the old ones are kept for undo. */
+function cells(c) {
+  const box = el('div', { className: 'layout cells' }), told = el('p', { className: 'dim', role: 'status' }), kept = el('span'), MOST = [60, 20];
+  const past = [c], name = (r, k) => String.fromCharCode(65 + k) + (r + 1);
+  let now = 0, r = 0, k = 0, high = 1, across = 1, field = null, wishes = [], working = false;
+  const typed = (r, k) => past[now].live.cells[r]?.[k] ?? '', td = () => box.querySelector('tbody').rows[r + 1].cells[k + 1];
+  const undo = el('button', { type: 'button', textContent: 'Undo', onclick: () => go(-1) }), redo = el('button', { type: 'button', textContent: 'Redo', onclick: () => go(1) });
+  const fill = () => {
+    // The engine may answer while the next cell is being typed: the text and the caret stay
+    const had = box.contains(document.activeElement), open = field && [field.value, field.selectionStart];
+    field = null;
+    box.innerHTML = past[now].html;
+    const t = box.querySelector('table'), all = [...t.rows];
+    // One empty row and one empty column more, to go on in
+    if (all[0].cells.length <= MOST[1]) all.forEach((w, j) => w.append(j ? el('td') : el('th', { scope: 'col', textContent: String.fromCharCode(64 + all[0].cells.length) })));
+    if (all.length <= MOST[0]) t.tBodies[0].append(el('tr', {}, el('th', { scope: 'row', className: 'qb-right', textContent: all.length }), [...all[0].cells].slice(1).map(() => el('td'))));
+    high = t.rows.length - 1;
+    across = t.rows[0].cells.length - 1;
+    t.setAttribute('role', 'grid');
+    t.setAttribute('aria-label', 'A sheet. Type into its cells');
+    for (const [i, w] of [...t.rows].slice(1).entries()) for (const [j, d] of [...w.cells].slice(1).entries()) {
+      const f = typed(i, j), hint = d.querySelector('.qb-hint');
+      d.tabIndex = -1;
+      d.setAttribute('role', 'gridcell');
+      d.setAttribute('aria-label', `${name(i, j)}: ${d.textContent || 'empty'}${f.startsWith('=') ? `, ${f}` : ''}`);
+      if (hint) { hint.removeAttribute('tabindex'); d.title = f; }
+    }
+    [r, k] = [Math.min(r, high - 1), Math.min(k, across - 1)];
+    td().tabIndex = 0;
+    if (open) { edit(open[0]); field.setSelectionRange(open[1], open[1]); } else if (had) td().focus({ preventScroll: true });
+    undo.disabled = !now;
+    redo.disabled = now === past.length - 1;
+    const code = past[now].live.source;
+    kept.replaceChildren(...now ? [host.more({ call: code, query: code })].filter(Boolean) : []);
+  };
+  const tell = v => told.replaceChildren(prose(v.map(sentence).join(' ')));
+  const go = d => {
+    if (working || !past[now + d]) return;
+    close(false);
+    now += d;
+    fill();
+    tell(past[now].live.said);
+  };
+  const move = (i, j) => { td().tabIndex = -1; [r, k] = [Math.max(0, Math.min(high - 1, i)), Math.max(0, Math.min(across - 1, j))]; td().tabIndex = 0; td().focus(); };
+  const edit = text => {
+    const d = td();
+    field = el('input', { className: 'field', value: text, autocomplete: 'off', autocapitalize: 'none', spellcheck: false, enterKeyHint: 'next', ariaLabel: `Cell ${name(r, k)}` });
+    field.setAttribute('aria-label', `Cell ${name(r, k)}`);
+    field.addEventListener('blur', e => { if (e.target === field) close(true); });
+    d.replaceChildren(field);
+    field.focus();
+  };
+  const close = save => {
+    if (!field) return;
+    const v = field.value, f = field;
+    field = null;
+    if (save && v !== typed(r, k)) { f.replaceWith(v); put([[name(r, k), v]]); return; }
+    // The cell as it was
+    const was = el('div', { innerHTML: past[now].html }).querySelector('tbody').rows[r + 1]?.cells[k + 1];
+    f.replaceWith(...was ? was.childNodes : []);
+  };
+  const put = async v => {
+    wishes.push(...v);
+    if (working) return;
+    working = true;
+    while (wishes.length) {
+      const set = wishes, a = (wishes = [], await host.turn({ source: past[now].live.source, set, press: null }));
+      if (a?.card) { past.splice(++now, Infinity, a.card); fill(); tell(a.card.live.said); }
+      else if (a?.error) { fill(); tell([a.error]); }
+      else if (box.isConnected) { wishes.unshift(...set); await new Promise(f => setTimeout(f, 300)); }
+    }
+    working = false;
+  };
+  box.addEventListener('click', e => {
+    const d = e.target.closest('td');
+    if (!d || d.contains(field)) return;
+    close(true);
+    move(d.parentNode.rowIndex - 1, d.cellIndex - 1);
+    edit(typed(r, k));
+  });
+  box.addEventListener('keydown', e => {
+    const step = { Enter: [e.shiftKey ? -1 : 1, 0], Tab: [0, e.shiftKey ? -1 : 1], ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], Home: [0, -k] }[e.key];
+    const ctrl = e.ctrlKey || e.metaKey, z = ctrl && !e.altKey && /^[zy]$/i.test(e.key);
+    if (e.isComposing) return;
+    if (field) {
+      // Undo inside of a field is the browser's
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); close(false); td().focus(); }
+      else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); close(true); move(r + step[0], k + step[1]); }
+      return;
+    }
+    if (z) go(e.shiftKey || /y/i.test(e.key) ? 1 : -1);
+    else if (ctrl || e.altKey || e.key === 'Tab') return; // Tab leaves the sheet
+    else if (e.key === 'Enter' || e.key === 'F2') edit(typed(r, k));
+    else if (step) move(r + step[0], k + step[1]);
+    else if (e.key === 'Delete' || e.key === 'Backspace') { if (typed(r, k)) put([[name(r, k), '']]); }
+    else if ([...e.key].length === 1) edit(e.key);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  // Cells that were copied elsewhere come with tabs and lines between them
+  box.addEventListener('paste', e => {
+    const t = e.clipboardData.getData('text/plain').replace(/\r?\n$/, '');
+    e.stopPropagation();
+    if (field && !/[\t\n]/.test(t)) return;
+    e.preventDefault();
+    close(false);
+    put(t.split(/\r?\n/).slice(0, MOST[0] - r).flatMap((l, i) => l.split('\t').slice(0, MOST[1] - k).map((v, j) => [name(r + i, k + j), v])));
+  });
+  fill();
+  told.textContent = 'Choose a cell and type. A formula begins with =. Enter goes down, Tab to the right.';
+  return [wide(box, c.title), el('p', { className: 'sheet-bar' }, undo, redo, kept), told];
 }
 
 // ---------- pictures ----------

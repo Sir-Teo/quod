@@ -23,6 +23,7 @@ cheapest way to buy 23 eggs in packs of 6 for 2.10 or 10 for 3.30
 ```
 
 - BestPacking
+- BinsFor
 - CheapestPacks
 - CutPlan
 - FairShares

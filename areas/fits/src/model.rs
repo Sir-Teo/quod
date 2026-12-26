@@ -3,7 +3,7 @@ use crate::curves::{self, Look};
 use crate::read::{num, rule, s};
 use crate::search::{Best, Curve, Data};
 use quod_area::draw::{Picture, Way};
-use quod_area::forms::{figure, said};
+use quod_area::forms::{clean, figure, said};
 use quod_area::{say, Basis, Cx, No, Out, R};
 use quod_expr::Expr;
 use quod_num::Rat;
@@ -93,7 +93,8 @@ fn filled(text: &str, letters: &[(String, Look)], p: &[f64]) -> String {
         // 1 e^x is e^x
         if figure(v.abs()) == "1" { for (l, h) in [("= ", "e"), ("= ", "x"), ("= ", "ln"), ("= ", "sin"), ("sin(", "x"), ("e^(", "x")] { t = t.replace(&format!("{l}{} {h}", figure(*v)), &format!("{l}{}{h}", if *v < 0.0 { "-" } else { "" })) } }
     }
-    t
+    // A level of 0 in front of a term is left out
+    t.replacen("= 0 + ", "= ", 1).replacen("= 0 - ", "= -", 1)
 }
 /// y = 2 x^2 - x + 1: the highest power first; what is 0 is left out, unless all are.
 pub fn powers_text(p: &[f64]) -> String {
@@ -155,6 +156,14 @@ pub fn fit(cx: &mut Cx, call: Expr, p: &Points, k: &Kind) -> R {
     let straight = k.letters.iter().all(|l| l.1 == Look::Out);
     let mut b: Best = c.fit(cx, &p.d)?;
     tidy(k, &mut b);
+    // What the search leaves of a zero, where a zero is as good
+    let top = k.letters.iter().zip(&b.p).filter(|l| l.0.1 == Look::Out).map(|l| l.1.abs()).fold(0.0, f64::max);
+    for j in 0..m {
+        if k.letters[j].1 != Look::Out || b.p[j] == 0.0 || b.p[j].abs() > 1e-12 * top { continue }
+        let mut p0 = b.p.clone();
+        p0[j] = 0.0;
+        if let Some(sum) = c.sum(&p.d, &p0).filter(|s| *s <= b.sum * (1.0 + 1e-9) + 1e-26 * p.d.y.iter().map(|y| y * y).sum::<f64>()) { (b.p, b.sum) = (p0, sum) }
+    }
     let exact = match (&p.exact, k.degree) { (Some(e), Some((deg, constant))) => powers(cx, e, deg, constant)?.map(|mut v| { v.reverse(); v }), _ => None };
     if let Some(e) = &exact {
         b.p = e.iter().map(Rat::to_f64).collect();
@@ -192,7 +201,7 @@ pub fn fit(cx: &mut Cx, call: Expr, p: &Points, k: &Kind) -> R {
         let name = if line { what.to_string() } else if what.is_empty() { l.clone() } else { format!("{l}, {what}") };
         let e = (var * b.inverse[j][j]).sqrt();
         names.push(rule(l, s(name.clone())));
-        rows.push(rule(l, if free > 0 && e > 1e-12 * b.p[j].abs() { Expr::call("Around", vec![Expr::real(b.p[j]), Expr::real(e)]) } else { real(b.p[j]) }));
+        rows.push(rule(l, if free > 0 && e > 1e-12 * b.p[j].abs() { Expr::call("Around", vec![Expr::real(b.p[j]), Expr::real(e)]) } else { let mut v = [b.p[j]]; clean(&mut v, b.p[j]); real(v[0]) }));
         if free > 0 && e > 0.0 {
             let key = format!("Interval of {l}");
             names.push(rule(&key, s(format!("95% interval of {}", if line { what.split(',').next().unwrap_or(l) } else { l }))));
@@ -237,7 +246,7 @@ pub fn fit(cx: &mut Cx, call: Expr, p: &Points, k: &Kind) -> R {
     else {
         cx.note("± is the standard error. Errors and intervals take it that the points scatter around the curve by chance: independently, by a bell curve and equally much everywhere");
         if !straight { cx.note("For this curve they come from a straight approximation near the best letters, so with few points they are rough") }
-        if free < 3 { cx.note(say!("There are only {n} points for {m} letters, so the errors themselves are known badly", n, m)) }
+        if free < 3 { cx.note(if m == 1 { say!("There are only {n} points, so the errors themselves are known badly", n) } else { say!("There are only {n} points for {m} letters, so the errors themselves are known badly", n, m) }) }
     }
     if let Some(q) = &b.near { cx.note(say!("Another curve of this kind comes nearly as close: {other}", other = pairs(k, q))) }
     if let Some(q) = &b.equal { cx.note(say!("Other letters give a curve that is just as close: {other}", other = pairs(k, q))) }
@@ -420,6 +429,8 @@ pub fn back(cx: &mut Cx, a: &[Expr]) -> R {
     };
     let inside = root(lo, hi, cx)?;
     let (found, out) = if inside.is_empty() { let mut l = root(lo - w, lo, cx)?; l.extend(root(hi, hi + 2.0 * w, cx)?); (l, true) } else { (inside, false) };
+    // A line goes on: 5, 8, 11, 14 reach 50 far behind the last of them
+    let (found, out) = if found.is_empty() { let mut l = root(lo - 100.0 * w, lo - w, cx)?; l.extend(root(hi + 2.0 * w, hi + 100.0 * w, cx)?); (l, true) } else { (found, out) };
     if found.is_empty() { return cx.refuse(No::Undefined, say!("The curve {curve} does not reach y = {y} between x = {a} and {b}, nor near there", curve = o.says.clone(), y = figure(y), a = figure(lo), b = figure(hi))) }
     let all = found.iter().map(|x| figure(*x)).collect::<Vec<_>>().join(" and ");
     let mut text = format!("The curve reaches y = {} at x = {all}", figure(y));
@@ -438,9 +449,23 @@ pub fn back(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn residuals(cx: &mut Cx, a: &[Expr]) -> R {
     let o = open(cx, &a[0])?;
-    let v = o.d.d.x.iter().zip(&o.d.d.y).map(|(x, y)| o.c.at(*x, &o.p).map(|f| real(y - f))).collect::<Option<Vec<_>>>();
+    let v = o.d.d.x.iter().zip(&o.d.d.y).map(|(x, y)| o.c.at(*x, &o.p).map(|f| y - f)).collect::<Option<Vec<_>>>();
     cx.rests_on(Basis::Machine);
-    match v { Some(v) => Ok(Out::Done(Expr::list(v))), None => cx.refuse(No::Undefined, "The curve has no value at one of the points") }
+    match v { Some(mut v) => { clean(&mut v, o.d.d.y.iter().fold(0.0, |m, y| y.abs().max(m))); Ok(Out::Done(list(v))) } None => cx.refuse(No::Undefined, "The curve has no value at one of the points") }
+}
+/// How far the points lie above a line or curve that somebody gives.
+pub fn beside(cx: &mut Cx, a: &[Expr]) -> R {
+    let get = |e: &Expr, k: usize| e.at(k).filter(|_| e.len() == 2);
+    let x = crate::read::letters(&a[1]).pop().unwrap_or("x".into());
+    let mut v = vec![];
+    for k in 0..a[0].len() {
+        let Some((u, y)) = a[0].at(k).and_then(|p| Some((get(&p, 0)?, get(&p, 1)?))) else { return cx.refuse(No::Input, "Give the points as pairs, such as (1, 3), (2, 6), (3, 7)") };
+        let f = a[1].subst_raw(&Expr::sym(&x), &u);
+        v.push(cx.value(&Expr::call("Plus", vec![y, Expr::call("Times", vec![Expr::from(-1), f])]))?);
+    }
+    if v.iter().any(|x| x.as_real().is_some()) { cx.rests_on(Basis::Machine) }
+    cx.note("Each is y less the value of the line at that x: above the line it is positive");
+    Ok(Out::Done(Expr::list(v)))
 }
 /// `ModelValue[m, "RSquared"]`, or by the name in the table.
 pub fn value(cx: &mut Cx, a: &[Expr]) -> R {
@@ -450,6 +475,7 @@ pub fn value(cx: &mut Cx, a: &[Expr]) -> R {
     let label = |key: &str| names.and_then(|n| said(n, key)).and_then(Expr::as_str).unwrap_or(key).split(',').next().unwrap_or("").to_string();
     let keys = || r.args().iter().filter_map(|r| r.args().first()?.as_str()).filter(|k| *k != "Names");
     let key = keys().find(|x| *x == k).or_else(|| keys().find(|x| label(x).eq_ignore_ascii_case(k)));
+    if key == Some("RSquared") && said(r, "Freedom").and_then(num) == Some(0.0) { cx.note("The curve has as many letters as there are points, so it goes through all of them whatever they are. This 1 says nothing about how well it fits") }
     match key.and_then(|k| said(r, k)) {
         Some(v) => { if v.any(&mut |t| t.as_real().is_some()) { cx.rests_on(Basis::Machine); } Ok(Out::Done(v.clone())) }
         None if k == "RSquared" => cx.refuse(No::Undefined, "All y are equal, so there are no ups and downs that a curve could follow, and R squared has no value"),

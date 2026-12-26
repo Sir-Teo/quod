@@ -62,6 +62,12 @@ impl Sheet {
         self.rows[r][c] = w;
         true
     }
+    /// Without empty rows and columns at the end.
+    pub fn trim(&mut self) {
+        let empty = |w: &What| matches!(w, What::Is(V::Empty));
+        for r in &mut self.rows { while r.last().is_some_and(empty) { r.pop(); } }
+        while self.rows.last().is_some_and(Vec::is_empty) { self.rows.pop(); }
+    }
     pub fn formulas(&self) -> impl Iterator<Item = (Place, &F)> {
         self.rows.iter().enumerate().flat_map(|(r, v)| v.iter().enumerate().filter_map(move |(c, w)| match w { What::Formula(f) => Some(((r, c), f)), _ => None }))
     }

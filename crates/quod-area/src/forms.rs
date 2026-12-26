@@ -290,3 +290,12 @@ fn grid(e: &Expr) -> Result<layout::Boxes, String> {
     let rows = (0..if rows.is_list() { rows.len() } else { return Err(how.into()) }).map(|k| rows.at(k).and_then(row)).collect::<Option<_>>().ok_or(how)?;
     layout::grid("Grid", rows, &o)
 }
+/// Fifteen places beside the size `most`: what lies behind them is only rounding, as in 16.000000000000004.
+pub fn clean(v: &mut [f64], most: f64) {
+    if most == 0.0 || !most.is_finite() { return }
+    let places = 14 - most.abs().log10().floor() as i32;
+    for x in v {
+        let t = if (0..=300).contains(&places) { format!("{x:.*}", places as usize) } else { format!("{x:.14e}") };
+        *x = t.parse::<f64>().unwrap_or(*x) + 0.0;
+    }
+}

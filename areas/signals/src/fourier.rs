@@ -55,9 +55,11 @@ pub fn real_fft(v: &[f64]) -> Vec<C> {
 fn work(cx: &mut Cx, n: usize) -> R<()> {
     cx.spend(400 * n as u64 * u64::from(n.max(2).ilog2() + 1))
 }
-/// What is only rounding beside the largest number is 0.
-fn tidy(x: f64, most: f64) -> f64 {
-    if x.abs() < 1e-15 * most { 0.0 } else { x }
+/// Complex numbers without the rounding behind the last sure place.
+fn tidy(z: &mut [C]) {
+    let mut v: Vec<f64> = z.iter().flat_map(|z| [z.0, z.1]).collect();
+    clean(&mut v);
+    for (z, p) in z.iter_mut().zip(v.chunks(2)) { *z = C(p[0], p[1]) }
 }
 fn number(z: C) -> Expr {
     if z.1 == 0.0 { Expr::real(z.0) } else { Expr::call("Complex", vec![Expr::real(z.0), Expr::real(z.1)]) }
@@ -79,9 +81,9 @@ pub fn dft(cx: &mut Cx, a: &[Expr]) -> R {
     let (v, _) = open(cx, &a[0])?;
     work(cx, v.len())?;
     cx.rests_on(Basis::Machine);
-    let z = real_fft(&v);
-    let most = z.iter().map(|z| z.abs()).fold(0.0, f64::max);
-    Ok(Out::Done(Expr::list(z.into_iter().map(|z| number(C(tidy(z.0, most), tidy(z.1, most)))).collect())))
+    let mut z = real_fft(&v);
+    tidy(&mut z);
+    Ok(Out::Done(Expr::list(z.into_iter().map(number).collect())))
 }
 pub fn inverse_dft(cx: &mut Cx, a: &[Expr]) -> R {
     // 2, 3 I, 2 + 3 I, however it is kept
@@ -99,10 +101,10 @@ pub fn inverse_dft(cx: &mut Cx, a: &[Expr]) -> R {
     if z.is_empty() { return cx.refuse(No::Input, "InverseFFT needs a list that is not empty") }
     work(cx, z.len())?;
     let n = z.len() as f64;
-    let r: Vec<C> = fft(&z.iter().map(|c| C(c.0, -c.1)).collect::<Vec<_>>()).into_iter().map(|c| C(c.0 / n, -c.1 / n)).collect();
-    let most = r.iter().map(|z| z.abs()).fold(0.0, f64::max);
+    let mut r: Vec<C> = fft(&z.iter().map(|c| C(c.0, -c.1)).collect::<Vec<_>>()).into_iter().map(|c| C(c.0 / n, -c.1 / n)).collect();
+    tidy(&mut r);
     cx.rests_on(Basis::Machine);
-    Ok(Out::Done(Expr::list(r.into_iter().map(|c| number(C(tidy(c.0, most), tidy(c.1, most)))).collect())))
+    Ok(Out::Done(Expr::list(r.into_iter().map(number).collect())))
 }
 /// The four kinds of cosine and sine transform with the factors of the Wolfram Language, by their sums.
 pub fn waves(cx: &mut Cx, a: &[Expr], sine: bool) -> R {
@@ -115,8 +117,7 @@ pub fn waves(cx: &mut Cx, a: &[Expr], sine: bool) -> R {
     // Angles are whole multiples of a small one, so they are taken from a table without a loss
     let (parts, scale) = match (m, sine) { (1, false) => (2.0 * (f - 1.0), (2.0 / (f - 1.0)).sqrt()), (1, true) => (2.0 * (f + 1.0), (2.0 / (f + 1.0)).sqrt()), (2, _) => (4.0 * f, 1.0 / f.sqrt()), (3, _) => (4.0 * f, 1.0 / f.sqrt()), _ => (8.0 * f, (2.0 / f).sqrt()) };
     let turn = |k: usize| { let a = 2.0 * PI * (k as f64 % parts) / parts; if sine { a.sin() } else { a.cos() } };
-    let most = scale * v.iter().map(|x| x.abs()).sum::<f64>();
-    let out = (0..n).map(|s| tidy(scale * v.iter().enumerate().map(|(r, u)| u * match (m, sine) {
+    let mut out: Vec<f64> = (0..n).map(|s| scale * v.iter().enumerate().map(|(r, u)| u * match (m, sine) {
         (1, false) => (if r == 0 || r == n - 1 { 0.5 } else { 1.0 }) * turn(r * s),
         (1, true) => turn((r + 1) * (s + 1)),
         (2, false) => turn((2 * r + 1) * s),
@@ -124,7 +125,8 @@ pub fn waves(cx: &mut Cx, a: &[Expr], sine: bool) -> R {
         (3, false) => (if r == 0 { 1.0 } else { 2.0 }) * turn(r * (2 * s + 1)),
         (3, true) => (if r == n - 1 { 1.0 } else { 2.0 }) * turn((r + 1) * (2 * s + 1)),
         _ => turn((2 * r + 1) * (2 * s + 1)),
-    }).sum::<f64>(), most)).collect();
+    }).sum::<f64>()).collect();
+    clean(&mut out);
     cx.rests_on(Basis::Machine);
     Ok(Out::Done(Expr::reals(out)))
 }
@@ -299,6 +301,7 @@ pub fn haar(cx: &mut Cx, a: &[Expr], back: bool) -> R {
         }
         if back { size *= 2 } else { size = h }
     }
+    clean(&mut v);
     cx.note("With the factor 1/√2 at each step, so that the sum of the squares stays the same");
     cx.rests_on(Basis::Machine);
     Ok(Out::Done(Expr::reals(v)))
@@ -334,7 +337,16 @@ pub fn auto(cx: &mut Cx, a: &[Expr]) -> R {
     let k = k.unsigned_abs() as usize;
     cx.note("The sum of products is divided by the sum of all squares, also where the shifted list is shorter, as most programs do it");
     cx.rests_on(Basis::Machine);
-    Ok(Out::Done(Expr::real(c[k..].iter().zip(&c).map(|(a, b)| a * b).sum::<f64>() / all)))
+    cx.note(say!("This is for a shift by {k}, and with the average taken away first", k = k as i64));
+    if v.len() <= 12 {
+        // The other thing that goes by this name
+        let mut plain: Vec<f64> = (0..v.len()).map(|k| v[k..].iter().zip(&v).map(|(a, b)| a * b).sum()).collect();
+        clean(&mut plain);
+        cx.note(say!("In signal processing the plain sums of products often go by the same name: {l} for the shifts 0, 1, 2, ...", l = Expr::list(plain.into_iter().map(real).collect())));
+    }
+    let mut r = [c[k..].iter().zip(&c).map(|(a, b)| a * b).sum::<f64>() / all, 1.0];
+    clean(&mut r);
+    Ok(Out::Done(Expr::real(r[0])))
 }
 pub fn auto_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let (v, _) = open(cx, &a[0])?;
@@ -452,6 +464,18 @@ pub fn exponential_average(cx: &mut Cx, a: &[Expr]) -> R {
     if out.iter().any(|x| x.as_real().is_some()) { cx.rests_on(Basis::Machine) }
     Ok(Out::Done(Expr::list(out)))
 }
+/// The same with the ends joined to a ring as long as the longer list: what the product of two FFTs belongs to.
+pub fn ring(cx: &mut Cx, a: &[Expr]) -> R {
+    let n = (0..2).filter_map(|k| a[0].at(k)).map(|l| l.len()).max().unwrap_or(0);
+    let v = cx.value(&Expr::call("ConvolveLists", vec![a[0].clone()]))?;
+    let mut out: Vec<Expr> = vec![];
+    for k in 0..n {
+        let turn = (k..v.len()).step_by(n).filter_map(|j| v.at(j)).collect();
+        out.push(cx.value(&Expr::call("Plus", turn))?);
+    }
+    cx.note(say!("The lists are taken as rings of {n} values, the shorter one filled with zeros. This is what comes back from the product of their FFTs", n));
+    Ok(Out::Done(Expr::list(out)))
+}
 /// All sums of products, as long as both lists together less one: the coefficients of the product of two polynomials.
 pub fn convolve(cx: &mut Cx, a: &[Expr]) -> R {
     let list = |k: usize| a[0].at(k).filter(|l| l.is_list());
@@ -468,7 +492,9 @@ pub fn convolve(cx: &mut Cx, a: &[Expr]) -> R {
         let f = |v: &[Expr]| v.iter().map(|x| num(x).unwrap_or(0.0)).collect::<Vec<f64>>();
         let (u, v) = (f(&u), f(&v));
         cx.rests_on(Basis::Machine);
-        (0..n + m - 1).map(|k| Expr::real((k.saturating_sub(m - 1)..=k.min(n - 1)).map(|j| u[j] * v[k - j]).sum())).collect()
+        let mut w: Vec<f64> = (0..n + m - 1).map(|k| (k.saturating_sub(m - 1)..=k.min(n - 1)).map(|j| u[j] * v[k - j]).sum()).collect();
+        clean(&mut w);
+        w.into_iter().map(Expr::real).collect()
     };
     cx.note("Every overlap counts, also at the ends, so the result has as many values as both lists together less one. They are also the coefficients of the product of two polynomials");
     Ok(Out::Done(Expr::list(out)))

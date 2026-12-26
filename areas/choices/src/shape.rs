@@ -37,7 +37,7 @@ pub fn fence(cx: &mut Cx, a: &[Expr]) -> R {
     if pens == 1 && !wall {
         cx.note("A square is the largest rectangle. A circle with the same length around it would hold about 27 % more");
     }
-    cx.note(say!("Nothing is larger: with the side x, the area is {a} minus {k} (x - {b})^2, and a square is never below 0", a = with(area, &u, 2), k = tidy(&(&front / &across)), b = with(x, &u, 1)));
+    cx.note(say!("Nothing is larger: with the side x, the area is {a} minus {k}(x - {b})^2, and a square is never below 0", a = with(area, &u, 2), k = Expr::str(Some(tidy(&(&front / &across)).to_string()).filter(|k| k != "1").map_or(String::new(), |k| k + " ")), b = with(x, &u, 1)));
     done(out)
 }
 pub fn product(cx: &mut Cx, a: &[Expr]) -> R {
