@@ -23,6 +23,8 @@
 .rows > div:first-child dt { padding-top: 2px; }
 .rows dt { display: flex; align-items: baseline; gap: 9px; padding-top: 10px; padding-right: 28px; max-width: 250px; }
 .rows dd { font: 18px/1.45 var(--book); overflow-wrap: anywhere; }
+/* A formula does not wrap: a wide one is scrolled in its row and not together with the page */
+.rows dd:has(> math) { overflow-x: auto; overflow-y: hidden; }
 .links { display: grid; gap: 4px; justify-items: start; }
 .links a { padding: 2px 0; }
 .wide > table { border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }

@@ -477,6 +477,11 @@ function look() {
         document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(done))); // the page sees its new sizes with the next picture
       }));
       await check(d, new URL(to).pathname);
+      // The smallest screens, and with them the wider letters of other machines
+      await d.setViewportSize({ width: 320, height: 800 });
+      const over = await d.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      if (over > 0) fault(new URL(to).pathname, `scrolls sideways by ${over} px on a screen of 320 px`);
+      await d.setViewportSize({ width: 420, height: 900 });
     }
     await d.context().close();
   });
