@@ -22,7 +22,7 @@ mod showers;
 mod things;
 use things::Sort::{Asteroid, Comet, Deep, Moon, Star};
 
-const SKY: &str = "IAU Catalog of Star Names, 2022; Wikidata, 2026-12-25; NASA, Hubble's Messier Catalog; NASA/JPL Solar System Dynamics";
+const SKY: &str = "IAU Catalog of Star Names, 2022, compared with exopla.net/star-names of 2026-12-25; Wikidata, 2026-12-25; NASA, Hubble's Messier Catalog; NASA/JPL Solar System Dynamics";
 const BORDERS: &str = "d3-celestial (BSD); IAU borders of the constellations, Roman 1987";
 const MDC: &str = "IAU Meteor Data Center; NASA, meteor showers; Astronomical Almanac, low precision Sun";
 const WORLDS: &str = "Open Exoplanet Catalogue, October 2023";
@@ -99,7 +99,7 @@ const ENTRIES: &[Entry] = &[
         .examples(&[("who discovered titan", "\"1655 by C. Huygens\"")]),
     Entry::run("SpaceJourney[thing: SpaceThing, speed: FastSpeed] -> Time", "how long a journey to a star, the Sun or the Moon would take at a speed", Sourced, things::journey).cite(SKY)
         .ask(&["how long (would it take|does it take|will it take|to) [to] (fly|travel|get|go|drive|walk) to {thing} (at|with) {speed}", "(time|travel time|flight time) to {thing} at {speed}", "how long (would it take|does it take|will it take|to) [to] (reach|travel to|get to) {thing} (at|with) {speed}"])
-        .examples(&[("how long would it take to fly to proxima centauri at 17 km/s", "Quantity[74900, \"yr\"]"), ("how long would it take to drive to the moon at 100 km/h", "Quantity[160, \"days\"]"), ("how long would it take to get to alpha centauri at 10% of the speed of light", "Quantity[439/10, \"yr\"]"), ("SpaceJourney[\"Vega\", Quantity[400000, \"km/s\"]]", "refused faster than light")]),
+        .examples(&[("how long would it take to fly to proxima centauri at 17 km/s", "Quantity[74900, \"yr\"]"), ("how long would it take to drive to the moon at 100 km/h", "Quantity[160, \"days\"]"), ("how long would it take to get to alpha centauri at 10% of the speed of light", "Quantity[437/10, \"yr\"]"), ("SpaceJourney[\"Vega\", Quantity[400000, \"km/s\"]]", "refused faster than light")]),
     Entry::run("MoonDistance[moon: MoonName, planet: MoonedPlanet] -> Length", "how far a moon is from its planet", Sourced, things::from_planet).cite(SHEETS)
         .ask(&["how (far|far away) is {moon} from {planet}", "distance (between|from|of) {moon} (and|to|from) {planet}"])
         .examples(&[("how far is titan from saturn", "Quantity[1221900, \"km\"]"), ("how far is titan from jupiter", "refused goes round Saturn")]),
@@ -283,6 +283,12 @@ const ENTRIES: &[Entry] = &[
     Entry::relation("TimesBrighter[bright: Number, faint: Number] -> Number", "how many times brighter one magnitude is than another", "100^((faint - bright)/5)").letters(&[("bright", "brighter magnitude"), ("faint", "fainter magnitude")]).cite(LIGHT)
         .ask(&["brightness ratio of two stars|magnitude ratio", "how (many times|much) brighter is (a star of|) magnitude {bright} than (a star of|) magnitude {faint}", "how (many times|much) brighter is magnitude {bright} than {faint}", "brightness ratio of (magnitude|magnitudes) {bright} and [magnitude] {faint}"])
         .examples(&[("how much brighter is magnitude 1 than magnitude 6", "100")]),
+    Entry::relation("MagnitudeStep[difference: Number] -> Number", "how many times brighter a star is for a difference in magnitude", "100^(difference/5)").letters(&[("difference", "difference in magnitude|magnitude difference|difference of magnitudes")]).cite(LIGHT)
+        .ask(&["(magnitude difference|difference in magnitude|difference of magnitudes|difference in magnitudes) (of|) {difference} (how many times brighter|in brightness|brightness ratio|as a ratio|how much brighter|)", "how (many times|much) brighter (is|for) [a] (magnitude difference|difference in magnitude|difference) of {difference} [magnitudes]"])
+        .examples(&[("magnitude difference of 5 how many times brighter", "100"), ("MagnitudeStep[10]", "10000")]),
+    Entry::relation("LineRedshift[observed: Length, emitted: Length] -> Number", "the redshift of a spectral line, from its wavelength here and at the source", "observed/emitted - 1").letters(&[("observed", "observed wavelength"), ("emitted", "emitted wavelength|rest wavelength")]).cite("OpenStax, Astronomy 2e, 5.6 and 26.5").valid(&["observed > Quantity[0, \"m\"]", "emitted > Quantity[0, \"m\"]"]).taken("Below zero it is a blueshift: the source comes nearer.")
+        .ask(&["redshift of a line|redshift of a spectral line", "redshift (of|for|from) [a line] [(at|of|from)] {emitted} (observed at|seen at|observed as|measured at|shifted to) {observed}", "redshift (of|for) [an] observed [wavelength] {observed} [and] (emitted|rest) [wavelength] {emitted}"])
+        .examples(&[("redshift of 500 nm observed at 600 nm", "1/5"), ("LineRedshift[Quantity[656, \"nm\"], Quantity[656, \"nm\"]]", "0")]),
     Entry::relation("ParallaxDistance[angle: Angle] -> Length", "how far a star is, from how much it seems to move as the Earth goes round the Sun", "Quantity[1, \"pc\"] Quantity[1, \"arcsec\"]/angle").letters(&[("angle", "parallax|parallax angle")]).cite(LIGHT).valid(&["angle > Quantity[0, \"deg\"]"]).units(&["pc", "ly"])
         .ask(&["distance of a star|star distance|parallax distance", "(distance|how far is a star) (from|with|for) [a] parallax [of] {angle}", "parallax [of] {angle} (distance|to distance|in light years|to light years|to parsecs)", "parallax (of|) {angle}"])
         .examples(&[("distance of a star with a parallax of 0.1 arcsec", "Quantity[10, \"pc\"]")]),

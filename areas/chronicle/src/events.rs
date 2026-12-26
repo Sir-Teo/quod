@@ -62,7 +62,7 @@ pub fn outcome(cx: &mut Cx, a: &[Expr]) -> R {
     let e = event(cx, &a[0])?;
     if e.result.is_empty() { return cx.refuse(No::Undefined, Say::raw(format!("The table names no winner of {}: either there was none, or the result needs more than a word", e.key))) }
     said(cx, e);
-    Ok(Out::Done(Expr::str(e.result)))
+    Ok(Out::Done(Expr::str(e.result.strip_prefix("won by ").unwrap_or(e.result))))
 }
 pub fn card(cx: &mut Cx, a: &[Expr]) -> R {
     let e = event(cx, &a[0])?;

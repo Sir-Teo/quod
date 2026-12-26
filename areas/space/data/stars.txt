@@ -1,7 +1,7 @@
-Named stars: names, constellations and brightness of the IAU Catalog of Star Names of 4 April 2022 (CC BY); distance, spectrum, temperature, size and mass of Wikidata of 25 December 2026 (CC0)
+Named stars: names, constellations and brightness of the IAU Catalog of Star Names of 4 April 2022 (CC BY), compared with the list of 25 December 2026; distance, spectrum, temperature, size and mass of Wikidata of 25 December 2026 (CC0)
 Sirius	alpha canis majoris|dog star	CMa	-1.45	8.60	A0mA1 Va+DA2	9800			With a white dwarf that goes round it in 50 years
 Canopus	alpha carinae	Car	-0.62	310	A9II	7560
-Alpha Centauri	alpha cen|rigil kentaurus|toliman|alpha centauri a|alpha centauri b	Cen	-0.27	4.39			1.23	1.1	Three stars: two like the Sun, which go round each other in about 80 years, and the faint Proxima Centauri, which is the nearest
+Alpha Centauri	alpha cen|rigil kentaurus|toliman|alpha centauri a|alpha centauri b	Cen	-0.27	4.37			1.23	1.1	Three stars: two like the Sun, which go round each other in about 80 years, and the faint Proxima Centauri, which is the nearest
 Proxima Centauri	proxima|proxima cen	Cen	11.01	4.25	M4.5		0.141	0.12
 Arcturus	alpha boötis	Boo	-0.05	36.7	K2IIIp	4250	25.4	1.3
 Vega	alpha lyrae	Lyr	0.03	25	A0Va	9550	2.82	2.13	In about 12,000 years it will be the star of the north
@@ -21,15 +21,15 @@ Fomalhaut	alpha piscis austrini	PsA	1.17	25
 Deneb	alpha cygni	Cyg	1.25	1600	A2Ia	8700	203	21	Its distance is hard to measure. Estimates go from about 1,400 to 2,600 light years
 Mimosa	beta crux|becrux	Cru	1.25	277	B1IV	26800		16
 Regulus	alpha leonis	Leo	1.36	78.3				3.8
-Adhara	epsilon canis majoris	CMa	1.50	430	B1.5II	22200	13.9	12.6
+Adhara	epsilon canis majoris	CMa	1.50	405	B1.5II	22200	13.9	12.6
 Castor	alpha geminorum	Gem	1.58	49.8	A1.5 IV+	9900	2.31	2.15
-Shaula	lambda scorpii	Sco	1.62	365
+Shaula	lambda scorpii	Sco	1.62	365					Its distance is hard to measure: Hipparcos found about 570 light years, the orbits of its stars give 365
 Gacrux	gamma crux|gamma crucis	Cru	1.59	88	M3.5III	3400	84	3
 Bellatrix	gamma orionis	Ori	1.64	252	B2V	21800	6	8.4
 Elnath	beta tauri	Tau	1.65	134	B7III	14000	4.2
 Miaplacidus	beta carinae	Car	1.67	113	A1III-	8870	6.8	3.5
 Alnilam	epsilon orionis	Ori	1.69	1200	B0Ia	24700	24	34.6	Its distance is hard to measure. Estimates go from about 1,200 to 2,000 light years
-Alnitak	zeta orionis	Ori	1.74	1300	O9.7Ib+B0III		20
+Alnitak	zeta orionis	Ori	1.74	1300	O9.7Ib+B0III		20		Its distance is hard to measure: Hipparcos found about 740 light years, a later measurement about 1,300
 Mirfak	alpha persei	Per	1.79	509	F3I	6580	55	7.3
 Dubhe	alpha ursae majoris	UMa	1.81	123	G9III+A7.5
 Alioth	epsilon ursae majoris	UMa	1.76	79.1	A1III-IVpkB9	9240	4.14	2.91
@@ -73,7 +73,7 @@ Teegarden's Star		Ari	15.1	12.50	M7.5		0.107	0.089
 UY Scuti		Sct	11.2	5900	M2/4I	3550	909	10	Once called the largest star. A better distance made it smaller
 VY Canis Majoris		CMa	7.95	1800	M2.5-4I		1420
 Stephenson 2-18	stephenson 2 dfk 1|stephenson 2 18	Sct		19000	M6		1840		Whether it is so far away, and therefore so large, is disputed
-Mu Cephei		Cep	4.08	6800	M2-Ia		762
+Mu Cephei	garnet star	Cep	4.08	6800	M2-Ia		762
 R136a1		Dor	12.8	160000	WN5h	53000	36	291
 TRAPPIST-1		Aqr	18.8	40.7	M8.0	2570	0.119	0.0898	A small red star with seven planets as large as the Earth
 51 Pegasi		Peg	5.46	50.6	G2V	5760	1.19	1.07
@@ -82,7 +82,7 @@ Crab Pulsar		Tau	16.5	6500	F				A neutron star that turns 30 times in a second, 
 Sagittarius A*	sagittarius a|sgr a*|sgr a|black hole in the center of the milky way|black hole in the centre of the milky way|black hole at the center of the milky way	Sgr		26000				4020000	No star, but the black hole in the middle of the Milky Way
 Cygnus X-1		Cyg	8.91	7300	O9.7Iabpvar	31000	21	14.8	A blue giant and a black hole, which go round each other. The figures are those of the giant
 Tabby's Star	boyajian's star|kic 8462852	Cyg		1400
-Thuban	alpha draconis	Dra	3.67	261	A0III	10400	3.4	2.8	The star of the north when the pyramids were built
+Thuban	alpha draconis	Dra	3.67	261	A0III	10400	3.4	2.8	The star of the north when the pyramids were built. Hipparcos had put it at 303 light years
 Alcyone	eta tauri	Tau	2.85	370	B7III	13500
 Gliese 581		Lib	10.6	20.5	M3.0	3320	0.3	0.31
 Van Maanen's Star		Psc	12.4	14.07	DZ	6110	0.009	0.7
@@ -109,7 +109,7 @@ Algenib	gamma pegasi	Peg	2.83
 Algorab	delta corvi	Crv	2.94
 Aljanah	epsilon cygni	Cyg	2.48
 Alkalurops	mu 1 boötis	Boo	4.31
-Alkaphrah	kappa ursae majoris	UMa	4.16
+Alkaphrah	kappa ursae majoris	UMa	3.55
 Alkarab	upsilon pegasi	Peg	4.42
 Alkes	alpha crateris	Crt	4.08
 Almaaz	epsilon aurigae	Aur	3.03
@@ -118,8 +118,8 @@ Alnair	alpha gruis	Gru	1.73
 Alnasl	gamma 2 sagittarii	Sgr	2.98
 Alniyat	sigma scorpii	Sco	2.90
 Alphecca	alpha coronae borealis	CrB	2.22
-Alpherg	eta piscium	Psc	3.83
-Alrakis	mu draconis	Dra	5.55
+Alpherg	eta piscium	Psc	3.62
+Alrakis	mu draconis	Dra	4.91
 Alrescha	alpha piscium	Psc	3.82
 Alruba		Dra	5.75
 Alsafi	sigma draconis	Dra	4.67
@@ -130,7 +130,7 @@ Alshat	nu capricorni	Cap	4.77
 Altais	delta draconis	Dra	3.07
 Alterf	lambda leonis	Leo	4.32
 Aludra	eta canis majoris	CMa	2.45
-Alula Australis	xi ursae majoris	UMa	4.41
+Alula Australis	xi ursae majoris	UMa	3.79
 Alula Borealis	nu ursae majoris	UMa	3.49
 Alya	theta 1 serpentis	Ser	4.62
 Alzirr	xi geminorum	Gem	3.35
@@ -154,7 +154,7 @@ Atria	alpha trianguli australis	TrA	1.91
 Avior	epsilon carinae	Car	1.86
 Azelfafage	pi 1 cygni	Cyg	4.69
 Azha	eta eridani	Eri	3.89
-Azmidi	xi puppis	Pup	3.45
+Azmidi	xi puppis	Pup	3.30
 Baten Kaitos	zeta ceti	Cet	3.74
 Beemim	upsilon 3 eridani	Eri	3.97
 Beid	omicron 1 eridani	Eri	4.04
@@ -169,7 +169,7 @@ Cebalrai	beta ophiuchi	Oph	2.76
 Celaeno		Tau	5.45
 Cervantes	mu arae	Ara	5.15
 Chalawan		UMa	5.03
-Chamukuy	theta 2 tauri	Tau	3.73
+Chamukuy	theta 2 tauri	Tau	3.41
 Chara	beta canum venaticorum	CVn	4.24
 Chechia		Aql	6.44
 Chertan	theta leonis	Leo	3.33
@@ -181,7 +181,7 @@ Cursa	beta eridani	Eri	2.78
 Dabih	beta 1 capricorni	Cap	3.05
 Dalim	alpha fornacis	For	3.86
 Deneb Algedi	delta capricorni	Cap	2.85
-Diadem	alpha comae berenices	Com	4.85
+Diadem	alpha comae berenices	Com	4.32
 Dschubba	delta scorpii	Sco	2.29
 Dziban	psi 1 draconis	Dra	4.57
 Edasich	iota draconis	Dra	3.29
@@ -216,7 +216,7 @@ Iklil	rho scorpii	Sco	3.87
 Imai	delta crux	Cru	2.75
 Intercrus		UMa	5.41
 Izar	epsilon boötis	Boo	2.35
-Jabbah	nu scorpii	Sco	4.50
+Jabbah	nu scorpii	Sco	4.35
 Jishui	omicron geminorum	Gem	4.89
 Kaffaljidhma	gamma ceti	Cet	3.56
 Kang	kappa virginis	Vir	4.18
@@ -266,7 +266,7 @@ Muliphein	gamma canis majoris	CMa	4.11
 Muphrid	eta boötis	Boo	2.68
 Muscida	omicron ursae majoris	UMa	3.35
 Musica		Del	5.48
-Nahn	xi cancri	Cnc	5.70
+Nahn	xi cancri	Cnc	5.15
 Naos	zeta puppis	Pup	2.21
 Nashira	gamma capricorni	Cap	3.69
 Nekkar	beta boötis	Boo	3.49
@@ -274,7 +274,7 @@ Nembus		And	3.59
 Nganurganity	sigma canis majoris	CMa	3.49
 Nihal	beta leporis	Lep	2.83
 Nunki	sigma sagittarii	Sgr	2.05
-Nusakan	beta coronae borealis	CrB	3.90
+Nusakan	beta coronae borealis	CrB	3.68
 Okab	zeta aquilae	Aql	2.99
 Paikauhale	tau scorpii	Sco	2.82
 Peacock	alpha pavonis	Pav	1.94
@@ -286,7 +286,7 @@ Pipirima	mu 2 scorpii	Sco	3.56
 Pleione		Tau	5.05
 Polaris Australis	sigma octantis	Oct	5.45
 Polis	mu sagittarii	Sgr	3.84
-Porrima	gamma virginis	Vir	3.44
+Porrima	gamma virginis	Vir	2.74
 Praecipua		LMi	3.79
 Prima Hyadum	gamma tauri	Tau	3.65
 Propus	eta geminorum	Gem	3.32
@@ -333,7 +333,7 @@ Tania Borealis	lambda ursae majoris	UMa	3.45
 Tarazed	gamma aquilae	Aql	2.72
 Tarf	beta cancri	Cnc	3.53
 Taygeta		Tau	4.30
-Tegmine	zeta 1 cancri	Cnc	5.24
+Tegmine	zeta 1 cancri	Cnc	4.67
 Tejat	mu geminorum	Gem	2.87
 Terebellum	omega sagittarii	Sgr	4.70
 Theemin	upsilon 2 eridani	Eri	3.81
@@ -357,7 +357,7 @@ Xuange	lambda boötis	Boo	4.18
 Yed Posterior	epsilon ophiuchi	Oph	3.23
 Yed Prior	delta ophiuchi	Oph	2.73
 Yildun	delta ursae minoris	UMi	4.35
-Zaniah	eta virginis	Vir	4.60
+Zaniah	eta virginis	Vir	3.90
 Zaurak	gamma eridani	Eri	2.97
 Zavijava	beta virginis	Vir	3.59
 Zhang	upsilon 1 hydrae	Hya	4.11

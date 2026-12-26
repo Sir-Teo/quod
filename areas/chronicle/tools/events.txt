@@ -1,102 +1,102 @@
-# title of the article, days, other names, who won, a remark, ! if the days are settled by hand or J for a day of the Julian calendar after 1582
-World War I	1914-07-28..1918-11-11	first world war|ww1|wwi|world war one|great war|world war 1	won by Allied Powers
-World War II	1939-09-01..1945-09-02	second world war|ww2|wwii|world war two|world war 2	won by Allies
-Attack on Pearl Harbor	1941-12-07	pearl harbor|pearl harbour|bombing of pearl harbor|attack on pearl harbour|japan attack pearl harbor|japan bomb pearl harbor|the japanese attack pearl harbor	won by Japan
-Normandy landings	1944-06-06	d-day|d day|dday|normandy invasion|invasion of normandy|operation neptune	won by Allies
+# title, days, other names, who won, a remark, ! or J (a day of the Julian calendar after 1582) and perhaps the sort, the source in which the date was looked up if Wikidata does not say it, the site if Wikidata has none that people would look for
+World War I	1914-07-28..1918-11-11	first world war|ww1|wwi|world war one|great war|world war 1	won by Allied Powers				Europe, the Middle East and Africa
+World War II	1939-09-01..1945-09-02	second world war|ww2|wwii|world war two|world war 2	won by Allies				Europe, Asia, Africa and the oceans
+Attack on Pearl Harbor	1941-12-07	pearl harbor|pearl harbour|bombing of pearl harbor|attack on pearl harbour|japan attack pearl harbor|japan bomb pearl harbor|the japanese attack pearl harbor	won by Japan				Pearl Harbor, Hawaii
+Normandy landings	1944-06-06	d-day|d day|dday|normandy invasion|invasion of normandy|operation neptune	won by Allies				Normandy, France
 Operation Overlord	1944-06-06..1944-08-30		won by Allies
-Operation Barbarossa	1941-06-22..1941-12-05	german invasion of the soviet union|invasion of russia
-Battle of Stalingrad	1942-08-23..1943-02-02	stalingrad	won by Soviet Union	Some count it from 17 July 1942, when the fighting before the city began	!
+Operation Barbarossa	1941-06-22..1941-12-05	german invasion of the soviet union|invasion of russia					Soviet Union
+Battle of Stalingrad	1942-08-23..1943-02-02	stalingrad	won by Soviet Union	Some count it from 17 July 1942, when the fighting before the city began	!		Stalingrad, today's Volgograd, Russia
 Battle of Britain	1940-07-10..1940-10-31		won by United Kingdom
-Battle of the Bulge	1944-12-16..1945-01	ardennes offensive	won by Allies	The end is given as 25 or 28 January	!
+Battle of the Bulge	1944-12-16..1945-01	ardennes offensive	won by Allies	The end is given as 25 or 28 January	!		Ardennes, in Belgium and Luxembourg
 Battle of Midway	1942-06-04..1942-06-07	midway	won by United States
-Battle of Iwo Jima	1945-02-19..1945-03-26	iwo jima	won by United States
-Battle of Okinawa	1945-04-01..1945-06-22		won by Allies
+Battle of Iwo Jima	1945-02-19..1945-03-26	iwo jima	won by United States			history.com, article "Battle of Iwo Jima"
+Battle of Okinawa	1945-04-01..1945-06-22		won by Allies	The last fighting was mopped up until the end of June; some count to 21 or 23 June		history.navy.mil, "Battle of Okinawa"
 Battle of Berlin	1945-04-16..1945-05-02	fall of berlin	won by Soviet Union
-Battle of France	1940-05-10..1940-06-25	fall of france	won by Germany
+Battle of France	1940-05-10..1940-06-25	fall of france	won by Germany				France and the Low Countries
 Battle of Kursk	1943-07-05..1943-08-23	kursk	won by Soviet Union
-Siege of Leningrad	1941-09-08..1944-01-27	leningrad	won by Soviet Union
+Siege of Leningrad	1941-09-08..1944-01-27	leningrad	won by Soviet Union				Leningrad, today's Saint Petersburg, Russia
 Dunkirk evacuation	1940-05-26..1940-06-04	dunkirk|operation dynamo
 Invasion of Poland	1939-09-01..1939-10-06	german invasion of poland|hitler invade poland|germany invade poland	won by Germany and the Soviet Union
 Second Battle of El Alamein	1942-10-23..1942-11	battle of el alamein|el alamein	won by Allies	The end is given as 4 or 11 November	!
 Battle of Monte Cassino	1944-01-17..1944-05-18	monte cassino	won by Allies
-Operation Market Garden	1944-09-17..1944-09-25	battle of arnhem|market garden	won by Germany
+Operation Market Garden	1944-09-17..1944-09-26	battle of arnhem|market garden	won by Germany	The last soldiers were brought back over the Rhine in the night to 26 September
 Liberation of Paris	1944-08-19..1944-08-25		won by Allies
 Guadalcanal campaign	1942-08-07..1943-02-09	guadalcanal|battle of guadalcanal	won by Allies
 Battle of the Atlantic	1939-09-03..1945-05-08		won by Allies
 The Blitz	1940-09-07..1941-05	blitz|london blitz		The end is given as 11 or 16 May	!
-Atomic bombings of Hiroshima and Nagasaki	1945-08-06..1945-08-09	hiroshima|nagasaki|atomic bomb|bombing of hiroshima|hiroshima bombing|atomic bombing|atomic bombings|atomic bombing of hiroshima|dropping of the atomic bomb
+Atomic bombings of Hiroshima and Nagasaki	1945-08-06..1945-08-09	hiroshima|nagasaki|atomic bomb|bombing of hiroshima|hiroshima bombing|atomic bombing|atomic bombings|atomic bombing of hiroshima|dropping of the atomic bomb					Hiroshima and Nagasaki, Japan
 Victory in Europe Day	1945-05-08	ve day|v-e day
 Surrender of Japan	1945-09-02	japanese surrender|vj day|v-j day
-Yalta Conference	1945-02-04..1945-02-11
-Potsdam Conference	1945-07-17..1945-08-02
-The Holocaust	1941..1945	holocaust|shoah
+Yalta Conference	1945-02-04..1945-02-11						Yalta, Crimea
+Potsdam Conference	1945-07-17..1945-08-02						Potsdam, Germany
+The Holocaust	1933..1945	holocaust|shoah		From the first persecution under Hitler; the mass murder began in 1941		encyclopedia.ushmm.org, "Introduction to the Holocaust"	German-occupied Europe
 Kristallnacht	1938-11-09..1938-11-10	night of broken glass|crystal night
 Nuremberg trials	1945-11-20..1946-10-01	nuremberg trial
 Warsaw Uprising	1944-08-01..1944-10-02		won by Germany
 Warsaw Ghetto Uprising	1943-04-19..1943-05-16		won by Germany
-Munich Agreement	1938-09-30
+Munich Agreement	1938-09-30						Munich, Germany
 Molotov–Ribbentrop Pact	1939-08-23	hitler-stalin pact|german-soviet pact
 Bombing of Dresden	1945-02-13..1945-02-15	dresden bombing
 Katyn massacre	1940-04..1940-05
-Assassination of Archduke Franz Ferdinand	1914-06-28	assassination of franz ferdinand|sarajevo assassination|killing of franz ferdinand
-Battle of the Somme	1916-07-01..1916-11-18	somme
+Assassination of Archduke Franz Ferdinand	1914-06-28	assassination of franz ferdinand|sarajevo assassination|killing of franz ferdinand					Sarajevo, Bosnia
+Battle of the Somme	1916-07-01..1916-11-18	somme				nam.ac.uk, "Battle of the Somme"
 Battle of Verdun	1916-02-21..1916-12-18	verdun	won by France
-First Battle of the Marne	1914-09-05..1914-09-12	battle of the marne	won by France and the United Kingdom	Some count it to 14 September	!
+First Battle of the Marne	1914-09..1914-09-12	battle of the marne	won by France and the United Kingdom	The beginning is put between 5 and 8 September	!		on the Marne, east of Paris, France
 Battle of Passchendaele	1917-07-31..1917-11-10	passchendaele|third battle of ypres
-Gallipoli campaign	1915-02-19..1916-01-09	gallipoli|battle of gallipoli	won by Ottoman Empire
+Gallipoli campaign	1915-04-25..1916-01-09	gallipoli|battle of gallipoli	won by Ottoman Empire	From the landing on 25 April; an attack by ships alone had come before it, in February and March		nam.ac.uk, "Gallipoli campaign"
 Battle of Jutland	1916-05-31..1916-06-01	jutland
-Battle of Tannenberg	1914-08-26..1914-08-30	tannenberg	won by Germany
+Battle of Tannenberg	1914-08..1914-08-30	tannenberg	won by Germany	The beginning is put between 23 and 26 August
 Armistice of 11 November 1918	1918-11-11	armistice|armistice of 1918|armistice day|first armistice
-Treaty of Versailles	1919-06-28	versailles treaty|peace of versailles
-Christmas truce	1914-12-24..1914-12-26
-Armenian genocide	1915..1917
-Russian Revolution	1917-03-08..1922-10-25			With the civil war. The two revolutions themselves were in 1917: 8 to 16 March and 7 November by the calendar of today, in February and October by the one of Russia at that time	!
+Treaty of Versailles	1919-06-28	versailles treaty|peace of versailles					Hall of Mirrors, Versailles, France
+Christmas truce	1914-12			In many places on Christmas Eve and Christmas Day			Western Front, in Belgium and France
+Armenian genocide	1915-04-24..1923			Most of the killing was from the spring of 1915 to the autumn of 1916		for the remark encyclopedia.ushmm.org, "The Armenian Genocide (1915-16): Overview"	Ottoman Empire
+Russian Revolution	1917..1922			With the civil war. The two revolutions themselves were in 1917: 8 to 16 March and 7 November by the calendar of today, in February and October by the one of Russia at that time	!
 October Revolution	1917-11-07	bolshevik revolution|november revolution in russia	won by Bolsheviks	25 October by the calendar that Russia still had	!
 February Revolution	1917-03-08..1917-03-16			23 February to 3 March by the calendar that Russia still had	!
 Russian Civil War	1917-11-07..1922-10-25		won by Bolsheviks
-Murder of the Romanov family	1918-07-17	murder of the romanov family|murder of the romanovs|death of the romanovs			!
+Murder of the Romanov family	1918-07-17	murder of the romanov family|murder of the romanovs|death of the romanovs		In the night from 16 to 17 July; by the calendar that Russia had used until February, 4 July	!	history.com, "Romanov family executed", which has the night of 16 July
 Spanish flu	1918..1920	1918 flu pandemic|spanish influenza|spanish flu pandemic|1918 influenza pandemic
 Cold War	1947..1991			It has no first and last day on which everybody agrees; it is often counted from March 1947 to the end of the Soviet Union on 26 December 1991	!
-Fall of the Berlin Wall	1989-11-09	berlin wall|berlin wall came down|end of the berlin wall|opening of the berlin wall
-German reunification	1990-10-03	reunification of germany		The wall had opened on 9 November 1989	!
+Fall of the Berlin Wall	1989-11-09	berlin wall|berlin wall came down|fall of berlin wall|end of the berlin wall|opening of the berlin wall
+German reunification	1990-10-03	reunification of germany|germany reunify|germany reunite|germany reunified|germany was reunified		The wall had opened on 9 November 1989	!
 Berlin Blockade	1948-06-24..1949-05-12	berlin airlift
-Cuban Missile Crisis	1962-10-16..1962-10-28
-Bay of Pigs Invasion	1961-04-17..1961-04-20	bay of pigs	won by Cuba
-Korean War	1950-06-25..1953-07-27		no winner: an armistice
-Vietnam War	1955-11-01..1975-04-30		won by North Vietnam
+Cuban Missile Crisis	1962-10-14..1962-10-28			From the first pictures of the missiles, taken by an aeroplane on 14 October; others count thirteen days from 16 October, when the president saw them		history.state.gov, Milestones, "The Cuban Missile Crisis, October 1962"	Cuba
+Bay of Pigs Invasion	1961-04-17..1961-04-20	bay of pigs	won by Cuba				Bay of Pigs, Cuba
+Korean War	1950-06-25..1953-07-27		no winner: an armistice				Korea
+Vietnam War	1955-11-01..1975-04-30		won by North Vietnam				Vietnam, Laos and Cambodia
 Tet Offensive	1968-01-30..1968-09-23			The first and strongest phase ended in March	!
 Fall of Saigon	1975-04-30	capture of saigon|saigon fall	won by North Vietnam
 Battle of Dien Bien Phu	1954-03-13..1954-05-07	dien bien phu	won by Viet Minh
 Prague Spring	1968-01-05..1968-08-21
-Hungarian Revolution of 1956	1956-10-23..1956-11	hungarian uprising|hungarian revolution	won by Soviet Union	The Soviet attack on Budapest began on 4 November	!
-Dissolution of the Soviet Union	1988-11-16..1991-12-26	collapse of the soviet union|fall of the soviet union|end of the soviet union|breakup of the soviet union|collapse of the ussr|fall of the ussr|end of the ussr
-Chernobyl disaster	1986-04-26	chernobyl|chernobyl accident|chernobyl nuclear disaster|chernobyl explosion
-Fukushima nuclear accident	2011-03-11	fukushima|fukushima disaster|fukushima nuclear disaster
+Hungarian Revolution of 1956	1956-10-23..1956-11	hungarian uprising|hungarian revolution	won by Soviet Union	The Soviet attack on Budapest began on 4 November	!		Hungary
+Dissolution of the Soviet Union	1991-12-26	collapse of the soviet union|fall of the soviet union|end of the soviet union|breakup of the soviet union|collapse of the ussr|fall of the ussr|end of the ussr		Gorbachev resigned and the flag came down on 25 December; the first republics had declared themselves sovereign from 1988		for the remark history.com, "Collapse of the Soviet Union"
+Chernobyl disaster	1986-04-26	chernobyl|chernobyl accident|chernobyl nuclear disaster|chernobyl explosion					Chernobyl nuclear power plant near Pripyat, in today's Ukraine
+Fukushima nuclear accident	2011-03-11	fukushima|fukushima disaster|fukushima nuclear disaster					Fukushima, Japan
 Three Mile Island accident	1979-03-28	three mile island
 Sputnik 1	1957-10-04	sputnik|launch of sputnik|sputnik launch|first satellite
 Vostok 1	1961-04-12	first human spaceflight|gagarin's flight
 Space Shuttle Challenger disaster	1986-01-28	challenger disaster|challenger explosion|challenger
 Space Shuttle Columbia disaster	2003-02-01	columbia disaster|columbia
-Assassination of John F. Kennedy	1963-11-22	kennedy assassination|jfk assassination|assassination of jfk|assassination of president kennedy|death of jfk|assassination of john kennedy|assassination of kennedy
+Assassination of John F. Kennedy	1963-11-22	kennedy assassination|jfk assassination|assassination of jfk|assassination of president kennedy|death of jfk|assassination of john kennedy|assassination of kennedy					Dallas, Texas
 Assassination of Martin Luther King Jr.	1968-04-04	assassination of martin luther king|martin luther king assassination|mlk assassination|assassination of mlk
 Assassination of Robert F. Kennedy	1968-06-05	assassination of bobby kennedy|rfk assassination
-Assassination of Abraham Lincoln	1865-04-14	lincoln assassination|assassination of lincoln
+Assassination of Abraham Lincoln	1865-04-14..1865-04-15	lincoln assassination|assassination of lincoln		He was shot in the evening of 14 April and died in the morning of 15 April		nps.gov, Ford's Theatre
 Assassination of Mahatma Gandhi	1948-01-30	gandhi assassination|assassination of gandhi
 Assassination of Julius Caesar	-0044-03-15	ides of march|assassination of caesar|caesar's assassination|murder of caesar|murder of julius caesar|death of caesar
 March on Washington	1963-08-28	march on washington|i have a dream|i have a dream speech
 Montgomery bus boycott	1955-12-05..1956-12-20
-Woodstock	1969-08-15..1969-08-18	woodstock festival			!
+Woodstock	1969-08-15..1969-08-18	woodstock festival			!		Bethel, New York
 Watergate scandal	1972-06-17..1974-08-09	watergate
-Iranian Revolution	1978-01-07..1979-02-11	islamic revolution|iran revolution
+Iranian Revolution	1978-01..1979-02	islamic revolution|iran revolution					Iran
 Iran hostage crisis	1979-11-04..1981-01-20
 Iran–Iraq War	1980-09-22..1988-08-20	iran iraq war	no winner: a ceasefire
 Falklands War	1982-04-02..1982-06-14	falklands conflict	won by United Kingdom
-Gulf War	1990-08-02..1991-02-28	first gulf war|persian gulf war|desert storm|operation desert storm	won by the coalition led by the United States	The attack of the coalition began on 17 January 1991	!
-1989 Tiananmen Square protests and massacre	1989-04-15..1989-06-04	tiananmen square|tiananmen square massacre|tiananmen massacre|tiananmen square protests|tiananmen
+Gulf War	1990-08-02..1991-02-28	first gulf war|persian gulf war|desert storm|operation desert storm	won by the coalition led by the United States	The attack of the coalition began on 17 January 1991	!		Kuwait and Iraq
+1989 Tiananmen Square protests and massacre	1989-04-15..1989-06-04	tiananmen square|tiananmen square massacre|tiananmen massacre|tiananmen square protests|tiananmen					Tiananmen Square, Beijing, China
 Soviet–Afghan War	1979-12..1989-02-15	soviet afghan war|soviet invasion of afghanistan	won by Afghan mujahideen		!
 Six-Day War	1967-06-05..1967-06-10	six day war|1967 war	won by Israel
-Yom Kippur War	1973-10-06..1973-10-25	october war|ramadan war|1973 arab-israeli war
-Suez Crisis	1956-10-29..1956-11-07
+Yom Kippur War	1973-10-06..1973-10-25	october war|ramadan war|1973 arab-israeli war				history.state.gov, Milestones, "The 1973 Arab-Israeli War"	Sinai Peninsula and Golan Heights
+Suez Crisis	1956-10-29..1956-11-07						Egypt
 1948 Arab–Israeli War	1948-05-15..1949-03-10	first arab-israeli war|arab-israeli war|1948 arab israeli war	won by Israel
 Oklahoma City bombing	1995-04-19
 Bosnian War	1992-04-06..1995-12-14	war in bosnia|bosnia war		The peace was agreed in Dayton on 21 November and signed in Paris on 14 December 1995	!
@@ -104,38 +104,38 @@ Srebrenica massacre	1995-07-11..1995-07-22	srebrenica|srebrenica genocide
 Rwandan genocide	1994-04-07..1994-07	genocide in rwanda|rwanda genocide			!
 Death of Diana, Princess of Wales	1997-08-31	death of princess diana|princess diana death|princess diana's death|death of diana
 Handover of Hong Kong	1997-07-01	hong kong handover
-September 11 attacks	2001-09-11	9/11|9/11 attacks|nine eleven|911 attacks|september 11|world trade center attack|twin towers attack|attack on the twin towers
+September 11 attacks	2001-09-11	9/11|9/11 attacks|nine eleven|911 attacks|september 11|world trade center attack|twin towers attack|attack on the twin towers					New York, Arlington in Virginia and Shanksville in Pennsylvania
 War in Afghanistan (2001–2021)	2001-10-07..2021-08-30	war in afghanistan|afghanistan war|afghan war	won by Taliban	From the first air strikes to the departure of the last American soldiers	!
-Iraq War	2003-03-20..2011-12-18	second gulf war|war in iraq|invasion of iraq
+Iraq War	2003-03-20..2011-12-15	second gulf war|war in iraq|invasion of iraq		The American mission ended with a ceremony on 15 December; the last soldiers left on 18 December		for the remark the Army News Service of 19 December 2011
 2004 Indian Ocean earthquake and tsunami	2004-12-26	2004 tsunami|indian ocean tsunami|boxing day tsunami|tsunami of 2004|asian tsunami
 Hurricane Katrina	2005-08-23..2005-08-31	katrina
-7 July 2005 London bombings	2005-07-07	7/7|london bombings|7/7 bombings
+7 July 2005 London bombings	2005-07-07	7/7|london bombings|7/7 bombings					London, England
 2010 Haiti earthquake	2010-01-12	haiti earthquake
 2011 Tōhoku earthquake and tsunami	2011-03-11	japan earthquake|2011 japan earthquake|tohoku earthquake|2011 tsunami
 Arab Spring	2010-12-17..2012-12
-2008 financial crisis	2007..2009	financial crisis of 2008|global financial crisis|financial crisis
+2008 financial crisis	2007..2009	financial crisis of 2008|global financial crisis|financial crisis				federalreservehistory.org, "The Great Recession"
 Bankruptcy of Lehman Brothers	2008-09-15	collapse of lehman brothers|lehman brothers collapse|lehman brothers
 Killing of Osama bin Laden	2011-05-02	death of osama bin laden|death of bin laden|osama bin laden death
 Brexit	2020-01-31	uk leaving the eu|britain leaving the eu
 2016 United Kingdom European Union membership referendum	2016-06-23	brexit referendum|brexit vote
-COVID-19 pandemic	2019-12..2023-05	covid|covid-19|covid 19|coronavirus|corona|corona pandemic|coronavirus pandemic|covid pandemic		It spread from December 2019 and was called a pandemic on 11 March 2020; the World Health Organization ended the emergency on 5 May 2023	!
+COVID-19 pandemic	2019-12..2023-05	covid|covid-19|covid 19|coronavirus|corona|corona pandemic|coronavirus pandemic|covid pandemic		It spread from December 2019 and was called a pandemic on 11 March 2020; the World Health Organization ended the emergency on 5 May 2023	!		the whole world; first known in Wuhan, China
 January 6 United States Capitol attack	2021-01-06	january 6 attack|capitol riot|storming of the capitol|january 6
 Fall of Kabul (2021)	2021-08-15	fall of kabul	won by Taliban
-Death and state funeral of Elizabeth II	2022-09-08..2022-09-19	death of queen elizabeth|death of elizabeth ii		She died on 8 September; the funeral was on 19 September	!
-Notre-Dame fire	2019-04-15	notre dame fire|fire of notre dame
-Murder of George Floyd	2020-05-25	death of george floyd|murder of george floyd|george floyd
+Death and state funeral of Elizabeth II	2022-09-08	death of queen elizabeth|death of elizabeth ii		The funeral was on 19 September	!
+Notre-Dame fire	2019-04-15	notre dame fire|fire of notre dame					Paris, France
+Murder of George Floyd	2020-05-25	death of george floyd|murder of george floyd|george floyd					Minneapolis, Minnesota
 Grenfell Tower fire	2017-06-14	grenfell
-2020 Beirut explosion	2020-08-04	beirut explosion
+2020 Beirut explosion	2020-08-04	beirut explosion					Beirut, Lebanon
 October 7 attacks	2023-10-07	october 7|october 7 attack|hamas attack on israel			!
-Battle of Hastings	1066-10-14	hastings	won by Normandy
-Norman Conquest	1066..1072	norman conquest of england	won by Normandy
-Magna Carta	1215-06-15	signing of magna carta|signing of the magna carta
-Black Death	1346..1353	the plague|bubonic plague|great plague of europe
-Hundred Years' War	1337-05-24..1453-10-19	hundred years war|100 years war|100 years' war	won by France
+Battle of Hastings	1066-10-14	hastings	won by Normandy				near Hastings, in today's town of Battle, England
+Norman Conquest	1066..1075	norman conquest of england	won by Normandy	The battle of Hastings was on 14 October 1066; how long the conquest went on is counted in different ways
+Magna Carta	1215-06-15	signing of magna carta|signing of the magna carta					Runnymede, England
+Black Death	1346..1353	the plague|bubonic plague|great plague of europe					Europe, Asia and North Africa
+Hundred Years' War	1337..1453	hundred years war|100 years war|100 years' war	won by France	Not one war but several with truces between them		history.com, "Hundred Years' War"	France, mostly
 Battle of Agincourt	1415-10-25	agincourt	won by England
 Battle of Crécy	1346-08-26	crecy	won by England
 Battle of Poitiers	1356-09-19	poitiers	won by England
-Siege of Orléans (1428–1429)	1428-10-12..1429-05-08	siege of orleans	won by France		!
+Siege of Orléans (1428–1429)	1428-10-12..1429-05-08	siege of orleans	won by France		!	Wikidata, which has both days by the calendar of today
 Wars of the Roses	1455-05-22..1487-06-16	war of the roses
 Battle of Bosworth Field	1485-08-22	battle of bosworth|bosworth	won by Henry Tudor
 Battle of Bannockburn	1314-06-23..1314-06-24	bannockburn	won by Scotland
@@ -143,163 +143,163 @@ Battle of Stirling Bridge	1297-09-11	stirling bridge	won by Scotland
 Battle of Culloden	1746-04-16	culloden	won by the British government		J
 Peasants' Revolt	1381-05-30..1381-11	peasants revolt
 First Crusade	1096..1099		won by the crusaders
-Second Crusade	1147..1150
+Second Crusade	1147..1149
 Third Crusade	1189..1192
 Fourth Crusade	1202..1204
 Crusades	1095..1291	the crusades
 Siege of Jerusalem (1099)	1099-06-07..1099-07-15	siege of jerusalem	won by the crusaders
 Fall of Constantinople	1453-05-29	conquest of constantinople|siege of constantinople|capture of constantinople|constantinople fall	won by Ottoman Empire	The siege had begun on 6 April	!
-Fall of the Western Roman Empire	0476-09-04	fall of rome|collapse of the roman empire|fall of the roman empire		The day on which Odoacer deposed the last emperor in the west, Romulus Augustulus. The decline had taken more than a century, and the empire in the east lasted until 1453	!
+Fall of the Western Roman Empire	0476-09-04	fall of rome|collapse of the roman empire|fall of the roman empire		The day on which Odoacer deposed the last emperor in the west, Romulus Augustulus. The decline had taken more than a century, and the empire in the east lasted until 1453	!		Ravenna, Italy
 Battle of Tours	0732-10-10	battle of poitiers 732	won by the Franks
-Battle of Lepanto	1571-10-07	lepanto	won by the Holy League
-Battle of Grunwald	1410-07-15	grunwald|first battle of tannenberg	won by Poland and Lithuania
+Battle of Lepanto	1571-10-07	lepanto	won by the Holy League				Gulf of Patras, Greece
+Battle of Grunwald	1410-07-15	grunwald|first battle of tannenberg	won by Poland and Lithuania				near Grunwald, in today's Poland
 Battle of Mohács	1526-08-29	battle of mohacs|mohacs	won by Ottoman Empire
-Battle of Vienna	1683-09-12	siege of vienna|second siege of vienna	won by the Holy Roman Empire and Poland
+Battle of Vienna	1683-09-12	siege of vienna|second siege of vienna	won by the Holy Roman Empire and Poland				Vienna, Austria
 Siege of Vienna (1529)	1529-09-27..1529-10-15	first siege of vienna	won by Habsburg Monarchy
-Mongol conquests	1206..1368	mongol invasions
+Mongol conquests	1206..1405	mongol invasions		To the death of Timur; others end them with the fall of the Yuan dynasty in 1368
 Granada War	1482..1492-01-02
-Reconquista	0711..1492-01-02			From the arrival of the Muslim armies to the fall of Granada	!
-Spanish Inquisition	1478-11-01..1834-07-15			From the bull of the pope to the last abolition	!
-Voyages of Christopher Columbus	1492-08-03..1504-11-07	columbus' voyages|columbus discover america|discovery of america|columbus sail to america|columbus reach america|columbus arrive in america
-Reformation	1517-10-31..1648	protestant reformation
+Reconquista	0722..1492-01-02			From the battle of Covadonga to the fall of Granada; others count from the arrival of the Muslim armies in 711	!
+Spanish Inquisition	1478..1834			From the bull of the pope to the last abolition	!
+Voyages of Christopher Columbus	1492-08-03..1504	columbus' voyages|voyages of columbus|columbus voyages		He reached America on 12 October 1492; the last of his four voyages ended in 1504		history.com, "Columbus reaches the New World"
+Reformation	1517-10-31..1648	protestant reformation					Wittenberg, Germany, and then much of Europe
 Ninety-five Theses	1517-10-31	95 theses|ninety five theses
-Diet of Worms	1521-01-28..1521-05-25
+Diet of Worms	1521-01..1521-05			Luther spoke before it in April; the edict against him came out on 26 May		for the remark worms.de, "The 1521 Diet of Worms"
 German Peasants' War	1524..1525
-Spanish Armada	1588-07-31..1588-08-08	armada	won by England
-Gunpowder Plot	1605-11-05	guy fawkes|gunpowder treason|guy fawkes plot			J
-Thirty Years' War	1618-05-23..1648-10-24	thirty years war|30 years war|30 years' war
-Peace of Westphalia	1648-10-24	treaty of westphalia
-Defenestrations of Prague	1618-05-23	defenestration of prague		The one that led to the Thirty Years' War; others were in 1419 and 1483	!
+Spanish Armada	1588	armada	won by England	The English navy began the fight on 31 July, and the battle of Gravelines was on 8 August; 21 and 29 July by the calendar of England then		history.com, "Spanish Armada defeated"
+Gunpowder Plot	1605-11-05	guy fawkes|gunpowder treason|guy fawkes plot			J		London, England
+Thirty Years' War	1618-05-23..1648-10-24	thirty years war|30 years war|30 years' war		From the defenestration of Prague to the Peace of Westphalia		germanhistorydocs.org, "Defenestration of Prague on May 23, 1618"; the end as in the row of the Peace of Westphalia
+Peace of Westphalia	1648-10-24	treaty of westphalia					Münster and Osnabrück, in today's Germany
+Defenestrations of Prague	1618-05-23	defenestration of prague		The one that led to the Thirty Years' War; others were in 1419 and 1483	!	germanhistorydocs.org, "Defenestration of Prague on May 23, 1618"
 Eighty Years' War	1568..1648-01-30	dutch revolt|80 years war|eighty years war	won by the Netherlands	Some count it from the unrest of 1566	!
-English Civil War	1642-08-22..1651-09-03	civil war in england	won by Parliament		J
+English Civil War	1642..1651	civil war in england	won by Parliament	Three wars, from the summer of 1642 to the battle of Worcester in September 1651	J
 Battle of Naseby	1645-06-14	naseby	won by Parliament
-Trial and execution of Charles I	1649-01-30				J
+Trial and execution of Charles I	1649-01-30			The day of the execution. England still began the year in March, so papers of the time have 1648	J	history.com, "King Charles I executed for treason"
 Great Fire of London	1666-09-02..1666-09-06	fire of london			J
 Great Plague of London	1665..1666	plague of london
 Glorious Revolution	1688..1689			William of Orange landed on 5 November 1688 by the calendar of England then, 15 November by ours	!
-Salem witch trials	1692-02..1693-05	salem witch trial
+Salem witch trials	1692-02..1693-05	salem witch trial					Salem, Massachusetts
 Acts of Union 1707	1707-05-01	act of union|acts of union
 War of the Spanish Succession	1701..1714			Ended by the treaties of Utrecht in 1713, Rastatt and Baden in 1714	!
 Great Northern War	1700-02-22..1721-09-10
 Battle of Poltava	1709-06-27	poltava	won by Russia		J
 War of the Austrian Succession	1740-12-16..1748-10-18
 Seven Years' War	1756-05-17..1763-02-15	seven years war		The peace of Paris was signed on 10 February 1763, that of Hubertusburg on 15 February	!
-1755 Lisbon earthquake	1755-11-01	lisbon earthquake
-Industrial Revolution	1760..1840
-Age of Enlightenment	1685..1815	enlightenment
-Boston Tea Party	1773-12-16
+1755 Lisbon earthquake	1755-11-01	lisbon earthquake					Lisbon, Portugal
+Industrial Revolution	~1760..~1840			No beginning and no end on which everybody agrees; other lands followed Britain later		for the end history.com, "Industrial Revolution"
+Age of Enlightenment	~1685..~1815	enlightenment				history.com, "Enlightenment"
+Boston Tea Party	1773-12-16						Boston, Massachusetts
 Boston Massacre	1770-03-05
 American Revolution	1765..1783
 American Revolutionary War	1775-04-19..1783-09-03	american war of independence|revolutionary war|war of independence|us war of independence	won by United States	The last great battle was at Yorktown in October 1781; the peace of Paris was signed on 3 September 1783	!
 Battles of Lexington and Concord	1775-04-19	battle of lexington|lexington and concord
 Battle of Bunker Hill	1775-06-17	bunker hill	won by United Kingdom
-Battles of Saratoga	1777-09-19..1777-10-17	battle of saratoga|saratoga	won by United States	Battles on 19 September and 7 October; the British army gave up on 17 October	!
+Battles of Saratoga	1777-09-19..1777-10-17	battle of saratoga|saratoga	won by United States	Battles on 19 September and 7 October; the British army gave up on 17 October	!	history.com, "Battles of Saratoga"
 Siege of Yorktown	1781-09-28..1781-10-19	battle of yorktown|yorktown	won by United States and France
-United States Declaration of Independence	1776-07-04	declaration of independence|signing of the declaration of independence|american declaration of independence|american independence|us independence		Congress had voted for independence on 2 July; most delegates signed on 2 August	!
-Constitution of the United States	1787-09-17	us constitution|signing of the constitution|american constitution
+United States Declaration of Independence	1776-07-04	declaration of independence|signing of the declaration of independence|american declaration of independence|american independence|us independence		Congress had voted for independence on 2 July; most delegates signed on 2 August	!		Philadelphia, Pennsylvania
+Constitution of the United States	1787-09-17	us constitution|signing of the constitution|american constitution					Philadelphia, Pennsylvania
 Louisiana Purchase	1803-04-30			The day of the treaty; the land was handed over in December	!
 Lewis and Clark Expedition	1804-05-14..1806-09-23	lewis and clark
-War of 1812	1812-06-18..1815-02-17		no winner: the peace restored what was before
+War of 1812	1812-06-18..1815-02-18		no winner: the peace restored what was before	The peace of Ghent was signed on 24 December 1814 and came into force in February 1815			North America
 Battle of the Alamo	1836-02-23..1836-03-06	alamo|the alamo	won by Mexico
-Mexican–American War	1846-04-25..1848-02-02	mexican american war	won by United States
+Mexican–American War	1846-04..1848-02-02	mexican american war	won by United States	The fighting began on 24 or 25 April; the United States declared war on 13 May		for the remark history.state.gov, Milestones, "The Annexation of Texas, the Mexican-American War, and the Treaty of Guadalupe-Hidalgo"	Mexico and today's south-west of the United States
 California gold rush	1848-01-24..1855	gold rush
-American Civil War	1861-04-12..1865-05-26	us civil war|civil war	won by the Union
-Battle of Fort Sumter	1861-04-12..1861-04-13	fort sumter	won by Confederate States
-Battle of Gettysburg	1863-07-01..1863-07-03	gettysburg	won by the Union
+American Civil War	1861-04-12..1865-04-09	us civil war|civil war	won by the Union	To the day on which Lee gave up at Appomattox; the last armies of the south followed until the summer		nps.gov, Appomattox Court House	United States
+Battle of Fort Sumter	1861-04-12..1861-04-14	fort sumter	won by Confederate States	The fort gave up on 13 April and was left on 14 April		battlefields.org, "Fort Sumter"
+Battle of Gettysburg	1863-07-01..1863-07-03	gettysburg	won by the Union				Gettysburg, Pennsylvania
 Battle of Antietam	1862-09-17	antietam
 Siege of Vicksburg	1863-05-18..1863-07-04	vicksburg	won by the Union
 Gettysburg Address	1863-11-19
 Emancipation Proclamation	1863-01-01
-Thirteenth Amendment to the United States Constitution	1865-12-06	abolition of slavery in the us|abolition of slavery in the united states|end of slavery in the us|13th amendment
-Slavery Abolition Act 1833	1833-08-28	abolition of slavery in britain|abolition of slavery in the british empire		The day of the royal assent; it came into force on 1 August 1834	!
-Battle of the Little Bighorn	1876-06-25..1876-06-26	little bighorn|custer's last stand|battle of little bighorn	won by the Lakota and their allies
+Thirteenth Amendment to the United States Constitution	1865-12-06	abolition of slavery in the us|abolition of slavery in the united states|end of slavery in the us|13th amendment		The day of the ratification; Congress had passed it on 31 January 1865		archives.gov, "13th Amendment"
+Slavery Abolition Act 1833	1833	abolition of slavery in britain|abolition of slavery in the british empire		In force from 1 August 1834	!
+Battle of the Little Bighorn	1876-06-25..1876-06-26	little bighorn|custer's last stand|battle of little bighorn	won by the Lakota and their allies			nps.gov, Little Bighorn Battlefield, "Story of the Battle"
 Wounded Knee Massacre	1890-12-29	wounded knee
 Great Chicago Fire	1871-10-08..1871-10-10	chicago fire
 Alaska Purchase	1867-03-30	purchase of alaska
-Spanish–American War	1898-04-21..1898-08-13	spanish american war	won by United States
+Spanish–American War	1898-04-25..1898-08-12	spanish american war	won by United States	To the ceasefire; the peace was signed in Paris on 10 December 1898		history.state.gov, Milestones, "The Spanish-American War, 1898"
 1906 San Francisco earthquake	1906-04-18	san francisco earthquake|great san francisco earthquake
 Prohibition in the United States	1920-01-17..1933-12-05	prohibition
 Wall Street crash of 1929	1929-10-24..1929-10-29	wall street crash|black tuesday|stock market crash of 1929|1929 stock market crash|black thursday
 Great Depression	1929..1939	the depression
 Dust Bowl	1930..1936
 New Deal	1933..1938
-Scopes trial	1925-07-10..1925-07-21
-Nineteenth Amendment to the United States Constitution	1920-08-18	women's right to vote in the us|19th amendment
+Scopes trial	1925-07-10..1925-07-21					University of Minnesota Law Library, "The Scopes Trial and Appeal"
+Nineteenth Amendment to the United States Constitution	1920-08-18	women's right to vote in the us|19th amendment		The day of the last ratification that was needed		archives.gov, "19th Amendment"
 Hindenburg disaster	1937-05-06	hindenburg
-French Revolution	1789-05-05..1799-11-09
-Storming of the Bastille	1789-07-14	bastille|fall of the bastille
-Declaration of the Rights of Man and of the Citizen	1789-08-26
+French Revolution	1789-05-05..1799-11-09			From the opening of the Estates General to the coup of Napoleon; the Bastille was stormed on 14 July 1789		for the beginning chateauversailles.fr, "Summoning of the Estates General, 1789"
+Storming of the Bastille	1789-07-14	bastille|fall of the bastille					Paris, France
+Declaration of the Rights of Man and of the Citizen	1789-08-26						Versailles, France
 Execution of Louis XVI	1793-01-21
-Reign of Terror	1793-09-05..1794-07-27	the terror
-Haitian Revolution	1791-08-21..1804-01-01
+Reign of Terror	1793-09..1794-07	the terror		To the fall of Robespierre
+Haitian Revolution	1791-08-22..1804-01-01					history.state.gov, Milestones, "The United States and the Haitian Revolution"
 Coup of 18 Brumaire	1799-11-09
 Coronation of Napoleon	1804-12-02	napoleon's coronation
-Napoleonic Wars	1803-05-18..1815-11-20		won by the coalition against France
+Napoleonic Wars	1803..1815		won by the coalition against France
 Battle of Trafalgar	1805-10-21	trafalgar	won by United Kingdom
-Battle of Austerlitz	1805-12-02	austerlitz	won by France
+Battle of Austerlitz	1805-12-02	austerlitz	won by France				Austerlitz, today's Slavkov u Brna, Czech Republic
 Battle of Jena–Auerstedt	1806-10-14	battle of jena	won by France
 Battle of Borodino	1812-09-07	borodino	won by France
 French invasion of Russia	1812-06-24..1812-12-14	napoleon's invasion of russia|invasion of russia 1812|napoleon's russian campaign	won by Russia	The last soldiers of the great army crossed the border on 14 December	!
 Battle of Leipzig	1813-10-16..1813-10-19	battle of nations|battle of the nations	won by the coalition against France
-Battle of Waterloo	1815-06-18	waterloo	won by the coalition against France
-Congress of Vienna	1814-09..1815-06-09				!
+Battle of Waterloo	1815-06-18	waterloo	won by the coalition against France				Waterloo, in today's Belgium
+Congress of Vienna	1814-09..1815-06				!
 Peninsular War	1808-05-02..1814-04			French troops had marched through Spain to Portugal in 1807	!
 July Revolution	1830-07-26..1830-07-29
 Revolutions of 1848	1848-01-12..1849-10	1848 revolutions
-Greek War of Independence	1821..1829				!
+Greek War of Independence	1821..1829				!		Greece
 Belgian Revolution	1830-08-25..1831-07-21		won by Belgium	The Netherlands accepted it in 1839	!
 Great Famine (Ireland)	1845..1852	irish potato famine|irish famine|great famine|potato famine
-Crimean War	1853-10-16..1856-03-30		won by the Ottoman Empire, France and the United Kingdom
+Crimean War	1853-10..1856-03		won by the Ottoman Empire, France and the United Kingdom	The peace was signed in Paris on 30 March 1856		for the remark nam.ac.uk, "Crimean War"	Crimea and around the Black Sea
 Charge of the Light Brigade	1854-10-25
-Indian Rebellion of 1857	1857-05-10..1858-11-01	indian mutiny|sepoy mutiny	won by United Kingdom
-First Opium War	1839-09-04..1842-08-29	opium war	won by United Kingdom
-Second Opium War	1856-10-08..1860-10-24		won by United Kingdom and France
+Indian Rebellion of 1857	1857-05-10..1858	indian mutiny|sepoy mutiny	won by United Kingdom
+First Opium War	1839..1842-08-29	opium war	won by United Kingdom
+Second Opium War	1856-10-08..1860		won by United Kingdom and France
 Taiping Rebellion	1850-12..1864-08		won by Qing dynasty
-Boxer Rebellion	1899..1901-09-07	boxer uprising			!
-Meiji Restoration	1868-01-03
+Boxer Rebellion	1899..1901-09	boxer uprising			!
+Meiji Restoration	1868			The change of the state that followed is often counted to 1889			Japan
 Austro-Prussian War	1866-06-14..1866-07-22		won by Prussia
 Franco-Prussian War	1870-07-19..1871-01-28	franco prussian war|franco-german war	won by Germany
-Unification of Germany	1871-01-18	german unification|foundation of the german empire		The day on which the empire was proclaimed in Versailles; for the union of 1990 ask for the German reunification	!
-Unification of Italy	1848..1871	italian unification|risorgimento		The kingdom was proclaimed on 17 March 1861; Rome became the capital in 1871	!
-Paris Commune	1871-03-18..1871-05-28
+Unification of Germany	1871-01-18	german unification|foundation of the german empire		The day on which the empire was proclaimed in Versailles; for the union of 1990 ask for the German reunification	!		Versailles, France
+Unification of Italy	1815..1871	italian unification|risorgimento		The kingdom was proclaimed in 1861; Rome became the capital in 1871. Others count from 1848	!
+Paris Commune	1871-03-18..1871-05-28						Paris, France
 Dreyfus affair	1894..1906
 Second Boer War	1899-10-11..1902-05-31	boer war	won by United Kingdom
 Anglo-Zulu War	1879-01-11..1879-07-04	zulu war	won by United Kingdom
-Berlin Conference	1884-11-15..1885-02-26	congo conference
+Berlin Conference	1884-11-15..1885-02-26	congo conference					Berlin, Germany
 Russo-Japanese War	1904-02-08..1905-09-05		won by Japan
-First Sino-Japanese War	1894-07-25..1895-04-17		won by Japan
-Second Sino-Japanese War	1937-07-07..1945-09-02		won by China
-Nanjing Massacre	1937-12-13..1938-01	rape of nanking|nanking massacre			!
+First Sino-Japanese War	1894-08-01..1895-04-17		won by Japan	From the declaration of war; there had been fighting since July
+Second Sino-Japanese War	1937-07-07..1945-09-09		won by China	To the surrender of the Japanese army in China
+Nanjing Massacre	1937-12-13..1938	rape of nanking|nanking massacre		Six weeks and more after the city was taken	!		Nanjing, China
 1911 Revolution	1911-10-10..1912-02-12	xinhai revolution|chinese revolution
 Long March	1934-10-16..1935-10			The march of the First Red Army; others arrived in 1936	!
-Chinese Civil War	1927-08-01..1949-12-07		won by the Communists
+Chinese Civil War	1927-08-01..1949		won by the Communists	The People's Republic was proclaimed on 1 October 1949; fighting went on into 1950		history.state.gov, Milestones, "The Chinese Revolution of 1949"	China
 Proclamation of the People's Republic of China	1949-10-01	founding of the people's republic of china|foundation of the people's republic of china
 Great Leap Forward	1958..1962
 Cultural Revolution	1966-05-16..1976-10-06				!
-Mexican Revolution	1910-11-20..1920-12-01
-Spanish Civil War	1936-07-17..1939-04-01		won by the Nationalists
+Mexican Revolution	1910-11-20..1920
+Spanish Civil War	1936-07-17..1939-04-01		won by the Nationalists	The rising began in Morocco on 17 July and in Spain on 18 July		history.com, "Spanish Civil War breaks out"	Spain
 Bombing of Guernica	1937-04-26	guernica
-March on Rome	1922-10-28			Mussolini became prime minister on 31 October	!
-Beer Hall Putsch	1923-11-08..1923-11-09	munich putsch|hitler putsch
-Reichstag fire	1933-02-27
+March on Rome	1922-10-27..1922-10-30				!
+Beer Hall Putsch	1923-11-08..1923-11-09	munich putsch|hitler putsch					Munich, Germany
+Reichstag fire	1933-02-27						Berlin, Germany
 Night of the Long Knives	1934-06-30..1934-07-02
 Anschluss	1938-03-13
-Salt March	1930-03-12..1930-04-06
-Partition of India	1947-08-14..1947-08-15	indian partition			!
-Easter Rising	1916-04-24..1916-04-29	easter rebellion	won by United Kingdom
+Salt March	1930-03-12..1930-04-06			Gandhi reached the sea on 5 April and broke the law on salt on 6 April		history.com, "Salt March"
+Partition of India	1947-08-15	indian partition		Pakistan keeps 14 August as its day	!		British India
+Easter Rising	1916-04-24..1916-04-29	easter rebellion	won by United Kingdom				Dublin, Ireland
 Irish War of Independence	1919-01-21..1921-07-11	anglo-irish war
-The Troubles	~1968..1998-04-10	troubles|northern ireland conflict		The beginning is put between 1966 and 1969; the end is the Good Friday Agreement	!
-Bloody Sunday (1972)	1972-01-30	bloody sunday
-Good Friday Agreement	1998-04-10	belfast agreement
+The Troubles	1968..1998	troubles|northern ireland conflict		The beginning is put between 1966 and 1969; the end is the Good Friday Agreement of 10 April 1998	!	nationalarchives.ie, "Conflict Archive on the Internet"
+Bloody Sunday (1972)	1972-01-30	bloody sunday		In Derry, Northern Ireland; another one was in Saint Petersburg on 22 January 1905	!event
+Good Friday Agreement	1998-04-10	belfast agreement					Belfast, Northern Ireland
 Cuban Revolution	1953-07-26..1959-01-01		won by the 26th of July Movement
 1973 Chilean coup d'état	1973-09-11	chilean coup|coup in chile
 Carnation Revolution	1974-04-25
-Solidarity (Polish trade union)	1980-08-31
+Solidarity (Polish trade union)	1980-09			The strikes that led to it ended with an agreement on 31 August
 Velvet Revolution	1989-11-17..1989-12-29
-Romanian revolution	1989-12-16..1989-12-25
+Romanian revolution	1989-12
 Singing Revolution	1987..1991
 Breakup of Yugoslavia	1991-06-25..1992-04-27	collapse of yugoslavia|end of yugoslavia
-Kosovo War	1998-02-28..1999-06-11
+Kosovo War	1998-02..1999-06-11
 Maastricht Treaty	1992-02-07	treaty of maastricht
 Treaty of Rome	1957-03-25	treaties of rome
 Marshall Plan	1948-04-03
@@ -309,22 +309,22 @@ North Atlantic Treaty	1949-04-04	founding of nato|foundation of nato|nato founde
 Israeli Declaration of Independence	1948-05-14	founding of israel|foundation of israel|creation of israel|israeli independence
 Assassination of Yitzhak Rabin	1995-11-04	rabin assassination
 Camp David Accords	1978-09-17
-Oslo Accords	1993-09-13
+Oslo Accords	1993-09-13						signed in Washington, after secret talks in Oslo
 First Intifada	1987-12..1993-09-13				!
-Soweto uprising	1976-06-16..1976-06-18				!
+Soweto uprising	1976-06-16				!
 Sharpeville massacre	1960-03-21
 Bangladesh Liberation War	1971-03-26..1971-12-16		won by Bangladesh and India
-Bhopal disaster	1984-12-02..1984-12-03	bhopal|bhopal gas tragedy
+Bhopal disaster	1984-12-03	bhopal|bhopal gas tragedy		In the night from 2 to 3 December
 Pan Am Flight 103	1988-12-21	pan am flight 103|lockerbie
 Tenerife airport disaster	1977-03-27
-Munich massacre	1972-09-05..1972-09-06	munich olympics attack
+Munich massacre	1972-09-05..1972-09-06	munich olympics attack					Munich, Germany
 Three Kingdoms	0220..0280
 Eruption of Mount Vesuvius in 79 AD	0079	eruption of vesuvius|destruction of pompeii|pompeii|vesuvius eruption
-1883 eruption of Krakatoa	1883-08-26..1883-08-27	krakatoa|eruption of krakatoa|krakatoa eruption		The biggest explosions were on 27 August; the volcano had been active since May	!
-1815 eruption of Mount Tambora	1815-04-10	tambora|eruption of tambora|tambora eruption		The day of the greatest explosion; the eruption had begun on 5 April	!
+1883 eruption of Krakatoa	1883-08-27	krakatoa|eruption of krakatoa|krakatoa eruption		The day of the biggest explosions; the volcano had been active since May	!	history.com, "Krakatoa explodes with massive force"
+1815 eruption of Mount Tambora	1815-04-10	tambora|eruption of tambora|tambora eruption		The day of the greatest explosion; the eruption had begun on 5 April	!	noaa.gov, "Mount Tambora Explosively Erupts in 1815"
 1980 eruption of Mount St. Helens	1980-05-18	mount st helens|mount st. helens|mount st helens eruption|eruption of mount st helens
 Year Without a Summer	1816
-Tunguska event	1908-06-30	tunguska
+Tunguska event	1908-06-30	tunguska					Siberia, Russia, near the river Podkamennaya Tunguska
 Battle of Marathon	-0490		won by Athens
 Battle of Thermopylae	-0480	thermopylae	won by Persia	In late summer; the day is not known	!
 Battle of Salamis	-0480	salamis	won by the Greek cities
@@ -333,7 +333,7 @@ Peloponnesian War	-0431..-0404		won by Sparta
 Greco-Persian Wars	-0499..-0449	persian wars	won by the Greek cities
 Battle of Gaugamela	-0331-10-01	gaugamela	won by Alexander the Great
 Battle of Issus	-0333	issus	won by Alexander the Great
-Trojan War	~-1200			A legend, and nobody knows whether it happened. Eratosthenes put it from 1194 to 1184 BC; Troy was destroyed around 1180 BC	!
+Trojan War	~-1200			A legend, and nobody knows whether it happened. Eratosthenes put it from 1194 to 1184 BC; Troy was destroyed around 1180 BC	!	the remark names what it rests on
 First Punic War	-0264..-0241		won by Rome
 Second Punic War	-0218..-0201		won by Rome
 Third Punic War	-0149..-0146		won by Rome
@@ -341,17 +341,17 @@ Punic Wars	-0264..-0146		won by Rome
 Battle of Cannae	-0216-08-02	cannae	won by Carthage
 Battle of Zama	-0202	zama	won by Rome
 Third Servile War	-0073..-0071	spartacus revolt|spartacus uprising|revolt of spartacus	won by Rome
-Gallic Wars	-0058..-0050	gallic war	won by Rome
+Gallic Wars	-0058..-0051	gallic war	won by Rome	Some count them to 50 BC
 Battle of Alesia	-0052	alesia|siege of alesia	won by Rome
 Battle of Pharsalus	-0048-08-09	pharsalus	won by Caesar
 Crossing the Rubicon	-0049-01	caesar crossing the rubicon|crossing of the rubicon
 Battle of Actium	-0031-09-02	actium	won by Octavian
-Battle of the Teutoburg Forest	0009	varus battle|teutoburg forest|battle of teutoburg forest	won by Germanic tribes	In September, as most think	!
+Battle of the Teutoburg Forest	0009	varus battle|teutoburg forest|battle of teutoburg forest	won by Germanic tribes	In September, as most think	!		probably near Kalkriese, Germany
 Great Fire of Rome	0064-07	fire of rome
-Siege of Jerusalem (70 CE)	0070-04..0070-09	destruction of the second temple|fall of jerusalem	won by Rome		!
+Siege of Jerusalem (70 CE)	0070	destruction of the second temple|fall of jerusalem	won by Rome	The city fell in September	!
 Siege of Masada	0073	masada	won by Rome
 Battle of the Milvian Bridge	0312-10-28	milvian bridge	won by Constantine
-Edict of Milan	0313-02
+Edict of Milan	0313			An agreement of February, published in June
 First Council of Nicaea	0325	council of nicaea|council of nicea
 Sack of Rome (410)	0410-08-24	sack of rome	won by Visigoths
 Battle of the Catalaunian Plains	0451-06-20	catalaunian plains
@@ -359,26 +359,26 @@ Battle of Adrianople	0378-08-09	adrianople	won by the Goths
 Battle of Kadesh	-1274	kadesh
 Hijrah	0622	hegira|hijra
 Battle of Lechfeld	0955-08-10	battle of lechfeld|lechfeld	won by Germany		!
-East–West Schism	1054-07-16	great schism|east west schism|schism of 1054
+East–West Schism	1054-07	great schism|east west schism|schism of 1054
 Western Schism	1378..1417
 Road to Canossa	1077-01	walk to canossa|canossa
 Golden Bull of 1356	1356	golden bull
-Battle of Kosovo	1389-06-15	battle of kosovo polje|kosovo polje
+Battle of Kosovo	1389-06-15	battle of kosovo polje|kosovo polje		By the Julian calendar of that time; it is remembered on 28 June		Wikidata has it by the calendar of today
 Battle of Manzikert	1071-08-26	manzikert	won by the Seljuks
 Battle of Hattin	1187-07-04	hattin	won by Saladin	It began on 3 July	!
 Treaty of Tordesillas	1494-06-07	tordesillas
 Peace of Augsburg	1555-09-25
 Edict of Nantes	1598-04-13
-St. Bartholomew's Day massacre	1572-08-24	st bartholomew's day massacre|massacre of st bartholomew
+St. Bartholomew's Day massacre	1572-08-24	st bartholomew's day massacre|massacre of st bartholomew					Paris and other towns of France
 Fall of Tenochtitlan	1521-08-13	conquest of the aztecs|conquest of the aztec empire|fall of the aztec empire|tenochtitlan fall	won by Spain	The siege had begun in May	!
 Spanish conquest of the Inca Empire	1532..1572	conquest of the incas|conquest of the inca empire|fall of the inca empire	won by Spain
-Magellan expedition	1519-09-20..1522-09-06	magellan's voyage
+Magellan expedition	1519-09-20..1522-09-06	magellan's voyage		The first voyage around the world. Magellan was killed on the way, and one ship of five came home		history.com, "Magellan's expedition circumnavigates globe"
 Battle of Plassey	1757-06-23	plassey	won by the East India Company
 Battle of the Plains of Abraham	1759-09-13	plains of abraham|battle of quebec	won by United Kingdom
-Partitions of Poland	1772..1795	partition of poland
-Emancipation reform of 1861	1861-03-03	abolition of serfdom in russia		19 February by the calendar that Russia still had	!
+Partitions of Poland	1772..1795	partition of poland		Three partitions: 1772, 1793 and 1795		Library of Congress, "Poland: A Country Study"
+Emancipation reform of 1861	1861	abolition of serfdom in russia		19 February by the calendar that Russia still had	!
 Decembrist revolt	1825-12-26
-Trail of Tears	1830..1850
+Trail of Tears	1838..1839			The march of the Cherokee. The law for the removal of the nations of the south-east was of 1830		nps.gov, "The Trail of Tears"
 Seneca Falls Convention	1848-07-19..1848-07-20
 Battle of Königgrätz	1866-07-03	battle of koniggratz|battle of sadowa	won by Prussia
 Battle of Sedan	1870-09-01..1870-09-02	sedan	won by Prussia
@@ -387,46 +387,46 @@ Battle of Isandlwana	1879-01-22	isandlwana	won by the Zulu
 Battle of Rorke's Drift	1879-01-22..1879-01-23	rorke's drift	won by United Kingdom
 Battle of Adwa	1896-03-01	adwa	won by Ethiopia
 Siege of Sarajevo	1992-04-05..1996-02-29	sarajevo siege
-2014 Russian annexation of Crimea	2014-03-18	annexation of crimea|crimea annexation
+2014 Russian annexation of Crimea	2014-02-20..2014-03-26	annexation of crimea|crimea annexation		Russia signed the annexation on 18 March; most states do not recognise it
 Russo-Ukrainian war (2022–present)	2022-02-24	russian invasion of ukraine 2022|full-scale invasion of ukraine|war in ukraine|ukraine war		Not over when the table was made, in December 2026	!
-Euromaidan	2013-11-21..2014-02-22	maidan
+Euromaidan	2013-11-21..2014-02	maidan					Kyiv, Ukraine
 Syrian civil war	2011-03-15..2024-12-08	syrian war|war in syria
-November 2015 Paris attacks	2015-11-13	paris attacks|bataclan		In the evening and the night to 14 November	!
+November 2015 Paris attacks	2015-11-13	paris attacks|bataclan		In the evening and the night to 14 November	!		Paris and Saint-Denis, France
 2004 Madrid train bombings	2004-03-11	madrid bombings|madrid train bombing
 2011 Norway attacks	2011-07-22	utoya|norway attacks
 Columbine High School massacre	1999-04-20	columbine|columbine shooting
-Sandy Hook Elementary School shooting	2012-12-14	sandy hook
+Sandy Hook Elementary School shooting	2012-12-14	sandy hook					Newtown, Connecticut
 Boston Marathon bombing	2013-04-15
-Deepwater Horizon oil spill	2010-04-20..2010-09-19	deepwater horizon|bp oil spill
+Deepwater Horizon oil spill	2010-04-20..2010-07-15	deepwater horizon|bp oil spill		From the explosion to the day on which the well was capped		epa.gov, "Deepwater Horizon"
 Exxon Valdez oil spill	1989-03-24	exxon valdez
 Smolensk air disaster	2010-04-10
 Germanwings Flight 9525	2015-03-24	germanwings crash
-Malaysia Airlines Flight 370	2014-03-08	mh370
-Malaysia Airlines Flight 17	2014-07-17	mh17
+Malaysia Airlines Flight 370	2014-03-08	mh370					somewhere over the Indian Ocean, as is thought; the wreck was never found
+Malaysia Airlines Flight 17	2014-07-17	mh17				government.nl, on flight MH17	near Hrabove, Ukraine
 Death of Michael Jackson	2009-06-25
 Live Aid	1985-07-13
 Stonewall riots	1969-06-28..1969-07-03	stonewall
 Roe v. Wade	1973-01-22	roe v wade|roe vs wade		Overruled on 24 June 2022	!
 Brown v. Board of Education	1954-05-17	brown v board of education			!
 Civil Rights Act of 1964	1964-07-02	civil rights act
-Voting Rights Act of 1965	1965-08-06	voting rights act
+Voting Rights Act of 1965	1965-08-06	voting rights act				archives.gov, "Voting Rights Act"
 Attempted assassination of Ronald Reagan	1981-03-30
 Attempted assassination of Donald Trump in Pennsylvania	2024-07-13	trump assassination attempt|attempted assassination of donald trump
-General Data Protection Regulation	2018-05-25	gdpr
-Paris Agreement	2015-12-12	paris climate agreement		Agreed on this day, signed from 22 April 2016, in force since 4 November 2016	!
-Kyoto Protocol	1997-12-11
+General Data Protection Regulation	2018-05-25	gdpr		The day from which it applies		eur-lex.europa.eu, Regulation (EU) 2016/679
+Paris Agreement	2015-12-12	paris climate agreement		Agreed on this day, signed from 22 April 2016, in force since 4 November 2016	!		Paris, France
+Kyoto Protocol	1997-12-11						Kyoto, Japan
 Montreal Protocol	1987-09-16
-Middle Ages	~500..~1500	medieval times|medieval period|the middle ages|medieval era		Often from the end of the western Roman empire in 476 to the discovery of America in 1492	!
-Dark Ages (historiography)	~500..~1000			An old name for the early Middle Ages that historians avoid today	!
+Middle Ages	~0500..~1500	medieval times|medieval period|the middle ages|medieval era		No year on which everybody agrees: often from the end of the western Roman empire in 476 to the discovery of America in 1492	!	Wikidata, the description: from the 5th to the late 15th century
+Dark Ages (historiography)	~0476..~1000			An old name for the early Middle Ages that historians avoid today	!	as in the row of the early Middle Ages
 High Middle Ages	1000..1300
-Late Middle Ages	1300..1500
-Early Middle Ages	0500..1000	dark ages|the dark ages
-Renaissance	~1350..~1600			An age has no exact limits; this one is put between the 14th and the 17th century	!
-Italian Renaissance	~1350..~1600			An age has no exact limits	!
-Classical antiquity	-0800..0500	antiquity|ancient times
+Late Middle Ages	~1300..~1500					Wikidata, the description: the 14th and 15th centuries
+Early Middle Ages	~0476..~1000	dark ages|the dark ages				Wikidata, the description: from the 5th to the 10th century
+Renaissance	~1300..~1600			From the 14th to the 17th century, and first in Italy	!	history.com, "Renaissance"
+Italian Renaissance	~1300..~1600			From the 14th to the 17th century	!	Wikidata, the description
+Classical antiquity	~-0800..~0500	antiquity|ancient times		From the first Greek cities to the end of Rome in the west		Wikidata, the description, which begins it in the 8th century BC
 Bronze Age	-3300..-1200
-Iron Age	-1200..-0550
-Victorian era	1837-06-20..1901-01-22	victorian age|victorian times|victorian period
+Iron Age	~-1200..~-0550			For the lands around the eastern Mediterranean; elsewhere it began and ended later		history.com, "Iron Age"
+Victorian era	1837-06-20..1901	victorian age|victorian times|victorian period		The reign of Queen Victoria		royal.uk, "Victoria"; the day history.com, "Victorian Era"
 Edwardian era	1901..1910	edwardian period
 Elizabethan era	1558..1603	elizabethan age
 Tudor period	1485..1603	tudor times|tudors|tudor era
@@ -439,45 +439,63 @@ Meiji era	1868-10-23..1912-07-30	meiji period
 Sengoku period	1467..1615	warring states period of japan
 Warring States period	-0475..-0221	warring states
 Hellenistic period	-0323..-0031	hellenistic age
-Migration Period	~0300..~0600			An age has no exact limits	!
+Migration Period	~0375..~0568				!
 Belle Époque	1871..1914	belle epoque
 Roaring Twenties	1920..1929
-Gilded Age	~1870..~1900			An age has no exact limits	!
+Gilded Age	~1870..~1900				!	Wikidata, the description: from the late 1860s to the 1890s
 Reconstruction era	1865..1877	reconstruction
-Age of Discovery	~1400..~1600	age of exploration		An age has no exact limits	!
-Baroque	~1600..~1750	baroque period|baroque era		An age has no exact limits	!
-Space Race
-Ancient Egypt	~-3100..-0030			From the first king of both parts of the country to the death of Cleopatra	!
-Ancient Greece	~-1200..~0600			Many mean only the time from about 800 BC to 146 BC	!
+Age of Discovery	~1418..~1620	age of exploration			!
+Baroque	~1600..~1750	baroque period|baroque era			!	artheonmuseum.org, "Baroque Period (1600-1750)"	Europe
+Ancient Egypt	~-3100..-0030			From the first king of both parts of the country to the death of Cleopatra	!	history.com, "Ancient Egypt"
+Ancient Greece	~-1200..~0600			Many mean only the time from about 800 BC to 146 BC	!	Wikidata, the description
 Ancient Rome	-0753..0476			753 BC is the year of the legend in which Romulus founded the city; the empire in the east lasted until 1453	!
 Roman Empire	-0027..0476	end of the roman empire|western roman empire		The empire in the west ended on 4 September 476; the one in the east, which is called Byzantine today, lasted until 29 May 1453	!
-Moon landing	1969-07-20	first moon landing|apollo 11 landing|apollo 11 moon landing|landing on the moon|first man on the moon|man on the moon|apollo 11 land|apollo 11 land on the moon|man land on the moon|humans land on the moon|neil armstrong walk on the moon|man first walk on the moon|we land on the moon|we go to the moon		By universal time; the first step on the ground was at 2:56 on 21 July, and still 20 July in America	!event
+Moon landing	1969-07-20	first moon landing|apollo 11 landing|apollo 11 moon landing|landing on the moon|first man on the moon|man on the moon|apollo 11 land|apollo 11 land on the moon|man land on the moon|humans land on the moon|neil armstrong walk on the moon|man first walk on the moon|we land on the moon|we go to the moon		By universal time; the first step on the ground was at 2:56 on 21 July, and still 20 July in America	!event	nasa.gov, "Apollo 11 Mission Overview"	the Moon, Sea of Tranquility
 Civil rights movement	1954..1968	us civil rights movement|american civil rights movement		From the judgment on schools to the Fair Housing Act	!
 Mongol invasions of Japan	1274..1281			Two attempts, in 1274 and in 1281	!
-Indian independence	1947-08-15	independence of india|india independence|independence day of india 1947|india become independent|india gain independence|india get independence|india get its independence		Pakistan became independent on 14 August	!
+Indian independence	1947-08-15	independence of india|india independence|independence day of india 1947|india become independent|india gain independence|india get independence|india get its independence		Pakistan became independent on 14 August	!	as in the row of the partition of India
 Mexican War of Independence	1810-09-16..1821-09-27	mexican independence war		From the call of Hidalgo in Dolores to the entry into Mexico City	!
 Soviet Union	1922-12-30..1991-12-26	ussr			!state
-Ottoman Empire	~1299..1922-11-01	ottoman state		The day on which the sultanate was abolished; the republic of Turkey was proclaimed on 29 October 1923	!state
+Ottoman Empire	1299..1922	ottoman state		The day on which the sultanate was abolished; the republic of Turkey was proclaimed on 29 October 1923	!state
 Byzantine Empire	0330..1453-05-29	eastern roman empire|east roman empire		From the founding of Constantinople as a capital; others count from the division of the empire in 395	!state
 Mongol Empire	1206..1368	empire of genghis khan		It had fallen into four parts after 1260	!state
 Han dynasty	-0202..0220			Interrupted from 9 to 23 by Wang Mang	!state
-Qing dynasty	1644..1912-02-12			In Manchuria it was proclaimed in 1636	!state
+Qing dynasty	1644..1912			The dynasty itself had been founded in 1636, before it took Beijing	!state
 Holy Roman Empire	0962-02-02..1806-08-06	holy roman empire of the german nation		From the coronation of Otto I; others count from that of Charlemagne in 800	!state
-German Empire	1871-01-18..1918-11-09	german reich|second reich|kaiserreich			!state
+German Empire	1871-01-18..1918-11-09	german reich|second reich|kaiserreich		The empire was proclaimed in Versailles on 18 January 1871; its constitution counted from 1 January	!state	dhm.de, LeMO, "Die Reichsgründung 1871"
 East Germany	1949-10-07..1990-10-03	gdr|german democratic republic			!state
 Austria-Hungary	1867..1918	austro-hungarian empire|austro-hungarian monarchy			!state
-British Empire	~1600..1997-07-01			An empire without exact limits; it is often counted to the handover of Hong Kong	!state
+British Empire	~1583..1997-07-01			It has no first day: some count from the claim to Newfoundland in 1583, others from Jamestown in 1607. The end is the handover of Hong Kong	!state
 Portuguese Empire	1415..1999-12-20			From the conquest of Ceuta to the handover of Macau	!state
-Aztec Empire	1428..1521-08-13	aztecs|aztec civilization		From the alliance of three cities to the fall of Tenochtitlan	!state
+Aztec Empire	1428..1521-08-13	aztecs|aztec civilization		From the alliance of three cities to the fall of Tenochtitlan	!state	history.com, "Aztecs"
 Yugoslavia	1918-12-01..1992-04-27			From the first kingdom to the end of the socialist federation	!state
 Czechoslovakia	1918-10-28..1992-12-31			With the interruption of 1939 to 1945	!state
 First French Empire	1804-05-18..1814-04	napoleonic empire|napoleon's empire		It came back for a hundred days in 1815	!state
 Abbasid Caliphate	0750..1258	abbasids		From the fall of the Umayyads to that of Baghdad; caliphs without power lived in Cairo until 1517	!state
 Parthian Empire	-0247..0224	parthia			!state
-Carolingian Empire	0800-12-25..0888	frankish empire		From the coronation of Charlemagne	!state
+Carolingian Empire	0800..0887	frankish empire		From the coronation of Charlemagne	!state
 Vichy France	1940-07-10..1944-08	vichy regime			!state
 Akkadian Empire	~-2334..~-2154			By the usual chronology of Mesopotamia, which may be off by decades	!state
 Khmer Empire	0802..1431	angkor empire			!state
 New Kingdom of Egypt	~-1550..~-1069	new kingdom			!state
-Democratic Kampuchea	1975-04-17..1979-01	khmer rouge regime|khmer rouge cambodia			!state
+Democratic Kampuchea	1975..1979	khmer rouge regime|khmer rouge cambodia			!state
 Francoist Spain	1936-10-01..1975-11-20	franco era|franco dictatorship			!state
+Space Race	1957..1969			From the first satellite to the first landing on the moon		history.com, "The Space Race"
+Old Kingdom of Egypt	~-2686..~-2181	old kingdom				history.com, "Ancient Egypt"
+Early Dynastic Period of Egypt	~-3100..~-2686					history.com, "Ancient Egypt"
+Kievan Rus'	0882..1240	kievan rus
+North German Confederation	1867-07-01..1870-12-31
+New Spain	1535..1821			The years of the viceroyalty; the conquest had begun in 1519		Wikidata, the description
+Lateran Treaty	1929	lateran pacts		Signed in February, in force since June			Rome, Italy
+Dissolution of Czechoslovakia	1992-12-31	breakup of czechoslovakia|end of czechoslovakia|split of czechoslovakia		The two states began on 1 January 1993
+Quit India Movement	1942-08-09
+Muslim conquest of the Iberian Peninsula	0711..0718	muslim conquest of spain|arab conquest of spain
+Siege of Constantinople (717–718)	0717-07-15..0718-08-15
+Kingdom of Bavaria	1806..1918
+Early modern period	~1500..~1800	early modern times
+Uruguayan Air Force Flight 571	1972-10-13	andes plane crash|andes flight disaster		The last survivors were brought out of the mountains in December
+Peace of Utrecht	1713	treaty of utrecht
+Bloody Sunday (1905)	1905-01-22			9 January by the calendar that Russia still had. For the one of 1972 in Northern Ireland ask with its year	!event
+Columbus reaching America	1492-10-12	columbus discover america|discovery of america|discovery of the americas|columbus reach america|columbus arrive in america|columbus land in america|columbus sail to america|columbus discovering america		He had left Spain on 3 August and landed on an island of the Bahamas; people had lived in America long before	!event	history.com, "Columbus reaches the New World"	an island of the Bahamas
+Caucasian War	1817..1864-06-02		won by Russia	Some let it begin in 1763. It ended on 2 June 1864, 21 May by the calendar of Russia	!	pbs.org, "Explore Chechnya's Turbulent Past"; eng.kavkaz-uzel.eu, "Caucasian War"	Caucasus
+Battle of Sluys	1340-06-24		won by England				off Sluys, in today's Netherlands

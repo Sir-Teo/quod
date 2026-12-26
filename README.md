@@ -200,5 +200,5 @@ their own terms, mostly CC BY 4.0, which asks for visible credit. They are liste
 The figures of materials in `areas/heat` were read in works of the United States, which are in the public domain, and in the data sets of
 EnergyPlus under its BSD licence. `areas/heat/src/matter.rs` names the source of each figure.
 
-The events in `areas/chronicle` and the champions, medals and records in `areas/sport` come from Wikipedia under CC BY-SA 4.0: whoever passes
-on a changed version of those tables has to keep that licence. The code around them stays MIT.
+The events in `areas/chronicle` and the champions and medals in `areas/sport` come from Wikidata (CC0) and from facts looked up one by one;
+the `DATA-LICENSES.md` of each area names every source.

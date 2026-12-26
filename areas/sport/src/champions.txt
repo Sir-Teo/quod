@@ -21,71 +21,71 @@
 2014	Germany	1-0 after extra time	Argentina	Brazil
 2018	France	4-2	Croatia	Russia
 2022	Argentina	3-3, won on penalties	France	Qatar
-2026	Spain	1-0 after extra time	Argentina	Canada, Mexico and the United States
+2026	Spain	1-0 after extra time	Argentina	United States, Mexico and Canada
 = Women's World Cup	womens world cup|women world cup|fifa women's world cup|fifa womens world cup|women's football world cup|women's soccer world cup	the football World Cup of women	
 1991	United States	2-1	Norway	China
 1995	Norway	2-0	Germany	Sweden
-1999	United States	0-0 after extra time	China	United States
-2003	Germany	2-1 after extra time	Sweden	United States
+1999	United States	0-0, won on penalties	China	United States
+2003	Germany	2-1	Sweden	United States
 2007	Germany	2-0	Brazil	China
-2011	Japan	2-2 after extra time	United States	Germany
+2011	Japan	2-2, won on penalties	United States	Germany
 2015	United States	5-2	Japan	Canada
 2019	United States	2-0	Netherlands	France
 2023	Spain	1-0	England	Australia and New Zealand
 = European Championship	euro|euros|the euros|uefa euro|european football championship|european cup of nations|uefa european championship|euro cup|european championships	the European football championship of men	West Germany=Germany
 1960	Soviet Union	2-1 after extra time	Yugoslavia	France
 1964	Spain	2-1	Soviet Union	Spain
-1968	Italy	1-1 after extra time, then 2-0	Yugoslavia	Italy
+1968	Italy	1-1, then 2-0	Yugoslavia	Italy
 1972	West Germany	3-0	Soviet Union	Belgium
-1976	Czechoslovakia	2-2 after extra time	West Germany	Yugoslavia
+1976	Czechoslovakia	2-2, won on penalties	West Germany	Yugoslavia
 1980	West Germany	2-1	Belgium	Italy
 1984	France	2-0	Spain	France
 1988	Netherlands	2-0	Soviet Union	West Germany
 1992	Denmark	2-0	Germany	Sweden
-1996	Germany	2-1	Czech Republic	England
-2000	France	2-1	Italy	Belgium and the Netherlands
+1996	Germany	2-1 after extra time	Czech Republic	England
+2000	France	2-1 after extra time	Italy	Netherlands and Belgium
 2004	Greece	1-0	Portugal	Portugal
 2008	Spain	1-0	Germany	Austria and Switzerland
-2012	Spain	4-0	Italy	Poland and Ukraine
+2012	Spain	4-0	Italy	Ukraine and Poland
 2016	Portugal	1-0 after extra time	France	France
-2020	Italy	1-1 after extra time	England	eleven countries of Europe, played in 2021
+2020	Italy	1-1, won on penalties	England
 2024	Spain	2-1	England	Germany
 = Copa América	copa america|south american championship|copa	the football championship of South America	
-1916	Uruguay		Argentina	Argentina
-1917	Uruguay		Argentina	Uruguay
+1916	Uruguay			Argentina
+1917	Uruguay			Uruguay
 1919	Brazil	1-0 after extra time	Uruguay	Brazil
-1920	Uruguay		Argentina	Chile
-1921	Argentina		Brazil	Argentina
+1920	Uruguay			Chile
+1921	Argentina			Argentina
 1922	Brazil	3-0	Paraguay	Brazil
-1923	Uruguay		Argentina	Uruguay
-1924	Uruguay		Argentina	Uruguay
-1925	Argentina		Brazil	Argentina
-1926	Uruguay		Argentina	Chile
-1927	Argentina		Uruguay	Peru
-1929	Argentina		Paraguay	Argentina
-1935	Uruguay		Argentina	Peru
+1923	Uruguay			Uruguay
+1924	Uruguay			Uruguay
+1925	Argentina			Argentina
+1926	Uruguay			Chile
+1927	Argentina			Peru
+1929	Argentina			Argentina
+1935	Uruguay			Peru
 1937	Argentina	2-0 after extra time	Brazil	Argentina
-1939	Peru		Uruguay	Peru
-1941	Argentina		Uruguay	Chile
-1942	Uruguay		Argentina	Uruguay
-1945	Argentina		Brazil	Chile
-1946	Argentina		Brazil	Argentina
-1947	Argentina		Paraguay	Ecuador
+1939	Peru			Peru
+1941	Argentina			Chile
+1942	Uruguay			Uruguay
+1945	Argentina			Chile
+1946	Argentina			Argentina
+1947	Argentina			Ecuador
 1949	Brazil	7-0	Paraguay	Brazil
 1953	Paraguay	3-2	Brazil	Peru
-1955	Argentina		Chile	Chile
-1956	Uruguay		Chile	Uruguay
-1957	Argentina		Brazil	Peru
-1959	Argentina		Brazil	Argentina
-1959	Uruguay		Argentina	Ecuador
-1963	Bolivia		Paraguay	Bolivia
-1967	Uruguay		Argentina	Uruguay
-1975	Peru	0-1	Colombia	home and away
-1979	Paraguay	3-0 after extra time, 3-1	Chile	home and away
-1983	Uruguay	2-0, 3-1	Brazil	home and away
+1955	Argentina			Chile
+1956	Uruguay			Uruguay
+1957	Argentina			Peru
+1959	Argentina			Argentina
+1959	Uruguay			Ecuador
+1963	Bolivia			Bolivia
+1967	Uruguay			Uruguay
+1975	Peru	0-1, 2-0 and 1-0	Colombia	home and away
+1979	Paraguay	3-0, 0-1 and 0-0	Chile	home and away
+1983	Uruguay	2-0, then 1-1	Brazil	home and away
 1987	Uruguay	1-0	Chile	Argentina
-1989	Brazil		Uruguay	Brazil
-1991	Argentina		Brazil	Chile
+1989	Brazil			Brazil
+1991	Argentina			Chile
 1993	Argentina	2-1	Mexico	Ecuador
 1995	Uruguay	1-1, won on penalties	Brazil	Uruguay
 1997	Brazil	3-1	Bolivia	Bolivia
@@ -94,62 +94,62 @@
 2004	Brazil	2-2, won on penalties	Argentina	Peru
 2007	Brazil	3-0	Argentina	Venezuela
 2011	Uruguay	3-0	Paraguay	Argentina
-2015	Chile	0-0 after extra time	Argentina	Chile
-2016	Chile	0-0 after extra time	Argentina	United States
+2015	Chile	0-0, won on penalties	Argentina	Chile
+2016	Chile	0-0, won on penalties	Argentina	United States
 2019	Brazil	3-1	Peru	Brazil
 2021	Argentina	1-0	Brazil	Brazil
 2024	Argentina	1-0 after extra time	Colombia	United States
 = Africa Cup of Nations	african cup of nations|afcon|africa cup|african cup|can	the football championship of Africa	United Arab Republic=Egypt|Congo-Kinshasa=DR Congo|Zaire=DR Congo|PR Congo=Congo
 1957	Egypt	4-0	Ethiopia	Sudan
-1959	United Arab Republic		Sudan	United Arab Republic
+1959	United Arab Republic			United Arab Republic
 1962	Ethiopia	4-2 after extra time	United Arab Republic	Ethiopia
 1963	Ghana	3-0	Sudan	Ghana
 1965	Ghana	3-2 after extra time	Tunisia	Tunisia
 1968	Congo-Kinshasa	1-0	Ghana	Ethiopia
 1970	Sudan	1-0	Ghana	Sudan
-1972	PR Congo	3-2	Mali	Cameroon
-1974	Zaire	2-2 after extra time	Zambia	Egypt
-1976	Morocco		Guinea	Ethiopia
+1972	Congo	3-2	Mali	Cameroon
+1974	Zaire	2-2 after extra time, then 2-0	Zambia	Egypt
+1976	Morocco			Ethiopia
 1978	Ghana	2-0	Uganda	Ghana
 1980	Nigeria	3-0	Algeria	Nigeria
-1982	Ghana	1-1 after extra time	Libya	Libya
+1982	Ghana	1-1, won on penalties	Libya	Libya
 1984	Cameroon	3-1	Nigeria	Ivory Coast
-1986	Egypt	0-0 after extra time	Cameroon	Egypt
+1986	Egypt	0-0, won on penalties	Cameroon	Egypt
 1988	Cameroon	1-0	Nigeria	Morocco
 1990	Algeria	1-0	Nigeria	Algeria
-1992	Ivory Coast	0-0 after extra time	Ghana	Senegal
+1992	Ivory Coast	0-0, won on penalties	Ghana	Senegal
 1994	Nigeria	2-1	Zambia	Tunisia
 1996	South Africa	2-0	Tunisia	South Africa
 1998	Egypt	2-0	South Africa	Burkina Faso
-2000	Cameroon	2-2 after extra time	Nigeria	Ghana and Nigeria
-2002	Cameroon	0-0 after extra time	Senegal	Mali
+2000	Cameroon	2-2, won on penalties	Nigeria	Ghana and Nigeria
+2002	Cameroon	0-0, won on penalties	Senegal	Mali
 2004	Tunisia	2-1	Morocco	Tunisia
-2006	Egypt	0-0 after extra time	Ivory Coast	Egypt
+2006	Egypt	0-0, won on penalties	Ivory Coast	Egypt
 2008	Egypt	1-0	Cameroon	Ghana
 2010	Egypt	1-0	Ghana	Angola
-2012	Zambia	0-0 after extra time	Ivory Coast	Equatorial Guinea and Gabon
+2012	Zambia	0-0, won on penalties	Ivory Coast	Equatorial Guinea and Gabon
 2013	Nigeria	1-0	Burkina Faso	South Africa
-2015	Ivory Coast	0-0 after extra time	Ghana	Equatorial Guinea
+2015	Ivory Coast	0-0, won on penalties	Ghana	Equatorial Guinea
 2017	Cameroon	2-1	Egypt	Gabon
 2019	Algeria	1-0	Senegal	Egypt
-2021	Senegal	0-0 after extra time	Egypt	Cameroon
+2021	Senegal	0-0, won on penalties	Egypt	Cameroon
 2023	Ivory Coast	2-1	Nigeria	Ivory Coast
 2025	Senegal	1-0 after extra time	Morocco	Morocco
 = Asian Cup	afc asian cup|asia cup of football|asian football championship	the football championship of Asia	
-1956	South Korea		Israel	Hong Kong
-1960	South Korea		Israel	South Korea
-1964	Israel		India	Israel
-1968	Iran		Burma	Iran
+1956	South Korea			Hong Kong
+1960	South Korea			South Korea
+1964	Israel			Israel
+1968	Iran			Iran
 1972	Iran	2-1 after extra time	South Korea	Thailand
 1976	Iran	1-0	Kuwait	Iran
 1980	Kuwait	3-0	South Korea	Kuwait
 1984	Saudi Arabia	2-0	China	Singapore
-1988	Saudi Arabia	0-0 after extra time	South Korea	Qatar
+1988	Saudi Arabia	0-0, won on penalties	South Korea	Qatar
 1992	Japan	1-0	Saudi Arabia	Japan
-1996	Saudi Arabia	0-0 after extra time	United Arab Emirates	United Arab Emirates
+1996	Saudi Arabia	0-0, won on penalties	United Arab Emirates	United Arab Emirates
 2000	Japan	1-0	Saudi Arabia	Lebanon
 2004	Japan	3-1	China	China
-2007	Iraq	1-0	Saudi Arabia	Indonesia, Malaysia, Thailand and Vietnam
+2007	Iraq	1-0	Saudi Arabia	Indonesia, Vietnam, Malaysia and Thailand
 2011	Japan	1-0 after extra time	Australia	Qatar
 2015	Australia	2-1 after extra time	South Korea	Australia
 2019	Qatar	3-1	Japan	United Arab Emirates
@@ -161,59 +161,59 @@
 1998	Mexico	1-0	United States	United States
 2000	Canada	2-0	Colombia	United States
 2002	United States	2-0	Costa Rica	United States
-2003	Mexico	1-0	Brazil	Mexico and United States
+2003	Mexico	1-0 after extra time	Brazil	United States and Mexico
 2005	United States	0-0, won on penalties	Panama	United States
 2007	United States	2-1	Mexico	United States
 2009	Mexico	5-0	United States	United States
 2011	Mexico	4-2	United States	United States
 2013	United States	1-0	Panama	United States
-2015	Mexico	3-1	Jamaica	Canada and United States
+2015	Mexico	3-1	Jamaica	United States and Canada
 2017	United States	2-1	Jamaica	United States
-2019	Mexico	1-0	United States	Costa Rica, Jamaica and United States
+2019	Mexico	1-0	United States	United States and Jamaica
 2021	United States	1-0 after extra time	Mexico	United States
-2023	Mexico	1-0	Panama	Canada and United States
-2025	Mexico	2-1	United States	Canada and United States
+2023	Mexico	1-0	Panama	United States and Canada
+2025	Mexico	2-1	United States	United States and Canada
 = Champions League	uefa champions league|european cup|ucl|european champions cup|champions cup|european champion clubs' cup	the cup of the European football champions, until 1992 the European Cup	
 1956	Real Madrid	4-3	Reims	Parc des Princes, Paris, France
-1957	Real Madrid	2-0	Fiorentina	Santiago Bernabéu, Madrid, Spain
-1958	Real Madrid	3-2	Milan	Heysel Stadium, Brussels, Belgium
-1959	Real Madrid	2-0	Reims	Neckarstadion, Stuttgart, West Germany
+1957	Real Madrid	2-0	Fiorentina	Santiago Bernabéu Stadium, Madrid, Spain
+1958	Real Madrid	3-2	Milan	King Baudouin Stadium (then Heysel Stadium), Brussels, Belgium
+1959	Real Madrid	2-0	Reims	Neckarstadion, Stuttgart, Germany
 1960	Real Madrid	7-3	Eintracht Frankfurt	Hampden Park, Glasgow, Scotland
 1961	Benfica	3-2	Barcelona	Wankdorf Stadium, Bern, Switzerland
-1962	Benfica	5-3	Real Madrid	Olympisch Stadion, Amsterdam, Netherlands
+1962	Benfica	5-3	Real Madrid	Olympic Stadium, Amsterdam, Netherlands
 1963	Milan	2-1	Benfica	Wembley Stadium, London, England
-1964	Inter Milan	3-1	Real Madrid	Praterstadion, Vienna, Austria
+1964	Inter Milan	3-1	Real Madrid	Ernst Happel Stadium (Prater), Vienna, Austria
 1965	Inter Milan	1-0	Benfica	San Siro, Milan, Italy
-1966	Real Madrid	2-1	Partizan	Heysel Stadium, Brussels, Belgium
+1966	Real Madrid	2-1	Partizan	King Baudouin Stadium (then Heysel Stadium), Brussels, Belgium
 1967	Celtic	2-1	Inter Milan	Estádio Nacional, Lisbon, Portugal
 1968	Manchester United	4-1	Benfica	Wembley Stadium, London, England
-1969	Milan	4-1	Ajax	Santiago Bernabéu, Madrid, Spain
+1969	Milan	4-1	Ajax	Santiago Bernabéu Stadium, Madrid, Spain
 1970	Feyenoord	2-1	Celtic	San Siro, Milan, Italy
 1971	Ajax	2-0	Panathinaikos	Wembley Stadium, London, England
 1972	Ajax	2-0	Inter Milan	De Kuip, Rotterdam, Netherlands
-1973	Ajax	1-0	Juventus	Red Star Stadium, Belgrade, SFR Yugoslavia
-1974	Bayern Munich	1-1, then 4-0	Atlético Madrid	Heysel Stadium, Brussels, Belgium
+1973	Ajax	1-0	Juventus	Red Star Stadium, Belgrade, Yugoslavia
+1974	Bayern Munich	1-1, then 4-0	Atlético Madrid	King Baudouin Stadium (then Heysel Stadium), Brussels, Belgium
 1975	Bayern Munich	2-0	Leeds United	Parc des Princes, Paris, France
 1976	Bayern Munich	1-0	Saint-Étienne	Hampden Park, Glasgow, Scotland
 1977	Liverpool	3-1	Borussia Mönchengladbach	Stadio Olimpico, Rome, Italy
 1978	Liverpool	1-0	Club Brugge	Wembley Stadium, London, England
-1979	Nottingham Forest	1-0	Malmö FF	Olympiastadion, Munich, West Germany
-1980	Nottingham Forest	1-0	Hamburger SV	Santiago Bernabéu, Madrid, Spain
+1979	Nottingham Forest	1-0	Malmö FF	Olympiastadion, Munich, Germany
+1980	Nottingham Forest	1-0	Hamburger SV	Madrid, Spain
 1981	Liverpool	1-0	Real Madrid	Parc des Princes, Paris, France
 1982	Aston Villa	1-0	Bayern Munich	De Kuip, Rotterdam, Netherlands
 1983	Hamburger SV	1-0	Juventus	Olympic Stadium, Athens, Greece
 1984	Liverpool	1-1, won on penalties	Roma	Stadio Olimpico, Rome, Italy
-1985	Juventus	1-0	Liverpool	Heysel Stadium, Brussels, Belgium
-1986	Steaua București	0-0, won on penalties	Barcelona	Ramón Sánchez Pizjuán, Seville, Spain
-1987	Porto	2-1	Bayern Munich	Praterstadion, Vienna, Austria
-1988	PSV Eindhoven	0-0, won on penalties	Benfica	Neckarstadion, Stuttgart, West Germany
+1985	Juventus	1-0	Liverpool	King Baudouin Stadium (then Heysel Stadium), Brussels, Belgium
+1986	Steaua București	0-0, won on penalties	Barcelona	Ramón Sánchez Pizjuán Stadium, Seville, Spain
+1987	Porto	2-1	Bayern Munich	Ernst Happel Stadium (Prater), Vienna, Austria
+1988	PSV Eindhoven	0-0, won on penalties	Benfica	Neckarstadion, Stuttgart, Germany
 1989	Milan	4-0	Steaua București	Camp Nou, Barcelona, Spain
-1990	Milan	1-0	Benfica	Praterstadion, Vienna, Austria
+1990	Milan	1-0	Benfica	Ernst Happel Stadium (Prater), Vienna, Austria
 1991	Red Star Belgrade	0-0, won on penalties	Marseille	Stadio San Nicola, Bari, Italy
 1992	Barcelona	1-0	Sampdoria	Wembley Stadium, London, England
 1993	Marseille	1-0	Milan	Olympiastadion, Munich, Germany
 1994	Milan	4-0	Barcelona	Olympic Stadium, Athens, Greece
-1995	Ajax	1-0	Milan	Ernst-Happel-Stadion, Vienna, Austria
+1995	Ajax	1-0	Milan	Ernst Happel Stadium (Prater), Vienna, Austria
 1996	Juventus	1-1, won on penalties	Ajax	Stadio Olimpico, Rome, Italy
 1997	Borussia Dortmund	3-1	Juventus	Olympiastadion, Munich, Germany
 1998	Real Madrid	1-0	Juventus	Amsterdam Arena, Amsterdam, Netherlands
@@ -228,7 +228,7 @@
 2007	Milan	2-1	Liverpool	Olympic Stadium, Athens, Greece
 2008	Manchester United	1-1, won on penalties	Chelsea	Luzhniki Stadium, Moscow, Russia
 2009	Barcelona	2-0	Manchester United	Stadio Olimpico, Rome, Italy
-2010	Inter Milan	2-0	Bayern Munich	Santiago Bernabéu, Madrid, Spain
+2010	Inter Milan	2-0	Bayern Munich	Santiago Bernabéu Stadium, Madrid, Spain
 2011	Barcelona	3-1	Manchester United	Wembley Stadium, London, England
 2012	Chelsea	1-1, won on penalties	Bayern Munich	Allianz Arena, Munich, Germany
 2013	Bayern Munich	2-1	Borussia Dortmund	Wembley Stadium, London, England
@@ -236,10 +236,10 @@
 2015	Barcelona	3-1	Juventus	Olympiastadion, Berlin, Germany
 2016	Real Madrid	1-1, won on penalties	Atlético Madrid	San Siro, Milan, Italy
 2017	Real Madrid	4-1	Juventus	Millennium Stadium, Cardiff, Wales
-2018	Real Madrid	3-1	Liverpool	NSC Olimpiyskiy Stadium, Kyiv, Ukraine
+2018	Real Madrid	3-1	Liverpool	Olympic Stadium, Kyiv, Ukraine
 2019	Liverpool	2-0	Tottenham Hotspur	Metropolitano Stadium, Madrid, Spain
 2020	Bayern Munich	1-0	Paris Saint-Germain	Estádio da Luz, Lisbon, Portugal
-2021	Chelsea	1-0	Manchester City	Estádio do Dragão, Porto, Portugal
+2021	Chelsea	1-0	Manchester City	Porto, Portugal
 2022	Real Madrid	1-0	Liverpool	Stade de France, Saint-Denis, France
 2023	Manchester City	1-0	Inter Milan	Atatürk Olympic Stadium, Istanbul, Turkey
 2024	Real Madrid	2-0	Borussia Dortmund	Wembley Stadium, London, England
@@ -251,62 +251,62 @@
 1891	Everton		Preston North End
 1892	Sunderland		Preston North End
 1893	Sunderland		Preston North End
-1894	Aston Villa		Sunderland
-1895	Sunderland		Everton
-1896	Aston Villa		Derby County
-1897	Aston Villa		Sheffield United
+1894	Aston Villa
+1895	Sunderland
+1896	Aston Villa
+1897	Aston Villa
 1898	Sheffield United		Sunderland
-1899	Aston Villa		Liverpool
-1900	Aston Villa		Sheffield United
-1901	Liverpool		Sunderland
-1902	Sunderland		Everton
-1903	The Wednesday		Aston Villa
-1904	The Wednesday		Manchester City
-1905	Newcastle United		Everton
-1906	Liverpool		Preston North End
-1907	Newcastle United		Bristol City
-1908	Manchester United		Aston Villa
-1909	Newcastle United		Everton
-1910	Aston Villa		Liverpool
-1911	Manchester United		Aston Villa
-1912	Blackburn Rovers		Everton
-1913	Sunderland		Aston Villa
-1914	Blackburn Rovers		Aston Villa
-1915	Everton		Oldham Athletic
-1920	West Bromwich Albion		Burnley
-1921	Burnley		Manchester City
-1922	Liverpool		Tottenham Hotspur
-1923	Liverpool		Sunderland
-1924	Huddersfield Town		Cardiff City
-1925	Huddersfield Town		West Bromwich Albion
-1926	Huddersfield Town		Arsenal
-1927	Newcastle United		Huddersfield Town
-1928	Everton		Huddersfield Town
-1929	The Wednesday		Leicester City
-1930	Sheffield Wednesday		Derby County
-1931	Arsenal		Aston Villa
-1932	Everton		Arsenal
-1933	Arsenal		Aston Villa
-1934	Arsenal		Huddersfield Town
-1935	Arsenal		Sunderland
-1936	Sunderland		Derby County
-1937	Manchester City		Charlton Athletic
-1938	Arsenal		Wolverhampton Wanderers
-1939	Everton		Wolverhampton Wanderers
-1947	Liverpool		Manchester United
-1948	Arsenal		Manchester United
-1949	Portsmouth		Manchester United
-1950	Portsmouth		Wolverhampton Wanderers
+1899	Aston Villa
+1900	Aston Villa
+1901	Liverpool
+1902	Sunderland
+1903	Sheffield Wednesday
+1904	Sheffield Wednesday
+1905	Newcastle United
+1906	Liverpool
+1907	Newcastle United
+1908	Manchester United
+1909	Newcastle United
+1910	Aston Villa
+1911	Manchester United
+1912	Blackburn Rovers
+1913	Sunderland
+1914	Blackburn Rovers
+1915	Everton
+1920	West Bromwich Albion
+1921	Burnley
+1922	Liverpool
+1923	Liverpool
+1924	Huddersfield Town
+1925	Huddersfield Town
+1926	Huddersfield Town
+1927	Newcastle United
+1928	Everton
+1929	Sheffield Wednesday		Leicester City
+1930	Sheffield Wednesday
+1931	Arsenal
+1932	Everton
+1933	Arsenal
+1934	Arsenal
+1935	Arsenal
+1936	Sunderland
+1937	Manchester City
+1938	Arsenal
+1939	Everton
+1947	Liverpool
+1948	Arsenal
+1949	Portsmouth
+1950	Portsmouth
 1951	Tottenham Hotspur		Manchester United
-1952	Manchester United		Tottenham Hotspur
-1953	Arsenal		Preston North End
-1954	Wolverhampton Wanderers		West Bromwich Albion
-1955	Chelsea		Wolverhampton Wanderers
-1956	Manchester United		Blackpool
-1957	Manchester United		Tottenham Hotspur
-1958	Wolverhampton Wanderers		Preston North End
-1959	Wolverhampton Wanderers		Manchester United
-1960	Burnley		Wolverhampton Wanderers
+1952	Manchester United
+1953	Arsenal
+1954	Wolverhampton Wanderers
+1955	Chelsea
+1956	Manchester United
+1957	Manchester United
+1958	Wolverhampton Wanderers
+1959	Wolverhampton Wanderers
+1960	Burnley
 1961	Tottenham Hotspur		Sheffield Wednesday
 1962	Ipswich Town		Burnley
 1963	Everton		Tottenham Hotspur
@@ -372,59 +372,59 @@
 2023	Manchester City		Arsenal
 2024	Manchester City		Arsenal
 2025	Liverpool		Arsenal
-2026	Arsenal		Manchester City
+2026	Arsenal
 = Bundesliga	german football championship|german championship|german league|german football league|german football champions|german football champion	the German football championship, since 1964 the Bundesliga	
-1903	VfB Leipzig		Deutscher FC Prag
-1905	Union 92 Berlin		Karlsruher FV
-1906	VfB Leipzig		1. FC Pforzheim
-1907	Freiburger FC		Viktoria Berlin
-1908	Viktoria Berlin		Stuttgarter Kickers
-1909	Phönix Karlsruhe		Viktoria Berlin
-1910	Karlsruher FV		Holstein Kiel
-1911	Viktoria Berlin		VfB Leipzig
-1912	Holstein Kiel		Karlsruher FV
-1913	VfB Leipzig		Duisburger SpV
-1914	SpVgg Fürth		VfB Leipzig
-1920	1. FC Nürnberg		SpVgg Fürth
-1921	1. FC Nürnberg		Berliner FC Vorwärts 1890
-1923	Hamburger SV		Union Oberschöneweide
-1924	1. FC Nürnberg		Hamburger SV
-1925	1. FC Nürnberg		FSV Frankfurt
-1926	SpVgg Fürth		Hertha BSC
-1927	1. FC Nürnberg		Hertha BSC
-1928	Hamburger SV		Hertha BSC
-1929	SpVgg Fürth		Hertha BSC
-1930	Hertha BSC		Holstein Kiel
-1931	Hertha BSC		TSV 1860 Munich
-1932	Bayern Munich		Eintracht Frankfurt
-1933	Fortuna Düsseldorf		Schalke 04
-1934	Schalke 04		1. FC Nürnberg
-1935	Schalke 04		VfB Stuttgart
-1936	1. FC Nürnberg		Fortuna Düsseldorf
-1937	Schalke 04		1. FC Nürnberg
-1938	Hannover 96		Schalke 04
-1939	Schalke 04		Admira Wien
-1940	Schalke 04		Dresdner SC
-1941	Rapid Wien		Schalke 04
-1942	Schalke 04		First Vienna
-1943	Dresdner SC		FV Saarbrücken
-1944	Dresdner SC		LSV Hamburg
-1948	1. FC Nürnberg		1. FC Kaiserslautern
-1949	VfR Mannheim		Borussia Dortmund
-1950	VfB Stuttgart		Kickers Offenbach
-1951	1. FC Kaiserslautern		Preußen Münster
-1952	VfB Stuttgart		1. FC Saarbrücken
-1953	1. FC Kaiserslautern		VfB Stuttgart
-1954	Hannover 96		1. FC Kaiserslautern
-1955	Rot-Weiss Essen		1. FC Kaiserslautern
-1956	Borussia Dortmund		Karlsruher SC
-1957	Borussia Dortmund		Hamburger SV
-1958	Schalke 04		Hamburger SV
-1959	Eintracht Frankfurt		Kickers Offenbach
-1960	Hamburger SV		1. FC Köln
-1961	1. FC Nürnberg		Borussia Dortmund
-1962	1. FC Köln		1. FC Nürnberg
-1963	Borussia Dortmund		1. FC Köln
+1903	VfB Leipzig
+1905	Blau-Weiß 1890 Berlin
+1906	VfB Leipzig
+1907	Freiburger FC
+1908	BFC Viktoria 1889
+1909	Karlsruher SC
+1910	Karlsruher FV
+1911	BFC Viktoria 1889
+1912	Holstein Kiel
+1913	VfB Leipzig
+1914	SpVgg Greuther Fürth
+1920	1. FC Nürnberg
+1921	1. FC Nürnberg
+1923	Hamburger SV
+1924	1. FC Nürnberg
+1925	1. FC Nürnberg
+1926	SpVgg Greuther Fürth
+1927	1. FC Nürnberg
+1928	Hamburger SV
+1929	SpVgg Greuther Fürth
+1930	Hertha BSC
+1931	Hertha BSC
+1932	Bayern Munich
+1933	Fortuna Düsseldorf
+1934	Schalke 04
+1935	Schalke 04
+1936	1. FC Nürnberg
+1937	Schalke 04
+1938	Hannover 96
+1939	Schalke 04
+1940	Schalke 04
+1941	Rapid Wien
+1942	Schalke 04
+1943	Dresdner SC
+1944	Dresdner SC
+1948	1. FC Nürnberg
+1949	VfR Mannheim
+1950	VfB Stuttgart
+1951	1. FC Kaiserslautern
+1952	VfB Stuttgart
+1953	1. FC Kaiserslautern
+1954	Hannover 96
+1955	Rot-Weiss Essen
+1956	Borussia Dortmund
+1957	Borussia Dortmund
+1958	Schalke 04
+1959	Eintracht Frankfurt
+1960	Hamburger SV
+1961	1. FC Nürnberg
+1962	1. FC Köln
+1963	Borussia Dortmund
 1964	1. FC Köln		Meidericher SV
 1965	Werder Bremen		1. FC Köln
 1966	TSV 1860 Munich		Borussia Dortmund
@@ -487,7 +487,7 @@
 2023	Bayern Munich		Borussia Dortmund
 2024	Bayer Leverkusen		VfB Stuttgart
 2025	Bayern Munich		Bayer Leverkusen
-2026	Bayern Munich		Borussia Dortmund
+2026	Bayern Munich
 = La Liga	laliga|spanish league|spanish football league|spanish championship|primera division|spanish football championship|spanish football champions	the Spanish football championship	Madrid FC=Real Madrid|Atlético Aviación=Atlético Madrid
 1929	Barcelona		Madrid FC
 1930	Athletic Bilbao		Barcelona
@@ -497,11 +497,11 @@
 1934	Athletic Bilbao		Madrid FC
 1935	Real Betis		Madrid FC
 1936	Athletic Bilbao		Madrid FC
-1940	Atlético Aviación		Sevilla
-1941	Atlético Aviación		Athletic Bilbao
+1940	Atlético Madrid		Sevilla
+1941	Atlético Madrid		Athletic Bilbao
 1942	Valencia		Real Madrid
 1943	Athletic Bilbao		Sevilla
-1944	Valencia		Atlético Aviación
+1944	Valencia		Atlético Madrid
 1945	Barcelona		Real Madrid
 1946	Sevilla		Barcelona
 1947	Valencia		Athletic Bilbao
@@ -582,50 +582,54 @@
 2022	Real Madrid		Barcelona
 2023	Barcelona		Real Madrid
 2024	Real Madrid		Barcelona
-2025	Barcelona		Real Madrid
-2026	Barcelona		Real Madrid
+2025	Barcelona
+2026	Barcelona
 = Serie A	italian league|italian football league|italian championship|scudetto|italian football championship|italian football champions	the Italian football championship	Ambrosiana-Inter=Internazionale
 1898	Genoa		Internazionale Torino
-1899	Genoa		Internazionale Torino
-1900	Genoa		Torinese
-1901	Milan		Genoa
-1902	Genoa		Milan
-1903	Genoa		Juventus
-1904	Genoa		Juventus
-1905	Juventus		Genoa
-1906	Milan		Juventus
-1907	Milan		Torino
-1908	Pro Vercelli		US Milanese
-1909	Pro Vercelli		US Milanese
-1910	Internazionale		Pro Vercelli
-1911	Pro Vercelli		Vicenza
-1912	Pro Vercelli		Venezia
-1913	Pro Vercelli		Lazio
-1914	Casale		Lazio
-1915	Genoa		-
-1920	Internazionale		Livorno
-1921	Pro Vercelli		Pisa
-1922	Novese		Sampierdarenese
-1927	Torino		Bologna
-1928	Torino		Genoa
-1929	Bologna		Torino
-1930	Ambrosiana-Inter		Genoa
+1899	Genoa
+1900	Genoa
+1901	Milan
+1902	Genoa
+1903	Genoa
+1904	Genoa
+1905	Juventus
+1906	Milan
+1907	Milan
+1908	Pro Vercelli
+1909	Pro Vercelli
+1910	Internazionale
+1911	Pro Vercelli
+1912	Pro Vercelli
+1913	Pro Vercelli
+1914	Casale
+1915	Genoa
+1920	Internazionale
+1921	Pro Vercelli
+1922	Novese
+1923	Genoa
+1924	Genoa
+1925	Bologna
+1926	Juventus
+1927	Torino
+1928	Torino
+1929	Bologna
+1930	Internazionale		Genoa
 1931	Juventus		Roma
 1932	Juventus		Bologna
-1933	Juventus		Ambrosiana-Inter
-1934	Juventus		Ambrosiana-Inter
-1935	Juventus		Ambrosiana-Inter
+1933	Juventus		Internazionale
+1934	Juventus		Internazionale
+1935	Juventus		Internazionale
 1936	Bologna		Roma
 1937	Bologna		Lazio
-1938	Ambrosiana-Inter		Juventus
+1938	Internazionale		Juventus
 1939	Bologna		Torino
-1940	Ambrosiana-Inter		Bologna
-1941	Bologna		Ambrosiana-Inter
+1940	Internazionale		Bologna
+1941	Bologna		Internazionale
 1942	Roma		Torino
 1943	Torino		Livorno
-1946	Torino		Juventus
+1946	Torino
 1947	Torino		Juventus
-1948	Torino		Milan/Juventus/Triestina
+1948	Torino
 1949	Torino		Internazionale
 1950	Juventus		Milan
 1951	Milan		Internazionale
@@ -641,25 +645,25 @@
 1961	Juventus		Milan
 1962	Milan		Internazionale
 1963	Internazionale		Juventus
-1964	Bologna		Internazionale
+1964	Bologna
 1965	Internazionale		Milan
 1966	Internazionale		Bologna
 1967	Juventus		Internazionale
 1968	Milan		Napoli
-1969	Fiorentina		Cagliari
+1969	Fiorentina
 1970	Cagliari		Internazionale
 1971	Internazionale		Milan
-1972	Juventus		Milan/Torino
+1972	Juventus
 1973	Juventus		Milan
 1974	Lazio		Juventus
 1975	Juventus		Napoli
 1976	Torino		Juventus
 1977	Juventus		Torino
-1978	Juventus		Vicenza/Torino
+1978	Juventus
 1979	Milan		Perugia
 1980	Internazionale		Juventus
 1981	Juventus		Roma
-1982	Juventus		Fiorentina
+1982	Juventus
 1983	Roma		Juventus
 1984	Juventus		Roma
 1985	Hellas Verona		Torino
@@ -672,7 +676,7 @@
 1992	Milan		Juventus
 1993	Milan		Internazionale
 1994	Milan		Juventus
-1995	Juventus		Parma
+1995	Juventus
 1996	Milan		Juventus
 1997	Juventus		Parma
 1998	Juventus		Internazionale
@@ -682,11 +686,11 @@
 2002	Juventus		Roma
 2003	Juventus		Internazionale
 2004	Milan		Roma
-2005	Juventus		Milan
-2006	Internazionale		Roma
+2005	Juventus
+2006	Internazionale
 2007	Internazionale		Roma
 2008	Internazionale		Roma
-2009	Internazionale		Juventus
+2009	Internazionale
 2010	Internazionale		Roma
 2011	Milan		Internazionale
 2012	Juventus		Milan
@@ -700,10 +704,10 @@
 2020	Juventus		Internazionale
 2021	Internazionale		Milan
 2022	Milan		Internazionale
-2023	Napoli		Lazio
-2024	Internazionale		Milan
-2025	Napoli		Internazionale
-2026	Internazionale		Napoli
+2023	Napoli
+2024	Internazionale
+2025	Napoli
+2026	Internazionale
 = Super Bowl	superbowl|nfl championship|nfl title|nfl|nfl champions|super bowl champions	the championship of American football	Baltimore Colts=Indianapolis Colts|Oakland Raiders=Las Vegas Raiders|Los Angeles Raiders=Las Vegas Raiders|St. Louis Rams=Los Angeles Rams|Washington Redskins=Washington Commanders
 1967	Green Bay Packers	35-10	Kansas City Chiefs	Super Bowl I
 1968	Green Bay Packers	33-14	Oakland Raiders	Super Bowl II
@@ -766,85 +770,85 @@
 2025	Philadelphia Eagles	40-22	Kansas City Chiefs	Super Bowl LIX
 2026	Seattle Seahawks	29-13	New England Patriots	Super Bowl LX
 = NBA Finals	nba|nba championship|nba title|nba finals|nba champions|basketball championship	the championship of the National Basketball Association	Minneapolis Lakers=Los Angeles Lakers|Philadelphia Warriors=Golden State Warriors|Rochester Royals=Sacramento Kings|Syracuse Nationals=Philadelphia 76ers|St. Louis Hawks=Atlanta Hawks|Washington Bullets=Washington Wizards|Seattle SuperSonics=Oklahoma City Thunder
-1947	Philadelphia Warriors	4-1	Chicago Stags
-1948	Baltimore Bullets	4-2	Philadelphia Warriors
-1949	Minneapolis Lakers	4-2	Washington Capitols
-1950	Minneapolis Lakers	4-2	Syracuse Nationals
-1951	Rochester Royals	4-3	New York Knicks
-1952	Minneapolis Lakers	4-3	New York Knicks
-1953	Minneapolis Lakers	4-1	New York Knicks
-1954	Minneapolis Lakers	4-3	Syracuse Nationals
-1955	Syracuse Nationals	4-3	Fort Wayne Pistons
-1956	Philadelphia Warriors	4-1	Fort Wayne Pistons
-1957	Boston Celtics	4-3	St. Louis Hawks
-1958	St. Louis Hawks	4-2	Boston Celtics
-1959	Boston Celtics	4-0	Minneapolis Lakers
-1960	Boston Celtics	4-3	St. Louis Hawks
-1961	Boston Celtics	4-1	St. Louis Hawks
-1962	Boston Celtics	4-3	Los Angeles Lakers
-1963	Boston Celtics	4-2	Los Angeles Lakers
-1964	Boston Celtics	4-1	San Francisco Warriors
-1965	Boston Celtics	4-1	Los Angeles Lakers
-1966	Boston Celtics	4-3	Los Angeles Lakers
-1967	Philadelphia 76ers	4-2	San Francisco Warriors
-1968	Boston Celtics	4-2	Los Angeles Lakers
-1969	Boston Celtics	4-3	Los Angeles Lakers
-1970	New York Knicks	4-3	Los Angeles Lakers
-1971	Milwaukee Bucks	4-0	Baltimore Bullets
-1972	Los Angeles Lakers	4-1	New York Knicks
-1973	New York Knicks	4-1	Los Angeles Lakers
-1974	Boston Celtics	4-3	Milwaukee Bucks
-1975	Golden State Warriors	4-0	Washington Bullets
-1976	Boston Celtics	4-2	Phoenix Suns
-1977	Portland Trail Blazers	4-2	Philadelphia 76ers
-1978	Washington Bullets	4-3	Seattle SuperSonics
-1979	Seattle SuperSonics	4-1	Washington Bullets
-1980	Los Angeles Lakers	4-2	Philadelphia 76ers
-1981	Boston Celtics	4-2	Houston Rockets
-1982	Los Angeles Lakers	4-2	Philadelphia 76ers
-1983	Philadelphia 76ers	4-0	Los Angeles Lakers
-1984	Boston Celtics	4-3	Los Angeles Lakers
-1985	Los Angeles Lakers	4-2	Boston Celtics
-1986	Boston Celtics	4-2	Houston Rockets
-1987	Los Angeles Lakers	4-2	Boston Celtics
-1988	Los Angeles Lakers	4-3	Detroit Pistons
-1989	Detroit Pistons	4-0	Los Angeles Lakers
-1990	Detroit Pistons	4-1	Portland Trail Blazers
-1991	Chicago Bulls	4-1	Los Angeles Lakers
-1992	Chicago Bulls	4-2	Portland Trail Blazers
-1993	Chicago Bulls	4-2	Phoenix Suns
-1994	Houston Rockets	4-3	New York Knicks
-1995	Houston Rockets	4-0	Orlando Magic
-1996	Chicago Bulls	4-2	Seattle SuperSonics
-1997	Chicago Bulls	4-2	Utah Jazz
-1998	Chicago Bulls	4-2	Utah Jazz
-1999	San Antonio Spurs	4-1	New York Knicks
-2000	Los Angeles Lakers	4-2	Indiana Pacers
-2001	Los Angeles Lakers	4-1	Philadelphia 76ers
-2002	Los Angeles Lakers	4-0	New Jersey Nets
-2003	San Antonio Spurs	4-2	New Jersey Nets
-2004	Detroit Pistons	4-1	Los Angeles Lakers
-2005	San Antonio Spurs	4-3	Detroit Pistons
-2006	Miami Heat	4-2	Dallas Mavericks
-2007	San Antonio Spurs	4-0	Cleveland Cavaliers
-2008	Boston Celtics	4-2	Los Angeles Lakers
-2009	Los Angeles Lakers	4-1	Orlando Magic
-2010	Los Angeles Lakers	4-3	Boston Celtics
-2011	Dallas Mavericks	4-2	Miami Heat
-2012	Miami Heat	4-1	Oklahoma City Thunder
-2013	Miami Heat	4-3	San Antonio Spurs
-2014	San Antonio Spurs	4-1	Miami Heat
-2015	Golden State Warriors	4-2	Cleveland Cavaliers
+1947	Philadelphia Warriors		Chicago Stags
+1948	Baltimore Bullets		Philadelphia Warriors
+1949	Minneapolis Lakers		Washington Capitols
+1950	Minneapolis Lakers		Syracuse Nationals
+1951	Rochester Royals
+1952	Minneapolis Lakers		New York Knicks
+1953	Minneapolis Lakers		New York Knicks
+1954	Minneapolis Lakers		Syracuse Nationals
+1955	Syracuse Nationals		Fort Wayne Pistons
+1956	Philadelphia Warriors		Fort Wayne Pistons
+1957	Boston Celtics		St. Louis Hawks
+1958	St. Louis Hawks		Boston Celtics
+1959	Boston Celtics		Minneapolis Lakers
+1960	Boston Celtics		St. Louis Hawks
+1961	Boston Celtics		St. Louis Hawks
+1962	Boston Celtics		Los Angeles Lakers
+1963	Boston Celtics		Los Angeles Lakers
+1964	Boston Celtics		San Francisco Warriors
+1965	Boston Celtics		Los Angeles Lakers
+1966	Boston Celtics		Los Angeles Lakers
+1967	Philadelphia 76ers		San Francisco Warriors
+1968	Boston Celtics		Los Angeles Lakers
+1969	Boston Celtics		Los Angeles Lakers
+1970	New York Knicks		Los Angeles Lakers
+1971	Milwaukee Bucks		Baltimore Bullets
+1972	Los Angeles Lakers		New York Knicks
+1973	New York Knicks		Los Angeles Lakers
+1974	Boston Celtics		Milwaukee Bucks
+1975	Golden State Warriors		Washington Bullets
+1976	Boston Celtics		Phoenix Suns
+1977	Portland Trail Blazers		Philadelphia 76ers
+1978	Washington Bullets		Seattle SuperSonics
+1979	Seattle SuperSonics		Washington Bullets
+1980	Los Angeles Lakers		Philadelphia 76ers
+1981	Boston Celtics		Houston Rockets
+1982	Los Angeles Lakers		Philadelphia 76ers
+1983	Philadelphia 76ers		Los Angeles Lakers
+1984	Boston Celtics		Los Angeles Lakers
+1985	Los Angeles Lakers		Boston Celtics
+1986	Boston Celtics		Houston Rockets
+1987	Los Angeles Lakers		Boston Celtics
+1988	Los Angeles Lakers		Detroit Pistons
+1989	Detroit Pistons		Los Angeles Lakers
+1990	Detroit Pistons		Portland Trail Blazers
+1991	Chicago Bulls		Los Angeles Lakers
+1992	Chicago Bulls		Portland Trail Blazers
+1993	Chicago Bulls		Phoenix Suns
+1994	Houston Rockets		New York Knicks
+1995	Houston Rockets		Orlando Magic
+1996	Chicago Bulls		Seattle SuperSonics
+1997	Chicago Bulls		Utah Jazz
+1998	Chicago Bulls		Utah Jazz
+1999	San Antonio Spurs		New York Knicks
+2000	Los Angeles Lakers		Indiana Pacers
+2001	Los Angeles Lakers		Philadelphia 76ers
+2002	Los Angeles Lakers		New Jersey Nets
+2003	San Antonio Spurs		New Jersey Nets
+2004	Detroit Pistons		Los Angeles Lakers
+2005	San Antonio Spurs		Detroit Pistons
+2006	Miami Heat		Dallas Mavericks
+2007	San Antonio Spurs		Cleveland Cavaliers
+2008	Boston Celtics		Los Angeles Lakers
+2009	Los Angeles Lakers		Orlando Magic
+2010	Los Angeles Lakers		Boston Celtics
+2011	Dallas Mavericks		Miami Heat
+2012	Miami Heat		Oklahoma City Thunder
+2013	Miami Heat		San Antonio Spurs
+2014	San Antonio Spurs		Miami Heat
+2015	Golden State Warriors		Cleveland Cavaliers
 2016	Cleveland Cavaliers	4-3	Golden State Warriors
 2017	Golden State Warriors	4-1	Cleveland Cavaliers
 2018	Golden State Warriors	4-0	Cleveland Cavaliers
 2019	Toronto Raptors	4-2	Golden State Warriors
-2020	Los Angeles Lakers	4-2	Miami Heat
-2021	Milwaukee Bucks	4-2	Phoenix Suns
-2022	Golden State Warriors	4-2	Boston Celtics
-2023	Denver Nuggets	4-1	Miami Heat
-2024	Boston Celtics	4-1	Dallas Mavericks
-2025	Oklahoma City Thunder	4-3	Indiana Pacers
+2020	Los Angeles Lakers		Miami Heat
+2021	Milwaukee Bucks		Phoenix Suns
+2022	Golden State Warriors		Boston Celtics
+2023	Denver Nuggets		Miami Heat
+2024	Boston Celtics		Dallas Mavericks
+2025	Oklahoma City Thunder		Indiana Pacers
 2026	New York Knicks	4-1	San Antonio Spurs
 = World Series	mlb|mlb championship|baseball championship|baseball world series|major league baseball	the championship of American baseball	Boston Americans=Boston Red Sox|New York Giants=San Francisco Giants|Philadelphia Athletics=Athletics|Oakland Athletics=Athletics|Boston Braves=Atlanta Braves|Milwaukee Braves=Atlanta Braves|Brooklyn Dodgers=Los Angeles Dodgers|Washington Senators=Minnesota Twins|Cleveland Indians=Cleveland Guardians
 1903	Boston Americans	5-3	Pittsburgh Pirates
@@ -970,143 +974,143 @@
 2025	Los Angeles Dodgers	4-3	Toronto Blue Jays
 2026	Milwaukee Brewers	4-1	Tampa Bay Rays
 = Stanley Cup	nhl|nhl championship|stanley cup finals|ice hockey championship nhl	the championship of the National Hockey League	Chicago Black Hawks=Chicago Blackhawks|Toronto Hockey Club=Toronto Maple Leafs|Toronto St. Patricks=Toronto Maple Leafs
-1915	Vancouver Millionaires	3-0	Ottawa Senators
-1916	Montreal Canadiens	3-2	Portland Rosebuds
-1917	Seattle Metropolitans	3-1	Montreal Canadiens
-1918	Toronto Hockey Club	3-2	Vancouver Millionaires
-1920	Ottawa Senators	3-2	Seattle Metropolitans
-1921	Ottawa Senators	3-2	Vancouver Millionaires
-1922	Toronto St. Patricks	3-2	Vancouver Millionaires
-1923	Ottawa Senators	2-0	Edmonton Eskimos
-1924	Montreal Canadiens	2-0	Calgary Tigers
-1925	Victoria Cougars	3-1	Montreal Canadiens
-1926	Montreal Maroons	3-1	Victoria Cougars
-1927	Ottawa Senators	2-0	Boston Bruins
-1928	New York Rangers	3-2	Montreal Maroons
-1929	Boston Bruins	2-0	New York Rangers
-1930	Montreal Canadiens	2-0	Boston Bruins
-1931	Montreal Canadiens	3-2	Chicago Black Hawks
-1932	Toronto Maple Leafs	3-0	New York Rangers
-1933	New York Rangers	3-1	Toronto Maple Leafs
-1934	Chicago Black Hawks	3-1	Detroit Red Wings
-1935	Montreal Maroons	3-0	Toronto Maple Leafs
-1936	Detroit Red Wings	3-1	Toronto Maple Leafs
-1937	Detroit Red Wings	3-2	New York Rangers
-1938	Chicago Black Hawks	3-1	Toronto Maple Leafs
-1939	Boston Bruins	4-1	Toronto Maple Leafs
-1940	New York Rangers	4-2	Toronto Maple Leafs
-1941	Boston Bruins	4-0	Detroit Red Wings
-1942	Toronto Maple Leafs	4-3	Detroit Red Wings
-1943	Detroit Red Wings	4-0	Boston Bruins
-1944	Montreal Canadiens	4-0	Chicago Black Hawks
-1945	Toronto Maple Leafs	4-3	Detroit Red Wings
-1946	Montreal Canadiens	4-1	Boston Bruins
-1947	Toronto Maple Leafs	4-2	Montreal Canadiens
-1948	Toronto Maple Leafs	4-0	Detroit Red Wings
-1949	Toronto Maple Leafs	4-0	Detroit Red Wings
-1950	Detroit Red Wings	4-3	New York Rangers
-1951	Toronto Maple Leafs	4-1	Montreal Canadiens
-1952	Detroit Red Wings	4-0	Montreal Canadiens
-1953	Montreal Canadiens	4-1	Boston Bruins
-1954	Detroit Red Wings	4-3	Montreal Canadiens
-1955	Detroit Red Wings	4-3	Montreal Canadiens
-1956	Montreal Canadiens	4-1	Detroit Red Wings
-1957	Montreal Canadiens	4-1	Boston Bruins
-1958	Montreal Canadiens	4-2	Boston Bruins
-1959	Montreal Canadiens	4-1	Toronto Maple Leafs
-1960	Montreal Canadiens	4-0	Toronto Maple Leafs
-1961	Chicago Black Hawks	4-2	Detroit Red Wings
-1962	Toronto Maple Leafs	4-2	Chicago Black Hawks
-1963	Toronto Maple Leafs	4-1	Detroit Red Wings
-1964	Toronto Maple Leafs	4-3	Detroit Red Wings
-1965	Montreal Canadiens	4-3	Chicago Black Hawks
-1966	Montreal Canadiens	4-2	Detroit Red Wings
-1967	Toronto Maple Leafs	4-2	Montreal Canadiens
-1968	Montreal Canadiens	4-0	St. Louis Blues
-1969	Montreal Canadiens	4-0	St. Louis Blues
-1970	Boston Bruins	4-0	St. Louis Blues
-1971	Montreal Canadiens	4-3	Chicago Black Hawks
-1972	Boston Bruins	4-2	New York Rangers
-1973	Montreal Canadiens	4-2	Chicago Black Hawks
-1974	Philadelphia Flyers	4-2	Boston Bruins
-1975	Philadelphia Flyers	4-2	Buffalo Sabres
-1976	Montreal Canadiens	4-0	Philadelphia Flyers
-1977	Montreal Canadiens	4-0	Boston Bruins
-1978	Montreal Canadiens	4-2	Boston Bruins
-1979	Montreal Canadiens	4-1	New York Rangers
-1980	New York Islanders	4-2	Philadelphia Flyers
-1981	New York Islanders	4-1	Minnesota North Stars
-1982	New York Islanders	4-0	Vancouver Canucks
-1983	New York Islanders	4-0	Edmonton Oilers
-1984	Edmonton Oilers	4-1	New York Islanders
-1985	Edmonton Oilers	4-1	Philadelphia Flyers
-1986	Montreal Canadiens	4-1	Calgary Flames
-1987	Edmonton Oilers	4-3	Philadelphia Flyers
-1988	Edmonton Oilers	4-0	Boston Bruins
-1989	Calgary Flames	4-2	Montreal Canadiens
-1990	Edmonton Oilers	4-1	Boston Bruins
-1991	Pittsburgh Penguins	4-2	Minnesota North Stars
-1992	Pittsburgh Penguins	4-0	Chicago Blackhawks
-1993	Montreal Canadiens	4-1	Los Angeles Kings
-1994	New York Rangers	4-3	Vancouver Canucks
-1995	New Jersey Devils	4-0	Detroit Red Wings
-1996	Colorado Avalanche	4-0	Florida Panthers
-1997	Detroit Red Wings	4-0	Philadelphia Flyers
-1998	Detroit Red Wings	4-0	Washington Capitals
-1999	Dallas Stars	4-2	Buffalo Sabres
-2000	New Jersey Devils	4-2	Dallas Stars
-2001	Colorado Avalanche	4-3	New Jersey Devils
-2002	Detroit Red Wings	4-1	Carolina Hurricanes
-2003	New Jersey Devils	4-3	Mighty Ducks of Anaheim
-2004	Tampa Bay Lightning	4-3	Calgary Flames
-2006	Carolina Hurricanes	4-3	Edmonton Oilers
-2007	Anaheim Ducks	4-1	Ottawa Senators
-2008	Detroit Red Wings	4-2	Pittsburgh Penguins
-2009	Pittsburgh Penguins	4-3	Detroit Red Wings
-2010	Chicago Blackhawks	4-2	Philadelphia Flyers
-2011	Boston Bruins	4-3	Vancouver Canucks
-2012	Los Angeles Kings	4-2	New Jersey Devils
-2013	Chicago Blackhawks	4-2	Boston Bruins
-2014	Los Angeles Kings	4-1	New York Rangers
-2015	Chicago Blackhawks	4-2	Tampa Bay Lightning
-2016	Pittsburgh Penguins	4-2	San Jose Sharks
-2017	Pittsburgh Penguins	4-2	Nashville Predators
-2018	Washington Capitals	4-1	Vegas Golden Knights
-2019	St. Louis Blues	4-3	Boston Bruins
-2020	Tampa Bay Lightning	4-2	Dallas Stars
-2021	Tampa Bay Lightning	4-1	Montreal Canadiens
-2022	Colorado Avalanche	4-2	Tampa Bay Lightning
-2023	Vegas Golden Knights	4-1	Florida Panthers
-2024	Florida Panthers	4-3	Edmonton Oilers
-2025	Florida Panthers	4-2	Edmonton Oilers
+1915	Vancouver Millionaires
+1916	Montreal Canadiens
+1917	Seattle Metropolitans
+1918	Toronto Arenas
+1920	Ottawa Senators		Seattle Metropolitans
+1921	Ottawa Senators
+1922	Toronto St. Patricks
+1923	Ottawa Senators		Edmonton Eskimos
+1924	Montreal Canadiens		Calgary Tigers
+1925	Victoria Cougars
+1926	Montreal Maroons		Victoria Cougars
+1927	Ottawa Senators		Boston Bruins
+1928	New York Rangers		Montreal Maroons
+1929	Boston Bruins		New York Rangers
+1930	Montreal Canadiens		Boston Bruins
+1931	Montreal Canadiens		Chicago Black Hawks
+1932	Toronto Maple Leafs		New York Rangers
+1933	New York Rangers		Toronto Maple Leafs
+1934	Chicago Black Hawks		Detroit Red Wings
+1935	Montreal Maroons		Toronto Maple Leafs
+1936	Detroit Red Wings		Toronto Maple Leafs
+1937	Detroit Red Wings		New York Rangers
+1938	Chicago Black Hawks		Toronto Maple Leafs
+1939	Boston Bruins		Toronto Maple Leafs
+1940	New York Rangers		Toronto Maple Leafs
+1941	Boston Bruins		Detroit Red Wings
+1942	Toronto Maple Leafs		Detroit Red Wings
+1943	Detroit Red Wings		Boston Bruins
+1944	Montreal Canadiens		Chicago Black Hawks
+1945	Toronto Maple Leafs		Detroit Red Wings
+1946	Montreal Canadiens		Boston Bruins
+1947	Toronto Maple Leafs		Montreal Canadiens
+1948	Toronto Maple Leafs		Detroit Red Wings
+1949	Toronto Maple Leafs		Detroit Red Wings
+1950	Detroit Red Wings		New York Rangers
+1951	Toronto Maple Leafs		Montreal Canadiens
+1952	Detroit Red Wings		Montreal Canadiens
+1953	Montreal Canadiens		Boston Bruins
+1954	Detroit Red Wings		Montreal Canadiens
+1955	Detroit Red Wings		Montreal Canadiens
+1956	Montreal Canadiens		Detroit Red Wings
+1957	Montreal Canadiens		Boston Bruins
+1958	Montreal Canadiens		Boston Bruins
+1959	Montreal Canadiens		Toronto Maple Leafs
+1960	Montreal Canadiens		Toronto Maple Leafs
+1961	Chicago Black Hawks		Detroit Red Wings
+1962	Toronto Maple Leafs		Chicago Black Hawks
+1963	Toronto Maple Leafs		Detroit Red Wings
+1964	Toronto Maple Leafs		Detroit Red Wings
+1965	Montreal Canadiens		Chicago Black Hawks
+1966	Montreal Canadiens		Detroit Red Wings
+1967	Toronto Maple Leafs		Montreal Canadiens
+1968	Montreal Canadiens		St. Louis Blues
+1969	Montreal Canadiens		St. Louis Blues
+1970	Boston Bruins		St. Louis Blues
+1971	Montreal Canadiens		Chicago Black Hawks
+1972	Boston Bruins		New York Rangers
+1973	Montreal Canadiens		Chicago Black Hawks
+1974	Philadelphia Flyers		Boston Bruins
+1975	Philadelphia Flyers		Buffalo Sabres
+1976	Montreal Canadiens		Philadelphia Flyers
+1977	Montreal Canadiens		Boston Bruins
+1978	Montreal Canadiens		Boston Bruins
+1979	Montreal Canadiens		New York Rangers
+1980	New York Islanders		Philadelphia Flyers
+1981	New York Islanders		Minnesota North Stars
+1982	New York Islanders		Vancouver Canucks
+1983	New York Islanders		Edmonton Oilers
+1984	Edmonton Oilers		New York Islanders
+1985	Edmonton Oilers		Philadelphia Flyers
+1986	Montreal Canadiens		Calgary Flames
+1987	Edmonton Oilers		Philadelphia Flyers
+1988	Edmonton Oilers		Boston Bruins
+1989	Calgary Flames		Montreal Canadiens
+1990	Edmonton Oilers		Boston Bruins
+1991	Pittsburgh Penguins		Minnesota North Stars
+1992	Pittsburgh Penguins		Chicago Blackhawks
+1993	Montreal Canadiens		Los Angeles Kings
+1994	New York Rangers		Vancouver Canucks
+1995	New Jersey Devils		Detroit Red Wings
+1996	Colorado Avalanche		Florida Panthers
+1997	Detroit Red Wings		Philadelphia Flyers
+1998	Detroit Red Wings		Washington Capitals
+1999	Dallas Stars		Buffalo Sabres
+2000	New Jersey Devils		Dallas Stars
+2001	Colorado Avalanche		New Jersey Devils
+2002	Detroit Red Wings		Carolina Hurricanes
+2003	New Jersey Devils		Mighty Ducks of Anaheim
+2004	Tampa Bay Lightning		Calgary Flames
+2006	Carolina Hurricanes		Edmonton Oilers
+2007	Anaheim Ducks		Ottawa Senators
+2008	Detroit Red Wings		Pittsburgh Penguins
+2009	Pittsburgh Penguins		Detroit Red Wings
+2010	Chicago Blackhawks		Philadelphia Flyers
+2011	Boston Bruins		Vancouver Canucks
+2012	Los Angeles Kings		New Jersey Devils
+2013	Chicago Blackhawks		Boston Bruins
+2014	Los Angeles Kings		New York Rangers
+2015	Chicago Blackhawks		Tampa Bay Lightning
+2016	Pittsburgh Penguins		San Jose Sharks
+2017	Pittsburgh Penguins		Nashville Predators
+2018	Washington Capitals		Vegas Golden Knights
+2019	St. Louis Blues		Boston Bruins
+2020	Tampa Bay Lightning		Dallas Stars
+2021	Tampa Bay Lightning		Montreal Canadiens
+2022	Colorado Avalanche		Tampa Bay Lightning
+2023	Vegas Golden Knights		Florida Panthers
+2024	Florida Panthers		Edmonton Oilers
+2025	Florida Panthers		Edmonton Oilers
 2026	Carolina Hurricanes	4-2	Vegas Golden Knights
 = Rugby World Cup	rugby union world cup|men's rugby world cup|world cup in rugby|world cup of rugby	the World Cup of rugby union for men	
-1987	New Zealand	29-9	France	New Zealand and Australia
-1991	Australia	12-6	England	England, France, Ireland, Scotland and Wales
-1995	South Africa	15-12 after extra time	New Zealand	South Africa
-1999	Australia	35-12	France	Wales
-2003	England	20-17 after extra time	Australia	Australia
-2007	South Africa	15-6	England	France
-2011	New Zealand	8-7	France	New Zealand
-2015	New Zealand	34-17	Australia	England
-2019	South Africa	32-12	England	Japan
-2023	South Africa	12-11	New Zealand	France
+1987	New Zealand	29-9	France
+1991	Australia	12-6	England
+1995	South Africa	15-12 after extra time	New Zealand
+1999	Australia	35-12	France
+2003	England	20-17 after extra time	Australia
+2007	South Africa	15-6	England
+2011	New Zealand	8-7	France
+2015	New Zealand	34-17	Australia
+2019	South Africa	32-12	England
+2023	South Africa	12-11	New Zealand
 = Cricket World Cup	men's cricket world cup|world cup in cricket|world cup of cricket|odi world cup|icc cricket world cup	the World Cup of cricket over 50 overs for men	
-1975	West Indies		Australia	England
-1979	West Indies		England	England
-1983	India		West Indies	England and Wales
-1987	Australia		England	India and Pakistan
-1992	Pakistan		England	Australia and New Zealand
-1996	Sri Lanka		Australia	India, Pakistan and Sri Lanka
-1999	Australia		Pakistan	England, Wales, Scotland, Ireland and Netherlands
-2003	Australia		India	South Africa, Zimbabwe and Kenya
-2007	Australia		Sri Lanka	West and Indies
-2011	India		Sri Lanka	India, Sri Lanka and Bangladesh
-2015	Australia		New Zealand	Australia and New Zealand
-2019	England		New Zealand	England and Wales
-2023	Australia		India	India
+1975	West Indies		Australia
+1979	West Indies		England
+1983	India		West Indies
+1987	Australia		England
+1992	Pakistan		England
+1996	Sri Lanka		Australia
+1999	Australia		Pakistan
+2003	Australia		India
+2007	Australia		Sri Lanka
+2011	India		Sri Lanka
+2015	Australia		New Zealand
+2019	England		New Zealand
+2023	Australia		India
 = Formula One	formula 1|f1|formula 1 world|f1 world|formula one world|f1 world championship|formula one world championship|formula 1 world championship|f1 championship|formula one championship|world drivers' championship|f1 drivers championship|grand prix world championship	the world championship of drivers in Formula One	
-1950	Giuseppe Farina	Alfa Romeo
+1950	Nino Farina	Alfa Romeo
 1951	Juan Manuel Fangio	Alfa Romeo
 1952	Alberto Ascari	Ferrari
 1953	Alberto Ascari	Ferrari
@@ -1184,1215 +1188,1215 @@
 2025	Lando Norris	McLaren
 2026	Kimi Antonelli	Mercedes
 = Wimbledon, men	wimbledon men's singles|wimbledon mens singles|wimbledon gentlemen's singles|wimbledon men|wimbledon men's|wimbledon mens|wimbledon gentlemen's|wimbledon gentlemens|wimbledon championships men's singles|wimbledon championships mens singles|wimbledon championships gentlemen's singles|wimbledon championships men|wimbledon championships men's|wimbledon championships mens|wimbledon championships gentlemen's|wimbledon championships gentlemens|wimbledon title men's singles|wimbledon title mens singles|wimbledon title gentlemen's singles|wimbledon title men|wimbledon title men's|wimbledon title mens|wimbledon title gentlemen's|wimbledon title gentlemens|wimbledon tennis men's singles|wimbledon tennis mens singles|wimbledon tennis gentlemen's singles|wimbledon tennis men|wimbledon tennis men's|wimbledon tennis mens|wimbledon tennis gentlemen's|wimbledon tennis gentlemens|men's wimbledon|gentlemen's wimbledon|mens wimbledon|wimbledon|wimbledon championships|wimbledon title|wimbledon tennis	the singles of men at Wimbledon	
-1877	Spencer Gore	6-1, 6-2, 6-4	William Marshall
-1878	Frank Hadow	7-5, 6-1, 9-7	Spencer Gore
-1879	John Hartley	6-2, 6-4, 6-2	Vere St. Leger Goold
-1880	John Hartley	6-3, 6-2, 2-6, 6-3	Herbert Lawford
-1881	William Renshaw	6-0, 6-1, 6-1	John Hartley
-1882	William Renshaw	6-1, 2-6, 4-6, 6-2, 6-2	Ernest Renshaw
-1883	William Renshaw	2-6, 6-3, 6-3, 4-6, 6-3	Ernest Renshaw
-1884	William Renshaw	6-0, 6-4, 9-7	Herbert Lawford
-1885	William Renshaw	7-5, 6-2, 4-6, 7-5	Herbert Lawford
-1886	William Renshaw	6-0, 5-7, 6-3, 6-4	Herbert Lawford
-1887	Herbert Lawford	1-6, 6-3, 3-6, 6-4, 6-4	Ernest Renshaw
-1888	Ernest Renshaw	6-3, 7-5, 6-0	Herbert Lawford
-1889	William Renshaw	6-4, 6-1, 3-6, 6-0	Ernest Renshaw
-1890	Willoughby Hamilton	6-8, 6-2, 3-6, 6-1, 6-1	William Renshaw
-1891	Wilfred Baddeley	6-4, 1-6, 7-5, 6-0	Joshua Pim
-1892	Wilfred Baddeley	4-6, 6-3, 6-3, 6-2	Joshua Pim
-1893	Joshua Pim	3-6, 6-1, 6-3, 6-2	Wilfred Baddeley
-1894	Joshua Pim	10-8, 6-2, 8-6	Wilfred Baddeley
-1895	Wilfred Baddeley	4-6, 2-6, 8-6, 6-2, 6-3	Wilberforce Eaves
-1896	Harold Mahony	6-2, 6-8, 5-7, 8-6, 6-3	Wilfred Baddeley
-1897	Reginald Doherty	6-4, 6-4, 6-3	Harold Mahony
-1898	Reginald Doherty	6-3, 6-3, 2-6, 5-7, 6-1	Laurence Doherty
-1899	Reginald Doherty	1-6, 4-6, 6-3, 6-3, 6-3	Arthur Gore
-1900	Reginald Doherty	6-8, 6-3, 6-1, 6-2	Sydney Smith
-1901	Arthur Gore	4-6, 7-5, 6-4, 6-4	Reginald Doherty
-1902	Laurence Doherty	6-4, 6-3, 3-6, 6-0	Arthur Gore
-1903	Laurence Doherty	7-5, 6-3, 6-0	Frank Riseley
-1904	Laurence Doherty	6-1, 7-5, 8-6	Frank Riseley
-1905	Laurence Doherty	8-6, 6-2, 6-4	Norman Brookes
-1906	Laurence Doherty	6-4, 4-6, 6-2, 6-3	Frank Riseley
-1907	Norman Brookes	6-4, 6-2, 6-2	Arthur Gore
-1908	Arthur Gore	6-3, 6-2, 4-6, 3-6, 6-4	Herbert Roper Barrett
-1909	Arthur Gore	6-8, 1-6, 6-2, 6-2, 6-2	Major Ritchie
-1910	Anthony Wilding	6-4, 7-5, 4-6, 6-2	Arthur Gore
-1911	Anthony Wilding	6-4, 4-6, 2-6, 6-2, retired	Herbert Roper Barrett
-1912	Anthony Wilding	6-4, 6-4, 4-6, 6-4	Arthur Gore
-1913	Anthony Wilding	8-6, 6-3, 10-8	Maurice McLoughlin
-1914	Norman Brookes	6-4, 6-4, 7-5	Anthony Wilding
-1919	Gerald Patterson	6-3, 7-5, 6-2	Norman Brookes
-1920	Bill Tilden	2-6, 6-3, 6-2, 6-4	Gerald Patterson
-1921	Bill Tilden	4-6, 2-6, 6-1, 6-0, 7-5	Brian Norton
-1922	Gerald Patterson	6-3, 6-4, 6-2	Randolph Lycett
-1923	Bill Johnston	6-0, 6-3, 6-1	Francis Hunter
-1924	Jean Borotra	6-1, 3-6, 6-1, 3-6, 6-4	René Lacoste
-1925	René Lacoste	6-3, 6-3, 4-6, 8-6	Jean Borotra
-1926	Jean Borotra	8-6, 6-1, 6-3	Howard Kinsey
-1927	Henri Cochet	4-6, 4-6, 6-3, 6-4, 7-5	Jean Borotra
-1928	René Lacoste	6-1, 4-6, 6-4, 6-2	Henri Cochet
-1929	Henri Cochet	6-4, 6-3, 6-4	Jean Borotra
-1930	Bill Tilden	6-3, 9-7, 6-4	Wilmer Allison
-1931	Sidney Wood	Walkover	Frank Shields
-1932	Ellsworth Vines	6-4, 6-2, 6-0	Bunny Austin
-1933	Jack Crawford	4-6, 11-9, 6-2, 2-6, 6-4	Ellsworth Vines
-1934	Fred Perry	6-3, 6-0, 7-5	Jack Crawford
-1935	Fred Perry	6-2, 6-4, 6-4	Gottfried von Cramm
-1936	Fred Perry	6-1, 6-1, 6-0	Gottfried von Cramm
-1937	Don Budge	6-3, 6-4, 6-2	Gottfried von Cramm
-1938	Don Budge	6-1, 6-0, 6-3	Bunny Austin
-1939	Bobby Riggs	2-6, 8-6, 3-6, 6-3, 6-2	Elwood Cooke
-1946	Yvon Petra	6-2, 6-4, 7-9, 5-7, 6-4	Geoff Brown
-1947	Jack Kramer	6-1, 6-3, 6-2	Tom Brown
-1948	Bob Falkenburg	7-5, 0-6, 6-2, 3-6, 7-5	John Bromwich
-1949	Ted Schroeder	3-6, 6-0, 6-3, 4-6, 6-4	Jaroslav Drobný
-1950	Budge Patty	6-1, 8-10, 6-2, 6-3	Frank Sedgman
-1951	Dick Savitt	6-4, 6-4, 6-4	Ken McGregor
-1952	Frank Sedgman	4-6, 6-2, 6-3, 6-2	Jaroslav Drobný
-1953	Vic Seixas	9-7, 6-3, 6-4	Kurt Nielsen
-1954	Jaroslav Drobný	13-11, 4-6, 6-2, 9-7	Ken Rosewall
-1955	Tony Trabert	6-3, 7-5, 6-1	Kurt Nielsen
-1956	Lew Hoad	6-2, 4-6, 7-5, 6-4	Ken Rosewall
-1957	Lew Hoad	6-2, 6-1, 6-2	Ashley Cooper
-1958	Ashley Cooper	3-6, 6-3, 6-4, 13-11	Neale Fraser
-1959	Alex Olmedo	6-4, 6-3, 6-4	Rod Laver
-1960	Neale Fraser	6-4, 3-6, 9-7, 7-5	Rod Laver
-1961	Rod Laver	6-3, 6-1, 6-4	Chuck McKinley
-1962	Rod Laver	6-2, 6-2, 6-1	Martin Mulligan
-1963	Chuck McKinley	9-7, 6-1, 6-4	Fred Stolle
-1964	Roy Emerson	6-4, 12-10, 4-6, 6-3	Fred Stolle
-1965	Roy Emerson	6-2, 6-4, 6-4	Fred Stolle
-1966	Manuel Santana	6-4, 11-9, 6-4	Dennis Ralston
-1967	John Newcombe	6-3, 6-1, 6-1	Wilhelm Bungert
-1968	Rod Laver	6-3, 6-4, 6-2	Tony Roche
-1969	Rod Laver	6-4, 5-7, 6-4, 6-4	John Newcombe
-1970	John Newcombe	5-7, 6-3, 6-2, 3-6, 6-1	Ken Rosewall
-1971	John Newcombe	6-3, 5-7, 2-6, 6-4, 6-4	Stan Smith
-1972	Stan Smith	4-6, 6-3, 6-3, 4-6, 7-5	Ilie Năstase
-1973	Jan Kodeš	6-1, 9-8, 6-3	Alex Metreveli
-1974	Jimmy Connors	6-1, 6-1, 6-4	Ken Rosewall
-1975	Arthur Ashe	6-1, 6-1, 5-7, 6-4	Jimmy Connors
-1976	Björn Borg	6-4, 6-2, 9-7	Ilie Năstase
-1977	Björn Borg	3-6, 6-2, 6-1, 5-7, 6-4	Jimmy Connors
-1978	Björn Borg	6-2, 6-2, 6-3	Jimmy Connors
-1979	Björn Borg	6-7, 6-1, 3-6, 6-3, 6-4	Roscoe Tanner
-1980	Björn Borg	1-6, 7-5, 6-3, 6-7, 8-6	John McEnroe
-1981	John McEnroe	4-6, 7-6, 7-6, 6-4	Björn Borg
-1982	Jimmy Connors	3-6, 6-3, 6-7, 7-6, 6-4	John McEnroe
-1983	John McEnroe	6-2, 6-2, 6-2	Chris Lewis
-1984	John McEnroe	6-1, 6-1, 6-2	Jimmy Connors
-1985	Boris Becker	6-3, 6-7, 7-6, 6-4	Kevin Curren
-1986	Boris Becker	6-4, 6-3, 7-5	Ivan Lendl
-1987	Pat Cash	7-6, 6-2, 7-5	Ivan Lendl
-1988	Stefan Edberg	4-6, 7-6, 6-4, 6-2	Boris Becker
-1989	Boris Becker	6-0, 7-6, 6-4	Stefan Edberg
-1990	Stefan Edberg	6-2, 6-2, 3-6, 3-6, 6-4	Boris Becker
-1991	Michael Stich	6-4, 7-6, 6-4	Boris Becker
-1992	Andre Agassi	6-7, 6-4, 6-4, 1-6, 6-4	Goran Ivanišević
-1993	Pete Sampras	7-6, 7-6, 3-6, 6-3	Jim Courier
-1994	Pete Sampras	7-6, 7-6, 6-0	Goran Ivanišević
-1995	Pete Sampras	6-7, 6-2, 6-4, 6-2	Boris Becker
-1996	Richard Krajicek	6-3, 6-4, 6-3	MaliVai Washington
-1997	Pete Sampras	6-4, 6-2, 6-4	Cédric Pioline
-1998	Pete Sampras	6-7, 7-6, 6-4, 3-6, 6-2	Goran Ivanišević
-1999	Pete Sampras	6-3, 6-4, 7-5	Andre Agassi
-2000	Pete Sampras	6-7, 7-6, 6-4, 6-2	Patrick Rafter
-2001	Goran Ivanišević	6-3, 3-6, 6-3, 2-6, 9-7	Patrick Rafter
-2002	Lleyton Hewitt	6-1, 6-3, 6-2	David Nalbandian
-2003	Roger Federer	7-6, 6-2, 7-6	Mark Philippoussis
-2004	Roger Federer	4-6, 7-5, 7-6, 6-4	Andy Roddick
-2005	Roger Federer	6-2, 7-6, 6-4	Andy Roddick
-2006	Roger Federer	6-0, 7-6, 6-7, 6-3	Rafael Nadal
-2007	Roger Federer	7-6, 4-6, 7-6, 2-6, 6-2	Rafael Nadal
-2008	Rafael Nadal	6-4, 6-4, 6-7, 6-7, 9-7	Roger Federer
-2009	Roger Federer	5-7, 7-6, 7-6, 3-6, 16-14	Andy Roddick
-2010	Rafael Nadal	6-3, 7-5, 6-4	Tomáš Berdych
-2011	Novak Djokovic	6-4, 6-1, 1-6, 6-3	Rafael Nadal
-2012	Roger Federer	4-6, 7-5, 6-3, 6-4	Andy Murray
-2013	Andy Murray	6-4, 7-5, 6-4	Novak Djokovic
-2014	Novak Djokovic	6-7, 6-4, 7-6, 5-7, 6-4	Roger Federer
-2015	Novak Djokovic	7-6, 6-7, 6-4, 6-3	Roger Federer
-2016	Andy Murray	6-4, 7-6, 7-6	Milos Raonic
-2017	Roger Federer	6-3, 6-1, 6-4	Marin Čilić
-2018	Novak Djokovic	6-2, 6-2, 7-6	Kevin Anderson
-2019	Novak Djokovic	7-6, 1-6, 7-6, 4-6, 13-12	Roger Federer
-2021	Novak Djokovic	6-7, 6-4, 6-4, 6-3	Matteo Berrettini
-2022	Novak Djokovic	4-6, 6-3, 6-4, 7-6	Nick Kyrgios
-2023	Carlos Alcaraz	1-6, 7-6, 6-1, 3-6, 6-4	Novak Djokovic
-2024	Carlos Alcaraz	6-2, 6-2, 7-6	Novak Djokovic
-2025	Jannik Sinner	4-6, 6-4, 6-4, 6-4	Carlos Alcaraz
-2026	Jannik Sinner	6-7, 7-6, 6-3, 6-4	Alexander Zverev
+1877	Spencer Gore
+1878	Frank Hadow
+1879	John Hartley
+1880	John Hartley
+1881	William Renshaw
+1882	William Renshaw
+1883	William Renshaw
+1884	William Renshaw
+1885	William Renshaw
+1886	William Renshaw
+1887	Herbert Lawford
+1888	Ernest Renshaw
+1889	William Renshaw
+1890	Willoughby Hamilton
+1891	Wilfred Baddeley
+1892	Wilfred Baddeley
+1893	Joshua Pim
+1894	Joshua Pim
+1895	Wilfred Baddeley
+1896	Harold Mahony
+1897	Reginald Doherty
+1898	Reginald Doherty
+1899	Reginald Doherty
+1900	Reginald Doherty
+1901	Arthur Gore
+1902	Laurence Doherty
+1903	Laurence Doherty
+1904	Laurence Doherty
+1905	Laurence Doherty
+1906	Laurence Doherty
+1907	Norman Brookes
+1908	Arthur Gore
+1909	Arthur Gore
+1910	Anthony Wilding
+1911	Anthony Wilding
+1912	Anthony Wilding
+1913	Anthony Wilding
+1914	Norman Brookes
+1919	Gerald Patterson
+1920	Bill Tilden
+1921	Bill Tilden
+1922	Gerald Patterson
+1923	Bill Johnston
+1924	Jean Borotra
+1925	René Lacoste
+1926	Jean Borotra
+1927	Henri Cochet
+1928	René Lacoste
+1929	Henri Cochet
+1930	Bill Tilden
+1931	Sidney Wood
+1932	Ellsworth Vines
+1933	Jack Crawford
+1934	Fred Perry
+1935	Fred Perry
+1936	Fred Perry
+1937	Don Budge
+1938	Don Budge
+1939	Bobby Riggs
+1946	Yvon Petra
+1947	Jack Kramer
+1948	Bob Falkenburg
+1949	Ted Schroeder
+1950	Budge Patty
+1951	Dick Savitt
+1952	Frank Sedgman
+1953	Vic Seixas
+1954	Jaroslav Drobný
+1955	Tony Trabert
+1956	Lew Hoad
+1957	Lew Hoad
+1958	Ashley Cooper
+1959	Alex Olmedo
+1960	Neale Fraser
+1961	Rod Laver
+1962	Rod Laver
+1963	Chuck McKinley
+1964	Roy Emerson
+1965	Roy Emerson
+1966	Manuel Santana
+1967	John Newcombe
+1968	Rod Laver
+1969	Rod Laver
+1970	John Newcombe
+1971	John Newcombe
+1972	Stan Smith
+1973	Jan Kodeš
+1974	Jimmy Connors
+1975	Arthur Ashe
+1976	Björn Borg
+1977	Björn Borg
+1978	Björn Borg
+1979	Björn Borg
+1980	Björn Borg
+1981	John McEnroe
+1982	Jimmy Connors
+1983	John McEnroe
+1984	John McEnroe
+1985	Boris Becker
+1986	Boris Becker
+1987	Pat Cash
+1988	Stefan Edberg
+1989	Boris Becker
+1990	Stefan Edberg
+1991	Michael Stich
+1992	Andre Agassi
+1993	Pete Sampras
+1994	Pete Sampras
+1995	Pete Sampras
+1996	Richard Krajicek
+1997	Pete Sampras
+1998	Pete Sampras
+1999	Pete Sampras
+2000	Pete Sampras
+2001	Goran Ivanišević
+2002	Lleyton Hewitt
+2003	Roger Federer
+2004	Roger Federer
+2005	Roger Federer
+2006	Roger Federer
+2007	Roger Federer
+2008	Rafael Nadal
+2009	Roger Federer
+2010	Rafael Nadal
+2011	Novak Djokovic
+2012	Roger Federer
+2013	Andy Murray
+2014	Novak Djokovic
+2015	Novak Djokovic
+2016	Andy Murray
+2017	Roger Federer
+2018	Novak Djokovic
+2019	Novak Djokovic
+2021	Novak Djokovic
+2022	Novak Djokovic
+2023	Carlos Alcaraz
+2024	Carlos Alcaraz
+2025	Jannik Sinner
+2026	Jannik Sinner
 = Wimbledon, women	wimbledon women's singles|wimbledon womens singles|wimbledon ladies' singles|wimbledon women|wimbledon women's|wimbledon womens|wimbledon ladies'|wimbledon ladies|wimbledon championships women's singles|wimbledon championships womens singles|wimbledon championships ladies' singles|wimbledon championships women|wimbledon championships women's|wimbledon championships womens|wimbledon championships ladies'|wimbledon championships ladies|wimbledon title women's singles|wimbledon title womens singles|wimbledon title ladies' singles|wimbledon title women|wimbledon title women's|wimbledon title womens|wimbledon title ladies'|wimbledon title ladies|wimbledon tennis women's singles|wimbledon tennis womens singles|wimbledon tennis ladies' singles|wimbledon tennis women|wimbledon tennis women's|wimbledon tennis womens|wimbledon tennis ladies'|wimbledon tennis ladies|women's wimbledon|ladies' wimbledon|womens wimbledon	the singles of women at Wimbledon	Helen Moody=Helen Wills|Dorothea Lambert Chambers=Dorothea Douglass|Blanche Hillyard=Blanche Bingley|Charlotte Sterry=Charlotte Cooper|Margaret Smith=Margaret Court|Kitty Godfree=Kitty McKane
-1884	Maud Watson	6-8, 6-3, 6-3	Lilian Watson
-1885	Maud Watson	6-1, 7-5	Blanche Bingley
-1886	Blanche Bingley	6-3, 6-3	Maud Watson
-1887	Lottie Dod	6-2, 6-0	Blanche Bingley
-1888	Lottie Dod	6-3, 6-3	Blanche Hillyard
-1889	Blanche Hillyard	4-6, 8-6, 6-4	Lena Rice
-1890	Lena Rice	6-4, 6-1	May Jacks
-1891	Lottie Dod	6-2, 6-1	Blanche Hillyard
-1892	Lottie Dod	6-1, 6-1	Blanche Hillyard
-1893	Lottie Dod	6-8, 6-1, 6-4	Blanche Hillyard
-1894	Blanche Hillyard	6-1, 6-1	Edith Austin
-1895	Charlotte Cooper	7-5, 8-6	Helen Jackson
-1896	Charlotte Cooper	6-2, 6-3	Alice Pickering
-1897	Blanche Hillyard	5-7, 7-5, 6-2	Charlotte Cooper
-1898	Charlotte Cooper	6-4, 6-4	Louisa Martin
-1899	Blanche Hillyard	6-2, 6-3	Charlotte Cooper
-1900	Blanche Hillyard	4-6, 6-4, 6-4	Charlotte Cooper
-1901	Charlotte Sterry	6-2, 6-2	Blanche Hillyard
-1902	Muriel Robb	7-5, 6-1	Charlotte Sterry
-1903	Dorothea Douglass	4-6, 6-4, 6-2	Ethel Larcombe
-1904	Dorothea Douglass	6-0, 6-3	Charlotte Sterry
-1905	May Sutton	6-3, 6-4	Dorothea Douglass
-1906	Dorothea Douglass	6-3, 9-7	May Sutton
-1907	May Sutton	6-1, 6-4	Dorothea Lambert Chambers
-1908	Charlotte Sterry	6-4, 6-4	Agnes Morton
-1909	Dora Boothby	6-4, 4-6, 8-6	Agnes Morton
-1910	Dorothea Lambert Chambers	6-2, 6-2	Dora Boothby
-1911	Dorothea Lambert Chambers	6-0, 6-0	Dora Boothby
-1912	Ethel Larcombe	6-3, 6-1	Charlotte Sterry
-1913	Dorothea Lambert Chambers	6-0, 6-4	Winifred McNair
-1914	Dorothea Lambert Chambers	7-5, 6-4	Ethel Larcombe
-1919	Suzanne Lenglen	10-8, 4-6, 9-7	Dorothea Lambert Chambers
-1920	Suzanne Lenglen	6-3, 6-0	Dorothea Lambert Chambers
-1921	Suzanne Lenglen	6-2, 6-0	Elizabeth Ryan
-1922	Suzanne Lenglen	6-2, 6-0	Molla Mallory
-1923	Suzanne Lenglen	6-2, 6-2	Kitty McKane
-1924	Kitty McKane	4-6, 6-4, 6-4	Helen Wills
-1925	Suzanne Lenglen	6-2, 6-0	Joan Fry
-1926	Kitty Godfree	6-2, 4-6, 6-3	Lilí Álvarez
-1927	Helen Wills	6-2, 6-4	Lilí Álvarez
-1928	Helen Wills	6-2, 6-3	Lilí Álvarez
-1929	Helen Wills	6-1, 6-2	Helen Jacobs
-1930	Helen Moody	6-2, 6-2	Elizabeth Ryan
-1931	Cilly Aussem	6-2, 7-5	Hilde Krahwinkel
-1932	Helen Moody	6-3, 6-1	Helen Jacobs
-1933	Helen Moody	6-4, 6-8, 6-3	Dorothy Round
-1934	Dorothy Round	6-2, 5-7, 6-3	Helen Jacobs
-1935	Helen Moody	6-3, 3-6, 7-5	Helen Jacobs
-1936	Helen Jacobs	6-2, 4-6, 7-5	Hilde Sperling
-1937	Dorothy Round	6-2, 2-6, 7-5	Jadwiga Jędrzejowska
-1938	Helen Moody	6-4, 6-0	Helen Jacobs
-1939	Alice Marble	6-2, 6-0	Kay Stammers
-1946	Pauline Betz	6-2, 6-4	Louise Brough
-1947	Margaret Osborne	6-2, 6-4	Doris Hart
-1948	Louise Brough	6-3, 8-6	Doris Hart
-1949	Louise Brough	10-8, 1-6, 10-8	Margaret duPont
-1950	Louise Brough	6-1, 3-6, 6-1	Margaret duPont
-1951	Doris Hart	6-1, 6-0	Shirley Fry
-1952	Maureen Connolly	7-5, 6-3	Louise Brough
-1953	Maureen Connolly	8-6, 7-5	Doris Hart
-1954	Maureen Connolly	6-2, 7-5	Louise Brough
-1955	Louise Brough	7-5, 8-6	Beverly Fleitz
-1956	Shirley Fry	6-3, 6-1	Angela Buxton
-1957	Althea Gibson	6-3, 6-2	Darlene Hard
-1958	Althea Gibson	8-6, 6-2	Angela Mortimer
-1959	Maria Bueno	6-4, 6-3	Darlene Hard
-1960	Maria Bueno	8-6, 6-0	Sandra Reynolds
-1961	Angela Mortimer	4-6, 6-4, 7-5	Christine Truman
-1962	Karen Susman	6-4, 6-4	Věra Suková
-1963	Margaret Smith	6-3, 6-4	Billie Jean Moffitt
-1964	Maria Bueno	6-4, 7-9, 6-3	Margaret Smith
-1965	Margaret Smith	6-4, 7-5	Maria Bueno
-1966	Billie Jean King	6-3, 3-6, 6-1	Maria Bueno
-1967	Billie Jean King	6-3, 6-4	Ann Jones
-1968	Billie Jean King	9-7, 7-5	Judy Tegart
-1969	Ann Jones	3-6, 6-3, 6-2	Billie Jean King
-1970	Margaret Court	14-12, 11-9	Billie Jean King
-1971	Evonne Goolagong	6-4, 6-1	Margaret Court
-1972	Billie Jean King	6-3, 6-3	Evonne Goolagong
-1973	Billie Jean King	6-0, 7-5	Chris Evert
-1974	Chris Evert	6-0, 6-4	Olga Morozova
-1975	Billie Jean King	6-0, 6-1	Evonne Goolagong
-1976	Chris Evert	6-3, 4-6, 8-6	Evonne Goolagong
-1977	Virginia Wade	4-6, 6-3, 6-1	Betty Stöve
-1978	Martina Navratilova	2-6, 6-4, 7-5	Chris Evert
-1979	Martina Navratilova	6-4, 6-4	Chris Evert
-1980	Evonne Goolagong	6-1, 7-6	Chris Evert
-1981	Chris Evert	6-2, 6-2	Hana Mandlíková
-1982	Martina Navratilova	6-1, 3-6, 6-2	Chris Evert
-1983	Martina Navratilova	6-0, 6-3	Andrea Jaeger
-1984	Martina Navratilova	7-6, 6-2	Chris Evert
-1985	Martina Navratilova	4-6, 6-3, 6-2	Chris Evert
-1986	Martina Navratilova	7-6, 6-3	Hana Mandlíková
-1987	Martina Navratilova	7-5, 6-3	Steffi Graf
-1988	Steffi Graf	5-7, 6-2, 6-1	Martina Navratilova
-1989	Steffi Graf	6-2, 6-7, 6-1	Martina Navratilova
-1990	Martina Navratilova	6-4, 6-1	Zina Garrison
-1991	Steffi Graf	6-4, 3-6, 8-6	Gabriela Sabatini
-1992	Steffi Graf	6-2, 6-1	Monica Seles
-1993	Steffi Graf	7-6, 1-6, 6-4	Jana Novotná
-1994	Conchita Martínez	6-4, 3-6, 6-3	Martina Navratilova
-1995	Steffi Graf	4-6, 6-1, 7-5	Arantxa Sánchez Vicario
-1996	Steffi Graf	6-3, 7-5	Arantxa Sánchez Vicario
-1997	Martina Hingis	2-6, 6-3, 6-3	Jana Novotná
-1998	Jana Novotná	6-4, 7-6	Nathalie Tauziat
-1999	Lindsay Davenport	6-4, 7-5	Steffi Graf
-2000	Venus Williams	6-3, 7-6	Lindsay Davenport
-2001	Venus Williams	6-1, 3-6, 6-0	Justine Henin
-2002	Serena Williams	7-6, 6-3	Venus Williams
-2003	Serena Williams	4-6, 6-4, 6-2	Venus Williams
-2004	Maria Sharapova	6-1, 6-4	Serena Williams
-2005	Venus Williams	4-6, 7-6, 9-7	Lindsay Davenport
-2006	Amélie Mauresmo	2-6, 6-3, 6-4	Justine Henin
-2007	Venus Williams	6-4, 6-1	Marion Bartoli
-2008	Venus Williams	7-5, 6-4	Serena Williams
-2009	Serena Williams	7-6, 6-2	Venus Williams
-2010	Serena Williams	6-3, 6-2	Vera Zvonareva
-2011	Petra Kvitová	6-3, 6-4	Maria Sharapova
-2012	Serena Williams	6-1, 5-7, 6-2	Agnieszka Radwańska
-2013	Marion Bartoli	6-1, 6-4	Sabine Lisicki
-2014	Petra Kvitová	6-3, 6-0	Eugenie Bouchard
-2015	Serena Williams	6-4, 6-4	Garbiñe Muguruza
-2016	Serena Williams	7-5, 6-3	Angelique Kerber
-2017	Garbiñe Muguruza	7-5, 6-0	Venus Williams
-2018	Angelique Kerber	6-3, 6-3	Serena Williams
-2019	Simona Halep	6-2, 6-2	Serena Williams
-2021	Ashleigh Barty	6-3, 6-7, 6-3	Karolína Plíšková
-2022	Elena Rybakina	3-6, 6-2, 6-2	Ons Jabeur
-2023	Markéta Vondroušová	6-4, 6-4	Ons Jabeur
-2024	Barbora Krejčíková	6-2, 2-6, 6-4	Jasmine Paolini
-2025	Iga Świątek	6-0, 6-0	Amanda Anisimova
-2026	Linda Nosková	6-2, 5-7, 6-3	Karolína Muchová
+1884	Maud Watson
+1885	Maud Watson
+1886	Blanche Bingley
+1887	Lottie Dod
+1888	Lottie Dod
+1889	Blanche Hillyard
+1890	Lena Rice
+1891	Lottie Dod
+1892	Lottie Dod
+1893	Lottie Dod
+1894	Blanche Hillyard
+1895	Charlotte Cooper
+1896	Charlotte Cooper
+1897	Blanche Hillyard
+1898	Charlotte Cooper
+1899	Blanche Hillyard
+1900	Blanche Hillyard
+1901	Charlotte Sterry
+1902	Muriel Robb
+1903	Dorothea Douglass
+1904	Dorothea Douglass
+1905	May Sutton
+1906	Dorothea Douglass
+1907	May Sutton
+1908	Charlotte Sterry
+1909	Dora Boothby
+1910	Dorothea Lambert Chambers
+1911	Dorothea Lambert Chambers
+1912	Ethel Larcombe
+1913	Dorothea Lambert Chambers
+1914	Dorothea Lambert Chambers
+1919	Suzanne Lenglen
+1920	Suzanne Lenglen
+1921	Suzanne Lenglen
+1922	Suzanne Lenglen
+1923	Suzanne Lenglen
+1924	Kathleen McKane Godfree
+1925	Suzanne Lenglen
+1926	Kathleen McKane Godfree
+1927	Helen Wills
+1928	Helen Wills
+1929	Helen Wills
+1930	Helen Wills
+1931	Cilly Aussem
+1932	Helen Wills
+1933	Helen Wills
+1934	Dorothy Round
+1935	Helen Wills
+1936	Helen Jacobs
+1937	Dorothy Round
+1938	Helen Wills
+1939	Alice Marble
+1946	Pauline Betz
+1947	Margaret Osborne
+1948	Louise Brough
+1949	Louise Brough
+1950	Louise Brough
+1951	Doris Hart
+1952	Maureen Connolly
+1953	Maureen Connolly
+1954	Maureen Connolly
+1955	Louise Brough
+1956	Shirley Fry
+1957	Althea Gibson
+1958	Althea Gibson
+1959	Maria Bueno
+1960	Maria Bueno
+1961	Angela Mortimer
+1962	Karen Susman
+1963	Margaret Smith
+1964	Maria Bueno
+1965	Margaret Smith
+1966	Billie Jean King
+1967	Billie Jean King
+1968	Billie Jean King
+1969	Ann Jones
+1970	Margaret Court
+1971	Evonne Goolagong
+1972	Billie Jean King
+1973	Billie Jean King
+1974	Chris Evert
+1975	Billie Jean King
+1976	Chris Evert
+1977	Virginia Wade
+1978	Martina Navratilova
+1979	Martina Navratilova
+1980	Evonne Goolagong
+1981	Chris Evert
+1982	Martina Navratilova
+1983	Martina Navratilova
+1984	Martina Navratilova
+1985	Martina Navratilova
+1986	Martina Navratilova
+1987	Martina Navratilova
+1988	Steffi Graf
+1989	Steffi Graf
+1990	Martina Navratilova
+1991	Steffi Graf
+1992	Steffi Graf
+1993	Steffi Graf
+1994	Conchita Martínez
+1995	Steffi Graf
+1996	Steffi Graf
+1997	Martina Hingis
+1998	Jana Novotná
+1999	Lindsay Davenport
+2000	Venus Williams
+2001	Venus Williams
+2002	Serena Williams
+2003	Serena Williams
+2004	Maria Sharapova
+2005	Venus Williams
+2006	Amélie Mauresmo
+2007	Venus Williams
+2008	Venus Williams
+2009	Serena Williams
+2010	Serena Williams
+2011	Petra Kvitová
+2012	Serena Williams
+2013	Marion Bartoli
+2014	Petra Kvitová
+2015	Serena Williams
+2016	Serena Williams
+2017	Garbiñe Muguruza
+2018	Angelique Kerber
+2019	Simona Halep
+2021	Ashleigh Barty
+2022	Elena Rybakina
+2023	Markéta Vondroušová
+2024	Barbora Krejčíková
+2025	Iga Świątek
+2026	Linda Nosková
 = US Open, men	us open men's singles|us open mens singles|us open gentlemen's singles|us open men|us open men's|us open mens|us open gentlemen's|us open gentlemens|us open tennis men's singles|us open tennis mens singles|us open tennis gentlemen's singles|us open tennis men|us open tennis men's|us open tennis mens|us open tennis gentlemen's|us open tennis gentlemens|us open in tennis men's singles|us open in tennis mens singles|us open in tennis gentlemen's singles|us open in tennis men|us open in tennis men's|us open in tennis mens|us open in tennis gentlemen's|us open in tennis gentlemens|american open men's singles|american open mens singles|american open gentlemen's singles|american open men|american open men's|american open mens|american open gentlemen's|american open gentlemens|men's us open|gentlemen's us open|mens us open|us open|us open tennis|us open in tennis|american open	the singles of men at the US Open	
-1881	Richard Sears	6-0, 6-3, 6-2	William Glyn
-1882	Richard Sears	6-1, 6-4, 6-0	Clarence Clark
-1883	Richard Sears	6-2, 6-0, 9-7	James Dwight
-1884	Richard Sears	6-0, 1-6, 6-0, 6-2	Howard Taylor
-1885	Richard Sears	6-3, 4-6, 6-0, 6-3	Godfrey Brinley
-1886	Richard Sears	4-6, 6-1, 6-3, 6-4	Robert Livingston Beeckman
-1887	Richard Sears	6-1, 6-3, 6-2	Henry Slocum
-1888	Henry Slocum	6-4, 6-1, 6-0	Howard Taylor
-1889	Henry Slocum	6-3, 6-1, 4-6, 6-2	Quincy Shaw
-1890	Oliver Campbell	6-2, 4-6, 6-3, 6-1	Henry Slocum
-1891	Oliver Campbell	2-6, 7-5, 7-9, 6-1, 6-2	Clarence Hobart
-1892	Oliver Campbell	7-5, 3-6, 6-3, 7-5	Frederick Hovey
-1893	Robert Wrenn	6-4, 3-6, 6-4, 6-4	Frederick Hovey
-1894	Robert Wrenn	6-8, 6-1, 6-4, 6-4	Manliffe Goodbody
-1895	Frederick Hovey	6-3, 6-2, 6-4	Robert Wrenn
-1896	Robert Wrenn	7-5, 3-6, 6-0, 1-6, 6-1	Frederick Hovey
-1897	Robert Wrenn	4-6, 8-6, 6-3, 2-6, 6-2	Wilberforce Eaves
-1898	Malcolm Whitman	3-6, 6-2, 6-2, 6-1	Dwight Davis
-1899	Malcolm Whitman	6-1, 6-2, 3-6, 7-5	Jahial Parmly Paret
-1900	Malcolm Whitman	6-4, 1-6, 6-2, 6-2	William Larned
-1901	William Larned	6-2, 6-8, 6-4, 6-4	Beals Wright
-1902	William Larned	4-6, 6-2, 6-4, 8-6	Reginald Doherty
-1903	Laurence Doherty	6-0, 6-3, 10-8	William Larned
-1904	Holcombe Ward	10-8, 6-4, 9-7	William Clothier
-1905	Beals Wright	6-2, 6-1, 11-9	Holcombe Ward
-1906	William Clothier	6-3, 6-0, 6-4	Beals Wright
-1907	William Larned	6-2, 6-2, 6-4	Robert LeRoy
-1908	William Larned	6-1, 6-2, 8-6	Beals Wright
-1909	William Larned	6-1, 6-2, 5-7, 1-6, 6-1	William Clothier
-1910	William Larned	6-1, 5-7, 6-0, 6-8, 6-1	Tom Bundy
-1911	William Larned	6-4, 6-4, 6-2	Maurice McLoughlin
-1912	Maurice McLoughlin	3-6, 2-6, 6-2, 6-4, 6-2	Wallace Johnson
-1913	Maurice McLoughlin	6-4, 5-7, 6-3, 6-1	R. Norris Williams
-1914	R. Norris Williams	6-3, 8-6, 10-8	Maurice McLoughlin
-1915	Bill Johnston	1-6, 6-0, 7-5, 10-8	Maurice McLoughlin
-1916	R. Norris Williams	4-6, 6-4, 0-6, 6-2, 6-4	Bill Johnston
-1917	Robert Lindley Murray	5-7, 8-6, 6-3, 6-3	Nathaniel Niles
-1918	Robert Lindley Murray	6-3, 6-1, 7-5	Bill Tilden
-1919	Bill Johnston	6-4, 6-4, 6-3	Bill Tilden
-1920	Bill Tilden	6-1, 1-6, 7-5, 5-7, 6-3	Bill Johnston
-1921	Bill Tilden	6-1, 6-3, 6-1	Wallace Johnson
-1922	Bill Tilden	4-6, 3-6, 6-2, 6-3, 6-4	Bill Johnston
-1923	Bill Tilden	6-4, 6-1, 6-4	Bill Johnston
-1924	Bill Tilden	6-1, 9-7, 6-2	Bill Johnston
-1925	Bill Tilden	4-6, 11-9, 6-3, 4-6, 6-3	Bill Johnston
-1926	René Lacoste	6-4, 6-0, 6-4	Jean Borotra
-1927	René Lacoste	11-9, 6-3, 11-9	Bill Tilden
-1928	Henri Cochet	4-6, 6-4, 3-6, 7-5, 6-3	Francis Hunter
-1929	Bill Tilden	3-6, 6-3, 4-6, 6-2, 6-4	Francis Hunter
-1930	John Doeg	10-8, 1-6, 6-4, 16-14	Frank Shields
-1931	Ellsworth Vines	7-9, 6-3, 9-7, 7-5	George Lott
-1932	Ellsworth Vines	6-4, 6-4, 6-4	Henri Cochet
-1933	Fred Perry	6-3, 11-13, 4-6, 6-0, 6-1	Jack Crawford
-1934	Fred Perry	6-4, 6-3, 3-6, 1-6, 8-6	Wilmer Allison
-1935	Wilmer Allison	6-2, 6-2, 6-3	Sidney Wood
-1936	Fred Perry	2-6, 6-2, 8-6, 1-6, 10-8	Don Budge
-1937	Don Budge	6-1, 7-9, 6-1, 3-6, 6-1	Gottfried von Cramm
-1938	Don Budge	6-3, 6-8, 6-2, 6-1	Gene Mako
-1939	Bobby Riggs	6-4, 6-2, 6-4	Welby Van Horn
-1940	Don McNeill	4-6, 6-8, 6-3, 6-3, 7-5	Bobby Riggs
-1941	Bobby Riggs	5-7, 6-1, 6-3, 6-3	Frank Kovacs
-1942	Ted Schroeder	8-6, 7-5, 3-6, 4-6, 6-2	Frank Parker
-1943	Joseph Hunt	6-3, 6-8, 10-8, 6-0	Jack Kramer
-1944	Frank Parker	6-4, 3-6, 6-3, 6-3	Bill Talbert
-1945	Frank Parker	14-12, 6-1, 6-2	Bill Talbert
-1946	Jack Kramer	9-7, 6-3, 6-0	Tom Brown
-1947	Jack Kramer	4-6, 2-6, 6-1, 6-0, 6-3	Frank Parker
-1948	Pancho Gonzales	6-2, 6-3, 14-12	Eric Sturgess
-1949	Pancho Gonzales	16-18, 2-6, 6-1, 6-2, 6-4	Ted Schroeder
-1950	Arthur Larsen	6-3, 4-6, 5-7, 6-4, 6-3	Herbert Flam
-1951	Frank Sedgman	6-4, 6-1, 6-1	Vic Seixas
-1952	Frank Sedgman	6-1, 6-2, 6-3	Gardnar Mulloy
-1953	Tony Trabert	6-3, 6-2, 6-3	Vic Seixas
-1954	Vic Seixas	3-6, 6-2, 6-4, 6-4	Rex Hartwig
-1955	Tony Trabert	9-7, 6-3, 6-3	Ken Rosewall
-1956	Ken Rosewall	4-6, 6-2, 6-3, 6-3	Lew Hoad
-1957	Mal Anderson	10-8, 7-5, 6-4	Ashley Cooper
-1958	Ashley Cooper	6-2, 3-6, 4-6, 10-8, 8-6	Mal Anderson
-1959	Neale Fraser	6-3, 5-7, 6-2, 6-4	Alex Olmedo
-1960	Neale Fraser	6-4, 6-4, 9-7	Rod Laver
-1961	Roy Emerson	7-5, 6-3, 6-2	Rod Laver
-1962	Rod Laver	6-2, 6-4, 5-7, 6-4	Roy Emerson
-1963	Rafael Osuna	7-5, 6-4, 6-2	Frank Froehling
-1964	Roy Emerson	6-4, 6-2, 6-4	Fred Stolle
-1965	Manuel Santana	6-2, 7-9, 7-5, 6-1	Cliff Drysdale
-1966	Fred Stolle	4-6, 12-10, 6-3, 6-4	John Newcombe
-1967	John Newcombe	6-4, 6-4, 8-6	Clark Graebner
-1968	Arthur Ashe	14-12, 5-7, 6-3, 3-6, 6-3	Tom Okker
-1969	Rod Laver	7-9, 6-1, 6-2, 6-2	Tony Roche
-1970	Ken Rosewall	2-6, 6-4, 7-6, 6-3	Tony Roche
-1971	Stan Smith	3-6, 6-3, 6-2, 7-6	Jan Kodeš
-1972	Ilie Năstase	3-6, 6-3, 6-7, 6-4, 6-3	Arthur Ashe
-1973	John Newcombe	6-4, 1-6, 4-6, 6-2, 6-3	Jan Kodeš
-1974	Jimmy Connors	6-1, 6-0, 6-1	Ken Rosewall
-1975	Manuel Orantes	6-4, 6-3, 6-3	Jimmy Connors
-1976	Jimmy Connors	6-4, 3-6, 7-6, 6-4	Björn Borg
-1977	Guillermo Vilas	2-6, 6-3, 7-6, 6-0	Jimmy Connors
-1978	Jimmy Connors	6-4, 6-2, 6-2	Björn Borg
-1979	John McEnroe	7-5, 6-3, 6-3	Vitas Gerulaitis
-1980	John McEnroe	7-6, 6-1, 6-7, 5-7, 6-4	Björn Borg
-1981	John McEnroe	4-6, 6-2, 6-4, 6-3	Björn Borg
-1982	Jimmy Connors	6-3, 6-2, 4-6, 6-4	Ivan Lendl
-1983	Jimmy Connors	6-3, 6-7, 7-5, 6-0	Ivan Lendl
-1984	John McEnroe	6-3, 6-4, 6-1	Ivan Lendl
-1985	Ivan Lendl	7-6, 6-3, 6-4	John McEnroe
-1986	Ivan Lendl	6-4, 6-2, 6-0	Miloslav Mečíř
-1987	Ivan Lendl	6-7, 6-0, 7-6, 6-4	Mats Wilander
-1988	Mats Wilander	6-4, 4-6, 6-3, 5-7, 6-4	Ivan Lendl
-1989	Boris Becker	7-6, 1-6, 6-3, 7-6	Ivan Lendl
-1990	Pete Sampras	6-4, 6-3, 6-2	Andre Agassi
-1991	Stefan Edberg	6-2, 6-4, 6-0	Jim Courier
-1992	Stefan Edberg	3-6, 6-4, 7-6, 6-2	Pete Sampras
-1993	Pete Sampras	6-4, 6-4, 6-3	Cédric Pioline
-1994	Andre Agassi	6-1, 7-6, 7-5	Michael Stich
-1995	Pete Sampras	6-4, 6-3, 4-6, 7-5	Andre Agassi
-1996	Pete Sampras	6-1, 6-4, 7-6	Michael Chang
-1997	Patrick Rafter	6-3, 6-2, 4-6, 7-5	Greg Rusedski
-1998	Patrick Rafter	6-3, 3-6, 6-2, 6-0	Mark Philippoussis
-1999	Andre Agassi	6-4, 6-7, 6-7, 6-3, 6-2	Todd Martin
-2000	Marat Safin	6-4, 6-3, 6-3	Pete Sampras
-2001	Lleyton Hewitt	7-6, 6-1, 6-1	Pete Sampras
-2002	Pete Sampras	6-3, 6-4, 5-7, 6-4	Andre Agassi
-2003	Andy Roddick	6-3, 7-6, 6-3	Juan Carlos Ferrero
-2004	Roger Federer	6-0, 7-6, 6-0	Lleyton Hewitt
-2005	Roger Federer	6-3, 2-6, 7-6, 6-1	Andre Agassi
-2006	Roger Federer	6-2, 4-6, 7-5, 6-1	Andy Roddick
-2007	Roger Federer	7-6, 7-6, 6-4	Novak Djokovic
-2008	Roger Federer	6-2, 7-5, 6-2	Andy Murray
-2009	Juan Martín del Potro	3-6, 7-6, 4-6, 7-6, 6-2	Roger Federer
-2010	Rafael Nadal	6-4, 5-7, 6-4, 6-2	Novak Djokovic
-2011	Novak Djokovic	6-2, 6-4, 6-7, 6-1	Rafael Nadal
-2012	Andy Murray	7-6, 7-5, 2-6, 3-6, 6-2	Novak Djokovic
-2013	Rafael Nadal	6-2, 3-6, 6-4, 6-1	Novak Djokovic
-2014	Marin Čilić	6-3, 6-3, 6-3	Kei Nishikori
-2015	Novak Djokovic	6-4, 5-7, 6-4, 6-4	Roger Federer
-2016	Stan Wawrinka	6-7, 6-4, 7-5, 6-3	Novak Djokovic
-2017	Rafael Nadal	6-3, 6-3, 6-4	Kevin Anderson
-2018	Novak Djokovic	6-3, 7-6, 6-3	Juan Martín del Potro
-2019	Rafael Nadal	7-5, 6-3, 5-7, 4-6, 6-4	Daniil Medvedev
-2020	Dominic Thiem	2-6, 4-6, 6-4, 6-3, 7-6	Alexander Zverev
-2021	Daniil Medvedev	6-4, 6-4, 6-4	Novak Djokovic
-2022	Carlos Alcaraz	6-4, 2-6, 7-6, 6-3	Casper Ruud
-2023	Novak Djokovic	6-3, 7-6, 6-3	Daniil Medvedev
-2024	Jannik Sinner	6-3, 6-4, 7-5	Taylor Fritz
-2025	Carlos Alcaraz	6-2, 3-6, 6-1, 6-4	Jannik Sinner
-2026	Alexander Zverev	6-3, 7-6, 5-7, 6-2	Ben Shelton
+1881	Richard Sears
+1882	Richard Sears
+1883	Richard Sears
+1884	Richard Sears
+1885	Richard Sears
+1886	Richard Sears
+1887	Richard Sears
+1888	Henry Slocum
+1889	Henry Slocum
+1890	Oliver Campbell
+1891	Oliver Campbell
+1892	Oliver Campbell
+1893	Robert Wrenn
+1894	Robert Wrenn
+1895	Frederick Hovey
+1896	Robert Wrenn
+1897	Robert Wrenn
+1898	Malcolm Whitman
+1899	Malcolm Whitman
+1900	Malcolm Whitman
+1901	William Larned
+1902	William Larned
+1903	Laurence Doherty
+1904	Holcombe Ward
+1905	Beals Wright
+1906	William Clothier
+1907	William Larned
+1908	William Larned
+1909	William Larned
+1910	William Larned
+1911	William Larned
+1912	Maurice McLoughlin
+1913	Maurice McLoughlin
+1914	R. Norris Williams
+1915	Bill Johnston
+1916	R. Norris Williams
+1917	Robert Lindley Murray
+1918	Robert Lindley Murray
+1919	Bill Johnston
+1920	Bill Tilden
+1921	Bill Tilden
+1922	Bill Tilden
+1923	Bill Tilden
+1924	Bill Tilden
+1925	Bill Tilden
+1926	René Lacoste
+1927	René Lacoste
+1928	Henri Cochet
+1929	Bill Tilden
+1930	John Doeg
+1931	Ellsworth Vines
+1932	Ellsworth Vines
+1933	Fred Perry
+1934	Fred Perry
+1935	Wilmer Allison
+1936	Fred Perry
+1937	Don Budge
+1938	Don Budge
+1939	Bobby Riggs
+1940	Don McNeill
+1941	Bobby Riggs
+1942	Ted Schroeder
+1943	Joseph Hunt
+1944	Frank Parker
+1945	Frank Parker
+1946	Jack Kramer
+1947	Jack Kramer
+1948	Pancho Gonzales
+1949	Pancho Gonzales
+1950	Arthur Larsen
+1951	Frank Sedgman
+1952	Frank Sedgman
+1953	Tony Trabert
+1954	Vic Seixas
+1955	Tony Trabert
+1956	Ken Rosewall
+1957	Mal Anderson
+1958	Ashley Cooper
+1959	Neale Fraser
+1960	Neale Fraser
+1961	Roy Emerson
+1962	Rod Laver
+1963	Rafael Osuna
+1964	Roy Emerson
+1965	Manuel Santana
+1966	Fred Stolle
+1967	John Newcombe
+1968	Arthur Ashe
+1969	Rod Laver
+1970	Ken Rosewall
+1971	Stan Smith
+1972	Ilie Năstase
+1973	John Newcombe
+1974	Jimmy Connors
+1975	Manuel Orantes
+1976	Jimmy Connors
+1977	Guillermo Vilas
+1978	Jimmy Connors
+1979	John McEnroe
+1980	John McEnroe
+1981	John McEnroe
+1982	Jimmy Connors
+1983	Jimmy Connors
+1984	John McEnroe
+1985	Ivan Lendl
+1986	Ivan Lendl
+1987	Ivan Lendl
+1988	Mats Wilander
+1989	Boris Becker
+1990	Pete Sampras
+1991	Stefan Edberg
+1992	Stefan Edberg
+1993	Pete Sampras
+1994	Andre Agassi
+1995	Pete Sampras
+1996	Pete Sampras
+1997	Patrick Rafter
+1998	Patrick Rafter
+1999	Andre Agassi
+2000	Marat Safin
+2001	Lleyton Hewitt
+2002	Pete Sampras
+2003	Andy Roddick
+2004	Roger Federer
+2005	Roger Federer
+2006	Roger Federer
+2007	Roger Federer
+2008	Roger Federer
+2009	Juan Martín del Potro
+2010	Rafael Nadal
+2011	Novak Djokovic
+2012	Andy Murray
+2013	Rafael Nadal
+2014	Marin Čilić
+2015	Novak Djokovic
+2016	Stan Wawrinka
+2017	Rafael Nadal
+2018	Novak Djokovic
+2019	Rafael Nadal
+2020	Dominic Thiem
+2021	Daniil Medvedev
+2022	Carlos Alcaraz
+2023	Novak Djokovic
+2024	Jannik Sinner
+2025	Carlos Alcaraz
+2026	Alexander Zverev
 = US Open, women	us open women's singles|us open womens singles|us open ladies' singles|us open women|us open women's|us open womens|us open ladies'|us open ladies|us open tennis women's singles|us open tennis womens singles|us open tennis ladies' singles|us open tennis women|us open tennis women's|us open tennis womens|us open tennis ladies'|us open tennis ladies|us open in tennis women's singles|us open in tennis womens singles|us open in tennis ladies' singles|us open in tennis women|us open in tennis women's|us open in tennis womens|us open in tennis ladies'|us open in tennis ladies|american open women's singles|american open womens singles|american open ladies' singles|american open women|american open women's|american open womens|american open ladies'|american open ladies|women's us open|ladies' us open|womens us open	the singles of women at the US Open	Molla Mallory=Molla Bjurstedt|Margaret Smith=Margaret Court|Margaret Osborne=Margaret Osborne duPont
-1887	Ellen Hansell	6-1, 6-0	Laura Knight
-1888	Bertha Townsend	6-3, 6-5	Ellen Hansell
-1889	Bertha Townsend	7-5, 6-2	Lida Voorhees
-1890	Ellen Roosevelt	6-2, 6-2	Bertha Townsend
-1891	Mabel Cahill	6-4, 6-1, 4-6, 6-3	Ellen Roosevelt
-1892	Mabel Cahill	5-7, 6-3, 6-4, 4-6, 6-2	Elisabeth Moore
-1893	Aline Terry	6-1, 6-3	Augusta Schultz
-1894	Helen Hellwig	7-5, 3-6, 6-0, 3-6, 6-3	Aline Terry
-1895	Juliette Atkinson	6-4, 6-2, 6-1	Helen Hellwig
-1896	Elisabeth Moore	6-4, 4-6, 6-2, 6-2	Juliette Atkinson
-1897	Juliette Atkinson	6-3, 6-3, 4-6, 3-6, 6-3	Elisabeth Moore
-1898	Juliette Atkinson	6-3, 5-7, 6-4, 2-6, 7-5	Marion Jones
-1899	Marion Jones	6-1, 6-1, 7-5	Maud Banks
-1900	Myrtle McAteer	6-2, 6-2, 6-0	Edith Parker
-1901	Elisabeth Moore	6-4, 3-6, 7-5, 2-6, 6-2	Myrtle McAteer
-1902	Marion Jones	6-1, 1-0, retired	Elisabeth Moore
-1903	Elisabeth Moore	7-5, 8-6	Marion Jones
-1904	May Sutton	6-1, 6-2	Elisabeth Moore
-1905	Elisabeth Moore	6-4, 5-7, 6-1	Helen Homans
-1906	Helen Homans	6-4, 6-3	Maud Barger-Wallach
-1907	Evelyn Sears	6-3, 6-2	Carrie Neely
-1908	Maud Barger-Wallach	6-3, 1-6, 6-3	Evelyn Sears
-1909	Hazel Hotchkiss Wightman	6-0, 6-1	Maud Barger-Wallach
-1910	Hazel Hotchkiss Wightman	6-4, 6-2	Louise Hammond Raymond
-1911	Hazel Hotchkiss Wightman	8-10, 6-1, 9-7	Florence Sutton
-1912	Mary Browne	6-4, 6-2	Eleonora Sears
-1913	Mary Browne	6-2, 7-5	Dorothy Green
-1914	Mary Browne	6-2, 1-6, 6-1	Marie Wagner
-1915	Molla Bjurstedt	4-6, 6-2, 6-0	Hazel Hotchkiss Wightman
-1916	Molla Bjurstedt	6-0, 6-1	Louise Hammond Raymond
-1917	Molla Bjurstedt	4-6, 6-0, 6-2	Marion Vanderhoef
-1918	Molla Bjurstedt	6-4, 6-3	Eleanor Goss
-1919	Hazel Hotchkiss Wightman	6-1, 6-2	Marion Zinderstein
-1920	Molla Mallory	6-3, 6-1	Marion Zinderstein
-1921	Molla Mallory	4-6, 6-4, 6-2	Mary Browne
-1922	Molla Mallory	6-3, 6-1	Helen Wills
-1923	Helen Wills	6-2, 6-1	Molla Mallory
-1924	Helen Wills	6-1, 6-3	Molla Mallory
-1925	Helen Wills	3-6, 6-0, 6-2	Kitty McKane Godfree
-1926	Molla Mallory	4-6, 6-4, 9-7	Elizabeth Ryan
-1927	Helen Wills	6-1, 6-4	Betty Nuthall
-1928	Helen Wills	6-2, 6-1	Helen Jacobs
-1929	Helen Wills	6-4, 6-2	Phoebe Holcroft Watson
-1930	Betty Nuthall	6-1, 6-4	Anna McCune Harper
-1931	Helen Wills Moody	6-4, 6-1	Eileen Bennett
-1932	Helen Jacobs	6-2, 6-2	Carolin Babcock
-1933	Helen Jacobs	8-6, 3-6, 3-0, retired	Helen Wills Moody
-1934	Helen Jacobs	6-1, 6-4	Sarah Palfrey Cooke
-1935	Helen Jacobs	6-2, 6-4	Sarah Palfrey Cooke
-1936	Alice Marble	4-6, 6-3, 6-2	Helen Jacobs
-1937	Anita Lizana	6-4, 6-2	Jadwiga Jędrzejowska
-1938	Alice Marble	6-0, 6-3	Nancye Wynne Bolton
-1939	Alice Marble	6-0, 8-10, 6-4	Helen Jacobs
-1940	Alice Marble	6-2, 6-3	Helen Jacobs
-1941	Sarah Palfrey Cooke	7-5, 6-2	Pauline Betz
-1942	Pauline Betz	4-6, 6-1, 6-4	Louise Brough
-1943	Pauline Betz	6-3, 5-7, 6-3	Louise Brough
-1944	Pauline Betz	6-3, 8-6	Margaret Osborne
-1945	Sarah Palfrey Cooke	3-6, 8-6, 6-4	Pauline Betz
-1946	Pauline Betz	11-9, 6-3	Doris Hart
-1947	Louise Brough	8-6, 4-6, 6-1	Margaret Osborne
-1948	Margaret Osborne	4-6, 6-4, 15-13	Louise Brough
-1949	Margaret Osborne	6-3, 6-1	Doris Hart
-1950	Margaret Osborne	6-4, 6-3	Doris Hart
-1951	Maureen Connolly	6-3, 1-6, 6-4	Shirley Fry
-1952	Maureen Connolly	6-3, 7-5	Doris Hart
-1953	Maureen Connolly	6-2, 6-4	Doris Hart
-1954	Doris Hart	6-8, 6-1, 8-6	Louise Brough
-1955	Doris Hart	6-4, 6-2	Patricia Ward Hales
-1956	Shirley Fry	6-3, 6-4	Althea Gibson
-1957	Althea Gibson	6-3, 6-2	Louise Brough
-1958	Althea Gibson	3-6, 6-1, 6-2	Darlene Hard
-1959	Maria Bueno	6-1, 6-4	Christine Truman
-1960	Darlene Hard	6-4, 10-12, 6-4	Maria Bueno
-1961	Darlene Hard	6-3, 6-4	Ann Haydon
-1962	Margaret Smith	9-7, 6-4	Darlene Hard
-1963	Maria Bueno	7-5, 6-4	Margaret Smith
-1964	Maria Bueno	6-1, 6-0	Carole Caldwell Graebner
-1965	Margaret Smith	8-6, 7-5	Billie Jean Moffitt
-1966	Maria Bueno	6-3, 6-1	Nancy Richey
-1967	Billie Jean King	11-9, 6-4	Ann Haydon Jones
-1968	Virginia Wade	6-4, 6-2	Billie Jean King
-1969	Margaret Court	6-2, 6-2	Nancy Richey
-1970	Margaret Court	6-2, 2-6, 6-1	Rosemary Casals
-1971	Billie Jean King	6-4, 7-6	Rosemary Casals
-1972	Billie Jean King	6-3, 7-5	Kerry Melville
-1973	Margaret Court	7-6, 5-7, 6-2	Evonne Goolagong
-1974	Billie Jean King	3-6, 6-3, 7-5	Evonne Goolagong
-1975	Chris Evert	5-7, 6-4, 6-2	Evonne Goolagong
-1976	Chris Evert	6-3, 6-0	Evonne Goolagong
-1977	Chris Evert	7-6, 6-2	Wendy Turnbull
-1978	Chris Evert	7-5, 6-4	Pam Shriver
-1979	Tracy Austin	6-4, 6-3	Chris Evert
-1980	Chris Evert	5-7, 6-1, 6-1	Hana Mandlíková
-1981	Tracy Austin	1-6, 7-6, 7-6	Martina Navratilova
-1982	Chris Evert	6-3, 6-1	Hana Mandlíková
-1983	Martina Navratilova	6-1, 6-3	Chris Evert
-1984	Martina Navratilova	4-6, 6-4, 6-4	Chris Evert
-1985	Hana Mandlíková	7-6, 1-6, 7-6	Martina Navratilova
-1986	Martina Navratilova	6-3, 6-2	Helena Suková
-1987	Martina Navratilova	7-6, 6-1	Steffi Graf
-1988	Steffi Graf	6-3, 3-6, 6-1	Gabriela Sabatini
-1989	Steffi Graf	3-6, 7-5, 6-1	Martina Navratilova
-1990	Gabriela Sabatini	6-2, 7-6	Steffi Graf
-1991	Monica Seles	7-6, 6-1	Martina Navratilova
-1992	Monica Seles	6-3, 6-3	Arantxa Sánchez Vicario
-1993	Steffi Graf	6-3, 6-3	Helena Suková
-1994	Arantxa Sánchez Vicario	1-6, 7-6, 6-4	Steffi Graf
-1995	Steffi Graf	7-6, 0-6, 6-3	Monica Seles
-1996	Steffi Graf	7-5, 6-4	Monica Seles
-1997	Martina Hingis	6-0, 6-4	Venus Williams
-1998	Lindsay Davenport	6-3, 7-5	Martina Hingis
-1999	Serena Williams	6-3, 7-6	Martina Hingis
-2000	Venus Williams	6-4, 7-5	Lindsay Davenport
-2001	Venus Williams	6-2, 6-4	Serena Williams
-2002	Serena Williams	6-4, 6-3	Venus Williams
-2003	Justine Henin	7-5, 6-1	Kim Clijsters
-2004	Svetlana Kuznetsova	6-3, 7-5	Elena Dementieva
-2005	Kim Clijsters	6-3, 6-1	Mary Pierce
-2006	Maria Sharapova	6-4, 6-4	Justine Henin
-2007	Justine Henin	6-1, 6-3	Svetlana Kuznetsova
-2008	Serena Williams	6-4, 7-5	Jelena Janković
-2009	Kim Clijsters	7-5, 6-3	Caroline Wozniacki
-2010	Kim Clijsters	6-2, 6-1	Vera Zvonareva
-2011	Samantha Stosur	6-2, 6-3	Serena Williams
-2012	Serena Williams	6-2, 2-6, 7-5	Victoria Azarenka
-2013	Serena Williams	7-5, 6-7, 6-1	Victoria Azarenka
-2014	Serena Williams	6-3, 6-3	Caroline Wozniacki
-2015	Flavia Pennetta	7-6, 6-2	Roberta Vinci
-2016	Angelique Kerber	6-3, 4-6, 6-4	Karolína Plíšková
-2017	Sloane Stephens	6-3, 6-0	Madison Keys
-2018	Naomi Osaka	6-2, 6-4	Serena Williams
-2019	Bianca Andreescu	6-3, 7-5	Serena Williams
-2020	Naomi Osaka	1-6, 6-3, 6-3	Victoria Azarenka
-2021	Emma Raducanu	6-4, 6-3	Leylah Fernandez
-2022	Iga Świątek	6-2, 7-6	Ons Jabeur
-2023	Coco Gauff	2-6, 6-3, 6-2	Aryna Sabalenka
-2024	Aryna Sabalenka	7-5, 7-5	Jessica Pegula
-2025	Aryna Sabalenka	6-3, 7-6	Amanda Anisimova
-2026	Elena Rybakina	6-4, 5-7, 6-2	Aryna Sabalenka
+1887	Ellen Hansell
+1888	Bertha Townsend
+1889	Bertha Townsend
+1890	Ellen Roosevelt
+1891	Mabel Cahill
+1892	Mabel Cahill
+1893	Aline Terry
+1894	Helen Hellwig
+1895	Juliette Atkinson
+1896	Elisabeth Moore
+1897	Juliette Atkinson
+1898	Juliette Atkinson
+1899	Marion Jones
+1900	Myrtle McAteer
+1901	Elisabeth Moore
+1902	Marion Jones
+1903	Elisabeth Moore
+1904	May Sutton
+1905	Elisabeth Moore
+1906	Helen Homans
+1907	Evelyn Sears
+1908	Maud Barger-Wallach
+1909	Hazel Hotchkiss Wightman
+1910	Hazel Hotchkiss Wightman
+1911	Hazel Hotchkiss Wightman
+1912	Mary Browne
+1913	Mary Browne
+1914	Mary Browne
+1915	Molla Bjurstedt
+1916	Molla Bjurstedt
+1917	Molla Bjurstedt
+1918	Molla Bjurstedt
+1919	Hazel Hotchkiss Wightman
+1920	Molla Mallory
+1921	Molla Mallory
+1922	Molla Mallory
+1923	Helen Wills
+1924	Helen Wills
+1925	Helen Wills
+1926	Molla Mallory
+1927	Helen Wills
+1928	Helen Wills
+1929	Helen Wills
+1930	Betty Nuthall
+1931	Helen Wills Moody
+1932	Helen Jacobs
+1933	Helen Jacobs
+1934	Helen Jacobs
+1935	Helen Jacobs
+1936	Alice Marble
+1937	Anita Lizana
+1938	Alice Marble
+1939	Alice Marble
+1940	Alice Marble
+1941	Sarah Palfrey Cooke
+1942	Pauline Betz
+1943	Pauline Betz
+1944	Pauline Betz
+1945	Sarah Palfrey Cooke
+1946	Pauline Betz
+1947	Louise Brough
+1948	Margaret Osborne
+1949	Margaret Osborne
+1950	Margaret Osborne
+1951	Maureen Connolly
+1952	Maureen Connolly
+1953	Maureen Connolly
+1954	Doris Hart
+1955	Doris Hart
+1956	Shirley Fry
+1957	Althea Gibson
+1958	Althea Gibson
+1959	Maria Bueno
+1960	Darlene Hard
+1961	Darlene Hard
+1962	Margaret Smith
+1963	Maria Bueno
+1964	Maria Bueno
+1965	Margaret Smith
+1966	Maria Bueno
+1967	Billie Jean King
+1968	Virginia Wade
+1969	Margaret Court
+1970	Margaret Court
+1971	Billie Jean King
+1972	Billie Jean King
+1973	Margaret Court
+1974	Billie Jean King
+1975	Chris Evert
+1976	Chris Evert
+1977	Chris Evert
+1978	Chris Evert
+1979	Tracy Austin
+1980	Chris Evert
+1981	Tracy Austin
+1982	Chris Evert
+1983	Martina Navratilova
+1984	Martina Navratilova
+1985	Hana Mandlíková
+1986	Martina Navratilova
+1987	Martina Navratilova
+1988	Steffi Graf
+1989	Steffi Graf
+1990	Gabriela Sabatini
+1991	Monica Seles
+1992	Monica Seles
+1993	Steffi Graf
+1994	Arantxa Sánchez Vicario
+1995	Steffi Graf
+1996	Steffi Graf
+1997	Martina Hingis
+1998	Lindsay Davenport
+1999	Serena Williams
+2000	Venus Williams
+2001	Venus Williams
+2002	Serena Williams
+2003	Justine Henin
+2004	Svetlana Kuznetsova
+2005	Kim Clijsters
+2006	Maria Sharapova
+2007	Justine Henin
+2008	Serena Williams
+2009	Kim Clijsters
+2010	Kim Clijsters
+2011	Samantha Stosur
+2012	Serena Williams
+2013	Serena Williams
+2014	Serena Williams
+2015	Flavia Pennetta
+2016	Angelique Kerber
+2017	Sloane Stephens
+2018	Naomi Osaka
+2019	Bianca Andreescu
+2020	Naomi Osaka
+2021	Emma Raducanu
+2022	Iga Świątek
+2023	Coco Gauff
+2024	Aryna Sabalenka
+2025	Aryna Sabalenka
+2026	Elena Rybakina
 = French Open, men	french open men's singles|french open mens singles|french open gentlemen's singles|french open men|french open men's|french open mens|french open gentlemen's|french open gentlemens|roland garros men's singles|roland garros mens singles|roland garros gentlemen's singles|roland garros men|roland garros men's|roland garros mens|roland garros gentlemen's|roland garros gentlemens|roland-garros men's singles|roland-garros mens singles|roland-garros gentlemen's singles|roland-garros men|roland-garros men's|roland-garros mens|roland-garros gentlemen's|roland-garros gentlemens|french open tennis men's singles|french open tennis mens singles|french open tennis gentlemen's singles|french open tennis men|french open tennis men's|french open tennis mens|french open tennis gentlemen's|french open tennis gentlemens|men's french open|gentlemen's french open|mens french open|french open|roland garros|roland-garros|french open tennis	the singles of men at the French Open	
-1925	René Lacoste	7-5, 6-1, 6-4	Jean Borotra
-1926	Henri Cochet	6-2, 6-4, 6-3	René Lacoste
-1927	René Lacoste	6-4, 4-6, 5-7, 6-3, 11-9	Bill Tilden
-1928	Henri Cochet	5-7, 6-3, 6-1, 6-3	René Lacoste
-1929	René Lacoste	6-3, 2-6, 6-0, 2-6, 8-6	Jean Borotra
-1930	Henri Cochet	3-6, 8-6, 6-3, 6-1	Bill Tilden
-1931	Jean Borotra	2-6, 6-4, 7-5, 6-4	Christian Boussus
-1932	Henri Cochet	6-0, 6-4, 4-6, 6-3	Giorgio de Stefani
-1933	Jack Crawford	8-6, 6-1, 6-3	Henri Cochet
-1934	Gottfried von Cramm	6-4, 7-9, 3-6, 7-5, 6-3	Jack Crawford
-1935	Fred Perry	6-3, 3-6, 6-1, 6-3	Gottfried von Cramm
-1936	Gottfried von Cramm	6-0, 2-6, 6-2, 2-6, 6-0	Fred Perry
-1937	Henner Henkel	6-1, 6-4, 6-3	Bunny Austin
-1938	Don Budge	6-3, 6-2, 6-4	Roderich Menzel
-1939	Don McNeill	7-5, 6-0, 6-3	Bobby Riggs
-1946	Marcel Bernard	3-6, 2-6, 6-1, 6-4, 6-3	Jaroslav Drobný
-1947	József Asbóth	8-6, 7-5, 6-4	Eric Sturgess
-1948	Frank Parker	6-4, 7-5, 5-7, 8-6	Jaroslav Drobný
-1949	Frank Parker	6-3, 1-6, 6-1, 6-4	Budge Patty
-1950	Budge Patty	6-1, 6-2, 3-6, 5-7, 7-5	Jaroslav Drobný
-1951	Jaroslav Drobný	6-3, 6-3, 6-3	Eric Sturgess
-1952	Jaroslav Drobný	6-2, 6-0, 3-6, 6-4	Frank Sedgman
-1953	Ken Rosewall	6-3, 6-4, 1-6, 6-2	Vic Seixas
-1954	Tony Trabert	6-4, 7-5, 6-1	Arthur Larsen
-1955	Tony Trabert	2-6, 6-1, 6-4, 6-2	Sven Davidson
-1956	Lew Hoad	6-4, 8-6, 6-3	Sven Davidson
-1957	Sven Davidson	6-3, 6-4, 6-4	Herbert Flam
-1958	Mervyn Rose	6-3, 6-4, 6-4	Luis Ayala
-1959	Nicola Pietrangeli	3-6, 6-3, 6-4, 6-1	Ian Vermaak
-1960	Nicola Pietrangeli	3-6, 6-3, 6-4, 4-6, 6-3	Luis Ayala
-1961	Manuel Santana	4-6, 6-1, 3-6, 6-0, 6-2	Nicola Pietrangeli
-1962	Rod Laver	3-6, 2-6, 6-3, 9-7, 6-2	Roy Emerson
-1963	Roy Emerson	3-6, 6-1, 6-4, 6-4	Pierre Darmon
-1964	Manuel Santana	6-3, 6-1, 4-6, 7-5	Nicola Pietrangeli
-1965	Fred Stolle	3-6, 6-0, 6-2, 6-3	Tony Roche
-1966	Tony Roche	6-1, 6-4, 7-5	István Gulyás
-1967	Roy Emerson	6-1, 6-4, 2-6, 6-2	Tony Roche
-1968	Ken Rosewall	6-3, 6-1, 2-6, 6-2	Rod Laver
-1969	Rod Laver	6-4, 6-3, 6-4	Ken Rosewall
-1970	Jan Kodeš	6-2, 6-4, 6-0	Željko Franulović
-1971	Jan Kodeš	8-6, 6-2, 2-6, 7-5	Ilie Năstase
-1972	Andrés Gimeno	4-6, 6-3, 6-1, 6-1	Patrick Proisy
-1973	Ilie Năstase	6-3, 6-3, 6-0	Nikola Pilić
-1974	Björn Borg	2-6, 6-7, 6-0, 6-1, 6-1	Manuel Orantes
-1975	Björn Borg	6-2, 6-3, 6-4	Guillermo Vilas
-1976	Adriano Panatta	6-1, 6-4, 4-6, 7-6	Harold Solomon
-1977	Guillermo Vilas	6-0, 6-3, 6-0	Brian Gottfried
-1978	Björn Borg	6-1, 6-1, 6-3	Guillermo Vilas
-1979	Björn Borg	6-3, 6-1, 6-7, 6-4	Víctor Pecci
-1980	Björn Borg	6-4, 6-1, 6-2	Vitas Gerulaitis
-1981	Björn Borg	6-1, 4-6, 6-2, 3-6, 6-1	Ivan Lendl
-1982	Mats Wilander	1-6, 7-6, 6-0, 6-4	Guillermo Vilas
-1983	Yannick Noah	6-2, 7-5, 7-6	Mats Wilander
-1984	Ivan Lendl	3-6, 2-6, 6-4, 7-5, 7-5	John McEnroe
-1985	Mats Wilander	3-6, 6-4, 6-2, 6-2	Ivan Lendl
-1986	Ivan Lendl	6-3, 6-2, 6-4	Mikael Pernfors
-1987	Ivan Lendl	7-5, 6-2, 3-6, 7-6	Mats Wilander
-1988	Mats Wilander	7-5, 6-2, 6-1	Henri Leconte
-1989	Michael Chang	6-1, 3-6, 4-6, 6-4, 6-2	Stefan Edberg
-1990	Andrés Gómez	6-3, 2-6, 6-4, 6-4	Andre Agassi
-1991	Jim Courier	3-6, 6-4, 2-6, 6-1, 6-4	Andre Agassi
-1992	Jim Courier	7-5, 6-2, 6-1	Petr Korda
-1993	Sergi Bruguera	6-4, 2-6, 6-2, 3-6, 6-3	Jim Courier
-1994	Sergi Bruguera	6-3, 7-5, 2-6, 6-1	Alberto Berasategui
-1995	Thomas Muster	7-5, 6-2, 6-4	Michael Chang
-1996	Yevgeny Kafelnikov	7-6, 7-5, 7-6	Michael Stich
-1997	Gustavo Kuerten	6-3, 6-4, 6-2	Sergi Bruguera
-1998	Carlos Moyá	6-3, 7-5, 6-3	Àlex Corretja
-1999	Andre Agassi	1-6, 2-6, 6-4, 6-3, 6-4	Andrei Medvedev
-2000	Gustavo Kuerten	6-2, 6-3, 2-6, 7-6	Magnus Norman
-2001	Gustavo Kuerten	6-7, 7-5, 6-2, 6-0	Àlex Corretja
-2002	Albert Costa	6-1, 6-0, 4-6, 6-3	Juan Carlos Ferrero
-2003	Juan Carlos Ferrero	6-1, 6-3, 6-2	Martin Verkerk
-2004	Gastón Gaudio	0-6, 3-6, 6-4, 6-1, 8-6	Guillermo Coria
-2005	Rafael Nadal	6-7, 6-3, 6-1, 7-5	Mariano Puerta
-2006	Rafael Nadal	1-6, 6-1, 6-4, 7-6	Roger Federer
-2007	Rafael Nadal	6-3, 4-6, 6-3, 6-4	Roger Federer
-2008	Rafael Nadal	6-1, 6-3, 6-0	Roger Federer
-2009	Roger Federer	6-1, 7-6, 6-4	Robin Söderling
-2010	Rafael Nadal	6-4, 6-2, 6-4	Robin Söderling
-2011	Rafael Nadal	7-5, 7-6, 5-7, 6-1	Roger Federer
-2012	Rafael Nadal	6-4, 6-3, 2-6, 7-5	Novak Djokovic
-2013	Rafael Nadal	6-3, 6-2, 6-3	David Ferrer
-2014	Rafael Nadal	3-6, 7-5, 6-2, 6-4	Novak Djokovic
-2015	Stan Wawrinka	4-6, 6-4, 6-3, 6-4	Novak Djokovic
-2016	Novak Djokovic	3-6, 6-1, 6-2, 6-4	Andy Murray
-2017	Rafael Nadal	6-2, 6-3, 6-1	Stan Wawrinka
-2018	Rafael Nadal	6-4, 6-3, 6-2	Dominic Thiem
-2019	Rafael Nadal	6-3, 5-7, 6-1, 6-1	Dominic Thiem
-2020	Rafael Nadal	6-0, 6-2, 7-5	Novak Djokovic
-2021	Novak Djokovic	6-7, 2-6, 6-3, 6-2, 6-4	Stefanos Tsitsipas
-2022	Rafael Nadal	6-3, 6-3, 6-0	Casper Ruud
-2023	Novak Djokovic	7-6, 6-3, 7-5	Casper Ruud
-2024	Carlos Alcaraz	6-3, 2-6, 5-7, 6-1, 6-2	Alexander Zverev
-2025	Carlos Alcaraz	4-6, 6-7, 6-4, 7-6, 7-6	Jannik Sinner
-2026	Alexander Zverev	6-1, 4-6, 6-4, 6-7, 6-1	Flavio Cobolli
+1925	René Lacoste
+1926	Henri Cochet
+1927	René Lacoste
+1928	Henri Cochet
+1929	René Lacoste
+1930	Henri Cochet
+1931	Jean Borotra
+1932	Henri Cochet
+1933	Jack Crawford
+1934	Gottfried von Cramm
+1935	Fred Perry
+1936	Gottfried von Cramm
+1937	Henner Henkel
+1938	Don Budge
+1939	Don McNeill
+1946	Marcel Bernard
+1947	József Asbóth
+1948	Frank Parker
+1949	Frank Parker
+1950	Budge Patty
+1951	Jaroslav Drobný
+1952	Jaroslav Drobný
+1953	Ken Rosewall
+1954	Tony Trabert
+1955	Tony Trabert
+1956	Lew Hoad
+1957	Sven Davidson
+1958	Mervyn Rose
+1959	Nicola Pietrangeli
+1960	Nicola Pietrangeli
+1961	Manuel Santana
+1962	Rod Laver
+1963	Roy Emerson
+1964	Manuel Santana
+1965	Fred Stolle
+1966	Tony Roche
+1967	Roy Emerson
+1968	Ken Rosewall
+1969	Rod Laver
+1970	Jan Kodeš
+1971	Jan Kodeš
+1972	Andrés Gimeno
+1973	Ilie Năstase
+1974	Björn Borg
+1975	Björn Borg
+1976	Adriano Panatta
+1977	Guillermo Vilas
+1978	Björn Borg
+1979	Björn Borg
+1980	Björn Borg
+1981	Björn Borg
+1982	Mats Wilander
+1983	Yannick Noah
+1984	Ivan Lendl
+1985	Mats Wilander
+1986	Ivan Lendl
+1987	Ivan Lendl
+1988	Mats Wilander
+1989	Michael Chang
+1990	Andrés Gómez
+1991	Jim Courier
+1992	Jim Courier
+1993	Sergi Bruguera
+1994	Sergi Bruguera
+1995	Thomas Muster
+1996	Yevgeny Kafelnikov
+1997	Gustavo Kuerten
+1998	Carlos Moyá
+1999	Andre Agassi
+2000	Gustavo Kuerten
+2001	Gustavo Kuerten
+2002	Albert Costa
+2003	Juan Carlos Ferrero
+2004	Gastón Gaudio
+2005	Rafael Nadal
+2006	Rafael Nadal
+2007	Rafael Nadal
+2008	Rafael Nadal
+2009	Roger Federer
+2010	Rafael Nadal
+2011	Rafael Nadal
+2012	Rafael Nadal
+2013	Rafael Nadal
+2014	Rafael Nadal
+2015	Stan Wawrinka
+2016	Novak Djokovic
+2017	Rafael Nadal
+2018	Rafael Nadal
+2019	Rafael Nadal
+2020	Rafael Nadal
+2021	Novak Djokovic
+2022	Rafael Nadal
+2023	Novak Djokovic
+2024	Carlos Alcaraz
+2025	Carlos Alcaraz
+2026	Alexander Zverev
 = French Open, women	french open women's singles|french open womens singles|french open ladies' singles|french open women|french open women's|french open womens|french open ladies'|french open ladies|roland garros women's singles|roland garros womens singles|roland garros ladies' singles|roland garros women|roland garros women's|roland garros womens|roland garros ladies'|roland garros ladies|roland-garros women's singles|roland-garros womens singles|roland-garros ladies' singles|roland-garros women|roland-garros women's|roland-garros womens|roland-garros ladies'|roland-garros ladies|french open tennis women's singles|french open tennis womens singles|french open tennis ladies' singles|french open tennis women|french open tennis women's|french open tennis womens|french open tennis ladies'|french open tennis ladies|women's french open|ladies' french open|womens french open	the singles of women at the French Open	Helen Wills Moody=Helen Wills
-1925	Suzanne Lenglen	6-1, 6-2	Kitty McKane Godfree
-1926	Suzanne Lenglen	6-1, 6-0	Mary Browne
-1927	Kea Bouman	6-2, 6-4	Irene Bowder Peacock
-1928	Helen Wills Moody	6-1, 6-2	Eileen Bennett Whittingstall
-1929	Helen Wills Moody	6-3, 6-4	Simonne Mathieu
-1930	Helen Wills Moody	6-2, 6-1	Helen Jacobs
-1931	Cilly Aussem	8-6, 6-1	Betty Nuthall
-1932	Helen Wills Moody	7-5, 6-1	Simonne Mathieu
-1933	Margaret Scriven Vivian	6-2, 4-6, 6-4	Simonne Mathieu
-1934	Margaret Scriven Vivian	7-5, 4-6, 6-1	Helen Jacobs
-1935	Hilde Krahwinkel Sperling	6-2, 6-1	Simonne Mathieu
-1936	Hilde Krahwinkel Sperling	6-3, 6-4	Simonne Mathieu
-1937	Hilde Krahwinkel Sperling	6-2, 6-4	Simonne Mathieu
-1938	Simonne Mathieu	6-0, 6-3	Nelly Adamson Landry
-1939	Simonne Mathieu	6-3, 8-6	Jadwiga Jędrzejowska
-1946	Margaret Osborne duPont	1-6, 8-6, 7-5	Pauline Betz
-1947	Patricia Canning Todd	6-3, 3-6, 6-4	Doris Hart
-1948	Nelly Adamson Landry	6-2, 0-6, 6-0	Shirley Fry
-1949	Margaret Osborne duPont	7-5, 6-2	Nelly Adamson Landry
-1950	Doris Hart	6-4, 4-6, 6-2	Patricia Canning Todd
-1951	Shirley Fry	6-3, 3-6, 6-3	Doris Hart
-1952	Doris Hart	6-4, 6-4	Shirley Fry
-1953	Maureen Connolly	6-2, 6-4	Doris Hart
-1954	Maureen Connolly	6-4, 6-1	Ginette Bucaille
-1955	Angela Mortimer	2-6, 7-5, 10-8	Dorothy Head Knode
-1956	Althea Gibson	6-0, 12-10	Angela Mortimer
-1957	Shirley Bloomer	6-1, 6-3	Dorothy Head Knode
-1958	Zsuzsa Körmöczy	6-4, 1-6, 6-2	Shirley Bloomer Brasher
-1959	Christine Truman	6-4, 7-5	Zsuzsa Körmöczy
-1960	Darlene Hard	6-3, 6-4	Yola Ramírez
-1961	Ann Haydon	6-2, 6-1	Yola Ramírez
-1962	Margaret Court	6-3, 3-6, 7-5	Lesley Turner
-1963	Lesley Turner	2-6, 6-3, 7-5	Ann Haydon Jones
-1964	Margaret Court	5-7, 6-1, 6-2	Maria Bueno
-1965	Lesley Turner	6-3, 6-4	Margaret Court
-1966	Ann Haydon Jones	6-3, 6-1	Nancy Richey
-1967	Françoise Dürr	4-6, 6-3, 6-4	Lesley Turner
-1968	Nancy Richey	5-7, 6-4, 6-1	Ann Haydon Jones
-1969	Margaret Court	6-1, 4-6, 6-3	Ann Haydon Jones
-1970	Margaret Court	6-2, 6-4	Helga Niessen
-1971	Evonne Goolagong	6-3, 7-5	Helen Gourlay
-1972	Billie Jean King	6-3, 6-3	Evonne Goolagong
-1973	Margaret Court	6-7, 7-6, 6-4	Chris Evert
-1974	Chris Evert	6-1, 6-2	Olga Morozova
-1975	Chris Evert	2-6, 6-2, 6-1	Martina Navratilova
-1976	Sue Barker	6-2, 0-6, 6-2	Renáta Tomanová
-1977	Mima Jaušovec	6-2, 6-7, 6-1	Florența Mihai
-1978	Virginia Ruzici	6-2, 6-2	Mima Jaušovec
-1979	Chris Evert	6-2, 6-0	Wendy Turnbull
-1980	Chris Evert	6-0, 6-3	Virginia Ruzici
-1981	Hana Mandlíková	6-2, 6-4	Sylvia Hanika
-1982	Martina Navratilova	7-6, 6-1	Andrea Jaeger
-1983	Chris Evert	6-1, 6-2	Mima Jaušovec
-1984	Martina Navratilova	6-3, 6-1	Chris Evert
-1985	Chris Evert	6-3, 6-7, 7-5	Martina Navratilova
-1986	Chris Evert	2-6, 6-3, 6-3	Martina Navratilova
-1987	Steffi Graf	6-4, 4-6, 8-6	Martina Navratilova
-1988	Steffi Graf	6-0, 6-0	Natasha Zvereva
-1989	Arantxa Sánchez Vicario	7-6, 3-6, 7-5	Steffi Graf
-1990	Monica Seles	7-6, 6-4	Steffi Graf
-1991	Monica Seles	6-3, 6-4	Arantxa Sánchez Vicario
-1992	Monica Seles	6-2, 3-6, 10-8	Steffi Graf
-1993	Steffi Graf	4-6, 6-2, 6-4	Mary Joe Fernández
-1994	Arantxa Sánchez Vicario	6-4, 6-4	Mary Pierce
-1995	Steffi Graf	7-5, 4-6, 6-0	Arantxa Sánchez Vicario
-1996	Steffi Graf	6-3, 6-7, 10-8	Arantxa Sánchez Vicario
-1997	Iva Majoli	6-4, 6-2	Martina Hingis
-1998	Arantxa Sánchez Vicario	7-6, 0-6, 6-2	Monica Seles
-1999	Steffi Graf	4-6, 7-5, 6-2	Martina Hingis
-2000	Mary Pierce	6-2, 7-5	Conchita Martínez
-2001	Jennifer Capriati	1-6, 6-4, 12-10	Kim Clijsters
-2002	Serena Williams	7-5, 6-3	Venus Williams
-2003	Justine Henin	6-0, 6-4	Kim Clijsters
-2004	Anastasia Myskina	6-1, 6-2	Elena Dementieva
-2005	Justine Henin	6-1, 6-1	Mary Pierce
-2006	Justine Henin	6-4, 6-4	Svetlana Kuznetsova
-2007	Justine Henin	6-1, 6-2	Ana Ivanovic
-2008	Ana Ivanovic	6-4, 6-3	Dinara Safina
-2009	Svetlana Kuznetsova	6-4, 6-2	Dinara Safina
-2010	Francesca Schiavone	6-4, 7-6	Samantha Stosur
-2011	Li Na	6-4, 7-6	Francesca Schiavone
-2012	Maria Sharapova	6-3, 6-2	Sara Errani
-2013	Serena Williams	6-4, 6-4	Maria Sharapova
-2014	Maria Sharapova	6-4, 6-7, 6-4	Simona Halep
-2015	Serena Williams	6-3, 6-7, 6-2	Lucie Šafářová
-2016	Garbiñe Muguruza	7-5, 6-4	Serena Williams
-2017	Jeļena Ostapenko	4-6, 6-4, 6-3	Simona Halep
-2018	Simona Halep	3-6, 6-4, 6-1	Sloane Stephens
-2019	Ashleigh Barty	6-1, 6-3	Markéta Vondroušová
-2020	Iga Świątek	6-4, 6-1	Sofia Kenin
-2021	Barbora Krejčíková	6-1, 2-6, 6-4	Anastasia Pavlyuchenkova
-2022	Iga Świątek	6-1, 6-3	Coco Gauff
-2023	Iga Świątek	6-2, 5-7, 6-4	Karolína Muchová
-2024	Iga Świątek	6-2, 6-1	Jasmine Paolini
-2025	Coco Gauff	6-7, 6-2, 6-4	Aryna Sabalenka
-2026	Mirra Andreeva	6-3, 6-2	Maja Chwalińska
+1925	Suzanne Lenglen
+1926	Suzanne Lenglen
+1927	Kea Bouman
+1928	Helen Wills Moody
+1929	Helen Wills Moody
+1930	Helen Wills Moody
+1931	Cilly Aussem
+1932	Helen Wills Moody
+1933	Margaret Scriven
+1934	Margaret Scriven
+1935	Hilde Krahwinkel Sperling
+1936	Hilde Krahwinkel Sperling
+1937	Hilde Krahwinkel Sperling
+1938	Simonne Mathieu
+1939	Simonne Mathieu
+1946	Margaret Osborne duPont
+1947	Patricia Canning Todd
+1948	Nelly Adamson Landry
+1949	Margaret Osborne duPont
+1950	Doris Hart
+1951	Shirley Fry
+1952	Doris Hart
+1953	Maureen Connolly
+1954	Maureen Connolly
+1955	Angela Mortimer
+1956	Althea Gibson
+1957	Shirley Brasher
+1958	Zsuzsa Körmöczy
+1959	Christine Truman
+1960	Darlene Hard
+1961	Ann Haydon
+1962	Margaret Court
+1963	Lesley Turner
+1964	Margaret Court
+1965	Lesley Turner
+1966	Ann Haydon Jones
+1967	Françoise Dürr
+1968	Nancy Richey
+1969	Margaret Court
+1970	Margaret Court
+1971	Evonne Goolagong
+1972	Billie Jean King
+1973	Margaret Court
+1974	Chris Evert
+1975	Chris Evert
+1976	Sue Barker
+1977	Mima Jaušovec
+1978	Virginia Ruzici
+1979	Chris Evert
+1980	Chris Evert
+1981	Hana Mandlíková
+1982	Martina Navratilova
+1983	Chris Evert
+1984	Martina Navratilova
+1985	Chris Evert
+1986	Chris Evert
+1987	Steffi Graf
+1988	Steffi Graf
+1989	Arantxa Sánchez Vicario
+1990	Monica Seles
+1991	Monica Seles
+1992	Monica Seles
+1993	Steffi Graf
+1994	Arantxa Sánchez Vicario
+1995	Steffi Graf
+1996	Steffi Graf
+1997	Iva Majoli
+1998	Arantxa Sánchez Vicario
+1999	Steffi Graf
+2000	Mary Pierce
+2001	Jennifer Capriati
+2002	Serena Williams
+2003	Justine Henin
+2004	Anastasia Myskina
+2005	Justine Henin
+2006	Justine Henin
+2007	Justine Henin
+2008	Ana Ivanovic
+2009	Svetlana Kuznetsova
+2010	Francesca Schiavone
+2011	Li Na
+2012	Maria Sharapova
+2013	Serena Williams
+2014	Maria Sharapova
+2015	Serena Williams
+2016	Garbiñe Muguruza
+2017	Jeļena Ostapenko
+2018	Simona Halep
+2019	Ashleigh Barty
+2020	Iga Świątek
+2021	Barbora Krejčíková
+2022	Iga Świątek
+2023	Iga Świątek
+2024	Iga Świątek
+2025	Coco Gauff
+2026	Mirra Andreeva
 = Australian Open, men	australian open men's singles|australian open mens singles|australian open gentlemen's singles|australian open men|australian open men's|australian open mens|australian open gentlemen's|australian open gentlemens|australian open tennis men's singles|australian open tennis mens singles|australian open tennis gentlemen's singles|australian open tennis men|australian open tennis men's|australian open tennis mens|australian open tennis gentlemen's|australian open tennis gentlemens|men's australian open|gentlemen's australian open|mens australian open|australian open|australian open tennis	the singles of men at the Australian Open	
-1905	Rodney Heath	4-6, 6-3, 6-4, 6-4	Albert Curtis
-1906	Anthony Wilding	6-0, 6-4, 6-4	Francis Fisher
-1907	Horace Rice	6-3, 6-4, 6-4	Harry Parker
-1908	Fred Alexander	3-6, 3-6, 6-0, 6-2, 6-3	Alfred Dunlop
-1909	Anthony Wilding	6-1, 7-5, 6-2	Ernie Parker
-1910	Rodney Heath	6-4, 6-3, 6-2	Horace Rice
-1911	Norman Brookes	6-1, 6-2, 6-3	Horace Rice
-1912	James Cecil Parke	3-6, 6-3, 1-6, 6-1, 7-5	Alfred Beamish
-1913	Ernie Parker	2-6, 6-1, 6-3, 6-2	Harry Parker
-1914	Arthur O'Hara Wood	6-4, 6-3, 5-7, 6-1	Gerald Patterson
-1915	Gordon Lowe	4-6, 6-1, 6-1, 6-4	Horace Rice
-1919	Algernon Kingscote	6-4, 6-0, 6-3	Eric Pockley
-1920	Pat O'Hara Wood	6-3, 4-6, 6-8, 6-1, 6-3	Ronald Thomas
-1921	Rice Gemmell	7-5, 6-1, 6-4	Alf Hedeman
-1922	James Anderson	6-0, 3-6, 3-6, 6-3, 6-2	Gerald Patterson
-1923	Pat O'Hara Wood	6-1, 6-1, 6-3	Bert St. John
-1924	James Anderson	6-3, 6-4, 3-6, 5-7, 6-3	Richard Schlesinger
-1925	James Anderson	11-9, 2-6, 6-2, 6-3	Gerald Patterson
-1926	John Hawkes	6-1, 6-3, 6-1	James Willard
-1927	Gerald Patterson	3-6, 6-4, 3-6, 18-16, 6-3	John Hawkes
-1928	Jean Borotra	6-4, 6-1, 4-6, 5-7, 6-3	Jack Cummings
-1929	John Colin Gregory	6-2, 6-2, 5-7, 7-5	Richard Schlesinger
-1930	Edgar Moon	6-3, 6-1, 6-3	Harry Hopman
-1931	Jack Crawford	6-4, 6-2, 2-6, 6-1	Harry Hopman
-1932	Jack Crawford	4-6, 6-3, 3-6, 6-3, 6-1	Harry Hopman
-1933	Jack Crawford	2-6, 7-5, 6-3, 6-2	Keith Gledhill
-1934	Fred Perry	6-3, 7-5, 6-1	Jack Crawford
-1935	Jack Crawford	2-6, 6-4, 6-4, 6-4	Fred Perry
-1936	Adrian Quist	6-2, 6-3, 4-6, 3-6, 9-7	Jack Crawford
-1937	Vivian McGrath	6-3, 1-6, 6-0, 2-6, 6-1	John Bromwich
-1938	Don Budge	6-4, 6-2, 6-1	John Bromwich
-1939	John Bromwich	6-4, 6-1, 6-3	Adrian Quist
-1940	Adrian Quist	6-3, 6-1, 6-2	Jack Crawford
-1946	John Bromwich	5-7, 6-3, 7-5, 3-6, 6-2	Dinny Pails
-1947	Dinny Pails	4-6, 6-4, 3-6, 7-5, 8-6	John Bromwich
-1948	Adrian Quist	6-4, 3-6, 6-3, 2-6, 6-3	John Bromwich
-1949	Frank Sedgman	6-3, 6-2, 6-2	John Bromwich
-1950	Frank Sedgman	6-3, 6-4, 4-6, 6-1	Ken McGregor
-1951	Dick Savitt	6-3, 2-6, 6-3, 6-1	Ken McGregor
-1952	Ken McGregor	7-5, 12-10, 2-6, 6-2	Frank Sedgman
-1953	Ken Rosewall	6-0, 6-3, 6-4	Mervyn Rose
-1954	Mervyn Rose	6-2, 0-6, 6-4, 6-2	Rex Hartwig
-1955	Ken Rosewall	9-7, 6-4, 6-4	Lew Hoad
-1956	Lew Hoad	6-4, 3-6, 6-4, 7-5	Ken Rosewall
-1957	Ashley Cooper	6-3, 9-11, 6-4, 6-2	Neale Fraser
-1958	Ashley Cooper	7-5, 6-3, 6-4	Mal Anderson
-1959	Alex Olmedo	6-1, 6-2, 3-6, 6-3	Neale Fraser
-1960	Rod Laver	5-7, 3-6, 6-3, 8-6, 8-6	Neale Fraser
-1961	Roy Emerson	1-6, 6-3, 7-5, 6-4	Rod Laver
-1962	Rod Laver	8-6, 0-6, 6-4, 6-4	Roy Emerson
-1963	Roy Emerson	6-3, 6-3, 6-1	Ken Fletcher
-1964	Roy Emerson	6-3, 6-4, 6-2	Fred Stolle
-1965	Roy Emerson	7-9, 2-6, 6-4, 7-5, 6-1	Fred Stolle
-1966	Roy Emerson	6-4, 6-8, 6-2, 6-3	Arthur Ashe
-1967	Roy Emerson	6-4, 6-1, 6-4	Arthur Ashe
-1968	Bill Bowrey	7-5, 2-6, 9-7, 6-4	Juan Gisbert Sr.
-1969	Rod Laver	6-3, 6-4, 7-5	Andrés Gimeno
-1970	Arthur Ashe	6-4, 9-7, 6-2	Dick Crealy
-1971	Ken Rosewall	6-1, 7-5, 6-3	Arthur Ashe
-1972	Ken Rosewall	7-6, 6-3, 7-5	Mal Anderson
-1973	John Newcombe	6-3, 6-7, 7-5, 6-1	Onny Parun
-1974	Jimmy Connors	7-6, 6-4, 4-6, 6-3	Phil Dent
-1975	John Newcombe	7-5, 3-6, 6-4, 7-6	Jimmy Connors
-1976	Mark Edmondson	6-7, 6-3, 7-6, 6-1	John Newcombe
-1977	Roscoe Tanner	6-3, 6-3, 6-3	Guillermo Vilas
-1977	Vitas Gerulaitis	6-3, 7-6, 5-7, 3-6, 6-2	John Lloyd
-1978	Guillermo Vilas	6-4, 6-4, 3-6, 6-3	John Marks
-1979	Guillermo Vilas	7-6, 6-3, 6-2	John Sadri
-1980	Brian Teacher	7-5, 7-6, 6-3	Kim Warwick
-1981	Johan Kriek	6-2, 7-6, 6-7, 6-4	Steve Denton
-1982	Johan Kriek	6-3, 6-3, 6-2	Steve Denton
-1983	Mats Wilander	6-1, 6-4, 6-4	Ivan Lendl
-1984	Mats Wilander	6-7, 6-4, 7-6, 6-2	Kevin Curren
-1985	Stefan Edberg	6-4, 6-3, 6-3	Mats Wilander
-1987	Stefan Edberg	6-3, 6-4, 3-6, 5-7, 6-3	Pat Cash
-1988	Mats Wilander	6-3, 6-7, 3-6, 6-1, 8-6	Pat Cash
-1989	Ivan Lendl	6-2, 6-2, 6-2	Miloslav Mečíř
-1990	Ivan Lendl	4-6, 7-6, 5-2 retired	Stefan Edberg
-1991	Boris Becker	1-6, 6-4, 6-4, 6-4	Ivan Lendl
-1992	Jim Courier	6-3, 3-6, 6-4, 6-2	Stefan Edberg
-1993	Jim Courier	6-2, 6-1, 2-6, 7-5	Stefan Edberg
-1994	Pete Sampras	7-6, 6-4, 6-4	Todd Martin
-1995	Andre Agassi	4-6, 6-1, 7-6, 6-4	Pete Sampras
-1996	Boris Becker	6-2, 6-4, 2-6, 6-2	Michael Chang
-1997	Pete Sampras	6-2, 6-3, 6-3	Carlos Moyá
-1998	Petr Korda	6-2, 6-2, 6-2	Marcelo Ríos
-1999	Yevgeny Kafelnikov	4-6, 6-0, 6-3, 7-6	Thomas Enqvist
-2000	Andre Agassi	3-6, 6-3, 6-2, 6-4	Yevgeny Kafelnikov
-2001	Andre Agassi	6-4, 6-2, 6-2	Arnaud Clément
-2002	Thomas Johansson	3-6, 6-4, 6-4, 7-6	Marat Safin
-2003	Andre Agassi	6-2, 6-2, 6-1	Rainer Schüttler
-2004	Roger Federer	7-6, 6-4, 6-2	Marat Safin
-2005	Marat Safin	1-6, 6-3, 6-4, 6-4	Lleyton Hewitt
-2006	Roger Federer	5-7, 7-5, 6-0, 6-2	Marcos Baghdatis
-2007	Roger Federer	7-6, 6-4, 6-4	Fernando González
-2008	Novak Djokovic	4-6, 6-4, 6-3, 7-6	Jo-Wilfried Tsonga
-2009	Rafael Nadal	7-5, 3-6, 7-6, 3-6, 6-2	Roger Federer
-2010	Roger Federer	6-3, 6-4, 7-6	Andy Murray
-2011	Novak Djokovic	6-4, 6-2, 6-3	Andy Murray
-2012	Novak Djokovic	5-7, 6-4, 6-2, 6-7, 7-5	Rafael Nadal
-2013	Novak Djokovic	6-7, 7-6, 6-3, 6-2	Andy Murray
-2014	Stan Wawrinka	6-3, 6-2, 3-6, 6-3	Rafael Nadal
-2015	Novak Djokovic	7-6, 6-7, 6-3, 6-0	Andy Murray
-2016	Novak Djokovic	6-1, 7-5, 7-6	Andy Murray
-2017	Roger Federer	6-4, 3-6, 6-1, 3-6, 6-3	Rafael Nadal
-2018	Roger Federer	6-2, 6-7, 6-3, 3-6, 6-1	Marin Čilić
-2019	Novak Djokovic	6-3, 6-2, 6-3	Rafael Nadal
-2020	Novak Djokovic	6-4, 4-6, 2-6, 6-3, 6-4	Dominic Thiem
-2021	Novak Djokovic	7-5, 6-2, 6-2	Daniil Medvedev
-2022	Rafael Nadal	2-6, 6-7, 6-4, 6-4, 7-5	Daniil Medvedev
-2023	Novak Djokovic	6-3, 7-6, 7-6	Stefanos Tsitsipas
-2024	Jannik Sinner	3-6, 3-6, 6-4, 6-4, 6-3	Daniil Medvedev
-2025	Jannik Sinner	6-3, 7-6, 6-3	Alexander Zverev
-2026	Carlos Alcaraz	2-6, 6-2, 6-3, 7-5	Novak Djokovic
+1905	Rodney Heath
+1906	Anthony Wilding
+1907	Horace Rice
+1908	Fred Alexander
+1909	Anthony Wilding
+1910	Rodney Heath
+1911	Norman Brookes
+1912	James Cecil Parke
+1913	Ernie Parker
+1914	Arthur O'Hara Wood
+1915	Gordon Lowe
+1919	Algernon Kingscote
+1920	Pat O'Hara Wood
+1921	Rice Gemmell
+1922	James Anderson
+1923	Pat O'Hara Wood
+1924	James Anderson
+1925	James Anderson
+1926	John Hawkes
+1927	Gerald Patterson
+1928	Jean Borotra
+1929	John Colin Gregory
+1930	Edgar Moon
+1931	Jack Crawford
+1932	Jack Crawford
+1933	Jack Crawford
+1934	Fred Perry
+1935	Jack Crawford
+1936	Adrian Quist
+1937	Vivian McGrath
+1938	Don Budge
+1939	John Bromwich
+1940	Adrian Quist
+1946	John Bromwich
+1947	Dinny Pails
+1948	Adrian Quist
+1949	Frank Sedgman
+1950	Frank Sedgman
+1951	Dick Savitt
+1952	Ken McGregor
+1953	Ken Rosewall
+1954	Mervyn Rose
+1955	Ken Rosewall
+1956	Lew Hoad
+1957	Ashley Cooper
+1958	Ashley Cooper
+1959	Alex Olmedo
+1960	Rod Laver
+1961	Roy Emerson
+1962	Rod Laver
+1963	Roy Emerson
+1964	Roy Emerson
+1965	Roy Emerson
+1966	Roy Emerson
+1967	Roy Emerson
+1968	Bill Bowrey
+1969	Rod Laver
+1970	Arthur Ashe
+1971	Ken Rosewall
+1972	Ken Rosewall
+1973	John Newcombe
+1974	Jimmy Connors
+1975	John Newcombe
+1976	Mark Edmondson
+1977	Roscoe Tanner
+1977	Vitas Gerulaitis
+1978	Guillermo Vilas
+1979	Guillermo Vilas
+1980	Brian Teacher
+1981	Johan Kriek
+1982	Johan Kriek
+1983	Mats Wilander
+1984	Mats Wilander
+1985	Stefan Edberg
+1987	Stefan Edberg
+1988	Mats Wilander
+1989	Ivan Lendl
+1990	Ivan Lendl
+1991	Boris Becker
+1992	Jim Courier
+1993	Jim Courier
+1994	Pete Sampras
+1995	Andre Agassi
+1996	Boris Becker
+1997	Pete Sampras
+1998	Petr Korda
+1999	Yevgeny Kafelnikov
+2000	Andre Agassi
+2001	Andre Agassi
+2002	Thomas Johansson
+2003	Andre Agassi
+2004	Roger Federer
+2005	Marat Safin
+2006	Roger Federer
+2007	Roger Federer
+2008	Novak Djokovic
+2009	Rafael Nadal
+2010	Roger Federer
+2011	Novak Djokovic
+2012	Novak Djokovic
+2013	Novak Djokovic
+2014	Stan Wawrinka
+2015	Novak Djokovic
+2016	Novak Djokovic
+2017	Roger Federer
+2018	Roger Federer
+2019	Novak Djokovic
+2020	Novak Djokovic
+2021	Novak Djokovic
+2022	Rafael Nadal
+2023	Novak Djokovic
+2024	Jannik Sinner
+2025	Jannik Sinner
+2026	Carlos Alcaraz
 = Australian Open, women	australian open women's singles|australian open womens singles|australian open ladies' singles|australian open women|australian open women's|australian open womens|australian open ladies'|australian open ladies|australian open tennis women's singles|australian open tennis womens singles|australian open tennis ladies' singles|australian open tennis women|australian open tennis women's|australian open tennis womens|australian open tennis ladies'|australian open tennis ladies|women's australian open|ladies' australian open|womens australian open	the singles of women at the Australian Open	Margaret Smith=Margaret Court
-1922	Margaret Molesworth	6-3, 10-8	Esna Boyd
-1923	Margaret Molesworth	6-1, 7-5	Esna Boyd
-1924	Sylvia Lance Harper	6-3, 3-6, 8-6	Esna Boyd
-1925	Daphne Akhurst	1-6, 8-6, 6-4	Esna Boyd
-1926	Daphne Akhurst	6-1, 6-3	Esna Boyd
-1927	Esna Boyd	5-7, 6-1, 6-2	Sylvia Lance Harper
-1928	Daphne Akhurst	7-5, 6-2	Esna Boyd
-1929	Daphne Akhurst	6-1, 5-7, 6-2	Louie Bickerton
-1930	Daphne Akhurst	10-8, 2-6, 7-5	Sylvia Lance Harper
-1931	Coral Buttsworth	1-6, 6-3, 6-4	Marjorie Cox Crawford
-1932	Coral Buttsworth	9-7, 6-4	Kathleen Le Messurier
-1933	Joan Hartigan	6-4, 6-3	Coral Buttsworth
-1934	Joan Hartigan	6-1, 6-4	Margaret Molesworth
-1935	Dorothy Round	1-6, 6-1, 6-3	Nancy Lyle
-1936	Joan Hartigan	6-4, 6-4	Nancye Wynne Bolton
-1937	Nancye Wynne Bolton	6-3, 5-7, 6-4	Emily Hood Westacott
-1938	Dorothy Cheney	6-3, 6-2	Dorothy Stevenson
-1939	Emily Hood Westacott	6-1, 6-2	Nell Hall Hopman
-1940	Nancye Wynne Bolton	5-7, 6-4, 6-0	Thelma Coyne Long
-1946	Nancye Wynne Bolton	6-4, 6-4	Joyce Fitch
-1947	Nancye Wynne Bolton	6-3, 6-2	Nell Hall Hopman
-1948	Nancye Wynne Bolton	6-3, 6-1	Marie Toomey
-1949	Doris Hart	6-3, 6-4	Nancye Wynne Bolton
-1950	Louise Brough	6-4, 3-6, 6-4	Doris Hart
-1951	Nancye Wynne Bolton	6-1, 7-5	Thelma Coyne Long
-1952	Thelma Coyne Long	6-2, 6-3	Helen Angwin
-1953	Maureen Connolly	6-3, 6-2	Julia Sampson Hayward
-1954	Thelma Coyne Long	6-3, 6-4	Jenny Staley
-1955	Beryl Penrose	6-4, 6-3	Thelma Coyne Long
-1956	Mary Carter Reitano	3-6, 6-2, 9-7	Thelma Coyne Long
-1957	Shirley Fry Irvin	6-3, 6-4	Althea Gibson
-1958	Angela Mortimer	6-3, 6-4	Lorraine Coghlan
-1959	Mary Carter Reitano	6-2, 6-3	Renée Schuurman
-1960	Margaret Smith	7-5, 6-2	Jan Lehane
-1961	Margaret Smith	6-1, 6-4	Jan Lehane
-1962	Margaret Smith	6-0, 6-2	Jan Lehane
-1963	Margaret Smith	6-2, 6-2	Jan Lehane
-1964	Margaret Smith	6-3, 6-2	Lesley Turner Bowrey
-1965	Margaret Smith	5-7, 6-4, 5-2, retired	Maria Bueno
-1966	Margaret Smith	walkover	Nancy Richey
-1967	Nancy Richey	6-1, 6-4	Lesley Turner Bowrey
-1968	Billie Jean King	6-1, 6-2	Margaret Court
-1969	Margaret Court	6-4, 6-1	Billie Jean King
-1970	Margaret Court	6-1, 6-3	Kerry Melville
-1971	Margaret Court	2-6, 7-6, 7-5	Evonne Goolagong
-1972	Virginia Wade	6-4, 6-4	Evonne Goolagong
-1973	Margaret Court	6-4, 7-5	Evonne Goolagong
-1974	Evonne Goolagong	7-6, 4-6, 6-0	Chris Evert
-1975	Evonne Goolagong	6-3, 6-2	Martina Navratilova
-1976	Evonne Goolagong	6-2, 6-2	Renáta Tomanová
-1977 (1)	Kerry Melville Reid	7-5, 6-2	Dianne Fromholtz
-1977 (2)	Evonne Goolagong	6-3, 6-0	Helen Gourlay
-1978	Chris O'Neil	6-3, 7-6	Betsy Nagelsen
-1979	Barbara Jordan	6-3, 6-3	Sharon Walsh
-1980	Hana Mandlíková	6-0, 7-5	Wendy Turnbull
-1981	Martina Navratilova	6-7, 6-4, 7-5	Chris Evert
-1982	Chris Evert	6-3, 2-6, 6-3	Martina Navratilova
-1983	Martina Navratilova	6-2, 7-6	Kathy Jordan
-1984	Chris Evert	6-7, 6-1, 6-3	Helena Suková
-1985	Martina Navratilova	6-2, 4-6, 6-2	Chris Evert
-1987	Hana Mandlíková	7-5, 7-6	Martina Navratilova
-1988	Steffi Graf	6-1, 7-6	Chris Evert
-1989	Steffi Graf	6-4, 6-4	Helena Suková
-1990	Steffi Graf	6-3, 6-4	Mary Joe Fernández
-1991	Monica Seles	5-7, 6-3, 6-1	Jana Novotná
-1992	Monica Seles	6-2, 6-3	Mary Joe Fernández
-1993	Monica Seles	4-6, 6-3, 6-2	Steffi Graf
-1994	Steffi Graf	6-0, 6-2	Arantxa Sánchez Vicario
-1995	Mary Pierce	6-3, 6-2	Arantxa Sánchez Vicario
-1996	Monica Seles	6-4, 6-1	Anke Huber
-1997	Martina Hingis	6-2, 6-2	Mary Pierce
-1998	Martina Hingis	6-3, 6-3	Conchita Martínez
-1999	Martina Hingis	6-2, 6-3	Amélie Mauresmo
-2000	Lindsay Davenport	6-1, 7-5	Martina Hingis
-2001	Jennifer Capriati	6-4, 6-3	Martina Hingis
-2002	Jennifer Capriati	4-6, 7-6, 6-2	Martina Hingis
-2003	Serena Williams	7-6, 3-6, 6-4	Venus Williams
-2004	Justine Henin	6-3, 4-6, 6-3	Kim Clijsters
-2005	Serena Williams	2-6, 6-3, 6-0	Lindsay Davenport
-2006	Amélie Mauresmo	6-1, 2-0 retired	Justine Henin
-2007	Serena Williams	6-1, 6-2	Maria Sharapova
-2008	Maria Sharapova	7-5, 6-3	Ana Ivanovic
-2009	Serena Williams	6-0, 6-3	Dinara Safina
-2010	Serena Williams	6-4, 3-6, 6-2	Justine Henin
-2011	Kim Clijsters	3-6, 6-3, 6-3	Li Na
-2012	Victoria Azarenka	6-3, 6-0	Maria Sharapova
-2013	Victoria Azarenka	4-6, 6-4, 6-3	Li Na
-2014	Li Na	7-6, 6-0	Dominika Cibulková
-2015	Serena Williams	6-3, 7-6	Maria Sharapova
-2016	Angelique Kerber	6-4, 3-6, 6-4	Serena Williams
-2017	Serena Williams	6-4, 6-4	Venus Williams
-2018	Caroline Wozniacki	7-6, 3-6, 6-4	Simona Halep
-2019	Naomi Osaka	7-6, 5-7, 6-4	Petra Kvitová
-2020	Sofia Kenin	4-6, 6-2, 6-2	Garbiñe Muguruza
-2021	Naomi Osaka	6-4, 6-3	Jennifer Brady
-2022	Ashleigh Barty	6-3, 7-6	Danielle Collins
-2023	Aryna Sabalenka	4-6, 6-3, 6-4	Elena Rybakina
-2024	Aryna Sabalenka	6-3, 6-2	Zheng Qinwen
-2025	Madison Keys	6-3, 2-6, 7-5	Aryna Sabalenka
-2026	Elena Rybakina	6-4, 4-6, 6-4	Aryna Sabalenka
+1922	Margaret Molesworth
+1923	Margaret Molesworth
+1924	Sylvia Lance Harper
+1925	Daphne Akhurst
+1926	Daphne Akhurst
+1927	Esna Boyd
+1928	Daphne Akhurst
+1929	Daphne Akhurst
+1930	Daphne Akhurst
+1931	Coral Buttsworth
+1932	Coral Buttsworth
+1933	Joan Hartigan
+1934	Joan Hartigan
+1935	Dorothy Round
+1936	Joan Hartigan
+1937	Nancye Wynne Bolton
+1938	Dorothy Cheney
+1939	Emily Hood Westacott
+1940	Nancye Wynne Bolton
+1946	Nancye Wynne Bolton
+1947	Nancye Wynne Bolton
+1948	Nancye Wynne Bolton
+1949	Doris Hart
+1950	Louise Brough
+1951	Nancye Wynne Bolton
+1952	Thelma Coyne Long
+1953	Maureen Connolly
+1954	Thelma Coyne Long
+1955	Beryl Penrose
+1956	Mary Carter Reitano
+1957	Shirley Fry Irvin
+1958	Angela Mortimer
+1959	Mary Carter Reitano
+1960	Margaret Smith
+1961	Margaret Smith
+1962	Margaret Smith
+1963	Margaret Smith
+1964	Margaret Smith
+1965	Margaret Smith
+1966	Margaret Smith
+1967	Nancy Richey
+1968	Billie Jean King
+1969	Margaret Court
+1970	Margaret Court
+1971	Margaret Court
+1972	Virginia Wade
+1973	Margaret Court
+1974	Evonne Goolagong
+1975	Evonne Goolagong
+1976	Evonne Goolagong
+1977	Kerry Melville Reid
+1977	Evonne Goolagong
+1978	Chris O'Neil
+1979	Barbara Jordan
+1980	Hana Mandlíková
+1981	Martina Navratilova
+1982	Chris Evert
+1983	Martina Navratilova
+1984	Chris Evert
+1985	Martina Navratilova
+1987	Hana Mandlíková
+1988	Steffi Graf
+1989	Steffi Graf
+1990	Steffi Graf
+1991	Monica Seles
+1992	Monica Seles
+1993	Monica Seles
+1994	Steffi Graf
+1995	Mary Pierce
+1996	Monica Seles
+1997	Martina Hingis
+1998	Martina Hingis
+1999	Martina Hingis
+2000	Lindsay Davenport
+2001	Jennifer Capriati
+2002	Jennifer Capriati
+2003	Serena Williams
+2004	Justine Henin
+2005	Serena Williams
+2006	Amélie Mauresmo
+2007	Serena Williams
+2008	Maria Sharapova
+2009	Serena Williams
+2010	Serena Williams
+2011	Kim Clijsters
+2012	Victoria Azarenka
+2013	Victoria Azarenka
+2014	Li Na
+2015	Serena Williams
+2016	Angelique Kerber
+2017	Serena Williams
+2018	Caroline Wozniacki
+2019	Naomi Osaka
+2020	Sofia Kenin
+2021	Naomi Osaka
+2022	Ashleigh Barty
+2023	Aryna Sabalenka
+2024	Aryna Sabalenka
+2025	Madison Keys
+2026	Elena Rybakina
 = Tour de France	tour|le tour|tour de france men	the general classification of the Tour de France	
-1903	Maurice Garin	La Française		France
-1904	Henri Cornet	Conte		France
-1905	Louis Trousselier	Peugeot–Wolber		France
-1906	René Pottier	Peugeot–Wolber		France
-1907	Lucien Petit-Breton	Peugeot–Wolber		France
-1908	Lucien Petit-Breton	Peugeot–Wolber		France
-1909	François Faber	Alcyon–Dunlop		Luxembourg
-1910	Octave Lapize	Alcyon–Dunlop		France
-1911	Gustave Garrigou	Alcyon–Dunlop		France
-1912	Odile Defraye	Alcyon–Dunlop		Belgium
-1913	Philippe Thys	Peugeot–Wolber		Belgium
-1914	Philippe Thys	Peugeot–Wolber		Belgium
-1919	Firmin Lambot	La Sportive		Belgium
-1920	Philippe Thys	La Sportive		Belgium
-1921	Léon Scieur	La Sportive		Belgium
-1922	Firmin Lambot	Peugeot–Wolber		Belgium
-1923	Henri Pélissier	Automoto–Hutchinson		France
-1924	Ottavio Bottecchia	Automoto		Italy
-1925	Ottavio Bottecchia	Automoto–Hutchinson		Italy
-1926	Lucien Buysse	Automoto–Hutchinson		Belgium
-1927	Nicolas Frantz	Alcyon–Dunlop		Luxembourg
-1928	Nicolas Frantz	Alcyon–Dunlop		Luxembourg
-1929	Maurice De Waele	Alcyon–Dunlop		Belgium
-1930	André Leducq	France		France
-1931	Antonin Magne	France		France
-1932	André Leducq	France		France
-1933	Georges Speicher	France		France
-1934	Antonin Magne	France		France
-1935	Romain Maes	Belgium		Belgium
-1936	Sylvère Maes	Belgium		Belgium
-1937	Roger Lapébie	France		France
-1938	Gino Bartali	Italy		Italy
-1939	Sylvère Maes	Belgium		Belgium
-1947	Jean Robic	France		France
-1948	Gino Bartali	Italy		Italy
-1949	Fausto Coppi	Italy		Italy
-1950	Ferdinand Kübler	Switzerland		Switzerland
-1951	Hugo Koblet	Switzerland		Switzerland
-1952	Fausto Coppi	Italy		Italy
-1953	Louison Bobet	France		France
-1954	Louison Bobet	France		France
-1955	Louison Bobet	France		France
-1956	Roger Walkowiak	France		France
-1957	Jacques Anquetil	France		France
-1958	Charly Gaul	Luxembourg		Luxembourg
-1959	Federico Bahamontes	Spain		Spain
-1960	Gastone Nencini	Italy		Italy
-1961	Jacques Anquetil	France		France
-1962	Jacques Anquetil	Saint-Raphaël–Helyett–Hutchinson		France
-1963	Jacques Anquetil	Saint-Raphaël–Gitane–R. Geminiani		France
-1964	Jacques Anquetil	Saint-Raphaël–Gitane–Dunlop		France
-1965	Felice Gimondi	Salvarani		Italy
-1966	Lucien Aimar	Ford France–Hutchinson		France
-1967	Roger Pingeon	Peugeot–BP–Michelin		France
-1968	Jan Janssen	Pelforth–Sauvage–Lejeune		Netherlands
-1969	Eddy Merckx	Faema		Belgium
-1970	Eddy Merckx	Faemino–Faema		Belgium
-1971	Eddy Merckx	Molteni		Belgium
-1972	Eddy Merckx	Molteni		Belgium
-1973	Luis Ocaña	Bic		Spain
-1974	Eddy Merckx	Molteni		Belgium
-1975	Bernard Thévenet	Peugeot–BP–Michelin		France
-1976	Lucien Van Impe	Gitane–Campagnolo		Belgium
-1977	Bernard Thévenet	Peugeot–Esso–Michelin		France
-1978	Bernard Hinault	Renault–Gitane–Campagnolo		France
-1979	Bernard Hinault	Renault–Gitane		France
-1980	Joop Zoetemelk	TI–Raleigh–Creda		Netherlands
-1981	Bernard Hinault	Renault–Elf–Gitane		France
-1982	Bernard Hinault	Renault–Elf–Gitane		France
-1983	Laurent Fignon	Renault–Elf		France
-1984	Laurent Fignon	Renault–Elf		France
-1985	Bernard Hinault	La Vie Claire		France
-1986	Greg LeMond	La Vie Claire		United States
-1987	Stephen Roche	Carrera Jeans–Vagabond		Ireland
-1988	Pedro Delgado	Reynolds		Spain
-1989	Greg LeMond	AD Renting–W-Cup–Bottecchia		United States
-1990	Greg LeMond	Z–Tomasso		United States
-1991	Miguel Induráin	Banesto		Spain
-1992	Miguel Induráin	Banesto		Spain
-1993	Miguel Induráin	Banesto		Spain
-1994	Miguel Induráin	Banesto		Spain
-1995	Miguel Induráin	Banesto		Spain
-1996	Bjarne Riis	Team Telekom		Denmark
-1997	Jan Ullrich	Team Telekom		Germany
-1998	Marco Pantani	Mercatone Uno–Bianchi		Italy
-2006	Óscar Pereiro	Caisse d'Epargne–Illes Balears		Spain
-2007	Alberto Contador	Discovery Channel		Spain
-2008	Carlos Sastre	Team CSC		Spain
-2009	Alberto Contador	Astana		Spain
-2010	Andy Schleck	Team Saxo Bank		Luxembourg
-2011	Cadel Evans	BMC Racing Team		Australia
-2012	Bradley Wiggins	Team Sky		Great Britain
-2013	Chris Froome	Team Sky		Great Britain
-2014	Vincenzo Nibali	Astana		Italy
-2015	Chris Froome	Team Sky		Great Britain
-2016	Chris Froome	Team Sky		Great Britain
-2017	Chris Froome	Team Sky		Great Britain
-2018	Geraint Thomas	Team Sky		Great Britain
-2019	Egan Bernal	Team INEOS		Colombia
-2020	Tadej Pogačar	UAE Team Emirates		Slovenia
-2021	Tadej Pogačar	UAE Team Emirates		Slovenia
-2022	Jonas Vingegaard	Team Jumbo–Visma		Denmark
-2023	Jonas Vingegaard	Team Jumbo–Visma		Denmark
-2024	Tadej Pogačar	UAE Team Emirates		Slovenia
-2025	Tadej Pogačar	UAE Team Emirates XRG		Slovenia
-2026	Tadej Pogačar	UAE Team Emirates XRG		Slovenia
+1903	Maurice Garin		Lucien Pothier
+1904	Henri Cornet		Jean-Baptiste Dortignacq
+1905	Louis Trousselier		Hippolyte Aucouturier
+1906	René Pottier		Georges Passerieu
+1907	Lucien Petit-Breton		Gustave Garrigou
+1908	Lucien Petit-Breton		François Faber
+1909	François Faber		Gustave Garrigou
+1910	Octave Lapize		François Faber
+1911	Gustave Garrigou		Paul Duboc
+1912	Odile Defraye		Eugène Christophe
+1913	Philippe Thys		Gustave Garrigou
+1914	Philippe Thys		Henri Pélissier
+1919	Firmin Lambot		Jean Alavoine
+1920	Philippe Thys		Hector Heusghem
+1921	Léon Scieur		Hector Heusghem
+1922	Firmin Lambot		Jean Alavoine
+1923	Henri Pélissier		Ottavio Bottecchia
+1924	Ottavio Bottecchia		Nicolas Frantz
+1925	Ottavio Bottecchia		Lucien Buysse
+1926	Lucien Buysse		Nicolas Frantz
+1927	Nicolas Frantz		Maurice De Waele
+1928	Nicolas Frantz		André Leducq
+1929	Maurice De Waele		Giuseppe Pancera
+1930	André Leducq		Learco Guerra
+1931	Antonin Magne		Jef Demuysere
+1932	André Leducq		Kurt Stöpel
+1933	Georges Speicher		Learco Guerra
+1934	Antonin Magne		Giuseppe Martano
+1935	Romain Maes		Ambrogio Morelli
+1936	Sylvère Maes		Antonin Magne
+1937	Roger Lapébie		Mario Vicini
+1938	Gino Bartali		Félicien Vervaecke
+1939	Sylvère Maes		René Vietto
+1947	Jean Robic		Édouard Fachleitner
+1948	Gino Bartali		Briek Schotte
+1949	Fausto Coppi		Gino Bartali
+1950	Ferdinand Kübler		Stan Ockers
+1951	Hugo Koblet		Raphaël Géminiani
+1952	Fausto Coppi		Stan Ockers
+1953	Louison Bobet		Jean Malléjac
+1954	Louison Bobet		Ferdinand Kübler
+1955	Louison Bobet		Jean Brankart
+1956	Roger Walkowiak		Gilbert Bauvin
+1957	Jacques Anquetil		Marcel Janssens
+1958	Charly Gaul		Vito Favero
+1959	Federico Bahamontes		Henry Anglade
+1960	Gastone Nencini		Graziano Battistini
+1961	Jacques Anquetil		Guido Carlesi
+1962	Jacques Anquetil		Jef Planckaert
+1963	Jacques Anquetil		Federico Bahamontes
+1964	Jacques Anquetil		Raymond Poulidor
+1965	Felice Gimondi		Raymond Poulidor
+1966	Lucien Aimar		Jan Janssen
+1967	Roger Pingeon		Julio Jiménez
+1968	Jan Janssen		Herman Vanspringel
+1969	Eddy Merckx		Roger Pingeon
+1970	Eddy Merckx		Joop Zoetemelk
+1971	Eddy Merckx		Joop Zoetemelk
+1972	Eddy Merckx		Felice Gimondi
+1973	Luis Ocaña		Bernard Thévenet
+1974	Eddy Merckx		Raymond Poulidor
+1975	Bernard Thévenet		Eddy Merckx
+1976	Lucien Van Impe		Joop Zoetemelk
+1977	Bernard Thévenet		Hennie Kuiper
+1978	Bernard Hinault		Joop Zoetemelk
+1979	Bernard Hinault		Joop Zoetemelk
+1980	Joop Zoetemelk		Hennie Kuiper
+1981	Bernard Hinault		Lucien Van Impe
+1982	Bernard Hinault		Joop Zoetemelk
+1983	Laurent Fignon		Ángel Arroyo
+1984	Laurent Fignon		Bernard Hinault
+1985	Bernard Hinault		Greg LeMond
+1986	Greg LeMond		Bernard Hinault
+1987	Stephen Roche		Pedro Delgado
+1988	Pedro Delgado		Steven Rooks
+1989	Greg LeMond		Laurent Fignon
+1990	Greg LeMond		Claudio Chiappucci
+1991	Miguel Induráin		Gianni Bugno
+1992	Miguel Induráin		Claudio Chiappucci
+1993	Miguel Induráin		Tony Rominger
+1994	Miguel Induráin		Piotr Ugrumov
+1995	Miguel Induráin		Alex Zülle
+1996	Bjarne Riis		Jan Ullrich
+1997	Jan Ullrich		Richard Virenque
+1998	Marco Pantani		Jan Ullrich
+2006	Óscar Pereiro		Andreas Klöden
+2007	Alberto Contador		Cadel Evans
+2008	Carlos Sastre		Cadel Evans
+2009	Alberto Contador		Andy Schleck
+2010	Andy Schleck		Samuel Sánchez
+2011	Cadel Evans		Andy Schleck
+2012	Bradley Wiggins		Chris Froome
+2013	Chris Froome		Nairo Quintana
+2014	Vincenzo Nibali		Jean-Christophe Péraud
+2015	Chris Froome		Nairo Quintana
+2016	Chris Froome		Romain Bardet
+2017	Chris Froome		Rigoberto Urán
+2018	Geraint Thomas		Tom Dumoulin
+2019	Egan Bernal		Geraint Thomas
+2020	Tadej Pogačar		Primož Roglič
+2021	Tadej Pogačar		Jonas Vingegaard
+2022	Jonas Vingegaard		Tadej Pogačar
+2023	Jonas Vingegaard		Tadej Pogačar
+2024	Tadej Pogačar		Jonas Vingegaard
+2025	Tadej Pogačar		Jonas Vingegaard
+2026	Tadej Pogačar		Remco Evenepoel
 = Masters	masters tournament|the masters|us masters|masters golf|augusta masters|golf masters	the Masters Tournament in golf	
-1934	Horton Smith	284	Craig Wood
-1935	Gene Sarazen	282	Craig Wood
-1936	Horton Smith	285	Harry Cooper
-1937	Byron Nelson	283	Ralph Guldahl
-1938	Henry Picard	285	Harry Cooper and Ralph Guldahl
-1939	Ralph Guldahl	279	Sam Snead
-1940	Jimmy Demaret	280	Lloyd Mangrum
-1941	Craig Wood	280	Byron Nelson
-1942	Byron Nelson	280	Ben Hogan
-1946	Herman Keiser	282	Ben Hogan
-1947	Jimmy Demaret	281	Byron Nelson and Frank Stranahan
-1948	Claude Harmon	279	Cary Middlecoff
-1949	Sam Snead	282	Johnny Bulla and Lloyd Mangrum
-1950	Jimmy Demaret	283	Jim Ferrier
-1951	Ben Hogan	280	Skee Riegel
-1952	Sam Snead	286	Jack Burke Jr.
-1953	Ben Hogan	274	Ed Oliver
-1954	Sam Snead	289	Ben Hogan
-1955	Cary Middlecoff	279	Ben Hogan
-1956	Jack Burke Jr.	289	Ken Venturi
-1957	Doug Ford	283	Sam Snead
-1958	Arnold Palmer	284	Doug Ford and Fred Hawkins
-1959	Art Wall Jr.	284	Cary Middlecoff
-1960	Arnold Palmer	282	Ken Venturi
-1961	Gary Player	280	Charles Coe and Arnold Palmer
-1962	Arnold Palmer	280	Gary Player
-1963	Jack Nicklaus	286	Tony Lema
-1964	Arnold Palmer	276	Dave Marr and Jack Nicklaus
-1965	Jack Nicklaus	271	Arnold Palmer and Gary Player
-1966	Jack Nicklaus	288	Tommy Jacobs
-1967	Gay Brewer	280	Bobby Nichols
-1968	Bob Goalby	277	Roberto De Vicenzo
-1969	George Archer	281	Billy Casper, George Knudson and Tom Weiskopf
-1970	Billy Casper	279	Gene Littler
-1971	Charles Coody	279	Johnny Miller and Jack Nicklaus
-1972	Jack Nicklaus	286	Bruce Crampton, Bobby Mitchell and Tom Weiskopf
-1973	Tommy Aaron	283	J. C. Snead
-1974	Gary Player	278	Dave Stockton and Tom Weiskopf
-1975	Jack Nicklaus	276	Johnny Miller and Tom Weiskopf
-1976	Raymond Floyd	271	Ben Crenshaw
-1977	Tom Watson	276	Jack Nicklaus
-1978	Gary Player	277	Rod Funseth, Hubert Green and Tom Watson
-1979	Fuzzy Zoeller	280	Ed Sneed and Tom Watson
-1980	Seve Ballesteros	275	Gibby Gilbert and Jack Newton
-1981	Tom Watson	280	Johnny Miller and Jack Nicklaus
-1982	Craig Stadler	284	Dan Pohl
-1983	Seve Ballesteros	280	Ben Crenshaw and Tom Kite
-1984	Ben Crenshaw	277	Tom Watson
-1985	Bernhard Langer	282	Seve Ballesteros, Raymond Floyd and Curtis Strange
-1986	Jack Nicklaus	279	Tom Kite and Greg Norman
-1987	Larry Mize	285	Seve Ballesteros and Greg Norman
-1988	Sandy Lyle	281	Mark Calcavecchia
-1989	Nick Faldo	283	Scott Hoch
-1990	Nick Faldo	278	Raymond Floyd
-1991	Ian Woosnam	277	José María Olazábal
-1992	Fred Couples	275	Raymond Floyd
-1993	Bernhard Langer	277	Chip Beck
-1994	José María Olazábal	279	Tom Lehman
-1995	Ben Crenshaw	274	Davis Love III
-1996	Nick Faldo	276	Greg Norman
-1997	Tiger Woods	270	Tom Kite
-1998	Mark O'Meara	279	Fred Couples and David Duval
-1999	José María Olazábal	280	Davis Love III
-2000	Vijay Singh	278	Ernie Els
-2001	Tiger Woods	272	David Duval
-2002	Tiger Woods	276	Retief Goosen
-2003	Mike Weir	281	Len Mattiace
-2004	Phil Mickelson	279	Ernie Els
-2005	Tiger Woods	276	Chris DiMarco
-2006	Phil Mickelson	281	Tim Clark
-2007	Zach Johnson	289	Retief Goosen, Rory Sabbatini and Tiger Woods
-2008	Trevor Immelman	280	Tiger Woods
-2009	Ángel Cabrera	276	Kenny Perry and Chad Campbell
-2010	Phil Mickelson	272	Lee Westwood
-2011	Charl Schwartzel	274	Jason Day and Adam Scott
-2012	Bubba Watson	278	Louis Oosthuizen
-2013	Adam Scott	279	Ángel Cabrera
-2014	Bubba Watson	280	Jonas Blixt and Jordan Spieth
-2015	Jordan Spieth	270	Phil Mickelson and Justin Rose
-2016	Danny Willett	283	Jordan Spieth and Lee Westwood
-2017	Sergio García	279	Justin Rose
-2018	Patrick Reed	273	Rickie Fowler
-2019	Tiger Woods	275	Dustin Johnson, Brooks Koepka and Xander Schauffele
-2020	Dustin Johnson	268	Im Sung-jae and Cameron Smith
-2021	Hideki Matsuyama	278	Will Zalatoris
-2022	Scottie Scheffler	278	Rory McIlroy
-2023	Jon Rahm	276	Brooks Koepka and Phil Mickelson
-2024	Scottie Scheffler	277	Ludvig Åberg
-2025	Rory McIlroy	277	Justin Rose
-2026	Rory McIlroy	276	Scottie Scheffler
+1934	Horton Smith
+1935	Gene Sarazen
+1936	Horton Smith
+1937	Byron Nelson
+1938	Henry Picard
+1939	Ralph Guldahl
+1940	Jimmy Demaret
+1941	Craig Wood
+1942	Byron Nelson
+1946	Herman Keiser
+1947	Jimmy Demaret
+1948	Claude Harmon
+1949	Sam Snead
+1950	Jimmy Demaret
+1951	Ben Hogan
+1952	Sam Snead
+1953	Ben Hogan
+1954	Sam Snead
+1955	Cary Middlecoff
+1956	Jack Burke Jr.
+1957	Doug Ford
+1958	Arnold Palmer
+1959	Art Wall Jr.
+1960	Arnold Palmer
+1961	Gary Player
+1962	Arnold Palmer
+1963	Jack Nicklaus
+1964	Arnold Palmer
+1965	Jack Nicklaus
+1966	Jack Nicklaus
+1967	Gay Brewer
+1968	Bob Goalby
+1969	George Archer
+1970	Billy Casper
+1971	Charles Coody
+1972	Jack Nicklaus
+1973	Tommy Aaron
+1974	Gary Player
+1975	Jack Nicklaus
+1976	Raymond Floyd
+1977	Tom Watson
+1978	Gary Player
+1979	Fuzzy Zoeller
+1980	Seve Ballesteros
+1981	Tom Watson
+1982	Craig Stadler
+1983	Seve Ballesteros
+1984	Ben Crenshaw
+1985	Bernhard Langer
+1986	Jack Nicklaus
+1987	Larry Mize
+1988	Sandy Lyle
+1989	Nick Faldo
+1990	Nick Faldo
+1991	Ian Woosnam
+1992	Fred Couples
+1993	Bernhard Langer
+1994	José María Olazábal
+1995	Ben Crenshaw
+1996	Nick Faldo
+1997	Tiger Woods
+1998	Mark O'Meara
+1999	José María Olazábal
+2000	Vijay Singh
+2001	Tiger Woods
+2002	Tiger Woods
+2003	Mike Weir
+2004	Phil Mickelson
+2005	Tiger Woods
+2006	Phil Mickelson
+2007	Zach Johnson
+2008	Trevor Immelman
+2009	Ángel Cabrera
+2010	Phil Mickelson
+2011	Charl Schwartzel
+2012	Bubba Watson
+2013	Adam Scott
+2014	Bubba Watson
+2015	Jordan Spieth
+2016	Danny Willett
+2017	Sergio García
+2018	Patrick Reed
+2019	Tiger Woods
+2020	Dustin Johnson
+2021	Hideki Matsuyama
+2022	Scottie Scheffler
+2023	Jon Rahm
+2024	Scottie Scheffler
+2025	Rory McIlroy
+2026	Rory McIlroy
 = scorers
 A	2018, 2022, 2026	Kylian Mbappé	France	22
-A	2006, 2010, 2014, 2018, 2022, 2026	Lionel Messi	Argentina	21
+A	2006, 2014, 2018, 2022, 2026	Lionel Messi	Argentina	21
 A	2002, 2006, 2010, 2014	Miroslav Klose	Germany	16
 A	1998, 2002, 2006	Ronaldo	Brazil	15
 A	1970, 1974	Gerd Müller	West Germany	14
 A	2018, 2022, 2026	Harry Kane	England	14
 A	1958	Just Fontaine	France	13
 A	1958, 1962, 1966, 1970	Pelé	Brazil	12
-A	1954	Sándor Kocsis	Hungary	11
-A	1990, 1994, 1998	Jürgen Klinsmann	Germany	11
 A	2006, 2010, 2014, 2018, 2022, 2026	Cristiano Ronaldo	Portugal	11
-A	1954, 1958	Helmut Rahn	West Germany	10
-A	1986, 1990	Gary Lineker	England	10
+A	1990, 1994, 1998	Jürgen Klinsmann	Germany	11
+A	1954	Sándor Kocsis	Hungary	11
 A	1994, 1998, 2002	Gabriel Batistuta	Argentina	10
-A	1970, 1978, 1982	Teófilo Cubillas	Peru	10
-A	2010, 2014, 2018, 2022	Thomas Müller	Germany	10
+A	1986, 1990	Gary Lineker	England	10
 A	1974, 1978, 1982	Grzegorz Lato	Poland	10
-A	1950	Ademir	Brazil	9
-A	1966	Eusébio	Portugal	9
+A	1954, 1958	Helmut Rahn	West Germany	10
+A	1970, 1978	Teófilo Cubillas	Peru	10
+A	2010, 2014	Thomas Müller	Germany	10
+A	1950	Ademir de Menezes	Brazil	9
 A	1998, 2002	Christian Vieri	Italy	9
-A	1958, 1962	Vavá	Brazil	9
 A	2006, 2010, 2014	David Villa	Spain	9
-A	1978, 1982	Paolo Rossi	Italy	9
-A	2014, 2018, 2022, 2026	Neymar	Brazil	9
-A	1966, 1970, 1974	Jairzinho	Brazil	9
-A	1990, 1994, 1998	Roberto Baggio	Italy	9
+A	1966	Eusébio	Portugal	9
+A	1970, 1974	Jairzinho	Brazil	9
 A	1978, 1982, 1986	Karl-Heinz Rummenigge	West Germany	9
+A	2014, 2018, 2022, 2026	Neymar	Brazil	9
+A	1978, 1982	Paolo Rossi	Italy	9
+A	1990, 1994, 1998	Roberto Baggio	Italy	9
 A	1958, 1962, 1966, 1970	Uwe Seeler	West Germany	9
+A	1958, 1962	Vavá	Brazil	9
 T	1930	Guillermo Stábile	Argentina	8
 T	1934	Oldřich Nejedlý	Czechoslovakia	5
-T	1938	Leônidas	Brazil	7
-T	1950	Ademir	Brazil	9
+T	1938	Leônidas da Silva	Brazil	7
+T	1950	Ademir de Menezes	Brazil	9
 T	1954	Sándor Kocsis	Hungary	11
 T	1958	Just Fontaine	France	13
-T	1962	Garrincha	Brazil	4
-T	1962	Vavá	Brazil	4
-T	1962	Leonel Sánchez	Chile	4
-T	1962	Flórián Albert	Hungary	4
-T	1962	Valentin Ivanov	Soviet Union	4
 T	1962	Dražan Jerković	Yugoslavia	4
+T	1962	Flórián Albert	Hungary	4
+T	1962	Garrincha	Brazil	4
+T	1962	Leonel Sánchez	Chile	4
+T	1962	Valentin Kozmich Ivanov	Soviet Union	4
+T	1962	Vavá	Brazil	4
 T	1966	Eusébio	Portugal	9
 T	1970	Gerd Müller	West Germany	10
 T	1974	Grzegorz Lato	Poland	7
@@ -2405,10 +2409,10 @@ T	1994	Oleg Salenko	Russia	6
 T	1998	Davor Šuker	Croatia	6
 T	2002	Ronaldo	Brazil	8
 T	2006	Miroslav Klose	Germany	5
-T	2010	Thomas Müller	Germany	5
 T	2010	David Villa	Spain	5
-T	2010	Wesley Sneijder	Netherlands	5
 T	2010	Diego Forlán	Uruguay	5
+T	2010	Thomas Müller	Germany	5
+T	2010	Wesley Sneijder	Netherlands	5
 T	2014	James Rodríguez	Colombia	6
 T	2018	Harry Kane	England	6
 T	2022	Kylian Mbappé	France	8

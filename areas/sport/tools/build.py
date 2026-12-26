@@ -1,328 +1,266 @@
 #!/usr/bin/env python3
-"""Makes src/champions.txt, src/medals.txt, src/records.txt and src/matches.txt out of files that were fetched on 25 December 2026.
+"""Makes src/champions.txt, src/games.txt, src/matches.txt and src/names.txt out of files that were fetched on 25 and 26 December 2026.
 
     build.py <folder>
 
-wp/*.html:                                   articles of the English Wikipedia (CC BY-SA 4.0), named as the article with _ for a blank.
-                                             Only years, names, scores, marks and counts are taken, and no sentence
-results.csv, shootouts.csv, goalscorers.csv: github.com/martj42/international_results (CC0 1.0), men's full internationals
+items.jsonl, teams.jsonl:  entities of Wikidata (CC0 1.0), cut out of the dump: seasons, finals, Games, winners; teams at the Games
+index.tsv, labels.tsv:     which entity is which season, and the names of all entities
+results.csv, shootouts.csv, goalscorers.csv, former_names.csv: github.com/martj42/international_results (CC0 1.0), men
+w_results.csv, w_shootouts.csv:                                 github.com/martj42/womens-international-results (CC0 1.0)
+drivers.csv, constructors.csv, seasons-driver-standings.csv, races-race-results.csv: github.com/f1db/f1db (CC BY 4.0)
 
-What a page says twice is compared: medals with the line "Totals" and with the table of all games, champions with the count
-of titles, finals of the World Cup with the list of matches. Whatever does not agree is printed.
+By hand, each line with its source: tools/heads.tsv (what the titles are called), tools/names.tsv (how a winner was called at
+the time, a name that Wikidata has among the other names), tools/own.tsv (what is missing or wrong there), tools/medals.tsv.
+What two of the sources say differently is printed. src/records.txt is a list by hand; DATA-LICENSES.md says where from.
 """
-import collections, csv, html, pathlib, re, sys
+import collections, csv, datetime, json, pathlib, re, sys
 
 D, SRC = pathlib.Path(sys.argv[1]), pathlib.Path(__file__).resolve().parent.parent / "src"
-TAG = r"""<(?:[^>"']|"[^"]*"|'[^']*')*>"""
+TOOLS = pathlib.Path(__file__).resolve().parent
+read = lambda n: list(csv.DictReader(open(D / n, encoding="utf-8")))
+hand = lambda n: [l.split("\t") for l in (TOOLS / n).read_text(encoding="utf-8").splitlines() if l and l[0] != "#"]
+LABEL = dict(l.rstrip("\n").split("\t") for l in open(D / "labels.tsv", encoding="utf-8"))
+HEADS = hand("heads.tsv")
 
 
-def cell(s):
-    s = re.sub(r"<sup.*?</sup>|<style.*?</style>|<span[^>]*display:\s*none[^>]*>.*?</span>", "", s, flags=re.S)
-    s = re.sub(r"</li>", " ; ", re.sub(r"<br\s*/?>", " / ", s))
-    return re.sub(r"\s+", " ", html.unescape(re.sub(TAG, "", s))).replace("\u200e", "").replace("\xad", "").strip()
-
-
-def tables(title):
-    """Heading and rows of every table of an article, cells that reach over several rows or columns repeated."""
-    t = (D / "wp" / (title.replace("/", "_").replace(" ", "_") + ".html")).read_text(encoding="utf-8")
-    t = re.sub(r""" (?:data-mw|about|typeof|data-parsoid)=(?:"[^"]*"|'[^']*')""", "", t)
-    out = []
-    for m in re.finditer(r'<table[^>]*class="[^"]*wikitable[^"]*"[^>]*>(.*?)</table>', t, re.S):
-        h = re.findall(r"<h[234][^>]*>(.*?)</h[234]>", t[:m.start()], re.S)
-        rows, span = [], {}
-        for r in re.findall(r"<tr[^>]*>(.*?)</tr>", m[1], re.S):
-            row, c = [], 0
-
-            def held():
-                nonlocal c
-                while span.get(c, [0])[0] > 0:
-                    row.append(span[c][1])
-                    span[c][0] -= 1
-                    c += 1
-
-            for a, b in re.findall(r"<t[hd]([^>]*)>(.*?)(?=<t[hd][ >]|$)", r, re.S):
-                held()
-                down, wide = (int((re.search(k + r'="?(\d+)', a) or [0, 1])[1]) for k in ("rowspan", "colspan"))
-                v = cell(b)
-                for _ in range(min(wide, 12)):
-                    row.append(v)
-                    if down > 1:
-                        span[c] = [down - 1, v]
-                    c += 1
-            held()
-            rows.append(row)
-        out.append((cell(h[-1]) if h else "", rows))
-    return out
-
-
-def clean(t):
-    """`Rod Laver (3/4) *`, `Green Bay Packers / (1, 1–0)`, `/ Uruguay` as the name alone."""
-    t = re.sub(r"\s*\((?:[\dC]|EC|WC|NHL|PCHA|WHL|NHA|C\)|A\)).*$", "", t)
-    return re.sub(r"[\s*†‡§#^◊]+$", "", t.strip(" /")).strip()
-
-
-def score(t):
-    return re.sub(r"\s*\(?(a\.e\.t\.|g\.g\.|asdet)\)?|\s*\(scorecard\)", "", t).replace("–", "-").replace("−", "-").strip()
-
-
-def year(t):
-    """The year in which a season ended: 1955–56, 1999–2000."""
-    m = re.match(r"(\d{2})(\d{2})(?:[–-](\d{4}|\d{2})(?!\d))?", t)
-    return t[:4] if not m[3] else m[3] if len(m[3]) == 4 else str(int(m[1]) + (m[3] < m[2])) + m[3]
+def called(q):
+    t = re.sub(r"\s*\([^)]*\)$", "", LABEL.get(q, q))
+    t = re.sub(r"\s+(men's |women's )?national .*team$", "", t)
+    return re.sub(r"^(A\.?F\.?C\.?|A\.?C\.?|FC|SS|SSC|US|UC|AS|CA|CD|RC|VfB|VfL|SV) (?=\w)|( A\.?F\.?C\.?| F\.?C\.?| CF| BC| Calcio)$", "", t)
 
 
 # ---------- champions: a head "= key | names | what is won | words for the other one" and a line for each year ----------
-SERIES = []
+KIND = {"Euro": "European Championship", "Copa": "Copa América", "Afcon": "Africa Cup of Nations", "Asian": "Asian Cup", "Gold": "Gold Cup", "Women World Cup": "Women's World Cup", "CL": "Champions League", "Eng": "English league", "Ger": "Bundesliga", "Spa": "La Liga", "Ita": "Serie A", "SB": "Super Bowl", "NBA": "NBA Finals", "WS": "World Series", "SC": "Stanley Cup", "RWC": "Rugby World Cup", "CWC": "Cricket World Cup", "TdF": "Tour de France", "Mas": "Masters"}
+LEAGUES = {"English league", "Bundesliga", "La Liga", "Serie A"}
 
 
-def series(key, names, what, rows):
-    v = [[re.sub(r"\s+", " ", x).strip() for x in r] for r in rows if r[0] <= "2026"]
-    # A final that was played again, and a champion who changed the car in the middle of the year, are one line
-    for a, b in zip(v, v[1:]):
-        if a[:2] == b[:2] and key != "Copa América" and key != "Australian Open, men":
-            b[2] = f"{a[2]}, then {b[2]}" if key != "Formula One" else f"{a[2]} and {b[2]}"
-            a[1] = ""
-        elif a[:2] == b[:2]:
-            b[2], a[1] = f"{a[2]}, {b[2]}", ""
-    v = [r for r in v if r[1]]
-    v.sort(key=lambda r: r[0])
-    twice = [y for y, n in collections.Counter(r[0] for r in v).items() if n > 1]
-    print(f"{key}: {len(v)}, {v[0][0]} to {v[-1][0]}, {collections.Counter(r[1] for r in v).most_common(3)}", "twice " + " ".join(twice) if twice else "")
-    for pair in filter(None, SAME.get(key, "").split("|")):
-        assert any(r[1] == pair.split("=")[0] for r in v), (key, pair)
-    SERIES.append(f"= {key}\t{names}\t{what}\t{SAME.get(key, '')}\n" + "".join("\t".join(r).rstrip("\t") + "\n" for r in v))
-
-
-def rows(title, near, head, cols, least=4):
-    """The columns `cols` of all tables under a heading like `near` whose head has the words `head`."""
-    some = False
-    for h, t in tables(title):
-        k = next((k for k in (0, 1) if len(t) > max(least, k) and all(any(re.fullmatch(w, c) for c in t[k]) for w in head)), None)
-        if k is None or not re.search(near, h):
+def seasons():
+    """Every season and final of Wikidata by title and year: the title of the item, and its statements."""
+    kind = {q: (k, t) for q, k, t in (l.rstrip("\n").split("\t") for l in open(D / "index.tsv", encoding="utf-8"))}
+    out = collections.defaultdict(dict)
+    for l in open(D / "items.jsonl", encoding="utf-8"):
+        j = json.loads(l)
+        if j["id"] not in kind or "P" not in j:
             continue
-        for r in t[k + 1:]:
-            if len(r) > max(cols) and re.match(r"\d{4}", r[cols[0]]):
-                some = True
-                yield [r[c] for c in cols]
-    assert some, title
+        k, t = kind[j["id"]]
+        m = re.search(r"(\d{4})(?:[–-](\d{2,4}))?", t)
+        if k == "SB":
+            days = [s[1][0] for p in ("P585", "P580") for s in j["P"].get(p, []) if isinstance(s[1], list)]
+            y = int(days[0][1:5]) if days else 0
+        elif not m:
+            continue
+        else:
+            y = int(m[1])
+            if m[2]:  # the season 1999-2000 ends in 2000
+                y = y // 100 * 100 + int(m[2][-2:]) + (100 if int(m[2][-2:]) < y % 100 else 0)
+        if re.search("Singles|singles", t) or k == "Ten":
+            if re.search("Covered|World Hard|doubles", t):
+                continue
+            town = next((n for n, p in (("Wimbledon", "Wimbledon"), ("US Open", r"US Open|U\.S\."), ("French Open", "French"), ("Australian Open", "Austral")) if re.search(p, t)), None)
+            key = f"{town}, {'women' if re.search('Women|Ladies', t) else 'men'}"
+        else:
+            key = KIND.get(k, k)
+        # The second league took over the name in 1993; the other lines are cups with the same title
+        if "playoffs" in t or k == "Eng" and "Football League" in t and y > 1992 or k == "Gold" and y < 1991 or k == "WS" and y < 1903 or (key, y) in (("Rugby World Cup", 2021), ("Copa América", 2025)):
+            continue
+        if k == "TdF" and 1998 < y < 2006:  # taken away, and nobody was named instead
+            continue
+        out[key, y][t] = j["P"]
+    return out
 
 
-# A country, a club or a player under another name, which counts as the same: FIFA and UEFA count so, and the lists of the
-# tournaments. Franchises that moved keep their titles, as their leagues say.
-SAME = {
-    "World Cup|European Championship": "West Germany=Germany",
-    "Africa Cup of Nations": "United Arab Republic=Egypt|Congo-Kinshasa=DR Congo|Zaire=DR Congo|PR Congo=Congo",
-    "Asian Cup": "",
-    "La Liga": "Madrid FC=Real Madrid|Atlético Aviación=Atlético Madrid",
-    "Serie A": "Ambrosiana-Inter=Internazionale",
-    "Super Bowl": "Baltimore Colts=Indianapolis Colts|Oakland Raiders=Las Vegas Raiders|Los Angeles Raiders=Las Vegas Raiders|St. Louis Rams=Los Angeles Rams|Washington Redskins=Washington Commanders",
-    "NBA Finals": "Minneapolis Lakers=Los Angeles Lakers|Philadelphia Warriors=Golden State Warriors|Rochester Royals=Sacramento Kings|Syracuse Nationals=Philadelphia 76ers|St. Louis Hawks=Atlanta Hawks|Washington Bullets=Washington Wizards|Seattle SuperSonics=Oklahoma City Thunder",
-    "World Series": "Boston Americans=Boston Red Sox|New York Giants=San Francisco Giants|Philadelphia Athletics=Athletics|Oakland Athletics=Athletics|Boston Braves=Atlanta Braves|Milwaukee Braves=Atlanta Braves|Brooklyn Dodgers=Los Angeles Dodgers|Washington Senators=Minnesota Twins|Cleveland Indians=Cleveland Guardians",
-    "Stanley Cup": "Chicago Black Hawks=Chicago Blackhawks|Toronto Hockey Club=Toronto Maple Leafs|Toronto St. Patricks=Toronto Maple Leafs",
-    "Wimbledon, women": "Helen Moody=Helen Wills|Dorothea Lambert Chambers=Dorothea Douglass|Blanche Hillyard=Blanche Bingley|Charlotte Sterry=Charlotte Cooper|Margaret Smith=Margaret Court|Kitty Godfree=Kitty McKane",
-    "US Open, women": "Molla Mallory=Molla Bjurstedt|Margaret Smith=Margaret Court|Margaret Osborne=Margaret Osborne duPont",
-    "French Open, women": "Helen Wills Moody=Helen Wills",
-    "Australian Open, women": "Margaret Smith=Margaret Court",
-}
-SAME = {k: v for ks, v in SAME.items() for k in ks.split("|")}
-HOSTS = {  # who was host, where the table names the town of the final only
-    "World Cup": "1930 Uruguay|1934 Italy|1938 France|1950 Brazil|1954 Switzerland|1958 Sweden|1962 Chile|1966 England|1970 Mexico|1974 West Germany|1978 Argentina|1982 Spain|1986 Mexico|1990 Italy|1994 United States|1998 France|2002 South Korea and Japan|2006 Germany|2010 South Africa|2014 Brazil|2018 Russia|2022 Qatar|2026 Canada, Mexico and the United States",
-    "European Championship": "1960 France|1964 Spain|1968 Italy|1972 Belgium|1976 Yugoslavia|1980 Italy|1984 France|1988 West Germany|1992 Sweden|1996 England|2000 Belgium and the Netherlands|2004 Portugal|2008 Austria and Switzerland|2012 Poland and Ukraine|2016 France|2020 eleven countries of Europe, played in 2021|2024 Germany",
-}
-HOSTS = {k: dict((x[:4], x[5:]) for x in v.split("|")) for k, v in HOSTS.items()}
+best = lambda v: [s for s in v if s[0] == "p"] or [s for s in v if s[0] == "n"]
+rank = lambda s: s[2]["P1352"][0][0] if isinstance(s[2].get("P1352", [0])[0], list) else ""
 
 
-def score(t):
-    """`2–1 (a.e.t.)`, `3–3*` as `2-1 after extra time`, `3-3, won on penalties`."""
-    more = " after extra time" if re.search(r"a\.e\.t|†", t) else ", won on penalties" if re.search(r"\*|\bp\b|pen|\(\d+–\d+", t) else ""
-    m = re.search(r"\d+–\d+", t)
-    return m[0].replace("–", "-") + more if m else ""
+def cups():
+    """The finals of national teams: title, year, day, winner, result, second, countries."""
+    late = collections.defaultdict(int)
+    for g in read("goalscorers.csv"):
+        if g["minute"].isdigit():
+            late[g["date"], g["home_team"]] = max(late[g["date"], g["home_team"]], int(g["minute"]))
+    former = read("former_names.csv")
 
+    def then(n, d):
+        if n == "Germany" and "1950" < d < "1990-10-03":
+            return "West Germany"
+        return next((x["former"].replace("ï", "i") for x in former if x["current"] == n and x["start_date"] <= d <= x["end_date"]), n)
 
-def host(t):
-    v = [x.strip() for x in re.sub(r"(?<=[a-z]) (?=[A-Z])", "\n", t.replace(";", "\n").replace("/", "\n").replace("Sri Lanka", "SriLanka").replace("South ", "South_").replace("New Zealand", "New_Zealand").replace("United States", "United_States").replace("United Arab Emirates", "United_Arab_Emirates").replace("Saudi Arabia", "Saudi_Arabia").replace("Burkina Faso", "Burkina_Faso").replace("Ivory Coast", "Ivory_Coast").replace("Equatorial Guinea", "Equatorial_Guinea").replace("El Salvador", "El_Salvador").replace("Costa Rica", "Costa_Rica").replace("Hong Kong", "Hong_Kong").replace("Arab Republic", "Arab_Republic").replace("United Arab", "United_Arab").replace("Home-and-away basis", "home and away")).split("\n")]
-    v = [x.replace("_", " ").replace("SriLanka", "Sri Lanka") for x in v if x]
-    v = list(dict.fromkeys(v))
-    return v[0] if len(v) == 1 else ", ".join(v[:-1]) + " and " + v[-1] if v else ""
-
-
-def name(t):
-    """`Rod Laver (3/4) *`, `Green Bay Packers / (1, 1–0)`, `/ Uruguay` as the name alone."""
-    t = re.sub(r"\s*/?\s*\((?=[\dCANEWPU]).*$", "", t.strip(" /"))
-    return re.sub(r"[\s*†‡§#^◊]+$", "", t).strip()
-
-
-def played(v):
-    return [r for r in v if r[1] and not re.match(r"(TBD|TBA|Cancel|Not held|No (champion|competition|tourn|Tour)|Suspended|Tournament|World War|Tour|Not played|Vacant|None|not held|—|–|Competition|No winner|Championship|Season cancel)", r[1])]
+    # Years in which a round of all against all gave the title, and those with more than one match for it
+    league = {"Copa América": "1916 1917 1920 1921 1923 1924 1925 1926 1927 1929 1935 1939 1941 1942 1945 1946 1947 1955 1956 1957 1959 1963 1967 1989 1991", "Africa Cup of Nations": "1959 1976", "Asian Cup": "1956 1960 1964 1968"}
+    legs = {("Copa América", 1975), ("Copa América", 1979), ("Copa América", 1983), ("European Championship", 1968), ("Africa Cup of Nations", 1974)}
+    out = {}
+    for f, key, name in (("", "World Cup", "FIFA World Cup"), ("w_", "Women's World Cup", "FIFA World Cup"), ("", "European Championship", "UEFA Euro"), ("", "Copa América", "Copa América"), ("", "Africa Cup of Nations", "African Cup of Nations"), ("", "Asian Cup", "AFC Asian Cup"), ("", "Gold Cup", "Gold Cup")):
+        r = sorted((x for x in read(f + "results.csv") if x["tournament"] == name and x["home_score"].isdigit()), key=lambda x: x["date"])
+        pens = {(x["date"], x["home_team"]): x["winner"] for x in read(f + "shootouts.csv")}
+        eds = []
+        for x in r:
+            d = datetime.date.fromisoformat(x["date"])
+            if not eds or (d - datetime.date.fromisoformat(eds[-1][-1]["date"])).days > 100:
+                eds.append([])
+            eds[-1].append(x)
+        for e in eds:
+            end = e[-1]["date"]
+            n = collections.Counter(x["country"] for x in e)
+            hosts = [then(c, end) for c, _ in n.most_common()]
+            out.setdefault((key, int(end[:4])), []).append((end, e, hosts, league.get(key, "").split(), legs, pens, late, then))
+    return out
 
 
 def champions():
-    pages = lambda t, near, head, cols: [r[:1] + [name(r[1])] + r[2:] for r in rows(t, near, head, cols)]
-    cup = lambda key, t: [[y, w, score(s), name(o), HOSTS[key][y]] for y, w, s, o in rows(t, "List of", ["Year", "Winners", "Score", "Runners-up"], [0, 1, 2, 3]) if w and y in HOSTS[key]]
-    series("World Cup", "fifa world cup|football world cup|soccer world cup|men's world cup|mens world cup|world cup in football|world cup of football|fifa men's world cup", "the football World Cup of men", cup("World Cup", "List of FIFA World Cup finals"))
-    a = [[y, name(w), score(s), name(o), host(h)] for y, h, w, s, o in rows("FIFA Women's World Cup", "Results", ["Champions", "Score"], [1, 2, 3, 4, 5]) if w]
-    series("Women's World Cup", "womens world cup|women world cup|fifa women's world cup|fifa womens world cup|women's football world cup|women's soccer world cup", "the football World Cup of women", played(a))
-    series("European Championship", "euro|euros|the euros|uefa euro|european football championship|european cup of nations|uefa european championship|euro cup|european championships", "the European football championship of men", cup("European Championship", "List of UEFA European Championship finals"))
-    a = [[y, name(w), score(s), name(o), host(h)] for y, h, w, s, o in rows("Copa América", "Results", ["Champion", "Runner-up"], [1, 2, 3, 4, 5])]
-    series("Copa América", "copa america|south american championship|copa", "the football championship of South America", played(a))
-    a = [[y, name(w), score(s), name(o), host(h)] for y, h, w, s, o in rows("Africa Cup of Nations", "Results", ["Champions", "Runners-up"], [1, 2, 4, 5, 6])]
-    series("Africa Cup of Nations", "african cup of nations|afcon|africa cup|african cup|can", "the football championship of Africa", played(a))
-    a = [[y, name(w), score(s), name(o), host(h)] for y, h, w, s, o in rows("AFC Asian Cup", "Results", ["Champions", "Runners-up"], [1, 2, 3, 4, 5])]
-    series("Asian Cup", "afc asian cup|asia cup of football|asian football championship", "the football championship of Asia", played(a))
-    a = [[y, name(w), score(s), name(o), host(h)] for y, h, w, s, o in rows("CONCACAF Gold Cup", "Results", ["Champions", "Runners-up"], [1, 2, 4, 5, 6])]
-    series("Gold Cup", "concacaf gold cup", "the football championship of North and Central America", played(a))
-    a = [[year(y), name(w), score(s), name(o), v] for y, w, s, o, v in rows("List of European Cup and UEFA Champions League finals", "List of finals", ["Winners", "Runners-up", "Venue"], [0, 2, 3, 4, 6]) if w]
-    series("Champions League", "uefa champions league|european cup|ucl|european champions cup|champions cup|european champion clubs' cup", "the cup of the European football champions, until 1992 the European Cup", a)
-    # ---------- football leagues ----------
-    one = lambda t, near, head, cols: [[year(y), name(w), "", name(o)] for y, w, o in rows(t, near, head, cols) if not re.search(r"(?i)suspend|no champ|not |world war|abandon|expunge|revoked|no title|campionato alta|football league|premier league|declared|cancel", w)]
-    series("English league", "premier league|english premier league|epl|english football league|english championship|english football championship|english football champions|england league|first division|english first division", "the English football championship, since 1993 the Premier League", one("List of English football champions", "by season", ["Season", "Champions.*"], [1, 2, 3]))
-    a = one("List of German football champions", "Early|Nazi|post-war", ["Champions", "Score", "Runners-up", "Venue"], [0, 1, 3]) + one("List of German football champions", "^Bundesliga", ["Champions", "Runners-up"], [0, 1, 2])
-    series("Bundesliga", "german football championship|german championship|german league|german football league|german football champions|german football champion", "the German football championship, since 1964 the Bundesliga", a)
-    series("La Liga", "laliga|spanish league|spanish football league|spanish championship|primera division|spanish football championship|spanish football champions", "the Spanish football championship", one("List of Spanish football champions", "Champions", ["Winners", "Runners-up"], [0, 1, 3]))
-    a = one("List of Italian football champions", "", ["Winners?", "(Second place|Runners-up)"], [0, 1, 2])
-    series("Serie A", "italian league|italian football league|italian championship|scudetto|italian football championship|italian football champions", "the Italian football championship", a)
-    # ---------- other team games ----------
-    a = []
-    for no, d, w, p, o, q in rows2("List of Super Bowl champions", ["Winning team", "Losing team"], [0, 1, 2, 3, 4, 5]):
-        a.append([re.search(r"\d{4}", d)[0], name(w), f"{p}-{q}", name(o), "Super Bowl " + no.split()[0]])
-    series("Super Bowl", "superbowl|nfl championship|nfl title|nfl|nfl champions|super bowl champions", "the championship of American football", a)
-    a = []
-    for y, w, r, e in rows("List of NBA champions", "Champions", ["Western champion", "Eastern champion"], [0, 1, 3, 4]):
-        x, z = map(int, r.split("–"))
-        a.append([y, name(w if x > z else e), f"{max(x, z)}-{min(x, z)}", name(e if x > z else w)])
-    series("NBA Finals", "nba|nba championship|nba title|nba finals|nba champions|basketball championship", "the championship of the National Basketball Association", a)
-    series("World Series", "mlb|mlb championship|baseball championship|baseball world series|major league baseball", "the championship of American baseball", [[y, name(w), score(s), name(o)] for y, w, s, o in rows("List of World Series champions", "Results", ["Winning team", "Losing team"], [0, 1, 3, 4]) if score(s)])
-    series("Stanley Cup", "nhl|nhl championship|stanley cup finals|ice hockey championship nhl", "the championship of the National Hockey League", played([[y, name(w), score(s), name(o)] for y, w, s, o in rows("List of Stanley Cup champions", "1915|NHL", ["Winning team", "Losing team"], [0, 1, 3, 4]) if y != "1919"]))  # 1919 was broken off because of the influenza
-    series("Rugby World Cup", "rugby union world cup|men's rugby world cup|world cup in rugby|world cup of rugby", "the World Cup of rugby union for men", played([[y, name(w), score(s), name(o), host(h)] for y, h, w, s, o in rows("Rugby World Cup", "Tournaments", ["Champion", "Runner-up"], [1, 2, 3, 4, 5])]))
-    a = [[y, re.sub(r"\d.*", "", w).strip(), "", re.sub(r"\d.*", "", o).strip(), host(h)] for y, h, w, o in rows("Men's Cricket World Cup", "Results", ["Champions", "Runners-up"], [1, 2, 4, 6])]
-    series("Cricket World Cup", "men's cricket world cup|world cup in cricket|world cup of cricket|odi world cup|icc cricket world cup", "the World Cup of cricket over 50 overs for men", played(a))
-    # ---------- one against all ----------
-    series("Formula One", "formula 1|f1|formula 1 world|f1 world|formula one world|f1 world championship|formula one world championship|formula 1 world championship|f1 championship|formula one championship|world drivers' championship|f1 drivers championship|grand prix world championship", "the world championship of drivers in Formula One", [[y, name(w), c] for y, w, c in rows("List of Formula One World Drivers' Champions", "By season", ["Season", "Driver"], [0, 1, 3]) if y != "Season"])
-    for key, more in (("Wimbledon", "wimbledon championships|wimbledon title|wimbledon tennis"), ("US Open", "us open tennis|us open in tennis|american open"), ("French Open", "roland garros|roland-garros|french open tennis"), ("Australian Open", "australian open tennis")):
-        for sex, pages in (("men", "gentlemen's" if key == "Wimbledon" else "men's"), ("women", "ladies'" if key == "Wimbledon" else "women's")):
-            a = [[y, name(w), s.replace("–", "-"), name(o)] for y, w, o, s in rows(f"List of {key} {pages} singles champions", "", ["Year", "Champion", "Runner.up"], [0, 2, 4, 5]) if not re.search(r"(?i)world war|no comp|cancel|not held|tournament", w)]
-            if key == "French Open":
-                a = [r for r in a if r[0] >= "1925" and not "1941" <= r[0] <= "1945"]  # before 1925 only members of French clubs could play, and the tournaments of the war do not count
-            word = "gentlemen's" if sex == "men" else "ladies'"
-            full = "|".join(f"{n} {x}" for n in [key.lower()] + more.split("|") for x in (sex + "'s singles", sex + "s singles", word + " singles", sex, sex + "'s", sex + "s", word, word.replace("'", ""))) + "|" + "|".join(f"{x} {n}" for n in [key.lower()] for x in (sex + "'s", word, sex + "s"))
-            if sex == "men":
-                full += "|" + key.lower() + "|" + more
-            series(f"{key}, {sex}", full, f"the singles of {sex} at the {key}" if key != "Wimbledon" else f"the singles of {sex} at Wimbledon", a)
-    a = [[y, name(w), t, "", c] for y, c, w, t in rows("List of Tour de France general classification winners", "Winners", ["Year", "Country", "Cyclist"], [0, 1, 2, 3])]
-    series("Tour de France", "tour|le tour|tour de france men", "the general classification of the Tour de France", [r for r in played(a) if not re.search(r"(?i)world war|no winner|armstrong|not contested", r[1])])
-    series("Masters", "masters tournament|the masters|us masters|masters golf|augusta masters|golf masters", "the Masters Tournament in golf", [[y, name(w), s, joint(name(o))] for y, w, s, o in rows("Masters Tournament", "Winners", ["Winner", "Score"], [0, 1, 2, 5]) if not re.search(r"(?i)cancel|not|world war", w)])
-
-
-def joint(t):
-    """Several who shared the second place, one name after the other: every name there has two words."""
-    w = t.replace(" (a)", "").split()
-    return " and ".join(filter(None, [", ".join(" ".join(w[k:k + 2]) for k in range(0, len(w) - 2, 2)), " ".join(w[-2:])])) if len(w) > 3 and len(w) % 2 == 0 else " ".join(w)
-
-
-def rows2(title, head, cols):
-    for h, t in tables(title):
-        if t and all(w in t[0] for w in head) and len(t) > 12:
-            yield from ([r[c] for c in cols] for r in t[1:] if len(r) > max(cols) and re.match(r"([IVXL]+|50)\b", r[0]))
-
-
-# ---------- Olympic Games ----------
-MONTH = "January February March April May June July August September October November December".split()
-
-
-def games():
-    out, total = [], {}
-    for season, page in (("summer", "Summer Olympic Games"), ("winter", "Winter Olympic Games")):
-        for y, city, land, dates, who in rows(page, "List of", ["Host city", "Dates /Opened by|Games dates /Opened by"], [0 if season == "summer" else 0, 2, 3, 4, 6]):
-            d = re.match(r"(\d{1,2}(?: \w+)?(?: \d{4})?\s*[–-]\s*\d{1,2} \w+ \d{4})", dates)
-            if re.search(r"(?i)cancel|not held", " ".join((city, dates, who))) or not d or not land:
-                print("no games:", y, city, dates[:50])
-                continue
-            who = who.replace(",", "") if int(y) < 2027 else ""
-            city, land = {"1956": ("Melbourne", "Australia") if season == "summer" else (city, land), "2026": ("Milan and Cortina d'Ampezzo", land)}.get(y, (city, land))
-            out.append((season, y, city, land, re.sub(r"\s*[–-]\s*", " to ", d[1]), who if who.isdigit() else ""))
-    text = "".join("G\t" + "\t".join(g) + "\n" for g in out)
-    for season, y, *_ in out:
-        f = f"{y} {season.title()} Olympics medal table"
-        if int(y) > 2026:
-            continue
-        t = max((t for _, t in tables(f) if t and "Gold" in t[0]), key=len)
-        g, sum_ = [], None
-        at = t[0].index("Gold")
-        for r in t[1:]:
-            if len(r) < at + 4 or not re.fullmatch(r"\d+", r[at].replace(",", "")):
-                continue
-            v = [int(x.replace(",", "")) for x in r[at:at + 4]]
-            n = re.sub(r"\s*\([A-Z]{3}\)|\[.*?\]|[*†‡§^]+", "", r[at - 1]).strip()
-            if n.startswith("Total"):
-                sum_ = v
-            else:
-                assert sum(v[:3]) == v[3], (f, r)
-                g.append((n, v[:3]))
-        got = [sum(v[k] for _, v in g) for k in range(3)]
-        if not sum_ or got != sum_[:3]:
-            print(f, "the lines add up to", got, "and the page says", sum_)
-        g.sort(key=lambda x: [-k for k in x[1]] + [x[0]])
-        text += f"M\t{season}\t{y}\t" + ";".join(f"{n}:{a},{b},{c}" for n, (a, b, c) in g) + "\n"
-        for n, v in g:
-            w = total.setdefault((n, season), [0, 0, 0])
-            for k in range(3):
-                w[k] += v[k]
-    # The table of all games says it a second time
-    all_ = {}
-    for h, t in tables("All-time Olympic Games medal table")[:4]:
-        for r in t:
-            if len(r) > 15 and re.fullmatch(r"\d+", r[1]):
-                all_[re.sub(r"\s*\([A-Z]{3}\)|\[.*?\]|[*†]", "", r[0]).strip()] = [[int(x.replace(",", "")) for x in r[a:a + 3]] for a in (2, 7)]
-    for (n, season), v in sorted(total.items()):
-        w = all_.get(n, [None, None])[season == "winter"]
-        if w != v:
-            print("all games:", n, season, "added up", v, "page", w)
-    return text
-
-
-# ---------- world records ----------
-def records():
+    S, own, C = seasons(), {(k, y): v for k, y, *v in hand("own.tsv")}, cups()
+    names = {}
+    for q, name, key, years in hand("names.tsv"):
+        for y in years.split(",") or [""]:
+            names[q, key, y] = name
     text = ""
-    want = {"100 m", "200 m", "400 m", "800 m", "1000 m", "1500 m", "Mile", "2000 m", "3000 m", "5000 m", "10,000 m", "10 km (road)", "5 km (road)", "Half marathon", "Marathon", "110 m hurdles", "100 m hurdles", "400 m hurdles", "3000 m steeplechase", "High jump", "Pole vault", "Long jump", "Triple jump", "Shot put", "Discus throw", "Hammer throw", "Javelin throw", "Decathlon", "Heptathlon", "20 km walk (road)", "35 km walk (road)", "50 km walk (road)", "4 × 100 m relay", "4 × 400 m relay", "One hour (track)", "100 km (road)"}
-    date = lambda d: re.sub(r"^(\d+) (\w{3})\w* (\d{4})$", lambda m: f"{m[1]} {next(x for x in MONTH if x[:3] == m[2])} {m[3]}", d)
-    for sex, t in zip(("men", "women"), (t for h, t in tables("List of world records in athletics") if h in ("Men", "Women"))):
-        done = {}
-        for r in t[2:]:
-            e, mark, note, who, land, day, meet, place = r[0], r[1], r[3], r[6], r[7], r[8], r[9], r[10]
-            if e not in want or e in done and not (note == "Mx" or done[e] == "Mx"):
-                continue
-            if re.search(r"[#Xh]", note.replace("Mx", "")):
-                continue
-            # Women in a race with men (Mx) and in a race of their own (Wo) have two records on the road
-            done[e] = note
-            mark = re.sub(r"^(\d+:\d\d:\d\d|\d\d:\d\d)\.00$", r"\1", mark) if "road" in e or "marathon" in e.lower() else mark
-            e = e + {"Mx": ", in a race with men", "Wo": ", women alone"}.get(note, "")
-            text += "\t".join(("athletics", sex, e, mark, who.replace(" / ", ", "), land, date(day), place)) + "\n"
-    n = 0
-    for h, t in tables("List of world records in swimming"):
-        if n < 2 and h in ("Men", "Women"):
-            n += 1
-            for r in t[1:]:
-                who = re.sub(r"\s*\([\d:.]+\)", "", r[3]).strip(" ;").replace(" ; ", ", ")
-                text += "\t".join(("swimming", h.lower(), r[0], r[1], who, r[4], r[5], r[7])) + "\n"
-    print("records:", text.count("\n"))
+
+    def say(q, key, y):
+        return names.get((q, key, str(y))) or names.get((q, key, "")) or called(q)
+
+    f1 = {}
+    drv, con = ({x["id"]: x["name"] for x in read(n + ".csv")} for n in ("drivers", "constructors"))
+    top = {x["year"]: x["driverId"] for x in read("seasons-driver-standings.csv") if x["positionNumber"] == "1"}
+    cars = collections.defaultdict(list)
+    for x in read("races-race-results.csv"):
+        if top.get(x["year"]) == x["driverId"] and con[x["constructorId"]] not in cars[x["year"]]:
+            cars[x["year"]].append(con[x["constructorId"]])
+    where = dict(hand("places.tsv"))
+    for key, more, what, same in HEADS:
+        lines, years = [], sorted({y for k, y in S if k == key} | {int(re.sub(r"\D.*", "", y)) for k, y in own if k == key})
+        for y in years if key != "Formula One" else ():
+            items = S.get((key, y), {})
+            mine = own.get((key, str(y)))
+            win, second, score, place = None, "", "", ""
+            for t, P in items.items():
+                r1 = [s[1] for s in P.get("P2321", []) if rank(s) == "+1"]
+                w = [s[1] for s in best(P.get("P1346", [])) if isinstance(s[1], str) and s[1][0] == "Q"]
+                if key == "Tour de France":  # first and second of the general classification, not of the mountains or the points
+                    a, b = ([s[1] for s in P.get("P1346", []) if place_ in s[2].get("P2501", [])] for place_ in ("Q20882667", "Q20882668"))
+                    w = (a or r1 or w)[:1]
+                    second = say(b[0], key, y) if b else ""
+                win = win or (w[0] if len(set(w)) == 1 else None)
+                parts = best(P.get("P1923", []))
+                two = [s for s in P.get("P2321", []) + parts if rank(s) == "+2"]
+                if len(parts) == 2 and win in (s[1] for s in parts):
+                    second = say(next(s[1] for s in parts if s[1] != win), key, y)
+                    v = sorted((int(s[2]["P1351"][0][0]) for s in parts if "P1351" in s[2]), reverse=True)
+                    if len(v) == 2:
+                        score = f"{v[0]}-{v[1]}" + (", won on penalties" if v[0] == v[1] else "")
+                elif two and not second and key not in ("Rugby World Cup", "Cricket World Cup"):
+                    second = say(two[0][1], key, y)
+                if key == "Super Bowl":
+                    place = t
+                if key == "Champions League" and "final" in t:
+                    place = place or max((where[s[1]] for s in P.get("P276", []) if s[1] in where), key=len, default="")  # the stadium rather than the town
+            who = mine[0] if mine and mine[0] not in "-=" else say(win, key, y) if win else ""
+            for end, e, hosts, league, legs, pens, late, then in C.get((key, y)) or C.get((key, y + 1), []) if key in {k for k, _ in C} else []:
+                if end[:4] != str(y) and (key, int(end[:4])) in S:
+                    continue
+                if len(C.get((key, y), [])) > 1:
+                    who = ""  # two in one year: see own.tsv
+                    continue
+                place = " and ".join([", ".join(hosts[:-1]), hosts[-1]] if len(hosts) > 1 else hosts) if len(hosts) < 5 else ""
+                score = second = ""
+                if str(y) in league:
+                    who = then(who, end)
+                    continue
+                plain = lambda n: win and called(win) == n or then(n, end) == who or n == who
+                fin = [x for x in e if plain(x["home_team"]) or plain(x["away_team"])][-1:]
+                if not who or not fin:
+                    print("no final:", key, y, who)
+                    continue
+                pair = {fin[0]["home_team"], fin[0]["away_team"]}
+                if (key, y) in legs:
+                    fin = [x for x in e if {x["home_team"], x["away_team"]} == pair][-3 if key == "Copa América" else -2:]
+                    if key == "Copa América":
+                        place = "home and away"
+                said = []
+                for x in fin:
+                    home = plain(x["home_team"])
+                    a, b = int(x["home_score"]), int(x["away_score"])
+                    if not home:
+                        a, b = b, a
+                    p = pens.get((x["date"], x["home_team"]))
+                    if a < b and len(fin) == 1 or a == b and len(fin) == 1 and not p:
+                        print("the winner did not win:", key, y, who, dict(x))
+                    said.append(f"{a}-{b}" + (", won on penalties" if p else " after extra time" if late[x["date"], x["home_team"]] > 90 and key != "Women's World Cup" else ""))
+                score = ", then ".join(said) if len(said) < 3 else ", ".join(said[:-1]) + " and " + said[-1]
+                second = then(next(n for n in pair if not plain(n)), end)
+                who = then(next(n for n in pair if plain(n)), end)
+            if mine:  # "=" keeps what the sources say, "-" takes it away
+                who, score, second, place = ("" if m == "-" else o if m == "=" else m for m, o in zip(mine, (who, score, second, place)))
+            if who:
+                lines.append((str(y), who, score, second, place))
+        lines += [(y[:4], *("" if m in "-=" else m for m in v[:4])) for (k, y), v in own.items() if k == key and " " in y]
+        if key == "Formula One":
+            lines = [(y, drv[q], " and ".join(cars[y]), "", "") for y, q in top.items()]
+        lines.sort(key=lambda l: l[0])
+        text += f"= {key}\t{more}\t{what}\t{same}\n" + "".join("\t".join(l).rstrip("\t") + "\n" for l in lines)
     return text
 
 
 def scorers():
     """Most goals at one World Cup, and at all of them."""
-    text, n = "", 0
-    for h, t in tables("FIFA World Cup top goalscorers"):
-        if h.startswith("Top goalscorers for each"):
-            for r in t[1:]:
-                y = re.search(r"\d{4}", r[0])
-                if y and len(r) > 3:
-                    text += f"T\t{y[0]}\t{r[1]}\t{r[2]}\t{r[3]}\n"
-        if h.startswith("Overall top"):
-            for r in t[1:]:
-                if len(r) > 6 and int(r[3]) >= 9:
-                    years = ", ".join(re.findall(r"(?<!\[)\d{4}", r[6]))  # in brackets: went, and did not play
-                    text += f"A\t{years}\t{r[1]}\t{r[2].replace('West Germany Germany', 'Germany')}\t{r[3]}\n"
+    cup = {(x["date"], x["home_team"], x["away_team"]) for x in read("results.csv") if x["tournament"] == "FIFA World Cup"}
+    one, all_, years = collections.Counter(), collections.Counter(), collections.defaultdict(set)
+    for g in read("goalscorers.csv"):
+        if (g["date"], g["home_team"], g["away_team"]) in cup and g["own_goal"] != "TRUE":
+            y = g["date"][:4]
+            if (g["date"], g["scorer"], g["minute"]) == ("1958-06-24", "Didi", "52"):
+                g["scorer"] = "Pelé"  # the second goal against France: guinnessworldrecords.com, fff.fr
+            team = "West Germany" if g["team"] == "Germany" and "1950" < y < "1991" else "Soviet Union" if g["team"] == "Russia" and y < "1991" else g["team"]
+            one[y, g["scorer"], team] += 1
+            all_[g["scorer"], g["team"]] += 1
+            years[g["scorer"], g["team"]].add(y)
+    text = ""
+    for (who, team), n in sorted(all_.items(), key=lambda x: (-x[1], x[0])):
+        if n >= 9:
+            then = "West " * (team == "Germany" and max(years[who, team]) < "1990") + team
+            text += f"A\t{', '.join(sorted(years[who, team]))}\t{who}\t{then}\t{n}\n"
+    for y in sorted({k[0] for k in one}):
+        top = max(n for k, n in one.items() if k[0] == y)
+        text += "".join(f"T\t{y}\t{k[1]}\t{k[2]}\t{n}\n" for k, n in sorted(one.items()) if k[0] == y and n == top)
+    return text
+
+
+# ---------- Olympic Games: G season, year, town, country, days, people; M season, year, teams ----------
+# The numbers of the pages of Olympedia for the Games on which Wikidata is silent or behind the decisions about doping
+PAGES = {("summer", y): n for y, n in ((1896, 1), (1900, 2), (1904, 3), (1912, 6), (1920, 7), (1924, 8), (1928, 9), (1932, 10), (1936, 11), (1948, 12), (1952, 13), (1960, 15), (1996, 24), (2000, 25), (2004, 26), (2012, 54), (2016, 59), (2020, 61), (2024, 63))} | {("winter", y): n for y, n in ((1924, 29), (2010, 57), (2014, 58), (2022, 62))}
+
+
+def counted(page):
+    """Medals by country, counted event by event, without those in art, mountaineering and flying (1912 to 1948), which the usual tables leave out."""
+    n = collections.defaultdict(lambda: [0, 0, 0])
+    text = re.sub(r"<h2>(Architecture|Literature|Music|Painting|Sculpture|Alpinism|Aeronautics)</h2>.*?(?=<h2>|$)", "", (D / "olympedia" / str(page)).read_text(encoding="utf-8"), flags=re.S)
+    for row in re.findall(r'<tr class="top.*?</tr>', text, re.S):
+        cells = re.findall(r"<td.*?</td>", row, re.S)
+        for k, c in enumerate(cells[2:7:2]):
+            for code in re.findall(r'/countries/([A-Z]{3})"', c):
+                n[code][k] += 1
+    return n
+
+
+def games():
+    E = {j["id"]: j["P"] for j in map(json.loads, open(D / "teams.jsonl", encoding="utf-8")) if "P" in j}
+    by_hand = hand("medals.tsv")
+    code = {c: n for k, c, n in (l[:3] for l in by_hand if l[0] == "C")}
+    text, table = "".join("G\t" + "\t".join(l[1:]) + "\n" for l in by_hand if l[0] == "G"), collections.defaultdict(dict)
+    for s, y, n, q in (l.rstrip("\n").split("\t") for l in open(D / "teams.tsv", encoding="utf-8")):
+        v = [[int(x[0]) for m in E.get(q, {}).get("P166", []) if m[1] == k and m[0] != "d" for x in m[2].get("P1114", [])] for k in ("Q15243387", "Q15889641", "Q15889643")]
+        if any(v):
+            table[s, int(y)][n] = [x[0] if x else 0 for x in v]
+    for (s, y), page in PAGES.items():
+        was, table[s, y] = table[s, y], {code.get(f"{c} {y}") or code[c]: v for c, v in counted(page).items()}
+        off = [n for n in was if was[n] != table[s, y].get(n)]
+        print(f"{y} {s}: {len(table[s, y])} teams counted, other figures in Wikidata: {', '.join(off) or 'none'}")
+    for l in by_hand:
+        if l[0] == "M":
+            for r in l[3].split(";"):
+                n, v = r.split(":")
+                table[l[1], int(l[2])][n] = [int(x) for x in v.split(",")]
+    for (s, y), t in sorted(table.items()):
+        text += f"M\t{s}\t{y}\t" + ";".join(f"{n}:{a},{b},{c}" for n, (a, b, c) in sorted(t.items(), key=lambda x: ([-k for k in x[1]], x[0]))) + "\n"
     return text
 
 
@@ -346,13 +284,6 @@ def matches():
         home = x["neutral"] == "FALSE"
         text += f"{m}{d},{ti[x['home_team']]},{ti[x['away_team']]},{x['home_score']},{x['away_score']},{ci[x['tournament']]}" + ("" if home and not p else f",{'' if home else li[x['country']]}") + (f",{1 if p == x['home_team'] else 2}" if p else "") + ";"
     print(f"matches: {len(r)}, {r[0]['date']} to {r[-1]['date']}, teams {len(teams)}, shoot-outs without a match {len(pens)}")
-    # The finals of the World Cup, a second time
-    for s in SERIES[:1]:
-        for l in s.splitlines()[1:]:
-            y, w, sc, o, *_ = l.split("\t")
-            f = [x for x in r if x["tournament"] == "FIFA World Cup" and x["date"][:4] == y and {x["home_team"], x["away_team"]} == {w.replace("West ", ""), o.replace("West ", "")}]
-            if not any(sorted(sc[:3].split("-")) == sorted((x["home_score"], x["away_score"])) for x in f):
-                print("final", l, f[-1:] and dict(f[-1]))
     return text + "\n"
 
 
@@ -362,8 +293,7 @@ TEAMS = {"United States": "usa|us|u.s.|u.s.a.|america|united states of america|u
 
 def names(games_):
     text = "".join("s " + l.split("\t")[0] + "\n" for l in (SRC / "sports.txt").read_text(encoding="utf-8").splitlines() if l[0] != "#")
-    for s in SERIES:
-        key, more = s[2:].split("\t")[:2]
+    for key, more, *_ in HEADS:
         text += f"c {key}|{more}\n"
     many = collections.Counter(t for x in csv.DictReader(open(D / "results.csv", encoding="utf-8")) for t in (x["home_team"], x["away_team"]))
     assert not set(TEAMS) - set(many), set(TEAMS) - set(many)
@@ -375,8 +305,7 @@ def names(games_):
 
 
 if __name__ == "__main__":
-    champions()
     games_ = games()
-    for name_, t in (("champions", "".join(SERIES) + "= scorers\n" + scorers()), ("records", records()), ("matches", matches()), ("games", games_), ("names", names(games_))):
+    for name_, t in (("champions", champions() + "= scorers\n" + scorers()), ("matches", matches()), ("games", games_), ("names", names(games_))):
         (SRC / (name_ + ".txt")).write_text(t, encoding="utf-8")
         print(name_, len(t.encode()))

@@ -1,6 +1,6 @@
 # Events and dates of history
 
-For homework, for the quiz and for everybody who wonders what was first. About 1,200 battles, wars, treaties, empires, disasters and other events, from Ancient Egypt to our days.
+For homework, for the quiz and for everybody who wonders what was first. More than 1,100 battles, wars, treaties, empires, disasters and other events, from Ancient Egypt to our days.
 
 ## When was it?
 

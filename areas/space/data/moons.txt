@@ -40,8 +40,8 @@ Helene		Saturn	18.00	7.19e+15	377600	2.7369	1980	P. Laques and J. Lecacheux
 Nix		Pluto	18.0	2.25e+16	49300	24.85	2005	H.A. Weaver, S.A. Stern, M.J. Mutchler, A.J. Steffl, M.W. Buie, W.J. Merline, J.R. Spencer, E.F. Young, L.A. Young
 Atlas		Saturn	15.1	5.54e+15	137700	0.6019	1980	Voyager Science Team
 Pan		Saturn	14.0	4.2e+15	133600	0.575	1990	M.R. Showalter
-Phobos		Mars	11.08	1.06e+16	9375	0.3187	1877	A. Hall
+Phobos		Mars	11.08	1.06e+16	9375	0.3189	1877	A. Hall
 Adrastea		Jupiter	8.20	2.1e+15	129000	0.29826	1979	Voyager Science Team
-Deimos		Mars	6.2	1.44e+15	23457	1.2625	1877	A. Hall
+Deimos		Mars	6.2	1.44e+15	23457	1.2624	1877	A. Hall
 Kerberos		Pluto	6.0		58300	32.17	2011	M.R. Showalter, D.P. Hamilton, S.A. Stern, H.A. Weaver, A.J. Steffl, L.A. Young
 Styx		Pluto	5.2		43200	20.16	2012	M.R. Showalter, H.A. Weaver, S.A. Stern, A.J. Steffl, M.W. Buie, W.J. Merline, M.J. Mutchler, R. Soummer, H.B. Throop

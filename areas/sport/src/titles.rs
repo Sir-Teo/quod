@@ -1,10 +1,11 @@
 //! Who won what in which year: the World Cups, the great leagues, tennis, Formula One, the Tour de France and more.
-use crate::common::{and, count, is_named, named, note, plain, rule, text, wikipedia, DAY};
+use crate::common::{and, count, is_named, named, note, plain, rule, source, text, wikidata, DAY};
 use quod_area::{pack, Cx, No, Out, Pack, Say, R};
 use quod_expr::Expr;
 use std::collections::HashMap;
 
 static CHAMPIONS: Pack = pack!("champions.txt");
+const RESULTS: &str = "International football results from 1872 to 2026, https://github.com/martj42/international_results";
 /// Year, champion, result, the one who came second, place or whatever else the list has.
 type Line = [&'static str; 5];
 struct Cup {
@@ -21,30 +22,41 @@ fn cup(cx: &mut Cx, e: &Expr) -> R<Cup> {
     let mut h = head[2..].split('\t').skip(2);
     let (what, same) = (h.next().unwrap_or(""), h.next().unwrap_or(""));
     let lines = l.take_while(|l| !l.starts_with('=')).map(|l| { let mut c = l.split('\t'); std::array::from_fn(|_| c.next().unwrap_or("")) }).collect();
-    wikipedia(cx, "lists of champions, December 2026");
+    match key {
+        "Formula One" => source(cx, "F1DB", "drivers and their points, season by season, https://github.com/f1db/f1db", "CC BY 4.0"),
+        "World Cup" | "Women's World Cup" | "European Championship" | "Copa América" | "Africa Cup of Nations" | "Asian Cup" | "Gold Cup" => source(cx, "Mart Jürisoo", RESULTS, "CC0 1.0"),
+        "World Series" => source(cx, "Wikidata and MLB", "winners, December 2026, and the finals on mlb.com/postseason/history", "facts"),
+        "Stanley Cup" => source(cx, "Wikidata and NHL", "winners, December 2026, and the finals in the information for the media of 2026", "facts"),
+        _ => wikidata(cx, "winners year by year, December 2026"),
+    }
     Ok(Cup { key: head[2..].split('\t').next().unwrap_or(""), what, same: same.split('|').filter_map(|p| p.split_once('=')).collect(), lines })
 }
 impl Cup {
     fn main(&self, n: &'static str) -> &'static str {
         self.same.iter().find(|p| p.0 == n).map_or(n, |p| p.1)
     }
-    /// `France beat Brazil 3-0 in the final`: each list has a third column of its own.
+    /// `France beat Brazil 3-0 in the final`: each list has columns of its own, and some have holes. Empty if there is no more to say.
     fn told(&self, l: &Line) -> String {
         let [y, w, s, o, at] = *l;
         let host = if at.is_empty() { String::new() } else { format!(". Host: {at}") };
         match self.key {
             "Super Bowl" => format!("{w} beat {o} {s} in {at}, played at the beginning of {y} for the season of {}", y.parse::<i64>().unwrap_or(1) - 1),
-            "NBA Finals" | "World Series" | "Stanley Cup" => format!("{w} beat {o} by {} games", s.replace('-', " to ")),
-            "English league" | "Bundesliga" | "La Liga" | "Serie A" => format!("{o} came second. The year is the one in which the season ended"),
+            "English league" | "Bundesliga" | "La Liga" | "Serie A" => format!("{}The year is the one in which the season ended", if o.is_empty() { String::new() } else { format!("{o} came second. ") }),
             "Formula One" => format!("{w} drove for {s}"),
-            "Tour de France" => format!("{w}, {at}, rode for {s}"),
-            "Masters" => format!("{w} needed {s} strokes, {o} came second"),
             "World Cup" if y == "1950" => format!("There was no final; {w} won the last and deciding match against {o} {s}{host}"),
-            "Champions League" => format!("{w} beat {o} {s} in the final, {at}"),
-            _ if s.is_empty() && self.key == "Cricket World Cup" => format!("{w} beat {o} in the final{host}"),
-            _ if s.is_empty() => format!("{o} came second{host}"),
+            "Copa América" | "Africa Cup of Nations" | "Asian Cup" if o.is_empty() => format!("There was no final: the teams played in one group{host}"),
+            _ if o.is_empty() => String::new(),
+            "NBA Finals" | "World Series" | "Stanley Cup" => format!("{w} beat {o}{}", if s.is_empty() { " in the finals".into() } else { format!(" by {} games", s.replace('-', " to ")) }),
+            "Tour de France" => format!("{o} came second"),
+            "Champions League" => format!("{w} beat {o} {s} in the final, {at}").replace(", won on penalties in the final", " in the final and won on penalties"),
+            "Copa América" if at == "home and away" => format!("{w} beat {o} in the finals, {s}, home and away"),
+            _ if s.is_empty() => format!("{w} beat {o} in the final{host}"),
             _ => format!("{w} beat {o} {s} in the final{host}").replace(", won on penalties in the final", " in the final and won on penalties"),
         }
+    }
+    fn tell(&self, cx: &mut Cx, l: &Line) {
+        let t = self.told(l);
+        if !t.is_empty() { note(cx, t) }
     }
     fn last(&self) -> &'static str {
         self.lines.last().map_or("", |l| l[0])
@@ -82,7 +94,7 @@ fn at(cx: &mut Cx, c: &Cup, e: &Expr) -> R<Vec<Line>> {
 pub fn champion(cx: &mut Cx, a: &[Expr]) -> R {
     let c = cup(cx, &a[0])?;
     let v = at(cx, &c, &a[1])?;
-    for l in &v { note(cx, c.told(l)) }
+    for l in &v { c.tell(cx, l) }
     if c.key.ends_with(", men") { note(cx, "This is the singles of men; ask for women to get theirs") }
     if v[0][0] == c.last() { note(cx, format!("As of {DAY}")) }
     let w: Vec<String> = v.iter().map(|l| l[1].into()).collect();
@@ -91,28 +103,34 @@ pub fn champion(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn second(cx: &mut Cx, a: &[Expr]) -> R {
     let c = cup(cx, &a[0])?;
     let v = at(cx, &c, &a[1])?;
-    if v[0][3].is_empty() { return cx.refuse(No::Undefined, Say::raw(format!("The table of {} has the winners only", c.what))) }
-    for l in &v { note(cx, c.told(l)) }
+    if v[0][3].is_empty() {
+        let how = c.told(&v[0]);
+        return cx.refuse(No::Undefined, Say::raw(if how.starts_with("There was no final") { how } else { format!("{} won {} in {}; the table does not have who came second", v[0][1], c.what, v[0][0]) }));
+    }
+    for l in &v { c.tell(cx, l) }
     Ok(Out::Done(Expr::str(and(&v.iter().map(|l| l[3].into()).collect::<Vec<_>>()))))
 }
 pub fn result(cx: &mut Cx, a: &[Expr]) -> R {
     let c = cup(cx, &a[0])?;
     let v = at(cx, &c, &a[1])?;
-    if v[0][2].is_empty() || matches!(c.key, "Formula One" | "Tour de France" | "Masters") { return cx.refuse(No::Undefined, Say::raw(format!("The table has no result of a final for {} in {}", c.what, v[0][0]))) }
-    note(cx, c.told(&v[0]));
-    Ok(Out::Done(Expr::str(format!("{} {} {}", v[0][1], v[0][2].split(',').next().unwrap_or("").replace(" after extra time", ""), v[0][3]))))
+    if v[0][2].is_empty() || c.key == "Formula One" { return cx.refuse(No::Undefined, Say::raw(format!("The table has no result of a final for {} in {}", c.what, v[0][0]))) }
+    c.tell(cx, &v[0]);
+    let [_, w, s, o, _] = v[0];
+    if s.contains(',') && !s.contains("penalties") { return Ok(Out::Done(Expr::str(format!("{w} against {o}: {s}")))) }
+    Ok(Out::Done(Expr::str(format!("{w} {} {o}", s.split(',').next().unwrap_or("").replace(" after extra time", "")))))
 }
 pub fn host(cx: &mut Cx, a: &[Expr]) -> R {
     let c = cup(cx, &a[0])?;
     let v = at(cx, &c, &a[1])?;
-    if v[0][4].is_empty() || matches!(c.key, "Super Bowl" | "Tour de France") { return cx.refuse(No::Undefined, Say::raw(format!("The table of {} has no place", c.what))) }
+    if v[0][4].is_empty() || matches!(c.key, "Super Bowl" | "Tour de France") { return cx.refuse(No::Undefined, Say::raw(format!("The table has no place for {} in {}", c.what, v[0][0]))) }
+    if v[0][4] == "home and away" { return cx.refuse(No::Undefined, Say::raw(format!("{} had no host in {}: the teams played home and away", c.what, v[0][0]))) }
     note(cx, format!("{} won", v[0][1]));
     Ok(Out::Done(Expr::str(v[0][4])))
 }
 pub fn latest(cx: &mut Cx, a: &[Expr]) -> R {
     let c = cup(cx, &a[0])?;
     let l = c.lines[c.lines.len() - 1];
-    note(cx, c.told(&l));
+    c.tell(cx, &l);
     note(cx, format!("The last one in the table, which was made on {DAY}"));
     Ok(Out::Done(Expr::list(vec![rule(l[0], Expr::str(l[1]))])))
 }
@@ -182,12 +200,12 @@ pub fn scorer(cx: &mut Cx, a: &[Expr]) -> R {
     let y = year(cx, &a[0])?;
     let v: Vec<_> = goals("T").filter(|g| g[0] == y).collect();
     if v.is_empty() { return cx.refuse(No::Undefined, Say::raw(format!("There was no football World Cup of men in {y}"))) }
-    wikipedia(cx, "FIFA World Cup top goalscorers, December 2026");
+    source(cx, "Mart Jürisoo", RESULTS, "CC0 1.0");
     note(cx, if v.len() > 1 { "Players with the same number of goals; assists can decide who gets the Golden Boot" } else { "Goals of the final tournament, without shoot-outs" });
     Ok(Out::Done(Expr::list(v.iter().map(|g| rule(g[1], Expr::str(format!("{} goals for {}", g[3], g[2])))).collect())))
 }
 pub fn scorers(cx: &mut Cx, _: &[Expr]) -> R {
-    wikipedia(cx, "FIFA World Cup top goalscorers, December 2026");
-    note(cx, format!("World Cups of men, without qualification, as of {DAY}"));
+    source(cx, "Mart Jürisoo", RESULTS, "CC0 1.0");
+    note(cx, format!("World Cups of men, without qualification, as of {DAY}. The years are those in which the player scored"));
     Ok(Out::Done(Expr::list(goals("A").take(12).map(|g| rule(g[1], Expr::str(format!("{} goals for {}, {}", g[3], g[2], g[0])))).collect())))
 }

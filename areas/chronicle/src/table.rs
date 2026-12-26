@@ -42,8 +42,8 @@ pub fn event(cx: &Cx, e: &Expr) -> R<&'static Event> {
     }
 }
 pub fn cite(cx: &mut Cx) {
-    let mut s = Source::new("Wikipedia, dates and descriptions of its articles, 3 December 2026", "events chosen by the number of languages with an article; the best known were compared with a list by hand");
-    (s.licence, s.retrieved) = ("CC BY-SA 4.0".into(), "2026-12-25".into());
+    let mut s = Source::new("Wikidata, dates and descriptions of its entities, December 2026", "the best known events were compared with a list by hand; where another source was needed, the remark names it");
+    (s.licence, s.retrieved) = ("CC0 1.0".into(), "2026-12-25".into());
     cx.source(Arc::new(s));
 }
 pub fn rule(a: impl Into<String>, b: Expr) -> Expr {

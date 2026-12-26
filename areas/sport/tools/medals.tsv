@@ -1,0 +1,217 @@
+# G season, year, town, country, days, people who took part: Wikidata (CC0), dump of December 2026. By hand from other places: the days of the
+# winter Games of 1980 and the summer Games of 1996 and 2020 (olympedia.org; Wikidata is a day off) and the Games after 2026 (olympics.com/ioc/faq)
+# M: 2026 is not in Wikidata: Xinhua of 23 February 2026 on people.cn, compared with topendsports.com, and the medal of the neutral athletes there
+# 1900: the page has the three bronze medals of Stan Rowley twice, Wikidata has 3
+# C: what the letters of Olympedia stand for, in some years something else
+G	summer	1896	Athens	Greece	6 to 15 April 1896	
+G	summer	1900	Paris	France	14 May to 28 October 1900	1226
+G	summer	1904	St. Louis	United States	1 July to 23 November 1904	651
+G	summer	1908	London	United Kingdom	27 April to 31 October 1908	2008
+G	summer	1912	Stockholm	Sweden	5 May to 27 July 1912	2407
+G	summer	1920	Antwerp	Belgium	20 April to 12 September 1920	2622
+G	summer	1924	Paris	France	4 May to 27 July 1924	3088
+G	summer	1928	Amsterdam	Netherlands	28 July to 12 August 1928	2883
+G	summer	1932	Los Angeles	United States	30 July to 14 August 1932	1334
+G	summer	1936	Berlin	Germany	1 to 16 August 1936	3963
+G	summer	1948	London	United Kingdom	29 July to 14 August 1948	4104
+G	summer	1952	Helsinki	Finland	19 July to 3 August 1952	4955
+G	summer	1956	Melbourne	Australia	22 November to 8 December 1956	3314
+G	summer	1960	Rome	Italy	25 August to 11 September 1960	5338
+G	summer	1964	Tokyo	Japan	10 to 24 October 1964	5151
+G	summer	1968	Mexico City	Mexico	12 to 27 October 1968	5516
+G	summer	1972	Munich	West Germany	26 August to 11 September 1972	7134
+G	summer	1976	Montreal	Canada	17 July to 1 August 1976	6084
+G	summer	1980	Moscow	Soviet Union	19 July to 3 August 1980	5179
+G	summer	1984	Los Angeles	United States	28 July to 12 August 1984	6829
+G	summer	1988	Seoul	South Korea	17 September to 2 October 1988	8397
+G	summer	1992	Barcelona	Spain	25 July to 9 August 1992	9356
+G	summer	1996	Atlanta	United States	19 July to 4 August 1996	10318
+G	summer	2000	Sydney	Australia	15 September to 1 October 2000	10651
+G	summer	2004	Athens	Greece	13 to 29 August 2004	10625
+G	summer	2008	Beijing	China	8 to 24 August 2008	10942
+G	summer	2012	London	United Kingdom	27 July to 12 August 2012	10568
+G	summer	2016	Rio de Janeiro	Brazil	5 to 21 August 2016	11238
+G	summer	2020	Tokyo	Japan	23 July to 8 August 2021	11420
+G	summer	2024	Paris	France	26 July to 11 August 2024	10500
+G	summer	2028	Los Angeles	United States	14 to 30 July 2028	
+G	summer	2032	Brisbane	Australia	23 July to 8 August 2032	
+G	winter	1924	Chamonix	France	25 January to 5 February 1924	258
+G	winter	1928	St. Moritz	Switzerland	11 to 19 February 1928	464
+G	winter	1932	Lake Placid	United States	4 to 15 February 1932	252
+G	winter	1936	Garmisch-Partenkirchen	Germany	6 to 16 February 1936	646
+G	winter	1948	St. Moritz	Switzerland	30 January to 8 February 1948	669
+G	winter	1952	Oslo	Norway	14 to 25 February 1952	694
+G	winter	1956	Cortina d'Ampezzo	Italy	26 January to 5 February 1956	821
+G	winter	1960	Squaw Valley	United States	18 to 28 February 1960	665
+G	winter	1964	Innsbruck	Austria	29 January to 9 February 1964	1091
+G	winter	1968	Grenoble	France	6 to 18 February 1968	1158
+G	winter	1972	Sapporo	Japan	3 to 13 February 1972	1006
+G	winter	1976	Innsbruck	Austria	4 to 15 February 1976	1123
+G	winter	1980	Lake Placid	United States	13 to 24 February 1980	1072
+G	winter	1984	Sarajevo	Yugoslavia	8 to 19 February 1984	1272
+G	winter	1988	Calgary	Canada	13 to 28 February 1988	1423
+G	winter	1992	Albertville	France	8 to 23 February 1992	1801
+G	winter	1994	Lillehammer	Norway	12 to 27 February 1994	1737
+G	winter	1998	Nagano	Japan	7 to 22 February 1998	2176
+G	winter	2002	Salt Lake City	United States	8 to 24 February 2002	2399
+G	winter	2006	Turin	Italy	10 to 26 February 2006	2508
+G	winter	2010	Vancouver	Canada	12 to 28 February 2010	2566
+G	winter	2014	Sochi	Russia	7 to 23 February 2014	2780
+G	winter	2018	Pyeongchang	South Korea	9 to 25 February 2018	2833
+G	winter	2022	Beijing	China	4 to 20 February 2022	2786
+G	winter	2026	Milan and Cortina d'Ampezzo	Italy	6 to 22 February 2026	2917
+G	winter	2030	French Alps	France	1 to 17 February 2030	
+G	winter	2034	Utah	United States	10 to 26 February 2034	
+M	summer	1900	Australia:0,0,3
+M	winter	2026	Norway:18,12,11;United States:12,12,9;Netherlands:10,7,3;Italy:10,6,14;Germany:8,10,8;France:8,9,6;Sweden:8,6,4;Switzerland:6,9,8;Austria:5,8,5;Japan:5,7,12;Canada:5,7,9;China:5,4,6;South Korea:3,4,3;Australia:3,2,1;Great Britain:3,1,1;Czech Republic:2,2,1;Slovenia:2,1,1;Spain:1,0,2;Brazil:1,0,0;Kazakhstan:1,0,0;Poland:0,3,1;New Zealand:0,2,1;Finland:0,1,5;Latvia:0,1,1;Denmark:0,1,0;Estonia:0,1,0;Georgia:0,1,0;Individual Neutral Athletes:0,1,0;Bulgaria:0,0,2;Belgium:0,0,1
+C	AFG	Afghanistan
+C	AIN	Individual Neutral Athletes
+C	ALB	Albania
+C	ALG	Algeria
+C	ANZ	Australasia
+C	ARG	Argentina
+C	ARM	Armenia
+C	AUS	Australia
+C	AUT	Austria
+C	AZE	Azerbaijan
+C	BAH	Bahamas
+C	BAR	Barbados
+C	BDI	Burundi
+C	BEL	Belgium
+C	BER	Bermuda
+C	BLR	Belarus
+C	BOH	Bohemia
+C	BOT	Botswana
+C	BRA	Brazil
+C	BRN	Bahrain
+C	BUL	Bulgaria
+C	BUR	Burkina Faso
+C	CAN	Canada
+C	CHI	Chile
+C	CHN	China
+C	CIV	Ivory Coast
+C	CMR	Cameroon
+C	COL	Colombia
+C	CPV	Cape Verde
+C	CRC	Costa Rica
+C	CRO	Croatia
+C	CUB	Cuba
+C	CYP	Cyprus
+C	CZE	Czech Republic
+C	DEN	Denmark
+C	DMA	Dominica
+C	DOM	Dominican Republic
+C	ECU	Ecuador
+C	EGY	Egypt
+C	EOR	Refugee Olympic Team
+C	ERI	Eritrea
+C	ESP	Spain
+C	EST	Estonia
+C	ETH	Ethiopia
+C	FIJ	Fiji
+C	FIN	Finland
+C	FRA	France
+C	GAB	Gabon
+C	GBR	Great Britain
+C	GEO	Georgia
+C	GER	Germany
+C	GER 1960	United Team of Germany
+C	GHA	Ghana
+C	GRE	Greece
+C	GRN	Grenada
+C	GUA	Guatemala
+C	HAI	Haiti
+C	HKG	Hong Kong
+C	HUN	Hungary
+C	INA	Indonesia
+C	IND	India
+C	IOA	Independent Olympic Athletes
+C	IRI	Iran
+C	IRL	Ireland
+C	IRQ	Iraq
+C	ISL	Iceland
+C	ISR	Israel
+C	ITA	Italy
+C	JAM	Jamaica
+C	JOR	Jordan
+C	JPN	Japan
+C	KAZ	Kazakhstan
+C	KEN	Kenya
+C	KGZ	Kyrgyzstan
+C	KOR	South Korea
+C	KOS	Kosovo
+C	KSA	Saudi Arabia
+C	KUW	Kuwait
+C	LAT	Latvia
+C	LBN	Lebanon
+C	LCA	Saint Lucia
+C	LTU	Lithuania
+C	LUX	Luxembourg
+C	MAR	Morocco
+C	MAS	Malaysia
+C	MDA	Moldova
+C	MEX	Mexico
+C	MGL	Mongolia
+C	MIX	Mixed team
+C	MKD	North Macedonia
+C	MKD 2000	Macedonia
+C	MNE	Montenegro
+C	MON	Monaco
+C	MOZ	Mozambique
+C	NAM	Namibia
+C	NED	Netherlands
+C	NGR	Nigeria
+C	NIG	Niger
+C	NOR	Norway
+C	NZL	New Zealand
+C	PAK	Pakistan
+C	PAN	Panama
+C	PAR	Paraguay
+C	PER	Peru
+C	PHI	Philippines
+C	POL	Poland
+C	POR	Portugal
+C	PRK	North Korea
+C	PUR	Puerto Rico
+C	QAT	Qatar
+C	ROC	ROC
+C	ROU	Romania
+C	RSA	South Africa
+C	RUS	Russia
+C	RUS 1912	Russian Empire
+C	SCG	FR Yugoslavia
+C	SCG 2004	Serbia and Montenegro
+C	SGP	Singapore
+C	SLO	Slovenia
+C	SMR	San Marino
+C	SRB	Serbia
+C	SRI	Sri Lanka
+C	SRI 1948	Ceylon
+C	SUI	Switzerland
+C	SVK	Slovakia
+C	SWE	Sweden
+C	SYR	Syria
+C	TCH	Czechoslovakia
+C	TGA	Tonga
+C	THA	Thailand
+C	TJK	Tajikistan
+C	TKM	Turkmenistan
+C	TPE	Chinese Taipei
+C	TPE 1960	Formosa
+C	TTO	Trinidad and Tobago
+C	TUN	Tunisia
+C	TUR	Turkey
+C	UAE	United Arab Emirates
+C	UAR	United Arab Republic
+C	UGA	Uganda
+C	UKR	Ukraine
+C	URS	Soviet Union
+C	URU	Uruguay
+C	USA	United States
+C	UZB	Uzbekistan
+C	VEN	Venezuela
+C	VIE	Vietnam
+C	WIF	British West Indies
+C	YUG	Yugoslavia
+C	ZAM	Zambia
+C	ZIM	Zimbabwe
