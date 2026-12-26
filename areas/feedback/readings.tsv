@@ -1,0 +1,30 @@
+transfer function (s+2)/(s^2+3s+5)	TransferFunctionModel[LinearSystem[{"transfer", {{1, 2}}, {{1, 3, 5}}}, {"variable" -> "s"}]]	After a step ; Is it stable
+state space of 1/(s^2+3s+2)	StateSpaceOf[LinearSystem[{"transfer", {{1}}, {{1, 3, 2}}}, {"variable" -> "s"}]]	
+closed loop of 10/(s(s+1))	FeedbackConnection[LinearSystem[{"transfer", {{10}}, {{1, 1, 0}}}, {"variable" -> "s"}], 1]	Is it stable
+is 1/(s^2+s+1) stable	StableSystem[LinearSystem[{"transfer", {{1}}, {{1, 1, 1}}}, {"variable" -> "s"}]]	Its poles
+is 10/(s(s+1)(s+2)) stable in closed loop	StableLoop[LinearSystem[{"transfer", {{10}}, {{1, 3, 2, 0}}}, {"variable" -> "s"}]]	Its poles ; Margins
+is the matrix {{0, 1}, {-2, -3}} stable	StableMatrix[{{0, 1}, {-2, -3}}]	
+routh table of s^3+2s^2+3s+10	RouthTable[LinearSystem[{"transfer", {{1, 2, 3, 10}}, {{1}}}, {"variable" -> "s"}]]	
+for which K is K/(s(s+1)(s+5)) stable in closed loop	StableGains[LinearSystem[{"transfer", {{K}}, {{1, 6, 5, 0}}}, {"variable" -> "s"}]]	
+for what K is s^3+3s^2+3s+1+K stable	StableGains[LinearSystem[{"transfer", {{1, 3, 3, K + 1}}, {{1}}}, {"variable" -> "s"}]]	
+critical gain of 1/(s(s+1)(s+5))	CriticalGain[LinearSystem[{"transfer", {{1}}, {{1, 6, 5, 0}}}, {"variable" -> "s"}]]	
+poles of 1/(s^2+3s+2)	FunctionPoles[1/(s^2 + 3*s + 2), s] ; SystemPoles[LinearSystem[{"transfer", {{1}}, {{1, 3, 2}}}, {"variable" -> "s"}]]	Damping ; Picture
+damping ratio of 1/(s^2+2s+25)	PoleDamping[LinearSystem[{"transfer", {{1}}, {{1, 2, 25}}}, {"variable" -> "s"}]]	
+pole zero plot of (s+2)/(s^2+2s+5)	PoleZeroPlot[LinearSystem[{"transfer", {{1, 2}}, {{1, 2, 5}}}, {"variable" -> "s"}]]	
+step response of 1/(s^2+s+1)	StepResponse[LinearSystem[{"transfer", {{1}}, {{1, 1, 1}}}, {"variable" -> "s"}]]	Formula ; Picture
+impulse response of 1/(s+2)	ImpulseFormula[LinearSystem[{"transfer", {{1}}, {{1, 2}}}, {"variable" -> "s"}]]	Picture
+plot the step response of 1/(s^2+s+1)	StepPlot[LinearSystem[{"transfer", {{1}}, {{1, 1, 1}}}, {"variable" -> "s"}]]	
+draw the impulse response of 1/(s^2+s+1)	ImpulsePlot[LinearSystem[{"transfer", {{1}}, {{1, 1, 1}}}, {"variable" -> "s"}]]	
+closed loop step response of 1/(s(s+1)(s+5)) with gain 5	LoopStepPlot[LinearSystem[{"transfer", {{1}}, {{1, 6, 5, 0}}}, {"variable" -> "s"}], 5]	
+dc gain of 10/(s^2+3s+5)	DCGain[LinearSystem[{"transfer", {{10}}, {{1, 3, 5}}}, {"variable" -> "s"}]]	
+steady state error of 10/(s(s+1))	SteadyStateError[LinearSystem[{"transfer", {{10}}, {{1, 1, 0}}}, {"variable" -> "s"}]]	
+overshoot for a damping ratio of 0.5	OvershootOf[1/2]	
+damping ratio for 10% overshoot	DampingFor[1/10]	
+bode plot of 10/(s(s+1))	BodePlot[LinearSystem[{"transfer", {{10}}, {{1, 1, 0}}}, {"variable" -> "s"}]]	Margins
+nyquist plot of 4/(s+1)^3	NyquistPlot[LinearSystem[{"transfer", {{4}}, {{1, 3, 3, 1}}}, {"variable" -> "s"}]]	
+root locus of 1/(s(s+2)(s+4))	RootLocusPlot[LinearSystem[{"transfer", {{1}}, {{1, 6, 8, 0}}}, {"variable" -> "s"}], 1]	
+phase margin of 10/(s(s+1))	LoopMargins[LinearSystem[{"transfer", {{10}}, {{1, 1, 0}}}, {"variable" -> "s"}]]	Bode ; Nyquist
+gain of 1/(s+1) at 1 rad/s	SwingResponse[LinearSystem[{"transfer", {{1}}, {{1, 1}}}, {"variable" -> "s"}], Quantity[1, "rad/s"]]	
+bandwidth of 5/(2s+1)	SystemBandwidth[LinearSystem[{"transfer", {{5}}, {{2, 1}}}, {"variable" -> "s"}]]	
+ziegler nichols for 1/(s(s+1)(s+5))	ZieglerNichols[LinearSystem[{"transfer", {{1}}, {{1, 6, 5, 0}}}, {"variable" -> "s"}]]	
+ziegler nichols with critical gain 10 and period 2 s	ZieglerNicholsRule[10, Quantity[2, "s"]]	
