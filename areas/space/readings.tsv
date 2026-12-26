@@ -49,9 +49,9 @@ meteor showers 2027	MeteorShowers[2027]
 next meteor shower after 1 december 2027	NextMeteorShower[DateObject[{2027, 12, 1}]]	Where they seem to come from
 next perseids after 14 august 2027	NextMeteorShower["Perseids", DateObject[{2027, 8, 14}]]	Where they seem to come from
 kepler-22 b	ExoplanetFacts["Kepler-22 b"]	Where water could be liquid
-how big is trappist-1 e	ExoplanetFacts["TRAPPIST-1 e"]	
+how big is the planet trappist-1 e	ExoplanetFacts["TRAPPIST-1 e"]	
 size of the planet trappist-1 e	ExoplanetFacts["TRAPPIST-1 e"]	
-mass of 51 pegasi b	ExoplanetFacts["51 Peg b"]	Where water could be liquid
+mass of the exoplanet 51 pegasi b	ExoplanetFacts["51 Peg b"]	Where water could be liquid
 planets of trappist-1	PlanetsOf["TRAPPIST-1"]	
 how many planets does trappist-1 have	PlanetCountOf["TRAPPIST-1"]	The planets
 how many exoplanets are known	ExoplanetCount[]	
