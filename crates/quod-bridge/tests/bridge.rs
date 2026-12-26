@@ -1,4 +1,4 @@
-//! What the kernel and the old engine owe each other: the stop button, values of names, conditions as expressions.
+//! What the kernel and the engine owe each other: the stop button, values of names, conditions as expressions.
 use quod_expr::parse;
 use quod_kernel::Kernel;
 use quod_num::{work::Limits, Busy};
@@ -64,7 +64,7 @@ fn the_stop_button_works_inside_the_old_engine() {
         assert!(slow.is_empty(), "{}", slow.join("\n"));
     });
 }
-/// The clock counts inside the old engine too, whichever of its routines takes the time. Long sums are what a person asks for
+/// The clock counts inside the engine too, whichever of its routines takes the time. Long sums are what a person asks for
 /// first, and they may take a moment, but not longer than the clock allows.
 #[test]
 fn the_clock_reaches_every_routine() {
