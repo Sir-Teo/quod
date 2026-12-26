@@ -257,7 +257,8 @@ fn trip(q: &mut Q) -> Out {
     let skip = |q: &Q, i: usize| (i + 1..i + 5).find_map(|k| q.clock_at(k).map(|c| (k, c)));
     let (i, a) = skip(q, leave)?;
     let (j, b) = skip(q, arrive)?;
-    if a.1 == Clock::Bare || b.1 == Clock::Bare || i > arrive {
+    // "leaves at 9:40 and arrives at 13:05" is plain on a clock of 24 hours, and from 9:40 to 1:05 may be a night
+    if (a.1 == Clock::Bare || b.1 == Clock::Bare) && b.0 <= a.0 || i > arrive {
         return None;
     }
     q.mark(i, a.2);

@@ -207,6 +207,30 @@ pub fn broader(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("For the meaning: {m}. Each word is wider than the one before it", m = text(d.meaning(*first))));
     Ok(Out::Done(row(&names)))
 }
+/// A dictionary that does not put one word under another has not said no: the tomato stands under the vegetables.
+pub fn is_kind(cx: &mut Cx, a: &[Expr]) -> R {
+    let (d, v, w) = look(cx, word(cx, &a[0])?)?;
+    let (_, wide, u) = look(cx, word(cx, &a[1])?)?;
+    cite_dictionary(cx);
+    let nouns = |v: Vec<Sense>| v.into_iter().filter(|s| d.kind(*s) == 'n' && !d.rude(*s)).collect::<Vec<_>>();
+    // The first meanings are the usual ones. In a rare meaning of both words water is an element, as the ancients thought, and
+    // in another a cow is a person
+    let (v, wide) = (nouns(v), nouns(wide));
+    for (n, s) in v.iter().enumerate() {
+        let (mut all, mut k) = (vec![*s], 0);
+        while k < all.len() && all.len() < 200 {
+            // The dictionary files a seed under the fruits, and by that coffee and rice would be fruit
+            let seed = d.members(all[k]).any(|m| m == "seed");
+            for x in d.above(all[k]) { if !all.contains(&x) && !(seed && d.members(x).any(|m| m == "fruit")) { all.push(x) } }
+            k += 1;
+        }
+        let someone = n > 0 && all.iter().any(|x| d.members(*x).any(|m| m == "person"));
+        if !someone && all[1..].iter().any(|x| wide.iter().take(6_usize.saturating_sub(n)).any(|w| w == x)) { return Ok(Out::Done(text(format!("yes, in the meaning: {}", d.meaning(*s))))) }
+    }
+    let Some(s) = v.first() else { return cx.refuse(No::Undefined, say!("The dictionary has no thing called {w}", w = text(w))) };
+    let above: Vec<&str> = std::iter::successors(d.above(*s).next(), |x| d.above(*x).next()).take(3).filter_map(|x| d.members(x).next()).collect();
+    cx.refuse(No::Undefined, say!("The dictionary does not say that {w} is a kind of {u}. There it means: {m}. The next wider words are {b}", w = text(w), u = text(u), m = text(d.meaning(*s)), b = text(above.join(", "))))
+}
 pub fn is_known(cx: &mut Cx, a: &[Expr]) -> R {
     let w = word(cx, &a[0])?;
     let in_list = list(cx)?.find(&w.to_lowercase()).is_some();

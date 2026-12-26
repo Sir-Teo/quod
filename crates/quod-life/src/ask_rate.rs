@@ -416,24 +416,29 @@ fn tax(q: &mut Q) -> Out {
         return Some(Ok(ans("Price before tax", format!("the price before {} tax, if the total is {}", pct(&f), money(&v, cur))).cash(&x, cur).step("Divide by 1 plus the rate", format!("{} / {} {}", show(&v), show(&k), eq(&x))).step("Tax part", money(&(&v - &x), cur)).note(format!("Taking {} off the total would be wrong, because the tax was worked out on the smaller price", pct(&f)))));
     }
     let x = &v * &k;
-    Some(Ok(ans("Sales tax", format!("{} plus {} tax", money(&v, cur), pct(&f))).cash(&x, cur).step("Tax", format!("{} × {} {}", show(&v), show(&f), eq(&(&v * &f)))).step("Total", money(&x, cur)).alt("The tax alone", money(&(&v * &f), cur)).alt(format!("If {} already includes the tax, the price before tax", money(&v, cur)), money(&(&v / &k), cur))))
+    Some(Ok(ans("Total with the tax", format!("{} plus {} tax", money(&v, cur), pct(&f))).cash(&x, cur).step("Tax", format!("{} × {} {}", show(&v), show(&f), eq(&(&v * &f)))).step("Total", money(&x, cur)).alt("The tax alone", money(&(&v * &f), cur)).alt(format!("If {} already includes the tax, the price before tax", money(&v, cur)), money(&(&v / &k), cur))))
 }
 fn margin(q: &mut Q) -> Out {
     if !q.has(&["markup", "mark up", "margin", "profit"]) || q.has(&["error", "poll", "survey", "confidence"]) {
         return None;
     }
     let cur = q.cur;
+    // "profit if i buy for 40 and sell for 55" asks for money
+    let money_only = !q.has(&["margin", "markup", "mark up", "percent", "percentage", "%", "rate"]);
     let on_price = q.takes(&["profit margin", "gross margin", "margin"]);
     q.takes(&["markup", "mark up"]);
     let p = q.percent();
     let cost = q.after(&["cost", "costs", "cost price", "bought for", "buy for", "buying price", "costing", "bought at"]);
     let price = q.after(&["selling price", "sell for", "sold for", "sale price", "revenue", "price", "selling for", "sells for", "sold at", "sell at", "sell"]);
-    q.allow(&["percentage", "percent", "%", "and", "profit", "item", "product", "gross", "selling", "price", "sell", "cost", "rate", "buy", "bought", "for", "at"]);
+    q.allow(&["percentage", "percent", "%", "and", "if", "i", "profit", "item", "product", "gross", "selling", "price", "sell", "cost", "rate", "buy", "bought", "for", "at"]);
     match (p, cost, price) {
         (None, Some(c), Some(s)) if !c.is_zero() && !s.is_zero() => {
             q.claim("profit");
             let g = &s - &c;
             let (m, u) = (&g / &s, &g / &c);
+            if money_only {
+                return Some(Ok(ans("Profit", format!("cost {} and selling price {}", money(&c, cur), money(&s, cur))).cash(&g, cur).step("The selling price less the cost", format!("{} - {} {}", show(&s), show(&c), eq(&g))).alt("Markup, compared with the cost", pct(&u)).alt("Margin, compared with the selling price", pct(&m))));
+            }
             let a = percent_answer(ans(if on_price { "Profit margin" } else { "Markup" }, format!("cost {} and selling price {}", money(&c, cur), money(&s, cur))), if on_price { &m } else { &u });
             Some(Ok(a.step("Profit", money(&g, cur)).step(if on_price { "Divide by the selling price" } else { "Divide by the cost" }, format!("{} / {}", show(&g), show(if on_price { &s } else { &c }))).note("Margin compares the profit with the selling price; markup compares it with the cost").alt(if on_price { "Markup, compared with the cost" } else { "Margin, compared with the selling price" }, pct(if on_price { &u } else { &m }))))
         }
@@ -529,6 +534,10 @@ fn ratio(q: &mut Q) -> Out {
     match found.as_slice() {
         [a, b] if a.len() == 2 && b.len() == 2 && q.has(&["=", "as", "equals", "is", "::", ":"]) => {
             // 25:00 to 3:00 is a mistyped time, not a comparison of ratios
+            // "leaves at 9:40 and arrives at 13:05": the reader of times has it
+            if q.has(&["arrives", "arrive", "arrived", "ends", "ended", "finishes", "finished"]) {
+                return None;
+            }
             if !q.has(&["ratio", "ratios", "proportion", "::"]) && a.iter().chain(b).all(|&i| q.is_num(i)) && [a[1], b[1]].iter().any(|&i| q.raw(i).len() == 2 && q.raw(i).starts_with('0')) {
                 q.mark(0, q.len());
                 return Some(Err("These look like times of day, but one of them is not on the clock. Hours go up to 23 and minutes up to 59".into()));

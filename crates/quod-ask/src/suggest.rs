@@ -32,7 +32,9 @@ const OUTSIDE: &[(&str, &str)] = &[
     ("weather forecast temperature-in rain", "Quod has no live data, so it cannot tell the weather"),
     ("stock stocks shares bitcoin price prices", "Quod has no live prices"),
     ("dollars dollar euros euro usd eur gbp yen", "Quod does not convert currencies, because it has no live exchange rates"),
-    ("president minister king queen election actor singer movie film song", "Quod knows well-known people of the past, holders of public office and winners of great prizes, but not everything about them, and little about living stars"),
+    ("movie movies film films song songs album", "Quod knows famous films, books, songs and paintings: who made them and when. It has no opinions about them, no plots and nothing of last week"),
+    ("election elections", "Quod has no table of elections, and nobody can know how a coming one ends"),
+    ("president minister king queen actor singer", "Quod knows well-known people of the past, holders of public office and winners of great prizes, but not everything about them, and little about living stars"),
     ("recipe translate meaning poem story joke love", "Quod answers questions that can be computed or looked up in its tables"),
 ];
 fn word_list(t: &str) -> Vec<String> {

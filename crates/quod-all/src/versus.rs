@@ -341,11 +341,44 @@ fn stuff(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
     if let Some(a) = &mut p.answer { a.value = Some(unit::quantity(Expr::real(within(r, u)?), u)); }
     Some(p)
 }
+/// "how many people live in the capital of france": the name of the town first, and then the question about it.
+fn capital(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
+    let (front, land) = t.split_once(" the capital of ").filter(|(f, l)| f.contains(' ') && !l.contains([',', '?']))?;
+    let of = ask(&format!("capital of {land}"));
+    let [town] = &of.answer.as_ref()?.lines[..] else { return None };
+    let mut q = ask(&format!("{front} {}", town.text));
+    q.answer.as_ref()?;
+    q.query = text.trim().into();
+    q.reading.conventions.push(format!("The capital of {land} is {}", town.text));
+    Some(q)
+}
+/// "how old was mozart when he wrote the magic flute": the day of the one is a question, and the age on that day another.
+fn age(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
+    let low = t.to_lowercase();
+    let made = "how old was|were * when he|she|they (first) wrote|painted|composed|made|directed|published|built|finished|created|released *";
+    let (who, about) = fits(&low, made).first().map(|c| (c[0].to_string(), format!("when was {} made", c[1])))
+        .or_else(|| fits(&low, "how old was|were * when he|she|they (first) became *").first().map(|c| (c[0].to_string(), format!("when did {} become {}", c[0], c[1]))))?;
+    let p = ask(&about);
+    let lines = &p.answer.as_ref()?.lines;
+    let year = |t: &str| t.split(|c: char| !c.is_ascii_digit()).find(|w| w.len() == 4).and_then(|w| w.parse::<u32>().ok());
+    // Two works of one name leave it open; of two terms of office the first is meant, and of a term its first day
+    let line = if about.starts_with("when was") { Some(lines).filter(|l| l.len() == 1)?.first()? } else { lines.iter().filter(|l| year(&l.text).is_some()).min_by_key(|l| year(&l.text))? };
+    let day = line.text.rsplit(" = ").next()?.split(" to ").next()?.trim().trim_start_matches("since ");
+    if day.starts_with("between") || day.contains(" or ") {
+        return None;
+    }
+    let mut q = ask(&format!("how old was {who} {} {day}", if day.contains(' ') && day.starts_with(|c: char| c.is_ascii_digit()) { "on" } else { "in" }));
+    q.answer.as_ref()?;
+    q.query = text.trim().into();
+    q.reading.conventions.push(format!("{}: {}", p.reading.text, line.text));
+    Some(q)
+}
+
 /// The page, if this is such a question and both sides are known.
 pub fn read(text: &str, ask: &mut Ask) -> Option<Page> {
     let t = text.trim().trim_end_matches(['?', '.', '!', ' ']);
     if t.len() > 200 || t.contains(['\n', '[', '{', '=', '"']) {
         return None;
     }
-    versus(text, t, ask).or_else(|| floats(text, t, ask)).or_else(|| stuff(text, t, ask)).or_else(|| sort(text, t, ask)).or_else(|| thick(text, t, ask))
+    versus(text, t, ask).or_else(|| floats(text, t, ask)).or_else(|| stuff(text, t, ask)).or_else(|| sort(text, t, ask)).or_else(|| thick(text, t, ask)).or_else(|| age(text, t, ask)).or_else(|| capital(text, t, ask))
 }

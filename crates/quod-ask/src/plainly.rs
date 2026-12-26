@@ -302,7 +302,7 @@ pub fn turned(t: &str) -> Option<(String, Option<String>)> {
     if t.len() > 300 || t.contains(['\n', '"']) {
         return None;
     }
-    crate::said::meant(t).or_else(|| crate::sentences::turned(t)).map(|t| (t, None)).or_else(|| comma(t)).or_else(|| pause(t)).or_else(|| powers(t)).or_else(|| grouped(t)).or_else(|| slipped(t)).or_else(|| increased(t)).or_else(|| money(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t))
+    crate::said::meant(t).or_else(|| crate::sentences::turned(t)).map(|t| (t, None)).or_else(|| comma(t)).or_else(|| pause(t)).or_else(|| powers(t)).or_else(|| grouped(t)).or_else(|| slipped(t)).or_else(|| increased(t)).or_else(|| money(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t)).or_else(|| crate::late::early(t))
 }
 /// "who is older, joe biden or donald trump": the comma belongs to none of the names.
 fn pause(t: &str) -> Option<(String, Option<String>)> {
@@ -362,7 +362,7 @@ fn money(t: &str) -> Option<(String, Option<String>)> {
     (said && !sign.is_empty() && turns).then(|| (out.join(" "), None))
 }
 /// Is it written by the rules? LCD and DIM are something else.
-fn roman(t: &str) -> bool {
+pub(crate) fn roman(t: &str) -> bool {
     let mut t = t.trim_start_matches('M');
     for (one, five, ten) in [('C', 'D', 'M'), ('X', 'L', 'C'), ('I', 'V', 'X')] {
         let less = [format!("{one}{ten}"), format!("{one}{five}")];

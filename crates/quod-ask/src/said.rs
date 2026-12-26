@@ -586,6 +586,17 @@ pub fn claim(t: &str) -> Option<String> {
     if let Some(c) = fits(t, "(do|does) (any) two * numbers|integers (always) have|has|make|give (a|an) * sum|product").into_iter().find(|c| c.iter().all(|x| parity(x))) {
         return Some(format!("the {} of two {} numbers is {}", if t.to_lowercase().ends_with("sum") { "sum" } else { "product" }, c[0], c[1]));
     }
+    // "is every prime odd", "are all multiples of 6 even": what is said of them begins after the noun or its number
+    for (p, all, is) in [("is every|each *", "every", "is"), ("are all *", "all", "are")] {
+        const SAYS: [&str; 16] = ["odd", "even", "prime", "composite", "positive", "negative", "divisible", "greater", "less", "larger", "smaller", "rational", "irrational", "a", "an", "at"];
+        let Some(r) = fits(t, p).first().map(|c| c[0].to_lowercase()) else { continue };
+        let w: Vec<&str> = r.split(' ').collect();
+        let starts: Vec<usize> = (1..w.len()).filter(|k| SAYS.contains(&w[*k])).collect();
+        let noun = |x: &str| x.bytes().all(|b| b.is_ascii_digit()) || ["number", "integer", "prime", "square", "cube"].contains(&x.trim_end_matches('s'));
+        if let Some(k) = starts.iter().find(|k| noun(w[**k - 1])).or(starts.last()) {
+            return Some(format!("{all} {} {is} {}", w[..*k].join(" "), w[*k..].join(" ")));
+        }
+    }
     fits(t, "is (the) * of two * numbers|integers (always) *").into_iter().find(|c| matches!(c[0], "sum" | "product") && parity(c[1]) && parity(c[2])).map(|c| format!("the {} of two {} numbers is {}", c[0], c[1], c[2]))
 }
 fn factorable(t: &str) -> Option<String> {
@@ -636,8 +647,27 @@ pub fn meant(t: &str) -> Option<String> {
 }
 const GRAVEL: &str = "The weight depends on the material and how wet it is. Quod can give the volume, as in \"volume of a box 20 m by 3 m by 10 cm\"; the seller says how much a cubic metre weighs.";
 /// Questions that no wording can answer, with the reason and what can be asked in their place.
+const TASTE: &str = "Which one is the best is a matter of taste, and Quod does not judge. What is measured or counted can be asked: \"longest river\", \"films of 1994\" or \"most populous countries\".";
+const TAX: &str = "The tax on an income cannot be worked out here: every country has rules of its own, and they change every year.";
+const SLEEP: &str = "A mistake here could hurt somebody, so what a body needs every day stays off until a doctor or a nurse has read it.";
+const NOW: &str = "Say what time it is now, as in \"14:20 to 18:00\".";
 const HINTS: &[(&str, &str)] = &[
-    ("is (my|the|this) chicken|turkey|meat|beef|pork|fish|burger|egg|steak (cooked|done|safe) (enough|through) (*)", "Quod cannot see it, and undercooked meat is a danger. Go by a meat thermometer and the label on the package."),
+    ("(who|what|which|whats|what's) (is|are|was|were) (the) best|greatest|worst|coolest|funniest|prettiest|nicest (*) film|movie|song|singer|band|album|book|novel|game|player|footballer|team|country|city|food|car|phone|language|actor|actress|painter|joke|laptop|restaurant|place|sport|pizza|coffee|hotel|school (*)", TASTE),
+    ("(who|what|which) (is|are|was|were) (the) best|greatest|worst * ever|in-the-world|of-all-time|ever-made", TASTE),
+    ("(how) (much|many) (hours|litres|liters|glasses|cups) (of) sleep|water|protein|exercise (do|does|should) (i|we|you|a|an) (*) need|get|drink|eat|sleep (*)", SLEEP),
+    ("how long|much (time) until|till|to #", NOW),
+    ("time until|till|to #", NOW),
+    ("how long|much (time) until|till # am|pm", NOW),
+    ("(how) (much) (income) tax (do|will|would|should) (i|we|you) (have|need) (to) (pay|owe) (on|for|with) (a) (salary|income) (of) # (*)", TAX),
+    ("(what) (is|will|would) (my|the) (be) (my) (the) take-home|net|after-tax (pay|salary|income) (on|for|of|from|with) # (*)", TAX),
+    ("(how) (many) (bags|sacks) (of) cement (do|does) (i|we) (need) *", "That depends on the mix and on what a bag holds. Quod can say how much concrete it is, as in \"how much concrete for a slab 4 m by 3 m by 10 cm\"."),
+    ("(how) (many|much) (rolls) (of) wallpaper (do) (i|we) (need) (for) (a) (room) (of) (*)", "Say how long, wide and high the room is, as in \"how much wallpaper for a room 4 x 5 m 2.5 m high\"."),
+    ("(how) (much) paint (do) (i|we) (need) (for|to) (paint) (a|the|my) # by|x # room|wall|walls", "Say in which unit the room was measured, as in \"how much paint for a 4 x 5 m room\"."),
+    ("(the) line|curve (of) (best) (fit) through|for|of|to (only) one|a|1|single (single) point (*)", "One point settles no line: a line goes through it in every direction. Two points or more are needed, as in \"line through (1, 2) and (3, 5)\"."),
+    ("# hectare|hectares|acre|acres|m2 (in|to) football|soccer (fields|pitches)", "Football fields have no fixed size. With the size of one it can be worked out: \"1 hectare / (105 m * 68 m)\"."),
+    ("(how) (many) km|miles|kilometers|kilometres|far (is|are) (in) # steps", "That depends on how long a step is. With its length it can be worked out: \"10000 * 75 cm in km\"."),
+    ("(what) (is) (the) (big) (o) (time) (complexity) of * search|sort", "Quod has no table of algorithms and how long they take."),
+    ("is (my|the|this|a) (*) chicken|turkey|meat|beef|pork|fish|burger|egg|steak (*) cooked|done|safe (enough|through) (*)", "Quod cannot see it, and undercooked meat is a danger. Go by a meat thermometer and the label on the package."),
     ("can|will|would (a|the|this|my) beam|shelf|joist|plank|floor|roof hold|carry|support|take|bear *", "That needs safety factors, the joints and how long the load stays, and is for people who are answerable for it. For a load that you name, Quod works out stress and deflection, as in \"simply supported beam 3 m with 1 kN in the middle\"."),
     ("is * a|an comedy|tragedy|thriller|drama|romance|western|horror (film|movie|play|book)", "Quod has no table that says of what sort a work is."),
     ("who plays|played *", "Quod knows who plays in a film but not which part, as in \"cast of skyfall\"."),
@@ -646,7 +676,11 @@ const HINTS: &[(&str, &str)] = &[
     ("who|what will win *", "Nobody can know that, and Quod has no live data."),
     ("* calculator|solver", "This is a calculator already: type the whole question with its numbers, such as \"bmi 80 kg 1.80 m\" or \"loan 10000 at 5% for 3 years\"."),
     ("how long (does|do|should|must) (it|i|you|we) (take) (to) boil|cook|bake|steam|fry|roast (a|an|the|my) (hard|soft|boiled|fresh) egg|eggs|pasta|spaghetti|rice|potatoes|potato|bread|pizza|cake (for|in|at) (*)", "Quod has no table of cooking times. The package or the recipe says how long."),
-    ("(what) (is) (the) chance|probability of rain|snow (today|tomorrow|tonight|now)", "Quod has no live data and so no weather of today."),
+    ("(what) (is) (the) chance|probability of rain|snow (today|tomorrow|tonight|now) (in|for|at) (*)", "Quod has no live data and so no weather of today."),
+    ("(will) (there|it) (be) (going) (to) rain|snow|sun|sunny|storm today|tomorrow|tonight (in|for|at) (*)", "Quod has no live data and so no weather of today."),
+    ("(how) (long|much|many) (time|hours|minutes) (is) (it) until|till|to midnight|noon", NOW),
+    ("who (will|is) (going) (to) (be) (win) (the) next president|chancellor|prime-minister|pope|king|election", "Nobody can know that, and Quod has no table of elections. It knows who held an office: \"presidents of the usa\"."),
+    ("(saving|save|putting|investing|invest) # a|per|every|each week for # years at #", "Regular saving is worked out by the month here. Something every week is 52 times that in a year, so multiply by 52 and divide by 12: \"saving 200 a month for 10 years at 4%\"."),
     ("(what) (is) (a) (the) normal|good|healthy blood pressure", "A mistake here could hurt somebody, so the classes of blood pressure stay off until a doctor or a nurse has read them."),
     ("how many calories should|do|must i|you|we (need|eat|to) (to) (eat|a|per|each|every|day|daily|lose|weight) (*)", "A mistake here could hurt somebody, so the energy that a body needs stays off until a doctor or a nurse has read it. The energy of a food can be asked: \"calories in 2 eggs\"."),
     ("calorie|calories needs|need|requirement|requirements (of|for|per) *", "A mistake here could hurt somebody, so the energy that a body needs stays off until a doctor or a nurse has read it. The energy of a food can be asked: \"calories in 2 eggs\"."),

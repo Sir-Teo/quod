@@ -25,6 +25,7 @@ mod facts;
 mod names;
 mod pack;
 mod towns;
+mod unions;
 mod value;
 
 pub use answer::{FactAnswer, Receipt, Status, Table};
