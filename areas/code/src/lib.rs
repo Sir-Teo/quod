@@ -29,10 +29,18 @@ fn is_formula(e: &Expr) -> bool {
     // The name of a function is no letter: 0.1 + 0.2 has none
     e.as_str().is_none() && !e.is_list() && (letter(e) || e.any(&mut |t| t.args().iter().any(letter) || matches!(t.head_name(), Some("Sqrt" | "Sin" | "Cos" | "Tan" | "Exp" | "Log")) || t.is_sym("Pi")))
 }
+/// "350 F to C" asks for a temperature and "100 m to go" for nothing: a number with letters that are units, and no sign that
+/// only a formula has.
+fn measured(t: &str) -> bool {
+    let t = t.trim().trim_start_matches(['-', '−']);
+    let strong = t.contains(['*', '(', '+', '-']) || t.contains('^') && !t.starts_with(|c: char| c.is_ascii_digit());
+    !strong && t.chars().filter(|c| c.is_alphabetic()).all(|c| "mgshlLdtNJWVACFKRTHSBbcefk".contains(c))
+}
 fn formula(t: &str) -> Option<Expr> {
+    if measured(t) { return None }
     let e = quod_expr::parse_math(t).ok()?;
     let odd = |t: &Expr| t.as_sym().is_some_and(|s| s.name().chars().count() > 1 && !s.name().starts_with(char::is_uppercase)) || t.as_str().is_some();
-    (is_formula(&e) && !e.any(&mut |t| odd(t))).then_some(e)
+    (is_formula(&e) && e.as_sym().is_none() && !e.any(&mut |t| odd(t))).then_some(e)
 }
 fn quoted(t: &str) -> &str {
     let t = t.trim();
