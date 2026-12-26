@@ -61,13 +61,13 @@ fn line(t: &str) -> Option<Expr> {
 pub const AREA: Area = Area::new("code", "Program code", &[
     Entry::layout("SourceCode", "lines of a program, with the language in which they are written", source)
         .samples(&[("SourceCode[\"print(1)\", \"Python\"]", "SourceCode[\"print(1)\", \"Python\"]")]),
-    Entry::kind("ProgramLanguage", "Python, NumPy, JavaScript, Java, C, C++, Go, Rust, Ruby, PHP, Perl, Bash, Excel, MATLAB, Fortran, R or Julia", |e| lang::of(e).is_some()).read(lang::read)
+    Entry::kind("ProgramLanguage", "Python, NumPy, JavaScript, Java, C, C++, Go, Rust, Ruby, PHP, Perl, Bash, Excel, MATLAB, Fortran, R or Julia", |e| lang::of(e).is_some()).read(lang::read).names(lang::names)
         .samples(&[("python", "\"Python\""), ("c++", "\"C++\""), ("js", "\"JavaScript\""), ("c", "\"C\"")]),
-    Entry::kind("FormulaLanguage", "a language that has decimals: all but Bash", lang::is_formula_language).read(|t| lang::read(t).filter(lang::is_formula_language)).samples(&[("python", "\"Python\""), ("matlab", "\"MATLAB\""), ("excel", "\"Excel\"")]),
+    Entry::kind("FormulaLanguage", "a language that has decimals: all but Bash", lang::is_formula_language).read(|t| lang::read(t).filter(lang::is_formula_language)).names(lang::names).samples(&[("python", "\"Python\""), ("matlab", "\"MATLAB\""), ("excel", "\"Excel\"")]),
     Entry::kind("LetterFormula", "a formula with letters or functions", is_formula).read(formula).samples(&[("x^2/3", "x^2/3"), ("sin(x) + 1", "Sin[x] + 1")]),
     Entry::kind("CodeArithmetic", "numbers with signs between them, as they stand in a program", |e| e.as_str().is_some()).read(arithmetic).samples(&[("7 // 2", "\"7 // 2\""), ("-7 % 3", "\"-7 % 3\"")]),
     Entry::kind("CodeFormula", "a formula as it stands in a program", |e| e.as_str().is_some()).read(line).samples(&[("x**2 + math.sin(x)", "\"x**2 + math.sin(x)\""), ("pow(x, 2)/2", "\"pow(x, 2)/2\"")]),
-    Entry::kind("CodeTask", "a small thing that programs do often, such as the sum of a list or reading a file", howto::is_task).read(howto::read).samples(&[("sum of a list", "\"the sum of a list\""), ("read a file", "\"reading a file\""), ("for loop", "\"a loop that counts\"")]),
+    Entry::kind("CodeTask", "a small thing that programs do often, such as the sum of a list or reading a file", howto::is_task).read(howto::read).names(howto::names).samples(&[("sum of a list", "\"the sum of a list\""), ("read a file", "\"reading a file\""), ("for loop", "\"a loop that counts\"")]),
 
     Entry::run("CodeLine[f: LetterFormula, language: FormulaLanguage] -> Text", "a formula as one line of a program", Sampled, write::line).cite(RUN)
         .ask(&["{f} (as|in|to|into|for) {language} [(code|syntax|notation|form|formula)]", "(write|convert|show|give|put|turn|translate|print|express) [me] {f} (in|as|to|into) {language} [(code|syntax|notation|formula)]", "{language} (code|formula|expression|syntax) (for|of) {f}", "how (do i|to|do you) write {f} (in|as) {language}", "[the] [excel] formula {f} (in|for|as) {language}"])

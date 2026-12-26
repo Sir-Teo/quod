@@ -37,6 +37,10 @@ pub fn read(t: &str) -> Option<Expr> {
     let t = t.trim();
     NAMES.iter().find(|n| n.1.iter().any(|x| fold(x) == t)).map(|n| Expr::str(n.1[0]))
 }
+/// Every name of a language, for the index.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    NAMES.iter().flat_map(|n| n.1).for_each(|n| f(n));
+}
 /// A formula cannot be written in the shell, which has no decimals.
 pub fn is_formula_language(e: &Expr) -> bool {
     of(e).is_some_and(|l| l != Bash)

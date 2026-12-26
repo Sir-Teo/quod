@@ -12,10 +12,11 @@ static CODE: Pack = pack!("howto.txt");
 fn tasks() -> impl Iterator<Item = [&'static str; 3]> {
     TASKS.lines().filter_map(|l| { let mut c = l.split('\t'); Some([c.next()?, c.next()?, c.next()?]) })
 }
+const SMALL: &[&str] = &["a", "an", "the", "all", "some", "my", "of", "to", "in", "into", "from", "with", "for", "between", "and", "please", "simple", "s"];
 /// Words that change nothing: "how do I read a file" is "read a file".
 fn bare(t: &str) -> String {
     let t = fold(t).replace(['?', '!', '"'], "");
-    let small = |w: &&str| !matches!(*w, "a" | "an" | "the" | "all" | "some" | "my" | "of" | "to" | "in" | "into" | "from" | "with" | "for" | "between" | "and" | "please" | "simple" | "s");
+    let small = |w: &&str| !SMALL.contains(w);
     let same = |w: &str| match w { "array" | "arrays" | "lists" | "vector" => "list".to_string(), "strings" | "text" => "string".into(), "integer" => "int".into(), "numbers" | "values" | "value" => "number".into(), "calculate" | "compute" | "find" | "get" | "determine" => String::new(), "two" => "2".into(), "decimals" | "decimal" | "places" => "decimal".into(), "iterate" => "loop".into(), "average" => "mean".into(), "maximum" | "biggest" | "highest" | "largest" => "max".into(), _ => w.into() };
     let v: Vec<String> = t.split(|c: char| c.is_whitespace() || c == '-' || c == '\'').filter(|w| !w.is_empty()).filter(small).map(same).filter(|w| !w.is_empty()).collect();
     if v.is_empty() { t.trim().into() } else { v.join(" ") }
@@ -23,6 +24,11 @@ fn bare(t: &str) -> String {
 fn find(t: &str) -> Option<&'static str> {
     let t = bare(t);
     tasks().find(|c| std::iter::once(c[0]).chain(c[1].split('|')).any(|n| bare(n) == t)).map(|c| c[0])
+}
+/// Every word of a task that [`bare`] keeps, and those that it takes for another one, for the index.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    const SAME: &str = "array lists vector string strings text int integer number numbers value values two 2 decimal decimals places loop iterate mean average max maximum biggest highest largest";
+    tasks().flat_map(|c| std::iter::once(c[0]).chain(c[1].split(['|', ' ', '-']))).flat_map(|n| n.split(' ')).chain(SAME.split(' ')).filter(|w| !SMALL.contains(w)).for_each(f);
 }
 pub fn is_task(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| tasks().any(|c| c[0] == t))

@@ -31,7 +31,7 @@ macro_rules! make { () => { "(make|turn|convert|change|set)" } }
 
 pub const AREA: Area = Area::new("images", "Pictures and QR codes", &[
     // ---------- what people type ----------
-    Entry::kind("PictureFile", "a picture: photo.png, this picture, or the example picture", read::is_file).read(read::file).said(read::said_file).samples(&[("the example picture", "\"the example picture\"")])
+    Entry::kind("PictureFile", "a picture: photo.png, this picture, or the example picture", read::is_file).read(read::file).only("pic|image|img|photo|screenshot|drawing|scan|.png|.bmp|.jp|.gif|.webp|.tif|.heic|.avif|.ico").said(read::said_file).samples(&[("the example picture", "\"the example picture\"")])
         .becomes(&[("Image", "ImageOpen[#]")]),
     Entry::kind("NewPictureSize", "a new size: 800 by 600, 800 wide, 50 %, half", read::is_new_size).read(read::new_size).said(read::said_size).samples(&[("800 wide", "{800, Automatic}"), ("60x40", "{60, 40}"), ("50%", "1/2")]),
     Entry::kind("PictureSize", "width and height in points: 800x600", read::is_size).read(read::size).said(read::said_size).samples(&[("2x1", "{2, 1}"), ("2 by 2", "{2, 2}"), ("1920 by 1080", "{1920, 1080}")]),
