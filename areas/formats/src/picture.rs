@@ -1,19 +1,16 @@
-//! Pictures as rows of numbers: PNG (RFC 2083) and BMP. What a picture looks like is not the business of this file; it
-//! gives its size and its numbers, and makes a file from numbers.
-use crate::bytes::{crc32, unzlib, zlib};
-use quod_area::{say, Cx, No, Out, R};
-use quod_expr::{Data, Expr};
+//! Files with pictures: PNG (W3C PNG Specification, second edition) and BMP. They become an `Image`, made of points.
+use crate::bytes::unzlib;
+use quod_area::{flate::crc32, pixels::{self, Pixels, MOST}, say, Cx, No, Out, R};
+use quod_expr::Expr;
 
 struct Picture {
     wide: usize,
     high: usize,
     channels: usize,
     bits: usize,
-    /// Rows from above, one byte for each channel; of 16 bits the upper half.
+    /// Rows from above, one byte for each channel; of 16 bits the upper half. Empty if only the size was wanted.
     data: Vec<u8>,
 }
-/// So many places for numbers and no more.
-const MOST: usize = 64 << 20;
 fn big(b: &[u8], k: usize) -> usize {
     b.get(k..k + 4).map_or(0, |x| u32::from_be_bytes([x[0], x[1], x[2], x[3]]) as usize)
 }
@@ -38,7 +35,7 @@ fn png(cx: &mut Cx, b: &[u8], full: bool) -> R<Picture> {
         return cx.refuse(No::Unsupported, "This picture is too large to be read here");
     }
     let mut p = Picture { wide, high, channels: inner, bits: depth, data: vec![] };
-    let (mut at, mut packed, mut colours, mut ended) = (33, vec![], vec![], false);
+    let (mut at, mut packed, mut colours, mut clear, mut ended) = (33, vec![], vec![], None, false);
     while full && at + 12 <= b.len() && !ended {
         let (n, name) = (big(b, at), &b[at + 4..at + 8]);
         let Some(body) = b[at + 8..].get(..n).filter(|_| b.len() - at - 12 >= n) else { return damaged(cx, "PNG") };
@@ -49,6 +46,8 @@ fn png(cx: &mut Cx, b: &[u8], full: bool) -> R<Picture> {
         match name {
             b"IDAT" => packed.extend_from_slice(body),
             b"PLTE" => colours = body.to_vec(),
+            // How solid each colour of the palette is, or the one colour that means nothing
+            b"tRNS" => clear = Some(body.to_vec()),
             b"IEND" => ended = true,
             // A small first letter says that the picture can be read without this piece
             [c, ..] if c.is_ascii_uppercase() => return damaged(cx, "PNG"),
@@ -56,57 +55,81 @@ fn png(cx: &mut Cx, b: &[u8], full: bool) -> R<Picture> {
         }
         at += 12 + n;
     }
-    if kind == 3 {
-        p.channels = 3;
-    }
     if !full {
+        p.channels = if kind == 3 { 3 } else { inner };
         cx.spend(b.len() as u64)?;
         if !b.windows(8).any(|w| w == b"\0\0\0\0IEND") {
             cx.note("The end of this PNG is missing: it is not complete, and this is the size that it was meant to have");
         }
         return Ok(p);
     }
-    if laced == 1 {
-        return cx.refuse(No::Unsupported, "This PNG is stored in seven passes, which cannot be read here yet");
-    }
-    let row = (wide * inner * depth).div_ceil(8);
-    let size = (row + 1) * high;
+    // In seven passes every pass is a small picture of points with equal distances: first column and row, steps
+    const PASSES: [(usize, usize, usize, usize); 7] = [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)];
+    let passes = if laced == 1 { &PASSES[..] } else { &[(0, 0, 1, 1)] };
+    let part = |s: &(usize, usize, usize, usize)| (wide.saturating_sub(s.0).div_ceil(s.2), high.saturating_sub(s.1).div_ceil(s.3));
+    let row = |w: usize| (w * inner * depth).div_ceil(8);
+    let size = passes.iter().map(part).filter(|p| p.0 > 0).map(|(w, h)| (row(w) + 1) * h).sum();
     let raw = unzlib(cx, &packed, Some(size))?;
     if !ended || raw.len() != size {
         return damaged(cx, "PNG");
     }
+    let colour = if matches!(kind, 3 | 4) { 3 } else { inner };
+    p.channels = if kind == 4 || clear.is_some() { 4 } else { colour };
     cx.spend(20 * size as u64)?;
     let _room = cx.room((wide * high * p.channels) as u64)?;
+    p.data = vec![0; wide * high * p.channels];
     let step = (inner * depth).div_ceil(8);
-    let (mut last, mut now) = (vec![0u8; row], vec![0u8; row]);
-    for l in raw.chunks_exact(row + 1) {
-        for k in 0..row {
-            let (a, up) = (if k >= step { now[k - step] } else { 0 }, last[k]);
-            let c = if k >= step { last[k - step] } else { 0 };
-            let guess = match l[0] {
-                0 => 0,
-                1 => a,
-                2 => up,
-                3 => ((a as u16 + up as u16) / 2) as u8,
-                4 => {
-                    let p = a as i32 + up as i32 - c as i32;
-                    let (x, y, z) = ((p - a as i32).abs(), (p - up as i32).abs(), (p - c as i32).abs());
-                    if x <= y && x <= z { a } else if y <= z { up } else { c }
-                }
-                _ => return damaged(cx, "PNG"),
-            };
-            now[k] = l[k + 1].wrapping_add(guess);
-        }
-        for k in 0..wide * inner {
-            let v = match depth { 16 => now[2 * k], 8 => now[k], d => now[k * d / 8] >> (8 - d - k * d % 8) & ((1 << d) - 1) };
-            if kind == 3 {
-                let Some(c) = colours.get(3 * v as usize..3 * v as usize + 3) else { return damaged(cx, "PNG") };
-                p.data.extend(c);
-            } else {
-                p.data.push(if depth < 8 { v * (255 / ((1u16 << depth) - 1) as u8) } else { v });
+    let mut rest = &raw[..];
+    for (s, (w, h)) in passes.iter().map(|s| (s, part(s))).filter(|p| p.1.0 > 0) {
+        let row = row(w);
+        let (mut last, mut now) = (vec![0u8; row], vec![0u8; row]);
+        for y in 0..h {
+            let (l, more) = rest.split_at(row + 1);
+            rest = more;
+            for k in 0..row {
+                let (a, up) = (if k >= step { now[k - step] } else { 0 }, last[k]);
+                let c = if k >= step { last[k - step] } else { 0 };
+                let guess = match l[0] {
+                    0 => 0,
+                    1 => a,
+                    2 => up,
+                    3 => ((a as u16 + up as u16) / 2) as u8,
+                    4 => {
+                        let p = a as i32 + up as i32 - c as i32;
+                        let (x, y, z) = ((p - a as i32).abs(), (p - up as i32).abs(), (p - c as i32).abs());
+                        if x <= y && x <= z { a } else if y <= z { up } else { c }
+                    }
+                    _ => return damaged(cx, "PNG"),
+                };
+                now[k] = l[k + 1].wrapping_add(guess);
             }
+            for x in 0..w {
+                let to = ((s.1 + y * s.3) * wide + s.0 + x * s.2) * p.channels;
+                let to = &mut p.data[to..to + p.channels];
+                let value = |j: usize| -> u16 {
+                    let k = x * inner + j;
+                    match depth { 16 => (now[2 * k] as u16) << 8 | now[2 * k + 1] as u16, 8 => now[k] as u16, d => (now[k * d / 8] >> (8 - d - k * d % 8)) as u16 & ((1 << d) - 1) }
+                };
+                let byte = |v: u16| match depth { 16 => (v >> 8) as u8, 8 => v as u8, d => v as u8 * (255 / ((1u16 << d) - 1) as u8) };
+                if kind == 3 {
+                    let v = value(0) as usize;
+                    let Some(c) = colours.get(3 * v..3 * v + 3) else { return damaged(cx, "PNG") };
+                    to[..3].copy_from_slice(c);
+                    if let Some(t) = &clear { to[3] = t.get(v).copied().unwrap_or(255) }
+                    continue;
+                }
+                let grey = inner < 3;
+                for (j, t) in to.iter_mut().enumerate().take(colour) { *t = byte(value(if grey { 0 } else { j })) }
+                if let Some(t) = &clear {
+                    let none = (0..inner).all(|j| t.get(2 * j..2 * j + 2).is_some_and(|b| u16::from_be_bytes([b[0], b[1]]) == value(j)));
+                    if grey { to[..3].fill(byte(value(0))) }
+                    to[3] = if none { 0 } else { 255 };
+                } else if kind == 4 {
+                    to[3] = byte(value(1));
+                }
+            }
+            std::mem::swap(&mut last, &mut now);
         }
-        std::mem::swap(&mut last, &mut now);
     }
     Ok(p)
 }
@@ -134,16 +157,18 @@ fn bmp(cx: &Cx, b: &[u8]) -> R<Picture> {
     Ok(Picture { wide: w, high: h, channels: 3, bits: 8, data })
 }
 pub fn read(cx: &mut Cx, f: &str, b: &[u8], part: &str) -> R {
-    if !matches!(part, "" | "Data" | "ImageSize") {
-        return cx.refuse(No::Unsupported, say!("There is no part {part} of {f} here. There are Data and ImageSize", part, f));
+    if !matches!(part, "" | "Data" | "ImageSize" | "Summary") {
+        return cx.refuse(No::Unsupported, say!("There is no part {part} of {f} here. There are Data, ImageSize and Summary", part, f));
     }
-    let p = if f == "PNG" { png(cx, b, part == "Data")? } else { bmp(cx, b)? };
+    let full = matches!(part, "" | "Data");
+    let p = if f == "PNG" { png(cx, b, full)? } else { bmp(cx, b)? };
     let n = |n: usize| Expr::from(n as i64);
     Ok(Out::Done(match part {
-        "Data" => {
-            let shape = if p.channels == 1 { vec![p.high as i64, p.wide as i64] } else { vec![p.high as i64, p.wide as i64, p.channels as i64] };
-            Expr::call("NumericArray", vec![Expr::bytes(p.data), Expr::str("U8"), Expr::ints(shape)])
+        "" => {
+            if p.bits == 16 { cx.note("This file has 16 bits for each colour. The picture here keeps the upper 8, as a screen shows them") }
+            Pixels::new(p.wide, p.high, p.channels, p.data).expr()
         }
+        "Data" => Pixels::new(p.wide, p.high, p.channels, p.data).expr().args()[0].clone(),
         "ImageSize" => Expr::ints(vec![p.wide as i64, p.high as i64]),
         _ => {
             let rule = |k: &str, v: Expr| Expr::call("Rule", vec![Expr::str(k), v]);
@@ -151,59 +176,25 @@ pub fn read(cx: &mut Cx, f: &str, b: &[u8], part: &str) -> R {
         }
     }))
 }
-/// Rows of grey values, or of points with three or four values: whole numbers up to 255, or fractions from 0 to 1.
+/// An `Image`, or numbers that can become one.
 pub fn write(cx: &mut Cx, f: &str, e: &Expr) -> R<Vec<u8>> {
-    let want = "A picture is made of equal rows of numbers from 0 to 255 or from 0 to 1, or of points with three such numbers. A chart or a drawing becomes an SVG file; on the page of a graph the button Save image makes a PNG of it";
-    let e = if e.is_list() { cx.value(&Expr::call("NumericArray", vec![e.clone()]))? } else { e.clone() };
-    let Some([v, _, s]) = e.args_of("NumericArray") else { return cx.refuse(No::Input, want) };
-    let shape: Vec<usize> = (0..s.len()).filter_map(|k| s.at(k)?.as_i64()).filter_map(|n| usize::try_from(n).ok()).collect();
-    let (high, wide, channels) = match shape[..] { [h, w] => (h, w, 1), [h, w, c @ (3 | 4)] => (h, w, c), _ => return cx.refuse(No::Input, want) };
-    if high * wide == 0 || high * wide * channels > MOST {
-        return cx.refuse(No::Input, want);
+    let v = if pixels::is(e) { e.clone() } else { cx.value(&Expr::call("Image", vec![e.clone()]))? };
+    let Some(p) = Pixels::of(&v) else { return cx.refuse(No::Input, "A picture is made of equal rows of numbers from 0 to 255 or from 0 to 1, or of points with three such numbers. A chart or a drawing becomes an SVG file; on the page of a graph the button Save image makes a PNG of it") };
+    cx.spend(300 * p.data.len() as u64)?;
+    let _room = cx.room(2 * p.data.len() as u64)?;
+    if f == "PNG" { return Ok(p.png()) }
+    if p.channels == 4 {
+        return cx.refuse(No::Input, "A BMP file has no transparency here. Take PNG, or three numbers for each point");
     }
-    cx.spend(300 * (high * wide * channels) as u64)?;
-    let _room = cx.room(2 * (high * wide * channels) as u64)?;
-    let data: Vec<u8> = match v.as_packed().map(|p| p.data()) {
-        Some(Data::U8(v)) => v.clone(),
-        _ => {
-            let v: Vec<f64> = (0..v.len()).map(|k| v.at(k).and_then(|x| x.as_real().or_else(|| x.as_i64().map(|n| n as f64))).unwrap_or(f64::NAN)).collect();
-            let top = v.iter().copied().fold(0.0, f64::max);
-            if !v.iter().all(|x| (0.0..=255.0).contains(x)) || top > 1.0 && v.iter().any(|x| x.fract() != 0.0) {
-                return cx.refuse(No::Input, want);
-            }
-            let by = if top > 1.0 { 1.0 } else { 255.0 };
-            cx.note(if top > 1.0 { say!("The numbers go from 0, black, to 255, white") } else { say!("The numbers go from 0, black, to 1, white") });
-            v.iter().map(|x| (x * by).round() as u8).collect()
-        }
-    };
-    if f == "BMP" {
-        if channels == 4 {
-            return cx.refuse(No::Input, "A BMP file has no transparency here. Take PNG, or three numbers for each point");
-        }
-        let row = (wide * 3).div_ceil(4) * 4;
-        let mut b = b"BM".to_vec();
-        for n in [54 + row * high, 0, 54, 40, wide, high, 1 | 24 << 16, 0, row * high, 2835, 2835, 0, 0] {
-            b.extend((n as u32).to_le_bytes());
-        }
-        for l in data.chunks_exact(wide * channels).rev() {
-            let from = b.len();
-            l.chunks_exact(channels).for_each(|p| b.extend(if channels == 1 { [p[0]; 3] } else { [p[2], p[1], p[0]] }));
-            b.resize(from + row, 0);
-        }
-        return Ok(b);
+    let row = (p.wide * 3).div_ceil(4) * 4;
+    let mut b = b"BM".to_vec();
+    for n in [54 + row * p.high, 0, 54, 40, p.wide, p.high, 1 | 24 << 16, 0, row * p.high, 2835, 2835, 0, 0] {
+        b.extend((n as u32).to_le_bytes());
     }
-    let raw: Vec<u8> = data.chunks_exact(wide * channels).flat_map(|l| std::iter::once(0).chain(l.iter().copied())).collect();
-    let mut b = b"\x89PNG\r\n\x1a\n".to_vec();
-    let mut piece = |name: &[u8], body: &[u8]| {
-        b.extend((body.len() as u32).to_be_bytes());
+    for l in p.data.chunks_exact(p.wide * p.channels).rev() {
         let from = b.len();
-        b.extend(name);
-        b.extend(body);
-        let c = crc32(&b[from..]);
-        b.extend(c.to_be_bytes());
-    };
-    piece(b"IHDR", &[&(wide as u32).to_be_bytes()[..], &(high as u32).to_be_bytes(), &[8, match channels { 1 => 0, 3 => 2, _ => 6 }, 0, 0, 0]].concat());
-    piece(b"IDAT", &zlib(&raw));
-    piece(b"IEND", &[]);
+        l.chunks_exact(p.channels).for_each(|c| b.extend(if p.channels == 1 { [c[0]; 3] } else { [c[2], c[1], c[0]] }));
+        b.resize(from + row, 0);
+    }
     Ok(b)
 }

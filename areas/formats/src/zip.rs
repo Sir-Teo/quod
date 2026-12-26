@@ -1,5 +1,6 @@
 //! ZIP archives: files with their names in one, as APPNOTE.TXT of PKWARE describes them. No archive in parts, no passwords.
-use crate::bytes::{self, crc32, unpack};
+use crate::bytes::{self, unpack};
+use quod_area::flate::crc32;
 use quod_area::{flate, say, Cx, No, R};
 use quod_area::tables::{Column, Table};
 use quod_area::Out;
