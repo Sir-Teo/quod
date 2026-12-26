@@ -247,12 +247,19 @@ pub fn damp(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("Damping 1 and more does not swing, 0 swings for ever, and below 0 it grows");
     Ok(Out::Done(Expr::call("Grid", vec![Expr::list(rows)])))
 }
+/// The same figure, asked for as what is reached in the end, so that there is none if nothing comes to rest.
+pub fn rests_at(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = crate::plant::need(cx, &a[0])?;
+    if !stable(&places(&seen(&g).1, g.var)) { return cx.refuse(No::Undefined, "This system is not stable, so after a step it does not come to rest, and there is no final value") }
+    final_value(cx, a)
+}
 pub fn final_value(cx: &mut Cx, a: &[Expr]) -> R {
     let g = crate::plant::need(cx, &a[0])?;
     let (num, den) = seen(&g);
     let at = if g.var == 'z' { Rat::one() } else { Rat::zero() };
     let d = poly::at(&den, &at);
-    if d.is_zero() { return cx.refuse(No::Undefined, "There is a pole where slow signals are, so a constant input makes it grow without end: it has no gain for them") }
+    if d.is_zero() { return cx.refuse(No::Undefined, "There is a pole where slow signals are, so a constant input makes it grow without end: it has no gain for them. If the formula is meant as the transform F(s) of a signal, ask for the limit of s F(s) at s = 0") }
+    if g.var == 's' && stable(&places(&den, 's')) { cx.note("What a constant input of 1 comes to rest at. If the formula is itself the transform F(s) of a signal, its final value is the limit of s F(s) instead, and that is 0 here") }
     if !stable(&places(&den, g.var)) { cx.note("This is the figure of the formula. The system is not stable, so what comes out never reaches it") }
     Ok(Out::Done(Expr::rat(&poly::at(&num, &at) / &d)))
 }
@@ -273,7 +280,7 @@ pub fn errors(cx: &mut Cx, a: &[Expr]) -> R {
         };
         out.push(rule(name, v));
     }
-    cx.note(say!("The open loop has {n} poles at 0. The loop is closed with what comes out subtracted from what is wanted; the ramp climbs by 1 in a second, the parabola is t\u{b2}/2", n = kind));
+    cx.note(say!("The open loop has {n} at 0. The loop is closed with what comes out subtracted from what is wanted; the ramp climbs by 1 in a second, the parabola is t\u{b2}/2", n = if kind == 1 { "1 pole".into() } else { format!("{kind} poles") }));
     Ok(Out::Done(Expr::list(out)))
 }
 

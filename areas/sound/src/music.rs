@@ -2,7 +2,7 @@
 //! guitar.
 use crate::read::{hertz, secs, quarters, text, tuning};
 use crate::sound::{lasts, octave_said, pitch};
-use crate::theory::{by_midi, chord, key, list, names, note, rule, Key, Note, CHORDS, SCALES};
+use crate::theory::{by_midi, chord, interval, key, list, names, note, rule, Key, Note, CHORDS, SCALES};
 use quod_area::draw::{num, Picture};
 use quod_area::tables::{Column, Table};
 use quod_area::{say, unit, Cx, No, Out, Say, R};
@@ -76,9 +76,51 @@ pub fn overtones(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("Number 1 is the note itself. A string or a pipe sounds all of these at once, and how strong each is makes the colour of the tone");
     Ok(Out::Done(Table::new(table).expr(cx)?))
 }
+/// The purest forms of the twelve steps, with the smallest numbers.
+const JUST: [(i64, i64); 13] = [(1, 1), (16, 15), (9, 8), (6, 5), (5, 4), (4, 3), (45, 32), (3, 2), (8, 5), (5, 3), (9, 5), (15, 8), (2, 1)];
+/// The pure ratio of so many semitones, octaves and all.
+fn pure(semitones: i32) -> (i64, i64) {
+    let (p, q) = JUST[semitones.rem_euclid(12) as usize];
+    let p = p << semitones.div_euclid(12);
+    if p % 2 == 0 && q % 2 == 0 { (p / 2, q / 2) } else { (p, q) }
+}
+fn cents_of((p, q): (i64, i64)) -> f64 {
+    1200.0 * (p as f64 / q as f64).log2()
+}
+/// How large an interval is on a piano and in its pure form.
+pub fn interval_cents(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(i) = interval(&a[0]) else { return cx.refuse(No::Input, "This needs an interval, such as a perfect fifth") };
+    let piano = 100 * i.2;
+    let mut v = vec![rule("on a piano, in cents", Expr::from(piano as i64))];
+    if i.0.starts_with("augmented") && i.0 != "augmented fourth" || i.0.starts_with("diminished") && i.0 != "diminished fifth" {
+        cx.note("100 cents are a semitone. The pure forms of augmented and diminished intervals are told in several ways, so none is given");
+        return Ok(Out::Done(list(v)));
+    }
+    let r = pure(i.2);
+    v.extend([rule("pure, in cents", round(cents_of(r), 2)), rule("pure ratio", Expr::str(format!("{}:{}", r.0, r.1))), rule("the piano is wider by", round(piano as f64 - cents_of(r), 2))]);
+    cx.note("100 cents are a semitone, 1200 an octave. A piano is tuned in equal steps; an interval is pure if its frequencies are as small whole numbers");
+    if matches!(i.2 % 12, 1 | 2 | 6 | 10 | 11) { cx.note("There is more than one pure form of this interval, and this is the usual one with 2, 3 and 5") }
+    Ok(Out::Done(list(v)))
+}
+/// What is left over after twelve pure fifths, and between four of them and a pure third.
+pub fn commas(cx: &mut Cx, _: &[Expr]) -> R {
+    cx.note("Pythagorean: by so much twelve pure fifths go beyond seven octaves. Syntonic: by so much four pure fifths go beyond two octaves and a pure major third. 100 cents are a semitone");
+    Ok(Out::Done(list([("Pythagorean comma", (531_441, 524_288)), ("syntonic comma", (81, 80))].map(|(n, r)| rule(n, list([rule("cents", round(cents_of(r), 2)), rule("ratio", Expr::str(format!("{}:{}", r.0, r.1)))]))))))
+}
+/// How often two notes of a piano swell in a second, because their overtones miss each other a little.
+pub fn interval_beats(cx: &mut Cx, a: &[Expr]) -> R {
+    let (p, q) = (note(cx, &a[0])?, note(cx, &a[1])?);
+    if p.octave.is_none() || q.octave.is_none() { return cx.refuse(No::Input, "Say in which octave the notes are, such as A3 and E4: an octave higher they beat twice as fast") }
+    let (low, high) = (p.midi().min(q.midi()), p.midi().max(q.midi()));
+    if low == high { return cx.refuse(No::Input, "This needs two different notes") }
+    let (n, d) = pure(high - low);
+    let (f, g) = (pitch(low as f64), pitch(high as f64));
+    cx.note(say!("Overtone {n} of the lower note and overtone {d} of the higher one would be the same if the interval were pure, {n}:{d}", n, d));
+    cx.note("In equal temperament with A4 at 440 Hz. This is what a tuner of pianos counts");
+    Ok(Out::Done(unit::quantity(round((n as f64 * f - d as f64 * g).abs(), 3), "Hz")))
+}
 /// The same twelve steps in three tunings.
 pub fn tunings(cx: &mut Cx, _: &[Expr]) -> R {
-    const JUST: [(i64, i64); 13] = [(1, 1), (16, 15), (9, 8), (6, 5), (5, 4), (4, 3), (45, 32), (3, 2), (8, 5), (5, 3), (9, 5), (15, 8), (2, 1)];
     const FIFTHS: [(i64, i64); 13] = [(1, 1), (256, 243), (9, 8), (32, 27), (81, 64), (4, 3), (729, 512), (3, 2), (128, 81), (27, 16), (16, 9), (243, 128), (2, 1)];
     let names = ["unison", "minor second", "major second", "minor third", "major third", "perfect fourth", "augmented fourth", "perfect fifth", "minor sixth", "major sixth", "minor seventh", "major seventh", "octave"];
     let ratio = |v: &[(i64, i64)]| list(v.iter().map(|r| Expr::str(format!("{}:{}", r.0, r.1))));
@@ -119,6 +161,19 @@ pub fn bars_time(cx: &mut Cx, a: &[Expr]) -> R {
     let (Some(n), b, q) = (num(&a[0]).filter(|n| *n > 0.0), bpm(cx, &a[1])?, bar(cx, &a[2])?) else { return cx.refuse(No::Input, "This needs a number of bars above 0") };
     beat_said(cx, &a[2]);
     Ok(Out::Done(unit::quantity(round(n * q * 60.0 / b, 3), "s")))
+}
+pub fn beats_in_bar(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some([n, d]) = a[0].args_of("List") else { return cx.refuse(No::Input, "This needs a time signature, such as 4/4") };
+    let (n, d) = (n.as_i64().unwrap_or(4), d.as_i64().unwrap_or(4));
+    let one = crate::read::VALUES.iter().find(|v| v.2 * d == 256).map_or("note", |v| v.0);
+    let mut v = vec![rule("notes counted", Expr::from(n)), rule("each a", Expr::str(one))];
+    // Six, nine and twelve go in groups of three
+    if n > 3 && n % 3 == 0 && d >= 8 {
+        let big = crate::read::VALUES.iter().find(|v| v.2 * d == 512).map_or("note", |v| v.0);
+        v.push(rule("beats that are felt", Expr::from(n / 3)));
+        cx.note(say!("A compound time: three {small}s make one beat, a dotted {big}. In slow music all {n} are counted", small = one, big, n));
+    }
+    Ok(Out::Done(list(v)))
 }
 pub fn bars_in(cx: &mut Cx, a: &[Expr]) -> R {
     let (Some(t), b, q) = (secs(&a[0]), bpm(cx, &a[1])?, bar(cx, &a[2])?) else { return cx.refuse(No::Input, "This needs a time") };

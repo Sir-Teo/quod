@@ -244,6 +244,35 @@ pub fn chord_named(cx: &mut Cx, a: &[Expr]) -> R {
 fn all_known(cx: &Cx, e: &Expr) -> R<Vec<Chord>> {
     e.args().iter().map(|c| chord(cx, c)).collect()
 }
+/// The scales that consist of just these notes; if there is none, those that have them all.
+pub fn scales_of(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = a[0].args().iter().map(|n| note(cx, n)).collect::<R<Vec<_>>>()?;
+    let bits = |v: &[Note]| v.iter().fold(0u32, |b, n| b | 1 << n.class());
+    let want = bits(&v);
+    if want.count_ones() < 4 { return cx.refuse(No::Input, "Give four different notes or more: fewer belong to very many scales") }
+    let (mut same, mut more) = (vec![], vec![]);
+    for m in 0..12 {
+        for scale in (0..SCALES.len()).filter(|k| SCALES[*k].0 != "chromatic") {
+            // G# as it was given, and else Ab: a piano has one key for both
+            let own = v.iter().find(|n| n.class() == m).copied().unwrap_or_else(|| by_midi(m, false));
+            let flat = Key { root: Note { octave: None, ..by_midi(m, true) }, scale };
+            let sharp = Key { root: Note { octave: None, ..own }, scale };
+            // C# or Db: the one that spells more of the notes as they were given, and then the one with fewer signs
+            let fits = |k: &Key| { let n = k.notes(); (v.iter().filter(|x| n.iter().any(|y| (y.letter, y.sharps) == (x.letter, x.sharps))).count(), std::cmp::Reverse(n.iter().map(|x| x.sharps.abs()).sum::<i32>())) };
+            let k = if fits(&flat) > fits(&sharp) { flat } else { sharp };
+            let has = bits(&k.notes());
+            // The first note is the home more often than not
+            let order = (k.root.class() != v[0].class(), scale);
+            if has == want { same.push((order, k)) } else if scale < 4 && has & want == want { more.push((order, k)) }
+        }
+    }
+    let found = if same.is_empty() { &mut more } else { &mut same };
+    if found.is_empty() { return cx.refuse(No::Undefined, "None of the scales that are known here has all of these notes") }
+    found.sort_by_key(|x| x.0);
+    let v: Vec<Expr> = found.iter().map(|x| Expr::str(x.1.name())).collect();
+    cx.note(if same.is_empty() { "Major and minor scales that have all of these notes and others beside them" } else { "Scales of just these notes, those first that begin with the first of them. Which note is the home decides, and the notes alone do not say it" });
+    Ok(Out::Done(list(v)))
+}
 /// The keys to which all of some chords belong, those first that have the first or the last chord as their home.
 pub fn key_of(cx: &mut Cx, a: &[Expr]) -> R {
     let v = all_known(cx, &a[0])?;
@@ -393,6 +422,12 @@ pub fn capo(cx: &mut Cx, a: &[Expr]) -> R {
     let (l, s) = way(first.root, CHORDS[first.sort].2[1].1 == 3, n as i32);
     cx.note("These are the chords that are heard while the hand plays the shapes that were given");
     Ok(Out::Done(list(v.iter().map(|c| Expr::str(c.up(l, s).name())))))
+}
+/// One shape alone, for "capo 3 G shape".
+pub fn capo_one(cx: &mut Cx, a: &[Expr]) -> R {
+    chord(cx, &a[0])?;
+    let Out::Done(v) = capo(cx, &[list([a[0].clone()]), a[1].clone()])? else { return Ok(Out::Same) };
+    Ok(Out::Done(v.args()[0].clone()))
 }
 pub fn capo_for(cx: &mut Cx, a: &[Expr]) -> R {
     let (to, shape) = (major_or_minor(cx, &a[0])?, major_or_minor(cx, &a[1])?);

@@ -19,6 +19,8 @@ a harmonic minor scale	ScaleNotes[{"A", "harmonic minor"}]	Listen ; On a piano
 a minor pentatonic scale	ScaleNotes[{"A", "minor pentatonic"}]	Listen ; On a piano
 e blues scale	ScaleNotes[{"E", "blues"}]	Listen ; On a piano
 d dorian scale	ScaleNotes[{"D", "dorian"}]	Listen ; On a piano
+notes to scale c d e f g a b	ScalesWithNotes[{"C", "D", "E", "F", "G", "A", "B"}]	On a piano
+what scale has the notes a c d e g	ScalesWithNotes[{"A", "C", "D", "E", "G"}]	On a piano
 key signature of d major	KeySignature[{"D", "major"}]	The circle of fifths
 how many flats does a flat major have	KeySignature[{"Ab", "major"}]	The circle of fifths
 how many sharps are in e minor	KeySignature[{"E", "minor"}]	The circle of fifths
@@ -43,6 +45,7 @@ transpose c4 e4 g4 up an octave	TransposeNotes[{"C4", "E4", "G4"}, {"up", "octav
 transpose the notes D F A down a perfect fifth	TransposeNotes[{"D", "F", "A"}, {"down", "perfect fifth"}] ; TransposeNotes[{"D", "F"}, {"down", "perfect fifth"}]	
 capo 3 g d em c	CapoChords[{"G", "D", "Em", "C"}, 3]	
 C G Am F with capo on 2	CapoChords[{"C", "G", "Am", "F"}, 2]	
+capo 3 g shape	CapoChord["G", 3]	Its notes ; Listen ; On a guitar ; On a piano
 capo to play in B flat with G shapes	CapoFret[{"Bb", "major"}, {"G", "major"}]	
 concert pitch of a written C on alto sax	SoundingNote["C", "alto saxophone"]	Its notes ; Listen ; On a guitar ; On a piano
 what note sounds when a trumpet plays a D	SoundingNote["D", "trumpet"]	Its notes ; Listen ; On a guitar ; On a piano
@@ -62,6 +65,10 @@ minor third below A4	NoteBelow["A4", "minor third"]
 how many semitones in a perfect fifth	IntervalSemitones["perfect fifth"]	Listen
 half steps in an octave	IntervalSemitones["octave"]	Listen
 tritone in semitones	IntervalSemitones["augmented fourth"]	Listen
+how many cents is a fifth	IntervalCents["perfect fifth"]	Listen
+frequency ratio of an octave	IntervalCents["octave"]	Listen
+pythagorean comma in cents	TuningCommas[]	
+beats per second of an equal tempered fifth a3 e4	IntervalBeats["A3", "E4"]	
 which interval is 7 semitones	IntervalName[7]	
 enharmonic equivalent of c sharp	NoteNamesAbroad["C#"]	
 what is H in music	NoteNamesAbroad["B"]	
@@ -75,6 +82,7 @@ what note is 440 hz	NearestNote[Quantity[440, "Hz"], Quantity[440, "Hz"]]	Listen
 nearest note to 450 hz	NearestNote[Quantity[450, "Hz"], Quantity[440, "Hz"]]	Listen
 cents between 440 hz and 432 hz	CentsBetween[Quantity[440, "Hz"], Quantity[432, "Hz"]]	
 cents from 440 hz to 880 hz	CentsBetween[Quantity[440, "Hz"], Quantity[880, "Hz"]]	
+difference in cents between 440 and 442 hz	CentsOfTwo[{Quantity[440, "Hz"], Quantity[442, "Hz"]}]	
 midi number of middle c	MidiNumber["C4"]	
 a4 midi	MidiNumber["A4"]	
 midi note 60	NoteOfMidi[60]	
@@ -90,6 +98,7 @@ bpm 128 length of 32 bars	BarsDuration[32, 128, {4, 4}]
 how long are 16 bars at 120 bpm	BarsDuration[16, 120, {4, 4}]	
 8 bars of 3/4 at 90 bpm	BarsDuration[8, 90, {3, 4}]	
 how long is a bar at 120 bpm	BarsDuration[1, 120, {4, 4}]	
+how many beats in 6/8 bar	BeatsInBar[{6, 8}]	
 how many bars in 3 minutes at 120 bpm	BarsInTime[Quantity[3, "minutes"], 120, {4, 4}]	
 what tempo if 4 bars last 8 seconds	TempoFromBars[4, Quantity[8, "seconds"], {4, 4}]	
 pitch change from 120 to 128 bpm	SpeedAndPitch[120, 128]	

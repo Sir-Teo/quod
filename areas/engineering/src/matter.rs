@@ -180,7 +180,7 @@ pub fn stronger(cx: &mut Cx, a: &[Expr]) -> R {
 }
 
 /// What people often ask about and this table does not have.
-const MISSING: &[&str] = &["brass", "cast iron", "wrought iron", "iron", "concrete", "glass", "nylon", "abs", "pla", "petg", "acrylic", "plexiglass", "polycarbonate", "plastic", "pvc", "carbon fibre", "carbon fiber", "kevlar", "rubber", "lead", "zinc", "nickel", "tungsten", "gold", "silver", "tin", "plywood", "mdf", "bamboo", "granite", "brick", "bone", "spider silk", "graphene", "stone", "marble"];
+const MISSING: &[&str] = &["brass", "cast iron", "wrought iron", "iron", "concrete", "glass", "nylon", "abs", "pla", "petg", "acrylic", "plexiglass", "polycarbonate", "plastic", "pvc", "carbon fibre", "carbon fiber", "kevlar", "rubber", "lead", "zinc", "nickel", "tungsten", "gold", "silver", "tin", "plywood", "mdf", "bamboo", "granite", "brick", "bone", "spider silk", "graphene", "stone", "marble", "s235", "s235jr", "s275", "s355", "s355j2", "st37", "st52", "c45", "42crmo4"];
 pub fn is_missing(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| MISSING.contains(&t))
 }

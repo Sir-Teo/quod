@@ -149,6 +149,8 @@ pub fn is_chord(e: &Expr) -> bool {
 }
 /// `C major`, not only `C`: what can be understood without the word "chord".
 pub fn read_full_chord(t: &str) -> Option<Expr> {
+    // "diminished 7th chord on B" for "B diminished 7th"
+    if let Some((kind, root)) = [" chord on ", " triad on ", " chord built on ", " triad built on "].iter().find_map(|w| t.split_once(w)) { return read_full_chord(&format!("{} {}", root.trim(), kind.trim().trim_start_matches("a "))) }
     let (_, rest) = letter(t.trim())?;
     (!rest.trim().is_empty()).then(|| read_chord(t)).flatten()
 }
@@ -254,7 +256,7 @@ pub fn said_way(e: &Expr) -> String {
 }
 pub fn read_instrument(t: &str) -> Option<Expr> {
     let low = fold(t);
-    let low = low.trim().trim_start_matches("the ").trim_start_matches("a ").trim_start_matches("an ").trim_start_matches("bb ").trim_start_matches("eb ");
+    let low = low.trim().trim_start_matches("the ").trim_start_matches("a ").trim_start_matches("an ").trim_start_matches("bb ").trim_start_matches("eb ").trim_start_matches("b flat ").trim_start_matches("e flat ");
     let low = low.replace("sax", "saxophone").replace("saxophoneophone", "saxophone");
     let name = one_of(&low, &[("French horn", "horn|french horn|horn in f|f horn"), ("clarinet in A", "a clarinet|clarinet in a"), ("trumpet", "cornet|flugelhorn|trumpet in b flat"), ("clarinet", "b flat clarinet|clarinet in b flat"), ("English horn", "cor anglais|english horn"), ("double bass", "bass guitar|contrabass|electric bass|upright bass")]).unwrap_or(&low);
     TRANSPOSING.iter().find(|i| i.0 == name).map(|i| Expr::str(i.0))
