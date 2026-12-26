@@ -39,6 +39,10 @@ pub fn plain(t: &str) -> String {
     let w: Vec<&str> = t.split_whitespace().collect();
     w.strip_prefix(&["the"]).unwrap_or(&w).join(" ")
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn known(sort: char, f: &mut dyn FnMut(&str)) {
+    NAMES.lines().filter_map(|l| l.strip_prefix(sort)?.strip_prefix(' ')).for_each(|l| l.split('|').for_each(&mut *f))
+}
 /// The first name of the line that has this one. A plural ending may be left on.
 pub fn named(sort: char, t: &str) -> Option<&'static str> {
     let t = plain(t);

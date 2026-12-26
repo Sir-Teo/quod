@@ -60,6 +60,10 @@ pub fn read(t: &str) -> Option<Expr> {
     if a < z || a > 300 { return None }
     Some(text(format!("{}-{a}{state}", symbol(z))))
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    elements().map(|e| e.2).chain(["aluminum", "sulphur", "cesium"]).for_each(f)
+}
 /// Without a word beside it: the F-16 is no fluorine and vitamin B12 no boron, so a symbol needs its hyphen and an hour of life.
 pub fn read_alone(t: &str) -> Option<Expr> {
     let e = read(t)?;

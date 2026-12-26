@@ -10,12 +10,15 @@ cargo rustc --profile web --target wasm32-unknown-unknown -p quod-wasm --lib -- 
 cargo build --profile web --target wasm32-unknown-unknown -p quod-notebook --lib --features host
 RUSTFLAGS= cargo build --release -p quod-split -p quod-data
 # The tables that their crates call a pack (crates/quod-area/src/pack.rs) lie beside the engine, one file each
-target/release/quod-data packs web/packs areas/* crates/quod-facts
+target/release/quod-data packs web/packs areas/* crates/quod-facts crates/quod-prove
 # What everyday questions run makes the first half. Node finds it out for this very engine, down to the branches of its
 # functions; the list that is kept here names functions only and may be older, which costs time and never an answer
 HOT=scripts/hot.txt
 if command -v node > /dev/null && node scripts/hot.js target/hot.txt; then HOT=target/hot.txt; fi
-target/release/quod-split $T/quod_wasm.wasm $HOT web/core.wasm web/rest.wasm
+target/release/quod-split $T/quod_wasm.wasm $HOT web/core.wasm web/rest.wasm target/costs.tsv
 target/release/quod-split $T/quod_notebook.wasm web/notebook.wasm
+# What each area and each crate costs the first half, compressed; the build fails if the whole is above the limit. A new area
+# should cost it a few KB: docs/AREAS.md, "What an area costs"
+RUSTFLAGS= cargo run --profile quick -p quod-all -- size target/costs.tsv web/core.wasm 2600000
 # The documentation: every example is worked out anew. It fails if one of them no longer gives what it did or a link leads nowhere
 RUSTFLAGS= cargo run --profile quick -p quod-all -- docs web/docs

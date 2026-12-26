@@ -1,6 +1,7 @@
 //! A proof file as a Lean 4 file. Every step becomes a theorem of its own, in the words of `proof/lean/Quod.lean`, which goes in
 //! front, so the result needs nothing but Lean. The same as `proof/lean/judge.py`, for files that this crate has written.
 use crate::term::*;
+use quod_area::{pack, Pack};
 use quod_num::{Int, Rat};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
@@ -293,6 +294,7 @@ impl Reader {
         format!("s_{n}_out {} {}", a.values.join(" "), a.proofs.join(" ")).trim().to_string()
     }
 }
+static WORDS: Pack = pack!("../../../proof/lean/Quod.lean");
 /// The Lean file for a proof file of this crate, ready to run
 pub fn lean(proof: &str) -> Option<String> {
     let mut r = Reader::default();
@@ -300,5 +302,5 @@ pub fn lean(proof: &str) -> Option<String> {
     for l in proof.lines().filter(|l| l.starts_with("letter ")) { r.line(l)?; }
     for l in proof.lines().filter(|l| !l.starts_with("letter ")) { r.line(l)?; }
     let about: Vec<&str> = proof.lines().skip(1).map_while(|l| l.strip_prefix("# ")).collect();
-    Some(format!("/-\n{}\n\nWritten by Quod. To check it: `lean THIS_FILE` with Lean 4 (tried with 4.37.1), without Mathlib. The first part gives the words their\nmeaning; what comes after it is the proof, one theorem for each step.\n-/\n\n{}\nnamespace QuodProof\nset_option linter.unusedVariables false\n\n{}\n\nend QuodProof\n", about.join("\n").replace("-/", "- /"), include_str!("../../../proof/lean/Quod.lean"), r.out.join("\n")))
+    Some(format!("/-\n{}\n\nWritten by Quod. To check it: `lean THIS_FILE` with Lean 4 (tried with 4.37.1), without Mathlib. The first part gives the words their\nmeaning; what comes after it is the proof, one theorem for each step.\n-/\n\n{}\nnamespace QuodProof\nset_option linter.unusedVariables false\n\n{}\n\nend QuodProof\n", about.join("\n").replace("-/", "- /"), WORDS.text(), r.out.join("\n")))
 }

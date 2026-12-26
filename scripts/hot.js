@@ -34,21 +34,27 @@ const ASK = [...TYPED, ...LATER, ...SETS.flatMap(f => fs.readFileSync(path.join(
 
 // So many of the questions from the tests may need the second half: those that would bring the most into the first one that
 // few others use. The ones that are typed above are all answered without it.
-const SPARED = 0.085;
+const SPARED = 0.08;
 
 // As web/worker.js says who asks: the date, the language and the time
 const HEAD = '2026-12-31 en-GB 1798711200';
 
 /** The exports of a module; `seen` hears the names of the packs that are read. */
-async function load(module, more, seen = () => {}) {
+async function load(module, seen = () => {}) {
   const pack = (at, n) => {
     const name = new TextDecoder().decode(new Uint8Array(w.memory.buffer, at, n)), b = fs.readFileSync(path.join(WEB, 'packs', `${name}.pack`));
     seen(name);
     const p = w.quod_input(b.length);
     new Uint8Array(w.memory.buffer, p, b.length).set(b);
   };
-  const w = (await WebAssembly.instantiate(module, { env: { quod_now: () => performance.now() / 1000, quod_pack: pack, ...more } })).exports;
+  const w = (await WebAssembly.instantiate(module, { env: { quod_now: () => performance.now() / 1000, quod_pack: pack } })).exports;
   return w;
+}
+/** The second half for a first one: see web/worker.js. */
+function join(core, rest) {
+  const from = Object.entries(core).find(e => e[0].startsWith('quod-'))[1].value, all = { ...core };
+  for (let k = from; k < core.table.length; k++) all[(k - from).toString(16)] = core.table.get(k);
+  new WebAssembly.Instance(rest, { core: all });
 }
 function ask(w, q) {
   const input = t => {
@@ -74,12 +80,18 @@ function ask(w, q) {
     const read = f => new WebAssembly.Module(fs.readFileSync(f)), whole = await load(read(WHOLE)), core = read(path.join(WEB, 'core.wasm')), second = read(path.join(WEB, 'rest.wasm'));
     let late = [], wrong = 0, packs = [];
     for (const q of ASK) {
-      let rest = false;
-      const w = await load(core, { quod_load() { rest = true; new WebAssembly.Instance(second, { core: w }); } }, n => packs.push(`${q} (${n.replace(/-[0-9a-f]+$/, '')})`));
-      if (ask(w, q) !== ask(whole, q)) { wrong++; console.log(`  another answer: ${q}`); }
-      if (rest) late.push(q);
+      const one = () => load(core, n => packs.push(`${q} (${n.replace(/-[0-9a-f]+$/, '')})`));
+      let w = await one(), said;
+      try { said = ask(w, q); } catch {
+        late.push(q);
+        w = await one();
+        join(w, second);
+        said = ask(w, q);
+      }
+      if (said !== ask(whole, q)) { wrong++; console.log(`  another answer: ${q}`); }
     }
     console.log(`${ASK.length - late.length} of ${ASK.length} questions are answered by the core alone${late.length ? `, and not: ${late.slice(0, 40).join(' | ')}` : ''}`);
+    packs = [...new Set(packs)];
     console.log(`${packs.length} fetch a table: ${packs.join(' | ')}`);
     // More than a few means that the list does not belong to this engine, and everybody waits for all of it
     process.exitCode = wrong || late.length > ASK.length / 10 ? 1 : 0;

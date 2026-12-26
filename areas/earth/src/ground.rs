@@ -347,6 +347,10 @@ fn age(t: &str) -> Option<Age> {
     let t = match bare { "ice age" | "tertiary" => return None, "palaeozoic" => "paleozoic", "palaeogene" => "paleogene", "palaeocene" => "paleocene", "archaean" => "archean", "late cretaceous" => "upper cretaceous", "late jurassic" => "upper jurassic", "early jurassic" => "lower jurassic", "early cretaceous" => "lower cretaceous", b => b };
     ages().find(|a| plain(a.name) == t)
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn age_names(f: &mut dyn FnMut(&str)) {
+    ages().map(|a| a.name).chain(["palaeozoic", "palaeogene", "palaeocene", "archaean"]).for_each(f)
+}
 pub fn read_age(t: &str) -> Option<Expr> {
     age(t).map(|a| Expr::str(a.name))
 }

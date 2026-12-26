@@ -7,7 +7,7 @@
 use crate::read;
 use crate::table::{Bad, Does, KindRow, Table};
 use crate::{link, Nowhere};
-use quod_area::{Area, Body, BASICS, FORMS, MEASURES};
+use quod_area::{signs, Area, Body, BASICS, FORMS, MEASURES};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -40,6 +40,11 @@ pub(crate) enum Part {
     /// What the values of each kind can look like: see `Table::shape`.
     Takes,
     TakesAt,
+    /// The signs of the kinds that are asked about whole texts, and the names that they know: see `quod_area::signs`.
+    Signs,
+    SignsAt,
+    Heads,
+    HeadsAt,
     /// Entries that take a pasted text.
     Pasted,
     /// Entries that a person has read as they are now.
@@ -60,15 +65,15 @@ pub(crate) enum Part {
     Shown,
     ShownAt,
     Prelude,
-    /// The words of all phrases, how often each occurs in all wordings, and the phrases that have it.
+    /// The words of all phrases, how many phrases say in `Always` that they need each, and the phrases that are looked up under
+    /// it: each stands under the rarest word that it cannot do without, or under those of a choice.
     Words,
     WordsAt,
     Seen,
     Asks,
     AsksAt,
-    /// The phrases: see `Ask`. And how many wordings they have.
+    /// Two numbers for each phrase: its form, and its place among the questions of the form.
     Phrases,
-    Wordings,
     /// For each phrase the words that stand in every wording, and those of the choice that is met most seldom, marked with `ONE`.
     Always,
     AlwaysAt,
@@ -78,9 +83,14 @@ pub(crate) enum Part {
     LabelsAt,
     Labelled,
     LabelledAt,
-    /// Every word that a formula or a letter of one has.
+    /// Every word that a formula or a letter of one has and no phrase.
     Spoken,
     SpokenAt,
+}
+impl From<Part> for usize {
+    fn from(p: Part) -> usize {
+        p as usize
+    }
 }
 /// What a start knows of a kind without its entry.
 pub(crate) mod flag {
@@ -97,24 +107,24 @@ const PARTS: usize = Part::SpokenAt as usize + 1;
 /// How a part is written in the packed index, which is what a browser downloads.
 enum Way {
     Text,
+    /// Texts, each in a line. The part behind it says where they begin and follows from them.
+    Lines,
     /// Rows of so many numbers, column by column, each as the step from the one above.
     Steps(usize),
-    /// Each number for itself, with the highest bit last.
-    Plain,
+    /// Not like this: see [`packed`].
+    Other,
 }
 fn way(p: usize) -> Way {
+    let one = |v: &[Part]| v.iter().any(|t| *t as usize == p);
     match p {
-        _ if [Part::KindNames, Part::Names, Part::Shown, Part::Prelude, Part::Words, Part::Labels, Part::Spoken].iter().any(|t| *t as usize == p) => Way::Text,
-        _ if p == Part::Always as usize || p == Part::Seen as usize => Way::Plain,
-        _ if p == Part::Things as usize => Way::Steps(2),
-        _ if p == Part::Turns as usize => Way::Steps(3),
-        _ if p == Part::Phrases as usize => Way::Steps(PHRASE),
-        _ if p == Part::Calls as usize => Way::Steps(7),
+        _ if one(&[Part::Prelude]) => Way::Text,
+        _ if one(&[Part::Labels, Part::Spoken, Part::Signs]) => Way::Lines,
+        _ if one(&[Part::Things]) => Way::Steps(2),
+        _ if one(&[Part::Turns]) => Way::Steps(3),
+        _ if (Part::KindNames as usize..=Part::KindAt as usize).contains(&p) || (Part::Names as usize..=Part::NamedAt as usize).contains(&p) || (Part::Calls as usize..=Part::ShownAt as usize).contains(&p) || (Part::Words as usize..=Part::AlwaysAt as usize).contains(&p) || one(&[Part::LabelsAt, Part::SpokenAt, Part::SignsAt]) => Way::Other,
         _ => Way::Steps(1),
     }
 }
-/// The numbers of a phrase. The last is what `Always` and `Seen` say already.
-const PHRASE: usize = 4;
 /// Only to know that nothing has a name: whoever finds it looks at the table itself.
 pub(crate) fn hash(t: &str) -> usize {
     t.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193)) as usize
@@ -133,15 +143,10 @@ pub(crate) struct Call {
     /// Does calculus or a plot know more about it?
     pub maths: bool,
 }
-/// The wordings of a phrase, without having written them out.
-pub(crate) struct Ask {
-    pub form: usize,
-    /// Its place among the phrases of the form.
-    pub k: usize,
-    /// The number of its first wording.
-    pub number: u32,
-    /// How often its rarest word occurs that stands in every wording.
-    pub least: u32,
+impl Call {
+    fn bits(&self) -> usize {
+        self.searches as usize | (self.binding as usize) << 1 | (self.maths as usize) << 2
+    }
 }
 #[derive(Clone, Copy, PartialEq)]
 pub struct Index([&'static [u8]; PARTS]);
@@ -218,37 +223,93 @@ impl Index {
         }
         (head.len() == PARTS + 1 && head.at(PARTS) == b.len()).then_some(Index(parts))
     }
-    /// What [`packed`] made smaller, as it was. It takes a millisecond, and the program keeps it.
+    /// What [`packed`] made smaller, as it was. It takes a few milliseconds, and the program keeps it.
     pub fn open(b: &[u8]) -> Option<Index> {
-        let mut m = Making(vec![vec![]; PARTS]);
-        let mut at = 0;
-        for (p, part) in m.0.iter_mut().enumerate() {
-            let n = number(b, &mut at)? as usize;
-            if let Way::Text = way(p) {
-                *part = b.get(at..at + n)?.to_vec();
-                at += n;
-                continue;
-            }
-            *part = vec![0; 4 * n];
-            let w = if let Way::Steps(w) = way(p) { w } else { 1 };
-            for c in 0..w {
-                let mut last = 0u32;
-                for x in part.chunks_exact_mut(4).skip(c).step_by(w) {
-                    let v = number(b, &mut at)?;
-                    last = if let Way::Plain = way(p) { v.rotate_right(1) } else { last.wrapping_add(v >> 1 ^ (v & 1).wrapping_neg()) };
-                    x.copy_from_slice(&last.to_le_bytes());
+        let (mut m, mut r) = (Making(vec![vec![]; PARTS]), Packed(b, 0));
+        for p in 0..PARTS {
+            match way(p) {
+                Way::Text => m.0[p] = r.text()?.into(),
+                Way::Lines => m.texts(p, r.text()?.split_terminator('\n')),
+                Way::Steps(w) => {
+                    let n = r.number()?;
+                    let mut v = vec![0; n];
+                    for c in 0..w {
+                        let mut last = 0u32;
+                        for x in v.iter_mut().skip(c).step_by(w) {
+                            let step = r.number()? as u32;
+                            last = last.wrapping_add(step >> 1 ^ (step & 1).wrapping_neg());
+                            *x = last as usize;
+                        }
+                    }
+                    m.row(p, v);
                 }
+                Way::Other => {}
             }
         }
-        let mut phrases = std::mem::take(&mut m.0[Part::Phrases as usize]);
-        let at_of = |p: Part, k: usize| m.0[p as usize].get(4 * k..4 * k + 4).map_or(0, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
-        for (k, r) in phrases.chunks_exact_mut(4 * PHRASE).enumerate() {
-            let words = (at_of(Part::AlwaysAt, k)..at_of(Part::AlwaysAt, k + 1)).map(|j| at_of(Part::Always, j));
-            let least = words.filter(|w| *w < ONE).map(|w| at_of(Part::Seen, w) as u32).min().unwrap_or(u32::MAX);
-            r[4 * PHRASE - 4..].copy_from_slice(&least.to_le_bytes());
+        // The kinds
+        let kinds: Vec<&str> = r.text()?.split_terminator('\n').collect();
+        m.kinds(&kinds);
+        // The names of the forms, a new one or one from before
+        let now = m.so_far();
+        let first = now.row(Part::First);
+        let names: Vec<&str> = r.text()?.split_terminator('\n').collect();
+        let (mut named, mut new) = (vec![vec![]; names.len()], 0);
+        for f in 0..first.at(first.len().checked_sub(1)?) {
+            let back = r.number()?;
+            named.get_mut(new - back.min(new))?.push(f);
+            new += (back == 0) as usize;
         }
-        m.0[Part::Phrases as usize] = phrases;
-        (at == b.len()).then(|| m.so_far())
+        let order = sorted(&names);
+        m.texts(Part::Names, order.iter().map(|k| names[*k]));
+        m.lists(Part::Named, order.iter().map(|k| &named[*k]));
+        // How they are called
+        let mut calls: Vec<(String, Vec<usize>)> = vec![];
+        let mut last = 0;
+        for _ in 0..r.number()? {
+            last += r.number()?;
+            calls.push(((*kinds.get(last)?).into(), vec![0, now.row(Part::Kinds).at(last)]));
+        }
+        for (place, k) in inverse(&order).into_iter().zip(0..) {
+            let of = match r.number()? { 0 => continue, 1 => "", _ => "Of" };
+            calls.push((format!("{}{of}", names[k]), vec![place + 1, first.below(*named[k].first()?)]));
+        }
+        for c in 1..7 {
+            for (_, v) in &mut calls {
+                let x = r.number()?;
+                if c == 1 { v[1] += x } else { v.push(x) }
+            }
+        }
+        m.calls(calls);
+        // The phrases, and the words that each needs
+        let mut phrases = vec![];
+        for f in 0..first.at(first.len() - 1) {
+            (0..r.number()?).for_each(|k| phrases.extend([f, k]));
+        }
+        let words: Vec<&str> = r.text()?.split_terminator('\n').collect();
+        let place = inverse(&sorted(&words));
+        let (mut always, mut said, mut new) = (vec![], vec![], 0);
+        for _ in 0..phrases.len() / 2 {
+            let n = r.number()?;
+            let (new_ones, before) = (n / 16, if n % 16 == 15 { 15 + r.number()? } else { n % 16 });
+            let mut marks = vec![];
+            for _ in 0..(new_ones + before).div_ceil(24) { marks.push(r.number()?) }
+            let (mut old, mut last) = (vec![], said.len());
+            for _ in 0..before {
+                last = last.checked_sub(r.number()? + 1)?;
+                old.push(said[last]);
+            }
+            old.extend(new..new + new_ones);
+            new += new_ones;
+            let mut v = old.iter().enumerate().map(|(k, w)| Some(place.get(*w)? + if marks[k / 24] >> (k % 24) & 1 > 0 { ONE } else { 0 })).collect::<Option<Vec<_>>>()?;
+            v.sort();
+            always.push(v);
+            said.extend(old);
+        }
+        m.row(Part::Phrases, phrases);
+        let mut order: Vec<&str> = words;
+        order.sort();
+        m.words(&order, &always);
+        (r.1 == b.len()).then(|| m.so_far())
     }
     pub(crate) fn row(&self, p: Part) -> Row {
         Row(self.0[p as usize])
@@ -271,9 +332,10 @@ impl Index {
         let x = |j: usize| r.at(7 * k + j);
         Call { name: x(0).checked_sub(1), entry: x(1), args: (x(2), x(3)), revision: x(4) as u32, attrs: x(5) as u32, searches: x(6) & 1 > 0, binding: x(6) & 2 > 0, maths: x(6) & 4 > 0 }
     }
-    pub(crate) fn ask(&self, k: usize) -> Ask {
+    /// The form that has the phrase with this number, and its place among the questions of the form.
+    pub(crate) fn ask(&self, k: usize) -> (usize, usize) {
         let r = self.row(Part::Phrases);
-        Ask { form: r.at(4 * k), k: r.at(4 * k + 1), number: r.at(4 * k + 2) as u32, least: r.at(4 * k + 3) as u32 }
+        (r.at(2 * k), r.at(2 * k + 1))
     }
     /// The tables in which a row may have this name, without those that are packed.
     pub(crate) fn tables(&self, name: &str) -> impl Iterator<Item = usize> {
@@ -285,54 +347,137 @@ impl Index {
         }
         (lo..r.len() / 2).take_while(move |k| r.at(2 * k) == h).map(move |k| r.at(2 * k + 1))
     }
+    /// May the kind with this number read a whole text? Without signs and names it may read every one.
+    pub(crate) fn may(&self, kind: usize, raw: &str) -> bool {
+        let (signs, names) = (self.texts(Part::Signs).get(kind), self.list(Part::Heads, kind));
+        signs.is_empty() && names.len() == 0 || signs::may(signs, raw, |h| names.at(names.below(h)) == h)
+    }
     pub(crate) fn asks(&self) -> usize {
-        self.row(Part::Phrases).len() / 4
+        self.row(Part::Phrases).len() / 2
     }
 }
-/// Reads a number of [`packed`]: seven bits in each byte, the lowest first.
-fn number(b: &[u8], at: &mut usize) -> Option<u32> {
-    let mut v = 0;
-    for k in 0..5 {
-        let x = *b.get(*at)?;
-        *at += 1;
-        v |= u32::from(x & 127) << (7 * k);
-        if x < 128 {
-            return Some(v);
+/// Texts in the order of the alphabet, by their places.
+fn sorted(v: &[&str]) -> Vec<usize> {
+    let mut o: Vec<usize> = (0..v.len()).collect();
+    o.sort_unstable_by_key(|k| v[*k]);
+    o
+}
+/// Where each number of an order stands in it.
+fn inverse(order: &[usize]) -> Vec<usize> {
+    let mut v = vec![0; order.len()];
+    order.iter().enumerate().for_each(|(n, k)| v[*k] = n);
+    v
+}
+/// Reads what [`packed`] writes.
+struct Packed<'a>(&'a [u8], usize);
+impl<'a> Packed<'a> {
+    /// Seven bits in each byte, the lowest first.
+    fn number(&mut self) -> Option<usize> {
+        let mut v = 0u32;
+        for k in 0..5 {
+            let x = *self.0.get(self.1)?;
+            self.1 += 1;
+            v |= u32::from(x & 127) << (7 * k);
+            if x < 128 {
+                return Some(v as usize);
+            }
         }
+        None
     }
-    None
+    fn text(&mut self) -> Option<&'a str> {
+        let n = self.number()?;
+        let t = std::str::from_utf8(self.0.get(self.1..self.1 + n)?).ok()?;
+        self.1 += n;
+        Some(t)
+    }
 }
-/// An index that [`make`] made, in a good half of the room and better to compress. The browser downloads it before it can
-/// answer anything.
+/// An index that [`make`] made, in a third of the room and better to compress. The browser downloads it before it can answer
+/// anything, so whatever follows from something else is left out, and what lies together in the areas lies together here: a
+/// name or a word says more about its neighbours than the alphabet does.
 pub fn packed(index: &Index) -> Vec<u8> {
     let mut out = vec![];
+    let lines = |out: &mut Vec<u8>, v: Vec<&str>| text(out, &v.iter().flat_map(|t| [t, "\n"]).collect::<String>());
     for (p, part) in index.0.iter().enumerate() {
-        let r = Row(part);
-        let w = match way(p) {
-            Way::Text => {
-                put(&mut out, part.len() as u32);
-                out.extend(*part);
-                continue;
+        match way(p) {
+            Way::Text => { put(&mut out, part.len()); out.extend(*part) }
+            Way::Lines => lines(&mut out, Texts(part, Row(index.0[p + 1])).iter().collect()),
+            Way::Steps(w) => {
+                let r = Row(part);
+                put(&mut out, r.len());
+                for c in 0..w {
+                    let mut last = 0;
+                    for x in (c..r.len()).step_by(w).map(|k| r.at(k) as u32) {
+                        let step = x.wrapping_sub(last) as i32;
+                        put(&mut out, (step << 1 ^ step >> 31) as u32 as usize);
+                        last = x;
+                    }
+                }
             }
-            Way::Steps(w) => w,
-            Way::Plain => 1,
-        };
-        put(&mut out, r.len() as u32);
-        for c in 0..w {
-            let mut last = 0;
-            for x in (c..r.len()).step_by(w).map(|k| r.at(k) as u32) {
-                put(&mut out, match way(p) {
-                    Way::Plain => x.rotate_left(1),
-                    _ if p == Part::Phrases as usize && c == PHRASE - 1 => 0,
-                    _ => { let step = x.wrapping_sub(last) as i32; (step << 1 ^ step >> 31) as u32 }
-                });
-                last = x;
-            }
+            Way::Other => {}
         }
     }
+    let kinds = index.row(Part::KindAt).iter().map(|k| index.texts(Part::KindNames).get(k)).collect();
+    lines(&mut out, kinds);
+    // The names in the order of the forms
+    let (first, names) = (index.row(Part::First), index.texts(Part::Names));
+    let mut of = vec![0; first.at(first.len() - 1)];
+    (0..names.len()).for_each(|n| index.list(Part::Named, n).iter().for_each(|f| of[f] = n));
+    let (mut order, mut place, mut back) = (vec![], vec![None; names.len()], vec![]);
+    for n in of {
+        put(&mut back, place[n].map_or(0, |k| order.len() - k));
+        if place[n].is_none() { place[n] = Some(order.len()); order.push(n) }
+    }
+    lines(&mut out, order.iter().map(|n| names.get(*n)).collect());
+    out.extend(back);
+    // The calls, first those of kinds that no function makes
+    let shown = index.texts(Part::Shown);
+    let calls: Vec<(&str, Call)> = (0..shown.len()).map(|k| (shown.get(k), index.call(k))).collect();
+    let kind = |t: &str| index.texts(Part::KindNames).find(t).map(|k| index.row(Part::KindOf).at(k));
+    let mut all: Vec<(usize, &Call)> = calls.iter().filter(|c| c.1.name.is_none()).filter_map(|c| Some((kind(c.0)?, &c.1))).collect();
+    all.sort_by_key(|c| c.0);
+    put(&mut out, all.len());
+    all.iter().fold(0, |last, c| { put(&mut out, c.0 - last); c.0 });
+    all.iter_mut().for_each(|c| c.0 = index.row(Part::Kinds).at(c.0));
+    for n in &order {
+        let one = calls.iter().find(|c| c.1.name == Some(*n));
+        put(&mut out, one.map_or(0, |c| if c.0 == names.get(*n) { 1 } else { 2 }));
+        all.extend(one.map(|c| (first.below(index.list(Part::Named, *n).at(0)), &c.1)));
+    }
+    for c in 1..7 {
+        all.iter().for_each(|(at, x)| put(&mut out, [x.entry - at, x.args.0, x.args.1, x.revision as usize, x.attrs as usize, x.bits()][c - 1]));
+    }
+    // The phrases: how many each form has, and for each the words that it needs. A word that was needed before is found by how
+    // many others were said since
+    let mut many = vec![0; first.at(first.len() - 1)];
+    (0..index.asks()).for_each(|k| many[index.ask(k).0] += 1);
+    many.into_iter().for_each(|n| put(&mut out, n));
+    let words = index.texts(Part::Words);
+    let (mut order, mut last, mut now, mut needs) = (vec![], vec![0; words.len()], 1, vec![]);
+    for k in 0..index.asks() {
+        let (mut v, new): (Vec<usize>, Vec<usize>) = index.list(Part::Always, k).iter().partition(|w| last[w % ONE] > 0);
+        v.sort_by_key(|w| std::cmp::Reverse(last[w % ONE]));
+        put(&mut needs, 16 * new.len() + v.len().min(15));
+        if v.len() > 14 { put(&mut needs, v.len() - 15) }
+        order.extend(new.iter().map(|w| w % ONE));
+        let (mut from, old) = (now, v.len());
+        v.extend(new);
+        // Which of them stand for a choice
+        v.chunks(24).for_each(|v| put(&mut needs, v.iter().enumerate().map(|(k, w)| (*w >= ONE) as usize * (1 << k)).sum()));
+        for (k, w) in v.iter().map(|w| w % ONE).enumerate() {
+            if k < old { put(&mut needs, from - last[w] - 1); from = last[w] }
+        }
+        for w in v { last[w % ONE] = now; now += 1; }
+    }
+    order.extend((0..words.len()).filter(|w| last[*w] == 0));
+    lines(&mut out, order.into_iter().map(|w| words.get(w)).collect());
+    out.extend(needs);
     out
 }
-fn put(out: &mut Vec<u8>, mut v: u32) {
+fn text(out: &mut Vec<u8>, t: &str) {
+    put(out, t.len());
+    out.extend(t.bytes());
+}
+fn put(out: &mut Vec<u8>, mut v: usize) {
     while v > 127 {
         out.push(v as u8 | 128);
         v >>= 7;
@@ -342,17 +487,18 @@ fn put(out: &mut Vec<u8>, mut v: u32) {
 /// An index while it is made.
 struct Making(Vec<Vec<u8>>);
 impl Making {
-    fn row(&mut self, p: Part, v: impl IntoIterator<Item = usize>) {
-        self.0[p as usize] = v.into_iter().flat_map(|n| u32::try_from(n).unwrap_or(u32::MAX).to_le_bytes()).collect();
+    fn row(&mut self, p: impl Into<usize>, v: impl IntoIterator<Item = usize>) {
+        self.0[p.into()] = v.into_iter().flat_map(|n| u32::try_from(n).unwrap_or(u32::MAX).to_le_bytes()).collect();
     }
-    fn texts<'a>(&mut self, p: Part, v: impl IntoIterator<Item = &'a str>) {
+    fn texts<'a>(&mut self, p: impl Into<usize>, v: impl IntoIterator<Item = &'a str>) {
+        let p = p.into();
         let (mut all, mut at) = (String::new(), vec![0]);
         for t in v {
             all += t;
             at.push(all.len());
         }
-        self.0[p as usize] = all.into_bytes();
-        self.0[p as usize + 1] = at.into_iter().flat_map(|n| (n as u32).to_le_bytes()).collect();
+        self.0[p] = all.into_bytes();
+        self.row(p + 1, at);
     }
     fn lists<'a>(&mut self, p: Part, v: impl IntoIterator<Item = &'a Vec<usize>>) {
         let (mut all, mut at) = (vec![], vec![0]);
@@ -361,7 +507,35 @@ impl Making {
             at.push(all.len());
         }
         self.row(p, all);
-        self.0[p as usize + 1] = at.into_iter().flat_map(|n| (n as u32).to_le_bytes()).collect();
+        self.row(p as usize + 1, at);
+    }
+    /// The names of the kinds, in the order of their numbers.
+    fn kinds(&mut self, names: &[&str]) {
+        let order = sorted(names);
+        self.texts(Part::KindNames, order.iter().map(|k| names[*k]));
+        self.row(Part::KindAt, inverse(&order));
+        self.row(Part::KindOf, order);
+    }
+    /// The calls: what each is shown as, and seven numbers as in `Index::call`.
+    fn calls(&mut self, mut v: Vec<(String, Vec<usize>)>) {
+        v.sort();
+        self.texts(Part::Shown, v.iter().map(|c| c.0.as_str()));
+        self.row(Part::Calls, v.into_iter().flat_map(|c| c.1));
+    }
+    /// The words of all phrases in the order of the alphabet, and for each phrase those that it needs.
+    fn words(&mut self, words: &[&str], always: &[Vec<usize>]) {
+        let (mut seen, mut asks) = (vec![0; words.len()], vec![vec![]; words.len()]);
+        always.iter().flatten().for_each(|w| seen[w % ONE] += 1);
+        for (k, v) in always.iter().enumerate() {
+            match v.iter().filter(|w| **w < ONE).min_by_key(|w| seen[**w]) {
+                Some(w) => asks[*w].push(k),
+                None => v.iter().for_each(|w| asks[w % ONE].push(k)),
+            }
+        }
+        self.texts(Part::Words, words.iter().copied());
+        self.row(Part::Seen, seen);
+        self.lists(Part::Asks, &asks);
+        self.lists(Part::Always, always);
     }
     fn bytes(&self) -> Vec<u8> {
         let mut at = 4 * (PARTS + 1);
@@ -423,8 +597,7 @@ pub fn make(areas: &[&'static Area], reviewed: &str) -> Result<Vec<u8>, Bad> {
     m.row(Part::Things, things.into_iter().flat_map(|(h, k)| [h, k]));
     m.row(Part::Off, t.forms().enumerate().filter(|(_, f)| !f.off.is_empty()).map(|x| x.0));
     let (calls, prelude) = link::calls(&t)?;
-    m.row(Part::Calls, calls.iter().flat_map(|(_, c)| [c.name.map_or(0, |n| n + 1), c.entry, c.args.0, c.args.1, c.revision as usize, c.attrs as usize, c.searches as usize | (c.binding as usize) << 1 | (c.maths as usize) << 2]));
-    m.texts(Part::Shown, calls.iter().map(|c| c.0.as_str()));
+    m.calls(calls.into_iter().map(|(n, c)| { let bits = c.bits(); (n, vec![c.name.map_or(0, |n| n + 1), c.entry, c.args.0, c.args.1, c.revision as usize, c.attrs as usize, bits]) }).collect());
     m.0[Part::Prelude as usize] = prelude.into_bytes();
     words(&t, &mut m);
     let t = Arc::new(Table::with(areas, m.so_far()));
@@ -481,18 +654,20 @@ fn kinds(entries: &[(&'static Area, &'static quod_area::Entry)], numbers: &[usiz
     m.row(Part::Order, order);
     m.lists(Part::Above, &above);
     m.row(Part::Turns, turns);
+    m.texts(Part::Signs, rows.iter().map(|r| r.def.only));
+    m.lists(Part::Heads, &rows.iter().map(|r| {
+        let mut v = vec![];
+        if let Some(f) = r.def.names { f(&mut |n| v.push(n.to_string())) }
+        signs::keys(&v)
+    }).collect::<Vec<_>>());
     m.row(Part::Packed, (0..rows.len()).filter(|k| rows[*k].facts.as_ref().is_some_and(crate::table::Facts::is_packed)));
-    m.texts(Part::KindNames, names.keys().copied());
-    m.row(Part::KindOf, names.values().copied());
-    let mut place = vec![0; rows.len()];
-    names.values().enumerate().for_each(|(n, k)| place[*k] = n);
-    m.row(Part::KindAt, place);
+    m.kinds(&rows.iter().map(|r| r.name).collect::<Vec<_>>());
     Ok(())
 }
 /// The words of all phrases and formulas.
 fn words(t: &Table, m: &mut Making) {
-    let mut seen: BTreeMap<String, (u32, Vec<usize>)> = BTreeMap::new();
-    let (mut phrases, mut number) = (vec![], 0);
+    let mut seen = BTreeMap::<String, usize>::new();
+    let (mut phrases, mut needs) = (vec![], vec![]);
     let (mut laws, mut labels, mut spoken) = (vec![], BTreeMap::<String, Vec<usize>>::new(), std::collections::BTreeSet::new());
     for (k, f) in t.forms().enumerate() {
         if let Does::Relation(_) | Does::System(_) = &f.does {
@@ -503,34 +678,30 @@ fn words(t: &Table, m: &mut Making) {
             spoken.extend(read::labels(f).into_iter().flat_map(|l| l.0));
             laws.push(k);
         }
-        for (j, g) in read::glances(f) {
-            for (w, times) in &g.words {
-                let s = seen.entry(w.clone()).or_default();
-                s.0 += times;
-                if s.1.last() != Some(&phrases.len()) {
-                    s.1.push(phrases.len());
-                }
-            }
-            phrases.push((k, j, number, g.always, g.choices));
-            number += g.wordings;
+        for (j, p) in f.phrases[f.named()..].iter().enumerate() {
+            let mut g = read::glances(&p.1);
+            g.words.iter().for_each(|w| *seen.entry(w.clone()).or_default() += 1);
+            phrases.extend([k, j]);
+            // One of its words is said in any case, and which one is not known
+            if g.always.is_empty() && g.choices.is_empty() { g.choices.push(g.words.into_iter().map(|w| vec![w]).collect()) }
+            needs.push((g.always, g.choices));
         }
     }
-    m.row(Part::Phrases, phrases.iter().flat_map(|(form, k, number, always, _)| [*form, *k, *number as usize, always.iter().map(|w| seen[w].0).min().unwrap_or(u32::MAX) as usize]));
-    m.row(Part::Wordings, [number as usize]);
+    m.row(Part::Phrases, phrases);
     let place: std::collections::HashMap<&str, usize> = seen.keys().enumerate().map(|(k, w)| (w.as_str(), k)).collect();
-    let often = |w: &String| seen[w].0 as usize;
-    let always: Vec<Vec<usize>> = phrases.iter().map(|(.., always, choices)| {
+    let often = |w: &String| seen[w];
+    let always: Vec<Vec<usize>> = needs.iter().map(|(always, choices)| {
         // Of each thing that can be chosen its rarest word; and of the choices the one that is met most seldom
         let rare = choices.iter().map(|c| c.iter().filter_map(|a| a.iter().min_by_key(|w| often(w))).collect::<Vec<_>>());
-        let rare = rare.min_by_key(|c| c.iter().map(|w| often(w)).sum::<usize>()).unwrap_or_default();
-        always.iter().map(|w| place[w.as_str()]).chain(rare.into_iter().map(|w| place[w.as_str()] + ONE)).collect()
+        let rare = rare.min_by_key(|c| c.iter().map(|w| often(w)).sum::<usize>()).filter(|c| !c.iter().any(|w| always.contains(w))).unwrap_or_default();
+        let mut v: Vec<usize> = always.iter().map(|w| place[w.as_str()]).chain(rare.into_iter().map(|w| place[w.as_str()] + ONE)).collect();
+        v.sort();
+        v.dedup();
+        v
     }).collect();
-    m.lists(Part::Always, &always);
-    m.texts(Part::Words, seen.keys().map(String::as_str));
-    m.row(Part::Seen, seen.values().map(|s| s.0 as usize));
-    m.lists(Part::Asks, seen.values().map(|s| &s.1));
+    m.words(&seen.keys().map(String::as_str).collect::<Vec<_>>(), &always);
     m.row(Part::Laws, laws);
     m.texts(Part::Labels, labels.keys().map(String::as_str));
     m.lists(Part::Labelled, labels.values());
-    m.texts(Part::Spoken, spoken.iter().map(String::as_str));
+    m.texts(Part::Spoken, spoken.iter().filter(|w| !seen.contains_key(*w)).map(String::as_str));
 }

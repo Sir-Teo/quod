@@ -2,7 +2,7 @@
 //! two databases (tools/animals.py), the names of everything else from GBIF (tools/others.py).
 use crate::genes::{done, rule};
 use quod_area::unit::{number, quantity};
-use quod_area::{fold, say, Cx, No, R};
+use quod_area::{fold, pack, say, Cx, No, Pack, R};
 use quod_expr::Expr;
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -39,14 +39,17 @@ impl Living {
 }
 const TREES: &[&str] = &["Quercus", "Fagus", "Betula", "Acer", "Fraxinus", "Tilia", "Castanea", "Juglans", "Prunus", "Ulmus", "Alnus", "Populus", "Aesculus", "Robinia", "Malus", "Tectona", "Swietenia", "Ochroma", "Eucalyptus", "Olea"];
 
+/// The page fetches them when a question may name a living thing.
+static ANIMALS: Pack = pack!("animals.txt");
+static OTHERS: Pack = pack!("others.txt");
 fn all() -> &'static [Living] {
     static ALL: OnceLock<Vec<Living>> = OnceLock::new();
     ALL.get_or_init(|| {
-        let beasts = include_str!("animals.txt").lines().filter_map(|l| {
+        let beasts = ANIMALS.text().lines().filter_map(|l| {
             let p: Vec<&str> = l.split('|').collect();
             Some(Living { names: p[0], latin: p[1], kingdom: "Animalia", phylum: "Chordata", class: p[2], order: p[3], family: p[4], figures: p.get(5..10)?.try_into().ok()? })
         });
-        let others = include_str!("others.txt").lines().filter_map(|l| {
+        let others = OTHERS.text().lines().filter_map(|l| {
             let p: Vec<&str> = l.split('|').collect();
             Some(Living { names: p[0], latin: p[1], kingdom: p[2], phylum: p[3], class: p[4], order: p[5], family: p.get(6)?, figures: [""; 5] })
         });
@@ -105,6 +108,13 @@ fn text(e: &Expr) -> Option<&str> {
 }
 pub fn is_name(e: &Expr) -> bool {
     text(e).is_some_and(|t| !t.trim().is_empty())
+}
+/// For the index: a text without one of these is none of this kind.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    all().iter().for_each(|l| l.names.split(',').chain([l.latin]).for_each(&mut *f));
+    BREEDS.iter().for_each(|b| b.1.split(',').chain([b.0]).for_each(&mut *f));
+    ["mice", "geese", "oxen", "octopi", "men", "people", "puppies", "kittens", "calves"].into_iter().chain(WIDE.iter().map(|w| w.0)).for_each(&mut *f);
+    crate::facts::past_names(f)
 }
 /// An animal typed by itself. Words that mean something else first, on a plate, in a sum or on a map, are left to others.
 pub fn read_item(t: &str) -> Option<Expr> {

@@ -14,6 +14,10 @@ fn rows(t: &'static str) -> impl Iterator<Item = (&'static str, &'static str)> {
 pub fn names(web: bool) -> impl Iterator<Item = (&'static str, Rgb)> {
     rows(if web { WEB } else { SURVEY }).filter_map(|(n, h)| Some((n, hex(h)?)))
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn called_so(f: &mut dyn FnMut(&str)) {
+    names(true).chain(names(false)).for_each(|n| { let n = plain(n.0); f(&n); f(&n.replace("gray", "grey")) })
+}
 /// The colours of the language, as the Wolfram Language documents them.
 const SYMBOLS: &[(&str, Rgb)] = &[("Red", [1., 0., 0.]), ("Green", [0., 1., 0.]), ("Blue", [0., 0., 1.]), ("Black", [0.; 3]), ("White", [1.; 3]), ("Gray", [0.5; 3]), ("Cyan", [0., 1., 1.]), ("Magenta", [1., 0., 1.]), ("Yellow", [1., 1., 0.]), ("Brown", [0.6, 0.4, 0.2]), ("Orange", [1., 0.5, 0.]), ("Pink", [1., 0.5, 0.5]), ("Purple", [0.5, 0., 0.5]),
     ("LightRed", [1., 0.85, 0.85]), ("LightGreen", [0.88, 1., 0.88]), ("LightBlue", [0.87, 0.94, 1.]), ("LightGray", [0.85; 3]), ("LightCyan", [0.9, 1., 1.]), ("LightMagenta", [1., 0.9, 1.]), ("LightYellow", [1., 1., 0.85]), ("LightBrown", [0.94, 0.91, 0.88]), ("LightOrange", [1., 0.9, 0.8]), ("LightPink", [1., 0.925, 0.925]), ("LightPurple", [0.94, 0.88, 0.94])];

@@ -21,6 +21,7 @@ pub mod pack;
 mod random;
 mod say;
 pub mod series;
+pub mod signs;
 pub mod tables;
 pub mod tails;
 pub mod unit;
@@ -457,9 +458,11 @@ pub struct KindDef {
     pub picture: bool,
     pub held: bool,
     pub why: Option<fn(&Expr) -> Option<String>>,
+    pub only: &'static str,
+    pub names: Option<fn(&mut dyn FnMut(&str))>,
 }
 #[doc(hidden)]
-pub const KIND: KindDef = KindDef { is: None, read: None, make: None, samples: &[], also: &[], becomes: &[], short: None, said: None, unit: "", words: "", formed: None, least: "", boxes: None, picture: false, held: false, why: None };
+pub const KIND: KindDef = KindDef { is: None, read: None, make: None, samples: &[], also: &[], becomes: &[], short: None, said: None, unit: "", words: "", formed: None, least: "", boxes: None, picture: false, held: false, why: None, only: "", names: None };
 
 /// What calculus and plots want to know about a function of numbers.
 #[derive(Clone, Copy)]
@@ -714,6 +717,14 @@ impl Entry {
         self.looks = Some(false);
         self
     }
+    /// The names that such a kind looks up, one call for each: a text without the longest word of any of them is not given
+    /// to it. The index is made with them when the program is built, so the browser gets neither them nor what holds them.
+    pub const fn names(mut self, f: fn(&mut dyn FnMut(&str))) -> Entry {
+        let Body::Kind(mut k) = self.body else { panic!("only for kinds") };
+        k.names = if cfg!(target_family = "wasm") { None } else { Some(f) };
+        self.body = Body::Kind(k);
+        self
+    }
     /// It reaches outside: reads, writes or loads something. Without this its calls to `read` and the like are refused.
     pub const fn acts(mut self) -> Entry {
         self.acts = true;
@@ -761,6 +772,9 @@ impl Entry {
         /// What is wrong with a call of this name that is no such value, in a sentence, such as an option that is not
         /// supported. The page shows it in place of the call.
         why: fn(&Expr) -> Option<String> = Some,
+        /// With `read` and cards, a kind is asked about every text that nobody else reads. What such a text has in any case,
+        /// `"db|decibel"`: see [`signs`]. Without one of these signs, or a name from `names`, the kind is not asked.
+        only: &'static str = id,
         /// On a measure: no such quantity is below this many of its unit. Given and solved values are held against it.
         least: &'static str = id,
     }

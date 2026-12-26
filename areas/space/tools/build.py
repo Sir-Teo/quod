@@ -392,3 +392,6 @@ for c in t[1:]:
     if c[0]=="Mu Cephei": c[1]="garnet star"
 t[0][0]=t[0][0].replace("(CC BY); distance","(CC BY), compared with the list of 25 December 2026; distance")
 open(O+"stars.txt","w").write("\n".join("\t".join(c).rstrip("\t") for c in t)+"\n")
+# One table for the page to fetch: src/things.rs takes it apart again
+open(O+"things.txt","w").write("\n".join(open(O+n+".txt").read() for n in ("stars","deep","moons","small","others")))
+for n in ("stars","deep","moons","small","others"): os.remove(O+n+".txt")

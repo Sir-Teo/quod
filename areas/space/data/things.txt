@@ -1,0 +1,643 @@
+Named stars: names, constellations and brightness of the IAU Catalog of Star Names of 4 April 2022 (CC BY), compared with the list of 25 December 2026; distance, spectrum, temperature, size and mass of Wikidata of 25 December 2026 (CC0)
+Sirius	alpha canis majoris|dog star	CMa	-1.45	8.60	A0mA1 Va+DA2	9800			With a white dwarf that goes round it in 50 years
+Canopus	alpha carinae	Car	-0.62	310	A9II	7560
+Alpha Centauri	alpha cen|rigil kentaurus|toliman|alpha centauri a|alpha centauri b	Cen	-0.27	4.37			1.23	1.1	Three stars: two like the Sun, which go round each other in about 80 years, and the faint Proxima Centauri, which is the nearest
+Proxima Centauri	proxima|proxima cen	Cen	11.01	4.25	M4.5		0.141	0.12
+Arcturus	alpha boötis	Boo	-0.05	36.7	K2IIIp	4250	25.4	1.3
+Vega	alpha lyrae	Lyr	0.03	25	A0Va	9550	2.82	2.13	In about 12,000 years it will be the star of the north
+Capella	alpha aurigae	Aur	0.08	42.4	G3III:	5270
+Rigel	beta orionis	Ori	0.18	860	B8Ia	12100	78.9	18
+Procyon	alpha canis minoris	CMi	0.40	11.40	F5IV-V+DQZ	6650	1.86	1.5
+Achernar	alpha eridani	Eri	0.45	144	B6Vpe	15000	7.3	6.7
+Betelgeuse	alpha orionis|beteigeuze|betelgeuze|beetlejuice star	Ori	0.45	548	M1-M2Ia-Iab	3650	768	17.8	Its distance is hard to measure, and it changes its brightness
+Hadar	beta centauri|agena	Cen	0.61	392	B1III	26700	7.07
+Altair	alpha aquilae	Aql	0.76	17.00	A7Vn	7380	1.7	1.7
+Acrux	alpha crux	Cru	0.77	320	B0.5IV
+Aldebaran	alpha tauri|aldeberan	Tau	0.87	65.1	K5III/M2V
+Antares	alpha scorpii	Sco	1.06	554	M1.5Iab	3660	883	12.4	Red, and larger than the orbit of Mars
+Spica	alpha virginis	Vir	0.98	250	B 2 V +B2V	25300	7.4
+Pollux	beta geminorum	Gem	1.16	33.7	K0III	4840	9.3	1.47
+Fomalhaut	alpha piscis austrini	PsA	1.17	25
+Deneb	alpha cygni	Cyg	1.25	1600	A2Ia	8700	203	21	Its distance is hard to measure. Estimates go from about 1,400 to 2,600 light years
+Mimosa	beta crux|becrux	Cru	1.25	277	B1IV	26800		16
+Regulus	alpha leonis	Leo	1.36	78.3				3.8
+Adhara	epsilon canis majoris	CMa	1.50	405	B1.5II	22200	13.9	12.6
+Castor	alpha geminorum	Gem	1.58	49.8	A1.5 IV+	9900	2.31	2.15
+Shaula	lambda scorpii	Sco	1.62	365					Its distance is hard to measure: Hipparcos found about 570 light years, the orbits of its stars give 365
+Gacrux	gamma crux|gamma crucis	Cru	1.59	88	M3.5III	3400	84	3
+Bellatrix	gamma orionis	Ori	1.64	252	B2V	21800	6	8.4
+Elnath	beta tauri	Tau	1.65	134	B7III	14000	4.2
+Miaplacidus	beta carinae	Car	1.67	113	A1III-	8870	6.8	3.5
+Alnilam	epsilon orionis	Ori	1.69	1200	B0Ia	24700	24	34.6	Its distance is hard to measure. Estimates go from about 1,200 to 2,000 light years
+Alnitak	zeta orionis	Ori	1.74	1300	O9.7Ib+B0III		20		Its distance is hard to measure: Hipparcos found about 740 light years, a later measurement about 1,300
+Mirfak	alpha persei	Per	1.79	509	F3I	6580	55	7.3
+Dubhe	alpha ursae majoris	UMa	1.81	123	G9III+A7.5
+Alioth	epsilon ursae majoris	UMa	1.76	79.1	A1III-IVpkB9	9240	4.14	2.91
+Alkaid	eta ursae majoris	UMa	1.85	100	B3V	17900	3.4
+Wezen	delta canis majoris	CMa	1.83	1600	F8Ia	6480
+Menkalinan	beta aurigae	Aur	1.90	81.1	A1IV-Vp	9200
+Alhena	gamma geminorum	Gem	1.93	109	A1.5IV+	9100	4.4	2.8
+Polaris	alpha ursae minoris|north star|pole star|polar star|northern star|polestar	UMi	1.97	432	F7 :IB-II SB,V	6210	30	6	It stands almost above the North Pole, so it hardly moves in the night. It is not among the forty brightest stars
+Alphard	alpha hydrae	Hya	1.99	180	K3II/IIIBa1:	4100
+Algol	beta persei|demon star	Per	2.09	93	B8V	12400			It is dimmed every 2.87 days, when a fainter star passes in front of it
+Mizar	zeta ursae majoris	UMa	2.23	85.8	A1.5 Vas	9330
+Hamal	alpha arietis	Ari	2.01	65.9	K0III	4500	13.9	1.5
+Alpheratz	alpha andromedae	And	2.07	97	B8IV-VHgMn	13100	2.8	3.6
+Mirach	beta andromedae	And	2.07	199	M0III		130	3
+Diphda	beta ceti	Cet	2.04	96.3	G9 II-III	4850		2.8
+Saiph	kappa orionis	Ori	2.07	647	B0.5Ia	23200	22.2
+Algieba	gamma 1 leonis|gamma leonis	Leo	2.01	130	K1-III+G7IIIb	4340	31.9	1.23
+Mintaka	delta orionis	Ori	2.25	692	O9.5IINwk	30100	15.8
+Denebola	beta leonis	Leo	2.14	36.2	A3Va	8600	1.73	1.78
+Eltanin	gamma draconis	Dra	2.24	154	K5III	4080		1.72
+Schedar	alpha cassiopeiae	Cas	2.24	231	K0-IIIa	4660	37	4.5
+Enif	epsilon pegasi	Peg	2.38	670	K2Ib-II	4280	185
+Mira	omicron ceti	Cet	6.47	300	M5-9IIIe+DA	3000		1.2	Its brightness changes in 332 days, and in between nobody sees it without a telescope
+Albireo	beta cygni	Cyg	3.05	390
+Barnard's Star	barnards star	Oph	9.54	5.96	M3.5V	3280	0.178	0.163
+Wolf 359		Leo	13.5	7.86	M4.0	2520	0.144	0.11
+Lalande 21185		UMa	7.52	8.30	M	3580	0.393	0.46
+Luyten 726-8	uv ceti	Cet	12.1	8.73	M5		0.14	0.1
+Ross 154		Sgr	10.5	9.70	M3.5Ve	3240	0.24	0.17
+Ross 248		And	12.3	10.29	M5.0V	3080	0.16	0.136
+Epsilon Eridani	ran	Eri	3.73	10.50	K2V	5050	0.831	0.83
+Lacaille 9352		PsA	7.39	10.72	M1.0	3780	0.471	0.489
+Ross 128		Vir	11.2	11.01	M	3310	0.197	0.168
+61 Cygni		Cyg	5.22	11.36	K5V		0.665	0.7
+Groombridge 34		And	8.14	11.64
+Epsilon Indi		Ind	4.69	11.87
+Tau Ceti		Cet	3.5	11.91	G8V	5360	0.862	0.783
+Kapteyn's Star		Pic	8.85	12.83	M0.0	3670	0.29	0.281
+Luyten's Star		CMi	9.87	12.35	M	3420	0.293
+Teegarden's Star		Ari	15.1	12.50	M7.5		0.107	0.089
+UY Scuti		Sct	11.2	5900	M2/4I	3550	909	10	Once called the largest star. A better distance made it smaller
+VY Canis Majoris		CMa	7.95	1800	M2.5-4I		1420
+Stephenson 2-18	stephenson 2 dfk 1|stephenson 2 18	Sct		19000	M6		1840		Whether it is so far away, and therefore so large, is disputed
+Mu Cephei	garnet star	Cep	4.08	6800	M2-Ia		762
+R136a1		Dor	12.8	160000	WN5h	53000	36	291
+TRAPPIST-1		Aqr	18.8	40.7	M8.0	2570	0.119	0.0898	A small red star with seven planets as large as the Earth
+51 Pegasi		Peg	5.46	50.6	G2V	5760	1.19	1.07
+Eta Carinae		Car	6.48	8000					Two very heavy stars in a cloud. One of them will explode one day
+Crab Pulsar		Tau	16.5	6500	F				A neutron star that turns 30 times in a second, left over from an explosion seen in 1054
+Sagittarius A*	sagittarius a|sgr a*|sgr a|black hole in the center of the milky way|black hole in the centre of the milky way|black hole at the center of the milky way	Sgr		26000				4020000	No star, but the black hole in the middle of the Milky Way
+Cygnus X-1		Cyg	8.91	7300	O9.7Iabpvar	31000	21	14.8	A blue giant and a black hole, which go round each other. The figures are those of the giant
+Tabby's Star	boyajian's star|kic 8462852	Cyg		1400
+Thuban	alpha draconis	Dra	3.67	261	A0III	10400	3.4	2.8	The star of the north when the pyramids were built. Hipparcos had put it at 303 light years
+Alcyone	eta tauri	Tau	2.85	370	B7III	13500
+Gliese 581		Lib	10.6	20.5	M3.0	3320	0.3	0.31
+Van Maanen's Star		Psc	12.4	14.07	DZ	6110	0.009	0.7
+Acamar	theta 1 eridani	Eri	2.88
+Achird	eta cassiopeiae	Cas	3.46
+Acrab	beta scorpii	Sco	2.56
+Acubens	alpha cancri	Cnc	4.26
+Adhafera	zeta leonis	Leo	3.43
+Adhil	xi andromedae	And	4.87
+Ain	epsilon tauri	Tau	3.53
+Ainalrami	nu 1 sagittarii	Sgr	4.86
+Aladfar	eta lyrae	Lyr	4.43
+Albaldah	pi sagittarii	Sgr	2.88
+Albali	epsilon aquarii	Aqr	3.78
+Alchiba	alpha corvi	Crv	4.02
+Alcor		UMa	3.99
+Alderamin	alpha cephei	Cep	2.45
+Aldhanab	gamma gruis	Gru	3.00
+Aldhibah	zeta draconis	Dra	3.17
+Aldulfin	epsilon delphini	Del	4.03
+Alfirk	beta cephei	Cep	3.23
+Algedi	alpha 2 capricorni	Cap	3.58
+Algenib	gamma pegasi	Peg	2.83
+Algorab	delta corvi	Crv	2.94
+Aljanah	epsilon cygni	Cyg	2.48
+Alkalurops	mu 1 boötis	Boo	4.31
+Alkaphrah	kappa ursae majoris	UMa	3.55
+Alkarab	upsilon pegasi	Peg	4.42
+Alkes	alpha crateris	Crt	4.08
+Almaaz	epsilon aurigae	Aur	3.03
+Almach	gamma andromedae	And	2.10
+Alnair	alpha gruis	Gru	1.73
+Alnasl	gamma 2 sagittarii	Sgr	2.98
+Alniyat	sigma scorpii	Sco	2.90
+Alphecca	alpha coronae borealis	CrB	2.22
+Alpherg	eta piscium	Psc	3.62
+Alrakis	mu draconis	Dra	4.91
+Alrescha	alpha piscium	Psc	3.82
+Alruba		Dra	5.75
+Alsafi	sigma draconis	Dra	4.67
+Alsciaukat		Lyn	4.25
+Alsephina	delta velorum	Vel	1.99
+Alshain	beta aquilae	Aql	3.71
+Alshat	nu capricorni	Cap	4.77
+Altais	delta draconis	Dra	3.07
+Alterf	lambda leonis	Leo	4.32
+Aludra	eta canis majoris	CMa	2.45
+Alula Australis	xi ursae majoris	UMa	3.79
+Alula Borealis	nu ursae majoris	UMa	3.49
+Alya	theta 1 serpentis	Ser	4.62
+Alzirr	xi geminorum	Gem	3.35
+Ancha	theta aquarii	Aqr	4.17
+Angetenar	tau 2 eridani	Eri	4.76
+Ankaa	alpha phoenicis	Phe	2.40
+Anser	alpha vulpeculae	Vul	4.44
+Arkab Posterior	beta 2 sagittarii	Sgr	4.27
+Arkab Prior	beta 1 sagittarii	Sgr	3.96
+Arneb	alpha leporis	Lep	2.58
+Ascella	zeta sagittarii	Sgr	2.60
+Asellus Australis	delta cancri	Cnc	3.94
+Asellus Borealis	gamma cancri	Cnc	4.66
+Ashlesha	epsilon hydrae	Hya	3.49
+Aspidiske	iota carinae	Car	2.21
+Asterope		Tau	5.76
+Athebyne	eta draconis	Dra	2.73
+Atik	omicron persei	Per	3.84
+Atlas		Tau	3.62
+Atria	alpha trianguli australis	TrA	1.91
+Avior	epsilon carinae	Car	1.86
+Azelfafage	pi 1 cygni	Cyg	4.69
+Azha	eta eridani	Eri	3.89
+Azmidi	xi puppis	Pup	3.30
+Baten Kaitos	zeta ceti	Cet	3.74
+Beemim	upsilon 3 eridani	Eri	3.97
+Beid	omicron 1 eridani	Eri	4.04
+Bharani		Ari	3.61
+Biham	theta pegasi	Peg	3.52
+Botein	delta arietis	Ari	4.35
+Brachium	sigma librae	Lib	3.25
+Bunda	xi aquarii	Aqr	4.80
+Caph	beta cassiopeiae	Cas	2.28
+Castula	upsilon 2 cassiopeiae	Cas	4.62
+Cebalrai	beta ophiuchi	Oph	2.76
+Celaeno		Tau	5.45
+Cervantes	mu arae	Ara	5.15
+Chalawan		UMa	5.03
+Chamukuy	theta 2 tauri	Tau	3.41
+Chara	beta canum venaticorum	CVn	4.24
+Chechia		Aql	6.44
+Chertan	theta leonis	Leo	3.33
+Citalá	citala	Mon	6.29
+Copernicus		Cnc	5.95
+Cor Caroli	alpha 2 canum venaticorum	CVn	2.89
+Cujam	omega herculis	Her	4.57
+Cursa	beta eridani	Eri	2.78
+Dabih	beta 1 capricorni	Cap	3.05
+Dalim	alpha fornacis	For	3.86
+Deneb Algedi	delta capricorni	Cap	2.85
+Diadem	alpha comae berenices	Com	4.32
+Dschubba	delta scorpii	Sco	2.29
+Dziban	psi 1 draconis	Dra	4.57
+Edasich	iota draconis	Dra	3.29
+Electra		Tau	3.72
+Elgafar	phi virginis	Vir	4.84
+Elkurud	theta columbae	Col	5.00
+Errai	gamma cephei	Cep	3.21
+Fafnir		Dra	4.82
+Fang	pi scorpii	Sco	2.89
+Fawaris	delta cygni	Cyg	2.90
+Felis		Hya	4.94
+Formosa		Leo	6.45
+Fulu	zeta cassiopeiae	Cas	3.69
+Fumalsamakah	beta piscium	Psc	4.48
+Furud	zeta canis majoris	CMa	3.02
+Fuyue		Sco	3.19
+Giausar	lambda draconis	Dra	3.82
+Gienah	gamma corvi	Crv	2.58
+Ginan	epsilon crux	Cru	3.59
+Gomeisa	beta canis minoris	CMi	2.89
+Grumium	xi draconis	Dra	3.73
+Gudja	kappa serpentis	Ser	4.09
+Gumala		Sgr	6.25
+Guniibuu		Oph	5.07
+Haedus	eta aurigae	Aur	3.18
+Hassaleh	iota aurigae	Aur	2.69
+Hatysa	iota orionis	Ori	2.80
+Helvetios		Peg	5.49
+Heze	zeta virginis	Vir	3.38
+Homam	zeta pegasi	Peg	3.41
+Iklil	rho scorpii	Sco	3.87
+Imai	delta crux	Cru	2.75
+Intercrus		UMa	5.41
+Izar	epsilon boötis	Boo	2.35
+Jabbah	nu scorpii	Sco	4.35
+Jishui	omicron geminorum	Gem	4.89
+Kaffaljidhma	gamma ceti	Cet	3.56
+Kang	kappa virginis	Vir	4.18
+Kaus Australis	epsilon sagittarii	Sgr	1.79
+Kaus Borealis	lambda sagittarii	Sgr	2.82
+Kaus Media	delta sagittarii	Sgr	2.72
+Keid	omicron 2 eridani	Eri	4.43
+Khambalia	lambda virginis	Vir	4.52
+Kitalpha	alpha equulei	Equ	3.92
+Kochab	beta ursae minoris	UMi	2.07
+Kornephoros	beta herculis	Her	2.78
+Kraz	beta corvi	Crv	2.65
+Kurhah	xi cephei	Cep	4.26
+La Superba		CVn	5.42
+Larawag	epsilon scorpii	Sco	2.29
+Lesath	upsilon scorpii	Sco	2.70
+Libertas	xi aquilae	Aql	4.71
+Lilii Borea		Ari	4.52
+Maasym	lambda herculis	Her	4.41
+Mago		Cam	6.43
+Mahasim	theta aurigae	Aur	2.65
+Maia		Tau	3.87
+Marfik	lambda ophiuchi	Oph	3.82
+Markab	alpha pegasi	Peg	2.49
+Markeb	kappa velorum	Vel	2.47
+Marsic	kappa herculis	Her	5.00
+Matar	eta pegasi	Peg	2.93
+Megrez	delta ursae majoris	UMa	3.32
+Meissa	lambda orionis	Ori	3.39
+Mekbuda	zeta geminorum	Gem	4.01
+Meleph	epsilon cancri	Cnc	6.29
+Menkar	alpha ceti	Cet	2.54
+Menkent	theta centauri	Cen	2.06
+Menkib	xi persei	Per	3.98
+Merak	beta ursae majoris	UMa	2.34
+Merga		Boo	5.76
+Meridiana	alpha coronae austrini	CrA	4.11
+Merope		Tau	4.14
+Mesarthim	gamma 2 arietis	Ari	4.75
+Minchir	sigma hydrae	Hya	4.45
+Minelauva	delta virginis	Vir	3.39
+Miram	eta persei	Per	3.77
+Mirzam	beta canis majoris	CMa	1.98
+Misam	kappa persei	Per	3.79
+Mothallah	alpha trianguli	Tri	3.42
+Muliphein	gamma canis majoris	CMa	4.11
+Muphrid	eta boötis	Boo	2.68
+Muscida	omicron ursae majoris	UMa	3.35
+Musica		Del	5.48
+Nahn	xi cancri	Cnc	5.15
+Naos	zeta puppis	Pup	2.21
+Nashira	gamma capricorni	Cap	3.69
+Nekkar	beta boötis	Boo	3.49
+Nembus		And	3.59
+Nganurganity	sigma canis majoris	CMa	3.49
+Nihal	beta leporis	Lep	2.83
+Nunki	sigma sagittarii	Sgr	2.05
+Nusakan	beta coronae borealis	CrB	3.68
+Okab	zeta aquilae	Aql	2.99
+Paikauhale	tau scorpii	Sco	2.82
+Peacock	alpha pavonis	Pav	1.94
+Phact	alpha columbae	Col	2.65
+Phecda	gamma ursae majoris	UMa	2.41
+Pherkad	gamma ursae minoris	UMi	3.00
+Piautos	lambda cancri	Cnc	5.92
+Pipirima	mu 2 scorpii	Sco	3.56
+Pleione		Tau	5.05
+Polaris Australis	sigma octantis	Oct	5.45
+Polis	mu sagittarii	Sgr	3.84
+Porrima	gamma virginis	Vir	2.74
+Praecipua		LMi	3.79
+Prima Hyadum	gamma tauri	Tau	3.65
+Propus	eta geminorum	Gem	3.32
+Rana	delta eridani	Eri	3.53
+Rasalas	mu leonis	Leo	3.88
+Rasalgethi	alpha 1 herculis	Her	3.37
+Rasalhague	alpha ophiuchi	Oph	2.08
+Rastaban	beta draconis	Dra	2.79
+Revati	zeta piscium	Psc	5.21
+Rotanev	beta delphini	Del	3.64
+Ruchbah	delta cassiopeiae	Cas	2.66
+Rukbat	alpha sagittarii	Sgr	3.96
+Sabik	eta ophiuchi	Oph	2.43
+Saclateni	zeta aurigae	Aur	3.69
+Sadachbia	gamma aquarii	Aqr	3.86
+Sadalbari	mu pegasi	Peg	3.51
+Sadalmelik	alpha aquarii	Aqr	2.95
+Sadalsuud	beta aquarii	Aqr	2.90
+Sadr	gamma cygni	Cyg	2.23
+Salm	tau pegasi	Peg	4.58
+Sargas	theta scorpii	Sco	1.86
+Sarin	delta herculis	Her	3.12
+Sceptrum		Eri	4.02
+Scheat	beta pegasi	Peg	2.44
+Secunda Hyadum	delta 1 tauri	Tau	3.78
+Segin	epsilon cassiopeiae	Cas	3.35
+Seginus	gamma boötis	Boo	3.04
+Sham	alpha sagittae	Sge	4.39
+Sheliak	beta lyrae	Lyr	3.60
+Sheratan	beta arietis	Ari	2.70
+Situla	kappa aquarii	Aqr	5.04
+Skat	delta aquarii	Aqr	3.27
+Sualocin	alpha delphini	Del	3.86
+Subra	omicron leonis	Leo	3.52
+Suhail	lambda velorum	Vel	2.23
+Sulafat	gamma lyrae	Lyr	3.25
+Syrma	iota virginis	Vir	4.07
+Tabit	pi 3 orionis	Ori	3.19
+Taiyangshou	chi ursae majoris	UMa	3.69
+Taiyi		Dra	5.23
+Talitha	iota ursae majoris	UMa	3.12
+Tania Australis	mu ursae majoris	UMa	3.06
+Tania Borealis	lambda ursae majoris	UMa	3.45
+Tarazed	gamma aquilae	Aql	2.72
+Tarf	beta cancri	Cnc	3.53
+Taygeta		Tau	4.30
+Tegmine	zeta 1 cancri	Cnc	4.67
+Tejat	mu geminorum	Gem	2.87
+Terebellum	omega sagittarii	Sgr	4.70
+Theemin	upsilon 2 eridani	Eri	3.81
+Tiaki	beta gruis	Gru	2.12
+Tianguan	zeta tauri	Tau	2.97
+Tianyi		Dra	5.43
+Titawin	upsilon andromedae	And	4.09
+Tonatiuh		Cam	5.80
+Torcular	omicron piscium	Psc	4.29
+Tureis	rho puppis	Pup	2.83
+Ukdah	iota hydrae	Hya	3.90
+Unukalhai	alpha serpentis	Ser	2.63
+Veritate		And	5.22
+Vindemiatrix	epsilon virginis	Vir	2.85
+Wasat	delta geminorum	Gem	3.52
+Wazn	beta columbae	Col	3.12
+Wurren	zeta phoenicis	Phe	4.02
+Xamidimura	mu 1 scorpii	Sco	3.00
+Xihe		Lyr	6.04
+Xuange	lambda boötis	Boo	4.18
+Yed Posterior	epsilon ophiuchi	Oph	3.23
+Yed Prior	delta ophiuchi	Oph	2.73
+Yildun	delta ursae minoris	UMi	4.35
+Zaniah	eta virginis	Vir	3.90
+Zaurak	gamma eridani	Eri	2.97
+Zavijava	beta virginis	Vir	3.59
+Zhang	upsilon 1 hydrae	Hya	4.11
+Zibal	zeta eridani	Eri	4.80
+Zosma	delta leonis	Leo	2.56
+Zubenelgenubi	alpha 2 librae	Lib	2.75
+Zubenelhakrabi	gamma librae	Lib	3.91
+Zubeneschamali	beta librae	Lib	2.61
+
+Galaxies, nebulae and star clusters: distance and brightness of NASA's page on the Messier catalog of the Hubble telescope (public domain), those with w of Wikidata (CC0); kinds and names of d3-celestial (BSD)
+M1	messier 1|ngc 1952|crab nebula	Crab Nebula	what is left of an exploded star	Tau	8.4	6500
+M2	messier 2|ngc 7089		globular cluster	Aqr	6.3	37000
+M3	messier 3|ngc 5272		globular cluster	CVn	6.2	34000
+M4	messier 4|ngc 6121		globular cluster	Sco	5.9	5500
+M5	messier 5|ngc 5904		globular cluster	Ser	6.7	25000
+M6	messier 6|ngc 6405|butterfly cluster	Butterfly Cluster	open cluster	Sco	4.2	1300	w
+M7	messier 7|ngc 6475|ptolemy cluster	Ptolemy Cluster	open cluster	Sco	3.3	980
+M8	messier 8|ngc 6523|lagoon nebula	Lagoon Nebula	nebula in which stars are born	Sgr	6.0	5200
+M9	messier 9|ngc 6333		globular cluster	Oph	8.4	25000
+M10	messier 10|ngc 6254		globular cluster	Oph	6.4	15000
+M11	messier 11|ngc 6705|wild duck cluster	Wild Duck Cluster	open cluster	Sct	6.3	6200
+M12	messier 12|ngc 6218		globular cluster	Oph	7.7	23000
+M13	messier 13|ngc 6205|hercules cluster|great cluster in hercules|great hercules cluster|globular cluster in hercules	Hercules Cluster	globular cluster	Her	5.8	25000
+M14	messier 14|ngc 6402		globular cluster	Oph	8.3	29000
+M15	messier 15|ngc 7078		globular cluster	Peg	6.2	33600
+M16	messier 16|ngc 6611|eagle nebula|pillars of creation	Eagle Nebula	nebula in which stars are born	Ser	6.0	7000
+M17	messier 17|ngc 6618|omega nebula|swan nebula|horseshoe nebula	Omega Nebula	nebula in which stars are born	Sgr	6.0	5500
+M18	messier 18|ngc 6613		open cluster	Sgr	6.9	4230	w
+M19	messier 19|ngc 6273		globular cluster	Oph	7.7	28500
+M20	messier 20|ngc 6514|trifid nebula	Trifid Nebula	nebula in which stars are born	Sgr	6.3	5000
+M21	messier 21|ngc 6531		open cluster	Sgr	5.9	3930	w
+M22	messier 22|ngc 6656		globular cluster	Sgr	5.1	10000
+M23	messier 23|ngc 6494		open cluster	Sgr	5.5	2050	w
+M24	messier 24||sagittarius star cloud	Sagittarius Star Cloud	group of stars	Sgr	4.6	10000
+M25	messier 25|ic 4725		open cluster	Sgr	4.6	2000	w
+M26	messier 26|ngc 6694		open cluster	Sct	8	5160	w
+M27	messier 27|ngc 6853|dumbbell nebula	Dumbbell Nebula	planetary nebula	Vul	7.5	1200
+M28	messier 28|ngc 6626		globular cluster	Sgr	7.7	18000
+M29	messier 29|ngc 6913		open cluster	Cyg	6.6	3740	w
+M30	messier 30|ngc 7099		globular cluster	Cap	7.7	27500
+M31	messier 31|ngc 224|andromeda galaxy|andromeda|andromeda nebula|great andromeda nebula	Andromeda Galaxy	spiral galaxy	And	3.1	2500000
+M32	messier 32|ngc 221		elliptical galaxy	And	8.1	2500000
+M33	messier 33|ngc 598|triangulum galaxy	Triangulum Galaxy	spiral galaxy	Tri	5.7	3000000
+M34	messier 34|ngc 1039		open cluster	Per	5.2	1400	w
+M35	messier 35|ngc 2168		open cluster	Gem	5.3	2800
+M36	messier 36|ngc 1960		open cluster	Aur	6	4100	w
+M37	messier 37|ngc 2099		open cluster	Aur	5.6	4510	w
+M38	messier 38|ngc 1912		open cluster	Aur	6.4	4200	w
+M39	messier 39|ngc 7092		open cluster	Cyg	4.6	825	w
+M40	messier 40|wn 4		group of stars	UMa	8	455	w
+M41	messier 41|ngc 2287		open cluster	CMa	4.5	2300	w
+M42	messier 42|ngc 1976|orion nebula|great orion nebula|great nebula in orion	Orion Nebula	nebula in which stars are born	Ori	4.0	1500
+M43	messier 43|ngc 1982|de mairan's nebula	De Mairan's Nebula	nebula in which stars are born	Ori	9.0	1600
+M44	messier 44|ngc 2632|beehive cluster|praesepe|manger	Beehive Cluster	open cluster	Cnc	3.7	600
+M45	messier 45||pleiades|seven sisters|subaru star cluster|pleiades cluster	Pleiades	open cluster	Tau	1.6	445
+M46	messier 46|ngc 2437		open cluster	Pup	6.1	5400
+M47	messier 47|ngc 2422		open cluster	Pup	4.4	1600	w
+M48	messier 48|ngc 2548		open cluster	Hya	5.5	2500
+M49	messier 49|ngc 4472		elliptical galaxy	Vir	9.4	60000000
+M50	messier 50|ngc 2323		open cluster	Mon	5.9	2870	w
+M51	messier 51|ngc 5194/5|whirlpool galaxy	Whirlpool Galaxy	spiral galaxy	CVn	8.4	31000000
+M52	messier 52|ngc 7654		open cluster	Cas	6.9		w
+M53	messier 53|ngc 5024		globular cluster	Com	8.3	59700
+M54	messier 54|ngc 6715		globular cluster	Sgr	8.4	90000
+M55	messier 55|ngc 6809		globular cluster	Sgr	6.3	20000
+M56	messier 56|ngc 6779		globular cluster	Lyr	8.3	33000
+M57	messier 57|ngc 6720|ring nebula	Ring Nebula	planetary nebula	Lyr	8.8	2000
+M58	messier 58|ngc 4579		spiral galaxy	Vir	9.8	62000000
+M59	messier 59|ngc 4621		elliptical galaxy	Vir	9.8	60000000
+M60	messier 60|ngc 4649		elliptical galaxy	Vir	9.8	54000000
+M61	messier 61|ngc 4303		spiral galaxy	Vir	10.2	55000000
+M62	messier 62|ngc 6266		globular cluster	Oph	6.6	22200
+M63	messier 63|ngc 5055|sunflower galaxy	Sunflower Galaxy	spiral galaxy	CVn	9.3	27000000
+M64	messier 64|ngc 4826|black eye galaxy|blackeye galaxy	Black Eye Galaxy	spiral galaxy	Com	9.8	17000000
+M65	messier 65|ngc 3623		spiral galaxy	Leo	10.3	35000000
+M66	messier 66|ngc 3627		spiral galaxy	Leo	8.9	35000000
+M67	messier 67|ngc 2682		open cluster	Cnc	6.1	2800
+M68	messier 68|ngc 4590		globular cluster	Hya	8.0	33000
+M69	messier 69|ngc 6637		globular cluster	Sgr	8.3	29700
+M70	messier 70|ngc 6681		globular cluster	Sgr	9.1	30000
+M71	messier 71|ngc 6838		globular cluster	Sge	6.1	13000
+M72	messier 72|ngc 6981		globular cluster	Aqr	9.4	50000
+M73	messier 73|ngc 6994		group of stars	Aqr	10		w
+M74	messier 74|ngc 628		spiral galaxy	Psc	10.0	32000000
+M75	messier 75|ngc 6864		globular cluster	Sgr	8.6	67500
+M76	messier 76|ngc 650/1|little dumbbell nebula	Little Dumbbell Nebula	planetary nebula	Per	12.0	3400
+M77	messier 77|ngc 1068		spiral galaxy	Cet	9.6	45000000
+M78	messier 78|ngc 2068		reflection nebula	Ori	8.0	1600
+M79	messier 79|ngc 1904		globular cluster	Lep	8.0	41000
+M80	messier 80|ngc 6093		globular cluster	Sco	7.9	28000
+M81	messier 81|ngc 3031|bode's galaxy	Bode's Galaxy	spiral galaxy	UMa	6.9	11600000
+M82	messier 82|ngc 3034|cigar galaxy	Cigar Galaxy	irregular galaxy	UMa	8.4	12000000
+M83	messier 83|ngc 5236|southern pinwheel galaxy	Southern Pinwheel Galaxy	spiral galaxy	Hya	7.5	15000000
+M84	messier 84|ngc 4374		elliptical galaxy	Vir	10.1	60000000
+M85	messier 85|ngc 4382		elliptical galaxy	Com	9.2	60000000
+M86	messier 86|ngc 4406		elliptical galaxy	Vir	9.2	52000000
+M87	messier 87|ngc 4486|virgo a|m87*	Virgo A	elliptical galaxy	Vir	9.6	54000000
+M88	messier 88|ngc 4501		spiral galaxy	Com	9.5	63000000
+M89	messier 89|ngc 4552		elliptical galaxy	Vir	9.8	50000000
+M90	messier 90|ngc 4569		spiral galaxy	Vir	9.5	59000000
+M91	messier 91|ngc 4548		spiral galaxy	Com	11.0	60000000
+M92	messier 92|ngc 6341		globular cluster	Her	6.3	27000
+M93	messier 93|ngc 2447		open cluster	Pup	6.2	3380	w
+M94	messier 94|ngc 4736		spiral galaxy	CVn	9.0	16000000
+M95	messier 95|ngc 3351		spiral galaxy	Leo	9.7	33000000
+M96	messier 96|ngc 3368		spiral galaxy	Leo	10.1	35000000
+M97	messier 97|ngc 3587|owl nebula	Owl Nebula	planetary nebula	UMa	11.2	2870	w
+M98	messier 98|ngc 4192		spiral galaxy	Com	10.1	44000000
+M99	messier 99|ngc 4254		spiral galaxy	Com	10.4	55000000
+M100	messier 100|ngc 4321		spiral galaxy	Com	10.1	56000000
+M101	messier 101|ngc 5457|pinwheel galaxy	Pinwheel Galaxy	spiral galaxy	UMa	7.9	25000000
+M102	messier 102|ngc 5866		spiral galaxy	Dra	10.7	44000000
+M103	messier 103|ngc 581		open cluster	Cas	7.4	8500	w
+M104	messier 104|ngc 4594|sombrero galaxy	Sombrero Galaxy	spiral galaxy	Vir	8.0	28000000
+M105	messier 105|ngc 3379		elliptical galaxy	Leo	10.2	32000000
+M106	messier 106|ngc 4258		spiral galaxy	CVn	9.1	24000000
+M107	messier 107|ngc 6171		globular cluster	Oph	8.9	20000
+M108	messier 108|ngc 3556		spiral galaxy	UMa	10.0	46000000
+M109	messier 109|ngc 3992		spiral galaxy	UMa	9.8	60000000
+M110	messier 110|ngc 205		elliptical galaxy	And	8.0	2700000
+Large Magellanic Cloud	lmc|big magellanic cloud		irregular galaxy	Dor	0.4	163000	w
+Small Magellanic Cloud	smc		irregular galaxy	Tuc	2.2	196000	w
+Cartwheel Galaxy			ring galaxy	Scl	15.2	500000000	w
+Centaurus A	ngc 5128		galaxy with a black hole that throws out jets	Cen	6.84	10000000	w
+Sculptor Galaxy	ngc 253|silver coin galaxy		spiral galaxy	Scl	7.3	12100000	w
+IC 1101			elliptical galaxy	Vir	14.2	1070000000	w
+Helix Nebula	ngc 7293|eye of god nebula		planetary nebula	Aqr		655	w
+Horsehead Nebula	barnard 33		dark nebula	Ori		1500	w
+Carina Nebula	eta carinae nebula|ngc 3372		nebula in which stars are born	Car	3	7500
+Cat's Eye Nebula	ngc 6543		planetary nebula	Dra	11.3	5290	w
+NGC 6302	butterfly nebula|bug nebula		planetary nebula	Sco	10.1	2420	w
+Tarantula Nebula	30 doradus		nebula in which stars are born	Dor	8	179000	w
+North America Nebula	ngc 7000		nebula in which stars are born	Cyg	4	1950	w
+Veil Nebula	cygnus loop		what is left of an exploded star	Cyg	5	1470	w
+Hyades	hyades cluster		open cluster	Tau	0.5	153	w
+Omega Centauri	ngc 5139		globular cluster	Cen	5.33	16900	w
+47 Tucanae	ngc 104|47 tuc		globular cluster	Tuc	4.09	13500	w
+Sagittarius Dwarf Spheroidal Galaxy	sagittarius dwarf galaxy|sagittarius dwarf		small galaxy that the Milky Way is swallowing	Sgr	3.6	65200	w
+
+Moons: size, mass (from GM and G = 6.6743e-20), distance from the planet, discovery: NASA/JPL Solar System Dynamics, 25 December 2026, time for one turn of NASA's Planetary Satellite Fact Sheets. Known moons then: Earth 1, Mars 2, Jupiter 115, Saturn 293, Uranus 29, Neptune 16, Pluto 5
+Ganymede		Jupiter	2631.20	1.48e+23	1070400	7.1546	1610	Galileo
+Titan		Saturn	2574.76	1.35e+23	1221900	15.945	1655	C. Huygens
+Callisto		Jupiter	2410.30	1.08e+23	1882700	16.689	1610	Galileo
+Io		Jupiter	1821.49	8.93e+22	421800	1.7691	1610	Galileo
+Moon		Earth	1737.4	7.35e+22	384400	27.322
+Europa		Jupiter	1560.80	4.8e+22	671100	3.5512	1610	Galileo
+Triton		Neptune	1352.60	2.14e+22	354800	5.8769	1846	W. Lassell
+Titania		Uranus	788.9	3.4e+21	436298	8.7059	1787	W. Herschel
+Rhea		Saturn	763.50	2.31e+21	527200	4.5175	1672	G.D. Cassini
+Oberon		Uranus	761.4	3.08e+21	583511	13.463	1787	W. Herschel
+Iapetus		Saturn	734.30	1.81e+21	3561700	79.33	1671	G.D. Cassini
+Charon		Pluto	606.0	1.59e+21	19600	6.3872	1978	J.W. Christy
+Umbriel		Uranus	584.7	1.28e+21	265986	4.1442	1851	W. Lassell
+Ariel		Uranus	578.9	1.25e+21	190929	2.5204	1851	W. Lassell
+Dione		Saturn	561.40	1.1e+21	377700	2.7369	1684	G.D. Cassini
+Tethys		Saturn	531.10	6.17e+20	295000	1.8878	1684	G.D. Cassini
+Enceladus		Saturn	252.10	1.08e+20	238400	1.3702	1789	W. Herschel
+Miranda		Uranus	235.8	6.44e+19	129846	1.4135	1948	G. Kuiper
+Proteus		Neptune	208.00	3.87e+19	117700	1.1223	1989	Voyager Science Team
+Mimas		Saturn	198.20	3.75e+19	186000	0.94242	1789	W. Herschel
+Nereid		Neptune	170.00		5513900	360.14	1949	G.P. Kuiper
+Hyperion		Saturn	135.00	5.55e+18	1481500	21.277	1848	W.C Bond, G.P. Bond, W. Lassell
+Phoebe		Saturn	106.50	8.31e+18	12929400	548	1898	W.H. Pickering
+Larissa		Neptune	96.00	3.82e+18	73600	0.55465	1989	Voyager Science Team
+Janus		Saturn	89.2	1.9e+18	151500	0.6945	1966, 1980	A. Dollfus (1966), D. Pascu (1980)
+Himalia		Jupiter	85.00	2.27e+18	11439000	250.57	1904	C.D. Perrine
+Amalthea		Jupiter	83.50	2.47e+18	181400	0.49818	1892	E.E. Barnard
+Galatea		Neptune	79.00	2.85e+18	62000	0.42874	1989	Voyager Science Team
+Despina		Neptune	74.00	1.75e+18	52600	0.33465	1989	Voyager Science Team
+Epimetheus		Saturn	58.2	5.26e+17	151400	0.6942	1977, 1980	J. Fountain, S. Larson (1977), D. Cruikshank (1980)
+Thebe		Jupiter	49.30	4.52e+17	221900	0.6745	1979	Voyager Science Team
+Prometheus		Saturn	43.1	1.6e+17	139400	0.613	1980	Voyager Science Team
+Pandora		Saturn	40.6	1.39e+17	141700	0.6285	1980	Voyager Science Team
+Thalassa		Neptune	40.00	3.53e+17	50100	0.31149	1989	Voyager Science Team
+Naiad		Neptune	29.00	1.28e+17	48300	0.2951	1989	Voyager Science Team
+Metis		Jupiter	21.50	3.75e+16	128000	0.29478	1979	Voyager Science Team
+Hydra		Pluto	18.5	3e+16	65200	38.2	2005	H.A. Weaver, S.A. Stern, M.J. Mutchler, A.J. Steffl, M.W. Buie, W.J. Merline, J.R. Spencer, E.F. Young, L.A. Young
+Helene		Saturn	18.00	7.19e+15	377600	2.7369	1980	P. Laques and J. Lecacheux
+Nix		Pluto	18.0	2.25e+16	49300	24.85	2005	H.A. Weaver, S.A. Stern, M.J. Mutchler, A.J. Steffl, M.W. Buie, W.J. Merline, J.R. Spencer, E.F. Young, L.A. Young
+Atlas		Saturn	15.1	5.54e+15	137700	0.6019	1980	Voyager Science Team
+Pan		Saturn	14.0	4.2e+15	133600	0.575	1990	M.R. Showalter
+Phobos		Mars	11.08	1.06e+16	9375	0.3189	1877	A. Hall
+Adrastea		Jupiter	8.20	2.1e+15	129000	0.29826	1979	Voyager Science Team
+Deimos		Mars	6.2	1.44e+15	23457	1.2624	1877	A. Hall
+Kerberos		Pluto	6.0		58300	32.17	2011	M.R. Showalter, D.P. Hamilton, S.A. Stern, H.A. Weaver, A.J. Steffl, L.A. Young
+Styx		Pluto	5.2		43200	20.16	2012	M.R. Showalter, H.A. Weaver, S.A. Stern, A.J. Steffl, M.W. Buie, W.J. Merline, M.J. Mutchler, R. Soummer, H.B. Throop
+
+Comets (c) and asteroids (a): NASA/JPL Small-Body Database, 25 December 2026, and for the returns of comets the osculating elements of JPL Horizons nearest to each return
+c	Halley's Comet	halley|comet halley|1p|1p/halley|halleys comet|comet halleys comet|comet halley's comet	11.0	75.8	0.575		17.9	1986-02-08	2061-07-28
+c	Comet Encke	encke|2p|2p/encke	4.8	3.31	0.339		2.22	2023-10-22	2027-02-10 2030-06-01 2033-09-18 2037-01-07 2040-04-30 2043-08-21 2046-12-11 2050-03-24 2053-07-07 2056-10-18 2060-02-05 2063-05-26	1786 Jan 17	Mechain, Pierre F. A.
+c	Comet Biela	biela|3d|3d/biela		6.65	0.879		3.53	1832-11-26		1772 Mar 08	Montaigne
+c	Comet Faye	faye|4p|4p/faye	3.54	7.39	1.58		3.8	2021-09-05	2029-03-09 2036-09-04 2044-02-13 2051-07-05 2058-12-05	1843 Nov 23	Faye, Herve
+c	Comet d'Arrest	d'arrest|6p|6p/d'arrest	3.2	6.54	1.35		3.5	2021-09-17	2028-03-31 2034-10-10 2041-03-28 2047-07-29 2053-09-16 2060-04-05	1851 Jun 28	d'Arrest, Heinrich Louis
+c	Comet Pons-Winnecke	pons-winnecke|comet pons winnecke|pons winnecke|7p|7p/pons-winnecke	5.2	6.32	1.24		3.42		2027-08-25 2033-09-23 2039-08-28 2045-07-04 2051-04-17 2056-11-20 2062-06-17	1819 Jun 12	Pons, Jean Louis
+c	Comet Tuttle	tuttle|8p|8p/tuttle	4.5	13.6	1.03		5.7		2035-04-18 2049-01-21 2062-11-23	1790 Jan 09	Mechain, Pierre F. A.
+c	Comet Tempel 1	tempel 1|9p|9p/tempel 1	6.0	5.59	1.54		3.15		2028-02-12 2034-02-16 2040-05-09 2046-08-28 2052-12-22 2059-05-01 2065-09-06	1867 Apr 03	Tempel, William
+c	Comet Tempel 2	tempel 2|10p|10p/tempel 2	10.6	5.37	1.42		3.06		2026-08-02 2031-12-11 2037-04-26 2042-09-14 2048-02-11 2053-09-17 2059-04-26 2064-11-16	1873 Jul 03	Tempel, William
+c	Comet Pons-Brooks	pons-brooks|comet pons brooks|pons brooks|12p|12p/pons-brooks|devil comet|comet devil comet		71.2	0.781		17.2	2024-04-21	2095-08-15	1812 Jul 21	Pons, Jean Louis
+c	Comet Olbers	olbers|13p|13p/olbers		68.2	1.17		16.7	2024-06-30	2094-03-20	1815 Mar 06	Olbers, Heinrich Wilhelm
+c	Comet Holmes	holmes|17p|17p/holmes	3.42	6.9	2.07		3.63		2028-01-31 2035-01-10 2041-12-09 2048-11-05 2056-01-08 2063-04-03	1892 Nov 07	Holmes, Edwin
+c	Comet Borrelly	borrelly|19p|19p/borrelly	4.8	6.84	1.31		3.61	2022-02-01	2028-12-11 2035-10-29 2042-09-24 2049-08-21 2056-07-04 2063-05-09	1904 Dec 28	Borrelly
+c	Comet Giacobini-Zinner	giacobini-zinner|comet giacobini zinner|giacobini zinner|21p|21p/giacobini-zinner	2.0	6.54	1.01		3.5		2031-08-30 2038-05-16 2045-02-10 2051-11-24 2058-09-05 2065-06-13	1900 Dec 20	Giacobini, M.
+c	Comet Brorsen-Metcalf	brorsen-metcalf|comet brorsen metcalf|brorsen metcalf|23p|23p/brorsen-metcalf		70.6	0.479		17.1	1989-09-11	2059-06-08 2131-05-12	1847 Jul 20	Brorsen, T.
+c	Comet Grigg-Skjellerup	grigg-skjellerup|comet grigg skjellerup|grigg skjellerup|26p|26p/grigg-skjellerup	2.6	5.26	1.09		3.02		2029-03-18 2034-06-12 2039-09-09 2044-12-11 2050-06-13 2056-02-01 2061-08-23	1902 Jul 23	Grigg, John
+c	Comet Crommelin	crommelin|27p|27p/crommelin		27.4	0.734		9.09	2011-08-02	2039-05-27 2066-07-07 2093-07-04 2120-12-24	1818 Feb 23	Pons, Jean Louis
+c	Comet Schwassmann-Wachmann 1	schwassmann-wachmann 1|comet schwassmann wachmann 1|schwassmann wachmann 1|29p|29p/schwassmann-wachmann 1|schwassmann wachmann|comet schwassmann wachmann	60.4	14.9	5.78		6.05			1927 Nov 15	Schwassmann, A. and Wachmann, A. A.
+c	Comet Herschel-Rigollet	herschel-rigollet|comet herschel rigollet|herschel rigollet|35p|35p/herschel-rigollet		155	0.748		28.8	1939-08-09		1788 Dec 21	Herschel, Caroline
+c	Comet Stephan-Oterma	stephan-oterma|comet stephan oterma|stephan oterma|38p|38p/stephan-oterma		38.1	1.59		11.3	2018-11-10	2056-08-28 2095-02-26 2134-04-26	1867 Jan 22	Coggia, Jerome E.
+c	Comet Honda-Mrkos-Pajdusakova	honda-mrkos-pajdusakova|comet honda mrkos pajdusakova|honda mrkos pajdusakova|45p|45p/honda-mrkos-pajdusakova	1.6	5.26	0.533		3.03		2027-08-30 2032-11-10 2038-05-19 2043-11-14 2049-04-15 2054-09-09 2060-01-30 2065-06-19	1948 Dec 03	Honda, Minora
+c	Comet Wirtanen	wirtanen|46p|46p/wirtanen	1.2	5.45	1.06		3.09		2029-10-27 2035-04-15 2040-10-09 2046-06-30 2052-04-13 2059-06-02	1948 Jan 15	Wirtanen, Carl A.
+c	Comet Tempel-Tuttle	tempel-tuttle|comet tempel tuttle|tempel tuttle|55p|55p/tempel-tuttle	3.6	33.1	0.976		10.3	1998-02-28	2031-05-20 2065-03-13	1866 Jan 06	Tuttle, Horace
+c	Comet Tsuchinshan 1	tsuchinshan 1|62p|62p/tsuchinshan 1		6.38	1.38		3.44			1965 Jan 01
+c	Comet Swift-Gehrels	swift-gehrels|comet swift gehrels|swift gehrels|64p|64p/swift-gehrels	3.2	9.42	1.39		4.46	2018-11-03	2028-03-31 2037-08-20 2046-11-18 2056-02-29 2065-04-22	1889 Nov 16	Swift, Lewis
+c	Comet Churyumov-Gerasimenko	churyumov-gerasimenko|comet churyumov gerasimenko|churyumov gerasimenko|67p|67p/churyumov-gerasimenko|chury|rosetta comet|comet 67p|comet chury|comet rosetta comet	3.4	6.43	1.24		3.46		2028-04-09 2034-11-02 2041-06-18 2048-02-03 2054-09-20 2061-05-08	1969 Oct 22	Churyumov, Klim Ivanovic
+c	Comet Wild 2	wild 2|81p|81p/wild 2	4.0	6.41	1.6		3.45	2022-12-15	2029-05-14 2035-10-03 2042-02-23 2048-06-27 2054-09-30 2060-12-08	1978 Jan 06	Wild, Paul
+c	Comet Machholz 1	machholz 1|96p|96p/machholz 1|machholz|comet machholz	6.4	5.28	0.124		3.04		2028-05-12 2033-08-16 2038-11-20 2044-02-21 2049-05-24 2054-08-26 2059-12-13 2065-04-03	1986 May 12	Machholz, Donald E.
+c	Comet Hartley 2	hartley 2|103p|103p/hartley 2	1.6	6.49	1.06		3.48		2030-04-05 2036-09-27 2043-03-12 2049-08-19 2056-01-04 2062-03-17	1986 Mar 15	Hartley, Malcolm
+c	Comet Swift-Tuttle	swift-tuttle|comet swift tuttle|swift tuttle|109p|109p/swift-tuttle	26	133	0.96		26.1	1992-12-12	2126-07-12	1862 Jul 16	Swift, Lewis
+c	Comet de Vico	de vico|122p|122p/de vico		74.5	0.659		17.7	1995-10-06	2069-10-14	1846 Feb 20	de Vico, Francesco
+c	Comet Hale-Bopp	hale-bopp|comet hale bopp|hale bopp|c/1995 o1|c/1995 o1 (hale-bopp)	60	2400	0.891		177	1997-03-29
+c	Comet Hyakutake	hyakutake|c/1996 b2|c/1996 b2 (hyakutake)	4.2	98000	0.23		2120	1996-05-01
+c	Comet NEOWISE	neowise|c/2020 f3|c/2020 f3 (neowise)		6800	0.295		358	2020-07-03
+c	Comet Tsuchinshan-ATLAS	tsuchinshan-atlas|comet tsuchinshan atlas|tsuchinshan atlas|c/2023 a3|c/2023 a3 (tsuchinshan-atlas)			0.391			2024-09-27
+c	Comet McNaught	mcnaught|c/2006 p1|c/2006 p1 (mcnaught)			0.171			2007-01-12
+c	Comet Kohoutek	kohoutek|c/1973 e1|c/1973 e1 (kohoutek)			0.142			1973-12-28
+c	Comet Lovejoy	lovejoy|c/2011 w3|c/2011 w3 (lovejoy)		700	0.00555		78.7	2011-12-16
+c	Comet ISON	ison|c/2012 s1|c/2012 s1 (ison)			0.0125			2013-11-28
+c	Comet ATLAS	c/2024 g3|c/2024 g3 (atlas)|atlas g3|comet atlas g3			0.0935			2025-01-13
+c	'Oumuamua	comet 'oumuamua|1i|'oumuamua (a/2017 u1)|oumuamua|comet oumuamua			0.256		-1.27	2017-09-09
+c	Comet Borisov	borisov|2i|c/2019 q4 (borisov)			2.01			2019-12-08
+c	Comet 3I/ATLAS	3i|c/2025 n1 (atlas)|3i atlas|3i/atlas|comet 3i|comet 3i atlas			1.35			2025-10-29
+a	Ceres	1 ceres|asteroid ceres|dwarf planet ceres	939.4	4.6	2.55	9.074	2.77			1801 Jan 01	Piazzi, G.
+a	Pallas	2 pallas|asteroid pallas	513	4.6	2.13	7.813	2.77			1802 Mar 28	Olbers, H. W.
+a	Juno	3 juno|asteroid juno	246.6	4.35	1.99	7.21	2.67			1804 Sep 01	Harding, K.
+a	Vesta	4 vesta|asteroid vesta	522.8	3.64	2.15	5.342	2.36			1807 Mar 29	Olbers, H. W.
+a	Astraea	5 astraea|asteroid astraea	106.7	4.13	2.09	16.81	2.58			1845 Dec 08	Hencke, K. L.
+a	Hebe	6 hebe|asteroid hebe	185.2	3.78	1.94	7.274	2.43			1847 Jul 01	Hencke, K. L.
+a	Iris	7 iris|asteroid iris	199.8	3.7	1.84	7.139	2.39			1847 Aug 13	Hind, J. R.
+a	Flora	8 flora|asteroid flora	147.5	3.26	1.86	12.87	2.2			1847 Oct 18	Hind, J. R.
+a	Metis	9 metis|asteroid metis	190	3.7	2.09	5.079	2.39			1848 Apr 25	Graham, A.
+a	Hygiea	10 hygiea|asteroid hygiea	407.1	5.59	2.81	13.83	3.15			1849 Apr 12	De Gasparis, A.
+a	Eunomia	15 eunomia|asteroid eunomia	231.7	4.3	2.15	6.083	2.64			1851 Jul 29	De Gasparis, A.
+a	Psyche	16 psyche|asteroid psyche	222	5.01	2.53	4.196	2.93			1852 Mar 17	De Gasparis, A.
+a	Lutetia	21 lutetia|asteroid lutetia	98	3.81	2.03	8.165	2.43			1852 Nov 15	Goldschmidt, H.
+a	Euphrosyne	31 euphrosyne|asteroid euphrosyne	267.1	5.61	2.48	5.53	3.16			1854 Sep 01	Ferguson, J.
+a	Europa	52 europa|asteroid europa	303.9	5.45	2.75	5.63	3.09			1858 Feb 04	Goldschmidt, H.
+a	Cybele	65 cybele|asteroid cybele	237.3	6.3	2.97	6.081	3.41			1861 Mar 08	Tempel, E. W.
+a	Sylvia	87 sylvia|asteroid sylvia	253.1	6.52	3.16	5.184	3.49			1866 May 16	Pogson, N. R.
+a	Bennu	101955 bennu|asteroid bennu	0.4844	1.2	0.897	4.296	1.13			1999 Sep 11	LINEAR
+a	Ryugu	162173 ryugu|asteroid ryugu	0.896	1.3	0.963	7.633	1.19			1999 May 10	LINEAR
+a	Itokawa	25143 itokawa|asteroid itokawa	0.33	1.52	0.953	12.13	1.32			1998 Sep 26	LINEAR
+a	Eros	433 eros|asteroid eros	16.84	1.76	1.13	5.27	1.46			1898 Aug 13	Witt, G.
+a	Ida	243 ida|asteroid ida	32	4.85	2.73	4.634	2.86			1884 Sep 29	Palisa, J.
+a	Mathilde	253 mathilde|asteroid mathilde	52.8	4.3	1.95	417.7	2.65			1885 Nov 12	Palisa, J.
+a	Gaspra	951 gaspra|asteroid gaspra	12.2	3.29	1.83	7.042	2.21			1916 Jul 30	Neujmin, G.
+a	Apophis	99942 apophis|asteroid apophis	0.34	0.887	0.746	30.56	0.922			2004 Jun 19	Tholen, D. J.
+a	Didymos	65803 didymos|asteroid didymos	0.78	2.11	1.01	2.259	1.64			1996 Apr 11	Spacewatch
+a	Toutatis	4179 toutatis|asteroid toutatis	5.4	4.05	0.955	176	2.54			1989 Jan 04	Pollas, C.
+a	Icarus	1566 icarus|asteroid icarus	1	1.12	0.186	2.273	1.08			1949 Jun 27	Baade, W.
+a	Phaethon	3200 phaethon|asteroid phaethon	6.25	1.43	0.14	3.604	1.27			1983 Oct 11	IRAS
+a	Ganymed	1036 ganymed|asteroid ganymed	37.67	4.35	1.24	10.3	2.66			1924 Oct 23	Baade, W.
+a	Chiron	2060 chiron|asteroid chiron	166	50.7	8.49	5.918	13.7			1977 Oct 18	Kowal, C.
+a	Leucus	11351 leucus|asteroid leucus	34.16	12.2	4.97	445.9	5.31			1997 Oct 12	Beijing Schmidt CCD Asteroid Program
+a	Dinkinesh	152830 dinkinesh|asteroid dinkinesh	0.719	3.26	1.94	52.67	2.19			1999 Nov 04	LINEAR
+a	Potato	88705 potato|asteroid potato	4.76	5.5	2.89		3.12			2001 Sep 17	Yeung, W. K. Y.
+a	Kamo'oalewa	469219 kamo'oalewa|asteroid kamo'oalewa		1	0.898	0.467	1			2016 Apr 27	Pan-STARRS 1
+a	Duende	367943 duende|asteroid duende		0.868	0.829	8.724	0.911			2012 Feb 23	OAM
+a	Kleopatra	216 kleopatra|asteroid kleopatra	122	4.68	2.1	5.385	2.8			1880 Apr 10	Palisa, J.
+a	Davida	511 davida|asteroid davida	270.3	5.61	2.56	5.13	3.16			1903 May 30	Dugan, R. S.
+a	Interamnia	704 interamnia|asteroid interamnia	306.3	5.34	2.58	8.727	3.06			1910 Oct 02	Cerulli, V.
+a	Bamberga	324 bamberga|asteroid bamberga	220.7	4.38	1.77	29.43	2.68			1892 Feb 25	Palisa, J.
+a	Themis	24 themis|asteroid themis	198	5.59	2.78	8.374	3.14			1853 Apr 05	De Gasparis, A.
+a	Castalia	4769 castalia|asteroid castalia	1.4	1.1	0.549	4.095	1.06			1989 Aug 09	Helin, E. F.
+a	Apollo	1862 apollo|asteroid apollo	1.5	1.78	0.647	3.065	1.47			1932 Apr 24	Reinmuth, K.
+a	Cruithne	3753 cruithne|asteroid cruithne	2.071	0.997	0.484	27.31	0.998			1986 Oct 10	Waldron, D.
+
+Bodies of their own kind: NASA science.nasa.gov, facts on the Sun, Pluto, Eris, Haumea and Makemake, and imagine.gsfc.nasa.gov on the Milky Way, 25 December 2026 (public domain); radius and temperature of the Sun: IAU 2015 Resolution B3
+Sun	the sun	yellow dwarf star, spectral type G2 V	diameter=1391400 km;mass=1.988e30 kg;surface temperature=5772 K;temperature in the middle=15000000 degC;age=4600000000 yr;distance from the middle of the Milky Way=26000 ly;time for one round about it=230000000 yr;Earths that would fill it=1300000;Earths that weigh as much=333000
+Milky Way	milky way galaxy|our galaxy|the galaxy	spiral galaxy, the one we live in	diameter=100000 ly;stars="more than 100 billion";distance of the Sun from the middle=26000 ly;time in which the Sun goes round once=230000000 yr
+Pluto	planet pluto|dwarf planet pluto	dwarf planet since 2006, before that called the ninth planet	diameter=2377 km;mean distance from the Sun=39 au;period=248 yr;length of a day=153 h;moons=5;discovered="1930 by Clyde Tombaugh"
+Eris	dwarf planet eris	dwarf planet beyond Pluto	diameter=2400 km;mean distance from the Sun=68 au;period=557 yr;moons=1;discovered="January 2005"
+Haumea	dwarf planet haumea	dwarf planet beyond Neptune, long as an egg	diameter=1740 km;mean distance from the Sun=43 au;period=285 yr;moons=2
+Makemake	dwarf planet makemake	dwarf planet beyond Pluto	diameter=1430 km;mean distance from the Sun=45.8 au;period=305 yr;moons=1

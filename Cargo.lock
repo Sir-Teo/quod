@@ -822,6 +822,7 @@ version = "0.1.0"
 name = "quod-prove"
 version = "0.1.0"
 dependencies = [
+ "quod-area",
  "quod-expr",
  "quod-num",
  "quod-poly",

@@ -101,6 +101,10 @@ pub fn next_of(cx: &mut Cx, a: &[Expr]) -> R {
     let y = year(cx, &Expr::from(d[0]), 1950, 2099)?;
     facts(cx, &[a[0].clone(), Expr::from(if julian(evening(moment(x, y))) >= julian(d) { y } else { y + 1 })])
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    ALL.iter().for_each(|x| x.also.split('|').chain([x.name]).for_each(&mut *f))
+}
 pub fn read_alone(t: &str) -> Option<Expr> {
     let p = plain(t);
     let (name, y) = match p.rsplit_once(' ') { Some((n, y)) if y.len() == 4 && y.bytes().all(|b| b.is_ascii_digit()) => (n.strip_suffix(" in").unwrap_or(n), Some(y.parse::<i64>().ok()?)), _ => (p.as_str(), None) };

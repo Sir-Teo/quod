@@ -25,7 +25,7 @@ const MONEY: &str = "somebody who does this work in a bank";
 
 pub const AREA: Area = Area::new("prices", "Prices and money", &[
     // ---------- what people type ----------
-    Entry::kind("MoneyQuestion", "a question with an amount, currencies and times", pay::is_answer).read(ask::question)
+    Entry::kind("MoneyQuestion", "a question with an amount, currencies and times", pay::is_answer).read(ask::question).only("$|€|£|¥|₹|¢|~p|~ p|buy&get&free").names(data::names)
         .samples(&[("60k salary per month", "PayConvert[60000, \"year\", \"month\"]"), ("inflation between 1990 and 2020", "InflationBetween[1990, 2020, \"US\"]"), ("gold price in 1980", "CommodityPrice[\"gold\", 1980]")])
         .cards(&[("Buying power lost", "BuyingPowerLost[#]")]),
     Entry::kind("Currency", "a currency of today or of the past: euros, USD, German marks", ask::is_coin).read(ask::read_coin).said(ask::said_coin).samples(&[("euros", "\"EUR\""), ("usd", "\"USD\""), ("deutsche marks", "\"DEM\"")]),

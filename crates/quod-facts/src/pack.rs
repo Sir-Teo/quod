@@ -1,5 +1,5 @@
-//! Unpacks `data/facts.pack`, and `cities.pack` and `history.pack`, which the page fetches when a question needs them. The writer is `scripts/facts/pack.py`; both sides do the
-//! same integer steps, so any change must be made in both.
+//! Unpacks `data/facts.pack`, and `latest.pack`, `cities.pack` and `history.pack`, which the page fetches when a question
+//! needs them. The writer is `scripts/facts/pack.py`; both sides do the same integer steps, so any change must be made in both.
 //!
 //! Text: DEFLATE, because a table that a question needs has to be there at once. Yearly histories: differences
 //! from a trend, in front of a binary arithmetic coder (Witten, Neal, Cleary, 1987).
@@ -9,12 +9,13 @@ use quod_data::flate::inflate;
 use std::collections::HashMap;
 
 static FACTS: &[u8] = include_bytes!("../data/facts.pack");
+static LATEST: Pack = pack!("../data/latest.pack");
 static CITIES: Pack = pack!("../data/cities.pack");
 static HISTORY: Pack = pack!("../data/history.pack");
 
 /// Bytes that the facts add to what a page loads first, and to a program that has all of them.
 pub fn packed_size() -> [usize; 2] {
-    [FACTS.len(), FACTS.len() + CITIES.bytes().len() + HISTORY.bytes().len()]
+    [FACTS.len(), FACTS.len() + [&LATEST, &CITIES, &HISTORY].iter().map(|p| p.bytes().len()).sum::<usize>()]
 }
 
 fn u32_at(b: &[u8], i: usize) -> usize {
@@ -68,7 +69,7 @@ impl Decoder {
 
 /// The tables by number: constants, elements, planets, countries, cities, and the latest figures of countries.
 pub(crate) fn text(k: usize) -> String {
-    let (b, len) = match k { 4 => section(CITIES.bytes(), 0), 5 => section(FACTS, 4), _ => section(FACTS, k) };
+    let (b, len) = match k { 4 => section(CITIES.bytes(), 0), 5 => section(LATEST.bytes(), 0), _ => section(FACTS, k) };
     // The file is part of the program, and a test compares it with the tables
     inflate(b, len).ok().and_then(|t| String::from_utf8(t).ok()).unwrap_or_default()
 }

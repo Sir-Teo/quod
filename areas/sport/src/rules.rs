@@ -13,6 +13,7 @@ const GOAL: usize = 4;
 const TIME: usize = 5;
 const POINTS: usize = 6;
 
+pub fn names(f: &mut dyn FnMut(&str)) { crate::common::known('s', f) }
 pub fn read(t: &str) -> Option<Expr> {
     let t = plain(t);
     let w = ["game of ", "sport of "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(&t);

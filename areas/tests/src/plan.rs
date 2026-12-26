@@ -257,6 +257,10 @@ const WORDS: &[(&str, &[&str], &str)] = &[
     ("standard error", &["standard error"], "How far the mean of a sample usually lies from the true mean: the standard deviation divided by the root of the number of values. Four times as many values halve it."),
     ("statistical proof", &["statistical proof"], "There is none: a test weighs evidence. Several careful studies that agree are worth more than one small p."),
 ];
+/// For the index: a text without one of these is none of this kind.
+pub fn terms(f: &mut dyn FnMut(&str)) {
+    WORDS.iter().flat_map(|w| w.1).for_each(|w| f(w))
+}
 pub fn term(t: &str) -> Option<Expr> {
     let t = fold(t.trim()).replace('-', " ");
     let t = t.trim_start_matches("the ").trim_start_matches("an ").trim_start_matches("a ");

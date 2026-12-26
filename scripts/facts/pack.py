@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Pack crates/quod-facts/data/*.tsv into facts.pack, cities.pack and history.pack. The first is always in the
-program; the web page fetches the other two when a question needs them.
+"""Pack crates/quod-facts/data/*.tsv into facts.pack, latest.pack, cities.pack and history.pack. The first is
+always in the program; the web page fetches the others when a question needs them.
 
   python3 -I scripts/facts/pack.py crates/quod-facts/data
 
@@ -158,7 +158,7 @@ def main(d):
     t = "".join(lines).encode()
     secs.append(text(t)); raws.append(len(t))
     secs.append(h); raws.append(0)
-    for name, which in (("facts", (0, 1, 2, 3, 5)), ("cities", (4,)), ("history", (6,))):
+    for name, which in (("facts", (0, 1, 2, 3)), ("latest", (5,)), ("cities", (4,)), ("history", (6,))):
         out = b"QFACT2" + bytes([len(which)])
         for k in which: out += struct.pack("<II", len(secs[k]), raws[k])
         out += b"".join(secs[k] for k in which)

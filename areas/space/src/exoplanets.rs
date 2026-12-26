@@ -21,8 +21,14 @@ fn bare(t: &str) -> String {
 }
 /// Do these letters and digits begin like a name of the catalogue? Nearly every question has digits, and none of them may
 /// fetch the table for nothing.
+/// Catalogues, and constellations as they stand behind a number: 51 Pegasi b.
+const LISTS: &str = " bd blg cfbds cfbdsir cfhtwiroph chxr coconuts corot corotid dmpp epic g gaia gj gl gliese gsc hatp hats hd hip hr ic itg k kelt kepler kic kmt koi kps l lhs lkca lp lspmj ltt lupustr mascara moa moabin mu ngc ngts nsvs ogle ogletr oph pds ph pots pr psi psoj psr psrb psrj qatar ross roxs sand sdssj simp sr sweeps tap tcpj tic toi trappist tres tvlm tyc ukirt usco uscoctio v vhs wasp wd wendelstein wise wiseaj wisej wolf wts xo ybp yses ";
+/// For the index: a text without one of these is none of this kind.
+pub fn lists(f: &mut dyn FnMut(&str)) {
+    LISTS.split_whitespace().for_each(&mut *f);
+    "aquarii ari arietis boo bootis cancri cet ceti cma cnc com cygni del delphini dra draconis eri eridani her herculis leonis lyn lyncis mass peg pegasi rxs sex sextantis um uma umi majoris minoris vir virginis lspm lupus cfhtwir sdss tcp usco".split(' ').for_each(f)
+}
 fn like_one(p: &str) -> bool {
-    const LISTS: &str = " bd blg cfbds cfbdsir cfhtwiroph chxr coconuts corot corotid dmpp epic g gaia gj gl gliese gsc hatp hats hd hip hr ic itg k kelt kepler kic kmt koi kps l lhs lkca lp lspmj ltt lupustr mascara moa moabin mu ngc ngts nsvs ogle ogletr oph pds ph pots pr psi psoj psr psrb psrj qatar ross roxs sand sdssj simp sr sweeps tap tcpj tic toi trappist tres tvlm tyc ukirt usco uscoctio v vhs wasp wd wendelstein wise wiseaj wisej wolf wts xo ybp yses ";
     const PLACES: [&str; 23] = ["and", "aquarii", "ari", "boo", "cancri", "cet", "cma", "cnc", "com", "cygni", "del", "dra", "eri", "her", "leonis", "lyn", "mass", "peg", "rxs", "sex", "um", "ursaemin", "vir"];
     let Some(k) = p.find(|c: char| c.is_ascii_digit()) else { return ["proxima", "tauceti", "teegarden", "kapteyn", "betapic"].iter().any(|n| p.starts_with(n)) };
     if k > 0 { return LISTS.contains(&format!(" {} ", &p[..k])) }

@@ -376,7 +376,7 @@ pub fn is_times(e: &Expr) -> bool {
 // ---------- coins ----------
 
 /// Coins and notes with names of their own, in cents.
-const PIECES: &[(&str, i64, &str)] = &[("penny", 1, "$"), ("pennies", 1, "$"), ("cent", 1, "$"), ("cents", 1, "$"), ("nickel", 5, "$"), ("nickels", 5, "$"), ("dime", 10, "$"), ("dimes", 10, "$"), ("quarter", 25, "$"), ("quarters", 25, "$"), ("half dollar", 50, "$"), ("half dollars", 50, "$"), ("fiver", 500, "GBP"), ("fivers", 500, "GBP"), ("tenner", 1000, "GBP"), ("tenners", 1000, "GBP")];
+pub const PIECES: &[(&str, i64, &str)] = &[("penny", 1, "$"), ("pennies", 1, "$"), ("cent", 1, "$"), ("cents", 1, "$"), ("nickel", 5, "$"), ("nickels", 5, "$"), ("dime", 10, "$"), ("dimes", 10, "$"), ("quarter", 25, "$"), ("quarters", 25, "$"), ("half dollar", 50, "$"), ("half dollars", 50, "$"), ("fiver", 500, "GBP"), ("fivers", 500, "GBP"), ("tenner", 1000, "GBP"), ("tenners", 1000, "GBP")];
 /// Only among coins: "how many dollars are 20 euros" is about an exchange.
 const DOLLARS: &[(&str, i64, &str)] = &[("dollar", 100, "$"), ("dollars", 100, "$")];
 /// `quarters`, `20p coins`, `5 dollar bills`, `50 euro notes`: what one of them is worth.

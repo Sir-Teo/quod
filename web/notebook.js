@@ -127,9 +127,13 @@ function core(cmd) {
 }
 
 // ---------- the engine ----------
-// The engine is in two halves; the first one asks for the rest when it needs it.
-const WORKER = `let w, ready, rest;
-const more = () => { new WebAssembly.Instance(new WebAssembly.Module(rest), { core: w }); };
+// The engine is in two halves; how they are put together is said in worker.js.
+const WORKER = `let w, ready;
+function join(rest) {
+  const from = Object.entries(w).find(e => e[0].startsWith('quod-'))[1].value, all = { ...w };
+  for (let k = from; k < w.table.length; k++) all[(k - from).toString(16)] = w.table.get(k);
+  new WebAssembly.Instance(rest, { core: all });
+}
 // Tables that few questions need, by name: those that came with the page, and those that were fetched
 let packs = new Map(), beside;
 const input = b => { const p = w.quod_input(b.length); new Uint8Array(w.memory.buffer, p, b.length).set(b); };
@@ -155,7 +159,7 @@ function call(f, t, arg) {
 }
 onmessage = async ({ data }) => {
   try {
-    if (data.wasm) { ({ rest, packs, beside } = data); ready = WebAssembly.instantiate(data.wasm, { env: { quod_now: () => performance.now() / 1000, quod_load: more, quod_pack: pack } }).then(m => { w = m.instance.exports; }); return; }
+    if (data.wasm) { ({ packs, beside } = data); ready = Promise.all([WebAssembly.instantiate(data.wasm, { env: { quod_now: () => performance.now() / 1000, quod_pack: pack } }), WebAssembly.compile(data.rest)]).then(([m, rest]) => { w = m.instance.exports; join(rest); }); return; }
     await ready;
     if (data.lend) { const n = enc.encode(data.lend + '\\n'), b = new Uint8Array(n.length + data.bytes.length); b.set(n); b.set(data.bytes, n.length); input(b); w.quod_lend(); return; }
     if (data.reset) w.quod_reset();

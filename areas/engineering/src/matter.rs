@@ -59,6 +59,11 @@ fn plain(t: &str) -> String {
     t.strip_prefix("the ").or(t.strip_prefix("a piece of ")).unwrap_or(&t).to_string()
 }
 const GROUPS: &[(&str, &str)] = &[("steel", "steel"), ("stainless steel", "stainless steel"), ("stainless", "stainless steel"), ("aluminium", "aluminium"), ("aluminium alloy", "aluminium"), ("titanium", "titanium"), ("wood", "wood"), ("wooden", "wood"), ("timber", "wood"), ("bronze", "bronze"), ("magnesium", "magnesium"), ("pine", "pine"), ("pine wood", "pine")];
+/// For the index: a text without one of these is none of this kind.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    all().for_each(|m| m.f[0].split('|').chain([m.key]).for_each(&mut *f));
+    GROUPS.iter().for_each(|g| f(g.0))
+}
 pub fn named(t: &str) -> Option<String> {
     let t = plain(t);
     if let Some(g) = GROUPS.iter().find(|g| g.0 == t) { return Some(g.1.into()) }

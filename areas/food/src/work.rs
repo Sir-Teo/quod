@@ -28,6 +28,8 @@ pub fn read_eaten(t: &str) -> Option<Expr> {
     let other = ["burn", "burned", "burnt", "need", "day", "daily", "per", "joule", "joules", "j", "kj", "kwh", "wh", "btu", "week", "month", "lose", "running", "walking", "swimming", "it", "that", "this", "how", "much", "many", "is", "for", "vs", "versus", "or", "than", "i", "we", "at", "mass", "magnitude", "car", "photon", "photons"];
     if ["in", "of", "from"].contains(&w.first().map_or("", |x| x)) { return None }
     if w.iter().any(|x| other.contains(&x.as_str())) || w.len() > 60 { return None }
+    // "500 calories" are no food, and need no look into the list
+    if count(&w).is_some_and(|(_, k)| w[k..].is_empty() || matches!(&w[k..], [x] if ["calories", "calorie", "kcal", "cal"].contains(&x.as_str()))) { return None }
     match meal::read(t) {
         Ok(_) | Err(Bad::Amount(_)) => Some(Expr::str(t.trim())),
         Err(Bad::Food(f)) if f.chars().any(|c| c.is_alphabetic()) => Some(Expr::str(t.trim())),

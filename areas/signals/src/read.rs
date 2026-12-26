@@ -113,6 +113,11 @@ pub fn edges(t: &str) -> Option<Expr> {
 pub fn said_edges(e: &Expr) -> String {
     if e.is_list() { e.args().iter().filter_map(per_second).map(said_hertz).collect::<Vec<_>>().join(" to ") } else { per_second(e).map_or(String::new(), said_hertz) }
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    TYPES.iter().for_each(|n| n.1.split('|').for_each(&mut *f));
+    ["hum", "noise", "mains"].into_iter().for_each(f)
+}
 /// "butterworth low pass filter of order 4, 1 kHz, sampled at 8 kHz": the call that it stands for. A word without a meaning
 /// here makes it another question.
 pub fn wish(t: &str) -> Option<Expr> {

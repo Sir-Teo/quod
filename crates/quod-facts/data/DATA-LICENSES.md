@@ -1,7 +1,7 @@
 # Data in this directory: where it comes from and its terms
 
 The Rust code of `quod-facts` is MIT. The data here is not covered by that licence: each file
-keeps the terms of its source, listed below. `facts.pack`, `cities.pack` and `history.pack` are the same data in a
+keeps the terms of its source, listed below. `facts.pack`, `latest.pack`, `cities.pack` and `history.pack` are the same data in a
 compact form (made by `scripts/facts/pack.py`), so the same terms apply to them, and to any program or web page
 that contains it. A program that shows these facts should show the attributions too;
 `quod_facts::sources()` returns them.

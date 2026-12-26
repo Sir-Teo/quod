@@ -9,6 +9,7 @@ pub mod names;
 pub mod proofs;
 mod reply;
 pub mod report;
+pub mod size;
 mod versus;
 use quod_area::Area;
 use quod_areas::each;

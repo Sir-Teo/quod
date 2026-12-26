@@ -1,15 +1,15 @@
 //! Stars, galaxies and nebulae, moons, comets and asteroids, the Sun, the Milky Way and the dwarf planets: one name, one row.
 use crate::base::*;
-use quod_area::{say, Cx, No, R};
+use quod_area::{pack, say, Cx, No, Pack, R};
 use quod_expr::Expr;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-pub const STARS: &str = include_str!("../data/stars.txt");
-const DEEP: &str = include_str!("../data/deep.txt");
-pub const MOONS: &str = include_str!("../data/moons.txt");
-const SMALL: &str = include_str!("../data/small.txt");
-const OTHERS: &str = include_str!("../data/others.txt");
+/// The page fetches it when a question may name one of them.
+static THINGS: Pack = pack!("../data/things.txt");
+/// Its parts, each with its sources in the first line.
+fn part(k: usize) -> &'static str { THINGS.text().split("\n\n").nth(k).unwrap_or("") }
+pub fn stars() -> &'static str { part(0) }
 pub const KM_LY: f64 = 9.4607304725808e12;
 const KM_AU: f64 = 149597870.7;
 /// The radius of the Sun as the IAU has fixed it (2015, Resolution B3), in km, and its mass in kg.
@@ -26,9 +26,9 @@ pub fn all() -> &'static [Thing] {
     static ALL: OnceLock<Vec<Thing>> = OnceLock::new();
     ALL.get_or_init(|| {
         let of = |t: &'static str, sort: Sort| rows(t).map(move |f| Thing { sort, name: f[0], also: f[1], f });
-        let deep = rows(DEEP).map(|f| Thing { sort: Deep, name: if f[2].is_empty() { f[0] } else { f[2] }, also: f[1], f });
-        let small = rows(SMALL).map(|f| Thing { sort: if f[0] == "c" { Comet } else { Asteroid }, name: f[1], also: f[2], f });
-        of(OTHERS, Other).chain(of(STARS, Star)).chain(deep).chain(of(MOONS, Moon)).chain(small).collect()
+        let deep = rows(part(1)).map(|f| Thing { sort: Deep, name: if f[2].is_empty() { f[0] } else { f[2] }, also: f[1], f });
+        let small = rows(part(3)).map(|f| Thing { sort: if f[0] == "c" { Comet } else { Asteroid }, name: f[1], also: f[2], f });
+        of(part(4), Other).chain(of(stars(), Star)).chain(deep).chain(of(part(2), Moon)).chain(small).collect()
     })
 }
 fn index() -> &'static HashMap<String, usize> {
@@ -62,6 +62,10 @@ pub fn read(t: &str, sorts: &[Sort]) -> Option<Expr> {
 }
 /// Words that mean something else as well, so that alone they need a word more.
 const OTHER: &[&str] = &["sun", "moon", "earth moon", "atlas", "apollo", "iris", "flora", "juno", "pan", "hydra", "helene", "mimosa", "maia", "electra", "icarus", "potato", "faye", "holmes", "hartley 2", "manger", "galaxy", "luna", "lich", "ran", "musica", "libertas", "fang", "polis", "sham", "ain", "nash", "chara", "peacock", "bode", "psyche", "ida", "larissa", "pandora", "lovejoy", "ison", "hale", "olbers", "tuttle", "navi", "copernicus", "cervantes", "lmc", "smc", "1i", "2i", "3i", "eros", "duende", "styx", "mira", "proxima"];
+/// For the index: a text without one of these is none of this kind.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    all().iter().for_each(|t| t.also.split('|').chain([t.name, t.f[0]]).filter(|n| n.len() > 1).for_each(&mut *f))
+}
 pub fn read_alone(t: &str) -> Option<Expr> {
     let p = plain(t);
     if OTHER.contains(&p.as_str()) || p.len() < 3 && !p.starts_with('m') { return None }
@@ -103,7 +107,7 @@ fn one(cx: &mut Cx, e: &Expr) -> R<&'static Thing> {
 fn number(t: &str) -> Option<f64> {
     t.parse().ok()
 }
-/// The facts of `others.txt`: `diameter=2377 km;moons=5;discovered="1930"`.
+/// The facts of the bodies of their own kind: `diameter=2377 km;moons=5;discovered="1930"`.
 fn others(t: &Thing) -> Vec<(&'static str, Expr)> {
     t.f[3].split(';').filter_map(|p| p.split_once('=')).map(|(k, v)| (k, match (v.strip_prefix('"'), v.split_once(' ')) {
         (Some(w), _) => text(w.trim_end_matches('"')),
@@ -326,6 +330,10 @@ pub fn is_rank(e: &Expr) -> bool {
 fn singular(w: &str) -> &str {
     match w { "galaxies" => "galaxy", "nebulae" | "nebulas" => "nebula", w => w.strip_suffix('s').unwrap_or(w) }
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn ranked(f: &mut dyn FnMut(&str)) {
+    RANKS.iter().flat_map(|r| r.2).chain([&"nebulae"]).for_each(|w| f(w))
+}
 /// "the brightest star in the night sky", "10 nearest stars", "second largest moon", "five largest asteroids".
 pub fn read_rank(t: &str) -> Option<Expr> {
     const NTH: [&str; 10] = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
@@ -348,7 +356,9 @@ pub fn read_rank(t: &str) -> Option<Expr> {
     Some(Expr::call("SpaceRanking", a))
 }
 pub fn is_ranking(e: &Expr) -> bool {
-    let row = |r: &Expr| r.args_of("Rule").and_then(|r| r[0].as_str()).is_some_and(|n| find(n).is_some() || crate::figures::find(n).is_some());
+    // All names here begin like that, so a list of "area" and "perimeter" needs no look into the table
+    let name = |n: &str| n.starts_with(|c: char| c.is_uppercase() || c.is_ascii_digit() || c == '\'');
+    let row = |r: &Expr| r.args_of("Rule").and_then(|r| r[0].as_str()).is_some_and(|n| name(n) && (find(n).is_some() || crate::figures::find(n).is_some()));
     e.args_of("SpaceRanking").is_some() || e.is_list() && !e.is_empty() && e.args().iter().all(row)
 }
 pub fn said_rank(e: &Expr) -> String {
@@ -392,7 +402,7 @@ pub fn ranking(cx: &mut Cx, a: &[Expr]) -> R {
 // ---------- moons of a planet ----------
 
 fn counts() -> Vec<(&'static str, i64)> {
-    let head = MOONS.lines().next().unwrap_or("");
+    let head = part(2).lines().next().unwrap_or("");
     head.split_once("then: ").map_or("", |h| h.1).split(", ").filter_map(|p| p.split_once(' ')).filter_map(|(a, b)| Some((a, b.parse().ok()?))).collect()
 }
 const NONE: [&str; 2] = ["Mercury", "Venus"];

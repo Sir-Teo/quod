@@ -25,7 +25,7 @@ const KIN: &str = "Merriam-Webster and the Family History Guide of the US Nation
 const WAY: &[(&str, &str)] = &[("Picture", "GraphPlot[g, Highlight -> #]")];
 
 pub const AREA: Area = Area::new("graphs", "Graphs and networks", &[
-    Entry::stored::<Net>("Graph", "a graph").read(net::typed).short(net::short)
+    Entry::stored::<Net>("Graph", "a graph").read(net::typed).only("-&-|–&–|graph|network|map|tree|complete|bipartite|cycle|ring|path|cube|edge|line|road|vert|node|K~|k~|k ~|K_|k_|C~|C_|^^&^^&^^").short(net::short)
         .samples(&[("1-2, 2-3, 3-1, 3-4", "Graph[{{1,2},{2,3},{3,1},{3,4}}]"), ("a-b, c-d", "Graph[{{a,b},{c,d}}]"), ("1-2, 2-3", "Graph[{{1,2},{2,3}}]"), ("5-6, 6-7, 7-8, 8-9, 9-5, 5-7", "Graph[{{5,6},{6,7},{7,8},{8,9},{9,5},{5,7}}]"), ("1->2, 2->3, 3->1, 2->4", "Graph[{1->2,2->3,3->1,2->4}]"), ("1-2 4, 1-3 2, 3-2 1, 2-4 5", "Graph[{{1,2,4},{1,3,2},{3,2,1},{2,4,5}}]")])
         .cards(&[("Picture", "GraphPlot[#]"), ("Vertices", "VertexCount[#]"), ("Edges", "EdgeCount[#]"), ("Average degree", "AverageDegree[#]"), ("In one piece", "ConnectedQ[#]"), ("Diameter", "GraphDiameter[#]")]),
     Entry::kind("Vertex", "a vertex", |e| e.is_atom()).read(net::name).samples(&[("1", "1"), ("2", "2")]),

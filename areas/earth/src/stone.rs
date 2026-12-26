@@ -17,6 +17,10 @@ fn find(t: &str) -> Option<Vec<&'static str>> {
 fn thing(r: &[&str]) -> bool {
     matches!(r[0], "Fingernail" | "Copper coin" | "Glass" | "Steel nail")
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    all().for_each(|r| { f(r[0]); r[1].split(',').for_each(&mut *f) })
+}
 pub fn read(t: &str) -> Option<Expr> {
     find(t).filter(|r| !thing(r)).map(|r| Expr::str(r[0]))
 }

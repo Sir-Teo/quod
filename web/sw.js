@@ -9,6 +9,8 @@ addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(KEEP);
   // A server without the notebook still gets its other pages kept.
   await Promise.allSettled(FILES.map(f => c.add(f)));
+  // The tables that proofs in every subject need: an answer that worked with a connection works without one
+  await fetch('packs/kept.txt').then(async r => r.ok && Promise.all((await r.text()).trim().split('\n').map(f => pack(new Request(`packs/${f}`))))).catch(() => {});
   await skipWaiting();
 })()));
 addEventListener('activate', e => e.waitUntil(clients.claim()));

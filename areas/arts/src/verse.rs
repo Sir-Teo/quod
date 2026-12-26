@@ -22,6 +22,10 @@ const FORMS: &[(&str, &[&str], i64, &str, &str, &str)] = &[
     ("cinquain", &[], 5, "2, 4, 6, 8, 2", "none", "As Adelaide Crapsey wrote them"),
     ("couplet", &[], 2, "", "AA", "Two lines that rhyme"),
 ];
+/// For the index: a text without one of these is none of this kind.
+pub fn forms(f: &mut dyn FnMut(&str)) {
+    FORMS.iter().for_each(|x| { f(x.0); x.1.iter().for_each(|n| f(n)) })
+}
 pub fn read_form(t: &str) -> Option<Expr> {
     let t = quod_area::fold(t);
     let t = ["a ", "an ", "the "].iter().fold(t.trim(), |t, w| t.strip_prefix(w).unwrap_or(t));
@@ -46,6 +50,10 @@ fn parts(t: &str) -> Option<(usize, Option<usize>)> {
     if let Some(k) = FEET.iter().position(|f| f.1 == t.trim_end_matches('s')) { return Some((k, None)) }
     let (foot, count) = t.split_once(' ')?;
     Some((FEET.iter().position(|f| f.0 == foot)?, Some(COUNTS.iter().position(|c| *c == count)?)))
+}
+/// For the index: a text without one of these is none of this kind.
+pub fn feet(f: &mut dyn FnMut(&str)) {
+    FEET.iter().flat_map(|x| [x.0, x.1]).chain(["anapest", "anapestic"]).for_each(f)
 }
 pub fn read_metre(t: &str) -> Option<Expr> {
     parts(t).map(|(f, c)| Expr::str(c.map_or(FEET[f].1.to_string(), |c| format!("{} {}", FEET[f].0, COUNTS[c]))))

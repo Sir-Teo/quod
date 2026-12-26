@@ -71,6 +71,10 @@ fn past(t: &str) -> Option<&'static Past> {
     let t = ["a ", "an ", "the "].iter().find_map(|a| t.strip_prefix(a)).unwrap_or(&t);
     PAST.iter().find(|p| p.0 == t || p.1.split('|').any(|n| n == t && !n.is_empty()))
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn past_names(f: &mut dyn FnMut(&str)) {
+    PAST.iter().for_each(|p| p.1.split('|').chain([p.0]).for_each(&mut *f))
+}
 pub fn prehistoric(t: &str) -> Option<Expr> {
     past(t).map(|p| Expr::str(p.0))
 }
@@ -137,6 +141,10 @@ const MEDICINES: &[(&str, &str, &str)] = &[
 /// belongs to both: aspirin and clopidogrel thin the blood, as people say, and are no anticoagulants.
 const KINDS: &[&str] = &["nsaid|nsaids|nonsteroidal anti-inflammatory drug", "anti-inflammatory|anti inflammatory|anti-inflammatory drug", "painkiller|pain reliever|pain killer|analgesic", "opioid|narcotic", "antibiotic|antibacterial", "diabetes drug|diabetes medicine", "acid reducer", "proton pump inhibitor|ppi", "h2 blocker|h2 antagonist|h2 receptor antagonist|h2 receptor blocker", "antihistamine", "bronchodilator", "statin|cholesterol drug", "ace inhibitor",
     "beta blocker|beta-blocker|betablocker", "diuretic|water pill", "blood thinner", "anticoagulant", "antiplatelet|antiplatelet drug|platelet inhibitor", "hormone", "steroid|corticosteroid|cortisone", "ssri", "antidepressant", "benzodiazepine|benzo", "antipsychotic", "anticonvulsant|antiepileptic"];
+/// For the index: a text without one of these is none of this kind.
+pub fn medicine_names(f: &mut dyn FnMut(&str)) {
+    MEDICINES.iter().flat_map(|m| m.0.split('|')).for_each(f)
+}
 fn drug(t: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
     let t = fold(t.trim().trim_end_matches('?').trim());
     MEDICINES.iter().find(|m| m.0.split('|').any(|n| n == t))

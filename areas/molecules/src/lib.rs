@@ -6,7 +6,7 @@ use quod_area::{Area, Basis::Exact, Cx, Entry, No, Out, R};
 use quod_expr::Expr;
 
 pub const AREA: Area = Area::new("molecules", "Molecules", &[
-    Entry::value("Molecule", "a molecule").read(typed).samples(&[("ethanol", "Molecule[\"CCO\"]"), ("benzene", "Molecule[\"C1=CC=CC=C1\"]"), ("caffeine", "Molecule[\"CN1C=NC2=C1C(=O)N(C(=O)N2C)C\"]")])
+    Entry::value("Molecule", "a molecule").read(typed).names(names).samples(&[("ethanol", "Molecule[\"CCO\"]"), ("benzene", "Molecule[\"C1=CC=CC=C1\"]"), ("caffeine", "Molecule[\"CN1C=NC2=C1C(=O)N(C(=O)N2C)C\"]")])
         .short(|e| {
             let s = e.args().first().and_then(|a| a.as_str()).unwrap_or("");
             KNOWN.iter().find(|k| k.1 == s).map_or(format!("the molecule {s}"), |k| format!("{} ({s})", k.0))
@@ -54,6 +54,10 @@ pub fn atoms(s: &str) -> Option<Atoms> {
     (back.is_empty() && rings.iter().all(Option::is_none) && !a.symbols.is_empty()).then_some(a)
 }
 
+/// For the index: a text without one of these is none of this kind.
+fn names(f: &mut dyn FnMut(&str)) {
+    KNOWN.iter().for_each(|k| f(k.0))
+}
 fn typed(t: &str) -> Option<Expr> {
     KNOWN.iter().find(|k| k.0.eq_ignore_ascii_case(t.trim())).map(|k| Expr::call("Molecule", vec![Expr::str(k.1)]))
 }

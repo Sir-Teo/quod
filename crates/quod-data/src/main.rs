@@ -23,6 +23,9 @@ fn packs(to: &Path, from: &[PathBuf]) -> Result<(), String> {
             std::fs::remove_file(&old).map_err(|e| format!("{}: {e}", old.display()))?;
         }
     }
+    // What every subject may need is kept for the time without a connection before anybody asks for it: see web/sw.js
+    let kept: String = all.iter().filter(|(n, _)| n.starts_with("quod-prove-")).map(|(n, _)| format!("{n}.pack\n")).collect();
+    write(to.join("kept.txt"), kept.as_bytes())?;
     all.iter().try_for_each(|(n, b)| write(to.join(format!("{n}.pack")), b))
 }
 fn main() -> Result<(), String> {

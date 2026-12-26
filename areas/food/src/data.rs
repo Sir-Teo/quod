@@ -50,10 +50,12 @@ impl Food {
     }
 }
 
+/// The page fetches it when a question may name a food.
+static FOODS: Pack = pack!("foods.txt");
 pub fn foods() -> &'static [Food] {
     static ALL: OnceLock<Vec<Food>> = OnceLock::new();
     ALL.get_or_init(|| {
-        include_str!("foods.txt").lines().enumerate().filter_map(|(line, l)| {
+        FOODS.text().lines().enumerate().filter_map(|(line, l)| {
             let mut p = l.split('|');
             Some(Food { names: p.next()?, usda: p.next()?, id: p.next()?, group: p.next()?.parse().ok()?, line })
         }).collect()
@@ -89,6 +91,10 @@ fn index() -> &'static HashMap<String, usize> {
         m
     })
 }
+/// For the index: a text without one of these is none of this kind.
+pub fn food_names(f: &mut dyn FnMut(&str)) {
+    foods().iter().for_each(|x| x.names.split(',').chain([x.usda]).for_each(&mut *f))
+}
 pub fn find(t: &str) -> Option<&'static Food> {
     index().get(&format!("={}", key(t, false))).or_else(|| index().get(&key(t, true))).map(|i| &foods()[*i])
 }
@@ -110,6 +116,10 @@ pub fn figure(t: &str) -> Option<usize> {
     let t = fold(t).trim().replace("omega 3", "omega-3");
     let t = t.strip_prefix("total ").filter(|r| *r != "fat").unwrap_or(&t);
     FIGURES.iter().position(|(_, names)| names.split(',').any(|n| n.eq_ignore_ascii_case(t)))
+}
+/// For the index: a text without one of these is none of this kind.
+pub fn figure_names(f: &mut dyn FnMut(&str)) {
+    FIGURES.iter().for_each(|x| x.1.split(',').for_each(&mut *f))
 }
 pub fn figure_name(n: usize) -> &'static str {
     FIGURES[n].1.split(',').next().unwrap_or("")

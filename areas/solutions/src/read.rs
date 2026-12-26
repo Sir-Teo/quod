@@ -331,6 +331,10 @@ pub fn is_gas_state(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| STATES.contains(&t))
 }
 pub const FAMILIES: [&str; 8] = ["noble gas", "halogen", "alkali metal", "alkaline earth metal", "transition metal", "lanthanide", "actinide", "metalloid"];
+/// For the index: a text without one of these is none of this kind.
+pub fn family_names(f: &mut dyn FnMut(&str)) {
+    FAMILIES.into_iter().chain(["inert gas", "rare gas", "semimetal", "semi-metal"]).for_each(f)
+}
 pub fn family(t: &str) -> Option<Expr> {
     let t = t.trim().to_lowercase().replace("gases", "gas").replace("inert gas", "noble gas").replace("rare gas", "noble gas").replace("semimetal", "metalloid").replace("semi-metal", "metalloid");
     let t = t.strip_suffix(" elements").unwrap_or(&t);

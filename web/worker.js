@@ -3,13 +3,18 @@
 'use strict';
 let wasm, ready;
 // The engine comes in two halves: `core.wasm` has what everyday questions need, `rest.wasm` everything else. The page sends
-// the second one when it has it. A question that needs it earlier breaks off here, and the page asks it again in time.
-let rest;
-class Missing extends Error {}
-function more() {
-  if (!rest) throw new Missing('wait');
-  try { new WebAssembly.Instance(rest, { core: wasm }); } catch { throw new Missing('Quod was renewed on the server since this page was opened. Reload the page.'); }
+// the second one when it has it. It takes what it needs of the first one out of the table of functions, from the place that
+// the global with the number of the engine says, and puts its own functions into the empty places. A question that comes to
+// an empty place breaks off, and the page asks it again when both halves are here.
+let half = 'late';
+function join(rest) {
+  const from = Object.entries(wasm).find(e => e[0].startsWith('quod-'))[1].value, all = { ...wasm };
+  for (let k = from; k < wasm.table.length; k++) all[(k - from).toString(16)] = wasm.table.get(k);
+  // Halves of two engines do not fit: then the page was renewed on the server between one and the other
+  try { new WebAssembly.Instance(rest, { core: all }); half = 'here'; } catch { half = 'another'; }
 }
+class Missing extends Error {}
+const RENEWED = 'Quod was renewed on the server since this page was opened. Reload the page.';
 // A table that few questions need lies beside the engine as a pack and is fetched when a question reads it. The worker waits
 // for it on the spot, so that nothing has to be asked again. Its name has a number made of the content: it never belongs to
 // another engine, and a copy that is kept is always the right one (sw.js).
@@ -18,12 +23,12 @@ function pack(at, n) {
   r.open('GET', `packs/${name}.pack`, false);
   r.responseType = 'arraybuffer';
   try { r.send(); } catch { /* no connection */ }
-  if (r.status === 404) throw new Missing('Quod was renewed on the server since this page was opened. Reload the page.');
+  if (r.status === 404) throw new Missing(RENEWED);
   if (r.status !== 200) throw new Missing('This question needs a table that is not on this device yet. Ask again when there is a connection.');
   input(new Uint8Array(r.response));
 }
 // WebAssembly has no clock of its own. With this one the engine stops by itself after ten seconds and says so.
-const HOST = { env: { quod_now: () => performance.now() / 1000, quod_load: more, quod_pack: pack } };
+const HOST = { env: { quod_now: () => performance.now() / 1000, quod_pack: pack } };
 const enc = new TextEncoder(), dec = new TextDecoder();
 function input(b) {
   const p = wasm.quod_input(b.length);
@@ -37,7 +42,10 @@ function call(name, text, arg) {
 }
 /** Who asks: the date, the language, and the time for a question about other places. */
 const head = (today, locale) => `${today} ${locale} ${Math.floor(Date.now() / 1000)}`;
-const failed = (id, e) => postMessage({ id, crash: String(e && e.message || e), missing: e instanceof Missing, wait: e instanceof Missing && !rest });
+const failed = (id, e) => {
+  if (half === 'another' && !(e instanceof Missing)) e = new Missing(RENEWED);
+  postMessage({ id, crash: String(e && e.message || e), missing: e instanceof Missing, wait: half === 'late' && !(e instanceof Missing) });
+};
 // The cards of a page follow one by one. In between, a new question can take over.
 let asked = 0;
 function cards(id) {
@@ -93,8 +101,8 @@ const KINDS = {
   },
 };
 onmessage = async ({ data }) => {
-  if (data.rest) rest = data.rest;
   if (data.wasm) ready = WebAssembly.instantiate(data.wasm, HOST).then(m => { wasm = m.exports; });
+  if (data.rest) ready = ready.then(() => join(data.rest));
   if (!data.kind) return;
   try { await ready; KINDS[data.kind](data); } catch (e) { failed(data.id, e); }
 };

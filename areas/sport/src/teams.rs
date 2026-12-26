@@ -6,6 +6,10 @@ use quod_expr::Expr;
 static MATCHES: Pack = pack!("matches.txt");
 const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
+/// For the index: a text without one of these is none of this kind.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    crate::common::known('t', f)
+}
 pub fn read(t: &str) -> Option<Expr> {
     let t = t.trim();
     let t = [" national football team", " national team", " football team", " soccer team"].iter().find_map(|e| t.to_lowercase().strip_suffix(e).map(String::from)).unwrap_or(t.into());
