@@ -308,6 +308,10 @@ fn nearly_fitting_questions() {
     };
     for (q, a) in [
         ("wind chill at -5 with 30 km/h wind", "-13"), ("how much power to lift 100 kg 2 m in 4 s", "490.3325 W"), ("shortest path 1-2 5, 2-3 4, 1-3 12 from 1 to 3", "{1, 2, 3}"), ("is there an euler path in K5", "Yes"), ("image of an object 30 cm from a lens with focal length 10 cm", "15 cm"),
+        ("nash equilibrium of [[3,0],[5,1]] and [[3,5],[0,1]]", "1"), ("average of 4 8 times 3", "18"), ("is titan a planet", "No: Titan is a moon"), ("which is heavier 1 l of water or 1 l of mercury", "1 l of mercury"),
+        ("who is older barack obama or george w bush", "George W. Bush was born first"), ("is (4,6) a multiple of (2,3)", "Yes"), ("two odd numbers have an even sum", "n + m is even"), ("a in nato alphabet", "Alfa"), ("5k in miles", "3.1068"),
+        ("take 15 away from 40", "25"), ("is olive oil lighter than water", "Yes"), ("us size 10 men in eu", "42.5"), ("does gold sink in mercury", "Yes: gold is heavier than mercury"), ("is a kilo heavier than 2 pounds", "Yes"), ("which weighs more a ton of feathers or a ton of steel", "the same"),
+        ("matrix multiply [[1,2],[3,4]] [[5,6],[7,8]]", "19, 22"), ("if x is 5 what is 2x + 3", "13"),
         ("what is the power of a 3 ohm resistor with 4 volts across it", "5.33333 W"), ("magnitude 7 vs magnitude 5 earthquake energy", "1000"), ("100 people, 55 prefer A, is that significant", "not significant"), ("a lake is 4 cm2 on a 1:50000 map, how big is it really", "1 km^2"),
     ] {
         assert!(show(q).is_ok_and(|s| s.contains(a)), "{q}: {:?}", show(q));

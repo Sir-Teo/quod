@@ -104,6 +104,10 @@ fn transforms(t: &str) -> Option<Result<Found, String>> {
         (&["(what|find) (is) (the) z-transform of *"], "ZTransform", "n", "z"),
     ];
     for (p, head, from, to) in KINDS {
+        // u(n) is the unit step of a signal and no letter times n
+        if *head == "ZTransform" && ["u(", "u["].iter().any(|u| t.contains(u)) {
+            continue;
+        }
         if let Some(r) = try_fit(t, p, |c| {
             let e = f(c[0])?;
             let x = var(&e, from)?;

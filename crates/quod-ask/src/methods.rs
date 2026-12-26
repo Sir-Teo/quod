@@ -231,6 +231,10 @@ fn interpolation(t: &str) -> Reply {
         if (0..p.len()).any(|k| (0..k).any(|j| p[j].0 == p[k].0)) {
             return Some(Err("Two of the points have the same x, so no function goes through all of them".into()));
         }
+        let parabola = has_word(t, &["parabola", "quadratic"]);
+        if parabola && p.len() < 3 {
+            return Some(Err("Two points do not settle a parabola: many go through both. It takes three points".into()));
+        }
         let x = s("x");
         let mut steps = vec![];
         let mut sum = vec![];
@@ -243,6 +247,10 @@ fn interpolation(t: &str) -> Reply {
         let f = sp::expand(&canon(&Expr::call("Plus", sum)));
         if p.iter().any(|(a, b)| neat(&sub(&subst(&f, &x, a), b)) != i(0)) {
             return None;
+        }
+        let square = f.any(&mut |t| t.args_of("Power").is_some_and(|a| a[0] == x && a[1].is_int(2))) && !f.any(&mut |t| t.args_of("Power").is_some_and(|a| a[0] == x && !a[1].is_int(2)));
+        if parabola && !square {
+            return Some(Err(format!("No parabola goes through these points. The polynomial of least degree that does is {f}")));
         }
         steps.push(Step::new("Each of them times the height of its point, added up", &f));
         let mut r = Found::exact("numerical methods", format!("the polynomial through {}", p.iter().map(|(a, b)| point(&[a.clone(), b.clone()])).collect::<Vec<_>>().join(", ")), "Polynomial", &f, "Putting in every point gives exactly its height").steps(steps);
@@ -1001,10 +1009,11 @@ fn parameter(t: &str, brain: &mut dyn Brain) -> Reply {
 // ---------- signals ----------
 pub fn transforms(t: &str) -> Reply {
     // A short table; the letters are those of the question
-    if let Some(r) = try_fit(t, &["(what|find) (is) (the) z transform of *", "(what|find) (is) (the) z-transform of *"], |c| {
+    if let Some(r) = try_fit(t, &["(what|find) (is) (the) z transform (of) *", "(what|find) (is) (the) z-transform (of) *"], |c| {
         let u: String = c[0].trim_end_matches('?').chars().filter(|c| !matches!(c, ' ' | '*')).collect();
         let u = u.replace("[n]", "(n)").replace("[k]", "(k)").replace("(k)", "(n)").replace("^k", "^n");
         let step = u.strip_suffix("u(n)").unwrap_or(&u).to_string();
+        let step = step.trim_start_matches("of").to_string();
         let whole_step = u.ends_with("u(n)") || u == "1";
         let (f, region) = match step.as_str() {
             "" | "1" if u != "1" || whole_step => ("z/(z - 1)".to_string(), "|z| > 1".to_string()),

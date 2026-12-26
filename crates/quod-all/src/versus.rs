@@ -51,6 +51,7 @@ type Ask<'a> = dyn FnMut(&str) -> Page + 'a;
 
 /// "5'9", "5 ft 9 in", "a mile", "1 h 45 min", "100 f" where a temperature is meant.
 fn amount(t: &str, wants: &[&str]) -> Option<Expr> {
+    let t = &t.split(' ').map(|w| if matches!(w, "kilo" | "kilos") { "kg" } else { w }).collect::<Vec<_>>().join(" ");
     let low = t.trim().trim_end_matches('.').to_lowercase();
     let low = ["half a ", "half an "].iter().find_map(|h| low.strip_prefix(h)).map_or(low.clone(), |r| format!("1/2 {r}"));
     let t = ["a ", "an ", "one "].iter().find_map(|a| low.strip_prefix(a)).filter(|u| unit::unit(u).is_some()).map_or(if low.starts_with("1/2 ") { low.clone() } else { t.trim().to_string() }, |u| format!("1 {u}"));
@@ -166,7 +167,7 @@ fn page(text: &str, title: &str, read: String, line: String, sides: Vec<Side>, w
 }
 /// The word that compares, the two things, and whether a yes or a no is wanted.
 fn compared(t: &str) -> Option<(&'static Word, &'static str, bool, Vec<Vec<String>>)> {
-    let t = &t.replace("more populous", "populous").replace("have more people than", "populous than").replace("have a larger population than", "populous than").replace("has more people", "is populous").replace("has the larger population", "is populous");
+    let t = &t.replace("weighs more ", "is heavier ").replace("weighs less ", "is lighter ").replace("more populous", "populous").replace("have more people than", "populous than").replace("have a larger population than", "populous than").replace("has more people", "is populous").replace("has the larger population", "is populous");
     let low = format!(" {} ", t.to_lowercase().replace([',', ':'], " "));
     let one = |all: &'static str| all.split('|').find(|w| !w.is_empty() && low.contains(&format!(" {w} ")));
     let (w, said, more) = WORDS.iter().find_map(|w| one(w.more).map(|s| (w, s, true)).or_else(|| one(w.less).map(|s| (w, s, false))))?;
@@ -186,7 +187,7 @@ fn versus(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
     let (w, way, yes, ways) = compared(t)?;
     let word = if w.more == "populous" { "larger".to_string() } else { t.split(' ').map(|x| x.trim_matches([',', ':']).to_lowercase()).find(|x| [w.more, w.less].iter().any(|l| l.split('|').any(|y| y == x))).unwrap_or(way.into()) };
     let weigh = w.of == ["kg"];
-    let sides = |a: &str, b: &str, ask: &mut Ask| {
+    let sides = |a: &str, b: &str, ask: &mut Ask| -> Option<(Side, Side)> {
         if [a, b].iter().any(|x| matches!(&x.to_lowercase()[..], "it" | "he" | "she" | "they" | "that" | "this" | "there" | "i" | "you" | "me")) {
             return None;
         }
@@ -195,12 +196,18 @@ fn versus(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
             (x.name, y.name) = (a.into(), b.into());
             return (x.dim == y.dim && (w.of.is_empty() || w.of.iter().any(|u| unit::unit(u).is_some_and(|u| u.dim == x.dim)))).then_some((x, y));
         }
+        if weigh && [a, b].iter().any(|x| x.starts_with(|c: char| c.is_ascii_digit()) || x.starts_with("a ")) && [a, b].iter().all(|x| x.contains(" of ")) {
+            return Some((heft(a, ask)?, heft(b, ask)?));
+        }
         // A number stands for no thing that could be looked up
         let digits = |t: &str| t.starts_with(|c: char| c.is_ascii_digit());
         if digits(a) || digits(b) || !w.ask.iter().any(|_| !matches!(&word[..], "more" | "less")) {
             return None;
         }
         w.ask.iter().find_map(|(m, q)| {
+            if *m == "density" {
+                return Some((density(a, ask)?, density(b, ask)?));
+            }
             let x = Side::thing(a, m, q, ask)?;
             Side::thing(b, m, q, ask).filter(|y| y.dim == x.dim).map(|y| (x, y))
         })
@@ -243,26 +250,76 @@ fn density(name: &str, ask: &mut Ask) -> Option<Side> {
         let own = Side::measure(&name[..end].replace("m3", "m^3"), &[]).filter(|s| s.dim == unit::made("kg m-3"))?;
         return Some(Side { name: name.into(), ..own });
     }
-    Side::thing(name, "density", "density of {}", ask).filter(|s| s.dim == unit::made("kg m-3"))
+    if let Some(s) = Side::thing(name, "density", "density of {}", ask).filter(|s| s.dim == unit::made("kg m-3")) {
+        return Some(s);
+    }
+    // The tables of food know what a litre of oil weighs. A litre of rice is mostly air, so only liquids are asked for there
+    if !name.split(' ').any(|w| matches!(w, "oil" | "milk" | "honey" | "cream" | "syrup" | "vinegar" | "juice")) {
+        return None;
+    }
+    let s = Side::thing(name, "density", "1 l of {} in g", ask).filter(|s| s.dim == unit::made("kg"))?;
+    Some(Side { shown: format!("{} g per litre", short(s.at[0] * 1000.0)), at: s.at.map(|x| x * 1000.0), unit: "kg/m^3".into(), dim: unit::made("kg m-3"), ..s })
+}
+/// What "1 l of mercury" weighs.
+fn heft(name: &str, ask: &mut Ask) -> Option<Side> {
+    if let Some(s) = Side::measure(bare(name), &["kg"]).filter(|s| s.dim == unit::made("kg")) {
+        return Some(Side { name: name.into(), ..s });
+    }
+    let (q, what) = name.split_once(" of ")?;
+    let (v, dim) = size(&amount(q, &[])?)?;
+    let s = density(what, ask).filter(|_| dim == unit::made("m3"))?;
+    let at = s.at.map(|d| d * v);
+    Some(Side { name: name.into(), shown: format!("{} kg", short(at[0])), at, unit: "kg".into(), dim: unit::made("kg"), measure: "weight", ..s })
+}
+/// "is titan a planet", "is europa a moon": what a thing in the sky is stands on its page.
+fn sort(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
+    const SORTS: &str = "planet|moon|star|comet|asteroid|galaxy|nebula";
+    let c = fits(t, &format!("is|was (the) * a|an|still-a {SORTS}|dwarf-planet")).into_iter().next()?;
+    let wanted = SORTS.split('|').find(|s| t.to_lowercase().ends_with(s))?;
+    let dwarf = t.to_lowercase().ends_with("dwarf planet");
+    let name = c[0];
+    let planets = ["mercury", "venus", "earth", "mars", "jupiter", "saturn", "uranus", "neptune"];
+    let (what, side) = if planets.contains(&&name.to_lowercase()[..]) { ("planet of the Sun".to_string(), vec![]) } else {
+        let p = ask(&format!("what is {name}"));
+        (p.answer.as_ref()?.lines.iter().find_map(|l| l.text.strip_prefix("what it is = ").map(String::from))?, p.cards)
+    };
+    let first = what.split([',', '(']).next().unwrap_or("").trim().to_lowercase();
+    let small = first.starts_with("dwarf planet");
+    let yes = if wanted == "planet" { dwarf == small && first.split(' ').any(|w| w == "planet") } else { first.split(' ').any(|w| w == wanted) };
+    let name = name.split(' ').map(|w| { let mut c = w.chars(); c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect()) }).collect::<Vec<_>>().join(" ");
+    let mut p = page(text, "Kind", format!("is {name} a {}{wanted}", if dwarf { "dwarf " } else { "" }), format!("{}: {name} is a {what}", if yes { "Yes" } else { "No" }), vec![], "What it is stands in the table", vec![]);
+    if let Some(a) = &mut p.answer { a.grade = Grade::SOURCED; }
+    p.cards.extend(side.into_iter().filter(|c| matches!(c.body, Body::Sources(_))));
+    Some(p)
 }
 fn floats(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
-    let c = fits(t, "(so) does|do|will|would|can * float|sink (in|on) (the) (water)").into_iter().next()?;
+    let c = fits(t, "(so) does|do|will|would|can * float|sink (in|on) (the) (water)").into_iter().chain(fits(t, "(so) does|do|will|would|can * float|sink in|on (the) *")).next()?;
     let x = density(c[0], ask)?;
-    let up = x.at[0] < WATER;
+    let below = match c.get(1) { Some(l) => Some(density(l, ask).filter(|l| l.at[0] == l.at[1])?), None => None };
+    let (liquid, weight) = below.as_ref().map_or(("water".to_string(), WATER), |l| (l.name.clone(), l.at[0]));
+    let up = x.at[0] < weight;
     // Too near to say, for water that is warm or salty
-    if x.at.iter().any(|d| (d < &WATER) != up || (d - WATER).abs() < 0.03 * WATER) {
+    if x.at.iter().any(|d| (*d < weight) != up || (d - weight).abs() < 0.03 * weight) {
         return None;
     }
     let sink = t.to_lowercase().contains(" sink");
-    let line = format!("{}: {} is {} than water, with {} kg/m^3 against {}", if up != sink { "Yes" } else { "No" }, x.name, if up { "lighter" } else { "heavier" }, short(x.at[0]), short(WATER));
-    let notes = vec!["A solid piece floats if it is less dense than the liquid. A ship of steel floats because of the air inside of it".to_string(),  "Compared with fresh water, of which a litre weighs a kilogram. Salt water is a little denser".to_string()];
-    Some(page(text, "Floating", format!("does {} {} water, by their densities", x.name, if sink { "sink in" } else { "float on" }), line, vec![x], "The density is sourced; that the lighter of the two floats is the law of Archimedes", notes))
+    let line = format!("{}: {} is {} than {liquid}, with {} kg/m^3 against {}", if up != sink { "Yes" } else { "No" }, x.name, if up { "lighter" } else { "heavier" }, short(x.at[0]), short(weight));
+    let mut notes = vec!["A solid piece floats if it is less dense than the liquid. A ship of steel floats because of the air inside of it".to_string()];
+    if below.is_none() { notes.push("Compared with fresh water, of which a litre weighs a kilogram. Salt water is a little denser".into()) }
+    Some(page(text, "Floating", format!("does {} {} {liquid}, by their densities", x.name, if sink { "sink in" } else { "float on" }), line, std::iter::once(x).chain(below).collect(), "The density is sourced; that the lighter of the two floats is the law of Archimedes", notes))
+}
+/// "density of olive oil", which the table of densities has not, but the one of food.
+fn thick(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
+    let c = fits(t, "(what) (is) (the) density of *").into_iter().next()?;
+    let s = density(c[0], ask).filter(|s| s.at[0] == s.at[1])?;
+    let line = format!("{} kg/m^3", short(s.at[0]));
+    Some(page(text, "Density", format!("density of {}", s.name), line, vec![s], "Worked out from what a litre of it weighs, which is sourced", vec![]))
 }
 /// "how heavy is 1 m3 of gold", "volume of 5 kg of gold".
 fn stuff(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
     let (t, wanted) = t.rsplit_once(" in ").and_then(|(a, u)| Some((a, u, unit::unit(u)?.dim))).map_or((t, None), |(a, u, d)| (a, Some((u, d))));
     let one = |p: &str| fits(t, p).into_iter().next().map(|c| c[0].to_string());
-    let weigh = one("how heavy is|are *").or_else(|| one("(what) (is) (the) weight|mass of *")).or_else(|| one("how much|what does|do|would * weigh"));
+    let weigh = ["how heavy is|are *", "(what) (is) (the) weight|mass of *", "how much does|do|would * weigh", "what does|do|would * weigh"].iter().find_map(|p| one(p));
     let room = one("(what) (is) (the) volume of *").or_else(|| one("how big is|are *"));
     let asked = weigh.clone().or(room.clone()).or_else(|| wanted.map(|_| t.to_string()))?;
     let w: Vec<&str> = asked.split(' ').collect();
@@ -290,5 +347,5 @@ pub fn read(text: &str, ask: &mut Ask) -> Option<Page> {
     if t.len() > 200 || t.contains(['\n', '[', '{', '=', '"']) {
         return None;
     }
-    versus(text, t, ask).or_else(|| floats(text, t, ask)).or_else(|| stuff(text, t, ask))
+    versus(text, t, ask).or_else(|| floats(text, t, ask)).or_else(|| stuff(text, t, ask)).or_else(|| sort(text, t, ask)).or_else(|| thick(text, t, ask))
 }

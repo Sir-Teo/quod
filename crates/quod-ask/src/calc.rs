@@ -177,7 +177,14 @@ fn extremes(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
                 }
             }
         }
-        let [x] = &vars[..] else { return critical_in_plane(&f, &vars, brain) };
+        let [x] = &vars[..] else {
+            let slope = |v: &Expr, brain: &mut dyn Brain| brain.run(&call("D", &[&f, v])).ok().is_some_and(|d| d.as_rat().is_some_and(|d| !d.is_zero()));
+            if one && vars.iter().any(|v| slope(v, brain)) {
+                let (grows, most) = if which { ("grows", "largest") } else { ("falls", "smallest") };
+                return Some(Err(format!("{f} {grows} without end, so there is no {most} value. With limits there can be one, as in \"maximize 3x + 2y with x + y <= 4, x >= 0, y >= 0\"")));
+            }
+            return critical_in_plane(&f, &vars, brain);
+        };
         if let Some(w) = crate::curves::wave(&undecimal(&f), x) {
             let word = words(which);
             let (v, at) = if which { (&w.high, &w.at.0) } else { (&w.low, &w.at.1) };

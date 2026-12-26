@@ -154,7 +154,7 @@ impl Reader {
         // "when did constantinople fall" without the name is no question any more, and "what on july 20" is no English
         let whole = |c: &(String, String)| {
             let w: Vec<String> = c.1.to_lowercase().split_whitespace().map(String::from).collect();
-            w.iter().filter(|w| !fill(w) && !INSIDE.contains(&&***w)).count() > 1 && !w.windows(2).any(|p| ASKS.contains(&&*p[0]) && WEAK.contains(&&*p[1]))
+            w.iter().filter(|w| !fill(w) && !INSIDE.contains(&&***w)).count() > 1 && !w.windows(3).any(|p| p[1] == "the" && fill(&p[0]) && fill(&p[2])) && !w.windows(2).any(|p| ASKS.contains(&&*p[0]) && WEAK.contains(&&*p[1]))
         };
         cuts.filter(whole).filter(|c| !c.1.rsplit(' ').next().is_some_and(fill)).filter(|c| !self.read(&c.1).readings.is_empty() || !self.nearly(&c.1).is_empty()).collect()
     }

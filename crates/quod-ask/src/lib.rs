@@ -36,7 +36,7 @@ mod page;
 mod plainly;
 mod read;
 mod said;
-pub use said::{braces, hint};
+pub use said::{braces, claim, hint};
 mod school;
 mod sentences;
 mod sets;

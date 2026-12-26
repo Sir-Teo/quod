@@ -25,6 +25,11 @@ pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Ask
         a.page.query = text.trim().into();
         return (a, by);
     }
+    if let Some(t) = quod_ask::claim(text) {
+        let (mut a, by) = open(s, &t, cx, brain);
+        a.page.query = text.trim().into();
+        return (a, by);
+    }
     if let Some(n) = crate::names::read(&s.kernel(), text) {
         return (small(s, text, &n, cx, brain), By::Areas);
     }
@@ -310,7 +315,7 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
 }
 /// Does this only say that nobody understood the text? Any other reason is a better answer than a reading that nearly fits.
 fn unread(m: &str) -> bool {
-    m.starts_with("The word") || m.starts_with("This was not understood") || ["is not a unit that is known", "can't make sense", "side by side", "looks like a unit", "I don't know what", "Some numbers come before", "The input ends"].iter().any(|t| m.contains(t))
+    m.starts_with("The word") || m.starts_with("This was not understood") || ["is not a unit that is known", "can't make sense", "side by side", "looks like a unit", "I don't know what", "Some numbers come before", "The input ends", "Say how many degrees", "I don't know how to convert"].iter().any(|t| m.contains(t))
 }
 /// Did the areas answer this, with more than the question itself?
 fn answered(p: &page::Page) -> bool {

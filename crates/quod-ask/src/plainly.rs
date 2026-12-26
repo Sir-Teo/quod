@@ -439,8 +439,9 @@ fn shaped_first(t: &str) -> Option<(String, Option<String>)> {
 fn comma(t: &str) -> Option<(String, Option<String>)> {
     let w: Vec<&str> = t.split(' ').collect();
     let digits = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit());
-    // 1,5; 2,5 has another sign between the numbers
-    let semicolons = t.contains("; ") && !t.contains(", ") && !t.contains(['(', '[']);
+    // 1,5; 2,5 has another sign between the numbers, and 3,3 0,5; 5,0 1,1 is a table of pairs
+    let pairs = w.windows(2).any(|p| p.iter().all(|x| x.starts_with(|c: char| c.is_ascii_digit())) && !p[0].ends_with(';'));
+    let semicolons = t.contains("; ") && !t.contains(", ") && !t.contains(['(', '[']) && !pairs;
     // solve 1,5 x = 3
     let factor = |k: usize| t.contains('=') && w.get(k + 1).is_some_and(|x| x.len() == 1 && x.starts_with(char::is_alphabetic)) && (k == 0 || matches!(w[k - 1], "solve" | "+" | "-"));
     let mut said = None;
@@ -608,7 +609,7 @@ pub fn others(t: &str) -> Vec<String> {
     }
     // Whether a coin is fair is no other wording of how likely its flips are, who shares with whom hangs on the order, as does what
     // is drawn from what in a lottery, no dice are none in any order, and what something means is no mean
-    if t.len() > 300 || has_word(t, &["lottery", "lotto"]) || has_word(t, &["dice"]) && has_word(t, &["0", "no", "zero"]) || t.ends_with(" mean") && has_word(t, &["does", "do", "did"]) || has_word(t, &["split", "share", "shared", "divide", "divided"]) && has_word(t, &["between", "among"]) || t.contains('\n') || has_word(t, &["fair", "biased", "loaded"]) && has_word(t, &["is", "was"]) {
+    if t.len() > 300 || has_word(t, &["lottery", "lotto", "alphabet"]) || has_word(t, &["dice"]) && has_word(t, &["0", "no", "zero"]) || t.ends_with(" mean") && has_word(t, &["does", "do", "did"]) || has_word(t, &["split", "share", "shared", "divide", "divided"]) && has_word(t, &["between", "among"]) || t.contains('\n') || has_word(t, &["fair", "biased", "loaded"]) && has_word(t, &["is", "was"]) {
         return sentences;
     }
     let mut out = sentences;
