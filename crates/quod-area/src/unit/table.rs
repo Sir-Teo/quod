@@ -16,7 +16,7 @@ pub const UNITS: &[(&str, &str, &str, &str, &str)] = &[
     // Length
     ("m", "meter metre", "1", "m", SI), ("in", "inch inches", "254/10000", "m", ""), ("ft", "foot feet", "3048/10000", "m", ""), ("yd yds", "yard", "9144/10000", "m", ""),
     ("mi", "mile", "1609344/1000", "m", ""), ("nmi", "nauticalmile", "1852", "m", ""), ("micron", "micron", "1/1000000", "m", ""), ("Å", "angstrom ångström", "1/10000000000", "m", ""),
-    ("au", "astronomicalunit", "149597870700", "m", ""), ("ly", "lightyear", "9460730472580800", "m", ""), ("pc", "parsec", "96939420213600000/pi", "m", "k M G"),
+    ("au", "astronomicalunit", "149597870700", "m", ""), ("ly", "lightyear", "9460730472580800", "m", ""), ("", "lightsecond", "299792458", "m", ""), ("", "lightminute", "17987547480", "m", ""), ("", "lighthour", "1079252848800", "m", ""), ("pc", "parsec", "96939420213600000/pi", "m", "k M G"),
     ("mil thou", "", "254/10000000", "m", ""), ("", "fathom", "18288/10000", "m", ""), ("", "furlong", "201168/1000", "m", ""),
     // Mass
     ("g", "gram gramme", "1/1000", "kg", SI), ("t", "tonne metricton", "1000", "kg", "k M G"), ("lb lbs", "pound", "45359237/100000000", "kg", ""), ("oz", "ounce", "45359237/1600000000", "kg", ""),
@@ -70,7 +70,7 @@ pub const SMALL_OR_BIT: &str = "b is the bit and B the byte, eight times as much
 pub const COINS: &str = "EUR USD GBP JPY CNY INR CHF CAD AUD NZD SEK NOK DKK PLN CZK HUF RON BGN TRY RUB UAH ILS ZAR EGP NGN KES BRL MXN ARS CLP COP KRW IDR MYR PHP SGD THB VND HKD TWD SAR AED PKR BDT";
 /// Units of several words, written as one before they are looked up.
 pub const PHRASES: &[(&str, &str)] = &[
-    ("nautical mile", "nauticalmile"), ("light year", "lightyear"), ("light-year", "lightyear"), ("fluid ounce", "fluidounce"), ("fl oz", "floz"), ("fl. oz.", "floz"),
+    ("nautical mile", "nauticalmile"), ("light year", "lightyear"), ("light-year", "lightyear"), ("light second", "lightsecond"), ("light-second", "lightsecond"), ("light minute", "lightminute"), ("light-minute", "lightminute"), ("light hour", "lighthour"), ("light-hour", "lighthour"), ("fluid ounce", "fluidounce"), ("fl oz", "floz"), ("fl. oz.", "floz"),
     ("astronomical unit", "astronomicalunit"), ("metric ton", "metricton"), ("short ton", "shortton"), ("long ton", "longton"), ("pound force", "poundforce"), ("pound-force", "poundforce"),
     ("lb-ft", "lbft"), ("lb ft", "lbft"), ("ft-lb", "ftlb"), ("ft lb", "ftlb"), ("foot pounds", "ftlb"), ("foot-pounds", "ftlb"), ("pound feet", "lbft"), ("pound-feet", "lbft"), ("watt hour", "watthour"), ("watt-hour", "watthour"), ("ampere hour", "amperehour"), ("amp hour", "amphour"), ("british thermal unit", "britishthermalunit"),
     ("miles per hour", "mph"), ("kilometers per hour", "kph"), ("kilometres per hour", "kph"), ("km/h", "kph"), ("metric cup", "metriccup"), ("metric horsepower", "metrichorsepower"),

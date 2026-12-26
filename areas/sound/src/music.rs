@@ -10,7 +10,7 @@ use quod_expr::Expr;
 use std::f64::consts::TAU;
 
 fn hz(f: f64) -> Expr {
-    unit::quantity(Expr::real((f * 1000.0).round() / 1000.0), "Hz")
+    unit::quantity(round(f, 3), "Hz")
 }
 fn round(x: f64, places: i32) -> Expr {
     let ten = 10f64.powi(places);

@@ -281,6 +281,10 @@ pub fn is_around(e: &Expr) -> bool {
         _ => false,
     }
 }
+/// A measured value counts as its middle where only the size matters: whether a time is above 0 cannot be decided of a range.
+pub fn middle(e: &Expr) -> Expr {
+    e.rebuild_with(&|t| t.args_of("Around").and_then(|a| a.first().cloned()), &mut |t| t)
+}
 pub fn quantity(v: Expr, unit: &str) -> Expr {
     if unit.is_empty() { v } else { Expr::call("Quantity", vec![v, Expr::str(unit)]) }
 }

@@ -196,6 +196,6 @@ pub const AREA: Area = Area::new("prices", "Prices and money", &[
     Entry::run("SavingsWithdrawal[savings: PriceAmount, rate: PricePercent, years: Integer] -> Any", "how much can be taken from savings every year until they are used up", Machine, finance::savings).cite("the formula of an annuity that is paid at the end of the year").expert(MONEY)
         .ask(&["(can i live|could i live|live) {years} years on {savings} (at|with) {rate} (interest|)", "how much can i withdraw (a year|every year|yearly|) from {savings} (for|over) {years} years at {rate}"])
         .examples(&[("SavingsWithdrawal[500000, Quantity[4, \"%\"], 25]", "{\"a year\" -> 3200598/100, \"a month\" -> 266717/100}"), ("SavingsWithdrawal[500000, Quantity[0, \"%\"], 25]", "{\"a year\" -> 20000, \"a month\" -> 166667/100}"), ("SavingsWithdrawal[500000, Quantity[4, \"%\"], 0]", "refused whole number of years")]),
-    Entry::planned("IncomeTax[income: PriceAmount, place: Words] -> Any", "the tax on an income. Every country has rules of its own that change every year, and none of them is in Quod")
+    Entry::planned("IncomeTax[income: PriceAmount, place: Words] -> Any", "the tax on an income. Every country has rules of its own that change every year, so its tables need a person who keeps them every year, and nobody does yet")
         .ask(&["income tax on {income} in {place}", "(tax|taxes) on (a salary of|an income of) {income} in {place}"]),
 ]);

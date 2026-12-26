@@ -254,7 +254,7 @@ pub fn result_rows(e: &Expr) -> Option<Vec<Vec<String>>> {
     let names = said(r, "Names").cloned().unwrap_or_else(|| Expr::list(vec![]));
     // 2, 1.5 ± 0.2887, 2 Hz
     fn one(x: &Expr) -> String {
-        if let Some([v, e]) = x.args_of("Around") { return format!("{} ± {}", one(v), one(e)) }
+        if let Some([v, e, ..]) = x.args_of("Around") { return format!("{} ± {}", one(v), one(e)) }
         if let Some([v, u]) = x.args_of("Quantity") { if let Some(u) = u.as_str() { return format!("{} {u}", one(v)) } }
         x.as_str().map(String::from).or_else(|| crate::draw::num(x).map(|v| if x.as_int().is_some() { x.to_string() } else { figure(v) })).unwrap_or_else(|| x.to_string())
     }

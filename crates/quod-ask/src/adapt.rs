@@ -615,7 +615,6 @@ pub fn facts(text: &str) -> Reply {
             return Some(Ok(f.table("Side by side", &["", &a, &b], rows).card("sources", "Sources", Body::Sources(from)).ask_next([format!("population of {a} and {b}"), format!("area of {a} and {b}")])));
         }
     }
-    let near = |v: &quod_num::Rat| short(&Expr::rat(v.clone()), 6);
     // population of France / population of Germany
     if let Some((a, b)) = text.split_once(" / ").or(text.split_once(" divided by ")) {
         if let (Some(Ok(p)), Some(Ok(q))) = (quod_facts::ask(a), quod_facts::ask(b)) {
@@ -645,13 +644,15 @@ pub fn facts(text: &str) -> Reply {
                         Some(Err(m)) => return Some(Err(m)),
                         None => return Some(Err(format!("{} is given in {}, which cannot be converted to {u}", p.reading, v.unit))),
                     };
+                    // A defined figure is shown to its last digit where it has one
                     let point = v.lo == v.hi;
+                    let whole = point && crate::found::all_digits(&c.value, 15);
                     let read = format!("{} in {u}", p.reading);
                     let was = p.text.clone();
                     let mut f = from_facts(p);
                     f.reading.text = read;
                     let g = f.answer.as_ref()?.grade;
-                    let line = format!("{}{} {u}", if point { "" } else { "about " }, near(&c.value));
+                    let line = format!("{}{} {u}", if whole || !point && c.value.is_zero() { "" } else { "about " }, short(&Expr::rat(c.value.clone()), if whole { 15 } else if point { 9 } else { 6 }));
                     let a = f.answer.as_mut()?;
                     a.lines = vec![line.into()];
                     a.value = Some(Expr::rat(c.value));

@@ -347,7 +347,7 @@ impl Run<'_> {
         }
         for (p, text) in &self.l.law().valid {
             if self.names.iter().zip(&s.known).all(|(n, v)| v.is_some() || !p.contains(&Expr::sym(n))) {
-                let p = self.within(p, &s);
+                let p = unit::middle(&self.within(p, &s));
                 match cx.decide(&p) {
                     Some(true) => {}
                     None if !cx.value(&p)?.is_sym("False") => s.needs.push(p),
@@ -445,7 +445,7 @@ fn least(cx: &mut Cx, t: &Table, l: &Laws, k: usize, v: &Expr) -> R<Result<Optio
         return Ok(Err(format!("The {} would be {v}, and it can only be a whole number", l.letters[k].key)));
     }
     let Some(low) = unit::exact(d.least).and_then(|x| Some(unit::unit(d.unit)?.base(x))) else { return Ok(Ok(None)) };
-    let p = call("GreaterEqual", vec![v.clone(), low]);
+    let p = call("GreaterEqual", vec![unit::middle(v), low]);
     Ok(match cx.decide(&p) {
         Some(true) => Ok(None),
         None if !cx.value(&p)?.is_sym("False") => Ok(Some(p)),
@@ -454,6 +454,7 @@ fn least(cx: &mut Cx, t: &Table, l: &Laws, k: usize, v: &Expr) -> R<Result<Optio
 }
 /// The value as a machine number, if it has no letters.
 fn number(cx: &mut Cx, v: &Expr) -> R<Option<f64>> {
+    let v = &unit::middle(v);
     // As a program, because this only looks whether something is wrong: asking the kernel for N would mark an exact answer
     // as one of machine numbers.
     if let Some(x) = cx.compile(std::slice::from_ref(v), &[]).ok().and_then(|p| p.run::<f64>(&[])) {
@@ -464,6 +465,7 @@ fn number(cx: &mut Cx, v: &Expr) -> R<Option<f64>> {
 }
 /// Taking a root can lead to something that is no answer, and so can figures that contradict each other.
 fn real(cx: &mut Cx, v: &Expr) -> R<bool> {
+    let v = &unit::middle(v);
     let odd = |t: &Expr| ["I", "Indeterminate", "Infinity", "ComplexInfinity"].iter().any(|s| t.is_sym(s));
     if v.any(&mut |t| odd(t)) {
         return Ok(false);
@@ -472,6 +474,7 @@ fn real(cx: &mut Cx, v: &Expr) -> R<bool> {
 }
 /// Are the two certainly different numbers?
 fn differ(cx: &mut Cx, a: &Expr, b: &Expr) -> R<bool> {
+    let (a, b) = (&unit::middle(a), &unit::middle(b));
     let q = cx.value(&call("Equal", vec![a.clone(), b.clone()]))?;
     if q.is_sym("True") || q.is_sym("False") {
         let far = match (number(cx, a)?, number(cx, b)?) { (Some(x), Some(y)) => (x - y).abs() > 1e-9 * x.abs().max(y.abs()), _ => true };

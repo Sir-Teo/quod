@@ -33,7 +33,7 @@ pub fn incline(cx: &mut Cx, a: &[Expr]) -> R {
 /// In m/s, km/h or mph, whichever belongs to the unit of the way.
 pub fn speed(cx: &mut Cx, a: &[Expr]) -> R {
     let (Some((way, _)), Some((time, _)), Some(u)) = (unit::base(&a[0]), unit::base(&a[1]), unit::of(&a[0])) else { return cx.refuse(No::Input, "This needs a way and a time, such as 100 km and 2 h") };
-    if cx.decide(&call("Greater", vec![time.clone(), Expr::from(0)])) != Some(true) {
+    if cx.decide(&call("Greater", vec![unit::middle(&time), Expr::from(0)])) != Some(true) {
         return cx.refuse(No::Input, "The time has to be above 0");
     }
     let is = |name: &str| unit::unit(name).is_some_and(|w| w.factor == u.factor && u.pi == 0);

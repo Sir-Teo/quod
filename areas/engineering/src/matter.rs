@@ -222,7 +222,9 @@ pub fn read_piece(t: &str) -> Option<Expr> {
                 let next = match rest.get(k + 1) { Some((_, Piece::Word(w))) => w.as_str(), _ => "" };
                 let after = match rest.get(k + 2) { Some((_, Piece::Word(w))) => w.as_str(), _ => "" };
                 let last = if used == Some(k) { "" } else { words.last().map_or("", |w: &String| w.as_str()) };
-                if matches!(next, "diameter" | "dia" | "od" | "wall" | "thick" | "long") { used = Some(k + 2) }
+                let outer = matches!(next, "outside" | "outer") && matches!(after, "diameter" | "dia");
+                let next = if outer { after } else { next };
+                if matches!(next, "diameter" | "dia" | "od" | "wall" | "thick" | "long") { used = Some(k + if outer { 3 } else { 2 }) }
                 let slot = match (last, next) {
                     ("diameter" | "dia" | "od", _) | (_, "diameter" | "dia" | "od") => &mut across,
                     ("wall" | "thickness" | "thick", _) | (_, "wall" | "thick") => &mut wall,

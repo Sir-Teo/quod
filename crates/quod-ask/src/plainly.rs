@@ -16,7 +16,7 @@ const BEHIND: &str = "please|pls|plz|thanks|thank you|thx|for me|right now|if yo
 /// Words that say the same.
 const SAME: &[(&str, &str)] = &[
     ("wat", "what"), ("waht", "what"), ("wht", "what"), ("hwo", "how"), ("wich", "which"), ("teh", "the"), ("procent", "percent"), ("prozent", "percent"),
-    ("squareroot", "square root"), ("cuberoot", "cube root"), ("sq", "square"), ("sqrd", "squared"), ("kilo", "kg"), ("kilos", "kg"), ("whats", "what is"), ("picking", "drawing"), ("choosing", "drawing"), ("selecting", "drawing"), ("pulling", "drawing"),
+    ("squareroot", "square root"), ("cuberoot", "cube root"), ("sq", "square"), ("sqrd", "squared"), ("kilo", "kg"), ("kilos", "kg"), ("whats", "what is"), ("whos", "who is"), ("who's", "who is"), ("picking", "drawing"), ("choosing", "drawing"), ("selecting", "drawing"), ("pulling", "drawing"),
     ("integrating", "integrate"), ("differentiating", "differentiate"), ("solving", "solve"), ("factoring", "factor"), ("factorising", "factor"), ("factorizing", "factor"), ("expanding", "expand"), ("simplifying", "simplify"), ("converting", "convert"), ("rounding", "round"), ("adding", "add"),
     ("im", "i am"), ("i'm", "i am"), ("ive", "i have"), ("i've", "i have"), ("theres", "there is"), ("there's", "there is"), ("horsepower", "hp"), ("litre", "liter"), ("alphabetize", "sort alphabetically"), ("alphabetise", "sort alphabetically"), ("rect", "rectangle"), ("ke", "kinetic energy"), ("pe", "potential energy"), ("calculator", ""), ("smallest", "minimum"), ("biggest", "largest"), ("inscribed", "in"), ("edges", "sides"),
 ];

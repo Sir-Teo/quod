@@ -1143,6 +1143,15 @@ fn distance(w: &Words) -> Option<Option<Result<FactAnswer, String>>> {
     }
     parts.push((s, end));
     let mut parts: Vec<(usize, usize)> = parts.into_iter().map(|(a, b)| w.trim(a, b)).filter(|(a, b)| a < b).collect();
+    // "mars distance from the sun": what stands before the word is one of the two, and never left out
+    if parts.len() == 1 && end == w.w.len() {
+        let (a, b) = w.trim(0, w.find("distance").map_or(0, |d| d.0));
+        let (a, b) = if a < b && matches!(w.w[b - 1].0.as_str(), "mean" | "average") { w.trim(a, b - 1) } else { (a, b) };
+        // "how many km is the distance from ..."
+        if a < b && unit::unit(&w.join(a, b)).is_none() {
+            parts.push((a, b));
+        }
+    }
     let name = |p: &(usize, usize)| (w.join(p.0, p.1), clean_original(&w.original(p.0, p.1)));
     // Two places side by side, if there is only one way to cut the words in two
     if let [(a, b)] = parts[..] {
