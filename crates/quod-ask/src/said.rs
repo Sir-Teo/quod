@@ -122,8 +122,6 @@ const SAID: &[(&str, &str)] = &[
     ("how long (does|will) (it) (take) (to) heat|warm|boil # (of) water with|in|using (a|an|my) # kettle|heater|boiler|stove from # to 100 (degrees|celsius|c)", "how long does a $2 kettle take to boil $1 of water from $3 c"),
     ("heat loss through (a) # (wall|window|roof) (with) (a) (u) (value) (of) # (and|with|at) # (degrees|k|c) (difference)", "$1 * $2 W/(m^2*K) * $3 K"),
     ("db|decibel (gain|loss) (of|for) #x (power)", "power gain of $1 in db"),
-    ("bpm # (,) how long is (a|one) (quarter) (note|beat)", "60 s / $1"),
-    ("# bpm (,) how long is (a|one) (quarter) (note|beat)", "60 s / $1"),
     ("how far does|will|would (a|the|my) car (travel|go|need) (when|while) (braking|brake|stopping|stop) from # at|with #", "($1)^2 / (2 * $2) in m"),
     ("spring constant if|when|of (a) (spring) # stretches (it|a) (spring) (by) #", "$1 * 9.80665 m/s^2 / ($2) in N/m"),
     ("pipe (inner|inside) (diameter) # (and|with) (speed|velocity) # (,) flow (rate)", "pi/4 * ($1)^2 * $2 in L/min"),
