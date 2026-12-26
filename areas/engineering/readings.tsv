@@ -79,7 +79,7 @@ gear module 2 20 teeth pitch diameter	GearPitchDiameter[20, Quantity[2, "mm"]] ;
 gear with 0 teeth module 2	GearPitchDiameter[0, Quantity[2, "mm"]]	
 centre distance gears 20 and 60 teeth module 3	GearCentres[{20, 60}, Quantity[3, "mm"]]	
 can a module 2 gear mesh with a module 3 gear	GearsMesh[Quantity[2, "mm"], Quantity[3, "mm"]]	
-two gears 20 to 40 teeth input 1000 rpm output speed	GearSpeed[{20, 40}, Quantity[1000, "rpm"]]	
+two gears 20 to 40 teeth input 1000 rpm output speed	SecondGearSpeed[{20, 40}, Quantity[1000, "rpm"]]	
 pulleys of 10 cm and 25 cm at 1500 rpm	PulleySpeed[Quantity[1500, "rpm"], Quantity[10, "cm"], Quantity[25, "cm"]]	
 development of 50/17 with 68 cm wheels	BikeGear[{50, 17}, Quantity[68, "cm"]]	
 cutting speed of a 10 mm drill at 1000 rpm	CuttingSpeed[Quantity[10, "mm"], Quantity[1000, "rpm"]]	As a decimal
