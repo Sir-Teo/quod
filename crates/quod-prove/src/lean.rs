@@ -200,9 +200,10 @@ impl Reader {
             }
             "ax" => {
                 let t = include_str!("../../../proof/base.txt").lines().find_map(|l| l.strip_prefix("axiom ")?.strip_prefix(a[0])?.strip_prefix(' '))?;
-                // Its letters are numbers, or statements in `either`
-                if self.at("p").is_none() { self.names.push(("p".into(), "bool".into())); }
-                (read(t), BTreeSet::new(), BTreeSet::new(), format!("Quod.ax_{}", a[0]))
+                // Its letters are numbers, but a statement in `either`. A question about a prime p has a number of that name
+                if self.at("pa").is_none() { self.names.push(("pa".into(), "bool".into())); }
+                let t = if a[0] == "either" { t.replace('p', "pa") } else { t.into() };
+                (read(&t), BTreeSet::new(), BTreeSet::new(), format!("Quod.ax_{}", a[0]))
             }
             "df" => {
                 let word = if a[0] == "some" { format!("(@Quod.some {})", kind(a[1])) } else { self.plain(&name(a[0])) };

@@ -55,7 +55,7 @@ fn start(areas: &[&'static Area]) {
         lap(1);
         let reader = Reader::new(table, "").unwrap();
         lap(2);
-        let s = System { reader, registry, left_out: vec![] };
+        let s = System { reader, registry, left_out: vec![], world: Arc::new(Nowhere) };
         std::hint::black_box(s.ask("what is the area of a circle with radius 3 cm"));
         lap(3);
         std::hint::black_box(s.ask("what is the area of a circle with radius 3 cm"));
@@ -82,7 +82,7 @@ fn main() {
     let registry = quod_host::link::registry(&table, Arc::new(Nowhere), None).unwrap();
     println!("{} areas, {} names, {:?} (phrase forms, words, most under one word)", all.len(), table.len(), reader.size());
     println!("start: table {t1:?}, reader {:?}, registry {:?}", t2 - t1, t.elapsed() - t2);
-    let s = System { reader, registry, left_out: vec![] };
+    let s = System { reader, registry, left_out: vec![], world: Arc::new(Nowhere) };
     // The questions of the real areas are read as before.
     let alone = quod_all::system();
     let (mut same, mut changed) = (0, vec![]);

@@ -43,7 +43,7 @@ pub struct System {
     /// Areas that could not be used, with the reason. The others work. The gate does not let such a program pass.
     pub left_out: Vec<(&'static str, String)>,
     /// What the program lends the areas. The gate plants its mistakes in a table of its own, which needs the same
-    pub(crate) world: Arc<dyn World>,
+    pub world: Arc<dyn World>,
 }
 impl System {
     /// `settled`: words with two meanings, `word <tab> area taken <tab> area left <tab> reason`. `reviewed`: who has read

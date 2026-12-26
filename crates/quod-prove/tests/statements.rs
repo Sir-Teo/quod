@@ -166,3 +166,11 @@ fn nothing_hollow() {
     assert!(!reading("by Newton's second law: F = m a").contains("Not needed"));
     assert!(reading("by Newton's second law: if F > 0 then a > 0").contains("if F > 0, then a > 0"));
 }
+/// The axiom `either` speaks of a statement p. In the Lean file it stays one, also if the question calls a number p
+#[test]
+fn a_number_called_p_is_no_statement() {
+    let Some(Outcome::Proved(f)) = quod_prove::judge("if p is prime and p is even then p = 2").map(|j| j.outcome) else { panic!("not proved") };
+    assert!(f.text.contains("\nletter p\n") && f.text.contains(" ax either"));
+    let lean = quod_prove::lean::lean(&f.text).expect("a file");
+    assert!(lean.contains("(∀ (b0 : Prop), ((Quod.or b0) (Quod.not b0))) := Quod.ax_either"));
+}

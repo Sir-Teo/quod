@@ -345,6 +345,7 @@ fn taken(f: &File) -> Card {
     let mut files = vec![Taken { name: "statement.proof", about: format!("the proof in {} step{}, for a small program that checks it", f.steps, if f.steps == 1 { "" } else { "s" }), text: f.text.clone() }];
     // Lean files of long proofs are very long, and Lean takes minutes for them
     if let Some(t) = quod_prove::lean::lean(&f.text).filter(|t| t.len() < 1_000_000) { files.push(Taken { name: "statement.lean", about: "the same for Lean 4, a proof checker of other people".into(), text: t }); }
+    else { files[0].about += ". A file for Lean would have over a million signs. LeanFile in a notebook writes it for a certificate"; }
     Card::new("proof", "Check it yourself", Body::Files { said: f.said.to_string(), files })
 }
 
