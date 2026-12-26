@@ -117,8 +117,9 @@ colour of light at 550 nm
 
 No screen can show the pure light of a laser. Where a colour lies outside, the nearest one is drawn and that is said.
 
+The main colours of a photo, and making it brighter or grey, are in [Pictures](guide:images).
+
 ## Not there yet
 
 - Numbers of paint and ink such as Pantone and RAL: they belong to firms.
-- The main colours of a photograph.
 - Profiles of printers: a CMYK value here is the plain sum, and a print looks different.

@@ -124,7 +124,7 @@ pub fn import(cx: &mut Cx, a: &[Expr]) -> R {
         (f, Some(own)) if f.is_sym("Automatic") => Expr::str(own),
         (f, _) if f.is_sym("Automatic") => f.clone(),
         // The name of a part alone: the format is that of the file
-        (f, own) if f.as_str().is_some_and(|f| matches!(f, "Data" | "Tabular" | "Sheets" | "ImageSize" | "SampleRate")) => list(&[own.unwrap_or("CSV"), name(f)]),
+        (f, own) if f.as_str().is_some_and(|f| matches!(f, "Data" | "Tabular" | "Sheets" | "ImageSize" | "Summary" | "SampleRate")) => list(&[own.unwrap_or("CSV"), name(f)]),
         (f, _) => f.clone(),
     };
     let b = bytes(cx, path)?;
@@ -144,7 +144,8 @@ pub fn table(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Eval(Expr::call("ImportByteArray", vec![b, list(&[if book { "XLSX" } else { "CSV" }, if sheet.is_empty() { "Tabular" } else { sheet }])])))
 }
 /// "open a.csv": a table where there is one, and otherwise what the file holds.
-pub fn open(_: &mut Cx, a: &[Expr]) -> R {
+pub fn open(cx: &mut Cx, a: &[Expr]) -> R {
+    if matches!(by_ending(name(&a[0])), Some("PNG" | "BMP")) { cx.note("Now ask for example: make this picture grey, or: resize this picture to 800 wide") }
     let head = if matches!(by_ending(name(&a[0])), Some("CSV" | "TSV" | "XLSX")) { "SemanticImport" } else { "Import" };
     Ok(Out::Eval(Expr::call(head, vec![a[0].clone()])))
 }

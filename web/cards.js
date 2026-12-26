@@ -525,6 +525,30 @@ function picture(box, c) {
     control: (v, b) => { sources.set(c, moved(scene, v)); const d = box.querySelector('canvas'); return at(b ? b.x : [], b ? b.y : [], d.clientWidth, d.clientHeight); },
   }));
 }
+const PNG = 'data:image/png;base64,';
+/** A picture made of points can be saved as it is shown, which for a very large one is with fewer points. */
+function pngButton(box) {
+  const b = el('button', { type: 'button', textContent: 'Save PNG', title: 'Save this picture as it is shown here' });
+  b.onclick = () => save(new Blob([Uint8Array.from(atob(box.querySelector('image').getAttribute('href').slice(PNG.length)), c => c.charCodeAt(0))], { type: 'image/png' }), 'quod-picture.png');
+  return b;
+}
+/** The bytes of a file as the engine can read them. It reads PNG and BMP itself; every other picture is unpacked by the
+    browser here on this device and lent as a PNG, with `.png` behind its name. */
+async function lent(f) {
+  // A name is one word of the question that follows
+  const name = f.name.replace(/[\/\\\s"]+/g, '_') || 'file';
+  if (!(f.type.startsWith('image/') && f.type !== 'image/svg+xml' || /\.(jpe?g|webp|gif|avif|heic|heif|tiff?)$/i.test(name)) || /\.(png|bmp)$/i.test(name)) return { name, bytes: new Uint8Array(await f.arrayBuffer()) };
+  const p = await createImageBitmap(f).catch(() => { throw Error(`This browser cannot show ${f.name}. Save the picture as PNG or JPEG and choose it again.`); });
+  const share = Math.min(1, Math.sqrt(12e6 / (p.width * p.height))), n = el('canvas', { width: Math.floor(p.width * share), height: Math.floor(p.height * share) });
+  const pen = n.getContext('2d', { alpha: !/\.jpe?g$/i.test(name) && f.type !== 'image/jpeg' });
+  pen.imageSmoothingQuality = 'high';
+  pen.drawImage(p, 0, 0, n.width, n.height);
+  const said = share < 1 ? `${f.name} has ${p.width} by ${p.height} points. Here it is used with ${n.width} by ${n.height}.` : '';
+  p.close();
+  const b = await new Promise(done => n.toBlob(done, 'image/png'));
+  if (!b) throw Error(`This browser cannot turn ${f.name} into a PNG.`);
+  return { name: `${name}.png`, bytes: new Uint8Array(await b.arrayBuffer()), said };
+}
 /** A drawing from an area. What can be pulled is worked out again by the engine for every place, so the picture never shows
     something that was not computed. The markup is our own, like the formulas. */
 function drawing(c) {
@@ -606,7 +630,7 @@ function drawing(c) {
   fill(c);
   const points = c.handles - c.sliders.length;
   told.textContent = [points ? `Drag the round point${points > 1 ? 's' : ''}.` : '', sliders.length ? `Move the slider${sliders.length > 1 ? 's' : ''} to see what the letter${sliders.length > 1 ? 's do' : ' does'}.` : ''].filter(Boolean).join(' ');
-  return [box, c.sound ? player(c) : null, sliders.length ? el('div', { className: 'sliders' }, sliders) : null, c.handles ? told : null];
+  return [box, c.sound ? player(c) : null, box.querySelector('image') ? el('div', { className: 'sliders' }, pngButton(box)) : null, sliders.length ? el('div', { className: 'sliders' }, sliders) : null, c.handles ? told : null];
 }
 // One sound at a time, and none before somebody asks for it. The loudness stays for the next one.
 let speaker = null, playing = null, loudness = 0.3;
@@ -680,5 +704,5 @@ function numberLine(spans) {
   }
   return n;
 }
-return { el, math, human, prose, piece, inline, sentence, because, GRADES, mark, copy, wide, reach, CARDS, picture, knob, turned };
+return { el, math, human, prose, piece, inline, sentence, because, GRADES, mark, copy, wide, reach, CARDS, picture, knob, turned, lent };
 };

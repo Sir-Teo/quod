@@ -3,7 +3,7 @@
 'use strict';
 const $ = s => document.querySelector(s);
 // What cards.js needs to know from this page
-const { el, math, prose, piece, inline, sentence, because, GRADES, copy, wide, reach, CARDS, picture, turned } = QuodCards({
+const { el, math, prose, piece, inline, sentence, because, GRADES, copy, wide, reach, CARDS, picture, turned, lent } = QuodCards({
   ask: (text, q) => ask(text, q),
   more: r => ask('Everything about this', r.query),
   open: code => notebook(code),
@@ -368,16 +368,18 @@ $('#forget').onclick = () => { keep.set('quod.asked', '[]'); earlier(); q.focus(
 const MOST = 1 << 26;
 const kilo = n => n < 1000 ? `${n} bytes` : n < 1e6 ? `${(n / 1e3).toFixed(0)} kB` : `${(n / 1e6).toFixed(1)} MB`;
 async function lend(list) {
-  let last = null;
+  let last = null, told = '';
   for (const f of list) {
     if (f.size > MOST) { tell(`${f.name} has ${kilo(f.size)}, and this page takes files up to ${kilo(MOST)}.`); continue; }
-    // A name is one word of the question that follows
-    const name = f.name.replace(/[\/\\\s"]+/g, '_') || 'file';
-    engine.lend(name, new Uint8Array(await f.arrayBuffer()));
-    last = name;
+    try {
+      const { name, bytes, said } = await lent(f);
+      engine.lend(name, bytes);
+      last = name;
+      told = said || told;
+    } catch (e) { tell(e.message); }
   }
   if (!last) return;
-  tell('');
+  tell(told);
   seen.clear();
   showFiles();
   const text = `open ${last}`;

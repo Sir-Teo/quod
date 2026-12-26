@@ -56,6 +56,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-code"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-colours"
 version = "0.1.0"
 dependencies = [
@@ -226,6 +235,15 @@ dependencies = [
 
 [[package]]
 name = "area-home"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "area-images"
 version = "0.1.0"
 dependencies = [
  "quod-area",
@@ -559,6 +577,7 @@ dependencies = [
  "area-choices",
  "area-chronicle",
  "area-clock",
+ "area-code",
  "area-colours",
  "area-computing",
  "area-constructions",
@@ -579,6 +598,7 @@ dependencies = [
  "area-graphs",
  "area-heat",
  "area-home",
+ "area-images",
  "area-layout",
  "area-lists",
  "area-maps",

@@ -18,6 +18,7 @@ pub mod flate;
 pub mod forms;
 pub mod layout;
 pub mod pack;
+pub mod pixels;
 mod random;
 mod say;
 pub mod series;
@@ -27,6 +28,8 @@ pub mod tails;
 pub mod unit;
 pub use forms::FORMS;
 pub use pack::Pack;
+/// Memory that a call has asked for; keep it as long as the memory.
+pub use quod_num::work::Reserved as Room;
 pub use random::Random;
 pub use say::{Fill, Say};
 

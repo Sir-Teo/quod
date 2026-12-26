@@ -9,6 +9,7 @@ household	House and car	Paint, tiles, fuel, electricity and paper sizes.	home@30
 kitchen	Cooking and food	Cups in grams, oven marks, bigger recipes, and what is in an apple.	food | +food
 dates	Dates, days and clocks	How long until, how long since, which weekday, and what time it is elsewhere.	clock | +clock
 health	Body	Weights and energy. Whatever could hurt somebody stays closed until a person of the field has read it.	body | +body
+pictures	Pictures and QR codes	A photo smaller, lighter or grey, its main colours, and codes for telephones.	images | +images
 ## At school
 arithmetic	Adding, fractions and powers	From 3/4 + 5/6 to long division and roots.	school@3/4 + 5/6
 percent	Percent	Parts of a whole, changes, discounts and the way back.	school@what is 15% of 240
@@ -35,6 +36,7 @@ atoms	Atoms and light	Half-lives, photons and the constants of nature.	nuclei
 engineers	Signals and transforms	Frequencies, filters, Laplace, Fourier and what engineers need of them.	signals | +signals
 building	Beams, bolts and materials	How a beam bends, which drill a thread needs, and what steel bears and weighs.	engineering | +engineering
 loops	Control	Is it stable, for which gains, and what happens after a step.	+feedback
+code	Formulas in programs	A formula for Python, C or Excel, why 1/2 can be 0, and small things that everybody looks up.	code | +code
 ## The world
 countries	Countries and cities	People, money, languages, areas and distances.	society | maps | +society
 places	States, airports and buildings	Capitals, ZIP codes, airport codes, the tallest and the longest.	places | +places

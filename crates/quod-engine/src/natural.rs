@@ -763,7 +763,10 @@ pub fn prefixed(t: &str) -> Option<(String, Vec<String>)> {
 }
 pub fn interpret(src: &str) -> Res {
     let src = &prefixed(src).map_or(src.to_string(), |p| p.0);
-    let src = src.trim().replace(['’', '′'], "'").replace('″', "''").replace("**", "^").replace('\u{a0}', " ");
+    let src = src.trim().replace(['’', '′'], "'").replace('″', "''").replace('\u{a0}', " ");
+    // Python's sign for a power, but not within quotes, where it is a part of the text
+    let paired = src.matches('"').count() % 2 == 0;
+    let src = src.split('"').enumerate().map(|(k, t)| if paired && k % 2 == 1 { t.into() } else { t.replace("**", "^") }).collect::<Vec<_>>().join("\"");
     if src.contains("...") || src.contains('…') {
         return Err("Dots stand for something I can't see. Write 1/3 for 0.333..., and a sum as in sum of 1/2^k for k = 0 to infinity".into());
     }

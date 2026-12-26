@@ -1,6 +1,7 @@
 //! Short codes that change when a text or a file does. MD5 is RFC 1321, SHA-1 and SHA-512 are FIPS 180-4, SHA-256 is the one
 //! of `quod-num`; CRC-32 and Adler-32 are those of archives.
-use crate::bytes::{self, adler32, crc32};
+use crate::bytes;
+use quod_area::flate::{adler32, crc32};
 use quod_area::{say, Cx, No, Out, R};
 use quod_expr::Expr;
 use quod_num::{sha::sha256, Int};

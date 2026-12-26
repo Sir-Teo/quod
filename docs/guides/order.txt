@@ -59,7 +59,9 @@ sheet
 choices
 words
 computing
+code
 colours
+images
 sound
 chance
 games

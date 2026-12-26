@@ -15,7 +15,6 @@ use quod_expr::Expr;
 use quod_num::Rat;
 mod check;
 mod net;
-mod qr;
 mod secret;
 mod sign;
 mod size;
@@ -167,10 +166,7 @@ pub const AREA: Area = Area::new("computing", "Computers and codes", &[
     Entry::run("ISSNValid[number: CodeNumber] -> Truth", "does the check digit of the number of a journal fit?", Exact, check::journal).cite("ISO 3297:2022; 0317-8471 is its example").ask(&[concat!("(is|check|verify|validate) [the] [issn] {number} [(is|as)] ", ok!(), " issn"), "(check|verify|validate) [the] issn {number}", "issn check {number}", "issn {number} (valid|check|correct)"]).examples(&[("is 0317-8471 a valid issn", "True"), ("check issn 1050-124X", "True"), ("ISSNValid[\"0317-8472\"]", "False")]),
     Entry::run("IMEIValid[number: CodeNumber] -> Truth", "does the check digit of the number of a mobile telephone fit?", Exact, check::phone).cite("3GPP TS 23.003, annex B").ask(&[concat!("(is|check|verify|validate) [the] [imei] {number} [(is|as)] ", ok!(), " (imei|imei number)"), "(check|verify|validate) [the] imei [number] {number}", "imei check {number}", "imei {number} (valid|check|correct)"]).examples(&[("is 490154203237518 a valid imei", "True"), ("IMEIValid[\"490154203237517\"]", "False")]),
     Entry::run("VINValid[number: CodeNumber] -> Truth", "does the check digit of the number of a car fit?", Exact, check::car).cite("49 CFR 565.15 (US government work)").ask(&[concat!("(is|check|verify|validate) [the] [vin] {number} [(is|as)] ", ok!(), " (vin|vin number)"), "(check|verify|validate) [the] vin [number] {number}", "vin check {number}", "vin {number} (valid|check|correct)"]).examples(&[("is 1M8GDM9AXKP042788 a valid vin", "True"), ("VINValid[\"1M8GDM9A1KP042788\"]", "False")]),
-    Entry::run("QRCode[text: CodedText] -> Picture", "a square of black and white that telephones read", Exact, qr::picture).cite("ISO/IEC 18004:2015, bytes at level M; compared square by square with python-qrcode and read back by ZXing")
-        .ask(&["(qr code|qr-code|qr code for|make a qr code for|create a qr code for|generate a qr code for|make qr code|create qr code|generate qr code|qr code of|qr code with) [the] [(text|link|url|address)] {text}", "(turn|convert) {text} (into|to) [a] qr code", "{text} (as a qr code|as qr code|to qr code|to qr|qr code)"])
-        .examples(&[("Part[QRCode[\"HELLO WORLD\"], 2]", "PlotRange -> {{-4, 25}, {-4, 25}}"), ("Part[QRCode[\"HELLO WORLD\"], 1, 2]", "Rectangle[{-4, -4}, {25, 25}]"), ("Part[QRCode[\"HELLO WORLD\"], 1, 4]", "Rectangle[{0, 20}, {7, 21}]")]),
-    Entry::kind("CodedText", "a text or an address of the web, as it is typed", secret::is_text).read(qr::text).samples(&[("https://example.com", "\"https://example.com\""), ("\"Hello there\"", "\"Hello there\"")]),
+    Entry::kind("CodedText", "a text or an address of the web, as it is typed", secret::is_text).read(secret::coded).samples(&[("https://example.com", "\"https://example.com\""), ("\"Hello there\"", "\"Hello there\"")]),
     Entry::run("LogicGateTable[gate: LogicGate] -> List", "what a gate gives for each input", Exact, unix::gate_table).cite("IEEE Std 91-1984").ask(&["{gate} gate [(truth table|table|output|logic|symbol)]", "[(what is|what does|explain|show)] [the] truth table (of|for) [(a|an|the)] {gate} gate", "what does [(a|an|the)] {gate} gate do"])
         .examples(&[("truth table of a nand gate", "{{\"A\", \"B\", \"out\"}, {0, 0, 1}, {0, 1, 1}, {1, 0, 1}, {1, 1, 0}}"), ("xor gate", "{{\"A\", \"B\", \"out\"}, {0, 0, 0}, {0, 1, 1}, {1, 0, 1}, {1, 1, 0}}"), ("LogicGateTable[\"not\"]", "{{\"A\", \"out\"}, {0, 1}, {1, 0}}")]),
     Entry::kind("LogicGate", "a gate: and, or, not, nand, nor, xor, xnor", |e| e.as_str().is_some_and(|t| unix::GATES.contains(&t))).read(|t| { let t = t.trim().to_lowercase(); unix::GATES.iter().find(|g| **g == t).map(|g| Expr::str(*g)) }).samples(&[("nand", "\"nand\"")]),

@@ -266,7 +266,8 @@ fn unknown(k: &Kernel, e: &Expr) -> bool {
     let mut names = vec![];
     e.visit(&mut |t| {
         names.extend(t.head_sym().filter(|s| s.name().starts_with(|c: char| c.is_ascii_uppercase()) && s.name().len() > 1));
-        true
+        // The numbers of an array have no names, and a photograph has millions of them
+        t.head_name() != Some("NumericArray")
     });
     names.into_iter().any(|s| !k.knows(s))
 }
@@ -279,7 +280,7 @@ fn restated(h: &str, e: &Expr, v: &Expr) -> bool {
         b.sort_unstable();
         b
     };
-    !v.is_atom() && letters(e) == letters(v) && canon(e) == canon(v)
+    !v.is_atom() && e.size().abs_diff(v.size()) < 1000 && letters(e) == letters(v) && canon(e) == canon(v)
 }
 /// What a grade rests on, where the test of the answer has not said it itself.
 pub fn reason(r: &Record) -> String {

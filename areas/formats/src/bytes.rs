@@ -1,6 +1,6 @@
 //! Bytes as a value, `ByteArray["SGVsbG8="]`, and the texts that stand for bytes: base64, base32, base16, and what a web
 //! address may hold. Compressed data in the wrappings of zlib and gzip.
-use quod_area::{flate, say, Cx, No, Out, Say, R};
+use quod_area::{flate::{self, adler32, crc32, zlib}, say, Cx, No, Out, Say, R};
 use quod_expr::{Data, Expr};
 
 // ---------- base64 and its relatives ----------
@@ -226,33 +226,6 @@ pub fn url_decode(cx: &mut Cx, a: &[Expr]) -> R {
 }
 
 // ---------- compressed data ----------
-pub fn crc32(b: &[u8]) -> u32 {
-    const TABLE: [u32; 256] = {
-        let (mut t, mut k) = ([0u32; 256], 0);
-        while k < 256 {
-            let (mut c, mut j) = (k as u32, 0);
-            while j < 8 {
-                c = if c & 1 == 1 { 0xedb8_8320 ^ (c >> 1) } else { c >> 1 };
-                j += 1;
-            }
-            t[k] = c;
-            k += 1;
-        }
-        t
-    };
-    !b.iter().fold(!0u32, |c, x| TABLE[((c ^ *x as u32) & 255) as usize] ^ (c >> 8))
-}
-pub fn adler32(b: &[u8]) -> u32 {
-    let (mut x, mut y) = (1u32, 0u32);
-    for c in b.chunks(5000) {
-        for v in c {
-            x += *v as u32;
-            y += x;
-        }
-        (x, y) = (x % 65521, y % 65521);
-    }
-    y << 16 | x
-}
 /// The most that compressed data may become here: a small file can hold gigabytes of nothing.
 pub const MOST: usize = 64 << 20;
 /// `known`: how large it says it will be. The work is paid before it is done, for the largest that it can become.
@@ -271,9 +244,6 @@ pub fn unpack(cx: &Cx, b: &[u8], known: Option<usize>) -> R<Vec<u8>> {
             Err(_) => return cx.refuse(No::Input, "The compressed data is damaged"),
         }
     }
-}
-pub fn zlib(b: &[u8]) -> Vec<u8> {
-    [&[0x78, 0x9c], &flate::deflate(b)[..], &adler32(b).to_be_bytes()].concat()
 }
 pub fn unzlib(cx: &Cx, b: &[u8], known: Option<usize>) -> R<Vec<u8>> {
     let ok = b.len() > 6 && b[0] & 15 == 8 && (b[0] as u32 * 256 + b[1] as u32) % 31 == 0 && b[1] & 32 == 0;

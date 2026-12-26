@@ -660,6 +660,7 @@ fn inside(k: &Kernel, s: &System, e: &Expr) -> layout::Shown {
     let markup = match e.head_name() {
         _ if e.head_name() == Some("Chart") || s.reader.table.picture(e) => match quod_ask::image(k, e) { Ok(m) => Some(m), Err(why) => return layout::Shown::Words(why) },
         Some("Drawing") => quod_host::draw::svg(e, WIDTH, &|e| s.reader.table.say(e)),
+        Some("Image") => quod_host::draw::svg(&quod_area::pixels::drawing(e).unwrap_or(e.clone()), WIDTH, &|e| s.reader.table.say(e)),
         _ => None,
     };
     let p = laid(s, e);
@@ -674,6 +675,8 @@ fn drawing(k: &Kernel, s: &System, title: &str, call: &Expr, v: &Expr) -> Option
     if let Some([e]) = v.args_of("Hold").filter(|e| e[0].head_name() == Some("Plot") || e[0].head_name() == Some("ContourPlot")) {
         return quod_ask::graph(k, title, e);
     }
+    let points = quod_area::pixels::drawing(v);
+    let v = points.as_ref().unwrap_or(v);
     let svg = quod_host::draw::svg(v, WIDTH, &|e| s.reader.table.say(e))?;
     let handles = v.args()[2].len();
     // The shapes are in the markup already. What dragging needs is the rest, and the call that drew it.

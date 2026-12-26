@@ -1,0 +1,44 @@
+the sum of a list	sum of a list|sum of an array|add up a list|sum up a list|add all numbers in a list|sum a list|sum an array	10
+the mean of a list	average of a list|mean of a list|average of an array|mean of an array|average|calculate the average|calculate the mean|average of numbers	2.5
+the largest number of a list	maximum of a list|max of a list|largest number in a list|biggest number in a list|find the maximum|max of an array|maximum of an array|largest number in an array|highest number in a list|largest value in a list	9
+sorting a list	sort a list|sort an array|sort numbers|order a list|sort a list of numbers|sort a vector|sort lines|sorted list	1 2 10
+reversing a list	reverse a list|reverse an array|reversed list|turn a list around	3 2 1
+reversing a text	reverse a string|reverse a text|reverse a word|string reverse|reversed string	olleh
+the length of a list	length of a list|size of a list|length of an array|size of an array|number of elements in a list|count the elements of a list|how long a list is	3
+the length of a text	length of a string|string length|length of a text|number of characters in a string|count characters	5
+a loop that counts	for loop|loop|a loop|loop from 1 to 3|count from 1 to 3|repeat something|write a for loop|for-loop|loop from 1 to 10|counting loop	1 2 3
+a loop over a list	loop over a list|loop through a list|iterate over a list|go through a list|loop through an array|iterate over an array|foreach|for each loop|loop over an array	red green
+a while loop	while loop|while|write a while loop	8
+a choice with if	if else|if statement|if formula|if function|if and else|an if|if elif else|else if|condition|write an if statement	cold
+a function	function|define a function|write a function|create a function|make a function|method|def	25
+text to a number	string to int|string to integer|convert a string to an int|convert a string to a number|convert string to int|parse an int|parse int|text to number|string to number|int from string|turn a string into a number|cast string to int	43
+a number to text	int to string|number to string|convert an int to a string|integer to string|convert int to string|number to text|convert a number to a string|turn a number into a string|cast int to string	42!
+rounding to 2 decimals	round to 2 decimals|round to two decimals|round to 2 decimal places|round to two decimal places|round a number to 2 decimals|round a number|round a float|format a number with 2 decimals|print 2 decimals|rounding	3.14
+a random whole number	random number|random integer|random number between 1 and 6|random number from 1 to 6|roll a die|random number between 1 and 10|random int|generate a random number|random number between 1 and 100	
+reading a file	read a file|read a text file|open a file|read file|read a file line by line|read lines from a file|read a file into a string	first|second
+writing a file	write a file|write to a file|write a text file|save to a file|save text to a file|create a file|write text to a file	
+splitting a text	split a string|split a text|split a string by comma|split a string at commas|split|split a string into a list|split string	3
+joining texts	join a list|join strings|join a list of strings|join an array|concatenate a list|join a list with commas|combine strings of a list|list to string|array to string	a, b, c
+replacing in a text	replace in a string|string replace|replace text|replace a word in a string|replace a character in a string|replace all occurrences in a string|replace	a-b-c
+capital letters	uppercase|upper case|convert to uppercase|to uppercase|make a string uppercase|string to uppercase|capitalize a string|uppercase a string	HELLO
+is something in a list	check if a list contains something|check if something is in a list|check if a value is in a list|list contains|array contains|check if an element is in a list|check if an array contains a value|contains|find something in a list	yes
+no value twice	remove duplicates|remove duplicates from a list|unique values|remove duplicates from an array|unique|distinct values|deduplicate a list|unique elements of a list	1 2 3
+adding to a list	add to a list|append to a list|append to an array|add an element to a list|add an element to an array|push to an array|add an item to a list|append	4
+a table of names and values	dictionary|a dictionary|hash map|hashmap|map|create a dictionary|key value pairs|associative array|make a dictionary|hash table	30
+the date of today	today's date|date of today|current date|get the current date|todays date|current date and time|the current date|print the date|get today's date	
+is a number even	check if a number is even|even or odd|check if a number is odd|is even|is a number odd|even number|test if a number is even	even
+the factorial	factorial|factorial of a number|calculate a factorial|compute the factorial	120
+the numbers of Fibonacci	fibonacci|fibonacci numbers|fibonacci sequence|fibonacci series|print the fibonacci sequence	0 1 1 2 3 5
+is a number prime	check if a number is prime|prime number|test if a number is prime|is prime|prime check|prime numbers	prime
+the greatest common divisor	gcd|greatest common divisor|calculate the gcd|gcd of two numbers	6
+the square root	square root|sqrt|calculate a square root|root of a number	4
+a power	power|x squared|square a number|exponent|raise to a power|calculate a power|to the power of|exponentiation|squared	1024
+asking for input	user input|read input|read user input|input from the user|get user input|read from the keyboard|input|ask the user for a number|read a line	
+hello world	the first program|print hello world|a hello world program|hello world program|first program|print hello	Hello, world!
+waiting a second	sleep|wait|pause|wait one second|sleep for a second|delay|wait a second|sleep 1 second	done
+catching an error	try catch|try except|catch an error|catch an exception|exception handling|error handling|handle an error|try and except|try/catch	not a number
+swapping two variables	swap two variables|swap variables|swap two numbers|exchange two variables|swap	2 1
+a comment	comment|write a comment|comments|comment out a line|multi line comment	1
+the time that something takes	measure time|time a function|measure execution time|how long a program takes|execution time|measure the time of a program|timer	
+a table sorted by its values	sort a dictionary by value|sort a dict by value|sort dictionary by value|sort a map by value|sort a hash by value|sort an array by value|order a dictionary by value	Tom 25|Ann 30
+FizzBuzz	fizz buzz|a fizzbuzz program|the fizzbuzz problem|solve fizzbuzz	1|2|Fizz|4|Buzz|Fizz|7|8|Fizz|Buzz|11|Fizz|13|14|FizzBuzz

@@ -167,6 +167,5 @@ pub const AREA: Area = Area::new("colours", "Colours", &[
     // ---------- not yet ----------
     Entry::planned("PaintNumber[color: Color] -> Text", "the number of a colour in a fan of paints: the lists of Pantone, RAL and NCS belong to firms and may not be copied. A shop reads a sample with a device")
         .ask(&["(pantone|pantone of|pantone for|pantone color of|ral|ral of|ral number of|ral color of|ncs of|nearest pantone to|closest pantone to) {color}", "{color} (to pantone|in pantone|to ral|in ral|pantone|ral|ral number)"]),
-    Entry::planned("DominantColors[picture: Any] -> List", "the colours that a picture is made of: Quod does not read pictures yet"),
     Entry::planned("ColorProfileData[profile: Any] -> Any", "the profile of a printer or a screen: colours are counted for a screen with sRGB"),
 ]);
