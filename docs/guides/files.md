@@ -66,6 +66,6 @@ Pictures are opened, changed and measured in [Pictures](guide:images). What you 
 ## Not there yet
 
 - Fetching something from the internet.
-- MATLAB files.
+- `.mat` files of MATLAB. Its programs run: see [Programs with arrays](guide:marrays).
 
 Spreadsheets with formulas are opened and saved as [sheets](guide:sheet).

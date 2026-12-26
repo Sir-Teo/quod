@@ -79,7 +79,7 @@ mass 2 kg on a spring with k = 50 N/m, what is the period	near	1.256637061435917
 time dilation factor at 0.8c	near	1.6666666666666666667
 projectile launched at 20 m/s at 45 degrees range	near	40.788648519117129703 m
 10 kN over 25 mm^2 in MPa	has	400 MPa
-reynolds number water 2 m/s in a 5 cm pipe	has	100000
+reynolds number water 2 m/s in a 5 cm pipe	has	99660
 orbital period at 400 km above earth	near	5544.8550959807925411 s
 moment of inertia of a solid sphere mass 2 kg radius 10 cm	has	0.008 kg
 maximum deflection of simply supported beam uniform load w length L	has	5*w*L^4/(384*

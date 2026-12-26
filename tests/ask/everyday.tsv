@@ -1353,6 +1353,70 @@ bessel j0 first zero	2.404826 || 2.4048
 erf(1)	0.8427
 ## regions
 volume of a dodecahedron with edge 2	61.30
+## fluids
+enthalpy of steam at 10 bar and 250 C	~2943
+what is the enthalpy of saturated steam at 10 bar	~2777
+steam properties at 5 bar and 200 c	~2856 & ~2.35
+steam table for 100 psia	~327.8
+density of water at 80 degrees celsius	~971.8
+how heavy is a cubic metre of water at 60 c	~983.2
+density of steam at 10 bar	~5.145
+viscosity of water at 20 c	~1.002
+latent heat of vaporization of water at 100 c	~2256
+specific volume of steam at 1 bar	~1.694
+entropy of steam at 10 bar and 250 c	~6.927
+steam table from 100 to 200 c	11 rows & enthalpy of steam
+show me a t-s diagram for water	picture
+how much energy to turn 10 kg of water at 15 c into steam at 8 bar	~27 MJ
+rankine cycle with 80 bar and 500 c, condenser at 0.1 bar	~39.4 %
+enthalpy of air at 25 c and 50 % humidity	~50.4
+how many grams of water are in a kg of air at 25 c and 50 % humidity	~9.93
+relative humidity if dry bulb is 30 c and wet bulb 22 c	~50
+cooling 1000 m3/h of air at 30 c and 60 % humidity to 15 c	~9.12 kW
+psychrometric chart	picture
+density of humid air at 30 c and 80 % humidity	~1.15
+viscosity of air at 15 c	~17.9
+temperature after compressing air from 1 to 8 bar	~255
+pressure drop 3 l/s in 50 m of 40 mm steel pipe	~0.81 bar
+how much pressure is lost in 20 m of 13 mm garden hose at 10 l/min	~0.333 bar
+friction loss 20 gpm 100 ft 1 inch steel pipe	~13.7 psi
+how much water flows through 30 m of 20 mm pipe with 2 bar	~1.162
+what pipe size do i need for 2 l/s	~41
+velocity in a 40 mm pipe at 3 l/s	~2.387
+friction factor for re 40000 and relative roughness 0.01	~0.0394
+how much power does a pump need for 10 m3/h to 20 m	~544 W
+pump power 100 gpm 50 ft 70 % efficiency	~1.8 hp
+how many metres of water is 3 bar	~30.6
+a pump runs at 1200 instead of 1500 rpm how much power is left	~51.2
+how fast does water come out of a hole 2 m below the surface	~6.26
+how long does it take to drain a tank 1 m wide and 2 m high through a 5 cm hole	~6.55 min
+water hammer at 2 m/s	~29.6 bar
+efficiency of an otto engine with a compression ratio of 10	~60.2 %
+diesel cycle efficiency with compression ratio 18 and cutoff ratio 2	~63.2 %
+brayton cycle pressure ratio 10 efficiency	~48.2 %
+how much water can a 2 inch pipe carry at 5 ft/s	~49 gal
+steam at 10 bar and 100 c	refuse
+boiling pressure of r134a at 5 c	refuse
+pressure drop in my pipe	refuse
+## marrays
+matlab x = [1 2; 3 4]; y = x'	1 & 3 & 2 & 4
+matlab code: a = 1:5; sum(a)	15
+in matlab A = [4 -2; 1 1]; b = [2; 3]; A\b	1.3333 & 1.6667
+matlab mean([1 2; 3 4])	2 & 3
+matlab x = linspace(0, 1, 5)	0.2500 & 0.7500
+matlab repmat([1 2], 2, 2)	1 & 2
+matlab for k = 1:3, disp(k^2), end	1 & 4 & 9
+matlab plot([1 2 3], [1 4 9])	ListLinePlot
+octave det([1 2; 3 4])	-2
+matlab x = 10; x(3) = 7	10 & 0 & 7
+what does linspace do in matlab	evenly
+matlab find	places
+how to use reshape in matlab	shape
+list of matlab functions	name & example
+matlab ode45(@(t,y) y, [0 1], 1)	refuse
+matlab x = [1 2 3]; x(5)	refuse
+matlab sqrt(-1)	refuse
+matlab file.mat	refuse
 ## automata
 rule 30	picture
 game of life glider	picture
