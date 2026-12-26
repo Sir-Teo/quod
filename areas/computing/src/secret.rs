@@ -42,6 +42,12 @@ pub fn password(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn is_text(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| !t.trim().is_empty())
 }
+/// The text as it was typed, with or without quotes.
+pub fn coded(t: &str) -> Option<Expr> {
+    let t = t.trim();
+    let t = t.strip_prefix(['"', '“']).and_then(|t| t.strip_suffix(['"', '”'])).unwrap_or(t);
+    (!t.is_empty() && !t.starts_with("for ")).then(|| Expr::str(t))
+}
 /// A text for a cipher: in quotes, or words without signs that belong to a formula.
 pub fn text(t: &str) -> Option<Expr> {
     let t = t.trim();

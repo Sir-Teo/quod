@@ -1,0 +1,1841 @@
+@ the sum of a list
+[Python]
+numbers = [1, 2, 3, 4]
+total = sum(numbers)
+print(total)
+[JavaScript]
+const numbers = [1, 2, 3, 4];
+const total = numbers.reduce((a, b) => a + b, 0);
+console.log(total);
+[Java]
+int[] numbers = {1, 2, 3, 4};
+int total = java.util.stream.IntStream.of(numbers).sum();
+System.out.println(total);
+[C]
+int numbers[] = {1, 2, 3, 4};
+int total = 0;
+for (size_t i = 0; i < sizeof numbers / sizeof numbers[0]; i++)
+    total += numbers[i];
+printf("%d\n", total);
+[C++]
+std::vector<int> numbers = {1, 2, 3, 4};
+int total = std::accumulate(numbers.begin(), numbers.end(), 0);
+std::cout << total << '\n';
+[Go]
+numbers := []int{1, 2, 3, 4}
+total := 0
+for _, x := range numbers {
+	total += x
+}
+fmt.Println(total)
+[Rust]
+let numbers = [1, 2, 3, 4];
+let total: i32 = numbers.iter().sum();
+println!("{total}");
+[Ruby]
+numbers = [1, 2, 3, 4]
+total = numbers.sum
+puts total
+[PHP]
+$numbers = [1, 2, 3, 4];
+$total = array_sum($numbers);
+echo $total, "\n";
+[Bash]
+numbers=(1 2 3 4)
+total=0
+for x in "${numbers[@]}"; do total=$((total + x)); done
+echo "$total"
+[Excel]
+=SUM(A1:A4)
+@ the mean of a list
+[Python]
+from statistics import mean
+
+numbers = [1, 2, 3, 4]
+print(mean(numbers))
+[JavaScript]
+const numbers = [1, 2, 3, 4];
+const mean = numbers.reduce((a, b) => a + b, 0) / numbers.length;
+console.log(mean);
+[Java]
+int[] numbers = {1, 2, 3, 4};
+double mean = java.util.stream.IntStream.of(numbers).average().orElse(0);
+System.out.println(mean);
+[C]
+int numbers[] = {1, 2, 3, 4};
+size_t n = sizeof numbers / sizeof numbers[0];
+double total = 0;
+for (size_t i = 0; i < n; i++)
+    total += numbers[i];
+printf("%g\n", total / n);
+[C++]
+std::vector<int> numbers = {1, 2, 3, 4};
+double mean = std::accumulate(numbers.begin(), numbers.end(), 0.0) / numbers.size();
+std::cout << mean << '\n';
+[Go]
+numbers := []float64{1, 2, 3, 4}
+total := 0.0
+for _, x := range numbers {
+	total += x
+}
+fmt.Println(total / float64(len(numbers)))
+[Rust]
+let numbers = [1.0, 2.0, 3.0, 4.0];
+let mean = numbers.iter().sum::<f64>() / numbers.len() as f64;
+println!("{mean}");
+[Ruby]
+numbers = [1, 2, 3, 4]
+puts numbers.sum / numbers.size.to_f
+[PHP]
+$numbers = [1, 2, 3, 4];
+echo array_sum($numbers) / count($numbers), "\n";
+[Bash]
+printf '%s\n' 1 2 3 4 | awk '{ total += $1 } END { print total / NR }'
+[Excel]
+=AVERAGE(A1:A4)
+@ the largest number of a list
+[Python]
+numbers = [3, 9, 4]
+print(max(numbers))
+[JavaScript]
+const numbers = [3, 9, 4];
+console.log(Math.max(...numbers));
+[Java]
+int[] numbers = {3, 9, 4};
+System.out.println(java.util.stream.IntStream.of(numbers).max().getAsInt());
+[C]
+int numbers[] = {3, 9, 4};
+int most = numbers[0];
+for (size_t i = 1; i < sizeof numbers / sizeof numbers[0]; i++)
+    if (numbers[i] > most)
+        most = numbers[i];
+printf("%d\n", most);
+[C++]
+std::vector<int> numbers = {3, 9, 4};
+std::cout << *std::max_element(numbers.begin(), numbers.end()) << '\n';
+[Go]
+numbers := []int{3, 9, 4}
+fmt.Println(slices.Max(numbers))
+[Rust]
+let numbers = [3, 9, 4];
+println!("{}", numbers.iter().max().unwrap());
+[Ruby]
+numbers = [3, 9, 4]
+puts numbers.max
+[PHP]
+$numbers = [3, 9, 4];
+echo max($numbers), "\n";
+[Bash]
+printf '%s\n' 3 9 4 | sort -n | tail -n 1
+[Excel]
+=MAX(A1:A3)
+@ sorting a list
+[Python]
+numbers = [10, 2, 1]
+numbers.sort()          # sorted(numbers) gives a new list instead
+print(*numbers)
+[JavaScript]
+const numbers = [10, 2, 1];
+numbers.sort((a, b) => a - b);   // without the function 10 would come before 2
+console.log(numbers.join(" "));
+[Java]
+int[] numbers = {10, 2, 1};
+java.util.Arrays.sort(numbers);
+for (int x : numbers) System.out.print(x + " ");
+[C]
+// before main:
+int compare(const void *a, const void *b) {
+    int x = *(const int *)a, y = *(const int *)b;
+    return (x > y) - (x < y);
+}
+// in main:
+int numbers[] = {10, 2, 1};
+qsort(numbers, 3, sizeof numbers[0], compare);
+for (int i = 0; i < 3; i++)
+    printf("%d ", numbers[i]);
+[C++]
+std::vector<int> numbers = {10, 2, 1};
+std::sort(numbers.begin(), numbers.end());
+for (int x : numbers) std::cout << x << ' ';
+[Go]
+numbers := []int{10, 2, 1}
+slices.Sort(numbers)
+for _, x := range numbers {
+	fmt.Print(x, " ")
+}
+[Rust]
+let mut numbers = vec![10, 2, 1];
+numbers.sort();
+for x in &numbers {
+    print!("{x} ");
+}
+[Ruby]
+numbers = [10, 2, 1]
+puts numbers.sort.join(" ")
+[PHP]
+$numbers = [10, 2, 1];
+sort($numbers);
+echo implode(" ", $numbers), "\n";
+[Bash]
+printf '%s\n' 10 2 1 | sort -n | paste -sd ' '
+[Excel]
+=SORT(A1:A3)
+@ reversing a list
+[Python]
+numbers = [1, 2, 3]
+print(*numbers[::-1])   # numbers.reverse() turns the list itself around
+[JavaScript]
+const numbers = [1, 2, 3];
+console.log([...numbers].reverse().join(" "));
+[Java]
+var numbers = new java.util.ArrayList<>(java.util.List.of(1, 2, 3));
+java.util.Collections.reverse(numbers);
+for (int x : numbers) System.out.print(x + " ");
+[C]
+int numbers[] = {1, 2, 3};
+int n = 3;
+for (int i = 0; i < n / 2; i++) {
+    int x = numbers[i];
+    numbers[i] = numbers[n - 1 - i];
+    numbers[n - 1 - i] = x;
+}
+for (int i = 0; i < n; i++)
+    printf("%d ", numbers[i]);
+[C++]
+std::vector<int> numbers = {1, 2, 3};
+std::reverse(numbers.begin(), numbers.end());
+for (int x : numbers) std::cout << x << ' ';
+[Go]
+numbers := []int{1, 2, 3}
+slices.Reverse(numbers)
+for _, x := range numbers {
+	fmt.Print(x, " ")
+}
+[Rust]
+let mut numbers = vec![1, 2, 3];
+numbers.reverse();
+for x in &numbers {
+    print!("{x} ");
+}
+[Ruby]
+puts [1, 2, 3].reverse.join(" ")
+[PHP]
+echo implode(" ", array_reverse([1, 2, 3])), "\n";
+[Bash]
+printf '%s\n' 1 2 3 | tac | paste -sd ' '
+@ reversing a text
+[Python]
+text = "hello"
+print(text[::-1])
+[JavaScript]
+const text = "hello";
+console.log([...text].reverse().join(""));
+[Java]
+String text = "hello";
+System.out.println(new StringBuilder(text).reverse());
+[C]
+char text[] = "hello";
+size_t n = strlen(text);
+for (size_t i = 0; i < n / 2; i++) {
+    char c = text[i];
+    text[i] = text[n - 1 - i];
+    text[n - 1 - i] = c;
+}
+puts(text);
+[C++]
+std::string text = "hello";
+std::reverse(text.begin(), text.end());
+std::cout << text << '\n';
+[Go]
+letters := []rune("hello")
+slices.Reverse(letters)
+fmt.Println(string(letters))
+[Rust]
+let text = "hello";
+let back: String = text.chars().rev().collect();
+println!("{back}");
+[Ruby]
+puts "hello".reverse
+[PHP]
+echo strrev("hello"), "\n";   // for plain letters; it takes accents apart
+[Bash]
+echo "hello" | rev
+@ the length of a list
+[Python]
+numbers = [5, 6, 7]
+print(len(numbers))
+[JavaScript]
+const numbers = [5, 6, 7];
+console.log(numbers.length);
+[Java]
+int[] numbers = {5, 6, 7};
+System.out.println(numbers.length);   // a List has size() instead
+[C]
+int numbers[] = {5, 6, 7};
+printf("%zu\n", sizeof numbers / sizeof numbers[0]);   // not for a pointer
+[C++]
+std::vector<int> numbers = {5, 6, 7};
+std::cout << numbers.size() << '\n';
+[Go]
+numbers := []int{5, 6, 7}
+fmt.Println(len(numbers))
+[Rust]
+let numbers = [5, 6, 7];
+println!("{}", numbers.len());
+[Ruby]
+puts [5, 6, 7].length
+[PHP]
+echo count([5, 6, 7]), "\n";
+[Bash]
+numbers=(5 6 7)
+echo "${#numbers[@]}"
+[Excel]
+=COUNT(A1:A3)
+@ the length of a text
+[Python]
+print(len("hello"))
+[JavaScript]
+console.log("hello".length);
+[Java]
+System.out.println("hello".length());
+[C]
+printf("%zu\n", strlen("hello"));
+[C++]
+std::string text = "hello";
+std::cout << text.size() << '\n';
+[Go]
+fmt.Println(len([]rune("hello")))   // len("hello") counts bytes
+[Rust]
+println!("{}", "hello".chars().count());   // len() counts bytes
+[Ruby]
+puts "hello".length
+[PHP]
+echo strlen("hello"), "\n";   // counts bytes; mb_strlen counts letters
+[Bash]
+text="hello"
+echo "${#text}"
+[Excel]
+=LEN(A1)
+@ a loop that counts
+[Python]
+for i in range(1, 4):   # the end does not belong to it
+    print(i, end=" ")
+[JavaScript]
+let line = "";
+for (let i = 1; i <= 3; i++) {
+  line += i + " ";
+}
+console.log(line);
+[Java]
+for (int i = 1; i <= 3; i++) {
+    System.out.print(i + " ");
+}
+[C]
+for (int i = 1; i <= 3; i++) {
+    printf("%d ", i);
+}
+[C++]
+for (int i = 1; i <= 3; i++) {
+    std::cout << i << ' ';
+}
+[Go]
+for i := 1; i <= 3; i++ {
+	fmt.Print(i, " ")
+}
+[Rust]
+for i in 1..=3 {
+    print!("{i} ");
+}
+[Ruby]
+(1..3).each { |i| print i, " " }
+[PHP]
+for ($i = 1; $i <= 3; $i++) {
+    echo $i, " ";
+}
+[Bash]
+for i in 1 2 3; do
+    printf '%s ' "$i"
+done
+@ a loop over a list
+[Python]
+for name in ["red", "green"]:
+    print(name, end=" ")
+[JavaScript]
+let line = "";
+for (const name of ["red", "green"]) {
+  line += name + " ";
+}
+console.log(line);
+[Java]
+for (String name : new String[] {"red", "green"}) {
+    System.out.print(name + " ");
+}
+[C]
+const char *names[] = {"red", "green"};
+for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+    printf("%s ", names[i]);
+}
+[C++]
+std::vector<std::string> names = {"red", "green"};
+for (const auto &name : names) {
+    std::cout << name << ' ';
+}
+[Go]
+for _, name := range []string{"red", "green"} {
+	fmt.Print(name, " ")
+}
+[Rust]
+for name in ["red", "green"] {
+    print!("{name} ");
+}
+[Ruby]
+["red", "green"].each { |name| print name, " " }
+[PHP]
+foreach (["red", "green"] as $name) {
+    echo $name, " ";
+}
+[Bash]
+for name in red green; do
+    printf '%s ' "$name"
+done
+@ a while loop
+[Python]
+n = 1
+while n < 5:
+    n *= 2
+print(n)
+[JavaScript]
+let n = 1;
+while (n < 5) {
+  n *= 2;
+}
+console.log(n);
+[Java]
+int n = 1;
+while (n < 5) {
+    n *= 2;
+}
+System.out.println(n);
+[C]
+int n = 1;
+while (n < 5) {
+    n *= 2;
+}
+printf("%d\n", n);
+[C++]
+int n = 1;
+while (n < 5) {
+    n *= 2;
+}
+std::cout << n << '\n';
+[Go]
+n := 1
+for n < 5 {
+	n *= 2
+}
+fmt.Println(n)
+[Rust]
+let mut n = 1;
+while n < 5 {
+    n *= 2;
+}
+println!("{n}");
+[Ruby]
+n = 1
+n *= 2 while n < 5
+puts n
+[PHP]
+$n = 1;
+while ($n < 5) {
+    $n *= 2;
+}
+echo $n, "\n";
+[Bash]
+n=1
+while [ "$n" -lt 5 ]; do
+    n=$((n * 2))
+done
+echo "$n"
+@ a choice with if
+[Python]
+t = 8
+if t < 10:
+    print("cold")
+elif t < 25:
+    print("mild")
+else:
+    print("hot")
+[JavaScript]
+const t = 8;
+if (t < 10) {
+  console.log("cold");
+} else if (t < 25) {
+  console.log("mild");
+} else {
+  console.log("hot");
+}
+[Java]
+int t = 8;
+if (t < 10) {
+    System.out.println("cold");
+} else if (t < 25) {
+    System.out.println("mild");
+} else {
+    System.out.println("hot");
+}
+[C]
+int t = 8;
+if (t < 10) {
+    puts("cold");
+} else if (t < 25) {
+    puts("mild");
+} else {
+    puts("hot");
+}
+[C++]
+int t = 8;
+if (t < 10) {
+    std::cout << "cold\n";
+} else if (t < 25) {
+    std::cout << "mild\n";
+} else {
+    std::cout << "hot\n";
+}
+[Go]
+t := 8
+if t < 10 {
+	fmt.Println("cold")
+} else if t < 25 {
+	fmt.Println("mild")
+} else {
+	fmt.Println("hot")
+}
+[Rust]
+let t = 8;
+if t < 10 {
+    println!("cold");
+} else if t < 25 {
+    println!("mild");
+} else {
+    println!("hot");
+}
+[Ruby]
+t = 8
+if t < 10
+  puts "cold"
+elsif t < 25
+  puts "mild"
+else
+  puts "hot"
+end
+[PHP]
+$t = 8;
+if ($t < 10) {
+    echo "cold\n";
+} elseif ($t < 25) {
+    echo "mild\n";
+} else {
+    echo "hot\n";
+}
+[Bash]
+t=8
+if [ "$t" -lt 10 ]; then
+    echo "cold"
+elif [ "$t" -lt 25 ]; then
+    echo "mild"
+else
+    echo "hot"
+fi
+[Excel]
+=IF(A1<10, "cold", IF(A1<25, "mild", "hot"))
+@ a function
+[Python]
+def square(x):
+    return x * x
+
+print(square(5))
+[JavaScript]
+function square(x) {
+  return x * x;
+}
+console.log(square(5));
+[Java]
+// in the class:
+static int square(int x) {
+    return x * x;
+}
+// in main:
+System.out.println(square(5));
+[C]
+// before main:
+int square(int x) {
+    return x * x;
+}
+// in main:
+printf("%d\n", square(5));
+[C++]
+// before main:
+int square(int x) {
+    return x * x;
+}
+// in main:
+std::cout << square(5) << '\n';
+[Go]
+// outside main:
+func square(x int) int {
+	return x * x
+}
+// in main:
+fmt.Println(square(5))
+[Rust]
+// outside main:
+fn square(x: i32) -> i32 {
+    x * x
+}
+// in main:
+println!("{}", square(5));
+[Ruby]
+def square(x)
+  x * x
+end
+
+puts square(5)
+[PHP]
+function square($x) {
+    return $x * $x;
+}
+echo square(5), "\n";
+[Bash]
+square() {
+    echo $(($1 * $1))
+}
+square 5
+@ text to a number
+[Python]
+n = int("42")   # float("4.5") for decimals
+print(n + 1)
+[JavaScript]
+const n = Number("42");   // NaN if it is no number
+console.log(n + 1);
+[Java]
+int n = Integer.parseInt("42");   // Double.parseDouble for decimals
+System.out.println(n + 1);
+[C]
+long n = strtol("42", NULL, 10);   // strtod for decimals
+printf("%ld\n", n + 1);
+[C++]
+int n = std::stoi("42");   // std::stod for decimals
+std::cout << n + 1 << '\n';
+[Go]
+n, err := strconv.Atoi("42")
+if err != nil {
+	panic(err)
+}
+fmt.Println(n + 1)
+[Rust]
+let n: i32 = "42".parse().expect("no number");
+println!("{}", n + 1);
+[Ruby]
+n = Integer("42")   # "42".to_i never fails, and gives 0 for "abc"
+puts n + 1
+[PHP]
+$n = (int) "42";   // gives 0 for "abc"
+echo $n + 1, "\n";
+[Bash]
+text="42"
+echo $((text + 1))
+[Excel]
+=VALUE(A1)+1
+@ a number to text
+[Python]
+print(str(42) + "!")
+[JavaScript]
+console.log(String(42) + "!");
+[Java]
+String text = String.valueOf(42);
+System.out.println(text + "!");
+[C]
+char text[16];
+snprintf(text, sizeof text, "%d", 42);
+printf("%s!\n", text);
+[C++]
+std::string text = std::to_string(42);
+std::cout << text + "!" << '\n';
+[Go]
+text := strconv.Itoa(42)   // string(42) would be the letter *
+fmt.Println(text + "!")
+[Rust]
+let text = 42.to_string();
+println!("{text}!");
+[Ruby]
+puts 42.to_s + "!"
+[PHP]
+echo strval(42) . "!", "\n";
+[Excel]
+=TEXT(A1, "0")&"!"
+@ rounding to 2 decimals
+[Python]
+x = 3.14159
+print(round(x, 2))      # a number
+print(f"{x:.2f}")       # a text, also with zeros at the end
+[JavaScript]
+const x = 3.14159;
+console.log(x.toFixed(2));   // a text; Math.round(x * 100) / 100 is a number
+[Java]
+double x = 3.14159;
+System.out.println(String.format(java.util.Locale.ROOT, "%.2f", x));
+[C]
+double x = 3.14159;
+printf("%.2f\n", x);
+[C++]
+double x = 3.14159;
+std::cout << std::fixed << std::setprecision(2) << x << '\n';
+[Go]
+x := 3.14159
+fmt.Printf("%.2f\n", x)
+[Rust]
+let x = 3.14159;
+println!("{x:.2}");
+[Ruby]
+x = 3.14159
+puts x.round(2)
+[PHP]
+echo number_format(3.14159, 2), "\n";
+[Bash]
+printf '%.2f\n' 3.14159
+[Excel]
+=ROUND(A1, 2)
+@ a random whole number
+[Python]
+import random
+
+print(random.randint(1, 6))   # both ends belong to it
+[JavaScript]
+console.log(Math.floor(Math.random() * 6) + 1);
+[Java]
+int n = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, 7);   // 7 does not belong to it
+System.out.println(n);
+[C]
+srand((unsigned) time(NULL));   // once, at the start of the program
+printf("%d\n", rand() % 6 + 1);
+[C++]
+std::mt19937 source(std::random_device{}());
+std::uniform_int_distribution<int> die(1, 6);
+std::cout << die(source) << '\n';
+[Go]
+fmt.Println(rand.Intn(6) + 1)
+[Ruby]
+puts rand(1..6)
+[PHP]
+echo random_int(1, 6), "\n";
+[Bash]
+echo $((RANDOM % 6 + 1))
+[Excel]
+=RANDBETWEEN(1, 6)
+@ reading a file
+[Python]
+with open("notes.txt", encoding="utf-8") as file:
+    for line in file:
+        print(line.rstrip("\n"))
+[JavaScript]
+// with Node, not in a page
+const fs = require("fs");
+const text = fs.readFileSync("notes.txt", "utf8");
+for (const line of text.trimEnd().split("\n")) {
+  console.log(line);
+}
+[Java]
+// main needs: throws java.io.IOException
+for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of("notes.txt"))) {
+    System.out.println(line);
+}
+[C]
+FILE *file = fopen("notes.txt", "r");
+if (!file) {
+    perror("notes.txt");
+    return 1;
+}
+char line[1000];
+while (fgets(line, sizeof line, file))
+    fputs(line, stdout);
+fclose(file);
+[C++]
+std::ifstream file("notes.txt");
+std::string line;
+while (std::getline(file, line)) {
+    std::cout << line << '\n';
+}
+[Go]
+data, err := os.ReadFile("notes.txt")
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Print(string(data))
+[Rust]
+let text = std::fs::read_to_string("notes.txt").expect("cannot read it");
+for line in text.lines() {
+    println!("{line}");
+}
+[Ruby]
+File.foreach("notes.txt") { |line| puts line.chomp }
+[PHP]
+foreach (file("notes.txt", FILE_IGNORE_NEW_LINES) as $line) {
+    echo $line, "\n";
+}
+[Bash]
+while IFS= read -r line; do
+    printf '%s\n' "$line"
+done < notes.txt
+@ writing a file
+[Python]
+with open("out.txt", "w", encoding="utf-8") as file:   # "a" adds at the end
+    file.write("hello\n")
+[JavaScript]
+// with Node, not in a page
+const fs = require("fs");
+fs.writeFileSync("out.txt", "hello\n");
+[Java]
+// main needs: throws java.io.IOException
+java.nio.file.Files.writeString(java.nio.file.Path.of("out.txt"), "hello\n");
+[C]
+FILE *file = fopen("out.txt", "w");
+if (!file) {
+    perror("out.txt");
+    return 1;
+}
+fputs("hello\n", file);
+fclose(file);
+[C++]
+std::ofstream file("out.txt");
+file << "hello\n";
+[Go]
+err := os.WriteFile("out.txt", []byte("hello\n"), 0o644)
+if err != nil {
+	log.Fatal(err)
+}
+[Rust]
+std::fs::write("out.txt", "hello\n").expect("cannot write it");
+[Ruby]
+File.write("out.txt", "hello\n")
+[PHP]
+file_put_contents("out.txt", "hello\n");
+[Bash]
+echo "hello" > out.txt   # >> adds at the end
+@ splitting a text
+[Python]
+parts = "a,b,c".split(",")
+print(len(parts))
+[JavaScript]
+const parts = "a,b,c".split(",");
+console.log(parts.length);
+[Java]
+String[] parts = "a,b,c".split(",");   // what stands in the brackets is a regular expression
+System.out.println(parts.length);
+[C]
+char text[] = "a,b,c";   // strtok changes the text
+int n = 0;
+for (char *part = strtok(text, ","); part; part = strtok(NULL, ","))
+    n++;
+printf("%d\n", n);
+[C++]
+std::vector<std::string> parts;
+std::stringstream text("a,b,c");
+std::string part;
+while (std::getline(text, part, ',')) {
+    parts.push_back(part);
+}
+std::cout << parts.size() << '\n';
+[Go]
+parts := strings.Split("a,b,c", ",")
+fmt.Println(len(parts))
+[Rust]
+let parts: Vec<&str> = "a,b,c".split(',').collect();
+println!("{}", parts.len());
+[Ruby]
+parts = "a,b,c".split(",")
+puts parts.length
+[PHP]
+$parts = explode(",", "a,b,c");
+echo count($parts), "\n";
+[Bash]
+IFS=',' read -ra parts <<< "a,b,c"
+echo "${#parts[@]}"
+@ joining texts
+[Python]
+print(", ".join(["a", "b", "c"]))
+[JavaScript]
+console.log(["a", "b", "c"].join(", "));
+[Java]
+System.out.println(String.join(", ", "a", "b", "c"));
+[C++]
+std::vector<std::string> parts = {"a", "b", "c"};
+std::string text;
+for (const auto &part : parts) {
+    if (!text.empty()) text += ", ";
+    text += part;
+}
+std::cout << text << '\n';
+[Go]
+fmt.Println(strings.Join([]string{"a", "b", "c"}, ", "))
+[Rust]
+println!("{}", ["a", "b", "c"].join(", "));
+[Ruby]
+puts ["a", "b", "c"].join(", ")
+[PHP]
+echo implode(", ", ["a", "b", "c"]), "\n";
+[Excel]
+=TEXTJOIN(", ", TRUE, A1:A3)
+@ replacing in a text
+[Python]
+print("a b c".replace(" ", "-"))
+[JavaScript]
+console.log("a b c".replaceAll(" ", "-"));   // replace changes the first one only
+[Java]
+System.out.println("a b c".replace(" ", "-"));
+[C]
+char text[] = "a b c";
+for (char *p = text; *p; p++)
+    if (*p == ' ')
+        *p = '-';
+puts(text);
+[C++]
+std::string text = "a b c";
+std::replace(text.begin(), text.end(), ' ', '-');   // single letters
+std::cout << text << '\n';
+[Go]
+fmt.Println(strings.ReplaceAll("a b c", " ", "-"))
+[Rust]
+println!("{}", "a b c".replace(' ', "-"));
+[Ruby]
+puts "a b c".gsub(" ", "-")
+[PHP]
+echo str_replace(" ", "-", "a b c"), "\n";
+[Bash]
+text="a b c"
+echo "${text// /-}"
+[Excel]
+=SUBSTITUTE(A1, " ", "-")
+@ capital letters
+[Python]
+print("hello".upper())
+[JavaScript]
+console.log("hello".toUpperCase());
+[Java]
+System.out.println("hello".toUpperCase());
+[C]
+char text[] = "hello";
+for (char *p = text; *p; p++)
+    *p = toupper((unsigned char) *p);
+puts(text);
+[C++]
+std::string text = "hello";
+for (char &c : text) c = std::toupper(static_cast<unsigned char>(c));
+std::cout << text << '\n';
+[Go]
+fmt.Println(strings.ToUpper("hello"))
+[Rust]
+println!("{}", "hello".to_uppercase());
+[Ruby]
+puts "hello".upcase
+[PHP]
+echo strtoupper("hello"), "\n";
+[Bash]
+text="hello"
+echo "${text^^}"
+[Excel]
+=UPPER(A1)
+@ is something in a list
+[Python]
+if 3 in [1, 2, 3]:
+    print("yes")
+[JavaScript]
+if ([1, 2, 3].includes(3)) {
+  console.log("yes");
+}
+[Java]
+if (java.util.List.of(1, 2, 3).contains(3)) {
+    System.out.println("yes");
+}
+[C]
+int numbers[] = {1, 2, 3};
+for (int i = 0; i < 3; i++) {
+    if (numbers[i] == 3) {
+        puts("yes");
+        break;
+    }
+}
+[C++]
+std::vector<int> numbers = {1, 2, 3};
+if (std::find(numbers.begin(), numbers.end(), 3) != numbers.end()) {
+    std::cout << "yes\n";
+}
+[Go]
+if slices.Contains([]int{1, 2, 3}, 3) {
+	fmt.Println("yes")
+}
+[Rust]
+if [1, 2, 3].contains(&3) {
+    println!("yes");
+}
+[Ruby]
+puts "yes" if [1, 2, 3].include?(3)
+[PHP]
+if (in_array(3, [1, 2, 3], true)) {
+    echo "yes\n";
+}
+[Excel]
+=IF(COUNTIF(A1:A3, 3)>0, "yes", "no")
+@ no value twice
+[Python]
+numbers = [1, 2, 2, 3, 1]
+print(*dict.fromkeys(numbers))   # keeps the order, set(numbers) does not
+[JavaScript]
+console.log([...new Set([1, 2, 2, 3, 1])].join(" "));
+[Java]
+for (int x : new java.util.LinkedHashSet<>(java.util.List.of(1, 2, 2, 3, 1))) {
+    System.out.print(x + " ");
+}
+[C++]
+std::vector<int> numbers = {1, 2, 2, 3, 1};
+std::sort(numbers.begin(), numbers.end());
+numbers.erase(std::unique(numbers.begin(), numbers.end()), numbers.end());
+for (int x : numbers) std::cout << x << ' ';
+[Go]
+numbers := []int{1, 2, 2, 3, 1}
+slices.Sort(numbers)
+for _, x := range slices.Compact(numbers) {
+	fmt.Print(x, " ")
+}
+[Rust]
+let mut numbers = vec![1, 2, 2, 3, 1];
+numbers.sort();
+numbers.dedup();
+for x in &numbers {
+    print!("{x} ");
+}
+[Ruby]
+puts [1, 2, 2, 3, 1].uniq.join(" ")
+[PHP]
+echo implode(" ", array_unique([1, 2, 2, 3, 1])), "\n";
+[Bash]
+printf '%s\n' 1 2 2 3 1 | sort -n -u | paste -sd ' '
+[Excel]
+=UNIQUE(A1:A5)
+@ adding to a list
+[Python]
+numbers = [1, 2, 3]
+numbers.append(4)
+print(numbers[-1])
+[JavaScript]
+const numbers = [1, 2, 3];
+numbers.push(4);
+console.log(numbers.at(-1));
+[Java]
+var numbers = new java.util.ArrayList<>(java.util.List.of(1, 2, 3));   // an array cannot grow
+numbers.add(4);
+System.out.println(numbers.get(numbers.size() - 1));
+[C++]
+std::vector<int> numbers = {1, 2, 3};
+numbers.push_back(4);
+std::cout << numbers.back() << '\n';
+[Go]
+numbers := []int{1, 2, 3}
+numbers = append(numbers, 4)
+fmt.Println(numbers[len(numbers)-1])
+[Rust]
+let mut numbers = vec![1, 2, 3];
+numbers.push(4);
+println!("{}", numbers.last().unwrap());
+[Ruby]
+numbers = [1, 2, 3]
+numbers << 4
+puts numbers.last
+[PHP]
+$numbers = [1, 2, 3];
+$numbers[] = 4;
+echo end($numbers), "\n";
+[Bash]
+numbers=(1 2 3)
+numbers+=(4)
+echo "${numbers[-1]}"
+@ a table of names and values
+[Python]
+ages = {"Ann": 30, "Tom": 25}
+ages["Eve"] = 41
+print(ages["Ann"])
+[JavaScript]
+const ages = new Map([["Ann", 30], ["Tom", 25]]);
+ages.set("Eve", 41);
+console.log(ages.get("Ann"));
+[Java]
+var ages = new java.util.HashMap<String, Integer>();
+ages.put("Ann", 30);
+ages.put("Tom", 25);
+System.out.println(ages.get("Ann"));
+[C++]
+std::map<std::string, int> ages = {{"Ann", 30}, {"Tom", 25}};
+ages["Eve"] = 41;
+std::cout << ages.at("Ann") << '\n';
+[Go]
+ages := map[string]int{"Ann": 30, "Tom": 25}
+ages["Eve"] = 41
+fmt.Println(ages["Ann"])
+[Rust]
+let mut ages = std::collections::HashMap::from([("Ann", 30), ("Tom", 25)]);
+ages.insert("Eve", 41);
+println!("{}", ages["Ann"]);
+[Ruby]
+ages = { "Ann" => 30, "Tom" => 25 }
+ages["Eve"] = 41
+puts ages["Ann"]
+[PHP]
+$ages = ["Ann" => 30, "Tom" => 25];
+$ages["Eve"] = 41;
+echo $ages["Ann"], "\n";
+[Bash]
+declare -A ages=([Ann]=30 [Tom]=25)
+ages[Eve]=41
+echo "${ages[Ann]}"
+@ the date of today
+[Python]
+from datetime import date
+
+print(date.today())   # 2026-12-26
+[JavaScript]
+const now = new Date();
+const two = n => String(n).padStart(2, "0");
+console.log(`${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`);   // months begin at 0
+[Java]
+System.out.println(java.time.LocalDate.now());
+[C]
+time_t now = time(NULL);
+char text[11];
+strftime(text, sizeof text, "%Y-%m-%d", localtime(&now));
+puts(text);
+[Go]
+fmt.Println(time.Now().Format("2006-01-02"))   // this very day is the pattern
+[Ruby]
+puts Time.now.strftime("%Y-%m-%d")
+[PHP]
+echo date("Y-m-d"), "\n";
+[Bash]
+date +%F
+[Excel]
+=TODAY()
+@ is a number even
+[Python]
+n = 6
+print("even" if n % 2 == 0 else "odd")
+[JavaScript]
+const n = 6;
+console.log(n % 2 === 0 ? "even" : "odd");
+[Java]
+int n = 6;
+System.out.println(n % 2 == 0 ? "even" : "odd");   // n % 2 == 1 fails for -3
+[C]
+int n = 6;
+puts(n % 2 == 0 ? "even" : "odd");   // n % 2 == 1 fails for -3
+[C++]
+int n = 6;
+std::cout << (n % 2 == 0 ? "even" : "odd") << '\n';
+[Go]
+n := 6
+if n%2 == 0 {
+	fmt.Println("even")
+} else {
+	fmt.Println("odd")
+}
+[Rust]
+let n = 6;
+println!("{}", if n % 2 == 0 { "even" } else { "odd" });
+[Ruby]
+puts 6.even? ? "even" : "odd"
+[PHP]
+$n = 6;
+echo $n % 2 === 0 ? "even" : "odd", "\n";
+[Bash]
+n=6
+if ((n % 2 == 0)); then echo "even"; else echo "odd"; fi
+[Excel]
+=IF(ISEVEN(A1), "even", "odd")
+@ the factorial
+[Python]
+import math
+
+print(math.factorial(5))
+[JavaScript]
+let product = 1n;   // with n whole numbers of any size
+for (let k = 2n; k <= 5n; k++) product *= k;
+console.log(String(product));
+[Java]
+var product = java.math.BigInteger.ONE;
+for (int k = 2; k <= 5; k++) product = product.multiply(java.math.BigInteger.valueOf(k));
+System.out.println(product);
+[C]
+unsigned long long product = 1;   // right up to 20!
+for (int k = 2; k <= 5; k++)
+    product *= k;
+printf("%llu\n", product);
+[C++]
+unsigned long long product = 1;   // right up to 20!
+for (int k = 2; k <= 5; k++) product *= k;
+std::cout << product << '\n';
+[Go]
+product := big.NewInt(1)
+product.MulRange(1, 5)
+fmt.Println(product)
+[Rust]
+let product: u64 = (1..=5).product();   // right up to 20!
+println!("{product}");
+[Ruby]
+puts (1..5).inject(1, :*)
+[PHP]
+echo array_product(range(1, 5)), "\n";   // decimals from 21! on
+[Excel]
+=FACT(A1)
+@ the numbers of Fibonacci
+[Python]
+a, b = 0, 1
+for _ in range(6):
+    print(a, end=" ")
+    a, b = b, a + b
+[JavaScript]
+let [a, b] = [0, 1];
+let line = "";
+for (let i = 0; i < 6; i++) {
+  line += a + " ";
+  [a, b] = [b, a + b];
+}
+console.log(line);
+[Java]
+long a = 0, b = 1;
+for (int i = 0; i < 6; i++) {
+    System.out.print(a + " ");
+    long next = a + b;
+    a = b;
+    b = next;
+}
+[C]
+unsigned long long a = 0, b = 1;
+for (int i = 0; i < 6; i++) {
+    printf("%llu ", a);
+    unsigned long long next = a + b;
+    a = b;
+    b = next;
+}
+[C++]
+unsigned long long a = 0, b = 1;
+for (int i = 0; i < 6; i++) {
+    std::cout << a << ' ';
+    b += a;
+    a = b - a;
+}
+[Go]
+a, b := 0, 1
+for i := 0; i < 6; i++ {
+	fmt.Print(a, " ")
+	a, b = b, a+b
+}
+[Rust]
+let (mut a, mut b) = (0u64, 1u64);
+for _ in 0..6 {
+    print!("{a} ");
+    (a, b) = (b, a + b);
+}
+[Ruby]
+a, b = 0, 1
+6.times { print a, " "; a, b = b, a + b }
+[PHP]
+[$a, $b] = [0, 1];
+for ($i = 0; $i < 6; $i++) {
+    echo $a, " ";
+    [$a, $b] = [$b, $a + $b];
+}
+[Bash]
+a=0 b=1
+for _ in 1 2 3 4 5 6; do
+    printf '%s ' "$a"
+    next=$((a + b)) a=$b b=$next
+done
+@ is a number prime
+[Python]
+from math import isqrt
+
+def is_prime(n):
+    return n > 1 and all(n % d for d in range(2, isqrt(n) + 1))
+
+print("prime" if is_prime(97) else "not prime")
+[JavaScript]
+function isPrime(n) {
+  for (let d = 2; d * d <= n; d++) if (n % d === 0) return false;
+  return n > 1;
+}
+console.log(isPrime(97) ? "prime" : "not prime");
+[Java]
+// in the class:
+static boolean isPrime(int n) {
+    for (int d = 2; (long) d * d <= n; d++) if (n % d == 0) return false;
+    return n > 1;
+}
+// in main:
+System.out.println(isPrime(97) ? "prime" : "not prime");
+[C]
+// before main:
+int is_prime(int n) {
+    for (int d = 2; (long long) d * d <= n; d++)
+        if (n % d == 0)
+            return 0;
+    return n > 1;
+}
+// in main:
+puts(is_prime(97) ? "prime" : "not prime");
+[C++]
+// before main:
+bool is_prime(int n) {
+    for (int d = 2; static_cast<long long>(d) * d <= n; d++)
+        if (n % d == 0) return false;
+    return n > 1;
+}
+// in main:
+std::cout << (is_prime(97) ? "prime" : "not prime") << '\n';
+[Go]
+// outside main:
+func isPrime(n int) bool {
+	for d := 2; d*d <= n; d++ {
+		if n%d == 0 {
+			return false
+		}
+	}
+	return n > 1
+}
+// in main:
+if isPrime(97) {
+	fmt.Println("prime")
+}
+[Rust]
+// outside main:
+fn is_prime(n: u64) -> bool {
+    n > 1 && (2..).take_while(|d| d * d <= n).all(|d| n % d != 0)
+}
+// in main:
+println!("{}", if is_prime(97) { "prime" } else { "not prime" });
+[Ruby]
+require "prime"
+puts 97.prime? ? "prime" : "not prime"
+[PHP]
+function is_prime($n) {
+    for ($d = 2; $d * $d <= $n; $d++) if ($n % $d === 0) return false;
+    return $n > 1;
+}
+echo is_prime(97) ? "prime" : "not prime", "\n";
+@ the greatest common divisor
+[Python]
+import math
+
+print(math.gcd(12, 18))
+[JavaScript]
+const gcd = (a, b) => (b === 0 ? Math.abs(a) : gcd(b, a % b));
+console.log(gcd(12, 18));
+[Java]
+System.out.println(java.math.BigInteger.valueOf(12).gcd(java.math.BigInteger.valueOf(18)));
+[C]
+// before main:
+int gcd(int a, int b) {
+    return b == 0 ? abs(a) : gcd(b, a % b);
+}
+// in main:
+printf("%d\n", gcd(12, 18));
+[C++]
+std::cout << std::gcd(12, 18) << '\n';
+[Go]
+a, b := 12, 18
+for b != 0 {
+	a, b = b, a%b
+}
+fmt.Println(a)
+[Rust]
+let (mut a, mut b) = (12, 18);
+while b != 0 {
+    (a, b) = (b, a % b);
+}
+println!("{a}");
+[Ruby]
+puts 12.gcd(18)
+[Excel]
+=GCD(A1:A2)
+@ the square root
+[Python]
+import math
+
+print(math.sqrt(16))   # math.isqrt(16) stays a whole number
+[JavaScript]
+console.log(Math.sqrt(16));
+[Java]
+System.out.println((int) Math.sqrt(16));
+[C]
+printf("%g\n", sqrt(16));   // with -lm behind gcc
+[C++]
+std::cout << std::sqrt(16) << '\n';
+[Go]
+fmt.Println(math.Sqrt(16))
+[Rust]
+println!("{}", 16f64.sqrt());
+[Ruby]
+puts Integer.sqrt(16)   # Math.sqrt(16) is 4.0
+[PHP]
+echo sqrt(16), "\n";
+[Bash]
+echo "sqrt(16)" | bc
+[Excel]
+=SQRT(A1)
+@ a power
+[Python]
+print(2 ** 10)   # 2 ^ 10 is 8, as ^ compares bits
+[JavaScript]
+console.log(2 ** 10);   // 2 ^ 10 is 8
+[Java]
+System.out.println((int) Math.pow(2, 10));   // 2 ^ 10 is 8
+[C]
+printf("%g\n", pow(2, 10));   // with <math.h>; 2 ^ 10 is 8
+[C++]
+std::cout << std::pow(2, 10) << '\n';   // 2 ^ 10 is 8
+[Go]
+fmt.Println(math.Pow(2, 10))   // 2 ^ 10 is 8
+[Rust]
+println!("{}", 2i32.pow(10));   // 2 ^ 10 is 8
+[Ruby]
+puts 2 ** 10   # 2 ^ 10 is 8
+[PHP]
+echo 2 ** 10, "\n";   // 2 ^ 10 is 8
+[Bash]
+echo $((2 ** 10))
+[Excel]
+=2^10
+@ asking for input
+[Python]
+name = input("Your name: ")
+print("Hello,", name)
+[JavaScript]
+// in a page; with Node use the module readline
+const name = prompt("Your name:");
+console.log("Hello, " + name);
+[Java]
+var in = new java.util.Scanner(System.in);
+System.out.print("Your name: ");
+String name = in.nextLine();
+System.out.println("Hello, " + name);
+[C]
+char name[100];
+printf("Your name: ");
+if (fgets(name, sizeof name, stdin))
+    printf("Hello, %s", name);
+[C++]
+std::string name;
+std::cout << "Your name: ";
+std::getline(std::cin, name);
+std::cout << "Hello, " << name << '\n';
+[Go]
+in := bufio.NewScanner(os.Stdin)
+fmt.Print("Your name: ")
+in.Scan()
+fmt.Println("Hello,", in.Text())
+[Rust]
+let mut name = String::new();
+println!("Your name:");
+std::io::stdin().read_line(&mut name).expect("no input");
+println!("Hello, {}", name.trim());
+[Ruby]
+print "Your name: "
+name = gets.chomp
+puts "Hello, #{name}"
+[PHP]
+$name = readline("Your name: ");
+echo "Hello, $name\n";
+[Bash]
+read -rp "Your name: " name
+echo "Hello, $name"
+@ hello world
+[Python]
+print("Hello, world!")
+[JavaScript]
+console.log("Hello, world!");
+[Java]
+public class Main {
+    public static void main(String[] args) {
+        System.out.println("Hello, world!");
+    }
+}
+[C]
+#include <stdio.h>
+
+int main(void) {
+    puts("Hello, world!");
+    return 0;
+}
+[C++]
+#include <iostream>
+
+int main() {
+    std::cout << "Hello, world!\n";
+}
+[Go]
+package main
+
+import "fmt"
+
+func main() {
+	fmt.Println("Hello, world!")
+}
+[Rust]
+fn main() {
+    println!("Hello, world!");
+}
+[Ruby]
+puts "Hello, world!"
+[PHP]
+<?php
+echo "Hello, world!\n";
+[Bash]
+#!/usr/bin/env bash
+echo "Hello, world!"
+[Excel]
+="Hello, world!"
+@ waiting a second
+[Python]
+import time
+
+time.sleep(1)
+print("done")
+[JavaScript]
+setTimeout(() => console.log("done"), 1000);   // the program goes on meanwhile
+[Java]
+// main needs: throws InterruptedException
+Thread.sleep(1000);
+System.out.println("done");
+[C]
+sleep(1);   // with <unistd.h>, on Linux and macOS
+puts("done");
+[C++]
+std::this_thread::sleep_for(std::chrono::seconds(1));
+std::cout << "done\n";
+[Go]
+time.Sleep(time.Second)
+fmt.Println("done")
+[Rust]
+std::thread::sleep(std::time::Duration::from_secs(1));
+println!("done");
+[Ruby]
+sleep 1
+puts "done"
+[PHP]
+sleep(1);
+echo "done\n";
+[Bash]
+sleep 1
+echo "done"
+@ catching an error
+[Python]
+try:
+    n = int("abc")
+except ValueError:
+    print("not a number")
+[JavaScript]
+try {
+  JSON.parse("abc");
+} catch (error) {
+  console.log("not a number");
+}
+[Java]
+try {
+    Integer.parseInt("abc");
+} catch (NumberFormatException e) {
+    System.out.println("not a number");
+}
+[C++]
+try {
+    std::stoi("abc");
+} catch (const std::invalid_argument &) {
+    std::cout << "not a number\n";
+}
+[Go]
+if _, err := strconv.Atoi("abc"); err != nil {   // errors are values
+	fmt.Println("not a number")
+}
+[Rust]
+match "abc".parse::<i32>() {   // errors are values
+    Ok(n) => println!("{n}"),
+    Err(_) => println!("not a number"),
+}
+[Ruby]
+begin
+  Integer("abc")
+rescue ArgumentError
+  puts "not a number"
+end
+[PHP]
+try {
+    intdiv(1, 0);
+} catch (DivisionByZeroError) {
+    echo "not a number\n";
+}
+[Bash]
+if ! expr abc + 1 > /dev/null 2>&1; then
+    echo "not a number"
+fi
+[Excel]
+=IFERROR(VALUE(A1), "not a number")
+@ swapping two variables
+[Python]
+a, b = 1, 2
+a, b = b, a
+print(a, b)
+[JavaScript]
+let a = 1, b = 2;
+[a, b] = [b, a];
+console.log(a, b);
+[Java]
+int a = 1, b = 2;
+int c = a;
+a = b;
+b = c;
+System.out.println(a + " " + b);
+[C]
+int a = 1, b = 2;
+int c = a;
+a = b;
+b = c;
+printf("%d %d\n", a, b);
+[C++]
+int a = 1, b = 2;
+std::swap(a, b);
+std::cout << a << ' ' << b << '\n';
+[Go]
+a, b := 1, 2
+a, b = b, a
+fmt.Println(a, b)
+[Rust]
+let (mut a, mut b) = (1, 2);
+std::mem::swap(&mut a, &mut b);
+println!("{a} {b}");
+[Ruby]
+a, b = 1, 2
+a, b = b, a
+puts "#{a} #{b}"
+[PHP]
+[$a, $b] = [1, 2];
+[$a, $b] = [$b, $a];
+echo "$a $b\n";
+[Bash]
+a=1 b=2
+c=$a a=$b b=$c
+echo "$a $b"
+@ a comment
+[Python]
+# one line; there is no sign for several lines
+print(1)
+[JavaScript]
+// one line
+/* several
+   lines */
+console.log(1);
+[Java]
+// one line
+/* several
+   lines */
+System.out.println(1);
+[C]
+// one line
+/* several
+   lines */
+printf("1\n");
+[C++]
+// one line
+/* several
+   lines */
+std::cout << "1\n";
+[Go]
+// one line
+/* several
+   lines */
+fmt.Println(1)
+[Rust]
+// one line
+/* several
+   lines */
+println!("1");
+[Ruby]
+# one line
+puts 1
+[PHP]
+// one line
+/* several
+   lines */
+echo "1\n";
+[Bash]
+# one line
+echo 1
+@ the time that something takes
+[Python]
+import time
+
+start = time.perf_counter()
+sum(range(1000000))
+print(time.perf_counter() - start)   # seconds
+[JavaScript]
+const start = performance.now();
+let total = 0;
+for (let i = 0; i < 1e6; i++) total += i;
+console.log(performance.now() - start);   // thousandths of a second
+[Java]
+long start = System.nanoTime();
+long total = java.util.stream.LongStream.range(0, 1000000).sum();
+System.out.println((System.nanoTime() - start) / 1e9);   // seconds
+[C]
+clock_t start = clock();
+volatile double total = 0;
+for (int i = 0; i < 1000000; i++)
+    total += i;
+printf("%f\n", (double) (clock() - start) / CLOCKS_PER_SEC);   // seconds of the processor
+[C++]
+auto start = std::chrono::steady_clock::now();
+volatile double total = 0;
+for (int i = 0; i < 1000000; i++) total = total + i;
+std::cout << std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() << '\n';   // seconds
+[Go]
+start := time.Now()
+total := 0
+for i := 0; i < 1000000; i++ {
+	total += i
+}
+fmt.Println(time.Since(start).Seconds())
+[Rust]
+let start = std::time::Instant::now();
+let total: u64 = (0..1000000).sum();
+println!("{}", start.elapsed().as_secs_f64());
+assert!(total > 0);
+[Ruby]
+start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+(0...1000000).sum
+puts Process.clock_gettime(Process::CLOCK_MONOTONIC) - start   # seconds
+[PHP]
+$start = hrtime(true);
+array_sum(range(0, 1000000));
+echo (hrtime(true) - $start) / 1e9, "\n";   // seconds
+@ a table sorted by its values
+[Python]
+ages = {"Ann": 30, "Tom": 25}
+for name, age in sorted(ages.items(), key=lambda pair: pair[1]):
+    print(name, age)
+[JavaScript]
+const ages = { Ann: 30, Tom: 25 };
+for (const [name, age] of Object.entries(ages).sort((a, b) => a[1] - b[1])) {
+  console.log(name, age);
+}
+[Java]
+var ages = java.util.Map.of("Ann", 30, "Tom", 25);
+ages.entrySet().stream()
+    .sorted(java.util.Map.Entry.comparingByValue())
+    .forEach(e -> System.out.println(e.getKey() + " " + e.getValue()));
+[C++]
+std::vector<std::pair<std::string, int>> ages = {{"Ann", 30}, {"Tom", 25}};
+std::sort(ages.begin(), ages.end(), [](auto &a, auto &b) { return a.second < b.second; });
+for (auto &[name, age] : ages) {
+    std::cout << name << ' ' << age << '\n';
+}
+[Go]
+ages := map[string]int{"Ann": 30, "Tom": 25}
+names := make([]string, 0, len(ages))
+for name := range ages {
+	names = append(names, name)
+}
+sort.Slice(names, func(i, j int) bool { return ages[names[i]] < ages[names[j]] })
+for _, name := range names {
+	fmt.Println(name, ages[name])
+}
+[Rust]
+let ages = std::collections::HashMap::from([("Ann", 30), ("Tom", 25)]);
+let mut pairs: Vec<_> = ages.iter().collect();
+pairs.sort_by_key(|pair| pair.1);
+for (name, age) in pairs {
+    println!("{name} {age}");
+}
+[Ruby]
+ages = { "Ann" => 30, "Tom" => 25 }
+ages.sort_by { |name, age| age }.each { |name, age| puts "#{name} #{age}" }
+[PHP]
+$ages = ["Ann" => 30, "Tom" => 25];
+asort($ages);
+foreach ($ages as $name => $age) {
+    echo "$name $age\n";
+}
+@ FizzBuzz
+[Python]
+for n in range(1, 16):
+    if n % 15 == 0:
+        print("FizzBuzz")
+    elif n % 3 == 0:
+        print("Fizz")
+    elif n % 5 == 0:
+        print("Buzz")
+    else:
+        print(n)
+[JavaScript]
+for (let n = 1; n <= 15; n++) {
+  console.log(n % 15 === 0 ? "FizzBuzz" : n % 3 === 0 ? "Fizz" : n % 5 === 0 ? "Buzz" : n);
+}
+[Java]
+for (int n = 1; n <= 15; n++) {
+    System.out.println(n % 15 == 0 ? "FizzBuzz" : n % 3 == 0 ? "Fizz" : n % 5 == 0 ? "Buzz" : String.valueOf(n));
+}
+[C]
+for (int n = 1; n <= 15; n++) {
+    if (n % 15 == 0) puts("FizzBuzz");
+    else if (n % 3 == 0) puts("Fizz");
+    else if (n % 5 == 0) puts("Buzz");
+    else printf("%d\n", n);
+}
+[C++]
+for (int n = 1; n <= 15; n++) {
+    if (n % 15 == 0) std::cout << "FizzBuzz\n";
+    else if (n % 3 == 0) std::cout << "Fizz\n";
+    else if (n % 5 == 0) std::cout << "Buzz\n";
+    else std::cout << n << '\n';
+}
+[Go]
+for n := 1; n <= 15; n++ {
+	switch {
+	case n%15 == 0:
+		fmt.Println("FizzBuzz")
+	case n%3 == 0:
+		fmt.Println("Fizz")
+	case n%5 == 0:
+		fmt.Println("Buzz")
+	default:
+		fmt.Println(n)
+	}
+}
+[Rust]
+for n in 1..=15 {
+    match (n % 3, n % 5) {
+        (0, 0) => println!("FizzBuzz"),
+        (0, _) => println!("Fizz"),
+        (_, 0) => println!("Buzz"),
+        _ => println!("{n}"),
+    }
+}
+[Ruby]
+(1..15).each do |n|
+  puts n % 15 == 0 ? "FizzBuzz" : n % 3 == 0 ? "Fizz" : n % 5 == 0 ? "Buzz" : n
+end
+[PHP]
+for ($n = 1; $n <= 15; $n++) {
+    echo match (true) { $n % 15 == 0 => "FizzBuzz", $n % 3 == 0 => "Fizz", $n % 5 == 0 => "Buzz", default => $n }, "\n";
+}
+[Bash]
+for n in {1..15}; do
+    if (( n % 15 == 0 )); then echo FizzBuzz
+    elif (( n % 3 == 0 )); then echo Fizz
+    elif (( n % 5 == 0 )); then echo Buzz
+    else echo "$n"
+    fi
+done

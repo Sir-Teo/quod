@@ -14,6 +14,7 @@ area-chance = { path = "../../areas/chance" }
 area-choices = { path = "../../areas/choices" }
 area-chronicle = { path = "../../areas/chronicle" }
 area-clock = { path = "../../areas/clock" }
+area-code = { path = "../../areas/code" }
 area-colours = { path = "../../areas/colours" }
 area-computing = { path = "../../areas/computing" }
 area-constructions = { path = "../../areas/constructions" }
@@ -34,6 +35,7 @@ area-games = { path = "../../areas/games" }
 area-graphs = { path = "../../areas/graphs" }
 area-heat = { path = "../../areas/heat" }
 area-home = { path = "../../areas/home" }
+area-images = { path = "../../areas/images" }
 area-layout = { path = "../../areas/layout" }
 area-lists = { path = "../../areas/lists" }
 area-maps = { path = "../../areas/maps" }
