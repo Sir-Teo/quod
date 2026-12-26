@@ -22,6 +22,7 @@ mod random;
 mod say;
 pub mod series;
 pub mod tables;
+pub mod tails;
 pub mod unit;
 pub use forms::FORMS;
 pub use pack::Pack;

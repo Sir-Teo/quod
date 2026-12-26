@@ -7,11 +7,10 @@
 //! Truth: SciPy 1.18.1 for every test, mpmath for the curves, complete counts in Python for the small samples; the sleep data of 1908
 //! Traps: p is not the chance that the null hypothesis holds; not significant is no proof of equality; pairs are no two groups; with few
 //! values the curves are wrong, so everything small is counted completely; one-sided only if settled before
-//! Later: more than one factor, survival, regression with several causes, tests that two things are equal
+//! More than one factor, survival and several causes are in the area of models, and tests that two things are equal are to come
 #![forbid(unsafe_code)]
 use quod_area::{Area, Basis::{Exact, Machine}, Entry};
 mod counts;
-mod dist;
 mod means;
 mod out;
 mod plan;
@@ -294,8 +293,5 @@ pub const AREA: Area = Area::new("tests", "Statistical tests", &[
     // ---------- steps ----------
     Entry::rule("PairStep", "the difference of each pair", "from", "to"), Entry::rule("StandardErrorStep", "how far such a mean usually lies from the true one", "from", "to"), Entry::rule("OverErrorStep", "the difference in standard errors", "from", "to"), Entry::rule("BetweenStep", "the spread between the groups: squares over degrees of freedom", "from", "to"), Entry::rule("WithinStep", "the spread inside the groups: squares over degrees of freedom", "from", "to"), Entry::rule("FStep", "between over inside", "from", "to"), Entry::rule("ChiStep", "the squares of what is off, over what is expected, added up", "from", "to"),
     // ---------- not there yet ----------
-    Entry::planned("TwoWayAnovaTest[table: List] -> TestResult", "The analysis of variance with two causes at once is not there yet. For one cause there is anova 1, 2, 3 and 2, 4, 5 and 6, 7, 8").ask(&["(two way anova|two-way anova|factorial anova|manova|ancova) [(of|for|on)] {table}"]),
-    Entry::planned("TukeyTest[groups: TestGroups] -> Tabular", "Tukey's test needs a curve of its own that is not there yet. PairwiseTests compares each group with each and corrects p by Holm").ask(&["(tukey test|tukey's test|tukey hsd|tukey's hsd|tukey hsd test) [(of|for|on)] {groups}"]),
-    Entry::planned("LogRankTest[groups: TestGroups] -> TestResult", "Tests about survival times are not there yet").ask(&["(log rank test|logrank test|log-rank test|survival test) [(of|for|on)] {groups}"]),
     Entry::planned("EquivalenceTest[groups: TwoGroups] -> TestResult", "A test that two things are equal within a margin is not there yet. The interval of the difference in a t test shows how large a difference could still be").ask(&["(equivalence test|tost|non inferiority test|non-inferiority test) [(of|for|on)] {groups}"]),
 ]);

@@ -1,5 +1,6 @@
 //! Do values look like a bell curve, is one of them out of place, and the pictures of the tests.
-use crate::{dist, out::*, read::*};
+use crate::{out::*, read::*};
+use quod_area::tails as dist;
 use quod_area::draw::Picture;
 use quod_area::forms::{figure, said};
 use quod_area::{say, Cx, No, Out, R};

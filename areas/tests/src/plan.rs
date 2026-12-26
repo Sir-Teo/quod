@@ -1,5 +1,6 @@
 //! Before and after a test: how many people, what a paper says, many tests at once, and which test there is for a question.
-use crate::{dist, out::*, read::*};
+use crate::{out::*, read::*};
+use quod_area::tails as dist;
 use quod_area::forms::{chance, figure};
 use quod_area::{fold, say, Cx, No, Out, R};
 use quod_expr::Expr;

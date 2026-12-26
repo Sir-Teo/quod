@@ -1,5 +1,5 @@
 //! Curves of chance in machine numbers: how much of the normal curve, of t, F and chi-square lies beyond a place, and the way
-//! back. Every one was compared with mpmath at 30 digits, see areas/tests/tests/curves.tsv.
+//! back, for tests, models and measurements alike. Every one was compared with mpmath at 30 digits, see tests/curves.tsv.
 use std::f64::consts::PI;
 
 /// Lanczos, with the nine coefficients of G. Pugh for g = 7.

@@ -1,5 +1,6 @@
 //! Tests about counts and shares: coins, dice, polls, two versions of a page, tables.
-use crate::{dist, out::*, read::*};
+use crate::{out::*, read::*};
+use quod_area::tails as dist;
 use quod_area::forms::figure;
 use quod_area::{say, Cx, No, R};
 use quod_expr::Expr;

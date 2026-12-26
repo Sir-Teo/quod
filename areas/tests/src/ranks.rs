@@ -1,6 +1,7 @@
 //! Tests that look at the order of the values only, or at complete counts. For small samples every arrangement is counted;
 //! beyond that the usual curve is taken, and the page says which it was.
-use crate::{dist, out::*, read::*};
+use crate::{out::*, read::*};
+use quod_area::tails as dist;
 use quod_area::forms::figure;
 use quod_area::{say, Cx, No, R};
 use quod_expr::Expr;
