@@ -343,6 +343,24 @@ fn taken(f: &File) -> Card {
     Card::new("proof", "Check it yourself", Body::Files { said: f.said.to_string(), files })
 }
 
+/// A certificate of the area proofs: what it says, why, and its file, which is checked here once more
+pub fn certificate(v: &Expr, p: &mut Page) {
+    let (Some("Certificate"), [says, notes, text]) = (v.head_name(), v.args()) else { return };
+    let (Some(says), Some(text)) = (says.as_str(), text.as_str()) else { return };
+    let Some((proof, said)) = quod_check::Proof::file(text) else { return };
+    let f = File { text: text.into(), steps: said.steps, said, notes: notes.args().iter().filter_map(|n| n.as_str().map(String::from)).collect() };
+    if let Some(a) = p.answer.as_mut() {
+        a.title = "Proved".into();
+        a.lines = vec![Piece::from(capital(says))];
+        a.value = None;
+        a.decimal = None;
+        a.grade = Grade::proved(&proof);
+        a.reason = "A separate checker accepted the proof file below".into();
+    }
+    if !f.notes.is_empty() { p.cards.push(Card::new("steps", "Why", Body::Steps(f.notes.iter().map(Step::words).collect()))); }
+    p.cards.push(taken(&f));
+}
+
 // ---------- the plane ----------
 /// Statements about triangles, circles and constructions. Their area writes them with coordinates, and what follows from
 /// equations gets a proof; the others keep the answer of the area, which has tried them.

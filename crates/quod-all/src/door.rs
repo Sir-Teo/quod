@@ -244,7 +244,7 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let looks = p.answers.iter().any(|a| a.line.record.value().is_ok_and(|v| !s.reader.table.picture(v) && (live::live(v).is_some() || s.reader.table.boxes(v).is_some() || s.reader.table.wrong(v).is_some())));
     if errors || code || looks || pasted || !older && p.answers.iter().any(|a| a.line.record.value().is_ok_and(|v| *v != a.reading.expr)) {
         let mut page = proved(show(s, &p), leads[0], || quod_ask::open(whole, cx, brain).page);
-        if let ([a], Some(k)) = (&p.answers[..], p.answers[0].reading.form) { if a.line.record.value().is_ok() { crate::proofs::resting(s.reader.table.at(k).entry, &mut page); } }
+        if let ([a], Some(k)) = (&p.answers[..], p.answers[0].reading.form) { if let Ok(v) = a.line.record.value() { crate::proofs::resting(s.reader.table.at(k).entry, &mut page); crate::proofs::certificate(v, &mut page); } }
         return (Asked::done(page), By::Areas);
     }
     // There is no digit 9 in base 2. An older reader that takes this for something else would only be wrong

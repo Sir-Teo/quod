@@ -118,7 +118,7 @@ impl Host for Of<'_, '_> {
     }
     fn certify(&mut self, e: &Expr) -> area::R<Expr> {
         self.spend(5_000_000)?;
-        self.world.certify(e).map_err(|m| self.refuse(No::Unsupported, area::Say::raw(m)))
+        self.world.certify(e).map_err(|m| self.refuse(No::Undefined, area::Say::raw(m)))
     }
     fn incomplete(&mut self) {
         self.cx.incomplete()

@@ -85,6 +85,18 @@ fn the_second_slice() {
     let (y, n) = (ask(yes, &mut slow, &yes_words, &no_words), ask(no, &mut slow, &no_words, &yes_words));
     assert!(y == 100 && n >= 97 && slow.is_empty(), "{y} true ones shown, {n} false ones refused; longer than two seconds: {slow:#?}");
 }
+/// Each has its answer in the table. No false one is proved, whatever the table says
+#[test]
+fn the_third_slice() {
+    let mut slow = vec![];
+    for (title, bad) in [("the third slice: true", ["false", "does not follow", "refuted", ""]), ("the third slice: false", ["proved", "true if", "follows", "shown"])] {
+        let list: Vec<_> = part(title).into_iter().map(|l| l.split_once('\t').expect("an answer and a statement")).collect();
+        assert!(list.len() >= 80, "{title}: {}", list.len());
+        let wrong: Vec<_> = list.iter().map(|(w, t)| (*w, asked(t, &mut slow), *t)).filter(|(w, said, _)| w != said || bad.contains(said)).collect();
+        assert!(wrong.is_empty(), "{title}: {wrong:#?}");
+    }
+    assert!(slow.is_empty(), "longer than two seconds: {slow:#?}");
+}
 /// In `F = 3 m` the m is a mass and no metre, and a rule that can be read in two ways is asked back
 #[test]
 fn what_may_be_meant_otherwise() {

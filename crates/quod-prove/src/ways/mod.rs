@@ -152,7 +152,7 @@ impl<'a, 'b> Prover<'a, 'b> {
             if p.of::<2>("&").is_some() || p.of::<2>("|").is_some() || p.of::<2>("=>").is_some() { let p = p.clone(); return self.refuse(&p, |me, _| me.solve(&name("False"))) }
         }
         if self.about_wholes(goal) {
-            return self.descent(goal).or_else(|| self.divides(goal)).or_else(|| self.by_primes(goal)).or_else(|| self.remainders(goal)).or_else(|| self.induction(goal));
+            return self.descent(goal).or_else(|| self.divides(goal)).or_else(|| self.by_primes(goal)).or_else(|| self.remainders(goal)).or_else(|| self.with_values(goal)).or_else(|| self.induction(goal));
         }
         if goal.of::<1>("~").is_some_and(|[p]| p.of::<1>("prime").is_some()) {
             let [p] = goal.of("~")?;
@@ -165,7 +165,29 @@ impl<'a, 'b> Prover<'a, 'b> {
         if is_false(goal) { if let Some(f) = self.rests_clash() { return Some(f) } }
         self.powers(goal);
         self.sums(goal);
-        self.direct(goal).or_else(|| self.by_primes(goal)).or_else(|| self.by_cases(goal)).or_else(|| self.by_wholes(goal)).or_else(|| self.induction(goal))
+        self.direct(goal).or_else(|| self.by_primes(goal)).or_else(|| self.by_cases(goal)).or_else(|| self.by_wholes(goal)).or_else(|| self.with_values(goal)).or_else(|| self.induction(goal))
+    }
+    /// With what a letter is known to be in its place: an odd n is 2 k + 1, and then the goal is about k
+    fn with_values(&mut self, goal: &Term) -> Try {
+        for f in self.equations() {
+            let [x, v] = f.says.of("=")?;
+            let (x, v) = (x.clone(), v.clone());
+            if x.as_name().is_none() || !goal.has(&x) || v.has(&x) { continue }
+            let next = goal.swap(&x, &v);
+            let notes = self.notes.len();
+            let Some(g) = self.solve(&next) else { continue };
+            self.notes.insert(notes, format!("Write {} in the place of {x}.", say(&v)));
+            let e = self.w.turned(&f);
+            return Some(self.w.rule_rw("uc", &goal.swap(&x, &name("uc")), &e, &g));
+        }
+        // There is such a k, and its name must be free
+        for f in self.cx.clone() {
+            let Some([x, _]) = f.says.binds("some").and_then(|(_, b)| { let [_, e] = b.of("&")?; let [x, v] = e.of("=")?; Some([x.clone(), v.clone()]) }) else { continue };
+            if x.as_name().is_none() || !goal.has(&x) || self.equations().iter().any(|e| e.says.of::<2>("=").is_some_and(|[l, _]| *l == x)) { continue }
+            let Some(k) = ["qa", "qb", "qc", "qd"].into_iter().find(|k| !goal.has(&name(k)) && !self.cx.iter().any(|f| f.says.has(&name(k)))) else { continue };
+            if let Some(g) = self.take(&f, k, goal, |me, _| me.with_values(goal)) { return Some(g) }
+        }
+        None
     }
     /// Without looking at cases
     pub fn direct(&mut self, goal: &Term) -> Try {

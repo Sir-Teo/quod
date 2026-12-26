@@ -31,6 +31,7 @@ pub fn answer(e: &Expr) -> Result<Expr, String> {
         "ideal" => ideal(&of(1)?, of(2)?.args())?,
         "squares" => squares(&of(1)?)?,
         "derivative" => derivative(&of(1)?, &of(2)?, &of(3)?)?,
+        "sum" => sum(&of(1)?, &of(2)?, &of(3)?, &of(4)?)?,
         "limit" => limit(&of(1)?, &of(2)?, &of(3)?)?,
         _ => return Err("There is no certificate of this kind.".into()),
     };
@@ -376,6 +377,18 @@ fn same(a: &Expr, b: &Expr) -> Made {
     }.into_iter().map(|name| Letter { name, sort: Sort::Real }).collect();
     let t = format!("{} = {}", crate::statement::say(a), crate::statement::say(b));
     of_judged(settle(Statement { there: false, letters: ls, given: vec![], added: 0, claim: Claim::Rel(Rel::Eq, a.clone(), b.clone()) }, true), &t)
+}
+/// f(from) + ... + f(n) = s, by going from n to n + 1
+fn sum(f: &Expr, k: &Expr, range: &Expr, s: &Expr) -> Made {
+    let [from, n] = range.args() else { return Err("A sum needs a first and a last number.".into()) };
+    let (Some(k), Some(n)) = (k.as_sym(), n.as_sym()) else { return Err("This certificate is for sums up to a letter.".into()) };
+    if from.as_i64().is_none_or(|a| !(0..=1000).contains(&a)) { return Err("This certificate is for sums that begin at a number from 0 to 1000.".into()) }
+    if crate::sentence::symbols(f).iter().any(|l| **l != *k.to_string()) { return Err(format!("This certificate is for sums of terms in which only {k} stands.")) }
+    let counter = Expr::sym("k#");
+    let text = format!("the sum of {} from {k} = {from} to {n}", crate::statement::say(f));
+    let dots = Expr::call(crate::statement::DOTS, vec![f.subst_raw(&k.into(), &counter), Expr::call("List", vec![counter, from.clone(), n.into()]), Expr::str(&text)]);
+    let st = Statement { there: false, letters: vec![Letter { name: n.to_string().into(), sort: Sort::Natural }], given: vec![Claim::Rel(Rel::Ge, n.into(), from.clone())], added: 0, claim: Claim::Rel(Rel::Eq, dots, s.clone()) };
+    of_judged(settle(st, true), &text)
 }
 fn ideal(f: &Expr, gs: &[Expr]) -> Made {
     let mut below = vec![];

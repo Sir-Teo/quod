@@ -27,6 +27,10 @@ type Got<T> = Result<T, Stop>;
 
 /// None if this is no statement
 pub fn read(text: &str) -> Option<Reading> {
+    let counted = counted(text);
+    let text = counted.as_deref().unwrap_or(text);
+    let leaves = [" has remainder ", " has a remainder of ", " has the remainder ", " leaves a remainder of ", " leaves the remainder "].iter().find(|w| text.contains(**w)).map(|w| text.replacen(*w, " leaves remainder ", 1));
+    let text = leaves.as_deref().unwrap_or(text);
     let mut t = tidy(text);
     let mut asked = false;
     if t.contains('|') { t = bars(&t); }
@@ -76,6 +80,14 @@ pub fn read(text: &str) -> Option<Reading> {
         Err(Stop::Word(w)) if r.asked || known_function(&w) => Some(Reading::Unread(w, r.asked)),
         _ => None,
     }
+}
+/// "the sum of k^2 from k = 1 to n" has an equals sign that claims nothing
+fn counted(t: &str) -> Option<String> {
+    let (a, b) = t.split_once(" from ")?;
+    let mut c = b.chars();
+    let k = c.next().filter(|k| k.is_ascii_alphabetic())?;
+    let r = c.as_str().trim_start().strip_prefix('=')?;
+    (a.contains("sum of ") && a.contains(k) && r.contains(" to ")).then(|| format!("{a} from {}", r.trim_start()))
 }
 /// One line of a proof: its claim, and the letters in it that are not among the known ones
 pub fn line(text: &str, known: &[Letter]) -> Result<(Claim, Vec<Letter>), String> {
@@ -351,6 +363,9 @@ impl Reader {
         self.asked = true;
         let (none, t) = match strip(t, "no ") { Some(r) => (true, r), None => (false, article(t).to_string()) };
         let (who, what) = [" with ", " such that ", " so that ", " for which ", " where "].iter().find_map(|w| t.split_once(w)).unwrap_or((&t, ""));
+        // "if a < b then there is an x between them" speaks of an x for every a and b. A statement here is about all of its letters or
+        // says that there are such letters, and it must not be taken for the second
+        if !none && !(self.letters.is_empty() && self.given.is_empty()) { return Err(Stop::Word("there is".into())) }
         let mut says = vec![];
         match groups(who).filter(|v| v.iter().all(|g| g.more.is_empty())) {
             Some(_) => { self.whose(who)?; says.append(&mut self.given); }
@@ -493,6 +508,15 @@ impl Reader {
         }
         let e = self.about(s)?;
         let rest = |of, by, rest| Ok(Claim::Rest { of, by, rest, never });
+        // Of the form 3k + 2: the letter is any whole number
+        if let Some(f) = what.strip_prefix("of the form ") {
+            let f: String = f.chars().filter(|c| !matches!(c, ' ' | '*')).collect();
+            let digits = f.find(|c: char| !c.is_ascii_digit()).unwrap_or(f.len());
+            let (m, more) = f.split_at(digits);
+            let more = more.strip_prefix(|c: char| c.is_ascii_alphabetic()).ok_or(Stop::No)?;
+            let (m, r) = (num(m)?, if more.is_empty() { 0 } else { more.parse::<i64>().map_err(|_| Stop::No)? });
+            return rest(e, m, r.rem_euclid(m));
+        }
         if let Some(r) = what.strip_prefix("leaves remainder ") {
             let (r, m) = r.split_once(" when divided by ").ok_or(Stop::No)?;
             let (r, m) = (r.trim().parse::<i64>().map_err(|_| Stop::No)?, num(m)?);

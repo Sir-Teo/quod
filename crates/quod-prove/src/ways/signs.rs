@@ -130,6 +130,8 @@ impl Prover<'_, '_> {
         if self.in_signs || self.halved >= 4 { return None }
         let unlike = goal.of::<1>("~").and_then(|[p]| p.of::<2>("="));
         let not = unlike.is_some();
+        // (2 k + 1)^2 is 0 between two whole numbers, which matters only where above 0 is asked
+        let strict = goal.of::<1>("Pos").is_some() || goal.of::<2>("<").is_some();
         let d = if let Some([s, t]) = unlike { minus(s, t) } else if let Some([s, t]) = goal.of("<=").or(goal.of("<")) { minus(t, s) } else if let Some([t]) = goal.of("Pos") { t.clone() } else { return None };
         let mut atoms = Atoms::default();
         let p = atoms.poly(&d)?;
@@ -142,8 +144,8 @@ impl Prover<'_, '_> {
                 Some(c) => {
                     let f = |x: &Rat| c.iter().rev().fold(Rat::zero(), |s, a| &(&s * x) + a);
                     // The first place that is not used yet
-                    let cut = |k: &i64| { let t = Atoms(vec![x.clone()]).term(&Poly::var(0).sub(&Poly::constant((*k).into()))); self.cx.iter().any(|f| { let s = f.says.split().1.last().map(|s| (*s).clone()); s.is_some_and(|s| { let mut a = Atoms(vec![x.clone()]); let (p, q) = (a.poly(&s), a.poly(&t)); p.zip(q).is_some_and(|(p, q)| p == q.neg() || p == q.sub(&Poly::one())) }) }) };
-                    if not { (-1000..1000).filter(|k| (&f(&Rat::from(*k)) * &f(&Rat::from(k + 1))).is_neg()).find(|k| !cut(k)) } else { (-60..60).filter(|k| !cut(k)).find(|k| (1..4).any(|j| f(&(&Rat::from(*k) + &Rat::frac(j, 4))).is_neg()) && !f(&Rat::from(*k)).is_neg() && !f(&Rat::from(k + 1)).is_neg()) }
+                    let cut = |k: &i64| { let t = Atoms(vec![x.clone()]).term(&Poly::var(0).sub(&Poly::constant((*k).into()))); self.cx.iter().filter(|f| f.says.of::<2>("<=").is_some()).any(|f| { let s = f.says.split().1.last().map(|s| (*s).clone()); s.is_some_and(|s| { let mut a = Atoms(vec![x.clone()]); let (p, q) = (a.poly(&s), a.poly(&t)); p.zip(q).is_some_and(|(p, q)| p == q.neg() || p == q.sub(&Poly::one())) }) }) };
+                    if not { (-1000..1000).filter(|k| (&f(&Rat::from(*k)) * &f(&Rat::from(k + 1))).is_neg()).find(|k| !cut(k)) } else { (-60..60).filter(|k| !cut(k)).find(|k| (1..4).any(|j| { let y = f(&(&Rat::from(*k) + &Rat::frac(j, 4))); y.is_neg() || strict && y.is_zero() }) && !f(&Rat::from(*k)).is_neg() && !f(&Rat::from(k + 1)).is_neg()) }
                 }
                 None if not => None,
                 None => Some(0),

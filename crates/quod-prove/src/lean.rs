@@ -243,7 +243,7 @@ impl Reader {
     /// Multiplying out is a theorem about any numbers in the place of the atoms. A power and 1/q are atoms with a property
     fn multiplied_out(&mut self, n: &str, s: &Term, t: &Term) -> String {
         #[derive(Default)]
-        struct Atoms { keys: Vec<String>, values: Vec<String>, given: Vec<String>, proofs: Vec<String>, below: Vec<(Int, usize, String)> }
+        struct Atoms { many: bool, keys: Vec<String>, values: Vec<String>, given: Vec<String>, proofs: Vec<String>, below: Vec<(Int, usize, String)> }
         fn atom(a: &mut Atoms, key: String, value: String, says: Option<(String, String)>) -> String {
             let k = a.keys.iter().position(|k| *k == key).unwrap_or_else(|| {
                 let k = a.keys.len();
@@ -256,7 +256,7 @@ impl Reader {
         }
         fn go(me: &Reader, u: &Term, a: &mut Atoms) -> String {
             if let Some(r) = u.as_number() {
-                if r.is_int() { return format!("({r} : {C})") }
+                if r.is_int() { return if a.many { atom(a, format!("#{r}"), format!("(Quod.int ({r}))"), Some((format!("{{}} = ({r} : {C})"), "rfl".into()))) } else { format!("({r} : {C})") } }
                 let q = r.den();
                 let x = atom(a, format!("/{q}"), format!("(Quod.inv (Quod.int {q}))"), Some((format!("({q} : {C}) * {{}} = 1"), format!("(Quod.unit_ {})", q - &Int::from(1)))));
                 if !a.below.iter().any(|b| b.0 == *q) { a.below.push((q.clone(), a.given.len() - 1, x.clone())); }
@@ -267,7 +267,9 @@ impl Reader {
             if let Some([b, e]) = u.of("^") { if let Some(e) = natural(e).filter(|e| *e <= 1000) { let b = go(me, b, a); return atom(a, value.clone(), value, Some((format!("{{}} = {b} ^ ({e} : Nat)"), format!("(Quod.pow_int _ {e})")))) } }
             atom(a, value.clone(), value, None)
         }
-        let mut a = Atoms::default();
+        fn numbers(t: &Term) -> usize { if let Node::Apply(a, b) = t.node() { numbers(a) + numbers(b) } else { t.as_number().is_some().into() } }
+        // Lean compares long formulas with many numbers for minutes, and letters at once
+        let mut a = Atoms { many: numbers(s) + numbers(t) > 12, ..Atoms::default() };
         let (l, r) = (go(self, s, &mut a), go(self, t, &mut a));
         let names: String = (0..a.keys.len()).map(|k| format!(" a{k}")).collect();
         let mut binders = if a.keys.is_empty() { String::new() } else { format!(" ({} : {C})", names.trim()) };
