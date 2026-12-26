@@ -97,7 +97,7 @@ fn coin_draw(p: &[f64], t: f64, s: &[f64], _: &[f64], _: &[Vec<f64>]) -> Picture
     legend(c, 65.0, &[("thrown", "series1"), ("expected", "series2")])
 }
 pub const COINS: World = World {
-    name: "coins", also: "coins piling up|coin flips|coin tosses|flipping coins|tossing coins|throwing coins|coin flipping|coin tossing|coin flip|coin toss|a coin flip|a coin toss|galton board|a galton board|galton box|bean machine|bell curve|law of large numbers|random walk", title: "Coins that pile up",
+    name: "coins", also: "coins piling up|coin flips|coin tosses|flipping coins|tossing coins|throwing coins|coin flipping|coin tossing|coin flip|coin toss|a coin flip|a coin toss|galton board|a galton board|galton box|bean machine|bell curve|law of large numbers", title: "Coins that pile up",
     dials: &[dial("time", "throws so far", "", 200.0, 0.0, 1000.0, 1), dial("coins", "coins in one throw", "", 10.0, 1.0, 20.0, 1), dial("heads", "chance of heads", "", 0.5, 0.0, 1.0, 100), dial("run", "number of the run", "", 1.0, 1.0, 99.0, 1)],
     rule: Rule::Turns(coins), names: &[("throws", ""), ("heads in a throw, on average", ""), ("heads expected", "")], tell: coin_tell, draw: coin_draw,
     laws: &[("P[k] == Binomial[n, k] p^k (1 - p)^(n - k)", "The chance that k of n coins show heads. The marks over the piles are this chance times the number of throws."), ("m == n p", "So many heads there are on average."), ("s == Sqrt[n p (1 - p)]", "And so far from it a throw usually is.")],
@@ -236,16 +236,19 @@ fn traffic_draw(p: &[f64], t: f64, s: &[f64], ts: &[f64], all: &[Vec<f64>]) -> P
         c = c.area([[a - 0.65, 85.4], [a + 0.65, 85.4], [a + 0.65, 88.1], [a - 0.65, 88.1]], b);
     }
     // The way of every car, downwards in time. At the end of the road it begins again on the left
-    let (mut run, mut stand) = (vec![], vec![]);
+    let (mut run, mut stand): (Vec<Vec<[f64; 2]>>, Vec<[[f64; 2]; 2]>) = (vec![], vec![]);
     let turns: Vec<(f64, &Vec<f64>)> = ts.iter().copied().zip(all).filter(|q| q.0.fract() == 0.0 && q.0 <= t).collect();
     for k in 0..n {
-        let mut line = vec![];
+        let mut line: Vec<[f64; 2]> = vec![];
         for w in turns.windows(2) {
             let ((t0, a), (t1, b)) = (w[0], w[1]);
             let (p0, p1) = ([x(round(a[k])), y(t0)], [x(round(b[k])), y(t1)]);
             if line.is_empty() { line.push(p0) }
-            if b[n + k] == 0.0 { stand.push([p0, p1]) }
-            if p1[0] < p0[0] { run.push(std::mem::take(&mut line)) } else { line.push(p1) }
+            // What goes on in the same way is one stroke: a road full of cars has thousands of steps
+            if b[n + k] == 0.0 { match stand.last_mut() { Some(l) if l[1] == p0 => l[1] = p1, _ => stand.push([p0, p1]) } }
+            if p1[0] < p0[0] { run.push(std::mem::take(&mut line)); continue }
+            if let [.., q, _] = line[..] { if ((p0[0] - q[0]) * (p1[1] - p0[1]) - (p1[0] - p0[0]) * (p0[1] - q[1])).abs() < 1e-9 { line.pop(); } }
+            line.push(p1);
         }
         if line.len() > 1 { run.push(line) }
     }

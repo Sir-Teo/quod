@@ -18,7 +18,7 @@ const GROUPS: [(&str, &[&str]); 3] = [
 /// The name of a lesson or of a group, from the words that somebody uses.
 pub fn named(t: &str) -> Option<&'static str> {
     let t = t.trim().to_lowercase().replace('’', "'");
-    let t = ["the ", "how to do ", "how to ", "maths ", "math "].iter().fold(&*t, |t, w| t.strip_prefix(w).unwrap_or(t));
+    let t = ["the ", "how to do ", "how to ", "solve ", "do ", "use ", "maths ", "math "].iter().fold(&*t, |t, w| t.strip_prefix(w).unwrap_or(t));
     GROUPS.iter().map(|g| g.0).find(|g| *g == t).or_else(|| NAMES.iter().find(|n| n.0 == t || n.2.split('|').any(|w| w == t)).map(|n| n.0))
 }
 pub fn is_topic(e: &Expr) -> bool {

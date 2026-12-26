@@ -25,6 +25,8 @@ pub enum Rule {
     Rates(fn(&[f64]) -> Vec<f64>, fn(&[f64], &[f64], &mut [f64]), fn(&[f64], &[f64]) -> f64),
     /// A formula for every time.
     Formula(fn(&[f64], f64) -> Vec<f64>),
+    /// The same for all times at once, where one way leads through them.
+    Path(fn(&[f64], &[f64]) -> Vec<Vec<f64>>),
     /// Something that happens again and again, partly by chance: the states at these times, which go up.
     Turns(fn(&[f64], &mut Random, &[f64]) -> Vec<Vec<f64>>),
 }
@@ -62,6 +64,7 @@ impl World {
     pub fn at(&self, p: &[f64], ts: &[f64]) -> Vec<Vec<f64>> {
         match self.rule {
             Rule::Formula(f) => ts.iter().map(|t| f(p, *t)).collect(),
+            Rule::Path(f) => f(p, ts),
             Rule::Turns(f) => {
                 // The last setting is the number of the run
                 let run = p.last().map_or(1.0, |x| x.round()) as u64;

@@ -44,14 +44,14 @@ pub const PENDULUM: World = World {
 
 // ---------- a throw ----------
 // Settings: speed, angle, height, gravity, air. The time is the part of the flight. State: seconds, x, y and the two speeds.
-fn flight(p: &[f64], part: f64) -> Vec<f64> {
+fn flight(p: &[f64], parts: &[f64]) -> Vec<Vec<f64>> {
     let (a, g) = (p[1].to_radians(), p[3]);
     let (vx, vy) = (p[0] * a.cos(), p[0] * a.sin());
     if p[4] == 0.0 {
-        let t = part / 100.0 * (vy + (vy * vy + 2.0 * g * p[2]).sqrt()) / g;
-        return vec![t, vx * t, (p[2] + vy * t - g * t * t / 2.0).max(0.0), vx, vy - g * t];
+        let whole = (vy + (vy * vy + 2.0 * g * p[2]).sqrt()) / g;
+        return parts.iter().map(|q| q / 100.0 * whole).map(|t| vec![t, vx * t, (p[2] + vy * t - g * t * t / 2.0).max(0.0), vx, vy - g * t]).collect();
     }
-    // With air there is no such formula: small steps to the ground, and then again to the wanted part of the way
+    // With air there is no such formula: small steps to the ground, and from the step before to each wanted part of the way
     let rate = |s: &[f64; 4]| { let v = p[4] * s[2].hypot(s[3]); [s[2], s[3], -v * s[2], -g - v * s[3]] };
     let step = |s: &[f64; 4], h: f64| {
         let on = |k: &[f64; 4], h: f64| std::array::from_fn(|i| s[i] + h * k[i]);
@@ -62,22 +62,23 @@ fn flight(p: &[f64], part: f64) -> Vec<f64> {
         std::array::from_fn(|i| s[i] + h / 6.0 * (a[i] + 2.0 * b[i] + 2.0 * c[i] + d[i]))
     };
     let whole = (vy + (vy * vy + 2.0 * g * p[2]).sqrt()) / g;
-    if whole == 0.0 { return vec![0.0, 0.0, 0.0, vx, vy] }
+    if whole == 0.0 { return vec![vec![0.0, 0.0, 0.0, vx, vy]; parts.len()] }
     let h = (whole / 400.0).min(0.02 / (p[4] * p[0]).max(1e-9));
-    let start = [0.0, p[2], vx, vy];
-    let (mut s, mut n) = (start, 0u32);
+    let (mut s, mut way) = ([0.0, p[2], vx, vy], vec![]);
     loop {
+        way.push(s);
         let next = step(&s, h);
         if next[1] <= 0.0 && next[3] < 0.0 { break }
         s = next;
-        n += 1;
     }
     let (mut lo, mut hi) = (0.0, h);
     for _ in 0..50 { let m = (lo + hi) / 2.0; if step(&s, m)[1] > 0.0 { lo = m } else { hi = m } }
-    let t = part / 100.0 * (n as f64 * h + lo);
-    let k = (t / h).floor();
-    let s = step(&(0..k as u32).fold(start, |s, _| step(&s, h)), t - k * h);
-    vec![t, s[0], s[1].max(0.0), s[2], s[3]]
+    let whole = (way.len() - 1) as f64 * h + lo;
+    parts.iter().map(|q| q / 100.0 * whole).map(|t| {
+        let k = ((t / h) as usize).min(way.len() - 1);
+        let s = step(&way[k], t - k as f64 * h);
+        vec![t, s[0], s[1].max(0.0), s[2], s[3]]
+    }).collect()
 }
 fn throw_draw(p: &[f64], _: f64, s: &[f64], _: &[f64], all: &[Vec<f64>]) -> Picture {
     let last = &all[all.len() - 1];
@@ -104,7 +105,7 @@ fn throw_energy(p: &[f64], s: &[f64]) -> f64 {
 pub const THROW: World = World {
     name: "throw", also: "a throw|projectile|a projectile|thrown ball|a thrown ball|projectile motion|ball|a ball|cannon ball|a cannon ball|cannon|trajectory", title: "A throw",
     dials: &[dial("time", "part of the flight in %", "", 0.0, 0.0, 100.0, 1), dial("speed", "speed in m/s", "m/s", 20.0, 1.0, 100.0, 10), dial("angle", "angle in degrees", "deg", 45.0, 0.0, 90.0, 1), dial("height", "height in m where it starts", "m", 0.0, 0.0, 100.0, 10), dial("gravity", "gravity in m/s²", "m/s^2", 9.81, 0.5, 25.0, 100), dial("air", "braking by the air, per metre", "1/m", 0.0, 0.0, 0.1, 1000)],
-    rule: Rule::Formula(flight),
+    rule: Rule::Path(flight),
     names: &[("time", "s"), ("distance", "m"), ("height", "m"), ("speed", "m/s")], tell: |_, _, s| vec![s[0], s[1], s[2], s[3].hypot(s[4])], draw: throw_draw,
     laws: &[("x''[t] == -c v[t] x'[t]", "Sideways nothing pulls. Only the air brakes, with c for each metre of the way."), ("y''[t] == -g - c v[t] y'[t]", "Downwards the gravity g pulls, always in the same way."), ("x[t] == v0 Cos[a] t", "Without air: the way along the ground grows evenly."), ("y[t] == h + v0 Sin[a] t - g t^2/2", "Without air: the path is a parabola.")],
     limits: "The ground is flat, the gravity is the same everywhere, nothing spins and there is no wind. Without air the thrown thing flies further than a real one. The braking for a real ball depends on its size, its weight and its surface.",
@@ -181,7 +182,7 @@ fn planet_draw(p: &[f64], t: f64, s: &[f64], _: &[f64], all: &[Vec<f64>]) -> Pic
     c.text([50.0, 3.5], words, "dim", 0)
 }
 pub const PLANET: World = World {
-    name: "planet", also: "a planet|orbit|an orbit|planetary orbit|planet around the sun|a planet around the sun|kepler|kepler orbit|elliptical orbit|comet|a comet|orbiting planet", title: "A planet around the Sun",
+    name: "planet", also: "a planet|orbit|an orbit|planetary orbit|planet around the sun|a planet around the sun|kepler|kepler orbit|elliptical orbit|comet|a comet|orbiting planet|orbit of a planet|the orbit of a planet|orbit of planet|planet orbiting the sun|a planet orbiting the sun|planet orbiting sun|the earth around the sun|earth around sun", title: "A planet around the Sun",
     dials: &[dial("time", "time in years", "yr", 0.0, 0.0, 4.0, 50), dial("distance", "first distance in au (the Earth: 1)", "au", 1.0, 0.3, 2.0, 100), dial("speed", "first speed in km/s", "km/s", 25.0, 10.0, 80.0, 10)],
     rule: Rule::Rates(|p| vec![p[0], 0.0, 0.0, p[1] / PACE], |_, s, d| { let r = s[0].hypot(s[1]); let f = -SUN / (r * r * r); d[0] = s[2]; d[1] = s[3]; d[2] = f * s[0]; d[3] = f * s[1] }, |_, s| 0.02 / SUN.sqrt() * s[0].hypot(s[1]).powf(1.5)),
     names: &[("distance from the Sun", "au"), ("speed", "km/s"), ("x", "au"), ("y", "au")], tell: |_, _, s| vec![s[0].hypot(s[1]), s[2].hypot(s[3]) * PACE, s[0], s[1]], draw: planet_draw,
@@ -267,7 +268,7 @@ fn gas_draw(p: &[f64], t: f64, s: &[f64], _: &[f64], _: &[Vec<f64>]) -> Picture 
     legend(g.curve(c, (0..=60).map(|k| { let x = end * k as f64 / 60.0; [x, want(x)] }), "series2", 1.6), 30.5, &[("Maxwell", "series2")])
 }
 pub const GAS: World = World {
-    name: "gas", also: "a gas|gas in a box|a gas in a box|gas particles|gas molecules|particles in a box|balls in a box|bouncing balls|ideal gas|molecules|brownian motion|kinetic theory", title: "A gas in a box",
+    name: "gas", also: "a gas|gas in a box|a gas in a box|gas particles|gas molecules|particles in a box|balls in a box|bouncing balls|ideal gas|molecules|kinetic theory", title: "A gas in a box",
     dials: &[dial("time", "time in s", "s", 0.0, 0.0, 20.0, 10), dial("balls", "number of balls", "", 30.0, 2.0, 80.0, 1), dial("warmth", "warmth (half the mean square of the speed)", "", 1.0, 0.2, 4.0, 10), dial("run", "number of the run", "", 1.0, 1.0, 99.0, 1)],
     rule: Rule::Turns(gas),
     names: &[("mean speed", ""), ("energy of a ball", ""), ("push on each metre of the wall", ""), ("push expected of a thin gas", "")], tell: gas_tell, draw: gas_draw,
