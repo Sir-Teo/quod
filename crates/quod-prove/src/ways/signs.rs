@@ -393,6 +393,20 @@ fn candidates(polys: &[Poly], zeros: &[Poly], real: &[bool], most: u32, level: u
     out
 }
 
+/// p as a sum of squares with weights above 0, if one was found. All the letters are real
+pub(crate) fn squares(p: &Poly, letters: usize) -> Option<Vec<(Rat, Poly)>> {
+    if let Some(c) = p.as_constant() { return if c.is_neg() { None } else { Some(if c.is_zero() { vec![] } else { vec![(c, Poly::one())] }) } }
+    let most = p.terms().map(|(m, _)| m.iter().sum::<u32>()).max()?;
+    if most % 2 == 1 { return None }
+    let mut parts = vec![Part { what: vec![], square: None, poly: p.neg(), strict: true }];
+    let mut list = candidates(&[p.neg()], &[], &vec![true; letters], most / 2, 0);
+    list.push(Poly::one());
+    parts.extend(list.iter().map(|s| Part { what: vec![], square: Some(s.clone()), poly: s.mul(s), strict: false }));
+    let (x, _) = solve(&parts, &[])?;
+    let found: Vec<(Rat, Poly)> = x[1..].iter().zip(list).filter(|x| !x.0.is_zero()).map(|(c, s)| (c.clone(), s)).collect();
+    (found.iter().fold(Poly::zero(), |s, (c, q)| s.add(&q.mul(q).scale(c))) == *p).then_some(found)
+}
+
 // ---------- the numbers in front ----------
 /// Numbers >= 0 for the parts, and any numbers for the others, so that all of it together is 0; the parts that are above 0 add up to 1
 fn solve(parts: &[Part], free: &[&Poly]) -> Option<(Vec<Rat>, Vec<Rat>)> {

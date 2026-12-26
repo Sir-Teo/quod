@@ -6,7 +6,7 @@ mod divides;
 pub mod equal;
 mod induct;
 mod remainders;
-mod signs;
+pub(crate) mod signs;
 use crate::logic::*;
 use crate::term::*;
 use crate::write::{Fact, Writer};
