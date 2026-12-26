@@ -146,6 +146,8 @@ Quod covers a small part of what Mathematica, Wolfram|Alpha or MATLAB do. [The p
 scripts/test.sh          # cargo test --workspace does the same, one program after another
 ```
 
+`scripts/check.sh` runs everything that has to hold before a version is published: these tests, the gate over all areas, the second proof checker, the web pages in a browser and the comparison with SymPy. It runs on our own machine; nothing runs at GitHub.
+
 The web pages are tested in a real browser. This asks 52 questions on a small light and a large dark screen, saves a notebook without a connection, and fails on errors, sideways scrolling, missing labels, poor contrast or a request to another server. It needs [Playwright](https://playwright.dev) for Node:
 
 ```bash
