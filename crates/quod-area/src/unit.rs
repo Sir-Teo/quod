@@ -340,7 +340,9 @@ pub fn read(t: &str) -> Option<Expr> {
         let more = t[k + n..].bytes().take_while(u8::is_ascii_digit).count();
         k += if more > 0 { n + more } else { 0 };
     }
-    let (n, u) = (t[..k].trim_end_matches(['/', ' ']), t[k..].trim());
+    let (n, u) = (t[..k].trim_end(), t[k..].trim());
+    // 1/s is no second
+    if n.ends_with('/') { return None }
     let u = &powers(n, u);
     // 5 v is said back as 5 V
     let u = SLACK.iter().find(|s| s.0 == *u).map_or(&u[..], |s| s.1);

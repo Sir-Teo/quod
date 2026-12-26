@@ -213,17 +213,6 @@ pub fn kept(cx: &mut Cx, a: &[Expr]) -> R {
     // Rounding makes more than 12 figures a matter of luck
     Ok(Out::Done(Expr::from(if x < 1e-12 { 12 } else { (-x.log10()).floor().max(0.0) as i64 })))
 }
-/// The larger solution of z = 1 - Exp[-R z], which is what the plain model ends with if nobody is immune at first.
-pub fn size(_: &mut Cx, a: &[Expr]) -> R {
-    let r = draw::num(&a[0]).unwrap_or(0.0);
-    // Above the maximum of 1 - Exp[-R z] - z there is one place where it is 0
-    let (mut lo, mut hi) = (r.ln() / r, 1.0);
-    for _ in 0..80 {
-        let z = (lo + hi) / 2.0;
-        if -(-r * z).exp_m1() > z { lo = z } else { hi = z }
-    }
-    Ok(Out::Done(Expr::real((lo + hi) / 2.0)))
-}
 pub fn list(_: &mut Cx, _: &[Expr]) -> R {
     Ok(Out::Done(Expr::list(WORLDS.iter().map(|w| Expr::str(w.name)).collect())))
 }

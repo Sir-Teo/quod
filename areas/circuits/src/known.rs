@@ -37,9 +37,9 @@ pub fn read(t: &str) -> Option<Expr> {
 pub fn is(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| find(t).is_some())
 }
-/// Every name of a circuit, for the index.
+/// Every name of a circuit as [`find`] takes it, for the index: "rc" is enough for "rc circuit".
 pub fn names(f: &mut dyn FnMut(&str)) {
-    ALL.iter().flat_map(|k| k.names).for_each(|n| f(n));
+    ALL.iter().flat_map(|k| k.names).for_each(|n| f(n.trim_end_matches(" filter").trim_end_matches(" circuit")));
 }
 fn chosen(cx: &Cx, e: &Expr) -> R<&'static Known> {
     match e.as_str().and_then(find) { Some(k) => Ok(&ALL[k]), None => cx.refuse(No::Input, say!("The circuits with a name are {names}", names = ALL.iter().map(|k| k.names[0]).collect::<Vec<_>>().join(", "))) }

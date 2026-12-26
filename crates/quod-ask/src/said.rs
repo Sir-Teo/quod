@@ -324,6 +324,11 @@ const MEANT: &[(&str, &str)] = &[
     ("how much does|do # of water weigh", "$1 * 1 kg/l in kg"),
     ("how many cards (in) (a) (deck) (of) (cards) (are) (in) (a) (deck) (are) red|black", "52/2"),
     ("how many cards (in) (a) (deck) (of) (cards) (are) (in) (a) (deck) (are) hearts|spades|clubs|diamonds", "52/4"),
+    ("(is) (the) euro used in *", "does $1 use the euro"),
+    ("c in m/s", "speed of light in m/s"),
+    ("c in km/s", "speed of light in km/s"),
+    ("c in km/h", "speed of light in km/h"),
+    ("c in mph", "speed of light in mph"),
     ("mpg to|in l/100km|l/100 (km) #", "$1 mpg in l/100km"),
     ("l/100km|l/100 (km) to|in mpg #", "$1 l/100km in mpg"),
     ("(recipe) (is) (for) # people|persons (uses|needs|takes|has|with|and) # (,) (and) (but) i cook|bake|make (it) (for) #", "scale recipe for $1 people to $3 people: $2"),
@@ -415,16 +420,19 @@ fn cook(low: &str, w: &[&str]) -> Option<String> {
 /// "fft of [1,2,3]": a list in square brackets behind a word, as other programs write it. The areas write {1, 2, 3}.
 pub fn braces(t: &str) -> Option<String> {
     let mut depth = 0;
-    let (mut outside, mut inside) = (false, false);
-    for c in t.chars() {
+    let (mut outside, mut inside, mut digit) = (false, false, false);
+    let mut next = t.chars().peekable();
+    while let Some(c) = next.next() {
         match c {
             '[' => depth += 1,
             ']' => depth -= 1,
             _ if depth == 0 => outside |= c.is_alphabetic(),
-            // No code: Sin[x] stays as it is
-            _ if c.is_alphabetic() => return None,
+            // No code: Sin[x] stays as it is, and rows with ; are a table, where {2 1; 1 3} would be the products 2 and 3
+            _ if c.is_alphabetic() || c == ';' => return None,
+            ' ' if digit && next.peek().is_some_and(|c| c.is_ascii_digit()) => return None,
             _ => inside |= c.is_ascii_digit(),
         }
+        digit = c.is_ascii_digit();
     }
     (outside && inside && depth == 0 && t.contains(" [")).then(|| t.replace('[', "{").replace(']', "}"))
 }

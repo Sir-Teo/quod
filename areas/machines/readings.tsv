@@ -5,11 +5,12 @@ when does car reach 100 m in mass car 1000 kg; force car 2000 N	WhenReaches["mas
 block diagram of step -> e -> pid 2 1 0 -> 1/(s^2+s) -> y; y -> -e	BlockDiagram["step -> e -> pid 2 1 0 -> 1/(s^2+s) -> y; y -> -e"]	What it does
 which parts can be simulated	SystemParts[]	
 mass on a spring with friction 2 kg, 50 N/m, 1 kg/s	SpringMassMotion[Quantity[2, "kg"], Quantity[50, "N/m"], Quantity[1, "kg/s"]]	Picture
-mass on a spring with friction	SpringMassPlot[Quantity[1, "kg"], Quantity[20, "N/m"], Quantity[1, "kg/s"], Quantity[10, "cm"]]	
+simulate a mass spring damper	SpringMassPlot[Quantity[1, "kg"], Quantity[20, "N/m"], Quantity[1, "kg/s"], Quantity[10, "cm"]]	
 show a mass on a spring with 2 kg and 300 N/m and friction 2 kg/s pulled 3 cm	SpringMassPlot[Quantity[2, "kg"], Quantity[300, "N/m"], Quantity[2, "kg/s"], Quantity[3, "cm"]]	
 heater with a switch at 20 °C and 22 °C	ThermostatPlot[Quantity[20, "°C"], Quantity[22, "°C"], Quantity[5, "degC"], Quantity[5, "kW"], Quantity[200, "W/K"], Quantity[5, "MJ/K"]]	Times
 heater with a switch at 20 and 22 degrees	ThermostatBetween[{Quantity[20, "degC"], Quantity[22, "degC"]}]	Times
 tank that fills and drains	TankPlot[Quantity[1, "L/s"], Quantity[5, "cm^2"], Quantity[1/2, "m^2"], Quantity[0, "m"]]	Level in the end
+simulate a leaking tank	LeakingTankPlot[Quantity[1, "m"], Quantity[5, "cm^2"], Quantity[1/2, "m^2"]]	
 simulate a bouncing ball	BouncingBallPlot[Quantity[1, "m"], 4/5]	Times
-simulate a pendulum	PendulumSwingPlot[Quantity[1, "m"], Quantity[60, "deg"]]	
+swing of a pendulum 1 m released at 60 degrees	PendulumSwingPlot[Quantity[1, "m"], Quantity[60, "degrees"]]	
 simulate a dc motor starting up	MotorStartPlot[Quantity[12, "V"], Quantity[1, "ohm"], Quantity[1/20, "V*s"], Quantity[1/1000, "kg*m^2"]]	

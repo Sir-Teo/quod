@@ -109,32 +109,34 @@ pub fn thermostat_plot(cx: &mut Cx, a: &[Expr]) -> R {
     drawn(cx, &format!("room room {} J/K at {start} degC; outside outside {} degC; insulation room outside {} W/K; thermostat room {} W {} degC {} degC", h.size, h.out, h.loss, h.power, h.low, h.high), t, &[("power of the heater", h.power, [0.2 * h.power, 3.0 * h.power], "#4", "W"), ("outside", h.out, [(h.low - 40.0).min(h.out), h.low.max(h.out)], "#3", "degC")])
 }
 // ---------- a tank ----------
+/// The part of the ideal flow that runs through a round hole with a sharp edge, as in the area of fluids
+const HOLE: f64 = 0.65;
 pub fn tank_rest(cx: &mut Cx, a: &[Expr]) -> R {
     let [q, hole] = values(cx, a, [true, true])?;
     // q = c A Sqrt[2 g h]
-    let v = &q * &(&Rat::frac(6, 10) * &hole).recip();
+    let v = &q * &(&Rat::frac(65, 100) * &hole).recip();
     let h = &(&v * &v) * &(&Rat::from(2) * &Rat::frac(980665, 100000)).recip();
-    cx.note("Where as much runs out as comes in. Torricelli's law with a discharge coefficient of 0.6, for a hole with a sharp edge");
+    cx.note("Where as much runs out as comes in. Torricelli's law with a discharge coefficient of 0.65, for a hole with a sharp edge");
     cx.rests_on(Basis::Machine);
     Ok(Out::Done(real(h.to_f64(), "m")))
 }
 pub fn tank_empty(cx: &mut Cx, a: &[Expr]) -> R {
     let [area, h, hole] = values(cx, a, [true, true, true])?;
     if hole >= area { return cx.refuse(No::Input, "The hole has to be smaller than the base of the tank") }
-    let t = (area.to_f64() / (0.6 * hole.to_f64())) * (2.0 * h.to_f64() / 9.80665).sqrt();
-    cx.note("A tank with straight walls and a hole with a sharp edge in its floor: Torricelli's law with a discharge coefficient of 0.6. A round edge or a pipe changes this by a third");
+    let t = (area.to_f64() / (HOLE * hole.to_f64())) * (2.0 * h.to_f64() / 9.80665).sqrt();
+    cx.note("A tank with straight walls and a hole with a sharp edge in its floor: Torricelli's law with a discharge coefficient of 0.65. A round edge or a pipe changes this by a third");
     cx.rests_on(Basis::Machine);
     Ok(Out::Done(if t > 300.0 { real(t / 60.0, "min") } else { real(t, "s") }))
 }
 pub fn tank_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let [q, hole, area, start] = values(cx, a, [false, true, true, false])?;
-    let v = q.to_f64() / (0.6 * hole.to_f64());
+    let v = q.to_f64() / (HOLE * hole.to_f64());
     let rest = v * v / (2.0 * 9.80665);
     // The time in which the highest level would run out, some times over
-    let t = round(2.5 * (area.to_f64() / (0.6 * hole.to_f64())) * (2.0 * rest.max(start.to_f64()).max(1e-6) / 9.80665).sqrt());
+    let t = round(2.5 * (area.to_f64() / (HOLE * hole.to_f64())) * (2.0 * rest.max(start.to_f64()).max(1e-6) / 9.80665).sqrt());
     if rest > 0.0 { cx.note(say!("In the end the level is {h} m, where as much runs out as comes in", h = figure(rest))) }
     let h = hole.to_f64();
-    drawn(cx, &format!("tank tank {} m^2 at {} m; inflow tank {} m^3/s; hole tank {} m^2 0.6", plain(&area), plain(&start), plain(&q), plain(&hole)), t, &[("water that comes in", q.to_f64() * 1000.0, [0.0, (q.to_f64() * 3000.0).max(0.1)], "#1", "L/s"), ("hole", h * 1e4, [h * 2.5e3, h * 4e4], "#2", "cm^2")])
+    drawn(cx, &format!("tank tank {} m^2 at {} m; inflow tank {} m^3/s; hole tank {} m^2 {HOLE}", plain(&area), plain(&start), plain(&q), plain(&hole)), t, &[("water that comes in", q.to_f64() * 1000.0, [0.0, (q.to_f64() * 3000.0).max(0.1)], "#1", "L/s"), ("hole", h * 1e4, [h * 2.5e3, h * 4e4], "#2", "cm^2")])
 }
 // ---------- a ball ----------
 pub fn ball(cx: &mut Cx, a: &[Expr]) -> R {

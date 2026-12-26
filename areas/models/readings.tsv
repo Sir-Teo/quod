@@ -18,3 +18,4 @@ herd immunity threshold for r0 = 2.5	HerdImmunity[5/2]
 what percentage must be vaccinated for herd immunity with r0 = 15	HerdImmunity[15]	As a decimal
 how many people get infected in the end if r0 is 1.5	EpidemicSize[3/2]	
 how many people catch it in the end when r0 is 3	EpidemicSize[3]	
+final size of an epidemic with r0 of 2	EpidemicSize[2]	

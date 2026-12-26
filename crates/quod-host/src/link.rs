@@ -209,6 +209,10 @@ impl Body for Choice {
     }
     fn call(&self, cx: &mut Cx, args: &[Expr]) -> R {
         let t = &*self.table;
+        let mut forms = t.named(self.name).map(|k| t.at(k)).peekable();
+        if let Some(f) = forms.peek().copied().filter(|_| forms.all(|f| matches!(f.does, Does::Planned))) {
+            return self.apply(cx, f, args, &|e| e);
+        }
         // The variable of a search may have a value in this session. Such a call arrives as it was typed; the search gets
         // another name for the variable, and the answer the old one.
         let mut other = None;
@@ -482,7 +486,8 @@ pub(crate) fn calls(table: &Table) -> Result<(Vec<(String, Call)>, String), Bad>
         // The calls of a kind's own name are values.
         let value = table.kind(name).is_ok_and(|k| table.kinds[k].def.is.is_none() && !table.is_table(k));
         let held = |k: usize| binding || forms().any(|f| f.params.get(k).is_some_and(|p| table.kinds[p.kind].name == "Held"));
-        let hold = match (held(0), binding || (1..args.1).any(held)) { (true, true) => attr::HOLD_ALL, (true, false) => attr::HOLD_FIRST, (false, true) => attr::HOLD_REST, _ => 0 };
+        // What cannot be computed yet says so, whatever its arguments are: they are not worked out before
+        let hold = match (held(0), binding || (1..args.1).any(held)) { _ if forms().all(|f| matches!(f.does, Does::Planned)) => attr::HOLD_ALL, (true, true) => attr::HOLD_ALL, (true, false) => attr::HOLD_FIRST, (false, true) => attr::HOLD_REST, _ => 0 };
         if constant {
             kept += &format!("{name} := {shown}[];\n");
         } else if old {

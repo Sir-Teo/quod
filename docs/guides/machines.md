@@ -5,7 +5,7 @@ For everybody who wants to see what happens next: how a weight on a spring swing
 ## Ask for a well-known one
 
 ```ask
-mass on a spring with friction
+simulate a mass spring damper
 ```
 
 ```ask

@@ -392,7 +392,7 @@ fn rod_draw(p: &[f64], t: f64, s: &[f64], _: &[f64], _: &[Vec<f64>]) -> Picture 
     legend(c, 50.0, &[("now", "series2"), ("in the end", "dim")])
 }
 pub const HEAT: World = World {
-    name: "heat", also: "heat in a rod|a rod|rod|heat in a bar|heat conduction|heat flow|heat equation|a hot rod|warming rod|a warming rod|temperature in a rod|heat spreading", title: "Heat in a rod",
+    name: "heat", also: "heat in a rod|a rod|rod|heat in a metal rod|heat through a rod|heat through a metal rod|heat flowing through a rod|heat flowing through a metal rod|heat in a bar|heat conduction|heat flow|heat equation|a hot rod|warming rod|a warming rod|temperature in a rod|heat spreading", title: "Heat in a rod",
     dials: &[dial("time", "time in minutes", "min", 5.0, 0.0, 60.0, 4), dial("left", "left end in °C", "degC", 100.0, -50.0, 500.0, 1), dial("right", "right end in °C", "degC", 0.0, -50.0, 500.0, 1), dial("first", "the rod at the start in °C", "degC", 20.0, -50.0, 500.0, 1), dial("length", "length in m", "m", 0.5, 0.1, 2.0, 20), dial("conducting", "how fast heat spreads in it, in mm²/s", "mm^2/s", 100.0, 1.0, 200.0, 1)],
     rule: Rule::Formula(rod),
     names: &[("a quarter from the left", "degC"), ("in the middle", "degC"), ("a quarter from the right", "degC")], tell: |_, _, s| vec![s[PLACES / 4], s[PLACES / 2], s[3 * PLACES / 4]], draw: rod_draw,

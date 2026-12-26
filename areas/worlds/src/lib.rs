@@ -110,19 +110,9 @@ pub const AREA: Area = Area::new("worlds", "Small worlds", &[
         .ask(&["(what|which) (simulations|worlds|simulators|small worlds) (are there|do you have|can you do|can i play with|can you show|exist)", "(list of simulations|list all simulations|simulations|small worlds|physics simulations|science simulations|show me a simulation|what can you simulate|what can i simulate|run a simulation)"])
         .examples(&[("which simulations are there", "Worlds[]"), ("Length[Worlds[]]", "14"), ("what can you simulate", "Worlds[]")]),
     // ---------- two figures of the epidemic ----------
-    Entry::means("ImmuneShare[reproduction: Number] -> Number", "the share of immune people from which an epidemic shrinks by itself, in the plain model where everybody meets everybody", "1 - 1/reproduction").valid(&["reproduction > 1"])
-        .taken("A model to learn from. Real people do not all meet, and protection fades, so real figures differ.").cite("Wikipedia, Compartmental models (epidemiology), read on 26 December 2026")
-        .ask(&["herd immunity [(threshold|share|level)] (for|with|at|of) (r0|r|r0 of|r of|r0 =|r =|reproduction number of|basic reproduction number of) {reproduction}", "(how many|what share|what percentage) (must|have to|need to|has to) be immune (for|with|if) (r0|r|r0 of|r0 =|r0 is) {reproduction}"])
-        .examples(&[("herd immunity threshold for r0 = 4", "3/4"), ("ImmuneShare[2]", "1/2"), ("ImmuneShare[1/2]", "refused")]),
-    Entry::run("EpidemicSize[reproduction: Number] -> Number", "the share that is infected before an epidemic is over, if nobody does anything, in the plain model", Machine, size).valid(&["reproduction > 1"])
-        .taken("A model to learn from, and no forecast: nobody is immune at first, everybody meets everybody, and nobody changes what they do.").cite("Miller 2012, A note on the derivation of epidemic final sizes, as given in Wikipedia; the value by mpmath")
-        .ask(&["(final size|size) of an epidemic (with|for|at) (r0|r|r0 of|r of|r0 =|r =) {reproduction}", "how many (get|will be) (infected|ill) (with|if|for) (r0|r|r0 of|r0 =|r0 is) {reproduction}"])
-        .examples(&[("final size of an epidemic with r0 of 2", "0.79681213002"), ("EpidemicSize[3]", "0.940479790707"), ("EpidemicSize[1]", "refused")]),
     // ---------- not there yet ----------
     Entry::planned("DoublePendulumWorld[length1: Length = Quantity[1, \"m\"], length2: Length = Quantity[1, \"m\"]] -> Any", "Two pendulums joined to each other are not there yet. A single one is: simulate a pendulum")
         .ask(&["[(simulate|animate|show me|show)] double pendulum [(simulation|animation|simulator)]", "chaotic pendulum"]),
-    Entry::planned("SolarSystemWorld[bodies: Integer = 3] -> Any", "Several bodies that pull at each other are not there yet. One planet around the Sun is: simulate a planet")
-        .ask(&["[(simulate|animate|model)] (the solar system|solar system|three body problem|three-body problem|n-body problem|planets) (simulation|simulator|animation)", "(simulate|animate|model) (the solar system|planets|two planets|three bodies|the three body problem|a galaxy|the moon around the earth|the earth and the moon)"]),
     Entry::planned("OwnWorld[rule: Any = Automatic] -> Any", "Worlds with rules of your own are not there yet. Manipulate and Animate make a picture of a formula move, and DSolve solves a rule of change")
         .ask(&["(make|write|build|create) my own (simulation|world)", "own simulation"]),
     Entry::planned("OtherWorld[what: WorldWish] -> Any", "There is no simulation of this. The small worlds are: pendulum, throw, spring, planet, gas, waves, circuit, heat in a rod, population, predator and prey, coins, queue, epidemic, traffic")

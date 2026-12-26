@@ -43,7 +43,7 @@ The epidemic is a model to learn from and no forecast. In it everybody meets eve
 herd immunity threshold for r0 = 4
 ```
 
-- ImmuneShare
+- HerdImmunity
 - EpidemicSize
 
 ## Chance at work

@@ -59,8 +59,8 @@ pub const KINDS: &[Kind] = &[
     k("fridge", "cooler", Heat, 1, &["W", "K", "K"], "fridge r 100 W 3 degC 7 degC: takes heat away above the second and stops below the first temperature"),
     k("tank", "basin", Water, 1, &["m^2"], "tank b 0.5 m^2 at 1 m: its base and the level at the beginning"),
     k("inflow", "tap", Water, 1, &["m^3/s"], "inflow b 0.2 L/s from 0 s to 1 min"),
-    k("hole", "drain outlet", Water, 1, &["m^2", "?"], "hole b 5 cm^2 0.6: water runs out below; the last value is the discharge coefficient, 0.6 for a sharp edge"),
-    k("valve", "", Water, 2, &["m^2", "?"], "valve a b 5 cm^2 0.6: water runs from the higher to the lower level"),
+    k("hole", "drain outlet", Water, 1, &["m^2", "?"], "hole b 5 cm^2 0.65: water runs out below; the last value is the discharge coefficient, 0.65 for a sharp edge"),
+    k("valve", "", Water, 2, &["m^2", "?"], "valve a b 5 cm^2 0.65: water runs from the higher to the lower level"),
     k("pipe", "", Water, 2, &["m^2/s"], "pipe a b 0.001 m^2/s: a long thin pipe, litres in proportion to the difference of the levels"),
     k("lake", "sea", Water, 1, &["m"], "lake a 3 m: keeps its level"),
     k("pump", "", Water, 1, &["m^3/s", "m", "m"], "pump b 1 L/s 0.5 m 1 m: runs below the first and stops above the second level"),
@@ -316,7 +316,7 @@ pub fn add(cx: &mut Cx, parts: &[Part], s: &mut System) -> R<()> {
             "hole" | "valve" => {
                 if !known { return cx.refuse(No::Unsupported, say!("{l}: both ends need a tank or a lake", l = p.line.as_str())) }
                 // c A Sqrt[2 g h], Torricelli
-                let c = &v[0] * &v.get(1).cloned().unwrap_or_else(|| Rat::frac(6, 10));
+                let c = &v[0] * &v.get(1).cloned().unwrap_or_else(|| Rat::frac(65, 100));
                 let g = gravity.clone().unwrap_or_else(|| Rat::frac(980665, 100000));
                 let d = if at.len() > 1 { less(level(&nodes, at[0]), &level(&nodes, at[1])) } else { level(&nodes, at[0]) };
                 // Below its bottom a tank gives nothing
