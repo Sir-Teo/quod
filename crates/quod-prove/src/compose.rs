@@ -58,7 +58,8 @@ impl Maker<'_> {
     /// A claim as it stands in the file, with the same letters for its sums as in the statement
     fn term(&self, me: &mut Prover, c: &Claim) -> Option<Term> {
         let letters = self.all.iter().map(|n| Letter { name: n.clone(), sort: Sort::Whole }).collect();
-        let given = self.root.all_claims().cloned().collect();
+        // A root has its own letters p and q, and gives none to others
+        let given = self.root.all_claims().filter(|c| !matches!(c, Claim::NoRoot(_))).cloned().collect();
         let l = Statement { there: false, letters, given, added: 0, claim: c.clone() }.lower(false)?;
         let bound: Vec<_> = l.letters.iter().filter(|l| *l.0 != *"kb").cloned().collect();
         me.w.declare(&bound).then_some(l.claim)
@@ -116,6 +117,7 @@ impl Maker<'_> {
                 let h = self.have(me, cover)?;
                 { let c = self.term(me, c)?; self.cases(me, &h, cases, &c)? }
             }
+            Act::Against { goal: Claim::NoRoot(k), supposed, acts } => self.no_root(me, *k, supposed, acts, goal)?,
             Act::Against { goal: c, supposed, acts } => {
                 let (c, p) = (self.term(me, c)?, self.term(me, supposed)?);
                 let no = me.suppose(&p, |me, _| self.run(me, acts, &name("False")))?;
@@ -136,6 +138,31 @@ impl Maker<'_> {
         let f = self.run(me, rest, goal);
         me.cx.truncate(n);
         f
+    }
+    /// √k = p/q leads to a contradiction for a fraction that is reduced, so there is none at all. That every fraction can be
+    /// reduced is a lemma
+    fn no_root(&self, me: &mut Prover, k: i64, supposed: &Claim, acts: &[Act], goal: &Term) -> Try {
+        let r = crate::sheet::odd_prime(k)?;
+        let [p, q, no] = ["p", "q", "False"].map(name);
+        let e = self.term(me, supposed)?;
+        let (tk, tr) = (number(k), number(r));
+        let unlike = not(&zero(&q));
+        let parts = |x: &Term| { let u = name("ud"); not(&some("ud", &and(&whole(&u), &eq(x, &times(&tr, &u))))) };
+        let either = or(&parts(&p), &parts(&q));
+        let f = me.suppose(&nat(&p), |me, _| me.suppose(&nat(&q), |me, _| me.suppose(&unlike, |me, _| me.suppose(&e, |me, _| me.suppose(&either, |me, _| self.run(me, acts, &no))))))?;
+        let f = me.w.rule_ge("q", &f);
+        let f = me.w.rule_ge("p", &f);
+        let (nr, above) = (me.nat(&tr)?, me.solve(&pos(&minus(&tr, &number(1))))?);
+        let f = me.w.lemma("reducedRoot", &[&tk, &tr], &[&nr, &above, &f]);
+        let [h] = goal.of("~")?;
+        let h = h.clone();
+        me.refuse(&h, |me, h| me.take(h, "p", &no, |me, h| me.take(&h.clone(), "q", &no, |me, h| {
+            let (a, t) = me.w.halves(h)?;
+            let (b, t) = me.w.halves(&t)?;
+            let (c, d) = me.w.halves(&t)?;
+            let f = me.w.rule_sp(&f, &[&p, &q]);
+            Some(me.w.rule_mp(&f, &[&a, &b, &c, &d]))
+        })))
     }
     fn cases(&self, me: &mut Prover, h: &Fact, cases: &[(Claim, Vec<Act>)], goal: &Term) -> Try {
         let ((_, acts), more) = cases.split_first()?;

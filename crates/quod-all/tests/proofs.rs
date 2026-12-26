@@ -235,3 +235,23 @@ fn other_words_for_statements() {
     for (t, want) in [("twice the speed means twice the energy", "Does not follow"), ("twice the speed means four times the energy", "Follows"), ("if x is not negative then x + 1 > 0", "Proved"), ("no square is negative", "Proved"), ("every square is positive", "False"),
         ("there are infinitely many even primes", "False"), ("2 is the only even prime", "Proved"), ("the medians of a triangle meet in one point", "Proved"), ("the diagonals of a parallelogram bisect each other", "Proved"), ("median of 3, 4, 9", "Median")] { assert_eq!(title(&page(t)), want, "{t}"); }
 }
+/// The certificates of the area, the angles of a triangle and sets: what the page says, and that its file is there
+#[test]
+fn certificates_triangles_and_sets() {
+    for (t, says) in [("certificate for 1009 is prime", "1009 is prime"), ("prime factorization of 360 with proof", "360 = 2^3 * 3^2 * 5"), ("gcd of 1071 and 462 with proof", "21 is the greatest common divisor"),
+        ("write x^2 + 2x + 5 as a sum of squares", "(x + 1)^2 + 4"), ("derivative of x^3 with proof", "3*x^2"), ("certificate for the antiderivative of x^2", "x^3/3"), ("limit of (x^2 - 4)/(x - 2) at 2 with proof", "approaches 2 is 4"),
+        ("sum of k^2 with proof", "n*(n + 1)*(2*n + 1)/6"), ("sum of 2^k with proof", "2*(2^n - 1)"), ("certificate that x^3 - y^3 is in the ideal of {x - y}", "(x - y)"),
+        ("A ∩ (B ∪ C) = (A ∩ B) ∪ (A ∩ C)", "for all sets A, B and C"), ("if A is a subset of B then A union B = B", "A ∪ B = B")] {
+        let p = page(t);
+        assert!(title(&p) == "Proved" && p.answer.as_ref().is_some_and(|a| a.grade.name() == "proved") && p.text().contains(says), "{t}\n{}", p.text());
+        assert!(files(&p).is_some_and(|(said, v)| said.starts_with("PROVED") && (v.len() == 2 || v[0].about.contains("LeanFile"))), "{t}");
+    }
+    // The angles themselves are not in the file, so the page does not say "proved"
+    for (t, right) in [("the angles of a triangle add up to 180 degrees", true), ("prove that the sum of the angles of a triangle is 180°", true), ("the angles of a triangle add up to 190 degrees", false)] {
+        let p = page(t);
+        assert!(title(&p) == if right { "True" } else { "False" } && p.answer.as_ref().is_some_and(|a| a.grade.name() == "exact") && files(&p).is_some(), "{t}\n{}", p.text());
+    }
+    for t in ["A ∪ B = A ∩ B", "if A ⊆ B then B ⊆ A"] { let p = page(t); assert!(title(&p) == "False" && p.text().contains("{1}"), "{t}\n{}", p.text()); }
+    // Nobody gets a certificate by writing one, nor for what is wrong
+    for t in ["Certificate[\"1 = 2\", {}, \"quod proof 1\"]", "prove that 91 is prime", "PrimeCertificate[561]", "write x^2 - 3 as a sum of squares"] { let p = page(t); assert!(title(&p) != "Proved" && files(&p).is_none(), "{t}\n{}", p.text()); }
+}

@@ -55,6 +55,19 @@ impl Writer<'_> {
         let e = self.rule_rw("gr", &eq(&gr.apply(&fun(x, p)), &goal), &d, &r);
         self.rule_rw("pa", &name("pa"), &e, &f)
     }
+    /// The same where x says something of numbers, as a set does. The file needs the letter Q for it
+    pub fn there_is_set(&mut self, x: &str, p: &Term, v: &Term, h: &Fact) -> Fact {
+        let (goal, pc, q) = (some(x, p), name("pc"), name("Q"));
+        let given = self.rule_as(&all(x, &imp(p, &pc)));
+        let f = self.rule_sp(&given, &[v]);
+        let f = self.rule_mp(&f, &[h]);
+        let f = self.rule_im(&given.says, &f);
+        let f = self.rule_ge("pc", &f);
+        let d = self.rule_df("some", "(-> num bool)", "(fun gq (all pc (=> (all Pa (=> (gq Pa) pc)) pc)))");
+        let r = self.rule_rf(&goal);
+        let e = self.rule_rw("Q", &eq(&q.apply(&fun(x, p)), &goal), &d, &r);
+        self.rule_rw("pa", &name("pa"), &e, &f)
+    }
     /// `goal` from (some x p), by a proof for a letter x about which only p is known
     pub fn take<E>(&mut self, h: &Fact, goal: &Term, then: impl FnOnce(&mut Self, &Fact) -> Result<Fact, E>) -> Result<Fact, E> {
         let (x, p) = h.says.binds("some").expect("a `there is`");

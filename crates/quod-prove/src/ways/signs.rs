@@ -130,6 +130,8 @@ impl Prover<'_, '_> {
         if self.in_signs || self.halved >= 4 { return None }
         let unlike = goal.of::<1>("~").and_then(|[p]| p.of::<2>("="));
         let not = unlike.is_some();
+        // (2 k + 1)^2 is 0 between two whole numbers, which matters only where above 0 is asked
+        let strict = goal.of::<1>("Pos").is_some() || goal.of::<2>("<").is_some();
         let d = if let Some([s, t]) = unlike { minus(s, t) } else if let Some([s, t]) = goal.of("<=").or(goal.of("<")) { minus(t, s) } else if let Some([t]) = goal.of("Pos") { t.clone() } else { return None };
         let mut atoms = Atoms::default();
         let p = atoms.poly(&d)?;
@@ -142,8 +144,8 @@ impl Prover<'_, '_> {
                 Some(c) => {
                     let f = |x: &Rat| c.iter().rev().fold(Rat::zero(), |s, a| &(&s * x) + a);
                     // The first place that is not used yet
-                    let cut = |k: &i64| { let t = Atoms(vec![x.clone()]).term(&Poly::var(0).sub(&Poly::constant((*k).into()))); self.cx.iter().any(|f| { let s = f.says.split().1.last().map(|s| (*s).clone()); s.is_some_and(|s| { let mut a = Atoms(vec![x.clone()]); let (p, q) = (a.poly(&s), a.poly(&t)); p.zip(q).is_some_and(|(p, q)| p == q.neg() || p == q.sub(&Poly::one())) }) }) };
-                    if not { (-1000..1000).filter(|k| (&f(&Rat::from(*k)) * &f(&Rat::from(k + 1))).is_neg()).find(|k| !cut(k)) } else { (-60..60).filter(|k| !cut(k)).find(|k| (1..4).any(|j| f(&(&Rat::from(*k) + &Rat::frac(j, 4))).is_neg()) && !f(&Rat::from(*k)).is_neg() && !f(&Rat::from(k + 1)).is_neg()) }
+                    let cut = |k: &i64| { let t = Atoms(vec![x.clone()]).term(&Poly::var(0).sub(&Poly::constant((*k).into()))); self.cx.iter().filter(|f| f.says.of::<2>("<=").is_some()).any(|f| { let s = f.says.split().1.last().map(|s| (*s).clone()); s.is_some_and(|s| { let mut a = Atoms(vec![x.clone()]); let (p, q) = (a.poly(&s), a.poly(&t)); p.zip(q).is_some_and(|(p, q)| p == q.neg() || p == q.sub(&Poly::one())) }) }) };
+                    if not { (-1000..1000).filter(|k| (&f(&Rat::from(*k)) * &f(&Rat::from(k + 1))).is_neg()).find(|k| !cut(k)) } else { (-60..60).filter(|k| !cut(k)).find(|k| (1..4).any(|j| { let y = f(&(&Rat::from(*k) + &Rat::frac(j, 4))); y.is_neg() || strict && y.is_zero() }) && !f(&Rat::from(*k)).is_neg() && !f(&Rat::from(k + 1)).is_neg()) }
                 }
                 None if not => None,
                 None => Some(0),
@@ -391,6 +393,20 @@ fn candidates(polys: &[Poly], zeros: &[Poly], real: &[bool], most: u32, level: u
         }
     }
     out
+}
+
+/// p as a sum of squares with weights above 0, if one was found. All the letters are real
+pub(crate) fn squares(p: &Poly, letters: usize) -> Option<Vec<(Rat, Poly)>> {
+    if let Some(c) = p.as_constant() { return if c.is_neg() { None } else { Some(if c.is_zero() { vec![] } else { vec![(c, Poly::one())] }) } }
+    let most = p.terms().map(|(m, _)| m.iter().sum::<u32>()).max()?;
+    if most % 2 == 1 { return None }
+    let mut parts = vec![Part { what: vec![], square: None, poly: p.neg(), strict: true }];
+    let mut list = candidates(&[p.neg()], &[], &vec![true; letters], most / 2, 0);
+    list.push(Poly::one());
+    parts.extend(list.iter().map(|s| Part { what: vec![], square: Some(s.clone()), poly: s.mul(s), strict: false }));
+    let (x, _) = solve(&parts, &[])?;
+    let found: Vec<(Rat, Poly)> = x[1..].iter().zip(list).filter(|x| !x.0.is_zero()).map(|(c, s)| (c.clone(), s)).collect();
+    (found.iter().fold(Poly::zero(), |s, (c, q)| s.add(&q.mul(q).scale(c))) == *p).then_some(found)
 }
 
 // ---------- the numbers in front ----------

@@ -27,6 +27,10 @@ type Got<T> = Result<T, Stop>;
 
 /// None if this is no statement
 pub fn read(text: &str) -> Option<Reading> {
+    let counted = counted(text);
+    let text = counted.as_deref().unwrap_or(text);
+    let leaves = [" has remainder ", " has a remainder of ", " has the remainder ", " leaves a remainder of ", " leaves the remainder "].iter().find(|w| text.contains(**w)).map(|w| text.replacen(*w, " leaves remainder ", 1));
+    let text = leaves.as_deref().unwrap_or(text);
     let mut t = tidy(text);
     let mut asked = false;
     if t.contains('|') { t = bars(&t); }
@@ -35,6 +39,8 @@ pub fn read(text: &str) -> Option<Reading> {
     }
     if let Some(r) = famous(&t.to_ascii_lowercase()) { return Some(r) }
     for (a, b) in [(" is never negative", " >= 0"), (" is not negative", " >= 0"), (" is never positive", " <= 0"), (" is not positive", " <= 0"), (" is always ", " is ")] { if t.contains(a) && !t.starts_with("if ") { t = t.replace(a, b); } }
+    if t.contains("sum of ") { t = t.replace(" equals ", " is ").replace(" is equal to ", " is "); }
+    if let Some(r) = unnamed(&t) { t = r; }
     if let Some((e, p)) = strip(&t, "is ").as_deref().and_then(|r| r.split_once(" always ")) { t = format!("{e} is {p}"); asked = true; }
     // `no even number above 2 is prime` says it of every one
     if let Some(r) = strip(&t, "no ").filter(|r| r.matches(" is ").count() == 1 && !r.contains(" is not ")) { t = format!("every {}", r.replace(" is ", " is not ")); }
@@ -76,6 +82,27 @@ pub fn read(text: &str) -> Option<Reading> {
         Err(Stop::Word(w)) if r.asked || known_function(&w) => Some(Reading::Unread(w, r.asked)),
         _ => None,
     }
+}
+/// "if a number is divisible by 4 then it is even": the number gets a name
+fn unnamed(t: &str) -> Option<String> {
+    let r = strip(t, "if ")?;
+    let (kind, r) = [("a number is ", ""), ("a whole number is ", " for every whole number n"), ("an integer is ", " for every whole number n"), ("a natural number is ", " for every natural number n")].iter().find_map(|(w, k)| Some((*k, strip(&r, w)?)))?;
+    let (a, b) = r.split_once(" then ")?;
+    let (who, b) = [("n", "it is "), ("n^2", "its square is "), ("n^3", "its cube is ")].iter().find_map(|(n, w)| Some((*n, strip(b, w)?)))?;
+    let other = |t: &str| t.split(|c: char| !c.is_alphabetic()).any(|w| w == "it" || w == "its" || w == "n");
+    (!other(a) && !other(&b)).then(|| format!("if n is {} then {who} is {b}{kind}", a.trim_end_matches(',')))
+}
+/// "the sum of k^2 from k = 1 to n" and "for k = 1 to n" have an equals sign that claims nothing
+fn counted(t: &str) -> Option<String> {
+    let after = t.find("sum of ")? + 7;
+    let (at, word) = [" from ", " for "].iter().filter_map(|w| Some((after + t[after..].find(w)?, *w))).min()?;
+    let mut c = t[at + word.len()..].chars();
+    let k = c.next().filter(|k| k.is_ascii_alphabetic())?;
+    let r = c.as_str().trim_start();
+    let r = r.strip_prefix('=').or(r.strip_prefix("from ").filter(|_| word == " for "))?;
+    // The letter that counts has to stand in the term
+    let mine = t[after..at].split(|c: char| !c.is_ascii_alphabetic()).any(|w| w.len() == 1 && w.starts_with(k));
+    (mine && r.contains(" to ")).then(|| format!("{} from {}", &t[..at], r.trim_start()))
 }
 /// One line of a proof: its claim, and the letters in it that are not among the known ones
 pub fn line(text: &str, known: &[Letter]) -> Result<(Claim, Vec<Letter>), String> {
@@ -351,6 +378,9 @@ impl Reader {
         self.asked = true;
         let (none, t) = match strip(t, "no ") { Some(r) => (true, r), None => (false, article(t).to_string()) };
         let (who, what) = [" with ", " such that ", " so that ", " for which ", " where "].iter().find_map(|w| t.split_once(w)).unwrap_or((&t, ""));
+        // "if a < b then there is an x between them" speaks of an x for every a and b. A statement here is about all of its letters or
+        // says that there are such letters, and it must not be taken for the second
+        if !none && !(self.letters.is_empty() && self.given.is_empty()) { return Err(Stop::Word("there is".into())) }
         let mut says = vec![];
         match groups(who).filter(|v| v.iter().all(|g| g.more.is_empty())) {
             Some(_) => { self.whose(who)?; says.append(&mut self.given); }
@@ -493,6 +523,15 @@ impl Reader {
         }
         let e = self.about(s)?;
         let rest = |of, by, rest| Ok(Claim::Rest { of, by, rest, never });
+        // Of the form 3k + 2: the letter is any whole number
+        if let Some(f) = what.strip_prefix("of the form ") {
+            let f: String = f.chars().filter(|c| !matches!(c, ' ' | '*')).collect();
+            let digits = f.find(|c: char| !c.is_ascii_digit()).unwrap_or(f.len());
+            let (m, more) = f.split_at(digits);
+            let more = more.strip_prefix(|c: char| c.is_ascii_alphabetic()).ok_or(Stop::No)?;
+            let (m, r) = (num(m)?, if more.is_empty() { 0 } else { more.parse::<i64>().map_err(|_| Stop::No)? });
+            return rest(e, m, r.rem_euclid(m));
+        }
         if let Some(r) = what.strip_prefix("leaves remainder ") {
             let (r, m) = r.split_once(" when divided by ").ok_or(Stop::No)?;
             let (r, m) = (r.trim().parse::<i64>().map_err(|_| Stop::No)?, num(m)?);
@@ -510,7 +549,11 @@ impl Reader {
             "a whole number" | "an integer" | "whole numbers" | "integers" | "whole" => Ok(if never { Claim::Whole(e).negated() } else { Claim::Whole(e) }),
             "a sum of two primes" | "the sum of two primes" | "the sum of two prime numbers" if !never => Ok(Claim::TwoPrimes(e)),
             // `the sum of the first n odd numbers is n^2`
-            w if w.split(|c: char| !c.is_alphabetic()).all(|w| w.len() < 2) => Ok(Claim::Rel(if never { Rel::Ne } else { Rel::Eq }, e, self.formula(typed)?)),
+            w if w.split(|c: char| !c.is_alphabetic()).all(|w| w.len() < 2) => {
+                // `the sum of k^2 from 1 to n is ...` claims something, whatever is said around it
+                self.asked |= e.head_name() == Some(DOTS);
+                Ok(Claim::Rel(if never { Rel::Ne } else { Rel::Eq }, e, self.formula(typed)?))
+            }
             _ => Err(Stop::Word(what.split(' ').rfind(|w| !w.is_empty()).unwrap_or(what).into())),
         }
     }
@@ -529,6 +572,7 @@ impl Reader {
     fn subject(&mut self, s: &str) -> Got<Expr> {
         let low = s.to_ascii_lowercase();
         let t = low.trim_start_matches("the ");
+        if t.starts_with("sum of ") && t.contains(" from ") && t.contains(" to ") { return self.formula(s) }
         let call = |h: &str, v: Vec<Expr>| Expr::call(h, v);
         let kind = |me: &mut Self, w: &str| -> Got<Expr> {
             let (sort, with) = noun(article(w.trim())).map_err(Stop::Word)?;
@@ -584,7 +628,7 @@ impl Reader {
             let (n, what) = r.split_once(' ').ok_or(Stop::No)?;
             let k = Expr::sym("k#");
             let two = |a: i64| Expr::call("Plus", vec![Expr::call("Times", vec![2.into(), k.clone()]), a.into()]);
-            let term = match what { "odd numbers" | "odd natural numbers" => two(-1), "even numbers" => Expr::call("Times", vec![2.into(), k.clone()]), "whole numbers" | "natural numbers" | "numbers" => k.clone(), _ => return Err(Stop::Word(what.into())) };
+            let term = match what { "odd numbers" | "odd natural numbers" => two(-1), "even numbers" => Expr::call("Times", vec![2.into(), k.clone()]), "whole numbers" | "natural numbers" | "numbers" => k.clone(), "squares" | "square numbers" | "cubes" | "cube numbers" => Expr::call("Power", vec![k.clone(), if what.starts_with('s') { 2.into() } else { 3.into() }]), _ => return Err(Stop::Word(what.into())) };
             let n = self.formula(n)?;
             self.asked = true;
             return Ok(Expr::call(DOTS, vec![term, Expr::call("List", vec![k, 1.into(), n]), Expr::str(t)]));

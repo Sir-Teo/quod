@@ -177,6 +177,8 @@ impl Term {
             ("all" | "some" | "the", [f]) => {
                 let (x, body) = match f.node() {
                     Fun(x, b) => (x.clone(), b.clone()),
+                    // Of a set: that there is one with something in it
+                    Name(n) if **n == *"some" => ("Pa".into(), f.apply(&name("Pa"))),
                     _ => { let u = if f.has(&name("ua")) || bound.iter().any(|b| **b == *"ua") { "uc" } else { "ua" }; (u.into(), f.apply(&name(u))) }
                 };
                 return binding(word, &x, &body, bound);
@@ -247,8 +249,9 @@ pub fn read(text: &str) -> Term {
             ("-", [a]) => neg(a),
             ("-", r) => { let [a, b] = two(r); minus(&a, &b) }
             ("/", r) => { let [a, b] = two(r); times(&a, &inv(&b)) }
-            (w @ ("+" | "*"), [a, more @ ..]) => more.iter().fold(a.clone(), |s, x| call(w, &[&s, x])),
-            (w @ ("=>" | "&" | "|"), [more @ .., z]) => more.iter().rev().fold(z.clone(), |s, x| call(w, &[x, &s])),
+            // `(+ x)` is the function that adds x, and no sum
+            (w @ ("+" | "*"), [a, more @ ..]) if !more.is_empty() => more.iter().fold(a.clone(), |s, x| call(w, &[&s, x])),
+            (w @ ("=>" | "&" | "|"), [more @ .., z]) if !more.is_empty() => more.iter().rev().fold(z.clone(), |s, x| call(w, &[x, &s])),
             _ => rest.iter().fold(head.clone(), |f, x| f.apply(x)),
         }
     }

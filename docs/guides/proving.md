@@ -145,7 +145,7 @@ The part of Quod that finds proofs is large and may have faults. It doesn't matt
 ## What it can't do
 
 - **Not a no.** "I can't tell" means that neither a proof nor a counterexample was found. The statement may still be true.
-- Statements can use numbers, letters, plus, minus, times, division, whole powers, equal, less and greater, whole and natural numbers, divisibility, square roots, absolute values, primes, and sums such as 1 + 2 + ... + n. **Sine, logarithm, integrals and limits are not there yet.** Well-known statements about triangles, circles and lines have proofs with coordinates; for others see the guide about constructions.
+- Statements can use numbers, letters, plus, minus, times, division, whole powers, equal, less and greater, whole and natural numbers, divisibility, square roots, absolute values, primes, and sums such as 1 + 2 + ... + n. **Sine and logarithm are not there yet.** Derivatives, limits, long sums and sets have files too, see the guide about certificates. Well-known statements about triangles, circles and lines have proofs with coordinates; for others see the guide about constructions.
 - It finds proofs of the kind that fit on a page at school. It does not find what mathematicians need years for.
 - Numbers from the world, such as a population, can't be proved. A source says them.
 

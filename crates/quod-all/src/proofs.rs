@@ -16,6 +16,7 @@ fn verdict(p: &Page) -> bool {
 pub fn ask(s: &System, text: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&str, &mut dyn Brain) -> Asked) -> Option<Asked> {
     let t = text.trim();
     if t.len() > 600 || t.contains('\n') { return None }
+    if let Some(p) = triangle(t) { return Some(Asked::done(p)) }
     if let Some(a) = plane(s, t, brain, old) { return Some(a) }
     if let Some(p) = figure(t, brain, old).or_else(|| denser(t)).or_else(|| quantities(t, brain, old)) { return Some(Asked::done(p)) }
     let low = t.to_lowercase();
@@ -27,7 +28,8 @@ pub fn ask(s: &System, text: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&s
         // The older readers get it first. What they say about a statement that they cannot read helps nobody
         if !words && !["for all ", "for every ", "for any ", "for each ", "for nonzero ", "for positive ", "for negative ", "every ", "if ", "by newton", "there is ", "there are ", "there exists ", "it is not true", "neither ", "exactly one ", "at least one ", "unless ", "why has ", "why does "].iter().any(|w| low.starts_with(w)) && ![" for all ", " for every ", " divides ", " implies ", " only if ", " if and only if ", " iff ", " unless "].iter().any(|w| low.contains(w)) { return None }
         let o = old(t, brain);
-        if o.page.answer.is_some() || o.page.problem.is_none() { return Some(o) }
+        // An area that has read it and refuses knows better than we do why
+        if o.page.answer.is_some() || o.page.problem.is_none() || !o.page.reading.text.is_empty() { return Some(o) }
         let message = "This statement was not understood, so nothing is said about it. Statements are read that speak of numbers and letters with =, <, >, \"even\", \"divisible by 6\", \"prime\", \"if ... then\", \"and\", \"or\" and \"for every\"";
         return Some(Asked::done(Page { reading: Reading { area: "Proofs", text: t.into(), ..Reading::default() }, problem: Some(Problem { message: message.into(), word: None, nearest: o.page.problem.map_or(vec![], |p| p.nearest) }), ..Page::of(t) }));
     };
@@ -41,7 +43,7 @@ pub fn ask(s: &System, text: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&s
                 if !words && (t.contains('[') || !formulas.as_ref().is_some_and(|(a, b)| rule(a, b))) { return None }
                 let mut o = old(t, brain);
                 // "verify that y = sin(x) is a solution of y'' + y = 0" has a reader of its own. A list of solutions is no answer to "prove"
-                if verdict(&o.page) || o.page.answer.as_ref().is_some_and(|a| !a.title.starts_with("Solution")) { return Some(o) }
+                if verdict(&o.page) || o.page.answer.as_ref().is_some_and(|a| !a.title.starts_with("Solution")) || o.page.answer.is_none() && !o.page.reading.text.is_empty() { return Some(o) }
                 // The claim itself is what the older readers know under the words around it
                 if let Some((a, b)) = formulas {
                     let c = old(&format!("is {a} = {b} right"), brain);
@@ -282,13 +284,14 @@ fn page(s: &System, t: &str, j: Judged) -> Page {
             }.into());
             p.answer = answer("False", lines, Grade::EXACT, if v.is_empty() { "Worked out exactly" } else { "Worked out exactly for these numbers. One case where it fails is enough" }, vec![]);
             if st.is_some_and(|s| s.letters.iter().any(|l| l.sort == Sort::Natural && v.get(&l.name).is_some_and(Rat::is_zero))) { p.cards.push(Card::new("notes", "Notes", Body::Notes(vec!["0 counts as a natural number here. If you begin with 1, say \"positive integer\"".into()]))); }
-            if let Some(Claim::Rel(Rel::Eq, a, b)) = st.filter(|s| s.given.is_empty()).map(|s| &s.claim) {
+            if let Some(Claim::Rel(Rel::Eq, a, b)) = st.filter(|s| s.given.is_empty() && !s.has(DOTS)).map(|s| &s.claim) {
                 let d = Expr::call("Expand", vec![Expr::call("Subtract", vec![a.clone(), b.clone()])]);
                 if let Some(d) = s.kernel().answer(&d, quod_host::page::limits(5_000_000)).value().ok().filter(|d| d.leaves() < 40 && !d.variables().is_empty()) {
                     p.cards.push(Card::new("difference", "How far apart they are", Body::Rows(vec![Row { label: "Left side minus right side".into(), value: d.into(), grade: Grade::EXACT, query: None }])));
                 }
             }
         }
+        Outcome::Fails(how) => p.answer = answer("False", vec![how.as_str().into()], Grade::EXACT, "Worked out exactly. One case where it fails is enough", vec![]),
         Outcome::DoesNotFollow { given, values, says } => {
             p.answer = answer("Does not follow", vec![format!("For {values}: {says}").into()], Grade::EXACT, "These numbers fit everything named below, and the statement is wrong for them", vec![]);
             rests_on(&mut p, given);
@@ -302,6 +305,8 @@ fn page(s: &System, t: &str, j: Judged) -> Page {
     }
     p
 }
+/// A sentence begins with a capital, and a formula with its own letter
+fn sentence(t: &str) -> String { if t.split(' ').next().is_some_and(|w| w.len() > 1 && w.chars().all(char::is_alphabetic)) { capital(t) } else { t.into() } }
 fn capital(t: &str) -> String { let mut c = t.chars(); c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect()) }
 /// 1681 = 41 * 41 is no prime
 fn why(c: &Claim, v: &Values) -> String {
@@ -340,10 +345,66 @@ fn taken(f: &File) -> Card {
     let mut files = vec![Taken { name: "statement.proof", about: format!("the proof in {} step{}, for a small program that checks it", f.steps, if f.steps == 1 { "" } else { "s" }), text: f.text.clone() }];
     // Lean files of long proofs are very long, and Lean takes minutes for them
     if let Some(t) = quod_prove::lean::lean(&f.text).filter(|t| t.len() < 1_000_000) { files.push(Taken { name: "statement.lean", about: "the same for Lean 4, a proof checker of other people".into(), text: t }); }
+    else { files[0].about += ". A file for Lean would have over a million signs. LeanFile in a notebook writes it for a certificate"; }
     Card::new("proof", "Check it yourself", Body::Files { said: f.said.to_string(), files })
 }
 
+/// A certificate of the area proofs: what it says, why, and its file, which is checked here once more. One
+/// that somebody typed could say something else than its file does, so it has to come from a function of the area
+pub fn certificate(area: &str, by: &str, v: &Expr, p: &mut Page) {
+    if area != "proofs" || !by.strip_suffix("Certificate").is_some_and(|b| !b.is_empty()) { return }
+    let (Some("Certificate"), [says, notes, text]) = (v.head_name(), v.args()) else { return };
+    let (Some(says), Some(text)) = (says.as_str(), text.as_str()) else { return };
+    let Some((proof, said)) = quod_check::Proof::file(text) else { return };
+    let f = File { text: text.into(), steps: said.steps, said, notes: notes.args().iter().filter_map(|n| n.as_str().map(String::from)).collect() };
+    if let Some(a) = p.answer.as_mut() {
+        a.title = "Proved".into();
+        // What has to hold stands in the sentence and in the file
+        a.lines = vec![Piece::from(sentence(says))];
+        a.conditions = vec![];
+        a.value = None;
+        a.decimal = None;
+        a.grade = Grade::proved(&proof);
+        a.reason = "A separate checker accepted the proof file below".into();
+    }
+    if !f.notes.is_empty() { p.cards.push(Card::new("steps", "Why", Body::Steps(f.notes.iter().map(Step::words).collect()))); }
+    p.cards.push(taken(&f));
+}
+
 // ---------- the plane ----------
+/// "the angles of a triangle add up to 180 degrees". The file has no angles, but their sines and cosines times the lengths of the
+/// sides, which are polynomials in the coordinates. What is left to say about the angles themselves is said in words.
+fn triangle(t: &str) -> Option<Page> {
+    let low = t.to_lowercase().replace('°', " degrees");
+    let t1 = low.trim().trim_end_matches(['.', '?', '!']).trim();
+    let bare = ["prove that ", "prove ", "show that ", "proof that ", "is it true that ", "why do ", "do "].iter().find_map(|w| t1.strip_prefix(w)).unwrap_or(t1);
+    let bare = bare.strip_prefix("the ").unwrap_or(bare);
+    let (sum, bare) = match bare.strip_prefix("sum of the ").or(bare.strip_prefix("sum of ")) { Some(r) => (true, r), None => (false, bare) };
+    let who = ["interior angles ", "inner angles ", "three angles ", "angles "].iter().find_map(|w| bare.strip_prefix(w))?;
+    let who = ["of a ", "in a ", "of any ", "in any ", "of every ", "in every ", "of each ", "in each "].iter().find_map(|w| who.strip_prefix(w))?.strip_prefix("triangle ")?;
+    let n = if sum { ["is always ", "is ", "equals "].iter().find_map(|w| who.strip_prefix(w)) } else { ["always add up to ", "add up to ", "always sum to ", "sum to ", "add to ", "are together ", "make "].iter().find_map(|w| who.strip_prefix(w)) }?;
+    let n: Rat = Rat::parse(n.strip_suffix("degrees")?.trim())?;
+    let (u, v, w) = (("(c - a)", "(d - b)"), ("(p - a)", "(q - b)"), ("(p - c)", "(q - d)"));
+    let dot = |x: (&str, &str), y: (&str, &str)| format!("({}*{} + {}*{})", x.0, y.0, x.1, y.1);
+    let cross = |x: (&str, &str), y: (&str, &str)| format!("({}*{} - {}*{})", x.0, y.1, x.1, y.0);
+    let (x, y, z, s) = (dot(u, v), format!("(-{})", dot(u, w)), dot(v, w), cross(u, v));
+    let says = format!("for all real a, b, c, d, p, q: {} = {s} and {} = {s} and {x}*{y}*{z} - {s}^2*({x} + {y} + {z}) = -({}*{}*{}) and {s}*({x}*{y} + {y}*{z} + {z}*{x}) - {s}^3 = 0", cross(u, w), cross(v, w), dot(u, u), dot(v, v), dot(w, w));
+    let j = quod_prove::judge(&says)?;
+    let Outcome::Proved(f) = j.outcome else { return None };
+    quod_check::Proof::file(&f.text).is_some_and(|p| p.1 == f.said).then_some(())?;
+    let right = n == Rat::from(180);
+    let mut p = Page { reading: Reading { area: "Proofs", text: format!("the angles of every triangle add up to {n}°"), ..Reading::default() }, ..Page::of(t) };
+    p.answer = Some(Answer { title: if right { "True" } else { "False" }.into(), lines: vec![if right { "The angles of every triangle add up to 180°".into() } else { format!("They add up to 180° and not to {n}°").into() }], value: None, decimal: None, unit: None, grade: Grade::EXACT, reason: "A separate checker accepted the equations in the proof file below. The step from them to the angles is made in words and not by the checker".into(), conditions: vec![] });
+    p.cards.push(Card::new("steps", "Why", Body::Steps([
+        "Take the corners A = (a, b), B = (c, d) and C = (p, q). For the angle at A let x be the scalar product of the arrows to B and C, and s their cross product. Then cos A = x/(AB · AC) and sin A = s/(AB · AC).",
+        "In the same way y and z belong to the angles at B and C. The cross product s is the same at all three corners: it is twice the area. That is the first part of the file. If s is below 0, go around the other way.",
+        "The rules for the cosine and sine of a sum give cos(A + B + C) = (x y z - s² (x + y + z))/(AB² · AC² · BC²) and sin(A + B + C) = (s (x y + y z + z x) - s³)/(AB² · AC² · BC²).",
+        "Multiplied out, the first is -1 and the second is 0. That is the rest of the file.",
+        "So A + B + C is 180° or differs from it by whole turns of 360°. Each angle is between 0° and 180°, so the sum is above 0° and below 540°. Only 180° is left.",
+    ].map(|t| Step::words(&t.to_string())).into())));
+    p.cards.push(taken(&f));
+    Some(p)
+}
 /// Statements about triangles, circles and constructions. Their area writes them with coordinates, and what follows from
 /// equations gets a proof; the others keep the answer of the area, which has tried them.
 fn plane(s: &System, t: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&str, &mut dyn Brain) -> Asked) -> Option<Asked> {

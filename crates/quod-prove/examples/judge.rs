@@ -24,6 +24,7 @@ fn main() {
             Some(TrueIf(c, f)) => ("true if", format!("{}; {} steps", c.iter().map(|c| c.say()).collect::<Vec<_>>().join(", "), f.steps)),
             Some(False(v, sides)) => ("false", format!("{v:?} {sides:?}")),
             Some(DoesNotFollow { values, says, .. }) => ("does not follow", format!("{values}: {says}")),
+            Some(Fails(t)) => ("false", t.clone()),
             Some(Shown(v, f)) => ("shown", format!("{v:?}{}", if f.is_some() { ", with a file" } else { "" })),
             Some(Refuted(o, f)) => ("refuted", format!("{} steps: {o} {:?}", f.steps, f.notes)),
             Some(CannotTell(t)) => ("cannot tell", t.clone()),

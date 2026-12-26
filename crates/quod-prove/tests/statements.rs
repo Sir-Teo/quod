@@ -16,7 +16,7 @@ fn word(o: &Outcome) -> &'static str {
         Outcome::Proved(_) => "proved",
         Outcome::TrueIf(..) => "true if",
         Outcome::Follows(..) => "follows",
-        Outcome::False(..) => "false",
+        Outcome::False(..) | Outcome::Fails(_) => "false",
         Outcome::DoesNotFollow { .. } => "does not follow",
         Outcome::Shown(..) => "shown",
         Outcome::Refuted(..) => "refuted",
@@ -85,6 +85,19 @@ fn the_second_slice() {
     let (y, n) = (ask(yes, &mut slow, &yes_words, &no_words), ask(no, &mut slow, &no_words, &yes_words));
     assert!(y == 100 && n >= 97 && slow.is_empty(), "{y} true ones shown, {n} false ones refused; longer than two seconds: {slow:#?}");
 }
+/// Each has its answer in the table. No false one is proved, whatever the table says
+#[test]
+fn the_third_and_fourth_slice() {
+    let mut slow = vec![];
+    let (wrong_for_true, wrong_for_false) = (["false", "does not follow", "refuted", ""], ["proved", "true if", "follows", "shown"]);
+    for (title, least, bad) in [("the third slice: true", 80, wrong_for_true), ("the third slice: false", 80, wrong_for_false), ("the fourth slice: true", 30, wrong_for_true), ("the fourth slice: false", 15, wrong_for_false)] {
+        let list: Vec<_> = part(title).into_iter().map(|l| l.split_once('\t').expect("an answer and a statement")).collect();
+        assert!(list.len() >= least, "{title}: {}", list.len());
+        let wrong: Vec<_> = list.iter().map(|(w, t)| (*w, asked(t, &mut slow), *t)).filter(|(w, said, _)| w != said || bad.contains(said)).collect();
+        assert!(wrong.is_empty(), "{title}: {wrong:#?}");
+    }
+    assert!(slow.is_empty(), "longer than two seconds: {slow:#?}");
+}
 /// In `F = 3 m` the m is a mass and no metre, and a rule that can be read in two ways is asked back
 #[test]
 fn what_may_be_meant_otherwise() {
@@ -152,4 +165,12 @@ fn nothing_hollow() {
     assert!(reading("by friction: work to bring m from rest to v is m v^2/2").contains("Not needed for it: sliding friction"));
     assert!(!reading("by Newton's second law: F = m a").contains("Not needed"));
     assert!(reading("by Newton's second law: if F > 0 then a > 0").contains("if F > 0, then a > 0"));
+}
+/// The axiom `either` speaks of a statement p. In the Lean file it stays one, also if the question calls a number p
+#[test]
+fn a_number_called_p_is_no_statement() {
+    let Some(Outcome::Proved(f)) = quod_prove::judge("if p is prime and p is even then p = 2").map(|j| j.outcome) else { panic!("not proved") };
+    assert!(f.text.contains("\nletter p\n") && f.text.contains(" ax either"));
+    let lean = quod_prove::lean::lean(&f.text).expect("a file");
+    assert!(lean.contains("(∀ (b0 : Prop), ((Quod.or b0) (Quod.not b0))) := Quod.ax_either"));
 }

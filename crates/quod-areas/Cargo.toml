@@ -45,6 +45,7 @@ area-planets = { path = "../../areas/planets" }
 area-plots = { path = "../../areas/plots" }
 area-practice = { path = "../../areas/practice" }
 area-prices = { path = "../../areas/prices" }
+area-proofs = { path = "../../areas/proofs" }
 area-school = { path = "../../areas/school" }
 area-sheet = { path = "../../areas/sheet" }
 area-signals = { path = "../../areas/signals" }

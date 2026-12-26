@@ -109,8 +109,9 @@ impl Reader {
                     "False" | "inv" | "i" | "Pos" | "Real" | "Nat" => format!("Quod.{n}"),
                     "=" => "(fun x y => x = y)".into(),
                     "some" => format!("(@Quod.some {C})"),
-                    // The word for functions, which a file never writes alone
+                    // The words for functions and for sets, which a file never writes alone
                     "someF" => format!("(@Quod.some ({C} → {C}))"),
+                    "someS" => format!("(@Quod.some ({C} → Prop))"),
                     "whole" | "prime" => format!("w_{n}"),
                     n => format!("x_{n}"),
                 }
@@ -199,14 +200,15 @@ impl Reader {
             }
             "ax" => {
                 let t = include_str!("../../../proof/base.txt").lines().find_map(|l| l.strip_prefix("axiom ")?.strip_prefix(a[0])?.strip_prefix(' '))?;
-                // Its letters are numbers, or statements in `either`
-                if self.at("p").is_none() { self.names.push(("p".into(), "bool".into())); }
-                (read(t), BTreeSet::new(), BTreeSet::new(), format!("Quod.ax_{}", a[0]))
+                // Its letters are numbers, but a statement in `either`. A question about a prime p has a number of that name
+                if self.at("pa").is_none() { self.names.push(("pa".into(), "bool".into())); }
+                let t = if a[0] == "either" { t.replace('p', "pa") } else { t.into() };
+                (read(&t), BTreeSet::new(), BTreeSet::new(), format!("Quod.ax_{}", a[0]))
             }
             "df" => {
                 let word = if a[0] == "some" { format!("(@Quod.some {})", kind(a[1])) } else { self.plain(&name(a[0])) };
                 let m = self.meaning(a)?;
-                let s = eq(&name(if a == ["some", "num"] || a[0] != "some" { a[0] } else { "someF" }), &m);
+                let s = eq(&name(match a { ["some", "(-> num bool)"] => "someS", ["some", k] if *k != "num" => "someF", _ => a[0] }), &m);
                 self.out.push(format!("theorem s_{n} : {word} = {} := rfl", self.plain(&m)));
                 self.steps.insert(n.into(), Step { says: s, rests: BTreeSet::new(), needs: BTreeSet::new() });
                 return Some(());
@@ -223,13 +225,14 @@ impl Reader {
     /// What a word means, in letters of this file: the lemmas are proved from these meanings
     fn meaning(&mut self, a: &[&str]) -> Option<Term> {
         let mut want = |n: &str, k: &str| if self.at(n).is_none() { self.names.push((n.into(), k.into())) };
-        for (n, k) in [("pa", "bool"), ("pb", "bool"), ("pc", "bool"), ("ua", "num"), ("xa", "num"), ("xb", "num"), ("na", "num"), ("ka", "num"), ("ma", "num"), ("mb", "num"), ("Pa", "(-> num bool)"), ("Fa", "(-> num num)"), ("Pf", "(-> (-> num num) bool)")] { want(n, k); }
+        for (n, k) in [("pa", "bool"), ("pb", "bool"), ("pc", "bool"), ("ua", "num"), ("xa", "num"), ("xb", "num"), ("na", "num"), ("ka", "num"), ("ma", "num"), ("mb", "num"), ("Pa", "(-> num bool)"), ("Fa", "(-> num num)"), ("Pf", "(-> (-> num num) bool)"), ("gq", "(-> (-> num bool) bool)")] { want(n, k); }
         Some(read(match a {
             ["False"] => "(all pa pa)",
             ["~"] => "(fun pa (=> pa False))",
             ["&"] => "(fun pa (fun pb (all pc (=> (=> pa pb pc) pc))))",
             ["|"] => "(fun pa (fun pb (all pc (=> (=> pa pc) (=> pb pc) pc))))",
             ["some", "num"] => "(fun Pa (all pc (=> (all ua (=> (Pa ua) pc)) pc)))",
+            ["some", "(-> num bool)"] => "(fun gq (all pc (=> (all Pa (=> (gq Pa) pc)) pc)))",
             ["some", _] => "(fun Pf (all pc (=> (all Fa (=> (Pf Fa) pc)) pc)))",
             ["Real"] => "(fun xa (| (= xa 0) (Pos xa) (Pos (- xa))))",
             ["<"] => "(fun xa (fun xb (Pos (- xb xa))))",
@@ -243,7 +246,7 @@ impl Reader {
     /// Multiplying out is a theorem about any numbers in the place of the atoms. A power and 1/q are atoms with a property
     fn multiplied_out(&mut self, n: &str, s: &Term, t: &Term) -> String {
         #[derive(Default)]
-        struct Atoms { keys: Vec<String>, values: Vec<String>, given: Vec<String>, proofs: Vec<String>, below: Vec<(Int, usize, String)> }
+        struct Atoms { many: bool, keys: Vec<String>, values: Vec<String>, given: Vec<String>, proofs: Vec<String>, below: Vec<(Int, usize, String)> }
         fn atom(a: &mut Atoms, key: String, value: String, says: Option<(String, String)>) -> String {
             let k = a.keys.iter().position(|k| *k == key).unwrap_or_else(|| {
                 let k = a.keys.len();
@@ -256,7 +259,7 @@ impl Reader {
         }
         fn go(me: &Reader, u: &Term, a: &mut Atoms) -> String {
             if let Some(r) = u.as_number() {
-                if r.is_int() { return format!("({r} : {C})") }
+                if r.is_int() { return if a.many { atom(a, format!("#{r}"), format!("(Quod.int ({r}))"), Some((format!("{{}} = ({r} : {C})"), "rfl".into()))) } else { format!("({r} : {C})") } }
                 let q = r.den();
                 let x = atom(a, format!("/{q}"), format!("(Quod.inv (Quod.int {q}))"), Some((format!("({q} : {C}) * {{}} = 1"), format!("(Quod.unit_ {})", q - &Int::from(1)))));
                 if !a.below.iter().any(|b| b.0 == *q) { a.below.push((q.clone(), a.given.len() - 1, x.clone())); }
@@ -267,7 +270,9 @@ impl Reader {
             if let Some([b, e]) = u.of("^") { if let Some(e) = natural(e).filter(|e| *e <= 1000) { let b = go(me, b, a); return atom(a, value.clone(), value, Some((format!("{{}} = {b} ^ ({e} : Nat)"), format!("(Quod.pow_int _ {e})")))) } }
             atom(a, value.clone(), value, None)
         }
-        let mut a = Atoms::default();
+        fn numbers(t: &Term) -> usize { if let Node::Apply(a, b) = t.node() { numbers(a) + numbers(b) } else { t.as_number().is_some().into() } }
+        // Lean compares long formulas with many numbers for minutes, and letters at once
+        let mut a = Atoms { many: numbers(s) + numbers(t) > 12, ..Atoms::default() };
         let (l, r) = (go(self, s, &mut a), go(self, t, &mut a));
         let names: String = (0..a.keys.len()).map(|k| format!(" a{k}")).collect();
         let mut binders = if a.keys.is_empty() { String::new() } else { format!(" ({} : {C})", names.trim()) };

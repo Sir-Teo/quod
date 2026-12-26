@@ -725,3 +725,309 @@ x^2 - 6x + 8 > 0
 7^n - 1 is divisible by 12 for every natural number n
 if x > 0 then 1/x < x
 1/a + 1/b = 2/(a + b)
+
+## the third slice: true
+# What pupils and first-year students are asked to show. The first column is the answer; a true one that is not proved keeps its
+# honest answer here until it is
+proved	if n is odd then n^2 > 0
+proved	if b is odd then b^2 > 0
+proved	if n is odd then n^2 - 1 >= 0
+proved	if n = 2k + 1 and k is a whole number then n is odd
+proved	if n is odd then n is not 0
+proved	if n = 2k + 1 then n - 2k is not divisible by 3
+proved	n^3 - n is divisible by 6
+proved	n^5 - n is divisible by 5
+proved	n^5 - n is divisible by 30
+proved	if n is not divisible by 3 then n^2 - 1 is divisible by 3
+proved	4^n - 1 is divisible by 3
+proved	7^n - 1 is divisible by 6
+proved	if a divides b then a divides b c
+proved	if 3 divides n and 2 divides n then 6 divides n
+proved	the square root of 5 is irrational
+proved	sqrt(6) is irrational
+proved	if x > 0 then x + 1/x >= 2
+proved	if a, b > 0 then (a + b)/2 >= sqrt(a b)
+proved	|a b| = |a| |b|
+proved	||a| - |b|| <= |a - b|
+proved	if 0 < a < b then a^2 < b^2
+proved	if 0 < a < b then 1/b < 1/a
+proved	if a < b then a < (a + b)/2 < b
+proved	if a < b and c < d then a + c < b + d
+proved	if a < b and c < 0 then a c > b c
+proved	x^2 + 1 > 0
+proved	x^2 + x + 1 > 0
+proved	x^4 + 1 >= 2 x^2
+proved	(a^2 + b^2)(c^2 + d^2) >= (a c + b d)^2
+proved	if x^2 = 0 then x = 0
+proved	if x^2 = y^2 then x = y or x = -y
+proved	if 0 < x < 1 then x^2 < x
+proved	2^n > n
+proved	2^n >= n + 1
+proved	if n >= 4 then n^2 <= 2^n
+proved	1^3 + 2^3 + ... + n^3 = (n(n+1)/2)^2
+proved	1 + 3 + 5 + ... + (2n - 1) = n^2
+proved	1 + 2 + 4 + ... + 2^n = 2^(n+1) - 1
+proved	sum of 1/(k(k+1)) from k = 1 to n = n/(n+1)
+proved	sum of 1/(4k^2-1) from k = 1 to n = n/(2n+1)
+proved	sum of k(k+1) from k = 1 to n = n(n+1)(n+2)/3
+proved	(1+x)^n >= 1 + n x for x >= 0
+proved	the sum of an even and an odd number is odd
+proved	if n is a whole number then n(n+1) is even
+proved	if n is odd then n^2 + n is even
+proved	if x = 3 then x^2 = 9
+proved	if a = b then a^2 = b^2
+proved	if a + b = 0 then a^3 + b^3 = 0
+proved	if a + b + c = 0 then a^3 + b^3 + c^3 = 3 a b c
+proved	if x + y = 5 and x - y = 1 then x = 3
+proved	if n is prime and n > 2 then n is odd
+proved	if n is a whole number then n^2 >= n
+proved	if n is a whole number and n > 0 then n >= 1
+proved	if x >= 0 and y >= 0 then x y >= 0
+not read	if x is rational and y is rational then x + y is rational
+proved	if n is divisible by 4 then n is even
+proved	n(n+1)(2n+1) is divisible by 6
+proved	if a^2 + b^2 = 0 then a = 0 and b = 0
+proved	if a <= b and b <= a then a = b
+proved	if a < b and b < c then a < c
+proved	the sum of four consecutive whole numbers is even
+proved	the square of an even number is even
+proved	the sum of two consecutive odd numbers is divisible by 4
+proved	the product of two even numbers is divisible by 4
+proved	if n is odd then n^3 is odd
+proved	if n is odd then n^2 has remainder 1 when divided by 8
+proved	if n is odd then n^4 - 1 is divisible by 16
+proved	n^2 is never of the form 3k + 2
+proved	n^7 - n is divisible by 7
+proved	n^2 + n + 1 is odd
+proved	n^2 - n is even
+proved	3^n - 1 is even
+proved	9^n - 1 is divisible by 8
+proved	10^n - 1 is divisible by 9
+proved	2^(2n) - 1 is divisible by 3
+proved	5^n - 1 is divisible by 4
+proved	n^3 + 2n is divisible by 3
+proved	n^3 + 5n is divisible by 6
+proved	11^n - 4^n is divisible by 7
+proved	if a is divisible by 6 and b is divisible by 6 then a + b is divisible by 6
+proved	if a is divisible by 6 and b is divisible by 4 then a b is divisible by 24
+proved	if a divides b and b is divisible by c and c = 2 a then b is divisible by a
+proved	if n is not divisible by 5 then n^4 - 1 is divisible by 5
+proved	if n + 1 is odd then n is even
+proved	if n^2 - 1 is even then n is odd
+proved	if m + n is even then m - n is even
+proved	if m n is odd then m is odd
+proved	if m n is odd then m is odd and n is odd
+proved	if n is a whole number then n is even or n + 1 is even
+proved	sqrt(7) is irrational
+proved	sqrt(10) is irrational
+proved	(a + b)^2 <= 2(a^2 + b^2)
+proved	(a + b + c)^2 <= 3(a^2 + b^2 + c^2)
+proved	a^2 + b^2 >= -2ab
+proved	4ab <= (a + b)^2
+proved	if x + y = 10 then x y <= 25
+proved	if a > 0 and b > 0 then (a + b)(1/a + 1/b) >= 4
+proved	if a > 0 and b > 0 then 2/(1/a + 1/b) <= (a + b)/2
+proved	if x >= 0 then x^3 + 1 >= x^2 + x
+proved	if a >= b and b >= c then a >= c
+proved	if a >= 1 and b >= 1 then a b >= 1
+proved	if a >= 1 and b >= 1 then a b + 1 >= a + b
+proved	if 0 <= x <= 1 then x (1 - x) <= 1/4
+proved	x (1 - x) <= 1/4
+proved	if x^2 < 1 then x < 1
+proved	if x^2 < 1 then -1 < x < 1
+proved	|a - c| <= |a - b| + |b - c|
+proved	if |x - 3| < 1 then 2 < x < 4
+no statement	max(a, b) >= a
+not read	if a < b then there is x with a < x < b
+proved	if x = y then x + z = y + z
+proved	if x + z = y + z then x = y
+proved	if a b = a c and a is not 0 then b = c
+proved	if x^2 + y^2 = 0 then x = 0
+proved	if x^3 = 8 then x = 2
+proved	if x^2 = 2x then x = 0 or x = 2
+proved	(a + b)(a - b) = a^2 - b^2
+proved	(a + b)^3 = a^3 + 3a^2 b + 3a b^2 + b^3
+proved	a^3 - b^3 = (a - b)(a^2 + a b + b^2)
+proved	a^3 + b^3 = (a + b)(a^2 - a b + b^2)
+proved	(a + b)^2 - (a - b)^2 = 4ab
+true if	1/n - 1/(n+1) = 1/(n(n+1))
+proved	sum of k^3 from 1 to n = n^2(n+1)^2/4
+proved	sum of 2^k from 0 to n = 2^(n+1) - 1
+proved	sum of 2k - 1 from 1 to n = n^2
+proved	sum of k from 1 to n = n(n+1)/2
+proved	1/2 + 1/4 + ... + 1/2^n = 1 - 1/2^n
+proved	1 + 3 + 9 + ... + 3^n = (3^(n+1) - 1)/2
+proved	3^n >= 2n + 1
+proved	3^n > n^2
+proved	2^n > 0
+proved	if n >= 3 then 2n + 1 <= 2^n
+proved	n^2 + 1 > n
+proved	n < n + 1
+proved	if n >= 2 then n^2 >= 2n
+proved	if p is prime then p >= 2
+proved	if p is prime and p is even then p = 2
+proved	2 is the only even prime
+proved	23 is prime
+cannot tell	if p and q are prime and p divides q then p = q
+not read	if n is not prime and n > 1 then there is a divisor
+not read	there is no largest natural number
+shown	there is a natural number n with n^2 > 1000
+shown	there are whole numbers x and y with 3x + 5y = 1
+proved	there are no whole numbers x and y with 4x + 6y = 7
+proved	x^2 - 2x + 3 > 0
+proved	2x^2 - 4x + 3 > 0
+proved	if x is not 0 then x^2 > 0
+proved	if x is not 0 then x/x = 1
+proved	if x < 0 then x^3 < 0
+proved	if x < 0 and y < 0 then x y > 0
+proved	if x > 0 then 1/x > 0
+proved	if x > y then -x < -y
+proved	if 0 < x < y then x/y < 1
+proved	if x > 1 then 1/x < 1
+proved	if x >= 0 and x^2 = 2 then x < 3/2
+
+## the third slice: false
+false	if n is odd then n > 0
+false	if n is odd then n^2 - 1 > 0
+false	if n = 2k + 1 then n - 2k is divisible by 3
+false	if n^2 is divisible by 4 then n is divisible by 4
+false	n^3 - n is divisible by 12
+false	n^2 + n + 41 is prime
+false	2^n - 1 is prime
+false	if a divides b c then a divides b
+false	the square root of 9 is irrational
+false	if a < b then a^2 < b^2
+false	if a < b then 1/b < 1/a
+false	x^2 > 0
+false	x^2 >= x
+false	if x y = 1 then x = 1
+false	(a + b)^2 = a^2 + b^2
+false	sqrt(a^2 + b^2) = a + b
+false	2^n > n^2
+no statement	n! > 2^n
+false	1 + 2 + ... + n = n^2/2
+false	1^2 + 2^2 + ... + n^2 = n^3/3
+false	1 + 3 + 5 + ... + (2n - 1) = n^2 + 1
+false	x^2 - x + 1/5 > 0
+false	a^2 + b^2 >= 3 a b
+false	if x > 0 then x + 1/x >= 3
+false	if n is even then n^2 is divisible by 8
+false	if n is prime then n is odd
+false	if n is divisible by 2 and 4 then n is divisible by 8
+false	if n is divisible by 2 and by 6 then n is divisible by 12
+false	4^n - 1 is divisible by 5
+false	the sum of four consecutive whole numbers is divisible by 4
+false	the product of two odd numbers is even
+false	if n is odd then n^2 has remainder 3 when divided by 8
+false	n^4 - n is divisible by 4
+false	n^2 + 1 is prime
+false	n^2 - 1 is divisible by 8
+false	2^n + 1 is prime
+false	3^n - 1 is divisible by 4
+false	if a is divisible by 6 and b is divisible by 4 then a + b is divisible by 4
+false	if m n is even then m is even and n is even
+false	sqrt(16) is irrational
+false	(a + b)^2 <= a^2 + b^2
+false	if x + y = 10 then x y <= 24
+false	if a > 0 and b > 0 then (a + b)(1/a + 1/b) >= 5
+false	if a >= b then a^2 >= b^2
+false	|x + 1| = |x| + 1
+false	|a - b| <= |a|
+false	if x^2 = 2x then x = 2
+false	if x^2 - 5x + 6 = 0 then x = 2
+false	if x^3 = x then x = 0 or x = 1
+false	(a + b)^3 = a^3 + b^3
+false	a^3 + b^3 = (a + b)(a^2 + a b + b^2)
+false	1/(a + b) = 1/a + 1/b
+false	1/n - 1/(n+1) = 1/n^2
+false	sum of k^2 from 1 to n = n^2(n+1)/2
+false	sum of 2^k from 1 to n = 2^(n+1) - 1
+false	1/2 + 1/4 + ... + 1/2^n = 1
+false	2^n >= n^2
+false	3^n > n^3
+false	n^2 > n
+false	if p is prime then p + 2 is prime
+false	if p is prime then p^2 is prime
+false	91 is prime
+false	if p and q are prime then p + q is even
+refuted	there are whole numbers x and y with 4x + 6y = 3
+refuted	there is a real number x with x^2 = -1
+refuted	there is a whole number n with n^2 = 2
+false	x^2 - 2x > 0
+false	if x is not 0 then x > 0
+false	if x < 0 then x^3 > 0
+false	if x < y then x/y < 1
+false	if x > y then 1/x < 1/y
+false	if a + b > 0 then a > 0 and b > 0
+cannot tell	if x >= 0 and x^2 = 2 then x < 7/5
+not read	if a < b then there is x with x < a and x > b
+no statement	for every n there is m with m^2 = n
+false	if n is odd then n^2 + 1 is divisible by 4
+false	n^2 + 3n is odd
+false	if a divides b then b divides a
+false	sqrt(25) is irrational
+false	|a + b| = |a| + |b|
+false	if a < b and c < d then a c < b d
+false	n^2 - n + 11 is prime
+false	5^n - 1 is divisible by 5
+
+## the fourth slice: true
+# Sets, and sums as people say them
+proved	A ∩ (B ∪ C) = (A ∩ B) ∪ (A ∩ C)
+proved	A union (B intersect C) = (A union B) intersect (A union C)
+proved	prove that A intersect B is a subset of A
+proved	if A is a subset of B then A union B = B
+proved	if A ⊆ B and B ⊆ C then A ⊆ C
+proved	(A ∪ B)' = A' ∩ B'
+proved	the complement of (A intersect B) is equal to A' ∪ B'
+proved	A \ (B ∪ C) = (A \ B) ∩ (A \ C)
+proved	A ⊆ B if and only if A ∩ B = A
+proved	for all sets A, B and C: if A ⊆ B then A ∩ C ⊆ B ∩ C
+proved	if A ⊆ B and B ⊆ A then A = B
+proved	if x ∈ A and A ⊆ B then x ∈ B
+proved	x ∈ A ∩ B if and only if x ∈ A and x ∈ B
+proved	the empty set is a subset of A
+proved	A ∪ A = A
+proved	if A and B are disjoint then A \ B = A
+proved	A \ B = A ∩ B'
+proved	A ∩ ∅ = ∅
+proved	prove that the union of A and B is equal to the union of B and A
+proved	A ∪ (A ∩ B) = A
+proved	if A is a subset of B then the complement of B is a subset of the complement of A
+proved	A ⊆ A ∪ B
+proved	B ⊆ A ∪ B
+proved	A ⊆ A
+proved	A ⊆ B if and only if A ∪ B = B
+proved	A \ B ⊆ A
+proved	the sum of 2^k for k from 0 to n is 2^(n+1) - 1
+proved	the sum of 2^k from k = 1 to n is 2*2^n - 2
+proved	the sum of 3^k from k = 0 to n is (3^(n+1) - 1)/2
+proved	the sum of 1/2^k from k = 1 to n is 1 - 1/2^n
+proved	the sum of k from k = 0 to n is n(n+1)/2
+proved	the sum of k 2^k from k = 1 to n is (n - 1) 2^(n+1) + 2
+proved	the sum of k^2 from 1 to n is n(n+1)(2n+1)/6
+proved	the sum of the first n cubes is n^2(n+1)^2/4
+proved	the sum of the first n squares equals n(n+1)(2n+1)/6
+proved	the sum of the first n odd numbers equals n^2
+
+## the fourth slice: false
+false	prove that A \ B = B \ A
+false	A ∪ B = A ∩ B
+false	is it true that (A ∪ B)' = A' ∪ B'
+false	if A ∪ B = A ∪ C then B = C
+false	if A ⊆ B then B ⊆ A
+false	if A ∩ B = ∅ then A = ∅
+false	if x ∈ A ∪ B then x ∈ A
+false	A \ (B \ C) = (A \ B) \ C
+false	if A ⊆ C and B ⊆ C then A = B
+false	(A ∪ B) \ B = A
+false	if x ∈ A and A ∩ B = ∅ then x ∈ B
+false	the sum of k for k = 1 to n equals n^2
+false	the sum of 2^k from k = 0 to n = 2^(n+1)
+false	the sum of the first n cubes is n^3
+false	the sum of 2^k from k = 1 to n is 2^(n+1) - 1
+cannot tell	if A = ∅ and A' = ∅ then B = C
+# Books differ in what comes first here
+no statement	A ∪ B ∩ C = A
+no statement	{1,2} ∪ {2,3}
+no statement	P(A ∪ B) = P(A) + P(B)
