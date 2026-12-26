@@ -243,6 +243,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-lessons"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-lists"
 version = "0.1.0"
 dependencies = [
@@ -519,6 +528,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-worlds"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "quod-all"
 version = "0.1.0"
 dependencies = [
@@ -580,6 +598,7 @@ dependencies = [
  "area-heat",
  "area-home",
  "area-layout",
+ "area-lessons",
  "area-lists",
  "area-maps",
  "area-measuring",
@@ -611,6 +630,7 @@ dependencies = [
  "area-vectors",
  "area-waves",
  "area-words",
+ "area-worlds",
  "quod-area",
 ]
 

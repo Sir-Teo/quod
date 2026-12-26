@@ -1378,6 +1378,25 @@ partitions of 5	7 || {5} & {4, 1} & {2, 2, 1}
 derangements of 4	9
 ## numberfields
 3x + 5y = 1 in integers	2 & -1 || -3 & 2
+## worlds
+simulate a pendulum	picture & 9.81
+simulate a pendulum on the moon	picture & 1.62
+throw a ball at 45 degrees on the moon	picture & 1.62
+predator and prey	picture & rabbits & foxes
+coins piling up	picture
+simulate an epidemic	picture & no forecast
+why do traffic jams happen out of nothing	picture
+heat in a rod	picture
+queue simulation	picture
+herd immunity for r0 = 5	4/5 || 0.8 || 80 %
+simulate the weather	refuse
+## lessons
+lesson on quadratic equations	no solution || solutions
+sheet about fractions for grade 7	fractions & grade
+teach me percentages	percent || Percentages
+math worksheet for grade 7	percentages
+lesson plan on fractions	teacher
+lesson on calculus	refuse
 ## beyond
 weather in berlin	refuse
 will it rain tomorrow	refuse

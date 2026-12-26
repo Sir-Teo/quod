@@ -24,6 +24,7 @@ programs
 # School and science
 school
 practice
+lessons
 numerals
 geometry
 constructions
@@ -47,6 +48,7 @@ chemistry
 solutions
 nature
 networks
+worlds
 
 # Every day
 home

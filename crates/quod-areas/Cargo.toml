@@ -35,6 +35,7 @@ area-graphs = { path = "../../areas/graphs" }
 area-heat = { path = "../../areas/heat" }
 area-home = { path = "../../areas/home" }
 area-layout = { path = "../../areas/layout" }
+area-lessons = { path = "../../areas/lessons" }
 area-lists = { path = "../../areas/lists" }
 area-maps = { path = "../../areas/maps" }
 area-measuring = { path = "../../areas/measuring" }
@@ -66,3 +67,4 @@ area-tests = { path = "../../areas/tests" }
 area-vectors = { path = "../../areas/vectors" }
 area-waves = { path = "../../areas/waves" }
 area-words = { path = "../../areas/words" }
+area-worlds = { path = "../../areas/worlds" }
