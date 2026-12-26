@@ -28,12 +28,12 @@ The order follows one rule: everyday questions first, and in every early wave so
 
 ## What is there today
 
-The areas of waves 1 to 7 are built and joined, but for `tax`, whose tables need a person who keeps them every year. Counted with `cargo run -p quod-all -- score`:
+The areas of waves 1 to 8 are built and joined, but for `tax`, whose tables need a person who keeps them every year. Counted with `cargo run -p quod-all -- score`:
 
 | Wave | Area | Names | of these planned | Wordings | Examples |
 |---|---|---|---|---|---|
 | 1 | `lists` | 173 | 12 | 255 | 304 |
-| 1 | `strings` | 134 | 18 | 247 | 273 |
+| 1 | `strings` | 134 | 18 | 248 | 273 |
 | 1 | `school` | 221 | 40 | 297 | 480 |
 | 1 | `numerals` | 155 | 12 | 284 | 442 |
 | 1 | `figures` | 107 | 2 | 164 | 246 |
@@ -43,7 +43,7 @@ The areas of waves 1 to 7 are built and joined, but for `tax`, whose tables need
 | 2 | `layout` | 13 | 6 | 36 | 27 |
 | 2 | `plots` | 27 | 12 | 96 | 36 |
 | 2 | `files` | 61 | 15 | 54 | 119 |
-| 2 | `formats` | 31 | 1 | 44 | 132 |
+| 2 | `formats` | 31 | 1 | 44 | 133 |
 | 2 | `society` | 36 | 4 | 115 | 93 |
 | 2 | `home` | 79 | 3 | 260 | 189 |
 | 2 | `sky` | 59 | 4 | 162 | 98 |
@@ -51,19 +51,19 @@ The areas of waves 1 to 7 are built and joined, but for `tax`, whose tables need
 | 3 | `tables` | 40 | 1 | 2 | 150 |
 | 3 | `chance` | 97 | 2 | 209 | 256 |
 | 3 | `prices` | 40 | 4 | 95 | 136 |
-| 3 | `words` | 35 | 2 | 100 | 141 |
+| 3 | `words` | 36 | 2 | 101 | 147 |
 | 3 | `heat` | 81 | 1 | 222 | 192 |
 | 3 | `nature` | 60 | 4 | 154 | 173 |
 | 3 | `solutions` | 80 | 7 | 182 | 231 |
 | 3 | `equations` | 26 | 7 | 36 | 70 |
-| 4 | `electricity` | 107 | 11 | 320 | 218 |
+| 4 | `electricity` | 105 | 9 | 320 | 218 |
 | 4 | `controls` | 55 | 22 | 88 | 108 |
 | 4 | `documents` | 60 | 30 | 77 | 65 |
 | 4 | `maps` | 45 | 1 | 158 | 120 |
 | 4 | `earth` | 49 | 2 | 177 | 136 |
 | 4 | `people` | 84 | 4 | 384 | 142 |
-| 4 | `computing` | 64 | 2 | 176 | 143 |
-| 4 | `practice` | 20 | 5 | 58 | 101 |
+| 4 | `computing` | 63 | 2 | 173 | 140 |
+| 4 | `practice` | 20 | 5 | 55 | 101 |
 | 5 | `nuclei` | 101 | 5 | 261 | 199 |
 | 5 | `waves` | 79 | 3 | 215 | 140 |
 | 5 | `places` | 57 | 2 | 213 | 166 |
@@ -75,18 +75,26 @@ The areas of waves 1 to 7 are built and joined, but for `tax`, whose tables need
 | 6 | `chronicle` | 42 | 2 | 166 | 89 |
 | 6 | `sport` | 68 | 3 | 295 | 225 |
 | 6 | `space` | 79 | 4 | 285 | 135 |
-| 6 | `colours` | 52 | 3 | 128 | 114 |
+| 6 | `colours` | 51 | 2 | 128 | 114 |
 | 6 | `signals` | 57 | 3 | 63 | 127 |
 | 6 | `choices` | 40 | 4 | 86 | 94 |
 | 6 | `fits` | 37 | 2 | 64 | 101 |
 | 6 | `sheet` | 23 | 1 | 29 | 65 |
-| 7 | `arts` | 59 | 7 | 160 | 67 |
-| 7 | `sound` | 81 | 2 | 194 | 248 |
-| 7 | `engineering` | 74 | 14 | 164 | 113 |
-| 7 | `measuring` | 25 | 3 | 59 | 100 |
-| 7 | `models` | 32 | 4 | 14 | 127 |
-| 7 | `feedback` | 48 | 6 | 92 | 105 |
+| 7 | `arts` | 69 | 8 | 186 | 90 |
+| 7 | `sound` | 88 | 2 | 217 | 271 |
+| 7 | `engineering` | 83 | 17 | 185 | 128 |
+| 7 | `measuring` | 29 | 3 | 67 | 122 |
+| 7 | `models` | 41 | 4 | 28 | 147 |
+| 7 | `feedback` | 54 | 7 | 108 | 133 |
 | 7 | `proofs` | 16 | 0 | 32 | 46 |
+| 8 | `images` | 70 | 7 | 123 | 141 |
+| 8 | `circuits` | 36 | 4 | 79 | 67 |
+| 8 | `fluids` | 64 | 3 | 133 | 179 |
+| 8 | `machines` | 27 | 4 | 41 | 55 |
+| 8 | `marrays` | 5 | 0 | 13 | 41 |
+| 8 | `code` | 18 | 3 | 41 | 58 |
+| 8 | `worlds` | 27 | 3 | 86 | 89 |
+| 8 | `lessons` | 21 | 3 | 40 | 77 |
 
 `layout` and `plots` look small because the values they add, such as `Style` and `PieChart`, are counted as kinds of things and not as names.
 
@@ -94,7 +102,7 @@ The areas of waves 1 to 7 are built and joined, but for `tax`, whose tables need
 
 Of wave 3 these are left: example tables until a person has read their licences (`tables`); named lotteries and Markov chains (`chance`); income tax, which every country changes every year (`prices`); word origins and other languages (`words`); radiation between surfaces and walls of several layers (`heat`); what animals eat and where they live (`nature`); solubility, equilibrium constants, cell voltages, half reactions, drawings and names of molecules (`solutions`); partial, delayed and boundary eigenvalue problems, and the methods of Lie and Kovacic (`equations`). Yields of bonds, prices of options and how long savings last (`prices`) are built and switched off until somebody from the field has read them.
 
-Of wave 4 these are left: circuits with several loops, transistors, the resistor for a LED of which only the colour is known, lead batteries emptied quickly (`electricity`); keys and certificates, a cron line from words (`computing`); distances and times by road (`maps`); tides and the earthquakes of the last days (`earth`); what a first name means (`people`); clocks, points pulled in a picture, films and forms with two ends or two directions (`controls`); slides, looks of one's own, and every command that reaches into the notebook that is open (`documents`); mixed sheets, sheets by school year, word problems and guided work (`practice`). What a person owns and private lives stay out. Voltage drop, the resistance of a wire, wire gauges and three-phase power are built and switched off until an electrician has read them; for the size of a cable or a fuse Quod only says that an electrician has to answer.
+Of wave 4 these are left: the resistor for a LED of which only the colour is known, lead batteries emptied quickly (`electricity`); keys and certificates, a cron line from words (`computing`); distances and times by road (`maps`); tides and the earthquakes of the last days (`earth`); what a first name means (`people`); clocks, points pulled in a picture, films and forms with two ends or two directions (`controls`); slides, looks of one's own, and every command that reaches into the notebook that is open (`documents`); mixed sheets, sheets by school year, word problems and guided work (`practice`). What a person owns and private lives stay out. Voltage drop, the resistance of a wire, wire gauges and three-phase power are built and switched off until an electrician has read them; for the size of a cable or a fuse Quod only says that an electrician has to answer.
 
 Of wave 5 these are left: activities along a decay chain, cross sections, orbitals of molecules (`nuclei`); several lenses in a row, noise through a wall, the lines of glowing gases (`waves`); postcodes outside the United States and street addresses (`places`); the best move in chess and Rubik's cube (`games`); a small graph inside a large one, colours of edges, the cheapest flow, communities (`graphs`); the Jordan form and vector potentials (`vectors`); two causes at once, Tukey's test, survival times, equivalence (`tests`); loci, circles that touch three circles, folding (`constructions`). The dose at a distance and behind a shield is built and switched off until somebody from radiation protection has read it. Unlike the plan above, `places` has counties and postcodes for the United States only, takes the speakers of languages from Unicode CLDR and not from Glottolog, and has no dams or railways.
 
@@ -103,6 +111,8 @@ Of wave 6 these are left: causes of events, numbers of the fallen, and texts fro
 Of wave 7 these are left: income tax as a whole (`tax`): every country has rules of its own that change every year, so its tables need a person who keeps them, and until there is one the question is understood and refused; how many words a book has, on which album a song is, what a film took, plots, lyrics and ratings, which have no free table or belong to others (`arts`); notes on a staff and MIDI files (`sound`); the torque of bolts, clearance holes, wrenches, fits such as H7/g6 and rolled shapes, whose tables are not free, trusses, beams on more than two supports, fatigue and welds, and what a beam, a bolt or a hook may carry, which stays with those who are answerable for it (`engineering`); several results with common errors, other shapes than the bell curve through a formula, tests between laboratories (`measuring`); mixed models, robust errors, weights of surveys, competing risks (`models`); delays in a loop, best gains, the Kalman filter, answers to any input, lead and lag, the Nichols chart (`feedback`); certificates for inequalities of any shape and for geometry (`proofs`).
 
 Still to come with wave 3: joining the readers of the older crates into the areas that now answer the same questions, and retiring them; and a pass over the questions that Ask reads in an odd way, whose answers now say what was read.
+
+Of wave 8 these are left: reading a text in a picture, naming what it shows, faces, taking away a background, turning points into lines and drawings into points, which are refused with a sentence, the first four because nothing in Quod guesses (`images`); signals of any shape in time, the gain for small signals, noise, and gates (`circuits`); refrigerants and their cycles, until a person has read the licence and the papers of the coefficients, and open channels (`fluids`); bodies in space, dry friction, dead times and files of Modelica (`machines`); complex numbers, lists of structs, tables, patterns of texts, files, pictures with three axes and differential equations in the notation of MATLAB, and files of its own kind (`marrays`); running a program in other languages than that one, writing a program for a wish, and filters as code (`code`); a double pendulum and worlds with rules of one's own (`worlds`); profiles that leave functions out, lessons in other languages than English, lessons put together by a teacher, and a teacher who has read the twenty that are there (`lessons`). The results of MATLAB code were compared with NumPy where both mean the same, not with MATLAB or GNU Octave, which were not at hand.
 
 No person has read an entry of these areas yet, so their answers count as "checked" unless the checker proved them or the kernel's own functions gave them. Reading them is the next thing that somebody can do for Quod. Begin with `body`, with the entries of `electricity` that wait for an electrician and with the dose in `nuclei`, then with the 26 laws in `crates/quod-prove/src/laws.txt`, because proofs rest on their wording, then with entries where a mistake costs something: the strengths of materials and the threads in `engineering`, concrete, paint and electricity in `home`, nutrients in `food`, the chance to live to an age in `society`. In `people` the file `inventions.txt` was written by hand and has the thinnest sources, the numbers of speakers in `places` are totals over countries and rough, and the word parts and lists of forms in `words` were written by hand too. In `chronicle` some 490 events have dates, winners or remarks by hand (`tools/events.txt`), and in `sport` the rules and sizes were written down from the books of rules. In `sport` the medals of the Games of 2022 and 2024 were looked up one by one on a page that names no licence; whether such figures may stand in the table is a question for the owner. `quod-all review NAME` lists what waits.
 
@@ -126,7 +136,7 @@ Counted from three maps: the names of functions weighted by how often public Mat
 | 10 | 97 % | 91 % | 91 % |
 | 11 | 97 % | 91 % | 94 % |
 
-The table is a forecast that counts a subject as soon as its area is there. What people get today is counted by asking: `cargo run -p quod-all -- everyday` puts the 1,324 questions of `tests/ask/everyday.tsv` to the page and compares the answers with truths that were worked out elsewhere. With wave 4 came 14 questions about practising, with wave 5 twenty about graphs, families and constructions, with wave 6 nineteen about sheets and best choices; and for a name typed alone, such as that of Marie Curie, the first card counts as part of the answer, because the answer itself is only the name. The questions are our own words, short notes and whole sentences, each subject with as many as fits how often it is asked. Those whose area is still to come count as well.
+The table is a forecast that counts a subject as soon as its area is there. What people get today is counted by asking: `cargo run -p quod-all -- everyday` puts the 1,421 questions of `tests/ask/everyday.tsv` to the page and compares the answers with truths that were worked out elsewhere. With wave 4 came 14 questions about practising, with wave 5 twenty about graphs, families and constructions, with wave 6 nineteen about sheets and best choices, with wave 8 those of its own areas; and for a name typed alone, such as that of Marie Curie, the first card counts as part of the answer, because the answer itself is only the name. The questions are our own words, short notes and whole sentences, each subject with as many as fits how often it is asked. Those whose area is still to come count as well.
 
 | | Asked | Right | Refused | Not understood | Wrong |
 |---|---|---|---|---|---|
@@ -138,10 +148,11 @@ The table is a forecast that counts a subject as soon as its area is there. What
 | All, after wave 5 | 1,305 | 1,175 (90 %) | 39 | 91 | 0 |
 | All, after wave 6 | 1,324 | 1,227 (92 %) | 33 | 64 | 0 |
 | All, after wave 7 | 1,324 | 1,245 (94 %) | 33 | 46 | 0 |
-| of these the 58 areas that are there | 1,288 | 1,222 (94 %) | 33 | 33 | 0 |
-| and those still to come | 36 | 23 (63 %) | 0 | 13 | 0 |
+| All, after wave 8 | 1,421 | 1,351 (95 %) | 35 | 35 | 0 |
+| of these the 66 areas that are there | 1,388 | 1,329 (95 %) | 35 | 24 | 0 |
+| and those still to come | 33 | 22 (66 %) | 0 | 11 | 0 |
 
-`quod-all everyday NAME` shows the questions of one area that have no right answer, and `quod-all everyday each` every question. Whoever builds an area begins there. The rules of the reader and the areas of waves 2 to 7 were written with this list in sight, so it says how much of the everyday is covered, and nothing about questions that nobody thought of. For those, 200 fresh questions with their answers were put to wave 7 once, before anything was repaired after them: 177 right, 1 refused, 21 not understood, 1 wrong. The wrong one, the angle of a slope of 1 in 12, and most of the others are repaired since.
+`quod-all everyday NAME` shows the questions of one area that have no right answer, and `quod-all everyday each` every question. Whoever builds an area begins there. The rules of the reader and the areas of waves 2 to 8 were written with this list in sight, so it says how much of the everyday is covered, and nothing about questions that nobody thought of. For those, 200 fresh questions with their answers were put to wave 7 once, before anything was repaired after them: 177 right, 1 refused, 21 not understood, 1 wrong. The wrong one, the angle of a slope of 1 in 12, and most of the others are repaired since. Another 200 were put to wave 8 in the same way: 165 right, 3 refused, 31 not understood, 1 wrong. The wrong one, *how many litres per 100 km is 40 mpg*, which was answered in gallons, and 26 of the others are repaired since.
 
 Of the 466 features 58 are refused on purpose, and 77 wait without a wave.
 

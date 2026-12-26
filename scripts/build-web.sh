@@ -19,6 +19,6 @@ target/release/quod-split $T/quod_wasm.wasm $HOT web/core.wasm web/rest.wasm tar
 target/release/quod-split $T/quod_notebook.wasm web/notebook.wasm
 # What each area and each crate costs the first half, compressed; the build fails if the whole is above the limit. A new area
 # should cost it a few KB: docs/AREAS.md, "What an area costs"
-RUSTFLAGS= cargo run --profile quick -p quod-all -- size target/costs.tsv web/core.wasm 2600000
+RUSTFLAGS= cargo run --profile quick -p quod-all -- size target/costs.tsv web/core.wasm 3400000
 # The documentation: every example is worked out anew. It fails if one of them no longer gives what it did or a link leads nowhere
 RUSTFLAGS= cargo run --profile quick -p quod-all -- docs web/docs

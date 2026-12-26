@@ -59,7 +59,12 @@ They share one engine and one kind of result. Any answer of Ask opens as a noteb
 | Engineering | broad | first version: beams on two supports, sections, stresses, threads, gears, figures of materials with their range; no design approval, and no load that something "may" carry |
 | Measured values, statistical models | deep | first versions: error budgets, rounding, agreement; linear, logistic, Poisson and Cox models and survival curves on the columns of a table |
 | Control | very deep | first version: step, Bode, Nyquist, root locus, margins, for which gains a loop is stable, PID, state feedback |
-| Images | broad | later |
+| Images | broad | first version: open, size, crop, turn, scale, light and colour, blur, edges, comparing, QR and bar codes made and read; nothing guesses what a picture shows |
+| Circuits, systems in time | deep | first versions: direct and alternating current in fractions and letters, diodes and transistors by simple laws, what happens on switching; masses, tanks, heaters, motors and block diagrams with events. No Modelica files, no models of makers |
+| Steam, air, pipes | broad in special programs | first version: water and steam by IAPWS-IF97, damp air, pressure loss, pumps, ideal cycles; refrigerants later |
+| Programs with arrays in the notation of MATLAB | the original | first version: the everyday functions and plots of a small program, computed by Quod itself; no classes, windows or toolboxes |
+| Formulas as code | broad | first version: formulas and fits written for 16 languages, and lines of those languages read back with the meaning they have there |
+| Small worlds and lessons | broad in products for schools | first versions: fourteen simulations with sliders and their equations, twenty lessons with hints, marking and notes for the teacher |
 | Live feeds: weather, markets, sport | licensed data | not planned; needs paid sources and a server |
 
 ## Projects that stand alone
@@ -72,7 +77,7 @@ The number library, the plotter, the checker, the fact packs and the notebook fo
 2. **The foundation.** One kernel that every engine is written against, before any of them is joined to it: fast exact numbers, compact expressions, packed arrays, a real evaluator, assumptions, and results that carry their conditions and evidence.
 3. **Ask**: the new engines joined behind one box. The page is there: live graphs, steps, sources, links, use without a connection. Next: more questions understood.
 4. **Notebook** with live 2D and 3D graphics, and single-file documents.
-5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out. Waves 1 to 7 are built, but for income tax.
+5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out. Waves 1 to 8 are built, but for income tax.
 6. **Depth**, area by area after that, with a published score: solved, refused, wrong.
 
 "Better than Mathematica" is a claim to be earned with that score, so it is not made anywhere yet.

@@ -207,7 +207,8 @@ impl Gate<'_> {
         for (q, want) in e.examples {
             let over = self.s.reader.overlooked(q);
             self.check(over.is_empty(), || format!("{}: \"{q}\" has none of the signs and names of {}", a.name, over.join(" and ")));
-            let got = if q.contains('[') {
+            // A call or a list with calls, and not a = [1 2; 3 4], which is a program that people paste
+            let got = if q.split_once('[').is_some_and(|(before, _)| !before.trim_end().ends_with('=')) {
                 self.answer(&quod_expr::parse(q).unwrap_or(Expr::null()))
             } else {
                 let r = self.s.reader.read(q).readings;
