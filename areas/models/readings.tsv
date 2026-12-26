@@ -1,5 +1,6 @@
 survival curve of 77, 47, 81, 56, 80, 62+, 60+, 43+, 71+, 37+	SurvivalModelFit[{"" -> {{77, 1}, {47, 1}, {81, 1}, {56, 1}, {80, 1}, {62, 0}, {60, 0}, {43, 0}, {71, 0}, {37, 0}}}]	The curves ; The steps in figures ; What does censored mean?
 log-rank test drug: 6, 7+, 10; placebo: 1, 1, 2, 5+	LogRankTest[{"drug" -> {{6, 1}, {7, 0}, {10, 1}}, "placebo" -> {{1, 1}, {1, 1}, {2, 1}, {5, 0}}}]	
+log rank test A: 5, 8, 12+ B: 1, 2, 3	LogRankTest[{"A" -> {{5, 1}, {8, 1}, {12, 0}}, "B" -> {{1, 1}, {2, 1}, {3, 1}}}]	
 odds ratio 20 of 100 and 10 of 100	OddsRatio[{{20, 100}, {10, 100}}]	Odds ratio or relative risk?
 odds ratio of 20/100 vs 10/100	OddsRatio[{{20, 100}, {10, 100}}]	Odds ratio or relative risk?
 relative risk 27 of 122 and 44 of 487	RelativeRisk[{{27, 122}, {44, 487}}]	Odds ratio or relative risk?
@@ -7,3 +8,13 @@ tukey test 24.5, 23.5, 26.4 and 28.4, 34.2, 29.5 and 26.1, 28.3, 24.3	TukeyTest[
 what is an odds ratio	ModelTerm["odds ratio"] ; WordDefinition["odds ratio", 6]	Which model for what
 what is a confounder	ModelTerm["confounder"] ; WordDefinition["confounder", 6]	Synonyms ; Which model for what
 which regression model should i use	ModelGuide[]	
+adjusted r squared with r2 = 0.8, n = 20 and 3 predictors	AdjustedRSquared[4/5, 20, 3]	
+aic with log likelihood -120 and 3 parameters	AkaikeCriterion[-120, 3]	
+vif if r squared is 0.9	VarianceInflation[9/10]	
+odds ratio for a logistic coefficient of 0	OddsOfCoefficient[0]	
+probability from a logistic model with intercept -2 and slope 0.5 at x = 4	LogisticChance[-2, 1/2, 4]	
+which model fits better, one with AIC 210 or one with AIC 215	CompareAIC[210, 215]	
+herd immunity threshold for r0 = 2.5	HerdImmunity[5/2]	
+what percentage must be vaccinated for herd immunity with r0 = 15	HerdImmunity[15]	As a decimal
+how many people get infected in the end if r0 is 1.5	EpidemicSize[3/2]	
+how many people catch it in the end when r0 is 3	EpidemicSize[3]	

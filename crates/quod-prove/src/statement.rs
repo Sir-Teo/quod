@@ -57,6 +57,7 @@ pub struct Statement {
 }
 /// A sum with dots is `DotSum[t, {k, a, n}, "as typed"]`
 pub const DOTS: &str = "DotSum";
+pub const FACTORIAL: &str = "Factorial";
 
 impl Rel {
     pub fn sign(self) -> &'static str { match self { Rel::Eq => "=", Rel::Ne => "≠", Rel::Lt => "<", Rel::Le => "≤", Rel::Gt => ">", Rel::Ge => "≥" } }
@@ -68,12 +69,17 @@ impl Rel {
 }
 
 // ---------- in words ----------
+/// Whether the first bracket is closed by the last one: `(a + b)`, but not `(a)/(b)`
+fn outer(t: &str) -> bool {
+    let mut open = 0;
+    t.starts_with('(') && t.ends_with(')') && t.char_indices().all(|(k, c)| { open += match c { '(' => 1, ')' => -1, _ => 0 }; open > 0 || k + 1 == t.len() })
+}
 /// A formula as people write it
 pub fn say(e: &Expr) -> String {
     let typed = |t: &Expr| if let Some([a]) = t.args_of("Sqrt") { Some(Expr::sym(&format!("√({})", say(a)))) } else if let Some([a]) = t.args_of("Abs") { Some(Expr::sym(&format!("|{}|", say(a)))) } else { t.args_of(DOTS).and_then(|a| a[2].as_str().map(|s| Expr::sym(&format!("({s})")))) };
     let mut t = quod_expr::powers(&e.rebuild_with(&typed, &mut |t| t).to_string()).replace(" == ", " = ");
     // A sum with dots alone on its side needs no bracket
-    if e.args_of(DOTS).is_some() { t = t.trim_start_matches('(').trim_end_matches(')').into(); if t.matches('(').count() > t.matches(')').count() { t.push(')'); } }
+    if e.args_of(DOTS).is_some() { while outer(&t) { t = t[1..t.len() - 1].into(); } }
     t
 }
 impl Claim {
@@ -114,6 +120,7 @@ impl Claim {
                 Claim::Whole(e) => format!("{} is not a whole number", say(e)),
                 Claim::Prime(e) => format!("{} is not prime", say(e)),
                 Claim::Divides(a, b) => format!("{} does not divide {}", say(a), say(b)),
+                Claim::NoRoot(k) => format!("√{k} is a fraction"),
                 c => format!("it is not so that {}", c.say()),
             },
             Claim::Iff(p, q) => format!("{} if and only if {}", p.part(), q.part()),
@@ -271,6 +278,20 @@ impl Lower {
                 self.roots.push(Root { name: n, says: and(&call("Real", &[&u]), &and(&le(&number(0), &u), &is)), of: e.clone() });
                 Some(u)
             }
+            // n! is the function with F(0) = 1 and F(k + 1) = (k + 1) F(k)
+            (FACTORIAL, [n]) => {
+                let n = self.term(n)?;
+                if let Some(s) = self.sums.iter().find(|s| s.0.head_name() == Some(FACTORIAL)) { return Some(name(&s.1.name).apply(&n)) }
+                let letter = match &self.k { Some(k) => k.clone(), None => self.fresh(&["k", "j", "h", "u"])? };
+                self.k = Some(letter.clone());
+                let s = self.fresh(&["F", "P", "H", "G"])?;
+                let (f, v) = (name(&s), name(&letter));
+                let up = plus(&v, &number(1));
+                let next = times(&up, &f.apply(&v));
+                let step = imp(&call("Nat", &[&v]), &eq(&f.apply(&up), &next));
+                self.sums.push((e.clone(), Sum { name: s, first: number(1), step: all(&letter, &step), next }));
+                Some(f.apply(&n))
+            }
             (DOTS, [t, range, _]) => {
                 let [k, from, to] = range.args() else { return None };
                 // The sums to n and to n + 1 are two values of one function
@@ -396,6 +417,7 @@ pub fn value(e: &Expr, at: &Values) -> Option<Rat> {
         }
         "Sqrt" => root(&value(&a[0], at)?),
         "Abs" => Some(value(&a[0], at)?.abs()),
+        FACTORIAL => { let n = value(&a[0], at)?.to_i64().filter(|n| (0..=400).contains(n))?; (2..=n).try_fold(Rat::from(1), |s, k| small(&s * &k.into())) }
         DOTS => {
             let [k, from, to] = a[1].args() else { return None };
             let (from, to) = (from.as_i64()?, value(to, at)?.to_i64()?);

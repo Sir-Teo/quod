@@ -15,14 +15,45 @@ pub enum Reading {
     Two(String, String),
     /// `there are infinitely many primes`, or that there are not
     Primes(bool),
-    /// There are only finitely many even primes, or there is no end of them
-    EvenPrimes(bool),
-    /// Nobody has settled it so far
+    /// Another statement settles it
+    By(&'static By),
+    /// What can be said where nothing is proved here
     Open(&'static str),
+    /// It is wrong, and this is an example
+    Fails(&'static str),
 }
+/// A sentence that is no formula, and the statement that stands behind it
+#[derive(PartialEq, Debug)]
+pub struct By {
+    /// The statement that is proved
+    pub proved: &'static str,
+    /// The sentence, and what the proved statement says about it
+    pub reading: &'static str,
+    pub says: &'static str,
+    /// It follows, and not: its opposite does
+    pub yes: bool,
+    pub notes: &'static [&'static str],
+}
+const EVEN: By = By {
+    proved: "if p is prime and p is even then p = 2", reading: "there are only finitely many even primes", says: "every even prime is 2, so there is only one", yes: true,
+    notes: &["2 divides every even number.", "Only 1 and the prime itself divide a prime. So if 2 divides it, it is 2."],
+};
+const NEXT: By = By {
+    proved: "n + 1 is a whole number and n + 1 > n for every natural number n", reading: "there is no largest natural number", says: "for every natural number n, n + 1 is a whole number above it", yes: true,
+    notes: &["Take any natural number n. Then n + 1 is one too, and it is larger. So no n is the largest."],
+};
+const ODD: By = By {
+    proved: "2*n + 1 is odd and 2*n + 1 > n for every natural number n", reading: "there are infinitely many odd numbers", says: "for every natural number n, 2n + 1 is odd and above it", yes: true,
+    notes: &["Take any natural number n. Then 2n + 1 is odd, and it is larger. So no odd number is the last one."],
+};
+const EVENS: By = By {
+    proved: "2*n + 2 is even and 2*n + 2 > n for every natural number n", reading: "there are infinitely many even numbers", says: "for every natural number n, 2n + 2 is even and above it", yes: true,
+    notes: &["Take any natural number n. Then 2n + 2 is even, and it is larger. So no even number is the last one."],
+};
+const NESTED: &str = "Here one part says \"for every\" and another \"there is\", and which of them comes first makes a difference: every number has a larger one, but no number is larger than all. Quod does not settle such statements yet. It does settle those that say only \"for every\" or only \"there is\".";
 /// Why a piece could not be read
 #[derive(Debug)]
-enum Stop { Word(String), No }
+enum Stop { Word(String), No, Kind(&'static str) }
 type Got<T> = Result<T, Stop>;
 
 /// None if this is no statement
@@ -34,14 +65,25 @@ pub fn read(text: &str) -> Option<Reading> {
     let mut t = tidy(text);
     let mut asked = false;
     if t.contains('|') { t = bars(&t); }
-    for w in ["prove that ", "prove: ", "prove ", "show that ", "show: ", "is it true that ", "is it right that ", "is it correct that ", "true or false: ", "true or false, ", "can you prove that ", "does it hold that ", "proof that ", "verify that "] {
+    if let Some(e) = strip_end_low(&t, &[" prove it", " prove this", " can you prove it", " can you prove this", " proof"]) { t = e; asked = true; }
+    for w in ["prove by induction that ", "prove by induction: ", "prove by induction ", "show by induction that ", "prove that ", "prove: ", "prove ", "show that ", "show: ", "is it true that ", "is it right that ", "is it correct that ", "true or false: ", "true or false, ", "can you prove that ", "does it hold that ", "proof that ", "verify that "] {
         if let Some(r) = strip(&t, w) { t = r; asked = true; break }
     }
+    for (a, b) in [("is there ", "there is "), ("are there ", "there are ")] { if let Some(r) = strip(&t, a) { t = format!("{b}{r}"); } }
     if let Some(r) = famous(&t.to_ascii_lowercase()) { return Some(r) }
+    if let Some(r) = named(&t.to_ascii_lowercase()).filter(|_| asked) { t = r.into(); }
+    // `the triangle inequality |a + b| <= |a| + |b|`: what is written counts, and not the name
+    if let Some(r) = ["the triangle inequality ", "triangle inequality ", "the am-gm inequality ", "bernoulli's inequality "].iter().find_map(|w| strip(&t, w)).filter(|r| r.contains(['<', '>', '≤', '≥'])) { t = r; }
+    if let Some(r) = parity(&t) { t = r; asked = true; }
+    if let Some(r) = is_every(&t.replacen(" always ", " ", 1)) { t = r; asked = true; if let Some(r) = famous(&t.to_ascii_lowercase()) { return Some(r) } }
+    let low = t.to_ascii_lowercase();
+    if ["for all ", "for every ", "for each ", "for any "].iter().any(|w| low.starts_with(w)) && [" there is ", " there exists ", " there are "].iter().any(|w| low.contains(w)) { return Some(Reading::Open(NESTED)) }
+    if let Some(r) = t.strip_suffix(" irrational").filter(|r| asked && ROOTS.iter().any(|w| strip(r, w).is_some()) && !r.ends_with(" is") && !r.ends_with(" is not")) { t = format!("{r} is irrational"); }
+    t = ordered(&t);
     for (a, b) in [(" is never negative", " >= 0"), (" is not negative", " >= 0"), (" is never positive", " <= 0"), (" is not positive", " <= 0"), (" is always ", " is ")] { if t.contains(a) && !t.starts_with("if ") { t = t.replace(a, b); } }
-    if t.contains("sum of ") { t = t.replace(" equals ", " is ").replace(" is equal to ", " is "); }
+    if t.contains("sum of ") { t = t.replace("sum of first ", "sum of the first ").replace(" equals ", " is ").replace(" is equal to ", " is "); }
     if let Some(r) = unnamed(&t) { t = r; }
-    if let Some((e, p)) = strip(&t, "is ").as_deref().and_then(|r| r.split_once(" always ")) { t = format!("{e} is {p}"); asked = true; }
+    if let Some((e, p)) = strip(&t, "is ").as_deref().and_then(|r| r.split_once(" always ")) { t = format!("{e} is {p}"); asked = true; if let Some(r) = famous(&t.to_ascii_lowercase()) { return Some(r) } }
     // `no even number above 2 is prime` says it of every one
     if let Some(r) = strip(&t, "no ").filter(|r| r.matches(" is ").count() == 1 && !r.contains(" is not ")) { t = format!("every {}", r.replace(" is ", " is not ")); }
     if let Some(r) = squares(&t) { t = r; asked = true; }
@@ -62,7 +104,7 @@ pub fn read(text: &str) -> Option<Reading> {
     if let Some(w) = t.split(|c: char| !c.is_alphanumeric()).find(|w| w.len() > 1 && w.chars().all(|c| c.is_ascii_uppercase())) { return asked.then(|| Reading::Unread(w.into(), true)) }
     // Every letter stands for a real number here
     if t.to_ascii_lowercase().split(' ').any(|w| w == "complex") { return Some(Reading::Unread("complex".into(), asked || t.contains(" for ") || t.starts_with("for "))) }
-    let mut r = Reader { letters: vec![], given: vec![], asked, fresh: vec!["n", "m", "k", "j"], any: vec![], same: None, there: false, stronger: None, unless: false };
+    let mut r = Reader { letters: vec![], given: vec![], asked, fresh: vec!["n", "m", "k", "j"], any: vec![], every: false, same: None, there: false, stronger: None, unless: false };
     match r.sentence(&t) {
         Ok(claim) => {
             if let Some((a, b)) = two_ways(&t) { return Some(Reading::Two(a, b)) }
@@ -77,8 +119,9 @@ pub fn read(text: &str) -> Option<Reading> {
                     if not { s = s.opposite(); }
                     Some(Reading::Claim(s, r.asked))
                 }
-                Err(Stop::Word(w)) if r.asked => Some(Reading::Unread(w, true)), Err(_) => None }
+                Err(Stop::Word(w)) if r.asked => Some(Reading::Unread(w, true)), Err(Stop::Kind(w)) => Some(Reading::Open(w)), Err(_) => None }
         }
+        Err(Stop::Kind(w)) => Some(Reading::Open(w)),
         Err(Stop::Word(w)) if r.asked || known_function(&w) => Some(Reading::Unread(w, r.asked)),
         _ => None,
     }
@@ -111,8 +154,8 @@ pub fn line(text: &str, known: &[Letter]) -> Result<(Claim, Vec<Letter>), String
     if t.to_ascii_lowercase().starts_with("if ") { t = t.replacen(", then ", " then ", 1); }
     if let Some(w) = t.split(|c: char| !c.is_alphanumeric()).find(|w| w.len() > 1 && w.chars().all(|c| c.is_ascii_uppercase())) { return Err(format!("The word \"{w}\" was not understood")) }
     if let Some((a, b)) = two_ways(&t) { return Err(format!("This can be read in two ways: {a}, or {b}. Write the one that you mean")) }
-    let mut r = Reader { letters: known.to_vec(), given: vec![], asked: true, fresh: vec![], any: vec![], same: None, there: false, stronger: None, unless: false };
-    let no = |e: Stop| match e { Stop::Word(w) => format!("The word \"{w}\" was not understood"), Stop::No => "This was not understood. Write one claim on a line, such as \"n = 2k + 1\" or \"n^2 is odd\"".to_string() };
+    let mut r = Reader { letters: known.to_vec(), given: vec![], asked: true, fresh: vec![], any: vec![], every: false, same: None, there: false, stronger: None, unless: false };
+    let no = |e: Stop| match e { Stop::Kind(w) => w.into(), Stop::Word(w) => format!("The word \"{w}\" was not understood"), Stop::No => "This was not understood. Write one claim on a line, such as \"n = 2k + 1\" or \"n^2 is odd\"".to_string() };
     // `if p then q`: q, or p does not hold
     let when = strip(&t, "if ").and_then(|r| r.split_once(" then ").map(|(p, q)| (p.to_string(), q.to_string())));
     let claim = if let Some((p, q)) = when { let (p, q) = (r.claim(&p).map_err(no)?, r.claim(&q).map_err(no)?); Claim::Or(vec![p.negated(), q]) } else {
@@ -150,14 +193,76 @@ fn famous(t: &str) -> Option<Reading> {
     Some(match t.as_str() {
         "infinite primes" | "there are infinite primes" | "there are infinite many primes" | "there is no largest prime" | "there is no greatest prime" | "there is no biggest prime" | "there is no last prime" | "the number of primes is infinite" | "the primes are infinite" | "primes are infinite" | "the primes never end" | "there are not only finitely many primes" | "there is always a larger prime" => Reading::Primes(true),
         "there are finitely many primes" | "there are only finitely many primes" | "there is a largest prime" | "there is a greatest prime" | "there is a biggest prime" | "the number of primes is finite" | "there are not infinite primes" => Reading::Primes(false),
-        "there are infinite even primes" | "infinite even primes" | "there is always a larger even prime" => Reading::EvenPrimes(false),
-        "there are finitely many even primes" | "there are only finitely many even primes" | "there are not infinite even primes" | "there is only one even prime" | "there is just one even prime" | "2 is the only even prime" | "the only even prime is 2" => Reading::EvenPrimes(true),
+        "there are infinite even primes" | "infinite even primes" | "there is always a larger even prime" => Reading::By(&By { reading: "there are infinitely many even primes", yes: false, ..EVEN }),
+        "there are finitely many even primes" | "there are only finitely many even primes" | "there are not infinite even primes" | "there is only one even prime" | "there is just one even prime" | "2 is the only even prime" | "the only even prime is 2" => Reading::By(&EVEN),
+        "there is no largest natural number" | "there is no greatest natural number" | "there is no biggest natural number" | "there is no largest number" | "there is no biggest number" | "there is no greatest number" | "there is no largest whole number" | "there is no largest integer" | "there are infinite natural numbers" | "the natural numbers never end" => Reading::By(&NEXT),
+        "there are infinite odd numbers" | "there is no largest odd number" | "there is no biggest odd number" => Reading::By(&ODD),
+        "there are infinite even numbers" | "there is no largest even number" | "there is no biggest even number" => Reading::By(&EVENS),
+        "there is a largest natural number" | "there is a greatest natural number" | "there is a biggest natural number" | "there is a largest number" | "there is a biggest number" | "there is a greatest number" | "there is a largest whole number" | "there is a largest integer" => Reading::By(&By { reading: "there is a largest natural number", yes: false, ..NEXT }),
+        "for every natural number n there is a prime greater than n" | "for every natural number n there is a prime larger than n" | "for every natural number n there is a prime above n" | "for every n there is a prime greater than n" | "for every n there is a prime above n" | "for every number there is a larger prime" => Reading::Primes(true),
+        "the sum of two irrational numbers is irrational" | "the sum of two irrational numbers is always irrational" | "irrational plus irrational is irrational" => Reading::Fails("√2 and -√2 are irrational, and their sum is 0"),
+        "the difference of two irrational numbers is irrational" | "the difference of two irrational numbers is always irrational" => Reading::Fails("√2 is irrational, and √2 - √2 is 0"),
+        "the product of two irrational numbers is irrational" | "the product of two irrational numbers is always irrational" | "irrational times irrational is irrational" => Reading::Fails("√2 is irrational, and √2 · √2 is 2"),
+        "the sum of two irrational numbers is rational" => Reading::Fails("√2 is irrational, and √2 + √2 = √8 is so too"),
+        "the sum of a rational and an irrational number is irrational" | "the sum of a rational number and an irrational number is irrational" | "rational plus irrational is irrational" => Reading::Open("It is right, but no proof file is written here for it. The reason: if r and r + x are fractions, then x = (r + x) - r is one too, because the difference of two fractions is a fraction. So where x is irrational, r + x is as well."),
+        "every natural number greater than 1 has a prime divisor" | "every natural number above 1 has a prime divisor" | "every integer greater than 1 has a prime divisor" | "every integer greater than 1 has a prime factor" | "every number greater than 1 has a prime factor" | "every number above 1 has a prime factor" => Reading::Open("It is right, but no proof file is written here for it. The reason: take the smallest divisor of the number that is above 1. A divisor of it would be a smaller one of the number, so there is none, and it is prime."),
         "there are infinite odd primes" | "infinite odd primes" => Reading::Open("It is right, but no single proof of it is written here. Two that are: there are infinitely many primes, and every even prime is 2. So all primes but one are odd."),
         "there are infinite twin primes" | "there are infinite prime twins" | "there are infinite pairs of twin primes" | "there are only finitely many twin primes" => Reading::Open("Whether there are infinitely many pairs of primes such as 11 and 13 is an old question. Many believe so, and nobody has a proof so far."),
         "there is an odd perfect number" | "there is no odd perfect number" | "every perfect number is even" | "all perfect numbers are even" => Reading::Open("Nobody has found an odd perfect number, and nobody has proved so far that there is none."),
         "the riemann hypothesis" | "the riemann hypothesis is" => Reading::Open("Nobody has proved or refuted the hypothesis of Riemann so far."),
         _ => return None,
     })
+}
+/// Rules that people ask for by name, as formulas
+fn named(t: &str) -> Option<&'static str> {
+    Some(match t.trim_start_matches("the ") {
+        "triangle inequality" => "|x + y| <= |x| + |y| for all real x and y",
+        "reverse triangle inequality" => "|x - y| >= |x| - |y| for all real x and y",
+        "am-gm inequality" | "am gm inequality" | "am-gm" | "inequality of arithmetic and geometric means" | "inequality of the arithmetic and geometric mean" => "(a + b)/2 >= sqrt(a*b) for a >= 0 and b >= 0",
+        "bernoulli inequality" | "bernoulli's inequality" => "if x >= 0 and n is a natural number then (1 + x)^n >= 1 + n*x",
+        _ => return None,
+    })
+}
+/// `odd times odd is odd`, `even + odd = odd`
+fn parity(t: &str) -> Option<String> {
+    let t = t.to_ascii_lowercase();
+    let w: Vec<&str> = t.split(' ').collect();
+    let [a, op, b, is, c] = w[..] else { return None };
+    let kind = |w: &str| w == "odd" || w == "even";
+    let op = match op { "+" | "plus" | "and" => "sum", "-" | "minus" => "difference", "*" | "x" | "times" => "product", _ => return None };
+    let not = is == "isn't";
+    (kind(a) && kind(b) && kind(c) && (not || ["is", "=", "equals", "gives", "makes"].contains(&is))).then(|| format!("the {op} of a {a} number and a {b} number is {}{c}", if not { "not " } else { "" }))
+}
+const ROOTS: &[&str] = &["sqrt(", "sqrt ", "the square root of ", "square root of ", "root of "];
+/// `is every prime odd`, `are all multiples of 4 even`, `is the sum of two odd numbers even`: where the noun ends, `is` belongs
+fn is_every(t: &str) -> Option<String> {
+    let low = t.to_ascii_lowercase();
+    let r = ["is ", "are "].iter().find_map(|w| low.strip_prefix(w))?;
+    let r = &t[t.len() - r.len()..];
+    // `is the square of every even number divisible by 4` asks it of one that may be any
+    let one = ["the square of ", "the cube of ", "the double of "].iter().find_map(|w| r.strip_prefix(w).and_then(|n| ["every ", "each ", "any "].iter().find_map(|e| n.strip_prefix(e))).map(|n| format!("{w}{} {n}", if n.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" })));
+    let r = one.as_deref().unwrap_or(r);
+    // `is sqrt(2) irrational`
+    if let Some((s, w)) = r.rsplit_once(' ').filter(|(s, w)| (*w == "irrational" || *w == "rational") && ROOTS.iter().any(|r| strip(s, r).is_some())) { return Some(format!("{s} is {w}")) }
+    let all = ["every ", "each ", "any ", "all "].iter().find_map(|w| strip(r, w));
+    let many = all.is_none() && ["the sum of ", "the product of ", "the difference of ", "the square of ", "the cube of "].iter().any(|w| strip(r, w).is_some()) && [" two ", " three ", " four ", " five ", " a ", " an ", " any "].iter().any(|w| r.contains(w));
+    if all.is_none() && !many || r.contains(" is ") { return None }
+    let at = r.match_indices(' ').map(|m| m.0).filter(|k| (adjective(&r[k + 1..]) || strip(&r[k + 1..], "the sum of two prime").is_some() || strip(&r[k + 1..], "a sum of two prime").is_some()) && (many || all.as_ref().is_some_and(|a| a.len() + k > r.len() && noun(&a[..a.len() + k - r.len()]).is_ok()))).last()?;
+    Some(format!("{} is {}", &r[..at], &r[at + 1..]))
+}
+/// `for n below 20`, `for all x greater than 2`: a sign for the words behind a letter
+fn ordered(t: &str) -> String {
+    let w: Vec<&str> = t.split(' ').collect();
+    let (mut out, mut k): (Vec<&str>, usize) = (vec![], 0);
+    let letter = |t: &str| t.len() == 1 && t.starts_with(|c: char| c.is_ascii_alphabetic());
+    while k < w.len() {
+        out.push(w[k]);
+        k += 1;
+        if !letter(w[k - 1]) { continue }
+        let words: [(&[&str], &str); 14] = [(&["greater", "than", "or", "equal", "to"], ">="), (&["less", "than", "or", "equal", "to"], "<="), (&["not", "equal", "to"], "!="), (&["different", "from"], "!="), (&["not"], "!="), (&["below"], "<"), (&["less", "than"], "<"), (&["smaller", "than"], "<"), (&["above"], ">"), (&["greater", "than"], ">"), (&["larger", "than"], ">"), (&["bigger", "than"], ">"), (&["at", "least"], ">="), (&["at", "most"], "<=")];
+        if let Some((v, sign)) = words.iter().find(|(v, _)| w[k..].starts_with(v) && w.get(k + v.len()).is_some_and(|n| { let n = n.trim_end_matches([',', ':']); letter(n) || n.starts_with(|c: char| c == '-' || c.is_ascii_digit()) && n.parse::<f64>().is_ok() })) { out.push(sign); k += v.len(); }
+    }
+    out.join(" ")
 }
 fn known_function(w: &str) -> bool { ["sin", "cos", "tan", "log", "exp"].contains(&w) }
 
@@ -187,6 +292,8 @@ fn bars(t: &str) -> String {
     if open == 0 { out } else { t.into() }
 }
 fn strip(t: &str, w: &str) -> Option<String> { (t.is_char_boundary(w.len()) && t.len() > w.len() && t[..w.len()].eq_ignore_ascii_case(w)).then(|| t[w.len()..].trim().to_string()) }
+/// The same whatever the case, and without the stop before it
+fn strip_end_low(t: &str, ws: &[&str]) -> Option<String> { let low = t.to_ascii_lowercase(); ws.iter().find_map(|w| low.strip_suffix(w)).map(|r| t[..r.len()].trim_end_matches(['.', ',', ':', ';', ' ']).to_string()) }
 fn strip_end(t: &str, ws: &[&str]) -> Option<String> { ws.iter().find_map(|w| t.strip_suffix(w)).map(|t| t.trim().to_string()) }
 /// Pieces of t between the word, outside of brackets
 fn split<'a>(t: &'a str, w: &str) -> Vec<&'a str> {
@@ -227,6 +334,14 @@ fn noun(t: &str) -> Result<(Option<Sort>, Vec<Prop>), String> {
                 with.push(Prop::Than(rel, n.and_then(|n| n.parse().ok()).ok_or(w)?));
             }
             "prime" | "primes" => with.push(Prop::Prime),
+            // `prime between 24 and 28`: without the ends
+            "between" => {
+                let mut end = || words.next().and_then(|n| n.parse::<i64>().ok());
+                let (a, b) = (end(), words.next().filter(|w| *w == "and").and_then(|_| words.next()).and_then(|n| n.parse::<i64>().ok()));
+                let (Some(a), Some(b)) = (a, b) else { return Err(w.into()) };
+                with.extend([Prop::Than(Rel::Gt, a.min(b)), Prop::Than(Rel::Lt, a.max(b))]);
+            }
+            "divisible" => { let m = words.next().filter(|w| *w == "by").and_then(|_| words.next()).and_then(|m| m.parse().ok()).filter(|m| (1..1000).contains(m)).ok_or(w)?; with.push(Prop::Rest(m, 0)) }
             "multiple" | "multiples" => { let m = words.next().filter(|w| *w == "of").and_then(|_| words.next()).and_then(|m| m.parse().ok()).filter(|m| (1..1000).contains(m)).ok_or(w)?; with.push(Prop::Rest(m, 0)) }
             _ => return Err(w.into()),
         }
@@ -296,6 +411,8 @@ struct Reader {
     fresh: Vec<&'static str>,
     /// Letters for `a number`, of which nobody said what kind of number it is
     any: Vec<Arc<str>>,
+    /// Some letters are said to stand for every number
+    every: bool,
     /// The subject that several properties share, as in `every whole number is even or odd`: it stands for one number and not for two
     same: Option<(String, Option<Expr>)>,
     /// The sentence says that there are such letters
@@ -378,12 +495,22 @@ impl Reader {
         self.asked = true;
         let (none, t) = match strip(t, "no ") { Some(r) => (true, r), None => (false, article(t).to_string()) };
         let (who, what) = [" with ", " such that ", " so that ", " for which ", " where "].iter().find_map(|w| t.split_once(w)).unwrap_or((&t, ""));
-        // "if a < b then there is an x between them" speaks of an x for every a and b. A statement here is about all of its letters or
-        // says that there are such letters, and it must not be taken for the second
-        if !none && !(self.letters.is_empty() && self.given.is_empty()) { return Err(Stop::Word("there is".into())) }
+        // "for every x there is y" and "if a < b then there is an x between them" speak of a y for every x. A statement here is about all
+        // of its letters or says that there are such letters, and it must not be taken for the second
+        if !none && (self.every || !self.letters.is_empty() || !self.given.is_empty()) || [" for all ", " for every ", " for any ", " for each "].iter().any(|w| format!(" {t}").to_ascii_lowercase().contains(w)) { return Err(Stop::Kind(NESTED)) }
+        let before: Vec<Arc<str>> = self.letters.iter().map(|l| l.name.clone()).collect();
         let mut says = vec![];
         match groups(who).filter(|v| v.iter().all(|g| g.more.is_empty())) {
-            Some(_) => { self.whose(who)?; says.append(&mut self.given); }
+            Some(v) => {
+                let given = std::mem::take(&mut self.given);
+                self.whose(who)?;
+                says.append(&mut self.given);
+                if !what.is_empty() { says.extend(self.conditions(what)?); }
+                self.given.splice(0..0, given);
+                // `there is y with x*y = 1`: nobody said for which x
+                let mine = |x: &Arc<str>| v.iter().any(|g| g.names.iter().any(|n| **n == **x)) || none && (self.every || before.contains(x));
+                if !says.iter().flat_map(Claim::formulas).flat_map(symbols).all(|x| mine(&x)) { return Err(Stop::Kind("The sentence says that there is one letter, and speaks of another one without a word about it. Say for both that there are such numbers, as in \"there are whole numbers a and b with 3a + 5b = 1\", or put a number in the place of the other letter.")) }
+            }
             None => {
                 let (sort, with) = noun(who).map_err(Stop::Word)?;
                 // `a whole number with n^2 = 49`: the letter is the one that is spoken of
@@ -393,15 +520,16 @@ impl Reader {
                 let x = match &v[..] { [] => self.new_letter(Sort::Real)?, [x] => Expr::sym(x), _ => return Err(Stop::No) };
                 self.letter(&x.to_string(), sort.unwrap_or(Sort::Real));
                 says.extend(with.iter().map(|p| p.of(&x)));
+                if !what.is_empty() { says.extend(self.conditions(what)?); }
             }
         }
-        if !what.is_empty() { says.extend(self.conditions(what)?); }
         if says.is_empty() { return Err(Stop::No) }
         self.there = !none;
         if none { let last = says.pop().ok_or(Stop::No)?; self.given.append(&mut says); return Ok(last.negated()) }
         Ok(if says.len() == 1 { says.remove(0) } else { Claim::And(says) })
     }
     fn whose(&mut self, t: &str) -> Got<()> {
+        self.every = true;
         for g in groups(t).ok_or(Stop::No)? {
             for n in &g.names {
                 // Without a kind it is decided by what is said about it
@@ -509,17 +637,19 @@ impl Reader {
     }
     fn is_a(&mut self, s: &str, never: bool, what: &str) -> Got<Claim> {
         let num = |t: &str| t.trim().parse::<i64>().ok().filter(|n| (1..1000).contains(n)).ok_or(Stop::No);
-        for (w, r) in [("above ", Rel::Gt), ("greater than ", Rel::Gt), ("larger than ", Rel::Gt), ("bigger than ", Rel::Gt), ("below ", Rel::Lt), ("less than ", Rel::Lt), ("smaller than ", Rel::Lt), ("at least ", Rel::Ge), ("at most ", Rel::Le)] {
+        for (w, r) in [("greater than or equal to ", Rel::Ge), ("less than or equal to ", Rel::Le), ("above ", Rel::Gt), ("greater than ", Rel::Gt), ("larger than ", Rel::Gt), ("bigger than ", Rel::Gt), ("below ", Rel::Lt), ("less than ", Rel::Lt), ("smaller than ", Rel::Lt), ("at least ", Rel::Ge), ("at most ", Rel::Le)] {
             if let Some(t) = strip(what, w).filter(|_| !never) { return Ok(Claim::Rel(r, self.about(s)?, self.formula(&t)?)) }
         }
         let typed = what;
         let low = what.to_ascii_lowercase();
         let what = low.as_str();
         match what { "positive" => return Ok(Claim::Rel(if never { Rel::Le } else { Rel::Gt }, self.about(s)?, Expr::from(0))), "negative" => return Ok(Claim::Rel(if never { Rel::Ge } else { Rel::Lt }, self.about(s)?, Expr::from(0))), "zero" | "0" => return Ok(Claim::Rel(if never { Rel::Ne } else { Rel::Eq }, self.about(s)?, Expr::from(0))), _ => {} }
-        if (what == "irrational" && !never) || (what == "rational" && never) || what == "an irrational number" {
+        if ["irrational", "rational", "an irrational number", "a rational number", "a fraction"].contains(&what) && ROOTS.iter().any(|w| strip(s, w).is_some()) || what == "irrational" && !never || what == "rational" && never {
+            let not = (what.contains("irrational")) == never;
             let k = s.to_ascii_lowercase();
-            let k = ["sqrt(", "sqrt ", "the square root of ", "square root of ", "root of "].iter().find_map(|w| k.strip_prefix(w)).ok_or(Stop::Word("irrational".into()))?;
-            return Ok(Claim::NoRoot(k.trim_end_matches(')').trim().parse().ok().filter(|k| (0..1_000_000).contains(k)).ok_or(Stop::Word("irrational".into()))?));
+            let k = ROOTS.iter().find_map(|w| k.strip_prefix(w)).ok_or(Stop::Word("irrational".into()))?;
+            let c = Claim::NoRoot(k.trim_end_matches(')').trim().parse().ok().filter(|k| (0..1_000_000).contains(k)).ok_or(Stop::Word("irrational".into()))?);
+            return Ok(if not { c.negated() } else { c });
         }
         let e = self.about(s)?;
         let rest = |of, by, rest| Ok(Claim::Rest { of, by, rest, never });
@@ -697,7 +827,7 @@ impl Reader {
         let from_0 = |x: &Arc<str>| given.iter().any(|g| matches!(g, Claim::Rel(Rel::Gt | Rel::Ge, a, b) if a.as_sym().is_some_and(|s| *s.name() == **x) && b.as_rat().is_some_and(|r| !r.is_neg())));
         let below_0 = |x: &Arc<str>| given.iter().any(|g| matches!(g, Claim::Rel(r, a, b) if a.as_sym().is_some_and(|s| *s.name() == **x) && (matches!(r, Rel::Lt | Rel::Le) || b.as_rat().is_some_and(|b| b.is_neg()))));
         for e in all().flat_map(Claim::formulas) { e.any(&mut |t| {
-            let (n, sum) = match (t.head_name(), t.args()) { (Some("Power"), [_, n]) => (Some(n.clone()), false), (Some(DOTS), [_, r, _]) => (r.args().get(2).cloned(), true), _ => (None, false) };
+            let (n, sum) = match (t.head_name(), t.args()) { (Some(FACTORIAL), [n]) => (Some(n.clone()), true), (Some("Power"), [_, n]) => (Some(n.clone()), false), (Some(DOTS), [_, r, _]) => (r.args().get(2).cloned(), true), _ => (None, false) };
             for x in n.iter().flat_map(symbols) { if let Some(l) = letters.iter_mut().find(|l| l.name == x) {
                 let said = self.letters.iter().find(|l| l.name == x).map(|l| l.sort);
                 if said.is_none() && !sum && below_0(&x) { l.sort = Sort::Whole; }
@@ -705,6 +835,11 @@ impl Reader {
             } }
             false
         }); }
+        // Who asks for primes "for n below 20" counts, and does not think of numbers below 0
+        for l in &mut letters { if l.sort == Sort::Whole && counted(&l.name) && !self.letters.iter().any(|x| x.name == l.name) && all().any(|c| { let mut prime = false; c.each(&mut |c| if let Claim::Prime(e) = c { prime |= e.as_sym().is_none() && symbols(e).contains(&l.name) }); prime }) && given.iter().any(|g| matches!(g, Claim::Rel(Rel::Lt | Rel::Le, a, b) if a.as_sym().is_some_and(|s| *s.name() == *l.name) && b.as_rat().is_some_and(|r| !r.is_neg()))) { l.sort = Sort::Natural; } }
+        // n! has a meaning here for natural numbers only
+        let real = |x: &Arc<str>| letters.iter().any(|l| l.name == *x && l.sort == Sort::Real);
+        if all().flat_map(Claim::formulas).any(|e| e.any(&mut |t| t.args_of(FACTORIAL).is_some_and(|a| symbols(&a[0]).iter().any(real)))) { return Err(Stop::Kind("n! is read here for natural numbers n only, and this speaks of real ones.")) }
         Ok(Statement { there: self.there, letters, given, added: 0, claim })
     }
 }
@@ -793,7 +928,7 @@ fn check(e: &Expr) -> Got<()> {
     match (e.head_name(), e.args()) {
         (Some("Plus" | "Times"), a) => a.iter().try_for_each(check),
         (Some("Power"), [b, n]) => { check(b)?; if n.as_rat().is_some_and(|r| !r.is_int()) { return Err(Stop::Word(quod_expr::powers(&e.to_string()))) } check(n) }
-        (Some("Sqrt" | "Abs"), [a]) => check(a),
+        (Some("Sqrt" | "Abs" | FACTORIAL), [a]) => check(a),
         (Some(DOTS), [t, r, _]) => { check(t)?; r.args().iter().try_for_each(check) }
         (Some(h), _) => Err(Stop::Word(h.to_ascii_lowercase())),
         _ => Err(Stop::Word(e.to_string())),

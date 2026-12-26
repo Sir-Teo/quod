@@ -6,11 +6,11 @@ use quod_area::fold;
 use quod_expr::Expr;
 
 /// Things that people measure or measure with, and words that carry nothing.
-const FILL: &[&str] = &[
+pub const FILL: &[&str] = &[
     "a", "an", "the", "i", "we", "you", "my", "our", "your", "it", "its", "it's", "this", "that", "of", "for", "in", "on", "at", "to", "is", "are", "was", "were", "be", "do", "does", "did", "have", "has", "had", "got", "get", "gets", "gave", "gives", "give", "and", "then", "again", "or", "but", "with", "as", "if", "when", "while", "from", "by", "so", "can", "could", "should", "would", "will", "must", "need", "there", "here", "me", "us", "they", "them", "these", "those", "one", "each", "other",
     "what", "what's", "whats", "how", "which", "find", "calculate", "tell", "please", "show", "big", "large", "much", "many", "often", "well", "good", "far", "result", "results", "value", "values", "measured", "measure", "measuring", "measurement", "measurements", "measures", "reading", "readings", "reads", "read", "shows", "showed", "says", "said", "found", "obtained", "same", "thing", "object", "something",
-    "desk", "table", "board", "rod", "stick", "wire", "string", "pencil", "book", "box", "stone", "ball", "coin", "block", "bar", "piece", "sample", "samples", "scale", "scales", "balance", "ruler", "tape", "thermometer", "voltmeter", "multimeter", "ammeter", "meter", "instrument", "device", "sensor", "stopwatch", "watch", "clock", "pendulum", "lab", "labs", "laboratory", "laboratories", "group", "groups", "student", "students", "team", "teams", "person", "people", "experiment", "experiments", "experimental", "two", "three", "four", "five",
-    "length", "mass", "weight", "time", "voltage", "current", "temperature", "distance", "height", "density", "speed", "gravity", "g",
+    "desk", "table", "kitchen", "certificate", "sprinter", "runner", "hand", "by", "board", "rod", "stick", "wire", "string", "pencil", "book", "box", "stone", "ball", "coin", "block", "bar", "piece", "sample", "samples", "scale", "scales", "balance", "ruler", "tape", "thermometer", "voltmeter", "multimeter", "ammeter", "meter", "instrument", "device", "sensor", "stopwatch", "watch", "clock", "pendulum", "lab", "labs", "laboratory", "laboratories", "group", "groups", "student", "students", "team", "teams", "person", "people", "experiment", "experiments", "experimental", "two", "three", "four", "five",
+    "length", "mass", "weight", "time", "voltage", "current", "temperature", "distance", "height", "density", "speed", "gravity", "g", "volume", "radius",
 ];
 const TRUE: &[&str] = &["true", "actual", "real", "really", "actually", "accepted", "exact", "correct", "expected", "theoretical", "literature", "should", "supposed", "book", "textbook"];
 const MISS: &[&str] = &["error", "percent", "percentage", "relative", "absolute", "off", "wrong", "deviation"];
@@ -18,8 +18,12 @@ const AGREE: &[&str] = &["agree", "agrees", "agreement", "consistent", "compatib
 const MEAN: &[&str] = &["average", "averages", "mean", "weighted", "weights", "weight", "their", "combine", "combined", "combining", "merge", "best", "estimate", "error", "errors", "uncertainty", "uncertainties", "them", "these", "into", "independent"];
 const AGAIN: &[&str] = &["error", "uncertainty", "mean", "average", "standard", "best", "estimate", "long", "heavy", "times", "twice", "repeated", "repeatedly", "weighed", "timed", "trials", "seconds", "thick", "wide", "high", "tall"];
 const STACK: &[&str] = &["together", "stack", "stacked", "glued", "row", "pile", "piled", "end", "total", "long", "thick", "tall", "high", "tolerance", "overall", "thickness", "joined", "boards", "plates", "parts", "pieces", "blocks", "discs", "washers", "spacers", "bricks", "tiles", "rods", "sheets", "layers", "books", "boxes", "sticks", "planks", "bars"];
-const DEVICE: &[&str] = &["accuracy", "accurate", "error", "wrong", "uncertainty", "off", "limit"];
+const DEVICE: &[&str] = &["accuracy", "absolute", "accurate", "error", "wrong", "uncertainty", "off", "limit"];
 const DIGITS: &[&str] = &["digits", "digit", "figures", "significant", "decimals", "decimal", "places", "round", "rounded", "report", "write", "correctly", "properly", "sensible"];
+const STEP: &[&str] = &["resolution", "division", "divisions", "graduation", "graduations", "marks", "steps", "step", "smallest", "uncertainty", "error", "standard"];
+const ONCE: &[&str] = &["single", "one", "reading", "measurement", "value", "standard", "uncertainty", "error", "deviation", "sd", "scatter"];
+const WIDER: &[&str] = &["expanded", "uncertainty", "standard", "k", "=", "coverage", "factor", "certificate", "calibration"];
+const SHARE: &[&str] = &["accurate", "within", "uncertainty", "error", "percentage", "percent", "relative", "fractional", "accuracy"];
 const SMALL: &[&str] = &["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 
 struct Told { values: Vec<Expr>, gaps: Vec<Vec<String>> }
@@ -58,6 +62,7 @@ pub fn story(t: &str) -> Option<Expr> {
     // Between equal readings stands nothing but a comma or "and"
     let row = |n: usize| gaps[1..n].iter().all(|g| g.iter().all(|w| ["and", "then", "again", "or"].contains(&&w[..])));
     match &values[..] {
+        [_] if off == 0 && any(&["single", "one"]) && any(&["reading", "measurement", "value"]) && any(&["uncertainty", "error", "deviation", "sd", "scatter"]) && only(&[ONCE]) => make("MeasuringTerm", vec![s("one reading")]),
         // 9.6 where 9.81 is right
         [a, b] if off < 2 && !share(a) && !share(b) && any(MISS) && only(&[MISS, TRUE]) => {
             // "9.81 is the true value": the word stands behind its value
@@ -85,11 +90,17 @@ pub fn story(t: &str) -> Option<Expr> {
             (2..=200).contains(&n).then(|| Expr::call("ToleranceStack", vec![Expr::list(vec![v.clone(); n as usize])]))
         }
         [a, b] if off == 0 && share(a) != share(b) && any(&["accuracy", "accurate"]) && only(&[DEVICE]) => { let (p, v) = if share(a) { (a, b) } else { (b, a) }; make("InstrumentAccuracy", vec![v.clone(), p.clone()]) }
+        // 100.0021 g with expanded uncertainty 0.0008 g at k = 2
+        [.., u, k] if off == 0 && values.len() < 4 && unit_of(k).is_empty() && !unit_of(u).is_empty() && any(&["expanded"]) && any(&["standard"]) && only(&[WIDER]) && gaps[values.len() - 1].iter().any(|w| w == "k" || w == "factor") => make("StandardFromExpanded", vec![u.clone(), k.clone()]),
+        [u] if off == 0 && any(&["resolution", "division", "divisions", "graduation", "graduations"]) && any(&["uncertainty", "error"]) && only(&[STEP]) => make("ResolutionUncertainty", vec![u.clone()]),
+        // 250 g, accurate to 2 g: what percentage is that?
+        [v, e] if off == 0 && !share(e) && unit_of(e) == unit_of(v) && any(&["percentage", "percent", "relative", "fractional"]) && gaps[1].iter().any(|w| ["accurate", "within", "uncertainty"].contains(&&w[..])) && only(&[SHARE]) => make("RelativeUncertainty", vec![quod_area::unit::quantity(Expr::call("Around", vec![inner(v).clone(), inner(e).clone()]), unit_of(v))]),
+        [v] if off == 0 && words.contains(&"pi") && any(MISS) && only(&[MISS, TRUE, &["pi"]]) => make("MeasurementError", vec![v.clone(), Expr::real(std::f64::consts::PI)]),
         [v] if off == 1 && any(&["digits", "digit", "figures", "decimals", "places", "round"]) && only(&[DIGITS]) => make("RoundMeasurement", vec![v.clone()]),
         _ => None,
     }
 }
-const CALLS: &[&str] = &["MeasurementError", "MeasurementsAgree", "CombineMeasurements", "RepeatedMeasurement", "ToleranceStack", "InstrumentAccuracy", "RoundMeasurement"];
+const CALLS: &[&str] = &["MeasurementError", "MeasurementsAgree", "CombineMeasurements", "RepeatedMeasurement", "ToleranceStack", "InstrumentAccuracy", "RoundMeasurement", "StandardFromExpanded", "ResolutionUncertainty", "RelativeUncertainty", "MeasuringTerm"];
 fn call(e: &Expr) -> &Expr { e.args_of("Findings").and_then(|r| r.first()?.args_of("Hold")?.first()).unwrap_or(e) }
 pub fn is_story(e: &Expr) -> bool { call(e).head_name().is_some_and(|h| CALLS.contains(&h)) }
 /// Said with all that was taken from the sentence.
@@ -103,6 +114,10 @@ pub fn said(e: &Expr) -> String {
         "RepeatedMeasurement" => format!("the same thing measured several times: {}", v(0)),
         "ToleranceStack" => format!("parts in a row: {}", v(0)),
         "InstrumentAccuracy" => format!("a reading of {} with an accuracy of {} of the reading", v(0), v(1)),
+        "StandardFromExpanded" => format!("the standard uncertainty from the expanded uncertainty {} with k = {}", v(0), v(1)),
+        "ResolutionUncertainty" => format!("the uncertainty from steps of {}", v(0)),
+        "MeasuringTerm" => "what one reading alone says about its error".into(),
+        "RelativeUncertainty" => format!("the relative uncertainty of {}", v(0)),
         _ => format!("{} rounded as its error allows", v(0)),
     }
 }

@@ -245,7 +245,7 @@ fn page(s: &System, t: &str, j: Judged) -> Page {
                 _ if said.condition == Some(false) && st.is_some_and(quod_prove::hollow) => answer("Proved, but it says nothing", vec![line(st, &j.reading), "No numbers fit these conditions, and from what never holds everything follows".into()], grade, "A separate checker accepted the proof file below", vec![]),
                 _ => answer("Proved", vec![line(st, &j.reading)], grade, "A separate checker accepted the proof file below", vec![]),
             };
-            if said.condition == Some(false) && p.answer.as_ref().is_some_and(|a| a.lines.len() < 2) { p.cards.push(Card::new("notes", "Notes", Body::Notes(vec!["No numbers were found that fit the conditions. If there are none, this says nothing".into()]))); }
+            if said.condition == Some(false) && p.answer.as_ref().is_some_and(|a| a.lines.len() < 2) { p.cards.push(Card::new("notes", "Notes", Body::Notes(vec![if st.is_some_and(|s| s.has(FACTORIAL)) { "In the file n! is any function F with F(0) = 1 and F(k + 1) = (k + 1) F(k), where k is a natural number. The factorial is such a function. The file supposes this, and the checker says so" } else { "No numbers were found that fit the conditions. If there are none, this says nothing" }.into()]))); }
             if !f.notes.is_empty() { p.cards.push(Card::new("steps", "Why", Body::Steps(f.notes.iter().map(Step::words).collect()))); }
             p.cards.push(taken(f));
         }
@@ -296,6 +296,8 @@ fn page(s: &System, t: &str, j: Judged) -> Page {
             p.answer = answer("Does not follow", vec![format!("For {values}: {says}").into()], Grade::EXACT, "These numbers fit everything named below, and the statement is wrong for them", vec![]);
             rests_on(&mut p, given);
         }
+        Outcome::Tried(yes, why) => p.answer = answer(if *yes { "True" } else { "False" }, vec![if *yes { line(st, &j.reading) } else { why.as_str().into() }], Grade::EXACT, if *yes { why } else { "Worked out exactly: every number that comes into question was tried" }, vec![]),
+        Outcome::Said(why) => p.problem = Some(Problem { message: why.clone(), word: None, nearest: vec![] }),
         Outcome::CannotTell(why) => p.problem = Some(Problem { message: if st.is_some_and(quod_prove::valueless) { why.clone() } else { format!("I can't tell. {why}") }, word: None, nearest: vec![] }),
         Outcome::Unread(w) => return unread(t, w),
         Outcome::AskedBack(a, b) => {

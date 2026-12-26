@@ -145,13 +145,15 @@ impl<'a, 'b> Prover<'a, 'b> {
             let b = self.solve(&q)?;
             return Some(self.w.both(&a, &b));
         }
-        if let Some([t]) = goal.of("Real") { return self.real(&t.clone()) }
-        if let Some([t]) = goal.of("Nat") { return self.nat(&t.clone()) }
+        if let Some([t]) = goal.of("Real") { let t = t.clone(); return self.real(&t).or_else(|| { self.sums(goal); self.real(&t) }) }
+        if let Some([t]) = goal.of("Nat") { let t = t.clone(); return self.nat(&t).or_else(|| { self.sums(goal); self.nat(&t) }) }
         if let Some([p]) = goal.of("~") {
             // Not (p and q), not (p or q): the parts are supposed, and that cannot be
             if p.of::<2>("&").is_some() || p.of::<2>("|").is_some() || p.of::<2>("=>").is_some() { let p = p.clone(); return self.refuse(&p, |me, _| me.solve(&name("False"))) }
         }
-        if self.about_wholes(goal) {
+        // That n! is a whole number is known only with its rule
+        if self.about_wholes(goal) || { self.sums(goal); self.about_wholes(goal) } {
+            self.sums(goal);
             return self.descent(goal).or_else(|| self.divides(goal)).or_else(|| self.by_primes(goal)).or_else(|| self.remainders(goal)).or_else(|| self.with_values(goal)).or_else(|| self.induction(goal));
         }
         if goal.of::<1>("~").is_some_and(|[p]| p.of::<1>("prime").is_some()) {
