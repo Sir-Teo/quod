@@ -223,11 +223,12 @@ fn the_page_interface() {
     let s = go(r#"{"do":"edit","edit":{"op":"many","list":[{"op":"insert","at":2,"kind":"code","text":"x + 1"},{"op":"insert","at":3,"kind":"heading","level":2,"text":"Hi"}]}}"#);
     assert_eq!((s.get("made").arr().len(), s.get("cells").arr().len()), (2, 2));
     go(r#"{"do":"runall"}"#);
-    let mut e = quod_engine::Engine::new();
+    let mut e = Quod::default();
     loop {
         let a = go(r#"{"do":"next"}"#);
         let Some(t) = a.get("ask").str() else { break };
-        let r = quod_engine::answer::to_json(t, &quod_engine::answer::answer(&mut e, t));
+        let a = quod_all::reply(&mut e.kernel, t, &e.cx);
+        let r = quod_all::json(t, &e.kernel, a);
         go(&Json::obj(vec![("do", Json::s("reply")), ("answer", Json::parse(&r).unwrap())]).to_string());
     }
     let s = go(r#"{"do":"state","full":true}"#);

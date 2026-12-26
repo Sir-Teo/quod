@@ -6,7 +6,7 @@ use crate::page::*;
 use crate::Brain;
 use quod_check as check;
 use quod_engine::arith::{canon, i, infinity, s};
-use quod_engine::{eval, numeric};
+use quod_engine::{names, numeric};
 use quod_expr::{Expr, Node};
 use quod_numeric::ask as num;
 
@@ -441,7 +441,7 @@ fn solutions(e: &Expr, q: &Expr, vars: &[Expr]) -> Option<Found> {
 // ---------- special functions ----------
 /// A constant built from functions that the evaluator only knows by name.
 fn special_number(e: &Expr, v: &Expr) -> Option<Found> {
-    if !v.variables().is_empty() || !matches!(v.node(), Node::Fn(..)) || eval::is_unevaluated(v) {
+    if !v.variables().is_empty() || !matches!(v.node(), Node::Fn(..)) || names::is_unevaluated(v) {
         return None;
     }
     let d = quod_special::decimal_expr(v, 20).ok()?;
@@ -461,7 +461,7 @@ fn exact_value(v: &Expr) -> Option<Expr> {
 pub fn digits(f: &mut Found) {
     let Some(a) = &mut f.answer else { return };
     let Some(v) = a.value.clone() else { return };
-    if a.decimal.is_some() && a.grade.is_badge() || v.is_number() || !v.variables().is_empty() || !matches!(v.node(), Node::Fn(..)) || v.is_list() || eval::is_unevaluated(&v) || numeric::digits(&v, 5).is_some() {
+    if a.decimal.is_some() && a.grade.is_badge() || v.is_number() || !v.variables().is_empty() || !matches!(v.node(), Node::Fn(..)) || v.is_list() || names::is_unevaluated(&v) || numeric::digits(&v, 5).is_some() {
         return;
     }
     if let Some(x) = exact_value(&v) {

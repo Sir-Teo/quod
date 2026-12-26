@@ -29,7 +29,7 @@
 //! says in `ask` how a question gets its page. `ASK=name` picks files, `ASK_DECLINED=1` with `--nocapture` lists what was declined.
 use super::{ask, brain};
 use quod_ask::{Body, Context, Page};
-use quod_engine::{numeric, Engine};
+use quod_engine::{arith::canon, numeric};
 use quod_expr::{parse, Expr};
 use quod_num::{work, Busy, Rat};
 use std::collections::HashMap;
@@ -42,7 +42,7 @@ const LIMIT: Duration = Duration::from_secs(20);
 
 fn truth(t: &str) -> Result<Expr, String> {
     let e = parse(t).map_err(|e| format!("bad truth {t}: {}", e.msg))?;
-    Engine::new().run(&e)
+    Ok(canon(&e))
 }
 fn number(e: &Expr) -> Option<numeric::C> {
     numeric::eval(e, &[]).or_else(|| Some(numeric::C { re: quod_special::decimal_expr(e, 17).ok().filter(|d| d.im.is_none())?.re.parse().ok()?, im: 0.0 }))

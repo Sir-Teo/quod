@@ -1,30 +1,19 @@
-//! How sure Quod is of a result, and why. "Proved" can be reached in two ways only: with a
-//! [`Proof`], which nothing but the checker can make, or as a definition. No branch of the
-//! answer layer can award it by falling through.
+//! What an independent test says about a result, and why. "Proved" is reached with a [`Proof`] only, which nothing but the
+//! checker can make, so no branch can award it by falling through.
 use crate::conditions::tidy_condition;
 use quod_check::Proof;
 use quod_expr::Expr;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Grade {
-    /// An exact argument was completed by the checker, or the value is a definition.
+    /// An exact argument was completed by the checker.
     Proved,
     /// Agrees with an independent numerical test; not a proof.
     Checked,
     /// No independent check applies or none succeeded.
     Unverified,
-    /// Nothing was claimed: the input itself, a picture, or a definition.
+    /// Nothing was claimed: the result is the input itself.
     NoClaim,
-}
-impl Grade {
-    pub fn name(self) -> &'static str {
-        match self {
-            Grade::Proved => "proved",
-            Grade::Checked => "checked",
-            Grade::Unverified => "unverified",
-            Grade::NoClaim => "none",
-        }
-    }
 }
 #[derive(Clone, Debug)]
 pub struct Verdict {
@@ -58,11 +47,6 @@ impl Verdict {
             }
         }
         Verdict { conditions, proof: Some(p), ..Verdict::new(Grade::Proved, reason) }
-    }
-    /// Exact by definition: conversion factors fixed by law, and constants the SI defines,
-    /// combined by exact rational arithmetic. Not for measured values.
-    pub fn defined(reason: impl Into<String>) -> Verdict {
-        Verdict::new(Grade::Proved, reason)
     }
     pub fn checked(reason: impl Into<String>) -> Verdict {
         Verdict::new(Grade::Checked, reason)

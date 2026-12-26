@@ -5,7 +5,7 @@ use crate::page::*;
 use crate::{depth, Brain};
 use quod_check as check;
 use quod_engine::arith::{add, canon, div, i, infinity, mul, neg, s, sub, subst};
-use quod_engine::{conditions, eval, numeric, simplify as sp, solve};
+use quod_engine::{conditions, names, numeric, simplify as sp, solve};
 use quod_expr::Expr;
 
 // ---------- parts of the line ----------
@@ -206,7 +206,7 @@ pub fn properties(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
     if let Some(z) = zeros(f, x) {
         out.push(Row::new("Real zeros", if z.is_empty() { "none".into() } else { list(&z, x) }, Grade::EXACT).ask(format!("solve {f} = 0")));
     } else if let Ok(a) = if lost(f, x).is_empty() { brain.answer(&call("Solve", &[&equals(f, &i(0)), x])) } else { Err(String::new()) } {
-        if let Some(r) = a.result.as_ref().filter(|r| !eval::is_unevaluated(r)) {
+        if let Some(r) = a.result.as_ref().filter(|r| !names::is_unevaluated(r)) {
             out.push(Row::new(under("Zeros", &a), a.words.clone().map(Piece::from).or_else(|| crate::adapt::roots(&Some(a.question.clone()), r).map(|v| v.iter().map(|p| p.text.clone()).collect::<Vec<_>>().join(", ").into())).unwrap_or(r.into()), Grade::of(a.grade)).ask(format!("solve {f} = 0")));
         }
     }
@@ -404,12 +404,12 @@ pub fn calculus(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
     let mut out = vec![];
     let d = call("D", &[f, x]);
     if let Ok(a) = brain.answer(&d) {
-        if let Some(r) = a.result.as_ref().filter(|r| !eval::is_unevaluated(r)) {
+        if let Some(r) = a.result.as_ref().filter(|r| !names::is_unevaluated(r)) {
             out.push(Row::new(under("Derivative", &a), r, Grade::of(a.grade)).ask(in_words(&d)));
         }
     }
     let n = call("Integrate", &[f, x]);
-    let found = brain.answer(&n).ok().and_then(|a| Some((under("Integral, plus any constant", &a), a.result.clone().filter(|r| !eval::is_unevaluated(r))?, Grade::of(a.grade))));
+    let found = brain.answer(&n).ok().and_then(|a| Some((under("Integral, plus any constant", &a), a.result.clone().filter(|r| !names::is_unevaluated(r))?, Grade::of(a.grade))));
     let found = found.or_else(|| {
         let p = crate::depth::rescue(&n, brain)?.answer.filter(|p| p.conditions.is_empty())?;
         Some(("Integral, plus any constant".into(), p.value?, p.grade))

@@ -1,4 +1,4 @@
-//! The trust gate, asked of the kernel with the old functions behind it. See crates/quod-engine/tests/trust.rs.
+//! The trust gate, asked of the kernel with the functions of this crate behind it. The rules are in tests/trust/harness.rs.
 #[path = "../../../tests/trust/harness.rs"]
 mod harness;
 use harness::{gate, Got};
@@ -24,5 +24,5 @@ fn ask(inputs: &[&str]) -> Result<Got, String> {
 }
 #[test]
 fn no_wrong_answer_wears_a_badge() {
-    gate(ask, &[]);
+    gate(ask);
 }

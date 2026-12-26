@@ -631,8 +631,7 @@ mod tests {
             ("ArcSin[Sin[1]]", "1"),
             ("ArcSin[Sin[x]]", "ArcSin[Sin[x]]"),
         ] {
-            let r = crate::Engine::new().run(&quod_expr::parse(t).unwrap()).unwrap();
-            assert_eq!(r.to_string(), want, "{t}");
+            assert_eq!(crate::searches::asked::read(t).to_string(), want, "{t}");
         }
     }
 }

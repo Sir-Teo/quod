@@ -501,11 +501,9 @@ mod tests {
     use super::super::enclose_integral;
     use super::*;
     use crate::arith::*;
+    use crate::searches::asked::read;
     use std::f64::consts::PI;
 
-    fn read(t: &str) -> Expr {
-        crate::Engine::new().run(&quod_expr::parse(t).unwrap_or_else(|e| panic!("{t}: {}", e.msg))).unwrap()
-    }
     fn end(e: &Expr) -> f64 {
         if is_neg_infinity(e) { f64::NEG_INFINITY } else { eval(e, &[]).unwrap().re }
     }

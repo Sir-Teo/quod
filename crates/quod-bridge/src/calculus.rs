@@ -1,5 +1,5 @@
-//! Derivatives, integrals, limits, sums, decimals and equations: functions with an algorithm of their own around the old one.
-use crate::{claims, endless, pieces};
+//! Derivatives, integrals, limits, sums, decimals and equations: functions with an algorithm of their own around the search.
+use crate::{claims, endless, pieces, products};
 use crate::old::{ask, judge, search, step, R};
 use quod_check as check;
 use quod_engine::{arith::{canon, is_infinite}, numeric, solve::{one_form, real_only}};
@@ -67,9 +67,9 @@ fn slope(cx: &Cx, h: Sym, a: &[Expr], k: usize) -> Option<Expr> {
     let d = quod_expr::parse(cx.slopes(h, a.len())?[k]).ok()?;
     (d.head_sym() == Some(sym::FUNCTION)).then(|| Expr::apply(d, a.to_vec()))
 }
-/// Has the old engine no formula for the derivative of `h`? It has them for elementary functions and for Erf.
+/// Has the engine no formula for the derivative of `h`? It has them for elementary functions and for Erf.
 fn no_old_slope(h: Sym) -> bool {
-    quod_engine::eval::builtin_info(h.name()).is_none() || h.name() == "Gamma"
+    !quod_engine::names::known(h.name()) || h.name() == "Gamma"
 }
 fn derive(cx: &mut Cx, a: &[Expr]) -> F {
     let body = match a.get(1).map(|s| range(s).map_or(s, |r| r.0)).filter(|x| x.as_sym().is_some()) {
@@ -530,7 +530,22 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         }
         _ => return cx.refuse(Kind::Unsupported, format!("{name} works with ranges in steps of 1")),
     };
-    let count = lo.as_i64().zip(hi.as_i64()).map(|(p, q)| (q as i128 - p as i128 + 1).max(0));
+    let whole = lo.as_i64().zip(hi.as_i64());
+    if is_infinite(&lo) && !is_infinite(&hi) {
+        // Counted from the other end.
+        let back = |e: &Expr| Expr::fn2(sym::TIMES, Expr::from(-1), e.clone());
+        return Ok(Found::Again(Expr::call(name, vec![a[0].subst_raw(&k, &back(&k)), Expr::list(vec![k, back(&hi), back(&lo)])])));
+    }
+    if whole.is_none() && !is_infinite(&hi) {
+        // From 1/2 to Pi: the index goes up in steps of 1 as long as it is not above the end.
+        let far = cx.value(&Expr::call("Subtract", vec![hi.clone(), lo.clone()]))?;
+        let steps = if far.variables().is_empty() { cx.value(&Expr::call("Floor", vec![far]))? } else { far };
+        if steps.as_i64().is_some() {
+            let at = Expr::fn2(sym::PLUS, lo.clone(), k.clone());
+            return Ok(Found::Again(Expr::call(name, vec![a[0].subst_raw(&k, &at), Expr::list(vec![k, Expr::from(0), steps])])));
+        }
+    }
+    let count = whole.map(|(p, q)| (q as i128 - p as i128 + 1).max(0));
     // Term by term, as the definition says.
     let one_by_one = |cx: &mut Cx| {
         if let Some(n) = count.filter(|n| *n > TERMS) {
@@ -548,10 +563,38 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     if lo.as_i64().is_none() {
         given.remove(0);
     }
+    // 0^k is 0 where k is above 0 in the whole range.
+    let mut gone = vec![];
+    a[0].any(&mut |t| {
+        gone.extend(t.args_if(sym::POWER).filter(|p| p[0].is_int(0) && p[1].contains(&k)).map(|p| (t.clone(), p[1].clone())));
+        false
+    });
+    let mut a = a.clone();
+    for (t, e) in gone {
+        if cx.case(&Expr::fn2(sym::GREATER, e, Expr::from(0)), &given)?.is(sym::TRUE) {
+            a[0] = a[0].subst_raw(&t, &Expr::from(0));
+        }
+    }
     if let ("Sum", None) = (name, count) {
         if let Some(v) = pieces::sum(cx, &a[0], &k, &lo, &hi, &given)? {
             return Ok(Found::Again(v));
         }
+    }
+    if is_infinite(&lo) {
+        // Both halves have to have a value.
+        let half = |f: Expr| Expr::call(name, vec![f, Expr::list(vec![k.clone(), Expr::from(0), hi.clone()])]);
+        let left = a[0].subst_raw(&k, &Expr::fn2(sym::PLUS, Expr::from(-1), Expr::fn2(sym::TIMES, Expr::from(-1), k.clone())));
+        let v = [cx.value(&half(a[0].clone()))?, cx.value(&half(left))?];
+        let open = v.iter().any(|v| v.any(&mut |t| t.head_name() == Some(name)));
+        if open {
+            return Ok(Found::Nothing);
+        }
+        let v = cx.value(&Expr::of(if name == "Sum" { sym::PLUS } else { sym::TIMES }, v.to_vec()))?;
+        if v.is(sym::INDETERMINATE) {
+            cx.note("The two halves pull against each other without a limit, so this has no value.");
+            return Ok(Found::Nothing);
+        }
+        return Ok(Found::Again(v));
     }
     if let ("Sum", None, true) = (name, count, lo.is_int(0) && hi.as_sym().is_some()) {
         if let Some(v) = pieces::alternating(cx, &a[0], &k, &hi)? {
@@ -564,20 +607,20 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         if name == "Product" && f.is_int(1) {
             return Ok(Found::Again(f));
         }
-        let r = search(cx, name, &[f.clone(), Expr::list(vec![k.clone(), lo.clone(), hi.clone()])])?;
-        if let (Found::Nothing, "Sum") = (&r, name) {
-            return Ok(crate::sums::sum(cx, &f, &Expr::list(vec![k, lo, hi]))?.unwrap_or(r));
-        }
-        if let (Found::Nothing, "Product", true) = (&r, name, hi.is(sym::INFINITY)) {
-            return Ok(endless::product(cx, &f, &k, &lo)?.unwrap_or(r));
-        }
-        return Ok(r);
+        let r = Expr::list(vec![k.clone(), lo.clone(), hi]);
+        return Ok(match name {
+            "Sum" => match search(cx, name, &[f.clone(), r.clone()])? {
+                Found::Nothing => crate::sums::sum(cx, &f, &r)?,
+                v => Some(v),
+            },
+            _ => endless::product(cx, &f, &k, &lo)?,
+        }.unwrap_or(Found::Nothing));
     }
     // A formula for every upper limit, where the terms do not depend on it. It is worth more than one for this number,
     // because it can be compared with sums that were added up.
-    let shares = hi.variables().iter().any(|v| f.contains(v));
-    let n = if shares || hi.as_sym().is_some() { hi.clone() } else { Expr::sym("\u{1}n") };
-    let Some((v, said)) = ask(cx, name, &[f.clone(), Expr::list(vec![k.clone(), lo.clone(), n.clone()])])?.filter(|v| !v.0.any(&mut |t| t.head_name() == Some(name))) else {
+    let n = if hi.as_sym().is_some() { hi.clone() } else { Expr::sym("\u{1}n") };
+    let found = if name == "Sum" { ask(cx, name, &[f.clone(), Expr::list(vec![k.clone(), lo.clone(), n.clone()])])? } else { products::formula(cx, &f, &k, &lo, &n)?.map(|v| (v, vec![])) };
+    let Some((v, said)) = found else {
         if name == "Sum" {
             if let Some(v) = crate::sums::sum(cx, &f, &Expr::list(vec![k.clone(), lo.clone(), hi.clone()]))? {
                 if count.is_none() {
@@ -589,38 +632,55 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         return if count.is_some() { one_by_one(cx) } else { Ok(Found::Nothing) };
     };
     let none = Expr::from((name == "Product") as i64);
-    let below = lo.as_i64().map(|l| Expr::from(l - 1));
-    let mut sure = false;
-    let mut empty = false;
-    if let Some(low) = lo.as_i64().filter(|_| n.as_sym().is_some()) {
-        if !agrees(cx, name, &f, &k, low, &n, &v)? {
-            return if count.is_some() { one_by_one(cx) } else { Ok(Found::Nothing) };
-        }
-        sure = true;
-        let at = v.subst_raw(&n, below.as_ref().unwrap());
-        empty = cx.attempt_formula(&at, 100_000)?.is_ok_and(|w| w == none);
-    }
-    if count.is_none() {
-        whole_range(cx, &lo, &hi, if empty { below.as_ref().unwrap() } else { &lo })?;
-    }
-    if name == "Sum" && n.as_sym().is_some() {
-        if let Some(p) = check::sum(&v, &f, &k, &lo, &n) {
-            // If nothing in the call had to be worked out, the proof is about the call itself.
-            if n == hi && f == typed[0] && typed[1].args() == [k.clone(), lo.clone(), hi.clone()] {
+    let at = |t: &Expr| v.subst_raw(&n, t);
+    let put = |c: &Expr| c.subst_raw(&n, &hi);
+    // If nothing in the call had to be worked out, a proof is about the call itself.
+    let as_typed = n == hi && f == typed[0] && typed[1].args() == [k.clone(), lo.clone(), hi.clone()];
+    let Some(low) = lo.as_i64() else {
+        whole_range(cx, &lo, &hi, &lo)?;
+        // What the proof asks of the upper end is part of that.
+        if let Some(p) = Some(()).filter(|_| name == "Sum").and_then(|_| check::sum(&v, &f, &k, &lo, &n)) {
+            if as_typed {
                 return Ok(Found::Proved(v, p));
             }
-            let put = |c: &Expr| c.subst_raw(&n, &hi);
+            p.conditions().iter().filter(|c| !c.contains(&n)).try_for_each(|c| cx.covers(c.clone()))?;
+            return Ok(Found::Weak(put(&v), Basis::Certified));
+        }
+        return judge(cx, name, &[f, Expr::list(vec![k, lo, hi.clone()])], put(&v), &said);
+    };
+    if !agrees(cx, name, &f, &k, low, &n, &v)? {
+        return if count.is_some() { one_by_one(cx) } else { Ok(Found::Nothing) };
+    }
+    if count.is_none() {
+        let below = Expr::from(low - 1);
+        let empty = cx.attempt_formula(&at(&below), 100_000)?.is_ok_and(|w| w == none);
+        whole_range(cx, &lo, &hi, if empty { &below } else { &lo })?;
+    }
+    if name == "Sum" {
+        if let Some(p) = check::sum(&v, &f, &k, &lo, &n) {
+            if as_typed {
+                return Ok(Found::Proved(v, p));
+            }
             p.conditions().iter().filter(|c| count.is_none() || !c.contains(&n)).try_for_each(|c| cx.covers(put(c)))?;
             return Ok(Found::Weak(put(&v), Basis::Certified));
         }
+    } else if let Some((first, step)) = check::equal(&at(&lo), &f.subst_raw(&k, &lo)).zip(check::equal(&v, &Expr::fn2(sym::TIMES, at(&Expr::fn2(sym::PLUS, n.clone(), Expr::from(-1))), f.subst_raw(&k, &n)))) {
+        // Each factor more takes the formula from one upper limit to the next, if that needs nothing of the limit.
+        let after = [Expr::fn2(sym::ELEMENT, n.clone(), Expr::symbol(sym::INTEGERS)), Expr::fn2(sym::GREATER, n.clone(), lo.clone())];
+        let (moving, fixed): (Vec<&Expr>, Vec<&Expr>) = first.conditions().iter().chain(step.conditions()).partition(|c| c.contains(&n));
+        let mut always = true;
+        for c in moving {
+            always = always && cx.case(c, &after)?.is(sym::TRUE);
+        }
+        if always {
+            fixed.into_iter().try_for_each(|c| cx.covers(c.clone()))?;
+            cx.because(Sym::new(name), Grade::Certified, "Proved for one upper limit after the other: the first factor is right, and each factor more takes the formula to the next");
+            return Ok(Found::Weak(put(&v), Basis::Certified));
+        }
     }
-    let v = v.subst_raw(&n, &hi);
-    if sure {
-        said.iter().for_each(|s| cx.note(format!("{s}.")));
-        cx.note("The formula was compared with sums that were added up term by term.");
-        return Ok(Found::Weak(v, Basis::Sampled));
-    }
-    judge(cx, name, &[f, Expr::list(vec![k, lo, hi])], v, &said)
+    said.iter().for_each(|s| cx.note(format!("{s}.")));
+    cx.note(if name == "Sum" { "The formula was compared with sums that were added up term by term." } else { "The formula was compared with products that were multiplied out." });
+    Ok(Found::Weak(put(&v), Basis::Sampled))
 }
 /// A formula counts the terms, and stands for something else between two whole numbers: k from 1 to 5/2 stops at 2.
 fn whole_range(cx: &mut Cx, lo: &Expr, hi: &Expr, least: &Expr) -> Result<(), Stop> {
@@ -853,7 +913,8 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     let all = v.is(sym::TRUE);
     let v = if all { Expr::list(vec![Expr::list(vec![])]) } else { v };
     let (complete, all_real) = claims::accounted(a).unwrap_or((false, false));
-    let r = judge(cx, name, a, v, &said)?;
+    // The decimals of NSolve are those of solutions that are looked at as they are.
+    let r = judge(cx, if name == "NSolve" { "Solve" } else { name }, a, v, &said)?;
     if !complete && !all_real && !all && !matches!(r, Found::Proved(..)) {
         cx.incomplete();
     }
@@ -872,7 +933,15 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
             return Ok(Found::Again(Expr::call(name, vec![a[0].clone(), x.clone(), Expr::symbol(sym::REALS)])));
         }
     }
-    Ok(r)
+    let (v, rounded) = match &r {
+        Found::Proved(v, _) | Found::Weak(v, _) if name == "NSolve" => (v, cx.value(&Expr::fn1(sym::N, v.clone()))?),
+        _ => return Ok(r),
+    };
+    Ok(match r {
+        _ if *v == rounded => r,
+        Found::Weak(_, b) => Found::Weak(rounded, b),
+        _ => Found::Weak(rounded, Basis::Machine),
+    })
 }
 fn differential(cx: &mut Cx, a: &[Expr]) -> F {
     unknown(cx, &a[2])?;

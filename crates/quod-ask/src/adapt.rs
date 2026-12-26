@@ -5,7 +5,7 @@ use crate::{depth, Brain, Context};
 use quod_bridge::beside;
 use quod_bridge::reply::{self, grouped};
 use quod_engine::natural::{self, Request};
-use quod_engine::{diff, eval};
+use quod_engine::{diff, names};
 use quod_expr::Expr;
 
 // ---------- the evaluator ----------
@@ -137,7 +137,7 @@ fn subjects(e: &Expr, r: Option<&Expr>) -> Vec<Subject> {
         },
         "Integrate" | "NIntegrate" if a.len() == 2 => match (one(&a[0]), a[1].args_of("List"), r) {
             (Some(x), Some([_, p, q]), _) if quod_engine::numeric::real(p).zip(quod_engine::numeric::real(q)).is_some_and(|(p, q)| p < q && (q - p).is_finite()) => vec![plot(vec![a[0].clone()], &x, p.clone(), q.clone())],
-            (Some(x), None, Some(r)) if !eval::is_unevaluated(r) => vec![Subject::Picture(Expr::call("Pair", vec![a[0].clone(), r.clone(), x]))],
+            (Some(x), None, Some(r)) if !names::is_unevaluated(r) => vec![Subject::Picture(Expr::call("Pair", vec![a[0].clone(), r.clone(), x]))],
             _ => vec![],
         },
         // The curve with its tangent, around the point
@@ -160,7 +160,7 @@ fn subjects(e: &Expr, r: Option<&Expr>) -> Vec<Subject> {
             _ => vec![],
         },
         // A sum up to n is about whole numbers from its start on, not about a curve
-        "Sum" | "Product" if a.iter().skip(1).any(|r| r.args_of("List").is_some_and(|r| r.len() == 3 && !r[2].variables().is_empty() && !quod_engine::arith::is_infinite(&r[2]))) => r.filter(|r| !eval::is_unevaluated(r)).map(|r| Subject::Formula(r.clone())).into_iter().collect(),
+        "Sum" | "Product" if a.iter().skip(1).any(|r| r.args_of("List").is_some_and(|r| r.len() == 3 && !r[2].variables().is_empty() && !quod_engine::arith::is_infinite(&r[2]))) => r.filter(|r| !names::is_unevaluated(r)).map(|r| Subject::Formula(r.clone())).into_iter().collect(),
         "Limit" | "Series" | "TangentLine" | "FunctionDomain" | "Apart" => one(&a[0]).map(|x| Subject::Function(a[0].clone(), x)).into_iter().collect(),
         "Solve" | "Reduce" | "NSolve" if a.len() == 2 => match (a[0].head_name(), a[0].args(), &a[0].variables()[..]) {
             (Some("Equal" | "Less" | "Greater" | "LessEqual" | "GreaterEqual"), [l, m], [x]) => {
@@ -183,7 +183,7 @@ fn subjects(e: &Expr, r: Option<&Expr>) -> Vec<Subject> {
         "Equal" if a.len() == 2 && a[0].is_sym("y") => one(&a[1]).map(|x| Subject::Function(a[1].clone(), x)).into_iter().collect(),
         _ => match r {
             Some(r) if r.is_number() || r.variables().is_empty() && quod_engine::numeric::real(r).is_some_and(f64::is_finite) => vec![Subject::Number(r.clone())],
-            Some(r) if eval::is_unevaluated(r) => vec![],
+            Some(r) if names::is_unevaluated(r) => vec![],
             // The name of a function is no variable, as in Head[{1, 2}]
             Some(r) if r.as_sym().is_some() && !e.variables().contains(r) => vec![],
             Some(r) => match one(r) {
@@ -319,7 +319,7 @@ pub fn expression(e: &Expr, brain: &mut dyn Brain) -> Result<Found, String> {
         return f;
     }
     let a = brain.answer(e);
-    if !matches!(&a, Ok(a) if a.result.as_ref().is_some_and(|r| !eval::is_unevaluated(r) && r != e)) {
+    if !matches!(&a, Ok(a) if a.result.as_ref().is_some_and(|r| !names::is_unevaluated(r) && r != e)) {
         if let Some(f) = depth::rescue(e, brain) {
             return Ok(f);
         }
@@ -355,7 +355,7 @@ fn settle(f: &mut Found, brain: &mut dyn Brain) {
     } else if a.title == "Expression" && !v.variables().is_empty() && !v.is_list() {
         // A formula on its own: shown in its shortest form, if there is a shorter one
         let Ok(s) = brain.answer(&Expr::call("Simplify", vec![e.clone()])) else { return };
-        let shorter = s.result.as_ref().is_some_and(|r| r.leaves() < e.leaves() && r != &v && !eval::is_unevaluated(r));
+        let shorter = s.result.as_ref().is_some_and(|r| r.leaves() < e.leaves() && r != &v && !names::is_unevaluated(r));
         if shorter && Grade::of(s.grade).is_badge() {
             let mut g = from_kernel(s, "mathematics", None);
             g.reading = std::mem::take(&mut f.reading);

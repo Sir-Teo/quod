@@ -1,7 +1,7 @@
 //! `quod_special` as entries of the function table.
 use crate::numeric::{known, middle};
 use crate::old::function;
-use quod_engine::eval::builtin_info;
+use quod_engine::names::known as taught;
 use quod_code::{compile, nonzero, Numeric, Shared};
 use quod_expr::{sym, Expr, Node};
 use quod_kernel::{Basis, Cx, Function, Out, Stop};
@@ -68,8 +68,8 @@ impl Numeric for Special {
 /// Well-known values at rational arguments; poles; zeros of symmetry. Everything else stays as it is.
 fn rule(cx: &mut Cx, name: &str, a: &[Expr]) -> Result<Out, Stop> {
     let Some(q) = a.iter().map(|x| x.as_rat().filter(|_| !matches!(x.node(), Node::Dec(..)))).collect::<Option<Vec<Rat>>>() else {
-        // The old engine has rules for a few of them, such as Erf[-x] = -Erf[x].
-        return if builtin_info(name).is_some() { function(cx, name, a) } else { Ok(Out::Same) };
+        // The engine has rules for a few of them, such as Erf[-x] = -Erf[x].
+        return if taught(name) { function(cx, name, a) } else { Ok(Out::Same) };
     };
     if let Some(v) = exact(name, &q).filter(|v| v.head_name() != Some(name)) {
         cx.spend(1000)?;

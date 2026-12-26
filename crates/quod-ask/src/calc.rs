@@ -6,7 +6,7 @@ use crate::{depth, lines, study, Brain};
 use quod_check as check;
 use quod_engine::arith::{add, canon, div, i, mul, neg, powi, s, sqrt, sub, subst};
 use quod_engine::natural;
-use quod_engine::{eval, numeric, simplify as sp, solve};
+use quod_engine::{names, numeric, simplify as sp, solve};
 use quod_expr::Expr;
 
 const AREA: &str = "functions";
@@ -352,7 +352,7 @@ fn features(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
             return None;
         }
         sp::coeffs(&p, x).zip(sp::coeffs(&q, x))?;
-        let run = |h: &str, brain: &mut dyn Brain| brain.run(&Expr::call(h, vec![p.clone(), q.clone(), x.clone()])).ok().filter(|v| !eval::is_unevaluated(v));
+        let run = |h: &str, brain: &mut dyn Brain| brain.run(&Expr::call(h, vec![p.clone(), q.clone(), x.clone()])).ok().filter(|v| !names::is_unevaluated(v));
         let (a, b) = (run("PolynomialQuotient", brain)?, run("PolynomialRemainder", brain)?);
         let (g, why) = proved_or(&p, &add(&mul(&a, &q), &b), "Quotient times divisor plus remainder gives the first polynomial back")?;
         let mut lines = vec![Piece::from(&a)];
@@ -482,7 +482,7 @@ fn values(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
         let r = solve::solve(&equals(&f, &y), &x).filter(|r| !r.approx && !r.everywhere && !r.roots.is_empty())?;
         let mut v: Vec<Expr> = r.roots.iter().map(|r| subst(&sp::simplify(r), &y, &x)).collect();
         v.dedup();
-        if v.iter().any(|e| eval::is_unevaluated(e) || e.any(&mut |t| t.head_name() == Some("ConditionalExpression")) || e.variables() != [x.clone()]) {
+        if v.iter().any(|e| names::is_unevaluated(e) || e.any(&mut |t| t.head_name() == Some("ConditionalExpression")) || e.variables() != [x.clone()]) {
             return None;
         }
         // f(inverse(x)) = x confirms every branch
@@ -645,7 +645,7 @@ fn areas(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
             let above = numeric::at(&d, &x, mid)? > 0.0;
             let h = if above { d.clone() } else { neat(&sp::expand(&neg(&d))) };
             let q = Expr::call("Integrate", vec![h.clone(), Expr::list(vec![x.clone(), w[0].clone(), w[1].clone()])]);
-            let v = brain.answer(&q).ok().filter(|v| v.result.as_ref().is_some_and(|r| !eval::is_unevaluated(r)))?;
+            let v = brain.answer(&q).ok().filter(|v| v.result.as_ref().is_some_and(|r| !names::is_unevaluated(r)))?;
             sure &= Grade::of(v.grade).is_badge();
             let r = v.result?;
             steps.push(Step::new(format!("From {} to {} the {} curve is on top. Integrate the difference ⟦{h}⟧", w[0], w[1], if above { "first" } else { "second" }), &r));
@@ -660,7 +660,7 @@ fn areas(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
     // Questions that are one integral
     let mut one = |read: String, title: &str, q: Expr, factor: Option<Expr>, how: String, pic: (Expr, Expr, Expr, Expr)| -> Option<Result<Found, String>> {
         let mut p = match brain.answer(&q) {
-            Ok(a) if a.result.as_ref().is_some_and(|r| !eval::is_unevaluated(r)) => crate::adapt::from_kernel(a, "calculus", None),
+            Ok(a) if a.result.as_ref().is_some_and(|r| !names::is_unevaluated(r)) => crate::adapt::from_kernel(a, "calculus", None),
             _ => match depth::rescue(&q, brain) {
                 Some(p) => p,
                 None => return Some(Err(format!("The integral ⟦{q}⟧ for this could not be worked out").replace(['⟦', '⟧'], ""))),
@@ -867,7 +867,7 @@ pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
     if let Some(eqs) = lines::meeting(t) {
         let v = Expr::list(vec![s("x"), s("y")]);
         let q = Expr::call("Solve", vec![Expr::list(eqs.clone()), v.clone()]);
-        let done = brain.answer(&q).ok().filter(|a| a.result.as_ref().is_some_and(|r| !eval::is_unevaluated(r)));
+        let done = brain.answer(&q).ok().filter(|a| a.result.as_ref().is_some_and(|r| !names::is_unevaluated(r)));
         let mut p = match done {
             Some(a) => crate::adapt::from_kernel(a, "geometry", None),
             None => depth::rescue(&q, brain)?,

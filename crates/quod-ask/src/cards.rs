@@ -3,7 +3,7 @@ use crate::found::*;
 use crate::page::*;
 use crate::{graph, study, Brain, Context};
 use quod_check as check;
-use quod_engine::{eval, simplify as sp};
+use quod_engine::{names, simplify as sp};
 use quod_expr::Expr;
 use quod_num::Rat;
 use std::collections::VecDeque;
@@ -70,7 +70,7 @@ fn forms(e: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
     }
     for (label, h) in heads {
         let Ok(v) = brain.run(&call(h, &[e])) else { continue };
-        if eval::is_unevaluated(&v) || v.leaves() > 200 || seen.contains(&v) {
+        if names::is_unevaluated(&v) || v.leaves() > 200 || seen.contains(&v) {
             continue;
         }
         if let Some(p) = check::equal(e, &v) {

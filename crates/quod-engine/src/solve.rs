@@ -58,7 +58,7 @@ pub fn solve(eq: &Expr, x: &Expr) -> Option<Solved> {
     solve_in(eq, x, Domain::default())
 }
 /// Solve one equation over a domain. None means no answer, never "no solutions".
-pub fn solve_in(eq: &Expr, x: &Expr, dom: Domain) -> Option<Solved> {
+fn solve_in(eq: &Expr, x: &Expr, dom: Domain) -> Option<Solved> {
     solved(eq, x, dom, true)
 }
 /// `solve` without the search through 20000 places, for those who can use only the solutions of an exact method.
@@ -953,7 +953,7 @@ fn gcd(a: usize, b: usize) -> usize {
     if b == 0 { a } else { gcd(b, a % b) }
 }
 /// sqrt(a + b sqrt(c)) = sqrt(u) + sqrt(v) when a^2 - b^2 c is a perfect square.
-pub fn denest(e: &Expr) -> Expr {
+fn denest(e: &Expr) -> Expr {
     let plain = || sqrt(e);
     let Some([a, t]) = e.args_of("Plus") else { return plain() };
     let (Some(a), t2) = (a.as_rat(), powi(t, 2)) else { return plain() };
@@ -1328,7 +1328,7 @@ fn invert(k: &Expr, v: &Expr, x: &Expr, w: &mut Walk, conds: &[Expr], depth: u32
     }
 }
 /// Is e = 0 at a good share of sample points? Then the equation is no longer about single values.
-pub fn holds_widely(e: &Expr, x: &Expr) -> bool {
+fn holds_widely(e: &Expr, x: &Expr) -> bool {
     // Five neighbouring samples in a row at rounding-error level means an interval, not a root.
     let mut run = 0;
     (0..120).any(|k| {
