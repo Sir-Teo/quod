@@ -51,7 +51,7 @@ What the areas do not understand goes to the older readers. `quod-ask` sits abov
 
 ## The kernel
 
-In `quod-kernel` every value carries its conditions. It answers everything: the command line, the page, the notebook and the areas. The old evaluator in `quod-engine` stands behind `quod-bridge` and goes away one group of functions at a time. [The foundation](FOUNDATION.md) describes the kernel, the layers below it, and how the change is made in steps.
+In `quod-kernel` every value carries its conditions. It answers everything: the command line, the page, the notebook and the areas. It is the only evaluator. The algorithms of `quod-engine` stand behind `quod-bridge` as plain functions of their arguments. [The foundation](FOUNDATION.md) describes the kernel, the layers below it, and how the change is made in steps.
 
 ## Notebook files
 

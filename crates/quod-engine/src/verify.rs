@@ -5,7 +5,7 @@ use crate::arith::*;
 use crate::natural::main_var;
 use crate::series::{limit, limit_evidence, Evidence, Side};
 use crate::verdict::Verdict;
-use crate::{cases, conditions::tidy_condition, discrete, eval, integrate, numeric, ode, simplify as sp, solve};
+use crate::{cases, conditions::tidy_condition, discrete, integrate, numeric, ode, simplify as sp, solve};
 use quod_check::{self as check, Proof};
 use quod_expr::{Expr, Node};
 use quod_num::{prime, Int, Rat};
@@ -205,7 +205,7 @@ pub fn verify(q: &Question, r: &Expr, out: &mut Answer) -> Verdict {
             let side = if from.contains("Above") { Side::Right } else if from.contains("Below") { Side::Left } else { Side::Both };
             limit_verdict(&first, x, p, side, r, out)
         }
-        ("Solve" | "NSolve", [e, rest @ ..]) => solutions(h, &first, e, rest, r, out),
+        ("Solve", [e, rest @ ..]) => solutions(&first, e, rest, r, out),
         ("Reduce", [e, ..]) => {
             // Compare truth of both sides on a grid, and just beside every number in the answer
             let Some(x) = main_var(e) else { return no_check() };
@@ -258,7 +258,7 @@ pub fn verify(q: &Question, r: &Expr, out: &mut Answer) -> Verdict {
             if let Some(p) = n.as_int().zip(pairs.as_ref()).and_then(|(n, f0)| check::factorization(n, f0)) {
                 return Verdict::proved(p, "The factors multiply back to the number, and each was proved prime");
             }
-            if !eval::factorization_complete(n, r) {
+            if !factorization_complete(n, r) {
                 return no_luck();
             }
             let sure = r.args().iter().filter_map(|t| t.args().first()?.as_int()).all(|p| prime::certify(p) == Some(true));
@@ -284,6 +284,24 @@ pub fn verify(q: &Question, r: &Expr, out: &mut Answer) -> Verdict {
         ("N", [_, rest @ ..]) => digits(&first, r, !rest.is_empty()),
         _ => no_check(),
     }
+}
+
+/// Is this FactorInteger result a complete factorization into primes? Every listed base must
+/// pass the primality test (proved below 3.3e24, Baillie-PSW above; see `prime::certify` for a
+/// proof) and the product must be n.
+fn factorization_complete(n: &Expr, r: &Expr) -> bool {
+    let Some(n) = n.as_rat() else { return false };
+    let Some(v) = r.args_of("List") else { return false };
+    let mut prod = Rat::one();
+    for t in v {
+        let Some([p, k]) = t.args_of("List") else { return false };
+        let (Some(p), Some(k)) = (p.as_int(), k.as_i64()) else { return false };
+        if !(p.is_one() || *p == Int::from(-1) || prime::is_prime(p) == Some(true)) {
+            return false;
+        }
+        prod = prod * Rat::from(p.clone()).pow(k);
+    }
+    prod == n
 }
 
 /// Is there a denominator with cases that is 0 in one whole piece of the range, such as Floor[x] from 0 to 1? Dividing it
@@ -400,7 +418,7 @@ fn limit_verdict(f0: &Expr, x: &Expr, p: &Expr, side: Side, r: &Expr, out: &mut 
     }
 }
 
-fn solutions(h: &str, typed: &Expr, e: &Expr, rest: &[Expr], r: &Expr, out: &mut Answer) -> Verdict {
+fn solutions(typed: &Expr, e: &Expr, rest: &[Expr], r: &Expr, out: &mut Answer) -> Verdict {
     let Ok(Some(sol)) = solve::request(e, rest) else { return no_check() };
     out.steps = sol.steps;
     out.conditions.extend(sol.conditions.iter().cloned());
@@ -463,7 +481,7 @@ fn solutions(h: &str, typed: &Expr, e: &Expr, rest: &[Expr], r: &Expr, out: &mut
         return Verdict::unverified(if sol.complete { "The method used accounts for every solution, but the checker could not confirm that there are none" } else { "The method that applies found none; that is not a proof that none exist" });
     }
     let (complete, all_real) = (sol.complete, sol.all_real);
-    if h == "NSolve" || sol.approx {
+    if sol.approx {
         let ok = var.as_ref().is_some_and(|x| {
             r.args().iter().all(|t| t.args().iter().all(|rule| numeric::eval(&rule.args()[1], &[]).is_some_and(|v| res.iter().all(|g| near_root(g, x, v)))))
         });

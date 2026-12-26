@@ -1,18 +1,19 @@
-//! The functions of the old engine that need nothing but their arguments: one line each.
+//! Functions that need nothing but their arguments: one line each.
 use crate::calculus::unknown;
 use crate::claims;
 use crate::numeric::CBRT;
 use crate::old::{function, search};
 use quod_expr::{sym, Expr};
-use quod_kernel::{Basis::Taught, Function};
+use quod_kernel::{attr::{N_HOLD_FIRST, N_HOLD_REST}, Basis::Taught, Function};
 
 pub const CUBE_ROOT: &[Function] = &[Function::new("Cbrt", "the real cube root").args(1, 1).numeric(&CBRT).derivative(&["1/(3 Cbrt[#]^2)&"]).domain("Element[#, Reals] &")
     .run(Taught, |cx, a| function(cx, "Cbrt", a)).examples(&[("Cbrt[-8]", "-2")])];
 macro_rules! names {
-    ($($n:literal)*) => { &[$(Function::new($n, "a name that other functions understand")),*] };
+    // The number of a constant C[1] is none to work with.
+    ($($n:literal)*) => { &[$(Function::new($n, "a name that other functions understand")),*, Function::new("C", "C[1], C[2] and so on are constants that a solution leaves open").attrs(N_HOLD_FIRST | N_HOLD_REST)] };
 }
 /// They have no rule and are not free for other uses.
-pub const NAMES: &[Function] = names!["Integer" "Real" "String" "Symbol" "All" "Automatic" "None" "Direction" "FromAbove" "FromBelow" "C" "O" "Out" "Slot" "SlotSequence" "Sequence"];
+pub const NAMES: &[Function] = names!["Integer" "Real" "String" "Symbol" "All" "Automatic" "None" "Direction" "FromAbove" "FromBelow" "O" "Out" "Slot" "SlotSequence" "Sequence"];
 /// Searches: name, arguments, attributes, the variables among the arguments, usage, what proves an answer, examples.
 macro_rules! searches {
     ($($n:literal $lo:literal $hi:literal $attrs:expr, $vars:expr, $proof:expr, $usage:literal $($q:literal => $a:literal),*;)*) => {

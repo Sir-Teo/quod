@@ -38,7 +38,7 @@ pub fn arguments(k: &Kernel, e: &Expr) -> Vec<Expr> {
     for x in e.args().iter().skip(1).filter_map(|r| r.args_of("List").filter(|r| r.len() == 3)?[0].as_sym()).filter(|x| k.valued(*x)) {
         let _ = side.answer(&Expr::call("Unset", vec![Expr::symbol(x)]), limits());
     }
-    let own = e.variables().iter().any(|v| v.as_sym().is_some_and(|s| k.knows(s))) || e.any(&mut |t| t.head_sym().is_some_and(|s| quod_engine::eval::builtin_info(s.name()).is_none() && k.knows(s)));
+    let own = e.variables().iter().any(|v| v.as_sym().is_some_and(|s| k.knows(s))) || e.any(&mut |t| t.head_sym().is_some_and(|s| !quod_engine::names::known(s.name()) && k.knows(s)));
     e.args().iter().map(|a| if own { side.answer(a, limits()).value().cloned().unwrap_or(a.clone()) } else { quod_engine::arith::canon(a) }).collect()
 }
 /// How deep a recursion may go where an expression with a letter in it is only tried.
@@ -55,7 +55,7 @@ pub fn picture(k: &Kernel, r: &Reply) -> Option<Plot> {
 const UNITS: u64 = 3_000_000_000;
 fn drawn(k: &Kernel, r: &Reply) -> Option<Plot> {
     let e = &r.question;
-    if quod_engine::eval::is_unevaluated(e) && e.any(&mut |t| matches!(t.head_name(), Some("Set" | "SetDelayed" | "CompoundExpression"))) {
+    if quod_engine::names::is_unevaluated(e) && e.any(&mut |t| matches!(t.head_name(), Some("Set" | "SetDelayed" | "CompoundExpression"))) {
         return None;
     }
     let h = e.head_name().unwrap_or("");

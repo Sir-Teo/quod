@@ -86,18 +86,65 @@ fn every_function_has_an_example_or_a_reason() {
         assert!(!f.usage().is_empty(), "{} has no usage", f.name());
     }
 }
-/// Nothing that the old engine has a function for is lost. Fewer numbers of arguments are taken only where the old
-/// engine did not look at the others, which is worse than saying so, or left the call as it was.
+/// What the evaluator that the kernel took over from could be asked: names, fewest and most arguments, 9 for any number.
+#[rustfmt::skip]
+const BEFORE: &[(&str, usize, usize)] = &[
+    ("Sin Cos Tan Cot Sec Csc ArcSin ArcCos Sinh Cosh Tanh ArcSinh ArcCosh ArcTanh Exp Sqrt Cbrt Abs Sign IntegerPart FractionalPart Factorial Re Im Conjugate Arg Minus", 1, 1),
+    ("ArcTan Log Floor Ceiling Round Gamma Fibonacci Erf", 1, 2),
+    ("Binomial Subtract Divide Divisible", 2, 2),
+    ("Assuming", 2, 2),
+    ("Mod Quotient", 2, 3),
+    ("PowerMod", 3, 3),
+    ("Plus Times GCD LCM Max Min", 0, 9),
+    ("Power", 2, 9),
+    ("Piecewise", 1, 2),
+    ("UnitStep", 1, 9),
+    ("Boole", 1, 1),
+    ("D Integrate Sum Product NIntegrate Table Do", 2, 9),
+    ("Limit Solve NSolve Roots Reduce Simplify FullSimplify Expand ExpandAll Factor Series N Apart", 1, 3),
+    ("DSolve Coefficient", 2, 3),
+    ("FindRoot CoefficientList Exponent", 2, 2),
+    ("GroebnerBasis Collect", 2, 3),
+    ("Plot", 2, 9),
+    ("PolynomialGCD PolynomialLCM", 2, 9),
+    ("PolynomialQuotient PolynomialRemainder", 2, 3),
+    ("TangentLine", 3, 3),
+    ("Together Cancel TrigExpand TrigReduce TrigFactor Numerator Denominator Normal Det Inverse RowReduce MatrixRank NullSpace Tr IdentityMatrix DiagonalMatrix", 1, 1),
+    ("Eigenvalues Eigenvectors Eigensystem FunctionDomain", 1, 2),
+    ("FactorInteger EulerPhi MoebiusMu Prime PrimePi Divisors Mean Median Variance StandardDeviation Total", 1, 2),
+    ("CharacteristicPolynomial MatrixPower LinearSolve Cross DivisorSigma", 2, 2),
+    ("NextPrime Transpose Norm Rationalize FromDigits", 1, 2),
+    ("IntegerDigits", 1, 3),
+    ("List Sequence Hold Alternatives And Or SameQ UnsameQ CompoundExpression Print StringJoin Join Union Clear Dot Which", 0, 9),
+    ("Equal Unequal Less Greater LessEqual GreaterEqual Intersection Complement Part Derivative Switch", 1, 9),
+    ("Rule RuleDelayed Set SetDelayed AddTo SubtractFrom TimesBy DivideBy Pattern Condition PatternTest ReplaceAll ReplaceRepeated MatchQ MemberQ FreeQ MapApply MapIndexed Take Drop Append Prepend ConstantArray Position Module With Block", 2, 2),
+    ("MapThread Array GroupBy MaximalBy MinimalBy", 2, 3),
+    ("SortBy Tuples", 1, 2),
+    ("Integer Real Rational Complex String Symbol All Automatic None Direction FromAbove FromBelow", 0, 9),
+    ("Not Increment Decrement HoldForm ReleaseHold Evaluate Identity HoldPattern Verbatim Length Rest Most Reverse Accumulate Head StringLength ToString StringReverse ToUpperCase ToLowerCase Characters ToExpression IntegerQ NumberQ NumericQ ListQ AtomQ StringQ EvenQ OddQ PrimeQ Positive Negative C Counts", 1, 1),
+    ("If", 2, 4),
+    ("While Optional Except Sort First Last Flatten DeleteDuplicates Tally Differences Permutations Subsets Throw", 1, 2),
+    ("Cases Count DeleteCases Map Apply Select Fold FoldList FixedPoint Range Catch Function", 1, 3),
+    ("Nest NestList", 3, 3),
+    ("NestWhile", 3, 6),
+    ("For", 3, 4),
+    ("Partition", 2, 4),
+    ("O", 1, 2),
+    ("Return Out Slot SlotSequence Blank BlankSequence BlankNullSequence", 0, 1),
+    ("Break Continue", 0, 0),
+    ("RandomInteger RandomReal", 0, 2),
+];
+/// Nothing of it is lost. Fewer numbers of arguments are taken only where it did not look at the others, which is worse than
+/// saying so, or left the call as it was.
 #[test]
-fn the_old_functions_are_all_here() {
+fn nothing_that_could_be_asked_is_lost() {
     let all = entries();
     let mut bad = vec![];
-    for name in quod_engine::eval::builtins() {
-        let (lo, hi, _) = quod_engine::eval::builtin_info(name).unwrap();
+    for (name, lo, hi) in BEFORE.iter().flat_map(|(ns, lo, hi)| ns.split(' ').map(move |n| (n, *lo, *hi))) {
         let ours: Vec<(usize, usize)> = all.iter().filter(|f| f.name() == name).map(|f| f.arity()).collect();
-        let lost: Vec<u8> = (lo..=hi.min(lo + 4)).filter(|n| !ours.iter().any(|a| a.0 <= *n as usize && *n as usize <= a.1)).collect();
+        let lost: Vec<usize> = (lo..=hi.min(lo + 4)).filter(|n| !ours.iter().any(|a| a.0 <= *n && *n <= a.1)).collect();
         let ignored = ["Eigenvalues", "Eigenvectors", "Eigensystem", "FactorInteger", "EulerPhi", "MoebiusMu", "Divisors", "DeleteDuplicates", "Transpose", "N", "Expand", "ExpandAll", "Factor", "Apart", "DSolve", "Series", "Plot", "Catch", "Throw",
-            // The old engine takes these and leaves them as they are; the division guesses the variable.
+            // It took these and left them as they were; the division guessed the variable.
             "Mean", "Median", "Variance", "StandardDeviation", "Switch", "MapThread", "SortBy", "Map", "Apply", "Select", "Fold", "FoldList", "FixedPoint", "PolynomialQuotient", "PolynomialRemainder", "Fibonacci", "Prime", "PrimePi"];
         if !lost.is_empty() && !(ignored.contains(&name) && !ours.is_empty()) {
             bad.push(format!("{name} with {lost:?} arguments"));

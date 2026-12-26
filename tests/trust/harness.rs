@@ -1,5 +1,21 @@
-//! The questions of tests/trust, put to one evaluator and judged. The rules are in crates/quod-engine/tests/trust.rs.
-use quod_engine::{numeric, Engine};
+//! The trust gate: hostile and everyday questions with known true answers.
+//!
+//! Each line of `tests/trust/*.tsv` is `question <TAB> rule <TAB> truth`. `#` starts a comment.
+//! A question may hold several inputs separated by ` ;;; `, run in one session; the last is judged.
+//!
+//! | Rule | Passes when |
+//! |---|---|
+//! | `text` | the words or result shown are exactly the truth (alternatives separated by ` || `) |
+//! | `value` | the result equals the truth, compared numerically (at sample points if it has variables) |
+//! | `roots` | the solutions of a one-variable equation are exactly the listed set, e.g. `{2, 3}` |
+//! | `declines` | an error is given, or an answer with no "proved" or "checked" badge |
+//! | `proved` | like `text`, and the grade must be "proved", "exact" or "certified" |
+//!
+//! `?text`, `?value` and `?roots` also accept declining. What none of them ever accept is a
+//! wrong answer wearing a badge. Set `TRUST=name` to run only files whose name contains it, and
+//! `TRUST_DIR=path` to run another set of questions. `TRUST_DECLINED=1` with `--nocapture`
+//! lists the questions that were declined although an answer exists.
+use quod_engine::{arith::canon, numeric};
 use quod_expr::{parse, Expr};
 use quod_num::{work, Busy};
 use std::sync::{mpsc, Arc, Mutex};
@@ -19,10 +35,10 @@ pub struct Got {
 }
 /// Answers the last of several inputs of one session.
 pub type Ask = fn(&[&str]) -> Result<Got, String>;
-/// Evaluates sums, roots and the like in the truth column.
+/// The truth column in the form in which values are compared. No evaluator has a hand in it.
 fn truth(t: &str) -> Result<Expr, String> {
     let e = parse(t).map_err(|e| format!("bad truth {t}: {}", e.msg))?;
-    Engine::new().run(&e)
+    Ok(canon(&e))
 }
 fn same(a: &Expr, b: &Expr) -> bool {
     if a == b {
@@ -135,8 +151,8 @@ fn run(c: &Case, ask: Ask) -> Result<(bool, String), String> {
         Err(_) => Err("crashed".into()),
     }
 }
-/// Ask everything. `known` are the questions whose failure is expected, by file and line; they must fail, and no other may.
-pub fn gate(ask: Ask, known: &[&str]) {
+/// Ask everything.
+pub fn gate(ask: Ask) {
     // The ten seconds of a question are its own too
     work::set_clock(Busy::seconds);
     let cases = load();
@@ -180,10 +196,5 @@ pub fn gate(ask: Ask, known: &[&str]) {
         println!("{}", shy.join("\n"));
     }
     bad.sort();
-    let listed = |b: &String| known.iter().any(|k| b.split("  ").next() == Some(k));
-    let (old, bad): (Vec<_>, Vec<_>) = bad.into_iter().partition(listed);
-    if std::env::var("TRUST").is_err() {
-        assert_eq!(old.len(), known.len(), "some questions that were expected to fail are right now; take them off the list");
-    }
     assert!(bad.is_empty(), "{} of {total} trust cases failed\n\n{}", bad.len(), bad.join("\n\n"));
 }

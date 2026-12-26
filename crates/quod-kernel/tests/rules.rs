@@ -46,7 +46,7 @@ fn no_second_kernel_and_no_hidden_state() {
     let allowed = [
         ("quod-num", "budgets, and tables of constants and primes"),
         ("quod-expr/src/expr.rs", "expressions waiting to be dropped"),
-        ("quod-engine", "the old evaluator"),
+        ("quod-engine/src/integrate.rs", "the last few definite integrals, which are asked for twice: found, then tested"),
         ("quod-wasm/src/wire.rs", "the one session of a page"),
         ("quod-reals/src/modp.rs", "a table of primes"),
         ("quod-notebook/src/wire.rs", "the one session of a page"),

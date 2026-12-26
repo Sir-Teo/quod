@@ -85,10 +85,10 @@ fn num_op(a: &Expr, b: &Expr, fr: fn(&Rat, &Rat) -> Rat, ff: fn(f64, f64) -> f64
         _ => Expr::real(ff(num_f64(a), num_f64(b))),
     }
 }
-pub fn num_add(a: &Expr, b: &Expr) -> Expr {
+fn num_add(a: &Expr, b: &Expr) -> Expr {
     num_op(a, b, |x, y| x + y, |x, y| x + y)
 }
-pub fn num_mul(a: &Expr, b: &Expr) -> Expr {
+fn num_mul(a: &Expr, b: &Expr) -> Expr {
     if a.is_int(0) || b.is_int(0) {
         return i(0);
     }

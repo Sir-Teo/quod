@@ -1037,7 +1037,7 @@ fn convolution(t: &str, brain: &mut dyn Brain) -> Reply {
         }
         let u = s("u");
         let e = sp::simplify(&sp::expand(&canon(&mul(&subst(&f, &v, &u), &subst(&g, &v, &sub(&v, &u))))));
-        let r = brain.run(&Expr::call("Integrate", vec![e.clone(), Expr::list(vec![u.clone(), i(0), v.clone()])])).ok().filter(|r| !quod_engine::eval::is_unevaluated(r) && !r.contains(&u))?;
+        let r = brain.run(&Expr::call("Integrate", vec![e.clone(), Expr::list(vec![u.clone(), i(0), v.clone()])])).ok().filter(|r| !quod_engine::names::is_unevaluated(r) && !r.contains(&u))?;
         let r = { let w = sp::expand(&neat(&r)); let w = neat(&w); if w.leaves() <= r.leaves() { w } else { r } };
         // A second look by adding up a fine grid
         let at = |x: f64| -> Option<f64> { let n = 400; let h = x / n as f64; (0..=n).try_fold(0.0, |a, k| Some(a + (if k == 0 || k == n { 1.0 } else if k % 2 == 1 { 4.0 } else { 2.0 }) * numeric::real(&subst(&subst(&e, &v, &Expr::real(x)), &u, &Expr::real(k as f64 * h)))? )).map(|s| s * h / 3.0) };

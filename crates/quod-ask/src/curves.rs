@@ -5,7 +5,7 @@ use crate::page::*;
 use crate::words::*;
 use crate::{depth, study, Brain};
 use quod_engine::arith::{add, canon, div, i, infinity, mul, neg, powi, s, sqrt, sub, subst};
-use quod_engine::{conditions, eval, numeric, simplify as sp};
+use quod_engine::{conditions, names, numeric, simplify as sp};
 use quod_expr::Expr;
 
 const AREA: &str = "calculus";
@@ -19,7 +19,7 @@ fn single(t: &str) -> Option<(Expr, Expr)> {
 /// A result and whether the evaluator, or the crate that specialises in it, vouches for it.
 fn done(e: &Expr, brain: &mut dyn Brain) -> Option<(Expr, bool)> {
     if let Ok(a) = brain.answer(e) {
-        if let Some(r) = a.result.filter(|r| !eval::is_unevaluated(r)) {
+        if let Some(r) = a.result.filter(|r| !names::is_unevaluated(r)) {
             return Some((r, Grade::of(a.grade).is_badge()));
         }
     }

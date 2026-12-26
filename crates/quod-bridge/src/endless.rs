@@ -6,29 +6,29 @@ use quod_expr::{sym, Expr};
 use quod_kernel::{Basis, Cx, Found, Stop};
 use quod_num::{Int, Rat};
 
-fn n(k: i64) -> Expr {
+pub fn n(k: i64) -> Expr {
     Expr::from(k)
 }
-fn times(v: Vec<Expr>) -> Expr {
+pub fn times(v: Vec<Expr>) -> Expr {
     Expr::of(sym::TIMES, v)
 }
-fn plus(v: Vec<Expr>) -> Expr {
+pub fn plus(v: Vec<Expr>) -> Expr {
     Expr::of(sym::PLUS, v)
 }
-fn minus(e: &Expr) -> Expr {
+pub fn minus(e: &Expr) -> Expr {
     times(vec![n(-1), e.clone()])
 }
-fn pow(b: &Expr, k: i64) -> Expr {
+pub fn pow(b: &Expr, k: i64) -> Expr {
     Expr::fn2(sym::POWER, b.clone(), n(k))
 }
 fn half(e: &Expr) -> Expr {
     times(vec![Expr::frac(1, 2), e.clone()])
 }
-fn short(cx: &mut Cx, e: Expr) -> Result<Expr, Stop> {
+pub fn short(cx: &mut Cx, e: Expr) -> Result<Expr, Stop> {
     let v = cx.value(&e)?;
     if v.is_atom() || v.is_number() { Ok(v) } else { cx.value(&Expr::fn1(sym::SIMPLIFY, v)) }
 }
-fn factors(e: &Expr) -> &[Expr] {
+pub fn factors(e: &Expr) -> &[Expr] {
     e.args_if(sym::TIMES).unwrap_or(std::slice::from_ref(e))
 }
 /// Bases and whole exponents of the factors.
@@ -426,7 +426,7 @@ pub fn product(cx: &mut Cx, f: &Expr, k: &Expr, lo: &Expr) -> Result<Option<Foun
     }
     let whole = cx.value(&Expr::call("Factor", vec![Expr::call("Together", vec![f.clone()])]))?;
     let Some(v) = powers(&whole) else { return Ok(None) };
-    let (mut lead, mut out, mut shift, mut ends, mut degree) = (vec![], vec![], vec![], vec![], 0);
+    let (mut lead, mut out, mut shift, mut ends, mut degree, mut above) = (vec![], vec![], vec![], vec![], 0, true);
     for (p, e) in v {
         if !p.contains(k) {
             lead.push(pow(&p, e));
@@ -440,6 +440,7 @@ pub fn product(cx: &mut Cx, f: &Expr, k: &Expr, lo: &Expr) -> Result<Option<Foun
         match &c[..] {
             [b, _] => {
                 let s = short(cx, per(b))?;
+                above &= real(&s).is_some_and(|s| s + from as f64 > 0.0);
                 shift.push(times(vec![n(e), s.clone()]));
                 // Gamma[z] Gamma[m - z] is Pi/Sin[Pi z] times a few factors.
                 if let Some(at) = ends.iter().position(|(t, d): &(Expr, i64)| *d == e && !t.as_rat().is_some_and(|t| t.is_int())) {
@@ -465,6 +466,7 @@ pub fn product(cx: &mut Cx, f: &Expr, k: &Expr, lo: &Expr) -> Result<Option<Foun
                 let d = short(cx, plus(vec![c, minus(&pow(&half(&b), 2))]))?;
                 let Some(z) = half(&b).as_rat().or_else(|| b.as_rat().map(|b| &b / &Rat::from(2))).map(|h| &h + &Rat::from(from)) else { return Ok(None) };
                 let base = if z.is_int() { Rat::one() } else if (&z * &Rat::from(2)).is_int() { Rat::frac(1, 2) } else { return Ok(None) };
+                above &= cx.decide(&Expr::fn2(sym::GREATER, d.clone(), n(0))) == Some(true);
                 let down = cx.decide(&Expr::fn2(sym::LESS, d.clone(), n(0))) == Some(true) || factors(&d).first().and_then(|c| c.as_rat()).is_some_and(|c| c.is_neg());
                 let r = Expr::fn1(sym::SQRT, if down { minus(&d) } else { d.clone() });
                 let a = times(vec![Expr::symbol(sym::PI), r]);
@@ -482,8 +484,20 @@ pub fn product(cx: &mut Cx, f: &Expr, k: &Expr, lo: &Expr) -> Result<Option<Foun
             _ => return Ok(None),
         }
     }
-    if degree != 0 || !short(cx, times(lead))?.is_int(1) {
-        return Ok(None);
+    let lead = short(cx, times(lead))?;
+    if degree != 0 || !lead.is_int(1) {
+        // The factors tend to 0, to a number or to infinity. `above`: with the leading number taken out, all are positive.
+        let size = real(&lead);
+        let v = match degree {
+            ..0 => n(0),
+            0 if size.is_some_and(|l| l.abs() < 1.0) => n(0),
+            0 if above && size.is_some_and(|l| l > 1.0) => Expr::symbol(sym::INFINITY),
+            1.. if above && size.is_some_and(|l| l > 0.0) => Expr::symbol(sym::INFINITY),
+            _ => return Ok(None),
+        };
+        let why = if v.is_int(0) { "From some factor on all are smaller than a number below 1, so the product tends to 0" } else { "All factors are positive and from some factor on greater than a number above 1, so the product grows without bound" };
+        cx.because(quod_expr::Sym::new("Product"), quod_kernel::Grade::Certified, why);
+        return Ok(Some(Found::Weak(v, Basis::Certified)));
     }
     let grows = short(cx, plus(shift))?;
     if !grows.is_int(0) {

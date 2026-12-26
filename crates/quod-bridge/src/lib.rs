@@ -1,14 +1,14 @@
-//! Every function of the old engine as an entry of the kernel's table, until the kernel has one of its own.
+//! The searches of `quod-engine` and the feature crates as entries of the kernel's table.
 //!
 //! The packages here are given to [`quod_kernel::Registry::backed`], so they are asked only where the kernel has no function
 //! of that name or its function has nothing to say. A function that the kernel gains later replaces the one here without a
 //! change.
 //!
-//! * `old`: a call into the old engine, and what an independent test says about its answer.
+//! * `old`: a call into the engine, and what an independent test says about its answer.
 //! * `claims`: which claim of the checker proves which answer.
 //! * `table`: functions that need nothing but their arguments. `calculus`: those with an algorithm around them, and
 //!   `improper` the integrals to infinity with names in them, `pieces` sums and integrals over steps and masses,
-//!   `endless` integrals of waves over the whole line and products without an end.
+//!   `endless` integrals of waves over the whole line and products without an end, `products` those with one.
 //! * `sums`, `reals`, `decimals`, `matrices`: transforms and recurrences, exact statements about real numbers, searches for
 //!   decimals, and the Fourier transform of lists, by the crates quod-sums, quod-reals and quod-numeric.
 //! * `fields`: derivatives of fields, coefficients, steps, blocks and minors. `chance`: the usual distributions.
@@ -29,6 +29,7 @@ mod matrices;
 pub mod numeric;
 mod old;
 mod pieces;
+mod products;
 mod reals;
 pub mod reply;
 pub mod special;
@@ -57,7 +58,7 @@ pub const PACKAGES: &[Package] = &[
     package("chance", chance::FUNCTIONS),
     package("pictures and units", things::FUNCTIONS),
 ];
-/// The kernel's table with the old functions behind it.
+/// The kernel's table with these functions behind it.
 pub fn registry(more: &[Package]) -> Result<Arc<Registry>, String> {
     Registry::backed(more, PACKAGES)
 }

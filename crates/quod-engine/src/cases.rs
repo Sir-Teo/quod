@@ -874,7 +874,7 @@ fn tidy(e: &Expr) -> Expr {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::eval::Engine;
+    use crate::searches::asked::run;
 
     /// Random functions with cases, small enough that every turning point is a simple number.
     struct Dice(u64);
@@ -915,9 +915,6 @@ mod tests {
                 _ => format!("({}+{})", g(self), g(self)),
             }
         }
-    }
-    fn run(q: &str) -> Expr {
-        Engine::new().run(&quod_expr::parse(q).unwrap()).unwrap_or_else(|m| panic!("{q}: {m}"))
     }
     /// Values from the definition of each function, the way a drawing gets them
     fn at(e: &Expr, v: f64) -> Option<f64> {

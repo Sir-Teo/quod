@@ -43,7 +43,7 @@ fn stranger(t: &str) -> Option<String> {
     let small: std::collections::HashSet<&str> = SMALL.split_whitespace().collect();
     t.split(|c: char| !c.is_alphabetic()).find(|w| {
         let lo = w.to_lowercase();
-        w.chars().count() > 2 && !small.contains(lo.as_str()) && !known(&lo) && !known(lo.trim_end_matches('s')) && meant(w).is_none() && !EXAMPLES.iter().any(|e| word_list(e).contains(&lo)) && quod_engine::eval::builtin_info(w).is_none() && !matches!(lo.as_str(), "sin" | "cos" | "tan" | "log" | "exp" | "sqrt" | "abs" | "max" | "min" | "gcd" | "lcm" | "det" | "mod")
+        w.chars().count() > 2 && !small.contains(lo.as_str()) && !known(&lo) && !known(lo.trim_end_matches('s')) && meant(w).is_none() && !EXAMPLES.iter().any(|e| word_list(e).contains(&lo)) && !quod_engine::names::known(w) && !matches!(lo.as_str(), "sin" | "cos" | "tan" | "log" | "exp" | "sqrt" | "abs" | "max" | "min" | "gcd" | "lcm" | "det" | "mod")
     }).map(str::to_string)
 }
 /// Letters and units that stand in a question without saying what it is about.

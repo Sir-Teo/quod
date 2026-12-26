@@ -1,57 +1,27 @@
-//! Calls into the old engine with arguments that the kernel has evaluated: its searches as functions of these, and what is
-//! left of its built-in functions through its evaluator.
+//! Calls into the engine with arguments that the kernel has evaluated: its searches, its rules for functions, and its tests of
+//! what was found.
 use quod_check as check;
-use quod_engine::answer::{Answer, Grade};
-use quod_engine::verdict::Verdict;
-use quod_engine::{arith::canon, diff, searches, verify, Engine};
-use quod_expr::{sym, Expr, Node, Sym};
+use quod_engine::answer::Answer;
+use quod_engine::verdict::{Grade, Verdict};
+use quod_engine::{arith::canon, diff, searches, verify};
+use quod_expr::{Expr, Node, Sym};
 use quod_kernel::{Basis, Cx, Found, Kind, Out, Step, Stop};
 
 pub type R = Result<Out, Stop>;
 
-/// The old engine's value of the call, with its caveats, or `None` if it leaves the call as it is.
+/// What the search of this name finds, with its caveats, or `None`.
 pub fn ask(cx: &mut Cx, name: &str, a: &[Expr]) -> Result<Option<(Expr, Vec<String>)>, Stop> {
-    let mut failed = None;
-    // Several ranges are taken one after the other by who asks
-    let (r, said) = if searches::NAMES.contains(&name) && !(name == "Integrate" && a.len() > 2) {
-        let (args, mut said): (Vec<Expr>, _) = (a.iter().map(canon).collect(), vec![]);
-        let (r, stopped) = quod_num::work::limited(quod_engine::eval::WORK, || searches::search(name, &args, &mut said));
-        let same = |v: &Expr| v.head_name() == Some(name) && v.args() == args;
-        (stopped.map_or(r, Err).map(|v| v.filter(|v| !same(v))), said)
-    } else {
-        // Names and functions of the user are none of its business: their values come from here.
-        let mut host = |e: &Expr| cx.value(e).map_err(|s| failed = Some(s)).ok();
-        let mut en = Engine::hosted(&mut host);
-        (en.lend(name, a), std::mem::take(&mut en.warnings))
-    };
-    if let Some(s) = failed {
-        return Err(s);
-    }
+    let (args, mut said): (Vec<Expr>, _) = (a.iter().map(canon).collect(), vec![]);
+    let (r, stopped) = quod_num::work::limited(searches::WORK, || searches::search(name, &args, &mut said));
     // The meter of the kernel may have run out, or somebody pressed stop.
     cx.spend(200)?;
-    match r {
-        Ok(v) => Ok(v.map(|v| (cases_again(a, v), said))),
+    match stopped.map_or(r, Err) {
+        Ok(v) => Ok(v.filter(|v| !(v.head_name() == Some(name) && v.args() == args)).map(|v| (v, said))),
         Err(text) => {
             let kind = if text.starts_with("This integral diverges") { Kind::Undefined } else if text.contains("stopped") || text.contains("too long") { Kind::Budget } else { Kind::Input };
             cx.refuse(kind, text)
         }
     }
-}
-/// The old engine writes a `Which` that it cannot decide as `If`s. It is given back as it came, for the cases are all still
-/// there.
-fn cases_again(a: &[Expr], v: Expr) -> Expr {
-    let has = |e: &Expr, s: Sym| e.any(&mut |t| t.head_sym() == Some(s));
-    if !a.iter().any(|x| has(x, sym::WHICH)) || a.iter().any(|x| has(x, sym::IF)) {
-        return v;
-    }
-    v.rebuild_with(&|_| None, &mut |t| match t.args_if(sym::IF) {
-        Some([c, x]) => Expr::of(sym::WHICH, vec![c.clone(), x.clone()]),
-        Some([c, x, y]) => {
-            let rest = y.args_if(sym::WHICH).map_or_else(|| vec![Expr::symbol(sym::TRUE), y.clone()], |r| r.to_vec());
-            Expr::of(sym::WHICH, [vec![c.clone(), x.clone()], rest].concat())
-        }
-        _ => t,
-    })
 }
 fn has_real(e: &Expr) -> bool {
     e.any(&mut |t| matches!(t.node(), Node::Real(_)))
@@ -60,12 +30,6 @@ fn has_real(e: &Expr) -> bool {
 fn machine_made(v: &Expr, a: &[Expr]) -> bool {
     v.any(&mut |t| matches!(t.node(), Node::Real(_)) && !a.iter().any(|x| x.contains(t)))
 }
-fn done(cx: &mut Cx, v: Expr, a: &[Expr]) -> R {
-    if machine_made(&v, a) {
-        cx.machine();
-    }
-    Ok(Out::Eval(v))
-}
 /// Mathematical functions: what they become is an identity, so it is shown to the checker, and the result is as good as
 /// what the checker says.
 pub fn function(cx: &mut Cx, name: &str, a: &[Expr]) -> R {
@@ -73,9 +37,11 @@ pub fn function(cx: &mut Cx, name: &str, a: &[Expr]) -> R {
         // The numeric form of the entry has better manners: it never says 0 for a number that is only small.
         return Ok(Out::Same);
     }
-    let Some((v, _)) = ask(cx, name, a)? else { return Ok(Out::Same) };
-    if machine_made(&v, a) {
-        return done(cx, v, a);
+    let args: Vec<Expr> = a.iter().map(canon).collect();
+    let v = canon(&Expr::call(name, args.clone()));
+    cx.spend(200)?;
+    if v == Expr::call(name, args) {
+        return Ok(Out::Same);
     }
     let call = Expr::call(name, a.to_vec());
     if let Some(p) = check::equal(&call, &v) {
@@ -96,7 +62,7 @@ pub fn search(cx: &mut Cx, name: &str, a: &[Expr]) -> Result<Found, Stop> {
 }
 pub fn judge(cx: &mut Cx, name: &str, a: &[Expr], v: Expr, said: &[String]) -> Result<Found, Stop> {
     let args: Vec<Expr> = a.iter().map(canon).collect();
-    let mut out = Answer::new("");
+    let mut out = Answer::default();
     let verdict = verify::verify(&verify::Question { head: name, typed: a, args: &args, warned: !said.is_empty() }, &v, &mut out);
     // An outer limit may have ended the test in the middle.
     cx.spend(200)?;
@@ -142,7 +108,7 @@ pub fn step(s: &diff::Step) -> Step {
 /// nothing, or that the value is wrong. `args` are the arguments with their values.
 pub fn confirm(e: &Expr, args: &[Expr], v: &Expr) -> Result<Option<(quod_check::Proof, String, Vec<Expr>)>, String> {
     let name = e.head_name().unwrap_or("");
-    let mut out = Answer::new("");
+    let mut out = Answer::default();
     let (verdict, stopped) = quod_num::work::limited(60_000_000, || match (name, args) {
         ("Less" | "Greater" | "LessEqual" | "GreaterEqual" | "Equal" | "Unequal", _) => verify::comparison(e, v),
         ("Integrate" | "NIntegrate", [_, s]) if s.args_of("List").is_some_and(|s| s.len() == 3) && verify::undefined_piece(&e.args()[0], &s.args()[0], &s.args()[1], &s.args()[2]) != Some(false) => None,

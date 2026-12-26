@@ -72,7 +72,7 @@ fn in_decimals(f: &mut Found) {
 }
 /// Can the evaluator behind the notebook run this? Pictures other than Plot and some transforms exist only here so far.
 fn known(code: &str) -> bool {
-    let missing = |e: &Expr| e.head_name().is_some_and(|h| h.starts_with(|c: char| c.is_ascii_uppercase()) && h != "List" && quod_engine::eval::builtin_info(h).is_none());
+    let missing = |e: &Expr| e.head_name().is_some_and(|h| h.starts_with(|c: char| c.is_ascii_uppercase()) && h != "List" && !quod_engine::names::known(h));
     quod_expr::parse(code).is_ok_and(|e| !e.any(&mut |t| missing(t)))
 }
 /// Does this question have an answer with something in it?

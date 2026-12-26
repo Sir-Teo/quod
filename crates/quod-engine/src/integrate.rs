@@ -906,7 +906,7 @@ pub fn definite(f0: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Definite {
 }
 /// The integral of f0 over a..b with the conditions under which its value holds.
 pub fn definite_report(f0: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Report {
-    // The evaluator and the answer page ask the same question in turn.
+    // The search and the test of what it found (`verify`) ask the same question in turn.
     type Memo = Vec<(Expr, Report)>;
     thread_local!(static MEMO: std::cell::RefCell<Memo> = const { std::cell::RefCell::new(vec![]) });
     let key = Expr::list(vec![f0.clone(), x.clone(), a.clone(), b.clone()]);
@@ -914,6 +914,10 @@ pub fn definite_report(f0: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Report {
         return r;
     }
     let r = work_out(f0, x, a, b);
+    // What came of a search that had to stop is not the answer for another time.
+    if quod_num::work::stopped() {
+        return r;
+    }
     MEMO.with(|m| {
         let mut m = m.borrow_mut();
         if m.len() >= 8 {
@@ -934,7 +938,7 @@ fn work_out(f0: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Report {
     let symbolic = !a.variables().is_empty() || !b.variables().is_empty() || !f0.variables().iter().all(|v| v == x);
     // A third of what is left; the numerical value needs the rest.
     let anti = || {
-        let (r, stopped) = work::limited(work::left().min(crate::eval::WORK) / 3, || integrate(f0, x));
+        let (r, stopped) = work::limited(work::left().min(crate::searches::WORK) / 3, || integrate(f0, x));
         r.filter(|_| stopped.is_none())
     };
     if symbolic && crate::cases::has(f0, x) {
@@ -1293,24 +1297,6 @@ fn tightest(conds: Vec<Expr>) -> Vec<Expr> {
     };
     conds.iter().filter(|c| !implied(c)).cloned().collect()
 }
-/// The value of an inner integral must hold for all values the outer variables take:
-/// are its conditions met at sample points across the outer ranges {x, a, b}?
-pub fn holds_across(conds: &[Expr], ranges: &[Expr]) -> bool {
-    let outer = |v: &Expr| ranges.iter().filter_map(|r| r.args_of("List")).find(|r| r[0] == *v);
-    conds.iter().filter(|c| ranges.iter().any(|r| c.contains(r.args_of("List").map_or(r, |v| &v[0])))).all(|c| {
-        let vars = c.variables();
-        let ends: Option<Vec<(f64, f64)>> = vars.iter().map(|v| outer(v).and_then(|r| Some((numeric::real(r.get(1)?)?, numeric::real(r.get(2)?)?)))).collect();
-        let Some(ends) = ends else { return false };
-        (1..200).all(|k| {
-            let at = |(j, (v, (a, b))): (usize, (&Expr, &(f64, f64)))| {
-                let t = (k as f64 * [0.005, 0.618_033_988_749_894_9, 0.754_877_666_246_692_8][j % 3]).fract();
-                (v.clone(), numeric::c(a + (b - a) * t, 0.0))
-            };
-            let env: Vec<_> = vars.iter().zip(&ends).enumerate().map(at).collect();
-            numeric::truth(c, &env) == Some(true)
-        })
-    })
-}
 #[derive(Default)]
 struct Tally {
     agreed: usize,
@@ -1383,10 +1369,10 @@ fn piecewise(big: &Expr, x: &Expr, a: &Expr, b: &Expr, target: &numeric::Quad) -
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::searches::asked::read;
 
     fn go(f: &str, a: &str, b: &str) -> Report {
-        let r = |t: &str| crate::Engine::new().run(&quod_expr::parse(t).unwrap_or_else(|e| panic!("{t}: {}", e.msg))).unwrap();
-        definite_report(&r(f), &s("x"), &r(a), &r(b))
+        definite_report(&read(f), &s("x"), &read(a), &read(b))
     }
     #[test]
     fn conditions() {

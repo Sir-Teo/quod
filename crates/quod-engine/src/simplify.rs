@@ -206,11 +206,11 @@ pub fn numden(e: &Expr) -> (Expr, Expr) {
     }
 }
 /// The most terms a polynomial result may have before it is refused as too large to show.
-pub const RESULT_TERMS: usize = 50_000;
+const RESULT_TERMS: usize = 50_000;
 /// The most terms `Expand` will produce.
-pub const EXPAND_TERMS: u64 = 200_000;
+const EXPAND_TERMS: u64 = 200_000;
 /// An upper estimate of the number of terms `expand` would produce.
-pub fn expand_size(e: &Expr) -> f64 {
+fn expand_size(e: &Expr) -> f64 {
     match (e.head_name(), e.args()) {
         (Some("Plus"), a) => a.iter().map(expand_size).sum(),
         (Some("Times"), a) => a.iter().map(expand_size).product(),
@@ -289,13 +289,6 @@ pub fn expand(e: &Expr) -> Expr {
 fn expand_products(e: &Expr) -> Expr {
     e.args_of("Plus").map_or_else(|| e.clone(), |a| plus(a.to_vec()))
 }
-/// `factor`, and whether the result is known to be complete: false when the search for factors of
-/// some polynomial (in several variables, or of high degree) stopped at its limit and kept it whole.
-pub fn factor_full(e: &Expr) -> (Expr, bool) {
-    FACTOR_OK.with(|f| f.set(true));
-    let r = factor(e);
-    (r, FACTOR_OK.with(|f| f.replace(true)))
-}
 /// About how much work it is to factor a polynomial in several variables: it goes through one variable, whose degree is a
 /// product of all the degrees, and the time was measured to grow with its fourth power.
 fn search(p: &Poly) -> u64 {
@@ -308,28 +301,32 @@ fn search(p: &Poly) -> u64 {
     // Beyond 400 the search gives up by itself; one variable less may still be within that
     top.min(400).pow(4)
 }
-thread_local!(static FACTOR_OK: std::cell::Cell<bool> = const { std::cell::Cell::new(true) });
 pub fn factor(e: &Expr) -> Expr {
+    factor_full(e).0
+}
+/// `factor`, and whether the result is known to be complete: false when the search for factors of
+/// some polynomial (in several variables, or of high degree) stopped at its limit and kept it whole.
+pub fn factor_full(e: &Expr) -> (Expr, bool) {
     if work::stopped() {
-        return e.clone();
+        return (e.clone(), false);
     }
     if e.args_of("List").is_some() || e.args_of("Equal").is_some() {
-        return Expr::apply(s(e.head_name().unwrap()), e.args().iter().map(factor).collect());
+        let (v, sure): (Vec<Expr>, Vec<bool>) = e.args().iter().map(factor_full).unzip();
+        return (Expr::apply(s(e.head_name().unwrap()), v), !sure.contains(&false));
     }
-    let Some((c, f)) = ratform(e) else { return e.clone() };
-    let side = |p: &Poly, sg: i64| -> (Rat, Vec<Expr>) {
+    let Some((c, f)) = ratform(e) else { return (e.clone(), true) };
+    let mut sure = true;
+    let mut side = |p: &Poly, sg: i64| -> (Rat, Vec<Expr>) {
         // The search cannot be interrupted, so what it will take is paid first. If that is too much, the polynomial stays whole
         let cost = search(p);
         let (k, fs, full) = if cost <= quod_num::work::left() && quod_num::work::spend(cost) { quod_poly::factor_full(p) } else { (Rat::one(), vec![(p.clone(), 1)], false) };
-        if !full {
-            FACTOR_OK.with(|f| f.set(false));
-        }
+        sure &= full;
         (k.pow(sg), fs.iter().map(|(g, m)| power(&c.expr(g), &i(sg * *m as i64))).collect())
     };
     let ((a, mut n), (b, d)) = (side(&f.0, 1), side(&f.1, -1));
     n.extend(d);
     n.push(Expr::rat(a * b));
-    times(n)
+    (times(n), sure)
 }
 /// Coefficients of a polynomial in x (lowest first); entries are free of x.
 pub fn coeffs(e: &Expr, x: &Expr) -> Option<Vec<Expr>> {
@@ -460,7 +457,7 @@ fn apart_params(c: &Conv, f: &Frac, v: usize) -> Option<Expr> {
 }
 /// Determinant of a matrix of polynomials by Bareiss' fraction-free elimination.
 /// None when the work budget runs out.
-pub fn bareiss(mut m: Vec<Vec<Poly>>) -> Option<Poly> {
+fn bareiss(mut m: Vec<Vec<Poly>>) -> Option<Poly> {
     let n = m.len();
     if n == 0 {
         return Some(Poly::one());

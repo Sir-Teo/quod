@@ -5,7 +5,7 @@ use crate::words::*;
 use crate::Brain;
 use quod_check as check;
 use quod_engine::arith::{add, canon, div, i, is_infinite, is_neg_infinity, mul, neg, powi, q, s, sqrt, sub, subst};
-use quod_engine::{diff::d, eval, natural, numeric, simplify as sp};
+use quod_engine::{diff::d, names, natural, numeric, simplify as sp};
 use quod_expr::Expr;
 
 const AREA: &str = "calculus";
@@ -92,7 +92,7 @@ fn regions(t: &str, brain: &mut dyn Brain) -> Reply {
         if outer.0.contains(&inner.1) || outer.2.contains(&inner.1) || outer.1 == inner.1 || !f.variables().iter().all(|v| *v == p.1 || *v == r.1) {
             return None;
         }
-        let mut run = |f: &Expr, e: &(Expr, Expr, Expr)| brain.run(&Expr::call("Integrate", vec![f.clone(), Expr::list(vec![e.1.clone(), e.0.clone(), e.2.clone()])])).ok().filter(|r| !eval::is_unevaluated(r)).map(|r| tidy(&r));
+        let mut run = |f: &Expr, e: &(Expr, Expr, Expr)| brain.run(&Expr::call("Integrate", vec![f.clone(), Expr::list(vec![e.1.clone(), e.0.clone(), e.2.clone()])])).ok().filter(|r| !names::is_unevaluated(r)).map(|r| tidy(&r));
         let a = run(&f, inner)?;
         let v = run(&a, outer)?;
         numeric::real(&v)?;
@@ -122,7 +122,7 @@ fn regions(t: &str, brain: &mut dyn Brain) -> Reply {
         let g = subst(&subst(&f, &x, &mul(&r, &call("Cos", &[&th]))), &y, &mul(&r, &call("Sin", &[&th])));
         let g = neat(&sp::expand(&canon(&mul(&r, &g))));
         let end = neat(&sqrt(&r2));
-        let mut run = |f: &Expr, v: &Expr, a: Expr, b: Expr| brain.run(&Expr::call("Integrate", vec![f.clone(), Expr::list(vec![v.clone(), a, b])])).ok().filter(|r| !eval::is_unevaluated(r)).map(|r| tidy(&r));
+        let mut run = |f: &Expr, v: &Expr, a: Expr, b: Expr| brain.run(&Expr::call("Integrate", vec![f.clone(), Expr::list(vec![v.clone(), a, b])])).ok().filter(|r| !names::is_unevaluated(r)).map(|r| tidy(&r));
         let a = run(&g, &r, i(0), end.clone())?;
         let v = run(&a, &th, i(0), mul(&i(2), &pi()))?;
         numeric::real(&v)?;
@@ -257,7 +257,7 @@ pub fn lettered(t: &str, brain: &mut dyn Brain) -> Reply {
         return Some(Ok(p));
     }
     let (a, b) = ends?;
-    let g = brain.run(&Expr::call("Integrate", vec![f.clone(), x.clone()])).ok().filter(|g| !eval::is_unevaluated(g)).or_else(|| match quod_integrate::integrate(&f, &x, 40_000_000) {
+    let g = brain.run(&Expr::call("Integrate", vec![f.clone(), x.clone()])).ok().filter(|g| !names::is_unevaluated(g)).or_else(|| match quod_integrate::integrate(&f, &x, 40_000_000) {
         quod_integrate::Outcome::Found(a) | quod_integrate::Outcome::NotElementary { special_form: Some(a), .. } => Some(a.antiderivative),
         _ => None,
     })?;

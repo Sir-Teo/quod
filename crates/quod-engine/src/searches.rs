@@ -1,5 +1,5 @@
-//! The searches as functions of their arguments: calculus, equations and matrices. They need no evaluator, so the kernel asks
-//! them through the bridge without one, and the old evaluator, which the tests of trust ask for true values, takes the same.
+//! The searches as functions of their arguments: calculus, equations, matrices and shorter forms. They need no evaluator: the
+//! kernel has worked the arguments out when it asks them through the bridge.
 use crate::arith::*;
 use crate::{cases, diff, discrete, integrate, numeric, ode, series, simplify as sp, solve};
 use quod_expr::{Expr, Node};
@@ -29,11 +29,8 @@ pub fn orders(xs: &[Expr]) -> Result<Option<Vec<(Expr, u32)>>, String> {
     }
     Ok(Some(list))
 }
-/// The names that `search` knows.
-pub const NAMES: &[&str] = &[
-    "D", "Integrate", "TangentLine", "Limit", "Series", "Solve", "Roots", "Reduce", "FindRoot", "DSolve", "GroebnerBasis", "Det", "Inverse", "Transpose", "RowReduce", "MatrixRank", "Tr",
-    "Eigenvalues", "Eigenvectors", "Eigensystem", "NullSpace", "CharacteristicPolynomial", "MatrixPower",
-];
+/// Work allowed for one search: a few seconds (see `quod_num::work`).
+pub const WORK: u64 = 1_500_000_000;
 /// The answer, or `None` where none is found. The arguments have their values, in the form of [`canon`]; caveats go to `said`.
 pub fn search(h: &str, a: &[Expr], said: &mut Vec<String>) -> Found {
     let var = |e: &Expr| e.variables().into_iter().next();
@@ -48,6 +45,15 @@ pub fn search(h: &str, a: &[Expr], said: &mut Vec<String>) -> Found {
             },
             _ => Ok(integrate::integrate(e, x).map(|r| r.0)),
         },
+        ("NIntegrate", [e, r]) => {
+            let Some([x, lo, hi]) = r.args_of("List") else { return Ok(None) };
+            let end = |e: &Expr| if is_neg_infinity(e) { Some(f64::NEG_INFINITY) } else { numeric::eval(e, &[]).filter(|v| v.im == 0.0).map(|v| v.re) };
+            let (Some(p), Some(q)) = (end(lo), end(hi)) else { return err("NIntegrate needs real numbers as limits") };
+            numeric::integral(e, x, p, q).map(|q| Some(numeric::complex_expr(q.val))).map_err(|n| n.reason(x))
+        }
+        ("Sum", [e, r]) => Ok(r.args_of("List").and_then(|r| if let [k, lo, hi] = r { total(e, k, lo, hi) } else { None })),
+        ("Simplify", [e]) => some(sp::simplify(e)),
+        ("Together", [e]) => some(sp::together(e)),
         ("TangentLine", [e, x, p]) => {
             let at = |g: &Expr| sp::simplify(&subst(g, x, p));
             let line = sp::expand(&add(&at(e), &mul(&at(&diff::d(e, x)), &sub(x, p))));
@@ -79,7 +85,7 @@ pub fn search(h: &str, a: &[Expr], said: &mut Vec<String>) -> Found {
             }
             some(plus(v))
         }
-        ("Solve" | "Roots", [e, rest @ ..]) => match solve::request(e, rest) {
+        ("Solve" | "NSolve" | "Roots", [e, rest @ ..]) => match solve::request(e, rest) {
             Ok(r) => Ok(r.map(|r| r.to_expr())),
             Err(m) => err(m),
         },
@@ -207,5 +213,70 @@ pub fn search(h: &str, a: &[Expr], said: &mut Vec<String>) -> Found {
             })
         }
         _ => Ok(None),
+    }
+}
+/// A formula for the sum of `e` for whole numbers `k` from `lo` to `hi`, a name or infinity. Where the terms are numbers they are
+/// added up as far as it takes, and a formula that disagrees is none.
+fn total(e: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Option<Expr> {
+    let split = cases::has(e, k);
+    let v = if split { cases::sum(e, k, lo, hi) } else { discrete::sum(e, k, lo, hi) }?;
+    if ["Indeterminate", "ComplexInfinity"].iter().any(|n| v.contains(&s(n))) && !v.is_sym("Indeterminate") {
+        return None;
+    }
+    let Some(l) = lo.as_i64() else { return Some(v).filter(|_| !split) };
+    if !hi.is_sym("Infinity") || e.variables().iter().any(|x| x != k) {
+        return Some(v);
+    }
+    match numeric::sum_infinite(e, k, l) {
+        Ok(q) => numeric::eval(&v, &[]).is_none_or(|w| w.add(q.val.scale(-1.0)).abs() <= 10.0 * q.err + 1e-8 * q.mass) && !is_infinite(&v),
+        Err(numeric::NoQuad::Undefined(_)) => false,
+        Err(numeric::NoQuad::Diverges(_)) => is_infinite(&v) || v.is_sym("Indeterminate"),
+        Err(_) => true,
+    }
+    .then_some(v)
+}
+
+/// What the tests of this crate ask, brought into the form in which the kernel hands arguments over.
+#[cfg(test)]
+pub mod asked {
+    use super::*;
+    pub fn read(t: &str) -> Expr {
+        settled(&canon(&quod_expr::parse(t).unwrap_or_else(|e| panic!("{t}: {}", e.msg))))
+    }
+    /// The value of a call of a search, or the call.
+    pub fn run(t: &str) -> Expr {
+        let e = read(t);
+        search(e.head_name().unwrap_or(""), e.args(), &mut vec![]).unwrap_or_else(|m| panic!("{t}: {m}")).unwrap_or(e)
+    }
+    /// Comparisons of numbers decided, and cases that depend on nothing chosen.
+    fn settled(e: &Expr) -> Expr {
+        let Node::Fn(h, a) = e.node() else { return e.clone() };
+        let a: Vec<Expr> = a.iter().map(settled).collect();
+        let is = |b: bool| s(if b { "True" } else { "False" });
+        match (h.as_sym().map_or("", |h| h.name()), &a[..]) {
+            (r @ ("Less" | "LessEqual" | "Greater" | "GreaterEqual"), [p, q]) => match numeric::sign_real(&sub(p, q)) {
+                Some(v) => is(match r { "Less" => v < 0, "LessEqual" => v <= 0, "Greater" => v > 0, _ => v >= 0 }),
+                None => Expr::call(r, a),
+            },
+            ("And", _) if a.iter().any(|c| c.is_sym("False")) => is(false),
+            ("And", _) => {
+                let mut left: Vec<Expr> = a.into_iter().filter(|c| !c.is_sym("True")).collect();
+                match left.len() { 0 => is(true), 1 => left.remove(0), _ => Expr::call("And", left) }
+            }
+            ("If", [c, p, q]) if c.is_sym("True") || c.is_sym("False") => if c.is_sym("True") { p.clone() } else { q.clone() },
+            ("Piecewise", [l, rest]) => {
+                let mut left = vec![];
+                for c in l.args() {
+                    match &c.args()[1] {
+                        t if t.is_sym("True") => return cases::write(left, c.args()[0].clone()),
+                        t if t.is_sym("False") => {}
+                        t => left.push((c.args()[0].clone(), t.clone())),
+                    }
+                }
+                cases::write(left, rest.clone())
+            }
+            ("" | "List" | "Rule" | "If", _) => Expr::apply(h.clone(), a),
+            (h, _) => crate::funcs::apply(h, a),
+        }
     }
 }

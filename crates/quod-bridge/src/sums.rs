@@ -246,7 +246,6 @@ fn periodic(cx: &mut Cx, a: &[Expr]) -> F {
 }
 /// An infinite sum, added up as far as it takes at two places where its conditions hold.
 fn endless(cx: &mut Cx, f: &Expr, k: &Expr, lo: &Expr, v: &Expr, needs: &[Expr]) -> Result<Basis, Stop> {
-    let Some(lo) = lo.as_i64() else { return Ok(Basis::Unchecked) };
     let names: Vec<Expr> = chosen(&[f, v], &[k]).into_iter().map(|n| n.0).collect();
     let mut needs = needs.to_vec();
     if !names.is_empty() {
@@ -261,6 +260,7 @@ fn endless(cx: &mut Cx, f: &Expr, k: &Expr, lo: &Expr, v: &Expr, needs: &[Expr])
             needs.push(c);
         }
     }
+    let Some(lo) = lo.as_i64() else { return Ok(Basis::Unchecked) };
     let tries = [[3, 10], [-2, 7], [5, 4], [7, 3], [-9, 4]];
     let mut good = 0;
     for (j, _) in tries.iter().enumerate() {
@@ -309,14 +309,23 @@ pub fn sum(cx: &mut Cx, f: &Expr, r: &Expr) -> Result<Option<Found>, Stop> {
         if hi.is(sym::INFINITY) && !v.is_sym("Indeterminate") && v.flags() & quod_expr::flag::INFINITE == 0 {
             return endless(cx, &f, &k, &lo, v, &needs);
         }
-        let Some(n) = hi.as_sym().filter(|_| !hi.is(sym::INFINITY)).map(|_| hi.clone()) else { return Ok(Basis::Unchecked) };
-        let with = chosen(&[&f, v, &lo], &[&k, &n]);
+        // The upper end is a name, or a formula in one, as in the sum of Binomial[2 n, k] up to 2 n.
+        let [n] = &hi.variables()[..] else { return Ok(Basis::Unchecked) };
+        let with = chosen(&[&f, v, &lo], &[&k, n]);
         let (f, v, lo) = (put(&f, &with), put(v, &with), put(&lo, &with));
         let Some(lo) = lo.as_i64() else { return Ok(Basis::Unchecked) };
-        for m in [lo + 3, lo + 8] {
-            let at = Expr::from(m);
-            let added: Option<f64> = (lo..=m).map(|j| numeric::real(&f.subst_raw(&k, &Expr::from(j)).subst_raw(&n, &at))).sum();
-            if !added.zip(numeric::real(&v.subst_raw(&n, &at))).is_some_and(|(a, b)| near(a, b, 1e-9)) {
+        let mut tries = vec![];
+        for at in (0..60).map(Expr::from) {
+            if let Some(m) = cx.value(&hi.subst_raw(n, &at))?.as_i64().filter(|m| (lo + 2..lo + 200).contains(m)) {
+                tries.push((at, m));
+            }
+        }
+        if tries.len() < 9 {
+            return Ok(Basis::Unchecked);
+        }
+        for (at, m) in [tries.swap_remove(1), tries.swap_remove(6)] {
+            let added: Option<f64> = (lo..=m).map(|j| numeric::real(&f.subst_raw(&k, &Expr::from(j)).subst_raw(n, &at))).sum();
+            if !added.zip(numeric::real(&v.subst_raw(n, &at))).is_some_and(|(a, b)| near(a, b, 1e-9)) {
                 return Ok(Basis::Unchecked);
             }
         }

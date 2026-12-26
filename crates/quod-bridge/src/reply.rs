@@ -378,7 +378,7 @@ fn dressed(k: &mut Kernel, h: &str, e: &Expr, v: Expr, rec: &mut Record, mut r: 
         }
         present(k, &mut r, h, e, v);
     } else if h == "Sum" && (endless(&v) || v.is_sym("Indeterminate")) {
-        r.words.get_or_insert(if endless(&v) { "The series diverges to infinity" } else { "The series diverges, so it has no sum" }.into());
+        r.words.get_or_insert(if v.is(sym::INFINITY) { "The series diverges to infinity" } else if endless(&v) { "The series diverges to minus infinity" } else if e.any(&mut |t| t.is(sym::INFINITY)) { "The series diverges, so it has no sum" } else { "One of the terms has no value, so the sum has none" }.into());
         r.result = Some(v);
     // $RecursionLimit is infinite, and nothing went wrong with that
     } else if endless(&v) && e.as_sym().is_none() && !operation(h) && !e.any(&mut |t| t.is(sym::INFINITY)) {
@@ -424,7 +424,7 @@ fn endless(v: &Expr) -> bool {
 }
 /// Is a call of this left standing no answer at all?
 fn operation(h: &str) -> bool {
-    quod_engine::eval::is_unevaluated(&Expr::call(h, vec![]))
+    quod_engine::names::is_unevaluated(&Expr::call(h, vec![]))
 }
 /// Does the statement speak of an unknown number? `Sum[1/k, {k, 1, 9}] > 2` does not, and is just true or false.
 fn open(e: &Expr) -> bool {
