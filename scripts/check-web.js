@@ -22,7 +22,7 @@ const ASK = [
   ['0.125 as a fraction', '1/8'], ['60 km / 1.5 h', '40 km/h'], ['factor 2^67 - 1', '193707721'], ['250!/248!', '62250'], ['3^40 mod 1000007', '436843'],
   ['Row[{Style["one", Red], Style["two", Orange], Style["three", Yellow], Style["four", Pink]}]', null, 'layout'],
   ['12/3/2024', ''], ['slove 3x = 12', 'x = 4'], ['2x + 3 = 7\n2x = 4\nx = 3', 'Line 3', 'working'], ['prove: if n is odd then n^2 is odd\nn = 2k + 1\nn^2 = 4k^2 + 1', 'Line 2', 'working'], ['asdfgh qwerty', null],
-  ['(a+b)^2 = a^2 + b^2', 'the left side is 4 and the right side is 2'], ['prove that a^2 + b^2 >= 2 a b', '2*', 'files'], ['work to bring 2 kg from rest to 3 m/s is 9 J', '9', 'files'], ['x^2 = 5x', 'x = 5'], ['Tabular[{"p" -> {1.5*^-6, 2}}]', '1.5 × 10−6', 'table'],
+  ['(a+b)^2 = a^2 + b^2', 'the left side is 4 and the right side is 2'], ['prove that a^2 + b^2 >= 2 a b', '2*', 'files'], ['work to bring 2 kg from rest to 3 m/s is 9 J', '9', 'files'], ['x^2 = 5x', 'x = 5'],
 ];
 
 // The folder of the site; UNDER=/ serves the pages as their own site
@@ -355,6 +355,12 @@ function look() {
       }, kind);
       await answered(p, `open ${kind}.csv`);
     }
+  });
+  await test('a small number in a table', async () => {
+    const p = await open(420, 'light'), q = 'Tabular[{"p" -> {1.5*^-6, 2}}]';
+    await p.fill('#q', q); await p.press('#q', 'Enter'); await answered(p, q);
+    same('ten to the minus six', await p.evaluate(() => [...document.querySelectorAll('td')].some(n => n.innerHTML === '1.5 × 10<sup>−6</sup>')), true);
+    await p.context().close();
   });
   await test('a table that is fetched', async () => {
     const c = await browser.newContext({ serviceWorkers: 'block' }), s = await c.newPage(), got = [];
