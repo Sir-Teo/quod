@@ -11,6 +11,10 @@ pub fn named(t: &str) -> Option<&'static World> {
     let t = t.trim().trim_end_matches(['?', '.']).to_lowercase();
     WORLDS.into_iter().find(|w| w.name == t || w.also.split('|').any(|n| n == t))
 }
+/// Every name of a world, for the index.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    WORLDS.into_iter().flat_map(|w| std::iter::once(w.name).chain(w.also.split('|'))).for_each(f);
+}
 pub fn is_world(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| WORLDS.iter().any(|w| w.name == t))
 }
@@ -24,6 +28,9 @@ const MOON: [i64; 2] = [162, 100];
 pub fn place(t: &str) -> Option<&'static str> {
     let t = t.trim().trim_start_matches("the ").trim_start_matches("planet ").to_lowercase();
     GRAVITY.into_iter().find(|p| p.to_lowercase() == t)
+}
+pub fn places(f: &mut dyn FnMut(&str)) {
+    GRAVITY.into_iter().for_each(f);
 }
 pub fn is_gravity(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| GRAVITY.contains(&t)) || quantity(e).is_some_and(|u| matches!(u, "m/s^2" | "cm/s^2" | "ft/s^2"))

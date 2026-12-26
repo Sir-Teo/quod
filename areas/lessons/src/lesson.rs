@@ -21,6 +21,10 @@ pub fn named(t: &str) -> Option<&'static str> {
     let t = ["the ", "how to do ", "how to ", "solve ", "do ", "use ", "maths ", "math "].iter().fold(&*t, |t, w| t.strip_prefix(w).unwrap_or(t));
     GROUPS.iter().map(|g| g.0).find(|g| *g == t).or_else(|| NAMES.iter().find(|n| n.0 == t || n.2.split('|').any(|w| w == t)).map(|n| n.0))
 }
+/// Every name of a lesson, for the index.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    GROUPS.iter().map(|g| g.0).chain(NAMES.iter().flat_map(|n| std::iter::once(n.0).chain(n.2.split('|')))).for_each(f);
+}
 pub fn is_topic(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| named(t) == Some(t))
 }

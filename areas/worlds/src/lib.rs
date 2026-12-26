@@ -30,9 +30,9 @@ macro_rules! small {
 
 pub const AREA: Area = Area::new("worlds", "Small worlds", &[
     // ---------- kinds ----------
-    Entry::kind("World", "one of fourteen small worlds: pendulum, throw, spring, planet, gas, waves, circuit, heat, population, predator and prey, coins, queue, epidemic, traffic", is_world).read(|t| named(t).map(|w| Expr::str(w.name))).samples(&[("pendulum", "\"pendulum\""), ("traffic", "\"traffic\""), ("foxes and rabbits", "\"predator and prey\""), ("gas in a box", "\"gas\"")]),
+    Entry::kind("World", "one of fourteen small worlds: pendulum, throw, spring, planet, gas, waves, circuit, heat, population, predator and prey, coins, queue, epidemic, traffic", is_world).read(|t| named(t).map(|w| Expr::str(w.name))).names(names).samples(&[("pendulum", "\"pendulum\""), ("traffic", "\"traffic\""), ("foxes and rabbits", "\"predator and prey\""), ("gas in a box", "\"gas\"")]),
     Entry::kind("WorldMoment", "a time in the unit of the world, such as 3", |e| e.is_sym("Automatic") || quod_area::draw::num(e).is_some()).samples(&[("3", "3")]),
-    Entry::kind("WorldGravity", "a gravity, as 1.62 m/s^2 or as the Moon, Mars or another planet", is_gravity).read(|t| place(t).map(Expr::str)).samples(&[("the moon", "\"Moon\""), ("Mars", "\"Mars\"")]),
+    Entry::kind("WorldGravity", "a gravity, as 1.62 m/s^2 or as the Moon, Mars or another planet", is_gravity).read(|t| place(t).map(Expr::str)).names(places).samples(&[("the moon", "\"Moon\""), ("Mars", "\"Mars\"")]),
     // ---------- the worlds ----------
     small!("pendulum", "PendulumWorld[length: Length = Quantity[1, \"m\"], angle: Angle = Quantity[30, \"deg\"], friction: Number = 0, gravity: WorldGravity = Quantity[981/100, \"m/s^2\"]]", "a pendulum that swings, with sliders for its length, its first angle, friction and gravity", &motion::PENDULUM,
         [concat!(begin!(), " pendulum (of|with) length {length}"), concat!(begin!(), " pendulum [(of|with)] {length}"), concat!(begin!(), " {length} pendulum"), concat!(begin!(), " {length} long pendulum"), concat!("pendulum ", last!(), " [(with|of|for)] [(length|a length of)] {length}"),
