@@ -471,7 +471,7 @@ pub fn look_in(k: &Kernel, s: &System, title: &str, call: &Expr, v: &Expr, draft
     }
     if let Some(b) = s.reader.table.boxes(&numbered(s, v)) {
         let (html, text) = boxed(k, s, &b);
-        return Some(Ok(Card::new("layout", if title == "Picture" { "Result" } else { title }, Body::Layout { html, text, code: call.to_string(), live: String::new() })));
+        return Some(Ok(Card::new("layout", if title == "Picture" { "Result" } else { title }, Body::Layout { html, text, code: call.to_string(), live: cells(k, v, vec![]).unwrap_or_default() })));
     }
     drawing(k, s, title, call, v).map(Ok)
 }
@@ -479,6 +479,15 @@ pub fn look_in(k: &Kernel, s: &System, title: &str, call: &Expr, v: &Expr, draft
 fn boxed(k: &Kernel, s: &System, b: &quod_area::layout::Boxes) -> (String, String) {
     let door = layout::Door { table: &s.reader.table, html: &|e| inside(k, s, e), text: &|e| match look_in(k, s, "", e, e, false) { None => laid(s, e).text, Some(Err(why)) => why, Some(Ok(c)) => c.text().trim_end().replace("\n  ", "\n").trim_start().into() } };
     (door.html(b), door.text(b))
+}
+/// For a sheet of cells: what somebody would type into each of them, so that the page can let them be changed.
+fn cells(k: &Kernel, v: &Expr, said: Vec<String>) -> Option<String> {
+    use quod_area::document::json::Json;
+    if v.head_name() != Some("Sheet") { return None }
+    let r = k.fork().answer(&Expr::call("SheetTyped", vec![v.clone()]), page::limits(20_000_000));
+    // No more rows and columns than a page shows
+    let rows = r.value().ok()?.args_of("List")?.iter().take(60).map(|r| Json::list(r.args().iter().take(20).map(|c| c.as_str().unwrap_or(""))));
+    Some(Json::obj(vec![("source", Json::s(v.to_string())), ("cells", Json::Arr(rows.collect())), ("said", Json::list(said))]).to_string())
 }
 /// What inputs move, as it is at this moment. A value that cannot be worked out leaves the inputs where they are, with the
 /// reason in its place, so that the next move can go on from there.
@@ -513,6 +522,14 @@ fn moved(k: &Kernel, s: &System, title: &str, call: &Expr, l: live::Live) -> Res
 /// An input was moved or a button pressed: the letters of `source` with their values, and the card as it is then.
 pub fn turn(s: &System, own: &Kernel, source: &str, set: &[(&str, &str)], press: Option<usize>) -> Result<Card, String> {
     let e = quod_expr::parse(source).map_err(|e| e.msg)?;
+    if e.head_name() == Some("Sheet") {
+        let typed = set.iter().map(|(c, t)| Expr::call("Rule", vec![Expr::str(*c), Expr::str(*t)])).collect();
+        let r = own.fork().answer(&Expr::call("SheetEdit", vec![e, Expr::list(typed)]), page::limits(50_000_000));
+        let v = r.value().map_err(|e| e.text.clone())?;
+        let mut c = look_in(own, s, "Picture", v, v, false).ok_or("This sheet cannot be shown")??;
+        if let Body::Layout { live, .. } = &mut c.body { *live = cells(own, v, r.notes().to_vec()).unwrap_or_default() }
+        return Ok(c);
+    }
     let mut l = live::live(&e).ok_or("Nothing moves in this")??;
     for (n, v) in set { l.put(n, v)? }
     if let Some(b) = press {

@@ -164,6 +164,22 @@ pub fn formula(t: &str) -> Option<Expr> {
     let e = e.rebuild_with(&|e| (e.as_sym()?.name() == "x1").then(|| Expr::sym("x")), &mut |t| t);
     is_formula(&e).then_some(e)
 }
+/// `y = 2x + 1`: a curve that is settled, with no letter but that of its axis.
+pub fn settled(t: &str) -> Option<Expr> {
+    let t = t.trim();
+    let right = match t.split_once('=') { Some((l, r)) if matches!(l.trim(), "y" | "f(x)" | "y(x)" | "f(t)" | "y(t)") => r, Some(_) => return None, None => t };
+    quod_expr::parse_math(right.trim()).ok().filter(is_settled)
+}
+pub fn is_settled(e: &Expr) -> bool {
+    !e.is_list() && e.as_str().is_none() && matches!(&letters(e)[..], [x] if x == "x" || x == "t")
+}
+/// 1, 1, 2 or {1, 1, 2}
+pub fn weights(t: &str) -> Option<Expr> {
+    numbers(&fold(t.trim())).map(Expr::list).filter(is_weights)
+}
+pub fn is_weights(e: &Expr) -> bool {
+    e.is_list() && !e.is_empty() && (0..e.len()).all(|k| e.at(k).and_then(|x| num(&x)).is_some_and(|x| x >= 0.0))
+}
 pub fn letters(e: &Expr) -> Vec<String> {
     let mut v = vec![];
     e.any(&mut |t| { if let Some(s) = t.as_sym() { let n = s.name(); if !quod_expr::is_constant_sym(s) && n.chars().count() <= 4 && (n.chars().count() == 1 || n.starts_with(char::is_lowercase)) && !v.iter().any(|x| x == n) { v.push(n.to_string()) } } false });

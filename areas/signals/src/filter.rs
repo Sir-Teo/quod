@@ -59,8 +59,10 @@ fn sections(ty: &str, kind: &str, n: usize, edge: [f64; 2], ripple: f64, down: f
                 let d = (b * b - C(4.0 * w * w, 0.0)).root();
                 let r = [(b + d) * 0.5, (b - d) * 0.5];
                 let zeros = z.map(|z| { let g = if stop { -bw / z } else { bw * z }; let h = (g * g + 4.0 * w * w).sqrt(); [0.5 * (g + h), 0.5 * (h - g)] });
-                for r in r {
-                    let over = match zeros { Some(z) => { let z = if (z[0] - r.1.abs()).abs() < (z[1] - r.1.abs()).abs() { z[0] } else { z[1] }; carry([1.0, 0.0, z * z]) } None if stop => carry([1.0, 0.0, w * w]), None => [1.0, 0.0, -1.0] };
+                // Each zero belongs to one of them: the faster to the faster pole
+                let first = r[0].1.abs() >= r[1].1.abs();
+                for (k, r) in r.into_iter().enumerate() {
+                    let over = match zeros { Some(z) => { let z = z[usize::from((k == 0) != first)]; carry([1.0, 0.0, z * z]) } None if stop => carry([1.0, 0.0, w * w]), None => [1.0, 0.0, -1.0] };
                     out.push((over, carry(pair(r))));
                 }
             }
@@ -201,6 +203,7 @@ pub fn apply(cx: &mut Cx, a: &[Expr]) -> R {
     if own.is_some_and(|o| (o - rate).abs() > 1e-6 * rate) { return cx.refuse(No::Input, say!("The filter was made for {rate} values per second, and this series has {own}", rate = figure(rate), own = figure(own.unwrap_or(0.0)))) }
     cx.spend((20 * v.len() * s.len()) as u64)?;
     run(&s, &mut v);
+    clean(&mut v);
     cx.rests_on(Basis::Machine);
     cx.note("The filter starts from rest, as if all values before the first one were 0. So the beginning is not to be trusted, and what comes out is a little late");
     Ok(Out::Done(same(&a[0], v)))
@@ -266,6 +269,7 @@ pub fn recurrence(cx: &mut Cx, a: &[Expr]) -> R {
         let t: f64 = u.iter().enumerate().take(k + 1).skip(1).map(|(j, a)| a * y[k - j]).sum();
         y.push((s - t) / u[0]);
     }
+    clean(&mut y);
     cx.rests_on(Basis::Machine);
     Ok(Out::Done(Expr::reals(y)))
 }
@@ -273,6 +277,25 @@ pub fn recurrence(cx: &mut Cx, a: &[Expr]) -> R {
 // ---------- sampling ----------
 fn above(cx: &mut Cx, e: &Expr, what: &str) -> R<f64> {
     match per_second(e).filter(|f| *f > 0.0 && f.is_finite()) { Some(f) => Ok(f), None => cx.refuse(No::Input, say!("{what} is a frequency above 0, such as 1 kHz", what = what.to_string())) }
+}
+/// How far apart the frequencies of an FFT lie.
+pub fn resolution(cx: &mut Cx, a: &[Expr]) -> R {
+    above(cx, &a[0], "The sampling rate")?;
+    let Some(n) = a[1].as_i64().filter(|n| *n > 0) else { return cx.refuse(No::Input, "An FFT has a whole number of points, such as 1024") };
+    let rate = if a[0].args_of("Quantity").is_some() { a[0].clone() } else { Expr::call("Quantity", vec![a[0].clone(), s("Hz")]) };
+    let v = cx.value(&Expr::call("UnitConvert", vec![Expr::call("Times", vec![Expr::frac(1, n), rate]), s("Hz")]))?;
+    cx.note("This is the sampling rate divided by the number of values. Zeros added at the end draw the curve more finely and tell no closer frequencies apart, and a window widens every peak");
+    Ok(Out::Done(v))
+}
+/// The power of a full sine is (2^n q)^2/8 and that of an even rounding error q^2/12, so their quotient is 1.5 4^n.
+pub fn converter(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(n) = a[0].as_i64().filter(|n| (1..=64).contains(n)) else { return cx.refuse(No::Input, "A converter has 1 to 64 bits here") };
+    let step = 20.0 * 2f64.log10() * n as f64;
+    let sine = step + 10.0 * 1.5f64.log10();
+    cx.rests_on(Basis::Machine);
+    cx.note("Data sheets round this to 6.02 n + 1.76 dB. A real converter has more noise than its rounding alone; its effective number of bits says how much");
+    let says = format!("{n} bits give {} steps. The largest value is {} dB above one step, and a full sine {} dB above the noise of the rounding", 1u128 << n, figure(step), figure(sine));
+    Ok(Out::Done(Expr::call("Findings", vec![Expr::call("Hold", vec![Expr::call("ConverterRange", a.to_vec())]), Expr::list(vec![rule("Says", s(says)), rule("largest value to one step in dB", real(step)), rule("full sine to noise in dB", real(sine))])])))
 }
 /// In the unit of the rate itself, so that 44.1 kHz gives 22.05 kHz.
 pub fn nyquist(cx: &mut Cx, a: &[Expr]) -> R {

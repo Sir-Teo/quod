@@ -15,6 +15,11 @@ pub fn rule(k: &str, v: Expr) -> Expr {
 pub fn real(x: f64) -> Expr {
     if x.fract() == 0.0 && x.abs() < 1e15 { Expr::from(x as i64) } else { Expr::real(x) }
 }
+/// Without the rounding behind the last sure place of the largest number.
+pub fn clean(v: &mut [f64]) {
+    let most = v.iter().fold(0.0, |m: f64, x| m.max(x.abs()));
+    quod_area::forms::clean(v, most);
+}
 pub fn hertz(x: f64) -> Expr {
     Expr::call("Quantity", vec![real(x), s("Hz")])
 }

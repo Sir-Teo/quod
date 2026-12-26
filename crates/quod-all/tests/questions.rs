@@ -166,6 +166,15 @@ fn a_form_can_be_moved() {
     let (html, text, _) = turn("Manipulate[1/a, {a, 0, 10}]", &[("a", "0")], None).unwrap();
     assert!(html.contains("data-input") && text.contains("undefined"), "{text}");
     for (s, press) in [("1 + 1", None), ("((", None), (count, Some(3)), ("DynamicModule[{n}, n]", None)] { assert!(turn(s, &[], press).is_err(), "{s}") }
+    // Typing into a sheet: what is typed is read as on a keyboard, and the card is ready for the next cell
+    let sheet = "Sheet[{{3, 4, \"=A1*B1\"}}]";
+    let (html, text, live) = turn(sheet, &[("A1", "5"), ("C2", "=SUM(A1:C1)")], None).unwrap();
+    assert!(html.contains("<table") && text.contains("29"), "{text}");
+    let j = quod_area::document::json::Json::parse(&live).unwrap();
+    assert_eq!((j.text("source"), j.get("cells").arr()[1].arr()[2].str()), ("Sheet[{{5, 4, \"=A1*B1\"}, {\"\", \"\", \"=SUM(A1:C1)\"}}]", Some("=SUM(A1:C1)")));
+    let (_, text, live) = turn(sheet, &[("B1", "=C1")], None).unwrap();
+    assert!(text.contains("#CIRCLE!") && live.contains("need each other"), "{text} {live}");
+    assert!(turn(sheet, &[("somewhere", "5")], None).is_err());
 }
 /// The report of an answer has what somebody needs who does not trust it.
 #[test]

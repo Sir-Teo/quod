@@ -11,6 +11,7 @@
 use quod_area::layout::{Boxes, Grid, Look, Side};
 use quod_area::{say, Area, Basis::Exact, Basis::Machine, Basis::Sourced, Cx, Entry, No, Out, Say, R};
 use quod_expr::Expr;
+use quod_num::{Int, Rat};
 mod check;
 mod engine;
 mod funcs;
@@ -81,6 +82,7 @@ fn value(cx: &mut Cx, a: &[Expr]) -> R {
     if cells > 0 && s.rows.is_empty() && !only { return cx.refuse(No::Input, say!("What stands in the cells? Write it behind the formula, as in {e}", e = Expr::str("=SUM(A1:A3) with A1:A3 = 3, 7, 9"))) }
     let v = worked(cx, &f, &s)?;
     if funcs::turned(&f) { cx.note(say!("A sheet takes a minus in front before a power and works powers out from the left, so this is {f}. Quod itself reads -2^2 as -4 and 2^3^2 as 512", f = Expr::str(f.write(&parse::Cell::show, true)))) }
+    if let A::One(v @ V::Num(N::Exact(r), _)) = &v { if !plain(r) { cx.note(say!("In a cell this stands as {v}", v = Expr::str(v.shown()))) } }
     Ok(Out::Done(match v {
         A::One(V::Empty) => 0.into(),
         A::One(v) => v.expr(),
@@ -127,6 +129,24 @@ fn set(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(w) = What::of(&a[2]) else { return cx.refuse(No::Input, "A cell holds a number, a text, a date, True or False, or a formula between quotes") };
     if !s.set(p.0, p.1, w) { return cx.refuse(No::Unsupported, "The sheet would have more than 200,000 cells") }
     Ok(Out::Done(s.expr()))
+}
+/// Texts typed into cells one after the other, as the page and the notebook send them.
+fn edit(cx: &mut Cx, a: &[Expr]) -> R {
+    let mut s = sheet(cx, &a[0])?;
+    for t in a[1].args_of("List").unwrap_or_default() {
+        let Some([c, t]) = t.args_of("Rule") else { continue };
+        let (p, t) = (place(cx, c)?, t.as_str().map_or_else(|| t.to_string(), String::from));
+        if !s.set(p.0, p.1, engine::what(&t)) { return cx.refuse(No::Unsupported, "The sheet would have more than 200,000 cells") }
+    }
+    s.trim();
+    let e = all(cx, &s)?;
+    beside(cx, &e, true);
+    if e.vals.iter().flatten().flatten().any(about) { cx.rests_on(Machine) }
+    Ok(Out::Done(s.expr()))
+}
+fn typed(cx: &mut Cx, a: &[Expr]) -> R {
+    let s = sheet(cx, &a[0])?;
+    Ok(Out::Done(Expr::list((0..s.rows.len()).map(|r| Expr::list((0..s.wide()).map(|c| Expr::str(s.at(r, c).typed())).collect())).collect())))
 }
 fn fill(cx: &mut Cx, a: &[Expr]) -> R {
     let (mut s, p, q) = (sheet(cx, &a[0])?, place(cx, &a[1])?, place(cx, &a[2])?);
@@ -315,6 +335,18 @@ fn meaning(f: Fault) -> &'static str {
         Fault::Circle => "a formula needs its own result, directly or through other cells",
     }
 }
+/// Whether the decimals end: such a value is shown as a cell shows it.
+fn plain(r: &Rat) -> bool {
+    let (mut d, two, five) = (r.den().clone(), Int::from(2), Int::from(5));
+    for p in [two, five] { while (&d % &p).is_zero() { d = &d / &p; } }
+    d == Int::from(1)
+}
+fn column(cx: &mut Cx, a: &[Expr]) -> R {
+    match a[0].as_i64().and_then(|n| usize::try_from(n).ok()).filter(|n| (1..=parse::COLS).contains(n)) {
+        Some(n) => Ok(Out::Done(Expr::str(letters(n - 1)))),
+        None => cx.refuse(No::Input, say!("A sheet has the columns 1 to {n}, which is {l}", n = parse::COLS as i64, l = Expr::str(letters(parse::COLS - 1)))),
+    }
+}
 fn fault(t: &str) -> Option<Fault> {
     let u: String = t.trim().to_uppercase().chars().filter(|c| c.is_alphanumeric()).collect();
     if t.trim() == "#####" || t.trim().len() > 2 && t.trim().bytes().all(|b| b == b'#') { return None }
@@ -391,6 +423,7 @@ pub const AREA: Area = Area::new("sheet", "Spreadsheets", &[
     // ---------- kinds ----------
     Entry::kind("SheetCells", "cells with what stands in them: A1 = 3, B1 = 4, C1 = A1*B1", is_sheet).read(typed_sheet).samples(&[("A1 = 3, B1 = 4, C1 = A1*B1", "Sheet[{{3, 4, \"=A1*B1\"}}]")]),
     Entry::kind("SheetFormula", "a formula of a spreadsheet: =SUM(A1:A3)", is_formula).read(typed_formula).samples(&[("=SUM(A1:A3)", "\"=SUM(A1:A3)\"")]),
+    Entry::kind("SheetTypes", "what is typed into cells: {\"A1\" -> \"5\", \"B1\" -> \"=A1*2\"}", |e| e.args_of("List").is_some_and(|l| l.iter().all(|t| t.args_of("Rule").is_some_and(|r| r.len() == 2)))).samples(&[("one cell", "{\"A1\" -> \"5\"}"), ("two cells", "{\"A2\" -> \"=A1*2\", \"B1\" -> \"tea\"}")]),
     Entry::kind("SheetPlace", "the name of a cell: B7", is_place).read(typed_place).samples(&[("B7", "\"B7\"")]),
     Entry::kind("SheetFunction", "the name of a function in spreadsheets: VLOOKUP", |e| e.as_str().and_then(help::find).is_some()).read(typed_function).samples(&[("VLOOKUP", "\"VLOOKUP\""), ("countif", "\"COUNTIF\"")]),
     Entry::kind("SheetFault", "an error in a cell: #REF!", |e| e.as_str().and_then(fault).is_some()).read(|t| fault(t).map(|f| Expr::str(f.sign()))).samples(&[("#REF!", "\"#REF!\""), ("#DIV/0!", "\"#DIV/0!\"")]),
@@ -438,6 +471,16 @@ pub const AREA: Area = Area::new("sheet", "Spreadsheets", &[
         ]),
     Entry::run("SheetSet[cells: SheetCells, cell: SheetPlace, content: Any] -> Any", "the sheet with something else in one cell", Exact, set).cite(HAND)
         .examples(&[("SheetValues[SheetSet[Sheet[{{3, 4, \"=A1*B1\"}}], \"A1\", 5]]", "{{5, 4, 20}}"), ("SheetSet[Sheet[{{3}}], \"B2\", \"=A1^2\"]", "Sheet[{{3, \"\"}, {\"\", \"=A1^2\"}}]"), ("SheetSet[Sheet[{{3}}], \"A1\", x]", "refused A cell holds")]),
+    Entry::run("SheetEdit[cells: SheetCells, typed: SheetTypes = {}] -> Any", "the sheet after texts were typed into cells: a number, a date, a formula behind =, or a text. A sheet that is shown takes them where it stands", Exact, edit).cite(HAND)
+        .examples(&[
+            ("SheetValues[SheetEdit[Sheet[{{3, 4, \"=A1*B1\"}}], {\"A1\" -> \"5\", \"B2\" -> \"=C1/2\"}]]", "{{5, 4, 20}, {\"\", 10, \"\"}}"),
+            ("SheetEdit[Sheet[{{3, 4}, {5, 6}}], {\"A2\" -> \"\", \"B2\" -> \"\"}]", "Sheet[{{3, 4}}]"),
+            ("SheetEdit[Sheet[{{3}}], {\"A1\" -> \"'5\", \"B1\" -> \"2026-12-25\"}]", "Sheet[{{\"5\", DateObject[{2026, 12, 25}]}}]"),
+            ("SheetEdit[Sheet[{{3}}], {\"A0\" -> \"5\"}]", "refused "),
+        ])
+        .laws(&["SheetValues[SheetEdit[cells, {}]] === SheetValues[cells]", "SheetEdit[SheetEdit[cells, typed], typed] === SheetEdit[cells, typed]"]),
+    Entry::run("SheetTyped[cells: SheetCells] -> List", "what somebody would type into each cell of a sheet, row by row", Exact, typed).cite(HAND)
+        .examples(&[("SheetTyped[Sheet[{{3, \"5\", \"=A1*2\"}, {True, 1/4, \"tea\"}}]]", "{{\"3\", \"'5\", \"=A1*2\"}, {\"TRUE\", \"0.25\", \"tea\"}}")]),
     Entry::run("SheetFill[cells: SheetCells, from: SheetPlace, to: SheetPlace] -> Any", "copies a cell over a range, so that its formula moves along", Exact, fill).cite(HAND)
         .examples(&[("SheetFill[Sheet[{{1, \"=A1*10\"}, {2, \"\"}, {3, \"\"}}], \"B1\", \"B3\"]", "Sheet[{{1, \"=A1*10\"}, {2, \"=A2*10\"}, {3, \"=A3*10\"}}]"), ("SheetFill[Sheet[{{1}}], \"A1\", \"XFD1000000\"]", "refused more than 200,000")]),
     Entry::run("SheetCopied[formula: SheetFormula, from: SheetPlace, to: SheetPlace] -> Text", "what a formula becomes when it is copied to another cell", Exact, copied).cite(ODF)
@@ -482,6 +525,9 @@ pub const AREA: Area = Area::new("sheet", "Spreadsheets", &[
             ("formula to count cells greater than 5", "{\"formula\" -> \"=COUNTIF(A1:A5, \\\">5\\\")\", \"it does\" -> \"count the cells above a number\", \"with the cells\" -> \"A1:A5 = 3, 7, 9, 2, 6\", \"gives\" -> \"3\"}"),
             ("how do i combine two cells in a spreadsheet", "{\"formula\" -> \"=A1&\\\" \\\"&B1\", \"it does\" -> \"join two cells with a space between them\", \"with the cells\" -> \"A1 = Ada; B1 = Lovelace\", \"gives\" -> \"Ada Lovelace\"}"),
         ]),
+    Entry::run("SheetColumn[number: Integer, place: SheetProgram = \"a spreadsheet\"] -> Text", "the letters of a column by its number: A to Z, then AA, AB, ...", Exact, column).cite(ODF)
+        .ask(&["(which letter has column|what letter has column|what letter is column|which letter is column|letter of column|letters of column|name of column|column number|which column is number|what column is number|what is the column number|what is column number) {number} in {place}"])
+        .examples(&[("which letter has column 28 in a spreadsheet", "\"AB\""), ("SheetColumn[702]", "\"ZZ\""), ("SheetColumn[16384]", "\"XFD\""), ("SheetColumn[0]", "refused columns 1 to")]),
     Entry::run("SheetInWords[formula: SheetFormula] -> List", "what the functions in a formula do, from the outside to the inside", Exact, in_words).cite(ODF)
         .ask(&["(explain|what does|explain the formula|what does the formula|explain this formula|understand|in words) [:] {formula} [(do|mean|calculate)]"])
         .examples(&[("explain =IFERROR(VLOOKUP(A2, D:E, 2, FALSE), 0)", "{\"IFERROR\" -> \"something else where a formula ends in an error\", \"VLOOKUP\" -> \"looks for a value in the first column of a table and gives the cell of another column in that row; FALSE as the last argument asks for exactly this value\", \"uses the cells\" -> \"A2, D:E\"}")]),
@@ -490,6 +536,5 @@ pub const AREA: Area = Area::new("sheet", "Spreadsheets", &[
         .examples(&[("what does #REF! mean", "\"a cell is gone: a row or column that the formula used was deleted, or the formula was copied over the edge\""), ("what does #DIV/0! mean", "\"something is divided by 0 or by an empty cell. Look at the divisor, or write IFERROR around it\"")]),
 
     // ---------- understood, and not there yet ----------
-    Entry::planned("SheetEdit[cells: Any] -> Any", "a sheet whose cells are changed where they stand; until then SheetSet[sheet, \"A1\", 5] gives the changed sheet"),
     Entry::planned("SheetBook[sheets: Any] -> Any", "several sheets whose formulas speak of each other"),
 ]);

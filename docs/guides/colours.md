@@ -19,6 +19,10 @@ cmyk 0 50 100 0 to hex
 - ScreenColorFacts
 - ScreenColorHex
 - ColorConvert
+- LabOnScreen
+- ClearColorFacts
+- ColorPart
+- ColorFault
 - ColorName
 - NamedColors
 - ColorSwatch
@@ -38,6 +42,9 @@ contrast of #777777 on white
 ```
 
 - ContrastRatio
+- ContrastEnds
+- RelativeLuminance
+- LastReadableGrey
 - ContrastSample
 - ReadableInk
 - ColorDifference
@@ -102,6 +109,7 @@ colour of light at 550 nm
 
 - TemperatureColor
 - SpectralColor
+- NoWavelength
 - LampWhite
 - RainbowColors
 - ColorData

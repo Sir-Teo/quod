@@ -54,19 +54,51 @@ pub fn light(v: [f64; 3]) -> Rgb {
 }
 const WHITE: [f64; 3] = [0.9505, 1.0, 1.089];
 pub fn lab(c: Rgb) -> [f64; 3] {
-    let v = xyz(c);
-    let f = |k: usize| { let t = v[k] / WHITE[k]; if t > 216.0 / 24389.0 { t.cbrt() } else { (24389.0 / 27.0 * t + 16.0) / 116.0 } };
+    lab_of(xyz(c), WHITE)
+}
+fn lab_of(v: [f64; 3], white: [f64; 3]) -> [f64; 3] {
+    let f = |k: usize| { let t = v[k] / white[k]; if t > 216.0 / 24389.0 { t.cbrt() } else { (24389.0 / 27.0 * t + 16.0) / 116.0 } };
     let (x, y, z) = (f(0), f(1), f(2));
     [116.0 * y - 16.0, 500.0 * (x - y), 200.0 * (y - z)]
 }
-pub fn from_lab([l, a, b]: [f64; 3]) -> Rgb {
+pub fn from_lab(v: [f64; 3]) -> Rgb {
+    curved_all(light(of_lab(v, WHITE)))
+}
+fn of_lab([l, a, b]: [f64; 3], white: [f64; 3]) -> [f64; 3] {
     let y = (l + 16.0) / 116.0;
     let f = |t: f64| if t > 6.0 / 29.0 { t.powi(3) } else { (116.0 * t - 16.0) * 27.0 / 24389.0 };
-    curved_all(light([f(y + a / 500.0) * WHITE[0], f(y) * WHITE[1], f(y - b / 200.0) * WHITE[2]]))
+    [f(y + a / 500.0) * white[0], f(y) * white[1], f(y - b / 200.0) * white[2]]
+}
+// CSS measures Lab from the white of paper, D50, and crosses over by the way of Bradford (CSS Color 4, sample code)
+const PAPER: [f64; 3] = [0.3457 / 0.3585, 1.0, (1.0 - 0.3457 - 0.3585) / 0.3585];
+pub fn paper_lab(c: Rgb) -> [f64; 3] {
+    let m = [[1.0479297925449969, 0.022946870601609652, -0.05019226628920524], [0.02962780877005599, 0.9904344267538799, -0.017073799063418826], [-0.009243040646204504, 0.015055191490298152, 0.7518742814281371]];
+    lab_of(times(m, xyz(c)), PAPER)
+}
+pub fn from_paper_lab(v: [f64; 3]) -> Rgb {
+    let m = [[0.955473421488075, -0.02309845494876471, 0.06325924320057072], [-0.0283697093338637, 1.0099953980813041, 0.021041441191917323], [0.012314014864481998, -0.020507649298898964, 1.330365926242124]];
+    curved_all(light(times(m, of_lab(v, PAPER))))
 }
 /// As `curved`, with numbers below 0 left below 0, so that they can be told.
 fn curved_all(c: Rgb) -> Rgb {
     c.map(|x| if x < 0.0 { x * 12.92 } else { curved([x; 3])[0] })
+}
+/// OKLab, where equal steps look alike: from linear light to the three cones and on, with the matrices of CSS Color 4, 10.
+pub fn oklab(c: Rgb) -> [f64; 3] {
+    let v = times([[0.412221469471, 0.536332537262, 0.051445993268], [0.211903495818, 0.680699550645, 0.107396953537], [0.08830245919, 0.281718839136, 0.629978701674]], linear(c)).map(f64::cbrt);
+    times([[0.210454268309, 0.793617774702, -0.004072043012], [1.977998532431, -2.428592242049, 0.450593709617], [0.025904042466, 0.782771712458, -0.808675754923]], v)
+}
+pub fn from_oklab(v: [f64; 3]) -> Rgb {
+    let v = times([[1.0, 0.396337777376, 0.21580375731], [1.0, -0.105561345816, -0.063854172826], [1.0, -0.08948417753, -1.291485548019]], v).map(|x| x.powi(3));
+    curved_all(times([[4.076741636076, -3.307711539258, 0.230969903182], [-1.268437973285, 2.609757349288, -0.341319376003], [-0.004196076139, -0.703418617936, 1.707614694075]], v))
+}
+/// Lightness, strength and hue of a, b in the plane, and back.
+pub fn polar([l, a, b]: [f64; 3]) -> [f64; 3] {
+    [l, a.hypot(b), b.atan2(a).to_degrees().rem_euclid(360.0)]
+}
+pub fn square([l, c, h]: [f64; 3]) -> [f64; 3] {
+    let (s, k) = h.to_radians().sin_cos();
+    [l, c * k, c * s]
 }
 /// Nothing for what no screen shows; a thousandth is the rounding of the figures that somebody typed.
 pub fn on_screen(c: Rgb) -> Option<Rgb> {

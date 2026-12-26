@@ -43,15 +43,20 @@ fn hue_word(c: Rgb) -> &'static str {
 
 // ---------- codes ----------
 
+fn one(x: f64) -> String {
+    let t = format!("{x:.1}");
+    if t == "-0.0" { "0.0".into() } else { t }
+}
 pub fn written(c: Rgb, system: &str) -> String {
-    let one = |x: f64| { let t = format!("{x:.1}"); if t == "-0.0" { "0.0".into() } else { t } };
     match system {
         "hex" => web(c),
         "hsl" => { let [h, s, l] = space::hsl(c); format!("hsl({}, {}%, {}%)", turn(h), pc(s), pc(l)) }
         "hsv" => { let [h, s, v] = space::hsv(c); format!("hsv({}, {}%, {}%)", turn(h), pc(s), pc(v)) }
         "cmyk" => { let v = space::cmyk(c).map(pc); format!("cmyk({}%, {}%, {}%, {}%)", v[0], v[1], v[2], v[3]) }
         "lab" => { let v = space::lab(c).map(one); format!("lab({}, {}, {})", v[0], v[1], v[2]) }
-        "lch" => { let [l, a, b] = space::lab(c); let r = a.hypot(b); format!("lch({}, {}, {})", one(l), one(r), if r < 0.05 { "0.0".into() } else { one(b.atan2(a).to_degrees().rem_euclid(360.0)) }) }
+        "lch" => { let [l, r, h] = space::polar(space::lab(c)); format!("lch({}, {}, {})", one(l), one(r), if r < 0.05 { "0.0".into() } else { one(h) }) }
+        "oklab" => { let v = space::oklab(c).map(|x| format!("{x:.3}").replace("-0.000", "0.000")); format!("oklab({} {} {})", v[0], v[1], v[2]) }
+        "oklch" => { let [l, r, h] = space::polar(space::oklab(c)); format!("oklch({l:.3} {r:.3} {})", if r < 5e-4 { "0.0".into() } else { one(h) }) }
         "xyz" => { let v = space::xyz(c); format!("xyz({:.4}, {:.4}, {:.4})", v[0], v[1], v[2]) }
         _ => { let [r, g, b] = bytes(c); format!("rgb({r}, {g}, {b})") }
     }
@@ -72,14 +77,63 @@ pub fn convert(cx: &mut Cx, a: &[Expr]) -> R {
     let (c, s) = (get(&a[0]), a[1].as_str().unwrap_or("rgb"));
     match s {
         "cmyk" => cx.note("The plain sum without a colour profile. What a printer needs depends on ink and paper"),
-        "lab" | "lch" | "xyz" => cx.note("With the white of a screen, D65. Programs that count with the white of paper, D50, give other numbers"),
+        "lab" => { let v = space::paper_lab(c).map(one); cx.note(say!("With the white of a screen, D65. CSS and most programs for print count from the white of paper, D50, and there it is lab({l} {a} {b})", l = &*v[0], a = &*v[1], b = &*v[2])) }
+        "lch" | "xyz" => cx.note("With the white of a screen, D65. Programs that count with the white of paper, D50, give other numbers"),
+        "oklab" | "oklch" => cx.note("As CSS writes it: lightness from 0 to 1; equal steps look about equally large, which HSL does not do"),
         "grey" => { let y = space::bright(c); cx.note("The grey that is as bright for the eye"); return done(space::curved([y; 3])) }
         "rgb" => return done(c),
         _ => {}
     }
     text(&written(c, s))
 }
-const SYSTEMS: &[(&str, &[&str])] = &[("rgb", &["rgb"]), ("hex", &["hex", "html", "hexadecimal"]), ("hsl", &["hsl"]), ("hsv", &["hsv", "hsb"]), ("cmyk", &["cmyk"]), ("lab", &["lab", "cielab", "cie lab"]), ("lch", &["lch", "hcl", "cielch"]), ("xyz", &["xyz", "ciexyz"]), ("grey", &["grey", "gray", "grayscale", "greyscale", "black and white"])];
+/// Two whites are in use for Lab, so one code is two colours.
+pub fn from_lab(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(v) = a[0].as_str().and_then(crate::read::lab) else { return cx.refuse(No::Input, "Say the three numbers, such as lab(50 40 20)") };
+    let on = |c: Rgb| space::on_screen(c).map_or_else(|| Expr::str("no usual screen shows it"), out);
+    cx.note("The two agree in the greys. A code out of a style sheet or a program for print is meant with D50, one from a converter mostly with D65");
+    Ok(Out::Done(list(vec![rule("in CSS, with the white of paper, D50", on(space::from_paper_lab(v))), rule("with the white of a screen, D65", on(space::from_lab(v)))])))
+}
+/// A colour with a part of its ground shining through.
+pub fn clear(cx: &mut Cx, a: &[Expr]) -> R {
+    let [c, o] = a[0].args() else { return cx.refuse(No::Input, "Say a colour with its opacity, such as #ff000080") };
+    let (c, o) = (get(c), share(o));
+    let [r, g, b] = bytes(c);
+    cx.note("The last number says how much of the colour itself is seen: 1 covers the ground, 0 leaves only the ground");
+    Ok(Out::Done(list(vec![rule("red, green, blue", list(bytes(c).map(|x| Expr::from(x as i64)).to_vec())), rule("opacity", Expr::str(format!("{} %", (o * 1000.0).round() / 10.0))), rule("in CSS", Expr::str(format!("rgba({r}, {g}, {b}, {o})"))), rule("hex", Expr::str(format!("{}{:02x}", web(c), (o * 255.0).round() as u8))), rule("on white", out(space::between([1.0; 3], c, o)))])))
+}
+pub fn broken(_: &mut Cx, a: &[Expr]) -> R {
+    text(&a[0].as_str().and_then(crate::read::fault).unwrap_or("This is no colour".into()))
+}
+const PARTS: &[(&str, &[&str])] = &[("hue", &["hue", "hue angle"]), ("saturation", &["saturation"]), ("lightness", &["lightness"])];
+pub fn part(t: &str) -> Option<Expr> {
+    let low = t.trim().trim_matches('"').to_lowercase();
+    PARTS.iter().find(|s| s.1.contains(&&*low)).map(|s| Expr::str(s.0))
+}
+pub fn is_part(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| PARTS.iter().any(|p| p.0 == t))
+}
+pub fn part_of(cx: &mut Cx, a: &[Expr]) -> R {
+    let (c, k) = (get(&a[1]), a[0].as_str().unwrap_or("hue"));
+    let [h, s, l] = space::hsl(c);
+    if k == "hue" && bytes(c).iter().all(|x| *x == bytes(c)[0]) { return cx.refuse(No::Undefined, "Black, white and the greys have no hue: red, green and blue are equal in them. Programs write 0 for it") }
+    if k == "saturation" { cx.note(say!("In HSL. In HSV, which many drawing programs use, it is {v} %", v = pc(space::hsv(c)[1]))) } else if k == "lightness" { cx.note(say!("In HSL. In Lab, which follows the eye, the lightness is {v} of 100", v = quod_area::forms::figure(space::lab(c)[0]))) } else { cx.note(say!("On the wheel of the screen, where red is at 0, green at 120 and blue at 240 degrees. That is a kind of {w}", w = hue_word(c))) }
+    text(&if k == "hue" { format!("{}°", turn(h)) } else { format!("{} %", pc(if k == "lightness" { l } else { s })) })
+}
+/// Colours without a place in the rainbow.
+const MIXED: &[&str] = &["magenta", "pink", "purple", "brown", "white", "grey", "gray", "black", "beige"];
+pub fn mixed(t: &str) -> Option<Expr> {
+    let low = t.trim().trim_matches('"').to_lowercase();
+    MIXED.iter().find(|m| **m == low).map(|m| Expr::str(*m))
+}
+pub fn is_mixed(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| MIXED.contains(&t))
+}
+pub fn no_wave(_: &mut Cx, a: &[Expr]) -> R {
+    let t = a[0].as_str().unwrap_or("");
+    let why = match t { "white" => "it is a mixture of many wavelengths at once", "black" => "it is the absence of light", "grey" | "gray" => "it is weak white, a mixture of many wavelengths", "brown" | "beige" => "it is weak orange light beside something brighter", _ => "the eye sees it when red and blue light arrive together and green is missing" };
+    text(&format!("There is no wavelength of {t}: {why}. The colours with a wavelength of their own are those of the rainbow, from violet near 400 nm to red near 700 nm"))
+}
+const SYSTEMS: &[(&str, &[&str])] = &[("rgb", &["rgb"]), ("hex", &["hex", "html", "hexadecimal"]), ("hsl", &["hsl"]), ("hsv", &["hsv", "hsb"]), ("cmyk", &["cmyk"]), ("lab", &["lab", "cielab", "cie lab"]), ("lch", &["lch", "hcl", "cielch"]), ("xyz", &["xyz", "ciexyz"]), ("oklab", &["oklab"]), ("oklch", &["oklch"]), ("grey", &["grey", "gray", "grayscale", "greyscale", "black and white"])];
 pub fn system(t: &str) -> Option<Expr> {
     let low = t.trim().trim_matches('"').to_lowercase();
     SYSTEMS.iter().find(|s| s.1.contains(&&*low)).map(|s| Expr::str(s.0))
@@ -102,7 +156,7 @@ pub fn name_of(cx: &mut Cx, a: &[Expr]) -> R {
 // ---------- to read and to tell apart ----------
 
 fn enough(c: f64) -> &'static str {
-    if c >= 7.0 { "Enough for every text, also after the stricter rule (AAA)" } else if c >= 4.5 { "Enough for text of any size (AA)" } else if c >= 3.0 { "Enough only for large text, from 24 pixels or 19 pixels in bold (AA)" } else { "Too little for text: WCAG asks for 4.5 to 1, and for 3 to 1 in large letters" }
+    if c >= 7.0 { "Enough for every text, also after the stricter rule (AAA)" } else if c >= 4.5 { "Enough for text of any size (AA). The stricter rule (AAA) asks for 7 to 1, and for 4.5 to 1 in large letters" } else if c >= 3.0 { "Too little for usual text (AA asks for 4.5 to 1). Enough only for large text, from 24 pixels or 19 pixels in bold" } else { "Too little for text: WCAG asks for 4.5 to 1, and for 3 to 1 in large letters" }
 }
 /// 4.499 does not read as 4.5, the line it stays below.
 fn ratio(c: f64) -> String {
@@ -113,6 +167,36 @@ pub fn contrast(cx: &mut Cx, a: &[Expr]) -> R {
     let c = space::contrast(get(&a[0]), get(&a[1]));
     cx.note(enough(c));
     text(&ratio(c))
+}
+pub fn luminance(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.note("How bright a colour is for the eye, from 0 for black to 1 for white, as WCAG counts it for the contrast");
+    Ok(Out::Done(Expr::real((space::bright(get(&a[0])) * 1e4).round() / 1e4)))
+}
+/// A contrast needs two colours; with one, those with white and with black are told.
+pub fn ends(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = get(&a[0]);
+    cx.note("A contrast is one between two colours. Only one was given, so here are those with white and with black; for another one ask: contrast of ... on ...");
+    Ok(Out::Done(list([("with white", [1.0; 3]), ("with black", [0.0; 3])].map(|(t, c)| rule(t, Expr::str(ratio(space::contrast(g, c))))).to_vec())))
+}
+const LEVELS: &[(&str, &[&str], f64)] = &[("AA", &["aa", "wcag aa", "wcag", "level aa"], 4.5), ("AAA", &["aaa", "wcag aaa", "level aaa"], 7.0), ("AA large", &["aa large", "aa for large text", "aa large text"], 3.0)];
+pub fn level(t: &str) -> Option<Expr> {
+    let low = t.trim().trim_matches('"').to_lowercase();
+    LEVELS.iter().find(|s| s.1.contains(&&*low)).map(|s| Expr::str(s.0))
+}
+pub fn is_level(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| LEVELS.iter().any(|s| s.0 == t))
+}
+/// The grey nearest to the ground that a text may still have: every one was tried.
+pub fn last_grey(cx: &mut Cx, a: &[Expr]) -> R {
+    let (g, need) = (get(&a[0]), LEVELS.iter().find(|l| a[1].as_str() == Some(l.0)).map_or(4.5, |l| l.2));
+    let grey = |k: u8| [k as f64 / 255.0; 3];
+    let dark = space::contrast(g, [0.0; 3]) >= space::contrast(g, [1.0; 3]);
+    let good = |k: &u8| space::contrast(grey(*k), g) >= need && (space::bright(grey(*k)) < space::bright(g)) == dark;
+    let k = if dark { (0..=255u8).rev().find(good) } else { (0..=255u8).find(good) };
+    let Some(k) = k else { return cx.refuse(No::Undefined, say!("No grey reaches {need} to 1 on this ground: the best is {best} with {side}", need, best = ratio(space::contrast(g, if dark { [0.0; 3] } else { [1.0; 3] })), side = if dark { "black" } else { "white" })) };
+    let next = grey(if dark { k + 1 } else { k.saturating_sub(1) });
+    cx.note(say!("{way} grey with a contrast of at least {need} to 1: it has {c}, and the next one, {n}, only {d}", way = if dark { "The lightest" } else { "The darkest" }, need, c = ratio(space::contrast(grey(k), g)), n = web(next), d = ratio(space::contrast(next, g))));
+    done(grey(k))
 }
 pub fn ink(cx: &mut Cx, a: &[Expr]) -> R {
     let g = get(&a[0]);
@@ -154,10 +238,18 @@ pub fn middle(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("Half of each number for red, green and blue. Paints mix in another way: they swallow light");
     done(space::between(get(&a[0]), get(&a[1]), 0.5))
 }
-pub fn lighter(_: &mut Cx, a: &[Expr]) -> R {
+/// Style sheets mean another thing by it, so both are told.
+fn by_lightness(cx: &mut Cx, a: &[Expr], up: f64) {
+    let [h, s, l] = space::hsl(get(&a[0]));
+    let other = space::from_hsl([h, s, (l + up * share(&a[1])).clamp(0.0, 1.0)]);
+    cx.note(say!("Part of the way to {end}, as by mixing. Sass and some drawing programs change the lightness of HSL by so much instead, which gives {o}", end = if up > 0.0 { "white" } else { "black" }, o = web(other)));
+}
+pub fn lighter(cx: &mut Cx, a: &[Expr]) -> R {
+    by_lightness(cx, a, 1.0);
     done(space::between(get(&a[0]), [1.0; 3], share(&a[1])))
 }
-pub fn darker(_: &mut Cx, a: &[Expr]) -> R {
+pub fn darker(cx: &mut Cx, a: &[Expr]) -> R {
+    by_lightness(cx, a, -1.0);
     done(space::between(get(&a[0]), [0.0; 3], share(&a[1])))
 }
 /// The colour at `t` of the way through a row of colours.

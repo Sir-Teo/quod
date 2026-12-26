@@ -14,6 +14,7 @@ Say how many values there are in a second. Without that a frequency can only be 
 - Spectrum
 - SpectrumPlot
 - SpectrumOverTime
+- FrequencyResolution
 
 `fft of 1,2,3,4` gives the bare numbers, without a factor, as MATLAB, NumPy and Excel do. `Fourier` has the other sign and divides by √n.
 
@@ -79,6 +80,7 @@ delay between 0,1,2,1,0,0,0 and 0,0,0,1,2,1,0
 - AutocorrelationPlot
 - SignalDelay
 - ConvolveLists
+- CircularConvolution
 
 ## Sampling
 
@@ -92,6 +94,7 @@ Samples show only waves slower than half the sampling rate. Faster ones look lik
 - NyquistRate
 - AliasFrequency
 - AliasPlot
+- ConverterRange
 - Downsample
 - Upsample
 

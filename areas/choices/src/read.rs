@@ -182,6 +182,8 @@ pub fn named(p: &str, k: usize) -> Option<(String, Vec<Expr>)> {
     if !name.is_empty() && words.first().is_some_and(|w| measure(w).is_some()) { return None }
     // In "a 3, b 2" the a is a name and no article
     let first = p.split_whitespace().next().unwrap_or("").trim_end_matches(':');
+    // "items 5 kg worth 10, 4 kg worth 40": that is what they are, and not the name of the first one
+    if k == 0 && matches!(name[..], ["items" | "things" | "objects"]) { name.clear() }
     let name = if !name.is_empty() { name.join(" ") } else if first.len() == 1 && first.starts_with(char::is_alphabetic) { first.into() } else { char::from(b'A' + (k % 26) as u8).to_string() };
     (!v.is_empty() && name.len() < 40).then_some((name, v))
 }
@@ -232,6 +234,12 @@ pub fn is_table(e: &Expr) -> bool {
     wide(e, 0)
 }
 pub fn read_table(t: &str) -> Option<Expr> {
+    // [[9, 2, 7], [6, 4, 3]]: people without names get letters
+    let m: String = t.trim().replace('[', "{").replace(']', "}").chars().filter(|c| !c.is_whitespace()).collect();
+    if let Some(rows) = m.strip_prefix("{{").and_then(|m| m.strip_suffix("}}")) {
+        let v: Option<Vec<Expr>> = rows.split("},{").enumerate().map(|(k, r)| Some(list(vec![Expr::str(char::from(b'A' + (k % 26) as u8).to_string()), list(r.split(',').map(unit::exact).collect::<Option<_>>()?)]))).collect();
+        return v.filter(|v| v.len() <= 26).map(list).filter(is_table);
+    }
     rows(t, 0)
 }
 pub fn is_pairs(e: &Expr) -> bool {
@@ -493,6 +501,7 @@ mod tests {
         assert_eq!(table(&read_pairs("tent 3 kg worth 10, stove 500 g worth 6").unwrap()).unwrap()[1].1[0], Rat::frac(1, 2));
         assert!(read_pairs("tent 3 kg worth 10, stove 2 h worth 6").is_none() && read_pairs("tent 3 kg at $10, stove 2 kg at €6").is_none());
         assert_eq!(numbers(&read_numbers("2 h 30 min, 1 h, 90 min").unwrap()), Some(vec![Rat::frac(5, 2), Rat::one(), Rat::frac(3, 2)]));
+        assert_eq!(read_table("[[9, 2, 7], [6, 4, 3]]").unwrap(), read_table("A 9 2 7, B 6 4 3").unwrap());
         assert_eq!(cuts_said(&read_cuts("3 pieces of 80 cm and 4 x 50 cm").unwrap()), "3 of 80 cm, 4 of 50 cm");
     }
 }

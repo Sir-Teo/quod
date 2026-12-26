@@ -249,6 +249,19 @@ fn impossible(cx: &mut Cx, p: &Plan) -> R<Option<Expr>> {
     }
     Ok(conflict(cx, p)?.map(|k| list(k.into_iter().map(|i| p.conds[i].said.clone()).collect())))
 }
+/// Another point with the same value, if the best one is not alone; an empty one if they go on without end.
+fn twin(cx: &mut Cx, p: &Plan, x: &[Rat]) -> R<Option<Vec<Rat>>> {
+    let n = x.len();
+    if n < 2 || n > 12 || p.conds.iter().any(|c| c.strict) { return Ok(None) }
+    let rows = [p.rows(), vec![Row { a: p.c.clone(), b: dot(&p.c, x), equal: true }]].concat();
+    for j in 0..n {
+        for way in [1, -1] {
+            let c: Vec<Rat> = (0..n).map(|k| Rat::from(if k == j { way } else { 0 })).collect();
+            match solve(cx, &c, &rows)? { Lp::Best(z, _) if z[j] != x[j] => return Ok(Some(z)), Lp::Endless => return Ok(Some(vec![])), _ => {} }
+        }
+    }
+    Ok(None)
+}
 /// The answer to "maximise ... with ..." where everything is linear.
 pub fn answer(cx: &mut Cx, p: &Plan) -> R {
     if let Some(c) = impossible(cx, p)? {
@@ -269,7 +282,7 @@ pub fn answer(cx: &mut Cx, p: &Plan) -> R {
             cx.rests_on(quod_area::Basis::Sampled);
             cx.note("This is the best that was found and may not be the best there is: the search was stopped");
         } else {
-            cx.note(say!("Nothing is better: with the whole numbers divided into parts, {n} in all, in each part a weighted sum of the conditions, tried in fractions, shows it", n = s.closed));
+            cx.note(say!("Nothing is better: with the whole numbers divided into parts, {n} in all, in each part a weighted sum of the conditions, tried in fractions, shows it. Other whole numbers may give the same value", n = s.closed));
         }
         return Ok(Out::Done(list(out)));
     }
@@ -301,6 +314,11 @@ pub fn answer(cx: &mut Cx, p: &Plan) -> R {
     }
     if binds.len() > x.len() {
         cx.note("More limits meet here than are needed, so what one more unit brings holds for a small change in one direction only, or for none");
+    }
+    match twin(cx, p, &x)? {
+        Some(z) if z.is_empty() => cx.note("This is not the only best place: the value stays the same along a line that goes on without end"),
+        Some(z) => cx.note(say!("This is not the only best place: {z} gives the same value, and so does everything between the two", z = Expr::str(p.vars.iter().zip(&z).map(|(v, z)| format!("{v} = {}", tidy(z))).collect::<Vec<_>>().join(", ")))),
+        None => {}
     }
     let free = p.free();
     if !free.is_empty() {

@@ -198,11 +198,15 @@ macro_rules! wishes { ($($w:literal $d:literal $e:literal $g:literal)*) => { &[$
 pub const WISHES: &[Wish] = wishes![
     "count greater|more|above|over|larger|bigger|exceeding" "count the cells above a number" "=COUNTIF(A1:A5, \">5\") with A1:A5 = 3, 7, 9, 2, 6" "3"
     "count less|smaller|below|under|fewer" "count the cells below a number" "=COUNTIF(A1:A5, \"<5\") with A1:A5 = 3, 7, 9, 2, 6" "2"
+    "count positive|positives" "count the cells above 0" "=COUNTIF(A1:A5, \">0\") with A1:A5 = 3, -7, 9, 0, -6" "2"
+    "count negative|negatives" "count the cells below 0" "=COUNTIF(A1:A5, \"<0\") with A1:A5 = 3, -7, 9, 0, -6" "2"
     "count between" "count the cells between two numbers" "=COUNTIFS(A1:A5, \">=3\", A1:A5, \"<=7\") with A1:A5 = 3, 7, 9, 2, 6" "3"
     "count text|word|containing|contain|contains|equal|equals|specific" "count the cells with a certain text in them" "=COUNTIF(A1:A4, \"*tea*\") with A1:A4 = green tea, milk, tea, salt" "2"
     "count empty|blank !not,non" "count empty cells" "=COUNTBLANK(A1:A5) with A1:A3 = 3, tea, 9" "2"
     "count not|non|nonempty|filled empty|blank|cells|filled|nonempty" "count the cells that are not empty" "=COUNTA(A1:A5) with A1:A3 = 3, tea, 9" "3"
     "count different|unique|distinct" "count different values" "=SUMPRODUCT(1/COUNTIF(A1:A4, A1:A4)) with A1:A4 = tea, milk, tea, salt" "3"
+    "sum|add|total positive|positives" "add only the numbers above 0" "=SUMIF(A1:A5, \">0\") with A1:A5 = 3, -7, 9, 0, -6" "12"
+    "sum|add|total negative|negatives" "add only the numbers below 0" "=SUMIF(A1:A5, \"<0\") with A1:A5 = 3, -7, 9, 0, -6" "-13"
     "sum|add|total greater|more|above|over|larger|bigger|exceeding" "add the numbers above a number" "=SUMIF(A1:A5, \">5\") with A1:A5 = 3, 7, 9, 2, 6" "22"
     "sum|add|total less|smaller|below|under" "add the numbers below a number" "=SUMIF(A1:A5, \"<5\") with A1:A5 = 3, 7, 9, 2, 6" "5"
     "sum|add|total if|condition|category|matching|where|criteria" "add the numbers of the rows that fit" "=SUMIF(A1:A4, \"tea\", B1:B4) with A1:A4 = tea, milk, tea, salt; B1:B4 = 3, 1, 4, 2" "7"
@@ -284,7 +288,7 @@ mod tests {
     }
     #[test]
     fn a_wish_finds_its_formula() {
-        for (q, f) in [("count cells greater than 5", "COUNTIF(A1:A5, \">5"), ("sum a column", "SUM("), ("sum if another column says tea", "SUMIF("), ("calculate age from date of birth", "DATEDIF"), ("combine two cells", "&"), ("percentage change", "(B1-A1)/A1"), ("round up", "ROUNDUP"), ("calculate percentage", "=A1/B1"), ("add 5% tax", "(1+5%)"), ("count unique values", "SUMPRODUCT"), ("find the second largest number", "LARGE"), ("weighted average", "SUMPRODUCT(A1:A2"), ("days between two dates", "B1-A1"), ("remove extra spaces", "TRIM"), ("count not empty cells", "COUNTA"), ("count blank cells", "COUNTBLANK"), ("get the first name", "LEFT"), ("average without zeros", "\"<>0\""), ("working days between two dates", "NETWORKDAYS")] {
+        for (q, f) in [("count cells greater than 5", "COUNTIF(A1:A5, \">5"), ("sum a column", "SUM("), ("sum only the positive cells in A1:A10", "SUMIF(A1:A5, \">0"), ("count negative numbers", "COUNTIF(A1:A5, \"<0"), ("sum if another column says tea", "SUMIF("), ("calculate age from date of birth", "DATEDIF"), ("combine two cells", "&"), ("percentage change", "(B1-A1)/A1"), ("round up", "ROUNDUP"), ("calculate percentage", "=A1/B1"), ("add 5% tax", "(1+5%)"), ("count unique values", "SUMPRODUCT"), ("find the second largest number", "LARGE"), ("weighted average", "SUMPRODUCT(A1:A2"), ("days between two dates", "B1-A1"), ("remove extra spaces", "TRIM"), ("count not empty cells", "COUNTA"), ("count blank cells", "COUNTBLANK"), ("get the first name", "LEFT"), ("average without zeros", "\"<>0\""), ("working days between two dates", "NETWORKDAYS")] {
             assert!(wish(q).is_some_and(|w| w.example.contains(f)), "{q}: {:?}", wish(q).map(|w| w.example));
         }
         assert!(wish("bake a cake").is_none());
