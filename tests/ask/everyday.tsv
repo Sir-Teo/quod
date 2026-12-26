@@ -1093,6 +1093,25 @@ nearest e24 value to 4.9 k	5.1
 coulomb force 1 uc and 2 uc at 10 cm	1.798 N
 12 volts 2 amps how many watts	24 W
 energy in a 100 uf capacitor at 10 v	0.005 J || 5 mJ
+## circuits
+solve the circuit 12 V across 4 ohm + (6 ohm || 3 ohm)	2 A & 4 V
+voltage at out in V1 in 0 9V; R1 in out 1k; R2 out 0 2k	6 V
+thevenin equivalent of V1 in 0 12V; R1 in out 10k; R2 out 0 10k	6 V & 5 k
+what is a wheatstone bridge	R1/R2
+what does a voltage divider do	share a voltage
+draw a voltage divider	picture
+bode plot of an rc low pass with 1 k and 100 nF	picture
+delta to star 30 ohm, 30 ohm and 30 ohm	10
+how do I wire a light switch	refuse
+## machines
+period of a 2 kg mass on a 200 N/m spring	~0.6283 s
+simulate a mass on a spring	picture || 20 N/m
+simulate a thermostat between 20 and 22 degrees	picture || 20 & 22
+simulate x' = -2x; x(0) = 5	picture
+simulate a dc motor starting up	picture || 12 V
+bouncing ball from 1 m	picture || 1 m
+equations of battery a 12 V; resistor a b 4 ohm; capacitor b 0 1 F	12 - b
+simulate three bodies in space	refuse
 ## maps
 distance from paris to tokyo	~9712 km
 how far is it from london to new york	~5570 km

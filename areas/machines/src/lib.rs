@@ -25,7 +25,7 @@ const BOUNCE: &str = "Geometric series of the flights; compared with SymPy 1.14"
 
 pub const AREA: Area = Area::new("machines", "Systems in time", &[
     Entry::kind("TimedSystem", "a system that changes in time: mass m 2 kg at 10 cm; spring m wall 50 N/m, or x' = v; v' = -k x; k = 5; x(0) = 1, or step -> e -> 1/(s+1) -> y; y -> -e", |e| e.as_str().is_some_and(words::may_be) || e.args_of("Model").is_some())
-        .read(|t| words::is_system(t).then(|| quod_expr::Expr::str(t.trim()))).only("=|;|->|→|⟶|\n|,").samples(&[("mass m 2 kg at 10 cm; spring m wall 50 N/m", "\"mass m 2 kg at 10 cm; spring m wall 50 N/m\""), ("step -> e -> 1/(s+1) -> y; y -> -e", "\"step -> e -> 1/(s+1) -> y; y -> -e\"")])
+        .read(|t| words::is_system(t).then(|| quod_expr::Expr::str(t.trim()))).only("=|;|->|→|⟶|\r|,").samples(&[("mass m 2 kg at 10 cm; spring m wall 50 N/m", "\"mass m 2 kg at 10 cm; spring m wall 50 N/m\""), ("step -> e -> 1/(s+1) -> y; y -> -e", "\"step -> e -> 1/(s+1) -> y; y -> -e\"")])
         .cards(&[("Its course", "SimulationPlot[#]"), ("Its equations", "SystemEquations[#]")]),
     Entry::kind("HowLong", "for how long: 10 s, 2 hours, or a number if the system has no units", |e| e.is_sym("Automatic") || show::is_time(e)).read(show::read_time).said(show::time_said).samples(&[("10 s", "Quantity[10, \"s\"]"), ("2 h", "Quantity[2, \"h\"]")]),
     Entry::kind("SystemLetter", "a letter of a system in time: x, or the name of a place", |e| e.as_str().is_some_and(words::is_name)).read(|t| words::is_name(t.trim()).then(|| quod_expr::Expr::str(t.trim()))).samples(&[("x", "\"x\""), ("room", "\"room\"")]),

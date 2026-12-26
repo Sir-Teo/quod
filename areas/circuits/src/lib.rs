@@ -31,7 +31,7 @@ macro_rules! get { ($plain:literal, $more:literal $(, $also:expr)*) => { &[conca
 
 pub const AREA: Area = Area::new("circuits", "Circuits", &[
     // ---------- kinds ----------
-    Entry::value("Circuit", "a circuit: parts between nodes, V1 in 0 12V; R1 in out 10k; R2 out 0 4.7k, or 12 V across 4 ohm + (6 ohm || 3 ohm)").read(read::circuit).only(";|\n|r~|c~|l~|v~|i~|d~|q~|u~|battery|volt|supply|source|~v|~ v|~mv|~ mv|~kv|~ kv|~a|~ a|amp|~ma|~ ma|~k|~ k|ohm|ω|Ω").said(read::said).formed(net::formed).short(read::said)
+    Entry::value("Circuit", "a circuit: parts between nodes, V1 in 0 12V; R1 in out 10k; R2 out 0 4.7k, or 12 V across 4 ohm + (6 ohm || 3 ohm)").read(read::circuit).only(";|\r|r~|c~|l~|v~|i~|d~|q~|u~|battery|volt|supply|source|~v|~ v|~mv|~ mv|~kv|~ kv|~a|~ a|amp|~ma|~ ma|~k|~ k|ohm|ω|Ω").said(read::said).formed(net::formed).short(read::said)
         .samples(&[("V1 in 0 12V; R1 in out 10k; R2 out 0 4.7k", "Circuit[{{\"V1\", {\"in\", \"0\"}, Quantity[12, \"V\"]}, {\"R1\", {\"in\", \"out\"}, Quantity[10, \"kohm\"]}, {\"R2\", {\"out\", \"0\"}, Quantity[47/10, \"kohm\"]}}]"),
             ("12 V across 4 ohm + (6 ohm || 3 ohm)", "Circuit[{{\"V1\", {\"in\", \"0\"}, Quantity[12, \"V\"]}, {\"R1\", {\"in\", \"a\"}, Quantity[4, \"ohm\"]}, {\"R2\", {\"a\", \"0\"}, Quantity[6, \"ohm\"]}, {\"R3\", {\"a\", \"0\"}, Quantity[3, \"ohm\"]}}]")])
         .cards(&[("Voltages and currents", "CircuitReport[#]"), ("Diagram", "CircuitDiagram[#]")]),

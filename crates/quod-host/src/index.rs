@@ -347,10 +347,11 @@ impl Index {
         }
         (lo..r.len() / 2).take_while(move |k| r.at(2 * k) == h).map(move |k| r.at(2 * k + 1))
     }
-    /// May the kind with this number read a whole text? Without signs and names it may read every one.
+    /// May the kind with this number read a whole text? Without signs and names it may read every one. The end of a line is
+    /// `\r` in a sign, because `\n` stands between two texts of the index.
     pub(crate) fn may(&self, kind: usize, raw: &str) -> bool {
         let (signs, names) = (self.texts(Part::Signs).get(kind), self.list(Part::Heads, kind));
-        signs.is_empty() && names.len() == 0 || signs::may(signs, raw, |h| names.at(names.below(h)) == h)
+        signs.is_empty() && names.len() == 0 || signs::may(signs, &raw.replace('\n', "\r"), |h| names.at(names.below(h)) == h)
     }
     pub(crate) fn asks(&self) -> usize {
         self.row(Part::Phrases).len() / 2
@@ -654,6 +655,7 @@ fn kinds(entries: &[(&'static Area, &'static quod_area::Entry)], numbers: &[usiz
     m.row(Part::Order, order);
     m.lists(Part::Above, &above);
     m.row(Part::Turns, turns);
+    if let Some(k) = rows.iter().position(|r| r.def.only.contains('\n')) { return Err(bad(k, "in a sign \\r is the end of a line".into())) }
     m.texts(Part::Signs, rows.iter().map(|r| r.def.only));
     m.lists(Part::Heads, &rows.iter().map(|r| {
         let mut v = vec![];
