@@ -1,5 +1,5 @@
 #!/bin/bash
-# Everything that has to hold before a version is published. It runs on the own machine; nothing runs at GitHub.
+# Everything that has to hold before a version is published. It runs on the own machine; GitHub only builds and publishes the pages.
 #     scripts/check.sh                   all parts
 #     scripts/check.sh sources proofs    only these: sources suite gate proofs web halves browser sympy
 # What cannot disturb each other runs side by side. PYTHON names a Python that has SymPy, for the part sympy.
