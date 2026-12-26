@@ -121,8 +121,8 @@ This works the p out again from the other figures. Rounding is allowed for.
 - CheckReport
 - CorrectPValues
 
+Two causes at once, each group with every other, and times until something happens are in [Models with several causes](guide:models).
+
 ## Not there yet
 
-- Analysis of variance with two factors, and Tukey's test after one.
-- Times until something happens (survival curves).
 - Whether the numbers were taken in a fair way. No formula can see that.

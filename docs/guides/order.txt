@@ -32,6 +32,8 @@ mechanics
 statistics
 tests
 fits
+models
+measuring
 change
 heat
 electricity
