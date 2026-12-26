@@ -124,11 +124,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-engineering"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-equations"
 version = "0.1.0"
 dependencies = [
  "quod-area",
  "quod-code",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "area-feedback"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
  "quod-expr",
  "quod-num",
 ]
@@ -529,7 +547,9 @@ dependencies = [
  "area-earth",
  "area-electricity",
  "area-elements",
+ "area-engineering",
  "area-equations",
+ "area-feedback",
  "area-figures",
  "area-files",
  "area-fits",

@@ -1,0 +1,78 @@
+analyse a 4 m beam with 2 kN in the middle	BeamAnalysis[Beam[Quantity[4, "m"], "simple", {{"force", Quantity[2, "kN"], Quantity[2, "m"]}}]]	The beam
+simply supported beam 3 m 1 kn load in the middle	BeamFrom["simply supported", "3 m 1 kn load in the middle"]	
+4 m beam 2 kn/m uniform load	BeamFrom["4 m", "2 kn/m uniform load"]	
+cantilever 2 m with 1 kN at the free end	CantileverAnalysis[Beam[Quantity[2, "m"], "cantilever", {{"force", Quantity[1, "kN"], Quantity[2, "m"]}}]]	The beam
+propped cantilever 5 m with 4 kN at 2 m	ProppedAnalysis[Beam[Quantity[5, "m"], "propped", {{"force", Quantity[4, "kN"], Quantity[2, "m"]}}]]	The beam
+deflection of a 3 m steel beam 50 x 100 mm with 500 N in the middle	BeamDeflection[Beam[Quantity[3, "m"], "simple", {{"force", Quantity[500, "N"], Quantity[3/2, "m"]}}, {"material" -> "steel", "section" -> {"rectangle", Quantity[50, "mm"], Quantity[100, "mm"]}}]]	The beam
+reactions of a 4 m beam with 2 kN at 1 m	BeamReactions[Beam[Quantity[4, "m"], "simple", {{"force", Quantity[2, "kN"], Quantity[1, "m"]}}]]	The beam
+maximum bending moment of a 6 m beam with 3 kn/m	BeamMoment[Beam[Quantity[6, "m"], "simple", {{"spread", Quantity[3, "kN/m"], Quantity[0, "m"], Quantity[6, "m"]}}]]	The beam
+bending moment diagram of a 4 m beam with 2 kN at 1 m	BeamPlot[Beam[Quantity[4, "m"], "simple", {{"force", Quantity[2, "kN"], Quantity[1, "m"]}}]]	
+buckling load of a steel column 3 m long 50 mm diameter	ColumnBuckling[Column[Quantity[3, "m"], "simple", {"material" -> "steel", "section" -> {"circle", Quantity[50, "mm"]}}]]	
+section properties of 50 x 100 mm	SectionProperties[{"rectangle", Quantity[50, "mm"], Quantity[100, "mm"]}]	The shape
+second moment of area of 50 x 100 mm	SecondMoment[{"rectangle", Quantity[50, "mm"], Quantity[100, "mm"]}]	The shape
+second moment of area of a box 40 x 40 x 3 mm	SecondMoment[{"box", Quantity[40, "mm"], Quantity[40, "mm"], Quantity[3, "mm"]}]	The shape
+second moment of area of a pipe 60 x 3 mm	SecondMoment[{"pipe", Quantity[60, "mm"], Quantity[3, "mm"]}]	The shape
+section modulus of 50 x 120 mm	BendingModulus[{"rectangle", Quantity[50, "mm"], Quantity[120, "mm"]}]	The shape
+actual size of a 2x4	LumberSize[{2, 4}]	
+how big is a 6x6 really	LumberSize[{6, 6}]	
+stress of 10 kN on 50 mm^2	TensileStress[Quantity[10, "kN"], Quantity[50, "mm^2"]]	
+stress in a 10 mm bolt with 5 kn	RodStress[Quantity[5, "kN"], Quantity[10, "mm"]]	As a decimal
+stress when 2 tonnes hang on a 12 mm steel rod	HangingStress[Quantity[2, "tonnes"], Quantity[12, "mm"]]	As a decimal
+strain of a 2 m rod stretched by 1 mm	Strain[Quantity[1, "mm"], Quantity[2, "m"]]	
+stress for strain 0.001 and young's modulus 200 GPa	HookeStress[1/1000, Quantity[200, "GPa"]]	
+elongation of a rod with force 10 kN, length 2 m, area 100 mm^2 and young's modulus 200 GPa	RodStretch[Quantity[10, "kN"], Quantity[2, "m"], Quantity[100, "mm^2"], Quantity[200, "GPa"]]	
+shear stress in a 20 mm pin with 10 kN	ShearStress[Quantity[10, "kN"], Quantity[20, "mm"], 1]	As a decimal
+bending stress with 1.2 kN*m and 120 cm^3	BendingStress[Quantity[6/5, "kN*m"], Quantity[120, "cm^3"]]	
+stress in a 20 mm shaft with 100 N*m	ShaftStress[Quantity[100, "N*m"], Quantity[20, "mm"]]	As a decimal
+buckling load of a 2 m column with e 200 GPa and i 100 cm^4	EulerLoad[Quantity[200, "GPa"], Quantity[100, "cm^4"], Quantity[2, "m"], 1]	As a decimal
+hoop stress in a 100 mm pipe with 2 mm wall at 10 bar	HoopStress[Quantity[10, "bar"], Quantity[100, "mm"], Quantity[2, "mm"]]	
+safety factor with yield strength 250 MPa and stress 100 MPa	SafetyFactor[Quantity[250, "MPa"], Quantity[100, "MPa"]]	
+mechanical properties of aluminium 6061	MaterialCard["aluminium 6061-T6"]	
+young's modulus of aluminium 6061	YoungsModulus["aluminium 6061-T6"]	
+youngs modulus of steel	YoungsModulus["steel"]	
+shear modulus of titanium ti-6al-4v	ShearModulus["titanium Ti-6Al-4V"]	
+shear modulus of oak	ShearModulus["white oak"]	
+poisson's ratio of steel	PoissonRatio["steel"]	
+yield strength of a36	YieldStrength["structural steel A36"]	
+yield strength of oak	YieldStrength["white oak"]	
+tensile strength of aluminium 6061	TensileStrength["aluminium 6061-T6"]	
+how strong is structural steel	TensileStrength["structural steel A36"]	
+tensile strength of oak	TensileStrength["white oak"]	
+bending strength of oak	WoodBendingStrength["white oak"]	
+bending strength of steel	WoodBendingStrength["steel"]	
+density of aluminium 6061	MaterialDensity["aluminium 6061-T6"]	
+density of white oak	MaterialDensity["white oak"]	
+is titanium grade 5 stronger than structural steel	StrongerMaterial["titanium Ti-6Al-4V", "structural steel A36"]	
+weight of a steel rod 10 mm diameter 2 m long	WeightOfPiece[{"rod", Quantity[10, "mm"], Quantity[2, "m"], "steel"}]	
+how much does a 1 m x 2 m x 3 mm aluminium 6061 plate weigh	WeightOfPiece[{"plate", Quantity[1, "m"], Quantity[2, "m"], Quantity[3, "mm"], "aluminium 6061-T6"}]	
+m8 thread	ThreadCard["M8"]	
+m8 thread pitch	ThreadPitch["M8"]	
+pitch of m10	ThreadPitch["M10"]	
+pitch of m12 fine	ThreadPitch["M12x1.25"]	
+pitch of m13	ThreadPitch["M13"]	
+threads per inch of 1/4-20	ThreadsPerInch["1/4-20"]	
+tpi of m8	ThreadsPerInch["M8"]	
+m6 tap drill	TapDrill["M6"]	
+which drill for an m8 tap	TapDrill["M8"]	
+tap drill for 1/4-20	TapDrill["1/4-20"]	
+drill size for m10 x 1.25	TapDrill["M10x1.25"]	
+stress area of m10	StressedArea["M10"]	
+stress area of 1/2-13	StressedArea["1/2-13"]	
+what does 8.8 mean on a bolt	BoltGrade["8.8"]	
+bolt grade 10.9	BoltGrade["10.9"]	
+how strong is an m10 8.8 bolt	BoltPull["M10", "8.8"]	
+tightening torque with nut factor 0.15, clamping force 20 kN and diameter 12 mm	TighteningTorque[3/20, Quantity[20, "kN"], Quantity[12, "mm"]]	
+torque for an m10 bolt with 25 kN preload	PreloadTorque["M10", Quantity[25, "kN"]]	
+gear 50/17	GearRatio[{50, 17}]	
+gear ratio 20 to 40	GearRatio[{20, 40}]	
+gear train {{20, 40}, {15, 45}}	GearTrain[{{20, 40}, {15, 45}}]	As a decimal
+pitch diameter of a gear with 20 teeth and module 2 mm	SolveFor["GearModule", "d", {"teeth" -> 20, "GearModule" -> Quantity[2, "mm"]}]	
+pulleys of 10 cm and 25 cm at 1500 rpm	PulleySpeed[Quantity[1500, "rpm"], Quantity[10, "cm"], Quantity[25, "cm"]]	
+development of 50/17 with 68 cm wheels	BikeGear[{50, 17}, Quantity[68, "cm"]]	
+cutting speed of a 10 mm drill at 1000 rpm	CuttingSpeed[Quantity[10, "mm"], Quantity[1000, "rpm"]]	As a decimal
+bearing life with load rating 20 kN and load 2 kN	BearingLife[Quantity[20, "kN"], Quantity[2, "kN"]]	
+betz limit	BetzLimit[]	As a decimal
+hydropower of 2 m^3/s falling 50 m	HydroPower[Quantity[2, "m^3/s"], Quantity[50, "m"], 1]	
+capacity factor of a 2 MW wind turbine that makes 4380 MWh a year	CapacityFactor[Quantity[4380, "MWh"], Quantity[2, "MW"], Quantity[8760, "h"]]	
+annual energy of a 3 MW turbine at 40%	SolveFor["CapacityFactor", "e", {"p" -> Quantity[3, "MW"], "t" -> Quantity[8760, "h"], "CapacityFactor" -> 2/5}]	
+yield of a 5 kW solar system at 1200 kWh/m^2	SolarYield[Quantity[5, "kW"], Quantity[1200, "kWh/m^2"], 1]	

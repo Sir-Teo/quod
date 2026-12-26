@@ -30,6 +30,7 @@ constructions
 vectors
 units
 mechanics
+engineering
 statistics
 tests
 fits
@@ -38,6 +39,7 @@ heat
 electricity
 waves
 signals
+feedback
 nuclei
 chemistry
 solutions

@@ -219,7 +219,6 @@ const SAID: &[(&str, &str)] = &[
     ("how many earths (can) (would) fit in|into|inside the sun", "volume of the sun / volume of the earth"),
     ("why (can|can't|cant|cannot) (not) (you|we|i|one) (not) (can't|cant|cannot) divide (a) (number) by zero|0", "1/0"),
     ("(how) (big) (is) (a) # (file) (download) at|with|on # (connection|internet) (,) how long", "download $1 at $2"),
-    ("gear ratio (of) # (teeth) (to|and|:) # (teeth)", "$1 / $2"),
     ("(definite) integral|integrate (of) * (dx) (from) # to #", "integral of $1 from $2 to $3"),
     ("what (does) (a) (map) scale (of) # (mean|means|say)", "1 cm on a map with scale $1"),
     ("(the) * of (a|every) triangle (always) meet|cross|intersect (in|at) (one|a) (single) point", "do the $1 of a triangle meet in one point"),

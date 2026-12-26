@@ -33,6 +33,8 @@ electricity	Electricity and heat	Current, resistors, gases and warm water.	elect
 chemistry	Elements and molecules	Formulas, masses, melting points, and equations that balance.	elements | molecules | solutions | +molecules
 atoms	Atoms and light	Half-lives, photons and the constants of nature.	nuclei
 engineers	Signals and transforms	Frequencies, filters, Laplace, Fourier and what engineers need of them.	signals | +signals
+building	Beams, bolts and materials	How a beam bends, which drill a thread needs, and what steel bears and weighs.	engineering | +engineering
+loops	Control	Is it stable, for which gains, and what happens after a step.	+feedback
 ## The world
 countries	Countries and cities	People, money, languages, areas and distances.	society | maps | +society
 places	States, airports and buildings	Capitals, ZIP codes, airport codes, the tallest and the longest.	places | +places
