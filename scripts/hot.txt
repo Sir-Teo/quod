@@ -3080,6 +3080,7 @@ core.str.split_once.area_home
 core.str.split_once.area_lists
 core.str.split_once.area_machines
 core.str.split_once.area_maps
+core.str.split_once.area_marrays
 core.str.split_once.area_measuring
 core.str.split_once.area_nuclei
 core.str.split_once.area_numerals
