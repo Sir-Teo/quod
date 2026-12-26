@@ -28,7 +28,7 @@ The order follows one rule: everyday questions first, and in every early wave so
 
 ## What is there today
 
-The areas of waves 1 to 6 are built and joined. Counted with `cargo run -p quod-all -- score`:
+The areas of waves 1 to 7 are built and joined, but for `tax`, whose tables need a person who keeps them every year. Counted with `cargo run -p quod-all -- score`:
 
 | Wave | Area | Names | of these planned | Wordings | Examples |
 |---|---|---|---|---|---|
@@ -52,13 +52,13 @@ The areas of waves 1 to 6 are built and joined. Counted with `cargo run -p quod-
 | 3 | `chance` | 97 | 2 | 209 | 256 |
 | 3 | `prices` | 40 | 4 | 95 | 136 |
 | 3 | `words` | 35 | 2 | 100 | 141 |
-| 3 | `heat` | 80 | 1 | 219 | 189 |
+| 3 | `heat` | 81 | 1 | 222 | 192 |
 | 3 | `nature` | 60 | 4 | 154 | 173 |
 | 3 | `solutions` | 80 | 7 | 182 | 231 |
 | 3 | `equations` | 26 | 7 | 36 | 70 |
 | 4 | `electricity` | 107 | 11 | 320 | 218 |
 | 4 | `controls` | 55 | 22 | 88 | 108 |
-| 4 | `documents` | 60 | 31 | 74 | 61 |
+| 4 | `documents` | 60 | 30 | 77 | 65 |
 | 4 | `maps` | 45 | 1 | 158 | 120 |
 | 4 | `earth` | 49 | 2 | 177 | 136 |
 | 4 | `people` | 84 | 4 | 384 | 142 |
@@ -70,16 +70,23 @@ The areas of waves 1 to 6 are built and joined. Counted with `cargo run -p quod-
 | 5 | `games` | 70 | 3 | 182 | 239 |
 | 5 | `graphs` | 92 | 4 | 161 | 271 |
 | 5 | `vectors` | 95 | 2 | 145 | 234 |
-| 5 | `tests` | 64 | 4 | 176 | 300 |
+| 5 | `tests` | 61 | 1 | 173 | 300 |
 | 5 | `constructions` | 55 | 3 | 74 | 186 |
-| 6 | `chronicle` | 38 | 2 | 153 | 81 |
-| 6 | `sport` | 60 | 3 | 272 | 199 |
-| 6 | `space` | 77 | 4 | 278 | 126 |
-| 6 | `colours` | 44 | 3 | 95 | 85 |
-| 6 | `signals` | 54 | 3 | 52 | 116 |
-| 6 | `choices` | 39 | 4 | 78 | 88 |
-| 6 | `fits` | 32 | 2 | 57 | 92 |
-| 6 | `sheet` | 21 | 2 | 28 | 56 |
+| 6 | `chronicle` | 42 | 2 | 166 | 89 |
+| 6 | `sport` | 68 | 3 | 295 | 225 |
+| 6 | `space` | 79 | 4 | 285 | 135 |
+| 6 | `colours` | 52 | 3 | 128 | 114 |
+| 6 | `signals` | 57 | 3 | 63 | 127 |
+| 6 | `choices` | 40 | 4 | 86 | 94 |
+| 6 | `fits` | 37 | 2 | 64 | 101 |
+| 6 | `sheet` | 23 | 1 | 29 | 65 |
+| 7 | `arts` | 59 | 7 | 160 | 67 |
+| 7 | `sound` | 81 | 2 | 194 | 248 |
+| 7 | `engineering` | 74 | 14 | 164 | 113 |
+| 7 | `measuring` | 25 | 3 | 59 | 100 |
+| 7 | `models` | 32 | 4 | 14 | 127 |
+| 7 | `feedback` | 48 | 6 | 92 | 105 |
+| 7 | `proofs` | 16 | 0 | 32 | 46 |
 
 `layout` and `plots` look small because the values they add, such as `Style` and `PieChart`, are counted as kinds of things and not as names.
 
@@ -91,11 +98,13 @@ Of wave 4 these are left: circuits with several loops, transistors, the resistor
 
 Of wave 5 these are left: activities along a decay chain, cross sections, orbitals of molecules (`nuclei`); several lenses in a row, noise through a wall, the lines of glowing gases (`waves`); postcodes outside the United States and street addresses (`places`); the best move in chess and Rubik's cube (`games`); a small graph inside a large one, colours of edges, the cheapest flow, communities (`graphs`); the Jordan form and vector potentials (`vectors`); two causes at once, Tukey's test, survival times, equivalence (`tests`); loci, circles that touch three circles, folding (`constructions`). The dose at a distance and behind a shield is built and switched off until somebody from radiation protection has read it. Unlike the plan above, `places` has counties and postcodes for the United States only, takes the speakers of languages from Unicode CLDR and not from Glottolog, and has no dams or railways.
 
-Of wave 6 these are left: causes of events, numbers of the fallen, and texts from archives (`chronicle`); leagues and clubs, and who won each event of the Olympic Games (`sport`), because no free source was found; satellites that are up now, launches to come and people in space today, which need the network (`space`); names of paints, which belong to their makers, the main colours of a photo, and colour profiles (`colours`); filters with equal ripple, continuous wavelets and the convolution of two formulas (`signals`); quadratic and cone problems, large models and the timetable of a school (`choices`); smoothing point by point and B-splines (`fits`); typing into the cells, books of several sheets as one value, and pivot charts (`sheet`). Unlike the plan above, `chronicle` and the champions of `sport` rest on Wikipedia and not on Wikidata, `colours` can show a picture as a colour-blind person sees it, and the 1,213 events of `chronicle` are those with articles in the most languages, not 10,000.
+Of wave 6 these are left: causes of events, numbers of the fallen, and texts from archives (`chronicle`); leagues and clubs, and who won each event of the Olympic Games (`sport`), because no free source was found; satellites that are up now, launches to come and people in space today, which need the network (`space`); names of paints, which belong to their makers, the main colours of a photo, and colour profiles (`colours`); filters with equal ripple, continuous wavelets and the convolution of two formulas (`signals`); quadratic and cone problems, large models and the timetable of a school (`choices`); smoothing point by point and B-splines (`fits`); books of several sheets as one value, and pivot charts (`sheet`). Unlike the plan above, `colours` can show a picture as a colour-blind person sees it, and the 1,166 events of `chronicle` are those with articles in the most languages, not 10,000. Since wave 7 `chronicle` and `sport` rest on tables that are free for every use, mostly Wikidata, and hold nothing of Wikipedia any more, and the cells of a sheet can be typed into.
+
+Of wave 7 these are left: income tax as a whole (`tax`): every country has rules of its own that change every year, so its tables need a person who keeps them, and until there is one the question is understood and refused; how many words a book has, on which album a song is, what a film took, plots, lyrics and ratings, which have no free table or belong to others (`arts`); notes on a staff and MIDI files (`sound`); the torque of bolts, clearance holes, wrenches, fits such as H7/g6 and rolled shapes, whose tables are not free, trusses, beams on more than two supports, fatigue and welds, and what a beam, a bolt or a hook may carry, which stays with those who are answerable for it (`engineering`); several results with common errors, other shapes than the bell curve through a formula, tests between laboratories (`measuring`); mixed models, robust errors, weights of surveys, competing risks (`models`); delays in a loop, best gains, the Kalman filter, answers to any input, lead and lag, the Nichols chart (`feedback`); certificates for inequalities of any shape and for geometry (`proofs`).
 
 Still to come with wave 3: joining the readers of the older crates into the areas that now answer the same questions, and retiring them; and a pass over the questions that Ask reads in an odd way, whose answers now say what was read.
 
-No person has read an entry of these areas yet, so their answers count as "checked" unless the checker proved them or the kernel's own functions gave them. Reading them is the next thing that somebody can do for Quod. Begin with `body`, with the entries of `electricity` that wait for an electrician and with the dose in `nuclei`, then with the 26 laws in `crates/quod-prove/src/laws.txt`, because proofs rest on their wording, then with entries where a mistake costs something: concrete, paint and electricity in `home`, nutrients in `food`, the chance to live to an age in `society`. In `people` the file `inventions.txt` was written by hand and has the thinnest sources, the numbers of speakers in `places` are totals over countries and rough, and the word parts and lists of forms in `words` were written by hand too. In `chronicle` the dates on which two sources differed were settled by hand (`tools/events.txt`), and in `sport` the rules and sizes were written down from the books of rules. `quod-all review NAME` lists what waits.
+No person has read an entry of these areas yet, so their answers count as "checked" unless the checker proved them or the kernel's own functions gave them. Reading them is the next thing that somebody can do for Quod. Begin with `body`, with the entries of `electricity` that wait for an electrician and with the dose in `nuclei`, then with the 26 laws in `crates/quod-prove/src/laws.txt`, because proofs rest on their wording, then with entries where a mistake costs something: the strengths of materials and the threads in `engineering`, concrete, paint and electricity in `home`, nutrients in `food`, the chance to live to an age in `society`. In `people` the file `inventions.txt` was written by hand and has the thinnest sources, the numbers of speakers in `places` are totals over countries and rough, and the word parts and lists of forms in `words` were written by hand too. In `chronicle` some 490 events have dates, winners or remarks by hand (`tools/events.txt`), and in `sport` the rules and sizes were written down from the books of rules. In `sport` the medals of the Games of 2022 and 2024 were looked up one by one on a page that names no licence; whether such figures may stand in the table is a question for the owner. `quod-all review NAME` lists what waits.
 
 Beside them `elements`, `molecules` and `planets` can compute something, with the numbers, units and shared forms that belong to the contract itself. What the areas do not read of money, chance, statistics, countries and much of the calculus is still answered by the older readers of `quod-ask`, which become areas one after the other.
 
@@ -128,10 +137,11 @@ The table is a forecast that counts a subject as soon as its area is there. What
 | All, after wave 4 | 1,285 | 1,086 (85 %) | 48 | 151 | 0 |
 | All, after wave 5 | 1,305 | 1,175 (90 %) | 39 | 91 | 0 |
 | All, after wave 6 | 1,324 | 1,227 (92 %) | 33 | 64 | 0 |
-| of these the 51 areas that are there | 1,262 | 1,197 (94 %) | 32 | 33 | 0 |
-| and those still to come | 62 | 30 (48 %) | 1 | 31 | 0 |
+| All, after wave 7 | 1,324 | 1,245 (94 %) | 33 | 46 | 0 |
+| of these the 58 areas that are there | 1,288 | 1,222 (94 %) | 33 | 33 | 0 |
+| and those still to come | 36 | 23 (63 %) | 0 | 13 | 0 |
 
-`quod-all everyday NAME` shows the questions of one area that have no right answer, and `quod-all everyday each` every question. Whoever builds an area begins there. The rules of the reader and the areas of waves 2 to 6 were written with this list in sight, so it says how much of the everyday is covered, and nothing about questions that nobody thought of.
+`quod-all everyday NAME` shows the questions of one area that have no right answer, and `quod-all everyday each` every question. Whoever builds an area begins there. The rules of the reader and the areas of waves 2 to 7 were written with this list in sight, so it says how much of the everyday is covered, and nothing about questions that nobody thought of. For those, 200 fresh questions with their answers were put to wave 7 once, before anything was repaired after them: 177 right, 1 refused, 21 not understood, 1 wrong. The wrong one, the angle of a slope of 1 in 12, and most of the others are repaired since.
 
 Of the 466 features 58 are refused on purpose, and 77 wait without a wave.
 

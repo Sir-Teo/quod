@@ -70,3 +70,5 @@ prove that 1 = 2	has	No: 1 < 2
 solve V = IR for R	text	R = V/W
 # --- What people expect of a power times a time is kilowatt hours, which is the same energy as 432000 J.
 60 W * 2 h	text	0.12 kWh
+# --- "over the reals" is understood: the equation has no real solution, and the checker proves it.
+solve x^2 = -1 over the reals	roots	{}

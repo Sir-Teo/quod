@@ -114,9 +114,9 @@ fn rows(t: &str) -> Vec<usize> {
     v
 }
 /// Words beside a title that say what sort of work is meant.
-const SORTS: [(&str, Sort); 27] = [
+pub const SORTS: [(&str, Sort); 28] = [
     ("film", Sort::Film), ("movie", Sort::Film), ("films", Sort::Film), ("movies", Sort::Film), ("book", Sort::Book), ("novel", Sort::Book), ("play", Sort::Book), ("poem", Sort::Book), ("tragedy", Sort::Book), ("epic", Sort::Book), ("comic", Sort::Book), ("story", Sort::Book), ("song", Sort::Song), ("album", Sort::Song), ("single", Sort::Song), ("record", Sort::Song),
-    ("opera", Sort::Music), ("ballet", Sort::Music), ("musical", Sort::Music), ("anthem", Sort::Music), ("painting", Sort::Art), ("sculpture", Sort::Art), ("statue", Sort::Art), ("series", Sort::Series), ("show", Sort::Series), ("sitcom", Sort::Series), ("character", Sort::Character),
+    ("opera", Sort::Music), ("ballet", Sort::Music), ("musical", Sort::Music), ("anthem", Sort::Music), ("symphony", Sort::Music), ("painting", Sort::Art), ("sculpture", Sort::Art), ("statue", Sort::Art), ("series", Sort::Series), ("show", Sort::Series), ("sitcom", Sort::Series), ("character", Sort::Character),
 ];
 /// The works that a title can mean: all of them if there are several, or those of the sort or the year that is said with it.
 /// Empty if there is none.
@@ -132,7 +132,8 @@ pub fn find(t: &str) -> Vec<&'static Work> {
         if let Some(s) = of(&last) { sort = Some((s, last.clone())); left = left[..left.len() - last.len()].trim_end().into() }
         else if let Some(y) = last.parse::<i64>().ok().filter(|y| (1000..2100).contains(y)) { when = Some(y); left = left[..left.len() - last.len()].trim_end().into() }
         else if let Some(s) = of(&first) { sort = Some((s, first.clone())); left = left[first.len()..].trim_start().into() }
-        else if matches!(last.as_str(), "tv" | "original" | "animated" | "disney") { left = left[..left.len() - last.len()].trim_end().into() }
+        else if matches!(last.as_str(), "the" | "tv" | "original" | "animated" | "disney") { left = left[..left.len() - last.len()].trim_end().into() }
+        else if matches!(first.as_str(), "the" | "tv") { left = left[first.len()..].trim_start().into() }
         else { return vec![] }
         if left.is_empty() { return vec![] }
         found = rows(&plain(&left));

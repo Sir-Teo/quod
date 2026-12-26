@@ -125,6 +125,13 @@ Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one ques
 - **Sport:** rules, sizes of fields, champions, Olympic medals, world records, results of national teams, running paces
 - **Stars and space flight:** stars, constellations, planets of other stars, comets, nights of shooting stars, missions, rockets
 - **Colours:** names, codes, mixing, contrast, palettes, what a colour-blind person sees
+- **Books, films, music, paintings:** who made what and when, casts, prizes, works by a person; forms and metres of verse
+- **Music and sound:** chords, scales, keys, transposing, tempo, tunings, heard and saved as WAV
+- **Engineering:** beams, sections, stresses, screw threads, gears, wind and water power, figures of materials; no design approval
+- **Measured values:** `2.30 ± 0.05` goes through every formula with its error; budgets, rounding, whether two results agree
+- **Models of a table:** what goes along with price or churn, with odds ratios, survival curves and what a model supposes
+- **Control:** step, Bode and Nyquist, root locus, margins, for which gains a loop is stable, PID
+- **Certificates:** "certificate for 2^127 - 1 is prime" gives a file that a small separate program checks
 - **Other areas:** molecules
 - **Is it always true?** "is it true that (a+b)^2 = a^2 + b^2" gets numbers for which it fails, or a [proof file](proof/README.md) that two small checkers and Lean 4 can read, or "I can't tell". What rests on a law of nature is called *follows*, and the law is named
 - **Your own working:** pasted line by line, it finds the first line that does not follow

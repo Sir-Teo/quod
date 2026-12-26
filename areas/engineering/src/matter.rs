@@ -77,7 +77,7 @@ pub fn rows(cx: &Cx, e: &Expr) -> R<Vec<Matter>> {
     // Stainless steel is steel as well
     Ok(if one.is_empty() { all().filter(|m| m.group() == n || n == "steel" && m.group() == "stainless steel" || n == "pine" && m.key.ends_with(" pine")).collect() } else { one })
 }
-fn cite(cx: &mut Cx, m: &[Matter]) {
+pub fn cite(cx: &mut Cx, m: &[Matter]) {
     let mut seen: Vec<&str> = vec![];
     for r in m {
         let name = r.source().split(", table").next().unwrap_or("").split(" table").next().unwrap_or("");

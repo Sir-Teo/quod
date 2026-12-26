@@ -135,6 +135,8 @@ fn chord(t: &str) -> Option<Chord> {
         None => (t, None),
     };
     let (root, rest) = letter(t)?;
+    // BMI is the body mass index and no B minor
+    if rest.len() > 1 && rest.chars().all(|c| c.is_ascii_uppercase()) { return None }
     // "b" and "a" alone are notes and words, not chords; the capital letter of a list of chords is one
     Some(Chord { root, sort: sort(rest)?, bass })
 }

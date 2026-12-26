@@ -17,6 +17,21 @@ pub fn read_title(t: &str) -> Option<Expr> {
     if low.split(' ').all(|w| NONE.contains(&w)) || low.ends_with(" a") || low.ends_with(" the") || low.ends_with(" of") || matches!(w.next(), Some("who" | "what" | "when" | "where" | "which" | "how")) && w.next().is_some_and(|w| ASKS.contains(&w)) { return None }
     (!t.is_empty() && t.len() <= 100 && t.split(' ').count() <= 14 && t.chars().any(char::is_alphanumeric)).then(|| Expr::str(t))
 }
+/// A title with the sort of the work in front of it, behind "the", or after it. The sort stays with the title, so that no song
+/// is shown to somebody who asks for a film. "The best film" asks for an opinion.
+pub fn read_sorted(t: &str) -> Option<Expr> {
+    let low = quod_area::fold(t.trim().trim_matches(['"', '?', '!']).trim());
+    let known = |w: &str| crate::table::SORTS.iter().any(|s| s.0 == w);
+    let first = low.strip_prefix("the ").map(|r| r.strip_prefix("tv ").unwrap_or(r)).and_then(|r| r.split_once(' ')).filter(|x| known(x.0) && x.0 != "character");
+    let last = low.rsplit_once(' ').filter(|x| known(x.1) && !matches!(x.1, "play" | "character" | "record" | "single" | "story"));
+    let title = first.map(|x| x.1).or(last.map(|x| x.0))?;
+    let title = title.strip_suffix(" tv").unwrap_or(title);
+    let title = title.strip_suffix(" the").unwrap_or(title);
+    const OPINION: [&str; 12] = ["best", "greatest", "worst", "favourite", "favorite", "most", "latest", "newest", "next", "last", "longest", "oldest"];
+    if first.is_none() && title.split(' ').any(|w| OPINION.contains(&w)) { return None }
+    read_title(title)?;
+    read_title(t)
+}
 pub fn is_title(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| !t.trim().is_empty()) || e.args_of("Entity").is_some_and(|a| a[0].as_str() == Some("Work"))
 }

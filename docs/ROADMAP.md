@@ -47,20 +47,24 @@ They share one engine and one kind of result. Any answer of Ask opens as a noteb
 | Lists, strings, numerals, clock | broad | first versions as areas, asked in plain words; time zones and calendars with their edition |
 | Files and formats | broad | first versions: CSV, JSON, XML, workbooks, archives, pictures and sound as values, both ways; files only with leave. MATLAB files are next |
 | Daily life: food, home, sky, society | broad in Wolfram\|Alpha | first versions as areas, with their sources |
-| Assumptions and proof export (Lean) | partial | works for statements about numbers and formulas: a [proof file](../proof/README.md) for two small checkers and for Lean 4; also proofs of your own, line by line |
+| Assumptions and proof export (Lean) | partial | works for statements about numbers and formulas: a [proof file](../proof/README.md) for two small checkers and for Lean 4; also proofs of your own, line by line; certificates for primes, factorisations, derivatives, integrals, sums and limits |
 | Maps, the Earth, people | very broad | first versions as areas: distances, borders and maps of our own; earthquakes, volcanoes, climate; lives, offices and prizes |
 | Electricity, computers and codes | broad | first versions as areas: circuits of one source, colour codes, filters; addresses, check digits, characters, QR codes |
 | Exercises | in a product of its own | first version: sheets on 36 topics, answers judged for value and form, hints |
 | Controls and documents | excellent | first versions: forms and sliders on every page, notebooks as values and as web page, Markdown or LaTeX |
 | Best choices, curves through points, signals, spreadsheets | broad | first versions as areas: linear and whole-number planning with the reason why nothing is better, 25 curves by name with intervals, transforms and filters, more than 150 functions of spreadsheets and the checking of files |
 | History, sport, stars and space flight, colours | very broad | first versions as areas, each table with its source and date; no leagues and no live results |
+| Books, films, music, paintings | very broad | first version as an area: some 11,000 works from free data; no plots, lyrics or ratings |
 | Sound | broad | first version: tones, chords, scales, tempo, heard, drawn and saved as WAV. Reading sound files is next |
-| Images, control | broad | later |
+| Engineering | broad | first version: beams on two supports, sections, stresses, threads, gears, figures of materials with their range; no design approval, and no load that something "may" carry |
+| Measured values, statistical models | deep | first versions: error budgets, rounding, agreement; linear, logistic, Poisson and Cox models and survival curves on the columns of a table |
+| Control | very deep | first version: step, Bode, Nyquist, root locus, margins, for which gains a loop is stable, PID, state feedback |
+| Images | broad | later |
 | Live feeds: weather, markets, sport | licensed data | not planned; needs paid sources and a server |
 
 ## Projects that stand alone
 
-The number library, the plotter, the checker, the fact packs and the notebook format are separate crates that others can use without the rest. Two larger ideas come after the notebook: **Sheet**, a spreadsheet whose cells hold exact values, units and unknowns (the area `sheet` is its first part: formulas, checks and files, without typing into the cells yet), and **Forge**, which turns a formula into fast code with a stated error bound.
+The number library, the plotter, the checker, the fact packs and the notebook format are separate crates that others can use without the rest. Two larger ideas come after the notebook: **Sheet**, a spreadsheet whose cells hold exact values, units and unknowns (the area `sheet` is its first part: formulas, checks, files and a sheet to type into), and **Forge**, which turns a formula into fast code with a stated error bound.
 
 ## Order of work
 
@@ -68,7 +72,7 @@ The number library, the plotter, the checker, the fact packs and the notebook fo
 2. **The foundation.** One kernel that every engine is written against, before any of them is joined to it: fast exact numbers, compact expressions, packed arrays, a real evaluator, assumptions, and results that carry their conditions and evidence.
 3. **Ask**: the new engines joined behind one box. The page is there: live graphs, steps, sources, links, use without a connection. Next: more questions understood.
 4. **Notebook** with live 2D and 3D graphics, and single-file documents.
-5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out. Waves 1 to 6 are built.
+5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out. Waves 1 to 7 are built, but for income tax.
 6. **Depth**, area by area after that, with a published score: solved, refused, wrong.
 
 "Better than Mathematica" is a claim to be earned with that score, so it is not made anywhere yet.

@@ -695,8 +695,17 @@ pub fn hint(t: &str) -> Option<&'static str> {
 fn filled(to: &str, c: &[&str]) -> String {
     c.iter().enumerate().fold(to.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_end_matches(['.', ',']))).replace("%%", "%")
 }
+/// "the film casablanca" and "imagine song": the title and nothing asked about it.
+fn work(t: &str) -> Option<String> {
+    const SORTS: [&str; 12] = ["film", "movie", "book", "novel", "poem", "song", "album", "opera", "musical", "painting", "sculpture", "show"];
+    let sort = |w: Option<&str>| w.is_some_and(|w| SORTS.contains(&w));
+    let bare = t.strip_prefix("the ").unwrap_or(t);
+    let first = bare.strip_prefix("tv ").unwrap_or(bare);
+    if first.contains(' ') && sort(first.split(' ').next()) { return Some(format!("tell me about the {bare}")) }
+    (t.contains(' ') && sort(t.rsplit(' ').next())).then(|| format!("tell me about {t}"))
+}
 pub fn said(t: &str) -> Vec<String> {
-    let mut out: Vec<String> = rows(t).or_else(|| points(t)).or_else(|| torque(t)).or_else(|| pitch(t)).or_else(|| bare_list(t)).or_else(|| map_area(t)).or_else(|| invoice(t)).into_iter().collect();
+    let mut out: Vec<String> = rows(t).or_else(|| points(t)).or_else(|| torque(t)).or_else(|| pitch(t)).or_else(|| bare_list(t)).or_else(|| map_area(t)).or_else(|| invoice(t)).or_else(|| work(t)).into_iter().collect();
     for (p, to) in SAID {
         // Of "2.5 kg flour" the measure is 2.5 kg and not 2.5, and of "50 euros plus 19" it is 50 euros and not 50
         let mut v = fits(t, p);
@@ -867,7 +876,7 @@ mod tests {
         for (a, b) in [
             ("i have 2.5 kg flour, each bread takes 450g, how many breads can i make", "2.5 kg / 450g"), ("one pipe fills a tank in 3 hours another in 6 how long together", "1/(1/3 + 1/6)"), ("determinant of 2 1 3; 0 4 1; 5 2 1", "determinant of [[2,1,3],[0,4,1],[5,2,1]]"),
             ("if something costs 90 after a 10% discount what was it before", "what was the price before a 10% discount if it is now 90"), ("if a coat costs 90 after a 10% discount what was it before", "what was the price before a 10% discount if it is now 90"),
-            ("note a4 frequency", "440 Hz"), ("frequency of middle c", "440 * 2^(-9/12)"), ("torque 200nm at 3000 rpm power", "power of 200 N*m at 3000 rpm"), ("smallest number divisible by 1 to 10", "lcm of 1, 2, 3, 4, 5, 6, 7, 8, 9, 10"),
+            ("the film casablanca", "tell me about the film casablanca"), ("note a4 frequency", "440 Hz"), ("frequency of middle c", "440 * 2^(-9/12)"), ("torque 200nm at 3000 rpm power", "power of 200 N*m at 3000 rpm"), ("smallest number divisible by 1 to 10", "lcm of 1, 2, 3, 4, 5, 6, 7, 8, 9, 10"),
             ("a pack of 6 costs 4.50, how much is one", "4.50 / 6"), ("4 kids share 30 sweets equally how many are left over", "30 mod 4"), ("3 lb chicken at 20 min per pound plus 20 min", "3 lb * 20 min / (1 pound) + 20 min"), ("how much salt for 2% brine with 1.5 litres water", "2% of 1.5 litres * 1 kg/l"), ("what is a 2% slope over 7 m", "2% of 7 m"), ("5/8 - 3/16 in inches", "5/8 inch - 3/16 inch"), ("price without 19% VAT if gross is 119", "net price from 119 gross with 19% vat"), ("how much of 80 mg is left after 3 half lives", "80 mg / 2^3"), ("how many bits for 1000 values", "BitsNeeded[1000 - 1]"), ("my son was born on 14 February 2015 how old is he on 1 September 2026", "how old is somebody born on 14 February 2015 on 1 September 2026"),
             ("invoice for 3 hours at 50 euros plus 19 % vat", "150 euros plus 19% vat"), ("the medians of a triangle meet in one point", "do the medians of a triangle meet in one point"), ("decibel sum 60 and 63", "add 60 dB and 63 dB"), ("a lake is 4 cm2 on a 1:50000 map, how big is it really", "4 cm^2 * 50000^2 in km^2"), ("lowest common multiple of 6 8 and 15", "lowest common multiple of 6, 8 and 15"), ("i start at 8:30 and finish at 16:45 with 30 min break, how many hours did i work", "8:30 to 16:45 with a 30 min break"),
         ] {

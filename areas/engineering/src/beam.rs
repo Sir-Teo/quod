@@ -194,7 +194,7 @@ fn stiff(cx: &mut Cx, e: &Expr) -> R<Stiff> {
         if let (Some(lo), Some(hi)) = (spans.iter().map(|s| &s.0).min(), spans.iter().map(|s| &s.1).max()) {
             let mid = &(lo + hi) * &Rat::frac(1, 2);
             cx.note(say!("Young's modulus of {m} is taken as {e}, from the table of materials", m = m.as_str().unwrap_or(""), e = best(&mid, &["GPa"], 3)));
-            cx.rests_on(Basis::Sourced);
+            matter::cite(cx, &r);
             y = Some(mid);
         }
     }
@@ -481,7 +481,11 @@ pub fn buckles(cx: &mut Cx, a: &[Expr]) -> R {
     let f = std::f64::consts::PI.powi(2) * (&(&ei * weak) / &sec.ix).to_f64() / (l * l);
     let stress = f / sec.area.to_f64();
     let slender = l / (weak / &sec.area).to_f64().sqrt();
-    let limit = match option(&b, "material") { Some(m) => matter::rows(cx, m)?.iter().filter_map(matter::Matter::squashed).map(|s| s.0).min(), None => None };
+    let limit = match option(&b, "material") { Some(m) => {
+        let r = matter::rows(cx, m)?;
+        matter::cite(cx, &r);
+        r.iter().filter_map(matter::Matter::squashed).map(|s| s.0).min()
+    } None => None };
     let mpa = |x: f64| best(&near(x, 3), &["MPa", "kPa"], 3);
     if let Some(y) = limit.map(|y| y.to_f64()) {
         if stress > 0.5 * y { return cx.refuse(No::Undefined, say!("This column is not slender enough for the formula of Euler. By it the stress would reach {s}, and it can be trusted only up to about half of what the material bears, which is {y} at least. A column like this gives way earlier than the formula says, so there is no figure here", s = mpa(stress), y = mpa(y))) }
