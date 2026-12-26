@@ -1,6 +1,6 @@
 //! The answer to swings of every frequency: Bode, Nyquist, margins, and how the poles wander with the gain. The places where
 //! the gain is 1 or the phase is a half turn are zeros of polynomials with fractions, so none is missed between two points.
-use crate::plant::{self, in_time, open, Given};
+use crate::plant::{self, in_time, open, whole, Given};
 use crate::poly::{self, add, at_c, degree, int, mul, scale, sides, size, sub, trim, Zeros, P};
 use crate::respond::{ends, numbered, seen};
 use crate::stable::{cancelled, critical, listed, rule, stable};
@@ -63,22 +63,28 @@ pub fn loop_margins(cx: &mut Cx, a: &[Expr]) -> R {
     cancelled(cx, &g);
     cx.rests_on(Basis::Machine);
     let (num, den) = seen(&g);
-    let m = margins(&num, &den);
+    let mut m = margins(&num, &den);
+    // For the slowest signals the answer is a plain number, and a negative one is a half turn already: 2/(s - 1)
+    if !num[0].is_zero() && !den[0].is_zero() && num[0].is_neg() != den[0].is_neg() { m.back.insert(0, (0.0, -(&den[0] / &num[0]).to_f64())) }
     let closed = sides(&add(&g.num, &g.den));
     let ok = stable(&closed);
+    // Counted in fractions: a pole on the edge means that the gain is the critical one now, whatever the rounding says
+    let edge = !ok && closed.right == 0 && !closed.twice;
     let mut more = vec![rule("Closed loop is stable", Expr::bool(ok))];
     let mut parts = vec![];
     // The one that counts is the nearest: a factor of 1/2 is as far as 2
     let near = m.back.iter().min_by(|a, b| a.1.ln().abs().total_cmp(&b.1.ln().abs()));
     match near {
+        Some((w, k)) if edge && (k - 1.0).abs() < 1e-9 => { parts.push(format!("it is on the edge now, and {} rad/s", if *w == 0.0 { "drifts, at 0".into() } else { format!("goes on swinging with {}", figure(*w)) })); more.extend([rule("Gain margin", whole(1)), rule("Gain margin in dB", whole(0)), rule("at rad/s", real(*w))]) }
+        Some((w, k)) if *w == 0.0 => { parts.push(format!("the gain can be {} by the factor {} ({} dB) until a pole reaches 0, from where it drifts away without swinging", if *k >= 1.0 { "raised" } else { "lowered" }, figure(*k), figure(decibel(*k)))); more.extend([rule("Gain margin", real(*k)), rule("Gain margin in dB", real(decibel(*k))), rule("at rad/s", whole(0))]) }
         Some((w, k)) => { parts.push(format!("the gain can be {} by the factor {} ({} dB) until it swings, at {} rad/s", if *k >= 1.0 { "raised" } else { "lowered" }, figure(*k), figure(decibel(*k)), figure(*w))); more.extend([rule("Gain margin", real(*k)), rule("Gain margin in dB", real(decibel(*k))), rule("at rad/s", real(*w))]) }
         None => parts.push("the phase never reaches a half turn, so no gain above 0 makes it swing".into()),
     }
     let small = m.one.iter().min_by(|a, b| a.1.abs().total_cmp(&b.1.abs()));
-    match small {
+    match small.map(|(w, p)| (w, if edge && p.abs() < 1e-7 { 0.0 } else { *p })) {
         Some((w, p)) => {
-            parts.push(format!("the phase margin is {}\u{b0} at {} rad/s", figure(*p), figure(*w)));
-            more.extend([rule("Phase margin in degrees", real(*p)), rule("gain 1 at rad/s", real(*w))]);
+            parts.push(format!("the phase margin is {}\u{b0} at {} rad/s", figure(p), figure(*w)));
+            more.extend([rule("Phase margin in degrees", real(p)), rule("gain 1 at rad/s", real(*w))]);
             if ok { let t = m.one.iter().map(|(w, p)| (p + if *p < 0.0 { 360.0 } else { 0.0 }).to_radians() / w).fold(f64::INFINITY, f64::min); more.push(rule("Longest delay it bears in s", real(t))) }
         }
         None => parts.push("the gain is 1 at no frequency, so there is no phase margin".into()),
@@ -87,7 +93,7 @@ pub fn loop_margins(cx: &mut Cx, a: &[Expr]) -> R {
     if m.one.len() > 1 { cx.note(say!("The gain is 1 at {n} frequencies. The smallest margin counts, and all of them are listed", n = m.one.len())); more.push(rule("All phase margins", list(&m.one))) }
     if m.back.len() > 1 { cx.note(say!("The phase is a half turn at {n} frequencies. The gain may neither rise nor fall beyond the nearest of them", n = m.back.len())); more.push(rule("All gain margins", list(&m.back))) }
     let right = sides(&g.den).right;
-    if right > 0 { cx.note(say!("The open loop itself has {n} poles in the right half of the plane. The usual rule that both margins are positive is not enough then; what is said here about the closed loop was counted for itself", n = right)) }
+    if right > 0 { cx.note(say!("The open loop itself has {n} in the right half of the plane. The usual rule that both margins are positive is not enough then; what is said here about the closed loop was counted for itself", n = if right == 1 { "1 pole".into() } else { format!("{right} poles") })) }
     if !ok { cx.note("The closed loop is not stable, so these figures say how far it is from being so and are no reserve") }
     let mut says = parts.join(", and ");
     if let Some(c) = says.get_mut(..1) { c.make_ascii_uppercase() }
@@ -137,6 +143,7 @@ pub fn bandwidth(cx: &mut Cx, a: &[Expr]) -> R {
     let half = &(&k * &k) * &Rat::frac(1, 2);
     let v = above(&sub(&square(&a0, &b), &scale(&square(&c, &d), &half)));
     cx.rests_on(Basis::Certified);
+    if !stable(&sides(&den)) { cx.note("The system is not stable, so beside every swing something grows or stays, and the figure is that of the formula alone") }
     match v.first() {
         Some(w) => { cx.note(say!("Where the gain has fallen to 0.7071 of that for slow signals, by 3 dB. In hertz it is {f}", f = figure(w / TAU))); Ok(Out::Done(Expr::call("Quantity", vec![real(*w), Expr::str("rad/s")]))) }
         None => cx.refuse(No::Undefined, "The gain never falls by 3 dB here, so there is no bandwidth"),

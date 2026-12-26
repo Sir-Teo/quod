@@ -1,5 +1,5 @@
 //! Questions about works by title, by maker, by year and by prize.
-use crate::table::{all, cite, list, plain, rule, works, Sort, Work};
+use crate::table::{all, cite, list, plain, rule, works, year, Sort, Work};
 use quod_area::{say, Cx, No, Out, Say, R};
 use quod_expr::Expr;
 
@@ -105,7 +105,96 @@ pub fn creator(cx: &mut Cx, a: &[Expr]) -> R {
     say_of(cx, &a[0], |w| matches!(w.sort(), Sort::Character | Sort::Series | Sort::Book), |w| w.by.into(), "the creator")
 }
 pub fn date(cx: &mut Cx, a: &[Expr]) -> R {
-    say_of(cx, &a[0], |w| w.sort() != Sort::Character, |w| match (w.start, w.end) { (s, e) if s.is_empty() || e.is_empty() => s.into(), (s, e) => format!("{s} to {e}") }, "the date")
+    let r = say_of(cx, &a[0], |w| w.sort() != Sort::Character, came_out, "the date")?;
+    if works(cx, &a[0])?.iter().any(|w| w.sort() == Sort::Film) { cx.note("For a film this is its first showing anywhere, often at a festival. Cinemas may have had it weeks later, and each country on another day") }
+    Ok(r)
+}
+fn came_out(w: &Work) -> String {
+    if w.end.is_empty() || w.start.is_empty() { w.start.into() } else { format!("{} to {}", w.start, w.end) }
+}
+
+// ---------- a work and its maker together ----------
+
+/// Everybody whom the table names as a maker: a film has a director and writers, a song a singer and writers.
+fn makers(w: &Work) -> Vec<&'static str> {
+    split(w.by).chain(split(w.wrote)).chain(split(w.music)).collect()
+}
+fn is_called(full: &str, want: &str) -> bool {
+    let full = plain(full);
+    full == want || full.strip_suffix(want).is_some_and(|x| x.ends_with(' '))
+}
+/// The work of this title by this maker, the best known first, and the whole name of the maker. If there is none, a sentence
+/// names who made it.
+fn work_by(cx: &mut Cx, title: &Expr, maker: &Expr) -> R<Result<(&'static Work, &'static str), String>> {
+    let v: Vec<&'static Work> = works(cx, title)?.into_iter().filter(|w| w.sort() != Sort::Character).collect();
+    cite(cx);
+    let want = plain(text(maker));
+    if let Some(x) = v.iter().find_map(|w| Some((*w, makers(w).into_iter().find(|n| is_called(n, &want))?))) { return Ok(Ok(x)) }
+    let Some(w) = v.iter().find(|w| !makers(w).is_empty()) else { return cx.refuse(No::Undefined, "Who made this work is not known here") };
+    Ok(Err(format!("{} is by {}", w.name(), if w.by.is_empty() { w.wrote } else { w.by })))
+}
+/// `{1818, 1, 1}` for a day, the first and the last year where only those are known.
+fn moments(start: &str) -> Vec<Expr> {
+    const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    let day = |t: &str| -> Option<Expr> {
+        let [d, m, y] = t.split(' ').collect::<Vec<_>>()[..] else { return None };
+        Some(list([Expr::from(y.parse::<i64>().ok()?), Expr::from(MONTHS.iter().position(|x| *x == m)? as i64 + 1), Expr::from(d.parse::<i64>().ok()?)]))
+    };
+    if let Some(d) = day(start) { return vec![d] }
+    if start.contains("BC") || start.contains("century") { return vec![] }
+    let mut v: Vec<i64> = start.split(' ').flat_map(|w| match w.strip_suffix('s').and_then(|y| y.parse::<i64>().ok()) { Some(y) => vec![y, y + 9], None => w.parse().ok().into_iter().collect() }).filter(|y| *y > 99).collect();
+    v.dedup();
+    v.into_iter().map(|y| list([Expr::from(y)])).collect()
+}
+/// How old the maker was when a work came out. Who was born when is a matter of the table of people.
+pub fn age_then(cx: &mut Cx, a: &[Expr]) -> R {
+    let (w, n) = match work_by(cx, &a[0], &a[1])? { Ok(x) => x, Err(s) => return cx.refuse(No::Input, Say::raw(s)) };
+    let at = moments(w.start);
+    let (Some(first), Some(last)) = (at.first(), at.last()) else { return cx.refuse(No::Undefined, say!("The year of {work} is not known well enough here", work = w.title())) };
+    let mut age = |m: &Expr| cx.attempt(&Expr::call("AgeInYear", vec![Expr::call("Entity", vec![Expr::str("Person"), Expr::str(n)]), m.clone()]), 1_000_000);
+    let (Ok(x), Ok(y)) = (age(first)?, age(last)?) else { return cx.refuse(No::Undefined, say!("{work} is from {date}, but when {maker} was born is not known here", work = w.title(), date = w.start, maker = n)) };
+    cx.note(Say::raw(format!("{}: {}, {n}", w.title(), w.start)));
+    if w.sort() != Sort::Art { cx.note("That is the day or the year in which it came out. It was made before, so the maker was somewhat younger then") }
+    if x == y { return Ok(Out::Done(x)) }
+    let end = |e: &Expr, k: usize| { let t = e.as_str().map_or_else(|| e.to_string(), String::from); let v: Vec<String> = t.split(" or ").map(String::from).collect(); v[k.min(v.len() - 1)].clone() };
+    Ok(Out::Done(Expr::str(format!("{} to {}", end(&x, 0), end(&y, 1)))))
+}
+pub fn date_by(cx: &mut Cx, a: &[Expr]) -> R {
+    match work_by(cx, &a[0], &a[1])? {
+        Ok((w, n)) if !w.start.is_empty() => { cx.note(Say::raw(format!("{}, {n}", w.name()))); Ok(Out::Done(Expr::str(came_out(w)))) }
+        Ok((w, _)) => cx.refuse(No::Undefined, say!("When {work} was made is not known here", work = w.title())),
+        Err(s) => cx.refuse(No::Input, Say::raw(s)),
+    }
+}
+/// Only somebody who has other works here is said not to have made this one: another name may be a pen name.
+pub fn made_by(cx: &mut Cx, a: &[Expr]) -> R {
+    let t = match work_by(cx, &a[0], &a[1])? {
+        Ok((w, n)) if w.by.is_empty() || split(w.by).any(|x| x == n) => format!("yes: {} is by {}", w.name(), if w.by.is_empty() { w.wrote } else { w.by }),
+        Ok((w, n)) => format!("{} is by {}; {n} had a part in it", w.name(), w.by),
+        Err(s) => {
+            let want = plain(text(&a[1]));
+            let whole = works(cx, &a[0])?.iter().all(|w| matches!(w.sort(), Sort::Book | Sort::Art | Sort::Music));
+            if whole && all().iter().any(|w| split(w.by).any(|n| is_called(n, &want))) { format!("no: {s}") } else { cx.note("Whether somebody else had a part in it, or used another name, is not known here"); s }
+        }
+    };
+    Ok(Out::Done(Expr::str(t)))
+}
+pub fn which_first(cx: &mut Cx, a: &[Expr]) -> R {
+    let mut v = vec![];
+    for t in a { v.push(works(cx, t)?.into_iter().find(|w| w.sort() != Sort::Character && !w.start.is_empty())) }
+    cite(cx);
+    let [Some(p), Some(q)] = v[..] else { return cx.refuse(No::Undefined, "When one of them was made is not known here") };
+    let (Some(x), Some(y)) = (year(p.start), year(q.start)) else { return cx.refuse(No::Undefined, "The year of one of them is not known well enough here") };
+    cx.note(Say::raw(format!("{}: {}. {}: {}", p.title(), p.start, q.title(), q.start)));
+    if x == y || !p.when().is_some_and(plain_year) || !q.when().is_some_and(plain_year) {
+        if (x - y).abs() < 11 { return cx.refuse(No::Undefined, say!("Too close to tell from what is known here: {p}, {when}, and {q}, {then}", p = p.title(), when = p.start, q = q.title(), then = q.start)) }
+        cx.note("At least one of the years is not known exactly");
+    }
+    let (first, second) = if x < y { (p, q) } else { (q, p) };
+    Ok(Out::Done(list([rule("first", Expr::str(first.title())), rule("then", Expr::str(second.title())), rule("years between", Expr::from((x - y).abs()))])))
+}
+fn plain_year(t: &str) -> bool {
+    t.bytes().all(|b| b.is_ascii_digit())
 }
 pub fn cast(cx: &mut Cx, a: &[Expr]) -> R {
     let r = say_of(cx, &a[0], |w| matches!(w.sort(), Sort::Film | Sort::Series), |w| w.cast.into(), "the cast")?;
@@ -169,7 +258,8 @@ fn facts(w: &Work) -> Vec<Expr> {
 /// Sorts of works as people name them, and which kinds belong to each.
 pub const SORTS: &[(&str, &[&str], fn(&Work) -> bool)] = &[
     ("films", &["films", "movies", "film", "movie", "motion pictures"], |w| w.sort() == Sort::Film),
-    ("books", &["books", "book", "works", "writings", "literary works"], |w| w.sort() == Sort::Book),
+    ("books", &["books", "book", "writings", "literary works"], |w| w.sort() == Sort::Book),
+    ("works", &["works"], |w| w.sort() != Sort::Character),
     ("novels", &["novels", "novel"], |w| matches!(w.kind, "novel" | "novella" | "book series")),
     ("plays", &["plays", "play", "tragedies", "dramas"], |w| w.kind == "play"),
     ("poems", &["poems", "poetry"], |w| matches!(w.kind, "poem" | "epic")),
@@ -215,7 +305,7 @@ const PART: &str = "Those among the best known works here, the best known first.
 fn years(v: Vec<&'static Work>) -> Expr {
     list(v.iter().take(40).map(|w| rule(w.title(), if w.start.is_empty() { Expr::str(w.kind) } else { w.when().and_then(|y| y.parse::<i64>().ok()).map_or(Expr::str(w.when().unwrap_or(w.start)), Expr::from) })))
 }
-pub fn by_maker(cx: &mut Cx, a: &[Expr]) -> R {
+fn of_maker(cx: &mut Cx, a: &[Expr]) -> R<Vec<&'static Work>> {
     let Some(s) = SORTS.iter().find(|s| Some(s.0) == a[0].as_str()) else { return cx.refuse(No::Input, "This needs a sort of works such as films or books") };
     // Composers of films stand elsewhere, and a song is asked for by its singer or by its writer
     let rows: Vec<(&'static Work, &'static str)> = all().iter().filter(|w| s.2(w)).flat_map(|w| split(w.by).chain(split(if w.kind == "song" { w.wrote } else { "" })).map(move |n| (w, n))).collect();
@@ -224,8 +314,25 @@ pub fn by_maker(cx: &mut Cx, a: &[Expr]) -> R {
     let mut v: Vec<&'static Work> = vec![];
     rows.iter().filter(|r| r.1 == n).for_each(|r| if !v.iter().any(|w| w.key == r.0.key) { v.push(r.0) });
     cx.note(Say::raw(n));
+    Ok(v)
+}
+pub fn by_maker(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = of_maker(cx, a)?;
     cx.note(PART);
     Ok(Out::Done(years(v)))
+}
+pub fn maker_in(cx: &mut Cx, a: &[Expr]) -> R {
+    let mut v = of_maker(cx, a)?;
+    v.retain(|w| year(w.start) == a[2].as_i64());
+    if v.is_empty() { return cx.refuse(No::Undefined, say!("None of those that are here is from {year}, and not all are here", year = a[2].clone())) }
+    cx.note(PART);
+    Ok(Out::Done(years(v)))
+}
+/// Only the best known works are here, so a count is never more than "at least".
+pub fn how_many(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = of_maker(cx, a)?;
+    cx.note("Counted among the best known works here, which are not all, so the true number is at least this and often larger");
+    Ok(Out::Done(Expr::str(format!("at least {}", v.len()))))
 }
 pub fn with_actor(cx: &mut Cx, a: &[Expr]) -> R {
     let rows: Vec<(&'static Work, &'static str)> = all().iter().filter(|w| matches!(w.sort(), Sort::Film | Sort::Series)).flat_map(|w| split(w.cast).map(move |n| (w, n))).collect();

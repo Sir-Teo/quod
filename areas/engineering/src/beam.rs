@@ -377,6 +377,22 @@ pub fn read_as(t: &str, kind: Option<&str>) -> Option<Expr> {
     if !more.is_empty() { a.push(Expr::list(more)) }
     Some(Expr::call("Beam", a)).filter(formed)
 }
+/// "wooden", "2 m oak": a few words that nothing is worked out from.
+pub fn read_words(t: &str) -> Option<Expr> {
+    Some(Expr::str(t.trim())).filter(|_| t.split_whitespace().count() < 5 && t.chars().all(|c| c.is_alphanumeric() || " .-".contains(c)))
+}
+pub fn are_words(e: &Expr) -> bool {
+    e.as_str().is_some()
+}
+/// `H7/g6`: a hole, then a shaft.
+pub fn read_fit(t: &str) -> Option<Expr> {
+    let (h, s) = t.trim().split_once('/')?;
+    Some(Expr::str(format!("{}/{}", h.to_uppercase(), s.to_lowercase()))).filter(is_fit)
+}
+pub fn is_fit(e: &Expr) -> bool {
+    let one = |t: &str| { let n = t.trim_start_matches(|c: char| c.is_ascii_alphabetic()); (1..3).contains(&(t.len() - n.len())) && n.parse::<u8>().is_ok_and(|n| n < 19) };
+    e.as_str().and_then(|t| t.split_once('/')).is_some_and(|(h, s)| one(h) && one(s))
+}
 /// What a weight presses with: pounds stay pounds, kilograms become newtons.
 fn pressed(e: &Expr) -> Option<Expr> {
     let [v, u] = e.args() else { return None };
@@ -452,12 +468,23 @@ fn column(a: &[Expr]) -> Expr {
     Expr::call("Beam", vec![a[0].clone(), a[1].clone(), Expr::list(vec![Expr::list(vec![Expr::str("force"), rat(Rat::one(), "N"), a[0].clone()])]), a[2].clone()])
 }
 pub fn read_column(t: &str) -> Option<Expr> {
-    let t = quod_area::fold(t);
-    let words = ["column", "post", "strut", "pole", "pillar"];
+    let mut t = format!(" {} ", quod_area::fold(t).replace(',', " "));
+    // How the ends are held is said in many ways
+    const ENDS: &[(&str, &str)] = &[("fixed at the bottom and free at the top", "cantilever"), ("fixed at the bottom free at the top", "cantilever"), ("fixed at the bottom free at top", "cantilever"), ("fixed at the base and free at the top", "cantilever"), ("fixed-free", "cantilever"), ("fixed free", "cantilever"), ("one end fixed one end free", "cantilever"), ("fixed-pinned", "propped"), ("fixed pinned", "propped"), ("fixed at one end and pinned at the other", "propped"), ("pinned at both ends", "simple"), ("hinged at both ends", "simple"), ("pinned-pinned", "simple"), ("pinned pinned", "simple"), ("pin-ended", "simple"), ("pinned ends", "simple"), ("pinned", "simple"), ("hinged", "simple"), ("both ends fixed", "fixed"), ("fixed ends", "fixed"), ("fixed-fixed", "fixed"), ("fixed fixed", "fixed")];
+    let mut held = None;
+    if let Some((w, k)) = ENDS.iter().find(|(w, _)| t.contains(&format!(" {w} "))) { t = t.replacen(&format!(" {w} "), " ", 1); held = Some(*k) }
+    // A rod that is asked for its buckling is a column; what it is called stays, as it says that the cut is round
+    let t = if ["rod", "tube", "pipe", "bar"].iter().any(|w| t.contains(&format!(" {w} "))) && !t.contains(" column ") { t + "column" } else { t };
+    // "steel rod 20 mm 1 m": the shorter one is how thick it is
+    let mut w: Vec<&str> = t.split_whitespace().collect();
+    let long: Vec<(usize, Expr)> = (0..w.len().saturating_sub(1)).filter_map(|k| Some((k, quod_area::unit::read(&w[k..k + 2].join(" ")).filter(|e| w[k].starts_with(|c: char| c.is_ascii_digit()) && over(e, "m"))?))).collect();
+    if let ([(i, a), (j, b)], true) = (&long[..], w.contains(&"rod") && !w.iter().any(|w| matches!(*w, "diameter" | "dia" | "across" | "x"))) { w.insert(if si(a)? < si(b)? { i + 2 } else { j + 2 }, "diameter") }
+    let t = w.join(" ");
+    let words = ["column", "post", "strut", "pole", "pillar", "flagpole"];
     // How high it stands is its length here, and no side of the section
     let left: Vec<&str> = t.split_whitespace().filter(|w| !words.contains(w)).map(|w| if matches!(w, "tall" | "high") { "long" } else { w }).collect();
     if left.len() == t.split_whitespace().count() { return None }
-    let b = read_as(&format!("{} 1 n", left.join(" ")), None)?;
+    let b = read_as(&format!("{} 1 n", left.join(" ")), held)?;
     let [l, k, _, more] = b.args() else { return None };
     Some(Expr::call("Column", vec![l.clone(), k.clone(), more.clone()])).filter(is_column)
 }

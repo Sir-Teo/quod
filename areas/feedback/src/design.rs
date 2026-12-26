@@ -50,7 +50,7 @@ fn placed(den: &[f64], k: f64, z: f64, w: f64) -> [f64; 3] {
 /// A PID for a plant of the first or second order whose loop goes as far too far as is wished.
 pub fn tune(cx: &mut Cx, a: &[Expr]) -> R {
     let g = in_time(cx, &a[0])?;
-    let Some(o) = plant::value(&a[1]).map(|x| x.to_f64()).filter(|x| (0.0..1.0).contains(x)) else { return cx.refuse(No::Input, "The overshoot is a part of the final value, from 0 to 90%") };
+    let Some(o) = plant::value(&a[1]).map(|x| x.to_f64()).filter(|x| (0.0..1.0).contains(x)) else { return cx.refuse(No::Input, "The overshoot is a part of the final value, from 0 to 90%. A loop that goes 100% too far or more never comes to rest") };
     if o > 0.9 { return cx.refuse(No::Input, "More than 90% too far is hardly to be called controlled. Give a smaller overshoot") }
     cancelled(cx, &g);
     let (num, den) = seen(&g);
@@ -61,10 +61,10 @@ pub fn tune(cx: &mut Cx, a: &[Expr]) -> R {
     let k = (&num[0] / top).to_f64();
     // How fast: twice as fast as the plant is by itself, as nobody has said
     let own = if n == 1 { d[0].abs() } else if d[0] != 0.0 { d[0].abs().sqrt() } else { d[1].abs() };
-    let w = 2.0 * if own > 0.0 { own } else { 1.0 };
+    let own = if own > 0.0 { own } else { 1.0 };
     // The zeros of the controller push it further than its poles alone say, so the damping is searched
     let round = |x: f64| -> f64 { format!("{x:.4e}").parse().unwrap_or(x) };
-    let tried = |z: f64| -> Option<([f64; 3], f64, P, P)> {
+    let tried = |z: f64, w: f64| -> Option<([f64; 3], f64, P, P)> {
         let c = placed(&d, k, z, w).map(round);
         let r = |x: f64| Rat::parse(&format!("{x}")).unwrap_or_else(Rat::zero);
         let cn = poly::trim(vec![r(c[1]), r(c[0]), r(c[2])]);
@@ -72,25 +72,33 @@ pub fn tune(cx: &mut Cx, a: &[Expr]) -> R {
         let cd = add(&on, &od);
         stable(&sides(&cd)).then(|| { let f = features(&on, &cd); (c, f.peak.map_or(0.0, |p| p.0), on, cd) })
     };
-    cx.spend(60_000_000)?;
-    let grid: Vec<(f64, f64)> = (1..=60).map(|j| 0.05 * j as f64).filter_map(|z| tried(z).map(|t| (z, t.1))).collect();
+    // Twice as fast first; where the zeros push it too far at every damping, a calmer loop may do
+    let mut speed = 2.0;
+    let mut grid: Vec<(f64, f64)> = vec![];
+    for k in [2.0, 1.0, 0.5] {
+        cx.spend(30_000_000)?;
+        let g: Vec<(f64, f64)> = (1..=60).map(|j| 0.05 * j as f64).filter_map(|z| tried(z, k * own).map(|t| (z, t.1))).collect();
+        let found = g.windows(2).any(|p| (p[0].1 - o) * (p[1].1 - o) <= 0.0);
+        if found || grid.is_empty() { (speed, grid) = (k, g) }
+        if found { break }
+    }
     let mut best: Option<(f64, f64)> = None;
     for p in grid.windows(2) {
         if (p[0].1 - o) * (p[1].1 - o) > 0.0 { continue }
         let (mut a, mut b) = (p[0].0, p[1].0);
         let up = p[0].1 > o;
-        for _ in 0..22 { let m = 0.5 * (a + b); match tried(m) { Some(t) if (t.1 > o) == up => a = m, Some(_) => b = m, None => break } }
+        for _ in 0..22 { let m = 0.5 * (a + b); match tried(m, speed * own) { Some(t) if (t.1 > o) == up => a = m, Some(_) => b = m, None => break } }
         best = Some((0.5 * (a + b), 0.0));
         break;
     }
     let near = grid.iter().min_by(|a, b| (a.1 - o).abs().total_cmp(&(b.1 - o).abs())).copied();
     let Some((z, _)) = best.or(near) else { return cx.refuse(No::Unsupported, "No PID with these poles makes this loop stable") };
-    let Some((c, got, on, cd)) = tried(z) else { return cx.refuse(No::Unsupported, "No PID with these poles makes this loop stable") };
+    let Some((c, got, on, cd)) = tried(z, speed * own) else { return cx.refuse(No::Unsupported, "No PID with these poles makes this loop stable") };
     if best.is_none() && (got - o).abs() > 0.002 { cx.note(say!("With this way of placing the poles the overshoot cannot be {o}%; the nearest is {got}%", o = figure(100.0 * o), got = figure(100.0 * got))) }
     let f = features(&on, &cd);
     cx.rests_on(Basis::Machine);
     let says = format!("Kp = {}, Ki = {}, Kd = {}. Tried out in the calculation: {}% too far after a step, and within 2% after {} s", figure(c[0]), figure(c[1]), figure(c[2]), figure(100.0 * got), figure(f.settle));
-    cx.note(say!("The controller is Kp + Ki/s + Kd s. Many answers fit; this one makes the loop about twice as fast as the system by itself, with poles at {p}", p = listed(&cd)));
+    cx.note(say!("The controller is Kp + Ki/s + Kd s. Many answers fit; this one makes the loop about {k} as the system by itself, with poles at {p}", k = if speed > 1.5 { "twice as fast" } else if speed > 0.7 { "as fast" } else { "half as fast" }, p = listed(&cd)));
     if c[2] < 0.0 || c[0] < 0.0 { cx.note("A gain comes out below 0: this system is by itself already quicker or better damped than the loop that was asked for") }
     cx.note(TEST);
     Ok(crate::stable::findings("PIDForOvershoot", a, says, vec![rule("Kp", real(c[0])), rule("Ki", real(c[1])), rule("Kd", real(c[2])), rule("Overshoot in %", real(100.0 * got)), rule("Settling time in s", real(f.settle)), rule("Closed loop", Plant::of(on, cd, 's', None).told())]))
@@ -106,6 +114,46 @@ pub fn damping(cx: &mut Cx, a: &[Expr]) -> R {
     cx.rests_on(Basis::Machine);
     cx.note("For a system of the second order without a zero; with a zero it takes more");
     Ok(Out::Done(real(damping_of(o))))
+}
+
+/// `10%`, `0.1`, `200 percent`: also too much, so that it is refused with a reason. A bare 10 could be either.
+pub fn read_part(t: &str) -> Option<Expr> {
+    let t = quod_area::fold(t);
+    let bare = ["%", "percent", "per cent"].iter().find_map(|w| t.trim().strip_suffix(w));
+    let x = Rat::parse(bare.unwrap_or(&t).trim())?;
+    Some(Expr::rat(if bare.is_some() { &x * &Rat::frac(1, 100) } else { x })).filter(|e| is_part(e) && (bare.is_some() || plant::value(e).is_some_and(|x| x <= Rat::one())))
+}
+pub fn is_part(e: &Expr) -> bool {
+    plant::value(e).is_some_and(|x| !x.is_neg())
+}
+pub fn said_part(e: &Expr) -> String {
+    plant::value(e).map_or_else(|| e.to_string(), |x| format!("{}%", figure(100.0 * x.to_f64())))
+}
+/// The period of a swing, `2 s`, and a bare number in seconds.
+pub fn read_period(t: &str) -> Option<Expr> {
+    quod_area::unit::read(t.trim()).or_else(|| Some(quod_area::unit::quantity(quod_area::unit::exact(t.trim())?, "s"))).filter(is_period)
+}
+pub fn is_period(e: &Expr) -> bool {
+    quod_area::unit::of(e).is_some_and(|u| quod_area::unit::unit("s").is_some_and(|s| s.dim == u.dim)) || plant::value(e).is_some()
+}
+/// `45`, `45 degrees`, `45\u{b0}`: from 0 to below 90, as a number of degrees
+pub fn read_margin(t: &str) -> Option<Expr> {
+    let t = quod_area::fold(t);
+    let n = ["degrees", "degree", "deg", "\u{b0}"].iter().fold(t.trim(), |t, w| t.strip_suffix(w).unwrap_or(t));
+    quod_area::unit::exact(n.trim()).filter(is_margin)
+}
+pub fn is_margin(e: &Expr) -> bool {
+    plant::value(e).is_some()
+}
+/// For w^2/(s (s + 2 z w)) the gain is 1 where x = (w1/w)^2 has x^2 + 4 z^2 x = 1, and tan(margin) = 2 z w/w1 there, so
+/// z = tan(m) sqrt(cos(m))/2.
+pub fn damping_of_margin(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(m) = plant::value(&a[0]).map(|x| x.to_f64()).filter(|m| (0.0..90.0).contains(m)) else { return cx.refuse(No::Undefined, "A loop of the second order that comes to rest has a phase margin above 0 and below 90 degrees. With a negative one the closed loop is not stable, and there is no damping to give") };
+    cx.rests_on(Basis::Machine);
+    let r = m.to_radians();
+    cx.note("For the loop w\u{b2}/(s (s + 2 z w)) with what comes out subtracted from what is wanted. Other loops with this margin may be damped otherwise; the rule of thumb, margin in degrees by 100, fits up to about 60\u{b0}");
+    if m == 0.0 { cx.note("With a phase margin of 0 it is on the edge: it goes on swinging for ever and is not stable") }
+    Ok(Out::Done(if m == 0.0 { whole(0) } else { real(0.5 * r.tan() * r.cos().sqrt()) }))
 }
 
 // ---------- states ----------
@@ -200,6 +248,12 @@ pub fn stable_matrix(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(3000 * (n as u64 + 1).pow(4))?;
     let den = transfer(&m).1;
     crate::stable::judged(cx, "StableMatrix", a, plant::Given { num: vec![Rat::one()], den, var: 's', rate: None })
+}
+/// From A and B alone; what comes out does not matter.
+pub fn controllable_pair(cx: &mut Cx, a: &[Expr]) -> R {
+    let c = Expr::list(vec![Expr::list((0..a[0].len()).map(|k| whole((k == 0) as i64)).collect())]);
+    let Out::Done(s) = make_states(cx, &[a[0].clone(), a[1].clone(), c, Expr::list(vec![])])? else { return Ok(Out::Same) };
+    controllable(cx, &[s])
 }
 pub fn controllable(cx: &mut Cx, a: &[Expr]) -> R { judged(cx, a, "ControllableSystem", false) }
 pub fn observable(cx: &mut Cx, a: &[Expr]) -> R { judged(cx, a, "ObservableSystem", true) }

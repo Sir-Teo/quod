@@ -101,6 +101,7 @@ fn stressed(d: f64, p: f64) -> f64 {
 }
 pub fn area(cx: &mut Cx, a: &[Expr]) -> R {
     cx.rests_on(quod_area::Basis::Machine);
+    cx.note(NO_APPROVAL);
     Ok(Out::Done(match open(cx, &a[0])? {
         Kind::Metric { d, p, .. } => { cx.note("The area that counts when a bolt is pulled: that of a circle midway between the flanks and the ground of the thread"); rat(near(stressed(d.to_f64(), p.to_f64()), 3), "mm^2") }
         Kind::Unified { row } => {
@@ -109,6 +110,16 @@ pub fn area(cx: &mut Cx, a: &[Expr]) -> R {
             rat(near(0.7854 * (d - 0.9743 / n).powi(2), 3), "in^2")
         }
     }))
+}
+const NO_APPROVAL: &str = "No design approval: how much a joint holds depends on the threads, the tightening and how the load changes";
+/// The three diameters of the basic profile: 5/8 of the sharp V, whose height is sqrt(3)/2 pitches, on each side.
+pub fn diameters(cx: &mut Cx, a: &[Expr]) -> R {
+    let (d, p, u) = match open(cx, &a[0])? { Kind::Metric { d, p, .. } => (d.to_f64(), p.to_f64(), "mm"), Kind::Unified { row } => (Rat::parse(row[1]).map_or(0.0, |x| x.to_f64()), Rat::parse(row[2]).map_or(1.0, |x| 1.0 / x.to_f64()), "in") };
+    cx.rests_on(quod_area::Basis::Machine);
+    cx.note("The basic profile, d - 0.6495 p and d - 1.0825 p. A bolt is cut a little deeper than this and a nut a little less, by tolerances that are not given here");
+    cx.note(NO_APPROVAL);
+    let q = |x: f64| rat(near(x, 4), u);
+    Ok(Out::Done(Expr::list(vec![rule("major diameter", q(d)), rule("pitch diameter", q(d - 0.75 * 0.75f64.sqrt() * p)), rule("minor diameter", q(d - 1.25 * 0.75f64.sqrt() * p))])))
 }
 pub fn card(cx: &mut Cx, a: &[Expr]) -> R {
     let k = open(cx, &a[0])?;
@@ -134,11 +145,20 @@ pub fn grade(cx: &mut Cx, a: &[Expr]) -> R {
     let (x, y) = (Rat::parse(x).unwrap_or_else(Rat::one), Rat::parse(y).unwrap_or_else(Rat::one));
     let breaks = &x * &int(100);
     cx.note("The first number times 100 is the tensile strength in MPa, and the second one says how many tenths of it the bolt bears before it stays longer. These are the nominal figures");
-    cx.note("No design approval: how much a joint holds depends on the threads, the tightening and how the load changes");
+    cx.note(NO_APPROVAL);
     let y = &(&breaks * &y) * &Rat::frac(1, 10);
     Ok(Out::Done(Expr::list(vec![rule("tensile strength", rat(breaks, "MPa")), rule("yield strength", rat(y, "MPa"))])))
 }
 
+/// Whether the first class bears more than the second, for bolts of the same size.
+pub fn stronger(cx: &mut Cx, a: &[Expr]) -> R {
+    let of = |e: &Expr| e.as_str().and_then(|t| t.split_once('.')).and_then(|(x, y)| Some((x.parse::<i64>().ok()?, y.parse::<i64>().ok()?))).map(|(x, y)| (100 * x, 10 * x * y));
+    let (Some(p), Some(q)) = (of(&a[0]), of(&a[1])) else { return Ok(Out::Same) };
+    cx.note(say!("Tensile strength {p} MPa and {q} MPa, and the bolt stays longer from {r} MPa and {s} MPa on", p = p.0, q = q.0, r = p.1, s = q.1));
+    cx.note("For the same thread. A harder bolt is also more brittle and rusts through more easily under load, so do not put a stronger class where another one is laid down without asking");
+    cx.note(NO_APPROVAL);
+    Ok(Out::Done(Expr::bool(p > q)))
+}
 /// The pull at which a bolt of this class breaks: the nominal strength times the area that bears it.
 pub fn strength(cx: &mut Cx, a: &[Expr]) -> R {
     let (d, p) = match open(cx, &a[0])? { Kind::Metric { d, p, .. } => (d.to_f64(), p.to_f64()), Kind::Unified { .. } => return cx.refuse(No::Input, "The classes 8.8, 10.9 and 12.9 belong to metric bolts, M3 and the like") };
@@ -180,13 +200,69 @@ pub fn said_pair(e: &Expr) -> String {
 pub fn ratio(cx: &mut Cx, a: &[Expr]) -> R {
     let Some((p, q)) = teeth(&a[0]) else { return Ok(Out::Same) };
     cx.note(if p > q { say!("One turn of the wheel with {p} teeth gives {r} turns of the one with {q}, and the torque goes down by the same factor. If the small wheel drives, it is the other way round: slower and stronger", p, q, r = decimal(&near(p as f64 / q as f64, 4))) } else { say!("One turn of the wheel with {p} teeth gives {r} turns of the one with {q}, and the torque goes up by the same factor. If the large wheel drives, it is the other way round: faster and weaker", p, q, r = decimal(&near(p as f64 / q as f64, 4))) });
+    let (big, small) = (p.max(q), p.min(q));
+    if big > small { cx.note(say!("In machines the ratio is mostly told as the large wheel by the small one, {n} to 1, whichever way it is written: slower by {n} if the small wheel drives", n = decimal(&near(big as f64 / small as f64, 4)))) }
     Ok(Out::Done(Expr::rat(near(p as f64 / q as f64, 5))))
+}
+/// How fast the second wheel turns.
+pub fn geared(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some((p, q)) = teeth(&a[0]) else { return Ok(Out::Same) };
+    let [n, u] = a[1].args() else { return cx.refuse(No::Input, "Give a speed, such as 1000 rpm") };
+    let Some(n) = n.as_rat() else { return cx.refuse(No::Input, "Give a speed, such as 1000 rpm") };
+    cx.note(say!("The wheel with {p} teeth drives the one with {q}. The two turn in opposite ways unless a chain, a belt or a wheel between them joins them", p, q));
+    Ok(Out::Done(rat(&n * &Rat::frac(p, q), u.as_str().unwrap_or("rpm"))))
+}
+/// The module of a gear in millimetres, as a bare number or with its unit.
+pub fn read_module(t: &str) -> Option<Expr> {
+    let t = quod_area::fold(t);
+    quod_area::unit::read(t.trim()).or_else(|| Some(rat(Rat::parse(t.trim())?, "mm"))).filter(is_module)
+}
+pub fn is_module(e: &Expr) -> bool {
+    over(e, "m")
+}
+fn module(cx: &Cx, e: &Expr) -> R<Rat> {
+    let m = need(cx, e, "Give the module of the gear, such as 2 mm")?;
+    Ok(per(&m, "mm"))
+}
+fn whole(cx: &Cx, e: &Expr) -> R<Rat> {
+    match e.as_rat().filter(|n| n.is_int() && *n >= int(1)) { Some(n) => Ok(n.clone()), None => cx.refuse(No::Input, "A gear has a whole number of teeth, and at least one") }
+}
+const STRAIGHT: &str = "For wheels with straight teeth of the usual form. No design approval: what the teeth bear is another question";
+pub fn pitch_circle(cx: &mut Cx, a: &[Expr]) -> R {
+    let (n, m) = (whole(cx, &a[0])?, module(cx, &a[1])?);
+    cx.note(say!("Module times teeth, {m} mm times {n}. The wheel itself is larger, because its teeth stand out beyond this circle", m = decimal(&m), n = decimal(&n)));
+    cx.note(STRAIGHT);
+    Ok(Out::Done(rat(&n * &m, "mm")))
+}
+pub fn centres(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some((p, q)), m) = (teeth(&a[0]), module(cx, &a[1])?) else { return Ok(Out::Same) };
+    cx.note("Half the sum of the two pitch diameters: module times the sum of the teeth, by 2. For one wheel outside the other");
+    cx.note(STRAIGHT);
+    Ok(Out::Done(rat(&(&m * &int(p + q)) * &Rat::frac(1, 2), "mm")))
+}
+pub fn mesh(cx: &mut Cx, a: &[Expr]) -> R {
+    let (p, q) = (module(cx, &a[0])?, module(cx, &a[1])?);
+    cx.note("Two gears run together only with the same module, the same pressure angle, mostly 20\u{b0}, and teeth that slant to fit");
+    Ok(Out::Done(Expr::bool(p == q)))
+}
+/// A row of teeth, each two of them a pair on neighbouring shafts: `20 40 30 60`.
+pub fn read_pairs(t: &str) -> Option<Expr> {
+    let v: Option<Vec<Rat>> = t.split([' ', ',', ':', '/', '{', '}']).filter(|w| !w.is_empty() && !matches!(*w, "and" | "teeth" | "to")).map(Rat::parse).collect();
+    let v = v.filter(|v| v.len() > 3 && v.len() % 2 == 0)?;
+    Some(Expr::list(v.chunks(2).map(|c| Expr::list(c.iter().map(|x| Expr::rat(x.clone())).collect())).collect())).filter(are_pairs)
+}
+pub fn are_pairs(e: &Expr) -> bool {
+    e.is_list() && e.args().iter().all(is_pair)
+}
+pub fn said_pairs(e: &Expr) -> String {
+    e.args().iter().filter_map(teeth).map(|(a, b)| format!("{a} on {b}")).collect::<Vec<_>>().join(", then ")
 }
 pub fn train(cx: &mut Cx, a: &[Expr]) -> R {
     let mut r = Rat::one();
     let v = a[0].args();
     if !a[0].is_list() || v.is_empty() || !v.iter().all(is_pair) { return cx.refuse(No::Input, "Give the pairs of wheels as {{20, 40}, {15, 45}}, the driving wheel first") }
     for p in v { if let Some((x, y)) = teeth(p) { r = &r * &Rat::frac(x, y) } }
+    if v.len() == 2 { if let (Some((a, _)), Some((_, d))) = (teeth(&v[0]), teeth(&v[1])) { cx.note(say!("If the four wheels stand in one row instead, each driving the next, only the first and the last count, and it is {n}", n = decimal(&near(a as f64 / d as f64, 4)))) } }
     cx.note("Turns of the last wheel for one turn of the first. In each pair the first wheel drives the second, and each pair sits on the shaft of the one before");
     cx.note(if v.len() % 2 == 0 { "The last shaft turns the same way as the first" } else { "The last shaft turns the other way" });
     Ok(Out::Done(Expr::rat(r)))
