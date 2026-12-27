@@ -99,6 +99,13 @@ impl Words<'_> {
 /// Laws that people ask for by name
 const LAWS: [(&str, &str); 4] = [("de morgan", "(A ∪ B)' = A' ∩ B' and (A ∩ B)' = A' ∪ B'"), ("distributive", "A ∩ (B ∪ C) = (A ∩ B) ∪ (A ∩ C) and A ∪ (B ∩ C) = (A ∪ B) ∩ (A ∪ C)"),
     ("associative", "(A ∪ B) ∪ C = A ∪ (B ∪ C) and (A ∩ B) ∩ C = A ∩ (B ∩ C)"), ("absorption", "A ∪ (A ∩ B) = A and A ∩ (A ∪ B) = A")];
+/// Sentences in which the sets have no names, or not in every place. Without `the` and without brackets
+const SAID: [(&str, &str); 14] = [
+    ("complement of a union b is intersection of complements", "(A ∪ B)' = A' ∩ B'"), ("complement of a intersection b is union of complements", "(A ∩ B)' = A' ∪ B'"), ("complement of a intersect b is union of complements", "(A ∩ B)' = A' ∪ B'"),
+    ("complement of union is intersection of complements", "(A ∪ B)' = A' ∩ B'"), ("complement of intersection is union of complements", "(A ∩ B)' = A' ∪ B'"),
+    ("complement of a union is intersection of complements", "(A ∪ B)' = A' ∩ B'"), ("complement of an intersection is union of complements", "(A ∩ B)' = A' ∪ B'"),
+    ("complement of a union b is union of complements", "(A ∪ B)' = A' ∪ B'"), ("complement of a intersection b is intersection of complements", "(A ∩ B)' = A' ∩ B'"),
+    ("empty set is a subset of every set", "∅ ⊆ A"), ("empty set is a subset of any set", "∅ ⊆ A"), ("every set is a subset of itself", "A ⊆ A"), ("every set is a subset of empty set", "A ⊆ ∅"), ("empty set is contained in every set", "∅ ⊆ A")];
 fn read(text: &str) -> Option<(Claim, bool)> {
     let named = text.trim().trim_end_matches(['.', '?', '!']).to_lowercase().replace("de morgan's", "de morgan").replace("de morgan’s", "de morgan");
     let named = ["prove ", "proof of ", "show ", "proof for "].iter().find_map(|w| named.strip_prefix(w)).map(|r| r.trim_start_matches("the "));
@@ -106,7 +113,16 @@ fn read(text: &str) -> Option<(Claim, bool)> {
     if let Some((_, says)) = law { return read(&format!("prove that {says}")) }
     // Nothing else is looked at for long: every question of the program comes by here
     let low = text.to_lowercase();
-    if text.len() > 300 || !text.contains(['∪', '∩', '⊆', '⊂', '⊇', '⊃', '∈', '∉', '∅', '∖', '\\']) && !["union", "intersect", "subset", "superset", "disjoint", "complement of", " is in ", " cup ", " cap "].iter().any(|w| low.contains(w)) { return None }
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let less = words.windows(3).any(|w| ["minus", "without"].contains(&w[1]) && name_of(w[0].trim_start_matches('(')).is_some() && name_of(w[2].trim_end_matches([')', '.', '?', ','])).is_some());
+    if low.contains("complements") || low.contains("every set") || low.contains("any set") {
+        // "the complement of A union B is the intersection of the complements" and "the empty set is a subset of every set"
+        let t = low.trim().trim_end_matches(['.', '?', '!']);
+        let (t, front) = ["prove that ", "show that ", "is it true that "].iter().find_map(|w| Some((t.strip_prefix(w)?, "prove that "))).unwrap_or((t, ""));
+        let said = SAID.iter().find(|s| s.0 == t.replace("(", "").replace(")", "").replace("the ", "")).map(|s| s.1);
+        if let Some(s) = said { return read(&format!("{front}{s}")) }
+    }
+    if text.len() > 300 || !less && !text.contains(['∪', '∩', '⊆', '⊂', '⊇', '⊃', '∈', '∉', '∅', '∖', '\\']) && !["union", "intersect", "subset", "superset", "disjoint", "complement of", " is in ", " cup ", " cap "].iter().any(|w| low.contains(w)) { return None }
     let (t, asked) = tidy(text)?;
     let mut w = Words { w: t.split(' ').collect(), at: 0 };
     let when = w.is("if");

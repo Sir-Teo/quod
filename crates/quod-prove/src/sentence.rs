@@ -5,6 +5,8 @@ use quod_expr::{Expr, Node};
 use quod_num::Rat;
 use std::sync::Arc;
 
+mod nested;
+
 #[derive(Clone, PartialEq, Debug)]
 pub enum Reading {
     /// The statement, and whether words like `prove` or `if` say that it is one
@@ -17,6 +19,8 @@ pub enum Reading {
     Primes(bool),
     /// Another statement settles it
     By(&'static By),
+    /// "For every" and "there is", one inside the other
+    Nested(crate::quant::Nested),
     /// What can be said where nothing is proved here
     Open(&'static str),
     /// It is wrong, and this is an example
@@ -77,7 +81,7 @@ pub fn read(text: &str) -> Option<Reading> {
     if let Some(r) = parity(&t) { t = r; asked = true; }
     if let Some(r) = is_every(&t.replacen(" always ", " ", 1)) { t = r; asked = true; if let Some(r) = famous(&t.to_ascii_lowercase()) { return Some(r) } }
     let low = t.to_ascii_lowercase();
-    if ["for all ", "for every ", "for each ", "for any "].iter().any(|w| low.starts_with(w)) && [" there is ", " there exists ", " there are "].iter().any(|w| low.contains(w)) { return Some(Reading::Open(NESTED)) }
+    if ["for all ", "for every ", "for each ", "for any "].iter().any(|w| low.starts_with(w)) && [" there is ", " there exists ", " there are "].iter().any(|w| low.contains(w)) || low.contains(" for some ") || low.starts_with("between ") && low.contains(" there is ") { if let Some(r) = quantified(&t) { return Some(r) } }
     if let Some(r) = t.strip_suffix(" irrational").filter(|r| asked && ROOTS.iter().any(|w| strip(r, w).is_some()) && !r.ends_with(" is") && !r.ends_with(" is not")) { t = format!("{r} is irrational"); }
     t = ordered(&t);
     for (a, b) in [(" is never negative", " >= 0"), (" is not negative", " >= 0"), (" is never positive", " <= 0"), (" is not positive", " <= 0"), (" is always ", " is ")] { if t.contains(a) && !t.starts_with("if ") { t = t.replace(a, b); } }
@@ -111,6 +115,8 @@ pub fn read(text: &str) -> Option<Reading> {
             let given = std::mem::take(&mut r.given);
             match r.finish(claim, given) {
                 Ok(mut s) => {
+                    // log is said for more than one base. What holds of it for each of them is a sum of logarithms on either side
+                    if s.has(LOG) && t.to_ascii_lowercase().split(|c: char| !c.is_alphabetic()).any(|w| w.starts_with("log")) && !any_base(&s) { return Some(Reading::Unread("log".into(), r.asked)) }
                     // `unless` and `or` may say more than they have to. That matters only where the two readings differ
                     if let Some(claim) = r.stronger.take() {
                         let more = Statement { claim, given: s.given[..s.given.len() - usize::from(r.unless)].to_vec(), ..s.clone() };
@@ -121,9 +127,18 @@ pub fn read(text: &str) -> Option<Reading> {
                 }
                 Err(Stop::Word(w)) if r.asked => Some(Reading::Unread(w, true)), Err(Stop::Kind(w)) => Some(Reading::Open(w)), Err(_) => None }
         }
-        Err(Stop::Kind(w)) => Some(Reading::Open(w)),
+        Err(Stop::Kind(w)) => if w == NESTED && !not { quantified(&t) } else { None }.or(Some(Reading::Open(w))),
         Err(Stop::Word(w)) if r.asked || known_function(&w) => Some(Reading::Unread(w, r.asked)),
         _ => None,
+    }
+}
+/// A sentence with both "for every" and "there is"
+fn quantified(t: &str) -> Option<Reading> {
+    let low = format!(" {}", t.to_ascii_lowercase());
+    match nested::read(t) {
+        Some(Ok(n)) => Some(Reading::Nested(n)),
+        Some(Err(w)) => Some(Reading::Unread(w, true)),
+        None => [" there is ", " there exists ", " there are "].iter().any(|w| low.contains(w)).then_some(Reading::Open(NESTED)),
     }
 }
 /// "if a number is divisible by 4 then it is even": the number gets a name
@@ -252,6 +267,7 @@ fn is_every(t: &str) -> Option<String> {
 }
 /// `for n below 20`, `for all x greater than 2`: a sign for the words behind a letter
 fn ordered(t: &str) -> String {
+    let t = &spaced(t);
     let w: Vec<&str> = t.split(' ').collect();
     let (mut out, mut k): (Vec<&str>, usize) = (vec![], 0);
     let letter = |t: &str| t.len() == 1 && t.starts_with(|c: char| c.is_ascii_alphabetic());
@@ -264,12 +280,37 @@ fn ordered(t: &str) -> String {
     }
     out.join(" ")
 }
+/// `for all real x y x + y = y + x` as `for all real x, y: x + y = y + x`
+fn spaced(t: &str) -> String {
+    const KINDS: &[&str] = &["real", "natural", "whole", "integer", "integers", "number", "numbers", "reals", "rational", "positive", "negative"];
+    let mut w: Vec<String> = t.split(' ').map(str::to_string).collect();
+    let mut k = 1;
+    while k < w.len() {
+        k += 1;
+        if !(["all", "every", "any", "each"].contains(&&*w[k - 1].to_ascii_lowercase()) && w[k - 2].eq_ignore_ascii_case("for")) { continue }
+        while w.get(k).is_some_and(|x| KINDS.contains(&&**x)) { k += 1; }
+        let single = |x: &str| x.len() == 1 && x.starts_with(|c: char| c.is_ascii_alphabetic());
+        let run = w[k..].iter().enumerate().take_while(|(i, x)| single(x) && !w[k..k + i].contains(x)).count();
+        let (last, next) = (k + run, w.get(k + run).cloned().unwrap_or_default());
+        let ends = |x: &str| x.strip_suffix([':', ',']).is_some_and(single);
+        if run > 1 && w[k..last].contains(&next) { w[last - 1].push(':'); } else if !(run > 0 && ends(&next)) { continue }
+        // Up to the last letter, which has its sign
+        let to = if ends(&w[last - 1]) { last - 1 } else { last };
+        for x in &mut w[k..to] { x.push(','); }
+    }
+    w.join(" ")
+}
 fn known_function(w: &str) -> bool { ["sin", "cos", "tan", "log", "exp"].contains(&w) }
 
+/// Without the sign at the end of a sentence. `is even!` is said with force, `n!` and `2^n + n!` end with a factorial
+pub(crate) fn calm(t: &str) -> &str {
+    const SIGNS: [char; 3] = ['?', '.', ' '];
+    let mut end = t.trim().trim_end_matches(SIGNS);
+    while let Some(e) = end.strip_suffix('!').filter(|e| e.chars().rev().take_while(|c| c.is_alphabetic()).count() > 1) { end = e.trim_end_matches(SIGNS); }
+    end
+}
 fn tidy(t: &str) -> String {
-    let mut end = t.trim().trim_end_matches(['?', '.', ' ']);
-    // `is even!` is said with force, `n!` is a factorial
-    while let Some(e) = end.strip_suffix('!').filter(|e| e.chars().rev().take_while(|c| c.is_alphabetic()).count() > 1) { end = e.trim_end_matches(['?', '.', ' ']); }
+    let end = calm(t);
     let mut s = end.replace('…', "...").replace(" => ", " implies ").replace(" ⇒ ", " implies ").replace("·", "*").replace('−', "-").replace("√(", "sqrt(");
     while let Some(k) = s.find('√') {
         let rest: String = s[k + '√'.len_utf8()..].chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
@@ -379,7 +420,7 @@ fn two_ways(t: &str) -> Option<(String, String)> {
             } else if b.get(j).is_some_and(char::is_ascii_digit) { while b.get(j).is_some_and(|c| c.is_ascii_digit() || *c == '.') { j += 1 } } else {
                 while b.get(j).is_some_and(|c| c.is_alphabetic()) { j += 1 }
                 // A function with its bracket is one factor, `xy` are two
-                if j - start > 1 { if text(&b[start..j]).to_ascii_lowercase() == "sqrt" && b.get(j) == Some(&'(') { let mut d = 0; while j < b.len() { d += match b[j] { '(' => 1, ')' => -1, _ => 0 }; j += 1; if d == 0 { break } } } else { j = start + 1 } }
+                if j - start > 1 { if ["sqrt", "ln", "log", "exp"].contains(&text(&b[start..j]).to_ascii_lowercase().as_str()) && b.get(j) == Some(&'(') { let mut d = 0; while j < b.len() { d += match b[j] { '(' => 1, ')' => -1, _ => 0 }; j += 1; if d == 0 { break } } } else { j = start + 1 } }
             }
             if j > start && b.get(j) == Some(&'^') { j += 1; let mut d = 0; while j < b.len() && (d > 0 || b[j].is_alphanumeric() || b[j] == '(') { d += match b[j] { '(' => 1, ')' => -1, _ => 0 }; j += 1; if d == 0 && !b.get(j).is_some_and(|c| c.is_ascii_digit()) { break } } }
             j
@@ -780,7 +821,8 @@ impl Reader {
         })?;
         // x^(1/2) is the same root
         let half = Rat::frac(1, 2);
-        let e = e.rebuild(&|_| false, &mut |t| match t.args_of("Power") { Some([b, n]) if n.as_rat().is_some_and(|r| r == half) => Expr::call("Sqrt", vec![b.clone()]), _ => t });
+        let e = e.rebuild(&|_| false, &mut |t| match t.args_of("Power") { Some([b, n]) if n.as_rat().is_some_and(|r| r == half) => Expr::call("Sqrt", vec![b.clone()]), Some([b, n]) if b.is_sym("E") => Expr::call(EXP, vec![n.clone()]), _ => t });
+        let e = if e.any(&mut |t| matches!(t.head_name(), Some(EXP | LOG))) { e.rebuild(&|_| false, &mut |t| if t.is_sym("E") { Expr::call(EXP, vec![1.into()]) } else { t }) } else { e };
         check(&e)?;
         Ok(e)
     }
@@ -798,9 +840,13 @@ impl Reader {
         let last = self.formula(v[k + 1])?;
         let first: Vec<Expr> = v[..k].iter().map(|p| self.formula(p)).collect::<Got<_>>()?;
         let names = symbols(&last);
-        let [n] = &names[..] else { return Err(Stop::No) };
-        let at = |k: i64| value(&last, &Values::from([(n.clone(), Rat::from(k))]));
-        let from = (0..=1).find(|s| first.iter().enumerate().all(|(j, e)| at(s + j as i64).is_some_and(|v| Some(v) == value(e, &Values::new())))).ok_or(Stop::No)?;
+        // 1 + r + r^2 + ... + r^n: the first terms fit for numbers in the place of r, and only one letter counts
+        let fits = |n: &Arc<str>, s: i64| (0..3i64).all(|round| {
+            let mut at: Values = names.iter().enumerate().map(|(j, x)| (x.clone(), Rat::frac(3 + 4 * j as i64 + round, 1 + round))).collect();
+            first.iter().enumerate().all(|(j, e)| { at.insert(n.clone(), Rat::from(s + j as i64)); let v = value(&last, &at); at.remove(n); v.is_some_and(|v| Some(v) == value(e, &at)) })
+        });
+        let found: Vec<(&Arc<str>, i64)> = names.iter().filter_map(|n| Some((n, (0..=1).find(|s| fits(n, *s))?))).collect();
+        let [(n, from)] = found[..] else { return Err(Stop::No) };
         let term = last.subst_raw(&Expr::sym(n), &Expr::sym("k#"));
         self.letter(n, Sort::Natural);
         Ok(Expr::call(DOTS, vec![term, Expr::call("List", vec![Expr::sym("k#"), from.into(), Expr::sym(n)]), Expr::str(t)]))
@@ -812,13 +858,15 @@ impl Reader {
         let (mut whole, mut asks) = (vec![], false);
         for c in all() { c.each(&mut |c| match c { Claim::Rest { of: e, .. } | Claim::Prime(e) | Claim::TwoPrimes(e) => whole.extend(symbols(e)), Claim::Divides(a, b) => { whole.extend(symbols(a)); whole.extend(symbols(b)) } Claim::Whole(_) => asks = true, _ => {} }); }
         let counted = |x: &str| matches!(x.as_bytes(), [b'i'..=b'n', ..]);
+        // "if n^2 is an integer then n is an integer" would say nothing about whole n
+        let wanted = |x: &Arc<str>| matches!(&claim, Claim::Whole(e) if e.as_sym().is_some_and(|s| *s.name() == **x));
         let mut letters: Vec<Letter> = vec![];
         for e in all().flat_map(Claim::formulas) {
             check(e)?;
             for x in symbols(e) {
                 if letters.iter().any(|l| l.name == x) { continue }
                 let said = self.letters.iter().find(|l| l.name == x).map(|l| l.sort);
-                let sort = said.unwrap_or(if whole.contains(&x) || asks && counted(&x) && !self.any.contains(&x) { Sort::Whole } else { Sort::Real });
+                let sort = said.unwrap_or(if whole.contains(&x) || asks && counted(&x) && !self.any.contains(&x) && !wanted(&x) { Sort::Whole } else { Sort::Real });
                 letters.push(Letter { name: x, sort });
             }
         }
@@ -921,6 +969,24 @@ pub fn symbols(e: &Expr) -> Vec<Arc<str>> {
     go(e, &mut out);
     out
 }
+/// Whether each side is a sum of logarithms times numbers and letters. Then another base above 1 changes both sides by the same factor
+fn any_base(s: &Statement) -> bool {
+    s.all_claims().all(|c| { let mut good = true; c.each(&mut |c| good &= match c {
+        Claim::Rel(_, a, b) if [a, b].iter().any(|e| e.any(&mut |t| t.head_name() == Some(LOG))) => {
+            let mut g = quod_poly::convert::Gens::default();
+            [a, b].iter().all(|e| quod_poly::convert::to_poly(e, &mut g).is_some_and(|p| {
+                let logs: Vec<bool> = g.all().iter().map(|t| t.head_name() == Some(LOG)).collect();
+                p.terms().all(|(m, _)| m.iter().zip(&logs).filter(|x| *x.1).map(|x| *x.0).sum::<u32>() == 1)
+            })) && g.all().iter().all(|t| t.head_name() == Some(LOG) && !t.args()[0].any(&mut |t| t.head_name() == Some(LOG)) || t.as_sym().is_some())
+        }
+        c => c.formulas().iter().all(|e| !e.any(&mut |t| t.head_name() == Some(LOG))),
+    }); good })
+}
+/// A formula that stands alone, as in `the function x^3 + x`
+pub(crate) fn formula(t: &str) -> Option<Expr> {
+    let mut r = Reader { letters: vec![], given: vec![], asked: false, fresh: vec![], any: vec![], every: false, same: None, there: false, stronger: None, unless: false };
+    r.formula(&tidy(t)).ok()
+}
 /// Only what has a meaning here
 fn check(e: &Expr) -> Got<()> {
     if e.as_rat().is_some() { return Ok(()) }
@@ -928,7 +994,7 @@ fn check(e: &Expr) -> Got<()> {
     match (e.head_name(), e.args()) {
         (Some("Plus" | "Times"), a) => a.iter().try_for_each(check),
         (Some("Power"), [b, n]) => { check(b)?; if n.as_rat().is_some_and(|r| !r.is_int()) { return Err(Stop::Word(quod_expr::powers(&e.to_string()))) } check(n) }
-        (Some("Sqrt" | "Abs" | FACTORIAL), [a]) => check(a),
+        (Some("Sqrt" | "Abs" | FACTORIAL | EXP | LOG), [a]) => check(a),
         (Some(DOTS), [t, r, _]) => { check(t)?; r.args().iter().try_for_each(check) }
         (Some(h), _) => Err(Stop::Word(h.to_ascii_lowercase())),
         _ => Err(Stop::Word(e.to_string())),

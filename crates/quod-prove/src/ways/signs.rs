@@ -26,7 +26,7 @@ impl Prover<'_, '_> {
         self.split(&h, &pos(t), |me, h| Some(if h.says == pos(t) { h.clone() } else { me.w.clash(h, &z, &pos(t)) }))
     }
     /// A formula that is only a number, multiplied out
-    fn constant(&mut self, t: &Term, strict: bool) -> Try {
+    pub(super) fn constant(&mut self, t: &Term, strict: bool) -> Try {
         let c = Atoms::default().poly(t)?.as_constant()?;
         if strict { let f = (c > Rat::zero()).then(|| self.w.rule_li(&c))?; return Some(self.w.recast("Pos", &f, t)) }
         let f = self.known(|w, k| w.nonneg(&number(c), k))?;
@@ -116,7 +116,7 @@ impl Prover<'_, '_> {
         let zeros: Vec<Poly> = eqs.iter().map(|e| { let [l, r] = e.says.of("=")?; Some(atoms.poly(l)?.sub(&atoms.poly(r)?)) }).collect::<Option<_>>()?;
         // Only letters that are real have squares that are not negative
         let real: Vec<bool> = atoms.0.clone().iter().map(|t| self.real(t).is_some()).collect();
-        for level in 0..3 {
+        for level in 0..self.levels {
             let before = self.notes.len();
             if let Some(f) = self.certificate(&orders, &polys, &eqs, &zeros, &atoms, &real, level) {
                 if sharp && self.notes.len() > before { self.notes.insert(before, "All of this is about whole numbers. One that is above 0 is at least 1, so we may be out by less than 1.".into()); }
@@ -269,7 +269,7 @@ impl Prover<'_, '_> {
         for (k, z) in zeros.iter().enumerate() {
             for m in monomials(&letters, most.saturating_sub(degree(z)).min(4)) { if free.len() < 300 { free.push((k, m.clone(), z.mul_term(&m, &Rat::one()))); } }
         }
-        let (weights, free_weights) = solve(&parts, &free.iter().map(|f| &f.2).collect::<Vec<_>>())?;
+        let (weights, free_weights) = solve(&parts, &free.iter().map(|f| &f.2).collect::<Vec<_>>(), &mut self.w.work)?;
         // Now the steps: the sum of all of it is above 0, and it is 0
         let mut sum: Option<(Term, Fact)> = None;
         let mut order: Vec<usize> = (0..parts.len()).filter(|k| !weights[*k].is_zero()).collect();
@@ -404,14 +404,14 @@ pub(crate) fn squares(p: &Poly, letters: usize) -> Option<Vec<(Rat, Poly)>> {
     let mut list = candidates(&[p.neg()], &[], &vec![true; letters], most / 2, 0);
     list.push(Poly::one());
     parts.extend(list.iter().map(|s| Part { what: vec![], square: Some(s.clone()), poly: s.mul(s), strict: false }));
-    let (x, _) = solve(&parts, &[])?;
+    let (x, _) = solve(&parts, &[], &mut 0)?;
     let found: Vec<(Rat, Poly)> = x[1..].iter().zip(list).filter(|x| !x.0.is_zero()).map(|(c, s)| (c.clone(), s)).collect();
     (found.iter().fold(Poly::zero(), |s, (c, q)| s.add(&q.mul(q).scale(c))) == *p).then_some(found)
 }
 
 // ---------- the numbers in front ----------
 /// Numbers >= 0 for the parts, and any numbers for the others, so that all of it together is 0; the parts that are above 0 add up to 1
-fn solve(parts: &[Part], free: &[&Poly]) -> Option<(Vec<Rat>, Vec<Rat>)> {
+fn solve(parts: &[Part], free: &[&Poly], work: &mut usize) -> Option<(Vec<Rat>, Vec<Rat>)> {
     let mut rows: HashMap<Mono, usize> = HashMap::new();
     let mut columns: Vec<Vec<(usize, Rat)>> = vec![];
     for (k, p) in parts.iter().map(|p| &p.poly).chain(free.iter().copied()).enumerate() {
@@ -436,7 +436,7 @@ fn solve(parts: &[Part], free: &[&Poly]) -> Option<(Vec<Rat>, Vec<Rat>)> {
     }
     // A number of either sign is the difference of two
     for k in parts.len()..columns.len() { let c = &rough[k]; let c = (c.0.iter().map(|(r, x)| (*r, -x)).collect(), c.1); rough.push(c); }
-    let mut used: Vec<usize> = simplex(&rough, n)?.into_iter().map(|k| if k >= columns.len() { k - free.len() } else { k }).collect();
+    let mut used: Vec<usize> = simplex(&rough, n, work)?.into_iter().map(|k| if k >= columns.len() { k - free.len() } else { k }).collect();
     used.sort();
     used.dedup();
     let x = exact(&used.iter().map(|k| &columns[*k]).collect::<Vec<_>>(), n)?;
@@ -449,7 +449,7 @@ fn solve(parts: &[Part], free: &[&Poly]) -> Option<(Vec<Rat>, Vec<Rat>)> {
     Some((all, free))
 }
 /// The columns with a weight above 0 in the cheapest combination that gives (1, 0, 0, ...)
-fn simplex(columns: &[(Vec<(usize, f64)>, f64)], n: usize) -> Option<Vec<usize>> {
+fn simplex(columns: &[(Vec<(usize, f64)>, f64)], n: usize, work: &mut usize) -> Option<Vec<usize>> {
     let m = columns.len();
     let width = m + n + 1;
     let mut t = vec![vec![0.0f64; width]; n];
@@ -472,6 +472,7 @@ fn simplex(columns: &[(Vec<(usize, f64)>, f64)], n: usize) -> Option<Vec<usize>>
             // Of rows that are as good, the one with the largest number: dividing by small ones makes the errors large
             let good = able.into_iter().filter(|r| ratio(*r) <= least + 1e-10);
             let r = if round < 1500 { good.max_by(|a, b| t[*a][k].total_cmp(&t[*b][k])) } else { good.min_by_key(|r| base[*r]) }?;
+            *work += n * width / 100;
             let p = t[r][k];
             t[r].iter_mut().for_each(|x| *x /= p);
             let row = t[r].clone();

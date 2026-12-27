@@ -7,7 +7,7 @@ use crate::term::*;
 use quod_num::Rat;
 use quod_poly::Poly;
 
-fn powers_in(t: &Term, out: &mut Vec<(Term, Term)>) {
+pub(super) fn powers_in(t: &Term, out: &mut Vec<(Term, Term)>) {
     if let Some([b, n]) = t.of("^") { if natural(n).is_none() && !out.iter().any(|p| p.0 == *b && p.1 == *n) { out.push((b.clone(), n.clone())); } }
     match t.node() {
         Node::Apply(a, b) => { powers_in(a, out); powers_in(b, out) }
@@ -30,9 +30,18 @@ impl Prover<'_, '_> {
         let mut list = vec![];
         powers_in(goal, &mut list);
         self.cx.iter().for_each(|f| powers_in(&f.says, &mut list));
+        if list.is_empty() { return }
         for (b, n) in list {
             let _ = self.power(&b, &n);
         }
+        // k^k and (k + 1)^k: of two powers with the same exponent the one with the larger base is larger
+        let mut list = vec![];
+        self.cx.iter().for_each(|f| powers_in(&f.says, &mut list));
+        for (s, n) in &list { for (t, _) in list.iter().filter(|p| p.1 == *n && p.0 != *s) {
+            let d = minus(t, s);
+            let Some(more) = self.known(|w, k| w.nonneg(&d, k)).or_else(|| self.constant(&d, false)) else { continue };
+            if let (Some(low), Some(nn_)) = (self.known(|w, k| w.nonneg(s, k)), self.nat(n)) { let g = self.w.lemma("powUp", &[s, t, n], &[&low, &more, &nn_]); self.know(&g); }
+        } }
     }
     /// S(n + 1) = S(n) + the next term, for the sums in the goal and in what is known
     pub fn sums(&mut self, goal: &Term) {
@@ -49,7 +58,7 @@ impl Prover<'_, '_> {
     fn factorial_sizes(&mut self) {
         let sized = |f: &Term| { let u = name("uc"); and(&nat(&f.apply(&u)), &pos(&f.apply(&u))) };
         for r in self.cx.clone() {
-            let Some(f) = (|| { let (v, b) = r.says.binds("all")?; let [_, e] = b.of("=>")?; let [_, e] = e.of("=")?; let [_, x] = e.of("*")?; let Node::Apply(f, x) = x.node() else { return None }; x.is(&v).then(|| f.clone()) })() else { continue };
+            let Some(f) = (|| { let (v, b) = r.says.binds("all")?; let [_, e] = b.of("=>")?; let [_, e] = e.of("=")?; let [m, x] = e.of("*")?; let Node::Apply(f, x) = x.node() else { return None }; (x.is(&v) && *m == plus(&name(&v), &number(1))).then(|| f.clone()) })() else { continue };
             let p = fun("uc", &sized(&f));
             let at = |t: &Term| sized(&f).swap(&name("uc"), t);
             let says = all("ka", &imp(&nat(&name("ka")), &at(&name("ka"))));
@@ -76,8 +85,20 @@ impl Prover<'_, '_> {
         }
     }
     /// n - 1 is natural too, if n is and is not below 1
-    fn natural(&mut self, t: &Term) -> Try {
-        self.nat(t).or_else(|| { let (w, l) = (self.known(|w, k| w.whole(t, k))?, self.known(|w, k| w.nonneg(t, k))?); Some(self.w.lemma("wholeNat", &[t], &[&w, &l])) })
+    pub(super) fn natural(&mut self, t: &Term) -> Try {
+        self.nat(t).or_else(|| { let (w, l) = (self.known(|w, k| w.whole(t, k))?, self.known(|w, k| w.nonneg(t, k)).or_else(|| self.nearly(t))?); Some(self.w.lemma("wholeNat", &[t], &[&w, &l])) })
+            // k + 1 - 1 is k
+            .or_else(|| { let mut a = Atoms::default(); let s = a.poly(t)?; let s = a.term(&s); let f = self.nat(&s).filter(|_| s != *t)?; Some(self.w.recast("Nat", &f, t)) })
+    }
+    /// 0 <= t from 0 <= t - 2, which is known
+    fn nearly(&mut self, t: &Term) -> Try {
+        let mut a = Atoms::default();
+        let p = a.poly(t)?;
+        let (f, d) = self.cx.iter().find_map(|f| { let [o, s] = f.says.of("<=")?; let d = p.sub(&a.poly(s)?).as_constant()?; (*o == number(0) && !d.is_neg()).then(|| (f.clone(), d)) })?;
+        let (d, s) = (number(d), f.says.split().1[1].clone());
+        let g = self.constant(&d, false)?;
+        let f = self.w.lemma("nnAdd", &[&s, &d], &[&f, &g]);
+        Some(self.w.recast("0<=", &f, t))
     }
     /// From the number in front of it, 3 for 3 and n for n + 2, or from the lowest of the others that differ by a number
     fn sum(&mut self, f: &Term, rule: &crate::write::Fact, n: &Term, others: &[Term]) -> Option<()> {
@@ -142,9 +163,31 @@ impl Prover<'_, '_> {
         let mut a = Atoms::default();
         let p = a.poly(n)?;
         let c = p.terms().find(|t| t.0.iter().all(|e| *e == 0)).map_or(0, |t| t.1.to_i64().unwrap_or(-1));
-        if !(0..=60).contains(&c) { return None }
+        if !(-60..=60).contains(&c) { return None }
         let front = p.sub(&Poly::constant(c.into()));
         let (pn, ua) = (power(b, n), name("ua"));
+        // Without this 2^(n - 1) is no number
+        if self.nat(n).is_none() { if let Some(f) = self.natural(n) { self.know(&f); } }
+        if c < 0 && !front.is_zero() {
+            // 2^(n - 1): from there up to 2^n
+            let low = a.term(&p);
+            let nk = self.natural(&low)?;
+            let (mut t, mut f) = (low.clone(), nk.clone());
+            for _ in c..0 {
+                let e = self.w.lemma("powNext", &[b, &t], &[&f]);
+                self.know(&e);
+                f = self.w.lemma("natNext", &[&t], &[&f]);
+                t = plus(&t, &number(1));
+            }
+            for (from, to) in [(t, a.term(&front)), (n.clone(), low.clone())] {
+                if from == to { continue }
+                let (e, r) = (self.w.rule_ri(&from, &to), self.w.rule_rf(&power(b, &from)));
+                let g = self.w.rule_rw("ua", &eq(&power(b, &from), &power(b, &ua)), &e, &r);
+                self.know(&g);
+            }
+            if let Some(f) = self.known(|w, k| w.pos(b, k)) { let g = self.w.lemma("posPow", &[b, &low], &[&f, &nk]); self.know(&g); }
+            return Some(());
+        }
         if front.is_zero() {
             // The exponent is a number after all
             let e = self.w.rule_ri(n, &number(c));
@@ -156,7 +199,7 @@ impl Prover<'_, '_> {
         let k = a.term(&front);
         let nk = self.nat(&k)?;
         let up = (0..c).fold(k.clone(), |t, _| plus(&t, &number(1)));
-        if c > 0 && up != *n {
+        if up != *n {
             let e = self.w.rule_ri(n, &up);
             let r = self.w.rule_rf(&pn);
             let f = self.w.rule_rw("ua", &eq(&pn, &power(b, &ua)), &e, &r);
@@ -195,7 +238,7 @@ impl Prover<'_, '_> {
         let before = self.notes.len();
         // What is supposed about n goes with it; powers and factorials bring their rules anew
         let of_rule = |f: &Term| f.of::<1>("Nat").or(f.of::<1>("Pos")).map(|[t]| t).or(f.of::<2>("=").map(|[l, _]| l)).is_some_and(|t| matches!(t.node(), Node::Apply(f, _) if f.as_name().is_some_and(|f| f.starts_with(char::is_uppercase))));
-        let given: Vec<_> = self.cx.iter().filter(|f| f.says.has(&n) && f.says != nat(&n) && !has_power(&f.says) && !of_rule(&f.says)).cloned().collect();
+        let given: Vec<_> = self.cx.iter().filter(|f| f.says.has(&n) && f.says.of::<1>("Nat").is_none() && !has_power(&f.says) && !of_rule(&f.says)).cloned().collect();
         let f = given.iter().rev().fold(goal.clone(), |g, f| imp(&f.says, &g));
         let was = std::mem::take(&mut self.cx);
         self.cx = was.iter().filter(|f| !f.says.has(&n)).cloned().collect();

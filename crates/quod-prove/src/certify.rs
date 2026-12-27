@@ -4,8 +4,9 @@ use crate::logic::*;
 use crate::statement::{Claim, Letter, Rel, Sort, Statement};
 use crate::term::*;
 use crate::ways::{algebra::{Atoms, Ideal}, Prover};
+use crate::worked::Steps;
 use crate::write::{questions, Book, Fact, Writer};
-use crate::{accept, settle, with_numbers, File, Judged, Outcome};
+use crate::{accept, settle, solved, with_numbers, File, Judged, Outcome};
 use quod_expr::Expr;
 use quod_num::{prime, Int, Rat};
 use quod_poly::Poly;
@@ -33,7 +34,11 @@ pub fn answer(e: &Expr) -> Result<Expr, String> {
         "squares" => squares(&of(1)?)?,
         "derivative" => derivative(&of(1)?, &of(2)?, &of(3)?)?,
         "sum" => sum(&of(1)?, &of(2)?, &of(3)?, &of(4)?)?,
-        "limit" => limit(&of(1)?, &of(2)?, &of(3)?, a.get(4))?,
+        "limit" => limit(&of(1)?, &of(2)?, &of(3)?, a.get(4)).map(|(_, s, f)| (s, f))?,
+        "balance" => balance(&fraction(&of(1)?)?, &fraction(&of(2)?)?, times_of(&of(3)?)?, &fraction(&of(4)?)?, a.get(5).map(fraction).transpose()?)?,
+        "at least once" => at_least_once(&fraction(&of(1)?)?, times_of(&of(2)?)?)?,
+        "birthdays" => birthdays(times_of(&of(1)?)?)?,
+        "mean" => mean(&of(1)?.args().iter().map(fraction).collect::<Result<Vec<_>, _>>()?, a.get(2).map(fraction).transpose()?)?,
         _ => return Err("There is no certificate of this kind.".into()),
     };
     Ok(Expr::call("Certificate", vec![Expr::str(&says), Expr::call("List", f.notes.iter().map(|n| Expr::str(n)).collect()), Expr::str(&f.text)]))
@@ -59,6 +64,70 @@ fn of_judged(j: Judged, t: &str) -> Made {
         _ => Err("No proof was found.".into()),
     }
 }
+/// 0.05 means 5/100, as it is written
+fn fraction(e: &Expr) -> Result<Rat, String> { e.as_rat().or_else(|| if e.is_number() { Rat::parse(&e.to_string()) } else { None }).ok_or_else(|| format!("{e} is not an exact number.")) }
+fn times_of(e: &Expr) -> Result<u32, String> { e.as_i64().filter(|n| (1..=120).contains(n)).map(|n| n as u32).ok_or_else(|| "These files are written for 1 to 120 steps.".into()) }
+/// As people read a number: 1157.625, or a fraction where the decimals never end, or `about` where they are too many
+fn shown(r: &Rat) -> String {
+    let t = (0..=8).find_map(|k| { let ten = Rat::from(10i64.pow(k)); let v = r * &ten; v.is_int().then(|| in_decimals(v.num(), k as usize)) });
+    t.unwrap_or_else(|| if r.den().bits() < 24 { r.to_string() } else { format!("about {}", rounded(r, if r.abs() < Rat::one() { 6 } else { 2 })) })
+}
+fn in_decimals(v: &Int, k: usize) -> String {
+    let d = format!("{:0>w$}", v.abs().to_string(), w = k + 1);
+    let (a, b) = d.split_at(d.len() - k);
+    format!("{}{a}{}{b}", if v.is_neg() { "-" } else { "" }, if k > 0 { "." } else { "" })
+}
+/// Halves go away from 0
+fn rounded(r: &Rat, k: usize) -> String {
+    let v = &(&r.abs() * &Rat::from(10i64.pow(k as u32))) + &Rat::frac(1, 2);
+    in_decimals(&if r.is_neg() { -v.floor() } else { v.floor() }, k)
+}
+/// The steps one below the other, the ones in the middle of a long row left out
+fn rows(s: &Steps, line: impl Fn(u32, &Rat) -> String) -> Vec<String> {
+    let mut out = vec![];
+    for j in 1..=s.n {
+        if s.n <= 12 || j <= 5 || j + 3 > s.n { out.push(line(j, &Steps { n: j, ..s.clone() }.value())) } else if j == 6 { out.push("... and so on. The file has every step.".into()) }
+    }
+    out
+}
+fn balance(start: &Rat, rate: &Rat, n: u32, paid: &Rat, claimed: Option<Rat>) -> Made {
+    let s = Steps { first: start.clone(), slope: Rat::zero(), level: &Rat::one() + rate, more: paid.clone(), n };
+    let (v, years) = (s.value(), if n == 1 { "1 year".to_string() } else { format!("{n} years") });
+    let percent = shown(&(rate * &Rat::from(100)));
+    let says = format!("{} at {percent}% a year{} is {} after {years}", shown(start), if paid.is_zero() { String::new() } else if paid.is_neg() { format!(", with {} taken out at the end of every year,", shown(&paid.abs())) } else { format!(", with {} paid in at the end of every year,", shown(paid)) }, shown(&v));
+    // A claim is right to the decimals that it has
+    if let Some(c) = claimed {
+        let k = (0..=8).find(|k| (&c * &Rat::from(10i64.pow(*k))).is_int()).ok_or("This claim has too many decimals.")?;
+        if rounded(&v, k as usize) != in_decimals((&c * &Rat::from(10i64.pow(k))).num(), k as usize) { return Err(format!("This is false: {says}.")) }
+    }
+    let mut notes = vec![format!("What is supposed: the balance f begins with f(0) = {}, and f(k + 1) = {} · f(k){}. That is interest once a year, and nothing is rounded on the way.", shown(start), shown(&s.level), if paid.is_zero() { String::new() } else if paid.is_neg() { format!(" - {}", shown(&paid.abs())) } else { format!(" + {}", shown(paid)) })];
+    notes.extend(rows(&s, |j, v| format!("After year {j}: {}", shown(v))));
+    s.file("a balance with interest", false, notes).map(|f| (says, f)).ok_or_else(|| "The numbers get too long for a file.".into())
+}
+fn at_least_once(p: &Rat, n: u32) -> Made {
+    if p.is_neg() || *p > Rat::one() { return Err("A chance is a number from 0 to 1.".into()) }
+    let s = Steps { first: Rat::one(), slope: Rat::zero(), level: &Rat::one() - p, more: Rat::zero(), n };
+    let v = &Rat::one() - &s.value();
+    let mut notes = vec![format!("What is supposed: every try fails with the chance 1 - {} = {}, whatever the others do. Then the chance f(k) that the first k tries all fail has f(0) = 1 and f(k + 1) = {} · f(k).", shown(p), shown(&s.level), shown(&s.level))];
+    notes.extend(rows(&s, |j, v| format!("{j} {}: {}", if j == 1 { "try fails" } else { "tries all fail" }, shown(v))));
+    notes.push(format!("At least one success is all the rest: 1 - {} = {}", shown(&s.value()), shown(&v)));
+    s.file("the chance of at least one success", true, notes).map(|f| (format!("the chance of at least one success in {n} {} with the chance {} {}is {}", if n == 1 { "try" } else { "tries" }, shown(p), if n == 1 { "" } else { "each " }, shown(&v)), f)).ok_or_else(|| "The numbers get too long for a file.".into())
+}
+fn birthdays(n: u32) -> Made {
+    let s = Steps { first: Rat::one(), slope: Rat::frac(-1, 365), level: Rat::one(), more: Rat::zero(), n };
+    let v = &Rat::one() - &s.value();
+    let mut notes = vec!["What is supposed: 365 days, all equally likely, and every birthday has nothing to do with the others. If k people have k different days, the next one has a day of his own with the chance (365 - k)/365. So the chance f(k) that k people have different birthdays has f(0) = 1 and f(k + 1) = (1 - k/365) · f(k).".to_string()];
+    notes.extend(rows(&s, |j, v| format!("{j} {}: {}", if j == 1 { "person" } else { "people, all birthdays different" }, shown(v))));
+    notes.push(format!("A shared birthday is all the rest: {}", shown(&v)));
+    let half = Rat::frac(1, 2);
+    s.file("the birthday problem", true, notes).map(|f| (format!("the chance that at least two of {n} people share a birthday is {}{}", shown(&v), if v > half { ", and that is more than one half" } else { "" }), f)).ok_or_else(|| "The numbers get too long for a file.".into())
+}
+fn mean(list: &[Rat], claimed: Option<Rat>) -> Made {
+    let (m, f) = crate::worked::mean(list, "a mean").ok_or("A mean with a file takes from 2 to 40 numbers.")?;
+    let says = format!("the mean of {} is {}", list.iter().map(shown).collect::<Vec<_>>().join(", "), shown(&m));
+    if claimed.is_some_and(|c| c != m) { return Err(format!("This is false: {says}.")) }
+    Ok((says, f))
+}
 fn int(e: &Expr) -> Result<Int, String> { e.as_rat().filter(Rat::is_int).map(|r| r.num().clone()).ok_or_else(|| format!("{e} is not a whole number.")) }
 
 /// Writes the file for the closed statement `goal`; `letters` are the names in it that are no names of the lemmas
@@ -71,7 +140,6 @@ fn file(about: &str, goal: &Term, letters: &[Arc<str>], notes: Vec<String>, exam
     let can = can.filter(|_| !example.is_empty()).and_then(|q| with_numbers(&mut w, &q, &mut |w, q| Prover::new(w).example(q, example)));
     accept(&w, about, &[], &[], &c, means.as_ref(), can.as_ref(), None, notes)
 }
-fn solved(w: &mut Writer, q: &Term) -> Try { with_numbers(w, q, &mut |w, q| Prover::new(w).solve(q)) }
 const LONG: &str = "The proof file would be too long.";
 
 // ---------- whole numbers ----------
@@ -617,9 +685,9 @@ fn derivative(big: &Expr, small: &Expr, x: &Expr) -> Made {
     let where_ = if below.is_empty() { String::new() } else { format!(" wherever {}", below.iter().map(|b| format!("{} is not 0", say(b))).collect::<Vec<_>>().join(" and ")) };
     Ok((format!("the derivative of {w1} is {w2}{where_}"), f))
 }
-/// The limit of a fraction of polynomials at a number
+/// The limit of a fraction of polynomials at a number, the sentence about it and the file
 /// `claimed`: what somebody says that the limit is
-fn limit(f: &Expr, x: &Expr, at: &Expr, claimed: Option<&Expr>) -> Made {
+pub(crate) fn limit(f: &Expr, x: &Expr, at: &Expr, claimed: Option<&Expr>) -> Result<(Rat, String, File), String> {
     let mut below = vec![];
     let tf = term(f, &mut below)?;
     let xs = &*x.as_sym().ok_or("The second thing has to be a letter.")?.to_string();
@@ -673,5 +741,5 @@ fn limit(f: &Expr, x: &Expr, at: &Expr, claimed: Option<&Expr>) -> Made {
             Some(())
         })
     }).ok_or("No proof was found.")?;
-    Ok((said, f))
+    Ok((l, said, f))
 }

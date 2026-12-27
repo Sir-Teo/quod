@@ -18,6 +18,8 @@ struct Step {
 struct Reader {
     /// Letters and words of the file with their kinds, in their order
     names: Vec<(String, String)>,
+    /// The words that the file defines, with their kinds and meanings
+    words: HashMap<String, (String, Term)>,
     supposed: Vec<Term>,
     steps: HashMap<String, Step>,
     out: Vec<String>,
@@ -42,7 +44,7 @@ fn parts(l: &str) -> Vec<&str> {
 }
 impl Reader {
     fn at(&self, x: &str) -> Option<usize> { self.names.iter().position(|n| n.0 == x.trim_end_matches('\'')) }
-    fn kind_of(&self, x: &str) -> &str { self.at(x).map_or("num", |k| &self.names[k].1) }
+    fn kind_of(&self, x: &str) -> &str { if let Some(w) = self.words.get(x) { return &w.0 } self.at(x).map_or("num", |k| &self.names[k].1) }
     fn free(&self, t: &Term) -> BTreeSet<usize> {
         fn go(me: &Reader, t: &Term, bound: &mut Vec<Arc<str>>, out: &mut BTreeSet<usize>) {
             match t.node() {
@@ -70,7 +72,8 @@ impl Reader {
                 "False" => "bool",
                 "+" | "*" | "^" => "(-> num (-> num num))",
                 "inv" => "(-> num num)",
-                "Pos" | "Real" | "Nat" | "whole" | "prime" => "(-> num bool)",
+                "Pos" | "Real" | "Nat" => "(-> num bool)",
+                "the" => "(-> (-> num bool) num)",
                 "<" | "<=" | "=" => "(-> num (-> num bool))",
                 "all" | "some" => "(-> (-> num bool) bool)",
                 n => self.kind_of(n),
@@ -99,6 +102,7 @@ impl Reader {
         }
         match t.node() {
             Node::Apply(f, a) if f.is("some") => format!("(@Quod.some {} {})", self.of_things(a), self.text(a, around)),
+            Node::Apply(f, a) if f.is("the") => format!("(@Quod.the {} _ {})", self.of_things(a), self.text(a, around)),
             Node::Apply(a, b) => format!("({} {})", self.text(a, around), self.text(b, around)),
             Node::Fun(x, b) => { let (b, s) = bound(self, x, b, around); format!("(fun {b} => {s})") }
             Node::Name(n) => {
@@ -113,7 +117,7 @@ impl Reader {
                     // The words for functions and for sets, which a file never writes alone
                     "someF" => format!("(@Quod.some ({C} → {C}))"),
                     "someS" => format!("(@Quod.some ({C} → Prop))"),
-                    "whole" | "prime" => format!("w_{n}"),
+                    n if self.words.contains_key(n) => format!("w_{n}"),
                     n => format!("x_{n}"),
                 }
             }
@@ -135,8 +139,10 @@ impl Reader {
             ["letter", n] => { self.names.push((n.into(), "num".into())); return Some(()) }
             ["letter", n, k] => { self.names.push((n.into(), k.into())); return Some(()) }
             ["def", n, m] => {
-                let m = self.plain(&read(m));
-                self.out.push(format!("noncomputable def w_{n} : {C} → Prop := {m}"));
+                let m = read(m);
+                let k = self.kind_in(&m);
+                self.out.push(format!("noncomputable def w_{n} : {} := {}", kind(&k), self.plain(&m)));
+                self.words.insert(n.into(), (k, m));
                 return Some(());
             }
             ["show", c, ..] => {
@@ -203,7 +209,10 @@ impl Reader {
                 let t = include_str!("../../../proof/base.txt").lines().find_map(|l| l.strip_prefix("axiom ")?.strip_prefix(a[0])?.strip_prefix(' '))?;
                 // Its letters are numbers, but a statement in `either`. A question about a prime p has a number of that name
                 if self.at("pa").is_none() { self.names.push(("pa".into(), "bool".into())); }
-                let t = if a[0] == "either" { t.replace('p', "pa") } else { t.into() };
+                let t = match a[0] { "either" => t.replace('p', "pa"), "complete" | "choice" => { if self.at("Pa").is_none() { self.names.push(("Pa".into(), "(-> num bool)".into())); } t.replace("(P ", "(Pa ").replace("all P", "all Pa").replace("(A ", "(Pa ").replace("all A", "all Pa") } _ => t.into() };
+                // A sequence x is no number either
+                let mut t = format!(" {t} ").replace('(', "( ").replace(')', " )");
+                for x in ["x", "y", "z", "n", "b", "s", "u"] { if self.kind_of(x) != "num" { while t.contains(&format!(" {x} ")) { t = t.replace(&format!(" {x} "), &format!(" {x}a ")); } } }
                 (read(&t), BTreeSet::new(), BTreeSet::new(), format!("Quod.ax_{}", a[0]))
             }
             "df" => {
@@ -225,6 +234,7 @@ impl Reader {
     }
     /// What a word means, in letters of this file: the lemmas are proved from these meanings
     fn meaning(&mut self, a: &[&str]) -> Option<Term> {
+        if let Some(w) = self.words.get(a[0]) { return Some(w.1.clone()) }
         let mut want = |n: &str, k: &str| if self.at(n).is_none() { self.names.push((n.into(), k.into())) };
         for (n, k) in [("pa", "bool"), ("pb", "bool"), ("pc", "bool"), ("ua", "num"), ("xa", "num"), ("xb", "num"), ("na", "num"), ("ka", "num"), ("ma", "num"), ("mb", "num"), ("Pa", "(-> num bool)"), ("Fa", "(-> num num)"), ("Pf", "(-> (-> num num) bool)"), ("gq", "(-> (-> num bool) bool)")] { want(n, k); }
         Some(read(match a {
@@ -239,8 +249,6 @@ impl Reader {
             ["<"] => "(fun xa (fun xb (Pos (- xb xa))))",
             ["<="] => "(fun xa (fun xb (| (< xa xb) (= xa xb))))",
             ["Nat"] => "(fun na (all Pa (=> (Pa 0) (all ka (=> (Pa ka) (Pa (+ ka 1)))) (Pa na))))",
-            ["whole"] => "(fun na (| (Nat na) (Nat (- na))))",
-            ["prime"] => crate::logic::PRIME,
             _ => return None,
         }))
     }

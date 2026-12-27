@@ -218,6 +218,8 @@ fn unfold(e: &Expr) -> Expr {
 fn form(e: &Expr) -> String {
     let mut v: Vec<String> = e.args().iter().map(form).collect();
     if matches!(e.head_name(), Some("Plus" | "Times")) { v.sort(); }
+    // 2^((n + 1) - 1) is 2^n
+    if let (Some("Power"), [_, n]) = (e.head_name(), e.args()) { let mut g = Gens::default(); if let Some(p) = to_poly(n, &mut g) { v[1] = from_poly(&p, &g).to_string(); } }
     if v.is_empty() { e.to_string() } else if e.head_name() == Some(DOTS) { unfold(e).to_string() } else { format!("{}({})", e.head_name().unwrap_or(""), v.join(",")) }
 }
 fn difference(a: &Expr, b: &Expr, g: &mut Gens) -> Option<Poly> { Some(to_poly(&unfold(a), g)?.sub(&to_poly(&unfold(b), g)?)) }
@@ -413,7 +415,7 @@ fn supposes(low: &str) -> Option<Option<String>> {
 }
 /// `n = 2k + 1 with a whole number k`: the claim, the letter and what kind of number it is
 fn kinds(t: &str) -> (String, Vec<(String, Sort)>) {
-    let t = t.trim().trim_end_matches(['.', '!', ' ']);
+    let t = sentence::calm(t);
     for w in [", where ", " where ", ", with ", " with ", " for some ", " for a ", " for an ", ", for some "] {
         let Some((a, b)) = t.split_once(w) else { continue };
         let b = b.to_string();
@@ -824,7 +826,7 @@ impl Page {
     }
     /// Claims in a row, after the words that lead to them
     fn claims(&mut self, n: usize, source: &str, t: &str) {
-        let t = plainly(t.trim_end_matches(['.', '!']));
+        let t = plainly(sentence::calm(t));
         if let Some((said, r)) = remark(t) { let k = self.lines.len(); self.claims(n, source, r); if let Some(l) = self.lines.get_mut(k) { if matches!(l.mark, Mark::Follows | Mark::Given) { l.why += &format!(". The words \"{}\" were not checked", said.trim()); } } return }
         for w in ["since ", "because ", "as "] {
             if let Some((a, b)) = strip(t, &[w]).and_then(|r| r.split_once(", ")) { self.claims(n, source, a); self.claims(n, source, b); return }
@@ -912,7 +914,7 @@ impl Page {
         }
     }
     fn suppose(&mut self, n: usize, source: &str, r: &str) {
-        let r = r.trim_end_matches(['.', '!']).replace(" be ", if r.contains(" and ") { " are " } else { " is " });
+        let r = sentence::calm(r).replace(" be ", if r.contains(" and ") { " are " } else { " is " });
         // In an induction: `suppose it holds for k`
         if self.frame().ind.is_some() || matches!(self.frames.last(), Some(Frame { part: Part::Start(_), .. })) {
             if let Some(k) = supposes(&format!("suppose {}", r.to_ascii_lowercase())) {
@@ -1075,6 +1077,11 @@ fn tells(source: &str, read: &str) -> bool {
     let words = ["because", "since", "therefore", "thus", "hence", "then", "so", "and", "weget", "wehave", "itfollowsthat", "that", "let", "suppose", "assume", "case1:", "case2:", "case3:", "contradiction", ","];
     !words.iter().fold(s, |s, w| s.replace(w, " ")).trim().is_empty()
 }
+/// What "x^3 is increasing" says of any two numbers. That it is one to one may be shown by its order, and then this is another claim
+fn functions_statement(t: &str) -> Option<Statement> {
+    let s = crate::functions::judge(t)?.statement?;
+    (!t.contains(" one") && !t.contains("injective") || matches!(s.claim, Claim::Rel(Rel::Eq, ..))).then_some(s)
+}
 /// Reads and judges a sheet: the statement, and the lines below it. None if the first line is no statement
 pub fn sheet(text: &str, statement: &str) -> Sheet {
     let mut out = Sheet { reading: String::new(), statement: None, stop: None, lines: vec![], open: vec![], complete: false, file: None, own: false, hints: vec![] };
@@ -1085,8 +1092,10 @@ pub fn sheet(text: &str, statement: &str) -> Sheet {
         Some(sentence::Reading::Unread(w, _)) => return stop(out, format!("The word \"{w}\" was not understood in the statement")),
         Some(sentence::Reading::Primes(_) | sentence::Reading::By(_)) => return stop(out, "This statement speaks of all primes, and a proof of it can't be followed line by line yet".into()),
         Some(sentence::Reading::Fails(t)) => return stop(out, format!("The statement is wrong: {t}")),
+        Some(sentence::Reading::Nested(_)) => return stop(out, "One part of this statement says \"for every\" and another \"there is\". Lines of your own for it can't be followed yet, but a proof of it is looked for if you ask for the statement alone".into()),
         Some(sentence::Reading::Open(t)) => return stop(out, t.into()),
-        None => return stop(out, "The first line has to be a statement, such as \"if n is odd then n^2 is odd\"".into()),
+        // "x^3 is increasing" is one about any two numbers a < b
+        None => match functions_statement(statement) { Some(s) => s, None => return stop(out, "The first line has to be a statement, such as \"if n is odd then n^2 is odd\"".into()) },
     };
     if crate::valueless(&s) { return stop(out, "This is neither true nor false, because one side has no value".into()) }
     out.reading = s.say(false);

@@ -124,7 +124,9 @@ impl Walk<'_> {
             if !reached { return false }
             self.left -= 1;
             if self.s.given.iter().any(|g| g.holds(&self.at) != Some(true)) { return false }
-            let Some(c) = self.s.claim.holds(&self.at) else { return false };
+            let claim = self.s.claim.holds(&self.at);
+            if claim.is_none() && self.out.fits.is_none() && (self.s.has(EXP) || self.s.has(LOG)) { self.out.fits = Some(self.at.clone()); }
+            let Some(c) = claim else { return false };
             self.out.tried += 1;
             if self.out.fits.is_none() { self.out.fits = Some(self.at.clone()); }
             if !c { self.out.found = Some(self.at.clone()); }

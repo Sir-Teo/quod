@@ -5,9 +5,15 @@
 pub mod certify;
 mod compose;
 pub mod door;
+pub mod functions;
+mod geometry;
 pub mod laws;
 pub mod lean;
 pub mod logic;
+pub mod limits;
+pub mod points;
+pub mod quant;
+mod recursion;
 pub mod refute;
 pub mod rests;
 pub mod sentence;
@@ -16,6 +22,7 @@ pub mod sheet;
 pub mod statement;
 pub mod term;
 pub mod ways;
+pub mod worked;
 pub mod write;
 
 use logic::*;
@@ -86,7 +93,7 @@ pub enum Read {
 }
 /// None if the text is no statement
 pub fn read(text: &str) -> Option<Read> {
-    if let Some(j) = laws::judge(text).or_else(|| sets::judge(text)) { return Some(Read::Done(j)) }
+    if let Some(j) = laws::judge(text).or_else(|| sets::judge(text)).or_else(|| functions::judge(text)).or_else(|| points::judge(text)).or_else(|| limits::judge(text)).or_else(|| recursion::judge(text)).or_else(|| geometry::judge(text)) { return Some(Read::Done(j)) }
     let done = |asked, outcome| Some(Read::Done(Judged { reading: String::new(), statement: None, asked, outcome }));
     let said = |outcome| Some(Read::Done(Judged { reading: text.trim().into(), statement: None, asked: true, outcome }));
     match sentence::read(text)? {
@@ -105,6 +112,7 @@ pub fn read(text: &str) -> Option<Read> {
             let (reading, outcome) = if b.yes { (format!("{}: {}", b.reading, b.says), Outcome::Proved(f)) } else { (b.reading.into(), Outcome::Refuted(b.says.into(), f)) };
             Some(Read::Done(Judged { reading, statement: None, asked: true, outcome }))
         }
+        Reading::Nested(n) => Some(Read::Done(quant::judge(&n))),
         Reading::Open(why) => said(Outcome::Said(why.into())),
         Reading::Fails(how) => said(Outcome::Fails(how.into())),
     }
@@ -127,6 +135,7 @@ pub fn valueless(s: &Statement) -> bool {
     let none = Values::new();
     s.all_claims().any(|c| c.formulas().iter().any(|e| e.any(&mut |t| match (t.head_name(), t.args()) {
         (Some("Power"), [b, n]) => value(b, &none).is_some_and(|b| b.is_zero()) && value(n, &none).is_some_and(|n| !(n > Rat::from(0))),
+        (Some(LOG), [b]) => value(b, &none).is_some_and(|b| b <= Rat::from(0)),
         _ => false,
     })))
 }
@@ -148,13 +157,15 @@ pub fn settle(s: Statement, asked: bool) -> Judged {
     let s = with_conditions(s);
     let added: Vec<Claim> = s.given[..s.added].to_vec();
     let roots = s.has("Sqrt") || s.has("Abs");
-    let order = |c: &Claim| { let mut any = roots; c.each(&mut |c| any |= matches!(c, Claim::Rel(r, ..) if !matches!(r, Rel::Eq | Rel::Ne))); any };
+    let growth = s.has(EXP) || s.has(LOG);
+    if growth { if let Some((says, f)) = against(&s) { return done(s.say(false), s, Outcome::Refuted(says, f)) } }
+    let order = |c: &Claim| { let mut any = roots || growth; c.each(&mut |c| any |= matches!(c, Claim::Rel(r, ..) if !matches!(r, Rel::Eq | Rel::Ne))); any };
     let real = s.letters.iter().any(|l| l.sort == Sort::Real);
     // Without an order it is tried for all numbers first, then for the real ones
     for any in if real && !s.all_claims().any(order) { &[true, false][..] } else { &[false][..] } {
         if let Some(f) = prove(&s, *any, search.fits.as_ref()) {
             // x = 0 and 1/x cannot come together, so there is nothing to say about it
-            if !added.is_empty() && hollow(&s) { return done(s.say(*any), s, Outcome::CannotTell("Where the conditions hold, one side has no value, because something is divided by 0.".into())) }
+            if !added.is_empty() && !search.fits.as_ref().is_some_and(|v| s.given.iter().all(|g| g.holds(v) == Some(true))) && hollow(&s) { return done(s.say(*any), s, Outcome::CannotTell("Where the conditions hold, one side has no value, because something is divided by 0.".into())) }
             return done(s.say(*any), s, if added.is_empty() { Outcome::Proved(f) } else { Outcome::TrueIf(added, f) });
         }
     }
@@ -255,32 +266,50 @@ fn two_primes() -> String {
 
 /// The conditions under which every division in the statement has a value, as far as they do not follow from what is supposed
 fn with_conditions(mut s: Statement) -> Statement {
-    // What must not be 0, and what must not be below 0
-    let mut below: Vec<(Expr, bool)> = vec![];
+    // What must not be 0, what must not be below 0, and what must be above 0
+    let mut below: Vec<(Expr, Rel)> = vec![];
     for c in s.all_claims() { for e in c.formulas() { e.any(&mut |t| {
         // 0^0 has no value either
-        let new = match (t.head_name(), t.args()) { (Some("Power"), [b, n]) if n.as_i64().is_some_and(|n| n <= 0) => Some((b, false)), (Some("Sqrt" | FACTORIAL), [b]) => Some((b, true)), _ => None };
-        if let Some((b, root)) = new.filter(|n| n.0.as_rat().is_none() && !below.iter().any(|o| o.0 == *n.0 && o.1 == n.1)) {
+        let new = match (t.head_name(), t.args()) { (Some("Power"), [b, n]) if n.as_i64().is_some_and(|n| n <= 0) => Some((b, Rel::Ne)), (Some("Sqrt" | FACTORIAL), [b]) => Some((b, Rel::Ge)), (Some(LOG), [b]) => Some((b, Rel::Gt)), _ => None };
+        if let Some((b, r)) = new.filter(|n| n.0.as_rat().is_none() && !below.iter().any(|o| o.0 == *n.0 && o.1 == n.1)) {
             // A fraction inside another comes first
             let at = below.iter().position(|o| o.0.any(&mut |t| t == b)).unwrap_or(below.len());
-            below.insert(at, (b.clone(), root));
+            below.insert(at, (b.clone(), r));
         }
         // What stands under the line of a sum is no letter of the statement
         t.head_name() == Some(DOTS)
     }); } }
+    // r^n where n can be 0: then r must not be 0, unless something says so already
+    let mut may_be_zero: Vec<(Expr, Expr)> = vec![];
+    let open = |e: &Expr, out: &mut Vec<(Expr, Expr)>| { e.any(&mut |t| {
+        if let Some([b, n]) = t.args_of("Power") { if b.as_rat().is_none() && n.as_rat().is_none_or(|r| r.is_zero()) && !out.iter().any(|o| o.0 == *b && o.1 == *n) { out.push((b.clone(), n.clone())); } }
+        t.head_name() == Some(DOTS)
+    }); };
+    for c in s.all_claims() { for e in c.formulas() {
+        open(e, &mut may_be_zero);
+        // The first term of a sum with dots
+        e.any(&mut |t| { if let Some([term, r, _]) = t.args_of(DOTS) { if let [k, from, _] = r.args() {
+            let number = |t: Expr| match t.args_of("Power").and_then(|a| Some((a[0].clone(), value(&a[1], &Values::new())?))) { Some((b, n)) => Expr::call("Power", vec![b, Expr::rat(n)]), None => t };
+            if term.any(&mut |t| t == k) { open(&term.subst_raw(k, from).rebuild(&|_| false, &mut |t| number(t)), &mut may_be_zero); }
+        } } false });
+    } }
+    for (b, n) in may_be_zero {
+        let not = Statement { claim: Claim::Rel(Rel::Ne, n, 0.into()), ..s.clone() };
+        if !below.iter().any(|o| o.0 == b && o.1 == Rel::Ne) && (refute::search(&not).found.is_some() || attempt(&not, false).is_none()) { below.push((b, Rel::Ne)); }
+    }
     let mut added = vec![];
-    for (b, root) in below {
+    for (b, r) in below {
         let mut g = Gens::default();
         let Some(p) = to_poly(&b, &mut g) else { continue };
         let fractions = g.all().iter().any(|x| x.as_sym().is_none());
-        let parts: Vec<Expr> = if fractions || root { vec![b.clone()] } else { factor(&p).1.iter().map(|f| from_poly(&f.0, &g)).collect() };
+        let parts: Vec<Expr> = if fractions || r != Rel::Ne { vec![b.clone()] } else { factor(&p).1.iter().map(|f| from_poly(&f.0, &g)).collect() };
         for f in parts {
             let mut one = Gens::default();
             let p = to_poly(&f, &mut one);
             // 2 x - 1 is not 0: x is not 1/2
             let c = match p.as_ref().and_then(|p| p.univariate(0)).filter(|c| c.len() == 2 && one.all().len() == 1 && one.all()[0].as_sym().is_some()) {
-                Some(c) => Claim::Rel(if !root { Rel::Ne } else if c[1].is_neg() { Rel::Le } else { Rel::Ge }, one.all()[0].clone(), Expr::rat(&-c[0].clone() / &c[1])),
-                None => Claim::Rel(if root { Rel::Ge } else { Rel::Ne }, f, Expr::from(0)),
+                Some(c) => Claim::Rel(match r { Rel::Ge if c[1].is_neg() => Rel::Le, Rel::Gt if c[1].is_neg() => Rel::Lt, r => r }, one.all()[0].clone(), Expr::rat(&-c[0].clone() / &c[1])),
+                None => Claim::Rel(r, f, Expr::from(0)),
             };
             let follows = { let mut t = s.clone(); t.given = added.iter().chain(&s.given).cloned().collect(); t.claim = c.clone(); refute::search(&t).found.is_none() && attempt(&t, false).is_some() };
             if !follows && !added.contains(&c) { added.push(c); }
@@ -328,7 +357,8 @@ pub fn prove(s: &Statement, any: bool, fits: Option<&Values>) -> Option<File> {
     let mut w = Writer::new(Book::shared(), l.letters.clone())?;
     let mut notes = vec![];
     let c = statement(&mut w, &e, &mut notes)?;
-    finished(w, s, any, &l, &e, &c, renamed(notes, s, &l), fits)
+    let notes = renamed(notes, s, &l, &|n| w.needs(&c, &[n]));
+    finished(w, s, any, &l, &e, &c, notes, fits)
 }
 /// The file for the step c, which says e: with the answers to what the checker asks, and an example if one is known
 #[allow(clippy::too_many_arguments)]
@@ -338,22 +368,27 @@ pub(crate) fn finished(mut w: Writer, s: &Statement, any: bool, l: &Lowered, e: 
     let can = can.and_then(|q| with_numbers(&mut w, &q, &mut |w, q| {
         let mut p = Prover::new(w);
         // In the order in which they are bound
-        let sums = l.sums.iter().map(|s| closed_form(e, &s.name));
-        let at: Vec<Term> = sums.chain(s.letters.iter().map(|l| Some(number(fits?.get(&l.name)?.clone())))).chain(l.roots.iter().map(|r| value(&r.of, fits?).map(number))).collect::<Option<_>>()?;
+        let early = l.early(s);
+        let put = |n: &Arc<str>| Some(number(fits?.get(n)?.clone()));
+        let sums = l.sums.iter().map(|s| early.iter().try_fold(closed_form(e, &s.name)?, |t, n| Some(t.swap(&name(n), &put(n)?))));
+        let curves = l.curves.iter().zip(["expo", "loga"]).map(|(_, n)| Some(name(n)));
+        let at: Vec<Term> = curves.chain(early.iter().map(put)).chain(sums).chain(s.letters.iter().filter(|l| !early.contains(&l.name)).map(|l| put(&l.name))).chain(l.roots.iter().map(|r| value(&r.of, fits?).map(number))).collect::<Option<_>>()?;
         p.example(q, &at)
     }));
     // Without an example nobody knows that there is such a root
     if can.is_none() && !l.roots.is_empty() { return None }
     accept(&w, &s.say(any), &[], &[], c, means.as_ref(), can.as_ref(), None, notes)
 }
+fn solved(w: &mut Writer, q: &Term) -> Try { with_numbers(w, q, &mut |w, q| Prover::new(w).solve(q)) }
 fn tokens(t: &str) -> impl Iterator<Item = &str> { t.split(|c: char| !c.is_ascii_alphanumeric()).filter(|t| !t.is_empty()) }
 /// The notes as people read them: a root is written as one, quotients get letters that people use, and nothing stands in brackets
 /// that needs none
-fn renamed(notes: Vec<String>, s: &Statement, l: &Lowered) -> Vec<String> {
+fn renamed(notes: Vec<String>, s: &Statement, l: &Lowered, used: &dyn Fn(&str) -> bool) -> Vec<String> {
     let mut free = ["k", "l", "p", "q", "t", "u"].iter().filter(|n| !l.letters.iter().any(|x| *x.0 == ***n));
     let mut map: Vec<(String, String)> = l.roots.iter().map(|r| (r.name.to_string(), statement::say(&r.of))).collect();
     if s.letters.len() < 6 { map.extend(["qa", "qb", "qc", "qd"].iter().filter_map(|q| Some((q.to_string(), free.next()?.to_string())))); }
     let mut out = vec![];
+    if !l.curves.is_empty() { out.extend(growth_notes(s, used)); }
     if s.has("Sqrt") { out.push("√t is the number that is not below 0 and has the square t. Only this is used about roots.".into()); }
     if s.has("Abs") {
         out.push("|t| is t or -t, whichever is not below 0. So there are two cases for every |t|, and in each of them the bars are gone.".into());
@@ -361,19 +396,77 @@ fn renamed(notes: Vec<String>, s: &Statement, l: &Lowered) -> Vec<String> {
     }
     let divided = s.all_claims().any(|c| c.formulas().iter().any(|e| e.any(&mut |t| matches!((t.head_name(), t.args()), (Some("Power"), [b, n]) if !b.is_atom() | b.as_sym().is_some() && n.as_i64().is_some_and(|n| n < 0)))));
     out.extend(notes.into_iter().map(|n| {
-        let (mut out, mut word) = (String::new(), String::new());
-        for c in n.chars().chain(['\0']) {
-            if c.is_ascii_alphanumeric() { word.push(c); continue }
-            out += map.iter().find(|m| m.0 == word).map_or(&word, |m| &m.1);
-            word.clear();
-            if c != '\0' { out.push(c); }
-        }
+        let mut out = with_names(&n, &map);
         if divided { out = out.replace("Take the smaller side from the larger one.", "Take the smaller side from the larger one, and multiply by the denominators where there are any."); }
-        light(&factorials(&out, l))
+        light(&curved(&factorials(&out, l), l))
     }));
     let power = |e: &Expr| matches!((e.head_name(), e.args()), (Some("Power"), [_, n]) if n.as_rat().is_none());
     if let (true, Claim::Rel(_, a, b)) = (out.is_empty(), &s.claim) { if power(a) && b.is_int(0) || power(b) && a.is_int(0) { out.push("A power is a product of numbers above 0, and such a product is above 0.".into()); } }
     out
+}
+/// Other names for whole words of t
+fn with_names(t: &str, map: &[(String, String)]) -> String {
+    let (mut out, mut word) = (String::new(), String::new());
+    for c in t.chars().chain(['\0']) {
+        if c.is_ascii_alphanumeric() { word.push(c); continue }
+        out += map.iter().find(|m| m.0 == word).map_or(&word, |m| &m.1);
+        word.clear();
+        if c != '\0' { out.push(c); }
+    }
+    out
+}
+/// What the file supposes of e^x and ln x, and which of the lemmas about them it uses
+fn growth_notes(s: &Statement, used: &dyn Fn(&str) -> bool) -> Vec<String> {
+    let mut out = vec!["Of e^x only two things are used: e^(x + y) = e^x·e^y, and e^x ≥ 1 + x. There is exactly one such function, and the lemmas prove that too.".to_string()];
+    if s.has(LOG) { out.push("ln(x) is the number with e^(ln(x)) = x. There is one for every x above 0, and only for these.".into()); }
+    let list = [("expZero", "e^0 = 1, because e^0·e^0 = e^0 and e^0 is at least 1."), ("expNeg", "e^x·e^(-x) = e^0 = 1."), ("expPos", "e^x is above 0: it is the square of e^(x/2), and it is not 0."), ("expTimes", "e^(n·x) is e^x taken n times as a factor."),
+        ("expUp", "e^x gets larger when x gets larger."), ("expSame", "Two numbers with the same e^x are the same."), ("expDown", "Of two numbers the one with the larger e^x is the larger one."),
+        ("logMul", "ln(a·b) = ln(a) + ln(b) for a and b above 0, because e to either side is a·b."), ("logInv", "ln(1/a) = -ln(a) for a above 0."), ("logPow", "ln(a^n) = n·ln(a) for a above 0."), ("logOne", "ln(1) = 0, because e^0 = 1."), ("logExp", "ln(e^x) = x."),
+        ("logUp", "ln(x) gets larger when x gets larger."), ("logSame", "Two numbers with the same ln are the same."), ("logDown", "Of two numbers the one with the larger ln is the larger one.")];
+    out.extend(list.iter().filter(|(l, _)| used(l)).map(|l| l.1.to_string()));
+    out
+}
+/// E(t) is e^t and L(t) is ln(t)
+fn curved(t: &str, l: &Lowered) -> String {
+    let mut t = t.to_string();
+    for ((n, _), log) in l.curves.iter().zip([false, true]) {
+        let open = format!("{n}(");
+        let mut from = 0;
+        while let Some(k) = t[from..].find(&open).map(|k| k + from) {
+            if t[..k].ends_with(|c: char| c.is_alphanumeric()) { from = k + 1; continue }
+            let (mut depth, start) = (1, k + open.len());
+            let Some(end) = t[start..].char_indices().find(|c| { depth += match c.1 { '(' => 1, ')' => -1, _ => 0 }; depth == 0 }).map(|c| start + c.0) else { break };
+            let inside = t[start..end].to_string();
+            let one = !inside.is_empty() && inside.chars().all(char::is_alphanumeric);
+            let new = if log { format!("ln({inside})") } else if one { format!("e^{inside}") } else { format!("e^({inside})") };
+            t.replace_range(k..=end, &new);
+            from = k + if log { 3 } else { 2 };
+        }
+    }
+    t
+}
+/// Numbers for which a statement about e^x or ln x is wrong. They are looked for by rounded values; what counts is the proof
+fn against(s: &Statement) -> Option<(String, File)> {
+    let list: Vec<Rat> = [(1, 1), (0, 1), (2, 1), (-1, 1), (3, 1), (1, 2), (4, 1), (-2, 1), (6, 1), (-1, 2)].iter().map(|(a, b)| Rat::frac(*a, *b)).collect();
+    if s.letters.is_empty() || s.letters.len() > 3 { return None }
+    let (n, mut found) = (s.letters.len(), 0);
+    for k in 0..list.len().pow(n as u32) {
+        let v: Vec<Rat> = (0..n).map(|j| list[k / list.len().pow(j as u32) % list.len()].clone()).collect();
+        if s.letters.iter().zip(&v).any(|(l, v)| l.sort != Sort::Real && !v.is_int() || l.sort == Sort::Natural && v.is_neg()) { continue }
+        let at: Values = s.letters.iter().map(|l| l.name.clone()).zip(v).collect();
+        if !s.given.iter().all(|g| g.roughly(&at) == Some(true)) || s.claim.roughly(&at) != Some(false) { continue }
+        found += 1;
+        if found > 4 { return None }
+        let put = |c: &Claim| c.map(&mut |e| e.rebuild(&|_| false, &mut |t| t.as_sym().and_then(|s| at.get(s.name())).map_or(t.clone(), |v| Expr::rat(v.clone()))));
+        let mut all: Vec<Claim> = s.given.iter().map(&put).filter(|c| c.holds(&Values::new()) != Some(true)).collect();
+        let no = put(&s.claim).negated();
+        let says = format!("for {}: {}", crate::statement::list(&at.iter().map(|(x, v)| format!("{x} = {v}")).collect::<Vec<_>>()), no.say());
+        all.push(no);
+        let one = Statement { there: false, letters: vec![], given: vec![], added: 0, claim: if all.len() == 1 { all.remove(0) } else { Claim::And(all) } };
+        if valueless(&one) { continue }
+        if let Some(f) = prove(&one, false, None) { return Some((says, f)) }
+    }
+    None
 }
 /// F(n) is n! where F stands for the factorial
 fn factorials(t: &str, l: &Lowered) -> String {
@@ -423,7 +516,8 @@ fn accept(w: &Writer, about: &str, given: &[(Term, String)], free: &[Arc<str>], 
         Err(e) => { debug_assert!(false, "refused: {e:?} {}", text.lines().nth(e.line - 1).unwrap_or("")); return None }
     };
     let said = shown.pop()?;
-    let more = format!("show {}", c.id);
+    // The names of what is bound come from all letters of the file, also from those that only the answers need
+    let more = [Some(c), means, can].into_iter().flatten().fold("show".to_string(), |t, f| format!("{t} {}", f.id));
     let want = w.expected(&c.says, free, &more);
     let ifs: Vec<(String, Option<String>)> = given.iter().map(|(t, l)| (w.expected(t, free, &more), Some(l.clone()))).collect();
     if said.then != want || said.ifs != ifs { debug_assert!(false, "said  {} {:?}\nmeant {want} {ifs:?}", said.then, said.ifs); return None }
