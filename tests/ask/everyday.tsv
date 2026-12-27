@@ -1786,7 +1786,7 @@ what is a credible interval	95%
 posterior for likelihood p^7 (1-p)^3, p from 0 to 1	0.3903 & 0.8907
 20% of emails are spam. 50% of spam contains "free", 5% of other emails do. An email contains "free". How likely is it spam?	5/7
 3 accidents in 5 years, chance of none next year	48.2%
-am I sick if my test is positive	refuse
+am I sick if my test is positive	three numbers & doctor
 ## motionlaws
 equations of a double pendulum	Derivative[2][theta1] & Derivative[2][theta2]
 equation of motion of a pendulum	g Sin[theta[t]] || g sin

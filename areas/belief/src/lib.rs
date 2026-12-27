@@ -141,9 +141,9 @@ pub const AREA: Area = Area::new("belief", "Belief and data", &[
             concat!("[(chance|probability|chance of being ill|probability of disease|probability of having it|update)] [(after|with|given)] {results} [in a row] & [(,|and|with|;|if|at)] [the] {before} ", prevalence!(), " & [(,|and|with|;)] [the] {finds} sensitivity & [(,|and|with|;)] [the] {clears} specificity"),
         ])
         .examples(&[("two positive tests in a row 1% prevalence 90% sensitivity 91% specificity", "{\"before any test\" -> 1/100, \"after test 1, positive\" -> 10/109, \"after test 2, positive\" -> 100/199}"), ("positive then negative, prevalence 10%, sensitivity 80%, specificity 90%", "{\"before any test\" -> 1/10, \"after test 1, positive\" -> 8/17, \"after test 2, negative\" -> 16/97}"), ("BeliefAfterTests[1/10, 1, 1, {\"positive\", \"negative\"}]", "refused can never be negative")]),
-    Entry::run("BeliefTestNumbers[results: TestAnswers] -> Any", "what is still needed to say what a result means", Exact, cause::numbers).cite(BAYES)
+    Entry::run("BeliefTestNumbers[results: TestAnswers] -> Text", "what is still needed to say what a result means", Exact, cause::numbers).cite(BAYES)
         .ask(&["(am i sick|am i ill|do i have it) (after|with|if|when) {results}", "(how sure am i|how likely am i ill|what does it mean|chance of being ill|probability of being ill|am i ill) (after|with|if i have|if i had) {results}"])
-        .examples(&[("am i ill if my test is positive", "refused three numbers")]),
+        .examples(&[("am i ill if my test is positive", "BeliefTestNumbers[{\"positive\"}]"), ("StringContainsQ[BeliefTestNumbers[{\"positive\"}], \"three numbers\"]", "True")]),
     // ---------- amounts ----------
     Entry::run("NormalUpdate[before: NearValue, measured: NearValue] -> Findings", "a value that was believed before and a measured one put together, each by how sharp it is", Machine, amount::combine).cite(PAIRS)
         .ask(&["prior {before} [(,|and|;|then)] (measured|measurement|data|observed|observation|a measurement of|measured as|new measurement) {measured}", "(update|combine|bayesian update of) [(the|a|my)] [(prior|estimate|guess|old value|belief)] {before} with [(the|a)] [(measurement|measurement of|measured value|data|observation)] {measured}", "(believed|expected) {before} [(,|and|;)] measured {measured}"])

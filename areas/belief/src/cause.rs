@@ -121,9 +121,10 @@ pub fn tests(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("It is arithmetic with the numbers that were given, for somebody like everybody else in the group, and it says nothing about a single person. What a result means for somebody is a matter for a doctor who knows them");
     Ok(Out::Done(list(rows.into_iter().map(|(n, v)| rule(&n, v)).collect())))
 }
-/// Without the three numbers nobody can say what a result means.
+/// Without three numbers nobody can say what a result means, and this says which.
 pub fn numbers(cx: &mut Cx, _: &[Expr]) -> R {
-    cx.refuse(No::Input, "For this three numbers are needed: how common it is, how much the test finds and how much it clears. For example: two positive tests, prevalence 1%, sensitivity 90%, specificity 91%")
+    cx.spend(1)?;
+    Ok(Out::Done(s("The result alone does not say it. For this three numbers are needed: how common it is, how much the test finds and how much it clears. For example: two positive tests, prevalence 1%, sensitivity 90%, specificity 91%. What a result means for a person is a matter for a doctor")))
 }
 /// Odds times factor.
 pub fn odds(cx: &mut Cx, a: &[Expr]) -> R {

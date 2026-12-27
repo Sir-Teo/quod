@@ -65,7 +65,7 @@ const NO: &[&str] = &["tail", "tails", "failure", "failures", "miss", "misses", 
 /// 7 of 10, 7 heads in 10 flips, 7 heads and 3 tails, 7/10, 10 flips with 7 heads: `{7, 10}`.
 pub fn seen(t: &str) -> Option<Expr> {
     let t = fold(t.trim()).replace(',', "");
-    let t = t.trim_start_matches("a coin ").trim_start_matches("the coin ").trim_start_matches("my coin ").trim_start_matches("i got ").trim_start_matches("i saw ").trim_start_matches("got ").trim_start_matches("after ").trim_start_matches("seeing ").trim();
+    let t = t.trim_start_matches("a coin ").trim_start_matches("the coin ").trim_start_matches("my coin ").trim_start_matches("i got ").trim_start_matches("i saw ").trim_start_matches("got ").trim_start_matches("after ").trim_start_matches("seeing ").trim_end_matches(" times").trim();
     let make = |k: i64, n: i64| Some(list(vec![Expr::from(k), Expr::from(n)])).filter(is_seen);
     if t.contains('/') && !t.contains(' ') {
         let (a, b) = t.split_once('/')?;
