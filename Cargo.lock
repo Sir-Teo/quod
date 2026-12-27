@@ -416,6 +416,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-numberfields"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-numerals"
 version = "0.1.0"
 dependencies = [
@@ -601,6 +610,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-tensors"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+]
+
+[[package]]
 name = "area-tests"
 version = "0.1.0"
 dependencies = [
@@ -745,6 +762,7 @@ dependencies = [
  "area-molecules",
  "area-nature",
  "area-nuclei",
+ "area-numberfields",
  "area-numerals",
  "area-people",
  "area-places",
@@ -766,6 +784,7 @@ dependencies = [
  "area-sport",
  "area-strings",
  "area-tables",
+ "area-tensors",
  "area-tests",
  "area-tiles",
  "area-trials",
