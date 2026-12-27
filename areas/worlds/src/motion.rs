@@ -272,7 +272,7 @@ fn gas_draw(p: &[f64], t: f64, s: &[f64], _: &[f64], _: &[Vec<f64>]) -> Picture 
     legend(g.curve(c, (0..=60).map(|k| { let x = end * k as f64 / 60.0; [x, want(x)] }), "series2", 1.6), 30.5, &[("Maxwell", "series2")])
 }
 pub const GAS: World = World {
-    name: "gas", also: "a gas|gas in a box|a gas in a box|gas particles|gas molecules|particles in a box|balls in a box|bouncing balls|ideal gas|molecules|kinetic theory", title: "A gas in a box",
+    name: "gas", also: "a gas|gas in a box|a gas in a box|gas particles|gas molecules|particles in a box|gas molecules in a box|gas particles in a box|gas atoms in a box|molecules in a box|molecules of a gas|atoms in a box|balls in a box|bouncing balls|ideal gas|molecules|kinetic theory", title: "A gas in a box",
     dials: &[dial("time", "time in s", "s", 0.0, 0.0, 20.0, 10), dial("balls", "number of balls", "", 30.0, 2.0, 80.0, 1), dial("warmth", "warmth (half the mean square of the speed)", "", 1.0, 0.2, 4.0, 10), dial("run", "number of the run", "", 1.0, 1.0, 99.0, 1)],
     rule: Rule::Turns(gas),
     names: &[("mean speed", ""), ("energy of a ball", ""), ("push on each metre of the wall", ""), ("push expected of a thin gas", "")], tell: gas_tell, draw: gas_draw,

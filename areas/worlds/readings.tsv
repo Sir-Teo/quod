@@ -17,6 +17,7 @@ simulate heat in a rod between 200 °C and 50 °C	HeatWorld[Quantity[200, "°C"]
 logistic growth	PopulationWorld[10, 1/2, 1000]	How it works ; What it leaves out
 simulate a population of 50 with a limit of 2000	PopulationWorld[50, 1/2, 2000]	How it works ; What it leaves out
 predator and prey	PredatorPreyWorld[10, 5, 1, 1/10, 3/2, 3/40]	How it works ; What it leaves out
+predator prey simulation foxes and rabbits	PredatorPreyWorld[10, 5, 1, 1/10, 3/2, 3/40]	How it works ; What it leaves out
 40 rabbits and 9 foxes	PredatorPreyWorld[40, 9, 1, 1/10, 3/2, 3/40]	How it works ; What it leaves out
 lotka volterra	PredatorPreyWorld[10, 5, 1, 1/10, 3/2, 3/40]	How it works ; What it leaves out
 coins piling up	CoinWorld[10, 1/2, 1]	How it works ; What it leaves out
@@ -25,9 +26,11 @@ simulate flipping 5 coins	CoinWorld[5, 1/2, 1]	How it works ; What it leaves out
 simulate a queue with 3 checkouts	QueueWorld[10, 12, 3, 1]	How it works ; What it leaves out
 why do queues form	QueueWorld[10, 12, 1, 1]	How it works ; What it leaves out
 sir model	EpidemicWorld[2, Quantity[7, "d"], 1/1000, 0]	How it works ; What it leaves out
+how does an epidemic spread, simulate SIR with R0 = 3	EpidemicWorld[3, Quantity[7, "d"], 1/1000, 0]	How it works ; What it leaves out
 simulate an epidemic with r0 of 3	EpidemicWorld[3, Quantity[7, "d"], 1/1000, 0]	How it works ; What it leaves out
 how do traffic jams form	TrafficWorld[18, 5, 3/10, 1]	How it works ; What it leaves out
 simulate traffic with 30 cars	TrafficWorld[30, 5, 3/10, 1]	How it works ; What it leaves out
+simulate gas molecules in a box	OpenWorld["gas", {}]	How it works ; What it leaves out
 simulate a pendulum	OpenWorld["pendulum", {}]	How it works ; What it leaves out
 projectile motion simulation	OpenWorld["throw", {}]	How it works ; What it leaves out
 orbit simulation	OpenWorld["planet", {}]	How it works ; What it leaves out
