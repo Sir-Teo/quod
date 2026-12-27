@@ -114,7 +114,7 @@ fn letters(t: &str) -> Vec<(char, i64)> {
     v
 }
 pub fn is_letters(e: &Expr) -> bool {
-    e.as_str().is_some_and(|t| (1..=200).contains(&t.chars().count()) && t.chars().all(char::is_alphanumeric))
+    e.as_str().is_some_and(|t| (1..=200).contains(&t.chars().count()) && t.chars().all(char::is_alphanumeric) && t.contains(char::is_alphabetic))
 }
 pub fn word(t: &str) -> Option<Expr> {
     Some(Expr::str(t.trim().trim_matches('"'))).filter(is_letters)
@@ -132,6 +132,17 @@ pub fn letter_orders(cx: &mut Cx, a: &[Expr]) -> R {
     }
     cx.note("Every order of the letters counts, also those that are no words");
     told(cx, r)
+}
+/// "3 red and 2 blue balls": alike in school books, although nobody said it.
+pub fn alike_orders(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = wholes(&a[0]).unwrap_or_default();
+    let n: i64 = v.iter().sum();
+    if !(1..=MOST).contains(&n) { return cx.refuse(No::Input, say!("There are from 1 to {m} things here", m = MOST)) }
+    cx.spend(n as u64 * 100)?;
+    let r = v.iter().fold(factorial(n), |r, p| &r / &factorial(*p));
+    cx.step("AlikeOnes", text(format!("{n}! / ({})", v.iter().map(|p| format!("{p}!")).collect::<Vec<_>>().join(" × "))), Expr::int(r.clone()));
+    cx.note("The question does not say whether things of one colour can be told apart. School books mean that they are alike");
+    done(Expr::list(vec![rule("those of one colour are alike", Expr::int(r)), rule("all can be told apart", Expr::int(factorial(n)))]))
 }
 /// `k` of `n` stand side by side, in any order among themselves.
 pub fn together(cx: &mut Cx, a: &[Expr]) -> R {

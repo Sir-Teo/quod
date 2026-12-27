@@ -1,0 +1,45 @@
+game of life glider	GameOfLife["glider", "B3/S23"]	What becomes of it
+conway's game of life	GameOfLife["gosper glider gun", "B3/S23"]	What becomes of it
+gosper glider gun	GliderGun[]	
+how many cells does the r-pentomino have after 1103 generations	LifePopulation["r pentomino", 1103, "B3/S23"]	
+population of the pulsar after 30 generations	LifePopulation["pulsar", 30, "B3/S23"]	
+period of the pulsar	LifeFacts["pulsar", "B3/S23"]	
+what happens to the glider in the game of life	LifeFacts["glider", "B3/S23"]	
+rule 30	ElementaryRule[30, 60, None]	Its eight cases
+show rule 110 for 100 steps	ElementaryRule[110, 100, None]	Its eight cases
+rule 184 with a random start	RandomRowRule[184, 60]	
+middle column of rule 30	RuleColumn[30, 20]	
+langton's ant	LangtonAnt["RL"]	
+langton's ant RLR	LangtonAnt["RLR"]	
+langton's ant after 11000 steps	LangtonAntAt[11000, "RL"]	
+turing machine for binary increment	TuringMachine["binary increment", Automatic]	All steps in one picture ; Its rules ; Where it ends
+show the turing machine busy beaver 3	TuringMachine["busy beaver 3", Automatic]	All steps in one picture ; Its rules ; Where it ends
+how many steps does busy beaver 4 take	TuringResult["busy beaver 4", Automatic]	
+busy beaver 4	BusyBeaver[4]	A machine that does it
+5 state busy beaver	BusyBeaver[5]	A machine that does it
+l-system for the dragon curve	LSystem["dragon curve"]	The words
+fractal plant	FractalPlant[]	
+draw a fractal tree	FractalTree[]	
+sort 5 2 9 1 with quicksort	SortBySteps[{5, 2, 9, 1}, "quicksort"]	Step by step ; The other methods
+bubble sort 5, 2, 9, 1	SortBySteps[{5, 2, 9, 1}, "bubble sort"]	Step by step ; The other methods
+show quicksort on 5 2 8 1	SortBySteps[{5, 2, 8, 1}, "quicksort"]	Step by step ; The other methods
+merge sort pear, fig, apple	SortBySteps[{"pear", "fig", "apple"}, "merge sort"]	Step by step ; The other methods
+how does bubble sort work	SortingExample["bubble sort"]	Step by step
+compare bubble sort and quicksort on 4, 3, 2, 1	CompareTwoSorts["bubble sort", "quicksort", {4, 3, 2, 1}]	
+binary search for 7 in 1, 3, 5, 7, 9, 11	SearchBySteps[{1, 3, 5, 7, 9, 11}, 7, "binary search"]	Step by step
+linear search for 5 in 9, 5, 1	SearchBySteps[{9, 5, 1}, 5, "linear search"]	Step by step
+how does binary search work	SearchExample["binary search"]	Step by step
+sieve of eratosthenes up to 50	SieveFilm[50]	
+random walk with 100 steps	RandomWalk[100, 2, 1]	How far one gets
+1d random walk with 50 steps	LineWalk[50]	
+average distance of a random walk after 4 steps	WalkDistance[4, 1]	
+probability that a random walk is back after 4 steps	WalkReturnChance[4, 1]	
+probability that a random walk is at 2 after 4 steps	WalkPlaceChance[4, 2]	
+can c be reached from a in a -> b, b -> c	CanReach[{"a" -> "b", "b" -> "c"}, "a", "c"]	The machine
+is a reachable from c if a -> b, b -> c	CanReach[{"a" -> "b", "b" -> "c"}, "c", "a"]	The machine
+which states can be reached from b in a -> b, b -> c, c -> b, d -> a	ReachableStates[{"a" -> "b", "b" -> "c", "c" -> "b", "d" -> "a"}, "b"]	
+state machine off -push-> on, on -push-> off	StatePicture[{{"off", "push", "on"}, {"on", "push", "off"}}, None]	
+smallest machine for (ab)*	SmallestMachine["(ab)*"]	As a table ; How many states, with an arrow for every sign
+how many states does the minimal dfa for (ab)* have	SmallestMachineSize["(ab)*"]	
+does the machine for (ab)* accept abab	MachineFits["(ab)*", "abab"]	Step by step
+is the regex (a|b)* equivalent to (a*b*)*	SameWords["(a|b)*", "(a*b*)*"]	

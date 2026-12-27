@@ -218,6 +218,15 @@ fn rows_and_tables_of_people() {
             }
         }
     }
+    for v in [vec![3usize, 2], vec![2, 2, 2], vec![1, 3, 1]] {
+        let colour: Vec<usize> = v.iter().enumerate().flat_map(|(k, n)| vec![k; *n]).collect();
+        let mut rows: Vec<Vec<usize>> = orders(colour.len()).iter().map(|p| p.iter().map(|k| colour[*k]).collect()).collect();
+        let all = rows.len();
+        rows.sort_unstable();
+        rows.dedup();
+        let sizes = v.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(", ");
+        assert_eq!(says(ways::alike_orders, &format!("{{{sizes}}}")), format!("{{\"those of one colour are alike\" -> {}, \"all can be told apart\" -> {all}}}", rows.len()));
+    }
     for w in ["LEVEL", "banana", "Noon", "abc", "aaaa"] {
         let l: Vec<char> = w.to_uppercase().chars().collect();
         let mut v: Vec<String> = orders(l.len()).iter().map(|p| p.iter().map(|k| l[*k]).collect()).collect();

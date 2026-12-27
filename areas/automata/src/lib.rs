@@ -53,6 +53,7 @@ pub const AREA: Area = Area::new("automata", "Rules at work, step by step", &[
         .cards(&[("What becomes of it", "LifeFacts[pattern, rule]")])
         .ask(&["[(show me|show|play|simulate|run|start)] [(the|a)] (conway's|conways|) game of life [(simulation|simulator|animation)]", "[(show me|show|play|simulate|run)] [(the|a)] (conway's|conways|) game of life [(with|for)] [(the|a)] {pattern}", "[(show|play|simulate|run)] [(the|a)] {pattern} (in|in the|in conway's|in conways) game of life", "[(show|play|simulate|run)] game of life [with] {pattern} [and] (rule|with rule|under rule) {rule}"])
         .examples(&[("game of life glider", "Manipulate[LifeAt[\"glider\", t, \"B3/S23\", {-1, -1, 30, 30}], {{t, 0, \"generation\"}, 0, 100, 1}]"), ("conway's game of life", "GameOfLife[]"), ("GameOfLife[{{0, 0}, {0, 0}}]", "refused needs a pattern of living cells")]),
+    Entry::means("GliderGun[] -> Any", "a pattern that sends out a new glider every 30 generations", "GameOfLife[\"gosper glider gun\"]").cite(LIFE).ask(&["[(show|play|simulate|run)] [(the|a)] (gosper glider gun|gosper's glider gun|glider gun|gosper gun)"]).examples(&[("gosper glider gun", "GameOfLife[\"gosper glider gun\"]")]),
     Entry::run("LifeAt[pattern: LifePattern, generation: Integer, rule: LifeRule = \"B3/S23\", part: Any = Automatic] -> Drawing", "one generation of a pattern as a picture; part is {left, top, width, height}", Exact, life::at).cite(LIFE)
         .ask(&["{pattern} after {generation} generations"])
         .examples(&[("Head[LifeAt[\"glider\", 4]]", "Drawing"), ("LifeAt[\"block\", 0][[1, 15]]", "{\"area\", {{2.06, 3.06}, {2.94, 3.06}, {2.94, 3.94}, {2.06, 3.94}}, \"ink\"}"), ("LifeAt[\"diehard\", 130][[2, -1, 2, 2]]", "{\"t\" -> 130, \"n\" -> 0}"), ("LifeAt[\"glider\", 20000]", "refused from 0 to 10000")]),
@@ -134,7 +135,7 @@ pub const AREA: Area = Area::new("automata", "Rules at work, step by step", &[
     // ---------- sorting, searching, the sieve ----------
     Entry::run("SortBySteps[list: SortItems, method: SortMethod] -> List", "a list sorted by one of the well-known methods, with every move, and how many comparisons it took", Exact, sorting::sort).cite(TRIED)
         .cards(&[("Step by step", "SortingFilm[list, method]"), ("The other methods", "CompareSorting[list]")])
-        .ask(&["sort {list} (with|by|using) [a] {method}"])
+        .ask(&["sort {list} (with|by|using) [a] {method}", "sorting {list} (with|by|using) [a] {method}"])
         .examples(&[("sort 5 2 9 1 with quicksort", "{1, 2, 5, 9}"), ("bubble sort 5, 2, 9, 1", "{1, 2, 5, 9}"), ("show quicksort on 5 2 8 1", "{1, 2, 5, 8}"), ("merge sort pear, fig, apple", "{\"apple\", \"fig\", \"pear\"}")]),
     Entry::means("SortingExample[method: SortMethod] -> List", "one of the sorting methods at work on six numbers", "SortBySteps[{5, 2, 8, 1, 9, 3}, method]").cite(TRIED)
         .cards(&[("Step by step", "SortingFilm[{5, 2, 8, 1, 9, 3}, method]")])

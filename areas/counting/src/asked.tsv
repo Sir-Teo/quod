@@ -136,3 +136,60 @@ secret santa with 6 people how many ways so nobody draws themselves	NobodyGetsOw
 how many socks must i take out in the dark to have a matching pair with 3 colours	DrawsToBeSure[3, 2]
 if 7 of them sit together, how many ways can 5 people sit in a row	not read
 if 7 people sit in a row, 5 of them together, how many ways	TogetherArrangements[7, 5]
+in how many ways can 3 red and 2 blue balls be arranged in a row	AlikeArrangements[{3, 2}]
+how many ways can 3 red and 2 blue balls be arranged in a row if no two blue balls are next to each other	not read
+how many 8 bit binary strings are there	CodeCount[{{8, 2}}, True]
+ways to make change for a quarter	ChangeWays[25, "USD"]
+how many ways from the bottom left to the top right of a 4x4 grid	GridWays[4, 4]
+how many ways to choose 4 colours out of 9	ChoiceCount[9, 4]
+how many ways to line up 4 cars in 4 parking spots	OrderedChoices[4, 4]
+how many ways to line up 4 cars in 5 garages	not read
+how many ways can 3 people choose 10 books	not read
+how many ways can 10 people choose 3 books	not read
+12 kids in teams of 5 how many teams are possible	ChoiceCount[12, 5]
+i have 10 books, how many ways can i choose 3	ChoiceCount[10, 3]
+number of 3 person teams out of 15 employees	ChoiceCount[15, 3]
+in how many orders can i read 5 magazines	ArrangementCount[5]
+how many ways to share 12 identical coins among 4 pirates if each gets at least 2	ShareAlike[12, 4, 2]
+how many ways to sort 6 different books into 2 boxes	ShareDifferent[6, 2, False]
+how many arrangements of 2 red, 2 green and 1 blue flag	AlikeArrangements[{2, 2, 1}]
+how many ways can you pick 2 colours from 5 colours	ChoiceCount[5, 2]
+how many ways to pick 3 flavours out of 12 flavours	ChoiceCount[12, 3]
+how many ways can 6 dogs sit in 4 baskets	not read
+how many ways to give 3 prizes to 10 people	ShareWays[3, 10, False]
+how many ways can a team of 4 be picked from 9 players	ChoiceCount[9, 4]
+a class of 20 students, how many groups of 3	ChoiceCount[20, 3]
+in how many ways can 9 different books be shared among 3 children so that everyone gets 3	not read
+how many ways can 5 people get into 3 cars	not read
+how many ways can 6 people sit in 2 rows of 3	not read
+how many ways to choose 2 boys and 3 girls from 10 children	not read
+how many ways to choose 3 cards from a deck without replacement	ChoiceCount[52, 3]
+how many ways can 5 people sit in a row if 2 of them sit at the ends	not read
+how many ways can 5 people sit in a row if one sits in the middle	not read
+how many 4 digit numbers start with 7	not read
+how many 4 digit pins contain a 7	not read
+how many 5 letter words start with a vowel	not read
+how many passwords of 8 characters with at least one digit	not read
+how many ways can the letters of BANANA be arranged if the vowels stay together	not read
+how many ways to arrange the letters of LEVEL starting with L	not read
+how many ways to change a dollar without pennies	not read
+how many ways to change a dollar using 6 coins	not read
+how many ways to climb 10 stairs without stepping on the 5th	not read
+how many ways to split 10 people into 2 teams of 4	not read
+how many ways to choose 3 people from 10 if ann must be chosen	not read
+how many ways to choose 3 people from 10 if 2 of them refuse to work together	not read
+how many ways to give 10 identical candies to 3 children if nobody gets more than 5	not read
+how many ways to give 10 identical candies to 3 children so that tom gets 2	not read
+how many handshakes if 10 people shake hands but nobody shakes hands with his spouse	not read
+how many handshakes among 5 couples	not read
+how many ways can 5 people sit around a round table with 6 chairs	not read
+how many ways can 5 people sit around a round table twice	not read
+how many necklaces with 4 red and 2 blue beads	not read
+how many paths from (0,0) to (4,4) that never go above the diagonal	not read
+how many odd 3 digit numbers can be made with the digits 1, 2, 3, 4 without repetition	DigitNumbers[3, {1, 2, 3, 4}, False, {2, 1}]
+how many ways to tile a 2 by 8 board with 3 colours of dominoes	not read
+how many three course meals from 4 starters, 6 mains and 3 desserts	OneOfEach[{4, 6, 3}]
+in how many ways can a jury of 12 be chosen from 15 people	ChoiceCount[15, 12]
+number of ways to stack 6 different boxes on top of each other	ArrangementCount[6]
+how many 5 digit pins without repeated digits	CodeCount[{{5, 10}}, False]
+number of bracelets with 5 beads and 2 colours	RingColourings[5, 2, True]

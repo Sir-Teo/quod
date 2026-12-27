@@ -1044,7 +1044,7 @@ confidence interval mean 50 sd 5 n 30	48.1 & 51.9 || 48.2 & 51.8
 A bag has 4 red, 5 blue and 3 green marbles. What is the chance of drawing two blue ones without putting the first back?	5/33
 if a machine works today it works tomorrow with 90%, if broken it is repaired with 60%, how often does it work in the long run	6/7
 gambler has 3 dollars, bets 1 dollar at even odds until 10 or broke, chance to win	30%
-random walk simulation	refuse
+random walk simulation	picture
 ## prices
 100 usd in eur	refuse
 euro to dollar	refuse
@@ -1672,6 +1672,12 @@ matlab file.mat	refuse
 rule 30	picture
 game of life glider	picture
 sort 5 2 9 1 with quicksort	1 & 2 & 5 & 9
+conway's game of life	picture
+langton's ant	picture
+how does bubble sort work	steps
+smallest machine for (ab)*	picture
+sieve of eratosthenes up to 50	picture
+busy beaver 5	4098 & 47176870 || 47,176,870
 ## practice
 practice problems for quadratic equations	Quadratic equations & 10.
 ten fraction exercises with answers	Fractions & Answers to sheet 1
@@ -1692,6 +1698,16 @@ practice telling the time	refuse
 a(n) = a(n-1) + a(n-2), a(0) = 0, a(1) = 1	Fibonacci || 1/2 & 5 || 5^(1/2)
 partitions of 5	7 || {5} & {4, 1} & {2, 2, 1}
 derangements of 4	9
+how many ways can 5 people sit in a row if 2 of them must sit together	48
+how many ways to change a dollar	292
+how many ways to make change for 50 cents	49
+young tableaux of shape 4,2,1	35
+recurrence of 1, 3, 13, 63	321 & 1683
+how many handshakes among 7 people	21
+12 kids in teams of 5 how many teams are possible	792
+how many ways to climb 6 stairs 1, 2 or 3 at a time	24
+largest amount you can't make with 5 and 7	23
+how many outfits from 5 shirts 4 pants and 2 hats	40
 ## numberfields
 3x + 5y = 1 in integers	2 & -1 || -3 & 2
 ## worlds

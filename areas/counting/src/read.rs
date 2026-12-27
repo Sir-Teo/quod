@@ -89,6 +89,7 @@ impl Q {
         self.used[j] = true;
         // "math books", "ice cream flavours": the second word is a plural and the first is not
         if !w.ends_with('s') && !in_list(PLURALS, &w) {
+            if in_list(COLOURS, &w) && self.w.get(j + 1).is_some_and(|x| !self.used[j + 1] && noun(x) && !in_list(EMPTY, x)) { self.used[j + 1] = true; return (n, format!("{w} {}", self.w[j + 1])) }
             for more in 1..3 {
                 let Some(last) = self.w.get(j + more).filter(|x| !self.used[j + more] && noun(x) && !in_list(EMPTY, x)) else { break };
                 if last.ends_with('s') || in_list(PLURALS, last) { let last = last.clone(); self.used[j + 1..=j + more].fill(true); return (n, format!("{w} {last}")) }
@@ -100,6 +101,7 @@ impl Q {
         self.w.iter().zip(&self.used).all(|(w, u)| *u || in_list(EMPTY, w))
     }
 }
+const COLOURS: &str = "red|blue|green|yellow|white|black|orange|purple|pink|brown|gray|grey|gold|silver";
 const PLURALS: &str = "people|men|women|children|persons|fish|sheep|mice|dice|kids";
 fn in_list(all: &str, w: &str) -> bool {
     all.split('|').any(|x| x == w)
@@ -115,7 +117,7 @@ const TOGETHER: &str = "next to each other|together|side by side|adjacent|beside
 const ORDER: &str = "order matters|the order matters|order counts|order is important|in order|ordered|where order matters";
 const NO_ORDER: &str = "order does not matter|the order does not matter|order doesnt matter|order is not important|order not important|regardless of order|unordered|ignoring order|order ignored";
 const AGAIN: &str = "with repetition|with replacement|repetition allowed|repetitions allowed|repetition is allowed|repetitions are allowed|repeats allowed|repeats are allowed|with repeats|can repeat|may repeat|can be repeated|may be repeated|can be used again|can be reused|with repetitions|digits can repeat|repeating allowed";
-const ONCE: &str = "without repetition|without repetitions|without repeating a digit|without repeating digits|without repeating any digit|without repeating any digits|without repeating a letter|without repeating letters|without repeating|without repeats|without replacement|no repetition|no repetitions|no repeats|no repeating|repetition not allowed|repetition is not allowed|repeats not allowed|repeats are not allowed|not repeated|cannot repeat|cant repeat|cannot be repeated|can not be repeated|may not repeat|no repeated|not repeating|used once|used only once|only once|at most once|all different|all distinct|different digits|distinct digits|different letters|distinct letters|no digit repeats|no digit twice|no digit is repeated|no letter repeats|different signs|different characters|no digits repeat|no two alike|no same";
+const ONCE: &str = "without repeated digits|without repeated letters|without repeated|without repetition|without repetitions|without repeating a digit|without repeating digits|without repeating any digit|without repeating any digits|without repeating a letter|without repeating letters|without repeating|without repeats|without replacement|no repetition|no repetitions|no repeats|no repeating|repetition not allowed|repetition is not allowed|repeats not allowed|repeats are not allowed|not repeated|cannot repeat|cant repeat|cannot be repeated|can not be repeated|may not repeat|no repeated|not repeating|used once|used only once|only once|at most once|all different|all distinct|different digits|distinct digits|different letters|distinct letters|no digit repeats|no digit twice|no digit is repeated|no letter repeats|different signs|different characters|no digits repeat|no two alike|no same";
 impl Q {
     /// Takes a wish and the words behind it that only finish it: "without repetition of digits".
     fn wish(&mut self, all: &str, tail: &str) -> bool {
@@ -149,21 +151,23 @@ pub fn sentence(t: &str) -> Option<Expr> {
 }
 const NEGATIVE: &str = "not|never|no|none|nobody|noone|cannot|cant|wont|dont|doesnt|isnt|arent|shouldnt|mustnt|refuse|refuses|avoid|avoiding|hate|hates|dislike|dislikes|unwilling|without|except|neither|only|apart|separated|wrong";
 /// The heads of what is read here.
-const HEADS: &[&str] = &["ArrangementCount", "OrderedChoices", "RoundTableSeatings", "WordArrangements", "TogetherArrangements", "ApartArrangements", "NotTogetherArrangements", "BlockArrangements", "AlternatingArrangements", "NobodyGetsOwn", "ChoiceCount", "ChoicesWithRepeats", "ScoopChoices", "SubsetCount", "GroupChoices", "ConditionedChoices", "OneOfEach", "TeamSplits", "EqualTeams", "CodeCount", "DigitNumbers", "HandshakeCount", "HandshakePeople", "ShareAlike", "ShareDifferent", "ShareWays", "DrawsToBeSure", "RingColourings", "ChangeWays", "StairWays", "GridPaths", "GridWays", "DominoTilings", "TaskOrders", "FrobeniusNumber"];
+const HEADS: &[&str] = &["ArrangementCount", "AlikeArrangements", "OrderedChoices", "RoundTableSeatings", "WordArrangements", "TogetherArrangements", "ApartArrangements", "NotTogetherArrangements", "BlockArrangements", "AlternatingArrangements", "NobodyGetsOwn", "ChoiceCount", "ChoicesWithRepeats", "ScoopChoices", "SubsetCount", "GroupChoices", "ConditionedChoices", "OneOfEach", "TeamSplits", "EqualTeams", "CodeCount", "DigitNumbers", "HandshakeCount", "HandshakePeople", "ShareAlike", "ShareDifferent", "ShareWays", "DrawsToBeSure", "RingColourings", "ChangeWays", "StairWays", "GridPaths", "GridWays", "DominoTilings", "TaskOrders", "FrobeniusNumber"];
 pub fn is_sentence(e: &Expr) -> bool {
     e.head_name().is_some_and(|h| HEADS.contains(&h))
 }
 
 // ---------- orders ----------
-const VERBS: &str = "seating|arrange|arranged|arranging|order|ordered|seat|seated|sit|sitting|stand|standing|line up|lined up|line|lined|queue|queue up|placed|place|put|rank|ranked|finish|sort|permute|take|occupy|fill|be|sequence|display|displayed|hang";
+const VERBS: &str = "stack|stacked|on top of each other|read|visit|watch|listen to|paint|answer|park|parked|seating|arrange|arranged|arranging|order|ordered|seat|seated|sit|sitting|stand|standing|line up|lined up|line|lined|queue|queue up|placed|place|put|rank|ranked|finish|sort|permute|take|occupy|fill|be|sequence|display|displayed|hang";
 const PLACES: &str = "in a row|in a line|on a shelf|on the shelf|on a bookshelf|on a bench|in a queue|on a sofa|on a couch|in line|up|for a photo|for a photograph|for a picture|along a wall|on a wall|on the wall|on my wall|in sequence|around|next to one another|the race|a race|race|down";
 const WHO: &str = "particular|certain|specific|given|people|persons|books|friends|must|always|have to|want to|wants to|need to|insist on|should|them|him|themselves|all|sit|stand|sitting|standing|seated|stay|kept|where|provided|so that|such that|while|these|those|couple|be|being|to|get along|like";
 fn in_a_row(q: &mut Q) -> Option<Expr> {
-    let verb = q.has("arrange|arranged|arranging|order|ordered|orders|seat|seated|sit|sitting|stand|standing|line up|lined up|queue|rank|ranked|finish|permute|arrangements|permutations|permutation|orderings|in a row|in a line|on a shelf|race");
+    let verb = q.has("stack|stacked|arrange|arranged|arranging|order|ordered|orders|seat|seated|sit|sitting|stand|standing|line up|lined up|queue|rank|ranked|finish|permute|arrangements|permutations|permutation|orderings|in a row|in a line|on a shelf|race");
     if !verb { return None }
     let of = |q: &Q| q.has("permutations of|permutation of");
     let all = q.numbers();
     let perms = of(q);
+    let alike = coloured(q);
+    let joined = all.last().is_some_and(|k| *k > 0 && q.w[k - 1] == "and");
     q.drop("permutations|permutation|arrangements|orders|orderings|taken|all");
     if all.is_empty() || all.len() > 4 { return None }
     let v: Vec<(i64, String)> = all.iter().map(|k| q.thing(*k)).collect();
@@ -171,12 +175,13 @@ fn in_a_row(q: &mut Q) -> Option<Expr> {
     q.drop(VERBS);
     q.drop(ORDER);
     q.drop("time|once|them|these|those");
+    if alike { return Some(Expr::call("AlikeArrangements", vec![ints(&v.iter().map(|x| x.0).collect::<Vec<_>>())])).filter(|_| v.len() > 1 && joined && v.iter().all(|x| !x.1.is_empty())) }
     match &v[..] {
         [(n, _)] => Some(call("ArrangementCount", &[*n])),
         // Seats and people: whichever is fewer is filled
-        [(n, a), (m, b)] if in_list("chairs|seats|places|chair|seat|spots|positions|benches", b) || in_list("chairs|seats|places|spots|positions", a) || perms || q.w.iter().any(|w| w == "time") || same(a, b) || b.is_empty() || a.is_empty() => Some(call("OrderedChoices", &[*n.max(m), *n.min(m)])),
-        // Several sorts of people in one row are all different
-        v if v.iter().all(|x| !x.1.is_empty()) => Some(call("ArrangementCount", &[v.iter().map(|x| x.0).sum()])),
+        [(n, a), (m, b)] if [a, b].iter().any(|s| in_list("chairs|seats|places|chair|seat|spots|spot|positions|benches|spaces|slots|hooks", s.rsplit(' ').next().unwrap_or(""))) || perms || q.w.iter().any(|w| w == "time") || same(a, b) || b.is_empty() || a.is_empty() => Some(call("OrderedChoices", &[*n.max(m), *n.min(m)])),
+        // Several sorts of people in one row are all different. "4 cars in 4 garages" are not 8 things
+        v if v.iter().all(|x| !x.1.is_empty()) && joined => Some(call("ArrangementCount", &[v.iter().map(|x| x.0).sum()])),
         _ => None,
     }
 }
@@ -188,8 +193,13 @@ fn round(q: &mut Q) -> Option<Expr> {
     q.drop("arrangements|around");
     Some(call("RoundTableSeatings", &[n]))
 }
+/// Balls of one colour look alike, which people of one sort do not.
+fn coloured(q: &Q) -> bool {
+    (1..q.w.len()).any(|k| q.n(k - 1).is_some() && in_list(COLOURS, &q.w[k]))
+}
 /// "5 people in a row if 2 of them must sit together", "4 boys and 3 girls if the girls sit together".
 fn side_by_side(q: &mut Q) -> Option<Expr> {
+    if coloured(q) { return None }
     let lone = q.take("no two|no 2");
     let apart = lone | q.take(NOT);
     q.drop(NOT);
@@ -217,6 +227,7 @@ fn side_by_side(q: &mut Q) -> Option<Expr> {
 }
 /// "3 maths and 2 physics books if books of the same subject stay together", "boys together and girls together".
 fn blocks(q: &mut Q) -> Option<Expr> {
+    if coloured(q) { return None }
     if !q.take("books of the same subject|the same subject|same subject|each group|each kind|each sort|the same kind|same kind|each family|families|each type|each subject|same sex|the same sex") || !q.take(TOGETHER) || q.has("not|never|no") { return None }
     let v: Vec<i64> = q.numbers().into_iter().map(|k| q.thing(k).0).collect();
     if v.len() < 2 { return None }
@@ -226,6 +237,7 @@ fn blocks(q: &mut Q) -> Option<Expr> {
     Some(Expr::call("BlockArrangements", vec![ints(&v)]))
 }
 fn alternate(q: &mut Q) -> Option<Expr> {
+    if coloured(q) { return None }
     if !q.take("alternate|alternating|alternately|by turns|in alternating order|taking turns") { return None }
     let [a, b] = q.numbers()[..] else { return None };
     let ((m, x), (n, y)) = (q.thing(a), q.thing(b));
@@ -259,7 +271,8 @@ fn own(q: &mut Q) -> Option<Expr> {
 }
 
 // ---------- choices ----------
-const PICK: &str = "choose|chosen|choosing|pick|picked|picking|select|selected|selecting|selection|selections|form|formed|forming|make|made|elect|elected|combinations|combination|committee|committees|team|teams|group|groups|subset|draw|drawn|create|created|build|jury|delegation|crew|squad|consisting|containing|made up|hire|invite|set up|assemble|panel";
+const PARTS: &str = "jury|number|teams|team|committees|committee|groups|group|combinations|permutations|selections|subsets|choices|sets|hands|crews|squads|panels|juries|size|triples|pairs";
+const PICK: &str = "jury|choose|chosen|choosing|pick|picked|picking|select|selected|selecting|selection|selections|form|formed|forming|make|made|elect|elected|combinations|combination|committee|committees|team|teams|group|groups|subset|draw|drawn|create|created|build|jury|delegation|crew|squad|consisting|containing|made up|hire|invite|set up|assemble|panel";
 fn chosen(q: &mut Q) -> Option<Expr> {
     let perm = q.take("permutations|permutation") || q.has(ORDER);
     if !perm && !q.has(PICK) && !q.has("toppings") { return None }
@@ -273,9 +286,23 @@ fn chosen(q: &mut Q) -> Option<Expr> {
     q.drop(PICK);
     let [a, b] = q.numbers()[..] else { return None };
     let ((x, s), (y, t)) = (q.thing(a), q.thing(b));
-    // "3 from 10", "out of 10 3": the one behind "from" is the number of all
-    let from = |k: usize| k > 0 && matches!(q.w[k - 1].as_str(), "from" | "of" | "have" | "has" | "are" | "given" | "between" | "among" | "with") || k > 1 && q.w[k - 1] == "the" && q.w[k - 2] == "from";
-    let (n, k) = if in_list("flavours|flavors|kinds|types|sorts|colours|colors|varieties", s.rsplit(' ').next()?) { (x, y) } else if in_list("flavours|flavors|kinds|types|sorts|colours|colors|varieties", t.rsplit(' ').next()?) || from(b) && !(from(a) && x > y) { (y, x) } else if from(a) || x > y { (x, y) } else { (y, x) };
+    // Which number is that of all? "from 10", "out of 10" and "I have 10" say so; "choose 3" and "teams of 3" name the other
+    let word = |k: usize, back: usize| k.checked_sub(back).map_or("", |k| q.w[k].as_str());
+    let part_of = |k: usize| word(k, 1) == "of" && in_list(PARTS, word(k, 2));
+    let all = |k: usize| matches!(word(k, 1), "from" | "have" | "has" | "are" | "given" | "between" | "among") || word(k, 1) == "of" && !part_of(k) || word(k, 1) == "the" && word(k, 2) == "from";
+    let picks = |k: usize| in_list("choose|choosing|pick|picking|select|selecting|draw|elect|c", word(k, 1));
+    let kinds = |s: &str| in_list("flavours|flavors|kinds|types|sorts|colours|colors|varieties", s.rsplit(' ').next().unwrap_or(""));
+    // "3 people choose 10 books" asks something else
+    if picks(b) && !s.is_empty() && !t.is_empty() && !same(&s, &t) { return None }
+    let (n, k) = match (all(b) || picks(a) || part_of(a), all(a) || picks(b) || part_of(b)) {
+        (true, false) => (y, x),
+        (false, true) => (x, y),
+        (false, false) if kinds(&t) => (y, x),
+        (false, false) if x >= y => (x, y),
+        (true, true) if all(b) && !all(a) => (y, x),
+        (true, true) if all(a) && !all(b) => (x, y),
+        _ => return None,
+    };
     q.drop("size|members|taken|time|people|players|given|available|cream|ice|cone|pizza|pizzas|box|pack|menu|a time|cones|class|club|persons|sizes|there are|having|all|using|bowl|person");
     if order && no_order { return None }
     Some(match (order, again) {
@@ -362,7 +389,13 @@ fn subsets(q: &mut Q) -> Option<Expr> {
 /// Outfits and menus: one of each sort.
 fn menu(q: &mut Q) -> Option<Expr> {
     if !q.take("outfits|outfit|meals|meal|menus|dinners|lunches|sandwiches|dress|get dressed|combinations|looks|cars|configurations") { return None }
-    let v = q.numbers();
+    let mut v = q.numbers();
+    // "three course meals": the number of sorts, which are listed as well
+    if let Some(j) = v.iter().position(|k| q.w.get(k + 1).is_some_and(|w| w == "course")) {
+        let k = v.remove(j);
+        if q.n(k) != Some(v.len() as i64) { return None }
+        q.used[k] = true;
+    }
     q.drop("from a menu|from the menu|from a|from");
     if v.len() < 2 || q.has("out-of|choose|each|least|most") { return None }
     let x: Vec<(i64, String)> = v.iter().map(|k| q.thing(*k)).collect();
@@ -413,6 +446,7 @@ fn codes(q: &mut Q) -> Option<Expr> {
         v.push([q.n(k)?, size]);
     }
     q.drop("followed by|then|made|make|using|use|consisting|contain|contains|containing|create|created|each|character|long|allowed|only|english|alphabet|be|form|formed|car|open");
+    if v.iter().all(|p| p[1] == 2) { q.drop("binary") }
     q.drop(CODES);
     // "4 digit numbers" are read elsewhere: a number does not begin with 0
     if word && v.iter().any(|p| p[1] == 10) || v.iter().any(|p| p[0] < 1) { return None }
@@ -454,9 +488,15 @@ fn handshakes(q: &mut Q) -> Option<Expr> {
     Some(call(if back { "HandshakePeople" } else { "HandshakeCount" }, &[n]))
 }
 fn shared(q: &mut Q) -> Option<Expr> {
-    if !q.take("give|given|distribute|distributed|share|shared|hand out|divide|divided|put|place|placed|deal|spread|drop|allocate") || q.has("teams|groups|envelopes|row") { return None }
+    if !(q.has("into") && q.take("sort|sorted")) && !q.take("give|given|distribute|distributed|share|shared|hand out|divide|divided|put|place|placed|deal|spread|drop|allocate") || q.has("teams|groups|envelopes|row") { return None }
     let least = q.take("each gets at least one|everyone gets at least one|every child gets at least one|each child gets at least one|each person gets at least one|everybody gets at least one|at least one each|at least one|each gets something|no box is empty|no box empty|none empty|no child gets nothing|no empty box|no empty boxes");
-    if least { q.drop("each|every|everyone|child|person|box|gets|get|must|contains|has|contain|so that|kid|friend|such that") }
+    let mut few = i64::from(least);
+    if let Some(k) = (2..q.w.len()).find(|k| !q.used[*k] && q.w[k - 2] == "at" && q.w[k - 1] == "least" && q.n(*k).is_some()) {
+        few = q.n(k)?;
+        q.used[k - 2..=k].fill(true);
+        if !q.take("each|everyone|everybody|every") { return None }
+    }
+    if few > 0 { q.drop("each|every|everyone|child|person|box|gets|get|must|contains|has|contain|so that|kid|friend|such that") }
     let alike = q.take("identical|indistinguishable|equal|the same|alike|same");
     let other = !alike && (q.take("distinct|distinguishable") || q.w.windows(2).enumerate().any(|(k, p)| q.n(k).is_some() && p[1] == "different"));
     let [a, b] = q.numbers()[..] else { return None };
@@ -464,9 +504,10 @@ fn shared(q: &mut Q) -> Option<Expr> {
     if !(a..b).any(|j| matches!(q.w[j].as_str(), "to" | "among" | "between" | "into" | "in" | "amongst")) { return None }
     q.drop("among|amongst|between|into|children|people|boxes|kids|identical");
     let p = [n, k].map(Expr::from);
-    Some(if alike { call("ShareAlike", &[n, k, least as i64]) } else {
+    Some(if alike { call("ShareAlike", &[n, k, few]) } else {
+        if few > 1 { return None }
         let head = if other { "ShareDifferent" } else { "ShareWays" };
-        Expr::call(head, p.into_iter().chain([Expr::bool(least)]).collect())
+        Expr::call(head, p.into_iter().chain([Expr::bool(few > 0)]).collect())
     })
 }
 /// Socks in the dark.
@@ -505,7 +546,7 @@ fn stairs(q: &mut Q) -> Option<Expr> {
     Some(Expr::call("StairWays", vec![Expr::from(all), ints(&step)]))
 }
 fn steps_in_grid(q: &mut Q) -> Option<Expr> {
-    if !q.take("grid|chessboard|board|lattice|city blocks") || !q.take("paths|path|routes|route|walk|shortest paths|get|go|move|walks|robot|shortest ways|shortest routes|ways through|through") { return None }
+    if !q.take("grid|chessboard|board|lattice|city blocks") || !q.take("ways from|paths|path|routes|route|walk|shortest paths|get|go|move|walks|robot|shortest ways|shortest routes|ways through|through") { return None }
     // "5x3" is one word
     if let Some(k) = q.w.iter().position(|w| w.split_once(['x', '×']).is_some_and(|(a, b)| number(a).is_some() && number(b).is_some())) {
         let (a, b) = q.w[k].split_once(['x', '×']).map(|(a, b)| (a.to_string(), b.to_string()))?;
@@ -517,7 +558,7 @@ fn steps_in_grid(q: &mut Q) -> Option<Expr> {
     if b != a + 2 || !matches!(q.w[a + 1].as_str(), "x" | "by" | "×") { return None }
     let v = [q.n(a)?, q.n(b)?];
     q.used[a..=b].fill(true);
-    q.drop("shortest|paths|lattice|walk|get|go|move|moving|corner to corner|corner to the opposite corner|one corner to the opposite corner|one corner to the other|one corner to another|top left to bottom right|the top left to the bottom right|bottom left to top right|top left corner to the bottom right corner|only right and down|right and down|only right and up|right and up|only down and right|down and right|robot|across|only|through|squares|opposite corners|between opposite corners|city|blocks|corner");
+    q.drop("shortest|paths|lattice|walk|get|go|move|moving|from the bottom left to the top right|bottom left to the top right|corner to corner|corner to the opposite corner|one corner to the opposite corner|one corner to the other|one corner to another|top left to bottom right|the top left to the bottom right|bottom left to top right|top left corner to the bottom right corner|only right and down|right and down|only right and up|right and up|only down and right|down and right|robot|across|only|through|squares|opposite corners|between opposite corners|city|blocks|corner");
     Some(call("GridWays", &v))
 }
 fn tiles(q: &mut Q) -> Option<Expr> {

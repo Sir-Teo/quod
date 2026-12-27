@@ -19,6 +19,8 @@ pub fn is_coins(e: &Expr) -> bool {
 }
 pub fn read_coins(t: &str) -> Option<Expr> {
     let t = fold(t.trim()).replace(" and ", ", ").replace(" or ", ", ").replace("half dollars", "half-dollars").replace("half dollar", "half-dollar");
+    // "using 6 coins" says how many, and not which
+    if !t.contains(',') && t.strip_suffix(" coins").or(t.strip_suffix(" coin")).is_some_and(|n| crate::read::number(n).is_some()) { return None }
     let t = t.trim_start_matches("coins of ").trim_start_matches("only ").trim_matches(['{', '}']).trim_end_matches(" coins").trim_end_matches(" stamps");
     let one = |w: &str| -> Option<i64> {
         let w = w.trim().trim_end_matches(" coins").trim_end_matches(" coin").trim_end_matches('s');
@@ -37,6 +39,7 @@ pub fn said_coins(e: &Expr) -> String {
 pub fn amount(t: &str) -> Option<(i64, &'static str)> {
     let t = fold(t.trim());
     let t = t.trim_start_matches("exactly ");
+    if let Some(n) = [("a quarter", 25), ("a dime", 10), ("a nickel", 5), ("half a dollar", 50)].iter().find(|x| x.0 == t) { return Some((n.1, "USD")) }
     let hundredths = |w: &str| { let (a, b) = w.trim().split_once('.').unwrap_or((w.trim(), "0")); if b.len() > 2 || !b.bytes().all(|c| c.is_ascii_digit()) { return None } Some(crate::read::number(a)? * 100 + format!("{b:0<2}").parse::<i64>().ok()?) };
     let signs = [("$", "USD"), ("€", "EUR"), ("£", "GBP")];
     if let Some((s, c)) = signs.iter().find(|(s, _)| t.starts_with(s)) { return Some((hundredths(&t[s.len()..])?, c)) }

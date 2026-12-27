@@ -134,13 +134,15 @@ pub fn read_things(t: &str) -> Option<Expr> {
 /// "show quicksort on 5 2 8 1", "5, 2, 8 bubble sort step by step".
 pub fn question(t: &str) -> Option<Expr> {
     let t = fold(t.trim().trim_end_matches(['?', '.', '!']));
-    let mut t = t.trim().trim_end_matches("step by step").trim_end();
+    let mut t = t.trim().trim_end_matches("step by step").trim_end().trim_end_matches("with steps").trim_end();
     for w in ["please ", "show me ", "show ", "how does ", "do ", "run ", "explain ", "demonstrate ", "simulate ", "visualize ", "visualise ", "animate ", "a ", "the ", "steps of ", "use ", "perform ", "apply "] { t = t.strip_prefix(w).unwrap_or(t) }
     METHODS.iter().flat_map(|m| m.0.split('|').map(|n| (m.0.split('|').next().unwrap_or(""), n))).find_map(|(name, n)| {
         let list = match t.strip_prefix(n) {
             Some(r) => { let r = r.strip_prefix(' ')?.trim_start(); ["on the list ", "on the numbers ", "the list ", "the numbers ", "on ", "of ", "for ", "with ", "to "].iter().find_map(|w| r.strip_prefix(w)).unwrap_or(r) }
             None => t.strip_suffix(n)?.strip_suffix(' ')?,
         };
+        // Words without commas may be a part of the sentence
+        if !list.contains(',') && !list.contains(|c: char| c.is_ascii_digit()) { return None }
         Some(Expr::call("SortBySteps", vec![read_things(list)?, Expr::str(name)]))
     })
 }
