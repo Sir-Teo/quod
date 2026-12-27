@@ -247,6 +247,10 @@ fn pieces(w: &[String]) -> Vec<String> {
 /// The same pieces in every order, and what stands last put in front.
 fn orders(w: &[String]) -> Vec<String> {
     let mut out = vec![];
+    // "how many ways can 3 people choose 10 books": what is counted hangs on the order of the words, and another one asks something else
+    if w.iter().any(|x| is(x, &["many"])) && w.iter().any(|x| is(x, &["ways", "orders", "codes", "passwords", "pins", "words", "teams", "committees", "arrangements"])) {
+        return out;
+    }
     let p = pieces(w);
     let n = p.len();
     if (2..=4).contains(&n) {
