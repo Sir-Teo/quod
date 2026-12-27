@@ -108,6 +108,7 @@ pub fn polar_area(cx: &mut Cx, a: &[Expr]) -> R {
             let [lo, hi] = ends(cx, f, t)?;
             if half && hi - lo > PI + 1e-9 { cx.note("After Pi this curve is drawn over once more, so between these angles some or all of its area is counted twice. Without angles the figure is counted once") }
             else if full && hi - lo > 2.0 * PI + 1e-9 { cx.note("After 2 Pi this curve is drawn over once more, so some of its area is counted more than once") }
+            else if hi - lo > 2.0 * PI + 1e-9 { cx.note("This is more than one full turn, so what the first turns enclose is counted again with every later one. What the last turn encloses is the area from 2 Pi before the end to the end") }
             (f.clone(), t.clone())
         }
     };
