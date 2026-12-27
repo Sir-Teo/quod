@@ -13,7 +13,9 @@ fn needs(manifest: &Path) -> Vec<String> {
 #[test]
 fn areas_know_only_the_contract() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let below = ["quod-num", "quod-expr", "quod-code"];
+    let below = ["quod-num", "quod-expr", "quod-code", "quod-poly"];
+    // quod-poly is exact algebra on numbers and expressions, and knows nothing of the kernel either
+    assert_eq!(needs(&root.join("crates/quod-poly/Cargo.toml")), ["quod-num", "quod-expr"]);
     // The contract also hands on documents, which are data and know nothing but expressions, and the solver of differential
     // equations, which knows numbers; an area does not name these crates itself
     assert_eq!(needs(&root.join("crates/quod-document/Cargo.toml")), ["quod-expr"]);

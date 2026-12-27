@@ -44,6 +44,10 @@ impl KindRow {
         };
         Ok(KindRow { name: e.sig, area: a.name, entry: e, def, facts })
     }
+    /// Does the first sample stand for a call of a function with such a name?
+    pub(crate) fn call_of(&self, name: &dyn Fn(&str) -> bool) -> bool {
+        self.def.samples.first().and_then(|s| s.1.split_once('[')).is_some_and(|(h, _)| name(h))
+    }
 }
 /// The kinds of all areas. There will be thousands, and a question means a few: each is read when somebody asks for it by its
 /// number. What has to be known of all of them stands in the [`Index`].

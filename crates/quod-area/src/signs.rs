@@ -8,7 +8,8 @@ use crate::fold;
 
 /// Signs of which one has to be there, `db|decibel`. `a&b` are pieces that all have to be there, in any order, and one that
 /// stands twice in the sign has to be there twice. `~` is a digit, `^` a capital letter, `?` a digit or a letter from a to f; capitals
-/// count where a sign has them. A sign that ends in `&` needs one of the names as well.
+/// count where a sign has them, and a tab stands for the signs `&`, `^` and `|` themselves. A sign that ends in `&` needs one of
+/// the names as well.
 fn has(signs: &str, raw: &str, low: &str, named: impl Fn() -> bool) -> bool {
     let whole = |sign: &str| [raw, low].iter().any(|t| sign.split('&').all(|p| p.is_empty() || often(t, p) >= sign.split('&').filter(|q| *q == p).count()));
     signs.split('|').any(|s| !s.is_empty() && whole(s) && (!s.ends_with('&') || named())) || !signs.split('|').any(|s| s.ends_with('&')) && named()
@@ -17,7 +18,7 @@ fn has(signs: &str, raw: &str, low: &str, named: impl Fn() -> bool) -> bool {
 fn often(t: &str, piece: &str) -> usize {
     let (t, piece, mut k, mut n) = (t.as_bytes(), piece.as_bytes(), 0, 0);
     while k + piece.len() <= t.len() {
-        let here = piece.iter().zip(&t[k..]).all(|(p, b)| match p { b'~' => b.is_ascii_digit(), b'^' => b.is_ascii_uppercase(), b'?' => matches!(b, b'0'..=b'9' | b'a'..=b'f'), p => p == b });
+        let here = piece.iter().zip(&t[k..]).all(|(p, b)| match p { b'~' => b.is_ascii_digit(), b'^' => b.is_ascii_uppercase(), b'\t' => matches!(b, b'&' | b'^' | b'|'), b'?' => matches!(b, b'0'..=b'9' | b'a'..=b'f'), p => p == b });
         n += here as usize;
         k += if here { piece.len() } else { 1 };
     }
@@ -118,4 +119,5 @@ fn a_text_shows_what_it_may_be() {
     for t in ["integrate x^2", "", "\u{e9}\u{e9}"] { assert!(!is("", t), "{t}") }
     assert!(is("db|decibel", "3 dB") && is("a&b", "xaxb") && is("a&b", "b a") && !is("-&-", "a-b") && is("-&-", "a-b-c") && is("u+|~~:~~", "at 12:30") && !is("~~~", "12"));
     assert!(is("~&", "2 eggs") && !is("~&", "eggs") && !is("~&", "2 apples") && is("X|V", "XIV") && !is("X|V", "xiv") && is("^^", "TX") && !is("^^", "Tx"));
+    assert!(is("\t", "p & q") && is("\t", "p^q") && is("\t", "p|q") && !is("\t", "p and q"));
 }

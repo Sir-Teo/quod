@@ -568,7 +568,7 @@ impl Reader {
             // A value by itself, if there is something to say about it. A kind that reads whole questions gives a call, and
             // the entry of its name has the cards.
             let form = |e: &Expr| e.head_name().and_then(|h| self.table.named(h).next());
-            let whole: Vec<Reading> = self.table.flagged(flag::CARDS).filter(|k| self.table.has_flag(*k, flag::READS)).filter_map(|k| { let e = self.typed(k, t.slice(0, n))?; Some(Reading { form: form(&e), ..Reading::value(k, e, 0) }) }).collect();
+            let whole: Vec<Reading> = self.table.flagged(flag::ALONE).filter_map(|k| { let e = self.typed(k, t.slice(0, n))?; Some(Reading { form: form(&e), ..Reading::value(k, e, 0) }) }).collect();
             if !whole.is_empty() { v = whole }
         }
         // One question for each of several, unless the same function takes them all at once: two groups for a t test are no
@@ -599,7 +599,7 @@ impl Reader {
     /// The kinds that read this whole text although their signs and names say that they cannot. There must be none: such a
     /// question would not be understood. Builds with checks look at every text that comes to [`Self::typed`].
     pub fn overlooked(&self, raw: &str) -> Vec<&'static str> {
-        self.table.flagged(flag::CARDS).filter(|k| !self.table.index.may(*k, raw) && self.table.kinds[*k].def.read.is_some_and(|read| read(raw).is_some())).map(|k| self.table.name(k)).collect()
+        self.table.flagged(flag::ALONE).filter(|k| !self.table.index.may(*k, raw) && self.table.kinds[*k].def.read.is_some_and(|read| read(raw).is_some())).map(|k| self.table.name(k)).collect()
     }
     /// The readings that are left when everything has been compared, in an order that depends on nothing but them.
     pub fn read(&self, raw: &str) -> Heard {
@@ -1104,7 +1104,10 @@ impl Reader {
                 let name = |t: &Expr| { let s = self.table.say(t); if s.contains(" ± ") { format!("({s})") } else { s } };
                 return e.rebuild_with(&|t| measured(t).then(|| Expr::sym(&name(t))), &mut |t| t).to_string();
             }
-            return self.table.say(e);
+            // A question that was read as a whole has no phrase. The kind that read it knows how to say it
+            let of = |k: &usize| self.table.fit(e, *k) == Fit::Yes;
+            let whole = form.and_then(|_| self.table.flagged(flag::ALONE).filter(|k| !self.table.has_flag(*k, flag::CARDS)).find(of)).and_then(|k| self.table.kinds[k].def.said);
+            return whole.map_or_else(|| self.table.say(e), |said| said(e));
         };
         // What a kind has read is shown as one thing: "area of a triangle" and not "\"area\" of a triangle"
         let part = |k: usize, a: &Expr| {

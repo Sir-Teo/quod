@@ -102,6 +102,8 @@ pub(crate) mod flag {
     pub const CARDS: usize = 16;
     /// It says its values in words of its own.
     pub const SHORT: usize = 32;
+    /// It is asked about whole texts that no phrase takes.
+    pub const ALONE: usize = 64;
 }
 const PARTS: usize = Part::SpokenAt as usize + 1;
 /// How a part is written in the packed index, which is what a browser downloads.
@@ -644,9 +646,12 @@ fn kinds(entries: &[(&'static Area, &'static quod_area::Entry)], numbers: &[usiz
         above.push(v);
     }
     let shows = |k: usize| !rows[k].entry.cards.is_empty() || rows[k].facts.is_some();
+    // One that shows more about its values, and one that says what its texts have and makes a call of an area from them
+    let made: std::collections::HashSet<&str> = entries.iter().filter(|(_, e)| matches!(e.body, quod_area::Body::Code(..) | quod_area::Body::Search(..) | quod_area::Body::Means(_))).map(|(_, e)| e.sig.split('[').next().unwrap_or("")).collect();
+    let alone = |r: &KindRow| r.def.read.is_some() && (!r.entry.cards.is_empty() || (!r.def.only.is_empty() || r.def.names.is_some()) && r.call_of(&|h| h != r.name && made.contains(h)));
     m.row(Part::Flags, rows.iter().map(|r| {
         let has = |x: bool, f: usize| if x { f } else { 0 };
-        has(r.def.is.is_none() && r.facts.is_none(), flag::HEAD) | has(r.facts.is_some(), flag::FACTS) | has(!r.def.unit.is_empty(), flag::UNIT) | has(r.def.read.is_some(), flag::READS) | has(!r.entry.cards.is_empty(), flag::CARDS) | has(r.def.short.is_some(), flag::SHORT)
+        has(r.def.is.is_none() && r.facts.is_none(), flag::HEAD) | has(r.facts.is_some(), flag::FACTS) | has(!r.def.unit.is_empty(), flag::UNIT) | has(r.def.read.is_some(), flag::READS) | has(!r.entry.cards.is_empty(), flag::CARDS) | has(r.def.short.is_some(), flag::SHORT) | has(alone(r), flag::ALONE)
     }));
     m.lists(Part::Below, &(0..rows.len()).map(|k| (0..rows.len()).filter(|j| above[*j].contains(&k)).collect()).collect::<Vec<_>>());
     let mut order: Vec<usize> = (0..rows.len()).filter(|k| !matches!(rows[*k].name, "Any" | "Held")).collect();
