@@ -130,7 +130,11 @@ pub fn picture(cx: &mut Cx, a: &[Expr]) -> R {
     let (t, kind) = asked(cx, a)?;
     if kind == "QR" { return Ok(Out::Eval(Expr::call("QRCode", vec![a[0].clone()]))) }
     let v = lines(&t, kind).or_else(|m| cx.refuse(No::Input, m))?;
-    cx.note(say!("This is a bar code of the kind {kind}. The white margins belong to it. Numbers on goods are given out by GS1: one that you make up may belong to somebody else", kind));
+    cx.note(say!("This is a bar code of the kind {kind}. The white margins belong to it", kind));
+    if !matches!(kind, "Code 128" | "Code 39") { cx.note("Numbers on goods are given out by GS1: one that you make up may belong to somebody else") }
+    if kind == "Code 39" && t.as_bytes().windows(2).any(|w| b"$/+%".contains(&w[0]) && w[1].is_ascii_uppercase()) {
+        cx.note("Readers that are set to the full ASCII form of Code 39 take one of the signs $ / + % together with the capital letter behind it as another sign. Code 128 has no such trap");
+    }
     let at = |x: f64, y: f64| Expr::list(vec![Expr::real(x), Expr::real(y)]);
     let block = |x0: f64, y0: f64, x1: f64, y1: f64| Expr::call("Rectangle", vec![at(x0, y0), at(x1, y1)]);
     let wide = v.iter().map(|w| *w as f64).sum::<f64>();

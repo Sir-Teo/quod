@@ -166,10 +166,13 @@ pub fn fault(cx: &mut Cx, a: &[Expr]) -> R {
     let s = open(cx, &a[0])?;
     // With a time of its own the course has no remark about the time
     let t = match s.until { Some(t) => t, None => guess(cx, &s)? };
-    match cx.attempt(&Expr::call("SimulationPlot", vec![a[0].clone(), real(t, if timed(&s) { "s" } else { "" })]), 100_000_000)? {
-        Err(s) => done(Expr::str(s.text(&|e| e.to_string()))),
-        Ok(_) => done(Expr::str("Nothing: its course can be followed")),
+    let plot = Expr::call("SimulationPlot", vec![a[0].clone(), real(t, if timed(&s) { "s" } else { "" })]);
+    // Quietly first, so that the remarks of the course do not come twice
+    if cx.quietly(&plot, 100_000_000)?.is_some() {
+        let r = sim::run(cx, &s, t)?;
+        return done(Expr::str(if r.run.blown { format!("Near t = {} the values grow beyond all limits or stop to exist", figure(r.run.end)) } else { "Nothing: its course can be followed".into() }));
     }
+    match cx.attempt(&plot, 100_000_000)? { Err(s) => done(Expr::str(s.text(&|e| e.to_string()))), Ok(_) => done(Expr::str("Nothing: its course can be followed")) }
 }
 pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     let s = open(cx, &a[0])?;
