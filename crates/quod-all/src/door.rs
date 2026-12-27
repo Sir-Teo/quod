@@ -267,6 +267,11 @@ fn second(text: &str, p: &Page) -> Option<Link> {
     }
 }
 fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
+    tried(s, text, cx, brain, true)
+}
+/// Without `near` a refusal is left as it is. Where only an answer counts, a search for questions like it would take away one word
+/// after the other again and again, which took minutes for a sentence of a dozen words.
+fn tried(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, near: bool) -> (Asked, By) {
     let whole = text;
     // In front of a question these name one of the older readers
     let named = ["maths:", "math:", "facts:", "everyday:"].iter().any(|n| text.trim_start().to_lowercase().starts_with(n));
@@ -297,8 +302,8 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
                 page.reading.corrected = words;
                 (Asked::done(page), By::Areas)
             }
-            None if named || long || old.page.problem.is_none() => (nearby(s, text, old, cx, brain), By::Before),
-            None => reworded(s, text, &ask, cx, brain).or_else(|| respelt(s, text, cx, brain)).or_else(|| old.page.problem.as_ref().filter(|p| unread(&p.message)).map(|_| page::nearly(&s.reader, &mut session(), text)).filter(answered).map(|p| (Asked::done(Page { query: text.trim().into(), ..with_files(s, &p, show(s, &p)) }), By::Areas))).unwrap_or_else(|| (nearby(s, text, old, cx, brain), By::Before)),
+            None if named || long || old.page.problem.is_none() => (if near { nearby(s, text, old, cx, brain) } else { old }, By::Before),
+            None => reworded(s, text, &ask, cx, brain).or_else(|| respelt(s, text, cx, brain)).or_else(|| old.page.problem.as_ref().filter(|p| unread(&p.message)).map(|_| page::nearly(&s.reader, &mut session(), text)).filter(answered).map(|p| (Asked::done(Page { query: text.trim().into(), ..with_files(s, &p, show(s, &p)) }), By::Areas))).unwrap_or_else(|| (if near { nearby(s, text, old, cx, brain) } else { old }, By::Before)),
         };
     };
     let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.at(k).name)]);
@@ -389,7 +394,7 @@ fn respelt(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> Optio
         return None;
     }
     let t = words.iter().fold(text.to_string(), |t, (w, v)| t.replace(w, v));
-    let (mut a, by) = first(s, &t, cx, brain);
+    let (mut a, by) = tried(s, &t, cx, brain, false);
     if a.page.answer.is_none() {
         return None;
     }
@@ -431,7 +436,7 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
     }
     let mut near: Vec<Link> = vec![];
     if let [(w, v, _)] = &slips(s, text)[..] {
-        let meant: Vec<&String> = v.iter().take(4).filter(|v| first(s, &text.replace(w.as_str(), v), cx, brain).0.page.answer.is_some()).collect();
+        let meant: Vec<&String> = v.iter().take(4).filter(|v| tried(s, &text.replace(w.as_str(), v), cx, brain, false).0.page.answer.is_some()).collect();
         if !meant.is_empty() {
             let v: Vec<&str> = meant.iter().map(|m| m.as_str()).collect();
             p.message = format!("The word \"{w}\" is not known here. Did you mean {}?", v.join(" or "));
@@ -441,7 +446,7 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
     if near.is_empty() && unread(&p.message) && !quod_ask::EXAMPLES.contains(&text) {
         // "New" is a part of a name and no word too many
         let part = |w: &str| matches!(&w.to_lowercase()[..], "new" | "san" | "los" | "las" | "saint" | "st" | "north" | "south" | "east" | "west" | "great");
-        let cuts: Vec<(String, String)> = s.reader.without(text).into_iter().filter(|c| !part(&c.0) && first(s, &c.1, cx, brain).0.page.answer.is_some()).take(2).collect();
+        let cuts: Vec<(String, String)> = s.reader.without(text).into_iter().filter(|c| !part(&c.0) && tried(s, &c.1, cx, brain, false).0.page.answer.is_some()).take(2).collect();
         if let Some((w, rest)) = cuts.first() {
             p.message = format!("This was understood only without the word \"{w}\": \"{rest}\". If that is what you mean, choose it below.");
             near.extend(cuts.iter().map(|c| Link::new(c.1.clone(), c.1.clone())));
