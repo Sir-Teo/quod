@@ -9,6 +9,7 @@ license.workspace = true
 quod-area.workspace = true
 # One line per area. The person who begins a wave adds all its lines at once, so authors never touch this file.
 area-arts = { path = "../../areas/arts" }
+area-belief = { path = "../../areas/belief" }
 area-body = { path = "../../areas/body" }
 area-chance = { path = "../../areas/chance" }
 area-choices = { path = "../../areas/choices" }
@@ -50,6 +51,7 @@ area-maps = { path = "../../areas/maps" }
 area-marrays = { path = "../../areas/marrays" }
 area-measuring = { path = "../../areas/measuring" }
 area-mechanics = { path = "../../areas/mechanics" }
+area-motionlaws = { path = "../../areas/motionlaws" }
 area-models = { path = "../../areas/models" }
 area-molecules = { path = "../../areas/molecules" }
 area-nature = { path = "../../areas/nature" }

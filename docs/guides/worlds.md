@@ -96,6 +96,6 @@ Every world is compared with exact solutions or with a second calculation by oth
 
 ## Not there yet
 
-- Two pendulums joined to each other, and several planets that pull at each other.
+- Several planets that pull at each other. Two pendulums joined to each other are in the guide Laws of motion.
 - Worlds with rules of your own. Manipulate makes a picture of any formula move until then.
 - Two worlds that work on each other.

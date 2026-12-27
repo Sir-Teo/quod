@@ -37,10 +37,12 @@ curves
 vectors
 units
 mechanics
+motionlaws
 engineering
 statistics
 tests
 trials
+belief
 series
 fits
 models
