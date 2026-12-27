@@ -16,7 +16,7 @@ fn sorted(cx: &mut Cx, p: &Points, to: &Expr, how: &Expr, scale: &Expr) -> R<Vec
         Some("Range") => (0..p.wide()).map(|j| { let e = p.x.iter().fold([f64::MAX, f64::MIN], |e, r| [e[0].min(r[j]), e[1].max(r[j])]); if e[1] > e[0] { (q[j] - e[0]) / (e[1] - e[0]) } else { 0.0 } }).collect(),
         _ => q,
     };
-    cx.spend((all.len() * (30 + p.wide())) as u64)?;
+    cx.spend(effort(&[all.len(), 30 + p.wide()]))?;
     let d: Option<Vec<f64>> = all.iter().map(|x| far(how.as_str().unwrap_or(""), x, &q)).collect();
     let Some(d) = d else { return cx.refuse(No::Undefined, "This distance looks at directions, and one of the points has none") };
     let mut v: Vec<(usize, f64)> = d.into_iter().enumerate().collect();

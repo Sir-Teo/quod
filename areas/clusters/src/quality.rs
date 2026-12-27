@@ -4,6 +4,7 @@ use quod_area::forms::{figure, said};
 use quod_area::tables::{Column, Table};
 use quod_area::{draw::num, say, Cx, No, Out, R};
 use quod_expr::Expr;
+use std::{cmp::Ordering, collections::HashMap};
 
 fn word(e: &Expr) -> String {
     e.as_str().map_or_else(|| num(e).map_or_else(|| e.to_string(), figure), String::from)
@@ -11,11 +12,12 @@ fn word(e: &Expr) -> String {
 /// Labels as numbers from 0, and their names in order.
 pub fn classes(e: &Expr) -> (Vec<usize>, Vec<String>) {
     let v: Vec<Expr> = (0..e.len()).filter_map(|k| e.at(k)).collect();
+    // Numbers by their size, and words behind them
     let mut all: Vec<(Option<f64>, String)> = v.iter().map(|x| (num(x), word(x))).collect();
-    all.sort_by(|a, b| match (a.0, b.0) { (Some(x), Some(y)) => x.total_cmp(&y), _ => a.1.cmp(&b.1) });
-    let mut names: Vec<String> = vec![];
-    for x in all { if !names.contains(&x.1) { names.push(x.1) } }
-    (v.iter().map(|x| names.iter().position(|n| *n == word(x)).unwrap_or(0)).collect(), names)
+    all.sort_by(|a, b| match (a.0, b.0) { (Some(x), Some(y)) => x.total_cmp(&y).then_with(|| a.1.cmp(&b.1)), (None, None) => a.1.cmp(&b.1), (x, _) => if x.is_some() { Ordering::Less } else { Ordering::Greater } });
+    let (mut names, mut at) = (vec![], HashMap::new());
+    for (_, x) in all { if !at.contains_key(&x) { at.insert(x.clone(), names.len()); names.push(x) } }
+    (v.iter().map(|x| at[&word(x)]).collect(), names)
 }
 fn frac(a: usize, b: usize) -> Expr {
     Expr::frac(a as i64, b as i64)
@@ -64,7 +66,7 @@ pub fn classifier(cx: &mut Cx, a: &[Expr]) -> R {
     }
     rows.push(rule("mean F1 over the classes", real(crate::kmeans::mean(&f))));
     // Agreement beyond chance, by Cohen
-    let chance: f64 = (0..k).map(|i| t[i].iter().sum::<usize>() as f64 * t.iter().map(|r| r[i]).sum::<usize>() as f64).sum::<f64>() / (n * n) as f64;
+    let chance: f64 = (0..k).map(|i| t[i].iter().sum::<usize>() as f64 * t.iter().map(|r| r[i]).sum::<usize>() as f64).sum::<f64>() / (n as f64 * n as f64);
     if chance < 1.0 { rows.push(rule("kappa of Cohen", real((ok as f64 / n as f64 - chance) / (1.0 - chance)))) }
     cx.note("Precision: of those said to be in a class, how many are. Recall: of those in a class, how many were found. Where one class is rare, a high accuracy says little");
     Ok(findings("ClassifierQuality", a, format!("{ok} of {n} are right, {} %", figure(100.0 * ok as f64 / n as f64)), rows, vec![rule("Accuracy", frac(ok, n))]))
@@ -141,7 +143,8 @@ fn pairs(cx: &mut Cx, a: &[Expr]) -> R<[i64; 4]> {
     let n = same_long(cx, a)?;
     if n > 100_000 { return cx.refuse(No::Unsupported, "At most 100000 labels are compared") }
     let (x, y) = (classes(&a[0]), classes(&a[1]));
-    cx.spend((200 * n + x.1.len() * y.1.len()) as u64)?;
+    cx.spend(200 * n as u64 + effort(&[x.1.len(), y.1.len()]))?;
+    if effort(&[x.1.len(), y.1.len()]) > 10_000_000 { return cx.refuse(No::Unsupported, "These are nearly as many groups as entries. At most ten million pairs of groups are compared") }
     let mut t = vec![vec![0i64; y.1.len()]; x.1.len()];
     for k in 0..n { t[x.0[k]][y.0[k]] += 1 }
     let two = |n: i64| n * (n - 1) / 2;
@@ -165,13 +168,13 @@ pub fn adjusted(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Eval(over(c("Plus", vec![both, minus(chance.clone())]), c("Plus", vec![half, minus(chance)]))))
 }
 fn counts(cx: &Cx, e: &Expr) -> R<Vec<usize>> {
-    let v = (0..e.len()).map(|k| e.at(k)?.as_i64().and_then(|x| usize::try_from(x).ok()).filter(|x| *x < 1 << 40)).collect::<Option<Vec<_>>>();
+    let v = (0..e.len()).map(|k| e.at(k)?.as_i64().and_then(|x| usize::try_from(x).ok()).filter(|x| *x <= 1_000_000_000)).collect::<Option<Vec<_>>>();
     match v { Some(v) if v.iter().any(|x| *x > 0) => Ok(v), _ => cx.refuse(No::Input, "This needs how many there are of each class: 9 yes, 5 no") }
 }
 /// `ClassImpurity[counts]`, by the Gini index.
 pub fn gini(cx: &mut Cx, a: &[Expr]) -> R {
     let v = counts(cx, &a[0])?;
-    let n = Expr::from(v.iter().sum::<usize>() as i64);
+    let n = Expr::from(v.iter().map(|x| *x as i64).sum::<i64>());
     let t = v.iter().map(|x| Expr::call("Times", vec![Expr::from(-1), Expr::call("Power", vec![Expr::call("Times", vec![Expr::from(*x as i64), Expr::call("Power", vec![n.clone(), Expr::from(-1)])]), Expr::from(2)])]));
     cx.note("1 less the squares of the shares: 0 if all are of one class. The Gini coefficient of incomes is something else");
     Ok(Out::Eval(Expr::call("Plus", std::iter::once(Expr::from(1)).chain(t).collect())))
@@ -187,10 +190,12 @@ pub fn gain(cx: &mut Cx, a: &[Expr]) -> R {
     let v = (0..a[0].len()).filter_map(|k| a[0].at(k)).map(|e| counts(cx, &e)).collect::<R<Vec<_>>>()?;
     if v.len() < 2 || v.iter().any(|x| x.len() != v[0].len()) { return cx.refuse(No::Input, "Each part needs the count of every class in the same order: {{2, 3}, {4, 0}, {3, 2}}") }
     let by = a[1].as_str() == Some("Entropy");
+    let size = |x: &[usize]| x.iter().map(|x| *x as f64).sum::<f64>();
+    if v.iter().map(|x| size(x)).sum::<f64>() > 1e9 { return cx.refuse(No::Unsupported, "At most a thousand million things are counted together") }
     let whole: Vec<usize> = (0..v[0].len()).map(|j| v.iter().map(|x| x[j]).sum()).collect();
-    let n = whole.iter().sum::<usize>() as f64;
+    let n = size(&whole);
     let before = crate::forest::impurity(&whole, by);
-    let after = v.iter().map(|x| x.iter().sum::<usize>() as f64 / n * crate::forest::impurity(x, by)).sum::<f64>();
+    let after = v.iter().map(|x| size(x) / n * crate::forest::impurity(x, by)).sum::<f64>();
     cx.note(say!("The {what} is {before} before the question and {after} after it, each part by its size", what = if by { "entropy" } else { "Gini index" }, before = figure(before), after = figure(after)));
     Ok(Out::Done(real(before - after)))
 }

@@ -265,7 +265,7 @@ pub fn kmeans(cx: &mut Cx, a: &[Expr]) -> R {
     if k > different { return cx.refuse(No::Input, if different == 1 { say!("All points are the same, so there is only one group") } else { say!("{k} groups are more than the {n} different points", k, n = different) }) }
     let (d, how) = match given {
         Some(c) if a[2].as_str() == Some("None") => {
-            cx.spend(1000 * (h.x.len() * k * (p.wide() + 1)) as u64)?;
+            cx.spend(effort(&[1000, h.x.len(), k, p.wide() + 1]))?;
             cx.rests_on(Basis::Sampled);
             (lloyd(&h, c), None)
         }

@@ -34,7 +34,7 @@ fn set(cx: &mut Cx, e: &Expr, goal: &Expr, numbers: bool) -> R<Set> {
     let Some(t) = Table::of(e) else { return cx.refuse(No::Input, "This needs a table with named columns") };
     let name = goal.as_str().unwrap_or("");
     t.need(cx, name)?;
-    cx.spend((40 * t.rows * t.columns.len()) as u64)?;
+    cx.spend(effort(&[40, t.rows, t.columns.len()]))?;
     let rows: Vec<usize> = (0..t.rows).filter(|r| t.columns.iter().all(|c| !c.missing(*r))).collect();
     if rows.len() < t.rows { cx.note(say!("{n} of {all} rows have a gap and were left out", n = t.rows - rows.len(), all = t.rows)) }
     if rows.len() < 4 { return cx.refuse(No::Input, "Fewer than four rows without a gap are too few to learn from") }
@@ -74,7 +74,7 @@ fn mixed(goal: &Values, rows: &[usize], entropy: bool) -> f64 {
     }
 }
 pub fn impurity(counts: &[usize], entropy: bool) -> f64 {
-    let n = counts.iter().sum::<usize>().max(1) as f64;
+    let n = counts.iter().map(|c| *c as f64).sum::<f64>().max(1.0);
     let p = counts.iter().filter(|c| **c > 0).map(|c| *c as f64 / n);
     if entropy { -p.map(|p| p * p.log2()).sum::<f64>() + 0.0 } else { 1.0 - p.map(|p| p * p).sum::<f64>() }
 }
@@ -241,7 +241,7 @@ fn way(cx: &mut Cx, a: &[Expr]) -> R<Way> {
 pub fn tree(cx: &mut Cx, a: &[Expr]) -> R {
     let q = set(cx, &a[0], &a[1], false)?;
     let w = way(cx, &a[2..6])?;
-    cx.spend((60 * q.n * q.fields.len() * w.depth.min(12)) as u64 * 4)?;
+    cx.spend(effort(&[240, q.n, q.fields.len(), w.depth.min(12)]))?;
     let all: Vec<usize> = (0..q.n).collect();
     let (t, tie, _) = learn(&q, &w, &all, None);
     let mut e = vec![];
@@ -378,7 +378,7 @@ fn truth(q: &Set, r: usize) -> Expr {
 fn plant(cx: &mut Cx, q: &Set, rows: &[usize], many: usize) -> R<Vec<(Node, Vec<bool>, Vec<f64>)>> {
     let d = q.fields.len();
     let some = if matches!(q.goal.v, Values::Numbers(_)) { d.div_ceil(3) } else { (d as f64).sqrt().floor() as usize }.max(1);
-    cx.spend((many * rows.len() * some * 200) as u64)?;
+    cx.spend(effort(&[many, rows.len(), some, 200]))?;
     let w = Way { depth: 12, least: 1, entropy: false, many: false };
     let mut r = cx.random("forest")?;
     cx.rests_on(Basis::Sampled);
@@ -404,7 +404,7 @@ pub fn forest(cx: &mut Cx, a: &[Expr]) -> R {
         let blind: Vec<Node> = f.iter().filter(|t| !t.1[r]).map(|t| t.0.clone()).collect();
         if !blind.is_empty() { pairs.push((truth(&q, r), ask(&q, &blind, r, &usual(&q, &all)))) }
     }
-    cx.spend((q.n * n * 20) as u64)?;
+    cx.spend(effort(&[q.n, n, 20]))?;
     let mut rows = score(&q, &pairs, &all);
     let mut gain = vec![0.0; q.fields.len()];
     f.iter().for_each(|t| t.2.iter().enumerate().for_each(|(k, g)| gain[k] += g));
@@ -448,12 +448,12 @@ fn judge(cx: &mut Cx, q: &Set, method: &str, train: &[usize], test: &[usize]) ->
     let u = usual(q, train);
     let t: Vec<Node> = match method {
         "RandomForest" => plant(cx, q, train, 100)?.into_iter().map(|t| t.0).collect(),
-        "DecisionTree" => { cx.spend((400 * train.len() * q.fields.len()) as u64)?; vec![learn(q, &Way { depth: 4, least: 1, entropy: false, many: false }, train, None).0] }
+        "DecisionTree" => { cx.spend(effort(&[400, train.len(), q.fields.len()]))?; vec![learn(q, &Way { depth: 4, least: 1, entropy: false, many: false }, train, None).0] }
         _ => {
             // Five neighbours, each column in the scale of the rows that were seen
             let c: Vec<&Vec<f64>> = q.fields.iter().filter_map(|f| if let Values::Numbers(x) = &f.v { Some(x) } else { None }).collect();
             if c.is_empty() { return cx.refuse(No::Input, "Nearest neighbours need columns of numbers") }
-            cx.spend((train.len() * test.len() * (c.len() + 20)) as u64)?;
+            cx.spend(effort(&[train.len(), test.len(), c.len() + 20]))?;
             let by: Vec<f64> = c.iter().map(|x| { let v: Vec<f64> = train.iter().map(|r| x[*r]).collect(); let m = mean(&v); (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (v.len() - 1) as f64).sqrt() }).map(|s| if s > 0.0 { s } else { f64::INFINITY }).collect();
             return Ok(test.iter().map(|r| {
                 let mut d: Vec<(f64, usize)> = train.iter().map(|o| (c.iter().zip(&by).map(|(x, s)| ((x[*r] - x[*o]) / s).powi(2)).sum(), *o)).collect();
@@ -516,7 +516,7 @@ pub fn split(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(share) = num(&a[1]).filter(|s| *s > 0.0 && *s < 1.0) else { return cx.refuse(No::Input, "The share that is kept aside lies between 0 and 1") };
     if t.rows < 2 { return cx.refuse(No::Input, "A table with fewer than two rows cannot be parted") }
     let m = ((t.rows as f64 * share).round() as usize).clamp(1, t.rows - 1);
-    cx.spend((60 * t.rows * t.columns.len()) as u64)?;
+    cx.spend(effort(&[60, t.rows, t.columns.len()]))?;
     let v = mixed_up(cx, t.rows)?;
     let mut both = vec![];
     for part in [&v[m..], &v[..m]] {

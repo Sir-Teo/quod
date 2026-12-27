@@ -29,7 +29,9 @@ fn jacobi(mut m: Vec<Vec<f64>>) -> (Vec<f64>, Vec<Vec<f64>>) {
     }
     let mut order: Vec<usize> = (0..n).collect();
     order.sort_by(|a, b| m[*b][*b].total_cmp(&m[*a][*a]));
-    (order.iter().map(|k| m[*k][*k].max(0.0)).collect(), order.iter().map(|k| (0..n).map(|i| v[i][*k]).collect()).collect())
+    // Points in a plane spread in no third direction; what is left there is only rounding
+    let least = 1e-14 * m.iter().enumerate().fold(0.0, |b, (k, r)| r[k].max(b));
+    (order.iter().map(|k| if m[*k][*k] > least { m[*k][*k] } else { 0.0 }).collect(), order.iter().map(|k| (0..n).map(|i| v[i][*k]).collect()).collect())
 }
 fn work(cx: &mut Cx, a: &[Expr]) -> R<Parts> {
     let p = points(cx, &a[0])?;
@@ -37,7 +39,7 @@ fn work(cx: &mut Cx, a: &[Expr]) -> R<Parts> {
     if d < 2 { return cx.refuse(No::Input, "Principal components need at least two columns of numbers") }
     if d > 200 { return cx.refuse(No::Unsupported, "At most 200 columns are taken") }
     if n < 3 { return cx.refuse(No::Input, "Principal components need at least three points") }
-    cx.spend((n * d * d + 60 * d * d * d) as u64)?;
+    cx.spend(effort(&[n, d, d]) + effort(&[60, d, d, d]))?;
     let c = p.spread();
     let standard = a[1].as_str() == Some("Standard");
     if standard && c.iter().any(|c| c.1 == 0.0) { return cx.refuse(No::Undefined, "One column has the same number everywhere, so it cannot be divided by its spread. Leave it out") }

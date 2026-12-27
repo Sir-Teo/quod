@@ -14,7 +14,7 @@ pub fn dbscan(cx: &mut Cx, a: &[Expr]) -> R {
     let x = scaled(cx, &p, &a[4]);
     let d = table(cx, &x, a[3].as_str().unwrap_or(""))?;
     let n = d.len();
-    cx.spend(3 * (n * n) as u64)?;
+    cx.spend(effort(&[3, n, n]))?;
     // A distance that is the radius but for rounding counts as within
     let near = |i: usize, j: usize| d[i][j] <= r * (1.0 + 1e-12);
     let core: Vec<bool> = (0..n).map(|i| (0..n).filter(|j| near(i, *j)).count() >= least).collect();
@@ -45,7 +45,7 @@ pub fn far_to(cx: &mut Cx, a: &[Expr]) -> R {
     let k = match a[1].as_i64() { Some(k) if k > 0 && k < n as i64 => k as usize, _ => return cx.refuse(No::Input, say!("Each of the {n} points has {m} others, so this number is from 1 to {m}", n, m = n - 1)) };
     let x = scaled(cx, &p, &a[3]);
     let d = table(cx, &x, a[2].as_str().unwrap_or(""))?;
-    cx.spend((20 * n * n) as u64)?;
+    cx.spend(effort(&[20, n, n]))?;
     let mut v: Vec<f64> = d.into_iter().map(|mut r| { r.sort_by(f64::total_cmp); num(&real(r[k])).unwrap_or(r[k]) }).collect();
     v.sort_by(|a, b| b.total_cmp(a));
     cx.note("In the order from far to near. Where the row falls steeply and then runs flat is a good radius for DBSCAN");

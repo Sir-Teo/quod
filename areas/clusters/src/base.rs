@@ -19,6 +19,10 @@ pub fn real(x: f64) -> Expr {
     quod_area::forms::clean(&mut v, x.abs());
     Expr::real(v[0])
 }
+/// The product of sizes as an amount of work. A usize of the browser has 32 bits, and a million rows go beyond them.
+pub fn effort(v: &[usize]) -> u64 {
+    v.iter().fold(1, |a, b| a.saturating_mul(*b as u64))
+}
 pub fn many(n: usize, one: &str) -> String {
     if n == 1 { format!("1 {one}") } else { format!("{n} {one}s") }
 }
@@ -183,8 +187,8 @@ pub fn far(how: &str, u: &[f64], v: &[f64]) -> Option<f64> {
 pub fn table(cx: &mut Cx, x: &[Vec<f64>], how: &str) -> R<Vec<Vec<f64>>> {
     let n = x.len();
     if n > 5000 { return cx.refuse(No::Unsupported, "This method compares every point with every other one, and takes at most 5000 points") }
-    cx.spend((n * n * (x[0].len() + 2)) as u64)?;
-    let _room = cx.room((8 * n * n) as u64)?;
+    cx.spend(effort(&[n, n, x[0].len() + 2]))?;
+    let _room = cx.room(effort(&[8, n, n]))?;
     let mut m = vec![vec![0.0; n]; n];
     for i in 0..n {
         for j in 0..i {

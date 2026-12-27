@@ -80,7 +80,7 @@ fn build(cx: &mut Cx, a: &[Expr]) -> R<Asked> {
     if link == "Ward" && how != "Euclidean" { return cx.refuse(No::Input, "Ward's linkage counts squares around means, which only the Euclidean distance has. Take Average, Single or Complete with another distance") }
     let x = scaled(cx, &p, scale);
     let d = table(cx, &x, how)?;
-    cx.spend((n * n * n) as u64)?;
+    cx.spend(effort(&[n, n, n]))?;
     let t = grow(d, link);
     about(cx, link, &t);
     Ok(Asked { p, t })
@@ -132,7 +132,7 @@ pub fn of_distances(cx: &mut Cx, a: &[Expr]) -> R {
     let link = a[1].as_str().unwrap_or("Average");
     let m = given(cx, &a[0])?;
     let n = m.len();
-    cx.spend((n * n * n) as u64)?;
+    cx.spend(effort(&[n, n, n]))?;
     if link == "Ward" { cx.note("Ward's linkage is right only if these are straight distances of points") }
     let t = grow(m, link);
     about(cx, link, &t);

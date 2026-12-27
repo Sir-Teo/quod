@@ -130,7 +130,7 @@ pub fn question(cx: &mut Cx, a: &[Expr]) -> R {
     if q.len() > 1000 { return cx.refuse(No::Input, "This question is too long") }
     let t = if a[1].as_str().is_some() { cx.value(&Expr::call("SemanticImportString", vec![a[1].clone()]))? } else { a[1].clone() };
     let Some(table) = Table::of(&t) else { return cx.refuse(No::Input, "This text is no table with named columns") };
-    cx.spend((q.len() * table.columns.len() * 20 + table.rows * table.columns.len() * 40) as u64)?;
+    cx.spend(effort(&[q.len(), table.columns.len(), 20]) + effort(&[table.rows, table.columns.len(), 40]))?;
     match plan(cx, q, &t, &table)? {
         Ok(e) => {
             if fold(q).contains("cluster") && e.head_name() == Some("KMeans") && !fold(q).contains("means") { unnamed(cx) }
