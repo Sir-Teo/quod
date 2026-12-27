@@ -200,7 +200,7 @@ fn line(cx: &mut Cx, a: &[Expr], v: &[(Expr, Rat)], c: &Rat, least: Option<i64>)
     let x0 = rem(&(&u * &c.divrem(&g).0), &dx);
     let y0 = (&c - &(&p * &x0)).divrem(&q).0;
     let points = |v: &[P]| Expr::list(v.iter().map(pair).collect());
-    let way = |z: &Int, d: &Int| format!("{z}{}", term(d, "t"));
+    let way = |z: &Int, d: &Int| { let t = term(d, "t"); if !z.is_zero() { format!("{z}{t}") } else if d.is_neg() { t.trim_start().replacen("- ", "-", 1) } else { t.trim_start().replacen("+ ", "", 1) } };
     if let Some(l) = least {
         let l = i(l);
         // x0 + dx t >= l from t0 on; y falls or rises with t

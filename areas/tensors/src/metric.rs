@@ -51,15 +51,19 @@ const MOST: u64 = 60_000;
 /// Simplified, and refused where the formulas grow beyond what anybody could read
 fn neat(cx: &mut Cx, e: Expr) -> R<Expr> {
     if e.size() > MOST { return cx.refuse(No::Unsupported, "The formulas for this metric grow too long. Fewer letters, or numbers in the place of some, may help") }
+    if e.is_atom() { return Ok(e) }
     let v = ask(cx, "Simplify[ff]", &[("ff", &e)])?;
     if v.any(&mut |t| matches!(t.head_name(), Some("Undefined" | "ConditionalExpression")) || ["Indeterminate", "ComplexInfinity"].iter().any(|n| t.is_sym(n))) { return cx.refuse(No::Undefined, "This metric cannot be differentiated or turned round everywhere in its coordinates") }
     rough(cx, &v);
     Ok(v)
 }
-fn plus(v: Vec<Expr>) -> Expr {
+// Most entries of these tables are 0, and what is 0 need not be handed on
+fn plus(mut v: Vec<Expr>) -> Expr {
+    v.retain(|x| !zero(x));
     match v.len() { 0 => Expr::from(0), 1 => v.into_iter().next().unwrap_or_else(Expr::null), _ => Expr::call("Plus", v) }
 }
 fn times(v: &[&Expr]) -> Expr {
+    if v.iter().any(|x| zero(x)) { return Expr::from(0) }
     Expr::call("Times", v.iter().map(|x| (*x).clone()).collect())
 }
 fn minus(e: &Expr) -> Expr {
