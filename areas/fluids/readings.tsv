@@ -110,6 +110,7 @@ cool air at 30 C 60% to 15 C	AirConditioning[{{"temperature" -> Quantity[30, "de
 cool air at 30 C 60% to 200 C	AirConditioning[{{"temperature" -> Quantity[30, "degC"], "humidity" -> 3/5}, {"temperature" -> Quantity[200, "degC"]}}]	
 psychrometric chart	PsychrometricChart[{}]	
 psychrometric chart for 25 C and 50%	PsychrometricPoint[{"temperature" -> Quantity[25, "degC"], "humidity" -> 1/2}]	
+air at 20 C	DryAir[{"temperature" -> Quantity[20, "degC"]}]	
 properties of air at 20 C	DryAir[{"temperature" -> Quantity[20, "degC"]}]	
 properties of air at 300 K and 10 bar	DryAir[{"temperature" -> Quantity[300, "K"], "pressure" -> Quantity[10, "bar"]}]	
 properties of air at 3000 C	DryAir[{"temperature" -> Quantity[3000, "degC"]}]	

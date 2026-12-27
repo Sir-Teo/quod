@@ -3,7 +3,7 @@
 //! Friction by Darcy and Weisbach, smooth flow by Hagen and Poiseuille, turbulent flow by Colebrook and White, as in the
 //! EPANET 2.2 User Manual (US EPA, public domain), chapter 3. Roughness and losses of fittings: the same, tables 3.2 and 3.3.
 use crate::read::{american, get, need, num, rule, si, text, FITTINGS, MATERIALS};
-use crate::{air, digits, done, of, places, steam, watts};
+use crate::{air, digits, done, of, places, steam, water, watts};
 use quod_area::draw::Picture;
 use quod_area::unit::quantity;
 use quod_area::{say, Cx, No, R};
@@ -401,10 +401,15 @@ pub fn chart(cx: &mut Cx, a: &[Expr]) -> R {
     let unit = |q: f64| if most * area(d) < 1e-3 { q * 6e4 } else { q * 1e3 };
     let at = |v: f64| [unit(v * area(d)), (l.loss(v) + l.climb()) / 1e5];
     let end = at(most);
-    let mut p = Picture::new([0.0, end[0]], [at(0.0)[1].min(0.0), end[1].max(0.0) * 1.05]).option("axes", Expr::sym("True")).option("stretch", Expr::sym("True")).line((0..=n).map(|k| at(most * k as f64 / n as f64)), "series1", 2.0);
+    // Without a flow a pipe that falls has a gain already
+    let (low, high) = (at(0.0)[1].min(end[1]).min(0.0), at(0.0)[1].max(end[1]).max(0.0));
+    let tall = high - low;
+    let mut p = Picture::new([-0.11 * end[0], 1.04 * end[0]], [low - 0.12 * tall, high + 0.09 * tall]).option("axes", Expr::sym("True")).option("stretch", Expr::sym("True")).line((0..=n).map(|k| at(most * k as f64 / n as f64)), "series1", 2.0);
     if num(c, "flow").or(num(c, "speed")).is_some() { p = p.disc(at(most / 1.5), 0.012 * end[0], "bad") }
+    for (x, n) in water::ticks(0.0, end[0]) { p = p.line([[x, low], [x, high]], "faint", 0.5).text([x - if x == 0.0 { 0.015 * end[0] } else { 0.0 }, low - 0.075 * tall], n, "dim", -((x == 0.0) as i64)) }
+    for (y, n) in water::ticks(low, high).into_iter().filter(|t| t.1.contains(|c: char| matches!(c, '1'..='9'))) { p = p.line([[0.0, y], [end[0], y]], "faint", 0.5).text([-0.015 * end[0], y], n, "dim", -1) }
     cx.note(BY);
-    done(p.text([end[0] * 0.02, end[1]], "bar", "dim", 1).text([end[0], end[1] * 0.02], if most * area(d) < 1e-3 { "L/min" } else { "L/s" }, "dim", -1).say("The pressure that the pipe takes against the flow. Twice the flow costs nearly four times the pressure").done())
+    done(p.text([end[0] * 0.02, high + 0.055 * tall], format!("bar, against the flow in {}", if most * area(d) < 1e-3 { "L/min" } else { "L/s" }), "dim", 1).say("The pressure that the pipe takes against the flow. Twice the flow costs nearly four times the pressure").done())
 }
 
 #[cfg(test)]

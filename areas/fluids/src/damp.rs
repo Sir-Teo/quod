@@ -2,7 +2,7 @@
 //! chart of a ventilation engineer.
 use crate::air::{self, Air};
 use crate::read::{get, num, rule, si};
-use crate::{digits, done, of, places, watts};
+use crate::{digits, done, of, places, water, watts};
 use quod_area::draw::Picture;
 use quod_area::unit::quantity;
 use quod_area::{say, Cx, No, R};
@@ -189,11 +189,17 @@ pub fn chart(cx: &mut Cx, a: &[Expr]) -> R {
     let (lo, hi) = (states.iter().map(|s| s.t - 273.15).fold(-10.0, f64::min).floor(), states.iter().map(|s| s.t - 273.15).fold(50.0, f64::max).ceil());
     let top = states.iter().map(|s| s.w * 1.15e3).fold(30.0, f64::max);
     let n = cx.fine(80);
-    let mut pic = Picture::new([lo, hi], [0.0, top]).option("axes", Expr::sym("True")).option("stretch", Expr::sym("True"));
-    for f in (1..=10).map(|k| k as f64 / 10.0) {
+    let mut pic = Picture::new([lo - (hi - lo) * 0.07, hi + (hi - lo) * 0.04], [-0.12 * top, 1.09 * top]).option("axes", Expr::sym("True")).option("stretch", Expr::sym("True"));
+    for (x, n) in water::ticks(lo, hi) { pic = pic.line([[x, 0.0], [x, top]], "faint", 0.5).text([x - if x == 0.0 { 0.01 * (hi - lo) } else { 0.0 }, -0.075 * top], n, "dim", -((x == 0.0) as i64)) }
+    for (y, n) in water::ticks(0.0, top).into_iter().skip(1) { pic = pic.text([lo - (hi - lo) * 0.01, y], n, "dim", -1) }
+    // Many lines end close together at the top: a number that would stand on another one is left out
+    let mut last = [f64::MAX; 2];
+    for f in (1..=10).rev().map(|k| k as f64 / 10.0) {
         let l: Vec<[f64; 2]> = (0..=n).map(|k| lo + (hi - lo) * k as f64 / n as f64).filter(|t| f * air::full(t + 273.15) < 0.9 * p).map(|t| [t, 1e3 * air::load(f * air::full(t + 273.15), p)]).take_while(|q| q[1] <= top).collect();
         let end = l[l.len() - 1];
         pic = if f == 1.0 { pic.line(l, "series1", 2.0) } else { pic.line(l, "faint", 1.0) };
+        if (end[0] - last[0]).abs() < 0.12 * (hi - lo) && (end[1] - last[1]).abs() < 0.07 * top { continue }
+        last = end;
         pic = pic.text([end[0] - (hi - lo) * 0.005, end[1] - top * 0.03], format!("{} %", (f * 100.0).round()), "dim", -1);
     }
     if states.len() > 1 { pic = pic.line(states.iter().map(|s| [s.t - 273.15, 1e3 * s.w]), "series2", 2.5) }
@@ -203,7 +209,7 @@ pub fn chart(cx: &mut Cx, a: &[Expr]) -> R {
         let dew = air::dew(air::vapour(s.w, p)) - 273.15;
         if s.w > 1e-6 && dew > lo { pic = pic.line([q, [dew, q[1]]], "series3", 1.0) }
     }
-    pic = pic.text([lo + (hi - lo) * 0.01, top * 0.97], "grams of water for each kg of dry air", "dim", 1).text([hi, top * 0.02], "\u{b0}C", "dim", -1);
+    pic = pic.text([lo, top * 1.055], "grams of water for each kg of dry air, against \u{b0}C", "dim", 1);
     cx.note("The upper line is air that is full of vapour. The thin line from a point to the left ends at its dew point");
     cx.note(BY);
     done(pic.say("Water in the air against its temperature, with lines of the same relative humidity from 10 to 100 %").done())

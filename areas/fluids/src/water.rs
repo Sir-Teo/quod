@@ -210,6 +210,14 @@ pub fn surface(cx: &mut Cx, a: &[Expr]) -> R {
 
 // ---------- tables and charts ----------
 
+/// Four or five round places on an axis, each with its number as people write it.
+pub fn ticks(lo: f64, hi: f64) -> Vec<(f64, String)> {
+    let raw = (hi - lo) / 5.0;
+    let ten = 10f64.powf(raw.log10().floor());
+    let step = [1.0, 2.0, 5.0, 10.0].iter().map(|k| k * ten).find(|s| *s >= raw * 0.999).unwrap_or(raw);
+    let places = (-step.log10().floor()).max(0.0) as usize;
+    ((lo / step - 1e-6).ceil() as i64..).map(|k| k as f64 * step).take_while(|x| *x <= hi + step * 1e-6).take(12).map(|x| (x, format!("{x:.places$}").replace('-', "\u{2212}"))).collect()
+}
 /// Steps that people would choose: 1, 2, 5 and their tens, ten rows or a few more.
 fn steps(lo: f64, hi: f64) -> Vec<f64> {
     let raw = (hi - lo) / 12.0;
