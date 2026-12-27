@@ -69,6 +69,16 @@ pub fn implicit(cx: &mut Cx, a: &[Expr]) -> R {
     let e: Vec<Expr> = out.into_iter().map(|(l, r)| call("Equal", vec![l, r])).collect();
     Ok(Out::Eval(if e.len() == 1 { e[0].clone() } else { Expr::list(e) }))
 }
+/// The curve drawn: a whole turn for angles, and else a piece around 0.
+pub fn picture(cx: &mut Cx, a: &[Expr]) -> R {
+    let eqs = parts(&a[0]).filter(|e| e.len() == 2);
+    let Some((eqs, t)) = eqs.and_then(|e| { let mut v: Vec<Expr> = e.iter().flat_map(|e| e.1.variables()).collect(); v.dedup(); v.sort_by_key(|x| x.to_string()); v.dedup(); (v.len() == 1).then(|| (e, v[0].clone())) }) else { return cx.refuse(No::Unsupported, "The picture is made for two coordinates with one letter") };
+    let turns = eqs.iter().any(|e| e.1.any(&mut |f| matches!(f.head_name(), Some("Sin" | "Cos"))));
+    let ends = if turns { [Expr::from(0), call("Times", vec![Expr::from(2), Expr::sym("Pi")])] } else { [Expr::from(-3), Expr::from(3)] };
+    if !turns { cx.note(say!("Drawn for {t} from -3 to 3", t = t.clone())) }
+    let [from, to] = ends;
+    Ok(Out::Eval(call("ParametricPlot", vec![Expr::list(eqs.into_iter().map(|e| e.1).collect()), Expr::list(vec![t, from, to])])))
+}
 /// Where the curve is only a part of what the equation has: bounds of the coordinates, and a point that is only approached.
 fn ends(cx: &mut Cx, eqs: &[(Expr, Expr)], run: &[Expr], s: &System) -> R<()> {
     let [t] = run else { cx.note("Every point of the surface fulfils this. The other way round the equation may have more points"); return Ok(()) };

@@ -493,7 +493,7 @@ pub const AREA: Area = Area::new("school", "School mathematics", &[
     Entry::rule("LineFromSlope", "the line with this slope through the point", "y - b_ == m_ (x - a_)", "y == m x - m a + b"),
     Entry::rule("RightAngle", "the slope at a right angle is -1 divided by it", "m_", "-1/m"),
     Entry::rule("LevelWhere", "the slope is 0 here", "f_ == 0", "x == a"),
-    Entry::rule("ValuesTaken", "the values y for which there is an x", "y == f_", "y"),
+    Entry::rule("ValuesTaken", "the values that the formula can take", "y == f_", "y"),
     Entry::rule("CrossesAxis", "here the curve meets the axis", "f_ == 0", "x == a"),
     Entry::rule("Piece", "the integral of this piece", "Integrate[f_, x]", "F"),
     Entry::rule("PieceBelow", "this piece lies below, so its area counts without the minus sign", "Integrate[f_, x]", "F"),

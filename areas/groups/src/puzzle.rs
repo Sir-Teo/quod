@@ -143,7 +143,7 @@ pub fn shuffles_back(cx: &mut Cx, a: &[Expr]) -> R {
     let way = a[1].as_str().unwrap_or("Out");
     let of = |w: &str| order(&faro(n, w));
     let (k, other) = (of(way), of(if way == "Out" { "In" } else { "Out" }));
-    cx.note("Perfect shuffles: the deck is cut into two equal halves, and one card of each falls in turn. After ordinary shuffles, which are not exact, a deck does not come back like this");
+    cx.note("Perfect shuffles: the deck is cut into halves, of an odd number one with a card more, and one card of each falls in turn. After ordinary shuffles, which are not exact, a deck does not come back like this");
     cx.note(if way == "Out" { say!("The top card stays on top, an out-shuffle. If it goes to the second place, an in-shuffle, it takes {k}", k = Expr::int(other)) } else { say!("The top card goes to the second place, an in-shuffle. If it stays on top, an out-shuffle, it takes {k}", k = Expr::int(other)) });
     explain(cx, n);
     let half = k.div_floor(&Int::from(2)).0;

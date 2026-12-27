@@ -32,6 +32,7 @@ eliminate the parameter x = 3 cos t, y = 2 sin t
 The equation may have more points than the curve: with x = t^2 there is nothing to the left of 0. The answer says where that is so. A curve such as the cycloid, x = t - sin t, has no equation made of polynomials.
 
 - ImplicitEquation
+- ParametricPicture
 - Eliminate
 
 ## How many solutions
