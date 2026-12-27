@@ -138,6 +138,14 @@ Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one ques
 - **MATLAB-style programs:** small programs with arrays run here, with plots
 - **Formulas as code:** in Python, C, Excel and 13 other languages, and lines of code read back
 - **Small worlds and lessons:** fourteen simulations with sliders, and lessons in which you try first
+- **Statements and sets:** truth tables, always true or not, equivalent or not, Venn drawings, how many are in both
+- **Counting modulo a number:** equations, factors, roots and matrices modulo n and in finite fields
+- **Curves and patterns:** curves with a name, fractals, tilings, knots
+- **Land and solids:** the area of a plot from its corners, points inside or outside, hulls, the nearest shop, solids such as a football
+- **Values over time:** moving averages, trend, season, forecasts with their range, waiting lines, old measures
+- **Experiments and quality:** plans in random order, control charts, capability, samples, how long things last
+- **Groups in data:** clusters, neighbours, decision trees and how good they are, each method by its name
+- **First school years:** number line, fractions, blocks, coins, a clock, and long division as different countries write it
 - **Certificates:** "certificate for 2^127 - 1 is prime" gives a file that a small separate program checks
 - **Other areas:** molecules
 - **Is it always true?** "is it true that (a+b)^2 = a^2 + b^2" gets numbers for which it fails, or a [proof file](proof/README.md) that two small checkers and Lean 4 can read, or "I can't tell". What rests on a law of nature is called *follows*, and the law is named

@@ -28,13 +28,13 @@ The order follows one rule: everyday questions first, and in every early wave so
 
 ## What is there today
 
-The areas of waves 1 to 8 are built and joined, but for `tax`, whose tables need a person who keeps them every year. Counted with `cargo run -p quod-all -- score`:
+The areas of waves 1 to 9 are built and joined, but for `tax`, whose tables need a person who keeps them every year. Counted with `cargo run -p quod-all -- score`:
 
 | Wave | Area | Names | of these planned | Wordings | Examples |
 |---|---|---|---|---|---|
 | 1 | `lists` | 173 | 12 | 255 | 304 |
 | 1 | `strings` | 134 | 18 | 248 | 273 |
-| 1 | `school` | 221 | 40 | 297 | 480 |
+| 1 | `school` | 219 | 38 | 297 | 480 |
 | 1 | `numerals` | 155 | 12 | 284 | 442 |
 | 1 | `figures` | 107 | 2 | 164 | 246 |
 | 1 | `mechanics` | 129 | 1 | 393 | 302 |
@@ -49,7 +49,7 @@ The areas of waves 1 to 8 are built and joined, but for `tax`, whose tables need
 | 2 | `sky` | 59 | 4 | 162 | 98 |
 | 2 | `food` | 37 | 3 | 121 | 107 |
 | 3 | `tables` | 40 | 1 | 2 | 150 |
-| 3 | `chance` | 97 | 2 | 209 | 256 |
+| 3 | `chance` | 96 | 1 | 209 | 256 |
 | 3 | `prices` | 40 | 4 | 95 | 136 |
 | 3 | `words` | 36 | 2 | 101 | 147 |
 | 3 | `heat` | 81 | 1 | 222 | 192 |
@@ -86,15 +86,23 @@ The areas of waves 1 to 8 are built and joined, but for `tax`, whose tables need
 | 7 | `measuring` | 29 | 3 | 67 | 122 |
 | 7 | `models` | 41 | 4 | 28 | 147 |
 | 7 | `feedback` | 54 | 7 | 108 | 133 |
-| 7 | `proofs` | 16 | 0 | 32 | 46 |
-| 8 | `images` | 70 | 7 | 123 | 141 |
-| 8 | `circuits` | 36 | 4 | 79 | 67 |
-| 8 | `fluids` | 64 | 3 | 133 | 179 |
-| 8 | `machines` | 27 | 4 | 41 | 55 |
-| 8 | `marrays` | 5 | 0 | 13 | 42 |
-| 8 | `code` | 18 | 3 | 41 | 58 |
-| 8 | `worlds` | 27 | 3 | 86 | 89 |
-| 8 | `lessons` | 21 | 3 | 40 | 77 |
+| 7 | `proofs` | 23 | 0 | 45 | 67 |
+| 8 | `images` | 75 | 7 | 141 | 163 |
+| 8 | `circuits` | 45 | 4 | 98 | 97 |
+| 8 | `fluids` | 76 | 3 | 161 | 211 |
+| 8 | `machines` | 44 | 4 | 75 | 97 |
+| 8 | `marrays` | 6 | 0 | 14 | 57 |
+| 8 | `code` | 30 | 3 | 68 | 97 |
+| 8 | `worlds` | 34 | 8 | 107 | 100 |
+| 8 | `lessons` | 24 | 3 | 58 | 106 |
+| 9 | `logic` | 43 | 0 | 68 | 110 |
+| 9 | `curves` | 64 | 6 | 117 | 156 |
+| 9 | `regions` | 71 | 4 | 107 | 199 |
+| 9 | `series` | 42 | 2 | 102 | 190 |
+| 9 | `domains` | 53 | 2 | 55 | 115 |
+| 9 | `clusters` | 63 | 3 | 78 | 158 |
+| 9 | `trials` | 48 | 3 | 92 | 209 |
+| 9 | `tiles` | 33 | 2 | 72 | 81 |
 
 `layout` and `plots` look small because the values they add, such as `Style` and `PieChart`, are counted as kinds of things and not as names.
 
@@ -113,6 +121,8 @@ Of wave 7 these are left: income tax as a whole (`tax`): every country has rules
 Still to come with wave 3: joining the readers of the older crates into the areas that now answer the same questions, and retiring them; and a pass over the questions that Ask reads in an odd way, whose answers now say what was read.
 
 Of wave 8 these are left: reading a text in a picture, naming what it shows, faces, taking away a background, turning points into lines and drawings into points, which are refused with a sentence, the first four because nothing in Quod guesses (`images`); signals of any shape in time, the gain for small signals, noise, and gates (`circuits`); refrigerants and their cycles, until a person has read the licence and the papers of the coefficients, and open channels (`fluids`); bodies in space, dry friction, dead times and files of Modelica (`machines`); complex numbers, lists of structs, tables, patterns of texts, files, pictures with three axes and differential equations in the notation of MATLAB, and files of its own kind (`marrays`); running a program in other languages than that one, writing a program for a wish, and filters as code (`code`); a double pendulum and worlds with rules of one's own (`worlds`); profiles that leave functions out, lessons in other languages than English, lessons put together by a teacher, and a teacher who has read the twenty that are there (`lessons`). The results of MATLAB code were compared with NumPy where both mean the same, not with MATLAB or GNU Octave, which were not at hand.
+
+Of wave 9 these are left: proofs of statements over sets of any kind and with quantifiers inside each other, and circuits of gates (`logic`); numbers written by the powers of a prime, polynomials in several letters modulo others, and elliptic curves (`domains`); the functions of Meijer, Mathieu, Heun, Struve and Lerch, links, and a knot from the crossings of its drawing (`curves`); solids put together or cut out of each other, cells as a mesh, meshes of regions that a rule gives, and dividing land into equal parts (`regions`); ARIMA models and differential equations with chance in them (`series`); a Weibull distribution fitted to times of failure, plans that a computer searches, and the printed tables of standards, which are protected (`trials`); mixtures of normal curves, support vectors and boosting (`clusters`); shapes with mirror lines and bars for ratios (`tiles`). A random walk and a season whose length nobody names are refused or not understood.
 
 No person has read an entry of these areas yet, so their answers count as "checked" unless the checker proved them or the kernel's own functions gave them. Reading them is the next thing that somebody can do for Quod. Begin with `body`, with the entries of `electricity` that wait for an electrician and with the dose in `nuclei`, then with the 26 laws in `crates/quod-prove/src/laws.txt`, because proofs rest on their wording, then with entries where a mistake costs something: the strengths of materials and the threads in `engineering`, concrete, paint and electricity in `home`, nutrients in `food`, the chance to live to an age in `society`. In `people` the file `inventions.txt` was written by hand and has the thinnest sources, the numbers of speakers in `places` are totals over countries and rough, and the word parts and lists of forms in `words` were written by hand too. In `chronicle` some 490 events have dates, winners or remarks by hand (`tools/events.txt`), and in `sport` the rules and sizes were written down from the books of rules. In `sport` the medals of the Games of 2022 and 2024 were looked up one by one on a page that names no licence; whether such figures may stand in the table is a question for the owner. `quod-all review NAME` lists what waits.
 
@@ -136,7 +146,7 @@ Counted from three maps: the names of functions weighted by how often public Mat
 | 10 | 97 % | 91 % | 91 % |
 | 11 | 97 % | 91 % | 94 % |
 
-The table is a forecast that counts a subject as soon as its area is there. What people get today is counted by asking: `cargo run -p quod-all -- everyday` puts the 1,421 questions of `tests/ask/everyday.tsv` to the page and compares the answers with truths that were worked out elsewhere. With wave 4 came 14 questions about practising, with wave 5 twenty about graphs, families and constructions, with wave 6 nineteen about sheets and best choices, with wave 8 those of its own areas; and for a name typed alone, such as that of Marie Curie, the first card counts as part of the answer, because the answer itself is only the name. The questions are our own words, short notes and whole sentences, each subject with as many as fits how often it is asked. Those whose area is still to come count as well.
+The table is a forecast that counts a subject as soon as its area is there. What people get today is counted by asking: `cargo run -p quod-all -- everyday` puts the 1,704 questions of `tests/ask/everyday.tsv` to the page and compares the answers with truths that were worked out elsewhere. With wave 4 came 14 questions about practising, with wave 5 twenty about graphs, families and constructions, with wave 6 nineteen about sheets and best choices, with waves 8 and 9 those of their own areas, about word problems, tables on one line and proofs; and for a name typed alone, such as that of Marie Curie, the first card counts as part of the answer, because the answer itself is only the name. The questions are our own words, short notes and whole sentences, each subject with as many as fits how often it is asked. Those whose area is still to come count as well.
 
 | | Asked | Right | Refused | Not understood | Wrong |
 |---|---|---|---|---|---|
@@ -149,10 +159,11 @@ The table is a forecast that counts a subject as soon as its area is there. What
 | All, after wave 6 | 1,324 | 1,227 (92 %) | 33 | 64 | 0 |
 | All, after wave 7 | 1,324 | 1,245 (94 %) | 33 | 46 | 0 |
 | All, after wave 8 | 1,421 | 1,351 (95 %) | 35 | 35 | 0 |
-| of these the 66 areas that are there | 1,388 | 1,329 (95 %) | 35 | 24 | 0 |
-| and those still to come | 33 | 22 (66 %) | 0 | 11 | 0 |
+| All, after wave 9 | 1,704 | 1,634 (95 %) | 39 | 31 | 0 |
+| of these the 74 areas that are there | 1,683 | 1,621 (96 %) | 38 | 24 | 0 |
+| and those still to come | 21 | 13 (61 %) | 1 | 7 | 0 |
 
-`quod-all everyday NAME` shows the questions of one area that have no right answer, and `quod-all everyday each` every question. Whoever builds an area begins there. The rules of the reader and the areas of waves 2 to 8 were written with this list in sight, so it says how much of the everyday is covered, and nothing about questions that nobody thought of. For those, 200 fresh questions with their answers were put to wave 7 once, before anything was repaired after them: 177 right, 1 refused, 21 not understood, 1 wrong. The wrong one, the angle of a slope of 1 in 12, and most of the others are repaired since. Another 200 were put to wave 8 in the same way: 165 right, 3 refused, 31 not understood, 1 wrong. The wrong one, *how many litres per 100 km is 40 mpg*, which was answered in gallons, and 26 of the others are repaired since.
+`quod-all everyday NAME` shows the questions of one area that have no right answer, and `quod-all everyday each` every question. Whoever builds an area begins there. The rules of the reader and the areas of waves 2 to 9 were written with this list in sight, so it says how much of the everyday is covered, and nothing about questions that nobody thought of. For those, 200 fresh questions with their answers were put to wave 7 once, before anything was repaired after them: 177 right, 1 refused, 21 not understood, 1 wrong. The wrong one, the angle of a slope of 1 in 12, and most of the others are repaired since. Another 200 were put to wave 8 in the same way: 165 right, 3 refused, 31 not understood, 1 wrong. The wrong one, *how many litres per 100 km is 40 mpg*, which was answered in gallons, and 26 of the others are repaired since. After wave 9 it was 206 questions: 173 right, 4 refused, 25 not understood, 4 wrong. In the wrong ones a tax was asked for and the price without it was given, a rise and then a fall of 20 % was taken for something else, a temperature below absolute zero was converted, and arrangements of letters were taken for words of the dictionary. These four and 26 of the others are repaired since.
 
 Of the 466 features 58 are refused on purpose, and 77 wait without a wave.
 

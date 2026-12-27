@@ -65,6 +65,13 @@ They share one engine and one kind of result. Any answer of Ask opens as a noteb
 | Programs with arrays in the notation of MATLAB | the original | first version: the everyday functions and plots of a small program, computed by Quod itself; no classes, windows or toolboxes |
 | Formulas as code | broad | first version: formulas and fits written for 16 languages, and lines of those languages read back with the meaning they have there |
 | Small worlds and lessons | broad in products for schools | first versions: fourteen simulations with sliders and their equations, twenty lessons with hints, marking and notes for the teacher |
+| Statements, sets, residues, finite fields | deep | first versions: truth tables, normal forms, Venn drawings, counting with sets; arithmetic, equations, polynomials and matrices modulo a number or over a finite field. No p-adic numbers |
+| Curves with a name, fractals, tilings, knots | very broad | first version: named curves and surfaces with their equations, lengths and areas; fractals, tilings, polynomials of knots, zeros and integrals of special functions |
+| Regions and meshes | very deep | first version: plots of land, membership, area, hulls, triangles, cells, solids with a name, meshes from files. Solids are not cut out of each other yet |
+| Values over time, waiting lines | deep | first version: averages, trend, season, forecasts with a range, Markov chains, desks and queues, measures of former times. No ARIMA |
+| Experiments and quality | broad in special programs | first version: plans, control charts, capability, gauges, sampling, how long things last |
+| Groups and rules learned from data | very broad | first version, each method by its name: k-means, trees of clusters, density, neighbours, principal components, decision trees and forests, and how good they are on new rows. No neural networks |
+| Pictures for the first school years | other products | first version: number line, fractions, blocks, tiles, clock, coins and the written methods, which can be pulled |
 | Live feeds: weather, markets, sport | licensed data | not planned; needs paid sources and a server |
 
 ## Projects that stand alone
@@ -77,7 +84,7 @@ The number library, the plotter, the checker, the fact packs and the notebook fo
 2. **The foundation.** One kernel that every engine is written against, before any of them is joined to it: fast exact numbers, compact expressions, packed arrays, a real evaluator, assumptions, and results that carry their conditions and evidence.
 3. **Ask**: the new engines joined behind one box. The page is there: live graphs, steps, sources, links, use without a connection. Next: more questions understood.
 4. **Notebook** with live 2D and 3D graphics, and single-file documents.
-5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out. Waves 1 to 8 are built, but for income tax.
+5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out. Waves 1 to 9 are built, but for income tax.
 6. **Depth**, area by area after that, with a published score: solved, refused, wrong.
 
 "Better than Mathematica" is a claim to be earned with that score, so it is not made anywhere yet.
