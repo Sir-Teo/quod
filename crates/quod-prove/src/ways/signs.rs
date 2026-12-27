@@ -170,7 +170,7 @@ impl Prover<'_, '_> {
         None
     }
     /// The product `by` of what is divided by, squared where its sign is not known; and by t = something without fractions
-    fn cleared(&mut self, t: &Term) -> Option<(Term, Fact, Term)> {
+    pub(super) fn cleared(&mut self, t: &Term) -> Option<(Term, Fact, Term)> {
         let mut atoms = Atoms::sorted(&[t]);
         let p = atoms.poly(t)?;
         let mut by: Option<Term> = None;

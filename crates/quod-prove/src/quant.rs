@@ -146,7 +146,7 @@ impl Form {
     }
 }
 /// F[n] as n!, F[n + 1] as (n + 1)!
-fn with_mark(text: &str, f: &str) -> String {
+pub(crate) fn with_mark(text: &str, f: &str) -> String {
     let mut out = text.to_string();
     while let Some(k) = out.find(f) {
         let Some(end) = out[k..].find(']').map(|e| k + e) else { break };

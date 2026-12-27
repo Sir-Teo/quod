@@ -1,6 +1,7 @@
 //! The ways to prove. A [`Prover`] holds what is supposed and known at a place of the proof and takes the goal apart from the
 //! outside; the ways do the rest. A way that does not get there gives None, and what it wrote does not come into the file.
 pub mod algebra;
+mod bounded;
 mod descent;
 mod divides;
 pub mod equal;
@@ -152,7 +153,7 @@ impl<'a, 'b> Prover<'a, 'b> {
             let b = self.solve(&q)?;
             return Some(self.w.both(&a, &b));
         }
-        if let Some([t]) = goal.of("Real") { let t = t.clone(); return self.real(&t).or_else(|| { self.powers(goal); self.sums(goal); self.growth(goal, false); self.calls(goal); self.real(&t) }).or_else(|| self.real_by_rule(&t)) }
+        if let Some([t]) = goal.of("Real") { let t = t.clone(); return self.real(&t).or_else(|| { self.powers(goal); self.sums(goal); self.growth(goal, false); self.calls(goal); self.real(&t) }).or_else(|| self.real_by_rule(&t)).or_else(|| self.real_sum(&t)) }
         if let Some([t]) = goal.of("Nat") { let t = t.clone(); return self.nat(&t).or_else(|| { self.sums(goal); self.natural(&t) }) }
         if let Some([p]) = goal.of("~") {
             // Not (p and q), not (p or q): the parts are supposed, and that cannot be
@@ -179,6 +180,7 @@ impl<'a, 'b> Prover<'a, 'b> {
         self.sums(goal);
         self.calls(goal);
         if let Some(f) = self.by_growth(goal) { return Some(f) }
+        if let Some(f) = self.bounded_sum(goal) { return Some(f) }
         self.direct(goal).or_else(|| self.neither_larger(goal)).or_else(|| self.by_primes(goal)).or_else(|| self.by_cases(goal)).or_else(|| self.by_wholes(goal)).or_else(|| self.with_values(goal)).or_else(|| self.induction(goal))
     }
     /// With what a letter is known to be in its place: an odd n is 2 k + 1, and then the goal is about k

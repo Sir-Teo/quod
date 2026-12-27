@@ -26,7 +26,7 @@ fn above(v: &[(i64, Rat)]) -> Option<Rat> {
     (top < Rat::from(100_000)).then_some(top)
 }
 /// The values of n! and of sums, from 0 on
-type Table = HashMap<Term, Vec<Rat>>;
+pub(super) type Table = HashMap<Term, Vec<Rat>>;
 impl Prover<'_, '_> {
     /// `there is N such that for all n > N ...`
     pub(super) fn from_there_on(&mut self, goal: &Term) -> Try {
@@ -332,7 +332,7 @@ impl Prover<'_, '_> {
         (t, list)
     }
     /// What is known of the size of the powers and of n! in t
-    fn sizes(&mut self, n: &Term, t: &Term) {
+    pub(super) fn sizes(&mut self, n: &Term, t: &Term) {
         let mut powers = vec![];
         powers_in(t, &mut powers);
         for (b, k) in powers {
@@ -344,21 +344,21 @@ impl Prover<'_, '_> {
         }
         if self.nat(n).is_some() { for (f, v) in self.table(t) { if v.get(5).is_some_and(|v| *v == Rat::from(120)) { if let Some(f) = self.solve(&nn(&minus(&f.apply(n), n))) { self.know(&f); } } } }
     }
-    /// The first 500 values of each function in t that has a rule
-    fn table(&self, t: &Term) -> Table {
+    /// The first 500 values of each function in t that has a rule, and of those that its rule speaks of
+    pub(super) fn table(&self, t: &Term) -> Table {
         let mut out = Table::new();
-        for r in &self.cx {
-            let Some((f, v, next)) = r.says.binds("all").and_then(|(v, b)| { let [_, e] = b.of("=>")?; let [l, next] = e.of("=")?; let Node::Apply(f, _) = l.node() else { return None }; (f.as_name().is_some() && t.has(f)).then(|| (f.clone(), v, next.clone())) }) else { continue };
-            let Some(first) = self.cx.iter().find_map(|e| { let [l, r] = e.says.of("=")?; if *l == f.apply(&number(0)) { r.as_number().cloned() } else { None } }) else { continue };
-            let (call, now) = (f.apply(&name(&v)), name("ua"));
-            let next = next.swap(&call, &now);
+        let rules: Vec<_> = self.cx.iter().filter_map(|r| { let (v, b) = r.says.binds("all")?; let [_, e] = b.of("=>")?; let [l, next] = e.of("=")?; let Node::Apply(f, _) = l.node() else { return None }; f.as_name()?; Some((f.clone(), v, next.clone())) }).collect();
+        let mut wanted: Vec<usize> = (0..rules.len()).filter(|k| t.has(&rules[*k].0)).collect();
+        while let Some(k) = (0..rules.len()).find(|k| !wanted.contains(k) && wanted.iter().any(|w| rules[*w].2.has(&rules[*k].0))) { wanted.insert(0, k); }
+        for (f, v, next) in wanted.into_iter().map(|k| &rules[k]) {
+            let Some(first) = self.cx.iter().find_map(|e| { let [l, r] = e.says.of("=")?; if *l == f.apply(&number(0)) { valued(r, v, 0, &out) } else { None } }) else { continue };
+            let next = next.swap(&f.apply(&name(v)), &name("ua"));
             let mut list = vec![first];
-            while list.len() < 501 { let Some(x) = value(&next, &vec![(v.clone(), (list.len() as i64 - 1).into()), ("ua".into(), list[list.len() - 1].clone())]) else { break }; list.push(x); }
-            out.insert(f, list);
+            while list.len() < 501 { let Some(x) = valued(&next.swap(&name("ua"), &number(list[list.len() - 1].clone())), v, list.len() as i64 - 1, &out) else { break }; list.push(x); }
+            out.insert(f.clone(), list);
         }
         out
     }
-
     pub(super) fn has_table(&self, t: &Term) -> bool { self.cx.iter().any(|r| r.says.binds("all").is_some_and(|(_, b)| b.of::<2>("=>").is_some_and(|[_, e]| e.of::<2>("=").is_some_and(|[l, _]| matches!(l.node(), Node::Apply(f, _) if f.as_name().is_some() && t.has(f)))))) }
 
     // ---------- no limit ----------
@@ -553,7 +553,7 @@ struct Quotient { from: i64, most: Rat, left: Term, down: Term, grows: (Term, Te
 /// Everything before the last part of `p and (q and r)`, and that part
 fn last_of(t: &Term, front: &mut Vec<Term>) -> Term { let mut t = t.clone(); while let Some([p, q]) = t.of("&") { let q = q.clone(); front.push(p.clone()); t = q; } t }
 /// t with k in the place of the letter x, worked out. The functions have their values from the table
-fn valued(t: &Term, x: &str, k: i64, table: &Table) -> Option<Rat> {
+pub(super) fn valued(t: &Term, x: &str, k: i64, table: &Table) -> Option<Rat> {
     let mut t = t.swap(&name(x), &number(k));
     for (f, v) in table {
         let mut list = vec![];
@@ -563,7 +563,7 @@ fn valued(t: &Term, x: &str, k: i64, table: &Table) -> Option<Rat> {
     value(&t, &vec![])
 }
 /// t = N/D, with the product of what is divided by as D
-fn fraction(t: &Term) -> Option<(Term, Term)> {
+pub(super) fn fraction(t: &Term) -> Option<(Term, Term)> {
     let mut a = Atoms::default();
     let p = a.poly(t)?;
     let below: Vec<(usize, Term, u32)> = a.0.iter().enumerate().filter_map(|(k, t)| Some((k, t.of::<1>("inv")?[0].clone(), p.degree(k) as u32))).filter(|x| x.2 > 0).collect();

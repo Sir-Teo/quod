@@ -471,7 +471,7 @@ fn against(s: &Statement) -> Option<(String, File)> {
 /// F(n) is n! where F stands for the factorial
 fn factorials(t: &str, l: &Lowered) -> String {
     let Some(f) = l.sums.iter().find(|s| s.next.of::<2>("*").is_some_and(|[_, b]| matches!(b.node(), term::Node::Apply(g, _) if g.is(&s.name)))) else { return t.into() };
-    let (open, mut t) = (format!("{}(", f.name), t.to_string());
+    let (open, mut t) = (format!("{}(", f.name), quant::with_mark(t, &format!("{}[", f.name)));
     while let Some(k) = t.find(&open) {
         let (mut depth, from) = (1, k + open.len());
         let Some(end) = t[from..].char_indices().find(|c| { depth += match c.1 { '(' => 1, ')' => -1, _ => 0 }; depth == 0 }).map(|c| from + c.0) else { return t };
