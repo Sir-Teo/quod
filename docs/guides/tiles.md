@@ -131,4 +131,4 @@ ColumnDifference[503, 278, Form -> "Austrian"]
 
 ## Not there yet
 
-Mirror lines and ratio bars. For exercises with marks see [Practice](practice.md).
+Mirror lines and ratio bars. Exercises with marks have a guide of their own, called Exercises.
