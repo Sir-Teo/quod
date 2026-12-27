@@ -114,7 +114,8 @@ function look() {
       await p.fill('#q', q);
       await p.press('#q', 'Enter');
       await answered(p, q);
-      const got = await p.evaluate(() => ({ text: now.page.answer ? now.page.answer.lines.map(l => l.text).join('\n') : null, kinds: [...now.page.cards, ...now.cards].map(c => c.kind), why: now.why, drawn: !document.querySelector('.pending') }));
+      // A table that is laid out, such as that of truth values, is the result itself and stands in a card
+      const got = await p.evaluate(want => ({ text: now.page.answer ? now.page.answer.lines.map(l => l.text).join('\n') : want !== null && now.page.cards[0]?.title === 'Result' ? document.querySelector('main').innerText : null, kinds: [...now.page.cards, ...now.cards].map(c => c.kind), why: now.why, drawn: !document.querySelector('.pending') }), want);
       if (got.why) fault(q, got.why);
       if (want === null ? got.text !== null : !(got.text || '').includes(want) && got.text !== null || got.text === null) fault(q, `the result is ${got.text}`);
       if (kind && !got.kinds.includes(kind)) fault(q, `no card of the kind ${kind} among ${got.kinds}`);
