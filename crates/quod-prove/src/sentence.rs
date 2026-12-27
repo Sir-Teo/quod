@@ -156,9 +156,11 @@ fn rooted(t: &str) -> Option<(String, Option<String>)> {
     let (root, n) = [("square root", 2), ("cube root", 3), ("third root", 3), ("fourth root", 4), ("fifth root", 5)].iter().find_map(|(w, n)| {
         let r = what.strip_suffix('s').unwrap_or(what);
         r.strip_suffix(w).map(|r| (r.to_string(), *n))
-    }).or_else(|| ["perfect square", "square", "square number", "perfect squares", "squares", "square numbers"].contains(&what).then(|| ("natural ".to_string(), 2)))?;
+    }).or_else(|| ["square of a real number", "square of a number", "square of a real"].contains(&what).then(|| ("real ".to_string(), 2))).or_else(|| ["perfect square", "square", "square number", "perfect squares", "squares", "square numbers"].contains(&what).then(|| ("natural ".to_string(), 2)))?;
     let (kind, k) = sort(&root)?;
-    let who = who.strip_suffix('s').unwrap_or(who);
+    // "every real number x >= 0 has a real square root"
+    let who = [("x > 0", "positive "), ("x >= 0", "non-negative "), ("x ≥ 0", "non-negative "), ("x < 0", "negative "), ("x", "")].iter().find_map(|(w, k)| who.strip_suffix(w).filter(|r| r.ends_with(' ')).map(|r| format!("{k}{}", r.trim()))).unwrap_or(who.into());
+    let who = who.strip_suffix('s').unwrap_or(&who);
     let (of, x, more) = match who {
         "number" => ("real", "x", None),
         "real number" => ("real", "x", Some("")),

@@ -45,7 +45,7 @@ false	1 + 2 + ... + n = n^2/2	n=1: 1 and 1/2
 does not follow	by Newton's second law: work to bring m from rest to v is 2 m v^2	m=2 kg, v=3 m/s: 9 J and 36 J
 does not follow	by steady braking: twice the speed needs twice the way	a=1 m/s^2: 2 m from 2 m/s and 8 m from 4 m/s
 cannot tell	every even number above 2 is a sum of two primes	10,000
-not read	sin(x+y) = sin x + sin y	sin
+false	sin(x+y) = sin x + sin y	x=1, y=1: 0.9093 and 1.6829
 asked back	1/2x = x/2	(1/2) x and 1/(2 x)
 a source says	the population of France is 68 million
 
@@ -1290,8 +1290,8 @@ false	prove |x| > 0 for all real x
 false	prove 2x > x for all real x
 false	prove x + 1/x > 2 for all x > 0
 not read	prove floor(x+y) = floor(x) + floor(y)
-not read	prove sin(2x) = 2 sin(x)
-not read	prove sin(x+y) = sin x + sin y
+false	prove sin(2x) = 2 sin(x)
+false	prove sin(x+y) = sin x + sin y
 refuted	prove ln(x+y) = ln x + ln y
 false	prove (-1)^n = -1 for all n
 false	prove 1 = 2
@@ -1547,12 +1547,10 @@ proved	the sequence 2^n goes to infinity
 proved	lim n->infinity 1/2^n = 0
 proved	lim x->2 (x^2-4)/(x-2) = 4
 proved	the sequence n/(n+1) converges
-refuted	the sequence n converges
 proved	the limit of 1/(x-3) as x goes to infinity is 0
 proved	the sequence (n^2+1)/(n^2+3) converges to 1
 proved	limit of (1 + 1/n) as n goes to infinity is 1
 cannot tell	limit of (1 + 1/n)^n as n goes to infinity is 3
-refuted	the limit of 1/x as x goes to 0 is 0
 proved	the limit of 1/n^3 is 0
 proved	x^2 goes to infinity as x goes to infinity
 proved	x^3 goes to infinity as x goes to infinity
@@ -1630,6 +1628,8 @@ proved	for every real x > 0 there is a natural n with n < x
 proved	ln(x) >= 1 - x for all x > 0 and ln(x) > 0
 
 ## the sixth slice: false
+refuted	the limit of 1/x as x goes to 0 is 0
+refuted	the sequence n converges
 # Quantifiers in the wrong order, 0, empty sets, divisions, and what looks like a rule
 refuted	there is a natural number m such that for every natural number n, m > n
 refuted	for every whole number n there is a whole number k with n = 2k
@@ -1651,7 +1651,7 @@ false	the product of two increasing functions is increasing
 refuted	ln(a + b) = ln a + ln b
 false	sqrt(a + b) = sqrt(a) + sqrt(b)
 false	if a > b then a^2 > b^2
-cannot tell	the sequence (-1)^n converges
+refuted	the sequence (-1)^n converges
 refuted	the points (0,0), (1,1), (2,3) lie on one line
 refuted	the limit of 2x + 1 as x goes to 3 is 8
 no statement	a body falls twice as far in twice the time
@@ -1715,7 +1715,7 @@ refuted	for every epsilon > 0 there is a natural number N such that for all natu
 refuted	for every real M there is a natural number N such that for all natural n > N: 1/n > M
 refuted	1/n converges to 1
 refuted	the limit of (3n^2 + n)/(n^2 + 1) as n goes to infinity is 4
-cannot tell	the limit of 1/x as x goes to infinity is 1
+refuted	the limit of 1/x as x goes to infinity is 1
 refuted	the sequence 1/n goes to infinity
 refuted	lim x->2 (x^2-4)/(x-2) = 0
 refuted	the sequence n converges to 5
@@ -2024,14 +2024,14 @@ refuted	the limit of (2n+1)/n as n goes to infinity is 1
 refuted	the limit of n/(n+1) as n goes to infinity is 0
 refuted	the sequence n^2 converges to 0
 refuted	1/2^n converges to 1
-no statement	-n goes to infinity
-no statement	1/n goes to infinity
+refuted	-n goes to infinity
+refuted	1/n goes to infinity
 refuted	the limit of (x^2-1)/(x-1) as x goes to 1 is 1
 refuted	the limit of x^2 as x goes to 2 is 5
 refuted	there is N such that for all n > N: 1/n > 1
 refuted	there is N such that for all n > N: 1/n = 0
 refuted	for every e > 0 there is d > 0 such that for all x: if |x| < d then |x + 1| < e
-cannot tell	(-1)^n converges to 1
+refuted	(-1)^n converges to 1
 false	A union B = A
 false	A intersect B = A
 false	A is a subset of A intersect B
@@ -2203,8 +2203,13 @@ proved	the sequence n^3/n! converges to 0
 proved	the sequence n^5/2^n converges to 0
 proved	x^2 has no limit as x goes to infinity
 proved	x^3 has no limit as x goes to infinity
-refuted	every natural number has a natural square root
+asked back	every number is the square of a number
+proved	every real number x >= 0 has a real square root
+proved	every positive number is a square of a real number
+proved	for every eps > 0 there is a natural number N with 1/N < eps
 ## the seventh slice: false
+refuted	every natural number has a natural square root
+refuted	every real number x < 0 has a square root
 no statement	1 + 1/2 + 1/4 + 1/8 + ... = 2
 cannot tell	1 + 1/4 + 1/9 + ... + 1/n^2 < 1.645
 cannot tell	if F(0) = 0, F(1) = 1 and F(n+2) = F(n+1) + F(n) then F(n) > 0 for all n >= 1
