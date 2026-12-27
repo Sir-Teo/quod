@@ -72,7 +72,7 @@ pub fn domain(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches(['?', '.']).trim();
     if let Some(inner) = t.strip_prefix('(').and_then(|t| t.strip_suffix(')')).filter(|t| lead(t, &["mod"]).is_some()) { return domain(inner) }
     let whole = |t: &str| Int::parse(t.trim()).filter(|n| *n > Int::ONE);
-    if let Some(r) = lead(t, &["modulo ", "mod ", "mod", "modulus ", "with modulus ", "in arithmetic modulo ", "in mod "]) { return Some(modulo(whole(r)?)) }
+    if let Some(r) = lead(t, &["modulo ", "mod ", "mod", "modulus ", "with modulus ", "in arithmetic modulo ", "in mod "]) { return Some(modulo(Int::parse(r.trim()).filter(|n| !n.is_neg())?)) }
     let named = lead(t, &["over the ", "over ", "in the ", "in ", "on "]);
     let r = named.unwrap_or(t);
     let r = lead(r, &["the field ", "field ", "the ring of ", "ring of ", "the ring ", "ring ", "galois field ", "finite field ", "the finite field ", "the galois field "]).unwrap_or(r).trim();

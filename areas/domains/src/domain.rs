@@ -36,9 +36,8 @@ pub fn is(e: &Expr) -> bool {
     let Some(a) = e.args_of("Domain") else { return false };
     let big = |e: &Expr| e.as_int().is_some_and(|n| *n > Int::ONE);
     match (a.first().and_then(|t| t.as_str()), a) {
-        (Some("Modulo"), [_, n]) => big(n),
-        // No field has this many elements, which the answer says
-        (Some("Field"), [_, n]) => n.as_int().is_some_and(|n| !n.is_neg()),
+        // Modulo 0, or a field with 6 elements: the answer says why there is none
+        (Some("Modulo" | "Field"), [_, n]) => n.as_int().is_some_and(|n| !n.is_neg()),
         (Some("Field"), [_, p, m]) => big(p) && m.is_list() && m.len() > 2 && items(m).iter().all(|c| c.as_int().is_some_and(|c| !c.is_neg())),
         (Some("Numbers"), [_, w]) => matches!(w.as_str(), Some("Q" | "R" | "C")) || w.is_list() && !w.is_empty(),
         _ => false,
@@ -78,6 +77,8 @@ pub fn open(cx: &mut Cx, e: &Expr) -> R<Dom> {
         (Some("Modulo"), [n]) => {
             let n = n.as_int().cloned().unwrap_or(Int::ONE);
             cx.spend(2000)?;
+            if n.is_zero() { return cx.refuse(No::Undefined, "Modulo 0 means nothing: there is no remainder after a division by 0") }
+            if n == Int::ONE { return cx.refuse(No::Undefined, "Modulo 1 all whole numbers are the same, so there is nothing to work out. A modulus is a whole number from 2 on") }
             if let Some(f) = n.to_u64().and_then(Galois::prime) { return Ok(Dom::Field(f)) }
             let (f, whole) = prime::factor(&n);
             if !whole { return cx.refuse(No::Unsupported, say!("{n} is too large to be taken apart, and nothing can be said modulo a number whose factors nobody knows", n = Expr::int(n))) }

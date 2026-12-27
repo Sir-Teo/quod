@@ -52,7 +52,7 @@ pub fn are(e: &Expr) -> bool {
 }
 /// `p -> q, p therefore q`, `p implies q, q implies r; so p implies r`
 pub fn argument(t: &str) -> Option<Expr> {
-    let t = ["is the following valid", "is the following argument valid", "is this argument valid", "is this valid", "is it valid"].iter().find_map(|w| lead(t, &[w])).map_or(t, |r| r.trim_start_matches([':', ',', '?', ' ']));
+    let t = ["is the following valid", "is the following argument valid", "is this argument valid", "is the argument valid", "is this valid", "is it valid"].iter().find_map(|w| lead(t, &[w])).map_or(t, |r| r.trim_start_matches([':', ',', '?', ' ']));
     let low = t.to_lowercase();
     let (at, w) = ["therefore", "∴", "⊢", "⊨", "|-", " hence ", ", so ", ". so ", "; so ", ", thus ", ". thus "].iter().find_map(|w| Some((low.find(w)?, w.len())))?;
     if low.len() != t.len() { return None }
@@ -618,6 +618,7 @@ mod tests {
         ] { assert_eq!(said(quantified(q)), a, "{q}") }
         assert_eq!(said(argument("p -> q, p therefore q")), "ArgumentCheck[{Implies[p, q], p}, q]");
         assert_eq!(said(argument("p implies q, q implies r, so p implies r")), "ArgumentCheck[{Implies[p, q], Implies[q, r]}, Implies[p, r]]");
+        assert_eq!(said(argument("is the argument valid: p -> q, not p, therefore not q")), "ArgumentCheck[{Implies[p, q], !p}, !q]");
         assert_eq!(said(argument("is the following valid: p or q, not p, so q")), "ArgumentCheck[{p || q, !p}, q]");
         assert_eq!(said(argument("I think therefore I am")), "-");
     }
