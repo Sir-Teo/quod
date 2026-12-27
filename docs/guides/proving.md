@@ -88,7 +88,7 @@ the limit of 2^n/n! is 0
 
 Say which kind of number you mean. Without that, some sentences are true for one kind and false for another, and Quod asks back.
 
-```ask
+```ask refused
 every number has a square root
 ```
 

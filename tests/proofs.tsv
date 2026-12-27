@@ -2207,7 +2207,17 @@ asked back	every number is the square of a number
 proved	every real number x >= 0 has a real square root
 proved	every positive number is a square of a real number
 proved	for every eps > 0 there is a natural number N with 1/N < eps
+true if	tan(x) = sin(x)/cos(x)
+true if	tan(x) cos(x) = sin(x)
+proved	sin(x) = sin(x)
+follows	sin(x + y) = sin(y + x)
+true if	sin(x)/sin(x) = 1
+proved	sin(x)^2 + 2 sin(x) + 1 = (sin(x) + 1)^2
+follows	sin(x)^2 >= 0
 ## the seventh slice: false
+false	tan(x) = cos(x)/sin(x)
+false	1/tan(x) = tan(x)
+false	if sin(x) = 0 then tan(x) = 1
 refuted	every natural number has a natural square root
 refuted	every real number x < 0 has a square root
 no statement	1 + 1/2 + 1/4 + 1/8 + ... = 2

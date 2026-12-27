@@ -38,6 +38,8 @@ pub(crate) fn settle(s: Statement, asked: bool) -> Judged {
         return done(s, Outcome::CannotTell("I found no numbers for which the two sides are apart, and no way to it from the addition formulas.".into()));
     };
     let said = Statement { claim: s.claim.clone(), given: t.given[..t.added].iter().chain(&s.given).cloned().collect(), added: t.added, ..s };
+    // tan(x) = sin(x)/cos(x) needs nothing: it holds for any two functions, because that is what the tangent is
+    if given.is_empty() { let c = t.given[..t.added].to_vec(); return done(said, if c.is_empty() { Outcome::Proved(f) } else { Outcome::TrueIf(c, f) }) }
     for c in &t.given[..t.added] { given.insert(0, Given { kind: "condition".into(), name: "every division has a value".into(), says: c.say(), more: String::new() }); }
     done(said, Outcome::Follows(given, f))
 }
@@ -121,10 +123,11 @@ fn follows(s: &Statement, only: bool) -> Option<Option<(Vec<Given>, File)>> {
     let holds: Vec<Fact> = need.iter().map(|k| Prover::new(&mut w).solve(&values.iter().fold(laws[*k].0.clone(), |t, (x, v)| t.put(x, v)))).collect::<Option<_>>()?;
     let given: Vec<(Term, String)> = need.iter().map(|k| (laws[*k].0.clone(), laws[*k].1.to_string())).collect();
     let words = |t: &str| [(&sine, "sin("), (&cosine, "cos(")].iter().fold(t.to_string(), |t, (f, w)| f.as_name().map_or(t.clone(), |f| t.replace(&format!("{f}["), w))).replace(']', ")");
-    let notes: Vec<String> = notes.iter().map(|n| words(n)).collect();
+    let mut notes: Vec<String> = notes.iter().map(|n| words(n)).collect();
+    if s.has("Tan") { notes.insert(0, "tan(x) means sin(x)/cos(x).".into()); }
     let example = (holds, values);
     let used: Vec<Arc<str>> = free.iter().filter(|x| e.has(&name(x))).cloned().collect();
-    let f = accept(&w, &s.say(false), &given, &used, &c, means.as_ref(), None, Some(&example), notes)?;
+    let f = accept(&w, &s.say(false), &given, &used, &c, means.as_ref(), None, (!need.is_empty()).then_some(&example), notes)?;
     let given = need.iter().map(|k| Given { kind: "supposed".into(), name: laws[*k].1.into(), says: if formula(&laws[*k].0).of::<1>("Real").is_some() { String::new() } else { words(&crate::term::say(&formula(&laws[*k].0))) }, more: String::new() }).collect();
     Some(Some((given, f)))
 }
