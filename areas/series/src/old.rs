@@ -52,6 +52,8 @@ pub fn name(t: &str) -> Option<Expr> {
     // Names are words, and most texts that come here are longer
     if t.len() > 40 || t.contains(|c: char| c.is_ascii_digit()) || found(t).is_empty() { return None }
     let t = fold(t.trim());
+    // The logarithm; "hebrew log" and "ancient log" are the measure
+    if t == "log" { return None }
     let t = ["a ", "an ", "the ", "one ", "ancient ", "historical "].iter().fold(t, |t, w| t.strip_prefix(w).map(String::from).unwrap_or(t));
     Some(s(single(&t)))
 }

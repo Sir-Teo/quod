@@ -30,6 +30,7 @@ const KNOTS: &[Knot] = &[
 ];
 fn find(t: &str) -> Option<&'static Knot> {
     let t = plain(t);
+    if t.is_empty() { return None }
     let bare = t.strip_prefix("knot ").or(t.strip_suffix(" knot")).unwrap_or(&t);
     KNOTS.iter().find(|k| plain(k.name) == t || k.sign == t || k.sign == bare || k.also.split('|').any(|x| x == t))
 }

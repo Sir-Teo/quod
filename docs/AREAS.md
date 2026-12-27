@@ -318,7 +318,7 @@ A guide is a text whose first line is `# Title` and whose first paragraph says w
 - `gate`: no fault, and you have looked at every line "has several readings" and "look at".
 - `teeth`: 0 not noticed.
 - At least 30 typical questions stand as examples, half of them with a value from a source of truth outside.
-- What you did not build is still `planned`, with its wordings.
+- What you did not build is still `planned`, with its wordings. A name that people try and that will not come is `planned` as well; its sentence begins with "not offered" and says what to ask for instead.
 - You hand in with the folder: words that need a line in `settled.tsv`, kinds and units you missed, what you left out, and what you are unsure of.
 
 ## Not in the contract yet

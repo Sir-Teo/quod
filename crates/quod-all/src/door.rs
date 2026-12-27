@@ -163,10 +163,13 @@ pub fn functions(s: &System) -> Vec<[String; 3]> {
     v.dedup_by(|a, b| a[0] == b[0]);
     v
 }
-/// Does a function of this name belong to an area?
+/// Does a function of this name belong to an area? Where an area only adds values of its own to a function of the kernel, as
+/// `Times[n, a]` for elements of a finite field, it does not: `2 b` stays a product, and b no unit.
 pub fn is_area(name: &str) -> bool {
     let t = &crate::shared().reader.table;
-    t.named(name).map(|k| t.at(k)).any(|f| f.entry.signature().split('[').next() == Some(name) && crate::AREAS.iter().any(|a| a.name == f.area))
+    let kernel = || quod_bridge::PACKAGES.iter().chain(quod_kernel::PACKAGES).any(|p| p.functions.iter().any(|f| f.name() == name));
+    let added = |f: &quod_host::table::Form| f.params.iter().any(|p| { let k = &t.kinds[p.kind]; k.def.is.is_none() && k.def.unit.is_empty() && !matches!(k.name, "Quantity" | "Quantities") }) && kernel();
+    t.named(name).map(|k| t.at(k)).filter(|f| !added(f)).any(|f| f.entry.signature().split('[').next() == Some(name) && crate::AREAS.iter().any(|a| a.name == f.area))
 }
 /// A column that was pasted from a table, `sort` or `sort these:` with one thing on each line below it, as one line.
 /// A quoted text that goes over several lines is no column.

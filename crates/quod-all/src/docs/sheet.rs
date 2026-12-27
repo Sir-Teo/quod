@@ -275,6 +275,7 @@ impl Sheet<'_> {
         let mut o = format!("{}\n    {}\n", self.name, sentence(&bare(&self.lede)));
         match self.state {
             State::Works => {}
+            State::Planned if self.lede.starts_with("not offered") => {}
             State::Planned => o += "    It cannot be computed yet.\n",
             State::Off(who) => o += &format!("    It is off until {who} has read it, because a mistake could hurt somebody.\n"),
         }

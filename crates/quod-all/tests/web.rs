@@ -65,10 +65,12 @@ fn examples_are_answered_as_shown() {
             assert!(text == q || q.contains('\n'), "the link says {text} and asks {q}");
             let page = open(&q, &cx(), &mut session()).page;
             assert!(page.problem.is_none(), "{q}: {:?}", page.problem.map(|p| p.message));
-            let a = page.answer.as_ref().unwrap();
-            assert!(!a.lines.is_empty() || page.cards.iter().any(|c| matches!(c.body, Body::Plot(_))), "{q} has neither a result nor a picture");
+            // A picture or a grid such as a truth table is a card, and so is what is said about it
+            let lines: Vec<&str> = page.answer.iter().flat_map(|a| a.lines.iter().map(|l| &l.text[..]).chain(a.decimal.as_deref())).collect();
+            assert!(!lines.is_empty() || page.cards.iter().any(|c| matches!(c.body, Body::Plot(_) | Body::Layout { .. })), "{q} has neither a result nor a picture");
             if let Some(p) = promised {
-                assert!(a.lines.iter().any(|l| l.text == p) || a.decimal.as_ref() == Some(&p), "{q}: the page promises {p}, the answer is {:?}, {:?}", a.lines, a.decimal);
+                let below = || page.cards.iter().any(|c| matches!(&c.body, Body::Table { rows, .. } if rows.iter().flatten().any(|x| *x == p)));
+                assert!(lines.contains(&&p[..]) || below(), "{q}: the page promises {p}, the answer is {lines:?}");
             }
         }
     });

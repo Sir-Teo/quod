@@ -290,6 +290,8 @@ impl Choice {
         match &f.does {
             Does::Known => out(Out::Same),
             Does::Planned if !f.off.is_empty() => cx.refuse(Kind::Unsupported, f.waits()),
+            // What will not come says what is there instead
+            Does::Planned if f.usage.starts_with("not offered") => cx.refuse(Kind::Unsupported, format!("This is {}", f.usage)),
             Does::Planned => cx.refuse(Kind::Unsupported, format!("This cannot be computed yet: {}", f.usage)),
             Does::System(_) => out(Out::Same),
             Does::Means(e) => {

@@ -23,7 +23,7 @@ pub fn help(t: &Table, name: &str) -> Option<String> {
         if !f.entry.cite.is_empty() {
             _ = writeln!(s, "    see: {}", f.entry.cite);
         }
-        if let Does::Planned = f.does {
+        if matches!(f.does, Does::Planned) && !f.usage.starts_with("not offered") {
             _ = if f.off.is_empty() { writeln!(s, "    cannot be computed yet") } else { writeln!(s, "    off until {} has read it, because a mistake could hurt somebody", f.off) };
         }
     }

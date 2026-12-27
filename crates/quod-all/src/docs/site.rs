@@ -241,7 +241,7 @@ impl World<'_> {
             let Some(p) = self.sheets.get(n) else { continue };
             h.put("<div><dt>");
             self.name(h, root, n);
-            h.put("</dt><dd>").words(&brief(p)).put(match p.state { State::Works => "", State::Planned => " <span class=\"dim\">(not yet)</span>", State::Off(_) => " <span class=\"dim\">(switched off)</span>" }).put("</dd></div>");
+            h.put("</dt><dd>").words(&brief(p)).put(match p.state { State::Works => "", State::Planned if p.lede.starts_with("not offered") => "", State::Planned => " <span class=\"dim\">(not yet)</span>", State::Off(_) => " <span class=\"dim\">(switched off)</span>" }).put("</dd></div>");
         }
         h.put("</dl>");
     }
@@ -326,6 +326,7 @@ impl World<'_> {
         h.put("</p>\n<h1>").text(p.name).put("</h1>\n<p class=\"lede\">").words(&sentence(&p.lede)).put("</p>\n");
         match p.state {
             State::Works => {}
+            State::Planned if p.lede.starts_with("not offered") => _ = h.put("<p class=\"state\"><b>Not offered.</b> Quod knows the name. If you ask for it, it says why it is not here and what is.</p>"),
             State::Planned => _ = h.put("<p class=\"state\"><b>Not yet.</b> Quod knows what this name means, and it cannot compute it so far. If you ask for it, it says so instead of guessing.</p>"),
             State::Off(who) => _ = h.put("<p class=\"state\"><b>Switched off.</b> A mistake here could hurt somebody, so this gives no answers until ").text(who).put(" has read it.</p>"),
         }

@@ -300,12 +300,12 @@ fn areas_and_questions_have_their_cards() {
     assert_eq!((words(0).as_str(), &words(2)[..5]), ("9 J", "1 day"));
     let cards = |k: usize| s.notebook().cells[k].outputs[0].cards.clone();
     assert!(cards(1)[0].starts_with("Picture\n") && cards(1)[0].contains("radius 3"), "{:?}", cards(1));
-    assert!(cards(3)[0].starts_with("Truth table\n"), "{:?}", cards(3));
+    assert!(cards(3)[0].starts_with("Result\n") && cards(3)[0].contains("p ∧ q"), "{:?}", cards(3));
     let file = write(s.notebook(), Outputs::Keep);
     let again = parse(&file).unwrap();
     assert_eq!(again.cells[3].outputs[0].cards, cards(3));
     assert_eq!(write(&again, Outputs::Keep), file);
     for f in [export::to_markdown(s.notebook()), export::to_html(s.notebook()), export::to_latex(s.notebook())] {
-        assert!(f.contains("Truth table") && f.contains("p and q"), "{f}");
+        assert!(f.contains("truth table for p and q") && f.contains("true in 1 of 4 cases"), "{f}");
     }
 }

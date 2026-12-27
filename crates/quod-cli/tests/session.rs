@@ -65,7 +65,7 @@ fn questions_in_words_show_everything() {
     let out = ask(&["--today", "2026-12-23", "days until christmas"]);
     assert!(out.contains("2 days") && out.contains("23 December 2026") && out.contains("Working"), "{out}");
     let out = ask(&["truth table for p and q"]);
-    assert!(out.contains("Truth table\n") && out.contains("p and q"), "{out}");
+    assert!(out.contains("│ p │ q │ p ∧ q │") && out.contains("true in 1 of 4 cases"), "{out}");
     let out = ask(&["steps of sqrt(x+3) = x-3"]);
     assert!(out.contains("This is no solution") && out.contains("x == 1 => 4 != 0"), "{out}");
 }

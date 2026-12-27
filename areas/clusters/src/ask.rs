@@ -190,11 +190,3 @@ pub fn value(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn is_result(e: &Expr) -> bool {
     made(e).is_some_and(|m| crate::RESULTS.contains(&m.0))
 }
-/// The names of what is not offered, with those that are.
-pub fn silent(cx: &mut Cx, _: &[Expr]) -> R {
-    cx.refuse(No::Unsupported, "Quod does not choose a method for you without saying so. The ones that are here are asked for by name: KMeans, HierarchicalClusters and DBSCAN make groups; DecisionTree, RandomForest and NeighbourVote tell a class; PrincipalComponentAnalysis makes few columns of many; CrossValidation says how good they are")
-}
-/// Layers of neural networks.
-pub fn layers(cx: &mut Cx, _: &[Expr]) -> R {
-    cx.refuse(No::Unsupported, "Quod has no neural networks. What learns from a table here is DecisionTree, RandomForest and NeighbourVote, and CrossValidation tests them")
-}

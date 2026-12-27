@@ -33,7 +33,6 @@ simulate traffic with 30 cars	TrafficWorld[30, 5, 3/10, 1]	How it works ; What i
 simulate gas molecules in a box	OpenWorld["gas", {}]	How it works ; What it leaves out
 simulate a pendulum	OpenWorld["pendulum", {}]	How it works ; What it leaves out
 projectile motion simulation	OpenWorld["throw", {}]	How it works ; What it leaves out
-orbit simulation	OpenWorld["planet", {}]	How it works ; What it leaves out
 simulate an RC circuit	OpenWorld["circuit", {}]	How it works ; What it leaves out
 queue simulation	OpenWorld["queue", {}]	How it works ; What it leaves out
 simulate an epidemic	OpenWorld["epidemic", {}]	How it works ; What it leaves out
