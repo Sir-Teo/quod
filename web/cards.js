@@ -318,7 +318,7 @@ function knob(k, { id = `in-${++knobs}`, put, rest = () => {}, busy = () => fals
       const v = g.at(i);
       num.value = v;
       go(v);
-    }, 60);
+    }, Math.min(600, Math.max(60, 6000 / g.n))); // a few steps are shown one after the other, many as a film
   };
   return { node: node(r, num, b), set: show };
 }
