@@ -1817,6 +1817,39 @@ number line from 0 to 10	picture
 short division 96 / 4	picture
 part part whole for 12 with 5	picture
 how do I do 784 divided by 7 on paper	112
+## belief
+coin with 7 heads of 10, uniform prior	0.39 & 0.89 & uniform || 39 & 89.1 & equally likely
+how sure is it that A is better than B, 12 of 100 against 18 of 110	81.1% || 0.811
+probability that B beats A: 200 of 5000 vs 250 of 5000	99.21%
+bag A has 3 red 1 blue, bag B has 1 red 3 blue. A red marble is drawn. Which bag is it from?	3/4 || 0.75
+two positive tests, prevalence 1%, sensitivity 90%, specificity 91%	100/199
+P(A) = 0.01, P(B|A) = 0.9, P(B|not A) = 0.05	2/13
+bayes factor for 7 heads in 10 flips	165/128 || 1.289
+german tank problem 4 seen, largest 60	159 & 75
+rule of succession for 7 of 10	2/3
+prior 100 ± 15, measured 120 ± 5	118
+what is a credible interval	95%
+posterior for likelihood p^7 (1-p)^3, p from 0 to 1	0.3903 & 0.8907
+20% of emails are spam. 50% of spam contains "free", 5% of other emails do. An email contains "free". How likely is it spam?	5/7
+3 accidents in 5 years, chance of none next year	48.2%
+am I sick if my test is positive	three numbers & doctor
+## motionlaws
+equations of a double pendulum	Derivative[2][theta1] & Derivative[2][theta2]
+equation of motion of a pendulum	g Sin[theta[t]] || g sin
+lagrangian of a pendulum	m & l & g & cos || Cos
+lagrangian of a bead on a turning hoop	R & w
+modes of two coupled masses	2 kc
+hamiltonian of a mass on a spring	px^2 & k x^2
+L = m x'^2/2 - k x^2/2	Derivative[2][x][t] & k*x[t]
+conserved quantities of a planet	energy & momentum
+equilibrium points of a pendulum	stable & not stable
+simulate a double pendulum	θ1 115° & 15.58 J
+draw a double pendulum	picture
+atwood machine 3 kg and 2 kg	1.96133 m/s^2 & 23.53596 N
+tension in the rod of a pendulum	l*m*Derivative[1][theta][t]^2 & g*m*Cos[theta[t]]
+degrees of freedom of a double pendulum	2
+what is a lagrangian	T - V
+modes of masses 1, 1 with springs 100, 50, 100	1.59155 Hz & 2.25079 Hz
 ## beyond
 weather in berlin	refuse
 will it rain tomorrow	refuse

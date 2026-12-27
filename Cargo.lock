@@ -21,6 +21,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-belief"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-body"
 version = "0.1.0"
 dependencies = [
@@ -435,6 +444,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-motionlaws"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-nature"
 version = "0.1.0"
 dependencies = [
@@ -755,6 +773,7 @@ version = "0.1.0"
 dependencies = [
  "area-arts",
  "area-automata",
+ "area-belief",
  "area-body",
  "area-chance",
  "area-choices",
@@ -801,6 +820,7 @@ dependencies = [
  "area-mechanics",
  "area-models",
  "area-molecules",
+ "area-motionlaws",
  "area-nature",
  "area-nuclei",
  "area-numberfields",

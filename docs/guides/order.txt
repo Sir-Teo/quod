@@ -41,10 +41,12 @@ vectors
 tensors
 units
 mechanics
+motionlaws
 engineering
 statistics
 tests
 trials
+belief
 series
 fits
 models
