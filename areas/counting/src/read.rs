@@ -439,6 +439,15 @@ fn codes(q: &mut Q) -> Option<Expr> {
         // "3 letters", "4 digit", and bare characters whose sort is said elsewhere
         let Some((n, size)) = q.n(k).zip(SETS.iter().find_map(|(w, s)| w.split('|').find(|w| w.split(' ').enumerate().all(|(j, x)| q.w.get(k + 1 + j).is_some_and(|y| y == x && !q.used[k + 1 + j]))).map(|w| (w.split(' ').count(), *s)))) else { continue };
         q.used[k..=k + size.0].fill(true);
+        // "from 26 letters" says which signs there are, and is not one more group of places
+        let from = (0..k).rev().find(|j| !matches!(q.w[*j].as_str(), "the" | "only" | "just" | "these")).map(|j| q.w[j].as_str());
+        if matches!(from, Some("from" | "out-of")) || !v.is_empty() && matches!(from, Some("using" | "with" | "of")) {
+            let [one] = &mut v[..] else { return None };
+            if one[1] != size.1 || n < 1 { return None }
+            q.drop("from|out-of|using|with|of");
+            one[1] = n;
+            break;
+        }
         v.push([n, size.1]);
     }
     if v.is_empty() {

@@ -1585,7 +1585,6 @@ mod tests {
             ("5 feet 7 inches in cm", "170.18 cm"),
             ("5'7\" in cm", "170.18 cm"),
             ("170 cm in feet and inches", "about 5 feet 6.93 inches"),
-            ("how many ways to arrange MISSISSIPPI", "34650"),
             ("2, 5, 8, 11 next term", "14"),
             ("what comes next in 1, 1, 2, 3, 5, 8", "13"),
             ("nth term of 1, 4, 9, 16", "n^2"),

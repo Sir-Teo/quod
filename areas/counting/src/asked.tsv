@@ -202,3 +202,15 @@ how many ways can 3 chairs be filled by 8 people	OrderedChoices[8, 3]
 9 people around a circular table how many seatings	RoundTableSeatings[9]
 how many ways can i not arrange 5 books	not read
 number of anagrams of PEPPER	WordArrangements["PEPPER"]
+how many ways to arrange MISSISSIPPI	WordArrangements["MISSISSIPPI"]
+how many 3 letter words can i make from 26 letters	CodeCount[{{3, 26}}, True]
+6 letter words from 4 letters	CodeCount[{{6, 4}}, True]
+5 letter passwords from 26 letters	CodeCount[{{5, 26}}, True]
+5 letter passwords from 26 letters without repeating	CodeCount[{{5, 26}}, False]
+how many 4 digit codes from 6 digits	CodeCount[{{4, 6}}, True]
+how many 4 digit codes using only 3 digits	CodeCount[{{4, 3}}, True]
+how many codes with 2 letters and 3 digits from 5 letters	not read
+how many codes from 26 letters	not read
+how many license plates using 3 letters and 3 digits	CodeCount[{{3, 26}, {3, 10}}, True]
+how many codes with 3 letters followed by 2 letters	CodeCount[{{3, 26}, {2, 26}}, True]
+how many 3 letter words with 2 vowels	not read
