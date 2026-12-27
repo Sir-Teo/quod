@@ -559,7 +559,8 @@ fn people_unit(t: &str) -> Option<(String, Option<String>)> {
 /// F=ma m=5 a=2, and c1v1 = c2v2 with c1 = 2, v1 = 50, c2 = 0.5: a formula and the values of its letters.
 fn given(t0: &str) -> Option<(String, Option<String>)> {
     let t = t0.replace('=', " = ").replace([',', ';'], " ");
-    let w: Vec<&str> = t.split_whitespace().filter(|w| !is(w, &["with", "where", "when", "if", "and", "for", "given"])).collect();
+    let link = |w: &&str| is(w, &["with", "where", "when", "if", "and", "for", "given"]);
+    let w: Vec<&str> = t.split_whitespace().filter(|w| !link(w)).collect();
     // From the end: letter = number
     let (mut end, mut known): (usize, Vec<(&str, &str)>) = (w.len(), vec![]);
     let letter = |x: &str| x.len() < 3 && x.starts_with(char::is_alphabetic) && x.chars().skip(1).all(|c| c.is_ascii_digit());
@@ -568,6 +569,8 @@ fn given(t0: &str) -> Option<(String, Option<String>)> {
         end -= 3;
     }
     let f = &w[..end];
+    // The formula is one piece: "x^2 + y^2 if x + y = 5 and x y = 6" has two equations, and its end is no value of y
+    if !t.split_whitespace().skip_while(link).take(end).eq(f.iter().copied()) { return None }
     // Behind a comma stand only values: "x + y = 10, x - y = 2" is a system
     let whole = |p: &str| p.split_whitespace().filter(|w| !is(w, &["with", "where", "when", "if", "and", "for", "given"])).count() % 3 == 0;
     if known.is_empty() || f.last()?.ends_with(['+', '-', '*', '/', '^']) || t0.split([',', ';']).skip(1).any(|p| p.contains(['+', '*', '/', '^']) || !whole(&p.replace('=', " = "))) {
