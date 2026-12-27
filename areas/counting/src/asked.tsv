@@ -200,3 +200,5 @@ combos of 2 out of 12	ChoiceCount[12, 2]
 how many ways to share 12 kids among 3 teachers	not read
 how many ways can 3 chairs be filled by 8 people	OrderedChoices[8, 3]
 9 people around a circular table how many seatings	RoundTableSeatings[9]
+how many ways can i not arrange 5 books	not read
+number of anagrams of PEPPER	WordArrangements["PEPPER"]
