@@ -100,7 +100,7 @@ arc length of (cos t, sin t, t) for t = 0 to 2 pi	CurveLength[{Cos[t], Sin[t], t
 scalar line integral of x + y along (t, t) for t = 0 to 1	ScalarLineIntegral[x + y, {t, t}, {t, 0, 1}]	
 flux of (x, y, z) through (u, v, 1 - u - v) for u = 0 to 1 and v = 0 to 1	SurfaceFlux[{x, y, z}, {u, v, 1 - u - v}, {u, 0, 1}, {v, 0, 1}]	
 flux of (x, y, z) out of a sphere with radius 2	SphereFlux[{x, y, z}, 2]	As a decimal
-pca (1, 1), (2, 2), (3, 3)	MainDirections[{{1, 1}, {2, 2}, {3, 3}}]	Picture
+main directions of (1, 1), (2, 2), (3, 3)	MainDirections[{{1, 1}, {2, 2}, {3, 3}}]	Picture
 equation of the plane through (1,0,0), (0,1,0) and (0,0,1)	PlaneThrough[{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}]	
 plane through (0,0,0), (1,1,1), (2,2,2)	PlaneThrough[{{0, 0, 0}, {1, 1, 1}, {2, 2, 2}}]	
 equation of the plane with normal vector (1,2,3) through the point (1,1,1)	PlaneFromNormal[{1, 2, 3}, {1, 1, 1}]	
