@@ -1362,6 +1362,45 @@ truth table of p and q	true in 1 of 4 || true & false
 is p or not p a tautology	yes || True || tautology
 simplify not (p and q)	not p or not q || ¬p ∨ ¬q || !p || !q
 {1,2} union {2,3}	{1, 2, 3} || 1 & 2 & 3
+truth table for p and (q or not r)	true in 3 of 8
+truth table of p implies q	true in 3 of 4
+is (p implies q) or (q implies p) always true	yes
+is p and not p satisfiable	no
+is (p or q) and not p satisfiable	yes
+are p -> q and not q -> not p equivalent	yes
+is p -> q equivalent to q -> p	no
+cnf of (p and q) or r	(p || r) && (q || r)
+simplify the boolean expression a + a'b	a || b
+does q follow from p -> q and p	valid
+what are de morgan's laws	true in every case
+converse of if it rains, then the ground is wet	If the ground is wet, then it rains
+contrapositive of if x is even, then x^2 is even	If x^2 is not even, then x is not even
+negation of all birds can fly	Some birds can not fly || some birds cannot fly
+A = {1,2,3}, B = {2,4}: union	{1, 2, 3, 4}
+U = {1,2,3,4,5}, A = {1,2}, complement of A	{3, 4, 5}
+venn diagram of A and B	picture
+karnaugh map for a'b + ab'	picture
+in a class of 30 students, 18 play football, 15 play tennis and 10 play both. how many play neither	7
+n(A) = 20, n(B) = 15, n(A ∩ B) = 5, find n(A ∪ B)	30
+for all x in {1,2,3}, x > 0	true
+there is an x in {1,2,3} with x^2 = 9	x = 3
+## domains
+factor x^4+1 modulo 5	(x^2 + 2) (x^2 + 3)
+x^2 = 2 mod 7	3 & 4
+solve 3x = 4 mod 7	6
+solve 6x = 4 mod 10	4 & 9
+inverse of x+1 in GF(9)	x + 2
+x^2 = 2 in Q(sqrt 2)	Sqrt[2] || √2
+multiplication table of GF(9)	a + 1 & 2 a + 2
+inverse of the matrix {{3,3},{2,5}} mod 26	{{15, 17}, {20, 9}}
+determinant of {{1,2},{3,4}} mod 5	3
+is x^2+1 irreducible mod 3	yes
+is Z_6 a field	no
+units of Z_12	1 & 5 & 7 & 11
+zero divisors of Z_10	2 & 4 & 5 & 6 & 8
+smith normal form of {{2,4,4},{-6,6,12},{10,4,16}}	156
+minimal polynomial of sqrt 2 + sqrt 3	x^4 - 10 x^2 + 1
+roots of x^2-1 mod 8	1 & 3 & 5 & 7
 ## curves
 plot a cardioid	picture
 koch snowflake	picture

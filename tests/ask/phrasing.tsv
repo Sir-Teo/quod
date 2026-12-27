@@ -18,7 +18,6 @@ geometric sequence a=2 r=3 first 5 terms	has	2, 6, 18, 54, 162
 sum of arithmetic series 2 + 5 + 8 + ... + 50	value	442
 sigma n^2 from 1 to 10	value	385
 A = {1,2,3}, B = {2,3,4}, A intersect B	has	{2, 3}
-truth table of p -> q	has	true in 3 of 4 cases
 not (p and q)	has	true in some cases and false in others
 end behavior of x^3	has	grows without bound
 sec 60 degrees	value	2

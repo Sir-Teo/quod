@@ -521,8 +521,9 @@ fn real_only(t: &str) -> Option<String> {
     let v = e.variables();
     (e.args_of("Equal").is_some() && v.len() == 1).then(|| format!("Solve[{e}, {}, Reals]", v[0]))
 }
-/// Of numbers the readers know it; of polynomials it has another name.
+/// Of numbers the readers know it; of polynomials it has another name. Modulo a number the area `domains` finds it.
 fn common_factor(t: &str) -> Option<String> {
+    if t.contains(" mod") || t.contains(" over ") { return None }
     let c = fits(t, "(what) (is) (the) gcd|hcf|greatest-common-divisor (of) * and|, *").into_iter().find(|c| c.iter().all(|p| p.contains('^')) || c.iter().all(|p| p.contains(|c: char| c.is_ascii_digit()) && p.contains('x')))?;
     let of = |p: &str| quod_engine::natural::m(p).ok().filter(|e| !e.variables().is_empty());
     Some(format!("PolynomialGCD[{}, {}]", of(c[0])?, of(c[1])?))
@@ -607,13 +608,9 @@ pub fn claim(t: &str) -> Option<String> {
     }
     fits(t, "is (the) * of two * numbers|integers (always) *").into_iter().find(|c| matches!(c[0], "sum" | "product") && parity(c[1]) && parity(c[2])).map(|c| format!("the {} of two {} numbers is {}", c[0], c[1], c[2]))
 }
-fn factorable(t: &str) -> Option<String> {
-    let c = fits(t, "is|can * (be) factorable|factorizable|factored|factorised|factorized|reducible|irreducible").into_iter().find(|c| c[0].contains('^'))?;
-    Some(format!("factor {}", c[0]))
-}
 pub fn meant(t: &str) -> Option<String> {
     let (low, w) = (t.to_lowercase(), t.split(' ').collect::<Vec<_>>());
-    if let Some(q) = noted(t).or_else(|| whole_list(&low)).or_else(|| shared(&low, &w)).or_else(|| factorable(t)) {
+    if let Some(q) = noted(t).or_else(|| whole_list(&low)).or_else(|| shared(&low, &w)) {
         return Some(q);
     }
     let one = |x: &str| x.chars().count() == 1 && x.chars().all(char::is_alphabetic);
