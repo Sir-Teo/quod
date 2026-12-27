@@ -1,5 +1,5 @@
 //! Calculus that needs more than one call to the evaluator: where a function rises, waves, several integrals in a row,
-//! curvature, surfaces of revolution and power series.
+//! surfaces of revolution and power series.
 use crate::found::*;
 use crate::page::*;
 use crate::words::*;
@@ -151,30 +151,6 @@ fn iterated(t: &str, brain: &mut dyn Brain) -> Reply {
     }
     Some(Ok(Found::new(AREA, read).answer(if count == 2 { "Double integral" } else { "Triple integral" }, vec![Piece::from(&v)], if sure { Grade::EXACT } else { Grade::UNVERIFIED }, if sure { "Integrated one variable after the other, and each integral was verified" } else { "One of the integrals could not be verified" }).value(&v).steps(steps).code(code.to_string())))
 }
-fn bent(t: &str, brain: &mut dyn Brain) -> Reply {
-    try_fit(t, &["(what|find) (is) (the) curvature|radius-of-curvature of (the) (curve|function|graph) (of) * at *", "(what|find) (is) (the) curvature|radius-of-curvature of (the) (curve|function|graph) (of) *"], |c| {
-        let (f, x) = single(c[0])?;
-        let d = brain.run(&call("D", &[&f, &x])).ok()?;
-        let e = brain.run(&call("D", &[&d, &x])).ok()?;
-        let size = div(&Expr::call("Abs", vec![e.clone()]), &canon(&Expr::call("Power", vec![add(&i(1), &powi(&d, 2)), Expr::frac(3, 2)])));
-        let steps = vec![Step::new("First derivative", &d), Step::new("Second derivative", &e), Step::new("Curvature is |f''| / (1 + f'^2)^(3/2)", &canon(&size))];
-        let Some(p) = c.get(1) else {
-            let v = neat(&size);
-            let p = Found::new(AREA, format!("curvature of y = {f}")).answer("Curvature", vec![Piece::from(&v)], Grade::EXACT, "Put together from the two derivatives by the definition");
-            return Some(Ok(p.steps(steps).about(Subject::Function(f, x))));
-        };
-        let p = p.rsplit('=').next()?;
-        let a = undecimal(&constant(p)?);
-        let k = neat(&subst(&size, &x, &a));
-        numeric::real(&k)?;
-        let round = has_word(t, &["radius"]);
-        if round && k == i(0) {
-            return Some(Err("The curve is straight at this point, so there is no radius of curvature".into()));
-        }
-        let v = if round { neat(&div(&i(1), &k)) } else { k };
-        Some(Ok(Found::exact(AREA, format!("{} of y = {f} at {x} = {a}", if round { "radius of curvature" } else { "curvature" }), if round { "Radius of curvature" } else { "Curvature" }, &v, "Put together from the two derivatives by the definition").steps(steps).about(Subject::Function(f, x))))
-    })
-}
 fn turned(t: &str, brain: &mut dyn Brain) -> Reply {
     try_fit(t, &["(what|find) (is) (the) surface area (of) (the) (solid|surface) (of) (revolution) (of|when|by) (rotating|revolving) (the) (curve|graph) * from|between|for|on * (is) (rotated|revolved) (about|around) (the) (x-axis)", "(what|find) (is) (the) surface area (of) (the) (solid|surface) (of) (revolution) (of|when|by) (rotating|revolving) (the) (curve|graph) * (is) (rotated|revolved) about|around (the) x-axis from|between|for|on *", "(what|find) (is) (the) surface area (of) (the) (solid|surface) (of) (revolution) (of|when|by) (rotating|revolving) (the) (curve|graph) * from|between|for|on * (rotated|revolved) about|around (the) x-axis"], |c| {
         if !has_word(t, &["revolution", "rotating", "revolving", "rotated", "revolved"]) {
@@ -300,7 +276,7 @@ fn far(t: &str, brain: &mut dyn Brain) -> Reply {
     })
 }
 pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
-    rising(t, brain).or_else(|| iterated(t, brain)).or_else(|| bent(t, brain)).or_else(|| turned(t, brain)).or_else(|| radius(t, brain)).or_else(|| far(t, brain))
+    rising(t, brain).or_else(|| iterated(t, brain)).or_else(|| turned(t, brain)).or_else(|| radius(t, brain)).or_else(|| far(t, brain))
 }
 
 #[cfg(test)]
@@ -315,8 +291,6 @@ mod tests {
             ("intervals of increase of ln x", "Increasing: x > 0 | Decreasing: nowhere"),
             ("double integral of x*y over x from 0 to 1 and y from 0 to 2", "1"),
             ("double integral of x + y for x from 0 to 1 and y from 0 to x", "1/2"),
-            ("curvature of x^2 at 0", "2"),
-            ("radius of curvature of x^2 at x = 0", "1/2"),
             ("surface area of revolution of y = x from 0 to 1", "Sqrt[2]*Pi"),
             ("radius of convergence of x^n/n!", "Infinity"),
             ("radius of convergence of n! x^n", "0"),

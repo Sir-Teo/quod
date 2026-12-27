@@ -56,6 +56,7 @@ area-models = { path = "../../areas/models" }
 area-molecules = { path = "../../areas/molecules" }
 area-nature = { path = "../../areas/nature" }
 area-nuclei = { path = "../../areas/nuclei" }
+area-numberfields = { path = "../../areas/numberfields" }
 area-numerals = { path = "../../areas/numerals" }
 area-people = { path = "../../areas/people" }
 area-places = { path = "../../areas/places" }
@@ -77,6 +78,7 @@ area-space = { path = "../../areas/space" }
 area-sport = { path = "../../areas/sport" }
 area-strings = { path = "../../areas/strings" }
 area-tables = { path = "../../areas/tables" }
+area-tensors = { path = "../../areas/tensors" }
 area-tests = { path = "../../areas/tests" }
 area-tiles = { path = "../../areas/tiles" }
 area-trials = { path = "../../areas/trials" }

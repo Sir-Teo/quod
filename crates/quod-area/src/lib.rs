@@ -123,6 +123,7 @@ pub const SUPPOSED: &[(&str, &str)] = &[
     ("small-deflection", "the deflection is small compared with the length"),
     ("ideal-gas", "the gas behaves as an ideal one"),
     ("riemann", "the Riemann hypothesis for number fields holds"),
+    ("birch-swinnerton-dyer", "the conjecture of Birch and Swinnerton-Dyer holds, which nobody has proved in general"),
 ];
 /// The host's side of [`Cx`]. Methods can be added with a default; areas never see this.
 pub trait Host {

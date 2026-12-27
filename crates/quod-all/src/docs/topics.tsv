@@ -19,6 +19,7 @@ shapes	Shapes and bodies	Areas, volumes, triangles, circles and lines, with a dr
 calculus	Derivatives and integrals	Limits, slopes, areas under curves, and turning points.	school@limit of sin(x)/x as x approaches 0 | curves
 sequences	Sums and sequences	Long sums, the next number, and series.	school@sum of 1/n^2 | counting
 primes	Primes and divisors	Factors, common divisors, multiples and remainders.	school@is 7919 prime
+inwhole	Equations in whole numbers	Solutions that are whole, sums of squares, and which formula a number comes from.	numberfields | +numberfields
 angles	Angles and logarithms	Sine and cosine, degrees and radians, and logarithms.	school@sin 30 degrees
 graphs	Graphs and charts	Curves, bars, circles and points as pictures you can change.	plots
 steps	With the working shown	Every step written out, and what was done in it.	school@show the steps for integrating x e^x
@@ -41,6 +42,7 @@ loops	Control	Is it stable, for which gains, and what happens after a step.	+fee
 code	Formulas in programs	A formula for Python, C or Excel, why 1/2 can be 0, and small things that everybody looks up.	code | +code
 flow	Water, steam and pipes	What steam holds, what a pipe costs in pressure, and how damp the air is.	fluids | +fluids
 arrays	Programs with arrays	Lines in the notation of MATLAB, run here, and what its functions do.	marrays | +marrays
+turning	Turns and curvature	Quaternions, how curves and surfaces bend, and the geometry of space.	tensors | +tensors
 ## The world
 countries	Countries and cities	People, money, languages, areas and distances.	society | maps | +society
 places	States, airports and buildings	Capitals, ZIP codes, airport codes, the tallest and the longest.	places | +places

@@ -31,12 +31,14 @@ practice
 lessons
 tiles
 numerals
+numberfields
 geometry
 groups
 constructions
 regions
 curves
 vectors
+tensors
 units
 mechanics
 engineering

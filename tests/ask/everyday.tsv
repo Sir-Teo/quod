@@ -1694,6 +1694,28 @@ partitions of 5	7 || {5} & {4, 1} & {2, 2, 1}
 derangements of 4	9
 ## numberfields
 3x + 5y = 1 in integers	2 & -1 || -3 & 2
+x^2 - 61 y^2 = 1	1766319049 & 226153980
+integer solutions of 4x + 6y = 7	no
+write 65 as a sum of two squares	8 & 1 & 7 & 4
+largest number that cannot be made with 6, 9 and 20	43
+class number of Q(sqrt(-23))	3
+which formula gives 2.4048	guess & Bessel
+factor 5 in the gaussian integers	2 & i
+points on y^2 = x^3 - x + 1 modulo 101	100
+add (1, 1) and (0, 1) on y^2 = x^3 - x + 1	-1 & -1
+is 157 a congruent number	conjecture
+## tensors
+quaternion for 90 degrees about z	0.7071 || Sqrt[2]/2 || √2/2
+rotate (1, 0, 0) by 90 degrees about the z axis	0 & 1 & 0
+multiply the quaternions (1, 2, 3, 4) and (5, 6, 7, 8)	-60 & 12 & 30 & 24
+euler angles of the quaternion (0.5, 0.5, 0.5, 0.5)	90 & 0
+curvature of a circle of radius 5	1/5 || 0.2
+radius of curvature of x^2 at 1	5.59
+gaussian curvature of a sphere of radius 2	1/4 || 0.25
+christoffel symbols of the sphere	Cot & Sin
+ricci scalar of the schwarzschild metric	0
+is ds^2 = dr^2 + r^2 dtheta^2 flat	yes
+draw the osculating circle of x^2 at 1	picture
 ## worlds
 simulate a pendulum	30 & 9.81
 orbit simulation	planet around the Sun

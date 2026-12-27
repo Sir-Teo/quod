@@ -435,44 +435,6 @@ fn remainders(t: &str) -> Reply {
     f.answer.as_mut()?.value = Some(Expr::int(r.clone()));
     Some(Ok(f.steps(steps).rows("properties", "Also", vec![Row::new("Smallest solution that is not negative", r.to_string(), Grade::EXACT), Row::new("All solutions", format!("{x} = {r} + {m} k for whole numbers k"), Grade::EXACT)])))
 }
-/// a x + b y = c in whole numbers
-fn diophantine(t: &str) -> Reply {
-    try_fit(t, &["(find|what) (all|are) (the) (all) integer|whole-number|integral solutions of|to|for (the) (equation) *", "solve * in|over|for (the) integers|whole-numbers", "(solve) (the) (linear) diophantine equation *", "integer solutions *"], |c| {
-        let e = math(c[0].trim_end_matches(['?', '.']))?;
-        let [l, r] = e.args_of("Equal")? else { return None };
-        let d = undecimal(&sub(l, r));
-        let vs = d.variables();
-        let [x, y] = &vs[..] else { return None };
-        let (a, rest) = sp::linear(&d, x)?;
-        let (b, c0) = sp::linear(&rest, y)?;
-        let (a, b, k) = (a.as_int()?.clone(), b.as_int()?.clone(), neat(&neg(&c0)).as_int()?.clone());
-        if a.is_zero() || b.is_zero() {
-            return None;
-        }
-        let (g, u, v) = a.xgcd(&b);
-        let (g, u, v) = if g.is_neg() { (-&g, -&u, -&v) } else { (g, u, v) };
-        let read = format!("whole numbers {x} and {y} with {l} = {r}");
-        let first = Step::new(format!("The greatest common divisor of {a} and {b}"), g.to_string());
-        if !k.divrem(&g).1.is_zero() {
-            return Some(Ok(Found::new("number theory", read).answer("Solutions", vec!["no solution in whole numbers".into()], Grade::EXACT, format!("The left side is always a multiple of {g}, and {k} is not")).steps(vec![first])));
-        }
-        let f = k.divrem(&g).0;
-        let (p, w) = (b.divrem(&g).0, a.divrem(&g).0);
-        // The solution with the smallest x from 0 on
-        let ap = p.abs();
-        let x0 = (&u * &f).modpow(&Int::from(1), &ap);
-        let x0 = if ap.is_one() { Int::from(0) } else { x0 };
-        let y0 = (&k - &(&a * &x0)).divrem(&b).0;
-        let _ = v;
-        if &(&a * &x0) + &(&b * &y0) != k {
-            return None;
-        }
-        let term = |c: &Int| if c.is_neg() { format!("- {}t", if c.abs().is_one() { String::new() } else { format!("{} ", c.abs()) }) } else { format!("+ {}t", if c.is_one() { String::new() } else { format!("{c} ") }) };
-        let line = format!("{x} = {x0} {}, {y} = {y0} {}", term(&p), term(&-&w)).replace("  ", " ");
-        let f = Found::new("number theory", read).answer("Solutions", vec![line.into()], Grade::EXACT, "Putting them in gives the right side for every t, and the theory of such equations says there are no others").as_usual("t is any whole number");
-        Some(Ok(f.steps(vec![first, Step::new("One solution", format!("{x} = {x0}, {y} = {y0}")), Step::words(format!("Adding {p} to {x} and taking {w} from {y} changes nothing on the left side"))])))
-    })
-}
 /// Two's complement, and the rounding of doubles
 fn machine(t: &str) -> Reply {
     if let Some(r) = try_fit(t, &["(what|find) (is) (the) two's|twos complement (representation|form) (of|for) * in|with|using|as * bits|bit", "(what|find) (is) (the) two's|twos complement of *", "* in * bit|bits two's|twos complement"], |c| {
@@ -1056,7 +1018,7 @@ pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
     if !t.contains(' ') {
         return values(&t.to_lowercase()).or_else(|| named(t));
     }
-    quadrature(t, brain).or_else(|| newton(t)).or_else(|| bisection(t)).or_else(|| stepping(t)).or_else(|| interpolation(t)).or_else(|| named(t)).or_else(|| special(t)).or_else(|| remainders(t)).or_else(|| diophantine(t)).or_else(|| machine(t)).or_else(|| master(t)).or_else(|| cash(t)).or_else(|| law(t)).or_else(|| chances(t)).or_else(|| anova(t)).or_else(|| complex(t)).or_else(|| parameter(t, brain)).or_else(|| transforms(t)).or_else(|| convolution(t, brain))
+    quadrature(t, brain).or_else(|| newton(t)).or_else(|| bisection(t)).or_else(|| stepping(t)).or_else(|| interpolation(t)).or_else(|| named(t)).or_else(|| special(t)).or_else(|| remainders(t)).or_else(|| machine(t)).or_else(|| master(t)).or_else(|| cash(t)).or_else(|| law(t)).or_else(|| chances(t)).or_else(|| anova(t)).or_else(|| complex(t)).or_else(|| parameter(t, brain)).or_else(|| transforms(t)).or_else(|| convolution(t, brain))
 }
 
 #[cfg(test)]
@@ -1079,7 +1041,6 @@ mod tests {
             ("interpolating polynomial through (0,1), (0,2)", "! Two of the points have the same x, so no function goes through all of them"),
             ("legendre polynomial of degree 2", "3*x^2/2 - 1/2"),
             ("x = 1 mod 2, x = 2 mod 3", "x = 5 mod 6"),
-            ("integer solutions of 4x + 6y = 7", "no solution in whole numbers"),
             ("two's complement of -5 in 8 bits", "11111011"),
             ("two's complement of 200 in 8 bits", "! 8 bits hold the numbers from -128 to 127, so 200 does not fit"),
             ("two's complement of 11010110", "00101010"),
