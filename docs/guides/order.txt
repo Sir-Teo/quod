@@ -65,6 +65,7 @@ solutions
 nature
 networks
 worlds
+automata
 
 # Every day
 home
@@ -82,6 +83,7 @@ colours
 images
 sound
 chance
+counting
 games
 
 # The world

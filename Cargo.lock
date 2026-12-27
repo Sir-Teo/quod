@@ -12,6 +12,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-automata"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-body"
 version = "0.1.0"
 dependencies = [
@@ -110,6 +119,15 @@ dependencies = [
 
 [[package]]
 name = "area-controls"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "area-counting"
 version = "0.1.0"
 dependencies = [
  "quod-area",
@@ -736,6 +754,7 @@ name = "quod-areas"
 version = "0.1.0"
 dependencies = [
  "area-arts",
+ "area-automata",
  "area-body",
  "area-chance",
  "area-choices",
@@ -748,6 +767,7 @@ dependencies = [
  "area-computing",
  "area-constructions",
  "area-controls",
+ "area-counting",
  "area-curves",
  "area-documents",
  "area-domains",

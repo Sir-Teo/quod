@@ -753,22 +753,6 @@ fn by_the_hour(t: &str) -> Reply {
         Some(Ok(f.steps(vec![Step::new(format!("Divide the total by what is saved in a {unit}"), format!("{} / {} = {}", sum(s, &b.v), sum(s, &a.v), if whole { crate::numbers::plain(&k) } else { format!("{:.2}...", k.to_f64()) }))])))
     })
 }
-/// How many words of so many letters
-fn letter_words(t: &str) -> Reply {
-    try_fit(t, &["(how) (many) (different) * letter words|codes|strings|arrangements|passwords (can) (be|i|you|we) (be) (make|made|form|formed) (there) (are) (from|with|using|of|out) (of) (a|the|an) (alphabet) (of|with) * (different|distinct) letters", "(how) (many) (different) * letter words|codes|strings|arrangements|passwords (can) (be|i|you|we) (be) (make|made|form|formed) (are) (there) (from|with|using|of|in) (the) (english) (alphabet)"], |c| {
-        let k = small(c[0])?;
-        let n = c.get(1).map_or(Some(26), |c| small(c))?;
-        if !(1..=30).contains(&k) || !(1..=100).contains(&n) {
-            return None;
-        }
-        let all = Rat::from(n).pow(k);
-        let once = (0..k).fold(Rat::one(), |a, j| a * Rat::from(n - j));
-        let mut f = exact(format!("words of {k} letters from {n} letters, with or without sense"), "Number of words", format!("{all} if letters may repeat"), &all, "Counted exactly");
-        let a = f.answer.as_mut()?;
-        a.lines.push(format!("{} if every letter is used at most once", if k > n { Rat::zero() } else { once }).into());
-        Some(Ok(f.steps(vec![Step::new("Letters may repeat: the same number of choices every time", format!("{n}^{k} = {all}")), Step::words("Each letter once: one choice fewer every time")])))
-    })
-}
 /// 48 * 21 with round numbers, as it is done at school
 fn estimate(t: &str) -> Reply {
     try_fit(t, &["estimate (the) (value) (answer) (of|to) *"], |c| {
@@ -804,7 +788,7 @@ pub fn read(t: &str) -> Reply {
     if !t.contains(|c: char| c.is_ascii_digit()) && !has_word(t, &["marathon", "cup"]) {
         return None;
     }
-    code_point(t).or_else(|| estimate(t)).or_else(|| in_turn(t)).or_else(|| by_the_hour(t)).or_else(|| letter_words(t)).or_else(|| money_sum(t)).or_else(|| change(t)).or_else(|| offer(t)).or_else(|| exchange(t)).or_else(|| profit(t)).or_else(|| yearly(t)).or_else(|| in_ratio(t)).or_else(|| needed(t)).or_else(|| games(t)).or_else(|| kitchen(t)).or_else(|| oven(t)).or_else(|| roast(t)).or_else(|| racing(t)).or_else(|| map_scale(t)).or_else(|| think(t)).or_else(|| shopping(t)).or_else(|| by_price(t))
+    code_point(t).or_else(|| estimate(t)).or_else(|| in_turn(t)).or_else(|| by_the_hour(t)).or_else(|| money_sum(t)).or_else(|| change(t)).or_else(|| offer(t)).or_else(|| exchange(t)).or_else(|| profit(t)).or_else(|| yearly(t)).or_else(|| in_ratio(t)).or_else(|| needed(t)).or_else(|| games(t)).or_else(|| kitchen(t)).or_else(|| oven(t)).or_else(|| roast(t)).or_else(|| racing(t)).or_else(|| map_scale(t)).or_else(|| think(t)).or_else(|| shopping(t)).or_else(|| by_price(t))
 }
 
 #[cfg(test)]

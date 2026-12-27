@@ -490,18 +490,6 @@ impl Q {
     pub fn takes(&mut self, ps: &[&str]) -> bool {
         self.take(ps).is_some()
     }
-    /// Takes the word that names the things counted by the number at `i`, as in "5 books". A word
-    /// that changes the question, as in "5 except", stays and is reported.
-    pub fn noun(&mut self, i: usize) {
-        const TELLING: &[&str] = &[
-            "except", "excluding", "without", "not", "no", "never", "only", "first", "second", "third", "last", "next", "other", "same", "identical", "alike", "indistinguishable", "different", "distinct", "twice", "once", "times", "each", "every", "either", "neither", "both", "all", "least", "most", "more",
-            "less", "fewer", "than", "exactly", "must", "cannot", "together", "apart", "adjacent", "between", "before", "after", "and", "or", "plus", "minus", "half", "double", "even", "odd", "again", "repeated", "from", "ways", "with", "such", "where", "that", "probability", "out", "taken", "how", "many", "what", "when", "are", "is", "at", "among", "into",
-        ];
-        let w = self.raw(i + 1);
-        if w.len() > 2 && w.chars().all(char::is_alphabetic) && !TELLING.contains(&w) {
-            self.mark(i + 1, 1);
-        }
-    }
     /// Words that are fine in this kind of question and change nothing.
     pub fn allow(&mut self, ws: &[&str]) {
         for i in 0..self.len() {

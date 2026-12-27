@@ -1,0 +1,219 @@
+# question	what it is read as; "not read" if some word would be passed over
+how many ways can 5 people sit in a row	ArrangementCount[5]
+In how many ways can 3 boys and 2 girls stand in a line?	ArrangementCount[5]
+how many ways to arrange 6 books on a shelf	ArrangementCount[6]
+how many ways can 5 people sit on 8 chairs	OrderedChoices[8, 5]
+how many ways can 8 people sit in 3 chairs	OrderedChoices[8, 3]
+in how many ways can 5 people sit in a row if 2 of them must sit together	TogetherArrangements[5, 2]
+how many ways can 7 people line up if 2 of them refuse to stand next to each other	ApartArrangements[7, 2]
+how many ways can 5 people sit in a row if 2 of them refuse to sit together	ApartArrangements[5, 2]
+how many ways can 5 people sit in a row if 2 people cannot sit next to each other	ApartArrangements[5, 2]
+4 boys and 3 girls sit in a row, how many ways if the girls sit together	TogetherArrangements[7, 3]
+how many ways can 4 boys and 3 girls sit in a row if no two girls sit next to each other	ApartArrangements[7, 3]
+how many ways can 4 boys and 3 girls sit in a row if the girls must not sit together	NotTogetherArrangements[7, 3]
+how many ways can 4 boys and 3 girls sit in a row if the girls do not all sit together	not read
+how many ways can 6 people stand in a line if 2 of them do not want to stand together	ApartArrangements[6, 2]
+how many ways can 3 boys and 2 girls sit in a row if the 2 girls must sit together	TogetherArrangements[5, 2]
+how many ways can 3 boys and 3 girls sit in a row alternately	AlternatingArrangements[3, 3]
+how many ways can 3 boys and 3 girls sit in a row if boys and girls alternate	AlternatingArrangements[3, 3]
+how many ways to arrange 3 maths books and 2 physics books if books of the same subject stay together	BlockArrangements[{3, 2}]
+how many ways can 5 people sit in a row if two are angry	not read
+how many ways can 5 people sit around a round table	RoundTableSeatings[5]
+how many ways can 8 people be seated at a round table	RoundTableSeatings[8]
+how many ways can 5 people sit around a round table if 2 must sit together	not read
+how many ways can the letters of LEVEL be arranged	WordArrangements["LEVEL"]
+how many ways can you arrange the letters in the word banana	WordArrangements["banana"]
+how many ways can you arrange the letters of MISSISSIPPI	WordArrangements["MISSISSIPPI"]
+how many ways can you arrange the flowers	not read
+how many ways to choose 3 people from 10	ChoiceCount[10, 3]
+how many ways can you pick 3 books from a shelf of 10	not read
+how many ways are there to pick 4 cards from 52	ChoiceCount[52, 4]
+how many teams of 5 can be formed from 12 players	ChoiceCount[12, 5]
+how many committees of 3 people can be made from 10 people	ChoiceCount[10, 3]
+how many ways to choose 3 out of 10 if order matters	OrderedChoices[10, 3]
+how many ways to choose 3 out of 10 with repetition	ChoicesWithRepeats[10, 3]
+how many ways to choose 3 donuts from 5 kinds with repetition allowed	ChoicesWithRepeats[5, 3]
+how many ways to choose 3 scoops from 10 flavours	ScoopChoices[10, 3]
+how many ways can I choose 3 scoops of ice cream from 31 flavors	ScoopChoices[31, 3]
+how many pizzas with 3 toppings can you make from 10 toppings	ChoiceCount[10, 3]
+how many ways to choose a president, vice president and secretary from 10 people	OrderedChoices[10, 3]
+how many ways can gold, silver and bronze be given to 8 runners	OrderedChoices[8, 3]
+how many ways can gold, silver and bronze medals be awarded among 8 athletes	OrderedChoices[8, 3]
+how many ways to choose a captain and 2 deputies from 10	not read
+committee of 2 men and 3 women from 5 men and 6 women	GroupChoices[{{2, 5}, {3, 6}}]
+how many ways can a committee of 2 men and 3 women be formed from 5 men and 6 women	GroupChoices[{{2, 5}, {3, 6}}]
+from 5 men and 6 women how many ways to choose 2 men and 3 women	GroupChoices[{{2, 5}, {3, 6}}]
+how many ways to choose 2 red and 1 blue marbles from 4 red and 5 blue marbles	GroupChoices[{{2, 4}, {1, 5}}]
+how many committees of 4 from 5 men and 6 women with at least 2 women	ConditionedChoices[4, 6, 5, {2, 4}]
+how many ways to choose 3 people from 4 boys and 5 girls with at least one girl	ConditionedChoices[3, 5, 4, {1, 3}]
+how many committees of 4 from 5 men and 6 women with exactly 2 men	ConditionedChoices[4, 5, 6, {2, 2}]
+how many committees of 4 from 5 men and 6 women with no men	ConditionedChoices[4, 5, 6, {0, 0}]
+3 shirts, 4 pants and 2 hats how many outfits	OneOfEach[{3, 4, 2}]
+how many outfits can I make with 5 shirts and 3 pairs of pants	OneOfEach[{5, 3}]
+how many meals from a menu with 3 starters, 5 mains and 2 desserts	OneOfEach[{3, 5, 2}]
+how many ways to split 10 people into 2 teams	EqualTeams[10, 2]
+how many ways to split 10 people into 2 teams of 5	EqualTeams[10, 2]
+how many ways to divide 12 people into groups of 4	EqualTeams[12, 3]
+how many ways to put 8 players into pairs	EqualTeams[8, 4]
+how many ways to split 7 people into teams of 3 and 4	TeamSplits[{3, 4}]
+how many 4 digit pins are there	CodeCount[{{4, 10}}, True]
+how many 4-digit codes with no repeated digits	CodeCount[{{4, 10}}, False]
+how many license plates with 3 letters and 3 digits	CodeCount[{{3, 26}, {3, 10}}, True]
+how many license plates are possible with 3 letters followed by 4 numbers	CodeCount[{{3, 26}, {4, 10}}, True]
+how many passwords with 8 lowercase letters	CodeCount[{{8, 26}}, True]
+how many passwords of 8 characters using letters and digits	CodeCount[{{8, 36}}, True]
+how many passwords of 8 characters	not read
+how many 3 letter codes without repetition	CodeCount[{{3, 26}}, False]
+how many bit strings of length 8	CodeCount[{{8, 2}}, True]
+how many combinations for a lock with 4 digits	CodeCount[{{4, 10}}, True]
+how many 3 digit numbers with different digits	DigitNumbers[3, All, False, None]
+how many 4 digit numbers are there	DigitNumbers[4, All, Automatic, None]
+how many 3 digit numbers can be formed from the digits 1, 2, 3, 4, 5 without repetition	DigitNumbers[3, {1, 2, 3, 4, 5}, False, None]
+how many 3 digit numbers can be made with the digits 1, 2, 3	DigitNumbers[3, {1, 2, 3}, Automatic, None]
+how many even 3 digit numbers with different digits	DigitNumbers[3, All, False, {2, 0}]
+how many 3 digit numbers are divisible by 7	DigitNumbers[3, All, Automatic, {7, 0}]
+how many 3 digit numbers contain the digit 7	not read
+10 people shake hands with each other, how many handshakes	HandshakeCount[10]
+how many handshakes if 6 people all shake hands	HandshakeCount[6]
+8 friends clink glasses, how many clinks	HandshakeCount[8]
+if everyone in a room of 12 people shakes hands with everyone else, how many handshakes are there	HandshakeCount[12]
+28 handshakes at a party, how many people were there	HandshakePeople[28]
+how many handshakes between 5 couples if nobody shakes hands with their partner	not read
+how many ways to give 10 identical candies to 3 children	ShareAlike[10, 3, 0]
+how many ways to give 10 candies to 3 children	ShareWays[10, 3, False]
+how many ways to put 10 identical balls into 3 boxes with at least one each	ShareAlike[10, 3, 1]
+how many ways to give 5 different gifts to 3 children	ShareDifferent[5, 3, False]
+how many ways can 7 identical apples be shared among 4 children if each child gets at least one	ShareAlike[7, 4, 1]
+how many socks of 4 colours do I need to be sure of a pair	DrawsToBeSure[4, 2]
+how many ways can 5 people draw names so that nobody gets their own	NobodyGetsOwn[5]
+how many ways to put 6 letters into the wrong envelopes	NobodyGetsOwn[6]
+how many necklaces with 6 beads in 2 colours	RingColourings[6, 2, False]
+how many bracelets with 6 beads of 2 colors	RingColourings[6, 2, True]
+how many ways to climb 10 stairs taking 1 or 2 steps	StairWays[10, {1, 2}]
+how many ways can you climb 10 stairs 1, 2 or 3 at a time	StairWays[10, {1, 2, 3}]
+how many ways to climb 10 stairs	not read
+how many paths in a 5 by 3 grid	GridWays[5, 3]
+how many shortest paths through a 4x4 grid	GridWays[4, 4]
+how many paths from (0,0) to (4,3)	GridPaths[4, 3, {}]
+how many paths from (0,0) to (4,4) avoiding (2,2)	GridPaths[4, 4, {{2, 2}}]
+how many ways to tile a 2 by 10 board with dominoes	DominoTilings[2, 10]
+how many ways to cover a 3x8 rectangle with dominoes	DominoTilings[3, 8]
+how many ways to make change for a dollar	ChangeWays[100, "USD"]
+how many ways to make 50 cents with quarters, dimes and nickels	ChangeWays[50, {25, 10, 5}]
+how many ways can you make change for $5	ChangeWays[500, "USD"]
+how many ways to make 10 with 1, 2 and 5	ChangeWays[10, {1, 2, 5}]
+how many ways to make 2 pounds	ChangeWays[200, "GBP"]
+how many ways to make a cake	not read
+what is the largest number that cannot be made with 6, 9 and 20	FrobeniusNumber[{6, 9, 20}]
+in how many orders can a, b, c, d be done if a is before b and c before d	TaskOrders[{"a", "b", "c", "d"}, {"a" -> "b", "c" -> "d"}]
+how many subsets of size 3 does a set with 7 elements have	ChoiceCount[7, 3]
+what is the probability that 5 people sit in a row in order	not read
+how many ways can you skin a cat	not read
+how many ways can 5 people sit in a row if one of them must sit at the end	not read
+how many ways can 5 people sit in a row if Anna sits in the middle	not read
+how many ways to choose 3 people from 10 if John must be included	not read
+how many ways to choose 3 people from 10 if two of them do not get along	not read
+how many people sit in a row	not read
+how many books are on the shelf	not read
+how many ways to pick 5 cards from a deck	ChoiceCount[52, 5]
+how many ways can you draw 4 cards from a standard deck of 52 cards	ChoiceCount[52, 4]
+passwords of length 8 with lowercase letters	CodeCount[{{8, 26}}, True]
+distribute 10 identical candies among 4 children	ShareAlike[10, 4, 0]
+how many 3 letter words can be made	CodeCount[{{3, 26}}, True]
+how many committees of 3 can be formed from 10 people	ChoiceCount[10, 3]
+number of ways to choose a president, vice president and secretary from 10 people	OrderedChoices[10, 3]
+in how many ways can a committee of 3 men and 2 women be chosen from 7 men and 5 women	GroupChoices[{{3, 7}, {2, 5}}]
+how many ways can 4 couples sit around a round table	not read
+how many ways can 3 couples sit in a row	not read
+how many ways can 5 people sit in a row if 7 of them sit together	not read
+i have 6 different paintings, in how many orders can i hang them on the wall	ArrangementCount[6]
+how many different pizzas with 3 toppings out of 8	ChoiceCount[8, 3]
+how many 3 digit codes can you make without repeating a digit	CodeCount[{{3, 10}}, False]
+seating 6 people in a row when two of them don't want to be neighbours	ApartArrangements[6, 2]
+largest amount you can't make with 5 and 7	FrobeniusNumber[{5, 7}]
+shortest paths through a 3 by 4 grid	GridWays[3, 4]
+secret santa with 6 people how many ways so nobody draws themselves	NobodyGetsOwn[6]
+how many socks must i take out in the dark to have a matching pair with 3 colours	DrawsToBeSure[3, 2]
+if 7 of them sit together, how many ways can 5 people sit in a row	not read
+if 7 people sit in a row, 5 of them together, how many ways	TogetherArrangements[7, 5]
+in how many ways can 3 red and 2 blue balls be arranged in a row	AlikeArrangements[{3, 2}]
+how many ways can 3 red and 2 blue balls be arranged in a row if no two blue balls are next to each other	not read
+how many 8 bit binary strings are there	CodeCount[{{8, 2}}, True]
+ways to make change for a quarter	ChangeWays[25, "USD"]
+how many ways from the bottom left to the top right of a 4x4 grid	GridWays[4, 4]
+how many ways to choose 4 colours out of 9	ChoiceCount[9, 4]
+how many ways to line up 4 cars in 4 parking spots	OrderedChoices[4, 4]
+how many ways to line up 4 cars in 5 garages	not read
+how many ways can 3 people choose 10 books	not read
+how many ways can 10 people choose 3 books	not read
+12 kids in teams of 5 how many teams are possible	ChoiceCount[12, 5]
+i have 10 books, how many ways can i choose 3	ChoiceCount[10, 3]
+number of 3 person teams out of 15 employees	ChoiceCount[15, 3]
+in how many orders can i read 5 magazines	ArrangementCount[5]
+how many ways to share 12 identical coins among 4 pirates if each gets at least 2	ShareAlike[12, 4, 2]
+how many ways to sort 6 different books into 2 boxes	ShareDifferent[6, 2, False]
+how many arrangements of 2 red, 2 green and 1 blue flag	AlikeArrangements[{2, 2, 1}]
+how many ways can you pick 2 colours from 5 colours	ChoiceCount[5, 2]
+how many ways to pick 3 flavours out of 12 flavours	ChoiceCount[12, 3]
+how many ways can 6 dogs sit in 4 baskets	not read
+how many ways to give 3 prizes to 10 people	ShareWays[3, 10, False]
+how many ways can a team of 4 be picked from 9 players	ChoiceCount[9, 4]
+a class of 20 students, how many groups of 3	ChoiceCount[20, 3]
+in how many ways can 9 different books be shared among 3 children so that everyone gets 3	not read
+how many ways can 5 people get into 3 cars	not read
+how many ways can 6 people sit in 2 rows of 3	not read
+how many ways to choose 2 boys and 3 girls from 10 children	not read
+how many ways to choose 3 cards from a deck without replacement	ChoiceCount[52, 3]
+how many ways can 5 people sit in a row if 2 of them sit at the ends	not read
+how many ways can 5 people sit in a row if one sits in the middle	not read
+how many 4 digit numbers start with 7	not read
+how many 4 digit pins contain a 7	not read
+how many 5 letter words start with a vowel	not read
+how many passwords of 8 characters with at least one digit	not read
+how many ways can the letters of BANANA be arranged if the vowels stay together	not read
+how many ways to arrange the letters of LEVEL starting with L	not read
+how many ways to change a dollar without pennies	not read
+how many ways to change a dollar using 6 coins	not read
+how many ways to climb 10 stairs without stepping on the 5th	not read
+how many ways to split 10 people into 2 teams of 4	not read
+how many ways to choose 3 people from 10 if ann must be chosen	not read
+how many ways to choose 3 people from 10 if 2 of them refuse to work together	not read
+how many ways to give 10 identical candies to 3 children if nobody gets more than 5	not read
+how many ways to give 10 identical candies to 3 children so that tom gets 2	not read
+how many handshakes if 10 people shake hands but nobody shakes hands with his spouse	not read
+how many handshakes among 5 couples	not read
+how many ways can 5 people sit around a round table with 6 chairs	not read
+how many ways can 5 people sit around a round table twice	not read
+how many necklaces with 4 red and 2 blue beads	not read
+how many paths from (0,0) to (4,4) that never go above the diagonal	not read
+how many odd 3 digit numbers can be made with the digits 1, 2, 3, 4 without repetition	DigitNumbers[3, {1, 2, 3, 4}, False, {2, 1}]
+how many ways to tile a 2 by 8 board with 3 colours of dominoes	not read
+how many three course meals from 4 starters, 6 mains and 3 desserts	OneOfEach[{4, 6, 3}]
+in how many ways can a jury of 12 be chosen from 15 people	ChoiceCount[15, 12]
+number of ways to stack 6 different boxes on top of each other	ArrangementCount[6]
+how many 5 digit pins without repeated digits	CodeCount[{{5, 10}}, False]
+number of bracelets with 5 beads and 2 colours	RingColourings[5, 2, True]
+how many ways to divide 8 kids into 4 pairs	EqualTeams[8, 4]
+how many ways can 5 chairs sit on 3 people	not read
+in how many ways can 10 runners take first and second place	OrderedChoices[10, 2]
+combos of 2 out of 12	ChoiceCount[12, 2]
+how many ways to share 12 kids among 3 teachers	not read
+how many ways can 3 chairs be filled by 8 people	OrderedChoices[8, 3]
+9 people around a circular table how many seatings	RoundTableSeatings[9]
+how many ways can i not arrange 5 books	not read
+number of anagrams of PEPPER	WordArrangements["PEPPER"]
+how many ways to arrange MISSISSIPPI	WordArrangements["MISSISSIPPI"]
+how many 3 letter words can i make from 26 letters	CodeCount[{{3, 26}}, True]
+6 letter words from 4 letters	CodeCount[{{6, 4}}, True]
+5 letter passwords from 26 letters	CodeCount[{{5, 26}}, True]
+5 letter passwords from 26 letters without repeating	CodeCount[{{5, 26}}, False]
+how many 4 digit codes from 6 digits	CodeCount[{{4, 6}}, True]
+how many 4 digit codes using only 3 digits	CodeCount[{{4, 3}}, True]
+how many codes with 2 letters and 3 digits from 5 letters	not read
+how many codes from 26 letters	not read
+how many license plates using 3 letters and 3 digits	CodeCount[{{3, 26}, {3, 10}}, True]
+how many codes with 3 letters followed by 2 letters	CodeCount[{{3, 26}, {2, 26}}, True]
+how many 3 letter words with 2 vowels	not read
+on 3 people how many ways can 5 chairs sit	not read
+on 5 chairs how many ways can 3 people sit	OrderedChoices[5, 3]
+how many codes 26 letters	not read

@@ -143,8 +143,6 @@ const SAID: &[(&str, &str)] = &[
     ("* solutions|solution|solve (in|on|for) (x) between * and *", "solve $1 from $2 to $3"),
     // ---------- chances and statistics ----------
     ("(what) (is) (the) probability|chance|odds that (at) (least) two|2 (people|students|persons) (in|of|out-of|from) (a) (room|group|class|team|party) (of|with) # (people|persons|students) share|have (a|the) (same) birthday|birthdays", "probability that two of $1 people share a birthday"),
-    ("(i) (have) # shirts|tops|t-shirts (and|,) # pants|trousers|skirts|jeans (and|,) # (pairs) (of) shoes|hats|ties|jackets how many (different) (outfits|combinations|ways) (can) (i) (make|wear)", "$1 * $2 * $3"),
-    ("(i) (have) # shirts|tops|t-shirts (and|,) # pants|trousers|skirts|jeans|hats|ties how many (different) (outfits|combinations|ways) (can) (i) (make|wear)", "$1 * $2"),
     ("(grade|grades) average (of) # with|and weights|weighted #", "weighted average of $1 with weights $2"),
     ("(i) (got|have|scored|had) (grades|scores|marks) # (,) what|how (do|must|should) (much) (i) need|get|score (to) (get|score) on|in (the|my) (next|last|final|third|fourth|fifth) (test|exam|one) for|to (get|have) (a|an) (average) (of) # average", "what do i need on the next test for an average of $2 with $1"),
     ("(i) (got|have|scored|had) (grades|scores|marks) # (,) what|how (do|must|should) (much) (i) need|get|score (to) (get|score) on|in (the|my) (next|last|final|third|fourth|fifth) (test|exam|one) for|to (get|have) (a|an) average of #", "what do i need on the next test for an average of $2 with $1"),
@@ -274,7 +272,6 @@ const SAID: &[(&str, &str)] = &[
     ("is a triangle with sides # possible", "is there a triangle with sides $1"),
     ("(the) slope of (the|a) line through|between # and #", "slope of the line through ($1) and ($2)"),
     ("limit (of) * when|if|as|for * goes|tends|approaches (to) *", "limit of $1 as $2 goes to $3"),
-    ("choose|pick|select # (people|persons|things|items|cards|books) (out) of|from #", "$2 choose $1"),
     ("if # win|wins how likely is|are # win|wins (out) of|in # (games|matches)", "binomial n=$3 p=$1 k=$2"),
     ("from # to # (is) how many percent (more|less)", "percent change from $1 to $2"),
     ("how long (does) (it) (take) to download # at|with # mbit|mbits|megabit|megabits", "download $1 at $2 Mbit/s"),
@@ -819,7 +816,6 @@ const NEVER: &[(&str, &str)] = &[
     ("forecast|predict (what|how) (is) (will) (the) (future) (price|value|rate|course) (of) gold|silver|oil|bitcoin|stocks|shares|dollar|euro (*)", "Quod makes no forecast of prices: it has no live data, and the prices of yesterday do not say those of tomorrow. How numbers of your own go on can be asked, as in \"forecast 40000, 42000, 45000\"."),
     ("(practice|practise) telling|reading (the) time|clock", "There are no exercises on the clock yet. A clock can be shown, as in \"half past four on a clock\"."),
     ("math|maths|mathematics (exercises|problems) for a|my 3|4|5|6 year old|olds", "The lists of what children learn begin at the age of 7. Pictures for younger ones can be asked, as in \"show 3 + 4 on a number line\"."),
-    ("(a|simulate|draw|plot) (a|the) (1d|2d|one-dimensional|two-dimensional) random walk|walks (simulation) (with|of|in) (#) (steps) (one-dimension) (two-dimensions)", "No random walk is simulated here. What it does in the long run can be asked, as in \"gambler's ruin with 3 dollars, goal 10\"."),
     ("# (and|with|,) # led current", "An LED takes a part of the voltage itself, which its data sheet names, and only the rest lies across the resistor. With 2 V for the LED it can be asked as \"(5 V - 2 V) / 330 ohm\"."),
     ("(what) (is) (the) current through|of|in (a|an|the) led at|with|on # (and|with|,) (a) # (resistor)", "An LED takes a part of the voltage itself, which its data sheet names, and only the rest lies across the resistor. With 2 V for the LED it can be asked as \"(5 V - 2 V) / 330 ohm\"."),
 ];

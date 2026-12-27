@@ -102,7 +102,7 @@ fn says(text: &str, want: &str) -> bool {
 }
 pub fn judge(p: &Page, want: &str) -> (How, String) {
     let shows = |b: fn(&Body) -> bool| p.cards.iter().any(|c| b(&c.body));
-    let (picture, steps) = (shows(|b| matches!(b, Body::Drawing { .. } | Body::Plot(_))), shows(|b| matches!(b, Body::Steps(_))));
+    let (picture, steps) = (shows(|b| matches!(b, Body::Drawing { .. } | Body::Plot(_)) || matches!(b, Body::Layout { html, live, .. } if !live.is_empty() && html.contains("<svg"))), shows(|b| matches!(b, Body::Steps(_))));
     let lines = p.answer.iter().flat_map(|a| a.lines.iter().map(|l| match &a.unit { Some(u) => format!("{} {u}", l.text), None => l.text.clone() }).chain(a.decimal.clone()));
     // Where a text means several things, each of them stands on the page with its answer
     let more = p.cards.iter().filter(|c| c.id == "alternatives").flat_map(|c| match &c.body { Body::Rows(r) => r.iter().map(|r| r.value.text.clone()).collect(), _ => vec![] });
