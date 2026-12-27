@@ -55,6 +55,18 @@ how many necklaces with 4 red and 3 blue beads
 - ColouringSum
 - NecklacePicture
 
+```ask
+how many different dice are there
+```
+
+```ask
+how many symmetries does a square have
+```
+
+- DiceCount
+- SymmetryCount
+- RotationCount
+
 ## Permutations
 
 Write cycles, `(1 3 2)(4 5)`, or the numbers in their new order, `3 1 2 5 4`. A product is read from the left here. Many books read it from the right, so the answer shows both.

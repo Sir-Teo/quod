@@ -77,7 +77,7 @@ fn ring(t: &str) -> Option<Expr> {
     let (w, k) = kinds.iter().find(|k| t.starts_with(k.0) || t.ends_with(k.0))?;
     let rest = if let Some(r) = t.strip_prefix(w) { r } else { t.strip_suffix(w)? }.trim().trim_end_matches('-');
     let mut r = rest;
-    for lead in ["with ", "of length ", "of ", "cut into ", "divided into ", "from ", "that has ", "having ", "of length ", "has "] { r = r.strip_prefix(lead).unwrap_or(r) }
+    for lead in ["can you make ", "can i make ", "can be made ", "are there ", "with ", "of length ", "of ", "cut into ", "divided into ", "from ", "that has ", "having ", "of length ", "has "] { r = r.strip_prefix(lead).unwrap_or(r) }
     let r = r.replace('-', " ");
     let mut words = r.split(' ').filter(|w| !w.is_empty());
     let n = count_word(words.next()?)?;

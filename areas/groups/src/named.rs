@@ -331,16 +331,17 @@ fn both(a: Expr, b: Expr) -> Expr {
 pub fn read_shape(t: &str) -> Option<Expr> {
     let t = fold(t.trim());
     let t = ["the ", "a ", "an ", "regular "].iter().fold(t.as_str(), |t, w| t.strip_prefix(w).unwrap_or(t));
-    solid(t, false).map(|_| text(t))
+    Some(text(t)).filter(is_shape)
 }
 pub fn is_shape(e: &Expr) -> bool {
-    e.as_str().is_some_and(|t| solid(t, false).is_some())
+    e.as_str().is_some_and(|t| t == "circle" || solid(t, false).is_some())
 }
 pub fn shapes(f: &mut dyn FnMut(&str)) {
-    POLYGONS.iter().map(|p| p.0).chain(["rectangle", "rhombus", "cube", "octahedron", "tetrahedron", "dodecahedron", "icosahedron"]).for_each(f)
+    POLYGONS.iter().map(|p| p.0).chain(["circle", "rectangle", "rhombus", "cube", "octahedron", "tetrahedron", "dodecahedron", "icosahedron"]).for_each(f)
 }
 pub fn symmetries(cx: &mut Cx, a: &[Expr], turns: bool) -> R {
     let t = a[0].as_str().unwrap_or("");
+    if t == "circle" { return cx.refuse(No::Undefined, "A circle has infinitely many: every turn about its middle brings it back, and every line through the middle is a mirror") }
     let Some(g) = solid(t, turns) else { return cx.refuse(No::Input, "Name a regular polygon or one of the five regular solids") };
     let Some(n) = formula(&g) else { return cx.refuse(No::Unsupported, "This group is not counted here") };
     let other = solid(t, !turns).and_then(|g| formula(&g)).map(Expr::int).unwrap_or(int(0));
