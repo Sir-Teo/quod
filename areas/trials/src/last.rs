@@ -177,7 +177,7 @@ pub fn per_million(cx: &mut Cx, a: &[Expr]) -> R {
 /// The sigma level: how many standard deviations the limit is away that so many defects lie beyond, and the same with the 1.5
 /// that the usual tables add for a slow drift of the process.
 pub fn sigma_level(cx: &mut Cx, a: &[Expr]) -> R {
-    let Some(p) = num(&a[0]).filter(|p| *p > 0.0 && *p < 1.0) else { return cx.refuse(No::Input, "The share of defects is above 0 and below 1. Without any defect the level is not known, only that it is high") };
+    let Some(p) = num(&a[0]).filter(|p| *p > 0.0 && *p < 1.0) else { return cx.refuse(No::Input, "Where no defect was found the level is not known. It is only high enough for none to turn up among so many, so look at more pieces") };
     let z = tails::normal_place(p);
     cx.supposes("normal", vec![])?;
     cx.note("Tables of Six Sigma add 1.5, because a process is said to drift by so much in the long run. It is a convention and no measurement, so always say which of the two you mean");

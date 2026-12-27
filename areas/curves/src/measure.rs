@@ -40,6 +40,15 @@ pub fn is_way(e: &Expr) -> bool {
 pub fn said_way(e: &Expr) -> String {
     e.args().iter().zip(["x", "y", "z"]).map(|(e, n)| format!("{n} = {e}")).collect::<Vec<_>>().join(", ")
 }
+/// An end is a number, `infinity`, or not told.
+pub fn read_end(t: &str) -> Option<Expr> {
+    let t = t.trim();
+    if t.eq_ignore_ascii_case("infinity") || t == "∞" { return Some(read("Infinity")) }
+    formula(t).filter(|e| !e.is_sym("Automatic") && is_end(e))
+}
+pub fn is_end(e: &Expr) -> bool {
+    e.is_sym("Automatic") || e.is_sym("Infinity") || one_letter(e) && e.variables().is_empty()
+}
 /// `y = sqrt(x)` or `sqrt(x)`.
 pub fn read_graph(t: &str) -> Option<Expr> {
     let t = t.trim().trim_start_matches("the ").trim_start_matches("curve ").trim_start_matches("graph of ");
@@ -125,7 +134,9 @@ pub fn turned(cx: &mut Cx, a: &[Expr]) -> R {
     for k in 0..64 { let v = at(cx, f, &x, lo + (hi - lo) * (k as f64 + 0.5) / 64.0)?; up |= v > 0.0; down |= v < 0.0 }
     if up && down { return cx.refuse(No::Unsupported, "The curve crosses the x-axis between these ends. Take the parts on both sides one after the other") }
     // Under one root, where the steep start of Sqrt[x] does no harm
-    let g = ask(cx, "Sqrt[Simplify[ff^2 (1 + D[ff, xx]^2)]]", &[("ff", f), ("xx", &x)])?;
+    let g = with(&read("Sqrt[Simplify[ff^2 (1 + D[ff, xx]^2)]]"), &[("ff", f), ("xx", &x)]);
+    // Quietly: that the slope of Sqrt[x] has no value at 0 is no condition of the surface, and NIntegrate has to agree below
+    let Some(g) = cx.quietly(&g, 200_000)? else { return cx.refuse(No::Unsupported, "The slope of this curve could not be worked out") };
     let v = integral(cx, &g, &x, &a[1], &a[2])?;
     cx.note("Only the curved surface, without the flat discs at both ends");
     done(ask(cx, "2 Pi vv", &[("vv", &v)])?)

@@ -132,7 +132,9 @@ pub fn limits(t: &str) -> Option<Expr> {
     if some { let left = rest.replace([',', ';'], " "); if left.split_whitespace().any(|w| !["and", "limits", "limit", "a", "an", "the", "with", "only"].contains(&w)) { return None } let [a, b] = out; return Some(pair(a, b)).filter(is_limits) }
     let t = inner(&t);
     let (a, b) = t.split_once(" and ").or_else(|| t.split_once(" to ")).or_else(|| t.split_once(',')).or_else(|| t.split_once(" - ")).or_else(|| t.split_once('–')).or_else(|| t.split_once("..")).or_else(|| t.split_once('/'))?;
-    Some(pair(n(a)?, n(b)?)).filter(is_limits)
+    let (a, b) = (n(a)?, n(b)?);
+    // Without names nobody can mean another order
+    Some(if num(&a) > num(&b) { pair(b, a) } else { pair(a, b) }).filter(is_limits)
 }
 pub fn ends(e: &Expr) -> Option<[f64; 2]> {
     if !e.is_list() || e.len() != 2 { return None }
@@ -245,10 +247,10 @@ pub fn share(t: &str) -> Option<Expr> {
 pub fn faults(t: &str) -> Option<Expr> {
     let t = fold(t.trim()).replace("1,000,000", "1000000").replace("a million", "1000000").replace(" million", "000000").replace(',', "");
     let t = t.trim_start_matches("a ").trim_start_matches("an ");
-    for w in [" dpmo", " ppm", " defects per 1000000 opportunities", " defects per 1000000"] { if let Some(n) = t.strip_suffix(w) { return Some(Expr::rat(&unit::exact(n)?.as_rat()? / &Rat::from(1_000_000))).filter(is_share) } }
-    if let Some(n) = t.strip_prefix("yield of ").or(t.strip_prefix("yield ")).or(t.strip_suffix(" yield")) { return Some(Expr::rat(&Rat::one() - &share(n)?.as_rat()?)).filter(is_share) }
+    for w in [" dpmo", " ppm", " defects per 1000000 opportunities", " defects per 1000000"] { if let Some(n) = t.strip_suffix(w) { return Some(Expr::rat(&unit::exact(n)?.as_rat()? / &Rat::from(1_000_000))).filter(is_fault_share) } }
+    if let Some(n) = t.strip_prefix("yield of ").or(t.strip_prefix("yield ")).or(t.strip_suffix(" yield")) { return Some(Expr::rat(&Rat::one() - &share(n)?.as_rat()?)).filter(is_fault_share) }
     let w: Vec<&str> = t.split_whitespace().filter(|w| !["defects", "defect", "defective", "faults", "errors", "units", "pieces", "parts", "products", "opportunities", "items", "rate", "of"].contains(w)).collect();
-    match w[..] { [a, "per" | "in" | "among" | "out", b] => { let b = unit::exact(b)?.as_rat().filter(|b| !b.is_zero())?; Some(Expr::rat(&unit::exact(a)?.as_rat()? / &b)).filter(is_share) } [_] if t.contains(' ') || t.ends_with('%') => share(w[0]), _ => None }
+    match w[..] { [a, "per" | "in" | "among" | "out", b] => { let b = unit::exact(b)?.as_rat().filter(|b| !b.is_zero())?; Some(Expr::rat(&unit::exact(a)?.as_rat()? / &b)).filter(is_fault_share) } [_] if t.contains(' ') || t.ends_with('%') => share(w[0]), _ => None }
 }
 pub fn is_share(e: &Expr) -> bool {
     num(e).is_some_and(|x| x > 0.0 && x < 1.0)
@@ -270,6 +272,10 @@ pub fn shares(t: &str) -> Option<Expr> {
         _ => list(t)?,
     };
     Some(Expr::list(v)).filter(is_shares)
+}
+/// No defect at all is a share that somebody can ask about, and SigmaLevel says what follows from it.
+pub fn is_fault_share(e: &Expr) -> bool {
+    num(e).is_some_and(|x| (0.0..1.0).contains(&x))
 }
 pub fn is_shares(e: &Expr) -> bool {
     e.is_list() && e.len() > 1 && (0..e.len()).all(|k| e.at(k).is_some_and(|x| num(&x).is_some_and(|x| (0.0..=1.0).contains(&x))))

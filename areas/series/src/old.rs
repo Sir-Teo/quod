@@ -29,11 +29,14 @@ fn single(t: &str) -> String {
     if t.len() < 4 || t.ends_with("us") || t.ends_with("ss") || t.ends_with("tes") { t.into() } else { t.strip_suffix('s').unwrap_or(t).into() }
 }
 fn found(t: &str) -> Vec<Old> {
+    let v = named(t);
+    // Old English is a country here, but an old French foot is a French foot
+    if v.is_empty() { t.trim().to_lowercase().strip_prefix("old ").map_or(v, named) } else { v }
+}
+fn named(t: &str) -> Vec<Old> {
     let t = fold(t.trim()).replace('’', "'");
     let t = t.strip_prefix("a ").or(t.strip_prefix("an ")).or(t.strip_prefix("the ")).or(t.strip_prefix("one ")).unwrap_or(&t);
     let t = t.strip_prefix("ancient ").or(t.strip_prefix("historical ")).unwrap_or(t);
-    // "Old English" is a country here; an old French foot is a French foot
-    let t = t.strip_prefix("old ").filter(|_| !t.starts_with("old english ")).unwrap_or(t);
     // An ell in Scotland is a Scottish ell
     if let Some((n, l)) = t.split_once(" in ") {
         let l = l.trim_start_matches("ancient ");

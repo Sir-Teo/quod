@@ -300,7 +300,6 @@ pub fn convex(cx: &mut Cx, a: &[Expr]) -> R {
     done(Expr::bool(bad.is_empty()))
 }
 pub fn rectangle(cx: &mut Cx, a: &[Expr]) -> R {
-    for x in &a[..2] { if !x.args_of("Quantity").and_then(|q| quod_area::draw::num(&q[0])).is_some_and(|x| x > 0.0) { return cx.refuse(No::Input, "Both sides have to be above 0") } }
     let v = cx.value(&call("Times", vec![a[0].clone(), a[1].clone()]))?;
     // An are is a square of 10 m by 10 m, and its name is no unit elsewhere, because it is a word of every sentence
     if a[2].as_str() == Some("are") {

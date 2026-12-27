@@ -41,7 +41,7 @@ pub fn constants(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("Worked out by integration and not read from a table. Printed tables have rounded figures, so limits by hand can differ in the last digits");
     cx.rests_on(Basis::Machine);
     let rows = vec![("d2", d2), ("d3", d3), ("c4", c4), ("A2", 3.0 / (d2 * root)), ("A3", 3.0 / (c4 * root)), ("D3", (1.0 - r).max(0.0)), ("D4", 1.0 + r), ("B3", (1.0 - sd).max(0.0)), ("B4", 1.0 + sd)];
-    let says = format!("For groups of {n} the limits of the means are the mean of all plus and minus {} times the mean range", figure(3.0 / (d2 * root)));
+    let says = format!("For groups of {n}: d2 = {}, A2 = {}, D3 = {}, D4 = {}. So the limits of the means are the mean of all plus and minus {} times the mean range", figure(d2), figure(3.0 / (d2 * root)), figure((1.0 - r).max(0.0)), figure(1.0 + r), figure(3.0 / (d2 * root)));
     Ok(Out::Done(findings("ChartConstants", a, [rule("Says", s(says))].into_iter().chain(rows.into_iter().map(|(k, v)| rule(k, round(v)))).collect())))
 }
 

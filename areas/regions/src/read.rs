@@ -261,7 +261,7 @@ pub fn measured_length(t: &str) -> Option<Expr> {
     unit::read(t).filter(is_measured_length)
 }
 pub fn is_measured_length(e: &Expr) -> bool {
-    is_length(e) && e.args_of("Quantity").is_some()
+    is_length(e) && e.args_of("Quantity").is_some_and(|q| quod_area::draw::num(&q[0]).is_some_and(|x| x > 0.0))
 }
 /// The same without circles in the plane, whose inside the figures know.
 pub fn cornered(t: &str) -> Option<Expr> {
