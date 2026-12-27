@@ -68,7 +68,9 @@ fn listed(e: &Expr) -> Option<Points> {
     (x.iter().all(|p| p.len() == d) && (who.is_empty() || who.len() == x.len())).then(|| Points { names: (1..=d).map(|k| if d == 1 { "value".into() } else if d < 4 { ["x", "y", "z"][k - 1].into() } else { format!("column {k}") }).collect(), x, who })
 }
 pub fn is_points(e: &Expr) -> bool {
-    e.len() > 1 && listed(e).is_some() || Table::of(e).is_some_and(|t| t.columns.iter().any(|c| c.kind == "number"))
+    // Points of unequal length are points too: `points` says what is wrong with them
+    let loose = |e: &Expr| e.is_list() && (0..e.len()).all(|k| e.at(k).and_then(|p| coordinates(&p)).is_some());
+    e.len() > 1 && (loose(e) || listed(e).is_some()) || Table::of(e).is_some_and(|t| t.columns.iter().any(|c| c.kind == "number"))
 }
 /// The points, and from a table its columns of numbers. A row with a gap is left out, which is said.
 pub fn points(cx: &mut Cx, e: &Expr) -> R<Points> {

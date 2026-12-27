@@ -106,7 +106,11 @@ algebra tiles for x^2 + 5x + 6
 long division 845 : 6
 ```
 
-Countries write this in different ways. The answer names the form, and `german long division of 845 : 6` or `long division 845 : 6 in the french form` shows another. There are four: English, German, French and Mexican.
+Countries write this in different ways. The answer names the form, and `german long division of 845 : 6` or `long division 845 : 6 in the french form` shows another. There are four: English, German, French and Mexican. For a small divisor there is the short way in one line, which British schools call the bus stop method:
+
+```ask
+short division 845 : 6
+```
 
 ```ask
 column subtraction 503 - 278
@@ -122,6 +126,7 @@ ColumnDifference[503, 278, Form -> "Austrian"]
 - ColumnDifference
 - LongMultiplication
 - LongDivisionSteps
+- ShortDivision
 - AreaModel
 
 ## Not there yet

@@ -5,7 +5,7 @@ use crate::linked::LINKAGES;
 use quod_area::{draw::num, fold, unit};
 use quod_expr::Expr;
 
-fn cell(t: &str) -> Option<Expr> {
+pub fn cell(t: &str) -> Option<Expr> {
     unit::exact(t.trim().trim_start_matches('+')).filter(|x| x.as_rat().is_some())
 }
 /// 1, 2 and 5; 1 2 5
@@ -53,7 +53,7 @@ pub fn points(t: &str) -> Option<Expr> {
         let named = v.iter().all(|p| !name(&p.0).is_empty());
         if !sign(&end) || !named && !v.iter().all(|p| sign(&p.0)) { return None }
         let d = v[0].1.len();
-        if v.len() < 2 || v.iter().any(|p| p.1.len() != d) { return None }
+        if v.len() < 2 || named && v.iter().any(|p| p.1.len() != d) { return None }
         return Some(Expr::list(v.into_iter().map(|(b, p)| if named { rule(&name(&b), Expr::list(p)) } else { Expr::list(p) }).collect()));
     }
     numbers(t).filter(|v| v.len() > 2).map(Expr::list)
@@ -178,9 +178,10 @@ pub fn said_confusion(e: &Expr) -> String {
 /// 9 yes and 5 no; 9, 5; 9+ 5-
 pub fn counts(t: &str) -> Option<Expr> {
     let t = tidy(t).replace(" and ", ", ").replace([':', '='], " ");
-    let t = t.trim().trim_start_matches(open).trim_end_matches(close).replace(['+', '-'], ",");
+    let t = t.trim().trim_start_matches(open).trim_end_matches(close);
     let one = |p: &str| {
-        let w: Vec<&str> = p.split_whitespace().collect();
+        // 9+ and 5- are nine of one class and five of the other; -5 is no count
+        let w: Vec<&str> = p.split_whitespace().map(|x| x.strip_suffix(['+', '-']).unwrap_or(x)).collect();
         // 9 yes 5 no
         if w.len() > 3 && w.len() % 2 == 0 && w.chunks(2).all(|c| c[0].parse::<i64>().is_ok() && c[1].parse::<f64>().is_err()) { return w.chunks(2).map(|c| c[0].parse::<i64>().ok().map(Expr::from)).collect() }
         let n: Vec<i64> = w.iter().filter_map(|x| x.parse().ok()).collect();

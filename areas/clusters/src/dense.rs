@@ -7,6 +7,7 @@ use quod_expr::Expr;
 
 /// `DBSCAN[data, radius, neighbours, DistanceFunction, Scale]`
 pub fn dbscan(cx: &mut Cx, a: &[Expr]) -> R {
+    if a[1].is_sym("Automatic") { return cx.refuse(No::Input, "DBSCAN needs a radius, and which one decides the groups: \"dbscan of ... with radius 2 and minimum 4\". NeighbourDistances helps to choose it") }
     let p = points(cx, &a[0])?;
     let Some(r) = num(&a[1]).filter(|r| *r > 0.0) else { return cx.refuse(No::Input, "The radius has to be above 0") };
     let Some(least) = a[2].as_i64().and_then(|m| usize::try_from(m).ok()).filter(|m| *m > 0) else { return cx.refuse(No::Input, "A crowded place has at least 1 point within the radius, counting the point itself") };

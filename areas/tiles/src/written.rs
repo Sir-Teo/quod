@@ -181,10 +181,10 @@ pub fn times(a: i64, b: i64) -> Sheet {
 }
 /// Name, the words for it, and where it is written so.
 pub const FORMS: [(&str, &str, &str); 4] = [
-    ("English", "english|american|us|usa|uk|british|english form|anglo american", "the form of English-speaking countries, also used in China, Japan, Korea and India: the quotient above, the divisor on the left"),
-    ("German", "german|germany|austrian|austria|swiss|switzerland|polish|danish|norwegian|german form", "the form of Germany, Austria and Switzerland, and also of Denmark, Norway, Poland and others: written as an equation"),
-    ("French", "french|france|french form|italian|italy|spanish|spain|russian|russia|portuguese", "the form of France, and much the same in Spain, Italy, Portugal and Russia: the divisor on the right of a bar, the quotient under it"),
-    ("Mexican", "mexican|mexico|mexican form", "the form of Mexico: as in English-speaking countries, but only what is left over is written"),
+    ("English", "english|american|us|usa|uk|british|english form|anglo american|the english|the british|americans|the americans|america|england", "the form of English-speaking countries, also used in China, Japan, Korea and India: the quotient above, the divisor on the left"),
+    ("German", "german|germany|austrian|austria|swiss|switzerland|polish|danish|norwegian|german form|germans|the germans|austrians|the swiss", "the form of Germany, Austria and Switzerland, and also of Denmark, Norway, Poland and others: written as an equation"),
+    ("French", "french|france|french form|italian|italy|spanish|spain|russian|russia|portuguese|the french|italians|the italians|russians|the spanish", "the form of France, and much the same in Spain, Italy, Portugal and Russia: the divisor on the right of a bar, the quotient under it"),
+    ("Mexican", "mexican|mexico|mexican form|mexicans|the mexicans", "the form of Mexico: as in English-speaking countries, but only what is left over is written"),
 ];
 /// The steps of the division: after which digit, what is divided, the digit of the quotient, and the rest.
 pub fn division(a: i64, b: i64, places: u32) -> Vec<(usize, i64, i64, i64)> {
@@ -250,6 +250,28 @@ pub fn divide(a: i64, b: i64, places: u32, form: &str) -> Sheet {
     s.says.push(if r == 0 { format!("{a} : {b} = {q}") } else if q.contains('.') { format!("{a} : {b} = {q}..., the division goes on") } else { format!("{a} : {b} = {q}, remainder {r}") });
     s
 }
+/// Short division, for a small divisor: the quotient above, and what is left over small in front of the next digit.
+pub fn short(a: i64, b: i64) -> Sheet {
+    let mut s = Sheet::default();
+    let v = division(a, b, 0);
+    let digits = a.to_string();
+    s.number(digits.len() as i64 - 1, 1.0, a, 0);
+    s.number(-2, 1.0, b, 0);
+    s.marks.push((-1.0, 1.0, ")".into(), 0));
+    s.line([-0.6, 1.0], [digits.len() as f64, 1.0], 0);
+    s.says.push(format!("{a} divided by {b}"));
+    for (i, (k, now, q, rest)) in v.iter().enumerate() {
+        let step = i as i64 + 1;
+        s.put(*k as i64, 0.0, q, step);
+        let small: String = rest.to_string().bytes().map(|d| ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'][usize::from(d - b'0')]).collect();
+        if *rest > 0 && k + 1 < digits.len() { s.marks.push((*k as f64 + 0.55, 0.75, small, step)) }
+        let first = if i == 0 && *k > 0 { format!("{b} does not go into {}. ", &digits[..*k]) } else { String::new() };
+        s.says.push(format!("{first}{b} goes into {now} {}, {}", match q { 1 => "once".into(), q => format!("{q} times") }, if *rest > 0 { format!("{rest} left over") } else { "nothing left over".into() }));
+    }
+    let (q, r) = (a / b, a % b);
+    s.says.push(if r == 0 { format!("{a} : {b} = {q}") } else { format!("{a} : {b} = {q}, remainder {r}") });
+    s
+}
 
 // ---------- the area model ----------
 /// 23 as 20 and 3; a 0 has no part.
@@ -310,6 +332,14 @@ pub fn show_division(cx: &mut Cx, a: &[Expr]) -> R {
     let form = a[3].as_str().unwrap_or("English");
     if let Some(f) = FORMS.iter().find(|f| f.0 == form) { cx.note(say!("This is {what}. Other forms: {names}", what = f.2, names = FORMS.iter().filter(|f| f.0 != form).map(|f| f.0).collect::<Vec<_>>().join(", "))) }
     Ok(Out::Done(divide(x, y, places as u32, form).draw(&a[..2], a[2].as_i64().unwrap_or(99)).done()))
+}
+pub fn show_short(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.spend(60_000)?;
+    if a[1].is_int(0) { return cx.refuse(No::Undefined, "Nothing can be divided by 0") }
+    let of = |e: &Expr, most: i64| e.as_i64().filter(|n| (0..=most).contains(n));
+    let (Some(x), Some(y)) = (of(&a[0], 9_999_999), of(&a[1], 12)) else { return cx.refuse(No::Unsupported, "Short division is for dividing by 1 to 12, a number below ten million. LongDivisionSteps divides by larger ones") };
+    cx.note("What is left over stands small in front of the next digit. Long division writes the same steps out below each other");
+    Ok(Out::Done(short(x, y).draw(&a[..2], a[2].as_i64().unwrap_or(99)).done()))
 }
 pub fn show_area(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(20_000)?;

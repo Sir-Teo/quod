@@ -229,6 +229,20 @@ fn division_in_four_forms() {
         assert_eq!(s.says.last().unwrap().contains("remainder"), a % b > 0);
         assert_eq!(s.says.len(), v.len() + 2);
     } }
+    for a in 0..=1200 { for b in 1..=12 {
+        let s = written::short(a, b);
+        assert_eq!(s.row(0.0), text(a / b), "{a} : {b}");
+        assert_eq!(s.row(1.0), format!("{b}){a}"));
+        // Each small number stands for what the digits so far leave over
+        let small = |t: &str| t.chars().map(|c| "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().position(|d| d == c).unwrap() as i64).fold(0, |n, d| 10 * n + d);
+        let begin = text(a).len() - text(a / b).len();
+        for k in begin..text(a).len() - 1 {
+            let left = text(a)[..=k].parse::<i64>().unwrap() % b;
+            let seen = s.marks.iter().find(|m| m.1 == 0.75 && m.0 == k as f64 + 0.55).map_or(0, |m| small(&m.2));
+            assert_eq!(seen, left, "{a} : {b}, digit {k}");
+        }
+        assert_eq!(s.says.last().unwrap().contains("remainder"), a % b > 0);
+    } }
     // The examples of the source: 127 : 4 = 31,75 and 6359 : 17 = 374 with a remainder of 1
     assert_eq!(written::divide(127, 4, 2, "German").row(1.0), "127:4=31,75");
     assert_eq!(written::quotient(127, 4, 2), ("31.75".into(), 0));

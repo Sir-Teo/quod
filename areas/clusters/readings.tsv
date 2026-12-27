@@ -39,8 +39,10 @@ rand index of 1,1,2,2,3,3 and 1,1,1,2,2,2	RandIndex[{1, 1, 2, 2, 3, 3}, {1, 1, 1
 adjusted rand index of 1,1,2,2,3,3 and 1,1,1,2,2,2	AdjustedRandIndex[{1, 1, 2, 2, 3, 3}, {1, 1, 1, 2, 2, 2}]	As a decimal
 gini impurity of 9 yes 5 no	GiniImpurity[{9, 5}]	As a decimal
 gini impurity of 9, 5	GiniImpurity[{9, 5}]	As a decimal
+gini index of a node with 9 yes and 5 no	GiniImpurity[{9, 5}]	As a decimal
 entropy of a node with 9 yes and 5 no	ClassEntropy[{9, 5}]	
 information gain of {{2, 3}, {4, 0}, {3, 2}}	InformationGain[{{2, 3}, {4, 0}, {3, 2}}]	
 palmer penguins	PalmerPenguins[]	
-train a neural network on 1, 2, 3	NeuralNetwork[{1, 2, 3}]	
-train a neural network	NeuralNetworks[]	
+train a neural network	NeuralNetworks["data"]	
+train a neural network on 1, 2, 3	NeuralNetworks["1, 2, 3"]	
+train a neural network on my photos	NeuralNetworks["my photos"]	

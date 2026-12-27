@@ -55,6 +55,10 @@ fn bar(mut p: Picture, at: P, size: P, full: i64, q: i64, from: usize) -> Pictur
     }
     p
 }
+/// What is drawn: a bar cut into 4 equal parts; 3 circles, each cut into 8 equal parts.
+fn cut(what: &str, n: i64, q: i64) -> String {
+    match (n, q) { (1, 1) => format!("A whole {what}"), (n, 1) => format!("{n} whole {what}s"), (1, q) => format!("A {what} cut into {q} equal parts"), (n, q) => format!("{n} {what}s, each cut into {q} equal parts") }
+}
 pub fn bars(p: i64, q: i64) -> Picture {
     let wholes = ((p + q - 1) / q).max(1);
     let (high, gap) = (14.0, 4.0);
@@ -66,7 +70,7 @@ pub fn bars(p: i64, q: i64) -> Picture {
     }
     d = d.text([50.0, 1.5], words(p, q), "ink", 0);
     if p <= q { d = d.pull([6.0 + 88.0 * p as f64 / q as f64, top - high / 2.0 - 2.0], Way::Line([[6.0, top - high / 2.0 - 2.0], [94.0, top - high / 2.0 - 2.0]], [0.0, q as f64]), "How far it is coloured", [1, 1], &[("#", list(vec![v(), int(q)]))]); }
-    turn(d, p, q).say(say!("A bar cut into {q} equal parts. Coloured: {p}/{q}", p, q))
+    turn(d, p, q).say(say!("{cut}. Coloured: {p}/{q}", cut = cut("bar", wholes, q), p, q))
 }
 fn turn(d: Picture, p: i64, q: i64) -> Picture {
     d.dial("coloured parts", p, [0, (2 * q).max(p)], &[("#", list(vec![v(), int(q)]))]).dial("equal parts", q, [1.max((p + 5) / 6), 12.max(q)], &[("#", list(vec![int(p), v()]))])
@@ -103,7 +107,7 @@ pub fn circles(p: i64, q: i64) -> Picture {
         let c = [50.0, top - r - 2.0];
         d = d.pull(round(c, r, p as f64 / q as f64), Way::Path((0..=96).map(|k| round(c, r, k as f64 / 96.0)).collect(), [0.0, q as f64]), "How far it is coloured", [1, 1], &[("#", list(vec![v(), int(q)]))]);
     }
-    turn(d, p, q).say(say!("A circle cut into {q} equal parts. Coloured: {p}/{q}", p, q))
+    turn(d, p, q).say(say!("{cut}. Coloured: {p}/{q}", cut = cut("circle", n, q), p, q))
 }
 pub fn sign(a: [i64; 2], b: [i64; 2]) -> &'static str {
     match (a[0] * b[1]).cmp(&(b[0] * a[1])) { std::cmp::Ordering::Less => "<", std::cmp::Ordering::Equal => "=", std::cmp::Ordering::Greater => ">" }

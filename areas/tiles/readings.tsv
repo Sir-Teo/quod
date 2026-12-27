@@ -27,6 +27,7 @@ array 3 x 4	ArrayPicture[3, 4]	As an area
 5 times 6 as an array	ArrayPicture[5, 6]	As an area
 tally marks for 17	TallyMarks[17]	
 number bonds of 10	NumberBond[10]	
+part part whole for 12 with 5	NumberBond[12, Part -> 5]	
 hundred square	HundredSquare[1]	
 multiples of 7 on a hundred chart	HundredSquare[7]	
 67 cents in coins	ShowCoins[{67/100, "USD"}]	
@@ -46,5 +47,7 @@ column subtraction 503 - 278	ColumnDifference[503, 278]
 long division 845 : 6	LongDivisionSteps[845, 6]	The French form ; The German form
 german long division of 845 : 6	LongDivisionAs["German", 845, 6]	
 long division 845 : 6 in the french form	LongDivisionAs["French", 845, 6]	
+short division 845 : 6	ShortDivision[845, 6]	As long division
+96 / 4 with the bus stop method	ShortDivision[96, 4]	As long division
 area model 23 x 47	AreaModel[23, 47]	
 23 times 47 with the box method	AreaModel[23, 47]	
