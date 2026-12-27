@@ -13,8 +13,11 @@ pub fn numbers(t: &str) -> Option<Vec<Expr>> {
     row(t, cell)
 }
 /// The same where one may be missing: 1, ?, 5
+fn loose(t: &str) -> Option<Expr> {
+    if matches!(fold(t.trim()).as_str(), "?" | "na" | "n/a" | "nan" | "missing") { Some(Expr::call("Missing", vec![])) } else { cell(t) }
+}
 fn gaps(t: &str) -> Option<Vec<Expr>> {
-    row(t, |t| if matches!(fold(t.trim()).as_str(), "?" | "na" | "n/a" | "nan" | "missing") { Some(Expr::call("Missing", vec![])) } else { cell(t) }).filter(|v| v.iter().filter(|x| num(x).is_some()).count() > 1)
+    row(t, loose).filter(|v| v.iter().filter(|x| num(x).is_some()).count() > 1)
 }
 fn row(t: &str, cell: fn(&str) -> Option<Expr>) -> Option<Vec<Expr>> {
     let t = t.trim().trim_end_matches([',', ';', '.']).replace(", and ", ", ").replace(" and ", ", ");
@@ -30,7 +33,7 @@ fn brackets(t: &str) -> Option<(Vec<(String, Vec<Expr>)>, String)> {
         let end = k + rest[k..].find(close)?;
         let inside = &rest[k + 1..end];
         if inside.contains(open) { return None }
-        v.push((rest[..k].to_string(), numbers(inside)?));
+        v.push((rest[..k].to_string(), row(inside, loose)?));
         rest = &rest[end + 1..];
     }
     Some((v, rest.to_string()))
@@ -134,7 +137,7 @@ pub fn two(t: &str) -> Option<Expr> {
     let t = ["the points ", "points ", "the vectors ", "vectors "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(&t);
     let (v, end) = brackets(t)?;
     let joint = |t: &str| { let t = t.trim(); sign(t) || t == "to" || t == "from" || name(t).chars().count() == 1 };
-    match &v[..] { [a, b] if end.trim().is_empty() && joint(&a.0) && joint(&b.0) => Some(Expr::list(vec![Expr::list(a.1.clone()), Expr::list(b.1.clone())])), _ => None }
+    match &v[..] { [a, b] if a.1.iter().chain(&b.1).all(|x| num(x).is_some()) && end.trim().is_empty() && joint(&a.0) && joint(&b.0) => Some(Expr::list(vec![Expr::list(a.1.clone()), Expr::list(b.1.clone())])), _ => None }
 }
 pub fn is_two(e: &Expr) -> bool {
     e.is_list() && e.len() == 2 && (0..2).all(|k| e.at(k).is_some_and(|p| is_point(&p)))

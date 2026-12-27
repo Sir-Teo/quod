@@ -234,6 +234,8 @@ fn with_any(given: &[Says], terms: &Terms) -> Vec<(usize, Vec<Says>)> {
 struct Atoms { key: Vec<String>, shown: Vec<String> }
 impl Atoms {
     fn atom(&mut self, t: &str) -> Option<S> {
+        // "(p" and "q) -> r" are signs, and a part of them read as words would be another statement
+        if t.contains(|c: char| !c.is_alphanumeric() && !matches!(c, ' ' | ',' | '.' | '\'' | '-')) || !t.split(' ').any(|w| w.chars().filter(|c| c.is_alphabetic()).count() > 1) || t.contains("--") || t.split(' ').any(|w| w.starts_with('-') || w.ends_with('-')) { return None }
         let t = t.trim().trim_matches([',', '.', ' ']);
         let t = cut(t, &["then ", "that ", "both "]).unwrap_or(t);
         let (mut no, mut key) = (false, vec![]);
@@ -246,7 +248,7 @@ impl Atoms {
             key.push(s);
         }
         // "the butler" alone says nothing
-        if key.len() < 2 || key.len() == 2 && matches!(key[0].as_str(), "the" | "my" | "his" | "her" | "our") || key.len() > 14 || key.iter().any(|w| matches!(w.as_str(), "if" | "or" | "and" | "but" | "nor" | "neither" | "either" | "unless" | "never" | "nobody" | "nothing" | "who" | "what" | "how" | "or,")) { return None }
+        if key.len() < 2 || key.len() == 2 && matches!(key[0].as_str(), "the" | "my" | "his" | "her" | "our") || key.len() > 14 || key.iter().any(|w| matches!(w.as_str(), "if" | "or" | "and" | "but" | "nor" | "neither" | "either" | "unless" | "never" | "nobody" | "nothing" | "who" | "what" | "how" | "or," | "iff" | "implies" | "imply" | "xor" | "nand" | "equal")) { return None }
         let key = key.join(" ");
         let k = self.key.iter().position(|x| *x == key).unwrap_or_else(|| { self.key.push(key); self.shown.push(t.split(' ').filter(|w| *w != "not").collect::<Vec<_>>().join(" ").replace("cannot ", "can ")); self.key.len() - 1 });
         Some(if no { not(S::Var(k)) } else { S::Var(k) })
@@ -294,6 +296,8 @@ fn table(cx: &mut Cx, a: &[Expr], given: &[S], end: &S, atoms: &Atoms) -> R {
     let says = match bad {
         None if !(0..1usize << n).any(all) => "It is valid, but only because what is given can never all be true".to_string(),
         None => "It is valid: whenever everything that is given is true, the conclusion is true as well".into(),
+        // "Did the alarm ring?": no, it did not
+        Some(_) if (0..1usize << n).any(all) && !(0..1usize << n).any(|k| all(k) && c[k]) => match end { S::Var(k) => format!("It is not valid. What follows is the opposite: it is false that {}", atoms.shown[*k]), _ => "It is not valid. What follows is the opposite".into() },
         Some(k) => { let v: Vec<String> = (0..n).map(|j| format!("“{}” is {}", atoms.shown[j], if on(k, j, n) { "true" } else { "false" })).collect(); format!("It is not valid: if {}, all that is given is true and the conclusion is false", v.join(" and ")) }
     };
     let signs = format!("{} ⊢ {}", given.iter().map(|s| s.text(&named, false)).collect::<Vec<_>>().join(", "), end.text(&named, false));
@@ -343,6 +347,9 @@ fn plan(given: &[String], end: &str) -> Option<Plan> {
 /// "All cats are mammals. All mammals are animals. Therefore all cats are animals."
 pub fn spoken(t: &str) -> Option<Expr> {
     if t.len() > 1200 || !t.is_ascii() && t.contains(['∀', '∃', '→']) || t.contains(['{', '=', '/', '%', '$']) { return None }
+    // is the argument "p or q, not p, therefore q" valid
+    let quoted = t.replace(['"', '“', '”'], "");
+    let t = if quoted.len() < t.len() { quoted.trim_end_matches(['?', ' ']).strip_suffix(" valid").map_or(quoted.clone(), String::from) } else { t.to_string() };
     let mut t = format!(" {} ", t.split_whitespace().collect::<Vec<_>>().join(" ")).replace('’', "'");
     let same = |t: &str| Some(t.to_lowercase()).filter(|l| l.len() == t.len());
     let mut asked = false;
@@ -360,7 +367,7 @@ pub fn spoken(t: &str) -> Option<Expr> {
             // The question itself is the conclusion: "Is Socrates mortal?"
             let k = t.trim_end().trim_end_matches(['?', '.', ' ']).rfind(". ")? + 2;
             let q = t[k..].trim();
-            if !asked && !["Is ", "Are ", "Does ", "Did ", "Can ", "Will ", "is ", "are ", "does ", "did "].iter().any(|w| q.starts_with(w)) { return None }
+            if !asked && !["Is ", "Are ", "Do ", "do ", "Does ", "Did ", "Can ", "Will ", "is ", "are ", "does ", "did "].iter().any(|w| q.starts_with(w)) { return None }
             (&t[..k], q.to_string())
         };
     let given: Vec<String> = given.replace("; ", ". ").replace(", and ", ". ").split(['.', ':', '?', '!', '\n']).flat_map(categories).map(|s| s.trim_matches([',', ' ']).to_string()).filter(|s| !s.is_empty()).collect();
@@ -445,7 +452,7 @@ mod tests {
         match plan(&given, a[1].as_str().unwrap()).unwrap() {
             Plan::Kinds(g, Some(s), t) => { let w = World::of(&g, t.key.len()); if !w.can_be() { "x" } else if w.against(s).is_none() { "v" } else if w.against(opposite(s)).is_none() { "o" } else { "n" }.into() }
             Plan::Kinds(g, None, t) => follows(&g, &t).iter().map(|s| t.write(*s)).collect::<Vec<_>>().join("; "),
-            Plan::Cases(g, c, t) => { let n = t.key.len(); let (g, c) = (g.iter().map(|s| rows(s, n)).collect::<Vec<_>>(), rows(&c, n)); if (0..1usize << n).all(|k| c[k] || !g.iter().all(|r| r[k])) { "v" } else { "n" }.into() }
+            Plan::Cases(g, c, t) => { let n = t.key.len(); let (g, c) = (g.iter().map(|s| rows(s, n)).collect::<Vec<_>>(), rows(&c, n)); if (0..1usize << n).all(|k| c[k] || !g.iter().all(|r| r[k])) { "v" } else if (0..1usize << n).all(|k| !c[k] || !g.iter().all(|r| r[k])) { "o" } else { "n" }.into() }
             _ => "!".into(),
         }
     }
@@ -458,9 +465,15 @@ mod tests {
             ("All roses are flowers. Some flowers fade quickly. Therefore some roses fade quickly.", "n"), ("All A are B. No B is C. What follows?", "No A are C"), ("All unicorns are white. All unicorns are horses. So some horses are white.", "n"),
             ("Only members are voters. Anna is a voter. Is Anna a member?", "v"), ("Not all birds are black. All ravens are birds. Therefore some ravens are not black.", "n"), ("Some A are B. No A are B. Therefore all A are C.", "!"), ("All cats are not dogs. Tom is a cat. Is Tom a dog?", "!"),
             ("If it rains, the match is cancelled. The match was cancelled. Therefore it rained.", "n"), ("If it rains, the match is cancelled. The match was not cancelled. Therefore it did not rain.", "v"), ("If I study then I pass. I did not study. So I will not pass.", "n"),
-            ("Either the butler or the cook did it. The cook did not do it. So the butler did it.", "v"), ("Tom or Anna did it. Tom did it. So Anna did not do it.", "n"), ("The light is on or off. The light is not on. Therefore the light is off.", "v"), ("It rains unless the sun shines. The sun does not shine. Therefore it rains.", "v"), ("You pass only if you study. You study. Therefore you pass.", "n"),
+            ("Either the butler or the cook did it. The cook did not do it. So the butler did it.", "v"), ("If the alarm rings, Tom wakes up. Tom did not wake up. Did the alarm ring?", "o"), ("All squares are rectangles. All rectangles have four sides. Do all squares have four sides?", "v"), ("Is the argument \"p or q, not p, therefore q\" valid?", "-"), ("Tom or Anna did it. Tom did it. So Anna did not do it.", "n"), ("The light is on or off. The light is not on. Therefore the light is off.", "v"), ("It rains unless the sun shines. The sun does not shine. Therefore it rains.", "v"), ("You pass only if you study. You study. Therefore you pass.", "n"),
             ("I have 3 apples. So how many are there?", "-"), ("If x = 3, so what is 2x", "-"), ("The bus is late. So we walk.", "-"),
         ] { assert_eq!(say(q), a, "{q}") }
+    }
+    /// Signs are no words: what `stmt` reads is not read here as something shorter.
+    #[test]
+    fn no_sentence_in_signs() {
+        for t in ["(p and q) -> r", "p and q", "(p or q) and not r", "p -> (q or r)", "not (p and q)", "if p then q", "ab + c'd", "p and (q -> r)", "!p or q", "p iff q and r", "x > 2 and x < 5", "p unless q", "(it rains or p) and q"] { assert!(sentence(t).is_none(), "{t}") }
+        for t in ["you may go out unless it rains", "if it rains, the match is cancelled", "Tom or Anna did it"] { assert!(sentence(t).is_some(), "{t}") }
     }
     /// Every form of three sentences over three terms, against all collections of kinds of things.
     #[test]

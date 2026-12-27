@@ -178,6 +178,18 @@ pub fn order(cx: &mut Cx, a: &[Expr]) -> R {
         _ => cx.refuse(No::Unsupported, "This works modulo a number and in finite fields"),
     }
 }
+/// `GeneratorCheck[3, IntegersModulo[17]]`
+pub fn generates(cx: &mut Cx, a: &[Expr]) -> R {
+    let Out::Done(n) = order(cx, a)? else { return cx.refuse(No::Unsupported, "The order of this element was not found") };
+    let all = match open(cx, &a[1])? {
+        Dom::Field(f) => &f.size() - &Int::ONE,
+        Dom::Ring(n, _) => match cx.value(&call("EulerPhi", vec![int(n)]))?.as_int() { Some(u) => u.clone(), None => return long(cx) },
+        _ => return cx.refuse(No::Unsupported, "This works modulo a number and in finite fields"),
+    };
+    let all = int(all);
+    let says = if n == all { format!("Yes: the powers of {} are all {n} elements that have an inverse", a[0]) } else { format!("No: the powers of {} are only {n} of the {all} elements that have an inverse", a[0]) };
+    findings("GeneratorCheck", a, says, vec![("Order", n)])
+}
 /// The power of `base` that gives an element, by trying them.
 pub fn log(cx: &mut Cx, a: &[Expr]) -> R {
     let f = need_field(cx, &a[2])?;

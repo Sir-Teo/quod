@@ -31,6 +31,7 @@ pub fn statement(t: &str) -> Option<Expr> {
 }
 /// The same, and "not not p" as well.
 pub fn sure(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_matches(['"', '“', '”']);
     statement(t).or_else(|| (t.trim_start().get(..4).is_some_and(|w| w.eq_ignore_ascii_case("not ")) || t.trim_start().starts_with(['¬', '~', '!'])).then(|| switches(t)).flatten())
 }
 pub fn said(e: &Expr) -> String {
@@ -38,13 +39,14 @@ pub fn said(e: &Expr) -> String {
 }
 /// "p -> q, p", "p or q; not p" as a list of statements.
 pub fn premises(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_matches(['"', '“', '”']);
     let of = |by: &[&str]| split(t, by).iter().filter(|p| !p.trim().is_empty()).map(|p| one(p)).collect::<Option<Vec<Expr>>>();
     // "p -> q and p" are two things that are given, and not p -> (q and p)
     of(&[", and ", "; and ", " and ", ". ", ",", ";"]).or_else(|| of(&[", and ", "; and ", ". ", ",", ";"])).filter(|v| !v.is_empty()).map(Expr::list)
 }
 /// A statement, also one that is a letter alone.
 pub fn one(t: &str) -> Option<Expr> {
-    let r = stmt::statement(t.trim().trim_end_matches(['?', '.']))?;
+    let r = stmt::statement(t.trim().trim_end_matches(['?', '.']).trim_matches(['"', '“', '”']))?;
     Some(r.is.expr(&r.names))
 }
 pub fn are(e: &Expr) -> bool {
