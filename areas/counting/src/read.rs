@@ -167,7 +167,7 @@ fn in_a_row(q: &mut Q) -> Option<Expr> {
     let all = q.numbers();
     let perms = of(q);
     let alike = coloured(q);
-    let sits = all.first().zip(all.last()).is_some_and(|(a, b)| q.w[*a..*b].iter().any(|w| in_list("sit|stand|sitting|standing|seated", w)));
+    let sits = q.w.windows(2).any(|w| in_list("chairs|seats|places|benches", &w[0]) && in_list("sit|stand|sitting|standing|seated", &w[1]));
     let joined = all.last().is_some_and(|k| *k > 0 && q.w[k - 1] == "and");
     q.drop("permutations|permutation|arrangements|orders|orderings|taken|all");
     if all.is_empty() || all.len() > 4 { return None }
@@ -180,7 +180,7 @@ fn in_a_row(q: &mut Q) -> Option<Expr> {
     match &v[..] {
         [(n, _)] => Some(call("ArrangementCount", &[*n])),
         // Chairs do not sit on people
-        [(_, a), _] if sits && in_list("chairs|seats|places|benches", a) => None,
+        _ if sits => None,
         // Seats and people: whichever is fewer is filled
         [(n, a), (m, b)] if [a, b].iter().any(|s| in_list("chairs|seats|places|chair|seat|spots|spot|positions|benches|spaces|slots|hooks", s.rsplit(' ').next().unwrap_or(""))) || perms || q.w.iter().any(|w| w == "time") || same(a, b) || b.is_empty() || a.is_empty() => Some(call("OrderedChoices", &[*n.max(m), *n.min(m)])),
         // Several sorts of people in one row are all different. "4 cars in 4 garages" are not 8 things
@@ -462,7 +462,8 @@ fn codes(q: &mut Q) -> Option<Expr> {
     if v.iter().all(|p| p[1] == 2) { q.drop("binary") }
     q.drop(CODES);
     // "4 digit numbers" are read elsewhere: a number does not begin with 0
-    if word && v.iter().any(|p| p[1] == 10) || v.iter().any(|p| p[0] < 1) { return None }
+    // and 26 letters are the alphabet, not so many places
+    if word && v.iter().any(|p| p[1] == 10) || v.iter().any(|p| p[0] < 1 || *p == [26, 26]) { return None }
     Some(Expr::call("CodeCount", vec![lists(&v), Expr::bool(again != Some(false))]))
 }
 fn digit_numbers(q: &mut Q) -> Option<Expr> {

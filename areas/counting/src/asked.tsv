@@ -214,3 +214,6 @@ how many codes from 26 letters	not read
 how many license plates using 3 letters and 3 digits	CodeCount[{{3, 26}, {3, 10}}, True]
 how many codes with 3 letters followed by 2 letters	CodeCount[{{3, 26}, {2, 26}}, True]
 how many 3 letter words with 2 vowels	not read
+on 3 people how many ways can 5 chairs sit	not read
+on 5 chairs how many ways can 3 people sit	OrderedChoices[5, 3]
+how many codes 26 letters	not read
