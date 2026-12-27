@@ -267,6 +267,7 @@ impl Lower {
     }
     /// What is supposed of the functions in t stands before it
     pub fn around(&self, t: Term) -> Term { curves_around(&self.curves, self.sums.iter().rev().fold(t, |t, (_, s)| all(&s.name, &imp(&eq(&name(&s.name).apply(&number(0)), &s.first), &imp(&s.step, &t))))) }
+    pub fn sums(&self) -> &[(Expr, Sum)] { &self.sums }
     pub fn has_functions(&self) -> bool { !self.sums.is_empty() || !self.curves.is_empty() }
     /// The function e^x, and ln x after it
     fn curve(&mut self, log: bool) -> Option<Term> {

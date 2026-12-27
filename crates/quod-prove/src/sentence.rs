@@ -108,6 +108,8 @@ pub fn read(text: &str) -> Option<Reading> {
     if let Some(w) = t.split(|c: char| !c.is_alphanumeric()).find(|w| w.len() > 1 && w.chars().all(|c| c.is_ascii_uppercase())) { return asked.then(|| Reading::Unread(w.into(), true)) }
     // Every letter stands for a real number here
     if t.to_ascii_lowercase().split(' ').any(|w| w == "complex") { return Some(Reading::Unread("complex".into(), asked || t.contains(" for ") || t.starts_with("for "))) }
+    // a(0) and a(n) are values of a function and no products
+    if let Some(a) = crate::recursion::applied(&t) { return Some(Reading::Unread(format!("{a}(...)"), asked || t.starts_with("if "))) }
     let mut r = Reader { letters: vec![], given: vec![], asked, fresh: vec!["n", "m", "k", "j"], any: vec![], every: false, same: None, there: false, stronger: None, unless: false };
     match r.sentence(&t) {
         Ok(claim) => {
