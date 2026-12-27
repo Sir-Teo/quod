@@ -5,6 +5,8 @@ mod groebner;
 mod modp;
 pub mod convert;
 pub mod dense;
+pub mod finite;
+pub mod linear;
 pub mod sparse;
 pub use factor::{factor, factor_full, squarefree};
 pub use groebner::groebner;
