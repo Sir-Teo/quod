@@ -102,6 +102,7 @@ fn short(e: &Expr) -> String {
 
 // ---------- how many ----------
 /// Row by row over fractions: is `want` a sum of multiples of the rows, and what is then its value?
+#[derive(Clone)]
 struct Rows(Vec<(Vec<Rat>, Rat)>);
 impl Rows {
     fn reduce(&self, mut r: Vec<Rat>, mut v: Rat) -> (Vec<Rat>, Rat) {
@@ -140,6 +141,8 @@ fn mask(s: &S, n: usize) -> Vec<Rat> {
 struct Counts {
     names: Vec<String>,
     rows: Rows,
+    /// Which parts are in one of the numbers that are given. The others can be of any size.
+    seen: Vec<bool>,
     /// What the names stand for, if somebody said it.
     called: Vec<(String, String)>,
 }
@@ -148,7 +151,7 @@ fn counts(cx: &mut Cx, given: &Expr, called: &Expr) -> R<Counts> {
     let mut v = vec![];
     for r in items(given) {
         let Some([f, n]) = r.args_of("Rule") else { return cx.refuse(No::Input, how) };
-        let Some(n) = n.as_rat().filter(|n| n.is_int() && !n.is_neg()) else { return cx.refuse(No::Input, how) };
+        let Some(n) = n.as_rat().filter(|n| n.is_int() && !n.is_neg()) else { return cx.refuse(No::Undefined, "How many there are is a whole number from 0 on") };
         // "U" by itself is everything
         v.push((formula(cx, f)?, n));
     }
@@ -157,15 +160,19 @@ fn counts(cx: &mut Cx, given: &Expr, called: &Expr) -> R<Counts> {
     names.dedup();
     if names.is_empty() || names.len() > 3 { return cx.refuse(No::Input, "This works for one, two or three sets") }
     let mut rows = Rows(vec![]);
+    let mut seen = vec![false; 1 << names.len()];
     for ((s, own), n) in v {
-        if !rows.add(mask(&rename(&s, &own, &names), names.len()), n) { return cx.refuse(No::Undefined, "These numbers go against each other: there are no such sets") }
+        let m = mask(&rename(&s, &own, &names), names.len());
+        seen.iter_mut().zip(&m).for_each(|(s, x)| *s |= !x.is_zero());
+        if !rows.add(m, n) { return cx.refuse(No::Undefined, "These numbers go against each other: there are no such sets") }
     }
     let called = items(called).iter().filter_map(|r| { let r = r.args_of("Rule")?; Some((r[0].as_str()?.to_string(), r[1].as_str()?.to_string())) }).collect();
     cx.spend(5000)?;
-    let c = Counts { names, rows, called };
+    let c = Counts { names, rows, seen, called };
     for p in 0..1usize << c.names.len() {
         if let Some(n) = c.part(p) { if n.is_neg() { return cx.refuse(No::Undefined, say!("With these numbers {n} would be in the part {part}, which cannot be", n = Expr::rat(n), part = c.name(p))) } }
     }
+    if c.corners().is_empty() { return cx.refuse(No::Undefined, "These numbers go against each other: there are no such sets") }
     Ok(c)
 }
 fn rename(s: &S, from: &[String], to: &[String]) -> S {
@@ -185,6 +192,27 @@ impl Counts {
     fn part(&self, p: usize) -> Option<Rat> {
         self.rows.value((0..1usize << self.names.len()).map(|k| Rat::from((k == p) as i64)).collect())
     }
+    /// The ways to fill the parts, none with less than 0, in which as many parts as possible are empty. Whatever is allowed lies
+    /// between these, so there is none if the numbers cannot be, and a sum is smallest and largest at one of them.
+    fn corners(&self) -> Vec<Vec<Rat>> {
+        let n = self.seen.len();
+        let free = n - self.rows.0.len();
+        (0..1usize << n).filter(|m| m.count_ones() as usize == free).filter_map(|m| {
+            let mut rows = self.rows.clone();
+            let unit = |p: usize| (0..n).map(|k| Rat::from((k == p) as i64)).collect::<Vec<_>>();
+            if !(0..n).filter(|p| m >> p & 1 == 1).all(|p| rows.add(unit(p), Rat::zero())) { return None }
+            (0..n).map(|p| rows.value(unit(p)).filter(|v| !v.is_neg())).collect()
+        }).collect()
+    }
+    /// The least and the most that can be in these parts, where there is a most. Where a corner has half a person in it, whole
+    /// numbers may not get as far, and nothing is said.
+    fn between(&self, parts: &[Rat]) -> Option<(Rat, Rat)> {
+        if parts.iter().zip(&self.seen).any(|(x, seen)| !x.is_zero() && !seen) { return None }
+        let corners = self.corners();
+        if !corners.iter().flatten().all(Rat::is_int) { return None }
+        let v: Vec<Rat> = corners.iter().map(|c| c.iter().zip(parts).fold(Rat::zero(), |s, (x, y)| &s + &(x * y))).collect();
+        Some((v.iter().min()?.clone(), v.iter().max()?.clone()))
+    }
     fn word(&self, k: usize) -> &str {
         self.called.iter().find(|c| c.0 == self.names[k]).map_or(&self.names[k], |c| &c.1)
     }
@@ -198,10 +226,16 @@ pub fn count(cx: &mut Cx, a: &[Expr]) -> R {
     let c = counts(cx, &a[0], &a[2])?;
     let (s, own) = formula(cx, &a[1])?;
     if let Some(n) = own.iter().find(|n| !c.names.contains(n)) { return cx.refuse(No::Input, say!("Nothing is said about the set {n}", n)) }
-    match c.rows.value(mask(&rename(&s, &own, &c.names), c.names.len())) {
+    let parts = mask(&rename(&s, &own, &c.names), c.names.len());
+    match c.rows.value(parts.clone()) {
         Some(n) if !n.is_neg() => done(Expr::rat(n)),
         Some(_) => cx.refuse(No::Undefined, "These numbers go against each other: there are no such sets"),
-        None => cx.refuse(No::Input, "What is given does not settle this number. One more is needed, such as how many are in both sets, or how many there are altogether"),
+        None => match c.between(&parts) {
+            // No part can have less than none, and that alone may settle it
+            Some((a, b)) if a == b => done(Expr::rat(a)),
+            Some((a, b)) => cx.refuse(No::Undefined, say!("What is given does not settle this number. It is at least {a} and at most {b}. To know it, one more number is needed, such as how many are in both sets or in none", a = Expr::rat(a), b = Expr::rat(b))),
+            None => cx.refuse(No::Input, "What is given does not settle this number. One more is needed, such as how many are in both sets, or how many there are altogether"),
+        },
     }
 }
 pub fn parts(cx: &mut Cx, a: &[Expr]) -> R {
@@ -357,6 +391,8 @@ pub fn venn_counts(cx: &mut Cx, a: &[Expr]) -> R {
 
 // ---------- relations ----------
 /// What holds for a relation, given as pairs, on a set.
+/// What can be asked of a relation, and how it is said.
+pub const PROPERTIES: &[(&str, &str)] = &[("reflexive", "reflexive"), ("symmetric", "symmetric"), ("antisymmetric", "antisymmetric"), ("transitive", "transitive"), ("equivalence", "an equivalence relation"), ("order", "a partial order"), ("function", "a function")];
 pub fn relation(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(pairs) = items(&a[0]).iter().map(|p| { let v = items(p); <[Expr; 2]>::try_from(v).ok().filter(|_| p.is_list()) }).collect::<Option<Vec<_>>>() else { return cx.refuse(No::Input, "A relation is a list of pairs: {{1, 1}, {1, 2}}") };
     let on = if a[1].is_empty() { pairs.iter().flatten().cloned().collect() } else { items(&a[1]) };
@@ -380,6 +416,17 @@ pub fn relation(cx: &mut Cx, a: &[Expr]) -> R {
     let word = |no: Option<String>| text(no.map_or("yes".into(), |w| format!("no: {w}")));
     let yes = |b: bool| text(if b { "yes" } else { "no" });
     let says = match (equivalence, order) { (true, true) => "It is an equivalence relation and a partial order at once: every element only with itself", (true, _) => "It is an equivalence relation", (_, true) => "It is a partial order", _ => "It is neither an equivalence relation nor a partial order" };
+    // One thing that is asked is answered first
+    let missing = [("reflexive", &reflexive), ("symmetric", &symmetric), ("antisymmetric", &one_way), ("transitive", &transitive)];
+    let says = match a[2].as_str() {
+        Some("equivalence" | "order") => {
+            let (what, need) = if a[2].as_str() == Some("order") { ("a partial order", "antisymmetric") } else { ("an equivalence relation", "symmetric") };
+            match missing.iter().filter(|m| m.0 == need || matches!(m.0, "reflexive" | "transitive")).find_map(|m| m.1.as_ref().map(|w| (m.0, w))) { None => format!("Yes: it is {what}"), Some((no, w)) => format!("No, it is not {what}, because it is not {no}: {w}") }
+        }
+        Some("function") => if function { "Yes: every element has at most one partner, as in a function" } else { "No: an element has more than one partner" }.into(),
+        Some(p) => match missing.iter().find(|m| m.0 == p) { Some((p, None)) => format!("Yes, it is {p}"), Some((p, Some(w))) => format!("No, it is not {p}: {w}"), None => says.to_string() },
+        None => says.to_string(),
+    };
     let mut rest = vec![("Reflexive", word(reflexive)), ("Symmetric", word(symmetric)), ("Antisymmetric", word(one_way)), ("Transitive", word(transitive)), ("At most one partner for each, as in a function", yes(function))];
     if equivalence {
         let mut seen = vec![false; n];
@@ -387,7 +434,7 @@ pub fn relation(cx: &mut Cx, a: &[Expr]) -> R {
         for i in 0..n { if !seen[i] { let c: Vec<Expr> = (0..n).filter(|j| m[i][*j]).map(|j| { seen[j] = true; set[j].clone() }).collect(); classes.push(write(&c)) } }
         rest.push(("Classes", text(classes.join(", "))));
     }
-    findings("RelationProperties", a, says.into(), rest)
+    findings("RelationProperties", a, says, rest)
 }
 /// For the reader: `{"A" -> {1, 2}}`.
 /// `{"A" -> {1, 2}}`, and with `counts` `{"A" -> 20, "A ∩ B" -> 5}`

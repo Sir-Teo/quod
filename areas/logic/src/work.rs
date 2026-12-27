@@ -64,6 +64,7 @@ fn case(names: &[String], on: impl Fn(usize) -> bool) -> String {
 /// "true in 3 of 8 cases"
 fn often(r: &[bool]) -> String {
     let n = r.iter().filter(|b| **b).count();
+    if r.len() == 1 { return format!("{} in the only case there is", n == 1) }
     match n { 0 => format!("false in every one of the {} cases", r.len()), n if n == r.len() => format!("true in all {n} cases"), n => format!("true in {n} of {} cases", r.len()) }
 }
 

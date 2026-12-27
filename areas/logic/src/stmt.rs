@@ -184,11 +184,18 @@ fn tokens(t: &str, sets: bool) -> Option<Vec<T>> {
             let w = &rest[..end];
             rest = &rest[end..];
             let low = w.to_lowercase();
+            // AuB and AnB, as people type A ∪ B
+            if let ([a, s @ (b'u' | b'U' | b'n'), b], true) = (w.as_bytes(), sets) {
+                if a.is_ascii_uppercase() && b.is_ascii_uppercase() { out.extend([T::Word((*a as char).into()), T::Op(if *s == b'n' { "and" } else { "or" }), T::Word((*b as char).into())]); continue }
+            }
             // One letter is a name, with v, U and n read as signs where a sign has to stand
             match words.iter().find(|x| x.0 == low) {
+                // "A union B complement": behind a set it is said of this one
+                Some(_) if low == "complement" && matches!(out.last(), Some(T::Word(_) | T::Set(_) | T::Close | T::Prime)) => out.push(T::Prime),
                 Some(x) => out.push(T::Op(x.1)),
                 None if name(w) || matches!(low.as_str(), "true" | "false") => out.push(T::Word(w.into())),
-                None if switches && w.len() < 7 && w.chars().all(|c| c.is_alphabetic()) => out.extend(w.chars().map(|c| T::Word(c.into()))),
+                // ab is a and b; "are" and "the" are words
+                None if switches && w.len() < 7 && w.chars().all(|c| c.is_alphabetic() && !"ehilmno".contains(c)) => out.extend(w.chars().map(|c| T::Word(c.into()))),
                 None => return None,
             }
             continue;

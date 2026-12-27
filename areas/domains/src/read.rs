@@ -53,17 +53,18 @@ fn size(t: &str) -> Option<(u64, u64)> {
         return (p > 1 && k > 0 && k <= 64).then_some((p, k));
     }
     if let Some((p, k)) = t.split_once(',') { return Some((p.trim().parse().ok()?, k.trim().parse().ok().filter(|k| (1..=64).contains(k))?)) }
-    t.parse().ok().filter(|q| *q > 1).map(|q| (q, 1))
+    t.parse().ok().map(|q| (q, 1))
 }
 /// The field with p^k elements, or by a polynomial. A number that is no power of a prime is kept as it is: the answer says why.
 fn galois(q: (u64, u64), m: Option<&str>) -> Option<Expr> {
     let prime = |p: u64| quod_num::prime::is_prime(&Int::from(p)) == Some(true);
-    if let Some(m) = m.map(str::trim).filter(|m| !m.is_empty()) {
+    if let Some(m) = m.map(str::trim).filter(|m| !m.is_empty() && q.0 > 1) {
         let p = if prime(q.0) { q.0 } else { quod_num::prime::factor(&Int::from(q.0)).0.first()?.0.to_u64()? };
         return Some(field(p, &coefficients(m, p)?));
     }
-    if q.1 == 1 { return of_size(q.0) }
-    if !prime(q.0) { return of_size(q.0.checked_pow(q.1 as u32)?) }
+    let sized = |q: u64| of_size(q).unwrap_or_else(|| call("Domain", vec![text("Field"), Expr::int(Int::from(q))]));
+    if q.1 == 1 { return Some(if q.0 < 2 { call("Domain", vec![text("Field"), Expr::int(Int::from(q.0))]) } else { sized(q.0) }) }
+    if !prime(q.0) { return Some(sized(q.0.checked_pow(q.1 as u32)?)) }
     Some(field(q.0, quod_poly::finite::Galois::first(q.0, q.1 as usize)?.modulus()))
 }
 /// `mod 7`, `modulo 7`, `Z/7Z`, `Z_7`, `GF(9)`, `F_9`, `GF(2^8) with x^8+x^4+x^3+x+1`, `over Q`, `Q(sqrt 2)`
@@ -74,7 +75,7 @@ pub fn domain(t: &str) -> Option<Expr> {
     if let Some(r) = lead(t, &["modulo ", "mod ", "mod", "modulus ", "with modulus ", "in arithmetic modulo ", "in mod "]) { return Some(modulo(whole(r)?)) }
     let named = lead(t, &["over the ", "over ", "in the ", "in ", "on "]);
     let r = named.unwrap_or(t);
-    let r = lead(r, &["the field ", "field ", "the ring ", "ring ", "galois field ", "finite field ", "the finite field ", "the galois field "]).unwrap_or(r).trim();
+    let r = lead(r, &["the field ", "field ", "the ring of ", "ring of ", "the ring ", "ring ", "galois field ", "finite field ", "the finite field ", "the galois field "]).unwrap_or(r).trim();
     if let Some(r) = lead(r, &["the integers modulo ", "integers modulo ", "the integers mod ", "integers mod ", "whole numbers modulo ", "residues modulo ", "arithmetic modulo ", "modulo ", "mod "]) { return Some(modulo(whole(r)?)) }
     if let Some(r) = lead(r, &["with ", "of size ", "of order "]).filter(|_| t.to_lowercase().contains("field")) { return galois(size(r.trim_end_matches(" elements"))?, None) }
     // Z/7Z, Z/7, Z_7, ℤ/7ℤ
@@ -125,7 +126,7 @@ fn cut(t: &str) -> Option<(&str, Expr)> {
     let at = ["(mod", " mod ", ", mod ", " modulo ", " in gf", " over gf", " in f_", " over f_", " in z_", " over z_", " in z/", " over z/", " in the integers mod", " in the field", " in the rational", " in the real", " in the complex", " in q", " over q"].iter().filter_map(|w| low.rfind(w)).min()?;
     Some((t[..at].trim().trim_end_matches([',', '(']).trim(), domain(t[at..].trim_start_matches([',', ' ']))?))
 }
-const VERBS: &[&str] = &["solve the congruence ", "solve the equation ", "solve the system ", "solve for x: ", "solve for x ", "solve ", "find x such that ", "find x if ", "find all x with ", "find x with ", "find x: ", "what is x if ", "what are the solutions of ", "solutions of ", "solution of ", "for which x is ", "find all solutions of ", "find all solutions to ", "all solutions of ", "find the solutions of "];
+const VERBS: &[&str] = &["solve the congruence ", "solve the equation ", "solve the system ", "solve for x: ", "solve for x ", "solve ", "find x such that ", "find x if ", "x with ", "x such that ", "all x with ", "all x such that ", "find all x such that ", "find all x with ", "find x with ", "find x: ", "what is x if ", "what are the solutions of ", "solutions of ", "solution of ", "for which x is ", "find all solutions of ", "find all solutions to ", "all solutions of ", "find the solutions of ", "such that ", "with ", "x if ", "x is ", "x: "];
 /// `3x = 4 mod 6`, `x^2 ≡ 2 (mod 7)`, `x + y = 3, x - y = 1 mod 5`
 pub fn congruence(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches(['?', '.']);
@@ -153,12 +154,25 @@ pub fn is_congruence(e: &Expr) -> bool {
 pub fn reduced(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches(['?', '.']);
     let (e, d) = cut(t)?;
+    if e.contains("{{") { return product(e, d) }
+    // "1/3 mod 7" asks for what gives 1 with 3
+    if let Some((p, q)) = e.split_once('/').and_then(|(p, q)| Some((Int::parse(p.trim())?, Int::parse(q.trim())?))).filter(|x| !x.1.is_zero() && !is_galois(&d)) {
+        let r = quod_num::Rat::new(p, q);
+        return (!r.is_int()).then(|| call("ValueIn", vec![Expr::rat(r), d]));
+    }
     let e = formula(lead(e, &["what is ", "calculate ", "compute ", "work out ", "reduce ", "simplify ", "expand ", "evaluate "]).unwrap_or(e))?;
     let n = letters(&e).len();
     // Numbers modulo a number are arithmetic, and "x mod 7" is a formula
-    match is_galois(&d) { true if n < 2 && !e.is_atom() => Some(call("ValueIn", vec![e, d])), false if n == 1 && e.any(&mut |x| x.args_of("Power").is_some_and(|a| a[1].as_i64().is_some_and(|k| k > 1))) => Some(call("Expand", vec![e, d])), _ => None }
+    match is_galois(&d) { true if n < 2 && !e.is_atom() => Some(call("ValueIn", vec![e, d])), false if (n == 1 || n > 1 && d.args()[0].as_str() == Some("Modulo")) && e.any(&mut |x| x.args_of("Power").is_some_and(|a| a[1].as_i64().is_some_and(|k| k > 1))) => Some(call("Expand", vec![e, d])), _ => None }
+}
+/// `{{1, 2}, {3, 4}} * {{2, 0}, {1, 1}}`: rows times columns, and not entry by entry
+fn product(t: &str, d: Expr) -> Option<Expr> {
+    let v = t.split(['*', '·', '×', '.']).map(|m| quod_expr::parse(m.trim()).ok().filter(|m| domain::items(m).iter().all(Expr::is_list) && m.is_list())).collect::<Option<Vec<_>>>()?;
+    let [a, b] = <[Expr; 2]>::try_from(v).ok()?;
+    Some(call("Dot", vec![a, b, d]))
 }
 pub fn said(e: &Expr) -> String {
+    if let Some([a, b, d]) = e.args_of("Dot") { return format!("the matrix product {a} times {b} {}", domain::told(d)) }
     match e.args() {
         [q, _, d] => { let one = |q: &Expr| q.args_of("Equal").map_or(q.to_string(), |a| format!("{} = {}", a[0], a[1])); format!("solve {} {}", if q.is_list() { q.args().iter().map(one).collect::<Vec<_>>().join(", ") } else { one(q) }, domain::told(d)) }
         [f, d] => format!("{f} {}", domain::told(d)),
@@ -170,7 +184,7 @@ pub fn alone(t: &str) -> Option<Expr> {
     domain(t).filter(|d| !d.args()[1].is_list() && d.args()[0].as_str() != Some("Numbers")).map(|d| call("DomainFacts", vec![d]))
 }
 pub fn is_reduced(e: &Expr) -> bool {
-    e.args_of("ValueIn").is_some() || e.args_of("Expand").is_some_and(|a| a.len() == 2 && domain::is(&a[1]))
+    e.args_of("ValueIn").is_some() || e.args_of("Dot").is_some_and(|a| a.len() == 3 && domain::is(&a[2])) || e.args_of("Expand").is_some_and(|a| a.len() == 2 && domain::is(&a[1]))
 }
 /// A number built of roots: `sqrt 2 + sqrt 3`, `1 + i`, `(1 + sqrt 5)/2`
 pub fn surd(t: &str) -> Option<Expr> {
@@ -221,7 +235,7 @@ mod tests {
             ("mod 7", "Domain[\"Modulo\", 7]"), ("modulo 6", "Domain[\"Modulo\", 6]"), ("(mod 7)", "Domain[\"Modulo\", 7]"), ("Z/7Z", "Domain[\"Modulo\", 7]"), ("in Z_12", "Domain[\"Modulo\", 12]"), ("GF(7)", "Domain[\"Modulo\", 7]"),
             ("GF(9)", "Domain[\"Field\", 3, {1, 0, 1}]"), ("over F_9", "Domain[\"Field\", 3, {1, 0, 1}]"), ("GF(2^3)", "Domain[\"Field\", 2, {1, 1, 0, 1}]"), ("GF(8) with x^3+x^2+1", "Domain[\"Field\", 2, {1, 0, 1, 1}]"), ("F_2[x]/(x^3+x^2+1)", "Domain[\"Field\", 2, {1, 0, 1, 1}]"),
             ("the field with 9 elements", "Domain[\"Field\", 3, {1, 0, 1}]"), ("over the rationals", "Domain[\"Numbers\", \"Q\"]"), ("over Q", "Domain[\"Numbers\", \"Q\"]"), ("Q(sqrt 2)", "Domain[\"Numbers\", {Sqrt[2]}]"), ("over the real numbers", "Domain[\"Numbers\", \"R\"]"),
-            ("Q", "-"), ("C", "-"), ("GF(6)", "-"), ("mod x", "-"), ("France", "-"), ("F16", "-"), ("modern", "-"), ("field of wheat", "-"),
+            ("Q", "-"), ("C", "-"), ("GF(6)", "Domain[\"Field\", 6]"), ("mod x", "-"), ("France", "-"), ("F16", "-"), ("modern", "-"), ("field of wheat", "-"),
         ] { assert_eq!(said(domain(t)), a, "{t}") }
     }
     #[test]
@@ -232,6 +246,9 @@ mod tests {
         assert_eq!(said(reduced("(x+1)(x^2+1) in GF(8)")), "ValueIn[(x + 1)*(x^2 + 1), Domain[\"Field\", 2, {1, 1, 0, 1}]]");
         assert_eq!(said(reduced("x mod 7")), "-");
         assert_eq!(said(reduced("5 mod 7")), "-");
+        assert_eq!(said(reduced("3.5 mod 2")), "-");
+        assert_eq!(said(reduced("1/3 mod 7")), "ValueIn[1/3, Domain[\"Modulo\", 7]]");
+        assert_eq!(said(reduced("{{1,2},{3,4}} * {{2,0},{1,1}} mod 5")), "{{1, 2}, {3, 4}} . {{2, 0}, {1, 1}} . Domain[\"Modulo\", 5]");
         for t in ["sqrt 2 + sqrt 3", "(1 + sqrt(5))/2", "1 + i", "sqrt(2 + sqrt 3)", "cbrt(2)"] { assert!(surd(t).is_some(), "{t}") }
         for t in ["3", "x", "sin(1)", "apples"] { assert!(surd(t).is_none(), "{t}") }
     }

@@ -8,7 +8,7 @@ For pupils and students who meet *and*, *or* and *not* as signs, and for everybo
 truth table for p and (q or not r)
 ```
 
-Letters are statements. Join them with words or signs: `and`, `or`, `not`, `xor`, `implies` or `->`, `iff` or `<->`, and also `∧ ∨ ¬ → ↔ ⊕`. *Or* means *one or both*. In a truth table you can also write `ab + c'` as people do for switches.
+Letters are statements. Join them with words or signs: `and`, `or`, `not`, `xor`, `implies` or `->`, `iff` or `<->`, and also `∧ ∨ ¬ → ↔ ⊕`. *Or* means *one or both*. In a truth table you can also write `ab + c'` as people do for switches. Elsewhere `x + x` is a sum and not *x or x*.
 
 - TruthTable
 - TrueCases
@@ -103,7 +103,7 @@ A complement needs a set of everything: `U = {1,...,10}, A = {2,4,6}, complement
 In a class of 30 students, 18 play football, 15 play tennis and 10 play both. How many play neither?
 ```
 
-If the numbers do not settle the answer or go against each other, you are told so.
+If the numbers do not settle the answer, you are told the least and the most it can be. If they go against each other, you are told that.
 
 - CountSets
 - SetParts

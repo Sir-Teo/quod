@@ -37,6 +37,8 @@ pub fn is(e: &Expr) -> bool {
     let big = |e: &Expr| e.as_int().is_some_and(|n| *n > Int::ONE);
     match (a.first().and_then(|t| t.as_str()), a) {
         (Some("Modulo"), [_, n]) => big(n),
+        // No field has this many elements, which the answer says
+        (Some("Field"), [_, n]) => n.as_int().is_some_and(|n| !n.is_neg()),
         (Some("Field"), [_, p, m]) => big(p) && m.is_list() && m.len() > 2 && items(m).iter().all(|c| c.as_int().is_some_and(|c| !c.is_neg())),
         (Some("Numbers"), [_, w]) => matches!(w.as_str(), Some("Q" | "R" | "C")) || w.is_list() && !w.is_empty(),
         _ => false,
@@ -45,7 +47,7 @@ pub fn is(e: &Expr) -> bool {
 /// How people write it.
 /// In a sentence: "factor x^4 + 1 modulo 5"
 pub fn told(e: &Expr) -> String {
-    match e.args() { [k, n] if k.as_str() == Some("Modulo") => format!("modulo {n}"), a if a.len() == 3 => format!("in {}", said(e)), _ => format!("over {}", said(e)) }
+    match e.args() { [k, n] if k.as_str() == Some("Modulo") => format!("modulo {n}"), [k, ..] if k.as_str() == Some("Field") => format!("in {}", said(e)), _ => format!("over {}", said(e)) }
 }
 pub fn said(e: &Expr) -> String {
     let a = e.args();
@@ -56,6 +58,7 @@ pub fn said(e: &Expr) -> String {
             let q = p.as_int().and_then(|p| p.to_u64()).and_then(|p| p.checked_pow(m.len() as u32 - 1)).filter(|q| *q < 100_000);
             format!("GF({}) with {} = 0", q.map_or(format!("{p}^{}", m.len() - 1), |q| q.to_string()), spelled(&c, "a"))
         }
+        (Some("Field"), [_, n]) => format!("GF({n})"),
         (Some("Numbers"), [_, w]) => match w.as_str() { Some("Q") => "the rational numbers".into(), Some("R") => "the real numbers".into(), Some("C") => "the complex numbers".into(), _ => format!("the rational numbers with {}", items(w).iter().map(Expr::to_string).collect::<Vec<_>>().join(", ")) },
         _ => e.to_string(),
     }
@@ -91,6 +94,7 @@ pub fn open(cx: &mut Cx, e: &Expr) -> R<Dom> {
                 None => cx.refuse(No::Input, say!("{f} can be taken apart modulo {p}, so it makes no field", f = spelled(&c, "x"), p)),
             }
         }
+        (Some("Field"), [n]) => no_field(cx, n.as_int().unwrap_or(&Int::ONE)),
         (_, [w]) => Ok(match w.as_str() { Some(t) => Dom::Numbers(t.chars().next().unwrap_or('Q')), None => Dom::More(items(w)) }),
         _ => cx.refuse(No::Input, "This is no domain"),
     }
@@ -101,7 +105,13 @@ pub fn factors(f: &[(Int, u32)]) -> String {
 /// A modulus that is not prime is named, with why it matters.
 pub fn not_prime<T>(cx: &mut Cx, n: &Int) -> R<T> {
     let (f, _) = prime::factor(n);
-    cx.refuse(No::Input, say!("{n} is not prime, it is {f}. Modulo {n} not every number can be divided by, so this has no clear answer there. It needs a prime such as {p}", n = Expr::int(n.clone()), f = factors(&f), p = Expr::int(prime::next_prime(n).unwrap_or(Int::from(7)))))
+    cx.refuse(No::Undefined, say!("{n} is not prime, it is {f}. Modulo {n} not every number can be divided by, so this has no clear answer there. It needs a prime such as {p}", n = Expr::int(n.clone()), f = factors(&f), p = Expr::int(prime::next_prime(n).unwrap_or(Int::from(7)))))
+}
+pub fn no_field<T>(cx: &mut Cx, q: &Int) -> R<T> {
+    if *q <= Int::ONE { return cx.refuse(No::Undefined, "A field has at least two elements, 0 and 1") }
+    let (f, whole) = prime::factor(q);
+    if !whole { return cx.refuse(No::Unsupported, "This number is too large to be taken apart") }
+    cx.refuse(No::Undefined, say!("There is no field with {q} elements: the number has to be a power of one prime, and {q} is {f}", q = Expr::int(q.clone()), f = factors(&f)))
 }
 /// A field, or the sentence that there is none.
 pub fn need_field(cx: &mut Cx, e: &Expr) -> R<Galois> {

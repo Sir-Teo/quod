@@ -22,10 +22,16 @@ pub fn statement(t: &str) -> Option<Expr> {
     let word = |w: &str| t.to_ascii_lowercase().split(|c: char| !c.is_alphanumeric()).any(|x| x == w);
     let sure = ["and", "or", "not", "iff", "implies", "xor", "nand", "nor", "if", "neither"].iter().any(|w| word(w)) || t.contains(['∧', '∨', '¬', '↔', '⇔', '→', '⇒', '⊕', '⊻']) || ["&&", "||", "<->", "<=>", "=>", "/\\", "\\/"].iter().any(|s| t.contains(s));
     let r = stmt::statement(t)?;
+    // "1 and 1" is no statement, "true and false" is one
+    if r.names.is_empty() && !word("true") && !word("false") { return None }
     // p -> q and p & q with the letters of logic; y' + x is a differential equation, a'b + c none
     let usual = r.names.iter().all(|n| matches!(n.as_str(), "p" | "q" | "r" | "s" | "P" | "Q" | "R" | "S")) && !t.contains(['+', '*', '·', '\'']) && (r.names.len() > 1 && t.contains(['&', '~', '!', '|']) || t.contains("->") && r.names.len() > 1);
     let switches = t.contains(['\'', '’']) && t.contains(['+', '(']) && r.names.len() > 1 && !r.names.iter().any(|n| matches!(n.as_str(), "x" | "y" | "z" | "f" | "g" | "u"));
     ((sure || usual || switches) && !matches!(r.is, S::Var(_) | S::Is(_) | S::Not(_) if r.names.len() < 2)).then(|| r.is.expr(&r.names))
+}
+/// The same, and "not not p" as well.
+pub fn sure(t: &str) -> Option<Expr> {
+    statement(t).or_else(|| (t.trim_start().get(..4).is_some_and(|w| w.eq_ignore_ascii_case("not ")) || t.trim_start().starts_with(['¬', '~', '!'])).then(|| switches(t)).flatten())
 }
 pub fn said(e: &Expr) -> String {
     S::of(e).map_or_else(|| e.to_string(), |(s, n)| s.text(&n, false))
@@ -46,6 +52,7 @@ pub fn are(e: &Expr) -> bool {
 }
 /// `p -> q, p therefore q`, `p implies q, q implies r; so p implies r`
 pub fn argument(t: &str) -> Option<Expr> {
+    let t = ["is the following valid", "is the following argument valid", "is this argument valid", "is this valid", "is it valid"].iter().find_map(|w| lead(t, &[w])).map_or(t, |r| r.trim_start_matches([':', ',', '?', ' ']));
     let low = t.to_lowercase();
     let (at, w) = ["therefore", "∴", "⊢", "⊨", "|-", " hence ", ", so ", ". so ", "; so ", ", thus ", ". thus "].iter().find_map(|w| Some((low.find(w)?, w.len())))?;
     if low.len() != t.len() { return None }
@@ -78,7 +85,10 @@ pub fn pair(t: &str) -> Option<Expr> {
     let low = t.to_lowercase();
     if low.len() != t.len() || t.len() > 300 { return None }
     let cuts: Vec<(Expr, Expr, bool)> = low.match_indices(" and ").filter_map(|(k, w)| {
-        let (a, b) = (stmt::statement(&t[..k])?, stmt::statement(&t[k + w.len()..])?);
+        let (a, b) = (&t[..k], &t[k + w.len()..]);
+        // "x + x and x" are sums
+        statement(a).or_else(|| statement(b))?;
+        let (a, b) = (stmt::statement(a)?, stmt::statement(b)?);
         Some((a.is.expr(&a.names), b.is.expr(&b.names), a.names == b.names))
     }).collect();
     let mut same = cuts.iter().filter(|c| c.2);
@@ -136,7 +146,9 @@ pub fn opposite(t: &str) -> String {
 /// What can be said the other way round: a statement, "if ... then ...", "all cats are grey", "the door is open"
 pub fn claimed(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches(['.', '?', '!']).trim_matches(['"', '“', '”']);
-    switches(t).or_else(|| conditional(t)).or_else(|| {
+    // "x + y" has another opposite, and so has x, but p is a statement by its name
+    let own = |e: &Expr| !t.contains(['+', '*', '·']) && (e.as_sym().is_none() || t.len() == 1 && "pqrsPQRS".contains(t));
+    statement(t).or_else(|| one(t).filter(own)).or_else(|| conditional(t)).or_else(|| {
         let low = format!(" {} ", t.to_lowercase());
         let verb = [" is ", " are ", " was ", " were ", " can ", " will ", " must ", " has ", " have "].iter().any(|w| low.contains(w)) || ["for all ", "for every ", "there ", "all ", "every ", "some ", "no ", "it ", "i ", "he ", "she ", "we ", "they ", "∀", "∃"].iter().any(|w| low.trim_start().starts_with(w)) && low.split_whitespace().count() > 2;
         (verb && t.len() < 200 && !t.contains(['{', '['])).then(|| text(t))
@@ -213,7 +225,13 @@ fn capital(n: &str) -> bool {
 /// `A = {1, 2}, B = {2, 3}: A ∪ B`, `({1,2} ∪ {3}) ∩ {2,3}`, with "Venn diagram" for the picture.
 pub fn sets(t: &str) -> Option<Expr> {
     if t.len() > 3000 || !t.contains('{') && !t.contains('∅') { return None }
-    let mut t = t.replace('\n', ", ");
+    let mut t = apart(&t.replace('\n', ", "));
+    // "is {1, 2} equal to {2, 1}"
+    let low = t.to_ascii_lowercase();
+    if let Some((a, b)) = low.strip_prefix("is ").and_then(|r| r.trim_end_matches('?').split_once(" equal to ").or_else(|| r.trim_end_matches('?').split_once(" the same set as "))).or_else(|| low.strip_prefix("are ").and_then(|r| ["equal", "the same", "the same set"].iter().find_map(|e| r.trim_end_matches('?').trim_end().strip_suffix(e)?.split_once("} and {")))) {
+        if a.contains('{') && (b.contains('}')) { t = if low.starts_with("is ") { format!("{a}, {b}") } else { format!("{a}}}, {{{b}") }; let (a, b) = split_two(&t)?; return Some(call("CompareSets", vec![sets::given(&[("A".into(), a), ("B".into(), b)])])) }
+    }
+    if let Some(k) = ["universal set {", "universe {"].iter().find_map(|w| low.find(w).map(|k| k + w.len() - 1)) { t.insert_str(k, "U = ") }
     let mut picture = false;
     for w in ["venn diagram showing", "venn diagram of", "venn diagram for", "venn diagram", "as a venn diagram"] { if let Some(k) = t.to_ascii_lowercase().find(w) { t.replace_range(k..k + w.len(), " "); picture = true } }
     let (mut named, mut rest, mut whole): (Vec<(String, Expr)>, Vec<String>, Option<Expr>) = (vec![], vec![], None);
@@ -248,6 +266,19 @@ pub fn sets(t: &str) -> Option<Expr> {
         (None, false) if named.len() == 1 && whole.is_some() => call("CombineSets", vec![text(format!("{}'", own(0))), given(), universe]),
         _ => return None,
     })
+}
+fn split_two(t: &str) -> Option<(Expr, Expr)> {
+    match split(t, &[","])[..] { [a, b] => Some((set(a)?, set(b)?)), _ => None }
+}
+/// `A = {1, 2} B = {2, 3} A ∩ B`: a name behind a set begins something new, but `{1, 2} U {3}` is a union.
+fn apart(t: &str) -> String {
+    let mut out = String::new();
+    for (k, c) in t.char_indices() {
+        out.push(c);
+        let mut r = t[k + c.len_utf8()..].trim_start().chars();
+        if c == '}' && r.next().is_some_and(|n| n.is_ascii_uppercase() && (n != 'U' || r.as_str().trim_start().starts_with('='))) && match r.next() { Some('u' | 'U' | 'n') => r.next().is_some_and(|c| c.is_ascii_uppercase()), c => !c.is_some_and(char::is_alphabetic) } { out.push(',') }
+    }
+    out
 }
 /// The formula that is asked for, or one word such as "union" for the sets that there are.
 fn formula(t: &str, named: &mut Vec<(String, Expr)>) -> Option<String> {
@@ -453,7 +484,13 @@ pub fn quantified(t: &str) -> Option<Expr> {
         names.iter().for_each(|n| bound.push(Expr::list(vec![text(kind), text(*n), s.clone()])));
         rest = lead(after.trim_start_matches([',', ':', ' ', '.']), &["such that ", "so that ", "with ", "where ", "for which ", "it is true that ", "we have ", "is "]).unwrap_or(after.trim_start_matches([',', ':', ' ', '.'])).trim();
     }
-    if bound.is_empty() { return None }
+    if bound.is_empty() {
+        // "does x^2 >= x hold for every x in {0, 1}"
+        let k = [" for all ", " for every ", " for each ", " for some ", " for any "].iter().find_map(|w| rest.find(w))?;
+        let what = lead(&rest[..k], &["is ", "are "]).unwrap_or(&rest[..k]).trim();
+        let what = [" hold", " holds", " true"].iter().find_map(|w| what.strip_suffix(w)).unwrap_or(what);
+        return if what.contains(" in {") { None } else { quantified(&format!("{}, {what}", rest[k + 1..].trim_end_matches([',', ' ']))) };
+    }
     Some(call("QuantifierCheck", vec![Expr::list(bound), claim(rest)?]))
 }
 fn lead<'a>(t: &'a str, by: &[&str]) -> Option<&'a str> {
@@ -509,6 +546,24 @@ pub fn is_quantified(e: &Expr) -> bool {
 }
 
 // ---------- relations ----------
+/// "transitive", "equivalence relation"
+pub fn property(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_end_matches(['?', '.']).to_lowercase();
+    let t = ["a ", "an "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(&t);
+    if t == "reflexive, symmetric or transitive" { return Some(text("")) }
+    let t = t.trim_end_matches(" relation");
+    sets::PROPERTIES.iter().find(|p| p.0 == t || p.1.trim_end_matches(" relation").trim_start_matches("a ").trim_start_matches("an ") == t).map(|p| text(p.0))
+}
+pub fn said_property(e: &Expr) -> String {
+    sets::PROPERTIES.iter().find(|p| e.as_str() == Some(p.0)).map_or("reflexive, symmetric or transitive", |p| p.1).into()
+}
+pub fn said_set(e: &Expr) -> String {
+    sets::write(&crate::work::items(e))
+}
+pub fn said_pairs(e: &Expr) -> String {
+    let one = |p: &Expr| format!("({})", crate::work::items(p).iter().map(|x| x.as_str().map_or(x.to_string(), String::from)).collect::<Vec<_>>().join(", "));
+    format!("{{{}}}", crate::work::items(e).iter().map(one).collect::<Vec<_>>().join(", "))
+}
 /// `{(1,1), (1,2)}`
 pub fn pairs(t: &str) -> Option<Expr> {
     let inner = t.trim().strip_prefix('{')?.strip_suffix('}')?;
@@ -540,6 +595,10 @@ mod tests {
             ("({1,2} ∪ {3}) ∩ {2,3}", "CombineSets[\"(A ∪ B) ∩ C\", {\"A\" -> {1, 2}, \"B\" -> {3}, \"C\" -> {2, 3}}, {}]"),
             ("A = {1,2}, B = {2}", "CompareSets[{\"A\" -> {1, 2}, \"B\" -> {2}}]"),
             ("venn diagram of A = {1,2} and B = {2,3}", "VennDiagram[\"A ∩ B\", {\"A\" -> {1, 2}, \"B\" -> {2, 3}}, {}]"),
+            ("A={1,2} B={2,3} find A-B", "CombineSets[\"A \\\\ B\", {\"A\" -> {1, 2}, \"B\" -> {2, 3}}, {}]"),
+            ("is {1,2} equal to {2,1}?", "CompareSets[{\"A\" -> {1, 2}, \"B\" -> {2, 1}}]"), ("are {1,2} and {2,1} equal", "CompareSets[{\"A\" -> {1, 2}, \"B\" -> {2, 1}}]"),
+            ("universal set {1,2,3}, A = {2}, find A complement", "CombineSets[\"A'\", {\"A\" -> {2}}, {1, 2, 3}]"), ("A={1,2} B={2,3} AuB", "CombineSets[\"A ∪ B\", {\"A\" -> {1, 2}, \"B\" -> {2, 3}}, {}]"),
+            ("{1,2} U {2,3}", "CombineSets[\"A ∪ B\", {\"A\" -> {1, 2}, \"B\" -> {2, 3}}, {}]"),
             ("A = {1,2}, x > 3", "-"), ("{1, 2}", "-"), ("solve {x + y = 1, x - y = 2}", "-"),
         ] { assert_eq!(said(sets(q)), a, "{q}") }
         for (q, a) in [
@@ -554,15 +613,17 @@ mod tests {
             ("∀x∈{1,2} ∃y∈{1,2}: x = y", "QuantifierCheck[{{\"all\", \"x\", {1, 2}}, {\"some\", \"y\", {1, 2}}}, x == y]"),
             ("is there an x in {1,2,3} with x^2 = 4?", "QuantifierCheck[{{\"some\", \"x\", {1, 2, 3}}}, x^2 == 4]"),
             ("for every n from 1 to 4, if n is prime then n is odd", "QuantifierCheck[{{\"all\", \"n\", {1, 2, 3, 4}}}, Implies[PrimeQ[n], OddQ[n]]]"),
-            ("for all x, x > 0", "-"), ("for all people in town", "-"),
+            ("does x^2 >= x hold for every x in {0,1}?", "QuantifierCheck[{{\"all\", \"x\", {0, 1}}}, x^2 >= x]"),
+            ("for all x, x > 0", "-"), ("x^2 > 0 for all x", "-"), ("for all people in town", "-"),
         ] { assert_eq!(said(quantified(q)), a, "{q}") }
         assert_eq!(said(argument("p -> q, p therefore q")), "ArgumentCheck[{Implies[p, q], p}, q]");
         assert_eq!(said(argument("p implies q, q implies r, so p implies r")), "ArgumentCheck[{Implies[p, q], Implies[q, r]}, Implies[p, r]]");
+        assert_eq!(said(argument("is the following valid: p or q, not p, so q")), "ArgumentCheck[{p || q, !p}, q]");
         assert_eq!(said(argument("I think therefore I am")), "-");
     }
     #[test]
     fn statements_leave_other_questions_alone() {
-        for q in ["x + y", "x^y", "y' + y", "a | b", "x -> 0", "tea or coffee", "a", "E and I", "2 + 3", "n!", "x y + z", "a -> b", "x & y"] { assert_eq!(said(statement(q)), "-", "{q}") }
+        for q in ["x + y", "x^y", "y' + y", "a | b", "x -> 0", "tea or coffee", "a", "E and I", "2 + 3", "n!", "x y + z", "a -> b", "x & y", "1 and 1", "x + x"] { assert_eq!(said(statement(q)), "-", "{q}") }
         for q in ["p and q", "p -> q", "a'b + ab'", "x implies y", "not p or q", "p & q", "¬(p ∨ q)"] { assert!(statement(q).is_some(), "{q}") }
         assert_eq!(said(switches("a + ab")), "a || a && b");
     }
@@ -572,6 +633,10 @@ mod tests {
         assert_eq!(two("p -> q and not q -> not p"), "{Implies[p, q], Implies[!q, !p]}");
         assert_eq!(two("not (p and q) and not p and not q"), "{!(p && q), !p && !q}");
         assert_eq!(two("tea and coffee"), "-");
+        assert_eq!(two("x + x and x"), "-");
+        assert_eq!(said(claimed("x + y")), "-");
+        assert_eq!(said(claimed("a'b")), "!a && b");
+        assert_eq!(said(statement("are a + b and b + a the same")), "-");
         for (a, b) in [("it rains", "it does not rain"), ("the ground is wet", "the ground is not wet"), ("x > 3", "x ≤ 3"), ("I study", "I do not study"), ("the ground is not wet", "the ground is wet"), ("dogs bark", "it is not true that dogs bark"), ("all cats are grey", "it is not true that all cats are grey"), ("n^2 is even", "n^2 is not even"), ("he goes home", "he does not go home")] { assert_eq!(opposite(a), b) }
         for (a, b) in [("all cats are grey", "some cats are not grey"), ("some cats are grey", "no cats are grey"), ("no cats are grey", "some cats are grey"), ("for all x, x > 0", "there is an x with x ≤ 0"), ("there is a number n such that n is even", "for all number n, n is not even"), ("every student has a book", "some student does not have a book"), ("the door is open", "the door is not open")] { assert_eq!(negated(a), b) }
         assert_eq!(said(conditional("if it rains, then the ground is wet")), "{\"it rains\", \"the ground is wet\"}");

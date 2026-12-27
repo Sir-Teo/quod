@@ -43,7 +43,7 @@ pub fn finite_field(cx: &mut Cx, a: &[Expr]) -> R {
         ([(p, e)], None | Some(0)) => (p.clone(), *e as usize),
         ([(p, 1)], Some(k)) if k > 0 => (p.clone(), k as usize),
         ([_], _) => return cx.refuse(No::Input, "Write FiniteField[9] or FiniteField[3, 2]"),
-        _ => return cx.refuse(No::Undefined, say!("There is no field with {q} elements: the number has to be a power of one prime, and {q} is {f}", q = int(q), f = domain::factors(&f))),
+        _ => return domain::no_field(cx, &q),
     };
     let Some(p) = p.to_u64().filter(|p| Galois::prime(*p).is_some()) else { return cx.refuse(No::Unsupported, "Primes up to 18 digits can be worked with here") };
     if a[1].as_i64().is_none() {
@@ -145,6 +145,7 @@ pub fn inverse_of(cx: &mut Cx, a: &Int, n: &Int) -> R<Int> {
     Ok(x.div_floor(n).1)
 }
 pub fn value(cx: &mut Cx, a: &[Expr]) -> R {
+    if let Some(r) = a[0].as_rat().filter(|r| !r.is_int()) { cx.note(say!("Here {r} is what gives {p} when it is multiplied by {q}. It is not the remainder of the fraction itself", r = Expr::rat(r.clone()), p = int(r.num().clone()), q = int(r.den().clone()))) }
     match open(cx, &a[1])? {
         Dom::Field(f) if f.degree() == 1 => { let v = element(cx, &f, &a[0], "a")?; done(write(&v, "a")) }
         Dom::Field(f) => { let root = root_of(&[&a[0]]); let v = element(cx, &f, &a[0], &root)?; let e = write(&v, &root); say_root(cx, &f, &root); done(e) }
@@ -346,7 +347,22 @@ pub fn remainder(cx: &mut Cx, a: &[Expr]) -> R {
     divided(cx, a).map(|x| Out::Done(x.1))
 }
 pub fn expand(cx: &mut Cx, a: &[Expr]) -> R {
-    match open(cx, &a[1])? {
+    let d = open(cx, &a[1])?;
+    // Several letters modulo a number: every coefficient by itself
+    if let (true, [_, n]) = (domain::letters(&a[0]).len() > 1, a[1].args()) {
+        if let Some(n) = n.as_int().filter(|_| matches!(d, Dom::Field(_) | Dom::Ring(..))) {
+            let mut g = Gens::default();
+            let Some(p) = to_poly(&a[0], &mut g).filter(|_| g.all().iter().all(|x| x.as_sym().is_some())) else { return cx.refuse(No::Input, say!("{e} is no polynomial with exact numbers", e = a[0])) };
+            let mut sum = vec![Expr::from(0)];
+            for (m, r) in p.terms() {
+                cx.spend(100)?;
+                let powers = m.iter().zip(g.all()).filter(|m| *m.0 > 0).map(|(k, x)| call("Power", vec![x.clone(), Expr::from(*k as i64)]));
+                sum.push(call("Times", std::iter::once(int(residue(cx, &Expr::rat(r.clone()), n)?)).chain(powers).collect()));
+            }
+            return cx.value(&call("Plus", sum)).map(Out::Done);
+        }
+    }
+    match d {
         Dom::Field(f) => { let n = names(cx, &f, &[&a[0]])?; let p = poly(cx, &f, &a[0], &n)?; given(cx, &f, &n, Some(p)) }
         Dom::Ring(m, _) => {
             let (c, x) = whole_poly(cx, &a[0], &m)?;

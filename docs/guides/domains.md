@@ -90,7 +90,11 @@ A field with 9 elements is made by a polynomial. The first one that works is tak
 inverse of {{3,3},{2,5}} mod 26
 ```
 
-This is the step that the cipher of Hill needs to read a message.
+This is the step that the cipher of Hill needs to read a message. A `*` between two matrices means rows times columns:
+
+```ask
+{{1,2},{3,4}} * {{2,0},{1,1}} mod 5
+```
 
 - Det
 - Inverse
