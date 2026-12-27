@@ -288,6 +288,8 @@ pub struct Slider {
     pub value: f64,
     pub from: f64,
     pub to: f64,
+    /// 0 if it moves without a grid.
+    pub step: f64,
 }
 pub struct Card {
     pub id: &'static str,
@@ -374,7 +376,7 @@ impl Card {
                 format!("\"sources\":{}", list(v, |c| format!("{{\"claim\":{},\"value\":{},\"valid\":{},\"source\":{},\"licence\":{},\"url\":{},\"retrieved\":{}}}", esc(&c.claim), esc(&c.value), esc(&c.valid), esc(&c.source), esc(&c.licence), esc(&c.url), esc(&c.retrieved)))),
             ),
             Body::Code(t) => ("code", format!("\"code\":{}", cut(t))),
-            Body::Drawing { svg, source, code, handles, sliders, sound } => ("drawing", format!("\"svg\":{},\"source\":{},\"code\":{},\"handles\":{handles},\"sound\":{},\"sliders\":{}", esc(svg), esc(source), esc(code), esc(sound), list(sliders, |s| format!("{{\"handle\":{},\"name\":{},\"value\":{},\"from\":{},\"to\":{}}}", s.handle, esc(&s.name), end(Some(s.value)), end(Some(s.from)), end(Some(s.to)))))),
+            Body::Drawing { svg, source, code, handles, sliders, sound } => ("drawing", format!("\"svg\":{},\"source\":{},\"code\":{},\"handles\":{handles},\"sound\":{},\"sliders\":{}", esc(svg), esc(source), esc(code), esc(sound), list(sliders, |s| format!("{{\"handle\":{},\"name\":{},\"value\":{},\"from\":{},\"to\":{},\"step\":{}}}", s.handle, esc(&s.name), end(Some(s.value)), end(Some(s.from)), end(Some(s.to)), s.step)))),
             Body::Layout { html, code, live, .. } => ("layout", format!("\"html\":{},\"code\":{}{}", esc(html), esc(code), if live.is_empty() { String::new() } else { format!(",\"live\":{live}") })),
             Body::Call(e) => ("code", format!("\"code\":{}", cut(&e.to_string()))),
             Body::Files { said, files } => ("files", format!("\"said\":{},\"files\":{}", esc(said), list(files, |f| format!("{{\"name\":{},\"about\":{},\"text\":{}}}", esc(f.name), esc(&f.about), esc(&f.text))))),

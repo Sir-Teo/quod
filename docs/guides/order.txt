@@ -28,6 +28,7 @@ marrays
 school
 practice
 lessons
+tiles
 numerals
 geometry
 constructions
@@ -43,6 +44,7 @@ trials
 series
 fits
 models
+clusters
 measuring
 change
 heat

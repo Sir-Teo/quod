@@ -65,6 +65,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-clusters"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-code"
 version = "0.1.0"
 dependencies = [
@@ -601,6 +610,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-tiles"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-trials"
 version = "0.1.0"
 dependencies = [
@@ -688,6 +706,7 @@ dependencies = [
  "area-chronicle",
  "area-circuits",
  "area-clock",
+ "area-clusters",
  "area-code",
  "area-colours",
  "area-computing",
@@ -748,6 +767,7 @@ dependencies = [
  "area-strings",
  "area-tables",
  "area-tests",
+ "area-tiles",
  "area-trials",
  "area-vectors",
  "area-waves",

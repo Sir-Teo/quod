@@ -616,14 +616,16 @@ function drawing(c) {
     if (!h || !d) return;
     e.preventDefault();
     e.stopPropagation();
-    // On a grid the next place of it, otherwise a little
-    const k = +h.dataset.handle, far = (+h.dataset.step || 8) * (e.shiftKey ? 4 : 1);
+    // On a grid the next place of it, otherwise a little. On a line or a circle right and up go on, left and down go back
+    const k = +h.dataset.handle, side = h.dataset[d[0] - d[1] > 0 ? 'next' : 'prev'];
+    if (side) return void pull(k, side.split(' ').map(Number), false);
+    const far = (+h.dataset.step || 8) * (e.shiftKey ? 4 : 1);
     // Keys may come faster than the answers: each goes on from the last place asked for, whether a key or the mouse led there
     const from = waiting && goal[0] === k ? goal[1] : at[k];
     pull(k, from.map((x, j) => x + d[j] * far), false);
   });
   const sliders = c.sliders.map(s => {
-    const own = el('input', { type: 'range', min: s.from, max: s.to, step: (s.to - s.from) / 100, value: s.value }), says = el('output');
+    const own = el('input', { type: 'range', min: s.from, max: s.to, step: s.step || (s.to - s.from) / 100, value: s.value }), says = el('output');
     shown[s.handle] = v => { says.textContent = String(v).replace('-', '−'); own.setAttribute('aria-valuetext', v); if (document.activeElement !== own) own.value = v; };
     own.oninput = () => pull(s.handle, [+own.value, 0], true);
     own.onchange = () => pull(s.handle, [+own.value, 0], false);

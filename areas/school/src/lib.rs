@@ -88,7 +88,8 @@ pub const AREA: Area = Area::new("school", "School mathematics", &[
         .ask(&["(bodmas|bidmas|pemdas|order of operations) (for|of|) {sum}", "(use|using) (bodmas|bidmas|pemdas) (to calculate|to work out|to find|on|for|) {sum}", "{sum} (step by step|with steps|using bodmas|using bidmas|using pemdas|in the right order|in the correct order)"])
         .taken("Division and multiplication from left to right, and a power before a minus sign.")
         .examples(&[("StepByStep[\"3 + 4 x 5\"]", "23"), ("bodmas 3 + 4 x 5", "23"), ("StepByStep[\"3+4*(2-7)^2\"]", "103"), ("order of operations 20 - 12 / 4 + 1", "18")]).cite("BIDMAS as in GCSE Mathematics; values by SymPy"),
-    Entry::run("WrittenMethod[sum: WrittenSum] -> Integer", "long multiplication, or column addition, line by line", EXACT, numbers::written)
+    Entry::run("WrittenMethod[sum: WrittenSum] -> Any", "long multiplication, or column addition, line by line", EXACT, numbers::written)
+        .cards(&[("Digit by digit", "WrittenPicture[sum]")])
         .ask(&["(column method|long multiplication|column multiplication|column addition) (for|of|) {sum}", "{sum} (using|by|with) (long multiplication|column addition|column method)"])
         .examples(&[("long multiplication 34 x 27", "918"), ("column addition 345 + 678", "1023"), ("WrittenMethod[\"128 x 306\"]", "39168")]).cite("Values by SymPy"),
     Entry::run("PrimeProduct[n: Integer] -> Text", "a whole number as a product of prime numbers", EXACT, numbers::primes)
