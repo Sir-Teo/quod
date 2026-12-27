@@ -30,8 +30,8 @@ const SURFACES: &[Surface] = &[
     surface!("hyperbolic paraboloid", "saddle|saddle surface|pringle shape|pringles shape", "{u, v, u^2 - v^2}", ["-1", "1"], ["-1", "1"], "z == x^2 - y^2", &[], "A saddle: up in one direction and down in the other. Straight lines lie in it, two through every point"),
     surface!("monkey saddle", "monkey saddle surface", "{u, v, u^3 - 3 u v^2}", ["-1", "1"], ["-1", "1"], "z == x^3 - 3 x y^2", &[], "A saddle with a third way down, for the tail"),
     surface!("paraboloid", "elliptic paraboloid|circular paraboloid|satellite dish shape", "{v Cos[u], v Sin[u], v^2}", ["0", "2 Pi"], ["0", "1.4"], "z == x^2 + y^2", &[], "A parabola turned around its axis: a mirror of this form collects light in one point"),
-    surface!("Gabriel's horn", "gabriel horn|torricellis trumpet|torricelli trumpet|gabriels trumpet", "{v, Cos[u]/v, Sin[u]/v}", ["0", "2 Pi"], ["1", "8"], "y^2 + z^2 == 1/x^2", &[("volume", "Pi"), ("surface", "Infinity")], "The curve 1/x from 1 on, turned around the axis. It holds a finite volume and has no finite surface"),
-    surface!("pseudosphere", "tractricoid|pseudosphere surface", "{Sech[v] Cos[u], Sech[v] Sin[u], v - Tanh[v]}", ["0", "2 Pi"], ["-3", "3"], "", &[("surface", "4 Pi"), ("volume", "2 Pi/3"), ("curvature", "-1")], "A tractrix turned around its line. It curves as much everywhere as a sphere of the radius 1, but the other way"),
+    surface!("Gabriel's horn", "gabriel horn|torricellis trumpet|torricelli trumpet|gabriels trumpet", "{v, Cos[u]/v, Sin[u]/v}", ["0", "2 Pi"], ["1", "8"], "y^2 + z^2 == 1/x^2", &[("volume", "Pi"), ("area", "Infinity")], "The curve 1/x from 1 on, turned around the axis. It holds a finite volume and has no finite surface"),
+    surface!("pseudosphere", "tractricoid|pseudosphere surface", "{Sech[v] Cos[u], Sech[v] Sin[u], v - Tanh[v]}", ["0", "2 Pi"], ["-3", "3"], "", &[("area", "4 Pi"), ("volume", "2 Pi/3"), ("curvature", "-1")], "A tractrix turned around its line. It curves as much everywhere as a sphere of the radius 1, but the other way"),
     surface!("Enneper surface", "ennepers surface|enneper minimal surface", "{u - u^3/3 + u v^2, v - v^3/3 + v u^2, u^2 - v^2}", ["-1.6", "1.6"], ["-1.6", "1.6"], "", &[("mean curvature", "0")], "A surface that is as small as it can be near every point, like a soap film, and goes through itself"),
     surface!("Dini's surface", "dini surface|twisted pseudosphere", "{Cos[u] Sin[v], Sin[u] Sin[v], Cos[v] + Log[Tan[v/2]] + u/5}", ["0", "4 Pi"], ["0.1", "1.9"], "", &[], "A pseudosphere that is twisted like a screw"),
     surface!("seashell", "sea shell|shell surface|snail shell", "{Exp[u/10] (1 + Cos[v]) Cos[u], Exp[u/10] (1 + Cos[v]) Sin[u], Exp[u/10] (Sin[v] - 3)}", ["-6 Pi", "2 Pi"], ["0", "2 Pi"], "", &[], "A circle that turns, moves and grows in the same proportion with every turn; many shells grow like that"),
@@ -56,7 +56,7 @@ pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     let c = of(&a[0]);
     cx.note(c.say);
     let range = |n: &str, r: &[&str; 2]| list(vec![Expr::sym(n), read(r[0]), read(r[1])]);
-    done(call("ParametricPlot3D", vec![read(c.at), range("u", &c.u), range("v", &c.v)]))
+    done(call("ParametricPlot3D", vec![read(c.at), range("u", &c.u), range("v", &c.v), call("Rule", vec![Expr::sym("PlotLabel"), s(c.name)])]))
 }
 pub fn facts(cx: &mut Cx, a: &[Expr]) -> R {
     let c = of(&a[0]);

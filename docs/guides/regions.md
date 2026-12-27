@@ -25,6 +25,8 @@ area of a field with sides 30 m, 40 m, 40 m, 30 m and diagonal 50 m
 - LandArea
 - LandAcres
 - LandHectares
+- LandSquareMetres
+- LandSquareFeet
 - LandPlan
 - FenceLength
 - LandCentre
@@ -61,6 +63,7 @@ RegionMember[RegionDifference[Disk[{0, 0}, 3], Disk[{0, 0}, 1]], {2, 1}]
 - ImplicitRegion
 - RegionMember
 - RegionOutsideQ
+- RegionEdgeQ
 - RegionDistance
 - RegionNearest
 - RegionPicture

@@ -2,6 +2,9 @@ area of a plot of land with corners (0,0), (30,0), (30,20), (0,25) m	LandArea[{{
 how big is my garden with corners (0,0), (12,0), (12,8), (6,11), (0,8) m	LandArea[{{Quantity[0, "m"], Quantity[0, "m"]}, {Quantity[12, "m"], Quantity[0, "m"]}, {Quantity[12, "m"], Quantity[8, "m"]}, {Quantity[6, "m"], Quantity[11, "m"]}, {Quantity[0, "m"], Quantity[8, "m"]}}]	Centre ; Fence all around ; In acres ; In hectares ; Plan
 area of a field with corners (0 ft, 0 ft), (100 ft, 0 ft), (80 ft, 50 ft)	LandArea[{{Quantity[0, "ft"], Quantity[0, "ft"]}, {Quantity[100, "ft"], Quantity[0, "ft"]}, {Quantity[80, "ft"], Quantity[50, "ft"]}}]	Centre ; Fence all around ; In acres ; In hectares ; Plan
 acreage of a field with corners (0,0), (660,0), (660,660), (0,660) ft	LandAcres[{{Quantity[0, "ft"], Quantity[0, "ft"]}, {Quantity[660, "ft"], Quantity[0, "ft"]}, {Quantity[660, "ft"], Quantity[660, "ft"]}, {Quantity[0, "ft"], Quantity[660, "ft"]}}]	Area ; Plan
+area of a field with corners (0,0), (300,0), (0,200) m in hectares	LandHectares[{{Quantity[0, "m"], Quantity[0, "m"]}, {Quantity[300, "m"], Quantity[0, "m"]}, {Quantity[0, "m"], Quantity[200, "m"]}}]	Area ; Plan
+how many square feet is a room with corners (0,0), (12,0), (12,10), (0,10) ft	LandSquareFeet[{{Quantity[0, "ft"], Quantity[0, "ft"]}, {Quantity[12, "ft"], Quantity[0, "ft"]}, {Quantity[12, "ft"], Quantity[10, "ft"]}, {Quantity[0, "ft"], Quantity[10, "ft"]}}]	Area ; Plan
+how many square metres is a room with corners (0,0), (6,0), (6,3), (3,3), (3,5), (0,5) m	LandSquareMetres[{{Quantity[0, "m"], Quantity[0, "m"]}, {Quantity[6, "m"], Quantity[0, "m"]}, {Quantity[6, "m"], Quantity[3, "m"]}, {Quantity[3, "m"], Quantity[3, "m"]}, {Quantity[3, "m"], Quantity[5, "m"]}, {Quantity[0, "m"], Quantity[5, "m"]}}]	Area ; Plan
 draw a field with corners (0,0), (100,0), (80,50) m	LandPlan[{{Quantity[0, "m"], Quantity[0, "m"]}, {Quantity[100, "m"], Quantity[0, "m"]}, {Quantity[80, "m"], Quantity[50, "m"]}}]	
 area of the triangle (0,0), (4,0), (4,3) cm	MeasuredPolygonArea[{{Quantity[0, "cm"], Quantity[0, "cm"]}, {Quantity[4, "cm"], Quantity[0, "cm"]}, {Quantity[4, "cm"], Quantity[3, "cm"]}}]	Plan
 perimeter of the triangle (0,0), (4,0), (4,3) cm	MeasuredPolygonPerimeter[{{Quantity[0, "cm"], Quantity[0, "cm"]}, {Quantity[4, "cm"], Quantity[0, "cm"]}, {Quantity[4, "cm"], Quantity[3, "cm"]}}]	Plan
@@ -16,6 +19,8 @@ is the point (3,3) in the triangle (0,0), (4,0), (0,4)	RegionMember[Polygon[{{0,
 is (1,1,1) inside the box from (0,0,0) to (1,2,3)	RegionMember[Cuboid[{0, 0, 0}, {1, 2, 3}], {1, 1, 1}]	Distance ; Picture
 is (1,1) outside the triangle (0,0), (4,0), (0,4)	RegionOutsideQ[Polygon[{{0, 0}, {4, 0}, {0, 4}}], {1, 1}]	Distance ; Picture
 is (5,1) outside the rectangle from (0,0) to (4,3)	RegionOutsideQ[Rectangle[{0, 0}, {4, 3}], {5, 1}]	Distance ; Picture
+is (3,4) on the circle with centre (0,0) and radius 5	RegionEdgeQ[Disk[{0, 0}, 5], {3, 4}]	Distance ; Picture
+is (2,3) on the segment from (0,0) to (4,4)	RegionEdgeQ[Line[{{0, 0}, {4, 4}}], {2, 3}]	Distance ; Picture
 distance from (7,4) to the polygon (0,0), (4,0), (4,4), (0,4)	RegionDistance[Polygon[{{0, 0}, {4, 0}, {4, 4}, {0, 4}}], {7, 4}]	Nearest place ; Picture
 distance from (5,5) to the circle with centre (0,0) and radius 3	RegionDistance[Disk[{0, 0}, 3], {5, 5}]	As a decimal ; Nearest place ; Picture
 nearest point on the segment from (0,0) to (4,4) to (4,0)	RegionNearest[Line[{{0, 0}, {4, 4}}], {4, 0}]	Picture
@@ -52,3 +57,4 @@ how many pentagons does a football have	FacesOfKind["truncated icosahedron", "pe
 how many hexagons are on a soccer ball	FacesOfKind["truncated icosahedron", "hexagon"]	Picture
 euler characteristic of a cube	EulerCharacteristic["cube"]	
 mesh of a snub cube	PolyhedronMesh["snub cube", 1]	In numbers ; Picture
+mesh of a dodecahedron	PolyhedronMesh["dodecahedron", 1]	In numbers ; Picture

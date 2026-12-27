@@ -8,10 +8,14 @@ length of a cardioid	NamedCurveLength["cardioid", a]	Area ; Picture
 length of an astroid with a = 5	NamedCurveLength["astroid", 5]	Area ; Picture
 facts about the cardioid	NamedCurveFacts["cardioid"]	Picture
 plot a rose curve with 8 petals	RoseCurvePlot[8]	
+area of one petal of a rose with 8 petals	RosePetalArea[8, a]	Picture
+draw a lissajous curve with frequencies 3 and 2	LissajousPlot[3, 2, 0]	
 draw a hypocycloid with radii 4 and 1	SpirographPlot[4, 1, Automatic]	
+draw an epicycloid with radii 4 and 1	EpicycloidPlot[4, 1, Automatic]	
 length of a helix with radius 3, pitch 2 and 5 turns	HelixLength[3, 2, 5]	As a decimal ; Picture
 length of a spiral staircase with radius 1 m, pitch 3 m and 2 turns	HelixLength[Quantity[1, "m"], Quantity[3, "m"], 2]	As a decimal ; Picture
 plot a mobius strip	NamedSurfacePlot["Möbius strip"]	Everything about it
+volume of gabriel's horn	GabrielsHornVolume[]	As a decimal ; Everything about it
 draw a koch snowflake	FractalPlot["Koch snowflake", Automatic]	Dimension
 plot the sierpinski triangle after 3 steps	FractalPlot["Sierpinski triangle", 3]	Dimension
 fractal dimension of the koch snowflake	FractalDimension["Koch snowflake"]	As a decimal ; Picture
@@ -20,9 +24,10 @@ plot the mandelbrot set	MandelbrotSetPlot[-3/4, 3]	Closer
 is -1 in the mandelbrot set	MandelbrotSetMemberQ[-1]	Picture around it
 is 1/2 in the mandelbrot set	MandelbrotSetMemberQ[1/2]	Picture around it
 julia set for c = -1	JuliaSetPlot[-1, 3.4]	Is c in the Mandelbrot set?
+draw a julia set	JuliaSetPlot[39*I/250 - 4/5, 3.4]	Is c in the Mandelbrot set?
 draw a hexagon tiling	TilingPlot["hexagons"]	
 which regular polygons tile the plane	RegularTilings[]	With several polygons
-can regular pentagons tile the plane	PolygonTilesQ[5]	Picture
+can regular pentagons tile the plane	PolygonTilesQ[5]	
 packing density of circles	CirclePackingDensity[]	As a decimal
 packing density of spheres	SpherePackingDensity[]	As a decimal
 draw a trefoil knot	KnotPlot["trefoil"]	Everything about it
@@ -31,3 +36,4 @@ alexander polynomial of the trefoil	AlexanderPolynomial["trefoil"]	Picture
 jones polynomial of the figure eight knot	JonesPolynomial["figure-eight knot"]	Picture
 is the trefoil tricolorable	TricolorableQ["trefoil"]	
 branch cut of the logarithm	BranchCuts["Log"]	
+spherical harmonic l=1 m=0	SphericalHarmonicY[1, 0, theta, phi]	

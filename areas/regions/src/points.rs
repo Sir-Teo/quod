@@ -181,7 +181,7 @@ pub fn nearest_place(cx: &mut Cx, a: &[Expr]) -> R {
     let r = root(cx, &d[0].0)?;
     let r = if v.s.rough { Expr::real(value(cx, &r).unwrap_or(0.0)) } else { r };
     let ties: Vec<String> = d.iter().filter(|x| x.0 == d[0].0).skip(1).map(|x| said(&v.name(x.1))).collect();
-    if !ties.is_empty() { cx.note(say!("{others} is just as near", others = ties.join(" and "))) }
+    match &ties[..] { [] => {} [one] => cx.note(say!("{one} is just as near", one)), _ => cx.note(say!("{others} are just as near", others = ties.join(" and "))) }
     cx.note(say!("It is {far} away in a straight line; the way there can be longer", far = v.s.with(r, 1)));
     done(v.name(d[0].1))
 }

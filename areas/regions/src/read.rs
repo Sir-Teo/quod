@@ -60,7 +60,7 @@ fn points(t: &str) -> Option<Vec<(String, Expr)>> {
     let mut out: Vec<(String, Expr)> = vec![];
     for (n, e) in v {
         let n = n.trim().trim_matches([',', ';', ':', '=']).trim();
-        let n = n.strip_prefix("and ").unwrap_or(if n == "and" { "" } else { n }).trim();
+        let n = n.strip_prefix("and ").or(n.strip_prefix("or ")).unwrap_or(if n == "and" || n == "or" { "" } else { n }).trim();
         let n = n.strip_suffix(" at").or_else(|| n.strip_suffix(" is")).unwrap_or(if n == "at" { "" } else { n }).trim_matches([':', '=', ' ']);
         out.push((n.to_string(), e?));
     }
@@ -90,7 +90,7 @@ fn letter(n: &str) -> bool {
 fn strip<'t>(t: &'t str, words: &[&str]) -> &'t str {
     words.iter().find_map(|w| t.strip_prefix(w)).unwrap_or(t).trim_start()
 }
-const LEAD: &[&str] = &["with the corners at ", "with corners at ", "with the corners ", "with the corner points ", "with corner points ", "whose corners are ", "whose corners are at ", "with corners ", "with the vertices ", "with vertices at ", "with vertices ", "with coordinates ", "with the coordinates ", "with points ", "the corners ", "the points ", "corners ", "corner points ", "vertices ", "points ", "coordinates ", "with ", "at "];
+const LEAD: &[&str] = &["if the corners are at ", "if the corners are ", "whose corners are at ", "where the corners are ", "and corners ", "with the corners at ", "with corners at ", "with the corners ", "with the corner points ", "with corner points ", "whose corners are ", "with corners ", "with the vertices ", "with vertices at ", "with vertices ", "with coordinates ", "with the coordinates ", "with points ", "the corners ", "the points ", "corners ", "corner points ", "vertices ", "points ", "coordinates ", "with ", "at "];
 fn unnamed(t: &str) -> Option<Vec<Expr>> {
     points(strip(t.trim(), LEAD))?.into_iter().map(|(n, e)| letter(&n).then_some(e)).collect()
 }
@@ -191,8 +191,11 @@ fn two(t: &str) -> Option<(Expr, Expr)> {
     let [a, b] = &v[..] else { return None };
     (a.len() == b.len()).then(|| (a.clone(), b.clone()))
 }
+/// What every text of a shape has: the program asks about no other, so nothing else is read here either.
+pub const SIGNS: &str = "(~|(-~|(origin|(sqrt|{~|{-~|origin&radius|~,~&~ ~";
 /// `circle with centre (0, 0) and radius 3`, `polygon with corners ...`, `box from (0,0,0) to (1,2,3)`: a region.
 pub fn shape(t: &str) -> Option<Expr> {
+    if !quod_area::signs::may(SIGNS, t, |_| false) { return None }
     let t = t.trim().trim_end_matches(['?', '.']);
     let t = strip(t, &["the ", "a ", "an "]);
     let (word, rest) = t.split_once([' ', ':'])?;

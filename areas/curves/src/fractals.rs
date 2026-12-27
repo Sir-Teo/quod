@@ -23,7 +23,7 @@ macro_rules! fractal {
     };
 }
 const FRACTALS: &[Fractal] = &[
-    fractal!("Koch snowflake", "koch flake|snowflake|von koch snowflake|koch island|snowflake fractal|snowflake curve", 4 / "3", [4, 7], &[("sides", "3 4^n"), ("length of a side", "a/3^n"), ("perimeter", "3 a (4/3)^n"), ("area", "Sqrt[3]/4 a^2 (8 - 3 (4/9)^n)/5")], "On the middle third of every side a smaller triangle is put. The line grows without end, by a third in every step, and the area stays below 8/5 of the first triangle"),
+    fractal!("Koch snowflake", "koch flake|snowflake|von koch snowflake|koch island|snowflake fractal|snowflake curve", 4 / "3", [4, 7], &[("sides", "3 4^n"), ("length of a side", "a/3^n"), ("perimeter", "3 a (4/3)^n"), ("area", "Sqrt[3]/4 a^2 (8 - 3 (4/9)^n)/5")], "On the middle third of every side a smaller triangle is put. The line grows without end, by a third in every step, and the area comes as near as you like to 2 Sqrt[3] a^2/5, which is 8/5 of the first triangle"),
     fractal!("Koch curve", "von koch curve", 4 / "3", [4, 7], &[("pieces", "4^n"), ("length", "a (4/3)^n")], "The middle third of every piece is replaced by two sides of a triangle"),
     fractal!("Sierpinski triangle", "sierpinski gasket|sierpinski sieve|sierpinski", 3 / "2", [6, 8], &[("triangles", "3^n"), ("area", "Sqrt[3]/4 a^2 (3/4)^n"), ("total perimeter", "3 a (3/2)^n")], "The middle quarter of every triangle is taken out. Odd numbers in Pascal's triangle make the same pattern"),
     fractal!("Sierpinski carpet", "carpet fractal", 8 / "3", [4, 5], &[("squares", "8^n"), ("area", "a^2 (8/9)^n")], "Of the nine parts of every square the middle one is taken out"),
@@ -200,7 +200,7 @@ pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
                 let [x, y, z] = [k % m, k / m % m, k / m / m];
                 if !hole(x, y, z) { v.push(call("Cuboid", vec![list([x, y, z].map(Expr::from).to_vec()), list([x + 1, y + 1, z + 1].map(Expr::from).to_vec())])) }
             }
-            return done(call("Graphics3D", vec![list(v)]));
+            return done(call("Graphics3D", vec![list(v), call("Rule", vec![Expr::sym("PlotLabel"), s(if n == 1 { "Menger sponge after 1 step".into() } else { format!("Menger sponge after {n} steps") })])]));
         }
         _ => {
             // Barnsley's four maps with their chances. The same row of numbers every time, so that the picture is always the same

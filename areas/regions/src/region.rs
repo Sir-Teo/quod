@@ -349,6 +349,14 @@ pub fn member(cx: &mut Cx, a: &[Expr]) -> R {
         None => cx.refuse(No::Unsupported, "This point lies so near to the edge that it cannot be told whether it belongs to the region"),
     }
 }
+/// On the line around a figure, on the surface of a solid, or on a line between points.
+pub fn on_edge(cx: &mut Cx, a: &[Expr]) -> R {
+    // An inequality says yes or no and not where its edge is
+    if a[0].any(&mut |t| t.head_name() == Some("ImplicitRegion")) { return cx.refuse(No::Unsupported, "Whether a point lies on the edge of a region given by a rule is not worked out here. LiesOnCurve takes the equation of the edge") }
+    let on = match place(cx, &a[0], &a[1])? { Some(k) => k == 0, None => return cx.refuse(No::Unsupported, "This point lies so near to the edge that it cannot be told whether it lies on it") };
+    if !on && a[0].head_name() == Some("Line") { cx.note("Only the piece between the given points counts, and not what lies beyond them") }
+    done(Expr::bool(on))
+}
 // ---------- its middle, its border, how far ----------
 pub fn centre(cx: &mut Cx, a: &[Expr]) -> R {
     if let Some(m) = crate::mesh::of(&a[0]) { return m.centre(cx).map(Out::Done) }

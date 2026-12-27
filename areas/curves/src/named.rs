@@ -148,14 +148,38 @@ pub fn drawn(cx: &mut Cx, p: Vec<[f64; 2]>, name: &str, size: Option<(f64, &Expr
 
 // ---------- roses and rolling circles ----------
 /// The rose with so many petals. r = a cos(k t) has k of them if k is odd and 2 k if k is even, so 2, 6, 10 cannot be had.
+fn petals(cx: &mut Cx, e: &Expr) -> R<i64> {
+    let Some(n) = e.as_i64().filter(|n| (3..=60).contains(n)) else { return cx.refuse(No::Input, "The number of petals is a whole number from 3 to 60") };
+    match n % 4 { 1 | 3 => Ok(n), 0 => Ok(n / 2), _ => cx.refuse(No::Undefined, say!("No rose r = a Cos[k t] with a whole number k has {n} petals: it has k of them if k is odd and 2 k if k is even", n)) }
+}
 pub fn rose(cx: &mut Cx, a: &[Expr]) -> R {
-    let Some(n) = a[0].as_i64().filter(|n| (3..=60).contains(n)) else { return cx.refuse(No::Input, "The number of petals is a whole number from 3 to 60") };
-    let k = match n % 4 { 1 | 3 => n, 0 => n / 2, _ => return cx.refuse(No::Undefined, say!("No rose r = a Cos[k t] with a whole number k has {n} petals: it has k of them if k is odd and 2 k if k is even", n)) };
+    let k = petals(cx, &a[0])?;
+    let n = if k % 2 == 0 { 2 * k } else { k };
     cx.note(say!("Its equation is r = Cos[{k} t]. With an odd number k there are k petals, with an even one twice as many", k));
     let m = cx.fine(200 * n as usize);
     cx.spend(100 * m as u64)?;
     let p = (0..=m).map(|j| { let t = std::f64::consts::TAU * j as f64 / m as f64; let r = (k as f64 * t).cos(); [r * t.cos(), r * t.sin()] }).collect();
     drawn(cx, p, "a rose", None)
+}
+/// One petal of the rose r = a cos(k t): half the integral of r^2 between two neighbouring zeros.
+pub fn petal(cx: &mut Cx, a: &[Expr]) -> R {
+    let k = petals(cx, &a[0])?;
+    let (n, u) = size(&a[1]);
+    if !has_letter(&n) && float(cx, &n)? <= 0.0 { return cx.refuse(No::Input, "The size has to be above 0") }
+    cx.note(say!("The rose is r = a Cos[{k} t], so a is the length of a petal", k));
+    let v = ask(cx, "Pi aa^2/(4 kk)", &[("aa", &n), ("kk", &Expr::from(k))])?;
+    done(sized(v, &u, 2))
+}
+/// Two swings at right angles, so many of each in the same time.
+pub fn lissajous(cx: &mut Cx, a: &[Expr]) -> R {
+    let [p, q] = [0, 1].map(|k| a[k].as_i64().filter(|n| (1..=60).contains(n)));
+    let (Some(p), Some(q)) = (p, q) else { return cx.refuse(No::Input, "How often each way swings is a whole number from 1 to 60") };
+    let turn = match a[2].args_of("Quantity") { Some(_) => { let r = cx.value(&call("ConvertTo", vec![a[2].clone(), s("rad")]))?; float(cx, &size(&r).0)? } None => float(cx, &a[2])? };
+    let m = cx.fine(200 * p.max(q) as usize);
+    cx.spend(100 * m as u64)?;
+    let v = (0..=m).map(|j| { let t = std::f64::consts::TAU * j as f64 / m as f64; [(p as f64 * t + turn).sin(), (q as f64 * t).sin()] }).collect();
+    cx.note(say!("Across it swings {p} times while it swings {q} times up and down: x = Sin[{p} t + d], y = Sin[{q} t], where d is the head start", p, q));
+    drawn(cx, v, "a Lissajous curve", None)
 }
 /// What a pen draws in a wheel with the radius r, `pen` from its middle, that rolls in a ring with the radius R, or around it.
 pub fn spirograph(cx: &mut Cx, a: &[Expr]) -> R {
@@ -189,10 +213,12 @@ pub fn helix(cx: &mut Cx, a: &[Expr]) -> R {
     done(sized(v, &u, 1))
 }
 pub fn helix_plot(cx: &mut Cx, a: &[Expr]) -> R {
-    let [r, p, n] = [0, 1, 2].map(|k| size(&a[k]).0);
+    let ([(r, u), (p, w)], n) = ([0, 1].map(|k| size(&a[k])), size(&a[2]).0);
+    if u.is_empty() != w.is_empty() { return cx.refuse(No::Input, "The radius and the way up in one turn both need a unit, or neither of them") }
+    let p = if u == w { p } else { size(&cx.value(&call("ConvertTo", vec![a[1].clone(), s(&u)]))?).0 };
     for x in [&r, &p, &n] { if float(cx, x)? <= 0.0 { return cx.refuse(No::Input, "Radius, pitch and number of turns have to be above 0") } }
     if float(cx, &n)? > 60.0 { return cx.refuse(No::Unsupported, "At most 60 turns are drawn") }
-    done(with(&read("ParametricPlot3D[{r Cos[t], r Sin[t], p t/(2 Pi)}, {t, 0, 2 Pi n}]"), &[("r", &r), ("p", &p), ("n", &n)]))
+    done(with(&read("ParametricPlot3D[{r Cos[t], r Sin[t], p t/(2 Pi)}, {t, 0, 2 Pi n}, PlotLabel -> \"a screw line\"]"), &[("r", &r), ("p", &p), ("n", &n)]))
 }
 
 #[cfg(test)]

@@ -37,7 +37,7 @@ fn of(e: &Expr) -> &'static Tiling {
     e.as_str().and_then(find).unwrap_or(&TILINGS[0])
 }
 pub fn is(e: &Expr) -> bool {
-    e.as_str().is_some_and(|t| TILINGS.iter().any(|c| c.name == t))
+    e.as_str().is_some_and(|t| TILINGS.iter().any(|c| c.name == t)) || is_corners(e)
 }
 pub fn read_name(t: &str) -> Option<Expr> {
     find(t).map(|c| s(c.name))
@@ -126,7 +126,12 @@ fn penrose(cx: &mut Cx) -> R {
     done(p.say("A piece of Penrose's tiling with two kinds of rhombuses").done())
 }
 pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
-    let c = of(&a[0]);
+    // By the number of its corners, as PolygonTilesQ asks
+    let c = match a[0].as_i64() {
+        None => of(&a[0]),
+        Some(k @ (3 | 4 | 6)) => &TILINGS[[3, 4, 6].iter().position(|x| *x == k).unwrap_or(0)],
+        Some(k) => return cx.refuse(No::Undefined, say!("Regular polygons with {k} corners leave gaps, so there is no tiling of them alone", k)),
+    };
     cx.note(c.say);
     if c.around.is_empty() { return penrose(cx) }
     let w = if c.around.contains(&12) { 6.0 } else { 4.0 };
@@ -135,7 +140,7 @@ pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     let mut p = Picture::new([-w, w], [-0.75 * w, 0.75 * w]);
     for q in &v { p = p.area(q.iter().copied(), match q.len() { 3 => "tint2", 4 => "tint3", 6 => "tint1", _ => "tint4" }) }
     for q in &v { p = p.line(q.iter().chain(q.first()).copied(), "ink", 1.0) }
-    done(p.say(say!("The tiling with {name}", name = c.name)).done())
+    done(p.say(if c.name.ends_with('s') { say!("The tiling with {name}", name = c.name) } else { say!("The {name} tiling", name = c.name) }).done())
 }
 pub fn all(cx: &mut Cx, _: &[Expr]) -> R {
     cx.note("The numbers say which polygons lie around each corner. The first three have one kind of regular polygon, the next eight have several and look the same at every corner");

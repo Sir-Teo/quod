@@ -463,10 +463,10 @@ pub fn picture(cx: &mut Cx, a: &[Expr]) -> R {
     if m.f.len() > 20_000 { return cx.refuse(No::Unsupported, "A mesh of up to 20,000 faces can be drawn here") }
     cx.spend(500 * m.f.len() as u64)?;
     if m.wide() == 2 { return crate::pic::flat_mesh(cx, &m) }
-    done(show(&m, &|_| 0))
+    done(show(&m, &|_| 0, "a mesh"))
 }
-/// Every face as a polygon in space, in the colour that `paint` says.
-pub fn show(m: &Mesh, paint: &dyn Fn(&[u32]) -> usize) -> Expr {
+/// Every face as a polygon in space, in the colour that `paint` says. The name stands above and is read out.
+pub fn show(m: &Mesh, paint: &dyn Fn(&[u32]) -> usize, name: &str) -> Expr {
     const INK: [[i64; 3]; 5] = [[76, 120, 190], [225, 145, 60], [90, 165, 110], [195, 90, 90], [140, 110, 185]];
     let pt = |k: u32| list(m.at(k).iter().map(|x| Expr::real(*x)).collect());
     let mut v = vec![];
@@ -482,5 +482,8 @@ pub fn show(m: &Mesh, paint: &dyn Fn(&[u32]) -> usize) -> Expr {
         e.sort();
         v.extend(e.iter().map(|(a, b)| call("Line", vec![list(vec![pt(*a), pt(*b)])])));
     }
-    call("Graphics3D", vec![list(v)])
+    titled(list(v), name)
+}
+pub fn titled(v: Expr, name: &str) -> Expr {
+    call("Graphics3D", vec![v, call("Rule", vec![Expr::sym("PlotLabel"), s(name)])])
 }

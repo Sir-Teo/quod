@@ -19,6 +19,10 @@ plot a rose curve with 8 petals
 ```
 
 ```ask
+draw a lissajous curve with frequencies 3 and 2
+```
+
+```ask
 draw a hypocycloid with radii 4 and 1
 ```
 
@@ -30,7 +34,10 @@ draw a hypocycloid with radii 4 and 1
 - NamedCurveFacts
 - NamedCurves
 - RoseCurvePlot
+- RosePetalArea
+- LissajousPlot
 - SpirographPlot
+- EpicycloidPlot
 - HelixLength
 - HelixPlot
 
@@ -43,6 +50,7 @@ plot a mobius strip
 - NamedSurfacePlot
 - NamedSurfaceFacts
 - NamedSurfaces
+- GabrielsHornVolume
 
 ## Fractals
 

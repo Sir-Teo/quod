@@ -260,7 +260,7 @@ pub fn picture(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(5_000_000)?;
     let m = mesh(name(a), 2.0);
     let t = tally(&m);
-    done(crate::mesh::show(&m, &|f| t.iter().position(|x| x.0 == f.len()).unwrap_or(0)))
+    done(crate::mesh::show(&m, &|f| t.iter().position(|x| x.0 == f.len()).unwrap_or(0), name(a)))
 }
 /// The name at the beginning of such facts.
 pub fn told(e: &Expr) -> Option<String> {

@@ -189,11 +189,11 @@ pub fn plan(cx: &mut Cx, a: &[Expr]) -> R {
 /// Regions in the plane, one over the other.
 pub fn region_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let all: Vec<Expr> = if matches!(a[0].head_name(), Some("RegionUnion" | "RegionIntersection" | "RegionDifference")) { a[0].args().to_vec() } else { vec![a[0].clone()] };
-    if let Some(m) = region::solid(cx, &a[0])? { return if m.wide() == 2 { flat_mesh(cx, &m) } else { done(crate::mesh::show(&m, &|_| 0)) } }
+    if let Some(m) = region::solid(cx, &a[0])? { return if m.wide() == 2 { flat_mesh(cx, &m) } else { done(crate::mesh::show(&m, &|_| 0, &read::said_shape(&a[0]))) } }
     if matches!(a[0].head_name(), Some("Ball" | "Cuboid" | "Cylinder" | "Cone")) {
         // The library for pictures has these shapes; units are of no use there
         let bare = a[0].rebuild_with(&|t| t.args_of("Quantity").map(|q| q[0].clone()), &mut |t| t);
-        return done(call("Graphics3D", vec![list(vec![bare])]));
+        return done(crate::mesh::titled(list(vec![bare]), &read::said_shape(&a[0])));
     }
     let mut lines = vec![];
     for e in &all { lines.push(region::outline(cx, e)?) }
@@ -204,7 +204,7 @@ pub fn region_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let mut p = sheet(&f);
     for (k, (l, full)) in lines.iter().enumerate() { if *full { p = p.area(l.iter().copied(), TINTS[k % 4]) } }
     for (k, (l, _)) in lines.iter().enumerate() { p = p.line(l.iter().copied(), ["series1", "series2", "series3", "series4"][k % 4], 2.0) }
-    done(dots(p, &at, &f, "ink").say(say!("{n} regions in the plane", n = lines.len() as i64)).done())
+    done(dots(p, &at, &f, "ink").say(if let [_] = &all[..] { say!("{shape}", shape = read::said_shape(&a[0])) } else { say!("{n} regions in the plane", n = lines.len() as i64) }).done())
 }
 pub fn overlap_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let mut s = spots(cx, &list(vec![list(vec![a[0].clone(), a[1].clone()])]))?;
