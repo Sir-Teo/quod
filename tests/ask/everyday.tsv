@@ -225,6 +225,65 @@ double 175	350
 a third of 90	30
 two thirds of 60	40
 three fifths of 45	27
+Tom has 3 times as many stickers as Mia. Together they have 48. How many does Mia have?	12
+Anna has twice as many books as Tim. Together they have 36 books. How many books does Anna have?	24
+Emma has 5 fewer marbles than Noah. Together they have 31. How many does Noah have?	18
+Sarah is 4 years older than Ben. In 6 years their ages add up to 40. How old is Ben now?	12
+A father is 30 years older than his son. In 5 years he will be 3 times as old as his son. How old is the son?	10
+Lisa is 3 times as old as her brother. In 10 years she will be twice as old as him. How old is Lisa?	30
+my brother is 4 years older than me. together we are 40. how old am i	18
+The perimeter of a rectangle is 36 cm and it is twice as long as it is wide. What is its area?	72
+A rectangle has an area of 48 cm^2 and is 3 times as long as it is wide. How long is it?	12
+The sum of two numbers is 25 and their product is 144. What are they?	16 & 9
+The product of two consecutive numbers is 156. What are they?	12 & 13 & -13 & -12
+Three consecutive even numbers add up to 78. What are they?	24 & 26 & 28
+Three consecutive even numbers add up to 77. What are they?	refuse
+Tom has 3 times as many stickers as Mia. Together they have 47. How many does Mia have?	refuse
+Tickets cost 8 for adults and 5 for children. 120 tickets brought in 780. How many adults were there?	60
+There are 35 heads and 94 legs in a cage of chickens and rabbits. How many rabbits?	12
+A pen and a notebook cost 6 euros together. The notebook costs 4 euros more than the pen. How much is the pen?	1
+A tank holds 500 litres. One pipe fills it in 4 hours and another in 6 hours. How long do both take together?	2.4 h
+A boat goes 24 km upstream in 3 hours and back in 2 hours. How fast is the current?	2 km/h
+A box without a lid is made from a 30 cm square sheet by cutting out corners. What is the largest volume?	2000
+From 50 m away the top of a tree is seen at an angle of 32 degrees. How tall is the tree?	~31.24 m
+A 5 m ladder leans against a wall, its foot is 1.4 m away. How high does it reach?	4.8 m
+A shadow of a tree is 12 m long while a 1.8 m man has a shadow of 2.4 m. How tall is the tree?	9 m
+A population of 500 bacteria doubles every 20 minutes. How many are there after 3 hours?	256000
+In a class of 30 students 18 play football and 15 play tennis and 6 play both. How many play neither?	3
+If 5 machines make 5 widgets in 5 minutes how long do 100 machines need for 100 widgets	5 min
+Coffee costs 2.40 and a bun 1.80. How much do 3 coffees and 2 buns cost?	10.8
+petrol costs 1.75 per litre and i need 40 litres how much is that	70
+what is the average of 4 numbers with sum 50	12.5
+4 more than twice a number is 18	7
+the difference between the squares of 7 and 5	24
+square root of the sum of 9 and 16	5
+half of 3/4 of 80	30
+the derivative of the integral of x^2	x^2
+is the sum of 17 and 24 prime	yes
+determinant of 3x3 matrix 1 2 3 4 5 6 7 8 10	-3
+fibonacci numbers up to 100	55 & 89
+0xff & 0x0f	15
+568 ml * 5% in ml	28.4 ml
+why is the sky blue	refuse
+how far apart are (1,2,3) and (4,6,3)	5
+how many megapixels is a 4000 x 3000 photo	12
+A bus has 32 passengers. 8 get off and 5 get on. How many are on the bus now?	29
+Tim has 45 marbles. He gives 12 to Lea and loses 5. How many marbles does he have left?	28
+Tim has 45 marbles. He gives 12 to Lea. How many does Lea have?	refuse
+There are 24 kids in a class. One third are boys. How many girls are there?	16
+my son is 8 and my daughter is 3 years younger, how old is she	5
+Emma reads 25 pages a day. Her book has 340 pages. How many days does she need?	14
+a jacket was 80 and is now 60 how many percent off is that	-25%
+what does 3 dozen eggs cost at 25 cents each	9
+the area of a circle is 50 what is the radius	~3.9894
+the volume of a cube is 27 what is the edge	3
+the perimeter of a square is 20 what is its area	25
+the area of a rectangle is 40 and its length is 8 what is the width	5
+how many bananas in a kg	8.5
+A recipe uses 250 g of flour for 12 cookies. How much flour for 30 cookies?	625 g
+the factorial of 5 divided by the factorial of 3	20
+solve the derivative of x^3 - 12x = 0	x = -2 & x = 2
+a snail climbs 3 m by day and slips 2 m at night. how many days to climb a 10 m wall	8
 ## numerals
 1984 in roman numerals	MCMLXXXIV
 2024 to roman	MMXXIV
@@ -527,6 +586,11 @@ mach 1 in km/h	~1225 km/h
 7 l/100 km in mpg	33.6 || 40.35
 200 pounds in stones	14.29
 1 light year in km	9.461 & 10^12
+a stone is dropped from a 45 m tower. how long does it take to hit the ground?	~3.029 s
+A ball is thrown at 20 m/s at an angle of 30 degrees. How far does it go and how high?	~35.32 m
+Two trains 300 km apart drive towards each other at 80 and 120 km/h. When do they meet?	1.5 h
+A train is 200 m long and goes 72 km/h. How long does it take to cross a bridge of 400 m?	30 s
+torque 50 ft lb in nm	~67.79
 ## body
 bmi 180 cm 75 kg	23.15
 bmi for 5'6" and 140 lbs	22.6
@@ -911,6 +975,9 @@ is a tomato a fruit	yes
 ## tables
 average price by city from paris 3, rome 4, paris 5	Paris & 4
 mean and median of 3, 5, 8, 9	6.25 & 6.5 || 25/4 & 13/2
+table size,city,price: 50,Oslo,200; 70,Rome,260; 100,Oslo,330; 60,Rome,250; how much does price rise per size	~2.429
+table size,price: 50,200; 70,260; 100,330. what would 85 cost	~293.4
+table name,score: Ann,12; Bob,15; Cid,9; how many rows	3
 ## chance
 mean of 3, 5, 8, 9	6.25 || 25/4
 average of 3 5 8 9	6.25 || 25/4
@@ -955,6 +1022,7 @@ number of hands in poker	2598960
 probabilty of getting tails twice	1/4 || 0.25
 95th percentile of t with 12 df	1.782
 confidence interval mean 50 sd 5 n 30	48.1 & 51.9 || 48.2 & 51.8
+A bag has 4 red, 5 blue and 3 green marbles. What is the chance of drawing two blue ones without putting the first back?	5/33
 ## prices
 100 usd in eur	refuse
 euro to dollar	refuse
@@ -1093,6 +1161,10 @@ nearest e24 value to 4.9 k	5.1
 coulomb force 1 uc and 2 uc at 10 cm	1.798 N
 12 volts 2 amps how many watts	24 W
 energy in a 100 uf capacitor at 10 v	0.005 J || 5 mJ
+gain of an inverting op amp with R1 = 1k and Rf = 10k	-10
+cutoff frequency of an RC low pass with R=1k and C=100nF	5/Pi kHz
+voltage divider from 5 V to 3.3 V, lower resistor 10k, upper resistor	~5.15 kohm
+R1=4 R2=6 series 20V	2 A
 ## circuits
 solve the circuit 12 V across 4 ohm + (6 ohm || 3 ohm)	2 A & 4 V
 voltage at out in V1 in 0 9V; R1 in out 1k; R2 out 0 2k	6 V
@@ -1112,6 +1184,7 @@ simulate a dc motor starting up	picture || 12 V
 bouncing ball from 1 m	picture || 1 m
 equations of battery a 12 V; resistor a b 4 ohm; capacitor b 1 F	12 - b
 simulate three bodies in space	refuse
+a tank of 100 L fills with 5 L/min and loses 2 L/min, when is it full	~33.33 min
 ## maps
 distance from paris to tokyo	~9712 km
 how far is it from london to new york	~5570 km
@@ -1229,6 +1302,23 @@ capital of texas	Austin
 provinces of canada	Ontario & Quebec
 when did the titanic sink	15 April 1912 || 1912-04-15
 golden gate bridge length	~2737
+double the distance from london to paris	~690 km
+population of france plus population of spain	~118000000
+is the population of india larger than that of china	yes
+manhattan distance between london and paris	refuse
+two sides of a right triangle are 6 and 8 what is the third	10 & 2*Sqrt[7]
+one book costs 12. how much do 3 pens cost	refuse
+4 apples cost 2 euros how much do 6 pears cost	refuse
+Tom had 20 euros and bought a book for 8 euros. How much does he have left?	12
+A plant is 12 cm tall and grows 3 cm a week. How tall is it after 5 weeks?	27 cm
+Scale 1:50000, 4 cm on the map, how many km?	2 km
+I have 12 pencils. My friend has twice as many. How many do we have together?	36
+the ratio of boys to girls is 3:5 and there are 40 children how many boys	15
+my heart beats 72 times per minute how many times in a day	103680
+5 v 330 ohm led current	refuse
+population density of the largest country	~8.8
+capital of the largest country	Moscow
+height of the highest mountain	8849 m
 ## games
 1, 1, 2, 5, 14, 42	132 || Catalan || 65/6
 1, 4, 9, 16, 25	36

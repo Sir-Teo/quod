@@ -4,6 +4,7 @@ pub mod docs;
 pub mod door;
 pub mod everyday;
 pub mod frozen;
+mod inner;
 pub mod lock;
 pub mod names;
 pub mod proofs;

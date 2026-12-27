@@ -11,7 +11,46 @@ const CHARGE: &str = "Nothing is lost here. A real battery takes longer, because
 
 /// The pattern, the question, and what the answer has to say about how it was read
 const LATE: &[(&str, &str, &str)] = &[
+    ("is (a|an|the) * a|an string|stringed instrument", "does the dictionary put $1 under stringed instrument", ""),
     // ---------- numbers ----------
+    ("(what) (is) (how) (much|many) (is) # of a dozen", "$1 * 12", "A dozen is 12"),
+    ("how long is|are # minutes|mins", "$1 minutes in hours and minutes", ""),
+    ("how long is|are # seconds|secs", "$1 seconds in minutes and seconds", ""),
+    ("(a|an|the|my) * costs|cost|is # plus # vat|tax|gst (how-much-is-that|what-do-i-pay|how-much-do-i-pay|how-much-is-it|in-total)", "$2 plus $3", ""),
+    ("how thick|high|tall is a stack|pile of # sheets|pages|cards|coins|books|plates (of|with|each) #", "$1 * $2", ""),
+    ("how thick|high|tall is a stack|pile of # sheets|pages (of|with|each) # paper", "$1 * $2", ""),
+    ("(the) sum of (all) (the) odd numbers|integers from|between # to|and #", "Total[Select[Range[$1, $2], OddQ]]", ""),
+    ("(the) sum of (all) (the) even numbers|integers from|between # to|and #", "Total[Select[Range[$1, $2], EvenQ]]", ""),
+    ("when|where|for-which-x|for-what-x is (the) * bigger|greater|larger|more than #", "solve $1 > $2", ""),
+    ("when|where|for-which-x|for-what-x is (the) * smaller|less than #", "solve $1 < $2", ""),
+    ("does|do # have # as|for (a) factor|divisor", "is $1 divisible by $2", ""),
+    ("(what) (is) (the) height|elevation of (the) highest|tallest mountain (in-the-world|on-earth|of-the-world)", "highest mountain", ""),
+    ("(what) (is) (the) height|elevation of (the) highest|tallest mountain in *", "highest mountain in $1", ""),
+    ("(what) (is) (the) length of (the) longest river (in-the-world|on-earth|of-the-world)", "longest river", ""),
+    ("(what) (is) (the) length of (the) longest river in *", "longest river in $1", ""),
+    ("(draw|show) (the) (a) bode plot of|for (an|a|the) rc low pass (filter)", "bode plot of 1/(s+1)", "No values were given, so the frequency is counted in units of 1/(R C)"),
+    ("(draw|show) (the) (a) bode plot of|for (an|a|the) rc high pass (filter)", "bode plot of s/(s+1)", "No values were given, so the frequency is counted in units of 1/(R C)"),
+    ("how many megapixels is|are|has|does (a|an) # x|by # (pixel|pixels|px) photo|picture|image|camera|screenshot (have)", "how many megapixels is $1 x $2", ""),
+    ("voltage divider from # to # (,|with|and|with-a|and-a) lower|bottom resistor|resistance (of|is|=|,) # (,|and) (what) (is|find|calculate) (the) upper|top resistor|resistance", "voltage divider $1 to $2 with $3", ""),
+    ("(the) sum of a|some number and # is|equals # (what|find|which) (is) (the|it) (number)", "solve x + $1 = $2", "x is the number"),
+    ("(the) product of a|some number and # is|equals # (what|find|which) (is) (the|it) (number)", "solve $1*x = $2", "x is the number"),
+    ("# more than twice|double a number is|equals # (what|find|which) (is) (the|it) (number)", "solve 2*x + $1 = $2", "x is the number"),
+    ("# less than twice|double a number is|equals # (what|find|which) (is) (the|it) (number)", "solve 2*x - $1 = $2", "x is the number"),
+    ("# more than # times a number is|equals # (what|find|which) (is) (the|it) (number)", "solve $2*x + $1 = $3", "x is the number"),
+    ("# less than # times a number is|equals # (what|find|which) (is) (the|it) (number)", "solve $2*x - $1 = $3", "x is the number"),
+    ("(what) (is) (the) difference between|of (the) squares of # and #", "($1)^2 - ($2)^2", ""),
+    ("(what) (is) (the) sum of (the) squares of # and #", "($1)^2 + ($2)^2", ""),
+    ("x|which-number|a-number is # less|smaller than #", "$2 decreased by $1", ""),
+    ("x|which-number|a-number is # more|larger|greater than #", "$2 increased by $1", ""),
+    ("how many # digit|digits numbers can be made|formed|written (with|from|using) (the) (digits) 1 to 9 without repetition|repeating|repeats (digits)", "9!/(9 - $1)!", "The first digit has 9 choices, the next one less, and so on"),
+    ("how do|can|to i|you|we solve (a|the) quadratic (equation|equations)", "lesson on quadratic equations", ""),
+    ("(what) (is) half of # of #", "1/2 * ($1) * ($2)", ""),
+    ("(what) (is) one|a third of # of #", "1/3 * ($1) * ($2)", ""),
+    ("(what) (is) one|a quarter of # of #", "1/4 * ($1) * ($2)", ""),
+    ("(is) * irreducible (over) (the) (rationals|rational-numbers|integers|q|z)", "factor $1", "It is irreducible if this form is the polynomial itself"),
+    ("(is) * irreducible over (the) reals|real-numbers|r", "how many real solutions does $1 = 0 have", "Over the reals only polynomials of degree 1 are irreducible, and those of degree 2 without a real solution"),
+    ("(the) quadratic formula in|as python (code)", "(-b + sqrt(b^2 - 4*a*c))/(2*a) as python code", "This is one of the two solutions. The other has a minus in front of the root"),
+    ("hubble (law|constant) # km/s/mpc (and) (velocity|speed) # km/s (distance)", "Quantity[$2/$1, \"Mpc\"]", "Hubble's law: the distance is the speed divided by the constant"),
     ("(what) (is) # modulo #", "$1 mod $2", ""),
     ("(what) (are) (the) (list) (all) perfect numbers below|under|before|less-than|smaller-than #", "Select[Range[$1 - 1], PerfectNumberQ]", ""),
     ("(what) (are) (the) (list) (all) perfect numbers up-to|until #", "Select[Range[$1], PerfectNumberQ]", ""),
@@ -45,7 +84,7 @@ const LATE: &[(&str, &str, &str)] = &[
     ("(what) (is) (the) weight|mass (of) (a|the) (steel|metal|iron|aluminium|aluminum|glass|wooden|concrete) plate|sheet|slab|board|block # x|by # x|by # (at|with|of) (density) # kg/m3|kg/m^3", "$1 * $2 * $3 * $4 kg/m^3 in kg", ""),
     ("how many kwh (does|do|will|would) (a|an|the) # w|watt|watts (bulb|lamp|heater|fan|fridge|device|tv|light) (bulb) use|uses|need|consume (in) (a) (month) (of) # days # hours|h (a|per|each|every) (day)", "$1 W * $2 * $3 h in kwh", "It was taken to run at full power for all of these hours"),
     ("(what) (is) (the) torque of|for (a|an|the) (electric) motor (of|with|at) # at|and # rpm", "torque of $1 at $2 rpm", ""),
-    ("(how) (much) energy|heat (is) (needed|required) to evaporate|vaporize|vaporise|boil-away|boil-off # of water (at 100 °c|c)", "energy to evaporate $1 of water", ""),
+    ("(how) (much) energy|heat (is) (needed|required) to evaporate|vaporize|vaporise|boil-away|boil-off # of water (at) (100) (°c|c|degrees)", "energy to evaporate $1 of water", ""),
     ("how fast is # in|as *", "$1 in $2", ""),
     ("(screen) resolution # how many megapixels", "$1 how many megapixels", ""),
     ("gear ratio # (teeth|tooth) driving|drives|to|turning # (teeth|tooth)", "gear ratio $1 $2", ""),
@@ -116,6 +155,21 @@ const LATE: &[(&str, &str, &str)] = &[
     ("is (a|an|the) * a|an (kind|type|sort|form) (of) (a|an) *", "does the dictionary put $1 under $2", "This is what the dictionary says"),
     ("(convert) (the) (this) (text) markdown * to|into|as html", "markdown to html: $1", ""),
     ("frequency|pitch|hertz of (a|the) * sharp in (the) # octave", "frequency of $1 sharp $2", ""),
+    // ---------- one word away from a question that is known ----------
+    ("bowling (score) (of|with|for) (all|only|12|twelve) strikes", "bowling score X X X X X X X X X X X X", ""),
+    ("(tempo) # bpm how long is|does|lasts (one|a) bar|measure (in) (4/4) (last|take)", "duration of a bar at $1 bpm", "A bar of four beats"),
+    ("(what) (is) (the) hubble (constant|parameter|law|value|hubble's) (value|constant)", "recession speed at 1 Mpc", "Hubble's law: the speed is the constant times the distance, so this speed at one megaparsec is the constant"),
+    ("flow through|in (a) # pipe|tube|hose at|with #", "flow rate at $2 in a $1 pipe", ""),
+    ("(how) (much) energy|heat (is|does) (it) (needed|required|take|takes) (to) evaporate|vaporize|vaporise|boil-away|boil-off # (of) water at 100 (°) (°c|c|degrees|celsius)", "energy to evaporate $1 of water", ""),
+    ("(how) (many) hertz|hz (is) (a|an|the) (note) * in (the) first octave", "frequency of $1 1", ""),
+    ("(how) (many) hertz|hz (is) (a|an|the) (note) * in (the) second octave", "frequency of $1 2", ""),
+    ("(how) (many) hertz|hz (is) (a|an|the) (note) * in (the) third octave", "frequency of $1 3", ""),
+    ("(how) (many) hertz|hz (is) (a|an|the) (note) * in (the) fourth octave", "frequency of $1 4", ""),
+    ("(how) (many) hertz|hz (is) (a|an|the) (note) * in (the) fifth octave", "frequency of $1 5", ""),
+    ("(how) (many) hertz|hz (is) (a|an|the) (note) * in (the) sixth octave", "frequency of $1 6", ""),
+    ("db|decibel gain of|for #", "{\"as a gain of voltage\" -> Quantity[N[20*Log[10, $1]], \"dB\"], \"as a gain of power\" -> Quantity[N[10*Log[10, $1]], \"dB\"]}", "The question does not say whether a voltage or a power is $1 times as large, so both are here"),
+    ("gain of # in db|decibel|decibels", "{\"as a gain of voltage\" -> Quantity[N[20*Log[10, $1]], \"dB\"], \"as a gain of power\" -> Quantity[N[10*Log[10, $1]], \"dB\"]}", "The question does not say whether a voltage or a power is $1 times as large, so both are here"),
+    ("what does repmat|linspace|bsxfun|meshgrid do", "$0 in matlab", ""),
 ];
 const ENDS: &[(&str, &str)] = &[("uk", "london"), ("united kingdom", "london"), ("england", "london"), ("britain", "london"), ("great britain", "london"), ("scotland", "london"), ("ireland", "dublin"), ("germany", "berlin"), ("france", "paris"), ("spain", "madrid"), ("italy", "rome"), ("netherlands", "amsterdam"), ("austria", "vienna"), ("poland", "warsaw"), ("sweden", "stockholm"), ("norway", "oslo"), ("switzerland", "zurich"), ("greece", "athens")];
 const MONTHS: [&str; 12] = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
@@ -138,13 +192,14 @@ pub fn late(t: &str) -> Vec<Said> {
         return vec![];
     }
     let low = t.to_lowercase();
-    let mut out: Vec<Said> = [large, roman, quarter, square, hexadecimal, rows, labelled, ratio, no_end, clocks, tint, office, inside, model, taylor, turn, crew, before, tin, hydration, basin, bricks, stops].iter().filter_map(|f| f(&low)).chain(joined(t)).collect();
+    let mut out: Vec<Said> = [large, roman, quarter, square, hexadecimal, rows, labelled, ratio, no_end, clocks, tint, office, inside, model, taylor, turn, crew, before, tin, hydration, basin, bricks, stops, fibonacci, power, wired, filled, steam, side_by_side, logic, fitted].iter().filter_map(|f| f(&low)).chain(joined(t)).collect();
+    out.extend(crate::tales::retold(t));
     for (p, to, note) in LATE {
         let named = to.contains("the words") || to.contains("dictionary");
         // What stands for a number is a number, perhaps with its unit
         let short = |c: &[&str]| p.split(' ').filter(|x| x.contains(['#', '*'])).zip(c).all(|(x, v)| !x.contains('#') || v.split(' ').count() < 5 && !v.starts_with(char::is_alphabetic));
         for c in fits(t, p).into_iter().filter(|c| short(c) && (!named || c.iter().all(|x| thing(x)))).take(3) {
-            let fill = |s: &str| c.iter().enumerate().fold(s.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_matches(|c| matches!(c, ',' | '"' | '\u{201c}' | '\u{201d}')).trim_end_matches('.')));
+            let fill = |s: &str| c.iter().enumerate().fold(s.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_matches(|c| matches!(c, ',' | '"' | '\u{201c}' | '\u{201d}')).trim_end_matches('.'))).replace("$0", t);
             out.push((fill(to), (!note.is_empty()).then(|| fill(note))));
         }
     }
@@ -373,6 +428,117 @@ fn letter(t: &str) -> Option<&str> {
     w.iter().all(|x| *x == one || matches!(*x, "e" | "pi" | "sin" | "cos" | "exp" | "log" | "ln" | "sqrt")).then_some(one)
 }
 
+/// "laplace transform of t e^-2t": what stands in an exponent without a space was meant to be up there, and the page says so
+fn power(t: &str) -> Option<Said> {
+    let k = t.find("e^").filter(|k| !t[..*k].ends_with(char::is_alphanumeric))? + 2;
+    let end = t[k..].find([' ', ')', ',', '+', '*', '/']).map_or(t.len(), |e| k + e);
+    let x = &t[k..end];
+    let bare = x.trim_start_matches('-');
+    let cut = bare.find(|c: char| c.is_alphabetic())?;
+    (number(&bare[..cut]) && bare.len() == cut + 1).then(|| (format!("{}({x}){}", &t[..k], &t[end..]), Some(format!("e^{x} was read as e^({x})"))))
+}
+/// "fibonacci numbers up to 100"
+fn fibonacci(t: &str) -> Option<Said> {
+    let c = |p: &str| fits(t, &format!("(what) (are) (the) (list) (all) (of) (the) fibonacci numbers|sequence {p} #")).first().map(|c| c[0].to_string()).filter(|n| n.len() < 60 && n.bytes().all(|b| b.is_ascii_digit()));
+    let (sign, n) = c("up-to|until|through").map(|n| ("<=", n)).or_else(|| c("below|under|less-than|smaller-than|before").map(|n| ("<", n)))?;
+    Some((format!("Select[Table[Fibonacci[n], {{n, 1, 300}}], # {sign} {n} &]"), Some("Counted from 1, 1. Some begin with a 0 in front".into())))
+}
+/// "make a graph with nodes a b c and edges ab bc"
+fn wired(t: &str) -> Option<Said> {
+    let c = fits(t, "(make|draw|plot|show) (me) (a) graph with (the) nodes|vertices * (and) (with) (the) edges *").into_iter().next()?;
+    let nodes: Vec<&str> = c[0].split([' ', ',']).filter(|x| !x.is_empty() && *x != "and").collect();
+    let edges: Vec<String> = c[1].split([' ', ',']).filter(|x| !x.is_empty() && *x != "and").map(|e| nodes.iter().find_map(|n| e.strip_prefix(n).map(|r| (n, r.trim_start_matches('-'))).filter(|(_, r)| nodes.contains(r))).map(|(a, b)| format!("{a}-{b}"))).collect::<Option<_>>()?;
+    // A node without an edge would be missing from the picture
+    nodes.iter().all(|n| edges.iter().any(|e| e.split('-').any(|x| x == *n))).then(|| (format!("graph with edges {}", edges.join(", ")), None))
+}
+/// "determinant of 3x3 matrix 1 2 3 4 5 6 7 8 10"
+fn filled(t: &str) -> Option<Said> {
+    let c = fits(t, "* (of) (a|the) # matrix *").into_iter().next()?;
+    let (n, m) = c[1].split_once('x').and_then(|(n, m)| Some((n.parse::<usize>().ok()?, m.parse::<usize>().ok()?))).filter(|(n, m)| (1..13).contains(n) && (1..13).contains(m))?;
+    let v = numbers(c[2]).filter(|v| v.len() == n * m)?;
+    let head = c[0].trim_end_matches(" of the").trim_end_matches(" of a").trim_end_matches(" of");
+    Some((format!("{head} of {{{}}}", v.chunks(m).map(|r| format!("{{{}}}", r.join(", "))).collect::<Vec<_>>().join(", ")), Some("The numbers were read row by row".into())))
+}
+/// "entropy of water at 30 bar and 300 K": the tables of steam are asked in degrees Celsius
+fn steam(t: &str) -> Option<Said> {
+    let c = fits(t, "* of|for water|steam at # and|, # k|kelvin").into_iter().next()?;
+    let k = quod_num::Rat::parse(c[2]).filter(|k| *k > quod_num::Rat::parse("273.15").unwrap_or(quod_num::Rat::from(274)))? - quod_num::Rat::parse("273.15")?;
+    let what = if has_word(t, &["steam"]) { "steam" } else { "water" };
+    Some((format!("{} of {what} at {} and {} °C", c[0], c[1], crate::numbers::plain(&k)), Some(format!("{} K is {} °C", c[2], crate::numbers::plain(&k)))))
+}
+/// "parallel resistance of 100 220 and 470 ohm"
+fn side_by_side(t: &str) -> Option<Said> {
+    let way = ["parallel", "series"].into_iter().find(|w| has_word(t, &[w]))?;
+    let c = fits(t, "(what) (is) (the) (total|equivalent) parallel|series (total|equivalent) resistance|resistors (of|for) * ohm|ohms|Ω").into_iter().chain(fits(t, "(what) (is) (the) (total|equivalent) resistance (of|for) * ohm|ohms|Ω in (parallel|series)")).next()?;
+    let v: Vec<&str> = c[0].split([' ', ',']).filter(|x| !x.is_empty() && *x != "and").collect();
+    (v.len() > 1 && v.iter().all(|x| number(x))).then(|| (format!("{} ohm in {way}", v.join(" ohm, ")), None))
+}
+/// "is (p -> q) equivalent to (not p or q)"
+fn logic(t: &str) -> Option<Said> {
+    let c = fits(t, "is|are * (logically) equivalent|equal to|with *").into_iter().chain(fits(t, "is|are * (logically) the same as *")).next()?;
+    let own = |x: &str| x.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).all(|w| w.len() == 1 || matches!(w, "and" | "or" | "not" | "xor" | "implies" | "iff" | "true" | "false"));
+    let sign = |x: &str| x.contains("->") || x.contains("&&") || x.contains("||") || has_word(x, &["and", "or", "not", "xor", "implies"]);
+    let clean = |x: &str| x.replace("&&", " and ").replace("||", " or ").replace('!', " not ").replace("  ", " ");
+    (c.iter().all(|x| own(x)) && c.iter().any(|x| sign(x))).then(|| (format!("is ({}) <-> ({}) a tautology", clean(c[0]), clean(c[1])), Some("Two statements are equivalent if each follows from the other in every case".into())))
+}
+/// "p value of the slope x 1,2,3,4 y 1,2,4,5": what belongs to a fitted line stands on the page of the model
+fn fitted(t: &str) -> Option<Said> {
+    let of = ["residual standard error", "p value of the slope", "p-value of the slope", "slope significant", "standard error of the slope"].iter().find(|w| t.contains(*w))?;
+    let list = |x: &&str| x.contains(',') && numbers(x).is_some_and(|v| v.len() > 2);
+    let w: Vec<&str> = t.split(' ').filter(list).collect();
+    let (x, y): (Vec<String>, Vec<String>) = if let [a, b] = w[..] {
+        // "of y ... on x ..." names the outcome first
+        let first = t[..t.find(a)?].trim_end().ends_with(" y");
+        let v = [a, b].map(|l| l.split(',').map(str::to_string).collect::<Vec<_>>());
+        let [a, b] = v;
+        if first { (b, a) } else { (a, b) }
+    } else {
+        let p: Vec<(String, String)> = t.split('(').skip(1).map(|p| p.split(')').next().and_then(|p| p.split_once(',')).map(|(a, b)| (a.trim().to_string(), b.trim().to_string()))).collect::<Option<_>>()?;
+        p.into_iter().unzip()
+    };
+    if x.len() < 3 || x.len() != y.len() || !x.iter().chain(&y).all(|n| number(n)) { return None }
+    let table = || format!("x,y\n{}\n", x.iter().zip(&y).map(|(a, b)| format!("{a},{b}")).collect::<Vec<_>>().join("\n"));
+    if of.starts_with('p') || of.starts_with("slope") { return Some((format!("{}how much does y rise per x", table()), Some("p is the chance of such a slope or a steeper one if there were none".into()))) }
+    if of.starts_with("residual") {
+        let v = |v: &[String]| v.iter().map(|n| quod_num::Rat::parse(n)).collect::<Option<Vec<_>>>();
+        let (x, y, n) = (v(&x)?, v(&y)?, quod_num::Rat::from(x.len() as i64));
+        let sum = |a: &[quod_num::Rat], b: &[quod_num::Rat]| a.iter().zip(b).fold(quod_num::Rat::from(0), |s, (a, b)| s + a * b);
+        let one = vec![quod_num::Rat::from(1); x.len()];
+        let part = |a: &[quod_num::Rat], b: &[quod_num::Rat]| sum(a, b) - sum(a, &one) * sum(b, &one) / n.clone();
+        let (xx, xy, yy) = (part(&x, &x), part(&x, &y), part(&y, &y));
+        if xx == quod_num::Rat::from(0) { return None }
+        let rest = (yy - xy.clone() * xy / xx) / (n - quod_num::Rat::from(2));
+        return Some((format!("Sqrt[{rest}]"), Some(format!("The squares of what the line of best fit leaves over, added and divided by {} points less 2, and the root of it", x.len()))));
+    }
+    let points = x.iter().zip(&y).map(|(a, b)| format!("({a}, {b})")).collect::<Vec<_>>().join(", ");
+    of.starts_with("standard").then(|| (format!("standard error of the slope for {points}"), None))
+}
+
+/// "A recipe uses 250 g of flour for 12 cookies. How much flour for 30 cookies?"
+fn scaled(t: &str) -> Option<Said> {
+    let same = |a: &str, b: &str| a.trim_end_matches('s').eq_ignore_ascii_case(b.trim_end_matches('s'));
+    let t = t.replace(". ", " ");
+    let c = fits(&t, "(a|the|my) recipe uses|needs|takes|calls-for|has # (of) * for|makes # * how much|many * (do|does|is|are) (i|we|you|it|there) (need|needed|use) for|makes|make # *").into_iter()
+        .find(|c| number(c[2]) && number(c[5]) && same(c[1], c[4]) && same(c[3], c[6]) && c[0].split_once(' ').is_some_and(|(n, u)| number(n) && quod_area::unit::unit(u).is_some()))?;
+    Some((format!("{} * {} / {}", c[0], c[5], c[2]), Some(format!("For {} {} instead of {}, everything in the same proportion", c[5], c[6], c[2]))))
+}
+/// "with R1 = 1k and Rf = 10k": the names say which is which, and R1 is no cell of a table here
+fn parts_named(t: &str) -> Option<Said> {
+    let t = t.replace('=', " = ").split_whitespace().collect::<Vec<_>>().join(" ");
+    let low = t.to_lowercase();
+    let one = |p: &str, to: &dyn Fn(&[&str]) -> String| fits(&t, p).into_iter().find(|c| c.iter().rev().take(2).all(|x| x.split(' ').count() < 3)).map(|c| (to(&c), None));
+    let amp = "(what) (is) (the) (voltage) gain of|for (an|a|the) inverting|non-inverting|noninverting";
+    let kind = if low.contains("non-inverting") || low.contains("noninverting") { "non-inverting" } else { "inverting" };
+    let said = |f: &str, g: &str| format!("gain of {}{kind} op amp with {f} and {g}", if kind == "inverting" { "an " } else { "a " });
+    one(&format!("{amp} op|operational amp|amplifier (circuit|stage) with|where|if r1|rin|rg (=|is) # (and) rf|r2 (=|is) #"), &|c| said(c[1], c[0]))
+        .or_else(|| one(&format!("{amp} op|operational amp|amplifier (circuit|stage) with|where|if rf|r2 (=|is) # (and) r1|rin|rg (=|is) #"), &|c| said(c[0], c[1])))
+        .or_else(|| one("(cutoff|cut-off|corner) (frequency) (of|for) (an|a|the) rc low|high pass|pass-filter|filter with|where r = # (and) c = #", &|c| format!("cutoff frequency of a {} pass with {} and {}", if has_word(&low, &["high"]) { "high" } else { "low" }, c[0], c[1])))
+        .or_else(|| {
+            let c = fits(&t, "r1 = # (and|,) r2 = # (in) series|parallel (with|at|on|,|and) (a|the) (supply|battery|voltage) (of) #").into_iter().find(|c| c.iter().all(|x| x.split(' ').count() < 3))?;
+            let ohm = |x: &str| if x.ends_with(|c: char| c.is_ascii_digit()) { format!("{x} ohm") } else { x.to_string() };
+            Some((format!("{} and {} in {} at {}", ohm(c[0]), ohm(c[1]), if has_word(&low, &["series"]) { "series" } else { "parallel" }, c[2]), None))
+        })
+}
 /// What a reader would answer, but not as it is meant.
 pub fn early(t: &str) -> Option<Said> {
     let has = |x: &str| t.contains(x);
@@ -380,8 +546,30 @@ pub fn early(t: &str) -> Option<Said> {
         _ if has("ifference between") => apart(t),
         _ if has("sum of ") && has(" from ") && has(" inf") => endless(t),
         _ if has(" comes after ") => named(t),
+        // Of these numbers only the sum is known, and 4 and 50 are none of them
+        _ if has(" numbers ") && (has("average of ") || has("mean of ")) => fits(t, "(what) (is) (the) average|mean of # numbers (with|whose|that|which) (a) sum|total|add-up-to|sum-to (is|of|to) #").first().filter(|c| c.iter().all(|x| number(x))).map(|c| (format!("{}/{}", c[1], c[0]), Some("The mean is the sum divided by how many there are".into()))),
+        _ if has("roman numerals and ") => fits(t, "(write|convert|show|what-is) # in|to|as roman numerals and (in) binary").first().filter(|c| c[0].len() < 5 && c[0].bytes().all(|b| b.is_ascii_digit())).map(|c| (format!("{{\"in roman numerals\" -> RomanNumeral[{0}], \"in binary\" -> IntegerString[{0}, 2]}}", c[0]), None)),
+        _ if ["r1", "R1", "r=", "R=", "r =", "R ="].iter().any(|x| has(x)) => parts_named(t),
+        // A dozen of them, each for so much
+        _ if has(" dozen ") && t.ends_with(" each") => fits(t, "(what) (how) (much) (does|do|is|are) # dozen * (cost) at|for # (cents|cent|euros|dollars|pounds) each").into_iter().find(|c| number(c[0]) && !has_word(c[1], &["and", "plus"])).map(|c| (format!("{}*12*{}", c[0], if has(" cents each") || has(" cent each") { format!("{}/100", c[2]) } else { c[2].trim_start_matches(['$', '€', '£']).into() }), Some(if has(" cent") { format!("A dozen is 12, and 100 cents are one euro or one dollar: each costs {} of them", c[2]) } else { format!("A dozen is 12, and {} is the price of each", c[2]) }))),
+        _ if has(" now ") => fits(t, "(a|an|the|my) * was|cost|used-to-cost # (and|but) (it) (is|costs) (now) (costs|is) # (now) (how) many|much|what percent|percentage|% (off|discount|less|cheaper|reduction) (is|was) (that|it|the-discount|the-reduction)").into_iter().find(|c| number(c[1].trim_start_matches(['$', '€', '£'])) && number(c[2].trim_start_matches(['$', '€', '£'])) && c[0].split(' ').count() < 4)
+            .map(|c| (format!("percent change from {} to {}", c[1].trim_start_matches(['$', '€', '£']), c[2].trim_start_matches(['$', '€', '£'])), None)),
+        _ if t.contains("recipe") => scaled(t),
+        // One banana weighs 118 g, and that is not how many there are in a kilogram
+        _ if has("how many ") && (has(" kg") || has(" kilo") || has(" pound") || has(" lb")) => fits(t, "how many * (are|go) (there) in|to|into|make (a|one|1) kg|kilo|kilogram|pound|lb").into_iter().find(|c| c[0].split(' ').count() < 3 && quod_area::unit::unit(c[0]).is_none() && !c[0].contains(" of"))
+            .map(|c| (format!("how many {} weigh 1 {}", c[0].trim_end_matches(" are"), if has(" pound") || has(" lb") { "lb" } else { "kg" }), None)),
+        _ if t.starts_with("how far apart are (") => fits(t, "how far apart are * and *").into_iter().find(|c| c.iter().all(|x| x.starts_with('(') && x.ends_with(')') && x.contains(','))).map(|c| (format!("distance between {} and {}", c[0], c[1]), None)),
         _ if t.starts_with("join ") => joined(t),
+        _ if t.starts_with("a graph with ") => Some((t[2..].into(), None)),
+        // Foot and pound side by side are one unit, and N m is not a nanometre here
+        _ if has("ft lb") || has("ft-lb") || has("foot pound") || has("ft lbf") => fits(t, "(convert) (torque) (of) # ft-lb|ft-lbs|ft-lbf|foot-pound|foot-pounds|lb-ft in|to|as nm|n-m|newton-metres|newton-meters|newton-metre|newton-meter").into_iter()
+            .find(|c| number(c[0])).map(|c| (format!("{} ft-lb to N m", c[0]), Some("Read as newton metres, not as nanometres".into()))),
+        _ if t.starts_with("simplify !") => Some((format!("simplify not {}", t[10..].replace("&&", "and").replace("||", "or").replace('!', "not ")), None)),
+        _ if has("0x") || has("0b") || has(" & ") => bits(t),
+        _ if has("% in ") => parts(t),
+        _ if has("tan(") || has("sin(") || has("cos(") => slanted(t),
         // Litres were asked for, and the answer was the gallons for that way
+        _ if has("mpg") && has(" 100 km") && has("how many") => fits(t, "(my|a|the) (car) (does|gets|has|do) # mpg (,) how many litres|liters|l per 100 km (is|are|does) (that|it|this) (use|need)").first().map(|c| (format!("{} mpg in l/100km", c[0]), None)),
         _ if has("mpg") || has("miles per gallon") => fits(t, "(how) (many) l|litres|liters per 100 (km|kilometres|kilometers) is|are|for (the) # mpg|miles-per-gallon").first().map(|c| (format!("{} mpg in l/100km", c[0]), None)),
         // "Easter be in 2031" was taken for 2031 days after the next Easter
         _ if t.starts_with("what day ") && has(" in ") => fits(t, "what day (of) (the) (week) will|does|did|is|was * (be) (fall|falls) (on) in #").into_iter()
@@ -393,6 +581,34 @@ pub fn early(t: &str) -> Option<Said> {
         _ if has("how many ") || has("how much ") => bed(t),
         _ => None,
     }
+}
+/// "0xff & 0x0f"
+fn bits(t: &str) -> Option<Said> {
+    let w: Vec<&str> = t.split(' ').collect();
+    let [a, sign, b] = w[..] else { return None };
+    let f = match sign { "&" | "and" => "BitAnd", "|" | "or" => "BitOr", "^" | "xor" => "BitXor", _ => return None };
+    let n = |x: &str| match x.split_at_checked(2)? { ("0x" | "0X", d) => u64::from_str_radix(d, 16).ok(), ("0b" | "0B", d) => u64::from_str_radix(d, 2).ok(), _ => x.parse().ok() };
+    let (a, b) = (n(a)?, n(b)?);
+    Some((format!("{f}[{a}, {b}]"), Some(format!("The bits of {a} and {b}, one by one"))))
+}
+/// "568 ml * 5% in ml"
+fn parts(t: &str) -> Option<Said> {
+    let c = fits(t, "# *|x|times # in *").into_iter().find(|c| c.len() == 3 && c[1].ends_with('%') && !c[0].ends_with('%') && c[0].contains(' '))?;
+    Some((format!("{} * {}/100 in {}", c[0], c[1].trim_end_matches('%'), c[2]), None))
+}
+/// "50 m * tan(32 degrees)": the sine of an angle is a number, and a length times a number is a length
+fn slanted(t: &str) -> Option<Said> {
+    let open = ["sin(", "cos(", "tan("].iter().find_map(|f| t.find(f))?;
+    let (head, r) = (&t[open..open + 3], &t[open + 4..]);
+    let (angle, tail) = r.split_once(')')?;
+    let deg = ["degrees", "degree", "deg", "°"].iter().find_map(|d| angle.trim().strip_suffix(d)).map(str::trim).filter(|a| number(a))?;
+    let (rest, by) = match (t[..open].trim(), tail.trim()) {
+        (l, "") => (l.strip_suffix('*').map(|l| (l.trim(), "*")).or_else(|| l.strip_suffix('/').map(|l| (l.trim(), "/"))))?,
+        ("", r) => (r.strip_prefix('*')?.trim(), "*"),
+        _ => return None,
+    };
+    let (n, u) = rest.split_once(' ').or_else(|| rest.find(|c: char| c.is_alphabetic()).map(|k| rest.split_at(k)))?;
+    (number(n) && quod_area::unit::unit(u).is_some()).then(|| (format!("Quantity[N[{n}{by}{}[{deg} Degree]], \"{u}\"]", ["Sin", "Cos", "Tan"][["sin", "cos", "tan"].iter().position(|h| *h == head).unwrap_or(0)]), None))
 }
 /// "2x2 - 8 = 0" is an equation, though 2x2 alone is 2 times 2
 fn doubled(t: &str) -> Option<Said> {
@@ -450,7 +666,7 @@ mod tests {
         for q in ["x1 + x2 = 3, x = 1", "what is civic", "hex 12 34", "hours 1,2,3 passed 0,0", "is 7 a prime", "is my cat a dog", "limit sin(x)/x", "what will new year be in 2028", "1,2,3 4,5,6"] {
             assert!(late(q).is_empty(), "{q}: {:?}", late(q));
         }
-        for q in ["difference between 9 and 5", "difference between a and b", "how many people live in a house 2 by 3 by 4", "what comes after a", "9999 apples in 12 hour format", "8pm plus 24 hours", "2 h in minutes", "2x2 - 4 = 1"] {
+        for q in ["difference between 9 and 5", "difference between a and b", "how many people live in a house 2 by 3 by 4", "what comes after a", "9999 apples in 12 hour format", "8pm plus 24 hours", "2 h in minutes", "2x2 - 4 = 1", "how many grams in a kg", "a recipe uses 250 g of flour for 12 cookies. how much sugar for 30 cookies", "3 dozen eggs at 2.50 a dozen"] {
             assert_eq!(early(q), None, "{q}");
         }
     }
@@ -458,6 +674,9 @@ mod tests {
     fn meant_and_not_read_so() {
         for (q, a) in [
             ("difference between 1998 and 2026", "2026 - (1998)"), ("sum of 1/n^2 from 1 to infinity", "sum of 1/n^2 from n = 1 to infinity"), ("what comes after a trillion", "1000000000000 + 1"), ("2300 hours in 12 hour format", "23:00 in 12 hour format"), ("what is 8pm in 24 hour", "8pm in 24 hour format"), ("2x2 - 8 = 0", "solve 2x^2 - 8 = 0"), ("join red, green with commas", "StringRiffle[{\"red\", \"green\"}, \",\"]"), ("3/8 of a cup in tablespoons", "3/8 cup in tablespoons"),
+            ("gain of an inverting op amp with r1 = 1k and rf = 10k", "gain of an inverting op amp with 10k and 1k"), ("gain of a non-inverting op amp with rf=10k, r1=1k", "gain of a non-inverting op amp with 10k and 1k"),
+            ("gain of an inverting op amp with R1 = 1k and Rf = 10k", "gain of an inverting op amp with 10k and 1k"), ("cutoff frequency of an rc low pass with r=1k and c=100nf", "cutoff frequency of a low pass with 1k and 100nf"), ("r1=4 r2=6 series 20v", "4 ohm and 6 ohm in series at 20v"), ("what does 3 dozen eggs cost at 25 cents each", "3*12*25/100"), ("a jacket was 80 and is now 60 how many percent off is that", "percent change from 80 to 60"), ("a tv was 400 and now costs 300 what percent discount is that", "percent change from 400 to 300"), ("how many bananas in a kg", "how many bananas weigh 1 kg"), ("a recipe uses 250 g of flour for 12 cookies. how much flour for 30 cookies", "250 g * 30 / 12"),
+            ("how far apart are (1,2,3) and (4,6,3)", "distance between (1,2,3) and (4,6,3)"),
             ("how many liters of soil for a bed 2m by 1m by 30cm", "volume of a box 2m by 1m by 30cm in liters"),
         ] {
             assert_eq!(early(q).map(|x| x.0).as_deref(), Some(a), "{q}");

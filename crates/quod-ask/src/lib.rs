@@ -18,6 +18,7 @@ mod adapt;
 mod brain;
 mod calc;
 mod cards;
+mod change;
 mod claims;
 mod curves;
 mod depth;
@@ -37,13 +38,15 @@ mod late;
 mod plainly;
 mod read;
 mod said;
-pub use said::{braces, claim, hint};
+pub use said::{braces, claim, hint, never, off};
 mod school;
 mod sentences;
 mod sets;
+mod story;
 mod study;
 mod suggest;
 mod sums;
+mod tales;
 mod text;
 mod topics;
 mod wording;
@@ -54,6 +57,10 @@ pub use graph::{card as graph, chart, image, settled, svg};
 pub use hand::request;
 pub use page::*;
 pub use late::late;
+/// What to say of a story in several sentences that nobody understood.
+pub fn story(t: &str) -> Option<String> {
+    story::unread(t).or_else(|| tales::unread(t)).or_else(|| change::unread(t))
+}
 pub use plainly::{others, turned};
 pub use suggest::{close, EXAMPLES};
 pub use words::{doubtful, fits, known, nearest, respell};

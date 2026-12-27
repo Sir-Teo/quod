@@ -46,6 +46,7 @@ fn tokens(q: &str, t: &Table) -> Vec<Tok> {
 }
 /// Words that ask and join, and mean nothing by themselves.
 const PLAIN: &[&str] = &[
+    "slope", "p", "p-value", "significant", "significance", "per",
     "a", "an", "the", "of", "on", "and", "or", "by", "with", "for", "from", "to", "in", "at", "is", "are", "was", "does", "do", "did", "how", "what", "which", "whether", "if", "it", "its", "my", "this", "these", "that", "there", "me", "i", "we", "you", "can", "could", "would", "will", "be", "please", "show", "give", "get", "make", "find", "calculate",
     "compute", "run", "do", "fit", "build", "draw", "plot", "tell", "test", "check", "use", "using", "as", "between", "among", "each", "per", "when", "versus", "vs", "both", "much", "strongly", "really", "significantly", "significant", "statistically", "clearly", "have", "has", "had", "any", "an", "not", "s", "t", "ls",
     "depend", "depends", "dependent", "depending", "dependence", "effect", "effects", "influence", "influences", "influenced", "impact", "impacts", "affect", "affects", "affected", "explain", "explains", "explained", "determine", "determines", "determined", "drive", "drives", "driven", "predict", "predicts", "predicted", "prediction", "predictor", "predictors", "change", "changes", "matter", "matters", "increase", "increases", "raise", "raises", "cause", "causes", "lower", "lowers", "reduce", "reduces", "related", "relationship", "relation", "relate", "differ", "differs", "difference", "differences",
@@ -266,6 +267,17 @@ fn plan(q: &str, e: &Expr, t: &Table) -> Read {
     };
     Ok(Some(Plan { call, wrap, notes }))
 }
+/// "how much does price rise per 10 size" and "change in price when size goes up by 10": the question without the step, and the step
+fn stepped(q: &str) -> Option<(String, String)> {
+    let w: Vec<&str> = q.trim().trim_end_matches(['?', '.']).split_whitespace().collect();
+    let k = w.windows(2).position(|x| number(x[1]).is_some() && ["per", "by"].contains(&&fold(x[0])[..]))?;
+    let low: Vec<String> = w.iter().map(|x| fold(x)).collect();
+    let has = |v: &[&str]| low.iter().any(|x| v.contains(&&x[..]));
+    if !has(&["rise", "rises", "change", "changes", "increase", "increases", "grow", "grows", "fall", "falls", "drop", "drops", "goes", "go", "slope"]) { return None }
+    // "by" stands behind the verb, and "per" in front of the column
+    let from = if low[k] == "by" { k } else { k + 1 };
+    Some((w.iter().enumerate().filter(|(j, _)| *j < from || *j > k + 1).map(|x| *x.1).collect::<Vec<_>>().join(" "), w[k + 1].to_string()))
+}
 pub fn question(cx: &mut Cx, a: &[Expr]) -> R {
     let q = a[0].as_str().unwrap_or("");
     if q.len() > 1000 { return cx.refuse(No::Input, "This question is too long") }
@@ -277,7 +289,10 @@ pub fn question(cx: &mut Cx, a: &[Expr]) -> R {
     let low = q.to_ascii_lowercase();
     let figure = [("adjusted r squared of ", "AdjustedRSquared"), ("adjusted r-squared of ", "AdjustedRSquared"), ("adjusted r2 of ", "AdjustedRSquared")].iter().find(|f| low.starts_with(f.0));
     let asked = figure.map(|f| format!("model of {}", &q[f.0.len()..]));
-    match plan(asked.as_deref().unwrap_or(q), &t, &table) {
+    // "per 10 size" is a step and no size of 10
+    let steps = stepped(asked.as_deref().unwrap_or(q));
+    if let Some((_, n)) = &steps { cx.note(say!("This is for a step of 1. For {n} it is {n} times as much", n)) }
+    match plan(steps.as_ref().map(|x| &*x.0).or(asked.as_deref()).unwrap_or(q), &t, &table) {
         Ok(Some(p)) if figure.is_some() && p.wrap.is_none() && p.call.head_name() == Some("LinearModelFit") => Ok(Out::Eval(Expr::call("ModelValue", vec![p.call, s(figure.map_or("", |f| f.1))]))),
         Ok(Some(p)) => {
             for n in p.notes { cx.note(say!("{n}", n)) }

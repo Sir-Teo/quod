@@ -188,6 +188,9 @@ fn dated(mut k: Kernel, cx: &Context) -> Kernel {
     k
 }
 fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool) -> (Asked, By) {
+    if let Some(m) = quod_ask::never(text) {
+        return (Asked::done(Page { problem: Some(Problem { message: m.into(), word: None, nearest: vec![] }), ..Page::of(text) }), By::Before);
+    }
     // What would be read, but not as it is meant
     let turned = quod_ask::turned(text);
     let (mut a, mut by) = first(s, turned.as_ref().map_or(text, |t| &t.0), cx, brain);
@@ -214,8 +217,18 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool
             (a, by) = (Asked::done(p), By::Areas);
         }
     }
+    // One question inside another. "Double the distance" would be answered without its first word
+    if a.page.problem.is_some() || crate::inner::first(text) {
+        let mut ask = |t: &str| {
+            let p = first(s, t, cx, brain).0.page;
+            if p.problem.is_none() { p } else { later(s, t, cx, brain).map_or(p, |x| x.0.page) }
+        };
+        if let Some(p) = crate::inner::read(text, &mut ask) {
+            (a, by) = (Asked::done(p), By::Areas);
+        }
+    }
     // Other words change nothing about a price of today or kilograms in metres, and the last wordings wait in the second half
-    let settled = |m: &str| ["no live", "different things", "converted to the other"].iter().any(|t| m.contains(t));
+    let settled = |m: &str| ["no live", "different things", "converted to the other"].iter().any(|t| m.contains(t)) && quod_ask::story(text).is_none();
     if last && a.page.problem.as_ref().is_some_and(|p| !settled(&p.message)) {
         // Where an area has refused, only an answer is better, and that of the dictionary is not: "people do not agree which are the big cats"
         if let Some(x) = later(s, text, cx, brain).filter(|x| !matches!(by, By::Areas) || x.0.page.problem.is_none() && !x.0.page.reading.text.starts_with("does the dictionary")) {
@@ -227,7 +240,7 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool
     }
     if let Some((_, said)) = turned {
         a.page.query = text.trim().into();
-        a.page.reading.conventions.extend(said);
+        said.into_iter().for_each(|n| if !a.page.reading.conventions.contains(&n) { a.page.reading.conventions.push(n) });
     }
     // A notebook has no clock, and what is opened there tomorrow should still say the same: the day itself is written
     for n in ["Today", "Tomorrow", "Yesterday", "Now"] {
@@ -249,7 +262,8 @@ fn later(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> Option<
             return None;
         }
         x.0.page.query = text.trim().into();
-        x.0.page.reading.conventions.extend(said.into_iter().chain(turned.and_then(|t| t.1)));
+        let own = &mut x.0.page.reading.conventions;
+        said.into_iter().chain(turned.and_then(|t| t.1)).for_each(|n| if !own.contains(&n) { own.push(n) });
         Some(x)
     })
 }
@@ -416,9 +430,10 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
             p.message = m;
         }
     }
-    if let Some(m) = quod_ask::hint(&text.to_lowercase()).filter(|_| unread(&p.message)) {
+    if let Some(m) = quod_ask::off(&text.to_lowercase()).or_else(|| quod_ask::hint(&text.to_lowercase()).filter(|_| unread(&p.message))) {
         p.message = m.into();
     }
+    if unread(&p.message) { if let Some(m) = quod_ask::story(text) { p.message = m } }
     // Of "battle of narnia" an area knows the battles, and what nobody knows is the name
     let odd = p.message.strip_prefix("The word \"").and_then(|m| m.strip_suffix("\" was not understood in this question.")).filter(|w| s.reader.knows(&w.to_lowercase()));
     if let ([w], Some(_)) = (&slips(s, text)[..], odd) {

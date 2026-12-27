@@ -699,6 +699,20 @@ const HINTS: &[(&str, &str)] = &[
     ("gravel|sand|soil|mulch|topsoil * tons|tonnes|kg", GRAVEL),
     ("* gravel|sand|soil|mulch|topsoil * tons|tonnes|kg", GRAVEL),
     ("(how) (to) cook|roast|bake (a) # turkey|chicken|beef|roast|pork|ham (how) (long)", "Quod has no table of cooking times, because undercooked meat is a danger. Go by a meat thermometer and the label on the package."),
+    ("why is|are|do|does|did|was|were * (*)", "Quod works with figures, formulas and facts, and has no texts that say why something is as it is. What can be counted or measured about it can be asked."),
+    ("(write|give|make) (me) (a) regex|regular-expression for|to|that *", "Quod does not write regular expressions."),
+    ("is (the) * (in|part-of|a-member-of) (the) nato", "Quod has no table of the members of NATO. It knows who is in the European Union: \"is norway in the eu\"."),
+    ("is|are every|all|each * a|an|also (*)", "Quod has no reader for statements about all things of a kind. One thing can be asked: \"is 7 prime\"."),
+    ("how many * are-there|live|are-living in *", "Quod counts people and what is on its lists, and has no count of these. \"Population of germany\" can be asked."),
+    ("how many people died|were-killed (in|from|of) (the) *", "Quod has no table of how many people died of something."),
+    ("qr (code) (of|for|with) my *", "Write the text itself, as in \"qr code of hello\". Quod does not know it."),
+    ("(how) (many) (kg|kilos|kilograms|tons|tonnes) is|are|in (in) (a|one|1) cubic|m3|m^3 (metre|meter|yard|foot) (of) gravel|sand|soil|mulch|topsoil", GRAVEL),
+    ("(what) (is) (the) weight|mass (of) (a|one|1) (cubic) metre|meter|m3|yard (of) gravel|sand|soil|mulch|topsoil", GRAVEL),
+    ("stairs|staircase|steps (for) (a) (height) (of) # (how) (many) (steps)", "That depends on how high one step is. With its height it can be worked out: \"2.8 m / 17.5 cm\"."),
+    ("(the) ampoule|vial|syringe|infusion|drip *", "A mistake here could hurt somebody, so doses and drips stay off until a doctor or a nurse has read them."),
+    ("short (circuit) (current) (of) (a|the) # battery|cell (*)", "That depends on the resistance inside of the battery. With it the current can be worked out: \"9 V / 1.5 ohm\"."),
+    ("(the) bode (plot) (of|for) (a|an) rc (low) (pass) (low-pass|high-pass) (high) (filter)", "Say how large they are, as in \"bode plot of 1/(0.001 s + 1)\", where 0.001 s is the resistance times the capacitance."),
+    ("divide|division|dividing (a|by) (number) (by) zero|0 in *", "Quod does not run other languages, and they do not agree about this. In arithmetic a number divided by 0 has no value."),
     ("is * magnetic|ferromagnetic|a-magnet", "Quod has no table that says which materials are magnetic."),
     ("(how) (many) (db) (is) twice|half|double as loud", "How loud something seems is a matter of hearing, and no formula settles it. Of the sound itself this can be asked: \"add 60 dB and 60 dB\" or \"2x power in db\"."),
     ("how loud is|are (a|an|the) *", "Quod has no table of how loud things are."),
@@ -714,6 +728,40 @@ const HINTS: &[(&str, &str)] = &[
     ("what time is it (now)", "Name a place, as in \"what time is it in london\"."),
     ("rafter *", "Quod has no wording for rafters, but it is a right triangle: \"right triangle with legs 10 and 5\" gives the length for a run of 10 and a rise of 5."),
 ];
+/// Refusals that would speak of something else than what was asked, whatever reader they come from
+const OFF: &[(&str, &str)] = &[
+    ("how many calories should|does|do|can * (eat|need|have) (*)", "A mistake here could hurt somebody, so the energy that a body needs stays off until a doctor or a nurse has read it. The energy of a food can be asked: \"calories in 2 eggs\"."),
+    ("(what) (is) (the) creatinine|kidney clearance|function *", "A mistake here could hurt somebody, so figures about the kidneys stay off until a doctor or a nurse has read them."),
+    ("(what) (is) (the) manhattan|taxicab|taxi|city-block distance *", "The manhattan distance adds up the steps along the axes, and no streets of towns are known here. For two points it can be asked as a sum: \"abs(1-4) + abs(2-6)\"."),
+    ("(what) (is) (the) escape velocity of|from (a) black hole", "For a black hole it is the speed of light at the horizon, whatever the mass. How large that is can be asked: \"schwarzschild radius of the sun\"."),
+    ("is #/0 stable", "A number divided by 0 has no value, so this is no transfer function. A question that works is \"is 1/(s^2+s+1) stable\"."),
+    ("(what) (is) (the) phase|gain margin of|for #", "A phase margin belongs to a transfer function, as in \"phase margin of 10/(s(s+1))\"."),
+    ("pid (controller) (for|with) (a) # (%) (percent) overshoot", "A controller is tuned for something: add its transfer function, as in \"pid for 10% overshoot for 1/(s+1)^3\"."),
+    ("(how) (many) units of alcohol (are) (in) *", "A mistake here could hurt somebody, so units of alcohol stay off until a doctor or a nurse has read them."),
+    ("a|the ball bounces|bouncing from # (losing|loses) (*)", "The question is missing: ask how far the ball travels in total, as in \"a ball bounces from 2 m to 80 % of its height each time, how far does it travel in total\"."),
+    ("simplify not|! *", "Quod has no shortest form for statements. It can say when they are true, as in \"truth table for not (a and not b)\", and whether two are the same: \"is (p -> q) equivalent to (not p or q)\"."),
+];
+/// These have an answer in one of the areas, but as if a word in them were not there
+const NEVER: &[(&str, &str)] = &[
+    ("# (and|with|,) # led current", "An LED takes a part of the voltage itself, which its data sheet names, and only the rest lies across the resistor. With 2 V for the LED it can be asked as \"(5 V - 2 V) / 330 ohm\"."),
+    ("(what) (is) (the) current through|of|in (a|an|the) led at|with|on # (and|with|,) (a) # (resistor)", "An LED takes a part of the voltage itself, which its data sheet names, and only the rest lies across the resistor. With 2 V for the LED it can be asked as \"(5 V - 2 V) / 330 ohm\"."),
+];
+pub fn never(t: &str) -> Option<&'static str> {
+    let t = t.trim().trim_end_matches(['?', '.', '!']);
+    if t.len() > 200 { return None }
+    NEVER.iter().find(|(p, _)| !fits(t, p).is_empty()).map(|h| h.1)
+}
+pub fn off(t: &str) -> Option<&'static str> {
+    let t = t.trim().trim_end_matches(['?', '.', '!']);
+    // "photo.png"
+    let file = !t.contains(' ') && t.rsplit_once('.').is_some_and(|(n, e)| !n.is_empty() && matches!(e, "png" | "jpg" | "jpeg" | "gif" | "pdf" | "docx" | "xlsx" | "csv" | "txt" | "zip" | "mp3" | "mp4"));
+    if file { return Some("This is the name of a file, and Quod sees only what is typed or pasted here. A table can be pasted as text.") }
+    // Does the last bracket stand above or below the line?
+    if t.contains("stable") && t.split_once(")/(").and_then(|(_, r)| r.split_once(")(")).is_some_and(|(a, _)| !a.contains(')')) && !t.contains(")/((") {
+        return Some("This can be read in two ways: is the last bracket below the line or above it? Write \"(s+1)/((s+1)*(s-2))\" or \"((s+1)/(s+1))*(s-2)\".");
+    }
+    OFF.iter().find(|(p, _)| !fits(t, p).is_empty()).map(|h| h.1)
+}
 pub fn hint(t: &str) -> Option<&'static str> {
     // No table reaches below absolute zero, and the reason is worth more than "not understood"
     let w: Vec<String> = t.to_lowercase().split(' ').map(str::to_string).collect();
@@ -964,6 +1012,7 @@ mod tests {
         for (a, b) in [("fft of [1,2]", Some("fft of {1,2}")), ("f [[1,2],[3,1]]", Some("f {{1,2},{3,1}}")), ("Sin[1]", None), ("plot [x, 2]", None), ("[1,2]", None)] {
             assert_eq!(braces(a).as_deref(), b, "{a}");
         }
+        assert!(off("photo.png").is_some() && off("is (s+1)/(s+1)(s-2) stable").is_some() && off("is (s+1)/((s+1)(s-2)) stable").is_none() && off("phase margin of 1/(s+1)").is_none_or(|m| !m.contains("missing")));
         assert!(hint("bmi calculator").is_some() && hint("bmi 80 kg 1.80 m").is_none());
     }
 }

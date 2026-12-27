@@ -613,6 +613,11 @@ fn in_proportion(t: &str) -> Option<Found> {
             let (n, what) = t.split_once(' ').unwrap_or((t, ""));
             Some((undecimal(&constant(n)?), what.trim().to_lowercase()))
         };
+        // "4 apples cost 2 euros, how much do 6 pears cost" comes round again with its words in another order. A verb inside a piece
+        // says that two things are spoken of
+        if c.iter().any(|x| has_word(x, &["cost", "costs", "need", "needs", "weigh", "weighs", "use", "uses", "make", "makes"])) {
+            return None;
+        }
         let ((a, what), (b, other)) = (count(c[0])?, count(c[2])?);
         let same = |a: &str, b: &str| a.trim_end_matches('s') == b.trim_end_matches('s');
         if what.is_empty() || !other.is_empty() && !same(&what, &other) || !is_positive(&a) || !is_positive(&b) {

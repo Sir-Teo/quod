@@ -58,7 +58,9 @@ fn letter(t: &str) -> Option<Expr> {
 }
 /// A word such as "equations" is no controlled source E: only the common parts have names without a digit, Rload and Vsupply.
 fn named(t: &str) -> bool {
-    let word = t.len() > 3 && t.bytes().all(|b| b.is_ascii_alphabetic()) && !t.starts_with(|c: char| "VIRCLDQvirclqd".contains(c));
+    // In small letters only the usual ones do: "load" is no coil and "current" no capacitor
+    let own = t.starts_with(|c: char| "VIRCLDQ".contains(c)) || t.starts_with(|c: char| "virclqd".contains(c)) && ["load", "supply", "source", "batt", "sense", "gate", "base", "bias", "coil", "shunt"].contains(&t.get(1..).unwrap_or(""));
+    let word = t.len() > 3 && t.bytes().all(|b| b.is_ascii_alphabetic()) && !own;
     kind(t).is_some() && !word && t.len() < 12 && t.chars().skip(1).all(|c| c.is_ascii_alphanumeric() || c == '_') && !matches!(t.to_lowercase().as_str(), "is" | "in" | "if" | "for" | "from" | "circuit" | "of" | "find" | "draw" | "solve" | "from:" | "values" | "gnd" | "ground" | "do" | "does" | "given" | "graph" | "drop")
 }
 fn node(t: &str) -> bool {
