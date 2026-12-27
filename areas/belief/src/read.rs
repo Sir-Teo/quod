@@ -105,6 +105,8 @@ pub fn pair(t: &str) -> Option<Expr> {
     let t = fold(t.trim());
     let one = |p: &str| {
         let p = p.trim().trim_end_matches([',', ';', '.']);
+        let named = p.split_once([' ', ':']).and_then(|(w, r)| { let r = r.trim_start(); (["page", "design", "drug", "button", "option", "ad", "treatment", "campaign", "product", "player", "model"].contains(&w) && r.starts_with(['a', 'b'])).then_some(r) });
+        let p = named.unwrap_or(p);
         let p = ["version a", "version b", "variant a", "variant b", "group a", "group b", "a has", "b has", "a had", "b had", "a got", "b got", "a", "b"].iter().find_map(|w| p.strip_prefix(w).filter(|r| r.starts_with([' ', ':', '=']))).unwrap_or(p);
         seen(p.trim_start_matches([':', '=', ' ']))
     };

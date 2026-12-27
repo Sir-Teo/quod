@@ -29,7 +29,7 @@ draw a double pendulum
 - MovingSystems
 - MotionLetters
 
-There are over thirty systems: pendulums of all sorts, masses on springs, weights over pulleys, beads on hoops and rods, slopes and wedges, a planet, a top, a charge in a magnetic field. Each of them is written down only as the places of its masses. The equations are made from that twice, after Lagrange and after Newton, and both have to agree.
+There are over thirty systems: pendulums of all sorts, masses on springs, weights over pulleys, beads on hoops and rods, slopes and wedges, a planet, a top, a charge in a magnetic field. Each of them is written down only as the places of its masses. EquationsOfMotion makes the equations from that after Lagrange. NewtonEquations makes them a second time from the forces and only answers if both ways agree.
 
 ## Your own energies
 
@@ -133,6 +133,7 @@ what is a lagrangian
 ```
 
 - MechanicsTerm
+- GeneralizedCoordinates
 
 ## Not there yet
 

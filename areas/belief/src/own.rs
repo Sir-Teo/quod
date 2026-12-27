@@ -107,6 +107,18 @@ fn place(u: &Unknown, s: f64) -> (f64, f64) {
 struct Fit<'a> {
     p: Program,
     v: &'a [Unknown],
+    /// Parts of one whole, by their places among the unknowns: together no more than 1.
+    parts: Option<Vec<usize>>,
+}
+/// Where 1 - a - b stands in the formula, a and b are parts of one whole, and what is left is no less than 0. An even power would
+/// hide that: (1 - a - b)^4 is large where a and b are both near 1.
+fn parts(e: &Expr, v: &[Unknown]) -> Option<Vec<usize>> {
+    if let Some(a) = e.args_of("Plus").filter(|a| a.len() > 2 && a.iter().filter(|x| x.as_i64() == Some(1)).count() == 1) {
+        let of = |x: &Expr| { let [m, u] = x.args_of("Times")? else { return None }; if m.as_i64() != Some(-1) { return None } v.iter().position(|w| w.x == *u && w.lo >= 0.0 && w.hi <= 1.0) };
+        let found: Option<Vec<usize>> = a.iter().filter(|x| x.as_i64() != Some(1)).map(of).collect();
+        if found.is_some() { return found }
+    }
+    e.args().iter().find_map(|x| parts(x, v))
 }
 enum Bad {
     Negative,
@@ -115,6 +127,7 @@ enum Bad {
 impl Fit<'_> {
     /// How well these values fit. A place without a value counts as impossible.
     fn at(&self, x: &[f64]) -> Result<f64, Bad> {
+        if self.parts.as_ref().is_some_and(|p| p.iter().map(|k| x[*k]).sum::<f64>() > 1.0) { return Ok(0.0) }
         match self.p.run(x).and_then(|v| v.first().copied()) { Some(w) if w.is_finite() => if w >= 0.0 { Ok(w) } else if w > -1e-14 { Ok(0.0) } else { Err(Bad::Negative) }, _ => Ok(0.0) }
     }
     /// The middle of every cell of a grid with n cells each way.
@@ -230,7 +243,9 @@ fn work(cx: &mut Cx, a: &[Expr]) -> R<Known> {
     let f = call("Times", vec![a[0].clone(), a[2].clone()]);
     let vars: Vec<Expr> = v.iter().map(|u| u.x.clone()).collect();
     let p = match cx.compile(&[f.clone()], &vars) { Ok(p) => p, Err(what) => return cx.refuse(No::Input, say!("{what} has no number here. Beside the unknowns every letter needs a value", what)) };
-    let fit = Fit { p, v: &v };
+    let one = parts(&cx.value(&f)?, &v);
+    if let Some(p) = &one { cx.note(say!("{names} are taken as parts of one whole, together no more than 1, because what they leave of 1 stands in the formula", names = p.iter().map(|k| v[*k].x.to_string()).collect::<Vec<_>>().join(" and "))) }
+    let fit = Fit { p, v: &v, parts: one };
     if v[0].whole {
         if v.iter().any(|u| !(u.hi - u.lo < 2e6)) || v.iter().map(|u| u.hi - u.lo + 1.0).product::<f64>() > 2e6 { return cx.refuse(No::Unsupported, "Whole numbers are added up one by one here, up to two million cases. Take a narrower range") }
         return match fit.whole(cx)? { Ok((whole, each)) => Ok(Known { whole, each, how: "every possible value added up", basis: Basis::Machine }), Err(b) => negative(cx, b) };
@@ -277,6 +292,10 @@ pub fn posterior(cx: &mut Cx, a: &[Expr]) -> R {
     let mut rows = vec![];
     let mut says = vec![];
     for (u, o) in v.iter().zip(&k.each) {
+        // A grid in two or three directions knows a hundredth of the spread, walks a tenth: no digits beyond that
+        let step = 10f64.powf((o.sd * if k.basis == Basis::Sampled { 0.1 } else { 0.01 }).log10().floor());
+        let x = |x: f64| if v.len() > 1 && !whole && step > 0.0 { let r = (1.0 / step).round(); if r >= 1.0 { (x * r).round() / r } else { (x / step).round() * step } } else { x };
+        let o = &One { mean: x(o.mean), sd: x(o.sd), lo: x(o.lo), mid: x(o.mid), hi: x(o.hi), curve: vec![] };
         let n = |x: f64| if whole { Expr::from(x as i64) } else { Expr::real(x) };
         rows.push((format!("average of {}", u.x), Expr::real(o.mean)));
         rows.push((format!("standard deviation of {}", u.x), Expr::real(o.sd)));

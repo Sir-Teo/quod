@@ -75,6 +75,7 @@ two positive tests, prevalence 1%, sensitivity 90%, specificity 91%
 ```
 
 - BeliefAfterTests
+- BeliefTestNumbers
 
 The three numbers come from you. The sum takes for granted that the tests err independently of each other, which the same test done twice on the same sample does not. It is arithmetic for a group and no advice for a person: what a result means for somebody is a matter for a doctor.
 

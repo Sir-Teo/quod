@@ -51,9 +51,9 @@ area-maps = { path = "../../areas/maps" }
 area-marrays = { path = "../../areas/marrays" }
 area-measuring = { path = "../../areas/measuring" }
 area-mechanics = { path = "../../areas/mechanics" }
-area-motionlaws = { path = "../../areas/motionlaws" }
 area-models = { path = "../../areas/models" }
 area-molecules = { path = "../../areas/molecules" }
+area-motionlaws = { path = "../../areas/motionlaws" }
 area-nature = { path = "../../areas/nature" }
 area-nuclei = { path = "../../areas/nuclei" }
 area-numerals = { path = "../../areas/numerals" }

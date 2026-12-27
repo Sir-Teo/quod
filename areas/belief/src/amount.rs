@@ -70,9 +70,9 @@ pub fn rate(cx: &mut Cx, a: &[Expr]) -> R {
     let (lo, hi) = (curve::rate_place(0.025, k as f64 + 1.0, t.to_f64()), curve::rate_place(0.975, k as f64 + 1.0, t.to_f64()));
     let none = (&t / &(&t + &Rat::one())).pow(k + 1);
     let mean = &shape / &t;
-    cx.note(say!("Believed before the data (the prior): every rate equally likely. With 0 seen that still leaves room for {hi} in a {unit}", hi = figure(curve::rate_place(0.975, 1.0, t.to_f64())), unit = unit.clone()));
+    cx.note(say!("Believed before the data (the prior): every rate equally likely. With 0 seen that still leaves room for {hi} per {unit}", hi = figure(curve::rate_place(0.975, 1.0, t.to_f64())), unit = unit.clone()));
     cx.supposes("independent", vec![])?;
-    let says = if k == 0 { format!("Nothing seen so far: with a chance of 95% the true rate is below {} in a {unit}", figure(curve::rate_place(0.95, 1.0, t.to_f64()))) } else { format!("The true rate lies between {} and {} in a {unit} with a chance of 95%", figure(lo), figure(hi)) };
+    let says = if k == 0 { format!("Nothing seen so far: with a chance of 95% the true rate is below {} per {unit}", figure(curve::rate_place(0.95, 1.0, t.to_f64()))) } else { format!("The true rate lies between {} and {} per {unit} with a chance of 95%", figure(lo), figure(hi)) };
     let none = if none.den().bits() < 60 { Expr::rat(none) } else { Expr::real(none.to_f64()) };
     let mut rows = vec![("average rate", Expr::rat(mean)), ("95% interval", pair_of([lo, hi]))];
     if k == 0 { rows.pop(); rows.push(("95% below", Expr::real(curve::rate_place(0.95, 1.0, t.to_f64())))); }

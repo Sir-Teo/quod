@@ -76,7 +76,11 @@ fn ill(t: &str) -> Option<Expr> {
     let (q, told) = asked(&rest);
     let all = format!("{q} {told}");
     if !has(&all, &["positive"]) || has(&all, &["negative", "twice", "second", "two ", "both", "again"]) || has(&all, NOT) || has(&q, &["test positive", "tests positive"]) { return None }
-    Some(call("BeliefAfterTests", vec![before?, Expr::rat(finds?), Expr::rat(&Rat::one() - &wrong?), list(vec![s("positive")])]))
+    let results = list(vec![s("positive")]);
+    // One of the three numbers is missing, and without it nobody can say
+    if before.is_none() && finds.is_none() && wrong.is_none() { return None }
+    let (Some(before), Some(finds), Some(wrong)) = (before, finds, wrong) else { return Some(call("BeliefTestNumbers", vec![results])) };
+    Some(call("BeliefAfterTests", vec![before, Expr::rat(finds), Expr::rat(&Rat::one() - &wrong), results]))
 }
 /// The one share of a clause: 99%, 1 in 1000, 1 out of 1000. Nothing inside if there is none; nothing at all if there are two.
 fn amount(c: &str) -> Option<Option<Expr>> {
@@ -132,6 +136,9 @@ mod tests {
             ("A rare disease affects 1 in 1000 people. A test detects it 99% of the time and gives a false positive 5% of the time. How likely is the disease after a negative test?", "-"),
             ("A disease affects 1% of people. A test finds 90% and gives a false positive 5% of the time. How likely is it after two positive tests?", "-"),
             ("A disease affects 1% of people. A test finds 90% and gives a false positive 5% of the time. What is the probability to test positive?", "-"),
+            ("A test is 99% accurate. I tested positive. How likely am I ill?", "BeliefTestNumbers[{\"positive\"}]"),
+            ("The disease affects 1% of people. A test detects it 90% of the time. I tested positive. How likely is it that I have it?", "BeliefTestNumbers[{\"positive\"}]"),
+            ("30% of days are rainy. On 80% of rainy days there are clouds in the morning, on 40% of the other days too. There are clouds this morning, how likely is rain?", "BayesTheorem[3/10, 4/5, 2/5]"),
             ("I saw 5 german tanks, the highest serial number was 120. How many are there?", "TankProblem[120, 5]"),
             ("40% of students are boys. 30% of boys play chess, 10% of the other students do. A student plays chess, how likely is it a boy?", "BayesTheorem[2/5, 3/10, 1/10]"),
             ("40% of students are boys. 30% of boys play chess, 10% of the other students do. What is the chance that a student plays chess?", "-"),

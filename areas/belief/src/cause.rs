@@ -121,6 +121,10 @@ pub fn tests(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("It is arithmetic with the numbers that were given, for somebody like everybody else in the group, and it says nothing about a single person. What a result means for somebody is a matter for a doctor who knows them");
     Ok(Out::Done(list(rows.into_iter().map(|(n, v)| rule(&n, v)).collect())))
 }
+/// Without the three numbers nobody can say what a result means.
+pub fn numbers(cx: &mut Cx, _: &[Expr]) -> R {
+    cx.refuse(No::Input, "For this three numbers are needed: how common it is, how much the test finds and how much it clears. For example: two positive tests, prevalence 1%, sensitivity 90%, specificity 91%")
+}
 /// Odds times factor.
 pub fn odds(cx: &mut Cx, a: &[Expr]) -> R {
     let (p, f) = (rat(&a[0]), rat(&a[1]));
@@ -242,7 +246,7 @@ fn groups(t: &str) -> Option<Expr> {
     let second = &t[b.2..c.1];
     let third = &t[c.2..];
     let part = third.split(['.', '?', ';']).next().unwrap_or("");
-    let one = |x: &str| kind.iter().any(|k| x.contains(k.trim_end_matches('s')) );
+    let one = |x: &str| kind.iter().any(|k| x.contains(k.trim_end_matches('s').trim_end_matches('y')));
     if kind.is_empty() || !one(second) || second.contains("other") || second.contains("without") { return None }
     let others = ["other", "rest", "non-", "without", "not ", "normal", "healthy", "remaining", "good ", "real ", "legitimate", "ham"].iter().any(|w| part.contains(w));
     // Behind the figures only what was seen and the question whether it is one of the first group: a "not" in the question asks
