@@ -309,17 +309,21 @@ pub fn hamiltonian(cx: &mut Cx, a: &[Expr]) -> R {
     else if s.case.is_some_and(|c| c.bodies.iter().any(|b| b.1.iter().any(|x| x.contains("w t")))) { cx.note("H is kept here, but it is not the energy T + V: whoever keeps the thing turning puts energy in and takes it out") }
     Ok(Out::Done(h))
 }
+/// The derivative of H, or less it, term by term, each as one fraction in factors: of two joined rods a whole one would fill pages.
+fn slope(cx: &mut Cx, h: &Expr, x: &Expr, sign: i64) -> R<Expr> {
+    let mut all = vec![];
+    for t in h.args_of("Plus").map_or(vec![h.clone()], |a| a.to_vec()) { let y = d(cx, &t, x)?; all.push(cx.value(&call("Factor", vec![call("Together", vec![times(vec![Expr::from(sign), y])])]))?) }
+    cx.value(&plus(all))
+}
 pub fn hamilton_equations(cx: &mut Cx, a: &[Expr]) -> R {
     let s = system(cx, &a[0])?;
     no_friction(cx, &s)?;
-    // Two joined rods make long fractions
-    if s.n() > 1 { cx.spend(150_000_000)? }
     let h = hamilton(cx, &s)?;
     let p: Vec<Expr> = s.q.iter().map(letter_of).collect();
     let all: Vec<Expr> = s.q.iter().chain(&p).cloned().collect();
     let mut v = vec![];
-    for (q, p) in s.q.iter().zip(&p) { let x = d(cx, &h, p)?; let x = neat(cx, x)?; v.push(call("Equal", vec![dot(q, 1, &s.t), dressed(&x, &all, &s.t)])) }
-    for (q, p) in s.q.iter().zip(&p) { let x = d(cx, &h, q)?; let x = neat(cx, minus(x))?; v.push(call("Equal", vec![dot(p, 1, &s.t), dressed(&x, &all, &s.t)])) }
+    for (q, p) in s.q.iter().zip(&p) { let x = slope(cx, &h, p, 1)?; v.push(call("Equal", vec![dot(q, 1, &s.t), dressed(&x, &all, &s.t)])) }
+    for (q, p) in s.q.iter().zip(&p) { let x = slope(cx, &h, q, -1)?; v.push(call("Equal", vec![dot(p, 1, &s.t), dressed(&x, &all, &s.t)])) }
     s.told(cx);
     cx.step("MotionHamilton", h, list(v.clone()));
     Ok(Out::Done(list(v)))
