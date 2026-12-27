@@ -3,43 +3,62 @@ put 3, 5 and 7 on a number line	NumberLine[{3, 5, 7}]
 -2 on a number line from -5 to 5	NumberLine[{-2}, From -> -5, To -> 5]	
 number line from 0 to 10	EmptyNumberLine[0, 10]	
 3 + 5 on a number line	NumberLineJumps[{3, 5, 1}]	
+number line -3 + 7	NumberLineJumps[{-3, 7, 1}]	
 show 9 - 4 on a number line	NumberLineJumps[{9, -4, 1}]	
 4 x 3 on a number line	NumberLineJumps[{0, 3, 4}]	
 3/4 as a bar	FractionBar[{3, 4}]	As a circle ; What is as much
 show two thirds as a bar	FractionBar[{2, 3}]	As a circle ; What is as much
 draw the fraction 5/8	FractionBar[{5, 8}]	As a circle ; What is as much
 3/2 as a bar	FractionBar[{3, 2}]	As a circle
+show 5/3 as a picture	FractionBar[{5, 3}]	As a circle
 3/4 as a circle	FractionCircle[{3, 4}]	As a bar
 draw 3/4 of a circle	FractionCircle[{3, 4}]	As a bar
 5/8 of a pizza	FractionCircle[{5, 8}]	As a bar
 compare 2/3 and 3/5 with bars	FractionBars[{{2, 3}, {3, 5}}]	
 fraction bars for 1/2, 2/4 and 3/6	FractionBars[{{1, 2}, {2, 4}, {3, 6}}]	
+which is bigger, 5/8 or 2/3? Show it with bars	FractionBars[{{5, 8}, {2, 3}}]	
+fraction bars 1/2 1/3	FractionBars[{{1, 2}, {1, 3}}]	
+show 1/2 + 1/4 with fraction bars	FractionsAdded[{{1, 2}, {1, 4}}]	
 fraction wall	FractionWall[12]	
 fraction wall with 8 rows	FractionWall[8]	
 fractions equal to 1/2 on a fraction wall	EqualFractions[{1, 2}]	
+show 1/2 on a fraction wall	EqualFractions[{1, 2}]	
 ten frame 8	TenFrame[{8}]	
 show 8 + 5 on a ten frame	TenFrame[{8, 5}]	
 345 with blocks	NumberBlocks[345]	
 base ten blocks for 47	NumberBlocks[47]	
 27 + 35 with blocks	BlocksSum[27, 35]	Written below each other
+275 + 148 with blocks	BlocksSum[275, 148]	Written below each other
 52 - 27 with blocks	BlocksDifference[52, 27]	Written below each other
+how do I do 300 - 167 with base ten blocks?	BlocksDifference[300, 167]	Written below each other
 array 3 x 4	ArrayPicture[3, 4]	As an area
 5 times 6 as an array	ArrayPicture[5, 6]	As an area
+show 4 groups of 3	ArrayPicture[4, 3]	As an area
+draw 6 x 7 as an area of squares	ArrayPicture[6, 7]	As an area
+counters 3 + -5	SignedCounterSum[{3, -5}]	
+3 - 5 with integer chips	SignedCounterSum[{3, -5}]	
+show 47 divided by 5 with counters	CountersShared[47, 5]	Written out
+place value chart of 4072	PlaceValueChart[4072]	
 tally marks for 17	TallyMarks[17]	
 number bonds of 10	NumberBond[10]	
+number bond 10 = 7 + ?	NumberBond[10, Part -> 7]	
 part part whole for 12 with 5	NumberBond[12, Part -> 5]	
 hundred square	HundredSquare[1]	
 multiples of 7 on a hundred chart	HundredSquare[7]	
 67 cents in coins	ShowCoins[{67/100, "USD"}]	
+make 85 cents with the fewest coins	ShowCoins[{17/20, "USD"}]	
 draw the coins for 83p	ShowCoins[{83/100, "GBP"}]	
 balance scale x + 3 = 7	BalanceScale[{1, 3, 0, 7}]	
 solve 2x + 1 = x + 5 with a balance	BalanceScale[{2, 1, 1, 5}]	
 algebra tiles for x^2 + 5x + 6	AlgebraTiles[{1, 5, 6}]	As a rectangle
 factor x^2 + 5x + 6 with algebra tiles	TileRectangle[{1, 5, 6}]	
+complete the square of x^2 + 6x with algebra tiles	SquareOfTiles[{1, 6, 0}]	
 half past four on a clock	TeachingClock[270]	
 clock showing 3:30	TeachingClock[210]	
 quarter to nine on a clock	TeachingClock[525]	
 457 + 268 in columns	ColumnSum[{457, 268}]	
+3,4 + 1,75 written addition	ColumnSum[{17/5, 7/4}]	
+1,234 + 567 written addition	ColumnSum[{1234, 567}]	
 4.75 + 2.9 in columns	ColumnSum[{19/4, 29/10}]	
 column subtraction 503 - 278	ColumnDifference[503, 278]	
 52 - 27 with borrowing	ColumnDifference[52, 27]	
