@@ -206,8 +206,20 @@ pub fn call(n: &str, a: &Arr, want: usize, say: Say) -> W<Vec<Arr>> {
         "null" => { let (_, s, v) = parts(&if r < c { let mut b = new(c, c, vec![0.0; c * c]); for j in 0..c { for i in 0..r { b.v[i + j * c] = a.at(i, j) } } b } else { a.clone() })?; let e = limit(a, &s); let k: Vec<usize> = (0..c).filter(|k| s[*k] <= e).collect(); say("The signs of the columns can differ from those of other programs"); Ok(vec![new(c, k.len(), k.iter().flat_map(|j| (0..c).map(|i| v.at(i, *j)).collect::<Vec<_>>()).collect())]) }
         "eig" => {
             if even { let (e, v) = symmetric(a); if want < 2 { return Ok(vec![Arr::col(e)]) } say("The signs of the vectors can differ from those of other programs"); return Ok(vec![v, diagonal(&e)]) }
-            if want > 1 { return no("Vectors are here only for symmetric matrices yet; eig(a) alone gives the values") }
-            Ok(vec![Arr::col(general(a)?)])
+            let e = general(a)?;
+            if want < 2 { return Ok(vec![Arr::col(e)]) }
+            // The vector of e is what a - e takes to nothing: the last column of the third part. Equal ones take the columns before it
+            let size = one(a).max(f64::MIN_POSITIVE);
+            let mut v = vec![];
+            for (k, x) in e.iter().enumerate() {
+                let (_, s, w) = parts(&new(r, r, (0..r * r).map(|i| a.v[i] - if i % r == i / r { *x } else { 0.0 }).collect()))?;
+                let j = r - 1 - e[..k].iter().filter(|y| (*y - x).abs() < 1e-7 * size).count();
+                if s[j] > 1e-7 * size { return no("This matrix has fewer independent vectors than values, and no matrix of vectors with an inverse. eig(a) alone gives the values") }
+                let top = (0..r).fold(0.0f64, |t, i| if w.at(i, j).abs() > t.abs() + 1e-12 { w.at(i, j) } else { t });
+                v.extend((0..r).map(|i| w.at(i, j) * top.signum()));
+            }
+            say("The values are in order of size, and every vector has the length 1. Other programs can have another order and other signs");
+            Ok(vec![new(r, r, v), diagonal(&e)])
         }
         "chol" => { if !even { return no("The matrix has to be symmetric") } let mut l = new(r, r, vec![0.0; r * r]); for j in 0..r { for i in j..r { let s = a.at(i, j) - (0..j).map(|k| l.at(i, k) * l.at(j, k)).sum::<f64>(); if i == j { if s <= 0.0 { return no("The matrix is not positive definite") } l.v[i + j * r] = s.sqrt() } else { l.v[i + j * r] = s / l.at(j, j) } } } Ok(vec![l.turned()]) }
         "qr" => { let (t, q) = mirrors(a, unit(r)); let q = q.turned(); say("The signs of the rows can differ from those of other programs"); Ok(if want < 2 { vec![t] } else { vec![q, t] }) }

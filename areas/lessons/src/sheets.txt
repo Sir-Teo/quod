@@ -33,7 +33,7 @@ W 200 + 64 = 264. That was 1 too much, so it is 263.
 S 265 => 200 is 1 more than 199. So 1 has to be taken away at the end, and not added.
 T A book has 120 pages. Mia has read 78. How many pages are left?
 A n 42
-U pages
+U pages|page
 C 120 - 78
 H How far is it from 78 to 120?
 H From 78 to 80 it is 2. And from 80 to 120?
@@ -79,7 +79,7 @@ S 212 => Tens times tens and ones times ones are only two of the four pieces. Dr
 S 115 => The 1 of 14 stands for ten: 23 × 10 is 230.
 T A box holds 12 eggs. How many eggs are in 25 boxes?
 A n 300
-U eggs
+U eggs|egg
 C 12 25
 H Four boxes have 48 eggs. Or cut 12 into 10 and 2.
 H 25 × 10 is 250, and 25 × 2 is 50.
@@ -97,9 +97,9 @@ L Draw the rectangle with its cut first and write the numbers into the pieces. W
 @ division|3-5|Division with a remainder
 G You share things equally and say what is left.
 N Times tables up to 10
-R 17 sweets for 5 children: everybody gets 3, and 2 are left. One writes 17 : 5 = 3 remainder 2. The check is 5 × 3 + 2 = 17. What is left is always less than the number of children, or one could go on sharing.
-X 29 : 4 => 4 × 7 is 28, and 4 × 8 would be too much. So it is 7 remainder 1.
-T What is 38 : 5? Write it as: 3 remainder 2
+R 17 sweets for 5 children: everybody gets 3, and 2 are left. One writes 17 ÷ 5 = 3 remainder 2. The check is 5 × 3 + 2 = 17. What is left is always less than the number of children, or one could go on sharing.
+X 29 ÷ 4 => 4 × 7 is 28, and 4 × 8 would be too much. So it is 7 remainder 1.
+T What is 38 ÷ 5? Write it as: 3 remainder 2
 A q 7,3
 C {Quotient[38, 5], Mod[38, 5]}
 H Which number of the 5 times table is just below 38?
@@ -107,7 +107,7 @@ H 5 × 7 is 35. How much is missing to 38?
 W 5 × 7 = 35, and 38 − 35 = 3. So 7 remainder 3.
 S 6 r 8 => The remainder is larger than 5. So another 5 can be shared out.
 S 8 r 2 => 5 × 8 is 40, and that is more than 38.
-T What is 100 : 8? Write it as: 3 remainder 2
+T What is 100 ÷ 8? Write it as: 3 remainder 2
 A q 12,4
 C {Quotient[100, 8], Mod[100, 8]}
 H 8 × 10 is 80. How much is left then?
@@ -117,11 +117,11 @@ S 10 r 20 => 20 are left, and 8 goes into 20 two more times.
 S 12 r 5 => 8 × 12 is right. Now take 96 from 100 again.
 T 26 children go by car. In each car there is room for 4 of them. How many cars are needed?
 A n 7
-U cars
+U cars|car
 C Ceiling[26/4]
 H How many children fit into 6 cars?
 H 24 children fit into 6 cars. What about the other two?
-W 26 : 4 = 6 remainder 2. The 2 children need a car too, so 7 cars.
+W 26 ÷ 4 = 6 remainder 2. The 2 children need a car too, so 7 cars.
 S 6 => In 6 cars there is room for 24 children. Two would have to stay at home.
 S 6.5 => There is no half of a car.
 T Which number divided by 7 is 5 remainder 4?
@@ -137,15 +137,15 @@ A w wednesday|wed
 C 30 == 4 7 + 2
 H After 7 days it is Monday again.
 H How many days of 30 are left after whole weeks?
-W 30 : 7 = 4 remainder 2. After 28 days it is Monday, two days later Wednesday.
+W 30 ÷ 7 = 4 remainder 2. After 28 days it is Monday, two days later Wednesday.
 S tuesday => 4 weeks are 28 days, and then 2 days are left and not 1.
 S thursday => 4 weeks are 28 days. Count 2 days on from Monday.
-L Always ask for the check, 5 × 7 + 3. The task with the cars shows that the answer to the question is not always the answer to the sum: talk about it. In the notebook a colon or a slash means division.
+L Always ask for the check, 5 × 7 + 3. The task with the cars shows that the answer to the question is not always the answer to the sum: talk about it. In the notebook ÷ and / both mean division. In many countries the sign for it is a colon.
 @ equal fractions|4-6|What a fraction is, and equal fractions
 G You see that 1/2, 2/4 and 50/100 are the same number.
 N Times tables
-R 3/4 means: something is cut into 4 equal parts, and 3 of them are taken. If every part is cut in two once more, there are 8 parts, and 6 of them are taken. Nothing has changed: 3/4 = 6/8. So the top and the bottom may be multiplied or divided by the same number.
-X Simplify 12/18 => 6 divides both. 12 : 6 is 2, and 18 : 6 is 3. So 2/3.
+R 3/4 means: something is cut into 4 equal parts, and 3 of them are taken. If every part is cut in two once more, there are 8 parts, and 6 of them are taken. Nothing has changed: 3/4 = 6/8. So the top and the bottom may be multiplied or divided by the same number. The top is called the numerator, the bottom the denominator.
+X Simplify 12/18 => 6 divides both. 12 ÷ 6 is 2, and 18 ÷ 6 is 3. So 2/3.
 T A pizza is cut into 8 equal pieces, and 3 are eaten. Which fraction is left?
 A f 5/8
 C 1 - 3/8
@@ -159,7 +159,7 @@ A f 3/4
 C 15/20
 H Which number divides 15 and 20?
 H Divide both by 5.
-W 15 : 5 = 3 and 20 : 5 = 4. So 3/4.
+W 15 ÷ 5 = 3 and 20 ÷ 5 = 4. So 3/4.
 S 5/10 => Top and bottom are divided, not made smaller by 10 each.
 S 1/2 => If the same is taken away from top and bottom, the fraction changes. Divide instead.
 T 2/3 = ?/12. Which number belongs at the place of the question mark?
@@ -168,6 +168,7 @@ C 12 2/3
 H By what was the 3 multiplied to get 12?
 H By 4. The top has to be multiplied by the same.
 W 3 × 4 = 12, and so 2 × 4 = 8.
+S 8/12 => Only the number above the 12 is asked for.
 S 11 => From 3 to 12 it is not + 9 but × 4.
 S 4 => 4 is what both are multiplied by. The question is for 2 × 4.
 T Which is larger, 3/5 or 5/8? Write the larger one.
@@ -179,6 +180,7 @@ W 3/5 = 24/40 and 5/8 = 25/40. So 5/8 is larger.
 S 3/5 => Larger parts are not enough: compare 24/40 and 25/40.
 T Which fraction of an hour are 45 minutes?
 A f 3/4
+U of an hour|hours|hour|h
 C 45/60
 H How many minutes has an hour?
 H 45/60. Which number divides both?
@@ -234,8 +236,8 @@ L The slip 1/2 + 1/3 = 2/5 comes back for years. Ask whether 2/5 can be right: i
 @ multiplying fractions|6-7|Multiplying and dividing by fractions
 G You multiply and divide fractions, and know why the result can be smaller or larger.
 N Equal fractions
-R Half of 3/4 is 3/8: "of" means times. Tops are multiplied with each other, and so are bottoms. Dividing by 1/4 asks how many quarters fit into it: 3 : 1/4 = 12. So dividing by a fraction is multiplying by it turned over.
-X 2/3 : 4/5 => 2/3 × 5/4 = 10/12 = 5/6
+R Half of 3/4 is 3/8: "of" means times. Tops are multiplied with each other, and so are bottoms. Dividing by 1/4 asks how many quarters fit into it: 3 ÷ 1/4 = 12. So dividing by a fraction is multiplying by it turned over.
+X 2/3 ÷ 4/5 => 2/3 × 5/4 = 10/12 = 5/6
 T What is 2/3 × 4/5?
 A f 8/15
 C 2/3 4/5
@@ -243,24 +245,24 @@ H Top times top.
 H And bottom times bottom.
 W 2 × 4 = 8 and 3 × 5 = 15: 8/15.
 S 6/8 => Here it is times and not plus.
-S 10/12 => That is 2/3 : 4/5. For times nothing is turned over.
+S 10/12 => That is 2/3 ÷ 4/5. For times nothing is turned over.
 T How much is 3/4 of 20?
 A n 15
 C 20 3/4
 H How much is 1/4 of 20?
 H 5. And three times as much?
-W 20 : 4 = 5, and 3 × 5 = 15.
+W 20 ÷ 4 = 5, and 3 × 5 = 15.
 S 5 => That is only one quarter.
 S 17 => 3/4 of 20 means three of four equal parts of 20.
-T What is 5 : 1/2?
+T What is 5 ÷ 1/2?
 A n 10
 C 5/(1/2)
 H How many halves fit into 5?
 H Two halves fit into every whole.
 W 2 halves in every whole, so 5 × 2 = 10.
-S 5/2 => That is 5 : 2. Here it is asked how many halves fit into 5.
-S 2.5 => That is 5 : 2. Here it is asked how many halves fit into 5.
-T What is 3/8 : 3/4?
+S 5/2 => That is 5 ÷ 2. Here it is asked how many halves fit into 5.
+S 2.5 => That is 5 ÷ 2. Here it is asked how many halves fit into 5.
+T What is 3/8 ÷ 3/4?
 A f 1/2
 C (3/8)/(3/4)
 H Turn the second fraction over.
@@ -270,7 +272,7 @@ S 9/32 => That is times. For division the second fraction is turned over first.
 S 2 => The first fraction was turned over. It has to be the second one.
 T A recipe needs 2/3 cup of milk. How much is needed for half of the recipe? (in cups)
 A f 1/3
-U cups
+U cups|cup|of a cup|c
 C 2/3/2
 H Half of two thirds.
 H Two things, halved, are one of them.
@@ -362,7 +364,7 @@ A n 200
 C 60/(30/100)
 H How much is 10 % of it?
 H 10 % is 20.
-W 10 % is 60 : 3 = 20, so 100 % is 200.
+W 10 % is 60 ÷ 3 = 20, so 100 % is 200.
 S 18 => That is 30 % of 60. Here 60 is the part, and the whole is wanted.
 S 78 => 60 is the part and not the whole.
 T A price rises by 10 % and then falls by 10 %. What percentage of the first price is it then?
@@ -386,7 +388,7 @@ U euros|euro|€|eur
 C 10 6/4
 H What does one notebook cost?
 H One costs 1.50 euros.
-W One costs 6 : 4 = 1.50 euros, ten cost 15 euros.
+W One costs 6 ÷ 4 = 1.50 euros, ten cost 15 euros.
 S 12 => 6 more notebooks do not cost 6 euros more. What does one cost?
 S 60 => 6 euros is the price of four and not of one.
 T Paint is mixed from blue and white in the ratio 2 : 5. How much white belongs to 6 litres of blue?
@@ -404,12 +406,12 @@ U euros|euro|€|eur
 C 35 4/7
 H How many parts are there together?
 H 7 parts, each of 5 euros.
-W 3 + 4 = 7 parts, 35 : 7 = 5. The larger share is 4 × 5 = 20 euros.
+W 3 + 4 = 7 parts, 35 ÷ 7 = 5. The larger share is 4 × 5 = 20 euros.
 S 15 => That is the smaller share.
 S 5 => That is one part. The larger share has four of them.
 T On a map of 1 : 50000 two places are 6 cm apart. How far is that really, in km?
 A n 3
-U km|kilometres|kilometers
+U km|kilometres|kilometers|kilometre|kilometer
 C 6 50000/100000
 H 1 cm on the map is 50000 cm in reality.
 H 50000 cm are 500 m.
@@ -418,11 +420,11 @@ S 30 => 50000 cm are 500 m and not 5 km.
 S 300000 => That is in cm. 100000 cm are one km.
 T 3 people paint a fence in 4 hours. How long do 6 people need if all work equally fast? (in hours)
 A n 2
-U hours|hour|h
+U hours|hour|hrs|hr|h
 C 3 4/6
 H Do more people need more time or less?
 H One alone would need 12 hours.
-W It is 12 hours of work. 12 : 6 = 2 hours.
+W It is 12 hours of work. 12 ÷ 6 = 2 hours.
 S 8 => More people are done sooner.
 L The last task is there on purpose: not everything that grows grows together. Ask for "what happens if it is twice as much" before each sum. + 4 in place of × 3 is the slip to look out for.
 @ negative numbers|6-7|Negative numbers
@@ -432,7 +434,7 @@ R On the number line it goes to the left for ever: −1, −2, −3. Adding a ne
 X −4 − (−7) => −4 + 7 = 3
 T It is −3 °C, and it gets 8 degrees warmer. What is the temperature then, in °C?
 A n 5
-U °c|degrees|°|c
+U °c|degrees celsius|degrees c|degrees|degree|celsius|°|c
 C -3 + 8
 H Go to the right from −3.
 H 3 steps to zero. And how many are left?
@@ -463,14 +465,14 @@ H Are both signs equal?
 W 7 × 6 = 42, and two equal signs give plus.
 S -42 => Two equal signs give plus.
 S -13 => That is plus and not times.
-T What is −20 : 4 + 3?
+T What is −20 ÷ 4 + 3?
 A n -2
 C -20/4 + 3
 H Dividing comes before adding.
-H −20 : 4 = −5
+H −20 ÷ 4 = −5
 W −5 + 3 = −2
 S -8 => From −5 three steps to the right.
-S 8 => −20 : 4 has two different signs, so it is −5.
+S 8 => −20 ÷ 4 has two different signs, so it is −5.
 L "Minus and minus is plus" is the source of most wrong answers here, because it is used for −6 − 5 as well. Say it in full: for times, and for two signs beside each other. A lift with floors below the ground helps many.
 @ order of operations|5-7|Which part comes first
 G You know what is calculated first when there are several signs.
@@ -506,13 +508,13 @@ H 3² = 9
 W 3² = 9, and 2 × 9 = 18.
 S 36 => That is (2 × 3)². The power belongs only to the 3.
 S 12 => 3² is 3 × 3 and not 3 × 2.
-T What is 24 : 4 × 3?
+T What is 24 ÷ 4 × 3?
 A n 18
 C 24/4 3
 H Times and divided by have the same rank.
-H Go from the left to the right: 24 : 4
-W 24 : 4 = 6, and 6 × 3 = 18.
-S 2 => That is 24 : (4 × 3). Go from the left to the right.
+H Go from the left to the right: 24 ÷ 4
+W 24 ÷ 4 = 6, and 6 × 3 = 18.
+S 2 => That is 24 ÷ (4 × 3). Go from the left to the right.
 L Words such as BODMAS or PEMDAS mislead: they sound as if division came before multiplication. Let them put brackets into 3 + 4 × 5 so that something else comes out.
 @ area and perimeter|4-6|Area and perimeter
 G You tell the line around a figure from the area inside, and work out both.
@@ -542,8 +544,8 @@ A n 81
 U m²|m2|m^2|square metres|square meters|sq m
 C (36/4)^2
 H How long is one side?
-H All four sides are equal: 36 : 4
-W A side is 36 : 4 = 9 m long, and 9 × 9 = 81 m².
+H All four sides are equal: 36 ÷ 4
+W A side is 36 ÷ 4 = 9 m long, and 9 × 9 = 81 m².
 S 9 => That is one side.
 S 1296 => 36 m is the way around all four sides, and not one side.
 T A triangle has a base of 10 cm and a height of 6 cm. What is its area, in cm²?
@@ -709,7 +711,7 @@ R In a triangle with a right angle the squares upon the two short sides are toge
 X Short sides of 6 cm and 8 cm => 36 + 64 = 100, and √100 = 10 cm.
 T The two short sides are 3 cm and 4 cm. How long is the longest one, in cm?
 A n 5
-U cm
+U cm|centimetres|centimeters|centimetre|centimeter
 C Sqrt[3^2 + 4^2]
 H Square both sides and add.
 H 9 + 16 = 25
@@ -718,7 +720,7 @@ S 7 => The sides themselves cannot be added. The straight way is shorter.
 S 25 => That is c². The root is still missing.
 T The longest side is 13 cm, and one short side is 5 cm. How long is the other one, in cm?
 A n 12
-U cm
+U cm|centimetres|centimeters|centimetre|centimeter
 C Sqrt[13^2 - 5^2]
 H Which of them is c?
 H 169 − 25 = 144
@@ -728,7 +730,7 @@ S 144 => The root is still missing.
 S 13.93 => The longest side is given already. So it is c² − a².
 T A ladder of 2.5 m stands 0.7 m from the wall. How high does it reach, in m?
 A n 24/10
-U m
+U m|metres|meters|metre|meter
 C Sqrt[(25/10)^2 - (7/10)^2]
 H The ladder is the longest side.
 H 6.25 − 0.49 = 5.76
@@ -758,15 +760,15 @@ R However large a circle is: the way around is always 3.14159... times as long a
 X r = 3 cm => Around: 2 × 3.14 × 3 = 18.8 cm. Inside: 3.14 × 9 = 28.3 cm².
 T A circle has a diameter of 14 cm. What is its radius, in cm?
 A n 7
-U cm
+U cm|centimetres|centimeters|centimetre|centimeter
 C 14/2
 H The diameter goes through the middle, from edge to edge.
 H Half of it.
-W 14 : 2 = 7 cm
+W 14 ÷ 2 = 7 cm
 S 28 => The radius is shorter than the diameter.
 T What is the circumference of a circle with radius 5 cm, in cm? Round to one place.
 A d 31.4 ; 1
-U cm
+U cm|centimetres|centimeters|centimetre|centimeter
 C 2 Pi 5
 H Circumference: 2 π r
 H 2 × 3.14159 × 5
@@ -804,13 +806,13 @@ L Measure first: cans, plates and a tape. Whoever has found 3.1 or 3.2 alone doe
 G You find the mean and the median and know when they differ.
 N Division
 R For the mean everything is put together and shared out equally. For the median the numbers are put in order, and the one in the middle is taken; with an even number of them the middle of the two middle ones. One very large number pulls the mean up and leaves the median alone.
-X 2, 3, 10 => Mean: 15 : 3 = 5. Median: 3.
+X 2, 3, 10 => Mean: 15 ÷ 3 = 5. Median: 3.
 T What is the mean of 4, 8, 6 and 10?
 A n 7
 C Mean[{4, 8, 6, 10}]
 H Add them all up.
-H 28 : 4
-W 28 : 4 = 7
+H 28 ÷ 4
+W 28 ÷ 4 = 7
 S 28 => That is the sum. It has to be shared out among the four.
 T What is the median of 7, 1, 9, 3 and 5?
 A n 5
@@ -824,18 +826,18 @@ A n 11/2
 C Median[{2, 4, 7, 20}]
 H There are two in the middle.
 H Halfway between 4 and 7.
-W (4 + 7) : 2 = 5.5
+W (4 + 7) ÷ 2 = 5.5
 S 8.25 => That is the mean.
 S 4 => There are two in the middle: 4 and 7.
 S 7 => There are two in the middle: 4 and 7.
 T After three tests Ben has a mean of 80 points. How many points does he need in the fourth for a mean of 85?
 A n 100
-U points
+U points|point|pts
 C 4 85 - 3 80
 H How many points does he have altogether after three tests?
 H 240. And how many must there be after four?
 W 4 × 85 = 340, and 340 − 240 = 100 points.
-S 90 => (80 + 90) : 2 is 85, but the 80 count for three tests.
+S 90 => (80 + 90) ÷ 2 is 85, but the 80 count for three tests.
 S 85 => Then the mean would be a little above 80.
 T Five people earn 2, 2, 3, 3 and 40 thousand a month. Which says more about most of them, mean or median?
 A w median|the median
@@ -937,6 +939,7 @@ S 1/2, -2 => −b is +3 here.
 S 4, -1 => Divide by 2a, which is 4, and not by 2.
 T How many solutions does x² + 2x + 5 = 0 have among the real numbers?
 A n 0
+U solutions|solution|real solutions
 C Length[Solve[x^2 + 2 x + 5 == 0, x, Reals]]
 H What stands under the root in the formula?
 H 4 − 20

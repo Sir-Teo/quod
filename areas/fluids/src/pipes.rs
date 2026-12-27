@@ -96,7 +96,7 @@ fn line(cx: &mut Cx, c: &Expr, d: f64) -> R<Line> {
     let (e, k) = (roughness(cx, c), fittings(cx, c));
     if e > 0.05 * d { return cx.refuse(No::Unsupported, "The pipe is too thin for this roughness: the formula holds up to a twentieth of the diameter") }
     if d > 20.0 || l > 1e7 { return cx.refuse(No::Unsupported, "Pipes are taken here up to 20 m wide and 10000 km long") }
-    Ok(Line { f, d, l, e, k, rise: num(c, "rise").unwrap_or(0.0) })
+    Ok(Line { f, d, l, e, k, rise: num(c, "rise").unwrap_or(0.0) - num(c, "fall").unwrap_or(0.0) })
 }
 fn area(d: f64) -> f64 { PI * d * d / 4.0 }
 fn pressure(p: f64, us: bool) -> Expr {
@@ -139,16 +139,42 @@ pub fn drop(cx: &mut Cx, a: &[Expr]) -> R {
     let d = need(cx, c, "diameter")?;
     if get(c, "drop").is_some() { return cx.refuse(No::Input, "The pressure drop is given already. Ask for the flow instead") }
     let v = match (num(c, "flow"), num(c, "speed")) { (Some(q), None) => q / area(d), (None, Some(v)) => v, _ => return cx.refuse(No::Input, "How much flows, or how fast? Give one of the two, as in: 2 L/s through 50 m of 40 mm pipe") };
-    let l = line(cx, c, d)?;
+    // Without a density the loss is known only where the flow is smooth, because there it does not matter
+    let guess = get(c, "viscosity").is_some() && get(c, "density").is_none();
+    let full = if guess { Expr::list(c.args().iter().cloned().chain([crate::read::rule("density", quantity(Expr::from(900), "kg/m^3"))]).collect()) } else { c.clone() };
+    let l = line(cx, &full, d)?;
+    if guess {
+        if l.re(v) >= CALM / 2.0 || l.rise != 0.0 { return cx.refuse(No::Input, "The density of the fluid is missing, as in density 900 kg/m3. Only for a slow, smooth flow on the level it does not matter") }
+        cx.note("Smooth flow: the loss does not depend on the density, which is not given. To see that it is smooth, 900 kg/m\u{b3} is taken");
+    }
     let p = l.loss(v) + l.climb();
     if v > 340.0 || !l.f.gas && v > 50.0 { return cx.refuse(No::Unsupported, say!("The fluid would run at {v}, which no pipe does. One of the figures may have the wrong unit", v = speed(v, false))) }
     thin(cx, &l, p)?;
     kind(cx, l.re(v));
     if l.rise > 0.0 { cx.note(say!("Of this {p} is for the height", p = pressure(l.climb(), us))) }
-    cx.note(say!("The fluid runs at {v}. The loss is worth {h} of height", v = speed(v, us), h = metres(p / l.f.d / G, us)));
+    if l.rise < 0.0 { cx.note(say!("The friction takes {f}, and the way down gives {g}{end}", f = pressure(l.loss(v), us), g = pressure(-l.climb(), us), end = if p < 0.0 { ". So the pressure at the end is higher than at the beginning, which the minus says" } else { "" })) }
+    cx.note(say!("The fluid runs at {v}. The friction is worth {h} of height", v = speed(v, us), h = metres(l.loss(v) / l.f.d / G, us)));
     cx.note(INSIDE);
     cx.note(BY);
     done(pressure(p, us))
+}
+/// The same loss as a height of the fluid, which is what a pump has to add. The height of the ground is not in it.
+pub fn head_loss(cx: &mut Cx, a: &[Expr]) -> R {
+    let c = &a[0];
+    let us = american(c);
+    let d = need(cx, c, "diameter")?;
+    if get(c, "drop").is_some() { return cx.refuse(No::Input, "The loss is given already as a pressure. Ask for the flow instead, or for this pressure in metres of head") }
+    let v = match (num(c, "flow"), num(c, "speed")) { (Some(q), None) => q / area(d), (None, Some(v)) => v, _ => return cx.refuse(No::Input, "How much flows, or how fast? Give one of the two, as in: 2 L/s through 50 m of 40 mm pipe") };
+    let l = line(cx, c, d)?;
+    if v > 340.0 || !l.f.gas && v > 50.0 { return cx.refuse(No::Unsupported, say!("The fluid would run at {v}, which no pipe does. One of the figures may have the wrong unit", v = speed(v, false))) }
+    let p = l.loss(v);
+    thin(cx, &l, p)?;
+    kind(cx, l.re(v));
+    cx.note(say!("The fluid runs at {v}. The loss is {p}, given here as the height of a column of the fluid", v = speed(v, us), p = pressure(p, us)));
+    if l.rise != 0.0 { cx.note("Only the friction counts here. The height between the two ends comes on top") }
+    cx.note(INSIDE);
+    cx.note(BY);
+    done(metres(p / l.f.d / G, us))
 }
 pub fn through(cx: &mut Cx, a: &[Expr]) -> R {
     let c = &a[0];
@@ -161,7 +187,7 @@ pub fn through(cx: &mut Cx, a: &[Expr]) -> R {
     let v = l.speed(p - l.climb());
     if v > 340.0 || !l.f.gas && v > 50.0 { return cx.refuse(No::Unsupported, "The fluid would run faster than any pipe allows. The pressure drop has to be the one between the ends of this pipe") }
     kind(cx, l.re(v));
-    cx.note(say!("It runs at {v}", v = speed(v, us)));
+    cx.note(say!("It runs at {v}. All of the pressure is taken to be used up in this pipe, as when its end is open. Taps, meters and other pipes on the way leave less", v = speed(v, us)));
     cx.note(INSIDE);
     cx.note(BY);
     done(flow(v * area(d), us))
@@ -225,6 +251,7 @@ pub fn power(cx: &mut Cx, a: &[Expr]) -> R {
     let p = match (num(c, "head"), num(c, "pressure")) { (Some(h), None) => d * G * (h + num(c, "loss").unwrap_or(0.0)), (None, Some(p)) => p, _ => return cx.refuse(No::Input, "To what height, or to what pressure? Give one of the two, as in: 10 m3/h to 20 m") };
     if ["speed", "new speed", "power", "height", "suction", "time"].iter().any(|n| get(c, n).is_some()) { return cx.refuse(No::Input, "This needs only the flow, the head or the pressure, and the efficiency") }
     let good = num(c, "efficiency");
+    if good.is_some_and(|x| x > 1.0) { return cx.refuse(No::Input, "An efficiency above 100 % would be a pump that gives more than goes into it") }
     let shown = |w: f64| if us { of(w / 745.6998715822702, 3, "hp") } else { watts(w) };
     let w = q * p / good.unwrap_or(1.0);
     if good.is_none() { cx.note(say!("Without losses. Real pumps take more: with an efficiency of 60 % it is {w}", w = shown(w / 0.6))) }
@@ -237,6 +264,36 @@ pub fn head(cx: &mut Cx, a: &[Expr]) -> R {
     let us = american(&Expr::list(a.to_vec()));
     cx.note("For water at 20 \u{b0}C");
     done(metres(x / d / G, us))
+}
+/// Water that speeds up in the narrow part of a tube loses pressure there, by Bernoulli, and that tells how much flows.
+pub fn venturi(cx: &mut Cx, a: &[Expr]) -> R {
+    let c = &a[0];
+    let us = american(c);
+    let (wide, thin, p) = (need(cx, c, "inlet")?, need(cx, c, "throat")?, need(cx, c, "drop")?);
+    if thin >= wide { return cx.refuse(No::Input, "The throat has to be narrower than the inlet") }
+    let d = match num(c, "density") { Some(d) if d > 0.0 => d, _ => { cx.note("For water at 20 \u{b0}C"); 1.0 / steam::at(101325.0, 293.15).map_or(1e-3, |s| s.v) } };
+    let v = (2.0 * p / d / (1.0 - (thin / wide).powi(4))).sqrt();
+    if v > 100.0 { return cx.refuse(No::Unsupported, say!("The fluid would run at {v} in the throat. This is for liquids and speeds up to 100 m/s", v = speed(v, false))) }
+    let k = num(c, "coefficient");
+    if k.is_none() { cx.note("Without friction. A real meter passes a little less: multiply with the discharge coefficient on its sheet, or add it to the question, as in coefficient 0.98") }
+    cx.note(say!("Without friction it would run at {v} in the throat and at {w} before it", v = speed(v, us), w = speed(v * (thin / wide).powi(2), us)));
+    done(flow(k.unwrap_or(1.0) * v * area(thin), us))
+}
+/// What the water presses with at the bottom, beside the air above it.
+pub fn bottom(cx: &mut Cx, a: &[Expr]) -> R {
+    let us = american(&Expr::list(a.to_vec()));
+    let Some(h) = si(&a[0]).filter(|h| *h >= 0.0 && *h <= 11_000.0) else { return cx.refuse(No::Input, "The depth has to be between 0 and 11 km, the deepest place of the sea") };
+    let p = 1000.0 * G * h;
+    cx.note(say!("This is what the water adds. With the air above it the pressure is {all}", all = pressure(p + 101325.0, us)));
+    cx.note("Fresh water of 1000 kg/m\u{b3}. Salt water adds 2 to 3 % more. How wide the pool is does not matter");
+    done(pressure(p, us))
+}
+/// The same flow in a pipe of another width: twice as wide, a quarter as fast.
+pub fn narrows(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some(v), Some(b), Some(c)) = (si(&a[0]), si(&a[1]), si(&a[2])) else { return cx.refuse(No::Input, "This needs a speed and two diameters") };
+    if b <= 0.0 || c <= 0.0 { return cx.refuse(No::Input, "The diameters have to be above 0") }
+    cx.note("As much flows out as flows in, so the speed goes with one over the square of the diameter. Both pipes run full, and nothing branches off");
+    done(speed(v * (b / c).powi(2), american(&Expr::list(a.to_vec()))))
 }
 /// Twice as fast: twice the flow, four times the head, eight times the power.
 pub fn laws(cx: &mut Cx, a: &[Expr]) -> R {
@@ -259,14 +316,22 @@ pub fn npsh(cx: &mut Cx, a: &[Expr]) -> R {
     let c = &a[0];
     let t = num(c, "temperature").unwrap_or(293.15);
     if !(273.15..=373.15).contains(&t) { return cx.refuse(No::Unsupported, "Water in an open tank is between 0 and 100 \u{b0}C") }
-    let lift = match (num(c, "suction"), num(c, "head")) { (Some(l), None) | (None, Some(l)) => l, (None, None) => 0.0, _ => return cx.refuse(No::Input, "Give one height, the one from the water up to the pump") };
+    // Water above the pump helps it, water below has to be lifted: a height alone does not say which
+    let lift = match (num(c, "suction"), num(c, "flooded"), num(c, "head")) {
+        (Some(l), None, None) => l,
+        (None, Some(h), None) => -h,
+        (None, None, None) => 0.0,
+        (None, None, Some(_)) => return cx.refuse(No::Input, "Say where the water stands: suction lift 3 m if it is below the pump, or 3 m above the pump"),
+        _ => return cx.refuse(No::Input, "Give one height, the one between the water and the pump"),
+    };
     let p = match (num(c, "pressure"), get(c, "height")) { (Some(p), None) => p, (None, None) => { cx.note("The tank is open, at the sea. In the mountains less is left: add the height, as in 1500 m altitude"); 101325.0 } (None, Some(h)) => { let p = cx.value(&Expr::call("AirPressure", vec![h.clone()]))?; match si(&p) { Some(p) => p, None => return cx.refuse(No::Unsupported, "The air pressure at this height is not known") } } _ => return cx.refuse(No::Input, "Give the pressure on the water or the height of the place, and not both") };
     if get(c, "temperature").is_none() { cx.note("For water at 20 \u{b0}C") }
     let d = 1.0 / steam::at(p.max(steam::boils_under(t)), t).map_or(1e-3, |s| s.v);
     let left = (p - steam::boils_under(t)) / d / G - lift - num(c, "loss").unwrap_or(0.0);
     if get(c, "loss").is_none() { cx.note("The losses in the suction pipe still have to be taken off: add them, as in loss 1 m") }
     if left <= 0.0 { return cx.refuse(No::Undefined, "Nothing is left: the water would boil in the pipe before it reaches the pump. A pump cannot suck water that high, however strong it is") }
-    cx.note("This is the NPSH available. It has to be larger than the NPSH required on the sheet of the pump, or the pump cavitates. The height is the one from the water up to the pump");
+    cx.note("This is the NPSH available. It has to be larger than the NPSH required on the sheet of the pump, or the pump cavitates");
+    cx.note(if lift > 0.0 { "The water stands below the pump and has to be lifted, which takes this height off" } else if lift < 0.0 { "The water stands above the pump, which adds this height" } else { "The water stands as high as the pump. Add a height: suction lift 3 m, or 3 m above the pump" });
     done(metres(left, american(c)))
 }
 /// The knock when a valve is shut at once: density times speed of sound times the change of the speed.
@@ -309,6 +374,12 @@ pub fn jet(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("By Torricelli: as fast as something that has fallen from the surface to the hole. Friction takes a few percent");
     done(speed((2.0 * G * h).sqrt(), american(&Expr::list(a.to_vec()))))
 }
+/// Water that a pressure drives through an opening into the air.
+pub fn nozzle(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(p) = si(&a[0]).filter(|p| *p >= 0.0 && *p <= 1e8) else { return cx.refuse(No::Input, "The pressure has to be between 0 and 1000 bar above that of the air") };
+    cx.note("Counted as a gauge shows it, above the pressure of the air. It is the pressure right behind the opening while the water runs, and nothing is lost: at a tap most of it is used up in the pipes and in the valve, so real jets are slower");
+    done(speed((2.0 * p / 998.2).sqrt(), american(&Expr::list(a.to_vec()))))
+}
 pub fn drain(cx: &mut Cx, a: &[Expr]) -> R {
     let c = &a[0];
     let (o, h, d) = (need(cx, c, "hole")?, need(cx, c, "height")?, need(cx, c, "diameter")?);
@@ -330,7 +401,7 @@ pub fn chart(cx: &mut Cx, a: &[Expr]) -> R {
     let unit = |q: f64| if most * area(d) < 1e-3 { q * 6e4 } else { q * 1e3 };
     let at = |v: f64| [unit(v * area(d)), (l.loss(v) + l.climb()) / 1e5];
     let end = at(most);
-    let mut p = Picture::new([0.0, end[0]], [0.0, end[1] * 1.05]).option("axes", Expr::sym("True")).option("stretch", Expr::sym("True")).line((0..=n).map(|k| at(most * k as f64 / n as f64)), "series1", 2.0);
+    let mut p = Picture::new([0.0, end[0]], [at(0.0)[1].min(0.0), end[1].max(0.0) * 1.05]).option("axes", Expr::sym("True")).option("stretch", Expr::sym("True")).line((0..=n).map(|k| at(most * k as f64 / n as f64)), "series1", 2.0);
     if num(c, "flow").or(num(c, "speed")).is_some() { p = p.disc(at(most / 1.5), 0.012 * end[0], "bad") }
     cx.note(BY);
     done(p.text([end[0] * 0.02, end[1]], "bar", "dim", 1).text([end[0], end[1] * 0.02], if most * area(d) < 1e-3 { "L/min" } else { "L/s" }, "dim", -1).say("The pressure that the pipe takes against the flow. Twice the flow costs nearly four times the pressure").done())
