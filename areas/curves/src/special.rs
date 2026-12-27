@@ -1,6 +1,6 @@
 //! Special functions that the kernel does not have, zeros of those it has, and where functions of a complex number jump.
 use crate::tool::*;
-use quod_area::{say, Basis, Cx, No, R};
+use quod_area::{say, Basis, Cx, No, Out, R};
 use quod_expr::Expr;
 use quod_num::{Int, Rat};
 use std::f64::consts::PI;
@@ -71,6 +71,14 @@ pub fn bessel_j(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("Zeros are counted from the first one above 0. A drum sounds at tones that go with these numbers");
     // The first zero of J_n lies above n, and two zeros are always more than 2 apart
     crossing(cx, "BesselJ[n, x]", &[("n", &a[0])], n.max(0.5), 0.5, k)
+}
+pub fn bessel_js(cx: &mut Cx, a: &[Expr]) -> R {
+    let n = order(cx, &a[0])?;
+    let Some(most) = a[1].as_i64().filter(|k| (1..=50).contains(k)) else { return cx.refuse(No::Input, "This gives from 1 to 50 zeros at once") };
+    cx.note("There is no last one: these are the first above 0. A drum sounds at tones that go with these numbers");
+    let mut v = vec![];
+    for k in 1..=most { match crossing(cx, "BesselJ[n, x]", &[("n", &a[0])], n.max(0.5), 0.5, k)? { Out::Done(x) => v.push(x), other => return Ok(other) } }
+    done(list(v))
 }
 pub fn bessel_y(cx: &mut Cx, a: &[Expr]) -> R {
     let (n, k) = (order(cx, &a[0])?, count(cx, &a[1], 200)?);

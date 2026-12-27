@@ -317,8 +317,9 @@ pub fn inside(cx: &mut Cx, a: &[Expr]) -> R {
         return Ok(Out::Done(Expr::bool(true)));
     }
     if is(cx, "Equal") {
-        cx.note("The point lies exactly on the circle, which does not count as inside");
-        return Ok(Out::Done(Expr::bool(false)));
+        // The same rule as for every other shape, see RegionMember
+        cx.note("The point lies exactly on the edge, which counts as part of the circle here");
+        return Ok(Out::Done(Expr::bool(true)));
     }
     if is(cx, "Less") { Ok(Out::Done(Expr::bool(false))) } else { cx.refuse(No::Unsupported, "It cannot be told whether this point lies inside or outside") }
 }

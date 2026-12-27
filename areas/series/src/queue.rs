@@ -15,7 +15,7 @@ const TIMES: [(&str, i64, &[&str]); 5] = [("s", 1, &["second", "seconds", "sec",
 pub fn rate(t: &str) -> Option<Expr> {
     let t = fold(t.trim());
     let t = t.replace('/', " per ");
-    let gone = ["customers", "customer", "calls", "call", "people", "persons", "person", "patients", "patient", "cars", "jobs", "job", "requests", "request", "arrivals", "arrive", "arrives", "clients", "client", "guests", "visitors", "trucks", "ships", "orders", "tickets", "passengers", "students", "about", "on", "average", "a", "an", "each", "takes", "take", "it", "every", "one", "per", "comes", "come", "come", "in", "of", "can", "be", "served", "serves", "to", "serve", "lasts", "the", "for", "is", "are", "enter", "enters", "service", "server"];
+    let gone = ["customers", "customer", "calls", "call", "people", "persons", "person", "patients", "patient", "cars", "jobs", "job", "requests", "request", "arrivals", "arrive", "arrives", "clients", "client", "guests", "visitors", "trucks", "ships", "orders", "tickets", "passengers", "students", "about", "at", "on", "average", "a", "an", "each", "takes", "take", "it", "every", "one", "per", "comes", "come", "come", "in", "of", "can", "be", "served", "serves", "to", "serve", "lasts", "the", "for", "is", "are", "enter", "enters", "service", "server", "agent", "agents", "handles", "handled", "machine", "clerk"];
     let w: Vec<&str> = t.split_whitespace().collect();
     // "every 5 minutes", "takes 5 minutes", "5 minutes" is a time for one; "10 an hour" and "10 per hour" are many in a time
     let left: Vec<&str> = w.iter().copied().filter(|w| !gone.contains(w)).collect();

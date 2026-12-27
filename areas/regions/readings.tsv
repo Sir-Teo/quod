@@ -1,13 +1,20 @@
 area of a plot of land with corners (0,0), (30,0), (30,20), (0,25) m	LandArea[{{Quantity[0, "m"], Quantity[0, "m"]}, {Quantity[30, "m"], Quantity[0, "m"]}, {Quantity[30, "m"], Quantity[20, "m"]}, {Quantity[0, "m"], Quantity[25, "m"]}}]	Centre ; Fence all around ; In acres ; In hectares ; Plan
 how big is my garden with corners (0,0), (12,0), (12,8), (6,11), (0,8) m	LandArea[{{Quantity[0, "m"], Quantity[0, "m"]}, {Quantity[12, "m"], Quantity[0, "m"]}, {Quantity[12, "m"], Quantity[8, "m"]}, {Quantity[6, "m"], Quantity[11, "m"]}, {Quantity[0, "m"], Quantity[8, "m"]}}]	Centre ; Fence all around ; In acres ; In hectares ; Plan
+corners of my land are (0,0), (100,0), (100,50), (0,50). how big is it	LandArea[{{0, 0}, {100, 0}, {100, 50}, {0, 50}}]	Centre ; Fence all around ; Plan
 area of a field with corners (0 ft, 0 ft), (100 ft, 0 ft), (80 ft, 50 ft)	LandArea[{{Quantity[0, "ft"], Quantity[0, "ft"]}, {Quantity[100, "ft"], Quantity[0, "ft"]}, {Quantity[80, "ft"], Quantity[50, "ft"]}}]	Centre ; Fence all around ; In acres ; In hectares ; Plan
 acreage of a field with corners (0,0), (660,0), (660,660), (0,660) ft	LandAcres[{{Quantity[0, "ft"], Quantity[0, "ft"]}, {Quantity[660, "ft"], Quantity[0, "ft"]}, {Quantity[660, "ft"], Quantity[660, "ft"]}, {Quantity[0, "ft"], Quantity[660, "ft"]}}]	Area ; Plan
 area of a field with corners (0,0), (300,0), (0,200) m in hectares	LandHectares[{{Quantity[0, "m"], Quantity[0, "m"]}, {Quantity[300, "m"], Quantity[0, "m"]}, {Quantity[0, "m"], Quantity[200, "m"]}}]	Area ; Plan
 how many square feet is a room with corners (0,0), (12,0), (12,10), (0,10) ft	LandSquareFeet[{{Quantity[0, "ft"], Quantity[0, "ft"]}, {Quantity[12, "ft"], Quantity[0, "ft"]}, {Quantity[12, "ft"], Quantity[10, "ft"]}, {Quantity[0, "ft"], Quantity[10, "ft"]}}]	Area ; Plan
 how many square metres is a room with corners (0,0), (6,0), (6,3), (3,3), (3,5), (0,5) m	LandSquareMetres[{{Quantity[0, "m"], Quantity[0, "m"]}, {Quantity[6, "m"], Quantity[0, "m"]}, {Quantity[6, "m"], Quantity[3, "m"]}, {Quantity[3, "m"], Quantity[3, "m"]}, {Quantity[3, "m"], Quantity[5, "m"]}, {Quantity[0, "m"], Quantity[5, "m"]}}]	Area ; Plan
+how many acres is a rectangular plot of 660 ft by 66 ft	RectangularLand[Quantity[660, "ft"], Quantity[66, "ft"], "acre"]	
+how big is a plot of 300 ft by 200 m in hectares	RectangularLand[Quantity[300, "ft"], Quantity[200, "m"], "ha"]	
+field 60m x 40m in are	RectangularLand[Quantity[60, "m"], Quantity[40, "m"], "are"]	
+area of a triangular field with sides 30 m, 40 m and 50 m	TriangularLand[Quantity[30, "m"], Quantity[40, "m"], Quantity[50, "m"]]	
+is the quadrilateral (0,0), (4,0), (1,1), (0,4) convex	PlotConvexQ[{{0, 0}, {4, 0}, {1, 1}, {0, 4}}]	Picture
 draw a field with corners (0,0), (100,0), (80,50) m	LandPlan[{{Quantity[0, "m"], Quantity[0, "m"]}, {Quantity[100, "m"], Quantity[0, "m"]}, {Quantity[80, "m"], Quantity[50, "m"]}}]	
 area of the triangle (0,0), (4,0), (4,3) cm	MeasuredPolygonArea[{{Quantity[0, "cm"], Quantity[0, "cm"]}, {Quantity[4, "cm"], Quantity[0, "cm"]}, {Quantity[4, "cm"], Quantity[3, "cm"]}}]	Plan
 perimeter of the triangle (0,0), (4,0), (4,3) cm	MeasuredPolygonPerimeter[{{Quantity[0, "cm"], Quantity[0, "cm"]}, {Quantity[4, "cm"], Quantity[0, "cm"]}, {Quantity[4, "cm"], Quantity[3, "cm"]}}]	Plan
+how long a fence do i need around a plot with corners (0,0), (20,0), (20,15) m	FenceLength[{{Quantity[0, "m"], Quantity[0, "m"]}, {Quantity[20, "m"], Quantity[0, "m"]}, {Quantity[20, "m"], Quantity[15, "m"]}}]	Area ; Plan
 how long is the fence around a field with corners (0,0), (40,0), (40,30) m	FenceLength[{{Quantity[0, "m"], Quantity[0, "m"]}, {Quantity[40, "m"], Quantity[0, "m"]}, {Quantity[40, "m"], Quantity[30, "m"]}}]	Area ; Plan
 perimeter of a plot with corners (0,0), (30,0), (30,20), (0,25)	FenceLength[{{0, 0}, {30, 0}, {30, 20}, {0, 25}}]	Area ; As a decimal ; Plan
 centroid of the polygon (0,0), (4,0), (4,4), (0,4)	LandCentre[{{0, 0}, {4, 0}, {4, 4}, {0, 4}}]	Plan
@@ -17,6 +24,10 @@ area of a field with sides 30 m, 40 m, 40 m, 30 m and diagonal 50 m	LandFromDiag
 is (1,2) inside the polygon (0,0), (4,0), (4,4), (0,4)	RegionMember[Polygon[{{0, 0}, {4, 0}, {4, 4}, {0, 4}}], {1, 2}]	Distance ; Picture
 is the point (3,3) in the triangle (0,0), (4,0), (0,4)	RegionMember[Polygon[{{0, 0}, {4, 0}, {0, 4}}], {3, 3}]	Distance ; Picture
 is (1,1,1) inside the box from (0,0,0) to (1,2,3)	RegionMember[Cuboid[{0, 0, 0}, {1, 2, 3}], {1, 1, 1}]	Distance ; Picture
+is (3,3) inside the polygon (0,0), (6,0), (6,6), (0,6) with a hole (2,2), (4,2), (4,4), (2,4)	RegionMember[RegionDifference[Polygon[{{0, 0}, {6, 0}, {6, 6}, {0, 6}}], Polygon[{{2, 2}, {4, 2}, {4, 4}, {2, 4}}]], {3, 3}]	Picture
+(1,1) in (0,0),(2,0),(2,2),(0,2)?	CornersContain[{{0, 0}, {2, 0}, {2, 2}, {0, 2}}, {1, 1}]	Picture
+is (3,3) inside (0,0), (4,0), (0,4)	CornersContain[{{0, 0}, {4, 0}, {0, 4}}, {3, 3}]	Picture
+what is the overlap of the squares (0,0),(2,0),(2,2),(0,2) and (1,1),(3,1),(3,3),(1,3)	FigureOverlap[Polygon[{{0, 0}, {2, 0}, {2, 2}, {0, 2}}], Polygon[{{1, 1}, {3, 1}, {3, 3}, {1, 3}}]]	Both together ; Picture
 is (1,1) outside the triangle (0,0), (4,0), (0,4)	RegionOutsideQ[Polygon[{{0, 0}, {4, 0}, {0, 4}}], {1, 1}]	Distance ; Picture
 is (5,1) outside the rectangle from (0,0) to (4,3)	RegionOutsideQ[Rectangle[{0, 0}, {4, 3}], {5, 1}]	Distance ; Picture
 is (3,4) on the circle with centre (0,0) and radius 5	RegionEdgeQ[Disk[{0, 0}, 5], {3, 4}]	Distance ; Picture
@@ -31,11 +42,13 @@ volume of the tetrahedron with corners (0,0,0), (1,0,0), (0,1,0), (0,0,1)	Volume
 surface area of the box from (0,0,0) to (1,2,3)	SurfaceArea[Cuboid[{0, 0, 0}, {1, 2, 3}]]	
 length of the path (0,0), (3,4), (3,10)	CharacterCount[{"the path (0,0), (3,4), (3,10)"}] ; RegionMeasure[Line[{{0, 0}, {3, 4}, {3, 10}}]]	
 bounding box of the polygon (0,0), (4,1), (2,5)	RegionBounds[Polygon[{{0, 0}, {4, 1}, {2, 5}}]]	
+bounding box (1,5),(-2,3),(4,-1)	PointBounds[{{1, 5}, {-2, 3}, {4, -1}}]	
 draw the circle with centre (1,2) and radius 3	RegionPicture[Disk[{1, 2}, 3], None]	
 overlap of two circles with radii 1 and 1 distance 1	CircleOverlap[1, 1, 1]	As a decimal ; Picture
 area of overlap of circles of radius 3 m and 4 m whose centres are 5 m apart	CircleOverlap[Quantity[3, "m"], Quantity[4, "m"], Quantity[5, "m"]]	As a decimal ; Picture
 overlap of two circles of radius 1 whose centres are 1 apart	EqualCircleOverlap[1, 1]	As a decimal ; Picture
 which shop is nearest to (2,3): baker (1,1), butcher (5,5), market (3,2)	NearestPlace[{"baker" -> {1, 1}, "butcher" -> {5, 5}, "market" -> {3, 2}}, {2, 3}]	In order ; Plan
+which of these points is closest to (1,1): (0,0), (2,3), (1,2)	NearestPlace[{{0, 0}, {2, 3}, {1, 2}}, {1, 1}]	In order ; Plan
 nearest point to (0,0) among (3,4), (1,1), (-2,0)	NearestPlace[{{3, 4}, {1, 1}, {-2, 0}}, {0, 0}]	In order ; Plan
 how far are baker (4,5), school (1,2) from (1,1)	PlacesByDistance[{"baker" -> {4, 5}, "school" -> {1, 2}}, {1, 1}]	
 closest pair of points among (0,0), (5,5), (1,1), (9,2)	ClosestPair[{{0, 0}, {5, 5}, {1, 1}, {9, 2}}]	
@@ -44,7 +57,9 @@ convex hull of (0,0), (1,0), (1,1), (0,1), (0.5,0.5)	ConvexHull[{{0, 0}, {1, 0},
 area of the convex hull of (0,0), (4,0), (4,3), (2,1)	HullArea[{{0, 0}, {4, 0}, {4, 3}, {2, 1}}]	
 smallest circle around (0,0), (4,0), (0,3)	SmallestCircle[{{0, 0}, {4, 0}, {0, 3}}]	Picture
 voronoi diagram of (0,0), (4,0), (4,3), (0,3), (1,1)	VoronoiPlot[{{0, 0}, {4, 0}, {4, 3}, {0, 3}, {1, 1}}]	Size of the cells
+triangulate the polygon (0,0), (4,0), (4,3)	PolygonTriangles[{{0, 0}, {4, 0}, {4, 3}}]	
 how many lattice points are inside the triangle (0,0), (4,0), (0,3)	GridPoints[{{0, 0}, {4, 0}, {0, 3}}]	
+pick's theorem 10 interior 8 boundary	PickArea[10, 8]	
 volume of a truncated icosahedron with edge 1	PolyhedronVolume["truncated icosahedron", 1]	As a decimal ; Faces, edges, corners ; Picture ; Surface
 volume of a rhombic dodecahedron with edge 3 cm	PolyhedronVolume["rhombic dodecahedron", Quantity[3, "cm"]]	As a decimal ; Faces, edges, corners ; Picture ; Surface
 surface area of a cuboctahedron with edge 1	PolyhedronSurface["cuboctahedron", 1]	As a decimal ; Picture ; Volume

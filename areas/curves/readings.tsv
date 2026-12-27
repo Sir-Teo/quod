@@ -13,7 +13,16 @@ draw a lissajous curve with frequencies 3 and 2	LissajousPlot[3, 2, 0]
 draw a hypocycloid with radii 4 and 1	SpirographPlot[4, 1, Automatic]	
 draw an epicycloid with radii 4 and 1	EpicycloidPlot[4, 1, Automatic]	
 length of a helix with radius 3, pitch 2 and 5 turns	HelixLength[3, 2, 5]	As a decimal ; Picture
+helix radius 2 pitch 3 length 5 turns	HelixLength[2, 3, 5]	As a decimal ; Picture
 length of a spiral staircase with radius 1 m, pitch 3 m and 2 turns	HelixLength[Quantity[1, "m"], Quantity[3, "m"], 2]	As a decimal ; Picture
+how long is one arch of the sine curve	SineArchLength[]	
+area of the cardioid r = 1 + cos(theta)	PolarArea[Cos[theta] + 1, Automatic, Automatic]	As a decimal
+area enclosed by r = 2 sin(3 theta)	PolarArea[2*Sin[3*theta], Automatic, Automatic]	As a decimal
+area of r = cos(2 theta) from 0 to 2 pi	PolarArea[Cos[2*theta], 0, 2*Pi]	As a decimal
+curve length x=cos t y=sin t z=t from 0 to 2pi	WayLength[{Cos[t], Sin[t], t}, 0, 2*Pi]	As a decimal
+arc length of a cycloid x = t - sin t, y = 1 - cos t from 0 to 2 pi	WayLength[{t - Sin[t], 1 - Cos[t]}, 0, 2*Pi]	
+surface area when y = sqrt(x) from 0 to 4 is rotated about the x axis	RevolutionSurface[Sqrt[x], 0, 4]	As a decimal
+surface of revolution of y = 1/x from 1 to infinity	RevolutionSurface[1/x, 1, Infinity]	
 plot a mobius strip	NamedSurfacePlot["Möbius strip"]	Everything about it
 volume of gabriel's horn	GabrielsHornVolume[]	As a decimal ; Everything about it
 draw a koch snowflake	FractalPlot["Koch snowflake", Automatic]	Dimension
@@ -35,5 +44,8 @@ how many crossings does a trefoil knot have	KnotCrossings["trefoil"]	Picture
 alexander polynomial of the trefoil	AlexanderPolynomial["trefoil"]	Picture
 jones polynomial of the figure eight knot	JonesPolynomial["figure-eight knot"]	Picture
 is the trefoil tricolorable	TricolorableQ["trefoil"]	
+is the figure eight knot the same as its mirror image	MirrorKnotQ["figure-eight knot"]	Picture
+is the trefoil amphichiral	MirrorKnotQ["trefoil"]	Picture
 branch cut of the logarithm	BranchCuts["Log"]	
+zeros of the bessel function j0	BesselJZeros[0, 5]	
 spherical harmonic l=1 m=0	SphericalHarmonicY[1, 0, theta, phi]	

@@ -16,6 +16,7 @@ The order is made by chance, so that nothing that changes in the course of the d
 
 - FactorialPlan
 - RandomAssignment
+- BlockedAssignment
 - BlockPlan
 - LatinSquarePlan
 - PlanBalance
@@ -44,6 +45,9 @@ The answer says which rule it goes by. With `by the western electric rules` runs
 - CusumChart
 - ControlChartPicture
 - ChartConstants
+- MeansLimits
+- CountLimits
+- ShareLimits
 
 ## Is it good enough
 
@@ -55,7 +59,9 @@ Stable and good enough are two things. A process can be steady and always wrong,
 
 - ProcessCapability
 - CapabilityIndex
+- CapabilityRoom
 - CapabilityMeaning
+- SigmaLevel
 - CapabilityPicture
 - GaugeStudy
 
