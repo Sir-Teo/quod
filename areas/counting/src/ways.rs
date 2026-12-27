@@ -34,6 +34,14 @@ pub fn joined(v: &[String]) -> String {
 pub fn numbers(v: &[i64]) -> String {
     joined(&v.iter().map(i64::to_string).collect::<Vec<_>>())
 }
+pub fn read_sizes(t: &str) -> Option<Expr> {
+    let t = t.replace(" and ", ",");
+    let v: Vec<i64> = t.split(',').map(str::trim).filter(|w| !w.is_empty()).map(|w| crate::read::number(w)).collect::<Option<_>>()?;
+    (v.len() > 1).then(|| Expr::ints(v))
+}
+pub fn said_sizes(e: &Expr) -> String {
+    numbers(&wholes(e).unwrap_or_default())
+}
 /// n (n - 1) ... with k factors: 0 if there are not enough.
 pub fn falling(n: i64, k: i64) -> Int {
     (0..k).fold(Int::ONE, |p, j| if j > n { Int::ZERO } else { &p * &int(n - j) })
@@ -256,6 +264,16 @@ pub fn is_pairs(e: &Expr) -> bool {
 }
 pub fn said_pairs(e: &Expr) -> String {
     joined(&pairs(e).unwrap_or_default().iter().map(|p| format!("{} out of {}", p[0], p[1])).collect::<Vec<_>>())
+}
+/// "2 out of 5 and 3 out of 6", "3 places of 26 signs".
+pub fn read_pairs(t: &str) -> Option<Expr> {
+    t.replace(" and ", ",").split(',').map(|p| {
+        let v: Vec<i64> = p.split_whitespace().filter(|w| !matches!(*w, "out" | "of" | "place" | "places" | "signs")).map(crate::read::number).collect::<Option<_>>()?;
+        (v.len() == 2).then(|| Expr::ints(v))
+    }).collect::<Option<Vec<_>>>().map(Expr::list)
+}
+pub fn said_places(e: &Expr) -> String {
+    joined(&pairs(e).unwrap_or_default().iter().map(|p| format!("{} {} of {} signs", p[0], if p[0] == 1 { "place" } else { "places" }, p[1])).collect::<Vec<_>>())
 }
 pub fn from_groups(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(v) = pairs(&a[0]) else { return cx.refuse(No::Input, "Write how many are taken of how many for each group: {{2, 5}, {3, 6}}") };

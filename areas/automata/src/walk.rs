@@ -1,5 +1,5 @@
 //! Random walks: a step to one side or the other, each with the same chance.
-use crate::tool::{done, film, rule, whole};
+use crate::tool::{away, done, film, rule, whole};
 use quod_area::draw::Picture;
 use quod_area::Random;
 use quod_area::{say, Cx, No, R};
@@ -24,7 +24,7 @@ pub fn play(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(if flat { "Each step goes right, left, up or down, each with the chance 1/4" } else { "Each step goes up or down by one, each with the chance 1/2" });
     cx.note("The same number of the run is the same walk again. Another number is another walk");
     let runs = Expr::list(vec![Expr::list(vec![Expr::sym("run"), Expr::from(seed), Expr::str("run")]), Expr::from(1), Expr::from(seed.max(100)), Expr::from(1)]);
-    film(cx, Expr::call("RandomWalkAt", vec![Expr::sym("t"), a[0].clone(), a[1].clone(), Expr::sym("run")]), "t", "steps", n, vec![runs])
+    film(cx, Expr::call("RandomWalkAt", vec![Expr::sym("t"), a[0].clone(), a[1].clone(), Expr::sym("run")]), "t", "steps", (0, n), vec![runs])
 }
 /// The first `t` steps of a walk of `n`. The picture is large enough for all of them, so that it does not jump.
 pub fn at(cx: &mut Cx, a: &[Expr]) -> R {
@@ -43,14 +43,15 @@ pub fn at(cx: &mut Cx, a: &[Expr]) -> R {
     let size = 0.012 * ((x1 - x0) as f64).max((y1 - y0) as f64).max(12.0);
     if flat { p = p.circle([0.0, 0.0], 1.6 * size, "ink", 1.4) }
     p = if flat { p.disc(now.map(|x| x as f64), size, "ink") } else { p };
-    done(if flat { p.say(say!("After {t} steps the walk is {x} to the right and {y} up of the ring where it began", t, x = now[0], y = now[1])) } else { p.say(say!("After {t} steps the walk is at {y}. It began at 0", t, y = now[1])) }.done())
+    done(if flat { p.say(say!("Steps: {t}. Seen from the ring where it began, the walk is {place}", t, place = away(now[0], now[1]))) } else { p.say(say!("Steps: {t}. The walk is at {y}. It began at 0", t, y = now[1])) }.done())
 }
 /// How far away one is on average: exact for a line, and the root of the mean square for both.
 pub fn far(cx: &mut Cx, a: &[Expr]) -> R {
     let n = whole(cx, &a[0], 1, MOST, "The number of steps")?;
     let flat = whole(cx, &a[1], 1, 2, "The number of dimensions")? == 2;
     cx.spend(200 * n as u64)?;
-    let root = rule("root of the mean square distance", Expr::call("Sqrt", vec![Expr::from(n)]));
+    let root = cx.value(&Expr::call("Sqrt", vec![Expr::from(n)]))?;
+    let root = rule("root of the mean square distance", root);
     cx.note("On average one is where one began, because all sides are alike. How far away one is does grow, like the root of the number of steps");
     done(Expr::list(if flat { vec![root] } else {
         vec![rule("mean distance", Expr::rat(mean(n))), root]

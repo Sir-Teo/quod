@@ -1,5 +1,5 @@
 //! Langton's ant, also with more than two colours: at each colour a letter says whether it turns to the right or to the left.
-use crate::tool::{done, whole};
+use crate::tool::{away, done, whole};
 use quod_area::draw::Picture;
 use quod_area::{say, Cx, No, R};
 use quod_expr::Expr;
@@ -61,7 +61,7 @@ pub fn at(cx: &mut Cx, a: &[Expr]) -> R {
     let (dx, dy) = (WAYS[ant.way].0 as f64, WAYS[ant.way].1 as f64);
     let size = 0.45f64.max((b[2] - b[0]) as f64 / 60.0);
     p = p.area([[x + dx * size, y + dy * size], [x - dx * size - dy * size * 0.8, y - dy * size + dx * size * 0.8], [x - dx * size + dy * size * 0.8, y - dy * size - dx * size * 0.8]], "bad");
-    done(p.say(say!("After {t} steps {n} squares are dark, and the ant stands {x} squares to the right and {y} up of where it began", t, n = dark.len(), x = ant.at.0 as i64, y = ant.at.1 as i64)).done())
+    done(p.say(say!("Steps: {t}. Dark squares: {n}. Seen from where it began, the ant stands {place}", t, n = dark.len(), place = away(ant.at.0 as i64, ant.at.1 as i64))).done())
 }
 /// How many squares are not white after so many steps.
 pub fn dark(cx: &mut Cx, a: &[Expr]) -> R {

@@ -84,9 +84,9 @@ fn given(cx: &Cx, e: &Expr) -> R<System> {
 pub fn play(cx: &mut Cx, a: &[Expr]) -> R {
     let s = given(cx, &a[0])?;
     if s.draws.is_empty() { cx.note("Without an angle nothing is drawn, so only the words are given"); return words(cx, &[a[0].clone(), Expr::from(s.last.min(8))]) }
-    cx.note(say!("It begins with {start}. The rules: {rules}. The letters {draws} draw a line, + turns left and - right by {turn}°", start = s.start.clone(), rules = s.rules.iter().map(|r| format!("{} becomes {}", r.0, r.1)).collect::<Vec<_>>().join(", "), draws = s.draws.chars().map(String::from).collect::<Vec<_>>().join(" and "), turn = Expr::real(s.turn)));
+    cx.note(say!("It begins with {start}. The rules: {rules}. The letters {draws} draw a line, + turns left and - right by {turn}°", start = s.start.clone(), rules = s.rules.iter().map(|r| format!("{} becomes {}", r.0, r.1)).collect::<Vec<_>>().join(", "), draws = s.draws.chars().map(String::from).collect::<Vec<_>>().join(" and "), turn = s.turn.to_string()));
     if s.start.contains('[') || s.rules.iter().any(|r| r.1.contains('[')) { cx.note("[ remembers the place and ] goes back to it") }
-    film(cx, Expr::call("LSystemPicture", vec![a[0].clone(), Expr::sym("n")]), "n", "times replaced", s.last, vec![])
+    film(cx, Expr::call("LSystemPicture", vec![a[0].clone(), Expr::sym("n")]), "n", "times replaced", ((s.last + 1) / 2, s.last), vec![])
 }
 const LONGEST: i64 = 200_000;
 fn grown(cx: &Cx, s: &System, e: &Expr) -> R<String> {

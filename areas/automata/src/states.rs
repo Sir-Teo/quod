@@ -38,6 +38,9 @@ pub fn read(t: &str) -> Option<Expr> {
     }
     Some(Expr::list(v)).filter(is)
 }
+pub fn said(e: &Expr) -> String {
+    arrows(e).unwrap_or_default().iter().map(|a| if a.1.is_empty() { format!("{} -> {}", a.0, a.2) } else { format!("{} -{}-> {}", a.0, a.1, a.2) }).collect::<Vec<_>>().join(", ")
+}
 fn given(cx: &Cx, e: &Expr) -> R<Arrows> {
     match arrows(e) { Some(v) => Ok(v), None => cx.refuse(No::Input, "Arrows are written as a -> b, b -> c, or with signs as {{\"a\", \"x\", \"b\"}}") }
 }
@@ -73,7 +76,7 @@ pub fn can(cx: &mut Cx, a: &[Expr]) -> R {
         for k in &way { let a = &v[*k]; cx.step("FollowArrow", Expr::str(a.0.clone()), Expr::str(if a.1.is_empty() { a.2.clone() } else { format!("{} by {}", a.2, a.1) })) }
         if way.is_empty() { cx.note("It begins there") } else { cx.note(say!("A shortest way: {way}", way = std::iter::once(from.as_str()).chain(way.iter().map(|k| v[*k].2.as_str())).collect::<Vec<_>>().join(" → "))) }
     } else {
-        cx.note(say!("From {from} only these can be reached: {all}. No arrow leads out of them, so {to} never comes", from, to, all = seen.join(", ")));
+        cx.note(say!("From {from} only these can be reached: {all}. No arrow leads out of this group, so {to} never comes", from, to, all = seen.join(", ")));
     }
     done(Expr::bool(yes))
 }
@@ -285,13 +288,13 @@ pub fn machine(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn size(cx: &mut Cx, a: &[Expr]) -> R {
     let m = pattern(cx, &a[0])?;
     let n = m.next.len();
-    if m.lost().is_some() { cx.note(say!("One of them is the state for words that cannot fit any more. Without it there are {n}", n = n - 1)) }
+    if m.lost().is_some() { cx.note(say!("One of them is the state for words that cannot fit any more. The picture leaves it out and has {n}", n = n - 1)) }
     done(Expr::from(n as i64))
 }
 pub fn table(cx: &mut Cx, a: &[Expr]) -> R {
     let m = pattern(cx, &a[0])?;
     let lost = m.lost();
-    let own = |k: usize| if Some(k) == lost { Expr::str("lost") } else { Expr::from(k as i64) };
+    let own = |k: usize| if Some(k) == lost { Expr::str("lost") } else { Expr::str(k.to_string()) };
     let mut c = vec![Column::of(cx, "state", &Expr::list((0..m.next.len()).map(own).collect()))?];
     for (j, s) in m.signs.iter().enumerate() { c.push(Column::of(cx, &format!("reads {s}"), &Expr::list(m.next.iter().map(|r| own(r[j])).collect()))?) }
     c.push(Column::of(cx, "word may end here", &Expr::list(m.good.iter().map(|g| Expr::str(if *g { "yes" } else { "no" })).collect()))?);
@@ -317,9 +320,9 @@ pub fn fits(cx: &mut Cx, a: &[Expr]) -> R {
     done(Expr::bool(m.good[s]))
 }
 pub fn play(cx: &mut Cx, a: &[Expr]) -> R {
-    let (m, w) = (pattern(cx, &a[0])?, word(cx, &a[1])?);
-    let _ = m;
-    film(cx, Expr::call("MachineAt", vec![a[0].clone(), a[1].clone(), Expr::sym("k")]), "k", "signs read", w.len().max(1) as i64, vec![])
+    pattern(cx, &a[0])?;
+    let w = word(cx, &a[1])?;
+    film(cx, Expr::call("MachineAt", vec![a[0].clone(), a[1].clone(), Expr::sym("k")]), "k", "signs read", (0, w.len().max(1) as i64), vec![])
 }
 pub fn at(cx: &mut Cx, a: &[Expr]) -> R {
     let (m, w) = (pattern(cx, &a[0])?, word(cx, &a[1])?);

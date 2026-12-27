@@ -163,7 +163,7 @@ pub fn play(cx: &mut Cx, a: &[Expr]) -> R {
     if let Some(p) = known.filter(|p| !p.3.is_empty() && l == LIFE) { cx.note(p.3) }
     if l != LIFE { cx.note(say!("With the rule {law} instead of B3/S23", law = a[1])) }
     let window = Expr::ints([x, y, wide, high].map(i64::from).to_vec());
-    film(cx, Expr::call("LifeAt", vec![a[0].clone(), Expr::sym("t"), a[1].clone(), window]), "t", "generation", last, vec![])
+    film(cx, Expr::call("LifeAt", vec![a[0].clone(), Expr::sym("t"), a[1].clone(), window]), "t", "generation", (0, last), vec![])
 }
 /// One generation as a picture: pattern, generation, rule, {left, top, width, height}.
 pub fn at(cx: &mut Cx, a: &[Expr]) -> R {

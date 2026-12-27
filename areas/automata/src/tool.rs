@@ -13,10 +13,15 @@ pub fn rule(k: &str, v: Expr) -> Expr {
 pub fn whole(cx: &Cx, e: &Expr, lo: i64, hi: i64, what: &'static str) -> R<i64> {
     match e.as_i64() { Some(n) if (lo..=hi).contains(&n) => Ok(n), _ => cx.refuse(No::Input, say!("{what} is a whole number from {lo} to {hi} here", what, lo, hi)) }
 }
+/// How far to the sides and up or down, in words: "4 to the left and 2 down".
+pub fn away(x: i64, y: i64) -> String {
+    let one = |n: i64, plus: &str, minus: &str| format!("{} {}", n.abs(), if n < 0 { minus } else { plus });
+    match (x, y) { (0, 0) => "just there".into(), (x, 0) => one(x, "to the right", "to the left"), (0, y) => one(y, "up", "down"), (x, y) => format!("{} and {}", one(x, "to the right", "to the left"), one(y, "up", "down")) }
+}
 /// A picture that is played: `picture` has the letter in it that the slider changes. Nothing starts by itself.
-pub fn film(cx: &mut Cx, picture: Expr, letter: &str, label: &str, last: i64, more: Vec<Expr>) -> R {
+pub fn film(cx: &mut Cx, picture: Expr, letter: &str, label: &str, (first, last): (i64, i64), more: Vec<Expr>) -> R {
     cx.note("The triangle beside the slider plays it, the arrow keys go one step at a time");
-    let dial = Expr::list(vec![Expr::list(vec![Expr::sym(letter), Expr::from(0), Expr::str(label)]), Expr::from(0), Expr::from(last), Expr::from(1)]);
+    let dial = Expr::list(vec![Expr::list(vec![Expr::sym(letter), Expr::from(first), Expr::str(label)]), Expr::from(0), Expr::from(last), Expr::from(1)]);
     done(Expr::call("Manipulate", [picture, dial].into_iter().chain(more).collect()))
 }
 /// Squares in rows from above, as a picture of points: dark is 1.

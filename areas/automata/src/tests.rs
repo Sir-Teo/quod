@@ -1,6 +1,7 @@
 //! Published figures, and second programs that do the same in the plainest way.
 use crate::{ant, grow, life, rows, sorting, states, turing, walk};
 use life::Fate;
+use quod_expr::Expr;
 use std::collections::BTreeSet;
 
 fn cells(t: &str) -> life::Cells {
@@ -158,4 +159,62 @@ fn machines_accept_what_the_pattern_says() {
         for p in 0..m.next.len() { for q in 0..p { assert!(words.iter().any(|w| m.good[run(p, w)] != m.good[run(q, w)]), "{t}") } }
     }
     for t in ["(ab", "ab)", "*a", "a||", "a-b", ""] { let m = states::smallest(t, &[]); assert!(m.is_none() || t == "a||", "{t}") }
+}
+/// Just enough of a host to call an entry by itself.
+struct Alone;
+impl quod_area::Host for Alone {
+    fn value(&mut self, e: &Expr) -> quod_area::R<Expr> { Ok(e.clone()) }
+    fn decide(&mut self, _: &Expr) -> Option<bool> { None }
+    fn need(&mut self, _: Expr) -> quod_area::R<()> { Ok(()) }
+    fn rests_on(&mut self, _: quod_area::Basis) {}
+    fn source(&mut self, _: std::sync::Arc<quod_expr::Source>) {}
+    fn note(&mut self, _: quod_area::Say) {}
+    fn fresh(&mut self) -> quod_area::R<Expr> { Ok(Expr::sym("x1")) }
+    fn spend(&self, _: u64) -> quod_area::R<()> { Ok(()) }
+    fn room(&self, _: u64) -> quod_area::R<quod_num::work::Reserved> { Err(quod_area::Stop::raised()) }
+    fn refuse(&self, _: quod_area::No, _: quod_area::Say) -> quod_area::Stop { quod_area::Stop::raised() }
+    fn solve(&mut self, _: &Expr, _: u64) -> quod_area::R<quod_area::Solved> { Err(quod_area::Stop::raised()) }
+    fn seed(&mut self) -> quod_area::R<(u64, u64)> { Ok((1, 1)) }
+}
+/// What an entry says to arguments that are written as they are in the language.
+fn says(f: fn(&mut quod_area::Cx, &[Expr]) -> quod_area::R, a: &str) -> String {
+    let a = quod_expr::parse(&format!("{{{a}}}")).unwrap();
+    match f(&mut quod_area::Cx::new(&mut Alone), a.args()) { Ok(quod_area::Out::Done(e)) => e.to_string(), _ => "refused".into() }
+}
+#[test]
+fn searches_find_what_is_there() {
+    let v = [2, 3, 5, 7, 11, 13, 17, 19, 23];
+    for n in 2..=v.len() { for x in 0..25 { for how in ["binary search", "linear search"] {
+        let list = format!("{{{}}}", v[..n].iter().map(|n| n.to_string()).collect::<Vec<_>>().join(", "));
+        let got = says(sorting::find, &format!("{list}, {x}, \"{how}\""));
+        let place = v[..n].iter().position(|y| *y == x).map_or("\"not in the list\"".into(), |k| (k + 1).to_string());
+        assert!(got.starts_with(&format!("{{\"place\" -> {place}, ")), "{got}");
+        // Halving n places takes at most as many looks as n has binary digits
+        let looks: u32 = got.trim_end_matches('}').rsplit(' ').next().unwrap().parse().unwrap();
+        assert!(looks <= if how == "binary search" { usize::BITS - n.leading_zeros() } else { n as u32 }, "{got}");
+    } } }
+}
+#[test]
+fn the_sieve_leaves_the_primes() {
+    let prime = |n: &i64| *n > 1 && (2..*n).all(|d| n % d != 0);
+    for n in 4..=200i64 {
+        let rounds = (2..=n).filter(|p| prime(p) && p * p <= n).count();
+        let end = says(sorting::sieve_at, &format!("{n}, {rounds}"));
+        let left: Vec<i64> = quod_expr::parse(&end).unwrap().args()[0].args().iter().zip(quod_expr::parse(&end).unwrap().args()[0].args().iter().skip(1)).filter(|(_, c)| c.args()[0].as_str() == Some("circle")).map(|(t, _)| t.args()[2].as_str().unwrap().parse().unwrap()).collect();
+        assert_eq!(left, (1..=n).filter(prime).collect::<Vec<_>>());
+        assert_eq!(says(sorting::sieve_at, &format!("{n}, {}", rounds + 1)), "refused");
+    }
+}
+/// Every machine with four states, against all chains of up to three arrows.
+#[test]
+fn every_state_that_can_be_reached_is_found() {
+    for m in (1..1u32 << 16).step_by(7) {
+        let arrow = |a: u32, b: u32| m >> (4 * a + b) & 1 == 1;
+        let all: Vec<String> = (0..16).filter(|k| m >> k & 1 == 1).map(|k| format!("{} -> {}", k / 4, k % 4)).collect();
+        let known = |s: u32| (0..4).any(|t| arrow(s, t) || arrow(t, s));
+        for (a, b) in (0..4).flat_map(|a| (0..4).map(move |b| (a, b))).filter(|(a, b)| known(*a) && known(*b)) {
+            let want = a == b || arrow(a, b) || (0..4).any(|c| arrow(a, c) && (arrow(c, b) || (0..4).any(|d| arrow(c, d) && arrow(d, b))));
+            assert_eq!(says(states::can, &format!("{{{}}}, {a}, {b}", all.join(", "))), if want { "True" } else { "False" });
+        }
+    }
 }

@@ -123,7 +123,7 @@ pub fn play(cx: &mut Cx, a: &[Expr]) -> R {
     r.go(FILM);
     told(cx, &a[0]);
     if r.over { cx.note(say!("It stops after {n} steps. On the tape stands then: {t}", n = r.steps as i64, t = if r.written().is_empty() { "nothing".into() } else { r.written() })) } else { cx.note(say!("It is still running after {n} steps, where the film ends", n = FILM as i64)) }
-    film(cx, Expr::call("TuringAt", vec![a[0].clone(), Expr::str(tape), Expr::sym("t")]), "t", "step", r.steps.max(1) as i64, vec![])
+    film(cx, Expr::call("TuringAt", vec![a[0].clone(), Expr::str(tape), Expr::sym("t")]), "t", "step", (0, r.steps.max(1) as i64), vec![])
 }
 /// Tape, head and state after so many steps, and the rule that comes next.
 pub fn at(cx: &mut Cx, a: &[Expr]) -> R {

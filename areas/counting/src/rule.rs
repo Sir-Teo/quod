@@ -250,7 +250,7 @@ pub fn holds(cx: &mut Cx, a: &[Expr]) -> R {
     let gap = Expr::call("Plus", vec![l.clone(), Expr::call("Times", vec![Expr::from(-1), r.clone()])]);
     let gap = cx.value(&Expr::call("FullSimplify", vec![Expr::call("Expand", vec![gap])]))?;
     if gap.is_int(0) {
-        cx.step("PutIn", Expr::call("HoldForm", vec![a[1].clone()]), Expr::call("HoldForm", vec![Expr::call("Equal", vec![l, r])]));
+        cx.step("PutFormulaIn", Expr::call("HoldForm", vec![a[1].clone()]), Expr::call("HoldForm", vec![Expr::call("Equal", vec![l, r])]));
         cx.note("The formula was put into the rule, and both sides are the same for every n. That is a proof, not a test with a few numbers");
         cx.note("The rule fixes the numbers only together with the first of them");
         return done(Expr::bool(true));

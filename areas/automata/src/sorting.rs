@@ -131,6 +131,19 @@ pub fn read_things(t: &str) -> Option<Expr> {
     if w.iter().all(|w| w.chars().all(char::is_alphabetic)) { return Some(Expr::list(w.iter().map(|w| Expr::str(*w)).collect())).filter(is_things) }
     w.iter().map(|w| quod_num::Rat::parse(w).map(Expr::rat)).collect::<Option<Vec<_>>>().map(Expr::list).filter(is_things)
 }
+/// "show quicksort on 5 2 8 1", "5, 2, 8 bubble sort step by step".
+pub fn question(t: &str) -> Option<Expr> {
+    let t = fold(t.trim().trim_end_matches(['?', '.', '!']));
+    let mut t = t.trim().trim_end_matches("step by step").trim_end();
+    for w in ["please ", "show me ", "show ", "how does ", "do ", "run ", "explain ", "demonstrate ", "simulate ", "visualize ", "visualise ", "animate ", "a ", "the ", "steps of ", "use ", "perform ", "apply "] { t = t.strip_prefix(w).unwrap_or(t) }
+    METHODS.iter().flat_map(|m| m.0.split('|').map(|n| (m.0.split('|').next().unwrap_or(""), n))).find_map(|(name, n)| {
+        let list = match t.strip_prefix(n) {
+            Some(r) => { let r = r.strip_prefix(' ')?.trim_start(); ["on the list ", "on the numbers ", "the list ", "the numbers ", "on ", "of ", "for ", "with ", "to "].iter().find_map(|w| r.strip_prefix(w)).unwrap_or(r) }
+            None => t.strip_suffix(n)?.strip_suffix(' ')?,
+        };
+        Some(Expr::call("SortBySteps", vec![read_things(list)?, Expr::str(name)]))
+    })
+}
 /// Ranks, and what each rank is called.
 fn ranks(cx: &Cx, e: &Expr) -> R<(Vec<usize>, Vec<String>, Vec<Expr>)> {
     if !is_things(e) { return cx.refuse(No::Input, "What is sorted here are 2 to 40 numbers, or as many words") }
@@ -167,7 +180,7 @@ pub fn play(cx: &mut Cx, a: &[Expr]) -> R {
     let ((v, names, _), m) = (ranks(cx, &a[0])?, method(cx, &a[1])?);
     let l = ran(cx, m, v, &names)?;
     cx.note(m.1);
-    film(cx, Expr::call("SortingAt", vec![a[0].clone(), a[1].clone(), Expr::sym("k")]), "k", "step", l.film.len() as i64 - 1, vec![])
+    film(cx, Expr::call("SortingAt", vec![a[0].clone(), a[1].clone(), Expr::sym("k")]), "k", "step", (0, l.film.len() as i64 - 1), vec![])
 }
 /// The bars after so many steps. What is looked at is marked by a colour and by arrows under the bars, what is in its place by a line.
 pub fn at(cx: &mut Cx, a: &[Expr]) -> R {
@@ -248,7 +261,7 @@ pub fn find(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn search_film(cx: &mut Cx, a: &[Expr]) -> R {
     let n = search(cx, a)?.looks.len();
-    film(cx, Expr::call("SearchAt", vec![a[0].clone(), a[1].clone(), a[2].clone(), Expr::sym("k")]), "k", "look", n as i64, vec![])
+    film(cx, Expr::call("SearchAt", vec![a[0].clone(), a[1].clone(), a[2].clone(), Expr::sym("k")]), "k", "look", (0, n as i64), vec![])
 }
 pub fn search_at(cx: &mut Cx, a: &[Expr]) -> R {
     let s = search(cx, a)?;
@@ -287,7 +300,7 @@ pub fn sieve_film(cx: &mut Cx, a: &[Expr]) -> R {
     let n = whole(cx, &a[0], 4, 200, "The last number")?;
     let used = sieve(n as usize, usize::MAX).1;
     cx.note(say!("One prime after the other crosses out its multiples, beginning with its square. After {p} nothing is left to do, because the square of the next prime is larger than {n}", p = used[used.len() - 1], n));
-    film(cx, Expr::call("SieveAt", vec![a[0].clone(), Expr::sym("k")]), "k", "round", used.len() as i64, vec![])
+    film(cx, Expr::call("SieveAt", vec![a[0].clone(), Expr::sym("k")]), "k", "round", (0, used.len() as i64), vec![])
 }
 pub fn sieve_at(cx: &mut Cx, a: &[Expr]) -> R {
     let n = whole(cx, &a[0], 4, 200, "The last number")? as usize;

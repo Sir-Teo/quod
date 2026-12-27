@@ -167,3 +167,12 @@ pub fn task_orders(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(if v.is_zero() { say!("The rules go round in a circle, so no order fits them all") } else { say!("Without a rule there are {n}! = {f}", n, f = Expr::int(crate::ways::factorial(n as i64))) });
     done(Expr::int(v))
 }
+/// "a before b, c before d": the names as they were typed, numbers as numbers.
+pub fn read_before(t: &str) -> Option<Expr> {
+    let name = |t: &str| Some(t.trim()).filter(|t| !t.is_empty() && !t.contains(' ')).map(|t| crate::read::number(t).filter(|_| t.starts_with(|c: char| c.is_ascii_digit())).map_or_else(|| Expr::str(t), Expr::from));
+    t.replace(" and ", ",").split(',').map(|p| { let (a, b) = p.split_once(" before ")?; Some(Expr::call("Rule", vec![name(a)?, name(b)?])) }).collect::<Option<Vec<_>>>().map(Expr::list)
+}
+pub fn said_before(e: &Expr) -> String {
+    let name = |e: &Expr| e.as_str().map_or_else(|| e.to_string(), String::from);
+    e.args().iter().filter_map(|r| r.args_of("Rule")).map(|r| format!("{} before {}", name(&r[0]), name(&r[1]))).collect::<Vec<_>>().join(", ")
+}
