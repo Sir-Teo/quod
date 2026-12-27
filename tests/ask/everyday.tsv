@@ -1364,6 +1364,7 @@ simplify not (p and q)	not p or not q || ¬p ∨ ¬q || !p || !q
 {1,2} union {2,3}	{1, 2, 3} || 1 & 2 & 3
 truth table for p and (q or not r)	T │ T │ T │ F  │   T    │      T & T │ F │ T │ F  │   F    │      F & T │ F │ F │ T  │   T    │      T & F │ T │ T │ F  │   T    │      F
 truth table of p implies q	T │ F │   F & F │ T │   T & F │ F │   T
+truth table of p -> q	T │ F │   F & F │ T │   T & F │ F │   T
 is (p implies q) or (q implies p) always true	yes
 is p and not p satisfiable	no
 is (p or q) and not p satisfiable	yes
@@ -1400,7 +1401,9 @@ x^2 = 2 in Q(sqrt 2)	Sqrt[2] || √2
 multiplication table of GF(9)	a + 1 & 2 a + 2
 inverse of the matrix {{3,3},{2,5}} mod 26	{{15, 17}, {20, 9}}
 determinant of {{1,2},{3,4}} mod 5	3
-is x^2+1 irreducible mod 3	yes
+is x^2+1 irreducible mod 3	it is irreducible
+is x^2+1 reducible mod 5	it is reducible
+can x^2 + 1 be factored mod 3	it is irreducible
 is Z_6 a field	no
 units of Z_12	1 & 5 & 7 & 11
 zero divisors of Z_10	2 & 4 & 5 & 6 & 8
