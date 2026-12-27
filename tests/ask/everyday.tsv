@@ -1162,7 +1162,7 @@ coulomb force 1 uc and 2 uc at 10 cm	1.798 N
 12 volts 2 amps how many watts	24 W
 energy in a 100 uf capacitor at 10 v	0.005 J || 5 mJ
 gain of an inverting op amp with R1 = 1k and Rf = 10k	-10
-cutoff frequency of an RC low pass with R=1k and C=100nF	~1591.5 Hz
+cutoff frequency of an RC low pass with R=1k and C=100nF	5/Pi kHz
 voltage divider from 5 V to 3.3 V, lower resistor 10k, upper resistor	~5.15 kohm
 R1=4 R2=6 series 20V	2 A
 ## circuits
@@ -1306,7 +1306,13 @@ double the distance from london to paris	~690 km
 population of france plus population of spain	~118000000
 is the population of india larger than that of china	yes
 manhattan distance between london and paris	refuse
-two sides of a right triangle are 6 and 8 what is the third	10 & 5.29
+two sides of a right triangle are 6 and 8 what is the third	10 & 2*Sqrt[7]
+one book costs 12. how much do 3 pens cost	refuse
+4 apples cost 2 euros how much do 6 pears cost	refuse
+Tom had 20 euros and bought a book for 8 euros. How much does he have left?	12
+A plant is 12 cm tall and grows 3 cm a week. How tall is it after 5 weeks?	27 cm
+Scale 1:50000, 4 cm on the map, how many km?	2 km
+I have 12 pencils. My friend has twice as many. How many do we have together?	36
 the ratio of boys to girls is 3:5 and there are 40 children how many boys	15
 my heart beats 72 times per minute how many times in a day	103680
 5 v 330 ohm led current	refuse

@@ -346,8 +346,16 @@ impl Story {
                 (a != b).then_some(())
             });
         }
-        // "Tom has 8 apples. Mia has 3 fewer": than the only other one
+        // "Tom has 8 apples. Mia has 3 fewer": than the only other one, and "my friend has twice as many"
         if self.names.len() == 1 && !self.pair() {
+            all("* has|have|had|is|are|was|were|weighs|costs|earns # times as many|much|old|heavy|tall|long|expensive (*)", &mut |s, x| {
+                let n = rational(x[1])?;
+                if !s.counts(&x[2].split(' ').filter(|w| !w.is_empty()).collect::<Vec<_>>()) { return None }
+                s.whole(c);
+                let k = s.who(x[0]).filter(|k| *k == 1)?;
+                (s.subject, s.said[0]) = (k, s.said[0] + 1);
+                s.times(k, n, 0, c)
+            });
             for (words, sign) in [(MORE, 1), (LESS, -1)] {
                 all(&format!("* has|have|had|is|are|was|were|weighs|costs|earns # {words} (*)"), &mut |s, x| {
                     let n = s.number(x[1])?;
@@ -473,11 +481,17 @@ impl Story {
                 if !fits(q, p).is_empty() { self.asks.push(Ask::One(k, 0)); return Some(()) }
             }
         }
-        if !fits(q, &format!("how many|much|old (*) do|are they (have) {TOGETHER}")).is_empty() { self.asks.push(Ask::Sum); return Some(()) }
+        if !fits(q, &format!("how many|much|old (*) do|are they|we (have) {TOGETHER}")).is_empty() {
+            // Everybody is spoken of once more
+            self.said.iter_mut().for_each(|n| *n += 1);
+            self.asks.push(Ask::Sum);
+            return Some(());
+        }
         // "How old is she", where only one of them is a woman
         let q = &match self.stood(q) { Some(x) => x, None => q.to_string() };
         // What was counted is asked for, or the measure that the sentences speak of
         let one = fits(q, "how old|heavy|tall|long|high|wide|expensive|fast|far|deep (*) is|are|does|will|was * (be|weigh|cost|now|today) (now|today) (*)").into_iter().chain(fits(q, "how many|much (*) does|do|did|has|have|is|are|was|were|will|would * (have|has|got|own|weigh|cost|earn|get|collect|make|read|score|sell|pick|catch|eat|save|spend|pay|sold|there|in-it) (now|today|have) (*)"));
+        let one = one.chain(fits(q, "what (*) does|do|will * cost|weigh|earn|pay (now|today) (*)"));
         for x in one {
             let mut s = self.clone();
             let stuff: Vec<&str> = x[0].split(' ').filter(|w| !w.is_empty()).collect();
@@ -676,6 +690,7 @@ mod tests {
             ("the length of a rectangle is 3 times its width and the perimeter is 64 cm find the area", "Area: 192"), ("A rectangle has an area of 48 cm^2 and is 3 times as long as it is wide. How long is it?", "Length: 12"),
             ("A rectangle is 3 times as long as wide. Its area is 75 m2. what is the perimeter", "Perimeter: 40"),
             ("my son is 8 and my daughter is 3 years younger, how old is she", "Daughter: 5"), ("Tom has 8 apples. Mia has 3 fewer. How many does Mia have?", "Mia: 5"),
+            ("I have 12 pencils. My friend has twice as many. How many do we have together?", "Together: 36"), ("Lea has 8 cards. Tom has 3 more cards than Lea. How many cards do they have together?", "Together: 19"), ("a book costs 12 and a pen is 9 cheaper. what does the pen cost", "Pen: 3"),
             ("Anna is 30. Five years ago Anna was 5 times as old as her son. How old is her son?", "Son: 10"),
         ] {
             assert_eq!(told(q), [a], "{q}");

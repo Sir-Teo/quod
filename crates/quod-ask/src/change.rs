@@ -112,6 +112,17 @@ impl Pile {
         if share && !matches!(after, ["of", ..]) && !after.first().is_some_and(|w| matches!(*w, "are" | "is")) { return None }
         let coin = [('$', "dollar"), ('€', "euro"), ('£', "pound")].iter().find(|x| c[k].starts_with(x.0));
         if coin.is_some_and(|x| x.1 != self.thing) { return None }
+        // "He bought a book for 8 euros" takes the money, not the book
+        if let (true, Some(j)) = (is(COINS, &self.thing) && self.part.is_none(), before.iter().position(|w| matches!(*w, "buys" | "bought" | "buy" | "pays" | "paid"))) {
+            let (whose, what) = (before[..j].to_vec(), &before[j + 1..]);
+            let said = what.is_empty() || what.len() < 5 && plain(&what[..what.len() - 1]) && what.last() == Some(&"for");
+            if !said || !self.own(&whose) || !Self::tail(self.same(after)) || share { return None }
+            self.now = self.now.clone() - n;
+            if self.now < Rat::from(0) { return None }
+            self.sum = format!("{} - {}", self.sum, c[k].trim_start_matches(['$', '€', '£']));
+            (self.way, self.moved) = (Some(true), true);
+            return Some(());
+        }
         let rest = self.same(after);
         let loses = if let Some((j, takes, r)) = (0..before.len()).find_map(|j| verb(&before[j..]).map(|(t, r)| (j, t, r))) {
             let mut whose = before[..j].to_vec();
@@ -156,7 +167,7 @@ impl Pile {
             return match &v[..] { [x] if w.iter().all(|y| own(y) || of(y).is_some()) => Some(x.clone()), _ => None };
         }
         // Without a change there is nothing to work out
-        let good = |x: &str| x == "good" && self.way == Some(true);
+        let good = |x: &str| matches!(x, "good" | "free" | "empty" | "whole") && self.way == Some(true);
         (self.moved && w.iter().all(|x| own(x) || good(x))).then(|| self.sum.clone())
     }
 }
@@ -174,7 +185,9 @@ pub fn read(t: &str) -> Option<Said> {
         }
     }
     let q: Vec<&str> = q.split_whitespace().map(|w| w.trim_matches([',', '?', '.'])).collect();
-    Some((pile?.asked(&q)?, Some("What comes is added, and what goes is taken away".into())))
+    let pile = pile?;
+    let note = if pile.part.is_some() { "One part of the whole, and the rest" } else if pile.way.is_some() { "What comes is added, and what goes is taken away" } else { "The same number in each" };
+    Some((pile.asked(&q)?, Some(note.into())))
 }
 /// What to say of a story that nobody understood. A word of it is seldom the reason.
 pub fn unread(t: &str) -> Option<String> {
@@ -199,7 +212,7 @@ mod tests {
             ("A shop had 50 apples. It sold 20 in the morning and 15 in the afternoon. How many are left?", "50 - 20 - 15"),
             ("Mia has 20 euros. She spends 6.50 and gets 4. How much money does she have now?", "20 - 6.50 + 4"),
             ("There are 12 birds on a tree. Half of them fly away. How many birds are left on the tree?", "12 - (1/2)*(12)"),
-            ("In a parking lot there are 45 cars. 12 leave and 7 arrive. How many cars are there now?", "45 - 12 + 7"), ("Ann had 10 sweets. Ben gave her 4. How many sweets does she have now?", "10 + 4"),
+            ("Tom had 20 euros and bought a book for 8 euros. How much does he have left?", "20 - 8"), ("A cinema has 15 rows of 20 seats. 187 seats are taken. How many are free?", "15*20 - 187"), ("In a parking lot there are 45 cars. 12 leave and 7 arrive. How many cars are there now?", "45 - 12 + 7"), ("Ann had 10 sweets. Ben gave her 4. How many sweets does she have now?", "10 + 4"),
         ] {
             assert_eq!(read(q).map(|x| x.0).as_deref(), Some(a), "{q}");
         }
@@ -210,7 +223,7 @@ mod tests {
         for q in [
             "Tim has 45 marbles. He gives 12 to Lea. How many does Lea have?", "Tim has 45 marbles. He loses 5 pencils. How many marbles does he have left?", "Tim has 45 marbles. He gives 2 to each friend. How many does he have left?", "Tim has 45 marbles. He does not lose 5. How many does he have left?",
             "Tim has 5 red marbles and 3 blue marbles. He loses 2. How many are left?", "Tim has 45 marbles. Lea has 5. How many does Tim have?", "Tim has 45 marbles. How many does he have?", "Tim has 5 marbles. He loses 9. How many are left?", "Tim has 45 marbles. She loses 5. How many does he have left?",
-            "Tim has 45 marbles. He gives away 12. How many did he give away?", "Tim has 45 marbles after he lost 5. How many did he have before?", "There are 24 kids in a class. 1/3 are ill. How many girls are there?", "Tim has 45 marbles. He loses 5 more than Lea. How many are left?", "Tom has 8 apples. Mia gives Lea 3. How many does Tom have?",
+            "Tim has 45 marbles. He gives away 12. How many did he give away?", "Tim has 45 marbles after he lost 5. How many did he have before?", "Tom had 20 euros and bought 2 books for 8 euros. How much does he have left?", "There are 24 kids in a class. 1/3 are ill. How many girls are there?", "Tim has 45 marbles. He loses 5 more than Lea. How many are left?", "Tom has 8 apples. Mia gives Lea 3. How many does Tom have?",
         ] {
             assert_eq!(read(q), None, "{q}");
         }

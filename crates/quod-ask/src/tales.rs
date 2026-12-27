@@ -206,6 +206,13 @@ const TOLD: &[(&str, &str, &str)] = &[
     ("(a|the) snail|frog|worm|ant|beetle climbs|jumps|crawls # (up) (by|during|in|a|each|every|per) (the) day (and|but) slips|slides|falls (back|down) # (back|down) (at|during|in|by|each|every) (the) night how many|long days (does|do|will|to|until) (it|the-snail) (take|need) (to|it) (climb|reach|get) (out|up|to) (of) (the|a) (top) (of) (the|a) # (wall|well|pole|tree)", "Ceiling[($3n - $1n)/($1n - $2n)] + 1", "On the last day it is at the top before it can slip"),
     ("(in) (a|the) (survey|class|school|group|poll) (of) # of|out-of # * what|how-many percent|percentage|%|%age (is|are) (that|this)", "$1n as a percentage of $2n", ""),
     ("(a|the|my) * beats|blinks|ticks|turns|flaps|breathes # times|beats a|per|every|each minute how many times|beats|breaths|turns (is|are|does|do) (that|it|he|she|they) (beat|blink|tick|turn|make|breathe) in|a|per (a|an|one) hour|day|week", "", ""),
+    ("* runs|walks|drives|rides|cycles|swims|reads|types|jogs # in # how long|many (minutes|hours) does|do|will|would (he|she|it|they|i|we) (need|take) (for|to) (run|walk|drive|ride|cycle|swim|read|type) #", "$3 * ($4) / ($2)", "At the same speed all the time"),
+    ("(a|an|one|the) * costs|cost|is # (euros|dollars|pounds) how much|what do|does|would|will|are|is # * (cost)", "$3 * $2n", "The same price for each"),
+    ("(a|the) rope|board|plank|ribbon|wire|pipe|string|cable|stick is # long (and) (it) (is) cut into pieces of # (each|long|length) how many pieces (are|do|can|will) (there|you|we|i|it) (get|be|give)", "$1 / ($2)", "What is less than a whole piece is left over"),
+    ("(on) (a|the) map (,) # (is|are|stands-for|means|represents) # (in-reality|in-nature) how far|long is|are # (on-the-map)", "$2 * ($3) / ($1)", ""),
+    ("(the) temperature|it was|is # degrees|° (celsius|c) (and|then) (it) fell|fallen|dropped|sank|falls|drops by # (degrees|°) (celsius|c) (what|how) (is|warm|cold) (is|the) (it|temperature) (now)", "$1 - $2", "In degrees"),
+    ("(the) temperature|it was|is # degrees|° (celsius|c) (and|then) (it) rose|rises|climbed by # (degrees|°) (celsius|c) (what|how) (is|warm|cold) (is|the) (it|temperature) (now)", "$1 + $2", "In degrees"),
+    ("(a|the) * costs|cost # # (people|friends|children|persons) share (it|the-price|the-cost) (equally) what|how-much does|do|must each|everyone (of-them) (have-to) (pay) (each)", "$2n/$3n", ""),
     ("(if) i|we pay|paid # for # how much is|are|do|does|would|for (i|we) (pay) (for) #", "$1 * ($3) / ($2)", "The price goes with the amount"),
     ("(a|the) square has|with (an|a) area (of) # how long is|are one|each|a|its|the side|sides", "side of a square with area $1", ""),
     ("(a|the) square has|with (a) perimeter (of) # how long is|are one|each|a|its|the side|sides", "side of a square with perimeter $1", ""),
@@ -298,6 +305,39 @@ fn urn(t: &str) -> Option<Said> {
     if k > all { return None }
     Some((if back { format!("({own}/{all})^{k}") } else { format!("Binomial[{own}, {k}]/Binomial[{all}, {k}]") }, Some(format!("{own} of {all} are {color}, and {k} {} drawn, {}", if k == 1 { "is" } else { "are" }, if back { "each put back before the next" } else { "none of them put back" }))))
 }
+/// "A plant is 12 cm tall and grows 3 cm a week. How tall is it after 5 weeks?", "a candle burns 2 cm per hour, when is it burnt down",
+/// "she earns 15 an hour, how much in 38 hours"
+fn steady(t: &str) -> Option<Said> {
+    const PERIODS: &str = "minute|hour|day|week|month|year";
+    let t = words(&["hour", "minute", "day", "week", "month", "year"].iter().fold(t.to_string(), |t, p| t.replace(&format!("per {p}"), &format!("a {p}")))).join(" ");
+    // The period that the rate speaks of, which has to be that of the question too
+    let one = |x: &str| x.trim_end_matches('s').to_string();
+    let period = |c: &str| { let (n, u) = c.split_once(' ')?; (plain(n) && PERIODS.split('|').any(|p| p == one(u))).then(|| (n.to_string(), one(u))) };
+    PERIODS.split('|').find_map(|p| {
+        let each = format!("a|an|per|each|every {p}");
+        let grows = format!("(a|an|the|my) * is # tall|long|high|deep|thick (and) (it) grows|rises|burns|shrinks|sinks|melts (by|down) # {each}");
+        let up = has_word(&t, &["grows", "rises"]);
+        if let Some(c) = fits(&t, &format!("{grows} how tall|long|high|deep|thick is|will (it) (be) after|in #")).into_iter().find(|c| kind(c[1][bare(c[1]).len()..].trim()) == Some('m') && kind(c[2][bare(c[2]).len()..].trim()) == Some('m')) {
+            let (n, _) = period(c[3]).filter(|x| x.1 == p)?;
+            let left = !up && c[1][bare(c[1]).len()..] == c[2][bare(c[2]).len()..] && bare(c[2]).parse::<f64>().ok()? * n.parse::<f64>().ok()? <= bare(c[1]).parse::<f64>().ok()?;
+            return (up || left).then(|| (format!("{} {} {n} * ({})", c[1], if up { "+" } else { "-" }, c[2]), Some(format!("As much in every {p}"))));
+        }
+        if let Some(c) = fits(&t, &format!("{grows} when|how-long (is|does|until|will) (it) (is|be|last|burn) (burnt|burned|gone|used|melted) (down|up)")).into_iter().find(|c| !up && c[1][bare(c[1]).len()..] == c[2][bare(c[2]).len()..]) {
+            return Some((format!("{} / ({}) * (1 {p})", c[1], c[2]), Some(format!("As much in every {p}"))));
+        }
+        let earns = format!("* earns|gets|makes|charges|saves|is-paid # (euros|dollars|pounds) {each} how much (money) does|do|will (he|she|it|they|i|we) (earn|get|make|charge|save|cost) in|for #");
+        let c = fits(&t, &earns).into_iter().find(|c| plain(c[1].trim_start_matches(['$', '€', '£'])) && c[0].split(' ').count() < 4)?;
+        let (n, _) = period(c[2]).filter(|x| x.1 == p)?;
+        Some((format!("{} * {n}", c[1].trim_start_matches(['$', '€', '£'])), Some(format!("The same for every {p}"))))
+    })
+}
+/// "Scale 1:50000, 4 cm on the map, how many km?"
+fn mapped(t: &str) -> Option<Said> {
+    let c = fits(t, "(on|with|at) (a|the) (map) scale|map (of|is|with) (scale) (of) # (,) (a) (distance) (of) # (on) (the|a) (map) how many|far km|m|metres|meters|miles|kilometres|kilometers|is (is|are) (that|it) (in-reality|in-nature|really)").into_iter().find(|c| kind(c[1][bare(c[1]).len()..].trim()) == Some('m'))?;
+    let n = c[0].strip_prefix("1:").map(|n| n.replace([',', '.'], "")).filter(|n| plain(n))?;
+    let to = ["miles", "metres", "meters", "m"].iter().find(|u| has_word(t, &[u])).filter(|u| t.contains(&format!("many {u}"))).unwrap_or(&"km");
+    Some((format!("{} * {n} in {to}", c[1]), Some(format!("On the map everything is {n} times smaller"))))
+}
 /// "The ratio of boys to girls is 3:5 and there are 40 children. How many boys are there?"
 fn parted(t: &str) -> Option<Said> {
     let c = fits(t, "(if) (the) ratio of * to * is # (and|,) (there|in-total|altogether) are|is # * (in-total|altogether) how many * (are-there|are-they)").into_iter().find(|c| c[2].contains(':') && plain(c[3]) && [0, 1, 4, 5].iter().all(|k| !c[*k].contains(' ')))?;
@@ -320,8 +360,14 @@ fn third(t: &str) -> Option<Said> {
 pub fn retold(t: &str) -> Option<Said> {
     if !t.contains(|c: char| c.is_ascii_digit()) { return None }
     if let Some(x) = told(t).or_else(|| crate::change::read(t)) { return Some(x) }
-    let t = words(&t.replace('=', " = ")).join(" ");
-    grows(&t).or_else(|| urn(&t)).or_else(|| bill(&t)).or_else(|| change(&t)).or_else(|| parted(&t)).or_else(|| third(&t)).or_else(|| work(&t)).or_else(|| TOLD.iter().find_map(|(p, to, note)| {
+    let t = t.replace('=', " = ");
+    // "Four people share it"
+    retell(&t).or_else(|| Some(crate::story::digits(&t)).filter(|d| *d != t).and_then(|d| retell(&d)))
+}
+fn retell(t: &str) -> Option<Said> {
+    if let Some(x) = steady(t) { return Some(x) }
+    let t = words(t).join(" ");
+    grows(&t).or_else(|| urn(&t)).or_else(|| bill(&t)).or_else(|| change(&t)).or_else(|| parted(&t)).or_else(|| mapped(&t)).or_else(|| third(&t)).or_else(|| work(&t)).or_else(|| TOLD.iter().find_map(|(p, to, note)| {
         let digits = |x: &str| x.starts_with(|c: char| c.is_ascii_digit());
         fits(&t, p).into_iter().filter(|c| p.split(' ').filter(|x| x.contains(['#', '*'])).zip(c.iter()).all(|(x, v)| if x.contains('#') { digits(v) && v.split(' ').count() < 5 } else { !digits(v) && v.split(' ').count() < 5 && !has_word(v, &["not", "without", "except"]) })).find_map(|c| {
         // "1.75 per litre" and "40 litres" have to speak of one measure
@@ -345,6 +391,11 @@ pub fn retold(t: &str) -> Option<Said> {
             _ if *to == "$2 * ($3)" && !(kind(unit(1)) == Some('v') && kind(unit(2)) == Some('s')) => return None,
             _ if *to == "$3 * ($4) / ($1)" && (unit(0) != unit(3) || unit(0).is_empty() || quod_area::unit::unit(unit(0)).is_none()) => return None,
             _ if *to == "$1 * ($3) / ($2)" && (unit(1) != unit(2) || quod_area::unit::unit(unit(1)).is_none() || !matches!(unit(0), "" | "euros" | "dollars" | "pounds")) => return None,
+            _ if *to == "$3 * ($4) / ($2)" && (unit(1).is_empty() || one(1) != one(3) || kind(unit(2)) != Some('s')) => return None,
+            _ if *to == "$3 * $2n" && (!plain(c[2]) || c[0].trim_end_matches('s') != c[3].trim_end_matches('s') || c[1].contains('%') || !matches!(unit(1), "" | "euros" | "dollars" | "pounds")) => return None,
+            _ if *to == "$2 * ($3) / ($1)" && [0, 1, 2].iter().any(|k| kind(unit(*k)) != Some('m')) => return None,
+            _ if *to == "$1 / ($2)" && p.contains("pieces") && [0, 1].iter().any(|k| kind(unit(*k)) != Some('m')) => return None,
+            _ if matches!(*to, "$1 - $2" | "$1 + $2") && !(plain(c[0]) && plain(c[1])) => return None,
             _ if to.starts_with("Quantity[Pi*$1n*$2n/60") && kind(unit(0)) != Some('m') => return None,
             _ if to.starts_with("$3 / ($1) * $2") && !(one(0) == one(2) && kind(unit(1)) == Some('m')) => return None,
             _ if to.starts_with("Ceiling[($3n") => {
@@ -391,7 +442,9 @@ mod tests {
             ("I buy 3 apples at 0.50 each and 2 pears at 0.80 each. What do I pay?", "3*0.50 + 2*0.80"), ("Coffee costs 2.40 and a bun 1.80. How much do 3 coffees and 2 buns cost?", "3*2.40 + 2*1.80"), ("if 4 kg of potatoes cost 5.20 how much do 7 kg cost", "5.20 * (7 kg) / (4 kg)"),
             ("Two cars start from the same place and drive in opposite directions at 60 and 80 km/h. How far apart are they after 2 hours?", "(60 km/h + 80 km/h) * (2 hours) in km"), ("A train is 200 m long and goes 72 km/h. How long does it take to cross a bridge of 400 m?", "(200 m + 400 m) / (72 km/h) in s"),
             ("my heart beats 72 times per minute how many times in a day", "72 * 1440"), ("i pay 15 for 3 kg how much is 5 kg", "15 * (5 kg) / (3 kg)"), ("the ratio of boys to girls is 3:5 and there are 40 children how many boys", "40*3/(3 + 5)"),
-            ("two sides of a right triangle are 6 and 8 what is the third", "{\"if both are at the right angle\" -> Sqrt[6^2 + 8^2], \"if 8 is the longest side\" -> Sqrt[8^2 - 6^2]}"), ("Emma reads 25 pages a day. Her book has 340 pages. How many days does she need?", "Ceiling[340/25]"), ("A car uses 6 litres per 100 km. How far can it go with 45 litres?", "45 litres / (6 litres) * 100 km"), ("Peter earns 2400 a month and spends 35% on rent. How much is the rent?", "35% of 2400"),
+            ("two sides of a right triangle are 6 and 8 what is the third", "{\"if both are at the right angle\" -> Sqrt[6^2 + 8^2], \"if 8 is the longest side\" -> Sqrt[8^2 - 6^2]}"), ("A plant is 12 cm tall and grows 3 cm a week. How tall is it after 5 weeks?", "12 cm + 5 * (3 cm)"), ("A candle is 20 cm long and burns 2 cm per hour. How long is it after 3 hours?", "20 cm - 3 * (2 cm)"), ("A candle is 20 cm long and burns 2 cm per hour. When is it burnt down?", "20 cm / (2 cm) * (1 hour)"),
+            ("A worker earns 15 an hour. How much does he earn in 38 hours?", "15 * 38"), ("Tom runs 5 km in 25 minutes. How long does he need for 8 km?", "25 minutes * (8 km) / (5 km)"), ("A ticket costs 8 euros. How much do 5 tickets cost?", "5 * 8"), ("A cake costs 18. Four people share it. What does each pay?", "18/4"),
+            ("Scale 1:50000, 4 cm on the map, how many km?", "4 cm * 50000 in km"), ("On a map 1 cm is 5 km. How far is 7.5 cm?", "5 km * (7.5 cm) / (1 cm)"), ("The temperature was 5 degrees and fell by 8 degrees. What is it now?", "5 - 8"), ("Emma reads 25 pages a day. Her book has 340 pages. How many days does she need?", "Ceiling[340/25]"), ("A car uses 6 litres per 100 km. How far can it go with 45 litres?", "45 litres / (6 litres) * 100 km"), ("Peter earns 2400 a month and spends 35% on rent. How much is the rent?", "35% of 2400"),
             ("a snail climbs 3 m by day and slips 2 m at night. how many days to climb a 10 m wall", "Ceiling[(10 - 3)/(3 - 2)] + 1"), ("A shop sells pens at 1.20 and pads at 3.50. Lea buys 4 pens and 2 pads and pays with 20. How much change does she get?", "20 - (4*1.20 + 2*3.50)"), ("In a survey 45 of 180 people like tea. What percent is that?", "45 as a percentage of 180"),
             ("sound travels 343 m/s. how far in 5 seconds", "343 m/s * (5 seconds)"), ("Three brothers share 120 euros in the ratio 1:2:3. How much does each get?", "divide 120 in the ratio 1:2:3"),
             ("Anna paints a room in 4 hours and Ben in 6 hours. How long do they take together?", "1/(1/(4 hours) + 1/(6 hours))"), ("The population of a town grew from 12000 to 15000 in 5 years. What is the yearly growth rate?", "annual growth rate from 12000 to 15000 in 5 years"),
