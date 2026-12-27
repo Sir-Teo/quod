@@ -117,20 +117,26 @@ fn chain(q: &mut Q) -> Out {
     if n.len() < 3 || base.len() != 1 || q.has(&["tax", "off", "discount", "tip", "interest", "chance", "probability", "loan", "mortgage"]) {
         return None;
     }
+    let way = |w: &str| match w {
+        "increase" | "increased" | "up" | "raised" | "rises" | "rose" | "rise" | "raise" | "grows" | "grew" | "growth" | "plus" | "+" | "increases" | "gains" | "gain" => Some(true),
+        "decrease" | "decreased" | "down" | "reduced" | "reduction" | "falls" | "fell" | "fall" | "drops" | "dropped" | "drop" | "minus" | "-" | "decreases" | "loses" | "loss" => Some(false),
+        _ => None,
+    };
+    // "up 20%, then down 20%" has the word in front, "a 20% increase and then a 20% decrease" has it behind
+    let first = (0..q.len()).find(|&i| q.is_num(i) && q.t[i].pct)?;
+    let behind = !(0..first).any(|i| way(q.raw(i)).is_some());
     let mut last = None;
     let mut moves: Vec<(bool, Rat)> = vec![];
     for i in 0..q.len() {
         if q.is_num(i) && q.t[i].pct {
-            moves.push((last?, q.frac(i)));
-            q.mark(i, 1);
+            let up = if behind { way(q.raw(i + 1)) } else { last };
+            moves.push((up?, q.frac(i)));
+        } else if let Some(up) = way(q.raw(i)) {
+            last = Some(up);
         } else {
-            match q.raw(i) {
-                "increase" | "increased" | "up" | "raised" | "rises" | "rose" | "grows" | "grew" | "plus" | "+" | "increases" | "gains" => last = Some(true),
-                "decrease" | "decreased" | "down" | "reduced" | "falls" | "fell" | "drops" | "dropped" | "minus" | "-" | "decreases" | "loses" => last = Some(false),
-                _ => continue,
-            }
-            q.mark(i, 1);
+            continue;
         }
+        q.mark(i, 1);
     }
     let cur = q.cur;
     let v = q.val(base[0]);
@@ -401,6 +407,7 @@ fn tax(q: &mut Q) -> Out {
         return Some(Err("Is this the price with the tax in it or without? Say for example 119 including 19% tax, or 100 plus 19% tax".into()));
     }
     let included = included || paid;
+    let part = q.takes(&["how much is the tax", "how much is the vat", "how much is the gst", "what is the tax", "what is the vat", "what is the gst", "how much tax", "how much vat", "how much gst", "how much of it is tax", "how much of that is tax", "how much of it is vat", "how much of that is vat"]);
     q.takes(&["sales tax", "tax", "vat", "gst"]);
     let f = q.percent()?;
     let v = q.amount()?;
@@ -411,6 +418,12 @@ fn tax(q: &mut Q) -> Out {
         return Some(Err("A tax rate cannot be negative".into()));
     }
     let k = r(1) + &f;
+    // "How much is the VAT" asks for the tax and not for a price
+    if part {
+        let x = if included { &v - &(&v / &k) } else { &v * &f };
+        let (read, first) = if included { (format!("the {} tax in a total of {}", pct(&f), money(&v, cur)), ("The price before tax", format!("{} / {} {}", show(&v), show(&k), eq(&(&v / &k))))) } else { (format!("{} tax on {}", pct(&f), money(&v, cur)), ("The total with it", money(&(&v * &k), cur))) };
+        return Some(Ok(ans("The tax alone", read).cash(&x, cur).step(first.0, first.1).step("The tax", if included { format!("{} - {} {}", show(&v), show(&(&v / &k)), eq(&x)) } else { format!("{} × {} {}", show(&v), show(&f), eq(&x)) })));
+    }
     if included {
         let x = &v / &k;
         return Some(Ok(ans("Price before tax", format!("the price before {} tax, if the total is {}", pct(&f), money(&v, cur))).cash(&x, cur).step("Divide by 1 plus the rate", format!("{} / {} {}", show(&v), show(&k), eq(&x))).step("Tax part", money(&(&v - &x), cur)).note(format!("Taking {} off the total would be wrong, because the tax was worked out on the smaller price", pct(&f)))));

@@ -1492,7 +1492,7 @@ fn spelling(t: &str) -> Option<Found> {
     None
 }
 fn arrangements(t: &str) -> Option<Found> {
-    try_fit(t, &["(in) how many (different|distinct) ways (are|can) (there) (you|i|we) (to|be) arrange|rearrange|arranged|order|permute (the) (letters) (of|in) (the) (word) *", "how many arrangements|anagrams|permutations (are) (there) (does) (of|in) (the) (letters) (of|in) (the) (word) * (have)", "(number) (of) anagrams of *", "(in) how many (different|distinct) ways can (the) (letters) (of|in) (the) (word) * be arranged|rearranged"], |c| {
+    try_fit(t, &["(in) how many (different|distinct) ways (are|can) (there) (you|i|we) (to|be) arrange|rearrange|arranged|order|permute (the) (letters) (of|in) (the) (word) *", "how many arrangements|anagrams|permutations (are) (there) (does) (of|in) (the) (letters) (of|in) (the) (word) * (have)", "(number) (of) anagrams of *", "(in) how many (different|distinct) ways can (the) (letters) (of|in) (the) (word) * be arranged|rearranged", "how many (different|distinct) words (are|can) (there) (be) (made|formed) (from|of|with|out-of) (all) (the) letters of|in (the) (word) *", "how many (different|distinct) words can (be) (you|i|we) make|form|made|formed from|of|with|out-of all (the) letters of|in (the) (word) *"], |c| {
         let w = c[0].trim_matches(['"', '\'']);
         if w.len() < 2 || !w.chars().all(|c| c.is_ascii_alphabetic()) || w.len() > 40 {
             return None;

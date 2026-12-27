@@ -104,6 +104,13 @@ pub fn convert(cx: &mut Cx, a: &[Expr]) -> R {
     let to = a[1].as_str().unwrap_or("");
     let Some(y) = unit(to) else { return cx.refuse(No::Input, say!("The unit {to} is not known here", to)) };
     alike(cx, (&u, &x), (to, &y))?;
+    // A place on a scale of temperature, and not a difference of two
+    if !x.zero.is_zero() || !y.zero.is_zero() {
+        let k = cx.value(&x.base(v.clone()))?;
+        if k.as_rat().is_some_and(|k| k.is_neg()) || k.as_real().is_some_and(|k| k < 0.0) {
+            return cx.refuse(No::Input, "Nothing is colder than absolute zero, which is 0 K, -273.15 °C or -459.67 °F");
+        }
+    }
     // Who writes mb for megabytes may well mean bytes with b
     let small = |u: &str| SMALL.contains(&u);
     if small(&u) && to == "b" || small(to) && u == "b" {

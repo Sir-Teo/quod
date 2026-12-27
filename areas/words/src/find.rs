@@ -147,6 +147,8 @@ pub fn read_search(t: &str) -> Option<Expr> {
                 "letters" => have.push_str(x),
                 "without" if x.len() == 1 => without.push_str(x),
                 "without" => v.push(rule("not contains", Expr::str(x))),
+                // The letters of one word, or letters one by one, and not "how many different"
+                "only" if x.len() > 1 && v.iter().any(|r| r.args_of("Rule").is_some_and(|r| r[0].as_str() == Some("only"))) => return None,
                 "only" => v.push(rule("only", Expr::str(x))),
                 _ => return None,
             },

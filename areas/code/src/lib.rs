@@ -25,8 +25,13 @@ fn source(e: &Expr) -> Option<Boxes> {
     match e.args() { [t, l] if lang::of(l).is_some() => Some(Boxes::Look(Look { mono: true, ..Look::default() }, Box::new(Boxes::Text(t.as_str()?.into())))), _ => None }
 }
 /// A formula with a letter in it, or with a function: 2^10 alone is arithmetic, where the language itself has something to say.
+fn letter(t: &Expr) -> bool {
+    t.as_sym().is_some_and(|s| !quod_expr::is_constant_sym(s))
+}
+fn has_letter(e: &Expr) -> bool {
+    is_formula(e) && e.any(&mut |t| t.args().iter().any(letter))
+}
 fn is_formula(e: &Expr) -> bool {
-    let letter = |t: &Expr| t.as_sym().is_some_and(|s| !quod_expr::is_constant_sym(s));
     // The name of a function is no letter: 0.1 + 0.2 has none
     e.as_str().is_none() && !e.is_list() && (letter(e) || e.any(&mut |t| t.args().iter().any(letter) || matches!(t.head_name(), Some("Sqrt" | "Sin" | "Cos" | "Tan" | "Exp" | "Log")) || t.is_sym("Pi")))
 }
@@ -102,7 +107,8 @@ pub const AREA: Area = Area::new("code", "Program code", &[
     Entry::means("JavaScriptLine[f: LetterFormula] -> Text", "a formula as one line of JavaScript", "CodeLine[f, \"JavaScript\"]").ask(&["(javascript|js) {f}", "{f} (javascript|js)"]).examples(&[("javascript sqrt(x)", "CodeLine[Sqrt[x], \"JavaScript\"]")]),
     Entry::means("JavaLine[f: LetterFormula] -> Text", "a formula as one line of Java", "CodeLine[f, \"Java\"]").ask(&["(java) {f}", "{f} (java)"]).examples(&[("java x^2", "CodeLine[x^2, \"Java\"]")]),
     Entry::means("ExcelLine[f: LetterFormula] -> Text", "a formula as one line of Excel", "CodeLine[f, \"Excel\"]").ask(&["(excel) {f}", "{f} (excel)"]).examples(&[("excel x^3", "CodeLine[x^3, \"Excel\"]")]),
-    Entry::means("MatlabLine[f: LetterFormula] -> Text", "a formula as one line of MATLAB", "CodeLine[f, \"MATLAB\"]").ask(&["(matlab) {f}", "{f} (matlab)"]).examples(&[("matlab e^x", "CodeLine[E^x, \"MATLAB\"]")]),
+    Entry::kind("OpenFormula", "a formula with a letter in it, so that no program could work it out", has_letter).read(|t| formula(t).filter(has_letter)).samples(&[("e^x", "E^x")]),
+    Entry::means("MatlabLine[f: OpenFormula] -> Text", "a formula as one line of MATLAB", "CodeLine[f, \"MATLAB\"]").ask(&["(matlab) {f}", "{f} (matlab)"]).examples(&[("matlab e^x", "CodeLine[E^x, \"MATLAB\"]")]),
     Entry::kind("CodeTexts", "a text in quotes and a text or a number with a sign between them: \"a\" + 1", |e| e.as_str().is_some()).read(|t| texts::is_line(t).then(|| Expr::str(t.trim()))).only("\"|'").samples(&[("\"a\" + 1", "\"\\\"a\\\" + 1\"")]),
     Entry::run("CodeTextValue[line: CodeTexts, language: ProgramLanguage] -> Text", "what a line with texts in quotes gives in Python, JavaScript or Java", Sampled, texts::value).cite("the languages themselves, run on the same lines")
         .ask(&["{line} (in|as) {language}", "[(what is|what's)] [the] (result|value|output) of {line} in {language}", "what does {line} (give|return|print|do|equal) in {language}", "why is {line} [not] [(an error|wrong)] in {language}"])

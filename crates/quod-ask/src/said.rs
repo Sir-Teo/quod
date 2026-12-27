@@ -295,6 +295,37 @@ const PAIRS: [(&str, &str); 5] = [("boys", "girls"), ("men", "women"), ("male", 
 
 /// What a reader would take for something else, and what is meant.
 const MEANT: &[(&str, &str)] = &[
+    // A price that went up is a change and no rate of exchange
+    ("(a|the|my) * went|rose|fell|dropped|increased from # to # euros|dollars|pounds|euro|€|$ (,) (what) (is) (the) (percent) (percentage) increase|decrease|change (in) (percent)", "percent change from $2 to $3"),
+    ("how many calories|kcal|kilocalories does|do|has|have # kg|kilogram|kilograms (of) * have|contain at|with # kcal|calories per|a gram|g", "$3 kcal/g * $1 kg in kcal"),
+    ("how many calories|kcal|kilocalories does|do|has|have # g|gram|grams (of) * have|contain at|with # kcal|calories per|a gram|g", "$3 kcal/g * $1 g in kcal"),
+    ("present value of # in # years with|at # (yearly|annual) inflation", "present value of $1 due in $2 years at $3"),
+    ("rafter length|size (for|with|of) (a) (run) (of) # (run) (and|,) (a) (pitch|angle|slope) (of) # (degrees|deg|°) (pitch|angle|slope)", "$1 / cos($2 degrees)"),
+    ("how old is|are (a|an|the) * with|that-has|which-has # of (its|the|their) carbon|c 14 left|remaining (*)", "carbon dating with $2 is left"),
+    ("how old is|are (a|an|the) * with|that-has|which-has # of (its|the|their) c14|c-14|carbon-14 left|remaining (*)", "carbon dating with $2 is left"),
+    ("(*) half life (of) # days # (,) how much (is) (left) after #", "$3 with a half life of $2 days after $4"),
+    ("(*) half life (of) # years # (,) how much (is) (left) after #", "$3 with a half life of $2 years after $4"),
+    ("(*) half life (of) # hours # (,) how much (is) (left) after #", "$3 with a half life of $2 hours after $4"),
+    ("(*) half life (of) # minutes # (,) how much (is) (left) after #", "$3 with a half life of $2 minutes after $4"),
+    ("(a|the) gambler|player (has|with) # dollars|euros|pounds|coins (and) (,) bets|betting 1|one dollar|euro|pound|coin (at) (even|fair) (odds) (each-time) until (he) (has) # or broke|nothing (,) (what) (is) (the) (chance|probability) (to|of) (win|winning)", "gambler's ruin with $1 dollars, goal $2"),
+    ("show (me) (a|the) mobius|moebius|möbius band|strip", "draw a mobius band"),
+    ("show me (a|an|the) epicycloid", "draw an epicycloid"),
+    ("show me (a|an|the) hypocycloid", "draw a hypocycloid"),
+    ("show me (a|an|the) cycloid", "draw a cycloid"),
+    ("show me (a|an|the) astroid", "draw an astroid"),
+    ("show me (a|an|the) cardioid", "draw a cardioid"),
+    ("show me (a|an|the) lemniscate", "draw a lemniscate"),
+    ("gauge|gage r&r (study) (for|of) *", "gauge rr for $1"),
+    ("how much power do i need to heat # l/min|litres-per-minute|liters-per-minute (of) water from # to # (degrees) (celsius|c)", "power to heat $1 l/min water from $2 to $3 degrees"),
+    ("(my|a|the) * gives|delivers|uses|pours|needs # litres|liters|l per|a minute (,) how many|much litres|liters|water (does|do) (it) (i) (use|give|need) in # minutes", "$2 * $3 litres"),
+    ("led (with) (a) # supply # forward voltage (and) # (,) which|what resistor", "led resistor $1 supply $2 $3"),
+    ("ean 8|ean-8 check digit (of|for) #", "check digit of ean $1"),
+    ("# in hex (in) python", "StringJoin[\"0x\", ToLowerCase[IntegerString[$1, 16]]]"),
+    ("# in binary (in) python", "StringJoin[\"0b\", IntegerString[$1, 2]]"),
+    ("word problems about|on|for|with *", "what can i practise"),
+    ("what does xor|exclusive-or mean", "truth table for p xor q"),
+    ("(what) (is) (the) length|perimeter (of) (the|a) cardioid r = 1 + cos(t)|cos(x)|cos(theta)|cos(θ)|cost", "length of a cardioid with a = 1"),
+    ("paint covers # per litre|liter (,) (how) (much) (for) # (with|in|and) two|2 coats", "2 * ($2) / (($1)/(1 litre)) in litres"),
     ("is every|any even number|integer greater|larger|bigger than 2 the|a sum of two primes", "goldbach conjecture"),
     ("how far (away) is (the) * from the sun (now|today) in light *", "distance from the sun of $1 in light $2"),
     // The physicists read the 1 as a kilogram
@@ -588,6 +619,13 @@ fn shared(low: &str, w: &[&str]) -> Option<String> {
     let op = w.iter().skip_while(|x| !x.eq_ignore_ascii_case("dozen")).nth(1).filter(|x| matches!(**x, "plus" | "minus" | "times" | "+" | "-" | "*"))?;
     Some(format!("{} * 12 {op} {}", c[0], c[1]))
 }
+/// Questions that are a statement in other words.
+const CLAIMS: &[(&str, &str)] = &[
+    ("is (the) sum of (the) first n odd numbers (always) (a) (perfect) square (number)", "1+3+5+...+(2n-1) = n^2"),
+    ("is 1 + 3 + 5 + * + * (always) (a) (perfect) square (number)", "1+3+5+...+(2n-1) = n^2"),
+    ("does * hold|work for|with all|every|any (real) (number|numbers|x|value|values) (of) (x)", "$1 for all x"),
+    ("does|do every|each|any number (always) have|has a bigger|larger|greater prime (number)", "prove that there are infinitely many primes"),
+];
 /// "two odd numbers have an even sum": a statement in the words that the prover knows.
 pub fn claim(t: &str) -> Option<String> {
     let t = t.trim().trim_end_matches(['?', '.', ' ']);
@@ -595,6 +633,7 @@ pub fn claim(t: &str) -> Option<String> {
     if let Some(c) = fits(t, "(do|does) (any) two * numbers|integers (always) have|has|make|give (a|an) * sum|product").into_iter().find(|c| c.iter().all(|x| parity(x))) {
         return Some(format!("the {} of two {} numbers is {}", if t.to_lowercase().ends_with("sum") { "sum" } else { "product" }, c[0], c[1]));
     }
+    if let Some(q) = CLAIMS.iter().find_map(|(p, to)| fits(t, p).first().map(|c| filled(to, c))) { return Some(q) }
     // "is every prime odd", "are all multiples of 6 even": what is said of them begins after the noun or its number
     for (p, all, is) in [("is every|each *", "every", "is"), ("are all *", "all", "are")] {
         const SAYS: [&str; 16] = ["odd", "even", "prime", "composite", "positive", "negative", "divisible", "greater", "less", "larger", "smaller", "rational", "irrational", "a", "an", "at"];
@@ -648,7 +687,14 @@ pub fn meant(t: &str) -> Option<String> {
     if let Some(c) = fits(t, "* expand|expanded").first().filter(|c| c[0].contains(['(', '^'])) {
         return Some(format!("expand {}", c[0]));
     }
-    MEANT.iter().find_map(|(p, to)| fits(t, p).first().map(|c| filled(to, c)))
+    if let Some(n) = low.strip_suffix(" ean").filter(|n| n.len() > 6 && n.bytes().all(|b| b.is_ascii_digit())) { return Some(format!("is {n} a valid ean")) }
+    // "is a square always a rectangle"
+    if let Some(c) = fits(t, "is a|an|the * always|really a|an *").into_iter().find(|c| c.iter().all(|x| x.chars().all(char::is_alphabetic))) {
+        return Some(format!("is a {} a {}", c[0], c[1]));
+    }
+    // The place of a number begins with the number, if it can: "4 m" and "35", and not "4" and "m and pitch 35"
+    let neat = |p: &str, c: &[&str]| p.split(' ').filter(|x| x.contains(['#', '*'])).zip(c).all(|(x, v)| !x.contains('#') || !v.starts_with(char::is_alphabetic));
+    MEANT.iter().find_map(|(p, to)| { let v = fits(t, p); v.iter().find(|c| neat(p, c)).or(v.first()).map(|c| filled(to, c)) })
 }
 const GRAVEL: &str = "The weight depends on the material and how wet it is. Quod can give the volume, as in \"volume of a box 20 m by 3 m by 10 cm\"; the seller says how much a cubic metre weighs.";
 /// Questions that no wording can answer, with the reason and what can be asked in their place.
@@ -740,6 +786,10 @@ const OFF: &[(&str, &str)] = &[
 ];
 /// These have an answer in one of the areas, but as if a word in them were not there
 const NEVER: &[(&str, &str)] = &[
+    ("forecast|predict (what|how) (is) (will) (the) (future) (price|value|rate|course) (of) gold|silver|oil|bitcoin|stocks|shares|dollar|euro (*)", "Quod makes no forecast of prices: it has no live data, and the prices of yesterday do not say those of tomorrow. How numbers of your own go on can be asked, as in \"forecast 40000, 42000, 45000\"."),
+    ("(practice|practise) telling|reading (the) time|clock", "There are no exercises on the clock yet. A clock can be shown, as in \"half past four on a clock\"."),
+    ("math|maths|mathematics (exercises|problems) for a|my 3|4|5|6 year old|olds", "The lists of what children learn begin at the age of 7. Pictures for younger ones can be asked, as in \"show 3 + 4 on a number line\"."),
+    ("(a|simulate|draw|plot) (a|the) (1d|2d|one-dimensional|two-dimensional) random walk|walks (simulation) (with|of|in) (#) (steps) (one-dimension) (two-dimensions)", "No random walk is simulated here. What it does in the long run can be asked, as in \"gambler's ruin with 3 dollars, goal 10\"."),
     ("# (and|with|,) # led current", "An LED takes a part of the voltage itself, which its data sheet names, and only the rest lies across the resistor. With 2 V for the LED it can be asked as \"(5 V - 2 V) / 330 ohm\"."),
     ("(what) (is) (the) current through|of|in (a|an|the) led at|with|on # (and|with|,) (a) # (resistor)", "An LED takes a part of the voltage itself, which its data sheet names, and only the rest lies across the resistor. With 2 V for the LED it can be asked as \"(5 V - 2 V) / 330 ohm\"."),
 ];

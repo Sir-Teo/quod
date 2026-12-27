@@ -13,6 +13,39 @@ const CHARGE: &str = "Nothing is lost here. A real battery takes longer, because
 const LATE: &[(&str, &str, &str)] = &[
     ("is (a|an|the) * a|an string|stringed instrument", "does the dictionary put $1 under stringed instrument", ""),
     // ---------- numbers ----------
+    ("(the) sqrt|square-root of #", "sqrt($1)", ""),
+    ("(the) (total) wall area of (a|the|my) room # by|x # (and|,) (height|with-a-height-of) # (high|height)", "2*($1 + $2)*($3) in m^2", "Doors and windows are not taken off"),
+    ("(what) (is) (the) volume of a ball|sphere with the radius of (the) earth", "volume of a sphere with radius 6371.01 km", "This is the mean radius of the Earth"),
+    ("(the) current of|for|in (a|an|the) # three phase motor at|with|on # (with|at|and) (a) power factor (of) #", "three phase power $2 $1 power factor $3", ""),
+    ("spring mass damper (sim|simulation)", "simulate a mass spring damper", ""),
+    ("* simulation|sim", "simulate a $1", ""),
+    ("(i) (have|have-got) # * and # * what's|whats|what-is the biggest|largest|greatest|highest number of identical|equal|same * (that) (i|we) (can) make", "greatest common divisor of $1 and $3", "Every one gets the same, and nothing is left over, if the number divides both"),
+    ("# (a|per) year (is) how much (is) (that) per|an|a|each hour (with|at|for|if-i-work) # hours (a|per) week (and|for|,) # weeks (a|per) (year)", "$1 / ($2 * $3)", ""),
+    ("how many litres|liters|gallons|l (of) (water) (does|do|are|fit) (in) (a|my|the) round pool|pond|tank (with|of) # (m|metre|meter) diameter (and|,) # (m|metre|meter) depth|deep (hold|have|take)", "volume of a cylinder with diameter $1 m and height $2 m in litres", "The depth was taken to be the same everywhere"),
+    ("(how) (many) cubic yards (of) (concrete) (for|in|do-i-need-for) (a|my|the) # by|x # slab (of) (concrete) # thick|deep", "how many cubic yards of concrete for a slab $1 by $2 by $3", ""),
+    ("(what) (is) (the) angle (is|of|has) (a) 1 in # ramp|slope|incline|hill|road|gradient (have)", "arctan(1/($1)) in degrees", "1 in $1 was taken as 1 up for $1 along the ground"),
+    ("how many bones does|do (a|an|the) (grown|adult) human|person|man|woman|adult (being|body) have", "how many bones does a human have", ""),
+    ("does * hold|work always", "$1 for all x", ""),
+    ("* true false table for|of *", "truth table for $2", ""),
+    ("(a|the|my) dog|cat|horse|pet eats # (of) (food) (a|per|each|every) day how long does|will|would a|the|one # (bag|sack|pack) last", "($2) / ($1)", "This is the number of days"),
+    ("# dozen (eggs|rolls|cookies|donuts|bagels) and|i use|used|eat|ate|break|broke # (,) how many are|do|have left|remain (i) (have) (left)", "$1 * 12 - $2", "A dozen is 12"),
+    ("(maximum) (max) heart rate max|maximum (at|for) (age) # (by|with) (the) (rule) (formula) 220 minus|- age", "max heart rate age $1", ""),
+    ("(note) (the) (note) * frequency and one|an octave higher|above|up", "frequency of $1", "An octave higher is twice as much"),
+    ("(the) frequency of (the) (note) * and one|an octave higher|above|up", "frequency of $1", "An octave higher is twice as much"),
+    ("how many corners|vertices has|have (a|an|the) * solid", "how many corners does a $1 have", ""),
+    ("how many edges has|have (a|an|the) * solid", "how many edges does a $1 have", ""),
+    ("how many faces has|have (a|an|the) * solid", "how many faces does a $1 have", ""),
+    ("(my|a|the) field|garden|plot|meadow (of) (is) # by|x # (,) how many hectares (is|are|does) (that|it|this) (have)", "area of a rectangle $1 by $2 in hectares", ""),
+    ("(my|a|the) field|garden|plot|meadow (of) (is) # by|x # (,) how many acres (is|are|does) (that|it|this) (have)", "area of a rectangle $1 by $2 in acres", ""),
+    ("does # have (an|a) (multiplicative) inverse mod|modulo #", "inverse of $1 mod $2", ""),
+    ("(what) (is) (the) reliability of two|three|four|five|2|3|4|5|6 parts|components|units|machines in series with *", "reliability in series $1", ""),
+    ("how many samples|units|items|parts|pieces|tests (are) (needed) to find|see|detect|catch (a|one) # defect|failure|error rate with # confidence|certainty", "how many tries for $2 chance with $1", "This is to see at least one of them"),
+    ("(a|the) train|car|bus|cyclist|runner|plane|ship|boat|truck|lorry|bike|person|walker goes|travels|drives|runs|covers|flies|rides|walks|sails # in # (how-far|how-many-km|how-many-miles) does|will|would it|he|she|they go|travel|drive|get|cover|fly|run|ride|walk|sail in #", "($1) / ($2) * ($3)", "It was taken to go on at the same speed"),
+    ("(a|the) # battery|source|supply with|and|across (a|an) # resistor (current)", "current through $2 at $1", ""),
+    ("(what) (is) (the) mean|average of (the) first # prime (numbers)", "mean of the first $1 primes", ""),
+    ("(what) (is) (the) mean|average of (the) first # primes", "Mean[Table[Prime[k], {k, 1, $1}]]", ""),
+    ("(what) (is) (the) sum of # and # mod|modulo #", "($1 + $2) mod $3", ""),
+    ("how do|can|would i|you do|work-out|calculate|write # divided by # on paper|by-hand", "long division $1 : $2", ""),
     ("(what) (is) (how) (much|many) (is) # of a dozen", "$1 * 12", "A dozen is 12"),
     ("how long is|are # minutes|mins", "$1 minutes in hours and minutes", ""),
     ("how long is|are # seconds|secs", "$1 seconds in minutes and seconds", ""),
@@ -192,7 +225,7 @@ pub fn late(t: &str) -> Vec<Said> {
         return vec![];
     }
     let low = t.to_lowercase();
-    let mut out: Vec<Said> = [large, roman, quarter, square, hexadecimal, rows, labelled, ratio, no_end, clocks, tint, office, inside, model, taylor, turn, crew, before, tin, hydration, basin, bricks, stops, fibonacci, power, wired, filled, steam, side_by_side, logic, fitted].iter().filter_map(|f| f(&low)).chain(joined(t)).collect();
+    let mut out: Vec<Said> = [large, roman, quarter, square, hexadecimal, rows, labelled, ratio, no_end, clocks, tint, office, inside, model, taylor, turn, crew, before, tin, hydration, basin, bricks, stops, fibonacci, power, wired, filled, steam, side_by_side, logic, fitted, stairs, screen, opposite, divider, factors, repaired, capable].iter().filter_map(|f| f(&low)).chain(joined(t)).collect();
     out.extend(crate::tales::retold(t));
     for (p, to, note) in LATE {
         let named = to.contains("the words") || to.contains("dictionary");
@@ -204,6 +237,65 @@ pub fn late(t: &str) -> Vec<Said> {
         }
     }
     out
+}
+/// A number and what stands behind it: "18 cm", "18cm"
+fn measure(t: &str) -> Option<(&str, &str)> {
+    let k = t.find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(t.len());
+    number(&t[..k]).then(|| (&t[..k], t[k..].trim()))
+}
+/// "angle of stairs with 18 cm rise and 28 cm going"
+fn stairs(t: &str) -> Option<Said> {
+    let c = fits(t, "(what) (is) (the) angle|slope|steepness (of) (the|a|my) stairs|staircase|steps with (a) # rise|riser|high (and|,) (a) # going|run|tread|deep").into_iter().next()?;
+    let ((a, u), (b, v)) = (measure(c[0])?, measure(c[1])?);
+    (u == v).then(|| (format!("arctan({a}/{b}) in degrees"), None))
+}
+/// "55 inch tv 16:9 how wide and high": the size of a screen is its diagonal.
+fn screen(t: &str) -> Option<Said> {
+    let t = t.replace("a 16:9 ", "").replace("16:9 ", "").replace(" 16:9", "");
+    let c = fits(&t, "(a|the) # tv|screen|monitor|television|display how wide (is) (it) (and) (how) (high|tall)").into_iter().next().or_else(|| fits(&t, "how wide (and) (how) (high|tall) is a|an|the|my # tv|screen|monitor|television|display").into_iter().next())?;
+    let (n, u) = measure(c[0])?;
+    matches!(u, "inch" | "in" | "-inch" | "inches" | "\"" | "cm").then(|| (format!("N[{{\"wide\" -> {n}*16/Sqrt[16^2 + 9^2], \"high\" -> {n}*9/Sqrt[16^2 + 9^2]}}, 5]"), Some(format!("In {}. The size of a screen is its diagonal, and 16:9 is its width to its height", if u == "cm" { "cm" } else { "inches" }))))
+}
+/// "angle opposite side 8 in a triangle with sides 5 7 8", by the law of cosines
+fn opposite(t: &str) -> Option<Said> {
+    let c = fits(t, "(what) (is) (the) angle opposite (of) (the) (side) # in|of (a|the) triangle (with) (the) (sides) * (,|and) # (,|and) #").into_iter().find(|c| c.iter().all(|x| number(x)))?;
+    let k = (1..4).rev().find(|k| c[*k] == c[0])?;
+    let side: Vec<&str> = (1..4).filter(|j| *j != k).map(|j| c[j]).collect();
+    Some((format!("arccos((({a})^2 + ({b})^2 - ({c})^2)/(2*{a}*{b})) in degrees", a = side[0], b = side[1], c = c[0]), Some("By the law of cosines".into())))
+}
+/// "voltage divider 12 V with 1k and 2k, voltage over the 2k": the resistor that is asked for comes second.
+fn divider(t: &str) -> Option<Said> {
+    let c = fits(t, "voltage divider (of|with|from) # with|of|and|, # and|, # (,) (the|what-is-the) voltage over|across (the) #").into_iter().find(|c| c.iter().all(|x| x.split(' ').count() < 3))?;
+    let (a, b) = if c[3] == c[2] { (c[1], c[2]) } else if c[3] == c[1] { (c[2], c[1]) } else { return None };
+    Some((format!("voltage divider {} with {a} and {b}", c[0]), Some(format!("This is the voltage over the resistor of {b}"))))
+}
+/// "full factorial design with temperature 20, 30 and pressure 1, 2, 3": a name and its values, one after the other.
+fn factors(t: &str) -> Option<Said> {
+    let c = fits(t, "(a|make-a) (full) factorial (design|plan|experiment) with|for|of *").into_iter().next()?;
+    let mut v: Vec<(String, Vec<&str>)> = vec![];
+    for w in c[0].split([' ', ',', ':', ';']).filter(|w| !w.is_empty()) {
+        match v.last_mut() {
+            Some(x) if number(w) => x.1.push(w),
+            Some(x) if x.1.is_empty() => { x.0 += " "; x.0 += w }
+            _ if number(w) => return None,
+            _ if w == "and" => {}
+            _ => v.push((w.into(), vec![])),
+        }
+    }
+    (v.len() > 1 && v.iter().all(|x| x.1.len() > 1 && !x.0.contains(' '))).then(|| (format!("factorial design {}", v.iter().map(|(n, l)| format!("{n}: {}", l.join(", "))).collect::<Vec<_>>().join("; ")), None))
+}
+/// "cp with limits 9 and 11 and sigma 0.25": the mean is not named, and Cp does not need it.
+fn capable(t: &str) -> Option<Said> {
+    let c = fits(t, "(what) (is) (the) (process) (capability) (index) cp (with|for|of) (the) limits (of) # and|to # (,|and|with) (a) sigma|sd|standard-deviation (of|=) #").into_iter().find(|c| c.iter().all(|x| number(x)))?;
+    let mean = (c[0].parse::<f64>().ok()? + c[1].parse::<f64>().ok()?) / 2.0;
+    Some((format!("cp with mean {mean}, sigma {} and limits {} and {}", c[2], c[0], c[1]), Some("Cp does not depend on the mean. It was put in the middle, and Cpk is the same there".into())))
+}
+/// "if a machine works today it works tomorrow with 90%, if broken it is repaired with 60%, how often does it work in the long run"
+fn repaired(t: &str) -> Option<Said> {
+    let c = fits(t, "if (a|the) machine works|runs today it works|runs tomorrow with (probability) # (and) if (it) (is) broken it is repaired with (probability) # (,) how often|much (of) (the) (time) does it work|run in (the) (long) (run)").into_iter().next()?;
+    let p = |x: &str| x.trim_end_matches(|c: char| c == '%' || c == ',').parse::<f64>().ok().filter(|n| x.contains('%') && (0.0..=100.0).contains(n)).map(|n| n / 100.0);
+    let (a, b) = (p(c[0])?, p(c[1])?);
+    Some((format!("steady state of the markov chain {{{{{a}, {}}}, {{{b}, {}}}}}", (100.0 - a * 100.0).round() / 100.0, (100.0 - b * 100.0).round() / 100.0), Some("The first number is the part of the days on which it works, the second the part on which it is broken".into())))
 }
 /// "a quarter of a million" and "250 thousand" in digits
 fn large(t: &str) -> Option<Said> {

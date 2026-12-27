@@ -231,7 +231,8 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool
     let settled = |m: &str| ["no live", "different things", "converted to the other"].iter().any(|t| m.contains(t)) && quod_ask::story(text).is_none();
     if last && a.page.problem.as_ref().is_some_and(|p| !settled(&p.message)) {
         // Where an area has refused, only an answer is better, and that of the dictionary is not: "people do not agree which are the big cats"
-        if let Some(x) = later(s, text, cx, brain).filter(|x| !matches!(by, By::Areas) || x.0.page.problem.is_none() && !x.0.page.reading.text.starts_with("does the dictionary")) {
+        let x = turned.as_ref().and_then(|t| later(s, &t.0, cx, brain)).or_else(|| later(s, text, cx, brain));
+        if let Some(x) = x.filter(|x| !matches!(by, By::Areas) || x.0.page.problem.is_none() && !x.0.page.reading.text.starts_with("does the dictionary")) {
             (a, by) = x;
         }
     }

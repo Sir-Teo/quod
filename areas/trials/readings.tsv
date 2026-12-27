@@ -1,0 +1,54 @@
+plan for 3 factors at 2 levels	FactorialPlan[{2, 2, 2}, 1, 1]	Is it balanced?
+full factorial design with heat 20, 30; time 5, 10, 15	FactorialPlan[{"heat" -> {20, 30}, "time" -> {5, 10, 15}}, 1, 1]	Is it balanced?
+2x3 factorial design	FactorialPlan[{2, 3}, 1, 1]	Is it balanced?
+plan for 2 factors at 3 levels with 2 repeats	FactorialPlan[{3, 3}, 2, 1]	Is it balanced?
+fractional factorial for 7 factors in 8 runs	FractionalPlan[7, 8, 1]	Is it balanced?
+plan for 5 factors in 16 runs	FractionalPlan[5, 16, 1]	Is it balanced?
+fractional factorial 2^(5-1)	FractionalPlan[{5, 16}, 1]	Is it balanced?
+central composite design for 3 factors	CurvedPlan[3, "star", 1]	
+box behnken design for 3 factors	CurvedPlan[3, "box-behnken", 1]	
+assign 20 plants to water and sugar water	RandomAssignment[20, {"water", "sugar water"}, 1]	
+randomly assign 12 patients to 3 groups with seed 7	RandomAssignment[12, 3, 7]	
+randomized block design for A, B, C in 4 blocks	BlockPlan[{"a", "b", "c"}, 4, 1]	
+latin square for A, B, C, D	LatinSquarePlan[{"a", "b", "c", "d"}, 1]	
+latin square design for 5 treatments with seed 3	LatinSquarePlan[5, 3]	
+effects of a 2^3 design with results 60, 72, 54, 68, 52, 83, 45, 80	PlanEffects[{60, 72, 54, 68, 52, 83, 45, 80}]	Picture
+control chart of 49.6, 47.6, 49.9, 51.3, 47.8, 51.2, 52.6, 52.4, 53.6, 52.1	IndividualsChart[{248/5, 238/5, 499/10, 513/10, 239/5, 256/5, 263/5, 262/5, 268/5, 521/10}, "limits"]	Is it good enough? ; Picture
+is 5, 6, 5, 6, 5, 6, 20, 5, 6 in control by the western electric rules	IndividualsChart[{5, 6, 5, 6, 5, 6, 20, 5, 6}, "western electric"]	Is it good enough? ; Picture
+xbar s chart of 5, 6, 5; 6, 7, 6; 5, 5, 7	MeansChart[{{5, 6, 5}, {6, 7, 6}, {5, 5, 7}}, "limits", "deviation"]	Chart of the ranges ; Picture
+xbar r chart of 5, 6, 5; 6, 7, 6; 5, 5, 7	MeansChart[{{5, 6, 5}, {6, 7, 6}, {5, 5, 7}}, "limits", "range"]	Chart of the ranges ; Picture
+r chart of 5, 6, 5; 6, 7, 6; 5, 5, 7	RangesChart[{{5, 6, 5}, {6, 7, 6}, {5, 5, 7}}, "limits", "range"]	Picture
+s chart of 5, 6, 5; 6, 7, 6; 5, 5, 7	RangesChart[{{5, 6, 5}, {6, 7, 6}, {5, 5, 7}}, "limits", "deviation"]	Picture
+c chart of 16, 14, 28, 16, 12	CountChart[{16, 14, 28, 16, 12}, "limits"]	Picture
+p chart of 12, 15, 8, 10 in samples of 50	ShareChart[{12, 15, 8, 10}, 50, "limits"]	Picture
+ewma chart of 5, 6, 5, 7, 8	EWMAChart[{5, 6, 5, 7, 8}, "mean", "short run", 3/10]	Picture
+cusum chart of 5, 6, 5, 7, 8 with target 5	CusumChart[{5, 6, 5, 7, 8}, 5, "short run", 1/2, 5]	Picture
+control chart constants for n = 5	ChartConstants[5]	
+cpk of 9.98, 10.02, 10.01, 9.97, 10.03 with limits 9.9 and 10.1	ProcessCapability[{499/50, 501/50, 1001/100, 997/100, 1003/100}, {99/10, 101/10}]	Is it stable? ; Picture
+process capability of 9.98, 10.02, 10.01, 9.97, 10.03 with limits 10 ± 0.1	ProcessCapability[{499/50, 501/50, 1001/100, 997/100, 1003/100}, {99/10, 101/10}]	Is it stable? ; Picture
+cpk of 5, 6, 5; 6, 7, 6; 5, 5, 7 with limits 2 and 9	ProcessCapability[{{5, 6, 5}, {6, 7, 6}, {5, 5, 7}}, {2, 9}]	Is it stable? ; Picture
+cpk with mean 16, sd 2 and limits 8 and 20	CapabilityIndex[16, 2, {8, 20}]	
+cpk with limits 9.9 and 10.1, mean 10.02 and sd 0.03	CapabilityIndex[501/50, 3/100, {99/10, 101/10}]	
+what does a cpk of 1.33 mean	CapabilityMeaning[133/100]	
+gauge r and r {{{1, 2}, {1, 1}}, {{3, 4}, {3, 3}}}	GaugeStudy[{{{1, 2}, {1, 1}}, {{3, 4}, {3, 3}}}, "none"]	
+sample size for a lot of 500	LotSample[500, 1/100, 19/20]	With some bad pieces allowed
+how many parts should i check from a batch of 500 with 5% defective and 95% confidence	LotSample[500, 1/20, 19/20]	With some bad pieces allowed
+probability of accepting a lot with 5% defective with a sample of 20 and at most 1 bad	AcceptanceChance[20, 1, 1/20, 0]	As a decimal ; As a table ; For every share of bad pieces
+sampling plan for aql 1% and ltpd 5%	AcceptancePlan[1/100, 1/20, 1/20, 1/10]	Picture
+oc curve for sample 52 with at most 3 bad	AcceptanceTable[52, 3, 0]	Picture
+reliability after 100 h with mtbf 1000 h	SurvivalChance[Quantity[100, "h"], Quantity[1000, "h"]]	
+failure rate 0.001 per hour, reliability at 500 hours	SurvivalAtRate[Quantity[1/1000, "1/h"], Quantity[500, "hours"]]	As a number
+reliability after 1 day with a failure rate of 1 per hour	SurvivalAtRate[Quantity[1, "1/h"], Quantity[1, "day"]]	As a number
+weibull reliability at 1000 with shape 1.5 and scale 5000	WeibullSurvival[1000, 3/2, 5000]	
+b10 life with shape 1.5 and scale 5000	WeibullLife[3/2, 5000, 1/10]	
+reliability of 0.9, 0.95, 0.99 in series	SeriesReliability[{9/10, 19/20, 99/100}]	
+reliability of 0.9 and 0.9 in parallel	ParallelReliability[{9/10, 9/10}]	
+reliability of a 2 out of 3 system with parts of 90%	SpareReliability[2, 3, 9/10]	
+availability with mtbf 500 h and mttr 4 h	AvailabilityShare[Quantity[500, "h"], Quantity[4, "h"]]	As a decimal
+99.9% uptime downtime	DowntimeOf[999/1000]	
+i checked 30 pieces and found no defect	FaultFreeLimit[30, 19/20]	
+rule of three with 0 failures in 300 trials	FaultFreeLimit[300, 19/20]	
+dpmo for 15 defects in 1000 units with 5 opportunities	DefectsPerMillion[15, 1000, 5]	
+mtbf with 2 failures in 800 hours	MTBFEstimate[Quantity[800, "hours"], 2, 9/10]	
+how long to test to show an mtbf of 500 hours	ReliabilityTestTime[Quantity[500, "hours"], 0, 9/10]	
+how many units to test to show 99% reliability with 95% confidence	ReliabilityTestUnits[99/100, 19/20, 0]	

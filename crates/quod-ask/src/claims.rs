@@ -73,6 +73,10 @@ fn claim(t: &str, cx: &Context, brain: &mut dyn Brain) -> Reply {
         }
         let v = neat(&l);
         let mut f = Found::new("checking", read);
+        // On a school calculator "log" has the base 10
+        if [&a, &b].iter().any(|x| x.contains("log(") || x.starts_with("log ")) {
+            f = f.note("log is the natural logarithm here. For the one to the base 10 write log10, as in log10(100)");
+        }
         // 0.33 for 1/3 is close, and worth saying so
         let near = numeric::real(&l).zip(numeric::real(&r)).is_some_and(|(x, y)| (x - y).abs() < 0.006 * x.abs().max(1e-9));
         // Nothing was simplified: then only the order of the two is worth saying

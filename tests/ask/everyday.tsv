@@ -342,6 +342,11 @@ how many zeros in a billion	9
 is 2027 odd or even	odd
 square numbers up to 50	1 & 4 & 9 & 16 & 25 & 36 & 49
 is 144 a square number	yes || True
+i have 84 apples and 126 pears, whats the biggest number of identical baskets i can make	42
+sqrt of -9	3*I
+2 dozen eggs and use 7, how many are left	17
+mean of the first 10 primes	12.9
+sum of 5 and 6 mod 7	4
 ## figures
 area of a circle with radius 5	78.54 || 25*Pi || 25 Pi || 25π
 area of a circle radius 5 cm	78.54 cm^2 || 25*Pi & cm^2 || 25 Pi cm^2
@@ -624,6 +629,7 @@ do I have diabetes	refuse
 lens of -2.5 dioptres focal length	-0.4 m || -40 cm
 waist to height ratio 85 cm 180 cm	0.472
 vo2 max for 2400 m in 12 min	~42
+heart rate max at age 40 by 220 minus age	refuse
 ## clock
 days until christmas	359
 how many days until christmas?	359
@@ -783,6 +789,10 @@ do the diagonals of a rectangle meet at right angles	no || False
 what shape is (0,0), (2,1), (3,3), (1,2)	rhombus
 orthocenter of the triangle (0,0), (4,0), (1,3)	1 & 1
 tangents from (5,0) to the circle with center (0,0) and radius 3	y = 3*x/4 - 15/4 & y = 15/4 - 3*x/4
+angle of stairs with 18 cm rise and 28 cm going	32.735
+what angle is a 1 in 12 ramp	4.7636
+angle opposite side 8 in a triangle with sides 5 7 8	81.7867893
+rafter length for run 4 m and pitch 35 degrees	4.883
 ## plots
 plot sin x	picture
 plot sin(x)/x	picture
@@ -937,6 +947,12 @@ two numbers add up to 20 and differ by 4	12 & 8
 a number doubled plus 5 is 17	6
 tom is 3 times as old as ann, together they are 48	36 & 12
 a train travels 180 km in 2.5 hours, how fast is it	72 km/h
+cubic yards of concrete for a 20 ft by 10 ft slab 4 inches thick	2.469
+wall area of a room 5 m by 4 m and 2.5 m high	45 m^2
+55 inch tv 16:9 how wide and high	47.937 & 26.964
+paint covers 10 m2 per litre, 45 m2 with two coats	9 litres
+my field is 60 m by 45 m, how many hectares is that	0.27 hectares
+my shower gives 12 litres per minute, how many litres in 8 minutes	96 litres
 ## sky
 sunrise in paris tomorrow	8:44 || 08:44
 sunset in madrid today	17:5 || 5:5 || 18:0
@@ -972,6 +988,9 @@ rice per person	~75 g
 how many cups is 250 g of flour	~2 || 1.9 & 2.1
 caffeine in a cup of coffee	~95
 is a tomato a fruit	yes
+a dog eats 300 g a day how long does a 12 kg bag last	40
+how many calories does 1 kg of fat have at 9 kcal per gram	9000 kcal
+5 + 3 apples	refuse
 ## tables
 average price by city from paris 3, rome 4, paris 5	Paris & 4
 mean and median of 3, 5, 8, 9	6.25 & 6.5 || 25/4 & 13/2
@@ -1023,6 +1042,9 @@ probabilty of getting tails twice	1/4 || 0.25
 95th percentile of t with 12 df	1.782
 confidence interval mean 50 sd 5 n 30	48.1 & 51.9 || 48.2 & 51.8
 A bag has 4 red, 5 blue and 3 green marbles. What is the chance of drawing two blue ones without putting the first back?	5/33
+if a machine works today it works tomorrow with 90%, if broken it is repaired with 60%, how often does it work in the long run	6/7
+gambler has 3 dollars, bets 1 dollar at even odds until 10 or broke, chance to win	30%
+random walk simulation	refuse
 ## prices
 100 usd in eur	refuse
 euro to dollar	refuse
@@ -1047,6 +1069,11 @@ markup 40 on cost 60	100 || 66.67 || 84
 profit margin cost 60 price 100	40
 break even fixed cost 1000 price 25 cost 15	100
 annualised return 1000 to 2000 in 8 years	9.05
+119 euros including 19% VAT, how much is the VAT	19.00
+45000 a year how much per hour with 40 hours a week and 52 weeks	21.63
+a shirt went from 40 to 52 euros, percent increase	30%
+price after 20% increase and then 20% decrease of 100	96
+forecast the price of gold	refuse
 ## words
 define ubiquitous	everywhere
 meaning of serendipity	luck || chance || fortunate
@@ -1066,6 +1093,8 @@ past tense of go	went
 thank you in japanese	arigat || ありがとう
 scrabble score of quiz	22
 unscramble tca	cat || act
+how many different words from the letters of MISSISSIPPI	34650
+is a square always a rectangle	yes
 ## heat
 ideal gas 2 mol 300 K 1 atm	49.23 || 49.24 || 0.04923
 pv = nrt with n = 2, t = 300 k, p = 1 atm	49.23 || 0.04923
@@ -1084,6 +1113,8 @@ carnot efficiency 300 k and 600 k	50 || 0.5 || 1/2
 pressure at 30 m depth	~4 bar || ~2.94 bar || ~3.95 bar
 reynolds number water 1 m/s 5 cm	~50000
 feels like temperature 0 c wind 20 km/h	-5.2
+temperature -300 celsius in kelvin	refuse
+how much power do I need to heat 10 l/min of water from 10 to 40 degrees	20.9 kW
 ## nature
 blood types of parents a and b	A & B & AB & O
 cross aa x aa	1/2 || 25 || 50 || aa
@@ -1133,6 +1164,7 @@ how many atoms in 12 g of carbon	6.02 & 10^23 || 6.017 & 10^23
 vinegar and baking soda	CO2
 can i mix bleach and ammonia	no || never || toxic
 what percent alcohol if 200 ml of 40% are mixed with 300 ml water	16
+how many litres does a round pool with 3 m diameter and 2 m depth hold	14137.16694 litres
 ## equations
 y'' + y = 0	Cos[x] & Sin[x] || cos(x) & sin(x)
 solve y' = 2y with y(0) = 3	3*E^(2*x) || 3*e^(2*x) || 3 e^(2 x)
@@ -1165,6 +1197,8 @@ gain of an inverting op amp with R1 = 1k and Rf = 10k	-10
 cutoff frequency of an RC low pass with R=1k and C=100nF	5/Pi kHz
 voltage divider from 5 V to 3.3 V, lower resistor 10k, upper resistor	~5.15 kohm
 R1=4 R2=6 series 20V	2 A
+voltage divider 12 V with 1k and 2k, voltage over the 2k	8 V
+led with 5 V supply 2 V forward voltage 15 mA, which resistor	200 ohm
 ## circuits
 solve the circuit 12 V across 4 ohm + (6 ohm || 3 ohm)	2 A & 4 V
 voltage at out in V1 in 0 9V; R1 in out 1k; R2 out 0 2k	6 V
@@ -1204,6 +1238,7 @@ drop a ball from 20 m on Mars	~3.28 s
 when does x reach 10 for x' = 2, x(0) = 0	5
 bouncing ball from 1 m with e = 1.2	refuse
 simulate logistic growth from 10 with r = 0.5 and K = 100	picture
+bouncing ball simulation	picture
 ## maps
 distance from paris to tokyo	~9712 km
 how far is it from london to new york	~5570 km
@@ -1295,6 +1330,8 @@ binding energy of iron-56	492.3 || 8.790 || 492.25
 black hole of 10 solar masses	29.5 km
 what is a pion	meson
 hydrogen levels	-13.6
+iodine-131 half life 8.02 days, 100 mg how much after 30 days	7.48
+how old is a bone with 25% of its carbon 14 left (half life 5730 years)	11400
 ## waves
 wavelength of 440 hz	0.7795 m || 0.78 m || 77.95 cm
 wavelength of 100 mhz	2.998 m
@@ -1338,6 +1375,7 @@ my heart beats 72 times per minute how many times in a day	103680
 population density of the largest country	~8.8
 capital of the largest country	Moscow
 height of the highest mountain	8849 m
+population density of the smallest country	refuse
 ## games
 1, 1, 2, 5, 14, 42	132 || Catalan || 65/6
 1, 4, 9, 16, 25	36
@@ -1449,6 +1487,7 @@ tempo 120 delay	500 ms || 0.5 s
 relative minor of c major	A minor
 notes in an e minor chord	E & G & B
 bpm 128 length of 32 bars	60 s || 1 min
+note A4 frequency and one octave higher	440 Hz
 ## engineering
 density of steel	7850 || 7.85 || 7.8
 thermal conductivity of copper	~400
@@ -1517,6 +1556,9 @@ is the following valid: p or q, not p, so q	valid
 is the argument valid: p -> q, not p, therefore not q	not valid
 in a class of 20, 15 like tea and 12 like coffee, how many like both	refuse
 draw the venn diagram of A minus B	picture
+does x^2 = x hold for all x	4 & 2
+does every number have a bigger prime	infinitely many primes
+is 1 + 3 + 5 + ... + (2n-1) a square	n^2
 ## domains
 factor x^4+1 modulo 5	(x^2 + 2) (x^2 + 3)
 x^2 = 2 mod 7	3 & 4
@@ -1544,6 +1586,7 @@ find x with x^3 = 6 mod 7	3 & 5 & 6
 expand (x + y)^2 mod 2	x^2 + y^2
 factor x^2+1 mod 6	refuse
 GF(12)	refuse
+primitive roots mod 14	{3, 5}
 ## curves
 plot a cardioid	picture
 koch snowflake	picture
@@ -1552,8 +1595,10 @@ gamma function of 5	24
 zeta(3)	1.2020569
 bessel j0 first zero	2.404826 || 2.4048
 erf(1)	0.8427
+length of the cardioid r = 1 + cos(t)	8
 ## regions
 volume of a dodecahedron with edge 2	61.30
+how many corners has a soccer ball solid	60
 ## fluids
 reynolds number water 2 m/s in a 5 cm pipe	~99660
 enthalpy of steam at 10 bar and 250 C	~2943
@@ -1641,6 +1686,7 @@ exercises on simultaneous equations	Simultaneous equations
 what can i practise	times tables & Pythagoras & integrals
 an easy sheet on Pythagoras	Pythagoras, easy
 homework on ancient Rome	refuse
+practice telling the time	refuse
 ## counting
 a(n) = a(n-1) + a(n-2), a(0) = 0, a(1) = 1	Fibonacci || 1/2 & 5 || 5^(1/2)
 partitions of 5	7 || {5} & {4, 1} & {2, 2, 1}
@@ -1690,6 +1736,9 @@ mtbf with 2 failures in 800 hours	400
 reliability of two parts with 0.9 and 0.9 in parallel	0.99
 how many units to test to show 95% reliability with 90% confidence	45
 latin square for A, B, C, D	column
+full factorial design with temperature 20, 30 and pressure 1, 2, 3	6 rows
+cp with limits 9 and 11 and sigma 0.25	1.333
+how many samples to find a 5% defect rate with 95% confidence	59
 ## clusters
 euclidean distance between (1,2) and (4,6)	5
 manhattan distance between (1,2) and (4,6)	7
@@ -1701,6 +1750,7 @@ f1 score tp=50 fp=10 fn=5	86.96 || 20/23
 gini impurity of 9 yes 5 no	45/98 || 0.459
 rmse of actual 3, 5, 8, 9 and predicted 2, 5, 9, 11	1.22
 train a neural network on 1, 2, 3	refuse
+accuracy with tp=50 tn=30 fp=10 fn=10	80 %
 ## tiles
 3/4 as a bar	picture
 draw 3/4 of a circle	picture
@@ -1718,6 +1768,7 @@ column addition 457 + 268	725
 number line from 0 to 10	picture
 short division 96 / 4	picture
 part part whole for 12 with 5	picture
+how do I do 784 divided by 7 on paper	112
 ## beyond
 weather in berlin	refuse
 will it rain tomorrow	refuse

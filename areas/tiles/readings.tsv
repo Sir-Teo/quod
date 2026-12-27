@@ -44,7 +44,7 @@ quarter to nine on a clock	TeachingClock[525]
 column subtraction 503 - 278	ColumnDifference[503, 278]	
 52 - 27 with borrowing	ColumnDifference[52, 27]	
 23 x 47 as long multiplication	LongMultiplication[23, 47]	As an area
-long division 845 : 6	LongDivisionSteps[845, 6]	The French form ; The German form
+long division 845 : 6	WrittenDivision[845, 6]	Picture ; The French form ; The German form
 german long division of 845 : 6	LongDivisionAs["German", 845, 6]	
 long division 845 : 6 in the french form	LongDivisionAs["French", 845, 6]	
 short division 845 : 6	ShortDivision[845, 6]	As long division

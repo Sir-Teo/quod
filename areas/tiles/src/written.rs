@@ -330,6 +330,14 @@ pub fn show_division(cx: &mut Cx, a: &[Expr]) -> R {
     if let Some(f) = FORMS.iter().find(|f| f.0 == form) { cx.note(say!("This is {what}. Other forms: {names}", what = f.2, names = FORMS.iter().filter(|f| f.0 != form).map(|f| f.0).collect::<Vec<_>>().join(", "))) }
     Ok(Out::Done(divide(x, y, places as u32, form).draw(call("LongDivisionSteps", vec![a[0].clone(), a[1].clone(), option("Form", &a[3]), option("Places", &a[4])]), a[2].as_i64().unwrap_or(99)).done()))
 }
+/// `WrittenDivision[845, 6]`: the answer in words, beside the pictures of the way there.
+pub fn divided(cx: &mut Cx, a: &[Expr]) -> R {
+    if a[1].is_int(0) { return cx.refuse(No::Undefined, "Nothing can be divided by 0") }
+    let (Some(x), Some(y)) = (a[0].as_i64().filter(|n| *n >= 0), a[1].as_i64().filter(|n| *n > 0)) else { return cx.refuse(No::Unsupported, "Long division is shown for whole numbers from 0 on") };
+    let (q, r) = (x / y, x % y);
+    if r > 0 { cx.note(say!("{x} = {y} × {q} + {r}", x, y, q, r)) }
+    Ok(Out::Done(Expr::str(if r == 0 { q.to_string() } else { format!("{q}, remainder {r}") })))
+}
 pub fn show_short(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(60_000)?;
     if a[1].is_int(0) { return cx.refuse(No::Undefined, "Nothing can be divided by 0") }

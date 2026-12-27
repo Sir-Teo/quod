@@ -289,6 +289,8 @@ fn many_of(n: &str) -> Option<usize> {
 fn several(t: &str) -> Option<Vec<Tree>> {
     let (n, rest) = t.trim().split_once(' ')?;
     let n = many_of(n)?;
+    // "5 V" are not five parts with the name V
+    if !rest.contains(|c: char| c.is_ascii_digit()) { return None }
     let (_, c, v) = thing(rest)?;
     Some((0..n).map(|_| Tree::One(None, c, v.clone())).collect())
 }

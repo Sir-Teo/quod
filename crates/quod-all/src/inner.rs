@@ -144,8 +144,13 @@ fn outmost(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
     let (name, _) = line.split_once(": ").filter(|(n, _)| !n.contains(|c: char| c.is_ascii_digit()))?;
     let m = the(m);
     let mut p = ask(&format!("{m} of {name}"));
-    p.answer.as_ref().filter(|_| p.problem.is_none())?;
     p.query = text.trim().into();
+    // Without a figure for this country another reader would take the largest or smallest figure of all countries
+    if let Some(x) = &mut p.problem {
+        x.message = format!("The {which} is {line}. {}", x.message);
+        return Some(p);
+    }
+    p.answer.as_ref()?;
     p.reading.text = format!("{}, the {which}", p.reading.text);
     p.reading.conventions.push(format!("The {which} is {line}"));
     Some(p)

@@ -272,8 +272,10 @@ pub fn read(t: &str) -> Got<Vec<Item>> {
     if format!(" {t}").replace('\u{2212}', "-").as_bytes().windows(3).any(|b| b[0] == b' ' && b[1] == b'-' && b[2].is_ascii_digit()) {
         return Err(Bad::Amount("The amount has to be above 0".into()));
     }
+    // "5 + 3 apples" is a sum and no list of two foods
+    let sum = t.match_indices('+').any(|(k, _)| t[..k].trim_end().ends_with(|c: char| c.is_ascii_digit()) && t[k + 1..].trim_start().starts_with(|c: char| c.is_ascii_digit()));
     let w = words(t);
-    if w.is_empty() || w.len() > 200 { return Err(Bad::Not) }
+    if sum || w.is_empty() || w.len() > 200 { return Err(Bad::Not) }
     parts(&w, true)
 }
 fn is_cut(w: &str) -> bool {

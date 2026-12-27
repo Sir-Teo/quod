@@ -23,11 +23,13 @@ fn values<const N: usize>(cx: &Cx, a: &[Expr], above: [bool; N]) -> R<[Rat; N]> 
 fn celsius(cx: &Cx, e: &Expr) -> R<f64> {
     match base(e) { Some(r) => Ok((&r - &Rat::frac(27315, 100)).to_f64()), None => cx.refuse(No::Input, "This should be a temperature") }
 }
-fn drawn(cx: &mut Cx, text: &str, t: f64, sliders: &[(&str, f64, [f64; 2], &str, &str)]) -> R {
+/// `own` is the function with all that it was given: with "simulate a leaking tank" another one was asked, which has fewer
+/// places, and the sliders belong to this one.
+fn drawn(cx: &mut Cx, own: (&str, &[Expr]), text: &str, t: f64, sliders: &[(&str, f64, [f64; 2], &str, &str)]) -> R {
     let s = crate::words::system(cx, text)?;
     let r = sim::run(cx, &s, t)?;
     let mut p = curves(cx, &s, &r, t);
-    for (name, v, range, place, unit) in sliders { p = p.slider(name, *v, *range, &[(*place, if unit.is_empty() { Expr::sym("v") } else { quantity(Expr::sym("v"), unit) })]) }
+    for (name, v, range, place, unit) in sliders { p = p.slider(name, *v, *range, &[(*place, if unit.is_empty() { Expr::sym("v") } else { quantity(Expr::sym("v"), unit) }), ("call", Expr::call("Hold", vec![Expr::call(own.0, own.1.to_vec())]))]) }
     Ok(Out::Done(p.done()))
 }
 // ---------- a mass on a spring ----------
@@ -62,7 +64,7 @@ pub fn spring_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let [m, k, c, x] = values(cx, a, [true, true, false, true])?;
     let t = 6.0 * std::f64::consts::TAU * (&m * &k.recip()).to_f64().sqrt();
     let most = 2.4 * (k.to_f64() * m.to_f64()).sqrt();
-    drawn(cx, &format!("mass m {} kg at {} m; spring m wall {} N/m; damper m wall {} kg/s", plain(&m), plain(&x), plain(&k), plain(&c)), round(t), &[("friction", c.to_f64(), [0.0, most.max(c.to_f64())], "#3", "kg/s"), ("stiffness", k.to_f64(), [k.to_f64() / 4.0, k.to_f64() * 4.0], "#2", "N/m")])
+    drawn(cx, ("SpringMassPlot", a), &format!("mass m {} kg at {} m; spring m wall {} N/m; damper m wall {} kg/s", plain(&m), plain(&x), plain(&k), plain(&c)), round(t), &[("friction", c.to_f64(), [0.0, most.max(c.to_f64())], "#3", "kg/s"), ("stiffness", k.to_f64(), [k.to_f64() / 4.0, k.to_f64() * 4.0], "#2", "N/m")])
 }
 fn round(t: f64) -> f64 {
     let e = 10f64.powf(t.log10().floor() - 1.0);
@@ -107,7 +109,7 @@ pub fn thermostat_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let start = h.low - 0.5 * (h.high - h.low);
     let cycle = if h.out < h.low && top > h.high { tau * (((top - h.low) / (top - h.high)).ln() + ((h.high - h.out) / (h.low - h.out)).ln()) } else { tau };
     let t = round(5.0 * cycle);
-    drawn(cx, &format!("room room {} J/K at {start} degC; outside outside {} degC; insulation room outside {} W/K; thermostat room {} W {} degC {} degC", h.size, h.out, h.loss, h.power, h.low, h.high), t, &[("power of the heater", h.power, [0.2 * h.power, 3.0 * h.power], "#4", "W"), ("outside", h.out, [(h.low - 40.0).min(h.out), h.low.max(h.out)], "#3", "degC")])
+    drawn(cx, ("ThermostatPlot", a), &format!("room room {} J/K at {start} degC; outside outside {} degC; insulation room outside {} W/K; thermostat room {} W {} degC {} degC", h.size, h.out, h.loss, h.power, h.low, h.high), t, &[("power of the heater", h.power, [0.2 * h.power, 3.0 * h.power], "#4", "W"), ("outside", h.out, [(h.low - 40.0).min(h.out), h.low.max(h.out)], "#3", "degC")])
 }
 // ---------- a tank ----------
 /// The part of the ideal flow that runs through a round hole with a sharp edge, as in the area of fluids
@@ -137,7 +139,7 @@ pub fn tank_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let t = round(2.5 * (area.to_f64() / (HOLE * hole.to_f64())) * (2.0 * rest.max(start.to_f64()).max(1e-6) / 9.80665).sqrt());
     if rest > 0.0 { cx.note(say!("In the end the level is {h} m, where as much runs out as comes in", h = figure(rest))) }
     let h = hole.to_f64();
-    drawn(cx, &format!("tank tank {} m^2 at {} m; inflow tank {} m^3/s; hole tank {} m^2 {HOLE}", plain(&area), plain(&start), plain(&q), plain(&hole)), t, &[("water that comes in", q.to_f64() * 1000.0, [0.0, (q.to_f64() * 3000.0).max(0.1)], "#1", "L/s"), ("hole", h * 1e4, [h * 2.5e3, h * 4e4], "#2", "cm^2")])
+    drawn(cx, ("TankPlot", a), &format!("tank tank {} m^2 at {} m; inflow tank {} m^3/s; hole tank {} m^2 {HOLE}", plain(&area), plain(&start), plain(&q), plain(&hole)), t, &[("water that comes in", q.to_f64() * 1000.0, [0.0, (q.to_f64() * 3000.0).max(0.1)], "#1", "L/s"), ("hole", h * 1e4, [h * 2.5e3, h * 4e4], "#2", "cm^2")])
 }
 // ---------- a ball ----------
 /// Height and the part of the speed that is left, if the ball comes to rest at all.
@@ -174,7 +176,7 @@ pub fn ball(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn ball_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let [h, e] = falls(cx, a, 9.80665)?;
     let time = (2.0 * h.to_f64() / 9.80665).sqrt() * (1.0 + e.to_f64()) / (1.0 - e.to_f64());
-    drawn(cx, &format!("mass ball 1 kg at {} m; gravity; floor ball 0 m {}", plain(&h), plain(&e)), round(time * 1.02), &[("speed left after a bounce", e.to_f64(), [0.1, 0.95], "#2", ""), ("height", h.to_f64(), [h.to_f64() / 3.0, h.to_f64() * 3.0], "#1", "m")])
+    drawn(cx, ("BouncingBallPlot", a), &format!("mass ball 1 kg at {} m; gravity; floor ball 0 m {}", plain(&h), plain(&e)), round(time * 1.02), &[("speed left after a bounce", e.to_f64(), [0.1, 0.95], "#2", ""), ("height", h.to_f64(), [h.to_f64() / 3.0, h.to_f64() * 3.0], "#1", "m")])
 }
 /// `share` of the height is left at each bounce.
 pub fn bounces(cx: &mut Cx, a: &[Expr]) -> R {
@@ -267,7 +269,7 @@ pub fn two_tanks(cx: &mut Cx, a: &[Expr]) -> R {
     let t = 2.0 * d.sqrt() / s;
     let last = (&(&(&h * &b) + &(&k * &c)) * &(&b + &c).recip()).to_f64();
     cx.note(say!("Both levels meet at {h} m after {t} s: a short pipe with a discharge coefficient of 0.65", h = figure(last), t = figure(t)));
-    drawn(cx, &format!("tank left {} m^2 at {} m; tank right {} m^2 at {} m; valve left right {} m^2 {HOLE}", plain(&b), plain(&h), plain(&c), plain(&k), plain(&o)), round(1.3 * t), &[("level on the left", h.to_f64(), [0.0, 3.0 * h.to_f64().max(k.to_f64())], "#1", "m"), ("opening", o.to_f64() * 1e4, [o.to_f64() * 2.5e3, o.to_f64() * 4e4], "#5", "cm^2")])
+    drawn(cx, ("ConnectedTanksPlot", a), &format!("tank left {} m^2 at {} m; tank right {} m^2 at {} m; valve left right {} m^2 {HOLE}", plain(&b), plain(&h), plain(&c), plain(&k), plain(&o)), round(1.3 * t), &[("level on the left", h.to_f64(), [0.0, 3.0 * h.to_f64().max(k.to_f64())], "#1", "m"), ("opening", o.to_f64() * 1e4, [o.to_f64() * 2.5e3, o.to_f64() * 4e4], "#5", "cm^2")])
 }
 // ---------- a pendulum and a motor ----------
 pub fn pendulum_plot(cx: &mut Cx, a: &[Expr]) -> R {
@@ -278,11 +280,11 @@ pub fn pendulum_plot(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("Swung out by the full angle: for large angles it takes longer than the formula for small ones says. small is what that formula gives");
     let w = 9.80665 / l.to_f64();
     // In degrees, beside the formula for small angles
-    drawn(cx, &format!("angle' = x1; x1' = -{w} * 180/Pi * Sin[angle*Pi/180]; angle(0) = {deg}; x1(0) = 0; small = {deg} * Cos[Sqrt[{w}]*t]; until {t}"), t, &[("angle", deg, [5.0, 175.0], "#2", "deg"), ("length", l.to_f64(), [l.to_f64() / 4.0, l.to_f64() * 4.0], "#1", "m")])
+    drawn(cx, ("PendulumSwingPlot", a), &format!("angle' = x1; x1' = -{w} * 180/Pi * Sin[angle*Pi/180]; angle(0) = {deg}; x1(0) = 0; small = {deg} * Cos[Sqrt[{w}]*t]; until {t}"), t, &[("angle", deg, [5.0, 175.0], "#2", "deg"), ("length", l.to_f64(), [l.to_f64() / 4.0, l.to_f64() * 4.0], "#1", "m")])
 }
 pub fn motor_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let [u, r, k, j] = values(cx, a, [true, true, true, true])?;
     let (uf, rf, kf, jf) = (u.to_f64(), r.to_f64(), k.to_f64(), j.to_f64());
     cx.note(say!("At first the motor takes {i} A, because it does not turn yet; without a load it ends at {w} rad/s, that is {n} turns a minute", i = figure(uf / rf), w = figure(uf / kf), n = figure(uf / kf * 60.0 / std::f64::consts::TAU)));
-    drawn(cx, &format!("battery source {uf} V; motor source wheel {rf} ohm {kf} V*s; wheel wheel {jf} kg*m^2"), round(6.0 * rf * jf / (kf * kf)), &[("voltage", uf, [0.1 * uf, 2.0 * uf], "#1", "V")])
+    drawn(cx, ("MotorStartPlot", a), &format!("battery source {uf} V; motor source wheel {rf} ohm {kf} V*s; wheel wheel {jf} kg*m^2"), round(6.0 * rf * jf / (kf * kf)), &[("voltage", uf, [0.1 * uf, 2.0 * uf], "#1", "V")])
 }

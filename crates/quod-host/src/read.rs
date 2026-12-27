@@ -1113,7 +1113,10 @@ impl Reader {
         // The first phrase that has room for everything that was said: "sunset in Lisbon on 3 May", and not without the day
         let said: Vec<String> = form.map_or(vec![], |f| e.args()[f.prefix.len()..].iter().zip(&f.params).filter(|(a, p)| p.default.as_ref() != Some(*a)).map(|(_, p)| format!("{{{}}}", p.name)).collect());
         let room = |p: &str| said.iter().filter(|n| asked(p).0.contains(n.as_str())).count();
-        let fullest = |f: &Form| f.phrases.iter().enumerate().filter(|p| p.1.0 == "en").rev().max_by_key(|p| room(&p.1.1)).map(|p| p.0);
+        // "Automatic" is a default without words, so a phrase that has no place for it comes first
+        let mute: Vec<String> = form.map_or(vec![], |f| e.args()[f.prefix.len()..].iter().zip(&f.params).filter(|(a, p)| self.table.kinds[p.kind].def.said.is_none() && (a.is_sym("Automatic") || a.is_sym("None") || a.as_str() == Some("none"))).map(|(_, p)| format!("{{{}}}", p.name)).collect());
+        let quiet = |p: &str| mute.iter().filter(|n| !asked(p).0.contains(n.as_str())).count();
+        let fullest = |f: &Form| f.phrases.iter().enumerate().filter(|p| p.1.0 == "en").rev().max_by_key(|p| (room(&p.1.1), quiet(&p.1.1))).map(|p| p.0);
         let Some((f, p)) = form.filter(|f| !matches!(f.does, Does::Relation(_) | Does::System(_))).and_then(|f| Some((f, &f.phrases[fullest(f)?].1))) else {
             // Sums and products of quantities as they were typed
             let measured = |t: &Expr| matches!(t.head_name(), Some("Quantity" | "Around"));

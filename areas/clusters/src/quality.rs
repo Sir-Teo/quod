@@ -87,7 +87,8 @@ pub fn figures(cx: &mut Cx, a: &[Expr]) -> R {
         if below > 0.0 { rows.push(rule("correlation of Matthews", real((tp as f64 * tn as f64 - fp as f64 * miss as f64) / below.sqrt()))) }
     } else { cx.note("Accuracy and specificity also need the true negatives, tn") }
     let p = |a: usize, b: usize| if b == 0 { "without a value".to_string() } else { format!("{} %", figure(100.0 * a as f64 / b as f64)) };
-    let says = format!("Precision {}, recall {}, F1 {}", p(tp, tp + fp), p(tp, tp + miss), p(2 * tp, 2 * tp + fp + miss));
+    let mut says = format!("Precision {}, recall {}, F1 {}", p(tp, tp + fp), p(tp, tp + miss), p(2 * tp, 2 * tp + fp + miss));
+    if let Some(tn) = get("tn") { says += &format!(", accuracy {}", p(tp + tn, tp + fp + miss + tn)) }
     Ok(findings("ConfusionFigures", a, says, rows, hidden))
 }
 /// `F1Score[precision, recall]`, both from 0 to 1.
