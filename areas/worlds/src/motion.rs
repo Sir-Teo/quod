@@ -107,7 +107,7 @@ fn throw_energy(p: &[f64], s: &[f64]) -> f64 {
     (s[3] * s[3] + s[4] * s[4]) / 2.0 + p[3] * s[2]
 }
 pub const THROW: World = World {
-    name: "throw", also: "a throw|projectile|a projectile|thrown ball|a thrown ball|projectile motion|ball|a ball|cannon ball|a cannon ball|cannon|trajectory", title: "A throw",
+    name: "throw", also: "a throw|projectile|a projectile|thrown ball|a thrown ball|projectile motion|ball|a ball|cannon ball|a cannon ball|cannonball|a cannonball|cannon|trajectory", title: "A throw",
     dials: &[dial("time", "part of the flight in %", "", 0.0, 0.0, 100.0, 1), dial("speed", "speed in m/s", "m/s", 20.0, 1.0, 100.0, 10), dial("angle", "angle in degrees", "deg", 45.0, 0.0, 90.0, 1), dial("height", "height in m where it starts", "m", 0.0, 0.0, 100.0, 10), dial("gravity", "gravity in m/s²", "m/s^2", 9.81, 0.5, 25.0, 100), dial("air", "braking by the air, per metre", "1/m", 0.0, 0.0, 0.1, 1000)],
     rule: Rule::Path(flight),
     names: &[("time", "s"), ("distance", "m"), ("height", "m"), ("speed", "m/s")], tell: |_, _, s| vec![s[0], s[1], s[2], s[3].hypot(s[4])], draw: throw_draw,
@@ -137,7 +137,7 @@ fn spring_energy(p: &[f64], s: &[f64]) -> f64 {
     (p[0] * s[1] * s[1] + p[1] * s[0] * s[0]) / 2.0
 }
 pub const SPRING: World = World {
-    name: "spring", also: "a spring|mass on a spring|a mass on a spring|weight on a spring|a weight on a spring|spring and mass|spring mass|oscillator|damped oscillator|damped spring|mass spring|mass spring system|harmonic oscillator", title: "A mass on a spring",
+    name: "spring", also: "a spring|spring pendulum|a spring pendulum|mass on a spring|a mass on a spring|weight on a spring|a weight on a spring|spring and mass|spring mass|oscillator|damped oscillator|damped spring|mass spring|mass spring system|harmonic oscillator", title: "A mass on a spring",
     dials: &[dial("time", "time in s", "s", 0.0, 0.0, 10.0, 20), dial("mass", "mass in kg", "kg", 1.0, 0.1, 10.0, 10), dial("stiffness", "stiffness of the spring in N/m", "N/m", 20.0, 1.0, 200.0, 1), dial("friction", "friction in N s/m", "N*s/m", 0.5, 0.0, 50.0, 10), dial("pull", "first pull in cm", "cm", 10.0, 1.0, 50.0, 1)],
     rule: Rule::Rates(|p| vec![p[3] / 100.0, 0.0], |p, s, d| { d[0] = s[1]; d[1] = -(p[1] * s[0] + p[2] * s[1]) / p[0] }, |p, _| 0.02 / ((p[1] / p[0]).sqrt() + p[2] / p[0])),
     names: &[("distance from rest", "cm"), ("speed", "m/s"), ("energy", "J")], tell: |p, _, s| vec![100.0 * s[0], s[1], spring_energy(p, s)], draw: spring_draw,
@@ -186,7 +186,7 @@ fn planet_draw(p: &[f64], t: f64, s: &[f64], _: &[f64], all: &[Vec<f64>]) -> Pic
     c.text([50.0, 3.5], words, "dim", 0)
 }
 pub const PLANET: World = World {
-    name: "planet", also: "a planet|orbit|an orbit|planetary orbit|planet around the sun|a planet around the sun|kepler|kepler orbit|elliptical orbit|comet|a comet|orbiting planet|orbit of a planet|the orbit of a planet|orbit of planet|planet orbiting the sun|a planet orbiting the sun|planet orbiting sun|the earth around the sun|earth around sun", title: "A planet around the Sun",
+    name: "planet", also: "a planet|orbit|an orbit|planetary orbit|planet around the sun|a planet around the sun|kepler|kepler orbit|elliptical orbit|comet|a comet|orbiting planet|orbit of a planet|the orbit of a planet|orbit of planet|planet orbiting the sun|a planet orbiting the sun|planet orbiting sun|the earth around the sun|earth around sun|planets|planets orbiting the sun|planets around the sun|planets orbit the sun", title: "A planet around the Sun",
     dials: &[dial("time", "time in years", "yr", 0.0, 0.0, 4.0, 50), dial("distance", "first distance in au (the Earth: 1)", "au", 1.0, 0.3, 2.0, 100), dial("speed", "first speed in km/s", "km/s", 25.0, 10.0, 80.0, 10)],
     rule: Rule::Rates(|p| vec![p[0], 0.0, 0.0, p[1] / PACE], |_, s, d| { let r = s[0].hypot(s[1]); let f = -SUN / (r * r * r); d[0] = s[2]; d[1] = s[3]; d[2] = f * s[0]; d[3] = f * s[1] }, |_, s| 0.02 / SUN.sqrt() * s[0].hypot(s[1]).powf(1.5)),
     names: &[("distance from the Sun", "au"), ("speed", "km/s"), ("x", "au"), ("y", "au")], tell: |_, _, s| vec![s[0].hypot(s[1]), s[2].hypot(s[3]) * PACE, s[0], s[1]], draw: planet_draw,
@@ -272,7 +272,7 @@ fn gas_draw(p: &[f64], t: f64, s: &[f64], _: &[f64], _: &[Vec<f64>]) -> Picture 
     legend(g.curve(c, (0..=60).map(|k| { let x = end * k as f64 / 60.0; [x, want(x)] }), "series2", 1.6), 30.5, &[("Maxwell", "series2")])
 }
 pub const GAS: World = World {
-    name: "gas", also: "a gas|gas in a box|a gas in a box|gas particles|gas molecules|particles in a box|balls in a box|bouncing balls|ideal gas|molecules|kinetic theory", title: "A gas in a box",
+    name: "gas", also: "a gas|gas in a box|a gas in a box|gas particles|gas molecules|particles in a box|gas molecules in a box|gas particles in a box|gas atoms in a box|molecules in a box|molecules of a gas|atoms in a box|balls in a box|bouncing balls|ideal gas|molecules|kinetic theory", title: "A gas in a box",
     dials: &[dial("time", "time in s", "s", 0.0, 0.0, 20.0, 10), dial("balls", "number of balls", "", 30.0, 2.0, 80.0, 1), dial("warmth", "warmth (half the mean square of the speed)", "", 1.0, 0.2, 4.0, 10), dial("run", "number of the run", "", 1.0, 1.0, 99.0, 1)],
     rule: Rule::Turns(gas),
     names: &[("mean speed", ""), ("energy of a ball", ""), ("push on each metre of the wall", ""), ("push expected of a thin gas", "")], tell: gas_tell, draw: gas_draw,
@@ -303,7 +303,7 @@ fn wave_draw(p: &[f64], t: f64, _: &[f64], _: &[f64], _: &[Vec<f64>]) -> Picture
         .text([9.0, 31.0], fig(one), "dim", -1).text([9.0, 9.0], fig(-one), "dim", -1).text([10.0, 3.5], "0", "dim", 0).text([97.0, 3.5], format!("{} m", fig(ROPE)), "dim", -1)
 }
 pub const WAVES: World = World {
-    name: "waves", also: "two waves|a wave|wave|the waves|interference|standing wave|a standing wave|standing waves|wave interference|interference of waves|superposition|beats", title: "Two waves on a rope",
+    name: "waves", also: "two waves|standing waves on a string|a standing wave on a string|standing waves on a rope|waves on a string|a wave on a string|wave on a string|waves on a rope|a wave on a rope|a wave|wave|the waves|interference|standing wave|a standing wave|standing waves|wave interference|interference of waves|superposition|beats", title: "Two waves on a rope",
     dials: &[dial("time", "time in s", "s", 0.0, 0.0, 10.0, 20), dial("height1", "height of the first wave", "", 1.0, 0.0, 2.0, 10), dial("length1", "length of the first wave in m", "m", 2.0, 0.5, 10.0, 10), dial("height2", "height of the second wave", "", 1.0, 0.0, 2.0, 10), dial("length2", "length of the second wave in m", "m", 2.0, 0.5, 10.0, 10), dial("direction", "the second wave runs", "", -1.0, -1.0, 1.0, 0), dial("speed", "speed of the waves in m/s", "m/s", 1.0, 0.1, 5.0, 10)],
     rule: Rule::Formula(|p, t| { let w = wave(p, ROPE / 2.0, t); vec![w[0], w[1]] }),
     names: &[("first wave in the middle", ""), ("second wave in the middle", ""), ("both together in the middle", "")], tell: |_, _, s| vec![s[0], s[1], s[0] + s[1]], draw: wave_draw,
@@ -392,7 +392,7 @@ fn rod_draw(p: &[f64], t: f64, s: &[f64], _: &[f64], _: &[Vec<f64>]) -> Picture 
     legend(c, 50.0, &[("now", "series2"), ("in the end", "dim")])
 }
 pub const HEAT: World = World {
-    name: "heat", also: "heat in a rod|a rod|rod|heat in a metal rod|heat through a rod|heat through a metal rod|heat flowing through a rod|heat flowing through a metal rod|heat in a bar|heat conduction|heat flow|heat equation|a hot rod|warming rod|a warming rod|temperature in a rod|heat spreading", title: "Heat in a rod",
+    name: "heat", also: "heat in a rod|a rod|rod|heat in a metal rod|heat through a rod|heat through a metal rod|heat flowing through a rod|heat flowing through a metal rod|heat in a bar|heat conduction|heat flow|heat equation|a hot rod|warming rod|a warming rod|temperature in a rod|heat spreading|heat spreading along a rod|heat spreading along a metal rod|heat spreading in a rod|heat spreading in a metal rod", title: "Heat in a rod",
     dials: &[dial("time", "time in minutes", "min", 5.0, 0.0, 60.0, 4), dial("left", "left end in °C", "degC", 100.0, -50.0, 500.0, 1), dial("right", "right end in °C", "degC", 0.0, -50.0, 500.0, 1), dial("first", "the rod at the start in °C", "degC", 20.0, -50.0, 500.0, 1), dial("length", "length in m", "m", 0.5, 0.1, 2.0, 20), dial("conducting", "how fast heat spreads in it, in mm²/s", "mm^2/s", 100.0, 1.0, 200.0, 1)],
     rule: Rule::Formula(rod),
     names: &[("a quarter from the left", "degC"), ("in the middle", "degC"), ("a quarter from the right", "degC")], tell: |_, _, s| vec![s[PLACES / 4], s[PLACES / 2], s[3 * PLACES / 4]], draw: rod_draw,

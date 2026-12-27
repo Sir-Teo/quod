@@ -70,6 +70,15 @@ fn head(s: &Sheet) -> Vec<Expr> {
         text(format!("Example. {}", s.shown.0)), text(s.shown.1)]
 }
 /// The lesson to work with: a field and a button for every task. Nothing is told before somebody has tried.
+/// In the order in which they are taught; behind a group comes what follows its last one.
+pub fn next(cx: &mut Cx, a: &[Expr]) -> R<Out> {
+    let name = a[0].as_str().unwrap_or("");
+    let last = GROUPS.iter().find(|g| g.0 == name).map_or(name, |g| g.1[g.1.len() - 1]);
+    match NAMES.iter().skip_while(|n| n.0 != last).nth(1) {
+        Some(n) => lesson(cx, &[Expr::str(n.0), Expr::sym("Automatic")]),
+        None => cx.refuse(No::Undefined, "This is the last lesson that there is"),
+    }
+}
 pub fn lesson(cx: &mut Cx, a: &[Expr]) -> R<Out> {
     let s = sheet(cx, a, true)?;
     let (mut first, mut v) = (vec![], head(s));

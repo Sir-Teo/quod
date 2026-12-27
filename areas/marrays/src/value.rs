@@ -154,9 +154,14 @@ pub fn each(a: &Arr, b: &Arr, f: impl Fn(f64, f64) -> f64) -> W<Arr> {
 }
 pub fn power(x: f64, y: f64) -> f64 { if y == 2.0 { x * x } else { x.powf(y) } }
 /// `mod` has the sign of the second, and gives the first where the second is 0.
+/// What is left of x, with its sign. 0.1 goes into 0.3 three times, although the machine numbers miss it by a hair: MATLAB and Octave say so too.
+pub fn rest(x: f64, y: f64) -> f64 {
+    let q = x / y;
+    if y.fract() != 0.0 && q.round() != 0.0 && ((q - q.round()) / q.round()).abs() < f64::EPSILON { 0.0 } else { x % y }
+}
 pub fn modulo(x: f64, y: f64) -> f64 {
     if y == 0.0 { return x }
-    let r = x % y;
+    let r = rest(x, y);
     if r != 0.0 && (r < 0.0) != (y < 0.0) { r + y } else if r == 0.0 { 0.0 } else { r }
 }
 pub fn bin(o: &str, a: &Arr, b: &Arr) -> W<Arr> {

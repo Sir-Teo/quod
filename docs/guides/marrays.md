@@ -20,6 +20,16 @@ Loops, conditions, functions of your own, cells, structures and functions with `
 
 - ArrayProgram
 
+A program of one line needs no word before it, if it has something that only this notation has:
+
+```ask
+x = linspace(0, 1, 5)
+```
+
+Below the output stands what each function in the program does.
+
+- ArrayFunctionsUsed
+
 ## What does this function do?
 
 ```ask

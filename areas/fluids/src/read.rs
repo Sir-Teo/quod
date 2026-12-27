@@ -46,6 +46,8 @@ pub fn tokens(t: &str) -> Vec<Tok> {
     let mut w: Vec<String> = vec![];
     for p in t.split_whitespace() {
         let p = p.trim_end_matches([',', '.']);
+        // DN100 is DN 100
+        let p = p.strip_prefix("dn").filter(|r| r.starts_with(|c: char| c.is_ascii_digit())).map_or(p, |r| { w.push("dn".into()); r });
         let body = p.trim_start_matches('-');
         let k = if body.starts_with(|c: char| c.is_ascii_digit() || c == '.') { p.len() - body.trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, '.' | ',' | '/')).len() } else { 0 };
         w.extend([&p[..k], &p[k..]].iter().filter(|s| !s.is_empty()).map(|s| plain(s).to_string()));
@@ -156,7 +158,8 @@ struct Sorter {
 }
 impl Sorter {
     fn put(&mut self, name: &'static str, v: Expr) -> Option<()> {
-        if self.out.iter().any(|o| o.0 == name) { return None }
+        // Air ducts with 5 m/s air: the same thing said twice is no contradiction
+        if let Some(o) = self.out.iter().find(|o| o.0 == name) { return (o.1 == v).then_some(()) }
         self.out.push((name, v));
         Some(())
     }
@@ -177,8 +180,8 @@ fn quiet(w: &str, more: &str) -> bool {
 pub const STEAM: Names = &[("form", "words"), ("pressure", "Pa"), ("temperature", "K"), ("quality", ""), ("enthalpy", "J/kg"), ("entropy", "J/(kg*K)"), ("density", "kg/m^3"), ("volume", "m^3/kg")];
 pub fn is_steam(e: &Expr) -> bool {
     // Nothing known is a state too: that of a chart without a point in it
-    e.args_of("List").is_some_and(<[Expr]>::is_empty) || is_case(e, STEAM) && e.args().len() > 1 && matches!(text(e, "form"), "water" | "steam" | "boiling water" | "saturated steam" | "wet steam") && num(e, "quality").is_none_or(|x| (0.0..=1.0).contains(&x))
-        || is_case(e, STEAM) && get(e, "form").is_none() && num(e, "quality").is_none_or(|x| (0.0..=1.0).contains(&x))
+    e.args_of("List").is_some_and(<[Expr]>::is_empty) || is_case(e, STEAM) && e.args().len() > 1 && matches!(text(e, "form"), "water" | "steam" | "boiling water" | "saturated steam" | "wet steam") && num(e, "quality").is_none_or(|x| x >= 0.0)
+        || is_case(e, STEAM) && get(e, "form").is_none() && num(e, "quality").is_none_or(|x| x >= 0.0)
 }
 /// `steam at 10 bar and 250 C`, `saturated water at 100 c`, `wet steam 10 bar x = 0.9`. One of the words water and steam has
 /// to be there, so that a question about something else is not taken for one about steam.
@@ -186,7 +189,8 @@ pub fn steam(t: &str) -> Option<Expr> {
     let v = tokens(t);
     let words: Vec<&str> = v.iter().filter_map(|t| if let Tok::Word(w) = t { Some(&w[..]) } else { None }).collect();
     let any = |l: &[&str]| words.iter().any(|w| l.contains(w));
-    if !any(&["steam", "water", "vapour", "vapor", "h2o"]) { return None }
+    // "saturated liquid" is water that just boils
+    if !any(&["steam", "water", "vapour", "vapor", "h2o"]) && !(any(&["saturated"]) && any(&["liquid"])) { return None }
     // "steam at 10 bar density" asks for the density, and is no state
     if v.iter().rev().map_while(|t| if let Tok::Word(w) = t { Some(&w[..]) } else { None }).any(|w| ["enthalpy", "entropy", "density", "volume"].contains(&w)) { return None }
     let gas = any(&["steam", "vapour", "vapor"]);
@@ -268,13 +272,15 @@ pub fn air(t: &str) -> Option<Expr> {
 pub fn damp_air(t: &str) -> Option<Expr> {
     air(t).filter(is_damp)
 }
+/// To ask for the humidity makes sense only where it is not given.
+pub fn is_unknown(e: &Expr) -> bool { is_damp(e) && get(e, "humidity").is_none() }
 pub fn is_damp(e: &Expr) -> bool {
     is_air(e) && ["humidity", "wet bulb", "dew point", "humidity ratio"].iter().any(|n| get(e, n).is_some())
 }
 
 // ---------- pipes ----------
 
-pub const PIPE: Names = &[("fluid", "words"), ("flow", "m^3/s"), ("speed", "m/s"), ("length", "m"), ("diameter", "m"), ("drop", "Pa"), ("material", "words"), ("roughness", "m"), ("temperature", "K"), ("rise", "m"), ("fittings", "fittings"), ("density", "kg/m^3"), ("viscosity", "Pa*s")];
+pub const PIPE: Names = &[("fluid", "words"), ("flow", "m^3/s"), ("speed", "m/s"), ("length", "m"), ("diameter", "m"), ("drop", "Pa"), ("material", "words"), ("roughness", "m"), ("temperature", "K"), ("rise", "m"), ("fall", "m"), ("fittings", "fittings"), ("density", "kg/m^3"), ("viscosity", "Pa*s")];
 /// The roughness of new pipes in mm, and what people call them. EPANET 2.2 User Manual, table 3.2, in thousandths of a foot.
 pub const MATERIALS: &[(&str, &str, f64)] = &[
     ("plastic", "plastic pvc pe pex hdpe polyethylene pvc-u cpvc smooth hose garden", 0.005), ("steel", "steel", 0.15), ("galvanized iron", "galvanized galvanised iron", 0.5), ("cast iron", "cast", 0.85),
@@ -291,7 +297,9 @@ pub fn is_pipe(e: &Expr) -> bool {
 pub fn pipe(t: &str) -> Option<Expr> {
     let mut s = Sorter { out: vec![] };
     let (mut last, mut sizes, mut fit, mut count) = ("", vec![], vec![], None::<Expr>);
-    let v = tokens(&t.to_lowercase().replace("cast iron", "cast").replace("pressure drop", "drop").replace("garden hose", "hose"));
+    // Another fluid is known by its density and its viscosity; "density 900" means kg/m^3
+    let (mut other, mut dense) = (false, false);
+    let v = tokens(&t.to_lowercase().replace("cast iron", "cast").replace("pressure drop", "drop").replace("garden hose", "hose").replace("per metre", "1 m long").replace("per meter", "1 m long").replace("per foot", "1 ft long"));
     let word = |k: usize| match v.get(k) { Some(Tok::Word(w)) => &w[..], _ => "" };
     let mut used = 0;
     for (k, tok) in v.iter().enumerate() {
@@ -308,10 +316,13 @@ pub fn pipe(t: &str) -> Option<Expr> {
                         "diameter" | "dn" | "bore" | "id" => last = "diameter",
                         "long" | "length" => last = "length",
                         "rise" | "rising" | "uphill" | "up" | "higher" | "climbs" => last = "rise",
+                        "fall" | "falls" | "falling" | "downhill" | "down" | "lower" => last = "fall",
+                        "oil" | "fluid" | "liquid" | "glycerine" | "glycerin" | "honey" | "syrup" | "milk" => other = true,
+                        "density" => dense = true,
                         "roughness" => last = "roughness",
                         "water" => s.put("fluid", Expr::str("water"))?,
                         "air" => s.put("fluid", Expr::str("air"))?,
-                        w if quiet(w, "pipe pipes pipeline tube duct drop loss pressure flow flowing flows speed velocity through over along inside internal inner temperature density viscosity valve valves fittings wide new line which") => {}
+                        w if quiet(w, "pipe pipes pipeline tube duct ducts no more than most least max maximum laminar drop loss pressure flow flowing flows speed velocity through over along inside internal inner temperature viscosity valve valves fittings wide new line which") => {}
                         _ => return None,
                     }
                 }
@@ -326,11 +337,12 @@ pub fn pipe(t: &str) -> Option<Expr> {
             Tok::Of(e, "l") => {
                 let name = if !last.is_empty() { last } else {
                     used = k + 1;
-                    match word(k + 1) { "long" | "length" => "length", "diameter" | "bore" | "id" | "wide" | "internal" | "inner" => "diameter", "rise" | "uphill" | "up" | "higher" => "rise", _ => { used = 0; "" } }
+                    match word(k + 1) { "long" | "length" => "length", "diameter" | "bore" | "id" | "wide" | "internal" | "inner" => "diameter", "rise" | "uphill" | "up" | "higher" => "rise", "fall" | "downhill" | "down" | "lower" => "fall", _ => { used = 0; "" } }
                 };
                 if name.is_empty() { sizes.push(e.clone()) } else { s.put(name, e.clone())? }
             }
             Tok::Bare(e) if e.as_int().is_some() && FITTINGS.iter().any(|f| f.1.split(' ').any(|x| x == word(k + 1))) => { count = Some(e.clone()); }
+            Tok::Bare(e) if dense && si(e).is_some_and(|x| x >= 10.0) => { dense = false; s.put("density", quantity(e.clone(), "kg/m^3"))? }
             _ => return None,
         }
         last = "";
@@ -342,6 +354,7 @@ pub fn pipe(t: &str) -> Option<Expr> {
         let name = match (s.has("diameter"), s.has("length")) { (false, false) if sizes.len() == 1 && si(e)? > 1.5 => "length", (false, _) => "diameter", (true, false) => "length", _ => return None };
         s.put(name, e.clone())?;
     }
+    if other && !s.has("viscosity") || s.has("rise") && s.has("fall") { return None }
     Some(s.done()).filter(is_pipe)
 }
 
@@ -349,27 +362,40 @@ pub fn pipe(t: &str) -> Option<Expr> {
 fn only(t: &str, what: &str) -> Option<Expr> {
     match &tokens(t)[..] { [Tok::Of(e, c)] if *c == what => Some(e.clone()), _ => None }
 }
+/// A pressure as a gauge shows it, counted from the vacuum from here on.
+pub fn a_gauge(t: &str) -> Option<Expr> {
+    let v = tokens(t);
+    let t = fold(t);
+    match &v[..] { [Tok::Of(e, "p")] if ["gauge", "barg", "psig"].iter().any(|w| t.contains(w)) => Some(e.clone()), _ => None }
+}
+/// What drives a jet is the pressure above that of the air, whether somebody writes gauge behind it or not.
+pub fn a_push(t: &str) -> Option<Expr> {
+    let t = fold(t);
+    if t.contains("abs") { return None }
+    only(&t.replace("barg", "bar").replace("psig", "psi").replace("overpressure", "").replace("gauge", "").replace("water pressure", "").replace("pressure", ""), "p")
+}
 pub fn a_flow(t: &str) -> Option<Expr> { only(t, "q") }
 pub fn a_width(t: &str) -> Option<Expr> { only(t, "l").filter(is_width) }
 pub fn a_speed(t: &str) -> Option<Expr> { only(t, "u") }
+pub fn is_push(e: &Expr) -> bool { is_case(&Expr::list(vec![rule("drop", e.clone())]), PIPE) }
 pub fn is_flow(e: &Expr) -> bool { is_case(&Expr::list(vec![rule("flow", e.clone())]), PIPE) }
 pub fn is_speed(e: &Expr) -> bool { is_case(&Expr::list(vec![rule("speed", e.clone())]), PIPE) }
 pub fn is_width(e: &Expr) -> bool { is_case(&Expr::list(vec![rule("diameter", e.clone())]), PIPE) && si(e).is_some_and(|x| x > 0.0) }
 
 // ---------- pumps, tanks and engines ----------
 
-pub const PUMP: Names = &[("flow", "m^3/s"), ("head", "m"), ("pressure", "Pa"), ("efficiency", ""), ("speed", "1/s"), ("new speed", "1/s"), ("power", "W"), ("temperature", "K"), ("height", "m"), ("loss", "m"), ("suction", "m"), ("time", "s")];
+pub const PUMP: Names = &[("flow", "m^3/s"), ("head", "m"), ("pressure", "Pa"), ("efficiency", ""), ("speed", "1/s"), ("new speed", "1/s"), ("power", "W"), ("temperature", "K"), ("height", "m"), ("loss", "m"), ("suction", "m"), ("flooded", "m"), ("time", "s")];
 fn is_part(e: &Expr, name: &str) -> bool {
     num(e, name).is_none_or(|x| x > 0.0 && x <= 1.0)
 }
 pub fn is_pump(e: &Expr) -> bool {
-    is_case(e, PUMP) && is_part(e, "efficiency")
+    is_case(e, PUMP) && num(e, "efficiency").is_none_or(|x| x > 0.0)
 }
 /// `10 m3/h to 20 m at 60 %`, `400 gpm 48 ft 45 kW 1800 rpm to 3600 rpm`, `suction lift 3 m, loss 1 m, 20 c`
 pub fn pump(t: &str) -> Option<Expr> {
     let mut s = Sorter { out: vec![] };
     let mut last = "";
-    let v = tokens(&t.to_lowercase().replace("friction loss", "loss").replace("suction lift", "suction").replace("above sea level", "altitude").replace("a pump", "pump"));
+    let v = tokens(&t.to_lowercase().replace("friction loss", "loss").replace("suction lift", "suction").replace("flooded suction", "flooded").replace("suction head", "flooded").replace("above the pump", "flooded").replace("above pump", "flooded").replace("below the pump", "suction").replace("below pump", "suction").replace("above sea level", "altitude").replace("a pump", "pump"));
     let mut used = 0;
     for (k, tok) in v.iter().enumerate() {
         let next = match v.get(k + 1) { Some(Tok::Word(w)) => &w[..], _ => "" };
@@ -379,8 +405,9 @@ pub fn pump(t: &str) -> Option<Expr> {
                 match &w[..] {
                     "loss" | "losses" | "friction" => last = "loss",
                     "suction" | "lift" | "suck" => last = "suction",
+                    "flooded" => last = "flooded",
                     "altitude" => last = "height",
-                    w if quiet(w, "pump pumps pumping needed water head high height up efficiency efficient power flow flowing speed running runs increased decreased slowed sped changed new uphill hydraulic kw into tank") => {}
+                    w if quiet(w, "pump pumps pumping needed water head high height up efficiency efficient power flow flowing speed running runs increased decreased slowed sped changed new uphill hydraulic kw into tank raises lifts raise pumps level surface open") => {}
                     _ => return None,
                 }
                 continue;
@@ -393,7 +420,7 @@ pub fn pump(t: &str) -> Option<Expr> {
             Tok::Of(e, "z") => s.put("time", e.clone())?,
             Tok::Of(e, "r") => { let n = if s.has("speed") { "new speed" } else { "speed" }; s.put(n, e.clone())? }
             Tok::Of(e, "l") => {
-                let behind = match next { "altitude" => "height", "loss" => "loss", "suction" => "suction", _ => "" };
+                let behind = match next { "altitude" => "height", "loss" => "loss", "suction" => "suction", "flooded" => "flooded", _ => "" };
                 if last.is_empty() && !behind.is_empty() { used = k + 1 }
                 s.put(if !last.is_empty() { last } else if behind.is_empty() { "head" } else { behind }, e.clone())?
             }
@@ -406,6 +433,40 @@ pub fn pump(t: &str) -> Option<Expr> {
 }
 fn num_between(e: &Expr) -> bool {
     si(e).is_some_and(|x| x > 0.0 && x <= 1.0)
+}
+
+pub const VENTURI: Names = &[("inlet", "m"), ("throat", "m"), ("drop", "Pa"), ("density", "kg/m^3"), ("coefficient", "")];
+pub fn is_venturi(e: &Expr) -> bool {
+    is_case(e, VENTURI) && is_part(e, "coefficient") && ["inlet", "throat", "drop"].iter().all(|n| num(e, n).is_some_and(|x| x > 0.0))
+}
+/// `100 mm inlet 50 mm throat 20 kPa`: of two widths without a name the smaller one is the throat.
+pub fn venturi(t: &str) -> Option<Expr> {
+    let mut s = Sorter { out: vec![] };
+    let (mut last, mut used, mut sizes) = ("", 0, vec![]);
+    let v = tokens(t);
+    let name_of = |w: &str| match w { "inlet" | "pipe" | "entrance" => "inlet", "throat" | "narrow" | "constriction" => "throat", _ => "" };
+    for (k, tok) in v.iter().enumerate() {
+        match tok {
+            Tok::Word(_) if k > 0 && k == used => continue,
+            Tok::Word(w) => {
+                if !name_of(w).is_empty() { last = name_of(w) } else if matches!(&w[..], "coefficient" | "cd") { last = "coefficient" } else if !quiet(w, "water diameter diameters pressure difference drop differential shows shown reads measured dp discharge flowing carrying meter density wide") { return None }
+                continue;
+            }
+            Tok::Of(e, "l") => {
+                let behind = match v.get(k + 1) { Some(Tok::Word(w)) => name_of(w), _ => "" };
+                if last.is_empty() && !behind.is_empty() { used = k + 1 }
+                match if last.is_empty() { behind } else { last } { "" => sizes.push(e.clone()), n => s.put(n, e.clone())? }
+            }
+            Tok::Of(e, "p") => s.put("drop", e.clone())?,
+            Tok::Of(e, "d") => s.put("density", e.clone())?,
+            Tok::Bare(e) if last == "coefficient" => s.put("coefficient", e.clone())?,
+            _ => return None,
+        }
+        last = "";
+    }
+    sizes.sort_by(|a, b| si(b).partial_cmp(&si(a)).unwrap_or(std::cmp::Ordering::Equal));
+    for e in sizes { let n = if s.has("inlet") { "throat" } else { "inlet" }; s.put(n, e)? }
+    Some(s.done()).filter(is_venturi)
 }
 
 pub const TANK: Names = &[("hole", "m"), ("height", "m"), ("diameter", "m"), ("pressure", "Pa"), ("coefficient", "")];

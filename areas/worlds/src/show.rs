@@ -41,6 +41,12 @@ fn quantity(e: &Expr) -> Option<&str> {
 /// A number for a dial, from a number, a quantity or the name of a planet.
 fn setting(cx: &mut Cx, d: &Dial, e: &Expr) -> R<Expr> {
     let e = match e.as_str() {
+        // "with friction", "with air resistance": how much was not said
+        Some("some") if matches!(d.name, "friction" | "air") => {
+            let x = if d.name == "air" { Expr::frac(1, 100) } else if d.first > 0.0 { exact(d.first) } else { Expr::frac(1, 5) };
+            cx.note(say!("How much was not said, so {label} is set to {x}. Its slider changes it", label = Expr::str(d.label), x = short(draw::num(&x).unwrap_or(0.0))));
+            x
+        }
         Some("Moon") if d.name == "gravity" => {
             cx.note("The gravity of the Moon, 1.62 m/s², is that of the Moon Fact Sheet of NASA");
             Expr::frac(MOON[0], MOON[1])
@@ -101,6 +107,19 @@ fn opened(cx: &mut Cx, w: &World, v: Vec<Expr>) -> R {
     cx.note("The triangle beside the time lets it run. Every other slider changes the world");
     if w.lucky() { cx.note("Chance takes part. The same number of the run is the same run again") }
     Ok(Out::Done(Expr::call("Manipulate", all)))
+}
+/// The same from a sentence, which has become a name and settings.
+pub fn wished(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some([w, s]) = a[0].args_of("List") else { return cx.refuse(No::Input, "Write a name and settings: {\"pendulum\", {\"length\" -> 2}}") };
+    open(cx, &[w.clone(), s.clone()])
+}
+/// The name of a world and its settings behind it, as they were typed.
+pub fn with_extras(cx: &mut Cx, a: &[Expr]) -> R {
+    let w = world(cx, &a[0])?;
+    match crate::sentence::read(&format!("{} {}", w.name, a[1].as_str().unwrap_or(""))) {
+        Some(e) => wished(cx, &[e]),
+        None => cx.refuse(No::Input, say!("{title} has no such settings. It has: {all}", title = w.title, all = w.dials[1..].iter().map(|d| d.name).collect::<Vec<_>>().join(", "))),
+    }
 }
 pub fn open(cx: &mut Cx, a: &[Expr]) -> R {
     let w = world(cx, &a[0])?;

@@ -45,7 +45,7 @@ pub fn called(s: &State) -> &'static str {
 /// The state, with the word that stood before it: `steam enthalpy at 10 bar`.
 fn known(a: &[Expr], k: usize) -> Expr {
     match a.get(k).and_then(Expr::as_str) {
-        Some(w @ ("steam" | "saturated steam" | "water")) if get(&a[0], "form").is_none() => Expr::list(std::iter::once(rule("form", Expr::str(w))).chain(a[0].args().iter().cloned()).collect()),
+        Some(w @ ("steam" | "saturated steam" | "boiling water" | "water")) if get(&a[0], "form").is_none() => Expr::list(std::iter::once(rule("form", Expr::str(w))).chain(a[0].args().iter().cloned()).collect()),
         _ => a[0].clone(),
     }
 }
@@ -64,6 +64,7 @@ pub fn state(cx: &mut Cx, case: &Expr) -> R<State> {
     if t.is_some_and(|t| t < steam::LEAST) {
         return cx.refuse(No::Unsupported, "Below 0 \u{b0}C water is ice, and the formulation for water and steam says nothing about it");
     }
+    if x.is_some_and(|x| x > 1.0) { return cx.refuse(No::Input, "The share of steam lies between 0, where all is water, and 1, where all is steam") }
     if p.is_some_and(|p| p <= 0.0 || p > 100e6) || t.is_some_and(|t| t > steam::MOST) { return cx.refuse(No::Unsupported, LIMITS) }
     let boiling = |cx: &mut Cx, p: f64| match p {
         p if p < 611.213 => cx.refuse(No::Undefined, "Below 6.1 mbar there is no liquid water: ice turns straight into vapour"),
@@ -209,6 +210,14 @@ pub fn surface(cx: &mut Cx, a: &[Expr]) -> R {
 
 // ---------- tables and charts ----------
 
+/// Four or five round places on an axis, each with its number as people write it.
+pub fn ticks(lo: f64, hi: f64) -> Vec<(f64, String)> {
+    let raw = (hi - lo) / 5.0;
+    let ten = 10f64.powf(raw.log10().floor());
+    let step = [1.0, 2.0, 5.0, 10.0].iter().map(|k| k * ten).find(|s| *s >= raw * 0.999).unwrap_or(raw);
+    let places = (-step.log10().floor()).max(0.0) as usize;
+    ((lo / step - 1e-6).ceil() as i64..).map(|k| k as f64 * step).take_while(|x| *x <= hi + step * 1e-6).take(12).map(|x| (x, format!("{x:.places$}").replace('-', "\u{2212}"))).collect()
+}
 /// Steps that people would choose: 1, 2, 5 and their tens, ten rows or a few more.
 fn steps(lo: f64, hi: f64) -> Vec<f64> {
     let raw = (hi - lo) / 12.0;
@@ -381,6 +390,20 @@ pub fn critical(cx: &mut Cx, _: &[Expr]) -> R {
     cx.note("Above this temperature no pressure makes steam liquid, and above this pressure water gets hot without ever boiling");
     cx.note(BY);
     done(Expr::list(vec![rule("temperature", quantity(Expr::rat(quod_num::Rat::frac(373946, 1000)), "degC")), rule("pressure", quantity(Expr::rat(quod_num::Rat::frac(22064, 100)), "bar")), rule("density", quantity(Expr::from(322), "kg/m^3"))]))
+}
+/// A valve takes the pressure away, and no work comes out: the enthalpy stays. Boiling water becomes steam in part.
+pub fn throttle(cx: &mut Cx, a: &[Expr]) -> R {
+    let us = american(&a[0]);
+    let from = state(cx, &a[0])?;
+    let Some(low) = si(&a[1]) else { return cx.refuse(No::Input, "This needs the pressure behind the valve") };
+    if low >= from.p || low < 611.213 { return cx.refuse(No::Input, "The pressure behind the valve has to be lower than before it, and not below 6.1 mbar") }
+    let out = steam::with(low, |s| s.h, from.h).or_else(|w| no(cx, w))?;
+    let mut v = vec![rule("temperature behind", warmth(out.t, us)), rule("state behind", Expr::str(called(&out)))];
+    if let Phase::Wet(x) = out.phase { v.push(rule("share of steam", of(100.0 * x, 4, "%"))) }
+    cx.note(say!("Before the valve this is {what} at {t} and {p}. A valve gives no work and has no time to lose heat, so the enthalpy stays {h}", what = called(&from), t = warmth(from.t, us), p = pressure(from.p, us), h = enthalpy(from.h, us)));
+    vacuum(cx, &a[0]);
+    cx.note(BY);
+    done(Expr::list(v))
 }
 pub fn expand(cx: &mut Cx, a: &[Expr]) -> R {
     let us = american(&a[0]);

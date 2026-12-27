@@ -39,6 +39,8 @@ pub enum S {
     If(Vec<(E, Vec<Line>)>, Vec<Line>),
     For(E, E, Vec<Line>),
     While(E, Vec<Line>),
+    /// `do ... until c`, which only Octave has.
+    Until(Vec<Line>, E),
     Switch(E, Vec<(E, Vec<Line>)>, Vec<Line>),
     Try(Vec<Line>, Option<String>, Vec<Line>),
     Break,
@@ -83,7 +85,7 @@ struct Tok {
     after: bool,
 }
 const OPS: [&str; 39] = [".*", "./", ".\\", ".^", ".'", "==", "~=", "!=", "<=", ">=", "&&", "||", "++", "--", "+=", "-=", "*=", "/=", "+", "-", "*", "/", "\\", "^", "=", "<", ">", "&", "|", "~", "!", "(", ")", "[", "]", "{", "}", ",", ";"];
-const KEYS: [&str; 20] = ["if", "elseif", "else", "end", "for", "while", "switch", "case", "otherwise", "try", "catch", "break", "continue", "return", "function", "global", "persistent", "parfor", "classdef", "endfunction"];
+const KEYS: [&str; 22] = ["do", "until", "if", "elseif", "else", "end", "for", "while", "switch", "case", "otherwise", "try", "catch", "break", "continue", "return", "function", "global", "persistent", "parfor", "classdef", "endfunction"];
 /// Commands with words behind them.
 const COMMANDS: [&str; 15] = ["title", "xlabel", "ylabel", "legend", "hold", "close", "clear", "clc", "format", "grid", "figure", "axis", "clf", "more", "warning"];
 
@@ -130,7 +132,8 @@ fn lex(t: &str) -> Result<Vec<Tok>, Bad> {
                     k = stop;
                     continue;
                 }
-                T::Name(n)
+                // Octave says what each end closes
+                T::Name(if matches!(&n[..], "endif" | "endwhile" | "endfor" | "endswitch" | "end_try_catch") { "end".into() } else { n })
             } else if c == '\'' && tight {
                 k += 1;
                 T::Op("'")
@@ -287,6 +290,7 @@ impl P {
                 S::For(n, v, b)
             }
             "while" => { self.k += 1; let c = self.expr()?; let b = self.block(&["end"])?; self.k += 1; S::While(c, b) }
+            "do" => { self.k += 1; let b = self.block(&["until"])?; self.k += 1; S::Until(b, self.expr()?) }
             "switch" => {
                 self.k += 1;
                 let x = self.expr()?;
@@ -317,7 +321,7 @@ impl P {
             "global" | "persistent" | "classdef" => return self.bad(&format!("{key} is not here yet")),
             "function" => return self.bad("A function cannot stand inside something else"),
             "end" => return self.bad("This end closes nothing"),
-            "else" | "elseif" | "case" | "otherwise" | "catch" => return self.bad(&format!("{key} without its beginning")),
+            "else" | "elseif" | "case" | "otherwise" | "catch" | "until" => return self.bad(&format!("{key} without its beginning")),
             c if COMMANDS.contains(&c) && !matches!(self.v.get(self.k + 1).map(|t| &t.t), Some(T::Op("(" | "="))) => {
                 self.k += 1;
                 let mut w = vec![];

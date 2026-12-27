@@ -1,15 +1,16 @@
 //! Numbers as text: what is shown, `disp`, `num2str`, `sprintf`.
 use crate::value::*;
 
-/// One number in the short form with 5 digits, or in the long one with 16.
-fn one(x: f64, long: bool) -> String {
+/// Places behind the point: 4, or after `format long` as many as the class has.
+fn places(c: Class, long: bool) -> usize { if !long { 4 } else if c == Class::Single { 7 } else { 15 } }
+/// One number with so many places behind the point.
+fn one(x: f64, n: usize) -> String {
     if x.is_nan() { return "NaN".into() }
     if x.is_infinite() { return if x > 0.0 { "Inf".into() } else { "-Inf".into() } }
     if x.fract() == 0.0 && x.abs() < 1e10 { return format!("{}", x + 0.0) }
     let a = x.abs();
-    let n = if long { 15 } else { 4 };
     if (1e-3..1e3).contains(&a) {
-        if long { let d = a.log10().floor().max(0.0) as usize; format!("{x:.*}", n - d) } else { format!("{x:.4}") }
+        let d = if n == 15 { a.log10().floor().max(0.0) as usize } else { 0 }; format!("{x:.*}", n - d)
     } else { power_of_ten(x, n, 'e') }
 }
 /// 1.2346e+05, with two digits at least in the exponent.
@@ -21,11 +22,12 @@ fn power_of_ten(x: f64, n: usize, e: char) -> String {
 }
 /// The rows of a matrix with columns of the same width.
 fn grid(a: &Arr, long: bool) -> String {
+    let n = places(a.class, long);
     let fine = || a.v.iter().map(|x| x.abs()).filter(|x| x.is_finite() && *x > 0.0);
     let whole = a.v.iter().all(|x| !x.is_finite() || x.fract() == 0.0 && x.abs() < 1e10);
     // Four places are enough for all, or each number has its own five digits: none is shown as 0 that is not
-    let even = fine().all(|x| (if long { 0.1 } else { 1e-2 }..1e3).contains(&x));
-    let t: Vec<String> = a.v.iter().map(|x| if !x.is_finite() || whole || *x == 0.0 { one(*x, long) } else if even { format!("{x:.*}", if long { 13 } else { 4 }) } else { general(*x, if long { 16 } else { 5 }, false, false) }).collect();
+    let even = fine().all(|x| (if n == 15 { 0.1 } else { 1e-2 }..1e3).contains(&x));
+    let t: Vec<String> = a.v.iter().map(|x| if !x.is_finite() || whole || *x == 0.0 { one(*x, n) } else if even { format!("{x:.*}", n.min(13)) } else { general(*x, n + 1, false, false) }).collect();
     let w = t.iter().map(String::len).max().unwrap_or(0) + 3;
     let mut s = String::new();
     for i in 0..a.rows() { s.push_str(&(0..a.cols()).map(|j| format!("{:>w$}", t[i + j * a.rows()])).collect::<String>()); s.push('\n') }
@@ -35,7 +37,7 @@ fn grid(a: &Arr, long: bool) -> String {
 pub fn plain(v: &V, long: bool) -> String {
     match v {
         V::Arr(a) if a.class == Class::Char => a.lines().iter().map(|l| format!("{l}\n")).collect::<String>() + if a.rows() == 0 { "\n" } else { "" },
-        V::Arr(a) if a.v.len() == 1 => one(a.v[0], long) + "\n",
+        V::Arr(a) if a.v.len() == 1 => one(a.v[0], places(a.class, long)) + "\n",
         V::Arr(a) if a.v.is_empty() => if a.dims == [0, 0] { "\n".into() } else { format!("   []({})\n", times(&a.dims)) },
         V::Arr(a) if a.dims.len() > 2 => pages(a).into_iter().map(|(n, p)| format!("({n}) =\n{}", grid(&p, long))).collect(),
         V::Arr(a) => grid(a, long),
@@ -57,9 +59,9 @@ fn pages(a: &Arr) -> Vec<(String, Arr)> {
 fn brief(v: &V) -> String {
     match v {
         V::Arr(a) if a.class == Class::Char && a.rows() <= 1 => format!("'{}'", v.string().unwrap_or_default()),
-        V::Arr(a) if a.v.len() == 1 => format!("[{}]", one(a.v[0], false)),
+        V::Arr(a) if a.v.len() == 1 => format!("[{}]", one(a.v[0], 4)),
         V::Arr(a) if a.v.is_empty() => if a.dims == [0, 0] { "[]".into() } else { format!("[]({})", times(&a.dims)) },
-        V::Arr(a) if a.rows() == 1 && a.v.len() < 8 => format!("[{}]", a.v.iter().map(|x| one(*x, false)).collect::<Vec<_>>().join(" ")),
+        V::Arr(a) if a.rows() == 1 && a.v.len() < 8 => format!("[{}]", a.v.iter().map(|x| one(*x, 4)).collect::<Vec<_>>().join(" ")),
         V::Fun(_) => plain(v, false).trim().into(),
         o => if matches!(o, V::Cell(..)) { format!("{{{} cell}}", times(&o.dims())) } else { format!("[{} {}]", times(&o.dims()), o.class()) },
     }
@@ -68,7 +70,7 @@ fn brief(v: &V) -> String {
 pub fn named(n: &str, v: &V, long: bool) -> String {
     match v {
         V::Arr(a) if a.class == Class::Char && a.rows() <= 1 => { let q = if a.two { '"' } else { '\'' }; format!("{n} = {q}{}{q}\n", v.string().unwrap_or_default()) }
-        V::Arr(a) if a.v.len() == 1 => format!("{n} = {}\n", one(a.v[0], long)),
+        V::Arr(a) if a.v.len() == 1 => format!("{n} = {}\n", one(a.v[0], places(a.class, long))),
         V::Arr(a) if a.v.is_empty() => format!("{n} = []{}\n", if a.dims == [0, 0] { String::new() } else { format!("({})", times(&a.dims)) }),
         V::Arr(a) if a.dims.len() > 2 => pages(a).into_iter().map(|(p, x)| format!("{n}({p}) =\n{}", grid(&x, long))).collect(),
         V::Cell(d, c) if c.is_empty() => format!("{n} = {{}}({})\n", times(d)),
@@ -120,7 +122,7 @@ pub fn numbers(a: &Arr, digits: Option<usize>) -> W<Vec<String>> {
     let whole = a.v.iter().all(|x| !x.is_finite() || x.fract() == 0.0);
     let size = if most > 0.0 { most.log10().floor() } else { 0.0 };
     let neg = a.v.iter().any(|x| *x < 0.0) as usize;
-    let show = |x: f64, d: usize| if x.is_finite() { if whole && digits.is_none() { format!("{:.0}", x + 0.0) } else { general(x, d, false, false) } } else { one(x, false) };
+    let show = |x: f64, d: usize| if x.is_finite() { if whole && digits.is_none() { format!("{:.0}", x + 0.0) } else { general(x, d, false, false) } } else { one(x, 4) };
     let d = digits.unwrap_or((size as i64 + 5).clamp(5, 16) as usize);
     if a.v.len() == 1 { return Ok(vec![show(a.v[0], d)]) }
     let w = if whole && digits.is_none() { size as usize + 3 + neg } else { d + 7 + neg };
@@ -153,7 +155,7 @@ pub fn format(f: &str, a: &[V]) -> W<String> {
     let nothing = data.is_empty();
     let mut out = String::new();
     loop {
-        let before = data.len();
+        let mut used = false;
         let mut k = 0;
         while k < f.len() {
             if out.len() > 200_000 { return no("The text is longer than 200,000 letters") }
@@ -178,6 +180,7 @@ pub fn format(f: &str, a: &[V]) -> W<String> {
             // Letters where a number is wanted: their codes, one after the other
             if !matches!(c, 's' | 'c') { if let Some(D::Text(_)) = data.front() { if let Some(D::Text(t)) = data.pop_front() { for x in t.chars().rev() { data.push_front(D::Num(x as u32 as f64)) } } } }
             if c == 'c' { if let Some(D::Text(t)) = data.front() { if t.chars().count() > 1 { let t = t.clone(); data.pop_front(); for x in t.chars().rev() { data.push_front(D::Text(x.into())) } } } }
+            used |= !data.is_empty();
             let t = match data.pop_front() {
                 // The values are used up: the text ends here. Where there were none, the rest of the format is printed
                 None => { if !nothing { return Ok(out) } String::new() }
@@ -185,7 +188,7 @@ pub fn format(f: &str, a: &[V]) -> W<String> {
                 Some(D::Num(x)) => {
                     let whole = x.fract() == 0.0;
                     let t = match c {
-                        _ if !x.is_finite() => one(x, false),
+                        _ if !x.is_finite() => one(x, 4),
                         's' | 'c' if whole && (0.0..1114112.0).contains(&x) => char::from_u32(x as u32).map_or(String::new(), String::from),
                         's' | 'c' => general(x, 5, false, false),
                         'd' | 'i' | 'u' if whole => { let t = format!("{:.0}", x.abs()); let t = match digits { Some(n) if t.len() < n => "0".repeat(n - t.len()) + &t, _ => t }; if x < 0.0 { format!("-{t}") } else { t } }
@@ -205,12 +208,12 @@ pub fn format(f: &str, a: &[V]) -> W<String> {
             if minus { out.push_str(&t); out.push_str(&pad) } else { out.push_str(&pad); out.push_str(&t) }
         }
         // A format without places for values is used once
-        if data.is_empty() || data.len() == before { return Ok(out) }
+        if data.is_empty() || !used { return Ok(out) }
     }
 }
 /// `[1 2;3 4]`, so that it can be typed again.
 pub fn matrix(a: &Arr, n: usize) -> String {
-    let show = |x: f64| if a.class == Class::Logical { if x != 0.0 { "true".into() } else { "false".into() } } else if x.is_finite() { general(x, n, false, false) } else { one(x, false) };
+    let show = |x: f64| if a.class == Class::Logical { if x != 0.0 { "true".into() } else { "false".into() } } else if x.is_finite() { general(x, n, false, false) } else { one(x, 4) };
     if a.class == Class::Char { return format!("'{}'", a.lines().join("")) }
     if a.v.len() == 1 { return show(a.v[0]) }
     format!("[{}]", (0..a.rows()).map(|i| (0..a.cols()).map(|j| show(a.at(i, j))).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join(";"))

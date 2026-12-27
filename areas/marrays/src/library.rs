@@ -24,8 +24,9 @@ const MISSING: &[(&str, &str)] = &[
     ("i j complex conj imag angle fft ifft fft2 fftshift", "complex numbers are planned"),
     ("surf mesh contour contourf surfc meshc plot3 imagesc imshow colormap colorbar image quiver patch fill polar polarplot text annotation set get gca gcf line drawnow saveas print view shading animatedline area pie errorbar", "of the plots there are plot, scatter, bar, stem, histogram and those with logarithmic axes"),
     ("ode45 ode15s ode23 fminsearch fminunc fmincon fminbnd lsqcurvefit lsqnonlin fsolve optimset optimoptions linprog quadprog", "of these there are only fzero and integral"),
+    ("input keyboard", "nobody can be asked while the program runs. Write the value into the program: n = 5"),
     ("syms sym solve diff_ simplify expand vpa subs", "ask Quod without a program: it calculates with letters by itself"),
-    ("table containers datetime datestr datenum clock cputime now timer parpool regexp regexprep regexpi textread inputParser javaObject mex system input keyboard inputname evalin assignin eval evalc uigetfile uicontrol", "it is planned or belongs to another program"),
+    ("table containers datetime datestr datenum clock cputime now timer parpool regexp regexprep regexpi textread inputParser javaObject mex system inputname evalin assignin eval evalc uigetfile uicontrol", "it is planned or belongs to another program"),
 ];
 fn arr(a: Arr) -> W<Vec<V>> { Ok(vec![V::Arr(a)]) }
 fn num(x: f64) -> W<Vec<V>> { Ok(vec![V::num(x)]) }
@@ -301,6 +302,7 @@ pub fn call(r: &mut Run, n: &str, a: Vec<V>, want: usize) -> W<Vec<V>> {
             Ok(folded(&d, want).into_iter().map(|n| V::num(n as f64)).collect())
         }
         "length" => { need(a, 1, 1)?; let d = a[0].dims(); num(if count(&d) == 0 { 0.0 } else { *d.iter().max().unwrap_or(&0) as f64 }) }
+        "rows" | "columns" => { need(a, 1, 1)?; num(a[0].dims()[(n == "columns") as usize] as f64) }
         "numel" => { need(a, 1, 1)?; num(count(&a[0].dims()) as f64) }
         "ndims" => { need(a, 1, 1)?; num(a[0].dims().len() as f64) }
         "isempty" => { need(a, 1, 1)?; yes(a[0].is_empty()) }
@@ -442,7 +444,17 @@ pub fn call(r: &mut Run, n: &str, a: Vec<V>, want: usize) -> W<Vec<V>> {
         "tand" => math(|x| { let y = x % 180.0; if y == 0.0 { 0.0 } else if y.abs() == 90.0 { y.signum() * f64::INFINITY } else if y.abs() == 45.0 { y.signum() } else if y.abs() == 135.0 { -y.signum() } else { y.to_radians().tan() } }),
         "real" => math(|x| x),
         "round" => { need(a, 1, 2)?; match a.get(1) { None => math(round), Some(d) => { let d = d.scalar()?; let k = 10f64.powf(d.trunc()); let x = a[0].arr()?; arr(x.map(|v| { let w = round(v * k) / k; if w.is_finite() { w } else { v } })) } } }
-        "mod" => two(modulo), "rem" => two(|x, y| if y == 0.0 { f64::NAN } else { x % y }), "atan2" => two(f64::atan2), "hypot" => two(f64::hypot),
+        "mod" => two(modulo), "rem" => two(|x, y| if y == 0.0 { f64::NAN } else { rest(x, y) }), "atan2" => two(f64::atan2), "hypot" => two(f64::hypot),
+        "idivide" => {
+            need(a, 2, 3)?;
+            let (x, y) = (a[0].arr()?, a[1].arr()?);
+            let c = joined(x.class, y.class)?;
+            if !matches!(c, Class::Int(..)) { return no("One of the two has to be of a whole-number class, such as int32(7)") }
+            let f: fn(f64) -> f64 = match a.get(2).map(V::string).transpose()?.as_deref() { None | Some("fix") => f64::trunc, Some("floor") => f64::floor, Some("ceil") => f64::ceil, Some("round") => round, _ => return no("The last word is 'fix', 'floor', 'ceil' or 'round'") };
+            let mut z = each(x, y, |x, y| c.keep(f(x / y)))?;
+            z.class = c;
+            arr(z)
+        }
         "gcd" | "lcm" => { need(a, 2, 2)?; whole(&a[0].arr()?.map(f64::abs))?; whole(&a[1].arr()?.map(f64::abs))?; if n == "gcd" { two(gcd) } else { two(|x, y| if x == 0.0 || y == 0.0 { 0.0 } else { (x / gcd(x, y) * y).abs() }) } }
         "bitand" | "bitor" | "bitxor" | "bitshift" => { need(a, 2, 2)?; whole(a[0].arr()?)?; match n { "bitshift" => two(|x, k| if k >= 0.0 { x * 2f64.powf(k) } else { (x / 2f64.powf(-k)).floor() }), _ => { whole(a[1].arr()?)?; match n { "bitand" => two(|x, y| (x as u64 & y as u64) as f64), "bitor" => two(|x, y| (x as u64 | y as u64) as f64), _ => two(|x, y| (x as u64 ^ y as u64) as f64) } } } }
         "nthroot" => { need(a, 2, 2)?; let (x, k) = (a[0].arr()?, a[1].scalar()?); if k % 2.0 == 0.0 && x.v.iter().any(|x| *x < 0.0) { return no("An even root of a negative number is not real") } arr(x.map(|x| { let y = x.abs().powf(1.0 / k); let z = y.round(); let y = if z.powf(k) == x.abs() { z } else { y }; if x < 0.0 { -y } else { y } })) }

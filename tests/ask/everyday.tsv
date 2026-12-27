@@ -1556,6 +1556,9 @@ octave det([1 2; 3 4])	-2
 matlab x = 10; x(3) = 7	10 & 0 & 7
 what does linspace do in matlab	evenly
 matlab find	places
+x = linspace(0, 1, 5)	0.2500 & 0.7500
+uint8(200) + 100	255
+s = 'hello'; s(end:-1:1)	olleh
 how to use reshape in matlab	shape
 list of matlab functions	name & example
 matlab ode45(@(t,y) y, [0 1], 1)	refuse

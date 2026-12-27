@@ -151,7 +151,8 @@ impl<'a, 'b> Run<'a, 'b> {
                 // A range is not kept, so a loop to a million costs no memory
                 if let E::Range(a, s, z) = e {
                     let (a, s, z) = (self.eval(a)?.scalar()?, match s { Some(s) => self.eval(s)?.scalar()?, None => 1.0 }, self.eval(z)?.scalar()?);
-                    for k in 0..steps(a, s, z)? { if let Some(f) = self.turn(n, V::num(a + k as f64 * s), b)? { return Ok(f) } }
+                    let m = steps(a, s, z)?;
+                    for k in 0..m { if let Some(f) = self.turn(n, V::num(stop(a, s, z, k, m)), b)? { return Ok(f) } }
                     return Ok(Flow::On);
                 }
                 let v = self.eval(e)?;
@@ -164,6 +165,11 @@ impl<'a, 'b> Run<'a, 'b> {
                 }
             }
             S::While(c, b) => while { self.spend(8)?; self.eval(c)?.holds()? } { match self.block(b)? { Flow::Break => break, Flow::Return => return Ok(Flow::Return), _ => {} } },
+            S::Until(b, c) => loop {
+                match self.block(b)? { Flow::Break => break, Flow::Return => return Ok(Flow::Return), _ => {} }
+                self.spend(8)?;
+                if self.eval(c)?.holds()? { break }
+            },
             S::Switch(x, arms, other) => {
                 let x = self.eval(x)?;
                 for (c, b) in arms {
@@ -279,7 +285,7 @@ impl<'a, 'b> Run<'a, 'b> {
                 let (x, y) = (x.scalar()?, y.scalar()?);
                 let n = steps(x, s, y)?;
                 self.spend(n)?;
-                V::Arr(Arr::new(class, vec![1, n], (0..n).map(|k| x + k as f64 * s).collect()))
+                V::Arr(Arr::new(class, vec![1, n], (0..n).map(|k| stop(x, s, y, k, n)).collect()))
             }
             E::Bin(o, a, b) if matches!(*o, "&&" | "||") => {
                 let x = self.eval(a)?.holds()?;
@@ -436,6 +442,11 @@ fn steps(a: f64, s: f64, b: f64) -> W<usize> {
     let n = ((b - a) / s * (1.0 + 2.0 * f64::EPSILON) + 1e-10).floor() + 1.0;
     if n > crate::MOST as f64 { return no(crate::BIG) }
     Ok(n as usize)
+}
+/// Place k of the n in a range. The last one is the end itself, and not 0.30000000000000004 in 0:0.1:0.3.
+fn stop(a: f64, s: f64, b: f64, k: usize, n: usize) -> f64 {
+    let x = a + k as f64 * s;
+    if k + 1 == n && (x - b).abs() < 1e-9 * s.abs() { b } else { x }
 }
 fn field(s: &V, n: &str) -> W<V> {
     let V::Struct(v) = s else { return no(format!("A point takes something out of a structure, and this is a {}", s.class())) };

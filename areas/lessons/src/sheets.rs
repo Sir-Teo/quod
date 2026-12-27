@@ -87,7 +87,7 @@ pub const NAMES: [(&str, [i64; 2], &str); 20] = [
     ("order of operations", [5, 7], "bodmas|pemdas|bidmas|brackets first|which part comes first"),
     ("area and perimeter", [4, 6], "area|perimeter|perimeter and area|rectangles|areas"),
     ("linear equations", [7, 9], "equations|solving equations|equation|simple equations|solving linear equations|finding x"),
-    ("straight lines", [8, 9], "straight line graphs|linear functions|slope|gradient|slopes|gradients|linear graphs|lines|y = mx + b|y = mx + c|slope and intercept"),
+    ("straight lines", [8, 9], "straight line graphs|linear functions|slope|gradient|slopes|gradients|linear graphs|lines|y = mx + b|y = mx + c|slope and intercept|the slope of a line|slope of a line|find the slope of a line"),
     ("powers and roots", [8, 9], "powers|roots|exponents|square roots|indices|exponent rules|laws of indices|square root"),
     ("pythagoras", [8, 9], "the theorem of pythagoras|pythagoras theorem|pythagoras' theorem|pythagorean theorem|the pythagorean theorem|right triangles|right angled triangles"),
     ("circles", [7, 9], "circle|area of a circle|circumference|pi|area and circumference of a circle"),
