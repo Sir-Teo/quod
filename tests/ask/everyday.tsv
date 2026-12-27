@@ -1481,6 +1481,32 @@ teach me percentages	percent || Percentages
 math worksheet for grade 7	10 rows
 lesson plan on fractions	teacher
 lesson on calculus	refuse
+## clusters
+euclidean distance between (1,2) and (4,6)	5
+manhattan distance between (1,2) and (4,6)	7
+cosine similarity of (3,4) and (4,3)	24/25 || 0.96
+k-means 2 clusters (1,1), (2,1), (5,4), (6,5)	(1, 1), (2, 1) & (5, 4), (6, 5)
+cluster 1, 2, 9, 10 into 2 groups	1, 2 & 9, 10
+dendrogram of (1,1), (2,1), (5,4)	picture
+f1 score tp=50 fp=10 fn=5	86.96 || 20/23
+gini impurity of 9 yes 5 no	45/98 || 0.459
+rmse of actual 3, 5, 8, 9 and predicted 2, 5, 9, 11	1.22
+train a neural network on 1, 2, 3	refuse
+## tiles
+3/4 as a bar	picture
+draw 3/4 of a circle	picture
+3 + 5 on a number line	8
+27 + 35 with blocks	62
+show 8 + 5 on a ten frame	13
+half past four on a clock	picture
+long division 845 : 6	140 & 5
+balance scale x + 3 = 7	picture
+area model 23 x 47	1081
+algebra tiles for x^2 + 5x + 6	picture
+array 3 x 4	12
+67 cents in coins	picture
+column addition 457 + 268	725
+number line from 0 to 10	picture
 ## beyond
 weather in berlin	refuse
 will it rain tomorrow	refuse

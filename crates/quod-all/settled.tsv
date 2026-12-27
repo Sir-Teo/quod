@@ -85,3 +85,6 @@ quaver	sound	words	the value of a note in music has another name in the other En
 minim	sound	words	the value of a note in music has another name in the other English
 semibreve	sound	words	the value of a note in music has another name in the other English
 semiquaver	sound	words	the value of a note in music has another name in the other English
+clock	tiles	clock	a clock with hands for learning: the hands can be turned, and it does not say am or pm
+pca	clusters	vectors	the shares, the scale of the columns and any number of them; the vectors draw the arrows
+principal	clusters	vectors	the shares, the scale of the columns and any number of them; the vectors draw the arrows
