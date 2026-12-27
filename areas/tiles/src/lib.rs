@@ -72,8 +72,8 @@ pub const AREA: Area = Area::new("tiles", "Pictures for school", &[
         .ask(&["[(show|draw|make|a|the)] (fraction wall|fractions wall|wall of fractions|fraction strips chart)", "(fraction wall|wall of fractions) (up to|to|with) {rows} [(rows|parts)]"])
         .examples(&[("fraction wall", "FractionWall[]"), ("fraction wall with 8 rows", "FractionWall[8]"), ("FractionWall[20]", "refused 2 to 12 rows")]),
     Entry::run("EqualFractions[fraction: PartFraction] -> Drawing", "all fractions of the wall that are as much as this one", Exact, parts::equal).cite(OWN)
-        .ask(&["[(show|find|which)] (fractions equal to|fractions are the same as|fractions are equal to|fractions the same as|fractions equivalent to|equivalent fractions of|equivalent fractions for) {fraction} (on|with|in|using) (a|the) (fraction wall|wall|picture|bars)"])
-        .examples(&[("fractions equal to 1/2 on a fraction wall", "EqualFractions[{1, 2}]"), ("EqualFractions[{5, 4}]", "refused up to 1")]),
+        .ask(&["[(show|find|which)] (fractions equal to|fractions are the same as|fractions are equal to|fractions the same as|fractions equivalent to|equivalent fractions of|equivalent fractions for) {fraction} (on|with|in|using) (a|the) (fraction wall|wall|picture|bars)", "[(show|find|mark|draw)] {fraction} (on|in) (a|the) (fraction wall|wall of fractions)"])
+        .examples(&[("fractions equal to 1/2 on a fraction wall", "EqualFractions[{1, 2}]"), ("show 1/2 on a fraction wall", "EqualFractions[{1, 2}]"), ("EqualFractions[{5, 4}]", "refused up to 1")]),
 
     // ---------- counting ----------
     Entry::run("TenFrame[counters: CounterNumbers] -> Drawing", "counters in frames of ten, or two numbers added in them", Exact, count::ten_frame).cite(OWN)
@@ -136,7 +136,7 @@ pub const AREA: Area = Area::new("tiles", "Pictures for school", &[
     // ---------- written methods ----------
     Entry::run("ColumnSum[numbers: ColumnSum, Step -> Integer = 99] -> Drawing", "numbers added below each other, column by column, with what is carried", Exact, written::show_add).cite("the carried digit stands above, as in the United States: Wikipedia, Carry (arithmetic), read on 27 December 2026")
         .ask(&["(long addition|written addition|vertical addition|column method addition) [(of|for)] {numbers}", "[(show|add)] {numbers} (as|in|with) (long addition|columns|a column|written addition)", "[(show|add)] {numbers} as column addition", "{numbers} (written addition|column addition|below each other)"])
-        .examples(&[("457 + 268 in columns", "ColumnSum[{457, 268}]"), ("3,4 + 1,75 in columns", "ColumnSum[{17/5, 7/4}]"), ("1,234 + 567 written addition", "ColumnSum[{1234, 567}]"), ("4.75 + 2.9 in columns", "ColumnSum[{19/4, 29/10}]"), ("ColumnSum[{1/3, 2}]", "refused")]),
+        .examples(&[("457 + 268 in columns", "ColumnSum[{457, 268}]"), ("3,4 + 1,75 written addition", "ColumnSum[{17/5, 7/4}]"), ("1,234 + 567 written addition", "ColumnSum[{1234, 567}]"), ("4.75 + 2.9 in columns", "ColumnSum[{19/4, 29/10}]"), ("ColumnSum[{1/3, 2}]", "refused")]),
     Entry::run("ColumnDifference[a: Number, b: Number, Step -> Integer = 99, Form -> TakeAwayForm = \"American\"] -> Drawing", "one number taken away from another below each other, with what is changed", Exact, written::show_less).cite("Wikipedia, Subtraction, read on 27 December 2026")
         .ask(&["(column subtraction|long subtraction|written subtraction|vertical subtraction|column method subtraction) [(of|for)] {a} (-|minus) {b}", "[show] {a} (-|minus) {b} (as|in|with|by|using) (column subtraction|long subtraction|columns|the column method|a column|written subtraction|borrowing|regrouping)"])
         .examples(&[("column subtraction 503 - 278", "ColumnDifference[503, 278]"), ("52 - 27 with borrowing", "ColumnDifference[52, 27]"), ("ColumnDifference[3, 5]", "refused the smaller one")]),

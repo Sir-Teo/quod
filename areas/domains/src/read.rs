@@ -8,29 +8,6 @@ use quod_poly::convert::{to_poly, Gens};
 fn lead<'a>(t: &'a str, by: &[&str]) -> Option<&'a str> {
     by.iter().find(|w| t.len() >= w.len() && t.is_char_boundary(w.len()) && t[..w.len()].eq_ignore_ascii_case(w)).map(|w| &t[w.len()..])
 }
-/// `x = 2 mod 3, x = 3 mod 5`: the remainders and the moduli
-pub fn remainders(t: &str) -> Option<Expr> {
-    let t = t.trim().trim_end_matches(['?', '.']).replace('≡', "=").replace(['(', ')'], " ").replace(", and ", ",").replace(" and ", ",");
-    let mut letter = "";
-    let (mut r, mut m) = (vec![], vec![]);
-    for p in t.split([',', ';']).filter(|p| !p.trim().is_empty()) {
-        let (x, rest) = p.split_once('=')?;
-        let (a, n) = rest.split_once("mod")?;
-        let x = x.trim();
-        if x.len() != 1 || !x.bytes().all(|b| b.is_ascii_lowercase()) || !letter.is_empty() && letter != x { return None }
-        letter = x;
-        r.push(Expr::int(Int::parse(a.trim())?));
-        m.push(Expr::int(Int::parse(n.trim_start_matches("ulo").trim()).filter(|n| *n > Int::ZERO)?));
-    }
-    (r.len() > 1).then(|| Expr::list(vec![Expr::list(r), Expr::list(m)]))
-}
-pub fn are_remainders(e: &Expr) -> bool {
-    e.is_list() && e.len() == 2 && e.at(0).zip(e.at(1)).is_some_and(|(r, m)| r.is_list() && m.is_list() && r.len() == m.len() && r.len() > 1)
-}
-pub fn said_remainders(e: &Expr) -> String {
-    let Some((r, m)) = e.at(0).zip(e.at(1)) else { return e.to_string() };
-    (0..r.len()).filter_map(|k| Some(format!("x = {} mod {}", r.at(k)?, m.at(k)?))).collect::<Vec<_>>().join(", ")
-}
 fn numbers(what: Expr) -> Expr {
     call("Domain", vec![text("Numbers"), what])
 }
