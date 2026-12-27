@@ -27,7 +27,7 @@ fn lower(e: &Expr) -> Option<(Term, String)> {
         ("Not", 1) => Some(no(parts[0].clone())),
         ("Implies", 2) => fold(&imp, " implies "),
         ("Equivalent", 2) => fold(&same, " if and only if "),
-        ("Xor", 2) => { let (t, s) = fold(&same, " if and only if ")?; Some((not(&t), s.replace(" if and only if ", " or else "))) }
+        ("Xor", 2) => Some((not(&same(&parts[0].0, &parts[1].0)), format!("(either {} or {}, but not both)", parts[0].1, parts[1].1))),
         _ => None,
     }
 }

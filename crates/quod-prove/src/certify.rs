@@ -1,7 +1,7 @@
 //! Certificates: a result together with the proof file that shows it. A search that is hard, as for the factors of n - 1, is
 //! done here; the file has only what a reader needs to check it.
 use crate::logic::*;
-use crate::statement::{Claim, Letter, Rel, Sort, Statement};
+use crate::statement::{list, Claim, Letter, Rel, Sort, Statement, Values};
 use crate::term::*;
 use crate::ways::{algebra::{Atoms, Ideal}, Prover};
 use crate::worked::Steps;
@@ -76,6 +76,9 @@ fn solutions(equations: &Expr, letters: &Expr, solved: &Expr) -> Made {
     for s in solved.args() {
         let v: Vec<Claim> = names.iter().zip(s.args()).map(|(n, v)| Some(Claim::Rel(Rel::Eq, Expr::sym(n), Expr::rat(v.as_rat()?)))).collect::<Option<_>>().ok_or_else(hard)?;
         if v.len() != names.len() { return Err(hard()) }
+        // "If x is not 1, then ... if and only if x = 1" would be proved, and 1 is no solution of what has no value there
+        let at: Values = names.iter().zip(s.args()).filter_map(|(n, v)| Some((n.clone(), v.as_rat()?))).collect();
+        if all.holds(&at).is_none() { return Err(format!("For {} one side has no value, so this is no solution.", list(&names.iter().zip(s.args()).map(|(n, v)| format!("{n} = {v}")).collect::<Vec<_>>()))) }
         ways.push(both(v));
     }
     let claim = match ways.len() { 0 => Claim::Not(Box::new(all)), 1 => Claim::Iff(Box::new(all), Box::new(ways.remove(0))), _ => Claim::Iff(Box::new(all), Box::new(Claim::Or(ways))) };
