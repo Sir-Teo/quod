@@ -54,8 +54,8 @@ pub struct Run {
     /// From here on an event would happen at every moment
     pub stuck: Option<f64>,
     pub why: Option<Say>,
-    /// The values ran beyond all limits at the end
-    pub blown: bool,
+    /// The values ran beyond all limits at this time; `end` can be a hair before it
+    pub blown: Option<f64>,
 }
 impl Run {
     pub fn at(&self, t: f64) -> Vec<f64> {
@@ -134,7 +134,7 @@ fn once(cx: &Cx, r: &Ready, start: &[f64], until: f64, rtol: f64, share: f64, en
     let set = |s: &Sets, t: f64, y: &mut Vec<f64>| if let Some(v) = s.1.run(&with(t, y)) { s.0.iter().zip(v).for_each(|(k, v)| y[*k] = v) };
     let n = r.whens.len();
     let (mut t, mut y) = (0.0, start.to_vec());
-    let mut run = Run { pieces: vec![], hits: vec![], end: until, piled: None, stuck: None, why: None, blown: false };
+    let mut run = Run { pieces: vec![], hits: vec![], end: until, piled: None, stuck: None, why: None, blown: None };
     // An event that has happened waits until its condition is false again
     let mut waits = vec![false; n];
     let mut size = vec![0.0f64; n];
@@ -200,7 +200,7 @@ fn once(cx: &Cx, r: &Ready, start: &[f64], until: f64, rtol: f64, share: f64, en
                 }
                 if run.hits.len() > 3000 { return cx.refuse(No::Unsupported, say!("More than 3000 events happen before t = {t}. Ask for a shorter time", t = figure(t))) }
             }
-            End::BlowUp => { run.end = t; run.blown = true; run.why = Some(say!("Near t = {t} the values grow beyond all limits or stop to exist", t = figure(t))); break }
+            End::BlowUp => { run.end = t; run.blown = Some(t); run.why = Some(say!("Near t = {t} the values grow beyond all limits or stop to exist", t = figure(t))); break }
             End::StepLimit => return cx.refuse(No::Unsupported, say!("This changes so fast that it cannot be followed beyond t = {t}. Ask for a shorter time", t = figure(t))),
         }
     }

@@ -156,7 +156,7 @@ pub fn curves(cx: &mut Cx, s: &System, r: &Shown, t: f64) -> Picture {
         p = p.text([0.0, base + tall + 0.05], if u.is_empty() { ks.iter().map(|k| r.names[*k].0.as_str()).collect::<Vec<_>>().join(", ") } else { format!("{} in {}", ks.iter().map(|k| r.names[*k].0.as_str()).collect::<Vec<_>>().join(", "), unit::spelled(u).replace("degC", "°C")) }, if ks.len() == 1 { series(colour) } else { "ink" }, 1);
     }
     let axis = |p: Picture| p.text([0.5 * end, -0.22], if clock { format!("time in {of}") } else { "t".into() }, "dim", 0);
-    if r.run.blown { return axis(p).say(say!("The course in time up to t = {t}, where the values grow beyond all limits or stop to exist", t = figure(r.run.end))) }
+    if let Some(t) = r.run.blown { return axis(p).say(say!("The course in time up to t = {t}, where the values grow beyond all limits or stop to exist", t = figure(t))) }
     let last = r.at(r.run.end);
     let ends: Vec<String> = groups.iter().flat_map(|g| &g.1).take(6).map(|k| format!("{} = {}{}", r.names[*k].0, figure(last[*k]), if r.names[*k].1.is_empty() { String::new() } else { format!(" {}", r.names[*k].1.replace("degC", "°C")) })).collect();
     axis(p).say(say!("The course in time over {t} {of}; at the end {ends}", t = figure(end), of, ends = ends.join(", ")))
@@ -170,7 +170,7 @@ pub fn fault(cx: &mut Cx, a: &[Expr]) -> R {
     // Quietly first, so that the remarks of the course do not come twice
     if cx.quietly(&plot, 100_000_000)?.is_some() {
         let r = sim::run(cx, &s, t)?;
-        return done(Expr::str(if r.run.blown { format!("Near t = {} the values grow beyond all limits or stop to exist", figure(r.run.end)) } else { "Nothing: its course can be followed".into() }));
+        return done(Expr::str(if r.run.blown.is_some() { "Its values grow beyond all limits or stop to exist before the time is over" } else { "Nothing: its course can be followed" }));
     }
     match cx.attempt(&plot, 100_000_000)? { Err(s) => done(Expr::str(s.text(&|e| e.to_string()))), Ok(_) => done(Expr::str("Nothing: its course can be followed")) }
 }
