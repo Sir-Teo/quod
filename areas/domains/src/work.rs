@@ -187,7 +187,7 @@ pub fn generates(cx: &mut Cx, a: &[Expr]) -> R {
         _ => return cx.refuse(No::Unsupported, "This works modulo a number and in finite fields"),
     };
     let all = int(all);
-    let says = if n == all { format!("Yes: the powers of {} are all {n} elements that have an inverse", a[0]) } else { format!("No: the powers of {} are only {n} of the {all} elements that have an inverse", a[0]) };
+    let says = if all.is_int(1) { format!("Yes: {} is the only element that has an inverse", a[0]) } else if n == all { format!("Yes: the powers of {} are all {n} elements that have an inverse", a[0]) } else { format!("No: the powers of {} are only {n} of the {all} elements that have an inverse", a[0]) };
     findings("GeneratorCheck", a, says, vec![("Order", n)])
 }
 /// The power of `base` that gives an element, by trying them.

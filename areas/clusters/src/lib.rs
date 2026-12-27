@@ -36,7 +36,8 @@ fn penguins(cx: &mut Cx, _: &[Expr]) -> R {
     s.retrieved = "2026-12-27".into();
     cx.source(Arc::new(s));
     cx.note(say!("344 penguins of three species on three islands. Gaps are where a bird was not measured"));
-    let t = cx.value(&Expr::call("SemanticImportString", vec![Expr::str(PENGUINS.text())]))?;
+    // NA in the file is a gap also where it stands for the sex, and no third one
+    let t = cx.value(&Expr::call("SemanticImportString", vec![Expr::str(&PENGUINS.text().replace("NA", ""))]))?;
     Ok(Out::Done(t))
 }
 
@@ -267,7 +268,7 @@ pub const AREA: Area = Area::new("clusters", "Groups and learning from data", &[
     // ---------- data ----------
     Entry::run("PalmerPenguins[] -> Tabular", "344 penguins of three species, measured at Palmer Station in Antarctica: a table to try methods on", Exact, penguins).cite("A. Horst, A. Hill and K. Gorman, palmerpenguins 0.1.1 (2020), CC0 1.0")
         .ask(&["(palmer penguins|palmerpenguins|penguins data|penguin data|penguins dataset|penguin dataset|palmer penguins data|palmer penguins dataset)"])
-        .examples(&[("palmer penguins", "PalmerPenguins[]"), ("Length[PalmerPenguins[]]", "344")]),
+        .examples(&[("palmer penguins", "PalmerPenguins[]"), ("Length[PalmerPenguins[]]", "344"), ("Count[TableColumn[PalmerPenguins[], \"sex\"], Missing[]]", "11"), ("Count[TableColumn[PalmerPenguins[], \"body_mass_g\"], Missing[]]", "2")]),
 
     // ---------- not offered ----------
     Entry::planned("Classify[data: Any, target: Any = Automatic] -> Any", "not offered, because it would choose a method without saying which. Ask by name for DecisionTree, RandomForest or NeighbourVote; CrossValidation says how good they are").examples(&[("Classify[{1, 2}, {3, 4}]", "refused Ask by name")]).cite(REFEREE),
