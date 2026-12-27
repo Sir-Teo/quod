@@ -1,0 +1,83 @@
+//! Rows of cells whose next row depends on each cell and its two neighbours: the 256 elementary rules.
+use crate::tool::{cells, done, whole};
+use quod_area::draw::Picture;
+use quod_area::{say, Cx, No, R};
+use quod_expr::Expr;
+
+/// What becomes of a cell: the bit of the rule that its left neighbour, itself and its right neighbour name together.
+pub fn next(n: u8, row: &[bool]) -> Vec<bool> {
+    let w = row.len();
+    (0..w).map(|k| n >> (4 * row[(k + w - 1) % w] as u8 + 2 * row[k] as u8 + row[(k + 1) % w] as u8) & 1 == 1).collect()
+}
+/// `steps` rows below the first, in a row so long that nothing reaches its ends if it starts from one cell.
+pub fn grown(n: u8, first: Vec<bool>, steps: usize) -> Vec<Vec<bool>> {
+    let mut v = vec![first];
+    for k in 0..steps { let r = next(n, &v[k]); v.push(r) }
+    v
+}
+pub fn one(steps: usize) -> Vec<bool> {
+    (0..2 * steps + 1).map(|k| k == steps).collect()
+}
+/// What the encyclopedia says about the famous ones; Wikipedia, "Elementary cellular automaton", "Rule 30", "Rule 110",
+/// "Rule 184", read on 27 December 2026.
+const KNOWN: &[(u8, &str)] = &[
+    (30, "It looks like chance, although nothing is left to chance: every row follows from the one above it"),
+    (90, "The odd numbers of Pascal's triangle stand here, and the picture is the triangle of Sierpinski"),
+    (110, "It can do every calculation that a computer can do, as Matthew Cook proved"),
+    (184, "It is a simple model of cars on a road: a dark cell moves to the right if the cell before it is free"),
+];
+pub fn picture(cx: &mut Cx, a: &[Expr]) -> R {
+    let n = whole(cx, &a[0], 0, 255, "The number of the rule")? as u8;
+    let steps = whole(cx, &a[1], 1, 400, "The number of steps")? as usize;
+    cx.spend(20 * (steps * (2 * steps + 1)) as u64 + 400_000)?;
+    let first = if a[2].is_sym("None") { one(steps) } else {
+        let seed = whole(cx, &a[2], 0, i64::MAX, "The number of the run")?;
+        let mut r = quod_area::Random::new(seed as u64, "row");
+        cx.note(say!("The first row is random, and its ends are joined. Run number {seed} is the same every time", seed));
+        (0..2 * steps + 1).map(|_| r.below(2) == 1).collect()
+    };
+    // The rules in which three empty cells bring one to life fill the plane beside the pattern
+    if n & 1 == 1 && a[2].is_sym("None") { cx.note("Three empty cells become a dark one here. The ends of the row are joined, which can be seen near the edges") }
+    let v = grown(n, first, steps);
+    if let Some(k) = KNOWN.iter().find(|k| k.0 == n) { cx.note(k.1) }
+    let dark = v[steps].iter().filter(|x| **x).count();
+    done(cells(&v, say!("Rule {n}, {steps} steps from above to below. {dark} of {w} cells are dark in the last row", n = n as i64, steps, dark, w = 2 * steps + 1)))
+}
+/// The eight cases of a rule, as they are drawn in books.
+pub fn table(cx: &mut Cx, a: &[Expr]) -> R {
+    let n = whole(cx, &a[0], 0, 255, "The number of the rule")? as u8;
+    let mut p = Picture::new([-0.3, 31.3], [-1.6, 2.6]);
+    let square = |p: Picture, x: f64, y: f64, dark: bool| {
+        let c = [[x, y], [x + 1.0, y], [x + 1.0, y + 1.0], [x, y + 1.0]];
+        let p = if dark { p.area(c, "ink") } else { p };
+        p.line([c[0], c[1], c[2], c[3], c[0]], "dim", 1.0)
+    };
+    for k in (0..8u8).rev() {
+        let x = 4.0 * (7 - k) as f64;
+        for j in 0..3 { p = square(p, x + j as f64, 1.4, k >> (2 - j) & 1 == 1) }
+        p = square(p, x + 1.0, 0.0, n >> k & 1 == 1).text([x + 1.5, -1.0], if n >> k & 1 == 1 { "1" } else { "0" }, "ink", 0);
+    }
+    cx.note(say!("Read as a number of base 2, the lower row {b} is {n}", b = format!("{n:08b}"), n = n as i64));
+    done(p.say(say!("Rule {n}: what becomes of the middle one of three cells, from 111 down to 000: {b}", n = n as i64, b = format!("{n:08b}"))).done())
+}
+/// The rows as numbers: `CellularAutomaton[30, {0, 0, 1, 0, 0}, 2]`. The ends are joined.
+pub fn list(cx: &mut Cx, a: &[Expr]) -> R {
+    let n = whole(cx, &a[0], 0, 255, "The number of the rule")? as u8;
+    let steps = whole(cx, &a[2], 0, 2000, "The number of steps")? as usize;
+    let row: Option<Vec<bool>> = if a[1].is_list() { (0..a[1].len()).map(|k| match a[1].at(k)?.as_i64()? { 0 => Some(false), 1 => Some(true), _ => None }).collect() } else { None };
+    let Some(row) = row.filter(|r| r.len() > 2) else { return cx.refuse(No::Input, "The first row is a list of at least three cells, each 0 or 1") };
+    cx.spend(20 * ((steps + 1) * row.len()) as u64)?;
+    if (steps + 1) * row.len() > 1_000_000 { return cx.refuse(No::Unsupported, "At most a million cells, please") }
+    cx.note("The ends of the row are joined");
+    done(Expr::list(grown(n, row, steps).iter().map(|r| Expr::ints(r.iter().map(|x| *x as i64).collect::<Vec<_>>())).collect()))
+}
+/// The cells right below the one that began.
+pub fn middle(cx: &mut Cx, a: &[Expr]) -> R {
+    let n = whole(cx, &a[0], 0, 255, "The number of the rule")? as u8;
+    let steps = whole(cx, &a[1], 1, 2000, "The number of steps")? as usize;
+    cx.spend(6 * (steps * (2 * steps + 1)) as u64)?;
+    let mut row = one(steps);
+    let mut v = vec![];
+    for _ in 0..steps { v.push(row[steps] as i64); row = next(n, &row) }
+    done(Expr::ints(v))
+}
