@@ -77,6 +77,13 @@ pub struct Reader {
     settled: Vec<Settled>,
 }
 const FRAMES: &[&str] = &["what is", "what's", "whats", "what are", "how much is", "find", "calculate", "compute", "work out", "please", "can you", "could you", "i want", "show me", "show", "tell me", "give me", "i have", "was ist", "wie groß ist", "berechne"];
+/// "R1 = 100, R2 = 220 in parallel": parts of a circuit, and no cells of a sheet
+fn resistors(t: &str) -> bool {
+    let part = |w: &str| w.strip_prefix(['R', 'C', 'L', 'V', 'U', 'I']).is_some_and(|r| r.split('=').next().is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())));
+    let names: Vec<&str> = t.split([' ', ',', ';']).filter(|w| part(w)).collect();
+    let circuit = ["parallel", "series", "resist", "ohm", "\u{3a9}", "capacit", "circuit", "divider", "current", "voltage", "uF", "nF", "kohm"].iter().any(|w| t.contains(w));
+    !t.contains(['\n', '(']) && part(t.split([' ', ',', ';']).next().unwrap_or("")) && (circuit || names.len() > 1) && !t.contains("=A") && !t.contains("SUM")
+}
 /// These too, if no phrase begins with them: "how to calculate braking distance" asks for the formula.
 const HOW: &[&str] = &["how do you find", "how do you calculate", "how do you work out", "how do i find", "how do i calculate", "how do i work out", "how to find", "how to calculate", "how to work out"];
 fn after_how(raw: &str) -> Option<&str> {
@@ -584,7 +591,7 @@ impl Reader {
         // One line speaks for itself where it begins like data, like a formula of a sheet or with a cell: =SUM(1, 2), A1 = 3,
         // and where a name gets a table in square brackets: A = [2 1; 1 3]
         let cell = |t: &str| { let r = t.trim_start_matches(|c: char| c.is_ascii_uppercase()); let k = t.len() - r.len(); let u = r.trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, ':' | 'A'..='Z')); (1..4).contains(&k) && r.starts_with(|c: char| c.is_ascii_digit()) && u.trim_start().starts_with('=') || (2..14).contains(&k) && r.starts_with('(') };
-        if !t.contains(['\n', '\r']) && !t.trim_start().starts_with(['{', '[', '<', '=']) && !cell(t.trim_start()) && !t.contains("= [") && !t.contains("=[") {
+        if resistors(t) || !t.contains(['\n', '\r']) && !t.trim_start().starts_with(['{', '[', '<', '=']) && !cell(t.trim_start()) && !t.contains("= [") && !t.contains("=[") {
             return None;
         }
         let (n, e) = self.table.index.row(In::Pasted).iter().find_map(|n| Some((n, self.table.entry(n).1.pasted?(t)?)))?;
@@ -849,7 +856,9 @@ impl Reader {
     /// it would have to look them up in need not be there: `quod_area::signs`.
     pub(crate) fn typed(&self, kind: usize, text: &str) -> Option<Expr> {
         let read = self.table.kinds[kind].def.read?;
-        if self.table.index.may(kind, text) { return read(text) }
+        // "For 4 people I need 300 g of rice. How much rice": a name that leaves a whole sentence before it unread is none
+        let told = || ["how ", "what ", "when ", "which ", "where ", "who "].iter().any(|w| [". ", "? ", "! "].iter().any(|s| text.to_lowercase().contains(&format!("{s}{w}"))));
+        if self.table.index.may(kind, text) { return read(text).filter(|e| !told() || e.to_string().len() * 2 > text.len()) }
         debug_assert!(read(text).is_none(), "{} reads {text:?}, which has none of the signs and names that the kind says: docs/AREAS.md, \"Kinds\"", self.table.name(kind));
         None
     }
@@ -1079,6 +1088,9 @@ impl Reader {
     }
     /// The question back in the words of the table.
     pub fn echo(&self, e: &Expr) -> String {
+        self.echoed(e).replace(" ,", ",")
+    }
+    fn echoed(&self, e: &Expr) -> String {
         if let Some([q, u]) = e.args_of("ConvertTo") {
             return format!("{} in {}", self.echo(q), u.as_str().unwrap_or(""));
         }

@@ -44,6 +44,8 @@ struct Pile {
     stands: Option<String>,
     /// A part with a name of its own: 8 boys
     part: Option<(String, Rat)>,
+    /// What this part does: "have" a pet
+    does: Option<String>,
     moved: bool,
 }
 impl Pile {
@@ -61,13 +63,13 @@ impl Pile {
             let [_, "with" | "of" | "with-each", m, thing, tail @ ..] = after else { return None };
             if j != 2 || !plain(&after[..1]) || !plain(&[thing]) || !matches!(tail, ["each"] | ["in", "each"] | []) { return None }
             let m = number(m)?;
-            return Some(Pile { whose: whose.iter().map(|x| x.to_string()).collect(), thing: one(thing).into(), now: n * m, sum: format!("{}*{}", c[k], after[2]), way: None, stands: None, part: None, moved: true });
+            return Some(Pile { whose: whose.iter().map(|x| x.to_string()).collect(), thing: one(thing).into(), now: n * m, sum: format!("{}*{}", c[k], after[2]), way: None, stands: None, part: None, does: None, moved: true });
         }
         let (thing, place) = match coin { Some(m) => (m, after), None => (first?, &after[1..]) };
         // "24 kids in a class", but not "24 red marbles", because marbles of another colour may follow
         if !plain(&[thing]) || !place.is_empty() && !matches!(place[0], "in" | "on" | "at" | "for" | "from" | "with") || place.len() > 4 || !plain(place) || place.contains(&"with") { return None }
         let whose = whose.iter().chain(place).filter(|w| !matches!(**w, "there" | "with" | "in" | "on" | "at" | "for" | "from")).map(|x| x.to_string()).collect();
-        Some(Pile { whose, thing: one(thing).into(), now: n, sum: c[k].trim_start_matches(['$', '€', '£']).into(), way: None, stands: None, part: None, moved: false })
+        Some(Pile { whose, thing: one(thing).into(), now: n, sum: c[k].trim_start_matches(['$', '€', '£']).into(), way: None, stands: None, part: None, does: None, moved: false })
     }
     fn own(&mut self, w: &[&str]) -> bool {
         // "On the next stop", "then", "in the evening he"
@@ -143,6 +145,14 @@ impl Pile {
             if m > self.now { return None }
             self.part = Some((one(kind).into(), m));
             return Some(());
+        } else if let (true, [v @ ("have" | "like" | "play" | "wear" | "own" | "speak" | "take" | "learn" | "drink" | "eat"), what @ ..]) = (before.is_empty(), rest) {
+            // "40/100 of them have a pet"
+            let what: Vec<&str> = what.iter().copied().filter(|w| !matches!(*w, "a" | "an" | "the")).collect();
+            if self.part.is_some() || self.moved || what.is_empty() || what.len() > 2 || !plain(&what) { return None }
+            let m = if share { self.now.clone() * n } else { n };
+            if m > self.now { return None }
+            (self.part, self.does) = (Some((what.iter().map(|w| one(w)).collect::<Vec<_>>().join(" "), m)), Some(v.to_string()));
+            return Some(());
         } else if before.is_empty() && Self::tail(rest) {
             // "It sold 20 in the morning and 15 in the afternoon"
             self.way?
@@ -162,6 +172,13 @@ impl Pile {
         if let Some((kind, m)) = &self.part {
             let other = HALVES.iter().find(|h| h.contains(&&**kind)).filter(|_| is(PEOPLE, &self.thing)).map(|h| if h[0] == kind { h[1] } else { h[0] });
             let of = |x: &str| if one(x) == kind { Some(m.to_string()) } else { (Some(one(x)) == other).then(|| format!("{} - {m}", self.sum)) };
+            // "How many have no pet", "how many do not play football"
+            if let Some(v) = &self.does {
+                let not = w.iter().any(|x| matches!(*x, "no" | "not" | "don't"));
+                let (what, rest): (Vec<&str>, Vec<&str>) = w.iter().copied().partition(|x| kind.split(' ').any(|k| k == one(x)));
+                let fine = what.len() == kind.split(' ').count() && rest.iter().all(|x| x == v || matches!(*x, "no" | "not" | "don't") || own(x));
+                return fine.then(|| if not { format!("{} - {m}", self.sum) } else { m.to_string() });
+            }
             if w.contains(&"not") { return None }
             let v: Vec<String> = w.iter().filter_map(|x| of(x)).collect();
             return match &v[..] { [x] if w.iter().all(|y| own(y) || of(y).is_some()) => Some(x.clone()), _ => None };
@@ -174,7 +191,13 @@ impl Pile {
 pub fn read(t: &str) -> Option<Said> {
     if t.len() > 500 || t.contains(['=', '[', '{']) { return None }
     let t = digits(&t.to_lowercase().replace(':', " "));
+    let t = t.replace(" percent", "%").replace("% of them", "/100 of them").replace("% are", "/100 are").replace("% is", "/100 is").replace("% have", "/100 have").replace("% like", "/100 like").replace("% play", "/100 play").replace("% of the", "/100 of the");
     let t = [("one third", "1/3"), ("a third", "1/3"), ("one half", "1/2"), ("half", "1/2"), ("one quarter", "1/4"), ("a quarter", "1/4"), ("one fifth", "1/5"), ("a fifth", "1/5"), ("2 thirds", "2/3"), ("3 quarters", "3/4")].iter().fold(t, |t, (a, b)| t.replace(a, b));
+    // "Of 80 passengers 3/5 are women"
+    let t = match t.strip_prefix("of ").and_then(|r| { let mut w = r.splitn(3, ' '); Some((w.next()?, w.next()?.trim_end_matches(','), w.next()?)) }) {
+        Some((n, what, r)) if n.bytes().all(|b| b.is_ascii_digit()) && r.starts_with(|c: char| c.is_ascii_digit()) => format!("there are {n} {what}. {}", r.replacen(" are", " of them are", 1).replacen(" have", " of them have", 1)),
+        _ => t,
+    };
     let (told, asked) = sentences(&t)?;
     let [q] = &asked[..] else { return None };
     let mut pile: Option<Pile> = None;

@@ -25,9 +25,10 @@ pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Ask
         a.page.query = text.trim().into();
         return (a, by);
     }
-    if let Some(t) = quod_ask::claim(text) {
+    if let Some((t, note)) = quod_ask::claimed(text).filter(|c| c.0 != text) {
         let (mut a, by) = open(s, &t, cx, brain);
         a.page.query = text.trim().into();
+        a.page.reading.conventions.extend(note);
         return (a, by);
     }
     if let Some(n) = crate::names::read(&s.kernel(), text) {

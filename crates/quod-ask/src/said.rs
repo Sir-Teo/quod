@@ -621,13 +621,29 @@ fn shared(low: &str, w: &[&str]) -> Option<String> {
 }
 /// Questions that are a statement in other words.
 const CLAIMS: &[(&str, &str)] = &[
+    ("(prove|show|is) (that) (is) every even (whole|natural) number|integer (is) (always) (the) sum of two odd numbers|integers", "for every whole number n: if n is even then n - 1 is odd"),
     ("is (the) sum of (the) first n odd numbers (always) (a) (perfect) square (number)", "1+3+5+...+(2n-1) = n^2"),
     ("is 1 + 3 + 5 + * + * (always) (a) (perfect) square (number)", "1+3+5+...+(2n-1) = n^2"),
     ("does * hold|work for|with all|every|any (real) (number|numbers|x|value|values) (of) (x)", "$1 for all x"),
     ("does|do every|each|any number (always) have|has a bigger|larger|greater prime (number)", "prove that there are infinitely many primes"),
 ];
+/// A question that is a statement or an argument in other words, and what the other words leave unsaid.
+pub fn claimed(t: &str) -> Option<crate::tales::Said> {
+    let note = |q: &str| q.ends_with("then n - 1 is odd").then(|| "An even n is the sum of 1 and n - 1, and 1 is odd: so it is enough that n - 1 is odd too. Below 2 one of the two is not positive, as in 0 = 1 + (-1)".to_string());
+    claim(t).map(|q| { let n = note(&q); (q, n) }).or_else(|| logic(t).map(|q| (q, None))).or_else(|| crate::argue::read(t))
+}
+/// "if p or q, and not q, does p follow" and "show that p -> q and not p or q are equivalent", with letters for statements
+fn logic(t: &str) -> Option<String> {
+    let t = t.trim().trim_end_matches(['?', '.', ' ']);
+    let letters = |x: &str| x.split([' ', '(', ')', ',']).filter(|w| !w.is_empty()).all(|w| matches!(w, "p" | "q" | "r" | "s" | "not" | "and" | "or" | "xor" | "implies" | "iff" | "->" | "<->" | "=>" | "<=>" | "if" | "then" | "~" | "!p" | "!q" | "!r"));
+    if let Some((all, last)) = t.strip_prefix("if ").and_then(|r| r.rsplit_once(" does ").or_else(|| r.rsplit_once(" do "))).and_then(|(a, l)| Some((a.trim_end_matches([',', ' ']), l.strip_suffix(" follow")?))) {
+        return (letters(all) && letters(last) && all.contains(',')).then(|| format!("{}; therefore {last}", all.replace(", and ", "; ").replace(", ", "; ")));
+    }
+    let c = fits(t, "(show|prove) (that) * and|is|are * are|is|to (logically) equivalent").into_iter().find(|c| c.iter().all(|x| letters(x) && x.contains(' ')))?;
+    Some(format!("are {} and {} equivalent", c[0], c[1]))
+}
 /// "two odd numbers have an even sum": a statement in the words that the prover knows.
-pub fn claim(t: &str) -> Option<String> {
+fn claim(t: &str) -> Option<String> {
     let t = t.trim().trim_end_matches(['?', '.', ' ']);
     let parity = |x: &str| matches!(&x.to_lowercase()[..], "odd" | "even");
     if let Some(c) = fits(t, "(do|does) (any) two * numbers|integers (always) have|has|make|give (a|an) * sum|product").into_iter().find(|c| c.iter().all(|x| parity(x))) {
@@ -703,6 +719,12 @@ const TAX: &str = "The tax on an income cannot be worked out here: every country
 const SLEEP: &str = "A mistake here could hurt somebody, so what a body needs every day stays off until a doctor or a nurse has read it.";
 const NOW: &str = "Say what time it is now, as in \"14:20 to 18:00\".";
 const HINTS: &[(&str, &str)] = &[
+    ("p value|p-value of the slope (in|of|for) *", "The p value of a slope is not worked out from the numbers here. The line itself is: \"linear regression (1,2),(2,3),(3,5)\". With its slope and standard error this works: \"p value of t = 2.12 with 3 degrees of freedom\"."),
+    ("volume of a|an|the|my stl (file|model|mesh)", "No file can be read here. The volume of a named solid can be asked, as in \"volume of a cone with radius 3 and height 5\"."),
+    ("(what) (is) (the) polar equation of|for a|the rose (curve)", "A rose with k petals, or 2 k where k is even, is r = cos(k t). It can be drawn: \"plot r = cos(3 t)\"."),
+    ("what is a good cpk (value)", "What is good is agreed between buyer and maker, and Quod has no list of it. The value itself can be worked out: \"cpk with mean 10, sd 0.1, limits 9.7 and 10.3\"."),
+    ("# as a bar", "A bar shows a part of something: how much is the whole? \"3/4 as a bar\" can be asked."),
+    ("#:#", "This can be a ratio, a scale, a time or a range of numbers. Write what is meant, as in \"divide 60 in the ratio 1:5\", \"4 cm on a map 1:50000\" or \"Range[1, 5]\"."),
     ("(who|what|which|whats|what's) (is|are|was|were) (the) best|greatest|worst|coolest|funniest|prettiest|nicest (*) film|movie|song|singer|band|album|book|novel|game|player|footballer|team|country|city|food|car|phone|language|actor|actress|painter|joke|laptop|restaurant|place|sport|pizza|coffee|hotel|school (*)", TASTE),
     ("(who|what|which) (is|are|was|were) (the) best|greatest|worst * ever|in-the-world|of-all-time|ever-made", TASTE),
     ("(how) (much|many) (hours|litres|liters|glasses|cups) (of) sleep|water|protein|exercise (do|does|should) (i|we|you|a|an) (*) need|get|drink|eat|sleep (*)", SLEEP),
@@ -786,6 +808,7 @@ const OFF: &[(&str, &str)] = &[
 ];
 /// These have an answer in one of the areas, but as if a word in them were not there
 const NEVER: &[(&str, &str)] = &[
+    ("(what|how) (much) (is|does|do|are) (the) (price|cost) (of) (a|an|one|1) kilo|kilogram|kg|ounce|oz|gram|g|bar (of) gold|silver|platinum|palladium (worth|cost) (now|today)", "Quod has no live prices, and those of metals change by the minute. How much substance it is can be asked, as in \"moles in 1 kg of gold\"."),
     ("forecast|predict (what|how) (is) (will) (the) (future) (price|value|rate|course) (of) gold|silver|oil|bitcoin|stocks|shares|dollar|euro (*)", "Quod makes no forecast of prices: it has no live data, and the prices of yesterday do not say those of tomorrow. How numbers of your own go on can be asked, as in \"forecast 40000, 42000, 45000\"."),
     ("(practice|practise) telling|reading (the) time|clock", "There are no exercises on the clock yet. A clock can be shown, as in \"half past four on a clock\"."),
     ("math|maths|mathematics (exercises|problems) for a|my 3|4|5|6 year old|olds", "The lists of what children learn begin at the age of 7. Pictures for younger ones can be asked, as in \"show 3 + 4 on a number line\"."),

@@ -140,6 +140,7 @@ fn told(t: &str) -> Option<Said> {
 }
 /// What to say of a story that is nearly known: the word that is one too many, and the question without it
 pub fn unread(t: &str) -> Option<String> {
+    if let Some(m) = crate::rates::unbegun(t) { return Some(m) }
     let (said, odd) = TALES.iter().filter_map(|x| known(t, x)).min_by_key(|x| x.1.len()).filter(|x| (1..3).contains(&x.1.len()))?;
     let were = if odd.len() == 1 { "was" } else { "were" };
     let odd = odd.iter().map(|w| format!("“{w}”")).collect::<Vec<_>>().join(" and ");
@@ -360,9 +361,10 @@ fn third(t: &str) -> Option<Said> {
 pub fn retold(t: &str) -> Option<Said> {
     if !t.contains(|c: char| c.is_ascii_digit()) { return None }
     if let Some(x) = told(t).or_else(|| crate::change::read(t)) { return Some(x) }
+    let whole = t;
     let t = t.replace('=', " = ");
     // "Four people share it"
-    retell(&t).or_else(|| Some(crate::story::digits(&t)).filter(|d| *d != t).and_then(|d| retell(&d)))
+    retell(&t).or_else(|| Some(crate::story::digits(&t)).filter(|d| *d != t).and_then(|d| retell(&d))).or_else(|| crate::labels::read(whole)).or_else(|| crate::plots::read(whole)).or_else(|| crate::rates::read(whole))
 }
 fn retell(t: &str) -> Option<Said> {
     if let Some(x) = steady(t) { return Some(x) }

@@ -15,6 +15,7 @@
 //! Where two readings make sense the page says which one was taken and links to the other.
 #![forbid(unsafe_code)]
 mod adapt;
+mod argue;
 mod brain;
 mod calc;
 mod cards;
@@ -34,11 +35,14 @@ mod matrix;
 mod methods;
 mod numbers;
 mod page;
+mod labels;
 mod late;
 mod plainly;
+mod plots;
+mod rates;
 mod read;
 mod said;
-pub use said::{braces, claim, hint, never, off};
+pub use said::{braces, claimed, hint, never, off};
 mod school;
 mod sentences;
 mod sets;
