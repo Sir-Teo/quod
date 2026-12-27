@@ -53,7 +53,8 @@ fn sorts(f: &Form, unsaid: &[Arc<str>]) -> Vec<Form> {
     let (wholes, naturals) = (said(Sort::Whole) || whole.iter().any(|x| kinds.iter().any(|l| l.name == *x && l.sort != Sort::Natural)), said(Sort::Natural));
     let choice = |x: &Arc<str>| -> [Sort; 2] {
         let counted = matches!(x.as_bytes(), [b'i'..=b'n', ..] | [b'N']);
-        if up.contains(x) { [Sort::Natural; 2] }
+        // From some N on: which side of 0 the numbers begin on makes no difference there
+        if up.contains(x) || counted && !wholes && kinds.iter().any(|l| *l.name == *"N") { [Sort::Natural; 2] }
             else if whole.contains(x) || counted && wholes { [Sort::Whole; 2] }
             else if counted { [Sort::Natural, Sort::Whole] }
             else if (wholes || naturals) && !matches!(x.as_bytes(), [b'e' | b'r'..=b'z', ..]) { [Sort::Whole, Sort::Real] }
@@ -100,12 +101,18 @@ fn phrases(t: &str) -> String {
 fn greek(t: &str) -> (String, Vec<(Arc<str>, Arc<str>)>) {
     let mut t = t.replace('ε', "epsilon").replace('δ', "delta").replace('ϵ', "epsilon");
     let mut back = vec![];
+    // `for every e > 0`: this e is a letter and not 2.718...
+    let alone = |t: &str| t.char_indices().filter(|(k, c)| *c == 'e' && !t[..*k].ends_with(|c: char| c.is_alphanumeric()) && !t[k + 1..].starts_with(|c: char| c.is_alphanumeric() || c == '^')).map(|c| c.0).collect::<Vec<_>>();
+    if !t.contains("e^") && !t.contains("exp") && ["every ", "all ", "each ", "any ", "is ", "exists ", "number ", "numbers "].iter().any(|w| t.contains(&format!("{w}e >")) || t.contains(&format!("{w}e ")) && !w.starts_with("is")) {
+        for k in alone(&t).into_iter().rev() { t.replace_range(k..k + 1, "epsilon"); }
+        back.push(("epsilon".into(), "e".into()));
+    }
     for w in ["epsilon", "delta"] {
         if !t.contains(w) { continue }
         let single = |l: char| t.char_indices().any(|(k, c)| c == l && !t[..k].ends_with(|c: char| c.is_alphabetic()) && !t[k + 1..].starts_with(|c: char| c.is_alphabetic()));
         let Some(l) = ['r', 's', 'u', 'v', 'w', 't', 'z'].into_iter().find(|l| !single(*l)) else { continue };
         t = t.replace(w, &l.to_string());
-        back.push((l.to_string().as_str().into(), w.into()));
+        match back.iter_mut().find(|b: &&mut (Arc<str>, Arc<str>)| *b.0 == *w) { Some(b) => b.0 = l.to_string().as_str().into(), None => back.push((l.to_string().as_str().into(), w.into())) }
     }
     (t, back)
 }
@@ -170,7 +177,10 @@ fn head(t: &str) -> Option<(usize, usize)> {
     let fits = |k: usize| groups(t[..k].trim().trim_end_matches([',', ':'])).is_some();
     if let Some(k) = next.filter(|k| fits(*k)) { return Some((t[..k].trim_end().trim_end_matches([',', ':']).len(), k)) }
     let commas: Vec<usize> = t.char_indices().filter(|c| (c.1 == ',' || c.1 == ':') && next.is_none_or(|n| c.0 < n)).map(|c| c.0).filter(|k| fits(*k)).collect();
-    commas.last().map(|k| (*k, *k + 1))
+    if let Some(k) = commas.last() { return Some((*k, *k + 1)) }
+    // `for every real number y x + y = 0`: a claim follows without a sign between
+    let words: Vec<(usize, &str)> = t.match_indices(' ').map(|(k, _)| (k, t[k + 1..].split(' ').next().unwrap_or(""))).collect();
+    words.iter().filter(|(_, w)| w.starts_with(['(', '|', '-']) || w.starts_with(|c: char| c.is_ascii_digit()) || w.chars().next().is_some_and(char::is_alphabetic) && !w.chars().nth(1).is_some_and(char::is_alphabetic)).map(|w| w.0).find(|k| fits(*k)).map(|k| (k, k + 1))
 }
 /// Takes the letters of a head: their kinds, and what is said of them. `every`: in `for all a < b` both letters are meant
 fn bind(r: &mut Reader, t: &str, s: &mut Scope, every: bool) -> Got<(Vec<Letter>, Vec<Claim>)> {

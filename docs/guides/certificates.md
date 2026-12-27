@@ -81,6 +81,37 @@ A sum is shown for the first number, and then from each number to the next.
 - LimitCertificate
 - SumCertificate
 
+## Money, chance and means
+
+```ask
+proof for 1000 at 5% for 10 years
+```
+
+The file has the rule for one year as its condition, and then every single year, in exact fractions. If somebody tells you what a balance grows to, ask whether it is right.
+
+```ask refused
+prove that 2000 at 3% for 4 years is 2300
+```
+
+```ask
+prove the probability of at least one six in 4 rolls
+```
+
+```ask
+prove the birthday problem
+```
+
+What a file can't show is that dice are fair or that birthdays are spread evenly. Such things are supposed, and the first line of the reasons says them.
+
+```ask
+mean of 2, 4 and 9 with proof
+```
+
+- BalanceCertificate
+- AtLeastOnceCertificate
+- BirthdayCertificate
+- MeanCertificate
+
 ## Sets
 
 ```ask
@@ -113,7 +144,7 @@ A file that was changed by one sign is refused, or it proves another sentence. S
 
 ## What it can't do
 
-- The files know letters, fractions, whole powers and + - * /. **No sine, logarithm or exponential function**, so the antiderivative of 1/x has no certificate.
-- Limits are at a number, not at infinity.
+- Certificates for formulas know letters, fractions, whole powers and + - * /. **No sine, logarithm or exponential function**, so the antiderivative of 1/x has no certificate. Statements about e^x and ln x in your own words do get proofs.
+- Files about interest, chances and birthdays have 1 to 120 steps.
 - "No certificate was found" doesn't mean that the statement is wrong. Only a counterexample shows that.
 - More about statements in your own words is in the guide about proofs.

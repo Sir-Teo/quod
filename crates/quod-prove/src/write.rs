@@ -63,6 +63,8 @@ pub struct Writer<'a> {
     count: usize,
     /// More than this many steps are no proof that anybody would want
     pub most: usize,
+    /// How much was calculated while looking for signs. Whoever asks does not wait for ever
+    pub work: usize,
 }
 /// An example in which the suppositions of a result hold: values for letters, and for each supposition that is no unit the step that shows it
 pub type Example = (Vec<Fact>, Vec<(Arc<str>, Term)>);
@@ -75,7 +77,7 @@ impl<'a> Writer<'a> {
         }
         let taken = |p: &str| letters.iter().any(|l| l.0.strip_prefix(p).is_some_and(|r| !r.is_empty() && r.chars().all(|c| c.is_ascii_digit())));
         let prefix = ["s", "t", "h", "q"].into_iter().find(|p| !taken(p))?;
-        Some(Writer { book, lines: vec![], done: HashMap::new(), letters, prefix: prefix.into(), count: 0, most: 15_000 })
+        Some(Writer { book, lines: vec![], done: HashMap::new(), letters, prefix: prefix.into(), count: 0, most: 15_000, work: 0 })
     }
     /// More letters for the file. False if a lemma needs one of these names
     pub fn declare(&mut self, more: &[(Arc<str>, String)]) -> bool {
@@ -84,7 +86,7 @@ impl<'a> Writer<'a> {
     /// Does the step c need one of these lemmas?
     pub fn needs(&self, c: &Fact, lemmas: &[&str]) -> bool { self.used(&c.id).any(|l| l.split(' ').nth(2).is_some_and(|w| lemmas.contains(&w))) }
     pub fn count(&self) -> usize { self.count }
-    pub fn stuck(&self) -> bool { self.count > self.most }
+    pub fn stuck(&self) -> bool { self.count > self.most || self.work > 50_000_000 }
     fn step(&mut self, how: String, says: Term) -> Fact {
         if let Some(f) = self.done.get(&how) {
             return f.clone();

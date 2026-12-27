@@ -56,6 +56,58 @@ Roots and absolute values work, too. In a proof √t stands for the number that 
 is it true that sqrt(x^2) = x
 ```
 
+## For every, there is
+
+The order of these words matters. Every number has a larger one, but no number is larger than all others.
+
+```ask
+for every real x there is y with y > x
+```
+
+```ask
+there is y such that for all real x: y > x
+```
+
+Where something is there, the proof says how to find it, and shows that it fits. This also works for limits, with the words of the definition or without.
+
+```ask
+for every epsilon > 0 there is N such that for all n > N: 1/n < epsilon
+```
+
+```ask
+the limit of (n+1)/n as n goes to infinity is 1
+```
+
+## Functions, powers and logarithms
+
+```ask
+x^3 is increasing
+```
+
+```ask
+the product of two odd functions is even
+```
+
+```ask
+e^x >= 1 + x for all x
+```
+
+```ask
+ln(a b) = ln a + ln b for a > 0 and b > 0
+```
+
+About e^x a proof uses two things only: e^(x + y) = e^x · e^y, and e^x ≥ 1 + x. Exactly one function is like that. Everything else is a lemma with its own proof in the file.
+
+## Step by step
+
+```ask
+n! > 2^n for all n >= 4
+```
+
+```ask
+if a_1 = 1 and a_(n+1) = 2 a_n + 1 then a_n = 2^n - 1
+```
+
 ## A rule or an equation?
 
 `x^2 = 5x` can be a question, *for which x?*, or a claim, *for every x*. Without more words Quod solves it. Say **is it true that** if you mean the claim.
@@ -145,7 +197,7 @@ The part of Quod that finds proofs is large and may have faults. It doesn't matt
 ## What it can't do
 
 - **Not a no.** "I can't tell" means that neither a proof nor a counterexample was found. The statement may still be true.
-- Statements can use numbers, letters, plus, minus, times, division, whole powers, equal, less and greater, whole and natural numbers, divisibility, square roots, absolute values, primes, and sums such as 1 + 2 + ... + n. **Sine and logarithm are not there yet.** Derivatives, limits, long sums and sets have files too, see the guide about certificates. Well-known statements about triangles, circles and lines have proofs with coordinates; for others see the guide about constructions.
+- Statements can use numbers, letters, plus, minus, times, division, whole powers, equal, less and greater, whole and natural numbers, divisibility, square roots, absolute values, primes, and sums such as 1 + 2 + ... + n. Factorials, e^x, ln x, functions and limits are there too. **Sine and cosine are not there yet.** Powers with a letter in the exponent are read for natural exponents. Derivatives, long sums and sets have files too, see the guide about certificates. Well-known statements about triangles, circles and lines have proofs with coordinates; for others see the guide about constructions.
 - It finds proofs of the kind that fit on a page at school. It does not find what mathematicians need years for.
 - Numbers from the world, such as a population, can't be proved. A source says them.
 

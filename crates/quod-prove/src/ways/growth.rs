@@ -76,10 +76,13 @@ impl Prover<'_, '_> {
             let _ = self.powers_apart(&c, &both.0);
         }
         if !orders { return }
+        // An equation needs the order of e^s and e^t only where an order is known of one of them
+        let ordered = |t: &Term| { let mut v = vec![]; taken_of(t, &c.e, &mut v); if let Some((l, _)) = &c.log { taken_of(t, l, &mut v); } (t.of::<2>("<").is_some() || t.of::<2>("<=").is_some()) && !v.is_empty() };
+        let known = goal.of::<2>("=").is_none() || self.cx.iter().any(|f| ordered(&f.says));
         for t in &both.0 { if let Some(f) = self.real(t).and_then(|r| self.above_line(&c, t, &r)) { self.know(&f); } }
         if let Some((l, _)) = &c.log { for t in &both.1 { if let Some(f) = self.below_line(&c, l, t) { self.know(&f); } } }
-        if both.0.len() < 7 { self.compared(&both.0, &c.e, |w, s, t, p| w.lemma("expUp", &[&c.e, s, t], &[&c.has, &p[0], &p[1], &p[2]]), false); }
-        if let Some((l, u)) = c.log.as_ref().filter(|_| both.1.len() < 7) { self.compared(&both.1, l, |w, s, t, p| w.lemma("logUp", &[&c.e, l, s, t], &[&c.has, u, &p[0], &p[1], &p[2]]), true); }
+        if known && both.0.len() < 7 { self.compared(&both.0, &c.e, |w, s, t, p| w.lemma("expUp", &[&c.e, s, t], &[&c.has, &p[0], &p[1], &p[2]]), false); }
+        if let Some((l, u)) = c.log.as_ref().filter(|_| known && both.1.len() < 7) { self.compared(&both.1, l, |w, s, t, p| w.lemma("logUp", &[&c.e, l, s, t], &[&c.has, u, &p[0], &p[1], &p[2]]), true); }
     }
     /// f(t) - f(s) is above 0 where t - s is
     fn compared(&mut self, of: &[Term], f: &Term, up: impl Fn(&mut crate::write::Writer, &Term, &Term, &[Fact; 3]) -> Fact, above_0: bool) {

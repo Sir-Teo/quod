@@ -83,10 +83,17 @@ pub fn judge(text: &str) -> Option<Judged> {
         match c[..] { [f, '(', x, ')'] if f.is_alphabetic() && x.is_alphabetic() => var = Some(x.to_string()), [a, '_', n] if a.is_alphabetic() && n.is_alphabetic() => { var = Some(n.to_string()); sequence = true; } ['y'] => var = Some("x".into()), _ => return None }
         (who, named) = (r.trim(), true);
     }
-    // "x^2 is even" speaks of a number
-    if !named && matches!(what, Word::Is(Kind::Even | Kind::Odd)) { return None }
+    // "n^2 is even" speaks of a number
+    let bare_word = !named && matches!(what, Word::Is(Kind::Even | Kind::Odd));
+    if bare_word && who.trim() == "x" { return None }
     let e = sentence::formula(who)?;
     let names = symbols(&e);
+    // Of x alone it may be the function: x^2 is an even function, and no even number for x = 1
+    if bare_word {
+        if !matches!(&names[..], [x] if **x == *"x") || !rest.is_empty() || not { return None }
+        let shown = say(&e);
+        return Some(Judged { reading: String::new(), statement: None, asked, outcome: Outcome::AskedBack(format!("the function {shown} is {w}"), format!("for every whole number x: {shown} is {w}")) })
+    }
     let x: Arc<str> = match var { Some(x) => x.as_str().into(), None => names.iter().find(|n| ***n == *if sequence { "n" } else { "x" }).or(names.first().filter(|_| names.len() == 1)).cloned()? };
     let f = Function { given: place(rest, &x)?, e, x, sequence };
     let shown = say(&f.e);

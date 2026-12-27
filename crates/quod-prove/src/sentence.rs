@@ -267,6 +267,7 @@ fn is_every(t: &str) -> Option<String> {
 }
 /// `for n below 20`, `for all x greater than 2`: a sign for the words behind a letter
 fn ordered(t: &str) -> String {
+    let t = &spaced(t);
     let w: Vec<&str> = t.split(' ').collect();
     let (mut out, mut k): (Vec<&str>, usize) = (vec![], 0);
     let letter = |t: &str| t.len() == 1 && t.starts_with(|c: char| c.is_ascii_alphabetic());
@@ -278,6 +279,26 @@ fn ordered(t: &str) -> String {
         if let Some((v, sign)) = words.iter().find(|(v, _)| w[k..].starts_with(v) && w.get(k + v.len()).is_some_and(|n| { let n = n.trim_end_matches([',', ':']); letter(n) || n.starts_with(|c: char| c == '-' || c.is_ascii_digit()) && n.parse::<f64>().is_ok() })) { out.push(sign); k += v.len(); }
     }
     out.join(" ")
+}
+/// `for all real x y x + y = y + x` as `for all real x, y: x + y = y + x`
+fn spaced(t: &str) -> String {
+    const KINDS: &[&str] = &["real", "natural", "whole", "integer", "integers", "number", "numbers", "reals", "rational", "positive", "negative"];
+    let mut w: Vec<String> = t.split(' ').map(str::to_string).collect();
+    let mut k = 1;
+    while k < w.len() {
+        k += 1;
+        if !(["all", "every", "any", "each"].contains(&&*w[k - 1].to_ascii_lowercase()) && w[k - 2].eq_ignore_ascii_case("for")) { continue }
+        while w.get(k).is_some_and(|x| KINDS.contains(&&**x)) { k += 1; }
+        let single = |x: &str| x.len() == 1 && x.starts_with(|c: char| c.is_ascii_alphabetic());
+        let run = w[k..].iter().enumerate().take_while(|(i, x)| single(x) && !w[k..k + i].contains(x)).count();
+        let (last, next) = (k + run, w.get(k + run).cloned().unwrap_or_default());
+        let ends = |x: &str| x.strip_suffix([':', ',']).is_some_and(single);
+        if run > 1 && w[k..last].contains(&next) { w[last - 1].push(':'); } else if !(run > 0 && ends(&next)) { continue }
+        // Up to the last letter, which has its sign
+        let to = if ends(&w[last - 1]) { last - 1 } else { last };
+        for x in &mut w[k..to] { x.push(','); }
+    }
+    w.join(" ")
 }
 fn known_function(w: &str) -> bool { ["sin", "cos", "tan", "log", "exp"].contains(&w) }
 
@@ -832,13 +853,15 @@ impl Reader {
         let (mut whole, mut asks) = (vec![], false);
         for c in all() { c.each(&mut |c| match c { Claim::Rest { of: e, .. } | Claim::Prime(e) | Claim::TwoPrimes(e) => whole.extend(symbols(e)), Claim::Divides(a, b) => { whole.extend(symbols(a)); whole.extend(symbols(b)) } Claim::Whole(_) => asks = true, _ => {} }); }
         let counted = |x: &str| matches!(x.as_bytes(), [b'i'..=b'n', ..]);
+        // "if n^2 is an integer then n is an integer" would say nothing about whole n
+        let wanted = |x: &Arc<str>| matches!(&claim, Claim::Whole(e) if e.as_sym().is_some_and(|s| *s.name() == **x));
         let mut letters: Vec<Letter> = vec![];
         for e in all().flat_map(Claim::formulas) {
             check(e)?;
             for x in symbols(e) {
                 if letters.iter().any(|l| l.name == x) { continue }
                 let said = self.letters.iter().find(|l| l.name == x).map(|l| l.sort);
-                let sort = said.unwrap_or(if whole.contains(&x) || asks && counted(&x) && !self.any.contains(&x) { Sort::Whole } else { Sort::Real });
+                let sort = said.unwrap_or(if whole.contains(&x) || asks && counted(&x) && !self.any.contains(&x) && !wanted(&x) { Sort::Whole } else { Sort::Real });
                 letters.push(Letter { name: x, sort });
             }
         }
