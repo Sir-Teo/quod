@@ -15,6 +15,7 @@
 //! Where two readings make sense the page says which one was taken and links to the other.
 #![forbid(unsafe_code)]
 mod adapt;
+mod aloud;
 mod argue;
 mod brain;
 mod calc;
