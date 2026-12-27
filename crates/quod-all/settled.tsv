@@ -86,3 +86,5 @@ minim	sound	words	the value of a note in music has another name in the other Eng
 semibreve	sound	words	the value of a note in music has another name in the other English
 semiquaver	sound	words	the value of a note in music has another name in the other English
 far	clusters	colours	numbers in brackets are points; colours are asked for by their names or codes
+l	motionlaws	equations	a formula for L with speeds in it, L = m x'^2/2 - k x^2/2, is a Lagrangian, and its equations of motion are wanted
+generalized	motionlaws	maps	generalized coordinates are a word of mechanics and no place

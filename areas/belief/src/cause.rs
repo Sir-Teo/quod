@@ -245,12 +245,15 @@ fn groups(t: &str) -> Option<Expr> {
     let one = |x: &str| kind.iter().any(|k| x.contains(k.trim_end_matches('s')) );
     if kind.is_empty() || !one(second) || second.contains("other") || second.contains("without") { return None }
     let others = ["other", "rest", "non-", "without", "not ", "normal", "healthy", "remaining", "good ", "real ", "legitimate", "ham"].iter().any(|w| part.contains(w));
-    // Behind the figures only what was seen and the question whether it is one of the first group: a "not" there asks for another
-    // sum, and so does the first group among what was seen
+    // Behind the figures only what was seen and the question whether it is one of the first group: a "not" in the question asks
+    // for another sum, and so does the first group among what was seen
     let tail = &third[part.len()..];
     let (q, told) = asked(tail);
-    if !others || !one(&q) || one(&told) || NOT.iter().any(|w| q.contains(w) || told.contains(w)) { return None }
-    Some(call("BayesTheorem", vec![Expr::rat(a.0.clone()), Expr::rat(b.0.clone()), Expr::rat(c.0.clone())]))
+    let nots = NOT.iter().map(|w| told.matches(w).count()).sum::<usize>();
+    if !others || !one(&q) || one(&told) || nots > 1 || NOT.iter().any(|w| q.contains(w)) { return None }
+    // What was seen is that it does not have it
+    let (hit, other) = if nots == 1 { (&Rat::one() - &b.0, &Rat::one() - &c.0) } else { (b.0.clone(), c.0.clone()) };
+    Some(call("BayesTheorem", vec![Expr::rat(a.0.clone()), Expr::rat(hit), Expr::rat(other)]))
 }
 /// P(A) = 0.01, P(B|A) = 0.9, P(B|not A) = 0.05: with any two letters. P(B) in place of the last one works too.
 pub fn letters(t: &str) -> Option<Expr> {

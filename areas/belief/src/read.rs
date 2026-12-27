@@ -217,7 +217,7 @@ pub fn results(t: &str) -> Option<Expr> {
         } else if let Some(k) = many(w) {
             // "positive twice"
             if w == "twice" && !v.is_empty() { let l = *v.last()?; v.push(l) } else { n = Some(k) }
-        } else if !["then", "and", "test", "tests", "tested", "first", "the", "is", "was", "were", "are", "came", "back", "one", "independent", "i", "another"].contains(&w) { return None }
+        } else if !["then", "and", "test", "tests", "tested", "first", "the", "is", "was", "were", "are", "my", "came", "back", "one", "independent", "i", "another"].contains(&w) { return None }
     }
     if v.is_empty() || n.is_some() || v.len() > 20 { return None }
     Some(list(v.into_iter().map(|y| s(if y { "positive" } else { "negative" })).collect()))
