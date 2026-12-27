@@ -949,7 +949,7 @@ mod tests {
             assert_eq!(meant(a).as_deref(), Some(b), "{a}");
         }
         for (a, b) in [("average of 4 8 times 3", "(4 + 8)/2 * 3"), ("{1,2,3} sum times 2", "(1 + 2 + 3) * 2"), ("days from may 3 to 7 2027", "days from may 3 2027 to may 7 2027"), ("working days between 3 and 7 may 2027", "working days between 3 may 2027 and 7 may 2027"),
-            ("3 dozen plus 5", "3 * 12 plus 5"), ("10k in miles", "10 km in miles"), ("pascals triangle 6 rows", "Table[Binomial[n, k], {n, 0, 6 - 1}, {k, 0, n}]"), ("is x^2 - 1 factorable", "factor x^2 - 1")] {
+            ("3 dozen plus 5", "3 * 12 plus 5"), ("10k in miles", "10 km in miles"), ("pascals triangle 6 rows", "Table[Binomial[n, k], {n, 0, 6 - 1}, {k, 0, n}]")] {
             assert_eq!(meant(a).as_deref(), Some(b), "{a}");
         }
         assert_eq!(whole_list("sum of 5 and 3 times 2"), None);

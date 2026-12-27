@@ -109,5 +109,6 @@ longest day of the year 2027 in Oslo	has	21 June 2027
 {1,2,3} intersect {2,3,5}	has	{2, 3}
 {1,2,3} minus {2}	has	{1, 3}
 is p or not p a tautology	has	Yes
-truth table of p and q	has	
-truth table of p -> q	has	true in 3 of 4 cases
+A = {1,2,3}, B = {2,3,4}, A intersect B	has	{2, 3}
+not (p and q)	has	true in some cases and false in others
+is x^2 - 1 factorable	has	(x - 1)*(x + 1)

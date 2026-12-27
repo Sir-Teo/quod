@@ -229,7 +229,8 @@ fn a_session_shows_the_working_and_the_pictures() {
     assert!(t.reply.shown().starts_with("1 day") && t.reply.notes[0].contains("24 December 2026"), "{} {:?}", t.reply.shown(), t.reply.notes);
     assert!(t.cards.iter().any(|c| matches!(c.body, Body::Steps(_))));
     let table = ask("truth table for p and q");
-    assert!(table.cards.iter().any(|c| matches!(&c.body, Body::Table { rows, .. } if rows.len() == 4)));
+    let shown = table.cards.iter().map(|c| c.text()).collect::<String>() + &table.reply.shown();
+    assert!(shown.contains("p ∧ q") && shown.lines().filter(|l| l.contains("│ T ") || l.contains("│ F ")).count() == 4, "{shown}");
     // In words and as a call of an area, with what is needed to move it
     for q in ["draw a circle with radius 3", "CirclePlot[3]"] {
         let t = ask(q);
