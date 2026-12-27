@@ -309,11 +309,18 @@ pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
             if let [first, .., last] = &inside[..] { d = d.area([[first[0], bottom]].into_iter().chain(inside.iter().copied()).chain([[last[0], bottom]]), "tint1"); }
             d = d.line(c.iter().map(|p| f.place(p.0, p.1)), "series1", 2.0);
         }
-        d = f.base(d, &(0..=4).map(|j| lo + (hi - lo) * j as f64 / 4.0).map(|x| (x, figure(x))).collect::<Vec<_>>());
+        d = f.base(d, &round_places(lo, hi).into_iter().map(|x| (x, figure(x))).collect::<Vec<_>>());
         d = d.text([5.0, bottom + 24.5], format!("{}: 95% between {} and {}", u.x, figure(o.lo), figure(o.hi)), "ink", 1);
     }
     let words: Vec<String> = v.iter().zip(&k.each).map(|(u, o)| format!("{} around {}", u.x, figure(o.mean))).collect();
     Ok(Out::Done(d.say(say!("What is known of each unknown, as a curve: {all}", all = words.join(", "))).done()))
+}
+/// Three to six round numbers from here to there: 0.2, 0.4, 0.6.
+fn round_places(lo: f64, hi: f64) -> Vec<f64> {
+    let rough = (hi - lo) / 5.0;
+    let ten = 10f64.powf(rough.log10().floor());
+    let step = [1.0, 2.0, 5.0, 10.0].into_iter().map(|k| k * ten).find(|s| *s >= rough).unwrap_or(rough);
+    ((lo / step - 1e-9).ceil() as i64..=(hi / step + 1e-9).floor() as i64).map(|k| k as f64 * step).collect()
 }
 /// How often a model leads to such data, averaged over what it believed before.
 fn weight(cx: &mut Cx, a: &[Expr]) -> R<f64> {

@@ -75,9 +75,9 @@ pub fn seen(t: &str) -> Option<Expr> {
     }
     for w in [" out of ", " of the ", " of ", " from ", " in ", " among "] {
         if let Some((a, b)) = t.split_once(w) {
-            let ((k, x), (n, _)) = (counted(a)?, counted(b)?);
+            let ((k, _), (n, y)) = (counted(a)?, counted(b)?);
             // "3 tails in 10 flips" speaks about tails, which is as good a yes as heads
-            if x.starts_with("day") || x.starts_with("year") { return None }
+            if ["day", "week", "month", "year", "hour", "minute"].iter().any(|u| y.starts_with(u)) { return None }
             return make(k, n);
         }
     }
@@ -207,13 +207,17 @@ pub fn said_claim(e: &Expr) -> String {
 pub fn results(t: &str) -> Option<Expr> {
     let t = fold(t.trim()).replace(" in a row", "").replace(" one after the other", "").replace("test results", "tests").replace(" results", " tests").replace(" result", " test");
     let word = |w: &str| match w { "positive" | "yes" | "pos" | "+" | "positives" => Some(true), "negative" | "no" | "neg" | "-" | "negatives" => Some(false), _ => None };
-    let many = |w: &str| match w { "a" => Some(1), "twice" => Some(2), "both" => Some(2), "second" => Some(2), "third" => Some(3), "double" => Some(2), w => whole(w).filter(|n| (1..=20).contains(n)) };
+    let many = |w: &str| match w { "a" => Some(1), "twice" => Some(2), "both" => Some(2), "double" => Some(2), w => whole(w).filter(|n| (1..=20).contains(n)) };
     let (mut v, mut n) = (vec![], None);
     for w in t.split(|c: char| c == ',' || c.is_whitespace()).filter(|w| !w.is_empty()) {
-        if let Some(yes) = word(w) { v.extend(std::iter::repeat_n(yes, n.take().unwrap_or(1) as usize)); } else if let Some(k) = many(w) {
+        if let Some(yes) = word(w) { v.extend(std::iter::repeat_n(yes, n.take().unwrap_or(1) as usize)); } else if matches!(w, "second" | "third") {
+            // "first positive, second negative" counts them; "a second positive test" speaks of two
+            let k = if w == "second" { 2 } else { 3 };
+            if v.len() != k - 1 { n = Some(k as i64) }
+        } else if let Some(k) = many(w) {
             // "positive twice"
             if w == "twice" && !v.is_empty() { let l = *v.last()?; v.push(l) } else { n = Some(k) }
-        } else if !["then", "and", "test", "tests", "tested", "first", "the", "is", "was", "one", "independent", "i", "another"].contains(&w) { return None }
+        } else if !["then", "and", "test", "tests", "tested", "first", "the", "is", "was", "were", "are", "came", "back", "one", "independent", "i", "another"].contains(&w) { return None }
     }
     if v.is_empty() || n.is_some() || v.len() > 20 { return None }
     Some(list(v.into_iter().map(|y| s(if y { "positive" } else { "negative" })).collect()))

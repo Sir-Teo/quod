@@ -66,6 +66,7 @@ pub fn is_settings(e: &Expr) -> bool {
     e.args_of("List").is_some_and(|a| a.iter().all(|r| r.args_of("Rule").is_some_and(|r| r.len() == 2 && (r[0].as_str().is_some() || r[0].as_sym().is_some()))))
 }
 pub fn said(e: &Expr) -> String {
+    if e.args().is_empty() { return "the usual values".into() }
     e.args().iter().map(|r| format!("{} = {}", r.at(0).map_or(String::new(), |n| n.as_str().map_or(n.to_string(), String::from)), r.at(1).map_or(String::new(), |v| match v.args_of("Quantity") { Some([x, u]) => format!("{x} {}", u.as_str().unwrap_or("")), _ => v.to_string() }))).collect::<Vec<_>>().join(", ")
 }
 fn setting(cx: &mut Cx, d: &Dial, e: &Expr) -> R<f64> {
@@ -349,7 +350,7 @@ pub fn moment(cx: &mut Cx, a: &[Expr]) -> R {
     if t > far * 1.001 { return cx.refuse(No::Unsupported, say!("With these settings two runs with different steps agree only for {far} s. Beyond that no picture would be true", far = fig(far))) }
     let n = mv.n;
     let skip = n * n + n + 1;
-    let times: Vec<f64> = (0..=240).map(|k| far * k as f64 / 240.0).collect();
+    let times: Vec<f64> = (0..=480).map(|k| far * k as f64 / 480.0).collect();
     let states: Vec<Vec<f64>> = times.iter().filter_map(|t| s.at(*t)).collect();
     let shots: Vec<Vec<f64>> = times.iter().zip(&states).filter_map(|(t, y)| Some(mv.all(*t, y)?[skip..].to_vec())).collect();
     let Some(now) = s.at(t.min(far)).or_else(|| Some(mv.start.clone())).filter(|_| shots.len() == times.len()) else { return cx.refuse(No::Unsupported, "This run cannot be drawn with these numbers") };

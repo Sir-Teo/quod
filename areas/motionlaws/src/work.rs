@@ -312,6 +312,8 @@ pub fn hamiltonian(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn hamilton_equations(cx: &mut Cx, a: &[Expr]) -> R {
     let s = system(cx, &a[0])?;
     no_friction(cx, &s)?;
+    // Two joined rods make long fractions
+    if s.n() > 1 { cx.spend(150_000_000)? }
     let h = hamilton(cx, &s)?;
     let p: Vec<Expr> = s.q.iter().map(letter_of).collect();
     let all: Vec<Expr> = s.q.iter().chain(&p).cloned().collect();

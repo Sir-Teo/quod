@@ -28,6 +28,7 @@ fn told(cx: &mut Cx, rows: &[(&str, &str, &str)], by: &[(&str, &Expr)]) -> R {
 }
 pub fn atwood(cx: &mut Cx, a: &[Expr]) -> R {
     let (p, q) = (size(&a[0]), size(&a[1]));
+    if !(p > 0.0 && q > 0.0) { return cx.refuse(No::Input, "Both weights have to be larger than 0") }
     cx.note(if p > q { "The first mass sinks and the second rises" } else if p < q { "The second mass sinks and the first rises" } else { "Both weigh the same: at rest they stay at rest, and in motion they keep their speed" });
     cx.note("The string does not stretch, string and pulley weigh nothing, and nothing rubs. A pulley with weight makes it slower");
     told(cx, &[("acceleration", "g Abs[a - b]/(a + b)", "m/s^2"), ("tension of the string", "2 a b g/(a + b)", "N"), ("force on the axis of the pulley", "4 a b g/(a + b)", "N")], &[("a", &a[0]), ("b", &a[1])])
@@ -35,6 +36,7 @@ pub fn atwood(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn table(cx: &mut Cx, a: &[Expr]) -> R {
     let rub = size(&a[2]);
     if rub < 0.0 { return cx.refuse(No::Input, "A friction coefficient is never negative") }
+    if !(size(&a[0]) > 0.0 && size(&a[1]) > 0.0) { return cx.refuse(No::Input, "Block and weight have to be heavier than 0") }
     if size(&a[1]) <= rub * size(&a[0]) {
         let most = with(cx, "c a", &[("a", &a[0]), ("c", &a[2])])?;
         cx.note(say!("The friction holds the block as long as less than {m} hangs", m = unit::quantity(most, "kg")));

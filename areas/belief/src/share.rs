@@ -243,7 +243,7 @@ pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     d = f.fill(d, &|x| c.height(x), lo, hi, "tint1");
     d = f.curve(d, &|x| first.height(x.clamp(1e-6, 1.0 - 1e-6)), "series2", 1.6, 200);
     d = f.base(f.curve(d, &|x| c.height(x), "series1", 2.2, 300), &ticks(x));
-    d = legend(legend(d, [6.0, 79.0], "series2", "believed before"), [36.0, 79.0], "series1", "known after the data");
+    d = legend(legend(d, [6.0, 79.0], "series2", "before"), [24.0, 79.0], "series1", "after the data");
     d = d.text([98.0, 79.0], format!("95% between {} and {}", percent(lo), percent(hi)), "dim", -1);
     // The next ten tries
     let v: Vec<f64> = ahead(&ab, 10).iter().map(Rat::to_f64).collect();

@@ -38,9 +38,8 @@ pub fn alone(t: &str) -> Option<Expr> {
     if low.starts_with("constraint") && !low.contains("force") || low.starts_with("lagrange multiplier") && !low.contains("mechanics") { return None }
     term(t).map(|w| Expr::call("MechanicsTerm", vec![w]))
 }
-/// Such a call, or the sentences that it gives.
-pub fn is_told(e: &Expr) -> bool {
-    e.args_of("MechanicsTerm").is_some_and(|a| a.len() == 1 && is_term(&a[0])) || e.as_str().is_some_and(|t| TERMS.iter().any(|x| x.1 == t))
+pub fn is_alone(e: &Expr) -> bool {
+    e.args_of("MechanicsTerm").is_some_and(|a| a.len() == 1 && is_term(&a[0]))
 }
 pub fn is_term(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| TERMS.iter().any(|x| key(x.0) == t))

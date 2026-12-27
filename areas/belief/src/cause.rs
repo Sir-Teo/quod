@@ -1,5 +1,6 @@
 //! Which of several explanations is behind what was seen: Bayes' theorem in fractions, tests one after the other, and stories.
 use crate::read::*;
+use crate::story::{asked, NOT};
 use quod_area::draw::Picture;
 use quod_area::{fold, say, Cx, No, Out, R};
 use quod_expr::Expr;
@@ -158,12 +159,12 @@ fn percents(t: &str) -> Vec<(Rat, usize, usize)> {
     }
     v
 }
-/// A question told as a story: bags with marbles, machines with faulty parts, mail that is spam. What does not fit one of
-/// the three shapes completely is left to others.
+/// A question told as a story: bags with marbles, machines with faulty parts, mail that is spam, and those of `story`. What does
+/// not fit one of the shapes completely is left to others.
 pub fn story(t: &str) -> Option<Expr> {
     if t.len() > 600 { return None }
     let t = fold(t.trim()).replace(['\n', '\r'], " ");
-    draw(&t).or_else(|| machines(&t)).or_else(|| groups(&t))
+    draw(&t).or_else(|| machines(&t)).or_else(|| groups(&t)).or_else(|| crate::story::read(&t))
 }
 const BAGS: [&str; 10] = ["bag", "urn", "box", "jar", "bowl", "basket", "bags", "urns", "boxes", "pot"];
 fn draw(t: &str) -> Option<Expr> {
@@ -200,6 +201,9 @@ fn draw(t: &str) -> Option<Expr> {
     // A colour of the last bag may stand close before: only what follows a or one counts then
     if colours.len() > 1 { colours = near.windows(2).filter(|p| ["a", "one", "is", "it's", "was"].contains(&p[0]) && known(p[1])).map(|p| p[1].to_string()).collect(); colours.dedup(); }
     let [colour] = &colours[..] else { return None };
+    // A green one, of which no bag has any
+    let odd = |p: &[&str]| ["a", "one", "the"].contains(&p[0]) && ["marble", "ball", "chip", "bead"].contains(&p[2]) && !known(p[1]) && !["random", "single"].contains(&p[1]);
+    if near.windows(3).any(odd) { return None }
     // Two marbles, "not" and "neither" ask for another sum
     if w[k.min(w.len())..].iter().any(|x| matches!(*x, "two" | "2" | "three" | "both" | "not" | "neither" | "again" | "replacement" | "next")) { return None }
     let counts = inside.iter().map(|v| list(vec![Expr::from(v.iter().filter(|c| c.0 == *colour).map(|c| c.1).sum::<i64>()), Expr::from(v.iter().map(|c| c.1).sum::<i64>())])).collect();
@@ -210,6 +214,10 @@ fn machines(t: &str) -> Option<Expr> {
     if !["machine", "factory", "factories", "plant", "supplier", "assembly line"].iter().any(|w| t.contains(w)) || !["defect", "faulty", "broken", "flaw", "bad"].iter().any(|w| t.contains(w)) { return None }
     if t.contains(" not ") || t.contains("not defective") || t.contains("two ") && t.contains("parts are") { return None }
     let p = percents(t);
+    // Where a faulty part comes from is asked, and not how many are faulty
+    let (q, _) = asked(&t[p.last()?.2..]);
+    let end = q.trim().trim_end_matches('.').rsplit(' ').next().unwrap_or("").to_string();
+    if !["which", "who", "from", "machine", "factory", "plant", "supplier"].iter().any(|w| q.contains(w)) || ["defect", "fault", "broken", "flaw", "bad"].iter().any(|w| end.starts_with(w)) { return None }
     let n = p.len() / 2;
     if n < 2 || p.len() % 2 != 0 || n > 9 { return None }
     let sum = |v: &[&Rat]| v.iter().fold(Rat::zero(), |t, x| &t + *x).is_one();
@@ -237,7 +245,11 @@ fn groups(t: &str) -> Option<Expr> {
     let one = |x: &str| kind.iter().any(|k| x.contains(k.trim_end_matches('s')) );
     if kind.is_empty() || !one(second) || second.contains("other") || second.contains("without") { return None }
     let others = ["other", "rest", "non-", "without", "not ", "normal", "healthy", "remaining", "good ", "real ", "legitimate", "ham"].iter().any(|w| part.contains(w));
-    if !others || t.split(['.', '?']).filter(|q| !q.trim().is_empty()).next_back().is_some_and(|q| q.contains(" not ") && percents(q).is_empty()) { return None }
+    // Behind the figures only what was seen and the question whether it is one of the first group: a "not" there asks for another
+    // sum, and so does the first group among what was seen
+    let tail = &third[part.len()..];
+    let (q, told) = asked(tail);
+    if !others || !one(&q) || one(&told) || NOT.iter().any(|w| q.contains(w) || told.contains(w)) { return None }
     Some(call("BayesTheorem", vec![Expr::rat(a.0.clone()), Expr::rat(b.0.clone()), Expr::rat(c.0.clone())]))
 }
 /// P(A) = 0.01, P(B|A) = 0.9, P(B|not A) = 0.05: with any two letters. P(B) in place of the last one works too.
@@ -257,7 +269,9 @@ pub fn letters(t: &str) -> Option<Expr> {
         at_ = end + 1;
         let Some(r) = t[at_..].strip_prefix('=') else { continue };
         let len = r.find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | '/' | '%'))).unwrap_or(r.len());
-        known.push((name, share(r[..len].trim_end_matches('.'))?));
+        // 1.5 goes on as it is: the theorem says that a chance is no more than 1
+        let x = r[..len].trim_end_matches('.');
+        known.push((name, share(x).or_else(|| Some(Expr::rat(crate::read::exact(x)?)))?));
         at_ += 1 + len;
     }
     let get = |n: &str| known.iter().find(|k| k.0 == n).map(|k| k.1.clone());
