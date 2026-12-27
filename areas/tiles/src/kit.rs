@@ -75,3 +75,10 @@ impl Kit for Picture {
         self.mark(&format!("{id} {n}"), s, None)
     }
 }
+/// The call that a picture belongs to: people also ask for it with words that lead to another call.
+pub fn own_call(e: Expr) -> (&'static str, Expr) {
+    ("call", call("Hold", vec![e]))
+}
+pub fn option(name: &str, v: &Expr) -> Expr {
+    call("Rule", vec![Expr::sym(name), v.clone()])
+}

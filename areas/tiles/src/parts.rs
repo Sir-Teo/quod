@@ -154,7 +154,7 @@ pub fn wall(n: i64, at: Option<[i64; 2]>) -> Picture {
         for k in 0..q { if q < 10 { d = d.text([2.0 + 96.0 * (k as f64 + 0.5) / q as f64, y + 2.4], if q == 1 { "1".into() } else { format!("1/{q}") }, "ink", 0); } }
     }
     let t = if same.is_empty() { "In every row the whole is cut into equal parts".to_string() } else { let some = same.len().min(6); format!("{}{}", same[..some].join(" = "), if same.len() > some { " and so on" } else { "" }) };
-    d.text([50.0, 1.5], t.clone(), "ink", 0).dial("rows", n, [2, 12], &[("#", v())]).say(say!("A wall of fractions with {n} rows. {t}", n, t))
+    d.text([50.0, 1.5], t.clone(), "ink", 0).dial("rows", n, [2, 12], &[own_call(call("FractionWall", vec![int(n), option("Find", &at.map_or(Expr::sym("None"), |a| list(a.map(int).to_vec())))])), ("#", v())]).say(say!("A wall of fractions with {n} rows. {t}", n, t))
 }
 fn two(e: &Expr) -> [i64; 2] {
     whole::<2>(e).unwrap_or([0, 1])

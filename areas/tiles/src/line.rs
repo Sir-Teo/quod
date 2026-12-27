@@ -110,7 +110,7 @@ pub fn jump_text([a, d, n]: [i64; 3]) -> String {
 pub fn hops([a, d, n]: [i64; 3], ends: [i64; 2]) -> Picture {
     let l = Line { lo: ends[0] as f64, hi: ends[1] as f64 };
     let end = a + d * n;
-    let mut p = ruler(Picture::new([0.0, 100.0], [-9.0, 24.0]), &l, 1);
+    let mut p = ruler(Picture::new([0.0, 100.0], [-9.0, 25.5]), &l, 1);
     for k in 0..n {
         let (x0, x1) = (l.x((a + d * k) as f64), l.x((a + d * (k + 1)) as f64));
         let high = ((x1 - x0).abs() / 2.0).clamp(4.0, 13.0);
@@ -120,7 +120,7 @@ pub fn hops([a, d, n]: [i64; 3], ends: [i64; 2]) -> Picture {
         if d != 0 { p = p.line([[x1 - s * 1.8, 4.2], [x1, 2.0], [x1 + s * 0.6, 5.0]], "series1", 2.0); }
         if n <= 6 { p = p.text([(x0 + x1) / 2.0, 3.0 + high], format!("{}{}", if d < 0 { "-" } else { "+" }, d.abs()), "ink", 0); }
     }
-    p = p.circle([l.x(a as f64), 0.0], 1.8, "series1", 2.0).disc([l.x(end as f64), 0.0], 1.8, "series1").text([50.0, 19.5], jump_text([a, d, n]), "ink", 0);
+    p = p.circle([l.x(a as f64), 0.0], 1.8, "series1", 2.0).disc([l.x(end as f64), 0.0], 1.8, "series1").text([50.0, 21.0], jump_text([a, d, n]), "ink", 0);
     let keep = [("From", int(ends[0])), ("To", int(ends[1]))];
     let with = |e: Vec<Expr>| [("#", list(e)), keep[0].clone(), keep[1].clone()];
     if n == 1 {

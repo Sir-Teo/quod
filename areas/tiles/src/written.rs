@@ -29,7 +29,7 @@ impl Sheet {
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
         v.iter().map(|m| m.2.as_str()).collect()
     }
-    fn draw(&self, call: &[Expr], step: i64) -> Picture {
+    fn draw(&self, own: Expr, step: i64) -> Picture {
         let last = self.says.len() as i64 - 1;
         let step = step.clamp(0, last);
         let ends = |f: &dyn Fn(&(f64, f64, String, i64)) -> f64| self.marks.iter().fold([f64::MAX, f64::MIN], |e, m| [e[0].min(f(m)), e[1].max(f(m))]);
@@ -42,10 +42,7 @@ impl Sheet {
         for (x, y, t, s) in &self.marks { if *s <= step { p = p.text(at(*x, *y), t.clone(), if *s == step && step > 0 { "series1" } else { "ink" }, 0); } }
         for (x, y, s) in &self.crossed { if *s <= step { let q = at(*x, *y); p = p.line([[q[0] - 1.8, q[1] - 0.4], [q[0] + 1.8, q[1] + 3.6]], "bad", 1.5); } }
         let t = &self.says[step as usize];
-        let mut changes = vec![("#", call[0].clone())];
-        if let Some(b) = call.get(1) { changes.push(("#2", b.clone())) }
-        changes.push(("Step", v()));
-        p.text([50.0, 1.5], t.clone(), "ink", 0).dial("step", step, [0, last], &changes).say(say!("Written work, step {step} of {last}: {t}", step, last, t = t.clone()))
+        p.text([50.0, 1.5], t.clone(), "ink", 0).dial("step", step, [0, last], &[own_call(own), ("Step", v())]).say(say!("Written work, step {step} of {last}: {t}", step, last, t = t.clone()))
     }
 }
 fn digit(n: i64, k: u32) -> i64 {
@@ -218,7 +215,7 @@ pub fn divide(a: i64, b: i64, places: u32, form: &str) -> Sheet {
     // Where the quotient begins, and how it is laid out
     let q0: Option<i64> = match form {
         "German" => { s.put(n, 1.0, ":", 0); s.number(n + w, 1.0, b, 0); s.put(n + w + 1, 1.0, "=", 0); Some(n + w + 2) }
-        "French" => { let x = used + 1; s.number(x + w - 1, 1.0, b, 0); s.line([x as f64 - 0.4, 1.0], [x as f64 - 0.4, 4.0 + 2.0 * v.len() as f64 - 1.0], 0); s.line([x as f64 - 0.4, 2.0], [(x + w.max(v.len() as i64 + 1)) as f64, 2.0], 0); Some(x) }
+        "French" => { let x = used + 1; s.number(x + w - 1, 1.0, b, 0); s.line([x as f64 - 0.4, 1.0], [x as f64 - 0.4, 2.0 + 2.0 * v.len() as f64], 0); s.line([x as f64 - 0.4, 2.0], [(x + w.max(v.len() as i64 + 1)) as f64, 2.0], 0); Some(x) }
         _ => { s.number(-2, 1.0, b, 0); s.marks.push((-1.0, 1.0, ")".into(), 0)); s.line([-0.6, 1.0], [used as f64, 1.0], 0); None }
     };
     let quiet = form == "Mexican";
@@ -306,7 +303,7 @@ pub fn area(a: i64, b: i64) -> Picture {
 pub fn show_add(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(60_000)?;
     let v: Vec<Expr> = (0..a[0].len()).filter_map(|k| a[0].at(k)).collect();
-    match scaled(&v) { Some((n, k)) if (2..=6).contains(&n.len()) => Ok(Out::Done(add(&n, k).draw(&a[..1], a[1].as_i64().unwrap_or(99)).done())), _ => cx.refuse(No::Unsupported, "Written adding takes 2 to 6 numbers that are not below 0, with at most three places behind the point") }
+    match scaled(&v) { Some((n, k)) if (2..=6).contains(&n.len()) => Ok(Out::Done(add(&n, k).draw(call("ColumnSum", a[..1].to_vec()), a[1].as_i64().unwrap_or(99)).done())), _ => cx.refuse(No::Unsupported, "Written adding takes 2 to 6 numbers that are not below 0, with at most three places behind the point") }
 }
 pub fn show_less(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(60_000)?;
@@ -314,14 +311,14 @@ pub fn show_less(cx: &mut Cx, a: &[Expr]) -> R {
     if n[0] < n[1] { return cx.refuse(No::Input, say!("The upper number is the smaller one. Write {b} - {a} and put a minus in front of the result", a = &a[0], b = &a[1])) }
     let form = a[3].as_str() == Some("Austrian");
     cx.note(if form { "The Austrian way, which some European schools use: nothing is changed in the upper number, and the next lower digit counts one more" } else { "The usual way in the United States: one of the next place is changed into ten (regrouping, or borrowing). Form -> \"Austrian\" shows the other one" });
-    Ok(Out::Done(less(n[0], n[1], k, form).draw(&a[..2], a[2].as_i64().unwrap_or(99)).done()))
+    Ok(Out::Done(less(n[0], n[1], k, form).draw(call("ColumnDifference", vec![a[0].clone(), a[1].clone(), option("Form", &a[3])]), a[2].as_i64().unwrap_or(99)).done()))
 }
 pub fn show_times(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(60_000)?;
     let of = |e: &Expr, most: i64| e.as_i64().filter(|n| (0..most).contains(n));
     let (Some(x), Some(y)) = (of(&a[0], 1_000_000), of(&a[1], 10_000)) else { return cx.refuse(No::Unsupported, "Written multiplying takes whole numbers: the first below a million, the second below 10000") };
     cx.note("One row for each digit of the second number, the ones first, as in the United States. What is carried is kept in mind and not written");
-    Ok(Out::Done(times(x, y).draw(&a[..2], a[2].as_i64().unwrap_or(99)).done()))
+    Ok(Out::Done(times(x, y).draw(call("LongMultiplication", a[..2].to_vec()), a[2].as_i64().unwrap_or(99)).done()))
 }
 pub fn show_division(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(60_000)?;
@@ -331,7 +328,7 @@ pub fn show_division(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(places) = a[4].as_i64().filter(|p| (0..=4).contains(p)) else { return cx.refuse(No::Input, "Places is from 0 to 4") };
     let form = a[3].as_str().unwrap_or("English");
     if let Some(f) = FORMS.iter().find(|f| f.0 == form) { cx.note(say!("This is {what}. Other forms: {names}", what = f.2, names = FORMS.iter().filter(|f| f.0 != form).map(|f| f.0).collect::<Vec<_>>().join(", "))) }
-    Ok(Out::Done(divide(x, y, places as u32, form).draw(&a[..2], a[2].as_i64().unwrap_or(99)).done()))
+    Ok(Out::Done(divide(x, y, places as u32, form).draw(call("LongDivisionSteps", vec![a[0].clone(), a[1].clone(), option("Form", &a[3]), option("Places", &a[4])]), a[2].as_i64().unwrap_or(99)).done()))
 }
 pub fn show_short(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(60_000)?;
@@ -339,7 +336,7 @@ pub fn show_short(cx: &mut Cx, a: &[Expr]) -> R {
     let of = |e: &Expr, most: i64| e.as_i64().filter(|n| (0..=most).contains(n));
     let (Some(x), Some(y)) = (of(&a[0], 9_999_999), of(&a[1], 12)) else { return cx.refuse(No::Unsupported, "Short division is for dividing by 1 to 12, a number below ten million. LongDivisionSteps divides by larger ones") };
     cx.note("What is left over stands small in front of the next digit. Long division writes the same steps out below each other");
-    Ok(Out::Done(short(x, y).draw(&a[..2], a[2].as_i64().unwrap_or(99)).done()))
+    Ok(Out::Done(short(x, y).draw(call("ShortDivision", a[..2].to_vec()), a[2].as_i64().unwrap_or(99)).done()))
 }
 pub fn show_area(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(20_000)?;

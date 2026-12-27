@@ -284,7 +284,7 @@ pub fn coins(m: &Money, c: i64) -> Picture {
     for p in &v { match each.last_mut() { Some(l) if l.0 == *p => l.1 += 1, _ => each.push((*p, 1)) } }
     let t = if v.is_empty() { "nothing".into() } else { each.iter().map(|(p, n)| format!("{n} × {}", sum_text(m, *p))).collect::<Vec<_>>().join(", ") };
     let most = if c <= 100 { 100 } else if c <= 500 { 500 } else { c };
-    d.text([50.0, 1.5], sum_text(m, c), "ink", 0).dial("smallest coins", c, [0, most], &[("#", call("Times", vec![v_(), Expr::frac(1, 100)]))]).say(say!("{sum} in as few pieces as possible: {t}", sum = sum_text(m, c), t))
+    d.text([50.0, 1.5], sum_text(m, c), "ink", 0).dial("smallest coins", c, [0, most], &[own_call(call("CoinPicture", vec![Expr::frac(c, 100), Expr::str(m.0)])), ("#", call("Times", vec![v_(), Expr::frac(1, 100)]))]).say(say!("{sum} in as few pieces as possible: {t}", sum = sum_text(m, c), t))
 }
 pub fn show_coins(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(60_000)?;
