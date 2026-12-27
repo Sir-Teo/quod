@@ -141,7 +141,9 @@ pub fn less(a: i64, b: i64, places: u32, austrian: bool) -> Sheet {
                     top[j] = if j == from { top[j] - 1 } else if j == k { top[j] + 10 } else { 9 };
                     s.put(-(j as i64), 1.0 - changed[j], top[j], step);
                 }
-                t = format!("change one of the {}, ", place(k as i64 + 1 - places as i64).to_lowercase());
+                let name = |j: usize| place(j as i64 - places as i64).to_lowercase();
+                // 1000 - 457: there is no ten to change, and no hundred
+                t = if from == k + 1 { format!("change one of the {}, ", name(from)) } else { format!("change one of the {}, and each 0 on the way is then 9: ", name(from)) };
             }
         }
         let d = top[k] - below;
@@ -370,6 +372,10 @@ pub fn typed(cx: &mut Cx, a: &[Expr]) -> R {
 /// 457 + 268, 4.75 + 2.9 + 1, or one below the other
 pub fn sum(t: &str) -> Option<Expr> {
     let t = fold(t.trim()).replace(" and ", "+").replace(" plus ", "+");
+    // 3,4 + 1,75 has decimal commas; 1,234 + 567 has groups of three
+    let comma = !t.contains('.') && t.split('+').any(|p| p.trim().split_once(',').is_some_and(|(a, b)| !a.is_empty() && a.len() < 10 && b.len() != 3 && !b.contains(',')));
+    let groups = |p: &str| p.trim().split('.').next().is_some_and(|w| { let mut v = w.split(','); v.next().is_some_and(|f| (1..=3).contains(&f.len())) && v.all(|g| g.len() == 3 && g.bytes().all(|b| b.is_ascii_digit())) });
+    let t = if comma { t.replace(',', ".") } else if t.split('+').all(|p| !p.contains(',') || groups(p)) { t.replace(',', "") } else { t };
     let v = t.split('+').map(|p| quod_area::unit::exact(p.trim())).collect::<Option<Vec<_>>>()?;
     let e = list(v);
     is_sum(&e).then_some(e)

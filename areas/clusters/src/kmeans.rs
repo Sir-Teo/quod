@@ -369,6 +369,27 @@ pub fn steps(cx: &mut Cx, a: &[Expr]) -> R {
     for (n, r) in names.zip(rows) { columns.push(Column::of(cx, &n, &list(r))?) }
     Ok(Out::Done(Table::new(columns).expr(cx)?))
 }
+/// `SumOfSquaresWithin[{{1, 2, 3}, {10, 12}}]`: for each group and column, the squares less the square of the sum by the size.
+pub fn within(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.spend(100 * a[0].size())?;
+    let c = |h: &str, v: Vec<Expr>| Expr::call(h, v);
+    let (mut sum, mut centres) = (vec![], vec![]);
+    for g in (0..a[0].len()).filter_map(|k| a[0].at(k)) {
+        let p: Vec<Expr> = (0..g.len()).filter_map(|k| g.at(k)).map(|p| if p.is_list() { p } else { list(vec![p]) }).collect();
+        let mut centre = vec![];
+        for j in 0..p[0].len() {
+            let x: Vec<Expr> = p.iter().filter_map(|p| p.at(j)).collect();
+            let all = c("Plus", x.clone());
+            let part = c("Power", vec![Expr::from(x.len() as i64), Expr::from(-1)]);
+            centre.push(num(&cx.value(&c("Times", vec![all.clone(), part.clone()]))?).unwrap_or(f64::NAN));
+            sum.extend(x.into_iter().map(|x| c("Power", vec![x, Expr::from(2)])));
+            sum.push(c("Times", vec![Expr::from(-1), c("Power", vec![all, Expr::from(2)]), part]));
+        }
+        centres.push(place(&centre));
+    }
+    cx.note(say!("The centres of the groups are {c}. The squares of the distances to them are added up", c = joined(&centres)));
+    Ok(Out::Eval(c("Plus", sum)))
+}
 /// `SilhouetteScore[data, labels]`
 pub fn silhouette(cx: &mut Cx, a: &[Expr]) -> R {
     let p = points(cx, &a[0])?;

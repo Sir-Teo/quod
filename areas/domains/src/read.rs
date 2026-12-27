@@ -126,7 +126,7 @@ fn cut(t: &str) -> Option<(&str, Expr)> {
     let at = ["(mod", " mod ", ", mod ", " modulo ", " in gf", " over gf", " in f_", " over f_", " in z_", " over z_", " in z/", " over z/", " in the integers mod", " in the field", " in the rational", " in the real", " in the complex", " in q", " over q"].iter().filter_map(|w| low.rfind(w)).min()?;
     Some((t[..at].trim().trim_end_matches([',', '(']).trim(), domain(t[at..].trim_start_matches([',', ' ']))?))
 }
-const VERBS: &[&str] = &["solve the congruence ", "solve the equation ", "solve the system ", "solve for x: ", "solve for x ", "solve ", "find x such that ", "find x if ", "x with ", "x such that ", "all x with ", "all x such that ", "find all x such that ", "find all x with ", "find x with ", "find x: ", "what is x if ", "what are the solutions of ", "solutions of ", "solution of ", "for which x is ", "find all solutions of ", "find all solutions to ", "all solutions of ", "find the solutions of ", "such that ", "with ", "x if ", "x is ", "x: "];
+const VERBS: &[&str] = &["solve the congruence ", "solve the equation ", "solve the system of equations ", "solve the system of congruences ", "solve the system ", "solve for x: ", "solve for x ", "solve ", "find x such that ", "find x if ", "x with ", "x such that ", "all x with ", "all x such that ", "find all x such that ", "find all x with ", "find x with ", "find x: ", "what is x if ", "what are the solutions of ", "solutions of ", "solution of ", "for which x is ", "find all solutions of ", "find all solutions to ", "all solutions of ", "find the solutions of ", "such that ", "with ", "x if ", "x is ", "x: "];
 /// `3x = 4 mod 6`, `x^2 ≡ 2 (mod 7)`, `x + y = 3, x - y = 1 mod 5`
 pub fn congruence(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches(['?', '.']);
@@ -212,7 +212,8 @@ pub fn surd(t: &str) -> Option<Expr> {
         }
     }
     let e = quod_expr::parse(&s.replace('i', "I")).ok().map(|e| rebuilt(&e))?;
-    is_surd(&e).then_some(e)
+    // A plain number is read by others; one that a root turns out to be, as in Sqrt[4], has its polynomial all the same
+    (is_surd(&e) && e.as_rat().is_none()).then_some(e)
 }
 fn surd_text(t: &str) -> Option<String> {
     if t.contains(['s', 'c', '√']) { return surd(t).map(|e| e.to_string()) }
@@ -222,7 +223,7 @@ pub fn is_surd(e: &Expr) -> bool {
     fn built(e: &Expr) -> bool {
         e.as_rat().is_some() || e.is_sym("I") || matches!(e.head_name(), Some("Plus" | "Times" | "Power" | "Sqrt" | "Complex")) && !e.args().is_empty() && e.args().iter().all(built)
     }
-    e.as_rat().is_none() && built(e)
+    built(e)
 }
 
 #[cfg(test)]

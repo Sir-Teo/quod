@@ -35,6 +35,8 @@ pub fn are_fractions(e: &Expr) -> bool {
 /// 2/3 and 3/5; 1/2, 2/4 and 3/6; 2/3 vs 3/5
 pub fn fractions(t: &str) -> Option<Expr> {
     let t = fold(t.trim()).replace(" and ", ",").replace(" vs ", ",").replace(" with ", ",").replace(" or ", ",").replace(" to ", ",");
+    // "1/2 1/3"
+    let t = if !t.contains(',') && t.split(' ').all(|w| w.contains('/')) { t.replace(' ', ",") } else { t };
     let e = list(t.split(',').map(str::trim).filter(|p| !p.is_empty()).map(fraction).collect::<Option<_>>()?);
     are_fractions(&e).then_some(e)
 }
@@ -139,6 +141,43 @@ pub fn compared(f: &[[i64; 2]]) -> Picture {
         d = d.pull([x, y + high / 2.0], Way::Line([[left, y + high / 2.0], [left + 82.0, y + high / 2.0]], [0.0, (longest * q) as f64]), "How far it is coloured", [1, 1], &[("#", list(new))]);
     }
     d.text([50.0, 1.5], chain(f), "ink", 0).say(say!("Bars of the same length: {t}", t = chain(f)))
+}
+/// `1/2 + 1/4`
+pub fn plus(t: &str) -> Option<Expr> {
+    let e = list(t.replace(" plus ", "+").split('+').map(fraction).collect::<Option<_>>()?);
+    (are_fractions(&e) && e.len() < 4).then_some(e)
+}
+pub fn said_plus(e: &Expr) -> String {
+    (0..e.len()).filter_map(|k| e.at(k)).map(|f| said(&f)).collect::<Vec<_>>().join(" + ")
+}
+/// Every bar is cut into the same small parts, and in the last one they lie side by side.
+pub fn added(f: &[[i64; 2]]) -> Option<Picture> {
+    let g = |mut a: i64, mut b: i64| { while b > 0 { (a, b) = (b, a % b) } a };
+    let q = f.iter().fold(1, |l, x| l / g(l, x[1]) * x[1]);
+    let v: Vec<i64> = f.iter().map(|x| x[0] * (q / x[1])).collect();
+    let sum: i64 = v.iter().sum();
+    let wholes = v.iter().chain([&sum]).map(|p| (p + q - 1) / q).max()?.max(1);
+    if q > 60 || wholes > 3 { return None }
+    let (high, gap, left, unit) = (12.0, 5.0, 14.0, 82.0 / wholes as f64);
+    let top = (f.len() + 1) as f64 * (high + gap) + 8.0;
+    let mut d = Picture::new([0.0, 100.0], [0.0, top]);
+    let y = |k: usize| top - (k + 1) as f64 * (high + gap) + gap - 2.0;
+    let mut from = 0;
+    for (k, p) in v.iter().chain([&sum]).enumerate() {
+        let name = if k < f.len() { format!("{}/{}", f[k][0], f[k][1]) } else { "sum".into() };
+        d = d.text([left - 2.0, y(k) + high / 2.0 - 1.5], name, "ink", -1);
+        for w in 0..wholes { if w == 0 || w * q < *p { d = bar(d, [left + w as f64 * unit, y(k)], [unit, high], (p - w * q).clamp(0, q), q, 200 * k + (w * q) as usize); } }
+        // Where one part of the sum ends and the next begins
+        if k + 1 < f.len() { from += p; let x = left + unit * from as f64 / q as f64; d = d.line([[x, y(f.len()) - 1.0], [x, y(f.len()) + high + 1.0]], "bad", 2.5); }
+    }
+    let n = g(sum, q).max(1);
+    let t = format!("{} = {sum}/{q}{}", v.iter().map(|p| format!("{p}/{q}")).collect::<Vec<_>>().join(" + "), if n > 1 { if q == n { format!(" = {}", sum / n) } else { format!(" = {}/{}", sum / n, q / n) } } else { String::new() });
+    Some(d.text([50.0, 1.5], t.clone(), "ink", 0).say(say!("Fractions put together, all cut into parts of 1/{q}: {t}", q, t)))
+}
+pub fn show_added(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.spend(40_000)?;
+    let f: Vec<[i64; 2]> = (0..a[0].len()).filter_map(|k| a[0].at(k)).map(|f| two(&f)).collect();
+    match added(&f) { Some(p) => Ok(Out::Done(p.done())), None => cx.refuse(No::Unsupported, "This picture is drawn up to 60 equal parts and up to 3 wholes") }
 }
 /// Rows of 1, 2, ..., n equal parts. What is as much as `at` is coloured.
 pub fn wall(n: i64, at: Option<[i64; 2]>) -> Picture {

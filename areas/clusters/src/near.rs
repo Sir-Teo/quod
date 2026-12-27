@@ -60,6 +60,7 @@ fn labelled(cx: &mut Cx, e: &Expr) -> R<(Points, Vec<usize>, Vec<String>)> {
     };
     let (label, names) = classes(&label);
     let p = points(cx, &data)?;
+    if p.x.len() != label.len() { return cx.refuse(No::Input, "One of the points has a missing number. Leave it out with its class") }
     Ok((p, label, names))
 }
 /// `NeighbourVote[data, point, k, DistanceFunction, Scale]`

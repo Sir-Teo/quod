@@ -10,6 +10,13 @@ pub fn cell(t: &str) -> Option<Expr> {
 }
 /// 1, 2 and 5; 1 2 5
 pub fn numbers(t: &str) -> Option<Vec<Expr>> {
+    row(t, cell)
+}
+/// The same where one may be missing: 1, ?, 5
+fn gaps(t: &str) -> Option<Vec<Expr>> {
+    row(t, |t| if matches!(fold(t.trim()).as_str(), "?" | "na" | "n/a" | "nan" | "missing") { Some(Expr::call("Missing", vec![])) } else { cell(t) }).filter(|v| v.iter().filter(|x| num(x).is_some()).count() > 1)
+}
+fn row(t: &str, cell: fn(&str) -> Option<Expr>) -> Option<Vec<Expr>> {
     let t = t.trim().trim_end_matches([',', ';', '.']).replace(", and ", ", ").replace(" and ", ", ");
     let v: Vec<Expr> = if t.contains([',', ';']) { t.split([',', ';']).map(cell).collect::<Option<_>>()? } else { t.split_whitespace().map(cell).collect::<Option<_>>()? };
     (!v.is_empty()).then_some(v)
@@ -56,7 +63,35 @@ pub fn points(t: &str) -> Option<Expr> {
         if v.len() < 2 || named && v.iter().any(|p| p.1.len() != d) { return None }
         return Some(Expr::list(v.into_iter().map(|(b, p)| if named { rule(&name(&b), Expr::list(p)) } else { Expr::list(p) }).collect()));
     }
-    numbers(t).filter(|v| v.len() > 2).map(Expr::list)
+    gaps(t).filter(|v| v.len() > 2).map(Expr::list)
+}
+/// Centres to start from: points, or two and even one number.
+pub fn starts(t: &str) -> Option<Expr> {
+    points(t).or_else(|| numbers(bare(&tidy(t))).map(Expr::list))
+}
+pub fn is_starts(e: &Expr) -> bool {
+    crate::base::is_points(e) || is_point(e)
+}
+/// Whole groups: {1, 2, 3} and {10, 12}; {(1, 1), (2, 1)}, {(5, 5)}
+pub fn grouped(t: &str) -> Option<Expr> {
+    let t = tidy(t);
+    let (mut deep, mut from, mut v, mut between) = (0, 0, vec![], 0);
+    for (k, c) in t.char_indices() {
+        if open(c) { if deep == 0 { if !sign(&t[between..k]) { return None } from = k + 1 } deep += 1 }
+        if close(c) { deep -= 1; if deep < 0 { return None } if deep == 0 { v.push(&t[from..k]); between = k + 1 } }
+    }
+    if deep != 0 || !t[between..].trim().is_empty() || v.len() < 2 { return None }
+    let e = Expr::list(v.into_iter().map(|g| if g.contains(open) { Some(Expr::list(brackets(g).filter(|(v, end)| sign(end) && v.iter().all(|p| sign(&p.0)))?.0.into_iter().map(|p| Expr::list(p.1)).collect())) } else { numbers(g).map(Expr::list) }).collect::<Option<_>>()?);
+    is_grouped(&e).then_some(e)
+}
+pub fn is_grouped(e: &Expr) -> bool {
+    // Numbers in all groups, or points with equally many numbers
+    let wide = |p: &Expr| if p.is_list() { is_point(p).then(|| p.len()) } else { num(p).map(|_| 0) };
+    let all: Option<Vec<usize>> = (0..if e.is_list() { e.len() } else { 0 }).filter_map(|k| e.at(k)).flat_map(|g| if g.is_list() && !g.is_empty() { (0..g.len()).map(|k| wide(&g.at(k)?)).collect() } else { vec![None] }).collect();
+    all.is_some_and(|v| !v.is_empty() && v.iter().all(|w| *w == v[0]))
+}
+pub fn said_grouped(e: &Expr) -> String {
+    joined(&(0..e.len()).filter_map(|k| e.at(k)).map(|g| format!("{{{}}}", said_points(&g))).collect::<Vec<_>>())
 }
 /// `, B =` or `and Anna:`: the name of the point that follows.
 fn name(t: &str) -> String {
@@ -107,6 +142,11 @@ pub fn is_two(e: &Expr) -> bool {
 /// Points with a class: `(1, 1) red, (5, 5) blue`, `red: (1, 1), (2, 2); blue: (5, 5)`.
 pub fn labelled(t: &str) -> Option<Expr> {
     let t = t.trim().replace('−', "-");
+    if !t.contains(open) {
+        // On a line: 1 red, 2 red, 4 blue
+        let v = t.trim_end_matches('.').replace(" and ", ", ").split(',').map(str::trim).filter(|p| !p.is_empty()).map(|p| { let (n, c) = p.split_once(' ')?; let c = c.trim(); (c.chars().count() <= 20 && c.chars().all(|c| c.is_alphabetic() || c == ' ')).then(|| Some(Expr::list(vec![Expr::list(vec![cell(n)?]), s(c)])))? }).collect::<Option<Vec<_>>>()?;
+        return (v.len() > 1).then(|| Expr::list(v))
+    }
     let (v, end) = brackets(&t)?;
     if v.len() < 2 || v.iter().any(|p| p.1.len() != v[0].1.len()) { return None }
     let first = name(&v[0].0);
@@ -188,14 +228,14 @@ pub fn counts(t: &str) -> Option<Expr> {
         if let ([n], true) = (&n[..], w.len() <= 3) { Some(vec![Expr::from(*n)]) } else if n.len() == w.len() { Some(n.into_iter().map(Expr::from).collect()) } else { None }
     };
     let v: Vec<Expr> = t.split([',', '/']).filter(|p| !p.trim().is_empty()).map(one).collect::<Option<Vec<_>>>()?.into_iter().flatten().collect();
-    Some(Expr::list(v)).filter(is_counts)
+    Some(Expr::list(v)).filter(|e| e.len() > 1 && is_counts(e))
 }
 /// Counts with the names of what was counted, so that no other question is meant: 9 yes, 5 no.
 pub fn named_counts(t: &str) -> Option<Expr> {
     counts(t).filter(|v| t.split(|c: char| !c.is_alphabetic()).filter(|w| !w.is_empty() && *w != "and").count() >= v.len())
 }
 pub fn is_counts(e: &Expr) -> bool {
-    e.is_list() && e.len() > 1 && (0..e.len()).all(|k| e.at(k).and_then(|x| x.as_i64()).is_some_and(|x| x >= 0))
+    e.is_list() && !e.is_empty() && (0..e.len()).all(|k| e.at(k).and_then(|x| x.as_i64()).is_some_and(|x| x >= 0))
 }
 /// 0.8, 80 %, 4/5
 pub fn share(t: &str) -> Option<Expr> {
