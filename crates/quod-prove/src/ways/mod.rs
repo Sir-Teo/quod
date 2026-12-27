@@ -7,6 +7,7 @@ pub mod equal;
 pub mod functions;
 pub mod growth;
 mod induct;
+mod limits;
 mod remainders;
 pub(crate) mod signs;
 mod witness;
@@ -151,7 +152,7 @@ impl<'a, 'b> Prover<'a, 'b> {
             let b = self.solve(&q)?;
             return Some(self.w.both(&a, &b));
         }
-        if let Some([t]) = goal.of("Real") { let t = t.clone(); return self.real(&t).or_else(|| { self.powers(goal); self.sums(goal); self.growth(goal, false); self.calls(goal); self.real(&t) }) }
+        if let Some([t]) = goal.of("Real") { let t = t.clone(); return self.real(&t).or_else(|| { self.powers(goal); self.sums(goal); self.growth(goal, false); self.calls(goal); self.real(&t) }).or_else(|| self.real_by_rule(&t)) }
         if let Some([t]) = goal.of("Nat") { let t = t.clone(); return self.nat(&t).or_else(|| { self.sums(goal); self.natural(&t) }) }
         if let Some([p]) = goal.of("~") {
             // Not (p and q), not (p or q): the parts are supposed, and that cannot be

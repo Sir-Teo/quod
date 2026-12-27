@@ -1,12 +1,15 @@
 //! Certificates: a result with a file that shows it, which a small separate program checks. Primes, factorisations, greatest
-//! common divisors, identities, derivatives, antiderivatives, limits, sums, ideals and sums of squares.
+//! common divisors, identities, derivatives, antiderivatives, limits, sums, ideals and sums of squares, balances with interest,
+//! chances of at least one success, shared birthdays and means.
 //!
-//! Typical questions: certificate for 2^127 - 1 is prime | certificate that 6 is the gcd of 12 and 18 | proof that the
+//! Typical questions: proof that 1000 at 5% for 10 years is 1628.89 | prove the birthday problem | mean of 2, 4 and 9 with proof |
+//! certificate for 2^127 - 1 is prime | certificate that 6 is the gcd of 12 and 18 | proof that the
 //! derivative of 1/x is -1/x^2 | sum of k^2 with proof | write x^2 + 2x + 5 as a sum of squares | certificate for the limit of
 //! (x^2 - 4)/(x - 2) at 2
 //! Truth: `quod-proof` reads every file before it is given out; a second checker in Python and Lean 4 read them in the tests
 //! Traps: a condition such as "x is not 0" stands in the statement itself; a certificate that is not found says nothing about the
-//! truth; the checker has no sine, exponential function or logarithm, so formulas with them are refused
+//! truth; certificates for formulas are for fractions of polynomials, and formulas with sines, exponentials or logarithms are refused;
+//! what a file about interest or chance supposes stands in its first note
 //! Later: inequalities with several letters by regions, factors of polynomials that cannot be split further, the steps of a page
 //! as a file
 #![forbid(unsafe_code)]
@@ -59,6 +62,23 @@ fn sum(cx: &mut Cx, a: &[Expr]) -> R {
     made(cx, "sum", &[f, k, Expr::call("List", vec![from, n]), s])
 }
 
+const STEPS: &str = "the rule from one step to the next stands in the file as a condition, and every step is worked out in fractions; proof/FORMAT.md of this program";
+/// 1000, $1,000, 1000 dollars. The file is about the number alone
+fn amount(t: &str) -> Option<Expr> {
+    let t = t.trim().to_lowercase().replace(',', "");
+    let t = t.trim_start_matches(['$', '€', '£']).trim_end_matches(['$', '€', '£']);
+    let t = [" dollars", " euros", " euro", " pounds", " usd", " eur", " gbp"].iter().find_map(|w| t.strip_suffix(w)).unwrap_or(t).trim();
+    if !t.starts_with(|c: char| c.is_ascii_digit()) || !t.chars().all(|c| c.is_ascii_digit() || c == '.') { return None }
+    quod_expr::parse(t).ok()?.as_rat().map(Expr::rat)
+}
+fn is_amount(e: &Expr) -> bool { e.as_rat().is_some_and(|r| !r.is_neg()) }
+fn numbers(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_start_matches('{').trim_end_matches('}').replace(" and ", ", ");
+    let v = t.split(',').map(str::trim).filter(|w| !w.is_empty()).map(|w| { let (sign, w) = w.strip_prefix('-').map_or((1, w), |w| (-1, w)); amount(w)?.as_rat().map(|r| Expr::rat(&r * &sign.into())) }).collect::<Option<Vec<_>>>()?;
+    (v.len() > 1).then(|| Expr::call("List", v))
+}
+fn is_numbers(e: &Expr) -> bool { e.head_name() == Some("List") && e.args().len() > 1 && e.args().iter().all(|x| x.as_rat().is_some()) }
+
 pub const AREA: Area = Area::new("proofs", "Certificates", &[
     Entry::value("Certificate", "a result with its proof file: the sentence, the reasons and the file").formed(is_certificate).said(|e| e.args().first().and_then(|t| t.as_str().map(String::from)).unwrap_or_default()).samples(&[("Certificate[\"a\", {}, \"quod proof 1\"]", "Certificate[\"a\", {}, \"quod proof 1\"]")]),
     Entry::kind("WrittenNumber", "a whole number, also as a calculation: 97, 2^127 - 1", is_whole).read(read_number).samples(&[("97", "97"), ("2^7 - 1", "127")]),
@@ -104,6 +124,30 @@ pub const AREA: Area = Area::new("proofs", "Certificates", &[
     Entry::run("SumCertificate[f: Formula, k: Variable, from: Integer = 1, n: Variable = n] -> Certificate", "a formula for a sum up to n, proved by going from n to n + 1", Exact, sum).cite(FORMAT)
         .ask(&["sum of {f} with (proof|a proof|certificate|a certificate)", "(certificate|proof) (of|for) the sum of {f}"])
         .examples(&[("StringTake[Last[SumCertificate[k^2, k]], 12]", "\"quod proof 1\""), ("StringTake[First[SumCertificate[k^2, k]], 30]", "\"for every natural number n: if\""), ("SumCertificate[k^2, k, 1, k]", "refused up to a letter")]),
+    // ---------- money, chance, means ----------
+    Entry::kind("PlainAmount", "a sum of money or a plain number: 1000, $1,000, 1000 euros", is_amount).read(amount).samples(&[("$1,000", "1000"), ("12.50", "25/2")]),
+    Entry::kind("PlainNumbers", "at least two plain numbers: 2, 4 and 9", is_numbers).read(numbers).samples(&[("2, 4 and 9", "{2, 4, 9}"), ("{1, 2.5}", "{1, 5/2}")]),
+    Entry::run("BalanceCertificate[amount: PlainAmount, rate: Share, years: Integer, paid: Number = 0] -> Certificate", "a balance with interest once a year, worked out year by year, with a proof. What is paid in comes at the end of every year; below 0 it is taken out", Exact, |cx, a| made(cx, "balance", a)).cite(STEPS)
+        .ask(&["(certificate|proof) (of|for) {amount} at {rate} [(interest|compound interest)] [a year] for {years} years", "{amount} at {rate} [(interest|compound interest)] [a year] for {years} years with (proof|a proof|certificate|a certificate)", "compound interest on {amount} at {rate} for {years} years with (proof|a proof|certificate|a certificate)"])
+        .examples(&[("StringTake[Last[BalanceCertificate[1000, 5%, 3]], 12]", "\"quod proof 1\""), ("First[BalanceCertificate[1000, 5%, 3]]", "\"1000 at 5% a year is 1157.625 after 3 years\""), ("First[BalanceCertificate[1000, 5%, 2, -100]]", "\"1000 at 5% a year, with 100 taken out at the end of every year, is 897.5 after 2 years\""), ("BalanceCertificate[1000, 5%, 500]", "refused 1 to 120")]),
+    Entry::run("BalanceClaimCertificate[amount: PlainAmount, rate: Share, years: Integer, claimed: PlainAmount] -> Certificate", "a proof that a balance with interest is what somebody says, to the decimals that are given", Exact, |cx, a| made(cx, "balance", &[a[0].clone(), a[1].clone(), a[2].clone(), Expr::from(0), a[3].clone()])).cite(STEPS)
+        .ask(&["(prove|verify|certificate|proof) that {amount} at {rate} [(interest|compound interest)] [a year] (for|after) {years} years (is|gives|grows to|becomes|makes) {claimed}"])
+        .examples(&[("StringTake[Last[BalanceClaimCertificate[1000, 5%, 10, 1628.89]], 12]", "\"quod proof 1\""), ("First[BalanceClaimCertificate[1000, 5%, 10, 1628.89]]", "\"1000 at 5% a year is about 1628.89 after 10 years\""), ("BalanceClaimCertificate[1000, 5%, 10, 1500]", "refused is about 1628.89")]),
+    Entry::run("AtLeastOnceCertificate[p: Share, n: Integer] -> Certificate", "the chance of at least one success in a row of tries that have nothing to do with each other, with a proof", Exact, |cx, a| made(cx, "at least once", a)).cite(STEPS)
+        .ask(&["(certificate|proof) (of|for) the (chance|probability) of at least one success in {n} tries with [a] [(chance|probability)] {p} [each]", "(chance|probability) of at least one success in {n} tries with [a] [(chance|probability)] {p} [each] with (proof|a proof)"])
+        .examples(&[("StringTake[Last[AtLeastOnceCertificate[1/6, 4]], 12]", "\"quod proof 1\""), ("First[AtLeastOnceCertificate[1/6, 4]]", "\"the chance of at least one success in 4 tries with the chance 1/6 each is 671/1296\""), ("AtLeastOnceCertificate[1/6, 0]", "refused 1 to 120")]),
+    Entry::means("SixCertificate[n: Integer] -> Certificate", "the chance of at least one six in some rolls of a die, with a proof", "AtLeastOnceCertificate[1/6, n]").taken("The die is fair: every side has the chance 1/6.").cite(STEPS)
+        .ask(&["(certificate|proof|prove) (of|for|) the (chance|probability) of at least one (six|6) in {n} (rolls|throws|rolls of a die|throws of a die|dice rolls)", "(chance|probability) of at least one (six|6) in {n} (rolls|throws|rolls of a die|throws of a die|dice rolls) with (proof|a proof|certificate|a certificate)"])
+        .examples(&[("StringTake[Last[SixCertificate[4]], 12]", "\"quod proof 1\""), ("StringTake[First[SixCertificate[4]], -8]", "\"671/1296\"")]),
+    Entry::run("BirthdayCertificate[n: Integer = 23] -> Certificate", "the chance that some people share a birthday, with a proof", Exact, |cx, a| made(cx, "birthdays", a)).taken("365 days, all equally likely.").cite(STEPS)
+        .ask(&["(prove|proof of|certificate for) the birthday (problem|paradox) [for {n} people]", "(proof|certificate) (of|for) the (chance|probability) that {n} people share a birthday"])
+        .examples(&[("StringTake[Last[BirthdayCertificate[]], 12]", "\"quod proof 1\""), ("First[BirthdayCertificate[23]]", "\"the chance that at least two of 23 people share a birthday is about 0.507297, and that is more than one half\""), ("First[BirthdayCertificate[2]]", "\"the chance that at least two of 2 people share a birthday is 1/365\""), ("BirthdayCertificate[0]", "refused 1 to 120")]),
+    Entry::run("MeanCertificate[list: PlainNumbers] -> Certificate", "the mean of some numbers, with a proof that the differences from it add up to 0 and that their squares are smallest together", Exact, |cx, a| made(cx, "mean", a)).cite(FORMAT)
+        .ask(&["(mean|average) of {list} with (proof|a proof|certificate|a certificate)", "(certificate|proof) (of|for) the (mean|average) of {list}"])
+        .examples(&[("StringTake[Last[MeanCertificate[{2, 4, 9}]], 12]", "\"quod proof 1\""), ("First[MeanCertificate[{2, 4, 9}]]", "\"the mean of 2, 4, 9 is 5\"")]),
+    Entry::run("MeanClaimCertificate[list: PlainNumbers, claimed: PlainAmount] -> Certificate", "a proof that the mean of some numbers is what somebody says", Exact, |cx, a| made(cx, "mean", a)).cite(FORMAT)
+        .ask(&["(prove|verify|certificate|proof) that the (mean|average) of {list} is {claimed}"])
+        .examples(&[("StringTake[Last[MeanClaimCertificate[{2, 4, 9}, 5]], 12]", "\"quod proof 1\""), ("First[MeanClaimCertificate[{2, 4, 9}, 5]]", "\"the mean of 2, 4, 9 is 5\""), ("MeanClaimCertificate[{2, 4, 9}, 6]", "refused is 5")]),
     // ---------- the files ----------
     Entry::run("ProofFile[certificate: Certificate] -> Text", "the proof file of a certificate", Exact, |_, a| Ok(Out::Done(a[0].args()[2].clone()))).cite(FORMAT)
         .examples(&[("StringLength[ProofFile[IdentityCertificate[a + b, b + a]]]", "141")]),

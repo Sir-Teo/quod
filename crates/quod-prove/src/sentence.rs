@@ -814,9 +814,13 @@ impl Reader {
         let last = self.formula(v[k + 1])?;
         let first: Vec<Expr> = v[..k].iter().map(|p| self.formula(p)).collect::<Got<_>>()?;
         let names = symbols(&last);
-        let [n] = &names[..] else { return Err(Stop::No) };
-        let at = |k: i64| value(&last, &Values::from([(n.clone(), Rat::from(k))]));
-        let from = (0..=1).find(|s| first.iter().enumerate().all(|(j, e)| at(s + j as i64).is_some_and(|v| Some(v) == value(e, &Values::new())))).ok_or(Stop::No)?;
+        // 1 + r + r^2 + ... + r^n: the first terms fit for numbers in the place of r, and only one letter counts
+        let fits = |n: &Arc<str>, s: i64| (0..3i64).all(|round| {
+            let mut at: Values = names.iter().enumerate().map(|(j, x)| (x.clone(), Rat::frac(3 + 4 * j as i64 + round, 1 + round))).collect();
+            first.iter().enumerate().all(|(j, e)| { at.insert(n.clone(), Rat::from(s + j as i64)); let v = value(&last, &at); at.remove(n); v.is_some_and(|v| Some(v) == value(e, &at)) })
+        });
+        let found: Vec<(&Arc<str>, i64)> = names.iter().filter_map(|n| Some((n, (0..=1).find(|s| fits(n, *s))?))).collect();
+        let [(n, from)] = found[..] else { return Err(Stop::No) };
         let term = last.subst_raw(&Expr::sym(n), &Expr::sym("k#"));
         self.letter(n, Sort::Natural);
         Ok(Expr::call(DOTS, vec![term, Expr::call("List", vec![Expr::sym("k#"), from.into(), Expr::sym(n)]), Expr::str(t)]))

@@ -5,13 +5,15 @@
 pub mod certify;
 mod compose;
 pub mod door;
+pub mod functions;
+mod geometry;
 pub mod laws;
 pub mod lean;
 pub mod logic;
-pub mod functions;
+pub mod limits;
 pub mod points;
-pub mod worked;
 pub mod quant;
+mod recursion;
 pub mod refute;
 pub mod rests;
 pub mod sentence;
@@ -20,6 +22,7 @@ pub mod sheet;
 pub mod statement;
 pub mod term;
 pub mod ways;
+pub mod worked;
 pub mod write;
 
 use logic::*;
@@ -90,7 +93,7 @@ pub enum Read {
 }
 /// None if the text is no statement
 pub fn read(text: &str) -> Option<Read> {
-    if let Some(j) = laws::judge(text).or_else(|| sets::judge(text)).or_else(|| functions::judge(text)).or_else(|| points::judge(text)) { return Some(Read::Done(j)) }
+    if let Some(j) = laws::judge(text).or_else(|| sets::judge(text)).or_else(|| functions::judge(text)).or_else(|| points::judge(text)).or_else(|| limits::judge(text)).or_else(|| recursion::judge(text)).or_else(|| geometry::judge(text)) { return Some(Read::Done(j)) }
     let done = |asked, outcome| Some(Read::Done(Judged { reading: String::new(), statement: None, asked, outcome }));
     let said = |outcome| Some(Read::Done(Judged { reading: text.trim().into(), statement: None, asked: true, outcome }));
     match sentence::read(text)? {
@@ -276,6 +279,24 @@ fn with_conditions(mut s: Statement) -> Statement {
         // What stands under the line of a sum is no letter of the statement
         t.head_name() == Some(DOTS)
     }); } }
+    // r^n where n can be 0: then r must not be 0, unless something says so already
+    let mut may_be_zero: Vec<(Expr, Expr)> = vec![];
+    let open = |e: &Expr, out: &mut Vec<(Expr, Expr)>| { e.any(&mut |t| {
+        if let Some([b, n]) = t.args_of("Power") { if b.as_rat().is_none() && n.as_rat().is_none_or(|r| r.is_zero()) && !out.iter().any(|o| o.0 == *b && o.1 == *n) { out.push((b.clone(), n.clone())); } }
+        t.head_name() == Some(DOTS)
+    }); };
+    for c in s.all_claims() { for e in c.formulas() {
+        open(e, &mut may_be_zero);
+        // The first term of a sum with dots
+        e.any(&mut |t| { if let Some([term, r, _]) = t.args_of(DOTS) { if let [k, from, _] = r.args() {
+            let number = |t: Expr| match t.args_of("Power").and_then(|a| Some((a[0].clone(), value(&a[1], &Values::new())?))) { Some((b, n)) => Expr::call("Power", vec![b, Expr::rat(n)]), None => t };
+            if term.any(&mut |t| t == k) { open(&term.subst_raw(k, from).rebuild(&|_| false, &mut |t| number(t)), &mut may_be_zero); }
+        } } false });
+    } }
+    for (b, n) in may_be_zero {
+        let not = Statement { claim: Claim::Rel(Rel::Ne, n, 0.into()), ..s.clone() };
+        if !below.iter().any(|o| o.0 == b && o.1 == Rel::Ne) && (refute::search(&not).found.is_some() || attempt(&not, false).is_none()) { below.push((b, Rel::Ne)); }
+    }
     let mut added = vec![];
     for (b, r) in below {
         let mut g = Gens::default();
@@ -347,9 +368,11 @@ pub(crate) fn finished(mut w: Writer, s: &Statement, any: bool, l: &Lowered, e: 
     let can = can.and_then(|q| with_numbers(&mut w, &q, &mut |w, q| {
         let mut p = Prover::new(w);
         // In the order in which they are bound
-        let sums = l.sums.iter().map(|s| closed_form(e, &s.name));
+        let early = l.early(s);
+        let put = |n: &Arc<str>| Some(number(fits?.get(n)?.clone()));
+        let sums = l.sums.iter().map(|s| early.iter().try_fold(closed_form(e, &s.name)?, |t, n| Some(t.swap(&name(n), &put(n)?))));
         let curves = l.curves.iter().zip(["expo", "loga"]).map(|(_, n)| Some(name(n)));
-        let at: Vec<Term> = curves.chain(sums).chain(s.letters.iter().map(|l| Some(number(fits?.get(&l.name)?.clone())))).chain(l.roots.iter().map(|r| value(&r.of, fits?).map(number))).collect::<Option<_>>()?;
+        let at: Vec<Term> = curves.chain(early.iter().map(put)).chain(sums).chain(s.letters.iter().filter(|l| !early.contains(&l.name)).map(|l| put(&l.name))).chain(l.roots.iter().map(|r| value(&r.of, fits?).map(number))).collect::<Option<_>>()?;
         p.example(q, &at)
     }));
     // Without an example nobody knows that there is such a root

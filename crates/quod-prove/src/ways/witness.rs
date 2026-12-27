@@ -10,7 +10,7 @@ use quod_num::Rat;
 use std::sync::Arc;
 
 fn gcd(a: i64, b: i64) -> i64 { if b == 0 { a } else { gcd(b, a % b) } }
-type At = Vec<(Arc<str>, Rat)>;
+pub(super) type At = Vec<(Arc<str>, Rat)>;
 const NAMES: [&str; 7] = ["qa", "qb", "qc", "qd", "ra", "rb", "rc"];
 
 fn flat(p: &Term, out: &mut Vec<Term>) { if let Some([a, b]) = p.of("&") { flat(a, out); flat(b, out) } else { out.push(p.clone()) } }
@@ -25,7 +25,7 @@ fn relations(p: &Term, bound: &mut Vec<Arc<str>>, out: &mut Vec<(Term, Sign)>) {
     if let Some([a, b]) = p.of("<").or(p.of("<=")) { out.push((minus(b, a), Sign::Above)); }
     if let Some([a]) = p.of("Pos") { out.push((a.clone(), Sign::Above)); }
 }
-fn value(t: &Term, at: &At) -> Option<Rat> {
+pub(super) fn value(t: &Term, at: &At) -> Option<Rat> {
     let small = |r: Rat| (r.num().bits() + r.den().bits() < 2000).then_some(r);
     if let Some(r) = t.as_number() { return Some(r.clone()) }
     if let Some(n) = t.as_name() { return at.iter().rev().find(|a| *a.0 == *n).map(|a| a.1.clone()) }
@@ -126,7 +126,7 @@ impl Prover<'_, '_> {
         out
     }
     fn free_name(&self, goal: &Term) -> Option<&'static str> { NAMES.into_iter().find(|n| !goal.has(&name(n)) && !self.cx.iter().any(|f| f.says.has(&name(n)))) }
-    pub fn witness(&mut self, goal: &Term) -> Try { self.witness_by(goal, 2) }
+    pub fn witness(&mut self, goal: &Term) -> Try { self.from_there_on(goal).or_else(|| self.witness_by(goal, 2)) }
     /// `more`: so many numbers may still come from a lemma
     pub(super) fn witness_by(&mut self, goal: &Term, more: usize) -> Try {
         let (x, body) = goal.binds("some")?;

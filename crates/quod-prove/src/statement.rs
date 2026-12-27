@@ -279,7 +279,7 @@ impl Lower {
         self.taken.push(n.clone());
         Some(n)
     }
-    fn term(&mut self, e: &Expr) -> Option<Term> {
+    pub fn term(&mut self, e: &Expr) -> Option<Term> {
         if let Some(r) = e.as_rat() { return Some(number(r)) }
         if let Some(s) = e.as_sym() { return self.taken.iter().any(|t| **t == *s.name()).then(|| name(s.name())) }
         let N::Fn(h, a) = e.node() else { return None };
@@ -432,11 +432,21 @@ impl Lowered {
             open.retain(|g| { let now = !later.iter().any(|r| g.has(r)); if now { list.push(g) } !now });
             list.extend(self.roots.get(k).map(|r| &r.says));
         }
-        let given = || list.iter().copied().rev();
-        let names: Vec<&Arc<str>> = s.letters.iter().map(|l| &l.name).chain(self.roots.iter().map(|r| &r.name)).collect();
-        let t = if s.there { given().fold(self.claim.clone(), |t, p| and(p, &t)) } else { given().fold(self.claim.clone(), |t, p| imp(p, &t)) };
-        let t = names.iter().rev().fold(t, |t, n| if s.there { some(n, &t) } else { all(n, &t) });
-        curves_around(&self.curves, self.sums.iter().rev().fold(t, |t, s| all(&s.name, &imp(&eq(&name(&s.name).apply(&number(0)), &s.first), &imp(&s.step, &t)))))
+        // What a sum is made of comes before it: r, and that r is not 0, before 1 + r + ... + r^n
+        let early = self.early(s);
+        let later: Vec<Term> = s.letters.iter().map(|l| &l.name).filter(|n| !early.contains(n)).chain(self.roots.iter().map(|r| &r.name)).chain(self.sums.iter().map(|s| &s.name)).map(|n| name(n)).collect();
+        let (first, rest): (Vec<&Term>, Vec<&Term>) = list.into_iter().partition(|g| !early.is_empty() && !later.iter().any(|n| g.has(n)));
+        let with = |v: &[&Term], t: Term| v.iter().rev().fold(t, |t, p| if s.there { and(p, &t) } else { imp(p, &t) });
+        let bound = |v: &[Term], t: Term| v.iter().filter_map(Term::as_name).rev().fold(t, |t, n| if s.there { some(n, &t) } else { all(n, &t) });
+        let functions: Vec<&Arc<str>> = self.sums.iter().map(|s| &s.name).collect();
+        let later: Vec<Term> = later.into_iter().filter(|n| !functions.iter().any(|f| n.is(f))).collect();
+        let t = bound(&later, with(&rest, self.claim.clone()));
+        let t = self.sums.iter().rev().fold(t, |t, s| all(&s.name, &imp(&eq(&name(&s.name).apply(&number(0)), &s.first), &imp(&s.step, &t))));
+        curves_around(&self.curves, bound(&early.iter().map(|n| name(n)).collect::<Vec<_>>(), with(&first, t)))
+    }
+    /// The letters that stand in the terms of the sums. `there is` has none: the sum would come before what is looked for
+    pub fn early(&self, s: &Statement) -> Vec<Arc<str>> {
+        s.letters.iter().map(|l| l.name.clone()).filter(|n| !s.there && self.sums.iter().any(|s| s.first.has(&name(n)) || s.step.has(&name(n)))).collect()
     }
 }
 

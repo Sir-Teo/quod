@@ -7,7 +7,7 @@ use crate::term::*;
 use quod_num::Rat;
 use quod_poly::Poly;
 
-fn powers_in(t: &Term, out: &mut Vec<(Term, Term)>) {
+pub(super) fn powers_in(t: &Term, out: &mut Vec<(Term, Term)>) {
     if let Some([b, n]) = t.of("^") { if natural(n).is_none() && !out.iter().any(|p| p.0 == *b && p.1 == *n) { out.push((b.clone(), n.clone())); } }
     match t.node() {
         Node::Apply(a, b) => { powers_in(a, out); powers_in(b, out) }
@@ -58,7 +58,7 @@ impl Prover<'_, '_> {
     fn factorial_sizes(&mut self) {
         let sized = |f: &Term| { let u = name("uc"); and(&nat(&f.apply(&u)), &pos(&f.apply(&u))) };
         for r in self.cx.clone() {
-            let Some(f) = (|| { let (v, b) = r.says.binds("all")?; let [_, e] = b.of("=>")?; let [_, e] = e.of("=")?; let [_, x] = e.of("*")?; let Node::Apply(f, x) = x.node() else { return None }; x.is(&v).then(|| f.clone()) })() else { continue };
+            let Some(f) = (|| { let (v, b) = r.says.binds("all")?; let [_, e] = b.of("=>")?; let [_, e] = e.of("=")?; let [m, x] = e.of("*")?; let Node::Apply(f, x) = x.node() else { return None }; (x.is(&v) && *m == plus(&name(&v), &number(1))).then(|| f.clone()) })() else { continue };
             let p = fun("uc", &sized(&f));
             let at = |t: &Term| sized(&f).swap(&name("uc"), t);
             let says = all("ka", &imp(&nat(&name("ka")), &at(&name("ka"))));
@@ -86,9 +86,19 @@ impl Prover<'_, '_> {
     }
     /// n - 1 is natural too, if n is and is not below 1
     pub(super) fn natural(&mut self, t: &Term) -> Try {
-        self.nat(t).or_else(|| { let (w, l) = (self.known(|w, k| w.whole(t, k))?, self.known(|w, k| w.nonneg(t, k))?); Some(self.w.lemma("wholeNat", &[t], &[&w, &l])) })
+        self.nat(t).or_else(|| { let (w, l) = (self.known(|w, k| w.whole(t, k))?, self.known(|w, k| w.nonneg(t, k)).or_else(|| self.nearly(t))?); Some(self.w.lemma("wholeNat", &[t], &[&w, &l])) })
             // k + 1 - 1 is k
             .or_else(|| { let mut a = Atoms::default(); let s = a.poly(t)?; let s = a.term(&s); let f = self.nat(&s).filter(|_| s != *t)?; Some(self.w.recast("Nat", &f, t)) })
+    }
+    /// 0 <= t from 0 <= t - 2, which is known
+    fn nearly(&mut self, t: &Term) -> Try {
+        let mut a = Atoms::default();
+        let p = a.poly(t)?;
+        let (f, d) = self.cx.iter().find_map(|f| { let [o, s] = f.says.of("<=")?; let d = p.sub(&a.poly(s)?).as_constant()?; (*o == number(0) && !d.is_neg()).then(|| (f.clone(), d)) })?;
+        let (d, s) = (number(d), f.says.split().1[1].clone());
+        let g = self.constant(&d, false)?;
+        let f = self.w.lemma("nnAdd", &[&s, &d], &[&f, &g]);
+        Some(self.w.recast("0<=", &f, t))
     }
     /// From the number in front of it, 3 for 3 and n for n + 2, or from the lowest of the others that differ by a number
     fn sum(&mut self, f: &Term, rule: &crate::write::Fact, n: &Term, others: &[Term]) -> Option<()> {
