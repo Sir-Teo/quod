@@ -86,6 +86,7 @@ The phrases are sorted by subject, one file each in `crates/quod-ask/src`:
 | `plots` | two or three sentences that every schoolbook has, whose numbers go into one calculation: fields and tiles, paint, a pool, shadows, mixtures, what a lamp costs |
 | `labels` | a name beside each value: "visitors 2021: 340, 2022: 410 increase in percent" |
 | `argue` | an argument in everyday words, "If it rains, the street is wet. The street is wet. Does it rain?": each statement gets a letter, and logic says whether the last one follows |
+| `aloud` | sums as they are read aloud: "twice the sum of 3 and 4" is 2*(3 + 4). What is named holds together, and where the words at the end may belong to the last number alone the page names the other reading too |
 | `late` | the last wordings, tried when everybody else has given up |
 
 Two readers in `crates/quod-all` put questions together. `versus` compares two things of which each is asked by itself, and `inner` answers a question inside another one: "derivative of x^3 as python code", "population of france plus population of spain". The inner answer has to be one line, and it stands above the steps.

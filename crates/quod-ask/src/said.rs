@@ -811,11 +811,10 @@ const OFF: &[(&str, &str)] = &[
 /// These have an answer in one of the areas, but as if a word in them were not there
 const NEVER: &[(&str, &str)] = &[
     ("what is a good cpk (value)", "What is good is agreed between buyer and maker, and Quod has no list of it. The value itself can be worked out: \"cpk with mean 10, sd 0.1, limits 9.7 and 10.3\"."),
-    ("# as a bar", "A bar shows a part of something: how much is the whole? \"3/4 as a bar\" can be asked."),
     ("(the) frequency|frequencies of # masses (and|with|on|joined-by) # springs", "The frequencies depend on the masses and on how stiff the springs are. For one of them it can be asked as \"frequency of a mass of 2 kg on a spring with 50 N/m\"."),
-    ("(how) (long|what) (is) (the) length (of) (the|a) spiral (r) (=) *", "A spiral has no end, so its length depends on where it stops. From 0 to an angle a it is the integral of sqrt(r^2 + r'^2): \"integrate sqrt(t^2 + 1) from 0 to 2 pi\" for one turn of r = t."),
+    ("(how) (long|what) (is) (the) length (of) (the|a) spiral r = *", "A spiral has no end, so its length depends on where it stops. From 0 to an angle a it is the integral of sqrt(r^2 + r'^2): \"integrate sqrt(t^2 + 1) from 0 to 2 pi\" for one turn of r = t."),
     ("# vs|versus|against|and # bayesian", "The Bayesian way needs a prior belief, which is not asked for here. The usual test of two shares works: \"30/400 vs 42/410\"."),
-    ("(is|which|does) * bayesian", "The Bayesian way needs a prior belief, which is not asked for here. The usual test of two shares works: \"30/400 vs 42/410\"."),
+    ("is|which|does * bayesian", "The Bayesian way needs a prior belief, which is not asked for here. The usual test of two shares works: \"30/400 vs 42/410\"."),
     ("(what|how) (much) (is|does|do|are) (the) (price|cost) (of) (a|an|one|1) kilo|kilogram|kg|ounce|oz|gram|g|bar (of) gold|silver|platinum|palladium (worth|cost) (now|today)", "Quod has no live prices, and those of metals change by the minute. How much substance it is can be asked, as in \"moles in 1 kg of gold\"."),
     ("forecast|predict (what|how) (is) (will) (the) (future) (price|value|rate|course) (of) gold|silver|oil|bitcoin|stocks|shares|dollar|euro (*)", "Quod makes no forecast of prices: it has no live data, and the prices of yesterday do not say those of tomorrow. How numbers of your own go on can be asked, as in \"forecast 40000, 42000, 45000\"."),
     ("(practice|practise) telling|reading (the) time|clock", "There are no exercises on the clock yet. A clock can be shown, as in \"half past four on a clock\"."),
@@ -827,6 +826,10 @@ const NEVER: &[(&str, &str)] = &[
 pub fn never(t: &str) -> Option<&'static str> {
     let t = t.trim().trim_end_matches(['?', '.', '!']);
     if t.len() > 200 { return None }
+    // 3/4 as a bar is a picture, and 3 as a bar has no whole
+    if t.strip_suffix(" as a bar").is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit())) {
+        return Some("A bar shows a part of something: how much is the whole? \"3/4 as a bar\" can be asked.");
+    }
     NEVER.iter().find(|(p, _)| !fits(t, p).is_empty()).map(|h| h.1)
 }
 pub fn off(t: &str) -> Option<&'static str> {
