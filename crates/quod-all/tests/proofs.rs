@@ -28,7 +28,8 @@ fn the_forty_of_the_plan_on_the_page() {
             "proved" => title(&p) == "Proved" && grade == "proved" && files(&p).is_some_and(|(said, v)| said.starts_with("PROVED") && v.len() == 2),
             "true if" => title(&p).starts_with("True, where") && grade == "proved" && !p.answer.as_ref().unwrap().conditions.is_empty() && files(&p).is_some(),
             "follows" => title(&p) == "Follows" && grade == "follows" && files(&p).is_some_and(|(said, _)| said.starts_with("IF")) && p.cards.iter().any(|c| c.id == "rests"),
-            "false" => title(&p) == "False" && grade == "exact",
+            // Sines are known by rounded values
+            "false" => title(&p) == "False" && grade == if f[1].contains("sin") { "checked" } else { "exact" },
             "does not follow" => title(&p) == "Does not follow" && grade == "exact" && p.cards.iter().any(|c| c.id == "rests"),
             "cannot tell" => message.starts_with("I can't tell"),
             "not read" => message.contains("can't prove statements with sin yet"),
@@ -64,7 +65,7 @@ fn equations_stay_equations() {
 }
 #[test]
 fn what_the_older_readers_know_is_kept() {
-    for (t, begins) in [("prove that sin(x)^2 + cos(x)^2 = 1", "Yes"), ("prove that sin(2x) = 2 sin(x)", "No"), ("is 2+2 = 5", "No")] {
+    for (t, begins) in [("prove that sin(x)^2 + cos(x)^2 = 1", "Yes"), ("is 2+2 = 5", "No")] {
         let p = page(t);
         assert!(p.answer.as_ref().is_some_and(|a| a.lines[0].text.starts_with(begins)), "{t}\n{}", p.text());
     }
@@ -230,6 +231,16 @@ fn a_proof_line_by_line() {
     // A calculation in lines stays one
     assert!(!page("2x + 3 = 11\n2x = 8\nx = 4").text().contains("The proof"));
 }
+/// Sine rests on its addition formulas, and a false rule about it is refused with rounded values, which is no proof
+#[test]
+fn sine_and_cosine() {
+    let p = page("prove that sin(2x) = 2 sin(x) cos(x)");
+    assert!(title(&p) == "Follows" && p.answer.as_ref().is_some_and(|a| a.grade.name() == "follows") && files(&p).is_some_and(|f| f.0.starts_with("IF")), "{}", p.text());
+    for t in ["is it true that sin(x + y) = sin(x) + sin(y)", "prove that sin(2x) = 2 sin(x)", "cos(a + b) = cos(a) + cos(b)"] {
+        let p = page(t);
+        assert!(title(&p) == "False" && p.answer.as_ref().is_some_and(|a| a.grade.name() == "checked") && files(&p).is_none(), "{}", p.text());
+    }
+}
 #[test]
 fn other_words_for_statements() {
     for (t, want) in [("twice the speed means twice the energy", "Does not follow"), ("twice the speed means four times the energy", "Follows"), ("if x is not negative then x + 1 > 0", "Proved"), ("no square is negative", "Proved"), ("every square is positive", "False"),
@@ -241,6 +252,8 @@ fn certificates_triangles_and_sets() {
     for (t, says) in [("certificate for 1009 is prime", "1009 is prime"), ("prime factorization of 360 with proof", "360 = 2^3 * 3^2 * 5"), ("gcd of 1071 and 462 with proof", "21 is the greatest common divisor"),
         ("write x^2 + 2x + 5 as a sum of squares", "(x + 1)^2 + 4"), ("derivative of x^3 with proof", "3*x^2"), ("certificate for the antiderivative of x^2", "x^3/3"), ("limit of (x^2 - 4)/(x - 2) at 2 with proof", "approaches 2 is 4"),
         ("sum of k^2 with proof", "n*(n + 1)*(2*n + 1)/6"), ("sum of 2^k with proof", "2*(2^n - 1)"), ("certificate that x^3 - y^3 is in the ideal of {x - y}", "(x - y)"),
+        ("solve x + y = 3 and x - y = 1 with proof", "(x = 2 and y = 1)"), ("prove that x = 2 and x = -2 are the only solutions of x^2 = 4", "(x = 2 or x = -2)"),
+        ("prove that not (p and q) is equivalent to not p or not q", "if and only if (not p or not q)"),
         ("A ∩ (B ∪ C) = (A ∩ B) ∪ (A ∩ C)", "for all sets A, B and C"), ("if A is a subset of B then A union B = B", "A ∪ B = B")] {
         let p = page(t);
         assert!(title(&p) == "Proved" && p.answer.as_ref().is_some_and(|a| a.grade.name() == "proved") && p.text().contains(says), "{t}\n{}", p.text());
@@ -253,5 +266,5 @@ fn certificates_triangles_and_sets() {
     }
     for t in ["A ∪ B = A ∩ B", "if A ⊆ B then B ⊆ A"] { let p = page(t); assert!(title(&p) == "False" && p.text().contains("{1}"), "{t}\n{}", p.text()); }
     // Nobody gets a certificate by writing one, nor for what is wrong
-    for t in ["Certificate[\"1 = 2\", {}, \"quod proof 1\"]", "prove that 91 is prime", "PrimeCertificate[561]", "write x^2 - 3 as a sum of squares"] { let p = page(t); assert!(title(&p) != "Proved" && files(&p).is_none(), "{t}\n{}", p.text()); }
+    for t in ["Certificate[\"1 = 2\", {}, \"quod proof 1\"]", "prove that 91 is prime", "PrimeCertificate[561]", "prove that x = 2 is the only solution of x^2 = 4", "prove that x = 1 is the only solution of (x^2 - 1)/(x - 1) = 2", "proof that p or q is a tautology", "write x^2 - 3 as a sum of squares"] { let p = page(t); assert!(title(&p) != "Proved" && files(&p).is_none(), "{t}\n{}", p.text()); }
 }

@@ -10,6 +10,8 @@ use quod_prove::write::{Book, Fact, Writer};
 
 #[path = "growth/lemmas.rs"]
 mod growth;
+#[path = "growth/further.rs"]
+mod further;
 
 type Done = Result<Fact, ()>;
 const LETTERS: &[(&str, &str)] = &[
@@ -140,6 +142,7 @@ pub fn make() -> String {
     limits(&mut m);
     fractions(&mut m);
     growth::growth(&mut m);
+    further::further(&mut m);
     m.text + "show wholeRest\nshow euclid\nend\n"
 }
 

@@ -26,7 +26,7 @@ fn relations(p: &Term, bound: &mut Vec<Arc<str>>, out: &mut Vec<(Term, Sign)>) {
     if let Some([a]) = p.of("Pos") { out.push((a.clone(), Sign::Above)); }
 }
 pub(super) fn value(t: &Term, at: &At) -> Option<Rat> {
-    let small = |r: Rat| (r.num().bits() + r.den().bits() < 2000).then_some(r);
+    let small = |r: Rat| (r.num().bits() + r.den().bits() < 8000).then_some(r);
     if let Some(r) = t.as_number() { return Some(r.clone()) }
     if let Some(n) = t.as_name() { return at.iter().rev().find(|a| *a.0 == *n).map(|a| a.1.clone()) }
     if let Some([a, b]) = t.of("+") { return small(&value(a, at)? + &value(b, at)?) }
@@ -126,7 +126,17 @@ impl Prover<'_, '_> {
         out
     }
     fn free_name(&self, goal: &Term) -> Option<&'static str> { NAMES.into_iter().find(|n| !goal.has(&name(n)) && !self.cx.iter().any(|f| f.says.has(&name(n)))) }
-    pub fn witness(&mut self, goal: &Term) -> Try { self.from_there_on(goal).or_else(|| self.witness_by(goal, 2)) }
+    pub fn witness(&mut self, goal: &Term) -> Try {
+        self.from_there_on(goal).or_else(|| self.never_near(goal)).or_else(|| self.comes_back(goal)).or_else(|| {
+            // Among powers and factorials of n there is nothing to solve for n
+            let mut powers = vec![];
+            super::induct::powers_in(goal, &mut powers);
+            let (_, b) = goal.binds("some")?;
+            let far = b.of::<2>("&").is_some_and(|[_, r]| r.binds("all").is_some() || r.of::<2>("&").is_some_and(|[_, r]| r.binds("all").is_some()));
+            if far && (!powers.is_empty() || self.has_table(goal)) { return None }
+            self.witness_by(goal, 2)
+        })
+    }
     /// `more`: so many numbers may still come from a lemma
     pub(super) fn witness_by(&mut self, goal: &Term, more: usize) -> Try {
         let (x, body) = goal.binds("some")?;

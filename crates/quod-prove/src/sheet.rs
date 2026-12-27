@@ -1087,9 +1087,11 @@ pub fn sheet(text: &str, statement: &str) -> Sheet {
     let mut out = Sheet { reading: String::new(), statement: None, stop: None, lines: vec![], open: vec![], complete: false, file: None, own: false, hints: vec![] };
     let stop = |mut s: Sheet, t: String| { s.stop = Some(t); s };
     let s = match sentence::read(statement) {
+        Some(sentence::Reading::Claim(s, _)) if ANGLES.iter().any(|a| s.has(a)) => return stop(out, "Lines of your own with sine and cosine can't be followed yet, but a proof is looked for if you ask for the statement alone".into()),
         Some(sentence::Reading::Claim(s, _)) => s,
         Some(sentence::Reading::Two(a, b)) => return stop(out, format!("The statement can be read in two ways: \"{a}\" or \"{b}\". Write the one that you mean")),
-        Some(sentence::Reading::Unread(w, _)) => return stop(out, format!("The word \"{w}\" was not understood in the statement")),
+        // f(x) in "f(x) = x^2 is even" is no product
+        Some(sentence::Reading::Unread(w, _)) => match functions_statement(statement) { Some(s) => s, None => return stop(out, format!("The word \"{w}\" was not understood in the statement")) },
         Some(sentence::Reading::Primes(_) | sentence::Reading::By(_)) => return stop(out, "This statement speaks of all primes, and a proof of it can't be followed line by line yet".into()),
         Some(sentence::Reading::Fails(t)) => return stop(out, format!("The statement is wrong: {t}")),
         Some(sentence::Reading::Nested(_)) => return stop(out, "One part of this statement says \"for every\" and another \"there is\". Lines of your own for it can't be followed yet, but a proof of it is looked for if you ask for the statement alone".into()),

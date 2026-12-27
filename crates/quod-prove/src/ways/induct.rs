@@ -17,7 +17,7 @@ pub(super) fn powers_in(t: &Term, out: &mut Vec<(Term, Term)>) {
     }
 }
 /// The numbers n for which f(n) stands in t, outside of what is bound
-fn calls_in(t: &Term, f: &Term, out: &mut Vec<Term>) {
+pub(super) fn calls_in(t: &Term, f: &Term, out: &mut Vec<Term>) {
     if let Node::Apply(a, b) = t.node() {
         if a == f && !out.contains(b) { out.push(b.clone()); }
         calls_in(a, f, out);
@@ -115,7 +115,7 @@ impl Prover<'_, '_> {
         let sized = |me: &mut Self, t: &Term, nt: &crate::write::Fact| for g in &sizes { let g = me.w.rule_sp(g, &[t]); let g = me.w.rule_mp(&g, &[nt]); me.know(&g); };
         sized(self, &t, &nk);
         // From 0 on every value is a number, and is worked out
-        let mut value = self.cx.iter().find(|e| t == number(0) && e.says.of::<2>("=").is_some_and(|[l, r]| *l == f.apply(&t) && r.as_number().is_some())).cloned();
+        let mut value = self.cx.iter().find(|e| t == number(0) && e.says.of::<2>("=").is_some_and(|[l, r]| *l == f.apply(&t) && !r.has(f))).cloned().and_then(|e| if e.says.split().1[1].as_number().is_some() { Some(e) } else { let v = self.as_value(&e)?; self.know(&v); Some(v) });
         for _ in 0..c {
             let g = self.w.rule_sp(rule, &[&t]);
             let g = self.w.rule_mp(&g, &[&nk]);
@@ -141,15 +141,26 @@ impl Prover<'_, '_> {
     /// f(4) = 24 from f(3) = 6 and f(3 + 1) = (3 + 1) f(3)
     fn next_value(&mut self, f: &Term, t: &Term, v: &crate::write::Fact, g: &crate::write::Fact) -> Try {
         let [l, r] = g.says.of("=")?;
-        let [_, v0] = v.says.of("=")?;
-        let (l, r, v0, u) = (l.clone(), r.clone(), v0.clone(), name("ua"));
+        let (l, r, u) = (l.clone(), r.clone(), name("ua"));
         let g = self.w.rule_rw("ua", &eq(&l, &r.swap(&f.apply(t), &u)), v, g);
-        let r = r.swap(&f.apply(t), &v0);
-        let c = number(Atoms::default().poly(&r)?.as_constant()?);
-        let e = self.w.rule_ri(&r, &c);
-        let g = self.w.rule_rw("ua", &eq(&l, &u), &e, &g);
+        let g = self.as_value(&g)?;
+        let c = g.says.split().1[1].clone();
         let e = self.w.rule_ri(&plus(t, &number(1)), &number(t.as_number()? + &Rat::one()));
         Some(self.w.rule_rw("ua", &eq(&f.apply(&u), &c), &e, &g))
+    }
+    /// l = 1/2 + 1/(2 + 1) with the number that comes out
+    fn as_value(&mut self, g: &crate::write::Fact) -> Try {
+        let [l, r] = g.says.of("=")?;
+        let (l, r) = (l.clone(), r.clone());
+        let (plain, steps) = self.divided_out(&r)?;
+        let g = steps.iter().fold(g.clone(), |g, (was, part, e)| self.w.rule_rw("uc", &eq(&l, &was.swap(part, &name("uc"))), e, &g));
+        let e = self.w.rule_ri(&plain, &number(Atoms::default().poly(&plain)?.as_constant()?));
+        Some(self.w.rule_rw("ua", &eq(&l, &name("ua")), &e, &g))
+    }
+    /// f(3) for a function with a rule, from f(0) on
+    pub(super) fn value_of(&mut self, f: &Term, n: &Term) -> Option<()> {
+        let rule = self.cx.iter().find(|r| r.says.binds("all").is_some_and(|(_, b)| b.of::<2>("=>").is_some_and(|[_, e]| e.of::<2>("=").is_some_and(|[l, _]| matches!(l.node(), Node::Apply(g, k) if g == f && k.of::<2>("+").is_some_and(|[_, o]| *o == number(1)))))))?.clone();
+        self.sum(f, &rule, n, &[])
     }
     /// f(s) = f(t), where s and t are the same number
     fn same_place(&mut self, f: &Term, s: &Term, t: &Term) {
@@ -159,7 +170,7 @@ impl Prover<'_, '_> {
         let g = self.w.rule_rw("ua", &eq(&l, &f.apply(&u)), &e, &r);
         self.know(&g);
     }
-    fn power(&mut self, b: &Term, n: &Term) -> Option<()> {
+    pub(super) fn power(&mut self, b: &Term, n: &Term) -> Option<()> {
         let mut a = Atoms::default();
         let p = a.poly(n)?;
         let c = p.terms().find(|t| t.0.iter().all(|e| *e == 0)).map_or(0, |t| t.1.to_i64().unwrap_or(-1));

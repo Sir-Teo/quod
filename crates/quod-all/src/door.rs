@@ -835,10 +835,9 @@ fn credits(s: &System, all: &[&Record]) -> Vec<Credit> {
     v
 }
 /// The proof files that belong to an answer: of the laws under its formula, or its own. A certificate keeps its file also where
-/// the question has a second reading that is refused
+/// the question has a second reading
 fn with_files(s: &System, p: &page::Page, mut page: Page) -> Page {
-    let mut some = p.answers.iter().filter_map(|a| Some((s.reader.table.at(a.reading.form?), a.line.record.value().ok()?)));
-    if let (Some((f, v)), None) = (some.next(), some.next()) {
+    if let Some((f, v)) = p.answers.iter().find_map(|a| Some((s.reader.table.at(a.reading.form?), a.line.record.value().ok()?))) {
         if p.answers.len() == 1 { crate::proofs::resting(f.entry, &mut page); }
         crate::proofs::certificate(f.area, f.name, v, &mut page);
     }

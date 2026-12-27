@@ -100,10 +100,11 @@ fn phrases(t: &str) -> String {
 /// ε and δ are longer than the names that a sentence takes, so they get short ones while it is read
 fn greek(t: &str) -> (String, Vec<(Arc<str>, Arc<str>)>) {
     let mut t = t.replace('ε', "epsilon").replace('δ', "delta").replace('ϵ', "epsilon");
+    if !t.contains("epsilon") { t = t.split_inclusive(|c: char| !c.is_alphanumeric()).map(|w| if w.strip_prefix("eps").is_some_and(|r| !r.starts_with(char::is_alphanumeric)) { w.replacen("eps", "epsilon", 1) } else { w.into() }).collect(); }
     let mut back = vec![];
     // `for every e > 0`: this e is a letter and not 2.718...
     let alone = |t: &str| t.char_indices().filter(|(k, c)| *c == 'e' && !t[..*k].ends_with(|c: char| c.is_alphanumeric()) && !t[k + 1..].starts_with(|c: char| c.is_alphanumeric() || c == '^')).map(|c| c.0).collect::<Vec<_>>();
-    if !t.contains("e^") && !t.contains("exp") && ["every ", "all ", "each ", "any ", "is ", "exists ", "number ", "numbers "].iter().any(|w| t.contains(&format!("{w}e >")) || t.contains(&format!("{w}e ")) && !w.starts_with("is")) {
+    if !t.contains("e^") && !t.contains("exp") && ["every ", "all ", "each ", "any ", "is ", "exists ", "number ", "numbers ", "real "].iter().any(|w| t.contains(&format!("{w}e >")) || t.contains(&format!("{w}e ")) && !w.starts_with("is")) {
         for k in alone(&t).into_iter().rev() { t.replace_range(k..k + 1, "epsilon"); }
         back.push(("epsilon".into(), "e".into()));
     }
