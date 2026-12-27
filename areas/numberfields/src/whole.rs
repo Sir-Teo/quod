@@ -158,6 +158,8 @@ pub fn solutions(cx: &mut Cx, a: &[Expr]) -> R {
     let sign = a[1].as_str().unwrap_or("any");
     let Some(least) = (match sign { "any" => Some(None), "positive" => Some(Some(1)), "nonnegative" => Some(Some(0)), _ => None }) else { return cx.refuse(No::Input, "Which numbers are wanted is said as \"any\", \"positive\" or \"nonnegative\"") };
     if let Some((v, c)) = linear(&a[0]) { if v.len() == 2 && v.iter().all(|x| !x.1.is_zero()) { return line(cx, a, &v, &c, least) } }
+    // Pell's equation and its relatives have a theory of their own
+    if least.is_none() { if let Some(p) = crate::read::pell(&a[0].to_string().replace("==", "=")) { return pell(cx, &[p]) } }
     let vars = Expr::list(a[0].variables());
     let limits: Vec<Expr> = least.map_or(vec![], |l| a[0].variables().into_iter().map(|x| Expr::call("GreaterEqual", vec![x, Expr::from(l)])).collect());
     let all = if limits.is_empty() { a[0].clone() } else { Expr::call("And", [a[0].clone()].into_iter().chain(limits).collect()) };
@@ -231,7 +233,7 @@ pub fn powers(cx: &mut Cx, a: &[Expr]) -> R {
 }
 fn represent(cx: &mut Cx, n: &Int, k: usize, p: u64) -> R<Vec<Vec<Int>>> {
     fn go(cx: &mut Cx, n: &Int, k: usize, p: u64, most: &Int, had: &mut Vec<Int>, out: &mut Vec<Vec<Int>>) -> R<()> {
-        cx.spend(30)?;
+        cx.spend(120 + n.bits() as u64 / 2)?;
         if k == 1 {
             let r = if n.is_zero() { Int::ZERO } else { n.root(p) };
             if &r.pow(p) == n && r <= *most { let mut v = had.clone(); v.push(r); if out.len() >= 10_000 { return cx.refuse(No::Unsupported, "There are more than 10,000 ways, too many for a list") } out.push(v) }

@@ -35,6 +35,12 @@ pub fn ask(cx: &mut Cx, text: &str, with: &[(&str, &Expr)]) -> R<Expr> {
     if let Some(v) = cx.quietly(&e, 40_000_000)? { return Ok(v) }
     match cx.attempt(&e, 40_000_000)? { Ok(e) => Ok(e), Err(why) => cx.refuse(No::Unsupported, why) }
 }
+/// Every entry by itself, because a list in which the letter is missing has the derivative 0 and no list of zeros.
+pub fn slope(cx: &mut Cx, f: &Expr, x: &Expr) -> R<Expr> {
+    if f.is_list() { return Ok(Expr::list(part(f).iter().map(|e| slope(cx, e, x)).collect::<R<_>>()?)) }
+    if !f.contains(x) { return Ok(Expr::from(0)) }
+    ask(cx, "D[ff, xx]", &[("ff", f), ("xx", x)])
+}
 pub fn zero(e: &Expr) -> bool {
     e.as_rat().is_some_and(|r| r.is_zero()) || e.as_real() == Some(0.0)
 }

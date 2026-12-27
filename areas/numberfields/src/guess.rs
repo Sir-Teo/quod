@@ -150,7 +150,8 @@ pub fn guess(cx: &mut Cx, a: &[Expr]) -> R {
     }
     if rows.is_empty() { return findings("FormulaGuess", a, format!("None of the {} short formulas that were tried gives {t}", h.tried), vec![("Formulas tried", Expr::from(h.tried as i64))]) }
     let luck = if chance < 0.01 { "Hardly any formula would fit so many digits by accident, and still this is no proof".to_string() }
-        else if chance < 1.0 { format!("Of numbers picked at random about one in {:.0} would be hit by some formula as well, so this may be right and may not be", 1.0 / chance) }
+        else if chance < 0.5 { format!("Of numbers picked at random about one in {:.0} would be hit by some formula as well, so this may be right and may not be", 1.0 / chance) }
+        else if chance < 2.0 { format!("Nearly every number with only {digits} digits is hit by some formula, so this may well be an accident. More digits tell") }
         else { format!("About {chance:.0} of the formulas that were tried fit these {digits} digits by accident alone, so more digits are needed to tell") };
     rows.push(("How good", s(luck)));
     findings("FormulaGuess", a, format!("Only a guess: {t} could be {first}"), rows)

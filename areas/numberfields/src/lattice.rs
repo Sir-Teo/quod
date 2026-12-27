@@ -40,8 +40,9 @@ fn lll(cx: &mut Cx, mut b: Vec<Row>) -> R<Option<Reduced>> {
     while k < n {
         cx.spend((20 * n * b[0].len()) as u64 + d[k].bits() as u64)?;
         let shorten = |b: &mut Vec<Row>, l: &mut Vec<Row>, d: &[Int], j: usize| {
+            // Exactly a half stays, as in most programs
+            if &l[k][j].abs() * &i(2) <= d[j + 1] { return }
             let q = near(&l[k][j], &d[j + 1]);
-            if q.is_zero() { return }
             for c in 0..b[k].len() { b[k][c] = &b[k][c] - &(&q * &b[j][c]) }
             l[k][j] = &l[k][j] - &(&q * &d[j + 1]);
             for c in 0..j { l[k][c] = &l[k][c] - &(&q * &l[j][c]) }
@@ -143,9 +144,9 @@ fn relation(cx: &mut Cx, x: &[Rat], p: u32) -> R<Option<Row>> {
     let b = (0..n).map(|k| (0..n).map(|j| i((j == k) as i64)).chain([(&(&x[k] * &Rat::from(ten.clone())) + &Rat::frac(1, 2)).floor()]).collect()).collect();
     let Some(r) = lll(cx, b)? else { return Ok(None) };
     let v = &r.b[0];
-    // Without a relation the entries are as long as p digits shared among n numbers
-    let size = v.iter().map(|x| x.bits()).max().unwrap_or(0) as f64 * std::f64::consts::LOG10_2;
-    Ok((size * (n as f64) < p as f64 - 4.0).then(|| { let v = v[..n].to_vec(); if v.iter().find(|x| !x.is_zero()).is_some_and(Int::is_neg) { v.iter().map(|x| -x).collect() } else { v } }))
+    // So many digits does it take to write the numbers down. If they are not many fewer than p, some would fit any number
+    let size: f64 = v.iter().map(|x| (2.0 * x.abs().to_f64() + 1.0).log10()).sum();
+    Ok((size < p as f64 - 4.0).then(|| { let v = v[..n].to_vec(); if v.iter().find(|x| !x.is_zero()).is_some_and(Int::is_neg) { v.iter().map(|x| -x).collect() } else { v } }))
 }
 fn exact(e: &Expr) -> bool {
     !e.any(&mut |t| matches!(t.node(), Node::Real(_) | Node::Dec(..)))
@@ -197,7 +198,8 @@ pub fn root_approximant(cx: &mut Cx, a: &[Expr]) -> R {
         return ask(cx, "Simplify[(ss Sqrt[bb^2 - 4 aa cc] - bb)/(2 aa)]", &[("ss", &Expr::from(if up { 1 } else { -1 })), ("aa", &c[2]), ("bb", &c[1]), ("cc", &c[0])]).and_then(done);
     }
     let x = Expr::sym("x");
-    let f = Expr::call("Plus", c.iter().enumerate().map(|(k, c)| Expr::call("Times", vec![c.clone(), Expr::call("Power", vec![x.clone(), Expr::from(k as i64)])])).collect());
+    let f = Expr::call("Plus", c.iter().enumerate().filter(|(_, c)| !c.is_int(0)).map(|(k, c)| match k { 0 => c.clone(), 1 => Expr::call("Times", vec![c.clone(), x.clone()]), _ => Expr::call("Times", vec![c.clone(), Expr::call("Power", vec![x.clone(), Expr::from(k as i64)])]) }).collect());
+    let f = ask(cx, "ff", &[("ff", &f)])?;
     let v = ask(cx, "Solve[ff == 0, xx, Reals]", &[("ff", &f), ("xx", &x)])?;
     let want = digits(cx, &a[0], 15)?.map_or(0.0, |x| x.0.to_f64());
     let all: Vec<Expr> = (0..v.len()).filter_map(|k| Some(v.at(k)?.at(0)?.args_of("Rule")?[1].clone())).collect();

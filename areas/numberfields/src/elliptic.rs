@@ -383,7 +383,7 @@ pub fn rank_bounds(cx: &mut Cx, a: &[Expr]) -> R {
         None => format!("The rank of {text} is at least {}. An upper bound is not known here", r.low),
     };
     let mut rest = vec![("At least", Expr::from(r.low as i64)), ("At most", r.high.map_or(s("not known"), |h| Expr::from(h as i64)))];
-    rest.push(("Why at least", s(if r.points.is_empty() { if r.low == 0 { "A rank is never below 0".into() } else { "Classes of points that were met while the curve was taken to a neighbour and back".to_string() } } else { format!("{} independent of each other: {}", if r.points.len() == 1 { "This point has infinitely many multiples and is" } else { "These points have infinitely many multiples and are" }, listed(&r.points.iter().take(r.low.max(1)).map(|p| ptext(&Some(p.clone()))).collect::<Vec<_>>())) })));
+    rest.push(("Why at least", s(if r.points.is_empty() { if r.low == 0 { "A rank is never below 0".into() } else { "Classes of points that were met while the curve was taken to a neighbour and back".to_string() } } else { format!("{}: {}", if r.points.len() == 1 { "This point has infinitely many multiples" } else { "These points have infinitely many multiples and are independent of each other" }, listed(&r.points.iter().take(r.low.max(1)).map(|p| ptext(&Some(p.clone()))).collect::<Vec<_>>())) })));
     rest.push(("Why at most", s(if r.high.is_some() { "The curve has a point of order 2. Counted were the classes that no prime and no sign excludes (descent by a 2-isogeny)" } else { "A bound from above is worked out only for curves with a point of order 2, and this one has none" })));
     findings("EllipticRankBounds", a, says, rest)
 }

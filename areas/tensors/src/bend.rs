@@ -24,9 +24,9 @@ pub fn said(e: &Expr) -> String {
 /// First, second and third derivative
 fn slopes(cx: &mut Cx, c: &Expr, t: &Expr) -> R<[Expr; 3]> {
     rough(cx, c);
-    let a = ask(cx, "D[cc, tt]", &[("cc", c), ("tt", t)])?;
-    let b = ask(cx, "D[cc, tt]", &[("cc", &a), ("tt", t)])?;
-    let d = ask(cx, "D[cc, tt]", &[("cc", &b), ("tt", t)])?;
+    let a = slope(cx, c, t)?;
+    let b = slope(cx, &a, t)?;
+    let d = slope(cx, &b, t)?;
     if part(&a).iter().all(zero) { return cx.refuse(No::Undefined, "This is one point and no curve") }
     Ok([a, b, d])
 }
@@ -55,6 +55,8 @@ fn winding(cx: &mut Cx, c: &Expr, t: &Expr) -> R<Expr> {
 }
 /// A formula at a place. Where the curve stops there, a value of the formula would say nothing.
 fn at(cx: &mut Cx, f: &Expr, t: &Expr, p: &Expr) -> R<Expr> {
+    // The root of a long number is taken apart into primes
+    if p.size() == 1 && p.as_int().is_some_and(|n| n.bits() > 40) { cx.spend(60_000_000)? }
     let v = ask(cx, "Simplify[ff]", &[("ff", &f.subst_raw(t, p))])?;
     if v.any(&mut |t| matches!(t.head_name(), Some("DirectedInfinity" | "Undefined")) || ["Indeterminate", "ComplexInfinity", "Infinity", "Undefined"].iter().any(|n| t.is_sym(n))) { return cx.refuse(No::Undefined, "This has no value there: the curve stops, has a corner or is not defined at this place") }
     Ok(v)
@@ -65,8 +67,8 @@ fn asked(e: &Expr) -> Option<&Expr> {
 /// Abs and a root of squares are explained in one line
 fn way(cx: &mut Cx, c: &Expr, t: &Expr) -> R<()> {
     if !cx.explains() { return Ok(()) }
-    let a = ask(cx, "D[cc, tt]", &[("cc", c), ("tt", t)])?;
-    let b = ask(cx, "D[cc, tt]", &[("cc", &a), ("tt", t)])?;
+    let a = slope(cx, c, t)?;
+    let b = slope(cx, &a, t)?;
     if let Some((_, f)) = graph(c) {
         cx.step("DerivativeOfCurve", f, part(&a)[1].clone());
         cx.step("DerivativeOfCurve", part(&a)[1].clone(), part(&b)[1].clone());

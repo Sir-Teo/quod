@@ -37,7 +37,7 @@ pub fn said(e: &Expr) -> String {
         let c = if i == j { g[i][j].clone() } else { put("2 gg", &[("gg", &g[i][j])]) };
         let d = |x: &Expr| format!("d{}", greek(x));
         let d = if i == j { format!("{}^2", d(&x[i])) } else { format!("{} {}", d(&x[i]), d(&x[j])) };
-        let t = greek(&c).replace("2*(-1", "2*(-1");
+        let t = greek(&c);
         let (minus, t) = match t.strip_prefix('-') { Some(r) if c.args_of("Plus").is_none() => (true, r.to_string()), _ => (false, t) };
         let t = if t == "1" { d } else if c.args_of("Plus").is_some() { format!("({t}) {d}") } else { format!("{t} {d}") };
         out += &match (out.is_empty(), minus) { (true, false) => t, (true, true) => format!("-{t}"), (false, false) => format!(" + {t}"), (false, true) => format!(" - {t}") };
@@ -65,10 +65,6 @@ fn times(v: &[&Expr]) -> Expr {
 fn minus(e: &Expr) -> Expr {
     times(&[&Expr::from(-1), e])
 }
-fn d(cx: &mut Cx, f: &Expr, x: &Expr) -> R<Expr> {
-    if !f.contains(x) { return Ok(Expr::from(0)) }
-    ask(cx, "D[ff, xx]", &[("ff", f), ("xx", x)])
-}
 fn list3(v: &[Vec<Vec<Expr>>]) -> Expr {
     Expr::list(v.iter().map(|m| list2(m)).collect())
 }
@@ -95,7 +91,7 @@ fn space(cx: &mut Cx, e: &Expr) -> R<Space> {
     let up = turned(cx, &g)?;
     let zeros = || vec![vec![vec![Expr::from(0); n]; n]; n];
     let mut dg = zeros();
-    for i in 0..n { for j in 0..=i { for k in 0..n { let v = d(cx, &g[i][j], &x[k])?; dg[i][j][k] = v.clone(); dg[j][i][k] = v } } }
+    for i in 0..n { for j in 0..=i { for k in 0..n { let v = slope(cx, &g[i][j], &x[k])?; dg[i][j][k] = v.clone(); dg[j][i][k] = v } } }
     let mut c = zeros();
     for (a, up) in up.iter().enumerate() { for i in 0..n { for j in 0..=i {
         let mut t = vec![];
@@ -119,7 +115,7 @@ impl Space {
         let n = self.n();
         let mut r = vec![vec![vec![vec![Expr::from(0); n]; n]; n]; n];
         for a in 0..n { for b in 0..n { for p in 0..n { for q in 0..p {
-            let mut t = vec![d(cx, &self.c[a][q][b], &self.x[p])?, minus(&d(cx, &self.c[a][p][b], &self.x[q])?)];
+            let mut t = vec![slope(cx, &self.c[a][q][b], &self.x[p])?, minus(&slope(cx, &self.c[a][p][b], &self.x[q])?)];
             for e in 0..n {
                 t.push(times(&[&self.c[a][p][e], &self.c[e][q][b]]));
                 t.push(times(&[&Expr::from(-1), &self.c[a][q][e], &self.c[e][p][b]]));
@@ -328,7 +324,7 @@ pub fn bianchi(cx: &mut Cx, a: &[Expr]) -> R {
     let n = m.n();
     let nabla = |cx: &mut Cx, e: usize, k: [usize; 4]| -> R<Expr> {
         let [a, b, c, q] = k;
-        let mut t = vec![d(cx, &r[a][b][c][q], &m.x[e])?];
+        let mut t = vec![slope(cx, &r[a][b][c][q], &m.x[e])?];
         for f in 0..n {
             t.push(times(&[&m.c[a][e][f], &r[f][b][c][q]]));
             t.push(times(&[&Expr::from(-1), &m.c[f][e][b], &r[a][f][c][q]]));

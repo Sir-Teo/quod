@@ -97,14 +97,18 @@ fn axis(cx: &mut Cx, v: &Expr) -> R<Vec<Expr>> {
     if zero(&l) { return cx.refuse(No::Undefined, "The zero vector is no axis: it has no direction") }
     Ok(part(&ask(cx, "Simplify[vv/ll]", &[("vv", v), ("ll", &l)])?))
 }
+/// The four numbers in decimals, in the two orders that programs use
+fn places(cx: &mut Cx, v: &[Expr]) {
+    let near: Vec<String> = v.iter().map(|x| value(cx, x).map_or(x.to_string(), |v| format!("{:.4}", v + 0.0))).collect();
+    cx.note(say!("The order is w, x, y, z with the plain number first: ({w}, {x}, {y}, {z}) in decimals. Unity, Godot, three.js, glTF and ROS write x, y, z, w: ({x}, {y}, {z}, {w})", w = near[0].clone(), x = near[1].clone(), y = near[2].clone(), z = near[3].clone()));
+}
 pub fn from_turn(cx: &mut Cx, a: &[Expr]) -> R {
     rough(cx, &a[0]);
     rough(cx, &a[1]);
     let u = axis(cx, &a[1])?;
     let v = part(&ask(cx, "Simplify[{Cos[tt/2], xx Sin[tt/2], yy Sin[tt/2], zz Sin[tt/2]}]", &[("tt", &a[0]), ("xx", &u[0]), ("yy", &u[1]), ("zz", &u[2])])?);
     if v.len() != 4 { return cx.refuse(No::Unsupported, "This could not be worked out with these numbers") }
-    let near: Vec<String> = v.iter().map(|x| value(cx, x).map_or(x.to_string(), |v| format!("{:.4}", v + 0.0))).collect();
-    cx.note(say!("The order is w, x, y, z with the plain number first: ({w}, {x}, {y}, {z}) in decimals. Unity, Godot, three.js, glTF and ROS write x, y, z, w: ({x}, {y}, {z}, {w})", w = near[0].clone(), x = near[1].clone(), y = near[2].clone(), z = near[3].clone()));
+    places(cx, &v);
     cx.note("If the thumb of the right hand points along the axis, the fingers show which way it turns. In it stands half of the angle");
     done(make(std::array::from_fn(|k| v[k].clone())))
 }
@@ -247,16 +251,29 @@ pub fn from_euler(cx: &mut Cx, a: &[Expr]) -> R {
         let mut v = [0; 4].map(Expr::from);
         v[0] = h[0].clone();
         v[n + 1] = h[1].clone();
-        q = work(cx, TIMES, &make(v), &q, &[])?;
+        // Roots inside of roots grow long, and nobody reads them: then in decimals
+        let (p, r) = (four(&make(v)), four(&q));
+        let with: Vec<(&str, &Expr)> = ["pw", "px", "py", "pz"].into_iter().zip(&p).chain(["qw", "qx", "qy", "qz"].into_iter().zip(&r)).collect();
+        let long = ask(cx, &format!("{{{}}}", TIMES.join(", ")), &with)?;
+        let mut v = part(&long);
+        if long.size() > 80 {
+            let near: Vec<f64> = v.iter().filter_map(|x| value(cx, x)).collect();
+            if near.len() == 4 { cx.rests_on(Basis::Machine); v = near.into_iter().map(Expr::real).collect() }
+        } else { v = part(&ask(cx, "Simplify[vv]", &[("vv", &long)])?) }
+        q = make(std::array::from_fn(|k| v[k].clone()));
     }
+    places(cx, &four(&q));
     let name = ["x", "y", "z"];
     cx.note(say!("Order: first about {i}, then about {j}, then about {k}, all about axes that stand still. That is the same as {k}, {j}, {i} about axes that turn along", i = name[i], j = name[j], k = name[k]));
     done(q)
 }
 pub fn to_euler(cx: &mut Cx, a: &[Expr]) -> R {
     let ([i, j, k], e) = order(cx, &a[1])?;
-    let q = turn(cx, &a[0])?;
-    let v: Vec<f64> = { let mut v = vec![]; for x in four(&q) { match value(cx, &x) { Some(x) => v.push(x), None => return cx.refuse(No::Unsupported, "This is worked out for numbers, and there are letters in this quaternion") } } v };
+    let mut v = vec![];
+    for x in four(&a[0]) { match value(cx, &x) { Some(x) => v.push(x), None => return cx.refuse(No::Unsupported, "This is worked out for numbers, and there are letters in this quaternion") } }
+    let n = v.iter().map(|x| x * x).sum::<f64>().sqrt();
+    if n == 0.0 { return cx.refuse(No::Undefined, "The quaternion 0 has no direction and is no turn") }
+    for x in &mut v { *x /= n }
     let (w, x) = (v[0], &v[1..]);
     // R = (w^2 - x.x) 1 + 2 x x^T + 2 w [x]
     let d = w * w - x.iter().map(|x| x * x).sum::<f64>();

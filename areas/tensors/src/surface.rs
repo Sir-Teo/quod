@@ -1,6 +1,6 @@
 //! How surfaces are curved: the two fundamental forms, the curvatures of Gauss, and the largest and smallest one.
 use crate::{metric::greek, read::plain, tool::*};
-use quod_area::{Cx, No, R};
+use quod_area::{say, Cx, No, R};
 use quod_expr::Expr;
 
 /// {{x, y, z}, {u, v}}: a point of space for every pair of letters
@@ -17,18 +17,25 @@ pub fn said(e: &Expr) -> String {
 }
 /// E, F, G and L, M, N with the normal that is the cross product of the two directions
 struct Forms { one: [Expr; 3], two: [Expr; 3] }
+/// The root of a square without the bars: worked out where what stands between them is positive, and that is said.
+fn positive(cx: &mut Cx, e: &Expr) -> Expr {
+    e.rebuild_with(&|_| None, &mut |t| match t.args_of("Abs") {
+        Some([f]) => { cx.note(say!("Worked out where {f} > 0. Where it is negative, the normal and with it the signs of the mean and the principal curvatures turn round", f = greek(f))); f.clone() }
+        _ => t,
+    })
+}
 fn forms(cx: &mut Cx, e: &Expr) -> R<Forms> {
     rough(cx, e);
     let (r, x) = (e.at(0).unwrap_or_else(Expr::null), part(&e.at(1).unwrap_or_else(Expr::null)));
-    let mut d = |f: &Expr, x: &Expr| ask(cx, "D[ff, xx]", &[("ff", f), ("xx", x)]);
-    let (p, q) = (d(&r, &x[0])?, d(&r, &x[1])?);
-    let (a, b, c) = (d(&p, &x[0])?, d(&p, &x[1])?, d(&q, &x[1])?);
+    let (p, q) = (slope(cx, &r, &x[0])?, slope(cx, &r, &x[1])?);
+    let (a, b, c) = (slope(cx, &p, &x[0])?, slope(cx, &p, &x[1])?, slope(cx, &q, &x[1])?);
     let dot = |cx: &mut Cx, u: &Expr, v: &Expr| ask(cx, "Simplify[uu.vv]", &[("uu", u), ("vv", v)]);
     let one = [dot(cx, &p, &p)?, dot(cx, &p, &q)?, dot(cx, &q, &q)?];
     let w = ask(cx, "Simplify[Cross[pp, qq]]", &[("pp", &p), ("qq", &q)])?;
     if part(&w).iter().all(zero) { return cx.refuse(No::Undefined, "This is no surface: its two directions are the same everywhere") }
     // The length of the normal is the root of E G - F^2
     let l = ask(cx, "Simplify[Sqrt[Simplify[ee gg - ff^2]]]", &[("ee", &one[0]), ("ff", &one[1]), ("gg", &one[2])])?;
+    let l = positive(cx, &l);
     let mut two = vec![];
     for v in [&a, &b, &c] { two.push(ask(cx, "Simplify[(uu.vv)/ll]", &[("uu", v), ("vv", &w), ("ll", &l)])?) }
     let two = [two[0].clone(), two[1].clone(), two[2].clone()];
@@ -66,6 +73,7 @@ fn both(cx: &mut Cx, f: &Forms, e: &Expr, p: &Expr) -> R<(Expr, Expr, [Expr; 2])
     let (k, h) = (f.gauss(cx)?, f.mean(cx)?);
     let (k, h) = (there(cx, k, e, p)?, there(cx, h, e, p)?);
     let r = ask(cx, "Simplify[Sqrt[Simplify[hh^2 - kk]]]", &[("hh", &h), ("kk", &k)])?;
+    let r = r.rebuild_with(&|_| None, &mut |t| match t.args_of("Abs") { Some([f]) => f.clone(), _ => t });
     let mut v = [ask(cx, "Simplify[hh + rr]", &[("hh", &h), ("rr", &r)])?, ask(cx, "Simplify[hh - rr]", &[("hh", &h), ("rr", &r)])?];
     if let (Some(a), Some(b)) = (value(cx, &v[0]), value(cx, &v[1])) { if a < b { v.swap(0, 1) } }
     Ok((k, h, v))

@@ -34,8 +34,9 @@ pub fn follow(cx: &mut Cx, a: &[Expr]) -> R {
     let (x, r, end) = run(cx, a)?;
     let n = x.len();
     if r.trusted_until < end * (1.0 - 1e-9) { return cx.refuse(No::Undefined, say!("The line can be followed only up to about {t}: there the coordinates or the metric stop having values", t = figure(r.trusted_until))) }
-    let y = r.solution.y_end();
-    let near: Vec<String> = x.iter().zip(y).map(|(x, y)| format!("{} = {}", greek(x), figure(*y))).collect();
+    // Less than the rounding on the way is 0
+    let y: Vec<f64> = r.solution.y_end().iter().map(|y| if y.abs() < 1e-13 { 0.0 } else { *y }).collect();
+    let near: Vec<String> = x.iter().zip(&y).map(|(x, y)| format!("{} = {}", greek(x), figure(*y))).collect();
     cx.note("The direction is given by the speeds of the coordinates, and the line is followed for that many units of its own even measure");
     findings("GeodesicEnd", a, format!("The straightest line arrives at {}", near.join(", ")), vec![("Coordinates", Expr::reals(y[..n].to_vec())), ("Direction there", Expr::reals(y[n..].to_vec()))])
 }

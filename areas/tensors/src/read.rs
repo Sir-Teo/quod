@@ -288,7 +288,7 @@ pub fn place(t: &str) -> Option<Expr> {
     Some(Expr::list(v)).filter(is_place)
 }
 pub fn is_place(e: &Expr) -> bool {
-    e.is_list() && e.len() == 2 && crate::tool::part(e).iter().all(plain)
+    e.is_sym("Automatic") || e.is_list() && e.len() == 2 && crate::tool::part(e).iter().all(plain)
 }
 
 // ---------- curves ----------
@@ -324,5 +324,5 @@ pub fn spot(t: &str) -> Option<Expr> {
     e.variables().is_empty().then_some(e)
 }
 pub fn is_spot(e: &Expr) -> bool {
-    plain(e)
+    plain(e) || e.is_sym("Automatic")
 }

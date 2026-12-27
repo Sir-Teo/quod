@@ -86,3 +86,4 @@ minim	sound	words	the value of a note in music has another name in the other Eng
 semibreve	sound	words	the value of a note in music has another name in the other English
 semiquaver	sound	words	the value of a note in music has another name in the other English
 far	clusters	colours	numbers in brackets are points; colours are asked for by their names or codes
+coordinates	tensors	maps	the metric or the Christoffel symbols of polar coordinates are asked, and not where a town lies

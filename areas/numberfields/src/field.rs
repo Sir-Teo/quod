@@ -509,3 +509,7 @@ pub fn gaussian_gcd(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("It is settled up to the factors 1, -1, i and -i; shown is the one with a positive real part and an imaginary part from 0 on");
     gexpr(cx, &x).and_then(done)
 }
+pub fn factor_in(cx: &mut Cx, a: &[Expr]) -> R {
+    if !matches!((if is_ring(&a[1]) { said_ring(&a[1]) } else { said(&a[1]) }).as_str(), "Z[i]" | "Q(i)") { return cx.refuse(No::Unsupported, "Numbers are taken apart only for the Gaussian integers Z[i]. Whether another ring has one way only to do it, and how a prime number splits there, can be asked") }
+    gaussian_factors(cx, &a[..1])
+}
