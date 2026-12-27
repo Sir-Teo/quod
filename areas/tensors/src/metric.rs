@@ -1,6 +1,6 @@
 //! Curvature from a metric: Christoffel symbols, the tensors of Riemann, Ricci and Einstein, invariants and geodesics.
 //!
-//! Conventions, those of Misner, Thorne and Wheeler: C^a_bc = g^ad (d_b g_dc + d_c g_db - d_d g_bc)/2,
+//! Conventions: C^a_bc = g^ad (d_b g_dc + d_c g_db - d_d g_bc)/2,
 //! R^a_bcd = d_c C^a_db - d_d C^a_cb + C^a_ce C^e_db - C^a_de C^e_cb, R_bd = R^a_bad. A sphere has positive curvature.
 use crate::tool::*;
 use quod_area::{say, Cx, No, R};
@@ -152,7 +152,7 @@ impl Space {
         }).collect()
     }
 }
-const INDEX: &str = "The first index is the upper one. Signs are those of Misner, Thorne and Wheeler, where a sphere has positive curvature";
+const INDEX: &str = "The first index is the upper one. The signs are those by which a sphere has positive curvature";
 /// Named entries as the rows of a result: all of them if they are few
 fn table(call: &str, a: &[Expr], none: String, some: String, v: Vec<(String, Expr)>) -> R {
     if v.is_empty() { return findings(call, a, none, vec![]) }
@@ -178,7 +178,7 @@ pub fn christoffel_table(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn riemann(cx: &mut Cx, a: &[Expr]) -> R {
     let m = space(cx, &a[0])?;
     let r = m.riemann(cx)?;
-    cx.note("The entry [[a, b, c, d]] is R^a_bcd = d_c C^a_db - d_d C^a_cb + C^a_ce C^e_db - C^a_de C^e_cb with the Christoffel symbols C");
+    cx.note("The entry [[a, b, c, d]] is R^a_bcd = d_c Γ^a_db - d_d Γ^a_cb + Γ^a_ce Γ^e_db - Γ^a_de Γ^e_cb");
     cx.note(INDEX);
     done(Expr::list(r.iter().map(|x| list3(x)).collect()))
 }
@@ -188,7 +188,7 @@ pub fn riemann_table(cx: &mut Cx, a: &[Expr]) -> R {
     let r = m.riemann(cx)?;
     let v = (0..n).flat_map(|a| (0..n).flat_map(move |b| (0..n).flat_map(move |c| (c + 1..n).map(move |d| (a, b, c, d))))).map(|(a, b, c, d)| (vec![a, b, c, d], &r[a][b][c][d])).collect();
     let v = m.named("R", 1, v);
-    cx.note("R^a_bcd = d_c C^a_db - d_d C^a_cb + C^a_ce C^e_db - C^a_de C^e_cb with the Christoffel symbols C, as Misner, Thorne and Wheeler write it");
+    cx.note("R^a_bcd = d_c Γ^a_db - d_d Γ^a_cb + Γ^a_ce Γ^e_db - Γ^a_de Γ^e_cb");
     table("RiemannTable", a, format!("The Riemann tensor of {} is 0: this space is flat", said(&a[0])), format!("The entries of the Riemann tensor of {} that are not 0; changing the last two indices changes the sign", said(&a[0])), v)
 }
 pub fn ricci(cx: &mut Cx, a: &[Expr]) -> R {

@@ -15,15 +15,9 @@ pub fn said(e: &Expr) -> String {
     if p[0] == x[0] && p[1] == x[1] { return format!("the surface z = {}", p[2]) }
     format!("the surface ({})", p.iter().map(greek).collect::<Vec<_>>().join(", "))
 }
-/// E, F, G and L, M, N with the normal that is the cross product of the two directions
-struct Forms { one: [Expr; 3], two: [Expr; 3] }
-/// The root of a square without the bars: worked out where what stands between them is positive, and that is said.
-fn positive(cx: &mut Cx, e: &Expr) -> Expr {
-    e.rebuild_with(&|_| None, &mut |t| match t.args_of("Abs") {
-        Some([f]) => { cx.note(say!("Worked out where {f} > 0. Where it is negative, the normal and with it the signs of the mean and the principal curvatures turn round", f = greek(f))); f.clone() }
-        _ => t,
-    })
-}
+/// E, F, G and L, M, N with the normal that is the cross product of the two directions. The length of the normal is a root
+/// of squares, and it is written without bars: that holds where what is in `up` is positive.
+struct Forms { one: [Expr; 3], two: [Expr; 3], up: Vec<Expr> }
 fn forms(cx: &mut Cx, e: &Expr) -> R<Forms> {
     rough(cx, e);
     let (r, x) = (e.at(0).unwrap_or_else(Expr::null), part(&e.at(1).unwrap_or_else(Expr::null)));
@@ -35,11 +29,12 @@ fn forms(cx: &mut Cx, e: &Expr) -> R<Forms> {
     if part(&w).iter().all(zero) { return cx.refuse(No::Undefined, "This is no surface: its two directions are the same everywhere") }
     // The length of the normal is the root of E G - F^2
     let l = ask(cx, "Simplify[Sqrt[Simplify[ee gg - ff^2]]]", &[("ee", &one[0]), ("ff", &one[1]), ("gg", &one[2])])?;
-    let l = positive(cx, &l);
+    let mut up = vec![];
+    let l = l.rebuild_with(&|_| None, &mut |t| match t.args_of("Abs") { Some([f]) => { if f.args_of("Cosh").is_none() { up.push(f.clone()) } f.clone() } _ => t });
     let mut two = vec![];
     for v in [&a, &b, &c] { two.push(ask(cx, "Simplify[(uu.vv)/ll]", &[("uu", v), ("vv", &w), ("ll", &l)])?) }
     let two = [two[0].clone(), two[1].clone(), two[2].clone()];
-    Ok(Forms { one, two })
+    Ok(Forms { one, two, up })
 }
 impl Forms {
     fn with(&self) -> [(&'static str, &Expr); 6] {
@@ -48,7 +43,12 @@ impl Forms {
     fn gauss(&self, cx: &mut Cx) -> R<Expr> {
         ask(cx, "Simplify[(ll nn - mm^2)/(ee gg - ff^2)]", &self.with())
     }
+    /// The curvature of Gauss is the same with either normal; what hangs on the normal says where it holds.
+    fn side(&self, cx: &mut Cx) {
+        for f in &self.up { cx.note(say!("Worked out where {f} > 0. Where it is negative, the normal and with it the signs of the mean and the principal curvatures turn round", f = greek(f))) }
+    }
     fn mean(&self, cx: &mut Cx) -> R<Expr> {
+        self.side(cx);
         ask(cx, "Simplify[(ee nn - 2 ff mm + gg ll)/(2 (ee gg - ff^2))]", &self.with())
     }
 }
@@ -90,7 +90,9 @@ pub fn first(cx: &mut Cx, a: &[Expr]) -> R {
     done(Expr::list(vec![Expr::list(vec![e, f.clone()]), Expr::list(vec![f, g])]))
 }
 pub fn second(cx: &mut Cx, a: &[Expr]) -> R {
-    let [e, f, g] = forms(cx, &a[0])?.two;
+    let f = forms(cx, &a[0])?;
+    f.side(cx);
+    let [e, f, g] = f.two;
     cx.note("The rows are (L, M) and (M, N). The normal is the cross product of the two directions in the order of their letters; with the other one all signs change");
     done(Expr::list(vec![Expr::list(vec![e, f.clone()]), Expr::list(vec![f, g])]))
 }

@@ -90,7 +90,7 @@ ricci scalar of the schwarzschild metric
 is ds^2 = dr^2 + r^2 dtheta^2 flat
 ```
 
-Metrics are known by name (sphere, polar coordinates, Schwarzschild, de Sitter, FLRW, hyperbolic plane and others), as `ds^2 = ...`, or as `Metric[{{1, 0}, {0, r^2}}, {r, theta}]`. Books differ in signs and in the order of indices. Here they are those of Misner, Thorne and Wheeler: the upper index stands first, time has the minus sign, and a sphere has positive curvature.
+Metrics are known by name (sphere, polar coordinates, Schwarzschild, de Sitter, FLRW, hyperbolic plane and others), as `ds^2 = ...`, or as `Metric[{{1, 0}, {0, r^2}}, {r, theta}]`. Books differ in signs and in the order of indices. Here the upper index stands first, time has the minus sign, and a sphere has positive curvature.
 
 - MetricFacts
 - ChristoffelTable

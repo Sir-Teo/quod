@@ -138,12 +138,13 @@ const METRICS: &[Known] = &[
     ("3-sphere|three-sphere|hypersphere|unit 3-sphere", &["1", "Sin[chi]^2", "Sin[chi]^2 Sin[theta]^2"], &["chi", "theta", "phi"]),
     ("hyperbolic plane|poincare half-plane|poincaré half-plane|poincare half plane|half-plane|upper half-plane|upper half plane", &["1/y^2", "1/y^2"], &["x", "y"]),
     ("poincare disk|poincaré disk|poincare disc|poincaré disc", &["4/(1 - x^2 - y^2)^2", "4/(1 - x^2 - y^2)^2"], &["x", "y"]),
-    ("minkowski|flat spacetime|special relativity", &["-1", "1", "1", "1"], &["t", "x", "y", "z"]),
+    ("minkowski|minkowski space|minkowski space-time|flat spacetime|special relativity", &["-1", "1", "1", "1"], &["t", "x", "y", "z"]),
     ("schwarzschild|black hole|a black hole", &["-(1 - 2 M/r)", "1/(1 - 2 M/r)", "r^2", "r^2 Sin[theta]^2"], &["t", "r", "theta", "phi"]),
     ("reissner-nordström|reissner-nordstrom|reissner nordstrom|reissner nordström|charged black hole", &["-(1 - 2 M/r + Q^2/r^2)", "1/(1 - 2 M/r + Q^2/r^2)", "r^2", "r^2 Sin[theta]^2"], &["t", "r", "theta", "phi"]),
     ("de sitter|de sitter space", &["-(1 - H^2 r^2)", "1/(1 - H^2 r^2)", "r^2", "r^2 Sin[theta]^2"], &["t", "r", "theta", "phi"]),
     ("anti-de sitter|anti de sitter|ads", &["-(1 + H^2 r^2)", "1/(1 + H^2 r^2)", "r^2", "r^2 Sin[theta]^2"], &["t", "r", "theta", "phi"]),
     ("flat flrw|flrw|friedmann|robertson-walker|friedmann-lemaitre-robertson-walker|flat friedmann|expanding universe", &["-1", "a[t]^2", "a[t]^2", "a[t]^2"], &["t", "x", "y", "z"]),
+    ("cone|a cone", &["1 + m^2", "u^2"], &["u", "phi"]),
     ("rindler|rindler space", &["-x^2", "1"], &["t", "x"]),
     ("morris-thorne|morris-thorne wormhole|wormhole|ellis wormhole", &["-1", "1", "b^2 + l^2", "(b^2 + l^2) Sin[theta]^2"], &["t", "l", "theta", "phi"]),
 ];
@@ -253,6 +254,8 @@ const SURFACES: &[Named] = &[
 pub fn surface(t: &str) -> Option<Expr> {
     let f = fold(&latin(t.trim()));
     let f = f.trim_start_matches("the ").trim_start_matches("a ").trim_start_matches("an ").trim_start_matches("surface ").trim_start_matches("of ").trim();
+    // A saddle z = x^2 - y^2 is named and written down
+    if let (Some(k), true) = (t.find("z ").or(t.find("z=")), f.contains('=')) { if k > 0 && t.is_char_boundary(k) && ["saddle", "paraboloid", "surface", "graph"].iter().any(|w| f.starts_with(w)) { return surface(&t[k..]) } }
     let unit = f.strip_prefix("unit ");
     let f = unit.unwrap_or(f);
     for (names, p, x, sizes) in SURFACES {
@@ -303,12 +306,18 @@ pub fn curve(t: &str) -> Option<Expr> {
     };
     let own = |t: &str, n: &[&str], v: &[Expr]| (v.is_empty() || v.len() == n.len()).then(|| n.iter().zip(v).fold(say(t), |e, (n, v)| e.subst_raw(&Expr::sym(n), v)));
     if let Some(v) = sized(&["circle"]) { return own("{r Cos[t], r Sin[t]}", &["r"], &v) }
-    if let Some(v) = sized(&["ellipse"]) { return own("{a Cos[t], b Sin[t]}", &["a", "b"], &v) }
+    if let Some(v) = sized(&["ellipse"]).filter(|_| !f.contains('=')) { return own("{a Cos[t], b Sin[t]}", &["a", "b"], &v) }
     if let Some(v) = sized(&["helix"]) { return own("{a Cos[t], a Sin[t], b t}", &["a", "b"], &v) }
     if let Some(v) = sized(&["cycloid"]) { return own("{r (t - Sin[t]), r (1 - Cos[t])}", &["r"], &v) }
     if f == "catenary" { return own("{x, c Cosh[x/c]}", &["c"], &[]) }
     if f == "parabola" { return own("{x, x^2}", &[], &[]) }
     let t = cut(t, &["helix", "spiral", "ellipse"]);
+    // x = 3 cos t, y = 2 sin t
+    let u = t.replace(" and ", ", ");
+    let v = split(&u, ',');
+    if v.len() > 1 && v.len() < 4 && v.iter().zip(["x", "y", "z"]).all(|(p, x)| p.split_once('=').is_some_and(|(l, _)| l.split('(').next().is_some_and(|l| l.trim() == x))) {
+        return Some(Expr::list(v.iter().map(|p| formula(p.split_once('=')?.1)).collect::<Option<_>>()?)).filter(bend::is_curve);
+    }
     if let Some(r) = inside(t).filter(|r| r.contains(',')) {
         return Some(Expr::list(split(r, ',').into_iter().map(formula).collect::<Option<_>>()?)).filter(bend::is_curve);
     }

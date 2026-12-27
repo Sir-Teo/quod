@@ -175,3 +175,9 @@ fn is_number(e: &Expr) -> bool {
 pub fn is_decimal(e: &Expr) -> bool {
     crate::guess::is_typed(e) || is_number(e)
 }
+/// 23, F_7, GF(7), Z/7Z
+pub fn prime(t: &str) -> Option<Expr> {
+    let t = cut(t, &["the", "prime", "field"]).trim();
+    let r = t.strip_prefix("Z/").and_then(|r| r.strip_suffix('Z')).or(t.strip_prefix("GF")).or(t.strip_prefix("F_")).or(t.strip_prefix('F')).unwrap_or(t).trim_matches(['(', ')', '{', '}', ' ']);
+    r.bytes().all(|c| c.is_ascii_digit()).then(|| Int::parse(r)).flatten().map(Expr::int)
+}

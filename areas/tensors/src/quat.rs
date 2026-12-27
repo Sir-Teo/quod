@@ -13,7 +13,7 @@ pub fn said(e: &Expr) -> String {
     let mut out = String::new();
     for (x, l) in a.iter().zip(["", "i", "j", "k"]) {
         if zero(x) { continue }
-        let t = match x.as_real() { Some(v) => figure(v), None => x.to_string() };
+        let t = match x.as_real() { Some(v) => figure(v), None => quod_expr::plain(x) };
         let (minus, t) = match t.strip_prefix('-') { Some(r) if x.args_of("Plus").is_none() => (true, r.to_string()), _ => (false, t) };
         let t = if x.args_of("Plus").is_some() && !l.is_empty() { format!("({t})") } else { t };
         let t = if l.is_empty() { t } else if t == "1" { l.to_string() } else { format!("{t} {l}") };
@@ -348,4 +348,7 @@ pub fn picture(cx: &mut Cx, a: &[Expr]) -> R {
     // The slider counts degrees
     p = p.slider("angle in degrees", d, [-180.0f64.max(-d.abs()), 360.0f64.max(d.abs())], &[("#", put("vv Pi/180", &[("vv", &Expr::sym("v"))]))]);
     done(p.say(say!("The axes x, y and z, and where a turn by {d} degrees takes them", d = figure(d))).done())
+}
+pub fn text(_: &mut Cx, a: &[Expr]) -> R {
+    done(Expr::str(said(&a[0])))
 }
