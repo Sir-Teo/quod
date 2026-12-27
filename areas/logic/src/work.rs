@@ -61,6 +61,10 @@ fn case(names: &[String], on: impl Fn(usize) -> bool) -> String {
     let v: Vec<String> = names.iter().enumerate().map(|(k, n)| format!("{n} is {}", if on(k) { "true" } else { "false" })).collect();
     match v.split_last() { Some((l, r)) if !r.is_empty() => format!("{} and {l}", r.join(", ")), _ => v.concat() }
 }
+/// "Either p or q" often means one of the two alone.
+fn or_both(cx: &mut Cx, s: &S) {
+    if matches!(s, S::Or(v) if v.len() == 2) { cx.note("\"Or\" is also true where both parts are. For one of the two and not both, write xor, or add: but not both") }
+}
 /// "true in 3 of 8 cases"
 fn often(r: &[bool]) -> String {
     let n = r.iter().filter(|b| **b).count();
@@ -94,6 +98,7 @@ pub fn table(cx: &mut Cx, a: &[Expr]) -> R {
     }
     let what = match r.iter().filter(|b| **b).count() { 0 => "so it can never be true: a contradiction", k if k == r.len() => "so it is always true: a tautology", _ => "so it depends on the letters" };
     cx.note(say!("The statement is {often}, {what}", often = often(&r), what));
+    or_both(cx, &s);
     done(Expr::call("Grid", vec![Expr::list(grid), Expr::call("Rule", vec![Expr::sym("Frame"), Expr::sym("All")]), Expr::call("Rule", vec![Expr::sym("Alignment"), Expr::sym("Center")])]))
 }
 
@@ -124,6 +129,7 @@ pub fn status(cx: &mut Cx, a: &[Expr]) -> R {
     let holds = match claim { "satisfiable" => yes.is_some(), c => c == kind };
     let count = if n <= ROWS { Some(all(cx, &s, n, ROWS)?) } else { None };
     let mut says = if claim.is_empty() { format!("It is {word}") } else { format!("{}: it is {word}", if holds { "Yes" } else { "No" }) };
+    or_both(cx, &s);
     let mut rest = vec![];
     if let Some(r) = &count { rest.push(("Cases", text(often(r)))) } else { says += ". A search looked at it, and a second program read its reasons" }
     if let Some(v) = &yes { if no.is_some() || claim == "satisfiable" { rest.push(("True for example if", text(case(&names, |k| v[k])))) } }

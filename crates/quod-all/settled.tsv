@@ -86,3 +86,5 @@ minim	sound	words	the value of a note in music has another name in the other Eng
 semibreve	sound	words	the value of a note in music has another name in the other English
 semiquaver	sound	words	the value of a note in music has another name in the other English
 far	clusters	colours	numbers in brackets are points; colours are asked for by their names or codes
+follows	logic	words	what follows from sentences is an argument; words are looked for by their letters
+therefore	logic	words	sentences with therefore are an argument; words are looked for by their letters

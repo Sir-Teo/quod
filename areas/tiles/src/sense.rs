@@ -209,6 +209,16 @@ pub fn show_tiles(cx: &mut Cx, a: &[Expr]) -> R {
         None => cx.refuse(No::Undefined, say!("The tiles of {t} make no rectangle: it is no product of two such factors with whole numbers", t = poly_text(v))),
     }
 }
+/// `SquareOfTiles[{1, 6, 0}]`: the bars go half to one side and half to the other, and small squares fill the corner.
+pub fn show_square(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.spend(60_000)?;
+    let Some([p, b, c]) = whole::<3>(&a[0]) else { return cx.refuse(No::Input, "This needs x² + b x + c with whole numbers") };
+    if p != 1 || !(2..=20).contains(&b) || b % 2 != 0 || c.abs() > 1_000_000 { return cx.refuse(No::Unsupported, "The square is laid for x² + b x + c with one x² and an even b from 2 to 20: half of the bars go to each side. CompleteTheSquare works it out for every b") }
+    let h = b / 2;
+    let rest = c - h * h;
+    cx.note(say!("{of} = (x + {h})² {sign} {rest}: the square takes {all} small squares, and there are {c}", of = poly_text([p, b, c]), h, sign = if rest < 0 { "-" } else { "+" }, rest = rest.abs(), all = h * h, c));
+    Ok(Out::Done(rectangle([1, b, h * h], [1, h, 1, h]).done()))
+}
 
 // ---------- the clock ----------
 const HOURS: [&str; 12] = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven"];

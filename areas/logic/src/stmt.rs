@@ -361,6 +361,10 @@ fn moved(s: &S, to: &[usize]) -> S {
 pub fn statement(t: &str) -> Option<Read> {
     read(t, None).filter(|r| !r.names.is_empty() || !matches!(r.is, S::Is(_)))
 }
+/// `(T or F) and (F -> T)`, with values alone
+pub fn settled(t: &str) -> Option<bool> {
+    read(t, None).filter(|r| r.names.is_empty() && r.is.size() > 1).map(|r| r.is.at(&|_| false))
+}
 /// `A ∪ (B \ C)`, `A union B`, `(A n B)'`. What is written out as `{1, 2}` is given to `set`, which says what it is called.
 pub fn sets(t: &str, set: &mut dyn FnMut(&str) -> Option<String>) -> Option<Read> {
     read(t, Some(set))

@@ -62,6 +62,13 @@ fn fractions() {
         assert_eq!(d, if x < y { "<" } else if x > y { ">" } else { "=" });
     } } } }
     for q in 2..=6 { for p in 1..=q { for s in 2..=6 { for r in 1..=s { let d = seen(parts::compared(&[[p, q], [r, s]])); assert_eq!(d.n("full part"), p + r); d.says(&format!("{p}/{q} {} {r}/{s}", parts::sign([p, q], [r, s]))); } } } }
+    for q in 1..=8i64 { for p in 0..=q { for s in 1..=8i64 { for r in 0..=s {
+        // The last bar has as much as the others together
+        let d = seen(parts::added(&[[p, q], [r, s]]).unwrap());
+        let all = d.ids.iter().filter(|i| i.starts_with("full part")).map(|i| i.rsplit(' ').next().unwrap().parse::<i64>().unwrap()).filter(|k| *k > 400).count() as i64;
+        assert_eq!(2 * all, d.n("full part"), "{p}/{q} + {r}/{s}");
+    } } } }
+    assert!(parts::added(&[[1, 2], [1, 4]]).unwrap().done().to_string().contains("2/4 + 1/4 = 3/4"));
     assert_eq!(parts::chain(&[[3, 4], [1, 2], [2, 4]]), "1/2 = 2/4 < 3/4");
     for q in 1..=12 { for p in 1..=q {
         let s = seen(parts::wall(12, Some([p, q])));
@@ -94,6 +101,26 @@ fn counting() {
             assert!(s.n("ten") >= b / 10 && s.n("one") >= b % 10);
         }
     } }
+    // Up to 999, with a hundred that is broken open where there is no ten
+    let bad = |p: Picture| p.done().args()[0].args().iter().filter(|x| x.args()[0].as_str() == Some("line") && x.args()[2].as_str() == Some("bad")).count() as i64;
+    for a in (100..1000).step_by(13).chain([100, 300, 500, 505, 900, 990, 999]) { for b in (0..1000).step_by(37).chain([1, 9, 10, 99, 167]) {
+        if a + b < 1000 { for step in 0..=count::sum_steps(a, b).len() as i64 { assert_eq!(worth(&seen(count::blocks_sum(a, b, step))), a + b, "{a} + {b}, {step}") } }
+        if b <= a {
+            let v = count::less_steps(a, b);
+            for step in 0..=v.len() as i64 { assert_eq!(worth(&seen(count::blocks_less(a, b, step))), a, "{a} - {b}, {step}") }
+            let [h, t, o] = v.last().unwrap().0;
+            assert!(h >= b / 100 && t >= b / 10 % 10 && o >= b % 10, "{a} - {b}");
+            assert_eq!(bad(count::blocks_less(a, b, 9)), 2 * (b / 100 + b / 10 % 10 + b % 10));
+        }
+    } }
+    assert_eq!(count::less_steps(300, 167).iter().map(|s| s.0).collect::<Vec<_>>(), [[3, 0, 0], [2, 10, 0], [2, 9, 10]]);
+    for a in -20..=20i64 { for b in -20..=20i64 {
+        let s = seen(count::charges(a, b));
+        assert_eq!(s.n("plus") - s.n("minus"), a + b);
+        if b < 0 { assert_eq!(count::signed(&format!("{a} + {b}")), Some(ints(&[a, b]))); assert_eq!(count::signed(&format!("{a} - {}", -b)), Some(ints(&[a, b]))); }
+    } }
+    for n in 0..=120 { for b in 1..=20 { assert_eq!(seen(count::shared(n, b)).n("counter"), n); } }
+    for n in 0..=60i64 { for b in 1..=9 { let t = count::shared_text(n, b); let v: Vec<i64> = t.split(|c: char| !c.is_ascii_digit()).filter_map(|x| x.parse().ok()).collect(); assert_eq!(v[0], v[1] * v[2] + v.get(3).unwrap_or(&0), "{t}"); } }
     for r in 1..=20 { for c in 1..=20 { let s = seen(count::array(r, c)); assert_eq!(s.n("dot"), r * c); assert_eq!(s.at(0), [c as f64, -r as f64]); } }
     for n in 0..=200 { assert_eq!(seen(count::tallies(n)).n("mark"), n); }
     for n in 1..=20 { for a in 0..=n { let s = seen(count::bond(n, a)); s.says(&format!("{a} + {} = {n}", n - a)); } }

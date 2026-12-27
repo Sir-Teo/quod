@@ -71,7 +71,7 @@ fn galois(q: (u64, u64), m: Option<&str>) -> Option<Expr> {
 pub fn domain(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches(['?', '.']).trim();
     if let Some(inner) = t.strip_prefix('(').and_then(|t| t.strip_suffix(')')).filter(|t| lead(t, &["mod"]).is_some()) { return domain(inner) }
-    let whole = |t: &str| Int::parse(t.trim()).filter(|n| *n > Int::ONE);
+    let whole = |t: &str| Int::parse(t.trim()).filter(|n| *n > Int::ZERO);
     if let Some(r) = lead(t, &["modulo ", "mod ", "mod", "modulus ", "with modulus ", "in arithmetic modulo ", "in mod "]) { return Some(modulo(Int::parse(r.trim()).filter(|n| !n.is_neg())?)) }
     let named = lead(t, &["over the ", "over ", "in the ", "in ", "on "]);
     let r = named.unwrap_or(t);
@@ -126,7 +126,7 @@ fn cut(t: &str) -> Option<(&str, Expr)> {
     let at = ["(mod", " mod ", ", mod ", " modulo ", " in gf", " over gf", " in f_", " over f_", " in z_", " over z_", " in z/", " over z/", " in the integers mod", " in the field", " in the rational", " in the real", " in the complex", " in q", " over q"].iter().filter_map(|w| low.rfind(w)).min()?;
     Some((t[..at].trim().trim_end_matches([',', '(']).trim(), domain(t[at..].trim_start_matches([',', ' ']))?))
 }
-const VERBS: &[&str] = &["solve the congruence ", "solve the equation ", "solve the system ", "solve for x: ", "solve for x ", "solve ", "find x such that ", "find x if ", "x with ", "x such that ", "all x with ", "all x such that ", "find all x such that ", "find all x with ", "find x with ", "find x: ", "what is x if ", "what are the solutions of ", "solutions of ", "solution of ", "for which x is ", "find all solutions of ", "find all solutions to ", "all solutions of ", "find the solutions of ", "such that ", "with ", "x if ", "x is ", "x: "];
+const VERBS: &[&str] = &["solve the congruence ", "solve the equation ", "solve the system of equations ", "solve the system of congruences ", "solve the system ", "solve for x: ", "solve for x ", "solve ", "find x such that ", "find x if ", "x with ", "x such that ", "all x with ", "all x such that ", "find all x such that ", "find all x with ", "find x with ", "find x: ", "what is x if ", "what are the solutions of ", "solutions of ", "solution of ", "for which x is ", "find all solutions of ", "find all solutions to ", "all solutions of ", "find the solutions of ", "such that ", "with ", "x if ", "x is ", "x: "];
 /// `3x = 4 mod 6`, `x^2 ≡ 2 (mod 7)`, `x + y = 3, x - y = 1 mod 5`
 pub fn congruence(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches(['?', '.']);
@@ -212,7 +212,8 @@ pub fn surd(t: &str) -> Option<Expr> {
         }
     }
     let e = quod_expr::parse(&s.replace('i', "I")).ok().map(|e| rebuilt(&e))?;
-    is_surd(&e).then_some(e)
+    // A plain number is read by others; one that a root turns out to be, as in Sqrt[4], has its polynomial all the same
+    (is_surd(&e) && e.as_rat().is_none()).then_some(e)
 }
 fn surd_text(t: &str) -> Option<String> {
     if t.contains(['s', 'c', '√']) { return surd(t).map(|e| e.to_string()) }
@@ -222,7 +223,7 @@ pub fn is_surd(e: &Expr) -> bool {
     fn built(e: &Expr) -> bool {
         e.as_rat().is_some() || e.is_sym("I") || matches!(e.head_name(), Some("Plus" | "Times" | "Power" | "Sqrt" | "Complex")) && !e.args().is_empty() && e.args().iter().all(built)
     }
-    e.as_rat().is_none() && built(e)
+    built(e)
 }
 
 #[cfg(test)]
@@ -234,7 +235,7 @@ mod tests {
         for (t, a) in [
             ("mod 7", "Domain[\"Modulo\", 7]"), ("modulo 6", "Domain[\"Modulo\", 6]"), ("(mod 7)", "Domain[\"Modulo\", 7]"), ("Z/7Z", "Domain[\"Modulo\", 7]"), ("in Z_12", "Domain[\"Modulo\", 12]"), ("GF(7)", "Domain[\"Modulo\", 7]"),
             ("GF(9)", "Domain[\"Field\", 3, {1, 0, 1}]"), ("over F_9", "Domain[\"Field\", 3, {1, 0, 1}]"), ("GF(2^3)", "Domain[\"Field\", 2, {1, 1, 0, 1}]"), ("GF(8) with x^3+x^2+1", "Domain[\"Field\", 2, {1, 0, 1, 1}]"), ("F_2[x]/(x^3+x^2+1)", "Domain[\"Field\", 2, {1, 0, 1, 1}]"),
-            ("the field with 9 elements", "Domain[\"Field\", 3, {1, 0, 1}]"), ("over the rationals", "Domain[\"Numbers\", \"Q\"]"), ("over Q", "Domain[\"Numbers\", \"Q\"]"), ("Q(sqrt 2)", "Domain[\"Numbers\", {Sqrt[2]}]"), ("over the real numbers", "Domain[\"Numbers\", \"R\"]"),
+            ("Z/1", "Domain[\"Modulo\", 1]"), ("the field with 9 elements", "Domain[\"Field\", 3, {1, 0, 1}]"), ("over the rationals", "Domain[\"Numbers\", \"Q\"]"), ("over Q", "Domain[\"Numbers\", \"Q\"]"), ("Q(sqrt 2)", "Domain[\"Numbers\", {Sqrt[2]}]"), ("over the real numbers", "Domain[\"Numbers\", \"R\"]"),
             ("Q", "-"), ("C", "-"), ("GF(6)", "Domain[\"Field\", 6]"), ("mod x", "-"), ("France", "-"), ("F16", "-"), ("modern", "-"), ("field of wheat", "-"),
         ] { assert_eq!(said(domain(t)), a, "{t}") }
     }

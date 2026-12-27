@@ -26,6 +26,9 @@ const LAWS: &[(&str, &[&str], &str)] = &[
     ("principle of explosion|ex falso quodlibet|explosion principle", &["p; not p / q"], "From a contradiction everything follows"),
     ("reductio ad absurdum|proof by contradiction", &["not p implies q; not p implies not q / p"], "What leads to a contradiction is false, so its opposite is true"),
     ("Peirce's law|peirces law|peirce law", &["((p implies q) implies p) implies p"], "It holds although no \"not\" is in it"),
+    ("if and only if|biconditional|biconditional statement", &["(p iff q) iff ((p implies q) and (q implies p))"], "\"p if and only if q\" says two things at once: if p, then q, and if q, then p. It is true where both are true or both are false"),
+    ("exclusive or|exclusive disjunction", &["(p xor q) iff ((p or q) and not (p and q))"], "One of the two and not both. The \"or\" of logic allows both, unless somebody adds \"but not both\""),
+    ("inclusive or", &["(p or q) iff not (not p and not q)"], "At least one of the two, and perhaps both. This is what \"or\" means in logic"),
     ("consensus theorem|consensus law", &["(p and q) or (not p and r) or (q and r) iff (p and q) or (not p and r)"], "The part q ∧ r can go: whether p is true or false, one of the other two covers it"),
 ];
 fn row(t: &str) -> Option<&'static (&'static str, &'static [&'static str], &'static str)> {
@@ -35,7 +38,7 @@ fn row(t: &str) -> Option<&'static (&'static str, &'static [&'static str], &'sta
 }
 pub fn read(t: &str) -> Option<Expr> {
     // "resolution" alone is one of a screen
-    if matches!(t.trim().to_lowercase().as_str(), "resolution" | "explosion principle" | "de morgan" | "idempotence") { return None }
+    if matches!(t.trim().to_lowercase().as_str(), "resolution" | "explosion principle" | "de morgan" | "idempotence" | "if and only if") { return None }
     row(t).map(|l| Expr::call("LogicLaw", vec![text(name(l.0))]))
 }
 pub fn known(t: &str) -> Option<Expr> {
@@ -52,6 +55,21 @@ pub fn is(e: &Expr) -> bool {
 }
 pub fn is_call(e: &Expr) -> bool {
     e.args_of("LogicLaw").is_some()
+}
+/// The law or the mistake of this form, whatever the letters are and in whatever order things are given.
+pub fn called(given: &[stmt::S], end: &stmt::S, n: usize) -> Option<&'static str> {
+    use stmt::S;
+    if n > 3 { return None }
+    let part = |t: &str| stmt::statement(t).map(|r| r.is.expr(&r.names));
+    let ways: &[&[usize]] = match n { 1 => &[&[0]], 2 => &[&[0, 1], &[1, 0]], _ => &[&[0, 1, 2], &[0, 2, 1], &[1, 0, 2], &[1, 2, 0], &[2, 0, 1], &[2, 1, 0]] };
+    LAWS.iter().find(|l| l.1.iter().filter_map(|s| s.split_once(" / ")).any(|(g, c)| {
+        let g: Vec<&str> = g.split("; ").collect();
+        g.len() == given.len() && ways.iter().any(|w| {
+            let names: Vec<String> = w.iter().map(|k| ["p", "q", "r"][*k].to_string()).collect();
+            let own = |s: &S| s.expr(&names);
+            g.iter().all(|t| part(t).is_some_and(|t| given.iter().any(|s| own(s) == t))) && part(c) == Some(own(end))
+        })
+    })).map(|l| name(l.0))
 }
 /// The statement that has to be always true, and how it is written.
 fn whole(s: &str) -> Option<(bool, String)> {

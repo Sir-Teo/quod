@@ -53,9 +53,11 @@ pub struct Points {
     pub x: Vec<Vec<f64>>,
     pub who: Vec<String>,
 }
+/// A missing number is none here, and `points` leaves out its point.
 fn coordinates(e: &Expr) -> Option<Vec<f64>> {
-    if !e.is_list() { return num(e).map(|x| vec![x]) }
-    if e.is_empty() { None } else { (0..e.len()).map(|k| num(&e.at(k)?)).collect() }
+    let one = |e: &Expr| if e.head_name() == Some("Missing") { Some(f64::NAN) } else { num(e) };
+    if !e.is_list() { return one(e).map(|x| vec![x]) }
+    if e.is_empty() { None } else { (0..e.len()).map(|k| one(&e.at(k)?)).collect() }
 }
 /// The points of a list, with their names if they are written as rules.
 fn listed(e: &Expr) -> Option<Points> {
@@ -79,7 +81,16 @@ pub fn is_points(e: &Expr) -> bool {
 /// The points, and from a table its columns of numbers. A row with a gap is left out, which is said.
 pub fn points(cx: &mut Cx, e: &Expr) -> R<Points> {
     cx.spend(20 * e.size())?;
-    if let Some(p) = listed(e) { return Ok(p) }
+    if let Some(mut p) = listed(e) {
+        let whole: Vec<usize> = (0..p.x.len()).filter(|k| p.x[*k].iter().all(|x| !x.is_nan())).collect();
+        if whole.len() < p.x.len() {
+            if whole.len() < 2 { return cx.refuse(No::Input, "Fewer than two points have all their numbers") }
+            cx.note(say!("{n} of {all} points have a missing number and were left out", n = p.x.len() - whole.len(), all = p.x.len()));
+            p.x = whole.iter().map(|k| p.x[*k].clone()).collect();
+            if !p.who.is_empty() { p.who = whole.iter().map(|k| p.who[*k].clone()).collect() }
+        }
+        return Ok(p)
+    }
     let Some(t) = Table::of(e) else { return cx.refuse(No::Input, "This needs points with equally many numbers each, such as {{1, 2}, {3, 5}}, or a table with columns of numbers") };
     let c: Vec<_> = t.columns.iter().filter_map(|c| Some((c, c.numbers()?))).collect();
     if c.is_empty() { return cx.refuse(No::Input, "The table has no column of numbers") }
