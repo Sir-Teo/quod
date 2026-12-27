@@ -76,8 +76,8 @@ fn reason(cx: &mut Cx, s: &System, ps: &[Poly], w: &Poly, v: &Expr) -> R<Option<
     let f = w.sub(&Poly::constant(r));
     let Some((q, rest)) = Basis::new(ps, s.vars(), Order::Grevlex, LIMIT, true).and_then(|b| b.written(&f)) else { return Ok(None) };
     if !rest.is_zero() || !proves(&f, &q, ps) { return Ok(None) }
-    let t = written(cx, s, &q, ps)?;
-    Ok((t.chars().count() < 160).then(|| format!("{} = {t}, and each of the given equations makes its bracket 0", s.show(&f))))
+    let (l, t) = (s.value(cx, &f)?, written(cx, s, &q, ps)?);
+    Ok((t.chars().count() < 160).then(|| format!("{l} = {t}, and each of the given equations makes its bracket 0")))
 }
 /// Does the sum of the products give `f`? Multiplied out once more, apart from the way it was found.
 pub fn proves(f: &Poly, q: &[Poly], ps: &[Poly]) -> bool {

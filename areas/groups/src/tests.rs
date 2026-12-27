@@ -4,8 +4,8 @@ use crate::finite::{self, Finite};
 use crate::named::{self, build, formula, Group};
 use crate::perm::{self, then, Perm};
 use crate::{colour, puzzle};
-use quod_area::{Basis, Cx, Host, No, Say, Solved, Source, Stop, R};
-use quod_expr::Expr;
+use quod_area::{Basis, Cx, Host, No, Say, Solved, Stop, R};
+use quod_expr::{Expr, Source};
 use quod_num::Int;
 use std::collections::{BTreeSet, HashMap, VecDeque};
 

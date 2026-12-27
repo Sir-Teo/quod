@@ -1,8 +1,8 @@
 //! Random equations with solutions that are known, because they were chosen first.
 use crate::system::{call, System};
 use crate::value;
-use quod_area::{Basis, Cx, Host, No, Say, Solved, Source, Stop, R};
-use quod_expr::Expr;
+use quod_area::{Basis, Cx, Host, No, Say, Solved, Stop, R};
+use quod_expr::{Expr, Source};
 use quod_poly::{groebner::{Basis as Groebner, Order}, Poly};
 use quod_num::Rat;
 
@@ -42,7 +42,8 @@ fn what_is_left_holds_for_the_points() {
 }
 #[test]
 fn factors_multiply_out() {
-    let cx = &mut Cx::new(&mut Plain);
+    let mut host = Plain;
+    let cx = &mut Cx::new(&mut host);
     let read = |s: &mut System, t: &str| s.poly(cx, &quod_expr::parse(t).unwrap()).ok().unwrap();
     let mut s = System::letters(&[Expr::sym("x"), Expr::sym("y")]);
     let ps = [read(&mut s, "x^2 + y^2 - 5"), read(&mut s, "x y - 2")];
@@ -54,12 +55,13 @@ fn factors_multiply_out() {
 #[test]
 fn angles_have_one_unit() {
     // cos 2t = c^2 - s^2 with the unit t, and with 1/2 t and 1/3 t the unit is 1/6
-    let cx = &mut Cx::new(&mut Plain);
-    let e = |t: &str| quod_expr::parse(t).unwrap().rebuild(&|_| false, &mut |t| match t.args_of("Divide") { Some([a, b]) => call("Times", vec![Expr::frac(1, b.as_i64().unwrap_or(1)), a.clone()]), _ => t });
+    let mut host = Plain;
+    let cx = &mut Cx::new(&mut host);
+    let e = |f: &str, n: i64| call(f, vec![call("Times", vec![Expr::frac(1, n), Expr::sym("t")])]);
     let mut s = System::default();
-    s.survey(cx, &[e("Cos[t/2]"), e("Sin[t/3]")]).ok().unwrap();
+    s.survey(cx, &[e("Cos", 2), e("Sin", 3)]).ok().unwrap();
     assert_eq!(s.angle.as_ref().map(|a| a.1.clone()), Some(&Rat::from(1) / &Rat::from(6)));
-    let p = s.poly(cx, &e("Cos[t/2]")).ok().unwrap();
+    let p = s.poly(cx, &e("Cos", 2)).ok().unwrap();
     // cos 3u = c^3 - 3 c s^2
     assert_eq!(at(&p, &[Rat::from(2), Rat::from(5)]), Rat::from(8 - 3 * 2 * 25));
 }
