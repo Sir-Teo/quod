@@ -69,7 +69,7 @@ fn read(text: &str) -> Option<Rule> {
         let sign = [("<=", Rel::Le), (">=", Rel::Ge), ("≤", Rel::Le), ("≥", Rel::Ge), ("<", Rel::Lt), (">", Rel::Gt), ("=", Rel::Eq)].iter().find_map(|(s, rel)| c.split_once(s).map(|(l, r)| (l.trim(), r.trim(), *rel)));
         let (l, r) = match &sign { Some((l, r, _)) => (*l, *r), None => c.split_once(" is ").map(|(l, r)| (l.trim(), r.trim()))? };
         let (a, at) = l.split_once('_')?;
-        if a.len() != 1 || !a.starts_with(|c: char| c.is_ascii_alphabetic()) || name_.as_ref().is_some_and(|o| o != a) || a == n || VALUES.contains(&a) || TERMS.contains(&a) { return None }
+        if a.len() != 1 || !a.starts_with(|c: char| c.is_ascii_alphabetic()) || name_.as_ref().is_some_and(|o| o != a) || a == n { return None }
         name_ = Some(a.into());
         if let (Ok(k), Some((_, _, Rel::Eq))) = (at.parse::<i64>(), &sign) {
             if from.is_some() || step.is_some() { return None }
@@ -81,8 +81,10 @@ fn read(text: &str) -> Option<Rule> {
         // The terms in it as letters of their own, and how far each is from n
         let formula = |t: &str| -> Option<(Expr, Vec<i64>)> {
             let (mut out, mut rest, mut list) = (String::new(), t, vec![]);
+            // u, v and y stand for the terms from here on, so nobody else may use them
+            let mine = |t: &str| t.contains(['u', 'v', 'y']);
             while let Some(k) = rest.find(&format!("{a}_")) {
-                if rest[..k].ends_with(char::is_alphabetic) { return None }
+                if rest[..k].ends_with(char::is_alphabetic) || mine(&rest[..k]) { return None }
                 let tail = &rest[k + 2..];
                 let end = if tail.starts_with('(') { tail.find(')')? + 1 } else { 1 };
                 let s = shift(&tail[..end])?;
@@ -91,6 +93,7 @@ fn read(text: &str) -> Option<Rule> {
                 if list.len() > 2 { return None }
                 rest = &tail[end..];
             }
+            if mine(rest) { return None }
             let e = sentence::formula(&(out + rest))?;
             symbols(&e).iter().all(|s| **s == *n || TERMS.contains(&&**s)).then_some((e, list))
         };
@@ -160,6 +163,8 @@ fn numbers(t: Term) -> Term {
 fn file(r: &Rule, reading: &str) -> Option<crate::File> {
     // The names in a file are small: capital letters are those of sums and of n!
     let small = r.a.to_ascii_lowercase();
+    // q and w stand for the values here, so a sequence with such a name gets another one in the file
+    let small = if VALUES.contains(&&*small) { "a".to_string() } else { small };
     if small == r.n || !may_be_letter(&small) { return None }
     let (f, n, from, one, order) = (name(&small), name(&r.n), number(r.start), number(1), r.firsts.len() as i64);
     let mut l = Lower::new([&*r.n, VALUES[0], VALUES[1], &small].map(Into::into).to_vec());

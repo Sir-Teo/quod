@@ -78,6 +78,24 @@ for every epsilon > 0 there is N such that for all n > N: 1/n < epsilon
 the limit of (n+1)/n as n goes to infinity is 1
 ```
 
+```ask
+(-1)^n has no limit
+```
+
+```ask
+the limit of 2^n/n! is 0
+```
+
+Say which kind of number you mean. Without that, some sentences are true for one kind and false for another, and Quod asks back.
+
+```ask
+every number has a square root
+```
+
+```ask
+every positive number has a square root
+```
+
 ## Functions, powers and logarithms
 
 ```ask
@@ -107,6 +125,32 @@ n! > 2^n for all n >= 4
 ```ask
 if a_1 = 1 and a_(n+1) = 2 a_n + 1 then a_n = 2^n - 1
 ```
+
+A rule may look back at two terms. Then the proof supposes the claim for two neighbours.
+
+```ask
+if F(1) = 1, F(2) = 1 and F(n+2) = F(n+1) + F(n) then F(n) < 2^n for every n >= 1
+```
+
+A long sum that stays below a number is harder than it looks, because the claim alone does not carry over from one number to the next. The proof shows a little more: how much room is left.
+
+```ask
+1 + 1/2 + 1/4 + ... + 1/2^n < 2
+```
+
+## Sine and cosine
+
+A proof does not know what an angle is. It takes seven facts about sine and cosine as given, among them the addition formulas and sin²x + cos²x = 1, and shows what follows from them. So the answer is called **follows**, and the file names what it rests on.
+
+```ask
+prove that sin(2x) = 2 sin(x) cos(x)
+```
+
+```ask
+is it true that sin(x + y) = sin(x) + sin(y)
+```
+
+The second one is refused with rounded values of sine. That is a check, not a proof, and the answer says so.
 
 ## A rule or an equation?
 
@@ -197,7 +241,7 @@ The part of Quod that finds proofs is large and may have faults. It doesn't matt
 ## What it can't do
 
 - **Not a no.** "I can't tell" means that neither a proof nor a counterexample was found. The statement may still be true.
-- Statements can use numbers, letters, plus, minus, times, division, whole powers, equal, less and greater, whole and natural numbers, divisibility, square roots, absolute values, primes, and sums such as 1 + 2 + ... + n. Factorials, e^x, ln x, functions and limits are there too. **Sine and cosine are not there yet.** Powers with a letter in the exponent are read for natural exponents. Derivatives, long sums and sets have files too, see the guide about certificates. Well-known statements about triangles, circles and lines have proofs with coordinates; for others see the guide about constructions.
+- Statements can use numbers, letters, plus, minus, times, division, whole powers, equal, less and greater, whole and natural numbers, divisibility, square roots, absolute values, primes, and sums such as 1 + 2 + ... + n. Factorials, e^x, ln x, functions and limits are there too. About sine and cosine it knows the addition formulas and what follows from them, but not their values at 30° or that sin x is below x. Powers with a letter in the exponent are read for natural exponents. Derivatives, long sums and sets have files too, see the guide about certificates. Well-known statements about triangles, circles and lines have proofs with coordinates; for others see the guide about constructions.
 - It finds proofs of the kind that fit on a page at school. It does not find what mathematicians need years for.
 - Numbers from the world, such as a population, can't be proved. A source says them.
 

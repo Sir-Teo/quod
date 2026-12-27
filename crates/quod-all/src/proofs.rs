@@ -250,7 +250,15 @@ fn page(s: &System, t: &str, j: Judged) -> Page {
                 _ if said.condition == Some(false) && st.is_some_and(quod_prove::hollow) => answer("Proved, but it says nothing", vec![line(st, &j.reading), "No numbers fit these conditions, and from what never holds everything follows".into()], grade, "A separate checker accepted the proof file below", vec![]),
                 _ => answer("Proved", vec![line(st, &j.reading)], grade, "A separate checker accepted the proof file below", vec![]),
             };
-            if said.condition == Some(false) && p.answer.as_ref().is_some_and(|a| a.lines.len() < 2) { p.cards.push(Card::new("notes", "Notes", Body::Notes(vec![if st.is_some_and(|s| s.has(FACTORIAL)) { "In the file n! is any function F with F(0) = 1 and F(k + 1) = (k + 1) F(k), where k is a natural number. The factorial is such a function. The file supposes this, and the checker says so" } else { "No numbers were found that fit the conditions. If there are none, this says nothing" }.into()]))); }
+            if said.condition == Some(false) && p.answer.as_ref().is_some_and(|a| a.lines.len() < 2) {
+                // n! in a limit has no statement of its own, and the reading holds it
+                let factorial = st.map_or(j.reading.contains('!'), |s| s.has(FACTORIAL));
+                let note = if factorial { "In the file n! is any function F with F(0) = 1 and F(k + 1) = (k + 1) F(k), where k is a natural number. The factorial is such a function. The file supposes this, and the checker says so" }
+                    else if j.reading.starts_with("for every sequence with ") { "The file supposes that there is such a sequence. There is one, because the rule gives every next term from those before it" }
+                    else if st.is_some_and(|s| s.given.is_empty() && s.has(DOTS)) { "In the file the sum is any function S that begins with the first term and gets the next one added at every step. The sum with dots is such a function. The file supposes this, and the checker says so" }
+                    else { "No numbers were found that fit the conditions. If there are none, this says nothing" };
+                p.cards.push(Card::new("notes", "Notes", Body::Notes(vec![note.into()])));
+            }
             if !f.notes.is_empty() { p.cards.push(Card::new("steps", "Why", Body::Steps(f.notes.iter().map(Step::words).collect()))); }
             p.cards.push(taken(f));
         }

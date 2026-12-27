@@ -22,6 +22,7 @@ pub mod sets;
 pub mod sheet;
 pub mod statement;
 pub mod term;
+mod truths;
 pub mod ways;
 pub mod worked;
 pub mod write;

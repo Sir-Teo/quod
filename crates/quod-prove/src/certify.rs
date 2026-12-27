@@ -35,6 +35,8 @@ pub fn answer(e: &Expr) -> Result<Expr, String> {
         "derivative" => derivative(&of(1)?, &of(2)?, &of(3)?)?,
         "sum" => sum(&of(1)?, &of(2)?, &of(3)?, &of(4)?)?,
         "limit" => limit(&of(1)?, &of(2)?, &of(3)?, a.get(4)).map(|(_, s, f)| (s, f))?,
+        "always true" => crate::truths::always(&of(1)?)?,
+        "solutions" => solutions(&of(1)?, &of(2)?, &of(3)?)?,
         "balance" => balance(&fraction(&of(1)?)?, &fraction(&of(2)?)?, times_of(&of(3)?)?, &fraction(&of(4)?)?, a.get(5).map(fraction).transpose()?)?,
         "at least once" => at_least_once(&fraction(&of(1)?)?, times_of(&of(2)?)?)?,
         "birthdays" => birthdays(times_of(&of(1)?)?)?,
@@ -63,6 +65,22 @@ fn of_judged(j: Judged, t: &str) -> Made {
         Outcome::CannotTell(m) => Err(format!("No proof was found. {m}")),
         _ => Err("No proof was found.".into()),
     }
+}
+/// That equations hold for these values and for no others. `solved`: a list of solutions, each a list of values in the order of the letters
+fn solutions(equations: &Expr, letters: &Expr, solved: &Expr) -> Made {
+    let hard = || "A certificate needs equations with +, -, * and /, and solutions that are fractions.".to_string();
+    let names: Vec<Arc<str>> = letters.args().iter().map(|x| x.as_sym().map(|s| s.name().into())).collect::<Option<_>>().ok_or_else(hard)?;
+    let both = |mut v: Vec<Claim>| if v.len() == 1 { v.remove(0) } else { Claim::And(v) };
+    let all = both(equations.args().iter().map(|e| e.args_of("Equal").filter(|a| a.len() == 2).map(|a| Claim::Rel(Rel::Eq, a[0].clone(), a[1].clone()))).collect::<Option<Vec<_>>>().filter(|v| !v.is_empty()).ok_or_else(hard)?);
+    let mut ways = vec![];
+    for s in solved.args() {
+        let v: Vec<Claim> = names.iter().zip(s.args()).map(|(n, v)| Some(Claim::Rel(Rel::Eq, Expr::sym(n), Expr::rat(v.as_rat()?)))).collect::<Option<_>>().ok_or_else(hard)?;
+        if v.len() != names.len() { return Err(hard()) }
+        ways.push(both(v));
+    }
+    let claim = match ways.len() { 0 => Claim::Not(Box::new(all)), 1 => Claim::Iff(Box::new(all), Box::new(ways.remove(0))), _ => Claim::Iff(Box::new(all), Box::new(Claim::Or(ways))) };
+    let s = Statement { there: false, letters: names.into_iter().map(|name| Letter { name, sort: Sort::Real }).collect(), given: vec![], added: 0, claim };
+    of_judged(settle(s, true), "")
 }
 /// 0.05 means 5/100, as it is written
 fn fraction(e: &Expr) -> Result<Rat, String> { e.as_rat().or_else(|| if e.is_number() { Rat::parse(&e.to_string()) } else { None }).ok_or_else(|| format!("{e} is not an exact number.")) }
