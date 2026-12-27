@@ -722,7 +722,7 @@ const TASTE: &str = "Which one is the best is a matter of taste, and Quod does n
 const TAX: &str = "The tax on an income cannot be worked out here: every country has rules of its own, and they change every year.";
 const SLEEP: &str = "A mistake here could hurt somebody, so what a body needs every day stays off until a doctor or a nurse has read it.";
 const NOW: &str = "Say what time it is now, as in \"14:20 to 18:00\".";
-const RATIO: &str = "This can be a ratio, a scale, a time or a range of numbers. Write what is meant, as in \"divide 60 in the ratio 1:5\", \"4 cm on a map 1:50000\" or \"Range[1, 5]\".";
+const RATIO: &str = "This can be a ratio, a scale, a time or a range of numbers. Write what is meant, as in \"60 / 5\", \"divide 60 in the ratio 1:5\", \"4 cm on a map 1:50000\" or \"Range[1, 5]\".";
 const HINTS: &[(&str, &str)] = &[
     ("p value|p-value of the slope (in|of|for) *", "The p value of a slope is not worked out from the numbers here. The line itself is: \"linear regression (1,2),(2,3),(3,5)\". With its slope and standard error this works: \"p value of t = 2.12 with 3 degrees of freedom\"."),
     ("volume of a|an|the|my stl (file|model|mesh)", "No file can be read here. The volume of a named solid can be asked, as in \"volume of a cone with radius 3 and height 5\"."),
@@ -858,7 +858,7 @@ pub fn hint(t: &str) -> Option<&'static str> {
     if fits(t, "* in|over|among (the) real|reals (numbers)").iter().any(|c| c[0].to_lowercase().starts_with("sqrt(-")) {
         return Some("No real number has a square below 0, so there is no real square root of a number below 0. Without \"real\" the question gives the complex one, as in \"sqrt(-4)\".");
     }
-    if t.split_once(':').is_some_and(|(a, b)| [a, b].iter().all(|x| !x.is_empty() && x.len() < 7 && x.bytes().all(|c| c.is_ascii_digit()))) { return Some(RATIO) }
+    if t.split_once(':').is_some_and(|(a, b)| [a.trim(), b.trim()].iter().all(|x| !x.is_empty() && x.len() < 7 && x.bytes().all(|c| c.is_ascii_digit()))) { return Some(RATIO) }
     HINTS.iter().find(|(p, _)| !fits(t, p).is_empty()).map(|h| h.1)
 }
 fn filled(to: &str, c: &[&str]) -> String {

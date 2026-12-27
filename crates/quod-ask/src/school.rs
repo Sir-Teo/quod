@@ -245,7 +245,9 @@ pub fn conventions(t: &str) -> Vec<(String, Link)> {
         let n = after.iter().take_while(|c| c.is_ascii_digit()).count();
         let before = s[..k].ends_with(|c: char| c.is_ascii_digit());
         let next = after.get(n).copied().unwrap_or(' ');
-        if n > 0 && before && (next == '(' || next.is_ascii_lowercase() && !after.get(n + 1).is_some_and(|c| c.is_alphabetic())) {
+        // 3.2e5/4e-3 is over 0.004 and over no 4 times e
+        let power = next == 'e' && matches!(after[n + 1..], [c, ..] if c.is_ascii_digit()) || next == 'e' && matches!(after[n + 1..], ['+' | '-', c, ..] if c.is_ascii_digit());
+        if n > 0 && before && !power && (next == '(' || next.is_ascii_lowercase() && !after.get(n + 1).is_some_and(|c| c.is_alphabetic())) {
             let end = if next == '(' { quod_engine::natural::group(&s[k + 1 + n..]).map(|g| n + g) } else { Some(n + 1) };
             if let Some(end) = end {
                 let block: String = after[..end].iter().collect();

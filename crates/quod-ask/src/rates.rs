@@ -281,7 +281,7 @@ impl Heard {
                     return Some(());
                 }
                 // "A roof tile weighs 3.2 kg": what goes for one of them
-                if let ([Tok::Word(e), ..], Some(k)) = (c, left.iter().rposition(|w| is("weighs costs covers needs uses requires carries", w))) {
+                if let ([Tok::Word(e), ..], Some(k)) = (c, left.iter().rposition(|w| is("weighs costs covers needs uses requires carries", w)).filter(|k| *k > 1)) {
                     let who: Vec<&str> = left[1..k].iter().map(String::as_str).collect();
                     if matches!(&**e, "a" | "an" | "each" | "every" | "one") && !who.is_empty() && k + 1 == left.len() && right.iter().all(|w| w == "each") && self.rates.is_empty() && self.who(&who) {
                         let cost = left[k] == "costs";
@@ -589,7 +589,7 @@ mod tests {
         for q in [
             "A car drives 150 km in 2 hours. How long does it need for 225 km uphill?", "A car drives 150 km in 2 hours with a break of 20 minutes. How long does it need for 225 km?", "3 shirts dry in 2 hours. How long do 6 shirts take?", "3 shirts need 2 hours on the line. How long do 6 shirts need?",
             "A candle burns 2 cm per hour. How long is it after 30 minutes?", "A boat costs 5 euros per hour. How much do 5 litres cost?", "A baker makes 240 rolls in 3 hours. How many cakes does he make in 5 hours?", "A candle is 4 cm long and burns 2 cm per hour. How long is it after 3 hours?",
-            "The first hour costs 5 euros and each more 2 euros. What do 4 hours cost?", "A car drives 150 km in 2 hours. How long would a faster car need for 225 km?", "A taxi costs 5 euros and 2 euros per km. How much do 8 km cost?", "A runner does not run 100 m in 12 seconds. What is that in km/h?", "Lisa earns 14 euros an hour. She works 6 hours a day. How much does she earn?", "A tile weighs 3.2 kg. How much do 450 bricks weigh?", "Eggs cost 2.40 for 10 in the market of another town. What do 25 eggs cost?", "A value grows 5 percent every year. How long until it goes from 20 to 80 percent?", "A shop sells 30 pens per day except on sundays. How many in 3 weeks?",
+            "The first hour costs 5 euros and each more 2 euros. What do 4 hours cost?", "A car drives 150 km in 2 hours. How long would a faster car need for 225 km?", "A taxi costs 5 euros and 2 euros per km. How much do 8 km cost?", "A runner does not run 100 m in 12 seconds. What is that in km/h?", "Lisa earns 14 euros an hour. She works 6 hours a day. How much does she earn?", "Paul is 1.80 m tall and weighs 76 kg. What is his bmi?", "Weighs 76 kg. How much do 3 weigh?", "A tile weighs 3.2 kg. How much do 450 bricks weigh?", "Eggs cost 2.40 for 10 in the market of another town. What do 25 eggs cost?", "A value grows 5 percent every year. How long until it goes from 20 to 80 percent?", "A shop sells 30 pens per day except on sundays. How many in 3 weeks?",
         ] {
             if let Some(x) = read(q) { wrong.push(format!("{q}: {x:?}")) }
         }

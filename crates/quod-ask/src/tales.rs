@@ -437,6 +437,25 @@ fn retell(t: &str) -> Option<Said> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// A story with any word left out, or cut off anywhere, is still only text: no reader may break on it
+    #[test]
+    fn a_story_with_a_hole_breaks_nothing() {
+        let rows = include_str!("../../../tests/stories.tsv");
+        let mut n = 0;
+        for q in rows.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split('\t').find(|x| x.contains(' '))) {
+            let w: Vec<&str> = q.split(' ').collect();
+            for k in 0..w.len() {
+                for t in [[&w[..k], &w[k + 1..]].concat().join(" "), w[..k].join(" "), w[k..].join(" ")] {
+                    strict(&t);
+                    crate::said::claimed(&t);
+                    crate::late::early(&t);
+                    crate::rates::unbegun(&t);
+                    n += 1;
+                }
+            }
+        }
+        assert!(n > 3000, "{n}");
+    }
     #[test]
     fn known_under_a_short_name() {
         for (q, a) in [
