@@ -730,6 +730,9 @@ const HINTS: &[(&str, &str)] = &[
 ];
 /// Refusals that would speak of something else than what was asked, whatever reader they come from
 const OFF: &[(&str, &str)] = &[
+    ("how many calories should|does|do|can * (eat|need|have) (*)", "A mistake here could hurt somebody, so the energy that a body needs stays off until a doctor or a nurse has read it. The energy of a food can be asked: \"calories in 2 eggs\"."),
+    ("(what) (is) (the) creatinine|kidney clearance|function *", "A mistake here could hurt somebody, so figures about the kidneys stay off until a doctor or a nurse has read them."),
+    ("(what) (is) (the) manhattan|taxicab|taxi|city-block distance *", "The manhattan distance adds up the steps along the axes, and no streets of towns are known here. For two points it can be asked as a sum: \"abs(1-4) + abs(2-6)\"."),
     ("(what) (is) (the) escape velocity of|from (a) black hole", "For a black hole it is the speed of light at the horizon, whatever the mass. How large that is can be asked: \"schwarzschild radius of the sun\"."),
     ("is #/0 stable", "A number divided by 0 has no value, so this is no transfer function. A question that works is \"is 1/(s^2+s+1) stable\"."),
     ("(what) (is) (the) phase|gain margin of|for #", "A phase margin belongs to a transfer function, as in \"phase margin of 10/(s(s+1))\"."),
@@ -738,6 +741,16 @@ const OFF: &[(&str, &str)] = &[
     ("a|the ball bounces|bouncing from # (losing|loses) (*)", "The question is missing: ask how far the ball travels in total, as in \"a ball bounces from 2 m to 80 % of its height each time, how far does it travel in total\"."),
     ("simplify not|! *", "Quod has no shortest form for statements. It can say when they are true, as in \"truth table for not (a and not b)\", and whether two are the same: \"is (p -> q) equivalent to (not p or q)\"."),
 ];
+/// These have an answer in one of the areas, but as if a word in them were not there
+const NEVER: &[(&str, &str)] = &[
+    ("# (and|with|,) # led current", "An LED takes a part of the voltage itself, which its data sheet names, and only the rest lies across the resistor. With 2 V for the LED it can be asked as \"(5 V - 2 V) / 330 ohm\"."),
+    ("(what) (is) (the) current through|of|in (a|an|the) led at|with|on # (and|with|,) (a) # (resistor)", "An LED takes a part of the voltage itself, which its data sheet names, and only the rest lies across the resistor. With 2 V for the LED it can be asked as \"(5 V - 2 V) / 330 ohm\"."),
+];
+pub fn never(t: &str) -> Option<&'static str> {
+    let t = t.trim().trim_end_matches(['?', '.', '!']);
+    if t.len() > 200 { return None }
+    NEVER.iter().find(|(p, _)| !fits(t, p).is_empty()).map(|h| h.1)
+}
 pub fn off(t: &str) -> Option<&'static str> {
     let t = t.trim().trim_end_matches(['?', '.', '!']);
     // "photo.png"

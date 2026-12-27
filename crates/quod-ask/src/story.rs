@@ -20,7 +20,7 @@ const NOT_A_NAME: &[&str] = &[
 const HAS: &str = "has|have|had|is|are|was|were|weighs|weigh|costs|cost|earns|earn|earned|got|gets|get|scored|scores|collected|owns|own|sold|sells|bought|read|will-have|will-be|would-be|has-got|have-got|makes|made|eats|ate|picked|caught|runs|ran|saved|spent|paid|measures";
 /// What the comparing words measure. "Tom is 4 years older" and "Tom has 4 more" have to be asked with their own word.
 const MORE: &str = "older|taller|longer|heavier|wider|higher|bigger|larger|greater|more|deeper";
-const LESS: &str = "younger|shorter|lighter|narrower|lower|smaller|less|fewer";
+const LESS: &str = "younger|shorter|lighter|narrower|lower|smaller|less|fewer|cheaper";
 const TOGETHER: &str = "together|altogether|in-total|in-all|between-them|combined";
 const LEGS: &[(&str, i64)] = &[
     ("chicken", 2), ("hen", 2), ("duck", 2), ("goose", 2), ("bird", 2), ("rooster", 2), ("ostrich", 2), ("turkey", 2), ("people", 2), ("cow", 4), ("pig", 4), ("sheep", 4), ("goat", 4), ("horse", 4), ("rabbit", 4), ("dog", 4), ("cat", 4), ("donkey", 4), ("spider", 8),
@@ -77,7 +77,7 @@ fn shown(r: &Rat) -> String {
     if r.is_int() || crate::numbers::finite(r) { crate::numbers::plain(r) } else { r.to_string() }
 }
 /// Words for numbers as digits, and "twice" as "2 times".
-fn digits(t: &str) -> String {
+pub fn digits(t: &str) -> String {
     const N: [&str; 19] = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
     let mut out: Vec<String> = vec![];
     for w in t.split_whitespace() {
@@ -93,7 +93,7 @@ fn digits(t: &str) -> String {
     }
     let t = format!("{} ", out.join(" ").replace('\u{2019}', "'")).replace(" am ", " is ");
     let t = t.trim_end().to_string();
-    ["half as ", "a third as ", "a quarter as ", "one third as "].iter().zip(["1/2", "1/3", "1/4", "1/3"]).fold(t, |t, (a, n)| t.replace(a, &format!("{n} times as "))).replace("2 times the ", "2 times the ")
+    ["half as ", "a third as ", "a quarter as ", "one third as "].iter().zip(["1/2", "1/3", "1/4", "1/3"]).fold(t, |t, (a, n)| t.replace(a, &format!("{n} times as ")))
 }
 fn currency(t: &str) -> Option<&'static str> {
     [("$", "dollar"), ("€", "euro"), ("£", "pound")].iter().find(|(s, w)| t.contains(s) || has_word(t, &[w, &format!("{w}s")])).map(|x| x.1)
@@ -113,7 +113,7 @@ fn amount(t: &str) -> Option<(Rat, Vec<&str>)> {
 fn plain(w: &[&str]) -> bool {
     w.len() < 4 && w.iter().all(|w| w.chars().all(|c| c.is_alphabetic() || c == '-' || c == '\'') && !NOT_A_NAME.contains(&&*w.to_lowercase()))
 }
-fn singular(w: &str) -> &str {
+pub fn singular(w: &str) -> &str {
     if w == "children" { return "child" }
     if w == "geese" { return "goose" }
     w.strip_suffix("ies").map(|_| w).unwrap_or(w.strip_suffix('s').filter(|r| r.len() > 2 && !r.ends_with('s')).unwrap_or(w))
@@ -162,6 +162,15 @@ impl Story {
             v
         })
     }
+    /// The question with the name in place of "he" or "she", if the names leave no doubt
+    fn stood(&self, q: &str) -> Option<String> {
+        const MEN: &[&str] = &["son", "brother", "father", "dad", "uncle", "grandfather", "grandpa", "boy", "man", "husband", "nephew"];
+        const WOMEN: &[&str] = &["daughter", "sister", "mother", "mom", "mum", "aunt", "grandmother", "grandma", "girl", "woman", "wife", "niece"];
+        let (word, own, not) = if has_word(q, &["she"]) { ("she", WOMEN, MEN) } else if has_word(q, &["he"]) { ("he", MEN, WOMEN) } else { return None };
+        let who: Vec<&String> = self.names.iter().filter(|n| own.contains(&&***n)).collect();
+        let [one] = who[..] else { return None };
+        self.names.iter().all(|n| n == one || n == "you" || not.contains(&&**n)).then(|| q.split(' ').map(|w| if w.eq_ignore_ascii_case(word) { one } else { w }).collect::<Vec<_>>().join(" "))
+    }
     /// Two numbers that have no other names
     fn pair(&self) -> bool {
         self.names.first().is_some_and(|n| n == "larger")
@@ -182,7 +191,8 @@ impl Story {
     fn counts(&mut self, w: &[&str]) -> bool {
         let Some(last) = w.last() else { return true };
         let last = singular(last).to_lowercase();
-        plain(w) && (matches!(&*last, "thing" | "item" | "ticket" | "animal" | "year" | "point") || *self.thing.get_or_insert(last.clone()) == last)
+        // "3 years younger" is no amount of its own
+        !MORE.split('|').chain(LESS.split('|')).any(|m| m == last) && plain(w) && (matches!(&*last, "thing" | "item" | "ticket" | "animal" | "year" | "point") || *self.thing.get_or_insert(last.clone()) == last)
     }
     /// This thing in the years that the sentence speaks of, and how that is written
     fn at(&self, k: usize) -> (Expr, String) {
@@ -336,6 +346,21 @@ impl Story {
                 (a != b).then_some(())
             });
         }
+        // "Tom has 8 apples. Mia has 3 fewer": than the only other one
+        if self.names.len() == 1 && !self.pair() {
+            for (words, sign) in [(MORE, 1), (LESS, -1)] {
+                all(&format!("* has|have|had|is|are|was|were|weighs|costs|earns # {words} (*)"), &mut |s, x| {
+                    let n = s.number(x[1])?;
+                    if !s.counts(&x[2].split(' ').filter(|w| !w.is_empty()).collect::<Vec<_>>()) { return None }
+                    s.whole(c);
+                    let k = s.who(x[0]).filter(|k| *k == 1)?;
+                    (s.subject, s.said[0]) = (k, s.said[0] + 1);
+                    let (left, (right, said)) = (s.at(k), s.at(0));
+                    s.rule(left, (Expr::call("Plus", vec![right, lit(&(n.clone() * Rat::from(sign)))]), format!("{said} {} {}", if sign > 0 { "+" } else { "−" }, shown(&n))), c);
+                    Some(())
+                });
+            }
+        }
         let joint = has_word(c, &["together", "altogether", "total", "in all", "between them", "sum", "add", "combined"]);
         if joint {
             for p in [
@@ -449,6 +474,8 @@ impl Story {
             }
         }
         if !fits(q, &format!("how many|much|old (*) do|are they (have) {TOGETHER}")).is_empty() { self.asks.push(Ask::Sum); return Some(()) }
+        // "How old is she", where only one of them is a woman
+        let q = &match self.stood(q) { Some(x) => x, None => q.to_string() };
         // What was counted is asked for, or the measure that the sentences speak of
         let one = fits(q, "how old|heavy|tall|long|high|wide|expensive|fast|far|deep (*) is|are|does|will|was * (be|weigh|cost|now|today) (now|today) (*)").into_iter().chain(fits(q, "how many|much (*) does|do|did|has|have|is|are|was|were|will|would * (have|has|got|own|weigh|cost|earn|get|collect|make|read|score|sell|pick|catch|eat|save|spend|pay|sold|there|in-it) (now|today|have) (*)"));
         for x in one {
@@ -572,7 +599,7 @@ fn said(v: &Expr) -> String {
     match v.as_rat() { Some(r) => shown(&r), None => format!("{} ≈ {}", Piece::from(v).text, short(v, 6)) }
 }
 /// The sentences, the last of which asks. A point inside a number ends none.
-fn sentences(t: &str) -> Option<(Vec<String>, Vec<String>)> {
+pub fn sentences(t: &str) -> Option<(Vec<String>, Vec<String>)> {
     let mut v: Vec<String> = vec![String::new()];
     let c: Vec<char> = t.trim().chars().collect();
     for (k, x) in c.iter().enumerate() {
@@ -648,6 +675,7 @@ mod tests {
             ("A rectangle is 5 cm longer than it is wide. Its perimeter is 50 cm. What is its area?", "Area: 150"),
             ("the length of a rectangle is 3 times its width and the perimeter is 64 cm find the area", "Area: 192"), ("A rectangle has an area of 48 cm^2 and is 3 times as long as it is wide. How long is it?", "Length: 12"),
             ("A rectangle is 3 times as long as wide. Its area is 75 m2. what is the perimeter", "Perimeter: 40"),
+            ("my son is 8 and my daughter is 3 years younger, how old is she", "Daughter: 5"), ("Tom has 8 apples. Mia has 3 fewer. How many does Mia have?", "Mia: 5"),
             ("Anna is 30. Five years ago Anna was 5 times as old as her son. How old is her son?", "Son: 10"),
         ] {
             assert_eq!(told(q), [a], "{q}");

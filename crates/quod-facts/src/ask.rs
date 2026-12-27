@@ -1148,6 +1148,11 @@ fn distance(w: &Words) -> Option<Option<Result<FactAnswer, String>>> {
     }
     parts.push((s, end));
     let mut parts: Vec<(usize, usize)> = parts.into_iter().map(|(a, b)| w.trim(a, b)).filter(|(a, b)| a < b).collect();
+    // The manhattan distance is another one, and so is any that a word here does not know
+    const SAID: &str = "what what's whats is the a find calculate compute work out give show tell me can you please i want need know approximate approximately average mean shortest straight straight-line line direct air flight flying geographic great circle great-circle as crow flies how many much long far big km kilometres kilometers kilometer miles mile mi m metres meters light years light-years in of and driving road travel actual total exact current";
+    if parts.len() == 2 && start > 0 && !(0..start - 1).all(|k| SAID.split(' ').any(|x| x == w.w[k].0)) {
+        return None;
+    }
     // "mars distance from the sun": what stands before the word is one of the two, and never left out
     if parts.len() == 1 && end == w.w.len() {
         let (a, b) = w.trim(0, w.find("distance").map_or(0, |d| d.0));

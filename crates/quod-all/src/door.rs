@@ -188,6 +188,9 @@ fn dated(mut k: Kernel, cx: &Context) -> Kernel {
     k
 }
 fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool) -> (Asked, By) {
+    if let Some(m) = quod_ask::never(text) {
+        return (Asked::done(Page { problem: Some(Problem { message: m.into(), word: None, nearest: vec![] }), ..Page::of(text) }), By::Before);
+    }
     // What would be read, but not as it is meant
     let turned = quod_ask::turned(text);
     let (mut a, mut by) = first(s, turned.as_ref().map_or(text, |t| &t.0), cx, brain);

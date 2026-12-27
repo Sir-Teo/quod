@@ -265,6 +265,25 @@ fibonacci numbers up to 100	55 & 89
 0xff & 0x0f	15
 568 ml * 5% in ml	28.4 ml
 why is the sky blue	refuse
+how far apart are (1,2,3) and (4,6,3)	5
+how many megapixels is a 4000 x 3000 photo	12
+A bus has 32 passengers. 8 get off and 5 get on. How many are on the bus now?	29
+Tim has 45 marbles. He gives 12 to Lea and loses 5. How many marbles does he have left?	28
+Tim has 45 marbles. He gives 12 to Lea. How many does Lea have?	refuse
+There are 24 kids in a class. One third are boys. How many girls are there?	16
+my son is 8 and my daughter is 3 years younger, how old is she	5
+Emma reads 25 pages a day. Her book has 340 pages. How many days does she need?	14
+a jacket was 80 and is now 60 how many percent off is that	-25%
+what does 3 dozen eggs cost at 25 cents each	9
+the area of a circle is 50 what is the radius	~3.9894
+the volume of a cube is 27 what is the edge	3
+the perimeter of a square is 20 what is its area	25
+the area of a rectangle is 40 and its length is 8 what is the width	5
+how many bananas in a kg	8.5
+A recipe uses 250 g of flour for 12 cookies. How much flour for 30 cookies?	625 g
+the factorial of 5 divided by the factorial of 3	20
+solve the derivative of x^3 - 12x = 0	x = -2 & x = 2
+a snail climbs 3 m by day and slips 2 m at night. how many days to climb a 10 m wall	8
 ## numerals
 1984 in roman numerals	MCMLXXXIV
 2024 to roman	MMXXIV
@@ -1142,6 +1161,10 @@ nearest e24 value to 4.9 k	5.1
 coulomb force 1 uc and 2 uc at 10 cm	1.798 N
 12 volts 2 amps how many watts	24 W
 energy in a 100 uf capacitor at 10 v	0.005 J || 5 mJ
+gain of an inverting op amp with R1 = 1k and Rf = 10k	-10
+cutoff frequency of an RC low pass with R=1k and C=100nF	~1591.5 Hz
+voltage divider from 5 V to 3.3 V, lower resistor 10k, upper resistor	~5.15 kohm
+R1=4 R2=6 series 20V	2 A
 ## circuits
 solve the circuit 12 V across 4 ohm + (6 ohm || 3 ohm)	2 A & 4 V
 voltage at out in V1 in 0 9V; R1 in out 1k; R2 out 0 2k	6 V
@@ -1161,6 +1184,7 @@ simulate a dc motor starting up	picture || 12 V
 bouncing ball from 1 m	picture || 1 m
 equations of battery a 12 V; resistor a b 4 ohm; capacitor b 1 F	12 - b
 simulate three bodies in space	refuse
+a tank of 100 L fills with 5 L/min and loses 2 L/min, when is it full	~33.33 min
 ## maps
 distance from paris to tokyo	~9712 km
 how far is it from london to new york	~5570 km
@@ -1281,6 +1305,14 @@ golden gate bridge length	~2737
 double the distance from london to paris	~690 km
 population of france plus population of spain	~118000000
 is the population of india larger than that of china	yes
+manhattan distance between london and paris	refuse
+two sides of a right triangle are 6 and 8 what is the third	10 & 5.29
+the ratio of boys to girls is 3:5 and there are 40 children how many boys	15
+my heart beats 72 times per minute how many times in a day	103680
+5 v 330 ohm led current	refuse
+population density of the largest country	~8.8
+capital of the largest country	Moscow
+height of the highest mountain	8849 m
 ## games
 1, 1, 2, 5, 14, 42	132 || Catalan || 65/6
 1, 4, 9, 16, 25	36

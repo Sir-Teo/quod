@@ -6,7 +6,7 @@
 use crate::words::{fits, has_word};
 use quod_num::Rat;
 
-type Said = (String, Option<String>);
+pub type Said = (String, Option<String>);
 /// Words that say nothing in any of the stories
 const FILL: &str = "a an the is are was were it its this that of from at in on to by for with and what how when will would does do did be there then so if i we you he she they my your his her their has have gets get take takes go goes give me find calculate if long far fast high tall much many me one initial speed about velocity time distance height same";
 
@@ -141,9 +141,10 @@ fn told(t: &str) -> Option<Said> {
 /// What to say of a story that is nearly known: the word that is one too many, and the question without it
 pub fn unread(t: &str) -> Option<String> {
     let (said, odd) = TALES.iter().filter_map(|x| known(t, x)).min_by_key(|x| x.1.len()).filter(|x| (1..3).contains(&x.1.len()))?;
+    let were = if odd.len() == 1 { "was" } else { "were" };
     let odd = odd.iter().map(|w| format!("“{w}”")).collect::<Vec<_>>().join(" and ");
     let ask = if said.0.starts_with("Quantity") { String::new() } else { format!(" Without it, this can be asked: \"{}\".", said.0) };
-    Some(format!("This story is nearly one that is known here, but {odd} in it was not understood and may change the answer.{ask}"))
+    Some(format!("This story is nearly one that is known here, but {odd} in it {were} not understood and may change the answer.{ask}"))
 }
 /// The same with the words that are on no list
 fn known(t: &str, tale: &Tale) -> Option<(Said, Vec<String>)> {
@@ -192,6 +193,25 @@ fn short(u: &str) -> &str {
 }
 /// Stories whose numbers have to stay in order. The points and commas are gone, and "$1" is what the first piece stands for.
 const TOLD: &[(&str, &str, &str)] = &[
+    ("(a|the|my) * reads # a|per|each|every day (and) (his|her|the|a|my|their) book|novel has # (pages) how many|long days (does|do|will|would) (he|she|i|they|it) (need|take) (to) (read|finish) (it|the-book)", "Ceiling[$3n/$2n]", "The last day may be a short one"),
+    ("(a|the) pizza|cake|pie|bar|loaf|tart is|was cut|divided into # (equal) slices|pieces|parts (and) i|we|he|she|you|they ate|eat|eats|take|took # (of-them|slices|pieces) what|which fraction (of) (it|the-pizza|the-cake|the-pie) (is|was) left", "($1n - $2n)/$1n", ""),
+    ("(a|the|my) car|van|motorbike|motorcycle|truck uses|needs|takes|consumes # per # how far (can|does|will) (it|i|you|she|he) (go|drive|get|travel) with|on # (of) (petrol|fuel|diesel|gas)", "$3 / ($1) * $2", ""),
+    ("how many # glasses|cups|bottles|mugs|portions|servings|jars (can|do|could) (i|you|we) (fill|pour|get|make) (from|out-of|with) (a|one) # (bottle|jug|can|barrel|tank|carton|pot|jar) (of) (water|milk|juice|wine|lemonade)", "$2 / ($1)", "Where the result is no whole number, the last one is not full"),
+    ("(a|an|the) stone|ball|rock|coin|object|body falls|fell|drops|is-falling (freely) for # how far|deep does|did|has|will (it|the-stone|the-ball) (fall|fallen|drop|travel|go)", "how far does a stone fall in $1", ""),
+    ("(a|the) wire|resistor|lamp|cable|heater|coil (with|has) (a) resistance (of) # (and) carries|has (a) (current) (of) # what (is) (the) voltage (drop) (across) (it)", "$1 * $2 in V", "Voltage is resistance times current"),
+    ("(a|the) wire|resistor|lamp|cable|heater|coil of # (with|has) (a) resistance (of) # (and) carries|has (a) (current) (of) # what (is) (the) voltage (drop) (across) (it)", "$2 * $3 in V", "Voltage is resistance times current"),
+    ("(the) water flows|runs|comes from|out-of a|the tap|hose|pipe|pump (at|with) # how long (does|will|to) (it) (take) (to) fill (a|the|up) (to) # (bathtub|bath|tub|tank|bucket|pool|barrel)", "$2 / ($1)", ""),
+    ("(a|the|my) (savings) bank|account pays # (interest) (a|per) (year) how much (money) do|will|would i|we|you have after|in # with|from|for (a|the) (deposit|sum) (of) #", "$3 at $1 for $2", ""),
+    ("(a|the) lift|elevator|truck|boat|bridge|shelf|table carries|holds|supports # (people|persons|boxes) with|of|weighing # each what|how-much is the total weight|force|load (of) (them|the-people) in newton|newtons|n", "$1n * $2 * 9.80665 m/s^2 in N", "Weight is mass times 9.80665 m/s², the standard gravity"),
+    ("(a|the) snail|frog|worm|ant|beetle climbs|jumps|crawls # (up) (by|during|in|a|each|every|per) (the) day (and|but) slips|slides|falls (back|down) # (back|down) (at|during|in|by|each|every) (the) night how many|long days (does|do|will|to|until) (it|the-snail) (take|need) (to|it) (climb|reach|get) (out|up|to) (of) (the|a) (top) (of) (the|a) # (wall|well|pole|tree)", "Ceiling[($3n - $1n)/($1n - $2n)] + 1", "On the last day it is at the top before it can slip"),
+    ("(in) (a|the) (survey|class|school|group|poll) (of) # of|out-of # * what|how-many percent|percentage|%|%age (is|are) (that|this)", "$1n as a percentage of $2n", ""),
+    ("(a|the|my) * beats|blinks|ticks|turns|flaps|breathes # times|beats a|per|every|each minute how many times|beats|breaths|turns (is|are|does|do) (that|it|he|she|they) (beat|blink|tick|turn|make|breathe) in|a|per (a|an|one) hour|day|week", "", ""),
+    ("(if) i|we pay|paid # for # how much is|are|do|does|would|for (i|we) (pay) (for) #", "$1 * ($3) / ($2)", "The price goes with the amount"),
+    ("(a|the) square has|with (an|a) area (of) # how long is|are one|each|a|its|the side|sides", "side of a square with area $1", ""),
+    ("(a|the) square has|with (a) perimeter (of) # how long is|are one|each|a|its|the side|sides", "side of a square with perimeter $1", ""),
+    ("how fast does a # wheel (turning|spinning|rotating) (at|with) # rpm|revolutions-per-minute|turns-per-minute go|move|travel|roll", "Quantity[Pi*$1n*$2n/60, \"$1u/s\"]", "The length is read as the diameter: in one turn the wheel rolls pi times that far"),
+    ("* earns|makes|gets|has # (a|per|each|every) (month|year|week) (and) (he|she) spends|pays|saves # % on|for (the|his|her) * how much (money) is|does|do (the|his|her|he|she|that|it) rent|spend|pay|save|that (on|for) (it|rent|that|the-rent)", "$3% of $2n", ""),
+    ("(the) (3) angles of|in a triangle are in (the|a) ratio (of) # what|how-large|find (is|are) (the|they|all) (largest|smallest|biggest|3) (angles|angle)", "divide 180 in the ratio $1", "The angles of a triangle add up to 180 degrees"),
     ("(a|the|my) (savings) bank|account pays # (interest) (a|per) (year) how much is|are # (worth) after|in #", "$2 at $1 for $3", ""),
     ("how much|many (litres|liters) (of) paint (do) (i) (need) for a wall (of) # by|x # if # covers # m2|m^2", "$1 * $2 / ($4 m^2) * $3 in litre", "One coat, without doors and windows"),
     ("(a|the|my) clock|watch loses|gains # per|a|every|each day how much (time) (is|does|will|has) (it) (be) (wrong|lose|gain|lost|gained|off) after|in #", "$1 * ($2) / (1 day) in minutes", "It goes wrong by as much every day"),
@@ -201,8 +221,9 @@ const TOLD: &[(&str, &str, &str)] = &[
     ("(if) # of * costs|cost # how much do|does|will|would # (of) (them|it) cost", "$3 * ($4) / ($1)", "The price goes with the amount"),
     ("* share|split|divide # (euros|dollars|pounds|sweets|coins) (among|between) (them|themselves) in|by (the) ratio (of) # how much|many (euros|dollars|pounds) (does|do|will|is) (each|everyone|they|the) (one) (get|gets|receive|have) (each)", "divide $2 in the ratio $3", ""),
     ("(if) # * make|makes|produce|build|pack|paint|dig|sew # * in # how long|many (minutes|hours|days) do|does|will|would (it) (take) # * need|take|make (for|to) (make|produce|build|pack|paint|dig|sew) # *", "$1 * $5 * $8 / ($3 * $6)", "All were taken to work equally fast"),
-    ("(the|a) shadow of (a|the) * is # (long) while|and|when (a|the) # * has|casts (a) shadow (of) # (long) how tall|high is the *", "Quantity[N[$2n*$3n/$5n], \"$2u\"]", "The sun stands equally high for both, so heights and shadows are in the same ratio"),
-    ("(the|a) * casts|has|throws (a) shadow (of|that-is) # (long) while|and|when (at-the-same-time) (a|the) # * casts|has|throws (a) shadow (of|that-is) # (long) how tall|high is the *", "Quantity[N[$2n*$3n/$5n], \"$2u\"]", "The sun stands equally high for both, so heights and shadows are in the same ratio"),
+    ("(a|the) tank (of|with|that) (holds) # (is) fills|filled (with|at) # and|but loses|leaks (at) # (,) when|how-long (is|until|does) (it) (is|take) (to) (be|get|fill) (full)", "$1 / ($2 - $3)", "What runs out in a minute is taken off what runs in"),
+    ("(the|a) shadow of (a|the) * is # (long) while|and|when (a|the) # * has|casts (a) shadow (of) # (long) how tall|high is the *", "$2 * ($3) / ($5)", "The sun stands equally high for both, so heights and shadows are in the same ratio"),
+    ("(the|a) * casts|has|throws (a) shadow (of|that-is) # (long) while|and|when (at-the-same-time) (a|the) # * casts|has|throws (a) shadow (of|that-is) # (long) how tall|high is the *", "$2 * ($3) / ($5)", "The sun stands equally high for both, so heights and shadows are in the same ratio"),
     ("(in|of) (a) (class|group|club|school|town) (of) # * # * (and) # * (and) # * both how many * neither (of) (them) (*)", "$1 - ($3 + $5 - $7)", "Those who do both were counted twice, once in each of the two numbers"),
     ("(a|an|the) * rides|drives|runs|walks|travels|goes|covers|flies|cycles|swims|jogs # in # how-fast|what (is|was) (his|her|its|the|their) (average|mean) (speed) (is|was) (he|she|it) (speed) in *", "$2 / ($3) in $4", "The mean over all of the way"),
     ("(a|an|the) (tank|barrel|bucket|pool|battery) (with|of|has|holds|contains) # (and) (it) loses|leaks|drains|uses # per|a|every|each * (and) when|how-long (is|will|until|does) (it) (the-tank) (be|is|take|last) (it) (until|to) (empty) (it) (is|be) (empty)", "$1 / ($2 / (1 $3))", "It loses as much all the time"),
@@ -251,6 +272,15 @@ fn bill(t: &str) -> Option<Said> {
     let same = |a: &str, b: &str| { let (a, b) = (a.to_lowercase(), b.to_lowercase()); a.trim_end_matches('s') == b.trim_end_matches('s') };
     if same(c[0], c[5]) && same(c[2], c[7]) { Some(of(c[4], c[1], c[6], c[3])) } else { (same(c[0], c[7]) && same(c[2], c[5])).then(|| of(c[6], c[1], c[4], c[3])) }
 }
+/// "A shop sells pens at 1.20 and pads at 3.50. Lea buys 4 pens and 2 pads and pays with 20. How much change does she get?"
+fn change(t: &str) -> Option<Said> {
+    let price = |x: &str| x.trim_start_matches(['$', '€', '£']).to_string();
+    let c = fits(t, "(a|the) (shop|store|baker|kiosk) (sells) * at|for|cost|costs # (each) and * at|for|cost|costs # (each) * buys|bought|buy|takes # * and # * and pays|paid|pay with|by (a) # (note|bill) how much change|money does|do|will he|she|i|they get (back)").into_iter()
+        .find(|c| [1, 3, 5, 7, 9].iter().all(|k| plain(&price(c[*k]))) && [0, 2, 4, 6, 8].iter().all(|k| !c[*k].contains(|x: char| x.is_ascii_digit()) && c[*k].split(' ').count() < 3))?;
+    let same = |a: &str, b: &str| a.to_lowercase().trim_end_matches('s') == b.to_lowercase().trim_end_matches('s');
+    let (a, b) = if same(c[0], c[6]) && same(c[2], c[8]) { (c[1], c[3]) } else if same(c[0], c[8]) && same(c[2], c[6]) { (c[3], c[1]) } else { return None };
+    Some((format!("{} - ({}*{} + {}*{})", price(c[9]), c[5], price(a), c[7], price(b)), Some("What is paid less what it costs".into())))
+}
 /// "A bag has 4 red, 5 blue and 3 green marbles. What is the chance of drawing two blue ones without putting the first back?"
 fn urn(t: &str) -> Option<Said> {
     const THINGS: &str = "marbles|balls|marble|ball|beads|sweets|socks|ones|chips|cards|stones";
@@ -268,18 +298,42 @@ fn urn(t: &str) -> Option<Said> {
     if k > all { return None }
     Some((if back { format!("({own}/{all})^{k}") } else { format!("Binomial[{own}, {k}]/Binomial[{all}, {k}]") }, Some(format!("{own} of {all} are {color}, and {k} {} drawn, {}", if k == 1 { "is" } else { "are" }, if back { "each put back before the next" } else { "none of them put back" }))))
 }
+/// "The ratio of boys to girls is 3:5 and there are 40 children. How many boys are there?"
+fn parted(t: &str) -> Option<Said> {
+    let c = fits(t, "(if) (the) ratio of * to * is # (and|,) (there|in-total|altogether) are|is # * (in-total|altogether) how many * (are-there|are-they)").into_iter().find(|c| c[2].contains(':') && plain(c[3]) && [0, 1, 4, 5].iter().all(|k| !c[*k].contains(' ')))?;
+    let (a, b) = c[2].split_once(':').filter(|(a, b)| plain(a) && plain(b))?;
+    // If the 40 were boys, the sum would be another
+    if c[4] == c[0] || c[4] == c[1] { return None }
+    let own = if c[5] == c[0] { a } else if c[5] == c[1] { b } else { return None };
+    Some((format!("{}*{own}/({a} + {b})", c[3]), Some(format!("{a} + {b} parts in all, and {own} of them are {}", c[5]))))
+}
+/// "Two sides of a right triangle are 6 and 8. What is the third?" The longest side may be the 8 or the one that is missing.
+fn third(t: &str) -> Option<Said> {
+    let c = fits(t, "(if) (the) 2|two sides of a right|right-angled triangle are|have|measure (length|lengths) # and # what|how-long is the third|other|missing|last (side|one)").into_iter().next()?;
+    let (m, n) = (c[0], c[1]);
+    let (a, b, u) = (bare(m), bare(n), n[bare(n).len()..].trim());
+    if !plain(&a) || !plain(&b) || !matches!(m[a.len()..].trim(), x if x.is_empty() || x == u) || a == b { return None }
+    let (s, l) = if a.parse::<f64>().ok()? < b.parse::<f64>().ok()? { (&a, &b) } else { (&b, &a) };
+    let put = |x: String| if u.is_empty() { x } else { format!("Quantity[{x}, \"{u}\"]") };
+    Some((format!("{{\"if both are at the right angle\" -> {}, \"if {l} is the longest side\" -> {}}}", put(format!("Sqrt[{s}^2 + {l}^2]")), put(format!("Sqrt[{l}^2 - {s}^2]"))), Some("The question leaves open which of the sides is the longest, so both are answered".into())))
+}
 pub fn retold(t: &str) -> Option<Said> {
     if !t.contains(|c: char| c.is_ascii_digit()) { return None }
-    if let Some(x) = told(t) { return Some(x) }
+    if let Some(x) = told(t).or_else(|| crate::change::read(t)) { return Some(x) }
     let t = words(&t.replace('=', " = ")).join(" ");
-    grows(&t).or_else(|| urn(&t)).or_else(|| bill(&t)).or_else(|| work(&t)).or_else(|| TOLD.iter().find_map(|(p, to, note)| {
+    grows(&t).or_else(|| urn(&t)).or_else(|| bill(&t)).or_else(|| change(&t)).or_else(|| parted(&t)).or_else(|| third(&t)).or_else(|| work(&t)).or_else(|| TOLD.iter().find_map(|(p, to, note)| {
         let digits = |x: &str| x.starts_with(|c: char| c.is_ascii_digit());
-        fits(&t, p).into_iter().filter(|c| p.split(' ').filter(|x| x.contains(['#', '*'])).zip(c.iter()).all(|(x, v)| if x.contains('#') { digits(v) && v.split(' ').count() < 4 } else { !digits(v) && v.split(' ').count() < 5 && !has_word(v, &["not", "without", "except"]) })).find_map(|c| {
+        fits(&t, p).into_iter().filter(|c| p.split(' ').filter(|x| x.contains(['#', '*'])).zip(c.iter()).all(|(x, v)| if x.contains('#') { digits(v) && v.split(' ').count() < 5 } else { !digits(v) && v.split(' ').count() < 5 && !has_word(v, &["not", "without", "except"]) })).find_map(|c| {
         // "1.75 per litre" and "40 litres" have to speak of one measure
         if *to == "$2 * $5" {
             let one = |x: &str| x.trim_end_matches('s').to_string();
             if one(c[2]) != one(c[4]) && quod_area::unit::unit(c[2]).zip(quod_area::unit::unit(c[4])).is_none_or(|(a, b)| a.dim != b.dim || a.factor != b.factor) { return None }
             return Some((format!("{} * {}", bare(c[1]), bare(c[3])), Some(format!("{} for each {}", c[1], one(c[2])))));
+        }
+        if to.is_empty() {
+            let of = t.rsplit(' ').next()?;
+            let n = match of { "hour" => 60, "day" => 1440, "week" => 10080, _ => return None };
+            return Some((format!("{} * {n}", bare(c[1])), Some(format!("A {of} has {n} minutes, and it is taken to go on in the same way"))));
         }
         let unit = |k: usize| c.get(k).map_or("", |x| x[bare(x).len()..].trim());
         let one = |k: usize| unit(k).trim_end_matches('s').to_string();
@@ -290,6 +344,15 @@ pub fn retold(t: &str) -> Option<Said> {
             _ if *to == "$1 * $2 * $3 in kWh" && kind(unit(1)) != Some('s') => return None,
             _ if *to == "$2 * ($3)" && !(kind(unit(1)) == Some('v') && kind(unit(2)) == Some('s')) => return None,
             _ if *to == "$3 * ($4) / ($1)" && (unit(0) != unit(3) || unit(0).is_empty() || quod_area::unit::unit(unit(0)).is_none()) => return None,
+            _ if *to == "$1 * ($3) / ($2)" && (unit(1) != unit(2) || quod_area::unit::unit(unit(1)).is_none() || !matches!(unit(0), "" | "euros" | "dollars" | "pounds")) => return None,
+            _ if to.starts_with("Quantity[Pi*$1n*$2n/60") && kind(unit(0)) != Some('m') => return None,
+            _ if to.starts_with("$3 / ($1) * $2") && !(one(0) == one(2) && kind(unit(1)) == Some('m')) => return None,
+            _ if to.starts_with("Ceiling[($3n") => {
+                let n: Vec<f64> = [0, 1, 2].iter().map(|k| bare(c[*k]).parse().ok()).collect::<Option<_>>()?;
+                if n[0] <= n[1] || n[2] <= n[0] || unit(0) != unit(1) || unit(1) != unit(2) { return None }
+            }
+            _ if to.starts_with("Ceiling[$3n") && !matches!(unit(1), "pages") => return None,
+            _ if to.starts_with("($1n - $2n)") && bare(c[1]).parse::<f64>().ok()? > bare(c[0]).parse::<f64>().ok()? => return None,
             _ if p.contains("shadow") && !(unit(1) == unit(2) && unit(2) == unit(4) && !unit(1).is_empty()) => return None,
             _ if to.starts_with("$1 * $5") => {
                 let same = |a: usize, b: usize| c[a].trim_end_matches('s') == c[b].trim_end_matches('s');
@@ -323,10 +386,13 @@ mod tests {
             ("A bag has 4 red, 5 blue and 3 green marbles. What is the chance of drawing two blue ones without putting the first back?", "Binomial[5, 2]/Binomial[12, 2]"), ("mass spring damper m=1 c=0.5 k=4", "damping ratio of 1/((1)*s^2 + (0.5)*s + (4))"),
             ("a ball is dropped from 2 m and loses 20 % of its height at each bounce. how far does it travel in total?", "Quantity[2*(1 + 80/100)/(1 - 80/100), \"m\"]"), ("A tank holds 500 litres. One pipe fills it in 4 hours and another in 6 hours. How long do both take together?", "1/(1/(4 hours) + 1/(6 hours))"),
             ("Tom can mow the lawn in 2 hours and Jim in 3 hours. How long do they need together?", "1/(1/(2 hours) + 1/(3 hours))"), ("If 5 machines make 5 widgets in 5 minutes how long do 100 machines need for 100 widgets", "5 * 5 minutes * 100 / (5 * 100)"),
-            ("A shadow of a tree is 12 m long while a 1.8 m man has a shadow of 2.4 m. How tall is the tree?", "Quantity[N[12*1.8/2.4], \"m\"]"), ("In a class of 30 students 18 play football and 15 play tennis and 6 play both. How many play neither?", "30 - (18 + 15 - 6)"),
-            ("A cyclist rides 45 km in 2.5 hours. What is his speed in m/s?", "45 km / (2.5 hours) in m/s"), ("a tank with 200 l loses 5 l per minute. when is it empty", "200 l / (5 l / (1 minute))"), ("a wheel with 70 cm diameter turns 500 times. how far does it go", "Quantity[N[Pi*70*500], \"cm\"]"),
+            ("A shadow of a tree is 12 m long while a 1.8 m man has a shadow of 2.4 m. How tall is the tree?", "12 m * (1.8 m) / (2.4 m)"), ("In a class of 30 students 18 play football and 15 play tennis and 6 play both. How many play neither?", "30 - (18 + 15 - 6)"),
+            ("a tank of 100 L fills with 5 L/min and loses 2 L/min, when is it full", "100 L / (5 L/min - 2 L/min)"), ("A cyclist rides 45 km in 2.5 hours. What is his speed in m/s?", "45 km / (2.5 hours) in m/s"), ("a tank with 200 l loses 5 l per minute. when is it empty", "200 l / (5 l / (1 minute))"), ("a wheel with 70 cm diameter turns 500 times. how far does it go", "Quantity[N[Pi*70*500], \"cm\"]"),
             ("I buy 3 apples at 0.50 each and 2 pears at 0.80 each. What do I pay?", "3*0.50 + 2*0.80"), ("Coffee costs 2.40 and a bun 1.80. How much do 3 coffees and 2 buns cost?", "3*2.40 + 2*1.80"), ("if 4 kg of potatoes cost 5.20 how much do 7 kg cost", "5.20 * (7 kg) / (4 kg)"),
             ("Two cars start from the same place and drive in opposite directions at 60 and 80 km/h. How far apart are they after 2 hours?", "(60 km/h + 80 km/h) * (2 hours) in km"), ("A train is 200 m long and goes 72 km/h. How long does it take to cross a bridge of 400 m?", "(200 m + 400 m) / (72 km/h) in s"),
+            ("my heart beats 72 times per minute how many times in a day", "72 * 1440"), ("i pay 15 for 3 kg how much is 5 kg", "15 * (5 kg) / (3 kg)"), ("the ratio of boys to girls is 3:5 and there are 40 children how many boys", "40*3/(3 + 5)"),
+            ("two sides of a right triangle are 6 and 8 what is the third", "{\"if both are at the right angle\" -> Sqrt[6^2 + 8^2], \"if 8 is the longest side\" -> Sqrt[8^2 - 6^2]}"), ("Emma reads 25 pages a day. Her book has 340 pages. How many days does she need?", "Ceiling[340/25]"), ("A car uses 6 litres per 100 km. How far can it go with 45 litres?", "45 litres / (6 litres) * 100 km"), ("Peter earns 2400 a month and spends 35% on rent. How much is the rent?", "35% of 2400"),
+            ("a snail climbs 3 m by day and slips 2 m at night. how many days to climb a 10 m wall", "Ceiling[(10 - 3)/(3 - 2)] + 1"), ("A shop sells pens at 1.20 and pads at 3.50. Lea buys 4 pens and 2 pads and pays with 20. How much change does she get?", "20 - (4*1.20 + 2*3.50)"), ("In a survey 45 of 180 people like tea. What percent is that?", "45 as a percentage of 180"),
             ("sound travels 343 m/s. how far in 5 seconds", "343 m/s * (5 seconds)"), ("Three brothers share 120 euros in the ratio 1:2:3. How much does each get?", "divide 120 in the ratio 1:2:3"),
             ("Anna paints a room in 4 hours and Ben in 6 hours. How long do they take together?", "1/(1/(4 hours) + 1/(6 hours))"), ("The population of a town grew from 12000 to 15000 in 5 years. What is the yearly growth rate?", "annual growth rate from 12000 to 15000 in 5 years"),
         ] {

@@ -9,7 +9,7 @@ use quod_ask::{fits, Body, Card, Grade, Page, Step};
 const ONE: &[&str] = &[
     "derivative of ", "second derivative of ", "integral of ", "antiderivative of ", "sum of ", "product of ", "square of ", "cube of ", "square root of ", "cube root of ", "determinant of ", "inverse of ", "transpose of ", "factorial of ", "gcd of ", "lcm of ", "mean of ",
     "median of ", "expansion of ", "difference of ", "difference between ", "quotient of ", "solution of ", "limit of ", "laplace transform of ", "factorization of ", "greatest common divisor of ", "least common multiple of ", "number of ", "area of ", "volume of ",
-    "partial fractions of ", "product rule of ", "gradient of ", "trace of ", "rank of ", "standard deviation of ", "variance of ", "remainder of ", "reciprocal of ", "simplification of ",
+    "partial fractions of ", "product rule of ", "gradient of ", "trace of ", "rank of ", "standard deviation of ", "variance of ", "remainder of ", "reciprocal of ", "simplification of ", "first ",
 ];
 /// What is asked of a value. The words and how they are asked once the value is known
 const OUTER: &[(&str, &str)] = &[
@@ -17,7 +17,7 @@ const OUTER: &[(&str, &str)] = &[
     ("plot of ", "plot $"), ("plot ", "plot $"), ("graph of ", "plot $"), ("graph ", "plot $"), ("draw ", "plot $"), ("factor ", "factor $"), ("simplify ", "simplify $"), ("expand ", "expand $"), ("differentiate ", "derivative of $"), ("integrate ", "integral of $"),
     ("maximum of ", "maximum of $"), ("minimum of ", "minimum of $"), ("4th root of ", "($)^(1/4)"), ("fourth root of ", "($)^(1/4)"), ("5th root of ", "($)^(1/5)"), ("fifth root of ", "($)^(1/5)"),
     ("prime factors of ", "prime factors of $"), ("factorial of ", "($)!"), ("reciprocal of ", "1/($)"), ("determinant of ", "determinant of $"), ("inverse of ", "inverse of $"), ("transpose of ", "transpose of $"), ("sum of the digits of ", "sum of the digits of $"),
-    ("laplace transform of ", "laplace transform of $"), ("fourier transform of ", "fourier transform of $"), ("log of ", "log($)"), ("logarithm of ", "log($)"), ("sine of ", "sin($)"), ("cosine of ", "cos($)"), ("roots of ", "roots of $"), ("trace of ", "trace of $"), ("eigenvalues of ", "eigenvalues of $"),
+    ("laplace transform of ", "laplace transform of $"), ("fourier transform of ", "fourier transform of $"), ("log of ", "log($)"), ("logarithm of ", "log($)"), ("sine of ", "sin($)"), ("cosine of ", "cos($)"), ("roots of ", "roots of $"), ("trace of ", "trace of $"), ("eigenvalues of ", "eigenvalues of $"), ("average of ", "mean of $"), ("mean of ", "mean of $"), ("median of ", "median of $"), ("sum of ", "total of $"),
 ];
 const LANGUAGES: [&str; 12] = ["python", "latex", "tex", "c", "c++", "java", "javascript", "rust", "fortran", "matlab", "julia", "mathml"];
 
@@ -117,6 +117,46 @@ fn chained(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
     if p.answer.as_ref().and_then(|a| a.value.as_ref()).is_some_and(|x| x.variables().iter().any(|n| to.split(' ').any(|w| n.to_string() == w))) { return None }
     around(text, p, format!("{}{}, which is {v}", h, inner.reading.text), &inner)
 }
+/// "solve the derivative of x^3 - 12x = 0", and "the factorial of 5 divided by the factorial of 3"
+fn joined(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
+    if let Some(c) = fits(t, "solve|solutions-of (the) * = *").into_iter().next().filter(|c| is_one(c[0]) && !c[1].contains('=')) {
+        let inner = one(c[0], ask)?;
+        let v = formula(&inner)?;
+        return around(text, ask(&format!("solve {} = {}", spoken(&v), c[1])), format!("solve {v} = {}, where {v} is the {}", c[1], inner.reading.text), &inner);
+    }
+    let (c, sign) = [("divided-by", '/'), ("times|multiplied-by", '*'), ("plus", '+'), ("minus", '-')].iter().find_map(|(w, s)| Some((fits(t, &format!("(what) (is) (the) * {w} (the) *")).into_iter().find(|c| is_one(c[0]) && is_one(c[1]))?, *s)))?;
+    // Of three parts it would be open which two belong together
+    if ["divided by", "times", "multiplied by", "plus", "minus"].iter().any(|w| c.iter().any(|x| x.to_lowercase().contains(&format!(" {w} ")))) { return None }
+    let (a, b) = (one(c[0], ask)?, one(c[1], ask)?);
+    let (x, y) = (formula(&a)?, formula(&b)?);
+    let mut p = around(text, ask(&format!("({}) {sign} ({})", spoken(&x), spoken(&y))), format!("({x}) {sign} ({y}): {} and {}", a.reading.text, b.reading.text), &b)?;
+    if let (Some(to), Some(from)) = (&mut p.answer, &a.answer) {
+        if from.grade.kernel() != quod_kernel::Grade::Proved && to.grade.kernel() == quod_kernel::Grade::Proved { (to.grade, to.reason) = (from.grade, from.reason.clone()) }
+    }
+    Some(p)
+}
+const LARGEST: [&str; 5] = ["largest ", "biggest ", "smallest ", "most populous ", "least populous "];
+/// "population density of the largest country": the words behind "of the" name one country, and it is asked for first
+fn outmost(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
+    let (m, which) = superlative(t)?;
+    let list = ask(which);
+    let line = list.answer.as_ref()?.lines.first()?.text.clone();
+    let (name, _) = line.split_once(": ").filter(|(n, _)| !n.contains(|c: char| c.is_ascii_digit()))?;
+    let m = the(m);
+    let mut p = ask(&format!("{m} of {name}"));
+    p.answer.as_ref().filter(|_| p.problem.is_none())?;
+    p.query = text.trim().into();
+    p.reading.text = format!("{}, the {which}", p.reading.text);
+    p.reading.conventions.push(format!("The {which} is {line}"));
+    Some(p)
+}
+fn superlative(t: &str) -> Option<(&str, &str)> {
+    let (k, _) = t.match_indices(" of the ").last()?;
+    let (m, which) = (t[..k].trim(), t[k + 8..].trim());
+    let low = which.to_lowercase();
+    let of = LARGEST.iter().find_map(|l| low.strip_prefix(l))?;
+    (of == "country" || of.starts_with("country in ") || of.starts_with("country by ")).then_some((m, which)).filter(|x| !x.0.is_empty())
+}
 /// What is known of a thing, with its unit
 fn known(q: &str, ask: &mut Ask) -> Option<Side> {
     let q = q.trim();
@@ -130,7 +170,8 @@ fn part(t: &str) -> Option<(&'static str, f64, &str)> {
 }
 /// Would a reader that skips the first word answer something else?
 pub fn first(t: &str) -> bool {
-    part(t.trim()).is_some_and(|(_, _, r)| r.to_lowercase().starts_with("the "))
+    let t = t.trim();
+    superlative(t.trim_end_matches(['?', '.', '!'])).is_some() || part(t).is_some_and(|(_, _, r)| r.to_lowercase().starts_with("the "))
 }
 /// The amount in its unit, and both ends of it where the sources differ
 fn amount(at: [f64; 2], s: &Side) -> Option<String> {
@@ -199,5 +240,5 @@ fn larger(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
 pub fn read(text: &str, ask: &mut Ask) -> Option<Page> {
     let t = text.trim().trim_end_matches(['?', '.', '!', ' ']);
     if t.len() > 200 || t.contains(['\n', '"']) { return None }
-    written(text, t, ask).or_else(|| chained(text, t, ask)).or_else(|| larger(text, t, ask)).or_else(|| times(text, t, ask)).or_else(|| added(text, t, ask))
+    written(text, t, ask).or_else(|| outmost(text, t, ask)).or_else(|| joined(text, t, ask)).or_else(|| chained(text, t, ask)).or_else(|| larger(text, t, ask)).or_else(|| times(text, t, ask)).or_else(|| added(text, t, ask))
 }

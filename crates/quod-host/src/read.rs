@@ -901,6 +901,8 @@ impl Reader {
         let value = |i: usize, near: Option<usize>| [bare(i), read(i, near.map_or("", |k| kind(k).def.unit)), near.filter(|k| pure(*k)).and_then(|k| own(i, k))].into_iter().flatten().max_by_key(|x| x.0);
         let (mut i, mut words, mut unused, mut there) = (0, 0, vec![], false);
         let mut asked: Vec<Vec<usize>> = vec![];
+        // "The area of a circle is 50" gives the area and does not ask for it: where the name stands behind "of a", and where it ends
+        let (mut of, mut thing) = (usize::MAX, usize::MAX);
         // The letters that the last name can mean, and whether a number has followed
         let mut last: Option<(Vec<usize>, bool)> = None;
         let mut given: Vec<(Option<usize>, Expr)> = vec![];
@@ -942,6 +944,7 @@ impl Reader {
                     asked.extend(last.take().filter(|x| !x.1).map(|x| x.0));
                     last = Some((v, false));
                 } else if system {
+                    if matches!(i.wrapping_sub(of), 1 | 2) { thing = i + n }
                     // In "area of a rectangle 5 by 8" the 5 is not the area
                     asked.extend(last.take().filter(|x| !x.1).map(|x| x.0));
                 }
@@ -949,6 +952,12 @@ impl Reader {
                 continue;
             }
             let free = |v: &[usize]| v.iter().copied().find(|k| !given.iter().any(|g| g.0 == Some(*k)));
+            if system && i > 0 && thing == i && matches!(&*w.0, "is" | "=" | "equals" | "measures" | "was") && value(i + 1, None).is_some() {
+                last = asked.pop().map(|v| (v, false));
+                thing = usize::MAX;
+                i += 1;
+                continue;
+            }
             let near = last.as_ref().and_then(|x| free(&x.0));
             if let Some((n, q)) = value(i, near) {
                 let named = near;
@@ -967,6 +976,7 @@ impl Reader {
             }
             // "width of a 55 inch tv" asks for the width, "with a width of 55 inch" gives it
             if w.0 == "of" && t.tok.get(i + 1).is_some_and(|n| matches!(&*n.0, "a" | "an" | "the")) {
+                if last.as_ref().is_some_and(|x| !x.1) { of = i }
                 asked.extend(last.take().filter(|x| !x.1).map(|x| x.0));
             }
             if let Some(n) = t.tok.get(i + 1).filter(|n| system && w.0 == "how" && AFTER.iter().any(|x| x.0 == n.0)) {
