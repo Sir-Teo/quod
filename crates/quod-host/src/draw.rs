@@ -116,9 +116,14 @@ pub fn svg(e: &Expr, width: f64, words: &dyn Fn(&Expr) -> String) -> Option<Stri
         let (class, r, look) = if bare { ("handle bare", 16, "fill=\"transparent\" stroke=\"none\"") } else { ("handle", 7, "fill=\"var(--ground)\" stroke=\"var(--series1)\"") };
         _ = write!(s, "<g class=\"{class}\" data-handle=\"{k}\"");
         if let Some([p, q]) = quod_area::draw::step(h) {
-            _ = write!(s, " data-step=\"{:.2}\"", p as f64 / q as f64 * sx.min(sy));
+            let one = p as f64 / q as f64;
+            // In a plane the keys go so far. On a line or a curve they go to the places of the next number and of the one before
+            match beside(h, one) {
+                Some(b) => for (name, p) in ["prev", "next"].iter().zip(b) { let (x, y) = at(p); _ = write!(s, " data-{name}=\"{x:.2} {y:.2}\""); },
+                None => _ = write!(s, " data-step=\"{:.2}\"", one * sx.min(sy)),
+            }
         }
-        _ = write!(s, "><title>{}</title><circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"18\" fill=\"transparent\"/><circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"{r}\" {look} stroke-width=\"2\"/></g>", escaped(&mark(h, "say").and_then(|e| told(e, words)).unwrap_or("A point that can be moved".into())));
+        _ = write!(s, "><title>{}</title><circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"22\" fill=\"transparent\"/><circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"{r}\" {look} stroke-width=\"2\"/></g>", escaped(&mark(h, "say").and_then(|e| told(e, words)).unwrap_or("A point that can be moved".into())));
     }
     Some(s + "</svg>")
 }
@@ -142,11 +147,13 @@ pub struct Slider {
     pub name: String,
     pub value: f64,
     pub range: [f64; 2],
+    /// How far one press of a key goes, if the number keeps to a grid.
+    pub step: Option<f64>,
 }
 /// What is changed beside the picture. The other handles are in the markup.
 pub fn sliders(e: &Expr) -> Vec<Slider> {
     let one = |(handle, h): (usize, &Expr)| match Way::of(h.args().get(1)?)? {
-        Way::Slider(name, range) => Some(Slider { handle, name, value: point(&h.args()[0])?[0], range }),
+        Way::Slider(name, range) => Some(Slider { handle, name, value: point(&h.args()[0])?[0], range, step: quod_area::draw::step(h).map(|s| s[0] as f64 / s[1] as f64) }),
         _ => None,
     };
     e.args().get(2).map_or(vec![], |h| h.args().iter().enumerate().filter_map(one).collect())
@@ -197,6 +204,28 @@ pub fn pulled(e: &Expr, k: usize, to: [f64; 2]) -> Option<Expr> {
         Way::Plane([x, y]) => vec![round(to[0], x), round(to[1], y)],
     };
     Some(Expr::apply(h[2].clone(), v))
+}
+/// The places on a line or a curve one step before and behind the one where the handle stands, `None` for one in a plane. A
+/// curve that closes has no end.
+fn beside(h: &Expr, one: f64) -> Option<[[f64; 2]; 2]> {
+    let (p, r) = match Way::of(&h.args()[1])? { Way::Line(p, r) => (p.to_vec(), r), Way::Path(p, r) => (p, r), _ => return None };
+    let v = r[0] + part(&p, point(&h.args()[0])?) * (r[1] - r[0]);
+    let round = p.first() == p.last();
+    Some([-one, one].map(|d| {
+        let to = if round { r[0] + (v + d - r[0]).rem_euclid(r[1] - r[0]) } else { (v + d).clamp(r[0], r[1]) };
+        along(&p, (to - r[0]) / (r[1] - r[0]))
+    }))
+}
+/// The place that is this part of the way along these lines.
+fn along(p: &[[f64; 2]], part: f64) -> [f64; 2] {
+    let long = |w: &[[f64; 2]]| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
+    let mut left = part * p.windows(2).map(long).sum::<f64>();
+    for w in p.windows(2) {
+        let l = long(w);
+        if left <= l && l > 0.0 { return [0, 1].map(|k| w[0][k] + (w[1][k] - w[0][k]) * left / l) }
+        left -= l;
+    }
+    p.last().copied().unwrap_or_default()
 }
 /// How far along these lines the nearest place to `to` is, as a part of the whole length.
 fn part(p: &[[f64; 2]], to: [f64; 2]) -> f64 {

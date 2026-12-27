@@ -35,7 +35,8 @@
 //! page, a slider and a construction are one mechanism, and what a pull did can stand in a notebook.
 //!
 //! A handle may end with a list of rules, as a shape may: `"say" -> "the point A"`, what it is called when somebody points at
-//! it or moves it with the keys, and for a plane `"step" -> 1/2`: both of its numbers are multiples of a half then.
+//! it or moves it with the keys, and `"step" -> 1/2`: its numbers are multiples of a half then, and the arrow keys go from one to
+//! the next. On a closed path the last one is followed by the first, so the hand of a clock goes round.
 //! `"bare" -> True` says that the picture shows something in this place already, so that no ring is drawn over it.
 use crate::Say;
 use quod_expr::Expr;
@@ -125,7 +126,7 @@ fn handle(e: &Expr) -> bool {
     let known = |r: &Expr| match r.args()[0].as_str() {
         Some("say") => Say::of(&r.args()[1]).is_some(),
         Some("bare") => r.args()[1].is_sym("True"),
-        Some("step") => letters == 2 && step(e).is_some(),
+        Some("step") => step(e).is_some(),
         _ => false,
     };
     if more.is_some_and(|m| !rules(m) || !m.args().iter().all(known)) {
@@ -134,7 +135,7 @@ fn handle(e: &Expr) -> bool {
     let Some([x, body]) = f.args_of("Function") else { return false };
     point(at).is_some() && (if x.is_list() { x.len() } else { 1 }) == letters && rules(body)
 }
-/// The two numbers of a handle in a plane are multiples of this fraction.
+/// The numbers of a handle are multiples of this fraction.
 pub fn step(handle: &Expr) -> Option<[i64; 2]> {
     let r = mark(handle, "step")?.as_rat()?;
     let one = [r.num().to_i64()?, r.den().to_i64()?];
@@ -221,7 +222,7 @@ impl Picture {
         self.handles.push(Expr::list(vec![self.pair(at), way.expr(&self), f]));
         self
     }
-    /// What the last handle is called, and for one in a plane the grid that it keeps to, as a fraction: `Some([1, 2])` for halves.
+    /// What the last handle is called, and the grid that its numbers keep to, as a fraction: `Some([1, 2])` for halves.
     pub fn grip(self, s: impl Into<Say>, step: Option<[i64; 2]>) -> Picture {
         self.gripped(s.into(), step, false)
     }

@@ -373,6 +373,18 @@ fn a_point_in_the_plane_is_pulled_on_its_grid() {
     assert_eq!(to([2.3, -1.8]), "{\"#\" -> {5/2, -2}}");
     assert_eq!(to([99.0, 0.1]), "{\"#\" -> {5, 0}}");
 }
+/// The hand of a clock: its number keeps to a grid too, the keys find the next place on the circle, and behind the last one
+/// comes the first.
+#[test]
+fn a_point_on_a_circle_goes_round_in_steps() {
+    use quod_area::draw::{Picture, Way};
+    let around = |k: f64| [(k / 60.0 * std::f64::consts::TAU).sin(), (k / 60.0 * std::f64::consts::TAU).cos()];
+    let circle: Vec<[f64; 2]> = (0..=60).map(|k| if k == 60 { around(0.0) } else { around(k as f64) }).collect();
+    let v = Picture::new([-1.0, 1.0], [-1.0, 1.0]).handle(around(55.0), Way::Path(circle, [0.0, 60.0]), &["v"], &[("#", Expr::sym("v"))]).grip("The long hand", Some([5, 1])).done();
+    let svg = quod_host::draw::svg(&v, 400.0, &|e| e.to_string()).unwrap();
+    assert!(svg.contains("data-next=\"208.00 8.00\"") && svg.contains("data-prev=\"34.79 108.00\"") && !svg.contains("data-step"), "{svg}");
+    assert_eq!(quod_host::draw::pulled(&v, 0, around(17.4)).unwrap().args()[0].to_string(), "15");
+}
 /// What the contract offers beside values: random numbers, what is only supposed, rules in a working, models.
 #[test]
 fn chance_suppositions_rules_and_models() {
