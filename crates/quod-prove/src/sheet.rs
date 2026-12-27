@@ -1085,6 +1085,7 @@ pub fn sheet(text: &str, statement: &str) -> Sheet {
         Some(sentence::Reading::Unread(w, _)) => return stop(out, format!("The word \"{w}\" was not understood in the statement")),
         Some(sentence::Reading::Primes(_) | sentence::Reading::By(_)) => return stop(out, "This statement speaks of all primes, and a proof of it can't be followed line by line yet".into()),
         Some(sentence::Reading::Fails(t)) => return stop(out, format!("The statement is wrong: {t}")),
+        Some(sentence::Reading::Nested(_)) => return stop(out, "One part of this statement says \"for every\" and another \"there is\". Lines of your own for it can't be followed yet, but a proof of it is looked for if you ask for the statement alone".into()),
         Some(sentence::Reading::Open(t)) => return stop(out, t.into()),
         None => return stop(out, "The first line has to be a statement, such as \"if n is odd then n^2 is odd\"".into()),
     };

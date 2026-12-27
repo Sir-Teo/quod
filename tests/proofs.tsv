@@ -838,7 +838,7 @@ proved	if x^2 < 1 then -1 < x < 1
 proved	|a - c| <= |a - b| + |b - c|
 proved	if |x - 3| < 1 then 2 < x < 4
 no statement	max(a, b) >= a
-cannot tell	if a < b then there is x with a < x < b
+proved	if a < b then there is x with a < x < b
 proved	if x = y then x + z = y + z
 proved	if x + z = y + z then x = y
 proved	if a b = a c and a is not 0 then b = c
@@ -869,7 +869,7 @@ proved	if p is prime and p is even then p = 2
 proved	2 is the only even prime
 proved	23 is prime
 proved	if p and q are prime and p divides q then p = q
-cannot tell	if n is not prime and n > 1 then there is a divisor
+not read	if n is not prime and n > 1 then there is a divisor
 proved	there is no largest natural number
 shown	there is a natural number n with n^2 > 1000
 shown	there are whole numbers x and y with 3x + 5y = 1
@@ -960,8 +960,8 @@ false	if x < y then x/y < 1
 false	if x > y then 1/x < 1/y
 false	if a + b > 0 then a > 0 and b > 0
 cannot tell	if x >= 0 and x^2 = 2 then x < 7/5
-cannot tell	if a < b then there is x with x < a and x > b
-cannot tell	for every n there is m with m^2 = n
+refuted	if a < b then there is x with x < a and x > b
+refuted	for every n there is m with m^2 = n
 false	if n is odd then n^2 + 1 is divisible by 4
 false	n^2 + 3n is odd
 false	if a divides b then b divides a
@@ -1038,7 +1038,7 @@ cannot tell	there is y such that for all x x + y = x
 cannot tell	there is a natural n such that for all m m <= n
 cannot tell	there is no x with x*y = 5 for all y
 cannot tell	there is y with x*y = 1
-cannot tell	for all natural numbers n there is a prime p with p > n
+proved	for all natural numbers n there is a prime p with p > n
 proved	for every natural number n there is a prime greater than n
 proved	n! >= 2^n for n >= 4
 proved	n! >= 2^n for all n >= 4
@@ -1079,7 +1079,7 @@ shown	n^2 + n + 41 is prime for n below 40
 proved	n is above 3 for all n greater than 5
 proved	prove sum of first n odd numbers = n^2
 proved	Prove the triangle inequality |a+b| <= |a|+|b|
-cannot tell	for all x there is y with x*y = 1
+refuted	for all x there is y with x*y = 1
 proved	prove the product of two odd numbers is always odd
 true if	prove 0/x = 0 for all x
 true if	prove x^0 = 1 for all x
@@ -1095,10 +1095,10 @@ proved	prove by induction that 1/(1*2) + 1/(2*3) + ... + 1/(n(n+1)) = n/(n+1)
 
 ## the fifth slice: false
 # False statements that look true, and those where "for every" and "there is" stand together: three of them were once read as easier ones and called proved
-cannot tell	for all x, there is y with x*y = 1
-cannot tell	for every x, there is a y such that x*y = 1
+refuted	for all x, there is y with x*y = 1
+refuted	for every x, there is a y such that x*y = 1
 cannot tell	for all n, there is k with n = 2k and k is a whole number
-cannot tell	there is x with x > y for all y
+asked back	there is x with x > y for all y
 false	prove n! > 2^n for all n >= 3
 false	prove n! >= 3^n for n >= 6
 false	prove n! = n for all n

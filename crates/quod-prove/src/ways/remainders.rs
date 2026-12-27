@@ -103,7 +103,7 @@ impl Prover<'_, '_> {
             self.notes.push(format!("{case}: {} = {} · {}{}.", say(&r.of), r.by, { let k = a.term(&k); if k.as_name().is_some() || k.as_number().is_some_and(|k| !k.is_neg()) { say(&k) } else { format!("({})", say(&k)) } }, if d == 0 { String::new() } else { format!(" + {d}, which leaves {d}") }));
         }
     }
-    fn each_rest(&mut self, f: &Term, letters: &[Term], m: i64) -> Try {
+    pub(super) fn each_rest(&mut self, f: &Term, letters: &[Term], m: i64) -> Try {
         let Some((x, more)) = letters.split_first() else { return self.leaf(f) };
         let (q, r) = [("qa", "ra"), ("qb", "rb"), ("qc", "rc")][more.len()];
         let mm = number(m);
@@ -164,6 +164,7 @@ impl Prover<'_, '_> {
                 me.leaf(&q)
             });
         }
+        if f.of::<1>("some").is_some() && !self.is_quotient(f) { return self.witness_by(f, 0) }
         self.settle(f)
     }
     /// False, if t = by k + rest is not possible for a whole k, or if it is denied and holds

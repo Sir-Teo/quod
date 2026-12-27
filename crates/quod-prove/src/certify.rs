@@ -5,7 +5,7 @@ use crate::statement::{Claim, Letter, Rel, Sort, Statement};
 use crate::term::*;
 use crate::ways::{algebra::{Atoms, Ideal}, Prover};
 use crate::write::{questions, Book, Fact, Writer};
-use crate::{accept, settle, with_numbers, File, Judged, Outcome};
+use crate::{accept, settle, solved, with_numbers, File, Judged, Outcome};
 use quod_expr::Expr;
 use quod_num::{prime, Int, Rat};
 use quod_poly::Poly;
@@ -71,7 +71,6 @@ fn file(about: &str, goal: &Term, letters: &[Arc<str>], notes: Vec<String>, exam
     let can = can.filter(|_| !example.is_empty()).and_then(|q| with_numbers(&mut w, &q, &mut |w, q| Prover::new(w).example(q, example)));
     accept(&w, about, &[], &[], &c, means.as_ref(), can.as_ref(), None, notes)
 }
-fn solved(w: &mut Writer, q: &Term) -> Try { with_numbers(w, q, &mut |w, q| Prover::new(w).solve(q)) }
 const LONG: &str = "The proof file would be too long.";
 
 // ---------- whole numbers ----------

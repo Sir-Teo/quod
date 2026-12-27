@@ -21,6 +21,8 @@ fn quotient(g: &Term) -> Option<(std::sync::Arc<str>, Term, Term)> {
 fn put_in(p: &Poly, eqs: &[(usize, Poly)]) -> Poly { eqs.iter().fold(p.clone(), |p, (v, q)| p.subst(*v, q)) }
 
 impl Prover<'_, '_> {
+    /// Is this `there is a whole k with t = a k + r`? Then the ways for quotients and remainders come first
+    pub fn is_quotient(&self, goal: &Term) -> bool { goal.binds("some").and_then(|(k, b)| { let [w, e] = b.of("&")?; let [t] = w.of("whole")?; let [l, _] = e.of("=")?; Some(t.is(&k) && !l.has(t)) }).unwrap_or(false) }
     pub fn divides(&mut self, goal: &Term) -> Try {
         if let Some([p]) = goal.of("~") {
             let p = p.clone();
@@ -101,8 +103,24 @@ impl Prover<'_, '_> {
         None
     }
     /// A prime is 2 or not even, 3 or not divisible by 3: for the numbers that the goal divides by
+    /// A prime that divides a b divides a or b
+    fn prime_of_product(&mut self, goal: &Term) -> Try {
+        let [l, r] = goal.of("|")?;
+        let (Some((_, p, a)), Some((_, q, b))) = (quotient(l), quotient(r)) else { return None };
+        if p != q { return None }
+        let h = self.cx.iter().find(|f| f.says.of::<1>("prime").is_some_and(|[t]| *t == p))?.clone();
+        let made = |t: &Term| { let k = name("ud"); some("ud", &and(&whole(&k), &eq(t, &times(&p, &k)))) };
+        let d = [times(&a, &b), times(&b, &a)].into_iter().find_map(|t| Some((t.clone(), self.cx.iter().find(|f| f.says.same(&made(&t)))?.clone())))?;
+        let (a, b, goal_) = if d.0 == times(&a, &b) { (a, b, false) } else { (b, a, true) };
+        let (wa, wb) = (self.known(|w, k| w.whole(&a, k))?, self.known(|w, k| w.whole(&b, k))?);
+        let f = self.w.lemma("primeWhole", &[&p, &a, &b], &[&h, &wa, &wb, &d.1]);
+        self.notes.push(format!("The number {} is prime. If it does not divide {}, then the two have no common factor, and {} is a whole number times {}.", say(&p), say(&a), say(&b), say(&p)));
+        if !goal_ { return Some(f) }
+        let (ga, gb) = (made(&a), made(&b));
+        self.split(&f, goal, |me, h| Some(if h.says.same(&ga) { me.w.right(&gb, h) } else { me.w.left(h, &ga) }))
+    }
     pub fn by_primes(&mut self, goal: &Term) -> Try {
-        if let Some(f) = self.prime_factor(goal) { return Some(f) }
+        if let Some(f) = self.prime_factor(goal).or_else(|| self.prime_of_product(goal)) { return Some(f) }
         let primes: Vec<_> = self.cx.iter().filter(|f| f.says.of::<1>("prime").is_some()).cloned().collect();
         let mut m = Int::from(1);
         modulus(goal, &mut m);

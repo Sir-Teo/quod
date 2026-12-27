@@ -75,7 +75,7 @@ impl Prover<'_, '_> {
         let h = self.w.lemma("productZero", &[d, &rest], &[f]);
         self.split(&h, &zero(d), |me, h| if h.says == zero(d) { Some(h.clone()) } else { me.nothing(d, h, n - 1) })
     }
-    fn combined(&mut self, s: &Term, t: &Term, eqs: &[Fact]) -> Try {
+    pub(super) fn combined(&mut self, s: &Term, t: &Term, eqs: &[Fact]) -> Try {
         let sides: Vec<[Term; 2]> = eqs.iter().map(|e| { let [l, r] = e.says.of("=").expect("an equation"); [l.clone(), r.clone()] }).collect();
         let mut atoms = Atoms::sorted(&[s, t].into_iter().chain(sides.iter().flatten()).collect::<Vec<_>>());
         let polys: Vec<Poly> = sides.iter().map(|[l, r]| Some(atoms.poly(l)?.sub(&atoms.poly(r)?))).collect::<Option<_>>()?;

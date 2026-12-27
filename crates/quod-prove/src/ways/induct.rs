@@ -30,9 +30,18 @@ impl Prover<'_, '_> {
         let mut list = vec![];
         powers_in(goal, &mut list);
         self.cx.iter().for_each(|f| powers_in(&f.says, &mut list));
+        if list.is_empty() { return }
         for (b, n) in list {
             let _ = self.power(&b, &n);
         }
+        // k^k and (k + 1)^k: of two powers with the same exponent the one with the larger base is larger
+        let mut list = vec![];
+        self.cx.iter().for_each(|f| powers_in(&f.says, &mut list));
+        for (s, n) in &list { for (t, _) in list.iter().filter(|p| p.1 == *n && p.0 != *s) {
+            let d = minus(t, s);
+            let Some(more) = self.known(|w, k| w.nonneg(&d, k)).or_else(|| self.constant(&d, false)) else { continue };
+            if let (Some(low), Some(nn_)) = (self.known(|w, k| w.nonneg(s, k)), self.nat(n)) { let g = self.w.lemma("powUp", &[s, t, n], &[&low, &more, &nn_]); self.know(&g); }
+        } }
     }
     /// S(n + 1) = S(n) + the next term, for the sums in the goal and in what is known
     pub fn sums(&mut self, goal: &Term) {
@@ -76,8 +85,10 @@ impl Prover<'_, '_> {
         }
     }
     /// n - 1 is natural too, if n is and is not below 1
-    fn natural(&mut self, t: &Term) -> Try {
+    pub(super) fn natural(&mut self, t: &Term) -> Try {
         self.nat(t).or_else(|| { let (w, l) = (self.known(|w, k| w.whole(t, k))?, self.known(|w, k| w.nonneg(t, k))?); Some(self.w.lemma("wholeNat", &[t], &[&w, &l])) })
+            // k + 1 - 1 is k
+            .or_else(|| { let mut a = Atoms::default(); let s = a.poly(t)?; let s = a.term(&s); let f = self.nat(&s).filter(|_| s != *t)?; Some(self.w.recast("Nat", &f, t)) })
     }
     /// From the number in front of it, 3 for 3 and n for n + 2, or from the lowest of the others that differ by a number
     fn sum(&mut self, f: &Term, rule: &crate::write::Fact, n: &Term, others: &[Term]) -> Option<()> {
@@ -142,9 +153,31 @@ impl Prover<'_, '_> {
         let mut a = Atoms::default();
         let p = a.poly(n)?;
         let c = p.terms().find(|t| t.0.iter().all(|e| *e == 0)).map_or(0, |t| t.1.to_i64().unwrap_or(-1));
-        if !(0..=60).contains(&c) { return None }
+        if !(-60..=60).contains(&c) { return None }
         let front = p.sub(&Poly::constant(c.into()));
         let (pn, ua) = (power(b, n), name("ua"));
+        // Without this 2^(n - 1) is no number
+        if self.nat(n).is_none() { if let Some(f) = self.natural(n) { self.know(&f); } }
+        if c < 0 && !front.is_zero() {
+            // 2^(n - 1): from there up to 2^n
+            let low = a.term(&p);
+            let nk = self.natural(&low)?;
+            let (mut t, mut f) = (low.clone(), nk.clone());
+            for _ in c..0 {
+                let e = self.w.lemma("powNext", &[b, &t], &[&f]);
+                self.know(&e);
+                f = self.w.lemma("natNext", &[&t], &[&f]);
+                t = plus(&t, &number(1));
+            }
+            for (from, to) in [(t, a.term(&front)), (n.clone(), low.clone())] {
+                if from == to { continue }
+                let (e, r) = (self.w.rule_ri(&from, &to), self.w.rule_rf(&power(b, &from)));
+                let g = self.w.rule_rw("ua", &eq(&power(b, &from), &power(b, &ua)), &e, &r);
+                self.know(&g);
+            }
+            if let Some(f) = self.known(|w, k| w.pos(b, k)) { let g = self.w.lemma("posPow", &[b, &low], &[&f, &nk]); self.know(&g); }
+            return Some(());
+        }
         if front.is_zero() {
             // The exponent is a number after all
             let e = self.w.rule_ri(n, &number(c));
@@ -156,7 +189,7 @@ impl Prover<'_, '_> {
         let k = a.term(&front);
         let nk = self.nat(&k)?;
         let up = (0..c).fold(k.clone(), |t, _| plus(&t, &number(1)));
-        if c > 0 && up != *n {
+        if up != *n {
             let e = self.w.rule_ri(n, &up);
             let r = self.w.rule_rf(&pn);
             let f = self.w.rule_rw("ua", &eq(&pn, &power(b, &ua)), &e, &r);
@@ -195,7 +228,7 @@ impl Prover<'_, '_> {
         let before = self.notes.len();
         // What is supposed about n goes with it; powers and factorials bring their rules anew
         let of_rule = |f: &Term| f.of::<1>("Nat").or(f.of::<1>("Pos")).map(|[t]| t).or(f.of::<2>("=").map(|[l, _]| l)).is_some_and(|t| matches!(t.node(), Node::Apply(f, _) if f.as_name().is_some_and(|f| f.starts_with(char::is_uppercase))));
-        let given: Vec<_> = self.cx.iter().filter(|f| f.says.has(&n) && f.says != nat(&n) && !has_power(&f.says) && !of_rule(&f.says)).cloned().collect();
+        let given: Vec<_> = self.cx.iter().filter(|f| f.says.has(&n) && f.says.of::<1>("Nat").is_none() && !has_power(&f.says) && !of_rule(&f.says)).cloned().collect();
         let f = given.iter().rev().fold(goal.clone(), |g, f| imp(&f.says, &g));
         let was = std::mem::take(&mut self.cx);
         self.cx = was.iter().filter(|f| !f.says.has(&n)).cloned().collect();

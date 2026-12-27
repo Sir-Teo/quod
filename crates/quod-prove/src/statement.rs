@@ -1,6 +1,7 @@
 //! What a sentence says: letters with what they stand for, conditions, a claim. The formulas are the trees of what was typed;
 //! nothing in them has been calculated.
 use crate::term::*;
+use crate::ways::growth::{grows, undoes};
 use quod_expr::{Expr, Node as N};
 use quod_num::{Int, Rat};
 use std::collections::BTreeMap;
@@ -58,6 +59,9 @@ pub struct Statement {
 /// A sum with dots is `DotSum[t, {k, a, n}, "as typed"]`
 pub const DOTS: &str = "DotSum";
 pub const FACTORIAL: &str = "Factorial";
+/// e^t and ln t for real numbers
+pub const EXP: &str = "Exp";
+pub const LOG: &str = "Log";
 
 impl Rel {
     pub fn sign(self) -> &'static str { match self { Rel::Eq => "=", Rel::Ne => "≠", Rel::Lt => "<", Rel::Le => "≤", Rel::Gt => ">", Rel::Ge => "≥" } }
@@ -76,7 +80,7 @@ fn outer(t: &str) -> bool {
 }
 /// A formula as people write it
 pub fn say(e: &Expr) -> String {
-    let typed = |t: &Expr| if let Some([a]) = t.args_of("Sqrt") { Some(Expr::sym(&format!("√({})", say(a)))) } else if let Some([a]) = t.args_of("Abs") { Some(Expr::sym(&format!("|{}|", say(a)))) } else { t.args_of(DOTS).and_then(|a| a[2].as_str().map(|s| Expr::sym(&format!("({s})")))) };
+    let typed = |t: &Expr| if let Some([a]) = t.args_of(EXP) { Some(Expr::sym(&if a.is_int(1) { "e".into() } else if a.as_sym().is_some() || a.as_i64().is_some_and(|n| n >= 0) { format!("e^{}", say(a)) } else { format!("e^({})", say(a)) })) } else if let Some([a]) = t.args_of(LOG) { Some(Expr::sym(&format!("ln({})", say(a)))) } else if let Some([a]) = t.args_of("Sqrt") { Some(Expr::sym(&format!("√({})", say(a)))) } else if let Some([a]) = t.args_of("Abs") { Some(Expr::sym(&format!("|{}|", say(a)))) } else { t.args_of(DOTS).and_then(|a| a[2].as_str().map(|s| Expr::sym(&format!("({s})")))) };
     let mut t = quod_expr::powers(&e.rebuild_with(&typed, &mut |t| t).to_string()).replace(" == ", " = ");
     // A sum with dots alone on its side needs no bracket
     if e.args_of(DOTS).is_some() { while outer(&t) { t = t[1..t.len() - 1].into(); } }
@@ -87,6 +91,24 @@ impl Claim {
     pub fn each<'a>(&'a self, f: &mut dyn FnMut(&'a Claim)) {
         f(self);
         match self { Claim::Or(v) | Claim::And(v) | Claim::One(v) => v.iter().for_each(|c| c.each(f)), Claim::Not(c) => c.each(f), Claim::Iff(p, q) => { p.each(f); q.each(f) } _ => {} }
+    }
+    /// The same with other formulas in it
+    pub fn map(&self, f: &dyn Fn(&Expr) -> Expr) -> Claim {
+        let many = |v: &[Claim]| v.iter().map(|c| c.map(f)).collect();
+        match self {
+            Claim::Rel(r, a, b) => Claim::Rel(*r, f(a), f(b)),
+            Claim::Rest { of, by, rest, never } => Claim::Rest { of: f(of), by: *by, rest: *rest, never: *never },
+            Claim::Whole(e) => Claim::Whole(f(e)),
+            Claim::Prime(e) => Claim::Prime(f(e)),
+            Claim::TwoPrimes(e) => Claim::TwoPrimes(f(e)),
+            Claim::NoRoot(k) => Claim::NoRoot(*k),
+            Claim::Divides(a, b) => Claim::Divides(f(a), f(b)),
+            Claim::Or(v) => Claim::Or(many(v)),
+            Claim::And(v) => Claim::And(many(v)),
+            Claim::One(v) => Claim::One(many(v)),
+            Claim::Not(c) => Claim::Not(Box::new(c.map(f))),
+            Claim::Iff(p, q) => Claim::Iff(Box::new(p.map(f)), Box::new(q.map(f))),
+        }
     }
     /// The opposite, with `not` as far inside as it goes
     pub fn negated(&self) -> Claim {
@@ -142,7 +164,10 @@ impl Claim {
     /// As an expression for typesetting, if it is a formula and no sentence
     pub fn formula(&self) -> Option<Expr> {
         match self {
-            Claim::Rel(r, a, b) if [a, b].iter().all(|e| !e.any(&mut |t| t.head_name() == Some(DOTS))) => Some(Expr::call(r.head(), vec![a.clone(), b.clone()])),
+            Claim::Rel(r, a, b) if [a, b].iter().all(|e| !e.any(&mut |t| t.head_name() == Some(DOTS))) => {
+                let set = |e: &Expr| e.rebuild(&|_| false, &mut |t| match t.args_of(EXP) { Some([a]) => Expr::call("Power", vec![Expr::sym("E"), a.clone()]), _ => t });
+                Some(Expr::call(r.head(), vec![set(a), set(b)]))
+            }
             Claim::Or(v) | Claim::And(v) => Some(Expr::call(if matches!(self, Claim::Or(_)) { "Or" } else { "And" }, v.iter().map(Claim::formula).collect::<Option<_>>()?)),
             _ => None,
         }
@@ -150,7 +175,7 @@ impl Claim {
 }
 /// Conditions that all hold
 pub fn conditions(v: &[Claim]) -> String { if let [one] = v { one.say() } else { list(&v.iter().map(Claim::part).collect::<Vec<_>>()) } }
-fn list(v: &[String]) -> String {
+pub(crate) fn list(v: &[String]) -> String {
     match v { [] => String::new(), [a] => a.clone(), [a @ .., z] => format!("{} and {z}", a.join(", ")) }
 }
 impl Statement {
@@ -210,6 +235,8 @@ pub struct Lowered {
     pub letters: Vec<(Arc<str>, String)>,
     pub sums: Vec<Sum>,
     pub roots: Vec<Root>,
+    /// The letters for the functions e^x and ln x, with what is supposed of them
+    pub curves: Vec<(Arc<str>, Term)>,
     /// The letter in the steps of the sums
     pub k: Arc<str>,
     /// What is supposed of the letters: real, natural, whole
@@ -217,15 +244,31 @@ pub struct Lowered {
     pub given: Vec<Term>,
     pub claim: Term,
 }
-struct Lower {
+pub(crate) struct Lower {
     taken: Vec<Arc<str>>,
     sums: Vec<(Expr, Sum)>,
-    roots: Vec<Root>,
+    pub roots: Vec<Root>,
+    pub curves: Vec<(Arc<str>, Term)>,
     k: Option<Arc<str>>,
     /// The letter for `there is a whole k`. No such sentence stands inside another, so one letter does for all
     bound: Option<Arc<str>>,
 }
 impl Lower {
+    pub fn new(taken: Vec<Arc<str>>) -> Lower { Lower { taken, sums: vec![], roots: vec![], curves: vec![], k: None, bound: None } }
+    /// All letters with their kinds, the functions last
+    pub fn letters(&self) -> Vec<(Arc<str>, String)> {
+        let functions: Vec<&Arc<str>> = self.sums.iter().map(|s| &s.1.name).chain(self.curves.iter().map(|c| &c.0)).collect();
+        self.taken.iter().filter(|n| !functions.contains(n)).map(|n| (n.clone(), "num".to_string())).chain(functions.iter().map(|n| ((*n).clone(), "(-> num num)".to_string()))).collect()
+    }
+    /// What is supposed of the functions in t stands before it
+    pub fn around(&self, t: Term) -> Term { curves_around(&self.curves, self.sums.iter().rev().fold(t, |t, (_, s)| all(&s.name, &imp(&eq(&name(&s.name).apply(&number(0)), &s.first), &imp(&s.step, &t))))) }
+    pub fn has_functions(&self) -> bool { !self.sums.is_empty() || !self.curves.is_empty() }
+    /// The function e^x, and ln x after it
+    fn curve(&mut self, log: bool) -> Option<Term> {
+        if self.curves.is_empty() { let n = self.fresh(&["E", "F", "G", "H"])?; let f = name(&n); self.curves.push((n, grows(&f))); }
+        if log && self.curves.len() < 2 { let n = self.fresh(&["L", "M", "N", "K"])?; let says = undoes(&name(&self.curves[0].0), &name(&n)); self.curves.push((n, says)); }
+        self.curves.get(usize::from(log)).map(|c| name(&c.0))
+    }
     fn bound(&mut self) -> Option<Arc<str>> {
         if self.bound.is_none() { self.bound = Some(self.fresh(&["k", "j", "h", "u", "v", "w", "g", "f"])?); }
         self.bound.clone()
@@ -278,6 +321,8 @@ impl Lower {
                 self.roots.push(Root { name: n, says: and(&call("Real", &[&u]), &and(&le(&number(0), &u), &is)), of: e.clone() });
                 Some(u)
             }
+            (EXP, [t]) => { let t = self.term(t)?; Some(self.curve(false)?.apply(&t)) }
+            (LOG, [t]) => { let t = self.term(t)?; Some(self.curve(true)?.apply(&t)) }
             // n! is the function with F(0) = 1 and F(k + 1) = (k + 1) F(k)
             (FACTORIAL, [n]) => {
                 let n = self.term(n)?;
@@ -313,7 +358,7 @@ impl Lower {
             _ => None,
         }
     }
-    fn claim(&mut self, c: &Claim) -> Option<Term> {
+    pub fn claim(&mut self, c: &Claim) -> Option<Term> {
         Some(match c {
             Claim::Rel(r, a, b) => {
                 let (a, b) = (self.term(a)?, self.term(b)?);
@@ -355,6 +400,7 @@ impl Lower {
         })
     }
 }
+fn curves_around(v: &[(Arc<str>, Term)], t: Term) -> Term { v.iter().rev().fold(t, |t, (n, says)| all(n, &imp(says, &t))) }
 /// Names that the format does not take for a letter
 pub fn may_be_letter(n: &str) -> bool {
     const RESERVED: &str = " for all there is with the if then and or not above real natural means number truth value function from to proved where about any alike shown refused quod proof letter word def let show can holds open end axiom base num bool fun some inv pos nat true false i ";
@@ -364,18 +410,15 @@ pub fn may_be_letter(n: &str) -> bool {
 impl Statement {
     /// None if a part of it has no form in the file yet
     pub fn lower(&self, any: bool) -> Option<Lowered> {
-        let mut l = Lower { taken: self.letters.iter().map(|l| l.name.clone()).collect(), sums: vec![], roots: vec![], k: None, bound: None };
+        let mut l = Lower::new(self.letters.iter().map(|l| l.name.clone()).collect());
         let given = self.given.iter().map(|c| l.claim(c)).collect::<Option<Vec<_>>>()?;
         let claim = l.claim(&self.claim)?;
         let sorts = self.letters.iter().filter_map(|x| {
             let t = name(&x.name);
             Some(match x.sort { Sort::Real if any => return None, Sort::Real => call("Real", &[&t]), Sort::Whole => call("whole", &[&t]), Sort::Natural => call("Nat", &[&t]) })
         }).collect();
-        let sums: Vec<Sum> = l.sums.iter().map(|s| s.1.clone()).collect();
-        let is_sum = |n: &Arc<str>| sums.iter().any(|s| s.name == *n);
-        let mut letters: Vec<(Arc<str>, String)> = l.taken.iter().filter(|n| !is_sum(n)).map(|n| (n.clone(), "num".to_string())).collect();
-        letters.extend(sums.iter().map(|s| (s.name.clone(), "(-> num num)".to_string())));
-        Some(Lowered { letters, k: l.k.unwrap_or("k".into()), sums, roots: l.roots, sorts, given, claim })
+        let (letters, sums) = (l.letters(), l.sums.iter().map(|s| s.1.clone()).collect());
+        Some(Lowered { letters, k: l.k.unwrap_or("k".into()), sums, roots: l.roots, curves: l.curves, sorts, given, claim })
     }
 }
 impl Lowered {
@@ -393,7 +436,7 @@ impl Lowered {
         let names: Vec<&Arc<str>> = s.letters.iter().map(|l| &l.name).chain(self.roots.iter().map(|r| &r.name)).collect();
         let t = if s.there { given().fold(self.claim.clone(), |t, p| and(p, &t)) } else { given().fold(self.claim.clone(), |t, p| imp(p, &t)) };
         let t = names.iter().rev().fold(t, |t, n| if s.there { some(n, &t) } else { all(n, &t) });
-        self.sums.iter().rev().fold(t, |t, s| all(&s.name, &imp(&eq(&name(&s.name).apply(&number(0)), &s.first), &imp(&s.step, &t))))
+        curves_around(&self.curves, self.sums.iter().rev().fold(t, |t, s| all(&s.name, &imp(&eq(&name(&s.name).apply(&number(0)), &s.first), &imp(&s.step, &t)))))
     }
 }
 
@@ -417,6 +460,9 @@ pub fn value(e: &Expr, at: &Values) -> Option<Rat> {
         }
         "Sqrt" => root(&value(&a[0], at)?),
         "Abs" => Some(value(&a[0], at)?.abs()),
+        // All other values of these two at fractions are no fractions
+        EXP => value(&a[0], at)?.is_zero().then(|| Rat::from(1)),
+        LOG => value(&a[0], at)?.is_one().then(Rat::zero),
         FACTORIAL => { let n = value(&a[0], at)?.to_i64().filter(|n| (0..=400).contains(n))?; (2..=n).try_fold(Rat::from(1), |s, k| small(&s * &k.into())) }
         DOTS => {
             let [k, from, to] = a[1].args() else { return None };
@@ -429,6 +475,22 @@ pub fn value(e: &Expr, at: &Values) -> Option<Rat> {
         _ => None,
     }
 }
+/// The value with floating numbers, good enough to know where to look
+fn rough(e: &Expr, at: &Values) -> Option<f64> {
+    if let Some(v) = value(e, at) { return Some(v.to_f64()) }
+    let a: Vec<f64> = e.args().iter().map(|a| rough(a, at)).collect::<Option<_>>()?;
+    let v = match (e.head_name()?, &a[..]) {
+        ("Plus", a) => a.iter().sum(),
+        ("Times", a) => a.iter().product(),
+        ("Power", [b, n]) if n.fract() == 0.0 || *b > 0.0 => b.powf(*n),
+        ("Sqrt", [t]) => t.sqrt(),
+        ("Abs", [t]) => t.abs(),
+        (EXP, [t]) => t.exp(),
+        (LOG, [t]) if *t > 0.0 => t.ln(),
+        _ => return None,
+    };
+    v.is_finite().then_some(v)
+}
 pub fn root(r: &Rat) -> Option<Rat> {
     if r.is_neg() { return None }
     let (n, d) = (r.num().try_root(2)?, r.den().try_root(2)?);
@@ -436,6 +498,21 @@ pub fn root(r: &Rat) -> Option<Rat> {
 }
 pub fn is_prime(n: i64) -> bool { n > 1 && (2..).take_while(|d| d * d <= n).all(|d| n % d != 0) }
 impl Claim {
+    /// None where the two sides are too near to each other to tell
+    pub fn roughly(&self, at: &Values) -> Option<bool> {
+        match self {
+            Claim::Rel(r, a, b) => {
+                let (a, b) = (rough(a, at)?, rough(b, at)?);
+                let same = (a - b).abs() < 1e-9 * (1.0 + a.abs() + b.abs());
+                Some(match r { Rel::Eq => same, Rel::Ne => !same, _ if same => return self.holds(at), Rel::Lt | Rel::Le => a < b, Rel::Gt | Rel::Ge => a > b })
+            }
+            Claim::And(v) => { let v: Vec<Option<bool>> = v.iter().map(|c| c.roughly(at)).collect(); if v.contains(&Some(false)) { Some(false) } else if v.contains(&None) { None } else { Some(true) } }
+            Claim::Or(v) => { let v: Vec<Option<bool>> = v.iter().map(|c| c.roughly(at)).collect(); if v.contains(&Some(true)) { Some(true) } else if v.contains(&None) { None } else { Some(false) } }
+            Claim::Not(c) => c.roughly(at).map(|b| !b),
+            Claim::Iff(p, q) => Some(p.roughly(at)? == q.roughly(at)?),
+            c => c.holds(at),
+        }
+    }
     pub fn holds(&self, at: &Values) -> Option<bool> {
         let int = |e: &Expr| value(e, at);
         Some(match self {

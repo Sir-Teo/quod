@@ -8,6 +8,9 @@ use quod_prove::term::*;
 use quod_prove::ways::Prover;
 use quod_prove::write::{Book, Fact, Writer};
 
+#[path = "growth/lemmas.rs"]
+mod growth;
+
 type Done = Result<Fact, ()>;
 const LETTERS: &[(&str, &str)] = &[
     ("ua", ""), ("ub", ""), ("uc", ""), ("ud", ""), ("xa", ""), ("xb", ""), ("xc", ""), ("xd", ""), ("na", ""), ("nb", ""), ("ma", ""), ("mb", ""), ("ka", ""), ("kb", ""),
@@ -99,7 +102,7 @@ fn ax(w: &mut Writer, n: &str) -> Fact {
     let says = says.replace("(all x ", "(all xa ").replace("(all y ", "(all xb ").replace("(all z ", "(all xc ").replace("(all n ", "(all na ").replace("(all p ", "(all pa ");
     let says: String = says.split_inclusive([' ', '(', ')']).map(|p| {
         let end = p.len() - usize::from(p.ends_with([' ', '(', ')']));
-        let new = match &p[..end] { "x" => "xa", "y" => "xb", "z" => "xc", "n" => "na", "p" => "pa", other => other };
+        let new = match &p[..end] { "x" => "xa", "y" => "xb", "z" => "xc", "n" => "na", "p" => "pa", "P" => "Pa", "s" => "sa", "b" => "rc", other => other };
         format!("{new}{}", &p[end..])
     }).collect();
     w.rule_ax(n, &says)
@@ -136,6 +139,7 @@ pub fn make() -> String {
     powers(&mut m);
     limits(&mut m);
     fractions(&mut m);
+    growth::growth(&mut m);
     m.text + "show wholeRest\nshow euclid\nend\n"
 }
 

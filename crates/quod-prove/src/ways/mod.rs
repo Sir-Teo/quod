@@ -4,9 +4,12 @@ pub mod algebra;
 mod descent;
 mod divides;
 pub mod equal;
+pub mod functions;
+pub mod growth;
 mod induct;
 mod remainders;
 pub(crate) mod signs;
+mod witness;
 use crate::logic::*;
 use crate::term::*;
 use crate::write::{Fact, Writer};
@@ -23,6 +26,8 @@ pub struct Prover<'a, 'b> {
     induced: Vec<String>,
     /// Orders are not used to answer questions that come up while orders are used
     in_signs: bool,
+    /// How far products of what is known are looked at when orders are used
+    levels: usize,
     /// How often the whole numbers were cut in two
     halved: usize,
     /// How many cases are open
@@ -49,7 +54,7 @@ fn look(w: &mut Writer, cx: &[Fact], p: &Term) -> Try {
 }
 
 impl<'a, 'b> Prover<'a, 'b> {
-    pub fn new(w: &'a mut Writer<'b>) -> Self { Prover { w, cx: vec![], notes: vec![], depth: 0, induced: vec![], in_signs: false, halved: 0, cases: 0 } }
+    pub fn new(w: &'a mut Writer<'b>) -> Self { Prover { w, cx: vec![], notes: vec![], depth: 0, induced: vec![], in_signs: false, levels: 3, halved: 0, cases: 0 } }
 
     // ---------- what is known ----------
     pub fn known<T>(&mut self, f: impl FnOnce(&mut Writer<'b>, &mut dyn FnMut(&mut Writer, &Term) -> Try) -> T) -> T {
@@ -68,6 +73,7 @@ impl<'a, 'b> Prover<'a, 'b> {
     pub fn nat(&mut self, t: &Term) -> Try { self.known(|w, k| w.nat(t, k)) }
     /// Puts a fact among the known ones, together with its parts
     pub fn know(&mut self, f: &Fact) {
+        if growth::growing(&f.says).is_some() { self.cx.push(f.clone()); return }
         if let Some((a, b)) = self.w.halves(f) {
             self.know(&a);
             self.know(&b);
@@ -145,17 +151,20 @@ impl<'a, 'b> Prover<'a, 'b> {
             let b = self.solve(&q)?;
             return Some(self.w.both(&a, &b));
         }
-        if let Some([t]) = goal.of("Real") { let t = t.clone(); return self.real(&t).or_else(|| { self.sums(goal); self.real(&t) }) }
-        if let Some([t]) = goal.of("Nat") { let t = t.clone(); return self.nat(&t).or_else(|| { self.sums(goal); self.nat(&t) }) }
+        if let Some([t]) = goal.of("Real") { let t = t.clone(); return self.real(&t).or_else(|| { self.powers(goal); self.sums(goal); self.growth(goal, false); self.calls(goal); self.real(&t) }) }
+        if let Some([t]) = goal.of("Nat") { let t = t.clone(); return self.nat(&t).or_else(|| { self.sums(goal); self.natural(&t) }) }
         if let Some([p]) = goal.of("~") {
             // Not (p and q), not (p or q): the parts are supposed, and that cannot be
             if p.of::<2>("&").is_some() || p.of::<2>("|").is_some() || p.of::<2>("=>").is_some() { let p = p.clone(); return self.refuse(&p, |me, _| me.solve(&name("False"))) }
         }
+        // What is no quotient: the number that is there comes before an induction
+        if goal.of::<1>("some").is_some() && !self.is_quotient(goal) { return self.witness(goal) }
         // That n! is a whole number is known only with its rule
         if self.about_wholes(goal) || { self.sums(goal); self.about_wholes(goal) } {
             self.sums(goal);
-            return self.descent(goal).or_else(|| self.divides(goal)).or_else(|| self.by_primes(goal)).or_else(|| self.remainders(goal)).or_else(|| self.with_values(goal)).or_else(|| self.induction(goal));
+            return self.descent(goal).or_else(|| self.divides(goal)).or_else(|| self.by_primes(goal)).or_else(|| self.remainders(goal)).or_else(|| self.with_values(goal)).or_else(|| self.induction(goal)).or_else(|| self.witness(goal));
         }
+        if goal.of::<1>("some").is_some() { return self.witness(goal) }
         if goal.of::<1>("~").is_some_and(|[p]| p.of::<1>("prime").is_some()) {
             let [p] = goal.of("~")?;
             let p = p.clone();
@@ -167,7 +176,9 @@ impl<'a, 'b> Prover<'a, 'b> {
         if is_false(goal) { if let Some(f) = self.rests_clash() { return Some(f) } }
         self.powers(goal);
         self.sums(goal);
-        self.direct(goal).or_else(|| self.by_primes(goal)).or_else(|| self.by_cases(goal)).or_else(|| self.by_wholes(goal)).or_else(|| self.with_values(goal)).or_else(|| self.induction(goal))
+        self.calls(goal);
+        if let Some(f) = self.by_growth(goal) { return Some(f) }
+        self.direct(goal).or_else(|| self.neither_larger(goal)).or_else(|| self.by_primes(goal)).or_else(|| self.by_cases(goal)).or_else(|| self.by_wholes(goal)).or_else(|| self.with_values(goal)).or_else(|| self.induction(goal))
     }
     /// With what a letter is known to be in its place: an odd n is 2 k + 1, and then the goal is about k
     fn with_values(&mut self, goal: &Term) -> Try {
@@ -259,15 +270,18 @@ impl<'a, 'b> Prover<'a, 'b> {
 impl Prover<'_, '_> {
     /// That a condition can hold: `there is` with these values
     pub fn example(&mut self, goal: &Term, at: &[Term]) -> Try {
+        // That there are such functions as e^x and ln x is a lemma
+        let there = |w: &mut Writer| if goal.same(&growth::grows(&name("expo"))) { Some(w.lemma("expoThere", &[], &[])) } else if goal.same(&growth::undoes(&name("expo"), &name("loga"))) { Some(w.lemma("logaThere", &[], &[])) } else { None };
+        if goal.has(&name("expo")) { if let Some(f) = there(self.w) { return Some(f) } }
         if let (Some((x, b)), Some((v, at))) = (goal.binds("some"), at.split_first()) {
             let f = self.example(&b.put(&x, v), at)?;
-            return Some(if let Node::Fun(..) = v.node() { self.w.there_is_function(&x, &b, v, &f) } else { self.w.there_is(&x, &b, v, &f) });
+            return Some(if matches!(v.node(), Node::Fun(..)) || v.is("expo") || v.is("loga") { self.w.there_is_function(&x, &b, v, &f) } else { self.w.there_is(&x, &b, v, &f) });
         }
         if let Some([p, q]) = goal.of("&") {
             let (p, q) = (p.clone(), q.clone());
             let a = self.example(&p, at)?;
             let n = self.cx.len();
-            self.cx.push(a.clone());
+            if goal.has(&name("expo")) { self.know(&a) } else { self.cx.push(a.clone()) }
             let b = self.example(&q, at);
             self.cx.truncate(n);
             return Some(self.w.both(&a, &b?));

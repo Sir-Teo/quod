@@ -26,7 +26,7 @@ impl Prover<'_, '_> {
         self.split(&h, &pos(t), |me, h| Some(if h.says == pos(t) { h.clone() } else { me.w.clash(h, &z, &pos(t)) }))
     }
     /// A formula that is only a number, multiplied out
-    fn constant(&mut self, t: &Term, strict: bool) -> Try {
+    pub(super) fn constant(&mut self, t: &Term, strict: bool) -> Try {
         let c = Atoms::default().poly(t)?.as_constant()?;
         if strict { let f = (c > Rat::zero()).then(|| self.w.rule_li(&c))?; return Some(self.w.recast("Pos", &f, t)) }
         let f = self.known(|w, k| w.nonneg(&number(c), k))?;
@@ -116,7 +116,7 @@ impl Prover<'_, '_> {
         let zeros: Vec<Poly> = eqs.iter().map(|e| { let [l, r] = e.says.of("=")?; Some(atoms.poly(l)?.sub(&atoms.poly(r)?)) }).collect::<Option<_>>()?;
         // Only letters that are real have squares that are not negative
         let real: Vec<bool> = atoms.0.clone().iter().map(|t| self.real(t).is_some()).collect();
-        for level in 0..3 {
+        for level in 0..self.levels {
             let before = self.notes.len();
             if let Some(f) = self.certificate(&orders, &polys, &eqs, &zeros, &atoms, &real, level) {
                 if sharp && self.notes.len() > before { self.notes.insert(before, "All of this is about whole numbers. One that is above 0 is at least 1, so we may be out by less than 1.".into()); }
