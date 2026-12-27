@@ -33,7 +33,8 @@ pub fn chance(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("The chance that a lot with this share of bad pieces is taken");
     let Some(all) = all else {
         cx.note("For a lot that is much larger than the sample, or for a process that goes on");
-        if n > 400 || p.den().bits() > 24 { cx.rests_on(Basis::Machine); return Ok(Out::Done(Expr::real(endless(n, c, p.to_f64())))) }
+        // A fraction of a hundred digits tells nobody more than its first ten
+        if n as u64 * p.den().bits() as u64 > 120 { cx.rests_on(Basis::Machine); return Ok(Out::Done(Expr::real(endless(n, c, p.to_f64())))) }
         cx.spend((n * c.max(1)) as u64 * 60)?;
         let q = &Rat::one() - &p;
         let (mut term, mut sum) = (q.pow(n as i64), Rat::zero());

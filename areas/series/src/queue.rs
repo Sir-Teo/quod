@@ -15,7 +15,7 @@ const TIMES: [(&str, i64, &[&str]); 5] = [("s", 1, &["second", "seconds", "sec",
 pub fn rate(t: &str) -> Option<Expr> {
     let t = fold(t.trim());
     let t = t.replace('/', " per ");
-    let gone = ["customers", "customer", "calls", "call", "people", "persons", "person", "patients", "patient", "cars", "jobs", "job", "requests", "request", "arrivals", "arrive", "arrives", "clients", "client", "guests", "visitors", "trucks", "ships", "orders", "tickets", "passengers", "students", "about", "on", "average", "a", "an", "each", "takes", "take", "it", "every", "one", "per", "comes", "come", "come", "in", "of", "can", "be", "served", "serves", "to", "serve", "lasts", "the", "for"];
+    let gone = ["customers", "customer", "calls", "call", "people", "persons", "person", "patients", "patient", "cars", "jobs", "job", "requests", "request", "arrivals", "arrive", "arrives", "clients", "client", "guests", "visitors", "trucks", "ships", "orders", "tickets", "passengers", "students", "about", "on", "average", "a", "an", "each", "takes", "take", "it", "every", "one", "per", "comes", "come", "come", "in", "of", "can", "be", "served", "serves", "to", "serve", "lasts", "the", "for", "is", "are", "enter", "enters", "service", "server"];
     let w: Vec<&str> = t.split_whitespace().collect();
     // "every 5 minutes", "takes 5 minutes", "5 minutes" is a time for one; "10 an hour" and "10 per hour" are many in a time
     let left: Vec<&str> = w.iter().copied().filter(|w| !gone.contains(w)).collect();
@@ -186,12 +186,15 @@ pub fn wait_chance(cx: &mut Cx, a: &[Expr]) -> R {
     let e = cx.value(&Expr::call("Times", vec![Expr::rat(w), Expr::call("Exp", vec![Expr::rat(-&(&free * &t))])]))?;
     Ok(Out::Done(e))
 }
+/// The fewest desks that are not busy all the time. Counted in fractions: 100 an hour at 3 minutes each are exactly 5 desks of work,
+/// and 5 desks are not enough for that.
+fn fewest(cx: &mut Cx, come: &Rat, serve: &Rat) -> R<i64> {
+    match (come * &serve.recip()).floor().to_i64() { Some(k) if k < 1000 => Ok(k + 1), _ => cx.refuse(No::Unsupported, "This would take more than 1,000 desks") }
+}
 /// What one desk more would do.
 pub fn desks_table(cx: &mut Cx, a: &[Expr]) -> R {
     let (come, serve, unit) = rates(cx, &a[0], &a[1])?;
-    let least = (come.to_f64() / serve.to_f64()).floor() as i64 + 1;
-    if least > 1000 { return cx.refuse(No::Unsupported, "This would take more than 1,000 desks") }
-    let least = if &Rat::from(least - 1) * &serve > come { least - 1 } else { least };
+    let least = fewest(cx, &come, &serve)?;
     cx.spend(3000 * least as u64)?;
     let all: Vec<Queue> = (least..least + 6).map(|desks| Queue { come: come.clone(), serve: serve.clone(), desks, unit }).collect();
     // Where hardly anybody waits any more, one more desk says nothing
@@ -208,9 +211,7 @@ pub fn desks_table(cx: &mut Cx, a: &[Expr]) -> R {
 /// What an ordinary question about staff wants to hear.
 pub fn staff(cx: &mut Cx, a: &[Expr]) -> R {
     let (come, serve, unit) = rates(cx, &a[0], &a[1])?;
-    let least = (come.to_f64() / serve.to_f64()).floor() as i64 + 1;
-    if least > 1000 { return cx.refuse(No::Unsupported, "This would take more than 1,000 desks") }
-    let least = if &Rat::from(least - 1) * &serve > come { least - 1 } else { least };
+    let least = fewest(cx, &come, &serve)?;
     cx.spend(3000 * least as u64)?;
     conditions(cx);
     if least >= EXACT { cx.rests_on(Basis::Machine) }

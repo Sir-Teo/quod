@@ -75,6 +75,7 @@ Everything is solved in fractions. If the end depends on the beginning, there is
 - MarkovProperties
 - MarkovPicture
 - MarkovFromPath
+- GamblersRuin
 
 ## Waiting lines
 

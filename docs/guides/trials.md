@@ -69,13 +69,15 @@ sample size for a lot of 500
 sampling plan for aql 1% and ltpd 5%
 ```
 
-If no bad piece is in the sample, the lot can still have some. The answer says how many could slip through and how often. The tables of printed standards are not in here; the plans are worked out from the two risks.
+If no bad piece is in the sample, the lot can still have some: `i checked 30 pieces and found no defect` says how many. The answer says how many could slip through and how often. The tables of printed standards are not in here; the plans are worked out from the two risks.
 
 - LotSample
 - AcceptancePlan
 - AcceptanceChance
 - AcceptanceTable
 - AcceptancePicture
+- FaultFreeLimit
+- DefectsPerMillion
 
 ## How long will it last
 
@@ -87,6 +89,10 @@ mtbf with 2 failures in 800 hours
 reliability of 0.9 and 0.9 in parallel
 ```
 
+```ask
+99.9% uptime downtime
+```
+
 - MTBFEstimate
 - SurvivalChance
 - ReliabilityTestTime
@@ -96,7 +102,9 @@ reliability of 0.9 and 0.9 in parallel
 - SeriesReliability
 - ParallelReliability
 - SpareReliability
+- SurvivalAtRate
 - AvailabilityShare
+- DowntimeOf
 
 ## Not there yet
 

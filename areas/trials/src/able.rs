@@ -19,7 +19,7 @@ fn outside([lo, hi]: [f64; 2], m: f64, sd: f64) -> f64 {
 }
 // 1.33 is how people write four thirds
 fn verdict(k: f64) -> &'static str {
-    if k < 0.0 { "even the mean lies outside the limits" } else if k < 1.0 { "the limits are narrower than the process scatters" } else if k < 1.325 { "it just fits, without room for a shift" } else { "there is room between the process and the limits" }
+    if k < 0.0 { "even the mean lies outside the limits" } else if k < 1.0 { "the process scatters beyond the nearer limit" } else if k < 1.325 { "it just fits, with little room for a shift" } else { "there is room between the process and the limits" }
 }
 fn many(p: f64) -> String {
     if p >= 1e-3 { percent(p) } else if p >= 1e-9 { format!("{} in a million", figure(p * 1e6)) } else { "less than 1 in a thousand million".into() }

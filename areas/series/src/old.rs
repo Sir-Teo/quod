@@ -20,16 +20,23 @@ fn all() -> impl Iterator<Item = Old> {
 }
 /// Other words for a country, and countries with parts.
 const LANDS: &[(&str, &[&str])] = &[("greek", &["Greek", "Attic", "Aeginetan"]), ("biblical", &["Jewish", "Hebrew"]), ("hebrew", &["Jewish", "Hebrew"]), ("jewish", &["Jewish", "Hebrew"]), ("bible", &["Jewish", "Hebrew"]), ("indian", &["Indian", "Bengal", "Bombay", "Madras"]), ("scotch", &["Scottish"]), ("scots", &["Scottish"]), ("athenian", &["Attic"]), ("german", &["German", "Rhineland", "Prussian"]), ("prussian", &["Prussian"]), ("rhenish", &["Rhineland"]), ("viennese", &["Austrian"]), ("castilian", &["Castilian", "Spanish"]), ("spanish", &["Spanish", "Castilian"]), ("thai", &["Siamese"]), ("medieval english", &["Old English", "English"]), ("ottoman", &["Turkish"]), ("paris", &["French"]), ("gaulish", &["Gallic"]), ("imperial russian", &["Russian"])];
+const NATIONS: &[(&str, &str)] = &[("scotland", "scottish"), ("england", "english"), ("france", "french"), ("russia", "russian"), ("rome", "roman"), ("greece", "greek"), ("egypt", "egyptian"), ("germany", "german"), ("spain", "spanish"), ("austria", "austrian"), ("prussia", "prussian"), ("turkey", "turkish"), ("china", "chinese"), ("japan", "japanese"), ("india", "indian"), ("persia", "persian"), ("athens", "attic"), ("the bible", "biblical"), ("bible", "biblical")];
 fn single(t: &str) -> String {
     for (a, b) in [("feet", "foot"), ("minae", "mina"), ("minas", "mina"), ("stadia", "stadion"), ("amphorae", "amphora"), ("drachmae", "drachma"), ("librae", "libra"), ("jugera", "jugerum"), ("modii", "modius"), ("sextarii", "sextarius"), ("congii", "congius"), ("medimni", "medimnus"), ("metretae", "metretes"), ("choenices", "choenix"), ("inches", "inch"), ("toises", "toise"), ("lieues", "lieue"), ("passus", "passus"), ("pes", "pes")] {
         if let Some(x) = t.strip_suffix(a) { return format!("{x}{b}") }
     }
-    if t.ends_with("us") || t.ends_with("ss") || t.ends_with("tes") { t.into() } else { t.strip_suffix('s').unwrap_or(t).into() }
+    // "was" is not several wa
+    if t.len() < 4 || t.ends_with("us") || t.ends_with("ss") || t.ends_with("tes") { t.into() } else { t.strip_suffix('s').unwrap_or(t).into() }
 }
 fn found(t: &str) -> Vec<Old> {
     let t = fold(t.trim()).replace('’', "'");
     let t = t.strip_prefix("a ").or(t.strip_prefix("an ")).or(t.strip_prefix("the ")).or(t.strip_prefix("one ")).unwrap_or(&t);
     let t = t.strip_prefix("ancient ").or(t.strip_prefix("historical ")).unwrap_or(t);
+    // An ell in Scotland is a Scottish ell
+    if let Some((n, l)) = t.split_once(" in ") {
+        let l = l.trim_start_matches("ancient ");
+        return NATIONS.iter().find(|x| x.0 == l).map_or(vec![], |x| found(&format!("{} {n}", x.1)));
+    }
     let one = single(t);
     let is = |n: &str, t: &str| n == t || n == one || single(n) == *t;
     all().filter(|o| {

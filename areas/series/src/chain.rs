@@ -365,3 +365,27 @@ pub fn path(t: &str) -> Option<Expr> {
 pub fn is_path(e: &Expr) -> bool {
     names(e).is_some_and(|v| v.len() > 2 && v.iter().all(|x| !x.is_empty() && x.len() < 30 && x.split_whitespace().count() < 3))
 }
+/// Betting one each round until nothing is left or the goal is reached: a chain that steps up or down and ends at both sides.
+pub fn ruin(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some(i), Some(n)) = (a[0].as_i64().filter(|i| *i > 0), a[1].as_i64().filter(|n| (2..=2000).contains(n))) else { return cx.refuse(No::Input, "This takes whole numbers above 0: with how much it begins, and a goal of at most 2,000") };
+    if i >= n { return cx.refuse(No::Input, "The goal has to be more than what it begins with") }
+    let Some(p) = exact(&a[2]).filter(|p| !p.is_neg() && !p.is_zero() && *p < Rat::one()) else { return cx.refuse(No::Input, "The chance to win a round is between 0 and 1") };
+    // Near one half, machine numbers would cancel each other out, so there is no short cut for long fractions
+    let bits = p.den().bits() as i64 * n;
+    if bits > 40_000 { return cx.refuse(No::Unsupported, "This chance has too many digits for so large a goal") }
+    cx.spend(20_000 + (bits * bits / 1000) as u64)?;
+    let q = &Rat::one() - &p;
+    let (win, rounds) = if p == q { (Rat::frac(i, n), Rat::from(i * (n - i))) } else {
+        let r = &q * &p.recip();
+        let w = &(&Rat::one() - &r.pow(i)) * &(&Rat::one() - &r.pow(n)).recip();
+        let d = &(&Rat::from(i) - &(&Rat::from(n) * &w)) * &(&q - &p).recip();
+        (w, d)
+    };
+    let long = win.den().bits() > 200;
+    if long || a[2].as_real().is_some() { cx.rests_on(Basis::Machine) }
+    cx.note("One is bet in each round, and each round is won or lost by itself with the same chance. It ends when nothing is left or the goal is reached");
+    let share = |x: f64| if x < 1e-9 { "practically 0%".into() } else if x > 1.0 - 1e-9 { "practically 100%".into() } else { percent(x) };
+    let show = |x: Rat| if long { real(x.to_f64()) } else { Expr::rat(x) };
+    let says = format!("The goal of {n} is reached in {} of all cases, and in {} everything is lost. It takes {} rounds on average", share(win.to_f64()), share((&Rat::one() - &win).to_f64()), figure(rounds.to_f64()));
+    crate::trend::result("Findings", "GamblersRuin", a, vec![rule("Says", s(says)), rule("reaches the goal", show(win)), rule("rounds on average", show(rounds))])
+}

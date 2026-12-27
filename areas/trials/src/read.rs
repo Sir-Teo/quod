@@ -180,6 +180,16 @@ pub fn factors(t: &str) -> Option<Expr> {
     if parts.len() < 2 { return None }
     Some(Expr::list(parts.iter().map(|p| one(p)).collect::<Option<Vec<_>>>()?)).filter(is_factors)
 }
+/// 2^(5-1), 2^5-1, 2(5-1): factors, and those that follow from the others.
+pub fn fraction(t: &str) -> Option<Expr> {
+    let t: String = t.chars().filter(|c| !c.is_whitespace()).collect();
+    let (k, p) = t.strip_prefix("2^").or(t.strip_prefix("2**"))?.trim_matches(['(', ')', '{', '}']).split_once(['-', '−'])?;
+    let (k, p) = (k.parse::<u32>().ok()?, p.parse::<u32>().ok()?);
+    Some(Expr::ints(vec![k as i64, 1 << k.checked_sub(p).filter(|r| *r < 20)?])).filter(is_fraction)
+}
+pub fn is_fraction(e: &Expr) -> bool {
+    e.is_list() && e.len() == 2 && matches!((e.at(0).and_then(|x| x.as_i64()), e.at(1).and_then(|x| x.as_i64())), (Some(k), Some(n)) if (3..=15).contains(&k) && n > k && n.count_ones() == 1 && n < 1 << k)
+}
 /// Each factor with its name and its settings.
 pub fn settings(e: &Expr) -> Option<Vec<(String, Vec<Expr>)>> {
     if !e.is_list() || !(1..=20).contains(&e.len()) { return None }

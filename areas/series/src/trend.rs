@@ -246,8 +246,8 @@ struct Ahead {
     /// What is expected at each step, and how far off it may be, in standard deviations of one normal step.
     at: Vec<f64>,
     wide: Vec<f64>,
-    /// Degrees of freedom, or none for the bell curve.
-    free: Option<f64>,
+    /// Degrees of freedom. The scatter is a guess from few values, so its places are those of Student and not of the bell curve.
+    free: f64,
     about: String,
 }
 const NEED: [(&str, usize); 7] = [("line", 3), ("last value", 3), ("mean", 2), ("drift", 4), ("smoothing", 4), ("smoothing with trend", 5), ("last season", 3)];
@@ -261,38 +261,38 @@ fn ahead(q: &[[f64; 2]], step: f64, h: usize, how: &str, round: usize) -> Ahead 
         "mean" => {
             let m = mean(v.iter().copied());
             let d = (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (nf - 1.0)).sqrt();
-            Ahead { at: vec![m; h], wide: vec![d * (1.0 + 1.0 / nf).sqrt(); h], free: Some(nf - 1.0), about: "the average of all values".into() }
+            Ahead { at: vec![m; h], wide: vec![d * (1.0 + 1.0 / nf).sqrt(); h], free: nf - 1.0, about: "the average of all values".into() }
         }
         "last value" => {
             let d = (squares(&v.windows(2).map(|w| w[1] - w[0]).collect::<Vec<_>>()) / (nf - 1.0)).sqrt();
-            Ahead { at: vec![last; h], wide: k.map(|k| d * (k as f64).sqrt()).collect(), free: None, about: "the last value once more".into() }
+            Ahead { at: vec![last; h], wide: k.map(|k| d * (k as f64).sqrt()).collect(), free: nf - 1.0, about: "the last value once more".into() }
         }
         "drift" => {
             let b = (last - v[0]) / (nf - 1.0);
             let d = (v.windows(2).map(|w| (w[1] - w[0] - b).powi(2)).sum::<f64>() / (nf - 2.0)).sqrt();
-            Ahead { at: k.clone().map(|k| last + b * k as f64).collect(), wide: k.map(|k| d * (k as f64 * (1.0 + k as f64 / (nf - 1.0))).sqrt()).collect(), free: None, about: format!("from the last value on by the average step so far, {}", figure(b)) }
+            Ahead { at: k.clone().map(|k| last + b * k as f64).collect(), wide: k.map(|k| d * (k as f64 * (1.0 + k as f64 / (nf - 1.0))).sqrt()).collect(), free: nf - 2.0, about: format!("from the last value on by the average step so far, {}", figure(b)) }
         }
         "smoothing" => {
             let a = least(&|x| squares(&smooth(&v, x[0]).0), false)[0];
             let (e, l) = smooth(&v, a);
             let d = (squares(&e) / (nf - 2.0)).sqrt();
-            Ahead { at: vec![l; h], wide: k.map(|k| d * (1.0 + (k as f64 - 1.0) * a * a).sqrt()).collect(), free: None, about: format!("simple exponential smoothing, where the newest value weighs {}, which fits the past best", figure(a)) }
+            Ahead { at: vec![l; h], wide: k.map(|k| d * (1.0 + (k as f64 - 1.0) * a * a).sqrt()).collect(), free: nf - 2.0, about: format!("simple exponential smoothing, where the newest value weighs {}, which fits the past best", figure(a)) }
         }
         "smoothing with trend" => {
             let [a, g] = least(&|x| squares(&double(&v, x[0], x[1]).0), true);
             let (e, l, b) = double(&v, a, g);
             let d = (squares(&e) / (nf - 3.0)).sqrt();
             let far = |k: usize| (1..k).map(|j| (a + a * g * j as f64).powi(2)).sum::<f64>();
-            Ahead { at: k.clone().map(|k| l + b * k as f64).collect(), wide: k.map(|k| d * (1.0 + far(k)).sqrt()).collect(), free: None, about: format!("smoothing with a trend by Holt; the weights {} for the value and {} for the trend fit the past best", figure(a), figure(g)) }
+            Ahead { at: k.clone().map(|k| l + b * k as f64).collect(), wide: k.map(|k| d * (1.0 + far(k)).sqrt()).collect(), free: nf - 3.0, about: format!("smoothing with a trend by Holt; the weights {} for the value and {} for the trend fit the past best", figure(a), figure(g)) }
         }
         "last season" => {
             let d = (squares(&(round..n).map(|j| v[j] - v[j - round]).collect::<Vec<_>>()) / (n - round) as f64).sqrt();
-            Ahead { at: k.clone().map(|k| v[n - round + (k - 1) % round]).collect(), wide: k.map(|k| d * (((k - 1) / round + 1) as f64).sqrt()).collect(), free: None, about: format!("the same as one round of {round} steps before") }
+            Ahead { at: k.clone().map(|k| v[n - round + (k - 1) % round]).collect(), wide: k.map(|k| d * (((k - 1) / round + 1) as f64).sqrt()).collect(), free: (n - round) as f64, about: format!("the same as one round of {round} steps before") }
         }
         _ => {
             let l = Line::of(q);
             let x: Vec<f64> = k.map(|k| q[n - 1][0] + step * k as f64).collect();
-            Ahead { at: x.iter().map(|x| l.at(*x)).collect(), wide: x.iter().map(|x| l.rest * (1.0 + 1.0 / nf + (x - l.middle[0]).powi(2) / l.wide).sqrt()).collect(), free: Some(nf - 2.0), about: format!("the straight line through all values, which changes by {} per step of time", figure(l.slope)) }
+            Ahead { at: x.iter().map(|x| l.at(*x)).collect(), wide: x.iter().map(|x| l.rest * (1.0 + 1.0 / nf + (x - l.middle[0]).powi(2) / l.wide).sqrt()).collect(), free: nf - 2.0, about: format!("the straight line through all values, which changes by {} per step of time", figure(l.slope)) }
         }
     }
 }
@@ -318,7 +318,7 @@ fn cast(cx: &mut Cx, a: &[Expr]) -> R<(Data, Ahead, Vec<f64>, f64)> {
     if how == "line" && d.v[n - 1].is_nan() { let l = Line::of(&q); all.at = (1..=h).map(|k| l.at(d.t[n - 1] + step * k as f64)).collect(); all.wide = (1..=h).map(|k| l.rest * (1.0 + 1.0 / l.n + (d.t[n - 1] + step * k as f64 - l.middle[0]).powi(2) / l.wide).sqrt()).collect(); }
     let sure = num(&a[3]).unwrap_or(0.95);
     let out = 0.5 * (1.0 - sure);
-    let z = match all.free { Some(f) => tails::t_place(out, f), None => tails::normal_place(out) };
+    let z = tails::t_place(out, all.free);
     all.wide.iter_mut().for_each(|w| *w *= z);
     let times = (1..=h).map(|k| d.t[n - 1] + step * k as f64).collect();
     mind(cx, &d);
@@ -329,10 +329,11 @@ pub fn forecast(cx: &mut Cx, a: &[Expr]) -> R {
     let (d, f, t, sure) = cast(cx, a)?;
     let end = f.at.len() - 1;
     let exact = f.wide[0] == 0.0;
-    let one = |k: usize| format!("about {}{}", d.show(f.at[k]), if exact { String::new() } else { format!(", and with {} sureness between {} and {}", percent(sure), figure(f.at[k] - f.wide[k]), figure(f.at[k] + f.wide[k])) });
+    let one = |k: usize| format!("about {}{}", d.show(f.at[k]), if exact { String::new() } else { format!(", and with {} certainty between {} and {}", percent(sure), figure(f.at[k] - f.wide[k]), figure(f.at[k] + f.wide[k])) });
     let says = if end == 0 { format!("If it goes on as before, the next value is {}", one(0)) } else { format!("If it goes on as before, the next value is {}; {} steps ahead it is {}", one(0), end + 1, one(end)) };
     cx.note("This is a forecast and no knowledge. It draws the past further by a simple rule and cannot see anything new coming, and its range holds only if things go on as they did");
     cx.note(say!("The rule: {about}. Other rules give other values, see how they did in the past", about = f.about.clone()));
+    if a[2].as_str().is_some_and(|r| r.starts_with("smoothing")) { cx.note("The weights are taken as if they were known for certain. They are fitted, so the real range is somewhat wider") }
     if exact { cx.note("The values follow the rule without any scatter, so no range can be told. That does not make the next value certain") }
     if d.v.len() - d.gaps() < 10 { cx.note("These are few values, so even the range is rough") }
     if d.unit == "%" || d.v.iter().all(|v| v.is_nan() || *v >= 0.0) && f.at.iter().zip(&f.wide).any(|(a, w)| a - w < 0.0) { cx.note("The range reaches below 0. If your values cannot do that, take 0 as its lower end") }

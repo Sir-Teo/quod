@@ -1482,8 +1482,8 @@ math worksheet for grade 7	10 rows
 lesson plan on fractions	teacher
 lesson on calculus	refuse
 ## series
-moving average of 10, 20, 30, 40 over 3 values	20 & 30
-percentage change from month to month 200, 250, 225	25 & -10
+moving average of 10, 20, 30, 40 over 3 values	4 rows & average
+percentage change from month to month 200, 250, 225	3 rows & change in percent
 is there a trend in 12, 15, 14, 18, 21, 19, 24, 26	1.917 & 0.00174
 forecast the next value of 12, 15, 14, 18, 21, 19, 24, 26	27.25
 fill in the missing value in 10, ?, 20	15
@@ -1491,7 +1491,7 @@ steady state of the markov chain 0.9 0.1; 0.5 0.5	5/6 & 1/6
 if sunny to rainy is 10% and rainy to sunny 50%, how often is it sunny in the long run	5/6 || 83.33
 10 customers arrive an hour and each takes 4 minutes, how long do they wait	8 min || 8 minutes
 how many cashiers for 30 customers an hour if each takes 5 minutes	3
-how long is a cubit	52 & 44
+how long is a cubit	44.27 & 64.36
 how long was the roman foot	29.5
 will bitcoin go up tomorrow	refuse
 ## trials

@@ -106,6 +106,11 @@ pub fn fractional(cx: &mut Cx, a: &[Expr]) -> R {
     order(cx, &mut rows, &a[2], "fractional plan")?;
     table(cx, &names, rows)
 }
+/// The same by its short name: 2^(5-1) is 5 factors in 16 runs.
+pub fn by_name(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some(k), Some(n)) = (a[0].at(0), a[0].at(1)) else { return cx.refuse(No::Input, "This takes {5, 16}, the number of factors and of runs") };
+    fractional(cx, &[k, n, a[1].clone()])
+}
 /// Settings for a curved relation: corners with a star (G. Box and K. Wilson), or middles of edges (G. Box and D. Behnken).
 pub fn curved(cx: &mut Cx, a: &[Expr]) -> R {
     let behnken = a[1].as_str() == Some("box-behnken");
