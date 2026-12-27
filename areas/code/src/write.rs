@@ -87,6 +87,15 @@ impl Writer<'_> {
         })
     }
     fn product(&mut self, a: &[Expr]) -> W {
+        // log(1000)/log(10) is 2.9999999999999996 where log10(1000) is 3
+        let log = |x: &Expr| match x.args_of("Log") { Some([x]) => Some(x.clone()), _ => None };
+        for (base, f) in [(10, "Log10"), (2, "Log2")] {
+            let below = |x: &Expr| matches!(x.args_of("Power"), Some([b, n]) if n.is_int(-1) && log(b).is_some_and(|b| b.is_int(base)));
+            if let (Some(i), Some(j), true) = (a.iter().position(below), a.iter().position(|x| log(x).is_some()), function(self.l, f).is_some()) {
+                let v: Vec<Expr> = a.iter().enumerate().filter(|x| x.0 != i).map(|(k, x)| match log(x) { Some(y) if k == j => Expr::call(f, vec![y]), _ => x.clone() }).collect();
+                return self.product(&v);
+            }
+        }
         let (mut minus, mut up, mut down) = (false, vec![], vec![]);
         for x in a {
             if let Some(r) = x.as_rat() {
@@ -233,7 +242,7 @@ impl Writer<'_> {
             }
             ("Sign", [x]) => { let zero = Expr::from(0); let e = Expr::call("If", vec![Expr::call("Greater", vec![x.clone(), zero.clone()]), Expr::from(1), Expr::call("If", vec![Expr::call("Less", vec![x.clone(), zero.clone()]), Expr::from(-1), zero])]); self.write(&e) }
             (f, [x]) if lang::FUNCTIONS.lines().any(|t| t.split_whitespace().next() == Some(f)) => {
-                if matches!(f, "Sqrt" | "Log" | "ArcSin" | "ArcCos" | "ArcCosh" | "ArcTanh") && !x.is_number() {
+                if matches!(f, "Sqrt" | "Log" | "Log10" | "Log2" | "ArcSin" | "ArcCos" | "ArcCosh" | "ArcTanh") && !x.is_number() {
                     let l = lang::name(l);
                     self.say(if matches!(self.l, Python | Ruby | Perl | Julia) { say!("Outside the numbers for which it is defined, {f} stops {l} with an error, while Quod goes on with complex numbers", f = f.to_lowercase(), l) } else if self.l == Excel { say!("Outside the numbers for which it is defined, {f} gives #NUM! in {l}, while Quod goes on with complex numbers", f = f.to_lowercase(), l) } else { say!("Outside the numbers for which it is defined, {f} gives NaN in {l}, no number, while Quod goes on with complex numbers", f = f.to_lowercase(), l) });
                 }

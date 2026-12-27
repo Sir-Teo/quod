@@ -28,6 +28,8 @@ pub struct When {
     pub less: Expr,
     pub more: Expr,
     pub set: Vec<(String, Expr)>,
+    /// The system ends here
+    pub last: bool,
 }
 #[derive(Clone)]
 pub struct Sample {
@@ -49,7 +51,11 @@ pub struct Run {
     pub end: f64,
     /// Switches came ever faster: they pile up at this time
     pub piled: Option<f64>,
+    /// From here on an event would happen at every moment
+    pub stuck: Option<f64>,
     pub why: Option<Say>,
+    /// The values ran beyond all limits at this time; `end` can be a hair before it
+    pub blown: Option<f64>,
 }
 impl Run {
     pub fn at(&self, t: f64) -> Vec<f64> {
@@ -120,19 +126,27 @@ fn ready(cx: &mut Cx, s: &System) -> R<Ready> {
     }
     Ok(Ready { rates: compile(cx, s, &rates)?, guards: compile(cx, s, &guards)?, whens: s.whens.iter().map(|w| sets(cx, &w.set)).collect::<R<_>>()?, samples, shown: compile(cx, s, &s.shown.iter().map(|x| x.2.clone()).collect::<Vec<_>>())? })
 }
-fn once(cx: &Cx, r: &Ready, start: &[f64], until: f64, rtol: f64) -> R<Run> {
+/// `ends` are the events that stop the system. `share` of the time is the longest step, so that a short visit beyond a limit is not
+/// jumped over; the two runs have different ones, and a visit that only one of them sees is said.
+fn once(cx: &Cx, r: &Ready, start: &[f64], until: f64, rtol: f64, share: f64, ends: &[usize]) -> R<Run> {
     let f = |t: f64, y: &[f64], d: &mut [f64]| match r.rates.run(&with(t, y)) { Some(v) => d.copy_from_slice(&v), None => d.fill(f64::NAN) };
     let guard = |k: usize, t: f64, y: &[f64]| r.guards.run(&with(t, y)).map_or(f64::NAN, |v| v[k]);
     let set = |s: &Sets, t: f64, y: &mut Vec<f64>| if let Some(v) = s.1.run(&with(t, y)) { s.0.iter().zip(v).for_each(|(k, v)| y[*k] = v) };
     let n = r.whens.len();
     let (mut t, mut y) = (0.0, start.to_vec());
-    let mut run = Run { pieces: vec![], hits: vec![], end: until, piled: None, why: None };
+    let mut run = Run { pieces: vec![], hits: vec![], end: until, piled: None, stuck: None, why: None, blown: None };
     // An event that has happened waits until its condition is false again
     let mut waits = vec![false; n];
     let mut size = vec![0.0f64; n];
     let mut next: Vec<u64> = vec![0; r.samples.len()];
-    // No step longer than this, so that a short visit beyond a limit is not jumped over
-    let o = Options { rtol, atol: rtol * 1e-3, h_max: until / 150.0, max_steps: 40_000, ..Options::default() };
+    let o = Options { rtol, atol: rtol * 1e-3, h_max: until * share, max_steps: 40_000, ..Options::default() };
+    // At the limit itself no sign changes, so a small step forward says whether the way leads beyond it
+    let step = |t: f64, y: &[f64]| {
+        let (h, mut d, mut e) = (1e-6 * until, vec![0.0; y.len()], vec![0.0; y.len()]);
+        f(t, y, &mut d);
+        f(t + h, &y.iter().zip(&d).map(|(y, d)| y + h * d).collect::<Vec<_>>(), &mut e);
+        y.iter().zip(d.iter().zip(&e)).map(|(y, (d, e))| y + 0.5 * h * (d + e)).collect::<Vec<f64>>()
+    };
     loop {
         for (k, (dt, s)) in r.samples.iter().enumerate() { if next[k] as f64 * dt <= t * (1.0 + 1e-14) { next[k] += 1; set(s, t, &mut y) } }
         // One switch can set off another at the same moment
@@ -142,7 +156,20 @@ fn once(cx: &Cx, r: &Ready, start: &[f64], until: f64, rtol: f64) -> R<Run> {
             waits[k] = true;
             run.hits.push((t, k));
             chain += 1;
+            if ends.contains(&k) { run.end = t; run.why = Some(say!("It stops at t = {t}, as the line with stop says", t = figure(t))); return Ok(closed(run, t, &y)) }
             if chain > 60 { return cx.refuse(No::Undefined, say!("At t = {t} the events set each other off without end", t = figure(t))) }
+        }
+        for k in 0..n {
+            let now = run.hits.iter().rev().take_while(|h| h.0 == t).any(|h| h.1 == k);
+            if waits[k] && !now || guard(k, t, &y).abs() > 1e-9 * size[k] { continue }
+            let mut z = step(t, &y);
+            let deep = guard(k, t, &z);
+            if deep >= guard(k, t, &y) { continue }
+            // Does it bring the system back to its limit each time, as a floor does with a ball that lies on it? Then it would
+            // happen at every moment
+            set(&r.whens[k], t, &mut z);
+            if guard(k, t, &z).abs() < 0.5 * deep.abs() { run.stuck = Some(t); run.end = t; return Ok(closed(run, t, &y)) }
+            if !waits[k] { set(&r.whens[k], t, &mut y); waits[k] = true; run.hits.push((t, k)) }
         }
         let stop = r.samples.iter().zip(&next).map(|(s, n)| *n as f64 * s.0).fold(until, f64::min);
         let (w, z) = (waits.clone(), size.clone());
@@ -163,6 +190,7 @@ fn once(cx: &Cx, r: &Ready, start: &[f64], until: f64, rtol: f64) -> R<Run> {
                 set(&r.whens[k], t, &mut y);
                 waits[k] = true;
                 run.hits.push((t, k));
+                if ends.contains(&k) { run.end = t; run.why = Some(say!("It stops at t = {t}, as the line with stop says", t = figure(t))); break }
                 // The same event in ever shorter intervals with a steady ratio: their sum is finite
                 let own: Vec<f64> = run.hits.iter().rev().filter(|h| h.1 == k).take(4).map(|h| h.0).collect();
                 if let [d, c, b, a] = own[..] {
@@ -172,11 +200,17 @@ fn once(cx: &Cx, r: &Ready, start: &[f64], until: f64, rtol: f64) -> R<Run> {
                 }
                 if run.hits.len() > 3000 { return cx.refuse(No::Unsupported, say!("More than 3000 events happen before t = {t}. Ask for a shorter time", t = figure(t))) }
             }
-            End::BlowUp => { run.end = t; run.why = Some(say!("Near t = {t} the values grow beyond all limits or stop to exist", t = figure(t))); break }
+            End::BlowUp => { run.end = t; run.blown = Some(t); run.why = Some(say!("Near t = {t} the values grow beyond all limits or stop to exist", t = figure(t))); break }
             End::StepLimit => return cx.refuse(No::Unsupported, say!("This changes so fast that it cannot be followed beyond t = {t}. Ask for a shorter time", t = figure(t))),
         }
     }
     Ok(run)
+}
+/// A run that ends where a piece would begin still has a value there.
+fn closed(mut run: Run, t: f64, y: &[f64]) -> Run {
+    let f = |_: f64, _: &[f64], d: &mut [f64]| d.fill(0.0);
+    if let Ok(s) = ode::solve(&f, None, t, y, t + 1e-9 * (1.0 + t.abs()), &[], &Options::default()) { run.pieces.push(s) }
+    run
 }
 /// Four digits for a sentence.
 pub fn figure(x: f64) -> String {
@@ -192,8 +226,10 @@ pub fn run(cx: &mut Cx, s: &System, until: f64) -> R<Shown> {
     let r = ready(cx, s)?;
     let mut start = vec![];
     for l in &s.states { start.push(number(cx, &l.start)?) }
-    let a = once(cx, &r, &start, until, 1e-6)?;
-    let mut b = once(cx, &r, &start, until, 1e-9)?;
+    let ends: Vec<usize> = s.whens.iter().enumerate().filter(|w| w.1.last).map(|w| w.0).collect();
+    let a = once(cx, &r, &start, until, 1e-6, 1.0 / 150.0, &ends)?;
+    let mut b = once(cx, &r, &start, until, 1e-9, 1.0 / 503.0, &ends)?;
+    if b.end <= 0.0 { return cx.refuse(No::Undefined, if b.stuck.is_some() { say!("Already at the start an event would happen at every moment, because what it sets does not lead away from its limit. A ball on the floor, for example, just lies there") } else { say!("The system stops at its start") }) }
     // Up to where both runs agree. Beside a jump one of them may be a hair early
     let end = a.end.min(b.end);
     let m = 240;
@@ -208,6 +244,11 @@ pub fn run(cx: &mut Cx, s: &System, until: f64) -> R<Shown> {
         if !near && p.iter().zip(&q).zip(&top).any(|((p, q), m)| !((p - q).abs() <= 2e-3 * m)) { break }
         sure = t;
     }
+    // An event that one run saw and the other did not
+    let (seen, other) = (a.hits.iter().filter(|h| h.0 < 0.999 * end).count(), b.hits.iter().filter(|h| h.0 < 0.999 * end).count());
+    if seen != other && sure >= end * 0.999 {
+        if let Some(h) = b.hits.iter().zip(a.hits.iter().map(Some).chain(std::iter::repeat(None))).find(|(p, q)| q.is_none_or(|q| q.1 != p.1 || (q.0 - p.0).abs() > 1e-3 * end)) { cx.note(say!("One event lasts so shortly, near t = {t}, that others like it can have been missed. Ask for a shorter time to be sure", t = figure(h.0 .0))) }
+    }
     if sure < end * 0.999 {
         if sure < end * 0.02 { return cx.refuse(No::Unsupported, "Two runs with different accuracy do not agree from the beginning on, so nothing can be said about this system") }
         b.end = sure;
@@ -219,6 +260,7 @@ pub fn run(cx: &mut Cx, s: &System, until: f64) -> R<Shown> {
     }
     cx.rests_on(Basis::Machine);
     if let Some(z) = b.piled { cx.note(say!("The events follow each other ever faster and pile up at t = {z}. The system is followed up to there", z = figure(z))) }
+    if let Some(z) = b.stuck { cx.note(say!("From t = {z} on an event would happen at every moment, because what it sets does not lead away from its limit, as with something that comes to rest. The system is followed up to there", z = figure(z))) }
     if let Some(w) = b.why.take() { cx.note(w) }
     let names = s.states.iter().map(|l| (l.name.clone(), l.unit.clone())).chain(s.shown.iter().map(|x| (x.0.clone(), x.1.clone()))).collect();
     Ok(Shown { names, run: b, outputs: r.shown })

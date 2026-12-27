@@ -1839,3 +1839,42 @@ for n in {1..15}; do
     else echo "$n"
     fi
 done
+@ the quadratic formula
+[Python]
+import math
+
+a, b, c = 1, -5, 6  # a*x**2 + b*x + c = 0, and a is not 0
+d = b**2 - 4*a*c
+if d < 0:
+    print("no real solution")
+else:
+    print((-b + math.sqrt(d))/(2*a), (-b - math.sqrt(d))/(2*a))
+[JavaScript]
+const [a, b, c] = [1, -5, 6]; // a*x**2 + b*x + c = 0, and a is not 0
+const d = b**2 - 4*a*c;
+if (d < 0) console.log("no real solution");
+else console.log((-b + Math.sqrt(d))/(2*a), (-b - Math.sqrt(d))/(2*a));
+[Java]
+double a = 1, b = -5, c = 6; // a*x*x + b*x + c = 0, and a is not 0
+double d = b*b - 4*a*c;
+if (d < 0) System.out.println("no real solution");
+else System.out.println((-b + Math.sqrt(d))/(2*a) + " " + (-b - Math.sqrt(d))/(2*a));
+[C]
+double a = 1, b = -5, c = 6; // a*x*x + b*x + c = 0, and a is not 0
+double d = b*b - 4*a*c;
+if (d < 0) puts("no real solution");
+else printf("%g %g\n", (-b + sqrt(d))/(2*a), (-b - sqrt(d))/(2*a));
+[C++]
+double a = 1, b = -5, c = 6; // a*x*x + b*x + c = 0, and a is not 0
+double d = b*b - 4*a*c;
+if (d < 0) std::cout << "no real solution\n";
+else std::cout << (-b + std::sqrt(d))/(2*a) << ' ' << (-b - std::sqrt(d))/(2*a) << '\n';
+[Ruby]
+a, b, c = 1.0, -5.0, 6.0 # a*x**2 + b*x + c = 0, and a is not 0
+d = b**2 - 4*a*c
+puts d < 0 ? "no real solution" : "#{(-b + Math.sqrt(d))/(2*a)} #{(-b - Math.sqrt(d))/(2*a)}"
+[PHP]
+[$a, $b, $c] = [1, -5, 6]; // a*x**2 + b*x + c = 0, and a is not 0
+$d = $b**2 - 4*$a*$c;
+if ($d < 0) echo "no real solution\n";
+else echo (-$b + sqrt($d))/(2*$a), " ", (-$b - sqrt($d))/(2*$a), "\n";

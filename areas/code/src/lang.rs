@@ -52,6 +52,8 @@ pub const FUNCTIONS: &str = "
 Sqrt    sqrt   sqrt   sqrt  Sqrt  sqrt    sqrt  sqrt  SQRT   sqrt
 Exp     exp    exp    exp   Exp   exp     exp   exp   EXP    exp
 Log     log    log    log   Log   ln      log   log   LN     log
+Log10   log10  log10  log10 Log10 log10   log10 log10 LOG10  log10
+Log2    log2   log2   log2  Log2  log2    log2  -     -      log2
 Abs     abs    abs    fabs  Abs   abs     abs   abs   ABS    abs
 Sin     sin    sin    sin   Sin   sin     sin   sin   SIN    sin
 Cos     cos    cos    cos   Cos   cos     cos   cos   COS    cos
@@ -80,7 +82,7 @@ pub fn function(l: L, f: &str) -> Option<String> {
     let n = line[column(l)];
     match (l, f) {
         (_, _) if n == "-" => None,
-        (JavaScript | Java, "Gamma" | "Erf") | (Java, "ArcSinh" | "ArcCosh" | "ArcTanh") | (Php, "Gamma" | "Erf") => None,
+        (JavaScript | Java, "Gamma" | "Erf") | (Java, "ArcSinh" | "ArcCosh" | "ArcTanh" | "Log2") | (Fortran, "Log2") | (Php, "Gamma" | "Erf") => None,
         // CEILING of Excel wants a second number and treats those below 0 in its own way
         (Excel, "Ceiling") => Some("(-INT(-(#)))".into()),
         (Python, "Abs") => Some("abs(#)".into()),
@@ -92,7 +94,7 @@ pub fn function(l: L, f: &str) -> Option<String> {
         (Ruby, "Abs" | "Floor" | "Ceiling") => Some(format!("(#).{n}")),
         (Ruby, _) => Some(format!("Math.{n}(#)")),
         (Perl, "Sqrt" | "Exp" | "Log" | "Abs" | "Sin" | "Cos") => Some(format!("{n}(#)")),
-        (Perl, "Floor" | "Ceiling" | "Tan" | "ArcSin" | "ArcCos" | "ArcTan" | "Sinh" | "Cosh" | "Tanh" | "ArcSinh" | "ArcCosh" | "ArcTanh" | "Gamma" | "Erf") => Some(format!("POSIX::{n}(#)")),
+        (Perl, "Floor" | "Ceiling" | "Log10" | "Tan" | "ArcSin" | "ArcCos" | "ArcTan" | "Sinh" | "Cosh" | "Tanh" | "ArcSinh" | "ArcCosh" | "ArcTanh" | "Gamma" | "Erf") => Some(format!("POSIX::{n}(#)")),
         // In Fortran and MATLAB these give whole numbers of a kind of their own, or are missing
         (Fortran, "Floor" | "Ceiling") => Some(format!("dble({}(#))", if n == "ceil" { "ceiling" } else { n })),
         (R, "Ceiling") => Some("ceiling(#)".into()),

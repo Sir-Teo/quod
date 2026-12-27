@@ -1,5 +1,7 @@
 (a + b)^2/c as python code	CodeLine[(a + b)^2/c, "Python"]	As a function
 x^2 in c	CodeLine[x^2, "C"]	As a function
+write log10(x) in python	CodeLine[Log[10, x], "Python"]	As a function
+how to write absolute value of x in excel	CodeLine[Abs[x], "Excel"]	As a function
 x^2 + 1 as a python function	CodeExport[x^2 + 1, "Python"]	
 7 // 2 in python	CodeValue["7 // 2", "Python"]	
 1/2 in c	CodeValue["1/2", "C"]	
@@ -8,6 +10,19 @@ x^2 + 1 as a python function	CodeExport[x^2 + 1, "Python"]
 -7 % 3 in java	CodeValue["-7 % 3", "Java"]	
 0.1 + 0.2 in javascript	CodeValue["0.1 + 0.2", "JavaScript"]	
 7 // 2 in c	CodeValue["7 // 2", "C"]	
+0.1 + 0.2 == 0.3 in python	CodeCompare["0.1 + 0.2 == 0.3", "Python"]	
+python 7/2	PythonValue["7/2"]	
+javascript 7 % -3	JavaScriptValue["7 % -3"]	
+10%3 java	JavaValue["10%3"]	
+python x^2/3	PythonLine[x^2/3]	
+javascript sqrt(x)	JavaScriptLine[Sqrt[x]]	
+java x^2	JavaLine[x^2]	
+excel x^3	ExcelLine[x^3]	
+matlab e^x	ArrayProgram["e^x"] ; MatlabLine[E^x]	
+"a"+1 in JavaScript	CodeTextValue["\"a\"+1", "JavaScript"]	
+"3"*3 in python	CodeTextValue["\"3\"*3", "Python"]	
+python "3"*3	PythonTextValue["\"3\"*3"]	
+js "3"+3	JavaScriptTextValue["\"3\"+3"]	
 convert x**2 + math.sin(x) from python	CodeImport["x**2 + math.sin(x)", "Python"]	
 translate x**2/3 from python to c	CodeTranslate["x**2/3", "Python", "C"]	
 sum of a list in python	CodeHowTo["the sum of a list", "Python"] ; PythonHowTo["the sum of a list"]	

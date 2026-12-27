@@ -193,14 +193,26 @@ pub fn contents(t: &str) -> Option<Expr> {
         const AROUND: &[&str] = &["my", "our", "the", "this", "website", "web", "site", "page", "homepage", "shop", "link", "url", "address", "to", "at"];
         return words.iter().all(|w| address(w) && w == a || AROUND.contains(&fold(w).trim_end_matches(':'))).then(|| Expr::str(*a));
     }
+    // "my phone number +49 30 1234567"
+    let small = fold(t);
+    let small = ["my ", "the ", "our "].iter().find_map(|p| small.strip_prefix(p)).unwrap_or(&small);
+    if let Some(n) = ["phone number ", "telephone number ", "mobile number ", "number "].iter().find_map(|p| small.strip_prefix(p)) { if n.len() > 5 && n.chars().all(|c| c.is_ascii_digit() || " +-/()".contains(c)) { return Some(Expr::str(n)) } }
     let low: Vec<String> = words.iter().map(|w| fold(w)).collect();
     // "the isbn 978-0-306-40615-7"
     let from = low.iter().position(|w| !matches!(w.trim_end_matches(':'), "the" | "isbn" | "ean" | "upc" | "gtin" | "number")).unwrap_or(0);
     let digits: String = words[from..].concat().replace('-', "");
-    if (from > 0 || t.contains('-')) && digits.len() >= 8 && digits.bytes().all(|c| c.is_ascii_digit()) { return Some(Expr::str(digits)) }
+    let all = digits.bytes().all(|c| c.is_ascii_digit());
+    // The dashes of a telephone number or a date belong to the text, those of a number for goods or books do not
+    if all && (from > 0 && digits.len() >= 8 && digits.len() != 10 || digits.len() == 13 && (digits.starts_with("978") || digits.starts_with("979"))) { return Some(Expr::str(digits)) }
+    if from > 0 && digits.len() == 10 { return Some(Expr::str(format!("ISBN {}", words[from..].concat().to_uppercase()))) }
     const FIRST: &[&str] = &["to", "with", "for", "from", "of", "that", "which", "who", "is", "are", "does", "do", "big", "large", "small", "valid", "containing", "saying", "in", "into", "on", "and", "or", "a", "an", "my"];
-    const ANY: &[&str] = &["how", "what", "why", "hold", "holds", "qr", "code", "codes", "barcode", "password", "phone", "telephone", "picture", "photo", "image"];
+    const ANY: &[&str] = &["how", "what", "why", "hold", "holds", "qr", "code", "codes", "barcode", "password", "phone", "telephone", "picture", "photo", "image", "version", "level", "size", "capacity", "characters", "correction", "wifi", "wi-fi", "wlan", "scanner", "reader", "generator", "work", "works", "damaged"];
     (!FIRST.contains(&low[0].as_str()) && !low.iter().any(|w| ANY.contains(&w.as_str()))).then(|| Expr::str(t))
+}
+/// `H`, `level q`, `high`
+pub fn qr_level(t: &str) -> Option<Expr> {
+    let t = fold(t);
+    Some(Expr::str(match t.trim().trim_matches('"').trim_start_matches("level ").trim_end_matches(" level") { "l" | "low" | "lowest" => "L", "m" | "medium" => "M", "q" | "quartile" => "Q", "h" | "high" | "highest" => "H", _ => return None }))
 }
 /// The name of a wireless network or its password, as it is typed: large and small letters matter.
 pub fn network(t: &str) -> Option<Expr> {

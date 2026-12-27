@@ -317,5 +317,5 @@ pub fn picture(cx: &mut Cx, a: &[Expr]) -> R {
     net.note(cx);
     let names: Vec<String> = net.parts.iter().map(|p| format!("{} {}", p.name, label(&net, p)).trim().to_string()).collect();
     let p = pen.p.unwrap_or_else(|| Picture::new([0.0, 1.0], [0.0, 1.0]));
-    Ok(Out::Done(p.say(say!("A circuit with {n} parts: {names}", n = net.parts.len(), names = names.join(", "))).done()))
+    Ok(Out::Done(p.say(say!("A circuit of {n}: {names}", n = if net.parts.len() == 1 { "one part".to_string() } else { format!("{} parts", net.parts.len()) }, names = names.join(", "))).done()))
 }

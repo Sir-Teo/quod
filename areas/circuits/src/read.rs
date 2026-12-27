@@ -2,6 +2,7 @@
 //! `12 V across 4 ohm + (6 ohm || 3 ohm)`.
 use crate::net::{is_ground, kind};
 use quod_area::unit::{self, exact, quantity};
+use quod_area::{say, Say};
 use quod_expr::Expr;
 
 pub struct Read {
@@ -238,25 +239,56 @@ fn tree(t: &str, deep: usize) -> Option<Tree> {
     if v.len() > 1 { return many(v, false) }
     let v = split(t, "|");
     if v.len() > 1 { return many(v, true) }
+    // "10 ohm in series with two 20 ohm in parallel": the last words belong to what stands behind the sign
+    if let Some((a, b)) = t.split_once(" + ").filter(|x| x.1.ends_with(" in parallel") && (x.1.contains(" and ") || x.1.split(' ').next().and_then(many_of).is_some())) {
+        return Some(Tree::Row(vec![tree(a, deep + 1)?, tree(b, deep + 1)?]));
+    }
     // "6 and 3 ohm in parallel", "R1, R2 and R3 in series"
     for (word, side) in [(" in parallel", true), (" in series", false)] {
         let Some(l) = t.strip_suffix(word).or_else(|| t.strip_suffix(&word.replace(" in ", " all in "))) else { continue };
         let l = l.trim_end_matches(" connected").trim_end_matches(" wired").trim_end_matches(" both");
+        // "two resistors of 100 ohm and 200 ohm": as many as are named
+        let count = l.split_once(" resistors of ").or_else(|| l.split_once(" resistors ")).and_then(|(n, l)| Some((many_of(n.trim())?, l)));
+        let l = count.map_or(l, |c| c.1);
         let v: Vec<&str> = split(l, ",").into_iter().flat_map(|p| split(p, " and ")).map(|p| p.trim().trim_start_matches("and ")).filter(|p| !p.is_empty()).collect();
+        // "three resistors of 6 ohm" are three alike
+        if let (Some((n, _)), [one]) = (count, &v[..]) { return several(&format!("{n} {one}")).map(|v| if side { Tree::Side(v) } else { Tree::Row(v) }) }
+        if count.is_some_and(|c| c.0 != v.len()) { return None }
         if let [one] = v[..] { return several(one).map(|v| if side { Tree::Side(v) } else { Tree::Row(v) }) }
         // The unit behind the last one belongs to all: 100, 220 and 330 ohm
         let end = v.last().filter(|l| l.contains("ohm")).map_or("", |_| " ohm");
         let v: Vec<String> = v.iter().map(|p| if exact(p).is_some_and(|x| x.is_number()) { format!("{p}{end}") } else { p.to_string() }).collect();
         return many(v.iter().map(String::as_str).collect(), side);
     }
+    // "two parallel 20 ohm resistors"
+    if let Some((n, r)) = t.split_once(" parallel ").filter(|x| many_of(x.0).is_some()) { return tree(&format!("{n} {r} in parallel"), deep + 1) }
     if let Some(r) = t.strip_prefix('(').and_then(|r| r.strip_suffix(')')) { return tree(r, deep + 1) }
     for p in ["the parallel combination of ", "the parallel pair ", "the parallel pair of ", "parallel "] { if let Some(r) = t.strip_prefix(p) { return tree(&format!("{r} in parallel"), deep + 1) } }
     thing(t).filter(|x| !matches!(x.1, 'V' | 'I')).map(|(n, c, v)| Tree::One(n, c, v))
 }
+/// Resistors alone: "10 ohm in series with two 20 ohm in parallel", as a circuit between `in` and 0 with a source that asks.
+pub fn network(t: &str) -> Option<Expr> {
+    let low = t.to_lowercase();
+    // The area electricity reads the signs + and ||, and resistors that are all in series or all in parallel
+    if !low.contains("series") || !low.contains("parallel") || low.contains(['+', '|']) { return None }
+    if !low.contains("ohm") && !low.contains('ω') && !low.split('k').rev().skip(1).any(|p| p.trim_end().ends_with(|c: char| c.is_ascii_digit())) { return None }
+    let net = tree(&signs(&low), 0)?;
+    let (mut names, mut parts) = (Names::default(), vec![part("I1", &["0", "in"], quantity(Expr::from(1), "A"))]);
+    names_of(&net, &mut names);
+    lay(net, "in", "0", &mut names, &mut 0, &mut parts);
+    let e = Expr::call("Circuit", vec![Expr::list(parts)]);
+    is_network(&e).then_some(e)
+}
+pub fn is_network(e: &Expr) -> bool {
+    crate::net::formed(e) && matches!(e.args_of("Circuit"), Some([v]) if v.args().len() > 2 && v.args().iter().enumerate().all(|(k, p)| p.args().first().and_then(Expr::as_str).is_some_and(|n| n.starts_with(if k == 0 { 'I' } else { 'R' }))))
+}
+fn many_of(n: &str) -> Option<usize> {
+    ["two", "three", "four", "five", "six", "seven", "eight"].iter().position(|w| *w == n).map(|k| k + 2).or_else(|| n.trim_end_matches('x').parse().ok()).filter(|n| (2..=20).contains(n))
+}
 /// `two 10 ohm resistors`
 fn several(t: &str) -> Option<Vec<Tree>> {
     let (n, rest) = t.trim().split_once(' ')?;
-    let n = ["two", "three", "four", "five", "six", "seven", "eight"].iter().position(|w| *w == n).map(|k| k + 2).or_else(|| n.trim_end_matches('x').parse().ok()).filter(|n| (2..=20).contains(n))?;
+    let n = many_of(n)?;
     let (_, c, v) = thing(rest)?;
     Some((0..n).map(|_| Tree::One(None, c, v.clone())).collect())
 }
@@ -283,29 +315,50 @@ fn chain(t: &str) -> Option<Read> {
     if low.len() != t.len() || t.contains(['\n', ';']) { return None }
     let source = |s: &str| {
         let s = s.trim().trim_end_matches([',', ':']).trim_end_matches(" is").trim_end_matches(" are").trim_end_matches(" connected").trim();
-        thing(s).filter(|x| matches!(x.1, 'V' | 'I'))
+        // "two 1.5 V batteries", but not "9 V battery". Batteries one after the other; side by side they would only share the current
+        let (n, one) = s.strip_suffix(" in series").unwrap_or(s).split_once(' ').and_then(|(n, r)| Some((many_of(n).filter(|_| r.starts_with(|c: char| c.is_ascii_digit()) && (r.contains("batter") || r.contains("cell")))?, r))).unwrap_or((1, s));
+        thing(&one.replace("batteries", "battery")).filter(|x| matches!(x.1, 'V' | 'I') && (n == 1 || x.1 == 'V')).map(|x| (x, n))
     };
-    const JOINS: &[&str] = &[" connected across ", " connected to ", " in series with ", " applied to ", " put across ", " powered by ", " driving ", " feeding ", " across ", " over ", " with ", " into ", " from ", " and ", " at ", " on ", " to ", " of ", ": ", ", "];
+    const JOINS: &[&str] = &[" connected across ", " connected to ", " in series with ", " applied to ", " put across ", " powered by ", " driving ", " feeding ", " feeds ", " drives ", " across ", " over ", " with ", " into ", " from ", " and ", " at ", " on ", " to ", " of ", ": ", ", "];
     for j in JOINS {
         for (k, _) in low.match_indices(j) {
             let (a, b) = (&t[..k], &t[k + j.len()..]);
-            let (s, rest) = if let Some(s) = source(a) { (s, b) } else if let Some(s) = source(b) { (s, a) } else { continue };
-            let Some(net) = tree(&signs(rest), 0) else { continue };
+            let ((s, n), rest) = if let Some(s) = source(a) { (s, b) } else if let Some(s) = source(b) { (s, a) } else { continue };
+            // "a 10 V source with a divider of 1k and 1k": what is between the two is the output
+            let halves = split_divider(rest);
+            let net = match &halves { Some([x, y]) => thing(x).zip(thing(y)).map(|(x, y)| Tree::Row([x, y].into_iter().map(|(n, c, v)| Tree::One(n, c, v)).collect())), None => tree(&signs(rest), 0) };
+            let Some(net) = net else { continue };
             let mut names = Names::default();
             names_of(&net, &mut names);
             let name = names.give(s.0, s.1);
             // A current source pushes its current into the first part, so its arrow comes from ground
             let ends = if s.1 == 'I' { ["0", "in"] } else { ["in", "0"] };
-            let mut parts = vec![part(&name, &ends, s.2)];
+            let mut parts = vec![];
+            for k in 0..n {
+                let (from, to) = (if k == 0 { ends[0].to_string() } else { format!("m{k}") }, if k + 1 == n { ends[1].to_string() } else { format!("m{}", k + 1) });
+                parts.push(part(&if k == 0 { name.clone() } else { names.give(None, s.1) }, &[&from, &to], s.2.clone()));
+            }
             lay(net, "in", "0", &mut names, &mut 0, &mut parts);
+            if halves.is_some() { parts = parts.into_iter().map(|p| { let a = p.args(); Expr::list(vec![a[0].clone(), Expr::list(a[1].args().iter().map(|n| if n.as_str() == Some("a") { Expr::str("out") } else { n.clone() }).collect()), a[2].clone()]) }).collect() }
             return (parts.len() > 2).then_some(Read { parts, left: vec![] });
         }
     }
     None
 }
+fn split_divider(t: &str) -> Option<[&str; 2]> {
+    let t = t.trim().trim_start_matches("a ").trim_start_matches("the ");
+    let t = ["voltage divider ", "potential divider ", "resistor divider ", "resistive divider ", "divider "].iter().find_map(|p| t.strip_prefix(p))?;
+    let t = ["of ", "with ", "from ", "made of "].iter().find_map(|p| t.strip_prefix(p)).unwrap_or(t);
+    let (a, b) = t.split_once(" and ").or_else(|| t.split_once(','))?;
+    Some([a.trim(), b.trim()])
+}
 fn signs(t: &str) -> String {
     let mut t = format!(" {} ", t.trim());
-    for (a, b) in [(" resistors ", " "), (" connected ", " "), (" in series with ", " + "), (" and in series ", " + "), (" followed by ", " + "), (" in parallel with ", " | "), (" in parallel to ", " | "), (" parallel to ", " | "), ("||", "|"), ("//", "|"), (" plus ", " + "), (" the resistor ", " ")] { t = t.replace(a, b) }
+    // The resistance inside a battery comes before everything else
+    for w in [" an internal resistance of ", " internal resistance of ", " an internal resistance ", " internal resistance ", " an inner resistance of ", " inner resistance of ", " inner resistance "] { if t.contains(w) { t = t.replacen(w, " ", 1).replacen(" and ", " + ", 1).replacen(" with ", " + ", 1).replace(" a load ", " load "); break } }
+    // "two resistors of 100 ohm and 200 ohm": the number is checked later
+    if let Some((a, _)) = t.split_once(" resistors ") { if a.split_whitespace().next_back().and_then(many_of).is_none() { t = t.replace(" resistors ", " ") } }
+    for (a, b) in [(" connected ", " "), (" in series with ", " + "), (" and in series ", " + "), (" followed by ", " + "), (" in parallel with ", " | "), (" in parallel to ", " | "), (" parallel to ", " | "), ("||", "|"), ("//", "|"), (" plus ", " + "), (" the resistor ", " ")] { t = t.replace(a, b) }
     t.trim().to_string()
 }
 pub fn text(t: &str) -> Option<Read> {
@@ -315,10 +368,31 @@ pub fn text(t: &str) -> Option<Read> {
 }
 pub fn circuit(t: &str) -> Option<Expr> {
     // Most texts are something else: at least two parts take some room and a sign or a word between them
-    if t.len() < 9 || !t.contains(|c: char| c.is_ascii_digit()) && !t.contains(['+', '|', ';']) { return None }
-    let r = text(t)?;
+    if t.len() < 8 || !t.contains(|c: char| c.is_ascii_digit()) && !t.contains(['+', '|', ';']) { return None }
+    let Some(r) = text(t) else { return almost(t).then(|| Expr::call("Circuit", vec![Expr::str(t)])) };
     let e = Expr::call("Circuit", vec![Expr::list(r.parts)]);
+    if r.left.is_empty() && !crate::net::formed(&e) && almost(t) { return Some(Expr::call("Circuit", vec![Expr::str(t)])) }
     (r.left.is_empty() && crate::net::formed(&e)).then_some(e)
+}
+/// Is this surely meant as parts with nodes, though something in it cannot be? Then the fault is said.
+fn almost(t: &str) -> bool {
+    let l: Vec<Vec<&str>> = t.split([';', '\n']).map(|p| p.split_whitespace().collect::<Vec<_>>()).filter(|w| !w.is_empty()).collect();
+    let looks = |w: &Vec<&str>| (4..=6).contains(&w.len()) && named(w[0]) && w[0].len() < 5 && w[0][1..].starts_with(|c: char| c.is_ascii_digit()) && kind(w[0]).is_some_and(|k| k.1 == 2) && node(w[1]) && node(w[2]) && (is_ground(w[1]) || is_ground(w[2]) || l.len() > 1);
+    !l.is_empty() && l.iter().all(looks)
+}
+/// Why the text is no circuit.
+pub fn fault(t: &str) -> Say {
+    let l: Vec<&str> = t.split([';', '\n']).map(str::trim).filter(|p| !p.is_empty()).collect();
+    if !almost(t) { return "This is not understood as a circuit. Write each part with its name, its nodes and its value: V1 in 0 12V; R1 in out 10k; R2 out 0 4.7k".into() }
+    for p in &l {
+        let w: Vec<&str> = p.split_whitespace().collect();
+        let (name, size) = (w[0].to_string(), w[3..].join(" "));
+        if size.starts_with('-') { return say!("{name} has {size}. The value of this part cannot be below 0: to turn a source round, exchange its two nodes", name, size) }
+        if name.starts_with(['R', 'r']) && size.ends_with('m') { return say!("{size} beside {name} can be read in two ways. Write {small} for thousandths or {large} for millions", small = format!("{size}ohm"), large = format!("{}M", size.trim_end_matches('m')), size, name) }
+        if spice(p).is_none() { return say!("The value {size} of {name} is not understood. Write it as 10k, 4.7 ohm, 100nF, 10mH, 12V or 20mA", size, name) }
+    }
+    if l.len() == 1 { return say!("{name} alone is no circuit: nothing leads the current back. A second part has to join the same two nodes", name = l[0].split_whitespace().next().unwrap_or("").to_string()) }
+    "Every part of a circuit needs a name of its own, and a capacitor, a coil or a diode needs a value above 0".into()
 }
 /// Several lines of which at least two are parts and the others a title, remarks and commands.
 pub fn pasted(t: &str) -> Option<Expr> {
@@ -342,7 +416,8 @@ pub fn chosen(t: &str) -> Option<Expr> {
     let t = t.trim().trim_start_matches("the ").trim_start_matches("resistor ").trim_start_matches("part ").trim();
     if !t.contains(' ') && named(t) && t.len() > 1 && !WORDS.iter().any(|w| w.0 == t.to_lowercase()) { return t[1..].starts_with(|c: char| c.is_ascii_digit() || matches!(c, 'L' | 'l' | 'x' | 'X' | 's' | '_')).then(|| Expr::str(capital(t))) }
     if let Some((_, c)) = WORDS.iter().find(|w| w.0 == t.to_lowercase()) { return Some(Expr::str(c.to_string())) }
-    if !t.starts_with(|c: char| c.is_ascii_digit()) { return None }
+    // "a 9 V battery with" is no resistor of 9 ohm
+    if !t.starts_with(|c: char| c.is_ascii_digit()) || !t.contains(|c: char| c.is_alphabetic() || c == 'Ω') { return None }
     let (n, c, v) = thing(t)?;
     (n.is_none() && !matches!(c, 'V' | 'I' | 'D' | 'Z') && v.args_of("Quantity").is_some()).then_some(v)
 }

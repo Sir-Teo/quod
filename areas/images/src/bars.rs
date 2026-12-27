@@ -32,9 +32,8 @@ fn lines(t: &str, kind: &str) -> Result<Vec<u8>, quod_area::Say> {
     match kind {
         "EAN-13" | "EAN-8" | "UPC-A" => {
             let n = match kind { "EAN-13" => 13, "EAN-8" => 8, _ => 12 };
-            let mut d = d.filter(|d| d.len() == n || d.len() + 1 == n).ok_or_else(|| say!("{kind} has {n} digits, the last of which checks the others", kind, n))?;
+            let mut d = d.filter(|d| d.len() == n).ok_or_else(|| say!("{kind} has {n} digits, the last of which checks the others", kind, n))?;
             let c = check_digit(&d[..n - 1]);
-            if d.len() < n { d.push(c) }
             if d[n - 1] != c { return Err(say!("The last digit under this bar code checks the others and would have to be {c}. To draw {t} all the same, ask for Code 128", c = c as i64, t)) }
             if n == 12 { d.insert(0, 0) }
             let (left, right, even) = if n == 8 { (&d[..4], &d[4..], 0) } else { (&d[1..7], &d[7..], FIRST[d[0] as usize]) };
@@ -90,28 +89,52 @@ fn kind_for(t: &str) -> &'static str {
     let whole = |n| digits(t).is_some_and(|d| d.len() == n && check_digit(&d[..n - 1]) == d[n - 1]);
     if whole(13) { "EAN-13" } else if whole(12) { "UPC-A" } else if whole(8) { "EAN-8" } else { "Code 128" }
 }
-fn asked<'a>(cx: &mut Cx, a: &'a [Expr]) -> R<(&'a str, &'static str)> {
+/// The ten digits of an old ISBN, if they are typed as one: after the word, with its dashes, or with an X at the end.
+fn old_isbn(t: &str) -> Option<([u8; 9], bool)> {
+    let r = t.strip_prefix("ISBN ");
+    let s: String = r.unwrap_or(t).chars().filter(|c| !matches!(c, '-' | ' ')).collect();
+    let d = digits(s.get(..9).filter(|_| s.len() == 10)?)?;
+    let last = match s.as_bytes()[9] { b'X' | b'x' => 10, c @ b'0'..=b'9' => u32::from(c - b'0'), _ => return None };
+    let right = (d.iter().zip((2..=10).rev()).map(|(d, k)| u32::from(*d) * k).sum::<u32>() + last) % 11 == 0;
+    (r.is_some() || last == 10 && right || t.matches('-').count() == 3 && right).then_some((d.try_into().ok()?, right))
+}
+fn asked(cx: &mut Cx, a: &[Expr]) -> R<(String, &'static str)> {
     let t = a[0].as_str().unwrap_or("").trim();
     let k = a[1].as_str().unwrap_or("");
     if t.len() > 200 && k != "QR" { return cx.refuse(No::Unsupported, "This text is too long for a bar code of lines. A QR code holds more") }
     cx.spend(100_000)?;
-    Ok((t, KINDS.iter().find(|x| **x == k).copied().unwrap_or_else(|| kind_for(t))))
-}
-/// The digits under the lines as they are usually typed: with the last one, which checks the others.
-fn full(t: &str, kind: &str) -> String {
-    let n = match kind { "EAN-13" => 13, "EAN-8" => 8, "UPC-A" => 12, _ => 0 };
-    match digits(t) { Some(d) if d.len() + 1 == n => format!("{t}{}", check_digit(&d)), _ => t.into() }
+    if let (true, Some((d, right))) = (matches!(k, "" | "EAN-13"), old_isbn(t)) {
+        if !right { return cx.refuse(No::Input, "The last sign of this ISBN does not fit the others, so there is a slip in it") }
+        let mut new = vec![9, 7, 8];
+        new.extend(d);
+        new.push(check_digit(&new));
+        let new: String = new.iter().map(|x| (b'0' + x) as char).collect();
+        cx.note(say!("Books carry the ISBN with 13 digits as their bar code: {new}, which is 978 in front of the old one with a new last digit", new = new.clone()));
+        return Ok((new, "EAN-13"));
+    }
+    let kind = KINDS.iter().find(|x| **x == k).copied().unwrap_or_else(|| kind_for(t));
+    let n = match kind { "EAN-13" => 13, "EAN-8" => 8, "UPC-A" => 12, "ITF" => 14, _ => 0 };
+    let d = digits(t).unwrap_or_default();
+    if d.len() + 1 == n {
+        let c = check_digit(&d);
+        cx.note(say!("The last digit, {c}, checks the others and was worked out", c = c as i64));
+        return Ok((format!("{t}{c}"), kind));
+    }
+    // A wrong last digit is never silent, also where the lines can be drawn
+    if let (true, [r @ .., last]) = (k.is_empty() && kind == "Code 128" && matches!(d.len(), 8 | 12 | 13) || kind == "ITF" && d.len() == 14, &d[..]) {
+        if check_digit(r) != *last { cx.note(say!("This is not the number of an article: the last digit checks the others and would have to be {c}. So look for a slip of the pen first", c = check_digit(r) as i64)) }
+    }
+    Ok((t.into(), kind))
 }
 pub fn picture(cx: &mut Cx, a: &[Expr]) -> R {
     let (t, kind) = asked(cx, a)?;
     if kind == "QR" { return Ok(Out::Eval(Expr::call("QRCode", vec![a[0].clone()]))) }
-    let v = lines(t, kind).or_else(|m| cx.refuse(No::Input, m))?;
-    let t = full(t, kind);
-    if t.len() > a[0].as_str().unwrap_or("").trim().len() { cx.note(say!("The last digit, {c}, checks the others and was worked out", c = t[t.len() - 1..].to_string())) }
-    if let (true, Some(d)) = (a[1].is_sym("Automatic"), digits(&t).filter(|d| kind == "Code 128" && matches!(d.len(), 8 | 12 | 13))) {
-        cx.note(say!("This is not the number of an article: the last digit checks the others and would have to be {c}. So look for a slip of the pen first", c = check_digit(&d[..d.len() - 1]) as i64));
+    let v = lines(&t, kind).or_else(|m| cx.refuse(No::Input, m))?;
+    cx.note(say!("This is a bar code of the kind {kind}. The white margins belong to it", kind));
+    if !matches!(kind, "Code 128" | "Code 39") { cx.note("Numbers on goods are given out by GS1: one that you make up may belong to somebody else") }
+    if kind == "Code 39" && t.as_bytes().windows(2).any(|w| b"$/+%".contains(&w[0]) && w[1].is_ascii_uppercase()) {
+        cx.note("Readers that are set to the full ASCII form of Code 39 take one of the signs $ / + % together with the capital letter behind it as another sign. Code 128 has no such trap");
     }
-    cx.note(say!("This is a bar code of the kind {kind}. The white margins belong to it. Numbers on goods are given out by GS1: one that you make up may belong to somebody else", kind));
     let at = |x: f64, y: f64| Expr::list(vec![Expr::real(x), Expr::real(y)]);
     let block = |x0: f64, y0: f64, x1: f64, y1: f64| Expr::call("Rectangle", vec![at(x0, y0), at(x1, y1)]);
     let wide = v.iter().map(|w| *w as f64).sum::<f64>();
@@ -132,7 +155,7 @@ pub fn points(cx: &mut Cx, a: &[Expr]) -> R {
     let size = a[2].as_i64().filter(|n| (1..=40).contains(n)).unwrap_or(0) as usize;
     if size == 0 { return cx.refuse(No::Input, "The thinnest line is from 1 to 40 points wide") }
     if kind == "QR" { return qr::points(cx, &[a[0].clone(), Expr::str("M")], size) }
-    let v = lines(t, kind).or_else(|m| cx.refuse(No::Input, m))?;
+    let v = lines(&t, kind).or_else(|m| cx.refuse(No::Input, m))?;
     let mut row = vec![255u8; 11 * size];
     for (k, w) in v.iter().enumerate() { row.resize(row.len() + *w as usize * size, if k % 2 == 0 { 0 } else { 255 }) }
     row.resize(row.len() + 11 * size, 255);
@@ -155,6 +178,11 @@ fn ean_digit(r: &[f64]) -> Option<(u8, bool)> {
 }
 /// `r` begins with a dark line; `before` is the light in front of it.
 fn ean(r: &[f64], before: f64) -> Option<(String, &'static str)> {
+    let d = ean_digits(r, before).filter(|d| check_digit(&d[..d.len() - 1]) == d[d.len() - 1])?;
+    let t: String = d.iter().map(|x| (b'0' + x) as char).collect();
+    Some(if d.len() == 8 { (t, "EAN-8") } else if d[0] == 0 { (t[1..].into(), "UPC-A") } else { (t, "EAN-13") })
+}
+fn ean_digits(r: &[f64], before: f64) -> Option<Vec<u8>> {
     for (n, half) in [(59, 6), (43, 4)] {
         let Some(r) = r.get(..=n).or(r.get(..n)) else { continue };
         let one = r[..n].iter().sum::<f64>() / (14.0 * half as f64 + 11.0);
@@ -166,9 +194,7 @@ fn ean(r: &[f64], before: f64) -> Option<(String, &'static str)> {
         let even = a.iter().fold(0u8, |v, x| v << 1 | x.1 as u8);
         let mut d: Vec<u8> = a.iter().chain(&b).map(|x| x.0).collect();
         if half == 6 { match FIRST.iter().position(|f| *f == even) { Some(f) => d.insert(0, f as u8), None => continue } } else if even != 0 { continue }
-        if check_digit(&d[..d.len() - 1]) != d[d.len() - 1] { continue }
-        let t: String = d.iter().map(|x| (b'0' + x) as char).collect();
-        return Some(if half == 4 { (t, "EAN-8") } else if d[0] == 0 { (t[1..].into(), "UPC-A") } else { (t, "EAN-13") });
+        return Some(d);
     }
     None
 }
@@ -270,6 +296,26 @@ fn read(p: &Ink) -> Option<(String, &'static str)> {
     }
     None
 }
+/// A bar code for goods whose lines are clear and whose last digit is wrong: the digits, and what the last would have to be.
+fn slipped(p: &Ink) -> Option<(String, u8)> {
+    let mut seen: Vec<(Vec<u8>, usize)> = vec![];
+    for k in 0..p.high.min(60) {
+        let l = (2 * k + 1) * p.high / (2 * p.high.min(60));
+        let mut runs: Vec<f64> = p.dark[l * p.wide..(l + 1) * p.wide].chunk_by(|a, b| a == b).map(|r| r.len() as f64).collect();
+        if p.dark[l * p.wide] { runs.insert(0, 1e9) }
+        if runs.len() % 2 == 0 { runs.push(1e9) }
+        for _ in 0..2 {
+            for k in (1..runs.len()).step_by(2) {
+                let Some(d) = ean_digits(&runs[k..], if k == 1 { 1e9 } else { runs[k - 1] }) else { continue };
+                match seen.iter_mut().find(|s| s.0 == d) { Some(s) => s.1 += 1, None => seen.push((d, 1)) }
+            }
+            runs.reverse();
+        }
+    }
+    let (d, _) = seen.into_iter().max_by_key(|s| s.1).filter(|s| s.1 >= 5)?;
+    let c = check_digit(&d[..d.len() - 1]);
+    (c != d[d.len() - 1]).then(|| (d.iter().map(|x| (b'0' + x) as char).collect(), c))
+}
 /// Dark where a point is darker than the mean around it: for a photograph with a shadow on it.
 fn local(l: &[u8], w: usize, h: usize) -> Vec<bool> {
     let r = (w.min(h) / 12).max(8);
@@ -306,13 +352,14 @@ pub fn recognize(cx: &mut Cx, a: &[Expr]) -> R {
                 if t.contains("://") { cx.note("It holds an address. Look where it leads before you open it; nothing was opened here") }
                 return Ok(Out::Done(Expr::str(t)));
             }
-            Some(qr::Read::Unknown(m)) => unknown = Some(m),
+            Some(qr::Read::Unknown(m)) => unknown = Some(quod_area::Say::from(m)),
             None => {}
         }
         if let Some((t, kind)) = read(&ink) {
             cx.note(say!("A bar code of the kind {kind}", kind));
             return Ok(Out::Done(Expr::str(t)));
         }
+        if unknown.is_none() { unknown = slipped(&ink).map(|(t, c)| say!("The lines say {t}, but the last digit checks the others and would have to be {c}. So either a digit was read wrong or the code itself is wrong", t, c = c as i64)) }
     }
-    cx.refuse(No::Undefined, unknown.unwrap_or("No QR code and no bar code was found that can be read here. It helps if the code fills most of the picture, lies straight and is sharp"))
+    cx.refuse(No::Undefined, unknown.unwrap_or_else(|| "No QR code and no bar code was found that can be read here. It helps if the code fills most of the picture, lies straight and is sharp".into()))
 }
