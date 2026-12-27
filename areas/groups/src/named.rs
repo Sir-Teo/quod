@@ -271,7 +271,7 @@ pub fn said(e: &Expr) -> String {
 pub fn meaning(cx: &mut Cx, e: &Expr) {
     let parts = if e.head_name() == Some("DirectProductGroup") { e.args()[0].args().to_vec() } else { vec![e.clone()] };
     for g in parts {
-        if let (Some("DihedralGroup"), Some(n)) = (g.head_name(), g.args()[0].as_i64()) {
+        if let (Some("DihedralGroup"), Some(n)) = (g.head_name(), g.args().first().and_then(Expr::as_i64)) {
             cx.note(say!("D{n} means the turns and mirrors of a regular polygon with {n} corners, {m} elements. Some books call this group D{m}", n, m = 2 * n));
         }
     }

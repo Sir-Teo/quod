@@ -80,7 +80,7 @@ pub fn member(cx: &mut Cx, a: &[Expr]) -> R {
         let mut f_n = f.clone();
         for n in 2..=12 {
             f_n = some(cx, f_n.try_mul(f))?;
-            if some(cx, b.rest(&f_n))?.is_zero() { rest.push(("SmallestPower", Expr::from(n))); says.push_str(&format!(". But its power {n} belongs to them, so it is 0 wherever all of them are 0")); break }
+            if some(cx, b.rest(&f_n))?.is_zero() { rest.push(("Smallest power", Expr::from(n))); says.push_str(&format!(". But its power {n} belongs to them, so it is 0 wherever all of them are 0")); break }
         }
     }
     findings("IdealMembership", a, says, rest)
@@ -173,8 +173,8 @@ pub fn solutions(cx: &mut Cx, a: &[Expr]) -> R {
     let Some((c, r)) = b.points(400) else { return too_long(cx) };
     let times = b.standard(400).map_or(c, |v| v.len());
     let n = |k: usize, w: &str| if k == 1 { format!("1 {w}solution") } else { format!("{k} {w}solutions") };
-    let says = if c == r { format!("There {} for {vars}, {}", if r == 1 { "is 1 solution".into() } else { format!("are {r} solutions") }, if r == 1 { "and it is real" } else { "all of them real" }) } else { format!("There {} {} for {vars}. With complex numbers there are {c}", if r == 1 { "is" } else { "are" }, n(r, "real ")) };
+    let says = if c == r { format!("There {} for {vars}, {}", if r == 1 { "is 1 solution".into() } else { format!("are {r} solutions") }, if r == 1 { "and it is real" } else { "all of them real" }) } else { format!("There {} {} for {vars}. With complex numbers there are {c}", if r < 2 { "is" } else { "are" }, if r == 0 { "no real solution".into() } else { n(r, "real ") }) };
     let mut rest = vec![("Real", Expr::from(r as i64)), ("Complex", Expr::from(c as i64))];
-    if times > c { rest.push(("WithMultiplicity", Expr::from(times as i64))) }
+    if times > c { rest.push(("With multiplicity", Expr::from(times as i64))) }
     findings("CommonSolutionCount", a, says, rest)
 }

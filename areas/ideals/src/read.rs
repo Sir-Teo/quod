@@ -7,8 +7,15 @@ fn formula(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches(['.', '?', ',']).replace(['²'], "^2").replace(['³'], "^3").replace('−', "-");
     if t.is_empty() || t.contains(['<', '>']) { return None }
     let e = parse_math(&t).ok()?;
+    let e = e.rebuild(&|_| false, &mut |t| apart(&t).unwrap_or(t));
     let odd = |t: &Expr| t.as_sym().is_some_and(|s| s.name().chars().count() > 1 && !s.name().starts_with(char::is_uppercase) && !GREEK.contains(&s.name())) || t.as_str().is_some() || t.is_list();
     (!e.any(&mut |t| odd(t))).then_some(e)
+}
+/// ab stands for a b, unless it is a word.
+fn apart(e: &Expr) -> Option<Expr> {
+    const WORDS: &[&str] = &["in", "of", "is", "at", "to", "or", "as", "by", "an", "be", "do", "if", "it", "on", "so", "up", "us", "we", "me", "my", "no", "the", "and", "for", "are", "can", "you", "how", "has", "but", "not", "all", "any", "its", "pi", "mod", "tau", "phi"];
+    let n = e.as_sym()?.name().to_string();
+    ((2..=3).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_lowercase()) && !WORDS.contains(&n.as_str())).then(|| Expr::call("Times", n.chars().map(|c| Expr::sym(&c.to_string())).collect()))
 }
 const GREEK: &[&str] = &["theta", "phi", "lambda", "tau", "alpha", "beta"];
 /// Letters, numbers and functions of them, and no statement, text or thing.
@@ -65,6 +72,17 @@ pub fn wanted(t: &str) -> Option<Expr> {
 }
 pub fn is_wanted(e: &Expr) -> bool {
     plain(e) && !e.variables().is_empty() && e.as_sym().is_none()
+}
+pub fn polynomial(t: &str) -> Option<Expr> {
+    formula(cut(t, &["the", "polynomial"])).filter(|e| plain(e) && !e.variables().is_empty())
+}
+pub fn are_letters(e: &Expr) -> bool {
+    items(e).iter().all(|x| x.as_sym().is_some() && !x.variables().is_empty()) && !items(e).is_empty()
+}
+/// t; x and y
+pub fn letters(t: &str) -> Option<Expr> {
+    let mut v = split(t).iter().map(|p| formula(p)).collect::<Option<Vec<_>>>()?;
+    Some(if v.len() == 1 { v.remove(0) } else { Expr::list(v) }).filter(are_letters)
 }
 /// x + y and x y
 pub fn formulas(t: &str) -> Option<Expr> {

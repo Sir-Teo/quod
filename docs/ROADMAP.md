@@ -70,6 +70,7 @@ They share one engine and one kind of result. Any answer of Ask opens as a noteb
 | Regions and meshes | very deep | first version: plots of land, membership, area, hulls, triangles, cells, solids with a name, meshes from files. Solids are not cut out of each other yet |
 | Values over time, waiting lines | deep | first version: averages, trend, season, forecasts with a range, Markov chains, desks and queues, measures of former times. No ARIMA |
 | Experiments and quality | broad in special programs | first version: plans, control charts, capability, gauges, sampling, how long things last |
+| Permutations and groups, ideals | deep in special programs | first versions as areas: subgroups up to 240 elements, all groups of an order up to 47 but 32, colourings by Burnside's lemma; elimination, membership with factors, curves without their parameter. Characters and a solver for the cube are next |
 | Groups and rules learned from data | very broad | first version, each method by its name: k-means, trees of clusters, density, neighbours, principal components, decision trees and forests, and how good they are on new rows. No neural networks |
 | Pictures for the first school years | other products | first version: number line, fractions, blocks, tiles, clock, coins and the written methods, which can be pulled |
 | Live feeds: weather, markets, sport | licensed data | not planned; needs paid sources and a server |

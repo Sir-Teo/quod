@@ -84,6 +84,7 @@ pub fn generators(cx: &mut Cx, a: &[Expr]) -> R {
         return cx.refuse(No::Undefined, say!("No single element makes all of {g}: it is not cyclic. Together {m} do", g = said(&a[0]), m = joined(&m)));
     }
     cx.note(say!("Each of these alone makes all {n} elements", n = g.n));
+    if a[0].head_name() == Some("CyclicGroup") { cx.note(say!("With addition modulo {n}. With multiplication they are called primitive roots", n = g.n)) }
     done(list(v))
 }
 fn label(g: &Finite, x: usize) -> Expr {
@@ -191,11 +192,10 @@ pub fn facts(cx: &mut Cx, a: &[Expr]) -> R {
     let kind = if g.cyclic() { "cyclic" } else if g.abelian() { "commutative, but not cyclic" } else { "not commutative" };
     let mut rest = vec![("Elements", int(g.n as i64)), ("Commutative", Expr::bool(g.abelian())), ("Cyclic", Expr::bool(g.cyclic()))];
     if g.n <= SUBGROUPS {
-        if let Some(name) = finite::name(cx, &g)?.filter(|n| *n != e) { rest.push(("SameAs", text(name))) }
+        if let Some(name) = finite::name(cx, &g)?.filter(|n| *n != e) { rest.push(("The same as", text(name))) }
         if g.n <= 100 { let s = g.subgroups(cx)?; rest.push(("Subgroups", int(s.len() as i64))) }
     }
-    rest.extend([("Classes", int(classes as i64)), ("Centre", text(short_list(&g, &centre))), ("ElementOrders", text(orders(&g).iter().map(|(o, n)| format!("{n} of order {o}")).collect::<Vec<_>>().join(", ")))]);
-    rest.push(("Names", list(vec![rule("SameAs", text("the same as")), rule("ElementOrders", text("orders of the elements")), rule("Classes", text("conjugacy classes")), rule("Centre", text("commutes with all"))])));
+    rest.extend([("Conjugacy classes", int(classes as i64)), ("Commute with all", text(short_list(&g, &centre))), ("Orders of the elements", text(orders(&g).iter().map(|(o, n)| format!("{n} of order {o}")).collect::<Vec<_>>().join(", ")))]);
     findings("GroupFacts", a, format!("{} has {} and is {kind}", capital(&e), many(g.n as i64, "element")), rest)
 }
 fn capital(t: &str) -> String {
@@ -265,6 +265,16 @@ fn element(cx: &mut Cx, g: &Finite, group: &Expr, e: &Expr) -> R<usize> {
         Some(k) => Ok(k),
         None => cx.refuse(No::Input, say!("{t} is no element of {g}. Its elements are {all}", t, g = said(group), all = short_list(g, &(0..g.n.min(13)).collect::<Vec<_>>()))),
     }
+}
+/// 3, (1 2 3), r^2, sr, i, -j, a^2x
+pub fn is_name(e: &Expr) -> bool {
+    e.as_i64().is_some() || perm::is_cycles(e) || e.as_str().is_some_and(|t| (1..=60).contains(&t.chars().count()))
+}
+pub fn read_name(t: &str) -> Option<Expr> {
+    let t = t.trim();
+    if let Ok(n) = t.parse::<i64>() { return Some(int(n)) }
+    if t.starts_with('(') && !t.contains(',') { return perm::read(t).filter(perm::is_cycles) }
+    (t.len() < 8 && t.chars().all(|c| "ersaxijk0123456789^-²³".contains(c)) && t.contains(|c: char| c.is_alphabetic())).then(|| text(t))
 }
 pub fn element_order(cx: &mut Cx, a: &[Expr]) -> R {
     meaning(cx, &a[1]);
@@ -355,7 +365,7 @@ pub fn sylow(cx: &mut Cx, a: &[Expr]) -> R {
     let all: Vec<Set> = g.subgroups(cx)?.into_iter().filter(|s| size(s) == k).collect();
     let name = named_as(cx, &g, &all[0])?;
     let fits: Vec<String> = (1..=g.n / k).filter(|d| (g.n / k) % d == 0 && d % p == 1).map(|d| d.to_string()).collect();
-    let rest = vec![("HowMany", int(all.len() as i64)), ("Elements", int(k as i64)), ("Same", text(name.clone())), ("FirstOne", text(short_list(&g, &members(&all[0])))), ("Allowed", text(joined(&fits))), ("Names", list(vec![rule("HowMany", text("how many")), rule("Elements", text("elements of each")), rule("Same", text("each is the same as")), rule("FirstOne", text("one of them")), rule("Allowed", text(format!("numbers that divide {} and leave 1 when divided by {p}", g.n / k)))]))];
+    let rest = vec![("How many", int(all.len() as i64)), ("Elements of each", int(k as i64)), ("Each the same as", text(name.clone())), ("One of them", text(short_list(&g, &members(&all[0])))), ("Possible numbers", text(format!("{}, because they divide {} and leave 1 when divided by {p}", joined(&fits), g.n / k)))];
     findings("SylowSubgroups", a, if all.len() == 1 { format!("There is one Sylow {p}-subgroup, with {k} elements, so it is normal") } else { format!("There are {} Sylow {p}-subgroups with {k} elements each", all.len()) }, rest)
 }
 pub fn lattice(cx: &mut Cx, a: &[Expr]) -> R {
@@ -398,11 +408,10 @@ pub fn cosets(cx: &mut Cx, a: &[Expr]) -> R {
     let (left, right) = (sides(false), sides(true));
     let show = |v: &[Vec<usize>]| v.iter().map(|c| format!("{{{}}}", c.iter().map(|x| g.names[*x].clone()).collect::<Vec<_>>().join(", "))).collect::<Vec<_>>().join("  ");
     if g.n > 120 { return cx.refuse(No::Unsupported, say!("There are {n} cosets with {m} elements each; they are listed for groups with up to 120 elements", n = left.len(), m = h.len())) }
-    let mut rest = vec![("HowMany", int(left.len() as i64)), ("Left", text(show(&left)))];
     let normal = left == right;
-    if !normal { rest.push(("Right", text(show(&right)))) }
+    let mut rest = vec![("How many", int(left.len() as i64)), (if normal { "Cosets" } else { "Left cosets x H" }, text(show(&left)))];
+    if !normal { rest.push(("Right cosets H x", text(show(&right)))) }
     rest.push(("Normal", Expr::bool(normal)));
-    rest.push(("Names", list(vec![rule("HowMany", text("how many")), rule("Left", text(if normal { "cosets" } else { "left cosets x H" })), rule("Right", text("right cosets H x"))])));
     if !normal { cx.note("A product is read from the left: x y does x first") }
     findings("GroupCosets", a, format!("There are {} cosets with {} each; left and right ones are {}", left.len(), many(h.len() as i64, "element"), if normal { "the same, so the subgroup is normal" } else { "different, so the subgroup is not normal" }), rest)
 }
@@ -435,7 +444,8 @@ fn compare(cx: &mut Cx, a: &Expr, b: &Expr) -> R<(bool, String, Option<(Finite, 
         let count = |v: &[(usize, usize)], k: usize| v.iter().find(|x| x.0 == k).map_or(0, |x| x.1);
         let k = o.iter().chain(&p).map(|x| x.0).filter(|k| count(&o, *k) != count(&p, *k)).max().unwrap_or(1);
         let tell = |n: usize| match n { 0 => "no element".to_string(), n => many(n as i64, "element") };
-        return Ok((false, format!("{x} has {} of order {k} and {y} has {}", tell(count(&o, k)), tell(count(&p, k))), None));
+        let bare = |n: usize| if n == 0 { "none".to_string() } else { n.to_string() };
+        return Ok((false, format!("{x} has {} of order {k} and {y} has {}", tell(count(&o, k)), bare(count(&p, k))), None));
     }
     cx.spend((g.n * g.n * 20) as u64)?;
     let (c, d) = (g.centre().len(), h.centre().len());
@@ -456,7 +466,6 @@ pub fn isomorphic(cx: &mut Cx, a: &[Expr]) -> R {
         let gens = g.makers(&(0..g.n).collect::<Vec<_>>());
         let way = joined(&gens.iter().map(|k| format!("{} → {}", g.names[*k], h.names[m[*k]])).collect::<Vec<_>>());
         if g.n <= 24 { rest.push(("Map", text((0..g.n).map(|k| format!("{} → {}", g.names[k], h.names[m[k]])).collect::<Vec<_>>().join(", ")))) }
-        rest.push(("Names", list(vec![rule("Map", text("where each element goes"))])));
         format!("Yes: {way} takes {x} to {y} and keeps every product")
     } else if yes { "Yes: it is the same group".into() } else { format!("No: {why}") };
     findings("GroupIsomorphism", a, says, rest)
@@ -648,7 +657,7 @@ pub fn check_table(cx: &mut Cx, a: &[Expr]) -> R {
     for x in 0..n { for y in 0..n { mul[at(x) * n + at(y)] = at(t[x][y]) as u16 } }
     let g = Finite::of(n, mul, vec![String::new(); n]);
     let name = finite::name(cx, &g)?;
-    let mut rest = vec![("Group", Expr::bool(true)), ("Neutral", int(e as i64 + 1)), ("Commutative", Expr::bool(g.abelian()))];
-    if let Some(n) = &name { rest.push(("SameAs", text(n.clone()))) }
+    let mut rest = vec![("Group", Expr::bool(true)), ("Neutral element", int(e as i64 + 1)), ("Commutative", Expr::bool(g.abelian()))];
+    if let Some(n) = &name { rest.push(("The same as", text(n.clone()))) }
     findings("GroupTableCheck", a, format!("Yes, it is a group{}", name.map_or(String::new(), |n| format!(", the same as {n}"))), rest)
 }

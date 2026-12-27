@@ -111,9 +111,6 @@ impl Finite {
         all
     }
     /// The products a^-1 b^-1 a b make it: what is lost when the order of factors is to be without effect.
-    pub fn commutators(&self) -> Vec<usize> {
-        self.commutators_of(&(0..self.n).collect::<Vec<_>>())
-    }
     fn commutators_of(&self, h: &[usize]) -> Vec<usize> {
         let mut c: Vec<usize> = h.iter().flat_map(|a| h.iter().map(|b| self.times(self.inv[*a], self.moved(*a, *b)))).collect();
         c.sort_unstable();

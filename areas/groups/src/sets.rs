@@ -75,10 +75,10 @@ pub fn check(cx: &mut Cx, a: &[Expr]) -> R {
     let (set, way) = (a[0].as_str().unwrap_or(""), a[1].as_str().unwrap_or(""));
     cx.spend(1000)?;
     match fails(set, way) {
-        Some((rule, why)) => findings("NumberSetGroup", a, format!("No, the {set} with {way} are no group: {why}"), vec![("Group", Expr::bool(false)), ("Fails", text(rule)), ("Names", list(vec![crate::kit::rule("Fails", text("the rule that fails"))]))]),
+        Some((rule, why)) => findings("NumberSetGroup", a, format!("No, the {set} with {way} are no group: {why}"), vec![("Group", Expr::bool(false)), ("The rule that fails", text(rule))]),
         None => {
             let (none, back) = if way == "addition" { ("0", "the inverse of a is −a") } else { ("1", "the inverse of a is 1/a") };
-            findings("NumberSetGroup", a, format!("Yes, the {set} with {way} are a group"), vec![("Group", Expr::bool(true)), ("Neutral", text(none)), ("Inverse", text(back)), ("Commutative", Expr::bool(true)), ("Names", list(vec![rule("Neutral", text("neutral element"))]))])
+            findings("NumberSetGroup", a, format!("Yes, the {set} with {way} are a group"), vec![("Group", Expr::bool(true)), ("Neutral element", text(none)), ("Inverse", text(back)), ("Commutative", Expr::bool(true))])
         }
     }
 }
@@ -114,19 +114,18 @@ pub fn finite(cx: &mut Cx, a: &[Expr]) -> R {
     let show = |(a, b): (i64, i64)| match (a, b) { (a, 0) => a.to_string(), (0, 1) => "i".into(), (0, -1) => "-i".into(), (0, b) => format!("{b} i"), (a, b) => format!("{a} + {b} i") };
     let sign = if way == "addition" { "+" } else { "·" };
     let tail = if m > 0 { format!(" modulo {m}") } else { String::new() };
-    let no = |why: String, rule_: &str| findings("FiniteSetGroup", a, format!("No: {why}"), vec![("Group", Expr::bool(false)), ("Fails", text(rule_)), ("Names", list(vec![rule("Fails", text("the rule that fails"))]))]);
+    let no = |why: String, rule_: &str| findings("FiniteSetGroup", a, format!("No: {why}"), vec![("Group", Expr::bool(false)), ("The rule that fails", text(rule_))]);
     for x in &v { for y in &v { let z = by(*x, *y); if !v.contains(&z) { return no(format!("{} {sign} {} = {}{tail} is not in the set", show(*x), show(*y), show(z)), "the result stays in the set") } } }
     let Some(e) = v.iter().find(|e| v.iter().all(|x| by(**e, *x) == *x)) else { return no("no element leaves all others as they are".into(), "there is a neutral element") };
     let mut pairs = vec![];
-    for x in &v { match v.iter().find(|y| by(*x, **y) == *e) { Some(y) => pairs.push(format!("{} and {}", show(*x), show(*y))), None => return no(format!("{} has no inverse{tail}", show(*x)), "every element has an inverse") } }
+    for x in &v { match v.iter().position(|y| by(*x, *y) == *e) { Some(k) => if v[..=k].contains(x) { pairs.push(format!("{} and {}", show(*x), show(v[k]))) }, None => return no(format!("{} has no inverse{tail}", show(*x)), "every element has an inverse") } }
     // Sums and products of numbers, also modulo m, need no brackets
     let at = |x: (i64, i64)| { let k = v.iter().position(|y| *y == x).unwrap_or(0); let e = v.iter().position(|y| y == e).unwrap_or(0); if k == e { 0 } else if k < e { k + 1 } else { k } };
     let n = v.len();
     let mut mul = vec![0u16; n * n];
     for x in &v { for y in &v { mul[at(*x) * n + at(*y)] = at(by(*x, *y)) as u16 } }
     let name = crate::finite::name(cx, &crate::finite::Finite::of(n, mul, vec![String::new(); n]))?;
-    let mut rest = vec![("Group", Expr::bool(true)), ("Neutral", text(show(*e))), ("Inverses", text(pairs.join(", ")))];
-    if let Some(n) = &name { rest.push(("SameAs", text(n.clone()))) }
-    rest.push(("Names", list(vec![rule("Neutral", text("neutral element")), rule("Inverses", text("inverse to each other")), rule("SameAs", text("the same as"))])));
+    let mut rest = vec![("Group", Expr::bool(true)), ("Neutral element", text(show(*e))), ("Inverse to each other", text(pairs.join(", ")))];
+    if let Some(n) = &name { rest.push(("The same as", text(n.clone()))) }
     findings("FiniteSetGroup", a, format!("Yes, with {way}{tail} it is a group{}", name.map_or(String::new(), |n| format!(", the same as {n}"))), rest)
 }
