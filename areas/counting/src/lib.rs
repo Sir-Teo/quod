@@ -20,8 +20,7 @@ mod ways;
 
 const ALL: &str = "all small cases are written out and counted in the tests of this area";
 const SYMPY: &str = "SymPy 1.14, functions.combinatorial; all small cases are written out and counted in the tests of this area";
-const STANLEY: &str = "R. P. Stanley, Enumerative Combinatorics, volume 1, chapter 1; all small cases are counted in the tests";
-const HOOK: &str = "J. S. Frame, G. de B. Robinson, R. M. Thrall, The hook graphs of the symmetric group, 1954";
+const HOOK: &str = "Wikipedia, Hook length formula (Frame, Robinson and Thrall, 1953), read on 27 December 2026; all shapes of up to eight boxes are filled in the tests of this area";
 
 pub const AREA: Area = Area::new("counting", "In how many ways", &[
     // ---------- what people type ----------
@@ -84,7 +83,7 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
         .examples(&[("how many ways to choose 3 donuts from 5 kinds with repetition allowed", "35"), ("ChoicesWithRepeats[10, 3]", "220"), ("ChoicesWithRepeats[0, 3]", "refused from 1")]),
     Entry::run("ScoopChoices[n: Integer, k: Integer] -> List", "choices such as scoops of ice cream, once with all different and once with the same one again", Exact, ways::scoops).cite(SYMPY)
         .examples(&[("how many ways to choose 3 scoops from 10 flavours", "{\"all different\" -> 120, \"the same one may be taken again\" -> 220}"), ("ScoopChoices[2, 3]", "{\"all different\" -> 0, \"the same one may be taken again\" -> 4}")]),
-    Entry::run("SubsetCount[n: Integer] -> Integer", "how many subsets a set has, the empty one and the whole one counted", Exact, ways::subsets).cite(STANLEY)
+    Entry::run("SubsetCount[n: Integer] -> Integer", "how many subsets a set has, the empty one and the whole one counted", Exact, ways::subsets).cite(ALL)
         .ask(&["(how many|number of) subsets [(does|has|of)] [(a|the)] [set] (with|of) {n} [(elements|things|members)] [have]"])
         .examples(&[("how many subsets does a set with 5 elements have", "32"), ("SubsetCount[0]", "1")]),
     Entry::run("GroupChoices[groups: GroupPicks] -> Integer", "in how many ways so many can be chosen from each of several groups", Exact, ways::from_groups).cite(SYMPY)
@@ -112,15 +111,15 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
         .examples(&[("10 people shake hands with each other, how many handshakes", "45"), ("how many handshakes if 6 people all shake hands", "15"), ("8 friends clink glasses, how many clinks", "28"), ("HandshakeCount[1]", "0")]),
     Entry::run("HandshakePeople[handshakes: Integer] -> Integer", "how many people there were if everybody shook hands with everybody else", Exact, ways::handshake_people).cite(ALL)
         .examples(&[("28 handshakes at a party, how many people were there", "8"), ("HandshakePeople[66]", "12"), ("HandshakePeople[20]", "refused is not possible")]),
-    Entry::run("ShareAlike[things: Integer, people: Integer, least: Integer = 0] -> Integer", "in how many ways things that are all alike can be shared, where only how many everybody gets counts", Exact, ways::share_alike).cite(STANLEY)
+    Entry::run("ShareAlike[things: Integer, people: Integer, least: Integer = 0] -> Integer", "in how many ways things that are all alike can be shared, where only how many everybody gets counts", Exact, ways::share_alike).cite(ALL)
         .examples(&[("how many ways to give 10 identical candies to 3 children", "66"), ("how many ways to put 10 identical balls into 3 boxes with at least one each", "36"), ("ShareAlike[10, 3, 2]", "15"), ("ShareAlike[2, 3, 1]", "0")]),
-    Entry::run("ShareDifferent[things: Integer, people: Integer, everybody: Truth = False] -> Integer", "in how many ways different things can be given to people, also so that everybody gets something", Exact, ways::share_different).cite(STANLEY)
+    Entry::run("ShareDifferent[things: Integer, people: Integer, everybody: Truth = False] -> Integer", "in how many ways different things can be given to people, also so that everybody gets something", Exact, ways::share_different).cite(ALL)
         .examples(&[("how many ways to give 5 different gifts to 3 children", "243"), ("ShareDifferent[5, 3, True]", "150"), ("ShareDifferent[2, 3, True]", "0")]),
-    Entry::run("ShareWays[things: Integer, people: Integer, everybody: Truth = False] -> List", "sharing out things if nobody said whether they are alike: both numbers", Exact, ways::share_either).cite(STANLEY)
+    Entry::run("ShareWays[things: Integer, people: Integer, everybody: Truth = False] -> List", "sharing out things if nobody said whether they are alike: both numbers", Exact, ways::share_either).cite(ALL)
         .examples(&[("how many ways to give 10 candies to 3 children", "{\"the things are all alike\" -> 66, \"the things are all different\" -> 59049}"), ("ShareWays[4, 2, True]", "{\"the things are all alike\" -> 3, \"the things are all different\" -> 14}")]),
-    Entry::run("DrawsToBeSure[colours: Integer, wanted: Integer = 2] -> Integer", "how many socks or balls have to be drawn in the dark until so many of one colour are certain", Exact, ways::to_be_sure).cite("the pigeonhole principle; all small cases are tried in the tests")
+    Entry::run("DrawsToBeSure[colours: Integer, wanted: Integer = 2] -> Integer", "how many socks or balls have to be drawn in the dark until so many of one colour are certain", Exact, ways::to_be_sure).cite(ALL)
         .examples(&[("how many socks of 4 colours do I need to be sure of a pair", "5"), ("DrawsToBeSure[3, 4]", "10"), ("DrawsToBeSure[1, 1]", "1")]),
-    Entry::run("RingColourings[beads: Integer, colours: Integer, turnover: Truth = False] -> Integer", "how many different necklaces there are with beads in some colours, or bracelets, which can be turned over as well", Exact, ways::beads).cite("W. Burnside, Theory of Groups of Finite Order; all small rings are written out in the tests")
+    Entry::run("RingColourings[beads: Integer, colours: Integer, turnover: Truth = False] -> Integer", "how many different necklaces there are with beads in some colours, or bracelets, which can be turned over as well", Exact, ways::beads).cite("Wikipedia, Burnside's lemma, read on 27 December 2026; all small rings are written out in the tests of this area")
         .ask(&["(number of|how many) necklaces (with|of) {beads} beads (in|and|of) {colours} (colours|colors)"])
         .examples(&[("how many necklaces with 6 beads in 2 colours", "14"), ("how many bracelets with 6 beads in 2 colours", "13"), ("RingColourings[3, 3]", "11"), ("RingColourings[0, 3]", "refused from 1 to 1000")]),
     Entry::run("DivisibleCount[last: Integer, by: DivisorList, how: DivisorTest = \"any\", but: List = {}, first: Integer = 1] -> Integer", "how many whole numbers up to a limit are divisible by one of several numbers, by all or by none", Exact, rule::divisible_count).cite(ALL)
@@ -128,7 +127,7 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
         .examples(&[("how many numbers up to 100 are divisible by 3 or 5", "47"), ("how many numbers from 1 to 100 are divisible by neither 3 nor 5", "53"), ("how many numbers up to 1000 are divisible by both 4 and 6", "83"), ("DivisibleCount[100, {3}, \"any\", {5}]", "27"), ("DivisibleCount[100, {7}, \"any\", {}, 50]", "7")]),
 
     // ---------- money ----------
-    Entry::run("ChangeWays[amount: Integer, coins: CoinSet] -> Integer", "in how many ways an amount can be made of coins; which coin is laid down first does not matter", Exact, money::ways).cite("SymPy, npartitions and iterables.partitions; G. Polya, On picture-writing, 1956, for the change of a dollar")
+    Entry::run("ChangeWays[amount: Integer, coins: CoinSet] -> Integer", "in how many ways an amount can be made of coins; which coin is laid down first does not matter", Exact, money::ways).cite(ALL)
         .cards(&[("All of them", "ChangeTable[amount, coins]")])
         .examples(&[("how many ways to make change for a dollar", "292"), ("how many ways to make 50 cents with quarters, dimes and nickels", "10"), ("how many ways to make 2 pounds", "73681"), ("how many ways to make 10 with 1, 2 and 5", "10"), ("ChangeWays[3, {2}]", "0")]),
     Entry::run("ChangeTable[amount: Integer, coins: CoinSet] -> Tabular", "all ways to make an amount of coins, one in each row", Exact, money::table).cite(ALL)
@@ -136,27 +135,27 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
         .examples(&[("ChangeTable[10, {5, 1}]", "Tabular[{\"of 5\" -> {2, 1, 0}, \"of 1\" -> {0, 5, 10}}]"), ("ChangeTable[100, \"EUR\"]", "refused too many"), ("ChangeTable[3, {2}]", "refused no way")]),
     Entry::run("FrobeniusSolve[numbers: GroupSizes, sum: Integer] -> List", "all ways to write a sum with given numbers: how many of each", Exact, money::solve).cite(ALL)
         .examples(&[("FrobeniusSolve[{6, 9, 20}, 38]", "{{0, 2, 1}, {3, 0, 1}}"), ("FrobeniusSolve[{0}, 5]", "refused above 0")]),
-    Entry::run("FrobeniusNumber[numbers: GroupSizes] -> Integer", "the largest number that cannot be made of given packs, coins or stamps", Exact, money::frobenius).cite("J. J. Sylvester, 1882, for two numbers: a b - a - b; all small cases are tried in the tests")
+    Entry::run("FrobeniusNumber[numbers: GroupSizes] -> Integer", "the largest number that cannot be made of given packs, coins or stamps", Exact, money::frobenius).cite("Wikipedia, Coin problem, read on 27 December 2026: 43 for packs of 6, 9 and 20; small cases are tried in the tests of this area")
         .examples(&[("what is the largest number that cannot be made with 6, 9 and 20", "43"), ("FrobeniusNumber[{5, 8}]", "27"), ("FrobeniusNumber[{4, 6}]", "refused common divisor")]),
 
     // ---------- paths ----------
-    Entry::run("GridPaths[right: Integer, up: Integer, closed: GridPoints = {}] -> Integer", "how many shortest ways lead through a grid, also past closed points", Exact, paths::grid_paths).cite(STANLEY)
+    Entry::run("GridPaths[right: Integer, up: Integer, closed: GridPoints = {}] -> Integer", "how many shortest ways lead through a grid, also past closed points", Exact, paths::grid_paths).cite(ALL)
         .cards(&[("Every crossing", "GridPathsPicture[right, up, closed]")])
         .ask(&["(number of|how many) lattice paths [(with|of)] {right} [steps] right and {up} [steps] up"])
         .examples(&[("how many paths from (0,0) to (4,3)", "35"), ("how many paths from (0,0) to (4,4) avoiding (2,2)", "34"), ("GridPaths[20, 20]", "137846528820"), ("GridPaths[2, 2, {{5, 5}}]", "refused not in this grid")]),
-    Entry::run("GridWays[across: Integer, up: Integer] -> List", "shortest ways over a board of squares, along the lines and from square to square", Exact, paths::grid_either).cite(STANLEY)
+    Entry::run("GridWays[across: Integer, up: Integer] -> List", "shortest ways over a board of squares, along the lines and from square to square", Exact, paths::grid_either).cite(ALL)
         .cards(&[("Along the lines", "GridPathsPicture[across, up]")])
         .examples(&[("how many paths in a 5 by 3 grid", "{\"along the lines, around the squares\" -> 56, \"from square to square\" -> 15}"), ("GridWays[1, 1]", "{\"along the lines, around the squares\" -> 2, \"from square to square\" -> 1}")]),
     Entry::run("GridPathsThrough[right: Integer, up: Integer, point: GroupSizes] -> Integer", "how many shortest ways through a grid go by one point", Exact, paths::grid_through).cite(ALL)
         .examples(&[("how many paths from (0,0) to (4,4) through (2,2)", "36"), ("GridPathsThrough[4, 3, {5, 1}]", "refused lie in the grid")]),
     Entry::run("GridPathsPicture[right: Integer, up: Integer, closed: GridPoints = {}] -> Drawing", "a grid with the number of ways to every crossing; the far corner can be pulled", Exact, paths::grid_picture).cite(ALL)
         .examples(&[("Head[GridPathsPicture[4, 3]]", "Drawing"), ("GridPathsPicture[2, 1][[1, -1]]", "{\"text\", {2.08, 1.22}, \"3\", \"ink\", 1}"), ("GridPathsPicture[30, 3]", "refused from 1 to 12")]),
-    Entry::run("DiagonalPaths[n: Integer] -> Integer", "how many ways through a square grid never cross the diagonal (Catalan numbers)", Exact, paths::below_diagonal).cite(STANLEY)
+    Entry::run("DiagonalPaths[n: Integer] -> Integer", "how many ways through a square grid never cross the diagonal (Catalan numbers)", Exact, paths::below_diagonal).cite(ALL)
         .ask(&["(how many|number of) (paths|dyck paths) in (a|an) {n} by {n} grid (stay below|do not cross|that do not cross|that stay below) the diagonal", "(how many|number of) dyck paths of (order|semilength) {n}"])
         .examples(&[("how many dyck paths of order 4", "14"), ("DiagonalPaths[3]", "5")]).laws(&["DiagonalPaths[Min[Abs[n], 100]] == CatalanNumber[Min[Abs[n], 100]]"]),
     Entry::run("StairWays[stairs: Integer, steps: StepSizes = {1, 2}] -> Integer", "in how many ways a staircase can be climbed with steps of different sizes", Exact, paths::stairs).cite(ALL)
         .examples(&[("how many ways to climb 10 stairs taking 1 or 2 steps", "89"), ("StairWays[4, {1, 2, 3}]", "7"), ("StairWays[3, {2}]", "0")]),
-    Entry::run("DominoTilings[rows: Integer, columns: Integer] -> Integer", "in how many ways dominoes can cover a board", Exact, paths::dominoes).cite("P. W. Kasteleyn, The statistics of dimers on a lattice, 1961: his formula is compared with in the tests")
+    Entry::run("DominoTilings[rows: Integer, columns: Integer] -> Integer", "in how many ways dominoes can cover a board", Exact, paths::dominoes).cite("Wikipedia, Domino tiling, read on 27 December 2026: the formula of Kasteleyn (1961), with which the tests of this area compare")
         .examples(&[("how many ways to tile a 2 by 10 board with dominoes", "89"), ("DominoTilings[8, 8]", "12988816"), ("DominoTilings[3, 3]", "0"), ("DominoTilings[20, 20]", "refused at most 14")]),
     Entry::run("TaskOrders[tasks: FewThings, before: BeforeRules] -> Integer", "in how many orders tasks can be done if some have to come before others", Exact, paths::task_orders).cite(ALL)
         .examples(&[("in how many orders can a, b, c, d be done if a is before b and c before d", "6"), ("TaskOrders[{1, 2, 3}, {1 -> 2, 2 -> 1}]", "0"), ("TaskOrders[{1, 2}, {1 -> 5}]", "refused not among the tasks")]),
@@ -175,16 +174,16 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
     Entry::run("CompositionList[n: Integer] -> List", "a whole number as a sum in all ways where the order counts", Exact, parts::compositions).cite(ALL)
         .ask(&["(all|) compositions of {n}"])
         .examples(&[("compositions of 3", "{{3}, {2, 1}, {1, 2}, {1, 1, 1}}"), ("CompositionList[30]", "refused too many")]),
-    Entry::run("SetPartitions[things: FewThings] -> List", "all ways to put a few things into heaps", Exact, parts::heaps).cite(STANLEY)
+    Entry::run("SetPartitions[things: FewThings] -> List", "all ways to put a few things into heaps", Exact, parts::heaps).cite(ALL)
         .ask(&["(all ways to|ways to|show all ways to) (split|divide|put) {things} into (groups|heaps|any groups)", "(set partitions|all set partitions|partitions of the set) (of|) {things}"])
         .examples(&[("all ways to split a, b, c into groups", "{{{\"a\", \"b\", \"c\"}}, {{\"a\", \"b\"}, {\"c\"}}, {{\"a\", \"c\"}, {\"b\"}}, {{\"a\"}, {\"b\", \"c\"}}, {{\"a\"}, {\"b\"}, {\"c\"}}}"), ("Length[SetPartitions[{1, 2, 3, 4, 5}]]", "52")]),
-    Entry::run("BracketWays[pairs: Integer] -> List", "all ways to write so many pairs of brackets that fit", Exact, parts::brackets).cite(STANLEY)
+    Entry::run("BracketWays[pairs: Integer] -> List", "all ways to write so many pairs of brackets that fit", Exact, parts::brackets).cite(ALL)
         .ask(&["(all|) (ways to write|ways to place|ways to arrange|valid|balanced|correct) {pairs} pairs of (brackets|parentheses)", "(balanced|valid|correct) (brackets|parentheses) with {pairs} pairs", "generate (parentheses|brackets) for {pairs} [pairs]"])
         .examples(&[("all ways to write 3 pairs of brackets", "{\"((()))\", \"(()())\", \"(())()\", \"()(())\", \"()()()\"}"), ("BracketWays[20]", "refused too many")]),
-    Entry::known("CatalanNumber[n: Integer] -> Integer", "how many ways there are to write n pairs of brackets, to cut a polygon into triangles, or to go under a diagonal").cite(STANLEY)
+    Entry::known("CatalanNumber[n: Integer] -> Integer", "how many ways there are to write n pairs of brackets, to cut a polygon into triangles, or to go under a diagonal").cite(ALL)
         .ask(&["catalan number [(of|for)] {n}", "[the] {n}th catalan number", "(how many|number of) ways to cut a polygon into {n} triangles"])
         .examples(&[("catalan number 5", "42"), ("CatalanNumber[0]", "1")]),
-    Entry::means("FirstCatalanNumbers[count: Integer = 10] -> List", "the first Catalan numbers: 1, 1, 2, 5, 14", "Table[CatalanNumber[k], {k, 0, count - 1}]").valid(&["count >= 1", "count <= 1000"]).cite(STANLEY)
+    Entry::means("FirstCatalanNumbers[count: Integer = 10] -> List", "the first Catalan numbers: 1, 1, 2, 5, 14", "Table[CatalanNumber[k], {k, 0, count - 1}]").valid(&["count >= 1", "count <= 1000"]).cite(ALL)
         .ask(&["[(list of|the|first)] catalan numbers", "[the] first {count} catalan numbers"])
         .examples(&[("catalan numbers", "{1, 1, 2, 5, 14, 42, 132, 429, 1430, 4862}"), ("first 4 catalan numbers", "{1, 1, 2, 5}"), ("FirstCatalanNumbers[0]", "refused")]),
     Entry::run("YoungTableauCount[shape: YoungShape] -> Integer", "in how many ways the numbers 1, 2, 3 ... fill the boxes of a shape so that rows and columns grow", Exact, parts::tableau_count).cite(HOOK)
@@ -194,7 +193,7 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
     Entry::run("YoungTableaux[shape: YoungShape] -> List", "all these fillings, row by row", Exact, parts::tableaux).cite(HOOK)
         .ask(&["(list|show) all (young tableaux|standard young tableaux|standard tableaux) of shape {shape}"])
         .examples(&[("list all young tableaux of shape 2, 2", "{{{1, 2}, {3, 4}}, {{1, 3}, {2, 4}}}"), ("Length[YoungTableaux[{3, 2, 1}]]", "16"), ("YoungTableaux[{6, 6, 6}]", "refused too many")]),
-    Entry::run("SemistandardCount[shape: YoungShape, largest: Integer] -> Integer", "in how many ways numbers up to a limit fill a shape if they may come again to the right but not downwards", Exact, parts::semistandard).cite("R. P. Stanley, Enumerative Combinatorics, volume 2, theorem 7.21.2; small shapes are written out in the tests")
+    Entry::run("SemistandardCount[shape: YoungShape, largest: Integer] -> Integer", "in how many ways numbers up to a limit fill a shape if they may come again to the right but not downwards", Exact, parts::semistandard).cite(ALL)
         .ask(&["(number of|how many) semistandard [young] tableaux of shape {shape} (with|up to|and) [(entries up to|numbers up to)] {largest}"])
         .examples(&[("how many semistandard tableaux of shape 2, 1 with numbers up to 3", "8"), ("SemistandardCount[{1, 1, 1}, 2]", "0")]),
     Entry::run("HookLengths[shape: YoungShape] -> List", "for every box of a shape how many boxes lie to its right and below it, itself counted", Exact, parts::hook_lengths).cite(HOOK)
@@ -202,11 +201,11 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
         .examples(&[("hook lengths of 4, 2, 1", "{{6, 4, 2, 1}, {3, 1}, {1}}")]),
     Entry::run("HookLengthPicture[shape: YoungShape] -> Drawing", "the boxes of a shape with their hook lengths", Exact, parts::hook_picture).cite(HOOK)
         .examples(&[("Head[HookLengthPicture[{4, 2, 1}]]", "Drawing"), ("HookLengthPicture[{1, 1}][[1, -1]]", "{\"text\", {0.5, -1.5}, \"1\", \"ink\", 0}"), ("HookLengthPicture[{40}]", "refused at most 30")]),
-    Entry::run("FerrersPicture[shape: YoungShape] -> Drawing", "a partition as rows of dots; read down the columns it is the conjugate one", Exact, parts::dots).cite(STANLEY)
+    Entry::run("FerrersPicture[shape: YoungShape] -> Drawing", "a partition as rows of dots; read down the columns it is the conjugate one", Exact, parts::dots).cite(ALL)
         .cards(&[("Read down the columns", "ConjugatePartition[shape]")])
         .ask(&["[(draw|show)] [(the|a)] (ferrers diagram|ferrers graph|young diagram|young's diagram) (of|for) [the partition] {shape}"])
         .examples(&[("ferrers diagram of 5, 3, 1", "FerrersPicture[{5, 3, 1}]"), ("FerrersPicture[{1, 1}][[1, -1, 2]]", "{0.5, -1.5}"), ("FerrersPicture[{40}]", "refused at most 30")]),
-    Entry::run("ConjugatePartition[shape: YoungShape] -> List", "a partition with rows and columns of its dots exchanged", Exact, parts::conjugate).cite(STANLEY)
+    Entry::run("ConjugatePartition[shape: YoungShape] -> List", "a partition with rows and columns of its dots exchanged", Exact, parts::conjugate).cite(ALL)
         .ask(&["(conjugate partition|conjugate|conjugate of the partition|transpose of the partition) (of|) {shape}"])
         .examples(&[("conjugate partition of 5, 3, 1", "{3, 2, 2, 1, 1}")]).laws(&["ConjugatePartition[ConjugatePartition[shape]] == shape"]),
 

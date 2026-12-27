@@ -26,7 +26,7 @@ const WOLFRAM: &str = "Wikipedia, Elementary cellular automaton, read on 27 Dece
 const ANT: &str = "Wikipedia, Langton's ant, read on 27 December 2026";
 const BEAVER: &str = "Wikipedia, Busy beaver, read on 27 December 2026: tables of the machines and their records";
 const GROW: &str = "Wikipedia, L-system, read on 27 December 2026: rules of the examples";
-const KNUTH: &str = "every order of up to six things is sorted in the tests of this area";
+const TRIED: &str = "every order of up to six things is sorted in the tests of this area";
 const MACHINES: &str = "patterns are compared with a second program on all short words in the tests of this area";
 const WALKS: &str = "all walks of up to ten steps are written out in the tests of this area";
 
@@ -124,24 +124,24 @@ pub const AREA: Area = Area::new("automata", "Rules at work, step by step", &[
         .examples(&[("LSystemLength[\"algae\", 10]", "144"), ("LSystemLength[\"algae\", 100]", "927372692193078999176")]).laws(&["LSystemLength[\"algae\", Min[Abs[n], 200]] == Fibonacci[Min[Abs[n], 200] + 2]"]),
 
     // ---------- sorting, searching, the sieve ----------
-    Entry::run("SortBySteps[list: SortItems, method: SortMethod] -> List", "a list sorted by one of the well-known methods, with every move, and how many comparisons it took", Exact, sorting::sort).cite(KNUTH)
+    Entry::run("SortBySteps[list: SortItems, method: SortMethod] -> List", "a list sorted by one of the well-known methods, with every move, and how many comparisons it took", Exact, sorting::sort).cite(TRIED)
         .cards(&[("Step by step", "SortingFilm[list, method]"), ("The other methods", "CompareSorting[list]")])
         .ask(&["[(show|do|run|explain|demonstrate|simulate|visualize|visualise)] {method} [(on|of|for|with)] {list}", "sort {list} (with|by|using) [a] {method}", "{method} (example|step by step|animation|visualization|visualisation|demo) -> list = {5, 2, 8, 1, 9, 3}", "(how does|show me|show|explain|visualize|visualise) {method} [work] -> list = {5, 2, 8, 1, 9, 3}"])
         .examples(&[("sort 5 2 9 1 with quicksort", "{1, 2, 5, 9}"), ("bubble sort 5, 2, 9, 1", "{1, 2, 5, 9}"), ("show quicksort on 5 2 8 1", "{1, 2, 5, 8}"), ("merge sort pear, fig, apple", "{\"apple\", \"fig\", \"pear\"}")]),
-    Entry::run("SortingFilm[list: SortItems, method: SortMethod] -> Any", "every comparison and every move of a sorting method as a film", Exact, sorting::play).cite(KNUTH)
+    Entry::run("SortingFilm[list: SortItems, method: SortMethod] -> Any", "every comparison and every move of a sorting method as a film", Exact, sorting::play).cite(TRIED)
         .examples(&[("SortingFilm[{3, 1, 2}, \"bubble sort\"]", "Manipulate[SortingAt[{3, 1, 2}, \"bubble sort\", k], {{k, 0, \"step\"}, 0, 6, 1}]")]),
-    Entry::run("SortingAt[list: SortItems, method: SortMethod, step: Integer] -> Drawing", "the bars of a sorting method after so many steps", Exact, sorting::at).cite(KNUTH)
+    Entry::run("SortingAt[list: SortItems, method: SortMethod, step: Integer] -> Drawing", "the bars of a sorting method after so many steps", Exact, sorting::at).cite(TRIED)
         .examples(&[("SortingAt[{3, 1, 2}, \"bubble sort\", 1][[2, -1]]", "\"say\" -> \"Step 1. Compare 3 and 1: 3 is larger. The row: 3, 1, 2\""), ("SortingAt[{3, 1, 2}, \"bubble sort\", 99]", "refused from 0 to 6")]),
-    Entry::run("CompareSorting[list: SortItems] -> Tabular", "how many comparisons and moves each sorting method needs for a list", Exact, sorting::compare).cite(KNUTH)
+    Entry::run("CompareSorting[list: SortItems] -> Tabular", "how many comparisons and moves each sorting method needs for a list", Exact, sorting::compare).cite(TRIED)
         .ask(&["compare [the] (sorting algorithms|sorting methods|sort algorithms) [(on|for|with)] {list}", "(compare sorting algorithms|compare sorting methods) -> list = {5, 2, 8, 1, 9, 3, 7, 4, 6, 10}"])
         .examples(&[("CompareSorting[{4, 3, 2, 1}][[1, 2, 2]]", "{6, 6, 6, 6, 4, 8}")]),
-    Entry::run("SearchBySteps[list: SortItems, wanted: SearchedThing, method: SearchMethod = \"binary search\"] -> List", "where something stands in a list, found by halving or one after the other, with every look", Exact, sorting::find).cite(KNUTH)
+    Entry::run("SearchBySteps[list: SortItems, wanted: SearchedThing, method: SearchMethod = \"binary search\"] -> List", "where something stands in a list, found by halving or one after the other, with every look", Exact, sorting::find).cite(TRIED)
         .cards(&[("Step by step", "SearchFilm[list, wanted, method]")])
         .ask(&["[(show|do|run|explain|simulate|visualize|visualise)] {method} for {wanted} in {list}", "[(show|do|run|explain)] {method} in {list} for {wanted}", "find {wanted} in {list} (with|by|using) [a] {method}"])
         .examples(&[("binary search for 7 in 1, 3, 5, 7, 9, 11", "{\"place\" -> 4, \"looks\" -> 3}"), ("linear search for 5 in 9, 5, 1", "{\"place\" -> 2, \"looks\" -> 2}"), ("SearchBySteps[{1, 3, 5}, 4]", "{\"place\" -> \"not in the list\", \"looks\" -> 2}")]),
-    Entry::run("SearchFilm[list: SortItems, wanted: SearchedThing, method: SearchMethod = \"binary search\"] -> Any", "a search as a film", Exact, sorting::search_film).cite(KNUTH)
+    Entry::run("SearchFilm[list: SortItems, wanted: SearchedThing, method: SearchMethod = \"binary search\"] -> Any", "a search as a film", Exact, sorting::search_film).cite(TRIED)
         .examples(&[("SearchFilm[{1, 3, 5}, 5]", "Manipulate[SearchAt[{1, 3, 5}, 5, \"binary search\", k], {{k, 0, \"look\"}, 0, 2, 1}]")]),
-    Entry::run("SearchAt[list: SortItems, wanted: SearchedThing, method: SearchMethod, look: Integer] -> Drawing", "a search after so many looks; what is out is crossed", Exact, sorting::search_at).cite(KNUTH)
+    Entry::run("SearchAt[list: SortItems, wanted: SearchedThing, method: SearchMethod, look: Integer] -> Drawing", "a search after so many looks; what is out is crossed", Exact, sorting::search_at).cite(TRIED)
         .examples(&[("SearchAt[{1, 3, 5}, 5, \"binary search\", 1][[2, -1]]", "\"say\" -> \"Look 1: 3 is smaller than 5: only the right part is left\"")]),
     Entry::run("SieveFilm[last: Integer = 100] -> Any", "the sieve of Eratosthenes as a film: one prime after the other crosses out its multiples", Exact, sorting::sieve_film).cite("Euclid's definition of a prime; compared with PrimeQ in the tests of this area")
         .ask(&["[(show me|show|play|run)] [the] (sieve of eratosthenes|eratosthenes sieve|prime sieve) [(up to|to|for)] {last}", "[(show me|show|play|run)] [the] (sieve of eratosthenes|eratosthenes sieve|prime sieve)"])

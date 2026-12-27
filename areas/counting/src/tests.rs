@@ -1,5 +1,6 @@
 //! Everything small is written out and counted, by programs that know no formula.
 use crate::{money, parts, paths, rule, ways};
+use quod_expr::Expr;
 use quod_num::{Int, Rat};
 
 fn orders(n: usize) -> Vec<Vec<usize>> {
@@ -165,4 +166,119 @@ fn sentences_are_read() {
         if e != want { wrong.push(format!("{t}\n    {e}\n    instead of {want}")) }
     }
     assert!(wrong.is_empty(), "{} are wrong:\n{}", wrong.len(), wrong.join("\n"));
+}
+/// Just enough of a host to call an entry by itself.
+struct Alone;
+impl quod_area::Host for Alone {
+    fn value(&mut self, e: &Expr) -> quod_area::R<Expr> { Ok(e.clone()) }
+    fn decide(&mut self, _: &Expr) -> Option<bool> { None }
+    fn need(&mut self, _: Expr) -> quod_area::R<()> { Ok(()) }
+    fn rests_on(&mut self, _: quod_area::Basis) {}
+    fn source(&mut self, _: std::sync::Arc<quod_expr::Source>) {}
+    fn note(&mut self, _: quod_area::Say) {}
+    fn fresh(&mut self) -> quod_area::R<Expr> { Ok(Expr::sym("x1")) }
+    fn spend(&self, _: u64) -> quod_area::R<()> { Ok(()) }
+    fn room(&self, _: u64) -> quod_area::R<quod_num::work::Reserved> { Err(quod_area::Stop::raised()) }
+    fn refuse(&self, _: quod_area::No, _: quod_area::Say) -> quod_area::Stop { quod_area::Stop::raised() }
+    fn solve(&mut self, _: &Expr, _: u64) -> quod_area::R<quod_area::Solved> { Err(quod_area::Stop::raised()) }
+    fn seed(&mut self) -> quod_area::R<(u64, u64)> { Ok((1, 1)) }
+}
+/// What an entry says to arguments that are written as they are in the language.
+fn says(f: fn(&mut quod_area::Cx, &[Expr]) -> quod_area::R, a: &str) -> String {
+    let a = quod_expr::parse(&format!("{{{a}}}")).unwrap();
+    match f(&mut quod_area::Cx::new(&mut Alone), a.args()) { Ok(quod_area::Out::Done(e)) => e.to_string(), _ => "refused".into() }
+}
+/// Subsets of `n` things, as bits.
+fn sets(n: usize) -> std::ops::Range<u32> {
+    0..1 << n
+}
+#[test]
+fn rows_and_tables_of_people() {
+    for n in 1..8usize {
+        let all = orders(n);
+        // Nobody changes the table by turning it: only rows that begin with person 0 are different
+        assert_eq!(says(ways::round_table, &n.to_string()), all.iter().filter(|p| p[0] == 0).count().to_string());
+        for k in 1..=n {
+            let spread = |p: &Vec<usize>| { let v: Vec<usize> = (0..n).filter(|j| p[*j] < k).collect(); v[k - 1] - v[0] == k - 1 };
+            let apart = |p: &&Vec<usize>| p.windows(2).all(|w| w[0] >= k || w[1] >= k);
+            assert_eq!(says(ways::together, &format!("{n}, {k}")), all.iter().filter(|p| spread(p)).count().to_string());
+            assert_eq!(says(ways::apart, &format!("{n}, {k}")), all.iter().filter(apart).count().to_string());
+            let block = all.iter().filter(|p| !spread(p)).count();
+            let two = all.iter().filter(apart).count();
+            if k > 1 { assert_eq!(says(ways::not_together, &format!("{n}, {k}")), if two == block { two.to_string() } else { format!("{{\"no two of them side by side\" -> {two}, \"not all of them in one block\" -> {block}}}") }) }
+            let turns = all.iter().filter(|p| p.windows(2).all(|w| (w[0] < k) != (w[1] < k))).count();
+            if k < n { assert_eq!(says(ways::alternating, &format!("{k}, {}", n - k)), turns.to_string()) }
+            for j in 1..n.saturating_sub(k) {
+                let kind = |x: usize| if x < k { 0 } else if x < k + j { 1 } else { 2 };
+                let whole = |p: &&Vec<usize>| p.windows(2).filter(|w| kind(w[0]) != kind(w[1])).count() == 2;
+                assert_eq!(says(ways::blocks, &format!("{{{k}, {j}, {}}}", n - k - j)), all.iter().filter(whole).count().to_string());
+            }
+        }
+    }
+    for w in ["LEVEL", "banana", "Noon", "abc", "aaaa"] {
+        let l: Vec<char> = w.to_uppercase().chars().collect();
+        let mut v: Vec<String> = orders(l.len()).iter().map(|p| p.iter().map(|k| l[*k]).collect()).collect();
+        v.sort_unstable();
+        v.dedup();
+        assert_eq!(says(ways::letter_orders, &format!("\"{w}\"")), v.len().to_string(), "{w}");
+    }
+}
+#[test]
+fn groups_and_teams() {
+    for a in 0..6usize { for b in 0..6usize { for size in 0..6u32 { for lo in 0..4u32 { for hi in lo..5 {
+        let n = sets(a + b).filter(|s| s.count_ones() == size && (lo..=hi).contains(&(s & ((1 << a) - 1)).count_ones())).count();
+        let got = says(ways::with_condition, &format!("{size}, {a}, {b}, {{{lo}, {hi}}}"));
+        assert!(got == n.to_string() || got == "refused", "{size} of {a} and {b}, {lo} to {hi}: {got} and not {n}");
+        if lo == 0 && size as usize <= a + b && size > 0 && a > 0 && b > 0 && hi >= size { assert_eq!(got, n.to_string()) }
+    } } } } }
+    // Every way to put people into teams, the teams without names
+    for (n, g) in [(4usize, 2usize), (6, 2), (6, 3), (8, 2), (8, 4), (9, 3)] {
+        let equal = rows(n, g).into_iter().filter(|r| (0..g).all(|t| r.iter().filter(|x| **x == t).count() == n / g) && (0..g).all(|t| (0..t).all(|s| r.iter().position(|x| *x == s) < r.iter().position(|x| *x == t)))).count();
+        assert_eq!(says(ways::equal_teams, &format!("{n}, {g}")), equal.to_string());
+    }
+    for sizes in [vec![3, 4], vec![2, 2, 3], vec![1, 1, 2, 2], vec![1, 2, 3]] {
+        let (n, g) = (sizes.iter().sum::<usize>(), sizes.len());
+        let mut want = sizes.clone();
+        want.sort_unstable();
+        let v = rows(n, g).into_iter().filter(|r| { let mut c: Vec<usize> = (0..g).map(|t| r.iter().filter(|x| **x == t).count()).collect(); let first: Vec<Option<usize>> = (0..g).map(|t| r.iter().position(|x| *x == t)).collect(); c.sort_unstable(); c == want && first.windows(2).all(|w| w[0] < w[1]) }).count();
+        assert_eq!(says(ways::teams, &format!("{{{}}}", sizes.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(", "))), v.to_string());
+    }
+    for n in 0..9usize { assert_eq!(says(ways::handshakes, &n.to_string()), sets(n).filter(|s| s.count_ones() == 2).count().to_string()) }
+    // The longest row without `k` of one colour, and one more
+    for c in 1..4usize { for k in 1..4usize {
+        let longest = (0..=c * (k - 1) + 1).filter(|n| rows(*n, c).iter().any(|r| (0..c).all(|x| r.iter().filter(|y| **y == x).count() < k))).max().unwrap();
+        assert_eq!(says(ways::to_be_sure, &format!("{c}, {k}")), (longest + 1).to_string());
+    } }
+    for n in 1..6usize { for k in 1..5usize { for least in 0..3usize {
+        let mut v: Vec<Vec<usize>> = rows(n, k).iter().map(|r| (0..k).map(|t| r.iter().filter(|x| **x == t).count()).collect()).filter(|c: &Vec<usize>| c.iter().all(|x| *x >= least)).collect();
+        v.sort_unstable();
+        v.dedup();
+        assert_eq!(says(ways::share_alike, &format!("{n}, {k}, {least}")), v.len().to_string());
+    } } }
+}
+#[test]
+fn stairs_tasks_and_shapes() {
+    fn climb(n: i64, s: &[i64]) -> usize {
+        if n == 0 { 1 } else { s.iter().filter(|x| **x <= n).map(|x| climb(n - x, s)).sum() }
+    }
+    for s in [vec![1, 2], vec![1, 2, 3], vec![2, 3], vec![1, 5]] { for n in 1..12 { assert_eq!(says(paths::stairs, &format!("{n}, {{{}}}", s.iter().map(|n: &i64| n.to_string()).collect::<Vec<_>>().join(", "))), climb(n, &s).to_string()) } }
+    for before in [vec![(0, 1)], vec![(0, 1), (2, 3)], vec![(0, 1), (0, 2), (1, 3), (2, 3)], vec![(0, 1), (1, 0)], vec![]] {
+        let n = orders(5).iter().filter(|p| before.iter().all(|(a, b)| p.iter().position(|x| x == a) < p.iter().position(|x| x == b))).count();
+        let r = before.iter().map(|(a, b)| format!("{a} -> {b}")).collect::<Vec<_>>().join(", ");
+        assert_eq!(says(paths::task_orders, &format!("{{0, 1, 2, 3, 4}}, {{{r}}}")), n.to_string());
+    }
+    for n in 1..6i64 {
+        let below = (0..1u32 << (2 * n)).filter(|s| { let mut h = 0; (0..2 * n).all(|k| { h += if s >> k & 1 == 1 { 1 } else { -1 }; h >= 0 }) && h == 0 }).count();
+        assert_eq!(says(paths::below_diagonal, &n.to_string()), below.to_string());
+        assert_eq!(says(parts::brackets, &n.to_string()).matches(", ").count() + 1, below);
+        assert_eq!(quod_expr::parse(&says(parts::compositions, &n.to_string())).unwrap().len(), 1 << (n - 1));
+    }
+    for shape in [vec![1], vec![2, 1], vec![2, 2], vec![3, 1], vec![1, 1, 1], vec![3, 2]] {
+        let boxes: Vec<(usize, usize)> = shape.iter().enumerate().flat_map(|(r, n)| (0..*n).map(move |c| (r, c))).collect();
+        for m in 1..5usize {
+            let fits = |v: &&Vec<usize>| boxes.iter().enumerate().all(|(i, a)| boxes.iter().enumerate().all(|(j, b)| !(a.0 == b.0 && a.1 + 1 == b.1 && v[i] > v[j]) && !(a.1 == b.1 && a.0 + 1 == b.0 && v[i] >= v[j])));
+            let n = rows(boxes.len(), m).iter().filter(fits).count();
+            assert_eq!(says(parts::semistandard, &format!("{{{}}}, {m}", shape.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(", "))), n.to_string(), "{shape:?} {m}");
+        }
+    }
 }
