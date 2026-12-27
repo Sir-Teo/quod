@@ -672,6 +672,16 @@ pub fn early(t: &str) -> Option<Said> {
         _ if t.to_lowercase().starts_with("sma(") => t[4..].split_once(')').filter(|(n, r)| number(n) && numbers(r.trim().trim_start_matches("of ")).is_some()).map(|(n, r)| (format!("moving average of {} with window {n}", r.trim().trim_start_matches("of ")), Some("SMA is the simple moving average".into()))),
         _ if t.starts_with("split ") => fits(t, "split # (in) (a|the) (ratio) #").into_iter().find(|c| c[1].split('/').count() == 2 && c[1].split('/').all(number)).map(|c| (format!("divide {} in the ratio {}", c[0], c[1].replace('/', ":")), None)),
         _ if t.ends_with(" simplified") => fits(t, "(the) (square) root (of) # simplified").first().map(|c| (format!("simplify sqrt({})", c[0]), None)).or_else(|| fits(t, "sqrt (of) # simplified").first().map(|c| (format!("simplify sqrt({})", c[0]), None))),
+        _ if has("square of ") || has("cube of ") => fits(t, "(what-is) (the) square|cube of # minus|plus|times (the) square|cube of #").into_iter().find(|c| c.iter().all(|x| number(x))).map(|c| {
+            let w: Vec<&str> = t.split_whitespace().collect();
+            let p: Vec<&str> = w.iter().filter_map(|w| match *w { "square" => Some("2"), "cube" => Some("3"), _ => None }).collect();
+            let sign = if has(" minus ") { "-" } else if has(" plus ") { "+" } else { "*" };
+            (format!("{}^{} {sign} {}^{}", c[0], p[0], c[1], p[1]), None)
+        }),
+        _ if t.starts_with("how much ") && has(" than ") => fits(t, "how much bigger|larger|greater|more|higher is # than #").into_iter().find(|c| c.iter().all(|x| x.split('/').all(number))).map(|c| (format!("{} - {}", c[0], c[1]), Some("How much bigger is taken as the difference, not as how many times".into()))),
+        _ if t.starts_with("double ") || t.starts_with("triple ") => fits(t, "double|triple # (,) and|then (then) add|subtract #").into_iter().find(|c| c.iter().all(|x| number(x))).map(|c| (format!("{}*{} {} {}", if t.starts_with('d') { 2 } else { 3 }, c[0], if has(" add ") { "+" } else { "-" }, c[1]), None)),
+        _ if has("tiles") => tiled(t),
+        _ if has(" / ") && t.matches('/').count() == 2 => over(t),
         _ if has("fractions") => fits(t, "(find|show|give|list) (me) (some) equal|equivalent fractions of|to|for #").first().map(|c| (format!("fractions equal to {} on a fraction wall", c[0]), None)),
         _ if has("division") || has("divide") || has("schriftlich") => by_hand(t),
         _ if has("(") && (has("vector") || has(" times (") || has(") x (")) => fits(t, "(vector|vectors) * times|x|by (vector) *").into_iter().find(|c| c.iter().all(|x| x.starts_with('(') && x.ends_with(')') && x.matches(',').count() == 2))
@@ -728,10 +738,25 @@ fn share_of(t: &str) -> Option<Said> {
 }
 /// "solve x = 2 mod 3, x = 3 mod 5"
 fn remainders(t: &str) -> Option<Said> {
-    let t = t.trim_start_matches("solve ").replace(" and ", ", ").replace('\u{2261}', "=");
+    let t = t.trim_start_matches("solve ").replace(" and ", ", ");
     let v: Vec<Vec<&str>> = t.split(',').map(|p| p.split_whitespace().collect()).collect();
     let good = |p: &Vec<&str>| p.len() == 5 && p[0] == v[0][0] && p[1] == "=" && p[3] == "mod" && [p[2], p[4]].iter().all(|x| x.bytes().all(|b| b.is_ascii_digit()));
-    (v.len() > 1 && v.iter().all(good)).then(|| { let l = |k: usize| v.iter().map(|p| p[k]).collect::<Vec<_>>().join(", "); (format!("ChineseRemainder[{{{}}}, {{{}}}]", l(2), l(4)), Some(format!("The smallest {} that is not below 0. All others differ by a multiple of the product, if the divisors have no common one", v[0][0]))) })
+    (v.len() > 1 && v.iter().all(good)).then(|| (format!("solve {}", t.replace('=', "\u{2261}")), None))
+}
+/// "How many tiles of 20 cm by 20 cm do I need for a floor of 4 m by 3 m?"
+fn tiled(t: &str) -> Option<Said> {
+    let c = fits(t, "how many tiles (of) # by|x # (do|are) (i|we|needed) (need) (for|to-cover) (a|the) (floor|room|wall|bathroom|kitchen) (of) # by|x #").into_iter().find(|c| c.iter().all(|x| x.split(' ').count() < 3 && x.starts_with(|c: char| c.is_ascii_digit())))?;
+    let unit = |k: usize| c[k].split_once(' ').map(|x| x.1.trim());
+    let full = |k: usize, l: usize| format!("{}{}", c[k], if unit(k).is_none() { unit(l).map_or(String::new(), |u| format!(" {u}")) } else { String::new() });
+    Some((format!("how many tiles for {} x {} with {} x {} tiles", full(2, 3), c[3].trim_end_matches('?'), full(0, 1), c[1]), None))
+}
+/// "4 GB / 50 Mbit/s" is a time: the second unit belongs to its number
+fn over(t: &str) -> Option<Said> {
+    let (a, b) = t.split_once(" / ")?;
+    let ((m, u), (n, v)) = (a.split_once(' ')?, b.split_once(' ')?);
+    let (v1, w) = v.split_once('/')?;
+    if !number(m) || !number(n) || quod_area::unit::unit(u)?.dim != quod_area::unit::unit(v1)?.dim || quod_area::unit::unit(w)?.dim != quod_area::unit::made("s") { return None }
+    Some((format!("{a} / ({b}) in {w}"), None))
 }
 /// "V1 a b 9; R1 a b 3": parts between two points each, and no product of letters
 fn netlist(t: &str) -> Option<Said> {
@@ -881,7 +906,7 @@ mod tests {
             ("845 : 7 schriftlich", "german long division of 845 : 7"), ("long division 845/7", "long division 845 : 7"), ("V1 a b 9; R1 a b 3", "solve the circuit V1 a 0 9; R1 a 0 3"), ("V1 in 0 9; R1 in 0 3", "solve the circuit V1 in 0 9; R1 in 0 3"),
             ("is 4 invertible mod 6", "are 4 and 6 coprime"), ("lim x->0 sin(x)/x = 1", "lim x->0 sin(x)/x"), ("mtbf for 5 units running 1000 hours with 2 failures", "mtbf with 2 failures in 5000 hours"), ("rc circuit 1k 1uF 5V", "RC time constant 1 kohm 1uF"),
             ("draw a figure eight curve", "draw a lemniscate"), ("map scale of 1:25000 and 6 cm on the map how many m", "6 cm * 25000 in m"), ("R1=10 R2=20 R3=30 in series", "10 ohm, 20 ohm, 30 ohm resistors in series"), ("C1 = 4 uF, C2 = 12 uF in series", "4 uF, 12 uF capacitors in series"),
-            ("Ai(0)", "AiryAi[0]"), ("sin 45 degrees exact", "sin 45 degrees"), ("SMA(2) of 4 8 6 10", "moving average of 4 8 6 10 with window 2"), ("split 130 euros 60/40", "divide 130 euros in the ratio 60:40"), ("confidence interval for 7 of 10", "confidence interval for 7 out of 10"), ("solve x = 2 mod 3, x = 3 mod 5", "ChineseRemainder[{2, 3}, {3, 5}]"), ("A bag has 3 red and 7 blue marbles. I take one without looking. What is the chance that it is red?", "Binomial[3, 1]/Binomial[10, 1]"), ("show me a hyperbola", "plot 1/x"), ("draw a sine curve", "plot sin(x)"), ("sqrt of 200 simplified", "simplify sqrt(200)"),
+            ("Ai(0)", "AiryAi[0]"), ("double 17 and add 6", "2*17 + 6"), ("the square of 13 minus the square of 12", "13^2 - 12^2"), ("how much bigger is 5/6 than 3/4", "5/6 - 3/4"), ("4 GB / 50 Mbit/s", "4 GB / (50 Mbit/s) in s"), ("300 m / 20 m/s", "300 m / (20 m/s) in s"), ("How many tiles of 20 cm by 20 cm do I need for a floor of 4 m by 3 m?", "how many tiles for 4 m x 3 m with 20 cm x 20 cm tiles"), ("sin 45 degrees exact", "sin 45 degrees"), ("SMA(2) of 4 8 6 10", "moving average of 4 8 6 10 with window 2"), ("split 130 euros 60/40", "divide 130 euros in the ratio 60:40"), ("confidence interval for 7 of 10", "confidence interval for 7 out of 10"), ("solve x = 2 mod 3, x = 3 mod 5", "solve x \u{2261} 2 mod 3, x \u{2261} 3 mod 5"), ("A bag has 3 red and 7 blue marbles. I take one without looking. What is the chance that it is red?", "Binomial[3, 1]/Binomial[10, 1]"), ("show me a hyperbola", "plot 1/x"), ("draw a sine curve", "plot sin(x)"), ("sqrt of 200 simplified", "simplify sqrt(200)"),
         ] {
             assert_eq!(early(q).map(|x| x.0).unwrap_or_default(), a, "{q}");
         }

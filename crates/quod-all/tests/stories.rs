@@ -23,5 +23,3 @@ fn word_problems() {
     }
     assert!(wrong.is_empty() && n > 40, "{} of {n}:\n{}", wrong.len(), wrong.join("\n"));
 }
-#[test]
-fn dbg() { println!("{:#?}", quod_ask::others("purple 30/400 vs 42/410")); }

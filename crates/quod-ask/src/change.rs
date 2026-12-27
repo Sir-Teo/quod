@@ -191,11 +191,11 @@ impl Pile {
 pub fn read(t: &str) -> Option<Said> {
     if t.len() > 500 || t.contains(['=', '[', '{']) { return None }
     let t = digits(&t.to_lowercase().replace(':', " "));
-    let t = t.replace(" percent", "%").replace("% of them", "/100 of them").replace("% are", "/100 are").replace("% is", "/100 is").replace("% have", "/100 have").replace("% like", "/100 like").replace("% play", "/100 play").replace("% of the", "/100 of the");
+    let t = ["of them", "of the", "are", "is", "have", "like", "play", "wear", "own", "speak", "take", "learn", "drink", "eat"].iter().fold(t.replace(" percent", "%"), |t, v| t.replace(&format!("% {v}"), &format!("/100 {v}")));
     let t = [("one third", "1/3"), ("a third", "1/3"), ("one half", "1/2"), ("half", "1/2"), ("one quarter", "1/4"), ("a quarter", "1/4"), ("one fifth", "1/5"), ("a fifth", "1/5"), ("2 thirds", "2/3"), ("3 quarters", "3/4")].iter().fold(t, |t, (a, b)| t.replace(a, b));
     // "Of 80 passengers 3/5 are women"
     let t = match ["in a group of ", "in a class of ", "in a team of ", "of "].iter().find_map(|h| t.strip_prefix(h)).and_then(|r| { let mut w = r.splitn(3, ' '); Some((w.next()?, w.next()?.trim_end_matches(','), w.next()?)) }) {
-        Some((n, what, r)) if n.bytes().all(|b| b.is_ascii_digit()) && r.starts_with(|c: char| c.is_ascii_digit()) => format!("there are {n} {what}. {}", r.replacen(" are", " of them are", 1).replacen(" have", " of them have", 1)),
+        Some((n, what, r)) if n.bytes().all(|b| b.is_ascii_digit()) && r.starts_with(|c: char| c.is_ascii_digit()) => format!("there are {n} {what}. {}", r.replacen(" are", " of them are", 1).replacen(" have ", " of them have ", 1).replacen(" wear ", " of them wear ", 1).replacen(" play ", " of them play ", 1)),
         _ => t,
     };
     let (told, asked) = sentences(&t)?;

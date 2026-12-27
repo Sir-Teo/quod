@@ -95,6 +95,25 @@ const PLOTS: &[Plot] = &[
     Plot { told: "(a|the|my) battery of|with <Q> is charged with|at <A>", asks: &[("how long does|will it|this take", "$1 / ($2) in hours", "Without what is lost while it charges")] },
     Plot { told: "(a|the|my) <V> (battery|source|supply) drives|sends|pushes (a) (current) (of) <A> through (a|the) *", asks: &[("(what|how-large) is (its|the) resistance (of) (the) (*)", "$1 / ($2) in ohm", ""), ("what is (its|the) power (of) (the) (*)", "$1 * $2 in W", "")] },
     Plot { told: "(on|in) a|the|my map (at|of|with) (a|the) (scale) (of) <r> <n> (*) are <m> apart", asks: &[("how far|long (away|apart) is|are (that|it|they|the-distance) (apart|from-each-other) (in-reality|really|in-nature|in-real-life)", "$3 * $1n in km", "On the map everything is $1n times smaller")] },
+    Plot { told: "(a|one|each|1) * (of) (*) covers <a>", asks: &[("how many (*) do|does (i|we) need (for|to) (cover) (a|the) (*) (of) <a>", "cover", "")] },
+    Plot { told: "(a|the|our|my) population|town|city|village|country (of) (has|with) <n> (inhabitants) (and) grows|increases|shrinks|decreases|falls (by|at) <p> (a|per|each|every) <s>", asks: &[("how big|large|many (people|inhabitants) (is|are|will) (it|there) (be|live) (there|in|after) (it) (after|in) <s>", "compound", "")] },
+    Plot { told: "(a|the) triangle has (the) sides (of|with) <x> , <x> , <x>", asks: &[("(what|how-large|how-big) is (its|the) area", "heron", "")] },
+    Plot { told: "(a|the) triangle has (the) sides (of|with) <x> , <x> and <x>", asks: &[("(what|how-large|how-big) is (its|the) area", "heron", "")] },
+    Plot { told: "(there) (are) <n> (take-part) (run|compete) in a|the race|competition|final|contest", asks: &[("(in) how many (different) ways can (the) first <n> be taken|filled|won|awarded", "places", ""), ("(in) how many (different) ways can <n> be awarded|given|won", "places", "")] },
+    Plot { told: "(a|the|my|our) * leaves|starts|departs|begins (at) <t> and|it flies|drives|takes|travels|lasts|runs (for) <s>", asks: &[("when|what (time) does|will|is it|he|she|the-plane|the-train|the-bus (land|arrive|end|over|there|get-there|be-there)", "$2 after $1", "")] },
+    Plot { told: "(a|an|the) * costs|cost|is|are <e> and (a|an|the) * costs|cost|is|are <e>", asks: &[("how much|what do|does|is|are (they|both|it|the-two) (cost) (together|altogether|in-total) (cost)", "both", "")] },
+    Plot { told: "(a|the|my) rope|board|plank|ribbon|wire|pipe|string|cable|stick is <m> long . i cut (off) <n> of <m> (each) (off)", asks: &[("how much|long|many is|are (left|remaining|over|the-rest)", "$1 - $2n * $3", "")] },
+    Plot { told: "(the) scale of (a|the|my) plan|map|drawing is <r> . (a|the) (*) is <m> long|wide|high|tall (on-it|on-the-plan|there)", asks: &[("how long|wide|high|tall is it|that (really|in-reality)", "$2 * $1n in m", "On paper everything is $1n times smaller")] },
+    Plot { told: "(a|the|my) lift|elevator|boat|truck|van|trailer|bridge carries|holds|bears|takes (up-to) <w>", asks: &[("how many (*) of|weighing|with <w> (each) can|may (ride|fit|go|be|stand) (in|on) (it)", "load", "")] },
+    Plot { told: "(water) flows|runs (in) (at) <x> per <s> into|in a|the <x>", asks: &[("how long (does|will) (it|until|till) (take|is) (it|until|till) (is|it) (full|fill)", "($3) / ($1) * ($2)", "The same flow was taken all the time")] },
+    Plot { told: "(the) perimeter of a|the|my square is <m>", asks: &[("how big|large is (its|the) area", "($1)^2 / 16", "A side is a quarter of the perimeter"), ("what is (its|the) area", "($1)^2 / 16", "A side is a quarter of the perimeter")] },
+    Plot { told: "(a|the|one) * is filled by <n> in <s> and <s>", asks: &[("how long do|does|will (it|both|they|the-two) take (both|them) together", "pipes", "What each of them fills in that time was added")] },
+    Plot { told: "(a|the|my) (*) garage|car-park|locker|bike|boat|scooter charges|costs|takes <e> for (the) first hour and <e> for each|every additional|further|extra|other|more hour", asks: &[("what|how-much do|must|does|will i|we|it|he|she (have-to) (pay|cost) for <s>", "first", "")] },
+    Plot { told: "a|some number plus (its|a) half is <n>", asks: &[("(what|which) is (the) (number|it)", "solve n + n/2 = $1n", "n is the number")] },
+    Plot { told: "(in) (a|the|my) class|group|team|choir|club of|with <n> (there) (are) <n> as many * as *", asks: &[("how many * are (there|in-it)", "twice", "")] },
+    Plot { told: "(a|the|my) (savings) account|bank|loan pays|charges|costs|gives <p> (interest) (a|per) (year) . i|we|he|she put|puts|have|has|borrow|borrows|pay (in|into-it) <e> (in|there|on-it)", asks: &[("how much interest do|does|will i|we|he|she get|pay|earn (in|after|for) (one|1|a) year", "$2n $2u * ($1n/100)", "")] },
+    Plot { told: "* has|have|had <e> . i|he|she|we buy|buys|bought <n> for|at <e> each", asks: &[("how much (money) (do|does|did|is|has|have) (i|he|she|we) (have|has) (left|over|remaining)", "$1n $1u - $2n * $3n $3u", "")] },
+    Plot { told: "(a|the|my) candle is <m> long|high|tall . after <s> it is <m> long|high|tall", asks: &[("how long does|will it|the-candle burn (in-total|altogether|in-all)", "candle", "")] },
     // ---------- time, ways and maps ----------
     Plot { told: "(a|the|my) * needs|takes|has-to-bake|bakes (for) <s> (at) <d> (in-the-oven) . it|the-cake goes|went|is-put (in|into) (the) (oven) at <t>", asks: &[("when is it done|ready|finished", "$1 after $3", "")] },
     Plot { told: "(the) sound travels|moves|goes (at) <m> per <s> . i hear (the) thunder|it <s> after (i-see) the flash|lightning", asks: &[("how far (away) is|was (the|it) (storm|thunderstorm|lightning) (away)", "$1 / ($2) * ($3)", "The light was taken to arrive at once")] },
@@ -128,6 +147,8 @@ const COST: &[(&str, &str, &str)] = &[
 struct Got {
     amounts: Vec<Amount>,
     names: Vec<String>,
+    /// One of the words of a pattern was that something gets less
+    down: bool,
 }
 fn fits(kind: char, t: &Tok) -> Option<Amount> {
     if let (Tok::Word(w), 'r' | 't') = (t, kind) {
@@ -183,7 +204,9 @@ fn go(p: &[&str], t: &[Tok], got: &Got, out: &mut Vec<Got>, left: &mut u32) {
     for alt in words.split('|') {
         let parts = alt.split('-');
         let n = parts.clone().count();
-        if parts.enumerate().all(|(k, x)| word(k) == Some(x) || matches!(t.get(k), Some(Tok::Is(a)) if a.kind == Kind::Thing(one(x).into()) && a.n == Rat::from(1)) || matches!((x, t.get(k)), ("1", Some(Tok::Is(a))) if a.kind == Kind::Bare && a.n == Rat::from(1))) { go(rest, &t[n..], got, out, left) }
+        if parts.enumerate().all(|(k, x)| word(k) == Some(x) || matches!(t.get(k), Some(Tok::Is(a)) if a.kind == Kind::Thing(one(x).into()) && a.n == Rat::from(1)) || matches!((x, t.get(k)), ("1", Some(Tok::Is(a))) if a.kind == Kind::Bare && a.n == Rat::from(1))) {
+            if matches!(alt, "shrinks" | "decreases" | "falls") { go(rest, &t[n..], &Got { down: true, ..got.clone() }, out, left) } else { go(rest, &t[n..], got, out, left) }
+        }
     }
     if free { go(rest, t, got, out, left) }
 }
@@ -217,6 +240,57 @@ fn made(what: &str, g: &Got) -> Option<Said> {
             let run = Amount { n: each.n.clone() * k.clone(), ..each.clone() };
             let show = |a: &Amount| format!("{} {}", a.number(), a.unit).trim_end().to_string();
             Some((format!("{} plus {}", show(fee), show(&run)), Some(format!("{} once, and {} times {}", show(fee), crate::numbers::plain(&k), show(each)))))
+        }
+        "cover" => {
+            let k = a[1].n.clone() * unit::unit(&a[1].unit)?.factor / (a[0].n.clone() * unit::unit(&a[0].unit)?.factor);
+            Some((format!("Ceiling[{k}]"), (!k.is_int()).then(|| "The last one is only partly used".into())))
+        }
+        "compound" => {
+            if a[2].unit != a[3].unit && one(&a[2].unit) != one(&a[3].unit) || a[2].n != Rat::from(1) || a[3].n > Rat::from(1000) { return None }
+            let sign = if g.down { "-" } else { "+" };
+            Some((format!("{}*(1 {sign} {}/100)^{}", n(0)?, n(1)?, n(3)?), Some("The per cents are taken of the new number each time".into())))
+        }
+        "heron" => {
+            let unit = &a[2].unit;
+            if a.iter().any(|x| !x.unit.is_empty() && x.unit != *unit) || !a[2].is("m") && !unit.is_empty() { return None }
+            let v: Vec<String> = a.iter().map(|x| format!("{} {unit}", x.number()).trim_end().to_string()).collect();
+            Some((format!("area of triangle with sides {}", v.join(", ")), None))
+        }
+        "places" => {
+            let (n, k) = (a[0].n.to_i64()?, a[1].n.to_i64()?);
+            (0 < k && k <= n && k < 12).then(|| ((0..k).map(|j| (n - j).to_string()).collect::<Vec<_>>().join("*"), Some("Each place goes to somebody else".into())))
+        }
+        // 2.50 for the first hour and 1.50 for each other one, of which every one begun counts
+        "first" => {
+            if !matches!(&*a[2].unit, "hour" | "hours" | "h") || a[0].unit != a[1].unit || !a[2].n.is_int() || a[2].n < Rat::from(1) { return None }
+            let show = |a: &Amount| format!("{} {}", a.number(), a.unit).trim_end().to_string();
+            let rest = Amount { n: a[1].n.clone() * (a[2].n.clone() - Rat::from(1)), ..a[1].clone() };
+            Some((format!("{} plus {}", show(&a[0]), show(&rest)), Some(format!("{} once, and {} times {}", show(&a[0]), crate::numbers::plain(&(a[2].n.clone() - Rat::from(1))), show(&a[1])))))
+        }
+        "pipes" => {
+            if a[0].n != Rat::from(2) || !matches!(a[0].kind, Kind::Thing(_)) || a[1].unit != a[2].unit { return None }
+            Some((format!("1/(1/{} + 1/{}) * 1 {}", n(1)?, n(2)?, a[2].unit), None))
+        }
+        // Twice as many: of three equal parts one is the fewer and two are the more
+        "twice" => {
+            let [many, few, asked] = &g.names[..] else { return None };
+            if a[1].kind != Kind::Thing("time".into()) { return None }
+            let part = if same(asked, many) { a[1].n.clone() } else if same(asked, few) { Rat::from(1) } else { return None };
+            let all = a[1].n.clone() + Rat::from(1);
+            Some((format!("{}*({part})/({all})", n(0)?), Some(format!("In {all} equal parts, one part are {few} and the rest are {many}"))))
+        }
+        "candle" => {
+            if a[0].unit != a[2].unit || a[2].n >= a[0].n { return None }
+            Some((format!("{} {} * {} / ({} - {})", n(1)?, a[1].unit, n(0)?, n(0)?, n(2)?), Some("It was taken to burn at the same rate all the time".into())))
+        }
+        "both" => {
+            if a[0].unit != a[1].unit { return None }
+            let show = |a: &Amount| format!("{} {}", a.number(), a.unit).trim_end().to_string();
+            Some((format!("{} plus {}", show(&a[0]), show(&a[1])), None))
+        }
+        "load" => {
+            let k = a[0].n.clone() * unit::unit(&a[0].unit)?.factor / (a[1].n.clone() * unit::unit(&a[1].unit)?.factor);
+            Some((format!("Floor[{k}]"), Some("Counted by weight alone".into())))
         }
         "buy" => {
             if a[0].unit != a[1].unit && !a[0].unit.is_empty() && !a[1].unit.is_empty() || a[0].n.is_zero() { return None }
@@ -350,7 +424,12 @@ mod tests {
             ("A tree casts a shadow of 9 m. At the same time a 1.5 m stick casts a shadow of 2 m. How high is the tree?", "9 m * (1.5 m) / (2 m)"), ("A tree throws a shadow of 9 m. At the same time a stick of 1 m throws a shadow of 1.5 m. How tall is the tree?", "9 m * (1 m) / (1.5 m)"), ("A bacteria culture doubles every 30 minutes. It starts with 100. How many are there after 4 hours?", "100 * 2^(8)"),
             ("I mix 3 litres of 20% juice with 2 litres of 50% juice. What percentage is the mixture?", "Quantity[32, \"%\"]"), ("A rope of 12 m is cut in the ratio 1:3. How long are the pieces?", "{Quantity[3, \"m\"], Quantity[9, \"m\"]}"), ("A tank is one third full. After adding 200 litres it is half full. How much does the tank hold?", "200 litres / (0.5 - (1/3))"),
             ("A shirt is reduced by 20 percent and then by another 10 percent. How much is the total discount?", "(1 - (1 - 20/100)*(1 - 10/100)) as a percentage"), ("12 eggs cost 3.60, 10 eggs cost 2.80. Which is cheaper per egg?", "which is cheaper 12 for 3.6 or 10 for 2.8"), ("a garden 20 m by 15 m has a pond of 4 m by 3 m in it. how much lawn is left", "20 m * 15 m - 4 m * 3 m in m^2"), ("A sum of 2000 euros earns 3 percent interest a year. How much is there after 5 years?", "compound interest on 2000 at 3% for 5 years"),
-            ("A taxi charges 3 euros plus 2 euros per km. What does a 12 km ride cost?", "3 euros plus 24 euros"), ("3 friends share a bill of 84 euros. How much does each of them pay?", "84 euros / 3"), ("A cube has a volume of 64 cm3. How long is one edge?", "Quantity[64^(1/3), \"cm\"]"),
+            ("A roll of wallpaper covers 5 m2. How many rolls do I need for 38 m2?", "Ceiling[38/5]"), ("A population of 5000 grows by 2% per year. How big is it after 10 years?", "5000*(1 + 2/100)^10"), ("A town of 5000 shrinks by 2% per year. How big is it after 10 years?", "5000*(1 - 2/100)^10"), ("A triangle has sides of 5, 12 and 13 cm. What is its area?", "area of triangle with sides 5 cm, 12 cm, 13 cm"),
+            ("There are 8 runners in a race. In how many ways can the first three places be taken?", "8*7*6"), ("A plane leaves at 14:20 and flies 3 h 50 min. When does it land?", "230 min after 14:20"),
+            ("A shirt costs 25 euros and trousers cost 45 euros. How much do both cost together?", "25 euros plus 45 euros"), ("A rope is 15 m long. I cut off 3 pieces of 2 m. How much is left?", "15 m - 3 * 2 m"), ("The scale of a plan is 1:200. A room is 3 cm long on it. How long is it really?", "3 cm * 200 in m"),
+            ("A lift carries 600 kg. How many people of 75 kg can ride in it?", "Floor[8]"), ("The perimeter of a square is 36 m. How big is its area?", "(36 m)^2 / 16"), ("A pool is filled by two pipes in 6 and 3 hours. How long do both take together?", "1/(1/6 + 1/3) * 1 hours"), ("In a class of 30 there are twice as many girls as boys. How many boys are there?", "30*(1)/(3)"),
+            ("Ben has 25 euros. He buys 3 books for 6 euros each. How much money does he have left?", "25 euros - 3 * 6 euros"), ("A candle is 30 cm long. After 2 hours it is 24 cm long. How long does it burn in total?", "2 hours * 30 / (30 - 24)"),
+            ("The parking garage charges 2.50 for the first hour and 1.50 for each additional hour. What do I pay for 4 hours?", "2.5 plus 4.5"), ("A taxi charges 3 euros plus 2 euros per km. What does a 12 km ride cost?", "3 euros plus 24 euros"), ("3 friends share a bill of 84 euros. How much does each of them pay?", "84 euros / 3"), ("A cube has a volume of 64 cm3. How long is one edge?", "Quantity[64^(1/3), \"cm\"]"),
             ("There are 12 boys and 18 girls in a class. What percent are girls?", "(18/(12 + 18)) as a percentage"), ("15 of the 60 seats are empty. What fraction is that?", "15/60"), ("3/4 of a number is 27. What is the number?", "solve (0.75)*n = 27"), ("half of my 28 stickers are gone, how many are left", "28 * (1 - 0.5)"), ("an ice cream costs 1.40, how many can i buy for 10 euros", "Floor[10/1.4]"),
             ("Sound travels 343 m/s. The thunder comes 4 s after the lightning. How far away is the storm?", "343 m / (1 s) * (4 s)"), ("A 60 W bulb burns 5 hours. How much energy does it use?", "60 W * 5 hours in kWh"), ("A battery of 5000 mAh is charged with 2 A. How long does it take?", "5000 mAh / (2 A) in hours"),
             ("A 12 V battery drives a current of 0.5 A through a lamp. What is its resistance?", "12 V / (0.5 A) in ohm"), ("On a map 1:50000 two villages are 7 cm apart. How far is that really?", "7 cm * 50000 in km"),

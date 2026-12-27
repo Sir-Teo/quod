@@ -635,7 +635,9 @@ pub fn others(t: &str) -> Vec<String> {
     }
     // Whether a coin is fair is no other wording of how likely its flips are, who shares with whom hangs on the order, as does what
     // is drawn from what in a lottery, no dice are none in any order, and what something means is no mean
-    if t.len() > 300 || has_word(t, &["lottery", "lotto", "alphabet"]) || has_word(t, &["dice"]) && has_word(t, &["0", "no", "zero"]) || t.ends_with(" mean") && has_word(t, &["does", "do", "did"]) || has_word(t, &["split", "share", "shared", "divide", "divided"]) && has_word(t, &["between", "among"]) || t.contains('\n') || has_word(t, &["fair", "biased", "loaded"]) && has_word(t, &["is", "was"]) {
+    // Words of two sentences stay where they are: "Eggs cost 2.40 for 10. What do 25 eggs cost?" is no "25 eggs for 10"
+    let two = { let l = t.to_lowercase(); ["how", "what", "when", "which", "who", "where", "is", "are"].iter().any(|w| l.contains(&format!(". {w} "))) };
+    if two || t.len() > 300 || has_word(t, &["lottery", "lotto", "alphabet"]) || has_word(t, &["dice"]) && has_word(t, &["0", "no", "zero"]) || t.ends_with(" mean") && has_word(t, &["does", "do", "did"]) || has_word(t, &["split", "share", "shared", "divide", "divided"]) && has_word(t, &["between", "among"]) || t.contains('\n') || has_word(t, &["fair", "biased", "loaded"]) && has_word(t, &["is", "was"]) {
         return sentences;
     }
     let mut out = sentences;

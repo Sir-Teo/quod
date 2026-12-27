@@ -11,7 +11,7 @@ use quod_num::Rat;
 
 /// Verbs of which twice as much takes twice as long, costs twice as much and so on
 const VERBS: &str = "drive drives drove driving go goes went going travel travels run runs ran running walk walks cycle cycles ride rides swim swims jog jogs fly flies sail sails cover covers covered move moves crawl crawls climb climbs hike hikes roll rolls row rows \
-    cost costs leaked burned burnt earned delivered produced travelled lost needed paid charged grew fell pay pays charge charges earn earns make makes made making get gets save saves use uses used need needs needed consume consumes take takes took burn burns eat eats drink drinks give gives produce produces print prints type types read reads write writes correct corrects mark marks \
+    cost costs leaked grown risen shrunk fallen burned burnt earned delivered produced travelled lost needed paid charged grew fell pay pays charge charges earn earns make makes made making get gets save saves use uses used need needs needed consume consumes take takes took burn burns eat eats drink drinks give gives produce produces print prints type types read reads write writes correct corrects mark marks \
     fill fills pump pumps deliver delivers filled emptied flow flows lose loses drip drips leak leaks dig digs lay lays paint paints pack packs sew sews knit knits bake bakes build builds pick picks sell sells weigh weighs contain contains hold holds have has beat beats blink blinks turn turns spin spins \
     grow grows shrink shrinks melt melts sink sinks rise rises fall falls drop drops gain gains empty empties drain drains do does manage manages process processes scan scans load loads download downloads upload uploads copy copies serve serves wash washes clean cleans cut cuts mow mows plant plants work works last lasts rent rents hire hires buy buys bought put puts evaporate evaporates tick ticks breathe breathes is are was were =";
 const UP: &str = "grow grows rise rises gain gains get gets save saves earn earns climb climbs fill fills";
@@ -238,12 +238,12 @@ impl Heard {
                 let verb = |v: &[String]| (0..v.len()).rfind(|k| is(VERBS, &v[*k]) && !(*k > 0 && matches!(&*v[k - 1], "a" | "an" | "the")));
                 let (l, m) = (verb(&left), verb(&mid));
                 let v = l.map(|k| left[k].clone()).or(m.map(|k| mid[k].clone()));
-                let link = mid.iter().any(|w| matches!(&**w, "in" | "for" | "per" | "every" | "each" | "at" | "on" | "with" | "within" | "over" | "=" | "from"));
+                let link = mid.iter().any(|w| matches!(&**w, "in" | "for" | "per" | "every" | "each" | "at" | "on" | "with" | "within" | "over" | "=" | "from" | "worth"));
                 // "15 euros a month" has nothing between the two
                 if v.is_none() && !link && !(mid.is_empty() && c[j - 1].amount().is_some()) || v.is_none() && !left.is_empty() && !link { return None }
                 let who: Vec<&str> = left[..l.unwrap_or(left.len())].iter().map(String::as_str).collect();
                 // "a pack of 6 eggs costs 2.10", "it needs about 3 litres": behind the verb only words that say nothing
-                let small = |w: &String| is(FILL, w) || matches!(&**w, "pack" | "box" | "bag" | "recipe" | "within" | "over" | "during" | "=" | "lasts" | "last" | "enough" | "roughly");
+                let small = |w: &String| is(FILL, w) || matches!(&**w, "pack" | "box" | "bag" | "recipe" | "within" | "over" | "during" | "=" | "worth" | "equals" | "lasts" | "last" | "enough" | "roughly");
                 // "We rent a boat for 12 euros an hour"
                 let mut behind: Vec<&str> = left[l.map_or(left.len(), |k| k + 1)..].iter().map(String::as_str).collect();
                 if let (Some("rent" | "rents" | "hire" | "hires" | "buy" | "buys" | "bought"), Some(k)) = (v.as_deref(), behind.iter().position(|w| matches!(*w, "for" | "at"))) {
@@ -253,6 +253,8 @@ impl Heard {
                 if !self.who(&who) || !behind.iter().all(|w| small(&w.to_string())) || !mid.iter().all(|w| small(w) || is(VERBS, w)) || !right.iter().all(|w| small(w) || is(HOLDERS, w)) { return None }
                 let (mut a, mut b) = (amount(i)?, amount(j)?);
                 let cost = v.as_deref().is_some_and(|v| is("cost costs paid pay pays charge charges earn earns save saves", v));
+                // "Eggs cost 2.40 for 10": ten of them
+                if cost && b.kind == Kind::Bare && who.len() == 1 && who[0].ends_with('s') && mid.iter().any(|w| w == "for") { b.kind = Kind::Thing(one(who[0]).into()) }
                 // "and works 38 hours a week": so much of each week counts
                 if a.is("s") && b.is("s") && b.n == Rat::from(1) && a.over(&b)? < Rat::from(1) && !self.rates.is_empty() && self.shift.is_none() && v.as_deref().is_some_and(|v| is("works worked work runs ran is", v)) {
                     self.shift = Some((a, b));
@@ -277,6 +279,18 @@ impl Heard {
                     if !self.who(&who) || !left[k + 1..].iter().chain(&right).all(quiet) { return None }
                     self.given = Some(amount(i)?);
                     return Some(());
+                }
+                // "A roof tile weighs 3.2 kg": what goes for one of them
+                if let ([Tok::Word(e), ..], Some(k)) = (c, left.iter().rposition(|w| is("weighs costs covers needs uses requires carries", w))) {
+                    let who: Vec<&str> = left[1..k].iter().map(String::as_str).collect();
+                    if matches!(&**e, "a" | "an" | "each" | "every" | "one") && !who.is_empty() && k + 1 == left.len() && right.iter().all(|w| w == "each") && self.rates.is_empty() && self.who(&who) {
+                        let cost = left[k] == "costs";
+                        let a = amount(i)?;
+                        let a = if cost && a.kind == Kind::Bare { Amount { kind: Kind::Money(String::new()), ..a } } else { a };
+                        if a.kind == Kind::Bare || a.unit == "%" { return None }
+                        self.rates.push(Rate { a, b: Amount { n: Rat::from(1), kind: Kind::Thing(one(who[who.len() - 1]).into()), unit: String::new(), what: String::new() }, up: false, down: false });
+                        return Some(());
+                    }
                 }
                 let k = left.iter().position(|w| is(LEVEL, w))?;
                 let who: Vec<&str> = left[..k].iter().map(String::as_str).collect();
@@ -397,7 +411,7 @@ fn asked(h: &Heard, q: &[Tok], raw: &str) -> Option<Said> {
         return ok.then(|| (format!("{} / ({}) in {u}", r.a.show(), r.b.show()), Some("The mean over all of it".into())));
     }
     // Words that nobody knows would change the meaning
-    let ends = "left done through from to goes remaining remain remains still after empty gone out over burnt burned used up down finished finish full last dry melted";
+    let ends = "reach reaches top end arrive car bike train bus truck motorbike left done through from to goes remaining remain remains still after empty gone out over burnt burned used up down finished finish full last dry melted";
     let known = |k: usize| {
         let x = w[k];
         let bought = k > 1 && matches!(w[k - 1], "a" | "an" | "the") && matches!(w[k - 2], "buy" | "afford" | "get");
@@ -430,7 +444,7 @@ fn asked(h: &Heard, q: &[Tok], raw: &str) -> Option<Said> {
         (None, [c]) => {
             let mut c = (*c).clone();
             // "3 pizzas for 8 people, how many for 20"
-            if c.kind == Kind::Bare && matches!(r.b.kind, Kind::Thing(_)) { c.kind = r.b.kind.clone() }
+            if let Some(x) = [&r.a, &r.b].into_iter().find(|x| matches!(x.kind, Kind::Thing(_))).filter(|_| c.kind == Kind::Bare) { c.kind = x.kind.clone() }
             let mut more = vec![];
             if let Some(y) = [&r.a, &r.b].into_iter().find(|y| y.is("s") || y.kind == Kind::Thing("month".into())) { spans(&mut c, y, &mut more)? }
             let (x, y) = if same(&c, &r.b) && !same(&c, &r.a) { (&r.a, &r.b) } else if same(&c, &r.a) { (&r.b, &r.a) } else { return None };
@@ -465,7 +479,7 @@ fn asked(h: &Heard, q: &[Tok], raw: &str) -> Option<Said> {
         (Some((l, holds)), []) => {
             // "I walk 80 m per minute. How long for a street of 1.2 km", "a hose delivers 25 litres a minute, how long to fill the pool"
             let way = l.is("m") && !r.up && !r.down && has("walk walks drive drives go run ride cycle cross travel get swim sail");
-            let gone = way || *holds && (has("fill") && !r.down || has("empty") && !r.up) || r.down && has("empty gone out over burnt burned used last lasts finished melted dry") || !r.up && !r.down && has("done finished through") || r.up && *holds && has("full");
+            let gone = way || l.is("m") && r.up && has("reach") || *holds && (has("fill") && !r.down || has("empty") && !r.up) || r.down && has("empty gone out over burnt burned used last lasts finished melted dry") || !r.up && !r.down && has("done finished through") || r.up && *holds && has("full");
             let time = wants == Wants::Time || matches!(&wants, Wants::Much(x) if r.b.is(x));
             if !same(l, &r.a) || !gone || !time { return None }
             (format!("{}{}", times(&r.b, l, &r.a)?, if let Wants::Much(x) = &wants { format!(" in {x}") } else { String::new() }), vec![])
@@ -474,6 +488,8 @@ fn asked(h: &Heard, q: &[Tok], raw: &str) -> Option<Said> {
     };
     said.extend(notes);
     said.insert(0, "The same rate was taken all the time".into());
+    // Per cents of a charge are as many as they are
+    let query = query.replace(" %)", ")").replace("% *", "*");
     Some((query, Some(said.join(". "))))
 }
 /// The sentences before the question, and the question. "5 km in 25 minutes, how long for 8 miles" is both in one.
@@ -550,7 +566,9 @@ mod tests {
             ("Tom saves 15 euros a month. How long until he can buy a bike for 240 euros?", "Quantity[16, \"months\"]"), ("A pack of 6 eggs costs 2.10. How much does one egg cost?", "2.1 * (1/6)"), ("A pump moves 200 litres per minute. How long does it take to empty a pool of 48000 litres?", "1 minute * (48000 litres) / (200 litres)"),
             ("A runner does 100 m in 12 seconds. What is that in km/h?", "100 m / (12 seconds) in km/h"), ("A teacher corrects 28 tests in 3.5 hours. How long does she need for one test?", "3.5 hours * (1) / (28)"),
             ("A water tank holds 750 litres. A family uses 120 litres per day. How many days does the water last?", "1 day * (750 litres) / (120 litres) in days"), ("Tom has 50 euros and saves 15 a month. How much does he have after 6 months?", "50 euros + 15 * 6"),
-            ("Lisa earns 14 euros an hour. She works 6 hours on Saturday. How much does she earn?", "14 euros * 6"), ("A baby drinks 150 ml of milk 5 times a day. How many litres does it drink in a week?", "750 ml * (1 week) / (1 day) in litres"), ("My phone charges 1 percent every 2 minutes. How long until it goes from 20 to 80 percent?", "2 minutes * (60 %) / (1 %)"), ("A worker earns 18 euros per hour and works 38 hours a week. What does he earn in 4 weeks?", "684 euros * 4"), ("A 5 litre bucket is filled in 40 seconds. How many litres flow per minute?", "5 litre * (1 minute) / (40 seconds)"), ("A book has 360 pages. I read 24 pages a day. After how many days am I done?", "1 day * (360) / (24) in days"),
+            ("Lisa earns 14 euros an hour. She works 6 hours on Saturday. How much does she earn?", "14 euros * 6"), ("A baby drinks 150 ml of milk 5 times a day. How many litres does it drink in a week?", "750 ml * (1 week) / (1 day) in litres"), ("My phone charges 1 percent every 2 minutes. How long until it goes from 20 to 80 percent?", "2 minutes * (60) / (1)"), ("A worker earns 18 euros per hour and works 38 hours a week. What does he earn in 4 weeks?", "684 euros * 4"), ("A 5 litre bucket is filled in 40 seconds. How many litres flow per minute?", "5 litre * (1 minute) / (40 seconds)"), ("A book has 360 pages. I read 24 pages a day. After how many days am I done?", "1 day * (360) / (24) in days"),
+            ("two pizzas cost 17 euros, how much are five", "17 euros * 2.5"), ("A roof tile weighs 3.2 kg. How much do 450 tiles weigh?", "3.2 kg * 450"), ("My plant grows 1.5 cm a week. How long until it has grown 12 cm?", "1 week * (12 cm) / (1.5 cm)"),
+            ("Eggs cost 2.40 for 10. What do 25 eggs cost?", "2.4 * 2.5"), ("One dollar is worth 0.92 euros. How many euros do I get for 250 dollars?", "0.92 euros * 250"), ("A snail climbs 20 cm per hour. The wall is 3 m high. When does it reach the top?", "1 hour * (3 m) / (20 cm)"), ("We drove 450 km with 36 litres. How much does the car use per 100 km?", "36 litres * (100 km) / (450 km)"),
             ("Every student needs 3 notebooks. How many are needed for 27 students?", "3 * 27"),
             ("A swimming pool holds 60000 litres. A hose delivers 25 litres per minute. How many hours does it take to fill it?", "1 minute * (60000 litres) / (25 litres) in hours"), ("Our street is 1.2 km long. I walk 80 m per minute. How long does it take me to walk down the street?", "1 minute * (1.2 km) / (80 m)"), ("A water bottle leaks 15 ml every 10 minutes. How much has leaked out after 2 hours?", "15 ml * (2 hours) / (10 minutes)"),
             ("A cable weighs 0.25 kg per metre. How much do 60 m weigh?", "0.25 kg * (60 m) / (1 metre)"), ("A tank holds 500 litres. It fills with 20 litres per minute and loses 5 litres per minute. When is it full?", "1 minute * (500 litres) / (15 litres)"),
@@ -571,7 +589,7 @@ mod tests {
         for q in [
             "A car drives 150 km in 2 hours. How long does it need for 225 km uphill?", "A car drives 150 km in 2 hours with a break of 20 minutes. How long does it need for 225 km?", "3 shirts dry in 2 hours. How long do 6 shirts take?", "3 shirts need 2 hours on the line. How long do 6 shirts need?",
             "A candle burns 2 cm per hour. How long is it after 30 minutes?", "A boat costs 5 euros per hour. How much do 5 litres cost?", "A baker makes 240 rolls in 3 hours. How many cakes does he make in 5 hours?", "A candle is 4 cm long and burns 2 cm per hour. How long is it after 3 hours?",
-            "The first hour costs 5 euros and each more 2 euros. What do 4 hours cost?", "A car drives 150 km in 2 hours. How long would a faster car need for 225 km?", "A taxi costs 5 euros and 2 euros per km. How much do 8 km cost?", "A runner does not run 100 m in 12 seconds. What is that in km/h?", "Lisa earns 14 euros an hour. She works 6 hours a day. How much does she earn?", "A value grows 5 percent every year. How long until it goes from 20 to 80 percent?", "A shop sells 30 pens per day except on sundays. How many in 3 weeks?",
+            "The first hour costs 5 euros and each more 2 euros. What do 4 hours cost?", "A car drives 150 km in 2 hours. How long would a faster car need for 225 km?", "A taxi costs 5 euros and 2 euros per km. How much do 8 km cost?", "A runner does not run 100 m in 12 seconds. What is that in km/h?", "Lisa earns 14 euros an hour. She works 6 hours a day. How much does she earn?", "A tile weighs 3.2 kg. How much do 450 bricks weigh?", "Eggs cost 2.40 for 10 in the market of another town. What do 25 eggs cost?", "A value grows 5 percent every year. How long until it goes from 20 to 80 percent?", "A shop sells 30 pens per day except on sundays. How many in 3 weeks?",
         ] {
             if let Some(x) = read(q) { wrong.push(format!("{q}: {x:?}")) }
         }

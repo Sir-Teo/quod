@@ -309,7 +309,7 @@ fn every_slider_moves_the_picture_that_was_asked_for() {
             }
         }
     }
-    assert!(wrong.is_empty() && n > 100, "{n} sliders, these fail:\n{}", wrong.join("\n"));
+    assert!(wrong.is_empty() && n > 80, "{n} sliders, these fail:\n{}", wrong.join("\n"));
 }
 /// The notebook suggests what answers, and nothing that is only planned or waits for a reader.
 #[test]

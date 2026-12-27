@@ -97,8 +97,19 @@ pub fn read(t: &str) -> Option<Said> {
     // What is concluded has to have been spoken of
     let used = |c: char| out.iter().any(|s| s.split(' ').any(|w| w == c.to_string()));
     if !(2..5).contains(&names.len()) || !goal.split(' ').filter(|w| w.len() == 1).all(|w| used(w.chars().next().unwrap_or(' '))) { return None }
+    // "School is open" beside "school is closed": a statement that nothing else speaks of was not understood
+    let all: Vec<&str> = out.iter().map(String::as_str).chain([goal.as_str()]).collect();
+    if (0..names.len()).any(|k| { let c = ["p", "q", "r", "s"][k]; all.iter().flat_map(|s| s.split(' ')).filter(|w| *w == c).count() < 2 }) { return None }
+    // "Is a bat a bird?" may be answered by its contrary
+    let holds = |s: &str, v: u32| -> bool {
+        let one = |t: &str| { let (no, c) = t.strip_prefix("not ").map_or((false, t), |c| (true, c)); (v >> "pqrs".find(c).unwrap_or(0) & 1 == 1) != no };
+        s.strip_prefix("if ").and_then(|r| r.split_once(" then ")).map_or_else(|| one(s), |(a, b)| !one(a) || one(b))
+    };
+    let follows = |g: &str| (0..1u32 << names.len()).all(|v| !out.iter().all(|s| holds(s, v)) || holds(g, v));
+    let other = goal.strip_prefix("not ").map_or(format!("not {goal}"), str::to_string);
+    let (goal, answer) = if goal.starts_with("if ") || follows(&goal) || !follows(&other) { (goal.clone(), "") } else { (other, "What was asked is not so, because the contrary follows. ") };
     let said = names.iter().zip("pqrs".chars()).map(|(n, c)| format!("{c} is \"{}\"", n.1.trim_start_matches("does ").replace("isn't", "is").replace("doesn't ", "").replace("does not ", "").replace(" not ", " "))).collect::<Vec<_>>().join(", ");
-    Some((format!("{}; therefore {goal}", out.join("; ")), Some(format!("Here {said}. Only the form of the argument is looked at, and not whether what it says is true"))))
+    Some((format!("{}; therefore {goal}", out.join("; ")), Some(format!("{answer}Here {said}. Only the form of the argument is looked at, and not whether what it says is true"))))
 }
 
 #[cfg(test)]
@@ -109,13 +120,13 @@ mod tests {
         for (q, a) in [
             ("if it rains the street is wet. the street is wet. does it rain?", "if p then q; q; therefore p"), ("If it rains, the street is wet. It rains. Is the street wet?", "if p then q; p; therefore q"),
             ("If it rains then the street is wet. The street is not wet. Therefore it does not rain.", "if p then q; not q; therefore not p"), ("All men are mortal. Socrates is a man. Is Socrates mortal?", "if p then q; p; therefore q"),
-            ("No fish are mammals. Nemo is a fish. Therefore Nemo is not a mammal", "if p then not q; p; therefore not q"), ("No reptiles are mammals. A snake is a reptile. Is a snake a mammal?", "if p then not q; p; therefore q"), ("all birds can fly. tweety is a bird. can tweety fly?", "if p then q; p; therefore q"),
-            ("all cats have tails. felix is a cat. does felix have a tail?", "if p then q; p; therefore q"), ("no fish can fly. a trout is a fish. can a trout fly?", "if p then not q; p; therefore q"),
+            ("No fish are mammals. Nemo is a fish. Therefore Nemo is not a mammal", "if p then not q; p; therefore not q"), ("No reptiles are mammals. A snake is a reptile. Is a snake a mammal?", "if p then not q; p; therefore not q"), ("no birds are mammals. a bat is a mammal. is a bat a bird?", "if p then not q; q; therefore not p"), ("all birds can fly. tweety is a bird. can tweety fly?", "if p then q; p; therefore q"),
+            ("all cats have tails. felix is a cat. does felix have a tail?", "if p then q; p; therefore q"), ("no fish can fly. a trout is a fish. can a trout fly?", "if p then not q; p; therefore not q"),
             ("all cats are animals. all animals are mortal. therefore all cats are mortal", "if p then q; if q then r; therefore if p then r"),
         ] {
             assert_eq!(read(q).map(|x| x.0).as_deref(), Some(a), "{q}");
         }
-        for q in ["if it rains the street is wet. does it snow?", "some cats are black. tom is a cat. is tom black?", "all men are mortal. socrates is a man. is plato mortal?", "if x > 3 then x > 2. x > 3. is x > 2?", "if i save money i am rich. i am rich", "if p then q; r; therefore p"] {
+        for q in ["if it rains the street is wet. does it snow?", "some cats are black. tom is a cat. is tom black?", "all men are mortal. socrates is a man. is plato mortal?", "if x > 3 then x > 2. x > 3. is x > 2?", "if i save money i am rich. i am rich", "if p then q; r; therefore p", "if it snows school is closed. school is open. did it snow?"] {
             assert_eq!(read(q), None, "{q}");
         }
     }

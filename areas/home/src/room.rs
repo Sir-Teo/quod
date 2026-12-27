@@ -113,6 +113,7 @@ pub fn tiles(cx: &mut Cx, a: &[Expr]) -> R {
     let t = metres(cx, &a[1])?;
     let m2 = square(cx, &a[0])?;
     let one = &t[0] * &t[1];
+    if one > m2 { return cx.refuse(No::Input, "One of these tiles is larger than the whole floor. Write the floor first, as in \"tiles for 4 m x 3 m with 20 cm x 20 cm tiles\"") }
     let bare = count(cx, &(&m2 / &one))?;
     let all = &(&m2 / &one) * &waste(cx, &a[2], CUTTING)?;
     let n = count(cx, &all)?;
