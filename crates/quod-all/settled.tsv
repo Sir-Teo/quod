@@ -87,3 +87,4 @@ semibreve	sound	words	the value of a note in music has another name in the other
 semiquaver	sound	words	the value of a note in music has another name in the other English
 far	clusters	colours	numbers in brackets are points; colours are asked for by their names or codes
 generators	groups	domains	the generators of Z_12 are 1, 5, 7 and 11 in every book on groups; for multiplication people say primitive roots or unit group
+inverse	groups	colours	(1 2 3) with spaces and no commas is a cycle; a colour has a name, a # or commas

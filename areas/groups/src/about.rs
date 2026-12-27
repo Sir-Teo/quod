@@ -45,7 +45,7 @@ pub fn order(cx: &mut Cx, a: &[Expr]) -> R {
         Some("LinearGroup") => cx.note(match g.args()[0].as_str() { Some("GL") => "All matrices with an inverse: the rows are chosen one after the other, none a combination of those before", Some("SL") => "The matrices with determinant 1", _ => "The matrices with determinant 1, where those that differ by a factor count as one" }),
         Some("SporadicGroup") => {
             let k = named::SPORADIC.iter().filter(|s| s.2.len() > n.to_string().len() || s.2.len() == n.to_string().len() && s.2 > n.to_string().as_str()).count();
-            cx.note(say!("One of the 26 sporadic simple groups, {rank}", rank = match k { 0 => "the largest of them".to_string(), 25 => "the smallest of them".to_string(), k => format!("{} of them are larger", k) }));
+            cx.note(say!("One of the 26 sporadic simple groups, {rank}", rank = match k { 0 => "the largest of them".to_string(), 25 => "the smallest of them".to_string(), 1 => "only one of them is larger".to_string(), k => format!("{k} of them are larger") }));
         }
         Some("PermutationGroup") => {
             let b = build(cx, g)?;
@@ -338,6 +338,14 @@ pub fn subgroup_count(cx: &mut Cx, a: &[Expr]) -> R {
     let c = g.subgroup_classes(cx, &all)?;
     cx.note(say!("With the group itself and the one of one element; {m} of them are normal", m = c.iter().filter(|c| c.len() == 1).count()));
     done(int(all.len() as i64))
+}
+pub fn normal_count(cx: &mut Cx, a: &[Expr]) -> R {
+    meaning(cx, &a[0]);
+    let g = open(cx, &a[0], SUBGROUPS)?;
+    let all = g.subgroups(cx)?;
+    let c = g.subgroup_classes(cx, &all)?;
+    cx.note(say!("With the group itself and the one of one element; there are {n} subgroups in all", n = all.len()));
+    done(int(c.iter().filter(|c| c.len() == 1).count() as i64))
 }
 pub fn normal(cx: &mut Cx, a: &[Expr]) -> R {
     meaning(cx, &a[0]);

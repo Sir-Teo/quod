@@ -37,12 +37,12 @@ pub fn is(e: &Expr) -> bool {
 pub fn said(e: &Expr) -> String {
     let n = |k: usize| e.at(k).map_or(String::new(), |x| x.to_string());
     match e.args()[0].as_str() {
-        Some("necklace") => format!("a ring of {} places that can be turned", n(1)),
-        Some("bracelet") => format!("a ring of {} places that can be turned and turned over", n(1)),
+        Some("necklace") => format!("a ring with {} places", n(1)),
+        Some("bracelet") => format!("a bracelet with {} beads", n(1)),
         Some("strip") => format!("a row of {} places that can be turned round", n(1)),
-        Some("board") => format!("a board of {} by {} cells that can be turned", n(1), n(2)),
+        Some("board") => format!("a {} by {} grid", n(1), n(2)),
         Some("tile") => format!("a board of {} by {} cells that can be turned and turned over", n(1), n(2)),
-        Some(s) => format!("the {} of a {s}", e.args()[1].as_str().unwrap_or("")),
+        Some(s) => format!("the {} of a{} {s}", e.args()[1].as_str().unwrap_or(""), if s.starts_with(['o', 'i']) { "n" } else { "" }),
         _ => e.to_string(),
     }
 }
@@ -77,7 +77,7 @@ fn ring(t: &str) -> Option<Expr> {
     let (w, k) = kinds.iter().find(|k| t.starts_with(k.0) || t.ends_with(k.0))?;
     let rest = if let Some(r) = t.strip_prefix(w) { r } else { t.strip_suffix(w)? }.trim().trim_end_matches('-');
     let mut r = rest;
-    for lead in ["with ", "of ", "cut into ", "divided into ", "from ", "that has ", "having ", "of length ", "has "] { r = r.strip_prefix(lead).unwrap_or(r) }
+    for lead in ["with ", "of length ", "of ", "cut into ", "divided into ", "from ", "that has ", "having ", "of length ", "has "] { r = r.strip_prefix(lead).unwrap_or(r) }
     let r = r.replace('-', " ");
     let mut words = r.split(' ').filter(|w| !w.is_empty());
     let n = count_word(words.next()?)?;
@@ -261,7 +261,23 @@ pub fn colourings(cx: &mut Cx, a: &[Expr]) -> R {
     match rule { "All" => cx.note(say!("Each of the {k} colours is used at least once", k)), "Different" => cx.note("No two places have the same colour"), _ => cx.note(say!("Not every one of the {k} colours has to be used", k)) }
     let n = add_up(cx, &t, |t| kept(t, k, rule))?;
     other(cx, &a[0], |t| kept(t, k, rule))?;
+    // "with 6 different colours" can also mean one for each face
+    if rule == "Any" && c > 1 && k >= c as i64 && k <= 1000 {
+        let all = t.iter().fold(Int::ZERO, |s, x| &s + &(&kept(x, k, "Different") * &Int::from(x.many)));
+        cx.note(say!("If no two places may have the same colour, there are {n}", n = Expr::int(&all / &Int::from(t.iter().map(|x| x.many).sum::<i64>()))))
+    }
     done(Expr::int(n))
+}
+/// The numbers 1 to n on the faces of a die.
+pub fn dice(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(solid) = SOLIDS.iter().find(|s| Some(s.0) == a[0].as_str()) else { return cx.refuse(No::Input, "Name one of the five regular solids, such as cube") };
+    let turns = sorts(cx, &list(vec![text(solid.0), text("faces")]))?;
+    let (faces, many) = (number_of_places(&turns) as i64, turns.iter().map(|t| t.many).sum::<i64>());
+    let all = (1..=faces).fold(Int::ONE, |s, k| &s * &Int::from(k));
+    cx.note(say!("The numbers 1 to {faces} can be put on in {faces}! = {all} ways, and {many} of them at a time are the same die turned", faces, all = Expr::int(all.clone()), many));
+    // The pair of 1 and 6 lies up and down, 2 and 5 front and back; 3 is on the left or on the right
+    if solid.0 == "cube" { cx.note("If opposite faces must add up to 7, as on usual dice, only 2 are left, mirror images of each other") }
+    done(Expr::int(&all / &Int::from(many)))
 }
 pub fn sum(cx: &mut Cx, a: &[Expr]) -> R {
     let k = colours(cx, &a[1])?;
@@ -276,6 +292,9 @@ pub fn sum(cx: &mut Cx, a: &[Expr]) -> R {
     let mut v = vec![];
     for (name, l) in &c { v.push(Column::of(cx, name, l)?) }
     done(Table::new(v).expr(cx)?)
+}
+pub fn said_numbers(e: &Expr) -> String {
+    joined(&(0..e.len()).filter_map(|k| Some(e.at(k)?.to_string())).collect::<Vec<_>>())
 }
 /// 4 red and 3 blue
 pub fn read_numbers(t: &str) -> Option<Expr> {

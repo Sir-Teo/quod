@@ -178,6 +178,9 @@ pub fn normal(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(1000)?;
     Ok(Out::Done(expr(&product(&c))))
 }
+pub fn one_after_the_other(cx: &mut Cx, a: &[Expr]) -> R {
+    to_cycles(cx, &[call("CycleProduct", a.to_vec())])
+}
 pub fn to_cycles(cx: &mut Cx, a: &[Expr]) -> R {
     let p = of(cx, &a[0])?;
     if cycles(&p).is_empty() { cx.note("Nothing is moved: it is the identity, written ()") }
@@ -300,7 +303,7 @@ pub fn swaps(cx: &mut Cx, a: &[Expr]) -> R {
         }
         cx.note(say!("One way: {way}", way = way.join(" → ")));
     }
-    cx.note(say!("Any two may change places. The row falls into {c} that move and need one swap less than they have places", c = many(c.len() as i64, "cycle")));
+    cx.note(say!("Any two may change places. The row falls into {c}, and each needs one swap less than it has places", c = many(c.len() as i64, "cycle")));
     Ok(Out::Done(int(n as i64)))
 }
 /// Only neighbours change places: the pairs that stand the wrong way round.

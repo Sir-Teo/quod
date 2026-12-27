@@ -76,7 +76,9 @@ fn written(m: &[(String, i64)]) -> String {
 pub fn read(t: &str) -> Option<Expr> {
     let t = t.trim().trim_matches('"');
     let t = ["the moves ", "the sequence ", "the algorithm ", "moves ", "sequence ", "algorithm "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(t);
-    let e = text(written(&moves(t)?));
+    // One letter alone, such as S5 or D2, is no row of moves
+    let m = moves(t).filter(|m| m.len() > 1 && !t.contains(['4', '5', '6', '7', '8', '9', '0']))?;
+    let e = text(written(&m));
     is(&e).then_some(e)
 }
 /// Text that is a row of moves, each written in the one usual way.
@@ -223,5 +225,5 @@ pub fn slide(cx: &mut Cx, a: &[Expr]) -> R {
     done(ints(&s.way.iter().map(|x| *x as i64).collect::<Vec<_>>()))
 }
 pub fn read_deck(t: &str) -> Option<Expr> {
-    match fold(t.trim()).as_str() { "out" | "perfect out" | "out faro" => Some(text("Out")), "in" | "perfect in" | "in faro" => Some(text("In")), _ => None }
+    match fold(t.trim()).trim_end_matches("shuffles").trim_end_matches(['-', ' ']) { "out" | "perfect out" | "out faro" => Some(text("Out")), "in" | "perfect in" | "in faro" => Some(text("In")), _ => None }
 }

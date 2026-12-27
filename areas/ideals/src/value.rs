@@ -26,8 +26,8 @@ pub fn value(cx: &mut Cx, a: &[Expr]) -> R {
     let left = without(cx, &all, &(0..z).collect::<Vec<_>>(), z + 1)?;
     let Some(p) = left.first() else { return open(cx, &a[0], &given, &s, &ps, &w) };
     if p.as_constant().is_some() { return cx.refuse(No::Undefined, "The equations contradict each other, or something would be divided by 0: no numbers fulfil them") }
-    let zz = Expr::sym("z");
     let mut shown: Vec<Expr> = s.gens.all().to_vec();
+    let Some(zz) = ["z", "w", "v", "u", "q", "m", "n", "g", "h"].iter().map(|n| Expr::sym(n)).find(|x| !shown.contains(x)) else { return too_long(cx) };
     shown.push(zz.clone());
     let mut g = quod_poly::convert::Gens::default();
     shown.iter().for_each(|x| { g.index(x); });

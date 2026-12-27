@@ -327,6 +327,27 @@ fn both(a: Expr, b: Expr) -> Expr {
     call("DirectProductGroup", vec![list(vec![a, b])])
 }
 /// The symmetry of a square, of a cube, ...; without mirrors where only turns are asked for.
+/// A shape by its name, for its symmetries.
+pub fn read_shape(t: &str) -> Option<Expr> {
+    let t = fold(t.trim());
+    let t = ["the ", "a ", "an ", "regular "].iter().fold(t.as_str(), |t, w| t.strip_prefix(w).unwrap_or(t));
+    solid(t, false).map(|_| text(t))
+}
+pub fn is_shape(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| solid(t, false).is_some())
+}
+pub fn shapes(f: &mut dyn FnMut(&str)) {
+    POLYGONS.iter().map(|p| p.0).chain(["rectangle", "rhombus", "cube", "octahedron", "tetrahedron", "dodecahedron", "icosahedron"]).for_each(f)
+}
+pub fn symmetries(cx: &mut Cx, a: &[Expr], turns: bool) -> R {
+    let t = a[0].as_str().unwrap_or("");
+    let Some(g) = solid(t, turns) else { return cx.refuse(No::Input, "Name a regular polygon or one of the five regular solids") };
+    let Some(n) = formula(&g) else { return cx.refuse(No::Unsupported, "This group is not counted here") };
+    let other = solid(t, !turns).and_then(|g| formula(&g)).map(Expr::int).unwrap_or(int(0));
+    let g = said(&g);
+    cx.note(if turns { say!("The turns that bring it back to its place, with the one that changes nothing; they make the group {g}. With mirror images there are {other}", g, other) } else { say!("Turns and mirror images, with the one that changes nothing; they make the group {g}. Turns alone are {other}", g, other) });
+    done(Expr::int(n))
+}
 fn solid(t: &str, turns: bool) -> Option<Expr> {
     let (s4, a4, a5) = (of("SymmetricGroup", 4), of("AlternatingGroup", 4), of("AlternatingGroup", 5));
     if let Some(p) = POLYGONS.iter().find(|p| p.0 == t) { return Some(of(if turns { "CyclicGroup" } else { "DihedralGroup" }, p.1)) }
@@ -344,6 +365,8 @@ fn solid(t: &str, turns: bool) -> Option<Expr> {
 pub fn read(t: &str) -> Option<Expr> {
     let t = t.trim().trim_start_matches("the ").trim_start_matches("a ").trim();
     let low = fold(t);
+    // Z2xZ2
+    if let Some(k) = t.as_bytes().windows(3).position(|w| w[0].is_ascii_digit() && w[1] == b'x' && w[2].is_ascii_uppercase()) { return read(&format!("{} x {}", &t[..=k], &t[k + 2..])) }
     // Z2 x Z3, S3 × Z2
     for sign in [" x ", "×", " × ", "⊕", "*", " cross "] {
         if sign == "*" && t.contains(")*") || !t.contains(sign) { continue }

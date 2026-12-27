@@ -445,6 +445,7 @@ fn values(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
             (a.trim().chars().all(|c| c.is_alphabetic()) && f.contains(&v)).then_some(())?;
             Some((v, constant(b)?))
         }).collect::<Option<_>>()?;
+        if let Some((a, b)) = rules.iter().find(|(a, b)| rules.iter().any(|r| r.0 == *a && r.1 != *b)) { return Some(Err(format!("{a} cannot be {b} and something else at once"))) }
         let shown = rules.iter().map(|(a, b)| format!("{a} = {b}")).collect::<Vec<_>>().join(", ");
         let whole = f.clone();
         for (a, b) in &rules {
