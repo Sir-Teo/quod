@@ -266,8 +266,11 @@ fn tree(t: &str, deep: usize) -> Option<Tree> {
 }
 /// Resistors alone: "10 ohm in series with two 20 ohm in parallel", as a circuit between `in` and 0 with a source that asks.
 pub fn network(t: &str) -> Option<Expr> {
-    if !["series", "parallel", "+", "|"].iter().any(|w| t.contains(w)) { return None }
-    let net = tree(&signs(&t.to_lowercase()), 0)?;
+    let low = t.to_lowercase();
+    // The area electricity reads the signs + and ||, and resistors that are all in series or all in parallel
+    if !low.contains("series") || !low.contains("parallel") || low.contains(['+', '|']) { return None }
+    if !low.contains("ohm") && !low.contains('ω') && !low.split('k').rev().skip(1).any(|p| p.trim_end().ends_with(|c: char| c.is_ascii_digit())) { return None }
+    let net = tree(&signs(&low), 0)?;
     let (mut names, mut parts) = (Names::default(), vec![part("I1", &["0", "in"], quantity(Expr::from(1), "A"))]);
     names_of(&net, &mut names);
     lay(net, "in", "0", &mut names, &mut 0, &mut parts);

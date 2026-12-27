@@ -1103,6 +1103,16 @@ draw a voltage divider	picture
 bode plot of an rc low pass with 1 k and 100 nF	picture
 delta to star 30 ohm, 30 ohm and 30 ohm	10
 how do I wire a light switch	refuse
+two resistors of 100 ohm and 200 ohm in series on 12 V, what is the current	40 mA
+two resistors 100 ohm and 200 ohm in parallel at 12 V, what current flows in each	120 mA & 60 mA & 180 mA
+is a wheatstone bridge with 100, 200, 150 and 300 ohm balanced	balanced = True
+thevenin equivalent of a 10 V source with a divider of 1k and 1k	5 V & 500 ohm
+rlc series R=10 L=1mH C=1uF resonance	5.03292 kHz & 3.162
+current through a 9 V battery with 1.5 ohm internal resistance and a 10 ohm load	~782.6 mA
+equivalent resistance of 10 ohm in series with two 20 ohm in parallel	20 ohm
+V1 1 0 5; V2 1 0 3	short circuit
+norton of 12 V and 4 ohm	3 A & 4 ohm
+V1 a 0 5; R1 a b 1k; C1 b 0 1u when does b reach 3 V	~0.916 ms
 ## machines
 period of a 2 kg mass on a 200 N/m spring	~0.6283 s
 simulate a mass on a spring	N/m = 20
@@ -1112,6 +1122,15 @@ simulate a dc motor starting up	picture || 12 V
 bouncing ball from 1 m	picture || 1 m
 equations of battery a 12 V; resistor a b 4 ohm; capacitor b 1 F	12 - b
 simulate three bodies in space	refuse
+a ball is dropped from 10 m and keeps 80% of its speed at each bounce, when does it come to rest	12.85 s || 12.8528 s
+a ball bounces back to half its height, dropped from 4 m, how high after 2 bounces	1. m || 1 m
+a tank of 100 L fills with 5 L/min and loses 2 L/min, when is it full	33.3333 min
+coffee at 90 °C in a 20 °C room, cooling constant 0.05 per minute, when is it 60 °C	11.1923 min
+a car of 1500 kg at 20 m/s brakes with 6000 N, how long until it stops	5. s & 50. m
+drop a ball from 20 m on Mars	~3.28 s
+when does x reach 10 for x' = 2, x(0) = 0	5
+bouncing ball from 1 m with e = 1.2	refuse
+simulate logistic growth from 10 with r = 0.5 and K = 100	picture
 ## maps
 distance from paris to tokyo	~9712 km
 how far is it from london to new york	~5570 km
@@ -1355,8 +1374,24 @@ percent error measured 9.5 true 10	5
 ## code
 (a + b)^2/c as python code	**2/c
 sum of a list in python	sum(
+what is -7//2 in Python	-4
+what is -7 % 3 in C	-1
+0.1 + 0.2 == 0.3 in python	False
+"3"*3 in python	333
+2147483647+1 in C	refuse
+=-2^2 in Excel	4
+write log10(x) in python	log10(x)
+how do I write the quadratic formula in python	b**2 - 4*a*c
+write sin(30 degrees) in Python	radians(30)
+255 in hex in python	0xff
 ## images
 qr code for "hello"	picture
+is 4006381333932 a valid EAN	No
+qr code version 1 size	21
+how many characters fit into a QR code	7089 & 4296 & 2953
+how much of a qr code can be damaged at level H	0.3 || 30 %
+smallest qr code for 200 characters	9
+ean 8 check digit 9638507	4
 ## logic
 truth table of p and q	true in 1 of 4 || true & false
 is p or not p a tautology	yes || True || tautology

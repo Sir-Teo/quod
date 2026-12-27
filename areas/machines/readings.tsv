@@ -1,6 +1,9 @@
 equations of mass m 2 kg at 10 cm; spring m wall 50 N/m	SystemEquations["mass m 2 kg at 10 cm; spring m wall 50 N/m"]	
 simulate mass m 2 kg at 10 cm; spring m wall 50 N/m; damper m wall 1 N s/m	SimulationPlot["mass m 2 kg at 10 cm; spring m wall 50 N/m; damper m wall 1 N s/m", Automatic]	As a table ; Its equations
 simulate x' = x - x y; y' = x y - y; x(0) = 2; y(0) = 1	EquationsPlot["x' = x - x y; y' = x y - y; x(0) = 2; y(0) = 1", Automatic]	As a table
+simulate x' = -2x with x(0) = 5	EquationsPlot["x' = -2x with x(0) = 5", Automatic]	As a table
+simulate x'' + 4x = 0, x(0) = 1, x'(0) = 0	EquationsPlot["x'' + 4x = 0, x(0) = 1, x'(0) = 0", Automatic]	As a table
+x' = 3x with x(0) = 1 until t = 1	"x' = 3x with x(0) = 1 until t = 1"	Its course ; Its equations ; What is wrong with it
 when does car reach 100 m in mass car 1000 kg; force car 2000 N	WhenReaches["mass car 1000 kg; force car 2000 N", "car", Quantity[100, "m"], Automatic]	
 block diagram of step -> e -> pid 2 1 0 -> 1/(s^2+s) -> y; y -> -e	BlockDiagram["step -> e -> pid 2 1 0 -> 1/(s^2+s) -> y; y -> -e"]	What it does
 which parts can be simulated	SystemParts[]	
@@ -8,9 +11,32 @@ mass on a spring with friction 2 kg, 50 N/m, 1 kg/s	SpringMassMotion[Quantity[2,
 simulate a mass spring damper	SpringMassPlot[Quantity[1, "kg"], Quantity[20, "N/m"], Quantity[1, "kg/s"], Quantity[10, "cm"]]	
 show a mass on a spring with 2 kg and 300 N/m and friction 2 kg/s pulled 3 cm	SpringMassPlot[Quantity[2, "kg"], Quantity[300, "N/m"], Quantity[2, "kg/s"], Quantity[3, "cm"]]	
 heater with a switch at 20 °C and 22 °C	ThermostatPlot[Quantity[20, "°C"], Quantity[22, "°C"], Quantity[5, "degC"], Quantity[5, "kW"], Quantity[200, "W/K"], Quantity[5, "MJ/K"]]	Times
+thermostat 18 22	ThermostatNumbers[18, 22]	Times
+when does x reach 10 for x' = 2, x(0) = 0	WhenEquationsReach["x' = 2, x(0) = 0", "x", 10, Automatic]	
+a ball bounces back to half its height, dropped from 4 m, how high after 2 bounces	HalfBounce[Quantity[4, "m"], 1/2, 2]	
 heater with a switch at 20 and 22 degrees	ThermostatBetween[{Quantity[20, "degC"], Quantity[22, "degC"]}]	Times
+a tank with 1 m² area and 1 m water drains through a hole of 10 cm², how long	TankDrainTime[Quantity[1, "m²"], Quantity[1, "m"], Quantity[10, "cm²"]]	
 tank that fills and drains	TankPlot[Quantity[1, "L/s"], Quantity[5, "cm^2"], Quantity[1/2, "m^2"], Quantity[0, "m"]]	Level in the end
 simulate a leaking tank	LeakingTankPlot[Quantity[1, "m"], Quantity[5, "cm^2"], Quantity[1/2, "m^2"]]	
+bouncing ball from 10 m on the moon with e = 0.8	BouncingBallTimes[Quantity[10, "m"], 4/5, "Moon"]	Picture
+a ball is dropped from 10 m and keeps 80% of its speed at each bounce, when does it come to rest	BallKeepingSpeed[Quantity[10, "m"], 4/5]	
+a ball dropped from 2 m bounces back to 75% of the height each time, how high after 3 bounces	BounceHeight[Quantity[2, "m"], 3/4, 3]	
+a ball bounces back to 50% of its height, dropped from 4 m, how high after 2 bounces	BounceHeight[Quantity[4, "m"], 1/2, 2]	
+a car of 1500 kg at 20 m/s brakes with 6000 N, how long until it stops	StopUnderForce[Quantity[1500, "kg"], Quantity[20, "m/s"], Quantity[6000, "N"]]	
+a block slides at 3 m/s with friction 0.2, when does it stop	SlideToStop[Quantity[3, "m/s"], 1/5, Quantity[196133/20000, "m/s^2"]]	
+a hammer falls from 1.62 m on the moon	DropOn[Quantity[81/50, "m"], "moon"]	
+drop a ball from 20 m on Mars	DropOn[Quantity[20, "m"], "mars"]	
+a flywheel of 2 kg m² gets a torque of 10 N m, how fast after 5 s	SpinUp[Quantity[2, "kg*m²"], Quantity[10, "N*m"], Quantity[5, "s"]]	
+a tank of 100 L fills with 5 L/min and loses 2 L/min, when is it full	TankFillTime[Quantity[100, "L"], Quantity[5, "L/min"], Quantity[2, "L/min"], Quantity[0, "L"]]	
+tank 200 L in 10 L/min out 4 L/min	TankFillTime[Quantity[200, "L"], Quantity[10, "L/min"], Quantity[4, "L/min"], Quantity[0, "L"]]	
+a tank of 100 L gets 2 L/min and loses 5 L/min, when is it full	TankFillTime[Quantity[100, "L"], Quantity[2, "L/min"], Quantity[5, "L/min"], Quantity[0, "L"]]	
+coffee at 90 °C in a 20 °C room, cooling constant 0.05 per minute, when is it 60 °C	CoolingUntil[Quantity[90, "°C"], Quantity[20, "°C"], Quantity[1/20, "1/min"], Quantity[60, "°C"]]	
+terminal velocity of a skydiver of 80 kg with drag 0.25 v²	SteadyFall[Quantity[80, "kg"], Quantity[1/4, "kg/m"], Quantity[196133/20000, "m/s^2"]]	
+two tanks connected by a pipe, simulate the levels	ConnectedTanksPlot[Quantity[2, "m"], Quantity[0, "m"], Quantity[1, "m^2"], Quantity[1, "m^2"], Quantity[10, "cm^2"]]	
+a mass of 1 kg on a spring of 100 N/m with damping 2, pulled 0.1 m and released, simulate	PulledSpringPlot[Quantity[1, "kg"], Quantity[100, "N/m"], 2, Quantity[1/10, "m"]]	
+damped oscillator m=1 c=0.5 k=4	OscillatorMotion[1, 1/2, 4]	
+mass spring m=1 c=-0.5 k=4	OscillatorMotion[1, -1/2, 4]	
 simulate a bouncing ball	BouncingBallPlot[Quantity[1, "m"], 4/5]	Times
 swing of a pendulum 1 m released at 60 degrees	PendulumSwingPlot[Quantity[1, "m"], Quantity[60, "degrees"]]	
 simulate a dc motor starting up	MotorStartPlot[Quantity[12, "V"], Quantity[1, "ohm"], Quantity[1/20, "V*s"], Quantity[1/1000, "kg*m^2"]]	
+simulate a dc motor with 12 V, R = 1 ohm, k = 0.1	MotorOf[Quantity[12, "V"], Quantity[1, "ohm"], 1/10]	
