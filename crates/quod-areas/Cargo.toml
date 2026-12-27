@@ -20,6 +20,7 @@ area-colours = { path = "../../areas/colours" }
 area-computing = { path = "../../areas/computing" }
 area-constructions = { path = "../../areas/constructions" }
 area-controls = { path = "../../areas/controls" }
+area-curves = { path = "../../areas/curves" }
 area-documents = { path = "../../areas/documents" }
 area-earth = { path = "../../areas/earth" }
 area-electricity = { path = "../../areas/electricity" }
@@ -58,6 +59,7 @@ area-plots = { path = "../../areas/plots" }
 area-practice = { path = "../../areas/practice" }
 area-prices = { path = "../../areas/prices" }
 area-proofs = { path = "../../areas/proofs" }
+area-regions = { path = "../../areas/regions" }
 area-school = { path = "../../areas/school" }
 area-sheet = { path = "../../areas/sheet" }
 area-signals = { path = "../../areas/signals" }

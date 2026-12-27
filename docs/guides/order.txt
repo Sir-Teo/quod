@@ -29,6 +29,8 @@ lessons
 numerals
 geometry
 constructions
+regions
+curves
 vectors
 units
 mechanics
