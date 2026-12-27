@@ -670,33 +670,6 @@ fn eliminate_step(cx: &mut Cx, a: [&Expr; 3], b: [&Expr; 3], x: &Expr, y: &Expr)
     cx.step("PutBack", at(&raw(a), x, &v), eq(y, &w));
     Ok(())
 }
-/// Two equations without one of their letters, by the resultant.
-pub fn eliminate(cx: &mut Cx, a: &[Expr]) -> R {
-    let list = |e: &Expr| e.args_of("List").map_or(vec![e.clone()], <[Expr]>::to_vec);
-    let mut e: Vec<Expr> = vec![];
-    for q in a[0].args_of("And").map_or_else(|| list(&a[0]), <[Expr]>::to_vec) {
-        let Some([l, r]) = q.args_of("Equal") else { return cx.refuse(No::Input, "Give equations such as {x + y == 3, x - z == 1}") };
-        e.push(ask(cx, "Numerator[Together[ll - rr]]", &[("ll", l), ("rr", r)])?);
-    }
-    for x in list(&a[1]) {
-        if x.as_sym().is_none() {
-            return cx.refuse(No::Input, "Name the letters that are to go");
-        }
-        let (with, without): (Vec<Expr>, Vec<Expr>) = e.into_iter().partition(|e| e.contains(&x));
-        for p in &with {
-            polynomial(cx, p, &x)?;
-        }
-        e = without;
-        for p in with.iter().skip(1) {
-            let r = ask(cx, "Resultant[pp, qq, xx]", &[("pp", &with[0]), ("qq", p), ("xx", &x)])?;
-            e.push(ask(cx, "Factor[rr]", &[("rr", &r)])?);
-        }
-    }
-    e.retain(|e| !e.is_int(0));
-    cx.note("Every solution of the equations fulfils this. The other way round there may be a few more");
-    let mut e: Vec<Expr> = e.iter().map(|e| eq(e, &Expr::from(0))).collect();
-    Ok(match e.len() { 0 => Out::Done(Expr::bool(true)), 1 => Out::Eval(e.remove(0)), _ => Out::Eval(Expr::call("And", e)) })
-}
 /// The same done to both sides.
 pub fn sides(cx: &mut Cx, a: &[Expr], text: &str) -> R {
     let Some([l, r]) = a[0].args_of("Equal") else { return cx.refuse(No::Input, "Give an equation, such as 2 x == 6") };
