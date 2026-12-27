@@ -237,6 +237,19 @@ fn negative<T>(cx: &Cx, b: Bad) -> R<T> {
         Bad::None => cx.refuse(No::Undefined, "Nothing in this range fits the data at all, or the numbers are too small for a machine. Take the logarithm apart: a factor that has no unknown in it can be left out"),
     }
 }
+/// Two or three unknowns with no more digits than are known: a grid knows a hundredth of the spread, walks a tenth.
+fn known(cx: &mut Cx, a: &[Expr]) -> R<Known> {
+    let mut k = work(cx, a)?;
+    if k.each.len() > 1 && open(&a[1]).is_some_and(|v| !v[0].whole) {
+        for o in &mut k.each {
+            let step = 10f64.powf((o.sd * if k.basis == Basis::Sampled { 0.1 } else { 0.01 }).log10().floor());
+            if !(step > 0.0) { continue }
+            let r = (1.0 / step).round();
+            for x in [&mut o.mean, &mut o.sd, &mut o.lo, &mut o.mid, &mut o.hi] { *x = if r >= 1.0 { (*x * r).round() / r } else { (*x / step).round() * step } }
+        }
+    }
+    Ok(k)
+}
 /// The weights of all values of the unknowns, normed to 1.
 fn work(cx: &mut Cx, a: &[Expr]) -> R<Known> {
     let Some(v) = open(&a[1]) else { return cx.refuse(No::Input, "The unknowns are written as {{p, 0, 1}} or {{n, 4, 100, 1}}, at most three, with 1 at the end for whole numbers") };
@@ -285,17 +298,13 @@ fn told(cx: &mut Cx, a: &[Expr], k: &Known) {
     cx.rests_on(k.basis);
 }
 pub fn posterior(cx: &mut Cx, a: &[Expr]) -> R {
-    let k = work(cx, a)?;
+    let k = known(cx, a)?;
     told(cx, a, &k);
     let v = open(&a[1]).unwrap_or_default();
     let whole = v[0].whole;
     let mut rows = vec![];
     let mut says = vec![];
     for (u, o) in v.iter().zip(&k.each) {
-        // A grid in two or three directions knows a hundredth of the spread, walks a tenth: no digits beyond that
-        let step = 10f64.powf((o.sd * if k.basis == Basis::Sampled { 0.1 } else { 0.01 }).log10().floor());
-        let x = |x: f64| if v.len() > 1 && !whole && step > 0.0 { let r = (1.0 / step).round(); if r >= 1.0 { (x * r).round() / r } else { (x / step).round() * step } } else { x };
-        let o = &One { mean: x(o.mean), sd: x(o.sd), lo: x(o.lo), mid: x(o.mid), hi: x(o.hi), curve: vec![] };
         let n = |x: f64| if whole { Expr::from(x as i64) } else { Expr::real(x) };
         rows.push((format!("average of {}", u.x), Expr::real(o.mean)));
         rows.push((format!("standard deviation of {}", u.x), Expr::real(o.sd)));
@@ -311,7 +320,7 @@ pub fn posterior(cx: &mut Cx, a: &[Expr]) -> R {
     r
 }
 pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
-    let k = work(cx, a)?;
+    let k = known(cx, a)?;
     cx.rests_on(k.basis);
     let v = open(&a[1]).unwrap_or_default();
     let high = 34.0 * v.len() as f64 + 4.0;
