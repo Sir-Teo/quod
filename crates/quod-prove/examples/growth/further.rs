@@ -84,6 +84,12 @@ pub fn further(m: &mut Maker) {
             })
         });
     }
+    // ---------- a place below s and below 1 ----------
+    m.lemma("placeNear", "(all xa (=> (Pos xa) (some ub (& (Pos ub) (& (Pos (- xa ub)) (Pos (- 1 ub)))))))", |w, g| {
+        let goal = some("ub", &and(&pos(&name("ub")), &and(&pos(&minus(&x, &name("ub"))), &pos(&minus(&one, &name("ub"))))));
+        made(w, &goal, &times(&x, &inv(&plus(&one, &x))), &[&g[0]])
+    });
+    m.lemma("aboveOne", "(all xa (=> (Pos xa) (Pos (- 1 xa)) (Pos (- (inv xa) 1))))", |w, g| by(w, &[&g[0], &g[1]], &pos(&minus(&inv(&x), &one))));
     // ---------- a prime that divides a power divides its base ----------
     let shared = |t: &Term| some("ub", &and(&nat(&name("ub")), &eq(t, &times(&name("nb"), &name("ub")))));
     m.lemma("primePower", &format!("(all nb (all xa (all na (=> (prime nb) (Nat xa) (Nat na) {} {}))))", shared(&power(&x, &n)), shared(&x)), |w, g| {

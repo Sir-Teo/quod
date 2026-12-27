@@ -10119,6 +10119,149 @@ powThree50 im (<= 0 (- xa 2)) powThree49
 powThree51 ge na powThree50
 powThree ge xa powThree51
 
+# lemma placeNear: (all xa (=> (Pos xa) (some ub (& (Pos ub) (& (Pos (- xa ub)) (Pos (- 1 ub)))))))
+placeNear1 as (Pos xa)
+placeNear2 li 1
+placeNear3 sp posNn xa
+placeNear4 mp placeNear3 placeNear1
+placeNear5 sp posNnAdd 1 xa
+placeNear6 mp placeNear5 placeNear2 placeNear4
+placeNear7 sp posInv (+ 1 xa)
+placeNear8 mp placeNear7 placeNear6
+placeNear9 sp posMul xa (inv (+ 1 xa))
+placeNear10 mp placeNear9 placeNear1 placeNear8
+placeNear11 sp posReal xa
+placeNear12 mp placeNear11 placeNear1
+placeNear13 sp posReal 1
+placeNear14 mp placeNear13 placeNear2
+placeNear15 sp realNeg 1
+placeNear16 mp placeNear15 placeNear14
+placeNear17 ri (- 1) -1
+placeNear18 rw (fun ua (Real ua)) placeNear17 placeNear16
+placeNear19 sp realAdd 1 xa
+placeNear20 mp placeNear19 placeNear14 placeNear12
+placeNear21 sp posNotZero (+ 1 xa)
+placeNear22 mp placeNear21 placeNear6
+placeNear23 sp realInv (+ 1 xa)
+placeNear24 mp placeNear23 placeNear22 placeNear20
+placeNear25 sp realMul xa (inv (+ 1 xa))
+placeNear26 mp placeNear25 placeNear12 placeNear24
+placeNear27 sp realMul -1 (/ xa (+ 1 xa))
+placeNear28 mp placeNear27 placeNear18 placeNear26
+placeNear29 sp realAdd xa (- (/ xa (+ 1 xa)))
+placeNear30 mp placeNear29 placeNear12 placeNear28
+placeNear31 as (<= 0 (- (- xa (/ xa (+ 1 xa)))))
+placeNear32 sp inverse (+ 1 xa)
+placeNear33 mp placeNear32 placeNear22
+placeNear34 ri (* (+ 1 xa) (- (- xa (/ xa (+ 1 xa))))) (+ (- (^ xa 2)) (* xa (- (/ (+ 1 xa) (+ 1 xa)) 1)))
+placeNear35 rw (fun ua (= (* (+ 1 xa) (- (- xa (/ xa (+ 1 xa))))) (+ (- (^ xa 2)) (* xa (- ua 1))))) placeNear33 placeNear34
+placeNear36 ri (+ (- (^ xa 2)) (* xa (- 1 1))) (- (^ xa 2))
+placeNear37 rw (fun ua (= (* (+ 1 xa) (- (- xa (/ xa (+ 1 xa))))) ua)) placeNear36 placeNear35
+placeNear38 sp posNn (+ 1 xa)
+placeNear39 mp placeNear38 placeNear6
+placeNear40 sp nnMul (+ 1 xa) (- (- xa (/ xa (+ 1 xa))))
+placeNear41 mp placeNear40 placeNear39 placeNear31
+placeNear42 rw (fun ua (<= 0 ua)) placeNear37 placeNear41
+placeNear43 sp posMul xa xa
+placeNear44 mp placeNear43 placeNear1 placeNear1
+placeNear45 sp posNnAdd (* xa xa) (- (^ xa 2))
+placeNear46 mp placeNear45 placeNear44 placeNear42
+placeNear47 ri (- (* xa xa) (^ xa 2)) 0
+placeNear48 rw (fun ua (Pos ua)) placeNear47 placeNear46
+placeNear49 sp clash (Pos 0) False
+placeNear50 mp placeNear49 placeNear48 posZero
+placeNear51 im (<= 0 (- (- xa (/ xa (+ 1 xa))))) placeNear50
+placeNear52 sp posContrary (- xa (/ xa (+ 1 xa)))
+placeNear53 mp placeNear52 placeNear30 placeNear51
+placeNear54 sp realAdd 1 (- (/ xa (+ 1 xa)))
+placeNear55 mp placeNear54 placeNear14 placeNear28
+placeNear56 as (<= 0 (- (- 1 (/ xa (+ 1 xa)))))
+placeNear57 ri (* (+ 1 xa) (- (- 1 (/ xa (+ 1 xa))))) (+ -1 (* xa (- (/ (+ 1 xa) (+ 1 xa)) 1)))
+placeNear58 rw (fun ua (= (* (+ 1 xa) (- (- 1 (/ xa (+ 1 xa))))) (+ -1 (* xa (- ua 1))))) placeNear33 placeNear57
+placeNear59 ri (+ -1 (* xa (- 1 1))) -1
+placeNear60 rw (fun ua (= (* (+ 1 xa) (- (- 1 (/ xa (+ 1 xa))))) ua)) placeNear59 placeNear58
+placeNear61 sp nnMul (+ 1 xa) (- (- 1 (/ xa (+ 1 xa))))
+placeNear62 mp placeNear61 placeNear39 placeNear56
+placeNear63 rw (fun ua (<= 0 ua)) placeNear60 placeNear62
+placeNear64 sp posNnAdd 1 -1
+placeNear65 mp placeNear64 placeNear2 placeNear63
+placeNear66 ri (+ 1 -1) 0
+placeNear67 rw (fun ua (Pos ua)) placeNear66 placeNear65
+placeNear68 mp placeNear49 placeNear67 posZero
+placeNear69 im (<= 0 (- (- 1 (/ xa (+ 1 xa))))) placeNear68
+placeNear70 sp posContrary (- 1 (/ xa (+ 1 xa)))
+placeNear71 mp placeNear70 placeNear55 placeNear69
+placeNear72 sp andMake (Pos (- xa (/ xa (+ 1 xa)))) (Pos (- 1 (/ xa (+ 1 xa))))
+placeNear73 mp placeNear72 placeNear53 placeNear71
+placeNear74 sp andMake (Pos (/ xa (+ 1 xa))) (& (Pos (- xa (/ xa (+ 1 xa)))) (Pos (- 1 (/ xa (+ 1 xa)))))
+placeNear75 mp placeNear74 placeNear10 placeNear73
+placeNear76 sp someMake (fun ub (& (Pos ub) (& (Pos (- xa ub)) (Pos (- 1 ub))))) (/ xa (+ 1 xa))
+placeNear77 mp placeNear76 placeNear75
+placeNear78 im (Pos xa) placeNear77
+placeNear ge xa placeNear78
+
+# lemma aboveOne: (all xa (=> (Pos xa) (=> (Pos (- 1 xa)) (Pos (- (inv xa) 1)))))
+aboveOne1 as (Pos xa)
+aboveOne2 as (Pos (- 1 xa))
+aboveOne3 sp posInv xa
+aboveOne4 mp aboveOne3 aboveOne1
+aboveOne5 sp posReal xa
+aboveOne6 mp aboveOne5 aboveOne1
+aboveOne7 sp posNotZero xa
+aboveOne8 mp aboveOne7 aboveOne1
+aboveOne9 sp realInv xa
+aboveOne10 mp aboveOne9 aboveOne8 aboveOne6
+aboveOne11 li 1
+aboveOne12 sp posReal 1
+aboveOne13 mp aboveOne12 aboveOne11
+aboveOne14 sp realNeg 1
+aboveOne15 mp aboveOne14 aboveOne13
+aboveOne16 ri (- 1) -1
+aboveOne17 rw (fun ua (Real ua)) aboveOne16 aboveOne15
+aboveOne18 sp realMul -1 1
+aboveOne19 mp aboveOne18 aboveOne17 aboveOne13
+aboveOne20 sp realAdd (inv xa) (- 1)
+aboveOne21 mp aboveOne20 aboveOne10 aboveOne19
+aboveOne22 as (<= 0 (- (- (inv xa) 1)))
+aboveOne23 sp inverse xa
+aboveOne24 mp aboveOne23 aboveOne8
+aboveOne25 ri (* xa (- (- (inv xa) 1))) (- (+ -1 xa) (- (/ xa xa) 1))
+aboveOne26 rw (fun ua (= (* xa (- (- (inv xa) 1))) (- (+ -1 xa) (- ua 1)))) aboveOne24 aboveOne25
+aboveOne27 ri (- (+ -1 xa) (- 1 1)) (+ -1 xa)
+aboveOne28 rw (fun ua (= (* xa (- (- (inv xa) 1))) ua)) aboveOne27 aboveOne26
+aboveOne29 sp posNn xa
+aboveOne30 mp aboveOne29 aboveOne1
+aboveOne31 sp nnMul xa (- (- (inv xa) 1))
+aboveOne32 mp aboveOne31 aboveOne30 aboveOne22
+aboveOne33 rw (fun ua (<= 0 ua)) aboveOne28 aboveOne32
+aboveOne34 li 1/2
+aboveOne35 sp posMul 1/2 xa
+aboveOne36 mp aboveOne35 aboveOne34 aboveOne1
+aboveOne37 sp posMul (* 1/2 xa) (- 1 xa)
+aboveOne38 mp aboveOne37 aboveOne36 aboveOne2
+aboveOne39 sp posMul 1/2 (- 1 xa)
+aboveOne40 mp aboveOne39 aboveOne34 aboveOne2
+aboveOne41 sp posMul (* 1/2 (- 1 xa)) (- 1 xa)
+aboveOne42 mp aboveOne41 aboveOne40 aboveOne2
+aboveOne43 sp posAdd (* 1/2 xa (- 1 xa)) (* 1/2 (- 1 xa) (- 1 xa))
+aboveOne44 mp aboveOne43 aboveOne38 aboveOne42
+aboveOne45 sp posNn 1/2
+aboveOne46 mp aboveOne45 aboveOne34
+aboveOne47 sp nnMul 1/2 (+ -1 xa)
+aboveOne48 mp aboveOne47 aboveOne46 aboveOne33
+aboveOne49 sp posNnAdd (+ (* 1/2 xa (- 1 xa)) (* 1/2 (- 1 xa) (- 1 xa))) (* 1/2 (+ -1 xa))
+aboveOne50 mp aboveOne49 aboveOne44 aboveOne48
+aboveOne51 ri (+ (* 1/2 xa (- 1 xa)) (* 1/2 (- 1 xa) (- 1 xa)) (* 1/2 (+ -1 xa))) 0
+aboveOne52 rw (fun ua (Pos ua)) aboveOne51 aboveOne50
+aboveOne53 sp clash (Pos 0) False
+aboveOne54 mp aboveOne53 aboveOne52 posZero
+aboveOne55 im (<= 0 (- (- (inv xa) 1))) aboveOne54
+aboveOne56 sp posContrary (- (inv xa) 1)
+aboveOne57 mp aboveOne56 aboveOne21 aboveOne55
+aboveOne58 im (Pos (- 1 xa)) aboveOne57
+aboveOne59 im (Pos xa) aboveOne58
+aboveOne ge xa aboveOne59
+
 # lemma primePower: (all nb (all xa (all na (=> (prime nb) (=> (Nat xa) (=> (Nat na) (=> (some ub (& (Nat ub) (= (^ xa na) (* nb ub)))) (some ub (& (Nat ub) (= xa (* nb ub)))))))))))
 primePower1 as (prime nb)
 primePower2 as (Nat xa)

@@ -17,7 +17,7 @@ pub(super) fn powers_in(t: &Term, out: &mut Vec<(Term, Term)>) {
     }
 }
 /// The numbers n for which f(n) stands in t, outside of what is bound
-fn calls_in(t: &Term, f: &Term, out: &mut Vec<Term>) {
+pub(super) fn calls_in(t: &Term, f: &Term, out: &mut Vec<Term>) {
     if let Node::Apply(a, b) = t.node() {
         if a == f && !out.contains(b) { out.push(b.clone()); }
         calls_in(a, f, out);
@@ -159,7 +159,7 @@ impl Prover<'_, '_> {
         let g = self.w.rule_rw("ua", &eq(&l, &f.apply(&u)), &e, &r);
         self.know(&g);
     }
-    fn power(&mut self, b: &Term, n: &Term) -> Option<()> {
+    pub(super) fn power(&mut self, b: &Term, n: &Term) -> Option<()> {
         let mut a = Atoms::default();
         let p = a.poly(n)?;
         let c = p.terms().find(|t| t.0.iter().all(|e| *e == 0)).map_or(0, |t| t.1.to_i64().unwrap_or(-1));

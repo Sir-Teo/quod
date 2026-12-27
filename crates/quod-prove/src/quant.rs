@@ -93,7 +93,7 @@ impl Form {
     }
     /// What stands below a line is not 0. That is said where the last of its letters is, and shown if it was not said by the typed
     /// sentence. The first list: what was added to a `for every`, which makes the statement say less
-    fn with_conditions(&self) -> (Form, Vec<Claim>) {
+    pub(crate) fn with_conditions(&self) -> (Form, Vec<Claim>) {
         let mut below: Vec<Expr> = vec![];
         self.each(&mut |c| for e in c.formulas() { e.any(&mut |t| {
             if let (Some("Power"), [b, n]) = (t.head_name(), t.args()) { if n.as_i64().is_some_and(|n| n <= 0) && b.as_rat().is_none() && !below.contains(b) { below.push(b.clone()); } }
@@ -139,9 +139,21 @@ impl Form {
         let mut said: Vec<String> = vec![];
         if barred { said.push("|t| < d says that t lies between -d and d.".into()); }
         if notes.is_empty() { said.push("Write down what the words mean. Then the conditions say it already.".into()); }
-        said.extend(notes.iter().map(|n| light(&crate::with_names(n, &map))));
+        // F stands for n! in the file
+        let factorials: Vec<String> = by.sums().iter().filter(|s| s.0.head_name() == Some(FACTORIAL)).map(|s| format!("{}[", s.1.name)).collect();
+        said.extend(notes.iter().map(|n| light(&crate::with_names(&factorials.iter().fold(n.clone(), |n, f| with_mark(&n, f)), &map))));
         accept(&w, &self.say(), &[], &[], &c, means.as_ref(), can.as_ref(), None, said)
     }
+}
+/// F[n] as n!, F[n + 1] as (n + 1)!
+fn with_mark(text: &str, f: &str) -> String {
+    let mut out = text.to_string();
+    while let Some(k) = out.find(f) {
+        let Some(end) = out[k..].find(']').map(|e| k + e) else { break };
+        let of = out[k + f.len()..end].to_string();
+        out.replace_range(k..=end, &if of.chars().all(char::is_alphanumeric) { format!("{of}!") } else { format!("({of})!") });
+    }
+    out
 }
 /// `|t| < d` without the bars. None if a bar or a root stays
 fn unbarred(c: &Claim) -> Option<Claim> {

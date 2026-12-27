@@ -479,7 +479,7 @@ pub fn value(e: &Expr, at: &Values) -> Option<Rat> {
         // All other values of these two at fractions are no fractions
         EXP => value(&a[0], at)?.is_zero().then(|| Rat::from(1)),
         LOG => value(&a[0], at)?.is_one().then(Rat::zero),
-        FACTORIAL => { let n = value(&a[0], at)?.to_i64().filter(|n| (0..=400).contains(n))?; (2..=n).try_fold(Rat::from(1), |s, k| small(&s * &k.into())) }
+        FACTORIAL => { let n = value(&a[0], at)?.to_i64().filter(|n| (0..=500).contains(n))?; (2..=n).try_fold(Rat::from(1), |s, k| small(&s * &k.into())) }
         DOTS => {
             let [k, from, to] = a[1].args() else { return None };
             let (from, to) = (from.as_i64()?, value(to, at)?.to_i64()?);
