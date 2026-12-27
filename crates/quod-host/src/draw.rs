@@ -123,7 +123,7 @@ pub fn svg(e: &Expr, width: f64, words: &dyn Fn(&Expr) -> String) -> Option<Stri
                 None => _ = write!(s, " data-step=\"{:.2}\"", one * sx.min(sy)),
             }
         }
-        _ = write!(s, "><title>{}</title><circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"22\" fill=\"transparent\"/><circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"{r}\" {look} stroke-width=\"2\"/></g>", escaped(&mark(h, "say").and_then(|e| told(e, words)).unwrap_or("A point that can be moved".into())));
+        _ = write!(s, "><title>{}</title><circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"30\" fill=\"transparent\"/><circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"{r}\" {look} stroke-width=\"2\"/></g>", escaped(&mark(h, "say").and_then(|e| told(e, words)).unwrap_or("A point that can be moved".into())));
     }
     Some(s + "</svg>")
 }
@@ -251,7 +251,7 @@ fn held<'e>(rules: &'e Expr, name: &str) -> Option<&'e Expr> {
 }
 /// The call that draws the picture again after a change: `"#"` is its first argument, `"#2"` the second and so on, and a
 /// name is one of its options. `"about"` is no part of it: see [`about`]. `"call" -> Hold[...]` names the call that all of this
-/// is meant for, where a picture was asked for with a call that only hands it on.
+/// is meant for, where a picture was asked for with a call that only hands it on. `None` if the rules name nothing to change.
 pub fn redraw(call: &Expr, rules: &Expr) -> Option<Expr> {
     let own = held(rules, "call");
     let call = own.unwrap_or(call);
@@ -266,6 +266,7 @@ pub fn redraw(call: &Expr, rules: &Expr) -> Option<Expr> {
             None => {
                 let option = Expr::call("Rule", vec![Expr::sym(r[0].as_str()?), r[1].clone()]);
                 match a.iter_mut().find(|x| x.args_of("Rule").is_some_and(|x| x[0] == option.args()[0])) { Some(x) => *x = option, None => a.push(option) }
+                changed = true;
             }
         }
     }
