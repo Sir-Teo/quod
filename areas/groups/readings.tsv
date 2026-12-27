@@ -32,7 +32,7 @@ draw the cube after R U R' U'	CubePicture["R U R' U'"]
 solve the 8 puzzle 1 2 3 4 5 6 0 7 8	SlidingSolution[{1, 2, 3, 4, 5, 6, 0, 7, 8}]	
 solve the 8 puzzle 1 2 3 0 4 6 7 5 8	SlidingSolution[{1, 2, 3, 0, 4, 6, 7, 5, 8}]	
 how many ways can you paint the faces of a cube with 3 colours	ColouringCount[{"cube", "faces"}, 3, "Any"]	The sum
-how many necklaces with 6 beads and 3 colors	RingColourings[6, 3, False]	
+how many necklaces with 6 beads and 3 colors	ColouringCount[{"necklace", 6}, 3, "Any"]	The sum
 how many bracelets with 6 beads using 3 colours	ColouringCount[{"bracelet", 6}, 3, "Any"]	The sum
 in how many ways can a 3x3 grid be coloured with 2 colours	ColouringCount[{"board", 3, 3}, 2, "Any"]	The sum
 how many ways to paint the faces of a cube using exactly 2 colours	ColouringCountAll[{"cube", "faces"}, 2]	
@@ -85,7 +85,7 @@ centre of Q8	GroupCenter[DicyclicGroup[2]]
 conjugacy classes of S3	ConjugacyClasses[SymmetricGroup[3]]	
 how many conjugacy classes does S4 have	ConjugacyClassCount[SymmetricGroup[4]]	
 number of conjugacy classes of S10	ConjugacyClassCount[SymmetricGroup[10]]	
-orders of the elements of S3	ElementOrders[SymmetricGroup[3]] ; Permutations[GroupElements[SymmetricGroup[3]]]	How many
+orders of the elements of S3	ElementOrders[SymmetricGroup[3]]	
 order of 3 in Z12	ElementOrder[3, CyclicGroup[12]]	
 order of 2 in U(9)	ElementOrder[2, UnitGroup[9]]	
 inverse of 3 in Z12	ElementInverse[3, CyclicGroup[12]]	

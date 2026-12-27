@@ -143,7 +143,7 @@ pub fn sentence(t: &str) -> Option<Expr> {
     let cards = ["a standard deck of 52 cards", "a deck of 52 cards", "a standard deck of cards", "a deck of cards", "a pack of cards", "a standard deck", "a deck"].iter().find(|w| low.contains(**w));
     let q = Q::new(&cards.map_or(t.into(), |w| low.replace(w, "52 cards")));
     // A chance is another question
-    if q.w.len() > 45 || q.has("probability|chance|chances|odds|likely|likelihood|average|expected|long|cost|percent|years|minutes|hours|days") { return None }
+    if q.w.len() > 45 || q.has("mod|modulo|show|probability|chance|chances|odds|likely|likelihood|average|expected|long|cost|percent|years|minutes|hours|days") { return None }
     INTENTS.iter().find_map(|f| {
         let mut q = q.clone();
         f(&mut q).filter(|_| q.finished())

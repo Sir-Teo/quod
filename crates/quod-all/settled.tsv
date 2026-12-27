@@ -92,3 +92,4 @@ generators	groups	domains	the generators of Z_12 are 1, 5, 7 and 11 in every boo
 inverse	groups	colours	(1 2 3) with spaces and no commas is a cycle; a colour has a name, a # or commas
 coordinates	tensors	maps	the metric or the Christoffel symbols of polar coordinates are asked, and not where a town lies
 l	motionlaws	equations	a formula for L with speeds in it, L = m x'^2/2 - k x^2/2, is a Lagrangian, and its equations of motion are wanted
+orders	groups	lists	The orders of the elements are how often each has to be used, and not lists of them in every order
