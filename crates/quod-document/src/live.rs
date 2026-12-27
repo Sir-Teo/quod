@@ -143,7 +143,9 @@ fn input(e: &Expr, start: Option<&Expr>, idle: &mut Vec<String>) -> Result<Contr
     let name = moved(&a[0]).ok_or_else(|| format!("{h}[Dynamic[a], ...] moves one letter, and {} is none", a[0].args()[0]))?;
     if a[0].len() > 1 { return Err(format!("Dynamic[{name}, ...] with something to be done at each change is not supported yet; {h}[Dynamic[{name}], ...] sets {name} and nothing else")) }
     let n = a.iter().position(|x| rule(x).is_some()).unwrap_or(a.len());
-    idle.extend(a[n..].iter().filter_map(rule).map(|r| r.0.to_string()));
+    // What a field is for, for those who hear the page and do not see what stands beside it
+    let hint = a[n..].iter().filter_map(rule).find(|r| h == "InputField" && r.0.is_sym("FieldHint")).map(|r| words(r.1));
+    idle.extend(a[n..].iter().filter_map(rule).map(|r| r.0.to_string()).filter(|r| hint.is_none() || r != "FieldHint"));
     let rest = &a[1..n];
     let value = start.map(text);
     let how = |t: &str| format!("Write it as {h}[Dynamic[{name}]{t}]");
@@ -165,7 +167,7 @@ fn input(e: &Expr, start: Option<&Expr>, idle: &mut Vec<String>) -> Result<Contr
         ("Checkbox", _) => return Err(how("")),
         _ => return Err(how("")),
     };
-    Ok(c)
+    Ok(match hint { Some(label) => Control { label, ..c }, None => c })
 }
 /// `n = n + 1; m = 0` and `n++` as letters with their next values, in the letters as they were before the click.
 fn action(e: &Expr, known: &dyn Fn(&str) -> bool) -> Result<Vec<(String, Expr)>, String> {

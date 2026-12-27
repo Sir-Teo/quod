@@ -79,6 +79,10 @@ pub fn next(cx: &mut Cx, a: &[Expr]) -> R<Out> {
         None => cx.refuse(No::Undefined, "This is the last lesson that there is"),
     }
 }
+/// A field for an answer, with the name that a screen reader says
+fn field(typed: &Expr, name: String) -> Expr {
+    Expr::call("InputField", vec![Expr::call("Dynamic", vec![typed.clone()]), Expr::sym("String"), Expr::call("Rule", vec![Expr::sym("FieldHint"), text(name)])])
+}
 pub fn lesson(cx: &mut Cx, a: &[Expr]) -> R<Out> {
     let s = sheet(cx, a, true)?;
     let (mut first, mut v) = (vec![], head(s));
@@ -90,7 +94,7 @@ pub fn lesson(cx: &mut Cx, a: &[Expr]) -> R<Out> {
         let more = Expr::call("Set", vec![help.clone(), Expr::call("Plus", vec![help.clone(), Expr::from(1)])]);
         first.extend([Expr::call("Set", vec![typed.clone(), Expr::str("")]), Expr::call("Set", vec![help.clone(), Expr::from(0)])]);
         v.push(text(format!("{k}. {}", t.text)));
-        v.push(Expr::call("Row", vec![Expr::list(vec![Expr::call("InputField", vec![live(typed.clone()), Expr::sym("String")]), Expr::call("Button", vec![text(format!("Help with {k}")), more])]), Expr::str("  ")]));
+        v.push(Expr::call("Row", vec![Expr::list(vec![field(&typed, format!("Answer to task {k}")), Expr::call("Button", vec![text(format!("Help with {k}")), more])]), Expr::str("  ")]));
         v.push(live(Expr::call("LessonMark", vec![Expr::str(s.name), Expr::from(k), typed, help])));
     }
     v.push(italic(DRAFT));
@@ -213,7 +217,7 @@ pub fn try_first(cx: &mut Cx, a: &[Expr]) -> R<Out> {
     let (typed, help) = (Expr::sym("typed"), Expr::sym("help"));
     let live = |e: Expr| Expr::call("Dynamic", vec![e]);
     let set = |l: &Expr, v: Expr| Expr::call("Set", vec![l.clone(), v]);
-    let row = Expr::call("Row", vec![Expr::list(vec![Expr::call("InputField", vec![live(typed.clone()), Expr::sym("String")]), Expr::call("Button", vec![Expr::str("Help"), set(&help, Expr::call("Plus", vec![help.clone(), Expr::from(1)]))])]), Expr::str("  ")]);
+    let row = Expr::call("Row", vec![Expr::list(vec![field(&typed, "Your answer".into()), Expr::call("Button", vec![Expr::str("Help"), set(&help, Expr::call("Plus", vec![help.clone(), Expr::from(1)]))])]), Expr::str("  ")]);
     let body = Expr::call("Column", vec![Expr::list(vec![a[0].clone(), row, live(Expr::call("TryMark", vec![a[1].clone(), typed.clone(), a[2].clone(), help.clone()]))])]);
     cx.note("The answer is locked and not secret: it stands in the text of this input, and in a notebook that holds it");
     Ok(Out::Done(Expr::call("DynamicModule", vec![Expr::list(vec![set(&typed, Expr::str("")), set(&help, Expr::from(0))]), body])))

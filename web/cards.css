@@ -228,8 +228,8 @@ mtd { padding: .2em .5em; }
 .layout progress { width: 220px; max-width: 60vw; accent-color: var(--s1); vertical-align: middle; }
 .qb-fold > summary { cursor: pointer; padding: .3em 0; } .qb-fold > summary > * { display: inline; }
 .qb-fold > :not(summary) { padding: 0 0 .5em 1.1em; }
-td > .qb-input > .knob > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-td > .qb-input > .knob { grid-template-columns: minmax(80px, 300px) 8ch 34px; } td > .qb-input > .knob:not(.slider) { grid-template-columns: max-content; }
+td > .qb-input > .knob > label, .qb-input > .knob.field.long > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+td > .qb-input > .knob { grid-template-columns: minmax(80px, 300px) 8ch 34px; } td > .qb-input > .knob:not(.slider), .qb-input > .knob.field.long { grid-template-columns: max-content; }
 @media (max-width: 620px) { .knob { grid-template-columns: minmax(20px, max-content) minmax(60px, 1fr) 6ch 34px; gap: 10px; } .knob.long.slider, :has(> * > .qb-input > .knob.long) > * > .qb-input > .knob.slider { grid-template-columns: minmax(60px, 1fr) 6ch 34px; row-gap: 0; } .qb-column:has(> * > .qb-input > .knob.long), :has(> * > .qb-input > .knob.long) > :has(> .qb-input) { width: 100%; } :has(> * > .qb-input > .knob.long) > * > .qb-input > .knob.slider > label, .knob.long.slider > label { grid-column: 1 / -1; } .layout .qb-grid:not(.qb-lines):has(td > math):has(td.qb-long) td { display: block; } td > .qb-input > .knob { grid-template-columns: minmax(70px, 1fr) 6ch 34px; } }
 @media (pointer: coarse) { .choices button, .qb-press, .knob select { min-height: 40px; } }
 @media print { .knob .icon { display: none; } }
