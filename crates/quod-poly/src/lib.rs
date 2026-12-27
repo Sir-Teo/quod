@@ -1,7 +1,7 @@
 //! Exact polynomial algebra over the rationals: arithmetic, GCD, factorization, Gröbner bases.
 #![forbid(unsafe_code)]
 mod factor;
-mod groebner;
+pub mod groebner;
 mod modp;
 pub mod convert;
 pub mod dense;
@@ -9,7 +9,7 @@ pub mod finite;
 pub mod linear;
 pub mod sparse;
 pub use factor::{factor, factor_full, squarefree};
-pub use groebner::groebner;
+pub use groebner::{groebner, Basis, Order};
 
 use quod_num::{work, Int, Integers, Rat, Ring, SmallInts};
 use sparse::{Key, Layout, Sparse};
