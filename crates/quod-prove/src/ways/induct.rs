@@ -115,7 +115,7 @@ impl Prover<'_, '_> {
         let sized = |me: &mut Self, t: &Term, nt: &crate::write::Fact| for g in &sizes { let g = me.w.rule_sp(g, &[t]); let g = me.w.rule_mp(&g, &[nt]); me.know(&g); };
         sized(self, &t, &nk);
         // From 0 on every value is a number, and is worked out
-        let mut value = self.cx.iter().find(|e| t == number(0) && e.says.of::<2>("=").is_some_and(|[l, _]| *l == f.apply(&t))).cloned().and_then(|e| if e.says.split().1[1].as_number().is_some() { Some(e) } else { let v = self.as_value(&e)?; self.know(&v); Some(v) });
+        let mut value = self.cx.iter().find(|e| t == number(0) && e.says.of::<2>("=").is_some_and(|[l, r]| *l == f.apply(&t) && !r.has(f))).cloned().and_then(|e| if e.says.split().1[1].as_number().is_some() { Some(e) } else { let v = self.as_value(&e)?; self.know(&v); Some(v) });
         for _ in 0..c {
             let g = self.w.rule_sp(rule, &[&t]);
             let g = self.w.rule_mp(&g, &[&nk]);
@@ -159,7 +159,7 @@ impl Prover<'_, '_> {
     }
     /// f(3) for a function with a rule, from f(0) on
     pub(super) fn value_of(&mut self, f: &Term, n: &Term) -> Option<()> {
-        let rule = self.cx.iter().find(|r| r.says.binds("all").is_some_and(|(_, b)| b.of::<2>("=>").is_some_and(|[_, e]| e.of::<2>("=").is_some_and(|[l, _]| matches!(l.node(), Node::Apply(g, _) if g == f)))))?.clone();
+        let rule = self.cx.iter().find(|r| r.says.binds("all").is_some_and(|(_, b)| b.of::<2>("=>").is_some_and(|[_, e]| e.of::<2>("=").is_some_and(|[l, _]| matches!(l.node(), Node::Apply(g, k) if g == f && k.of::<2>("+").is_some_and(|[_, o]| *o == number(1)))))))?.clone();
         self.sum(f, &rule, n, &[])
     }
     /// f(s) = f(t), where s and t are the same number

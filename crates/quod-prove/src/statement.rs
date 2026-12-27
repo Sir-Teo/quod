@@ -62,6 +62,7 @@ pub const FACTORIAL: &str = "Factorial";
 /// e^t and ln t for real numbers
 pub const EXP: &str = "Exp";
 pub const LOG: &str = "Log";
+pub const ANGLES: [&str; 3] = ["Sin", "Cos", "Tan"];
 
 impl Rel {
     pub fn sign(self) -> &'static str { match self { Rel::Eq => "=", Rel::Ne => "≠", Rel::Lt => "<", Rel::Le => "≤", Rel::Gt => ">", Rel::Ge => "≥" } }
@@ -85,7 +86,7 @@ pub fn say(e: &Expr) -> String {
         let n = &t.args()[1];
         let whole = n.as_sym().is_some() || n.as_i64().is_some_and(|n| n >= 0);
         Some(Expr::sym(&if whole { format!("({})^{}", say(&t.args()[0]), say(n)) } else { format!("({})^({})", say(&t.args()[0]), say(n)) }))
-    } else if let Some([a]) = t.args_of(EXP) { Some(Expr::sym(&if a.is_int(1) { "e".into() } else if a.as_sym().is_some() || a.as_i64().is_some_and(|n| n >= 0) { format!("e^{}", say(a)) } else { format!("e^({})", say(a)) })) } else if let Some([a]) = t.args_of(LOG) { Some(Expr::sym(&format!("ln({})", say(a)))) } else if let Some([a]) = t.args_of("Sqrt") { Some(Expr::sym(&format!("√({})", say(a)))) } else if let Some([a]) = t.args_of("Abs") { Some(Expr::sym(&format!("|{}|", say(a)))) } else { t.args_of(DOTS).and_then(|a| a[2].as_str().map(|s| Expr::sym(&format!("({s})")))) };
+    } else if let Some([a]) = t.args_of(EXP) { Some(Expr::sym(&if a.is_int(1) { "e".into() } else if a.as_sym().is_some() || a.as_i64().is_some_and(|n| n >= 0) { format!("e^{}", say(a)) } else { format!("e^({})", say(a)) })) } else if let Some((w, a)) = ANGLES.iter().zip(["sin", "cos", "tan"]).find_map(|(h, w)| Some((w, t.args_of(h)?))) { Some(Expr::sym(&format!("{w}({})", say(a.first()?)))) } else if let Some([a]) = t.args_of(LOG) { Some(Expr::sym(&format!("ln({})", say(a)))) } else if let Some([a]) = t.args_of("Sqrt") { Some(Expr::sym(&format!("√({})", say(a)))) } else if let Some([a]) = t.args_of("Abs") { Some(Expr::sym(&format!("|{}|", say(a)))) } else { t.args_of(DOTS).and_then(|a| a[2].as_str().map(|s| Expr::sym(&format!("({s})")))) };
     let mut t = quod_expr::powers(&e.rebuild_with(&typed, &mut |t| t).to_string()).replace(" == ", " = ");
     // A sum with dots alone on its side needs no bracket
     if e.args_of(DOTS).is_some() { while outer(&t) { t = t[1..t.len() - 1].into(); } }
@@ -257,9 +258,11 @@ pub(crate) struct Lower {
     k: Option<Arc<str>>,
     /// The letter for `there is a whole k`. No such sentence stands inside another, so one letter does for all
     bound: Option<Arc<str>>,
+    /// Sine and cosine. Only who supposes something of them can use them
+    turns: Option<(Term, Term)>,
 }
 impl Lower {
-    pub fn new(taken: Vec<Arc<str>>) -> Lower { Lower { taken, sums: vec![], roots: vec![], curves: vec![], k: None, bound: None } }
+    pub fn new(taken: Vec<Arc<str>>) -> Lower { Lower { taken, sums: vec![], roots: vec![], curves: vec![], k: None, bound: None, turns: None } }
     /// All letters with their kinds, the functions last
     pub fn letters(&self) -> Vec<(Arc<str>, String)> {
         let functions: Vec<&Arc<str>> = self.sums.iter().map(|s| &s.1.name).chain(self.curves.iter().map(|c| &c.0)).collect();
@@ -329,6 +332,7 @@ impl Lower {
             }
             (EXP, [t]) => { let t = self.term(t)?; Some(self.curve(false)?.apply(&t)) }
             (LOG, [t]) => { let t = self.term(t)?; Some(self.curve(true)?.apply(&t)) }
+            ("Sin" | "Cos", [t]) => { let t = self.term(t)?; let (s, c) = self.turns.as_ref()?; Some(if h.is_sym("Sin") { s } else { c }.apply(&t)) }
             // n! is the function with F(0) = 1 and F(k + 1) = (k + 1) F(k)
             (FACTORIAL, [n]) => {
                 let n = self.term(n)?;
@@ -415,8 +419,15 @@ pub fn may_be_letter(n: &str) -> bool {
 }
 impl Statement {
     /// None if a part of it has no form in the file yet
-    pub fn lower(&self, any: bool) -> Option<Lowered> {
+    pub fn lower(&self, any: bool) -> Option<Lowered> { self.lower_with(any, Lower::new(self.letters.iter().map(|l| l.name.clone()).collect())) }
+    /// The same with a sine S and a cosine C
+    pub fn lower_angles(&self) -> Option<(Lowered, Term, Term)> {
         let mut l = Lower::new(self.letters.iter().map(|l| l.name.clone()).collect());
+        let (s, c) = (name(&l.fresh(&["S", "T", "U", "V"])?), name(&l.fresh(&["C", "D", "W", "B"])?));
+        l.turns = Some((s.clone(), c.clone()));
+        Some((self.lower_with(false, l)?, s, c))
+    }
+    fn lower_with(&self, any: bool, mut l: Lower) -> Option<Lowered> {
         let given = self.given.iter().map(|c| l.claim(c)).collect::<Option<Vec<_>>>()?;
         let claim = l.claim(&self.claim)?;
         let sorts = self.letters.iter().filter_map(|x| {
@@ -492,7 +503,7 @@ pub fn value(e: &Expr, at: &Values) -> Option<Rat> {
     }
 }
 /// The value with floating numbers, good enough to know where to look
-fn rough(e: &Expr, at: &Values) -> Option<f64> {
+pub(crate) fn rough(e: &Expr, at: &Values) -> Option<f64> {
     if let Some(v) = value(e, at) { return Some(v.to_f64()) }
     let a: Vec<f64> = e.args().iter().map(|a| rough(a, at)).collect::<Option<_>>()?;
     let v = match (e.head_name()?, &a[..]) {
@@ -503,6 +514,9 @@ fn rough(e: &Expr, at: &Values) -> Option<f64> {
         ("Abs", [t]) => t.abs(),
         (EXP, [t]) => t.exp(),
         (LOG, [t]) if *t > 0.0 => t.ln(),
+        ("Sin", [t]) => t.sin(),
+        ("Cos", [t]) => t.cos(),
+        ("Tan", [t]) => t.tan(),
         _ => return None,
     };
     v.is_finite().then_some(v)

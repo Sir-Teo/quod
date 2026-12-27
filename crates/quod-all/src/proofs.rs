@@ -297,6 +297,7 @@ fn page(s: &System, t: &str, j: Judged) -> Page {
             }
         }
         Outcome::Fails(how) => p.answer = answer("False", vec![how.as_str().into()], Grade::EXACT, "Worked out exactly. One case where it fails is enough", vec![]),
+        Outcome::Apart(how) => p.answer = answer("False", vec![how.as_str().into()], Grade::CHECKED, "Worked out with rounded values. The two sides are much further apart than the rounding can explain", vec![]),
         Outcome::DoesNotFollow { given, values, says } => {
             p.answer = answer("Does not follow", vec![format!("For {values}: {says}").into()], Grade::EXACT, "These numbers fit everything named below, and the statement is wrong for them", vec![]);
             rests_on(&mut p, given);

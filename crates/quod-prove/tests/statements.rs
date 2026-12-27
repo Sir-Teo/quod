@@ -16,7 +16,7 @@ fn word(o: &Outcome) -> &'static str {
         Outcome::Proved(_) => "proved",
         Outcome::TrueIf(..) => "true if",
         Outcome::Follows(..) => "follows",
-        Outcome::False(..) | Outcome::Fails(_) | Outcome::Tried(false, _) => "false",
+        Outcome::False(..) | Outcome::Fails(_) | Outcome::Apart(_) | Outcome::Tried(false, _) => "false",
         Outcome::DoesNotFollow { .. } => "does not follow",
         Outcome::Shown(..) | Outcome::Tried(true, _) => "shown",
         Outcome::Refuted(..) => "refuted",

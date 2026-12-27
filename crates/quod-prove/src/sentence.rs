@@ -422,7 +422,7 @@ fn two_ways(t: &str) -> Option<(String, String)> {
             } else if b.get(j).is_some_and(char::is_ascii_digit) { while b.get(j).is_some_and(|c| c.is_ascii_digit() || *c == '.') { j += 1 } } else {
                 while b.get(j).is_some_and(|c| c.is_alphabetic()) { j += 1 }
                 // A function with its bracket is one factor, `xy` are two
-                if j - start > 1 { if ["sqrt", "ln", "log", "exp"].contains(&text(&b[start..j]).to_ascii_lowercase().as_str()) && b.get(j) == Some(&'(') { let mut d = 0; while j < b.len() { d += match b[j] { '(' => 1, ')' => -1, _ => 0 }; j += 1; if d == 0 { break } } } else { j = start + 1 } }
+                if j - start > 1 { if ["sqrt", "ln", "log", "exp", "sin", "cos", "tan"].contains(&text(&b[start..j]).to_ascii_lowercase().as_str()) && b.get(j) == Some(&'(') { let mut d = 0; while j < b.len() { d += match b[j] { '(' => 1, ')' => -1, _ => 0 }; j += 1; if d == 0 { break } } } else { j = start + 1 } }
             }
             if j > start && b.get(j) == Some(&'^') { j += 1; let mut d = 0; while j < b.len() && (d > 0 || b[j].is_alphanumeric() || b[j] == '(') { d += match b[j] { '(' => 1, ')' => -1, _ => 0 }; j += 1; if d == 0 && !b.get(j).is_some_and(|c| c.is_ascii_digit()) { break } } }
             j
@@ -996,7 +996,7 @@ fn check(e: &Expr) -> Got<()> {
     match (e.head_name(), e.args()) {
         (Some("Plus" | "Times"), a) => a.iter().try_for_each(check),
         (Some("Power"), [b, n]) => { check(b)?; if n.as_rat().is_some_and(|r| !r.is_int()) { return Err(Stop::Word(quod_expr::powers(&e.to_string()))) } check(n) }
-        (Some("Sqrt" | "Abs" | FACTORIAL | EXP | LOG), [a]) => check(a),
+        (Some("Sqrt" | "Abs" | FACTORIAL | EXP | LOG | "Sin" | "Cos" | "Tan"), [a]) => check(a),
         (Some(DOTS), [t, r, _]) => { check(t)?; r.args().iter().try_for_each(check) }
         (Some(h), _) => Err(Stop::Word(h.to_ascii_lowercase())),
         _ => Err(Stop::Word(e.to_string())),
