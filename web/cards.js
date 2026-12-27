@@ -31,7 +31,8 @@ const call = (_, f, a) => {
 function human(text) {
   let t = String(text).replace(/(\d)\*\^(-?\d+)/g, '$1 × 10^$2').replace(/\bPi\b/g, 'π').replace(/\b(Infinity|infinity)\b/g, '∞').replace(/\bE\^/g, 'e^'), before;
   do { before = t; t = t.replace(/\b([A-Za-z]\w*)\[([^[\]]*)\]/g, call); } while (t !== before);
-  t = t.replace(/ deg([CF])\b/g, ' °$1').replace(/(?<![A-Za-z_]\d*)(\d)\*(?=[a-zA-Zπ√(])/g, '$1').replace(/ \* /g, ' × ').replace(/\*/g, '·')
+  // Not after an exponent: a^2*Pi is a² · π, and a^2π would be read as another power
+  t = t.replace(/ deg([CF])\b/g, ' °$1').replace(/(?<![A-Za-z_]\d*|\^-?[\d.]*)(\d)\*(?=[a-zA-Zπ√(])/g, '$1').replace(/ \* /g, ' × ').replace(/\*/g, '·')
     .replace(/<=/g, '≤').replace(/>=/g, '≥').replace(/!=/g, '≠').replace(/->/g, '→').replace(/==/g, '=')
     .replace(/ - /g, ' − ').replace(/(^|[\s(,=^[{/|])-(?=[\d.√π∞(|]|[a-z]\b)/g, '$1−');
   return t;

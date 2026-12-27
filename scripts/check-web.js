@@ -360,6 +360,8 @@ function look() {
     const p = await open(420, 'light'), q = 'Tabular[{"p" -> {1.5*^-6, 2}}]';
     await p.fill('#q', q); await p.press('#q', 'Enter'); await answered(p, q);
     same('ten to the minus six', await p.evaluate(() => [...document.querySelectorAll('td')].some(n => n.innerHTML === '1.5 × 10<sup>−6</sup>')), true);
+    await p.fill('#q', 'plot a cardioid'); await p.press('#q', 'Enter'); await answered(p, 'plot a cardioid');
+    same('a square times pi', await p.evaluate(() => [...document.querySelectorAll('.qb-page span, #out span, main span')].some(n => n.innerHTML === '3a<sup>2</sup>·π/2')), true);
     await p.context().close();
   });
   await test('a table that is fetched', async () => {

@@ -270,7 +270,7 @@ pub fn result_rows(e: &Expr) -> Option<Vec<Vec<String>>> {
         if name.is_empty() { return None }
         let mut name = name.to_string();
         if let Some(c) = name.get(..1).map(str::to_uppercase).filter(|_| name.len() > 2) { name.replace_range(..1, &c) }
-        Some(vec![name, match (k, crate::draw::num(v)) { ("P", Some(p)) => chance(p), _ if v.is_list() && v.len() == 2 && k.starts_with("Interval") => format!("{} to {}", one(&v.args()[0]), one(&v.args()[1])), _ if v.is_list() => v.args().iter().map(one).collect::<Vec<_>>().join(", "), _ => one(v) }])
+        Some(vec![name, match (k, crate::draw::num(v)) { ("P", Some(p)) => chance(p), _ if v.is_list() && v.len() == 2 && k.starts_with("Interval") => format!("{} to {}", one(&v.args()[0]), one(&v.args()[1])), _ if v.is_list() && v.is_empty() => "none".into(), _ if v.is_list() => v.args().iter().map(one).collect::<Vec<_>>().join(", "), _ => one(v) }])
     }).collect())
 }
 fn solve(cx: &mut Cx, a: &[Expr]) -> R {

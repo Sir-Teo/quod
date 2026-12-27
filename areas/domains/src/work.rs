@@ -235,7 +235,7 @@ pub fn irreducible(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn irreducible_said(cx: &mut Cx, a: &[Expr]) -> R {
     let (yes, parts) = apart(cx, a)?;
     let d = match open(cx, &a[1])? { Dom::Field(f) => field_said(&f), _ => said(&a[1]) };
-    let rest = parts.map(|p| ("It is", p)).into_iter().collect();
+    let rest = [("Irreducible", text(if yes { "yes" } else { "no" }))].into_iter().chain(parts.map(|p| ("As a product", p))).collect();
     findings("IrreducibleOver", a, if yes { format!("It is irreducible: over {d} it is no product of polynomials of lower degree") } else { format!("It is reducible: over {d} it can be taken apart") }, rest)
 }
 /// Is it irreducible, and if not, what is it the product of?
