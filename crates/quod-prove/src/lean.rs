@@ -210,6 +210,9 @@ impl Reader {
                 // Its letters are numbers, but a statement in `either`. A question about a prime p has a number of that name
                 if self.at("pa").is_none() { self.names.push(("pa".into(), "bool".into())); }
                 let t = match a[0] { "either" => t.replace('p', "pa"), "complete" | "choice" => { if self.at("Pa").is_none() { self.names.push(("Pa".into(), "(-> num bool)".into())); } t.replace("(P ", "(Pa ").replace("all P", "all Pa").replace("(A ", "(Pa ").replace("all A", "all Pa") } _ => t.into() };
+                // A sequence x is no number either
+                let mut t = format!(" {t} ").replace('(', "( ").replace(')', " )");
+                for x in ["x", "y", "z", "n", "b", "s", "u"] { if self.kind_of(x) != "num" { while t.contains(&format!(" {x} ")) { t = t.replace(&format!(" {x} "), &format!(" {x}a ")); } } }
                 (read(&t), BTreeSet::new(), BTreeSet::new(), format!("Quod.ax_{}", a[0]))
             }
             "df" => {

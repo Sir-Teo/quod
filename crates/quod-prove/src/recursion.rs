@@ -12,7 +12,7 @@ use quod_num::Rat;
 
 struct Rule { a: String, n: String, start: i64, first: Rat, next: Expr, claim: Claim }
 /// The value a_n in a formula while it is read
-const VALUE: &str = "y";
+const VALUE: &str = "q";
 /// a_{n+1}, a_n+1 before a sign, a(n + 1): all as a_(n+1), without spaces inside
 fn tidy(t: &str) -> String {
     let mut t = t.replace(['{', '['], "(").replace(['}', ']'], ")").replace("( ", "(").replace(" )", ")");

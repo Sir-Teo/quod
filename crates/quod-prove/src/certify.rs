@@ -64,7 +64,8 @@ fn of_judged(j: Judged, t: &str) -> Made {
         _ => Err("No proof was found.".into()),
     }
 }
-fn fraction(e: &Expr) -> Result<Rat, String> { e.as_rat().ok_or_else(|| format!("{e} is not an exact number.")) }
+/// 0.05 means 5/100, as it is written
+fn fraction(e: &Expr) -> Result<Rat, String> { e.as_rat().or_else(|| if e.is_number() { Rat::parse(&e.to_string()) } else { None }).ok_or_else(|| format!("{e} is not an exact number.")) }
 fn times_of(e: &Expr) -> Result<u32, String> { e.as_i64().filter(|n| (1..=120).contains(n)).map(|n| n as u32).ok_or_else(|| "These files are written for 1 to 120 steps.".into()) }
 /// As people read a number: 1157.625, or a fraction where the decimals never end, or `about` where they are too many
 fn shown(r: &Rat) -> String {

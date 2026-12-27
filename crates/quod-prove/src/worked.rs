@@ -84,7 +84,24 @@ pub fn mean(list: &[Rat], about: &str) -> Option<(Rat, File)> {
     let goal = and(&eq(&sum(&|x| off(x, &tm)), &number(0)), &all("t", &imp(&real(&t), &le(&squares(&tm), &squares(&t)))));
     let mut w = Writer::new(Book::shared(), vec![("t".into(), "num".into())])?;
     w.most = 30_000;
-    let c = solved(&mut w, &goal)?;
+    // With t instead of the mean m the squares are larger by n (t - m)^2, for n numbers
+    let c = {
+        let first = w.rule_ri(&sum(&|x| off(x, &tm)), &number(0));
+        let (back, n) = (-m.clone(), number(list.len() as i64));
+        let d = plus(&t, &number(back.clone()));
+        let every = w.suppose::<()>(&real(&t), |w, r| {
+            let rm = w.number_real(&back);
+            let rd = w.lemma("realAdd", &[&t, &number(back.clone())], &[r, &rm]);
+            let (q, c) = (w.lemma("nnSquare", &[&d], &[&rd]), w.rule_li(&Rat::from(list.len() as i64)));
+            let c = w.lemma("posNn", &[&n], &[&c]);
+            let f = w.lemma("nnMul", &[&n, &times(&d, &d)], &[&c, &q]);
+            let f = w.recast("0<=", &f, &minus(&squares(&t), &squares(&tm)));
+            Ok(w.lemma("leMake", &[&squares(&tm), &squares(&t)], &[&f]))
+        }).ok()?;
+        let every = w.rule_ge("t", &every);
+        w.both(&first, &every)
+    };
+    if c.says != goal { return None }
     let (means, _) = questions(&goal);
     let means = match means { Some(q) => Some(solved(&mut w, &q)?), None => None };
     let notes = vec![format!("The numbers above {m} are together as far away from it as the numbers below it: the differences add up to 0. This is so for the mean and for no other number."), format!("The mean is also the number from which the squares of the differences are smallest together: for another number t they are larger by {} times (t - {m})^2.", list.len())];
@@ -106,5 +123,6 @@ mod tests {
         let (m, f) = mean(&[2.into(), 4.into(), 9.into()], "a mean").expect("a file");
         assert_eq!(m, 5.into());
         assert!(f.said.then.contains("2 - 5 + (4 - 5) + (9 - 5) = 0"), "{}", f.said.then);
+        assert!(mean(&(0..40).map(|k| r(k * k - 300, 7)).collect::<Vec<_>>(), "a long mean").is_some());
     }
 }
