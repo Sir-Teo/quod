@@ -32,6 +32,8 @@ fn found(t: &str) -> Vec<Old> {
     let t = fold(t.trim()).replace('’', "'");
     let t = t.strip_prefix("a ").or(t.strip_prefix("an ")).or(t.strip_prefix("the ")).or(t.strip_prefix("one ")).unwrap_or(&t);
     let t = t.strip_prefix("ancient ").or(t.strip_prefix("historical ")).unwrap_or(t);
+    // "Old English" is a country here; an old French foot is a French foot
+    let t = t.strip_prefix("old ").filter(|_| !t.starts_with("old english ")).unwrap_or(t);
     // An ell in Scotland is a Scottish ell
     if let Some((n, l)) = t.split_once(" in ") {
         let l = l.trim_start_matches("ancient ");

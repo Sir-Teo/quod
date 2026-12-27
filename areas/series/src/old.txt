@@ -140,7 +140,7 @@ li	Chinese	in use in 1911	0.3333 mi	about a third of a mile; it varied with the 
 mou,mu	Chinese	in use in 1911, by treaty	920.417 yd^2	it varied from place to place
 shaku	Japanese	in use in 1911	0.30 m	
 ken	Japanese	in use in 1911	1.81 m	6 shaku
-ri	Japanese	in use in 1911	2.440 mi	
+ri	Japanese	in use in 1911	2.440 mi	on the road; the natural ri had 2.118 mi
 tsubo,bu	Japanese	in use in 1911	3.0306 m^2	
 go	Japanese	in use in 1911	180.39 cm^3	
 sho,shoo	Japanese	in use in 1911	1.804 L	10 go

@@ -156,7 +156,8 @@ pub fn downtime(cx: &mut Cx, a: &[Expr]) -> R {
         let x = (&down * &Rat::from(86_400 * days)).to_f64();
         let (d, h, m) = ((x / 86400.0).floor(), (x % 86400.0 / 3600.0).floor(), (x % 3600.0 / 60.0).floor());
         let whole = |n: f64, w: &str| format!("{n} {w}{}", if n == 1.0 { "" } else { "s" });
-        if x < 60.0 { format!("{} seconds", figure(x)) } else if x < 3600.0 { let r = x.round(); format!("{} {}", whole((r / 60.0).floor(), "minute"), whole(r % 60.0, "second")) } else if x < 86400.0 { let r = (x / 60.0).round(); format!("{} {}", whole((r / 60.0).floor(), "hour"), whole(r % 60.0, "minute")) } else { let r = if m >= 30.0 { h + 1.0 } else { h }; if r == 24.0 { whole(d + 1.0, "day") } else { format!("{} {}", whole(d, "day"), whole(r, "hour")) } }
+        // 59 minutes and 59.7 seconds are an hour and not 60 minutes
+        if x < 60.0 { format!("{} seconds", figure(x)) } else if x.round() < 3600.0 { let r = x.round(); format!("{} {}", whole((r / 60.0).floor(), "minute"), whole(r % 60.0, "second")) } else if (x / 60.0).round() < 1440.0 { let r = (x / 60.0).round(); format!("{} {}", whole((r / 60.0).floor(), "hour"), whole(r % 60.0, "minute")) } else { let r = if m >= 30.0 { h + 1.0 } else { h }; if r == 24.0 { whole(d + 1.0, "day") } else { format!("{} {}", whole(d, "day"), whole(r, "hour")) } }
     };
     cx.note("For a year of 365 days and a month of 30 days. What counts as down, and whether planned work does, stands in the contract");
     Ok(Out::Done(findings("DowntimeOf", a, vec![
@@ -172,4 +173,15 @@ pub fn per_million(cx: &mut Cx, a: &[Expr]) -> R {
     if r > Rat::one() { return cx.refuse(No::Input, "There are more defects than chances for one") }
     if k == 1 { cx.note("Each unit counts as one chance for a defect. If it has several, say so: with 5 opportunities each") }
     Ok(Out::Done(Expr::rat(&r * &Rat::from(1_000_000))))
+}
+/// The sigma level: how many standard deviations the limit is away that so many defects lie beyond, and the same with the 1.5
+/// that the usual tables add for a slow drift of the process.
+pub fn sigma_level(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(p) = num(&a[0]).filter(|p| *p > 0.0 && *p < 1.0) else { return cx.refuse(No::Input, "The share of defects is above 0 and below 1. Without any defect the level is not known, only that it is high") };
+    let z = tails::normal_place(p);
+    cx.supposes("normal", vec![])?;
+    cx.note("Tables of Six Sigma add 1.5, because a process is said to drift by so much in the long run. It is a convention and no measurement, so always say which of the two you mean");
+    cx.rests_on(Basis::Machine);
+    let says = format!("{} sigma in the usual tables, which add 1.5 for a drift, and {} sigma without it", figure(z + 1.5), figure(z));
+    Ok(Out::Done(findings("SigmaLevel", a, vec![rule("Says", s(says)), rule("with 1.5 added", real(z + 1.5)), rule("without it", real(z)), rule("defects in a million", real(p * 1e6))])))
 }

@@ -120,7 +120,12 @@ impl Mesh {
             return cx.value(&call("Plus", v));
         }
         cx.rests_on(Basis::Machine);
-        Ok(Expr::real(self.thirds().map(|t| { let [a, b, c] = t.map(|k| self.at(k)); let n = cross(std::array::from_fn(|k| b[k] - a[k]), std::array::from_fn(|k| c[k] - a[k])); n.iter().map(|x| x * x).sum::<f64>().sqrt() / 2.0 }).sum()))
+        // Of a face with a corner that points inwards some thirds lie outside of it. The arrows of all thirds added up have the
+        // length of its area all the same
+        Ok(Expr::real(self.f.iter().map(|f| {
+            let n = (1..f.len() - 1).fold([0.0; 3], |s, k| { let [a, b, c] = [f[0], f[k], f[k + 1]].map(|k| self.at(k)); let n = cross(std::array::from_fn(|k| b[k] - a[k]), std::array::from_fn(|k| c[k] - a[k])); std::array::from_fn(|k| s[k] + n[k]) });
+            n.iter().map(|x| x * x).sum::<f64>().sqrt() / 2.0
+        }).sum()))
     }
     /// All pieces turned the same way round, so that their outside is on one side; `None` if that cannot be, as on a Klein
     /// bottle. The second value says whether anything had to be turned.
@@ -292,10 +297,12 @@ struct Made {
     p: Vec<Vec<f64>>,
     f: Vec<Vec<u32>>,
     known: HashMap<[u64; 3], u32>,
+    /// Faces that were no wider than a line.
+    lost: usize,
 }
 impl Made {
     fn new() -> Made {
-        Made { p: vec![], f: vec![], known: HashMap::new() }
+        Made { p: vec![], f: vec![], known: HashMap::new(), lost: 0 }
     }
     /// STL repeats every corner in each triangle: equal places are one point.
     fn point(&mut self, q: [f64; 3]) -> u32 {
@@ -307,21 +314,24 @@ impl Made {
         f.dedup();
         if f.len() > 1 && f.first() == f.last() { f.pop(); }
         // A triangle that has shrunk to a line is left out by every program
-        if f.len() > 2 { self.f.push(f) }
+        if f.len() > 2 { self.f.push(f) } else { self.lost += 1 }
     }
 }
 fn three<'t>(w: &mut impl Iterator<Item = &'t str>) -> Option<[f64; 3]> {
     let mut one = || w.next()?.parse::<f64>().ok().filter(|x| x.is_finite());
     Some([one()?, one()?, one()?])
 }
+/// A triangle has three corners, and a file that stops in the middle of one has lost the rest: then there is no mesh.
 fn stl_text(t: &str) -> Option<Made> {
-    let (mut m, mut now) = (Made::new(), vec![]);
+    let (mut m, mut now, mut open) = (Made::new(), vec![], false);
     let mut w = t.split_whitespace();
     while let Some(x) = w.next() {
         if x.eq_ignore_ascii_case("vertex") { let q = three(&mut w)?; now.push(m.point(q)) }
-        if x.eq_ignore_ascii_case("endloop") { m.face(std::mem::take(&mut now)) }
+        if x.eq_ignore_ascii_case("facet") { if open { return None } open = true }
+        if x.eq_ignore_ascii_case("endloop") { if now.len() != 3 || !open { return None } m.face(std::mem::take(&mut now)) }
+        if x.eq_ignore_ascii_case("endfacet") { if !open || !now.is_empty() { return None } open = false }
     }
-    Some(m)
+    (!open && now.is_empty()).then_some(m)
 }
 fn stl_bytes(b: &[u8]) -> Option<Made> {
     let n = u32::from_le_bytes(b.get(80..84)?.try_into().ok()?) as usize;
@@ -386,8 +396,8 @@ fn made(cx: &mut Cx, b: &[u8]) -> R<Expr> {
     let _room = cx.room(6 * b.len() as u64)?;
     match read(b) {
         Some(m) if m.f.len() > MOST => cx.refuse(No::Unsupported, say!("This mesh has more than {most} faces, which is too many for here", most = MOST)),
-        Some(m) if !m.f.is_empty() => { cx.rests_on(Basis::Machine); Ok(Mesh { p: m.p, f: m.f }.expr()) }
-        _ => cx.refuse(No::Input, "This is no mesh that can be read here. STL, as text or in bytes, OBJ and OFF can"),
+        Some(m) if !m.f.is_empty() => { if m.lost > 0 { cx.note(say!("{lost} faces of the file have no width and were left out", lost = m.lost)) } cx.rests_on(Basis::Machine); Ok(Mesh { p: m.p, f: m.f }.expr()) }
+        _ => cx.refuse(No::Input, "This is no mesh that can be read here, or the file breaks off or is damaged. STL, as text or in bytes, OBJ and OFF can"),
     }
 }
 pub fn from_text(cx: &mut Cx, a: &[Expr]) -> R {

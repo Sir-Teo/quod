@@ -101,6 +101,21 @@ fn joined(cx: &mut Cx, e: &Expr) -> R<(Spots, Vec<[usize; 3]>)> {
 pub fn delaunay_mesh(cx: &mut Cx, a: &[Expr]) -> R {
     let (s, t) = joined(cx, &a[0])?;
     if t.is_empty() { return cx.refuse(No::Undefined, "There is no triangle between these points: there have to be three that do not lie on one line") }
+    // Two triangles whose four corners lie on one circle could be cut along the other diagonal as well
+    let p = s.flat();
+    let mut over: HashMap<(usize, usize), usize> = HashMap::new();
+    let mut free = false;
+    for t in &t {
+        for k in 0..3 {
+            let (a, b, c) = (t[k], t[(k + 1) % 3], t[(k + 2) % 3]);
+            if let Some(d) = over.insert((a.min(b), a.max(b)), c) {
+                let v: Vec<[Rat; 3]> = [a, b, c].iter().map(|j| { let (x, y) = (&p[*j][0] - &p[d][0], &p[*j][1] - &p[d][1]); let z = &(&x * &x) + &(&y * &y); [x, y, z] }).collect();
+                let m = |i: usize, j: usize| &(&v[i][0] * &v[j][1]) - &(&v[i][1] * &v[j][0]);
+                free |= (&(&(&v[0][2] * &m(1, 2)) - &(&v[1][2] * &m(0, 2))) + &(&v[2][2] * &m(0, 1))).is_zero();
+            }
+        }
+    }
+    if free { cx.note("Some four of these points lie on one circle, so there the other diagonal would be just as good, and other programs may choose it") }
     // The points are kept as machine numbers in a mesh
     if s.p.iter().flatten().any(|x| !x.is_int()) { cx.rests_on(Basis::Machine) }
     done(Mesh::new(s.p.iter().map(|p| p.iter().map(Rat::to_f64).collect()).collect(), t.iter().map(|t| t.iter().map(|k| *k as u32).collect()).collect()).expr())
@@ -271,6 +286,41 @@ pub fn land(cx: &mut Cx, a: &[Expr]) -> R {
     rough(cx, s.rough);
     if s.unit.is_empty() { cx.note("No unit was given. If the corners are in metres, this is in square metres, and 10,000 of them are a hectare") }
     done(s.with(back(area(&s.flat()), s.rough), 2))
+}
+/// No corner points inwards: walking round one always turns to the same side.
+pub fn convex(cx: &mut Cx, a: &[Expr]) -> R {
+    let s = poly(cx, &a[0])?;
+    let p = s.flat();
+    let n = p.len();
+    let v: Vec<i32> = (0..n).map(|k| side(&p[k], &p[(k + 1) % n], &p[(k + 2) % n])).collect();
+    let most = if v.iter().sum::<i32>() < 0 { -1 } else { 1 };
+    let bad: Vec<String> = (0..n).filter(|k| v[*k] == -most).map(|k| crate::read::said_point(&s.point(&p[(k + 1) % n]))).collect();
+    if !bad.is_empty() { cx.note(say!("At {bad} it points inwards", bad = bad.join(", "))) }
+    if v.contains(&0) { cx.note("One of the corners lies on a straight line between its neighbours, which does not stop it from being convex") }
+    done(Expr::bool(bad.is_empty()))
+}
+pub fn rectangle(cx: &mut Cx, a: &[Expr]) -> R {
+    for x in &a[..2] { if !x.args_of("Quantity").and_then(|q| quod_area::draw::num(&q[0])).is_some_and(|x| x > 0.0) { return cx.refuse(No::Input, "Both sides have to be above 0") } }
+    let v = cx.value(&call("Times", vec![a[0].clone(), a[1].clone()]))?;
+    // An are is a square of 10 m by 10 m, and its name is no unit elsewhere, because it is a word of every sentence
+    if a[2].as_str() == Some("are") {
+        let m = cx.value(&call("ConvertTo", vec![v, crate::tool::s("m^2")]))?;
+        let Some([n, _]) = m.args_of("Quantity") else { return cx.refuse(No::Input, "Both sides have to be lengths") };
+        let n = ask(cx, "nn/100", &[("nn", n)])?;
+        cx.note("An are is 100 square metres, and a hectare 100 ares");
+        return done(call("Quantity", vec![n, crate::tool::s("are")]));
+    }
+    done(cx.value(&call("ConvertTo", vec![v, a[2].clone()]))?)
+}
+/// A plot with three sides, which settle its area.
+pub fn three_sides(cx: &mut Cx, a: &[Expr]) -> R {
+    let (v, s) = lengths(cx, &list(a.to_vec()))?;
+    rough(cx, s.rough);
+    let h = heron(&v[0], &v[1], &v[2]);
+    if h.is_neg() || h.is_zero() { return cx.refuse(No::Undefined, "These sides do not close to a triangle: each has to be shorter than the other two together") }
+    let r = root(cx, &h)?;
+    let r = if s.rough { Expr::real(value(cx, &r).unwrap_or(0.0)) } else { r };
+    done(s.with(r, 2))
 }
 pub fn fence(cx: &mut Cx, a: &[Expr]) -> R {
     let s = poly(cx, &a[0])?;

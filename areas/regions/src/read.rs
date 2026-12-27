@@ -221,6 +221,10 @@ pub fn shape(t: &str) -> Option<Expr> {
         let (a, b) = two(ends)?;
         (a.len() == 3).then_some((Expr::list(vec![a, b]), radius(r)?))
     };
+    // A polygon with a hole, which is a polygon itself
+    if let Some((a, b)) = [" with a hole with corners ", " with the hole ", " with a hole at ", " with a hole ", " with hole "].iter().find_map(|s| rest.split_once(s)) {
+        return Some(Expr::call("RegionDifference", vec![polygon(a)?, polygon(b)?]));
+    }
     match word {
         "polygon" | "triangle" | "quadrilateral" | "figure" | "shape" | "pentagon" | "hexagon" | "plot" | "field" | "area" | "garden" | "lot" | "zone" | "parallelogram" | "trapezoid" | "trapezium" | "rhombus" | "kite" => polygon(rest).filter(|e| match word { "triangle" => e.args()[0].len() == 3, "quadrilateral" | "parallelogram" | "trapezoid" | "trapezium" | "rhombus" | "kite" => e.args()[0].len() == 4, "pentagon" => e.args()[0].len() == 5, "hexagon" => e.args()[0].len() == 6, _ => true }),
         "rectangle" | "square" | "box" | "cuboid" | "cube" => match two(rest) {
@@ -241,6 +245,24 @@ pub fn shape(t: &str) -> Option<Expr> {
         _ => None,
     }
 }
+/// A figure from its corners alone.
+pub fn flat(t: &str) -> Option<Expr> {
+    corners(t).filter(|e| (0..e.len()).all(|k| e.at(k).is_some_and(|p| p.len() == 2))).map(|e| Expr::call("Polygon", vec![e]))
+}
+const LAND: &[(&str, &str)] = &[("acre", "acre"), ("acres", "acre"), ("hectare", "ha"), ("hectares", "ha"), ("ha", "ha"), ("are", "are"), ("ares", "are"), ("square metres", "m^2"), ("square meters", "m^2"), ("m2", "m^2"), ("m^2", "m^2"), ("sqm", "m^2"), ("square feet", "ft^2"), ("sq ft", "ft^2"), ("square yards", "yd^2"), ("square miles", "mi^2"), ("square kilometres", "km^2"), ("square kilometers", "km^2")];
+pub fn land_unit(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_end_matches(['?', '.']);
+    LAND.iter().find(|u| u.0 == t).map(|u| Expr::str(u.1))
+}
+pub fn is_land_unit(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| LAND.iter().any(|u| u.1 == t))
+}
+pub fn measured_length(t: &str) -> Option<Expr> {
+    unit::read(t).filter(is_measured_length)
+}
+pub fn is_measured_length(e: &Expr) -> bool {
+    is_length(e) && e.args_of("Quantity").is_some()
+}
 /// The same without circles in the plane, whose inside the figures know.
 pub fn cornered(t: &str) -> Option<Expr> {
     shape(t).filter(|e| !matches!(e.head_name(), Some("Line")) && !(e.head_name() == Some("Disk") && t.contains("circle")))
@@ -258,6 +280,7 @@ pub fn said_shape(e: &Expr) -> String {
         (Some("Cylinder"), [_, _]) => format!("the cylinder {} with radius {}", ends(), r()),
         (Some("Cone"), [_, _]) => format!("the cone {} with radius {}", ends(), r()),
         (Some("Tetrahedron"), [p]) => format!("the tetrahedron with corners {}", said_points(p)),
+        (Some("RegionDifference"), [p, q]) => format!("{} without {}", said_shape(p), said_shape(q)),
         (Some("Line"), [p]) => format!("the line through {}", said_points(p)),
         (Some("MeshRegion"), _) => crate::mesh::short(e),
         _ => e.to_string(),

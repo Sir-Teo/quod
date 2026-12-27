@@ -129,7 +129,7 @@ pub fn limits(t: &str) -> Option<Expr> {
             break;
         }
     }
-    if some { let left = rest.replace([',', ';'], " "); if left.split_whitespace().any(|w| !["and", "limits", "limit", "a", "an", "the", "with"].contains(&w)) { return None } let [a, b] = out; return Some(pair(a, b)).filter(is_limits) }
+    if some { let left = rest.replace([',', ';'], " "); if left.split_whitespace().any(|w| !["and", "limits", "limit", "a", "an", "the", "with", "only"].contains(&w)) { return None } let [a, b] = out; return Some(pair(a, b)).filter(is_limits) }
     let t = inner(&t);
     let (a, b) = t.split_once(" and ").or_else(|| t.split_once(" to ")).or_else(|| t.split_once(',')).or_else(|| t.split_once(" - ")).or_else(|| t.split_once('–')).or_else(|| t.split_once("..")).or_else(|| t.split_once('/'))?;
     Some(pair(n(a)?, n(b)?)).filter(is_limits)
@@ -240,6 +240,15 @@ pub fn share(t: &str) -> Option<Expr> {
     let t = ["defective", "defectives", "defects", "bad", "faulty", "confidence", "sure", "reliability", "certainty", "aql", "ltpd", "rql", "=", "of the parts", "parts", "nonconforming", "chance"].iter().fold(t, |t, w| t.split_whitespace().filter(|x| x != w).collect::<Vec<_>>().join(" "));
     let r = if let Some(n) = t.strip_suffix('%').or(t.strip_suffix(" percent")) { &unit::exact(n.trim())?.as_rat()? / &Rat::from(100) } else if let Some((a, b)) = t.split_once(" in ") { let b = unit::exact(b.trim())?.as_rat().filter(|b| !b.is_zero())?; &unit::exact(a.trim())?.as_rat()? / &b } else { unit::exact(&t)?.as_rat()? };
     Some(Expr::rat(r)).filter(is_share)
+}
+/// 3 defects per 1000 units; 66807 dpmo; 0.3% defects; a yield of 99.7%
+pub fn faults(t: &str) -> Option<Expr> {
+    let t = fold(t.trim()).replace("1,000,000", "1000000").replace("a million", "1000000").replace(" million", "000000").replace(',', "");
+    let t = t.trim_start_matches("a ").trim_start_matches("an ");
+    for w in [" dpmo", " ppm", " defects per 1000000 opportunities", " defects per 1000000"] { if let Some(n) = t.strip_suffix(w) { return Some(Expr::rat(&unit::exact(n)?.as_rat()? / &Rat::from(1_000_000))).filter(is_share) } }
+    if let Some(n) = t.strip_prefix("yield of ").or(t.strip_prefix("yield ")).or(t.strip_suffix(" yield")) { return Some(Expr::rat(&Rat::one() - &share(n)?.as_rat()?)).filter(is_share) }
+    let w: Vec<&str> = t.split_whitespace().filter(|w| !["defects", "defect", "defective", "faults", "errors", "units", "pieces", "parts", "products", "opportunities", "items", "rate", "of"].contains(w)).collect();
+    match w[..] { [a, "per" | "in" | "among" | "out", b] => { let b = unit::exact(b)?.as_rat().filter(|b| !b.is_zero())?; Some(Expr::rat(&unit::exact(a)?.as_rat()? / &b)).filter(is_share) } [_] if t.contains(' ') || t.ends_with('%') => share(w[0]), _ => None }
 }
 pub fn is_share(e: &Expr) -> bool {
     num(e).is_some_and(|x| x > 0.0 && x < 1.0)
