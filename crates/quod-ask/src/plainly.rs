@@ -295,6 +295,9 @@ pub fn turned(t: &str) -> Option<(String, Option<String>)> {
     if let Some(hash) = crate::sentences::empty(t) {
         return Some((hash, None));
     }
+    if let Some(table) = one_line(t) {
+        return Some((table, None));
+    }
     // The roads are not known here, and the answer has to say that it is not about them
     if let Some(c) = fits(t, "(what) (is) (the) driving|road|route|walking|cycling|car distance between|from * and|to *").first() {
         return Some((format!("distance between {} and {}", c[0], c[1]), Some("This is the straight line. The way by road is longer, and no table of roads is known here".into())));
@@ -303,6 +306,28 @@ pub fn turned(t: &str) -> Option<(String, Option<String>)> {
         return None;
     }
     crate::said::meant(t).or_else(|| crate::sentences::turned(t)).map(|t| (t, None)).or_else(|| comma(t)).or_else(|| pause(t)).or_else(|| powers(t)).or_else(|| grouped(t)).or_else(|| slipped(t)).or_else(|| increased(t)).or_else(|| money(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t)).or_else(|| crate::late::early(t))
+}
+/// "table size,city,price: 10,Oslo,3; 20,Rome,5; does price depend on size": a table typed on one line, with its question behind it.
+fn one_line(t: &str) -> Option<String> {
+    if t.contains('\n') { return None }
+    let r = ["table ", "table: ", "data ", "data: ", "csv ", "csv: "].iter().find_map(|p| t.strip_prefix(p)).unwrap_or(t);
+    let (head, rest) = r.split_once(':')?;
+    let cells = |x: &str| x.split(',').count();
+    let n = cells(head);
+    let names = |x: &str| x.split(',').all(|c| c.trim().starts_with(char::is_alphabetic) && c.trim().split(' ').count() < 4);
+    if n < 2 || !names(head) { return None }
+    let mut v: Vec<String> = rest.split(';').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
+    let asks = |x: &str| is(x.split([' ', ':']).next().unwrap_or(""), &["what", "which", "who", "how", "does", "do", "is", "are", "mean", "average", "median", "max", "min", "maximum", "minimum", "sum", "total", "plot", "sort", "slope", "correlation", "regression", "difference", "count", "where", "find", "show", "show", "p", "relative", "odds"]);
+    let last = v.pop()?;
+    // The question stands behind a semicolon, a point, or right behind the last value
+    let question = if cells(&last) != n || asks(&last) { last } else {
+        let k = last.rfind(',')?;
+        let (value, q) = last[k + 1..].trim().split_once(' ')?;
+        if !asks(q) { return None }
+        v.push(format!("{},{}", &last[..k], value.trim_end_matches('.')));
+        q.to_string()
+    };
+    (v.len() > 1 && v.iter().all(|r| cells(r) == n) && question.contains(' ')).then(|| format!("{}\n{}\n{question}", head.trim(), v.join("\n")))
 }
 /// "who is older, joe biden or donald trump": the comma belongs to none of the names.
 fn pause(t: &str) -> Option<(String, Option<String>)> {

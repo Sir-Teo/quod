@@ -79,6 +79,11 @@ The phrases are sorted by subject, one file each in `crates/quod-ask/src`:
 | `sums`, `calc`, `fields` | series, calculus, several variables and differential equations |
 | `methods` | named methods, orthogonal polynomials, remainders, distributions |
 | `everyday` | shopping, cooking, sport and puzzles |
+| `story` | word problems about numbers, ages and amounts: every sentence becomes an equation, and one that cannot is named in the refusal |
+| `tales` | stories that are one known question: a stone that falls, two trains, a tank with two pipes. A word that is on no list keeps the story from being told |
+| `late` | the last wordings, tried when everybody else has given up |
+
+Two readers in `crates/quod-all` put questions together. `versus` compares two things of which each is asked by itself, and `inner` answers a question inside another one: "derivative of x^3 as python code", "population of france plus population of spain". The inner answer has to be one line, and it stands above the steps.
 
 When the evaluator leaves an integral, sum, limit, equation or optimum unanswered, the specialised crates are asked (`depth.rs`), and their status and conditions are taken over.
 

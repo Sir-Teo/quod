@@ -225,6 +225,46 @@ double 175	350
 a third of 90	30
 two thirds of 60	40
 three fifths of 45	27
+Tom has 3 times as many stickers as Mia. Together they have 48. How many does Mia have?	12
+Anna has twice as many books as Tim. Together they have 36 books. How many books does Anna have?	24
+Emma has 5 fewer marbles than Noah. Together they have 31. How many does Noah have?	18
+Sarah is 4 years older than Ben. In 6 years their ages add up to 40. How old is Ben now?	12
+A father is 30 years older than his son. In 5 years he will be 3 times as old as his son. How old is the son?	10
+Lisa is 3 times as old as her brother. In 10 years she will be twice as old as him. How old is Lisa?	30
+my brother is 4 years older than me. together we are 40. how old am i	18
+The perimeter of a rectangle is 36 cm and it is twice as long as it is wide. What is its area?	72
+A rectangle has an area of 48 cm^2 and is 3 times as long as it is wide. How long is it?	12
+The sum of two numbers is 25 and their product is 144. What are they?	16 & 9
+The product of two consecutive numbers is 156. What are they?	12 & 13 & -13 & -12
+Three consecutive even numbers add up to 78. What are they?	24 & 26 & 28
+Three consecutive even numbers add up to 77. What are they?	refuse
+Tom has 3 times as many stickers as Mia. Together they have 47. How many does Mia have?	refuse
+Tickets cost 8 for adults and 5 for children. 120 tickets brought in 780. How many adults were there?	60
+There are 35 heads and 94 legs in a cage of chickens and rabbits. How many rabbits?	12
+A pen and a notebook cost 6 euros together. The notebook costs 4 euros more than the pen. How much is the pen?	1
+A tank holds 500 litres. One pipe fills it in 4 hours and another in 6 hours. How long do both take together?	2.4 h
+A boat goes 24 km upstream in 3 hours and back in 2 hours. How fast is the current?	2 km/h
+A box without a lid is made from a 30 cm square sheet by cutting out corners. What is the largest volume?	2000
+From 50 m away the top of a tree is seen at an angle of 32 degrees. How tall is the tree?	~31.24 m
+A 5 m ladder leans against a wall, its foot is 1.4 m away. How high does it reach?	4.8 m
+A shadow of a tree is 12 m long while a 1.8 m man has a shadow of 2.4 m. How tall is the tree?	9 m
+A population of 500 bacteria doubles every 20 minutes. How many are there after 3 hours?	256000
+In a class of 30 students 18 play football and 15 play tennis and 6 play both. How many play neither?	3
+If 5 machines make 5 widgets in 5 minutes how long do 100 machines need for 100 widgets	5 min
+Coffee costs 2.40 and a bun 1.80. How much do 3 coffees and 2 buns cost?	10.8
+petrol costs 1.75 per litre and i need 40 litres how much is that	70
+what is the average of 4 numbers with sum 50	12.5
+4 more than twice a number is 18	7
+the difference between the squares of 7 and 5	24
+square root of the sum of 9 and 16	5
+half of 3/4 of 80	30
+the derivative of the integral of x^2	x^2
+is the sum of 17 and 24 prime	yes
+determinant of 3x3 matrix 1 2 3 4 5 6 7 8 10	-3
+fibonacci numbers up to 100	55 & 89
+0xff & 0x0f	15
+568 ml * 5% in ml	28.4 ml
+why is the sky blue	refuse
 ## numerals
 1984 in roman numerals	MCMLXXXIV
 2024 to roman	MMXXIV
@@ -527,6 +567,11 @@ mach 1 in km/h	~1225 km/h
 7 l/100 km in mpg	33.6 || 40.35
 200 pounds in stones	14.29
 1 light year in km	9.461 & 10^12
+a stone is dropped from a 45 m tower. how long does it take to hit the ground?	~3.029 s
+A ball is thrown at 20 m/s at an angle of 30 degrees. How far does it go and how high?	~35.32 m
+Two trains 300 km apart drive towards each other at 80 and 120 km/h. When do they meet?	1.5 h
+A train is 200 m long and goes 72 km/h. How long does it take to cross a bridge of 400 m?	30 s
+torque 50 ft lb in nm	~67.79
 ## body
 bmi 180 cm 75 kg	23.15
 bmi for 5'6" and 140 lbs	22.6
@@ -911,6 +956,9 @@ is a tomato a fruit	yes
 ## tables
 average price by city from paris 3, rome 4, paris 5	Paris & 4
 mean and median of 3, 5, 8, 9	6.25 & 6.5 || 25/4 & 13/2
+table size,city,price: 50,Oslo,200; 70,Rome,260; 100,Oslo,330; 60,Rome,250; how much does price rise per size	~2.429
+table size,price: 50,200; 70,260; 100,330. what would 85 cost	~293.4
+table name,score: Ann,12; Bob,15; Cid,9; how many rows	3
 ## chance
 mean of 3, 5, 8, 9	6.25 || 25/4
 average of 3 5 8 9	6.25 || 25/4
@@ -955,6 +1003,7 @@ number of hands in poker	2598960
 probabilty of getting tails twice	1/4 || 0.25
 95th percentile of t with 12 df	1.782
 confidence interval mean 50 sd 5 n 30	48.1 & 51.9 || 48.2 & 51.8
+A bag has 4 red, 5 blue and 3 green marbles. What is the chance of drawing two blue ones without putting the first back?	5/33
 ## prices
 100 usd in eur	refuse
 euro to dollar	refuse
@@ -1229,6 +1278,9 @@ capital of texas	Austin
 provinces of canada	Ontario & Quebec
 when did the titanic sink	15 April 1912 || 1912-04-15
 golden gate bridge length	~2737
+double the distance from london to paris	~690 km
+population of france plus population of spain	~118000000
+is the population of india larger than that of china	yes
 ## games
 1, 1, 2, 5, 14, 42	132 || Catalan || 65/6
 1, 4, 9, 16, 25	36

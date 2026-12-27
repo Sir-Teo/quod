@@ -53,7 +53,7 @@ pub fn pasted(t: &str) -> Option<Expr> {
     }
     // "mean of height (cm)" names the column as it stands above the values, and its unit is no word of the question
     let bare = |q: &str, t: &str| t.trim_start().lines().next().unwrap_or("").split([',', ';', '\t', '|']).map(str::trim).filter(|n| n.ends_with(')')).fold(q.to_string(), |q, n| q.replace(n, n.split('(').next().unwrap_or(n).trim()));
-    let asked = |q: &str, t: &str| Expr::call(if models(q) { "ModelQuestion" } else { "TabularQuestion" }, vec![Expr::str(bare(q, t).trim()), Expr::str(t)]);
+    let asked = |q: &str, t: &str| { let q = &worded(q, t); Expr::call(if models(q) { "ModelQuestion" } else { "TabularQuestion" }, vec![Expr::str(bare(q, t).trim()), Expr::str(t)]) };
     let (first, rest) = t.trim_start_matches(['\n', '\r']).split_once('\n').unwrap_or((t, ""));
     let (before, last) = t.trim_end().rsplit_once('\n').unwrap_or(("", t));
     // "pivot: region,product,sales": the question and the names of the columns on one line
@@ -91,13 +91,47 @@ const BEGINS: &[&str] = &[
     "growth", "change", "changes", "weighted", "running", "cumulative", "fit", "regression", "difference", "trend", "cheapest", "dearest", "predict", "oldest", "youngest", "longest", "shortest", "mode",
     "survival", "kaplan-meier", "kaplan", "cox", "hazard", "logistic", "linear", "multiple", "poisson", "odds", "anova", "tukey", "log-rank", "logrank", "effect", "influence", "analysis", "two-way", "model", "interaction", "probability", "chance", "will",
 ];
+/// Questions about a table in the words that its reader has. They need the names of the columns, and what stands in them.
+fn worded(q: &str, t: &str) -> String {
+    let low = fold(q).trim_end_matches(['?', '.', ' ']).to_string();
+    let mut lines = t.trim_start().lines().map(|l| l.split([',', ';', '\t', '|']).map(str::trim).collect::<Vec<_>>());
+    let names: Vec<String> = lines.next().unwrap_or_default().iter().map(|n| fold(n)).collect();
+    let rows: Vec<Vec<&str>> = lines.filter(|r| r.len() == names.len()).collect();
+    let col = |n: &str| names.iter().position(|x| x == n.trim().trim_start_matches("the "));
+    let numbers = |k: usize| !rows.is_empty() && rows.iter().all(|r| r[k].parse::<f64>().is_ok());
+    let between = |t: &str, a: &str, b: &str| t.split_once(a).and_then(|(x, r)| r.split_once(b).map(|(y, z)| (x.trim().to_string(), y.trim().to_string(), z.trim().to_string())));
+    // "who has the largest price"
+    if ["who ", "which "].iter().any(|w| low.starts_with(w)) && low.contains(" has ") && names.iter().any(|n| low.ends_with(n)) {
+        return low.replace(" largest ", " highest ").replace(" biggest ", " highest ").replace(" greatest ", " highest ").replace(" smallest ", " lowest ");
+    }
+    // "difference in price between Oslo and Rome": the mean of each of them
+    if let Some((f, a, b)) = between(&low, " between ", " and ") {
+        let y = ["difference in ", "the difference in ", "what is the difference in ", "difference of "].iter().find_map(|p| f.strip_prefix(p)).and_then(col).filter(|k| numbers(*k));
+        let of = (0..names.len()).find(|k| [&a, &b].iter().all(|v| rows.iter().any(|r| fold(r[*k]) == **v)));
+        if let (Some(y), Some(k)) = (y, of) { return format!("average {} by {}", names[y], names[k]) }
+    }
+    // "what would 85 cost", where one other column has numbers
+    for (verb, words) in [("cost", ["price", "cost", "costs"]), ("weigh", ["weight", "mass", "kg"])] {
+        let n = ["what would ", "what will ", "what does ", "how much would ", "how much does "].iter().find_map(|p| low.strip_prefix(p)?.strip_suffix(verb)).map(str::trim).filter(|n| n.parse::<f64>().is_ok());
+        if let (Some(n), Some(y)) = (n, words.iter().find_map(|w| col(w))) {
+            let others: Vec<usize> = (0..names.len()).filter(|k| *k != y && numbers(*k)).collect();
+            if let [x] = others[..] { return format!("predict {} for {} {n}", names[y], names[x]) }
+        }
+    }
+    // "price against size", "slope of price on size": how the one goes along with the other
+    let line = between(&format!("{low}#"), " against ", "#").or_else(|| between(&format!("{low}#"), " vs ", "#")).or_else(|| between(&format!("{}#", low.strip_prefix("slope of ")?), " on ", "#"));
+    if let Some((y, x)) = line.and_then(|(y, x, _)| Some((col(&y)?, col(&x)?))).filter(|(y, x)| numbers(*y) && numbers(*x)) {
+        return format!("how much does {} rise per {}", names[y], names[x]);
+    }
+    q.to_string()
+}
 /// Does the question ask what goes along with what? Then it is for the area of models, which hands it on if it is not.
 fn models(q: &str) -> bool {
     const WORDS: &[&str] = &["model", "interaction", "depend", "depends", "effect", "influence", "influences", "affect", "affects", "explain", "explains", "predict", "predicts", "regression", "anova", "tukey", "logistic", "odds", "poisson", "survival", "kaplan-meier", "kaplan", "cox", "hazard", "log-rank", "logrank", "controlling", "adjusted", "matter", "matters", "impact", "drives", "would", "probability", "chance", "often", "likely", "cause", "causes", "depending", "dependent", "differ", "differs", "expect", "expected", "help", "helps", "~"];
     let q = fold(q);
     // No question that the area of tables knows begins like this
     if ["does ", "do ", "will "].iter().any(|w| q.starts_with(w)) { return true }
-    [" go up with ", " goes up with ", " go down with ", " goes down with "].iter().any(|w| q.contains(w)) || q.split([' ', ',', ':', '?']).any(|w| WORDS.contains(&w))
+    [" go up with ", " goes up with ", " go down with ", " goes down with ", " goes up by ", " rise per ", " rises per ", " increase per ", " change per ", "slope of ", "relative risk", "risk ratio", "log rank", "log-rank", "p value", "p-value"].iter().any(|w| q.contains(w)) || q.split([' ', ',', ':', '?']).any(|w| WORDS.contains(&w))
 }
 /// Is this line a question about the table `t` beside it, and not a row of it? A row has as many values as the others.
 fn asks(l: &str, t: &str) -> bool {
@@ -112,7 +146,7 @@ fn asks(l: &str, t: &str) -> bool {
 /// "visits per month" under a table begins with the name of a column, and has none of the signs between the values.
 fn about(l: &str, t: &str) -> bool {
     let low = fold(l);
-    ([" per ", " by ", " of ", " than ", " ~ ", " depend"].iter().any(|w| low.contains(w)) || [" range", " average", " mean", " median", " total", " sum", " mode"].iter().any(|w| low.ends_with(w)))
+    ([" per ", " by ", " of ", " than ", " ~ ", " depend", " against ", " vs ", " versus "].iter().any(|w| low.contains(w)) || [" range", " average", " mean", " median", " total", " sum", " mode"].iter().any(|w| low.ends_with(w)))
         && !l.contains([',', ';', '|', '\t']) && csv::between(t).is_some_and(|s| matches!(s, Between::Sign(_)))
 }
 /// One name with nothing but numbers under it.

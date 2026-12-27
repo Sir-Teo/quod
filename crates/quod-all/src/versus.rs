@@ -30,24 +30,24 @@ const WORDS: &[Word] = &[
 /// A litre of water weighs a kilogram; a little less when it is warm.
 const WATER: f64 = 1000.0;
 
-struct Side {
+pub(crate) struct Side {
     /// As it was typed
-    name: String,
+    pub(crate) name: String,
     /// What was read, and what stands there
-    read: String,
-    shown: String,
+    pub(crate) read: String,
+    pub(crate) shown: String,
     /// In base units, the least and the most that the sources say
-    at: [f64; 2],
+    pub(crate) at: [f64; 2],
     /// The same without rounding, for a measure that was typed
-    exact: Option<Rat>,
-    unit: String,
-    dim: unit::Dim,
-    query: Option<String>,
-    cards: Vec<Card>,
-    said: Vec<String>,
-    measure: &'static str,
+    pub(crate) exact: Option<Rat>,
+    pub(crate) unit: String,
+    pub(crate) dim: unit::Dim,
+    pub(crate) query: Option<String>,
+    pub(crate) cards: Vec<Card>,
+    pub(crate) said: Vec<String>,
+    pub(crate) measure: &'static str,
 }
-type Ask<'a> = dyn FnMut(&str) -> Page + 'a;
+pub(crate) type Ask<'a> = dyn FnMut(&str) -> Page + 'a;
 
 /// "5'9", "5 ft 9 in", "a mile", "1 h 45 min", "100 f" where a temperature is meant.
 fn amount(t: &str, wants: &[&str]) -> Option<Expr> {
@@ -74,7 +74,7 @@ fn amount(t: &str, wants: &[&str]) -> Option<Expr> {
     (d == e && y < x && (!v.is_empty() || matches!(*u, "ft" | "feet" | "foot"))).then(|| Expr::call("Plus", vec![a, b]))
 }
 /// A quantity in base units.
-fn size(q: &Expr) -> Option<(f64, unit::Dim)> {
+pub(crate) fn size(q: &Expr) -> Option<(f64, unit::Dim)> {
     if let Some(v) = q.args_of("Plus") {
         let p: Vec<_> = v.iter().map(size).collect::<Option<_>>()?;
         return Some((p.iter().map(|x| x.0).sum(), p[0].1));
@@ -92,7 +92,7 @@ fn written(t: &str) -> Option<Expr> {
     unit::read(t).or_else(|| Some(unit::quantity(unit::typed(t.strip_suffix(" people")?)?, "%")))
 }
 /// `v` in four digits, or as many as it takes to write it out.
-fn short(v: f64) -> String {
+pub(crate) fn short(v: f64) -> String {
     let places = (3 - v.abs().max(1e-300).log10().floor() as i32).clamp(0, 12);
     let ten = 10f64.powi(3 - v.abs().max(1e-300).log10().floor() as i32);
     let r = if places == 0 { (v * ten).round() / ten } else { v };
@@ -105,7 +105,7 @@ fn short(v: f64) -> String {
     format!("{sign}{grouped}{rest}")
 }
 /// The size in base units as a number of `u`.
-fn within(v: f64, u: &str) -> Option<f64> {
+pub(crate) fn within(v: f64, u: &str) -> Option<f64> {
     let u = unit::unit(u)?;
     Some((v - u.zero.to_f64()) / u.factor.to_f64() / std::f64::consts::PI.powi(u.pi))
 }
@@ -119,14 +119,14 @@ fn exact(q: &Expr) -> Option<Rat> {
     Some(&(&v.as_rat()? * &u.factor) + &u.zero)
 }
 impl Side {
-    fn measure(name: &str, wants: &[&str]) -> Option<Side> {
+    pub(crate) fn measure(name: &str, wants: &[&str]) -> Option<Side> {
         let q = amount(name, wants)?;
         let (v, dim) = size(&q)?;
         let unit = q.args_of("Quantity").or_else(|| q.args_of("Plus")?[0].args_of("Quantity"))?[1].as_str()?.to_string();
         Some(Side { name: name.into(), read: name.into(), shown: name.into(), at: [v, v], exact: exact(&q), unit, dim, query: None, cards: vec![], said: vec![], measure: "" })
     }
     /// What the readers know of a thing, if that is one measure.
-    fn thing(name: &str, measure: &'static str, question: &str, ask: &mut Ask) -> Option<Side> {
+    pub(crate) fn thing(name: &str, measure: &'static str, question: &str, ask: &mut Ask) -> Option<Side> {
         let q = question.replace("{}", name);
         let mut p = ask(&q);
         let a = p.answer.take().filter(|a| a.lines.len() == 1 && (a.grade.is_badge() || a.grade == Grade::ESTIMATE) && p.reading.corrected.is_empty())?;
@@ -148,7 +148,7 @@ impl Side {
     }
 }
 /// The page of an answer from two others.
-fn page(text: &str, title: &str, read: String, line: String, sides: Vec<Side>, why: &str, mut notes: Vec<String>) -> Page {
+pub(crate) fn page(text: &str, title: &str, read: String, line: String, sides: Vec<Side>, why: &str, mut notes: Vec<String>) -> Page {
     let sourced = sides.iter().any(|s| s.query.is_some());
     let mut p = Page { reading: Reading { area: "comparing", text: read, ..Reading::default() }, ..Page::of(text) };
     p.answer = Some(Answer { title: title.into(), lines: vec![line.into()], value: None, decimal: None, unit: None, grade: if sourced { Grade::DERIVED } else { Grade::EXACT }, reason: why.into(), conditions: vec![] });
@@ -174,10 +174,10 @@ fn compared(t: &str) -> Option<(&'static Word, &'static str, bool, Vec<Vec<Strin
     let find = |p: &[&str]| p.iter().map(|p| fits(t, &p.replace("CMP", said))).find(|v| !v.is_empty()).map(|v| v.into_iter().map(|c| c.into_iter().map(String::from).collect()).collect::<Vec<Vec<String>>>());
     if let Some(v) = find(&["(so) is|are|was|were * CMP than *", "(so) does|do * (weigh) CMP than *"]) {
         // "is 5 more than twice 2" compares nothing
-        return Some((if low.contains(" weigh ") { &WORDS[6] } else { w }, if more { "more" } else { "less" }, true, v));
+        return Some((if low.contains(" weigh ") { &WORDS[7] } else { w }, if more { "more" } else { "less" }, true, v));
     }
     let v = find(&["(what|which|who) (one|planet|country|city|state|animal|river|mountain|building|metal) (is|are|was|weighs|has) (the) CMP * or|vs|versus *", "* or|vs|versus * (,) (what|which|who) (one) is|are CMP", "is|are * or * CMP"])?;
-    Some((if low.contains(" weighs ") { &WORDS[6] } else { w }, if more { "more" } else { "less" }, false, v))
+    Some((if low.contains(" weighs ") { &WORDS[7] } else { w }, if more { "more" } else { "less" }, false, v))
 }
 /// "a ton of feathers" beside "a ton of bricks": the stuff makes no difference to a weight.
 fn bare(t: &str) -> &str {
@@ -185,7 +185,7 @@ fn bare(t: &str) -> &str {
 }
 fn versus(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
     let (w, way, yes, ways) = compared(t)?;
-    let word = if w.more == "populous" { "larger".to_string() } else { t.split(' ').map(|x| x.trim_matches([',', ':']).to_lowercase()).find(|x| [w.more, w.less].iter().any(|l| l.split('|').any(|y| y == x))).unwrap_or(way.into()) };
+    let word = if w.more == "populous" { "larger".to_string() } else if w.more.starts_with("heavier") { if way == "more" { "heavier" } else { "lighter" }.to_string() } else { t.split(' ').map(|x| x.trim_matches([',', ':']).to_lowercase()).find(|x| [w.more, w.less].iter().any(|l| l.split('|').any(|y| y == x))).unwrap_or(way.into()) };
     let weigh = w.of == ["kg"];
     let sides = |a: &str, b: &str, ask: &mut Ask| -> Option<(Side, Side)> {
         if [a, b].iter().any(|x| matches!(&x.to_lowercase()[..], "it" | "he" | "she" | "they" | "that" | "this" | "there" | "i" | "you" | "me")) {
