@@ -193,7 +193,7 @@ pub const AREA: Area = Area::new("proofs", "Certificates", &[
         .ask(&["(certificate|proof|prove) that {s} is (a tautology|always true)", "(certificate|proof) for the tautology {s}"])
         .examples(&[("StringTake[Last[TautologyCertificate[p || !p]], 12]", "\"quod proof 1\""), ("First[TautologyCertificate[p || !p]]", "\"whatever p stands for: p or not p\""), ("TautologyCertificate[p || q]", "refused false for p false and q false")]),
     Entry::means("EquivalenceCertificate[a: SureStatement, b: SureStatement] -> Certificate", "a proof that two statements of letters are true in the same cases", "TautologyCertificate[Equivalent[a, b]]").cite(FORMAT)
-        .ask(&["(certificate|proof|prove) that {a} is (equivalent to|the same as|logically equivalent to) {b}", "(certificate|proof|prove) that {a} and {b} are (equivalent|logically equivalent)"])
+        .ask(&["(certificate|proof|prove) that {a} is (equivalent to|the same as|logically equivalent to) {b}", "(certificate|proof) that {a} and {b} are (equivalent|logically equivalent)"])
         .examples(&[("StringTake[Last[EquivalenceCertificate[Implies[p, q], Implies[!q, !p]]], 12]", "\"quod proof 1\"")]),
     // ---------- money, chance, means ----------
     Entry::kind("PlainAmount", "a sum of money or a plain number: 1000, $1,000, 1000 euros", is_amount).read(amount).samples(&[("$1,000", "1000"), ("12.50", "25/2")]),
