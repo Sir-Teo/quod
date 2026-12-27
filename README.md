@@ -146,6 +146,8 @@ Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one ques
 - **Experiments and quality:** plans in random order, control charts, capability, samples, how long things last
 - **Groups in data:** clusters, neighbours, decision trees and how good they are, each method by its name
 - **First school years:** number line, fractions, blocks, coins, a clock, and long division as different countries write it
+- **Puzzles and symmetry:** moves of Rubik's cube, sliding tiles, perfect shuffles, colourings up to turns, permutations, finite groups and their subgroups
+- **Equations without solving:** x + y = 5 and xy = 6, what is x² + y²; the equation of a moving point's curve; ideals, with the factors that prove it
 - **Certificates:** "certificate for 2^127 - 1 is prime" gives a file that a small separate program checks
 - **Other areas:** molecules
 - **Is it always true?** "is it true that (a+b)^2 = a^2 + b^2" gets numbers for which it fails, or a [proof file](proof/README.md) that two small checkers and Lean 4 can read, or "I can't tell". What rests on a law of nature is called *follows*, and the law is named

@@ -13,6 +13,7 @@ functions
 strings
 calculus
 equations
+ideals
 matrices
 logic
 domains
@@ -31,6 +32,7 @@ lessons
 tiles
 numerals
 geometry
+groups
 constructions
 regions
 curves

@@ -38,8 +38,10 @@ area-food = { path = "../../areas/food" }
 area-formats = { path = "../../areas/formats" }
 area-games = { path = "../../areas/games" }
 area-graphs = { path = "../../areas/graphs" }
+area-groups = { path = "../../areas/groups" }
 area-heat = { path = "../../areas/heat" }
 area-home = { path = "../../areas/home" }
+area-ideals = { path = "../../areas/ideals" }
 area-images = { path = "../../areas/images" }
 area-layout = { path = "../../areas/layout" }
 area-lessons = { path = "../../areas/lessons" }

@@ -271,6 +271,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-groups"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-heat"
 version = "0.1.0"
 dependencies = [
@@ -286,6 +295,16 @@ dependencies = [
  "quod-area",
  "quod-expr",
  "quod-num",
+]
+
+[[package]]
+name = "area-ideals"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+ "quod-poly",
 ]
 
 [[package]]
@@ -729,8 +748,10 @@ dependencies = [
  "area-formats",
  "area-games",
  "area-graphs",
+ "area-groups",
  "area-heat",
  "area-home",
+ "area-ideals",
  "area-images",
  "area-layout",
  "area-lessons",
