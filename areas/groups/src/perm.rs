@@ -143,13 +143,14 @@ pub fn read(t: &str) -> Option<Expr> {
         let c = cycles_of(t)?;
         return Some(if apart(&c) { expr(&product(&c)) } else { cycle_call("CycleProduct", &c) });
     }
-    if matches!(t, "identity" | "e" | "the identity") { return Some(expr(&vec![])) }
+    if matches!(t, "identity" | "the identity") { return Some(expr(&vec![])) }
     let bare = t.strip_prefix(['[', '{']).and_then(|t| t.strip_suffix([']', '}'])).unwrap_or(t);
     let e = ints(&bare.split([',', ' ', ';']).filter(|w| !w.is_empty()).map(|w| w.parse().ok()).collect::<Option<Vec<i64>>>()?);
     (e.len() > 1 && row(&e).is_some()).then_some(e)
 }
 fn cycles_of(t: &str) -> Option<Vec<Vec<u32>>> {
     let t = t.replace(")*(", ")(").replace(") * (", ")(").replace(")∘(", ")(").replace(") ∘ (", ")(");
+    if t != "()" && !t.contains(|c: char| c.is_ascii_digit()) { return None }
     let mut all = vec![];
     for part in t.split_inclusive(')') {
         if part.trim().is_empty() { continue }

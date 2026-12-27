@@ -200,3 +200,17 @@ fn cube() {
     let fact = |n: i64| (1..=n).fold(Int::ONE, |s, k| &s * &Int::from(k));
     assert_eq!(order, &(&(&fact(8) * &Int::from(3).pow(7)) * &(&fact(12) / &Int::from(2))) * &Int::from(2).pow(11));
 }
+
+/// A kind says which signs its texts have, and is not asked about others: every text that it reads must have one.
+#[test]
+fn what_is_read_has_its_signs() {
+    const PIECES: &[&str] = &["(", ")", "1", "2", ",", ";", "'", "{", "}", "out", "in", "shuffles", "identity", "e", "necklace", "beads", "cube", "faces", "of", "seven", "red", "and", "eight", "blue", "zero", "R", "U", "w", "x", "Z", "V", "S3", "group", "klein", "the", "a", "set", "integers", "mod", "{1}", "[", "-", "sylow", "subgroups", "square", "symmetry"];
+    let mut texts: Vec<String> = PIECES.iter().map(|p| p.to_string()).collect();
+    for a in PIECES { for b in PIECES { for gap in ["", " "] { texts.push(format!("{a}{gap}{b}")); for c in PIECES { texts.push(format!("{a}{gap}{b}{gap}{c}")) } } } }
+    for e in crate::AREA.entries {
+        let quod_area::Body::Kind(k) = &e.body else { continue };
+        let Some(read) = k.read else { continue };
+        if k.only.is_empty() || k.names.is_some() { continue }
+        for t in &texts { assert!(quod_area::signs::may(k.only, t, |_| false) || read(t).is_none(), "{} reads {t:?}", e.sig) }
+    }
+}

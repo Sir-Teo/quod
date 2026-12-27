@@ -65,3 +65,17 @@ fn angles_have_one_unit() {
     // cos 3u = c^3 - 3 c s^2
     assert_eq!(at(&p, &[Rat::from(2), Rat::from(5)]), Rat::from(8 - 3 * 2 * 25));
 }
+
+/// A kind says which signs its texts have, and is not asked about others: every text that it reads must have one.
+#[test]
+fn what_is_read_has_its_signs() {
+    const PIECES: &[&str] = &["x", "y", "=", "==", "+", "(", ")", ",", "and", "t", "2", "^", "cos", "sin", "e", "/", ";", "1", "the", "point"];
+    let mut texts: Vec<String> = PIECES.iter().map(|p| p.to_string()).collect();
+    for a in PIECES { for b in PIECES { for gap in ["", " "] { texts.push(format!("{a}{gap}{b}")); for c in PIECES { texts.push(format!("{a}{gap}{b}{gap}{c}")) } } } }
+    for e in crate::AREA.entries {
+        let quod_area::Body::Kind(k) = &e.body else { continue };
+        let Some(read) = k.read else { continue };
+        if k.only.is_empty() || k.names.is_some() { continue }
+        for t in &texts { assert!(quod_area::signs::may(k.only, t, |_| false) || read(t).is_none(), "{} reads {t:?}", e.sig) }
+    }
+}

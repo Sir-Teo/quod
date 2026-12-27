@@ -291,7 +291,7 @@ fn of(h: &str, n: i64) -> Expr {
 fn short(t: &str) -> Option<Expr> {
     let t = t.trim();
     let plain: String = t.chars().map(|c| "₀₁₂₃₄₅₆₇₈₉".chars().position(|d| d == c).map_or(c, |k| (48 + k as u8) as char)).filter(|c| *c != ' ').collect();
-    match plain.as_str() { "Q8" | "Q_8" | "H8" => return Some(of("DicyclicGroup", 2)), "V4" | "V_4" | "K4" | "K_4" | "V" => return Some(call("AbelianGroup", vec![ints(&[2, 2])])), _ => {} }
+    match plain.as_str() { "Q8" | "Q_8" | "H8" => return Some(of("DicyclicGroup", 2)), "V4" | "V_4" | "K4" | "K_4" => return Some(call("AbelianGroup", vec![ints(&[2, 2])])), _ => {} }
     for (sign, k) in [("GL", "GL"), ("SL", "SL"), ("PSL", "PSL")] {
         let inside = plain.strip_prefix(sign).and_then(|r| r.strip_prefix('(')?.strip_suffix(')').map(|r| r.replace("GF(", "").replace("F_", "").replace([')', 'F', 'Z', '_'], "")).or_else(|| { let r = r.strip_prefix('_')?; let (n, q) = r.split_once('(')?; Some(format!("{n},{}", q.trim_end_matches(')').trim_start_matches("F_").trim_start_matches("Z_"))) }));
         if let Some((n, q)) = inside.as_deref().and_then(|t| t.split_once(',')) {
