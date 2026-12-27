@@ -109,6 +109,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-curves"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-documents"
 version = "0.1.0"
 dependencies = [
@@ -466,6 +475,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-regions"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-school"
 version = "0.1.0"
 dependencies = [
@@ -657,6 +675,7 @@ dependencies = [
  "area-computing",
  "area-constructions",
  "area-controls",
+ "area-curves",
  "area-documents",
  "area-domains",
  "area-earth",
@@ -697,6 +716,7 @@ dependencies = [
  "area-practice",
  "area-prices",
  "area-proofs",
+ "area-regions",
  "area-school",
  "area-sheet",
  "area-signals",

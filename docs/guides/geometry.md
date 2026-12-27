@@ -77,4 +77,4 @@ Try [Geometry you can pull](tutorial:geometry).
 
 ## Not there yet
 
-- The area of any region that a formula describes.
+- The area of any region that a formula describes. Shapes with a place, plots of land, solids and meshes are in [Land, regions and solids](guide:regions).

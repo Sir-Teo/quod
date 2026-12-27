@@ -315,48 +315,12 @@ fn named(t: &str) -> Reply {
     }
     Some(Ok(if n > 0 { p.about(Subject::Function(f, x)) } else { p }))
 }
-/// Zeros of Bessel functions, and the two ways to write an elliptic integral
+/// Values of functions with a name, and the two ways to write an elliptic integral
 fn special(t: &str) -> Reply {
     let lo = t.to_lowercase();
     // erfc(0.5), beta(2, 3): one value of a function with a name
     if let Some(r) = values(&lo) {
         return Some(r);
-    }
-    if let Some((k, n)) = try_fit(&lo, &["(what|find) (is) (the) * (positive) zero|root of (the) bessel (function) (of) (the) (first) (kind) (order) *", "(what|find) (is) (the) * (positive) zero|root of j0|j1|j2|j3|j_0|j_1|j_2|j_3|j0(x)|j1(x)|j_0(x)|j_1(x)", "(what|find) (is) (the) * bessel (function) zero|root (of) (order) *"], |c| {
-        let w = c.get(1).copied().unwrap_or_else(|| lo.rsplit(' ').next().unwrap_or("")).trim_end_matches('?').trim_end_matches("(x)").trim_start_matches("function ").trim_start_matches("order ");
-        let n: i64 = w.trim_start_matches(['j', '_', ' ']).parse().ok()?;
-        Some((ordinal(c[0])?, n))
-    }) {
-        if !(1..=50).contains(&k) || !(0..=20).contains(&n) {
-            return Some(Err("Only the first 50 zeros of the orders 0 to 20 are worked out here".into()));
-        }
-        let j = |x: f64| numeric::real(&digits_of("BesselJ", &[i(n), Expr::rat(Rat::from_f64(x)?)])?);
-        // The zeros lie more than 2 apart, so steps of a quarter see every change of sign
-        let (mut x, mut seen) = (0.5, 0);
-        let mut a = j(x)?;
-        let (lo_x, hi_x) = loop {
-            let b = j(x + 0.25)?;
-            if a.signum() != b.signum() {
-                seen += 1;
-                if seen == k {
-                    break (x, x + 0.25);
-                }
-            }
-            (x, a) = (x + 0.25, b);
-            if x > 400.0 {
-                return None;
-            }
-        };
-        let (mut p, mut r) = (lo_x, hi_x);
-        let up = j(p)? < 0.0;
-        for _ in 0..60 {
-            let m = (p + r) / 2.0;
-            if (j(m)? < 0.0) == up { p = m } else { r = m }
-        }
-        let mut f = Found::new("special functions", format!("zero number {k} of the Bessel function J_{n}")).answer("Zero", vec![format!("≈ {:.9}", (p + r) / 2.0).into()], Grade::CHECKED, "J changes its sign between the numbers just below and just above");
-        f.answer.as_mut()?.value = Some(Expr::real((p + r) / 2.0));
-        f = f.as_usual("Zeros are counted from the first one above 0");
-        return Some(Ok(f.ask_next([format!("besselj({n}, x)")])));
     }
     try_fit(&lo, &["(what|find) (is) (the) (complete) elliptic integral (of) (the) (first|second) (kind) (k|e|k(k)|e(k)|k(m)|e(m)) (with|for|at|when) (modulus|parameter) k|m (=) *", "(what|find) (is) (the) (complete) elliptic integral (of) (the) (first|second) (kind) (k|e|k(k)|e(k)|k(m)|e(m)) (with|for|at|when) (modulus|parameter) *", "(what|find) (is) (the) (complete) elliptic integral (of) (the) (first|second) (kind) (k|e|k(k)|e(k)|k(m)|e(m)) (with|for|at|when) (modulus|parameter) k|m = *"], |c| {
         let v = c[0].trim_start_matches("k = ").trim_start_matches("m = ").trim_start_matches("k=").trim_start_matches("m=").trim_start_matches("= ");

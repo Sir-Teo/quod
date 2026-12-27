@@ -459,8 +459,6 @@ pub const AREA: Area = Area::new("school", "School mathematics", &[
     Entry::run("VelocityOf[s: MotionLaw] -> Any", "the velocity of a motion s(t)", EXACT, curves::velocity).ask(&["velocity (if|when|for|given|from|of) {s}", "(if|when|given|a particle has|a particle moves with|) {s} (find|then|what is|) velocity"]).examples(&[("velocity if s=t^3-2t", "v == 3 t^2 - 2"), ("VelocityOf[a == 3]", "refused integral")]).cite("SymPy, diff"),
     Entry::run("AccelerationOf[s: MotionLaw] -> Any", "the acceleration of a motion s(t) or v(t)", EXACT, curves::acceleration).ask(&["acceleration (if|when|for|given|from|of) {s}", "(if|when|given|a particle has|a particle moves with|) {s} (find|then|what is|) acceleration"]).examples(&[("acceleration if s=t^3-2t", "a == 6 t"), ("acceleration if v=3t^2", "a == 6 t")]).cite("SymPy, diff"),
     Entry::run("DisplacementOf[v: MotionLaw, from: CurvePlace, to: CurvePlace] -> Number", "how far from the start a motion v(t) ends", EXACT, curves::displacement).ask(&["displacement (if|when|for|given|from|of) {v} from {from} to {to}", "(if|when|given|) {v} (find|then|what is|) displacement (from|between) {from} (to|and) {to}"]).examples(&[("displacement if v=3t^2 from t=0 to t=2", "8"), ("DisplacementOf[v == t - 1, 0, 2]", "0")]).cite("SymPy, integrate"),
-    Entry::planned("Area[region: Any] -> Any", "the area of a region"),
-    Entry::planned("Volume[region: Any] -> Any", "the volume of a region"),
     Entry::planned("ContourIntegrate[f: Held, path: Any] -> Any", "an integral along a path in the complex plane"),
     Entry::planned("NContourIntegrate[f: Held, path: Any] -> Number", "the same as a decimal"),
     Entry::planned("LineIntegrate[f: Held, path: Any] -> Any", "an integral along a curve"),

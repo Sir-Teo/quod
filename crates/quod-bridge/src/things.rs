@@ -190,6 +190,12 @@ pub const FUNCTIONS: &[Function] = &[
     Function::new("Plot", "Plot[f, {x, a, b}] draws the graph; with options behind that, PlotStyle -> Red, it stays as it is and is drawn as a whole").args(2, 64).attrs(HOLD_ALL | GENERIC).binds(|a| crate::calculus::bound(a).iter().map(|_| Expr::sym("\u{1}x")).collect()).run(Basis::Machine, plot),
     Function::new("Graphics", "a picture"),
     Function::new("Line", "a line through points"),
+    // Shapes with a place, which pictures draw and regions measure. A call of one of them is a value
+    Function::new("Rectangle", "Rectangle[{0, 0}, {4, 3}] is a rectangle by two opposite corners"),
+    Function::new("Cuboid", "Cuboid[{0, 0, 0}, {1, 2, 3}] is a box by two opposite corners"),
+    Function::new("Cylinder", "Cylinder[{{0, 0, 0}, {0, 0, 4}}, 3] is a cylinder by the two ends of its axis and its radius"),
+    Function::new("Cone", "Cone[{{0, 0, 0}, {0, 0, 4}}, 3] is a cone by the middle of its base, its tip and its radius"),
+    Function::new("Tetrahedron", "Tetrahedron[{p1, p2, p3, p4}] is a pyramid by its four corners"),
     Function::new("Quantity", "Quantity[5, \"km\"] is a number with a unit; Quantity[\"5 km + 3 m\"] works out what is written").attrs(FORM).args(1, 2).run(Basis::Exact, measure).examples(&[("Quantity[\"2 km + 500 m\"]", "Quantity[5/2,\"km\"]")]),
     Function::new("UnitConvert", "UnitConvert[quantity, unit]").args(2, 2).run(Basis::Exact, convert).examples(&[("UnitConvert[Quantity[1,\"mi\"],\"km\"]", "Quantity[201168/125000,\"km\"]")]),
     Function::new("CityPosition", "CityPosition[\"Berlin\"] is {name with country, country, latitude, longitude, zone of time} of a town, in degrees").args(1, 1).run(Basis::Exact, city).examples(&[("CityPosition[\"Berlin\"]", "{\"Berlin, Germany\", \"Germany\", 1313/25, 1341/100, \"Europe/Berlin\"}")]),
