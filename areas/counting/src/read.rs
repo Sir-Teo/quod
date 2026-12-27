@@ -161,7 +161,7 @@ const VERBS: &str = "filled|seatings|stack|stacked|on top of each other|read|vis
 const PLACES: &str = "in a row|in a line|on a shelf|on the shelf|on a bookshelf|on a bench|in a queue|on a sofa|on a couch|in line|up|for a photo|for a photograph|for a picture|along a wall|on a wall|on the wall|on my wall|in sequence|around|next to one another|the race|a race|race|down";
 const WHO: &str = "particular|certain|specific|given|people|persons|books|friends|must|always|have to|want to|wants to|need to|insist on|should|them|him|themselves|all|sit|stand|sitting|standing|seated|stay|kept|where|provided|so that|such that|while|these|those|couple|be|being|to|get along|like";
 fn in_a_row(q: &mut Q) -> Option<Expr> {
-    let verb = q.has("stack|stacked|arrange|arranged|arranging|order|ordered|orders|seat|seated|sit|sitting|stand|standing|line up|lined up|queue|rank|ranked|finish|permute|arrangements|permutations|permutation|orderings|in a row|in a line|on a shelf|race");
+    let verb = q.has("filled|occupied|stack|stacked|arrange|arranged|arranging|order|ordered|orders|seat|seated|sit|sitting|stand|standing|line up|lined up|queue|rank|ranked|finish|permute|arrangements|permutations|permutation|orderings|in a row|in a line|on a shelf|race");
     if !verb { return None }
     let of = |q: &Q| q.has("permutations of|permutation of");
     let all = q.numbers();
