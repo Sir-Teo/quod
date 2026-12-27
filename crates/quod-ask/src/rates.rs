@@ -94,10 +94,10 @@ fn unit_of(w: &[String]) -> Option<(String, usize)> {
     let u = match &**first { "m2" | "m²" | "sqm" => "m^2", "m3" | "m³" => "m^3", "cm2" => "cm^2", "cm3" => "cm^3", "hrs" | "hr" => "hours", "l" => "litres", "w" => "W", "v" => "V", "amps" => "A", "kw" => "kW", "kwh" => "kWh", "wh" => "Wh", "mah" => "mAh", "ah" => "Ah", "ma" => "mA", "n" => "N", "j" => "J", "kj" => "kJ", "ω" => "ohm", u => u };
     unit::unit(u).filter(|u| u.zero.is_zero() && u.coin.is_none() && u.pi == 0 && u.root == 1).map(|_| (u.to_string(), 1))
 }
-/// Behind a number a large A is the ampere, and a small one an article
+/// Behind a number a large A is the ampere, and a small one an article. In the same way kN are kilonewtons and kn knots
 pub(crate) fn small(t: &str) -> String {
     let v: Vec<&str> = t.split(' ').collect();
-    v.iter().enumerate().map(|(k, x)| if k > 0 && x.trim_end_matches(['.', ',', '?']) == "A" && v[k - 1].ends_with(|c: char| c.is_ascii_digit()) { x.replace('A', "amps") } else { x.to_lowercase() }).collect::<Vec<_>>().join(" ")
+    v.iter().enumerate().map(|(k, x)| if k > 0 && x.trim_end_matches(['.', ',', '?']) == "A" && v[k - 1].ends_with(|c: char| c.is_ascii_digit()) { x.replace('A', "amps") } else if x.trim_end_matches(['.', ',', '?']) == "kN" { x.replace("kN", "kilonewtons") } else { x.to_lowercase() }).collect::<Vec<_>>().join(" ")
 }
 /// The words of a sentence with every number and its unit as one, and "km/h" as "km per hour"
 pub(crate) fn tokens(t: &str, money: bool) -> Vec<Tok> {

@@ -40,15 +40,6 @@ fn orders_choices_and_heaps() {
     } }
 }
 #[test]
-fn rings_are_written_out() {
-    for n in 1..8usize { for k in 1..4usize {
-        for flip in [false, true] {
-            let least = |r: &Vec<usize>| (0..n).flat_map(|t| { let mut a = r.clone(); a.rotate_left(t); let mut b = a.clone(); b.reverse(); if flip { vec![a, b] } else { vec![a] } }).min().unwrap();
-            is(ways::ring(n as i64, k as i64, flip), rows(n, k).iter().filter(|r| least(r) == **r).count(), "ring");
-        }
-    } }
-}
-#[test]
 fn numbers_made_of_digits() {
     for n in 1..5usize {
         for set in [vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9], vec![1, 2, 3, 4, 5], vec![0, 2, 7]] {
@@ -63,14 +54,12 @@ fn numbers_made_of_digits() {
     }
 }
 #[test]
-fn coins_and_what_cannot_be_paid() {
+fn coins_are_laid_out() {
     for v in [vec![1, 2, 5], vec![3, 5], vec![6, 9, 20], vec![4, 7, 9]] {
         let top = 60i64;
         let sums: Vec<i64> = (0..=top).flat_map(|a| (0..=top).flat_map(move |b| (0..=if v_len(3) { top } else { 0 }).map(move |c| (a, b, c)))).filter_map(|(a, b, c)| { let s = a * v[0] + b * v[1] + v.get(2).map_or(0, |x| c * x); if s <= top && (v.len() > 2 || c == 0) { Some(s) } else { None } }).collect();
         for s in 0..=top { assert_eq!(money::all_ways(s, &v), sums.iter().filter(|x| **x == s).count(), "{s} with {v:?}") }
-        assert_eq!(money::largest_unpaid(&v), (0..=top).filter(|s| !sums.contains(s)).max().or(Some(-1)), "{v:?}");
     }
-    assert_eq!(money::largest_unpaid(&[4, 6]), None);
 }
 fn v_len(_: usize) -> bool {
     true

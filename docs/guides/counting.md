@@ -80,7 +80,6 @@ how many socks of 4 colours do I need to be sure of a pair
 - ShareDifferent
 - ShareWays
 - DrawsToBeSure
-- RingColourings
 
 ## Change for an amount
 
@@ -91,7 +90,6 @@ how many ways to make change for a dollar
 - ChangeWays
 - ChangeTable
 - FrobeniusSolve
-- FrobeniusNumber
 
 For a dollar all six coins of the United States take part: 1, 5, 10, 25, 50 cents, and the dollar coin where the amount is larger. Say your own coins to change that: with quarters, dimes and nickels.
 

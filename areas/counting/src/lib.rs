@@ -25,7 +25,7 @@ const HOOK: &str = "Wikipedia, Hook length formula (Frame, Robinson and Thrall, 
 pub const AREA: Area = Area::new("counting", "In how many ways", &[
     // ---------- what people type ----------
     Entry::kind("WaysQuestion", "a question that begins with how many ways, or that asks how many teams, codes or handshakes there are", read::is_sentence).read(read::sentence)
-        .only("letter words|anagram|combo|circular|round table|seating|team|bracelet|necklace|jury|stack|pin|largest amount|cant|can't|paths|routes|neighbo|sock|secret santa|topping|envelope|order&hang|choose|combination|nobody gets|identical|hand out|distribute|password|catch|ncr|npr|ways|committee|topping|scoop|outfit|men&women|boys&girls|many&orders|handshake|shake hands|shook hands|clink|arrange|permutation|combinations|many&committee|many&team|many&group|many&password|many&code|many&plate|many&pin|many&digit&number|many&string|many&word|many&outfit|many&meal|many&menu|many&subset|many&necklace|many&bracelet|many&path|many&route|sure|certain|guarantee|largest number|derangement|own ")
+        .only("letter words|anagram|combo|circular|round table|seating|team|jury|stack|pin|largest amount|cant|can't|paths|routes|neighbo|sock|secret santa|topping|envelope|order&hang|choose|combination|nobody gets|identical|hand out|distribute|password|catch|ncr|npr|ways|committee|topping|scoop|outfit|men&women|boys&girls|many&orders|handshake|shake hands|shook hands|clink|arrange|permutation|combinations|many&committee|many&team|many&group|many&password|many&code|many&plate|many&pin|many&digit&number|many&string|many&word|many&outfit|many&meal|many&menu|many&subset|many&necklace|many&bracelet|many&path|many&route|sure|certain|guarantee|largest number|derangement|own ")
         .samples(&[("how many ways can 5 people sit in a row", "ArrangementCount[5]")]),
     Entry::kind("LetterRow", "a word whose letters are put in another order", ways::is_letters).read(ways::word).samples(&[("BANANA", "\"BANANA\""), ("level", "\"level\"")]),
     Entry::kind("GroupPicks", "how many are taken of how many, for each group: {{2, 5}, {3, 6}}", ways::is_pairs).read(ways::read_pairs).said(ways::said_pairs).samples(&[("2 out of 5 and 3 out of 6", "{{2, 5}, {3, 6}}"), ("4 out of 10", "{{4, 10}}")]),
@@ -36,7 +36,6 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
     Entry::kind("MayRepeat", "True, False, or Automatic if the question does not say it", ways::is_repeat).read(|t| match t { "with repetition" => Some(quod_expr::Expr::bool(true)), "without repetition" => Some(quod_expr::Expr::bool(false)), _ => None }).said(|e| if e.is_sym("False") { "without repetition" } else { "with repetition" }.into()).samples(&[("with repetition", "True"), ("without repetition", "False")]),
     Entry::kind("RestTest", "what is left when a number is divided: {2, 0} for even, {2, 1} for odd, or None", ways::is_rest).read(ways::read_rest).said(ways::said_rest).samples(&[("even", "{2, 0}"), ("odd", "{2, 1}"), ("divisible by 5", "{5, 0}")]),
     Entry::kind("EverybodyGets", "True if nobody may go away with nothing, else False", |e| e.is_sym("True") || e.is_sym("False")).read(|t| (t == "nobody without one").then(|| quod_expr::Expr::bool(true))).said(|_| "nobody without one".into()).samples(&[("nobody without one", "True")]),
-    Entry::kind("TurnedOver", "True for bracelets, which can be turned over, False for necklaces", |e| e.is_sym("True") || e.is_sym("False")).read(|t| (t == "that can be turned over").then(|| quod_expr::Expr::bool(true))).said(|_| "that can be turned over".into()).samples(&[("that can be turned over", "True")]),
     Entry::kind("CoinSet", "coins or stamps: quarters, dimes and nickels; 1, 2 and 5; or USD, EUR, GBP for all of them", money::is_coins).read(money::read_coins).said(money::said_coins).samples(&[("quarters, dimes and nickels", "{25, 10, 5}"), ("1, 2 and 5", "{1, 2, 5}")]),
     Entry::kind("PartWish", "what the parts have to be: distinct, odd, 3 parts, at most 3 parts", parts::is_wish).read(parts::read_wish).said(parts::said_wish).samples(&[("distinct parts", "\"distinct\""), ("odd parts", "\"odd\""), ("3 parts", "\"exactly\" -> 3"), ("at most 3 parts", "\"at most\" -> 3")]),
     Entry::kind("YoungShape", "rows that do not grow: 4, 2, 1", parts::is_shape).read(parts::read_shape).said(parts::said_shape).samples(&[("4, 2, 1", "{4, 2, 1}"), ("3 + 3 + 1", "{3, 3, 1}")]),
@@ -140,9 +139,6 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
     Entry::run("DrawsToBeSure[colours: Integer, wanted: Integer = 2] -> Integer", "how many socks or balls have to be drawn in the dark until so many of one colour are certain", Exact, ways::to_be_sure).cite(ALL)
         .ask(&["draws to be sure of {wanted} of one of {colours} (colours|colors)"])
         .examples(&[("how many socks of 4 colours do I need to be sure of a pair", "5"), ("DrawsToBeSure[3, 4]", "10"), ("DrawsToBeSure[1, 1]", "1")]),
-    Entry::run("RingColourings[beads: Integer, colours: Integer, turnover: TurnedOver = False] -> Integer", "how many different necklaces there are with beads in some colours, or bracelets, which can be turned over as well", Exact, ways::beads).cite("Wikipedia, Burnside's lemma, read on 27 December 2026; all small rings are written out in the tests of this area")
-        .ask(&["(number of|how many) necklaces (with|of) {beads} beads (in|and|of) {colours} (colours|colors)", "necklaces with {beads} beads in {colours} colours {turnover}"])
-        .examples(&[("how many necklaces with 6 beads in 2 colours", "14"), ("how many bracelets with 6 beads in 2 colours", "13"), ("RingColourings[3, 3]", "11"), ("RingColourings[0, 3]", "refused from 1 to 1000")]),
     Entry::run("DivisibleCount[last: Integer, by: DivisorList, how: DivisorTest = \"any\", but: List = {}, first: Integer = 1] -> Integer", "how many whole numbers up to a limit are divisible by one of several numbers, by all or by none", Exact, rule::divisible_count).cite(ALL)
         .ask(&["how many [(whole|natural|)] [(numbers|integers)] (up to|from 1 to|between 1 and|below or equal to) {last} [(are|is)] divisible by {by}", "numbers (up to|from 1 to) {last} [that are] divisible by {by}"])
         .examples(&[("how many numbers up to 100 are divisible by 3 or 5", "47"), ("DivisibleCount[100, {3}, \"any\", {5}]", "27"), ("DivisibleCount[100, {7}, \"any\", {}, 50]", "7")]),
@@ -165,9 +161,6 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
     Entry::run("FrobeniusSolve[numbers: GroupSizes, sum: Integer] -> List", "all ways to write a sum with given numbers: how many of each", Exact, money::solve).cite(ALL)
         .ask(&["ways to write {sum} with [the numbers] {numbers}"])
         .examples(&[("FrobeniusSolve[{6, 9, 20}, 38]", "{{0, 2, 1}, {3, 0, 1}}"), ("FrobeniusSolve[{0}, 5]", "refused above 0")]),
-    Entry::run("FrobeniusNumber[numbers: GroupSizes] -> Integer", "the largest number that cannot be made of given packs, coins or stamps", Exact, money::frobenius).cite("Wikipedia, Coin problem, read on 27 December 2026: 43 for packs of 6, 9 and 20; small cases are tried in the tests of this area")
-        .ask(&["(frobenius number|largest number that cannot be made|largest impossible sum) (of|with|from) {numbers}"])
-        .examples(&[("what is the largest number that cannot be made with 6, 9 and 20", "43"), ("FrobeniusNumber[{5, 8}]", "27"), ("FrobeniusNumber[{4, 6}]", "refused common divisor")]),
 
     // ---------- paths ----------
     Entry::run("GridPaths[right: Integer, up: Integer, closed: ClosedCrossings = {}] -> Integer", "how many shortest ways lead through a grid, also past closed points", Exact, paths::grid_paths).cite(ALL)
@@ -280,7 +273,6 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
     Entry::rule("HeapsFirst", "make the heaps first", "heaps", "count").hint("Which things stay together?"),
     Entry::rule("WorstLuck", "with the worst luck there is one too few of every colour", "unlucky", "count").hint("How long can it go wrong?"),
     Entry::rule("OneMore", "one more, whatever its colour", "count", "sure").hint("Which colour could the next one have?"),
-    Entry::rule("WhatStaysTheSame", "for each move count the rows that it leaves as they are, and take the mean", "moves", "count").hint("Which colourings look the same after a turn?"),
     Entry::rule("CountEach", "count for each divisor and add", "each", "count").hint("Every third number is divisible by 3. How many are that?"),
     Entry::rule("TakeTwice", "take away once what was counted twice", "both", "count").hint("Was 15 counted once or twice?"),
     Entry::rule("TheOthers", "all without these", "all", "count").hint("How many are left?"),
@@ -297,5 +289,4 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
     Entry::planned("BlockDesign[points: Integer, size: Integer, times: Integer] -> List", "Block designs are not there yet. A plan in which every team plays every other one is: round robin schedule for 6 teams").ask(&["block design [(with|of|for)] {points}, {size}, {times}", "steiner system {times}, {size}, {points}"]),
     Entry::planned("MatroidRank[sets: List] -> Integer", "Matroids are not there yet. The rank of a matrix is: rank of {{1, 2}, {2, 4}}"),
     Entry::planned("CountingSeries[what: Words] -> Any", "Generating functions as things to count with are not there yet. A coefficient can be asked for: ways to make 10 with 1, 2 and 5 is that of x^10 in 1/((1 - x)(1 - x^2)(1 - x^5))"),
-    Entry::planned("CubeColourings[colours: Integer] -> Integer", "Colourings of a cube are not counted here yet. Rings of beads are: how many necklaces with 6 beads in 2 colours"),
 ]);

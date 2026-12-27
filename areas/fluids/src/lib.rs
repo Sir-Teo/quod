@@ -261,7 +261,7 @@ pub const AREA: Area = Area::new("fluids", "Fluids, steam and engines", &[
         .examples(&[("speed of 3 L/s in a 40 mm pipe", "Quantity[239/100, \"m/s\"]"), ("velocity 400 gpm in 6 inch pipe", "Quantity[227/50, \"ft/s\"]")]),
     Entry::run("PipeCarries[speed: FlowSpeed, diameter: PipeWidth] -> Flow", "how much a pipe carries at a speed", Machine, pipes::carries).cite(DOE)
         .ask(&["how much (water|air|does|flow) (can|does|will|) (a|) {diameter} (pipe|hose|tube|duct) (carry|deliver|pass|give) (at|with) {speed}", "(flow|flow rate|how much flows|volume flow) (at|of|with|) {speed} (in|through|in a|through a) {diameter} (pipe|hose|tube|duct|)"])
-        .examples(&[("flow rate at 2 m/s in a 50 mm pipe", "Quantity[393/100, \"L/s\"]")]),
+        .examples(&[("flow rate at 2 m/s in a 50 mm pipe", "Quantity[392699/100000, \"L/s\"]")]),
     Entry::run("SpeedInOtherPipe[speed: FlowSpeed, before: PipeWidth, after: PipeWidth] -> Speed", "how fast a fluid runs where the pipe becomes narrower or wider", Machine, pipes::narrows).cite(DOE)
         .ask(&["[water] (flows|runs|goes|moves) (from|through|in) [a] {before} (pipe|hose|tube) at {speed} (into|then into|and then into|to) [a] {after} (pipe|hose|tube|nozzle|) [(how fast is it there|how fast is it then|how fast does it flow there|what is the speed there|what is the speed in the second pipe)]", "(speed|velocity|flow speed|flow velocity) (when|if|after) [a] {before} (pipe|hose|tube) (at|with) {speed} (narrows|widens|changes|is reduced|goes over) to {after}"])
         .examples(&[("water flows from a 10 cm pipe at 1 m/s into a 5 cm pipe", "Quantity[4, \"m/s\"]"), ("velocity when a 50 mm pipe at 2 m/s widens to 100 mm", "Quantity[1/2, \"m/s\"]")]),

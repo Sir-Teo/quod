@@ -133,7 +133,7 @@ impl Q {
 }
 
 type Intent = fn(&mut Q) -> Option<Expr>;
-const INTENTS: &[Intent] = &[sure, paid, handshakes, ring_beads, stairs, steps_in_grid, tiles, own, chosen_with, posts, subsets, digit_numbers, codes, of_letters, alternate, blocks, side_by_side, round, in_teams, menu, shared, from_groups, chosen, in_a_row];
+const INTENTS: &[Intent] = &[sure, handshakes, stairs, steps_in_grid, tiles, own, chosen_with, posts, subsets, digit_numbers, codes, of_letters, alternate, blocks, side_by_side, round, in_teams, menu, shared, from_groups, chosen, in_a_row];
 pub fn sentence(t: &str) -> Option<Expr> {
     if t.len() > 300 || !t.is_ascii() && t.chars().any(|c| c.is_control()) { return None }
     // "do not refuse", "never apart": what two of these mean together is not guessed
@@ -151,7 +151,7 @@ pub fn sentence(t: &str) -> Option<Expr> {
 }
 const NEGATIVE: &str = "not|never|no|none|nobody|noone|cannot|cant|wont|dont|doesnt|isnt|arent|shouldnt|mustnt|refuse|refuses|avoid|avoiding|hate|hates|dislike|dislikes|unwilling|without|except|neither|only|apart|separated|wrong";
 /// The heads of what is read here.
-const HEADS: &[&str] = &["ArrangementCount", "AlikeArrangements", "OrderedChoices", "RoundTableSeatings", "WordArrangements", "TogetherArrangements", "ApartArrangements", "NotTogetherArrangements", "BlockArrangements", "AlternatingArrangements", "NobodyGetsOwn", "ChoiceCount", "ChoicesWithRepeats", "ScoopChoices", "SubsetCount", "GroupChoices", "ConditionedChoices", "OneOfEach", "TeamSplits", "EqualTeams", "CodeCount", "DigitNumbers", "HandshakeCount", "HandshakePeople", "ShareAlike", "ShareDifferent", "ShareWays", "DrawsToBeSure", "RingColourings", "ChangeWays", "StairWays", "GridPaths", "GridWays", "DominoTilings", "TaskOrders", "FrobeniusNumber"];
+const HEADS: &[&str] = &["ArrangementCount", "AlikeArrangements", "OrderedChoices", "RoundTableSeatings", "WordArrangements", "TogetherArrangements", "ApartArrangements", "NotTogetherArrangements", "BlockArrangements", "AlternatingArrangements", "NobodyGetsOwn", "ChoiceCount", "ChoicesWithRepeats", "ScoopChoices", "SubsetCount", "GroupChoices", "ConditionedChoices", "OneOfEach", "TeamSplits", "EqualTeams", "CodeCount", "DigitNumbers", "HandshakeCount", "HandshakePeople", "ShareAlike", "ShareDifferent", "ShareWays", "DrawsToBeSure", "ChangeWays", "StairWays", "GridPaths", "GridWays", "DominoTilings", "TaskOrders"];
 pub fn is_sentence(e: &Expr) -> bool {
     e.head_name().is_some_and(|h| HEADS.contains(&h))
 }
@@ -472,12 +472,14 @@ fn digit_numbers(q: &mut Q) -> Option<Expr> {
     q.used[k - 1] = true;
     q.used[k] = true;
     // "4 digit even numbers" and "even 4 digit numbers"
-    let rest = if q.take("even") { Some([2, 0]) } else if q.take("odd") { Some([2, 1]) } else { None };
+    let own = [("only even digits|even digits only|all even digits|all digits even|even digits", [0, 2, 4, 6, 8]), ("only odd digits|odd digits only|all odd digits|all digits odd|odd digits", [1, 3, 5, 7, 9])].into_iter().find(|x| q.take(x.0)).map(|x| x.1);
+    let rest = if own.is_some() { None } else if q.take("even") { Some([2, 0]) } else if q.take("odd") { Some([2, 1]) } else { None };
     let again = q.again();
     if !q.take("numbers|integers|whole numbers|natural numbers") { return None }
     let rest = if rest.is_none() && q.take("divisible by|multiples of") { let d = *q.numbers().first()?; q.used[d] = true; Some([q.n(d)?, 0]) } else { rest };
     let v = q.numbers();
     let mut set: Vec<i64> = v.iter().filter_map(|k| q.n(*k)).collect();
+    if let Some(d) = own { if !set.is_empty() { return None } set = d.to_vec() }
     if set.is_empty() { q.drop("digits|all|the digits") } else {
         q.take("the digits|digits|digit|the numbers");
         // "from the digits 1 to 5"
@@ -537,16 +539,6 @@ fn sure(q: &mut Q) -> Option<Expr> {
     q.drop("socks|sock|gloves|marbles|balls|must|need|draw|take|pull|pulled|drawn|taken|out|drawer|of|the same colour|the same color|same colour|same color|one colour|one color|dark|have|having|get|getting|picked|pick|colour|color|i|blindly|same|bag|to|grab");
     Some(call("DrawsToBeSure", &[c, k]))
 }
-fn ring_beads(q: &mut Q) -> Option<Expr> {
-    let flip = q.take("bracelets|bracelet");
-    if !flip && !q.take("necklaces|necklace") { return None }
-    let [a, b] = q.numbers()[..] else { return None };
-    let ((x, s), (y, t)) = (q.thing(a), q.thing(b));
-    let bead = |w: &str| in_list("beads|pearls|stones|bead", w);
-    let (n, k) = if bead(&s) { (x, y) } else if bead(&t) { (y, x) } else { return None };
-    q.drop("made|make|using|colours|colors|beads|be|each|made up");
-    Some(Expr::call("RingColourings", vec![Expr::from(n), Expr::from(k), Expr::bool(flip)]))
-}
 
 // ---------- paths, money, tasks ----------
 fn stairs(q: &mut Q) -> Option<Expr> {
@@ -589,12 +581,6 @@ fn tiles(q: &mut Q) -> Option<Expr> {
     if b != a + 2 || !matches!(q.w[a + 1].as_str(), "x" | "by" | "×") { return None }
     q.used[a..=b].fill(true);
     Some(call("DominoTilings", &[q.n(a)?, q.n(b)?]))
-}
-fn paid(q: &mut Q) -> Option<Expr> {
-    if !q.take("largest number|largest amount|biggest number|highest number|greatest number|largest total|largest integer") || !q.take("cannot|cant|not|can not|impossible") { return None }
-    let v: Vec<i64> = q.numbers().into_iter().map(|k| q.thing(k).0).collect();
-    q.drop("made|make|paid|pay|bought|buy|be|formed|form|packs|boxes|using|stamps|nuggets|coins|cent|express|expressed|written|sum|as|sums|of|not|packs of|boxes of|mcnuggets|bought");
-    if v.len() < 2 { None } else { Some(Expr::call("FrobeniusNumber", vec![ints(&v)])) }
 }
 /// "how many ways to make change for a dollar", "ways to make 50 cents with quarters and dimes".
 fn change(t: &str) -> Option<Expr> {

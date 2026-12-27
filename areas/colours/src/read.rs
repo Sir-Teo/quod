@@ -129,6 +129,8 @@ pub fn text(t: &str) -> Option<Rgb> {
     // "dark grey text #555555": the code says it
     if let Some((w, h)) = low.split_once('#') { return hex(h).filter(|_| text(w.trim().trim_end_matches(" text")).is_some()) }
     if let Some(c) = hex(low).filter(|_| low.len() == 6 && low.bytes().any(|b| b.is_ascii_digit())) { return Some(c) }
+    // (1 1 2) in brackets without commas is a cycle of a permutation, mistyped, and no colour
+    if low.starts_with('(') && !low.contains(',') { return None }
     if low.starts_with(|c: char| c.is_ascii_digit() || c == '(') {
         let v: Vec<u8> = low.trim_start_matches('(').trim_end_matches(')').split([',', ' ']).filter(|p| !p.is_empty()).map(|p| p.parse().ok()).collect::<Option<_>>()?;
         return <[u8; 3]>::try_from(v).ok().map(|c| c.map(|x| x as f64 / 255.0));

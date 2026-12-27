@@ -2,6 +2,7 @@
 //! words. A pair is the question to ask instead and, where something was taken for granted, a sentence that says so.
 //! `early` has the few that would be answered, but not as they are meant.
 use crate::words::{fits, has_word};
+use quod_num::Rat;
 
 type Said = (String, Option<String>);
 const DAY: &str = "The dates are those of all of the country";
@@ -12,6 +13,14 @@ const CHARGE: &str = "Nothing is lost here. A real battery takes longer, because
 /// The pattern, the question, and what the answer has to say about how it was read
 const LATE: &[(&str, &str, &str)] = &[
     ("is (a|an|the) * a|an string|stringed instrument", "does the dictionary put $1 under stringed instrument", ""),
+    ("(how) (long) (is) (the|a) rafter (length) (for|with) (a) rise (of) # and (a) run (of) #", "hypotenuse of right triangle with legs $1 and $2", "From the ridge to the wall, without what stands over"),
+    ("braking distance from|at # with|at (a) (deceleration) (of) # m/s^2|m/s2|m/s²", "($1)^2/(2*$2 m/s^2) in m", "Only the way while braking. The way until the driver reacts comes on top"),
+    ("(the) torque of|for|from (a|an|the|my) # motor|engine at|with # rpm", "torque of $1 at $2 rpm", ""),
+    ("(the) flow (rate) in|through (a|the) # pipe (at|with) # in|as m3|m^3|m³ per hour", "flow rate at $2 in a $1 pipe in m^3/h", ""),
+    ("(the) flow (rate) in|through (a|the) # pipe (at|with) # in|as m3/h|m^3/h|m³/h", "flow rate at $2 in a $1 pipe in m^3/h", ""),
+    ("average speed (if|when) i|we|you drive|go|cycle|ride|run|walk there at|with # and (come|drive|go|ride) back at|with #", "harmonic mean of $1 and $2", "The way there and back is equally long, so more time is spent at the slower speed"),
+    ("(it) is # utc|gmt what time is it at|in *", "$1 utc in $2", ""),
+    ("# of # on (the) * got (sick|ill|better) and # of # on (a|the) placebo (*)", "relative risk $1 of $2 and $4 of $5", "Below 1 it happens less often in the first group than with the placebo"),
     // ---------- numbers ----------
     ("(the) sqrt|square-root of #", "sqrt($1)", ""),
     ("(the) principal value (of) log|ln (of) #", "Log[$1]", "The principal value is the one with an angle above -Pi and up to Pi"),
@@ -657,6 +666,16 @@ pub fn early(t: &str) -> Option<Said> {
         _ if t.starts_with("rc circuit ") => fits(t, "rc circuit (with) # (ohm|ohms) (and) # #").into_iter().find(|c| c[1].to_lowercase().ends_with('f') && c[2].to_lowercase().ends_with('v')).map(|c| (format!("RC time constant {} {}", if c[0].ends_with('k') { c[0].replace('k', " kohm") } else { format!("{} ohm", c[0]) }, c[1]), Some(format!("After this time the capacitor has 63 % of the {}", c[2])))),
         _ if has("figure eight") || has("figure 8") => fits(t, "(show|draw|plot|sketch) (me) (a|the) figure eight|8 (curve)").first().map(|_| ("draw a lemniscate".into(), Some("There are several curves in the form of an eight, and this is the lemniscate".into()))),
         _ if has("map scale") || has("scale of") => fits(t, "(a|the) (map) scale of # and # on (the) (a) map how many m|metres|meters|km|kilometres|kilometers (is|are) (that|it)").into_iter().find(|c| c[0].starts_with("1:")).map(|c| (format!("{} * {} in {}", c[1], &c[0][2..], if t.contains("km") || t.contains("kilo") { "km" } else { "m" }), Some(format!("On the map everything is {} times smaller", &c[0][2..])))),
+        _ if has(" mod -") => fits(t, "(what-is) # mod #").into_iter().find(|c| c.iter().all(|x| x.trim_start_matches('-').bytes().all(|b| b.is_ascii_digit())))
+            .map(|c| (format!("Mod[{}, {}]", c[0], c[1]), Some("The result has the sign of the divisor here. Many books take the remainder from 0 on, whatever the sign".into()))),
+        // The method of drawing it says nothing about the numbers
+        _ if t.starts_with("Bar model: ") || t.starts_with("bar model: ") => Some((t[11..].into(), Some("Worked out in numbers, without the bars".into()))),
+        _ if has("vaccine efficacy") => fits(t, "(the) vaccine efficacy (of) # of # against|vs|versus|and # of #").into_iter().find(|c| c.iter().all(|x| number(x))).map(|c| (format!("relative risk {} of {} and {} of {}", c[0], c[1], c[2], c[3]), Some("The efficacy is 1 minus the relative risk".into()))),
+        _ if t.starts_with("unit group of Q(") => Some((t.replacen("unit group", "fundamental unit", 1), Some("The units of its whole numbers are the powers of the fundamental unit, with either sign".into()))),
+        _ if has("discriminant of ") || has("resultant of ") => algebra(t),
+        _ if t.ends_with(" au") && has("period") => fits(t, "(kepler's|keplers) (third) (law) (:|,) (orbital) period (of) (a) (planet) at|for|of # au").into_iter().find(|c| number(c[0])).map(|c| (format!("Quantity[N[({})^(3/2)], \"years\"]", c[0]), Some("On an orbit around the Sun with this half axis. In years and au Kepler's third law is t^2 = a^3".into()))),
+        _ if has("principal axes") => fits(t, "(find) (the) principal axes (of|for) *").first().and_then(|c| axes(c[0])),
+        _ if t.to_lowercase().starts_with("all ") && has(". ") => syllogism(t),
         _ if has(" mod ") => fits(t, "(is) # =|≡|== # mod #").into_iter().find(|c| c.iter().all(|x| number(x.trim_start_matches('-')))).map(|c| (format!("Mod[{} - ({}), {}] == 0", c[0], c[1], c[2]), Some(format!("Read as a congruence: is the difference of the two a multiple of {}?", c[2])))).or_else(|| remainders(t)),
         _ if has("m2") || has("m3") => powers(t),
         // With a sign behind it the C is no letter of a formula
@@ -727,11 +746,44 @@ pub fn early(t: &str) -> Option<Said> {
         _ => None,
     }
     // A story whose every word and number is accounted for is that story, and asking all areas about each piece of it takes seconds
-    .or_else(|| if [". ", "? ", ", how "].iter().any(|s| has(s)) { crate::tales::strict(t) } else { None })
+    .or_else(|| if [". ", "? ", ", how ", ", what ", ", is it ", ", growth ", ", npv ", ", angle "].iter().any(|s| has(s)) { crate::tales::strict(t) } else { None })
+}
+/// "discriminant of x^3 - 3x + 1", "resultant of x^2 - 2 and x^2 - 3 in x"
+fn algebra(t: &str) -> Option<Said> {
+    let poly = |p: &str, x: &str| quod_expr::parse(p).ok().is_some_and(|e| { let v = e.variables(); v.iter().any(|s| s.as_sym().is_some_and(|s| s.name() == x)) && v.iter().all(|s| s.as_sym().is_some_and(|s| s.name().len() == 1)) });
+    if let Some(c) = fits(t, "(what-is) (the) resultant of # and # in|by|with-respect-to|for *").into_iter().find(|c| c[2].len() == 1 && c[..2].iter().all(|p| poly(p, c[2]))) {
+        return Some((format!("Resultant[{}, {}, {}]", c[0], c[1], c[2]), None));
+    }
+    // The one of a square has a page of its own
+    let c = fits(t, "(what-is) (the) discriminant of #").into_iter().next()?;
+    let v = quod_expr::parse(c[0]).ok()?.variables();
+    let [x] = &v[..] else { return None };
+    let x = x.as_sym()?.name();
+    (["^3", "^4", "^5", "^6"].iter().any(|p| c[0].contains(p)) && !c[0].contains('=') && poly(c[0], x)).then(|| (format!("Discriminant[{}, {}]", c[0], x), None))
+}
+/// "x^2+xy+y^2=1": the directions are the eigenvectors of its matrix, and a half axis is 1 over the root of its eigenvalue
+fn axes(t: &str) -> Option<Said> {
+    let (l, r) = t.trim().split_once('=')?;
+    let l = quod_expr::parse(&l.replace("xy", "x*y")).ok()?;
+    let r = quod_expr::parse(r).ok()?.as_rat().filter(|r| !r.is_zero() && !r.is_neg())?;
+    let (mut a, mut b, mut c) = (Rat::from(0), Rat::from(0), Rat::from(0));
+    let terms = if l.head_name() == Some("Plus") { l.args().to_vec() } else { vec![l] };
+    for m in terms {
+        let (k, rest) = match m.args_of("Times") { Some([k, v @ ..]) if k.is_number() => (k.as_rat()?, v.to_vec()), Some(v) => (Rat::from(1), v.to_vec()), None => (Rat::from(1), vec![m.clone()]) };
+        let what = rest.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("*");
+        *match &*what { "x^2" => &mut a, "y^2" => &mut c, "x*y" | "y*x" => &mut b, _ => return None } = k;
+    }
+    let (a, b, c) = (a / r.clone(), b / (Rat::from(2) * r.clone()), c / r);
+    Some((format!("eigenvectors of {{{{{a}, {b}}}, {{{b}, {c}}}}}"), Some("The eigenvectors of the matrix of the form are the directions of the axes. A half axis is 1/sqrt of its eigenvalue, where that is above 0".into())))
+}
+/// "all cats are animals and tom is a cat. is tom an animal": three sentences, however they are joined
+fn syllogism(t: &str) -> Option<Said> {
+    let c = fits(t, "all|every * are|is * and * is a|an * is * a|an *").into_iter().find(|c| c.iter().all(|x| !x.contains(['.', ' ']) || x.split(' ').count() < 3 && !x.contains(". ")) && c[2] == c[4])?;
+    Some((format!("all {} are {}. {} is a {}. is {} an {}?", c[0], c[1], c[2], c[3].trim_end_matches('.'), c[4], c[5]), None))
 }
 /// "confidence interval for 7 of 10" is about a share, and not about the numbers 7 and 10
 fn share_of(t: &str) -> Option<Said> {
-    let p = ["(a|the) (95%) confidence interval (for|of) (a) (share|proportion) (of) # of|out-of #", "# of|out-of # confidence interval"];
+    let p = ["(a|the) (95%) confidence interval (for|of) (a) (share|proportion) (of) # of|out-of #", "# of|out-of # confidence interval", "# of|out-of # (patients|people|users|customers|persons|children|women|men) (got|were|are|said|felt) (better|cured|yes|well|satisfied|happy) (a|the) confidence interval"];
     let c = p.iter().find_map(|p| fits(t, p).into_iter().find(|c| c.iter().all(|x| x.bytes().all(|b| b.is_ascii_digit()))))?;
     let (k, n): (u64, u64) = (c[0].parse().ok()?, c[1].parse().ok()?);
     (k <= n && n > 1).then(|| (format!("confidence interval for {k} out of {n}"), Some(format!("Read as {k} of {n} tries. For the mean of measured values write them as a list"))))

@@ -46,6 +46,8 @@ pub fn is_shared(e: &Expr) -> bool {
 }
 /// A name: letters, and words that begin with one.
 pub fn read_name(t: &str) -> Option<Expr> {
+    // "how many ways to arrange 0 books" is about nobody
+    if t.starts_with("how ") || t.contains(" to ") { return None }
     let t = t.trim();
     // 1994 is a year
     (t.len() > 1 && t.len() <= 60 && !t.chars().all(|c| c.is_ascii_digit()) && t.split(' ').count() <= 6 && !t.contains(|c: char| !c.is_alphanumeric() && !" .'’-&/!".contains(c))).then(|| Expr::str(t))

@@ -87,8 +87,6 @@ how many ways can 7 identical apples be shared among 4 children if each child ge
 how many socks of 4 colours do I need to be sure of a pair	DrawsToBeSure[4, 2]
 how many ways can 5 people draw names so that nobody gets their own	NobodyGetsOwn[5]
 how many ways to put 6 letters into the wrong envelopes	NobodyGetsOwn[6]
-how many necklaces with 6 beads in 2 colours	RingColourings[6, 2, False]
-how many bracelets with 6 beads of 2 colors	RingColourings[6, 2, True]
 how many ways to climb 10 stairs taking 1 or 2 steps	StairWays[10, {1, 2}]
 how many ways can you climb 10 stairs 1, 2 or 3 at a time	StairWays[10, {1, 2, 3}]
 how many ways to climb 10 stairs	not read
@@ -104,7 +102,6 @@ how many ways can you make change for $5	ChangeWays[500, "USD"]
 how many ways to make 10 with 1, 2 and 5	ChangeWays[10, {1, 2, 5}]
 how many ways to make 2 pounds	ChangeWays[200, "GBP"]
 how many ways to make a cake	not read
-what is the largest number that cannot be made with 6, 9 and 20	FrobeniusNumber[{6, 9, 20}]
 in how many orders can a, b, c, d be done if a is before b and c before d	TaskOrders[{"a", "b", "c", "d"}, {"a" -> "b", "c" -> "d"}]
 how many subsets of size 3 does a set with 7 elements have	ChoiceCount[7, 3]
 what is the probability that 5 people sit in a row in order	not read
@@ -130,7 +127,6 @@ i have 6 different paintings, in how many orders can i hang them on the wall	Arr
 how many different pizzas with 3 toppings out of 8	ChoiceCount[8, 3]
 how many 3 digit codes can you make without repeating a digit	CodeCount[{{3, 10}}, False]
 seating 6 people in a row when two of them don't want to be neighbours	ApartArrangements[6, 2]
-largest amount you can't make with 5 and 7	FrobeniusNumber[{5, 7}]
 shortest paths through a 3 by 4 grid	GridWays[3, 4]
 secret santa with 6 people how many ways so nobody draws themselves	NobodyGetsOwn[6]
 how many socks must i take out in the dark to have a matching pair with 3 colours	DrawsToBeSure[3, 2]
@@ -192,7 +188,6 @@ how many three course meals from 4 starters, 6 mains and 3 desserts	OneOfEach[{4
 in how many ways can a jury of 12 be chosen from 15 people	ChoiceCount[15, 12]
 number of ways to stack 6 different boxes on top of each other	ArrangementCount[6]
 how many 5 digit pins without repeated digits	CodeCount[{{5, 10}}, False]
-number of bracelets with 5 beads and 2 colours	RingColourings[5, 2, True]
 how many ways to divide 8 kids into 4 pairs	EqualTeams[8, 4]
 how many ways can 5 chairs sit on 3 people	not read
 in how many ways can 10 runners take first and second place	OrderedChoices[10, 2]

@@ -433,7 +433,10 @@ fn racing(t: &str) -> Reply {
         if who.chars().any(|c| c.is_ascii_digit()) || w[..k].len() > 4 || !dt.contains(|c: char| c.is_alphabetic()) {
             return None;
         }
-        let s = seconds(c[1]).filter(|s| !s.is_zero() && !s.is_neg())?;
+        let mut s = seconds(c[1]).filter(|s| !s.is_zero() && !s.is_neg())?;
+        // A marathon in 3:30 are hours and minutes: nobody runs 12 m in a second for so long, and nothing on a road does 100 m
+        let hours = c[1].matches(':').count() == 1 && &d / &s > n(if RACES.iter().any(|r| r.2 == dt) { 12 } else { 100 });
+        if hours { s = &s * &n(60) }
         let tail = c.get(2).copied().unwrap_or("").trim_end_matches('?');
         if !tail.is_empty() && !["km", "mile", "km/h", "mph", "m/s", "kph"].contains(&tail) {
             return None;
@@ -458,6 +461,7 @@ fn racing(t: &str) -> Reply {
         if let Some(r) = RACES.iter().find(|r| r.2 == dt) {
             f = f.as_usual(format!("A {} is {} km", r.2, r.1));
         }
+        if hours { f = f.as_usual(format!("{} was read as hours and minutes", c[1])) }
         Some(Ok(if who.is_empty() { f } else { f.as_usual(format!("“{who}” was left out: only the distance and the time count")) }))
     }) {
         return Some(r);

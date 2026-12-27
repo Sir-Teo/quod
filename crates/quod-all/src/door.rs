@@ -198,6 +198,16 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool
     // What would be read, but not as it is meant
     let turned = quod_ask::turned(text);
     let (mut a, mut by) = first(s, turned.as_ref().map_or(text, |t| &t.0), cx, brain);
+    // What was said in other words may itself be a thing that is said in other words
+    if a.page.problem.as_ref().is_some_and(|p| unread(&p.message)) {
+        if let Some((q, more)) = turned.as_ref().and_then(|t| quod_ask::turned(&t.0)) {
+            let mut x = first(s, &q, cx, brain);
+            if x.0.page.problem.is_none() {
+                more.into_iter().for_each(|n| x.0.page.reading.conventions.push(n));
+                (a, by) = x;
+            }
+        }
+    }
     // "convolve [1,2,3] with [1,1]": where the list is no matrix for the older readers, the areas may know it as {1, 2, 3}. A call of
     // a word that nobody knows is no answer
     let echo = |p: &Page| p.answer.as_ref().filter(|_| !text.contains('(')).and_then(|a| a.value.as_ref()).is_some_and(|v| v.any(&mut |t| t.head_name().is_some_and(|h| h.len() > 3 && h.bytes().all(|c| c.is_ascii_lowercase()) && text.contains(&format!("{h} ")))));

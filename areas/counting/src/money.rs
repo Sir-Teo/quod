@@ -123,34 +123,3 @@ pub fn solve(cx: &mut Cx, a: &[Expr]) -> R {
     rows.sort_unstable();
     done(Expr::list(rows.into_iter().map(Expr::ints).collect()))
 }
-/// The largest sum that cannot be made. For each rest when divided by the smallest number: the smallest sum with this rest.
-pub fn largest_unpaid(v: &[i64]) -> Option<i64> {
-    let m = *v.iter().min()?;
-    let mut least = vec![i64::MAX; m as usize];
-    least[0] = 0;
-    let gcd = |mut a: i64, mut b: i64| { while b > 0 { (a, b) = (b, a % b) } a };
-    for c in v {
-        for start in 0..gcd(*c, m) {
-            // Twice round the ring of rests that this number joins
-            let (mut r, turns) = (start, 2 * m / gcd(*c, m));
-            for _ in 0..turns {
-                let to = (r + c) % m;
-                if least[r as usize] < i64::MAX { least[to as usize] = least[to as usize].min(least[r as usize] + c) }
-                r = to;
-            }
-        }
-    }
-    let top = *least.iter().max()?;
-    if top == i64::MAX { None } else { Some(top - m) }
-}
-pub fn frobenius(cx: &mut Cx, a: &[Expr]) -> R {
-    let Some(v) = wholes(&a[0]).filter(|v| (1..=50).contains(&v.len()) && v.iter().all(|c| (1..=1_000_000).contains(c))) else { return cx.refuse(No::Input, "Whole numbers from 1 to 1,000,000 are needed, as in {6, 9, 20}") };
-    cx.spend(*v.iter().min().unwrap_or(&1) as u64 * v.len() as u64 * 4)?;
-    match largest_unpaid(&v) {
-        None => cx.refuse(No::Undefined, "All these numbers have a common divisor, so there is no largest sum that cannot be made: whatever is not divisible by it never can"),
-        Some(n) => {
-            cx.note(if n < 0 { "With these numbers every sum can be made" } else { "Every larger whole number can be made" });
-            done(Expr::from(n))
-        }
-    }
-}

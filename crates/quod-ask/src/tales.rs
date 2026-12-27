@@ -99,6 +99,8 @@ fn words(t: &str) -> Vec<String> {
     let t = t.replace(['?', '!', ';', '\u{2019}'], " ").replace(": ", " ").replace("per hour", "/h").replace("percent", "%");
     let mut out: Vec<String> = vec![];
     for w in t.split_whitespace().map(|w| w.trim_matches([',', '.', '"'])).filter(|w| !w.is_empty()) {
+        // "the final (60%)"
+        let w = w.strip_prefix('(').and_then(|x| x.strip_suffix("%)")).filter(|x| plain(x)).map_or(w, |x| &w[1..x.len() + 2]);
         // 45m, 32°, 80%
         let cut = w.find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(w.len());
         match out.last_mut() {
@@ -195,6 +197,8 @@ fn short(u: &str) -> &str {
 /// Stories whose numbers have to stay in order. The points and commas are gone, and "$1" is what the first piece stands for.
 const TOLD: &[(&str, &str, &str)] = &[
     ("(a|the|my) * reads # a|per|each|every day (and) (his|her|the|a|my|their) book|novel has # (pages) how many|long days (does|do|will|would) (he|she|i|they|it) (need|take) (to) (read|finish) (it|the-book)", "Ceiling[$3n/$2n]", "The last day may be a short one"),
+    ("(my|the) * is # and counts # * (is) # (and) counts # (what-is) (my|the) (final|overall|total) mark|grade", "weighted average of $2n, $5n with weights $3n, $6n", "Each mark was counted with the weight that stands beside it"),
+    ("(i|we) have # and it|this counts # what do i|we need in|on the final|exam (*) # to get #", "what do i need on the final to get $5n if i have $1n and the final counts $4n%", ""),
     ("(a|the) pizza|cake|pie|bar|loaf|tart is|was cut|divided into # (equal) slices|pieces|parts (and) i|we|he|she|you|they ate|eat|eats|take|took # (of-them|slices|pieces) what|which fraction (of) (it|the-pizza|the-cake|the-pie) (is|was) left", "($1n - $2n)/$1n", ""),
     ("(a|the|my) car|van|motorbike|motorcycle|truck uses|needs|takes|consumes # per # how far (can|does|will) (it|i|you|she|he) (go|drive|get|travel) with|on # (of) (petrol|fuel|diesel|gas)", "$3 / ($1) * $2", ""),
     ("how many # glasses|cups|bottles|mugs|portions|servings|jars (can|do|could) (i|you|we) (fill|pour|get|make) (from|out-of|with) (a|one) # (bottle|jug|can|barrel|tank|carton|pot|jar) (of) (water|milk|juice|wine|lemonade)", "$2 / ($1)", "Where the result is no whole number, the last one is not full"),
@@ -366,7 +370,7 @@ fn third(t: &str) -> Option<Said> {
 }
 /// The readers that account for every word and every number, asked before all others
 pub fn strict(t: &str) -> Option<Said> {
-    crate::change::read(t).or_else(|| crate::plots::read(t)).or_else(|| crate::labels::read(t)).or_else(|| crate::rates::read(t)).or_else(|| urn(&words(&t.to_lowercase()).join(" ")))
+    crate::change::read(t).or_else(|| crate::plots::read(t)).or_else(|| crate::labels::read(t)).or_else(|| crate::rates::read(t)).or_else(|| { let t = words(&t.to_lowercase()).join(" "); urn(&t).or_else(|| mapped(&t)) })
 }
 pub fn retold(t: &str) -> Option<Said> {
     if !t.contains(|c: char| c.is_ascii_digit()) { return None }

@@ -265,6 +265,19 @@ pub fn is_pattern(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| t.len() < 120 && smallest(t, &[]).is_some())
 }
 pub fn read_pattern(t: &str) -> Option<Expr> {
+    // "strings ending in 01": these words are no pattern themselves
+    let w: Vec<&str> = t.trim().split(' ').collect();
+    if w.len() > 1 {
+        let of = |x: &str| if x.bytes().all(|b| matches!(b, b'0' | b'1')) { Some("(0|1)*") } else if x.bytes().all(|b| matches!(b, b'a' | b'b')) { Some("(a|b)*") } else { None };
+        let any = of(w.last()?)?;
+        let w: Vec<&str> = w.into_iter().filter(|x| !matches!(*x, "all" | "binary" | "that" | "which")).collect();
+        return match w[..] {
+            ["strings" | "words" | "numbers", "ending" | "end", "in" | "with", x] => Some(Expr::str(&format!("{any}{x}"))),
+            ["strings" | "words" | "numbers", "beginning" | "begin" | "starting" | "start", "with" | "in", x] => Some(Expr::str(&format!("{x}{any}"))),
+            ["strings" | "words" | "numbers", "containing" | "contain" | "with", x] => Some(Expr::str(&format!("{any}{x}{any}"))),
+            _ => None,
+        };
+    }
     Some(Expr::str(t.trim().trim_matches(['/', '"', '^', '$']))).filter(is_pattern)
 }
 fn pattern(cx: &Cx, e: &Expr) -> R<Automaton> {

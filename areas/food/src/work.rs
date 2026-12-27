@@ -392,6 +392,8 @@ pub fn sitting(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn read_served(t: &str) -> Option<Expr> {
     // "4 people I need 300 g of rice. How much rice" is no food
     if t.contains(|c: char| c.is_ascii_digit() || c == '?') || t.contains(". ") { return None }
+    // Rice pudding is another dish than rice
+    if words(t).iter().any(|w| ["pudding", "salad", "cake", "bake", "soup", "sauce", "casserole", "crisps", "chips", "crackers", "flour", "bread", "pie", "wine", "vinegar", "milk"].contains(&w.as_str())) { return None }
     words(t).iter().any(|w| SITTING.iter().any(|r| meal::word_is(r.0, &stem(w)))).then(|| Expr::str(t.trim()))
 }
 pub fn macros(cx: &mut Cx, a: &[Expr]) -> R {

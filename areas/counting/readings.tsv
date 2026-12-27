@@ -57,7 +57,7 @@ how many ways to give 5 different gifts to 3 children	ShareDifferent[5, 3, False
 how many ways to give 10 candies to 3 children	ShareWays[10, 3, False]	
 how many socks of 4 colours do I need to be sure of a pair	DrawsToBeSure[4, 2]	
 how many necklaces with 6 beads in 2 colours	RingColourings[6, 2, False]	
-how many bracelets with 6 beads in 2 colours	RingColourings[6, 2, True]	
+how many bracelets with 6 beads in 2 colours	ColouringCount[{"bracelet", 6}, 2, "Any"]	The sum
 how many numbers up to 100 are divisible by 3 or 5	DivisibleCount[100, {3, 5}, "any", {}, 1]	
 how many numbers from 1 to 100 are divisible by neither 3 nor 5	DivisibleByNone[100, {3, 5}]	
 how many numbers up to 1000 are divisible by both 4 and 6	DivisibleByAll[1000, {4, 6}]	
@@ -65,7 +65,7 @@ how many ways to make change for a dollar	ChangeWays[100, "USD"]	All of them
 how many ways to make 50 cents with quarters, dimes and nickels	ChangeWays[50, {25, 10, 5}]	All of them
 how many ways to make 2 pounds	ChangeWays[200, "GBP"]	
 how many ways to make 10 with 1, 2 and 5	ChangeWays[10, {1, 2, 5}]	All of them
-what is the largest number that cannot be made with 6, 9 and 20	FrobeniusNumber[{6, 9, 20}]	
+what is the largest number that cannot be made with 6, 9 and 20	FrobeniusNumber[{6, 9, 20}] ; UnreachableAmounts[{6, 9, 20}]	
 how many paths from (0,0) to (4,3)	GridPaths[4, 3, {}]	Every crossing
 how many paths from (0,0) to (4,4) avoiding (2,2)	GridPaths[4, 4, {{2, 2}}]	Every crossing
 how many paths in a 5 by 3 grid	GridWays[5, 3]	Along the lines

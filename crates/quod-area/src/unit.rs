@@ -360,6 +360,9 @@ pub fn arguments(t: &str, own: &dyn Fn(&str) -> bool, valued: &dyn Fn(&str) -> b
     if !head || t.len() > 4000 {
         return None;
     }
+    // In `Curve[{Cos[t], 4 t}, t]` the t is a letter, because it stands alone in the same call
+    let alone: Vec<&str> = t.split(['[', ']', '{', '}', ',']).map(str::trim).filter(|w| !w.is_empty() && w.chars().all(char::is_alphabetic)).collect();
+    let valued = &|w: &str| alone.contains(&w) || valued(w);
     // A notebook sends what it has understood, and there `2 kg` is a product
     if t.contains("Times[") {
         let mut changed = false;

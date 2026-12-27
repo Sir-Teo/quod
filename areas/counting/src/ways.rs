@@ -489,21 +489,3 @@ pub fn to_be_sure(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("With the worst luck the first {m} are {j} of every colour, and the next one completes the set. There have to be enough of each colour", m = c * (k - 1), j = k - 1));
     done(Expr::from(c * (k - 1) + 1))
 }
-/// Beads on a ring in k colours: what turning makes the same counts once. The counting is by what each turn leaves as it is.
-pub fn ring(n: i64, k: i64, flip: bool) -> Int {
-    let gcd = |mut a: i64, mut b: i64| { while b > 0 { (a, b) = (b, a % b) } a };
-    let turns = (0..n).fold(Int::ZERO, |s, r| &s + &int(k).pow(gcd(n, r).max(1) as u64));
-    if !flip { return &turns / &int(n) }
-    // The mirrors of an odd ring go through one bead, half of those of an even one through two and the others through none
-    let mirrors = if n % 2 == 1 { &int(n) * &int(k).pow((n as u64).div_ceil(2)) } else { &int(n / 2) * &(&int(k).pow(n as u64 / 2) + &int(k).pow(n as u64 / 2 + 1)) };
-    &(&turns + &mirrors) / &int(2 * n)
-}
-pub fn beads(cx: &mut Cx, a: &[Expr]) -> R {
-    let (n, k) = (whole(cx, &a[0], 1, 1000, "How many beads there are")?, whole(cx, &a[1], 1, 1_000_000, "How many colours there are")?);
-    cx.spend((n * n) as u64 * 20)?;
-    let flip = a[2].is_sym("True");
-    let v = ring(n, k, flip);
-    cx.step("WhatStaysTheSame", text(format!("all {k}^{n} rows, joined to rings by {} moves", if flip { 2 * n } else { n })), Expr::int(v.clone()));
-    cx.note(if flip { say!("What can be turned or turned over into each other counts once. If it may only be turned there are {o}. Not every colour has to be used", o = Expr::int(ring(n, k, false))) } else { say!("What can be turned into each other counts once. If the ring can be turned over as well there are {o}. Not every colour has to be used", o = Expr::int(ring(n, k, true))) });
-    told(cx, v)
-}

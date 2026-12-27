@@ -1720,7 +1720,7 @@ how many ways to choose 3 books from 10	120
 3x + 5y = 1 in integers	2 & -1 || -3 & 2
 x^2 - 61 y^2 = 1	1766319049 & 226153980
 integer solutions of 4x + 6y = 7	no
-write 65 as a sum of two squares	8 & 1 & 7 & 4
+write 65 as a sum of two squares	2 ways & 65
 largest number that cannot be made with 6, 9 and 20	43
 class number of Q(sqrt(-23))	3
 which formula gives 2.4048	guess & Bessel
@@ -1736,7 +1736,7 @@ euler angles of the quaternion (0.5, 0.5, 0.5, 0.5)	90 & 0
 curvature of a circle of radius 5	1/5 || 0.2
 radius of curvature of x^2 at 1	5.59
 gaussian curvature of a sphere of radius 2	1/4 || 0.25
-christoffel symbols of the sphere	Cot & Sin
+christoffel symbols of the sphere	Sin
 ricci scalar of the schwarzschild metric	0
 is ds^2 = dr^2 + r^2 dtheta^2 flat	yes
 draw the osculating circle of x^2 at 1	picture

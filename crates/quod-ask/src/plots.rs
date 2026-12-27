@@ -140,7 +140,37 @@ const PLOTS: &[Plot] = &[
     Plot { told: "(a|the|my) (*) battery has|holds|with|of <Q> . (the|my|a|it) (*) draws|uses|needs|takes <A>", asks: &[("how long does|will it|the-battery last", "$1 / ($2) in hours", "All of the charge was taken to be usable")] },
     Plot { told: "<n> of <o> and <o> are|lie|connected (connected) in parallel", asks: PARALLEL },
     Plot { told: "<n> of <o> and <o> are|lie|connected (connected) in series|row|a-row", asks: SERIES },
+    // ---------- at work and on the way ----------
+    Plot { told: "(with) (a) radius (of|is) <m> , (and) (a) height|depth|length (of|is) <m>", asks: &[("how many|much litres|liters|water (of) (water) (does|do|can|will) (a|the|my) round|cylindrical tank|barrel|drum|pot|pool|vase|container (hold|take|contain)", "volume of a cylinder with radius $1 and height $2 in litres", "Read as an upright cylinder, filled up to the edge")] },
+    Plot { told: "(with) (a) diameter (of|is) <m> , (and) (a) height|depth|length (of|is) <m>", asks: &[("how many|much litres|liters|water (of) (water) (does|do|can|will) (a|the|my) round|cylindrical tank|barrel|drum|pot|pool|vase|container (hold|take|contain)", "volume of a cylinder with diameter $1 and height $2 in litres", "Read as an upright cylinder, filled up to the edge")] },
+    Plot { told: "(a|the) ladder is <m> long and its|the foot|bottom|base is|stands <m> (away) from the|a wall", asks: LEAN },
+    Plot { told: "(a|the) ladder of <m> stands|leans|rests (with) (its|the) foot|bottom|base <m> (away) from the|a wall", asks: LEAN },
+    Plot { told: "(a|the|my) roof|slope|road|ramp|path|staircase rises|climbs <m> over|in|on <m>", asks: &[("what|how-steep is (the|its) (it) (pitch|slope|angle) (in) (degrees)", "slope", "The second length was taken level, and not along the slope")] },
+    Plot { told: "(a|the|my) (*) <W> (*) runs|is-on|burns|works <s> (a|per) <s>", asks: &[("what|how-much does it|that|this cost in|for|over <s> at|with <e> (per) <x>", "cost", "")] },
+    Plot { told: "(the) <n=side> <x> and <x> with (a|an) <d> angle between (them)", asks: THIRD },
+    Plot { told: "(the) <n=side> (are) <x> and <x> with (a|an) angle (of) <d> between (them)", asks: THIRD },
+    Plot { told: "<n> with <n=db> each", asks: &[("how loud (are|is) (they|it|both|all) (together)", "how loud are $1n machines of $2n db together", "")] },
+    Plot { told: "<N> (pull|force|load) (pulls) on (a) (round) (steel) bar|rod|wire|bolt (of) <m> in|thick diameter", asks: &[("(what|how-large|how-high) (is) (the) (tensile) stress (is) (that|it|in-it)", "stress", "")] },
+    Plot { told: "(i|we) invest|pay|spend <e> now|today , (and) get|receive|earn <e> and <e> in years <n> to <n>", asks: WORTH },
+    Plot { told: "(i|we) invest|pay|spend <e> now|today , (and) get|receive|earn <e> <e> and <e> in years <n> to <n>", asks: WORTH },
+    Plot { told: "(i|we) invest|pay|spend <e> now|today , (and) get|receive|earn <e> <e> <e> and <e> in years <n> to <n>", asks: WORTH },
+    Plot { told: "(the|our|my) * grew|rose|went-up|increased from <e> to <e> in|over <s>", asks: &[("(what) (is) (the) (average|yearly|annual) growth (rate) (per) <s>", "growth", ""), ("(what) (is|was) (that) (the) (growth) (per) <s>", "growth", "")] },
+    Plot { told: "light goes|passes|comes|falls from * into|to * at <d>", asks: &[("(what|how-large) (is) (the) angle (is) (it) (in|inside) (the) *", "bent", "The angles are taken from the upright on the surface")] },
+    Plot { told: "<n=coat> , (and) <a> per <l>", asks: &[("how many litres|liters (of) paint (do|does|is|are) (i|we|needed) (need) for <a>", "$4 * $1n / ($2) * ($3) in litres", "Nothing is added for what is left in the tin")] },
+    Plot { told: "<m> deep|thick|high , (and) (at) <w> per <l>", asks: &[("how many tonnes (of) (gravel|sand|soil|earth|concrete|mulch) (do|does|is|are) (i|we|needed) (need) for <m> by|x <m>", "$4 * $5 * ($1) * ($2) / ($3) in t", ""), ("how many kg|kilos|kilograms (of) (gravel|sand|soil|earth|concrete|mulch) (do|does|is|are) (i|we|needed) (need) for <m> by|x <m>", "$4 * $5 * ($1) * ($2) / ($3) in kg", "")] },
+    Plot { told: "(a|the) (stairs|staircase) (has|have) (a) height (of) <m> with|and <n=step>", asks: STEP },
+    Plot { told: "(a|the|my) staircase|stairs is|are|climbs <m> (high) with|and|has|in <n=step>", asks: STEP },
+    Plot { told: "(a|the|my) * leaves|starts|departs|begins (at) <t> and arrives|ends|stops|lands (at) <t>", asks: &[("how long|much (time) (is|does|was|will) (the|it|its) (journey|trip|ride|flight|way|shift) (take|last|be)", "from $1 to $2", "Both times were taken on one clock, less than a day apart")] },
+    Plot { told: "(a|the) gear|wheel with <n=teeth> (is) driven|turned by (a) (gear|wheel|pinion) (with) <n=teeth> at <n=rpm>", asks: &[("how fast does it|the-gear|the-wheel (turn|rotate|run|go)", "gears with $2n and $1n teeth at $3n rpm", "")] },
+    Plot { told: "(a|the|my) (price) (of) * went|goes|was|is up|raised (by) <p> and (then) (it) (went|goes) down|lowered (by) <p>", asks: &[("is it (now) (at) the same (price|as-before)", "100 plus $1 then minus $2", "Starting from 100. The second per cent are of the new price, so 100 again would mean the same price")] },
+    Plot { told: "(a|the|my) (price) (of) * went|goes|was|is down|lowered (by) <p> and (then) (it) (went|goes) up|raised (by) <p>", asks: &[("is it (now) (at) the same (price|as-before)", "100 minus $1 then plus $2", "Starting from 100. The second per cent are of the new price, so 100 again would mean the same price")] },
+    Plot { told: "(the) half life (is|of) <s> , <x> at (the) start|beginning", asks: &[("how much (*) is left|there (over) after <s>", "$2 with a half life of $1 after $3", "")] },
+    Plot { told: "(a|the) disease|illness affects|has|hits <p> (of) (all) (people) , the test catches|finds|detects <p> and is wrong for <p> of (the) healthy (people)", asks: &[("i test|tested positive how likely am|is i (to) (be|have) ill|sick|infected|it", "prevalence $1, sensitivity $2, false positive rate $3", ""), ("how likely am|is i ill|sick|infected after|with (a) positive test", "prevalence $1, sensitivity $2, false positive rate $3", "")] },
 ];
+const LEAN: &[(&str, &str, &str)] = &[("(at) what|which angle does it|the-ladder make|have|form with|to the ground|floor", "ladder", "")];
+const THIRD: &[(&str, &str, &str)] = &[("how long is the third|other|missing side", "cosine", ""), ("what is the third|other|missing side", "cosine", "")];
+const WORTH: &[(&str, &str, &str)] = &[("(what) (is) (the) npv|net-present-value at|with (an) (interest) (of) <p>", "npv", "")];
+const STEP: &[(&str, &str, &str)] = &[("how high|tall is (each|one|a|every) step", "$1 / $2n", "All steps are equally high, and the last one ends at the upper floor")];
 const SLICES: &[(&str, &str, &str)] = &[("what|which fraction|part (of) (it|the) (*) is left (over)", "($1n - $2n * $3n)/$1n", "Each of them took that many"), ("how many (*) are left (over)", "$1n - $2n * $3n", "Each of them took that many")];
 const WHEEL: &[(&str, &str, &str)] = &[("how far does|will|do|has (it|the-bike|the-wheel) (go|roll|travel|move|gone) in|after|with <n>", "$1 * $2n * 3.14159265 in m", "In one turn it rolls once its circumference, pi times the diameter")];
 const COST: &[(&str, &str, &str)] = &[
@@ -154,15 +184,20 @@ struct Got {
     /// One of the words of a pattern was that something gets less
     down: bool,
 }
-fn fits(kind: char, t: &Tok) -> Option<Amount> {
-    if let (Tok::Word(w), 'r' | 't') = (t, kind) {
+/// `<n=step>` is a number of these things and of no others
+fn fits(kind: &str, t: &Tok) -> Option<Amount> {
+    if let (Tok::Word(w), "r" | "t") = (t, kind) {
         let (a, b) = w.split_once(':')?;
         let whole = |x: &str| !x.is_empty() && x.bytes().all(|c| c.is_ascii_digit());
-        let ok = if kind == 't' { whole(a) && whole(b) && b.len() == 2 && a.parse::<u32>().ok()? < 24 && b.parse::<u32>().ok()? < 60 } else { whole(a) && b.split(':').all(|x| whole(&x.replace([',', '.'], ""))) };
+        let ok = if kind == "t" { whole(a) && whole(b) && b.len() == 2 && a.parse::<u32>().ok()? < 24 && b.parse::<u32>().ok()? < 60 } else { whole(a) && b.split(':').all(|x| whole(&x.replace([',', '.'], ""))) };
         let n = if a == "1" { Rat::parse(&b.replace([',', '.'], "")).unwrap_or(Rat::from(1)) } else { Rat::from(1) };
         return ok.then(|| Amount { n, kind: Kind::Bare, unit: w.clone(), what: String::new() });
     }
     let Tok::Is(a) = t else { return None };
+    let kind = match kind.split_once('=') {
+        Some((_, thing)) => return (a.kind == Kind::Thing(thing.into())).then(|| a.clone()),
+        None => kind.chars().next().unwrap_or('x'),
+    };
     let ok = match kind {
         'x' => true,
         'e' => matches!(a.kind, Kind::Money(_) | Kind::Bare),
@@ -171,7 +206,7 @@ fn fits(kind: char, t: &Tok) -> Option<Amount> {
         'f' => matches!(a.kind, Kind::Bare) && a.n < Rat::from(1),
         'p' => a.unit == "%",
         'd' => a.kind == Kind::Thing("degree".into()) || a.kind == Kind::Bare,
-        k => a.is(match k { 'm' => "m", 's' => "s", 'w' => "kg", 'a' => "m^2", 'l' => "m^3", 'o' => "ohm", 'A' => "A", 'Q' => "Ah", 'V' => "V", 'W' => "W", _ => return None }),
+        k => a.is(match k { 'm' => "m", 's' => "s", 'w' => "kg", 'a' => "m^2", 'l' => "m^3", 'o' => "ohm", 'A' => "A", 'Q' => "Ah", 'V' => "V", 'W' => "W", 'N' => "N", _ => return None }),
     };
     ok.then(|| a.clone())
 }
@@ -185,7 +220,7 @@ fn go(p: &[&str], t: &[Tok], got: &Got, out: &mut Vec<Got>, left: &mut u32) {
     };
     let word = |k: usize| if let Some(Tok::Word(w)) = t.get(k) { Some(w.as_str()) } else { None };
     if let Some(k) = first.strip_prefix('<') {
-        if let Some(a) = t.first().and_then(|x| fits(k.chars().next().unwrap_or('x'), x)) {
+        if let Some(a) = t.first().and_then(|x| fits(k.trim_end_matches('>'), x)) {
             let mut g = got.clone();
             g.amounts.push(a);
             go(rest, &t[1..], &g, out, left);
@@ -330,6 +365,27 @@ fn made(what: &str, g: &Got) -> Option<Said> {
             let k = if a[0].unit == a[2].unit { a[2].n.clone() / a[0].n.clone() } else { span(&a[2])? / span(&a[0])? };
             Some((format!("{} * 2^({k})", n(1)?), Some(format!("Doubled once in every {}", a[0].show()))))
         }
+        "ladder" | "slope" | "stress" => {
+            let si = |k: usize| Some(a[k].n.clone() * unit::unit(&a[k].unit)?.factor);
+            let (x, y) = (si(0)?, si(1)?);
+            Some(match what {
+                "ladder" if x > y => (format!("Quantity[N[ArcCos[{}]/Degree], \"degrees\"]", y / x), Some("The ground was taken as level and the wall as upright".into())),
+                "slope" => (format!("Quantity[N[ArcTan[{}]/Degree], \"degrees\"]", x / y), Some("The second length was taken level, and not along the slope".into())),
+                "stress" => (format!("Quantity[N[4*{}/(Pi*{}^2)], \"MPa\"]", x / Rat::from(1_000_000), y), Some("The force over the area of the round cross-section, Pi d^2/4".into())),
+                _ => return None,
+            })
+        }
+        "cosine" => {
+            if a[0].n != Rat::from(2) || a[1].unit != a[2].unit || !a[1].is("m") && !a[1].unit.is_empty() { return None }
+            Some((format!("triangle with sides {} and {} and angle {} degrees, third side", a[1].show(), a[2].show(), n(3)?), None))
+        }
+        "npv" => {
+            let k = a.len() - 3;
+            if a[k].n != Rat::from(1) || a[k + 1].n != Rat::from(k as i64 - 1) { return None }
+            Some((format!("npv of -{}, {} at {}%", n(0)?, a[1..k].iter().map(Amount::number).collect::<Vec<_>>().join(", "), n(k + 2)?), Some("What is paid now counts in full, and each later payment at the end of its year".into())))
+        }
+        "growth" => (a[2].unit.trim_end_matches('s') == "year" && a[3].unit.trim_end_matches('s') == "year" && a[3].n == Rat::from(1) && a[0].unit == a[1].unit).then(|| (format!("growth from {} to {} in {} years", a[0].number(), a[1].number(), a[2].number()), Some("The same per cent every year".into()))),
+        "bent" => same(&g.names[2], &g.names[1]).then(|| (format!("refraction from {} into {} at {} degrees", g.names[0], g.names[1], a[0].number()), Some("The angles are taken from the upright on the surface".into()))),
         "cost" | "kwh" => {
             // Three hours a day and thirty days
             let days = |x: &Amount| match x.unit.trim_end_matches('s') { "day" => Some(x.n.clone()), "week" => Some(x.n.clone() * Rat::from(7)), "month" if x.n == Rat::from(1) => Some(Rat::from(30)), "year" => Some(x.n.clone() * Rat::from(365)), _ => None };
@@ -411,7 +467,12 @@ pub fn read(t: &str) -> Option<Said> {
     if t.len() > 400 || t.contains(['=', '[', '{', '^']) || !t.contains(|c: char| c.is_ascii_digit()) { return None }
     const PARTS: [(&str, &str); 10] = [("one third", "1/3"), ("a third", "1/3"), ("two thirds", "2/3"), ("one quarter", "1/4"), ("a quarter", "1/4"), ("three quarters", "3/4"), ("one half", "1/2"), ("half of", "1/2 of"), ("half full", "1/2 full"), ("half-full", "1/2 full")];
     let t = digits(&PARTS.iter().fold(crate::rates::small(t), |t, (a, b)| t.replace(a, b)));
-    let (told, q) = split(&t)?;
+    // "How many litres of paint for 45 m2, two coats, 10 m2 per litre" begins with the question, and "npv at 10%" is one without a question word
+    let (told, q) = match split(&t) {
+        Some((v, q)) if v.is_empty() => q.split_once(", ").map(|(q, s)| (vec![s.to_string()], q.to_string()))?,
+        Some(x) => x,
+        None => t.rsplit_once(", ").map(|(s, q)| (vec![s.to_string()], q.to_string()))?,
+    };
     if told.is_empty() || told.len() > 3 { return None }
     let coins = money(&t);
     let told: Vec<Vec<Tok>> = told.iter().map(|s| tokens(s, coins)).collect();
@@ -449,6 +510,28 @@ mod tests {
         ] {
             if read(q).map(|x| x.0).as_deref() != Some(a) { wrong.push(format!("{q}: {:?}, not {a}", read(q).map(|x| x.0))) }
         }
+        for (q, a) in [
+            ("How many litres does a cylindrical barrel hold, diameter 40 cm, height 90 cm?", "volume of a cylinder with diameter 40 cm and height 90 cm in litres"),
+            ("A ladder is 6 m long and its foot is 2 m from the wall. What angle does it make with the ground?", "Quantity[N[ArcCos[1/3]/Degree], \"degrees\"]"),
+            ("The roof rises 3 m over 4 m, what is the pitch in degrees?", "Quantity[N[ArcTan[3/4]/Degree], \"degrees\"]"),
+            ("a 100 watt lamp runs 5 hours a day, what does it cost in 10 days at 0.30 per kWh", "100 watt * 5 hours * 10 * 0.3 / (1 kWh)"),
+            ("Two sides 4 and 6 with a 50 degree angle between them, how long is the third side?", "triangle with sides 4 and 6 and angle 50 degrees, third side"),
+            ("Three machines with 70 dB each, how loud together?", "how loud are 3 machines of 70 db together"),
+            ("20 kN pull on a round bar 10 mm in diameter, what stress", "Quantity[N[4*1/50/(Pi*1/100^2)], \"MPa\"]"),
+            ("Invest 500 now, get 200, 200 and 200 in years 1 to 3, npv at 5%", "npv of -500, 200, 200, 200 at 5%"),
+            ("Sales grew from 80 to 120 in 4 years, growth per year", "growth from 80 to 120 in 4 years"),
+            ("Light goes from air into glass at 40 degrees, angle in the glass", "refraction from air into glass at 40 degrees"),
+            ("How many litres of paint for 30 m2, two coats, 8 m2 per litre?", "30 m^2 * 2 / (8 m^2) * (1 litre) in litres"),
+            ("How many tonnes of sand for 5 m by 3 m, 10 cm deep, 1.5 t per m3?", "5 m * 3 m * (10 cm) * (1.5 t) / (1 m^3) in t"),
+            ("Height 300 cm with 15 steps, how high is each step?", "300 cm / 15"),
+            ("A bus leaves at 21:50 and arrives at 5:05, how long is the journey?", "from 21:50 to 5:05"),
+            ("A gear with 60 teeth driven by 20 teeth at 1200 rpm, how fast does it turn?", "gears with 20 and 60 teeth at 1200 rpm"),
+            ("A coat went up 10% and then down 10%, is it the same price?", "100 plus 10% then minus 10%"),
+            ("Half life 5 days, 60 g at the start, how much is left after 15 days?", "60 g with a half life of 5 days after 15 days"),
+            ("A disease affects 2%, the test catches 95% and is wrong for 4% of healthy people. I test positive, how likely am I ill?", "prevalence 2%, sensitivity 95%, false positive rate 4%"),
+        ] {
+            if read(q).map(|x| x.0).as_deref() != Some(a) { wrong.push(format!("{q}: {:?}, not {a}", read(q).map(|x| x.0))) }
+        }
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
     /// One word that changes the meaning, or a question about something that was not told
@@ -457,7 +540,8 @@ mod tests {
         let mut wrong = vec![];
         for q in [
             "A field is 120 m long and 80 m wide on average only half. How many hectares is that?", "A phone cost 500 and now costs 425 without tax. By what percent did it drop?", "A shop buys a lamp for 30 and does not sell it for 45. What is the markup in percent?", "A pizza has 8 slices. Three friends eat 2 slices. What fraction is left?",
-            "A father is 40 and his son is 12. How old was the father when the daughter was born?", "Two resistors of 6 ohm and 3 ohm are in parallel. What is the current?", "I mix 3 litres of 20% juice with 2 kg of 50% juice. What percentage is the mixture?", "A company had 240 employees and now has 300 euros. What is the increase in percent?",
+            "A father is 40 and his son is 12. How old was the father when the daughter was born?", "Two resistors of 6 ohm and 3 ohm are in parallel. What is the current?", "I mix 3 litres of 20% juice with 2 kg of 50% juice. What percentage is the mixture?",
+            "A ladder is 2 m long and its foot is 6 m from the wall. What angle does it make with the ground?", "How many litres of paint for 30 m2, two doors, 8 m2 per litre?", "Light goes from air into glass at 40 degrees, angle in the water", "Invest 500 now, get 200, 200 and 200 in years 1 to 5, npv at 5%", "Two sides 4 m and 6 cm with a 50 degree angle between them, how long is the third side?", "Sales grew from 80 to 120 in 4 months, growth per year", "A company had 240 employees and now has 300 euros. What is the increase in percent?",
         ] {
             if let Some(x) = read(q) { wrong.push(format!("{q}: {x:?}")) }
         }
