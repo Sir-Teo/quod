@@ -193,3 +193,10 @@ in how many ways can a jury of 12 be chosen from 15 people	ChoiceCount[15, 12]
 number of ways to stack 6 different boxes on top of each other	ArrangementCount[6]
 how many 5 digit pins without repeated digits	CodeCount[{{5, 10}}, False]
 number of bracelets with 5 beads and 2 colours	RingColourings[5, 2, True]
+how many ways to divide 8 kids into 4 pairs	EqualTeams[8, 4]
+how many ways can 5 chairs sit on 3 people	not read
+in how many ways can 10 runners take first and second place	OrderedChoices[10, 2]
+combos of 2 out of 12	ChoiceCount[12, 2]
+how many ways to share 12 kids among 3 teachers	not read
+how many ways can 3 chairs be filled by 8 people	OrderedChoices[8, 3]
+9 people around a circular table how many seatings	RoundTableSeatings[9]

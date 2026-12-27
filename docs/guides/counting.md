@@ -21,9 +21,10 @@ how many ways can 5 people sit around a round table
 - BlockArrangements
 - AlternatingArrangements
 - WordArrangements
+- AlikeArrangements
 - NobodyGetsOwn
 
-If a question has a wish that Quod does not know, such as a certain seat for one person, it is not answered at all. An answer never passes over a part of what you said.
+If a question has a wish that Quod does not know, such as a certain seat for one person, it is not answered at all. An answer never passes over a part of what you said. Balls or flags of one colour are taken to be alike, as in school books, and the number for things that can be told apart stands beside it.
 
 ## Teams, posts and choices
 

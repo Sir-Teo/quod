@@ -157,7 +157,7 @@ pub fn is_sentence(e: &Expr) -> bool {
 }
 
 // ---------- orders ----------
-const VERBS: &str = "stack|stacked|on top of each other|read|visit|watch|listen to|paint|answer|park|parked|seating|arrange|arranged|arranging|order|ordered|seat|seated|sit|sitting|stand|standing|line up|lined up|line|lined|queue|queue up|placed|place|put|rank|ranked|finish|sort|permute|take|occupy|fill|be|sequence|display|displayed|hang";
+const VERBS: &str = "filled|seatings|stack|stacked|on top of each other|read|visit|watch|listen to|paint|answer|park|parked|seating|arrange|arranged|arranging|order|ordered|seat|seated|sit|sitting|stand|standing|line up|lined up|line|lined|queue|queue up|placed|place|put|rank|ranked|finish|sort|permute|take|occupy|fill|be|sequence|display|displayed|hang";
 const PLACES: &str = "in a row|in a line|on a shelf|on the shelf|on a bookshelf|on a bench|in a queue|on a sofa|on a couch|in line|up|for a photo|for a photograph|for a picture|along a wall|on a wall|on the wall|on my wall|in sequence|around|next to one another|the race|a race|race|down";
 const WHO: &str = "particular|certain|specific|given|people|persons|books|friends|must|always|have to|want to|wants to|need to|insist on|should|them|him|themselves|all|sit|stand|sitting|standing|seated|stay|kept|where|provided|so that|such that|while|these|those|couple|be|being|to|get along|like";
 fn in_a_row(q: &mut Q) -> Option<Expr> {
@@ -167,6 +167,7 @@ fn in_a_row(q: &mut Q) -> Option<Expr> {
     let all = q.numbers();
     let perms = of(q);
     let alike = coloured(q);
+    let sits = all.first().zip(all.last()).is_some_and(|(a, b)| q.w[*a..*b].iter().any(|w| in_list("sit|stand|sitting|standing|seated", w)));
     let joined = all.last().is_some_and(|k| *k > 0 && q.w[k - 1] == "and");
     q.drop("permutations|permutation|arrangements|orders|orderings|taken|all");
     if all.is_empty() || all.len() > 4 { return None }
@@ -178,6 +179,8 @@ fn in_a_row(q: &mut Q) -> Option<Expr> {
     if alike { return Some(Expr::call("AlikeArrangements", vec![ints(&v.iter().map(|x| x.0).collect::<Vec<_>>())])).filter(|_| v.len() > 1 && joined && v.iter().all(|x| !x.1.is_empty())) }
     match &v[..] {
         [(n, _)] => Some(call("ArrangementCount", &[*n])),
+        // Chairs do not sit on people
+        [(_, a), _] if sits && in_list("chairs|seats|places|benches", a) => None,
         // Seats and people: whichever is fewer is filled
         [(n, a), (m, b)] if [a, b].iter().any(|s| in_list("chairs|seats|places|chair|seat|spots|spot|positions|benches|spaces|slots|hooks", s.rsplit(' ').next().unwrap_or(""))) || perms || q.w.iter().any(|w| w == "time") || same(a, b) || b.is_empty() || a.is_empty() => Some(call("OrderedChoices", &[*n.max(m), *n.min(m)])),
         // Several sorts of people in one row are all different. "4 cars in 4 garages" are not 8 things
@@ -271,8 +274,8 @@ fn own(q: &mut Q) -> Option<Expr> {
 }
 
 // ---------- choices ----------
-const PARTS: &str = "jury|number|teams|team|committees|committee|groups|group|combinations|permutations|selections|subsets|choices|sets|hands|crews|squads|panels|juries|size|triples|pairs";
-const PICK: &str = "jury|choose|chosen|choosing|pick|picked|picking|select|selected|selecting|selection|selections|form|formed|forming|make|made|elect|elected|combinations|combination|committee|committees|team|teams|group|groups|subset|draw|drawn|create|created|build|jury|delegation|crew|squad|consisting|containing|made up|hire|invite|set up|assemble|panel";
+const PARTS: &str = "combos|jury|number|teams|team|committees|committee|groups|group|combinations|permutations|selections|subsets|choices|sets|hands|crews|squads|panels|juries|size|triples|pairs";
+const PICK: &str = "combos|combo|jury|choose|chosen|choosing|pick|picked|picking|select|selected|selecting|selection|selections|form|formed|forming|make|made|elect|elected|combinations|combination|committee|committees|team|teams|group|groups|subset|draw|drawn|create|created|build|jury|delegation|crew|squad|consisting|containing|made up|hire|invite|set up|assemble|panel";
 fn chosen(q: &mut Q) -> Option<Expr> {
     let perm = q.take("permutations|permutation") || q.has(ORDER);
     if !perm && !q.has(PICK) && !q.has("toppings") { return None }
@@ -326,7 +329,7 @@ fn posts(q: &mut Q) -> Option<Expr> {
     let [a] = q.numbers()[..] else { return None };
     let (n, _) = q.thing(a);
     q.drop(PICK);
-    q.drop("medals|medal|place|places|prize|prizes|awarded|award|given|give|be|win|members|people|among|runners|officers|club|class|candidates|race|assigned|assign|filled|fill|posts|students|group|team|members|finish|places");
+    q.drop("take|takes|medals|medal|place|places|prize|prizes|awarded|award|given|give|be|win|members|people|among|runners|officers|club|class|candidates|race|assigned|assign|filled|fill|posts|students|group|team|members|finish|places");
     Some(call("OrderedChoices", &[n, k]))
 }
 fn from_groups(q: &mut Q) -> Option<Expr> {
@@ -414,6 +417,7 @@ fn in_teams(q: &mut Q) -> Option<Expr> {
     match &x[..] {
         [(_, (n, _))] if pairs && n % 2 == 0 && *n > 1 => Some(call("EqualTeams", &[*n, n / 2])),
         [(_, (n, _)), (k, (s, _))] if of(q, *k) && *s > 0 && n % s == 0 && n > s => Some(call("EqualTeams", &[*n, n / s])),
+        [(_, (n, _)), (_, (g, _))] if pairs && *n == 2 * g => Some(call("EqualTeams", &[*n, *g])),
         [(_, (n, _)), (_, (g, _))] if !pairs => Some(call("EqualTeams", &[*n, *g])),
         [(_, (n, _)), (_, (g, _)), (k, (s, _))] if of(q, *k) && g * s == *n => Some(call("EqualTeams", &[*n, *g])),
         [(_, (n, _)), rest @ ..] if rest.len() > 1 && rest.iter().map(|r| r.1.0).sum::<i64>() == *n => Some(Expr::call("TeamSplits", vec![ints(&rest.iter().map(|r| r.1.0).collect::<Vec<_>>())])),
@@ -500,7 +504,9 @@ fn shared(q: &mut Q) -> Option<Expr> {
     let alike = q.take("identical|indistinguishable|equal|the same|alike|same");
     let other = !alike && (q.take("distinct|distinguishable") || q.w.windows(2).enumerate().any(|(k, p)| q.n(k).is_some() && p[1] == "different"));
     let [a, b] = q.numbers()[..] else { return None };
-    let ((n, _), (k, _)) = (q.thing(a), q.thing(b));
+    let ((n, s), (k, t)) = (q.thing(a), q.thing(b));
+    // People are not shared out, and pairs get nothing
+    if in_list("people|persons|children|kids|students|pupils|players|men|women|boys|girls|friends|guests", &s) || in_list("pairs|teams|groups|halves|rows", &t) { return None }
     if !(a..b).any(|j| matches!(q.w[j].as_str(), "to" | "among" | "between" | "into" | "in" | "amongst")) { return None }
     q.drop("among|amongst|between|into|children|people|boxes|kids|identical");
     let p = [n, k].map(Expr::from);
