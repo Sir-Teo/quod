@@ -1,0 +1,63 @@
+truth table for p and q	TruthTable[p && q, "All", "TF"]	Always true? ; As short as it goes
+is (p implies q) or (q implies p) a tautology or a contradiction	StatementStatus[Implies[p, q] || Implies[q, p], ""]	As short as it goes ; Truth table
+is p or not p a tautology	AlwaysTrue[p || !p]	Truth table
+is (p -> q) and p always true	AlwaysTrue[Implies[p, q] && p]	Truth table
+is p and not p a contradiction	NeverTrue[p && !p]	Truth table
+is (p or q) and not p satisfiable	SometimesTrue[(p || q) && !p]	Truth table
+is p -> q a contingency	ContingentStatement[Implies[p, q]]	
+is p -> q equivalent to not p or q	SameStatement[Implies[p, q], !p || q]	Truth table
+is not (p or q) logically equivalent to not p and not q	SameStatement[!(p || q), !p && !q]	Truth table
+are not (p and q) and not p and not q equivalent	SameStatement[{!(p && q), !p && !q}]	Truth table
+are p -> q and not q -> not p logically equivalent	SameStatement[{Implies[p, q], Implies[!q, !p]}]	Truth table
+p -> q, p therefore q	ArgumentCheck[{Implies[p, q], p}, q]	
+does p follow from p -> q, q	ArgumentCheck[{Implies[p, q], q}, p]	
+p implies q, q implies r, so p implies r	ArgumentCheck[{Implies[p, q], Implies[q, r]}, Implies[p, r]]	
+satisfying assignments of (p or q) and not p	TrueCases[(p || q) && !p]	
+simplify not (p and q)	SimplifyStatement[!(p && q)]	Truth table
+simplify (p and q) or (p and not q)	SimplifyStatement[p && q || p && !q]	Truth table
+simplify not (not p or q)	SimplifyStatement[!(!p || q)]	Truth table
+simplify (p or q) and (p or r)	SimplifyStatement[(p || q) && (p || r)]	Truth table
+simplify the boolean expression a + ab	BooleanMinimize[a || a && b, "DNF"]	Karnaugh map ; Truth table
+minimize ab + a'c + bc	BooleanMinimize[a && b || !a && c || b && c, "DNF"]	Karnaugh map ; Truth table
+simplify the boolean expression (a + b)(a + b')	BooleanMinimize[(a || b) && (a || !b), "DNF"]	Karnaugh map ; Truth table
+cnf of (p and q) or r	ConjunctiveForm[p && q || r]	Truth table
+convert p iff q to conjunctive normal form	ConjunctiveForm[Equivalent[p, q]]	Truth table
+dnf of p and (q or r)	DisjunctiveForm[p && (q || r)]	Truth table
+write (a + b)(c + d) as a sum of products	DisjunctiveForm[(a || b) && (c || d)]	Truth table
+negation normal form of not (p and (q or not r))	NegationInside[!(p && (q || !r))]	
+minterms of a or b	FullDisjunctiveForm[a || b]	
+maxterms of a and b	FullConjunctiveForm[a && b]	
+algebraic normal form of p or q	PolynomialForm[p || q]	
+a or b using only nand	OnlyNand[a || b]	
+a and b using only nor	OnlyNor[a && b]	
+negation of p -> q	NegateStatement[Implies[p, q]]	
+negate p and (q or r)	NegateStatement[p && (q || r)]	
+negation of all cats are grey	NegateStatement["all cats are grey"]	
+negation of if it rains, then the ground is wet	NegateStatement[{"it rains", "the ground is wet"}]	
+negation of for all x, x > 0	NegateStatement["for all x, x > 0"]	
+negation of some birds are blue	NegateStatement["some birds are blue"]	
+converse of if p then q	Converse[Implies[p, q]]	
+converse of if it rains, then the ground is wet	Converse[{"it rains", "the ground is wet"}]	
+inverse of if p then q	InverseStatement[Implies[p, q]]	
+inverse of if it rains, then the ground is wet	InverseStatement[{"it rains", "the ground is wet"}]	
+contrapositive of p -> q	Contrapositive[Implies[p, q]]	
+contrapositive of if x is even, then x^2 is even	Contrapositive[{"x is even", "x^2 is even"}]	
+de morgan's laws	LogicLaw["De Morgan's laws"]	
+what is modus tollens	LogicLaw["modus tollens"]	
+affirming the consequent	LogicLaw["affirming the consequent"]	
+A = {1,2,3}, B = {2,3,4}, C = {3,5}: A ∩ (B ∪ C)	CombineSets["A ∩ (B ∪ C)", {"A" -> {1, 2, 3}, "B" -> {2, 3, 4}, "C" -> {3, 5}}, {}]	Number of elements ; Venn diagram
+if A = {1,2,3} and B = {3,4}, what is A union B	CombineSets["A ∪ B", {"A" -> {1, 2, 3}, "B" -> {3, 4}}, {}]	Number of elements ; Venn diagram
+U = {1,...,10}, A = {2,4,6}, complement of A	CombineSets["A'", {"A" -> {2, 4, 6}}, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}]	Number of elements ; Venn diagram
+({1,2,3} ∪ {4}) \ {2}	CombineSets["(A ∪ B) \\ C", {"A" -> {1, 2, 3}, "B" -> {4}, "C" -> {2}}, {}]	Number of elements ; Venn diagram
+A = {1, 2, 3}, B = {2, 3, 4}	CompareSets[{"A" -> {1, 2, 3}, "B" -> {2, 3, 4}}]	Venn diagram
+in a class of 20, 15 like tea and 12 like coffee, how many like both	CountSets[{"U" -> 20, "A" -> 15, "B" -> 12}, "A ∩ B", {"A" -> "tea", "B" -> "coffee"}]	
+In a class of 30 students, 18 play football, 15 play tennis and 10 play both. How many play neither?	CountSets[{"U" -> 30, "A" -> 18, "B" -> 15, "A ∩ B" -> 10}, "(A ∪ B)'", {"A" -> "football", "B" -> "tennis"}]	Every part ; Venn diagram
+n(A) = 20, n(B) = 15, n(A ∩ B) = 5, find n(A ∪ B)	CountSets[{"A" -> 20, "B" -> 15, "A ∩ B" -> 5}, "A ∪ B", {}]	Every part ; Venn diagram
+40 people, 25 like tea, 20 like coffee, 5 like neither. How many like both?	CountSets[{"U" -> 40, "A" -> 25, "B" -> 20, "(A ∪ B)'" -> 5}, "A ∩ B", {"A" -> "tea", "B" -> "coffee"}]	Every part ; Venn diagram
+for all x in {1,2,3}, x > 0	QuantifierCheck[{{"all", "x", {1, 2, 3}}}, x > 0]	
+for all n from 1 to 10, n^2 + n + 11 is prime	QuantifierCheck[{{"all", "n", {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}}}, PrimeQ[n^2 + n + 11]]	
+is there an x in {1,2,3,4} with x^2 = 9	QuantifierCheck[{{"some", "x", {1, 2, 3, 4}}}, x^2 == 9]	
+∀x∈{1,2,3} ∃y∈{1,2,3}: x + y = 4	QuantifierCheck[{{"all", "x", {1, 2, 3}}, {"some", "y", {1, 2, 3}}}, x + y == 4]	
+there is a y in {1,2,3} such that for all x in {1,2,3}, x <= y	QuantifierCheck[{{"some", "y", {1, 2, 3}}, {"all", "x", {1, 2, 3}}}, x <= y]	
+is the relation {(1,1), (2,2), (3,3), (1,2), (2,1)} on {1,2,3} an equivalence relation	RelationProperties[{{1, 1}, {2, 2}, {3, 3}, {1, 2}, {2, 1}}, {1, 2, 3}, "equivalence"]	
+is {(1,2), (2,3)} transitive	RelationProperties[{{1, 2}, {2, 3}}, {}, "transitive"]	

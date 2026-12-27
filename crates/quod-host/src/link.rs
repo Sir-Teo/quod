@@ -450,7 +450,8 @@ fn blank(t: &Table, name: &str, k: usize) -> Result<String, String> {
         r if r.name == "Quantity" => Ok(format!("{name}_Quantity")),
         r if r.name == "Quantities" => Ok(format!("{name}:{{__Quantity}}")),
         r if matches!(r.name, "Number" | "Integer") => Ok(format!("{name}_?{}Q", r.name)),
-        r => Err(format!("{} cannot be an argument of a function that the kernel has already", r.name)),
+        // Another argument is a value of the area, `Factor[f, Domain["Modulo", 7]]`, and the function itself looks at this one
+        _ => Ok(format!("{name}_")),
     }
 }
 /// What the kernel has to know of every name, for the index. For a name that the kernel has already, `Plus` or `Length`, the

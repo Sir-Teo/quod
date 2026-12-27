@@ -21,6 +21,7 @@ area-computing = { path = "../../areas/computing" }
 area-constructions = { path = "../../areas/constructions" }
 area-controls = { path = "../../areas/controls" }
 area-documents = { path = "../../areas/documents" }
+area-domains = { path = "../../areas/domains" }
 area-earth = { path = "../../areas/earth" }
 area-electricity = { path = "../../areas/electricity" }
 area-elements = { path = "../../areas/elements" }
@@ -41,6 +42,7 @@ area-images = { path = "../../areas/images" }
 area-layout = { path = "../../areas/layout" }
 area-lessons = { path = "../../areas/lessons" }
 area-lists = { path = "../../areas/lists" }
+area-logic = { path = "../../areas/logic" }
 area-machines = { path = "../../areas/machines" }
 area-maps = { path = "../../areas/maps" }
 area-marrays = { path = "../../areas/marrays" }

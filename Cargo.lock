@@ -117,6 +117,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-domains"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+ "quod-poly",
+]
+
+[[package]]
 name = "area-earth"
 version = "0.1.0"
 dependencies = [
@@ -289,6 +299,15 @@ dependencies = [
 
 [[package]]
 name = "area-lists"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "area-logic"
 version = "0.1.0"
 dependencies = [
  "quod-area",
@@ -639,6 +658,7 @@ dependencies = [
  "area-constructions",
  "area-controls",
  "area-documents",
+ "area-domains",
  "area-earth",
  "area-electricity",
  "area-elements",
@@ -659,6 +679,7 @@ dependencies = [
  "area-layout",
  "area-lessons",
  "area-lists",
+ "area-logic",
  "area-machines",
  "area-maps",
  "area-marrays",

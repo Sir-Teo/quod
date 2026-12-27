@@ -22,6 +22,11 @@ pub fn ask(s: &System, text: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&s
     let low = t.to_lowercase();
     // Words that ask about a statement and nothing else
     let words = ["prove", "proof", "show that", "is it true", "verify", "can you prove", "does it hold", "true or false"].iter().any(|w| low.starts_with(w));
+    // Over sets such as {1, 2, 3} every value can be tried, also where "for every" and "there is" are mixed: the area logic does that
+    if [" in {", "∈{", "∈ {"].iter().any(|w| low.contains(w)) && ["for all ", "for every ", "for each ", "for some ", "there is ", "there exists ", "is there ", "∀", "∃"].iter().any(|w| low.contains(w)) {
+        let o = old(t, brain);
+        if o.page.answer.is_some() { return Some(o) }
+    }
     let Some(read) = quod_prove::read(t) else {
         // "If I start with 50 mg, what remains" asks for something and claims nothing
         if !words && [" what ", " how ", " which ", " when ", " where "].iter().any(|w| low.contains(w)) { return None }

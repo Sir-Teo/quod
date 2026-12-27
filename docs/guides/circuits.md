@@ -106,4 +106,4 @@ base resistor for 5 V to switch 200 mA with gain 100
 
 - Signals of any shape in time, and diodes together with capacitors.
 - Models of real parts, field-effect transistors, noise.
-- Gates and other digital circuits.
+- Gates and other digital circuits. Truth tables and maps of statements are in [Logic and sets](guide:logic).

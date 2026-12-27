@@ -19,7 +19,7 @@ pub use arithmetic::{arith, numeric};
 pub use assume::facts::{Assumptions, Fact, Truth};
 pub use cx::{Cx, Stop};
 pub use language::eval::generic::{Case, Span};
-pub use language::eval::Kernel;
+pub use language::eval::{Kernel, OVER};
 pub use language::session::Outside;
 pub use prov::{Basis, Cond, Prov, Val, Why};
 pub use record::{Grade, Record, Saved, Step};

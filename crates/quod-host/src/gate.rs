@@ -1,5 +1,6 @@
 //! What a machine checks about every area, from the table alone. Two tests per program are enough: `check` for faults, and
 //! `teeth` for entries whose tests would not notice a wrong answer.
+use crate::index::flag;
 use crate::link::{self, Tamper};
 use crate::page::limits;
 use crate::read::{wording, Reader};
@@ -182,7 +183,9 @@ impl Gate<'_> {
                 self.check(false, || at(&format!("has no value: {}", say(&r))));
                 continue;
             };
-            self.check(t.fit(v, k) == Fit::Yes, || at("is not recognised as one"));
+            // A question that is read as a whole is a call, and its answer need not be one
+            let whole = kind.entry.cards.is_empty() && t.has_flag(k, flag::ALONE) && t.fit(&e, k) == Fit::Yes;
+            self.check(whole || t.fit(v, k) == Fit::Yes, || at("is not recognised as one"));
             let again = quod_expr::parse(&v.to_string()).ok().map(|e| self.answer(&e));
             self.check(again.as_ref().is_some_and(|a| a.value() == Ok(v)), || at("is something else when it is printed and typed again"));
             let file = wire::decode(&wire::encode(v)).ok();

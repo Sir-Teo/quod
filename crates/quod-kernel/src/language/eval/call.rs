@@ -13,8 +13,26 @@ const OWN_WAY: &[&str] = &[
     "FindMaxValue", "FindArgMin", "FindArgMax", "NMinimize", "NMaximize", "NMinValue", "NMaxValue", "NArgMin", "NArgMax", "Minimize", "Maximize", "LinearSolve", "Det", "Inverse", "Eigenvalues", "Eigenvectors",
     "Eigensystem", "MatrixRank", "RowReduce", "NullSpace", "FindFit", "NonlinearModelFit", "PrimeQ", "FactorInteger", "Resultant", "GroebnerBasis",
 ];
+/// Functions that can be asked over another domain than the ordinary numbers. `Over -> d`, and `Modulus -> 5` and
+/// `Extension -> Sqrt[2]`, which are other words for it, become a last argument `DomainOf["Modulus", 5]`: what the functions
+/// do there is kept with these values, by the area that has them.
+pub const OVER: &[&str] = &[
+    "Factor", "Solve", "Roots", "Expand", "PolynomialGCD", "PolynomialLCM", "PolynomialExtendedGCD", "PolynomialQuotient", "PolynomialRemainder", "PolynomialQuotientRemainder", "IrreduciblePolynomialQ",
+    "Det", "Inverse", "LinearSolve", "RowReduce", "NullSpace", "MatrixRank", "MatrixPower", "Dot",
+];
 impl Kernel {
     pub(super) fn builtin(&mut self, e: Expr, h: Sym, base: usize) -> R<Act> {
+        if self.vals.len() > base + 1 && self.vals.last().is_some_and(|v| v.head_sym() == Some(sym::RULE)) && OVER.contains(&h.name()) {
+            // The bridge has its own way to factor with roots
+            let name = |v: &Expr| Some(v.args()[0].as_sym()?.name()).filter(|n| matches!(*n, "Over" | "Modulus") || *n == "Extension" && h.name() != "Factor" && !v.args()[1].is_sym("None") && !v.args()[1].is_sym("Automatic"));
+            let known = Expr::sym("DomainOf").as_sym().is_some_and(|s| self.reg.get(s).is_some());
+            if let Some((v, n)) = self.vals.last().filter(|_| known).and_then(|v| Some((v.args()[1].clone(), name(v)?))) {
+                let mut a = self.vals[base..].to_vec();
+                *a.last_mut().expect("an option") = Expr::call("DomainOf", vec![Expr::str(n), v]);
+                let p = self.drop_args(base);
+                return self.finish(Ok(Out::Eval(Expr::of(h, a))), p, false);
+            }
+        }
         if self.vals.len() > base + 1 && self.vals.last().is_some_and(|v| v.head_sym() == Some(sym::RULE)) && OWN_WAY.contains(&h.name()) {
             let way = |v: &Expr| v.args_if(sym::RULE).is_some_and(|r| r[0].is_sym("Method"));
             while let Some(k) = (base + 1..self.vals.len()).find(|k| way(&self.vals[*k])) {

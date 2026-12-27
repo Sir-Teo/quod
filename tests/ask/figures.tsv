@@ -104,3 +104,11 @@ heat needed to raise 2 kg of water by 60 C	has	502 kJ
 # --- repaired: words that say how a cipher and a day are named
 caesar cipher hello shift 3	has	khoor
 longest day of the year 2027 in Oslo	has	21 June 2027
+# --- unions and statements, which the area logic answers
+{1,2,3} union {3,4}	has	{1, 2, 3, 4}
+{1,2,3} intersect {2,3,5}	has	{2, 3}
+{1,2,3} minus {2}	has	{1, 3}
+is p or not p a tautology	has	Yes
+A = {1,2,3}, B = {2,3,4}, A intersect B	has	{2, 3}
+not (p and q)	has	true in some cases and false in others
+is x^2 - 1 factorable	has	(x - 1)*(x + 1)
