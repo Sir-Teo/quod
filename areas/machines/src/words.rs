@@ -19,7 +19,8 @@ pub struct Told {
     rates: Vec<(String, usize, Expr)>,
     fixed: Vec<(String, Expr)>,
     starts: Vec<(String, usize, Expr)>,
-    whens: Vec<(String, Expr, Expr, Vec<(String, Expr)>)>,
+    /// What happens if the first is below the second; `None` where the system stops, and whether either side of the limit counts
+    whens: Vec<(Expr, Expr, Option<Vec<(String, Expr)>>, bool)>,
     samples: Vec<(Expr, Vec<(String, Expr)>)>,
     pub parts: Vec<parts::Part>,
     pub chains: Vec<Vec<String>>,
@@ -31,20 +32,29 @@ pub enum Wrong {
 fn sets(t: &str) -> Option<Vec<(String, Expr)>> {
     t.split(" and ").flat_map(|p| p.split(',')).map(|p| { let (a, b) = p.split_once('=')?; let a = a.trim().trim_start_matches("set "); (is_name(a)).then_some(())?; Some((a.to_string(), math(b)?)) }).collect()
 }
+type Condition = (Expr, Expr, Option<Vec<(String, Expr)>>, bool);
+/// `x < 0`, `T rises above 20`, `x = 3`
+fn condition(c: &str, set: Option<Vec<(String, Expr)>>) -> Option<Condition> {
+    let c = c.replace("<=", "<").replace(">=", ">").replace('≤', "<").replace('≥', ">").replace(" falls below ", "<").replace(" rises above ", ">").replace(" is below ", "<").replace(" is above ", ">").replace(" reaches ", "=").replace("==", "=");
+    let at = c.find(['<', '>', '='])?;
+    let (a, b) = (math(&c[..at])?, math(&c[at + 1..])?);
+    Some(if c[at..].starts_with('>') { (b, a, set, false) } else { (a, b, set, c[at..].starts_with('=')) })
+}
 fn equation(l: &str, out: &mut Told) -> Option<()> {
     let low = l.to_lowercase();
     if let Some(r) = low.strip_prefix("when ").or_else(|| low.strip_prefix("if ")) {
         let r = &l[l.len() - r.len()..];
-        let (c, s) = r.split_once(':').or_else(|| r.split_once(" then ")).or_else(|| r.split_once(','))?;
-        let c = c.replace("<=", "<").replace(">=", ">").replace('≤', "<").replace('≥', ">").replace(" falls below ", "<").replace(" rises above ", ">").replace(" is below ", "<").replace(" is above ", ">");
-        let (a, b, up) = c.split_once('<').map(|(a, b)| (a, b, false)).or_else(|| c.split_once('>').map(|(a, b)| (a, b, true)))?;
-        let (a, b) = (math(a)?, math(b)?);
-        out.whens.push(if up { (c.clone(), b, a, sets(s)?) } else { (c.clone(), a, b, sets(s)?) });
+        let (c, s) = r.split_once(':').or_else(|| r.split_once(" then ")).or_else(|| r.split_once(',')).or_else(|| r.split_once(" set ")).or_else(|| r.strip_suffix(" stop").map(|c| (c, "stop")))?;
+        out.whens.push(condition(c, if s.trim() == "stop" { None } else { Some(sets(s)?) })?);
+        return Some(());
+    }
+    if let Some(r) = ["stop when ", "stop if ", "stop at ", "until "].iter().find_map(|p| low.strip_prefix(p)).filter(|r| !r.starts_with("t =") && !r.starts_with("t=") && r.contains(['=', '<', '>'])) {
+        out.whens.push(condition(&l[l.len() - r.len()..], None)?);
         return Some(());
     }
     if let Some(r) = low.strip_prefix("every ") {
         let r = &l[l.len() - r.len()..];
-        let (dt, s) = r.split_once(':').or_else(|| r.split_once(','))?;
+        let (dt, s) = r.split_once(':').or_else(|| r.split_once(',')).or_else(|| r.split_once(" set "))?;
         out.samples.push((math(dt.trim().trim_end_matches(" s").trim_end_matches(" seconds"))?, sets(s)?));
         return Some(());
     }
@@ -54,6 +64,7 @@ fn equation(l: &str, out: &mut Told) -> Option<()> {
         return Some(());
     }
     let (a, b) = l.split_once('=')?;
+    if a.contains(['\'', '′', '’']) && a.contains(['+', '*', ' ', '-']) && !a.contains("(0)") { return solved(a, b.trim_start_matches('='), out) }
     let (a, b) = (a.trim().replace(['′', '’'], "'").replace("dot", "'"), math(b.trim_start_matches('='))?);
     // dx/dt is x'
     let a = a.strip_prefix('d').and_then(|r| r.strip_suffix("/dt")).filter(|n| is_name(n)).map_or(a.clone(), |n| format!("{n}'"));
@@ -64,14 +75,59 @@ fn equation(l: &str, out: &mut Told) -> Option<()> {
     if start { out.starts.push((name.into(), order, b)) } else if order > 0 { out.rates.push((name.into(), order, b)) } else { out.fixed.push((name.into(), b)) }
     Some(())
 }
+/// `x'' + 4x = 0`: the highest change of a letter stands in one term, as itself or with a number, and is brought to the left.
+fn solved(a: &str, b: &str, out: &mut Told) -> Option<()> {
+    let change = |e: &Expr| match e.node() { quod_expr::Node::Fn(h, a) if h.head_name() == Some("Derivative") && a.len() == 1 => Some((a[0].as_sym()?.name().to_string(), h.args().first()?.as_i64()? as usize)), _ => None };
+    fn all(e: &Expr, f: &mut dyn FnMut(&Expr)) { f(e); e.args().iter().for_each(|a| all(a, f)) }
+    let (a, b) = (math(a)?, math(b)?);
+    let mut top: Option<(String, usize)> = None;
+    all(&a, &mut |e| if let Some(c) = change(e) { if top.as_ref().is_none_or(|t| c.1 > t.1) { top = Some(c) } });
+    let (name, order) = top?;
+    let is = |e: &Expr| change(e).is_some_and(|c| c.0 == name && c.1 == order);
+    let terms: Vec<Expr> = a.args_of("Plus").map_or_else(|| vec![a.clone()], <[Expr]>::to_vec);
+    let (mut lead, mut rest) = (None, vec![b.clone()]);
+    for t in terms {
+        let mut own = 0;
+        all(&t, &mut |e| own += usize::from(is(e)));
+        if own == 0 { rest.push(Expr::call("Times", vec![Expr::from(-1), t])); continue }
+        let factor = if is(&t) { Expr::from(1) } else { let f = t.args_of("Times").filter(|f| f.iter().any(is))?; Expr::call("Times", f.iter().filter(|e| !is(e)).cloned().collect()) };
+        if own > 1 || lead.replace(factor).is_some() { return None }
+    }
+    let mut twice = 0;
+    all(&b, &mut |e| twice += usize::from(is(e)));
+    if twice > 0 || order > 6 || !is_name(&name) { return None }
+    let rest = match &rest[..] { [one] => one.clone(), _ => Expr::call("Plus", rest) };
+    out.rates.push((name, order, match lead? { f if f.as_i64() == Some(1) => rest, f => Expr::call("Times", vec![rest, Expr::call("Power", vec![f, Expr::from(-1)])]) }));
+    Some(())
+}
+fn said_apart(t: &str) -> String {
+    let mut out: Vec<String> = vec![];
+    for l in t.split(['\n', ';']) {
+        let low = l.trim().to_lowercase();
+        // The two things that an event sets stay together
+        if low.starts_with("when ") || low.starts_with("if ") || low.starts_with("every ") { out.push(l.into()); continue }
+        let mut l = l.replace(" with ", " ; ").replace(" starting at ", " ; ").replace(" where ", " ; ").replace(" until ", " ; until ").replace(" when ", " ; when ").replace(" stop ; when ", " ; stop when ").replace(", ;", " ;");
+        if l.split(" and ").all(|p| p.contains('=')) && !l.contains("; when ") { l = l.replace(" and ", " ; ") }
+        out.push(l);
+    }
+    out.join(";")
+}
 pub fn told(t: &str) -> Result<Told, Wrong> {
     let mut out = Told::default();
     let flat = t.replace(['→', '⟶'], "->");
+    // "x' = -2x with x(0) = 5 until t = 2" and "x' = y and y' = -x"
+    let flat = if flat.contains('=') && !flat.contains("->") { said_apart(&flat) } else { flat };
     let mut lines: Vec<String> = vec![];
     for l in flat.split(['\n', ';']) {
         // A comma separates two equations, but not the two things that an event sets
         let low = l.trim().to_lowercase();
-        if low.starts_with("when ") || low.starts_with("every ") || low.starts_with("if ") || l.contains("->") { lines.push(l.trim().into()); continue }
+        if low.starts_with("when ") || low.starts_with("every ") || low.starts_with("if ") || low.starts_with("stop ") || l.contains("->") {
+            // A start or a change behind it is a line of its own: when x = 3 set x = 0, x(0) = 0
+            let mut l = l.trim();
+            while let Some((a, b)) = l.rsplit_once(',').filter(|x| !l.contains("->") && x.1.split_once('=').is_some_and(|b| b.0.contains(['(', '\'']))) { lines.push(b.trim().into()); l = a }
+            lines.push(l.into());
+            continue;
+        }
         let mut deep = 0;
         let mut one = String::new();
         for c in l.chars() { match c { '(' | '[' | '{' => deep += 1, ')' | ']' | '}' => deep -= 1, _ => {} } if c == ',' && deep == 0 { lines.push(std::mem::take(&mut one).trim().into()) } else { one.push(c) } }
@@ -103,7 +159,7 @@ impl Told {
         self.rates.iter_mut().for_each(|x| fix(&mut x.2));
         self.fixed.iter_mut().for_each(|x| fix(&mut x.1));
         self.starts.iter_mut().for_each(|x| fix(&mut x.2));
-        self.whens.iter_mut().for_each(|w| { fix(&mut w.1); fix(&mut w.2); w.3.iter_mut().for_each(|x| fix(&mut x.1)) });
+        self.whens.iter_mut().for_each(|w| { fix(&mut w.0); fix(&mut w.1); w.2.iter_mut().flatten().for_each(|x| fix(&mut x.1)) });
         self.samples.iter_mut().for_each(|w| w.1.iter_mut().for_each(|x| fix(&mut x.1)));
     }
 }
@@ -121,7 +177,7 @@ pub fn is_system(t: &str) -> bool {
     if t.len() > 4000 || t.len() < 5 { return false }
     let Ok(s) = told(t) else { return false };
     // y' = 2y alone is a question for differential equations
-    let own = !s.whens.is_empty() || !s.samples.is_empty() || s.rates.len() > 0 && !s.fixed.is_empty();
+    let own = !s.whens.is_empty() || s.until.is_some() || !s.samples.is_empty() || s.rates.len() > 0 && !s.fixed.is_empty();
     own && (!s.rates.is_empty() || !s.parts.is_empty()) || s.parts.len() > 1 && s.parts.iter().any(parts::Part::stores) || !s.chains.is_empty() && s.chains.iter().flatten().any(|b| blocks::is_block(b)) && s.chains.iter().flatten().all(|b| blocks::is_block(b) || is_name(b.trim_start_matches(['-', '+']).trim()))
 }
 fn put(e: &Expr, by: &[(String, Expr)]) -> Expr {
@@ -161,7 +217,17 @@ pub fn system(cx: &mut Cx, t: &str) -> R<System> {
     }
     for (n, ..) in &told.starts { if !names.contains(n) { return cx.refuse(No::Input, say!("{n} has a start, but nothing says how it changes: too few equations. Add {n}' = ...", n = n.as_str())) } }
     let all = |cx: &Cx, v: &[(String, Expr)]| -> R<Vec<(String, Expr)>> { for (k, x) in v.iter().enumerate() { if v[..k].iter().any(|y| y.0 == x.0) { return cx.refuse(No::Input, say!("One event sets {n} to two values", n = x.0.as_str())) } if known.iter().any(|k| k.0 == x.0) { return cx.refuse(No::Input, say!("{n} has a fixed value, so an event cannot change it. Write {n}' = 0 and {n}(0) = ... instead", n = x.0.as_str())) } } Ok(v.iter().map(|x| (x.0.clone(), put(&x.1, &known))).collect()) };
-    for (_, a, b, v) in &told.whens { let set = all(cx, v)?; s.whens.push(When { less: put(a, &known), more: put(b, &known), set }) }
+    for (a, b, v, touch) in &told.whens {
+        let (mut less, mut more) = (put(a, &known), put(b, &known));
+        // x = 3 is the moment at which x comes to 3 from the side where it begins
+        if *touch {
+            let starts: Vec<(String, Expr)> = s.states.iter().map(|l| (l.name.clone(), l.start.clone())).chain([(crate::sim::TIME.to_string(), Expr::from(0))]).collect();
+            let gap = Expr::call("Plus", vec![less.clone(), Expr::call("Times", vec![Expr::from(-1), more.clone()])]);
+            if crate::sim::number(cx, &put(&gap, &starts))? < 0.0 { std::mem::swap(&mut less, &mut more) }
+        }
+        let set = match v { Some(v) => all(cx, v)?, None => vec![] };
+        s.whens.push(When { less, more, set, last: v.is_none() })
+    }
     for (dt, v) in &told.samples { let set = all(cx, v)?; s.samples.push(Sample { every: put(dt, &known), set }) }
     Ok(s)
 }
@@ -184,7 +250,7 @@ pub fn model(s: &System) -> Expr {
     let sets = |v: &[(String, Expr)]| Expr::list(v.iter().map(|x| rule(Expr::sym(&x.0), x.1.clone())).collect());
     let mut r: Vec<Expr> = s.states.iter().map(|l| Expr::call("Equal", vec![Expr::apply(Expr::call("Derivative", vec![Expr::from(1)]), vec![Expr::sym(&l.name)]), l.rate.clone()])).collect();
     r.extend(s.shown.iter().map(|x| Expr::call("Equal", vec![Expr::sym(&x.0), x.2.clone()])));
-    r.extend(s.whens.iter().map(|w| Expr::call("WhenEvent", vec![Expr::call("Less", vec![w.less.clone(), w.more.clone()]), sets(&w.set)])));
+    r.extend(s.whens.iter().map(|w| Expr::call("WhenEvent", vec![Expr::call("Less", vec![w.less.clone(), w.more.clone()]), if w.last { Expr::str("Stop") } else { sets(&w.set) }])));
     r.extend(s.samples.iter().map(|w| Expr::call("Sampled", vec![w.every.clone(), sets(&w.set)])));
     Expr::call("Model", vec![Expr::list(letters), Expr::list(r), Expr::list(s.until.map(|u| rule(Expr::str("time"), Expr::real(u))).into_iter().collect())])
 }
@@ -206,7 +272,7 @@ pub fn of_model(cx: &Cx, e: &Expr) -> R<System> {
                 }
                 _ => match l.as_sym() { Some(x) => s.shown.push((x.name().to_string(), unit(x.name()), v.clone())), None => return bad(cx, r) },
             },
-            (Some("WhenEvent"), [c, v]) => match (c.head_name(), c.args(), sets(v)) { (Some("Less"), [a, b], Some(set)) => s.whens.push(When { less: a.clone(), more: b.clone(), set }), (Some("Greater"), [a, b], Some(set)) => s.whens.push(When { less: b.clone(), more: a.clone(), set }), _ => return bad(cx, r) },
+            (Some("WhenEvent"), [c, v]) => match (c.head_name(), c.args(), if v.as_str() == Some("Stop") { Some(vec![]) } else { sets(v) }) { (Some("Less"), [a, b], Some(set)) => s.whens.push(When { less: a.clone(), more: b.clone(), set, last: v.as_str().is_some() }), (Some("Greater"), [a, b], Some(set)) => s.whens.push(When { less: b.clone(), more: a.clone(), set, last: v.as_str().is_some() }), _ => return bad(cx, r) },
             (Some("Sampled"), [dt, v]) => match sets(v) { Some(set) => s.samples.push(Sample { every: dt.clone(), set }), None => return bad(cx, r) },
             _ => return bad(cx, r),
         }

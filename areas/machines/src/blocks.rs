@@ -104,11 +104,11 @@ pub fn add(cx: &mut Cx, chains: &[Vec<String>], s: &mut System) -> R<()> {
             Block::Gain(g) => Inner { out: Expr::from(0), through: g.clone(), names: vec![] },
             Block::Source(n, v) => {
                 let out = match *n {
-                    "step" if v[1] > Rat::zero() => { let x = state(s, &own, Expr::from(0)); s.whens.push(When { less: num(&v[1]), more: time, set: vec![(own.clone(), num(&v[0]))] }); x }
+                    "step" if v[1] > Rat::zero() => { let x = state(s, &own, Expr::from(0)); s.whens.push(When { less: num(&v[1]), more: time, set: vec![(own.clone(), num(&v[0]))], last: false }); x }
                     "step" | "constant" => num(&v[0]),
                     "ramp" => mul(&v[0], time),
                     "sine" => mul(&v[0], Expr::call("Sin", vec![Expr::call("Times", vec![Expr::from(2), Expr::sym("Pi"), num(&v[1]), time])])),
-                    _ => { let x = state(s, &own, num(&v[0])); s.whens.push(When { less: num(&v[1]), more: time, set: vec![(own.clone(), Expr::from(0))] }); x }
+                    _ => { let x = state(s, &own, num(&v[0])); s.whens.push(When { less: num(&v[1]), more: time, set: vec![(own.clone(), Expr::from(0))], last: false }); x }
                 };
                 Inner { out, through: Rat::zero(), names: vec![] }
             }
@@ -176,7 +176,7 @@ pub fn add(cx: &mut Cx, chains: &[Vec<String>], s: &mut System) -> R<()> {
         if matches!(b, Block::Source(..) | Block::Gain(_) | Block::Limit(..)) { continue }
         let u = into(cx, &p, &inner, k, &mut vec![], &mut known)?;
         match b {
-            Block::Relay(a, c) => { s.whens.push(When { less: num(c), more: u.clone(), set: vec![(own.clone(), Expr::from(1))] }); s.whens.push(When { less: u, more: num(a), set: vec![(own, Expr::from(-1))] }) }
+            Block::Relay(a, c) => { s.whens.push(When { less: num(c), more: u.clone(), set: vec![(own.clone(), Expr::from(1))], last: false }); s.whens.push(When { less: u, more: num(a), set: vec![(own, Expr::from(-1))], last: false }) }
             Block::Hold(d) => s.samples.push(Sample { every: num(d), set: vec![(own, u)] }),
             _ => {
                 let v = &inner[k].names;

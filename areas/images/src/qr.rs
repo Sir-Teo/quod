@@ -195,12 +195,57 @@ pub fn points(cx: &mut Cx, a: &[Expr], size: usize) -> R {
 }
 /// "WIFI:S:name;T:WPA;P:password;;", as telephones read it.
 pub fn wifi(cx: &mut Cx, a: &[Expr]) -> R {
+    // Wikipedia, Wi-Fi Protected Access, read on 27 December 2026: 8 to 63 printable signs of ASCII, or 64 hexadecimal digits
+    let key = a[1].as_str().unwrap_or("");
+    if !key.is_empty() && !(key.bytes().all(|b| (32..127).contains(&b)) && (8..=63).contains(&key.len()) || key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit())) {
+        cx.note("A password of WPA or WPA2 has 8 to 63 plain signs, or 64 hexadecimal digits. This one has not, so look at it again before you print the code");
+    }
     let own = |e: &Expr| e.as_str().unwrap_or("").chars().fold(String::new(), |mut s, c| { if matches!(c, '\\' | ';' | ',' | ':' | '"') { s.push('\\') } s.push(c); s });
     let (name, word) = (own(&a[0]), own(&a[1]));
     if name.is_empty() { return cx.refuse(No::Input, "A wireless network has a name") }
     cx.note(if word.is_empty() { "Whoever reads this code joins the network, which has no password" } else { "Whoever reads this code joins the network and can also read its password. It is for WPA, WPA2 and WPA3; nothing of it leaves this device" });
     let t = if word.is_empty() { format!("WIFI:S:{name};T:nopass;;") } else { format!("WIFI:S:{name};T:WPA;P:{word};;") };
     Ok(Out::Eval(Expr::call("QRCode", vec![Expr::str(t)])))
+}
+/// How many digits, how many capital letters and digits, and how many bytes.
+fn holds(level: usize, v: usize) -> [usize; 3] {
+    let (ec, blocks) = BLOCKS[level][v - 1];
+    let bits = 8 * (whole(v) - ec * blocks) - 4;
+    // The numbers of bits that say how long the text is: ISO/IEC 18004, table 3
+    let k = if v < 10 { 0 } else if v < 27 { 1 } else { 2 };
+    let (d, c, b) = (bits - [10, 12, 14][k], bits - [9, 11, 13][k], bits - [8, 16, 16][k]);
+    [d / 10 * 3 + match d % 10 { 7.. => 2, 4.. => 1, _ => 0 }, c / 11 * 2 + usize::from(c % 11 >= 6), b / 8]
+}
+fn level(e: &Expr) -> usize {
+    LEVELS.iter().position(|l| e.as_str() == Some(l.0)).unwrap_or(0)
+}
+pub fn facts(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(v) = a[0].as_i64().filter(|v| (1..=40).contains(v)) else { return cx.refuse(No::Input, "QR codes have the versions 1 to 40") };
+    let (l, v) = (level(&a[1]), v as usize);
+    let [d, c, b] = holds(l, v);
+    let rule = |n: &str, e: Expr| Expr::call("Rule", vec![Expr::str(n), e]);
+    let whole = |n: usize| Expr::from(n as i64);
+    let n = 4 * v + 17;
+    cx.note(if l == 0 { say!("At the level L, which holds most. At the level H, of which about 30 % may be damaged, it is {n} bytes", n = holds(3, v)[2] as i64) } else { say!("At the level {l}. At the level L, which holds most, it is {n} bytes", l = LEVELS[l].0, n = holds(0, v)[2] as i64) });
+    cx.note("A plain letter or sign takes one byte, letters such as ä two, most Chinese signs three and most pictures of faces four. Quod writes every text as bytes");
+    Ok(Out::Done(Expr::list(vec![rule("version", whole(v)), rule("squares on each side", whole(n)), rule("with the white edge", whole(n + 8)), rule("digits, if there is nothing else", whole(d)), rule("capital letters and digits", whole(c)), rule("bytes, for any text", whole(b))])))
+}
+/// The smallest version for so many bytes.
+pub fn version_for(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some(n), l) = (a[0].as_i64().filter(|n| *n > 0), level(&a[1])) else { return cx.refuse(No::Input, "Say how many characters it is to hold") };
+    let [d, c, b] = holds(l, 40).map(|x| x as i64);
+    let fits = |k: usize| (1..=40).find(|v| holds(l, *v)[k] as i64 >= n);
+    let Some(v) = fits(2) else {
+        return cx.refuse(No::Undefined, if n > d { say!("No. Even the largest QR code holds {b} bytes or {d} digits at the level {l}, and no more", b, d, l = LEVELS[l].0) } else if n > c { say!("Only if they are all digits, of which the largest QR code holds {d} at the level {l}. Of any text it holds {b} bytes", d, b, l = LEVELS[l].0) } else { say!("Only if they are all digits or capital letters, of which the largest QR code holds {c} at the level {l}. Of any text it holds {b} bytes", c, b, l = LEVELS[l].0) });
+    };
+    cx.note(say!("Yes: the version {v}, with {n} squares on each side, is the smallest at the level {l}. It is counted in bytes: a plain letter takes one, letters such as ä take two", v = v as i64, n = 4 * v as i64 + 17, l = LEVELS[l].0));
+    if let Some(w) = fits(0).filter(|w| *w < v) { cx.note(say!("For digits alone the version {w} is enough", w = w as i64)) }
+    Ok(Out::Done(Expr::from(v as i64)))
+}
+pub fn repairs(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.note("Of the bytes of the code, about, and only if the three large corners can still be seen. The levels are L for 7 %, M for 15 %, Q for 25 % and H for 30 %");
+    let p = [7, 15, 25, 30][level(&a[0])];
+    Ok(Out::Done(Expr::from(quod_num::Rat::frac(p, 100))))
 }
 pub fn picture(cx: &mut Cx, a: &[Expr]) -> R {
     let (text, g) = (a[0].as_str().unwrap_or(""), asked(cx, a)?);
@@ -360,7 +405,9 @@ fn corners(p: &Ink) -> Vec<(P, f64, usize)> {
             }
         }
     }
-    v.sort_by_key(|c| std::cmp::Reverse(c.2));
+    // The same text again and again can look like a corner in a row and in a column, but hardly along the diagonals too, where
+    // squares inside squares show the same widths as everywhere else
+    v.sort_by_cached_key(|c| std::cmp::Reverse(([1.0, -1.0].iter().filter(|d| around(c.0[0].floor() + 0.5, c.0[1].floor() + 0.5, 1.0, **d).is_some()).count(), c.2)));
     v.truncate(12);
     v
 }

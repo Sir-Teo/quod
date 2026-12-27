@@ -155,9 +155,21 @@ pub fn curves(cx: &mut Cx, s: &System, r: &Shown, t: f64) -> Picture {
         }
         p = p.text([0.0, base + tall + 0.05], if u.is_empty() { ks.iter().map(|k| r.names[*k].0.as_str()).collect::<Vec<_>>().join(", ") } else { format!("{} in {}", ks.iter().map(|k| r.names[*k].0.as_str()).collect::<Vec<_>>().join(", "), unit::spelled(u).replace("degC", "°C")) }, if ks.len() == 1 { series(colour) } else { "ink" }, 1);
     }
+    let axis = |p: Picture| p.text([0.5 * end, -0.22], if clock { format!("time in {of}") } else { "t".into() }, "dim", 0);
+    if r.run.blown { return axis(p).say(say!("The course in time up to t = {t}, where the values grow beyond all limits or stop to exist", t = figure(r.run.end))) }
     let last = r.at(r.run.end);
     let ends: Vec<String> = groups.iter().flat_map(|g| &g.1).take(6).map(|k| format!("{} = {}{}", r.names[*k].0, figure(last[*k]), if r.names[*k].1.is_empty() { String::new() } else { format!(" {}", r.names[*k].1.replace("degC", "°C")) })).collect();
-    p.text([0.5 * end, -0.22], if clock { format!("time in {of}") } else { "t".into() }, "dim", 0).say(say!("The course in time over {t} {of}; at the end {ends}", t = figure(end), of, ends = ends.join(", ")))
+    axis(p).say(say!("The course in time over {t} {of}; at the end {ends}", t = figure(end), of, ends = ends.join(", ")))
+}
+/// Why the course of a system is missing: a card that is refused is left out of the page, so this says it as an answer.
+pub fn fault(cx: &mut Cx, a: &[Expr]) -> R {
+    let s = open(cx, &a[0])?;
+    // With a time of its own the course has no remark about the time
+    let t = match s.until { Some(t) => t, None => guess(cx, &s)? };
+    match cx.attempt(&Expr::call("SimulationPlot", vec![a[0].clone(), real(t, if timed(&s) { "s" } else { "" })]), 100_000_000)? {
+        Err(s) => done(Expr::str(s.text(&|e| e.to_string()))),
+        Ok(_) => done(Expr::str("Nothing: its course can be followed")),
+    }
 }
 pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     let s = open(cx, &a[0])?;
@@ -192,7 +204,7 @@ pub fn events(cx: &mut Cx, a: &[Expr]) -> R {
     for (t, k) in r.run.hits.iter().take(40) {
         let w = &s.whens[*k];
         let y = r.at(*t);
-        let then: Vec<String> = w.set.iter().map(|x| format!("{} = {}", x.0, r.names.iter().position(|n| n.0 == x.0).map_or(String::new(), |j| figure(digits(y[j]))))).collect();
+        let then: Vec<String> = if w.last { vec!["stop".into()] } else { w.set.iter().map(|x| format!("{} = {}", x.0, r.names.iter().position(|n| n.0 == x.0).map_or(String::new(), |j| figure(digits(y[j]))))).collect() };
         let side = |e: &Expr| num(e).map_or_else(|| e.to_string(), figure);
         rows.push(Expr::list(vec![real(*t, clock), Expr::str(format!("{} < {}", side(&w.less), side(&w.more))), Expr::str(then.join(", "))]));
     }
@@ -216,8 +228,8 @@ pub fn reaches(cx: &mut Cx, a: &[Expr]) -> R {
     let k = s.whens.len();
     let mut far = 4;
     // An event from each side that changes nothing
-    s.whens.push(sim::When { less: letter.clone(), more: v.clone(), set: vec![] });
-    s.whens.push(sim::When { less: v, more: letter, set: vec![] });
+    s.whens.push(sim::When { less: letter.clone(), more: v.clone(), set: vec![], last: false });
+    s.whens.push(sim::When { less: v, more: letter, set: vec![], last: false });
     // Without a time of its own the question looks further and further
     let r = loop {
         let r = sim::run(cx, &s, t)?;
@@ -232,7 +244,12 @@ pub fn reaches(cx: &mut Cx, a: &[Expr]) -> R {
     let side = if first < value { k + 1 } else { k };
     match r.run.hits.iter().find(|h| h.1 == side && h.0 > 0.0) {
         Some(h) => done(real(h.0, if timed(&s) { "s" } else { "" })),
-        None => { cx.note(say!("Not within {t}", t = figure(r.run.end))); done(Expr::call("Missing", vec![Expr::str("NotReached")])) }
+        None => {
+            // A curve that only touches the value never comes to its other side
+            let j = r.names.iter().position(|x| x.0 == n).unwrap_or(0);
+            let near = (0..=4000).map(|k| (r.at(r.run.end * f64::from(k) / 4000.0)[j] - value).abs()).fold(f64::INFINITY, f64::min);
+            if near < 1e-4 * (first - value).abs() { cx.note(say!("It comes as near as {near}, so it may touch the value without passing it", near = figure(near))) }
+            cx.note(say!("Not within {t}", t = figure(r.run.end))); done(Expr::call("Missing", vec![Expr::str("NotReached")])) }
     }
 }
 pub fn model(cx: &mut Cx, a: &[Expr]) -> R {
@@ -245,7 +262,7 @@ pub fn equations(cx: &mut Cx, a: &[Expr]) -> R {
     let mut v: Vec<String> = s.states.iter().map(|l| format!("{}' = {}", l.name, l.rate)).collect();
     v.extend(s.shown.iter().map(|x| format!("{} = {}", x.0, x.2)));
     v.extend(s.states.iter().map(|l| format!("{}(0) = {}", l.name, l.start)));
-    v.extend(s.whens.iter().map(|w| format!("when {} < {}: {}", w.less, w.more, sets(&w.set))));
+    v.extend(s.whens.iter().map(|w| if w.last { format!("stop when {} < {}", w.less, w.more) } else { format!("when {} < {}: {}", w.less, w.more, sets(&w.set)) }));
     v.extend(s.samples.iter().map(|w| format!("every {}: {}", w.every, sets(&w.set))));
     if timed(&s) { cx.note("In metres, kilograms, seconds, volts, amperes, watts and degrees Celsius") }
     done(Expr::list(v.iter().map(|t| Expr::str(t.as_str())).collect()))

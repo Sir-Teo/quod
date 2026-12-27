@@ -32,6 +32,7 @@ fn drawn(cx: &mut Cx, text: &str, t: f64, sliders: &[(&str, f64, [f64; 2], &str,
 }
 // ---------- a mass on a spring ----------
 pub fn spring(cx: &mut Cx, a: &[Expr]) -> R {
+    if base(&a[2]).is_some_and(|c| c.is_neg()) { return cx.refuse(No::Input, "Friction below 0 would push instead of holding back: the swings grow without end") }
     let [m, k, c] = values(cx, a, [true, true, false])?;
     // c^2 against 4 k m says which kind of motion it is, in fractions
     let d = &(&c * &c) - &(&(&Rat::from(4) * &k) * &m);
@@ -72,7 +73,7 @@ struct House { low: f64, high: f64, out: f64, power: f64, loss: f64, size: f64 }
 fn house(cx: &Cx, a: &[Expr]) -> R<House> {
     let (low, high, out) = (celsius(cx, &a[0])?, celsius(cx, &a[1])?, celsius(cx, &a[2])?);
     let [power, loss, size] = values(cx, &a[3..], [true, true, true])?;
-    if low >= high { return cx.refuse(No::Input, "The switch-on temperature has to be below the switch-off temperature. With one value alone it would switch without end") }
+    if low >= high { return cx.refuse(No::Input, "A heater switches on when it gets cold and off when it is warm: the switch-on temperature has to be below the switch-off temperature. With one value alone it would switch without end") }
     Ok(House { low, high, out, power: power.to_f64(), loss: loss.to_f64(), size: size.to_f64() })
 }
 pub fn thermostat(cx: &mut Cx, a: &[Expr]) -> R {
@@ -139,24 +140,134 @@ pub fn tank_plot(cx: &mut Cx, a: &[Expr]) -> R {
     drawn(cx, &format!("tank tank {} m^2 at {} m; inflow tank {} m^3/s; hole tank {} m^2 {HOLE}", plain(&area), plain(&start), plain(&q), plain(&hole)), t, &[("water that comes in", q.to_f64() * 1000.0, [0.0, (q.to_f64() * 3000.0).max(0.1)], "#1", "L/s"), ("hole", h * 1e4, [h * 2.5e3, h * 4e4], "#2", "cm^2")])
 }
 // ---------- a ball ----------
+/// Height and the part of the speed that is left, if the ball comes to rest at all.
+fn falls(cx: &Cx, a: &[Expr], g: f64) -> R<[Rat; 2]> {
+    let [h, e] = values(cx, a, [false, false])?;
+    if h.is_zero() { return cx.refuse(No::Input, "From a height of 0 a ball does not fall: it lies on the floor") }
+    if e > Rat::one() { return cx.refuse(No::Input, "After a bounce a ball cannot be faster than before: the part of the speed that is left is at most 1") }
+    if e.is_one() { return cx.refuse(No::Undefined, say!("If all the speed is left, the ball never comes to rest: it bounces back to {h} m every {t} s for ever", h = figure(h.to_f64()), t = figure(2.0 * (2.0 * h.to_f64() / g).sqrt()))) }
+    Ok([h, e])
+}
+/// `9.8 m/s^2`, or the Moon or a planet by name.
+fn gravity(cx: &mut Cx, e: Option<&Expr>) -> R<f64> {
+    let Some(e) = e else { return Ok(9.80665) };
+    let v = match e.as_str() {
+        Some("Moon") => { cx.note("The gravity of the Moon, 1.62 m/s², is that of the Moon Fact Sheet of NASA"); return Ok(1.62) }
+        Some(_) => { cx.note(say!("The gravity of {place} comes from the table of the planets", place = e)); cx.value(&Expr::call("PlanetGravity", vec![Expr::call("Entity", vec![Expr::str("Planet"), e.clone()])]))? }
+        None => e.clone(),
+    };
+    match base(&v).map(|r| r.to_f64()).filter(|g| *g > 0.0) { Some(g) => Ok(g), None => cx.refuse(No::Input, "The gravity has to be above 0, such as 9.8 m/s^2") }
+}
 pub fn ball(cx: &mut Cx, a: &[Expr]) -> R {
-    let [h, e] = values(cx, a, [true, false])?;
-    if e >= Rat::one() { return cx.refuse(No::Input, "After a bounce a ball has less speed than before: the part that is left has to be below 1") }
+    let g = gravity(cx, a.get(2))?;
+    let [h, e] = falls(cx, &a[..2], g)?;
     // Each flight takes e times as long as the one before, and rises e^2 times as high
     let ee = &e * &e;
     let one = Rat::one();
     let way = &(&h * &(&one + &ee)) * &(&one - &ee).recip();
-    let first = (2.0 * h.to_f64() / 9.80665).sqrt();
+    let first = (2.0 * h.to_f64() / g).sqrt();
     let time = first * (1.0 + e.to_f64()) / (1.0 - e.to_f64());
     cx.note("Endlessly many bounces, each shorter than the one before, and all of them end after a finite time. Without air, and with the same part of the speed left at every bounce");
     cx.rests_on(Basis::Machine);
     Ok(Out::Done(Expr::list(vec![rule("first bounce after", real(first, "s")), rule("height after the first bounce", real((&h * &ee).to_f64(), "m")), rule("at rest after", real(time, "s")), rule("way in all", real(way.to_f64(), "m"))])))
 }
 pub fn ball_plot(cx: &mut Cx, a: &[Expr]) -> R {
-    let [h, e] = values(cx, a, [true, false])?;
-    if e >= Rat::one() { return cx.refuse(No::Input, "After a bounce a ball has less speed than before: the part that is left has to be below 1") }
+    let [h, e] = falls(cx, a, 9.80665)?;
     let time = (2.0 * h.to_f64() / 9.80665).sqrt() * (1.0 + e.to_f64()) / (1.0 - e.to_f64());
     drawn(cx, &format!("mass ball 1 kg at {} m; gravity; floor ball 0 m {}", plain(&h), plain(&e)), round(time * 1.02), &[("speed left after a bounce", e.to_f64(), [0.1, 0.95], "#2", ""), ("height", h.to_f64(), [h.to_f64() / 3.0, h.to_f64() * 3.0], "#1", "m")])
+}
+/// `share` of the height is left at each bounce.
+pub fn bounces(cx: &mut Cx, a: &[Expr]) -> R {
+    let [h, share] = values(cx, &a[..2], [true, false])?;
+    let Some(n) = a[2].as_i64().filter(|n| (1..=200).contains(n)) else { return cx.refuse(No::Input, "Say after how many bounces, from 1 to 200") };
+    if share >= Rat::one() { return cx.refuse(No::Input, "A ball that is dropped does not bounce as high as it fell: the part of the height has to be below 1") }
+    // Down once, then up and down each time
+    let (mut now, mut way) = (h.clone(), h.clone());
+    for k in 1..=n { now = &now * &share; if k < n { way = &way + &(&Rat::from(2) * &now) } }
+    cx.note(say!("The part is that of the height. Of the speed {e} is left at each bounce, the root of it", e = figure(share.to_f64().sqrt())));
+    Ok(Out::Done(Expr::list(vec![rule(&format!("height after bounce {n}"), real(now.to_f64(), "m")), rule(&format!("way until bounce {n}"), real(way.to_f64(), "m"))])))
+}
+// ---------- coming to rest, turning faster, filling ----------
+fn stops(v: &Rat, slower: &Rat) -> Expr {
+    // t = v/a, s = v^2/(2 a)
+    let r = slower.recip();
+    Expr::list(vec![rule("stands still after", real((v * &r).to_f64(), "s")), rule("way until then", real((&(v * v) * &(&r * &Rat::frac(1, 2))).to_f64(), "m")), rule("slows down by", real(slower.to_f64(), "m/s^2"))])
+}
+pub fn braked(cx: &mut Cx, a: &[Expr]) -> R {
+    let [m, v, f] = values(cx, a, [true, false, true])?;
+    cx.note("With the same force all the time, and no way before the force begins");
+    Ok(Out::Done(stops(&v, &(&f * &m.recip()))))
+}
+pub fn slides(cx: &mut Cx, a: &[Expr]) -> R {
+    let [v, mu] = values(cx, &a[..2], [false, true])?;
+    let g = gravity(cx, a.get(2))?;
+    cx.note("On level ground, where friction is this part of the weight. The mass does not matter");
+    let g = Rat::from_f64(g).unwrap_or_else(Rat::one);
+    Ok(Out::Done(stops(&v, &(&mu * &g))))
+}
+pub fn spun(cx: &mut Cx, a: &[Expr]) -> R {
+    let [j, m, t] = values(cx, a, [true, false, true])?;
+    let (w, turns) = ((&(&m * &t) * &j.recip()).to_f64(), (&(&(&m * &t) * &t) * &j.recip()).to_f64() / (2.0 * std::f64::consts::TAU));
+    cx.note("From rest, with the same torque all the time and without friction");
+    cx.rests_on(Basis::Machine);
+    Ok(Out::Done(Expr::list(vec![rule("speed of turning", real(w, "rad/s")), rule("that is", real(w * 60.0 / std::f64::consts::TAU, "rpm")), rule("turns until then", real(turns, "")), rule("energy in it", real(0.5 * j.to_f64() * w * w, "J"))])))
+}
+/// A volume with a steady flow in and a steady flow out.
+pub fn filled(cx: &mut Cx, a: &[Expr]) -> R {
+    let [v, i, o, s] = values(cx, a, [true, false, false, false])?;
+    if s > v { return cx.refuse(No::Input, "At the beginning there is more in the tank than it holds") }
+    let net = &i - &o;
+    let long = |r: Rat| { let t = r.to_f64(); if t >= 7200.0 { real(t / 3600.0, "h") } else if t >= 120.0 { real(t / 60.0, "min") } else { real(t, "s") } };
+    if net.is_zero() { return cx.refuse(No::Undefined, "As much comes in as goes out, so the level stays as it is and the tank is never full") }
+    if net.is_neg() {
+        return cx.refuse(No::Undefined, if s.is_zero() { say!("More goes out than comes in, so the tank never gets full: an empty one stays empty, and a full one is empty after {t} s", t = figure((&v * &(-&net).recip()).to_f64())) } else { say!("More goes out than comes in, so the tank never gets full. It is empty after {t} s", t = figure((&s * &(-&net).recip()).to_f64())) })
+    }
+    cx.note(if s.is_zero() { "From an empty tank, with steady flows. Through a hole below more runs out the higher the water stands; for that say the hole and the base" } else { "With steady flows" });
+    Ok(Out::Done(Expr::list(vec![rule("full after", long(&(&v - &s) * &net.recip())), rule("grows by", real(net.to_f64() * 60_000.0, "L/min"))])))
+}
+/// `0.05 per minute`, `0.05/min`
+pub fn read_rate(t: &str) -> Option<Expr> {
+    let t = t.trim().replace("per ", "/").replace(' ', "");
+    let (n, u) = t.split_once('/')?;
+    let u = match u { "min" | "minute" => "1/min", "s" | "sec" | "second" => "1/s", "h" | "hour" => "1/h", _ => return None };
+    Some(quantity(quod_area::unit::exact(n).filter(Expr::is_number)?, u))
+}
+/// `0.25 v^2` in newtons for metres per second, or `0.25 kg/m`
+pub fn read_drag(t: &str) -> Option<Expr> {
+    let t = t.trim().replace('²', "^2").replace('*', " ");
+    if let Some(n) = t.strip_suffix("v^2") { return Some(quantity(quod_area::unit::exact(n.trim()).filter(Expr::is_number)?, "kg/m")) }
+    quod_area::unit::read_as(&t, "kg/m")
+}
+/// Newton's law of cooling with its constant.
+pub fn cools(cx: &mut Cx, a: &[Expr]) -> R {
+    let (start, room, target) = (celsius(cx, &a[0])?, celsius(cx, &a[1])?, celsius(cx, &a[3])?);
+    let Some(k) = base(&a[2]).filter(|k| *k > Rat::zero()).map(|k| k.to_f64()) else { return cx.refuse(No::Input, "The cooling constant has to be above 0, such as 0.05/min") };
+    let share = (start - room) / (target - room);
+    if !(share.is_finite() && share > 0.0) { return cx.refuse(No::Undefined, "This temperature is never reached: it only comes nearer and nearer to that of the surroundings") }
+    if share < 1.0 { return cx.refuse(No::Undefined, "It moves away from this temperature and not towards it") }
+    let t = share.ln() / k;
+    cx.note("Newton's law of cooling: T(t) = room + (start - room) E^(-k t)");
+    cx.rests_on(Basis::Machine);
+    Ok(Out::Done(if t >= 7200.0 { real(t / 3600.0, "h") } else if t >= 120.0 { real(t / 60.0, "min") } else { real(t, "s") }))
+}
+/// Where a resistance k v^2 is as large as the weight.
+pub fn steady_fall(cx: &mut Cx, a: &[Expr]) -> R {
+    let [m, k] = values(cx, &a[..2], [true, true])?;
+    let g = gravity(cx, a.get(2))?;
+    let v = (m.to_f64() * g / k.to_f64()).sqrt();
+    cx.note(say!("Where the resistance k v² is as large as the weight. After {t} s and from rest 76 % of it are reached", t = figure(v / g)));
+    cx.rests_on(Basis::Machine);
+    Ok(Out::Done(Expr::list(vec![rule("terminal speed", real(v, "m/s")), rule("that is", real(v * 3.6, "km/h"))])))
+}
+pub fn two_tanks(cx: &mut Cx, a: &[Expr]) -> R {
+    let [h, k, b, c, o] = values(cx, a, [false, false, true, true, true])?;
+    if h == k { return cx.refuse(No::Input, "Both levels are the same, so nothing flows") }
+    // Between two levels the difference falls with its root, and is 0 after 2 d / (c A Sqrt[2 g] (1/B + 1/C)) Sqrt[1/d]
+    let (d, s) = ((&h - &k).abs().to_f64(), HOLE * o.to_f64() * (2.0 * 9.80665f64).sqrt() * (1.0 / b.to_f64() + 1.0 / c.to_f64()));
+    let t = 2.0 * d.sqrt() / s;
+    let last = (&(&(&h * &b) + &(&k * &c)) * &(&b + &c).recip()).to_f64();
+    cx.note(say!("Both levels meet at {h} m after {t} s: a short pipe with a discharge coefficient of 0.65", h = figure(last), t = figure(t)));
+    drawn(cx, &format!("tank left {} m^2 at {} m; tank right {} m^2 at {} m; valve left right {} m^2 {HOLE}", plain(&b), plain(&h), plain(&c), plain(&k), plain(&o)), round(1.3 * t), &[("level on the left", h.to_f64(), [0.0, 3.0 * h.to_f64().max(k.to_f64())], "#1", "m"), ("opening", o.to_f64() * 1e4, [o.to_f64() * 2.5e3, o.to_f64() * 4e4], "#5", "cm^2")])
 }
 // ---------- a pendulum and a motor ----------
 pub fn pendulum_plot(cx: &mut Cx, a: &[Expr]) -> R {

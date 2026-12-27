@@ -143,7 +143,8 @@ impl Reader {
     /// A sign in front, which holds more loosely than a power everywhere but in Excel.
     fn minus(&mut self) -> T<Ast> {
         if self.l == Excel { return self.power() }
-        let op = match self.sign() { Some("-") => Sub, Some("+") => Add, Some("~") => Not, Some("^") if self.l == Go => Not, _ => return self.power() };
+        // Ruby alone turns the bits before it takes a power: ~2 ** 2 is 9
+        let op = match self.sign() { Some("-") => Sub, Some("+") => Add, Some("~") if self.l != Ruby => Not, Some("^") if self.l == Go => Not, _ => return self.power() };
         if op == Not && matches!(self.l, R | Matlab | Fortran) { return Err("The sign ~ is not read here".into()) }
         self.at += 1;
         self.deep += 1;
@@ -159,13 +160,16 @@ impl Reader {
         let mut minus = 0;
         while l == Excel && matches!(self.sign(), Some("-" | "+")) { minus += usize::from(self.sign() == Some("-")); self.at += 1 }
         if minus > 200 { return Err("This line has too many signs in front of each other".into()) }
+        let turned = l == Ruby && self.sign() == Some("~");
+        self.at += turned as usize;
         let mut a = (0..minus).fold(self.whole()?, |a, _| Ast::One(Sub, Box::new(a)));
+        if turned { a = Ast::One(Not, Box::new(a)) }
         let mut raised = false;
         while self.sign().is_some_and(|s| two(l).iter().any(|o| o.0 == s && o.1 == Pow)) {
             self.at += 1;
             let left = matches!(l, Matlab | Excel);
             // Behind the sign of a power a minus belongs to the exponent
-            let n = if self.sign().is_some() { let s = self.sign(); self.at += 1; let x = if left { self.whole()? } else { self.power()? }; match s { Some("-") => Ast::One(Sub, Box::new(x)), Some("+") => x, _ => return Err("Two signs stand beside each other that do not go together".into()) } } else if left { self.whole()? } else { self.power()? };
+            let n = if self.sign().is_some_and(|s| s != "~" || l != Ruby) { let s = self.sign(); self.at += 1; let x = if left { self.whole()? } else { self.power()? }; if l == JavaScript && self.raised { return Err("JavaScript does not take a sign in front of a power without brackets: write 2**(-(3**2))".into()) } match s { Some("-") => Ast::One(Sub, Box::new(x)), Some("+") => x, Some("~") if !matches!(l, R | Matlab | Fortran | Excel) => Ast::One(Not, Box::new(x)), _ => return Err("Two signs stand beside each other that do not go together".into()) } } else if left { self.whole()? } else { self.power()? };
             a = Ast::Two(Pow, Box::new(a), Box::new(n));
             raised = true;
         }

@@ -6,7 +6,7 @@ use quod_expr::Expr;
 use quod_num::{Int, Rat};
 
 #[derive(Clone, Debug)]
-enum V { Whole(Int), Real(f64), /// Go keeps numbers that are written down exact until they are used.
+enum V { Whole(Int), Real(f64), /// Go keeps numbers that are written down exact until they are used; a whole power below 0 is a fraction in Ruby.
     Exact(Rat) }
 use V::*;
 /// The result, or how the program stops.
@@ -84,6 +84,11 @@ fn floor_mod(a: f64, b: f64) -> f64 {
     let r = a % b;
     if r != 0.0 && (r < 0.0) != (b < 0.0) { r + b } else { r }
 }
+/// Python gives a remainder of 0 the sign of the second number, and a cut quotient of 0 that of the whole quotient.
+fn python_mod(a: f64, b: f64) -> f64 {
+    let r = floor_mod(a, b);
+    if r == 0.0 { r.copysign(b) } else { r }
+}
 fn two(op: Op, a: V, b: V, l: L) -> T<V> {
     // The compiler of Go moves the bits of 1.0 as those of 1
     let whole = |v: V| match v { Exact(r) if r.is_int() => Whole(r.num().clone()), v => v };
@@ -98,6 +103,8 @@ fn two(op: Op, a: V, b: V, l: L) -> T<V> {
             Div if matches!(l, C | Cpp | Java | Go | Rust) => kept(l, x.divrem(y).0),
             Div if l == Ruby => Ok(Whole(x.div_floor(y).0)),
             Div if matches!(l, Php | Perl) && x.divrem(y).1.is_zero() => kept(l, x.divrem(y).0),
+            // 0/-3 is -0.0 in Python
+            Div if x.is_zero() && y.is_neg() => Ok(Real(-0.0)),
             Div => Ok(Real(Rat::new(x.clone(), y.clone()).to_f64())),
             Floor if l == Julia => kept(l, x.divrem(y).0),
             Floor => Ok(Whole(x.div_floor(y).0)),
@@ -105,7 +112,7 @@ fn two(op: Op, a: V, b: V, l: L) -> T<V> {
             Mod => Ok(Whole(x.divrem(y).1)),
             Pow => {
                 if y.is_neg() {
-                    return match l { Ruby => Ok(Exact(Rat::new(x.clone(), Int::ONE).pow(y.to_i64().unwrap_or(-1).max(-1000)))), Julia if !x.abs().is_one() => stops("DomainError: Julia stops, as a whole number has no whole power below 0. Write 2.0^-1"), Python if x.is_zero() => stops("ZeroDivisionError: Python stops with this error"), _ => Ok(Real(x.to_f64().powf(y.to_f64()))) };
+                    return match l { Ruby if x.is_zero() => no_zero(l), Ruby if x.abs().is_one() => Ok(Whole(if y.divrem(&Int::from(2)).1.is_zero() { Int::ONE } else { x.clone() })), Ruby if (y.abs().to_u64().unwrap_or(u64::MAX)).saturating_mul(x.bits() as u64) > 20_000 => unknown("This number has too many digits to be shown"), Ruby => Ok(Exact(Rat::new(x.clone(), Int::ONE).pow(y.to_i64().unwrap_or(-1)))), Julia if !x.abs().is_one() => stops("DomainError: Julia stops, as a whole number has no whole power below 0. Write 2.0^-1"), Python if x.is_zero() => stops("ZeroDivisionError: Python stops with this error"), _ => Ok(Real(x.to_f64().powf(y.to_f64()))) };
                 }
                 let n = y.to_u64().unwrap_or(u64::MAX);
                 if (x.bits() as u64).saturating_mul(n) > 20_000 { return if matches!(l, Php | Perl) { Ok(Real(x.to_f64().powf(y.to_f64()))) } else { unknown("This number has too many digits to be shown") } }
@@ -134,22 +141,26 @@ fn two(op: Op, a: V, b: V, l: L) -> T<V> {
             Not | Percent => unknown("This sign stands in front of one number"),
         };
     }
-    if l == Go {
+    if l == Go || l == Ruby && !matches!((&a, &b), (Real(_), _) | (_, Real(_))) && !matches!(op, Mod | Pow) {
         let exact = |v: V| match v { Whole(n) => Rat::from(n), Exact(r) => r, Real(x) => Rat::from_f64(x).unwrap_or(Rat::zero()) };
         let (x, y) = (exact(a), exact(b));
         return match op { Add => Ok(Exact(&x + &y)), Sub => Ok(Exact(&x - &y)), Mul => Ok(Exact(&x * &y)), Div if y.is_zero() => no_zero(l), Div => Ok(Exact(&x / &y)), _ => stops("The compiler of Go takes whole numbers only for this sign") };
     }
     let (x, y) = (real(&a), real(&b));
+    // Perl keeps the sum of 1e3 and a whole number whole, but not always
+    if l == Perl && matches!(op, Add | Sub | Mul) && x.fract() == 0.0 && y.fract() == 0.0 && match op { Mul => x * y, Sub => x - y, _ => x + y }.abs() >= 1e15 { return unknown("Whether Perl prints all digits of this large number is not worked out here") }
     match op {
         Add => Ok(Real(x + y)),
         Sub => Ok(Real(x - y)),
         Mul => Ok(Real(x * y)),
-        Div | Mod | Floor if y == 0.0 && matches!(l, Python | Php | Perl | Excel) => no_zero(l),
+        Div | Mod | Floor if y == 0.0 && (matches!(l, Python | Php | Perl | Excel) || l == Ruby && op == Mod) => no_zero(l),
+        _ if l == Ruby && matches!((&a, &b), (Exact(_), _) | (_, Exact(_))) && matches!(op, Mod | Pow) => unknown("This is not worked out for fractions of Ruby here"),
         Div => Ok(Real(x / y)),
-        Floor if matches!(l, Python | R | NumPy) => Ok(Real(((x - floor_mod(x, y)) / y).round())),
+        Floor if matches!(l, Python | R | NumPy) => { let q = ((x - floor_mod(x, y)) / y).round(); Ok(Real(if q == 0.0 { q.copysign(x / y) } else { q })) }
         Floor => Ok(Real((x / y).trunc())),
         Mod => match l {
-            Python | R | NumPy | Ruby => Ok(Real(floor_mod(x, y))),
+            Python | NumPy => Ok(Real(python_mod(x, y))),
+            R | Ruby => Ok(Real(floor_mod(x, y))),
             Php | Perl => two(Mod, Whole(Int::from(small(&a, l)?)), Whole(Int::from(small(&b, l)?)), l),
             C | Cpp => stops("The compiler refuses this line: % takes whole numbers only. For decimals there is fmod(x, y)"),
             _ => Ok(Real(x % y)),
@@ -180,7 +191,9 @@ fn eval(a: &Ast, l: L) -> T<V> {
                 (Sub, Exact(r)) => Exact(-r),
                 (Percent, x) => Real(real(&x) / 100.0),
                 (Not, x) if l == JavaScript => Real(!(small(&x, l)? as i32) as f64),
-                (Not, Whole(_)) if matches!(l, Perl | Rust) => return unknown("This sign is not worked out for this language here"),
+                // Without a sign, as all signs that work bit by bit in Perl
+                (Not, x) if l == Perl => Whole(Int::from(!(small(&x, l)? as u64))),
+                (Not, Whole(_)) if l == Rust => return unknown("This sign is not worked out for this language here"),
                 (Not, x) => kept(l, -(Int::from(small(&x, l)?)) - &Int::ONE)?,
                 _ => return unknown("This sign is not worked out here"),
             }
@@ -219,11 +232,17 @@ fn call(f: &str, v: Vec<V>, l: L) -> T<V> {
         _ => unknown(say!("The call {f} is not worked out for {l} here", f = f.to_string(), l = lang::name(l))),
     }
 }
+/// Where a number lies in the middle between two shortest ones, languages take the even digit and Rust the upper one.
+fn even(x: f64, t: String, places: impl Fn(usize) -> String) -> String {
+    let k = t.split('e').next().and_then(|m| m.split_once('.')).map_or(0, |m| m.1.len());
+    let u = if k == 0 { return t } else { places(k) };
+    if u.len() == t.len() && u.parse() == Ok(x) { u } else { t }
+}
 /// The shortest digits from which the same number is read again, with an exponent outside `least..most`.
 fn shown(x: f64, least: f64, most: f64, point: bool, e: fn(&str, i32) -> String) -> String {
     let a = x.abs();
-    if a == 0.0 || a >= least && a < most { let t = format!("{x}"); return if point && !t.contains('.') { t + ".0" } else { t } }
-    let t = format!("{x:e}");
+    if a == 0.0 || a >= least && a < most { let t = even(x, format!("{x}"), |k| format!("{x:.k$}")); return if point && !t.contains('.') { t + ".0" } else { t } }
+    let t = even(x, format!("{x:e}"), |k| format!("{x:.k$e}"));
     let (m, n) = t.split_once('e').unwrap_or((&t, "0"));
     e(m, n.parse().unwrap_or(0))
 }
@@ -244,6 +263,7 @@ fn text(v: &V, l: L) -> String {
         Ruby => shown(x, 1e-4, 1e16, true, |m, n| format!("{}e{}{:02}", dotted(m), sign(n), n.abs())),
         Rust => format!("{x:?}"),
         // Perl prints 15 digits
+        Perl if x == 0.0 => "0".into(),
         Perl => { let r: f64 = format!("{x:.14e}").parse().unwrap_or(x); shown(r, 1e-4, 1e15, false, |m, n| format!("{m}e{}{:02}", sign(n), n.abs())) }
         // echo of PHP prints 14 digits
         Php => { let r: f64 = format!("{x:.13e}").parse().unwrap_or(x); shown(r, 1e-4, 1e14, false, |m, n| format!("{}E{}{}", dotted(m), sign(n), n.abs())) }
@@ -271,6 +291,8 @@ pub fn value(cx: &mut Cx, a: &[Expr]) -> Reply {
     if l == Go { if let Whole(n) = &v { if !fits(n, 64) { return cx.refuse(No::Undefined, "The compiler of Go refuses this line, as the result does not fit into an int") } } }
     if has(&tree, Xor) { cx.note(say!("In {name} the sign ^ is no power: it compares two whole numbers bit by bit. A power is {p}", name, p = match l { Python | JavaScript | Ruby | Php | Perl => "**", Java => "Math.pow(x, y)", Go => "math.Pow(x, y)", Rust => "x.pow(n)", Julia => "^", _ => "pow(x, y)" })) }
     if has(&tree, Div) && matches!(l, C | Cpp | Java | Go | Rust | Ruby) && matches!(v, Whole(_)) { cx.note(if l == Ruby { say!("Whole numbers give a whole number in {name}, rounded down. Write 1.0/2 for decimals", name) } else { say!("Whole numbers give a whole number in {name}: what is behind the point is cut off. Write {t} for decimals", name, t = if l == Rust { "1.0/2.0" } else { "1.0/2" }) }) }
+    // Every engine has its own way to a power: 31**31 ends with 34 in Chrome and Node, and with 37 in a program in C
+    if l == JavaScript && has(&tree, Pow) && matches!(&v, Real(x) if x.is_finite() && (x.fract() != 0.0 || x.abs() > 9007199254740992.0)) { cx.note("The last digit of a power can differ from one JavaScript engine to another") }
     if has(&tree, Mod) && below(&tree) { cx.note(if matches!(l, Python | Ruby | Perl | R) { say!("The remainder in {name} has the sign of the second number", name) } else { say!("The remainder in {name} has the sign of the first number", name) }) }
     if l == Excel && turned(&tree) { cx.note("In Excel a minus goes before a power: -2^2 is 4") }
     if has(&tree, Pow) && matches!(l, Excel | Matlab) && matches!(&tree, Ast::Two(Pow, b, _) if matches!(**b, Ast::Two(Pow, ..))) { cx.note(say!("Powers are worked out from the left in {name}: 2^3^2 is 64 and not 512", name)) }
@@ -278,6 +300,50 @@ pub fn value(cx: &mut Cx, a: &[Expr]) -> Reply {
     if real && matches!(l, C | Cpp | Excel | Matlab | R | Php) { cx.note(match l { Excel => say!("Excel shows 15 digits at most, and fewer in a narrow cell"), Matlab => say!("MATLAB and Octave show 5 digits until you ask for format long"), R => say!("R shows 7 digits until you ask for more, as with print(x, digits = 17)"), Php => say!("echo shows 14 digits, var_dump all of them"), _ => say!("How many digits appear is said by the format: %f shows 6 behind the point, %.17g all of them") }) }
     if matches!(l, Matlab | R | Julia) { cx.note(say!("After the manual of {name}; it was not run, as no {name} was on the machine where Quod is tested", name)) }
     Ok(Out::Done(Expr::str(text(&v, l))))
+}
+/// The two sides of a comparison and the sign between them, as in 0.1 + 0.2 == 0.3.
+fn sides(t: &str) -> Option<(&str, &str, &str)> {
+    // Of & | ^ some languages bind tighter than a comparison and some more loosely
+    if t.len() > 200 || t.contains(['&', '|', '^']) || t.contains("<<") || t.contains(">>") { return None }
+    let at = t.find(['=', '<', '>', '!'])?;
+    let sign = ["===", "!==", "==", "!=", "<=", ">=", "<", ">"].into_iter().find(|s| t[at..].starts_with(s))?;
+    let (a, b) = (t[..at].trim(), t[at + sign.len()..].trim());
+    let plain = |s: &str| s.contains(|c: char| c.is_ascii_digit()) && (is_arithmetic(s) || s.parse::<f64>().is_ok());
+    (plain(a) && plain(b) && (is_arithmetic(a) || is_arithmetic(b))).then_some((a, sign, b))
+}
+pub fn is_comparison(t: &str) -> bool {
+    sides(t.trim()).is_some()
+}
+/// Whether a language finds two results equal, which surprises people most with decimals.
+pub fn compare(cx: &mut Cx, a: &[Expr]) -> Reply {
+    let (Some(l), Some((x, sign, y))) = (lang::of(&a[1]), sides(a[0].as_str().unwrap_or("").trim())) else { return cx.refuse(No::Input, "This is read here: two calculations with one of the signs == != < <= > >= between them") };
+    let name = lang::name(l);
+    if !matches!(l, Python | JavaScript | Java | C | Cpp | Go | Rust | Ruby) { return cx.refuse(No::Unsupported, say!("Comparisons are not worked out for {name} here", name)) }
+    if sign.len() == 3 && l != JavaScript { return cx.refuse(No::Unsupported, say!("The sign {sign} is one of JavaScript. {name} writes {short}", sign, name, short = sign.trim_end_matches('=').to_string() + "=" + if sign == "===" { "=" } else { "" })) }
+    cx.spend(2_000_000)?;
+    let mut v = vec![];
+    for t in [x, y] {
+        let tree = parse(t, l).or_else(|m| cx.refuse(No::Undefined, m))?;
+        v.push(match eval(&tree, l) { Ok(v) => v, Err(End::Stops(m)) => return cx.refuse(No::Undefined, m), Err(End::Unknown(m)) => return cx.refuse(No::Unsupported, m) });
+    }
+    let order = match (&v[0], &v[1]) {
+        (Whole(a), Whole(b)) => Some(a.cmp(b)),
+        (Whole(_), Real(_)) | (Real(_), Whole(_)) if l == Rust => return cx.refuse(No::Undefined, "The compiler of Rust refuses this: it does not compare a whole number with a decimal. Write 1.0 in place of 1"),
+        (Whole(n), Real(x)) if n.bits() <= 53 => n.to_f64().partial_cmp(x),
+        (Real(x), Whole(n)) if n.bits() <= 53 => x.partial_cmp(&n.to_f64()),
+        (Real(a), Real(b)) => a.partial_cmp(b),
+        (Exact(a), Exact(b)) => Some(a.cmp(b)),
+        (Exact(a), Whole(b)) => Some(a.cmp(&Rat::from(b.clone()))),
+        (Whole(a), Exact(b)) => Some(Rat::from(a.clone()).cmp(b)),
+        _ => return cx.refuse(No::Unsupported, "These two are not compared here"),
+    };
+    use std::cmp::Ordering::*;
+    let yes = match sign { "==" | "===" => order == Some(Equal), "!=" | "!==" => order != Some(Equal), "<" => order == Some(Less), ">" => order == Some(Greater), "<=" => matches!(order, Some(Less | Equal)), _ => matches!(order, Some(Greater | Equal)) };
+    if v.iter().any(|v| matches!(v, Real(_))) {
+        cx.note(say!("To {name} the two sides are {x} and {y}. Decimals are rounded to 53 binary digits, so ask whether two of them lie close together, not whether they are equal", name, x = text(&v[0], l), y = text(&v[1], l)));
+    } else if v.iter().any(|v| matches!(v, Exact(_))) && l == Go { cx.note("Go works out numbers that are written down exactly. With variables of the kind float64 it can come out otherwise") }
+    if matches!(l, C | Cpp) { cx.note(say!("{name} writes 1 for true and 0 for false", name)) }
+    Ok(Out::Done(Expr::str(match (l, yes) { (Python, true) => "True", (Python, false) => "False", (C | Cpp, true) => "1", (C | Cpp, false) => "0", (_, true) => "true", (_, false) => "false" })))
 }
 /// Numbers and signs that a program can work out, with at least one sign or call.
 pub fn is_arithmetic(t: &str) -> bool {

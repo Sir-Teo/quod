@@ -92,6 +92,8 @@ fn value(t: &str, of: &str) -> Option<Rat> {
     let t = t.trim();
     if of.is_empty() { return unit::exact(t)?.as_rat() }
     let t = t.replace("degrees", "degC").replace("degree", "degC");
+    // "0 m 1" is a height and a share, and not 0 m times 1
+    if t.split_whitespace().skip(1).any(|w| w.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '.' | '-'))) { return None }
     let e = unit::read_as(&t, of).or_else(|| of.contains(['*', '/']).then(|| unit::read_as(&t.replacen(' ', "\u{1}", 1).replace(' ', "*").replace('\u{1}', " "), of)).flatten())?;
     if unit::of(&e)?.dim != unit::unit(of)?.dim { return None }
     let v = crate::show::base(&e)?;
@@ -154,10 +156,9 @@ pub fn mul(k: &Rat, e: Expr) -> Expr {
 fn less(a: Expr, b: &Expr) -> Expr {
     sum(vec![a, mul(&Rat::from(-1), b.clone())])
 }
-/// v |v|, or the same with the root: a flow that knows its direction.
-fn turned(e: Expr, root: bool) -> Expr {
-    let size = Expr::call("Abs", vec![e.clone()]);
-    Expr::call("Times", vec![if root { Expr::call("Sign", vec![e]) } else { e }, if root { Expr::call("Sqrt", vec![size]) } else { size }])
+/// v |v|: a resistance that knows its direction.
+fn turned(e: Expr) -> Expr {
+    Expr::call("Times", vec![e.clone(), Expr::call("Abs", vec![e])])
 }
 #[derive(Default, Clone)]
 struct Node {
@@ -183,7 +184,7 @@ fn gate(s: &mut System, p: &Part, n: usize) -> Expr {
     let from = p.from.clone().unwrap_or_else(Rat::zero);
     let on = !(from > Rat::zero());
     s.states.push(Letter { name: name.clone(), unit: String::new(), start: Expr::from(i64::from(on)), rate: Expr::from(0) });
-    let mut at = |t: &Rat, v: i64| s.whens.push(When { less: num(t), more: Expr::sym(TIME), set: vec![(name.clone(), Expr::from(v))] });
+    let mut at = |t: &Rat, v: i64| s.whens.push(When { less: num(t), more: Expr::sym(TIME), set: vec![(name.clone(), Expr::from(v))], last: false });
     if !on { at(&from, 1) }
     if let Some(t) = &p.to { at(t, 0) }
     Expr::sym(&name)
@@ -192,8 +193,8 @@ fn gate(s: &mut System, p: &Part, n: usize) -> Expr {
 fn switch(s: &mut System, name: String, what: &Expr, low: &Rat, high: &Rat, cool: bool) -> Expr {
     s.states.push(Letter { name: name.clone(), unit: String::new(), start: Expr::from(0), rate: Expr::from(0) });
     let (on, off) = if cool { (0, 1) } else { (1, 0) };
-    s.whens.push(When { less: what.clone(), more: num(low), set: vec![(name.clone(), Expr::from(on))] });
-    s.whens.push(When { less: num(high), more: what.clone(), set: vec![(name.clone(), Expr::from(off))] });
+    s.whens.push(When { less: what.clone(), more: num(low), set: vec![(name.clone(), Expr::from(on))], last: false });
+    s.whens.push(When { less: num(high), more: what.clone(), set: vec![(name.clone(), Expr::from(off))], last: false });
     Expr::sym(&name)
 }
 pub fn add(cx: &mut Cx, parts: &[Part], s: &mut System) -> R<()> {
@@ -281,7 +282,7 @@ pub fn add(cx: &mut Cx, parts: &[Part], s: &mut System) -> R<()> {
             // What pulls the first node towards the second
             "spring" | "shaft" => { let d = less(level(&nodes, at[1]), &level(&nodes, at[0])); let f = mul(&v[0], d); give(&mut nodes, at[0], f.clone()); give(&mut nodes, at[1], mul(&Rat::from(-1), f)) }
             "damper" | "bearing" => { let sp = |k: usize| nodes[k].speed.clone().unwrap_or_else(|| Expr::from(0)); let f = mul(&v[0], less(sp(at[1]), &sp(at[0]))); give(&mut nodes, at[0], f.clone()); give(&mut nodes, at[1], mul(&Rat::from(-1), f)) }
-            "drag" | "fan" => { let u = nodes[at[0]].speed.clone().unwrap_or_else(|| Expr::from(0)); give(&mut nodes, at[0], mul(&-&v[0], turned(u, false))) }
+            "drag" | "fan" => { let u = nodes[at[0]].speed.clone().unwrap_or_else(|| Expr::from(0)); give(&mut nodes, at[0], mul(&-&v[0], turned(u))) }
             "force" | "torque" | "current" | "heater" | "inflow" => { let g = gate(s, p, n + 1); give(&mut nodes, at[0], mul(&v[0], g)) }
             "resistor" | "insulation" | "pipe" => {
                 let g = if p.kind.name == "resistor" { v[0].recip() } else { v[0].clone() };
@@ -320,7 +321,9 @@ pub fn add(cx: &mut Cx, parts: &[Part], s: &mut System) -> R<()> {
                 let g = gravity.clone().unwrap_or_else(|| Rat::frac(980665, 100000));
                 let d = if at.len() > 1 { less(level(&nodes, at[0]), &level(&nodes, at[1])) } else { level(&nodes, at[0]) };
                 // Below its bottom a tank gives nothing
-                let f = if at.len() > 1 { turned(d, true) } else { Expr::call("Sqrt", vec![Expr::call("Max", vec![d, Expr::from(0)])]) };
+                // Within a tenth of a millimetre of the same level the flow is taken as slow and even, as it is there: a root would
+                // have a wall between the two directions
+                let f = if at.len() > 1 { Expr::call("Times", vec![d.clone(), Expr::call("Power", vec![Expr::call("Plus", vec![Expr::call("Power", vec![d, Expr::from(2)]), num(&Rat::frac(1, 100_000_000))]), num(&Rat::frac(-1, 4))])]) } else { Expr::call("Sqrt", vec![Expr::call("Max", vec![d, Expr::from(0)])]) };
                 let f = Expr::call("Times", vec![num(&c), Expr::call("Sqrt", vec![num(&(&g * &Rat::from(2)))]), f]);
                 give(&mut nodes, at[0], mul(&Rat::from(-1), f.clone()));
                 if at.len() > 1 { give(&mut nodes, at[1], f) }
@@ -328,8 +331,8 @@ pub fn add(cx: &mut Cx, parts: &[Part], s: &mut System) -> R<()> {
             "floor" => {
                 let (x, u) = (p.at[0].clone(), format!("{}Speed", p.at[0]));
                 let e = v.get(1).cloned().unwrap_or_else(|| Rat::frac(1, 2));
-                if nodes[at[0]].store.is_none() || e.is_neg() || e >= Rat::one() { return cx.refuse(No::Input, say!("{l}: a floor needs a mass above it and a part of the speed from 0 to below 1 that is left after the bounce", l = p.line.as_str())) }
-                s.whens.push(When { less: Expr::sym(&x), more: num(&v[0]), set: vec![(x, num(&v[0])), (u.clone(), mul(&-&e, Expr::sym(&u)))] });
+                if nodes[at[0]].store.is_none() || e.is_neg() || e > Rat::one() { return cx.refuse(No::Input, say!("{l}: a floor needs a mass above it and a part of the speed from 0 to 1 that is left after the bounce", l = p.line.as_str())) }
+                s.whens.push(When { less: Expr::sym(&x), more: num(&v[0]), set: vec![(x, num(&v[0])), (u.clone(), mul(&-&e, Expr::sym(&u)))], last: false });
             }
             "controller" => {
                 let f = nodes[at[0]].field;

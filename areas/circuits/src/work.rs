@@ -62,6 +62,7 @@ fn one_each(_: usize) -> Poly {
 /// The same question in letters. All sources work, at rest.
 fn formula(cx: &mut Cx, net: &Net, want: Want) -> R {
     let r = ratio(cx, net, want, &one_each, true)?;
+    net::check_amplifiers(cx, net)?;
     rest_notes(cx, net);
     if net.parts.iter().any(|p| p.size.letter.is_none() && !p.size.times.is_zero() && !matches!(p.kind, 'U' | 'S')) { cx.note("Numbers in the formula are in volts, amperes, ohms, farads and henries") }
     Ok(Out::Done(r.formula(cx)?))
@@ -75,9 +76,10 @@ pub fn read_text(cx: &mut Cx, a: &[Expr]) -> R {
         if net::formed(&Expr::call("Circuit", a.to_vec())) { return Ok(Out::Same) }
         return cx.refuse(No::Input, "A circuit is a list of parts, each with its name, its nodes and its value: {\"R1\", {\"in\", \"out\"}, Quantity[10, \"kohm\"]}");
     }
-    let Some(r) = a[0].as_str().and_then(crate::read::text) else { return cx.refuse(No::Input, "This is not understood as a circuit. Write each part with its name, its nodes and its value: V1 in 0 12V; R1 in out 10k; R2 out 0 4.7k") };
+    let Some(r) = a[0].as_str().and_then(crate::read::text) else { return cx.refuse(No::Input, crate::read::fault(a[0].as_str().unwrap_or(""))) };
     if !r.left.is_empty() { cx.note(say!("These lines were not used: {lines}", lines = r.left.join(" | "))) }
     let e = Expr::call("Circuit", vec![Expr::list(r.parts)]);
+    if !net::formed(&e) { return cx.refuse(No::Input, crate::read::fault(a[0].as_str().unwrap_or(""))) }
     open(cx, &e)?;
     done(e)
 }
@@ -116,6 +118,7 @@ pub fn node_voltages(cx: &mut Cx, a: &[Expr]) -> R {
     if net.letters() {
         let mut v = vec![];
         for k in 1..net.nodes.len() { v.push(rule(&net.nodes[k], ratio(cx, &net, Want::Between(k, 0), &one_each, true)?.formula(cx)?)) }
+        net::check_amplifiers(cx, &net)?;
         rest_notes(cx, &net);
         return done(Expr::list(v));
     }
@@ -405,6 +408,7 @@ fn transfer(cx: &mut Cx, a: &[Expr]) -> R<(Net, Ratio)> {
     let net = open(cx, &a[0])?;
     let Some(k) = net.parts.iter().position(|p| matches!(p.kind, 'V' | 'I')) else { return cx.refuse(No::Input, "A transfer function needs a source at which something goes in") };
     let out = net.node(cx, a[1].as_str().unwrap_or("out"))?;
+    net::check_amplifiers(cx, &net)?;
     // The source has the size 1 here, whatever its value is
     let mut one = Net { nodes: net.nodes.clone(), parts: net.parts.clone(), taken: net.taken.clone() };
     one.parts[k].size = Size { times: Rat::one(), letter: None };
@@ -428,6 +432,7 @@ pub fn switched(cx: &mut Cx, a: &[Expr]) -> R {
     let net = open(cx, &a[0])?;
     if net.letters() { return cx.refuse(No::Input, "For this every part needs a number") }
     let out = net.node(cx, a[1].as_str().unwrap_or("out"))?;
+    net::check_amplifiers(cx, &net)?;
     let r = ratio(cx, &net, Want::Between(out, 0), &one_each, false)?.system(cx)?;
     net.note(cx);
     cx.note(say!("The voltage at {out} in volts, t in seconds. Everything is switched on at t = 0; before that capacitors and coils were empty", out = net.nodes[out]));
@@ -437,6 +442,7 @@ pub fn at_frequency(cx: &mut Cx, a: &[Expr]) -> R {
     let net = open(cx, &a[0])?;
     if net.letters() { return cx.refuse(No::Input, "For this every part needs a number. In letters ask for the transfer function") }
     if net.bent() { return cx.refuse(No::Unsupported, "Diodes and transistors bend a sine wave, so one amplitude does not describe what they do") }
+    net::check_amplifiers(cx, &net)?;
     let f = net::size(&a[1], "Hz").map_or(0.0, |s| s.times.to_f64());
     if f <= 0.0 { return cx.refuse(No::Input, "The frequency has to be above 0. For direct current ask for the voltages at rest") }
     let states = vec![State::Off; net.parts.len()];
@@ -529,6 +535,48 @@ pub fn triangle(cx: &mut Cx, a: &[Expr]) -> R {
     let one = |o: &Rat| neat(&s * &o.recip(), "ohm");
     cx.note("Each side of the triangle is the sum of the products of the arms, two at a time, divided by the arm opposite");
     done(Expr::list(vec![rule("ab", one(&z)), rule("bc", one(&x)), rule("ca", one(&y))]))
+}
+// ---------- one source for another, resonance, bridge ----------
+
+/// A voltage source with a resistor in series, or a current source with one beside it.
+pub fn exchange(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(r) = net::size(&a[1], "ohm").filter(|s| s.letter.is_none() && s.times > Rat::zero()) else { return cx.refuse(No::Input, "The resistance of the source has to be above 0: an ideal source has no other of the same kind") };
+    if let Some(u) = net::size(&a[0], "V").filter(|s| s.letter.is_none()) {
+        cx.note("The resistor stands in series with the voltage source, and beside the current source. For everything outside both do the same");
+        return done(Expr::list(vec![rule("current source", neat(&u.times * &r.times.recip(), "A")), rule("resistance beside it", neat(r.times, "ohm"))]));
+    }
+    let Some(i) = net::size(&a[0], "A").filter(|s| s.letter.is_none()) else { return cx.refuse(No::Input, "This needs a voltage or a current and a resistance") };
+    cx.note("The resistor stands beside the current source, and in series with the voltage source. For everything outside both do the same");
+    done(Expr::list(vec![rule("voltage source", neat(&i.times * &r.times, "V")), rule("resistance in series", neat(r.times, "ohm"))]))
+}
+/// Resistor, coil and capacitor one after the other.
+pub fn resonance(cx: &mut Cx, a: &[Expr]) -> R {
+    let get = |e: &Expr, u: &str| net::size(e, u).filter(|s| s.letter.is_none() && s.times > Rat::zero()).map(|s| s.times.to_f64());
+    let (Some(r), Some(l), Some(c)) = (get(&a[0], "ohm"), get(&a[1], "H"), get(&a[2], "F")) else { return cx.refuse(No::Input, "Resistance, inductance and capacitance have to be above 0") };
+    let (f, wide) = (1.0 / (2.0 * std::f64::consts::PI * (l * c).sqrt()), r / (2.0 * std::f64::consts::PI * l));
+    if !(f.is_finite() && wide.is_finite() && f > 0.0) { return cx.refuse(No::Unsupported, "These values are too far from everyday ones") }
+    let q = f / wide;
+    cx.note("For the three in series: there the current is largest and coil and capacitor cancel each other. Q says how many times more voltage than the source has lies across the coil and the capacitor then");
+    if q < 0.5 { cx.note("With so much resistance the circuit does not swing by itself when it is switched on: that needs Q above 1/2") }
+    done(Expr::list(vec![rule("resonance frequency", real(f, "Hz")), rule("quality factor Q", Expr::real((q * 1e6).round() / 1e6)), rule("bandwidth", real(wide, "Hz"))]))
+}
+/// Two dividers side by side: R1 over R2 and R3 over R4.
+pub fn bridge(cx: &mut Cx, a: &[Expr]) -> R {
+    let v: Vec<Rat> = a.iter().filter_map(|e| net::size(e, "ohm")).filter(|s| s.letter.is_none() && s.times > Rat::zero()).map(|s| s.times).collect();
+    let [r1, r2, r3, r4] = &v[..] else { return cx.refuse(No::Input, "This needs four resistances above 0") };
+    let part = |x: &Rat, y: &Rat| y * &(x + y).recip();
+    let gap = &part(r1, r2) - &part(r3, r4);
+    cx.note("R1 and R2 are one side of the bridge, R3 and R4 the other, both from the supply down to ground. It is balanced if R1/R2 = R3/R4");
+    done(Expr::list(vec![rule("balanced", Expr::sym(if gap.is_zero() { "True" } else { "False" })), rule("voltage between the middles, as a part of the supply", Expr::rat(gap)), rule("R4 for balance", neat(&(r2 * r3) * &r1.recip(), "ohm"))]))
+}
+/// What is wrong with a circuit at rest. A card that is refused is left out of the page, so this says it as an answer.
+pub fn wrong(cx: &mut Cx, a: &[Expr]) -> R {
+    if open(cx, &a[0])?.letters() { return cx.refuse(No::Input, "This needs a number for every part") }
+    let all = Expr::call("CircuitReport", vec![a[0].clone()]);
+    let fine = || done(Expr::str("Nothing: the laws of its parts settle all voltages and currents at rest"));
+    // Quietly first, so that the notes of the report do not come with it
+    if cx.quietly(&all, 50_000_000)?.is_some() { return fine() }
+    match cx.attempt(&all, 50_000_000)? { Ok(_) => fine(), Err(s) => done(Expr::str(s.text(&|e| e.to_string()))) }
 }
 /// The resistor before the base of a transistor that switches a load.
 pub fn base_resistor(cx: &mut Cx, a: &[Expr]) -> R {

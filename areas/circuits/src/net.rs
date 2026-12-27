@@ -87,7 +87,12 @@ pub fn formed(e: &Expr) -> bool {
     names.dedup();
     l.is_list() && (1..=100).contains(&n) && n == l.len() && names.len() == n
 }
+/// Also a text that was surely meant as a circuit: it is read when it is evaluated, and then its fault is said.
+pub fn formed_or_text(e: &Expr) -> bool {
+    formed(e) || matches!(e.args_of("Circuit"), Some([t]) if t.as_str().is_some())
+}
 pub fn open(cx: &Cx, e: &Expr) -> R<Net> {
+    if let Some([t]) = e.args_of("Circuit") { if let Some(t) = t.as_str() { return cx.refuse(No::Input, crate::read::fault(t)) } }
     if !formed(e) {
         return cx.refuse(No::Input, "This is no circuit. A circuit is written as parts between nodes, such as V1 in 0 12V; R1 in out 10k; R2 out 0 4.7k, and every part has a name of its own");
     }
@@ -371,6 +376,38 @@ pub fn flows<F: Num>(net: &Net, t: &Take<F>, s: &System<F>, x: &[F]) -> Flows<F>
     Flows { v, i, base }
 }
 
+// ---------- amplifiers that run away ----------
+
+/// An ideal amplifier has two equal inputs, whichever of them the output leads back to; a real one stays there only if that is the
+/// minus input. With an output of -A times the difference that is lacking, the determinant is a polynomial in 1/A. Its roots are the
+/// growth rates, so if its ends differ in sign, one of them is above 0. For one amplifier that says all, for several the least.
+pub fn runs_away(cx: &Cx, net: &Net, ideal: &System<Rat>, det: &Rat) -> R<bool> {
+    if net.parts.iter().all(|p| p.kind != 'U') { return Ok(false) }
+    let mut s = System { rows: ideal.rows.clone(), right: ideal.right.clone(), flow: ideal.flow.clone() };
+    for (k, p) in net.parts.iter().enumerate().filter(|p| p.1.kind == 'U') {
+        let Some(i) = s.flow[k][0] else { continue };
+        s.rows[i].iter_mut().for_each(|x| *x = Rat::zero());
+        if p.at[2] > 0 { s.rows[i][p.at[2] - 1] = Rat::from(-1) }
+    }
+    Ok(solve(cx, &s)?.is_some_and(|(_, far)| far.is_neg() != det.is_neg()))
+}
+/// The same for a circuit with letters or at a frequency; every letter counts as 1.
+pub fn check_amplifiers(cx: &mut Cx, net: &Net) -> R<()> {
+    if net.bent() || net.parts.iter().all(|p| p.kind != 'U') { return Ok(()) }
+    let states = vec![State::Off; net.parts.len()];
+    let one = |_: usize| Rat::one();
+    let s = equations(net, &Take { s: Rat::zero(), size: &number, source: &one, states: &states }, false);
+    // Without direct current, as in an integrator, this says nothing
+    let Some((_, det)) = solve(cx, &s)? else { return Ok(()) };
+    if !runs_away(cx, net, &s, &det)? { return Ok(()) }
+    if net.letters() { cx.note("With equal values for the letters this amplifier would run to one of its limits: its output leads back to the plus input more than to the minus input"); return Ok(()) }
+    away(cx, net)
+}
+fn away<T>(cx: &Cx, net: &Net) -> R<T> {
+    let names: Vec<&str> = net.parts.iter().filter(|p| p.kind == 'U').map(|p| p.name.as_str()).collect();
+    cx.refuse(No::Undefined, say!("The output leads back to the plus input more than to the minus input ({names}). Such a circuit does not stay at one voltage: the output runs to one of its limits, as in a Schmitt trigger. For an amplifier swap the two inputs; the order here is plus, minus, output", names = names.join(", ")))
+}
+
 // ---------- why there is no answer ----------
 
 /// The first node that nothing holds, or the first ring of parts that all insist on a voltage. `rest` means direct current: a
@@ -464,21 +501,23 @@ pub fn at_rest(cx: &mut Cx, net: &Net) -> R<Vec<(Vec<State>, Flows<Rat>)>> {
         return cx.refuse(No::Unsupported, "Every combination of states of the diodes and transistors is tried, and here there are too many: at most eight transistors, or twelve diodes");
     }
     let one = |_: usize| Rat::one();
-    let (mut found, mut free): (Vec<(Vec<State>, Flows<Rat>)>, bool) = (vec![], false);
+    let (mut found, mut free, mut runs): (Vec<(Vec<State>, Flows<Rat>)>, bool, bool) = (vec![], false, false);
     for way in 0..ways {
         let mut k = way;
         let states: Vec<State> = choices.iter().map(|c| { let s = c[k % c.len()]; k /= c.len(); s }).collect();
         let take = Take { s: Rat::zero(), size: &number, source: &one, states: &states };
         let s = equations(net, &take, false);
-        let Some((x, _)) = solve(cx, &s)? else {
+        let Some((x, det)) = solve(cx, &s)? else {
             if ways == 1 { return fault(cx, net, &states, true) }
             free = true;
             continue;
         };
         let f = flows(net, &take, &s, &x);
+        if fits(net, &states, &f) && runs_away(cx, net, &s, &det)? { runs = true; continue }
         if fits(net, &states, &f) && found.iter().all(|(_, g)| *g != f) { found.push((states, f)); }
     }
     if found.is_empty() {
+        if runs { return away(cx, net) }
         if free { return fault(cx, net, &choices.iter().map(|c| c[c.len().min(2) - 1]).collect::<Vec<_>>(), true) }
         return cx.refuse(No::Undefined, "With these simple laws the diodes and transistors of this circuit find no state in which all of them agree");
     }
