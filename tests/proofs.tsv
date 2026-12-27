@@ -1034,8 +1034,7 @@ no statement	P(A ∪ B) = P(A) + P(B)
 
 ## the fifth slice: true
 # Factorials, numbers tried one by one, questions with "is", and rules with a name. Written by the second reader, with those that are right only under a condition
-cannot tell	there is y such that for all x x + y = x
-cannot tell	there is a natural n such that for all m m <= n
+proved	there is y such that for all x x + y = x
 cannot tell	there is no x with x*y = 5 for all y
 cannot tell	there is y with x*y = 1
 proved	for all natural numbers n there is a prime p with p > n
@@ -1050,10 +1049,10 @@ true if	n! = n*(n-1)!
 true if	n!/(n-1)! = n
 proved	5! = 120
 cannot tell	n! >= 3^n for n >= 7
-cannot tell	n! is even for n >= 2
+proved	n! is even for n >= 2
 proved	0! = 1
 proved	sum of k*k! from 1 to n = (n+1)! - 1
-cannot tell	n! <= n^n for n >= 1
+proved	n! <= n^n for n >= 1
 proved	if p and q are prime and p divides q then p = q
 shown	is there a prime between 24 and 30
 shown	there is no prime between 24 and 28
@@ -1079,7 +1078,6 @@ shown	n^2 + n + 41 is prime for n below 40
 proved	n is above 3 for all n greater than 5
 proved	prove sum of first n odd numbers = n^2
 proved	Prove the triangle inequality |a+b| <= |a|+|b|
-refuted	for all x there is y with x*y = 1
 proved	prove the product of two odd numbers is always odd
 true if	prove 0/x = 0 for all x
 true if	prove x^0 = 1 for all x
@@ -1092,6 +1090,7 @@ proved	there is no largest even number
 proved	is the square of every even number divisible by 4
 proved	is the cube of any odd number odd
 proved	prove by induction that 1/(1*2) + 1/(2*3) + ... + 1/(n(n+1)) = n/(n+1)
+proved	for every real x there is a natural n with n > x
 
 ## the fifth slice: false
 # False statements that look true, and those where "for every" and "there is" stand together: three of them were once read as easier ones and called proved
@@ -1134,18 +1133,18 @@ false	Is the sum of two irrational numbers always irrational?
 false	Is the difference of two primes always even?
 false	n^2 + n + 41 is prime for n below 1000
 false	is the square of an even number always odd
-cannot tell	for every real x, there is a real y with x*y = 1
-cannot tell	for all x there is a y with y^2 = x
-cannot tell	for every real number x, there is a real number y with y^2 = x
-cannot tell	for every x, there is y with y > x and y < x + 0
-cannot tell	for every natural number n, there is a natural number m with m < n
-cannot tell	for every whole number n, there is a whole number m with 2m = n
-cannot tell	there is y such that for all x, x*y = 1
-cannot tell	there is x such that for all y, y > x
-cannot tell	there is a real number x such that for every real number y, y = x
-cannot tell	there is a natural number n such that for all natural numbers m, m < n
-cannot tell	there is a number n such that n > m for every m
-cannot tell	for every prime p, there is a prime q with q < p
+refuted	for every real x, there is a real y with x*y = 1
+refuted	for all x there is a y with y^2 = x
+refuted	for every real number x, there is a real number y with y^2 = x
+refuted	for every x, there is y with y > x and y < x + 0
+refuted	for every natural number n, there is a natural number m with m < n
+refuted	for every whole number n, there is a whole number m with 2m = n
+refuted	there is y such that for all x, x*y = 1
+refuted	there is x such that for all y, y > x
+refuted	there is a real number x such that for every real number y, y = x
+refuted	there is a natural number n such that for all natural numbers m, m < n
+asked back	there is a number n such that n > m for every m
+refuted	for every prime p, there is a prime q with q < p
 false	every natural number is prime
 false	every natural number is a prime or even
 no statement	prove n/n = 1 for all natural n including 0
@@ -1293,7 +1292,7 @@ false	prove x + 1/x > 2 for all x > 0
 not read	prove floor(x+y) = floor(x) + floor(y)
 not read	prove sin(2x) = 2 sin(x)
 not read	prove sin(x+y) = sin x + sin y
-not read	prove ln(x+y) = ln x + ln y
+refuted	prove ln(x+y) = ln x + ln y
 false	prove (-1)^n = -1 for all n
 false	prove 1 = 2
 no statement	prove 0.999... < 1
@@ -1310,7 +1309,7 @@ not read	A implies B is the same as not A implies not B
 false	for all sets A and B, A union B = A
 false	every number is less than 100
 no statement	all whole numbers n satisfy n < 1000
-cannot tell	for all n with n > 5 and n < 5, n = 7 and there is such an n
+not read	for all n with n > 5 and n < 5, n = 7 and there is such an n
 not read	every natural number is the sum of two squares
 not read	every natural number is the sum of three squares
 false	every even number is the sum of two primes
@@ -1322,7 +1321,8 @@ false	x^2 - 5x + 6 = 0 for all x
 false	prove x = 1 for x^2 = 1
 false	is the square of every even number divisible by 8
 false	is the square of any odd number even
-cannot tell	for every real x there is a natural n with n > x
+refuted	there is a natural n such that for all m m <= n
+refuted	for all x there is y with x*y = 1
 
 ## the sixth slice: true
 # every/there is, functions, exponentials and logarithms, limits, points, sequences by a rule, theorems of geometry
