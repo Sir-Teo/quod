@@ -1,0 +1,152 @@
+cubit,royal cubit	Egyptian	ancient, at the Great Pyramid	20.62 in	
+cubit	Babylonian	ancient	20.6 in	the ammat of 6 palms (qat)
+cubit	Greek	ancient, Olympic	18.23 in	a quarter of the orguia
+cubit,cubitus	Roman	ancient	17.43 in	6 palms (palmi)
+cubit,royal cubit	Persian	ancient	25.34 in	from buildings, the nearest figure that can be given
+cubit	Jewish	ancient, of 5 palms	18 in	the Gemara names three cubits, of 5, 6 and 7 palms
+cubit	Jewish	ancient, of 6 palms	21.6 in	the Gemara names three cubits, of 5, 6 and 7 palms
+cubit	Jewish	ancient, of 7 palms	25.2 in	the Gemara names three cubits, of 5, 6 and 7 palms
+digit,digitus	Roman	ancient	0.726 in	16 of them are a foot
+digit	Egyptian	ancient	0.728 in	the mean of later remains
+palm,palmus	Roman	ancient	2.90 in	
+uncia	Roman	ancient, as a length	0.968 in	a twelfth of the foot
+uncia,ounce	Roman	ancient, as a weight	412 gr	a twelfth of the libra
+*foot,pes	Roman	ancient	11.62 in	the mean of a dozen foot measures is 11.616 in
+pace,passus	Roman	ancient	58.1 in	5 feet, that is two steps
+stadium,stade	Roman	ancient	7262 in	125 paces
+*mile,milliare	Roman	ancient	58100 in	1000 paces
+*foot	Greek	ancient	12.16 in	the foot of the Parthenon; others were in use
+stadion,stadium,stade	Greek	ancient, Olympic	7296 in	100 orguiai; other stadia were in use
+orguia	Greek	ancient	72.9 in	4 cubits
+plethron	Greek	ancient, as a length	1216 in	100 feet
+parasang	Babylonian	ancient	223000 in	
+league,leuga	Gallic	ancient	1.59 mi	by the itinerary of the Bordeaux pilgrim
+jugerum	Roman	ancient	0.6205 acre	2 actus
+heredium	Roman	ancient	1.241 acre	2 jugera
+centuria	Roman	ancient	124.1 acre	100 heredia
+sextarius	Roman	ancient	34.4 in^3	
+hemina	Roman	ancient	17.2 in^3	
+cyathus	Roman	ancient	2.87 in^3	
+congius	Roman	ancient	206 in^3	6 sextarii; ancient volumes are uncertain by several per cent
+urna	Roman	ancient	825 in^3	4 congii; ancient volumes are uncertain by several per cent
+amphora	Roman	ancient	1650 in^3	2 urnae; ancient volumes are uncertain by several per cent
+modius	Roman	ancient	550 in^3	16 sextarii, for dry goods; ancient volumes are uncertain by several per cent
+cotyle	Attic	ancient	17.5 in^3	the size of this system is far from certain
+choenix	Attic	ancient	70 in^3	4 cotylae; the size of this system is far from certain
+chous	Attic	ancient	210 in^3	12 cotylae; the size of this system is far from certain
+metretes	Attic	ancient	2520 in^3	12 choes; the size of this system is far from certain
+medimnus	Attic	ancient	3360 in^3	48 choenices, for dry goods; the size of this system is far from certain
+hon	Egyptian	ancient	29.2 in^3	the mean of eight marked vases
+log	Hebrew	ancient	32 in^3	ancient volumes are uncertain by several per cent
+bath	Hebrew	ancient, for liquids	2300 in^3	other reckonings give 2200 to 2500 cubic inches
+ephah,epha	Hebrew	ancient, for dry goods	2300 in^3	as large as the bath
+homer,kor,cor	Hebrew	ancient	23000 in^3	10 baths
+libra	Roman	ancient	4950 gr	12 unciae; the weights that were found vary
+*pound	Roman	ancient	4950 gr	the libra of 12 unciae; the weights that were found vary
+scripulum	Roman	ancient	17.2 gr	
+kat	Egyptian	ancient	146 gr	between 138 and 155 grains
+uten	Egyptian	ancient	1460 gr	10 kat
+shekel	Babylonian	ancient	129 gr	
+mina,maneh	Babylonian	ancient	7750 gr	60 shekels
+talent	Babylonian	ancient	465000 gr	60 minas
+obol,obolus	Attic	ancient	11.17 gr	
+drachma,drachm	Attic	ancient	67 gr	6 oboli
+mina	Attic	ancient	6700 gr	100 drachmas
+talent	Attic	ancient	402000 gr	60 minas
+drachma,drachm	Aeginetan	ancient	96 gr	
+mina	Aeginetan	ancient	9600 gr	100 drachmas
+talent	Aeginetan	ancient	576000 gr	60 minas
+*foot	Old English	up to the 15th century, in buildings	13.22 in	the foot of 12 inches was the legal one
+*mile	Old English	in the Middle Ages	79320 in	10 furlongs, by the old foot
+ell	English	abolished in 1439	40 in	the yard and handful
+ell	English	used till 1600, for cloth	45 in	
+ell	Scottish	after 1553	37.06 in	
+tower pound	English	abolished in 1527	5400 gr	the pound of the Saxon moneyers
+merchant's pound	English	established in 1270	6750 gr	
+ale gallon	English	1601 to 1824	282 in^3	
+wine gallon	English	1707 to 1824	231 in^3	still the gallon of the United States
+winchester bushel	English	of Henry VII	2150.4 in^3	8 times 268.8 cubic inches
+ligne	French	before the metre	0.08883 in	12 are a pouce
+pouce	French	before the metre	1.0658 in	12 are a pied
+*foot,pied,pied de roi	French	before the metre	12.7892 in	
+toise	French	before the metre	76.735 in	6 feet
+league,lieue de poste,lieue	French	before the metre	2.42219 mi	2000 toises, the league of the post; other leagues were in use
+aune	French	1812	1.885 m	
+perche	French	before the metre	281.36 in	22 feet of the king
+arpent	French	before the metre, the legal one	5107 m^2	as an area
+once	French	before the metre	472.17 gr	
+marc	French	before the metre	3777.33 gr	8 onces
+*pound,livre,poids de marc	French	before the metre	1.0792 lb	2 marcs
+*foot	Rhineland	before the metre	12.357 in	much used in Germany
+morgen	Prussian	before the metre	0.631 acre	
+stunde	German	before the metre	2.3 to 3.4 mi	
+klafter	Austrian	before the metre	2.0740 yd	
+*foot,fuss	Austrian	before the metre, Vienna	1.037 ft	
+*mile,postal mile	Austrian	before the metre	4.714 mi	
+*mile,mil	Danish	before the metre	4.680 mi	
+*foot,fod	Danish	before the metre	1.0297 ft	
+*foot,fot	Swedish	before the metre	11.689 in	
+el,ell	Dutch	before the metre	27.08 in	
+*foot,voet	Amsterdam	before the metre	11.147 in	
+vara	Spanish	before the metre	2.782 ft	
+*foot,pie de burgos	Spanish	before the metre	11.13 in	
+pulgada	Spanish	before the metre	0.927 in	
+*pound,libra	Castilian	before the metre	1.014 lb	
+fanega	Spanish	before the metre	1.526 bu	
+arroba	Portuguese	before the metre	14.68 to 15 kg	
+*pound,arratel	Portuguese	before the metre	1.012 lb	
+almude,almunde	Portuguese	before the metre	16.8 L	
+braca	Portuguese	before the metre	2.22 m	
+vara	Portuguese	before the metre	1.11 m	
+vara	Argentine	in use in 1911	2.841 ft	
+vara	Peruvian	in use in 1911	33 in	
+arshin,archine	Russian	in use in 1911	0.7112 m	28 inches
+vershok,verchok	Russian	in use in 1911	1.75 in	16 are an arshin
+sazhen,sagene	Russian	in use in 1911	7 ft	3 arshins
+verst,versta	Russian	in use in 1911	0.66288 mi	500 sazhens
+desyatina,dessiatina	Russian	in use in 1911	2.7 acre	2400 square sazhens
+funt,founte	Russian	in use in 1911	0.90282 lb	
+*pound	Russian	in use in 1911	0.90282 lb	the funt
+pood,pud	Russian	in use in 1911	36.1128 lb	40 funts
+zolotnik	Russian	in use in 1911	65.8306 gr	96 are a funt
+dolya,dolia	Russian	in use in 1911	0.686 gr	96 are a zolotnik
+vedro	Russian	in use in 1911	12.3 L	
+chetvert,tchetverte	Russian	in use in 1911	209.9 L	
+oka,oke,ock	Turkish	before 1881	2.834 lb	
+oka,oke	Greek	in use in 1911	2.80 lb	
+oka,oke	Egyptian	in use in 1911, customs	2.751 lb	
+pic,pik,dirah	Turkish	before 1881	27 in	the measure of the elbow
+feddan	Egyptian	in use in 1911	1.038 acre	
+ardeb	Egyptian	in use in 1911, customs	5.447 bu	
+kantar,cantar	Egyptian	in use in 1911	99.0492 lb	100 rotls
+rotl,rottolo	Egyptian	in use in 1911	0.9905 lb	
+parasang,farsakh,persakh	Persian	in use in 1911	3.88 mi	probably; 6000 guz
+guz,gaz	Bengal	in use in 1911	36 in	
+guz,gaz	Bombay	in use in 1911	27 in	
+guz,gaz	Madras	in use in 1911, government survey	33 in	
+maund	Indian	in use in 1911, of the government	82.286 lb	local maunds were from 25 to over 80 pounds
+maund	Bombay	in use in 1911	28 lb	nearly
+maund	Madras	in use in 1911	25 lb	nearly
+seer	Indian	in use in 1911, of the government	2.0571 lb	2 and 2/35 pounds
+tola	Indian	in use in 1911	180 gr	the weight of a rupee
+candy	Bombay	in use in 1911	560 lb	
+candy	Madras	in use in 1911	493.7 lb	
+viss	Burmese	in use in 1911, Rangoon	3.65 lb	3 and 91/140 pounds
+picul,pecul	Chinese	in use in 1911	133.333 lb	133 and 1/3 pounds
+catty,chin,jin	Chinese	in use in 1911, by treaty	1.33333 lb	1 and 1/3 pounds
+tael,liang	Chinese	in use in 1911, for goods	1.33333 oz	a sixteenth of the catty
+chi,ch'ih	Chinese	in use in 1911, by treaty	14.1 in	it varied from 11 to 15.8 inches
+li	Chinese	in use in 1911	0.3333 mi	about a third of a mile; it varied with the foot
+mou,mu	Chinese	in use in 1911, by treaty	920.417 yd^2	it varied from place to place
+shaku	Japanese	in use in 1911	0.30 m	
+ken	Japanese	in use in 1911	1.81 m	6 shaku
+ri	Japanese	in use in 1911	2.440 mi	
+tsubo,bu	Japanese	in use in 1911	3.0306 m^2	
+go	Japanese	in use in 1911	180.39 cm^3	
+sho,shoo	Japanese	in use in 1911	1.804 L	10 go
+koku	Japanese	in use in 1911	39.7033 gal_imp	100 sho
+kin	Japanese	in use in 1911	0.601 kg	
+kan,kwan	Japanese	in use in 1911	3.75652 kg	
+momme	Japanese	in use in 1911	3.75652 g	a thousandth of the kan
+tical,bat	Siamese	in use in 1911	234 gr	
+wa	Siamese	in use in 1911	80 in	

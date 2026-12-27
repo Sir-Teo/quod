@@ -1481,6 +1481,30 @@ teach me percentages	percent || Percentages
 math worksheet for grade 7	10 rows
 lesson plan on fractions	teacher
 lesson on calculus	refuse
+## series
+moving average of 10, 20, 30, 40 over 3 values	20 & 30
+percentage change from month to month 200, 250, 225	25 & -10
+is there a trend in 12, 15, 14, 18, 21, 19, 24, 26	1.917 & 0.00174
+forecast the next value of 12, 15, 14, 18, 21, 19, 24, 26	27.25
+fill in the missing value in 10, ?, 20	15
+steady state of the markov chain 0.9 0.1; 0.5 0.5	5/6 & 1/6
+if sunny to rainy is 10% and rainy to sunny 50%, how often is it sunny in the long run	5/6 || 83.33
+10 customers arrive an hour and each takes 4 minutes, how long do they wait	8 min || 8 minutes
+how many cashiers for 30 customers an hour if each takes 5 minutes	3
+how long is a cubit	52 & 44
+how long was the roman foot	29.5
+will bitcoin go up tomorrow	refuse
+## trials
+design of experiments for 3 factors with 2 levels	8
+randomly assign 12 plants to 3 treatments	12
+control chart for 49.6, 47.6, 49.9, 51.3, 47.8, 51.2, 52.6, 52.4, 53.6, 52.1	55.8 & 45.82
+cpk with mean 16, standard deviation 2, limits 8 and 20	0.6667
+how many parts do i have to check in a lot of 500	225
+probability of accepting a lot with 5% defective, sample of 20, at most 1 bad	0.7358
+mtbf with 2 failures in 800 hours	400
+reliability of two parts with 0.9 and 0.9 in parallel	0.99
+how many units to test to show 95% reliability with 90% confidence	45
+latin square for A, B, C, D	column
 ## beyond
 weather in berlin	refuse
 will it rain tomorrow	refuse

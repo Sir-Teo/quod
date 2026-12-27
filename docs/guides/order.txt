@@ -35,6 +35,8 @@ mechanics
 engineering
 statistics
 tests
+trials
+series
 fits
 models
 measuring

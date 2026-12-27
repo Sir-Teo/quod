@@ -341,7 +341,6 @@ pub const AREA: Area = Area::new("chance", "Chance and statistics", &[
     Entry::rule("OneDie", "the mean of one die", "mean", "result"),
     Entry::rule("DistanceInDeviations", "how many standard deviations it is away from the mean", "distance", "z_"),
     Entry::planned("LotteryNamed[] -> Number", "the chances of a named lottery; its rules change, so look them up and give them, as in lottery 6 from 49, or with a second drum lottery 5 from 69 and 1 from 26").ask(&["(powerball|mega millions|euromillions|eurojackpot|euro jackpot) (odds|chances|probability|jackpot odds|odds of winning|jackpot chances)", concat!(p!(), " [(winning|to win|hitting)] (the powerball|powerball|mega millions|euromillions|eurojackpot|a powerball jackpot|the powerball jackpot|the mega millions)")]),
-    Entry::planned("MarkovChain[start: Any, steps: Any] -> Any", "states that follow each other by chance"),
 ]);
 fn is_dice(e: &quod_expr::Expr) -> bool {
     matches!(e.args_of("DiceSet"), Some([n, d]) if read::is_many(n) && d.as_i64().is_some_and(|d| d > 1))
