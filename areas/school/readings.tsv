@@ -1,7 +1,7 @@
 bodmas 3 + 4 x 5	StepByStep["3 + 4 x 5"]	
 order of operations 20 - 12 / 4 + 1	StepByStep["20 - 12 / 4 + 1"]	
-long multiplication 34 x 27	WrittenMethod["34 x 27"]	
-column addition 345 + 678	WrittenMethod["345 + 678"]	
+long multiplication 34 x 27	WrittenMethod["34 x 27"]	Digit by digit
+column addition 345 + 678	WrittenMethod["345 + 678"]	Digit by digit
 express 84 as a product of its prime factors	PrimeProduct[84]	
 square numbers up to 100	SquareNumbersUpTo[100]	
 cube numbers up to 125	CubeNumbersUpTo[125]	

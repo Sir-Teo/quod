@@ -530,6 +530,8 @@ pub fn as_power(cx: &mut Cx, a: &[Expr]) -> R {
 }
 /// Written multiplication and addition: one line for every digit of the second number, or for every column.
 pub fn written(cx: &mut Cx, a: &[Expr]) -> R {
+    // The picture of area-tiles also knows decimals
+    if a[0].as_str().is_some_and(|t| t.contains('.') && t.contains('+')) { return Ok(Out::Eval(Expr::call("WrittenPicture", a.to_vec()))) }
     let Some(e) = a[0].as_str().and_then(tree) else { return cx.refuse(No::Input, "Give two whole numbers, such as 34 x 27") };
     let parts: Vec<i64> = e.args().iter().filter_map(Expr::as_i64).collect();
     let digits = |n: i64| -> Vec<i64> { let t = n.to_string(); t.bytes().rev().enumerate().map(|(k, b)| i64::from(b - b'0') * 10i64.pow(k as u32)).collect() };
