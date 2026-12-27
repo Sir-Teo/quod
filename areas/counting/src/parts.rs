@@ -113,15 +113,19 @@ pub fn compositions(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn shape(e: &Expr) -> Option<Vec<i64>> {
     wholes(e).filter(|v| !v.is_empty() && v.iter().all(|n| *n > 0) && v.windows(2).all(|p| p[0] >= p[1]) && v.iter().sum::<i64>() <= 2000)
 }
+/// Rows that grow are read as well, so that it can be said what is wrong with them.
 pub fn is_shape(e: &Expr) -> bool {
-    shape(e).is_some()
+    wholes(e).is_some_and(|v| !v.is_empty() && v.iter().all(|n| *n > 0))
+}
+fn given(cx: &Cx, e: &Expr) -> R<Vec<i64>> {
+    match shape(e) { Some(v) => Ok(v), None => cx.refuse(No::Input, "The rows of a shape do not grow from above to below, as in 4, 2, 1, and have at most 2000 boxes in all") }
 }
 pub fn read_shape(t: &str) -> Option<Expr> {
     let t = t.trim().trim_matches(['{', '}', '(', ')', '[', ']']).replace(" and ", " ").replace([',', '+'], " ");
     t.split_whitespace().map(|w| w.parse().ok()).collect::<Option<Vec<i64>>>().map(Expr::ints).filter(is_shape)
 }
 pub fn said_shape(e: &Expr) -> String {
-    shape(e).map_or(String::new(), |v| v.iter().map(i64::to_string).collect::<Vec<_>>().join(" + "))
+    wholes(e).map_or(String::new(), |v| v.iter().map(i64::to_string).collect::<Vec<_>>().join(" + "))
 }
 pub fn turned(v: &[i64]) -> Vec<i64> {
     (0..v.first().copied().unwrap_or(0)).map(|c| v.iter().filter(|r| **r > c).count() as i64).collect()
@@ -130,18 +134,18 @@ fn hooks(v: &[i64]) -> Vec<Vec<i64>> {
     let down = turned(v);
     v.iter().enumerate().map(|(r, n)| (0..*n).map(|c| n - c + down[c as usize] - r as i64 - 1).collect()).collect()
 }
-pub fn conjugate(_: &mut Cx, a: &[Expr]) -> R {
-    done(Expr::ints(turned(&shape(&a[0]).unwrap_or_default())))
+pub fn conjugate(cx: &mut Cx, a: &[Expr]) -> R {
+    done(Expr::ints(turned(&given(cx, &a[0])?)))
 }
-pub fn hook_lengths(_: &mut Cx, a: &[Expr]) -> R {
-    done(Expr::list(hooks(&shape(&a[0]).unwrap_or_default()).into_iter().map(Expr::ints).collect()))
+pub fn hook_lengths(cx: &mut Cx, a: &[Expr]) -> R {
+    done(Expr::list(hooks(&given(cx, &a[0])?).into_iter().map(Expr::ints).collect()))
 }
 pub fn standard(v: &[i64]) -> Int {
     let all = hooks(v).concat().into_iter().fold(Int::ONE, |p, h| &p * &int(h));
     &factorial(v.iter().sum()) / &all
 }
 pub fn tableau_count(cx: &mut Cx, a: &[Expr]) -> R {
-    let v = shape(&a[0]).unwrap_or_default();
+    let v = given(cx, &a[0])?;
     let n: i64 = v.iter().sum();
     cx.spend(n as u64 * 200)?;
     let r = standard(&v);
@@ -151,7 +155,7 @@ pub fn tableau_count(cx: &mut Cx, a: &[Expr]) -> R {
     told(cx, r)
 }
 pub fn tableaux(cx: &mut Cx, a: &[Expr]) -> R {
-    let v = shape(&a[0]).unwrap_or_default();
+    let v = given(cx, &a[0])?;
     cx.spend(v.iter().sum::<i64>() as u64 * 200)?;
     let n: i64 = v.iter().sum();
     // The largest number stands at the end of a row; without it a smaller tableau is left
@@ -174,7 +178,7 @@ pub fn tableaux(cx: &mut Cx, a: &[Expr]) -> R {
 }
 /// Numbers up to `m` that may come again, growing downwards and never falling to the right.
 pub fn semistandard(cx: &mut Cx, a: &[Expr]) -> R {
-    let v = shape(&a[0]).unwrap_or_default();
+    let v = given(cx, &a[0])?;
     let m = whole(cx, &a[1], 1, 100_000, "The largest number that may stand in a box")?;
     cx.spend(v.iter().sum::<i64>() as u64 * 400)?;
     let (mut top, mut under) = (Int::ONE, Int::ONE);
@@ -201,12 +205,12 @@ fn drawn(cx: &mut Cx, v: &[i64]) -> R<()> {
     cx.spend(v.iter().sum::<i64>() as u64 * 100)
 }
 pub fn dots(cx: &mut Cx, a: &[Expr]) -> R {
-    let v = shape(&a[0]).unwrap_or_default();
+    let v = given(cx, &a[0])?;
     drawn(cx, &v)?;
     done(boxes(&v.iter().map(|n| vec![String::new(); *n as usize]).collect::<Vec<_>>(), true).say(say!("Rows of {v} dots below each other. Read down the columns they are {w}", v = numbers(&v), w = numbers(&turned(&v)))).done())
 }
 pub fn hook_picture(cx: &mut Cx, a: &[Expr]) -> R {
-    let v = shape(&a[0]).unwrap_or_default();
+    let v = given(cx, &a[0])?;
     drawn(cx, &v)?;
     let h = hooks(&v);
     done(boxes(&h.iter().map(|r| r.iter().map(i64::to_string).collect()).collect::<Vec<_>>(), false).say(say!("Boxes in rows of {v}. In each stands how many boxes lie to its right and below it, itself counted: {h}", v = numbers(&v), h = h.iter().map(|r| numbers(r)).collect::<Vec<_>>().join("; "))).done())

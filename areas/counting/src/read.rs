@@ -32,7 +32,7 @@ const EMPTY: &str = "a|an|the|of|in|is|are|there|be|to|you|we|i|they|can|could|d
 /// What may stand between a number and its noun without changing anything.
 const PLAIN: &str = "different|distinct|new|small|single|various|separate|unique|distinguishable";
 /// These are never the name of a thing: they mean something here.
-const NO_NOUN: &str = "together|apart|alike|not|no|never|or|and|more|at|least|most|exactly|only|if|with|without|from|of|out|in|to|by|times|each|same|identical|even|odd|distinct|repetition|but|is|are|can|both|x|must|digit|digits|letter|letters|neither|nor|choose|percent|dimensional|rolls|dice";
+const NO_NOUN: &str = "excluding|first|second|third|last|next|other|indistinguishable|different|once|either|all|than|cannot|adjacent|between|before|after|plus|minus|again|repeated|ways|such|where|that|probability|taken|how|many|what|when|among|into|couple|couples|families|family|twins|triplets|dozen|except|but|twice|thrice|double|half|few|fewer|less|every|per|about|together|apart|alike|not|no|never|or|and|more|at|least|most|exactly|only|if|with|without|from|of|out|in|to|by|times|each|same|identical|even|odd|distinct|repetition|but|is|are|can|both|x|must|digit|digits|letter|letters|neither|nor|choose|percent|dimensional|rolls|dice";
 impl Q {
     fn new(t: &str) -> Q {
         let t = t.trim().trim_end_matches(['?', '.', '!']).replace(['’', '\''], "").replace("co-", "co").replace("vice-", "vice ");
@@ -115,7 +115,7 @@ const TOGETHER: &str = "next to each other|together|side by side|adjacent|beside
 const ORDER: &str = "order matters|the order matters|order counts|order is important|in order|ordered|where order matters";
 const NO_ORDER: &str = "order does not matter|the order does not matter|order doesnt matter|order is not important|order not important|regardless of order|unordered|ignoring order|order ignored";
 const AGAIN: &str = "with repetition|with replacement|repetition allowed|repetitions allowed|repetition is allowed|repetitions are allowed|repeats allowed|repeats are allowed|with repeats|can repeat|may repeat|can be repeated|may be repeated|can be used again|can be reused|with repetitions|digits can repeat|repeating allowed";
-const ONCE: &str = "without repetition|without repetitions|without repeating|without repeats|without replacement|no repetition|no repetitions|no repeats|no repeating|repetition not allowed|repetition is not allowed|repeats not allowed|repeats are not allowed|not repeated|cannot repeat|cant repeat|cannot be repeated|can not be repeated|may not repeat|no repeated|not repeating|used once|used only once|only once|at most once|all different|all distinct|different digits|distinct digits|different letters|distinct letters|no digit repeats|no digit twice|no digit is repeated|no letter repeats|different signs|different characters|no digits repeat|no two alike|no same";
+const ONCE: &str = "without repetition|without repetitions|without repeating a digit|without repeating digits|without repeating any digit|without repeating any digits|without repeating a letter|without repeating letters|without repeating|without repeats|without replacement|no repetition|no repetitions|no repeats|no repeating|repetition not allowed|repetition is not allowed|repeats not allowed|repeats are not allowed|not repeated|cannot repeat|cant repeat|cannot be repeated|can not be repeated|may not repeat|no repeated|not repeating|used once|used only once|only once|at most once|all different|all distinct|different digits|distinct digits|different letters|distinct letters|no digit repeats|no digit twice|no digit is repeated|no letter repeats|different signs|different characters|no digits repeat|no two alike|no same";
 impl Q {
     /// Takes a wish and the words behind it that only finish it: "without repetition of digits".
     fn wish(&mut self, all: &str, tail: &str) -> bool {
@@ -134,8 +134,12 @@ type Intent = fn(&mut Q) -> Option<Expr>;
 const INTENTS: &[Intent] = &[sure, paid, handshakes, ring_beads, stairs, steps_in_grid, tiles, own, chosen_with, posts, subsets, digit_numbers, codes, of_letters, alternate, blocks, side_by_side, round, in_teams, menu, shared, from_groups, chosen, in_a_row];
 pub fn sentence(t: &str) -> Option<Expr> {
     if t.len() > 300 || !t.is_ascii() && t.chars().any(|c| c.is_control()) { return None }
+    // "do not refuse", "never apart": what two of these mean together is not guessed
+    if fold(t).split(|c: char| !c.is_alphanumeric() && c != '\'' && c != '’').filter(|w| in_list(NEGATIVE, &w.replace(['\'', '’'], ""))).count() > 1 { return None }
     if let Some(e) = change(t).or_else(|| points(t)).or_else(|| tasks(t)) { return Some(e) }
-    let q = Q::new(t);
+    let low = fold(t);
+    let cards = ["a standard deck of 52 cards", "a deck of 52 cards", "a standard deck of cards", "a deck of cards", "a pack of cards", "a standard deck", "a deck"].iter().find(|w| low.contains(**w));
+    let q = Q::new(&cards.map_or(t.into(), |w| low.replace(w, "52 cards")));
     // A chance is another question
     if q.w.len() > 45 || q.has("probability|chance|chances|odds|likely|likelihood|average|expected|long|cost|percent|years|minutes|hours|days") { return None }
     INTENTS.iter().find_map(|f| {
@@ -143,6 +147,7 @@ pub fn sentence(t: &str) -> Option<Expr> {
         f(&mut q).filter(|_| q.finished())
     })
 }
+const NEGATIVE: &str = "not|never|no|none|nobody|noone|cannot|cant|wont|dont|doesnt|isnt|arent|shouldnt|mustnt|refuse|refuses|avoid|avoiding|hate|hates|dislike|dislikes|unwilling|without|except|neither|only|apart|separated|wrong";
 /// The heads of what is read here.
 const HEADS: &[&str] = &["ArrangementCount", "OrderedChoices", "RoundTableSeatings", "WordArrangements", "TogetherArrangements", "ApartArrangements", "NotTogetherArrangements", "BlockArrangements", "AlternatingArrangements", "NobodyGetsOwn", "ChoiceCount", "ChoicesWithRepeats", "ScoopChoices", "SubsetCount", "GroupChoices", "ConditionedChoices", "OneOfEach", "TeamSplits", "EqualTeams", "CodeCount", "DigitNumbers", "HandshakeCount", "HandshakePeople", "ShareAlike", "ShareDifferent", "ShareWays", "DrawsToBeSure", "RingColourings", "ChangeWays", "StairWays", "GridPaths", "GridWays", "DominoTilings", "TaskOrders", "FrobeniusNumber"];
 pub fn is_sentence(e: &Expr) -> bool {
@@ -150,8 +155,8 @@ pub fn is_sentence(e: &Expr) -> bool {
 }
 
 // ---------- orders ----------
-const VERBS: &str = "arrange|arranged|arranging|order|ordered|seat|seated|sit|sitting|stand|standing|line up|lined up|line|lined|queue|queue up|placed|place|put|rank|ranked|finish|sort|permute|take|occupy|fill|be|sequence|display|displayed|hang";
-const PLACES: &str = "in a row|in a line|on a shelf|on the shelf|on a bookshelf|on a bench|in a queue|on a sofa|on a couch|in line|up|for a photo|for a photograph|for a picture|along a wall|on a wall|in sequence|around|next to one another|the race|a race|race|down";
+const VERBS: &str = "seating|arrange|arranged|arranging|order|ordered|seat|seated|sit|sitting|stand|standing|line up|lined up|line|lined|queue|queue up|placed|place|put|rank|ranked|finish|sort|permute|take|occupy|fill|be|sequence|display|displayed|hang";
+const PLACES: &str = "in a row|in a line|on a shelf|on the shelf|on a bookshelf|on a bench|in a queue|on a sofa|on a couch|in line|up|for a photo|for a photograph|for a picture|along a wall|on a wall|on the wall|on my wall|in sequence|around|next to one another|the race|a race|race|down";
 const WHO: &str = "particular|certain|specific|given|people|persons|books|friends|must|always|have to|want to|wants to|need to|insist on|should|them|him|themselves|all|sit|stand|sitting|standing|seated|stay|kept|where|provided|so that|such that|while|these|those|couple|be|being|to|get along|like";
 fn in_a_row(q: &mut Q) -> Option<Expr> {
     let verb = q.has("arrange|arranged|arranging|order|ordered|orders|seat|seated|sit|sitting|stand|standing|line up|lined up|queue|rank|ranked|finish|permute|arrangements|permutations|permutation|orderings|in a row|in a line|on a shelf|race");
@@ -165,7 +170,7 @@ fn in_a_row(q: &mut Q) -> Option<Expr> {
     q.drop(PLACES);
     q.drop(VERBS);
     q.drop(ORDER);
-    q.drop("time|once");
+    q.drop("time|once|them|these|those");
     match &v[..] {
         [(n, _)] => Some(call("ArrangementCount", &[*n])),
         // Seats and people: whichever is fewer is filled
@@ -196,7 +201,8 @@ fn side_by_side(q: &mut Q) -> Option<Expr> {
     // The group that is meant is named once more without its number
     let named = (0..q.w.len()).find_map(|k| v.iter().position(|x| !q.used[k] && v.len() > 1 && same(&q.w[k], &x.1)).map(|j| (k, j)));
     let (n, k) = match (&v[..], named) {
-        ([(n, _), (k, _)], None) if k < n => (*n, *k),
+        // "7 of them" are never all of them
+        ([(n, a), (k, b)], None) if k < n && (!a.is_empty() || b.is_empty()) => (*n, *k),
         ([(m, _), (k, a), (j, b)], None) if j <= k && same(a, b) => (m + k, *j),
         ([(k, a), (m, _), (j, b)], None) if j <= k && same(a, b) => (m + k, *j),
         (v, Some((at, j))) if v.len() < 5 => { q.used[at] = true; (n, v[j].0) }
@@ -245,7 +251,7 @@ fn of_letters(q: &mut Q) -> Option<Expr> {
     Some(Expr::call("WordArrangements", vec![Expr::str(t.as_str())]))
 }
 fn own(q: &mut Q) -> Option<Expr> {
-    if !q.take("their own|her own|his own|his or her own|its own|own|wrong envelopes|the wrong envelopes|wrong envelope|the wrong envelope|derangements of|derangements|derangement") { return None }
+    if !q.take("their own|her own|his own|his or her own|its own|own|themselves|wrong envelopes|the wrong envelopes|wrong envelope|the wrong envelope|derangements of|derangements|derangement") { return None }
     let [k] = q.numbers()[..] else { return None };
     let n = q.thing(k).0;
     q.drop("nobody|no one|noone|none|gets|get|draws|draw|takes|takes back|receives|person|everyone|all|go|goes|into|put|in|secret santa|name|names|hat|hats|coat|coats|gift|gifts|present|letter|letters|envelope|place|themselves|not|back|each|returned|return|ends up with|picks|items|things|elements|so that|where|person|exchange|exchange gifts");
@@ -256,7 +262,7 @@ fn own(q: &mut Q) -> Option<Expr> {
 const PICK: &str = "choose|chosen|choosing|pick|picked|picking|select|selected|selecting|selection|selections|form|formed|forming|make|made|elect|elected|combinations|combination|committee|committees|team|teams|group|groups|subset|draw|drawn|create|created|build|jury|delegation|crew|squad|consisting|containing|made up|hire|invite|set up|assemble|panel";
 fn chosen(q: &mut Q) -> Option<Expr> {
     let perm = q.take("permutations|permutation") || q.has(ORDER);
-    if !perm && !q.has(PICK) { return None }
+    if !perm && !q.has(PICK) && !q.has("toppings") { return None }
     let of_teams = q.take("scoops|scoop|toppings|topping|donuts|doughnuts|bagels|drinks|balloons|candies|sweets");
     let kind_again = of_teams;
     if of_teams { q.used.iter_mut().zip(&q.w).filter(|(_, w)| in_list("scoops|scoop|toppings|topping|donuts|doughnuts|bagels|drinks|balloons|candies|sweets", w)).for_each(|(u, _)| *u = false) }
@@ -273,7 +279,7 @@ fn chosen(q: &mut Q) -> Option<Expr> {
     q.drop("size|members|taken|time|people|players|given|available|cream|ice|cone|pizza|pizzas|box|pack|menu|a time|cones|class|club|persons|sizes|there are|having|all|using|bowl|person");
     if order && no_order { return None }
     Some(match (order, again) {
-        (true, Some(true)) => Expr::call("CodeCount", vec![lists(&[[k, n]])]),
+        (true, Some(true)) => Expr::call("CodeCount", vec![lists(&[[k, n]]), Expr::bool(true)]),
         (true, _) => call("OrderedChoices", &[n, k]),
         (_, Some(true)) => call("ChoicesWithRepeats", &[n, k]),
         (_, None) if kind_again && !s.contains("topping") && !t.contains("topping") => call("ScoopChoices", &[n, k]),
@@ -410,9 +416,7 @@ fn codes(q: &mut Q) -> Option<Expr> {
     q.drop(CODES);
     // "4 digit numbers" are read elsewhere: a number does not begin with 0
     if word && v.iter().any(|p| p[1] == 10) || v.iter().any(|p| p[0] < 1) { return None }
-    let mut a = vec![lists(&v)];
-    if again == Some(false) { a.push(Expr::bool(false)) }
-    Some(Expr::call("CodeCount", a))
+    Some(Expr::call("CodeCount", vec![lists(&v), Expr::bool(again != Some(false))]))
 }
 fn digit_numbers(q: &mut Q) -> Option<Expr> {
     let (k, _) = q.find("digit")?;
@@ -459,17 +463,16 @@ fn shared(q: &mut Q) -> Option<Expr> {
     let ((n, _), (k, _)) = (q.thing(a), q.thing(b));
     if !(a..b).any(|j| matches!(q.w[j].as_str(), "to" | "among" | "between" | "into" | "in" | "amongst")) { return None }
     q.drop("among|amongst|between|into|children|people|boxes|kids|identical");
-    let yes = Expr::bool(true);
     let p = [n, k].map(Expr::from);
     Some(if alike { call("ShareAlike", &[n, k, least as i64]) } else {
         let head = if other { "ShareDifferent" } else { "ShareWays" };
-        Expr::call(head, p.into_iter().chain(least.then_some(yes)).collect())
+        Expr::call(head, p.into_iter().chain([Expr::bool(least)]).collect())
     })
 }
 /// Socks in the dark.
 fn sure(q: &mut Q) -> Option<Expr> {
-    if !q.take("to be sure|to be certain|to guarantee|to make sure|for sure|guarantee|to ensure|be sure|be certain|guaranteed") { return None }
-    let pair = q.take("a pair|a matching pair|matching pair|one pair|pair|matching socks|a match|match");
+    if !q.take("to be sure|to be certain|to guarantee|to make sure|for sure|guarantee|to ensure|be sure|be certain|guaranteed") && !(q.has("dark|blindly") && q.has("pair|match")) { return None }
+    let pair = q.take("to have a matching pair|to get a matching pair|to have a pair|to get a pair|a pair|a matching pair|matching pair|one pair|pair|matching socks|a match|match");
     let v = q.numbers();
     let x: Vec<(i64, String)> = v.iter().map(|k| q.thing(*k)).collect();
     let colours = |s: &str| in_list("colours|colors|kinds|types|sorts", s);
@@ -577,7 +580,7 @@ fn points(t: &str) -> Option<Expr> {
     let e = move_to(b);
     if e.iter().any(|n| *n < 0) { return None }
     match (more, shut, through) {
-        ([], false, false) => Some(call("GridPaths", &e)),
+        ([], false, false) => Some(Expr::call("GridPaths", vec![Expr::from(e[0]), Expr::from(e[1]), Expr::list(vec![])])),
         ([x], false, true) => Some(Expr::call("GridPathsThrough", vec![Expr::from(e[0]), Expr::from(e[1]), ints(&move_to(x))])),
         ([_, ..], true, _) => Some(Expr::call("GridPaths", vec![Expr::from(e[0]), Expr::from(e[1]), lists(&more.iter().map(move_to).collect::<Vec<_>>())])),
         _ => None,

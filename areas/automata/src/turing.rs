@@ -15,8 +15,8 @@ pub const NAMED: &[(&str, &str, &str, &str)] = &[
     ("busy beaver 3|3 state busy beaver", "1RB1RH_0RC1RB_1LC1LA", "", "The best with three states: six 1s, in 14 steps. Another machine with three states runs for 21 steps but writes only five"),
     ("busy beaver 4|4 state busy beaver", "1RB1LB_1LA0LC_1RH1LD_1RD0RA", "", "The best with four states: thirteen 1s in 107 steps"),
     ("busy beaver 5|5 state busy beaver", "1RB1LC_1RC1RB_1RD0LE_1LA1LD_1RH0LA", "", "The best with five states: 4098 ones in 47,176,870 steps. It was found in 1989, and only in 2024 proved to be the best"),
-    ("binary increment|binary counter|add one|increment|adding one", "go 0 -> 0 R go; go 1 -> 1 R go; go _ -> _ L add; add 1 -> 0 L add; add 0 -> 1 S H; add _ -> 1 S H", "1011", "It goes to the end of the number and adds 1 there, carrying to the left"),
-    ("unary addition|addition|add", "a 1 -> 1 R a; a + -> 1 R b; b 1 -> 1 R b; b _ -> _ L c; c 1 -> _ S H", "111+11", "It joins two rows of 1s and takes one 1 away at the end"),
+    ("binary increment|binary counter|add one|increment|adding one|adds one|that adds one", "go 0 -> 0 R go; go 1 -> 1 R go; go _ -> _ L add; add 1 -> 0 L add; add 0 -> 1 S H; add _ -> 1 S H", "1011", "It goes to the end of the number and adds 1 there, carrying to the left"),
+    ("unary addition|addition|add|adds two numbers|that adds two numbers|adding two numbers", "a 1 -> 1 R a; a + -> 1 R b; b 1 -> 1 R b; b _ -> _ L c; c 1 -> _ S H", "111+11", "It joins two rows of 1s and takes one 1 away at the end"),
     ("palindrome|palindromes|palindrome checker", "s 0 -> _ R a0; s 1 -> _ R a1; s _ -> Y S H; a0 0 -> 0 R a0; a0 1 -> 1 R a0; a0 _ -> _ L b0; a1 0 -> 0 R a1; a1 1 -> 1 R a1; a1 _ -> _ L b1; b0 0 -> _ L back; b0 1 -> N S H; b0 _ -> Y S H; b1 1 -> _ L back; b1 0 -> N S H; b1 _ -> Y S H; back 0 -> 0 L back; back 1 -> 1 L back; back _ -> _ R s", "10101", "It compares the first sign with the last one and rubs both out, until nothing is left. Y stands for yes, N for no"),
 ];
 fn name(m: &(&'static str, &'static str, &'static str, &'static str)) -> &'static str {

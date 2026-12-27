@@ -70,7 +70,7 @@ pub const AREA: Area = Area::new("automata", "Rules at work, step by step", &[
     // ---------- rows of cells ----------
     Entry::run("ElementaryRule[rule: Integer, steps: Integer = 60, run: Any = None] -> Drawing", "one of the 256 elementary cellular automata: every row of cells follows from the one above it", Exact, rows::picture).cite(WOLFRAM)
         .cards(&[("Its eight cases", "ElementaryRuleTable[rule]")])
-        .ask(&["[(show|draw|plot|picture of)] [(wolfram|wolfram's|wolframs)] (rule|elementary rule) {rule} [cellular automaton]", "[(show|draw|plot)] [(wolfram|elementary)] (rule|cellular automaton|cellular automaton rule|elementary cellular automaton) {rule} [with] [for] {steps} (steps|rows|generations)", "[(show|draw|plot)] [elementary] cellular automaton [rule] {rule}"])
+        .ask(&["[(show|draw|plot|picture of)] [(wolfram|wolfram's|wolframs)] (rule|elementary rule) {rule} [cellular automaton]", "[(show|draw|plot)] [(wolfram|elementary)] (rule|cellular automaton|cellular automaton rule|elementary cellular automaton) {rule} [with] [for] {steps} (steps|rows|generations)", "[(show|draw|plot)] [(wolfram|wolfram's|wolframs)] [elementary] cellular automaton [rule] {rule}"])
         .examples(&[("rule 30", "ElementaryRule[30]"), ("show rule 110 for 100 steps", "ElementaryRule[110, 100]"), ("ElementaryRule[90, 3][[2, -1, 2, 2]]", "{\"n\" -> 90, \"steps\" -> 3, \"dark\" -> 4, \"w\" -> 7}"), ("ElementaryRule[256]", "refused from 0 to 255")]),
     Entry::means("RandomRowRule[rule: Integer, steps: Integer = 60] -> Drawing", "an elementary rule that begins with a random row", "ElementaryRule[rule, steps, 1]").cite(WOLFRAM)
         .ask(&["[(show|draw|plot)] rule {rule} with a random (start|first row|start row|beginning)"])
@@ -99,7 +99,7 @@ pub const AREA: Area = Area::new("automata", "Rules at work, step by step", &[
         .ask(&["[(show me|show|play|simulate|run)] [(a|the)] turing machine [simulator]", "[(show me|show|play|simulate|run)] [(a|the)] turing machine [(for|with|rules)] {machine}", "[(show me|show|play|simulate|run)] [(a|the)] {machine} turing machine", "[(show|play|simulate|run)] [the] [turing machine] {machine} on [the tape] {tape}"])
         .examples(&[("turing machine for binary increment", "Manipulate[TuringAt[\"binary increment\", \"1011\", t], {{t, 0, \"step\"}, 0, 8, 1}]"), ("show the turing machine busy beaver 3", "TuringMachine[\"busy beaver 3\"]"), ("TuringMachine[\"binary increment\", \"abc\"]", "refused reads the sign a")]),
     Entry::run("TuringAt[machine: TuringProgram, tape: TuringTape, step: Integer] -> Drawing", "tape, head and state of a Turing machine after so many steps", Exact, turing::at).cite(BEAVER)
-        .examples(&[("TuringAt[\"busy beaver 2\", \"\", 6][[1, 8]]", "{\"text\", {3.5, 0.5}, \"1\", \"ink\", 0}"), ("TuringAt[\"busy beaver 2\", \"\", 6][[2, -1, 2, 2]]", "{\"t\" -> 6, \"s\" -> \"H\", \"rule\" -> \"no rule for 1: it stops here\", \"w\" -> \"1111\"}")]),
+        .examples(&[("TuringAt[\"busy beaver 2\", \"\", 6][[1, 2]]", "{\"text\", {0.5, 0.5}, \"0\", \"dim\", 0}"), ("TuringAt[\"busy beaver 2\", \"\", 6][[1, 8]]", "{\"text\", {3.5, 0.5}, \"1\", \"ink\", 0}"), ("TuringAt[\"busy beaver 2\", \"\", 6][[2, -1, 2, 2]]", "{\"t\" -> 6, \"s\" -> \"H\", \"rule\" -> \"no rule for 1: it stops here\", \"w\" -> \"1111\"}")]),
     Entry::run("TuringResult[machine: TuringProgram, tape: TuringTape = Automatic] -> List", "a Turing machine run to its end: how many steps it took and what stands on the tape", Exact, turing::result).cite(BEAVER)
         .ask(&["(result|output|end) of [the] turing machine {machine} [on] [the tape] {tape}", "how many steps does [the] [turing machine] {machine} (take|make|need)"])
         .examples(&[("how many steps does busy beaver 4 take", "{\"steps\" -> 107, \"signs that are not empty\" -> 13, \"tape\" -> \"10111111111111\"}"), ("TuringResult[\"binary increment\", \"111\"]", "{\"steps\" -> 8, \"signs that are not empty\" -> 4, \"tape\" -> \"1000\"}"), ("TuringResult[\"A 0 -> 0 R A\"]", "refused had not stopped")]),
@@ -117,7 +117,7 @@ pub const AREA: Area = Area::new("automata", "Rules at work, step by step", &[
     Entry::run("LSystem[system: GrowingWord = \"fractal plant\"] -> Any", "an L-system as a film: every letter of a word is replaced at once, again and again, and the word is drawn", Exact, grow::play).cite(GROW)
         .cards(&[("The words", "LSystemWords[system, 3]")])
         .ask(&["[(show me|show|draw|plot)] [(a|an|the)] (l-system|l system|lindenmayer system)", "[(show me|show|draw|plot)] [(a|an|the)] (l-system|l system|lindenmayer system) [(for|of)] [(a|the)] {system}", "[(show me|show|draw|plot)] [(a|the)] {system} [as] [(a|an)] (l-system|l system|lindenmayer system)"])
-        .examples(&[("l-system for the dragon curve", "Manipulate[LSystemPicture[\"dragon curve\", n], {{n, 0, \"times replaced\"}, 0, 12, 1}]"), ("LSystem[\"algae\"]", "{\"A\", \"AB\", \"ABA\", \"ABAAB\", \"ABAABABA\", \"ABAABABAABAAB\", \"ABAABABAABAABABAABABA\", \"ABAABABAABAABABAABABAABAABABAABAAB\", \"ABAABABAABAABABAABABAABAABABAABAABABAABABAABAABABAABABA\"}")]),
+        .examples(&[("l-system for the dragon curve", "Manipulate[LSystemPicture[\"dragon curve\", n], {{n, 6, \"times replaced\"}, 0, 12, 1}]"), ("LSystem[\"algae\"]", "{\"A\", \"AB\", \"ABA\", \"ABAAB\", \"ABAABABA\", \"ABAABABAABAAB\", \"ABAABABAABAABABAABABA\", \"ABAABABAABAABABAABABAABAABABAABAAB\", \"ABAABABAABAABABAABABAABAABABAABAABABAABABAABAABABAABABA\"}")]),
     Entry::means("FractalPlant[] -> Any", "a plant that grows by an L-system", "LSystem[\"fractal plant\"]").cite(GROW).ask(&["[(show me|show|draw|grow)] [a] fractal (plant|weed)"]).examples(&[("fractal plant", "LSystem[\"fractal plant\"]")]),
     Entry::means("FractalTree[] -> Any", "a tree that branches in two again and again, by an L-system", "LSystem[\"binary tree\"]").cite(GROW).ask(&["[(show me|show|draw|grow)] [a] (fractal tree|fractal binary tree|binary fractal tree)"]).examples(&[("draw a fractal tree", "LSystem[\"binary tree\"]")]),
     Entry::run("LSystemPicture[system: GrowingWord, times: Integer] -> Drawing", "the drawing of an L-system after so many replacements", Exact, grow::picture).cite(GROW)
@@ -147,10 +147,17 @@ pub const AREA: Area = Area::new("automata", "Rules at work, step by step", &[
     Entry::run("CompareSorting[list: SortItems = {5, 2, 8, 1, 9, 3, 7, 4, 6, 10}] -> Tabular", "how many comparisons and moves each sorting method needs for a list", Exact, sorting::compare).cite(TRIED)
         .ask(&["compare [the] (sorting algorithms|sorting methods|sort algorithms) [(on|for|with)] {list}", "compare (sorting algorithms|sorting methods|sort algorithms)"])
         .examples(&[("CompareSorting[{4, 3, 2, 1}]", "Tabular[{\"method\" -> {\"bubble sort\", \"insertion sort\", \"selection sort\", \"quicksort\", \"merge sort\", \"heap sort\"}, \"comparisons\" -> {6, 6, 6, 6, 4, 6}, \"moves\" -> {6, 6, 2, 2, 8, 4}}]")]),
+    Entry::means("CompareTwoSorts[first: SortMethod, second: SortMethod, list: SortItems = {5, 2, 8, 1, 9, 3, 7, 4, 6, 10}] -> Tabular", "two sorting methods beside the others: how many comparisons and moves each needs", "CompareSorting[list]").cite(TRIED)
+        .ask(&["compare {first} (and|with|to) {second} (on|for|with) {list}", "compare {first} (and|with|to) {second}", "{first} (vs|versus) {second}", "is {first} faster than {second}"])
+        .examples(&[("compare bubble sort and quicksort on 4, 3, 2, 1", "CompareSorting[{4, 3, 2, 1}]")]),
     Entry::run("SearchBySteps[list: SortItems, wanted: SearchedThing, method: SearchMethod = \"binary search\"] -> List", "where something stands in a list, found by halving or one after the other, with every look", Exact, sorting::find).cite(TRIED)
         .cards(&[("Step by step", "SearchFilm[list, wanted, method]")])
-        .ask(&["[(show|do|run|explain|simulate|visualize|visualise)] {method} for {wanted} in {list}", "[(show|do|run|explain)] {method} in {list} for {wanted}", "binary search for {wanted} (in|among) {list}"])
+        .ask(&["[(show|do|run|explain|simulate|visualize|visualise)] {method} for {wanted} in {list}", "[(show|do|run|explain)] {method} in {list} for {wanted}", "binary search for {wanted} (in|among) {list}", "{wanted} in {list} (using|with|by) binary search"])
         .examples(&[("binary search for 7 in 1, 3, 5, 7, 9, 11", "{\"place\" -> 4, \"looks\" -> 3}"), ("linear search for 5 in 9, 5, 1", "{\"place\" -> 2, \"looks\" -> 2}"), ("SearchBySteps[{1, 3, 5}, 4]", "{\"place\" -> \"not in the list\", \"looks\" -> 2}")]),
+    Entry::means("SearchExample[method: SearchMethod] -> List", "halving, or looking at one after the other, on eight numbers", "SearchBySteps[{2, 3, 5, 7, 11, 13, 17, 19}, 13, method]").cite(TRIED)
+        .cards(&[("Step by step", "SearchFilm[{2, 3, 5, 7, 11, 13, 17, 19}, 13, method]")])
+        .ask(&["{method} (example|step by step|animation|visualization|visualisation|demo|algorithm|explained)", "(how does|show me|show|explain|visualize|visualise|animate) {method} [work]"])
+        .examples(&[("how does binary search work", "{\"place\" -> 6, \"looks\" -> 2}")]),
     Entry::run("SearchFilm[list: SortItems, wanted: SearchedThing, method: SearchMethod = \"binary search\"] -> Any", "a search as a film", Exact, sorting::search_film).cite(TRIED)
         .examples(&[("SearchFilm[{1, 3, 5}, 5]", "Manipulate[SearchAt[{1, 3, 5}, 5, \"binary search\", k], {{k, 0, \"look\"}, 0, 2, 1}]")]),
     Entry::run("SearchAt[list: SortItems, wanted: SearchedThing, method: SearchMethod, look: Integer] -> Drawing", "a search after so many looks; what is out is crossed", Exact, sorting::search_at).cite(TRIED)
@@ -159,7 +166,7 @@ pub const AREA: Area = Area::new("automata", "Rules at work, step by step", &[
         .ask(&["[(show me|show|play|run)] [the] (sieve of eratosthenes|eratosthenes sieve|prime sieve) [(up to|to|for)] {last}", "[(show me|show|play|run)] [the] (sieve of eratosthenes|eratosthenes sieve|prime sieve)"])
         .examples(&[("sieve of eratosthenes up to 50", "Manipulate[SieveAt[50, k], {{k, 0, \"round\"}, 0, 4, 1}]"), ("SieveFilm[1000]", "refused from 4 to 200")]),
     Entry::run("SieveAt[last: Integer, round: Integer] -> Drawing", "the sieve of Eratosthenes after so many primes", Exact, sorting::sieve_at).cite("Euclid's definition of a prime; compared with PrimeQ in the tests of this area")
-        .examples(&[("SieveAt[4, 1][[1, 3]]", "{\"text\", {1.5, 0.5}, \"2\", \"ink\", 0}"), ("SieveAt[30, 3][[2, -1, 2, 2]]", "{\"k\" -> 3, \"said\" -> \"Multiples of 5 from 25 on are crossed out. What is left is prime\", \"n\" -> 10}")]),
+        .examples(&[("SieveAt[4, 1][[1, 1]]", "{\"text\", {0.5, 0.5}, \"1\", \"dim\", 0}"), ("SieveAt[4, 1][[1, 3]]", "{\"text\", {1.5, 0.5}, \"2\", \"ink\", 0}"), ("SieveAt[30, 3][[2, -1, 2, 2]]", "{\"k\" -> 3, \"said\" -> \"Multiples of 5 from 25 on are crossed out. What is left is prime\", \"n\" -> 10}")]),
 
     // ---------- random walks ----------
     Entry::run("RandomWalk[steps: Integer = 200, dimensions: Integer = 2, run: Integer = 1] -> Any", "a random walk as a film: every step goes to a side that chance picks", Exact, walk::play).cite(WALKS)
@@ -205,7 +212,7 @@ pub const AREA: Area = Area::new("automata", "Rules at work, step by step", &[
         .examples(&[("SmallestMachineTable[\"ab\"]", "Tabular[{\"state\" -> {\"0\", \"1\", \"2\", \"lost\"}, \"reads a\" -> {\"1\", \"lost\", \"lost\", \"lost\"}, \"reads b\" -> {\"lost\", \"2\", \"lost\", \"lost\"}, \"word may end here\" -> {\"no\", \"no\", \"yes\", \"no\"}}]")]),
     Entry::run("MachineFits[pattern: SignPattern, word: SignWord] -> Truth", "does a word fit a pattern? Read sign by sign by its smallest machine", Exact, states::fits).cite(MACHINES)
         .cards(&[("Step by step", "MachineFilm[pattern, word]")])
-        .ask(&["does [the] machine for {pattern} accept {word}", "does [the] (automaton|dfa) for {pattern} accept {word}", "is {word} accepted by [the] (machine|automaton|dfa) for {pattern}"])
+        .ask(&["does [the] machine for {pattern} accept {word}", "does [the] (regex|regular expression) {pattern} (match|accept|fit) {word}", "does [the] (automaton|dfa) for {pattern} accept {word}", "is {word} accepted by [the] (machine|automaton|dfa) for {pattern}"])
         .examples(&[("does the machine for (ab)* accept abab", "True"), ("MachineFits[\"(ab)*\", \"aba\"]", "False")]),
     Entry::run("MachineFilm[pattern: SignPattern, word: SignWord] -> Any", "a machine reading a word sign by sign, as a film", Exact, states::play).cite(MACHINES)
         .examples(&[("MachineFilm[\"(ab)*\", \"ab\"]", "Manipulate[MachineAt[\"(ab)*\", \"ab\", k], {{k, 0, \"signs read\"}, 0, 2, 1}]")]),

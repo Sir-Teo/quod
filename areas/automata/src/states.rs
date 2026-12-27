@@ -246,6 +246,8 @@ pub fn smallest(t: &str, more: &[char]) -> Option<Automaton> {
     let mut k = 0;
     let of = |c: usize| class.iter().position(|x| *x == c).unwrap_or(0);
     while k < order.len() { for j in &next[of(order[k])] { if !order.contains(&class[*j]) { order.push(class[*j]) } } k += 1 }
+    // The state from which no word fits any more goes to the end
+    if let Some(k) = (1..order.len()).find(|k| { let s = of(order[*k]); !good[s] && next[s].iter().all(|j| class[*j] == order[*k]) }) { let c = order.remove(k); order.push(c) }
     let number = |c: usize| order.iter().position(|x| *x == c).unwrap_or(0);
     Some(Automaton { next: order.iter().map(|c| next[of(*c)].iter().map(|j| number(class[*j])).collect()).collect(), good: order.iter().map(|c| good[of(*c)]).collect(), signs })
 }

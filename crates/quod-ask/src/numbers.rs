@@ -1491,29 +1491,6 @@ fn spelling(t: &str) -> Option<Found> {
     }
     None
 }
-fn arrangements(t: &str) -> Option<Found> {
-    try_fit(t, &["(in) how many (different|distinct) ways (are|can) (there) (you|i|we) (to|be) arrange|rearrange|arranged|order|permute (the) (letters) (of|in) (the) (word) *", "how many arrangements|anagrams|permutations (are) (there) (does) (of|in) (the) (letters) (of|in) (the) (word) * (have)", "(number) (of) anagrams of *", "(in) how many (different|distinct) ways can (the) (letters) (of|in) (the) (word) * be arranged|rearranged", "how many (different|distinct) words (are|can) (there) (be) (made|formed) (from|of|with|out-of) (all) (the) letters of|in (the) (word) *", "how many (different|distinct) words can (be) (you|i|we) make|form|made|formed from|of|with|out-of all (the) letters of|in (the) (word) *"], |c| {
-        let w = c[0].trim_matches(['"', '\'']);
-        if w.len() < 2 || !w.chars().all(|c| c.is_ascii_alphabetic()) || w.len() > 40 {
-            return None;
-        }
-        let w = w.to_uppercase();
-        let mut n: Vec<(char, u64)> = vec![];
-        for c in w.chars() {
-            match n.iter_mut().find(|x| x.0 == c) {
-                Some(x) => x.1 += 1,
-                None => n.push((c, 1)),
-            }
-        }
-        let same = n.iter().fold(int(1), |p, x| p * Int::factorial(x.1));
-        let v = Int::factorial(w.len() as u64) / same;
-        let below: Vec<String> = n.iter().filter(|x| x.1 > 1).map(|x| format!("{}!", x.1)).collect();
-        let sum = if below.is_empty() { format!("{}! = {v}", w.len()) } else { format!("{}!/({}) = {v}", w.len(), below.join("*")) };
-        let mut p = number_answer(format!("different arrangements of the letters of {w}"), "Arrangements", &Expr::int(v), "Counted exactly: all orders, divided by the orders of equal letters");
-        p = p.steps(vec![Step::words(format!("{} letters: {}", w.len(), n.iter().map(|x| format!("{} times {}", x.1, x.0)).collect::<Vec<_>>().join(", "))), Step::new("Divide the orders of all letters by the orders of equal ones", sum)]);
-        Some(p)
-    })
-}
 /// The number that gives 1 with a, modulo m, by Euclid's algorithm.
 pub fn inverse(a: &Int, m: &Int) -> Option<Found> {
     if a.is_neg() || *m < int(2) {
@@ -1546,7 +1523,7 @@ pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
     if let Some(f) = clock_sum(t).or_else(|| dice(t)).or_else(|| in_proportion(t)) {
         return Some(Ok(f));
     }
-    let f = bases(t).or_else(|| named(t)).or_else(|| rounding(t)).or_else(|| forms(t)).or_else(|| measures(t)).or_else(|| sharing(t)).or_else(|| factors(t)).or_else(|| primes(t)).or_else(|| long_division(t)).or_else(|| comparing(t)).or_else(|| arrangements(t)).or_else(|| spelling(t));
+    let f = bases(t).or_else(|| named(t)).or_else(|| rounding(t)).or_else(|| forms(t)).or_else(|| measures(t)).or_else(|| sharing(t)).or_else(|| factors(t)).or_else(|| primes(t)).or_else(|| long_division(t)).or_else(|| comparing(t)).or_else(|| spelling(t));
     match f {
         Some(f) => Some(Ok(f)),
         None => sequences(t),

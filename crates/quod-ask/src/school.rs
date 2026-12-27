@@ -373,7 +373,6 @@ pub fn rephrase(t: &str) -> Vec<String> {
         ("what do|would (you|i|we) get|have if|when (you|i|we) *", ""),
         ("(collect|combine|group) like terms (in|of) *", "simplify"),
         ("(collect|combine|gather) (the) like terms (in|of) *", "simplify"),
-        ("(what) (is) (the) (number) (of) permutations of * (things|objects|elements|items|people|letters)", "!"),
         ("free fall for|during|of *", "fall for"),
         ("markup|mark-up (percentage|percent) from * to *", "percent change from"),
         ("(what) (is) (the) unit price of|for * for|at *", "each"),

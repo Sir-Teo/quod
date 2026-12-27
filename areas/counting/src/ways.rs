@@ -374,6 +374,12 @@ pub fn is_repeat(e: &Expr) -> bool {
 pub fn is_rest(e: &Expr) -> bool {
     e.is_sym("None") || wholes(e).is_some_and(|v| matches!(v[..], [m, r] if (1..=1000).contains(&m) && (0..m).contains(&r)))
 }
+pub fn read_rest(t: &str) -> Option<Expr> {
+    match t { "even" => Some(Expr::ints(vec![2, 0])), "odd" => Some(Expr::ints(vec![2, 1])), _ => Some(Expr::ints(vec![crate::read::number(t.strip_prefix("divisible by ")?)?, 0])).filter(is_rest) }
+}
+pub fn said_rest(e: &Expr) -> String {
+    match wholes(e).as_deref() { Some([2, 0]) => "even".into(), Some([2, 1]) => "odd".into(), Some([m, 0]) => format!("divisible by {m}"), Some([m, r]) => format!("{r} more than a multiple of {m}"), _ => "of any sort".into() }
+}
 pub fn numbers_of_digits(cx: &mut Cx, a: &[Expr]) -> R {
     let n = whole(cx, &a[0], 1, 100, "How many digits the number has")?;
     let all: Vec<i64> = (0..10).collect();

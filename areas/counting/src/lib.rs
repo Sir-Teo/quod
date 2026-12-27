@@ -25,16 +25,18 @@ const HOOK: &str = "Wikipedia, Hook length formula (Frame, Robinson and Thrall, 
 pub const AREA: Area = Area::new("counting", "In how many ways", &[
     // ---------- what people type ----------
     Entry::kind("WaysQuestion", "a question that begins with how many ways, or that asks how many teams, codes or handshakes there are", read::is_sentence).read(read::sentence)
-        .only("choose|ncr|npr|ways|committee|topping|scoop|outfit|men&women|boys&girls|many&orders|handshake|shake hands|shook hands|clink|arrange|permutation|combinations|many&committee|many&team|many&group|many&password|many&code|many&plate|many&pin|many&digit&number|many&string|many&word|many&outfit|many&meal|many&menu|many&subset|many&necklace|many&bracelet|many&path|many&route|sure|certain|guarantee|largest number|derangement|own ")
+        .only("seating|largest amount|cant|can't|paths|routes|neighbo|sock|secret santa|topping|envelope|order&hang|choose|combination|nobody gets|identical|hand out|distribute|password|catch|ncr|npr|ways|committee|topping|scoop|outfit|men&women|boys&girls|many&orders|handshake|shake hands|shook hands|clink|arrange|permutation|combinations|many&committee|many&team|many&group|many&password|many&code|many&plate|many&pin|many&digit&number|many&string|many&word|many&outfit|many&meal|many&menu|many&subset|many&necklace|many&bracelet|many&path|many&route|sure|certain|guarantee|largest number|derangement|own ")
         .samples(&[("how many ways can 5 people sit in a row", "ArrangementCount[5]")]),
     Entry::kind("LetterRow", "a word whose letters are put in another order", ways::is_letters).read(ways::word).samples(&[("BANANA", "\"BANANA\""), ("level", "\"level\"")]),
     Entry::kind("GroupPicks", "how many are taken of how many, for each group: {{2, 5}, {3, 6}}", ways::is_pairs).read(ways::read_pairs).said(ways::said_pairs).samples(&[("2 out of 5 and 3 out of 6", "{{2, 5}, {3, 6}}"), ("4 out of 10", "{{4, 10}}")]),
     Entry::kind("CodePlaces", "how many places of a code have how many signs each: {{3, 26}, {3, 10}}", ways::is_pairs).read(ways::read_pairs).said(ways::said_places).samples(&[("3 places of 26 signs and 3 places of 10 signs", "{{3, 26}, {3, 10}}"), ("4 places of 10 signs", "{{4, 10}}")]),
     Entry::kind("GroupSizes", "a list of whole numbers: 3, 4 and 2", |e| ways::wholes(e).is_some_and(|v| !v.is_empty() && v.iter().all(|n| *n >= 0))).read(ways::read_sizes).said(ways::said_sizes).samples(&[("3, 4 and 2", "{3, 4, 2}"), ("5, 5", "{5, 5}")]),
     Entry::kind("FewPeople", "from how many to how many: {1, 3}", |e| ways::wholes(e).is_some_and(|v| v.len() == 2 && 0 <= v[0] && v[0] <= v[1])).read(|t| { let (a, b) = t.split_once(" to ")?; Some(quod_expr::Expr::ints(vec![read::number(a)?, read::number(b)?])) }).said(|e| { let v = ways::wholes(e).unwrap_or_default(); format!("{} to {}", v[0], v[1]) }).samples(&[("1 to 3", "{1, 3}"), ("0 to 2", "{0, 2}")]),
-    Entry::kind("DigitSet", "the digits that may be used, {1, 2, 3}, or All", |e| e.is_sym("All") || ways::wholes(e).is_some_and(|v| !v.is_empty())).samples(&[("", "{1, 2, 3}"), ("", "All")]),
-    Entry::kind("MayRepeat", "True, False, or Automatic if the question does not say it", ways::is_repeat).samples(&[("", "True"), ("", "False")]),
-    Entry::kind("RestTest", "what is left when a number is divided: {2, 0} for even, {2, 1} for odd, or None", ways::is_rest).samples(&[("", "{2, 0}"), ("", "None")]),
+    Entry::kind("DigitSet", "the digits that may be used, {1, 2, 3}, or All", |e| e.is_sym("All") || ways::wholes(e).is_some_and(|v| !v.is_empty())).read(ways::read_sizes).said(ways::said_sizes).samples(&[("1, 2 and 3", "{1, 2, 3}"), ("0 and 1", "{0, 1}")]),
+    Entry::kind("MayRepeat", "True, False, or Automatic if the question does not say it", ways::is_repeat).read(|t| match t { "with repetition" => Some(quod_expr::Expr::bool(true)), "without repetition" => Some(quod_expr::Expr::bool(false)), _ => None }).said(|e| if e.is_sym("False") { "without repetition" } else { "with repetition" }.into()).samples(&[("with repetition", "True"), ("without repetition", "False")]),
+    Entry::kind("RestTest", "what is left when a number is divided: {2, 0} for even, {2, 1} for odd, or None", ways::is_rest).read(ways::read_rest).said(ways::said_rest).samples(&[("even", "{2, 0}"), ("odd", "{2, 1}"), ("divisible by 5", "{5, 0}")]),
+    Entry::kind("EverybodyGets", "True if nobody may go away with nothing, else False", |e| e.is_sym("True") || e.is_sym("False")).read(|t| (t == "nobody without one").then(|| quod_expr::Expr::bool(true))).said(|_| "nobody without one".into()).samples(&[("nobody without one", "True")]),
+    Entry::kind("TurnedOver", "True for bracelets, which can be turned over, False for necklaces", |e| e.is_sym("True") || e.is_sym("False")).read(|t| (t == "that can be turned over").then(|| quod_expr::Expr::bool(true))).said(|_| "that can be turned over".into()).samples(&[("that can be turned over", "True")]),
     Entry::kind("CoinSet", "coins or stamps: quarters, dimes and nickels; 1, 2 and 5; or USD, EUR, GBP for all of them", money::is_coins).read(money::read_coins).said(money::said_coins).samples(&[("quarters, dimes and nickels", "{25, 10, 5}"), ("1, 2 and 5", "{1, 2, 5}")]),
     Entry::kind("PartWish", "what the parts have to be: distinct, odd, 3 parts, at most 3 parts", parts::is_wish).read(parts::read_wish).said(parts::said_wish).samples(&[("distinct parts", "\"distinct\""), ("odd parts", "\"odd\""), ("3 parts", "\"exactly\" -> 3"), ("at most 3 parts", "\"at most\" -> 3")]),
     Entry::kind("YoungShape", "rows that do not grow: 4, 2, 1", parts::is_shape).read(parts::read_shape).said(parts::said_shape).samples(&[("4, 2, 1", "{4, 2, 1}"), ("3 + 3 + 1", "{3, 3, 1}")]),
@@ -102,7 +104,7 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
         .ask(&["choices of one from each of {sorts}"])
         .examples(&[("3 shirts, 4 pants and 2 hats how many outfits", "24"), ("how many meals from a menu with 3 starters, 5 mains and 2 desserts", "30"), ("OneOfEach[{3, 4}]", "12")]),
     Entry::run("EqualTeams[people: Integer, teams: Integer] -> Integer", "in how many ways people can be split into teams of the same size without names", Exact, ways::equal_teams).cite(ALL)
-        .ask(&["(number of|how many) ways to split {people} people into {teams} equal (teams|groups)"])
+        .ask(&["(number of|how many) ways to split {people} people into {teams} equal (teams|groups)", "(split|divide) {people} (people|players|students|children|kids) into {teams} equal (teams|groups) how many ways", "how many ways (are there|) to (split|divide) {people} (people|players|students|children|kids) into {teams} equal (teams|groups)"])
         .examples(&[("how many ways to split 10 people into 2 teams", "126"), ("how many ways to divide 12 people into groups of 4", "5775"), ("how many ways to put 8 players into pairs", "105"), ("EqualTeams[10, 3]", "refused of the same size")]),
     Entry::run("TeamSplits[sizes: GroupSizes] -> Integer", "in how many ways people can be split into teams of given sizes", Exact, ways::teams).cite(ALL)
         .ask(&["ways to split people into teams of {sizes}"])
@@ -110,10 +112,10 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
 
     // ---------- codes and numbers ----------
     Entry::run("CodeCount[places: CodePlaces, repeat: MayRepeat = True] -> Integer", "how many codes, PINs or number plates there are with so many places of each sort", Exact, ways::codes).cite("the rule of the product: definition")
-        .ask(&["number of codes with {places}"])
+        .ask(&["number of codes with {places}", "number of codes {repeat} with {places}"])
         .examples(&[("how many 4 digit pins are there", "10000"), ("how many license plates with 3 letters and 3 digits", "17576000"), ("how many codes with 8 lowercase letters", "208827064576"), ("how many 3 letter codes without repetition", "15600"), ("CodeCount[{{2, 26}, {2, 10}}, False]", "58500")]),
     Entry::run("DigitNumbers[digits: Integer, from: DigitSet = All, repeat: MayRepeat = Automatic, test: RestTest = None] -> Any", "how many whole numbers have so many digits, made of some digits, with or without one of them coming again", Exact, ways::numbers_of_digits).cite(ALL)
-        .ask(&["how many {digits} digit numbers are there"])
+        .ask(&["how many {digits} digit numbers are there", "{digits} digit numbers {repeat}", "{digits} digit numbers of the digits {from}", "{digits} digit numbers of the digits {from} {repeat}", "{digits} digit numbers that are {test}", "{digits} digit numbers {repeat} that are {test}", "{digits} digit numbers of the digits {from} {repeat} that are {test}", "{digits} digit numbers of the digits {from} that are {test}"])
         .examples(&[("how many 3 digit numbers with different digits", "648"), ("how many 4 digit numbers are there", "9000"), ("how many 3 digit numbers can be formed from the digits 1, 2, 3, 4, 5 without repetition", "60"), ("how many 3 digit numbers can be made with the digits 1, 2, 3", "{\"digits may be used again\" -> 27, \"every digit at most once\" -> 6}"), ("how many even 3 digit numbers with different digits", "328"), ("DigitNumbers[2, {1, 1}]", "refused stands twice")]),
 
     // ---------- pairs, sharing, being sure ----------
@@ -126,17 +128,17 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
     Entry::run("ShareAlike[things: Integer, people: Integer, least: Integer = 0] -> Integer", "in how many ways things that are all alike can be shared, where only how many everybody gets counts", Exact, ways::share_alike).cite(ALL)
         .ask(&["ways to share {things} identical things among {people} people [with at least {least} each]"])
         .examples(&[("how many ways to give 10 identical candies to 3 children", "66"), ("how many ways to put 10 identical balls into 3 boxes with at least one each", "36"), ("ShareAlike[10, 3, 2]", "15"), ("ShareAlike[2, 3, 1]", "0")]),
-    Entry::run("ShareDifferent[things: Integer, people: Integer, everybody: Truth = False] -> Integer", "in how many ways different things can be given to people, also so that everybody gets something", Exact, ways::share_different).cite(ALL)
-        .ask(&["ways to give {things} different things to {people} people"])
+    Entry::run("ShareDifferent[things: Integer, people: Integer, everybody: EverybodyGets = False] -> Integer", "in how many ways different things can be given to people, also so that everybody gets something", Exact, ways::share_different).cite(ALL)
+        .ask(&["ways to give {things} different things to {people} people", "ways to give {things} different things to {people} people and {everybody}"])
         .examples(&[("how many ways to give 5 different gifts to 3 children", "243"), ("ShareDifferent[5, 3, True]", "150"), ("ShareDifferent[2, 3, True]", "0")]),
-    Entry::run("ShareWays[things: Integer, people: Integer, everybody: Truth = False] -> List", "sharing out things if nobody said whether they are alike: both numbers", Exact, ways::share_either).cite(ALL)
-        .ask(&["ways to share {things} things among {people} people"])
+    Entry::run("ShareWays[things: Integer, people: Integer, everybody: EverybodyGets = False] -> List", "sharing out things if nobody said whether they are alike: both numbers", Exact, ways::share_either).cite(ALL)
+        .ask(&["ways to share {things} things among {people} people", "ways to share {things} things among {people} people and {everybody}"])
         .examples(&[("how many ways to give 10 candies to 3 children", "{\"the things are all alike\" -> 66, \"the things are all different\" -> 59049}"), ("ShareWays[4, 2, True]", "{\"the things are all alike\" -> 3, \"the things are all different\" -> 14}")]),
     Entry::run("DrawsToBeSure[colours: Integer, wanted: Integer = 2] -> Integer", "how many socks or balls have to be drawn in the dark until so many of one colour are certain", Exact, ways::to_be_sure).cite(ALL)
         .ask(&["draws to be sure of {wanted} of one of {colours} (colours|colors)"])
         .examples(&[("how many socks of 4 colours do I need to be sure of a pair", "5"), ("DrawsToBeSure[3, 4]", "10"), ("DrawsToBeSure[1, 1]", "1")]),
-    Entry::run("RingColourings[beads: Integer, colours: Integer, turnover: Truth = False] -> Integer", "how many different necklaces there are with beads in some colours, or bracelets, which can be turned over as well", Exact, ways::beads).cite("Wikipedia, Burnside's lemma, read on 27 December 2026; all small rings are written out in the tests of this area")
-        .ask(&["(number of|how many) necklaces (with|of) {beads} beads (in|and|of) {colours} (colours|colors)"])
+    Entry::run("RingColourings[beads: Integer, colours: Integer, turnover: TurnedOver = False] -> Integer", "how many different necklaces there are with beads in some colours, or bracelets, which can be turned over as well", Exact, ways::beads).cite("Wikipedia, Burnside's lemma, read on 27 December 2026; all small rings are written out in the tests of this area")
+        .ask(&["(number of|how many) necklaces (with|of) {beads} beads (in|and|of) {colours} (colours|colors)", "necklaces with {beads} beads in {colours} colours {turnover}"])
         .examples(&[("how many necklaces with 6 beads in 2 colours", "14"), ("how many bracelets with 6 beads in 2 colours", "13"), ("RingColourings[3, 3]", "11"), ("RingColourings[0, 3]", "refused from 1 to 1000")]),
     Entry::run("DivisibleCount[last: Integer, by: DivisorList, how: DivisorTest = \"any\", but: List = {}, first: Integer = 1] -> Integer", "how many whole numbers up to a limit are divisible by one of several numbers, by all or by none", Exact, rule::divisible_count).cite(ALL)
         .ask(&["how many [(whole|natural|)] [(numbers|integers)] (up to|from 1 to|between 1 and|below or equal to) {last} [(are|is)] divisible by {by}", "numbers (up to|from 1 to) {last} [that are] divisible by {by}"])
@@ -177,7 +179,7 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
         .ask(&["lattice paths with {right} right and {up} up through {point}"])
         .examples(&[("how many paths from (0,0) to (4,4) through (2,2)", "36"), ("GridPathsThrough[4, 3, {5, 1}]", "refused lie in the grid")]),
     Entry::run("GridPathsPicture[right: Integer, up: Integer, closed: ClosedCrossings = {}] -> Drawing", "a grid with the number of ways to every crossing; the far corner can be pulled", Exact, paths::grid_picture).cite(ALL)
-        .examples(&[("Head[GridPathsPicture[4, 3]]", "Drawing"), ("GridPathsPicture[1, 1][[1, 9]]", "{\"text\", {1.08, 1.22}, \"2\", \"ink\", 1}"), ("GridPathsPicture[2, 1][[1, -1]]", "{\"text\", {2.08, 1.22}, \"3\", \"ink\", 1}"), ("GridPathsPicture[2, 1][[2, -1, 2, 2]]", "{\"w\" -> 2, \"h\" -> 1, \"n\" -> 3}"), ("GridPathsPicture[30, 3]", "refused from 1 to 12")]),
+        .examples(&[("Head[GridPathsPicture[4, 3]]", "Drawing"), ("GridPathsPicture[1, 1][[1, 6]]", "{\"text\", {0.08, 0.22}, \"1\", \"ink\", 1}"), ("GridPathsPicture[1, 1][[1, 9]]", "{\"text\", {1.08, 1.22}, \"2\", \"ink\", 1}"), ("GridPathsPicture[2, 1][[1, -1]]", "{\"text\", {2.08, 1.22}, \"3\", \"ink\", 1}"), ("GridPathsPicture[2, 1][[2, -1, 2, 2]]", "{\"w\" -> 2, \"h\" -> 1, \"n\" -> 3}"), ("GridPathsPicture[30, 3]", "refused from 1 to 12")]),
     Entry::run("DiagonalPaths[n: Integer] -> Integer", "how many ways through a square grid never cross the diagonal (Catalan numbers)", Exact, paths::below_diagonal).cite(ALL)
         .ask(&["(how many|number of) (paths|dyck paths) in (a|an) {n} by {n} grid (stay below|do not cross|that do not cross|that stay below) the diagonal", "(how many|number of) dyck paths of (order|semilength) {n}"])
         .examples(&[("how many dyck paths of order 4", "14"), ("DiagonalPaths[3]", "5")]).laws(&["DiagonalPaths[Min[Abs[n], 100]] == CatalanNumber[Min[Abs[n], 100]]"]),
@@ -220,7 +222,7 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
     Entry::run("YoungTableauCount[shape: YoungShape] -> Integer", "in how many ways the numbers 1, 2, 3 ... fill the boxes of a shape so that rows and columns grow", Exact, parts::tableau_count).cite(HOOK)
         .cards(&[("Hook lengths", "HookLengthPicture[shape]"), ("All of them", "YoungTableaux[shape]")])
         .ask(&["(number of|how many|) (young tableaux|standard young tableaux|standard tableaux|tableaux) (of|with) [the] (shape|form) {shape}"])
-        .examples(&[("young tableaux of shape 4, 2, 1", "35"), ("YoungTableauCount[{3, 3, 3}]", "42"), ("YoungTableauCount[{1, 2}]", "refused rows that do not grow")]),
+        .examples(&[("young tableaux of shape 4, 2, 1", "35"), ("YoungTableauCount[{3, 3, 3}]", "42"), ("YoungTableauCount[{1, 2}]", "refused do not grow")]),
     Entry::run("YoungTableaux[shape: YoungShape] -> List", "all these fillings, row by row", Exact, parts::tableaux).cite(HOOK)
         .ask(&["(list|show) all (young tableaux|standard young tableaux|standard tableaux) of shape {shape}"])
         .examples(&[("list all young tableaux of shape 2, 2", "{{{1, 2}, {3, 4}}, {{1, 3}, {2, 4}}}"), ("Length[YoungTableaux[{3, 2, 1}]]", "16"), ("YoungTableaux[{6, 6, 6}]", "refused too many")]),
