@@ -26,7 +26,7 @@ fn atom(t: &str) -> Option<Atom> {
 /// "all men are mortal" for one of them: if it is a man, it is mortal
 fn general(t: &str) -> Option<(String, String, bool)> {
     let (r, deny) = ["all ", "every ", "each "].iter().find_map(|p| t.strip_prefix(p)).map(|r| (r, false)).or_else(|| t.strip_prefix("no ").map(|r| (r, true)))?;
-    let (a, b) = r.split_once(" are ").or_else(|| r.split_once(" is ")).map(|(a, b)| (a, b.to_string())).or_else(|| r.split_once(" can ").map(|(a, b)| (a, format!("able to {b}"))))?;
+    let (a, b) = r.split_once(" are ").or_else(|| r.split_once(" is ")).map(|(a, b)| (a, b.to_string())).or_else(|| r.split_once(" can ").map(|(a, b)| (a, format!("able to {b}")))).or_else(|| r.split_once(" have ").or_else(|| r.split_once(" has ")).map(|(a, b)| (a, format!("having {b}"))))?;
     let b = b.as_str();
     let (a, b) = (atom(a)?, atom(b)?);
     (!a.1).then(|| (a.0.join(" "), b.0.join(" "), deny != b.1))
@@ -60,9 +60,10 @@ pub fn read(t: &str) -> Option<Said> {
             if let Some((a, b, d)) = general(s.strip_prefix("are ").filter(|_| asks).map_or(s.clone(), |r| { let w: Vec<&str> = r.split(' ').collect(); format!("{} are {}", w[..w.len() - 1].join(" "), w[w.len() - 1]) }).as_str()) { return Some(vec![(a, false), (b, d)]) }
             // "is socrates mortal", "socrates is a man"
             // "is a snake a mammal": two words make the name then
-            let bare = s.replace("is a ", "is a_").replace("is an ", "is a_").replace("is the ", "is a_");
-            let s = if let Some(r) = bare.strip_prefix("is ").filter(|_| asks) { let (n, r) = r.split_once(' ')?; format!("{} is {r}", n.trim_start_matches("a_")) } else { let s = s.as_str(); ["a ", "an ", "the "].iter().find_map(|w| s.strip_prefix(w)).unwrap_or(s).to_string() };
-            let s = if let Some(r) = s.strip_prefix("can ").filter(|_| asks) { let (n, r) = r.split_once(' ')?; format!("{n} is able to {r}") } else { s.replace(" can ", " is able to ") };
+            let bare = ["is", "can", "does"].iter().fold(s.clone(), |t, v| ["a", "an", "the"].iter().fold(t, |t, x| if let Some(r) = t.strip_prefix(&format!("{v} {x} ")) { format!("{v} a_{r}") } else { t }));
+            let s = if let Some(r) = bare.strip_prefix("is ").filter(|_| asks) { let (n, r) = r.split_once(' ')?; format!("{} is {r}", n.trim_start_matches("a_")) } else { let s = bare.as_str(); ["a ", "an ", "the "].iter().find_map(|w| s.strip_prefix(w)).unwrap_or(s).to_string() };
+            let s = if let Some(r) = s.strip_prefix("can a_").or(s.strip_prefix("can ")).filter(|_| asks) { let (n, r) = r.split_once(' ')?; format!("{n} is able to {r}") } else { s.replace(" can ", " is able to ") };
+            let s = if let Some(r) = s.strip_prefix("does a_").or(s.strip_prefix("does ")).filter(|_| asks) { let (n, r) = r.split_once(" have ")?; format!("{n} is having {r}") } else { s.replace(" has ", " is having ") };
             let (n, r) = s.split_once(" is ")?;
             if n.contains(' ') || who.as_ref().is_some_and(|w| w != n) { return None }
             who = Some(n.into());
@@ -109,6 +110,7 @@ mod tests {
             ("if it rains the street is wet. the street is wet. does it rain?", "if p then q; q; therefore p"), ("If it rains, the street is wet. It rains. Is the street wet?", "if p then q; p; therefore q"),
             ("If it rains then the street is wet. The street is not wet. Therefore it does not rain.", "if p then q; not q; therefore not p"), ("All men are mortal. Socrates is a man. Is Socrates mortal?", "if p then q; p; therefore q"),
             ("No fish are mammals. Nemo is a fish. Therefore Nemo is not a mammal", "if p then not q; p; therefore not q"), ("No reptiles are mammals. A snake is a reptile. Is a snake a mammal?", "if p then not q; p; therefore q"), ("all birds can fly. tweety is a bird. can tweety fly?", "if p then q; p; therefore q"),
+            ("all cats have tails. felix is a cat. does felix have a tail?", "if p then q; p; therefore q"), ("no fish can fly. a trout is a fish. can a trout fly?", "if p then not q; p; therefore q"),
             ("all cats are animals. all animals are mortal. therefore all cats are mortal", "if p then q; if q then r; therefore if p then r"),
         ] {
             assert_eq!(read(q).map(|x| x.0).as_deref(), Some(a), "{q}");

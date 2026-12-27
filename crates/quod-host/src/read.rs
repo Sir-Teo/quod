@@ -856,9 +856,7 @@ impl Reader {
     /// it would have to look them up in need not be there: `quod_area::signs`.
     pub(crate) fn typed(&self, kind: usize, text: &str) -> Option<Expr> {
         let read = self.table.kinds[kind].def.read?;
-        // "For 4 people I need 300 g of rice. How much rice": a name that leaves a whole sentence before it unread is none
-        let told = || ["how ", "what ", "when ", "which ", "where ", "who "].iter().any(|w| [". ", "? ", "! "].iter().any(|s| text.to_lowercase().contains(&format!("{s}{w}"))));
-        if self.table.index.may(kind, text) { return read(text).filter(|e| !told() || e.to_string().len() * 2 > text.len()) }
+        if self.table.index.may(kind, text) { return read(text) }
         debug_assert!(read(text).is_none(), "{} reads {text:?}, which has none of the signs and names that the kind says: docs/AREAS.md, \"Kinds\"", self.table.name(kind));
         None
     }

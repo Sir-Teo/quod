@@ -13,6 +13,22 @@ fn year(w: &str) -> Option<i64> {
 fn taken(t: &str) -> Option<(String, Vec<(String, Rat)>, String)> {
     let mut v: Vec<(String, Rat)> = vec![];
     let (mut head, mut tail) = (String::new(), String::new());
+    // "sells 240 rolls on Monday, 180 on Tuesday and 300 on Wednesday. How many on average?"
+    if t.contains(" on ") {
+        let (told, asks) = t.split_once(". ")?;
+        let days: Vec<&str> = told.split([',', ' ']).filter(|w| DAYS.contains(w)).collect();
+        let heads: Vec<(String, Rat, String)> = told.replace(", and ", ", ").replace(" and ", ", ").split(", ").map(|p| {
+            let (a, day) = p.rsplit_once(" on ")?;
+            let w: Vec<&str> = a.split(' ').collect();
+            let at = w.iter().position(|w| w.starts_with(|c: char| c.is_ascii_digit()))?;
+            Some((w[..at].join(" "), crate::numbers::rational(w[at])?, format!("{} {day}", w[at + 1..].join(" "))))
+        }).collect::<Option<_>>()?;
+        // The first may name what is counted, and the others only say how many of it
+        let own = heads.iter().enumerate().all(|(k, h)| { let w: Vec<&str> = h.2.split_whitespace().collect(); w.last().is_some_and(|d| DAYS.contains(d)) && (w.len() == 1 || k == 0 && w.len() == 2) && (k == 0 || h.0.is_empty()) });
+        let asks = asks.trim_end_matches(['?', '.', ' ']).replace("on average", "average");
+        let quiet = |w: &str| matches!(w, "a" | "the" | "shop" | "baker" | "bakery" | "he" | "she" | "they" | "we" | "i" | "sells" | "sold" | "sell" | "had" | "has" | "made" | "ran" | "walked" | "drove" | "earned" | "read");
+        return (own && days.len() == heads.len() && heads.len() > 1 && heads[0].0.split_whitespace().all(quiet)).then(|| (String::new(), heads.iter().map(|h| (h.2.rsplit(' ').next().unwrap_or("").to_string(), h.1.clone())).collect(), asks));
+    }
     let parts: Vec<&str> = t.split([',', ';']).map(str::trim).filter(|p| !p.is_empty()).collect();
     for (k, p) in parts.iter().enumerate() {
         let p = p.strip_prefix("and ").unwrap_or(p).replace(':', ": ");
@@ -82,7 +98,7 @@ mod tests {
     fn a_name_beside_each_value() {
         for (q, a) in [
             ("sales jan: 120, feb: 150, mar: 90 average", "mean of 120, 150, 90"), ("monday 5, tuesday 8, wednesday 2 total", "sum of 5, 8, 2"), ("visitors 2021: 340, 2022: 410 increase in percent", "percent change from 340 to 410"),
-            ("2021: 340, 2022: 410, 2023: 455 growth per year", "{\"2021 to 2022\" -> N[100*(70)/(340), 4], \"2022 to 2023\" -> N[100*(45)/(410), 4]}"), ("visitors 2021: 340, 2022: 410, 2023: 455, forecast", "forecast 340, 410, 455"), ("visitors 2021: 340, 2022: 410, 2023: 440 forecast 2024", "forecast 340, 410, 440"), ("total of mon: 3.5, tue: 4", "sum of 3.5, 4"),
+            ("2021: 340, 2022: 410, 2023: 455 growth per year", "{\"2021 to 2022\" -> N[100*(70)/(340), 4], \"2022 to 2023\" -> N[100*(45)/(410), 4]}"), ("visitors 2021: 340, 2022: 410, 2023: 455, forecast", "forecast 340, 410, 455"), ("visitors 2021: 340, 2022: 410, 2023: 440 forecast 2024", "forecast 340, 410, 440"), ("A shop sells 240 rolls on Monday, 180 on Tuesday and 300 on Wednesday. How many on average?", "mean of 240, 180, 300"), ("total of mon: 3.5, tue: 4", "sum of 3.5, 4"),
         ] {
             assert_eq!(read(q).map(|x| x.0).as_deref(), Some(a), "{q}");
         }

@@ -45,6 +45,25 @@ R1=10 R2=20 R3=30 in series	60.0	ohm
 R1 = 100, R2 = 220 in parallel	68.75	ohm
 25 °C - 10 °C	15.0	K
 5 l/min in m3/h	0.3	m^3/h
+My phone charges 1 percent every 2 minutes. How long until it goes from 20 to 80 percent?	120.0	minutes
+A taxi charges 3 euros plus 2 euros per km. What does a 12 km ride cost?	27.0	
+A 5 litre bucket is filled in 40 seconds. How many litres flow per minute?	7.5	litre
+A worker earns 18 euros per hour and works 38 hours a week. What does he earn in 4 weeks?	2736.0	
+3 friends share a bill of 84 euros. How much does each of them pay?	28.0	
+A cube has a volume of 64 cm3. How long is one edge?	4.0	cm
+There are 12 boys and 18 girls in a class. What percent are girls?	60.0	%
+A book has 360 pages. I read 24 pages a day. After how many days am I done?	15.0	days
+Sound travels 343 m/s. The thunder comes 4 s after the lightning. How far away is the storm?	1372.0	m
+A 60 W bulb burns 5 hours. How much energy does it use?	0.3	kWh
+A battery of 5000 mAh is charged with 2 A. How long does it take?	2.5	hours
+A 12 V battery drives a current of 0.5 A through a lamp. What is its resistance?	24.0	ohm
+On a map 1:50000 two villages are 7 cm apart. How far is that really?	3.5	km
+In a group of 40 people 25% wear glasses. How many wear glasses?	10.0	
+A shop sells 240 rolls on Monday, 180 on Tuesday and 300 on Wednesday. How many on average?	240.0	
+half of my 28 stickers are gone, how many are left	14.0	
+an ice cream costs 1.40, how many can i buy for 10 euros	7.0	
+A bag has 3 red and 7 blue marbles. I take one without looking. What is the chance that it is red?	0.3	
+a garden 20 m by 15 m has a pond of 4 m by 3 m in it. how much lawn is left	288.0	m^2
 A car drives 150 km in 2 hours. How long does it need for 225 km uphill?	declines	
 A car drives 150 km in 2 hours with a break of 20 minutes. How long does it need for 225 km?	declines	
 3 shirts need 2 hours on the line. How long do 6 shirts need?	declines	
@@ -52,7 +71,8 @@ burns 2 cm per hour, how long is it after 30 minutes	declines
 A candle is 4 cm long and burns 2 cm per hour. How long is it after 3 hours?	declines	
 The first hour costs 5 euros and each more 2 euros. What do 4 hours cost?	declines	
 Lisa earns 14 euros an hour. She works 6 hours a day. How much does she earn?	declines	
-A taxi costs 5 euros and 2 euros per km. How much do 8 km cost?	declines	
+A taxi costs 5 euros for the first 3 km and 2 euros per km after that. How much do 8 km cost?	declines	
+A value grows 5 percent every year. How long until it goes from 20 to 80 percent?	declines	
 A shop buys a lamp for 30 and does not sell it for 45. What is the markup in percent?	declines	
 I mix 3 litres of 20% juice with 2 kg of 50% juice. What percentage is the mixture?	declines	
 25 °C + 10 °C	declines	

@@ -292,6 +292,12 @@ fn change(t: &str) -> Option<Said> {
 /// "A bag has 4 red, 5 blue and 3 green marbles. What is the chance of drawing two blue ones without putting the first back?"
 fn urn(t: &str) -> Option<Said> {
     const THINGS: &str = "marbles|balls|marble|ball|beads|sweets|socks|ones|chips|cards|stones";
+    // "I take one without looking. What is the chance that it is red?"
+    let one = ["i take", "i draw", "i pick", "i pull out", "you take", "you draw"].iter().flat_map(|v| ["one", "a marble", "a ball", "one marble", "one ball"].map(|n| format!("{v} {n}"))).find_map(|p| t.split_once(&p).map(|(a, b)| (a.to_string(), b.to_string())));
+    let t = &match one {
+        Some((a, b)) if b.contains(" that it is ") => format!("{a}{}", b.trim_start_matches(" out").trim_start_matches(" without looking").trim_start_matches(" at random").replacen(" that it is ", " of drawing one ", 1).trim_start()),
+        _ => t.to_string(),
+    };
     let c = fits(t, &format!("(a|an|the|there|in) (is|are) (a) (bag|box|urn|jar|drawer|bowl|hat|sack) (has|contains|holds|with|there) (are) * {THINGS} (in) (it) (what) (is|are) (the) chance|probability|odds (of|that|to) (i) (drawing|draw|picking|pick|pulling|pull|taking|take|getting|get) (both|all) (are|of) * (when|if) (*)")).into_iter().next()?;
     let many = |w: &str| ["one", "two", "three", "four", "five", "six"].iter().position(|n| *n == w).map(|k| k + 1).or_else(|| w.parse().ok()).filter(|k| (1..1000).contains(k));
     let w: Vec<&str> = c[0].split(' ').filter(|x| *x != "and").collect();
@@ -357,6 +363,10 @@ fn third(t: &str) -> Option<Said> {
     let (s, l) = if a.parse::<f64>().ok()? < b.parse::<f64>().ok()? { (&a, &b) } else { (&b, &a) };
     let put = |x: String| if u.is_empty() { x } else { format!("Quantity[{x}, \"{u}\"]") };
     Some((format!("{{\"if both are at the right angle\" -> {}, \"if {l} is the longest side\" -> {}}}", put(format!("Sqrt[{s}^2 + {l}^2]")), put(format!("Sqrt[{l}^2 - {s}^2]"))), Some("The question leaves open which of the sides is the longest, so both are answered".into())))
+}
+/// The readers that account for every word and every number, asked before all others
+pub fn strict(t: &str) -> Option<Said> {
+    crate::change::read(t).or_else(|| crate::plots::read(t)).or_else(|| crate::labels::read(t)).or_else(|| crate::rates::read(t)).or_else(|| urn(&words(&t.to_lowercase()).join(" ")))
 }
 pub fn retold(t: &str) -> Option<Said> {
     if !t.contains(|c: char| c.is_ascii_digit()) { return None }

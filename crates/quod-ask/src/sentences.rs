@@ -74,7 +74,7 @@ fn compared(t: &str, add: &mut dyn FnMut(String)) {
     }
     for c in fits(t, "(compare) * vs|versus|compared-to|compared-with|or|and *") {
         let (a, b) = (c[0], c[1]);
-        if !t.contains(" vs ") && !t.contains(" versus ") && !t.contains("compared") && !t.starts_with("compare ") {
+        if !t.contains(" vs ") && !t.contains(" versus ") && !t.contains("compared") && !t.starts_with("compare ") || digit(a) && digit(b) {
             continue;
         }
         // nile vs amazon length

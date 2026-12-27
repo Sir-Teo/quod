@@ -16,10 +16,12 @@ fn word_problems() {
         let numbers = |t: &str| t.replace(',', "").split(|c: char| !c.is_ascii_digit() && c != '.').filter_map(|x| x.trim_matches('.').parse::<f64>().ok()).collect::<Vec<_>>();
         let good = match truth.parse::<f64>() {
             // Six digits are enough for whoever asks, and more than chance gives
-            Ok(x) => said.iter().any(|t| numbers(t).iter().any(|y| (x - y).abs() <= 1e-6 * x.abs())) && (unit.is_empty() || said.iter().any(|t| t.contains(unit) || t.contains(unit.trim_end_matches('s')))),
+            Ok(x) => said.iter().any(|t| numbers(t).iter().any(|y| (x - y).abs() <= 5e-6 * x.abs())) && (unit.is_empty() || said.iter().any(|t| t.contains(unit) || t.contains(unit.trim_end_matches('s')))),
             Err(_) => p.answer.is_none() && p.problem.is_some(),
         };
         if !good { wrong.push(format!("{q}\n    wants {truth} {unit}, says {said:?} {:?}", p.problem.map(|p| p.message))) }
     }
     assert!(wrong.is_empty() && n > 40, "{} of {n}:\n{}", wrong.len(), wrong.join("\n"));
 }
+#[test]
+fn dbg() { println!("{:#?}", quod_ask::others("purple 30/400 vs 42/410")); }

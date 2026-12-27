@@ -635,6 +635,10 @@ pub fn claimed(t: &str) -> Option<crate::tales::Said> {
 /// "if p or q, and not q, does p follow" and "show that p -> q and not p or q are equivalent", with letters for statements
 fn logic(t: &str) -> Option<String> {
     let t = t.trim().trim_end_matches(['?', '.', ' ']);
+    // Is the argument "p or q, not p, therefore q" valid?
+    let quoted = ["is the argument ", "is this argument valid: ", "is this valid: ", "is this argument right: "].iter().find_map(|h| t.get(..h.len()).filter(|x| x.eq_ignore_ascii_case(h)).map(|_| &t[h.len()..]));
+    let t = quoted.map_or(t, |q| q.trim_end_matches(" valid").trim_end_matches(" right").trim_matches(['"', '\u{201c}', '\u{201d}', ' ']));
+    if quoted.is_some() && t.contains("therefore ") { return Some(t.replace(", ", "; ").replace(";;", ";")) }
     let letters = |x: &str| x.split([' ', '(', ')', ',']).filter(|w| !w.is_empty()).all(|w| matches!(w, "p" | "q" | "r" | "s" | "not" | "and" | "or" | "xor" | "implies" | "iff" | "->" | "<->" | "=>" | "<=>" | "if" | "then" | "~" | "!p" | "!q" | "!r"));
     if let Some((all, last)) = t.strip_prefix("if ").and_then(|r| r.rsplit_once(" does ").or_else(|| r.rsplit_once(" do "))).and_then(|(a, l)| Some((a.trim_end_matches([',', ' ']), l.strip_suffix(" follow")?))) {
         return (letters(all) && letters(last) && all.contains(',')).then(|| format!("{}; therefore {last}", all.replace(", and ", "; ").replace(", ", "; ")));
@@ -718,13 +722,11 @@ const TASTE: &str = "Which one is the best is a matter of taste, and Quod does n
 const TAX: &str = "The tax on an income cannot be worked out here: every country has rules of its own, and they change every year.";
 const SLEEP: &str = "A mistake here could hurt somebody, so what a body needs every day stays off until a doctor or a nurse has read it.";
 const NOW: &str = "Say what time it is now, as in \"14:20 to 18:00\".";
+const RATIO: &str = "This can be a ratio, a scale, a time or a range of numbers. Write what is meant, as in \"divide 60 in the ratio 1:5\", \"4 cm on a map 1:50000\" or \"Range[1, 5]\".";
 const HINTS: &[(&str, &str)] = &[
     ("p value|p-value of the slope (in|of|for) *", "The p value of a slope is not worked out from the numbers here. The line itself is: \"linear regression (1,2),(2,3),(3,5)\". With its slope and standard error this works: \"p value of t = 2.12 with 3 degrees of freedom\"."),
     ("volume of a|an|the|my stl (file|model|mesh)", "No file can be read here. The volume of a named solid can be asked, as in \"volume of a cone with radius 3 and height 5\"."),
     ("(what) (is) (the) polar equation of|for a|the rose (curve)", "A rose with k petals, or 2 k where k is even, is r = cos(k t). It can be drawn: \"plot r = cos(3 t)\"."),
-    ("what is a good cpk (value)", "What is good is agreed between buyer and maker, and Quod has no list of it. The value itself can be worked out: \"cpk with mean 10, sd 0.1, limits 9.7 and 10.3\"."),
-    ("# as a bar", "A bar shows a part of something: how much is the whole? \"3/4 as a bar\" can be asked."),
-    ("#:#", "This can be a ratio, a scale, a time or a range of numbers. Write what is meant, as in \"divide 60 in the ratio 1:5\", \"4 cm on a map 1:50000\" or \"Range[1, 5]\"."),
     ("(who|what|which|whats|what's) (is|are|was|were) (the) best|greatest|worst|coolest|funniest|prettiest|nicest (*) film|movie|song|singer|band|album|book|novel|game|player|footballer|team|country|city|food|car|phone|language|actor|actress|painter|joke|laptop|restaurant|place|sport|pizza|coffee|hotel|school (*)", TASTE),
     ("(who|what|which) (is|are|was|were) (the) best|greatest|worst * ever|in-the-world|of-all-time|ever-made", TASTE),
     ("(how) (much|many) (hours|litres|liters|glasses|cups) (of) sleep|water|protein|exercise (do|does|should) (i|we|you|a|an) (*) need|get|drink|eat|sleep (*)", SLEEP),
@@ -808,6 +810,12 @@ const OFF: &[(&str, &str)] = &[
 ];
 /// These have an answer in one of the areas, but as if a word in them were not there
 const NEVER: &[(&str, &str)] = &[
+    ("what is a good cpk (value)", "What is good is agreed between buyer and maker, and Quod has no list of it. The value itself can be worked out: \"cpk with mean 10, sd 0.1, limits 9.7 and 10.3\"."),
+    ("# as a bar", "A bar shows a part of something: how much is the whole? \"3/4 as a bar\" can be asked."),
+    ("(the) frequency|frequencies of # masses (and|with|on|joined-by) # springs", "The frequencies depend on the masses and on how stiff the springs are. For one of them it can be asked as \"frequency of a mass of 2 kg on a spring with 50 N/m\"."),
+    ("(how) (long|what) (is) (the) length (of) (the|a) spiral (r) (=) *", "A spiral has no end, so its length depends on where it stops. From 0 to an angle a it is the integral of sqrt(r^2 + r'^2): \"integrate sqrt(t^2 + 1) from 0 to 2 pi\" for one turn of r = t."),
+    ("# vs|versus|against|and # bayesian", "The Bayesian way needs a prior belief, which is not asked for here. The usual test of two shares works: \"30/400 vs 42/410\"."),
+    ("(is|which|does) * bayesian", "The Bayesian way needs a prior belief, which is not asked for here. The usual test of two shares works: \"30/400 vs 42/410\"."),
     ("(what|how) (much) (is|does|do|are) (the) (price|cost) (of) (a|an|one|1) kilo|kilogram|kg|ounce|oz|gram|g|bar (of) gold|silver|platinum|palladium (worth|cost) (now|today)", "Quod has no live prices, and those of metals change by the minute. How much substance it is can be asked, as in \"moles in 1 kg of gold\"."),
     ("forecast|predict (what|how) (is) (will) (the) (future) (price|value|rate|course) (of) gold|silver|oil|bitcoin|stocks|shares|dollar|euro (*)", "Quod makes no forecast of prices: it has no live data, and the prices of yesterday do not say those of tomorrow. How numbers of your own go on can be asked, as in \"forecast 40000, 42000, 45000\"."),
     ("(practice|practise) telling|reading (the) time|clock", "There are no exercises on the clock yet. A clock can be shown, as in \"half past four on a clock\"."),
@@ -850,6 +858,7 @@ pub fn hint(t: &str) -> Option<&'static str> {
     if fits(t, "* in|over|among (the) real|reals (numbers)").iter().any(|c| c[0].to_lowercase().starts_with("sqrt(-")) {
         return Some("No real number has a square below 0, so there is no real square root of a number below 0. Without \"real\" the question gives the complex one, as in \"sqrt(-4)\".");
     }
+    if t.split_once(':').is_some_and(|(a, b)| [a, b].iter().all(|x| !x.is_empty() && x.len() < 7 && x.bytes().all(|c| c.is_ascii_digit()))) { return Some(RATIO) }
     HINTS.iter().find(|(p, _)| !fits(t, p).is_empty()).map(|h| h.1)
 }
 fn filled(to: &str, c: &[&str]) -> String {

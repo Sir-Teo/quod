@@ -82,6 +82,10 @@ The phrases are sorted by subject, one file each in `crates/quod-ask/src`:
 | `story` | word problems about numbers, ages and amounts: every sentence becomes an equation, and one that cannot is named in the refusal |
 | `tales` | stories that are one known question: a stone that falls, two trains, a tank with two pipes. A word that is on no list keeps the story from being told |
 | `change` | things that come and go: "Tim has 45 marbles, gives 12 to Lea and loses 5". One number and one known verb in every clause, all about one thing, or nothing is answered |
+| `rates` | one rate and one question about it, in any units that fit: "A cyclist covers 5 km in 25 minutes. How long will 8 miles take her?" Every number has to be used and every word has to be known, so "uphill" or "with a break" ends it |
+| `plots` | two or three sentences that every schoolbook has, whose numbers go into one calculation: fields and tiles, paint, a pool, shadows, mixtures, what a lamp costs |
+| `labels` | a name beside each value: "visitors 2021: 340, 2022: 410 increase in percent" |
+| `argue` | an argument in everyday words, "If it rains, the street is wet. The street is wet. Does it rain?": each statement gets a letter, and logic says whether the last one follows |
 | `late` | the last wordings, tried when everybody else has given up |
 
 Two readers in `crates/quod-all` put questions together. `versus` compares two things of which each is asked by itself, and `inner` answers a question inside another one: "derivative of x^3 as python code", "population of france plus population of spain". The inner answer has to be one line, and it stands above the steps.
@@ -167,6 +171,8 @@ A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **lin
 `tests/ask/bare.tsv` holds bare words, abbreviations and half sentences ("csv", "after 5", "how much"), and what may be said about each: mostly nothing. A word that is no formula is not multiplied letter by letter.
 
 `tests/ask/everyday.tsv` has a form of its own, which its first lines explain. It is no test that has to pass but a yardstick: `quod-all everyday` counts how many of its questions are answered right, refused, not understood and answered wrongly.
+
+`tests/stories.tsv` holds word problems of two and three sentences with their answers, and others with one word more that has to end in a refusal; `crates/quod-all/tests/stories.rs` asks them as the web page does.
 
 The files `asked-*` come from people who asked without having seen the program, and from sets of our own. Each line is a question that was once refused or answered badly. They show that a mistake does not come back. They do not show how well new questions are understood, because the readers were written with these questions in sight. To measure that, write new questions and count before you fix anything.
 

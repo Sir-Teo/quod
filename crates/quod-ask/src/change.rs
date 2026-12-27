@@ -194,7 +194,7 @@ pub fn read(t: &str) -> Option<Said> {
     let t = t.replace(" percent", "%").replace("% of them", "/100 of them").replace("% are", "/100 are").replace("% is", "/100 is").replace("% have", "/100 have").replace("% like", "/100 like").replace("% play", "/100 play").replace("% of the", "/100 of the");
     let t = [("one third", "1/3"), ("a third", "1/3"), ("one half", "1/2"), ("half", "1/2"), ("one quarter", "1/4"), ("a quarter", "1/4"), ("one fifth", "1/5"), ("a fifth", "1/5"), ("2 thirds", "2/3"), ("3 quarters", "3/4")].iter().fold(t, |t, (a, b)| t.replace(a, b));
     // "Of 80 passengers 3/5 are women"
-    let t = match t.strip_prefix("of ").and_then(|r| { let mut w = r.splitn(3, ' '); Some((w.next()?, w.next()?.trim_end_matches(','), w.next()?)) }) {
+    let t = match ["in a group of ", "in a class of ", "in a team of ", "of "].iter().find_map(|h| t.strip_prefix(h)).and_then(|r| { let mut w = r.splitn(3, ' '); Some((w.next()?, w.next()?.trim_end_matches(','), w.next()?)) }) {
         Some((n, what, r)) if n.bytes().all(|b| b.is_ascii_digit()) && r.starts_with(|c: char| c.is_ascii_digit()) => format!("there are {n} {what}. {}", r.replacen(" are", " of them are", 1).replacen(" have", " of them have", 1)),
         _ => t,
     };

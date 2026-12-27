@@ -14,6 +14,16 @@ const LATE: &[(&str, &str, &str)] = &[
     ("is (a|an|the) * a|an string|stringed instrument", "does the dictionary put $1 under stringed instrument", ""),
     // ---------- numbers ----------
     ("(the) sqrt|square-root of #", "sqrt($1)", ""),
+    ("(the) principal value (of) log|ln (of) #", "Log[$1]", "The principal value is the one with an angle above -Pi and up to Pi"),
+    ("growth per|a year (from) # to # in|over|within # years", "cagr from $1 to $2 in $3 years", ""),
+    ("(yearly|annual) growth (rate) (per-year) (from) # to # in|over|within # years", "cagr from $1 to $2 in $3 years", ""),
+    ("(in) how many (different) ways can # people|friends|children|persons|students stand|sit|line-up|queue (up) (in|on) (a|one) line|row|queue|bench", "$1!", "Everybody has a place of their own, and every order counts"),
+    ("(convert) * # in|to * time", "$2 in $1 in $3", ""),
+    ("(find) (the) (any) outlier|outliers (in|of) (the|this) (series|data|list|values|set|sample) *", "outliers of $1", ""),
+    ("how long is (the) (curve|graph) (of) * between|from x = # and|to x = #", "length of the curve $1 from x = $2 to $3", ""),
+    ("arc length (of) y=ln|y=log x #..#", "length of the curve y = ln(x) from x = $1 to $2", ""),
+    ("ppv (with|for|of|,) sens|sensitivity # (,) spec|specificity # (,) prev|prevalence #", "medical test $1 sensitive $2 specific prevalence $3 chance ill if positive", "PPV is the share of ill people among those with a positive result"),
+    ("(what) (is) (the) solution|solutions (of|for) * mod #", "solve $1 mod $2", ""),
     ("(the) (total) wall area of (a|the|my) room # by|x # (and|,) (height|with-a-height-of) # (high|height)", "2*($1 + $2)*($3) in m^2", "Doors and windows are not taken off"),
     ("(what) (is) (the) volume of a ball|sphere with the radius of (the) earth", "volume of a sphere with radius 6371.01 km", "This is the mean radius of the Earth"),
     ("(the) current of|for|in (a|an|the) # three phase motor at|with|on # (with|at|and) (a) power factor (of) #", "three phase power $2 $1 power factor $3", ""),
@@ -646,8 +656,8 @@ pub fn early(t: &str) -> Option<Said> {
         _ if t.starts_with("mtbf ") => fits(t, "mtbf for|of # units|devices|machines running|each|for # hours with # failures|failure").first().and_then(|c| Some((format!("mtbf with {} failures in {} hours", c[2], c[0].parse::<u32>().ok()?.checked_mul(c[1].parse().ok()?)?), Some("All units together ran for that long".into())))),
         _ if t.starts_with("rc circuit ") => fits(t, "rc circuit (with) # (ohm|ohms) (and) # #").into_iter().find(|c| c[1].to_lowercase().ends_with('f') && c[2].to_lowercase().ends_with('v')).map(|c| (format!("RC time constant {} {}", if c[0].ends_with('k') { c[0].replace('k', " kohm") } else { format!("{} ohm", c[0]) }, c[1]), Some(format!("After this time the capacitor has 63 % of the {}", c[2])))),
         _ if has("figure eight") || has("figure 8") => fits(t, "(show|draw|plot|sketch) (me) (a|the) figure eight|8 (curve)").first().map(|_| ("draw a lemniscate".into(), Some("There are several curves in the form of an eight, and this is the lemniscate".into()))),
-        _ if has("map scale") || has("scale of") => fits(t, "(a|the) (map) scale of # and # on (the) (a) map how many m|metres|meters|km|kilometres|kilometers (is|are) (that|it)").into_iter().find(|c| c[0].starts_with("1:")).map(|c| (format!("{} on a map at {} in {}", c[1], c[0], if t.contains("km") || t.contains("kilo") { "km" } else { "m" }), None)),
-        _ if has(" mod ") => fits(t, "(is) # =|≡|== # mod #").into_iter().find(|c| c.iter().all(|x| number(x.trim_start_matches('-')))).map(|c| (format!("Mod[{} - ({}), {}] == 0", c[0], c[1], c[2]), Some(format!("Read as a congruence: is the difference of the two a multiple of {}?", c[2])))),
+        _ if has("map scale") || has("scale of") => fits(t, "(a|the) (map) scale of # and # on (the) (a) map how many m|metres|meters|km|kilometres|kilometers (is|are) (that|it)").into_iter().find(|c| c[0].starts_with("1:")).map(|c| (format!("{} * {} in {}", c[1], &c[0][2..], if t.contains("km") || t.contains("kilo") { "km" } else { "m" }), Some(format!("On the map everything is {} times smaller", &c[0][2..])))),
+        _ if has(" mod ") => fits(t, "(is) # =|≡|== # mod #").into_iter().find(|c| c.iter().all(|x| number(x.trim_start_matches('-')))).map(|c| (format!("Mod[{} - ({}), {}] == 0", c[0], c[1], c[2]), Some(format!("Read as a congruence: is the difference of the two a multiple of {}?", c[2])))).or_else(|| remainders(t)),
         _ if has("m2") || has("m3") => powers(t),
         // With a sign behind it the C is no letter of a formula
         _ if has("\u{b0}") || has("degrees c") => warmth(t),
@@ -658,6 +668,9 @@ pub fn early(t: &str) -> Option<Said> {
         _ if has(" percent increase") || has("% increase") => fits(t, "(from) # to # percent|% increase").into_iter().find(|c| c.iter().all(|x| number(x.trim_end_matches('%')))).map(|c| (format!("percent change from {} to {}", c[0].trim_end_matches('%'), c[1].trim_end_matches('%')), Some("Read as the increase from the first number to the second, in percent of the first. If something is to grow by one of these per cents, name it, as in \"80 plus 40%\"".into()))),
         _ if t.starts_with("gini index of ") => fits(t, "gini index of # * and # *").into_iter().find(|c| number(c[0]) && number(c[2])).map(|c| (format!("gini impurity of {} {} and {} {}", c[0], c[1], c[2], c[3]), Some("Two groups are named, so this is the Gini impurity of decision trees and not the coefficient of incomes".into()))),
         _ if t.starts_with("moving average ") || t.starts_with("rolling mean ") => fits(t, "moving|rolling average|mean (of|for) *").first().filter(|c| numbers(c[0]).is_some_and(|v| v.len() > 3)).map(|c| (format!("moving average of {} with window 3", c[0]), Some("No window was named, so 3 values were taken together each time. Another one is asked with \"with window 4\" at the end".into()))),
+        _ if (t.starts_with("sin") || t.starts_with("cos") || t.starts_with("tan") || t.starts_with("log(") || t.starts_with("ln(")) && (t.ends_with(" exact") || t.ends_with(" exactly") || t.ends_with(" principal value")) => Some((t.trim_end_matches(" exactly").trim_end_matches(" exact").trim_end_matches(" principal value").into(), None)),
+        _ if t.to_lowercase().starts_with("sma(") => t[4..].split_once(')').filter(|(n, r)| number(n) && numbers(r.trim().trim_start_matches("of ")).is_some()).map(|(n, r)| (format!("moving average of {} with window {n}", r.trim().trim_start_matches("of ")), Some("SMA is the simple moving average".into()))),
+        _ if t.starts_with("split ") => fits(t, "split # (in) (a|the) (ratio) #").into_iter().find(|c| c[1].split('/').count() == 2 && c[1].split('/').all(number)).map(|c| (format!("divide {} in the ratio {}", c[0], c[1].replace('/', ":")), None)),
         _ if t.ends_with(" simplified") => fits(t, "(the) (square) root (of) # simplified").first().map(|c| (format!("simplify sqrt({})", c[0]), None)).or_else(|| fits(t, "sqrt (of) # simplified").first().map(|c| (format!("simplify sqrt({})", c[0]), None))),
         _ if has("fractions") => fits(t, "(find|show|give|list) (me) (some) equal|equivalent fractions of|to|for #").first().map(|c| (format!("fractions equal to {} on a fraction wall", c[0]), None)),
         _ if has("division") || has("divide") || has("schriftlich") => by_hand(t),
@@ -698,8 +711,27 @@ pub fn early(t: &str) -> Option<Said> {
         _ if has("2 h") || has("4 h") || has("military") => clock(t),
         _ if has("/") && has(" of a") => share(t),
         _ if has("how many ") || has("how much ") => bed(t),
+        // Ai alone is no product of A and i
+        _ if t.starts_with("Ai(") || t.starts_with("Bi(") => t[3..].strip_suffix(')').filter(|x| number(x.trim_start_matches('-')) || *x == "x").map(|x| (format!("Airy{}[{x}]", &t[..2]), Some(format!("Read as the Airy function {}", &t[..2])))),
+        _ if has("confidence interval") => share_of(t),
         _ => None,
     }
+    // A story whose every word and number is accounted for is that story, and asking all areas about each piece of it takes seconds
+    .or_else(|| if [". ", "? ", ", how "].iter().any(|s| has(s)) { crate::tales::strict(t) } else { None })
+}
+/// "confidence interval for 7 of 10" is about a share, and not about the numbers 7 and 10
+fn share_of(t: &str) -> Option<Said> {
+    let p = ["(a|the) (95%) confidence interval (for|of) (a) (share|proportion) (of) # of|out-of #", "# of|out-of # confidence interval"];
+    let c = p.iter().find_map(|p| fits(t, p).into_iter().find(|c| c.iter().all(|x| x.bytes().all(|b| b.is_ascii_digit()))))?;
+    let (k, n): (u64, u64) = (c[0].parse().ok()?, c[1].parse().ok()?);
+    (k <= n && n > 1).then(|| (format!("confidence interval for {k} out of {n}"), Some(format!("Read as {k} of {n} tries. For the mean of measured values write them as a list"))))
+}
+/// "solve x = 2 mod 3, x = 3 mod 5"
+fn remainders(t: &str) -> Option<Said> {
+    let t = t.trim_start_matches("solve ").replace(" and ", ", ").replace('\u{2261}', "=");
+    let v: Vec<Vec<&str>> = t.split(',').map(|p| p.split_whitespace().collect()).collect();
+    let good = |p: &Vec<&str>| p.len() == 5 && p[0] == v[0][0] && p[1] == "=" && p[3] == "mod" && [p[2], p[4]].iter().all(|x| x.bytes().all(|b| b.is_ascii_digit()));
+    (v.len() > 1 && v.iter().all(good)).then(|| { let l = |k: usize| v.iter().map(|p| p[k]).collect::<Vec<_>>().join(", "); (format!("ChineseRemainder[{{{}}}, {{{}}}]", l(2), l(4)), Some(format!("The smallest {} that is not below 0. All others differ by a multiple of the product, if the divisors have no common one", v[0][0]))) })
 }
 /// "V1 a b 9; R1 a b 3": parts between two points each, and no product of letters
 fn netlist(t: &str) -> Option<Said> {
@@ -848,8 +880,8 @@ mod tests {
         for (q, a) in [
             ("845 : 7 schriftlich", "german long division of 845 : 7"), ("long division 845/7", "long division 845 : 7"), ("V1 a b 9; R1 a b 3", "solve the circuit V1 a 0 9; R1 a 0 3"), ("V1 in 0 9; R1 in 0 3", "solve the circuit V1 in 0 9; R1 in 0 3"),
             ("is 4 invertible mod 6", "are 4 and 6 coprime"), ("lim x->0 sin(x)/x = 1", "lim x->0 sin(x)/x"), ("mtbf for 5 units running 1000 hours with 2 failures", "mtbf with 2 failures in 5000 hours"), ("rc circuit 1k 1uF 5V", "RC time constant 1 kohm 1uF"),
-            ("draw a figure eight curve", "draw a lemniscate"), ("map scale of 1:25000 and 6 cm on the map how many m", "6 cm on a map at 1:25000 in m"), ("R1=10 R2=20 R3=30 in series", "10 ohm, 20 ohm, 30 ohm resistors in series"), ("C1 = 4 uF, C2 = 12 uF in series", "4 uF, 12 uF capacitors in series"),
-            ("show me a hyperbola", "plot 1/x"), ("draw a sine curve", "plot sin(x)"), ("sqrt of 200 simplified", "simplify sqrt(200)"),
+            ("draw a figure eight curve", "draw a lemniscate"), ("map scale of 1:25000 and 6 cm on the map how many m", "6 cm * 25000 in m"), ("R1=10 R2=20 R3=30 in series", "10 ohm, 20 ohm, 30 ohm resistors in series"), ("C1 = 4 uF, C2 = 12 uF in series", "4 uF, 12 uF capacitors in series"),
+            ("Ai(0)", "AiryAi[0]"), ("sin 45 degrees exact", "sin 45 degrees"), ("SMA(2) of 4 8 6 10", "moving average of 4 8 6 10 with window 2"), ("split 130 euros 60/40", "divide 130 euros in the ratio 60:40"), ("confidence interval for 7 of 10", "confidence interval for 7 out of 10"), ("solve x = 2 mod 3, x = 3 mod 5", "ChineseRemainder[{2, 3}, {3, 5}]"), ("A bag has 3 red and 7 blue marbles. I take one without looking. What is the chance that it is red?", "Binomial[3, 1]/Binomial[10, 1]"), ("show me a hyperbola", "plot 1/x"), ("draw a sine curve", "plot sin(x)"), ("sqrt of 200 simplified", "simplify sqrt(200)"),
         ] {
             assert_eq!(early(q).map(|x| x.0).unwrap_or_default(), a, "{q}");
         }

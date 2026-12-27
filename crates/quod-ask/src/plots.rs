@@ -66,6 +66,7 @@ const PLOTS: &[Plot] = &[
     Plot { told: "(a|an|the) * gets|earns|receives|has <p> (of) commission|provision (on) (all) (his|her|the) (sales|what-he-sells|what-she-sells) . (he|she|it) sells|sold (goods|things|cars|houses|products|a|an|the) (house|car|flat) (for|worth|at) <e>", asks: &[("how much (commission|money) (does|did|will|is) (he|she|it|the) (commission|get|earn|receive|that) (get|earn|receive|for-it)", "$1 of $2n", ""), ("what is (his|her|the) commission", "$1 of $2n", "")] },
     Plot { told: "(a|the|my) loan|mortgage|credit of <e> (at|with|has) <p> (interest) (a|per) (year) (runs|over|for|is-paid-back|repaid) (for|over|in) <s>", asks: &[("what|how-much|how-high is (the) (monthly) (payment|rate|instalment|installment) (a|per) (month)", "monthly payment on a loan of $1n at $2 for $3", "")] },
     Plot { told: "(a|the) (sum) (of) <e> earns|gets|has|brings <p> (interest) (a|per) <s>", asks: &[("how much|many (money) (is|do|does|will|are) (there|it|i|we|be) (have) (there|be|grow-to) after|in <s>", "compound interest on $1n at $2 for $4", "")] },
+    Plot { told: "(a|the|my) garden|yard|lawn|field|plot|park (of) (is) <m> by|x <m> (.) (and) (it) (has|with|contains) (a|the) pond|patio|shed|house|terrace|pool (of) (is) (that) (is) <m> by|x <m> (in) (it)", asks: &[("how much|many (square-metres|m2) (of) (lawn|grass|garden|land|area) is|are (left|over|there) (over)", "$1 * $2 - $3 * $4 in m^2", ""), ("(how) (much|what) (big) (is) (the) (area) (of) (the) lawn|rest", "$1 * $2 - $3 * $4 in m^2", "")] },
     Plot { told: "(a|the|my) * is|was|gets (reduced|discounted|lowered) (by) <p> (off) and (then) (by) (another|again|a-further|further) <p>", asks: &[("(how-much|what|how-high|how-many) (percent) is (the) (total|whole|combined|overall) (discount|reduction) (in-total|altogether) (in-percent)", "(1 - (1 - $1n/100)*(1 - $2n/100)) as a percentage", "The second discount is taken off the lower price, so the two do not simply add up")] },
     Plot { told: "<n> cost|costs|for|are <e> , (and|but) <n> cost|costs|for|are <e>", asks: &[("which|what (one|pack|offer) is (the) (cheaper|better|cheapest) (deal|value|offer|buy) (per) (*)", "which is cheaper $1 for $2n or $3 for $4n", "")] },
     Plot { told: "i|we (see) (a|the) lightning|flash (and|then) (i) hear (the|a) thunder <s> later|after", asks: &[("how far (away) is|was (the|it) (storm|thunderstorm|lightning) (away)", "343.2 m/s * $1", "Sound travels 343.2 m in a second, in dry air of 20 degrees. The light was taken to arrive at once")] },
@@ -80,6 +81,20 @@ const PLOTS: &[Plot] = &[
     Plot { told: "(a|the) (*) tank|barrel|bottle|bucket|pool|cistern is <f> full . (after|when) (adding|i|you|he) (add|pour|pour-in) <l> (are|more|is) (added) (,) it is <f> full", asks: &[("how much|many (litres|liters|water) does the|it (*) (hold|take|contain)", "$2 / ($3n - $1n)", "What was added is the difference of the two parts"), ("how large|big is the * (when) (full)", "$2 / ($3n - $1n)", "What was added is the difference of the two parts")] },
     Plot { told: "(a|the|my|his) * is <n> (years-old|years|old) and (his|her|the|my) * is <n> (years-old|years|old)", asks: &[("how old was (the|my|his|her) * when (the|my|his|her) * was born", "born", ""), ("in how many years will (the|my|his|her) * be <x> as old as (the|my|his|her) *", "ages", "")] },
     Plot { told: "(there) (are) <s> in <s>", asks: &[("how many weeks (is|are) (that|there|it)", "$1 in weeks", "")] },
+    // ---------- one thing told, one asked ----------
+    Plot { told: "(a|the|my) * charges|costs|is|takes <e> (basic|flat) (fee) plus|and (then) <e> (for) per <x> (more)", asks: &[("(how-much|what) (is|does|do|for|would) (a|the) <x> (*) (cost)", "fare", ""), ("how much|what does|do|is|will (a|the) (*) (of) <x> (cost)", "fare", "")] },
+    Plot { told: "<n> share|split (a|the) (*) bill|cost|costs|price|prize|win|check (of) <e> (equally|evenly)", asks: &[("(how-much|what) (does|do|must|should|will) each (one|person) (of) (them) (has|have) (to) pay|get|gets|pays (*)", "$2n $2u / $1n", "Everybody has the same part")] },
+    Plot { told: "(a|the|my) cube has|with (a) volume (of) <l>", asks: &[("how long is|are (one|each|an|the|its|1) edge|side|edges|sides", "Quantity[$1n^(1/3), \"$1k\"]", "")] },
+    Plot { told: "(there) (are) <n> and <n> (are) in|on (a|the|my|our) *", asks: &[("(what|how-many|which|how-much) percent|percentage|% (of) (the|them) (*) are|is *", "part", ""), ("what|which fraction|share|part (of) (the|them) (*) are|is *", "part", "")] },
+    Plot { told: "<n> (out) of (the|our|my) <n> are|is|were empty|full|free|*", asks: &[("what|which fraction|part|share (is|are) (that|it|this)", "$1n/$2n", ""), ("(what|how-many|which) percent|percentage|% (is|are) (that|it|this)", "($1n/$2n) as a percentage", "")] },
+    Plot { told: "<f> of a|my number is <n>", asks: &[("what is the|my number|it", "solve ($1n)*n = $2n", "n is the number")] },
+    Plot { told: "<f> of (my|the|his|her|our) <n> are|have gone|lost|missing|broken|eaten|sold|away|used", asks: &[("how many (*) are|do|have (i|we|he|she|there) (left|remain|have) (left)", "$2n * (1 - $1n)", "")] },
+    Plot { told: "(a|an|one|1) * costs|is <e>", asks: &[("how many (*) can|could i|we|you|he|she (buy|get|afford) (for|with) <e>", "buy", "")] },
+    Plot { told: "(the) sound travels|moves|goes (at) <m> per <s> . the thunder|sound|bang (comes|is-heard|arrives) <s> after|later (than) (the) lightning|flash", asks: &[("how far (away) is|was (the|it) (storm|thunderstorm|lightning) (away)", "$1 / ($2) * ($3)", "The light was taken to arrive at once")] },
+    Plot { told: "(a|the|my) (*) <W> (*) burns|runs|is-on|works (for) <s>", asks: &[("how much energy|electricity (does|is) (it|that) (use|need|consume)", "$1 * $2 in kWh", ""), ("how many kwh (does|is) (it|that) (use|need|consume)", "$1 * $2 in kWh", "")] },
+    Plot { told: "(a|the|my) battery of|with <Q> is charged with|at <A>", asks: &[("how long does|will it|this take", "$1 / ($2) in hours", "Without what is lost while it charges")] },
+    Plot { told: "(a|the|my) <V> (battery|source|supply) drives|sends|pushes (a) (current) (of) <A> through (a|the) *", asks: &[("(what|how-large) is (its|the) resistance (of) (the) (*)", "$1 / ($2) in ohm", ""), ("what is (its|the) power (of) (the) (*)", "$1 * $2 in W", "")] },
+    Plot { told: "(on|in) a|the|my map (at|of|with) (a|the) (scale) (of) <r> <n> (*) are <m> apart", asks: &[("how far|long (away|apart) is|are (that|it|they|the-distance) (apart|from-each-other) (in-reality|really|in-nature|in-real-life)", "$3 * $1n in km", "On the map everything is $1n times smaller")] },
     // ---------- time, ways and maps ----------
     Plot { told: "(a|the|my) * needs|takes|has-to-bake|bakes (for) <s> (at) <d> (in-the-oven) . it|the-cake goes|went|is-put (in|into) (the) (oven) at <t>", asks: &[("when is it done|ready|finished", "$1 after $3", "")] },
     Plot { told: "(the) sound travels|moves|goes (at) <m> per <s> . i hear (the) thunder|it <s> after (i-see) the flash|lightning", asks: &[("how far (away) is|was (the|it) (storm|thunderstorm|lightning) (away)", "$1 / ($2) * ($3)", "The light was taken to arrive at once")] },
@@ -131,7 +146,7 @@ fn fits(kind: char, t: &Tok) -> Option<Amount> {
         'f' => matches!(a.kind, Kind::Bare) && a.n < Rat::from(1),
         'p' => a.unit == "%",
         'd' => a.kind == Kind::Thing("degree".into()) || a.kind == Kind::Bare,
-        k => a.is(match k { 'm' => "m", 's' => "s", 'w' => "kg", 'a' => "m^2", 'l' => "m^3", 'o' => "ohm", 'A' => "A", 'Q' => "Ah", 'W' => "W", _ => return None }),
+        k => a.is(match k { 'm' => "m", 's' => "s", 'w' => "kg", 'a' => "m^2", 'l' => "m^3", 'o' => "ohm", 'A' => "A", 'Q' => "Ah", 'V' => "V", 'W' => "W", _ => return None }),
     };
     ok.then(|| a.clone())
 }
@@ -195,6 +210,24 @@ fn made(what: &str, g: &Got) -> Option<Said> {
             let k = g.names[..2].iter().position(|n| same(n, &g.names[2]))?;
             Some((format!("{}/({} + {}) as a percentage", n(k)?, n(0)?, n(1)?), Some("Only the votes that are named were counted".into())))
         }
+        "fare" => {
+            let (fee, each, one, way) = (&a[0], &a[1], &a[2], &a[3]);
+            if fee.unit != each.unit || one.kind != way.kind { return None }
+            let k = match one.kind { Kind::Of(_) => way.n.clone() * unit::unit(&way.unit)?.factor / (one.n.clone() * unit::unit(&one.unit)?.factor), _ => way.n.clone() / one.n.clone() };
+            let run = Amount { n: each.n.clone() * k.clone(), ..each.clone() };
+            let show = |a: &Amount| format!("{} {}", a.number(), a.unit).trim_end().to_string();
+            Some((format!("{} plus {}", show(fee), show(&run)), Some(format!("{} once, and {} times {}", show(fee), crate::numbers::plain(&k), show(each)))))
+        }
+        "buy" => {
+            if a[0].unit != a[1].unit && !a[0].unit.is_empty() && !a[1].unit.is_empty() || a[0].n.is_zero() { return None }
+            let k = a[1].n.clone() / a[0].n.clone();
+            Some((format!("Floor[{}/{}]", n(1)?, n(0)?), (!k.is_int()).then(|| "What is left over is not enough for one more".into())))
+        }
+        "part" => {
+            let who = one(g.names.last()?);
+            let k = (0..2).find(|k| a[*k].kind == Kind::Thing(who.into()))?;
+            Some((format!("({}/({} + {})) as a percentage", n(k)?, n(0)?, n(1)?), None))
+        }
         "ages" => {
             let times = match &a[2].kind { Kind::Thing(t) if t == "time" => a[2].n.clone(), _ => return None };
             let (p, q) = if same(&g.names[0], &g.names[2]) && same(&g.names[1], &g.names[3]) { (&a[0].n, &a[1].n) } else if same(&g.names[1], &g.names[2]) && same(&g.names[0], &g.names[3]) { (&a[1].n, &a[0].n) } else { return None };
@@ -246,10 +279,10 @@ fn known(p: &Plot, told: &[Vec<Tok>], q: &[Tok]) -> Option<Said> {
                 }
                 // From 240 people to 300 euros is no change, and the root of a hectare no length
                 let things: Vec<&str> = g.amounts.iter().filter_map(|a| if let Kind::Thing(t) = &a.kind { Some(t.as_str()) } else { None }).collect();
-                if to.starts_with("percent change") && matches!(things[..], [a, b] if a != b) || to.contains("$1r") && !g.amounts[0].unit.contains(['^', ' ']) { continue }
+                if to.starts_with("percent change") && matches!(things[..], [a, b] if a != b) || to.contains("$1r") && !g.amounts[0].unit.contains(['^', ' ']) || to.contains("$1k") && !g.amounts[0].unit.ends_with("^3") { continue }
                 let fill = |s: &str| g.amounts.iter().enumerate().rev().fold(s.to_string(), |s, (k, a)| {
                     let root = a.unit.trim_end_matches("^2").trim_start_matches("square ");
-                    s.replace(&format!("${}n", k + 1), &a.number()).replace(&format!("${}u", k + 1), &a.unit).replace(&format!("${}r", k + 1), root).replace(&format!("${}", k + 1), &if a.unit.contains(':') { a.unit.clone() } else if a.unit == "%" { format!("{}%", a.number()) } else { a.show() })
+                    s.replace(&format!("${}n", k + 1), &a.number()).replace(&format!("${}u", k + 1), &a.unit).replace(&format!("${}r", k + 1), root).replace(&format!("${}k", k + 1), a.unit.trim_end_matches("^3")).replace(&format!("${}", k + 1), &if a.unit.contains(':') { a.unit.clone() } else if a.unit == "%" { format!("{}%", a.number()) } else { a.show() })
                 });
                 return Some((fill(to), (!note.is_empty()).then(|| fill(note))));
             }
@@ -290,8 +323,8 @@ fn puzzle(told: &[Vec<Tok>], q: &[Tok]) -> Option<Said> {
 }
 pub fn read(t: &str) -> Option<Said> {
     if t.len() > 400 || t.contains(['=', '[', '{', '^']) || !t.contains(|c: char| c.is_ascii_digit()) { return None }
-    const PARTS: [(&str, &str); 9] = [("one third", "1/3"), ("a third", "1/3"), ("two thirds", "2/3"), ("one quarter", "1/4"), ("a quarter", "1/4"), ("three quarters", "3/4"), ("one half", "1/2"), ("half full", "1/2 full"), ("half-full", "1/2 full")];
-    let t = digits(&PARTS.iter().fold(t.to_lowercase(), |t, (a, b)| t.replace(a, b)));
+    const PARTS: [(&str, &str); 10] = [("one third", "1/3"), ("a third", "1/3"), ("two thirds", "2/3"), ("one quarter", "1/4"), ("a quarter", "1/4"), ("three quarters", "3/4"), ("one half", "1/2"), ("half of", "1/2 of"), ("half full", "1/2 full"), ("half-full", "1/2 full")];
+    let t = digits(&PARTS.iter().fold(crate::rates::small(t), |t, (a, b)| t.replace(a, b)));
     let (told, q) = split(&t)?;
     if told.is_empty() || told.len() > 3 { return None }
     let coins = money(&t);
@@ -316,7 +349,11 @@ mod tests {
             ("A square garden has an area of 144 m2. How long is one side?", "Quantity[Sqrt[144], \"m\"]"), ("Anna is 8 years old and her mother is 34. In how many years will her mother be three times as old as Anna?", "solve 34 + x = 3*(8 + x)"), ("A father is 40 and his son is 12. How old was the father when the son was born?", "40 - 12"),
             ("A tree casts a shadow of 9 m. At the same time a 1.5 m stick casts a shadow of 2 m. How high is the tree?", "9 m * (1.5 m) / (2 m)"), ("A tree throws a shadow of 9 m. At the same time a stick of 1 m throws a shadow of 1.5 m. How tall is the tree?", "9 m * (1 m) / (1.5 m)"), ("A bacteria culture doubles every 30 minutes. It starts with 100. How many are there after 4 hours?", "100 * 2^(8)"),
             ("I mix 3 litres of 20% juice with 2 litres of 50% juice. What percentage is the mixture?", "Quantity[32, \"%\"]"), ("A rope of 12 m is cut in the ratio 1:3. How long are the pieces?", "{Quantity[3, \"m\"], Quantity[9, \"m\"]}"), ("A tank is one third full. After adding 200 litres it is half full. How much does the tank hold?", "200 litres / (0.5 - (1/3))"),
-            ("A shirt is reduced by 20 percent and then by another 10 percent. How much is the total discount?", "(1 - (1 - 20/100)*(1 - 10/100)) as a percentage"), ("12 eggs cost 3.60, 10 eggs cost 2.80. Which is cheaper per egg?", "which is cheaper 12 for 3.6 or 10 for 2.8"), ("A sum of 2000 euros earns 3 percent interest a year. How much is there after 5 years?", "compound interest on 2000 at 3% for 5 years"),
+            ("A shirt is reduced by 20 percent and then by another 10 percent. How much is the total discount?", "(1 - (1 - 20/100)*(1 - 10/100)) as a percentage"), ("12 eggs cost 3.60, 10 eggs cost 2.80. Which is cheaper per egg?", "which is cheaper 12 for 3.6 or 10 for 2.8"), ("a garden 20 m by 15 m has a pond of 4 m by 3 m in it. how much lawn is left", "20 m * 15 m - 4 m * 3 m in m^2"), ("A sum of 2000 euros earns 3 percent interest a year. How much is there after 5 years?", "compound interest on 2000 at 3% for 5 years"),
+            ("A taxi charges 3 euros plus 2 euros per km. What does a 12 km ride cost?", "3 euros plus 24 euros"), ("3 friends share a bill of 84 euros. How much does each of them pay?", "84 euros / 3"), ("A cube has a volume of 64 cm3. How long is one edge?", "Quantity[64^(1/3), \"cm\"]"),
+            ("There are 12 boys and 18 girls in a class. What percent are girls?", "(18/(12 + 18)) as a percentage"), ("15 of the 60 seats are empty. What fraction is that?", "15/60"), ("3/4 of a number is 27. What is the number?", "solve (0.75)*n = 27"), ("half of my 28 stickers are gone, how many are left", "28 * (1 - 0.5)"), ("an ice cream costs 1.40, how many can i buy for 10 euros", "Floor[10/1.4]"),
+            ("Sound travels 343 m/s. The thunder comes 4 s after the lightning. How far away is the storm?", "343 m / (1 s) * (4 s)"), ("A 60 W bulb burns 5 hours. How much energy does it use?", "60 W * 5 hours in kWh"), ("A battery of 5000 mAh is charged with 2 A. How long does it take?", "5000 mAh / (2 A) in hours"),
+            ("A 12 V battery drives a current of 0.5 A through a lamp. What is its resistance?", "12 V / (0.5 A) in ohm"), ("On a map 1:50000 two villages are 7 cm apart. How far is that really?", "7 cm * 50000 in km"),
             ("A number is multiplied by 4 and then 7 is added. The result is 39. What is the number?", "solve ((n)*(4) + 7) = 39"), ("In an election 12400 people voted for A and 8600 for B. What percent did A get?", "12400/(12400 + 8600) as a percentage"),
         ] {
             if read(q).map(|x| x.0).as_deref() != Some(a) { wrong.push(format!("{q}: {:?}, not {a}", read(q).map(|x| x.0))) }
