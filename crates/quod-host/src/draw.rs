@@ -244,19 +244,25 @@ fn part(p: &[[f64; 2]], to: [f64; 2]) -> f64 {
 }
 /// The question whose page tells everything about what the picture shows now, if the area names one: `"about" -> Hold[...]`.
 pub fn about(rules: &Expr) -> Option<&Expr> {
-    rules.args().iter().filter_map(|r| r.args_of("Rule")).find(|r| r[0].as_str() == Some("about"))?[1].args_of("Hold")?.first()
+    held(rules, "about")
+}
+fn held<'e>(rules: &'e Expr, name: &str) -> Option<&'e Expr> {
+    rules.args().iter().filter_map(|r| r.args_of("Rule")).find(|r| r[0].as_str() == Some(name))?[1].args_of("Hold")?.first()
 }
 /// The call that draws the picture again after a change: `"#"` is its first argument, `"#2"` the second and so on, and a
-/// name is one of its options. `"about"` is no part of it: see [`about`].
+/// name is one of its options. `"about"` is no part of it: see [`about`]. `"call" -> Hold[...]` names the call that all of this
+/// is meant for, where a picture was asked for with a call that only hands it on.
 pub fn redraw(call: &Expr, rules: &Expr) -> Option<Expr> {
-    let (mut a, mut changed) = (call.args().to_vec(), false);
+    let own = held(rules, "call");
+    let call = own.unwrap_or(call);
+    let (mut a, mut changed) = (call.args().to_vec(), own.is_some());
     for r in rules.args().iter().filter_map(|r| r.args_of("Rule")) {
         match r[0].as_str()?.strip_prefix('#') {
             Some(k) => {
                 *a.get_mut(if k.is_empty() { 0 } else { k.parse::<usize>().ok()?.checked_sub(1)? })? = r[1].clone();
                 changed = true;
             }
-            None if r[0].as_str() == Some("about") => {}
+            None if matches!(r[0].as_str(), Some("about" | "call")) => {}
             None => {
                 let option = Expr::call("Rule", vec![Expr::sym(r[0].as_str()?), r[1].clone()]);
                 match a.iter_mut().find(|x| x.args_of("Rule").is_some_and(|x| x[0] == option.args()[0])) { Some(x) => *x = option, None => a.push(option) }

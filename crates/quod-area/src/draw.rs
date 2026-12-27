@@ -37,6 +37,8 @@
 //! A handle may end with a list of rules, as a shape may: `"say" -> "the point A"`, what it is called when somebody points at
 //! it or moves it with the keys, and `"step" -> 1/2`: its numbers are multiples of a half then, and the arrow keys go from one to
 //! the next. On a closed path the last one is followed by the first, so the hand of a clock goes round.
+//! A picture that several calls lead to names its own among the rules of `f`, `"call" -> Hold[CoinPicture[2, "EUR"]]`: the
+//! other changes are then made in this one and not in the call that somebody asked with.
 //! `"bare" -> True` says that the picture shows something in this place already, so that no ring is drawn over it.
 use crate::Say;
 use quod_expr::Expr;
@@ -135,10 +137,14 @@ fn handle(e: &Expr) -> bool {
     let Some([x, body]) = f.args_of("Function") else { return false };
     point(at).is_some() && (if x.is_list() { x.len() } else { 1 }) == letters && rules(body)
 }
-/// The numbers of a handle are multiples of this fraction.
+/// The numbers of a handle are multiples of this fraction. In a picture that was read from text it is still a division.
 pub fn step(handle: &Expr) -> Option<[i64; 2]> {
-    let r = mark(handle, "step")?.as_rat()?;
-    let one = [r.num().to_i64()?, r.den().to_i64()?];
+    let e = mark(handle, "step")?;
+    let under = |e: &Expr| e.args_of("Power").filter(|a| a.len() == 2 && a[1].is_int(-1)).and_then(|a| a[0].as_i64());
+    let one = match e.as_rat() {
+        Some(r) => [r.num().to_i64()?, r.den().to_i64()?],
+        None => match e.args_of("Times") { Some([p, q]) => [p.as_i64()?, under(q)?], _ => [1, under(e)?] },
+    };
     one.iter().all(|x| (1..=1_000_000).contains(x)).then_some(one)
 }
 /// Nothing else is a picture: no text with code in it, no colour or shape that a door does not know.

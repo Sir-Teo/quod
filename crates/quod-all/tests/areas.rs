@@ -372,6 +372,9 @@ fn a_point_in_the_plane_is_pulled_on_its_grid() {
     let to = |at| s.kernel().answer(&quod_host::draw::pulled(&v, 0, at).unwrap(), Default::default()).value().unwrap().to_string();
     assert_eq!(to([2.3, -1.8]), "{\"#\" -> {5/2, -2}}");
     assert_eq!(to([99.0, 0.1]), "{\"#\" -> {5, 0}}");
+    // A page hands the picture back as text, and there a half is 1/2, a division
+    let again = quod_expr::parse(&v.to_string()).unwrap();
+    assert_eq!(s.kernel().answer(&quod_host::draw::pulled(&again, 0, [2.3, -1.8]).unwrap(), Default::default()).value().unwrap().to_string(), "{\"#\" -> {5/2, -2}}");
 }
 /// The hand of a clock: its number keeps to a grid too, the keys find the next place on the circle, and behind the last one
 /// comes the first.
