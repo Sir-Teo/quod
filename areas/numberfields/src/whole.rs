@@ -154,6 +154,7 @@ fn linear(e: &Expr) -> Option<(Vec<(Expr, Rat)>, Rat)> {
 pub fn is_equation(e: &Expr) -> bool {
     e.args_of("Equal").is_some_and(|a| a.len() == 2) && (1..=4).contains(&e.variables().len()) && !e.any(&mut |t| t.as_str().is_some() || t.is_list())
 }
+const NONE: &str = "The whole solutions of this equation cannot be found with the methods that are here: for linear equations, those of degree two in two letters, and those with only finitely many candidates";
 pub fn solutions(cx: &mut Cx, a: &[Expr]) -> R {
     let sign = a[1].as_str().unwrap_or("any");
     let Some(least) = (match sign { "any" => Some(None), "positive" => Some(Some(1)), "nonnegative" => Some(Some(0)), _ => None }) else { return cx.refuse(No::Input, "Which numbers are wanted is said as \"any\", \"positive\" or \"nonnegative\"") };
@@ -163,8 +164,8 @@ pub fn solutions(cx: &mut Cx, a: &[Expr]) -> R {
     let vars = Expr::list(a[0].variables());
     let limits: Vec<Expr> = least.map_or(vec![], |l| a[0].variables().into_iter().map(|x| Expr::call("GreaterEqual", vec![x, Expr::from(l)])).collect());
     let all = if limits.is_empty() { a[0].clone() } else { Expr::call("And", [a[0].clone()].into_iter().chain(limits).collect()) };
-    let r = match cx.attempt(&Expr::call("Reduce", vec![all, vars, Expr::sym("Integers")]), 200_000_000)? { Ok(r) => r, Err(why) => return cx.refuse(No::Unsupported, why) };
-    if r.args_of("Reduce").is_some() { return cx.refuse(No::Unsupported, "The whole solutions of this equation could not be found with the methods that are here: linear equations, those of degree two in two letters, and bounded ones") }
+    let r = match cx.attempt(&Expr::call("Reduce", vec![all, vars, Expr::sym("Integers")]), 200_000_000)? { Ok(r) => r, Err(why) if why.pattern.contains("real numbers only") => return cx.refuse(No::Unsupported, NONE), Err(why) => return cx.refuse(No::Unsupported, why) };
+    if r.args_of("Reduce").is_some() { return cx.refuse(No::Unsupported, NONE) }
     // Finitely many are a list of points
     let point = |e: &Expr| -> Option<Vec<(String, Int)>> { let v = e.args_of("And").map_or(vec![e.clone()], <[Expr]>::to_vec); v.iter().map(|q| match q.args_of("Equal") { Some([x, n]) => Some((x.as_sym()?.name().to_string(), n.as_int()?.clone())), _ => None }).collect() };
     let rows = if r.is_sym("False") { Some(vec![]) } else { r.args_of("Or").map_or(vec![r.clone()], <[Expr]>::to_vec).iter().map(point).collect::<Option<Vec<_>>>() };
@@ -233,7 +234,7 @@ pub fn powers(cx: &mut Cx, a: &[Expr]) -> R {
 }
 fn represent(cx: &mut Cx, n: &Int, k: usize, p: u64) -> R<Vec<Vec<Int>>> {
     fn go(cx: &mut Cx, n: &Int, k: usize, p: u64, most: &Int, had: &mut Vec<Int>, out: &mut Vec<Vec<Int>>) -> R<()> {
-        cx.spend(120 + n.bits() as u64 / 2)?;
+        cx.spend(160 + n.bits() as u64)?;
         if k == 1 {
             let r = if n.is_zero() { Int::ZERO } else { n.root(p) };
             if &r.pow(p) == n && r <= *most { let mut v = had.clone(); v.push(r); if out.len() >= 10_000 { return cx.refuse(No::Unsupported, "There are more than 10,000 ways, too many for a list") } out.push(v) }

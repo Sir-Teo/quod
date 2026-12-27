@@ -16,8 +16,12 @@ pub fn coefficients(e: &Expr) -> Option<Curve> {
     let c: Vec<Int> = (0..if v.is_list() { v.len() } else { 0 }).map(|k| v.at(k)?.as_int().cloned()).collect::<Option<_>>()?;
     match c.as_slice() { [a, b] => Some(Curve([Int::ZERO, Int::ZERO, Int::ZERO, a.clone(), b.clone()])), [a, b, c, d, e] => Some(Curve([a.clone(), b.clone(), c.clone(), d.clone(), e.clone()])), _ => None }
 }
+/// One that crosses itself is let in, so that the answer can say what is wrong with it.
 pub fn is_curve(e: &Expr) -> bool {
-    e.args_of("EllipticCurve").is_some_and(|a| a.len() == 1) && coefficients(e).is_some_and(|c| !c.disc().is_zero())
+    e.args_of("EllipticCurve").is_some_and(|a| a.len() == 1) && coefficients(e).is_some()
+}
+pub fn is_smooth(e: &Expr) -> bool {
+    coefficients(e).is_some_and(|c| !c.disc().is_zero())
 }
 pub fn said(e: &Expr) -> String {
     coefficients(e).map_or(e.to_string(), |c| c.text())

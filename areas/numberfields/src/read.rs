@@ -31,11 +31,11 @@ fn inside<'t>(t: &'t str, names: &[char]) -> Option<&'t str> {
     let r = t.strip_prefix(names)?.trim_start();
     r.strip_prefix(['(', '['])?.strip_suffix([')', ']'])
 }
-/// Q(sqrt(-23)), Q[i], and a plain number for the field of its root
+/// Q(sqrt(-23)), Q[i], sqrt(-23)
 pub fn field(t: &str) -> Option<Expr> {
     let t = cut(t, &["the", "quadratic", "real", "imaginary", "number", "field"]);
     if let Some(r) = inside(t, &['Q', 'ℚ', 'q']) { return surd(r) }
-    surd(t).or_else(|| Some(root(Expr::int(Int::parse(&t.replace('−', "-"))?))).filter(is_field))
+    surd(t)
 }
 /// Z[sqrt(-5)]
 pub fn ring(t: &str) -> Option<Expr> {
@@ -127,7 +127,7 @@ pub fn curve(t: &str) -> Option<Expr> {
     Some(Expr::call("EllipticCurve", vec![Expr::list(v)])).filter(crate::elliptic::is_curve)
 }
 pub fn curve_alone(t: &str) -> Option<Expr> {
-    curve(t).map(|e| Expr::call("EllipticCurveFacts", vec![e]))
+    curve(t).filter(crate::elliptic::is_smooth).map(|e| Expr::call("EllipticCurveFacts", vec![e]))
 }
 /// (3, 5), (-1/4, 7/8), O
 pub fn point(t: &str) -> Option<Expr> {

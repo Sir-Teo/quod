@@ -1,0 +1,90 @@
+x^2 - 61 y^2 = 1	PellSolve[PellForm[61, 1]]	The curve and its whole points
+smallest solution of x^2 - 3y^2 = -1	PellSolve[PellForm[3, -1]]	The curve and its whole points
+pell equation for 13	PellEquation[13]	
+3x + 5y = 1 in integers	IntegerSolutions[3*x + 5*y == 1, "any"]	
+integer solutions of 6x + 9y = 5	IntegerSolutions[6*x + 9*y == 5, "any"]	
+integer solutions of 4x + 6y = 7	IntegerSolutions[4*x + 6*y == 7, "any"]	
+x^2 - 7y^2 = 2 in integers	IntegerSolutions[x^2 - 7*y^2 == 2, "any"]	
+x y = 6 in whole numbers	IntegerSolutions[x*y == 6, "any"]	
+x^2 + y^2 = 25 in integers	IntegerSolutions[x^2 + y^2 == 25, "any"]	
+positive integer solutions of 3x + 5y = 30	PositiveSolutions[3*x + 5*y == 30]	
+xy = 12 in positive integers	PositiveSolutions[x*y == 12]	
+natural solutions of 3x + 5y = 30	NaturalSolutions[3*x + 5*y == 30]	
+write 65 as a sum of two squares	SumOfPowers[65, 2, 2]	Among the Gaussian integers
+is 45 a sum of two squares	SumOfPowers[45, 2, 2]	Among the Gaussian integers
+is 21 a sum of two squares	SumOfPowers[21, 2, 2]	Among the Gaussian integers
+write 1729 as a sum of two cubes	SumOfTwoCubes[1729]	
+write 23 as a sum of four squares	SumOfFourSquares[23]	
+is 28 a sum of three squares	SumOfThreeSquares[28]	
+write 29 as a sum of three squares	SumOfThreeSquares[29]	
+largest number that cannot be made with 6, 9 and 20	UnreachableAmounts[{6, 9, 20}]	
+frobenius number of 3 and 5	UnreachableAmounts[{3, 5}]	
+is 5 a congruent number	CongruentNumberQ[5]	
+is 1 a congruent number	CongruentNumberQ[1]	
+is 6 a congruent number	CongruentNumberQ[6]	
+is 157 a congruent number	CongruentNumberQ[157]	
+quadratic field Q(sqrt(-23))	QuadraticFieldFacts[Sqrt[-23]]	Its class group
+number field Q(sqrt(5))	QuadraticFieldFacts[Sqrt[5]]	Its class group
+ring of integers of Q(sqrt(-3))	QuadraticFieldFacts[Sqrt[-3]]	Its class group
+discriminant of Q(sqrt(5))	NumberFieldDiscriminant[Sqrt[5]]	
+discriminant of Q(i)	NumberFieldDiscriminant[Sqrt[-1]]	
+integral basis of Q(sqrt(5))	NumberFieldIntegralBasis[Sqrt[5]]	
+class number of Q(sqrt(-23))	NumberFieldClassNumber[Sqrt[-23]]	The group they make
+class number of Q(sqrt(-163))	NumberFieldClassNumber[Sqrt[-163]]	The group they make
+class number of Q(sqrt(10))	NumberFieldClassNumber[Sqrt[10]]	The group they make
+class group of Q(sqrt(-23))	ClassGroup[Sqrt[-23]]	
+class group of Q(sqrt(-21))	ClassGroup[Sqrt[-21]]	
+reduced forms of discriminant -23	ReducedForms[-23]	
+fundamental unit of Q(sqrt(2))	NumberFieldFundamentalUnits[Sqrt[2]]	
+fundamental unit of Q(sqrt(5))	NumberFieldFundamentalUnits[Sqrt[5]]	
+regulator of Q(sqrt(2))	NumberFieldRegulator[Sqrt[2]]	As a decimal
+roots of unity in Q(i)	NumberFieldRootsOfUnity[Sqrt[-1]]	
+does 7 split in Q(sqrt(2))	PrimeSplitting[7, Sqrt[2]]	
+does 2 split in Q(i)	PrimeSplitting[2, Sqrt[-1]]	
+is 3 inert in Q(sqrt(5))	PrimeSplitting[3, Sqrt[5]]	
+does 2 split in Q(sqrt(-23))	PrimeSplitting[2, Sqrt[-23]]	
+does Q(sqrt(-23)) have unique factorization	UniqueFactorizationQ[Sqrt[-23]]	
+heegner numbers	HeegnerNumbers[]	
+factor 5 in the gaussian integers	GaussianFactors[5]	
+factor 3 + 4i in the gaussian integers	GaussianFactors[3 + 4*I]	
+prime factors of 60 in the gaussian integers	GaussianFactors[60]	
+is 7 a gaussian prime	GaussianPrimeQ[7]	
+is 13 a gaussian prime	GaussianPrimeQ[13]	
+is 2 + 3i a gaussian prime	GaussianPrimeQ[2 + 3*I]	
+gcd of 5 and 3 + i in the gaussian integers	GaussianGCD[5, 3 + I]	
+lattice reduction of {{201, 37}, {1648, 297}}	LatticeReduce[{{201, 37}, {1648, 297}}]	
+shortest vector in the lattice {{201, 37}, {1648, 297}}	ShortestVector[{{201, 37}, {1648, 297}}]	
+draw the lattice (5, 3) and (7, 5)	LatticePicture[{{5, 3}, {7, 5}}]	
+integer relation between arctan(1/5), arctan(1/239) and pi	FindIntegerNullVector[{ArcTan[1/5], ArcTan[1/239], Pi}]	
+what polynomial has 1.414213562 as a root	GuessPolynomial["1.414213562", 6]	
+which polynomial has the root 3.14626436994	GuessPolynomial["3.14626436994", 6]	
+which formula gives 2.4048	FormulaGuess["2.4048"]	
+which formula gives 0.6931471	FormulaGuess["0.6931471"]	
+closed form of 1.6449340668	FormulaGuess["1.6449340668"]	
+identify 1.7724538509	FormulaGuess["1.7724538509"]	
+y^2 = x^3 - x + 1	EllipticCurveFacts[EllipticCurve[{0, 0, 0, -1, 1}]]	Its rank ; The curve
+elliptic curve y^2 = x^3 - 25x	EllipticCurveFacts[EllipticCurve[{0, 0, 0, -25, 0}]]	Its rank ; The curve
+discriminant of the elliptic curve y^2 = x^3 - x + 1	EllipticDiscriminant[EllipticCurve[{0, 0, 0, -1, 1}]]	
+j-invariant of y^2 = x^3 - x	EllipticJInvariant[EllipticCurve[{0, 0, 0, -1, 0}]]	
+add (1, 1) and (0, 1) on y^2 = x^3 - x + 1	EllipticAdd[EllipticCurve[{0, 0, 0, -1, 1}], {1, 1}, {0, 1}]	How it is found
+(3, 5) + (3, 5) on y^2 = x^3 - 2	EllipticAdd[EllipticCurve[{0, 0, 0, 0, -2}], {3, 5}, {3, 5}]	How it is found
+3 times (0, 0) on y^2 + y = x^3 - x	EllipticMultiple[EllipticCurve[{0, 0, 1, -1, 0}], 3, {0, 0}]	
+double (3, 5) on y^2 = x^3 - 2	EllipticDouble[EllipticCurve[{0, 0, 0, 0, -2}], {3, 5}]	
+order of (2, 3) on y^2 = x^3 + 1	EllipticPointOrder[EllipticCurve[{0, 0, 0, 0, 1}], {2, 3}]	
+order of (1, 1) on y^2 = x^3 - x + 1	EllipticPointOrder[EllipticCurve[{0, 0, 0, -1, 1}], {1, 1}]	
+torsion points of y^2 = x^3 + 1	EllipticTorsion[EllipticCurve[{0, 0, 0, 0, 1}]]	
+torsion group of y^2 = x^3 - x	EllipticTorsion[EllipticCurve[{0, 0, 0, -1, 0}]]	
+rank of y^2 = x^3 - 25x	EllipticRankBounds[EllipticCurve[{0, 0, 0, -25, 0}]]	
+rank of the elliptic curve y^2 = x^3 - x	EllipticRankBounds[EllipticCurve[{0, 0, 0, -1, 0}]]	
+rank of y^2 + y = x^3 - x	EllipticRankBounds[EllipticCurve[{0, 0, 1, -1, 0}]]	
+rank of y^2 + y = x^3 + x^2 - 2x	EllipticRankBounds[EllipticCurve[{0, 1, 1, -2, 0}]]	
+rank of y^2 + y = x^3 - 7x + 6	EllipticRankBounds[EllipticCurve[{0, 0, 1, -7, 6}]]	
+rational points on y^2 = x^3 - 2	EllipticRationalPoints[EllipticCurve[{0, 0, 0, 0, -2}], 1000]	
+points on y^2 = x^3 - x + 1 modulo 101	EllipticPointCount[EllipticCurve[{0, 0, 0, -1, 1}], 101]	Where they lie
+how many points on y^2 = x^3 + 7 mod 17	EllipticPointCount[EllipticCurve[{0, 0, 0, 0, 7}], 17]	Where they lie
+list all points on y^2 = x^3 - x + 1 modulo 5	EllipticPointsModulo[EllipticCurve[{0, 0, 0, -1, 1}], 5]	
+plot y^2 = x^3 - x + 1 modulo 23	EllipticModuloPicture[EllipticCurve[{0, 0, 0, -1, 1}], 23]	
+add (3, 10) and (9, 7) on y^2 = x^3 + x + 1 mod 23	EllipticAddModulo[EllipticCurve[{0, 0, 0, 1, 1}], {3, 10}, {9, 7}, 23]	
+5 times (3, 10) on y^2 = x^3 + x + 1 mod 23	EllipticMultipleModulo[EllipticCurve[{0, 0, 0, 1, 1}], 5, {3, 10}, 23]	
+order of (3, 10) on y^2 = x^3 + x + 1 mod 23	EllipticOrderModulo[EllipticCurve[{0, 0, 0, 1, 1}], {3, 10}, 23]	
+group of points on y^2 = x^3 + x + 1 mod 23	EllipticGroup[EllipticCurve[{0, 0, 0, 1, 1}], 23]	

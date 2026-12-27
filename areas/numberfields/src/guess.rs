@@ -51,11 +51,13 @@ const NAMED: &[(&str, f64, u32)] = &[
 ];
 /// What people type: its digits as they stand, so that 1.50 has one more than 1.5
 pub fn is_typed(e: &Expr) -> bool {
-    e.as_str().is_some_and(|t| typed(t).is_some())
+    e.as_str().is_some_and(|t| read(t).is_some())
 }
 pub fn read(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches(['?', '…']).trim_end_matches("...").replace(',', ".");
-    typed(&t).map(|_| s(t))
+    // A whole number or a fraction is let in, so that the answer can say why nothing is guessed
+    let plain = !t.is_empty() && t.bytes().all(|c| c.is_ascii_digit() || c == b'/' || c == b'-');
+    (typed(&t).is_some() || plain).then(|| s(t))
 }
 /// Value and half of the last place. A number without a point is whole, and nothing has to be guessed.
 fn typed(t: &str) -> Option<(f64, f64, u32)> {

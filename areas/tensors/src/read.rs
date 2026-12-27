@@ -214,7 +214,7 @@ fn line_element(t: &str) -> Option<Expr> {
 fn terms(e: &Expr, marks: &[Expr]) -> Option<Vec<(Expr, Vec<usize>)>> {
     if !marks.iter().any(|m| e.contains(m)) { return Some(vec![(e.clone(), vec![])]) }
     if let Some(k) = marks.iter().position(|m| m == e) { return Some(vec![(Expr::from(1), vec![k])]) }
-    let times = |p: &[(Expr, Vec<usize>)], q: &[(Expr, Vec<usize>)]| -> Vec<(Expr, Vec<usize>)> { p.iter().flat_map(|a| q.iter().map(move |b| (Expr::call("Times", vec![a.0.clone(), b.0.clone()]), a.1.iter().chain(&b.1).copied().collect()))).collect() };
+    let times = |p: &[(Expr, Vec<usize>)], q: &[(Expr, Vec<usize>)]| -> Vec<(Expr, Vec<usize>)> { p.iter().flat_map(|a| q.iter().map(move |b| (if a.0.is_int(1) { b.0.clone() } else if b.0.is_int(1) { a.0.clone() } else { Expr::call("Times", vec![a.0.clone(), b.0.clone()]) }, a.1.iter().chain(&b.1).copied().collect()))).collect() };
     match (e.head_name()?, e.args()) {
         ("Plus", v) => v.iter().map(|x| terms(x, marks)).collect::<Option<Vec<_>>>().map(|v| v.concat()),
         ("Times", v) => v.iter().try_fold(vec![(Expr::from(1), vec![])], |a, x| Some(times(&a, &terms(x, marks)?))),
@@ -297,7 +297,7 @@ pub fn is_place(e: &Expr) -> bool {
 // ---------- curves ----------
 pub fn curve(t: &str) -> Option<Expr> {
     let t = latin(t.trim_end_matches(['?', '.']));
-    let t = cut(&t, &["the", "a", "an", "curve", "graph", "function", "parabola", "path", "of", "line"]);
+    let t = cut(&t, &["the", "a", "an", "curve", "graph", "function", "parabola", "path", "of", "line", "straight"]);
     let f = fold(t);
     let sized = |names: &[&str]| -> Option<Vec<Expr>> {
         let r = names.iter().find_map(|n| f.strip_prefix(n)).filter(|r| r.is_empty() || r.starts_with(' '))?;
@@ -319,7 +319,9 @@ pub fn curve(t: &str) -> Option<Expr> {
         return Some(Expr::list(v.iter().map(|p| formula(p.split_once('=')?.1)).collect::<Option<_>>()?)).filter(bend::is_curve);
     }
     if let Some(r) = inside(t).filter(|r| r.contains(',')) {
-        return Some(Expr::list(split(r, ',').into_iter().map(formula).collect::<Option<_>>()?)).filter(bend::is_curve);
+        // Two running letters make a surface
+        let surface = |e: &Expr| [["u", "v"], ["theta", "phi"]].iter().any(|p| p.iter().all(|x| e.contains(&Expr::sym(x))));
+        return Some(Expr::list(split(r, ',').into_iter().map(formula).collect::<Option<_>>()?)).filter(|e| bend::is_curve(e) && !surface(e));
     }
     let r = match t.split_once('=') { Some((l, r)) if matches!(l.replace(' ', "").as_str(), "y" | "f(x)" | "y(x)" | "g(x)") => r, Some(_) => return None, None => t };
     let e = formula(r)?;
