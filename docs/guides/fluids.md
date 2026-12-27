@@ -36,6 +36,9 @@ properties of steam at 10 bar and 250 C
 - WaterKinematicViscosity
 - WaterSurfaceTension
 - EvaporationHeat
+- SaturationPressure
+- SaturatedSteamEnthalpy
+- BoilingWaterEnthalpy
 - SteamQuality
 - SaturationTemperature
 - WaterCriticalPoint
@@ -69,6 +72,7 @@ rankine cycle 80 bar 500 C, condenser 0.1 bar
 
 - SteamMakingHeat
 - SteamExpansion
+- SteamThrottling
 - RankineCycle
 - RankineCyclePlot
 
@@ -123,6 +127,8 @@ The inner diameter counts. A pipe that is sold as one inch is not one inch wide 
 - FrictionFactor
 - PipeLossPlot
 - WaterHammer
+- SpeedInOtherPipe
+- VenturiFlow
 
 ## Pumps and tanks
 
@@ -138,6 +144,8 @@ how much water flows out of a 1 cm hole 2 m below the surface
 - PumpSpeedLaws
 - PumpSuctionHead
 - WaterHead
+- PressureAtBottom
+- JetFromPressure
 - HoleFlow
 - JetSpeed
 - TankDrainTime

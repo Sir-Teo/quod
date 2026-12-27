@@ -1,3 +1,4 @@
+show how a pendulum's energy changes	PendulumWorld[Quantity[1, "m"], Quantity[30, "deg"], 0, Quantity[981/100, "m/s^2"]]	How it works ; What it leaves out
 simulate a pendulum on the moon	PendulumWorld[Quantity[1, "m"], Quantity[30, "deg"], 0, "Moon"]	How it works ; What it leaves out
 pendulum simulation with length 2 m	PendulumWorld[Quantity[2, "m"], Quantity[30, "deg"], 0, Quantity[981/100, "m/s^2"]]	How it works ; What it leaves out
 throw a ball at 45 degrees on the moon	ThrowWorld[Quantity[20, "m/s"], Quantity[45, "degrees"], Quantity[0, "m"], "Moon", 0]	How it works ; What it leaves out
@@ -33,6 +34,12 @@ orbit simulation	OpenWorld["planet", {}]	How it works ; What it leaves out
 simulate an RC circuit	OpenWorld["circuit", {}]	How it works ; What it leaves out
 queue simulation	OpenWorld["queue", {}]	How it works ; What it leaves out
 simulate an epidemic	OpenWorld["epidemic", {}]	How it works ; What it leaves out
+simulate a ball thrown at 20 m/s at 45 degrees with air resistance	WorldWished[{"throw", {"air" -> "some", "speed" -> Quantity[20, "m/s"], "angle" -> Quantity[45, "degrees"]}}]	
+throw a ball on the moon at 10 m/s, 45 degrees, simulation	WorldWished[{"throw", {"gravity" -> "Moon", "speed" -> Quantity[10, "m/s"], "angle" -> Quantity[45, "degrees"]}}]	
+simulate a pendulum with length 0	WorldWished[{"pendulum", {"length" -> 0}}]	
+simulate a pendulum released from 180 degrees	WorldWished[{"pendulum", {"angle" -> Quantity[180, "degrees"]}}]	
+simulate a pendulum 1 m long with friction	WorldWished[{"pendulum", {"friction" -> "some", "length" -> Quantity[1, "m"]}}]	
+mass on a spring simulation, 0.5 kg, k = 20 N/m	WorldWithExtras["spring", "0.5 kg, k = 20 N/m"]	
 table of the epidemic simulation	WorldTable["epidemic", {}, 20]	
 chart of the pendulum simulation	WorldChart["pendulum", {}, Automatic]	
 equations of the epidemic model	WorldEquations["epidemic"]	

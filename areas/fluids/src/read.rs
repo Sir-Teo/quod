@@ -158,7 +158,8 @@ struct Sorter {
 }
 impl Sorter {
     fn put(&mut self, name: &'static str, v: Expr) -> Option<()> {
-        if self.out.iter().any(|o| o.0 == name) { return None }
+        // Air ducts with 5 m/s air: the same thing said twice is no contradiction
+        if let Some(o) = self.out.iter().find(|o| o.0 == name) { return (o.1 == v).then_some(()) }
         self.out.push((name, v));
         Some(())
     }

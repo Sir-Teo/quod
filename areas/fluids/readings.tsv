@@ -45,6 +45,13 @@ temperature of steam at 10 bar with enthalpy 100 kJ/kg	WaterTemperature[{"form" 
 pressure of saturated steam at 150 C	WaterPressure[{"form" -> "saturated steam", "temperature" -> Quantity[150, "degC"]}]	
 pressure of steam at 300 C with specific volume 0.2 m3/kg	WaterPressure[{"form" -> "steam", "temperature" -> Quantity[300, "degC"], "volume" -> Quantity[1/5, "m^3/kg"]}]	
 saturation temperature at 15 bar	SaturationTemperature[Quantity[15, "bar"]]	
+boiling point of water at 1 bar gauge	BoilingPointAtGauge[Quantity[2013/1000, "bar"]]	
+density of steam at 100 C	SteamDensityAt[Quantity[100, "degC"]]	
+psat 60 C	SaturationPressure[Quantity[60, "degC"]]	
+saturation pressure at 400 C	SaturationPressure[Quantity[400, "degC"]]	
+psi to boil water at 250 F	SaturationPressureInPsi[Quantity[250, "degF"]]	
+hg 1 MPa	SaturatedSteamEnthalpy[{"pressure" -> Quantity[1, "MPa"]}]	
+hf at 1 MPa	BoilingWaterEnthalpy[{"pressure" -> Quantity[1, "MPa"]}]	
 critical point of water	WaterCriticalPoint[]	
 quality of steam at 1 bar with enthalpy 2000 kJ/kg	SteamQuality[{"form" -> "steam", "pressure" -> Quantity[1, "bar"], "enthalpy" -> Quantity[2000, "kJ/kg"]}]	
 quality of steam at 10 bar and 250 C	SteamQuality[{"form" -> "steam", "pressure" -> Quantity[10, "bar"], "temperature" -> Quantity[250, "degC"]}]	
@@ -67,6 +74,9 @@ how much energy to turn 10 kg of water at 15 C into steam at 8 bar	SteamMakingHe
 power to make 500 kg/h of steam at 8 bar	SteamMakingHeat[{"mass flow" -> Quantity[500, "kg/h"], "pressure" -> Quantity[8, "bar"]}]	
 boiler power for 1 t/h of steam at 10 bar 200 C from water at 80 C	SteamMakingHeat[{"mass flow" -> Quantity[1, "t/h"], "pressure" -> Quantity[10, "bar"], "temperature" -> Quantity[200, "degC"], "feed" -> Quantity[80, "degC"]}]	
 energy to make 10 kg of steam at 8 bar and 100 C	SteamMakingHeat[{"mass" -> Quantity[10, "kg"], "pressure" -> Quantity[8, "bar"], "temperature" -> Quantity[100, "degC"]}]	
+throttling steam from 20 bar 300 C to 5 bar	SteamThrottling[{"form" -> "steam", "pressure" -> Quantity[20, "bar"], "temperature" -> Quantity[300, "degC"]}, Quantity[5, "bar"]]	
+a throttle valve drops saturated liquid from 10 bar to 1 bar, how much flashes to steam	SteamThrottling[{"form" -> "boiling water", "pressure" -> Quantity[10, "bar"]}, Quantity[1, "bar"]]	
+throttle steam at 5 bar to 20 bar	SteamThrottling[{"form" -> "steam", "pressure" -> Quantity[5, "bar"]}, Quantity[20, "bar"]]	
 expand steam at 40 bar and 400 C to 0.1 bar	SteamExpansion[{"form" -> "steam", "pressure" -> Quantity[40, "bar"], "temperature" -> Quantity[400, "degC"]}, Quantity[1/10, "bar"], 1]	
 steam turbine 60 bar 500 C to 0.1 bar 88% isentropic efficiency	SteamExpansion[{"pressure" -> Quantity[60, "bar"], "temperature" -> Quantity[500, "degC"]}, Quantity[1/10, "bar"], 22/25]	
 turbine work of steam at 40 bar and 400 C to 0.1 bar with 85% efficiency	SteamExpansion[{"form" -> "steam", "pressure" -> Quantity[40, "bar"], "temperature" -> Quantity[400, "degC"]}, Quantity[1/10, "bar"], 17/20]	
@@ -75,6 +85,7 @@ rankine cycle 80 bar 500 C, condenser 0.1 bar	RankineCycle[{"pressure" -> Quanti
 rankine cycle efficiency 60 bar 450 C condenser 40 C turbine 85%	RankineCycle[{"pressure" -> Quantity[60, "bar"], "temperature" -> Quantity[450, "degC"], "condenser temperature" -> Quantity[40, "degC"], "turbine" -> 17/20}]	The way of the water
 rankine cycle 0.05 bar 500 C condenser 0.1 bar	RankineCycle[{"pressure" -> Quantity[1/20, "bar"], "temperature" -> Quantity[500, "degC"], "condenser" -> Quantity[1/10, "bar"]}]	
 rankine cycle diagram 80 bar 500 C, condenser 0.1 bar	RankineCyclePlot[{"pressure" -> Quantity[80, "bar"], "temperature" -> Quantity[500, "degC"], "condenser" -> Quantity[1/10, "bar"]}]	
+air at 25 C and 50% humidity	HumidAir[{"temperature" -> Quantity[25, "degC"], "humidity" -> 1/2}]	In the chart
 humid air at 25 C and 50% humidity	HumidAir[{"temperature" -> Quantity[25, "degC"], "humidity" -> 1/2}]	In the chart
 humid air 30 C wet bulb 22 C	HumidAir[{"temperature" -> Quantity[30, "degC"], "wet bulb" -> Quantity[22, "degC"]}]	In the chart
 humid air 86 F 60% humidity	HumidAir[{"temperature" -> Quantity[86, "degF"], "humidity" -> 3/5}]	In the chart
@@ -121,13 +132,21 @@ gas turbine with pressure ratio 10 from 15 C to 1100 C	GasTurbine[10, Quantity[1
 gas turbine with pressure ratio 10 from 15 C to 100 C	GasTurbine[10, Quantity[15, "degC"], Quantity[100, "degC"]]	
 pv diagram of an otto cycle with compression ratio 9	EngineCyclePlot["petrol", 9]	
 pv diagram of a diesel cycle with compression ratio 18	EngineCyclePlot["diesel", 18]	
+pressure drop per metre for air ducts 0.3 m diameter, 5 m/s air, smooth	PipePressureDrop[{"length" -> Quantity[1, "m"], "fluid" -> "air", "diameter" -> Quantity[3/10, "m"], "speed" -> Quantity[5, "m/s"], "material" -> "plastic"}]	Loss against flow
 pressure drop 3 L/s through 50 m of 40 mm steel pipe	PipePressureDrop[{"flow" -> Quantity[3, "L/s"], "material" -> "steel", "diameter" -> Quantity[40, "mm"], "length" -> Quantity[50, "m"]}]	Loss against flow
 pressure loss 10 L/min in 20 m of 13 mm garden hose	PipePressureDrop[{"flow" -> Quantity[10, "L/min"], "material" -> "plastic", "diameter" -> Quantity[13, "mm"], "length" -> Quantity[20, "m"]}]	Loss against flow
 friction loss 20 gpm 100 ft of 1 inch pipe	PipePressureDrop[{"flow" -> Quantity[20, "gal/min"], "diameter" -> Quantity[1, "in"], "length" -> Quantity[100, "ft"]}]	Loss against flow
 pressure drop 2 L/s 30 m 32 mm pipe with 4 elbows and a gate valve rising 5 m	PipePressureDrop[{"flow" -> Quantity[2, "L/s"], "rise" -> Quantity[5, "m"], "fittings" -> {{4, "elbow"}, {1, "gate valve"}}, "diameter" -> Quantity[32, "mm"], "length" -> Quantity[30, "m"]}]	Loss against flow
 pressure drop 500 m3/h of air in 20 m of 200 mm pipe	PipePressureDrop[{"flow" -> Quantity[500, "m^3/h"], "fluid" -> "air", "diameter" -> Quantity[200, "mm"], "length" -> Quantity[20, "m"]}]	Loss against flow
 pressure drop 50 m of 40 mm pipe	PipePressureDrop[{"diameter" -> Quantity[40, "mm"], "length" -> Quantity[50, "m"]}]	
+pressure drop 2 L/s 30 m 40 mm pipe downhill 5 m	PipePressureDrop[{"flow" -> Quantity[2, "L/s"], "fall" -> Quantity[5, "m"], "diameter" -> Quantity[40, "mm"], "length" -> Quantity[30, "m"]}]	Loss against flow
+pressure drop laminar oil 0.2 Pa s 1 l/min 10 mm pipe 3 m	PipePressureDrop[{"viscosity" -> Quantity[1/5, "Pa*s"], "flow" -> Quantity[1, "L/min"], "diameter" -> Quantity[10, "mm"], "length" -> Quantity[3, "m"]}]	
+pressure drop oil 0.001 Pa s 2 L/s 40 mm pipe 3 m	PipePressureDrop[{"viscosity" -> Quantity[1/1000, "Pa*s"], "flow" -> Quantity[2, "L/s"], "diameter" -> Quantity[40, "mm"], "length" -> Quantity[3, "m"]}]	
+pressure drop air 5 m/s 0.3 m duct per metre	PipePressureDrop[{"fluid" -> "air", "speed" -> Quantity[5, "m/s"], "length" -> Quantity[1, "m"], "diameter" -> Quantity[3/10, "m"]}]	Loss against flow
 pressure drop 300 L/s in 10 m of 15 mm pipe	PipePressureDrop[{"flow" -> Quantity[300, "L/s"], "diameter" -> Quantity[15, "mm"], "length" -> Quantity[10, "m"]}]	
+head loss 10 l/s 200 m DN100 steel	PipeHeadLoss[{"flow" -> Quantity[10, "L/s"], "diameter" -> Quantity[100, "mm"], "material" -> "steel", "length" -> Quantity[200, "m"]}]	Loss against flow
+head loss 20 gpm 100 ft of 1 inch pipe	PipeHeadLoss[{"flow" -> Quantity[20, "gal/min"], "diameter" -> Quantity[1, "in"], "length" -> Quantity[100, "ft"]}]	Loss against flow
+head loss 200 m DN100	PipeHeadLoss[{"diameter" -> Quantity[100, "mm"], "length" -> Quantity[200, "m"]}]	
 how many litres per minute come through 20 m of half inch pipe at 3 bar	PipeFlow[{"drop" -> Quantity[3, "bar"], "diameter" -> Quantity[1/2, "in"], "length" -> Quantity[20, "m"]}]	
 flow through 30 m of 20 mm pipe with 2 bar drop	PipeFlow[{"drop" -> Quantity[2, "bar"], "diameter" -> Quantity[20, "mm"], "length" -> Quantity[30, "m"]}]	
 flow rate 40 psi 100 ft of 3/4 inch pipe	PipeFlow[{"drop" -> Quantity[40, "psi"], "diameter" -> Quantity[3/4, "in"], "length" -> Quantity[100, "ft"]}]	
@@ -140,9 +159,13 @@ pipe size for 5 L/s 100 m	PipeDiameter[{"flow" -> Quantity[5, "L/s"], "length" -
 speed of 3 L/s in a 40 mm pipe	PipeSpeed[Quantity[3, "L/s"], Quantity[40, "mm"]]	
 velocity 400 gpm in 6 inch pipe	PipeSpeed[Quantity[400, "gal/min"], Quantity[6, "in"]]	
 flow rate at 2 m/s in a 50 mm pipe	PipeCarries[Quantity[2, "m/s"], Quantity[50, "mm"]]	
+water flows from a 10 cm pipe at 1 m/s into a 5 cm pipe	SpeedInOtherPipe[Quantity[1, "m/s"], Quantity[10, "cm"], Quantity[5, "cm"]]	
+velocity when a 50 mm pipe at 2 m/s widens to 100 mm	SpeedInOtherPipe[Quantity[2, "m/s"], Quantity[50, "mm"], Quantity[100, "mm"]]	
+pressure at the bottom of a 4 m deep swimming pool	PressureAtBottom[Quantity[4, "m"]]	
 reynolds number of water at 1 m/s in a 25 mm pipe	ReynoldsNumber[{"fluid" -> "water", "speed" -> Quantity[1, "m/s"], "diameter" -> Quantity[25, "mm"]}]	
 reynolds number air 10 m/s 100 mm diameter	ReynoldsNumber[{"fluid" -> "air", "speed" -> Quantity[10, "m/s"], "diameter" -> Quantity[100, "mm"]}]	
 reynolds number density 900 kg/m3 viscosity 0.1 Pa s 1 m/s 50 mm	ReynoldsNumber[{"density" -> Quantity[900, "kg/m^3"], "viscosity" -> Quantity[1/10, "Pa*s"], "speed" -> Quantity[1, "m/s"], "diameter" -> Quantity[50, "mm"]}]	
+is the flow laminar or turbulent: oil viscosity 0.1 Pa s, density 900, 0.5 m/s in a 5 cm pipe	ReynoldsNumber[{"viscosity" -> Quantity[1/10, "Pa*s"], "density" -> Quantity[900, "kg/m^3"], "speed" -> Quantity[1/2, "m/s"], "diameter" -> Quantity[5, "cm"]}]	
 is a reynolds number of 1500 laminar or turbulent	FlowKind[1500]	
 is reynolds number 10000 laminar	FlowKind[10000]	
 is flow at reynolds number 3000 laminar	FlowKind[3000]	
@@ -155,21 +178,29 @@ hp needed to pump 50 gpm up 100 ft	PumpPower[{"flow" -> Quantity[50, "gal/min"],
 pump horsepower 100 gpm 50 ft 70%	PumpPower[{"flow" -> Quantity[100, "gal/min"], "head" -> Quantity[50, "ft"], "efficiency" -> 7/10}]	
 power to pump 5 L/s at 3 bar	PumpPower[{"flow" -> Quantity[5, "L/s"], "pressure" -> Quantity[3, "bar"]}]	
 pump power 10 m3/h	PumpPower[{"flow" -> Quantity[10, "m^3/h"]}]	
+pump power 100 gpm 50 ft head 120 % efficiency	PumpPower[{"flow" -> Quantity[100, "gal/min"], "head" -> Quantity[50, "ft"], "efficiency" -> 6/5}]	
 affinity laws 400 gpm 48 ft 45 kW 1800 rpm to 3600 rpm	PumpSpeedLaws[{"flow" -> Quantity[400, "gal/min"], "head" -> Quantity[48, "ft"], "power" -> Quantity[45, "kW"], "speed" -> Quantity[1800, "1/min"], "new speed" -> Quantity[3600, "1/min"]}]	
 affinity laws 1500 rpm to 1200 rpm	PumpSpeedLaws[{"speed" -> Quantity[1500, "1/min"], "new speed" -> Quantity[1200, "1/min"]}]	
 npsh suction lift 3 m loss 1 m 20 C	PumpSuctionHead[{"suction" -> Quantity[3, "m"], "loss" -> Quantity[1, "m"], "temperature" -> Quantity[20, "degC"]}]	
 npsh suction lift 3 m loss 1 m 80 C 1500 m altitude	PumpSuctionHead[{"suction" -> Quantity[3, "m"], "loss" -> Quantity[1, "m"], "temperature" -> Quantity[80, "degC"], "height" -> Quantity[1500, "m"]}]	
 npsh suction lift 12 m	PumpSuctionHead[{"suction" -> Quantity[12, "m"]}]	
+npsh with water 3 m above the pump, 60 C	PumpSuctionHead[{"flooded" -> Quantity[3, "m"], "temperature" -> Quantity[60, "degC"]}]	
+npsh suction head 2 m 20 C	PumpSuctionHead[{"flooded" -> Quantity[2, "m"], "temperature" -> Quantity[20, "degC"]}]	
+npsh head 3 m	PumpSuctionHead[{"head" -> Quantity[3, "m"]}]	
 water head for 3 bar	WaterHead[Quantity[3, "bar"]]	
 convert 4 bar to metres of head	WaterHead[Quantity[4, "bar"]]	
 how many metres of water is 3 bar	WaterHead[Quantity[3, "bar"]]	
 water head for 50 psi	WaterHead[Quantity[50, "psi"]]	
+flow through a venturi with 100 mm inlet, 50 mm throat, 20 kPa	VenturiFlow[{"inlet" -> Quantity[100, "mm"], "throat" -> Quantity[50, "mm"], "drop" -> Quantity[20, "kPa"]}]	
+venturi meter 4 in pipe 2 in throat 3 psi density 62.4 lb/ft3	VenturiFlow[{"inlet" -> Quantity[4, "in"], "throat" -> Quantity[2, "in"], "drop" -> Quantity[3, "psi"], "density" -> Quantity[312/5, "lb/ft^3"]}]	
+venturi 50 mm pipe 80 mm throat 1 bar	VenturiFlow[{"inlet" -> Quantity[50, "mm"], "throat" -> Quantity[80, "mm"], "drop" -> Quantity[1, "bar"]}]	
 water hammer at 2 m/s	WaterHammer[Quantity[2, "m/s"], Quantity[20, "degC"]]	
 water hammer 10 ft/s	WaterHammer[Quantity[10, "ft/s"], Quantity[20, "degC"]]	
 water hammer at 100 m/s	WaterHammer[Quantity[100, "m/s"], Quantity[20, "degC"]]	
 how much water flows out of a 1 cm hole 2 m below the surface	HoleFlow[{"hole" -> Quantity[1, "cm"], "height" -> Quantity[2, "m"]}]	
 leak rate through a 2 mm hole at 4 bar	HoleFlow[{"hole" -> Quantity[2, "mm"], "pressure" -> Quantity[4, "bar"]}]	
 how much water leaks through a 3 mm hole with 5 m of water above	HoleFlow[{"hole" -> Quantity[3, "mm"], "height" -> Quantity[5, "m"]}]	
+water jet speed from a tap under 3 bar gauge pressure	JetFromPressure[Quantity[3, "bar"]]	
 how fast does water come out of a hole 2 m below the surface	JetSpeed[Quantity[2, "m"]]	
 how fast does a tank empty through a 5 cm hole if it is 2 m high and 1 m wide	TankDrainTime[{"hole" -> Quantity[5, "cm"], "height" -> Quantity[2, "m"], "diameter" -> Quantity[1, "m"]}]	
 how long does it take to empty a tank 1 m diameter 2 m high through a 5 cm hole	TankDrainTime[{"diameter" -> Quantity[1, "m"], "height" -> Quantity[2, "m"], "hole" -> Quantity[5, "cm"]}]	

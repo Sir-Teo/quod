@@ -17,6 +17,9 @@ sheet about fractions for grade 7
 - Lesson
 - Lessons
 - LessonsForGrade
+- LessonForAge
+- LessonsForAge
+- NextLesson
 - LessonMark
 - LessonHint
 - LessonAnswer

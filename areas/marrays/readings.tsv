@@ -1,8 +1,18 @@
-matlab x = linspace(0, 1, 5)	ArrayProgram["x = linspace(0, 1, 5)"]	
-octave sum(1:10)	ArrayProgram["sum(1:10)"]	
-matlab code a = magic(3); a(2, :)	ArrayProgram["a = magic(3); a(2, :)"]	
-what does repmat do in matlab	ArrayFunction["repmat"]	
-matlab linspace	ArrayFunction["linspace"]	
+x = linspace(0,1,5)	ArrayProgram["x = linspace(0,1,5)"]	What the functions do
+s = 'hello'; s(end:-1:1)	ArrayProgram["s = 'hello'; s(end:-1:1)"]	
+x = 5:-2:0	ArrayProgram["x = 5:-2:0"]	
+x = uint8(200) + 100	ArrayProgram["x = uint8(200) + 100"]	What the functions do
+switch 3\n case {1,2}\n  disp('low')\n case 3\n  disp('three')\nend	ArrayProgram["switch 3
+ case {1,2}
+  disp('low')
+ case 3
+  disp('three')
+end"]	What the functions do
+matlab x = linspace(0, 1, 5)	ArrayProgram["x = linspace(0, 1, 5)"]	What the functions do
+octave sum(1:10)	ArrayProgram["sum(1:10)"]	What the functions do
+matlab code a = magic(3); a(2, :)	ArrayProgram["a = magic(3); a(2, :)"]	What the functions do
+what does repmat do in matlab	ArrayFunction["repmat"]	What the functions do
+matlab linspace	ArrayFunction["linspace"]	What the functions do
 ode45 in matlab	ArrayFunction["ode45"]	
 matlab functions for statistics	ArrayFunctions["statistics"]	
 matlab command for the inverse of a matrix	ArrayFunctionSearch["the inverse of a matrix"]	

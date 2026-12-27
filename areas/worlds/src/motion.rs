@@ -303,7 +303,7 @@ fn wave_draw(p: &[f64], t: f64, _: &[f64], _: &[f64], _: &[Vec<f64>]) -> Picture
         .text([9.0, 31.0], fig(one), "dim", -1).text([9.0, 9.0], fig(-one), "dim", -1).text([10.0, 3.5], "0", "dim", 0).text([97.0, 3.5], format!("{} m", fig(ROPE)), "dim", -1)
 }
 pub const WAVES: World = World {
-    name: "waves", also: "two waves|waves on a string|a wave on a string|wave on a string|waves on a rope|a wave on a rope|a wave|wave|the waves|interference|standing wave|a standing wave|standing waves|wave interference|interference of waves|superposition|beats", title: "Two waves on a rope",
+    name: "waves", also: "two waves|standing waves on a string|a standing wave on a string|standing waves on a rope|waves on a string|a wave on a string|wave on a string|waves on a rope|a wave on a rope|a wave|wave|the waves|interference|standing wave|a standing wave|standing waves|wave interference|interference of waves|superposition|beats", title: "Two waves on a rope",
     dials: &[dial("time", "time in s", "s", 0.0, 0.0, 10.0, 20), dial("height1", "height of the first wave", "", 1.0, 0.0, 2.0, 10), dial("length1", "length of the first wave in m", "m", 2.0, 0.5, 10.0, 10), dial("height2", "height of the second wave", "", 1.0, 0.0, 2.0, 10), dial("length2", "length of the second wave in m", "m", 2.0, 0.5, 10.0, 10), dial("direction", "the second wave runs", "", -1.0, -1.0, 1.0, 0), dial("speed", "speed of the waves in m/s", "m/s", 1.0, 0.1, 5.0, 10)],
     rule: Rule::Formula(|p, t| { let w = wave(p, ROPE / 2.0, t); vec![w[0], w[1]] }),
     names: &[("first wave in the middle", ""), ("second wave in the middle", ""), ("both together in the middle", "")], tell: |_, _, s| vec![s[0], s[1], s[0] + s[1]], draw: wave_draw,
