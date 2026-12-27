@@ -16,7 +16,7 @@ const OWN_WAY: &[&str] = &[
 /// Functions that can be asked over another domain than the ordinary numbers. `Over -> d`, and `Modulus -> 5` and
 /// `Extension -> Sqrt[2]`, which are other words for it, become a last argument `DomainOf["Modulus", 5]`: what the functions
 /// do there is kept with these values, by the area that has them.
-const OVER: &[&str] = &[
+pub const OVER: &[&str] = &[
     "Factor", "Solve", "Roots", "Expand", "PolynomialGCD", "PolynomialLCM", "PolynomialExtendedGCD", "PolynomialQuotient", "PolynomialRemainder", "PolynomialQuotientRemainder", "IrreduciblePolynomialQ",
     "Det", "Inverse", "LinearSolve", "RowReduce", "NullSpace", "MatrixRank", "MatrixPower", "Dot",
 ];

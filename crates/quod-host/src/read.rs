@@ -639,6 +639,9 @@ impl Reader {
         let own = |e: &Expr| {
             // `$ImportFormats` has no brackets
             let (h, a) = (e.as_sym().map(|s| s.name()).filter(|s| s.starts_with('$')).or(e.head_name())?, e.args());
+            // Numbers and formulas have these as well, and mean the area only with a domain or an option for one
+            let over = |x: &Expr| x.args_of("Rule").is_some_and(|r| r[0].is_sym("Over") || r[0].is_sym("Modulus")) || x.head_name() == Some("Domain");
+            if matches!(h, "Plus" | "Times" | "Power") || quod_kernel::OVER.contains(&h) && !a.last().is_some_and(over) { return None }
             let k = if h == "SolveFor" { self.table.form(a.first()?.as_str()?).map(|f| f.name)? } else { h };
             self.table.named(k).find(|k| !matches!(self.table.at(*k).does, Does::Known) && self.table.at(*k).area != quod_area::BASICS.name)
         };
@@ -1084,6 +1087,10 @@ impl Reader {
             };
         }
         let fits = |f: &&Form| f.prefix.len() + f.params.iter().filter(|p| !p.option).count() == e.args().len() && f.prefix[..] == e.args()[..f.prefix.len()] && e.args()[f.prefix.len()..].iter().zip(&f.params).all(|(a, p)| self.table.fit(a, p.kind) != Fit::No);
+        // A colour may stay unsaid, and what the numbers are taken modulo may not
+        if e.args().last().and_then(|a| a.args_of("Rule")).is_some_and(|r| ["Over", "Modulus", "Extension"].iter().any(|n| r[0].is_sym(n))) {
+            return e.to_string();
+        }
         let options = e.args().iter().filter(|a| a.args_of("Rule").is_some_and(|r| r[0].as_sym().is_some())).count();
         if options > 0 {
             return self.echo(&Expr::apply(e.head().clone(), e.args()[..e.args().len() - options].to_vec()));
