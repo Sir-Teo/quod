@@ -170,8 +170,8 @@ main.reading { display: block; max-width: 768px; padding-top: 14px; padding-bott
   .pictures { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 400px) {
-  .top nav { gap: 14px; }
-  .top nav a, #open { font-size: 14px; }
+  .top nav { gap: 10px; }
+  .top nav a, #open { font-size: 13px; }
 }
 @media (max-width: 720px) {
   :root { --margin: 0px; }
