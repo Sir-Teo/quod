@@ -80,7 +80,12 @@ fn outer(t: &str) -> bool {
 }
 /// A formula as people write it
 pub fn say(e: &Expr) -> String {
-    let typed = |t: &Expr| if let Some([a]) = t.args_of(EXP) { Some(Expr::sym(&if a.is_int(1) { "e".into() } else if a.as_sym().is_some() || a.as_i64().is_some_and(|n| n >= 0) { format!("e^{}", say(a)) } else { format!("e^({})", say(a)) })) } else if let Some([a]) = t.args_of(LOG) { Some(Expr::sym(&format!("ln({})", say(a)))) } else if let Some([a]) = t.args_of("Sqrt") { Some(Expr::sym(&format!("√({})", say(a)))) } else if let Some([a]) = t.args_of("Abs") { Some(Expr::sym(&format!("|{}|", say(a)))) } else { t.args_of(DOTS).and_then(|a| a[2].as_str().map(|s| Expr::sym(&format!("({s})")))) };
+    // (e^x)^2 is not e^(x^2)
+    let typed = |t: &Expr| if let (Some("Power"), Some([_])) = (t.head_name(), t.args().first().and_then(|b| b.args_of(EXP))) {
+        let n = &t.args()[1];
+        let whole = n.as_sym().is_some() || n.as_i64().is_some_and(|n| n >= 0);
+        Some(Expr::sym(&if whole { format!("({})^{}", say(&t.args()[0]), say(n)) } else { format!("({})^({})", say(&t.args()[0]), say(n)) }))
+    } else if let Some([a]) = t.args_of(EXP) { Some(Expr::sym(&if a.is_int(1) { "e".into() } else if a.as_sym().is_some() || a.as_i64().is_some_and(|n| n >= 0) { format!("e^{}", say(a)) } else { format!("e^({})", say(a)) })) } else if let Some([a]) = t.args_of(LOG) { Some(Expr::sym(&format!("ln({})", say(a)))) } else if let Some([a]) = t.args_of("Sqrt") { Some(Expr::sym(&format!("√({})", say(a)))) } else if let Some([a]) = t.args_of("Abs") { Some(Expr::sym(&format!("|{}|", say(a)))) } else { t.args_of(DOTS).and_then(|a| a[2].as_str().map(|s| Expr::sym(&format!("({s})")))) };
     let mut t = quod_expr::powers(&e.rebuild_with(&typed, &mut |t| t).to_string()).replace(" == ", " = ");
     // A sum with dots alone on its side needs no bracket
     if e.args_of(DOTS).is_some() { while outer(&t) { t = t[1..t.len() - 1].into(); } }

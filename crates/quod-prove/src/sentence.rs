@@ -302,10 +302,15 @@ fn spaced(t: &str) -> String {
 }
 fn known_function(w: &str) -> bool { ["sin", "cos", "tan", "log", "exp"].contains(&w) }
 
+/// Without the sign at the end of a sentence. `is even!` is said with force, `n!` and `2^n + n!` end with a factorial
+pub(crate) fn calm(t: &str) -> &str {
+    const SIGNS: [char; 3] = ['?', '.', ' '];
+    let mut end = t.trim().trim_end_matches(SIGNS);
+    while let Some(e) = end.strip_suffix('!').filter(|e| e.chars().rev().take_while(|c| c.is_alphabetic()).count() > 1) { end = e.trim_end_matches(SIGNS); }
+    end
+}
 fn tidy(t: &str) -> String {
-    let mut end = t.trim().trim_end_matches(['?', '.', ' ']);
-    // `is even!` is said with force, `n!` is a factorial
-    while let Some(e) = end.strip_suffix('!').filter(|e| e.chars().rev().take_while(|c| c.is_alphabetic()).count() > 1) { end = e.trim_end_matches(['?', '.', ' ']); }
+    let end = calm(t);
     let mut s = end.replace('…', "...").replace(" => ", " implies ").replace(" ⇒ ", " implies ").replace("·", "*").replace('−', "-").replace("√(", "sqrt(");
     while let Some(k) = s.find('√') {
         let rest: String = s[k + '√'.len_utf8()..].chars().take_while(|c| c.is_ascii_alphanumeric()).collect();

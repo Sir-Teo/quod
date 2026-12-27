@@ -53,7 +53,7 @@ fn word_at(t: &str, w: &str) -> Option<usize> {
 }
 /// The question without `prove that` and without its end, in small letters
 fn bare(text: &str) -> (String, bool) {
-    let t = text.trim().trim_end_matches(['.', '?', '!']).trim().to_lowercase().replace('−', "-").replace("  ", " ");
+    let t = crate::sentence::calm(text).to_lowercase().replace('−', "-").replace("  ", " ");
     const BEFORE: &[&str] = &["prove that ", "prove: ", "prove ", "show that ", "show: ", "is it true that ", "verify that ", "true or false: ", "why is ", "is ", "are "];
     match front(&t, BEFORE) { Some(r) => (r.trim().into(), true), None => (t, false) }
 }

@@ -38,7 +38,7 @@ fn all(v: &[Point]) -> String { crate::statement::list(&v.iter().map(shown).coll
 
 pub fn judge(text: &str) -> Option<Judged> {
     if text.len() > 300 || text.matches(',').count() < 3 || text.matches('(').count() < 3 { return None }
-    let t = text.trim().trim_end_matches(['.', '?', '!']).to_lowercase();
+    let t = crate::sentence::calm(text).to_lowercase();
     let t = ["prove that ", "show that ", "is it true that ", "verify that "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(&t);
     let (p, t) = points(t)?;
     let zero = |e: Expr| Claim::Rel(Rel::Eq, e, 0.into());

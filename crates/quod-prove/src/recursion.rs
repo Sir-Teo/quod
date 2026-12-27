@@ -20,7 +20,7 @@ fn tidy(t: &str) -> String {
     t
 }
 fn read(text: &str) -> Option<Rule> {
-    let mut t = tidy(text.trim().trim_end_matches(['.', '?', '!']).trim());
+    let mut t = tidy(crate::sentence::calm(text));
     for w in [" for all natural numbers n", " for all natural n", " for every natural number n", " for all n >= 1", " for all n >= 0", " for n >= 1", " for n >= 0", " for all n", " for every n"] { t = t.replace(w, ""); }
     for w in [" then ", " and ", " prove that ", " show that ", ", ", "; ", ". ", ": "] { t = t.replace(w, "\n"); }
     const BEFORE: &[&str] = &["prove that ", "show that ", "is it true that ", "prove ", "if ", "let ", "given ", "with ", "then ", "and ", "the sequence with ", "the sequence ", "a sequence has ", "a sequence with ", "where "];

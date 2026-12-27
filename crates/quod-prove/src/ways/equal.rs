@@ -43,6 +43,13 @@ impl Prover<'_, '_> {
             if p.len() > 1 { let all = say(&a.term(&p)); if all.len() < 90 { self.notes.push(format!("Multiply out both sides. Each of them is {all}.")); } }
             return Some(self.w.rule_ri(s, t));
         }
+        // The same is done to both sides of what is known: ln a = ln b from a = b
+        if let (Node::Apply(f, a), Node::Apply(g, b)) = (s.node(), t.node()) {
+            if f == g && f.as_name().is_some() {
+                let known = self.equations().into_iter().find_map(|e| { let [l, r] = e.says.of::<2>("=")?; if l == a && r == b { Some(e.clone()) } else if l == b && r == a { Some(self.w.turned(&e)) } else { None } });
+                if let Some(e) = known { let r = self.w.rule_rf(s); return Some(self.w.rule_rw("ua", &eq(s, &f.apply(&name("ua"))), &e, &r)) }
+            }
+        }
         let eqs = self.helpers(&[s, t]);
         if let Some(f) = self.combined(s, t, &eqs) { return Some(f) }
         let d = minus(s, t);

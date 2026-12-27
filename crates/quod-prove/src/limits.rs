@@ -51,7 +51,7 @@ pub fn judge(text: &str) -> Option<Judged> {
     // Every question of the program comes by here
     let low = text.to_lowercase();
     if text.len() > 200 || !["lim", "converge", "goes to", "tends to", "approaches"].iter().any(|w| low.contains(w)) { return None }
-    let t = low.trim().trim_end_matches(['.', '?', '!']).trim();
+    let t = crate::sentence::calm(&low);
     let t = ["prove that ", "prove ", "show that ", "is it true that ", "verify that ", "does ", "is "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(t);
     let t = t.strip_suffix(" by definition").or(t.strip_suffix(" by the definition")).unwrap_or(t).replace(" converge to ", " converges to ");
     let (f, to, goal) = split(&t)?;

@@ -33,7 +33,7 @@ const THEOREMS: [Theorem; 7] = [
         proved: "(x - a)^2 + (y - b)^2 = (x - c)^2 + (y - d)^2 if and only if (x - (a + c)/2)*(c - a) + (y - (b + d)/2)*(d - b) = 0", notes: &["On the bisector: the way from the middle of AB to the point stands at a right angle to AB.", UPRIGHT, DISTANCE] },
 ];
 fn plain(text: &str) -> String {
-    let t = text.trim().trim_end_matches(['.', '?', '!']).to_lowercase().replace('’', "'");
+    let t = crate::sentence::calm(text).to_lowercase().replace('’', "'");
     let t = ["prove that ", "prove ", "show that ", "is it true that ", "verify that ", "proof that ", "proof of ", "why do ", "why are "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(&t);
     t.split_whitespace().filter(|w| !["the", "a", "an", "any", "every", "always"].contains(w)).collect::<Vec<_>>().join(" ")
 }
