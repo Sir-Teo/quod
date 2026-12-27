@@ -7,8 +7,8 @@ month over month growth 100, 120, 90	SeriesChanges[{100, 120, 90}, 1]
 growth rates of 2020: 50, 2021: 60, 2022: 75	SeriesChanges[TimeSeries[{2020, 2021, 2022}, {50, 60, 75}, {}], 1]	
 fill the gaps in 12, 15, ?, 21	FillGaps[TimeSeries[{"every", 1, 1}, {12, 15, Missing[], 21}, {}], "line"]	In the course of time
 fill missing values in 4, ?, ?, 10 with the last value	FillGaps[TimeSeries[{"every", 1, 1}, {4, Missing[], Missing[], 10}, {}], "last value"]	In the course of time
-temperature each day was 12, 14, missing, 15, 17. fill the gap	FillGaps[TimeSeries[{"every", 1, 1}, {12, 14, Missing[], 15, 17}, {}], "line"]	In the course of time
 estimate the missing value in 10, ?, 20	GapGuess[TimeSeries[{"every", 1, 1}, {10, Missing[], 20}, {}], "line"]	The whole series
+temperature each day was 12, 14, missing, 15, 17. fill the gap	GapGuess[TimeSeries[{"every", 1, 1}, {12, 14, Missing[], 15, 17}, {}], "line"]	The whole series
 time series 100, 120, 90	SeriesOverview[{100, 120, 90}]	From value to value
 is there a trend in 5, 7, 6, 9, 11	TrendTest[{5, 7, 6, 9, 11}]	Going on like this ; Picture
 plot the time series and its trend of 5, 7, 6, 9, 11	TrendPicture[{5, 7, 6, 9, 11}]	
@@ -35,10 +35,10 @@ is {{0, 1}, {1, 0}} ergodic	MarkovProperties[{{0, 1}, {1, 0}}]	Picture
 draw the markov chain {{9/10, 1/10}, {1/2, 1/2}}	MarkovPicture[{{9/10, 1/10}, {1/2, 1/2}}]	
 transition matrix from the sequence A B A A B A	MarkovFromPath[{"a", "b", "a", "a", "b", "a"}]	In the long run ; Picture
 gambler's ruin with 3 dollars, goal 10	GamblersRuin[3, 10, 1/2]	
-queue with 10 customers an hour and 4 minutes each	QueueFigures[Quantity[10, "1/h"], Quantity[1/4, "1/min"], 1]	Watch one ; When it gets busier ; With more desks
-queue with 30 arrivals an hour, service takes 5 minutes, 3 desks	QueueFigures[Quantity[30, "1/h"], Quantity[1/5, "1/min"], 3]	Watch one ; When it gets busier ; With more desks
-customers arrive at 10 per hour and one cashier serves 12 per hour. how long do they wait	QueueFigures[Quantity[10, "1/h"], Quantity[12, "1/h"], 1]	Watch one ; When it gets busier ; With more desks
-average waiting time with 10 an hour and 15 an hour	QueueFigures[Quantity[10, "1/h"], Quantity[15, "1/h"], 1]	Watch one ; When it gets busier ; With more desks
+queue with 10 customers an hour and 4 minutes each	QueueFigures[Quantity[10, "1/h"], Quantity[1/4, "1/min"], 1]	When it gets busier ; With more desks
+queue with 30 arrivals an hour, service takes 5 minutes, 3 desks	QueueFigures[Quantity[30, "1/h"], Quantity[1/5, "1/min"], 3]	When it gets busier ; With more desks
+customers arrive at 10 per hour and one cashier serves 12 per hour. how long do they wait	QueueFigures[Quantity[10, "1/h"], Quantity[12, "1/h"], 1]	When it gets busier ; With more desks
+average waiting time with 10 an hour and 15 an hour	QueueFigures[Quantity[10, "1/h"], Quantity[15, "1/h"], 1]	When it gets busier ; With more desks
 chance of waiting more than 12 minutes with 10 an hour and 4 minutes each	QueueWaitChance[Quantity[10, "1/h"], Quantity[1/4, "1/min"], 1, Quantity[12, "minutes"]]	As a decimal ; As a number
 how many checkouts do i need for 30 customers an hour, each takes 5 minutes	QueueStaff[Quantity[30, "1/h"], Quantity[1/5, "1/min"]]	When it gets busier ; With more desks
 how many agents for 30 calls an hour, 5 minutes each, with at most 1 minute	QueueServers[Quantity[30, "1/h"], Quantity[1/5, "1/min"], Quantity[1, "minute"]]	
