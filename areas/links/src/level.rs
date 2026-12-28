@@ -84,7 +84,9 @@ const METRES: [(&str, f64); 4] = [("km", 1e3), ("m", 1.0), ("cm", 1e-2), ("mm", 
 /// So many digits that nobody takes a machine number for a truth, and as a quantity.
 pub fn quantity(x: f64, units: &[(&str, f64)]) -> Expr {
     let (v, u) = best(x, units);
-    unit::quantity(Expr::real(neat(v)), &u)
+    // 30 and not 30. for a value without anything behind the point
+    let v = neat(v);
+    unit::quantity(if v.fract() == 0.0 && v.abs() < 1e15 { Expr::from(v as i64) } else { Expr::real(v) }, &u)
 }
 pub fn neat(x: f64) -> f64 {
     format!("{x:.9e}").parse().unwrap_or(x)
@@ -160,6 +162,12 @@ pub fn table(cx: &mut Cx, _: &[Expr]) -> R {
     grid([vec!["level".to_string(), "power".into(), "voltage".into()]].into_iter().chain([-30.0, -20.0, -10.0, -6.0, -3.0, -1.0, 0.0, 1.0, 3.0, 6.0, 10.0, 20.0, 30.0, 40.0, 60.0].map(row)).collect())
 }
 
+/// What the letters behind dB stand for.
+pub fn names(cx: &mut Cx, _: &[Expr]) -> R {
+    cx.note("A plain dB says how many times one thing is another: 3 dB is about twice the power. With letters behind it, it is a value of its own: 3 dBm is 2 mW. So dB can be added to dBm, and the result is in dBm again");
+    let v = [("dB", "nothing: a ratio, a gain or a loss", "amplifiers, cables"), ("dBm", "1 milliwatt", "radio, wifi, fibres"), ("dBW", "1 watt", "transmitters, satellites"), ("dBV", "1 volt", "sound equipment"), ("dBu", "0.775 volt", "studio equipment"), ("dB\u{b5}V", "1 microvolt", "antennas, television"), ("dBi", "an antenna that radiates equally in all directions", "antennas"), ("dBd", "a half-wave dipole, 2.15 dB above dBi", "antennas"), ("dBc", "the carrier of the same signal", "noise beside a carrier"), ("dBFS", "the largest value that can be recorded", "digital sound"), ("dB(A)", "20 micropascals, weighted as an ear hears", "noise")];
+    grid([vec!["name".to_string(), "compared with".into(), "used for".into()]].into_iter().chain(v.map(|r| vec![r.0.to_string(), r.1.into(), r.2.into()])).collect())
+}
 // ---------- levels with a point of reference ----------
 #[derive(Clone, Copy, PartialEq)]
 enum Family { Power, Voltage, Antenna, Plain }
@@ -449,7 +457,7 @@ pub fn reflection(cx: &mut Cx, a: &[Expr]) -> R {
     if !(w >= 1.0) { return cx.refuse(No::Input, "A standing wave ratio is 1 or more; 1 means that nothing comes back") }
     let g = (w - 1.0) / (w + 1.0);
     let lost = if g == 0.0 { "none: nothing comes back".to_string() } else { format!("{} dB", places(-20.0 * g.log10())) };
-    findings("StandingWaves", a, format!("{} % of the power comes back from the antenna", fig(100.0 * g * g)), vec![row("Return loss", lost), row("Reflection coefficient", fig(g)), row("Power that goes out", format!("{} %", fig(100.0 * (1.0 - g * g)))), row("Mismatch loss", format!("{} dB", fig(-db(1.0 - g * g))))])
+    findings("StandingWaves", a, format!("{} % of the power comes back from the antenna, a return loss of {lost}", fig(100.0 * g * g)), vec![row("Return loss", lost), row("Reflection coefficient", fig(g)), row("Power that goes out", format!("{} %", fig(100.0 * (1.0 - g * g)))), row("Mismatch loss", format!("{} dB", fig(-db(1.0 - g * g))))])
 }
 pub fn swr(cx: &mut Cx, a: &[Expr]) -> R {
     let x = level(cx, &a[0])?.abs();

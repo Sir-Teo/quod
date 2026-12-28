@@ -311,7 +311,8 @@ pub fn cyclic_working(cx: &mut Cx, a: &[Expr]) -> R {
 /// Name, how it is typed, width, polynomial, the value it begins with, whether the bits are turned around, and what is
 /// turned at the end.
 struct Crc { name: &'static str, typed: &'static str, width: u32, poly: u64, start: u64, turned: bool, end: u64, from: &'static str }
-const CRCS: [Crc; 6] = [
+const CRCS: [Crc; 7] = [
+    Crc { name: "CRC-8", typed: "crc-8|crc8|crc 8", width: 8, poly: 0x07, start: 0, turned: false, end: 0, from: "RFC 9639 (FLAC), section 9.1.8" },
     Crc { name: "CRC-16/MODBUS", typed: "crc-16/modbus|modbus|modbus crc|crc-16 modbus|crc16 modbus|crc-16-modbus", width: 16, poly: 0x8005, start: 0xffff, turned: true, end: 0, from: "Modbus" },
     Crc { name: "CRC-16/X.25", typed: "crc-16/x.25|x.25|x25|crc-16 x.25|crc16 x25|ppp|hdlc|fcs-16|crc-16/x-25", width: 16, poly: 0x1021, start: 0xffff, turned: true, end: 0xffff, from: "RFC 1662 (PPP, HDLC)" },
     Crc { name: "CRC-16/CCITT, from FFFF", typed: "crc-16/ccitt-false|ccitt-false|ccitt|crc-ccitt|crc-16-ccitt|crc-16 ccitt|crc16 ccitt|crc ccitt", width: 16, poly: 0x1021, start: 0xffff, turned: false, end: 0, from: "Python, binascii.crc_hqx with the start FFFF" },
@@ -370,7 +371,7 @@ fn told(cx: &mut Cx, v: &[u8], hex: bool) {
     cx.note(if hex { say!("Read as {n} bytes in hexadecimal", n = v.len()) } else { say!("Read as a text of {n} bytes (UTF-8). For bytes write them with spaces, such as 01 04 02 FF", n = v.len()) });
 }
 pub fn named_crc(cx: &mut Cx, a: &[Expr]) -> R {
-    let (Some(name), Some(t)) = (a[0].as_str().filter(|_| is_crc(&a[0])), a[1].as_str()) else { return cx.refuse(No::Input, "Known are CRC-16 in four forms (MODBUS, X.25, CCITT, XMODEM), CRC-32 and CRC-32C, of a text or of bytes") };
+    let (Some(name), Some(t)) = (a[0].as_str().filter(|_| is_crc(&a[0])), a[1].as_str()) else { return cx.refuse(No::Input, "Known are CRC-8, CRC-16 in four forms (MODBUS, X.25, CCITT, XMODEM), CRC-32 and CRC-32C, of a text or of bytes") };
     let (v, hex) = octets(t);
     cx.spend(20 * v.len() as u64)?;
     told(cx, &v, hex);
@@ -383,6 +384,7 @@ pub fn named_crc(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(c) = CRCS.iter().find(|c| c.name == name) else { return cx.refuse(No::Input, "This check sum is not known here") };
     let r = c.of(&v);
     let mut more = vec![row("Check sum", write(c)), row("As a number", r.to_string()), row("Polynomial", format!("{:0w$X}{}", c.poly, if c.turned { ", bits of each byte turned around" } else { "" }, w = c.width as usize / 4)), row("Begins with", format!("{:0w$X}", c.start, w = c.width as usize / 4)), row("Defined in", c.from)];
+    if c.width == 8 { cx.note("Several check sums are called CRC-8. This one has the polynomial x^8 + x^2 + x + 1 and begins with 0; some sensors use another polynomial") }
     if name == "CRC-16/MODBUS" { more.insert(1, row("Sent as", format!("{:02X} {:02X}, the low byte first", r & 255, r >> 8))) }
     findings("CrcOf", a, format!("{} is {}", c.name, write(c)), more)
 }

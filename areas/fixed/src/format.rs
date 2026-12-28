@@ -197,15 +197,34 @@ pub fn is_facts(e: &Expr) -> bool {
 
 // ---------- numbers ----------
 /// A machine number stands for the decimal that people see, so 0.1 is a tenth.
+/// Numbers that no format holds: pi, e, sqrt(2), 1/sqrt(2), pi/4
+pub fn read_endless(t: &str) -> Option<Expr> {
+    let t = fold(t.trim()).replace("square root of ", "sqrt ").replace("root of ", "sqrt ").replace('\u{221a}', "sqrt ").replace('\u{3c0}', "pi");
+    let whole = |t: &str| t.trim().parse::<i64>().ok().filter(|n| (1..=1_000_000).contains(n)).map(Expr::from);
+    let base = |t: &str| {
+        let t = t.trim();
+        let e = match t { "pi" => Expr::sym("Pi"), "e" => Expr::sym("E"), _ => Expr::call("Sqrt", vec![whole(t.strip_prefix("sqrt")?.trim().trim_start_matches('(').trim_end_matches(')'))?]) };
+        Some(e)
+    };
+    let e = match t.split_once('/') {
+        Some((a, b)) => match whole(b) { Some(n) => Expr::call("Times", vec![base(a)?, Expr::call("Power", vec![n, Expr::from(-1)])]), None => Expr::call("Times", vec![whole(a)?, Expr::call("Power", vec![base(b)?, Expr::from(-1)])]) },
+        None => base(&t).or_else(|| { let (k, r) = t.split_once(['*', ' '])?; Some(Expr::call("Times", vec![whole(k)?, base(r)?])) })?,
+    };
+    Some(e).filter(is_endless)
+}
+pub fn is_endless(e: &Expr) -> bool {
+    exact(e).is_none() && e.any(&mut |t| t.is_sym("Pi") || t.is_sym("E") || t.head_name() == Some("Sqrt") || t.head_name() == Some("Power")) && !e.any(&mut |t| t.as_sym().is_some_and(|s| !matches!(s.name(), "Pi" | "E" | "Sqrt" | "Times" | "Power")))
+}
 pub fn exact(e: &Expr) -> Option<Rat> {
     e.as_rat().or_else(|| e.as_real().filter(|x| x.is_finite()).and_then(|x| Rat::parse(&format!("{x}"))))
 }
 pub fn number(cx: &mut Cx, e: &Expr) -> R<Rat> {
     if let Some(r) = exact(e) { return Ok(r) }
-    // Sqrt[2] and Pi: 53 bits are enough to round them into a word of up to 32
-    let v = cx.value(&Expr::call("N", vec![e.clone()]))?;
-    match v.as_real().and_then(Rat::from_f64) {
-        Some(r) => { cx.rests_on(quod_area::Basis::Machine); Ok(r) }
+    // Sqrt[2] and Pi: 200 bits after the point, far more than the longest word has
+    let fine = two(200);
+    let v = cx.value(&Expr::call("Round", vec![Expr::call("Times", vec![e.clone(), Expr::rat(fine.clone())])]))?;
+    match v.as_int() {
+        Some(n) => Ok(&Rat::from(n.clone()) / &fine),
         None => cx.refuse(No::Input, "This needs a number, such as 0.1 or 3/4"),
     }
 }

@@ -89,7 +89,7 @@ fn list(t: &str) -> Option<Vec<Rat>> {
 pub fn read(t: &str) -> Option<Expr> {
     let low = fold(t.trim()).replace('\u{2212}', "-");
     let t = ["the ", "a ", "filter ", "digital filter ", "iir filter ", "difference equation "].iter().fold(low.as_str(), |t, w| t.strip_prefix(w).unwrap_or(t));
-    if let Some(r) = ["fir filter", "fir", "h ="].iter().find_map(|w| t.strip_prefix(w)) {
+    if let Some(r) = ["fir filter", "fir", "h =", "coefficients"].iter().find_map(|w| t.strip_prefix(w)) {
         return Filter::new(list(r.trim_start_matches([' ', ':', '=']))?, vec![Rat::one()]).map(|f| f.expr());
     }
     if let Some(r) = t.strip_prefix("moving average") {
@@ -274,7 +274,7 @@ pub fn overflow_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let n = y.len() as f64;
     let top = [hi, -lo, c.most.to_f64(), c.peak.to_f64().abs()].into_iter().fold(0.0, f64::max) * 1.15;
     let mut p = Picture::new([-0.03 * n - 0.5, 1.03 * n], [-top, top]).option("axes", Expr::bool(true)).option("stretch", Expr::bool(true));
-    for (v, t) in [(hi, "largest"), (lo, "smallest")] { p = p.line([[0.0, v], [n, v]], "bad", 1.5).text([0.01 * n, v + 0.05 * top], format!("{t} {}", c.w.name()), "bad", 1) }
+    for (v, t) in [(hi, "largest"), (lo, "smallest")] { p = p.line([[0.0, v], [n, v]], "bad", 1.5).text([0.99 * n, v + 0.05 * top], format!("{t} {}", c.w.name()), "bad", -1) }
     let stairs = |v: &[f64]| v.iter().enumerate().flat_map(|(k, y)| [[k as f64, *y], [k as f64 + 1.0, *y]]).collect::<Vec<_>>();
     p = p.line(stairs(&c.input.iter().map(Rat::to_f64).collect::<Vec<_>>()), "series2", 1.0).line(stairs(&y), "series1", 2.5);
     let says = if inside(&c.w, &c.peak) { "It stays inside" } else { "It leaves the range" };

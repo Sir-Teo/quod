@@ -193,7 +193,7 @@ pub fn curves(cx: &mut Cx, a: &[Expr]) -> R {
     let n = cx.fine(80);
     cx.spend((v.len() * n) as u64 * 100_000)?;
     let last = v.iter().map(|m| (0..=60).map(f64::from).find(|x| rates(m, m.bits() as f64 * ratio(*x)).0 < 1e-7).unwrap_or(60.0)).fold(8.0, f64::max);
-    let mut p = Picture::new([-0.11 * last, 1.24 * last], [-8.0, 0.35]).option("stretch", Expr::bool(true));
+    let mut p = Picture::new([-0.11 * last, 1.05 * last], [-8.0, 0.35]).option("stretch", Expr::bool(true));
     for k in 0..=7usize { let y = -(k as f64); p = p.line([[0.0, y], [last, y]], "faint", 0.7).text([-0.015 * last, y], if k == 0 { "1".to_string() } else { format!("10\u{207b}{}", ['\u{b9}', '\u{b2}', '\u{b3}', '\u{2074}', '\u{2075}', '\u{2076}', '\u{2077}'][k - 1]) }, "dim", -1) }
     let step = if last > 16.0 { 4 } else { 2 };
     for x in (0..=last as i64).step_by(step) { p = p.line([[x as f64, -7.0], [x as f64, 0.0]], "faint", 0.7).text([x as f64, -7.32], x.to_string(), "dim", 0) }
@@ -205,8 +205,8 @@ pub fn curves(cx: &mut Cx, a: &[Expr]) -> R {
         let name = v[k..].iter().filter(|x| same(x, m)).map(Modem::name).collect::<Vec<_>>().join(", ");
         let colour = format!("series{}", k + 1);
         let line: Vec<[f64; 2]> = (0..=n).map(|k| last * k as f64 / n as f64).map(|x| [x, rates(m, m.bits() as f64 * ratio(x)).0.max(1e-300).log10()]).take_while(|q| q[1] >= -7.0).collect();
-        let end = line.last().copied().unwrap_or([0.0, 0.0]);
-        p = p.line(line, &colour, 2.5).text([end[0] + 0.01 * last, end[1] + 0.25 + 0.45 * (k % 3) as f64], name, &colour, 1);
+        // Below the curves on the left is room for all the names
+        p = p.line(line, &colour, 2.5).text([0.02 * last, -6.75 + 0.5 * (v.len() - 1 - k) as f64], name, &colour, 1);
     }
     let names = v.iter().map(Modem::name).collect::<Vec<_>>().join(", ");
     cx.note(TAKEN);

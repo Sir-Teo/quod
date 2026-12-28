@@ -15,6 +15,7 @@ Decibels compare two things. 20 dB more is 100 times the power, and 10 times the
 - VoltageRatioOf
 - RatioFacts
 - DecibelTable
+- DecibelNames
 
 ## Levels: dBm, dBµV, dBi
 
