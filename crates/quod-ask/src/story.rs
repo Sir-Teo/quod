@@ -553,6 +553,8 @@ impl Story {
             // "one is 3 less than the other" calls the first one smaller
             if found.is_empty() { return Err("The one that is called larger here would be the smaller one. Say which of them is meant.".into()) }
         }
+        // Euros and kilograms have no sum
+        if self.money.is_some() && self.unit.is_some() { return Err("The sentences speak of money and of another unit as well, and the two have no sum.".into()) }
         let ages = self.unit.is_some() || self.sides || self.money.is_some() || self.counted || !self.each.is_empty();
         let row = self.names.first().is_some_and(|n| n == "first number");
         if ages && !row { found.retain(|x| !x.iter().any(is_negative)) }

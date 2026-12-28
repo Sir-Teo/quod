@@ -1604,11 +1604,12 @@ for q, v in [
     ('Emil gets 3 euros pocket money a week. How much is that in a year?', '156'),
 ]:
     W(q, F(v))
+nw('Oskar has 5 euros more than Anna. Anna has 12 euros. The box weighs 2 kg. How much do they have together?')
 W('A paper is 0.1 mm thick. How high is a pile of 500 sheets?', 50, 'mm')
 W('Eva buys a coat for 119 euros with a 20 euro voucher. How much does she pay?', 119 - 20, 'euros')
 W('Our dog weighs 18 kg, the cat 4.5 kg. How many times heavier is the dog?', 18 / F(45, 10))
 W('A box of 24 bottles costs 14.40 plus 3.60 deposit. What does one bottle cost with deposit?', (F(1440, 100) + F(360, 100)) / 24)
-W('A bakery sells 240 rolls before noon and 160 in the afternoon at 0.45 each. How much money does it make?', 400 * F(45, 100), 'euros')
+W('A bakery sells 240 rolls before noon and 160 in the afternoon at 0.45 each. How much money does it make?', 400 * F(45, 100))
 W('A hall has room for 250 people. 183 have come so far. How many more can get in?', 250 - 183, 'people')
 W('A dog eats 350 g a day, a cat 80 g. How much do both eat in 30 days?', (350 + 80) * 30, 'g')
 W('Leni gets 12 euros a month and spends 7.50. How much does she save in a year?', (12 - F(75, 10)) * 12, 'euros')

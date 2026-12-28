@@ -11,7 +11,7 @@ fn word_problems() {
         let [q, truth, unit] = v[..] else { panic!("{l}") };
         n += 1;
         let p = open(&s, q, &Context::default(), &mut s.kernel()).0.page;
-        let mut said: Vec<String> = p.answer.iter().flat_map(|a| a.lines.iter().map(|l| l.text.clone()).chain(a.decimal.clone())).collect();
+        let mut said: Vec<String> = p.answer.iter().flat_map(|a| a.lines.iter().map(|l| format!("{} {}", l.text, a.unit.as_deref().unwrap_or(""))).chain(a.decimal.clone())).collect();
         said.extend(p.cards.iter().filter(|_| p.answer.is_some()).filter_map(|c| if let Body::Rows(r) = &c.body { Some(r.iter().map(|r| r.value.text.clone())) } else { None }).flatten());
         let numbers = |t: &str| t.replace(',', "").split(|c: char| !c.is_ascii_digit() && c != '.').filter_map(|x| x.trim_matches('.').parse::<f64>().ok()).collect::<Vec<_>>();
         let good = match truth.parse::<f64>() {

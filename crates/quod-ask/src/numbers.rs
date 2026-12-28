@@ -625,6 +625,10 @@ fn in_proportion(t: &str) -> Option<Found> {
         }
         // 2.40, €2.40 or 250 g
         let p = c[1].trim();
+        // A second sentence is no unit
+        if p.contains(". ") {
+            return None;
+        }
         let sign = p.chars().next().filter(|c| matches!(c, '$' | '€' | '£'));
         let p = p.trim_start_matches(['$', '€', '£']);
         let (n, unit) = p.split_once(' ').unwrap_or((p, ""));

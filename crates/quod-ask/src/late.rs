@@ -875,7 +875,7 @@ const SAME: &[(&str, &str, &str)] = &[
     ("(how) (many) permutations of|for # (different) (things|objects|items|elements|letters|people) (,) taken|choosing|chosen (at) (a) (time) # (at) (a) (time)", "ordered choices of $2 from $1", ""),
     ("(how) (many) combinations of|for # (different) (things|objects|items|elements|letters|people) (,) taken|choosing|chosen (at) (a) (time) # (at) (a) (time)", "$1 choose $2", ""),
     ("multiply|foil (out) (*)", "expand $1", ""),
-    ("(how) (many) # permutations of|from # (things|objects|items|elements|letters|people)", "ordered choices of Min[$1, $2] from Max[$1, $2]", ""),
+    ("(how) (many) # permutations of|from # (things|objects|items|elements|letters|people)", "ordered choices of $1 from $2", ""),
     ("(what) (are) (the) (all) common factors|divisors of|for # and|,|& #", "factors of GCD[$1, $2]", "The common factors are the factors of the greatest one"),
     ("(what) (is) (the) (average|mean) (of) # and # weighted|weighted-by|with-weights (by|with) # and #", "weighted average of $1, $2 with weights $3, $4", ""),
     ("(a|the|my) coin (is|was) flipped|tossed|thrown # times (and|,) (it) shows|lands|gives|came|had|has (up) (on) # heads|tails (,) (is) (it) (the|this|that) (coin) fair (or) (biased)", "$2 heads in $1 flips is the coin fair", ""),
@@ -894,7 +894,12 @@ fn same(t: &str) -> Option<Said> {
     // Units of today come before old ones of the same name
     if let Some(c) = fits(t, "how many * (are|is|equal|equals) (there) (in) # *").into_iter().find(|c| number(c[1]) && [c[0], c[2]].iter().all(|u| quod_area::unit::unit(u).is_some() || matches!(*u, "degrees" | "radians" | "degree" | "radian"))) { return Some((format!("{} {} in {}", c[1], c[2], c[0]), None)) }
     SAME.iter().find_map(|(p, to, note)| {
-        let c = fits(t, p).into_iter().find(|c| { let mut places = p.split(' ').filter(|w| w.contains(['#', '*'])); c.iter().all(|x| places.next() != Some("#") || number(x)) })?;
+        let c = fits(t, p).into_iter().find(|c| { let mut places = p.split(' ').filter(|w| w.contains(['#', '*'])); c.iter().all(|x| places.next() != Some("#") || number(x)) && (*to != "expand $1" || c[0].contains('(')) })?;
+        // "5 permutations of 3" is said as well, and nobody chooses more than there are
+        if p.contains("# permutations") {
+            let (a, b): (u64, u64) = (c[0].parse().ok()?, c[1].parse().ok()?);
+            return Some((format!("ordered choices of {} from {}", a.min(b), a.max(b)), None));
+        }
         if to.starts_with("factors of GCD") {
             let gcd = |mut a: u64, mut b: u64| { while b > 0 { (a, b) = (b, a % b) } a };
             return Some((format!("factors of {}", gcd(c[0].parse().ok()?, c[1].parse().ok()?)), Some(note.to_string())));
@@ -989,7 +994,7 @@ mod tests {
         }
         for (q, a) in [
             ("permutations of 5 things taken 3", "ordered choices of 3 from 5"), ("nPr(5, 3)", "ordered choices of 3 from 5"), ("how many grams in 3 ounces", "3 ounces in grams"), ("how many radians is 120 degrees", "120 degrees in radians"), ("multiply (x+2)(x-3)", "expand (x+2)(x-3)"),
-            ("common factors of 24 and 36", "factors of 12"), ("average of 80 and 90 weighted 2 and 3", "weighted average of 80, 90 with weights 2, 3"), ("coin is flipped 10 times and shows 9 heads is it fair", "9 heads in 10 flips is the coin fair"),
+            ("common factors of 24 and 36", "factors of 12"), ("3 permutations of 5", "ordered choices of 3 from 5"), ("average of 80 and 90 weighted 2 and 3", "weighted average of 80, 90 with weights 2, 3"), ("coin is flipped 10 times and shows 9 heads is it fair", "9 heads in 10 flips is the coin fair"),
             ("845 : 7 schriftlich", "german long division of 845 : 7"), ("long division 845/7", "long division 845 : 7"), ("V1 a b 9; R1 a b 3", "solve the circuit V1 a 0 9; R1 a 0 3"), ("V1 in 0 9; R1 in 0 3", "solve the circuit V1 in 0 9; R1 in 0 3"),
             ("is 4 invertible mod 6", "are 4 and 6 coprime"), ("lim x->0 sin(x)/x = 1", "lim x->0 sin(x)/x"), ("mtbf for 5 units running 1000 hours with 2 failures", "mtbf with 2 failures in 5000 hours"), ("rc circuit 1k 1uF 5V", "RC time constant 1 kohm 1uF"),
             ("draw a figure eight curve", "draw a lemniscate"), ("map scale of 1:25000 and 6 cm on the map how many m", "6 cm * 25000 in m"), ("R1=10 R2=20 R3=30 in series", "10 ohm, 20 ohm, 30 ohm resistors in series"), ("C1 = 4 uF, C2 = 12 uF in series", "4 uF, 12 uF capacitors in series"),
