@@ -20,6 +20,7 @@ margin:0;background:var(--qbg);color:var(--qink);font:14px/1.45 var(--ui,system-
 .qp-legend{display:flex;flex-wrap:wrap;gap:2px 16px;margin:0 0 6px}
 .qp-legend button{display:inline-flex;align-items:center;gap:7px;font:inherit;color:inherit;background:none;border:0;padding:5px 0;cursor:pointer;min-height:28px;text-align:left}
 .qp-legend i{flex:none;width:16px;height:3px;border-radius:2px;background:var(--c)}
+.qp-legend i,.qp-tip i,.qp-points i{forced-color-adjust:none}
 .qp-legend i.d1{background:repeating-linear-gradient(90deg,var(--c) 0 5px,transparent 5px 8px);width:21px}
 .qp-legend i.d2{background:repeating-linear-gradient(90deg,var(--c) 0 3px,transparent 3px 6px);width:21px}
 .qp-legend i.d3{background:repeating-linear-gradient(90deg,var(--c) 0 7px,transparent 7px 9px,var(--c) 9px 12px,transparent 12px 14px);width:26px}
@@ -39,7 +40,6 @@ margin:0;background:var(--qbg);color:var(--qink);font:14px/1.45 var(--ui,system-
 .qp-bar button:hover{color:var(--qink);background:color-mix(in srgb,var(--qink) 7%,transparent)}
 .qp-bar button:disabled{visibility:hidden}
 .qp-bar .last{order:1}
-@media (pointer:coarse){.qp-bar button{min-width:44px;height:44px}}
 .qp-controls{display:grid;gap:8px;margin:10px 0 0;max-width:460px}
 .qp-controls label{display:grid;grid-template-columns:minmax(2.5em,auto) 1fr 4.5em;gap:12px;align-items:center}
 .qp-controls input[type=range]{width:100%;min-height:24px;margin:0;accent-color:var(--q0)}
@@ -66,7 +66,18 @@ margin:0;background:var(--qbg);color:var(--qink);font:14px/1.45 var(--ui,system-
 .qp :focus-visible{outline:2px solid var(--q0);outline-offset:2px;border-radius:2px}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .qp{--q0:var(--s1,#338ced);--q1:var(--s2,#e76624);--q2:var(--s3,#00a888);--q3:var(--s4,#d28e05);--q4:var(--s5,#e24d8b);--q5:var(--s6,#0aac23);--q6:var(--s7,#9887ef);--q7:var(--s8,#eb6263);--qbg:var(--page,#191919);--qink:var(--ink,#efefef);--qdim:var(--dim,#a3a3a3);--qgrid:var(--rule,#303030);--qaxis:var(--axis,#6a6a6a)}}
 :root[data-theme=dark] .qp{--q0:var(--s1,#338ced);--q1:var(--s2,#e76624);--q2:var(--s3,#00a888);--q3:var(--s4,#d28e05);--q4:var(--s5,#e24d8b);--q5:var(--s6,#0aac23);--q6:var(--s7,#9887ef);--q7:var(--s8,#eb6263);--qbg:var(--page,#191919);--qink:var(--ink,#efefef);--qdim:var(--dim,#a3a3a3);--qgrid:var(--rule,#303030);--qaxis:var(--axis,#6a6a6a)}
+@media(max-height:479px) and (min-width:560px){.qp:has(>.qp-controls){display:grid;grid-template-columns:minmax(0,1fr) 240px;column-gap:20px}.qp>*{grid-column:1/-1;min-width:0}.qp>.qp-stage:has(+.qp-controls){grid-column:1}.qp>.qp-controls{grid-column:2;align-self:center;margin:0}}
 @media(pointer:coarse){.qp-bar button{min-width:44px;height:44px}.qp-legend button,.qp-points button,.qp summary{min-height:44px}.qp-controls input[type=range]{min-height:44px}}`;
+// A swipe that begins on a slider and turns out to scroll the page has moved the slider a little: that is taken back. This is
+// for every slider of a page, here, in the drawings and in the notebook.
+let grip = null;
+addEventListener('pointerdown', e => { grip = e.target.type === 'range' ? [e.target, e.target.value] : null; }, true);
+addEventListener('pointercancel', () => {
+  if (grip && grip[0].value !== grip[1]) { [grip[0].value] = [grip[1]]; for (const n of ['input', 'change']) grip[0].dispatchEvent(new Event(n, { bubbles: true })); }
+  grip = null;
+}, true);
+/** On a phone held sideways a picture leaves room for what belongs to it; 0 where there is enough. */
+const low = () => innerHeight < 480 ? Math.max(160, Math.round(innerHeight * 0.6)) : 0;
 let styled = false;
 // A sheet made by a script needs no exception in the page's security policy, as a style element would.
 const style = () => { if (!styled) { styled = true; const s = new CSSStyleSheet(); s.replaceSync(CSS); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; } };
@@ -316,6 +327,7 @@ function plane(host, first, opts) {
     if (ratio) H = Math.round(Math.min(Math.max(ratio * W, 200), Math.min(560, W * 1.15)));
     if (pie()) H = Math.round(Math.min(W * 0.8, 380));
     if (D.aspect && !scene.equal) H = Math.round(Math.min(Math.max(D.aspect * (W - 60) + 60, 80), 900));
+    if (low() && !z) H = Math.min(H, low());
     if (z) H = Math.round(z[1] ? z[1] * W / z[0] : ratio ? Math.min(ratio * W, W * 1.6) : D.aspect ? H : W * 0.64);
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     canvas.width = Math.round(W * dpr);
@@ -769,10 +781,12 @@ function plane(host, first, opts) {
   // ---------- moving the view ----------
   const same = (a, b) => ['x', 'y'].every(k => a[k].every((v, i) => Math.abs(v - b[k][i]) < 1e-9 * (Math.abs(b[k][1] - b[k][0]) || 1)));
   const legal = v => ['x', 'y'].every(k => { const w = v[k][1] - v[k][0], m = Math.max(Math.abs(v[k][0]), Math.abs(v[k][1])); const h = home[k][1] - home[k][0]; return isFinite(m) && w > 1e-9 * m && w > 1e-12 * h && w < 1e6 * h && (!scene[k].log || m < 300); });
+  /** The button is only there while there is something to go back from. Who pressed it goes on at the picture. */
+  const reset = off => { if (off && document.activeElement === back) canvas.focus({ preventScroll: true }); back.disabled = off; };
   function set(v) {
     if (!legal(v) || pie()) return;
     view = v;
-    back.disabled = same(view, home);
+    reset(same(view, home));
     draw();
     clearTimeout(timer);
     if (!scene.live) return;
@@ -801,13 +815,15 @@ function plane(host, first, opts) {
   const about = (r, c, k) => [c + (r[0] - c) * k, c + (r[1] - c) * k];
   const scaled = (k, px = box.l + box.w / 2, py = box.t + box.h / 2) => ({ x: about(view.x, fwd(scene.x, unX(px)), k), y: about(view.y, fwd(scene.y, unY(py)), k) });
   const zoom = k => go(scaled(k));
-  const shifted = (dx, dy) => { const u = dx / box.w * (view.x[1] - view.x[0]), v = dy / box.h * (view.y[1] - view.y[0]); return { x: view.x.map(a => a - u), y: view.y.map(a => a + v) }; };
+  const shifted = (dx, dy, from = view) => { const u = dx / box.w * (from.x[1] - from.x[0]), v = dy / box.h * (from.y[1] - from.y[0]); return { x: from.x.map(a => a - u), y: from.y.map(a => a + v) }; };
 
   const pos = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const fingers = new Map();
+  /** Two fingers: how far they are apart, and the place between them. */
+  const pair = () => { const [a, b] = [...fingers.values()]; return { pinch: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; };
   canvas.addEventListener('pointerdown', e => {
     fingers.set(e.pointerId, pos(e));
-    if (fingers.size === 1) drag = { at: pos(e), moved: false }; else if (fingers.size === 2) { const [a, b] = [...fingers.values()]; drag = { pinch: Math.hypot(a[0] - b[0], a[1] - b[1]) }; }
+    if (fingers.size === 1) drag = { at: pos(e), moved: false }; else if (fingers.size === 2) drag = pair();
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', e => {
@@ -815,9 +831,10 @@ function plane(host, first, opts) {
     if (!fingers.has(e.pointerId)) { point(...p); return; }
     fingers.set(e.pointerId, p);
     if (drag && drag.pinch && fingers.size === 2) {
-      const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      set(scaled(drag.pinch / Math.max(d, 1), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2));
-      drag.pinch = d;
+      // What lay between the fingers stays between them
+      const next = pair();
+      set(shifted(next.mid[0] - drag.mid[0], next.mid[1] - drag.mid[1], scaled(drag.pinch / next.pinch, ...drag.mid)));
+      drag = next;
     } else if (drag && drag.at) {
       const dx = p[0] - drag.at[0], dy = p[1] - drag.at[1];
       if (!drag.moved && Math.hypot(dx, dy) < 4) return;
@@ -831,13 +848,13 @@ function plane(host, first, opts) {
       drag.at = p;
     }
   });
-  const up = e => { const p = pos(e); fingers.delete(e.pointerId); if (drag && drag.at && !drag.moved && e.type === 'pointerup') point(...p); if (!fingers.size) { drag = null; canvas.classList.remove('drag'); } };
+  const up = e => { const p = pos(e); fingers.delete(e.pointerId); if (e.type === 'pointercancel') leave(); else if (drag && drag.at && !drag.moved) point(...p); if (!fingers.size) { drag = null; canvas.classList.remove('drag'); } };
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch' && !fingers.size && document.activeElement !== canvas) leave(); });
   canvas.addEventListener('wheel', e => {
-    // plain scrolling belongs to the page until the picture has been clicked
-    if (!e.ctrlKey && !e.metaKey && document.activeElement !== canvas) return;
+    // Plain scrolling belongs to the page
+    if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     set(scaled(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.004), ...pos(e)));
   }, { passive: false });
@@ -972,7 +989,7 @@ function plane(host, first, opts) {
     view = start(scene);
     frameBox();
     home = { x: [...view.x], y: [...view.y] };
-    back.disabled = true;
+    reset(true);
   }
   build();
   layout();
@@ -989,5 +1006,5 @@ function plane(host, first, opts) {
     destroy() { ticket++; ro.disconnect(); unwatch(); cancelAnimationFrame(frame); cancelAnimationFrame(tween); clearTimeout(timer); fig.remove(); },
   };
 }
-window.QuodPlot = { mount, num, linear, bytes, el, controls, status, watchTheme, isDark, still, sequential, fault, oops, failed };
+window.QuodPlot = { mount, num, linear, bytes, el, controls, status, watchTheme, isDark, still, sequential, fault, oops, failed, low };
 })();

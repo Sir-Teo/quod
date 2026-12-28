@@ -120,10 +120,10 @@ function live(box) {
   const text = el('textarea', { className: 'in', value: first, spellcheck: false, rows: first.split('\n').length });
   text.setAttribute('aria-label', 'Example. Change it and press Enter');
   text.setAttribute('autocapitalize', 'off');
-  const run = el('button', { type: 'button', className: 'run' }, 'moves' in box.dataset ? 'Run, then pull the points' : 'Run'), back = el('button', { type: 'button', hidden: true }, 'As it was'), note = el('span', { className: 'dim' });
-  const fit = () => { text.style.height = 'auto'; text.style.height = `${text.scrollHeight + 2}px`; };
-  pre.replaceWith(text);
-  go.prepend(run, back);
+  const run = el('button', { type: 'button', className: 'run' }, 'Run'), hint = 'moves' in box.dataset ? 'Run it, then pull the points.' : '', back = el('button', { type: 'button', hidden: true }, 'As it was'), note = el('span', { className: 'dim' }, hint);
+  const fit = () => { text.style.height = 'auto'; text.style.height = `${text.scrollHeight}px`; };
+  pre.replaceWith(el('div', { className: 'type' }, text, run));
+  go.prepend(back);
   go.append(note);
   // An example inside something folded has no height until it is opened
   new ResizeObserver(() => { if (text.clientWidth !== fit.last) { fit.last = text.clientWidth; fit(); } }).observe(text);
@@ -147,12 +147,13 @@ function live(box) {
     if (!q) return;
     if (busy) engine.stop({ crash: 'Stopped.' });
     busy = box;
-    const label = run.textContent, began = performance.now();
+    const began = performance.now();
     run.textContent = 'Stop';
+    run.classList.add('stop');
     out.setAttribute('aria-busy', 'true');
     // Nothing flickers for an answer that is there at once
     const clock = setInterval(() => { const s = (performance.now() - began) / 1000; if (engine.worker && s > 0.4) note.textContent = s < 2 ? 'Working' : `Working, ${Math.floor(s)} s`; if (s > 60 && busy === box) engine.stop({ crash: 'Stopped after a minute. Ask for less at once.' }); }, 200);
-    const end = () => { clearInterval(clock); note.textContent = ''; out.removeAttribute('aria-busy'); run.textContent = label === 'Stop' ? 'Run' : label; if (busy === box) busy = null; };
+    const end = () => { clearInterval(clock); note.textContent = ''; out.removeAttribute('aria-busy'); run.textContent = 'Run'; run.classList.remove('stop'); if (busy === box) busy = null; };
     const fail = m => { out.replaceChildren(el('p', { className: 'no' }, el('b', {}, 'No answer.'), ' ', m)); say(m); };
     try {
       await engine.load((got, all) => { note.textContent = `Loading the engine, this once: ${(got / 1e6).toFixed(1)}${all ? ` of ${(all / 1e6).toFixed(1)}` : ''} MB`; });
@@ -207,6 +208,7 @@ if (!DISK) $$('.example:not(.fixed)').forEach(live);
 {
   // What is inside grows by itself when its font arrives, and the box around it does not
   const wide = new ResizeObserver(all => new Set(all.map(e => e.target.closest('.wide[data-name]'))).forEach(w => {
+    (w.onscroll = () => w.classList.toggle('over', w.scrollLeft + w.clientWidth < w.scrollWidth - 2))();
     if (w.scrollWidth > w.clientWidth + 1) { w.tabIndex = 0; w.setAttribute('role', 'group'); w.setAttribute('aria-label', w.dataset.name); } else for (const a of ['tabindex', 'role', 'aria-label']) w.removeAttribute(a);
   }));
   $$('.wide[data-name]').forEach(w => [w, ...w.children].forEach(n => wide.observe(n)));
@@ -217,11 +219,46 @@ function opened() {
   if (q == null) return;
   let text = '';
   try { text = decodeURIComponent(q); } catch { return; }
-  const d = $$('.tap details').find(d => $('summary', d).textContent === text);
+  const d = $$('.tap > details').find(d => $('summary span', d).textContent === text);
   if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); $('summary', d).focus({ preventScroll: true }); }
 }
-addEventListener('hashchange', opened);
-opened();
+/** A place that is folded away, or that is itself a fold, opens when a link leads there. */
+function shown() {
+  opened();
+  let n = null;
+  try { n = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch { return; }
+  const folds = [];
+  for (let d = n?.closest('details'); d; d = d.parentElement.closest('details')) if (!d.open) folds.push(d);
+  if (!folds.length) return;
+  folds.forEach(d => { d.open = true; });
+  n.scrollIntoView({ block: 'start' });
+}
+addEventListener('hashchange', shown);
+shown();
+
+// The parts of a page stand open beside it where there is room; elsewhere they are one line, and folded again after a choice
+{
+  const list = $('.here details'), wide = matchMedia('(min-width: 1100px)');
+  if (list) {
+    const set = () => { list.open = wide.matches; };
+    set();
+    wide.addEventListener('change', set);
+    list.addEventListener('click', e => {
+      if (wide.matches) { if (e.target.closest('summary')) e.preventDefault(); } else if (e.target.closest('a')) list.open = false;
+    });
+    // The part that is being read
+    const links = new Map($$('a', list).map(a => [document.getElementById(a.hash.slice(1)), a]));
+    let due = false;
+    const mark = () => {
+      due = false;
+      const parts = [...links.keys()], end = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+      const now = end ? parts.at(-1) : parts.filter(n => n.getBoundingClientRect().top < 160).at(-1);
+      links.forEach((a, n) => { if (n === now) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+    };
+    addEventListener('scroll', () => { if (!due) { due = true; requestAnimationFrame(mark); } }, { passive: true });
+    if (scrollY) mark();
+  }
+}
 
 // ---------- the search ----------
 const COMMON = new Set('a an the of is in to and or for with from by on at as it what how do does i if my are be that this which whats me you can function functions documentation help'.split(' '));
@@ -261,7 +298,8 @@ function fits(w, e, loose) {
   if (!best && loose && w.length > 3) for (const x of [...e.name, ...e.words]) if (x.length > 3) { const n = slips(w, x, most); if (n <= most) best = Math.max(best, n < 2 ? 4 : 1); }
   return best;
 }
-function find(text) {
+/** With `loose`, words with slips in them are looked for where too few fit as they stand. That takes longer. */
+function find(text, loose = true) {
   const whole = plain(text.trim()).replace(/\[.*$/, ''), all = split(text), some = all.filter(w => !COMMON.has(w)), words = some.length ? some : all;
   if (!whole) return [];
   const look = loose => index.map(e => {
@@ -280,21 +318,34 @@ function find(text) {
     return [s - Math.min(3, Math.max(0, e.name.length - words.length) * 0.6) - (e.kind === 'p' ? 4 : 0) + ('gtx'.includes(e.kind) ? 1.5 : 0) - (e.kind === 'q' && words.length < 2 ? 2 : 0), e];
   }).filter(Boolean);
   let v = look(false);
-  if (v.length < 3) v = look(true);
+  if (v.length < 3 && loose) v = look(true);
   v.sort((a, b) => b[0] - a[0] || a[1].title.length - b[1].title.length);
   // Not ten questions of one kind
   let asked = 0;
   return v.map(x => x[1]).filter(e => e.kind !== 'q' || ++asked < 5).slice(0, 9);
 }
 {
-  const input = el('input', { type: 'search', id: 'find-q', autocomplete: 'off', spellcheck: false, placeholder: 'Search: triangle, sort a list, Plot' });
-  const list = el('ul', { id: 'found', hidden: true });
-  const form = el('form', { id: 'find' }, el('label', { htmlFor: 'find-q', className: 'sr' }, 'Search the documentation'), input, list);
+  const home = $('main.home'), bar = $('.bar');
+  const icon = d => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg>`; return t.content.firstChild; };
+  const button = (id, name, d) => { const b = el('button', { type: 'button', id, title: name }, icon(d)); b.setAttribute('aria-label', name); return b; };
+  const LENS = 'M8.8 14a5.2 5.2 0 1 0 0-10.4a5.2 5.2 0 0 0 0 10.4M12.6 12.6l4 4';
+  const input = el('input', { type: 'search', id: 'find-q', autocomplete: 'off', spellcheck: false, placeholder: home ? 'Search: triangle, Plot' : 'Search' });
+  input.setAttribute('autocapitalize', 'off');
+  input.setAttribute('enterkeyhint', 'go');
+  const list = el('ul', { id: 'found', hidden: true }), clear = button('find-clear', 'Clear the search', 'M5 5l10 10M15 5L5 15'), key = el('kbd', {}, '/');
+  clear.hidden = true;
+  key.setAttribute('aria-hidden', 'true');
+  const form = el('form', { id: 'find' }, el('label', { htmlFor: 'find-q', className: 'sr' }, 'Search the documentation'), el('div', { className: 'box' }, input, el('div', { className: 'keys' }, key, clear, home ? el('button', { type: 'submit', id: 'find-go' }, icon(LENS), el('span', {}, 'Search')) : null)), list);
   form.setAttribute('role', 'search');
   list.setAttribute('role', 'listbox');
   list.setAttribute('aria-label', 'Found');
   for (const [k, v] of [['role', 'combobox'], ['aria-expanded', 'false'], ['aria-controls', 'found'], ['aria-autocomplete', 'list'], ['aria-keyshortcuts', '/']]) input.setAttribute(k, v);
-  if (document.body.dataset.root === '' && $('main.home')) $('main.home .lede').after(form); else $('.top .brand').after(form);
+  // On a small screen the search of an inner page waits behind its sign, so that the page itself is seen first
+  const seek = home ? null : button('seek', 'Search the documentation', LENS);
+  const reveal = on => { bar.classList.toggle('finding', on); seek?.setAttribute('aria-expanded', on); };
+  if (home) $('h1', home).after(form); else { bar.append(seek, form); seek.setAttribute('aria-controls', 'find'); reveal(false); }
+  if (seek) seek.onclick = () => { const on = !bar.classList.contains('finding'); reveal(on); if (on) input.focus(); };
+  clear.onclick = () => { input.value = ''; show(); input.focus(); };
   let at = -1;
   const pick = k => {
     const rows = $$('[role=option]', list);
@@ -302,32 +353,38 @@ function find(text) {
     rows.forEach((r, i) => r.setAttribute('aria-selected', i === at));
     if (at >= 0) { input.setAttribute('aria-activedescendant', rows[at].id); rows[at].scrollIntoView({ block: 'nearest' }); } else input.removeAttribute('aria-activedescendant');
   };
-  const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); at = -1; };
-  const show = async () => {
+  const close = () => { clearTimeout(slow); list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); at = -1; };
+  let slow = 0;
+  const show = async loose => {
+    clearTimeout(slow);
     const text = input.value.trim();
+    clear.hidden = !input.value;
     if (!text) { close(); return; }
     try { await entries(); } catch { return; }
     if (input.value.trim() !== text) return;
     const row = (href, title, says, kind) => { const li = el('li', { id: `found-${list.children.length}` }, el('a', { href, tabIndex: -1 }, el('b', {}, title), kind ? el('i', {}, kind) : null, el('span', {}, says))); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false'); list.append(li); };
     list.replaceChildren();
-    const v = find(text);
+    const v = find(text, loose === true);
+    if (v.length < 3 && loose !== true) slow = setTimeout(show, 160, true);
     v.forEach(e => row(DOCS + e.to, e.title, e.says, KINDS[e.kind]));
     row(link(text), `Ask: ${text}`, v.length ? 'Let the program work it out' : 'Nothing here has these words. The program may still know the answer', '');
     list.hidden = false;
     input.setAttribute('aria-expanded', 'true');
+    list.style.maxHeight = `${Math.min(560, Math.max(160, innerHeight - list.getBoundingClientRect().top - 16))}px`;
     pick(0);
     say(`${v.length} found`);
   };
   input.addEventListener('focus', () => { entries().catch(() => { coming = null; }); if (input.value) show(); });
-  input.addEventListener('input', show);
+  input.addEventListener('input', () => show());
+  if (home) (self.requestIdleCallback || setTimeout)(() => entries().catch(() => { coming = null; }));
   input.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (list.hidden) show(); else pick(at + (e.key === 'ArrowDown' ? 1 : -1)); }
-    if (e.key === 'Escape') { if (!list.hidden) { e.preventDefault(); close(); } }
+    if (e.key === 'Escape') { if (!list.hidden) { e.preventDefault(); close(); } else if (seek && !input.value && bar.classList.contains('finding')) { reveal(false); seek.focus(); } }
   });
-  form.addEventListener('submit', async e => { e.preventDefault(); if (list.hidden) await show(); const a = $('[aria-selected=true] a', list); if (a) { close(); a.click(); } });
+  form.addEventListener('submit', async e => { e.preventDefault(); if (list.hidden || $$('[role=option]', list).length < 4) await show(true); const a = $('[aria-selected=true] a', list); if (a) { close(); a.click(); } });
   addEventListener('pointerdown', e => { if (!form.contains(e.target)) close(); });
   form.addEventListener('focusout', e => { if (!form.contains(e.relatedTarget)) setTimeout(() => { if (!form.contains(document.activeElement)) close(); }, 150); });
-  addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input, textarea, select')) { e.preventDefault(); input.focus(); input.select(); } });
+  addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input, textarea, select')) { e.preventDefault(); if (seek) reveal(true); input.focus(); input.select(); } });
   self.QuodFind = text => entries().then(() => find(text).map(e => e.title)); // for scripts/check-web.js
 }
 
@@ -341,5 +398,5 @@ function find(text) {
 }
 document.documentElement.dataset.ready = 'yes';
 // On paper every example is open
-addEventListener('beforeprint', () => $$('.sheet details, .guide details').forEach(d => { d.open = true; }));
+addEventListener('beforeprint', () => $$('.sheet details:not(.here *), .guide details:not(.here *)').forEach(d => { d.open = true; }));
 }

@@ -85,7 +85,7 @@ function context() {
 }
 
 function solid(host, first, opts) {
-  const { el, num, linear, bytes, controls, status, watchTheme, isDark, still, sequential, fault, oops, failed } = window.QuodPlot;
+  const { el, num, linear, bytes, controls, status, watchTheme, isDark, still, sequential, fault, oops, failed, low } = window.QuodPlot;
   let scene = first, cam = { ...HOME }, W = 0, H = 0, ink = {}, dark = false, frame = 0, tween = 0, ticket = 0, hidden = new Set();
   let data = null, made = 0, seen = null, hit = null, unitScale = 1;
   const fig = el('figure', { className: 'qp' }), canvas = el('canvas', { tabIndex: 0 });
@@ -181,6 +181,7 @@ function solid(host, first, opts) {
   function layout() {
     W = Math.max(200, stage.clientWidth || host.clientWidth || 640);
     H = Math.round(opts.height || Math.min(520, Math.max(260, W * (W < 480 ? 0.9 : 0.68))));
+    if (low()) H = Math.min(H, low());
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
@@ -200,7 +201,9 @@ function solid(host, first, opts) {
     solids(v);
     if (scene.axes) names(v);
     if (hit) { const [x, y] = v.to(hit); g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fillStyle = ink.ink; g.strokeStyle = ink.bg; g.lineWidth = 2; g.fill(); g.stroke(); }
-    back.disabled = ['az', 'el', 'zoom'].every(k => Math.abs(cam[k] - HOME[k]) < 1e-6);
+    const off = ['az', 'el', 'zoom'].every(k => Math.abs(cam[k] - HOME[k]) < 1e-6);
+    if (off && document.activeElement === back) canvas.focus({ preventScroll: true }); // it is about to go
+    back.disabled = off;
   }
   const ticksOf = a => linear(scene.lo[a], scene.hi[a], (a === 2 ? 4 : 5) * (W < 420 ? 0.7 : 1));
   function walls({ a, to }) {
@@ -411,13 +414,13 @@ function solid(host, first, opts) {
     if (fingers.size === 2 && grip) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoom *= d / grip; grip = d; }
     set({ az: cam.az - (p[0] - q[0]) * s, el: cam.el + (p[1] - q[1]) * s, zoom });
   });
-  const up = e => { fingers.delete(e.pointerId); grip = null; canvas.style.cursor = 'grab'; if (!moved && e.type === 'pointerup') point(...pos(e)); };
+  const up = e => { fingers.delete(e.pointerId); grip = null; canvas.style.cursor = 'grab'; if (e.type === 'pointercancel') leave(); else if (!moved) point(...pos(e)); };
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch' && !fingers.size) leave(); });
   canvas.addEventListener('dblclick', () => go(HOME));
   canvas.addEventListener('wheel', e => {
-    if (!e.ctrlKey && !e.metaKey && document.activeElement !== canvas) return;
+    if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     set({ ...cam, zoom: cam.zoom * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.004) });
   }, { passive: false });

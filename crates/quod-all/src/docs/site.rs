@@ -23,8 +23,10 @@ pub struct Site {
     /// How many answers were worked out.
     pub answers: usize,
 }
-/// Examples that a page shows at once; the others stand behind one click.
-const FIRST: usize = 4;
+/// Examples that a page shows at once behind its first one; the others stand behind one click.
+const FIRST: usize = 3;
+/// Ways to call a function that stand above its first example.
+const CALLS: usize = 4;
 /// Whoever needs more finds them at the other names.
 const EXAMPLES: usize = 14;
 
@@ -129,15 +131,14 @@ fn option_example(t: &Table, option: &str, value: &str) -> String {
 fn subjects(t: &Table, sheets: &BTreeMap<&'static str, Sheet>, order: &[&'static str]) -> Vec<Subject> {
     let rows: Vec<Vec<&str>> = fields(sheet::SUBJECTS).collect();
     let row = |slug: &str| rows.iter().find(|r| r[0] == slug);
-    let areas = t.areas.iter().map(|a| (a.name, a.title));
-    let mut v: Vec<Subject> = rows.iter().filter(|r| !r[1].is_empty()).map(|r| (r[0], r[1])).chain(areas).chain([("other", "More names")]).map(|(slug, title)| Subject {
+    // An area that has the name of a subject is that subject: its names stand there once
+    let areas = t.areas.iter().map(|a| (a.name, a.title)).filter(|a| row(a.0).is_none_or(|r| r[1].is_empty()));
+    rows.iter().filter(|r| !r[1].is_empty()).map(|r| (r[0], r[1])).chain(areas).chain([("other", "More names")]).map(|(slug, title)| Subject {
         slug: slug.into(),
         title: title.into(),
         sentence: row(slug).map_or(String::new(), |r| r[2].into()),
         names: order.iter().copied().filter(|n| sheets[n].subject == slug).collect(),
-    }).filter(|s| !s.names.is_empty()).collect();
-    v.dedup_by(|a, b| a.slug == b.slug);
-    v
+    }).filter(|s| !s.names.is_empty()).collect()
 }
 /// Names of functions in a text: capital letter, no quotes around it.
 fn mentions(t: &str) -> impl Iterator<Item = &str> {
@@ -285,8 +286,10 @@ impl World<'_> {
             }
         }
         put(site, "rules.html".into(), page("", "Rules of a working · Quod", "The steps that a working of Quod can name, each with a sentence and an example.", "index", &self.rule_list()));
-        put(site, "examples.html".into(), page("", "Examples by topic · Quod", "Questions to tap: school, money, cooking, dates, science and the world, each with its answer.", "hub", &self.examples()));
-        put(site, "names.html".into(), page("", "All functions · Quod", "Every function of Quod by subject and by letter.", "index", &self.names()));
+        put(site, "examples.html".into(), page("", "Examples · Quod", "Questions to tap: school, money, cooking, dates, science and the world, each with its answer.", "hub", &self.examples()));
+        put(site, "names.html".into(), page("", "Functions · Quod", "Every function of Quod by subject.", "index", &self.names()));
+        put(site, "letters.html".into(), page("", "Functions by letter · Quod", "Every function of Quod in the order of the alphabet.", "index", &self.letters()));
+        put(site, "learn.html".into(), page("", "Learn · Quod", "Tutorials that open as notebooks, and a guide for each subject.", "learn", &self.learn()));
         put(site, "kinds.html".into(), page("", "What an argument can be · Quod", "The kinds of values that functions of Quod take, with an example of each.", "index", &self.kinds()));
         put(site, "index.html".into(), page("", "Documentation · Quod", "What Quod can do and how to ask for it: guides, tutorials, examples by topic, and a page for every function.", "home", &self.home()));
         site.files.insert("search.js".into(), self.search());
@@ -294,26 +297,29 @@ impl World<'_> {
     // ---------- rules ----------
     fn rule(&self, a: &quod_area::Area, r: &Rule) -> Html {
         let mut h = Html::new();
-        h.put("<p class=\"path\">").link("../rules.html", "Rules").put(" <span aria-hidden=\"true\">/</span> ").link(&format!("../rules.html#{}", a.name), a.title).put("</p>\n<h1>").text(r.entry.signature()).put("</h1>\n<p class=\"lede\">").prose(&sentence(r.entry.usage)).put("</p>\n<p>This is the name of one step. When Quod shows how it got an answer, each line says by which rule it follows.</p>");
+        h.put("<p class=\"path\">").link("../names.html", "Functions").put(" <span aria-hidden=\"true\">/</span> ").link("../rules.html", "Rules").put(" <span aria-hidden=\"true\">/</span> ").link(&format!("../rules.html#{}", a.name), a.title).put("</p>\n<h1>").text(r.entry.signature()).put("</h1>\n<p class=\"lede\">").prose(&sentence(r.entry.usage)).put("</p>\n<p>This is the name of one step. When Quod shows how it got an answer, each line says by which rule it follows.</p>");
         if !r.entry.hint.is_empty() {
             h.part("hint", "As a hint", Html::new().put("<p>").prose(&sentence(r.entry.hint)).put("</p>"));
         }
         let mut b = Html::new();
         r.at_work.iter().for_each(|q| self.example(&mut b, q, true));
         h.part("examples", "Where it is used", &b);
-        h
+        leaf(&h, &Html::new())
     }
     fn rule_list(&self) -> Html {
         let mut h = Html::new();
-        h.put("<h1>Rules of a working</h1>\n<p class=\"lede\">").text(&format!("{} rules. A working names one of them on each line, and so do the hints of an exercise.", self.rules.iter().map(|a| a.1.len()).sum::<usize>())).put("</p>\n");
+        h.put("<p class=\"path\">").link("names.html", "Functions").put("</p>\n<h1>Rules of a working</h1>\n<p class=\"lede\">").text(&format!("{} rules. A working names one of them on each line, and so do the hints of an exercise.", self.rules.iter().map(|a| a.1.len()).sum::<usize>())).put("</p>\n");
         for (a, v) in &self.rules {
-            h.put("<section class=\"group\"").attr("id", a.name).put("><h2>").text(a.title).put("</h2><dl class=\"names\">");
+            let first: Vec<&str> = v.iter().take(6).map(|r| r.entry.signature()).collect();
+            let mut b = Html::new();
+            b.put("<dl class=\"names\">");
             for r in v {
-                h.put("<div><dt><a class=\"name\"").attr("href", &rule_file(r.entry.signature())).put(">").code(r.entry.signature()).put("</a></dt><dd>").prose(&sentence(r.entry.usage)).put("</dd></div>");
+                b.put("<div><dt><a class=\"name\"").attr("href", &rule_file(r.entry.signature())).put(">").code(r.entry.signature()).put("</a></dt><dd>").prose(&sentence(r.entry.usage)).put("</dd></div>");
             }
-            h.put("</dl></section>\n");
+            b.put("</dl>");
+            h.fold(Some(a.name), a.title, &first.join(", "), false, &b);
         }
-        h
+        leaf(&h, &Html::new())
     }
     // ---------- a function ----------
     fn sheet(&self, p: &Sheet) -> Html {
@@ -323,7 +329,9 @@ impl World<'_> {
         if let Some(s) = subject {
             h.put(" <span aria-hidden=\"true\">/</span> ").link(&format!("../names.html#{}", s.slug), &s.title);
         }
-        h.put("</p>\n<h1>").text(p.name).put("</h1>\n<p class=\"lede\">").words(&sentence(&p.lede)).put("</p>\n");
+        // Where the ways to call it are listed below, the sentence says it without repeating the first of them
+        let says = if p.calls.is_empty() { sentence(&p.lede) } else { sentence(&brief(p)) };
+        h.put("</p>\n<h1>").text(p.name).put("</h1>\n<p class=\"lede\">").words(&says).put("</p>\n");
         match p.state {
             State::Works => {}
             State::Planned if p.lede.starts_with("not offered") => _ = h.put("<p class=\"state\"><b>Not offered.</b> Quod knows the name. If you ask for it, it says why it is not here and what is.</p>"),
@@ -333,26 +341,40 @@ impl World<'_> {
         let mut b = Html::new();
         if !p.calls.is_empty() {
             b.put("<dl class=\"calls\">");
-            for (c, does) in &p.calls {
-                b.put("<div><dt>").code(c).put("</dt><dd>").words(&sentence(does)).put("</dd></div>");
+            for (k, (c, does)) in p.calls.iter().enumerate() {
+                if k == CALLS && p.calls.len() > CALLS + 1 {
+                    b.put("</dl><details class=\"rest\"><summary>").text(&format!("{} more ways", p.calls.len() - CALLS)).put("</summary><dl class=\"calls\">");
+                }
+                b.put("<div><dt>").code(c).put("</dt>");
+                // The sentence above says it already
+                if sentence(does) != says {
+                    b.put("<dd>").words(&sentence(does)).put("</dd>");
+                }
+                b.put("</div>");
             }
-            b.put("</dl>");
+            b.put(if p.calls.len() > CALLS + 1 { "</dl></details>" } else { "</dl>" });
         }
-        h.part("calls", "How to call it", &b);
-        h.part("words", "Ask in words", &self.asks(p));
+        h.part("calls", "How to write it", &b);
         let main: Vec<&Example> = self.good(p).filter(|e| !e.refused && e.option.is_none()).collect();
         let mut b = Html::new();
-        for (k, e) in main.iter().enumerate() {
-            if k == FIRST && main.len() > FIRST + 1 {
-                b.put("<details class=\"rest\"><summary>").text(&format!("{} more examples", main.len() - FIRST)).put("</summary>");
-            }
-            self.example(&mut b, &e.text, k == 0);
-        }
-        b.put(if main.len() > FIRST + 1 { "</details>" } else { "" });
+        main.iter().take(1).for_each(|e| self.example(&mut b, &e.text, true));
         if p.forms.iter().any(|f| f.entry.acts) {
             b.put("<p class=\"dim\">This works with files. The results here were made with two small files, example.txt and example.csv. At the terminal it uses the files you allow, and in the browser only those you give it.</p>");
         }
-        h.part("examples", "Examples", &b);
+        h.part("examples", "Example", &b);
+        // So much is seen first. The rest has a list of its parts beside it
+        let head = std::mem::take(&mut h);
+        let more = main.get(1..).unwrap_or(&[]);
+        let mut b = Html::new();
+        for (k, e) in more.iter().enumerate() {
+            if k == FIRST && more.len() > FIRST + 1 {
+                b.put("<details class=\"rest\"><summary>").text(&format!("{} more examples", more.len() - FIRST)).put("</summary>");
+            }
+            self.example(&mut b, &e.text, false);
+        }
+        b.put(if more.len() > FIRST + 1 { "</details>" } else { "" });
+        h.part("more", "More examples", &b);
+        h.part("words", "Ask in words", &self.asks(p));
         h.part("options", "Options", &self.options(p));
         let mut b = Html::new();
         self.good(p).filter(|e| e.refused).for_each(|e| self.example(&mut b, &e.text, false));
@@ -368,7 +390,7 @@ impl World<'_> {
         h.part("laws", "What always holds", &b);
         h.part("checked", "How far to trust it", &self.checked(p));
         h.part("see", "Related", &self.related(p));
-        h
+        leaf(&head, &h)
     }
     fn asks(&self, p: &Sheet) -> Html {
         let mut h = Html::new();
@@ -574,12 +596,17 @@ impl World<'_> {
         let mut h = Html::new();
         let mut bad = |m: String| faults.push(format!("guide {}: {m}", g.name));
         let to = |t: &str| self.target("../", t);
-        h.put("<p class=\"path\">").link("../index.html#guides", "Guides").put("</p>\n<h1>").text(&g.title).put("</h1>\n<p class=\"lede\">");
+        h.put("<p class=\"path\">").link("../learn.html", "Learn").put(" <span aria-hidden=\"true\">/</span> ").link("../learn.html#guides", "Guides").put(" <span aria-hidden=\"true\">/</span> ").text(&g.group).put("</p>\n<h1>").text(&g.title).put("</h1>\n<p class=\"lede\">");
         guide::inline(&mut h, &g.summary, &to, &mut bad);
         h.put("</p>\n");
+        let head = std::mem::take(&mut h);
+        let mut part = 0;
         for b in &g.blocks {
             match b {
-                Block::Heading(t) => _ = h.put("<h2>").text(t).put("</h2>\n"),
+                Block::Heading(t) => {
+                    part += 1;
+                    h.put("<h2").attr("id", &format!("part-{part}")).put(">").text(t).put("</h2>\n");
+                }
                 Block::Text(t) => {
                     h.put("<p>");
                     guide::inline(&mut h, t, &to, &mut bad);
@@ -598,26 +625,27 @@ impl World<'_> {
                 Block::Example { text, .. } => self.example(&mut h, text, false),
             }
         }
-        h.put("<nav class=\"on\" aria-label=\"Other guides\">");
-        let k = self.guides.iter().position(|x| x.name == g.name).unwrap_or(0);
-        for (k, word) in [(k.wrapping_sub(1), "Before: "), (k + 1, "Next: ")] {
-            if let Some(o) = self.guides.get(k) {
-                h.put("<a").attr("href", &format!("{}.html", o.name)).put("><span class=\"dim\">").put(word).put("</span>").text(&o.title).put("</a>");
-            }
-        }
-        h.put("</nav>");
-        h
+        turn(&mut h, "guide", &self.guides.iter().map(|g| (g.name.as_str(), g.title.as_str())).collect::<Vec<_>>(), &g.name);
+        leaf(&head, &h)
     }
     fn tutorial(&self, t: &Tutorial, results: &[Html], faults: &mut Vec<String>) -> Html {
         let mut h = Html::new();
         let mut bad = |m: String| faults.push(format!("tutorial {}: {m}", t.name));
         let to = |x: &str| self.target("../", x);
-        h.put("<p class=\"path\">").link("../index.html#tutorials", "Tutorials").put("</p>\n");
+        h.put("<p class=\"path\">").link("../learn.html", "Learn").put(" <span aria-hidden=\"true\">/</span> ").link("../learn.html#tutorials", "Tutorials").put(" <span aria-hidden=\"true\">/</span> ").text(&t.group).put("</p>\n");
+        let (mut head, mut part) = (Html::new(), 0);
         let live = format!("../../notebook.html#open={}", t.name);
         for (k, (c, r)) in t.cells.iter().zip(results).enumerate() {
             match c.kind.as_str() {
-                "heading" if k == 0 => _ = h.put("<h1>").text(&t.title).put("</h1>\n<p class=\"live\"><a class=\"button\"").attr("href", &live).put(">Open it as a notebook</a> <span class=\"dim\">There every line can be changed and run.</span></p>\n"),
-                "heading" => _ = if c.level < 3 { h.put("<h2>").text(&c.text).put("</h2>\n") } else { h.put("<h3>").text(&c.text).put("</h3>\n") },
+                "heading" if k == 0 => {
+                    h.put("<h1>").text(&t.title).put("</h1>\n<p class=\"live\"><a class=\"button\"").attr("href", &live).put(">Open it as a notebook</a> <span class=\"dim\">There every line can be changed and run.</span></p>\n");
+                    head = std::mem::take(&mut h);
+                }
+                "heading" if c.level < 3 => {
+                    part += 1;
+                    h.put("<h2").attr("id", &format!("part-{part}")).put(">").text(&c.text).put("</h2>\n");
+                }
+                "heading" => _ = h.put("<h3>").text(&c.text).put("</h3>\n"),
                 "text" => {
                     for p in c.text.split("\n\n") {
                         let list = p.lines().all(|l| l.starts_with("- "));
@@ -640,133 +668,155 @@ impl World<'_> {
             }
         }
         h.put("<p class=\"live\"><a class=\"button\"").attr("href", &live).put(">Open it as a notebook</a></p>");
-        h
+        turn(&mut h, "tutorial", &self.tutorials.iter().map(|t| (t.name.as_str(), t.title.as_str())).collect::<Vec<_>>(), &t.name);
+        leaf(&head, &h)
     }
     // ---------- examples by topic ----------
     fn topic(&self, t: &Topic) -> Html {
         let mut h = Html::new();
-        h.put("<p class=\"path\">").link("../examples.html", "Examples").put(" <span aria-hidden=\"true\">/</span> ").text(t.group).put("</p>\n<h1>").text(t.title).put("</h1>\n<p class=\"lede\">").text(t.sentence).put("</p>\n<div class=\"tap\">");
+        h.put("<p class=\"path\">").link("../examples.html", "Examples").put(" <span aria-hidden=\"true\">/</span> ").link(&format!("../examples.html#{}", slug(t.group)), t.group).put("</p>\n<h1>").text(t.title).put("</h1>\n<p class=\"lede\">").text(t.sentence).put("</p>\n<div class=\"tap\">");
         for (q, a) in self.questions(t) {
-            h.put("<details><summary>").text(q).put("</summary>");
+            h.put("<details><summary><span>").text(q).put("</span>");
+            if let Some(a) = &a.short {
+                h.put(" <span class=\"a\">").prose(a).put("</span>");
+            }
+            h.put("</summary>");
             example(&mut h, q, a, false);
             h.put("</details>\n");
         }
-        h.put("</div><nav class=\"on\" aria-label=\"Other topics\">");
+        h.put("</div>\n");
+        let mut b = Html::new();
+        b.put("<ul class=\"tiles\">");
         for o in self.topics.iter().filter(|o| o.group == t.group && o.name != t.name) {
-            h.link(&format!("{}.html", o.name), o.title).put(" ");
+            b.put("<li>").link(&format!("{}.html", o.name), o.title).put("</li>");
         }
-        h.put("</nav>");
-        h
+        b.put("</ul>");
+        h.part("others", t.group, &b);
+        leaf(&h, &Html::new())
+    }
+    /// The topics by group: name of the group, its line, its topics.
+    fn groups(&self) -> Vec<(&'static str, &'static str, Vec<&Topic>)> {
+        let mut v: Vec<(&str, &str, Vec<&Topic>)> = vec![];
+        for t in &self.topics {
+            match v.last_mut().filter(|g| g.0 == t.group) { Some(g) => g.2.push(t), None => v.push((t.group, t.about, vec![t])) }
+        }
+        v
     }
     fn examples(&self) -> Html {
         let mut h = Html::new();
-        h.put("<h1>Examples by topic</h1>\n<p class=\"lede\">Tap a topic, then a question: the answer opens below it. Every question can be changed.</p>\n");
-        let mut group = "";
-        for t in &self.topics {
-            if group != t.group {
-                h.put(if group.is_empty() { "" } else { "</ul></section>\n" }).put("<section class=\"group\"><h2>").text(t.group).put("</h2><ul class=\"topics\">");
-                group = t.group;
+        h.put("<h1>Examples</h1>\n<p class=\"lede\">Questions that people ask, each with its answer. Open a group, choose a topic, then tap a question. Every question can be changed.</p>\n");
+        for (k, (group, about, topics)) in self.groups().into_iter().enumerate() {
+            let mut b = Html::new();
+            b.put("<ul class=\"entries\">");
+            for t in topics {
+                b.put("<li><h3>").link(&format!("examples/{}.html", t.name), t.title).put("</h3><p>").text(t.sentence).put("</p><p class=\"tries\">");
+                let all: Vec<&str> = self.questions(t).map(|q| q.0).filter(|q| q.len() < 40).collect();
+                // Three from different places of the list say most about it
+                for k in [0, all.len() / 3, 2 * all.len() / 3].into_iter().filter(|k| *k < all.len()).collect::<BTreeSet<_>>() {
+                    b.link(&format!("examples/{}.html#q={}", t.name, encoded(all[k])), all[k]).put(" ");
+                }
+                b.put("</p></li>");
             }
-            h.put("<li><h3>").link(&format!("examples/{}.html", t.name), t.title).put("</h3><p>").text(t.sentence).put("</p><p class=\"dim\">");
-            let all: Vec<&str> = self.questions(t).map(|q| q.0).filter(|q| q.len() < 48).collect();
-            // Three from different places of the list say most about it
-            for (k, q) in [0, all.len() / 3, 2 * all.len() / 3].into_iter().filter_map(|k| all.get(k)).collect::<BTreeSet<_>>().into_iter().enumerate() {
-                h.put(if k > 0 { ", " } else { "" }).link(&format!("examples/{}.html#q={}", t.name, encoded(q)), q);
-            }
-            h.put("</p></li>");
+            b.put("</ul>");
+            h.fold(Some(&slug(group)), group, about, k == 0, &b);
         }
-        h.put("</ul></section>");
-        h
+        leaf(&h, &Html::new())
     }
     // ---------- indexes ----------
-    fn names(&self) -> Html {
+    fn list(&self, names: &[&'static str]) -> Html {
         let mut h = Html::new();
-        h.put("<h1>All functions</h1>\n<p class=\"lede\">").text(&format!("{} names, by subject and by letter. Most of the time you need none of them: ask in words.", self.order.len())).put("</p>\n<nav class=\"jump\" aria-label=\"Subjects\">");
-        self.subjects.iter().for_each(|s| _ = h.link(&format!("#{}", s.slug), &s.title).put(" "));
-        h.link("#letters", "By letter").put("</nav>\n");
-        for s in &self.subjects {
-            h.put("<section class=\"group\"").attr("id", &s.slug).put("><h2>").text(&s.title).put("</h2>");
-            if !s.sentence.is_empty() {
-                h.put("<p>").text(&s.sentence).put("</p>");
-            }
-            h.put("<ul class=\"list\">");
-            for n in &s.names {
-                let p = &self.sheets[n];
-                h.put("<li><a").attr("href", &file(n)).put(if p.state == State::Works { ">" } else { " class=\"later\">" }).text(n).put("</a></li>");
-            }
-            h.put("</ul></section>\n");
-        }
-        h.put("<section class=\"group\" id=\"letters\"><h2>By letter</h2><p>Names in grey cannot be computed yet.</p>");
-        let letter = |n: &str| n.trim_start_matches('$').chars().next().map_or('A', |c| c.to_ascii_uppercase());
-        let mut now = ' ';
-        for n in &self.order {
-            if letter(n) != now {
-                h.put(if now == ' ' { "" } else { "</ul>" });
-                now = letter(n);
-                h.put("<h3").attr("id", &now.to_string()).put(">").text(&now.to_string()).put("</h3><ul class=\"list\">");
-            }
+        h.put("<ul class=\"list\">");
+        for n in names {
             h.put("<li><a").attr("href", &file(n)).put(if self.sheets[n].state == State::Works { ">" } else { " class=\"later\">" }).text(n).put("</a></li>");
         }
-        h.put("</ul></section>");
+        h.put("</ul>");
         h
+    }
+    fn names(&self) -> Html {
+        let mut h = Html::new();
+        h.put("<h1>Functions</h1>\n<p class=\"lede\">").text(&format!("{} names by subject. Most of the time you need none of them: ask in words. The search above finds a name by what it does.", self.order.len())).put("</p>\n<p class=\"ways-on\">").link("letters.html", "By letter").put(" ").link("kinds.html", "What an argument can be").put(" ").link("rules.html", "Rules of a working").put("</p>\n");
+        for s in &self.subjects {
+            h.fold(Some(&s.slug), &s.title, &s.sentence, false, &self.list(&s.names));
+        }
+        h.put("<p class=\"dim after\">Names in grey cannot be computed yet.</p>");
+        leaf(&h, &Html::new())
+    }
+    fn letters(&self) -> Html {
+        let mut h = Html::new();
+        h.put("<p class=\"path\">").link("names.html", "Functions").put("</p>\n<h1>Functions by letter</h1>\n<p class=\"lede\">").text(&format!("{} names. Those in grey cannot be computed yet.", self.order.len())).put("</p>\n");
+        let letter = |n: &str| n.trim_start_matches('$').chars().next().map_or('A', |c| c.to_ascii_uppercase());
+        for v in self.order.chunk_by(|a, b| letter(a) == letter(b)) {
+            let l = letter(v[0]).to_string();
+            let line = if v.len() > 1 { format!("{} to {}", v[0], v[v.len() - 1]) } else { v[0].to_string() };
+            h.fold(Some(&l), &l, &line, false, &self.list(v));
+        }
+        leaf(&h, &Html::new())
     }
     fn kinds(&self) -> Html {
         let mut h = Html::new();
-        h.put("<h1>What an argument can be</h1>\n<p class=\"lede\">Every function says what it takes. These are the words it uses for that, how you would type such a value in a question, and how the language writes it.</p>\n<div class=\"wide\"><table><thead><tr><th scope=\"col\">Kind</th><th scope=\"col\">In a question</th><th scope=\"col\">In the language</th></tr></thead><tbody>");
-        let mut v: Vec<&KindRow> = self.t.kinds.iter().filter(|k| !sheet::has_page(k)).collect();
-        v.sort_by_key(|k| described(k).to_lowercase());
-        for k in v {
-            h.put("<tr").attr("id", k.name).put("><td>").text(&described(k)).put("</td>");
-            let (a, b) = k.def.samples.first().copied().unwrap_or_default();
-            h.put("<td>").text(a).put("</td><td>").code(b).put("</td></tr>");
+        h.put("<p class=\"path\">").link("names.html", "Functions").put("</p>\n<h1>What an argument can be</h1>\n<p class=\"lede\">Every function says what it takes. These are the words it uses for that, how you would type such a value in a question, and how the language writes it.</p>\n");
+        let mut v: Vec<(String, &KindRow)> = self.t.kinds.iter().filter(|k| !sheet::has_page(k)).map(|k| (described(k), k)).collect();
+        v.sort_by_key(|k| k.0.to_lowercase());
+        // An article is no letter to look under, and what begins with a sign stands with the digits
+        let letter = |t: &str| ["a ", "an ", "the "].iter().find_map(|a| t.strip_prefix(a)).unwrap_or(t).chars().next().filter(char::is_ascii_alphabetic).map_or('0', |c| c.to_ascii_uppercase());
+        v.sort_by_key(|k| letter(&k.0));
+        for v in v.chunk_by(|a, b| letter(&a.0) == letter(&b.0)) {
+            let mut b = Html::new();
+            b.put("<div class=\"wide\" data-name=\"Kinds\"><table><thead><tr><th scope=\"col\">Kind</th><th scope=\"col\">In a question</th><th scope=\"col\">In the language</th></tr></thead><tbody>");
+            for (says, k) in v {
+                let (typed, code) = k.def.samples.first().copied().unwrap_or_default();
+                b.put("<tr").attr("id", k.name).put("><td>").text(says).put("</td><td>").text(typed).put("</td><td>").code(code).put("</td></tr>");
+            }
+            b.put("</tbody></table></div>");
+            let l = letter(&v[0].0);
+            let first: Vec<&str> = v.iter().take(5).map(|k| k.0.as_str()).collect();
+            h.fold(None, &if l == '0' { "Others".to_string() } else { l.to_string() }, &first.join("; "), false, &b);
         }
-        h.put("</tbody></table></div>");
-        h
+        leaf(&h, &Html::new())
     }
     fn home(&self) -> Html {
         let mut h = Html::new();
-        h.put("<h1>Documentation</h1>\n<p class=\"lede\">Look something up, learn a subject step by step, or tap through examples. Every example can be changed and run where it stands.</p>\n");
-        // The groups of a list with a link and a sentence for each
-        let list = |h: &mut Html, folder: &str, v: &[(&str, &str, &str, &str)]| {
-            let mut group = "";
-            for (g, name, title, says) in v {
-                if *g != group {
-                    h.put(if group.is_empty() { "" } else { "</ul>" });
-                    if !g.is_empty() {
-                        h.put("<h3>").text(g).put("</h3>");
-                    }
-                    h.put("<ul class=\"topics\">");
-                    group = g;
-                }
-                h.put("<li><h4>").link(&format!("{folder}/{name}.html"), title).put("</h4><p>").text(says).put("</p></li>");
+        h.put("<h1>Documentation</h1>\n<p class=\"lede\">How to ask, what Quod can do, and a page for every function. Every example can be changed and run where it stands.</p>\n<ul class=\"ways\">");
+        for (to, title, says) in [
+            ("learn.html", "Learn it step by step", format!("{} tutorials that open as notebooks, and {} guides, one for each subject.", self.tutorials.len(), self.guides.len())),
+            ("examples.html", "Look at examples", "Questions from school, work and every day, each with its answer.".into()),
+            ("names.html", "Find a function", format!("{} names by subject, and what each of them takes and gives.", self.order.len())),
+        ] {
+            h.put("<li><a").attr("href", to).put("><b>").text(title).put("</b> <span>").text(&says).put("</span></a></li>");
+        }
+        h.put("</ul>\n<h2 class=\"by\">Topics</h2>\n");
+        for (group, about, topics) in self.groups() {
+            let mut b = Html::new();
+            b.put("<ul class=\"tiles\">");
+            topics.iter().for_each(|t| _ = b.put("<li>").link(&format!("examples/{}.html", t.name), t.title).put("</li>"));
+            b.put("</ul>");
+            h.fold(None, group, about, false, &b);
+        }
+        leaf(&h, &Html::new())
+    }
+    /// The tutorials and the guides, each group with a line that names what is in it.
+    fn learn(&self) -> Html {
+        let mut h = Html::new();
+        h.put("<h1>Learn</h1>\n<p class=\"lede\">A tutorial is a notebook: read it, change it, run it. A guide explains one subject with examples that work.</p>\n");
+        let head = std::mem::take(&mut h);
+        let mut list = |id: &'static str, title: &str, folder: &str, v: Vec<(&str, &str, &str, String)>| {
+            if v.is_empty() {
+                return;
             }
-            h.put("</ul>");
+            h.put("<h2").attr("id", id).put(">").text(title).put("</h2>\n");
+            for (k, g) in v.chunk_by(|a, b| a.0 == b.0).enumerate() {
+                let mut b = Html::new();
+                b.put("<ul class=\"entries\">");
+                for (_, name, title, says) in g {
+                    b.put("<li><h4>").link(&format!("{folder}/{name}.html"), title).put("</h4><p>").text(says).put("</p></li>");
+                }
+                b.put("</ul>");
+                h.fold(None, g[0].0, &g.iter().map(|x| x.2).collect::<Vec<_>>().join(", "), k == 0, &b);
+            }
         };
-        let mut b = Html::new();
-        b.put("<ul class=\"tiles\">");
-        for t in &self.topics {
-            b.put("<li>").link(&format!("examples/{}.html", t.name), t.title).put("</li>");
-        }
-        b.put("</ul><p>").link("examples.html", "All topics with their examples").put("</p>");
-        h.part("examples", "Examples by topic", &b);
-        let texts: Vec<String> = self.tutorials.iter().map(|t| guide::plain(&t.summary)).collect();
-        if !texts.is_empty() {
-            let mut b = Html::new();
-            list(&mut b, "tutorial", &self.tutorials.iter().zip(&texts).map(|(t, s)| (t.group.as_str(), t.name.as_str(), t.title.as_str(), s.as_str())).collect::<Vec<_>>());
-            h.part("tutorials", "Tutorials", &b);
-        }
-        let texts: Vec<String> = self.guides.iter().map(|t| guide::plain(&t.summary)).collect();
-        if !texts.is_empty() {
-            let mut b = Html::new();
-            list(&mut b, "guide", &self.guides.iter().zip(&texts).map(|(t, s)| (t.group.as_str(), t.name.as_str(), t.title.as_str(), s.as_str())).collect::<Vec<_>>());
-            h.part("guides", "Guides", &b);
-        }
-        let mut b = Html::new();
-        b.put("<ul class=\"tiles\">");
-        self.subjects.iter().filter(|s| s.slug != "other").for_each(|s| _ = b.put("<li>").link(&format!("names.html#{}", s.slug), &s.title).put("</li>"));
-        b.put("</ul><p>").link("names.html", &format!("All {} names", self.order.len())).put(" ").link("names.html#letters", "By letter").put(" ").link("kinds.html", "What an argument can be").put(" ").link("rules.html", "Rules of a working").put("</p>");
-        h.part("functions", "Functions by subject", &b);
-        h
+        list("tutorials", "Tutorials", "tutorial", self.tutorials.iter().map(|t| (t.group.as_str(), t.name.as_str(), t.title.as_str(), guide::plain(&t.summary))).collect());
+        list("guides", "Guides", "guide", self.guides.iter().map(|g| (g.group.as_str(), g.name.as_str(), g.title.as_str(), guide::plain(&g.summary))).collect());
+        leaf(&head, &h)
     }
     /// What the search knows, as a script, because a page that is opened from a disk may not fetch anything: for each entry its
     /// kind, title, address, sentence and the words that people use for it.
@@ -860,6 +910,46 @@ fn script(t: &str) -> String {
     }
     o + "\""
 }
+/// `At school` as a place in an address.
+fn slug(t: &str) -> String {
+    t.to_lowercase().split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join("-")
+}
+/// What a page begins with, then the list of its parts, then the parts. The list stands beside them where there is room, and is
+/// one line to tap where there is none.
+fn leaf(head: &Html, text: &Html) -> Html {
+    let mut h = Html::new();
+    h.put("<div class=\"begin\">").add(head).put("</div>\n");
+    let mut parts = vec![];
+    let mut before = "";
+    for r in text.as_str().split(" id=\"") {
+        if let Some((id, r)) = r.split_once("\">").filter(|_| !before.is_empty()) {
+            let title = if before.ends_with("<h2") { Some(r) } else { r.strip_prefix("<header>").unwrap_or(r).strip_prefix("<h2>") };
+            parts.extend(title.and_then(|t| Some((id, t.split_once("</h2>")?.0))));
+        }
+        before = r;
+    }
+    if parts.len() > 2 {
+        h.put("<nav class=\"here\" aria-label=\"On this page\"><details><summary>On this page</summary><ul>");
+        // The titles were escaped when they were written
+        parts.iter().for_each(|(id, t)| _ = h.put("<li><a").attr("href", &format!("#{id}")).put(">").drawn(t).put("</a></li>"));
+        h.put("</ul></details></nav>\n");
+    }
+    if !text.is_empty() {
+        h.put("<div class=\"text\">").add(text).put("</div>");
+    }
+    h
+}
+/// The way to the one before and the next one, at the end of a guide or a tutorial.
+fn turn(h: &mut Html, what: &str, all: &[(&str, &str)], name: &str) {
+    let k = all.iter().position(|x| x.0 == name).unwrap_or(0);
+    h.put("<nav class=\"turn\"").attr("aria-label", &format!("Other {what}s")).put(">");
+    for (k, word) in [(k.wrapping_sub(1), "Previous"), (k + 1, "Next")] {
+        if let Some((name, title)) = all.get(k) {
+            h.put("<a").attr("href", &format!("{name}.html")).put(if word == "Next" { " rel=\"next\"><span>" } else { " rel=\"prev\"><span>" }).text(&format!("{word} {what}")).put("</span> <b>").text(title).put("</b></a>");
+        }
+    }
+    h.put("</nav>");
+}
 fn put(site: &mut Site, name: String, h: Html) {
     // On some systems Sec.html and sec.html are one file
     if site.files.keys().any(|k| k.eq_ignore_ascii_case(&name)) {
@@ -877,11 +967,16 @@ fn page(root: &str, title: &str, says: &str, class: &str, body: &Html) -> Html {
     for f in ["../style.css", "../cards.css", "../docs.css"] {
         h.put("<link rel=\"stylesheet\"").attr("href", &to(f)).put(">");
     }
-    h.put("<script").attr("src", &to("../docs.js")).put(" defer></script></head>\n<body class=\"docs\"").attr("data-root", root).put(">\n<a class=\"skip\" href=\"#main\">To the text</a>\n<header class=\"top\"><a class=\"brand\"").attr("href", &to("../index.html")).put(" aria-label=\"Quod, ask a question\">quod<i class=\"mark proved\" aria-hidden=\"true\"></i></a><nav aria-label=\"Pages\">");
-    for (f, name) in [("index.html", "Documentation"), ("examples.html", "Examples"), ("names.html", "Functions"), ("../notebook.html", "Notebook")] {
-        h.put(" ").link(&to(f), name);
+    h.put("<script").attr("src", &to("../docs.js")).put(" defer></script></head>\n<body class=\"docs\"").attr("data-root", root).put(">\n<a class=\"skip\" href=\"#main\">To the text</a>\n<header class=\"top\"><a class=\"brand\"").attr("href", &to("../index.html")).put(" aria-label=\"Quod, ask a question\">quod<i class=\"mark proved\" aria-hidden=\"true\"></i></a><nav aria-label=\"Pages\">").link(&to("../notebook.html"), "Notebook").put(" <a").attr("href", &to("index.html")).attr("aria-current", if class == "home" { "page" } else { "true" }).put(">Documentation</a></nav></header>\n<div class=\"bar\"><nav aria-label=\"Parts of the documentation\">");
+    let part = match class { "home" => "", "guide" | "learn" => "learn.html", "hub" | "topic" => "examples.html", _ => "names.html" };
+    for (f, name) in [("learn.html", "Learn"), ("examples.html", "Examples"), ("names.html", "Functions")] {
+        h.put(" <a").attr("href", &to(f));
+        if f == part {
+            h.attr("aria-current", "true");
+        }
+        h.put(">").text(name).put("</a>");
     }
-    h.put("</nav></header>\n<main id=\"main\"").attr("class", class).put(">\n").add(body).put("\n</main>\n<footer><p>Written by the program from its own entries. The answers were worked out when this page was made, for 31 December 2026.</p><p>").link(&to("../index.html"), "Ask").put(" ").link(&to("../notebook.html"), "Notebook").put(" ").link(&to("../credits.html"), "Sources and credits").put("</p></footer>\n</body></html>\n");
+    h.put("</nav></div>\n<main id=\"main\"").attr("class", class).put(">\n").add(body).put("\n</main>\n<footer><p>Written by the program from its own entries. The answers were worked out when this page was made, for 31 December 2026.</p><p>").link(&to("../credits.html"), "Sources and credits").put("</p></footer>\n</body></html>\n");
     h
 }
 /// Every link has to lead to a page of the documentation, to a file of web/, or to a place on such a page.
@@ -890,6 +985,9 @@ fn links(site: &mut Site) {
     let ids: HashMap<&String, BTreeSet<&str>> = site.files.iter().map(|(n, t)| (n, t.split(" id=\"").skip(1).filter_map(|r| r.split('"').next()).collect())).collect();
     for (name, text) in site.files.iter().filter(|f| f.0.ends_with(".html")) {
         let folder: Vec<&str> = name.split('/').rev().skip(1).collect();
+        if text.matches(" id=\"").count() > ids[name].len() {
+            faults.insert(format!("{name}: a place is there twice"));
+        }
         for l in text.split(" href=\"").chain(text.split(" src=\"")).filter_map(|r| r.split('"').next()).filter(|l| !l.starts_with(['<', '\n']) && !l.starts_with("https://") && !l.starts_with("data:")) {
             let (file, place) = l.split_once('#').unwrap_or((l, ""));
             let mut at = folder.clone();

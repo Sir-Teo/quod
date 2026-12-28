@@ -381,6 +381,9 @@ impl Session {
     pub fn edit(&mut self, e: Edit) -> Result<(), String> {
         let joins = e.target().is_some() && self.redo.is_empty() && self.undo.last().and_then(|u| u.target()) == e.target();
         let back = e.apply(&mut self.nb)?;
+        // The next new cell may get the name of one that is gone, and would run in its place without being asked to
+        self.want.retain(|id| self.nb.find(id).is_some());
+        self.force.retain(|id| self.nb.find(id).is_some());
         self.redo.clear();
         if !joins {
             self.undo.push(back);

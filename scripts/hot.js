@@ -29,11 +29,24 @@ kinetic energy of a 2 kg ball at 3 m/s|voltage for 2 A and 5 ohm|{1,2,3} union {
 // These are asked as often and wait for the second half all the same: a search through many kinds of integrals or the drawing
 // of a map, which nothing else in the first half needs, is larger than all that the other questions of a subject share
 const LATER = ['limit sin(x)/x as x->0', 'simplify (x^2-1)/(x-1)', 'distance from Paris to Tokyo'];
+// Notebooks begin with the first half as well: the one that is shown to a new visitor, the first tutorial, and cells as people
+// write them, those of one line in one notebook. The core of the notebook sends them, because it writes a cell anew first
+const CORE = path.join(ROOT, 'target/wasm32-unknown-unknown/web/quod_notebook.wasm');
+const FIRST = fs.readFileSync(path.join(WEB, 'notebook.js'), 'utf8').match(/const STARTER = `([^`]*)`/)[1].replace(/\$\{[^}]*\}/g, '').replace(/\\\\/g, '\\');
+const NOTEBOOKS = [FIRST, fs.readFileSync(path.join(ROOT, 'docs/tutorials/first-steps.quod'), 'utf8'), ...`
+2+2 ~ 1/3 + 1/4 ~ 2^100 ~ 100! ~ N[Pi, 30] ~ Sqrt[50] ~ 0.1 + 0.2 ~ (2 + 3 I)^2 ~ Sin[Pi/6] ~ 5 Meter
+a = 3 ~ b = a^2 + 1 ~ a b ~ f[x_] := x^2 + 1 ~ f[3] ~ f[y] ~ Table[f[n], {n, 1, 5}] ~ Sum[k^2, {k, 1, 10}] ~ Clear[a]
+Expand[(a + b)^3] ~ Factor[x^2 - 9] ~ Simplify[2 x + 3 x] ~ Solve[x^2 - 5 x + 6 == 0, x] ~ D[x^2 Sin[x], x] ~ Integrate[x^2, x] ~ Integrate[x^2, {x, 0, 1}]
+Plot[x^2, {x, -2, 2}] ~ Plot[{Sin[x], Cos[x]}, {x, 0, 2 Pi}] ~ Show[Plot[x, {x, 0, 1}]]
+list = {3, 1, 2} ~ Sort[list] ~ Total[list] ~ Mean[list] ~ Length[list] ~ list[[1]] ~ Range[10] ~ Map[Sqrt, {1, 4, 9}] ~ Select[Range[10], EvenQ] ~ Max[list]
+m = {{1, 2}, {3, 4}} ~ Det[m] ~ Inverse[m] ~ m . {1, 1} ~ MatrixForm[m] ~ Transpose[m]
+If[2 > 1, "yes", "no"] ~ Do[Print[i], {i, 3}] ~ StringLength["hello"] ~ Mod[17, 5] ~ PrimeQ[97] ~ FactorInteger[360] ~ GCD[12, 18] ~ Round[3.7] ~ x > 2 ~ undefined[3] ~ 1/0 ~ 2 +`.trim().split('\n').map(l => `quod notebook 1\n${l.split(' ~ ').map((c, k) => `\n--- code c${k}\n${c}\n`).join('')}`)];
 const SETS = ['school', 'money', 'units', 'places', 'dates', 'science', 'numbers'];
-const ASK = [...TYPED, ...LATER, ...SETS.flatMap(f => fs.readFileSync(path.join(ROOT, 'tests/ask', `${f}.tsv`), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => l.split('\t')[0]))];
+const ALWAYS = TYPED.length + LATER.length + NOTEBOOKS.length;
+const ASK = [...TYPED, ...LATER, ...NOTEBOOKS, ...SETS.flatMap(f => fs.readFileSync(path.join(ROOT, 'tests/ask', `${f}.tsv`), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => l.split('\t')[0]))];
 
 // So many of the questions from the tests may need the second half: those that would bring the most into the first one that
-// few others use. The ones that are typed above are all answered without it.
+// few others use. The ones that are typed above are all answered without it, and so are the notebooks.
 const SPARED = 0.08;
 
 // As web/worker.js says who asks: the date, the language and the time
@@ -56,6 +69,7 @@ function join(core, rest) {
   for (let k = from; k < core.table.length; k++) all[(k - from).toString(16)] = core.table.get(k);
   new WebAssembly.Instance(rest, { core: all });
 }
+let notebook;
 function ask(w, q) {
   const input = t => {
     const b = new TextEncoder().encode(t), p = w.quod_input(b.length);
@@ -67,6 +81,26 @@ function ask(w, q) {
     return JSON.parse(new TextDecoder().decode(new Uint8Array(w.memory.buffer, r + 4, n)));
   };
   const all = [];
+  if (NOTEBOOKS.includes(q)) {
+    const nb = new WebAssembly.Instance(notebook ??= new WebAssembly.Module(fs.readFileSync(CORE)), {}).exports;
+    const core = cmd => {
+      const b = new TextEncoder().encode(JSON.stringify(cmd)), p = nb.nb_input(b.length);
+      new Uint8Array(nb.memory.buffer, p, b.length).set(b);
+      const r = nb.nb_call(), n = new DataView(nb.memory.buffer).getUint32(r, true);
+      return JSON.parse(new TextDecoder().decode(new Uint8Array(nb.memory.buffer, r + 4, n)));
+    };
+    const s = core({ do: 'open', name: 'a.quod', text: q });
+    if (s.error) throw new Error(s.error);
+    core({ do: 'runall' });
+    for (let a; !(a = core({ do: 'next' })).done;) {
+      if (a.reset) w.quod_reset();
+      const answer = a.reset ? null : call('quod_answer', `${HEAD}\n${a.ask}`);
+      all.push(answer);
+      core({ do: 'reply', answer });
+    }
+    if (all.length < 3) throw new Error(`a notebook of scripts/hot.js does not run: ${q.slice(0, 200)}`);
+    return JSON.stringify(all);
+  }
   for (let k = 1; k <= q.length && TYPED.includes(q); k++) all.push(call('quod_ask_reading', `${HEAD}\n${q.slice(0, k)}`));
   all.push(call('quod_preview', q));
   w.quod_reset();
@@ -80,7 +114,7 @@ function ask(w, q) {
     const read = f => new WebAssembly.Module(fs.readFileSync(f)), whole = await load(read(WHOLE)), core = read(path.join(WEB, 'core.wasm')), second = read(path.join(WEB, 'rest.wasm'));
     let late = [], wrong = 0, packs = [];
     for (const q of ASK) {
-      const one = () => load(core, n => packs.push(`${q} (${n.replace(/-[0-9a-f]+$/, '')})`));
+      const one = () => load(core, n => packs.push(`${q.replace(/\s+/g, ' ').slice(0, 70)} (${n.replace(/-[0-9a-f]+$/, '')})`));
       let w = await one(), said;
       try { said = ask(w, q); } catch {
         late.push(q);
@@ -90,7 +124,7 @@ function ask(w, q) {
       }
       if (said !== ask(whole, q)) { wrong++; console.log(`  another answer: ${q}`); }
     }
-    console.log(`${ASK.length - late.length} of ${ASK.length} questions are answered by the core alone${late.length ? `, and not: ${late.slice(0, 40).join(' | ')}` : ''}`);
+    console.log(`${ASK.length - late.length} of ${ASK.length} questions are answered by the core alone${late.length ? `, and not: ${late.slice(0, 40).map(q => q.replace(/\s+/g, ' ').slice(0, 70)).join(' | ')}` : ''}`);
     packs = [...new Set(packs)];
     console.log(`${packs.length} fetch a table: ${packs.join(' | ')}`);
     // More than a few means that the list does not belong to this engine, and everybody waits for all of it
@@ -122,11 +156,11 @@ function ask(w, q) {
     // Who else comes to this place? What few questions come to goes with them: a map that four of them draw is as large as one
     // that is drawn for one of them
     const users = [];
-    const left = new Set(ASK.keys().filter(k => !LATER.includes(ASK[k]) || k >= TYPED.length + LATER.length));
+    const left = new Set(ASK.keys().filter(k => !LATER.includes(ASK[k]) || k >= ALWAYS));
     left.forEach(k => asked[k].forEach(f => { users[f] = (users[f] || 0) + 1; }));
     const own = k => [...asked[k]].reduce((n, f) => n + size[f] / users[f] ** 2, 0);
     for (let n = Math.floor(ASK.length * SPARED); n > 0; n--) {
-      const [k, most] = [...left].filter(k => k >= TYPED.length + LATER.length).map(k => [k, own(k)]).reduce((a, b) => b[1] > a[1] ? b : a);
+      const [k, most] = [...left].filter(k => k >= ALWAYS).map(k => [k, own(k)]).reduce((a, b) => b[1] > a[1] ? b : a);
       if (!most) break;
       left.delete(k);
       asked[k].forEach(f => users[f]--);

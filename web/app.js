@@ -3,7 +3,7 @@
 'use strict';
 const $ = s => document.querySelector(s);
 // What cards.js needs to know from this page
-const { el, math, prose, piece, inline, sentence, because, GRADES, copy, wide, reach, CARDS, picture, turned, lent } = QuodCards({
+const { el, math, prose, piece, inline, sentence, because, GRADES, copy, wide, reach, broken, whole, CARDS, picture, turned, lent } = QuodCards({
   ask: (text, q) => ask(text, q),
   more: r => ask('Everything about this', r.query),
   open: code => notebook(code),
@@ -30,20 +30,15 @@ const ask = (text, q, props) => el('a', { href: link(q), ...props }, text);
 
 // ---------- the engine ----------
 const engine = {
-  module: null, rest: null, coming: null, worker: null, seq: 0, open: new Map(),
+  module: null, rest: null, coming: null, far: '', worker: null, seq: 0, open: new Map(),
   files: new Map(), // what calculations may read, by name
   async load(tell) {
-    const r = await fetch('core.wasm');
-    if (!r.ok) throw new Error(r.status === 404 ? 'The engine is missing. Run scripts/build-web.sh.' : `The server answered ${r.status}.`);
-    const all = r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length');
-    let got = 0;
-    const count = new TransformStream({ transform(c, out) { got += c.length; tell(got, all); out.enqueue(c); } });
-    this.module = await WebAssembly.compileStreaming(new Response(r.body.pipeThrough(count), { headers: { 'Content-Type': 'application/wasm' } }));
+    this.module = await QuodCards.compiled('core.wasm', tell);
     this.start();
   },
   /** The other half of the engine, fetched once. If that fails, the next question that needs it tries again. */
   more() {
-    return this.coming ??= WebAssembly.compileStreaming(fetch('rest.wasm')).then(m => {
+    return this.coming ??= QuodCards.compiled('rest.wasm', t => { this.far = t; }).then(m => {
       this.rest = m;
       this.worker.postMessage({ rest: m });
     }, e => { this.coming = null; throw e; });
@@ -103,9 +98,12 @@ const who = () => ({ today: day(), locale: navigator.language || '' });
 // ---------- the box ----------
 const q = $('#q'), go = $('#go'), page = $('#page'), start = $('#start'), reading = $('#reading'), note = $('#note');
 const tell = text => { note.textContent = text; note.hidden = !text; };
+const touch = matchMedia('(hover: none)');
 const grow = () => { $('#clear').hidden = !q.value; q.style.height = 'auto'; q.style.height = `${q.scrollHeight + 2}px`; };
+/** While the question is another one, the answer below it is that to the old one. */
+const older = () => page.classList.toggle('old', !!now && q.value.trim() !== now.text);
 let typing = 0, peeking = false;
-q.addEventListener('input', () => { grow(); button(); clearTimeout(typing); typing = setTimeout(peek, 70); });
+q.addEventListener('input', () => { grow(); older(); button(); clearTimeout(typing); typing = setTimeout(peek, 70); });
 /** Show how the text is read so far. Only one look at a time, and none while something is being computed. */
 function peek() {
   const text = q.value;
@@ -132,7 +130,7 @@ $('#ask').addEventListener('submit', e => {
   const text = q.value.trim();
   if (stoppable() && text === now.text) { stop('Stopped.'); return; }
   if (!text) return;
-  if (matchMedia('(hover: none)').matches) q.blur(); // the keyboard would cover the answer
+  if (touch.matches) q.blur(); // the keyboard would cover the answer
   onward = true;
   if (location.hash === link(text)) route(); else location.hash = link(text);
 });
@@ -154,6 +152,9 @@ const button = () => {
   go.classList.toggle('stop', s);
   $('#ask').classList.toggle('busy', late);
 };
+$('#line').onpointerdown = e => e.preventDefault(); // the keyboard stays
+$('#line').onclick = () => { q.focus(); q.setRangeText('\n', q.selectionStart, q.selectionEnd, 'end'); q.dispatchEvent(new Event('input')); };
+$('#skip').onclick = () => (now ? $('#asked') : start).focus();
 $('#clear').onclick = () => { q.value = ''; q.dispatchEvent(new Event('input')); q.focus(); };
 
 function route() {
@@ -166,10 +167,12 @@ function route() {
   clearInterval(clock);
   q.value = text;
   grow();
-  const on = !!text;
+  const on = !!text, at = document.activeElement, box = $('#ask').getBoundingClientRect().top;
+  $('#asked').hidden = !on;
+  // What was followed goes away with its page. Who came there with the keyboard goes on at the answer
+  if (on && at.closest('#start, #page, #earlier')) $('#asked').focus({ preventScroll: true });
   start.hidden = $('#hello').hidden = on;
   page.hidden = !on;
-  $('#asked').hidden = !on;
   $('#asked').textContent = text;
   document.title = on ? `${text.replace(/\s+/g, ' ').slice(0, 70)} · Quod` : 'Quod';
   if (!on) { now = null; reading.replaceChildren(); page.replaceChildren(); button(); earlier(); return; }
@@ -178,7 +181,11 @@ function route() {
   if (old) { show(); old.cards.forEach(add); finish(); if (!fresh) scrollTo(0, old.scroll || 0); }
   else if (engine.module) compute();
   else { page.replaceChildren(pending('This is answered as soon as the engine is loaded.')); reading.replaceChildren(); }
+  older();
   if (fresh) scrollTo(0, 0);
+  // The headline goes and the box moves up: it glides there, so that the eye keeps it
+  const by = box - $('#ask').getBoundingClientRect().top;
+  if (fresh && by > 0 && by < innerHeight && !matchMedia('(prefers-reduced-motion: reduce)').matches) for (const n of [$('#ask'), $('main')]) n.animate([{ transform: `translateY(${by}px)` }, {}], { duration: 160, easing: 'ease-out' });
 }
 const pending = text => el('p', { className: 'pending' }, text);
 function compute() {
@@ -211,7 +218,7 @@ function compute() {
     const s = (performance.now() - me.sent) / 1000, quiet = (performance.now() - me.heard) / 1000;
     if (!me.waiting && quiet > (me.page ? NEXT : FIRST)) { stop(`Stopped after ${Math.round(quiet)} seconds.`); return; }
     if (s < 0.2) return;
-    const text = `${me.waiting ? 'Loading more of the engine' : me.page ? 'More is being worked out' : 'Working'}${s < 2 ? '' : `, ${Math.floor(s)} s`}`;
+    const text = `${me.waiting ? `Loading more of the engine${engine.far && `, ${engine.far}`}` : me.page ? 'More is being worked out' : 'Working'}${s < 2 ? '' : `, ${Math.floor(s)} s`}`;
     const p = page.querySelector(':scope > .pending');
     if (!me.page && (!p || page.firstChild !== p)) { page.replaceChildren(pending(text)); reading.replaceChildren(); } else if (p) p.textContent = text;
     if (s > 1.5 && !told && !me.page) { told = true; say('Working'); }
@@ -268,10 +275,22 @@ function showReading(p) {
 function menu(name, all) {
   const s = el('summary', { title: 'More' }, el('i', { ariaHidden: 'true' }));
   s.setAttribute('aria-label', name);
-  const d = el('details', { className: 'menu' }, s, el('div', {}, all));
-  d.addEventListener('toggle', () => { if (d.open) d.lastChild.classList.toggle('left', d.getBoundingClientRect().left + d.lastChild.offsetWidth > innerWidth - 8); });
+  const d = el('details', { className: 'menu' }, s, el('div', {}, all)), close = () => { if (d.contains(document.activeElement)) s.focus(); d.open = false; };
+  d.addEventListener('toggle', () => {
+    if (!d.open) return;
+    const at = d.getBoundingClientRect(), list = d.lastChild;
+    list.classList.toggle('left', at.left + list.offsetWidth > innerWidth - 8);
+    list.classList.toggle('up', at.bottom + list.offsetHeight > innerHeight - 8 && at.top > list.offsetHeight + $('#ask').offsetHeight);
+  });
+  d.addEventListener('focusout', e => { if (e.relatedTarget && !d.contains(e.relatedTarget)) d.open = false; });
+  d.addEventListener('keydown', e => {
+    const by = { ArrowDown: 1, ArrowUp: -1 }[e.key], items = [...d.lastChild.children];
+    if (!by || !d.open) return;
+    e.preventDefault();
+    items[(items.indexOf(document.activeElement) + (document.activeElement === s && by < 0 ? 0 : by) + items.length) % items.length].focus();
+  });
   // "Copied" is read before it goes
-  d.lastChild.addEventListener('click', () => setTimeout(() => { d.open = false; }, 900));
+  d.lastChild.addEventListener('click', () => setTimeout(close, 900));
   return d;
 }
 const shut = but => document.querySelectorAll('.menu[open]').forEach(d => { if (!d.contains(but)) d.open = false; });
@@ -299,9 +318,15 @@ const notebook = code => el('a', { href: `notebook.html#code=${encodeURIComponen
 /** A wide formula is set smaller before it has to scroll. */
 function fit(n) {
   n.style.fontSize = '';
+  whole(n);
+  const w = n.parentNode, over = () => w.scrollWidth > w.clientWidth + 1;
   let px = parseFloat(getComputedStyle(n).fontSize);
-  while (n.parentNode.scrollWidth > n.parentNode.clientWidth + 1 && px > 17) n.style.fontSize = `${--px}px`;
+  while (over() && px > 20) n.style.fontSize = `${--px}px`;
+  if (over()) n.querySelectorAll('.m').forEach(broken);
+  while (over() && px > 17) n.style.fontSize = `${--px}px`;
 }
+addEventListener('beforeprint', () => page.querySelectorAll('.result .m, .eq .m').forEach(broken)); // what fits stays in one line
+addEventListener('afterprint', () => settle(page));
 const settle = root => { root.querySelectorAll('.result').forEach(fit); reach(root); };
 let settling = 0;
 addEventListener('resize', () => { cancelAnimationFrame(settling); settling = requestAnimationFrame(() => { grow(); settle(page); }); });
@@ -376,7 +401,7 @@ function report(text) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   } });
-  return el('section', { className: 'save', id: 'part-report', ariaLabel: 'Save this answer' }, el('span', { title: 'How it was read, the result, the working, what was assumed, and the sources' }, 'Save as'),
+  return el('section', { className: 'save', id: 'part-report', ariaLabel: 'Save this answer' }, el('span', { className: 'as', title: 'How it was read, the result, the working, what was assumed, and the sources' }, 'Save as'),
     file('Web page', 'html', 'text/html'), file('Markdown', 'md', 'text/markdown'), file('LaTeX', 'tex', 'text/x-tex'), file('Notebook', 'quod', 'text/plain'), told);
 }
 // ---------- earlier questions ----------
@@ -475,7 +500,8 @@ $('#unname').onclick = () => { keep.set('quod.names', '[]'); showNames(); q.focu
   });
   bar.onkeydown = e => {
     const to = { ArrowRight: 1, ArrowLeft: -1 }[e.key], k = all.findIndex(s => s.classList.contains('on'));
-    if (to) { const n = (k + to + all.length) % all.length; choose(n); bar.children[n].focus(); }
+    const n = to ? (k + to + all.length) % all.length : { Home: 0, End: all.length - 1 }[e.key];
+    if (n != null) { e.preventDefault(); choose(n); bar.children[n].focus(); }
   };
   document.querySelector('.examples').prepend(bar);
   choose(0);
@@ -487,11 +513,11 @@ addEventListener('hashchange', route);
 history.scrollRestoration = 'manual';
 earlier();
 route();
-if (!now && !matchMedia('(hover: none)').matches) q.focus();
+if (!now && !touch.matches) q.focus();
 (async () => {
-  const t0 = performance.now(), mb = n => (n / 1e6).toFixed(1);
+  const t0 = performance.now();
   try {
-    await engine.load((got, all) => { if (performance.now() - t0 > 700) { if (!note.textContent) say('Loading the engine'); tell(`Loading the engine, ${mb(got)}${all ? ` of ${mb(all)}` : ''} MB. You can type already.`); } });
+    await engine.load(far => { if (performance.now() - t0 > 700) { if (!note.textContent) say('Loading the engine'); tell(`Loading the engine, ${far}. You can type already.`); } });
   } catch (e) {
     tell(navigator.onLine ? `The engine could not be loaded. ${e.message} Reload the page to try again.` : 'There is no connection, and this device has no copy of the engine yet.');
     if (now) page.replaceChildren();

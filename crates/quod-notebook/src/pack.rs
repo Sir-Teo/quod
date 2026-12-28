@@ -47,7 +47,7 @@ pub const STYLES: [&str; 2] = ["cards.css", "notebook.css"];
 pub const SCRIPTS: [&str; 4] = ["plot.js", "plot3d.js", "cards.js", "notebook.js"];
 const STYLE_TAG: &str = "<link rel=\"stylesheet\" href=\"cards.css\">\n<link rel=\"stylesheet\" href=\"notebook.css\">";
 const APP_TAG: &str = "<script src=\"plot.js\"></script>\n<script src=\"plot3d.js\"></script>\n<script src=\"cards.js\"></script>\n<script src=\"notebook.js\"></script>";
-const POLICY: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:";
+const POLICY: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:";
 /// Nothing may be fetched from anywhere: the file cannot report on its reader.
 const SEALED: &str = "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data:";
 

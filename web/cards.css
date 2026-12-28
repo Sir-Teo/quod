@@ -16,12 +16,11 @@
 
 /* ---------- rows, tables, lists ---------- */
 .wide { overflow-x: auto; overflow-y: hidden; }
+.wide.over { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); }
 .rows { display: grid; grid-template-columns: minmax(130px, max-content) minmax(0, 1fr); font-size: 15px; }
-.rows > div { display: contents; }
-.rows dt, .rows dd { padding: 8px 0; border-top: 1px solid var(--rule); }
-.rows > div:first-child > * { border-top: 0; padding-top: 0; }
-.rows > div:first-child dt { padding-top: 2px; }
-.rows dt { display: flex; align-items: baseline; gap: 9px; padding-top: 10px; padding-right: 28px; max-width: 250px; }
+.rows > div { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--rule); }
+.rows > div:first-child { border-top: 0; padding-top: 0; }
+.rows dt { display: flex; align-items: baseline; gap: 9px; padding-right: 28px; max-width: 250px; }
 .rows dd { font: 18px/1.45 var(--book); overflow-wrap: anywhere; }
 /* A formula does not wrap: a wide one is scrolled in its row and not together with the page */
 .rows dd:has(> math) { overflow-x: auto; overflow-y: hidden; }
@@ -72,8 +71,8 @@ ol.steps .eq { font: 19px/1.5 var(--book); padding: 4px 0 2px; }
 .leads { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5em; }
 .more-steps { display: flex; gap: 22px; margin-top: 14px; }
 ol.steps[hidden] + .more-steps { margin-top: 0; }
-.more-steps button { color: var(--checked); font-size: 15px; padding: 3px 0; }
-.more-steps button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.more-steps button { color: var(--dim); font-size: 15px; padding: 3px 0; }
+.more-steps button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 tfoot button { color: var(--checked); padding: 6px 0; }
 
 ol.working { display: grid; gap: 12px; }
@@ -186,16 +185,19 @@ mtd { padding: .2em .5em; }
 
 @media (max-width: 720px) {
   .rows { grid-template-columns: minmax(0, 1fr); }
-  .rows dt { padding-bottom: 0; max-width: none; }
-  .rows dd { border-top: 0; padding: 2px 0 9px; }
-  .rows > div:first-child dd { padding: 2px 0 9px; }
+  .rows dt { max-width: none; }
+  .rows dd { padding-top: 2px; }
   .wide > table { font-size: 15px; }
+  /* The heads of a drawn table break before the table grows wider than the screen */
+  .layout > .qb:has(.qb-lines .qb-bold) { width: auto; max-width: max-content; }
+  .layout .qb-lines td { padding-inline: .5em !important; white-space: nowrap; }
+  .layout .qb-lines td:has(> .qb-bold) { white-space: normal; }
   .wide th, .wide td { padding-right: 16px; }
   .wide th:last-child, .wide td:last-child { padding-right: 0; }
   .links a { padding: 8px 0; }
-  .more-steps button { padding: 9px 0; }
   .sliders input { min-height: 44px; }
 }
+@media (max-width: 720px), (pointer: coarse) { .more-steps button { padding: 12px 0; } }
 @media (forced-colors: active) { .mark { forced-color-adjust: none; } }
 @media print {
   .exercise .line { display: inline; }
@@ -203,13 +205,17 @@ mtd { padding: .2em .5em; }
   .layout .key { break-before: page; }
   .more-steps, .sliders { display: none !important; }
   ol.steps[hidden], ol.steps li[hidden] { display: grid !important; }
+  .wide.over { -webkit-mask-image: none; mask-image: none; }
+  .how { display: none; }
   .mark, mtable { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 
 /* Inputs that can be moved, on the page and in the notebook */
-.knob { display: grid; grid-template-columns: minmax(28px, max-content) minmax(80px, 300px) 8ch 34px auto; gap: 14px; align-items: center; min-height: 36px; }
+:root { --play: 34px; }
+@media (pointer: coarse) { :root { --play: 44px; } .knob :is(.icon, .num, .field) { height: 44px; } }
+.knob { display: grid; grid-template-columns: minmax(28px, max-content) minmax(80px, 300px) 8ch var(--play) auto; gap: 14px; align-items: center; min-height: 36px; }
 /* Names of several words: all of them as wide, and above the slider where there is no room beside it */
-:has(> * > .qb-input > .knob.long) > * > .qb-input > .knob.slider { grid-template-columns: 13em minmax(80px, 300px) 8ch 34px; }
+:has(> * > .qb-input > .knob.long) > * > .qb-input > .knob.slider { grid-template-columns: 13em minmax(80px, 300px) 8ch var(--play); }
 .knob.long label { line-height: 1.15; }
 .knob:not(.slider) { grid-template-columns: minmax(28px, max-content) minmax(80px, max-content) auto; }
 .knob label { font: italic 19px var(--math, var(--book)); }
@@ -220,6 +226,7 @@ mtd { padding: .2em .5em; }
 .knob select { font: inherit; color: inherit; background: var(--page, transparent); border: 1px solid var(--axis); border-radius: 4px; padding: 3px 6px; min-height: 30px; }
 .knob .icon, .sliders .icon { color: var(--dim); background: none; border: 0; padding: 4px; }
 .knob .icon svg, .sliders .icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.knob .icon { display: grid; place-items: center; }
 .choices { display: flex; flex-wrap: wrap; gap: 4px; }
 .choices button, .qb-press { padding: 3px 11px; border: 1px solid var(--axis); border-radius: 4px; background: none; color: inherit; font: inherit; min-height: 30px; }
 .choices button[aria-pressed="true"] { background: var(--ink); color: var(--page, var(--ground)); border-color: var(--ink); }
@@ -229,9 +236,9 @@ mtd { padding: .2em .5em; }
 .qb-fold > summary { cursor: pointer; padding: .3em 0; } .qb-fold > summary > * { display: inline; }
 .qb-fold > :not(summary) { padding: 0 0 .5em 1.1em; }
 td > .qb-input > .knob > label, .qb-input > .knob.field.long > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-td > .qb-input > .knob { grid-template-columns: minmax(80px, 300px) 8ch 34px; } td > .qb-input > .knob:not(.slider), .qb-input > .knob.field.long { grid-template-columns: max-content; }
-@media (max-width: 620px) { .knob { grid-template-columns: minmax(20px, max-content) minmax(60px, 1fr) 6ch 34px; gap: 10px; } .knob.long.slider, :has(> * > .qb-input > .knob.long) > * > .qb-input > .knob.slider { grid-template-columns: minmax(60px, 1fr) 6ch 34px; row-gap: 0; } .qb-column:has(> * > .qb-input > .knob.long), :has(> * > .qb-input > .knob.long) > :has(> .qb-input) { width: 100%; } :has(> * > .qb-input > .knob.long) > * > .qb-input > .knob.slider > label, .knob.long.slider > label { grid-column: 1 / -1; } .layout .qb-grid:not(.qb-lines):has(td > math):has(td.qb-long) td { display: block; } td > .qb-input > .knob { grid-template-columns: minmax(70px, 1fr) 6ch 34px; } }
-@media (pointer: coarse) { .choices button, .qb-press, .knob select, .knob input[type="range"] { min-height: 44px; } }
+td > .qb-input > .knob { grid-template-columns: minmax(80px, 300px) 8ch var(--play); } td > .qb-input > .knob:not(.slider), .qb-input > .knob.field.long { grid-template-columns: max-content; }
+@media (max-width: 620px) { .knob { grid-template-columns: minmax(20px, max-content) minmax(60px, 1fr) 6ch var(--play); gap: 10px; } .knob.long.slider, :has(> * > .qb-input > .knob.long) > * > .qb-input > .knob.slider { grid-template-columns: minmax(60px, 1fr) 6ch var(--play); row-gap: 0; } .qb-column:has(> * > .qb-input > .knob.long), :has(> * > .qb-input > .knob.long) > :has(> .qb-input) { width: 100%; } :has(> * > .qb-input > .knob.long) > * > .qb-input > .knob.slider > label, .knob.long.slider > label { grid-column: 1 / -1; } .layout .qb-grid:not(.qb-lines):has(td > math):has(td.qb-long) td { display: block; } td > .qb-input > .knob { grid-template-columns: minmax(70px, 1fr) 6ch var(--play); } }
+@media (pointer: coarse) { .sliders input, .choices button, .qb-press, .knob select, .knob input[type="range"] { min-height: 44px; } }
 @media print { .knob .icon { display: none; } }
 /* The short word for a long reason */
 .why, .why summary { display: inline; } .why summary { cursor: pointer; text-decoration: underline dotted; } .why[open] summary { display: none; }
