@@ -157,7 +157,8 @@ pub fn error_rate(cx: &mut Cx, a: &[Expr]) -> R {
         _ => {}
     }
     cx.note(TAKEN);
-    let often = if b < 1e-300 { "practically never".to_string() } else if b > 0.1 { format!("{} % of the bits are wrong", fig(100.0 * b)) } else { format!("one bit in {} is wrong", quod_expr::powers(&counted(1.0 / b))) + &if k > 1.0 { format!(", and one symbol in {}", quod_expr::powers(&counted(1.0 / p))) } else { String::new() } };
+    let one_in = |x: f64| quod_expr::powers(&counted(1.0 / x));
+    let often = if b < 1e-300 { "practically no bit is wrong".to_string() } else if b > 0.1 { format!("a bit error rate of {}", small(b)) } else { format!("a bit error rate of {}, one wrong bit in {}", small(b), one_in(b)) + &if k > 1.0 { format!(" and one wrong symbol in {}", one_in(p)) } else { String::new() } };
     findings("BitErrorRate", a, format!("{} at an Eb/N0 of {} dB: {often}", m.name(), places(eb)), vec![row("Bit error rate", small(b)), row("Symbol error rate", small(p)), row("Eb/N0 (for each bit)", format!("{} dB", places(eb))), row("Es/N0 (for each symbol)", format!("{} dB", places(es))), rule("Bits in a symbol", Expr::from(m.bits() as i64))])
 }
 /// 1300, 25,000, 2.6 10^5: two or three digits that count

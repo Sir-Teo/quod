@@ -196,7 +196,6 @@ pub fn is_facts(e: &Expr) -> bool {
 }
 
 // ---------- numbers ----------
-/// A machine number stands for the decimal that people see, so 0.1 is a tenth.
 /// Numbers that no format holds: pi, e, sqrt(2), 1/sqrt(2), pi/4
 pub fn read_endless(t: &str) -> Option<Expr> {
     let t = fold(t.trim()).replace("square root of ", "sqrt ").replace("root of ", "sqrt ").replace('\u{221a}', "sqrt ").replace('\u{3c0}', "pi");
@@ -215,6 +214,7 @@ pub fn read_endless(t: &str) -> Option<Expr> {
 pub fn is_endless(e: &Expr) -> bool {
     exact(e).is_none() && e.any(&mut |t| t.is_sym("Pi") || t.is_sym("E") || t.head_name() == Some("Sqrt") || t.head_name() == Some("Power")) && !e.any(&mut |t| t.as_sym().is_some_and(|s| !matches!(s.name(), "Pi" | "E" | "Sqrt" | "Times" | "Power")))
 }
+/// A machine number stands for the decimal that people see, so 0.1 is a tenth.
 pub fn exact(e: &Expr) -> Option<Rat> {
     e.as_rat().or_else(|| e.as_real().filter(|x| x.is_finite()).and_then(|x| Rat::parse(&format!("{x}"))))
 }

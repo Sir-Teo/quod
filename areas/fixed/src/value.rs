@@ -27,7 +27,7 @@ pub fn put(cx: &mut Cx, a: &[Expr]) -> R {
     }
     let v = f.value(&n);
     let off = &v - &x;
-    let says = if off.is_zero() { format!("{typed} is stored in {} without an error, as {n}", f.name()) } else { format!("{typed} becomes {} in {}, stored as {n}. That is {} too {}", decimal(&v), f.name(), decimal(&off.abs()), if off.is_neg() { "small" } else { "large" }) };
+    let says = if off.is_zero() { format!("{typed} is stored in {} without an error, as {n} (hex {})", f.name(), f.hex(&n)) } else { format!("{typed} becomes {} in {}, stored as {n} (hex {}). That is {} too {}", decimal(&v), f.name(), f.hex(&n), decimal(&off.abs()), if off.is_neg() { "small" } else { "large" }) };
     let mut v = vec![row("Stored number", n.to_string()), row("Bits", f.pattern(&n, true)), row("Hexadecimal", f.hex(&n)), row("Value", decimal(&v)), row("Error", decimal(&off))];
     if !off.is_zero() {
         v.push(row("Error in steps", decimal(&steps(&off, &f))));

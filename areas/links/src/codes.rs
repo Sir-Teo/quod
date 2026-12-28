@@ -182,7 +182,8 @@ fn strength(e: &Expr) -> Option<(String, usize, usize, usize)> {
     (v[1] > 0 && v[1] <= v[0] && v[2] > 0 && v[2] <= v[0] - v[1] + 1 && v[0] <= 1 << 20).then(|| (name.into(), v[0], v[1], v[2]))
 }
 pub fn read_code(t: &str) -> Option<Expr> {
-    let t = fold(t.trim()).replace("reed-solomon", "rs").replace("reed solomon", "rs");
+    let whole = fold(t.trim());
+    let t = whole.replace("reed-solomon", "rs").replace("reed solomon", "rs");
     let t = t.trim_start_matches("the ").trim_start_matches("a ").trim_end_matches(" code").replace(" code", "");
     let v: Vec<i64> = t.split(|c: char| !c.is_ascii_digit()).filter(|x| !x.is_empty()).map(|x| x.parse().ok()).collect::<Option<_>>()?;
     let name: String = t.chars().filter(|c| c.is_alphabetic()).collect();
@@ -194,9 +195,15 @@ pub fn read_code(t: &str) -> Option<Expr> {
         ("golay", [24, 12]) => make("Golay", 24, 12, 8),
         ("repetition", [n]) | ("timesrepetition", [n]) | ("repetition", [n, 1]) => make("Repetition", *n, 1, *n),
         ("parity", [n, k]) if *n == k + 1 => make("Parity", *n, *k, 2),
-        ("" | "linear" | "block" | "linearblock", [n, k, d]) => make("", *n, *k, *d),
+        ("" | "linear" | "block" | "linearblock", [n, k, d]) if whole.contains("code") || whole.contains('(') => make("", *n, *k, *d),
         _ => None,
     }
+}
+/// "Hamming(7,4)" and nothing else. Three numbers alone are a sum, and no code.
+pub fn code_alone(t: &str) -> Option<Expr> {
+    let low = fold(t);
+    let named = low.contains("rs(") || low.contains("secded") || low.contains("golay") && low.contains("code") || ["hamming", "reed"].iter().any(|w| low.contains(w)) && low.contains(|c: char| c.is_ascii_digit());
+    named.then(|| read_code(t))?.map(|c| Expr::call("CodeStrength", vec![c]))
 }
 pub fn is_code(e: &Expr) -> bool {
     e.is_list() && strength(e).is_some()
@@ -614,6 +621,7 @@ pub fn is_matrix(e: &Expr) -> bool {
 }
 /// {{1, 1, 0}, {0, 1, 1}}, [[1,1,0],[0,1,1]] or {{110}, {011}}
 pub fn read_matrix(t: &str) -> Option<Expr> {
+    if !t.contains("{{") && !t.contains("[[") { return None }
     let t: String = t.chars().filter(|c| !matches!(c, ' ' | ',')).map(|c| match c { '[' => '{', ']' => '}', c => c }).collect();
     let rows = t.strip_prefix("{{")?.strip_suffix("}}")?.split("}{").map(|r| Some(Expr::list(bits(r)?.into_iter().map(|b| Expr::from(b as i64)).collect()))).collect::<Option<Vec<_>>>()?;
     Some(Expr::list(rows)).filter(is_matrix)

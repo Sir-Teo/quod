@@ -36,6 +36,8 @@ doppler shift 700 hz at 60 km/h
 
 Two equal machines are 3 dB louder than one, and never twice the number. Ten decibels more seem about twice as loud to us.
 
+The dB of amplifiers, antennas and cables are in [Decibels and digital transmission](guide:links).
+
 ```ask
 90 db at 1 m how loud at 10 m
 ```
