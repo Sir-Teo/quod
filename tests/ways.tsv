@@ -250,3 +250,10 @@ Solve[a x == 3 (mod 7), x]	refuse
 Solve[a^2 == 2 (mod 7), a]	a = 3 & a = 4
 Solve[x^2 + 1 == 0, x, Over -> FiniteField[9]]	x = a
 Options[NIntegrate]	refuse
+# Nobody can tell whether nurses share the work or loaves lie in one oven, so the page asks back
+5 nurses need 6 hours, how many hours for 3 nurses	refuse
+10 teachers need 3 days, how many days for 6 teachers	refuse
+it takes 5 nurses 6 hours, how many hours for 3 nurses	10 || refuse
+it takes 5 workers 6 hours, how many hours for 3 workers	10
+it takes 5 eggs 10 minutes to boil, how long for 10 eggs	refuse
+Timing[2+2]	refuse || 4

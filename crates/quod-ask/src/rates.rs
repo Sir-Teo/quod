@@ -269,7 +269,8 @@ impl Heard {
                 if [&a, &b].iter().any(|x| x.kind == Kind::Bare) && [&a, &b].iter().any(|x| x.is("s")) && c.iter().any(|t| is("speed pace", t.word())) { return None }
                 if a.kind == b.kind || a.n.is_zero() || b.n.is_zero() || b.unit == "%" || a.unit == "%" && !charge { return None }
                 // Two numbers of people and days are no rate: more of them need less time
-                if matches!(&a.kind, Kind::Thing(_)) && b.is("s") && m.is_some() { return None }
+                let takes = mid.is_empty() && v.as_deref().is_some_and(|v| is("take takes took", v));
+                if matches!(&a.kind, Kind::Thing(_)) && b.is("s") && (m.is_some() || takes) { return None }
                 for x in [&mut a, &mut b] { if cost && x.kind == Kind::Bare { x.kind = Kind::Money(String::new()) } }
                 if a.kind == Kind::Bare && b.kind == Kind::Bare { return None }
                 let way = |l: &str| v.as_deref().is_some_and(|v| is(l, v));
