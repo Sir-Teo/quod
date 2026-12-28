@@ -273,6 +273,7 @@ pub fn meaning(cx: &mut Cx, e: &Expr) {
     for g in parts {
         if let (Some("DihedralGroup"), Some(n)) = (g.head_name(), g.args().first().and_then(Expr::as_i64)) {
             cx.note(say!("D{n} means the turns and mirrors of a regular polygon with {n} corners, {m} elements. Some books call this group D{m}", n, m = 2 * n));
+            if n < 3 { cx.note(if n == 1 { "A polygon needs three corners, so this one is only a name: one mirror and nothing else" } else { "A polygon needs three corners, so this one is only a name: the half turn and the two mirrors of a rectangle" }) }
         }
     }
 }
@@ -334,26 +335,35 @@ pub fn read_shape(t: &str) -> Option<Expr> {
     Some(text(t)).filter(is_shape)
 }
 pub fn is_shape(e: &Expr) -> bool {
-    e.as_str().is_some_and(|t| t == "circle" || solid(t, false).is_some())
+    e.as_str().is_some_and(|t| matches!(t, "circle" | "sphere" | "ball") || solid(t, false).is_some())
 }
 pub fn shapes(f: &mut dyn FnMut(&str)) {
-    POLYGONS.iter().map(|p| p.0).chain(["circle", "rectangle", "rhombus", "cube", "octahedron", "tetrahedron", "dodecahedron", "icosahedron"]).for_each(f)
+    POLYGONS.iter().map(|p| p.0).chain(["circle", "sphere", "ball", "rectangle", "rhombus", "ellipse", "oval", "parallelogram", "kite", "isosceles triangle", "scalene triangle", "isosceles trapezoid", "isosceles trapezium", "cube", "octahedron", "tetrahedron", "dodecahedron", "icosahedron"]).for_each(f)
 }
 pub fn symmetries(cx: &mut Cx, a: &[Expr], turns: bool) -> R {
     let t = a[0].as_str().unwrap_or("");
     if t == "circle" { return cx.refuse(No::Undefined, "A circle has infinitely many: every turn about its middle brings it back, and every line through the middle is a mirror") }
+    if matches!(t, "sphere" | "ball") { return cx.refuse(No::Undefined, "A ball has infinitely many: every turn about any line through its middle brings it back, and every plane through the middle is a mirror") }
     let Some(g) = solid(t, turns) else { return cx.refuse(No::Input, "Name a regular polygon or one of the five regular solids") };
     let Some(n) = formula(&g) else { return cx.refuse(No::Unsupported, "This group is not counted here") };
     let other = solid(t, !turns).and_then(|g| formula(&g)).map(Expr::int).unwrap_or(int(0));
     let g = said(&g);
     cx.note(if turns { say!("The turns that bring it back to its place, with the one that changes nothing; they make the group {g}. With mirror images there are {other}", g, other) } else { say!("Turns and mirror images, with the one that changes nothing; they make the group {g}. Turns alone are {other}", g, other) });
+    match t {
+        "triangle" => cx.note("This is the triangle with three equal sides. With two equal sides there is one mirror and no turn, and otherwise nothing"),
+        "rectangle" | "rhombus" => cx.note("A square is one as well, and has 8 symmetries, 4 of them turns"),
+        "pentagon" | "hexagon" | "heptagon" | "octagon" => cx.note("This is the regular one, with all sides and angles equal"),
+        _ => {}
+    }
     done(Expr::int(n))
 }
 fn solid(t: &str, turns: bool) -> Option<Expr> {
     let (s4, a4, a5) = (of("SymmetricGroup", 4), of("AlternatingGroup", 4), of("AlternatingGroup", 5));
     if let Some(p) = POLYGONS.iter().find(|p| p.0 == t) { return Some(of(if turns { "CyclicGroup" } else { "DihedralGroup" }, p.1)) }
     Some(match (t, turns) {
-        ("rectangle" | "rhombus", false) => abelian(&[2, 2]),
+        ("rectangle" | "rhombus" | "ellipse" | "oval", false) => abelian(&[2, 2]),
+        ("rectangle" | "rhombus" | "ellipse" | "oval", true) | ("parallelogram", _) | ("kite" | "isosceles triangle" | "isosceles trapezoid" | "isosceles trapezium", false) => of("CyclicGroup", 2),
+        ("kite" | "isosceles triangle" | "isosceles trapezoid" | "isosceles trapezium", true) | ("scalene triangle", _) => of("CyclicGroup", 1),
         ("cube" | "octahedron" | "regular octahedron", true) => s4,
         ("cube" | "octahedron" | "regular octahedron", false) => both(s4, of("CyclicGroup", 2)),
         ("tetrahedron" | "regular tetrahedron", true) => a4,
