@@ -60,15 +60,20 @@ pub fn table(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("Read as a number of base 2, the lower row {b} is {n}", b = format!("{n:08b}"), n = n as i64));
     done(p.say(say!("Rule {n}: what becomes of the middle one of three cells, from 111 down to 000: {b}", n = n as i64, b = format!("{n:08b}"))).done())
 }
-/// The rows as numbers: `CellularAutomaton[30, {0, 0, 1, 0, 0}, 2]`. The ends are joined.
+/// The rows as numbers: `CellularAutomaton[30, {0, 0, 1, 0, 0}, 2]`, where the ends are joined, or `{{1}, 0}` for a 1 with
+/// nothing but 0 on both sides, which is as wide as it can grow.
 pub fn list(cx: &mut Cx, a: &[Expr]) -> R {
     let n = whole(cx, &a[0], 0, 255, "The number of the rule")? as u8;
     let steps = whole(cx, &a[2], 0, 2000, "The number of steps")? as usize;
-    let row: Option<Vec<bool>> = if a[1].is_list() { (0..a[1].len()).map(|k| match a[1].at(k)?.as_i64()? { 0 => Some(false), 1 => Some(true), _ => None }).collect() } else { None };
-    let Some(row) = row.filter(|r| r.len() > 2) else { return cx.refuse(No::Input, "The first row is a list of at least three cells, each 0 or 1") };
+    let bit = |e: &Expr| match e.as_i64()? { 0 => Some(false), 1 => Some(true), _ => None };
+    let bits = |e: &Expr| -> Option<Vec<bool>> { if e.is_list() { (0..e.len()).map(|k| bit(&e.at(k)?)).collect() } else { None } };
+    let seed = a[1].args_of("List").filter(|v| v.len() == 2).and_then(|v| Some((bits(&v[0]).filter(|b| !b.is_empty())?, bit(&v[1])?)));
+    // What lies outside reaches the edge only after the last step, so the joined ends do no harm
+    let row = match &seed { Some((b, o)) => { let side = vec![*o; steps]; Some([&side[..], b, &side].concat()) } None => bits(&a[1]) };
+    let Some(row) = row.filter(|r| r.len() > 2) else { return cx.refuse(No::Input, "The first row is a list of at least three cells, each 0 or 1, or {{1}, 0} for a 1 with 0 on both sides") };
     cx.spend(20 * ((steps + 1) * row.len()) as u64)?;
     if (steps + 1) * row.len() > 1_000_000 { return cx.refuse(No::Unsupported, "At most a million cells, please") }
-    cx.note("The ends of the row are joined");
+    if seed.is_none() { cx.note("The ends of the row are joined") }
     done(Expr::list(grown(n, row, steps).iter().map(|r| Expr::ints(r.iter().map(|x| *x as i64).collect::<Vec<_>>())).collect()))
 }
 /// The cells right below the one that began.

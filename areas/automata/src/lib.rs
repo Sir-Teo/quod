@@ -80,7 +80,7 @@ pub const AREA: Area = Area::new("automata", "Rules at work, step by step", &[
         .ask(&["[(show|draw)] (rule table|table|cases|rules) (of|for) (rule|elementary rule|cellular automaton) {rule}"])
         .examples(&[("ElementaryRuleTable[30][[1, 8]]", "{\"text\", {1.5, -1.}, \"0\", \"ink\", 0}"), ("ElementaryRuleTable[30][[2, -1, 2, 2]]", "{\"n\" -> 30, \"b\" -> \"00011110\"}")]),
     Entry::run("CellularAutomaton[rule: Integer, cells: List, steps: Integer] -> List", "the rows of an elementary rule as numbers, with the ends of the row joined", Exact, rows::list).cite(WOLFRAM)
-        .examples(&[("CellularAutomaton[30, {0, 0, 0, 1, 0, 0, 0}, 3]", "{{0, 0, 0, 1, 0, 0, 0}, {0, 0, 1, 1, 1, 0, 0}, {0, 1, 1, 0, 0, 1, 0}, {1, 1, 0, 1, 1, 1, 1}}"), ("CellularAutomaton[30, {0, 2}, 1]", "refused each 0 or 1")]),
+        .examples(&[("CellularAutomaton[30, {0, 0, 0, 1, 0, 0, 0}, 3]", "{{0, 0, 0, 1, 0, 0, 0}, {0, 0, 1, 1, 1, 0, 0}, {0, 1, 1, 0, 0, 1, 0}, {1, 1, 0, 1, 1, 1, 1}}"), ("CellularAutomaton[30, {{1}, 0}, 2]", "{{0, 0, 1, 0, 0}, {0, 1, 1, 1, 0}, {1, 1, 0, 0, 1}}"), ("CellularAutomaton[30, {0, 2}, 1]", "refused each 0 or 1")]),
     Entry::run("RuleColumn[rule: Integer, count: Integer = 20] -> List", "the cells right below the one with which an elementary rule began", Exact, rows::middle).cite(WOLFRAM)
         .ask(&["(middle column|center column|centre column|central column) of rule {rule}"])
         .examples(&[("middle column of rule 30", "{1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1}")]).laws(&["RuleColumn[90, 8] === {1, 0, 0, 0, 0, 0, 0, 0}"]),

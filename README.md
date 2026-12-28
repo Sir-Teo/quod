@@ -148,6 +148,12 @@ Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one ques
 - **First school years:** number line, fractions, blocks, coins, a clock, and long division as different countries write it
 - **Puzzles and symmetry:** moves of Rubik's cube, sliding tiles, perfect shuffles, colourings up to turns, permutations, finite groups and their subgroups
 - **Equations without solving:** x + y = 5 and xy = 6, what is x² + y²; the equation of a moving point's curve; ideals, with the factors that prove it
+- **Whole numbers and curves:** x² - 61y² = 1 with its solutions, sums of squares, class numbers, points on elliptic curves, "which formula gives 0.6931471"
+- **Curved space and turns:** Christoffel symbols and curvature of a surface or a metric, straightest lines, quaternions
+- **Machines of small steps:** the Game of Life, rule 30, Turing machines, sorting methods as a film, the smallest machine for a pattern such as `(ab)*`
+- **In how many ways:** seats, teams, codes, coins, paths and partitions, with the reason, and whether the order counts
+- **How sure is it:** from 7 heads in 10, or 12 of 100 against 18 of 110, with what was believed before in plain sight
+- **Laws of motion from energies:** double pendulums, beads on hoops, coupled masses: their equations, their modes and a film
 - **Certificates:** "certificate for 2^127 - 1 is prime" gives a file that a small separate program checks
 - **Other areas:** molecules
 - **Is it always true?** "is it true that (a+b)^2 = a^2 + b^2" gets numbers for which it fails, or a [proof file](proof/README.md) that two small checkers and Lean 4 can read, or "I can't tell". What rests on a law of nature is called *follows*, and the law is named

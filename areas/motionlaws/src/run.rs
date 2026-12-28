@@ -218,7 +218,8 @@ pub fn drift(cx: &mut Cx, a: &[Expr]) -> R {
     let off = e.iter().map(|x| (x - e[0]).abs()).fold(0.0, f64::max) / size;
     cx.rests_on(Machine);
     cx.note(say!("Energy at the beginning {a} J, over {t} s. The number says by which part of its size it moved at most", a = fig(e[0]), t = fig(far)));
-    Ok(Out::Done(Expr::real(off)))
+    // It is the error of the method, of which more than two figures say nothing
+    Ok(Out::Done(Expr::real(format!("{off:.1e}").parse().unwrap_or(off))))
 }
 
 // ---------- the picture ----------

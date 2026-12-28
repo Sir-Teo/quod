@@ -71,6 +71,12 @@ They share one engine and one kind of result. Any answer of Ask opens as a noteb
 | Values over time, waiting lines | deep | first version: averages, trend, season, forecasts with a range, Markov chains, desks and queues, measures of former times. No ARIMA |
 | Experiments and quality | broad in special programs | first version: plans, control charts, capability, gauges, sampling, how long things last |
 | Permutations and groups, ideals | deep in special programs | first versions as areas: subgroups up to 240 elements, all groups of an order up to 47 but 32, colourings by Burnside's lemma; elimination, membership with factors, curves without their parameter. Characters and a solver for the cube are next |
+| Whole numbers, quadratic fields, elliptic curves | very deep | first version: Pell equations, class numbers and units, sums of squares, reduced lattices, points and torsion of curves, the rank as two bounds; what rests on a conjecture says so. No fields of higher degree |
+| Tensors, curved space, quaternions | deep | first version: from a metric the Christoffel symbols, Riemann, Ricci and scalar curvature and the straightest lines; curvature of surfaces; turns in space. Signs and the order of indices are named |
+| Automata and algorithms | very broad | first version: cells in one and two dimensions, Turing machines, growing words, random walks, sorting and searching step by step, smallest machines for patterns |
+| Counting | broad | first version: some thirty kinds of questions in plain words, partitions, tableaux, paths, rules found for a sequence and proved where they can be. No generating functions as values |
+| Bayes for own models | deep | first version: shares, rates and means in closed form or by bounded integration, two of them compared, whole models by sums or seeded samples; the prior is always shown. No models with levels |
+| Motion from energies | good | first version: equations of Lagrange and Hamilton, constraints, kept quantities, small oscillations, films of up to three joined pendulums |
 | Groups and rules learned from data | very broad | first version, each method by its name: k-means, trees of clusters, density, neighbours, principal components, decision trees and forests, and how good they are on new rows. No neural networks |
 | Pictures for the first school years | other products | first version: number line, fractions, blocks, tiles, clock, coins and the written methods, which can be pulled |
 | Live feeds: weather, markets, sport | licensed data | not planned; needs paid sources and a server |
@@ -85,7 +91,7 @@ The number library, the plotter, the checker, the fact packs and the notebook fo
 2. **The foundation.** One kernel that every engine is written against, before any of them is joined to it: fast exact numbers, compact expressions, packed arrays, a real evaluator, assumptions, and results that carry their conditions and evidence.
 3. **Ask**: the new engines joined behind one box. The page is there: live graphs, steps, sources, links, use without a connection. Next: more questions understood.
 4. **Notebook** with live 2D and 3D graphics, and single-file documents.
-5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out. Waves 1 to 9 are built, but for income tax.
+5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out. Waves 1 to 10 are built, but for income tax.
 6. **Depth**, area by area after that, with a published score: solved, refused, wrong.
 
 "Better than Mathematica" is a claim to be earned with that score, so it is not made anywhere yet.

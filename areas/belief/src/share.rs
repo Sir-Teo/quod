@@ -216,7 +216,9 @@ fn ticks(x: [f64; 2]) -> Vec<(f64, String)> {
     (0..=4).map(|k| x[0] + (x[1] - x[0]) * k as f64 / 4.0).map(|v| (v, percent(v))).collect()
 }
 /// Two sliders for the prior: where it stands, and as how many tries it counts.
-fn sliders(d: Picture, prior: &Expr, make: &dyn Fn(Expr) -> Expr) -> Picture {
+fn sliders(d: Picture, prior: &Expr, whole: Expr) -> Picture {
+    // The prior is the second argument, and a call may have been written without it
+    let make = |prior: Expr| [("call", call("Hold", vec![whole.clone()])), ("#2", prior)];
     let (a, b) = (rat(&at(prior, 0)), rat(&at(prior, 1)));
     let n = &a + &b;
     let v = Expr::sym("v");
@@ -224,10 +226,10 @@ fn sliders(d: Picture, prior: &Expr, make: &dyn Fn(Expr) -> Expr) -> Picture {
     let rest = |x: Expr| call("Plus", vec![Expr::from(1), times(Expr::from(-1), x)]);
     let m = Expr::rat(&a / &n);
     let mid = num(&m).unwrap_or(0.5);
-    let d = d.slider("share believed before", mid, [0.02f64.min(mid), 0.98f64.max(mid)], &[("#", make(list(vec![times(v.clone(), Expr::rat(n.clone())), times(rest(v.clone()), Expr::rat(n.clone()))])))]);
+    let d = d.slider("share believed before", mid, [0.02f64.min(mid), 0.98f64.max(mid)], &make(list(vec![times(v.clone(), Expr::rat(n.clone())), times(rest(v.clone()), Expr::rat(n.clone()))])));
     let d = if (&(&a / &n) * &Rat::from(50)).is_int() { d.grip("the share that was believed before the data", Some([1, 50])) } else { d };
     let far = n.to_f64().max(100.0);
-    let d = d.slider("how many tries that belief counts as", n.to_f64(), [1f64.min(n.to_f64()), far], &[("#", make(list(vec![times(v.clone(), m.clone()), times(v, rest(m))])))]);
+    let d = d.slider("how many tries that belief counts as", n.to_f64(), [1f64.min(n.to_f64()), far], &make(list(vec![times(v.clone(), m.clone()), times(v, rest(m))])));
     if n.is_int() { d.grip("as how many tries the belief from before counts", Some([1, 1])) } else { d }
 }
 /// Before, after, and what the next ten tries will bring.
@@ -254,8 +256,7 @@ pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
         d = d.area([[l, 8.0], [l, h], [r, h], [r, 8.0]], "series3").text([0.5 * (l + r), 4.0], k.to_string(), "dim", 0);
         if *p >= 0.005 { d = d.text([0.5 * (l + r), h + 1.0], format!("{:.0}%", 100.0 * p), "dim", 0); }
     }
-    let seen = a[0].clone();
-    let d = sliders(d, &a[1], &|p| call("ShareBeliefPlot", vec![seen.clone(), p]));
+    let d = sliders(d, &a[1], call("ShareBeliefPlot", a.to_vec()));
     Ok(Out::Done(d.say(say!("What is known of the share after {seen}: 95% of the curve lies between {lo} and {hi}. The curve from before is drawn beside it, and below are the chances for the next 10 tries", seen = said_seen(&a[0]), lo = percent(lo), hi = percent(hi))).done()))
 }
 pub fn better_plot(cx: &mut Cx, a: &[Expr]) -> R {
@@ -270,8 +271,7 @@ pub fn better_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let up = curve::above(p, q);
     d = legend(legend(d, [6.0, 54.0], "series1", &format!("A: {}", said_seen(&at(&a[0], 0)))), [32.0, 54.0], "series2", &format!("B: {}", said_seen(&at(&a[0], 1))));
     d = d.text([98.0, 54.0], format!("B is better: {}", percent(up)), "dim", -1);
-    let both = a[0].clone();
-    let d = sliders(d, &a[1], &|p| call("BetterSharePlot", vec![both.clone(), p]));
+    let d = sliders(d, &a[1], call("BetterSharePlot", a.to_vec()));
     Ok(Out::Done(d.say(say!("Two curves of what is known of A and of B. The less they overlap, the surer the choice. B is better with a chance of {p}", p = percent(up))).done()))
 }
 /// Which way a coin leans, and how sure that is.

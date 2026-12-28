@@ -44,7 +44,7 @@ cube roots of -8	has	-2; 1 + Sqrt[3]*I; 1 - Sqrt[3]*I
 17^-1 mod 3120	text	2753
 6^-1 mod 9	has	none
 solve x ≡ 2 mod 3, x ≡ 3 mod 5, x ≡ 2 mod 7	text	x = 23 mod 105
-integer solutions of 12x + 18y = 30	text	x = 1 + 3 t, y = 1 - 2 t
+integer solutions of 12x + 18y = 30	text	x = 1 + 3 t, y = 1 - 2 t for every whole number t, and there are no others
 inverse of 17 mod 3120	value	2753
 # --- special functions
 legendre polynomial P_4(x)	value	(35/8)*x^4 - 15/4*x^2 + 3/8

@@ -134,7 +134,10 @@ impl Q {
 
 type Intent = fn(&mut Q) -> Option<Expr>;
 const INTENTS: &[Intent] = &[sure, handshakes, stairs, steps_in_grid, tiles, own, chosen_with, posts, subsets, digit_numbers, codes, of_letters, alternate, blocks, side_by_side, round, in_teams, menu, shared, from_groups, chosen, in_a_row];
+/// What every such question has. A text without one of these is not read, here as in the index: "draw 2 aces from 52 cards" asks for a chance.
+pub const SIGNS: &str = "letter words|anagram|combo|circular|round table|seating|team|jury|stack|pin|largest amount|cant|can't|paths|routes|neighbo|sock|secret santa|topping|envelope|order&hang|choose|combination|nobody gets|identical|hand out|distribute|password|catch|ncr|npr|ways|committee|topping|scoop|outfit|men&women|boys&girls|many&orders|handshake|shake hands|shook hands|clink|arrange|permutation|combinations|many&committee|many&team|many&group|many&password|many&code|many&plate|many&pin|many&digit&number|many&string|many&word|many&outfit|many&meal|many&menu|many&subset|many&path|many&route|sure|certain|guarantee|derangement|own |domino&tiling|dominoes";
 pub fn sentence(t: &str) -> Option<Expr> {
+    if !quod_area::signs::may(SIGNS, t, |_| false) { return None }
     if t.len() > 300 || !t.is_ascii() && t.chars().any(|c| c.is_control()) { return None }
     // "do not refuse", "never apart": what two of these mean together is not guessed
     if fold(t).split(|c: char| !c.is_alphanumeric() && c != '\'' && c != '’').filter(|w| in_list(NEGATIVE, &w.replace(['\'', '’'], ""))).count() > 1 { return None }
@@ -143,7 +146,7 @@ pub fn sentence(t: &str) -> Option<Expr> {
     let cards = ["a standard deck of 52 cards", "a deck of 52 cards", "a standard deck of cards", "a deck of cards", "a pack of cards", "a standard deck", "a deck"].iter().find(|w| low.contains(**w));
     let q = Q::new(&cards.map_or(t.into(), |w| low.replace(w, "52 cards")));
     // A chance is another question
-    if q.w.len() > 45 || q.has("mod|modulo|show|probability|chance|chances|odds|likely|likelihood|average|expected|long|cost|percent|years|minutes|hours|days") { return None }
+    if q.w.len() > 45 || q.has("probability|chance|chances|odds|likely|likelihood|average|expected|long|cost|percent|years|minutes|hours|days") { return None }
     INTENTS.iter().find_map(|f| {
         let mut q = q.clone();
         f(&mut q).filter(|_| q.finished())
