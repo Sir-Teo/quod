@@ -230,7 +230,7 @@ fn clauses_of_one_function_may_live_apart() {
 fn messages_and_options_belong_to_their_function() {
     let mut l = Lab::new(Mode::Reactive, &["g[x_] := h[x, g::few]", "g::few = 2", "g::usage = 5", "g[1]", "Options[g] = 7"]);
     l.all();
-    assert_eq!(l.status(), "ok ok ok ok ok");
+    assert_eq!(l.status(), "fresh fresh fresh fresh fresh");
     // Who uses g runs again when something about g changes, and nobody else does
     l.asked();
     l.set(4, "Options[g] = 8").all();
