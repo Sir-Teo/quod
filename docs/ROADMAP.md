@@ -77,6 +77,11 @@ They share one engine and one kind of result. Any answer of Ask opens as a noteb
 | Counting | broad | first version: some thirty kinds of questions in plain words, partitions, tableaux, paths, rules found for a sequence and proved where they can be. No generating functions as values |
 | Bayes for own models | deep | first version: shares, rates and means in closed form or by bounded integration, two of them compared, whole models by sums or seeded samples; the prior is always shown. No models with levels |
 | Motion from energies | good | first version: equations of Lagrange and Hamilton, constraints, kept quantities, small oscillations, films of up to three joined pendulums |
+| Heat, waves and stress on a shape | very deep in special programs | first version: the resting temperature in flat plates with straight sides, heat and waves on a line held at both ends, twisted bars of any cross-section, drums, pulled sheets and the stress round a hole; what a mesh gives has an estimate of its error. No solids in space, contact or flow |
+| Trusses, frames, sections | deep in special programs | first version: forces in trusses, beams over several supports and plane frames, exact where the numbers are; figures of sections. It never says that something is strong enough |
+| Numbers with a fixed point | deep, with code for chips | first version: values as Q15 and the like, overflow, rounding noise, filters with rounded coefficients and a bound for what they can reach |
+| Transmission | very deep | first version: error rates, capacity, Hamming, Reed-Solomon and convolution codes, check sums, line codes, link budgets. No fading channels |
+| Symmetry of molecules, patterns and crystals | special programs | first version: point groups with their characters, the 17 wallpaper and 230 space groups from their own generators, planes, spacings and X-ray angles. No files of crystals |
 | Groups and rules learned from data | very broad | first version, each method by its name: k-means, trees of clusters, density, neighbours, principal components, decision trees and forests, and how good they are on new rows. No neural networks |
 | Pictures for the first school years | other products | first version: number line, fractions, blocks, tiles, clock, coins and the written methods, which can be pulled |
 | Live feeds: weather, markets, sport | licensed data | not planned; needs paid sources and a server |
@@ -91,7 +96,7 @@ The number library, the plotter, the checker, the fact packs and the notebook fo
 2. **The foundation.** One kernel that every engine is written against, before any of them is joined to it: fast exact numbers, compact expressions, packed arrays, a real evaluator, assumptions, and results that carry their conditions and evidence.
 3. **Ask**: the new engines joined behind one box. The page is there: live graphs, steps, sources, links, use without a connection. Next: more questions understood.
 4. **Notebook** with live 2D and 3D graphics, and single-file documents.
-5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out. Waves 1 to 10 are built, but for income tax.
+5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out. All eleven are built, but for income tax.
 6. **Depth**, area by area after that, with a published score: solved, refused, wrong.
 
 "Better than Mathematica" is a claim to be earned with that score, so it is not made anywhere yet.
