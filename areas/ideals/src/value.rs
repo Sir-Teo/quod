@@ -98,11 +98,16 @@ pub fn written(cx: &mut Cx, s: &System, q: &[Poly], ps: &[Poly]) -> R<String> {
 }
 /// A formula by other formulas: all letters but the new names are eliminated.
 pub fn in_terms(cx: &mut Cx, a: &[Expr]) -> R {
-    let parts = items(&a[1]);
+    // s = x + y brings its own name
+    let given = items(&a[1]);
+    let parts: Vec<Expr> = given.iter().map(|p| crate::read::named(p).map_or(p, |n| n.1).clone()).collect();
     if parts.is_empty() || parts.len() > 6 { return cx.refuse(No::Input, "Give one to six formulas, such as {x + y, x y}") }
     const NAMES: [&str; 8] = ["s", "p", "q", "u", "v", "w", "m", "n"];
+    let own: Vec<Option<Expr>> = given.iter().map(|p| crate::read::named(p).map(|n| n.0.clone())).collect();
     let used: Vec<Expr> = a[0].variables().into_iter().chain(parts.iter().flat_map(|p| p.variables())).collect();
-    let names: Vec<Expr> = NAMES.iter().map(|n| Expr::sym(n)).filter(|n| !used.contains(n)).take(parts.len()).collect();
+    let mut free = NAMES.iter().map(|n| Expr::sym(n)).filter(|n| !used.contains(n) && !own.contains(&Some(n.clone())));
+    let names: Vec<Expr> = own.iter().map_while(|n| n.clone().or_else(|| free.next())).collect();
+    if names.iter().enumerate().any(|(k, n)| used.contains(n) || names[..k].contains(n)) { return cx.refuse(No::Input, "Each new letter needs a name of its own that is not in the formula") }
     if names.len() < parts.len() { return cx.refuse(No::Input, "Too many letters are taken") }
     let mut s = System::default();
     s.survey(cx, &parts.iter().chain([&a[0]]).cloned().collect::<Vec<_>>())?;

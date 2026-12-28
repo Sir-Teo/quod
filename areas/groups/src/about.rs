@@ -220,7 +220,8 @@ pub fn classes(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend((g.n * g.n * 6) as u64)?;
     let mut c = g.classes();
     c.sort_by_key(|c| (g.order[c[0]], c.len(), c[0]));
-    cx.note(say!("{n}; their sizes add up to {all}", n = many(c.len() as i64, "class"), all = g.n));
+    let sizes = if c.len() <= 20 { c.iter().map(|c| c.len().to_string()).collect::<Vec<_>>().join(" + ") + " = " } else { String::new() };
+    cx.note(say!("{n}; their sizes add up to {sizes}{all}, which is called the class equation", n = many(c.len() as i64, "class"), sizes = sizes, all = g.n));
     let t = vec![
         column(cx, "one of them", c.iter().map(|c| text(g.names[c[0]].clone())).collect())?,
         column(cx, "how many", c.iter().map(|c| int(c.len() as i64)).collect())?,
@@ -261,9 +262,13 @@ fn element(cx: &mut Cx, g: &Finite, group: &Expr, e: &Expr) -> R<usize> {
         None => e.as_str().map_or_else(|| perm::plain(e).map_or_else(|| e.to_string(), |p| perm::shown(&p)), String::from),
     };
     let flat = |t: &str| t.replace([' ', '^'], "").replace('²', "2").replace('³', "3");
-    match g.names.iter().position(|n| *n == t).or_else(|| g.names.iter().position(|n| flat(n) == flat(&t))) {
+    // The one that changes nothing is number 0 and may be called e everywhere
+    match g.names.iter().position(|n| *n == t).or_else(|| g.names.iter().position(|n| flat(n) == flat(&t))).or((t == "e").then_some(0)) {
         Some(k) => Ok(k),
-        None => cx.refuse(No::Input, say!("{t} is no element of {g}. Its elements are {all}", t, g = said(group), all = short_list(g, &(0..g.n.min(13)).collect::<Vec<_>>()))),
+        None => {
+            let all = format!("{}{}", g.names.iter().take(12).cloned().collect::<Vec<_>>().join(", "), if g.n > 12 { format!(" and {} more", g.n - 12) } else { String::new() });
+            cx.refuse(No::Input, say!("{t} is no element of {g}. Its elements are {all}", t, g = said(group), all))
+        }
     }
 }
 /// 3, (1 2 3), r^2, sr, i, -j, a^2x
@@ -276,12 +281,32 @@ pub fn read_name(t: &str) -> Option<Expr> {
     if t.starts_with('(') && !t.contains(',') { return perm::read(t).filter(perm::is_cycles) }
     (t.len() < 8 && t.chars().all(|c| "ersaxijk0123456789^-²³".contains(c)) && t.contains(|c: char| c.is_alphabetic())).then(|| text(t))
 }
+/// {e, (1 2)}, {0, 4, 8}
+pub fn read_names(t: &str) -> Option<Expr> {
+    let (mut v, mut depth) = (vec![String::new()], 0);
+    for c in t.trim().strip_prefix('{')?.strip_suffix('}')?.chars() {
+        match c { '(' => depth += 1, ')' => depth -= 1, _ => {} }
+        if c == ',' && depth == 0 { v.push(String::new()) } else if let Some(l) = v.last_mut() { l.push(c) }
+    }
+    Some(list(v.iter().map(|p| read_name(p)).collect::<Option<_>>()?)).filter(are_names)
+}
+pub fn are_names(e: &Expr) -> bool {
+    e.is_list() && !e.is_empty() && (0..e.len()).all(|k| e.at(k).is_some_and(|x| is_name(&x)))
+}
+/// "in Z7" can also mean the numbers modulo 7 with multiplication
+fn by_product(g: &Finite, x: usize) -> Option<(usize, usize)> {
+    let n = g.n;
+    let mut y = x;
+    (1..n).find_map(|k| if y == 1 { Some((k, 0)) } else { y = y * x % n; None }).map(|k| (k.0, (1..n).find(|y| x * y % n == 1).unwrap_or(1)))
+}
 pub fn element_order(cx: &mut Cx, a: &[Expr]) -> R {
     meaning(cx, &a[1]);
     let g = open(cx, &a[1], TABLE)?;
     let x = element(cx, &g, &a[1], &a[0])?;
     match a[1].head_name() {
-        Some("CyclicGroup") => cx.note(say!("The elements of {g} are the numbers 0 to {m} with addition: so many times {x} is 0 modulo {n}", g = said(&a[1]), m = g.n - 1, x = g.names[x].clone(), n = g.n)),
+        Some("CyclicGroup") => { cx.note(say!("The elements of {g} are the numbers 0 to {m} with addition: so many times {x} is 0 modulo {n}", g = said(&a[1]), m = g.n - 1, x = g.names[x].clone(), n = g.n));
+            if let Some((k, _)) = by_product(&g, x).filter(|_| x > 1) { cx.note(say!("With multiplication the order would be {k}: {x}^{k} is 1 modulo {n}", k, x = g.names[x].clone(), n = g.n)) }
+        }
         Some("UnitGroup") => cx.note(say!("With multiplication: the first power of {x} that is 1", x = g.names[x].clone())),
         _ => {}
     }
@@ -291,7 +316,10 @@ pub fn element_inverse(cx: &mut Cx, a: &[Expr]) -> R {
     meaning(cx, &a[1]);
     let g = open(cx, &a[1], TABLE)?;
     let x = element(cx, &g, &a[1], &a[0])?;
-    if a[1].head_name() == Some("CyclicGroup") { cx.note("With addition: the two add up to 0") }
+    if a[1].head_name() == Some("CyclicGroup") {
+        cx.note("With addition: the two add up to 0");
+        if let Some((_, y)) = by_product(&g, x) { cx.note(say!("With multiplication it would be {y}, because {x} · {y} is 1 modulo {n}", y, x = g.names[x].clone(), n = g.n)) } else if x > 0 { cx.note(say!("With multiplication {x} has none, because it shares a divisor with {n}", x = g.names[x].clone(), n = g.n)) }
+    }
     done(label(&g, g.inv[x]))
 }
 
@@ -575,6 +603,19 @@ pub fn abelian_of(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("{n}: every abelian group with finitely many elements is a product of cyclic ones whose orders are powers of primes, in one way only", n = many(all.len() as i64, "abelian group")));
     let t = vec![column(cx, "by powers of primes", all.iter().map(|g| text(show(&g.concat()))).collect())?, column(cx, "each order divides the next", all.iter().map(|g| text(show(&divisors(g)))).collect())?];
     grid(cx, t)
+}
+/// Are all groups with n elements commutative? They are where no cube divides n and no prime of n divides p^k - 1 for p^k in n.
+pub fn all_abelian(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(n) = a[0].as_int().filter(|n| **n > Int::ZERO).cloned() else { return cx.refuse(No::Input, "A number of elements is a whole number from 1 on") };
+    cx.spend(200_000)?;
+    let (f, whole) = prime::factor(&n);
+    if !whole { return cx.refuse(No::Unsupported, "This number is too large to be taken apart") }
+    let why = f.iter().find(|p| p.1 > 2).map(|(p, _)| { let c = p.pow(3); format!("{c} divides {n}, and there are groups with {c} elements that are not commutative") }).or_else(|| f.iter().find_map(|(p, e)| (1..=*e).find_map(|k| {
+        let m = p.pow(k.into());
+        let q = f.iter().find(|q| (&m - &Int::ONE).divrem(&q.0).1.is_zero())?;
+        Some(format!("{} divides {m} - 1, so that a group with {} elements can move the elements of one with {m}", q.0, q.0))
+    })));
+    findings("EveryGroupAbelianQ", a, match &why { None => format!("Yes, every group with {n} element{} is commutative", if n.is_one() { "" } else { "s" }), Some(w) => format!("No: {w}") }, vec![("All commutative", Expr::bool(why.is_none()))])
 }
 pub fn abelian_count(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(n) = a[0].as_int().filter(|n| **n > Int::ZERO).cloned() else { return cx.refuse(No::Input, "A number of elements is a whole number from 1 on") };

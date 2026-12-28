@@ -28,10 +28,16 @@ pub fn plain(e: &Expr) -> bool {
 fn is_equation(e: &Expr) -> bool {
     e.args_of("Equal").is_some_and(|a| a.len() == 2 && a.iter().all(plain))
 }
+/// What one pair of round brackets holds that goes around everything: (x^2, y), and not (x + y)(x - y)
+fn round(t: &str) -> Option<&str> {
+    let inside = t.strip_prefix('(')?.strip_suffix(')')?;
+    let mut depth = 0;
+    inside.chars().all(|c| { match c { '(' => depth += 1, ')' => depth -= 1, _ => {} } depth >= 0 }).then_some(inside)
+}
 /// Pieces at the commas and at "and" that stand outside of brackets.
 fn split(t: &str) -> Vec<String> {
     let t = t.trim().trim_end_matches(['.', '?']);
-    let t = t.strip_prefix(['{', '[']).and_then(|t| t.strip_suffix(['}', ']'])).unwrap_or(t).replace(" and ", ",").replace(';', ",").replace(" & ", ",").replace('\n', ",");
+    let t = t.strip_prefix(['{', '[']).and_then(|t| t.strip_suffix(['}', ']'])).or(round(t)).unwrap_or(t).replace(" and ", ",").replace(';', ",").replace(" & ", ",").replace('\n', ",");
     let (mut v, mut from, mut depth) = (vec![], 0, 0);
     for (k, c) in t.char_indices() {
         match c { '(' | '{' | '[' => depth += 1, ')' | '}' | ']' => depth -= 1, ',' if depth == 0 => { v.push(t[from..k].trim().to_string()); from = k + 1 } _ => {} }
@@ -76,6 +82,16 @@ pub fn is_wanted(e: &Expr) -> bool {
 pub fn polynomial(t: &str) -> Option<Expr> {
     formula(cut(t, &["the", "polynomial"])).filter(|e| plain(e) && !e.variables().is_empty())
 }
+/// The same or a number: 1 lies in some ideals
+pub fn constant(t: &str) -> Option<Expr> {
+    formula(cut(t, &["the", "polynomial"])).filter(plain)
+}
+pub const ORDERS: [(&str, &str); 3] = [("Lexicographic", "lex|lexicographic|lexicographical"), ("DegreeLexicographic", "grlex|deglex|graded lex|graded lexicographic|degree lexicographic"), ("DegreeReverseLexicographic", "grevlex|degrevlex|graded reverse lex|graded reverse lexicographic|degree reverse lexicographic")];
+/// The order in which the terms are written, by one of its names
+pub fn order(t: &str) -> Option<Expr> {
+    let t = quod_area::fold(t.trim());
+    ORDERS.iter().find(|o| o.1.split('|').any(|n| n == t.trim_end_matches(" order"))).map(|o| Expr::str(o.0))
+}
 pub fn are_letters(e: &Expr) -> bool {
     items(e).iter().all(|x| x.as_sym().is_some() && !x.variables().is_empty()) && !items(e).is_empty()
 }
@@ -84,13 +100,25 @@ pub fn letters(t: &str) -> Option<Expr> {
     let mut v = split(t).iter().map(|p| formula(p)).collect::<Option<Vec<_>>>()?;
     Some(if v.len() == 1 { v.remove(0) } else { Expr::list(v) }).filter(are_letters)
 }
-/// x + y and x y
+/// (4, 6); 4 and 6: whole numbers that make an ideal
+pub fn numbers(t: &str) -> Option<Expr> {
+    let v = split(cut(t, &["the", "ideal", "numbers", "generated", "by"])).iter().map(|p| p.replace('−', "-").parse::<i64>().ok()).collect::<Option<Vec<_>>>()?;
+    Some(Expr::ints(v)).filter(are_numbers)
+}
+pub fn are_numbers(e: &Expr) -> bool {
+    e.is_list() && (1..=20).contains(&e.len()) && (0..e.len()).all(|k| e.at(k).is_some_and(|x| x.as_int().is_some()))
+}
+/// x + y and x y; with names, s = x + y and p = x y
 pub fn formulas(t: &str) -> Option<Expr> {
     let e = Expr::list(split(cut(t, &["the", "sum", "terms", "of"])).iter().map(|p| formula(p)).collect::<Option<Vec<_>>>()?);
     are_formulas(&e).then_some(e)
 }
 pub fn are_formulas(e: &Expr) -> bool {
-    e.is_list() && (1..=6).contains(&e.args().len()) && e.args().iter().all(|p| plain(p) && !p.variables().is_empty())
+    e.is_list() && (1..=6).contains(&e.args().len()) && e.args().iter().all(|p| plain(named(p).map_or(p, |n| n.1)) && !p.variables().is_empty())
+}
+/// s = x + y as the name and the formula
+pub fn named(e: &Expr) -> Option<(&Expr, &Expr)> {
+    match e.args_of("Equal") { Some([s, f]) if s.as_sym().is_some() && !f.contains(s) => Some((s, f)), _ => None }
 }
 /// x = t^2, y = t^3; (cos t, sin t); x(t) = t^2, y(t) = t^3
 pub fn moving(t: &str) -> Option<Expr> {

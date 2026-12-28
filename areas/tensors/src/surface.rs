@@ -66,8 +66,12 @@ pub fn gaussian(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn mean(cx: &mut Cx, a: &[Expr]) -> R {
     let k = forms(cx, &a[0])?.mean(cx)?;
-    cx.note("Half the sum of the largest and the smallest curvature. The normal is the cross product of the two directions in the order of their letters; with the other one the sign changes");
-    there(cx, k, &a[0], &a[1]).and_then(done)
+    let k = there(cx, k, &a[0], &a[1])?;
+    if zero(&k) { cx.note("The largest and the smallest curvature are opposite here, so the side of the normal does not matter") } else {
+        let other = ask(cx, "Simplify[-kk]", &[("kk", &k)])?;
+        cx.note(say!("Half the sum of the largest and the smallest curvature. The sign hangs on the side of the normal: it is the cross product of the two directions in the order of their letters, and with the other one the mean curvature is {o}. Some books leave out the half", o = greek(&other)));
+    }
+    done(k)
 }
 fn both(cx: &mut Cx, f: &Forms, e: &Expr, p: &Expr) -> R<(Expr, Expr, [Expr; 2])> {
     let (k, h) = (f.gauss(cx)?, f.mean(cx)?);
@@ -109,6 +113,7 @@ pub fn facts(cx: &mut Cx, a: &[Expr]) -> R {
     };
     let place = if a[1].is_sym("Automatic") { String::new() } else { format!(" at {}", part(&a[0].at(1).unwrap_or_else(Expr::null)).iter().zip(part(&a[1])).map(|(x, p)| format!("{} = {p}", greek(x))).collect::<Vec<_>>().join(", ")) };
     let says = format!("The Gaussian curvature of {}{place} is {}{kind}", said(&a[0]), greek(&k));
+    if !zero(&h) { let other = ask(cx, "Simplify[-hh]", &[("hh", &h)])?; cx.note(say!("The signs of the mean and the principal curvatures and of the second form hang on the side of the normal. It is the cross product of the two directions in the order of their letters; with the other one the mean curvature is {o}", o = greek(&other))) }
     let form = |v: &[Expr; 3]| Expr::list(vec![Expr::list(vec![v[0].clone(), v[1].clone()]), Expr::list(vec![v[1].clone(), v[2].clone()])]);
     let mut rest = vec![("Gaussian curvature", k), ("Mean curvature", h), ("Principal curvatures", Expr::list(v.to_vec()))];
     if a[1].is_sym("Automatic") { rest.push(("First fundamental form", form(&f.one))); rest.push(("Second fundamental form", form(&f.two))) }

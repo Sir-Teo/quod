@@ -45,6 +45,14 @@ pub fn product(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("By Hamilton's rules i j = k, j k = i, k i = j and i^2 = j^2 = k^2 = -1. The order matters: as turns, the right factor is done first");
     done(v)
 }
+/// Several factors, from the left to the right
+pub fn chain(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = part(&a[0]);
+    let mut p = v[0].clone();
+    for q in &v[1..] { p = work(cx, TIMES, &p, q, &[])? }
+    cx.note("By Hamilton's rules i j = k, j k = i, k i = j and i^2 = j^2 = k^2 = -1. The order matters: j i = -k");
+    done(p)
+}
 pub fn plus(cx: &mut Cx, a: &[Expr]) -> R {
     work(cx, ["pw + qw", "px + qx", "py + qy", "pz + qz"], &a[0], &a[1], &[]).and_then(done)
 }
@@ -129,6 +137,7 @@ pub fn axis_angle(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(u) = u else { return findings("TurnOfQuaternion", a, "This quaternion moves nothing: it is a turn by 0 degrees".into(), vec![("Angle", unit_deg(Expr::from(0)))]) };
     let Some(d) = degrees(cx, &t)? else { return cx.refuse(No::Unsupported, "The angle can be given for numbers only, and there are letters in this quaternion") };
     let near: Vec<String> = u.iter().map(|x| short(cx, x)).collect();
+    cx.note(FIRST);
     findings("TurnOfQuaternion", a, format!("A turn by {} degrees about the axis ({})", short(cx, &d), near.join(", ")), vec![("Angle", unit_deg(d)), ("Axis", Expr::list(u)), ("Same turn", s("the quaternion with all four signs changed"))])
 }
 pub fn facts(cx: &mut Cx, a: &[Expr]) -> R {
@@ -155,7 +164,13 @@ pub fn to_matrix(cx: &mut Cx, a: &[Expr]) -> R {
     let with = [("pw", &q[0]), ("px", &q[1]), ("py", &q[2]), ("pz", &q[3])];
     let m = ask(cx, "Simplify[{{pw^2 + px^2 - py^2 - pz^2, 2 (px py - pw pz), 2 (px pz + pw py)}, {2 (px py + pw pz), pw^2 - px^2 + py^2 - pz^2, 2 (py pz - pw px)}, {2 (px pz - pw py), 2 (py pz + pw px), pw^2 - px^2 - py^2 + pz^2}}]", &with)?;
     cx.note("The vector stands on the right as a column. DirectX and Unreal write it as a row on the left, with rows and columns changed");
-    done(m)
+    if a[0].len() == 4 { cx.note(FIRST) }
+    done(clean(&m))
+}
+const FIRST: &str = "The plain number w is taken to stand first: w, x, y, z. Some programs write it last";
+/// What rounding leaves of a 0 in decimals
+fn clean(e: &Expr) -> Expr {
+    e.rebuild_with(&|_| None, &mut |t| if t.as_real().is_some_and(|x| x.abs() < 1e-15) { Expr::real(0.0) } else { t })
 }
 /// The entries of a matrix that is a turn: its rows are at right angles, of length 1, and make no mirror image.
 fn rotation(cx: &mut Cx, m: &Expr) -> R<[[Expr; 3]; 3]> {
@@ -200,7 +215,7 @@ pub fn rotate(cx: &mut Cx, a: &[Expr]) -> R {
     let back = work(cx, ["pw", "-px", "-py", "-pz"], &q, &q, &[])?;
     let r = work(cx, TIMES, &half, &back, &[])?;
     cx.note("Worked out as q v q*, with the vector as a quaternion without a plain number and q* for the turn back");
-    done(Expr::list(four(&r)[1..].to_vec()))
+    done(clean(&Expr::list(four(&r)[1..].to_vec())))
 }
 pub fn rotate_about(cx: &mut Cx, a: &[Expr]) -> R {
     rough(cx, &a[0]);
@@ -232,6 +247,20 @@ pub fn between(cx: &mut Cx, a: &[Expr]) -> R {
     done(q)
 }
 
+/// First the turn `q`, then `p`. Roots inside of roots grow long, and nobody reads them: then in decimals
+fn after(cx: &mut Cx, q: &Expr, p: &Expr) -> R<Expr> {
+    let (p, q) = (four(p), four(q));
+    let with: Vec<(&str, &Expr)> = ["pw", "px", "py", "pz"].into_iter().zip(&p).chain(["qw", "qx", "qy", "qz"].into_iter().zip(&q)).collect();
+    let long = ask(cx, &format!("{{{}}}", TIMES.join(", ")), &with)?;
+    let short = if long.size() > 80 { None } else { cx.quietly(&put("Simplify[vv]", &[("vv", &long)]), 2_000_000)?.filter(|e| e.size() <= 80) };
+    let mut v = part(short.as_ref().unwrap_or(&long));
+    if short.is_none() {
+        let near: Vec<f64> = v.iter().filter_map(|x| value(cx, x)).collect();
+        if near.len() == 4 { cx.rests_on(Basis::Machine); v = near.into_iter().map(Expr::real).collect() }
+    }
+    Ok(make(std::array::from_fn(|k| v[k].clone())))
+}
+
 // ---------- three angles ----------
 /// "XYZ" as places 0, 1, 2, and the sign of that order
 fn order(cx: &mut Cx, e: &Expr) -> R<([usize; 3], f64)> {
@@ -251,16 +280,7 @@ pub fn from_euler(cx: &mut Cx, a: &[Expr]) -> R {
         let mut v = [0; 4].map(Expr::from);
         v[0] = h[0].clone();
         v[n + 1] = h[1].clone();
-        // Roots inside of roots grow long, and nobody reads them: then in decimals
-        let (p, r) = (four(&make(v)), four(&q));
-        let with: Vec<(&str, &Expr)> = ["pw", "px", "py", "pz"].into_iter().zip(&p).chain(["qw", "qx", "qy", "qz"].into_iter().zip(&r)).collect();
-        let long = ask(cx, &format!("{{{}}}", TIMES.join(", ")), &with)?;
-        let mut v = part(&long);
-        if long.size() > 80 {
-            let near: Vec<f64> = v.iter().filter_map(|x| value(cx, x)).collect();
-            if near.len() == 4 { cx.rests_on(Basis::Machine); v = near.into_iter().map(Expr::real).collect() }
-        } else { v = part(&ask(cx, "Simplify[vv]", &[("vv", &long)])?) }
-        q = make(std::array::from_fn(|k| v[k].clone()));
+        q = after(cx, &q, &make(v))?;
     }
     places(cx, &four(&q));
     let name = ["x", "y", "z"];
@@ -308,6 +328,33 @@ pub fn slerp(cx: &mut Cx, a: &[Expr]) -> R {
     cx.rests_on(Basis::Machine);
     let (f, g) = if o < 1e-9 { (1.0 - t, t) } else { (((1.0 - t) * o).sin() / o.sin(), (t * o).sin() / o.sin()) };
     done(make(std::array::from_fn(|k| Expr::real(f * n[k] + sign * g * n[k + 4]))))
+}
+/// One turn after another. About axes that stand still the second factor is done first; about axes that turn along it is the other way round.
+pub fn two(cx: &mut Cx, a: &[Expr]) -> R {
+    let mut q = vec![];
+    for k in [0, 2] {
+        rough(cx, &a[k]);
+        rough(cx, &a[k + 1]);
+        let u = axis(cx, &a[k + 1])?;
+        let v = part(&ask(cx, "Simplify[{Cos[tt/2], xx Sin[tt/2], yy Sin[tt/2], zz Sin[tt/2]}]", &[("tt", &a[k]), ("xx", &u[0]), ("yy", &u[1]), ("zz", &u[2])])?);
+        if v.len() != 4 { return cx.refuse(No::Unsupported, "This could not be worked out with these numbers") }
+        q.push(make(std::array::from_fn(|k| v[k].clone())));
+    }
+    let (still, along) = (after(cx, &q[0], &q[1])?, after(cx, &q[1], &q[0])?);
+    let mut tell = |q: &Expr| -> R<(String, Expr, Option<Vec<Expr>>)> {
+        let (t, u) = angle_axis(cx, q)?;
+        let Some(d) = degrees(cx, &t)? else { return cx.refuse(No::Unsupported, "This is worked out for numbers, and there are letters in it") };
+        let Some(u) = u else { return Ok(("nothing at all: everything is back in its place".into(), d, None)) };
+        let near: Vec<String> = u.iter().map(|x| short(cx, x)).collect();
+        Ok((format!("one turn by {} degrees about the axis ({})", short(cx, &d), near.join(", ")), d, Some(u)))
+    };
+    let (says, d, u) = tell(&still)?;
+    let (other, ..) = tell(&along)?;
+    let mut rest = vec![("Angle", unit_deg(d))];
+    rest.extend(u.map(|u| ("Axis", Expr::list(u))));
+    rest.push(("Quaternion", s(said(&still))));
+    rest.push(("If the second axis turns along with the first turn", s(other)));
+    findings("TwoTurns", a, format!("Both together, about axes that stand still, are {says}"), rest)
 }
 /// By how much two attitudes differ
 pub fn apart(cx: &mut Cx, a: &[Expr]) -> R {

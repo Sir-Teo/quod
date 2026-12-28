@@ -262,6 +262,17 @@ pub fn kretschmann(cx: &mut Cx, a: &[Expr]) -> R {
     let v = neat(cx, plus(t))?;
     done(v)
 }
+pub fn invertible(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some((g, _)) = open(&a[0]) else { return cx.refuse(No::Input, "A metric is given by its matrix and its coordinates") };
+    let det = neat(cx, Expr::call("Det", vec![list2(&g)]))?;
+    let mut rest = vec![("Determinant", det.clone())];
+    if zero(&det) { rest.push(("Invertible", Expr::bool(false))); return findings("MetricInverse", a, format!("No: the determinant of the matrix of {} is 0, so it is no metric in the full sense. There are directions in which a step has no length and is at right angles to everything", said(&a[0])), rest) }
+    let up = turned(cx, &g)?;
+    rest.push(("Invertible", Expr::bool(true)));
+    rest.push(("Inverse", list2(&up)));
+    let where_ = if det.variables().is_empty() { "" } else { " Where the determinant is 0 the coordinates break down" };
+    findings("MetricInverse", a, format!("Yes: the determinant of the matrix of {} is {}.{where_}", said(&a[0]), greek(&det)).trim_end_matches('.').to_string(), rest)
+}
 pub fn flat(cx: &mut Cx, a: &[Expr]) -> R {
     let m = space(cx, &a[0])?;
     let r = m.riemann(cx)?;

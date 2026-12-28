@@ -46,7 +46,7 @@ pub fn basis(cx: &mut Cx, a: &[Expr]) -> R {
     let (s, p) = open(cx, &[&a[0]], &a[1])?;
     let o = match a[2].as_str() { Some("Lexicographic") => Order::Lex, Some("DegreeLexicographic") => Order::Graded, Some("DegreeReverseLexicographic") => Order::Grevlex, _ => return cx.refuse(No::Input, "The orders are \"Lexicographic\", \"DegreeLexicographic\" and \"DegreeReverseLexicographic\"") };
     let b = make(cx, &p[0], s.vars(), o, false)?;
-    cx.note(say!("The order of the letters is {v}, and another order gives another basis", v = s.gens.all().iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" before ")));
+    if s.vars() > 1 { cx.note(say!("The order of the letters is {v}, and another order gives another basis", v = s.gens.all().iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" before "))) }
     if b.is_all() { cx.note("The basis is 1: the polynomials have no common zero, not even a complex one") }
     let v = shown(cx, &s, &b.polys())?;
     done(Expr::list(v))
@@ -59,6 +59,45 @@ pub fn reduce(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("Quotients and rest. The rest depends on the order of the divisors, unless they are a Gröbner basis");
     let r = s.value(cx, &r)?;
     done(Expr::list(vec![Expr::list(q), r]))
+}
+/// The rest alone, with the divisors as they are listed, and beside it the one that hangs on no order of theirs
+pub fn rest(cx: &mut Cx, a: &[Expr]) -> R {
+    let (s, p) = open(cx, &[&a[0], &a[1]], &Expr::sym("Automatic"))?;
+    if p[1].iter().any(Poly::is_zero) { return cx.refuse(No::Input, "Nothing can be divided by 0") }
+    let (_, r) = some(cx, groebner::divided(&p[0][0], &p[1], Order::Lex))?;
+    let v = s.value(cx, &r)?;
+    if p[1].len() > 1 {
+        let sure = some(cx, make(cx, &p[1], s.vars(), Order::Lex, false)?.rest(&p[0][0]))?;
+        if sure == r { cx.note("Division by a Gröbner basis of these polynomials leaves the same") } else { let t = s.value(cx, &sure)?; cx.note(say!("Divided in the order in which they are listed; another order can leave something else. Division by a Gröbner basis of them always leaves {t}", t)) }
+    }
+    done(v)
+}
+/// Over the fractions: is every product that belongs to the ideal there because of one of its factors?
+pub fn prime(cx: &mut Cx, a: &[Expr]) -> R {
+    let (s, p) = open(cx, &[&a[0]], &Expr::sym("Automatic"))?;
+    let b = make(cx, &p[0], s.vars(), Order::Grevlex, false)?;
+    let tell = |says: String, prime: bool, most: bool| findings("IdealPrimeQ", a, says, vec![("Prime", Expr::bool(prime)), ("Maximal", Expr::bool(most))]);
+    if b.is_all() { return tell("No: this ideal holds 1 and with it every polynomial, and such an ideal is not called prime".into(), false, false) }
+    let ps = b.polys();
+    if let [f] = &ps[..] {
+        let e = s.show(f);
+        let v = cx.value(&call("FactorList", vec![e]))?;
+        let v: Vec<(Expr, i64)> = items(&v).iter().filter_map(|r| Some((r.at(0)?, r.at(1)?.as_i64()?))).filter(|r| !r.0.variables().is_empty()).collect();
+        let e = s.value(cx, f)?;
+        if let [(_, 1)] = v[..] {
+            let one = s.vars() == 1;
+            let more = if one && f.degree(0) > 1 { ". With complex numbers in place of the fractions it would not be prime: there it has a factor for each of its roots" } else { "" };
+            return tell(format!("Yes, over the fractions: {e} cannot be written as a product of smaller polynomials{more}"), true, one);
+        }
+        let t = v.iter().map(|(f, n)| if *n == 1 { format!("({f})") } else { format!("({f})^{n}") }).collect::<Vec<_>>().join("·");
+        return tell(format!("No: {t} belongs to it, and none of these factors alone does"), false, false);
+    }
+    if b.dimension() != Some(0) { return cx.refuse(No::Unsupported, "This is settled here for one polynomial, and for several with finitely many common zeros") }
+    let r = some(cx, groebner::radical(&b, 300, LIMIT))?;
+    for f in r.polys() { if !some(cx, b.rest(&f))?.is_zero() { let e = s.value(cx, &f)?; return tell(format!("No: a power of {e} belongs to it, and {e} itself does not"), false, false) } }
+    let n = some(cx, groebner::parts(&r, 300, LIMIT))?.len();
+    if n > 1 { return tell(format!("No: its zeros fall into {n} parts, and a product of polynomials that are 0 on one part each belongs to it without its factors"), false, false) }
+    tell("Yes, over the fractions: all its zeros belong together, and dividing by it gives a field".into(), true, true)
 }
 pub fn member(cx: &mut Cx, a: &[Expr]) -> R {
     let (s, p) = open(cx, &[&a[0], &a[1]], &Expr::sym("Automatic"))?;

@@ -1,6 +1,7 @@
 x^2 - 61 y^2 = 1	PellSolve[PellForm[61, 1]]	The curve and its whole points
 smallest solution of x^2 - 3y^2 = -1	PellSolve[PellForm[3, -1]]	The curve and its whole points
 pell equation for 13	PellEquation[13]	
+y^2 - 2x^2 = 1 in integers	IntegerSolutions[y^2 - 2*x^2 == 1, "any"]	
 3x + 5y = 1 in integers	IntegerSolutions[3*x + 5*y == 1, "any"]	
 integer solutions of 6x + 9y = 5	IntegerSolutions[6*x + 9*y == 5, "any"]	
 integer solutions of 4x + 6y = 7	IntegerSolutions[4*x + 6*y == 7, "any"]	
@@ -32,6 +33,7 @@ integral basis of Q(sqrt(5))	NumberFieldIntegralBasis[Sqrt[5]]
 class number of Q(sqrt(-23))	NumberFieldClassNumber[Sqrt[-23]]	The group they make
 class number of Q(sqrt(-163))	NumberFieldClassNumber[Sqrt[-163]]	The group they make
 class number of Q(sqrt(10))	NumberFieldClassNumber[Sqrt[10]]	The group they make
+class number of Q(sqrt(4))	NumberFieldClassNumber[Sqrt[4]]	
 class group of Q(sqrt(-23))	ClassGroup[Sqrt[-23]]	
 class group of Q(sqrt(-21))	ClassGroup[Sqrt[-21]]	
 reduced forms of discriminant -23	ReducedForms[-23]	
@@ -39,6 +41,12 @@ fundamental unit of Q(sqrt(2))	NumberFieldFundamentalUnits[Sqrt[2]]
 fundamental unit of Q(sqrt(5))	NumberFieldFundamentalUnits[Sqrt[5]]	
 regulator of Q(sqrt(2))	NumberFieldRegulator[Sqrt[2]]	As a decimal
 roots of unity in Q(i)	NumberFieldRootsOfUnity[Sqrt[-1]]	
+norm of 3+2i	AlgebraicNumberNorm[3 + 2*I]	
+norm of 1+sqrt(2)	AlgebraicNumberNorm[1 + Sqrt[2]]	
+trace of the algebraic number 1 + sqrt(2)	AlgebraicNumberTrace[1 + Sqrt[2]]	
+is (1+sqrt(5))/2 an algebraic integer	AlgebraicIntegerQ[(1 + Sqrt[5])/2]	
+degree of Q(2^(1/3)) over Q	FieldDegree[{2^(1/3)}]	
+degree of Q(sqrt(2), sqrt(3)) over Q	FieldDegree[{Sqrt[2], Sqrt[3]}]	
 does 7 split in Q(sqrt(2))	PrimeSplitting[7, Sqrt[2]]	
 does 2 split in Q(i)	PrimeSplitting[2, Sqrt[-1]]	
 is 3 inert in Q(sqrt(5))	PrimeSplitting[3, Sqrt[5]]	
@@ -48,6 +56,7 @@ heegner numbers	HeegnerNumbers[]
 factor 5 in the gaussian integers	GaussianFactors[5]	
 factor 3 + 4i in the gaussian integers	GaussianFactors[3 + 4*I]	
 prime factors of 60 in the gaussian integers	GaussianFactors[60]	
+is 7 prime in Q(sqrt(2))	PrimeInRingQ[7, Sqrt[2]] ; PrimeSplitting[7, Sqrt[2]]	
 is 7 a gaussian prime	GaussianPrimeQ[7]	
 is 13 a gaussian prime	GaussianPrimeQ[13]	
 is 2 + 3i a gaussian prime	GaussianPrimeQ[2 + 3*I]	

@@ -79,26 +79,35 @@ fn list(d: &Int, v: &[P], one: &P, each: usize) -> Vec<P> {
     all.retain(|s| sure.as_ref().is_some_and(|m| s.1 < *m));
     all
 }
-fn equation(d: &Int, n: &Int) -> String {
-    format!("x^2 {} {} y^2 = {n}", if d.is_neg() { "+" } else { "-" }, if d.abs().is_one() { String::new() } else { d.abs().to_string() }).replace("  ", " ")
+fn equation(d: &Int, n: &Int, [x, y]: &[String; 2]) -> String {
+    format!("{x}^2 {} {} {y}^2 = {n}", if d.is_neg() { "+" } else { "-" }, if d.abs().is_one() { String::new() } else { d.abs().to_string() }).replace("  ", " ")
 }
 fn pair(p: &P) -> Expr {
     Expr::list(vec![Expr::int(p.0.clone()), Expr::int(p.1.clone())])
 }
+/// The letters of PellForm[d, n, {y, x}], the one without d first
+fn letters(e: &Expr) -> [String; 2] {
+    e.args_of("PellForm").and_then(|a| a.get(2)).map_or(["x".into(), "y".into()], |l| [0, 1].map(|k| l.at(k).map_or(String::new(), |x| x.to_string())))
+}
 pub fn is_pell(e: &Expr) -> bool {
-    e.args_of("PellForm").is_some_and(|a| a.len() == 2 && a[0].as_int().is_some_and(|d| !d.is_neg() && !d.is_zero()) && a[1].as_int().is_some())
+    let two = |l: &Expr| l.is_list() && l.len() == 2 && l.at(0) != l.at(1) && (0..2).all(|k| l.at(k).is_some_and(|x| x.as_sym().is_some()));
+    e.args_of("PellForm").is_some_and(|a| (a.len() == 2 || a.len() == 3 && two(&a[2])) && a[0].as_int().is_some_and(|d| !d.is_neg() && !d.is_zero()) && a[1].as_int().is_some())
 }
 pub fn said_pell(e: &Expr) -> String {
-    match e.args_of("PellForm") { Some([d, n]) => match (d.as_int(), n.as_int()) { (Some(d), Some(n)) => equation(d, n), _ => e.to_string() }, _ => e.to_string() }
+    match e.args_of("PellForm") { Some([d, n, ..]) => match (d.as_int(), n.as_int()) { (Some(d), Some(n)) => equation(d, n, &letters(e)), _ => e.to_string() }, _ => e.to_string() }
 }
 pub fn pell(cx: &mut Cx, a: &[Expr]) -> R {
-    let (d, n) = match a[0].args_of("PellForm") { Some([d, n]) => (d.as_int().cloned().unwrap_or_default(), n.as_int().cloned().unwrap_or_default()), _ => (a[0].as_int().cloned().unwrap_or_default(), Int::ONE) };
+    let (d, n) = match a[0].args_of("PellForm") { Some([d, n, ..]) => (d.as_int().cloned().unwrap_or_default(), n.as_int().cloned().unwrap_or_default()), _ => (a[0].as_int().cloned().unwrap_or_default(), Int::ONE) };
     if d <= Int::ZERO { return cx.refuse(No::Input, "Pell's equation is x^2 - d y^2 = 1 with a whole number d from 1 on") }
-    let text = equation(&d, &n);
+    let l = letters(&a[0]);
+    let [x, y] = [l[0].as_str(), l[1].as_str()];
+    let text = equation(&d, &n, &l);
+    // Pairs are in the order of the sentence, and where that is not x before y the row says so
+    let row = |t: &str| if x < y { t.to_string() } else { format!("{t} ({x}, {y})") };
     if n.is_zero() || root(&d).is_some() {
         // (x - r y)(x + r y) = n has only finitely many cases
-        let Some(r) = root(&d) else { return findings("PellSolve", a, format!("{text} has only the solution x = 0, y = 0, because the root of {d} is no fraction"), vec![("Solutions", Expr::list(vec![pair(&(Int::ZERO, Int::ZERO))]))]) };
-        if n.is_zero() { return findings("PellSolve", a, format!("{text} holds for x = {0} y and x = -{0} y with any whole y", if r.is_one() { String::new() } else { r.to_string() }).replace("  ", " "), vec![]) }
+        let Some(r) = root(&d) else { return findings("PellSolve", a, format!("{text} has only the solution {x} = 0, {y} = 0, because the root of {d} is no fraction"), vec![("Solutions", Expr::list(vec![pair(&(Int::ZERO, Int::ZERO))]))]) };
+        if n.is_zero() { return findings("PellSolve", a, format!("{text} holds for {x} = {0} {y} and {x} = -{0} {y} with any whole {y}", if r.is_one() { String::new() } else { r.to_string() }).replace("  ", " ").replace("= - ", "= -"), vec![(row("The first ones").as_str(), Expr::list((0..4).map(|k| pair(&(&r * &i(k), i(k)))).collect()))]) }
         let f = primes(cx, &n)?;
         let mut div = vec![Int::ONE];
         for (p, e) in f { div = (0..=e).flat_map(|k| div.iter().map(|x| x * &p.pow(k as u64)).collect::<Vec<_>>()).collect() }
@@ -107,30 +116,42 @@ pub fn pell(cx: &mut Cx, a: &[Expr]) -> R {
         let mut v: Vec<P> = div.iter().filter_map(|u| { let w = n.divrem(u).0; let (x, y) = (u + &w, &w - u); if !x.is_even() || !y.is_even() { return None } let (y, t) = y.divrem(&(&two * &r)); t.is_zero().then(|| (x.divrem(&two).0.abs(), y.abs())) }).collect();
         v.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));
         v.dedup();
-        let says = if v.is_empty() { format!("{text} has no solution in whole numbers") } else { format!("{text} has only finitely many solutions, because {d} is a square: {}, with any signs", listed(&v.iter().map(|p| format!("x = {}, y = {}", p.0, p.1)).collect::<Vec<_>>())) };
-        return findings("PellSolve", a, says, vec![("Solutions", Expr::list(v.iter().map(pair).collect()))]);
+        let says = if v.is_empty() { format!("{text} has no solution in whole numbers") } else { format!("{text} has only finitely many solutions, because {d} is a square: {}, with any signs", listed(&v.iter().map(|p| format!("{x} = {}, {y} = {}", p.0, p.1)).collect::<Vec<_>>())) };
+        return findings("PellSolve", a, says, vec![(row("Solutions").as_str(), Expr::list(v.iter().map(pair).collect()))]);
     }
     let u = unit(cx, &d)?;
+    let step = format!("({}, {})", terms(&[(u.one.0.clone(), x), (&d * &u.one.1, y)]), terms(&[(u.one.1.clone(), x), (u.one.0.clone(), y)]));
     if n.is_one() {
         let next: Vec<P> = std::iter::successors(Some(u.one.clone()), |p| Some(times(&d, p, &u.one))).take(3).collect();
         let short = |p: &P| p.0.bits() < 1500;
-        let says = format!("The smallest solution of {text} apart from x = 1, y = 0 is {}. There are infinitely many", if short(&u.one) { format!("x = {}, y = {}", u.one.0, u.one.1) } else { format!("a number x with {} digits", u.one.0.to_string().len()) });
-        let mut rest = vec![("Smallest solution", pair(&u.one))];
+        let says = format!("The smallest solution of {text} apart from {x} = 1, {y} = 0 is {}. There are infinitely many", if short(&u.one) { format!("{x} = {}, {y} = {}", u.one.0, u.one.1) } else { format!("a number {x} with {} digits", u.one.0.to_string().len()) });
+        let mut rest = vec![(row("Smallest solution"), pair(&u.one))];
         if short(&next[2]) {
-            rest.push(("The next ones", Expr::list(next[1..].iter().map(pair).collect())));
-            rest.push(("From one to the next", s(format!("({}, {})", terms(&[(u.one.0.clone(), "x"), (&d * &u.one.1, "y")]), terms(&[(u.one.1.clone(), "x"), (u.one.0.clone(), "y")])))));
+            rest.push(("The next ones".into(), Expr::list(next[1..].iter().map(pair).collect())));
+            rest.push(("From one to the next".into(), s(step)));
         }
-        rest.push(("Terms before the continued fraction of the root repeats", Expr::from(u.len as i64)));
-        rest.push(("With -1 on the right", match &u.minus { Some(m) if short(m) => pair(m), Some(_) => s("solutions exist"), None => s("no solution") }));
-        return findings("PellSolve", a, says, rest);
+        rest.push(("Terms before the continued fraction of the root repeats".into(), Expr::from(u.len as i64)));
+        rest.push(("With -1 on the right".into(), match &u.minus { Some(m) if short(m) => pair(m), Some(_) => s("solutions exist"), None => s("no solution") }));
+        return findings("PellSolve", a, says, rest.iter().map(|(k, v)| (k.as_str(), v.clone())).collect());
     }
     let v = families(cx, &d, &n, &u)?;
     let all = list(&d, &v, &u.one, 4);
-    let step = format!("({}, {})", terms(&[(u.one.0.clone(), "x"), (&d * &u.one.1, "y")]), terms(&[(u.one.1.clone(), "x"), (u.one.0.clone(), "y")]));
     match all.first() {
         None => findings("PellSolve", a, format!("{text} has no solution in whole numbers"), vec![("Solutions", Expr::list(vec![]))]),
-        Some(p) => findings("PellSolve", a, format!("The smallest solution of {text} is x = {}, y = {}. There are infinitely many", p.0, p.1), vec![("Smallest solutions", Expr::list(all.iter().take(6).map(pair).collect())), ("From one to another", s(step))]),
+        Some(p) => findings("PellSolve", a, format!("The smallest solution of {text} is {x} = {}, {y} = {}. There are infinitely many", p.0, p.1), vec![(row("Smallest solutions").as_str(), Expr::list(all.iter().take(6).map(pair).collect())), ("From one to another", s(step))]),
     }
+}
+
+/// Whole numbers x and y from 0 on with x^2 - d y^2 = n, for a d above 0 that is no square: the smallest
+pub fn with_norm(cx: &mut Cx, d: &Int, n: &Int) -> R<Option<P>> {
+    let u = unit(cx, d)?;
+    let v = families(cx, d, n, &u)?;
+    Ok(list(d, &v, &u.one, 4).into_iter().next())
+}
+/// The smallest unit above 1 among the numbers x + y Sqrt[d]
+pub fn unit_above(cx: &mut Cx, d: &Int) -> R<P> {
+    let u = unit(cx, d)?;
+    Ok(u.minus.unwrap_or(u.one))
 }
 
 // ---------- any equation in whole numbers ----------
@@ -159,8 +180,11 @@ pub fn solutions(cx: &mut Cx, a: &[Expr]) -> R {
     let sign = a[1].as_str().unwrap_or("any");
     let Some(least) = (match sign { "any" => Some(None), "positive" => Some(Some(1)), "nonnegative" => Some(Some(0)), _ => None }) else { return cx.refuse(No::Input, "Which numbers are wanted is said as \"any\", \"positive\" or \"nonnegative\"") };
     if let Some((v, c)) = linear(&a[0]) { if v.len() == 2 && v.iter().all(|x| !x.1.is_zero()) { return line(cx, a, &v, &c, least) } }
+    if let Some(v) = powers_of_three(&a[0]) { return fermat(a, least, v) }
+    if let Some(r) = perfect(cx, a, least)? { return Ok(r) }
     // Pell's equation and its relatives have a theory of their own
     if least.is_none() { if let Some(p) = crate::read::pell(&a[0].to_string().replace("==", "=")) { return pell(cx, &[p]) } }
+    if let Some((c, x, y)) = crate::read::cubic(&a[0].to_string().replace("==", "=")) { if crate::elliptic::is_smooth(&c) { return cubic(cx, a, &c, [&x, &y], least) } }
     let vars = Expr::list(a[0].variables());
     let limits: Vec<Expr> = least.map_or(vec![], |l| a[0].variables().into_iter().map(|x| Expr::call("GreaterEqual", vec![x, Expr::from(l)])).collect());
     let all = if limits.is_empty() { a[0].clone() } else { Expr::call("And", [a[0].clone()].into_iter().chain(limits).collect()) };
@@ -177,8 +201,102 @@ pub fn solutions(cx: &mut Cx, a: &[Expr]) -> R {
             let says = match n { 1 => format!("There is one solution in {}: {}", name(sign), one(&v[0])), 2..=6 => format!("There are {n} solutions in {}: {}", name(sign), v.iter().map(one).collect::<Vec<_>>().join("; ")), _ => format!("There are {n} solutions in {}", name(sign)) };
             findings("IntegerSolutions", a, says, vec![("Number of solutions", Expr::from(n as i64)), ("Solutions", Expr::list(v.iter().map(|p| Expr::list(p.iter().map(|x| Expr::int(x.1.clone())).collect())).collect()))])
         }
-        None => findings("IntegerSolutions", a, format!("Solutions in {}", name(sign)), vec![("Condition", r)]),
+        None => match endless(&r, &a[0].variables()).as_deref() {
+            Some([one]) => findings("IntegerSolutions", a, format!("There are infinitely many solutions in {}: {one}", name(sign)), vec![]),
+            Some(v) => {
+                let k: Vec<String> = (1..=v.len()).map(|k| format!("Family {k}")).collect();
+                findings("IntegerSolutions", a, format!("There are infinitely many solutions in {}, in {} families", name(sign), v.len()), k.iter().zip(v).map(|(k, t)| (k.as_str(), s(t.clone()))).collect())
+            }
+            None => findings("IntegerSolutions", a, format!("Solutions in {}", name(sign)), vec![("Condition", r)]),
+        },
     }
+}
+/// Infinitely many solutions as the kernel gives them, with C[1], C[2] for any whole numbers, as sentences:
+/// "x = 2 - 5 t, y = 3 t - 1 for every whole number t"
+fn endless(e: &Expr, vars: &[Expr]) -> Option<Vec<String>> {
+    fn cases(e: &Expr) -> Vec<Vec<Expr>> {
+        match (e.head_name(), e.args()) {
+            (Some("Or"), v) => v.iter().flat_map(cases).collect(),
+            (Some("And"), v) => v.iter().fold(vec![vec![]], |a, x| { let c = cases(x); a.iter().flat_map(|l: &Vec<Expr>| c.iter().map(move |r| [l.clone(), r.clone()].concat())).collect() }),
+            _ => vec![vec![e.clone()]],
+        }
+    }
+    let free: Vec<&str> = ["t", "s", "u", "v"].into_iter().filter(|t| !vars.iter().any(|x| x.is_sym(t))).collect();
+    let letter = |e: &Expr| e.args_of("C").and_then(|v| v.first()?.as_i64()).and_then(|k| free.get(k as usize - 1).copied());
+    let text = |e: &Expr| e.rebuild_with(&|t| letter(t).map(Expr::sym), &mut |t| t).to_string().replace('*', " ");
+    let v = cases(e);
+    if v.len() > 12 { return None }
+    v.iter().map(|c| {
+        let (mut any, mut at, mut with) = (vec![], vec![None; vars.len()], vec![]);
+        for q in c {
+            match (q.head_name(), q.args()) {
+                (Some("Element"), [x, z]) if z.is_sym("Integers") => any.push(letter(x)?.to_string()),
+                (Some("Equal"), [x, r]) if vars.contains(x) => at[vars.iter().position(|v| v == x)?] = Some(format!("{x} = {}", text(r))),
+                _ => with.push(text(q)),
+            }
+        }
+        let t = format!("{} for {} {}{}", at.into_iter().collect::<Option<Vec<_>>>()?.join(", "), if any.len() == 1 { "every whole number" } else { "all whole numbers" }, listed(&any), if with.is_empty() { String::new() } else { format!(" with {}", listed(&with)) });
+        (!any.is_empty() && !t.contains("C[")).then_some(t)
+    }).collect()
+}
+/// x^n + y^n = z^n as its letters and n
+fn powers_of_three(e: &Expr) -> Option<([Expr; 3], i64)> {
+    let [l, r] = e.args_of("Equal")? else { return None };
+    let (sum, z) = if l.args_of("Plus").is_some() { (l, r) } else { (r, l) };
+    let one = |e: &Expr| match e.args_of("Power") { Some([x, n]) => Some((x.as_sym().map(|_| x.clone())?, n.as_i64().filter(|n| *n > 1)?)), _ => None };
+    let [x, y] = sum.args_of("Plus")? else { return None };
+    let ((x, a), (y, b), (z, c)) = (one(x)?, one(y)?, one(z)?);
+    (a == b && b == c && x != y && y != z && x != z).then_some(([x, y, z], a))
+}
+fn fermat(a: &[Expr], least: Option<i64>, ([x, y, z], n): ([Expr; 3], i64)) -> R {
+    if n == 2 {
+        let [k, m, n] = if [&x, &y, &z].iter().any(|v| ["k", "m", "n"].iter().any(|t| v.is_sym(t))) { ["r", "s", "t"] } else { ["k", "m", "n"] };
+        let first = [(3, 4, 5), (5, 12, 13), (6, 8, 10), (7, 24, 25), (8, 15, 17), (9, 12, 15)];
+        return findings("IntegerSolutions", a, format!("There are infinitely many solutions, the sides of right triangles. All positive ones are {x} = {k} ({m}^2 - {n}^2), {y} = 2 {k} {m} {n}, {z} = {k} ({m}^2 + {n}^2) with whole numbers {k}, {n} from 1 on and {m} > {n}, and the same with {x} and {y} changed{}", match least { Some(1) => "", Some(_) => ". Beside them stand those with a 0, such as 0, 1, 1", None => ". Any sign may be changed, and there are those with a 0, such as 0, 1, 1" }), vec![("Some of them", Expr::list(first.iter().map(|t| Expr::ints(vec![t.0, t.1, t.2])).collect()))]);
+    }
+    let wiles = "That is Fermat's last theorem, which Andrew Wiles proved in 1995";
+    if least == Some(1) { return findings("IntegerSolutions", a, format!("There is no solution in positive whole numbers. {wiles}"), vec![("Number of solutions", Expr::from(0))]) }
+    findings("IntegerSolutions", a, format!("Only with a 0 among them is there a solution: {x} = 0 and {y} = {z}{0}, or {y} = 0 and {x} = {z}{0}{1}. {wiles}", if n % 2 == 0 && least.is_none() { " up to the sign" } else { "" }, if n % 2 == 1 && least.is_none() { format!(", or {z} = 0 and {x} = -{y}") } else { String::new() }), vec![])
+}
+/// k (p x + q y)^2 = n is one or two lines, or nothing
+fn perfect(cx: &mut Cx, a: &[Expr], least: Option<i64>) -> R<Option<quod_area::Out>> {
+    let Some((mut t, v)) = crate::read::sides(&a[0].to_string().replace("==", "=")) else { return Ok(None) };
+    let mut get = |x, y| t.remove(&(x, y)).unwrap_or_else(Rat::zero);
+    let (p, b, q, c) = (get(2, 0), get(1, 1), get(0, 2), -get(0, 0));
+    if !t.is_empty() || p.is_zero() || q.is_zero() || &b * &b != &Rat::frac(4, 1) * &(&p * &q) { return Ok(None) }
+    // q/p = (b/2p)^2, so p (x + b/(2 p) y)^2 = c
+    let r = &b / &(&Rat::frac(2, 1) * &p);
+    let (one, two) = (r.den().clone(), r.num().clone());
+    let square = &(&c / &p) * &Rat::from(&one * &one);
+    let inner = terms(&[(one.clone(), &v[0].to_string()), (two.clone(), &v[1].to_string())]);
+    let Some(root) = rational_root(&square).filter(Rat::is_int) else {
+        let why = if square.is_neg() { "a square is never negative" } else { "that is no square of a whole number" };
+        return findings("IntegerSolutions", a, format!("There is no solution in whole numbers: ({inner})^2 would have to be {square}, and {why}"), vec![("Number of solutions", Expr::from(0))]).map(Some);
+    };
+    let both = [(v[0].clone(), Rat::from(one)), (v[1].clone(), Rat::from(two))];
+    if root.is_zero() { return line(cx, a, &both, &root, least).map(Some) }
+    let mut says = vec![];
+    for r in [root.clone(), -&root] {
+        let quod_area::Out::Done(e) = line(cx, a, &both, &r, least)? else { return Ok(None) };
+        let t = e.at(1).and_then(|l| l.at(0)).and_then(|r| r.at(1)).and_then(|t| t.as_str().map(String::from)).unwrap_or_default();
+        says.push(format!("If it is {r}: {}", t.replacen("There ", "there ", 1)));
+    }
+    findings("IntegerSolutions", a, format!("{inner} has to be {root} or -{root}"), vec![("First case", s(says.remove(0))), ("Second case", s(says.remove(0)))]).map(Some)
+}
+/// Whole points of a curve of degree three: found up to a limit, and said so
+fn cubic(cx: &mut Cx, a: &[Expr], c: &Expr, [x, y]: [&Expr; 2], least: Option<i64>) -> R {
+    const MOST: i64 = 100_000;
+    let Some(mut v) = crate::elliptic::whole_points(cx, c, MOST)? else { return cx.refuse(No::Unsupported, NONE) };
+    if let Some(l) = least { v.retain(|p| p.0 >= i(l) && p.1 >= i(l)) }
+    cx.incomplete();
+    let n = v.len();
+    let kind = name(a[1].as_str().unwrap_or("any"));
+    let says = match n {
+        0 => format!("No solution in {kind} was found with {x} up to {MOST}. That is no proof that there is none"),
+        1..=8 => format!("With {x} up to {MOST} there {} in {kind}: {}. Whether there are more beyond is not settled here", if n == 1 { "is one solution".into() } else { format!("are {n} solutions") }, v.iter().map(|p| format!("{x} = {}, {y} = {}", p.0, p.1)).collect::<Vec<_>>().join("; ")),
+        _ => format!("With {x} up to {MOST} there are {n} solutions in {kind}. Whether there are more beyond is not settled here"),
+    };
+    findings("IntegerSolutions", a, says, vec![(if y.to_string() < x.to_string() { "Found, the one with the cube first" } else { "Found" }, Expr::list(v.iter().map(pair).collect()))])
 }
 fn name(sign: &str) -> &'static str {
     match sign { "positive" => "positive whole numbers", "nonnegative" => "whole numbers from 0 on", _ => "whole numbers" }

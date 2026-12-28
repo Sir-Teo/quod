@@ -82,6 +82,21 @@ pub fn check(cx: &mut Cx, a: &[Expr]) -> R {
         }
     }
 }
+/// How often a number has to be added to itself, or in a set without 0 multiplied, until 0 or 1 comes out
+pub fn order(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some(n), Some(set)) = (a[0].as_i64(), a[1].as_str()) else { return cx.refuse(No::Input, "Name a whole number and a set of numbers") };
+    let way = ["addition", "multiplication"].into_iter().find(|w| fails(set, w).is_none());
+    let Some(way) = way else { return cx.refuse(No::Undefined, quod_area::say!("The {set} are a group neither with addition nor with multiplication, so nothing in them has an order", set = set.to_string())) };
+    if set == "even integers" && n % 2 != 0 || set.starts_with("positive") && n < 1 || set.contains("without 0") && n == 0 { return cx.refuse(No::Input, quod_area::say!("{n} is not one of the {set}", n, set = set.to_string())) }
+    let k = match (way, n) { ("addition", 0) | ("multiplication", 1) => Some(1), ("multiplication", -1) => Some(2), _ => None };
+    match (k, way) {
+        (Some(_), "addition") => cx.note("With addition: 0 is there after one step"),
+        (Some(k), _) => cx.note(quod_area::say!("With multiplication: the first power that is 1 has the exponent {k}", k)),
+        (_, "addition") => cx.note(quod_area::say!("With addition: {n} taken once, twice, three times and so on is never 0", n)),
+        _ => cx.note(quod_area::say!("With multiplication: no power of {n} from the first on is 1", n)),
+    }
+    done(k.map_or(Expr::sym("Infinity"), int))
+}
 /// A list of whole numbers with i, as pairs.
 fn numbers(e: &Expr) -> Option<Vec<(i64, i64)>> {
     let one = |x: &Expr| -> Option<(i64, i64)> {
@@ -106,20 +121,24 @@ pub fn read_elements(t: &str) -> Option<Expr> {
 pub fn finite(cx: &mut Cx, a: &[Expr]) -> R {
     let (Some(mut v), way) = (numbers(&a[0]), a[1].as_str().unwrap_or("")) else { return cx.refuse(No::Input, "Give a list of whole numbers, such as {1, 3, 5, 7}") };
     let m = match a[2].as_i64() { Some(m) if m > 0 => m, Some(_) => return cx.refuse(No::Input, "A modulus is a whole number from 1 on"), None => 0 };
-    if way != "addition" && way != "multiplication" { return cx.refuse(No::Unsupported, "Finite sets are tried with addition and multiplication here") }
+    if way == "division" { return cx.refuse(No::Unsupported, "Finite sets are tried with addition, subtraction and multiplication here") }
     let norm = |(a, b): (i64, i64)| if m > 0 { (a.rem_euclid(m), b.rem_euclid(m)) } else { (a, b) };
     v = v.into_iter().map(norm).collect();
     cx.spend((v.len().pow(3)) as u64 * 4)?;
-    let by = |(a, b): (i64, i64), (c, d): (i64, i64)| norm(if way == "addition" { (a + c, b + d) } else { (a * c - b * d, a * d + b * c) });
+    let by = |(a, b): (i64, i64), (c, d): (i64, i64)| norm(if way == "addition" { (a + c, b + d) } else if way == "subtraction" { (a - c, b - d) } else { (a * c - b * d, a * d + b * c) });
     let show = |(a, b): (i64, i64)| match (a, b) { (a, 0) => a.to_string(), (0, 1) => "i".into(), (0, -1) => "-i".into(), (0, b) => format!("{b} i"), (a, b) => format!("{a} + {b} i") };
-    let sign = if way == "addition" { "+" } else { "·" };
+    let sign = match way { "addition" => "+", "subtraction" => "−", _ => "·" };
     let tail = if m > 0 { format!(" modulo {m}") } else { String::new() };
     let no = |why: String, rule_: &str| findings("FiniteSetGroup", a, format!("No: {why}"), vec![("Group", Expr::bool(false)), ("The rule that fails", text(rule_))]);
     for x in &v { for y in &v { let z = by(*x, *y); if !v.contains(&z) { return no(format!("{} {sign} {} = {}{tail} is not in the set", show(*x), show(*y), show(z)), "the result stays in the set") } } }
+    // Sums and products of numbers, also modulo m, need no brackets; differences do
+    if way == "subtraction" { for x in &v { for y in &v { for z in &v {
+        let (l, r) = (by(by(*x, *y), *z), by(*x, by(*y, *z)));
+        if l != r { return no(format!("({x} − {y}) − {z} = {l}, but {x} − ({y} − {z}) = {r}{tail}", x = show(*x), y = show(*y), z = show(*z), l = show(l), r = show(r)), "brackets do not matter") }
+    } } } }
     let Some(e) = v.iter().find(|e| v.iter().all(|x| by(**e, *x) == *x)) else { return no("no element leaves all others as they are".into(), "there is a neutral element") };
     let mut pairs = vec![];
     for x in &v { match v.iter().position(|y| by(*x, *y) == *e) { Some(k) => if v[..=k].contains(x) { pairs.push(format!("{} and {}", show(*x), show(v[k]))) }, None => return no(format!("{} has no inverse{tail}", show(*x)), "every element has an inverse") } }
-    // Sums and products of numbers, also modulo m, need no brackets
     let at = |x: (i64, i64)| { let k = v.iter().position(|y| *y == x).unwrap_or(0); let e = v.iter().position(|y| y == e).unwrap_or(0); if k == e { 0 } else if k < e { k + 1 } else { k } };
     let n = v.len();
     let mut mul = vec![0u16; n * n];
