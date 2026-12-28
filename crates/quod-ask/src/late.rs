@@ -879,6 +879,10 @@ const SAME: &[(&str, &str, &str)] = &[
     ("(what) (are) (the) (all) common factors|divisors of|for # and|,|& #", "factors of GCD[$1, $2]", "The common factors are the factors of the greatest one"),
     ("(what) (is) (the) (average|mean) (of) # and # weighted|weighted-by|with-weights (by|with) # and #", "weighted average of $1, $2 with weights $3, $4", ""),
     ("(a|the|my) coin (is|was) flipped|tossed|thrown # times (and|,) (it) shows|lands|gives|came|had|has (up) (on) # heads|tails (,) (is) (it) (the|this|that) (coin) fair (or) (biased)", "$2 heads in $1 flips is the coin fair", ""),
+    ("(a) * converted|scored|got|hit|won|passed|succeeded (in) # of|out-of # (,) (and|but) (b) * converted|scored|got|hit|won|passed|succeeded (in) # of|out-of # (,|.) (which|who) (one) (is|was|does|did) (better|best)", "$2 of $3 vs $5 of $6", "More is taken as better, and the question is whether the difference is more than chance"),
+    ("(split|divide|put|sort) (a) (class) (of) # * into|in groups|teams|rows of #", "$1 divided by $3 with a remainder", "The whole number says how many are full, and the remainder who is left over"),
+    ("(where) (do|does) (the) circle|line|parabola|ellipse|curve * and|with (the) circle|line|parabola|ellipse|curve * intersect|meet|cross|touch", "intersection of $1 and $2", ""),
+    ("# db (+|plus) # db", "add $1 dB and $2 dB together", "Taken as two sounds at once. Two gains one behind the other simply add up in decibels"),
     ("(which) (one) (is) better (,|:) # of|out-of # or|vs|versus|against # of|out-of #", "$1 of $2 vs $3 of $4", "More is taken as better, and the question is whether the difference is more than chance"),
     ("order of * on a|the rubik's|rubiks|rubik cube", "order of $1 on a cube", ""),
     ("rotate * by # degrees around|about the * axis (,) (with) (a|as) quaternion", "rotate $1 by $2 degrees about the $3-axis", "A quaternion q turns v into q v q^-1, which is the same turn"),
@@ -891,6 +895,13 @@ fn same(t: &str) -> Option<Said> {
     let number = |x: &str| x.trim().trim_end_matches('%').parse::<f64>().is_ok();
     // The name of a button on every pocket calculator, and no product of letters
     if let Some((a, b)) = ["nPr(", "nCr("].iter().find_map(|f| t.strip_prefix(f)).and_then(|r| r.strip_suffix(')')).and_then(|r| r.split_once(',')).filter(|(a, b)| number(a) && number(b)) { return same(&format!("{} {} {}", &t[..3], a.trim(), b.trim())) }
+    // Z6 is written with a line below as well
+    if let Some(w) = t.split(' ').find(|w| w.len() > 1 && w.len() < 7 && w.starts_with(['Z', 'z']) && w[1..].bytes().all(|b| b.is_ascii_digit())).filter(|_| t.split(' ').any(|w| matches!(w, "field" | "ring" | "group" | "domain"))) { return Some((t.replacen(w, &format!("Z_{}", &w[1..]), 1), None)) }
+    // "xy=1, yz=1": two letters in a row that come again elsewhere are products, and no names
+    let pairs: Vec<&str> = t.split(',').map(str::trim).filter_map(|e| e.split_once('=')).filter(|(a, b)| number(b) && a.trim().len() == 2 && a.trim().bytes().all(|c| c.is_ascii_lowercase())).map(|x| x.0.trim()).collect();
+    if pairs.len() > 1 && pairs.len() == t.split(',').count() && pairs.iter().all(|p| pairs.iter().any(|q| p != q && p.chars().any(|c| q.contains(c)))) { return Some((format!("solve {t}"), Some("Two letters side by side are multiplied".into()))) }
+    // "The sum of C(n, k) for k from 0 to n is 2^n" says something, and nothing is to be added up to C(n, k)
+    if let Some((sum, is)) = t.strip_prefix("the sum of ").filter(|r| r.contains(" from ")).and_then(|r| r.split_once(" is ")).filter(|(_, b)| !b.contains(' ') && b.contains(|c: char| c.is_ascii_digit())) { return Some((format!("sum of {sum}"), Some(format!("Compare it with {is}, which was said to be the same")))) }
     // Units of today come before old ones of the same name
     if let Some(c) = fits(t, "how many * (are|is|equal|equals) (there) (in) # *").into_iter().find(|c| number(c[1]) && [c[0], c[2]].iter().all(|u| quod_area::unit::unit(u).is_some() || matches!(*u, "degrees" | "radians" | "degree" | "radian"))) { return Some((format!("{} {} in {}", c[1], c[2], c[0]), None)) }
     SAME.iter().find_map(|(p, to, note)| {
@@ -994,7 +1005,7 @@ mod tests {
         }
         for (q, a) in [
             ("permutations of 5 things taken 3", "ordered choices of 3 from 5"), ("nPr(5, 3)", "ordered choices of 3 from 5"), ("how many grams in 3 ounces", "3 ounces in grams"), ("how many radians is 120 degrees", "120 degrees in radians"), ("multiply (x+2)(x-3)", "expand (x+2)(x-3)"),
-            ("common factors of 24 and 36", "factors of 12"), ("3 permutations of 5", "ordered choices of 3 from 5"), ("average of 80 and 90 weighted 2 and 3", "weighted average of 80, 90 with weights 2, 3"), ("coin is flipped 10 times and shows 9 heads is it fair", "9 heads in 10 flips is the coin fair"),
+            ("common factors of 24 and 36", "factors of 12"), ("is Z6 a field", "is Z_6 a field"), ("xy=1, yz=1, xz=1", "solve xy=1, yz=1, xz=1"), ("split 23 pupils into groups of 4", "23 divided by 4 with a remainder"), ("10 dB + 10 dB", "add 10 dB and 10 dB together"), ("3 permutations of 5", "ordered choices of 3 from 5"), ("average of 80 and 90 weighted 2 and 3", "weighted average of 80, 90 with weights 2, 3"), ("coin is flipped 10 times and shows 9 heads is it fair", "9 heads in 10 flips is the coin fair"),
             ("845 : 7 schriftlich", "german long division of 845 : 7"), ("long division 845/7", "long division 845 : 7"), ("V1 a b 9; R1 a b 3", "solve the circuit V1 a 0 9; R1 a 0 3"), ("V1 in 0 9; R1 in 0 3", "solve the circuit V1 in 0 9; R1 in 0 3"),
             ("is 4 invertible mod 6", "are 4 and 6 coprime"), ("lim x->0 sin(x)/x = 1", "lim x->0 sin(x)/x"), ("mtbf for 5 units running 1000 hours with 2 failures", "mtbf with 2 failures in 5000 hours"), ("rc circuit 1k 1uF 5V", "RC time constant 1 kohm 1uF"),
             ("draw a figure eight curve", "draw a lemniscate"), ("map scale of 1:25000 and 6 cm on the map how many m", "6 cm * 25000 in m"), ("R1=10 R2=20 R3=30 in series", "10 ohm, 20 ohm, 30 ohm resistors in series"), ("C1 = 4 uF, C2 = 12 uF in series", "4 uF, 12 uF capacitors in series"),

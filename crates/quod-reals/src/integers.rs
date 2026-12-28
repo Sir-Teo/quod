@@ -362,8 +362,12 @@ fn two_var(p: &Poly, i: usize, j: usize, depth: u32) -> Res<Option<Set>> {
         let g = &(&b * &d) - &(&two * &(&a * &e));
         let h = &(&d * &d) - &(&four * &(&a * &f));
         if g.is_zero() {
+            // A square is never below zero
+            if h.is_neg() {
+                return Ok(Some(out));
+            }
             let s = h.root(2);
-            if !h.is_neg() && &s * &s == h {
+            if &s * &s == h {
                 for s in [s.clone(), -&s] {
                     let l = Poly::var(i).scale(&Rat::from(&two * &a)).add(&Poly::var(j).scale(&Rat::from(b.clone()))).add(&Poly::constant(Rat::from(&d - &s)));
                     if let Some(v) = line(&integral(&l), i, j)? {

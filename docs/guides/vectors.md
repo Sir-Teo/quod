@@ -76,6 +76,7 @@ properties of {{2, 1}, {1, 2}}
 - MatrixProperties
 - InvertibleMatrixQ
 - OrthogonalMatrixQ
+- RotationMatrixQ
 - SingularValues
 
 Solving, inverses and eigenvalues are in [Matrices](guide:matrices).
