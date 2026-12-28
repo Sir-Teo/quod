@@ -186,13 +186,15 @@ fn clock(s: &Story) -> Option<Out> {
     match (way, speed) { (None, None) => {} (Some(d), Some(v)) => { let t = &d.v / &v.v; steps.push((v.said.clone(), format!("{} / {} = {}", show.text(&d.v, &d.u), show.text(&v.v, &v.u), show.text(&t, &one("s"))))); sum = &sum + &t } _ => return None }
     // From the time of leaving to that of coming, or back
     let ends = |w: &str| is(w, "arrive arrives end ends finish finished over ready done back there home land lands reach reaches") ;
-    let starts = |w: &str| is(w, "ago leave leaves start starts set begin begins depart go get put wake");
+    let gone = s.ask.says("go out") || s.ask.says("burn out");
+    let ends = |w: &str| ends(w) || gone && w == "go";
+    let starts = |w: &str| !(gone && w == "go") && is(w, "ago leave leaves start starts set begin begins depart go get put wake");
     // Whoever leaves home does not come there
     let leaves = s.ask.has("leave go");
     let ends = |w: &str| ends(w) && !(leaves && w == "home");
     let (to_end, to_start) = (s.ask.words.iter().any(|w| ends(w)), s.ask.words.iter().any(|w| starts(w)));
     if s.ask.has("ago") && !is(a.verb, "show be") { return None }
-    let by_start = is(a.verb, "leave start begin go depart drive travel put fall set ride run walk fly open come take begin fly");
+    let by_start = gone && a.has("light lit") || is(a.verb, "leave start begin go depart drive travel put fall set ride run walk fly open come take begin fly");
     let forward = match (to_end, to_start) { (true, false) => by_start || !a.has("be there arrive arrives arrived until by"), (false, true) => false, _ => return None };
     // "School begins at 8": one has to be there before
     if to_end && !forward { return None }
@@ -559,7 +561,8 @@ fn relations(s: &Story) -> Option<Out> {
     let speaks = |l: &String| s.ask.label.contains(l) || l == "me" && s.ask.has("i me") || s.ask.u.as_ref() == Some(&one(l));
     // The name of a fact: the one word of it that other facts or the question know as well, else its only name
     let of = |f: &Fact| -> Option<Option<String>> {
-        let own: Vec<&String> = f.label.iter().filter(|l| !f.u.contains_key(*l) || f.rel != 0).collect();
+        let named = f.label.iter().any(|l| !f.u.contains_key(l) && speaks(l));
+        let own: Vec<&String> = f.label.iter().filter(|l| !f.u.contains_key(*l) || f.rel != 0 && !named).collect();
         let known: Vec<&&String> = own.iter().filter(|l| speaks(l) || s.facts.iter().any(|g| !std::ptr::eq(g, f) && (g.than.contains(l) || g.label.contains(l) && !g.u.contains_key(**l)))).collect();
         if own.is_empty() && f.words.first().is_some_and(|w| w == "i") { return Some(Some("me".into())) }
         match (&known[..], &own[..]) { ([n], _) => Some(Some(n.to_string())), ([], [n]) => Some(Some(n.to_string())), ([], []) => Some(None), _ => None }

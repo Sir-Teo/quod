@@ -6,7 +6,7 @@ use super::solve::{num, thing, Out, Show};
 use quod_num::Rat;
 
 type Steps = Vec<(String, String)>;
-pub const WAYS: &[(&str, fn(&Story) -> Option<Out>)] = &[("further", further), ("missing", missing), ("spent", spent), ("ratio", ratio), ("born", born), ("speed", speed), ("cheaper by", saving), ("week", week), ("lasts", lasts), ("out of", out_of), ("basket", basket), ("break even", even), ("tare", tare), ("lawn", lawn), ("two parts", parts), ("trips", trips), ("crew", crew), ("fewer", fewer), ("offer", offer), ("catch up", catch_up), ("absent", absent), ("per one", per_one), ("packs", packs), ("votes", votes), ("commission", commission), ("late", late), ("margin", margin), ("every so often", nth), ("lengths", lengths), ("before", before), ("path", path), ("still to pay", still), ("third piece", third), ("of them", of_them), ("times", times), ("ago", ago), ("pile", pile), ("both kinds", both_kinds), ("whole box", whole_box), ("fewer than", other_way), ("part asked", part_asked), ("shift", shift), ("trade", trade), ("window", window), ("second", second), ("gap", gap), ("rest of", rest_of), ("clocked", clocked), ("laps", laps), ("today", today)];
+pub const WAYS: &[(&str, fn(&Story) -> Option<Out>)] = &[("further", further), ("missing", missing), ("spent", spent), ("ratio", ratio), ("born", born), ("speed", speed), ("cheaper by", saving), ("week", week), ("lasts", lasts), ("out of", out_of), ("basket", basket), ("break even", even), ("tare", tare), ("lawn", lawn), ("two parts", parts), ("trips", trips), ("crew", crew), ("fewer", fewer), ("offer", offer), ("catch up", catch_up), ("absent", absent), ("per one", per_one), ("packs", packs), ("votes", votes), ("commission", commission), ("late", late), ("margin", margin), ("every so often", nth), ("lengths", lengths), ("before", before), ("path", path), ("still to pay", still), ("third piece", third), ("of them", of_them), ("times", times), ("ago", ago), ("pile", pile), ("both kinds", both_kinds), ("whole box", whole_box), ("fewer than", other_way), ("part asked", part_asked), ("shift", shift), ("trade", trade), ("window", window), ("second", second), ("gap", gap), ("rest of", rest_of), ("clocked", clocked), ("laps", laps), ("today", today), ("room for", room_for), ("part of pay", part_of_pay), ("whole number", whole_number), ("daily", daily)];
 
 fn out(v: Rat, u: Units, title: &str, steps: Steps) -> Option<Out> {
     (!v.is_neg() && !v.is_zero()).then(|| Out { v, u, title: title.into(), steps, notes: vec![], round: 0 })
@@ -502,7 +502,7 @@ fn part_asked(s: &Story) -> Option<Out> {
     let of = |w: &str| super::parse::verb(w) == Some(b.verb);
     let said = b.verb != "be" && !b.verb.is_empty() && s.ask.words.iter().any(|w| of(w)) && s.ask.u.as_ref() == Some(&a.u);
     let named = b.verb == "be" && b.said.contains("of them") && s.ask.noun.as_ref().is_some_and(|n| b.label.contains(n) && !a.u.contains_key(n));
-    if !(said || named) { return None }
+    if !(said || named) || a.verb == "hold" { return None }
     let v = &a.v * &b.v;
     let u = if named { one(s.ask.noun.as_ref()?) } else { a.u.clone() };
     let show = Show(s);
@@ -547,13 +547,13 @@ fn second(s: &Story) -> Option<Out> {
 }
 /// Room for 250 and 183 are there, 280 to pay and 135 saved, 400 km to go and 275 driven: what is still to come
 fn gap(s: &Story) -> Option<Out> {
-    if !(s.ask.says("how many more can") || s.ask.says("still need") || s.ask.says("still have to") || s.ask.says("still has to") || s.ask.says("still to")) || s.facts.len() < 2 || s.facts.len() > 5 || s.ask.has("each every per day week month") { return None }
-    let whole = |f: &Fact| f.verb == "cost" || f.verb == "be" && f.has("room space whole entire total trip way route distance long capacity");
-    let (all, done): (Vec<&Fact>, Vec<&Fact>) = s.facts.iter().partition(|f| whole(f));
+    if !(s.ask.says("how many more can") || s.ask.says("still need") || s.ask.says("still have to") || s.ask.says("still has to") || s.ask.says("still to") || s.ask.says("to the finish") || s.ask.says("to the end")) || s.facts.len() < 2 || s.facts.len() > 5 || s.ask.has("each every per day week month") { return None }
+    let whole = |f: &Fact| f.verb == "cost" || f.verb == "be" && f.has("room space whole entire total trip way route distance long capacity") || is(f.verb, "run walk ride cycle") && f.has("race marathon course");
+    let (all, done): (Vec<&Fact>, Vec<&Fact>) = s.facts.iter().partition(|f| whole(f) && !f.has("done covered"));
     let ([w], false) = (&all[..], done.is_empty()) else { return None };
     let u = &w.u;
     if u.is_empty() || !plain(w) || w.asks || s.ask.u.as_ref().is_some_and(|a| a != u && s.ask.or.as_ref() != Some(u)) { return None }
-    if !done.iter().all(|f| plain(f) && !f.asks && (f.u == *u || f.u.is_empty() && thing(u).is_some()) && is(f.verb, "save drive walk ride cycle hike run come arrive enter pay read") && !f.has("not")) { return None }
+    if !done.iter().all(|f| plain(f) && !f.asks && (f.u == *u || f.u.is_empty() && thing(u).is_some()) && (is(f.verb, "save drive walk ride cycle hike run come arrive enter pay read") || f.has("done covered")) && !f.has("not")) { return None }
     let sum = done.iter().fold(Rat::zero(), |x, f| &x + &f.v);
     let v = &w.v - &sum;
     let show = Show(s);
@@ -610,4 +610,40 @@ fn today(s: &Story) -> Option<Out> {
     let v = if b.rel > 0 { &a.v + &b.v } else { &a.v - &b.v };
     let show = Show(s);
     out(v.clone(), a.u.clone(), "Result", vec![(both(a, b), format!("{} {} {} = {}", num(&a.v), if b.rel > 0 { "+" } else { "−" }, num(&b.v), show.text(&v, &a.u)))])
+}
+/// 54 seats in a coach, four in a tent: how many for 171
+fn room_for(s: &Story) -> Option<Out> {
+    let [a, b] = &s.facts[..] else { return None };
+    let n = s.ask.noun.as_ref()?;
+    let who = |u: &Units| thing(u).is_some_and(|w| is(w, "person friend child man woman boy girl pupil student passenger visitor guest scout tourist fan spectator player member employee worker"));
+    let holds = a.u == one("seat") && a.verb == "be" || is(a.verb, "sleep seat hold carry take") && (a.u.is_empty() || who(&a.u));
+    if a.kind != Kind::Amount || a.link.is_some() || a.rel != 0 || a.asks || !holds || a.soft.as_ref() != Some(n) || !plain(b) || !who(&b.u) || !s.ask.has("need needs needed required necessary") || !s.ask.has("many") || a.v.is_zero() || b.has("already") { return None }
+    let v = &b.v / &a.v;
+    Some(Out { round: 1, ..out(v.clone(), one(n), "Needed", vec![(both(a, b), format!("{} / {} = {}", num(&b.v), num(&a.v), num(&v)))])? })
+}
+/// 650 of rent, and 2600 are earned
+fn part_of_pay(s: &Story) -> Option<Out> {
+    let [a, b] = &s.facts[..] else { return None };
+    let pay = "salary income pay wage wages earnings";
+    let (r, e) = if b.verb == "earn" || b.has(pay) { (a, b) } else { (b, a) };
+    if !money(r) || !money(e) || r.asks || e.asks || !(e.verb == "earn" || e.has(pay)) || r.verb == "earn" || r.has(pay) || !r.has("rent food travel savings insurance") || s.ask.noun.as_deref() != Some("percent") || !s.ask.has(pay) || !shares(r, &s.ask.words) || s.ask.has("left more not") || r.v > e.v { return None }
+    let v = &r.v / &e.v;
+    out(v.clone(), one("%"), "Share", vec![(both(r, e), format!("{} / {} = {}", num(&r.v), num(&e.v), num(&v)))])
+}
+/// 40 minutes, 6 days a week: in so many weeks
+fn daily(s: &Story) -> Option<Out> {
+    let [t, d, w] = &s.facts[..] else { return None };
+    let day = Rat::from(86400);
+    if !time(t) || t.u != one("s") || t.asks || t.v >= day || d.u != one("a day") || d.line != t.line || !w.asks || !time(w) || w.u != t.u || s.ask.u.as_ref() != Some(&t.u) || !(&w.v / &Rat::from(604800)).is_int() || !is(t.verb, "swim work run walk train read play practise practice study cycle ride sleep watch jog learn drive") { return None }
+    let n = &d.v * &(&w.v / &day);
+    let v = &t.v * &n;
+    let show = Show(s);
+    out(v.clone(), t.u.clone(), "Time", vec![(both(t, w), format!("{} × {} = {}", num(&n), show.text(&t.v, &t.u), show.text(&v, &t.u)))])
+}
+/// Three quarters of a number is 24
+fn whole_number(s: &Story) -> Option<Out> {
+    let [a, p] = &s.facts[..] else { return None };
+    if !plain(a) || !a.u.is_empty() || p.kind != Kind::Share || p.rel != 0 || a.said != p.said || a.verb != "be" || !p.said.contains("of a number is") && !p.said.contains("of a certain number is") || p.v.is_zero() || !s.ask.says("the number") || s.ask.words.len() > 4 || s.ask.not { return None }
+    let v = &a.v / &p.v;
+    out(v.clone(), Units::new(), "The number", vec![(a.said.clone(), format!("{} / {} = {}", num(&a.v), num(&p.v), num(&v)))])
 }

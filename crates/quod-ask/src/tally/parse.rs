@@ -155,6 +155,7 @@ fn bare() -> Fact {
 fn text(t: &[Token]) -> String {
     t.iter().fold(String::new(), |s, x| if s.is_empty() || matches!(x.t, Tok::Comma | Tok::Stop) { s + &x.raw } else { s + " " + &x.raw })
 }
+fn a_of(time: &Units) -> Units { join(&one("$"), time, -1) }
 /// Numbers with the things they count and with what each of them is for
 fn chunks(t: &[Token]) -> Option<Vec<(C, usize, usize)>> {
     let mut v: Vec<(C, usize, usize)> = vec![];
@@ -478,6 +479,26 @@ pub fn story(t: &[Token]) -> Option<Story> {
     if ask.has("pay cost") { for f in facts.iter_mut().filter(|f| f.verb == "be" && f.u == one("$") && !f.asks && f.has("voucher coupon")) { (f.verb, f.sign) = ("deduct", -1) } }
     // It loses a fifth of its value in the first year, and is asked for after one
     if ask.has("worth value") && facts.len() == 3 && facts[2].asks && facts[2].unit.as_ref().is_some_and(|u| u.size == facts[2].v) && facts[0].u == one("$") && facts[1].kind == Kind::Share && facts[1].has("first") && facts[1].per.is_none() && facts[1].label.iter().any(|l| facts[2].said.contains(l.as_str())) { facts.pop(); }
+    // A dog eats 350 g a day, a cat 80 g: a day too
+    for k in 1..facts.len() {
+        let (a, b) = (&facts[k - 1], &facts[k]);
+        if let Some(p) = a.per.clone().filter(|p| p.u == one("s") || p.u == one("month")) {
+            let same = a.line == b.line && a.verb == b.verb && is_in(a.verb, "eat drink use need take earn save produce make give") && b.kind == Kind::Amount && b.per.is_none() && b.link.is_none() && b.rel == 0 && !b.asks && join(&b.u, &p.u, -1) == a.u && !b.has("plus once first one another extra bonus");
+            if same { let f = &mut facts[k]; (f.v, f.u, f.per) = (&f.v / &p.size, join(&f.u, &p.u, -1), Some(p)) }
+        }
+        // 12 euros a month come in, and 7.50 go out
+        let (a, b) = (&facts[k - 1], &facts[k]);
+        if let Some(p) = a.per.clone().filter(|p| p.u == one("s") || p.u == one("month")) {
+            if a.line == b.line && is_in(a.verb, "get earn") && b.verb == "spend" && b.is_amount() && b.per.is_none() && b.link.is_none() && b.rel == 0 && (b.u.is_empty() && a.u.contains_key("$") || join(&b.u, &p.u, -1) == a.u) && !b.has("once first") && ask.has("year week month save") { let f = &mut facts[k]; (f.v, f.u, f.per) = (&f.v / &p.size, a_of(&p.u), Some(p)) }
+        }
+    }
+    // Two trucks carry 7.5 and 12 tonnes: the two are those that are listed
+    if ask.has("together altogether total") && facts.len() > 1 && facts.iter().all(|f| f.is_amount() && f.line == facts[0].line && f.u == facts[0].u && !f.asks) && facts[0].link.as_ref().is_some_and(|l| l.0 == Rat::from(facts.len() as i64)) && facts[1..].iter().all(|f| f.link.is_none()) { facts[0].link = None; if ask.u.is_none() { ask.u = Some(facts[0].u.clone()) } }
+    // A printer costs 89 euros and a cartridge 24
+    for k in 1..facts.len() {
+        let (a, b) = (&facts[k - 1], &facts[k]);
+        if a.soft.is_some() && a.verb == "cost" && b.verb == "cost" && a.line == b.line && a.u == one("$") && b.u == a.u && b.soft.is_none() && b.link.is_none() && b.rel == 0 && !b.asks && b.label.len() == 1 && ["a ", "an ", "one "].iter().any(|x| b.said.starts_with(x)) { let n = b.label[0].clone(); facts[k].soft = Some(n) }
+    }
     // Snow that falls makes the snow deeper
     if facts.first().is_some_and(|f| f.verb == "snow" && f.u == one("m")) { for f in facts.iter_mut().filter(|f| f.verb == "fall") { f.sign = 1 } }
     // What is read is not left to be read
@@ -1005,6 +1026,7 @@ fn asked(l: &[Token], said: String) -> Option<Ask> {
         ("when", _) => { a.u = Some(one("s")); a.or = Some(one("month")) }
         _ => {}
     }
+    if a.u.is_none() && (a.says("get back") || a.says("gets back")) { a.u = Some(one("$")) }
     if a.u.is_none() && a.says("the time of") { a.u = Some(one("s")) }
     if a.u.is_none() && a.has("weigh") { a.u = Some(one("kg")) }
     if a.u.is_none() { for (n, k) in [("perimeter", 1), ("area", 2), ("volume", 3)] { if a.has(n) { a.u = Some(Units::from([("m".into(), k)])) } } }

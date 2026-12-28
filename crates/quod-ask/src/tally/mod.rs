@@ -31,7 +31,7 @@ fn spoken(t: &str) -> String {
         (" and the same way back", " and back"), (" and the way back", " and back"), (" km home", " km back"), (" and back home", " and back"), (" and home again", " and back"), (" every day from monday to friday", " 5 days a week"), (" from monday to friday", " 5 days a week"),
         (" if it sells all of them", ""), (" if he sells all of them", ""), (" if she sells all of them", ""), (" if they are all sold", ""), (" if all of them are sold", ""), (" and do not come", ""), (" and don't come", ""), (" and cannot come", ""), (" and can't come", ""),
         (" per m2", " per square metre"), (" per m²", " per square metre"), (" per m3", " per cubic metre"), (" per m³", " per cubic metre"),
-        (" ice cream", " ice-cream"), (" right away", ""), (" an hour of parking", " parking for one hour"), (" is on page 1", " has read pages 1"), (" is on page ", " has read pages "), (" about ", " \u{1}"), (" approximately ", " \u{1}"), (" roughly ", " \u{1}"), (" that is \u{1}", " that is "),
+        (" ice cream", " ice-cream"), (" right away", ""), (" per week?", " a week?"), (" an hour of parking", " parking for one hour"), (" is on page 1", " has read pages 1"), (" is on page ", " has read pages "), (" about ", " \u{1}"), (" approximately ", " \u{1}"), (" roughly ", " \u{1}"), (" that is \u{1}", " that is "),
     ] {
         while let Some(k) = t.to_lowercase().find(a).filter(|k| t.is_char_boundary(*k) && t.is_char_boundary(k + a.len())) { t.replace_range(k..k + a.len(), b) }
     }
@@ -48,9 +48,26 @@ fn spoken(t: &str) -> String {
         }
     }
     // "A litre of milk costs 1.15": the price is for one
-    for (a, b) in [("a litre of ", "1 litre of "), ("a liter of ", "1 liter of "), ("a kilo of ", "1 kilo of "), ("a metre of ", "1 metre of "), ("a pound of ", "1 pound of ")] {
+    for (a, b) in [("a litre of ", "1 litre of "), ("a liter of ", "1 liter of "), ("a kilo of ", "1 kilo of "), ("a metre of ", "1 metre of "), ("a kilometre of ", "1 kilometre of "), ("a pound of ", "1 pound of ")] {
         if let Some(r) = t.to_lowercase().strip_prefix(&format!(" {a}")) { if r.split(' ').nth(1).is_some_and(|w| w == "costs") { t.replace_range(1..1 + a.len(), b) } }
     }
+    // "15 stickers more than Lucas", "every day but Sunday", and years that only say which of the two was first
+    let w: Vec<&str> = t.split(' ').collect();
+    let digits = |x: &str| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit());
+    if let Some(k) = (1..w.len().saturating_sub(3)).find(|k| digits(w[*k]) && matches!(w[k + 2], "more" | "fewer" | "less") && w[k + 3] == "than" && w[k + 1].ends_with('s') && lex::measure(&[w[k + 1]], false).is_none()) {
+        let mut w = w.clone();
+        w.swap(k + 1, k + 2);
+        t = w.join(" ");
+    }
+    for a in [" except ", " but ", " apart from ", " except for ", " except on "] {
+        for d in ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] {
+            let a = format!(" every day{a}{d}");
+            if let Some(k) = t.to_lowercase().find(&a).filter(|k| t.is_char_boundary(*k) && t.is_char_boundary(k + a.len())) { t.replace_range(k..k + a.len(), " 6 days a week") }
+        }
+    }
+    let w: Vec<&str> = t.split(' ').collect();
+    let years: Vec<usize> = (1..w.len()).filter(|k| w[k - 1].eq_ignore_ascii_case("in") && w[*k].len() == 4 && digits(w[*k]) && (w[*k].starts_with("19") || w[*k].starts_with("20"))).collect();
+    if let [a, b] = years[..] { if t.to_lowercase().contains("by what percent") && w[a] < w[b] { t = w.iter().enumerate().filter(|(k, _)| ![a, a - 1, b, b - 1].contains(k)).map(|x| *x.1).collect::<Vec<_>>().join(" ") } }
     // "About 80 cm" is 80 cm, and "about cats" is not
     let mut out = String::new();
     let parts: Vec<&str> = t.split('\u{1}').collect();
@@ -201,6 +218,8 @@ mod tests {
             ("I bought 3 T-shirts at 12 euros and got 6 euros off. What did I pay?", "30 euros"),
             ("Eva buys a coat for 119 euros with a 20 euro voucher. How much does she pay?", "99 euros"),
             ("Tim is 1.52 m tall and grew 6 cm last year. How tall was he a year ago?", "1.46 m"),
+            ("A candle burns for 6 hours. I light it at 18:30. When does it go out?", "0:30"),
+            ("Emma has 15 more stickers than Lucas. Lucas has 28 stickers. How many stickers does Emma have?", "43 stickers"),
             ("In a zoo there are 9 lions, that is 3 fewer than tigers. How many tigers are there?", "12 tigers"),
         ] {
             assert_eq!(read(q).map(|t| format!("{} {}", t.line, t.unit).trim().to_string()).as_deref(), Some(a), "{q}");
