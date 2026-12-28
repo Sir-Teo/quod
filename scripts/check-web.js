@@ -148,7 +148,7 @@ function look() {
     await p.keyboard.press('Enter');
     await answered(p, 'integrate x^2 sin x');
     const reached = [];
-    for (let i = 0; i < 60; i++) { await p.keyboard.press('Tab'); reached.push(await p.evaluate(() => (document.activeElement.getAttribute('aria-label') || document.activeElement.textContent || document.activeElement.tagName).trim())); }
+    for (let i = 0; i < 60; i++) { await p.keyboard.press('Tab'); reached.push(await p.evaluate(() => (document.activeElement.getAttribute('aria-label') || document.activeElement.textContent || document.activeElement.tagName).trim())); if (/more to copy and open$/.test(reached.at(-1))) await p.keyboard.press('Enter'); }
     for (const w of ['Compute', 'Copy the result as text', 'Copy the result as LaTeX', 'Show the first step', 'Zoom in']) if (!reached.some(r => r.startsWith(w))) fault('keyboard only', `${w} is not reached with Tab`);
     await p.focus('.more-steps button');
     await p.keyboard.press('Enter');
@@ -159,7 +159,7 @@ function look() {
     await p.focus('.qp canvas');
     await p.keyboard.press('+');
     await p.waitForFunction(b => document.querySelector('.qp canvas').toDataURL() !== b, before);
-    const [svg] = await Promise.all([p.waitForEvent('download'), p.click('button[aria-label^="Save this picture as an SVG"]')]);
+    const [svg] = await Promise.all([p.waitForEvent('download'), (async () => { await p.click('#part-graph .menu summary, #part-plot .menu summary'); await p.click('button[aria-label^="Save this picture as an SVG"]'); })()]);
     if (!fs.readFileSync(await svg.path(), 'utf8').startsWith('<svg')) fault('SVG', 'the file is not a drawing');
     const [png] = await Promise.all([p.waitForEvent('download'), p.click('.qp-bar button:has-text("Save image")')]);
     if (fs.readFileSync(await png.path()).subarray(1, 4).toString() !== 'PNG') fault('PNG', 'the file is not an image');
@@ -269,6 +269,14 @@ function look() {
     same('after a stop', await p.evaluate(() => document.querySelector('.result').textContent), '42');
   });
   await test('open in notebook', async () => {
+    const lies = () => p.evaluate(() => document.querySelector('#part-result .menu').open);
+    await p.click('#part-result .menu summary');
+    await p.keyboard.press('Escape');
+    same('Escape closes the menu', await lies(), false);
+    await p.click('#part-result .menu summary');
+    await p.click('main', { position: { x: 5, y: 400 } });
+    same('a click elsewhere closes the menu', await lies(), false);
+    await p.click('#part-result .menu summary');
     await p.click('#part-result a:has-text("Open in notebook")');
     await p.waitForSelector('html[data-ready]', { timeout: 60000 });
     await p.waitForFunction(() => /42/.test(document.body.textContent));

@@ -4,7 +4,7 @@
 .docs h1, .docs .lede, .docs .path, .docs .state, .docs .live, .docs main > p, .docs main > h2, .docs main > h3, .docs main > .names, .docs main > .items, .docs main > .example, .docs main > .on, .docs .tap { margin-left: var(--margin); max-width: var(--measure); }
 .docs .top { gap: 8px 28px; }
 .docs .top .brand { white-space: nowrap; }
-.docs .top nav { display: flex; gap: 0 22px; margin-left: auto; white-space: nowrap; }
+.docs .top nav { display: flex; gap: 0; margin-left: auto; white-space: nowrap; }
 .docs h1 { font-size: 34px; line-height: 1.2; overflow-wrap: anywhere; max-width: var(--measure); }
 .docs .lede { font-size: 18px; color: var(--ink); max-width: 62ch; }
 .docs code { font: .93em/1.45 var(--code); overflow-wrap: anywhere; }
@@ -133,8 +133,8 @@ details.more > ol { margin-top: 10px; }
 
 @media (max-width: 720px) {
   .docs .top { height: auto; flex-wrap: wrap; padding-top: 8px; padding-bottom: 6px; }
-  .docs .top nav { flex-wrap: wrap; margin-left: 0; order: 3; width: 100%; gap: 0 18px; }
-  .docs .top nav a { padding: 7px 0; }
+  .docs .top nav { flex-wrap: nowrap; margin-left: 0; order: 3; width: 100%; gap: 0; justify-content: space-between; margin-right: 0; }
+  .docs .top nav a { padding: 12px 0; font-size: min(14px, 4.05vw); }
   .docs .top #find { flex: 1 1 200px; }
   .docs h1 { font-size: 27px; }
   .top #found { left: auto; right: 0; }
