@@ -39,6 +39,7 @@ ambulance in mirror writing	MirrorWriting["ambulance"]
 draw a snowflake	SnowflakePicture[{{7/20, 11/50}, {3/5, 3/10}, {41/50, 4/25}}]	Its symmetry
 list the 17 wallpaper groups	WallpaperGroups[]	All of them drawn ; Which one is it?
 describe the wallpaper group p4g	WallpaperFacts["p4g"]	Picture
+difference between p3m1 and p31m	CompareWallpaperGroups["p3m1", "p31m"]	The first ; The second
 draw a wallpaper pattern with symmetry p4m	WallpaperPicture["p4m"]	What it has
 draw the 17 wallpaper groups	WallpaperGallery[{}]	Which one is it?
 which wallpaper group is this	WallpaperFinder[]	All of them drawn

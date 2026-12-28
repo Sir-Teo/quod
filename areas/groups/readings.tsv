@@ -115,6 +115,8 @@ how many abelian groups of order 72 are there	AbelianGroupsOfOrderCount[72]
 cayley table of Z3	CayleyTable[CyclicGroup[3]]	
 cayley graph of Z3	CayleyGraph[CyclicGroup[3]]	Average degree ; Diameter ; Edges ; In one piece ; Picture ; Vertices
 cycle index of S3	CycleIndexPolynomial[SymmetricGroup[3], a]	
+character table of S3	CharacterTable[SymmetricGroup[3]]	Classes ; The group
+character table of A5	CharacterTable[AlternatingGroup[5]]	Classes ; The group
 are the integers a group under multiplication	NumberSetGroup["integers", "multiplication"]	
 is Z a group under addition	NumberSetGroup["integers", "addition"]	
 do the nonzero real numbers form a group under multiplication	NumberSetGroup["real numbers without 0", "multiplication"]	
