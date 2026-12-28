@@ -94,6 +94,8 @@ pub fn read(t: &str) -> Option<Tale> {
     if DEEP.split(' ').filter(|w| !(plain && *w == "loan")).any(|w| low.split(|c: char| !c.is_alphanumeric()).any(|x| x == w)) || low.contains(" a die") || low.contains("through a ") || low.contains("half life") || low.contains("half-life") { return None }
     // "How long would a faster car need": how much faster is not said
     if low.rsplit(['.', ',']).next().is_some_and(|q| { let w: Vec<&str> = q.split_whitespace().collect(); w.windows(3).any(|x| matches!(x[0], "a" | "an" | "another") && x[1].ends_with("er") && lex::is(x[1], "faster slower bigger smaller larger heavier lighter longer shorter older younger cheaper stronger weaker taller better deeper wider") && x[2].chars().all(char::is_alphabetic)) }) { return None }
+    // Which teams are possible is a matter of choosing, and not of how many play at the same time
+    if ["teams are possible", "groups are possible", "committees are possible", "pairs are possible"].iter().any(|w| low.contains(w)) { return None }
     let words = lex::lex(&spoken(t))?;
     let s = parse::story(&words)?;
     // One number alone gives no other one, and nothing is divided by zero
@@ -232,6 +234,7 @@ mod tests {
             "Tim has 45 marbles. He gives 12 to Lea. How many does Lea have?", "A car drives 150 km in 2 hours. How long would a faster car need for 225 km?",
             "Rice costs 3.20 for 2 kg. Tickets cost 9 euros. What do 5 kg cost?", "A runner does 12 laps of 400 m. Every second one is free. How many km is that?",
             "Three pens and two pencils cost 5.20 euros. What does a pencil cost?", "8 chairs cost 360 euros. The first two are green. What do 5 chairs cost?",
+            "12 kids in teams of 5 how many teams are possible",
         ] {
             assert_eq!(read(q).map(|t| t.line), None, "{q}");
         }
