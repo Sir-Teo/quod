@@ -282,6 +282,6 @@ details.more > ol { margin-top: 10px; }
 }
 
 /* ---------- beside the notebook: the page alone with its search ---------- */
-.framed .top, .framed .bar nav, .framed #seek, .framed footer { display: none; }
+.framed .top, .framed body:not(:has(> .home)) .bar nav, .framed #seek, .framed footer { display: none; }
 .framed .bar { position: sticky; }
 .framed .bar.bar #find { display: block; flex: 1 0 100%; margin: 6px 0; }

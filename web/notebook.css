@@ -10,7 +10,7 @@
   --ui: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --book: "STIX Two Text", "Iowan Old Style", "Palatino Linotype", Palatino, Charter, "Bitstream Charter", Georgia, serif;
   --code: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
-  --math: "STIX Two Math", "Latin Modern Math", "Cambria Math", "Noto Sans Math", math, serif;
+  --math: "STIX Two Math", "Latin Modern Math", "Cambria Math", "DejaVu Math TeX Gyre", FreeSerif, "Noto Sans Math", math, serif;
   --left: 148px; --measure: 740px; --right: 56px; --keyboard: 0px; --dock: 0px; --palette: 0px;
 }
 :root[data-theme="dark"] {

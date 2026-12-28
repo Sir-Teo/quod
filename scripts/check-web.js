@@ -309,6 +309,8 @@ function look() {
   });
   await test('the notebook on a phone', async () => {
     const d = await open(360, 'light', {}, 'notebook.html');
+    // The first notebook runs as it opens; whoever works in it does so afterwards
+    await d.waitForFunction(() => !S.busy && !pumping);
     await d.evaluate(() => { edit({ op: 'remove', ids: [...S.order] }); document.activeElement.blur(); });
     // A cell is added, written with the keys of the row, and run, all by touch
     await d.tap('.tail button:text-is("Code")');
@@ -635,6 +637,15 @@ function look() {
     await side.locator('.go a[href*="notebook.html"]').first().click();
     await d.waitForFunction(n => S.order.length > n, before);
     await check(d, 'help beside the notebook');
+    // The first page of it has the ways to its parts; on the others the path at the top leads up
+    await d.keyboard.press('Escape');
+    await side.locator('.path a').first().click();
+    await side.locator('h1:text-is("Functions")').waitFor({ timeout: 20000 });
+    await d.locator('#about iframe').evaluate(f => { f.contentWindow.location.href = new URL('docs/index.html', location.href).href; });
+    await side.locator('h1:text-is("Documentation")').waitFor({ timeout: 20000 });
+    same('the parts of the documentation beside the notebook', await side.locator('.bar nav a').evaluateAll(l => l.filter(n => n.checkVisibility()).map(n => n.textContent).join()), 'Learn,Examples,Functions');
+    await side.locator('.bar nav a', { hasText: 'Learn' }).click();
+    await side.locator('h1:text-is("Learn")').waitFor({ timeout: 20000 });
     if (SHOTS) await d.screenshot({ path: path.join(SHOTS, 'docs-help.png') });
     await d.context().close();
   });

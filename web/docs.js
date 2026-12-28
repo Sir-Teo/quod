@@ -327,7 +327,7 @@ function find(text) {
   const icon = d => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg>`; return t.content.firstChild; };
   const button = (id, name, d) => { const b = el('button', { type: 'button', id, title: name }, icon(d)); b.setAttribute('aria-label', name); return b; };
   const LENS = 'M8.8 14a5.2 5.2 0 1 0 0-10.4a5.2 5.2 0 0 0 0 10.4M12.6 12.6l4 4';
-  const input = el('input', { type: 'search', id: 'find-q', autocomplete: 'off', spellcheck: false, placeholder: home ? 'Search: triangle, sort a list, Plot' : 'Search' });
+  const input = el('input', { type: 'search', id: 'find-q', autocomplete: 'off', spellcheck: false, placeholder: home ? 'Search: triangle, Plot' : 'Search' });
   input.setAttribute('autocapitalize', 'off');
   input.setAttribute('enterkeyhint', 'go');
   const list = el('ul', { id: 'found', hidden: true }), clear = button('find-clear', 'Clear the search', 'M5 5l10 10M15 5L5 15'), key = el('kbd', {}, '/');
