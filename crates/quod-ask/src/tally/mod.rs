@@ -1,0 +1,90 @@
+//! Stories in a few sentences as a tally: what there is, what one of each costs or holds, how it changes, and what is asked for.
+//!
+//! No reader here belongs to one kind of story. [`lex`] finds the numbers with their units, [`parse`] what each of them counts and
+//! which verb it stands with, and [`solve`] has a few ways of working, a product, a sum of changes, the way to a goal. A way counts
+//! only if it uses every number once and ends in the unit that was asked for. If two of them end in different numbers, none is right.
+mod lex;
+mod parse;
+mod solve;
+mod special;
+use quod_num::Rat;
+use solve::{num, Out, Show};
+
+pub struct Tale {
+    pub title: String,
+    pub value: Rat,
+    pub line: String,
+    pub unit: String,
+    pub steps: Vec<(String, String)>,
+    pub notes: Vec<String>,
+    pub read: String,
+}
+pub fn debug(t: &str) -> String {
+    let Some(t) = lex::lex(t) else { return "no words".into() };
+    let Some(s) = parse::story(&t) else { return format!("no story: {:?}", t.iter().map(|t| &t.t).collect::<Vec<_>>()) };
+    let mut o = String::new();
+    for f in &s.facts { o += &format!("  {:?} {} {:?} soft={:?} link={:?} verb={} sign={} rel={} than={:?} label={:?} asks={} [{}]\n", f.kind, f.v, f.u, f.soft, f.link, f.verb, f.sign, f.rel, f.than, f.label, f.asks, f.said) }
+    o += &format!("  ask u={:?} or={:?} noun={:?} label={:?}\n", s.ask.u, s.ask.or, s.ask.noun, s.ask.label);
+    o += &format!("  not={}\n", s.ask.not);
+    for (n, w) in ways() { if let Some(x) = w(&s) { o += &format!("  {n}: {} {:?} {:?}\n", x.v, x.u, x.steps) } }
+    o
+}
+type Way = fn(&parse::Story) -> Option<Out>;
+fn ways() -> Vec<(&'static str, Way)> {
+    let mut v: Vec<(&'static str, Way)> = vec![("chain", solve::chain), ("goal", solve::goal), ("state", solve::state)];
+    v.extend(special::WAYS.iter().copied());
+    v
+}
+pub fn read(t: &str) -> Option<Tale> {
+    if t.len() > 700 || t.split_whitespace().count() < 7 || t.contains(['=', '[', '{', '^', '\\']) { return None }
+    let s = parse::story(&lex::lex(t)?)?;
+    if s.facts.is_empty() { return None }
+    // What is not is known to one way of working only
+    let mut found: Vec<Out> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter_map(|(_, w)| w(&s)).collect();
+    let mut o = found.pop()?;
+    if found.iter().any(|x| x.v != o.v || x.u != o.u) { return None }
+    if let Some(x) = found.into_iter().next() { o = x }
+    let show = Show(&s);
+    // People and boxes come in whole numbers
+    if let (Some(n), false) = (solve::thing(&o.u).filter(|n| *n != "%"), o.v.is_int()) {
+        let fits = s.ask.has("can could") || s.ask.says("do i get") || s.ask.says("do you get") || s.ask.says("do we get");
+        let whole = Rat::from(o.v.floor());
+        if o.round != 0 && fits { o.notes.push(format!("{} fit exactly, so {} whole ones.", num(&o.v), num(&whole))); o.v = whole }
+        else if o.round != 0 { o.notes.push(format!("It would be {} exactly, so {} are needed.", num(&o.v), num(&(&whole + &Rat::one())))); o.v = &whole + &Rat::one() }
+        else if lex::is(n, "person child man woman boy girl pupil student guest passenger adult car ticket visitor animal") { return None }
+    }
+    Some(finish(o, &show, &s))
+}
+fn finish(mut o: Out, show: &Show, s: &parse::Story) -> Tale {
+    if o.u == lex::one("clock") {
+        let line = special::face(&o.v);
+        return Tale { title: "Time".into(), value: o.v, line, unit: String::new(), steps: o.steps, notes: o.notes, read: s.ask.said.trim_end_matches(['?', '.', ' ']).to_string() };
+    }
+    let percent = o.u == lex::one("%");
+    let (v, mut unit) = if percent { (&o.v * &Rat::from(100), "%".to_string()) } else { show.pair(&o.v, &o.u, true) };
+    let mut line = num(&v);
+    let time = o.u == lex::one("s");
+    let money = o.u == lex::one("$");
+    if v != crate::numbers::round_to(&v, 4) {
+        line = if money || unit != "" && !o.u.is_empty() { format!("≈ {}", crate::numbers::plain(&crate::numbers::round_to(&v, 4))) } else { v.to_string() };
+    }
+    if time && !v.is_int() {
+        let parts = clock_parts(&o.v);
+        if !crate::numbers::finite(&v) || crate::numbers::round_to(&v, 5) != v { line = parts; unit = String::new() } else { o.notes.push(format!("That is {parts}.")) }
+    }
+    if s.ask.noun.as_deref() == Some("share") && o.u.is_empty() { line = v.to_string() }
+    let title = if !o.title.is_empty() { o.title.clone() } else if time || o.u == lex::one("month") { "Time".into() } else if s.ask.has("each") { "Each".into() } else { "Result".into() };
+    let read = s.ask.said.trim_end_matches(['?', '.', ' ']).to_string();
+    Tale { title, value: v, line, unit, steps: o.steps, notes: o.notes, read }
+}
+/// 13 minutes 20 seconds
+fn clock_parts(s: &Rat) -> String {
+    let mut left = crate::numbers::round_to(s, 0).to_i64().unwrap_or(0);
+    let mut v = vec![];
+    for (n, k) in [("day", 86400), ("hour", 3600), ("minute", 60), ("second", 1)] {
+        let m = left / k;
+        left -= m * k;
+        if m > 0 { v.push(format!("{m} {n}{}", if m == 1 { "" } else { "s" })) }
+    }
+    v.join(" ")
+}
