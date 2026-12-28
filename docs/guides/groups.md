@@ -110,5 +110,10 @@ are the integers a group under multiplication
 - GroupsOfOrder
 - CayleyTable
 - NumberSetGroup
+- CharacterTable
 
-Orders are counted for groups of any size. Everything that needs a table of all products ends at some hundred elements, subgroups at 240. Characters are not there yet.
+```ask
+character table of A5
+```
+
+Orders are counted for groups of any size. Everything that needs a table of all products ends at some hundred elements, subgroups at 240. Letters, patterns, molecules and crystals have a guide of their own, *Symmetry, patterns and crystals*.
