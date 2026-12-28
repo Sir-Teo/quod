@@ -366,6 +366,20 @@ pub fn wall_facts(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("The name is that of the International Tables; Conway's sign says how the pattern folds up: numbers for centres of turns, * for mirrors, × for glides.");
     findings("WallpaperFacts", a, format!("The pattern {} has {}", g.short, inventory(g, false)), v)
 }
+pub fn compare(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some(x), Some(y)) = (find(&WALL, &a[0]), find(&WALL, &a[1])) else { return cx.refuse(No::Input, "This is none of the 17 wallpaper groups") };
+    cx.spend(40_000)?;
+    if x.short == y.short { return cx.refuse(No::Input, "Both are the same group") }
+    let of = |g: &Pattern| format!("{}: {}. It has {}", g.short, g.hint, inventory(g, false));
+    let (s, t) = (sorts(x, false), sorts(y, false));
+    let mut says = vec![];
+    if s.turn != t.turn { says.push(format!("the smallest turn is {} in {} and {} in {}", turn_said(s.turn), x.short, turn_said(t.turn), y.short)) }
+    if s.mirrors != t.mirrors { says.push(format!("{} has mirrors in {} directions and {} in {}", x.short, s.mirrors, y.short, t.mirrors)) }
+    if s.mirrors > 0 && t.mirrors > 0 && s.off != t.off { says.push(format!("in {} every centre of the highest turn lies on a mirror, and in {} some lie off the mirrors", if s.off { y.short } else { x.short }, if s.off { x.short } else { y.short })) }
+    if s.glides != t.glides { says.push(format!("{} has glide lines without a mirror beside them in {} directions and {} in {}", x.short, s.glides, y.short, t.glides)) }
+    let v = says.join("; ");
+    findings("CompareWallpaperGroups", a, if v.is_empty() { format!("{}. {}", of(x), of(y)) } else { v[..1].to_uppercase() + &v[1..] }, vec![("The first", text(of(x))), ("The second", text(of(y)))])
+}
 fn turn_said(n: usize) -> String {
     match n { 1 => "none".into(), 2 => "half a turn".into(), n => format!("{}°", 360 / n) }
 }

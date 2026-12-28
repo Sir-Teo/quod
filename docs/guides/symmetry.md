@@ -65,6 +65,8 @@ Pull the motif about and turn it. The signs show the centres of turns, the mirro
 - WallpaperFinder
 - WhichWallpaper
 - WallpaperByClues
+- WallpaperGroupOf
+- CompareWallpaperGroups
 - WallpaperGroups
 - WallpaperFacts
 - WallpaperPicture
@@ -195,6 +197,7 @@ space group Pnma
 One group can have several names, because people choose the axes in different ways. *Pbnm* is understood as number 62, and the answer uses the usual name, Pnma.
 
 - SpaceGroupFacts
+- SpaceGroupByNumber
 - SpaceGroupOperations
 - SpaceGroupOrbit
 - SpaceGroupsIn

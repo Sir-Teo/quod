@@ -1,0 +1,122 @@
+symmetry of the letter H	SymmetryFacts["letter H"]	Picture
+what symmetry does a parallelogram have	SymmetryFacts["parallelogram"]	Picture
+is a snowflake symmetrical	SymmetryFacts["snowflake"]	Picture
+how many lines of symmetry does a regular hexagon have	SymmetryLineCount["regular hexagon"]	All about it ; Picture
+lines of symmetry of a rectangle	SymmetryLineCount["rectangle"]	All about it ; Picture
+how many lines of symmetry does a parallelogram have	SymmetryLineCount["parallelogram"]	All about it ; Picture
+number of lines of symmetry in a square	SymmetryLineCount["square"]	All about it ; Picture
+lines of symmetry of the letter A	SymmetryLineCount["letter A"]	All about it ; Picture
+how many lines of symmetry does a circle have	SymmetryLineCount["circle"]	All about it ; Picture
+lines of symmetry of a kite	SymmetryLineCount["kite"]	All about it ; Picture
+how many lines of symmetry does a snowflake have	SymmetryLineCount["snowflake"]	All about it ; Picture
+lines of symmetry of a triangle	SymmetryLineCount["triangle"]	
+order of rotational symmetry of an equilateral triangle	TurnSymmetryOrder["equilateral triangle"]	All about it ; Picture
+order of rotational symmetry of a parallelogram	TurnSymmetryOrder["parallelogram"]	All about it ; Picture
+order of rotational symmetry of the letter S	TurnSymmetryOrder["letter S"]	All about it ; Picture
+order of rotational symmetry of a regular octagon	TurnSymmetryOrder["regular octagon"]	All about it ; Picture
+order of rotational symmetry of a kite	TurnSymmetryOrder["kite"]	All about it ; Picture
+order of rotational symmetry of a pinwheel	TurnSymmetryOrder["pinwheel"]	All about it ; Picture
+order of rotational symmetry of a circle	TurnSymmetryOrder["circle"]	All about it ; Picture
+does a parallelogram have a line of symmetry	LineSymmetryQ["parallelogram"]	Picture
+does the letter T have line symmetry	LineSymmetryQ["letter T"]	Picture
+does the letter N have a line of symmetry	LineSymmetryQ["letter N"]	Picture
+does the letter S have rotational symmetry	RotationalSymmetryQ["letter S"]	Picture
+does a rectangle have rotational symmetry	RotationalSymmetryQ["rectangle"]	Picture
+does a heart have rotational symmetry	RotationalSymmetryQ["heart"]	Picture
+does the letter Z have point symmetry	PointSymmetryQ["letter Z"]	Picture
+does a regular pentagon have point symmetry	PointSymmetryQ["regular pentagon"]	Picture
+does the number 69 look the same upside down	PointSymmetryQ["number 69"]	Picture
+draw the lines of symmetry of a square	SymmetryPicture["square"]	In numbers
+which letters have a vertical line of symmetry	LettersWithSymmetry["vertical"]	Picture of all
+which letters have rotational symmetry	LettersWithSymmetry["turn"]	Picture of all
+which capital letters look the same upside down	LettersWithSymmetry["turn"]	Picture of all
+which letters have no symmetry	LettersWithSymmetry["none"]	Picture of all
+which letters have a horizontal line of symmetry	LettersWithSymmetry["horizontal"]	Picture of all
+lines of symmetry of the alphabet	LetterPicture[False]	
+which digits have rotational symmetry	DigitsWithSymmetry["turn"]	
+lines of symmetry of the digits	DigitPicture[]	
+ambulance in mirror writing	MirrorWriting["ambulance"]	
+draw a snowflake	SnowflakePicture[{{7/20, 11/50}, {3/5, 3/10}, {41/50, 4/25}}]	Its symmetry
+list the 17 wallpaper groups	WallpaperGroups[]	All of them drawn ; Which one is it?
+describe the wallpaper group p4g	WallpaperFacts["p4g"]	Picture
+draw a wallpaper pattern with symmetry p4m	WallpaperPicture["p4m"]	What it has
+draw the 17 wallpaper groups	WallpaperGallery[{}]	Which one is it?
+which wallpaper group is this	WallpaperFinder[]	All of them drawn
+symmetry of this pattern	WallpaperFinder[]	All of them drawn
+which wallpaper group has rotation order 4 and mirrors	WallpaperByClues[{4, "yes", "not sure"}]	
+wallpaper group with no rotations and no mirrors	WallpaperByClues[{1, "no", "not sure"}]	
+wallpaper group with sixfold rotation and no reflections	WallpaperByClues[{6, "no", "not sure"}]	
+wallpaper group of a honeycomb	WallpaperGroupOf["honeycomb"]	Picture ; Picture of this group ; What it has
+symmetry of a brick wall	WallpaperGroupOf["brick wall"]	Picture ; Picture of this group ; What it has
+list the 7 frieze groups	FriezeGroups[]	All of them drawn
+describe the frieze group p2mg	FriezeFacts["p2mg"]	Picture
+draw the frieze group p11g	FriezePicture["p11g"]	What it has
+draw the 7 frieze patterns	FriezeGallery[]	
+frieze group of bdbdbd	RowSymmetry["bdbdbd"]	All seven
+symmetry of the row FFFFF	RowSymmetry["FFFFF"]	All seven
+how many planes of symmetry does a cube have	SolidPlaneCount["cube"]	Picture ; Planes and axes
+planes of symmetry of a cuboid	SolidPlaneCount["cuboid"]	Picture ; Planes and axes
+how many planes of symmetry does a square pyramid have	SolidPlaneCount["square pyramid"]	Picture ; Planes and axes
+planes of symmetry of a sphere	SolidPlaneCount["sphere"]	Planes and axes
+axes of symmetry of a cube	SolidSymmetry["cube"]	Picture
+symmetry of a cylinder	SolidSymmetry["cylinder"]	
+draw the planes of symmetry of a cube	SolidPicture["cube"]	
+point group of ammonia	MoleculeSymmetry["ammonia"]	Characters ; Picture ; Vibrations
+symmetry of benzene	MoleculeSymmetry["benzene"]	Characters ; Picture ; Vibrations
+what point group is methane	MoleculeSymmetry["methane"]	Characters ; Picture ; Vibrations
+point group of CO2	MoleculeSymmetry["carbon dioxide"]	Picture ; Vibrations
+symmetry elements of water	MoleculeSymmetry["water"]	Characters ; Picture ; Vibrations
+point group of ferrocene	MoleculeSymmetry["ferrocene"]	Characters ; Picture ; Vibrations
+point group of SF6	MoleculeSymmetry["sulfur hexafluoride"]	Characters ; Picture ; Vibrations
+draw the symmetry elements of ammonia	MoleculePicture["ammonia"]	The point group
+is water polar	PolarMoleculeQ["water"]	Its symmetry
+is CO2 polar	PolarMoleculeQ["carbon dioxide"]	Its symmetry
+is ammonia polar or nonpolar	PolarMoleculeQ["ammonia"]	Its symmetry
+does boron trifluoride have a dipole moment	PolarMoleculeQ["boron trifluoride"]	Its symmetry
+is bromochlorofluoromethane chiral	ChiralMoleculeQ["bromochlorofluoromethane"]	Its symmetry
+is methane chiral	ChiralMoleculeQ["methane"]	Its symmetry
+is hydrogen peroxide chiral	ChiralMoleculeQ["hydrogen peroxide"]	Its symmetry
+vibrational modes of water	MolecularVibrations["water"]	Its symmetry
+how many normal modes does methane have	MolecularVibrations["methane"]	Its symmetry
+symmetry operations of C3v	PointGroupFacts["C3v"]	Character table ; Its elements
+point group D6h	PointGroupFacts["D6h"]	Character table ; Its elements
+schoenflies symbol of 4/mmm	PointGroupFacts["D4h"]	Character table ; Its elements
+list the 32 crystal classes	CrystalClasses[]	
+character table of C3v	PointGroupCharacters["C3v"]	The group ; The rows are orthogonal
+character table for D4h	PointGroupCharacters["D4h"]	The group ; The rows are orthogonal
+orthogonality of the characters of C3v	CharacterOrthogonality["C3v"]	
+reduce {9, -1, 3, 1} in C2v	ReduceRepresentation["C2v", {9, -1, 3, 1}]	
+direct product of E and E in C3v	IrrepProduct["C3v", "E", "E"]	
+character table of ammonia	MoleculeCharacters["ammonia"]	
+crystal structure of copper	CrystalFacts["copper"]	X-ray lines
+crystal structure of iron	CrystalFacts["iron"]	X-ray lines
+space group of diamond	CrystalFacts["diamond"]	X-ray lines
+lattice constant of copper	LatticeConstant["copper"]	The crystal
+lattice parameter of silicon	LatticeConstant["silicon"]	The crystal
+distance of the 111 planes in copper	PlaneSpacing["copper", {1, 1, 1}]	The plane ; Where X-rays come back
+d-spacing of the 200 planes in sodium chloride	PlaneSpacing["sodium chloride", {2, 0, 0}]	The plane ; Where X-rays come back
+spacing of the 111 planes for a = 3 angstrom	CubicPlaneSpacing[Quantity[3, "angstrom"], {1, 1, 1}]	As a decimal
+bragg angle of the 111 planes of copper	ReflectionAngle["copper", {1, 1, 1}, "copper"]	All angles
+x-ray diffraction angles of copper	DiffractionAngles["copper", "copper"]	Picture
+x-ray diffraction pattern of silicon	PowderPicture["silicon", "copper"]	In numbers
+describe the fcc lattice	StructureFacts["face-centred cubic"]	The cell
+how many atoms are in a bcc unit cell	CellAtomCount["body-centred cubic"]	
+atoms per unit cell in fcc	CellAtomCount["face-centred cubic"]	
+coordination number of fcc	CoordinationNumber["face-centred cubic"]	
+coordination number of bcc	CoordinationNumber["body-centred cubic"]	
+packing fraction of fcc	PackingFraction["face-centred cubic"]	As a decimal
+atomic packing factor of bcc	PackingFraction["body-centred cubic"]	As a decimal
+draw the fcc unit cell	UnitCellPicture["face-centred cubic"]	In numbers
+draw the 111 plane	MillerPicture[{1, 1, 1}]	
+angle between the planes 100 and 111	PlaneAngle[{1, 0, 0}, {1, 1, 1}]	
+miller indices of a plane with intercepts 2, 3, 1	MillerIndices[{2, 3, 1}]	Picture
+what are the 7 crystal systems	CrystalSystems[]	
+list the 14 bravais lattices	BravaisLattices[]	
+what is space group P2_1/c	SpaceGroupFacts[14]	Operations
+space group Pnma	SpaceGroupFacts[62]	Operations
+space group 225	SpaceGroupByNumber[225]	
+space group 231	SpaceGroupByNumber[231]	
+general positions of space group P2_1/c	SpaceGroupOperations[14]	
+cubic space groups	SpaceGroupsIn["cubic"]	
+how many space groups are there	SpaceGroupCount[3]	How they come about
+how many wallpaper groups are there	WallpaperGroupCount[]	All of them drawn ; How they come about
