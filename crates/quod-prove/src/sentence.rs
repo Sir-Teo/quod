@@ -72,6 +72,8 @@ pub fn read(text: &str) -> Option<Reading> {
     let text = counted.as_deref().unwrap_or(text);
     let leaves = [" has remainder ", " has a remainder of ", " has the remainder ", " leaves a remainder of ", " leaves the remainder "].iter().find(|w| text.contains(**w)).map(|w| text.replacen(*w, " leaves remainder ", 1));
     let text = leaves.as_deref().unwrap_or(text);
+    let chosen = chosen(text);
+    let text = chosen.as_deref().unwrap_or(text);
     let mut t = tidy(text);
     let mut asked = false;
     if t.contains('|') { t = bars(&t); }
@@ -1052,6 +1054,30 @@ pub fn symbols(e: &Expr) -> Vec<Arc<str>> {
     out
 }
 /// Is there a `log` without a base?
+/// C(n, 2) is n (n - 1)/2, and log_b(x) is written log_b (x), as the reader of formulas knows it
+fn chosen(t: &str) -> Option<String> {
+    let mut out = t.to_string();
+    let mut from = 0;
+    while let Some(k) = out[from..].find("C(").map(|k| from + k) {
+        from = k + 2;
+        if out[..k].ends_with(char::is_alphanumeric) { continue }
+        let Some((n, r)) = out[k + 2..].split_once(')').map(|x| x.0).and_then(|i| i.split_once(',')) else { continue };
+        let (n, r) = (n.trim().to_string(), r.trim().to_string());
+        // Numbers alone are counted by the older readers
+        let Some(r) = r.parse::<i64>().ok().filter(|r| (0..=6).contains(r) && n.contains(char::is_alphabetic) && !n.contains('(')) else { continue };
+        let end = k + 2 + out[k + 2..].find(')')? + 1;
+        let top = (0..r).map(|j| if j == 0 { format!("({n})") } else { format!("({n} - {j})") }).collect::<Vec<_>>().join("*");
+        let new = if r == 0 { "1".to_string() } else { format!("({top}/{})", (1..=r).product::<i64>()) };
+        out.replace_range(k..end, &new);
+    }
+    let mut k = 0;
+    while let Some(j) = out[k..].find("log_").map(|j| k + j + 4) {
+        k = j;
+        let b = out[j..].as_bytes();
+        if b.first().is_some_and(u8::is_ascii_lowercase) && b.get(1) == Some(&b'(') { out.insert(j + 1, ' '); }
+    }
+    (out != t).then_some(out)
+}
 fn bare_log(t: &str) -> bool {
     let t = t.to_ascii_lowercase();
     t.match_indices("log").any(|(k, _)| !t[..k].ends_with(|c: char| c.is_alphabetic()) && !t[k + 3..].starts_with(['_', '1', '2']) && !t[k + 3..].trim_start().starts_with("base "))

@@ -60,6 +60,7 @@ fn of_judged(j: Judged, t: &str) -> Made {
     let reading = if j.reading.is_empty() { t.to_string() } else { j.reading };
     match j.outcome {
         Outcome::Proved(f) | Outcome::TrueIf(_, f) => Ok((reading, f)),
+        Outcome::Shown(v, Some(f)) => Ok((format!("{reading}: {}", list(&v.iter().map(|(n, r)| format!("{n} = {r}")).collect::<Vec<_>>())), f)),
         Outcome::False(v, _) => Err(format!("This is false{}, so there is no certificate for it.", if v.is_empty() { String::new() } else { format!(" for {}", v.iter().map(|(n, r)| format!("{n} = {r}")).collect::<Vec<_>>().join(", ")) })),
         Outcome::Refuted(..) => Err("This is false, so there is no certificate for it.".into()),
         Outcome::CannotTell(m) => Err(format!("No proof was found. {m}")),

@@ -227,17 +227,25 @@ pub fn equal(a: &Expr, b: &Expr) -> Option<Proof> {
 pub fn derivative(big_f: &Expr, x: &Expr, f: &Expr) -> Option<Proof> {
     nth_derivative(big_f, x, 1, f)
 }
-/// Proves that differentiating `big_f` `n` times by `x` gives `f`.
+/// Proves that differentiating `big_f` `n` times by `x` gives `f`. By `theta[t]`, as in the equations of motion, means that this
+/// stands there as a letter: everything else, its own slope `theta'[t]` too, does not change with it.
 pub fn nth_derivative(big_f: &Expr, x: &Expr, n: u32, f: &Expr) -> Option<Proof> {
     if n == 0 || n > 50 {
         return None;
     }
-    let mut d = big_f.clone();
+    let formal = matches!(x.node(), quod_expr::Node::Fn(h, a) if !a.is_empty() && names::formal_head(h).is_some() && a.iter().all(names::meaningful));
+    let (from, to, letter) = if formal {
+        let letter = (0..).map(|k| Expr::sym(&format!("by{k}"))).find(|s| !big_f.contains(s) && !f.contains(s))?;
+        let put = |e: &Expr| e.rebuild_with(&|t| (t == x).then(|| letter.clone()), &mut |t| t);
+        (put(big_f), put(f), letter)
+    } else { (big_f.clone(), f.clone(), x.clone()) };
+    let mut d = from;
     for _ in 0..n {
-        d = diff(&d, x)?;
+        d = diff(&d, &letter)?;
     }
     let by = if n == 1 { x.clone() } else { Expr::list(vec![x.clone(), Expr::from(n as i64)]) };
-    let given = equal(&d, f)?.given;
+    let back = |e: &Expr| if formal { e.rebuild_with(&|t| (*t == letter).then(|| x.clone()), &mut |t| t) } else { e.clone() };
+    let given = equal(&d, &to)?.given.iter().map(back).collect();
     Some(Proof::new(Kind::Derivative, eqn(&Expr::call("D", vec![big_f.clone(), by]), f), given))
 }
 /// Proves `f(lo) + f(lo+1) + ... + f(n) = s(n)` for every `n >= lo` that differs from it by a
@@ -557,6 +565,14 @@ mod tests {
             assert!(der(a, b), "d/dx {a} = {b}");
             assert!(!der(a, &format!("{b} + x")), "accepted a wrong derivative of {a}");
         }
+    }
+    #[test]
+    fn a_place_stands_as_a_letter() {
+        let by = |a: &str, x: &str, b: &str| derivative(&parse(a).unwrap(), &parse(x).unwrap(), &parse(b).unwrap()).is_some();
+        assert!(by("g l m Cos[q[t]] + l^2 m Derivative[1][q][t]^2/2", "q[t]", "-g l m Sin[q[t]]"));
+        assert!(by("g l m Cos[q[t]] + l^2 m Derivative[1][q][t]^2/2", "Derivative[1][q][t]", "l^2 m Derivative[1][q][t]"));
+        assert!(by("t q[t]^2", "q[t]", "2 t q[t]"));
+        for (a, x, b) in [("q[t]^2", "q[t]", "2 q[t] Derivative[1][q][t]"), ("q[s] q[t]", "q[t]", "q[t]"), ("Cos[q[t]]", "q[t]", "Sin[q[t]]"), ("Sin[t]", "Sin[t]", "1"), ("Integrate[q[t], t]", "q[t]", "t")] { assert!(!by(a, x, b), "{a} by {x}") }
     }
     #[test]
     fn induction_and_roots() {

@@ -79,7 +79,13 @@ pub fn ask(s: &System, text: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&s
             let looked_for = !words && !["is ", "if ", "for all ", "for every ", "for any ", "for each "].iter().any(|w| low.starts_with(w) || w.starts_with("for ") && low.contains(&format!(" {w}"))) && st.letters.len() == 1 && !st.has(DOTS) && matches!(st.claim, Claim::Rel(Rel::Eq, ..));
             let j = quod_prove::settle(st, asked);
             if looked_for && matches!(j.outcome, Outcome::False(..) | Outcome::CannotTell(_)) { return None }
-            if !asked && !numbers {
+            // `3 sin(x) + 4 cos(x) <= 5` holds always, and there is nothing to solve. Where it does not, it may be one to solve, if the solver can
+            let bound = !asked && j.statement.as_ref().is_some_and(|s| matches!(s.claim, Claim::Rel(Rel::Le | Rel::Lt | Rel::Ge | Rel::Gt, ..)) && quod_prove::angled(s)) && match j.outcome {
+                Outcome::Follows(..) => true,
+                Outcome::False(..) | Outcome::Fails(_) => old(t, brain).page.answer.is_none_or(|a| a.lines.iter().any(|l| l.text.contains("outside what can be solved"))),
+                _ => false,
+            };
+            if !asked && !numbers && !bound {
                 // An equation that does not always hold is one to solve or to draw, and a = b = 3 gives values, unless it looks like a rule that somebody has wrong
                 let claimed = j.statement.as_ref().is_some_and(|s| match &s.claim { Claim::Rel(r, a, b) => s.has(DOTS) || mistake(a) || mistake(b) || *r != Rel::Eq && rule(a, b), Claim::And(..) | Claim::Or(..) => false, _ => true });
                 match j.outcome { Outcome::Proved(_) | Outcome::TrueIf(..) => {} Outcome::False(..) | Outcome::Apart(_) if claimed => {} _ => return None }
@@ -237,6 +243,7 @@ fn page(s: &System, t: &str, j: Judged) -> Page {
         p.reading.others.push(Link::new(format!("an {} for {}", if *r == Rel::Eq { "equation" } else { "inequality" }, x.name), format!("solve {t} for {}", x.name)));
     }
     let answer = |title: &str, lines: Vec<Piece>, grade: Grade, reason: &str, conditions: Vec<Piece>| Some(Answer { title: title.into(), lines, value: None, decimal: None, unit: None, grade, reason: reason.into(), conditions });
+    if t.contains("C(") && st.is_some() && !j.reading.contains("C(") { p.cards.push(Card::new("placed", "How it was written", Body::Notes(vec!["C(n, k) is written out here, as C(n, 2) = n (n - 1)/2 and C(n, 3) = n (n - 1) (n - 2)/6. That this is how many choices there are is not in the file".into()]))); }
     match &j.outcome {
         Outcome::Proved(f) | Outcome::TrueIf(_, f) | Outcome::Follows(_, f) => {
             // The grade comes from the file that is offered, checked here once more
@@ -391,6 +398,36 @@ pub fn certificate(area: &str, by: &str, v: &Expr, p: &mut Page) {
     if !f.notes.is_empty() { p.cards.push(Card::new("steps", "Why", Body::Steps(f.notes.iter().map(Step::words).collect()))); }
     p.cards.push(taken(&f));
 }
+
+/// An answer of an area with a line `.proof(...)`: the files that show it, or a part of it. The functions of the area proofs refuse
+/// what they cannot show, and then the answer stays as it was
+pub fn shown(s: &System, lines: Vec<(&str, Expr)>, p: &mut Page) {
+    if lines.is_empty() || p.answer.is_none() { return }
+    let mut k = s.kernel();
+    for (says, call) in lines {
+        let r = k.answer(&call, quod_host::page::limits(100_000_000));
+        let Ok(v) = r.value() else { continue };
+        let all: Option<Vec<(&str, File, quod_check::Proof)>> = if v.is_list() { v.args() } else { std::slice::from_ref(v) }.iter().map(|c| {
+            let [what, notes, text] = c.args_of("Certificate")? else { return None };
+            let (proof, said) = quod_check::Proof::file(text.as_str()?)?;
+            Some((what.as_str()?, File { text: text.as_str()?.into(), steps: said.steps, said, notes: notes.args().iter().filter_map(|n| n.as_str().map(String::from)).collect() }, proof))
+        }).collect();
+        let Some(all) = all.filter(|a| !a.is_empty()) else { continue };
+        if let (Some(a), true) = (p.answer.as_mut(), says.is_empty()) {
+            a.grade = Grade::proved(&all[0].2);
+            a.reason = format!("A separate checker accepted the proof file{} below", plural_files(all.len()));
+        }
+        let mut about: Vec<String> = all.iter().map(|x| sentence(x.0)).collect();
+        if !says.is_empty() { about.push(says.into()); }
+        p.cards.push(Card::new("shown", "What is proved", Body::Notes(about)));
+        for (_, f, _) in &all {
+            if !f.notes.is_empty() { p.cards.push(Card::new("steps", "Why", Body::Steps(f.notes.iter().map(Step::words).collect()))); }
+            p.cards.push(taken(f));
+        }
+        return;
+    }
+}
+fn plural_files(n: usize) -> &'static str { if n == 1 { "" } else { "s" } }
 
 // ---------- the plane ----------
 /// "the angles of a triangle add up to 180 degrees". The file has no angles, but their sines and cosines times the lengths of the

@@ -139,6 +139,8 @@ pub fn judge(text: &str) -> Option<Judged> {
 }
 /// Can its conditions never hold? Then it is true and says nothing
 pub fn hollow(s: &Statement) -> bool { !s.given.is_empty() && attempt(&Statement { claim: Claim::Rel(Rel::Eq, 0.into(), 1.into()), ..s.clone() }, false).is_some() }
+/// Does it speak of sine, cosine or tangent?
+pub fn angled(s: &Statement) -> bool { ANGLES.iter().any(|a| s.has(a)) }
 /// Does a side have no value whatever the letters are, as in 0^0 = 1 and 5 = 1/0?
 pub fn valueless(s: &Statement) -> bool {
     let none = Values::new();
@@ -152,7 +154,7 @@ pub fn valueless(s: &Statement) -> bool {
 pub fn settle(s: Statement, asked: bool) -> Judged {
     let done = |reading: String, s: Statement, outcome| Judged { reading, statement: Some(s), asked, outcome };
     if valueless(&s) { return done(s.say(false), s, Outcome::CannotTell("This is neither true nor false: one side has no value, because nothing can be divided by 0 and 0^0 is not fixed.".into())) }
-    if ANGLES.iter().any(|a| s.has(a)) { return angles::settle(s, asked) }
+    if angled(&s) { return angles::settle(s, asked) }
     if s.there { let o = there(&s); return done(s.say(false), s, o) }
     let search = refute::search(&s);
     if let Some(v) = search.found {

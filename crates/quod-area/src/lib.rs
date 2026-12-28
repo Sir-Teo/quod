@@ -519,6 +519,8 @@ pub struct Entry {
     #[doc(hidden)]
     pub rests: Option<fn() -> &'static str>,
     #[doc(hidden)]
+    pub proof: &'static [(&'static str, &'static str)],
+    #[doc(hidden)]
     pub maths: Option<&'static Maths>,
     #[doc(hidden)]
     pub revision: u32,
@@ -580,11 +582,15 @@ impl Entry {
     const fn new(sig: &'static str, usage: &'static str, body: Body) -> Entry {
         check(sig);
         assert!(!usage.is_empty(), "say what it is");
-        Entry { sig, usage, body, ask: &[], examples: &[], shown: "", laws: &[], cite: "", cards: &[], taken: "", rests: None, maths: None, revision: 1, valid: &[], letters: &[], units: &[], case: &[], binds: "", hint: "", expert: "", acts: false, pasted: None, looks: None }
+        Entry { sig, usage, body, ask: &[], examples: &[], shown: "", laws: &[], cite: "", cards: &[], taken: "", rests: None, proof: &[], maths: None, revision: 1, valid: &[], letters: &[], units: &[], case: &[], binds: "", hint: "", expert: "", acts: false, pasted: None, looks: None }
     }
     /// The laws from which a relation or a system follows: `.rests(|| "W: Work[W, F, s]; Weight[F, m, g]")`, described in
     /// docs/AREAS.md. The answer then names them and offers the proof file; the tests refuse a line from which it does not follow.
     pub const fn rests(mut self, laws: fn() -> &'static str) -> Entry { self.rests = Some(laws); self }
+    /// Proof files for the answer: `.proof(&[("", "IdealCertificate[f, polynomials]")])`. The call has the names of the
+    /// parameters, and `#` is the answer; the first line that gives certificates counts. With an empty sentence they show all of
+    /// the answer, which is proved then. Otherwise the sentence says what they show and what they do not. See docs/AREAS.md.
+    pub const fn proof(mut self, lines: &'static [(&'static str, &'static str)]) -> Entry { self.proof = lines; self }
     // ----- things that are computed: `Name[a: Kind, b: Kind = default, Option -> Kind = default] -> Kind` -----
 
     /// Computed by a function that follows a definition. It rests on `by` unless it says something weaker in the call.

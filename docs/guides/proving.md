@@ -116,6 +116,40 @@ ln(a b) = ln a + ln b for a > 0 and b > 0
 
 About e^x a proof uses two things only: e^(x + y) = e^x · e^y, and e^x ≥ 1 + x. Exactly one function is like that. Everything else is a lemma with its own proof in the file.
 
+Irrational numbers and logarithms to any base work as well.
+
+```ask
+sqrt(2) + sqrt(3) is irrational
+```
+
+```ask
+log_2(3) is irrational
+```
+
+## Complex numbers, groups and boxes
+
+A complex letter stands for a + b i with two real numbers. The page writes the sentence with these, and then proves it.
+
+```ask
+|z + w| <= |z| + |w| for complex numbers z and w
+```
+
+In a group only its rules may be used: brackets can be moved, there is a neutral element e, and every element has an inverse. For a false sentence you get a small group in which it fails.
+
+```ask
+in a group, if a b = a c then b = c
+```
+
+```ask
+in a group, a b = b a
+```
+
+If there are more things than boxes, two of them share a box.
+
+```ask
+among 13 people two are born in the same month
+```
+
 ## Step by step
 
 ```ask
@@ -151,6 +185,16 @@ is it true that sin(x + y) = sin(x) + sin(y)
 ```
 
 The second one is refused with rounded values of sine. That is a check, not a proof, and the answer says so.
+
+Bounds work even where they are met exactly, and so does the search for the one angle that breaks a rule.
+
+```ask
+3 sin(x) + 4 cos(x) <= 5
+```
+
+```ask
+sin(x) < 1
+```
 
 ## A rule or an equation?
 
@@ -198,7 +242,11 @@ twice the speed means twice the energy
 why has 2 kg at 3 m/s an energy of 9 J
 ```
 
-There are 26 laws so far, all of them from mechanics: Newton's second law, steady acceleration, work, weight, friction, circular motion, gravity, springs, levers and some more. When you ask for a number, as in "kinetic energy of 2 kg at 3 m/s", the answer names the laws under its formula as well, where we have written them down. **No person has compared our wording of them with a textbook yet**, and the answers say so.
+```ask
+the period of a pendulum doubles if its length is four times as large
+```
+
+There are 29 laws so far, most of them from mechanics, and two about electric currents: Newton's second law, steady acceleration, work, weight, friction, circular motion, gravity, springs, levers and some more. When you ask for a number, as in "kinetic energy of 2 kg at 3 m/s", the answer names the laws under its formula as well, where we have written them down. **No person has compared our wording of them with a textbook yet**, and the answers say so.
 
 ## Write the proof yourself
 
@@ -241,7 +289,7 @@ The part of Quod that finds proofs is large and may have faults. It doesn't matt
 ## What it can't do
 
 - **Not a no.** "I can't tell" means that neither a proof nor a counterexample was found. The statement may still be true.
-- Statements can use numbers, letters, plus, minus, times, division, whole powers, equal, less and greater, whole and natural numbers, divisibility, square roots, absolute values, primes, and sums such as 1 + 2 + ... + n. Factorials, e^x, ln x, functions and limits are there too. About sine and cosine it knows the addition formulas and what follows from them, but not their values at 30° or that sin x is below x. Powers with a letter in the exponent are read for natural exponents. Derivatives, long sums and sets have files too, see the guide about certificates. Well-known statements about triangles, circles and lines have proofs with coordinates; for others see the guide about constructions.
+- Statements can use numbers, letters, plus, minus, times, division, whole powers, equal, less and greater, whole and natural numbers, divisibility, square roots, absolute values, primes, and sums such as 1 + 2 + ... + n. Factorials, e^x, ln x, functions and limits are there too. About sine and cosine it knows the addition formulas and what follows from them, but not their values at 30° or that sin x is at most x. Powers with a letter in the exponent are read for natural exponents. Derivatives, long sums and sets have files too, see the guide about certificates. Well-known statements about triangles, circles and lines have proofs with coordinates; for others see the guide about constructions.
 - It finds proofs of the kind that fit on a page at school. It does not find what mathematicians need years for.
 - Numbers from the world, such as a population, can't be proved. A source says them.
 
