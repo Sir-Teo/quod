@@ -105,6 +105,8 @@ fn unerf_ball(x: &RealBall, c: bool) -> RealBall {
 }
 pub static INVERSE_ERF: Elementary = Elementary::new("InverseErf", unerf).ball(|x| unerf_ball(x, false)).complex(|z| on_line(z, unerf)).complex_ball(|z| if z.is_real() { unerf_ball(&z.re, false).into() } else { ComplexBall::unknown() }).slope("Sqrt[Pi]/2 Exp[InverseErf[x]^2]", known);
 pub static INVERSE_ERFC: Elementary = Elementary::new("InverseErfc", unerfc).ball(|x| unerf_ball(x, true)).complex(|z| on_line(z, unerfc)).complex_ball(|z| if z.is_real() { unerf_ball(&z.re, true).into() } else { ComplexBall::unknown() }).slope("-Sqrt[Pi]/2 Exp[InverseErfc[x]^2]", known);
+/// The kernel leaves the size of a complex number to bounds; a point of a picture needs its machine number only.
+static SIZE: Elementary = Elementary::new("Abs", f64::abs).complex(|z| c64(z.re.hypot(z.im), 0.0));
 /// A formula as a function of machine numbers, where everything in it is known to one.
 pub fn points(e: &Expr, vars: &[Expr]) -> Option<std::sync::Arc<dyn Fn(&[f64]) -> f64 + Send + Sync>> {
     let mut split = |t: Expr| match t.args_if(sym::COMPLEX) {
@@ -112,7 +114,7 @@ pub fn points(e: &Expr, vars: &[Expr]) -> Option<std::sync::Arc<dyn Fn(&[f64]) -
         _ => t,
     };
     let e = e.rebuild(&|_| false, &mut split);
-    let p = quod_code::compile(std::slice::from_ref(&e), vars, &known).ok()?;
+    let p = quod_code::compile(std::slice::from_ref(&e), vars, &|h, n| if n == 1 && h.is_sym("Abs") { Some(Func::Known(&SIZE)) } else { known(h, n) }).ok()?;
     if !e.contains_sym(sym::I) {
         return Some(std::sync::Arc::new(move |x| p.run(x).map_or(f64::NAN, |v| v[0])));
     }
@@ -123,10 +125,11 @@ pub fn points(e: &Expr, vars: &[Expr]) -> Option<std::sync::Arc<dyn Fn(&[f64]) -
 fn the_size_of_a_sum_of_waves() {
     let e = quod_expr::parse("Abs[1 + E^(2 I x) + E^(-2 I x/3)/2]").unwrap();
     let f = points(&e, &[Expr::sym("x")]).unwrap();
-    let x = 0.7;
+    let x = 0.7f64;
     let (a, b) = (2.0 * x, -2.0 * x / 3.0);
     let want = (1.0 + a.cos() + b.cos() / 2.0).hypot(a.sin() + b.sin() / 2.0);
-    assert!((f(&[x]) - want).abs() < 1e-14);
+    let got = f(&[x]);
+    assert!((got - want).abs() < 1e-14, "{got}, not {want}");
     assert!(points(&quod_expr::parse("E^(I x)").unwrap(), &[Expr::sym("x")]).unwrap()(&[x]).is_nan());
 }
 /// The numeric functions of this crate, and behind them the kernel's: for the derivatives and rules of the special functions.
