@@ -143,13 +143,15 @@ pub(crate) struct Session {
     pub over: Option<i32>,
     /// Results are drafts: see [`Kernel::draft`]. It is never switched off again.
     pub draft: bool,
+    /// How many seconds `Pause` has waited.
+    pub waited: f64,
 }
 const GLOBAL: &str = "Global`";
 struct Nothing;
 impl Outside for Nothing {}
 impl Default for Session {
     fn default() -> Session {
-        Session { outside: Arc::new(Nothing), dice: Dice::new(0), sown: vec![], off: HashSet::new(), context: GLOBAL.into(), path: vec![], before: vec![], packages: vec![], folder: String::new(), folders: vec![], names: HashSet::new(), forks: AtomicU64::new(0), once: HashMap::new(), asserts: false, tests: None, over: None, draft: false }
+        Session { outside: Arc::new(Nothing), dice: Dice::new(0), sown: vec![], off: HashSet::new(), context: GLOBAL.into(), path: vec![], before: vec![], packages: vec![], folder: String::new(), folders: vec![], names: HashSet::new(), forks: AtomicU64::new(0), once: HashMap::new(), asserts: false, tests: None, over: None, draft: false, waited: 0.0 }
     }
 }
 impl Session {
@@ -158,7 +160,7 @@ impl Session {
         let mut s = self.dice.seed ^ (self.forks.fetch_add(1, Relaxed) + 1).rotate_left(32);
         let seed = split(&mut s) % Dice::MOST;
         let (context, path, packages, names) = (self.context.clone(), self.path.clone(), self.packages.clone(), self.names.clone());
-        Session { outside: self.outside.clone(), dice: Dice::new(seed), sown: vec![], off: self.off.clone(), context, path, before: self.before.clone(), packages, folder: self.folder.clone(), folders: self.folders.clone(), names, forks: AtomicU64::new(0), once: self.once.clone(), asserts: self.asserts, tests: None, over: None, draft: self.draft }
+        Session { outside: self.outside.clone(), dice: Dice::new(seed), sown: vec![], off: self.off.clone(), context, path, before: self.before.clone(), packages, folder: self.folder.clone(), folders: self.folders.clone(), names, forks: AtomicU64::new(0), once: self.once.clone(), asserts: self.asserts, tests: None, over: None, draft: self.draft, waited: 0.0 }
     }
 }
 impl Kernel {
@@ -329,8 +331,8 @@ pub(super) const FUNCTIONS: &[Function] = &[
         });
         Ok(if r == a[0] { Out::Done(r) } else { Out::Eval(r) })
     }).examples(&[("Activate[Inactive[Plus][1,2]]", "3")]),
-    f("Timing", "Timing[e] gives the seconds that e took, and its value").attrs(HOLD_ALL).args(1, 1).run(Basis::Exact, timed),
-    f("AbsoluteTiming", "AbsoluteTiming[e] gives the seconds that e took by the clock, and its value").attrs(HOLD_ALL).args(1, 1).run(Basis::Exact, timed),
+    f("Timing", "Timing[e] gives the seconds of work that e took, without those that Pause waited, and its value").attrs(HOLD_ALL).args(1, 1).run(Basis::Exact, |cx, a| timed(cx, a, true)),
+    f("AbsoluteTiming", "AbsoluteTiming[e] gives the seconds that e took by the clock, and its value").attrs(HOLD_ALL).args(1, 1).run(Basis::Exact, |cx, a| timed(cx, a, false)),
     f("RepeatedTiming", "RepeatedTiming[e] gives the shortest time of a few runs of e, and its value").attrs(HOLD_ALL).args(1, 1).run(Basis::Exact, |cx, a| {
         let mut best = (f64::INFINITY, Expr::null());
         for _ in 0..5 {
@@ -617,14 +619,17 @@ pub(super) fn clock(cx: &mut Cx) -> Result<f64, Stop> {
 pub(super) fn seconds(e: &Expr) -> Option<f64> {
     if e.is(sym::INFINITY) { Some(f64::INFINITY) } else { e.as_real().or_else(|| e.as_rat().map(|r| r.to_f64())).filter(|t| *t >= 0.0) }
 }
-fn timed(cx: &mut Cx, a: &[Expr]) -> R {
+fn timed(cx: &mut Cx, a: &[Expr], work: bool) -> R {
     let t = clock(cx)?;
-    Ok(Out::Then(a[0].clone(), Box::new(Timed(t))))
+    let waited = work.then_some(cx.st_mut().session.waited);
+    Ok(Out::Then(a[0].clone(), Box::new(Timed(t, waited))))
 }
-struct Timed(f64);
+/// When it began, and for `Timing` how long had been waited by then.
+struct Timed(f64, Option<f64>);
 impl Resume for Timed {
     fn resume(self: Box<Self>, cx: &mut Cx, v: Expr) -> R {
         let t = clock(cx)? - self.0;
+        let t = self.1.map_or(t, |w| (t - (cx.st_mut().session.waited - w)).max(0.0));
         let p = cx.came();
         cx.owes(&Prov::list(vec![Prov::basis_of(Basis::Machine), p]));
         Ok(Out::Done(Expr::list(vec![Expr::real(t), v])))

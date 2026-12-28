@@ -51,6 +51,9 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("FoldList", "FoldList[f, x, {a, b}] is {x, f[x, a], f[f[x, a], b]}").args(2, 3).parts(|cx, a| fold(cx, a, true)).examples(&[("FoldList[Plus,0,{1,2,3}]", "{0,1,3,6}")]),
     f("Select", "Select[l, f] keeps the elements for which f is True").attrs(OPERATOR_LAST).args(2, 3).parts(select).examples(&[("Select[{1,2,3,4},EvenQ]", "{2,4}")]),
     f("SelectFirst", "SelectFirst[l, f] is the first element for which f is True").attrs(OPERATOR_LAST).args(2, 3).parts(|cx, a| {
+        if a[1].expr().args_if(sym::RULE).is_some() {
+            return cx.refuse(Kind::Unsupported, "SelectFirst takes a test alone here. Select[list, test -> \"Index\", 1] gives the place of the first element that passes");
+        }
         if !listy(cx, a[0].expr(), "SelectFirst")? {
             return Ok(Out::Same);
         }
@@ -493,6 +496,17 @@ fn select(cx: &mut Cx, a: &[Val]) -> R {
     if !listy(cx, l.expr(), "Select")? {
         return Ok(Out::Same);
     }
+    // Select[l, f -> "Index"] gives the places of what is kept.
+    let (f, wanted) = match a[1].expr().args_if(sym::RULE) {
+        Some([f, w]) => (Val::new(f.clone(), a[1].firm()), Some(w.clone())),
+        _ => (a[1].clone(), None),
+    };
+    if let Some(w) = &wanted {
+        let known = |w: &Expr| matches!(w.as_str(), Some("Index" | "Element"));
+        if !(known(w) || w.args_if(sym::LIST).is_some_and(|v| !v.is_empty() && v.iter().all(known))) || !l.is_list() {
+            return cx.refuse(Kind::Unsupported, format!("After the arrow, Select knows \"Index\" and \"Element\" and lists of them, for a list, but not {}", w.text(60).0));
+        }
+    }
     let most = match a.get(2) {
         None => usize::MAX,
         Some(n) => {
@@ -504,9 +518,9 @@ fn select(cx: &mut Cx, a: &[Val]) -> R {
         }
     };
     if most < l.len() {
-        return some(cx, Box::new(Some_ { l, f: a[1].clone(), at: 0, most, kept: vec![] }));
+        return some(cx, Box::new(Some_ { l, f, wanted, at: 0, most, kept: vec![] }));
     }
-    let c = calls(cx, &a[1], &l)?;
+    let c = calls(cx, &f, &l)?;
     batch(c, move |cx, t| {
         cx.owes(&t.prov().level());
         let yes = Expr::symbol(sym::TRUE);
@@ -523,22 +537,39 @@ fn select(cx: &mut Cx, a: &[Val]) -> R {
                 keep.push(k);
             }
         }
-        let r = pick(cx, &l, keep.into_iter())?;
-        give(cx, r)
+        chosen(cx, &l, keep, &wanted)
     })
+}
+/// The elements of l at these places, or what else `Select[l, f -> wanted]` asks for.
+fn chosen(cx: &mut Cx, l: &Val, keep: Vec<usize>, wanted: &Option<Expr>) -> R {
+    let part = |cx: &Cx, w: &Expr| match w.as_str() {
+        Some("Index") => Ok(Val::plain(Expr::ints(keep.iter().map(|k| *k as i64 + 1).collect()))),
+        _ => pick(cx, l, keep.clone().into_iter()),
+    };
+    let r = match wanted {
+        None => pick(cx, l, keep.into_iter())?,
+        Some(w) => match w.args_if(sym::LIST) {
+            None => part(cx, w)?,
+            Some(ws) => {
+                let v = ws.iter().map(|w| part(cx, w)).collect::<Result<Vec<_>, _>>()?;
+                list((0..keep.len()).map(|k| list(v.iter().map(|v| v.el(k)).collect(), Prov::default())).collect(), Prov::default())
+            }
+        },
+    };
+    give(cx, r)
 }
 /// `Select[l, f, n]` stops asking when it has `n` elements.
 struct Some_ {
     l: Val,
     f: Val,
+    wanted: Option<Expr>,
     at: usize,
     most: usize,
     kept: Vec<usize>,
 }
 fn some(cx: &mut Cx, s: Box<Some_>) -> R {
     if s.kept.len() == s.most || s.at == s.l.len() {
-        let r = pick(cx, &s.l, s.kept.into_iter())?;
-        return give(cx, r);
+        return chosen(cx, &s.l, s.kept, &s.wanted);
     }
     Ok(Out::Then(call(&s.f, &[&s.l.el(s.at)]), s))
 }
