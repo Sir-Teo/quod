@@ -61,7 +61,9 @@ how many numbers from 1 to 100 are divisible by neither 3 nor 5	DivisibleByNone[
 how many numbers up to 1000 are divisible by both 4 and 6	DivisibleByAll[1000, {4, 6}]	
 how many ways to make change for a dollar	ChangeWays[100, "USD"]	All of them
 how many ways to make 50 cents with quarters, dimes and nickels	ChangeWays[50, {25, 10, 5}]	All of them
-how many ways to make 2 pounds	ChangeWays[200, "GBP"]	
+how many ways to make 2 pounds	ChangeWays[200, {1, 2, 5, 10, 20, 50, 100, 200}]	
+how many ways to make 25 cents	ChangeWays[25, {1, 5, 10, 25}]	All of them
+how many ways to make change for a quarter	ChangeWays[25, "USD"]	All of them
 how many ways to make 10 with 1, 2 and 5	ChangeWays[10, {1, 2, 5}]	All of them
 how many paths from (0,0) to (4,3)	GridPaths[4, 3, {}]	Every crossing
 how many paths from (0,0) to (4,4) avoiding (2,2)	GridPaths[4, 4, {{2, 2}}]	Every crossing

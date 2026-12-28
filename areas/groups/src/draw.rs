@@ -66,6 +66,19 @@ pub fn lattice(marks: &[(usize, String, String)], edges: &[(usize, usize)], titl
         v = keyed.into_iter().map(|k| k.1).collect();
         for (i, k) in v.iter().enumerate() { place[*k] = [wide * (i as f64 + 0.5) / v.len() as f64, h * r as f64] }
     }
+    // A line that runs through a mark in between would say that this one is held, too: rows give way to the side
+    let through = |place: &[[f64; 2]]| edges.iter().map(|(a, b)| {
+        let ([ax, ay], [bx, by]) = (place[*a], place[*b]);
+        place.iter().filter(|m| m[1] > ay + 0.1 && m[1] < by - 0.1 && (ax + (bx - ax) * (m[1] - ay) / (by - ay) - m[0]).abs() < w * 0.36).count()
+    }).sum::<usize>();
+    for r in (0..sizes.len()).chain(0..sizes.len()) {
+        let v = in_row(r);
+        let tried = [0.0, 0.5, -0.5, 0.25, -0.25, 0.75, -0.75, 1.0, -1.0].map(|d| { let mut q = place.clone(); v.iter().for_each(|k| q[*k][0] += d * w); (through(&q), q) });
+        if let Some(best) = tried.into_iter().min_by_key(|t| t.0) { place = best.1 }
+    }
+    let left = place.iter().map(|p| p[0]).fold(f64::INFINITY, f64::min) - w / 2.0;
+    place.iter_mut().for_each(|p| p[0] -= left);
+    let wide = place.iter().map(|p| p[0]).fold(0.0, f64::max) + w / 2.0;
     let mut p = Picture::new([-1.4, wide], [-0.7, h * (sizes.len() as f64 - 1.0) + 0.7]);
     for (a, b) in edges { p = p.line([[place[*a][0], place[*a][1] + 0.3], [place[*b][0], place[*b][1] - 0.3]], "dim", 1.0) }
     for (r, s) in sizes.iter().enumerate() { p = p.text([-0.5, h * r as f64], s.to_string(), "dim", -1) }

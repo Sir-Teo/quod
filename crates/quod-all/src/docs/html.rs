@@ -185,6 +185,16 @@ pub fn human(t: &str) -> String {
             k += 1;
         }
     }
+    // Derivative[1][x][t] is written x′(t)
+    while let Some((at, end, new)) = s.match_indices("Derivative[").find_map(|(at, w)| {
+        let (n, rest) = s[at + w.len()..].split_once("][")?;
+        let (f, rest) = rest.split_once("][")?;
+        let (x, rest) = rest.split_once(']')?;
+        let word = |w: &str| !w.is_empty() && w.chars().all(char::is_alphanumeric);
+        Some((at, s.len() - rest.len(), format!("{f}{}({x})", "′".repeat(n.parse().ok().filter(|n| *n < 5)?)))).filter(|_| word(f) && word(x))
+    }) {
+        s.replace_range(at..end, &new);
+    }
     // The innermost calls first
     while let Some(b) = s.find(']') {
         let Some(a) = s[..b].rfind('[') else { break };

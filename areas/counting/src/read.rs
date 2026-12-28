@@ -587,16 +587,19 @@ fn tiles(q: &mut Q) -> Option<Expr> {
 }
 /// "how many ways to make change for a dollar", "ways to make 50 cents with quarters and dimes".
 fn change(t: &str) -> Option<Expr> {
-    let t = fold(t.trim().trim_end_matches(['?', '.', '!']));
-    let mut t = &t[..];
+    let all = fold(t.trim().trim_end_matches(['?', '.', '!']));
+    let mut t = &all[..];
     let mut cut = |all: &[&str]| -> bool { match all.iter().find_map(|w| t.strip_prefix(w)) { Some(r) => { t = r.trim_start(); true } None => false } };
     cut(&["in "]);
     if !cut(&["how many different ways", "how many ways", "how many possible ways", "number of ways", "the number of ways", "ways", "what are the ways", "all ways", "show all ways"]) { return None }
     cut(&["are there to", "are there", "can you", "can i", "can we", "is there to", "to", "of", "can"]);
     if !cut(&["make change for", "make change of", "give change for", "making change for", "break", "change", "making", "make up", "make", "pay", "get change for", "split", "form"]) { return None }
+    // The one coin of the whole amount is a way to make it, and no change for it
+    let whole = !["change", "break", "split"].iter().any(|w| all[..all.len() - t.len()].contains(w));
     let (sum, with) = [" using only ", " with only ", " using ", " with ", " out of ", " in ", " from "].iter().find_map(|w| t.split_once(w)).map_or((t, None), |(a, b)| (a, Some(b)));
     let with = with.map(|w| w.trim().trim_end_matches(" only")).filter(|w| !matches!(*w, "coins" | "coin" | "change" | "us coins" | "american coins" | "british coins" | "euro coins"));
     match (money::amount(sum), with) {
+        (Some((n, c)), None) if whole && money::coins(&Expr::str(c)).is_some_and(|v| v.contains(&n)) => Some(Expr::call("ChangeWays", vec![Expr::from(n), Expr::ints(money::coins(&Expr::str(c))?.into_iter().filter(|x| *x <= n).collect())])),
         (Some((n, c)), None) => Some(Expr::call("ChangeWays", vec![Expr::from(n), Expr::str(c)])),
         (Some((n, _)), Some(w)) => Some(Expr::call("ChangeWays", vec![Expr::from(n), money::read_coins(w)?])),
         (None, Some(w)) => Some(Expr::call("ChangeWays", vec![Expr::from(number(sum)?), money::read_coins(w).filter(|_| w.chars().any(|c| c.is_ascii_digit()))?])),

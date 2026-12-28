@@ -29,8 +29,9 @@ const call = (_, f, a) => {
 };
 /** Text from the engine writes formulas as the language does: Sqrt[x], 2*Pi, 1.5*^-6. People write √x, 2π, 1.5 × 10 to the −6. */
 function human(text) {
-  let t = String(text).replace(/(\d)\*\^(-?\d+)/g, '$1 × 10^$2').replace(/\bPi\b/g, 'π').replace(/\b(Infinity|infinity)\b/g, '∞').replace(/\bE\^/g, 'e^'), before;
-  do { before = t; t = t.replace(/\b([A-Za-z]\w*)\[([^[\]]*)\]/g, call); } while (t !== before);
+  let t = String(text).replace(/(\d)\*\^(-?\d+)/g, '$1 × 10^$2').replace(/\bPi\b/g, 'π').replace(/\b(Infinity|infinity)\b/g, '∞').replace(/\bE\^/g, 'e^')
+    .replace(/\bDerivative\[([1-4])\]\[(\w+)\]/g, (_, n, f) => f + '′'.repeat(n)), before;
+  do { before = t; t = t.replace(/\b([A-Za-z]\w*′*)\[([^[\]]*)\]/g, call); } while (t !== before);
   // Not after an exponent: a^2*Pi is a² · π, and a^2π would be read as another power
   t = t.replace(/ deg([CF])\b/g, ' °$1').replace(/(?<![A-Za-z_]\d*|\^-?[\d.]*)(\d)\*(?=[a-zA-Zπ√(])/g, '$1').replace(/ \* /g, ' × ').replace(/\*/g, '·')
     .replace(/<=/g, '≤').replace(/>=/g, '≥').replace(/!=/g, '≠').replace(/->/g, '→').replace(/==/g, '=')
@@ -41,7 +42,7 @@ function human(text) {
 function prose(text, area) {
   const out = document.createDocumentFragment(), chem = area === 'chemistry';
   // There the signs are what somebody typed or is going to paste: a**b is no a··b
-  if (['Program code', 'Programs with arrays', 'Texts'].includes(area)) { out.append(text); return out; }
+  if (['Program code', 'Programs with arrays', 'Texts', 'Rules at work, step by step'].includes(area)) { out.append(text); return out; }
   const t = human(text);
   const re = chem ? /\^(\d*[+−-]|\d+)|(?<=[A-Za-z)])(\d+)(?=[A-Z()+\s^.,·]|$)/g : /\^(\((?:[^()]|\([^()]*\))*\)|−?[\w.π]+(?:′|')?)|_(\w)\b/g;
   let at = 0;

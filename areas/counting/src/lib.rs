@@ -154,7 +154,7 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
     Entry::run("ChangeWays[amount: Integer, coins: CoinSet] -> Integer", "in how many ways an amount can be made of coins; which coin is laid down first does not matter", Exact, money::ways).cite(ALL)
         .ask(&["ways to (make|pay|change) {amount} (with|using|from) {coins}"])
         .cards(&[("All of them", "ChangeTable[amount, coins]")])
-        .examples(&[("how many ways to make change for a dollar", "292"), ("how many ways to make 50 cents with quarters, dimes and nickels", "10"), ("how many ways to make 2 pounds", "73681"), ("how many ways to make 10 with 1, 2 and 5", "10"), ("ChangeWays[3, {2}]", "0")]),
+        .examples(&[("how many ways to make change for a dollar", "292"), ("how many ways to make 50 cents with quarters, dimes and nickels", "10"), ("how many ways to make 2 pounds", "73682"), ("how many ways to make 25 cents", "13"), ("how many ways to make change for a quarter", "12"), ("how many ways to make 10 with 1, 2 and 5", "10"), ("ChangeWays[3, {2}]", "0")]),
     Entry::run("ChangeTable[amount: Integer, coins: CoinSet] -> Tabular", "all ways to make an amount of coins, one in each row", Exact, money::table).cite(ALL)
         .ask(&["table of ways to (make|pay|change) {amount} (with|using|from) {coins}"])
         .examples(&[("ChangeTable[10, {5, 1}]", "Tabular[{\"of 5\" -> {2, 1, 0}, \"of 1\" -> {0, 5, 10}}]"), ("ChangeTable[100, \"EUR\"]", "refused too many"), ("ChangeTable[3, {2}]", "refused no way")]),
