@@ -142,6 +142,19 @@ fn with(more: &[&'static Area], reviewed: &str) -> System {
     let all: Vec<_> = with_samples().into_iter().chain(more.iter().copied()).collect();
     System::new(&all, quod_all::SETTLED, &all.iter().filter(|a| !more.iter().any(|m| m.name == a.name) && a.name != "molecules").map(|a| signed(a)).chain([signed(&quod_area::BASICS), reviewed.into()]).collect::<String>(), quod_all::shared().world.clone()).unwrap()
 }
+/// The areas of the program as they are delivered, and one that somebody adds, with its lines in settled.tsv.
+fn joined(more: &[&'static Area], settled: &str) -> System {
+    let s = System::new(&[quod_all::AREAS, more].concat(), &format!("{}\n{settled}", quod_all::SETTLED), quod_all::REVIEWED, quod_all::shared().world.clone()).unwrap();
+    assert_eq!(s.left_out, vec![]);
+    s
+}
+/// The written questions that somebody else now answers instead: whatever a question meant before, it means still.
+fn taken(old: &System, now: &System) -> Vec<String> {
+    let there = gate::readings(&now.reader);
+    let mut v: Vec<String> = gate::readings(&old.reader).into_iter().filter(|(q, before)| !before.iter().all(|e| there[q].contains(e))).map(|(q, before)| format!("{q}: before {before:?}, now {:?}", there[q])).collect();
+    v.sort();
+    v
+}
 #[test]
 fn every_mistake_is_seen() {
     let s = with(&[&BAD], &read_all());
@@ -165,10 +178,27 @@ fn a_new_area_cannot_take_a_question() {
     // Its phrase shares more words with the text. It does not win by that: the page shows both.
     let r = s.reader.read("shortest path from 1 to 4 in 1-2, 2-3, 3-1, 3-4").readings;
     assert!(r.iter().any(|r| r.expr.head_name() == Some("FindShortestPath")), "{r:?}");
-    // And whatever the old areas have in their lists is still read and answered as before.
-    for a in quod_all::AREAS {
-        assert_eq!(gate::check(&s, a.name).faults, Vec::<String>::new());
-    }
+    // And whatever the old areas have in their lists is still read as before: the questions that somebody wrote down, and every
+    // phrase with the samples of its kinds. What they answer has not changed by that, and is looked at above.
+    let (old, s) = (joined(&[], ""), joined(&[&BAD], ""));
+    assert_eq!(taken(&old, &s), Vec::<String>::new());
+    let all = gate::each(quod_all::AREAS, |a| gate::wordings(&s, a.name));
+    assert_eq!(all.iter().flat_map(|r| &r.faults).collect::<Vec<_>>(), Vec::<&String>::new());
+    let checks: usize = all.iter().map(|r| r.checks).sum();
+    println!("{checks} phrases");
+    assert!(checks > 30_000, "{checks}");
+}
+/// A phrase that no written question contains: the lists of questions do not notice who takes it, and the phrases do.
+#[test]
+fn a_phrase_that_nobody_wrote_down_is_missed_too() {
+    static GRAB: Area = Area::new("grab", "Grab", &[
+        Entry::run("GrabNames[] -> List", "takes what belongs to the curves", Basis::Exact, |_, _| Ok(Out::Done(Expr::list(vec![])))).cite("-").ask(&["list of named curves"]).examples(&[("GrabNames[]", "{}")]),
+    ]);
+    let (old, s) = (joined(&[], ""), joined(&[&GRAB], "named\tgrab\tcurves\tplanted\n"));
+    assert_eq!(gate::wordings(&old, "curves").faults, Vec::<String>::new());
+    assert_eq!(taken(&old, &s), Vec::<String>::new());
+    let found = gate::wordings(&s, "curves").faults;
+    assert!(matches!(&found[..], [m] if m.contains("list of named curves") && m.contains("GrabNames")), "{found:?}");
 }
 #[test]
 fn only_the_checker_proves_and_only_a_reviewed_entry_is_exact() {

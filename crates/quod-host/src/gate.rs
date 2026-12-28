@@ -114,6 +114,31 @@ fn area(s: &System, only: &str, table: bool) -> Report {
     }
     g.report
 }
+/// The phrases alone, each with the samples that `check` puts into it: does each still come back to its entry? It is what other
+/// areas can change, and takes a small part of the time.
+pub fn wordings(s: &System, only: &str) -> Report {
+    let t = &s.reader.table;
+    let mut g = Gate { s, registry: s.registry.clone(), report: Report::default(), few: vec![] };
+    for f in t.of_area(only).map(|k| t.at(k)).filter(|f| f.off.is_empty() && !matches!(f.does, Does::Planned)) {
+        if matches!(f.does, Does::Relation(_) | Does::System(_)) {
+            g.worded(t, f);
+            continue;
+        }
+        let sets: Vec<_> = f.params.iter().map(|p| g.samples(t, p.kind)).collect();
+        if !sets.iter().any(Vec::is_empty) {
+            (0..rounds(&sets)).for_each(|r| g.phrases(t, f, &picked(&sets, r)));
+        }
+    }
+    g.report
+}
+type Samples = Vec<(String, Expr)>;
+/// Each sample at each place at least once, and different ones together.
+fn rounds(sets: &[Samples]) -> usize {
+    sets.iter().map(Vec::len).max().unwrap_or(1).min(12)
+}
+fn picked(sets: &[Samples], round: usize) -> Vec<&(String, Expr)> {
+    sets.iter().enumerate().map(|(k, s)| &s[(round * (2 * k + 1) + k) % s.len()]).collect()
+}
 /// Wrong answers on purpose: every entry in turn gives something else, and the examples and laws of its area are run. What
 /// nobody notices is returned, with the number of entries and mistakes that were tried.
 pub fn teeth(s: &System, only: &str) -> (Vec<String>, usize) {
@@ -324,11 +349,10 @@ impl Gate<'_> {
         if let Does::Relation(l) = &f.does {
             self.round(t, f, l, sets.iter().map(|s| s[0].1.clone()).collect());
         }
-        // Each sample at each place at least once, and different ones together.
-        let rounds = sets.iter().map(Vec::len).max().unwrap_or(1).min(12);
+        let rounds = rounds(&sets);
         let mut answered = 0;
         for r in 0..rounds {
-            let pick: Vec<&(String, Expr)> = sets.iter().enumerate().map(|(k, s)| &s[(r * (2 * k + 1) + k) % s.len()]).collect();
+            let pick = picked(&sets, r);
             let args: Vec<Expr> = pick.iter().map(|p| p.1.clone()).collect();
             let call = f.call(args.clone());
             answered += self.call(t, f, &call) as usize;
