@@ -15,7 +15,7 @@ fn size_of(cx: &mut Cx, g: &Expr) -> R<Int> {
     let b = build(cx, g)?;
     Ok(Chain::new(cx, b.places, &[], &b.gens)?.order())
 }
-fn open(cx: &mut Cx, g: &Expr, most: usize) -> R<Finite> {
+pub fn open(cx: &mut Cx, g: &Expr, most: usize) -> R<Finite> {
     if formula(g).is_some_and(|n| n > Int::from(most as i64)) {
         return cx.refuse(No::Unsupported, say!("{g} has {n} elements, and this is done here for up to {most}", g = said(g), n = Expr::int(formula(g).unwrap_or(Int::ONE)), most));
     }
@@ -25,10 +25,10 @@ fn open(cx: &mut Cx, g: &Expr, most: usize) -> R<Finite> {
 fn grown(n: Int) -> Expr {
     Expr::int(n)
 }
-fn column(cx: &mut Cx, name: &str, v: Vec<Expr>) -> R<Column> {
+pub fn column(cx: &mut Cx, name: &str, v: Vec<Expr>) -> R<Column> {
     Column::of(cx, name, &list(v))
 }
-fn grid(cx: &mut Cx, c: Vec<Column>) -> R {
+pub fn grid(cx: &mut Cx, c: Vec<Column>) -> R {
     done(Table::new(c).expr(cx)?)
 }
 
