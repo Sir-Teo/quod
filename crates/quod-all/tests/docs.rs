@@ -32,6 +32,26 @@ fn what_an_example_uses_is_not_related() {
     let related = site().files["ref/ApplyTo.html"].split_once("id=\"see\"").expect("no related names").1;
     assert!(!related.contains("Sqrt.html") && !related.contains("Sort.html"), "{related}");
 }
+/// What it does, how it is written and one example come first, then the list of the other parts.
+#[test]
+fn a_page_begins_with_what_is_looked_for() {
+    let page = &site().files["ref/Sort.html"];
+    let order = ["class=\"lede\"", "id=\"calls\"", "id=\"examples\"", "class=\"here\"", "id=\"more\"", "id=\"see\""].map(|p| page.find(p).unwrap_or_else(|| panic!("{p} is missing")));
+    assert!(order.is_sorted(), "{order:?}");
+    assert!(page.contains("<a href=\"#see\">Related</a>"));
+}
+/// Every guide, tutorial and topic is reached from the lists, and a guide leads on to the next one.
+#[test]
+fn nothing_is_left_out_of_the_lists() {
+    let files = &site().files;
+    for (folder, list) in [("guide/", "learn.html"), ("tutorial/", "learn.html"), ("examples/", "examples.html"), ("examples/", "index.html")] {
+        for name in files.keys().filter(|n| n.starts_with(folder) && n.ends_with(".html")) {
+            assert!(files[list].contains(&format!("href=\"{name}\"")), "{name} is not in {list}");
+        }
+    }
+    assert!(files.iter().filter(|f| f.0.starts_with("guide/")).all(|f| f.1.contains("rel=\"next\"") || f.1.contains("rel=\"prev\"")));
+    assert!(["names.html", "letters.html"].iter().all(|n| files.keys().filter(|f| f.starts_with("ref/")).all(|f| files[*n].contains(&format!("href=\"{f}\"")))));
+}
 #[test]
 fn a_page_is_light_and_safe() {
     for (name, text) in &site().files {

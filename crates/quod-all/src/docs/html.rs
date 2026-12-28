@@ -88,6 +88,14 @@ impl Html {
         }
         self.put("<section class=\"part\"").attr("id", id).put("><header><h2>").text(title).put("</h2></header><div class=\"body\">").add(body).put("</div></section>\n")
     }
+    /// A long list behind one line: its name, and a few words about what is in it.
+    pub fn fold(&mut self, id: Option<&str>, title: &str, line: &str, open: bool, body: &Html) -> &mut Html {
+        self.put("<details class=\"fold\"");
+        if let Some(id) = id {
+            self.attr("id", id);
+        }
+        self.put(if open { " open><summary><h3>" } else { "><summary><h3>" }).text(title).put("</h3> <span>").text(line).put("</span></summary>").add(body).put("</details>\n")
+    }
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
