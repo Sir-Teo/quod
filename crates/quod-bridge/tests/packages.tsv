@@ -22,6 +22,10 @@ Assuming[a>0&&b>0,Integrate[Exp[-a x]-Exp[-b x],{x,0,Infinity}]]/.{a->1/3,b->5/2
 Assuming[a>0,Integrate[Exp[-a x^2+b x],{x,-Infinity,Infinity}]]/.{a->2,b->3}	3.8604793227463709032	1e-09
 Assuming[a>0,Integrate[Exp[-a x^2] Cos[b x],{x,-Infinity,Infinity}]]/.{a->2,b->3}	0.40689152705457869635	1e-09
 Assuming[a>0,Integrate[x Exp[-a (x-b)^2],{x,-Infinity,Infinity}]]/.{a->2,b->3}	3.7599424119465007536	1e-09
+Integrate[Exp[-(x-b)^2/(2 a^2)]/(a Sqrt[2 Pi]),{x,-Infinity,Infinity},Assumptions->a>0]/.{a->3/2,b->1/2,c->-2/3}	1.0	1e-09
+Integrate[Exp[c x] Exp[-(x-b)^2/(2 a^2)]/(a Sqrt[2 Pi]),{x,-Infinity,Infinity},Assumptions->a>0]/.{a->3/2,b->1/2,c->-2/3}	1.1813604128656459803	1e-09
+Integrate[x^3 Exp[c x-(x-b)^2/(2 a^2)]/(a Sqrt[2 Pi]),{x,-Infinity,Infinity},Assumptions->a>0]/.{a->3/2,b->1/2,c->-2/3}	-9.1555431997087563474	1e-09
+Assuming[a>0,Integrate[Sin[a x]/x,{x,0,Infinity}]]/.a->2	1.5707963267948966192	1e-09
 LaplaceTransform[t^2 Exp[-t],t,s]/.s->3/2	0.128	1e-09
 LaplaceTransform[Sin[2t],t,s]/.s->3/2	0.32	1e-09
 LaplaceTransform[Cosh[t/2],t,s]/.s->3/2	0.75	1e-09

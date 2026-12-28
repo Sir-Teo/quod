@@ -81,7 +81,7 @@ pub const AREA: Area = Area::new("fits", "Curves through data", &[
         ]),
     Entry::run("NonlinearModelFit[data: FitPoints, formula: Formula, letters: List, x: Variable, Weights -> List = {}] -> FittedModel", "the same with the letters named, {a, k}, or with values to begin with, {{a, 1}, {k, 0.5}}, and the variable of the data", Sampled, model::lettered).cite(SCIPY)
         .cards(&[("The curve and the points", "FitPlot[#]"), ("What is left over", "ResidualPlot[#]")])
-        .examples(&[("NonlinearModelFit[{{0, 5}, {1, 3}, {2, 2}, {3, 1.1}, {4, 0.7}}, amp Exp[-rate u], {{amp, 5}, {rate, 1/2}}, u][\"rate\"]", "Around[0.486789271021351, 0.015170426622]"), ("NonlinearModelFit[{{1, 3}, {2, 9}, {3, 19}}, a x^2 + c, {a}, x]", "refused neither one of the letters")]),
+        .examples(&[("Normal[NonlinearModelFit[{{1, 3}, {2, 9}, {3, 19}}, a x^2 + c, {a, c}, x]]", "2. x^2 + 1."), ("NonlinearModelFit[{{0, 5}, {1, 3}, {2, 2}, {3, 1.1}, {4, 0.7}}, amp Exp[-rate u], {{amp, 5}, {rate, 1/2}}, u][\"rate\"]", "Around[0.486789271021351, 0.015170426622]"), ("NonlinearModelFit[{{1, 3}, {2, 9}, {3, 19}}, a x^2 + c, {a}, x]", "refused neither one of the letters")]),
     Entry::run("LinearModelFit[data: FitPoints, functions: Any = {1, x}, x: Variable = x, IncludeConstantBasis -> Truth = True, Weights -> List = {}] -> FittedModel", "the best sum of these functions of x, each times a number that is looked for", Machine, model::basis).cite(LEAST)
         .cards(&[("The curve and the points", "FitPlot[#]"), ("What is left over", "ResidualPlot[#]")])
         .examples(&[

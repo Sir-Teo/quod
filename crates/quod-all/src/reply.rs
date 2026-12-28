@@ -287,7 +287,10 @@ fn card(c: &Card) -> String {
 /// The reply as JSON with everything beside it, for a notebook.
 pub fn json(src: &str, k: &Kernel, r: Result<Told, String>) -> String {
     let (r, cards, formula) = match r {
-        Ok(t) => (Ok(t.reply), t.cards.iter().map(card).collect::<Vec<_>>().join(","), t.formula),
+        Ok(mut t) => {
+            t.reply.result = t.reply.result.as_ref().map(brief);
+            (Ok(t.reply), t.cards.iter().map(card).collect::<Vec<_>>().join(","), t.formula)
+        }
         Err(m) => (Err(m), String::new(), None),
     };
     let mut o = beside::to_json(src, k, &r);
@@ -300,6 +303,14 @@ pub fn json(src: &str, k: &Kernel, r: Result<Told, String>) -> String {
         o += &format!(",\"cards\":[{cards}]}}");
     }
     o
+}
+/// The thousands of numbers inside of what NDSolve gives tell nobody anything.
+fn brief(e: &Expr) -> Expr {
+    let long = |t: &Expr| t.args_of("InterpolatingFunction").filter(|a| a.len() > 1 && a[1].size() > 80).map(<[Expr]>::to_vec);
+    if !e.any(&mut |t| long(t).is_some()) {
+        return e.clone();
+    }
+    e.rebuild_with(&|t| long(t).map(|mut a| { a[1] = Expr::sym("…"); Expr::call("InterpolatingFunction", a) }), &mut |t| t)
 }
 /// `9.43 ± 0.31 m` and `10 cm`.
 fn measured(v: &Expr) -> Option<String> {

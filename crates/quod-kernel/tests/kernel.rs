@@ -618,7 +618,8 @@ fn loops_take_variables_of_scopes() {
 fn numbers_at_the_limits() {
     all(&[
         ("10^400==1.", "False"), ("10.^400", "1.00000000000000*^400"),
-        ("10.^-400", "The machine numbers here are too close to 0. Use N[expr, digits] for numbers without this limit"),
+        // On this side of them as on the other: a sum of e^(-n^2 t) goes on where a term is tiny
+        ("10.^-400", "1.00000000000000*^-400"), ("1.+Exp[-1659.]", "1."), ("Exp[-1659.]==0", "False"), ("{0. 10.^-400,1.*^-200 1.*^-200 1.*^300}", "{0.,1.00000000000000*^-100}"),
         ("0.^0", "Indeterminate"), ("0*Infinity", "Indeterminate"), ("f[Infinity]-f[Infinity]", "f[Infinity]-f[Infinity]"), ("-2*Infinity", "-Infinity"), ("Infinity==Infinity", "True"),
     ]);
 }

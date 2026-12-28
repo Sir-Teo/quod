@@ -36,15 +36,23 @@ fn plot(cx: &mut Cx, a: &[Expr]) -> R {
         Err(Stop::Refuse(r)) if r.kind == Kind::Budget => return one_by_one(cx, &body, &y, lo, hi, Stop::Refuse(r)),
         Err(e) => return Err(e),
     };
-    let fs = f.args_if(sym::LIST).map_or(vec![f.clone()], |v| v.to_vec());
+    let fs = curves(&f);
     let p = match cx.compile(&fs, std::slice::from_ref(&y)) {
         Ok(p) => Some(p),
         // Values with cases are asked for one by one.
         Err(_) if quod_engine::cases::has(&f, &y) => None,
-        Err(e) => return cx.refuse(Kind::Unsupported, format!("{} has no value that could be drawn", e.subst_raw(&y, x).text(60).0)),
+        // No formula, but maybe a value at each point: what NDSolve gives, or a function for numbers only
+        Err(e) => {
+            let Err(why) = cx.refuse::<()>(Kind::Unsupported, format!("{} has no value that could be drawn", e.subst_raw(&y, x).text(60).0)) else { return Ok(Out::Same) };
+            return one_by_one(cx, &Expr::list(fs), &y, lo, hi, why);
+        }
     };
     cx.spend(SAMPLES as u64 * 4 * p.as_ref().map_or(f.size() * 8, |p| p.len() as u64))?;
     drawn(cx, lo, hi, fs.len(), |_, t| Ok(p.as_ref().map_or_else(|| Some(fs.iter().map(|f| quod_engine::numeric::at(f, &y, t).unwrap_or(f64::NAN)).collect()), |p| p.run(&[t]))))
+}
+/// The curves of a plot. `x[t] /. {{x -> f}, {x -> g}}` has them in lists of lists.
+fn curves(f: &Expr) -> Vec<Expr> {
+    f.args_if(sym::LIST).map_or_else(|| vec![f.clone()], |v| v.iter().flat_map(curves).collect())
 }
 /// A function that has no formula, asked for its value at one point after the other.
 fn one_by_one(cx: &mut Cx, body: &Expr, y: &Expr, lo: f64, hi: f64, why: Stop) -> R {

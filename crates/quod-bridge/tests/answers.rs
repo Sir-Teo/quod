@@ -140,6 +140,42 @@ fn sums_products_and_decimals() {
         }
     });
 }
+/// (1 + 1/n)^(n x) was 1 once: 1^(Infinity x) is no limit.
+#[test]
+fn limits_with_letters() {
+    check(&[
+        ("Limit[(1+1/n)^(n x),n->Infinity]", "E^x", Checked),
+        ("Limit[(1+Sin[1/n])^(n y),n->Infinity]", "E^y", Checked),
+        ("Limit[(1+a x)^(b/x),x->0]", "E^(a*b)", Checked),
+        ("Limit[Cos[a x]^(b/x^2),x->0]", "E^(-a^2*b/2)", Checked),
+        ("Limit[(1-1/n)^(n y+z),n->Infinity]", "E^(-y)", Checked),
+        ("Limit[x^y,x->1]", "1", Checked),
+        ("Limit[n^(1/n),n->Infinity]", "1", Checked),
+    ]);
+}
+#[test]
+fn functions_from_numbers() {
+    on_big_stack(|| {
+        for (q, want) in [
+            ("NDSolveValue[{x''[t]==-x[t],x[0]==1,x'[0]==0},{x[1.],x'[1.]},{t,0,10}]", vec![0.5403023058681398, -0.8414709848078965]),
+            ("s=NDSolve[{x''[t]==-x[t],x[0]==1,x'[0]==0},x,{t,0,10}];{x[2.],x''[2.]}/.s[[1]]", vec![-0.4161468365471424, 0.4161468365471424]),
+            ("f=ParametricNDSolveValue[{y'[x]==a y[x],y[0]==1},y[1],{x,0,2},{a}];{f[1.],f[2]}", vec![std::f64::consts::E, 7.38905609893065]),
+            ("g=Interpolation[{1,4,9,16,25}];{g'[3],g''[5/2],g'[2.5]}", vec![6.0, 2.0, 5.0]),
+        ] {
+            let a = ask(q).result.unwrap_or_else(|| panic!("{q}"));
+            let a: Vec<f64> = a.args().iter().map(|v| v.as_real().or(v.as_rat().map(|r| r.to_f64())).unwrap()).collect();
+            assert!(a.len() == want.len() && a.iter().zip(&want).all(|(a, w)| (a - w).abs() < 2e-5), "{q}: {a:?}");
+        }
+        // Only numbers have a value there, and still it is a curve
+        for q in ["Plot[x[t]/.NDSolve[{x'[t]==-x[t],x[0]==1},x,{t,0,3}],{t,0,3}]", "f[x_?NumericQ]:=FindRoot[y^3+y==x,{y,1}][[1,2]];Plot[f[x],{x,0,3}]"] {
+            assert_eq!(ask(q).value.and_then(|v| v.head_name().map(String::from)).as_deref(), Some("Graphics"), "{q}");
+        }
+    });
+}
+#[test]
+fn one_side_of_an_equation_is_a_list() {
+    check(&[("Solve[{x+y-3,x-y-1}==0,{x,y}]", "{{x -> 2, y -> 1}}", Proved), ("Solve[D[x^2+y^2-l(x+y-1),{{x,y,l}}]==0,{x,y,l}]", "{{x -> 1/2, y -> 1/2, l -> 1}}", Proved)]);
+}
 #[test]
 fn language() {
     on_big_stack(|| {

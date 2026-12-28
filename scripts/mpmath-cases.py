@@ -53,6 +53,11 @@ for t, f in family:
         case(f"Assuming[a>0&&b>0,Integrate[{t},{{x,0,Infinity}}]]/.{{a->{a},b->{b}}}", m.quad(lambda s: f(s, x, y), [0, 1, 3, 10, 30, 100, 300, inf]))
 for t, f in [("Exp[-a x^2+b x]", lambda x, a, b: m.exp(-a * x * x + b * x)), ("Exp[-a x^2] Cos[b x]", lambda x, a, b: m.exp(-a * x * x) * m.cos(b * x)), ("x Exp[-a (x-b)^2]", lambda x, a, b: x * m.exp(-a * (x - b) ** 2))]:
     case(f"Assuming[a>0,Integrate[{t},{{x,-Infinity,Infinity}}]]/.{{a->2,b->3}}", m.quad(lambda s: f(s, 2, 3), [-inf, -10, -3, 0, 1, 3, 10, inf]))
+# The normal distribution with letters, as people derive its moments.
+for t, f in [("Exp[-(x-b)^2/(2 a^2)]/(a Sqrt[2 Pi])", lambda x: m.mpf(1)), ("Exp[c x] Exp[-(x-b)^2/(2 a^2)]/(a Sqrt[2 Pi])", lambda x: m.exp(-2 * x / 3)), ("x^3 Exp[c x-(x-b)^2/(2 a^2)]/(a Sqrt[2 Pi])", lambda x: x**3 * m.exp(-2 * x / 3))]:
+    g = lambda x: f(x) * m.exp(-(x - m.mpf(1) / 2) ** 2 / (2 * m.mpf(9) / 4)) / (m.mpf(3) / 2 * m.sqrt(2 * m.pi))
+    case(f"Integrate[{t},{{x,-Infinity,Infinity}},Assumptions->a>0]/.{{a->3/2,b->1/2,c->-2/3}}", m.quad(g, [-inf, -10, -3, 0, 1, 3, 10, inf]))
+case("Assuming[a>0,Integrate[Sin[a x]/x,{x,0,Infinity}]]/.a->2", m.pi / 2)
 # Transforms at a point, from their definition.
 for t, f in [("t^2 Exp[-t]", lambda t: t**2 * m.exp(-t)), ("Sin[2t]", None), ("Cosh[t/2]", None), ("t Cos[t]", None), ("1+t+t^3", lambda t: 1 + t + t**3), ("Exp[-2t]Sin[3t]", lambda t: m.exp(-2 * t) * m.sin(3 * t))]:
     g = f or {"Sin[2t]": lambda t: m.sin(2 * t), "Cosh[t/2]": lambda t: m.cosh(t / 2), "t Cos[t]": lambda t: t * m.cos(t)}[t]

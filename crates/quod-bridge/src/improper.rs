@@ -178,13 +178,14 @@ fn agrees(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr, v: &Expr, needs
     let given = cx.value(&Expr::sym("$Assumptions"))?;
     let given: Needs = given.args_if(sym::AND).map_or(vec![given.clone()], |v| v.to_vec()).into_iter().filter(|c| { let v = c.variables(); !v.is_empty() && v.iter().all(|y| names.contains(y)) }).collect();
     let (mut good, mut fit) = (0, false);
-    for try_ in [[(3, 2), (5, 3), (7, 4), (9, 5)], [(-3, 2), (5, 3), (-9, 4), (2, 5)], [(5, 2), (-1, 3), (4, 3), (-8, 5)], [(-7, 3), (-9, 4), (-5, 2), (-4, 3)], [(23, 2), (31, 3), (41, 4), (37, 3)]] {
+    for try_ in [[(3, 2), (5, 3), (7, 4), (9, 5)], [(-3, 2), (5, 3), (-9, 4), (2, 5)], [(5, 2), (-1, 3), (4, 3), (-8, 5)], [(-7, 3), (-9, 4), (-5, 2), (-4, 3)], [(83, 2), (91, 3), (101, 4), (127, 3)]] {
         let put = |e: &Expr| names.iter().zip(try_.iter().cycle()).fold(e.clone(), |e, (y, (p, q))| e.subst_raw(y, &Expr::frac(*p, *q)));
         let mut holds = true;
         for c in needs.iter().chain(&given) {
             holds &= cx.value(&put(c))?.is(sym::TRUE);
         }
-        if !holds {
+        // The large ones are for a > 20, and only there: E^(t^2 s^2/2) is beyond every machine number with them
+        if !holds || fit && try_[0].0 == 83 {
             continue;
         }
         fit = true;
@@ -225,6 +226,36 @@ fn gamma_form(cx: &mut Cx, f: &Expr, x: &Expr) -> Result<Option<(Expr, Expr, Opt
     }
     Ok(Some((times(c), cx.value(&Expr::of(sym::PLUS, n))?, e)))
 }
+/// c p(x) E^(-a x^2 + b x + d) over the whole line, with a polynomial p, and `a`: Sqrt[Pi/a] E^(b^2/(4 a) + d) times the
+/// mean of p for a normal distribution with the mean b/(2 a) and the variance 1/(2 a).
+fn bell(cx: &mut Cx, f: &Expr, x: &Expr) -> Result<Option<(Expr, Expr)>, Stop> {
+    let (mut p, mut e) = (vec![], vec![]);
+    for t in factors(f) {
+        match t.args_if(sym::POWER) {
+            Some([b, k]) if b.is(sym::E) => e.push(k.clone()),
+            _ => p.push(t),
+        }
+    }
+    let coefficients = |cx: &mut Cx, p: Expr| -> Result<Option<Vec<Expr>>, Stop> {
+        let p = cx.value(&Expr::fn1(sym::EXPAND, p))?;
+        let l = Expr::call("CoefficientList", vec![p.clone(), x.clone()]);
+        Ok(if cx.value(&Expr::call("PolynomialQ", vec![p, x.clone()]))?.is(sym::TRUE) { cx.value(&l)?.args_if(sym::LIST).map(<[Expr]>::to_vec) } else { None })
+    };
+    let Some([d, b, a]) = coefficients(cx, Expr::of(sym::PLUS, e))?.and_then(|v| <[Expr; 3]>::try_from(v).ok()) else { return Ok(None) };
+    let Some(p) = coefficients(cx, times(p))?.filter(|p| p.len() <= 20) else { return Ok(None) };
+    let (a, two) = (cx.value(&neg(&a))?, Expr::from(2));
+    let over = power(&times(vec![two, a.clone()]), Expr::from(-1));
+    let mean = times(vec![b.clone(), over.clone()]);
+    // The means of 1, x, x^2, ...: each from the two before
+    let mut m = vec![Expr::from(1), mean.clone()];
+    for k in 2..p.len() {
+        m.push(cx.value(&Expr::fn2(sym::PLUS, times(vec![mean.clone(), m[k - 1].clone()]), times(vec![Expr::from(k as i64 - 1), over.clone(), m[k - 2].clone()])))?);
+    }
+    let sum = Expr::of(sym::PLUS, p.into_iter().zip(m).map(|(c, m)| times(vec![c, m])).collect());
+    let top = Expr::fn2(sym::PLUS, times(vec![b.clone(), mean, Expr::frac(1, 2)]), d);
+    let v = times(vec![power(&times(vec![Expr::symbol(sym::PI), power(&a, Expr::from(-1))]), Expr::frac(1, 2)), power(&Expr::symbol(sym::E), top), sum]);
+    Ok(Some((cx.value(&Expr::call("Simplify", vec![v]))?, a)))
+}
 /// Where the integrand is the same for `a` and `-a`, what was found for `a > 0` holds for every `a` but 0, with `Abs[a]`.
 fn either_sign(cx: &mut Cx, f: &Expr, ends: &[&Expr], mut v: Expr, mut needs: Needs) -> Result<(Expr, Needs), Stop> {
     for k in 0..needs.len() {
@@ -249,11 +280,14 @@ pub fn improper(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result
         return Ok(None);
     }
     if from.is_some() || to.is_some() {
-        let r = integrate(f, x, (quod_integrate::DEFAULT_BUDGET / 4).min(work::left() / 8));
+        // What does not depend on x stays outside: beside Sqrt[2 Pi] the checker would not see that a derivative is right
+        let (inner, outer): (Vec<Expr>, Vec<Expr>) = factors(f).into_iter().partition(|t| t.contains(x));
+        let (h, c) = (times(inner), times(outer));
+        let r = integrate(&h, x, (quod_integrate::DEFAULT_BUDGET / 4).min(work::left() / 8));
         cx.spend(200)?;
         if let Outcome::Found(big) | Outcome::NotElementary { special_form: Some(big), .. } = r {
             let g = &big.antiderivative;
-            if let Some(p) = check::derivative(g, x, f).filter(|_| smooth(g, x)) {
+            if let Some(p) = check::derivative(g, x, &h).filter(|_| smooth(g, x)) {
                 let mut needs = vec![];
                 let mut ends = vec![];
                 for (e, inf) in [(hi, to), (lo, from)] {
@@ -266,7 +300,7 @@ pub fn improper(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result
                     let mut all = vec![];
                     needs.into_iter().for_each(|c| if !all.contains(&c) { all.push(c) });
                     let needs = all;
-                    let v = cx.value(&Expr::call("Simplify", vec![Expr::fn2(sym::PLUS, b.clone(), neg(a))]))?;
+                    let v = cx.value(&Expr::call("Simplify", vec![times(vec![c, Expr::fn2(sym::PLUS, b.clone(), neg(a))])]))?;
                     // Two conditions that exclude each other would make this a statement about nothing.
                     if agrees(cx, f, x, lo, hi, &v, &needs)? == Some(false) {
                         return Ok(None);
@@ -281,6 +315,16 @@ pub fn improper(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result
                     return Ok(Some(Found::Weak(v, Basis::Certified)));
                 }
             }
+        }
+    }
+    if from.is_some() && to.is_some() {
+        if let Some((v, a)) = bell(cx, f, x)? {
+            let Some(needs) = positive(cx, &a)? else { return Ok(None) };
+            if agrees(cx, f, x, lo, hi, &v, &needs)? != Some(true) {
+                return Ok(None);
+            }
+            needs.into_iter().try_for_each(|c| cx.covers(c))?;
+            return Ok(Some(Found::Weak(v, Basis::Sampled)));
         }
     }
     let Some((c, n, e)) = gamma_form(cx, f, x)? else { return Ok(None) };
