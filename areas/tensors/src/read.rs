@@ -56,6 +56,18 @@ pub fn quaternion(t: &str) -> Option<Expr> {
     if let Some(v) = inside(t).map(|r| split(r, ',')).filter(|v| v.len() == 4) {
         return Some(Expr::call("Quaternion", v.into_iter().map(formula).collect::<Option<_>>()?)).filter(quat::is);
     }
+    // x y z w = 0 0 0.7 0.7 says itself where the plain number stands
+    if let Some((l, r)) = t.split_once('=') {
+        let last = match l.replace([' ', ',', '(', ')'], "").as_str() { "xyzw" => true, "wxyz" => false, _ => return None };
+        let mut v = quaternion(r)?.args().to_vec();
+        if last { v.rotate_right(1) }
+        return Some(Expr::call("Quaternion", v));
+    }
+    // 0.5, 0.5, 0.5, 0.5 and 1 1 0 0
+    let bare = if t.contains(',') { split(t, ',') } else { t.split_whitespace().collect() };
+    if bare.len() == 4 && bare.iter().all(|w| w.trim_start_matches(['-', '−']).starts_with(|c: char| c.is_ascii_digit()) && !w.ends_with(['i', 'j', 'k'])) {
+        return Some(Expr::call("Quaternion", bare.into_iter().map(formula).collect::<Option<_>>()?)).filter(quat::is);
+    }
     let t = inside(t).unwrap_or(t).replace('−', "-").replace([' ', '*'], "");
     let (mut depth, mut from, mut ends) = (0, 0, vec![]);
     for (k, c) in t.char_indices() {
@@ -71,6 +83,19 @@ pub fn quaternion(t: &str) -> Option<Expr> {
         v[k] = Some(e);
     }
     v[1..].iter().any(|x| x.is_some()).then(|| Expr::call("Quaternion", v.into_iter().map(|x| x.unwrap_or_else(zero)).collect())).filter(quat::is)
+}
+/// i*j, i j k: quaternions to be multiplied
+pub fn chain(t: &str) -> Option<Expr> {
+    let t = cut(t, &["the", "product", "of"]);
+    let v: Vec<Expr> = if t.chars().all(|c| "ijk ".contains(c)) { t.chars().filter(|c| *c != ' ').map(|c| quaternion(&c.to_string())).collect::<Option<_>>()? } else { split(t, '*').into_iter().map(lettered).collect::<Option<_>>()? };
+    Some(Expr::list(v)).filter(is_chain)
+}
+pub fn is_chain(e: &Expr) -> bool {
+    e.is_list() && (2..=12).contains(&e.len()) && e.args().iter().all(quat::is)
+}
+/// One with i, j or k in it, so that four bare numbers are left to others
+pub fn lettered(t: &str) -> Option<Expr> {
+    quaternion(t).filter(|_| cut(t, &["the", "a", "quaternion", "quaternions", "unit"]).contains(['i', 'j', 'k']))
 }
 /// One that stands alone, with i, j and k all in it, so that no complex number and no vector is meant
 pub fn quaternion_alone(t: &str) -> Option<Expr> {
@@ -130,6 +155,7 @@ const METRICS: &[Known] = &[
     ("sphere|2-sphere|two-sphere|a sphere|sphere of radius r|sphere of radius a|surface of a sphere", &["r^2", "r^2 Sin[theta]^2"], &["theta", "phi"]),
     ("unit sphere|unit 2-sphere|a unit sphere", &["1", "Sin[theta]^2"], &["theta", "phi"]),
     ("plane|flat plane|euclidean plane|cartesian plane", &["1", "1"], &["x", "y"]),
+    ("flat space|euclidean space|cartesian coordinates|flat space in cartesian coordinates|euclidean space in cartesian coordinates", &["1", "1", "1"], &["x", "y", "z"]),
     ("polar coordinates|plane in polar coordinates|plane polar coordinates|polar", &["1", "r^2"], &["r", "theta"]),
     ("spherical coordinates|spherical polar coordinates|flat space in spherical coordinates|spherical", &["1", "r^2", "r^2 Sin[theta]^2"], &["r", "theta", "phi"]),
     ("cylindrical coordinates|cylindrical|flat space in cylindrical coordinates", &["1", "r^2", "1"], &["r", "theta", "z"]),
@@ -176,8 +202,7 @@ fn with_coordinates(t: &str) -> Option<Expr> {
 fn line_element(t: &str) -> Option<Expr> {
     let t = latin(t);
     let t = cut(&t, &["the", "metric", "line element"]);
-    let (left, right) = t.split_once('=').filter(|(l, _)| matches!(l.replace([' ', '(', ')'], "").as_str(), "ds^2" | "ds2"))?;
-    let _ = left;
+    let right = match t.split_once('=') { Some((l, r)) => matches!(l.replace([' ', '(', ')'], "").as_str(), "ds^2" | "ds2").then_some(r)?, None => t };
     // Each dx becomes a letter of its own, times what stands before it
     let marks = ['Ж', 'Ф', 'Ш', 'Ц', 'Ю'];
     let mut x: Vec<String> = vec![];

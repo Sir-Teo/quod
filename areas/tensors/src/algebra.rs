@@ -35,7 +35,7 @@ fn sum(cx: &mut Cx, v: Vec<Expr>) -> R<Expr> {
     match v.len() { 0 => Ok(Expr::from(0)), 1 => Ok(v[0].clone()), _ => { let e = Expr::call("Plus", v); ask(cx, "ff", &[("ff", &e)]) } }
 }
 /// The sign of an order: 1, -1, or 0 if a number comes twice
-fn sign(k: &[usize]) -> i64 {
+pub fn sign(k: &[usize]) -> i64 {
     let mut s = 1;
     for i in 0..k.len() { for j in 0..i { s *= match k[j].cmp(&k[i]) { std::cmp::Ordering::Less => 1, std::cmp::Ordering::Equal => 0, _ => -1 } } }
     s
