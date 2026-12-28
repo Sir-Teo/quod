@@ -241,9 +241,12 @@ fn named(all: &[Pattern], t: &str) -> Option<Expr> {
 }
 /// p4m, p4mm, *442, wallpaper group p4m
 pub fn read_wall(t: &str) -> Option<Expr> {
-    let t = plain(t);
-    let t = ["wallpaper group ", "wallpaper pattern ", "plane group ", "wallpaper ", "pattern ", "group "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(&t);
+    let whole = plain(t);
+    let t = &whole[..];
+    let t = ["wallpaper group ", "wallpaper pattern ", "plane group ", "wallpaper ", "pattern ", "symmetry group ", "symmetry ", "group "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(t);
     let t = [" wallpaper group", " wallpaper pattern", " plane group", " wallpaper", " pattern", " group"].iter().find_map(|w| t.strip_suffix(w)).unwrap_or(t);
+    // cm is a unit and 442 a number as long as nobody speaks of a pattern
+    if t == whole && (["cm", "pm", "pg", "o"].contains(&t) || t.chars().all(|c| c.is_ascii_digit())) { return None }
     named(&WALL, t)
 }
 pub fn read_frieze(t: &str) -> Option<Expr> {

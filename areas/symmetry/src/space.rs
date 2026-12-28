@@ -114,11 +114,13 @@ fn bare(t: &str) -> String {
 pub fn read(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches(['?', '.']);
     let low = t.to_lowercase();
-    let w = ["the space group ", "space group number ", "space group no. ", "space group no ", "space group ", "group number ", "number "].iter().find(|w| low.starts_with(**w)).map_or(0, |w| w.len());
+    let w = ["the space group ", "space group number ", "space group no. ", "space group no ", "space group ", "spacegroup "].iter().find(|w| low.starts_with(**w)).map_or(0, |w| w.len());
     let t = t[w..].strip_suffix(" space group").unwrap_or(&t[w..]);
     if w > 0 { if let Some(n) = t.trim().parse::<i64>().ok().filter(|n| (1..=230).contains(n)) { return Some(int(n)) } }
     let b = bare(t);
     // One or two letters alone could be anything
+    // Pm and Cm alone are elements
+    if w == 0 && ["Pm", "Cm"].contains(&&b[..]) { return None }
     if b.len() < 2 || b.chars().all(|c| c.is_ascii_digit()) || !b.starts_with(['P', 'A', 'B', 'C', 'I', 'R', 'F']) { return None }
     let hit = |f: &dyn Fn(&str) -> bool| rows().find(|r| f(r.name)).or_else(|| rows().find(|r| r.others.split('|').any(f))).map(|r| int(r.number as i64));
     // Older books leave the bar out: Fm3m

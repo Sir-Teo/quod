@@ -29,9 +29,9 @@ impl Row {
 fn title(r: &Row) -> String {
     if r.formula.is_empty() { r.name().into() } else { format!("{} ({})", r.name(), r.formula) }
 }
-/// A formula as it is typed: H2O for H₂O, and the charge left out.
+/// A formula as it is typed: H2O for H₂O, and the charge left out. P-4 is a space group and not P4.
 fn typed(f: &str) -> String {
-    f.chars().filter(|c| !"⁺⁻²³+-^".contains(*c)).map(|c| match c { '₀'..='₉' => char::from(b'0' + (c as u32 - '₀' as u32) as u8), c => c }).collect()
+    f.trim_end_matches('-').chars().filter(|c| !"⁺⁻²³+^".contains(*c)).map(|c| match c { '₀'..='₉' => char::from(b'0' + (c as u32 - '₀' as u32) as u8), c => c }).collect()
 }
 fn row(e: &Expr) -> Option<Row> {
     let t = e.as_str()?;
@@ -41,7 +41,7 @@ pub fn is(e: &Expr) -> bool {
     row(e).is_some()
 }
 pub fn names(f: &mut dyn FnMut(&str)) {
-    rows().for_each(|r| { r.names.split('|').for_each(&mut *f); if !r.formula.is_empty() { f(&typed(r.formula)) } })
+    rows().for_each(|r| { r.names.split('|').for_each(|n| { f(n); if n.contains("sulf") { f(&n.replace("sulf", "sulph")) } }); if !r.formula.is_empty() { f(&typed(r.formula)) } })
 }
 pub fn read(t: &str) -> Option<Expr> {
     let raw = t.trim().trim_end_matches(['?', '.']);
@@ -166,7 +166,8 @@ pub const CRYSTAL: [(&str, &str, &str); 32] = [
     ("T", "23", "cubic"), ("Th", "m-3", "cubic"), ("O", "432", "cubic"), ("Td", "-43m", "cubic"), ("Oh", "m-3m", "cubic"),
 ];
 pub fn read_group(t: &str) -> Option<Expr> {
-    let t = t.trim().trim_end_matches(['?', '.']);
+    let whole = t.trim().trim_end_matches(['?', '.']);
+    let t = whole;
     let t = ["the point group ", "point group ", "the group ", "group ", "symmetry ", "the "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(t);
     let t = [" point group", " group", " symmetry"].iter().find_map(|w| t.strip_suffix(w)).unwrap_or(t).trim();
     let s: String = t.chars().filter(|c| !matches!(c, '_' | '{' | '}' | ' ')).map(|c| match c { '₀'..='₉' => char::from(b'0' + (c as u32 - '₀' as u32) as u8), 'ᵥ' | 'V' => 'v', 'ₕ' | 'H' => 'h', 'ₛ' => 's', 'ᵢ' => 'i', c => c }).collect();
@@ -178,13 +179,19 @@ pub fn read_group(t: &str) -> Option<Expr> {
     if big == "C1h" || big == "C1v" { big = "Cs".into() }
     if big == "D2" && first == 'd' { return None }
     if point::named(&big).is_some() && (big.len() > 1 || first.is_uppercase()) { return Some(text(big)) }
-    CRYSTAL.iter().find(|c| c.1 == s && s.len() > 1).map(|c| text(c.0))
+    // 32 is a number as long as nobody says that a group is meant
+    let plain = s.chars().all(|c| c.is_ascii_digit()) && !whole.contains("group");
+    CRYSTAL.iter().find(|c| c.1 == s && s.len() > 1 && !plain).map(|c| text(c.0))
+}
+pub fn group_names(f: &mut dyn FnMut(&str)) {
+    CRYSTAL.iter().for_each(|c| { f(c.0); f(c.1) });
+    f("Ih")
 }
 pub fn is_group(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| t.len() < 5 && point::named(t).is_some())
 }
 pub fn said_group(e: &Expr) -> String {
-    format!("the point group {}", e.as_str().map(fine).unwrap_or_default())
+    e.as_str().map(fine).unwrap_or_default()
 }
 fn ops(cx: &Cx, e: &Expr) -> R<(String, Vec<M>)> {
     cx.spend(200_000)?;

@@ -207,12 +207,18 @@ pub fn plane_spacing(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn cubic_spacing(cx: &mut Cx, a: &[Expr]) -> R {
     let [h, k, l] = hkl(&a[1]);
     cx.note("d = a / √(h² + k² + l²), for a cubic lattice.");
-    Ok(Out::Eval(call("Times", vec![a[0].clone(), call("Power", vec![int(h * h + k * k + l * l), Expr::frac(-1, 2)])])))
+    scaled(cx, &a[0], call("Power", vec![int(h * h + k * k + l * l), Expr::frac(-1, 2)]))
+}
+/// A root of a number in front of a unit stays in one piece with it: 3√2/2 m is a length.
+fn scaled(cx: &mut Cx, q: &Expr, by: Expr) -> R {
+    let Some([x, u]) = q.args_of("Quantity") else { return cx.refuse(No::Input, "A length with its unit is needed here, such as 3 Å") };
+    let x = cx.value(&call("Times", vec![x.clone(), by]))?;
+    done(call("Quantity", vec![x, u.clone()]))
 }
 pub fn cubic_edge(cx: &mut Cx, a: &[Expr]) -> R {
     let [h, k, l] = hkl(&a[1]);
     cx.note("a = d √(h² + k² + l²), for a cubic lattice.");
-    Ok(Out::Eval(call("Times", vec![a[0].clone(), call("Power", vec![int(h * h + k * k + l * l), Expr::frac(1, 2)])])))
+    scaled(cx, &a[0], call("Power", vec![int(h * h + k * k + l * l), Expr::frac(1, 2)]))
 }
 pub fn constant(cx: &mut Cx, a: &[Expr]) -> R {
     let s = solid(cx, &a[0])?;
@@ -498,7 +504,8 @@ pub fn volume(cx: &mut Cx, a: &[Expr]) -> R {
     if a[3..6].iter().any(|e| e.args_of("Quantity").is_some_and(|q| !matches!(q[1].as_str(), Some("deg" | "°")))) { return cx.refuse(No::Input, "Give the three angles in degrees") }
     if [x, y, z].iter().any(|w| !(1.0..180.0).contains(w)) || x + y + z >= 360.0 || x >= y + z || y >= x + z || z >= x + y { return cx.refuse(No::Input, "Three edges cannot meet at these angles: each has to be smaller than the other two together, and all three together below 360°") }
     cx.note("V = a b c √(1 − cos²α − cos²β − cos²γ + 2 cos α cos β cos γ); α lies between b and c, β between a and c, γ between a and b.");
-    Ok(Out::Eval(call("Times", vec![a[0].clone(), a[1].clone(), a[2].clone(), call("Power", vec![root, Expr::frac(1, 2)])])))
+    let block = cx.value(&call("Times", a[..3].to_vec()))?;
+    scaled(cx, &block, call("Power", vec![root, Expr::frac(1, 2)]))
 }
 
 #[cfg(test)]
