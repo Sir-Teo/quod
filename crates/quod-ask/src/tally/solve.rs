@@ -149,6 +149,7 @@ pub fn chain(s: &Story) -> Option<Out> {
             let larger = self.larger;
             for (k, r) in self.r.iter().enumerate().filter(|(k, _)| used >> k & 1 == 0) {
                 let timed = self.wanted.contains(&one("time"));
+                let per = r.amount.as_ref().is_some_and(|(_, w)| (w.contains_key("s") || w.contains_key("month")) && self.wanted.contains(&join(&u, w, -1)));
                 let mut to = |x: Rat, w: Units, sign: &str, by: &Rat, unit: &Units, round: i32| {
                     let mut st = steps.to_vec();
                     let (what, side) = if by.is_int() && unit.values().any(|k| *k < 0) || unit.is_empty() { (num(by), "") } else { (self.show.text(by, unit), "") };
@@ -157,7 +158,7 @@ pub fn chain(s: &Story) -> Option<Out> {
                 };
                 if r.times { let a = r.amount.as_ref().unwrap(); to(&v * &a.0, u.clone(), "×", &a.0, &a.1, round); continue }
                 // So much for each person and day: the days after the people
-                if let (None, Some((x, w))) = (&r.rate, &r.amount) { if !w.is_empty() && w.iter().all(|(n, k)| u.get(n).is_some_and(|a| *a <= -*k)) { to(&v * x, join(&u, w, 1), "×", x, w, round) } continue }
+                if let (None, Some((x, w))) = (&r.rate, &r.amount) { if per { to(&v / x, join(&u, w, -1), "/", x, w, round) } else if !w.is_empty() && w.iter().all(|(n, k)| u.get(n).is_some_and(|a| *a <= -*k)) { to(&v * x, join(&u, w, 1), "×", x, w, round) } continue }
                 let Some((x, w)) = &r.rate else { continue };
                 if w.contains_key("a day") {
                     // Hours a day turn weeks into hours of work, and hours of work into weeks
@@ -353,6 +354,8 @@ pub fn state(s: &Story) -> Option<Out> {
     let sits = |a: &Units| ask.has("free empty left") && thing(&u) == Some("seat") && thing(a).is_some_and(|n| is(n, "ticket person passenger visitor spectator guest student pupil"));
     let shares_with = facts.iter().any(|f| f.has("share shares shared split splits") && f.has("with")) || s.facts.is_empty();
     let kinds = |a: &Units| thing(a).is_some() && asked.is_some_and(|n| is(n, KINDS)) && thing(&u).is_some();
+    // Legs are no cows
+    if let (Some(a), Some(b)) = (ask.u.as_ref().and_then(thing), thing(&u)) { if a != b && !is(a, KINDS) && !is(b, KINDS) && !is(b, PEOPLE) { return None } }
     if ask.u.as_ref().is_some_and(|w| *w != u && (thing(w).is_none() || thing(&u).is_none())) && ask.or.as_ref() != Some(&u) { return None }
     // Three times as old as somebody some day is an equation, and two who work at once need less time than one
     if facts.iter().any(|f| f.asks && f.kind == Kind::Times) || u == one("s") && ask.has("both together") { return None }
@@ -394,6 +397,7 @@ pub fn state(s: &Story) -> Option<Out> {
                     // All but 9 die
                     st = Some((i.v.clone(), zero()));
                     steps.push((said, format!("{} are left", num(&i.v))));
+                } else if parts.is_empty() && !f.than.is_empty() { return None
                 } else if f.rel != 0 && (f.sign == 0 || !f.than.is_empty() || parts.last().is_some_and(|p| facts[p.3].verb == f.verb)) && !parts.is_empty() && !(f.has("it") && f.verb == "be") {
                     let back = turned(f, &parts, ask);
                     let (to, rel, whose) = match back { Some(p) => (p, -f.rel, f.than.clone()), None => (refers(f, &parts)?, f.rel, f.label.clone()) };
@@ -508,7 +512,10 @@ pub fn state(s: &Story) -> Option<Out> {
         // More than one amount is added up before it is shared
         // 35 at first and 11 left: the difference is what was spent
         let spent = parts.len() == 2 && facts[parts[1].3].near[1].first().is_some_and(|w| w == "left") && !facts[parts[0].3].has("left");
-        let sum = if spent { let v = &parts[0].1.0 - &parts[1].1.0; if v.is_neg() { return None } steps.push((String::new(), format!("{} − {} = {}", plain(&parts[0].1.0), plain(&parts[1].1.0), show.text(&v, &u)))); v } else if parts.iter().all(|p| p.2 <= 0 && facts[p.3].kind == Kind::Amount) && parts.len() > 1 { parts.iter().fold(zero(), |x, p| &x + &p.1.0) } else { a.0.clone() };
+        // What is paid now is part of the price, and the rest is shared
+        let rest = facts.iter().any(|f| f.has("rest remainder remaining")) && parts.iter().all(|p| facts[p.3].kind == Kind::Amount);
+        if !spent && !rest && parts.iter().any(|p| facts[p.3].verb == "pay") && parts.iter().any(|p| facts[p.3].verb != "pay") { return None }
+        let sum = if rest && parts.len() > 1 { let v = parts[1..].iter().fold(parts[0].1.0.clone(), |x, p| &x - &p.1.0); if v.is_neg() { return None } steps.push((String::new(), format!("{} = {}", parts.iter().map(|p| plain(&p.1.0)).collect::<Vec<_>>().join(" − "), show.text(&v, &u)))); v } else if spent { let v = &parts[0].1.0 - &parts[1].1.0; if v.is_neg() { return None } steps.push((String::new(), format!("{} − {} = {}", plain(&parts[0].1.0), plain(&parts[1].1.0), show.text(&v, &u)))); v } else if parts.iter().all(|p| p.2 <= 0 && facts[p.3].kind == Kind::Amount) && parts.len() > 1 { parts.iter().fold(zero(), |x, p| &x + &p.1.0) } else { a.0.clone() };
         let v = &sum / &n;
         steps.push((said, format!("{} / {} = {}", show.text(&sum, &u), num(&n), show.text(&v, &u))));
         return done(v, "Each", steps);
@@ -541,6 +548,14 @@ pub fn state(s: &Story) -> Option<Out> {
         let v = &a.1.0 - &b.1.0;
         steps.push((String::new(), format!("{} − {} = {}", num(&a.1.0), num(&b.1.0), num(&v))));
         return Some(Out { v, u: ask.u.clone()?, title: "Result".into(), steps, notes: vec![], round: 0 });
+    }
+    // 45 are needed and 36 are there
+    if let ([a, b], true) = (&parts[..], ask.has("missing short lacking")) {
+        if !is(facts[a.3].verb, "need want") || b.2 != 0 || !b.1.1.is_zero() { return None }
+        let v = &a.1.0 - &b.1.0;
+        if v.is_neg() { return None }
+        steps.push((String::new(), format!("{} − {} = {}", plain(&a.1.0), plain(&b.1.0), show.text(&v, &u))));
+        return done(v, "Missing", steps);
     }
     if left && !filled && !ask.not {
         if parts.len() > 1 && parts[1..].iter().any(|p| p.2 == 0) { return None }
@@ -590,7 +605,7 @@ pub fn state(s: &Story) -> Option<Out> {
     if !shares.is_empty() && shares.len() + 1 == parts.len() && shares.len() == 1 {
         let l = &shares[0].0;
         let other = |a: &str, b: &str| l.iter().any(|x| is(x, a)) && ask.label.iter().any(|x| is(x, b));
-        let turned = [("boy", "girl"), ("man", "woman"), ("adult", "child"), ("ill sick absent home away", "school present class there"), ("male", "female"), ("empty", "occupied"), ("red", "blue"), ("local", "foreign"), ("used", "unused")].iter().any(|(a, b)| other(a, b) || other(b, a));
+        let turned = [("boy", "girl"), ("man", "woman"), ("adult", "child"), ("ill sick absent home away", "school present class there"), ("male", "female"), ("empty", "occupied"), ("red", "blue"), ("rotten broken bad", "good fine fresh"), ("local", "foreign"), ("used", "unused")].iter().any(|(a, b)| other(a, b) || other(b, a));
         let turned = turned || ask.has("rest others other otherwise neither healthy") || ask.words.iter().any(|w| is(w, "others neither"));
         return turned.then(|| done(a.0.clone(), "The others", steps.clone())).flatten();
     }

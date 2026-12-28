@@ -259,6 +259,8 @@ pub fn lex(t: &str) -> Option<Vec<Token>> {
 /// Half an hour is an amount, half as many a factor, and half of them a share.
 fn share<'a>(r: Rat, k: &mut usize, at: &dyn Fn(usize) -> &'a str, unit: &dyn Fn(usize) -> Option<(Unit, usize)>) -> Tok {
     if at(*k) == "as" { return Tok::Times(r) }
+    // Per half hour
+    if is(at(*k), "hour year mile kilometre kilo litre") { if let Some((u, n)) = unit(*k) { *k += n; return Tok::Num(&r * &u.size, Some(u)) } }
     let j = *k + (at(*k) == "of") as usize;
     let j = j + is(at(j), "a an") as usize;
     match unit(j).filter(|_| j > *k) {

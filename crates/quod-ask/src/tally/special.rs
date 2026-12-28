@@ -11,7 +11,7 @@ fn parallel<'a>(s: &'a Story, of: &dyn Fn(&Fact) -> bool) -> Vec<&'a Fact> {
     s.facts.iter().filter(|f| !(thing(&f.u).is_some() && f.is_amount() && f.v == n && f.rel == 0 && f.link.is_none())).collect()
 }
 type Steps = Vec<(String, String)>;
-pub const WAYS: &[(&str, fn(&Story) -> Option<Out>)] = &[("work", work), ("legs of a way", average), ("meeting", meeting), ("mixture", mixture), ("clock", clock), ("legs", legs), ("interest", interest), ("same", same), ("snail", snail), ("number", number), ("percent", percent), ("mean", mean), ("growth", growth), ("split", split), ("two kinds", kinds), ("team", team), ("ages", ages), ("later", later), ("relations", relations), ("level", level), ("net", net), ("profit", profit), ("full", full), ("rest", rest), ("pace", pace), ("gap", gap)];
+pub const WAYS: &[(&str, fn(&Story) -> Option<Out>)] = &[("work", work), ("legs of a way", average), ("meeting", meeting), ("mixture", mixture), ("clock", clock), ("legs", legs), ("interest", interest), ("same", same), ("snail", snail), ("number", number), ("percent", percent), ("mean", mean), ("growth", growth), ("split", split), ("two kinds", kinds), ("team", team), ("ages", ages), ("later", later), ("relations", relations), ("level", level), ("net", net), ("profit", profit), ("full", full), ("rest", rest), ("pace", pace), ("gap", gap), ("differ", differ), ("overlap", overlap)];
 
 fn out(v: Rat, u: Units, title: &str, steps: Steps) -> Option<Out> {
     Some(Out { v, u, title: title.into(), steps, notes: vec![], round: 0 })
@@ -49,6 +49,8 @@ fn work(s: &Story) -> Option<Out> {
 /// All the way by all the time
 fn average(s: &Story) -> Option<Out> {
     let speed = join(&one("m"), &one("s"), -1);
+    // One way and one time, said in two sentences
+    if let ([d, t], true) = (&s.facts[..], s.ask.u.as_ref() == Some(&speed)) { if unit(d, "m") && unit(t, "s") && d.line != t.line && !s.facts.iter().any(|f| f.has("back return")) { let v = &d.v / &t.v; let show = Show(s); return out(v, speed, "Speed", vec![(format!("{}; {}", d.said, t.said), format!("{} / {}", show.text(&d.v, &d.u), show.text(&t.v, &t.u)))]) } }
     if s.ask.u.as_ref() != Some(&speed) || s.facts.len() < 3 && !s.facts.iter().any(|f| f.has("back return")) || !(s.ask.has("average") || s.ask.has("overall")) { return None }
     let show = Show(s);
     let (mut way, mut time, mut last) = (zero(), zero(), None::<Rat>);
@@ -310,7 +312,7 @@ fn percent(s: &Story) -> Option<Out> {
     if s.ask.noun.as_deref() != Some("percent") && !share || s.facts.len() < 2 || !s.facts.iter().all(|f| f.is_amount() && f.link.is_none() && f.rel == 0) { return None }
     let show = Show(s);
     let f = &s.facts;
-    let turned = s.ask.has("reduced reduce increase increased rise rose risen fall fallen fell drop dropped cheaper dearer change changed grow grown grew decrease decreased more less raise raised save saved lost gained");
+    let turned = s.ask.has("reduced reduce increase increased rise rose risen fall fallen fell drop dropped cheaper dearer change changed grow grown grew decrease decreased more less down up raise raised save saved lost gained");
     if let ([a, b], true) = (&f[..], turned) {
         // The same thing at two times, and not one thing and another
         if a.u != b.u || share || !(b.has("now today later then") || b.has("it") || f[1].verb == "rise" || a.part == b.part && a.near[0].first().is_some_and(|w| w == "from") && b.near[0].first().is_some_and(|w| w == "to")) || a.has("now today") { return None }
@@ -542,11 +544,12 @@ fn relations(s: &Story) -> Option<Out> {
     if s.facts.iter().any(|f| f.asks && !(f.kind == Kind::Amount && f.u == year)) { return None }
     let shift = match s.facts.iter().filter(|f| f.asks).collect::<Vec<_>>()[..] { [] => zero(), [t] if s.ask.says("in") && !s.ask.has("when") => t.v.clone(), _ => return None };
     let mut names: Vec<String> = f.iter().flat_map(|f| f.than.iter().cloned()).collect();
-    let speaks = |l: &String| s.ask.label.contains(l) || s.ask.u.as_ref() == Some(&one(l));
+    let speaks = |l: &String| s.ask.label.contains(l) || l == "me" && s.ask.has("i me") || s.ask.u.as_ref() == Some(&one(l));
     // The name of a fact: the one word of it that other facts or the question know as well, else its only name
     let of = |f: &Fact| -> Option<Option<String>> {
         let own: Vec<&String> = f.label.iter().filter(|l| !f.u.contains_key(*l) || f.rel != 0).collect();
         let known: Vec<&&String> = own.iter().filter(|l| speaks(l) || s.facts.iter().any(|g| !std::ptr::eq(g, f) && (g.than.contains(l) || g.label.contains(l) && !g.u.contains_key(**l)))).collect();
+        if own.is_empty() && f.words.first().is_some_and(|w| w == "i") { return Some(Some("me".into())) }
         match (&known[..], &own[..]) { ([n], _) => Some(Some(n.to_string())), ([], [n]) => Some(Some(n.to_string())), ([], []) => Some(None), _ => None }
     };
     let whole = |f: &Fact| f.has("together altogether total sum both all share");
@@ -566,7 +569,7 @@ fn relations(s: &Story) -> Option<Out> {
         let me = of(f)?;
         let k = Rat::one();
         if f.than.is_empty() && f.kind == Kind::Amount && f.rel == 0 {
-            let first = std::ptr::eq(*f, *s.facts.iter().find(|g| !g.asks).as_ref()?) && thing(&f.u).is_some() && me.as_ref().is_none_or(|m| !speaks(m) && !names.contains(m));
+            let first = (sum.is_none() && f.kind == Kind::Amount && f.rel == 0) && (std::ptr::eq(*f, *s.facts.iter().find(|g| !g.asks).as_ref()?) || s.facts.iter().any(|g| g.part == f.part && g.rel != 0)) && thing(&f.u).is_some() && me.as_ref().is_none_or(|m| !speaks(m) && !names.contains(m)) || thing(&f.u).is_some_and(|n| is(n, "pupil person student child animal")) && s.facts.iter().any(|g| g.part == f.part && g.rel != 0);
             if whole(f) || f.link.is_some() || first {
                 if sum.replace((f, f.v.clone())).is_some() { return None }
                 continue;
@@ -678,13 +681,14 @@ fn net(s: &Story) -> Option<Out> {
 /// Bought for so much and sold for so much
 fn profit(s: &Story) -> Option<Out> {
     let show = Show(s);
-    let [a, b] = &s.facts[..] else { return None };
+    let (a, b, n) = match &s.facts[..] { [a, b] => (a, b, None), [a, b, n] if n.asks && n.is_amount() && thing(&n.u).is_some_and(|n| a.label.iter().any(|l| l == n)) => (a, b, Some(n)), _ => return None };
     let coin = |f: &Fact, v: &str| f.is_amount() && f.u == one("$") && f.link.is_none() && f.soft.is_none() && f.rel == 0 && f.verb == v;
     if !coin(a, "buy") || !coin(b, "sell") || !s.ask.has("profit gain loss earn make made lose lost") { return None }
     let d = &b.v - &a.v;
     if d.is_neg() != s.ask.has("loss lose lost") && !d.is_zero() { return None }
     let mut steps = vec![(format!("{}; {}", a.said, b.said), format!("{} − {} = {}", num(&b.v), num(&a.v), show.text(&d, &a.u)))];
     let title = if d.is_neg() { "Loss" } else { "Profit" };
+    if let Some(n) = n { let v = &d.abs() * &n.v; steps.push((n.said.clone(), format!("{} × {} = {}", num(&n.v), num(&d.abs()), show.text(&v, &a.u)))); return (s.ask.noun.is_none()).then(|| out(v, a.u.clone(), title, steps)).flatten() }
     if s.ask.noun.as_deref() != Some("percent") { return out(d.abs(), a.u.clone(), title, steps) }
     let v = &d.abs() / &a.v;
     steps.push(("Percent of what was paid".into(), format!("{} / {} = {}", num(&d.abs()), num(&a.v), num(&v))));
@@ -729,4 +733,37 @@ fn gap(s: &Story) -> Option<Out> {
     let [f] = &s.facts[..] else { return None };
     if !f.gap || f.link.is_some() || s.ask.u.as_ref() != Some(&f.u) || !s.ask.has("much many far") { return None }
     out(f.v.clone(), f.u.clone(), "The difference", vec![(f.said.clone(), Show(s).text(&f.v, &f.u))])
+}
+/// How much taller is Tom
+fn differ(s: &Story) -> Option<Out> {
+    let [a, b] = &s.facts[..] else { return None };
+    let plain = |f: &Fact| f.is_amount() && f.link.is_none() && f.rel == 0 && f.sign == 0 && !f.asks && !f.label.is_empty() && !f.out_of;
+    let up = s.ask.has("more taller older longer heavier higher bigger larger warmer faster wider deeper dearer");
+    if !plain(a) || !plain(b) || a.u != b.u || a.u.is_empty() || a.verb != b.verb || !(up || s.ask.has("less fewer shorter younger lighter lower smaller colder cheaper cooler")) || !s.ask.has("much many") || s.ask.has("need needs percent") { return None }
+    // The one that is asked for by name has to be the larger one, or the smaller one
+    let named = |f: &Fact| s.ask.words.iter().position(|w| f.label.iter().any(|l| l == w));
+    let first = match (named(a), named(b)) { (Some(x), Some(y)) if x != y => if x < y { a } else { b }, (Some(_), None) => a, (None, Some(_)) => b, _ => return None };
+    let other = if std::ptr::eq(first, a) { b } else { a };
+    let v = if up { &first.v - &other.v } else { &other.v - &first.v };
+    if v.is_neg() || v.is_zero() { return None }
+    let show = Show(s);
+    let of = |v: &Rat| num(&show.pair(v, &a.u, false).0);
+    let steps = vec![(format!("{}; {}", a.said, b.said), format!("{} − {} = {}", of(&(if up { &first.v } else { &other.v }).clone()), of(&(if up { &other.v } else { &first.v }).clone()), show.text(&v, &a.u)))];
+    out(v, a.u.clone(), "The difference", steps)
+}
+/// 18 learn French, 15 Spanish and 6 both
+fn overlap(s: &Story) -> Option<Out> {
+    let [n, a, b, both] = &s.facts[..] else { return None };
+    let plain = |f: &Fact| f.is_amount() && f.link.is_none() && f.rel == 0 && !f.asks && (f.u.is_empty() || f.u == n.u);
+    if !both.has("both") || a.has("both") || b.has("both") || n.has("both") || a.has("only") || b.has("only") || ![n, a, b, both].iter().all(|f| plain(f)) || thing(&n.u).is_none() || a.v > n.v || b.v > n.v || both.v > a.v || both.v > b.v { return None }
+    let some = &(&a.v + &b.v) - &both.v;
+    if some > n.v { return None }
+    let mut steps = vec![("Whoever is in both was counted twice".to_string(), format!("{} + {} − {} = {}", num(&a.v), num(&b.v), num(&both.v), num(&some)))];
+    if s.ask.has("neither none no not") {
+        let v = &n.v - &some;
+        steps.push((n.said.clone(), format!("{} − {} = {}", num(&n.v), num(&some), num(&v))));
+        return out(v, n.u.clone(), "Neither", steps);
+    }
+    if s.ask.says("at least one") || s.ask.has("either or") { return out(some, n.u.clone(), "At least one", steps) }
+    None
 }

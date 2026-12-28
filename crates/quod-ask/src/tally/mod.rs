@@ -30,7 +30,7 @@ pub fn debug(t: &str) -> String {
     o
 }
 /// Stories with a law of nature, or of chance, behind them. Others read these.
-const DEEP: &str = "thrown throw dropped halflife gravity pendulum accelerates accelerate acceleration decelerates brakes resistor resistors resistance voltage volts volt amps ampere parallel probability odds dice coin cards compound compounded depreciates bridge tunnel lever density pressure kwh watts watt power energy tax bracket mortgage loan apr shadow scale map triangle circle radius diameter circumference carbon isotope radioactive decays decay doubling permutations combinations arrange arranged random randomly ways graph vertices edges faces molar naoh hcl colours colors inflation";
+const DEEP: &str = "hole thrown throw dropped halflife gravity pendulum accelerates accelerate acceleration decelerates brakes resistor resistors resistance voltage volts volt amps ampere parallel probability odds dice coin cards compound compounded depreciates lever density pressure kwh watts watt power energy tax bracket mortgage loan apr scale map triangle circle radius diameter circumference carbon isotope radioactive decays decay doubling permutations combinations arrange arranged random randomly ways graph vertices edges faces molar naoh hcl colours colors inflation";
 type Way = fn(&parse::Story) -> Option<Out>;
 fn ways() -> Vec<(&'static str, Way)> {
     let mut v: Vec<(&'static str, Way)> = vec![("chain", solve::chain), ("goal", solve::goal), ("state", solve::state)];
@@ -40,6 +40,8 @@ fn ways() -> Vec<(&'static str, Way)> {
 pub fn read(t: &str) -> Option<Tale> {
     if t.len() > 700 || t.split_whitespace().count() < 7 || t.contains(['=', '[', '{', '^', '\\', ';']) { return None }
     let low = t.to_lowercase();
+    // The train is longer than the signal, but not than the bridge
+    if low.contains("train") && (low.contains("bridge") || low.contains("tunnel")) && low.contains(" long") { return None }
     if DEEP.split(' ').any(|w| low.split(|c: char| !c.is_alphanumeric()).any(|x| x == w)) || low.contains(" a die") || low.contains("half life") || low.contains("half-life") { return None }
     let words = lex::lex(t)?;
     let s = parse::story(&words)?;
@@ -53,6 +55,15 @@ pub fn read(t: &str) -> Option<Tale> {
     if found.iter().any(|x| x.v != o.v || x.u != o.u) { return None }
     if let Some(x) = found.into_iter().next() { o = x }
     let show = Show(&s);
+    // "After how many weeks can he buy it": when a week is over
+    if let (Some(x), true) = (s.ask.unit.as_ref().filter(|x| x.u == o.u), s.ask.says("after how many") || s.ask.says("how many") && s.ask.has("can until")) {
+        let v = &o.v / &x.size;
+        if !v.is_int() && s.facts.iter().any(|f| f.per.as_ref().is_some_and(|p| p.size == x.size && p.u == x.u)) {
+            let up = &Rat::from(v.floor()) + &Rat::one();
+            o.notes.push(format!("It would be {} exactly, and so it is enough after {}.", num(&v), num(&up)));
+            o.v = &up * &x.size;
+        }
+    }
     // People and boxes come in whole numbers
     if let (Some(n), false) = (solve::thing(&o.u).filter(|n| *n != "%"), o.v.is_int()) {
         let fits = s.ask.has("can could possible formed form filled full complete") || s.ask.says("do i get") || s.ask.says("do you get") || s.ask.says("do we get");
