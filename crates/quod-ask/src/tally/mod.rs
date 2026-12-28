@@ -4,6 +4,7 @@
 //! which verb it stands with, and [`solve`] has a few ways of working, a product, a sum of changes, the way to a goal. A way counts
 //! only if every number has a say in its answer ([`heeded`]) and it ends in the unit that was asked for. If two of them end in
 //! different numbers, none is right.
+mod common;
 mod lex;
 mod parse;
 mod solve;
@@ -23,10 +24,30 @@ pub struct Tale {
 const COLOURS: &str = "red blue green yellow white black brown pink orange purple golden silver big small large old new";
 /// Stories with a law of nature, or of chance, behind them. Others read these.
 const DEEP: &str = "thrown throw dropped halflife gravity pendulum accelerates accelerate acceleration decelerates brakes resistor resistors resistance voltage volts volt amps ampere parallel probability odds dice coin deck compound compounded depreciates lever density pressure kwh watts watt power energy tax bracket mortgage loan apr scale map triangle circle radius diameter circumference carbon isotope radioactive decays decay doubling permutations combinations arrange arranged random randomly ways graph vertices edges faces molar naoh hcl colours colors inflation";
+/// Turns of speech that say nothing more, or the same as fewer words do
+fn spoken(t: &str) -> String {
+    let mut t = format!(" {} ", t.trim());
+    for (a, b) in [
+        (" and the same way back", " and back"), (" and the way back", " and back"), (" and back home", " and back"), (" and home again", " and back"), (" every day from monday to friday", " 5 days a week"), (" from monday to friday", " 5 days a week"),
+        (" if it sells all of them", ""), (" if he sells all of them", ""), (" if she sells all of them", ""), (" if they are all sold", ""), (" if all of them are sold", ""), (" and do not come", ""), (" and don't come", ""), (" and cannot come", ""), (" and can't come", ""),
+        (" about ", " \u{1}"), (" approximately ", " \u{1}"), (" roughly ", " \u{1}"), (" that is \u{1}", " that is "),
+    ] {
+        while let Some(k) = t.to_lowercase().find(a).filter(|k| t.is_char_boundary(*k) && t.is_char_boundary(k + a.len())) { t.replace_range(k..k + a.len(), b) }
+    }
+    // "About 80 cm" is 80 cm, and "about cats" is not
+    let mut out = String::new();
+    let parts: Vec<&str> = t.split('\u{1}').collect();
+    for (k, p) in parts.iter().enumerate() {
+        if k > 0 && !p.starts_with(|c: char| c.is_ascii_digit()) { out.push_str("about ") }
+        out.push_str(p);
+    }
+    if out.to_lowercase().contains("with vat") { for x in [" without 19% vat", " without 20% vat"] { if let Some(k) = out.to_lowercase().find(x) { out.replace_range(k..k + 8, " plus") } } }
+    out
+}
 type Way = fn(&parse::Story) -> Option<Out>;
 fn ways() -> Vec<(&'static str, Way)> {
     let mut v: Vec<(&'static str, Way)> = vec![("chain", solve::chain), ("goal", solve::goal), ("state", solve::state)];
-    v.extend(special::WAYS.iter().copied());
+    v.extend(special::WAYS.iter().chain(common::WAYS).copied());
     v
 }
 pub fn read(t: &str) -> Option<Tale> {
@@ -37,17 +58,17 @@ pub fn read(t: &str) -> Option<Tale> {
     if DEEP.split(' ').any(|w| low.split(|c: char| !c.is_alphanumeric()).any(|x| x == w)) || low.contains(" a die") || low.contains("through a ") || low.contains("half life") || low.contains("half-life") { return None }
     // "How long would a faster car need": how much faster is not said
     if low.rsplit(['.', ',']).next().is_some_and(|q| { let w: Vec<&str> = q.split_whitespace().collect(); w.windows(3).any(|x| matches!(x[0], "a" | "an" | "another") && x[1].ends_with("er") && lex::is(x[1], "faster slower bigger smaller larger heavier lighter longer shorter older younger cheaper stronger weaker taller better deeper wider") && x[2].chars().all(char::is_alphabetic)) }) { return None }
-    let words = lex::lex(t)?;
+    let words = lex::lex(&spoken(t))?;
     let s = parse::story(&words)?;
     // One number alone gives no other one, and nothing is divided by zero
     let count = words.iter().filter(|w| !matches!(w.t, lex::Tok::Word(_) | lex::Tok::Comma | lex::Tok::Stop)).count();
     let known: usize = s.facts.iter().map(|f| 1 + f.link.is_some() as usize + matches!(f.kind, parse::Kind::Shape(_)) as usize).sum();
-    if s.facts.is_empty() || count.max(known) < 2 && !s.facts.iter().any(|f| f.has("all") && f.has("but")) || s.facts.iter().any(|f| f.v.is_zero() && f.u != lex::one("deg") && f.kind != parse::Kind::Clock) { return None }
+    if s.facts.is_empty() || count.max(known) < 2 && !(s.facts[0].kind == parse::Kind::Share && s.facts[0].per.is_some() && s.ask.has("full")) && !s.facts.iter().any(|f| f.has("all") && f.has("but")) || s.facts.iter().any(|f| f.v.is_zero() && f.u != lex::one("deg") && f.kind != parse::Kind::Clock) { return None }
     // How long it rained belongs to no other time, and hours are no part of a cake
     if s.facts.iter().any(|f| lex::is(f.verb, "rain snow") && f.u == lex::one("s")) && !s.ask.has("rain rained snow snowed water") { return None }
     if s.facts.iter().any(|f| f.kind == parse::Kind::Share) && s.facts.iter().all(|f| f.kind == parse::Kind::Share || f.u == lex::one("s") && f.is_amount()) && s.ask.has("much left") { return None }
     // What is not is known to one way of working only
-    let mut found: Vec<Out> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter_map(|(n, w)| w(&s).filter(|o| (n != "state" || !echo(o, &s)) && (matches!(n, "legs of a way" | "snail" | "relations") || heeded(w, &s, o)))).collect();
+    let mut found: Vec<Out> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter_map(|(n, w)| w(&s).filter(|o| (n != "state" || !echo(o, &s)) && (matches!(n, "legs of a way" | "snail" | "relations" | "packs" | "break even") || heeded(w, &s, o)))).collect();
     let mut o = found.pop()?;
     if found.iter().any(|x| x.v != o.v || x.u != o.u) { return None }
     if let Some(x) = found.into_iter().next() { o = x }

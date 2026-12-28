@@ -1173,7 +1173,9 @@ impl Reader {
         }
         let low = fold(text);
         let is = p.get(2).and_then(Expr::as_i64).map(|k| k as usize).or_else(|| { let t = self.table.tables_with(&low); self.table.flagged(flag::HEAD | flag::FACTS).find(|k| t.contains(k) || self.table.has_flag(*k, flag::READS) && self.typed(*k, text).is_some()) });
-        Some(format!("This needs {}, and \"{text}\" is {}.", self.table.describe(kind), is.map_or("none that is known here".into(), |k| self.table.describe(k))))
+        // A bare number is read by many kinds, and to name one of them would be a guess
+        let bare = text.bytes().all(|b| b.is_ascii_digit());
+        Some(format!("This needs {}, and \"{text}\" is {}.", self.table.describe(kind), if bare { "only a number".into() } else { is.map_or("none that is known here".into(), |k| self.table.describe(k)) }))
     }
     /// A formula that was understood and needs one value more: "kinetic energy of a car at 100 km/h".
     pub fn lacking(&self, raw: &str) -> Option<String> {

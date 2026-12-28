@@ -135,6 +135,7 @@ pub fn chain(s: &Story) -> Option<Out> {
     let (facts, first) = flat(s)?;
     if facts.iter().any(|f| f.kind != Kind::Amount || f.rel != 0) || facts.len() > 7 { return None }
     if s.ask.has("total altogether together combined left remain remaining change still more") && facts.iter().filter(|f| f.is_amount() && f.link.is_none() && f.soft.is_none()).count() != 1 { return None }
+    if absent(&facts, &s.ask) { return None }
     let show = Show(s);
     let wanted: Vec<Units> = s.ask.u.iter().chain(&s.ask.or).cloned().collect();
     if wanted.is_empty() { return None }
@@ -183,6 +184,8 @@ pub fn chain(s: &Story) -> Option<Out> {
                 let fit = |a: Units| { let mut a = a; if !timed { a.remove("time"); } a };
                 let (up, down): (Vec<_>, Vec<_>) = w.iter().partition(|x| *x.1 > 0);
                 // A rate stands for what it is a rate of: 3 euros for each kilo turns kilos into euros
+                // Nobody sells a part of a pack
+                if !v.is_int() && round == 1 && thing(&u).is_some_and(|n| super::parse::holds(n)) && w.contains_key("$") { continue }
                 if down.iter().any(|(n, k)| u.get(*n).is_some_and(|a| a >= &-**k)) || w.contains_key("time") && u.get("s") == Some(&1) { to(&v * x, fit(join(&u, w, 1)), how(false), 0); }
                 else if up.iter().all(|(n, k)| u.get(*n).is_some_and(|a| a >= *k)) { let n = down.iter().any(|(n, _)| thing(&one(n)).is_some()); to(&v / x, fit(join(&u, w, -1)), how(true), n as i32); }
             }
@@ -317,6 +320,9 @@ fn items(facts: &[Fact], show: &Show, steps: &mut Vec<(String, String)>) -> Opti
 }
 /// One amount that changes from sentence to sentence, or several that are added up
 fn ask_verbs(a: &super::parse::Ask) -> Vec<&'static str> { a.words.iter().filter_map(|w| super::parse::verb(w)).filter(|v| *v != "do").collect() }
+/// Some are ill, and the others do what all of them would have done
+fn absent(f: &[Fact], ask: &super::parse::Ask) -> bool { ask.has("others each everyone everybody") && f.iter().any(|f| f.verb == "be" && f.has("ill sick absent")) }
+fn told_ratio(f: &[Fact]) -> bool { f.iter().any(|f| f.has("ratio")) }
 pub fn state(s: &Story) -> Option<Out> {
     let show = Show(s);
     let mut steps = vec![];
@@ -326,12 +332,17 @@ pub fn state(s: &Story) -> Option<Out> {
     if facts.iter().any(|f| f.kind == Kind::Share && f.rel != 0 && f.has("than") && f.verb != "be" && ask_verbs(&s.ask).contains(&f.verb)) { return None }
     // Two packs at their prices are compared, and nobody buys both
     if facts.iter().filter_map(|f| f.link.as_ref()).any(|l| facts.iter().any(|f| f.asks && f.u == l.1) && facts.iter().filter(|f| f.link.as_ref().is_some_and(|m| m.1 == l.1)).count() > 1) { return None }
+    // What is saved is a difference, and no day is as good as another if one of them is named
+    if s.ask.has("save saved saving") && s.ask.has("much") && facts.iter().filter(|f| f.u == one("$") && f.verb != "save").count() > 1 { return None }
+    if facts.iter().any(|f| f.rate() && f.u.contains_key("s")) && facts.iter().any(|f| f.kind == Kind::Times && f.label.iter().any(|l| is(l, "monday tuesday wednesday thursday friday saturday sunday weekend weekends"))) { return None }
     // What is saved is the discount and not the price
     if s.ask.has("save saved saving discount") && facts.iter().any(|f| f.kind == Kind::Share && f.rel < 0) { return None }
     let mut items = items(&facts, &show, &mut steps)?;
     let ask = &s.ask;
     // "80 % full with 48 passengers": the 48 are the 80 %
     if facts.iter().any(|f| f.has("full") && f.kind == Kind::Share && facts.iter().any(|g| g.is_amount() && g.part == f.part)) { return None }
+    if absent(&facts, ask) { return None }
+    if ask.has("missing short") && facts.iter().any(|f| f.u.contains_key("$")) || told_ratio(&facts) { return None }
     if ask.has("old") && facts.iter().any(|f| f.kind == Kind::Share) { return None }
     if ask.u.is_none() && ask.noun.is_none() && !ask.has("many much left") || facts.iter().any(|f| f.kind == Kind::Share && (f.per.is_some() || f.has("every each daily yearly annually monthly"))) { return None }
     let asked = ask.noun.as_deref();
@@ -396,7 +407,7 @@ pub fn state(s: &Story) -> Option<Out> {
     // ---------- the changes, one after the other ----------
     let total = ask.has("altogether total combined overall together") || ["in both", "on both"].iter().any(|t| ask.says(t)) || ask.says("in all");
     let change = asked == Some("change") || ask.has("change") || ask.says("get back");
-    let left = ask.has("left keep remain remains remaining still missing free empty rest over now then finally") || change || facts.iter().any(|f| f.asks && f.has("after")) || ask.has("fine intact usable good unbroken okay") && facts.iter().any(|f| f.sign < 0);
+    let left = ask.has("left keep remain remains remaining still missing free empty rest over now then finally") || change || ["does he have", "does she have", "do i have", "do we have", "do they have", "are there", "does it have"].iter().any(|t| ask.says(t)) && facts.iter().any(|f| f.kind == Kind::Share && f.sign < 0) || facts.iter().any(|f| f.asks && f.has("after")) || ask.has("fine intact usable good unbroken okay") && facts.iter().any(|f| f.sign < 0);
     let before = ask.has("before original originally initially beginning start without before net") || ask.says("at first") || ask.has("did were was") && (ask.has("have") || ask.says("were there") || ask.says("was there")) && facts.last().is_some_and(|f| f.has("left now") && f.verb == "be" && f.kind == Kind::Amount);
     let mut st: Option<Line> = None;
     let mut whole: Option<Line> = None;

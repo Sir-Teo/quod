@@ -326,11 +326,11 @@ fn percent(s: &Story) -> Option<Out> {
         return out(v.abs(), one("%"), if down { "Less" } else { "More" }, steps);
     }
     // A raise of 80 for whom 2500 was paid
-    if let ([a, b], true) = (&f[..], s.ask.says("is that") || s.ask.says("is it")) { if a.u == b.u && a.line != b.line && b.v < a.v && (b.sign != 0 || b.has("raise discount tip rise more extra off")) && b.near[0].first().is_some_and(|w| w == "of" || w == "get") { let v = &b.v / &a.v; return out(v.clone(), if share { Units::new() } else { one("%") }, "Share", vec![(format!("{}; {}", a.said, b.said), format!("{} / {} = {}", show.text(&b.v, &b.u), show.text(&a.v, &a.u), num(&v)))]) } }
+    if let ([a, b], true) = (&f[..], s.ask.says("is that") || s.ask.says("is it")) { if a.u == b.u && a.part != b.part && b.v < a.v && (b.sign != 0 || b.has("raise discount tip rise more extra off")) && b.near[0].first().is_some_and(|w| w == "of" || w == "get") { let v = &b.v / &a.v; return out(v.clone(), if share { Units::new() } else { one("%") }, "Share", vec![(format!("{}; {}", a.said, b.said), format!("{} / {} = {}", show.text(&b.v, &b.u), show.text(&a.v, &a.u), num(&v)))]) } }
     if turned { return None }
     // Out of 25 questions 21; 300 ml of juice with 700 ml of water
     if let [a, b] = &f[..] { if a.near[0].first().is_some_and(|w| w == "of") && a.said.to_lowercase().starts_with("o") && a.part == b.part && b.v < a.v && (b.u.is_empty() || b.u == a.u) { let v = &b.v / &a.v; return out(v.clone(), if share { Units::new() } else { one("%") }, "Share", vec![(a.said.clone(), format!("{} / {} = {}", num(&b.v), num(&a.v), num(&v)))]) } }
-    if f.len() > 2 && !f[0].u.is_empty() && f.iter().all(|x| x.u == f[0].u && x.part == f[0].part && !x.asks) {
+    if f.len() > 2 && !f[0].u.is_empty() && f.iter().all(|x| x.u == f[0].u && x.line == f[0].line && !x.asks && x.sign == 0) {
         let hit: Vec<&Fact> = f.iter().filter(|f| f.label.iter().any(|l| s.ask.label.contains(l) && !f.u.contains_key(l))).collect();
         let [h] = hit[..] else { return None };
         let all = f.iter().fold(zero(), |x, f| &x + &f.v);

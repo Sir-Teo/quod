@@ -22,6 +22,7 @@ const ODD: &[(&str, &str)] = &[("ate", "eat"), ("eaten", "eat"), ("lost", "lose"
     ("shrank", "shrink"), ("sank", "sink"), ("stole", "steal"), ("stolen", "steal"), ("withdrew", "withdraw"), ("slid", "slide"), ("gave", "give"), ("given", "give"), ("got", "get"), ("gotten", "get"), ("bought", "buy"), ("found", "find"), ("won", "win"), ("came", "come"), ("grew", "grow"), ("grown", "grow"), ("rose", "rise"), ("risen", "rise"), ("caught", "catch"),
     ("paid", "pay"), ("held", "hold"), ("took", "take"), ("taken", "take"), ("wrote", "write"), ("written", "write"), ("made", "make"), ("drove", "drive"), ("driven", "drive"), ("ran", "run"), ("rode", "ride"), ("swam", "swim"), ("went", "go"), ("gone", "go"), ("goes", "go"), ("flew", "fly"), ("flown", "fly"), ("sawn", "saw"), ("sat", "sit"), ("stood", "stand"), ("began", "begin"), ("kept", "keep"),
     ("saw", "see"), ("seen", "see"), ("built", "build"), ("wore", "wear"), ("slept", "sleep"), ("met", "meet"), ("brought", "bring"), ("sent", "send"), ("knew", "know"), ("left", "leave"), ("dug", "dig"), ("laid", "lay"), ("lasts", "last"), ("lasted", "last"), ("lies", "lie"), ("lying", "lie"), ("led", "lead"), ("hung", "hang"), ("knitted", "knit")];
+pub fn holds(n: &str) -> bool { is_in(n, HOLDER) }
 /// The plain form of a verb that is known
 pub fn verb(w: &str) -> Option<&'static str> {
     let find = |x: &str| [GAIN, LOSE, PLAIN].iter().find_map(|l| l.split_whitespace().find(|v| *v == x));
@@ -35,6 +36,7 @@ pub fn verb(w: &str) -> Option<&'static str> {
     }
     None
 }
+const CREW: &str = "person worker painter man woman gardener builder machine pump tractor friend helper student bricklayer digger robot";
 const BE: &str = "is are was were be been has have had am it's that's he's she's i'm";
 pub const COST: &str = "cost charge pay spend sell buy earn";
 
@@ -127,7 +129,7 @@ enum C {
     W(String, bool),
     Comma,
 }
-fn small(w: &str) -> bool {
+pub fn small(w: &str) -> bool {
     is_in(w, SMALL)
 }
 fn is_in(w: &str, list: &str) -> bool {
@@ -209,6 +211,8 @@ fn chunks(t: &[Token]) -> Option<Vec<(C, usize, usize)>> {
         if let C::Q(f) = &mut c {
             while f.kind == Kind::Amount {
                 let per = if is_in(word(k), "a an per each every") || word(k) == "and" && f.u.values().any(|k| *k < 0) && is_in(word(k + 1), "day hour week month year") { 1 } else if word(k) == "for" && is_in(word(k + 1), "a an each every one") { 2 } else if word(k) == "in" && is_in(word(k + 1), "each every one a an") { 2 } else { break };
+                // Five friends each pay 7.40
+                if per == 1 && word(k) == "each" && verb(word(k + 1)).is_some_and(|v| is_in(v, "pay get buy eat drink give take need bring have spend earn win find collect")) { break }
                 let w: Vec<&str> = t[(k + per).min(t.len())..].iter().map_while(|x| if let Tok::Word(_) = x.t { Some(x.raw.as_str()) } else { None }).take(3).collect();
                 if let Some((u, n)) = measure(&w, false).filter(|(u, _)| f.u != u.u || u.u == one("s")) {
                     if u.u == f.u && f.unit.as_ref().is_none_or(|x| x.size >= u.size) { break }
@@ -315,7 +319,7 @@ pub fn story(t: &[Token]) -> Option<Story> {
         let number = |c: &[(C, usize, usize)]| c.iter().any(|c| matches!(c.0, C::Q(_)));
         let mut cuts = vec![0];
         for k in 1..c.len() {
-            let joint = match &c[k].0 { C::Comma => true, C::W(w, _) => is_in(w, "and but then while plus") , _ => false };
+            let joint = match &c[k].0 { C::Comma => true, C::W(w, _) => is_in(w, "and but then while plus") && !matches!(c.get(k + 1), Some((C::W(w, _), ..)) if w == "back"), _ => false };
             // "And the rest are blue" has none, and says as much
             let rest = c[k..].iter().skip_while(|x| matches!(&x.0, C::Comma) || matches!(&x.0, C::W(w, _) if is_in(w, "and but then while the all"))).take(4).any(|x| matches!(&x.0, C::W(w, _) if is_in(w, "rest others remainder")));
             if joint && number(&c[*cuts.last()?..k]) && (rest || number(&c[k..])) { cuts.push(k) }
@@ -353,6 +357,7 @@ pub fn story(t: &[Token]) -> Option<Story> {
                     Some((x, _)) => (x.u.clone(), Some(x)),
                     None => match noun(&l[k..], false).map(|n| one(&singular(&n.0[n.0.len() - 1]))).filter(|u| facts.iter().any(|f| f.u.keys().any(|n| u.contains_key(n)) || f.soft.as_ref().is_some_and(|n| u.contains_key(n)) || f.link.as_ref().is_some_and(|l| l.1 == *u))) { Some(u) => (u, None), None => continue },
                 };
+                if ask.unit.as_ref().is_some_and(|x| x.name.contains(" per ")) { continue }
                 if ask.u.as_ref() == Some(&u) && !facts.iter().any(|f| f.u.contains_key("a day")) { continue }
                 // "How much does each person pay" shares among those who were counted
                 if is_in(&word(&l[k - 1]), "each every per") && (unit.is_none() || word(&l[k - 1]) == "per") && facts.iter().any(|f| f.u == u && f.is_amount() && f.link.is_none()) { continue }
@@ -422,7 +427,7 @@ pub fn story(t: &[Token]) -> Option<Story> {
     // "We drove 432 km and used 30 litres. How many litres is that per 100 km?"
     if let [a, b, c] = &facts[..] {
         let plain = |f: &Fact| f.is_amount() && f.link.is_none() && f.soft.is_none() && f.rel == 0 && !f.u.is_empty();
-        if plain(a) && plain(b) && plain(c) && c.asks && !a.asks && !b.asks && a.u != b.u && ask.u.is_some() && a.line == b.line {
+        if plain(a) && plain(b) && plain(c) && c.asks && !a.asks && !b.asks && a.u != b.u && ask.u.is_some() && a.line == b.line && a.part != b.part {
             let (x, y) = if c.u == a.u && ask.u.as_ref() == Some(&b.u) { (1, 0) } else if c.u == b.u && ask.u.as_ref() == Some(&a.u) { (0, 1) } else { (3, 3) };
             if x < 3 && facts[x].sign <= 0 && facts[y].sign <= 0 && !(facts[0].verb == "be" && facts[1].verb == "be") { facts[x].link = Some((facts[y].v.clone(), facts[y].u.clone())); facts.remove(y); }
         }
@@ -435,7 +440,37 @@ pub fn story(t: &[Token]) -> Option<Story> {
     // "5 red, 7 blue and 8 green pencils": all of them are pencils
     for k in (1..facts.len()).rev() {
         let (a, b) = (&facts[k - 1], &facts[k]);
-        if a.part == b.part && a.u.is_empty() && a.kind == Kind::Amount && a.link.is_none() && b.is_amount() && b.link.is_none() && thing_of(&b.u).is_some() && a.near[1].first().is_some_and(|w| is_in(w, ADJ)) && a.near[1].get(1).is_none_or(|w| w == "and") && b.near[1].first().is_some_and(|w| is_in(w, ADJ)) { facts[k - 1].u = facts[k].u.clone() }
+        if a.line == b.line && a.u.is_empty() && a.kind == Kind::Amount && a.link.is_none() && b.is_amount() && b.link.is_none() && thing_of(&b.u).is_some() && a.near[1].first().is_some_and(|w| is_in(w, ADJ)) && a.near[1].get(1).is_none_or(|w| w == "and") && (b.near[1].first().is_some_and(|w| is_in(w, ADJ)) || b.label.first().is_some_and(|w| is_in(w, ADJ))) { facts[k - 1].u = facts[k].u.clone() }
+    }
+    // 250 ml at a time: so much is in each of the glasses that are asked for
+    if let Some(n) = ask.noun.clone().filter(|n| is_in(n, HOLDER) && !facts.iter().any(|f| f.u.contains_key(n))) {
+        for f in facts.iter_mut().filter(|f| f.is_amount() && f.link.is_none() && !f.asks && ["at a time", "each time", "every time"].iter().any(|t| f.said.to_lowercase().ends_with(t))) { (f.u, f.sign) = (join(&f.u, &one(&n), -1), 0) }
+    }
+    if facts.iter().any(|f| f.has("ratio")) { for f in &mut facts { f.link = None } }
+    // A night in a hotel is as good as a day
+    if facts.iter().any(|f| f.u.contains_key("night") && f.u.contains_key("$")) && facts.iter().any(|f| !f.asks && f.u.contains_key("s")) {
+        for f in facts.iter_mut().filter(|f| f.u.contains_key("night")) { let n = f.u.remove("night")?; f.v = &f.v * &(if n > 0 { Rat::from(86400) } else { &Rat::one() / &Rat::from(86400) }); f.u = join(&f.u, &one("s"), n) }
+    }
+    // Two sisters have 3.20 and 4.60: one amount for each of them
+    for k in 0..facts.len() {
+        let n = facts[k..].iter().take_while(|f| f.line == facts[k].line && f.is_amount() && (f.u == facts[k].u || f.u.is_empty()) && f.verb == "be").count();
+        if n > 1 && facts[k].link.as_ref().is_some_and(|l| l.0 == Rat::from(n as i64) && thing_of(&l.1).is_some_and(|x| is_in(x, "sister brother friend child boy girl person"))) { 
+            let v = facts[k..k + n].iter().fold(Rat::zero(), |x, f| &x + &f.v);
+            let said = facts[k..k + n].iter().map(|f| f.said.clone()).collect::<Vec<_>>().join(" and ");
+            let u = facts[k + n - 1].u.clone();
+            if !u.is_empty() && u != one("month") { facts.drain(k + 1..k + n); let f = &mut facts[k]; (f.v, f.u, f.link, f.per, f.said) = (v, u, None, None, said); break }
+        }
+    }
+    // She shares with her 3 friends, and then they are four
+    let mut notes = vec![];
+    if !ask.has("friend friends") { for f in facts.iter_mut().filter(|f| !f.asks && f.is_amount() && f.link.is_none() && is_in(f.verb, "share split divide") && f.near[0].iter().any(|w| w == "with") && thing_of(&f.u).is_some_and(|n| is_in(n, "friend sister brother person cousin child neighbour colleague classmate"))) {
+        f.v = &f.v + &Rat::one();
+        notes.push(format!("Whoever shares gets a part as well, and so it is shared among {}.", super::solve::num(&f.v)));
+    } }
+    // "35 km to work 5 days a week": on each of these days
+    if facts.iter().any(|f| f.u.contains_key("a day")) {
+        let day = Rat::from(86400);
+        if let [k] = (0..facts.len()).filter(|k| facts[*k].u == one("m") && !facts[*k].asks).collect::<Vec<_>>()[..] { if facts[k].link.is_none() && facts.iter().all(|f| f.asks || f.u.contains_key("a day") || f.u == one("m")) && is_in(facts[k].verb, "drive walk run ride cycle go travel swim jog") { let f = &mut facts[k]; (f.v, f.u, f.per) = (&f.v / &day, join(&f.u, &one("s"), -1), Some(Unit { u: one("s"), size: day, name: "days".into() })) } }
     }
     // Whoever sits down takes a seat, and a car that is parked a space
     if let Some(n) = ask.noun.clone().filter(|n| is_in(n, "seat space place spot") && ask.has("free empty left available")) {
@@ -476,7 +511,6 @@ pub fn story(t: &[Token]) -> Option<Story> {
         if let Some(f) = facts.iter_mut().find(|f| f.line == line && f.is_amount() && f.link.is_none() && !f.u.is_empty()) { f.u = join(&f.u, &one("time"), -1); f.soft = None }
     }
     wish(&mut ask, &facts);
-    let mut notes = vec![];
     // Weeks and days in a year
     if let Some(per) = facts.iter().filter(|f| f.u.get("s") == Some(&-1)).find_map(|f| f.per.clone()) {
         let half = Rat::from(6);
@@ -630,13 +664,19 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
     let mut k = 0;
     while k < c.len() {
         let C::W(x, cap) = &c[k].0 else { k += 1; continue };
-        words.push(x.clone());
         let prev = if k > 0 { w(k - 1) } else { "" };
+        // 26 pupils on average: they are counted like any others
+        if !asks && x == "average" && prev == "on" { k += 1; continue }
+        words.push(x.clone());
         // The 3 m board
         let sized = k > 0 && is_in(x, HOLDER) && matches!(&c[k - 1].0, C::Q(g) if g.unit.is_some() && g.u != one("$"));
         // A 25 % increase
         let sized = sized || k > 0 && is_in(x, "increase decrease discount drop rise raise fall cut") && matches!(&c[k - 1].0, C::Q(g) if g.kind == Kind::Share);
-        let thing = sized || is_in(prev, DETS) && !(is_in(prev, "a an one") && verb(x).is_some() && x.ends_with('s')) || is_in(prev, "with of for from among between") && plural(x) || is_in(prev, ADJ) && !is_in(prev, "more");
+        // A 5 km run
+        let sized = sized || k > 0 && is_in(x, "run walk ride trip race hike swim journey flight route drive") && !is_in(w(k + 1), "in at") && matches!(&c[k - 1].0, C::Q(g) if g.u == one("m") && g.is_amount());
+        let thing = sized || is_in(prev, DETS) && !(is_in(prev, "a an one") && verb(x).is_some() && x.ends_with('s')) || is_in(prev, "with of for from among between") && plural(x) || is_in(prev, ADJ) && !is_in(prev, "more") && !(prev == "orange" && x.ends_with('s') && verb(x).is_some());
+        // Five friends each pay 7.40
+        let thing = thing && !(prev == "each" && k > 1 && !small(w(k - 2)) && verb(x).is_some()) || k == 0 && x == "paint" && w(1) == "for";
         let be = is_in(x, BE);
         // The first, the second, the other
         let next = w(k + 1);
@@ -648,7 +688,6 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
         }
         if x == "left" && (k + 1 == c.len() || is_in(prev, BE) || asks || is_in(w(k + 1), "over in on at for of and")) || small(x) && x != "left" && !be && !(x == "till" && thing) {
             // It says nothing about the numbers
-        } else if !asks && x == "average" && prev == "on" { words.pop();
         } else if asks && is_in(x, "not no neither") {
             // What is not is asked for
         } else if be || verb(x).is_some() && !(thing && prev != "that" && prev != "all") && !(names.last().is_some_and(|n| n.0 + 1 == k) && !x.ends_with('s') && (verb(w(k + 1)).is_some() || is_in(w(k + 1), BE))) {
@@ -691,6 +730,10 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
         if f.kind == Kind::Amount && f.u.keys().all(|n| f.u[n] < 0) && !(prev == "of" && k > 1 && is_in(w(k - 2), HOLDER)) {
             let coins = is_in(verb, COST) && (k > at || prev == "for" || prev == "at") || is_in(prev, "at for") && (next == "each" || out.last().is_some_and(|p| p.is_amount()) || names.iter().any(|n| n.0 + 1 == k)) || has("price fee entry admission costs worth salary wage rent income budget") || told.iter().chain(&out).any(|p| p.u.contains_key("$") && p.unit.is_none() && p.verb == verb) || is_in(prev, "plus") && told.iter().any(|p| p.u.contains_key("$"));
             let wage = f.u.len() == 1 && (f.u.contains_key("s") || f.u.contains_key("month")) && is_in(verb, "get receive make");
+            // He has 60 cows and sells 20: cows, for nobody spoke of money
+            let coins = coins && !(is_in(verb, "sell buy") && k == at + 1 && f.u.is_empty() && f.link.is_none() && next.is_empty() && !asks && told.iter().any(|p| p.is_amount() && thing_of(&p.u).is_some()) && !told.iter().any(|p| p.u.contains_key("$") || p.link.as_ref().is_some_and(|l| l.1.contains_key("$"))));
+            // 15 new ones are none, and "a jacket costs 39.90 and a cap 14.50" says it once for both
+            let coins = coins && next != "ones" && !next_is(c, k, "ones") && !next_is(c, k + 1, "ones") || found.is_none() && next.is_empty() && before.is_some_and(|b| is_in(b.verb, "cost") && b.u == money && b.link.is_none());
             if coins || wage { f.u = join(&f.u, &money, 1) }
         }
         if let (Some((v, u)), true) = (&f.link, f.u.is_empty() || f.link.as_ref().is_some_and(|l| l.1.is_empty())) {
@@ -705,7 +748,7 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
         own.extend(label.iter().cloned());
         f.label = own;
         // There and back is twice as far, or it is not
-        if f.u.get("m") == Some(&1) && !f.speed() && (0..c.len()).any(|j| w(j) == "and" && w(j + 1) == "back") { return None }
+        if f.u.get("m") == Some(&1) && !f.speed() && (0..c.len()).any(|j| w(j) == "and" && w(j + 1) == "back") { if next == "to" && f.is_amount() { f.v = &f.v * &Rat::from(2) } else { return None } }
         // On weekdays means five times a week
         for (l, n) in [("weekday weekdays", 5), ("weekend weekends", 2), ("friday", 5)] {
             if !has(l) || n == 5 && l == "friday" && !words.join(" ").contains("monday to friday") { continue }
@@ -734,13 +777,13 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
         // Each step is 70 cm; a box holds 12 eggs; 6 euros for children
         let free = f.is_amount() && f.link.is_none() && f.soft.is_none();
         let every = k > 0 && (0..k).rev().find(|j| matches!(c[*j].0, C::Q(_))).is_some_and(|j| { let j = if j > 0 && w(j - 1) == "the" { j - 1 } else { j }; j > 1 && w(j - 1) == "of" && is_in(w(j - 2), "each one") });
-        let pairs = !every && !is_in(next, "each apiece") && out.last().is_some_and(|p| free && p.is_amount() && p.link.is_none() && p.u != f.u && p.rel == 0 && f.rel == 0 && at < k && c[..at].iter().any(|c| matches!(c.0, C::Q(_))));
+        let pairs = !every && !c[..at.min(c.len())].iter().any(|c| matches!(&c.0, C::W(w, _) if w == "each")) && !is_in(next, "each apiece") && out.last().is_some_and(|p| free && p.is_amount() && p.link.is_none() && p.u != f.u && p.rel == 0 && f.rel == 0 && at < k && c[..at].iter().any(|c| matches!(c.0, C::Q(_))));
         if free && !pairs || f.rate() && matches!(&subject, Some((_, d, _)) if is_in(d, "each every a an")) {
             let counted = |p: &&Fact| p.is_amount() && p.link.is_none() && p.u.len() == 1 && thing_of(&p.u).is_some() && p.u != f.u;
-            let last = || out.iter().rev().find(counted).or_else(|| told.iter().rev().find(counted)).and_then(|p| p.u.keys().next().cloned()).or_else(|| out.iter().chain(told).rev().find_map(|p| p.link.as_ref().and_then(|l| thing_of(&l.1).cloned())));
-            let every = every || prev == "for" && k > 1 && w(k - 2) == "each";
+            let last = || out.iter().rev().find(counted).or_else(|| told.iter().rev().find(counted)).and_then(|p| p.u.keys().next().cloned()).or_else(|| out.iter().chain(told).rev().find_map(|p| p.link.as_ref().and_then(|l| thing_of(&l.1).or(thing_of(&p.u)).cloned())));
+            let every = every || prev == "for" && k > 1 && w(k - 2) == "each" || prev == "each" && k < 3 && found.is_none();
             if every || next == "each" || next == "apiece" || w(k + 2) == "each" && is_in(next, "for in") {
-                f.u = join(&f.u, &one(&last().or_else(|| subject.as_ref().map(|s| s.0.clone()))?), -1);
+                f.u = join(&f.u, &one(&last().or_else(|| subject.as_ref().map(|s| s.0.clone())).or_else(|| names.iter().find(|n| n.0 < k && is_in(&n.2, HOLDER)).map(|n| n.2.clone()))?), -1);
             } else if let Some((n, det, j)) = subject.as_ref().filter(|_| !(k > 1 && is_in(prev, "at with of containing") && matches!(&c[k - 2].0, C::Q(g) if thing_of(&g.u).is_some()))).filter(|s| s.2 < k && at < k) {
                 let own = f.u.contains_key(n);
                 if is_in(det, "each every one") && !own { f.u = join(&f.u, &one(n), -1) }
@@ -764,7 +807,9 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
             // "How many parts do 6 machines make in 4 hours": both are given, and neither is for the other
             if asks && time(&f) && thing_of(&p.u).is_some() { out.push(f); continue }
             // Twice as many workers need half as long
-            if time(&f) && !is_in(verb, "read print last") || verb == "be" && (thing_of(&p.u).is_none() || k > 0 && time(p)) { return None }
+            // Eight people need 2 hours to clean the hall
+            if time(&f) && is_in(verb, "need take") && thing_of(&p.u).is_some_and(|n| is_in(n, CREW)) && has("clean build paint dig harvest mow job work wall hall field repair unload load pick plant tidy weed") { out.push(f); continue }
+            if time(&f) && !(p.u == one("m") && is_in(verb, "need take")) && !is_in(verb, "read print last") || verb == "be" && (thing_of(&p.u).is_none() || k > 0 && time(p)) { return None }
             f.link = Some((p.v.clone(), p.u.clone()));
             f.per = p.unit.clone();
             f.of = p.label.clone();
@@ -780,6 +825,8 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
         if f.u.get("$") == Some(&1) && is_in(f.verb, "buy sell pay") { f.sign = if f.verb == "sell" { 1 } else if prev == "from" { 0 } else { -1 } }
         // After buying a game he has 46.50 left
         if f.is_amount() && next == "left" && has("has have had is are") && f.verb != "be" { (f.verb, f.sign) = ("be", 0) }
+        // Of 1200 votes he got 54 %: that is no gain
+        if f.kind == Kind::Share && f.rel == 0 && is_in(f.verb, "get win receive") && out.last().is_some_and(|p| p.is_amount() && p.near[0].first().is_some_and(|w| is_in(w, "from of"))) { (f.verb, f.sign) = ("be", 0); if let Some(p) = out.last_mut() { (p.verb, p.sign) = ("be", 0) } }
         // Somebody went home
         if f.verb == "go" && f.sign == 0 && has("home away") { f.sign = -1 }
         // The rent goes up by 4 %
@@ -843,7 +890,9 @@ fn asked(l: &[Token], said: String) -> Option<Ask> {
     let not = words.iter().any(|w| is_in(w, "not no don't doesn't didn't aren't isn't without"));
     if words.iter().any(|w| is_in(w, "uphill downhill never except unless least most or probability chance why who better best worst cheaper dearest next")) { return None }
     if words.join(" ").contains("worth it") { return None }
-    let label = words.iter().enumerate().filter(|(k, w)| !small(w) || *k > 0 && words[k - 1] == "the" && is_in(w, "first second third fourth other")).map(|x| x.1).filter(|w| verb(w).is_none() && *w != "not" && !is_in(w, WHAT)).map(|w| singular(w)).collect();
+    // "4 nights with breakfast": the breakfast comes on top, and is not all that is asked for
+    let with = words.iter().position(|w| w == "with").filter(|k| *k > 1 && !words[..*k].iter().any(|w| w == "deal")).unwrap_or(words.len());
+    let label = words.iter().enumerate().filter(|(k, w)| *k < with && (!small(w) || *k > 0 && words[k - 1] == "the" && is_in(w, "first second third fourth other"))).map(|x| x.1).filter(|w| verb(w).is_none() && *w != "not" && !is_in(w, WHAT)).map(|w| singular(w)).collect();
     let mut a = Ask { words, label, said, not, ..Ask::default() };
     let k = l.iter().position(|t| matches!(&t.t, Tok::Word(w) if is_in(w, WHAT)))?;
     let word = |k: usize| match l.get(k).map(|t| &t.t) { Some(Tok::Word(w)) => w.as_str(), _ => "" };
@@ -874,6 +923,7 @@ fn asked(l: &[Token], said: String) -> Option<Ask> {
         ("how", "warm" | "cold" | "hot") => a.u = Some(one("deg")),
         ("how", "old") => { a.u = Some(one("month")); a.unit = Some(Unit { u: one("month"), size: Rat::from(12), name: "years".into() }) }
         ("how", "often") => a.u = Some(one("time")),
+        ("how", "big" | "large") if !a.has("much many") => a.u = Some(Units::from([("m".into(), 2)])),
         ("how", _) => return None,
         ("when", _) => { a.u = Some(one("s")); a.or = Some(one("month")) }
         _ => {}

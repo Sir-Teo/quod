@@ -226,7 +226,8 @@ fn sums(t: &str, add: &mut dyn FnMut(String)) {
     }
     // A bus holds 48, how many buses for 130 people
     let count = |t: &str| t.split(' ').next().filter(|n| number(n)).map(str::to_string);
-    for c in fits(t, "(if) a|an|one|each|every * holds|carries|seats|takes|fits|has * (,) how many * (are) (do) (i|we) (needed|need) for *") {
+    // Not "44 pieces and the baby needs 6 a day", nor "for 30 days": one number stands on each side, and the same things
+    for c in fits(t, "(if) a|an|one|each|every * holds|carries|seats|takes|fits|has * (,) how many * (are) (do) (i|we) (needed|need) for *").into_iter().filter(|c| c[1].split(' ').count() < 4 && [c[1], c[3]].iter().all(|x| x.split(' ').filter(|w| w.contains(|c: char| c.is_ascii_digit())).count() == 1) && !has_word(c[3], &["day", "days", "week", "weeks", "month", "months", "year", "years", "hour", "hours"])) {
         if let (Some(a), Some(b)) = (count(c[1]), count(c[3])) {
             add(format!("Ceiling[{b}/{a}]"));
         }
