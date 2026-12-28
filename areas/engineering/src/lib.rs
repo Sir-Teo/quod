@@ -7,7 +7,7 @@
 //! from NBS Handbook H28; beams from the differential equation and against SymPy
 //! Traps: g/cm^3 and kg/m^3; psi and ksi; kn is no knot beside a beam; a board of 50 x 100 mm lies flat or stands; strengths
 //! are the lowest that a standard promises and never those of the piece in the hand; what is safe is for an engineer to say
-//! Later: beams that stick out over a support, frames and trusses, fits by ISO 286, bolted joints, fatigue
+//! Later: fits by ISO 286, bolted joints, fatigue
 #![forbid(unsafe_code)]
 use quod_area::{Area, Basis, Entry};
 mod beam;
@@ -232,8 +232,6 @@ pub const AREA: Area = Area::new("engineering", "Engineering", &[
     Entry::planned("FitTolerance[size: Length] -> Any", "the limits of a hole or a shaft of a class such as H7 or g6, by ISO 286, whose table is not free").ask(&["(h6|h7|h8|h9|h11|g6|f7|js6|js7|k6|m6|n6|p6) (tolerance|fit|limits|tolerances) [(for|of|at|on)] [(a|an)] {size} [(hole|shaft|bore)]"]),
     Entry::planned("FitLimits[name: FitName] -> Any", "the limits of a hole and a shaft such as H7/g6, by ISO 286, whose table is not free").ask(&["(tolerance|fit|limits|tolerances) (of|for) [(a|an)] {name} [fit]", "{name} (fit|tolerance|tolerances|limits)"]),
     Entry::planned("ElectricityMix[country: Text] -> Any", "from which sources the electricity of a country comes: the free table for it closes its files to programs, so it is not taken; CountryFigure has how much is used").ask(&["(electricity mix|power mix|energy mix|electricity production|electricity generation|power generation|sources of electricity) (of|in|for) {country}"]),
-    Entry::planned("Truss[joints: List, bars: List = {}, loads: List = {}] -> Any", "the forces in the bars of a truss").ask(&["(truss|truss forces|forces in a truss) {joints}"]),
-    Entry::planned("BeamOverhang[length: Length, supports: List = {}, loads: List = {}] -> Any", "a beam that sticks out over its supports or lies on more than two of them").ask(&["(overhanging beam|continuous beam|beam with three supports|beam on three supports) {length}"]),
     Entry::kind("BeamWords", "what stands before the word beam or shelf: wooden, 2 m oak", beam::are_words).read(beam::read_words).samples(&[("wooden", "\"wooden\"")]),
     Entry::planned("BeamCapacity[before: BeamWords = \"\"] -> Any", "how much a beam or a shelf may carry: that needs safety factors, the joints and how long the load stays, and is for people who are answerable for it; BeamAnalysis gives stress and deflection for a load that you name").ask(&["how (much weight|much load|much|many kg|strong) (can|will|would|may|does) (a|an|the|my|this|) (beam|shelf|joist|plank|girder|floor|roof) (hold|carry|support|take|bear)", "how (much weight|much load|much|many kg|strong) (can|will|would|may|does) (a|an|the|my|this|) {before} (beam|shelf|joist|plank|girder) (hold|carry|support|take|bear)", "(can|will|would) (a|an|the|my|this|) (beam|shelf|joist|plank|girder|floor|roof) (hold|carry|support|take|bear) {before}", "is (a|the|my|this) wall (load bearing|loadbearing|load-bearing)"]),
     Entry::kind("MissingMaterial", "a material that is not in the table yet: brass, concrete, glass", matter::is_missing).read(matter::read_missing).samples(&[("brass", "\"brass\""), ("concrete", "\"concrete\"")]),
