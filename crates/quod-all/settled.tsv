@@ -94,4 +94,3 @@ coordinates	tensors	maps	the metric or the Christoffel symbols of polar coordina
 l	motionlaws	equations	a formula for L with speeds in it, L = m x'^2/2 - k x^2/2, is a Lagrangian, and its equations of motion are wanted
 orders	groups	lists	The orders of the elements are how often each has to be used, and not lists of them in every order
 polar	symmetry	solutions	CO2 has polar bonds and is not polar: whether a molecule is polar is a matter of its shape
-order	symmetry	groups	the order of rotational symmetry of a figure is asked at school; both give the same number
