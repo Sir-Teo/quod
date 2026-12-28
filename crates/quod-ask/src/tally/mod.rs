@@ -30,7 +30,7 @@ pub fn debug(t: &str) -> String {
     o
 }
 /// Stories with a law of nature, or of chance, behind them. Others read these.
-const DEEP: &str = "thrown throws throw dropped halflife gravity pendulum accelerates accelerate acceleration decelerates brakes resistor resistors resistance voltage volts volt amps ampere parallel probability odds dice coin cards compound compounded depreciates bridge tunnel lever density pressure kwh watts watt power energy tax bracket mortgage loan apr shadow scale map triangle circle radius diameter circumference carbon isotope radioactive decays decay doubling permutations combinations arrange arranged random randomly ways graph vertices edges faces molar naoh hcl colours colors inflation";
+const DEEP: &str = "thrown throw dropped halflife gravity pendulum accelerates accelerate acceleration decelerates brakes resistor resistors resistance voltage volts volt amps ampere parallel probability odds dice coin cards compound compounded depreciates bridge tunnel lever density pressure kwh watts watt power energy tax bracket mortgage loan apr shadow scale map triangle circle radius diameter circumference carbon isotope radioactive decays decay doubling permutations combinations arrange arranged random randomly ways graph vertices edges faces molar naoh hcl colours colors inflation";
 type Way = fn(&parse::Story) -> Option<Out>;
 fn ways() -> Vec<(&'static str, Way)> {
     let mut v: Vec<(&'static str, Way)> = vec![("chain", solve::chain), ("goal", solve::goal), ("state", solve::state)];
@@ -38,7 +38,7 @@ fn ways() -> Vec<(&'static str, Way)> {
     v
 }
 pub fn read(t: &str) -> Option<Tale> {
-    if t.len() > 700 || t.split_whitespace().count() < 7 || t.contains(['=', '[', '{', '^', '\\']) { return None }
+    if t.len() > 700 || t.split_whitespace().count() < 7 || t.contains(['=', '[', '{', '^', '\\', ';']) { return None }
     let low = t.to_lowercase();
     if DEEP.split(' ').any(|w| low.split(|c: char| !c.is_alphanumeric()).any(|x| x == w)) || low.contains(" a die") || low.contains("half life") || low.contains("half-life") { return None }
     let s = parse::story(&lex::lex(t)?)?;
@@ -59,6 +59,8 @@ pub fn read(t: &str) -> Option<Tale> {
         else if o.round != 0 { o.notes.push(format!("It would be {} exactly, so {} are needed.", num(&o.v), num(&(&whole + &Rat::one())))); o.v = &whole + &Rat::one() }
         else if lex::is(n, "person child man woman boy girl pupil student guest passenger adult car ticket visitor animal") { return None }
     }
+    o.notes.extend(s.notes.iter().cloned());
+    o.notes.dedup();
     Some(finish(o, &show, &s))
 }
 /// A number that the story itself gives is no answer, but for what somebody was given and what was left out

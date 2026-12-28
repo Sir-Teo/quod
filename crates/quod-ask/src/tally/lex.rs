@@ -247,6 +247,8 @@ pub fn lex(t: &str) -> Option<Vec<Token>> {
             k += 1;
             match at(k - 1) { "." => Tok::Stop, "," => Tok::Comma, x if x.contains(|c: char| c.is_ascii_digit()) || x.contains(['=', '%', '+', '[', '{', '*', '^', '$', '€', '£', '<', '>']) => return None, x => Tok::Word(x.into()) }
         };
+        // Year 7, room 12: a name and no amount
+        let t = match (&t, v.last().map(|t: &Token| &t.t)) { (Tok::Num(r, None), Some(Tok::Word(w))) if r.is_int() && is(w, "year grade room platform route chapter highway") && (at(k).len() < 2 || is(at(k), "and is are has have to at in on")) => Tok::Word(format!("no{r}")), _ => t };
         v.push(Token { t, raw: w[from..k].iter().fold(String::new(), |s, x| if s.is_empty() || matches!(&*x.1, "." | ",") { s + &x.1 } else { s + " " + &x.1 }) });
     }
     // Two currencies need a rate between them, which is no price
