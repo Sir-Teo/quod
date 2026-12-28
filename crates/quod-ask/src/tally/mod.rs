@@ -30,6 +30,7 @@ fn spoken(t: &str) -> String {
     for (a, b) in [
         (" and the same way back", " and back"), (" and the way back", " and back"), (" and back home", " and back"), (" and home again", " and back"), (" every day from monday to friday", " 5 days a week"), (" from monday to friday", " 5 days a week"),
         (" if it sells all of them", ""), (" if he sells all of them", ""), (" if she sells all of them", ""), (" if they are all sold", ""), (" if all of them are sold", ""), (" and do not come", ""), (" and don't come", ""), (" and cannot come", ""), (" and can't come", ""),
+        (" per m2", " per square metre"), (" per m²", " per square metre"), (" per m3", " per cubic metre"), (" per m³", " per cubic metre"),
         (" about ", " \u{1}"), (" approximately ", " \u{1}"), (" roughly ", " \u{1}"), (" that is \u{1}", " that is "),
     ] {
         while let Some(k) = t.to_lowercase().find(a).filter(|k| t.is_char_boundary(*k) && t.is_char_boundary(k + a.len())) { t.replace_range(k..k + a.len(), b) }
@@ -68,7 +69,7 @@ pub fn read(t: &str) -> Option<Tale> {
     if s.facts.iter().any(|f| lex::is(f.verb, "rain snow") && f.u == lex::one("s")) && !s.ask.has("rain rained snow snowed water") { return None }
     if s.facts.iter().any(|f| f.kind == parse::Kind::Share) && s.facts.iter().all(|f| f.kind == parse::Kind::Share || f.u == lex::one("s") && f.is_amount()) && s.ask.has("much left") { return None }
     // What is not is known to one way of working only
-    let mut found: Vec<Out> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter_map(|(n, w)| w(&s).filter(|o| (n != "state" || !echo(o, &s)) && (matches!(n, "legs of a way" | "snail" | "relations" | "packs" | "break even") || heeded(w, &s, o)))).collect();
+    let mut found: Vec<Out> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter_map(|(n, w)| w(&s).filter(|o| (n != "state" || !echo(o, &s)) && (matches!(n, "legs of a way" | "snail" | "relations" | "packs" | "third piece" | "break even") || heeded(w, &s, o)))).collect();
     let mut o = found.pop()?;
     if found.iter().any(|x| x.v != o.v || x.u != o.u) { return None }
     if let Some(x) = found.into_iter().next() { o = x }
@@ -134,6 +135,8 @@ fn finish(mut o: Out, show: &Show, s: &parse::Story) -> Tale {
     if v != crate::numbers::round_to(&v, 4) {
         line = if money || unit != "" && !o.u.is_empty() { format!("≈ {}", crate::numbers::plain(&crate::numbers::round_to(&v, 4))) } else { v.to_string() };
     }
+    // Two pizzas for three are 2/3 of one
+    if !v.is_int() && solve::thing(&o.u).is_some() && !money && !percent && *v.den() < quod_num::Int::from(13) && !crate::numbers::finite(&v) { line = v.to_string() }
     // Nobody says 465 minutes
     let minutes = s.facts.iter().any(|f| f.unit.iter().chain(&f.per).any(|u| u.name.starts_with("min")));
     if time && !minutes && s.ask.unit.is_none() && unit.starts_with("minute") && v > Rat::from(119) && v < Rat::from(6000) { line = clock_parts(&o.v); unit = String::new() }

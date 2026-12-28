@@ -6,7 +6,7 @@ use super::solve::{num, thing, Out, Show};
 use quod_num::Rat;
 
 type Steps = Vec<(String, String)>;
-pub const WAYS: &[(&str, fn(&Story) -> Option<Out>)] = &[("further", further), ("missing", missing), ("spent", spent), ("ratio", ratio), ("born", born), ("speed", speed), ("cheaper by", saving), ("week", week), ("lasts", lasts), ("out of", out_of), ("basket", basket), ("break even", even), ("tare", tare), ("lawn", lawn), ("two parts", parts), ("trips", trips), ("crew", crew), ("fewer", fewer), ("offer", offer), ("catch up", catch_up), ("absent", absent), ("per one", per_one), ("packs", packs), ("votes", votes), ("commission", commission), ("late", late)];
+pub const WAYS: &[(&str, fn(&Story) -> Option<Out>)] = &[("further", further), ("missing", missing), ("spent", spent), ("ratio", ratio), ("born", born), ("speed", speed), ("cheaper by", saving), ("week", week), ("lasts", lasts), ("out of", out_of), ("basket", basket), ("break even", even), ("tare", tare), ("lawn", lawn), ("two parts", parts), ("trips", trips), ("crew", crew), ("fewer", fewer), ("offer", offer), ("catch up", catch_up), ("absent", absent), ("per one", per_one), ("packs", packs), ("votes", votes), ("commission", commission), ("late", late), ("margin", margin), ("every so often", nth), ("lengths", lengths), ("before", before), ("path", path), ("still to pay", still), ("third piece", third), ("of them", of_them), ("times", times), ("ago", ago), ("pile", pile), ("both kinds", both_kinds), ("whole box", whole_box), ("fewer than", other_way)];
 
 fn out(v: Rat, u: Units, title: &str, steps: Steps) -> Option<Out> {
     (!v.is_neg() && !v.is_zero()).then(|| Out { v, u, title: title.into(), steps, notes: vec![], round: 0 })
@@ -240,7 +240,7 @@ fn trips(s: &Story) -> Option<Out> {
 /// Twice as many hands need half the time
 fn crew(s: &Story) -> Option<Out> {
     let [a, t, b] = &s.facts[..] else { return None };
-    if !plain(a) || !time(t) || !plain(b) || a.said != t.said || a.asks || t.asks || !b.asks || thing(&a.u).is_none() || a.u != b.u || !is(t.verb, "need take") || s.ask.u.as_ref() != Some(&t.u) { return None }
+    if !plain(a) || !time(t) || !plain(b) || a.said != t.said || a.asks || t.asks || !b.asks || thing(&a.u).is_none() || a.u != b.u || !is(t.verb, "need take build paint clean dig harvest mow plant repair load unload pick") || s.ask.u.as_ref() != Some(&t.u) { return None }
     let all = &a.v * &t.v;
     let v = &all / &b.v;
     let show = Show(s);
@@ -285,6 +285,12 @@ fn catch_up(s: &Story) -> Option<Out> {
 /// 12 % of 250 are ill: the others are at work
 fn absent(s: &Story) -> Option<Out> {
     let [a, p] = &s.facts[..] else { return None };
+    // 4 of 26 are ill
+    if plain(a) && thing(&a.u).is_some() && plain(p) && (p.u.is_empty() || p.u == a.u) && p.verb == "be" && p.has("ill sick absent missing away") && !p.asks && s.ask.has("here present there come came work") && !s.ask.has("ill sick absent missing not") && s.ask.has("many") && p.v < a.v {
+        let v = &a.v - &p.v;
+        let show = Show(s);
+        return out(v.clone(), a.u.clone(), "Not absent", vec![(both(a, p), format!("{} − {} = {}", show.text(&a.v, &a.u), num(&p.v), show.text(&v, &a.u)))]);
+    }
     if !plain(a) || thing(&a.u).is_none() || p.kind != Kind::Share || p.rel != 0 || p.asks || !p.has("ill sick absent missing away") || p.verb != "be" || !s.ask.has("work present there healthy well come came") || s.ask.has("ill sick absent missing not") || s.ask.u.as_ref().is_some_and(|u| *u != a.u) { return None }
     let v = &a.v * &(&Rat::one() - &p.v);
     let show = Show(s);
@@ -341,4 +347,151 @@ fn late(s: &Story) -> Option<Out> {
     if v.is_neg() || v >= Rat::from(1440) { return None }
     let face = super::special::face;
     out(v.clone(), one("clock"), "Time", vec![(both(t, c), format!("{} {} {} minutes = {}", face(&c.v), if early { "+" } else { "−" }, num(&d), face(&v)))])
+}
+/// 40 lamps bought for 600 and sold for 22 each
+fn margin(s: &Story) -> Option<Out> {
+    let [a, b] = &s.facts[..] else { return None };
+    let (n, u) = a.link.as_ref()?;
+    let coin = one("$");
+    if !a.is_amount() || a.verb != "buy" || a.u != coin || thing(u).is_none() || b.kind != Kind::Amount || b.verb != "sell" || b.link.is_some() || b.rel != 0 || !(b.u == join(&coin, u, -1) || b.u == coin && b.soft.is_some()) || !s.ask.has("profit loss") || s.ask.has("percent percentage each per") { return None }
+    let all = n * &b.v;
+    let d = &all - &a.v;
+    if d.is_neg() != s.ask.has("loss") { return None }
+    let show = Show(s);
+    out(d.abs(), coin.clone(), if d.is_neg() { "Loss" } else { "Profit" }, vec![(b.said.clone(), format!("{} × {} = {}", num(n), show.text(&b.v, &coin), show.text(&all, &coin))), (a.said.clone(), format!("{} − {} = {}", num(&all), num(&a.v), show.text(&d, &coin)))])
+}
+/// Every 12 minutes from 6:05 on: when the fourth one leaves
+fn nth(s: &Story) -> Option<Out> {
+    let f: Vec<&Fact> = s.facts.iter().filter(|f| !f.asks).collect();
+    let (t, c) = match f[..] { [a, b] if a.kind == Kind::Clock => (b, a), [a, b] if b.kind == Kind::Clock => (a, b), _ => return None };
+    let n = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"].iter().position(|w| s.ask.has(w)).filter(|n| *n > 0)? as i64;
+    if !time(t) || t.u != one("s") || !t.has("every") || !c.said.to_lowercase().contains("first") || !(s.ask.has("when") || s.ask.says("what time")) { return None }
+    let d = &(&t.v / &Rat::from(60)) * &Rat::from(n);
+    let v = &c.v + &d;
+    if v >= Rat::from(1440) { return None }
+    let face = super::special::face;
+    out(v.clone(), one("clock"), "Time", vec![(both(t, c), format!("{} + {n} × {} minutes = {}", face(&c.v), num(&(&t.v / &Rat::from(60))), face(&v)))])
+}
+/// A pool of 25 m and 30 lengths of it
+fn lengths(s: &Story) -> Option<Out> {
+    let [a, n] = &s.facts[..] else { return None };
+    if !plain(a) || a.u != one("m") || a.verb != "be" || !plain(n) || n.asks || !thing(&n.u).is_some_and(|x| is(x, "length lap round")) || !is(n.verb, "swim run walk cycle ride do go") && !n.verb.is_empty() || s.ask.u.as_ref() != Some(&a.u) || s.ask.has("left still") || !a.has("long") { return None }
+    let v = &a.v * &n.v;
+    let show = Show(s);
+    out(v.clone(), a.u.clone(), "Way", vec![(both(a, n), format!("{} × {} = {}", num(&n.v), show.text(&a.v, &a.u), show.text(&v, &a.u)))])
+}
+/// Up by 25 to 575: what it was before
+fn before(s: &Story) -> Option<Out> {
+    let [x, y] = &s.facts[..] else { return None };
+    let by = |f: &Fact| f.near[0].first().is_some_and(|w| w == "by");
+    let to = |f: &Fact| f.near[0].first().is_some_and(|w| w == "to");
+    let (b, a) = if by(x) && to(y) { (x, y) } else if by(y) && to(x) { (y, x) } else { return None };
+    if a.part != b.part || !plain(a) || !plain(b) || a.u != b.u && !b.u.is_empty() && !a.u.is_empty() || a.asks || b.asks || !(s.ask.has("before original originally earlier previously") || s.ask.says("at first")) { return None }
+    let up = is(a.verb, "rise increase grow climb raise") || b.has("up");
+    if up == (is(a.verb, "fall drop sink decrease shrink reduce lower") || b.has("down")) { return None }
+    let v = if up { &a.v - &b.v } else { &a.v + &b.v };
+    let u = if a.u.is_empty() { b.u.clone() } else { a.u.clone() };
+    let show = Show(s);
+    out(v.clone(), u.clone(), "Before", vec![(a.said.clone(), format!("{} {} {} = {}", num(&a.v), if up { "−" } else { "+" }, num(&b.v), show.text(&v, &u)))])
+}
+/// A garden and a path through it
+fn path(s: &Story) -> Option<Out> {
+    let [a, b] = &s.facts[..] else { return None };
+    let Kind::Shape(d) = &a.kind else { return None };
+    let u = Units::from([("m".to_string(), 2)]);
+    let [x, y] = &d[..] else { return None };
+    if !plain(b) || b.u != u || b.asks || a.soft.is_some() || !s.ask.has("left remains remain over") || !s.ask.has("much") || s.ask.u.as_ref().is_some_and(|w| *w != u) { return None }
+    let all = x * y;
+    let v = &all - &b.v;
+    let show = Show(s);
+    out(v.clone(), u.clone(), "Left", vec![(a.said.clone(), format!("length × width = {}", show.text(&all, &u))), (b.said.clone(), format!("{} − {} = {}", show.text(&all, &u), show.text(&b.v, &u), show.text(&v, &u)))])
+}
+/// 85 for every pupil, and somebody gives 240 for all of them
+fn still(s: &Story) -> Option<Out> {
+    let [a, n, b] = &s.facts[..] else { return None };
+    let coin = one("$");
+    if !plain(n) || thing(&n.u).is_none() || a.kind != Kind::Amount || a.u != join(&coin, &n.u, -1) || !money(b) || !is(b.verb, "pay give donate") || !s.ask.has("each every") || !s.ask.has("still") || s.ask.u.as_ref() != Some(&coin) || b.asks || b.label.iter().any(|l| n.u.contains_key(l)) { return None }
+    let less = &b.v / &n.v;
+    let v = &a.v - &less;
+    out(v.clone(), coin, "Each", vec![(both(b, n), format!("{} / {} = {}", num(&b.v), num(&n.v), num(&less))), (a.said.clone(), format!("{} − {} = {}", num(&a.v), num(&less), num(&v)))])
+}
+/// Three pieces, and two of them are known
+fn third(s: &Story) -> Option<Out> {
+    let [a, b, c] = &s.facts[..] else { return None };
+    let (all, u) = a.link.as_ref()?;
+    if a.v != Rat::from(3) || thing(&a.u).is_none() || !plain(b) || !plain(c) || b.u != *u || c.u != *u || !b.has("first") || !c.has("second") || !s.ask.has("third last") || !(s.ask.u.as_ref() == Some(u) || s.ask.or.as_ref() == Some(u)) { return None }
+    let v = &(all - &b.v) - &c.v;
+    let show = Show(s);
+    out(v.clone(), u.clone(), "The third", vec![(a.said.clone(), show.text(all, u)), (both(b, c), format!("{} − {} − {} = {}", num(all), num(&b.v), num(&c.v), show.text(&v, u)))])
+}
+/// 500 voted, 285 of them for one
+fn of_them(s: &Story) -> Option<Out> {
+    let [a, b] = &s.facts[..] else { return None };
+    let share = s.ask.noun.as_deref() == Some("share");
+    if s.ask.noun.as_deref() != Some("percent") && !share || !plain(a) || thing(&a.u).is_none() || !plain(b) || !b.u.is_empty() || b.asks || !(b.near[1].first().is_some_and(|w| w == "of") && b.near[1].get(1).is_some_and(|w| w == "them")) || b.v > a.v || s.ask.has("not other others rest") { return None }
+    let v = &b.v / &a.v;
+    out(v.clone(), if share { Units::new() } else { one("%") }, "Share", vec![(both(a, b), format!("{} / {} = {}", num(&b.v), num(&a.v), num(&v)))])
+}
+/// How many times heavier: 18 kg against 4.5 kg
+fn times(s: &Story) -> Option<Out> {
+    let [a, b] = &s.facts[..] else { return None };
+    if !plain(a) || !plain(b) || a.asks || b.asks || a.u != b.u || a.u.is_empty() || a.sign != 0 || b.sign != 0 || a.verb != b.verb || !s.ask.says("how many times") { return None }
+    let most = s.ask.has("heavier longer bigger larger older taller faster dearer more higher heavy long big large old tall fast expensive much many");
+    if !most || s.ask.has("less fewer lighter shorter smaller younger slower cheaper") { return None }
+    let (x, y) = match (shares(a, &s.ask.label), shares(b, &s.ask.label)) { (true, false) => (a, b), (false, true) => (b, a), _ => { let p = |f: &Fact| s.ask.words.iter().position(|w| f.label.contains(w)); let (p, q) = (p(a)?, p(b)?); if p < q { (a, b) } else if q < p { (b, a) } else { return None } } };
+    if x.v <= y.v { return None }
+    let v = &x.v / &y.v;
+    let show = Show(s);
+    let mut o = out(v.clone(), Units::new(), "Times", vec![(both(a, b), format!("{} / {} = {}", show.text(&x.v, &x.u), show.text(&y.v, &y.u), num(&v)))])?;
+    o.notes.push("Counted as how many times as much one is as the other.".into());
+    Some(o)
+}
+/// 1.52 m now and 6 cm more than a year ago
+fn ago(s: &Story) -> Option<Out> {
+    let f: Vec<&Fact> = s.facts.iter().filter(|f| !f.asks).collect();
+    let [a, b] = f[..] else { return None };
+    let t = s.facts.iter().find(|f| f.asks);
+    if !plain(a) || !plain(b) || a.u != b.u || a.verb != "be" || a.has("was were") || !is(b.verb, "grow gain lose shrink fall rise") || !s.ask.has("ago before") || !s.ask.has("was were did") { return None }
+    // The same time: a year ago, and last year
+    let same = |w: &str| b.said.contains(w) && s.ask.says(w);
+    if t.is_some_and(|t| !time(t) || !t.unit.as_ref().is_some_and(|u| u.size == t.v)) || !["year", "month", "week"].iter().any(|w| same(w)) && t.is_some() { return None }
+    let up = is(b.verb, "grow gain rise");
+    let v = if up { &a.v - &b.v } else { &a.v + &b.v };
+    let show = Show(s);
+    out(v.clone(), a.u.clone(), "Before", vec![(both(a, b), format!("{} {} {} = {}", show.text(&a.v, &a.u), if up { "−" } else { "+" }, show.text(&b.v, &b.u), show.text(&v, &a.u)))])
+}
+/// Sheets of 0.1 mm in a pile
+fn pile(s: &Story) -> Option<Out> {
+    let [a, n] = &s.facts[..] else { return None };
+    if !plain(a) || a.u != one("m") || !a.said.to_lowercase().contains("thick") || !plain(n) || !n.asks || thing(&n.u).is_none() || !s.ask.has("pile stack high thick tall") || s.ask.u.as_ref() != Some(&a.u) { return None }
+    let v = &a.v * &n.v;
+    let show = Show(s);
+    out(v.clone(), a.u.clone(), "Height", vec![(both(a, n), format!("{} × {} = {}", num(&n.v), show.text(&a.v, &a.u), show.text(&v, &a.u)))])
+}
+/// 240 before noon and 160 in the afternoon, at 0.45 each
+fn both_kinds(s: &Story) -> Option<Out> {
+    let [a, b, p] = &s.facts[..] else { return None };
+    if !plain(a) || thing(&a.u).is_none() || !plain(b) || !(b.u.is_empty() || b.u == a.u) || a.line != b.line || a.verb != b.verb || a.asks || b.asks || p.asks || p.kind != Kind::Amount || p.link.is_some() || p.rel != 0 || p.u != join(&one("$"), &a.u, -1) || s.ask.u.as_ref() != Some(&one("$")) || !(p.said.contains("each") || p.line != b.line) || s.ask.has("afternoon morning more") { return None }
+    let n = &a.v + &b.v;
+    let v = &n * &p.v;
+    out(v.clone(), one("$"), "Altogether", vec![(both(a, b), format!("{} + {} = {}", num(&a.v), num(&b.v), num(&n))), (p.said.clone(), format!("{} × {} = {}", num(&n), num(&p.v), num(&v)))])
+}
+/// 24 bottles for 14.40 and a deposit of 3.60 for all of them
+fn whole_box(s: &Story) -> Option<Out> {
+    let [a, b, n] = &s.facts[..] else { return None };
+    let (k, u) = a.link.as_ref()?;
+    if !a.is_amount() || a.u != one("$") || !money(b) || b.line != a.line || !b.said.starts_with("plus") || !n.asks || !n.v.is_one() || n.u != *u || k.is_zero() || s.ask.has("without") || s.ask.u.as_ref() != Some(&a.u) { return None }
+    let all = &a.v + &b.v;
+    let v = &all / k;
+    let show = Show(s);
+    out(v.clone(), a.u.clone(), "Each", vec![(both(a, b), format!("{} + {} = {}", num(&a.v), num(&b.v), num(&all))), (String::new(), format!("{} / {} = {}", num(&all), show.text(k, u), num(&v)))])
+}
+/// 9 lions, 3 fewer than tigers: how many tigers
+fn other_way(s: &Story) -> Option<Out> {
+    let [a, b] = &s.facts[..] else { return None };
+    let u = s.ask.u.as_ref().and_then(thing)?;
+    if !plain(a) || thing(&a.u).is_none() || a.asks || b.asks || a.line != b.line || a.sign != 0 || !b.is_amount() || b.link.is_some() || b.rel == 0 || b.than.len() != 1 || b.than[0] != u || a.u.contains_key(u) || !(b.said.starts_with("that") || b.said.starts_with("which") || b.label.is_empty()) || !s.ask.has("many") { return None }
+    let v = if b.rel > 0 { &a.v - &b.v } else { &a.v + &b.v };
+    let show = Show(s);
+    out(v.clone(), one(u), "Result", vec![(both(a, b), format!("{} {} {} = {}", num(&a.v), if b.rel > 0 { "−" } else { "+" }, num(&b.v), show.text(&v, &one(u))))])
 }

@@ -332,6 +332,10 @@ pub fn state(s: &Story) -> Option<Out> {
     if facts.iter().any(|f| f.kind == Kind::Share && f.rel != 0 && f.has("than") && f.verb != "be" && ask_verbs(&s.ask).contains(&f.verb)) { return None }
     // Two packs at their prices are compared, and nobody buys both
     if facts.iter().filter_map(|f| f.link.as_ref()).any(|l| facts.iter().any(|f| f.asks && f.u == l.1) && facts.iter().filter(|f| f.link.as_ref().is_some_and(|m| m.1 == l.1)).count() > 1) { return None }
+    // Two pens and three pencils for one price: how it is shared among them is not said. Nor is a deposit for the whole box one for each bottle
+    if let Some(l) = facts.iter().find_map(|f| f.link.as_ref().filter(|l| f.u == one("$") && !l.0.is_one() && facts.iter().any(|g| g.asks && g.v.is_one() && g.u == l.1))) { if facts.iter().any(|g| !g.asks && g.link.is_none() && g.is_amount() && g.u == one("$") && !g.asks && g.soft.as_ref().is_none_or(|n| !l.1.contains_key(n))) { return None } }
+    // 160 of something are no euros
+    if s.ask.u.as_ref() == Some(&one("$")) && facts.iter().any(|f| f.is_amount() && f.u.is_empty() && !f.asks && f.link.is_none() && facts.iter().any(|g| g.is_amount() && thing(&g.u).is_some() && g.line == f.line && g.verb == f.verb)) { return None }
     // What is saved is a difference, and no day is as good as another if one of them is named
     if s.ask.has("save saved saving") && s.ask.has("much") && facts.iter().filter(|f| f.u == one("$") && f.verb != "save").count() > 1 { return None }
     if facts.iter().any(|f| f.rate() && f.u.contains_key("s")) && facts.iter().any(|f| f.kind == Kind::Times && f.label.iter().any(|l| is(l, "monday tuesday wednesday thursday friday saturday sunday weekend weekends"))) { return None }
@@ -572,10 +576,13 @@ pub fn state(s: &Story) -> Option<Out> {
         if !same || parts.len() < 2 && items.len() < 2 || u == one("s") && ask.has("together") { return None }
         // "After 2 hours it is 24 cm long" says something new about the same thing
         if parts.iter().enumerate().any(|(k, p)| k > 0 && p.2 == 0 && facts[p.3].verb == "be" && facts[p.3].has("it")) { return None }
-        let sum = if parts.len() > 1 { parts.iter().fold(zero(), |x, p| &x + &p.1.0) } else { a.0.clone() };
+        // 6 euros off, or a voucher
+        let off = |p: &(Vec<String>, Line, i32, usize)| p.2 < 0 && (facts[p.3].rel < 0 && facts[p.3].than.is_empty() || facts[p.3].verb == "deduct");
+        if parts.first().is_some_and(off) { return None }
+        let sum = if parts.len() > 1 { parts.iter().fold(zero(), |x, p| if off(p) { &x - &p.1.0 } else { &x + &p.1.0 }) } else { a.0.clone() };
         // A discount or a tip after the sum
         let after = if parts.len() > 1 && items.iter().any(|i| facts[i.f].kind == Kind::Share && !parts.iter().any(|p| p.3 == i.f)) { return None } else { sum };
-        if parts.len() > 1 { steps.push((String::new(), format!("{} = {}", parts.iter().map(|p| plain(&p.1.0)).collect::<Vec<_>>().join(" + "), show.text(&after, &u)))) }
+        if parts.len() > 1 { steps.push((String::new(), format!("{} = {}", parts.iter().map(|p| if off(p) { format!("− {}", plain(&p.1.0)) } else { plain(&p.1.0) }).collect::<Vec<_>>().join(" + ").replace("+ −", "−"), show.text(&after, &u)))) }
         return done(after, "Altogether", steps);
     }
     // Who sits on the seats that are not empty
@@ -662,6 +669,7 @@ pub fn state(s: &Story) -> Option<Out> {
     }
     let bare = items.iter().all(|i| facts[i.f].kind == Kind::Amount && !(facts[i.f].verb == "save" && facts[i.f].sign < 0));
     if bare && parts.len() > 1 && parts.iter().all(|p| p.2 <= 0) && u == one("$") && ask.words.iter().any(|w| verb(w).is_some_and(|v| is(v, "cost pay spend charge"))) || bare && parts.len() > 1 && u == one("$") && items.iter().all(|i| i.by.is_some() || facts[i.f].sign == 0) && parts.iter().all(|p| p.2 <= 0) {
+        if parts.iter().any(|p| p.2 < 0 && (facts[p.3].rel < 0 || facts[p.3].verb == "deduct")) { return done(a.0, "Altogether", steps) }
         let sum = parts.iter().fold(zero(), |x, p| &x + &p.1.0);
         steps.push((String::new(), format!("{} = {}", parts.iter().map(|p| num(&p.1.0)).collect::<Vec<_>>().join(" + "), show.text(&sum, &u))));
         return done(sum, "Altogether", steps);

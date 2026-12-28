@@ -316,6 +316,7 @@ fn percent(s: &Story) -> Option<Out> {
     let show = Show(s);
     let f = &s.facts;
     let turned = s.ask.has("reduced reduce increase increased rise rose risen fall fallen fell drop dropped cheaper dearer change changed grow grown grew decrease decreased more less down up raise raised save saved lost gained");
+    let turned = turned || f.len() == 2 && f[0].part == f[1].part && f[0].near[0].first().is_some_and(|w| w == "from") && f[1].near[0].first().is_some_and(|w| w == "to") && f[0].verb != "be";
     if let ([a, b], true) = (&f[..], turned) {
         // The same thing at two times, and not one thing and another
         if a.u != b.u || share || !(b.has("now today later then") || b.has("it") || f[1].verb == "rise" || a.part == b.part && a.near[0].first().is_some_and(|w| w == "from") && b.near[0].first().is_some_and(|w| w == "to")) || a.has("now today") { return None }
@@ -760,12 +761,12 @@ fn gap(s: &Story) -> Option<Out> {
 /// How much taller is Tom
 fn differ(s: &Story) -> Option<Out> {
     let [a, b] = &s.facts[..] else { return None };
-    let plain = |f: &Fact| f.is_amount() && f.link.is_none() && f.rel == 0 && f.sign == 0 && !f.asks && !f.label.is_empty() && !f.out_of;
+    let plain = |f: &Fact| f.is_amount() && f.link.is_none() && f.rel == 0 && f.sign == 0 && !f.asks && (!f.label.is_empty() || f.has("today now")) && !f.out_of;
     let up = s.ask.has("more taller older longer heavier higher bigger larger warmer faster wider deeper dearer");
-    if !plain(a) || !plain(b) || a.u != b.u || a.u.is_empty() || a.verb != b.verb || !(up || s.ask.has("less fewer shorter younger lighter lower smaller colder cheaper cooler")) || !s.ask.has("much many") || s.ask.has("need needs percent") { return None }
+    if !plain(a) || !plain(b) || a.u != b.u || a.u.is_empty() || a.verb != b.verb || !(up || s.ask.has("less fewer shorter younger lighter lower smaller colder cheaper cooler")) || !s.ask.has("much many") || s.ask.has("need needs percent times") { return None }
     // The one that is asked for by name has to be the larger one, or the smaller one
     let named = |f: &Fact| s.ask.words.iter().position(|w| f.label.iter().any(|l| l == w));
-    let first = match (named(a), named(b)) { (Some(x), Some(y)) if x != y => if x < y { a } else { b }, (Some(_), None) => a, (None, Some(_)) => b, _ => return None };
+    let first = match (named(a), named(b)) { (Some(x), Some(y)) if x != y => if x < y { a } else { b }, (Some(_), None) => a, (None, Some(_)) => b, (None, None) if s.ask.has("it") && b.has("today now") && a.verb == "be" => b, _ => return None };
     let other = if std::ptr::eq(first, a) { b } else { a };
     let v = if up { &first.v - &other.v } else { &other.v - &first.v };
     if v.is_neg() || v.is_zero() { return None }
