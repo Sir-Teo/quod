@@ -257,8 +257,28 @@ pub fn holds(cx: &mut Cx, a: &[Expr]) -> R {
     }
     cx.refuse(No::Undefined, "The first numbers fit, but the two sides could not be shown to be the same for every n")
 }
-/// The proof file for a formula of powers of n: the rule as an identity.
+/// The proof file for a formula: the rule as an identity. With n in an exponent it is a sentence about natural numbers, and n begins
+/// where every place of the rule is 0 or more
 pub fn proof(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(sides) = a[1].args_of("Equal").filter(|_| is_rule(&a[1])) else { return cx.refuse(No::Input, "The rule is an equation for a(n), as in a(n) = 2 a(n-1) + 1") };
-    Ok(Out::Eval(Expr::call("IdentityCertificate", vec![put(&sides[0], &a[0]), put(&sides[1], &a[0])])))
+    let n = Expr::sym("n");
+    let above = |t: &Expr| matches!(t.head_name(), Some("Factorial")) || t.args_of("Power").is_some_and(|p| p[1].contains(&n));
+    if !a[0].any(&mut |t| above(t)) { return Ok(Out::Eval(Expr::call("IdentityCertificate", vec![put(&sides[0], &a[0]), put(&sides[1], &a[0])]))) }
+    let (mut at, mut by) = (vec![], vec![]);
+    places(&a[1], &mut at);
+    for p in &at {
+        let gap = Expr::call("Plus", vec![p.clone(), Expr::call("Times", vec![Expr::from(-1), n.clone()])]);
+        let Some(k) = cx.value(&gap)?.as_i64().filter(|k| k.abs() < 100) else { return cx.refuse(No::Unsupported, "A proof file is written for rules with a(n), a(n-1), a(n+1) and the like") };
+        by.push((p.clone(), k));
+    }
+    let start = by.iter().map(|b| -b.1).max().unwrap_or(0).max(0);
+    let later = |k: i64| if k == 0 { n.clone() } else { Expr::call("Plus", vec![n.clone(), Expr::from(k)]) };
+    fn moved(e: &Expr, f: &Expr, by: &[(Expr, i64)], start: i64, later: &dyn Fn(i64) -> Expr) -> Expr {
+        let n = Expr::sym("n");
+        if let Some([at]) = e.args_of("a") { return by.iter().find(|b| b.0 == *at).map_or(e.clone(), |b| f.subst_raw(&n, &later(b.1 + start))) }
+        if *e == n { return later(start) }
+        if e.is_atom() { e.clone() } else { Expr::apply(e.head().clone(), e.args().iter().map(|x| moved(x, f, by, start, later)).collect()) }
+    }
+    let [l, r] = [0, 1].map(|k| moved(&sides[k], &a[0], &by, start, &later));
+    Ok(Out::Eval(Expr::call("StatementCertificate", vec![Expr::str(&format!("{l} = {r} for every natural number n"))])))
 }

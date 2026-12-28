@@ -248,9 +248,9 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
     Entry::run("RecurrenceHolds[formula: Formula, rule: RowRule] -> Truth", "does a formula follow a rule for every n? It is put in and proved, or a number shows that it does not", Exact, rule::holds).proof(&[("", "If[#, RecurrenceProof[formula, rule]]")]).cite("the formula is put into the rule")
         .ask(&["(does|do) [a(n) =] {formula} (satisfy|satisfies|fulfil|fulfill|solve) [the (recurrence|rule|recursion)] {rule}", "(prove|show|check|verify) that [a(n) =] {formula} (satisfies|solves|fulfils) [the (recurrence|rule|recursion)] {rule}"])
         .examples(&[("does 2^n - 1 satisfy a(n) = 2 a(n-1) + 1", "True"), ("does n^2 satisfy a(n) = 2 a(n-1)", "False"), ("RecurrenceHolds[n^2, a[n] == 2 a[n - 1] - a[n - 2] + 2]", "True"), ("RecurrenceHolds[n!, a[n] == n a[n - 1]]", "True")]),
-    Entry::run("RecurrenceProof[formula: Formula, rule: RowRule] -> Any", "a proof file that a formula of powers of n follows a rule for every n", Exact, rule::proof).cite("the formula is put into the rule; the identity is proved by the area proofs")
+    Entry::run("RecurrenceProof[formula: Formula, rule: RowRule] -> Any", "a proof file that a formula follows a rule for every n", Exact, rule::proof).cite("the formula is put into the rule; the identity is proved by the area proofs")
         .ask(&["(proof|certificate|proof file) that [a(n) =] {formula} (satisfies|solves|fulfils) [the (recurrence|rule|recursion)] {rule}"])
-        .examples(&[("StringTake[Last[RecurrenceProof[n^2, a[n] == 2 a[n - 1] - a[n - 2] + 2]], 12]", "\"quod proof 1\""), ("RecurrenceProof[n^2, a[n] == 2 a[n - 1]]", "refused false")]),
+        .examples(&[("StringTake[Last[RecurrenceProof[n^2, a[n] == 2 a[n - 1] - a[n - 2] + 2]], 12]", "\"quod proof 1\""), ("RecurrenceProof[n^2, a[n] == 2 a[n - 1]]", "refused false"), ("StringTake[Last[RecurrenceProof[2^n - 1, a[n] == 2 a[n - 1] + 1]], 12]", "\"quod proof 1\""), ("RecurrenceProof[2^n, a[n] == 2 a[n - 1] + 1]", "refused false")]),
 
     // ---------- steps ----------
     Entry::rule("EveryPlaceInTurn", "fill the places one after the other, with one choice fewer each time", "places", "count").hint("How many can stand in the first place, and how many are left for the second?"),
