@@ -71,6 +71,11 @@ pub fn energies(t: &str) -> Option<Expr> {
     Some(list(v)).filter(crate::work::is_case)
 }
 pub fn case(t: &str) -> Option<Expr> {
+    // Any stored energy that depends on the distance alone
+    let low = quod_area::fold(t.trim());
+    if matches!(low.trim_start_matches("a "), "particle in a central potential" | "body in a central potential" | "mass in a central potential" | "central potential") {
+        return quod_expr::parse("{m (r'^2 + r^2 phi'^2)/2 - V[r], {r, phi}, t}").ok();
+    }
     crate::run::name(t).or_else(|| energies(t))
 }
 pub fn said(e: &Expr) -> String {
@@ -79,6 +84,17 @@ pub fn said(e: &Expr) -> String {
     let mut s = format!("L = {}", e.at(0).map_or(String::new(), |e| bare(&e)));
     if let Some(f) = e.at(3) { s += &format!(", D = {}", bare(&f)); }
     s
+}
+/// A stored energy of one place: single letters, or theta, and no speed. "a pendulum" is no product of two letters.
+pub fn is_stored(e: &Expr) -> bool {
+    let v = e.variables();
+    !e.is_list() && !v.is_empty() && v.iter().all(|x| x.to_string().chars().count() == 1 || x.is_sym("theta")) && !e.any(&mut |x| matches!(x.head_name(), Some("Equal" | "Derivative" | "Rule" | "List")))
+}
+/// "V = x^4 - 2 x^2", "V(x) = ..." or the formula alone.
+pub fn stored(t: &str) -> Option<Expr> {
+    let t = t.trim();
+    let bare = ["V(x)", "V[x]", "V", "U(x)", "U"].iter().find_map(|h| t.strip_prefix(h)?.trim_start().strip_prefix('='));
+    quod_expr::parse(bare.unwrap_or(t).trim()).ok().filter(is_stored)
 }
 /// Typed alone: L = ... is asked for its equations.
 pub fn alone(t: &str) -> Option<Expr> {

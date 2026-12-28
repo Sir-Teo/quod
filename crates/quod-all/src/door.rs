@@ -832,6 +832,7 @@ pub fn reason(r: &Record) -> &'static str {
         G::Certified => "Rigorous bounds guarantee every digit",
         G::Sourced => "It was read from the source named below",
         G::Checked if r.value().is_ok_and(|v| v.any(&mut |t| t.as_real().is_some())) => "It was worked out with machine numbers",
+        G::Checked if r.notes().iter().any(|n| n.starts_with(quod_area::TWICE)) => "Two ways gave the same, and no person has read over the formulas behind them yet",
         G::Checked => "It was worked out by one method, and no person has read over the formula behind it yet",
         G::Unverified => "One method gave this and nothing has confirmed it",
         _ => "",
@@ -907,6 +908,8 @@ fn show(s: &System, p: &page::Page) -> Page {
                 None => lines,
             };
             let lines = solutions(s, v).unwrap_or(lines);
+            // Several equations stand below each other; x = 3, y = 1 is one solution and stays on its line
+            let lines = if v.is_list() && (2..=200).contains(&v.len()) && v.args().iter().any(|x| x.at(0).is_some_and(|l| l.as_sym().is_none())) && v.args().iter().all(|x| x.head_name() == Some("Equal")) { v.args().iter().map(|x| piece(s, x)).collect() } else { lines };
             let conditions = conditions(s, rec).map(|p| condition(&p)).collect();
             let title = if p.answers.len() > 1 && !a.label.is_empty() { a.label.clone() } else { "Result".into() };
             out.answer = Some(Answer { title, lines, value: Some(v.clone()), decimal, unit: None, grade: Grade::of(rec.grade()), reason: reason(rec).into(), conditions });
@@ -928,6 +931,12 @@ fn show(s: &System, p: &page::Page) -> Page {
             Some(t) if matches!(t.body, Body::Table { .. }) => out.cards.push(Card { title: if t.title.starts_with("The first") { format!("{}. {}", c.title, t.title) } else { c.title.clone() }, ..t }),
             Some(c) => out.cards.push(c),
             None => {
+                // So do several equations, each with what it is about
+                if let Some(l) = v.args_of("List").filter(|l| l.len() > 1 && l.iter().all(|x| x.head_name() == Some("Equal") && x.len() == 2)) {
+                    out.cards.push(Card::new("shape", &c.title, Body::Rows(l.iter().enumerate().map(|(k, x)| Row { label: (k + 1).to_string(), value: piece(s, x), grade: Grade::of(c.record.grade()), query: None }).collect())));
+                    notes.extend(c.record.notes().iter().filter(|n| !rec.notes().contains(n)).map(|n| format!("{}: {n}", c.title)));
+                    continue;
+                }
                 // Many facts of one thing stand below each other, as they do where they are the answer
                 let facts: Option<Vec<_>> = v.args_of("List").filter(|l| l.len() > 3 && c.next.is_none()).and_then(|l| l.iter().map(|x| x.args_of("Rule").and_then(|r| Some((r[0].as_str()?, r.get(1)?)))).collect());
                 match facts.filter(|f| f.iter().any(|(_, x)| x.args_of("Quantity").is_some() || x.is_list() || x.as_str().is_some())) {

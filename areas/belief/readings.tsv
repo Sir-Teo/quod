@@ -7,10 +7,15 @@ probability that the chance of heads is above 50% after 7 of 10	ShareSure[{7, 10
 how sure is it that the rate is below 10% given 0 of 30	ShareSure[{0, 30}, {0, 1/10}, {1, 1}]	What is known of the share
 probability the coin is biased 60 heads out of 100	BiasedCoin[{60, 100}, {1, 1}]	Fair or not? ; What is known of the share
 bayes factor for 115 of 200	FairShare[{115, 200}, 1/2, 1/2]	
+My coin landed heads 5 times in a row, is it rigged?	FairShare[{5, 5}, 1/2, 1/2]	
 rule of succession for 7 of 10	NextShare[{7, 10}, {1, 1}]	As a decimal ; What is known of the share
 the last 5 of 5 launches worked, what is the probability the next one works	NextShare[{5, 5}, {1, 1}]	As a decimal ; What is known of the share
 probability the next flip is heads after 7 heads in 10 flips	NextShare[{7, 10}, {1, 1}]	As a decimal ; What is known of the share
 chance that at least 2 of the next 3 succeed after 7 of 10	NextTries[{7, 10}, {2, Infinity}, 3, {1, 1}]	As a decimal ; What is known of the share
+predict number of successes in next 10 trials after 7 of 10	NextTriesRange[{7, 10}, 10]	
+dirichlet prior 1 1 1 counts 5 3 2	SharesBelief[{5, 3, 2}, {1, 1, 1}]	
+posterior poisson gamma(2,1) counts 3 4 5	CountBelief[{3, 4, 5}, {2, 1}]	
+how many times do I have to flip a coin to know that it is fair	FlipsToKnow[1/20]	
 how sure is it that A is better than B, 12 of 100 against 18 of 110	BetterShare[{{12, 100}, {18, 110}}, {1, 1}]	The two curves
 probability that B beats A: 200 of 5000 vs 250 of 5000	BetterShare[{{200, 5000}, {250, 5000}}, {1, 1}]	The two curves
 bayesian ab test a: 12/100, b: 18/110	BetterShare[{{12, 100}, {18, 110}}, {1, 1}]	The two curves
@@ -23,8 +28,13 @@ prior 10% bayes factor 9	BayesOdds[1/10, 9]
 likelihood ratio 18 and prior 1%	BayesOdds[1/100, 18]	As a decimal
 two positive tests in a row 1% prevalence 90% sensitivity 91% specificity	BeliefAfterTests[1/100, 9/10, 91/100, {"positive", "positive"}]	
 positive then negative, prevalence 10%, sensitivity 80%, specificity 90%	BeliefAfterTests[1/10, 4/5, 9/10, {"positive", "negative"}]	
+disease 1% test 99% sensitive 95% specific positive	BeliefAfterTests[1/100, 99/100, 19/20, {"positive"}]	
+disease 0% test 99% sensitive 95% specific positive	BeliefAfterTests[0, 99/100, 19/20, {"positive"}]	
+My test was negative. 2% are infected, sensitivity 80%, specificity 98%. Am I infected anyway?	BeliefAfterTests[1/50, 4/5, 49/50, {"negative"}]	
 am i ill if my test is positive	BeliefTestNumbers[{"positive"}]	
+I have a cough. Do I have covid?	NoDiagnosis[]	
 prior 100 ± 15, measured 120 ± 5	NormalUpdate[{100, 15}, {120, 5}]	
+normal prior mean 100 sd 15, measured 110 sd 5	NormalUpdate[{100, 15}, {110, 5}]	
 credible interval for the mean of 5, 7, 8, 9	AverageBelief[{5, 7, 8, 9}]	
 3 accidents in 5 years, chance of none next year	RateBelief[{3, Quantity[5, "yr"]}]	
 german tank problem 4 seen, largest 60	TankProblem[60, 4]	
@@ -32,4 +42,5 @@ german tank problem	GermanTanks[]
 capture recapture 50 marked, 40 caught, 10 with a mark	MarkRecapture[50, 40, 10]	
 posterior for likelihood p^7 (1-p)^3, p from 0 to 1	Posterior[p^7*(1 - p)^3, {{p, 0, 1}}, 1]	As curves
 posterior for likelihood p^7 (1-p)^3, p from 0 to 1, prior 6 p (1-p)	Posterior[p^7*(1 - p)^3, {{p, 0, 1}}, 6*p*(1 - p)]	As curves
+what does a bayes factor of 5 mean	BayesFactorMeans[5]	As a decimal
 explain bayes theorem	BeliefTerm["bayes' theorem"]	

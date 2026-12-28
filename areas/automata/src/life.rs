@@ -70,6 +70,9 @@ fn drawn(t: &str) -> Option<Cells> {
 pub fn read(t: &str) -> Option<Expr> {
     let t = t.trim();
     if let Some((_, n)) = named(PATTERNS, name, t) { return Some(Expr::str(n)) }
+    // "10 cells in a row", "a row of 10 cells"
+    let w: Vec<&str> = t.split(' ').filter(|w| !matches!(*w, "a" | "living" | "live")).collect();
+    if let [n, "cells", "in", "row" | "line"] | ["row" | "line", "of", n, "cells"] = w[..] { return n.parse().ok().filter(|n| (1..=100).contains(n)).map(|n| Expr::str("O".repeat(n))) }
     let good = t.contains('/') && t.len() > 4 && drawn(t).is_some_and(|v| !v.is_empty()) || t.ends_with('!') && t.contains(['o', '$']) && rle(t).is_some_and(|v| !v.is_empty());
     good.then(|| Expr::str(t))
 }
@@ -159,7 +162,7 @@ pub fn play(cx: &mut Cx, a: &[Expr]) -> R {
     let x = x - (wide - (all[2] - all[0] + 3)) / 2;
     let y = y - (high - (all[3] - all[1] + 3)) / 2;
     debug_assert!(first[0] >= x);
-    cx.note("A cell with two or three living neighbours lives on, an empty one with exactly three comes to life, all others are empty in the next generation");
+    cx.note("The plane has no edges, only a part of it is shown. A cell with two or three living neighbours lives on, an empty one with exactly three comes to life, all others are empty in the next generation");
     if let Some(p) = known.filter(|p| !p.3.is_empty() && l == LIFE) { cx.note(p.3) }
     if l != LIFE { cx.note(say!("With the rule {law} instead of B3/S23", law = a[1])) }
     let window = Expr::ints([x, y, wide, high].map(i64::from).to_vec());
@@ -199,12 +202,14 @@ pub fn population(cx: &mut Cx, a: &[Expr]) -> R {
     done(Expr::from(run(cx, v, l, t)?.len() as i64))
 }
 #[derive(Debug, PartialEq)]
-pub enum Fate { Still, Swings(i64), Moves(i64, i32, i32), Gone(i64), Settles(i64, i64), Open(usize) }
+pub enum Fate { /// Its first place does the same every so many generations, while the rest grows by so many cells.
+    Fires(i64, i64), Still, Swings(i64), Moves(i64, i32, i32), Gone(i64), Settles(i64, i64), Open(usize) }
 /// What becomes of it within so many generations. The same shape again, moved or not, means that it goes on like this for ever.
 pub fn fate(v: &Cells, law: Law, most: i64) -> Fate {
     let shape = |v: &Cells| -> (Cells, i32, i32) { let f = frame(v); (v.iter().map(|(y, x)| (y - f[1], x - f[0])).collect(), f[0], f[1]) };
     let mut seen: Vec<(Cells, i32, i32)> = vec![shape(v)];
     let mut w = v.clone();
+    let mut own: Vec<(Cells, i64)> = vec![];
     for t in 1..=most {
         w = step(&w, law);
         if w.is_empty() { return Fate::Gone(t) }
@@ -215,7 +220,12 @@ pub fn fate(v: &Cells, law: Law, most: i64) -> Fate {
             return match (k, dx, dy) { (0, 0, 0) if p == 1 => Fate::Still, (0, 0, 0) => Fate::Swings(p), (0, ..) => Fate::Moves(p, dx, dy), _ => Fate::Settles(k as i64, p) };
         }
         seen.push(s);
+        let f = frame(v);
+        own.push((w.iter().filter(|(y, x)| (f[0]..=f[2]).contains(x) && (f[1]..=f[3]).contains(y)).copied().collect(), w.len() as i64));
     }
+    // A gun: over the last six rounds
+    let n = own.len();
+    if let Some(p) = (1..=n / 7).find(|p| (n - 6 * p..n).all(|t| !own[t].0.is_empty() && own[t].0 == own[t - p].0 && own[t].1 - own[t - p].1 == own[n - 1].1 - own[n - 1 - p].1) && own[n - 1].1 > own[n - 1 - p].1) { return Fate::Fires(p as i64, own[n - 1].1 - own[n - 1 - p].1) }
     Fate::Open(w.len())
 }
 const LOOKED: i64 = 300;
@@ -229,6 +239,10 @@ pub fn facts(cx: &mut Cx, a: &[Expr]) -> R {
         Fate::Moves(p, x, y) => ("a spaceship", vec![rule("period", Expr::from(p)), rule("cells to the side in one period", Expr::from(x.unsigned_abs() as i64)), rule("cells up or down in one period", Expr::from(y.unsigned_abs() as i64))]),
         Fate::Gone(t) => ("it dies out", vec![rule("gone after generation", Expr::from(t))]),
         Fate::Settles(t, p) => ("it changes for a while and then repeats itself", vec![rule("repeats from generation", Expr::from(t)), rule("period", Expr::from(p))]),
+        Fate::Fires(p, n) => {
+            cx.note(say!("Its own place looks the same again every {p} generations, and each time {n} more cells live around it. This was seen for {all} generations", p, n, all = LOOKED));
+            ("a gun: it stays and sends out others", vec![rule("period", Expr::from(p)), rule("more cells in each period", Expr::from(n))])
+        }
         Fate::Open(n) => {
             cx.note(say!("Nothing repeated itself as a whole within {n} generations. This does not say what comes later", n = LOOKED));
             ("not settled yet", vec![rule("cells after 300 generations", Expr::from(n as i64))])
@@ -250,4 +264,12 @@ pub fn soup(cx: &mut Cx, a: &[Expr]) -> R {
     let mut r = quod_area::Random::new(seed as u64, "life");
     cx.note(say!("Each of the {n} cells lives with the chance 1/2. Run number {seed} is the same every time", n = side * side, seed));
     done(Expr::list((0..side).map(|_| Expr::ints((0..side).map(|_| r.below(2) as i64).collect::<Vec<_>>())).collect()))
+}
+pub fn computes(cx: &mut Cx, _: &[Expr]) -> R {
+    cx.note("Gliders can carry signals, and patterns can be built that count, store and decide. Given room and time without end they work out whatever a computer can. So no program can tell for every pattern whether another one will ever appear");
+    done(Expr::bool(true))
+}
+pub fn all_die(cx: &mut Cx, _: &[Expr]) -> R {
+    cx.note("A block of four cells never changes: each of them has three living neighbours. A blinker changes for ever between two shapes, a glider flies away, and the glider gun even grows without end");
+    done(Expr::bool(false))
 }

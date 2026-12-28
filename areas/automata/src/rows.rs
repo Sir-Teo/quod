@@ -86,3 +86,25 @@ pub fn middle(cx: &mut Cx, a: &[Expr]) -> R {
     for _ in 0..steps { v.push(row[steps] as i64); row = next(n, &row) }
     done(Expr::ints(v))
 }
+/// How many cells are dark in one row, if it began with one dark cell.
+pub fn dark(cx: &mut Cx, a: &[Expr]) -> R {
+    let n = whole(cx, &a[0], 0, 255, "The number of the rule")? as u8;
+    let steps = whole(cx, &a[1], 0, 2000, "The number of the row")? as usize;
+    // Beside the pattern all cells are alike: light, or dark in every row, or in every other one
+    if n & 1 == 1 && (n & 128 > 0 && steps > 0 || steps % 2 == 1) { return cx.refuse(No::Undefined, "Endlessly many cells are dark in this row: the rule makes all cells beside the pattern dark") }
+    cx.spend(20 * ((steps + 1) * (2 * steps + 1)) as u64)?;
+    let (mut row, mut all) = (one(steps), 1);
+    for _ in 0..steps { row = next(n, &row); all += row.iter().filter(|x| **x).count() }
+    let last = row.iter().filter(|x| **x).count();
+    cx.note("Row 0 is the one dark cell with which it begins");
+    if n & 1 == 0 { cx.note(say!("This is the last row alone. All rows from 0 to {steps} together have {all} dark cells", steps, all)) }
+    done(Expr::from(last as i64))
+}
+/// Which rules are the same picture, seen in a mirror or with dark and light changed.
+pub fn count(cx: &mut Cx, _: &[Expr]) -> R {
+    let mirror = |n: usize| (0..8).fold(0, |m, k| m | (n >> k & 1) << ((k & 1) << 2 | k & 2 | k >> 2));
+    let swap = |n: usize| (0..8).fold(0, |m, k| m | (1 - (n >> k & 1)) << (7 - k));
+    let own = (0..256).filter(|n| [mirror(*n), swap(*n), swap(mirror(*n))].iter().all(|m| m >= n)).count();
+    cx.note(say!("Three cells have eight cases, each of which gives light or dark: 2^8. If a picture in the mirror, or with light and dark changed, counts as the same, {own} are left", own));
+    done(Expr::from(256))
+}

@@ -1,5 +1,5 @@
 //! Langton's ant, also with more than two colours: at each colour a letter says whether it turns to the right or to the left.
-use crate::tool::{away, done, whole};
+use crate::tool::{away, done, rule, whole};
 use quod_area::draw::Picture;
 use quod_area::{say, Cx, No, R};
 use quod_expr::Expr;
@@ -47,7 +47,10 @@ pub fn at(cx: &mut Cx, a: &[Expr]) -> R {
     let ant = walk(turns, t);
     // The picture does not become smaller than 21 squares, so that the first steps can be followed
     let b = ant.floor.keys().chain([&ant.at]).fold([-10, -10, 10, 10], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
-    let mut p = Picture::new([b[0] as f64 - 0.5, b[2] as f64 + 0.5], [b[1] as f64 - 0.5, b[3] as f64 + 0.5]);
+    // Always as high as wide, so that nothing below jumps while it plays
+    let half = (b[2] - b[0]).max(b[3] - b[1]) as f64 / 2.0 + 0.5;
+    let [across, up] = [(b[0] + b[2]) as f64 / 2.0, (b[1] + b[3]) as f64 / 2.0].map(|m| [m - half, m + half]);
+    let mut p = Picture::new(across, up);
     let shades = ["ink", "series1", "series2", "series3", "series4", "series5", "series6", "series7", "series8", "dim", "tint1"];
     let mut dark: Vec<(&(i32, i32), &u8)> = ant.floor.iter().filter(|c| *c.1 > 0).collect();
     dark.sort_unstable();
@@ -68,5 +71,20 @@ pub fn dark(cx: &mut Cx, a: &[Expr]) -> R {
     let t = whole(cx, &a[0], 0, 1_000_000, "The number of steps")?;
     let Some(turns) = a[1].as_str().filter(|_| is_turns(&a[1])) else { return cx.refuse(No::Input, "The turns are 2 to 12 letters R and L, such as RL") };
     cx.spend(10 * t as u64)?;
+    cx.note("Counted on a floor that was all white. The square under the ant counts too");
     done(Expr::from(walk(turns, t).floor.values().filter(|c| **c > 0).count() as i64))
+}
+/// The road of 104 steps, and what is known of it.
+pub fn highway(cx: &mut Cx, _: &[Expr]) -> R {
+    cx.spend(1)?;
+    done(Expr::str("On a floor that is all white it does: for about 10,000 steps it seems to wander, and then it builds a straight road for ever, the same 104 steps again and again. From every floor with a few dark squares it runs away without end. That the road comes in the end from each of them was long believed, and is false: in December 2026 a floor with 741 dark squares was found from which it never does. Try: langton's ant after 11000 steps"))
+}
+/// Where the ant is after so many steps.
+pub fn place(cx: &mut Cx, a: &[Expr]) -> R {
+    let t = whole(cx, &a[0], 0, 1_000_000, "The number of steps")?;
+    let Some(turns) = a[1].as_str().filter(|_| is_turns(&a[1])) else { return cx.refuse(No::Input, "The turns are 2 to 12 letters R and L, such as RL") };
+    cx.spend(10 * t as u64)?;
+    let ant = walk(turns, t);
+    cx.note(say!("Seen from its first square: {place}. It begins facing up and looks {way} now", place = away(ant.at.0 as i64, ant.at.1 as i64), way = ["up", "to the right", "down", "to the left"][ant.way]));
+    done(Expr::list(vec![rule("to the right", Expr::from(ant.at.0 as i64)), rule("up", Expr::from(ant.at.1 as i64))]))
 }

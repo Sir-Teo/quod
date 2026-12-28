@@ -297,3 +297,55 @@ fn no_word_is_dropped_in_silence() {
     }
     assert!(bad.is_empty(), "{}\n{}", bad.len(), bad.join("\n"));
 }
+/// Every order of the letters, every seating, every code: written out and looked at.
+#[test]
+fn wishes_as_counted_one_by_one() {
+    use crate::wishes::count;
+    fn all(left: &mut Vec<char>, row: &mut String, out: &mut std::collections::BTreeSet<String>) {
+        if left.is_empty() { out.insert(row.clone()); return }
+        for k in 0..left.len() { let c = left.remove(k); row.push(c); all(left, row, out); row.pop(); left.insert(k, c) }
+    }
+    for w in ["A", "AA", "AAB", "BANANA", "APPLE", "LEVEL", "AABBCC", "ABCDE", "AAABBE", "EEAIBB", "XYZ", "SEESAW", "AAABBBC"] {
+        let mut out = Default::default();
+        all(&mut w.chars().collect(), &mut String::new(), &mut out);
+        let vowel = |c: char| "AEIOU".contains(c);
+        let runs = |r: &str, f: &dyn Fn(char) -> bool| { let v: Vec<bool> = r.chars().map(f).collect(); (0..v.len()).filter(|k| v[*k] && (*k == 0 || !v[k - 1])).count() };
+        let pairs = |r: &str, f: &dyn Fn(char) -> bool| r.as_bytes().windows(2).any(|p| f(p[0] as char) && f(p[1] as char));
+        let n = |f: &dyn Fn(&str) -> bool| Int::from(out.iter().filter(|r| f(r)).count() as i64);
+        assert_eq!(count(w, "together", "VOWELS"), n(&|r| runs(r, &vowel) < 2), "{w}");
+        assert_eq!(count(w, "together", "CONSONANTS"), n(&|r| runs(r, &|c| !vowel(c)) < 2), "{w}");
+        assert_eq!(count(w, "apart", "VOWELS"), n(&|r| !pairs(r, &vowel)), "{w}");
+        assert_eq!(count(w, "apart", "ALIKE"), n(&|r| r.as_bytes().windows(2).all(|p| p[0] != p[1])), "{w}");
+        for c in w.chars() {
+            let s = c.to_string();
+            assert_eq!(count(w, "first", &s), n(&|r| r.starts_with(c)), "{w} {c}");
+            assert_eq!(count(w, "last", &s), n(&|r| r.ends_with(c)), "{w} {c}");
+            assert_eq!(count(w, "apart", &s), n(&|r| !pairs(r, &|x| x == c)), "{w} {c}");
+            assert_eq!(count(w, "together", &s), n(&|r| runs(r, &|x| x == c) < 2), "{w} {c}");
+        }
+    }
+    // Round tables: person 0 sits still, the others in every order; the wish is about the first k
+    for n in 2..=7usize { for k in 1..=n {
+        let mut out: std::collections::BTreeSet<String> = Default::default();
+        all(&mut (1..n).map(|j| (b'0' + j as u8) as char).collect(), &mut "0".into(), &mut out);
+        let own = |c: u8| ((c - b'0') as usize) < k;
+        let meet = |r: &String| { let b = r.as_bytes(); (0..n).filter(|j| own(b[*j]) && own(b[(j + 1) % n])).count() };
+        let (apart, together) = (out.iter().filter(|r| meet(r) == 0).count(), out.iter().filter(|r| meet(r) + 1 >= k).count());
+        assert_eq!(says(crate::wishes::round_apart, &format!("{n}, {k}")), apart.to_string(), "{n} {k}");
+        assert_eq!(says(crate::wishes::round_together, &format!("{n}, {k}")), together.to_string(), "{n} {k}");
+    } }
+    for d in 0..10 { for n in 1..=4u32 {
+        let lo = if n == 1 { 0 } else { 10i64.pow(n - 1) };
+        let have = (lo..10i64.pow(n)).filter(|x| x.to_string().contains(&d.to_string())).count();
+        assert_eq!(says(crate::wishes::numbers_with, &format!("{n}, {d}")), have.to_string());
+    } }
+    for (n, a, s) in [(1u32, 5i64, 2i64), (3, 6, 1), (4, 5, 3), (2, 4, 4)] {
+        let have = (0..a.pow(n)).filter(|x| (0..n).any(|j| x / a.pow(j) % a < s)).count();
+        assert_eq!(says(crate::wishes::codes_with, &format!("{n}, {a}, {s}")), have.to_string());
+    }
+    for n in 2..=8i64 { for k in 0..=n {
+        let sets = || (0..1u32 << n).filter(|x| i64::from(x.count_ones()) == k);
+        assert_eq!(says(crate::wishes::not_both, &format!("{n}, {k}")), sets().filter(|x| x & 3 != 3).count().to_string());
+        for m in 0..=n { assert_eq!(says(crate::wishes::with_must, &format!("{n}, {k}, {m}")), sets().filter(|x| x.trailing_ones() as i64 >= m).count().to_string()) }
+    } }
+}

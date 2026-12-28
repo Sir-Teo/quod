@@ -3,18 +3,38 @@ conway's game of life	GameOfLife["gosper glider gun", "B3/S23"]	What becomes of 
 gosper glider gun	GliderGun[]	
 how many cells does the r-pentomino have after 1103 generations	LifePopulation["r pentomino", 1103, "B3/S23"]	
 population of the pulsar after 30 generations	LifePopulation["pulsar", 30, "B3/S23"]	
+acorn game of life after 200 generations population	LifePopulation["acorn", 200, "B3/S23"]	
+how many live cells does the lightweight spaceship have	LifePopulation["lightweight spaceship", 0, "B3/S23"]	
+how many cells are alive after 100 generations of the r-pentomino	LifePopulation["r pentomino", 100, "B3/S23"]	
 period of the pulsar	LifeFacts["pulsar", "B3/S23"]	
 what happens to the glider in the game of life	LifeFacts["glider", "B3/S23"]	
+gosper glider gun period	LifeFacts["gosper glider gun", "B3/S23"]	
+what happens to 10 cells in a row	LifeFacts["OOOOOOOOOO", "B3/S23"]	
+is the blinker periodic	LifeFacts["blinker", "B3/S23"]	
+is the game of life turing complete	LifeCanCompute[]	
+does every pattern in the game of life die out	EveryLifePatternDies[]	
 rule 30	ElementaryRule[30, 60, None]	Its eight cases
 show rule 110 for 100 steps	ElementaryRule[110, 100, None]	Its eight cases
+how many black cells are in row 50 of rule 90	RuleRowCount[90, 50]	
+how many black cells does rule 30 have after 20 steps	RuleRowCount[30, 20]	
+how many elementary cellular automata are there	ElementaryRuleCount[]	
+rule 90 sierpinski	SierpinskiRule[]	
+rule 184 traffic	TrafficRule[]	
 rule 184 with a random start	RandomRowRule[184, 60]	
 middle column of rule 30	RuleColumn[30, 20]	
 langton's ant	LangtonAnt["RL"]	
 langton's ant RLR	LangtonAnt["RLR"]	
 langton's ant after 11000 steps	LangtonAntAt[11000, "RL"]	
+how many black cells after 1000 steps of langtons ant	LangtonAntCount[1000, "RL"]	
+will langton's ant ever build a highway	AntHighway[]	
+where is langton's ant after 100 steps	LangtonAntPlace[100, "RL"]	
 turing machine for binary increment	TuringMachine["binary increment", Automatic]	All steps in one picture ; Its rules ; Where it ends
 show the turing machine busy beaver 3	TuringMachine["busy beaver 3", Automatic]	All steps in one picture ; Its rules ; Where it ends
 how many steps does busy beaver 4 take	TuringResult["busy beaver 4", Automatic]	
+turing machine that never halts	EndlessMachine[]	
+will every turing machine stop	AllMachinesStop[]	
+is the halting problem decidable	AllMachinesStop[]	
+how many turing machines with 2 states and 2 symbols are there	TuringMachineCount[2, 2]	
 busy beaver 4	BusyBeaver[4]	A machine that does it
 5 state busy beaver	BusyBeaver[5]	A machine that does it
 l-system for the dragon curve	LSystem["dragon curve"]	The words
@@ -34,12 +54,22 @@ random walk with 100 steps	RandomWalk[100, 2, 1]	How far one gets
 1d random walk with 50 steps	LineWalk[50]	
 average distance of a random walk after 4 steps	WalkDistance[4, 1]	
 probability that a random walk is back after 4 steps	WalkReturnChance[4, 1]	
+drunkard's walk probability to be back at the start after 10 steps	WalkReturnChance[10, 1]	
 probability that a random walk is at 2 after 4 steps	WalkPlaceChance[4, 2]	
 can c be reached from a in a -> b, b -> c	CanReach[{"a" -> "b", "b" -> "c"}, "a", "c"]	The machine
 is a reachable from c if a -> b, b -> c	CanReach[{"a" -> "b", "b" -> "c"}, "c", "a"]	The machine
 which states can be reached from b in a -> b, b -> c, c -> b, d -> a	ReachableStates[{"a" -> "b", "b" -> "c", "c" -> "b", "d" -> "a"}, "b"]	
 state machine off -push-> on, on -push-> off	StatePicture[{{"off", "push", "on"}, {"on", "push", "off"}}, None]	
 smallest machine for (ab)*	SmallestMachine["(ab)*"]	As a table ; How many states, with an arrow for every sign
+dfa strings ending in 01	SmallestMachine["(0|1)*01"]	As a table ; How many states, with an arrow for every sign
+minimise the dfa for binary numbers divisible by 3	SmallestMachine["binary multiples of 3"]	As a table ; How many states, with an arrow for every sign
+dfa for strings not containing 11	SmallestMachine["not (0|1)*11(0|1)*"]	As a table ; How many states, with an arrow for every sign
+dfa for strings with an even number of 1s	SmallestMachine["(0|10*1)*"]	As a table ; How many states, with an arrow for every sign
+convert the regex (a|b)*abb to a dfa	SmallestMachine["(a|b)*abb"]	As a table ; How many states, with an arrow for every sign
 how many states does the minimal dfa for (ab)* have	SmallestMachineSize["(ab)*"]	
 does the machine for (ab)* accept abab	MachineFits["(ab)*", "abab"]	Step by step
+does (a|b)*abb match aabb	MachineFits["(a|b)*abb", "aabb"]	Step by step
+is abba accepted by the regular expression (ab)*	MachineFits["(ab)*", "abba"]	Step by step
+is the language a^n b^n regular	IsRegularLanguage["a^n b^n"]	
+is the set of palindromes a regular language	IsRegularLanguage["palindromes"]	
 is the regex (a|b)* equivalent to (a*b*)*	SameWords["(a|b)*", "(a*b*)*"]	

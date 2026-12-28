@@ -113,6 +113,8 @@ impl Line {
         Line { rule, from, to, needs: vec![], drops: vec![], inside: vec![] }
     }
 }
+/// How a note begins that tells of a second way to the same result. The line below a grade then does not speak of one method.
+pub const TWICE: &str = "Worked out a second way as well";
 /// What a result can rest on though nobody can decide it, by name, with the sentence for people. An area that needs another
 /// one asks for it here, so that all of them say the same thing in the same words.
 pub const SUPPOSED: &[(&str, &str)] = &[
