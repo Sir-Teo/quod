@@ -1,4 +1,4 @@
-//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `docs <folder>` (the documentation; `docs --check` only looks for faults), `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`, `size <costs> <core.wasm> <limit>` (what each area costs the first download; it fails above the limit), `everyday [right|refused|unclear|wrong|each] [area]`
+//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `docs <folder>` (the documentation; `docs --check` only looks for faults), `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`, `size <costs> <core.wasm> <limit>` (what each area costs the first download; it fails above the limit), `everyday [right|refused|unclear|wrong|each] [area]`, `answers <file> [part]...` and `retold <file> [part]...` (what is said to thousands of questions, to compare before and after a change; a part is docs, trust, ask/units or 1/20)
 #![forbid(unsafe_code)]
 use quod_host::{gate, help, page, System};
 fn main() {
@@ -7,6 +7,8 @@ fn main() {
     std::panic::set_hook(Box::new(move |p| if p.to_string().contains("failed printing to stdout") { std::process::exit(0) } else { hook(p) }));
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.first().is_some_and(|w| w == "size") { size(&a[1..]) }
+    // Where many questions are asked at a time, the seconds that each may take are its own
+    if matches!(a.first().map(String::as_str), Some("docs" | "answers" | "gate" | "teeth" | "check")) { quod_num::work::set_clock(quod_num::Busy::seconds) }
     // TRIAL=1 answers what waits for an expert, for the expert and the author
     let s = if matches!(a.first().map(String::as_str), Some("gate" | "teeth" | "check")) || std::env::var_os("TRIAL").is_some() { quod_all::trial() } else { quod_all::system() };
     s.left_out.iter().for_each(|(a, why)| eprintln!("The area {a} is left out: {why}"));
@@ -22,6 +24,8 @@ fn main() {
         Some("eval") => { let mut k = s.kernel(); rest().for_each(|q| match k.input(q) { Ok(r) => println!("{}   [{:?}]", r.show(), r.grade()), Err(m) => println!("{m}") }) }
         Some("help") => print!("{}", help::help(&t, one).unwrap_or("There is no such name\n".into())),
         Some("docs") => docs(one),
+        Some("answers") => said(&s, &a[1..], &quod_all::answers::answers),
+        Some("retold") => said(&s, &a[1..], &|_, v| quod_all::answers::retold(v)),
         Some("complete") => println!("{}", s.registry.complete(one).join(" ")),
         Some("about") => { let mut k = s.kernel(); if let Some(v) = s.reader.read(one).readings.first().and_then(|r| k.answer(&r.expr, page::limits(100_000_000)).value().ok().cloned()) { page::about(&s.reader, &v).iter().for_each(|f| println!("{}   {}", f.shown(), f.usage)) } }
         Some("credits") => help::credits(&t).iter().for_each(|c| println!("{c}")),
@@ -56,7 +60,7 @@ fn main() {
             let all = p.answers.iter().flat_map(|a| std::iter::once(&a.line).chain(&a.cards));
             match all.filter_map(|l| quod_host::draw::svg(l.record.value().ok()?, 400.0, &|e| t.say(e))).next() { Some(x) => println!("{x}"), None => println!("There is no picture") }
         }
-        _ => println!("ask, page, eval, help, docs, complete, about, check, gate, teeth, review, lock, freeze, draw, credits, score, size or everyday"),
+        _ => println!("ask, page, eval, help, docs, complete, about, check, gate, teeth, review, lock, freeze, draw, credits, score, size, everyday, answers or retold"),
     }
 }
 /// `scripts/build-web.sh` asks for it with what `quod-split` wrote.
@@ -79,6 +83,18 @@ fn docs(to: &str) {
         to => quod_all::docs::write(&site, std::path::Path::new(to)).expect("the folder can be written"),
     }
     std::process::exit(!site.faults.is_empty() as i32);
+}
+/// What `make` says to the chosen questions, into the file that is named first.
+fn said(s: &System, a: &[String], make: &dyn Fn(&System, &[String]) -> Vec<String>) {
+    let start = std::time::Instant::now();
+    let stop = |m: &str| -> ! { eprintln!("{m}"); std::process::exit(2) };
+    let Some((to, only)) = a.split_first() else { stop("answers <file> [part]... or retold <file> [part]...") };
+    // Before ten minutes of work, and not after them
+    if let Err(e) = std::fs::write(to, "") { stop(&format!("{to}: {e}")) }
+    let texts = quod_all::answers::questions(s, only).unwrap_or_else(|m| stop(&m));
+    let lines = make(s, &texts);
+    std::fs::write(to, lines.iter().map(|l| format!("{l}\n")).collect::<String>()).expect("it could be written a moment ago");
+    println!("{} questions, {} lines, {:.1} s", texts.len(), lines.len(), start.elapsed().as_secs_f64());
 }
 /// How much of `tests/ask/everyday.tsv` is answered, and with the name of an outcome or an area those questions.
 fn everyday(only: &[String]) {

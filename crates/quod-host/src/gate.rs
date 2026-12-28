@@ -12,7 +12,8 @@ use quod_expr::{wire, Expr};
 use quod_kernel::{Grade, Kind as No, Record, Registry};
 use quod_num::Busy;
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
 
 #[derive(Default, Debug)]
 pub struct Report {
@@ -40,6 +41,22 @@ fn shelved(r: &Arc<Registry>) -> quod_kernel::Kernel {
     let mut k = crate::session(r);
     k.lend_outside(Arc::new(crate::shelf::Shelf::example()));
     k
+}
+/// What `f` gives for each of them, in their order, worked out on all cores: whoever is ready takes the next one. Calculations
+/// need a deep stack.
+pub fn each<T: Sync, R: Send>(all: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let (next, out) = (AtomicUsize::new(0), Mutex::new(vec![]));
+    let work = || loop {
+        let k = next.fetch_add(1, Relaxed);
+        let Some(x) = all.get(k) else { break };
+        let r = f(x);
+        out.lock().expect("nobody panics here").push((k, r));
+    };
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(all.len());
+    std::thread::scope(|t| (0..threads).for_each(|_| _ = std::thread::Builder::new().stack_size(1 << 28).spawn_scoped(t, work).expect("a thread")));
+    let mut v = out.into_inner().expect("nobody panics here");
+    v.sort_by_key(|r| r.0);
+    v.into_iter().map(|r| r.1).collect()
 }
 /// `only`: the name of an area, or nothing for all of them.
 pub fn check(s: &System, only: &str) -> Report {

@@ -268,6 +268,16 @@ cargo run -p quod-all -- freeze           # at the end of a wave: keeps calls an
 scripts/test.sh -p quod-all               # all of it, for all areas, several test programs at a time
 ```
 
+**What a change does to answers** shows a file made before it and one made after it: more than 18,000 questions, those of the documentation, `tests/ask`, `tests/trust` and `tests/stories.tsv`, each with the whole page. Every line in the difference was meant, or it is a fault. `retold` is the same for what the sentences are turned into, without an answer:
+
+```sh
+cargo run -p quod-all -- answers before.txt              # ten minutes of one processor, shared out over all there are
+cargo run -p quod-all -- answers part.txt ask/units 1/5  # only these files (docs, trust, stories ...), and of them every fifth question
+cargo run -p quod-all -- retold turned.txt ask           # three minutes for all, seconds without the documentation
+```
+
+**Lists that several authors write in** merge by themselves (`.gitattributes`): `settled.tsv`, `everyday.tsv`, `names.tsv`, `order.txt` and the manifest of `quod-areas`. `tests/lists.rs` in `quod-all` refuses what two sides say against each other there. After a merge `scripts/gone.sh "$(git merge-base HEAD^1 HEAD^2)" HEAD^1 HEAD^2` names the lines that one side had taken out and that are there again.
+
 If your area is missing from the answers, the program says why in its first line: an area with a mistake that nothing can be done about is left out, and the others work.
 
 **The gate** tries every example, every wording with every sample of its kinds, every law, formulas in units, in ranges and backwards, and some twenty senseless arguments in every place. It also changes every option and every argument with a default, and lists those that make no difference to anything. It wants a refusal with a sentence, no panic, no long work without `spend`, a source for everything sourced, and results of the promised kind.
