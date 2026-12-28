@@ -341,6 +341,8 @@ pub fn state(s: &Story) -> Option<Out> {
     if facts.iter().any(|f| f.kind == Kind::Share && f.verb == "be" && f.sign == 0 && f.rel == 0 && !f.label.is_empty() && f.label.iter().all(|l| is(l, "red blue green yellow white black brown pink orange purple") && !s.ask.label.contains(l)) && !s.ask.not && !s.ask.has("rest others other neither remaining") && !facts.iter().any(|f| f.has("rest others remainder"))) { return None }
     let colour = |w: &str| is(w, "red blue green yellow white black brown pink orange purple");
     if facts.len() > 2 && facts.iter().any(|f| f.verb == "be" && !f.asks && f.said.rsplit(' ').next().is_some_and(colour) && facts.iter().all(|g| g.line != f.line || g.said == f.said)) && !s.ask.words.iter().any(|w| colour(w)) && !s.ask.not && !s.ask.has("rest others other neither remaining") && !facts.iter().any(|f| f.has("rest others remainder")) { return None }
+    // Who works in the shop, told in the middle of something else
+    if facts.iter().skip(1).any(|f| f.verb == "be" && !f.asks && f.link.is_none() && f.kind == Kind::Amount && thing(&f.u).is_some_and(|n| is(n, "employee worker") && !s.ask.label.iter().any(|l| l == n) && facts.iter().all(|g| std::ptr::eq(g, f) || g.line != f.line && !g.u.contains_key(n) && !g.label.iter().any(|l| l == n)))) { return None }
     // How many more can come: what is there is no reason to add
     if s.ask.says("how many more can") { return None }
     // 160 of something are no euros
