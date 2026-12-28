@@ -1495,6 +1495,26 @@ simply supported beam 3 m 1 kn load in the middle	0.75 & kN || 750 N m
 stress in a 10 mm bolt with 5 kn	63.66 MPa
 gear 50/17	2.941
 m6 tap drill	5
+## frames
+centroid of a T section 100 x 80 x 10 mm	40 mm & 68.529 mm
+second moment of area of a triangle base 60 mm height 90 mm	121.5 cm^4
+moment of inertia of a T beam 100 x 80 x 10 mm	167.299 cm^4
+where is the centroid of an L section 100 x 50 x 8 mm	11.394 mm & 36.394 mm
+continuous beam 2 spans of 5 m with 8 kN/m	50 kN & 25 kN & 15 kN
+beam 6 m long supports at 0 and 4 m with 2 kN at the end	4 kN & 3 kN
+forces in a triangular truss 4 m wide 1.5 m high with 12 kN at the top	10 kN & 8 kN & 6 kN
+truss A(0,0) B(3,0) C(3,3) D(0,3) bars AB BC CD DA pin A roller B 5 kN right at D	refuse
+is my beam 4 m long strong enough	refuse
+## meshes
+temperature in the middle of a square plate with left side at 100 C and the others at 0 C	25
+temperature in the middle of a plate 20 x 10 cm, left side 100 C, other sides 20 C	24.39
+torsion constant of a rectangle 50 x 100 mm	285.85 cm^4
+torsion constant of a square 1 x 1 m	0.140577
+stress concentration factor for a 10 mm hole in a 50 mm wide plate	~3.15
+heat equation u_t = u_xx, u(0,t) = u(1,t) = 0, u(x,0) = sin(pi x)	pi^2
+overtones of a drum	1.593 & 2.136 & 2.295
+overtones of a string plucked in the middle	11.11
+how warm is the ground 2 m deep	36 & 51
 ## measuring
 2.30 +- 0.05 times 4.1 +- 0.1	9.43 & 0.31
 (5.0 +- 0.1) + (3.0 +- 0.2)	8.0 & 0.22

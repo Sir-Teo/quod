@@ -299,6 +299,8 @@ pub fn read_as(t: &str, kind: Option<&str>) -> Option<Expr> {
         match &rest[k].1 {
             Piece::Of(e) if is(e, "m") => {
                 let before = if k > 0 { word(k - 1) } else { "" };
+                // "supports at 2 m" is no load at 2 m: such beams belong to `frames`
+                if k > 1 && matches!(word(k - 2), "support" | "supports" | "supported") && before == "at" { return None }
                 if matches!(before, "at" | "@") || word(k + 1) == "from" || word(k + 1) == "along" || word(k + 1) == "away" {
                     let mut side = "left";
                     for (j, u) in used.iter_mut().enumerate().take(k + 7).skip(k + 1) { match word(j) { "right" => { side = "right"; *u = true } "left" | "support" | "wall" | "along" | "away" => *u = true, "from" | "the" | "end" | "side" | "a" | "an" | "one" => {} _ => break } }
