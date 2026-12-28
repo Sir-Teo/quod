@@ -188,6 +188,11 @@ time between 9:15 and 11:00	1.75 || 1 h 45 || 1:45 || 105
 if 5 machines take 5 minutes to make 5 widgets how long for 100 machines to make 100 widgets	guess
 integrte x^2 from 0 to 3	guess
 ArcSin[1/2] in degrees	refuse
+PoissonBracket[x py - y px, x, {{x, px}, {y, py}}]	y
+Expand[2 abc (abc + xy)]	2*abc^2 + 2*abc*xy
+D[mass vel^2/2, vel]	mass*vel
+Solve[rate time == 12, time]	time = 12/rate
+Sin[Pi/6] in degrees	refuse || guess
 balance H2 + O2 -> CO2	refuse
 shortest path from a to d in a-b, b-d, a-c, c-d	3 || a & d
 momentum of a 0.15 kg ball at 40 m/s	6 kg m/s

@@ -472,7 +472,7 @@ pub fn honest(p: &mut Page) {
     (a.grade, a.reason) = (Grade::NO_CLAIM, WHY.into());
 }
 /// A word of the question that an answer has as a factor, as in "degrees*in*Pi/6": nobody multiplies by a word that only stands
-/// beside something else. With a sign beside it, or in an equation, it is a name that somebody gave.
+/// beside something else. With a sign beside it, in an equation, or between the brackets of a call, it is a name that somebody gave.
 pub fn lettered(text: &str, p: &Page) -> Option<String> {
     let a = p.answer.as_ref()?;
     if text.contains(['=', '"', '<', '\n']) { return None }
@@ -482,7 +482,14 @@ pub fn lettered(text: &str, p: &Page) -> Option<String> {
         !l.ends_with(char::is_alphanumeric) && !r.starts_with(char::is_alphanumeric) && (l.ends_with('*') || r.starts_with('*'))
     });
     let says: Vec<&str> = says.filter(|t| t.contains('*')).collect();
-    let w: Vec<&str> = text.split_whitespace().collect();
+    let mut depth = 0;
+    let outside: String = text.chars().map(|c| {
+        if c == ']' { depth -= 1 }
+        let shown = if depth > 0 { ' ' } else { c };
+        if c == '[' { depth += 1 }
+        shown
+    }).collect();
+    let w: Vec<&str> = outside.split_whitespace().collect();
     const GREEK: &str = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi rho sigma tau phi chi psi omega pi";
     w.iter().enumerate().map(|(k, x)| (k, x.trim_end_matches(['?', '.', ',']))).find(|(k, x)| {
         let beside = |o: Option<&&str>, first: bool| o.is_some_and(|o| { let c = if first { o.chars().next() } else { o.chars().last() }; c.is_some_and(|c| c.is_alphabetic() || matches!(c, '(' | ')' | ']') || first && c.is_ascii_digit()) });
