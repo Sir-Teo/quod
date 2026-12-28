@@ -23,15 +23,25 @@ fn doubled(t: &str) -> Vec<String> {
     lines(t).filter_map(|l| { let q = l.split('\t').next().unwrap_or(l).trim(); seen.insert(q, l).map(|old| format!("{old}   and   {l}")) }).collect()
 }
 /// A word that is taken for one area and left to the other in one line, and the other way round in another one; or the same
-/// decision twice.
+/// decision twice. Three lines can go round in a circle as well: then the one that stands first in the file decides, and which
+/// one that is comes from the merge.
 fn two_sides(settled: &str) -> Vec<String> {
     let mut seen: HashMap<(&str, [&str; 2]), &str> = HashMap::new();
-    lines(settled).filter_map(|l| {
+    let mut before: HashMap<&str, Vec<[&str; 2]>> = HashMap::new();
+    let mut bad: Vec<String> = lines(settled).filter_map(|l| {
         let [word, win, lose, _] = l.split('\t').collect::<Vec<_>>()[..] else { return Some(format!("cannot be read: {l}")) };
         let mut pair = [win, lose];
         pair.sort();
-        seen.insert((word, pair), l).map(|old| format!("{old}   and   {l}"))
-    }).collect()
+        let twice = seen.insert((word, pair), l).map(|old| format!("{old}   and   {l}"));
+        if twice.is_none() { before.entry(word).or_default().push([win, lose]) }
+        twice
+    }).collect();
+    // Whoever loses to nobody that is left goes; those of a circle stay
+    for (word, mut left) in before {
+        while let Some(k) = left.iter().position(|a| !left.iter().any(|b| b[1] == a[0])) { left.swap_remove(k); }
+        if !left.is_empty() { left.sort(); bad.push(format!("{word} goes round in a circle: {left:?}")) }
+    }
+    bad
 }
 #[test]
 fn no_word_is_settled_for_two_sides() {
@@ -46,6 +56,8 @@ fn no_question_name_or_guide_is_there_twice() {
     for f in ["crates/quod-all/src/docs/names.tsv", "docs/guides/order.txt"] {
         assert_eq!(doubled(&text(f)), Vec::<String>::new(), "{f}");
     }
+    // In the order of the guides a line with # is the title of a part, and what follows it stands there
+    assert_eq!(doubled(&text("docs/guides/order.txt").replace("# ", "")), Vec::<String>::new(), "docs/guides/order.txt");
 }
 #[test]
 fn what_is_planted_is_found() {
@@ -53,6 +65,8 @@ fn what_is_planted_is_found() {
     assert_eq!(two_sides(old), Vec::<String>::new(), "against each other are only two lines about the same two areas");
     assert_eq!(two_sides(&format!("{old}hex\tstrings\tcomputing\tanother author\n")).len(), 1);
     assert_eq!(two_sides(&format!("{old}hex\tcomputing\tstrings\tthe same in other words\n")).len(), 1);
+    let circle = two_sides(&format!("{old}hex\tlists\tcomputing\t-\nhex\tstrings\tlists\t-\nset\tlists\tstrings\t-\n"));
+    assert!(matches!(&circle[..], [m] if m.starts_with("hex goes round") && m.contains("lists") && !m.contains("set")), "{circle:?}");
     assert_eq!(doubled("# a\n# a\n## b\n\n\n1 + 1\t2\n1 + 2\t3\n"), Vec::<String>::new());
     assert_eq!(doubled("1 + 1\t2\n1 + 2\t3\n1 + 1\t~2\n"), ["1 + 1\t2   and   1 + 1\t~2"]);
 }

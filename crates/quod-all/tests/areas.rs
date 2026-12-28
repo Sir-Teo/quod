@@ -36,6 +36,9 @@ fn sound(s: &System, areas: &[&str], least: usize) {
     let all = gate::check_all(s, areas);
     // To see from one time to the next that nothing is left out: -- --nocapture
     all.iter().for_each(|(n, r)| println!("{n}\t{}", r.checks));
+    // A small area could be left out and the sum would not show it
+    let none: Vec<_> = areas.iter().filter(|a| all.iter().find(|(n, _)| n == *a).is_none_or(|(_, r)| r.checks == 0)).collect();
+    assert!(none.is_empty(), "nothing was tried in {none:?}");
     assert_eq!(all.iter().flat_map(|a| &a.1.faults).collect::<Vec<_>>(), Vec::<&String>::new());
     let checks: usize = all.iter().map(|a| a.1.checks).sum();
     assert!(checks > least, "{checks}");
@@ -45,6 +48,9 @@ fn every_area_is_sound() {
     assert_eq!(quod_all::system().left_out, vec![]);
     // What waits for a reader from the field refuses, so it is tried as if it had been read
     let s = quod_all::trial();
+    assert_eq!(s.left_out, vec![]);
+    let there = names(&s);
+    assert!(quod_all::AREAS.iter().all(|a| there.contains(&a.name)) && s.reader.table.kinds.iter().all(|k| there.contains(&k.area)), "{there:?}");
     sound(&s, &names(&s), 500_000);
 }
 /// Only the five: the others were looked at above, and that they stand beside these changes nothing about them.
@@ -199,6 +205,17 @@ fn a_phrase_that_nobody_wrote_down_is_missed_too() {
     assert_eq!(taken(&old, &s), Vec::<String>::new());
     let found = gate::wordings(&s, "curves").faults;
     assert!(matches!(&found[..], [m] if m.contains("list of named curves") && m.contains("GrabNames")), "{found:?}");
+}
+/// `quod-all answers` runs for ten minutes. A question over which the program falls is a line in the file, and not its end.
+#[test]
+fn a_fault_in_one_question_does_not_end_the_file() {
+    // It says that it needs a sign, and reads without it. The reader stops at that in a build for trying things out
+    static FALLS: Area = Area::new("falls", "Falls", &[
+        Entry::kind("Falling", "reads what it says it cannot", |e| e.is_sym("Falling")).read(|t| t.contains("tripwire").then(|| Expr::sym("Falling"))).only("\u{a7}").samples(&[("\u{a7}", "Falling")]),
+        Entry::run("FallOver[x: Falling] -> Integer", "nothing", Basis::Exact, |_, _| Ok(Out::Done(Expr::from(1)))).cite("-").ask(&["fall over {x}"]).examples(&[("FallOver[Falling]", "1")]),
+    ]);
+    let v = quod_all::answers::answers(&joined(&[&FALLS], ""), &["1 + 1".into(), "fall over tripwire".into()]);
+    assert!(matches!(&v[..], [a, b] if a.starts_with("1 + 1\t") && !a.contains("a fault") && b.ends_with("\ta fault of the program\ta fault of the program\t") == cfg!(debug_assertions) && b.starts_with("fall over tripwire\t")), "{v:#?}");
 }
 #[test]
 fn only_the_checker_proves_and_only_a_reviewed_entry_is_exact() {

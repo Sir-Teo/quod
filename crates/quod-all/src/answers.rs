@@ -53,6 +53,7 @@ fn session(text: &str) -> impl Iterator<Item = &str> {
 fn line(t: &str) -> String {
     t.replace('\\', "\\\\").replace('\n', "\\n").replace('\r', "\\r").replace('\t', "\\t")
 }
+const FAULT: &str = "a fault of the program";
 /// One line for each question: the question, who answered, the areas that can read it, and the whole page.
 pub fn answers(s: &System, texts: &[String]) -> Vec<String> {
     let cx = crate::everyday::context();
@@ -69,10 +70,12 @@ pub fn answers(s: &System, texts: &[String]) -> Vec<String> {
             }
             (by.join(" "), pages.join(" ;;; "))
         };
-        // Somebody waits for this file: a fault of the program in one question is a line in it
-        let (by, pages) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(one)).unwrap_or_else(|_| ("a fault of the program".into(), String::new()));
-        let areas: BTreeSet<&str> = session(text).flat_map(|q| s.reader.read(q).readings).filter_map(|r| r.form).map(|k| s.reader.table.at(k).area).collect();
-        format!("{}\t{by}\t{}\t{pages}", line(text), areas.into_iter().collect::<Vec<_>>().join(" "))
+        let areas = || session(text).flat_map(|q| s.reader.read(q).readings).filter_map(|r| r.form).map(|k| s.reader.table.at(k).area).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>().join(" ");
+        // Somebody waits for this file: a fault of the program in one question is a line in it, also one that the door catches
+        // and the reader alone does not
+        let (by, pages) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(one)).unwrap_or_else(|_| (FAULT.into(), String::new()));
+        let areas = std::panic::catch_unwind(std::panic::AssertUnwindSafe(areas)).unwrap_or_else(|_| FAULT.into());
+        format!("{}\t{by}\t{areas}\t{pages}", line(text))
     });
     v.sort();
     v
@@ -85,10 +88,13 @@ pub fn retold(texts: &[String]) -> Vec<String> {
     gate::each(&texts, |t| {
         let mut out = vec![];
         let mut say = |by: &str, to: &str, note: Option<String>| out.push(format!("{}\t{by}\t{}\t{}", line(t), line(to), line(&note.unwrap_or_default())));
-        quod_ask::turned(t).into_iter().for_each(|(to, note)| say("turned", &to, note));
-        quod_ask::claimed(t).into_iter().for_each(|(to, note)| say("claimed", &to, note));
-        quod_ask::late(t).into_iter().for_each(|(to, note)| say("late", &to, note));
-        quod_ask::others(t).iter().for_each(|to| say("others", to, None));
+        let all = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            quod_ask::turned(t).into_iter().for_each(|(to, note)| say("turned", &to, note));
+            quod_ask::claimed(t).into_iter().for_each(|(to, note)| say("claimed", &to, note));
+            quod_ask::late(t).into_iter().for_each(|(to, note)| say("late", &to, note));
+            quod_ask::others(t).iter().for_each(|to| say("others", to, None));
+        }));
+        if all.is_err() { out.push(format!("{}\t{FAULT}\t\t", line(t))) }
         out
     }).concat()
 }
