@@ -254,7 +254,15 @@ fn second_way(cx: &mut Cx, s: &System, found: &[(Expr, Expr)]) -> R<()> {
         let own = cx.value(&call("D", vec![plain, s.t.clone()]))?;
         gaps.push(plus(all.into_iter().chain([minus(rate), minus(swap(&own, &back))]).collect()));
     }
-    for g in &gaps { if !zero_at_places(cx, &lettered(g).0) { return cx.refuse(No::Unsupported, "Two ways to these equations did not give the same, so nothing is said") } }
+    for g in &gaps {
+        let g = lettered(g).0;
+        match zero_at_places(cx, &g) {
+            Some(true) => {}
+            Some(false) => return cx.refuse(No::Unsupported, "Two ways to these equations did not give the same, so nothing is said"),
+            // With a function that nobody has given, such as V[r], there are no numbers to compare, but perhaps algebra
+            None => if cx.quietly(&call("Simplify", vec![g]), 20_000_000)?.is_none_or(|v| v.as_i64() != Some(0)) { return Ok(()) },
+        }
+    }
     cx.note(if points.is_some() { say!("{twice}, after Newton, from the forces on every mass along each way it can go: the same at several places and speeds, to eleven figures", twice = quod_area::TWICE) } else { say!("{twice}, from the energy: along these equations it changes just as L says, at several places and speeds, to eleven figures", twice = quod_area::TWICE) });
     Ok(())
 }
@@ -771,14 +779,14 @@ fn swap_abs(e: &Expr) -> Expr {
 fn vanishes(cx: &mut Cx, e: &Expr) -> R<bool> {
     if cx.quietly(&call("Simplify", vec![e.clone()]), 20_000_000)?.is_some_and(|v| v.as_i64() == Some(0)) { return Ok(true) }
     cx.rests_on(quod_area::Basis::Sampled);
-    Ok(zero_at_places(cx, e))
+    Ok(zero_at_places(cx, e) == Some(true))
 }
-/// Is this 0 at five places, beside the size of its parts?
-fn zero_at_places(cx: &Cx, e: &Expr) -> bool {
+/// Is this 0 at five places, beside the size of its parts? Nothing if it has no numbers.
+fn zero_at_places(cx: &Cx, e: &Expr) -> Option<bool> {
     let vars = e.variables();
     let size = e.args_of("Plus").map_or(e.clone(), |a| call("Plus", a.iter().map(|x| call("Abs", vec![x.clone()])).collect()));
-    let Ok(p) = cx.compile(&[e.clone(), size], &vars) else { return false };
-    (1..=5).all(|k| { let at: Vec<f64> = (0..vars.len()).map(|j| 0.7 + ((k * 7 + j * 5) % 11) as f64 * 0.37).collect(); p.run(&at).is_some_and(|v| v[0].abs() <= 1e-11 * v[1].abs().max(1e-3)) })
+    let p = cx.compile(&[e.clone(), size], &vars).ok()?;
+    Some((1..=5).all(|k| { let at: Vec<f64> = (0..vars.len()).map(|j| 0.7 + ((k * 7 + j * 5) % 11) as f64 * 0.37).collect(); p.run(&at).is_some_and(|v| v[0].abs() <= 1e-11 * v[1].abs().max(1e-3)) }))
 }
 /// The size of an expression of plain numbers and Pi that nobody has worked out yet.
 pub fn number(e: &Expr) -> Option<f64> {

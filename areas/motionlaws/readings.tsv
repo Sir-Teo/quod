@@ -2,6 +2,7 @@ equations of a double pendulum	EquationsOfMotion["double pendulum"]	Energies ; P
 equation of motion of a pendulum	EquationsOfMotion["pendulum"]	Energies ; Places of rest ; See it move ; Signs and names ; Solved for the accelerations ; What is kept
 equation of motion for L = m x'^2/2 - k x^2/2	EquationsOfMotion[{m*Derivative[1][x]^2/2 - k*x^2/2, {x}, t}]	Places of rest ; Solved for the accelerations ; What is kept
 derive the equations of motion of a pendulum on a cart	EquationsOfMotion["pendulum on a cart"]	Energies ; Places of rest ; See it move ; Signs and names ; Solved for the accelerations ; What is kept
+equations of motion of a particle in a central potential	EquationsOfMotion[{m*(r^2*Derivative[1][phi]^2 + Derivative[1][r]^2)/2 - V[r], {r, phi}, t}]	Solved for the accelerations ; What is kept
 lagrangian of a bead on a turning hoop	LagrangianOf["bead on a turning hoop"]	Energies ; Equations of motion ; Signs and names
 lagrangian of a pendulum	LagrangianOf["pendulum"]	Energies ; Equations of motion ; Signs and names
 kinetic and potential energy of a pendulum	MotionEnergies["pendulum"]	Equations of motion ; Signs and names
@@ -11,10 +12,16 @@ hamiltonian of a mass on a spring	HamiltonianOf["mass on a spring"]	Hamilton's e
 hamiltonian of a pendulum	HamiltonianOf["pendulum"]	Hamilton's equations ; Momenta
 hamilton's equations of a mass on a spring	HamiltonEquations["mass on a spring"]	
 canonical momenta of a planet	MotionMomenta["planet"]	
-poisson bracket of x^2 and p^2	PoissonBracket[x^2, p^2, {{x, p}}]	
+poisson bracket of x^2 and p^2	PoissonBracket[x^2, p^2, Automatic]	
+poisson bracket of q and p	PoissonBracket[q, p, Automatic]	
+poisson bracket of Lx and Ly	PoissonBracket[L*x, L*y, Automatic]	
 conserved quantities of a planet	KeptQuantities["planet"]	
+what is conserved for a particle in a central potential		
 is energy conserved in a damped pendulum	KeptQuantities["damped pendulum"]	
-equilibrium points of a pendulum	RestPoints["pendulum"]	
+equilibrium points of a pendulum	RestPoints["pendulum"] ; RestsOfPotential[a*pendulum, All]	
+equilibrium points of V = x^4 - 2 x^2	RestsOfPotential[x^4 - 2*x^2, All]	
+is x=0 stable for the potential V = x^3	RestsOfPotential[x^3, 0]	
+is x=0 stable for V = x^4	RestsOfPotential[x^4, 0]	
 modes of two coupled masses	SmallMotions["two coupled masses", 1]	Places of rest ; Signs and names
 small oscillations of a pendulum	SmallMotions["pendulum", 1]	Places of rest ; Signs and names
 linearize an inverted pendulum on a cart	LinearizedMotion["inverted pendulum on a cart", 1]	
@@ -27,8 +34,13 @@ animate a double pendulum with m2 = 3, theta1 = 90 degrees	MotionRun["double pen
 simulate a double pendulum	DoublePendulumWorld[Quantity[1, "m"], Quantity[1, "m"]]	Equations of motion
 which mechanical systems are there	MovingSystems[]	
 modes of masses 1, 1 with springs 100, 50, 100	NormalModes[{Quantity[1, "kg"], Quantity[1, "kg"]}, {Quantity[100, "N/m"], Quantity[50, "N/m"], Quantity[100, "N/m"]}]	As a picture
+normal modes of 3 equal masses 4 springs	EqualMassModes[3, 4]	
 atwood machine 3 kg and 2 kg	AtwoodMachine[Quantity[3, "kg"], Quantity[2, "kg"]]	Where this comes from
 2 kg block on a table pulled by a hanging 1 kg	TablePull[Quantity[2, "kg"], Quantity[1, "kg"], 0]	Where this comes from
+period of a pendulum of 1 m swinging 90 degrees	OneSwing[Quantity[1, "m"], Quantity[90, "degrees"]]	
+period of a 1 m pendulum at 60 degrees	OneSwing[Quantity[1, "m"], Quantity[60, "degrees"]] ; PendulumAtAmplitude[Quantity[1, "m"], Quantity[60, "degrees"]]	
+small oscillations of a pendulum 1 m	SmallSwing[Quantity[1, "m"]]	As a decimal
+A 2 kg mass hangs on a spring with 50 N/m. How fast does it swing?	SpringSwing[Quantity[2, "kg"], Quantity[50, "N/m"]]	
 conical pendulum 1 m at 30 degrees	ConicalPendulum[Quantity[1, "m"], Quantity[30, "degrees"]]	
 where does the bead settle on a hoop of radius 0.5 m turning at 60 rpm	HoopRest[Quantity[1/2, "m"], Quantity[60, "rpm"]]	
 at what angle does a mass sliding off a sphere of radius 3 m lose contact	BallLeaves[Quantity[3, "m"]]	
