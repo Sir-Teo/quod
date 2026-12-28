@@ -566,9 +566,16 @@ fn exponential(cx: &mut Cx, e: &Expr) -> R {
     let (c, f) = if q.is_int(0) {
         (Expr::from(1), Expr::from(1))
     } else {
-        // Below 0 these are Cos and Sin.
-        let turns = cx.decide(&Expr::fn2(sym::LESS, q.clone(), Expr::from(0))) == Some(true);
-        let q = Expr::fn1(sym::SQRT, if turns { Expr::fn2(sym::TIMES, Expr::from(-1), q) } else { q });
+        // Cosh[Sqrt[q]] is Cos[Sqrt[-q]] for every q, so a turn by an angle t reads as one
+        let minus = |t: &Expr| t.as_rat().or(t.args_if(sym::TIMES).and_then(|v| v[0].as_rat())).is_some_and(|r| r.is_neg());
+        let turns = cx.decide(&Expr::fn2(sym::LESS, q.clone(), Expr::from(0))).unwrap_or_else(|| minus(&q));
+        let q = cx.value(&if turns { Expr::fn2(sym::TIMES, Expr::from(-1), q) } else { q })?;
+        // Both functions are even together with the division, so any root will do: t for t^2
+        let root = |t: &Expr| match t.args_if(sym::POWER) {
+            Some([b, k]) if k.is_int(2) => b.clone(),
+            _ => Expr::fn1(sym::SQRT, t.clone()),
+        };
+        let q = cx.value(&Expr::of(sym::TIMES, q.args_if(sym::TIMES).unwrap_or(std::slice::from_ref(&q)).iter().map(root).collect()))?;
         let [c, f] = if turns { ["Cos", "Sin"] } else { ["Cosh", "Sinh"] }.map(|h| Expr::call(h, vec![q.clone()]));
         (c, Expr::fn2(sym::TIMES, f, Expr::fn2(sym::POWER, q, Expr::from(-1))))
     };

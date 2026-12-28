@@ -98,7 +98,7 @@ fn far(cx: &mut Cx, e: &Expr, x: &Expr, up: bool, needs: &mut Needs) -> Result<O
             _ => None,
         },
         (Some(sym::SIN | sym::COS), [u]) if leading(cx, u, x)?.is_some() => Some(Far::Bounded),
-        (Some(h), [u]) if matches!(h.name(), "ArcTan" | "Erf" | "Erfc") => {
+        (Some(h), [u]) if matches!(h.name(), "ArcTan" | "Erf" | "Erfc" | "SinIntegral") => {
             let Some(c) = toward(cx, u)? else { return Ok(None) };
             // These are odd, so the sign of the number in front can be taken apart.
             let c = cx.value(&c)?;
@@ -109,7 +109,7 @@ fn far(cx: &mut Cx, e: &Expr, x: &Expr, up: bool, needs: &mut Needs) -> Result<O
                 None => return Ok(None),
             }
             Some(Far::Is(match (h.name(), less) {
-                ("ArcTan", _) => times(vec![Expr::frac(if less { -1 } else { 1 }, 2), Expr::symbol(sym::PI)]),
+                ("ArcTan" | "SinIntegral", _) => times(vec![Expr::frac(if less { -1 } else { 1 }, 2), Expr::symbol(sym::PI)]),
                 ("Erf", _) => Expr::from(if less { -1 } else { 1 }),
                 _ => Expr::from(if less { 2 } else { 0 }),
             }))
@@ -118,7 +118,7 @@ fn far(cx: &mut Cx, e: &Expr, x: &Expr, up: bool, needs: &mut Needs) -> Result<O
     })
 }
 /// The limit of a sum of products for `x` to infinity, or to minus infinity.
-fn limit(cx: &mut Cx, e: &Expr, x: &Expr, up: bool, needs: &mut Needs) -> Result<Option<Expr>, Stop> {
+pub fn limit(cx: &mut Cx, e: &Expr, x: &Expr, up: bool, needs: &mut Needs) -> Result<Option<Expr>, Stop> {
     let e = cx.value(&Expr::fn1(sym::EXPAND, e.clone()))?;
     let mut sum = vec![];
     for t in e.args_if(sym::PLUS).map_or(vec![e.clone()], |v| v.to_vec()) {
@@ -159,14 +159,14 @@ fn smooth(e: &Expr, x: &Expr) -> bool {
             (None, _) => t.is_atom(),
             (Some(sym::PLUS | sym::TIMES), _) => true,
             (Some(sym::POWER), [b, k]) => b.is(sym::E) || k.as_i64().is_some_and(|k| k >= 0),
-            (Some(h), [_]) => matches!(h.name(), "Sin" | "Cos" | "Exp" | "Erf" | "Erfc" | "ArcTan"),
+            (Some(h), [_]) => matches!(h.name(), "Sin" | "Cos" | "Exp" | "Erf" | "Erfc" | "ArcTan" | "SinIntegral"),
             _ => false,
         };
         fine
     });
     fine
 }
-fn is_up(e: &Expr) -> Option<bool> {
+pub fn is_up(e: &Expr) -> Option<bool> {
     if e.is(sym::INFINITY) { Some(true) } else { e.args_if(sym::TIMES).filter(|t| t.len() == 2 && t[0].is_int(-1) && t[1].is(sym::INFINITY)).map(|_| false) }
 }
 /// Is it so for some numbers that satisfy the conditions? `None`: such numbers were found, but not the integral with them.
@@ -174,20 +174,25 @@ fn agrees(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr, v: &Expr, needs
     let mut names: Vec<Expr> = [f, v, lo, hi].iter().flat_map(|e| e.variables()).filter(|y| y != x).collect();
     names.sort_by_key(|n| n.to_string());
     names.dedup();
+    // What was supposed holds for the numbers as well: under a > 0 the integral is not asked about a = -3/2.
+    let given = cx.value(&Expr::sym("$Assumptions"))?;
+    let given: Needs = given.args_if(sym::AND).map_or(vec![given.clone()], |v| v.to_vec()).into_iter().filter(|c| { let v = c.variables(); !v.is_empty() && v.iter().all(|y| names.contains(y)) }).collect();
     let (mut good, mut fit) = (0, false);
-    for try_ in [[(3, 2), (5, 3), (7, 4), (9, 5)], [(-3, 2), (5, 3), (-9, 4), (2, 5)], [(5, 2), (-1, 3), (4, 3), (-8, 5)], [(-7, 3), (-9, 4), (-5, 2), (-4, 3)]] {
+    for try_ in [[(3, 2), (5, 3), (7, 4), (9, 5)], [(-3, 2), (5, 3), (-9, 4), (2, 5)], [(5, 2), (-1, 3), (4, 3), (-8, 5)], [(-7, 3), (-9, 4), (-5, 2), (-4, 3)], [(83, 2), (91, 3), (101, 4), (127, 3)]] {
         let put = |e: &Expr| names.iter().zip(try_.iter().cycle()).fold(e.clone(), |e, (y, (p, q))| e.subst_raw(y, &Expr::frac(*p, *q)));
         let mut holds = true;
-        for c in needs {
+        for c in needs.iter().chain(&given) {
             holds &= cx.value(&put(c))?.is(sym::TRUE);
         }
-        if !holds {
+        // The large ones are for a > 20, and only there: E^(t^2 s^2/2) is beyond every machine number with them
+        if !holds || fit && try_[0].0 == 83 {
             continue;
         }
         fit = true;
         cx.spend(1_000_000)?;
         let Some(want) = real(&put(v)) else { return Ok(Some(false)) };
-        let Ok(have) = quod_numeric::ask::integrate(&put(f), x, &put(lo), &put(hi)) else { continue };
+        let (g, l, h) = (put(f), put(lo), put(hi));
+        let Ok(have) = quod_numeric::ask::fading_wave(&g, x, &l, &h).filter(|r| r.is_ok()).unwrap_or_else(|| quod_numeric::ask::integrate(&g, x, &l, &h)) else { continue };
         if (want - have.value).abs() > 1e-6 * (1.0 + want.abs()) {
             return Ok(Some(false));
         }
@@ -222,6 +227,36 @@ fn gamma_form(cx: &mut Cx, f: &Expr, x: &Expr) -> Result<Option<(Expr, Expr, Opt
     }
     Ok(Some((times(c), cx.value(&Expr::of(sym::PLUS, n))?, e)))
 }
+/// c p(x) E^(-a x^2 + b x + d) over the whole line, with a polynomial p, and `a`: Sqrt[Pi/a] E^(b^2/(4 a) + d) times the
+/// mean of p for a normal distribution with the mean b/(2 a) and the variance 1/(2 a).
+fn bell(cx: &mut Cx, f: &Expr, x: &Expr) -> Result<Option<(Expr, Expr)>, Stop> {
+    let (mut p, mut e) = (vec![], vec![]);
+    for t in factors(f) {
+        match t.args_if(sym::POWER) {
+            Some([b, k]) if b.is(sym::E) => e.push(k.clone()),
+            _ => p.push(t),
+        }
+    }
+    let coefficients = |cx: &mut Cx, p: Expr| -> Result<Option<Vec<Expr>>, Stop> {
+        let p = cx.value(&Expr::fn1(sym::EXPAND, p))?;
+        let l = Expr::call("CoefficientList", vec![p.clone(), x.clone()]);
+        Ok(if cx.value(&Expr::call("PolynomialQ", vec![p, x.clone()]))?.is(sym::TRUE) { cx.value(&l)?.args_if(sym::LIST).map(<[Expr]>::to_vec) } else { None })
+    };
+    let Some([d, b, a]) = coefficients(cx, Expr::of(sym::PLUS, e))?.and_then(|v| <[Expr; 3]>::try_from(v).ok()) else { return Ok(None) };
+    let Some(p) = coefficients(cx, times(p))?.filter(|p| p.len() <= 20) else { return Ok(None) };
+    let (a, two) = (cx.value(&neg(&a))?, Expr::from(2));
+    let over = power(&times(vec![two, a.clone()]), Expr::from(-1));
+    let mean = times(vec![b.clone(), over.clone()]);
+    // The means of 1, x, x^2, ...: each from the two before
+    let mut m = vec![Expr::from(1), mean.clone()];
+    for k in 2..p.len() {
+        m.push(cx.value(&Expr::fn2(sym::PLUS, times(vec![mean.clone(), m[k - 1].clone()]), times(vec![Expr::from(k as i64 - 1), over.clone(), m[k - 2].clone()])))?);
+    }
+    let sum = Expr::of(sym::PLUS, p.into_iter().zip(m).map(|(c, m)| times(vec![c, m])).collect());
+    let top = Expr::fn2(sym::PLUS, times(vec![b.clone(), mean, Expr::frac(1, 2)]), d);
+    let v = times(vec![power(&times(vec![Expr::symbol(sym::PI), power(&a, Expr::from(-1))]), Expr::frac(1, 2)), power(&Expr::symbol(sym::E), top), sum]);
+    Ok(Some((cx.value(&Expr::call("Simplify", vec![v]))?, a)))
+}
 /// Where the integrand is the same for `a` and `-a`, what was found for `a > 0` holds for every `a` but 0, with `Abs[a]`.
 fn either_sign(cx: &mut Cx, f: &Expr, ends: &[&Expr], mut v: Expr, mut needs: Needs) -> Result<(Expr, Needs), Stop> {
     for k in 0..needs.len() {
@@ -240,17 +275,21 @@ fn either_sign(cx: &mut Cx, f: &Expr, ends: &[&Expr], mut v: Expr, mut needs: Ne
     Ok((v, needs))
 }
 /// The integral of `f` over `x` from `lo` to `hi`, one of which is infinite or where `f` has a power with a name in it.
-pub fn improper(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result<Option<Found>, Stop> {
+/// Without a name in it, it is `plain`, and others are asked first.
+pub fn improper(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr, plain: bool) -> Result<Option<Found>, Stop> {
     let (from, to) = (is_up(lo), is_up(hi));
-    if from == Some(true) || to == Some(false) || f.variables().iter().all(|y| y == x) {
+    if from == Some(true) || to == Some(false) || f.variables().iter().all(|y| y == x) != plain || plain && from.is_none() && to.is_none() {
         return Ok(None);
     }
     if from.is_some() || to.is_some() {
-        let r = integrate(f, x, (quod_integrate::DEFAULT_BUDGET / 4).min(work::left() / 8));
+        // What does not depend on x stays outside: beside Sqrt[2 Pi] the checker would not see that a derivative is right
+        let (inner, outer): (Vec<Expr>, Vec<Expr>) = factors(f).into_iter().partition(|t| t.contains(x));
+        let (h, c) = (times(inner), times(outer));
+        let r = integrate(&h, x, (quod_integrate::DEFAULT_BUDGET / 4).min(work::left() / 8));
         cx.spend(200)?;
         if let Outcome::Found(big) | Outcome::NotElementary { special_form: Some(big), .. } = r {
             let g = &big.antiderivative;
-            if let Some(p) = check::derivative(g, x, f).filter(|_| smooth(g, x)) {
+            if let Some(p) = check::derivative(g, x, &h).filter(|_| smooth(g, x)) {
                 let mut needs = vec![];
                 let mut ends = vec![];
                 for (e, inf) in [(hi, to), (lo, from)] {
@@ -263,7 +302,7 @@ pub fn improper(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result
                     let mut all = vec![];
                     needs.into_iter().for_each(|c| if !all.contains(&c) { all.push(c) });
                     let needs = all;
-                    let v = cx.value(&Expr::call("Simplify", vec![Expr::fn2(sym::PLUS, b.clone(), neg(a))]))?;
+                    let v = cx.value(&Expr::call("Simplify", vec![times(vec![c, Expr::fn2(sym::PLUS, b.clone(), neg(a))])]))?;
                     // Two conditions that exclude each other would make this a statement about nothing.
                     if agrees(cx, f, x, lo, hi, &v, &needs)? == Some(false) {
                         return Ok(None);
@@ -278,6 +317,16 @@ pub fn improper(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result
                     return Ok(Some(Found::Weak(v, Basis::Certified)));
                 }
             }
+        }
+    }
+    if from.is_some() && to.is_some() {
+        if let Some((v, a)) = bell(cx, f, x)? {
+            let Some(needs) = positive(cx, &a)? else { return Ok(None) };
+            if agrees(cx, f, x, lo, hi, &v, &needs)? != Some(true) {
+                return Ok(None);
+            }
+            needs.into_iter().try_for_each(|c| cx.covers(c))?;
+            return Ok(Some(Found::Weak(v, Basis::Sampled)));
         }
     }
     let Some((c, n, e)) = gamma_form(cx, f, x)? else { return Ok(None) };

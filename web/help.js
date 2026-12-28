@@ -10,7 +10,7 @@ side.append(el('div', {}, whole, shut), frame);
 const known = new Map(); // name → is there a page about it
 const page = name => `${PAGES}ref/${name.replace(/\$/g, '_')}.html`;
 /** Is there a page? Asked once for every name; without the documentation the answer is no. */
-const has = name => known.get(name) ?? known.set(name, fetch(page(name)).then(r => r.ok, () => { known.delete(name); return false; })).get(name);
+const has = name => /^\p{Ll}/u.test(name) ? Promise.resolve(false) /* somebody's own name */ : known.get(name) ?? known.set(name, fetch(page(name)).then(r => r.ok, () => { known.delete(name); return false; })).get(name);
 let told = '', back = null;
 const leave = () => { open(false); if (document.activeElement === document.body || document.activeElement === frame) button.focus(); };
 function open(yes) {
@@ -75,7 +75,7 @@ addEventListener('keydown', e => {
   e.stopImmediatePropagation();
   popdown();
   // Without a page the notebook answers with the line it has itself
-  tell(asked[1]).then(ok => { if (ok) { a.value = ''; typed(c, a); } else run([c.data.id]); });
+  tell(asked[1]).then(ok => { if (ok) { a.value = ''; typed(c, a); } else { run([c.data.id]); if (document.activeElement === a) onward(c.data.id, true); } });
 }, true);
 // A page in the panel hands over an example
 addEventListener('message', e => {

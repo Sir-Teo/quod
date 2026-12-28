@@ -3,7 +3,7 @@
 use crate::answer::Answer;
 use crate::arith::*;
 use crate::natural::main_var;
-use crate::series::{limit, limit_evidence, Evidence, Side};
+use crate::series::{limit, limit_evidence, tried, Evidence, Side};
 use crate::verdict::Verdict;
 use crate::{cases, conditions::tidy_condition, discrete, integrate, numeric, ode, simplify as sp, solve};
 use quod_check::{self as check, Proof};
@@ -406,9 +406,11 @@ fn limit_verdict(f0: &Expr, x: &Expr, p: &Expr, side: Side, r: &Expr, out: &mut 
         }
         return Verdict::unverified("Found from the behaviour near the point; not independently verified");
     }
-    match limit_evidence(f0, x, p, side, r) {
-        Evidence::Enclosed { shells, .. } => Verdict::checked(format!("Interval arithmetic on {shells} nested neighbourhoods closes in on this value")),
-        Evidence::Sampled { points, .. } => Verdict::checked(format!("{points} values, including the worst found near each distance, approach this limit")),
+    // Other letters get a number each
+    let seen = if f0.variables().iter().all(|v| v == x) { "" } else { "With a number in the place of each letter: " };
+    match limit_evidence(&tried(f0, x), x, &tried(p, x), side, &tried(r, x)) {
+        Evidence::Enclosed { shells, .. } => Verdict::checked(format!("{seen}Interval arithmetic on {shells} nested neighbourhoods closes in on this value")),
+        Evidence::Sampled { points, .. } => Verdict::checked(format!("{seen}{points} values, including the worst found near each distance, approach this limit")),
         Evidence::Against(_) => {
             out.words = Some("This limit could not be determined".into());
             out.result = None;

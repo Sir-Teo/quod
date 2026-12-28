@@ -227,6 +227,20 @@ fn clauses_of_one_function_may_live_apart() {
     assert!(l.s.graph().problems.iter().all(|p| p.is_none()));
 }
 #[test]
+fn messages_and_options_belong_to_their_function() {
+    let mut l = Lab::new(Mode::Reactive, &["g[x_] := h[x, g::few]", "g::few = 2", "g::usage = 5", "g[1]", "Options[g] = 7"]);
+    l.all();
+    assert_eq!(l.status(), "fresh fresh fresh fresh fresh");
+    // Who uses g runs again when something about g changes, and nobody else does
+    l.asked();
+    l.set(4, "Options[g] = 8").all();
+    assert_eq!(l.asked().iter().filter(|t| t.contains("g[1]")).count(), 1);
+    // A name with a dollar cannot be renamed
+    let mut l = Lab::new(Mode::Reactive, &["$Assumptions = 1", "$Assumptions = 2"]);
+    l.all();
+    assert!(!l.see().concat().contains("Rename"), "{:?}", l.see());
+}
+#[test]
 fn circles_are_named() {
     let mut l = Lab::new(R, &["a = b + 1", "b = c", "c = a", "a", "1"]);
     let v = l.all().see();

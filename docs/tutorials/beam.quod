@@ -1,0 +1,96 @@
+quod notebook 1
+title: A beam from equation to drawing
+mode: sequential
+
+--- heading h1 level=1
+A beam from equation to drawing
+
+--- text t1
+A steel beam lies on two supports and carries the same load on every metre. How far does it bend, where is it stressed most, and which height does it need? The formulas are derived here and not looked up, and the numbers are put in at the end.
+
+--- heading h2 level=2
+The equation
+
+--- text t2
+The deflection $w$ obeys $E I\,w'''' = q$. At a support the beam neither sinks nor carries a moment, so $w$ and $w''$ are 0 at both ends.
+
+--- code c1
+sol = DSolve[{ei w''''[x] == q, w[0] == 0, w''[0] == 0, w[len] == 0, w''[len] == 0}, w[x], x];
+
+--- code c2
+bend[x_] = Factor[w[x] /. First[sol]]
+
+--- text t3
+Back into the equation. What does not come out as 0 is wrong:
+
+--- code c3
+Simplify[{ei D[bend[x], {x, 4}] - q, bend[0], bend[len], bend''[0], bend''[len]}]
+
+--- heading h3 level=2
+What one looks up in a table
+
+--- code c4
+middle = Simplify[bend[len/2]]
+
+--- code c5
+moment[x_] = Simplify[-ei D[bend[x], {x, 2}]]
+
+--- code c6
+Solve[moment'[x] == 0, x]
+
+--- code c7
+top = Simplify[moment[len/2]]
+
+--- text t4
+Five of 384 and one eighth: the two numbers that every engineer knows, and now it is known where they come from.
+
+--- heading h4 level=2
+With numbers
+
+--- text t5
+4 m long, 5 kN on every metre, a solid rectangle of steel, 60 mm wide and 120 mm high.
+
+--- code c8
+b = Quantity[60, "Millimeters"]; h = Quantity[120, "Millimeters"]; steel = Quantity[210, "Gigapascals"]; area2 = UnitConvert[b h^3/12, "Meters"^4]
+
+--- code c9
+load = {q -> Quantity[5, "Kilonewtons"/"Meters"], len -> Quantity[4, "Meters"], ei -> steel area2};
+
+--- code c10
+UnitConvert[middle /. load, "Millimeters"]
+
+--- code c11
+UnitConvert[(top /. load) (h/2)/area2, "Megapascals"]
+
+--- text t6
+9 mm on 4 m is one part in 435, and 69 MPa is far below the 235 MPa at which common steel yields.
+
+--- heading h5 level=2
+The drawing
+
+--- slider s1
+height = 120 from 60 to 240 step 5
+
+--- code c12
+stiff = 210*10^9*0.06 (height/1000)^3/12;
+
+--- code c13
+Plot[-1000 bend[x] /. {q -> 5000, len -> 4, ei -> stiff}, {x, 0, 4}, AxesLabel -> {"x in m", "deflection in mm"}, PlotRange -> {-80, 0}]
+
+--- text t7
+Pull the height. Twice the height makes the beam eight times as stiff, because the height counts with its third power.
+
+--- heading h6 level=2
+Your turn
+
+--- text t8
+The deflection may be one part in 500 of the length, which is 8 mm. Which height is needed? Solve for `z` in metres, with `ei -> 210*10^9*0.06 z^3/12`, and write it in millimetres in place of the 0.
+
+--- code c14 solution="needed = 1000 z /. First[NSolve[{(middle /. {q -> 5000, len -> 4, ei -> 210*10^9*0.06 z^3/12}) == 0.008, z > 0}, z, Reals]]"
+needed = 0
+
+--- code c15
+check[z_] := Which[z == 0, "Waiting for your answer", Abs[z - 125.66] < 0.2, "Right", Abs[z - 0.12566] < 0.001, "That is in metres", True, "Not yet"]
+
+--- code c16
+check[needed]

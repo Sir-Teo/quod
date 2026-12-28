@@ -35,7 +35,11 @@ thread_local! {
     };
     /// The files that somebody has chosen for this page. A calculation may read these and nothing else, and they stay in the
     /// memory of the page.
-    static LENT: Arc<Shelf> = Arc::new(Shelf::new("Choose it with “Open a file” or drop it on the page"));
+    static LENT: Arc<Shelf> = {
+        let mut s = Shelf::new("Choose it with “Open a file” or drop it on the page");
+        s.clock = Some(|| quod_now());
+        Arc::new(s)
+    };
     static PAGE: RefCell<Option<Asked>> = const { RefCell::new(None) };
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
@@ -99,12 +103,14 @@ pub extern "C" fn quod_names() -> *const u8 {
     say(|_| format!("[{}]", quod_all::door::functions(shared()).iter().map(|f| format!("[{}]", f.iter().map(|t| esc(t)).collect::<Vec<_>>().join(","))).collect::<Vec<_>>().join(",")))
 }
 /// The first line of a question for `quod_ask` is the date and the language of the person asking, and the seconds since
-/// 1970 if they are known, as in `2026-12-31 en-GB 1798700000`; the question follows.
+/// 1970 if they are known, as in `2026-12-31 en-GB 1798700000`; the question follows. A fourth word is how many seconds the
+/// answer to a cell may take, 10 without one; a page that does not say the time writes `-` for it.
 fn question(q: &str) -> (Context, &str) {
     let (head, text) = q.split_once('\n').unwrap_or(("", q));
     let mut word = head.split(' ');
     let (date, tag, now) = (word.next().unwrap_or(""), word.next().unwrap_or(""), word.next().and_then(|t| t.parse().ok()));
     let n: Vec<&str> = date.split('-').collect();
+    quod_bridge::reply::allow(word.next().and_then(|t| t.parse().ok()).unwrap_or(10));
     LENT.with(|l| l.now.store(now.unwrap_or(0), Ordering::Relaxed));
     let today = if let [y, m, d] = n[..] { y.parse().ok().zip(m.parse().ok()).zip(d.parse().ok()).map(|((y, m), d)| (y, m, d)) } else { None };
     (Context { now, ..Context::of_locale(tag, today) }, text)

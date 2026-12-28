@@ -191,6 +191,7 @@ impl Lexer<'_> {
             '∨' => Some(Tok::Op("||")),
             '¬' => Some(Tok::Op("!")),
             '∈' => Some(Tok::Op("∈")),
+            '\u{F3D2}' => Some(Tok::Op("\u{F3D2}")),
             '⟨' => Some(Tok::Op("<|")),
             '⟩' => Some(Tok::Op("|>")),
             _ => None,
@@ -427,7 +428,7 @@ const CHARACTERS: &[(&str, char)] = &[
     ("Phi", 'ϕ'), ("CurlyPhi", 'φ'), ("Chi", 'χ'), ("Psi", 'ψ'), ("Omega", 'ω'), ("CapitalGamma", 'Γ'), ("CapitalDelta", 'Δ'), ("CapitalTheta", 'Θ'), ("CapitalLambda", 'Λ'),
     ("CapitalXi", 'Ξ'), ("CapitalPi", 'Π'), ("CapitalSigma", 'Σ'), ("CapitalPhi", 'Φ'), ("CapitalPsi", 'Ψ'), ("CapitalOmega", 'Ω'), ("Infinity", '∞'), ("Degree", '°'),
     ("ExponentialE", 'ⅇ'), ("ImaginaryI", 'ⅈ'), ("Rule", '→'), ("RuleDelayed", '⧴'), ("Function", '↦'), ("Equal", '⩵'), ("NotEqual", '≠'), ("LessEqual", '≤'), ("GreaterEqual", '≥'),
-    ("And", '∧'), ("Or", '∨'), ("Not", '¬'), ("Element", '∈'), ("Times", '×'), ("Divide", '÷'), ("Minus", '−'), ("CenterDot", '·'), ("LeftAssociation", '⟨'), ("RightAssociation", '⟩'),
+    ("And", '∧'), ("Or", '∨'), ("Not", '¬'), ("Element", '∈'), ("Distributed", '\u{F3D2}'), ("Times", '×'), ("Divide", '÷'), ("Minus", '−'), ("CenterDot", '·'), ("LeftAssociation", '⟨'), ("RightAssociation", '⟩'),
     ("Dash", '–'), ("LongDash", '—'), ("Ellipsis", '…'), ("Euro", '€'), ("Sterling", '£'), ("Copyright", '©'), ("Section", '§'), ("NewLine", '\n'), ("Tab", '\t'), ("Null", '\u{0}'),
 ];
 fn superscript(c: char) -> Option<char> {
@@ -923,6 +924,8 @@ impl Parser {
                         "<->" => (125, 126, "TwoWayRule"),
                         "~~" => (135, 136, "StringExpression"),
                         "∈" => (250, 251, "Element"),
+                        // The sign of Mathematica, which has no other character
+                        "\u{F3D2}" => (250, 251, "Distributed"),
                         "**" => (510, 511, "NonCommutativeMultiply"),
                         "//@" => (620, 620, "MapAll"),
                         "/*" => (642, 643, "RightComposition"),
@@ -1483,6 +1486,38 @@ fn blank(s: &str) -> bool {
     }
     true
 }
+/// A line of Python or MATLAB would be read as a product of letters, or fail with a word about one sign. The number of the line,
+/// and how the same thing is said here.
+pub fn foreign(src: &str) -> Option<(usize, &'static str)> {
+    const KNOWN: &[&str] = &["numpy", "scipy", "sympy", "math", "cmath", "matplotlib", "pandas", "random", "statistics", "itertools", "np", "plt", "pd"];
+    let known = |m: &str| KNOWN.contains(&m.split('.').next().unwrap_or(m).trim_end_matches(','));
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    // Of what stands in quotes nothing is meant
+    let bare = |l: &str| l.split('"').step_by(2).collect::<Vec<_>>().join("\"\"");
+    src.lines().enumerate().find_map(|(k, l)| {
+        let l = &bare(l.trim());
+        let w: Vec<&str> = l.split_whitespace().collect();
+        // np.linspace(0, 1, 5), but not the product a.(b)
+        let calls = || l.match_indices('.').any(|(i, _)| {
+            let name = l[i + 1..].trim_start_matches(word);
+            known(l[..i].rsplit(|c| !word(c)).next().unwrap_or("")) && name.starts_with('(') && name.len() < l.len() - i - 1
+        });
+        // A\b, but not the signs of TeX: 2\pi and a \cdot b
+        let solves = || l.trim_end_matches(';').rsplit_once('\\').is_some_and(|(a, b)| a.ends_with(word) && b.len() == 1 && b.starts_with(word));
+        let given = || l.split_once('=').filter(|p| p.0.trim().chars().all(word)).map_or("", |p| p.1).trim().trim_end_matches(';');
+        let why = match w[..] {
+            ["import", m, ..] | ["from", m, "import", ..] if known(m) => "This line is Python, and a cell speaks the Wolfram Language. What such a library does is built in here, so the line can go: Mean[data], Plot[Sin[x], {x, 0, 6}]",
+            ["def", ..] if l.ends_with(':') => "This is Python, and a cell speaks the Wolfram Language. A function is written as f[x_] := x^2 + 1 there",
+            ["for", _, "in", ..] if l.ends_with(':') => "This is Python, and a cell speaks the Wolfram Language. A loop is written as Do[..., {i, 10}] there, and a list as Table[i^2, {i, 10}]",
+            _ if calls() => "This is Python, and a cell speaks the Wolfram Language. Its functions are built in and take square brackets: Range[0, 1, 0.25], Sin[x], Mean[data], ListPlot[data]",
+            _ if l.starts_with("print(") => "Print[x] shows a value, and x alone does the same at the end of a cell",
+            _ if given().starts_with('[') && given().ends_with(']') => "A list is written as {1, 2, 3} here, and a matrix as {{1, 2}, {3, 4}}",
+            _ if solves() => "A\\b of MATLAB is LinearSolve[A, b] here",
+            _ => return None,
+        };
+        Some((k, why))
+    })
+}
 /// Parse everyday notation such as `sin^2 x + 2xy`.
 pub fn parse_math(src: &str) -> R<Expr> {
     run(src, true, false)
@@ -1497,6 +1532,16 @@ pub fn parse_words(src: &str) -> R<Expr> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn lines_of_other_languages() {
+        for t in ["import numpy as np", "def f(x):", "for i in range(5):", "x = 1\ny = np.linspace(0, 1, 5)", "print(x)", "A = [1 2; 3 4]", "v = [1, 2]", "y = A\\b;"] {
+            assert!(foreign(t).is_some(), "{t}");
+        }
+        assert_eq!(foreign("x = 1\nprint(x)").unwrap().0, 1);
+        for t in ["2\\pi", "a \\cdot b", "[1, 2, 3]", "a.b", "np.(a + b)", "f[x_] := x", "s = \"print(x), np.sin(2)\"", "math", "m[[1]] = [", "x = {1, 2}", "import"] {
+            assert_eq!(foreign(t), None, "{t}");
+        }
+    }
     fn w(s: &str) -> String {
         full(&parse(s).unwrap())
     }

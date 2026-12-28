@@ -13,6 +13,8 @@ pub struct Shelf {
     pub open: bool,
     /// The time that a result names, in seconds since 1970; 0 is none.
     pub now: AtomicI64,
+    /// Seconds since some moment, for `Timing`, where the program around it has a clock.
+    pub clock: Option<fn() -> f64>,
     /// What somebody can do who wants a file that is not here.
     pub how: &'static str,
 }
@@ -50,6 +52,9 @@ fn plain(path: &str) -> Option<String> {
 impl Outside for Shelf {
     fn read(&self, name: &str) -> Result<String, String> {
         match self.reach(&Wish::Read(name))? { Got::Bytes(b) => String::from_utf8(b).map_err(|_| format!("{name} is not text")), _ => Err(format!("{name} is not text")) }
+    }
+    fn seconds(&self) -> Option<f64> {
+        self.clock.map(|f| f())
     }
     fn now(&self) -> Option<i64> {
         Some(self.now.load(Ordering::Relaxed)).filter(|t| *t != 0)

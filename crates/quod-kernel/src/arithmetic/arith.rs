@@ -658,9 +658,9 @@ fn power_of(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
                 return named(if q == 0.0 { sym::INDETERMINATE } else { sym::COMPLEX_INFINITY });
             }
             let r = p.powf(q);
-            if r.is_finite() {
+            if r.is_normal() || p == 0.0 && r == 0.0 {
                 cx.machine();
-                return Ok(Some(Expr::real(if p == 0.0 { r } else { normal(cx, r)? })));
+                return Ok(Some(Expr::real(r)));
             }
         }
     }

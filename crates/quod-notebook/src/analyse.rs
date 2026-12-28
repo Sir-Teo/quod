@@ -33,6 +33,20 @@ impl Def {
         Def { name, clause: None, later: Names::new(), changes: Names::new(), vars: vec![] }
     }
 }
+/// `f::few`, `Options[f]` and `Attributes[f]` are names of their own here: setting one neither needs f nor sets it, but who
+/// uses f needs it.
+fn side(e: &Expr) -> Option<&'static str> {
+    let n = match (e.head_name()?, e.args()) {
+        ("MessageName", [f, t]) => format!("{}::{}", f.as_sym()?.name(), t.as_sym().map(|t| t.name()).or(t.as_str())?),
+        (h @ ("Options" | "Attributes"), [f]) => format!("{h}[{}]", f.as_sym()?.name()),
+        _ => return None,
+    };
+    Some(Sym::new(&n).name())
+}
+/// The f of such a name.
+pub fn side_of(n: &str) -> Option<&str> {
+    n.split_once("::").map(|p| p.0).or_else(|| n.strip_suffix(']')?.split_once('[').map(|p| p.1))
+}
 #[derive(Clone, Debug, Default)]
 pub struct Analysis {
     /// Names read at once and not set earlier in the same cell.
@@ -243,6 +257,9 @@ impl Walk {
             let vars = r.filter(|_| delayed).map_or(vec![], guard::variables);
             return self.def(Def { later, changes: ch, vars, ..Def::plain(s.name()) });
         }
+        if let Some(n) = side(l) {
+            return self.def(Def::plain(n));
+        }
         if let Some(v) = l.args_of("List") {
             return v.iter().for_each(|x| self.assign(x, r, delayed));
         }
@@ -305,6 +322,11 @@ impl Walk {
             ("Increment" | "Decrement" | "PreIncrement" | "PreDecrement", [l]) => {
                 self.eager(l);
                 self.assign(if l.args_of("Part").is_some() { &l.args()[0] } else { l }, None, false);
+            }
+            ("MessageName", [_, _]) if side(e).is_some() => self.read(side(e).unwrap()),
+            ("SetAttributes" | "ClearAttributes", [f, x]) if f.as_sym().is_some() => {
+                self.eager(x);
+                self.assign(&Expr::call("Attributes", vec![f.clone()]), None, false);
             }
             ("Clear" | "ClearAll" | "Unset" | "Remove", _) => {
                 for x in a {
@@ -431,6 +453,14 @@ mod tests {
         assert_eq!((small(&a.sets()), small(&a.reads)), ("p q".into(), "r".into()));
         assert_eq!(small(&go("Clear[x, y]").sets()), "x y");
         assert!(go("RandomInteger[5]").volatile && go("f[] := RandomReal[]").volatile && !go("2").volatile);
+    }
+    #[test]
+    fn what_is_said_about_a_function_neither_needs_nor_sets_it() {
+        for (s, sets) in [("f::few = \"two\"", "f::few"), ("Options[f] = {k -> a}", "Options[f]"), ("SetAttributes[f, HoldAll]", "Attributes[f]")] {
+            let a = go(s);
+            assert!(a.sets().iter().eq([&sets]) && !a.reads.contains("f") && side_of(sets) == Some("f"), "{s}: {:?} {:?}", a.sets(), a.reads);
+        }
+        assert!(go("f[x_] := Message[f::few, x]").defs[0].later.contains("f::few"));
     }
     #[test]
     fn broken_cells_still_claim_their_names() {

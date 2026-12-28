@@ -735,7 +735,7 @@ pub fn coded(src: &str) -> bool {
     src.contains('[') && !src.contains(' ') && !src.starts_with('[') || src.contains("}[[") || src.char_indices().any(|(k, c)| c == '[' && src[..k].ends_with(|p: char| p.is_alphanumeric() || p == ']' || p == '\''))
         // total$ and Out$3 are names, $5 is money
         || src.char_indices().any(|(k, c)| c == '$' && src[..k].ends_with(char::is_alphanumeric) && !src[..k].ends_with(|c: char| c.is_ascii_digit()))
-        || (recall(src) || [":=", "/.", "//", "->", "&&", "@", "&"].iter().any(|p| src.contains(p) && !(*p == "/." && src.contains("/.5")))) && !src.to_lowercase().contains("lim")
+        || (recall(src) || [":=", "::", "/.", "//", "->", "&&", "@", "&"].iter().any(|p| src.contains(p) && !(*p == "/." && src.contains("/.5")))) && !src.to_lowercase().contains("lim")
 }
 /// `0x1F`, `0b101` and `0o17` as programmers write numbers: the text with their values, and what was read as what. As a product
 /// `0x1F` would be 0, and nobody means that.

@@ -73,7 +73,7 @@ const NUMBERS: &[&str] = &[
     "t=1;While[True,t=t+Sqrt[2+t];{N[t,30],Floor[t],Sign[t-3],UnitStep[t-3],Max[t,3,Pi],Min[t,E]}]",
     "z=1;While[True,z=z+Rational[1,3];{Complex[z,z^2],2*z+3*I+x/.Complex[a_,b_]->Complex[b,a]}]",
     "z=1;While[True,z=(z+I)^2/3;{Re[z],Im[z],Conjugate[z],Arg[z],Abs[z],Surd[-27,3],CubeRoot[z]}]",
-    "t=x;While[True,t=t+Pi*n+ArcSin[x]/2;{Sin[t],Cos[t],Tan[t],Cot[t],Sec[t],Csc[t]}]",
+    "t=x;While[True,t=t+Pi*n+ArcSin[x]/2;{Sin[t],Sinc[t],Cos[t],Tan[t],Cot[t],Sec[t],Csc[t]}]",
     "t=x;While[True,t=t+I*n;{Sinh[t],Cosh[t],Tanh[t],Coth[t],Sech[t],Csch[t]}]",
     "t=x;While[True,t=t^2/2+Sqrt[3];{ArcSin[t],ArcCos[t],ArcTan[t],ArcCot[t],ArcSec[t],ArcCsc[t],ArcTan[t,x]}]",
     "t=x;While[True,t=t^2/2+Sqrt[3];{ArcSinh[t],ArcCosh[t],ArcTanh[t],ArcCoth[t],ArcSech[t],ArcCsch[t]}]",

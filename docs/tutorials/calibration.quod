@@ -1,0 +1,102 @@
+quod notebook 1
+title: Calibrating a load cell
+mode: sequential
+
+--- heading h1 level=1
+Calibrating a load cell
+
+--- text t1
+A load cell turns a force into a voltage. Seven known weights were hung on it, and the voltage was read each time. What follows is the whole job as one would hand it in: the line with its errors, a look at what is left over, the way back from a voltage to a force, and a sentence for the report. The readings are made up for this page.
+
+--- heading h2 level=2
+The readings
+
+--- text t2
+Force in newtons, voltage in millivolts. A file does as well: choose *Read a data file* behind the three dots and write `Import["name.csv"]`.
+
+--- code c1
+data = {{0, 0.02}, {5, 1.03}, {10, 1.98}, {15, 3.04}, {20, 3.97}, {25, 5.02}, {30, 6.01}};
+
+--- code c2
+TableForm[data, TableHeadings -> {None, {"F / N", "U / mV"}}]
+
+--- heading h3 level=2
+The line
+
+--- code c3
+lm = LinearModelFit[data, x, x]
+
+--- code c4
+lm["ParameterTable"]
+
+--- text t3
+The slope is certain to about half a per cent. The offset is not: its error is larger than the offset itself, and P says that readings like these would often come from a cell without any.
+
+--- code c5
+{lm["RSquared"], lm["ParameterConfidenceIntervals"]}
+
+--- heading h4 level=2
+What is left over
+
+--- text t4
+R squared is close to 1 for almost every calibration and says little. The distances from the line say more: they should scatter without a pattern. A bow would mean that the cell is not linear, a funnel that large readings are less certain.
+
+--- code c6
+ResidualPlot[lm]
+
+--- code c7
+{Max[Abs[lm["FitResiduals"]]], Sqrt[lm["EstimatedVariance"]]}
+
+--- text t5
+No reading is more than 0.04 mV off, and the usual distance is 0.03 mV.
+
+--- heading h5 level=2
+With units
+
+--- code c8
+{offset, slope} = lm["BestFitParameters"]; k = slope Quantity[1, "Millivolts"/"Newtons"]
+
+--- text t6
+A reading of 4.2 mV, turned back into a force:
+
+--- code c9
+UnitConvert[Quantity[4.2 - offset, "Millivolts"]/k, "Newtons"]
+
+--- text t7
+And how sure is that? `ModelInverse` asks the line the same and carries the errors along:
+
+--- code c10
+ModelInverse[lm, 4.2]
+
+--- heading h6 level=2
+Is a line enough?
+
+--- text t8
+A curve that levels off would be the usual suspect. The criterion of Akaike charges for every extra letter, and the smaller number wins.
+
+--- code c11
+bent = LinearModelFit[data, {x, x^2}, x]; {lm["AICc"], bent["AICc"]}
+
+--- text t9
+The straight line is better, so the square stays out.
+
+--- heading h7 level=2
+For the report
+
+--- code c12
+StringTemplate["U = `1` mV/N * F + `2` mV, 7 readings from 0 to 30 N, standard error of a reading `3` mV"][Round[slope, 0.0001], Round[offset, 0.001], Round[Sqrt[lm["EstimatedVariance"]], 0.001]]
+
+--- heading h8 level=2
+Your turn
+
+--- text t10
+Without a load the display is set to zero, so somebody asks for a line through the origin. Fit one with `IncludeConstantBasis -> False` and put its slope in place of the 0.
+
+--- code c13 solution="through = LinearModelFit[data, x, x, IncludeConstantBasis -> False][\"BestFitParameters\"][[1]]"
+through = 0
+
+--- code c14
+check[s_] := Which[s == 0, "Waiting for your answer", Abs[s - 0.2003297] < 0.00001, "Right", Abs[s - slope] < 0.00001, "That is the slope with an offset", True, "Not yet"]
+
+--- code c15
+check[through]

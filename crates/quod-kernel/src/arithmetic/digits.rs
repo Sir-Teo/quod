@@ -80,10 +80,10 @@ pub(crate) fn real(c: &Constant) -> Option<bool> {
     let z = c.enclose(BITS[0])?;
     if z.is_real() { Some(true) } else if z.im.contains_zero() { None } else { Some(false) }
 }
-/// Both parts as machine numbers: `Err(None)` if they are too large for those.
-fn floats(cx: &mut Cx, z: &ComplexBall, last: bool) -> Result<Option<C>, Option<Stop>> {
+/// Both parts as machine numbers: an error if they are too large for those, or too close to 0.
+fn floats(z: &ComplexBall, last: bool) -> Result<Option<C>, ()> {
     let top = z.abs_up();
-    let part = |b: &RealBall| -> Result<Option<f64>, Option<Stop>> {
+    let part = |b: &RealBall| -> Result<Option<f64>, ()> {
         if b.is_zero() {
             return Ok(Some(0.0));
         }
@@ -93,28 +93,24 @@ fn floats(cx: &mut Cx, z: &ComplexBall, last: bool) -> Result<Option<C>, Option<
             return Ok((last && !z.contains_zero() && b.abs_up().log2() < top.log2() - 100.0).then_some(0.0));
         }
         let (x, y) = (lo.to_f64(), hi.to_f64());
-        if x.is_infinite() || y.is_infinite() {
-            return Err(None);
-        }
-        if x.abs().max(y.abs()) < f64::MIN_POSITIVE {
-            return super::arith::small(cx).map_err(Some);
+        if x.is_infinite() || y.is_infinite() || x.abs().max(y.abs()) < f64::MIN_POSITIVE {
+            return Err(());
         }
         Ok((x == y).then_some(x))
     };
     let (Some(a), Some(b)) = (part(&z.re)?, part(&z.im)?) else { return Ok(None) };
     if b == 0.0 { Ok(Some(C::real(N::Real(a)))) } else { Ok(Some(C { re: N::Real(a), im: N::Real(b) })) }
 }
-/// The machine number nearest to the value, or what is too large for one with as many digits. `None`: it is not found, or
+/// The machine number nearest to the value, or what is too large for one, or too close to 0, with as many digits. `None`: it is not found, or
 /// cannot be told from 0.
 pub(crate) fn machine(cx: &mut Cx, c: &Constant) -> Result<Option<C>, Stop> {
     for b in BITS {
         cx.spend(1)?;
         let Some(z) = c.enclose(b) else { continue };
-        match floats(cx, &z, b >= 400) {
+        match floats(&z, b >= 400) {
             Ok(None) => {}
             Ok(v) => return Ok(v),
-            Err(None) => return decimals(cx, c, MACHINE),
-            Err(Some(s)) => return Err(s),
+            Err(()) => return decimals(cx, c, MACHINE),
         }
     }
     cx.spend(1)?;

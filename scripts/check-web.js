@@ -363,6 +363,77 @@ function look() {
     same('the kind is changed', await d.evaluate(() => cells.get(here).data.kind), 'ask');
     await d.context().close();
   });
+  await test('find and replace, copies and long steps in the notebook', async () => {
+    for (const width of [1280, 360]) {
+      const d = await open(width, 'light', {}, 'notebook.html');
+      await d.waitForFunction(() => !S.busy && !pumping);
+      await d.evaluate(() => { edit({ op: 'remove', ids: [...S.order] }); insert(0, 'code', 'rate = 3; rated = rate + 1'); insert(1, 'code', 'rate^2'); insert(2, 'text', 'The rate is high.'); });
+      const texts = () => d.evaluate(() => S.order.map(id => cells.get(id).data.source));
+      await d.keyboard.press('Control+h');
+      await d.fill('#find-text', 'rate');
+      same('found', await d.textContent('#find-count'), '5 found');
+      await d.check('#find-whole');
+      same('found as a name', await d.textContent('#find-count'), '4 found');
+      if (width < 400) await check(d, 'find and replace');
+      await d.press('#find-text', 'Enter');
+      same('the first is marked', await d.evaluate(() => { const a = document.activeElement; return a.value.slice(a.selectionStart, a.selectionEnd) + a.selectionStart; }), 'rate0');
+      await d.keyboard.press('F3');
+      same('the next one', await d.evaluate(() => document.activeElement.selectionStart), 18);
+      await d.fill('#find-by', 'r'); await d.click('#find-one');
+      same('one is replaced', (await texts())[0], 'rate = 3; rated = r + 1');
+      await d.click('#find-all');
+      same('all are replaced', (await texts()).join('|'), 'r = 3; rated = r + 1|r^2|The r is high.');
+      same('and it says so', await d.textContent('#find-count'), '3 replaced');
+      await d.click('#find-close');
+      await d.evaluate(() => rewind('undo'));
+      same('one step back', (await texts())[1], 'rate^2');
+      // A cell that is copied keeps how it is shown
+      same('a copy keeps its marks', await d.evaluate(() => {
+        const id = insert(0, 'code', 'x^2'); edit({ op: 'attr', id, name: 'look', value: 'formula' });
+        pick([id]); const e = new ClipboardEvent('copy', { clipboardData: new DataTransfer(), cancelable: true }); clipCells(e); paste(e, 1);
+        return cells.get(S.order[1]).data.attrs.look;
+      }), 'formula');
+      // The engine ends a long step itself, so what was defined before it is still there
+      await d.evaluate(() => { keep.set('quod.limit', 2); edit({ op: 'remove', ids: [...S.order] }); run([insert(0, 'code', 'kept = 41;')]); });
+      await d.waitForFunction(() => !S.busy && !pumping);
+      await d.evaluate(() => { globalThis.first = engine.worker; run([insert(1, 'code', 'Do[Sin[1.], {10^9}]')]); });
+      await d.waitForSelector('button:has-text("Allow 5 minutes and run again")', { timeout: 60000 });
+      same('the engine is still the same', await d.evaluate(() => engine.worker === first), true);
+      await d.click('button:has-text("Allow 5 minutes and run again")');
+      same('more time', await d.evaluate(() => limit()), 300);
+      await d.evaluate(() => { stop(); keep.set('quod.limit', 20); });
+      await d.waitForFunction(() => !S.busy && !pumping);
+      // Shift+Enter comes from a keyboard, also beside a touch screen
+      await d.evaluate(() => { focusCell(insert(S.order.length, 'code', '6 7'), 'end'); });
+      await d.keyboard.press('Shift+Enter');
+      same('Shift+Enter goes on', await d.evaluate(() => document.activeElement.classList.contains('gap') || !!document.activeElement.closest('.gap')), true);
+      await d.context().close();
+    }
+  });
+  await test('a day of work in the notebook: messages, solutions as curves, lines of other languages', async () => {
+    const d = await open(1100, 'light', {}, 'notebook.html');
+    await d.waitForFunction(() => !S.busy && !pumping);
+    await d.evaluate(() => { edit({ op: 'remove', ids: [...S.order] }); focusGap(0); });
+    const cell = async t => {
+      await d.keyboard.type(t[0]); await d.keyboard.insertText(t.slice(1)); await d.keyboard.press('Shift+Enter');
+      await d.waitForTimeout(100);
+      await d.waitForFunction(() => !S.busy && !pumping, null, { timeout: 90000 });
+      return d.evaluate(() => { const c = cells.get(S.order[S.order.length - 1]).data; return c.answers.map(a => a.error || (a.cards || []).map(x => x.kind).join() || a.result?.text || a.words || '').join('|'); });
+    };
+    // What is said about a function stands in cells of its own and belongs to it
+    await cell('half[x_] := If[EvenQ[x], x/2, Message[half::odd, x]; $Failed]');
+    await cell('half::odd = "`1` is odd.";');
+    same('a function with messages', await cell('half[8]'), '4');
+    await cell('half::usage = "half[x] is half of an even number.";');
+    same('no cell waits for another', await d.evaluate(() => S.order.filter(i => cells.get(i).data.status !== 'fresh').length), 0);
+    await cell('?half');
+    same('the caret goes on after ?name', await d.evaluate(() => !!document.activeElement.closest('.gap')), true);
+    await cell('s = NDSolve[{x\'\'[t] + 0.4 x\'[t] + 4 x[t] == 0, x[0] == 1, x\'[0] == 0}, x, {t, 0, 20}];');
+    same('a solution as a curve', await cell('Plot[x[t] /. s, {t, 0, 20}]'), 'plot');
+    same('the size of a complex function', await cell('Plot[{Abs[Gamma[1/2 + I x]], Abs[1/(1 - x^2 + 0.2 I x)]}, {x, 0, 3}]'), 'plot');
+    same('Python', (await cell('import numpy as np')).includes('This line is Python'), true);
+    await d.context().close();
+  });
   for (const theme of ['light', 'dark']) await test(`marks, sources and credits, ${theme}`, async () => {
     for (const width of [360, 1280]) {
       const c = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: theme }), s = await c.newPage();

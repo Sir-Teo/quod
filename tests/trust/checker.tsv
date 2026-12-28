@@ -42,7 +42,8 @@ E^(I Pi/3)	value	1/2+I Sqrt[3]/2
 # Not numbers, or not functions of what is written
 RandomReal[x]-RandomReal[x] == 0	declines
 D[RandomReal[x],x]	declines
-D[Haversine[x],x]	declines
+D[Havercosine[x],x]	declines
+D[Haversine[x],x]	value	Sin[x]/2
 D[Sign[x],x]	?text	0
 (x-x)^0	declines
 (-3)!/(-3)!	declines

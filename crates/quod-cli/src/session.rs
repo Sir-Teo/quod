@@ -63,8 +63,9 @@ impl Outside for Terminal {
 /// What a script has to know about a value that is not simply true. It goes to the error stream, so that the values
 /// alone are the output.
 fn beside(r: &Record) {
-    if !r.conditions().is_empty() {
-        eprintln!("  valid when  {}", conditions(&r.conditions().into_iter().map(|c| c.pred).collect::<Vec<_>>()));
+    let said = conditions(&r.conditions().into_iter().map(|c| c.pred).collect::<Vec<_>>());
+    if !said.is_empty() {
+        eprintln!("  valid when  {said}");
     }
     match r.grade() {
         Grade::Proved | Grade::Exact => {}
@@ -121,8 +122,9 @@ fn show(st: &Style, k: &Kernel, t: &Told, with_steps: bool) {
     } else if !r.reason.is_empty() {
         println!("{}", r.reason);
     }
-    if !r.conditions.is_empty() {
-        println!("valid when  {}", conditions(&r.conditions));
+    let said = conditions(&r.conditions);
+    if !said.is_empty() {
+        println!("valid when  {said}");
     }
     r.notes.iter().for_each(|n| println!("note  {n}"));
     r.sources().iter().for_each(|s| println!("source  {s}"));
@@ -273,7 +275,7 @@ pub fn run(st: &Style, args: &[String], how: How) -> i32 {
         return 0;
     }
     let one = |k: &mut Kernel, q: &str| {
-        if let Some(name) = q.strip_prefix('?').map(|n| n.trim_start_matches('?').trim()).filter(|n| !n.is_empty() && !json) {
+        if let Some(name) = q.strip_prefix('?').map(|n| n.trim_start_matches('?').trim()).filter(|n| !n.is_empty() && !json && !k.knows(quod_expr::Sym::new(n))) {
             return about(name);
         }
         let with_steps = steps || wants_steps(q);

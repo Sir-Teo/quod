@@ -36,15 +36,35 @@ fn plot(cx: &mut Cx, a: &[Expr]) -> R {
         Err(Stop::Refuse(r)) if r.kind == Kind::Budget => return one_by_one(cx, &body, &y, lo, hi, Stop::Refuse(r)),
         Err(e) => return Err(e),
     };
-    let fs = f.args_if(sym::LIST).map_or(vec![f.clone()], |v| v.to_vec());
+    let fs = curves(&f);
+    // The size of the answer of a circuit, Abs[1/(1 + I w)], is real, though the way to it is not
+    if f.contains_sym(sym::I) || f.any(&mut |t| t.args_if(sym::COMPLEX).is_some()) {
+        let ps: Option<Vec<_>> = fs.iter().map(|f| crate::numeric::points(f, std::slice::from_ref(&y))).collect();
+        let Err(why) = cx.refuse::<()>(Kind::Undefined, "There are no real values to plot in that range") else { return Ok(Out::Same) };
+        return match ps.filter(|ps| (0..5).any(|k| ps.iter().any(|p| p(&[lo + (hi - lo) * (k as f64 + 0.37) / 5.0]).is_finite()))) {
+            Some(ps) => {
+                cx.spend(SAMPLES as u64 * 8 * f.size())?;
+                drawn(cx, lo, hi, fs.len(), |_, t| Ok(Some(ps.iter().map(|p| p(&[t])).collect())))
+            }
+            None => one_by_one(cx, &Expr::list(fs), &y, lo, hi, why),
+        };
+    }
     let p = match cx.compile(&fs, std::slice::from_ref(&y)) {
         Ok(p) => Some(p),
         // Values with cases are asked for one by one.
         Err(_) if quod_engine::cases::has(&f, &y) => None,
-        Err(e) => return cx.refuse(Kind::Unsupported, format!("{} has no value that could be drawn", e.subst_raw(&y, x).text(60).0)),
+        // No formula, but maybe a value at each point: what NDSolve gives, or a function for numbers only
+        Err(e) => {
+            let Err(why) = cx.refuse::<()>(Kind::Unsupported, format!("{} has no value that could be drawn", e.subst_raw(&y, x).text(60).0)) else { return Ok(Out::Same) };
+            return one_by_one(cx, &Expr::list(fs), &y, lo, hi, why);
+        }
     };
     cx.spend(SAMPLES as u64 * 4 * p.as_ref().map_or(f.size() * 8, |p| p.len() as u64))?;
     drawn(cx, lo, hi, fs.len(), |_, t| Ok(p.as_ref().map_or_else(|| Some(fs.iter().map(|f| quod_engine::numeric::at(f, &y, t).unwrap_or(f64::NAN)).collect()), |p| p.run(&[t]))))
+}
+/// The curves of a plot. `x[t] /. {{x -> f}, {x -> g}}` has them in lists of lists.
+fn curves(f: &Expr) -> Vec<Expr> {
+    f.args_if(sym::LIST).map_or_else(|| vec![f.clone()], |v| v.iter().flat_map(curves).collect())
 }
 /// A function that has no formula, asked for its value at one point after the other.
 fn one_by_one(cx: &mut Cx, body: &Expr, y: &Expr, lo: f64, hi: f64, why: Stop) -> R {
@@ -98,6 +118,9 @@ fn unit<'a>(e: &'a Expr) -> Option<&'a str> {
 }
 /// `Quantity["5 km + 3 m"]` works out what is written.
 fn measure(cx: &mut Cx, a: &[Expr]) -> R {
+    if let [v, u] = a {
+        return Ok(crate::spelling::unit_of(u).map_or(Out::Same, |u| Out::Eval(Expr::call("Quantity", vec![v.clone(), Expr::str(&u)]))));
+    }
     let [text] = a else { return Ok(Out::Same) };
     let Some(t) = text.as_str() else { return Ok(Out::Same) };
     match units::calculate(t) {
@@ -110,8 +133,27 @@ fn measure(cx: &mut Cx, a: &[Expr]) -> R {
     }
 }
 fn convert(cx: &mut Cx, a: &[Expr]) -> R {
-    let (Some([v, from]), Some(to)) = (a[0].args_of("Quantity"), unit(&a[1])) else { return Ok(Out::Same) };
-    let (Some(v), Some(from)) = (v.as_rat(), unit(from)) else { return Ok(Out::Same) };
+    if let Some(u) = crate::spelling::unit_of(&a[1]) {
+        return Ok(Out::Eval(Expr::call("UnitConvert", vec![a[0].clone(), Expr::str(&u)])));
+    }
+    if a[0].is_list() {
+        return Ok(Out::Eval(Expr::list(a[0].args().iter().map(|q| Expr::call("UnitConvert", vec![q.clone(), a[1].clone()])).collect())));
+    }
+    let (Some([value, from]), Some(to)) = (a[0].args_of("Quantity"), unit(&a[1])) else { return Ok(Out::Same) };
+    let Some(from) = unit(from) else { return Ok(Out::Same) };
+    let Some(v) = value.as_rat() else {
+        // What is no fraction, a decimal or 3 x, is multiplied: both ends of a step of one unit are known exactly
+        let at = |k: i64| units::convert(&Rat::from(k), from, to);
+        let Some(first) = at(400) else { return cx.refuse(Kind::Input, "I don't know one of those units") };
+        let (Ok(p), Some(Ok(q))) = (first, at(401)) else { return cx.refuse(Kind::Input, "These two units do not measure the same") };
+        let step = &q.value - &p.value;
+        let start = &p.value - &(&step * &Rat::from(400));
+        if value.as_real().is_some() {
+            cx.machine();
+        }
+        let v = Expr::fn2(sym::PLUS, Expr::fn2(sym::TIMES, value.clone(), Expr::rat(step)), Expr::rat(start));
+        return Ok(Out::Eval(Expr::call("Quantity", vec![v, Expr::str(&p.to)])));
+    };
     match units::convert(&v, from, to) {
         None => cx.refuse(Kind::Input, "I don't know one of those units"),
         Some(Err(m)) => cx.refuse(Kind::Input, m),
@@ -196,8 +238,8 @@ pub const FUNCTIONS: &[Function] = &[
     Function::new("Cylinder", "Cylinder[{{0, 0, 0}, {0, 0, 4}}, 3] is a cylinder by the two ends of its axis and its radius"),
     Function::new("Cone", "Cone[{{0, 0, 0}, {0, 0, 4}}, 3] is a cone by the middle of its base, its tip and its radius"),
     Function::new("Tetrahedron", "Tetrahedron[{p1, p2, p3, p4}] is a pyramid by its four corners"),
-    Function::new("Quantity", "Quantity[5, \"km\"] is a number with a unit; Quantity[\"5 km + 3 m\"] works out what is written").attrs(FORM).args(1, 2).run(Basis::Exact, measure).examples(&[("Quantity[\"2 km + 500 m\"]", "Quantity[5/2,\"km\"]")]),
-    Function::new("UnitConvert", "UnitConvert[quantity, unit]").args(2, 2).run(Basis::Exact, convert).examples(&[("UnitConvert[Quantity[1,\"mi\"],\"km\"]", "Quantity[201168/125000,\"km\"]")]),
+    Function::new("Quantity", "Quantity[5, \"km\"] is a number with a unit; Quantity[\"5 km + 3 m\"] works out what is written").attrs(FORM).args(1, 2).run(Basis::Exact, measure).examples(&[("Quantity[5,\"Kilonewtons\"/\"Meters\"]", "Quantity[5,\"kN/m\"]"), ("Quantity[\"2 km + 500 m\"]", "Quantity[5/2,\"km\"]")]),
+    Function::new("UnitConvert", "UnitConvert[quantity, unit] is the same in another unit: UnitConvert[Quantity[1, \"m/s\"], \"km/h\"]").args(2, 2).run(Basis::Exact, convert).examples(&[("UnitConvert[Quantity[1.5,\"Meters\"/\"Seconds\"],\"KilometersPerHour\"]", "Quantity[5.4,\"km/h\"]"), ("UnitConvert[Quantity[1,\"mi\"],\"km\"]", "Quantity[201168/125000,\"km\"]")]),
     Function::new("CityPosition", "CityPosition[\"Berlin\"] is {name with country, country, latitude, longitude, zone of time} of a town, in degrees").args(1, 1).run(Basis::Exact, city).examples(&[("CityPosition[\"Berlin\"]", "{\"Berlin, Germany\", \"Germany\", 1313/25, 1341/100, \"Europe/Berlin\"}")]),
     Function::new("CountryPosition", "CountryPosition[\"France\"] is {name, two letters, continent, capital, its latitude and longitude, the letters of the neighbours} of a country, and {} if there is none of this name").args(1, 1).run(Basis::Sourced, country_position).examples(&[("CountryPosition[\"holland\"][[1]]", "\"Netherlands\""), ("CountryPosition[\"Paris\"]", "{}")]),
     Function::new("TownsNear", "TownsNear[latitude, longitude, kilometres, people] is {name with country, country, latitude, longitude, people} of the towns of at least this size around a place, nearest first").args(4, 4).run(Basis::Sourced, towns_near).examples(&[("TownsNear[52.5, 13.4, 10, 1000000][[1, 1]]", "\"Berlin, Germany\"")]),

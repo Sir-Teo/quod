@@ -422,13 +422,15 @@ fn veiled(e: &Expr, x: &Expr, ext: &Aid, gaps: &[(f64, f64)]) -> bool {
 fn name(want: &Want, es: &[Expr], i: usize) -> String {
     want.names.get(i).cloned().unwrap_or_else(|| {
         let s = pretty(&es[i]);
+        // Two solutions of the same equation look alike
+        let s = if s.contains('…') && es.len() > 1 { format!("{}: {s}", i + 1) } else { s };
         if s.chars().count() > 60 { s.chars().take(57).chain("...".chars()).collect() } else { s }
     })
 }
 const SUPS: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
-/// Formula text with a real minus sign and raised digits.
+/// Formula text with a real minus sign and raised digits. The numbers in a solution of NDSolve name no curve.
 pub fn pretty(e: &Expr) -> String {
-    let s = e.to_string();
+    let s = e.rebuild_with(&|t| t.args_of("InterpolatingFunction").and_then(|a| a.first()).map(|r| Expr::call("InterpolatingFunction", vec![r.clone(), Expr::sym("…")])), &mut |t| t).to_string();
     let mut o = String::new();
     let c: Vec<char> = s.chars().collect();
     let mut i = 0;

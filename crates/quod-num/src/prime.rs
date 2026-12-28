@@ -339,8 +339,9 @@ fn strong_lucas<R: Ring>(r: &R) -> Option<bool> {
     Some(false)
 }
 fn probable<R: Ring>(r: &R, all: bool) -> Option<bool> {
-    for b in SMALL {
-        if !strong_probable_prime(r, b)? {
+    // The other bases prove nothing above the range of `is_provable_range`, and of a number this long each takes seconds
+    for b in &SMALL[..if r.n().bits() > 512 { 1 } else { SMALL.len() }] {
+        if !strong_probable_prime(r, *b)? {
             return Some(false);
         }
     }

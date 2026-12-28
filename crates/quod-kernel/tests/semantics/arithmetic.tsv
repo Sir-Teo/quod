@@ -44,11 +44,12 @@ root2		{4,3/2,1/2,1,0}	{8^(2/3),(4/9)^(-1/2),8^(-1/3),1^(1/2),0^(1/2)}
 root3		{4,2,True}	{2^(3/2)*2^(1/2),2^(1/2)*2^(1/2),Sqrt[4]>1}
 root4		8	(x^2)^(3/2)/.x->-2
 root5		{Abs[x],Abs[x]}	{(x^2)^(1/2),Sqrt[x^2]}
-small1		REFUSED	Exp[-1000.]==0
-small2		REFUSED	1/Exp[-1000.]
-small3		REFUSED	10^-400+0.
+small1		False	Exp[-1000.]==0
+small2		"1.9700711140170*^434"	ToString[1/Exp[-1000.],InputForm]
+small3		1.*^-400	10^-400+0.
 small4		{0.,0.,1.}	{Sin[0.],Log[1.],Exp[0.]}
-small5		REFUSED	10.^-200*10.^-200
+small5		"1.0000000000000*^-400"	ToString[10.^-200*10.^-200,InputForm]
+small7		{2.*^-400,2.*^-400,2.*^-400,1.*^-400}	{10^-400+0.+10^-400,0.+2 10^-400,10^-400+10.^-400,Total[{0.,10^-400,0.}]}
 small6		1.5	1.5+10^-400
 # How a formula looks is right only where its coefficients are not 0.
 degree_lost		Indeterminate	r=Exponent[a x^2+x,x]	a=0	r

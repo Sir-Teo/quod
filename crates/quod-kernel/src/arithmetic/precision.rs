@@ -101,7 +101,8 @@ pub(super) const FUNCTIONS: &[Function] = &[
             if q.1.is_zero() {
                 return cx.refuse(Kind::Undefined, "One of these fractions has the denominator 0");
             }
-            out.push(Expr::rat(Rat::new(p.1.clone(), q.1.clone())));
+            // p q' - p' q is 1 or -1 all along, so the two have no common divisor
+            out.push(Expr::rat(Rat::coprime(p.1.clone(), q.1.clone())));
         }
         Ok(Out::Done(Expr::list(out)))
     }).examples(&[("Convergents[{2,1,4,3}]", "{2,3,14/5,45/16}"), ("Convergents[Pi,4]", "{3,22/7,333/106,355/113}")]),

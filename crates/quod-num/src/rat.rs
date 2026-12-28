@@ -19,6 +19,11 @@ impl Rat {
         let (n, d) = if g.is_one() { (n, d) } else { (&n / &g, &d / &g) };
         if d.is_neg() { Rat { n: -n, d: -d } } else { Rat { n, d } }
     }
+    /// `n/d` in lowest terms already, which the caller has to know: finding it out is most of the work for long numbers.
+    pub fn coprime(n: Int, d: Int) -> Rat {
+        debug_assert!(!d.is_zero() && (d.bits() > 128 || n.gcd(&d).is_one()), "a common divisor");
+        if d.is_neg() { Rat { n: -n, d: -d } } else { Rat { n, d } }
+    }
     /// `new`, charged to the meter as it goes. `None` when the budget is gone: see `Int::try_mul`.
     pub fn try_new(n: Int, d: Int) -> Option<Rat> {
         if n.to_i64().is_some() && d.to_i64().is_some() {

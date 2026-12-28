@@ -72,6 +72,102 @@ pub fn integrate(e: &Expr, x: &Expr, a: &Expr, b: &Expr) -> R<Value> {
     }
     infinite_integral(&p, e, x, a, b)
 }
+/// Sin[x]/x and the like up to infinity: the areas between the zeros of the wave take turns in sign and become smaller, so
+/// their sum settles although the area under the absolute value may have no end. `None`: it is no wave of one length, or it
+/// is not certain to fade.
+pub fn fading_wave(e: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Option<R<Value>> {
+    let far = |e: &Expr| e.is_sym("Infinity") || e.args_of("Times").is_some_and(|a| a.len() == 2 && a[0].is_int(-1) && a[1].is_sym("Infinity"));
+    let back = e.subst_raw(x, &Expr::call("Times", vec![Expr::from(-1), x.clone()]));
+    match (far(a), far(b)) {
+        (false, true) if b.is_sym("Infinity") => tail_of_wave(e, x, constant(a).ok()?),
+        (true, false) if !a.is_sym("Infinity") => tail_of_wave(&back, x, constant(b).ok()?.neg()),
+        (true, true) if b.is_sym("Infinity") && !a.is_sym("Infinity") => {
+            let (r, l) = (tail_of_wave(e, x, Iv::from(0.0))?, tail_of_wave(&back, x, Iv::from(0.0))?);
+            Some(r.and_then(|r| Ok(sum_of(&[r, l?]))))
+        }
+        _ => None,
+    }
+}
+fn sum_of(v: &[Value]) -> Value {
+    let error = v.iter().map(|v| v.error).sum::<f64>();
+    let why = format!("The pieces between the zeros of the wave take turns in sign and fade; their sum has an estimated error of {error:.0e}.");
+    Value { value: v.iter().map(|v| v.value).sum(), bounds: None, error, status: Status::estimate(why) }
+}
+fn tail_of_wave(e: &Expr, x: &Expr, a: Iv) -> Option<R<Value>> {
+    // One length for all waves in it, and the place of one zero
+    let (mut length, mut zero, mut one) = (None, 0.0, true);
+    e.visit(&mut |t| {
+        if let (Some(h @ ("Sin" | "Cos")), [u]) = (t.head_name(), t.args()) {
+            if u.contains(x) {
+                let line = Program::compile(std::slice::from_ref(u), std::slice::from_ref(x)).ok().and_then(|p| {
+                    let [c, d, far] = [0.0, 1.0, 1e3].map(|t| p.eval1(&[t]));
+                    let w = d - c;
+                    ((c + 1e3 * w - far).abs() <= 1e-12 * (c.abs() + 1e3 * w.abs()) && w != 0.0 && w.is_finite()).then_some((c, w))
+                });
+                match (line, length) {
+                    (Some((c, w)), None) => (length, zero) = (Some(std::f64::consts::PI / w.abs()), (if h == "Cos" { std::f64::consts::FRAC_PI_2 } else { 0.0 } - c) / w),
+                    (Some((_, w)), Some(l)) if (std::f64::consts::PI / w.abs() - l).abs() <= 1e-12 * l => {}
+                    _ => one = false,
+                }
+            }
+        }
+        true
+    });
+    let length = length.filter(|_| one && a.is_bounded())?;
+    let p = Program::compile(std::slice::from_ref(e), std::slice::from_ref(x)).ok()?;
+    // Half a wave on, every part of it has changed its sign: Sin[x]/x + 1/x^2 has a part that adds up in silence
+    let turned = e.rebuild_with(&|t| matches!(t.head_name(), Some("Sin" | "Cos")).then(|| if t.contains(x) { Expr::call("Times", vec![Expr::from(-1), t.clone()]) } else { t.clone() }), &mut |t| t);
+    let other = Program::compile(&[turned], std::slice::from_ref(x)).ok()?;
+    let odd = (1..24).map(|k| a.mid().abs() + length * k as f64 * 0.77).all(|t| {
+        let (u, v) = (p.eval1(&[t]), other.eval1(&[t]));
+        (u + v).abs() <= 1e-9 * (u.abs() + v.abs())
+    });
+    if !odd {
+        return None;
+    }
+    // Eight waves on, where the middle of the graph has come to an end as a rule
+    let from = zero + length * (((a.mid().abs() - zero) / length).ceil() + 16.0);
+    // From there on its bounds go down from octave to octave, and to nothing: no bump hides further out
+    let mut size = f64::INFINITY;
+    let mut start = 0.0;
+    for k in 0..400 {
+        let s = p.eval_iv(&[Iv::new(from * 2f64.powi(k), from * 2f64.powi(k + 1))])[0].mag();
+        if !(s <= size) {
+            return None;
+        }
+        size = s;
+        if k == 0 {
+            start = s;
+        }
+    }
+    if size > 0.05 * start {
+        return None;
+    }
+    Some((|| {
+        let head = finite_integral(&p, a, Iv::from(from))?;
+        let mut sums = vec![0.0];
+        let (mut error, mut last) = (head.error, 0.0f64);
+        for k in 0..48 {
+            let q = finite_integral(&p, Iv::from(from + k as f64 * length), Iv::from(from + (k + 1) as f64 * length))?;
+            // Pieces of nothing but rounding have no sign: (Sin[x]-x Cos[x])/x^2 ends at 0 at every zero
+            let none = 1e-12 * start * length;
+            if k > 0 && q.value.abs() > none && (q.value * last > 0.0 || q.value.abs() > last.abs()) {
+                return crate::no(Kind::NotConverged, "The waves do not fade evenly, so their sum cannot be told from the first of them.");
+            }
+            (last, error) = (q.value, error + q.error);
+            sums.push(sums[k] + q.value);
+        }
+        // Euler's transformation: the means of neighbours, of these again, and so on
+        let mut before = sums[sums.len() - 1];
+        while sums.len() > 1 {
+            before = sums[sums.len() - 1];
+            sums = sums.windows(2).map(|w| (w[0] + w[1]) / 2.0).collect();
+        }
+        let value = head.value + sums[0];
+        let error = (error + 4.0 * (sums[0] - before).abs()).max(4.0 * f64::EPSILON * (head.value.abs() + value.abs()));
+        Ok(sum_of(&[Value { value, bounds: None, error, status: Status::estimate("") }]))
+    })())
+}
 /// At least one end infinite, a < b: an ordinary middle part, and tails on a logarithmic scale,
 /// x = +-e^s, where a bump far out cannot hide.
 fn infinite_integral(p: &Program, e: &Expr, x: &Expr, a: Iv, b: Iv) -> R<Value> {

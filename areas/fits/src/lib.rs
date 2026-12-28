@@ -79,7 +79,10 @@ pub const AREA: Area = Area::new("fits", "Curves through data", &[
             ("ModelValue[NonlinearModelFit[{{1, 1}, {2, 3}, {3, 2}}, a x + b, Weights -> {1, 1, 2}], \"a\"]", "Around[0.36363636363636365, 0.7713892158398701]"),
             ("NonlinearModelFit[{{1, 2}, {2, 3}, {3, 5}}, a b x]", "refused other letters give a curve"), ("NonlinearModelFit[{{1, 2}, {2, 3}}, a x^2 + b x + c]", "refused need at least 3 points"),
         ]),
-    Entry::run("LinearModelFit[data: FitPoints, functions: List = {1, x}, x: Variable = x, Weights -> List = {}] -> FittedModel", "the best sum of these functions of x, each times a number that is looked for", Machine, model::basis).cite(LEAST)
+    Entry::run("NonlinearModelFit[data: FitPoints, formula: Formula, letters: List, x: Variable, Weights -> List = {}] -> FittedModel", "the same with the letters named, {a, k}, or with values to begin with, {{a, 1}, {k, 0.5}}, and the variable of the data", Sampled, model::lettered).cite(SCIPY)
+        .cards(&[("The curve and the points", "FitPlot[#]"), ("What is left over", "ResidualPlot[#]")])
+        .examples(&[("Normal[NonlinearModelFit[{{1, 3}, {2, 9}, {3, 19}}, a x^2 + c, {a, c}, x]]", "2. x^2 + 1."), ("NonlinearModelFit[{{0, 5}, {1, 3}, {2, 2}, {3, 1.1}, {4, 0.7}}, amp Exp[-rate u], {{amp, 5}, {rate, 1/2}}, u][\"rate\"]", "Around[0.486789271021351, 0.015170426622]"), ("NonlinearModelFit[{{1, 3}, {2, 9}, {3, 19}}, a x^2 + c, {a}, x]", "refused neither one of the letters")]),
+    Entry::run("LinearModelFit[data: FitPoints, functions: Any = {1, x}, x: Variable = x, IncludeConstantBasis -> Truth = True, Weights -> List = {}] -> FittedModel", "the best sum of these functions of x, each times a number that is looked for", Machine, model::basis).cite(LEAST)
         .cards(&[("The curve and the points", "FitPlot[#]"), ("What is left over", "ResidualPlot[#]")])
         .examples(&[
             ("LinearModelFit[{{0, 1}, {1, 3}, {2, 2}, {3, 0}}, {1, Sin[x]}]", "LinearModelFit[{{0, 1}, {1, 3}, {2, 2}, {3, 0}}, {1, Sin[x]}, x]"), ("ModelValue[LinearModelFit[{{1, 2}, {2, 3}, {3, 5}}], \"b\"]", "Around[1.5, 0.28867513459481287]"),
@@ -105,7 +108,7 @@ pub const AREA: Area = Area::new("fits", "Curves through data", &[
         .examples(&[("robust line (1,2),(2,4),(3,5),(4,8),(5,10),(6,30)", "RobustLine[{{1, 2}, {2, 4}, {3, 5}, {4, 8}, {5, 10}, {6, 30}}]"), ("Lookup[Last[RobustLine[{{1, 2}, {2, 4}, {3, 5}, {4, 8}, {5, 10}, {6, 30}}]], {\"slope\", \"intercept\"}]", "{2, -0.5}"), ("RobustLine[{{1, 2}, {1, 4}, {1, 5}}]", "refused have no line")]),
     // ---------- what a fit says ----------
     Entry::run("Normal[model: FittedModel] -> Formula", "the formula of the fitted curve with its numbers", Exact, model::formula).cite("the formula is that of the fit").examples(&[("Normal[CurveFit[{{0, 1}, {1, 3}, {2, 5}}]]", "2 x + 1")]),
-    Entry::run("ModelValue[model: FittedModel, name: Text] -> Any", "one figure of a fit by its letter or its name in the table: \"a\", \"RSquared\", \"Scatter\", \"Interval of a\"", Exact, model::value).cite("the figures are those of the fit")
+    Entry::run("ModelValue[model: FittedModel, name: Any] -> Any", "one figure of a fit by its letter or its name in the table: \"a\", \"RSquared\", \"Scatter\", \"Interval of a\", \"ParameterTable\"; with a number or a letter the curve there. m[\"RSquared\"] is the same as ModelValue[m, \"RSquared\"]", Exact, model::value).cite("the figures are those of the fit")
         .examples(&[("ModelValue[CurveFit[{{1, 2}, {2, 3}, {3, 5}}], \"RSquared\"]", "27/28"), ("ModelValue[CurveFit[{{1, 2}, {2, 3}, {3, 5}}], \"slope\"]", "Around[1.5, 0.28867513459481287]"), ("ModelValue[CurveFit[{{1, 2}, {2, 3}, {3, 5}}], \"p\"]", "refused has no figure")]),
     Entry::means("SlopeError[data: FitPoints] -> Any", "the slope of the line of best fit with its standard error behind ±", "ModelValue[CurveFit[data], \"slope\"]").cite(LEAST)
         .cards(&[("The line and the points", "FitPlot[data]"), ("95% interval", "SlopeInterval[data]")])

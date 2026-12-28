@@ -37,6 +37,17 @@ pub(super) fn unit_step(cx: &mut Cx, a: &[Expr]) -> R {
     let on = Expr::fn2(sym::GREATER_EQUAL, a[0].clone(), zero());
     Ok(cx.decide(&on).map_or(Out::Same, |on| Out::Done((on as i64).into())))
 }
+/// `Sin[x]/x`, and 1 at 0, so that everything that knows pieces works with it.
+pub(super) fn sinc(cx: &mut Cx, a: &[Expr]) -> R {
+    let x = &a[0];
+    let share = Expr::fn2(sym::TIMES, Expr::call("Sin", vec![x.clone()]), Expr::fn2(sym::POWER, x.clone(), Expr::from(-1)));
+    let off = Expr::fn2(sym::UNEQUAL, x.clone(), zero());
+    Ok(match cx.decide(&off) {
+        Some(true) => Out::Eval(share),
+        Some(false) => Out::Done(if x.flags() & flag::INEXACT == 0 { 1.into() } else { Expr::real(1.0) }),
+        None => Out::Eval(Expr::call("Piecewise", vec![Expr::list(vec![Expr::list(vec![share, off])]), 1.into()])),
+    })
+}
 fn zero() -> Expr {
     Expr::from(0)
 }

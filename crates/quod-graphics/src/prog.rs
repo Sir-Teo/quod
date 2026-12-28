@@ -390,16 +390,19 @@ impl Prog {
     }
     pub fn with(e: &Expr, vars: &[Expr], aid: &Aid) -> Result<Prog, String> {
         let mut c = Compiler { vars, ext: &aid.ext, help: aid.help.as_deref(), p: Prog { ops: vec![], ext: aid.ext.clone(), points: vec![], sure: true, notes: vec![] }, seen: HashMap::new(), depth: 0, asked: 0 };
-        let r = c.go(&real_form(e)?)?;
+        // Abs[Gamma[1/2 + I x]] has no parts that this can name, and still a value at every point
+        let r = match real_form(e) { Ok(f) => c.go(&f)?, Err(why) => c.other(e).ok_or(why)? };
         // the answer is always the last instruction
         if r + 1 != c.p.ops.len() {
             c.p.ops.push(c.p.ops[r]);
         }
         Ok(c.p)
     }
-    /// A work limit meant for formulas of ordinary size, cut down for a very long one.
+    /// A work limit meant for formulas of ordinary size, cut down for a very long one: its bounds are wide as well, so that
+    /// much work would find little. The response of a filter with 41 weights has 1000 operations.
     pub(crate) fn allow(&self, max: usize) -> usize {
-        max.min(max * 200 / self.ops.len().max(1))
+        let short = |max: usize| max.min(max * 200 / self.ops.len().max(1));
+        short(short(max)).max(max.min(1000))
     }
     pub fn run<T: Val, const N: usize>(&self, x: &[J<T, N>], buf: &mut Vec<J<T, N>>) -> J<T, N> {
         buf.clear();
@@ -496,7 +499,9 @@ impl Compiler<'_> {
     fn other(&mut self, e: &Expr) -> Option<usize> {
         let by = self.help.filter(|_| !e.is_number() && e.as_str().is_none() && !e.is_list() && self.asked < 40)?;
         self.asked += 1;
-        if let Some(i) = by.formula(e, self.vars).filter(|f| f != e).and_then(|f| self.go(&f).ok()) { return Some(i) }
+        // The parts of a complex formula have no real values, though its size has them
+        let complex = |f: &Expr| f.any(&mut |t| matches!(t.as_sym().map(|s| s.name()), Some("I" | "Complex")));
+        if let Some(i) = by.formula(e, self.vars).filter(|f| f != e && !complex(f)).and_then(|f| self.go(&f).ok()) { return Some(i) }
         let f = by.points(e, self.vars)?;
         self.p.sure = false;
         self.p.points.push(f);

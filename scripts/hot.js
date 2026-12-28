@@ -49,8 +49,8 @@ const ASK = [...TYPED, ...LATER, ...NOTEBOOKS, ...SETS.flatMap(f => fs.readFileS
 // few others use. The ones that are typed above are all answered without it, and so are the notebooks.
 const SPARED = 0.08;
 
-// As web/worker.js says who asks: the date, the language and the time
-const HEAD = '2026-12-31 en-GB 1798711200';
+// As web/worker.js and web/notebook.js say who asks: the date, the language and the time
+const HEAD = '2026-12-31 en-GB 1798711200', CELL = '2026-12-31 en-GB - 20'; // a notebook says how long a cell may take
 
 /** The exports of a module; `seen` hears the names of the packs that are read. */
 async function load(module, seen = () => {}) {
@@ -94,7 +94,7 @@ function ask(w, q) {
     core({ do: 'runall' });
     for (let a; !(a = core({ do: 'next' })).done;) {
       if (a.reset) w.quod_reset();
-      const answer = a.reset ? null : call('quod_answer', `${HEAD}\n${a.ask}`);
+      const answer = a.reset ? null : call('quod_answer', `${CELL}\n${a.ask}`);
       all.push(answer);
       core({ do: 'reply', answer });
     }

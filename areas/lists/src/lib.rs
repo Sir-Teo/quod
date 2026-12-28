@@ -247,7 +247,7 @@ pub const AREA: Area = Area::new("lists", "Lists and associations", &[
     Entry::known("ArrayReshape[list: List, sizes: List] -> List", "the elements in rows of a given length").ask(&["reshape {list} to {sizes}"]).examples(&[("ArrayReshape[{1, 2, 3, 4, 5, 6}, {2, 3}]", "{{1, 2, 3}, {4, 5, 6}}")]),
     Entry::planned("ArrayResample[array: List, sizes: List] -> List", "brought to another size, with values between the given ones"),
     Entry::run("ArrayRules[array: List] -> List", "places and values of everything that is not 0", Exact, work::array_rules).cite("definition").examples(&[("ArrayRules[{{0, 5}, {7, 0}}]", "{{1, 2} -> 5, {2, 1} -> 7, {_, _} -> 0}"), ("ArrayRules[{0, 3}]", "{{2} -> 3, {_} -> 0}"), ("ArrayRules[{{1, 2}, {3}}]", "refused same length")]),
-    Entry::planned("Band[start: List, end: Any = 0] -> Any", "the places along a diagonal, for sparse arrays"),
+    Entry::known("Band[start: List, end: Any = 0] -> Any", "the places along a diagonal, for the rules of SparseArray").examples(&[("SparseArray[Band[{1, 2}] -> 1, {2, 3}]", "{{0, 1, 0}, {0, 0, 1}}")]),
     Entry::planned("NearestFunction[points: List] -> Any", "points prepared for finding the nearest"),
     // ---------- associations ----------
     Entry::known("AssociationThread[keys: List, values: List] -> Any", "keys with their values, from two lists").examples(&[("AssociationThread[{\"a\", \"b\"}, {1, 2}]", "<|\"a\" -> 1, \"b\" -> 2|>")]),

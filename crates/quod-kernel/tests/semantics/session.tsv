@@ -27,7 +27,7 @@ context_plus		"System`"	Context[Plus]
 context_begin		{"a`","Global`"}	Begin["a`"];p=Context[]	End[]	{p,Context[]}
 context_private		{1,x}	Begin["a`"]	x=1	End[]	{a`x,x}
 package1		{3,h}	BeginPackage["b`"]	g::usage="g adds one"	Begin["`Private`"]	h=1	g[x_]:=x+h	End[]	EndPackage[]	{g[2],h}
-names1		{"Sinh"}	Names["Sin@"]
+names1		{"Sinc", "Sinh"}	Names["Sin@"]
 reap_catch		{Null,{{1}}}	Reap[Catch[Reap[Sow[1,b];Throw[Null],a]],b]
 names_user		{"zzfirst","zzsecond"}	zzfirst=1;zzsecond=2;Names["zz*"]
 begin_bad		REFUSED	Begin["a"]

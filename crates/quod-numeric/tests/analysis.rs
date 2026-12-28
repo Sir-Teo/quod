@@ -181,6 +181,29 @@ fn integrals() {
     close(v.value, 1e-5 * ((2e5f64 / 3.0).atan() + (1e5f64 / 3.0).atan()), 1e-13);
     assert!(v.bounds.is_some());
 }
+/// The figures are those of mpmath: quadosc, and for x^(-1/10) Gamma[9/10] Sin[9 Pi/20].
+#[test]
+fn waves_that_fade() {
+    let q = |e: &str, a: &str, b: &str| ask::fading_wave(&w(e), &w("x"), &w(a), &w(b));
+    for (e, a, b, want) in [
+        ("Sin[x]/x", "0", "Infinity", PI / 2.0),
+        ("Sin[x]/x", "-Infinity", "Infinity", PI),
+        ("Sin[3 x/2]/x", "0", "Infinity", PI / 2.0),
+        ("Cos[x]/(1+x^2)", "0", "Infinity", 0.5778636748954609),
+        ("Sin[x]/x^(1/10)", "0", "Infinity", 1.0554721095085663),
+        ("x Sin[2 x+1]/(x^2+4)", "1", "Infinity", -0.12222665789060681),
+        ("(Sin[x]-x Cos[x])/x^2", "1", "Infinity", 0.8414709848078965),
+        ("Sin[x]^3/x", "0", "Infinity", PI / 4.0),
+        ("Cos[x-1]/Sqrt[x^2+1]", "-Infinity", "Infinity", 0.4549609496165858),
+    ] {
+        let v = q(e, a, b).unwrap_or_else(|| panic!("{e} is no wave")).unwrap();
+        assert!((v.value - want).abs() <= v.error.max(1e-13) && v.error < 1e-9, "{e}: {} ± {:e}, not {want}", v.value, v.error);
+    }
+    // No end, a part that is no wave, two lengths, a bump far out, a wave that grows
+    for e in ["Sin[x]", "Sin[x] (1+1/x)", "Sin[x]/x+1/x^2", "Sin[x]^2/x", "Sin[x]/x+Sin[2 x]/x", "Sin[x] (1/x+Exp[-(x-100000)^2])", "x Sin[x]", "Sin[x^2]"] {
+        assert!(!matches!(q(e, "1", "Infinity"), Some(Ok(_))), "{e}: {:?}", q(e, "1", "Infinity"));
+    }
+}
 #[test]
 fn fourier() {
     for n in [1usize, 2, 3, 7, 8, 12, 64, 97, 100, 1000] {

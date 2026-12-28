@@ -489,19 +489,57 @@ impl Int {
         r
     }
     pub fn gcd(&self, o: &Int) -> Int {
+        self.gcd_while(o, |_| true).expect("nothing stops it")
+    }
+    /// Lehmer's method: about thirty of Euclid's divisions are found from the first digits of both numbers alone, and then
+    /// done at once.
+    fn gcd_while(&self, o: &Int, go: fn(u64) -> bool) -> Option<Int> {
         let (mut a, mut b) = (self.abs(), o.abs());
-        while !b.is_zero() {
-            if let (Some(mut x), Some(mut y)) = (a.to_u64(), b.to_u64()) {
-                while y != 0 {
-                    (x, y) = (y, x % y);
-                }
-                return Int::from(x);
-            }
-            let r = a.divrem(&b).1;
-            a = b;
-            b = r;
+        if a < b {
+            std::mem::swap(&mut a, &mut b);
         }
-        a
+        while b.to_u64().is_none() {
+            let cost = b.bits() as u64 / 64;
+            // Each of the two new numbers takes two long products per digit
+            if !go(16 + 12 * cost) {
+                return None;
+            }
+            let down = a.bits() as usize - 62;
+            let top = |x: &Int| x.shr(down).to_i64().expect("62 digits");
+            // a is now p a + q b, and b is r a + s b
+            let ((mut x, mut y), (mut p, mut q, mut r, mut s)) = ((top(&a), top(&b)), (1i64, 0i64, 0i64, 1i64));
+            // Both ways of rounding must lead to the same quotient
+            while y + r != 0 && y + s != 0 && (x + p) / (y + r) == (x + q) / (y + s) {
+                let k = (x + p) / (y + r);
+                (p, q, r, s) = (r, s, p - k * r, q - k * s);
+                (x, y) = (y, x - k * y);
+            }
+            (a, b) = if q == 0 {
+                let rest = if go(cost * (1 + a.len() as u64 - b.len() as u64)) { a.divrem(&b).1 } else { return None };
+                (b, rest)
+            } else {
+                let (u, v) = (a.limbs(), b.limbs());
+                let both = |p: i64, q: i64| {
+                    let mut over = 0i128;
+                    Int::from_limbs((0..u.len()).map(|k| {
+                        over += p as i128 * u[k] as i128 + q as i128 * v.get(k).copied().unwrap_or(0) as i128;
+                        let digit = over as u64;
+                        over >>= 64;
+                        digit
+                    }).collect())
+                };
+                (both(p, q), both(r, s))
+            };
+        }
+        let mut x = b.to_u64().expect("the loop ends there");
+        if x == 0 {
+            return Some(a);
+        }
+        let mut y = a.to_u64().unwrap_or_else(|| a.divrem(&b).1.to_u64().expect("smaller than b"));
+        while y != 0 {
+            (x, y) = (y, x % y);
+        }
+        Some(Int::from(x))
     }
     pub fn lcm(&self, o: &Int) -> Int {
         if self.is_zero() || o.is_zero() {
@@ -609,15 +647,7 @@ impl Int {
     }
     /// `gcd`, or `None` when the budget does not allow it.
     pub fn try_gcd(&self, o: &Int) -> Option<Int> {
-        let (mut a, mut b) = (self.abs(), o.abs());
-        while b.to_u64().is_none() {
-            if !crate::work::spend(16 + b.bits() as u64 / 64) {
-                return None;
-            }
-            let r = a.try_divrem(&b)?.1;
-            a = std::mem::replace(&mut b, r);
-        }
-        Some(a.gcd(&b))
+        self.gcd_while(o, crate::work::spend)
     }
     /// `divrem`, or `None` when the budget is gone.
     pub fn try_divrem(&self, o: &Int) -> Option<(Int, Int)> {
@@ -933,6 +963,30 @@ mod tests {
             assert_eq!(&(&q * &b) + &r, a);
             assert!(r.abs() < b.abs());
         }
+    }
+    #[test]
+    fn gcd_is_euclids() {
+        let euclid = |a: &Int, b: &Int| {
+            let (mut a, mut b) = (a.abs(), b.abs());
+            while !b.is_zero() {
+                (a, b) = (b.clone(), a.divrem(&b).1);
+            }
+            a
+        };
+        let mut s = 987654321;
+        for i in 0..3000 {
+            let (a, b, c) = (random(&mut s, 1 + i % 12), random(&mut s, 1 + i / 12 % 9), random(&mut s, 1 + i % 5));
+            for (a, b) in [(&a * &c, &b * &c), (a.clone(), b.clone()), (&a * &c + Int::ONE, a.clone()), (&a * &a, &a * &(&a + &Int::ONE))] {
+                assert_eq!(a.gcd(&b), euclid(&a, &b), "{a} {b}");
+            }
+        }
+        // Neighbours in Fibonacci's row need the most divisions
+        let (mut a, mut b) = (Int::ONE, Int::ONE);
+        for _ in 0..5000 {
+            (a, b) = (&a + &b, a);
+        }
+        assert_eq!((&a * &b).gcd(&(&b * &b)), b);
+        assert!(a.gcd(&b).is_one() && a.gcd(&Int::ZERO) == a && Int::ZERO.gcd(&-a.clone()) == a);
     }
     #[test]
     fn metered_forms_agree() {

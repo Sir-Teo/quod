@@ -93,7 +93,7 @@ pub struct Study {
 impl Func {
     pub fn new(e: &Expr, x: &Expr, ext: &Aid) -> Result<Func, String> {
         let vars = std::slice::from_ref(x);
-        let e = &real_form(e)?;
+        let e = &real_form(e).unwrap_or_else(|_| e.clone());
         let f = Prog::with(e, vars, ext)?;
         let (n, d) = fraction(e);
         let parts = if d.is_int(1) { None } else { Some((Prog::with(&n, vars, ext)?, Prog::with(&d, vars, ext)?, n, d)) };

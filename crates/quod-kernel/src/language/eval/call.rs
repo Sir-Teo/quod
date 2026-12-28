@@ -89,16 +89,20 @@ impl Kernel {
                 }
             }
             if let (Ok(Out::Same), Some(f)) = (&out, numeric) {
-                match machine(f, a) {
+                let near = machine(f, a);
+                match near {
                     Machine::Value(y) => {
                         self.cx.used = self.cx.machine.clone();
                         out = Ok(Out::Done(Expr::real(y)));
                     }
-                    Machine::Small => out = arith::small(&Cx::bare()),
-                    // Numbers with as many digits as were typed, and complex ones.
-                    Machine::Nothing if a.iter().any(|x| x.flags() & flag::INEXACT != 0) && a.iter().all(|x| x.bloom() == 0 && !x.is_list()) => {
+                    // Numbers with as many digits as were typed, complex ones, and what is too close to 0 for a machine number.
+                    Machine::Small | Machine::Nothing if a.iter().any(|x| x.flags() & flag::INEXACT != 0) && a.iter().all(|x| x.bloom() == 0 && !x.is_list()) => {
                         out = self.lend(base, |cx, a| Ok(digits::inexact(cx, &Expr::of(h, a.to_vec()))?.map_or(Out::Same, |c| Out::Done(c.expr()))));
+                        if let (Machine::Small, Ok(Out::Same)) = (near, &out) {
+                            out = arith::small(&Cx::bare());
+                        }
                     }
+                    Machine::Small => out = arith::small(&Cx::bare()),
                     Machine::Nothing => {}
                 }
             }

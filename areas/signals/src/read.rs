@@ -96,7 +96,8 @@ pub fn type_of(t: &str) -> Option<Expr> { pick(t, TYPES) }
 pub fn kind_of(t: &str) -> Option<Expr> { pick(t, KINDS) }
 pub fn is_type(e: &Expr) -> bool { e.as_str().is_some_and(|t| TYPES.iter().any(|n| n.0 == t)) }
 pub fn is_kind(e: &Expr) -> bool { e.as_str().is_some_and(|t| KINDS.iter().any(|n| n.0 == t)) }
-fn is_hertz(e: &Expr) -> bool { e.head_name() == Some("Quantity") && per_second(e).is_some_and(|f| f > 0.0) }
+/// A number is one in hertz, as the rate is.
+fn is_hertz(e: &Expr) -> bool { per_second(e).is_some_and(|f| f > 0.0) }
 pub fn is_edges(e: &Expr) -> bool {
     is_hertz(e) || e.is_list() && e.len() == 2 && e.args().iter().all(is_hertz) && per_second(&e.args()[0]) < per_second(&e.args()[1])
 }
