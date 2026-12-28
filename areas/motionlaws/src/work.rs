@@ -149,6 +149,11 @@ pub fn neat(cx: &mut Cx, e: Expr) -> R<Expr> {
     if back.is_empty() { return Ok(v) }
     cx.value(&swap(&v, &back))
 }
+/// Is this 0? Numbers at some places say no at once, and only algebra says yes.
+fn nothing(cx: &mut Cx, e: Expr) -> R<bool> {
+    if zero_at_places(cx, &lettered(&e).0) == Some(false) { return Ok(false) }
+    Ok(wide(cx, e.clone())?.as_i64() == Some(0) || neat(cx, e)?.as_i64() == Some(0))
+}
 fn wide(cx: &mut Cx, e: Expr) -> R<Expr> {
     cx.value(&call("Expand", vec![e]))
 }
@@ -219,18 +224,21 @@ fn left(cx: &mut Cx, s: &System, k: usize) -> R<(Expr, Expr)> {
     }
     let mut all = vec![rate, minus(push)];
     if let Some(f) = &s.friction { all.push(d(cx, f, &v)?) }
-    let all = neat(cx, plus(all))?;
-    stripped(cx, s, all)
+    let all = cx.value(&plus(all))?;
+    // Mostly the fixed factor stands there before anything is made short, which saves half of the work
+    if let Some(v) = stripped(cx, s, &all)? { return Ok(v) }
+    let all = neat(cx, all)?;
+    Ok(stripped(cx, s, &all)?.unwrap_or((all, Expr::from(1))))
 }
 /// A fixed factor in front of everything, such as m l, is taken away: masses and lengths are not 0.
-fn stripped(cx: &mut Cx, s: &System, e: Expr) -> R<(Expr, Expr)> {
-    let (plain, _, back) = lettered(&e);
+fn stripped(cx: &mut Cx, s: &System, e: &Expr) -> R<Option<(Expr, Expr)>> {
+    let (plain, _, back) = lettered(e);
     let f = swap(&cx.value(&call("Factor", vec![plain]))?, &back);
-    let Some(a) = f.args_of("Times") else { return Ok((e, Expr::from(1))) };
+    let Some(a) = f.args_of("Times") else { return Ok(None) };
     let (fixed, rest): (Vec<Expr>, Vec<Expr>) = a.iter().cloned().partition(|x| !x.contains(&s.t));
-    if fixed.is_empty() || rest.is_empty() { return Ok((e, Expr::from(1))) }
+    if rest.is_empty() || fixed.iter().all(|x| x.is_number()) { return Ok(None) }
     let by = times(fixed);
-    Ok((neat(cx, times(vec![e, power(by.clone(), Expr::from(-1))]))?, by))
+    Ok(Some((neat(cx, times(rest))?, by)))
 }
 /// The same equations on another way, compared in numbers at some places. Where all masses are points that is Newton's: every
 /// force along each way that is open. Otherwise it is the energy: along the equations it may only change as L and friction say.
@@ -287,16 +295,22 @@ pub fn accelerations(cx: &mut Cx, a: &[Expr]) -> R {
     for k in 0..s.n() {
         let (e, _) = left(cx, &s, k)?;
         let mut row = vec![];
-        for a in &acc { let x = d(cx, &e, a)?; row.push(neat(cx, x)?) }
+        for a in &acc { let x = d(cx, &e, a)?; row.push(cx.value(&x)?) }
         m.push(row);
-        r.push(neat(cx, swap(&e, &zero))?);
+        r.push(cx.value(&swap(&e, &zero))?);
     }
-    let det = if s.n() == 1 { m[0][0].clone() } else { neat(cx, plus(vec![times(vec![m[0][0].clone(), m[1][1].clone()]), minus(times(vec![m[0][1].clone(), m[1][0].clone()]))]))? };
-    if det.as_i64() == Some(0) { return cx.refuse(No::Undefined, "These coordinates depend on each other: the equations do not settle the accelerations") }
+    let det = if s.n() == 1 { m[0][0].clone() } else { plus(vec![times(vec![m[0][0].clone(), m[1][1].clone()]), minus(times(vec![m[0][1].clone(), m[1][0].clone()]))]) };
+    if nothing(cx, det.clone())? { return cx.refuse(No::Undefined, "These coordinates depend on each other: the equations do not settle the accelerations") }
     let up = if s.n() == 1 { vec![minus(r[0].clone())] } else { vec![plus(vec![times(vec![m[0][1].clone(), r[1].clone()]), minus(times(vec![m[1][1].clone(), r[0].clone()]))]), plus(vec![times(vec![m[1][0].clone(), r[0].clone()]), minus(times(vec![m[0][0].clone(), r[1].clone()]))])] };
     s.told(cx);
     let mut v = vec![];
-    for (q, u) in acc.into_iter().zip(up) { let x = neat(cx, times(vec![u, power(det.clone(), Expr::from(-1))]))?; v.push(call("Equal", vec![q, x])) }
+    for (q, u) in acc.into_iter().zip(up) {
+        let x = times(vec![u, power(det.clone(), Expr::from(-1))]);
+        // Two joined equations as one fraction whose common factors are gone. A search for the shortest form took most of the time and
+        // came back with angles twice as large, which nobody finds in a book
+        let x = if s.n() == 1 { neat(cx, x)? } else { let (plain, _, back) = lettered(&x); let f = cx.value(&call("Factor", vec![plain]))?; cx.value(&swap(&f, &back))? };
+        v.push(call("Equal", vec![q, x]))
+    }
     Ok(Out::Done(list(v)))
 }
 
@@ -434,19 +448,18 @@ pub fn kept(cx: &mut Cx, a: &[Expr]) -> R {
     if s.friction.is_none() {
         for k in 0..s.n() {
             let push = d(cx, &s.l, &dot(&s.q[k], 0, &s.t))?;
-            if neat(cx, push)?.as_i64() == Some(0) { found.push((format!("momentum of {}", s.q[k]), p[k].clone())) }
+            if nothing(cx, push)? { found.push((format!("momentum of {}", s.q[k]), p[k].clone())) }
         }
         // All coordinates moved by the same amount change nothing: the momenta together are kept
         if s.n() > 1 && found.is_empty() {
             let mut all = vec![];
             for q in s.at(0) { all.push(d(cx, &s.l, &q)?) }
-            if neat(cx, plus(all))?.as_i64() == Some(0) { let e = neat(cx, plus(p.clone()))?; found.push(("all momenta together".into(), e)) }
+            if nothing(cx, plus(all))? { let e = neat(cx, plus(p.clone()))?; found.push(("all momenta together".into(), e)) }
         }
         if !s.driven() {
             let h = plus(p.iter().zip(&v).map(|(p, v)| times(vec![p.clone(), v.clone()])).chain([minus(s.l.clone())]).collect());
-            let h = neat(cx, h)?;
-            let energy = match &s.tv { Some((kin, pot)) => { let e = neat(cx, plus(vec![h.clone(), minus(kin.clone()), minus(pot.clone())]))?; e.as_i64() == Some(0) } None => true };
-            let h = match &s.tv { Some((kin, pot)) if energy => cx.value(&plus(vec![kin.clone(), pot.clone()]))?, _ => h };
+            let energy = match &s.tv { Some((kin, pot)) => nothing(cx, plus(vec![h.clone(), minus(kin.clone()), minus(pot.clone())]))?, None => true };
+            let h = match &s.tv { Some((kin, pot)) if energy => cx.value(&plus(vec![kin.clone(), pot.clone()]))?, _ => neat(cx, h)? };
             found.insert(0, (if energy { "energy" } else { "the function of Jacobi, which is not the energy" }.into(), h));
             if !energy { cx.note("The energy itself is not kept: what keeps the thing turning puts energy in and takes it out") }
         }

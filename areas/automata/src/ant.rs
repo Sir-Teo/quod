@@ -47,7 +47,10 @@ pub fn at(cx: &mut Cx, a: &[Expr]) -> R {
     let ant = walk(turns, t);
     // The picture does not become smaller than 21 squares, so that the first steps can be followed
     let b = ant.floor.keys().chain([&ant.at]).fold([-10, -10, 10, 10], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
-    let mut p = Picture::new([b[0] as f64 - 0.5, b[2] as f64 + 0.5], [b[1] as f64 - 0.5, b[3] as f64 + 0.5]);
+    // Always as high as wide, so that nothing below jumps while it plays
+    let half = (b[2] - b[0]).max(b[3] - b[1]) as f64 / 2.0 + 0.5;
+    let [across, up] = [(b[0] + b[2]) as f64 / 2.0, (b[1] + b[3]) as f64 / 2.0].map(|m| [m - half, m + half]);
+    let mut p = Picture::new(across, up);
     let shades = ["ink", "series1", "series2", "series3", "series4", "series5", "series6", "series7", "series8", "dim", "tint1"];
     let mut dark: Vec<(&(i32, i32), &u8)> = ant.floor.iter().filter(|c| *c.1 > 0).collect();
     dark.sort_unstable();

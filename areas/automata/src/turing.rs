@@ -171,7 +171,7 @@ pub fn at(cx: &mut Cx, a: &[Expr]) -> R {
         let square = [[x, 0.0], [x + 1.0, 0.0], [x + 1.0, 1.0], [x, 1.0], [x, 0.0]];
         if left + k == place { p = p.area(square[..4].iter().copied(), "tint1") }
         p = p.line(square, "dim", 1.0);
-        if c != '_' { p = p.text([x + 0.5, 0.5], c.to_string(), if c == m.blank { "dim" } else { "ink" }, 0) }
+        if c != '_' { p = p.text([x + 0.5, 0.24], c.to_string(), if c == m.blank { "dim" } else { "ink" }, 0) }
     }
     let x = (place - left) as f64 + 0.5;
     p = p.area([[x, 1.1], [x - 0.35, 1.7], [x + 0.35, 1.7]], "series1").text([x, 2.3], r.state(), "ink", 0);

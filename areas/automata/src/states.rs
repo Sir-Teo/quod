@@ -93,7 +93,9 @@ fn picture(v: &Arrows, first: Option<&str>, ends: &[&str], now: &[&str]) -> Pict
     let big = if n < 3 { 1.4 } else { 0.55 * n as f64 };
     let place = |k: usize| -> [f64; 2] { let w = std::f64::consts::PI * (1.0 - 2.0 * k as f64 / n as f64); if n == 1 { [0.0, 0.0] } else { [big * w.cos(), big * w.sin()] } };
     let side = big + 1.9;
-    let mut p = Picture::new([-side, side], [-side.min(big + 1.6), side.min(big + 1.6)]);
+    let mut p = Picture::new([-side, side], if n == 2 { [-1.1, 1.1] } else { [-big - 1.6, big + 1.6] });
+    // A text stands on its point, so it goes down by half of its height
+    let low = 0.022 * side;
     let r = 0.42;
     let head = |p: Picture, at: [f64; 2], d: [f64; 2]| p.area([at, [at[0] - 0.24 * d[0] - 0.1 * d[1], at[1] - 0.24 * d[1] + 0.1 * d[0]], [at[0] - 0.24 * d[0] + 0.1 * d[1], at[1] - 0.24 * d[1] - 0.1 * d[0]]], "ink");
     // All signs between the same two states stand on one arrow
@@ -113,7 +115,7 @@ fn picture(v: &Arrows, first: Option<&str>, ends: &[&str], now: &[&str]) -> Pict
             let d = [q[24][0] - q[23][0], q[24][1] - q[23][1]];
             let m = d[0].hypot(d[1]);
             p = head(p.line(q.iter().copied(), "ink", 1.3), q[24], [d[0] / m, d[1] / m]);
-            if !text.is_empty() { p = p.text([c[0] + 0.72 * u[0], c[1] + 0.72 * u[1]], text, "ink", 0) }
+            if !text.is_empty() { p = p.text([c[0] + 0.72 * u[0], c[1] + 0.72 * u[1] - low], text, "ink", 0) }
             continue;
         }
         let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
@@ -129,12 +131,12 @@ fn picture(v: &Arrows, first: Option<&str>, ends: &[&str], now: &[&str]) -> Pict
         let m = d[0].hypot(d[1]).max(1e-9);
         let c = q(0.5);
         p = head(p.line(v.iter().copied(), "ink", 1.3), v[24], [d[0] / m, d[1] / m]);
-        if !text.is_empty() { p = p.text([c[0] + 0.24 * w[0], c[1] + 0.24 * w[1]], text, "ink", 0) }
+        if !text.is_empty() { p = p.text([c[0] + 0.24 * w[0], c[1] + 0.24 * w[1] - low], text, "ink", 0) }
     }
     for (k, t) in s.iter().enumerate() {
         let a = place(k);
         if now.contains(t) { p = p.disc(a, r, "tint2") }
-        p = p.circle(a, r, "ink", if now.contains(t) { 2.6 } else { 1.3 }).text(a, *t, "ink", 0);
+        p = p.circle(a, r, "ink", if now.contains(t) { 2.6 } else { 1.3 }).text([a[0], a[1] - low], *t, "ink", 0);
         if ends.contains(t) { p = p.circle(a, r - 0.08, "ink", 1.3) }
         if first == Some(t) { let l = if n == 1 { a[0] - 1.1 } else { a[0] - 1.0 }; p = head(p.line([[l, a[1]], [a[0] - r, a[1]]], "ink", 1.3), [a[0] - r, a[1]], [1.0, 0.0]) }
     }
