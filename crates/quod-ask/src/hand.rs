@@ -64,7 +64,7 @@ impl Help for Hand {
             Expr::sym(&format!("\u{1}f{k}"))
         }), &mut |t| t);
         for (i, t) in kept.into_inner().into_iter().enumerate() {
-            k.answer(&Expr::call("Set", vec![Expr::sym(&format!("\u{1}f{i}")), t]), limits());
+            _ = k.answer(&Expr::call("Set", vec![Expr::sym(&format!("\u{1}f{i}")), t]), limits());
         }
         let (k, end) = (Mutex::new(k), after(POINTS));
         let f = move |x: &[f64]| {

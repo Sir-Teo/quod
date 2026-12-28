@@ -123,8 +123,9 @@ pub fn points(e: &Expr, vars: &[Expr]) -> Option<std::sync::Arc<dyn Fn(&[f64]) -
 fn the_size_of_a_sum_of_waves() {
     let e = quod_expr::parse("Abs[1 + E^(2 I x) + E^(-2 I x/3)/2]").unwrap();
     let f = points(&e, &[Expr::sym("x")]).unwrap();
-    let (x, i) = (0.7, c64(0.0, 1.0));
-    let want = (c64(1.0, 0.0) + (i * c64(2.0 * x, 0.0)).exp() + (i * c64(-2.0 * x / 3.0, 0.0)).exp() * c64(0.5, 0.0)).norm();
+    let x = 0.7;
+    let (a, b) = (2.0 * x, -2.0 * x / 3.0);
+    let want = (1.0 + a.cos() + b.cos() / 2.0).hypot(a.sin() + b.sin() / 2.0);
     assert!((f(&[x]) - want).abs() < 1e-14);
     assert!(points(&quod_expr::parse("E^(I x)").unwrap(), &[Expr::sym("x")]).unwrap()(&[x]).is_nan());
 }

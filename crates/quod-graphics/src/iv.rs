@@ -178,12 +178,16 @@ impl Iv {
     pub fn mul(self, o: Iv) -> Iv {
         let (d, c) = self.both(o);
         if d == Def::Nowhere { return Iv::NONE }
-        let (mut lo, mut hi) = (INF, -INF);
-        for (a, b) in [(self.lo, o.lo), (self.lo, o.hi), (self.hi, o.lo), (self.hi, o.hi)] {
-            lo = lo.min(mul_dn(a, b));
-            hi = hi.max(mul_up(a, b));
-        }
-        Iv::new(lo, hi).tag(d, c)
+        // The signs say which ends make the smallest and the largest product. A plot of a long sum spends most of its time here
+        let up = |i: Iv| if i.hi <= 0.0 { (-i.hi, -i.lo, true) } else { (i.lo, i.hi, false) };
+        let ((al, ah, m), (bl, bh, n)) = (up(self), up(o));
+        let (lo, hi) = match (al >= 0.0, bl >= 0.0) {
+            (true, true) => (mul_dn(al, bl), mul_up(ah, bh)),
+            (true, false) => (mul_dn(ah, bl), mul_up(ah, bh)),
+            (false, true) => (mul_dn(al, bh), mul_up(ah, bh)),
+            (false, false) => (mul_dn(al, bh).min(mul_dn(ah, bl)), mul_up(al, bl).max(mul_up(ah, bh))),
+        };
+        if m == n { Iv::new(lo, hi) } else { Iv::new(-hi, -lo) }.tag(d, c)
     }
     pub fn div(self, o: Iv) -> Iv {
         let (d, c) = self.both(o);
@@ -515,4 +519,22 @@ pub fn digamma(mut x: f64) -> f64 {
     }
     let y = 1.0 / (x * x);
     s + x.ln() - 0.5 / x - y * (1.0 / 12.0 - y * (1.0 / 120.0 - y * (1.0 / 252.0 - y * (1.0 / 240.0 - y / 132.0))))
+}
+
+#[test]
+fn a_product_has_the_extremes_of_the_four_corners() {
+    let ends = [-INF, -3.1, -1.0, -1e-200, 0.0, 1e-300, 0.1, 1.0, 7.3, 1e200, INF];
+    for (i, &al) in ends.iter().enumerate() {
+        for &ah in &ends[i..] {
+            for (j, &bl) in ends.iter().enumerate() {
+                for &bh in &ends[j..] {
+                    let corners = [(al, bl), (al, bh), (ah, bl), (ah, bh)];
+                    let lo = corners.iter().map(|c| mul_dn(c.0, c.1)).fold(INF, f64::min);
+                    let hi = corners.iter().map(|c| mul_up(c.0, c.1)).fold(-INF, f64::max);
+                    let p = Iv::new(al, ah).mul(Iv::new(bl, bh));
+                    assert!(p.lo == lo && p.hi == hi, "[{al}, {ah}] [{bl}, {bh}]: {p:?}, not {lo} {hi}");
+                }
+            }
+        }
+    }
 }

@@ -21,7 +21,7 @@ impl Rat {
     }
     /// `n/d` in lowest terms already, which the caller has to know: finding it out is most of the work for long numbers.
     pub fn coprime(n: Int, d: Int) -> Rat {
-        debug_assert!(!d.is_zero() && n.gcd(&d).is_one(), "a common divisor");
+        debug_assert!(!d.is_zero() && (d.bits() > 128 || n.gcd(&d).is_one()), "a common divisor");
         if d.is_neg() { Rat { n: -n, d: -d } } else { Rat { n, d } }
     }
     /// `new`, charged to the meter as it goes. `None` when the budget is gone: see `Int::try_mul`.
