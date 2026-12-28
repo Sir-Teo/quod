@@ -535,7 +535,7 @@ function look() {
   });
   await test('documentation: a parent taps through the examples, 420 px, light', async () => {
     const d = await open(420, 'light', { reducedMotion: 'reduce' }, 'docs/examples.html');
-    const all = [...new Set(await d.$$eval('.topics a', as => as.map(a => a.href.split('#')[0])))];
+    const all = [...new Set(await d.$$eval('.entries h3 a', as => as.map(a => a.href)))];
     if (all.length < 20) fault('examples', `${all.length} topics`);
     for (const to of all) {
       await d.goto(to);
@@ -553,10 +553,62 @@ function look() {
     }
     await d.context().close();
   });
+  // Every kind of page at the widths that people have
+  for (const [width, theme] of [[320, 'light'], [768, 'dark'], [1280, 'light']]) await test(`documentation: every kind of page, ${width} px, ${theme}`, async () => {
+    const d = await open(width, theme, {}, 'docs/index.html');
+    for (const at of ['index', 'learn', 'examples', 'names', 'letters', 'kinds', 'rules', 'ref/Integrate', 'ref/Entity', 'guide/maps', 'tutorial/dates', 'examples/equations', 'rule/PowerRule']) {
+      if (!fs.existsSync(path.join(WEB, `docs/${at}.html`))) { fault('documentation', `${at}.html is not there`); continue; }
+      await d.goto(`${home}docs/${at}.html`);
+      await d.waitForSelector('html[data-ready]');
+      await check(d, `docs/${at}.html`);
+      same(`${at}: the head and the parts of the documentation stand in one line each`, await d.evaluate(() => ['.top', '.bar nav'].map(s => new Set([...document.querySelectorAll(`${s} a`)].map(a => { const r = a.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); })).size)).then(v => v.join()), '1,1');
+      await d.$$eval('main details:not(.more)', v => v.slice(0, 4).forEach(n => { n.open = true; }));
+      await d.waitForTimeout(100);
+      await check(d, `docs/${at}.html, opened`);
+    }
+    await d.context().close();
+  });
+  await test('documentation: the search from inside a page, with the keyboard and with a finger', async () => {
+    const d = await open(1280, 'light', {}, 'docs/ref/Sort.html');
+    await d.keyboard.press('/');
+    same('/ goes to the search', await d.evaluate(() => document.activeElement.id), 'find-q');
+    await d.keyboard.type('fact');
+    await d.waitForSelector('#found [aria-selected=true]');
+    await d.keyboard.press('ArrowDown');
+    same('an arrow goes to the second', await d.evaluate(() => document.querySelector('#find-q').getAttribute('aria-activedescendant')), 'found-1');
+    await d.keyboard.press('Enter');
+    await d.waitForURL(u => !u.href.endsWith('Sort.html'));
+    await d.context().close();
+    const f = await open(360, 'light', {}, 'docs/ref/Sort.html');
+    same('waits behind its sign', await f.isVisible('#find-q'), false);
+    await f.tap('#seek');
+    await f.fill('#find-q', 'derivative');
+    await f.waitForSelector('#found [aria-selected=true]');
+    await check(f, 'documentation, search inside a page, 360 px');
+    await f.tap('#found a');
+    await f.waitForURL(u => !u.href.endsWith('Sort.html'));
+    await f.context().close();
+  });
+  await test('documentation: on paper the parts stand below each other', async () => {
+    const d = await open(1280, 'light', {}, 'docs/ref/Sort.html');
+    await d.emulateMedia({ media: 'print' });
+    same('one column', await d.evaluate(() => { const [a, b] = ['.begin', '.text'].map(s => document.querySelector(s).getBoundingClientRect()); return a.left === b.left && b.top >= a.bottom && !document.querySelector('.run, .bar').checkVisibility(); }), true);
+    await d.context().close();
+  });
+  await test('documentation: a link to something that is folded opens it', async () => {
+    const d = await open(1280, 'light', {}, 'docs/names.html#calculus');
+    same('opened', await d.isVisible('#calculus .list a:text-is("Integrate")'), true);
+    await d.context().close();
+  });
   await test('documentation: a page says everything without JavaScript', async () => {
     const c = await browser.newContext({ javaScriptEnabled: false }), d = await c.newPage();
     await d.goto(`${home}docs/ref/Integrate.html`);
     same('answers', await d.locator('.example .out .result').count() > 2, true);
+    await d.goto(`${home}docs/index.html`);
+    await d.click('.ways a[href="names.html"]');
+    await d.click('#calculus summary');
+    await d.click('#calculus a:text-is("Integrate")');
+    await d.waitForURL(/ref\/Integrate/);
     await c.close();
   });
   await test('documentation: a guide, and an example of it that is run', async () => {

@@ -7,6 +7,8 @@ pub struct Topic {
     pub title: &'static str,
     pub sentence: &'static str,
     pub group: &'static str,
+    /// What is in the group, in a line.
+    pub about: &'static str,
     /// Question and answer that it has to have; none for the questions of an author.
     pub questions: Vec<(String, Option<&'static str>)>,
 }
@@ -16,11 +18,14 @@ const MORE: usize = 24;
 
 /// The topics, and what is wrong with their file.
 pub fn all(s: &System) -> (Vec<Topic>, Vec<String>) {
-    let (mut faults, mut group) = (vec![], "");
+    let (mut faults, mut group) = (vec![], ("", ""));
     let mut rows = vec![];
     for l in TOPICS.lines().filter(|l| !l.is_empty()) {
         if let Some(g) = l.strip_prefix("## ") {
-            group = g;
+            group = g.split_once('\t').unwrap_or_else(|| {
+                faults.push(format!("topics.tsv: the group {g} has no line that says what is in it"));
+                (g, "")
+            });
         } else if !l.starts_with("# ") {
             match l.split('\t').collect::<Vec<_>>()[..] { [a, b, c, d] => rows.push((group, a, b, c, d)), _ => faults.push(format!("topics.tsv: {l} has not four parts")) }
         }
@@ -43,7 +48,7 @@ pub fn all(s: &System) -> (Vec<Topic>, Vec<String>) {
         of.push((now, q, want));
     }
     places.iter().zip(&found).filter(|p| *p.1 != 1).for_each(|((a, q), _)| faults.push(format!("topics.tsv: {a} has no question \"{q}\"")));
-    let topics = rows.into_iter().map(|(group, name, title, sentence, from)| {
+    let topics = rows.into_iter().map(|((group, about), name, title, sentence, from)| {
         let mut v: Vec<(String, Option<&'static str>)> = vec![];
         for p in parts(from) {
             if let Some(a) = p.strip_prefix('+') {
@@ -56,7 +61,7 @@ pub fn all(s: &System) -> (Vec<Topic>, Vec<String>) {
             }
             v.extend(of.iter().filter(|q| q.0 == at).map(|q| (q.1.to_string(), Some(q.2))));
         }
-        Topic { name, title, sentence, group, questions: v }
+        Topic { name, title, sentence, group, about, questions: v }
     }).collect();
     (topics, faults)
 }

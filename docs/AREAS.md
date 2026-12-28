@@ -301,13 +301,13 @@ Everybody who knows a subject is welcome, whatever their title. No programming i
 
 - **The sentence.** It has to say to somebody who has never heard the name what comes out. "the area inside a line around these corners" is good; "in the order p" only makes sense behind something else.
 - **The names of the parameters.** They stand in the call and in the details: `corners`, not `l`. The words of a kind say what may stand there, so give a kind of your own two samples.
-- **The first example** is what people see first, before they read. Take the plainest one, and one with a picture if there is one. Then the typical case, then an unusual one. Up to 14 are shown, the first four at once.
+- **The first example** is what people see first, before they read. Take the plainest one, and one with a picture if there is one. Then the typical case, then an unusual one. It stands alone at the top, right under the ways to write a call; the others come below, up to 14 in all, the next three at once.
 - **An option** needs an example that sets it. It goes under Options.
 - **A refusal** needs an example too, `("PolygonArea[{{0, 0}, {1, 1}}]", "refused at least three corners")`. The page shows what the program says, so read whether it helps.
 - **`ask`** gives the part "Ask in words" and the words by which the search finds the page. Think of the word a child would type.
 - **`cite`, `law` and the certainty** fill "How far to trust it" and "What always holds".
 
-A name of the kernel gets its sentence and its examples from its row there. Where the row says too little they stand in `crates/quod-all/src/docs/names.tsv`; its subject is in `subjects.tsv`, and what an option of a picture does in `options.tsv`. Questions for the examples by topic come from `tests/ask/everyday.tsv`, in the order of `topics.tsv`.
+A name of the kernel gets its sentence and its examples from its row there. Where the row says too little they stand in `crates/quod-all/src/docs/names.tsv`; its subject is in `subjects.tsv`, and what an option of a picture does in `options.tsv`. Questions for the examples by topic come from `tests/ask/everyday.tsv`, in the groups and the order of `topics.tsv`, where each group has a line that says what is in it.
 
 Look at your page: `quod help Name` shows it in the terminal, `quod-all docs <folder>` writes all of them. It says which examples do not answer, which links lead nowhere, which names have no sentence or no example, and where the page of the program and the kernel do not say the same. `cargo test -p quod-all --test docs` fails if one of these numbers has grown.
 

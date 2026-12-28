@@ -1,8 +1,8 @@
-# Examples by topic. A line `## Group` begins a group; then: address	title	sentence	where the examples come from.
+# Examples by topic. A line `## Group	what is in it` begins a group; then: address	title	sentence	where the examples come from.
 # `home` are the questions of a section of tests/ask/everyday.tsv that are answered right, `home@question` those from this
 # question on up to the next place of the section that a line here names. Parts are
 # separated by |. `+food` adds questions of the entries of an area.
-## At home
+## Every day	Prices, loans, cooking, dates, the house and the car.
 shopping	Prices and tips	Tips, taxes, discounts, and which of two packs is cheaper.	home@18% tip on 54.20 | home@which is cheaper 6 for 4.50 or 10 for 7
 saving	Loans, savings and pay	What a loan costs a month, what savings grow to, and what an hourly wage makes in a year.	home@mortgage 200,000 at 6% for 30 years | prices
 household	House and car	Paint, tiles, fuel, electricity and paper sizes.	home@300 miles at 25 mpg | +home
@@ -10,49 +10,49 @@ kitchen	Cooking and food	Cups in grams, oven marks, bigger recipes, and what is 
 dates	Dates, days and clocks	How long until, how long since, which weekday, and what time it is elsewhere.	clock | +clock
 health	Body	Weights and energy. Whatever could hurt somebody stays closed until a person of the field has read it.	body | +body
 pictures	Pictures and QR codes	A photo smaller, lighter or grey, its main colours, and codes for telephones.	images | +images
-## At school
+## At school	Fractions, percent, equations, shapes, graphs and averages.
 arithmetic	Adding, fractions and powers	From 3/4 + 5/6 to long division and roots.	school@3/4 + 5/6
 percent	Percent	Parts of a whole, changes, discounts and the way back.	school@what is 15% of 240
 equations	Equations	One unknown, two, squares, and inequalities.	school@solve x^2 - 5x + 6 = 0 | equations | choices
 algebra	Factoring and simplifying	Brackets out, brackets in, fractions with letters, and what a function does.	school@factor x^3 - 1
 shapes	Shapes and bodies	Areas, volumes, triangles, circles and lines, with a drawing.	figures | regions | +figures
-calculus	Derivatives and integrals	Limits, slopes, areas under curves, and turning points.	school@limit of sin(x)/x as x approaches 0 | curves
-sequences	Sums and sequences	Long sums, the next number, and series.	school@sum of 1/n^2 | counting
-primes	Primes and divisors	Factors, common divisors, multiples and remainders.	school@is 7919 prime
-inwhole	Equations in whole numbers	Solutions that are whole, sums of squares, and which formula a number comes from.	numberfields | +numberfields
 angles	Angles and logarithms	Sine and cosine, degrees and radians, and logarithms.	school@sin 30 degrees
 graphs	Graphs and charts	Curves, bars, circles and points as pictures you can change.	plots
-steps	With the working shown	Every step written out, and what was done in it.	school@show the steps for integrating x e^x
+primes	Primes and divisors	Factors, common divisors, multiples and remainders.	school@is 7919 prime
 numbers	Ways to write numbers	Roman numerals, words, binary, rounding and powers of ten.	numerals | computing | +numerals
 statistics	Averages and spread	Mean, median, quartiles, and lines through points.	chance@mean of 3, 5, 8, 9 | fits | +fits | tests | +tests | measuring | tables
 probability	Chance and counting	Dice, cards, birthdays, and in how many ways.	chance@three heads in 5 flips | school@10 choose 3
-matrices	Vectors and matrices	Determinants, inverses, lengths and angles.	school@inverse of {{1,2},{3,4}} | vectors | +vectors
+steps	With the working shown	Every step written out, and what was done in it.	school@show the steps for integrating x e^x
 lessons	Lessons and sheets	Short lessons with tasks that are marked, sheets to print, and notes for teachers.	lessons | +lessons
-worlds	Small worlds to play with	A pendulum, foxes and rabbits, a queue: settings to move, and the laws behind them.	worlds | +worlds
+## Further mathematics	Derivatives and integrals, series, matrices and complex numbers.
+calculus	Derivatives and integrals	Limits, slopes, areas under curves, and turning points.	school@limit of sin(x)/x as x approaches 0 | curves
+sequences	Sums and sequences	Long sums, the next number, and series.	school@sum of 1/n^2 | counting
+matrices	Vectors and matrices	Determinants, inverses, lengths and angles.	school@inverse of {{1,2},{3,4}} | vectors | +vectors
 complex	Complex numbers and long digits	Numbers with i, and as many digits of pi as you like.	school@100 digits of pi
-## How things work
+inwhole	Equations in whole numbers	Solutions that are whole, sums of squares, and which formula a number comes from.	numberfields | +numberfields
+turning	Turns and curvature	Quaternions, how curves and surfaces bend, and the geometry of space.	tensors | +tensors
+worlds	Small worlds to play with	A pendulum, foxes and rabbits, a queue: settings to move, and the laws behind them.	worlds | +worlds
+## Science and engineering	Units, movement, electricity, chemistry, beams, pipes and signals.
 units	Units	Miles, pounds, cups and degrees into what you know, and speeds from ways and times.	mechanics@60 mph to m/s
 motion	Movement and forces	Falling, throwing, braking, springs and energy.	mechanics@falling from 20 m | +mechanics
 electricity	Electricity and heat	Current, resistors, gases and warm water.	electricity | heat | waves | +circuits
 chemistry	Elements and molecules	Formulas, masses, melting points, and equations that balance.	elements | molecules | solutions | +molecules
 atoms	Atoms and light	Half-lives, photons and the constants of nature.	nuclei
-engineers	Signals and transforms	Frequencies, filters, Laplace, Fourier and what engineers need of them.	signals | +signals
-building	Beams, bolts and materials	How a beam bends, which drill a thread needs, and what steel bears and weighs.	engineering | +engineering
-loops	Control	Is it stable, for which gains, and what happens after a step.	+feedback | +machines
-code	Formulas in programs	A formula for Python, C or Excel, why 1/2 can be 0, and small things that everybody looks up.	code | +code
 flow	Water, steam and pipes	What steam holds, what a pipe costs in pressure, and how damp the air is.	fluids | +fluids
-arrays	Programs with arrays	Lines in the notation of MATLAB, run here, and what its functions do.	marrays | +marrays
-turning	Turns and curvature	Quaternions, how curves and surfaces bend, and the geometry of space.	tensors | +tensors
-## The world
+building	Beams, bolts and materials	How a beam bends, which drill a thread needs, and what steel bears and weighs.	engineering | +engineering
+engineers	Signals and transforms	Frequencies, filters, Laplace, Fourier and what engineers need of them.	signals | +signals
+loops	Control	Is it stable, for which gains, and what happens after a step.	+feedback | +machines
+## The world	Countries, cities, planets, and the sun and the moon.
 countries	Countries and cities	People, money, languages, areas and distances.	society | maps | +society
 places	States, airports and buildings	Capitals, ZIP codes, airport codes, the tallest and the longest.	places | +places
 planets	Planets and orbits	Sizes, moons, years and days of our neighbours.	planets | space
 sky	Sun, moon and sky	Sunrise, full moons, seasons and eclipses.	sky | +sky
-## Games
-puzzles	Games and puzzles	Sudoku, chess, what comes next, and old puzzles.	games | +games
-## Words and lists
+## Words, lists and programs	Sorting and counting, letters, code, arrays and puzzles.
 lists	Lists	Sorting, counting, what two lists share, and what comes most often.	lists | logic | graphs | +lists
 words	Words and texts	Letters, vowels, palindromes, anagrams and syllables.	strings | words | formats | +strings
-## How to ask
+code	Formulas in programs	A formula for Python, C or Excel, why 1/2 can be 0, and small things that everybody looks up.	code | +code
+arrays	Programs with arrays	Lines in the notation of MATLAB, run here, and what its functions do.	marrays | +marrays
+puzzles	Games and puzzles	Sudoku, chess, what comes next, and old puzzles.	games | +games
+## How to ask	What may be typed, and what cannot be answered.
 people	The way people write	Slips of the pen and long sentences are fine.	school@sqaure root of 169
 limits	What cannot be answered here	Live prices, the weather and advice: a sentence says why.	beyond | people | nature
