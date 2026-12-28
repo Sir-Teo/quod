@@ -58,6 +58,7 @@ impl Prover<'_, '_> {
     /// What is known of every e^t and ln t in the goal and in what is supposed. `orders`: also which of two is larger, and 1 + t <= e^t
     pub fn growth(&mut self, goal: &Term, orders: bool) {
         let Some(c) = self.curves() else { return };
+        self.bases(&c, goal);
         let mut both = (vec![], vec![]);
         for _ in 0..3 {
             let mut now = (vec![], vec![]);
@@ -120,8 +121,8 @@ impl Prover<'_, '_> {
         let from = |me: &mut Self, n: &str, things: &[&Term], more: &[&Fact]| { let (a, b): (Vec<&Term>, Vec<&Fact>) = ([&c.e, l].into_iter().chain(things.iter().copied()).collect(), [&c.has, u].into_iter().chain(more.iter().copied()).collect()); me.w.lemma(n, &a, &b) };
         if let Some(r) = t.as_number() {
             if r.is_one() { let f = from(self, "logOne", &[], &[]); self.know(&f); return Some(()) }
-            // 12 = 2 * 6, and 5/3 = 5 * 1/3
-            let (a, b) = if r.is_int() { let n = r.to_i64()?; let d = (2..).take_while(|d| d * d <= n).find(|d| n % d == 0)?; (Rat::from(d), Rat::from(n / d)) } else if r.num().is_one() { let f = Rat::from(r.den().clone()); (f, r.clone()) } else { (Rat::from(r.num().clone()), Rat::new(Int::from(1), r.den().clone())) };
+            // 12 = 2 * 6, 32 = 16 * 2, and 5/3 = 5 * 1/3
+            let (a, b) = if r.is_int() { let n = r.to_i64()?; let Some(d) = (2..).take_while(|d| d * d <= n).find(|d| n % d == 0) else { return Some(()) }; let mut a = d; while n / a > a && n / a % a == 0 { a *= a; } (Rat::from(a), Rat::from(n / a)) } else if r.num().is_one() { let f = Rat::from(r.den().clone()); (f, r.clone()) } else { (Rat::from(r.num().clone()), Rat::new(Int::from(1), r.den().clone())) };
             let (pa, pb) = (self.w.rule_li(&a), self.w.rule_li(&b));
             let (a, b) = (number(a), number(b));
             let f = from(self, "logMul", &[&a, &b], &[&pa, &pb]);
@@ -251,7 +252,80 @@ impl Prover<'_, '_> {
         f
     }
     pub fn same_by_equations(&mut self, s: &Term, t: &Term) -> Try { let eqs = self.helpers(&[s, t]); self.combined(s, t, &eqs) }
+    /// The logarithm of a base b above 1 is above 0. So ln(x)/ln(b) has a value
+    fn bases(&mut self, c: &Curves, goal: &Term) {
+        let Some((l, u)) = &c.log else { return };
+        let mut list = vec![];
+        self.cx.iter().map(|f| &f.says).chain([goal]).for_each(|t| super::equal::inverses(t, &mut list));
+        // That it is not 0 can also be what is asked
+        if let Some([t, _]) = goal.of("~").and_then(|[e]| e.of("=")) { list.push(t.clone()); }
+        let mut bases = vec![];
+        for t in &list { taken_of(t, l, &mut bases); }
+        let one = number(1);
+        for b in bases {
+            if self.cx.iter().any(|f| f.says == pos(&l.apply(&b))) { continue }
+            let (Some(p), Some(d)) = (self.sure_pos(&b), self.sure_pos(&minus(&b, &one))) else { continue };
+            let o = self.w.rule_li(&Rat::from(1));
+            let up = self.w.lemma("logUp", &[&c.e, l, &one, &b], &[&c.has, u, &o, &p, &d]);
+            let z = self.w.lemma("logOne", &[&c.e, l], &[&c.has, u]);
+            let f = self.w.rule_rw("ua", &pos(&minus(&l.apply(&b), &name("ua"))), &z, &up);
+            let f = self.w.recast("Pos", &f, &l.apply(&b));
+            self.know(&f);
+        }
+    }
+    /// ln 3/ln 2 > 3/2 is 3^2 > 2^3: a sum of logarithms of numbers, times the logarithm of the base, is one logarithm
+    fn one_log(&mut self, c: &Curves, goal: &Term) -> Try {
+        let (l, u) = c.log.clone()?;
+        let strict = goal.of::<2>("<").is_some();
+        let [s, t] = goal.of("<").or(goal.of("<="))?;
+        let (s, t) = (s.clone(), t.clone());
+        let d = minus(&t, &s);
+        let mut list = vec![];
+        super::equal::inverses(&d, &mut list);
+        let base = match &list[..] { [] => number(1), [b] => b.clone(), _ => return None };
+        let mut atoms = super::algebra::Atoms::default();
+        let p = atoms.poly(&d)?;
+        // What is left after multiplying with the logarithm of the base
+        let mut parts: Vec<(Rat, Rat)> = vec![];
+        for (m, r) in p.terms() {
+            let mut logs = vec![];
+            let mut under = 0;
+            for (e, a) in m.iter().zip(&atoms.0).filter(|x| *x.0 > 0) {
+                if a.of::<1>("inv").is_some_and(|[b]| *b == base) { under += *e; continue }
+                let Node::Apply(g, n) = a.node() else { return None };
+                if *g != l || *e != 1 { return None }
+                logs.push(n.as_number()?.clone());
+            }
+            if under == 0 && !list.is_empty() { let Node::Apply(g, n) = base.node() else { return None }; if *g != l { return None } logs.push(n.as_number()?.clone()); }
+            let ([n], true) = (&logs[..], under <= 1) else { return None };
+            parts.push((r.clone(), n.clone()));
+        }
+        let k = parts.iter().fold(Rat::from(1), |k, p| &k * &Rat::from(p.0.den().clone()));
+        let side = |sign: bool| parts.iter().filter(|p| p.0.is_neg() != sign).try_fold(Rat::from(1), |a, (e, n)| Some(&a * &n.try_pow((&e.abs() * &k).to_i64().filter(|e| *e < 200)?)?));
+        let (a, b) = (side(true)?, side(false)?);
+        if a <= b { return None }
+        let (ta, tb) = (number(a.clone()), number(b.clone()));
+        for n in [&ta, &tb] { let _ = self.log_at(c, n, false, 0); }
+        for (_, n) in &parts { let _ = self.log_at(c, &number(n.clone()), false, 0); }
+        let (pa, pb, pd) = (self.w.rule_li(&a), self.w.rule_li(&b), self.w.rule_li(&(&a - &b)));
+        let pd = self.w.recast("Pos", &pd, &minus(&ta, &tb));
+        let up = self.w.lemma("logUp", &[&c.e, &l, &tb, &ta], &[&c.has, &u, &pb, &pa, &pd]);
+        let by = times(&number(k.clone()), &base);
+        let e = self.same_by_equations(&minus(&l.apply(&ta), &l.apply(&tb)), &times(&by, &d))?;
+        let f = self.w.rule_rw("ua", &pos(&name("ua")), &e, &up);
+        let pk = self.sure_pos(&by)?;
+        let f = self.w.lemma("posDivide", &[&by, &d], &[&pk, &f]);
+        self.notes.push(format!("{} times the difference of the two sides is ln({a}) - ln({b}), and {a} is larger than {b}.", say(&by)));
+        if strict { return Some(self.w.lemma("ltMake", &[&s, &t], &[&f])) }
+        let f = self.w.lemma("posNn", &[&d], &[&f]);
+        Some(self.w.lemma("leMake", &[&s, &t], &[&f]))
+    }
     fn grown(&mut self, c: &Curves, goal: &Term) -> Try {
+        self.bases(c, goal);
+        if let Some(t) = goal.of("~").and_then(|[e]| e.of("=")).filter(|[_, z]| **z == number(0)).map(|[t, _]| t.clone()) { if let Some(f) = self.nonzero(&t) { return Some(f) } }
+        let n = self.cx.len();
+        if let Some(f) = self.one_log(c, goal) { return Some(f) }
+        self.cx.truncate(n);
         let sides = ["=", "<", "<="].iter().find_map(|w| goal.of(w).map(|[s, t]| (*w, s.clone(), t.clone())));
         self.growth(goal, false);
         if let Some(("=", s, t)) = &sides { if let Some(f) = self.same_by_equations(s, t) { return Some(f) } }

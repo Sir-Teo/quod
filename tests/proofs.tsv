@@ -483,7 +483,7 @@ proved	if x > 0 and (y > 0 or y = 5) then x > 0	x > 0 and (y > 0 or y = 5)
 false	if x > a then x is above A	x, a and A
 false	the sum of the first n odd numbers is N^2	N^2
 false	is it true that n >= n!	
-not read	x^2 + 1 > 0 for every complex number x	
+false	x^2 + 1 > 0 for every complex number x	
 true if	x^0 = 1 for every x	x ≠ 0
 cannot tell	if x = 0 then 1/x = 5	
 proved	n^2 + n is even for every number n	whole number n
@@ -1803,7 +1803,7 @@ refuted	there is an integer n with n^2 = 2
 refuted	there is an integer x with 6x + 9 = 2
 refuted	there are integers x and y with 6x + 9y = 5
 refuted	there are integers x and y with 4x + 6y = 7
-cannot tell	there are integers x and y with x^2 - y^2 = 2
+refuted	there are integers x and y with x^2 - y^2 = 2
 refuted	there is a real x with x^2 + x + 1 = 0
 refuted	there is x with |x| < 0
 refuted	there is x with x = x + 1
@@ -2214,6 +2214,7 @@ follows	sin(x + y) = sin(y + x)
 true if	sin(x)/sin(x) = 1
 proved	sin(x)^2 + 2 sin(x) + 1 = (sin(x) + 1)^2
 follows	sin(x)^2 >= 0
+follows	3 sin(x) + 4 cos(x) <= 5
 ## the seventh slice: false
 false	tan(x) = cos(x)/sin(x)
 false	1/tan(x) = tan(x)
@@ -2253,13 +2254,13 @@ false	if a(0) = 1, a(1) = 2 and a(n+2) = a(n+1) + a(n) then a(n) = 2^n
 false	if a(0)=1, a(1)=3, a(n+2)=2a(n+1)-a(n) then a(n)=n+1
 false	if a(1) = 1 and a(n+1) = a(n) + 2 then a(n) = 2n
 false	if a_0 = 1, a_1 = 1 and a_(n+2) = a_(n+1) + a_n then a_n is odd
-cannot tell	if sin(x) = 0 then cos(x) = 1
+false	if sin(x) = 0 then cos(x) = 1
 refuted	n^2 converges to 5
 false	sin(2x) = 2 sin(x)
 false	sin(cos(x)) = cos(sin(x))
 false	sin(n) = 0 for every natural number n
 false	sin(x + y) = sin(x) + sin(y)
-cannot tell	sin(x) < 1
+false	sin(x) < 1
 false	sin(x) <= x for every real x
 false	sin(x) = cos(x)
 false	sin(x) cos(x) <= 1/3 for every real x
@@ -2288,7 +2289,6 @@ refuted	the sequence 2^n converges
 cannot tell	the sequence n!/10^n goes to 0
 refuted	x^2 has no limit as x goes to 1
 false	|sin(x)| <= 1/2
-cannot tell	3 sin(x) + 4 cos(x) <= 5
 cannot tell	if cos(x) = 0 then sin(3x) = -sin(x)^3
 refuted	1/n goes to 0 as n goes to 0
 no statement	if a_0 = 1 and a_(n+1) = a_n + u then a_n = 1 + n u
@@ -2535,8 +2535,8 @@ false	f(x) = x^3 + x^2 is odd
 false	f(x) = |x| is odd
 false	f(x) = x^2 + x is even
 cannot tell	f(x) = 1/x is bounded
-no statement	the diagonals of every rectangle are perpendicular
-no statement	a triangle with sides 3, 4 and 6 is right-angled
+false	the diagonals of every rectangle are perpendicular
+false	a triangle with sides 3, 4 and 6 is right-angled
 cannot tell	0^0 = 1
 cannot tell	1/0 = 0
 cannot tell	0/0 = 1
@@ -2563,3 +2563,462 @@ false	if a > b then a^2 > a b
 false	if a < b then a < (a + b)/3
 false	if x > 0 then x^2 + 1 < 2x + 1
 false	the sum of the first n odd numbers is n^2 + n
+
+## the eighth slice: true
+# Groups, complex numbers, irrational numbers, logarithms to a base, choices, boxes, bounds of sine and cosine that are met, and laws in words
+proved	log_2(8) = 3
+proved	log_2(3) is irrational
+proved	log_10(2) is irrational
+proved	log_2(x y) = log_2(x) + log_2(y) for x, y > 0
+proved	log_b(x^2) = 2 log_b(x) for b > 1 and x > 0
+proved	sqrt(2) + sqrt(3) is irrational
+proved	1 + sqrt(2) is irrational
+proved	3 sqrt(2) is irrational
+proved	the cube root of 2 is irrational
+proved	log_2(3) > 3/2
+proved	log_a(b) log_b(a) = 1 for a > 1 and b > 1
+proved	sqrt(2)/2 is irrational
+proved	log_3(9) = 2
+proved	log_10(1000) = 3
+cannot tell	the sum of a rational number and an irrational number is irrational
+proved	among 13 people two have their birthday in the same month
+proved	among any 5 whole numbers two leave the same remainder when divided by 4
+proved	among 367 people two share a birthday
+proved	C(n, 2) = n(n-1)/2
+no statement	C(n, k) = C(n, n-k)
+proved	a set with n elements has 2^n subsets
+no statement	C(5, 2) = 10
+no statement	C(n+1, k+1) = C(n, k) + C(n, k+1)
+proved	if 10 pigeons sit in 9 holes then some hole has at least 2 pigeons
+proved	n people shake hands n(n-1)/2 times
+proved	if 25 pupils are in 3 classes then one class has at least 9 pupils
+proved	C(n, 1) = n
+proved	the sum of C(n, k) for k from 0 to n is 2^n
+proved	3! = 6
+proved	the product of four consecutive whole numbers is divisible by 24
+proved	the difference of the squares of two odd numbers is divisible by 8
+proved	a number is divisible by 6 if it is divisible by 2 and by 3
+proved	the sum of five consecutive whole numbers is divisible by 5
+proved	if a number ends in 0 or 5 then it is divisible by 5
+proved	a three-digit number is divisible by 9 if the sum of its digits is divisible by 9
+proved	every number of the form abcabc is divisible by 1001
+proved	the difference between a two-digit number and its reverse is divisible by 9
+proved	the square of a whole number never ends in 7
+proved	the product of two consecutive even numbers is divisible by 8
+shown	x^2 - 2 y^2 = 1 has a solution in natural numbers
+proved	x^2 + y^2 = 3 has no solution in whole numbers
+proved	x^2 - 3 y^2 = 2 has no solution in whole numbers
+proved	15x + 21y = 2 has no solution in whole numbers
+proved	in a group the identity is unique
+proved	in a group every element has only one inverse
+proved	in a group (a b)^-1 = b^-1 a^-1
+proved	if a^2 = e for every element a of a group then the group is commutative
+proved	in a group, if a b = a c then b = c
+proved	in a group (a^-1)^-1 = a
+proved	in an abelian group (a b)^2 = a^2 b^2
+proved	the intersection of two subgroups is a subgroup
+proved	in a group a b = e implies b a = e
+no statement	the diagonals of a parallelogram bisect each other
+proved	the diagonals of a rectangle have the same length
+no statement	the diagonals of a rhombus are perpendicular
+no statement	the medians of a triangle meet in one point
+no statement	an angle in a semicircle is a right angle
+no statement	the angles at the base of an isosceles triangle are equal
+proved	the midpoints of the sides of a quadrilateral form a parallelogram
+no statement	the segment joining the midpoints of two sides of a triangle is half as long as the third side
+proved	the height of an equilateral triangle with side a is sqrt(3)/2 a
+proved	the area of an equilateral triangle with side a is sqrt(3)/4 a^2
+proved	the diagonal of a square with side a is sqrt(2) a
+proved	in a right triangle the median to the hypotenuse is half as long as the hypotenuse
+proved	the sum of the squares of the diagonals of a parallelogram equals the sum of the squares of its four sides
+proved	a triangle with sides 3, 4 and 5 has a right angle
+no statement	i^2 = -1
+no statement	(1 + i)^2 = 2i
+proved	|z w| = |z| |w| for complex numbers z and w
+proved	the conjugate of z w is the conjugate of z times the conjugate of w
+proved	z times its conjugate is |z|^2
+no statement	(1 + i)^4 = -4
+no statement	1/i = -i
+no statement	|3 + 4i| = 5
+no statement	i^4 = 1
+proved	z + conjugate(z) is real for every complex number z
+proved	|z + w| <= |z| + |w| for complex numbers z and w
+no statement	sin(pi/6) = 1/2
+no statement	sin(30 degrees) = 1/2
+no statement	cos(pi/3) = 1/2
+no statement	sin(pi) = 0
+no statement	cos(pi) = -1
+no statement	sin(pi/4) = sqrt(2)/2
+no statement	cos(pi/6) = sqrt(3)/2
+no statement	tan(pi/4) = 1
+no statement	sin(pi - x) = sin(x)
+no statement	cos(x + 2 pi) = cos(x)
+no statement	sin(pi/2 - x) = cos(x)
+no statement	sin(75 degrees) = (sqrt(6) + sqrt(2))/4
+no statement	cos(36 degrees) = (1 + sqrt(5))/4
+follows	3 sin(x) + 4 cos(x) < 5.1
+follows	|sin(x) + cos(x)| <= sqrt(2)
+follows	sin(x) cos(x) <= 1/2
+follows	2 sin(x) - 3 cos(x) >= -4
+proved	(a + b + c)/3 >= (a b c)^(1/3) for a, b, c > 0
+proved	if a, b, c are the sides of a triangle then a^2 + b^2 + c^2 < 2(a b + b c + c a)
+follows	two equal resistors in parallel have half the resistance
+follows	the resistance of two resistors in parallel is smaller than each of them
+follows	the resistance of two resistors in series is R1 + R2
+follows	if the speed doubles the kinetic energy is four times as large
+follows	a body dropped from height h hits the ground with speed sqrt(2 g h)
+follows	the braking distance is four times as long at twice the speed
+follows	in a perfectly inelastic collision kinetic energy is lost
+follows	the period of a pendulum doubles if its length is four times as large
+follows	by Ohm's law: if the voltage doubles and the resistance stays the same then the current doubles
+follows	the power in a resistor is U^2/R
+no statement	in an elastic collision of equal masses the bodies swap their velocities
+follows	throwing range is largest at 45 degrees
+proved	sqrt(2) < 1.5
+proved	sqrt(2) sqrt(3) = sqrt(6)
+proved	sqrt(2) + sqrt(3) < 3.2
+proved	8^(1/3) = 2
+proved	2^(1/3) < 1.3
+proved	sqrt(8) = 2 sqrt(2)
+proved	1/sqrt(2) = sqrt(2)/2
+proved	1/sqrt(2) is irrational
+proved	(1 + sqrt(5))/2 is irrational
+proved	log_10(5) + 1 is irrational
+proved	4^(1/4) is irrational
+cannot tell	sqrt(2) + sqrt(3) + sqrt(5) is irrational
+cannot tell	log_12(18) is irrational
+proved	sqrt(2) is not rational
+proved	if b a = c a in a group then b = c
+proved	if (a b)^2 = a^2 b^2 for all a and b then the group is abelian
+proved	if a b = b a then a^-1 b = b a^-1 in a group
+proved	if (a b)^2 = e in a group then (b a)^2 = e
+
+## the eighth slice: false
+# Three hundred that look right: with rules taken apart, quantifiers changed, empty sets, 0 and divisions by a letter
+refuted	log_2(x + y) = log_2(x) + log_2(y) for x, y > 0
+refuted	log_2(8) is irrational
+refuted	log_4(8) is irrational
+refuted	sqrt(2) + sqrt(8) is rational
+refuted	sqrt(2) sqrt(8) is irrational
+refuted	log_2(3) < 3/2
+refuted	sqrt(4) + sqrt(9) is irrational
+false	among 12 people two have their birthday in the same month
+false	among 366 people two share a birthday
+false	a set with n elements has n^2 subsets
+false	C(n, 2) = n^2/2
+false	if 10 pigeons sit in 5 holes then every hole has 2 pigeons
+false	if 24 pupils are in 3 classes then one class has at least 9 pupils
+false	the product of two consecutive whole numbers is divisible by 4
+false	a number is divisible by 24 if it is divisible by 4 and by 6
+false	if the sum of the digits of a number is even then the number is even
+false	x^2 - 3 y^2 = 1 has no solution in natural numbers
+false	the square of a whole number never ends in 6
+false	in a group (a b)^-1 = a^-1 b^-1
+false	every group is commutative
+false	in a group (a b)^2 = a^2 b^2
+false	the union of two subgroups is a subgroup
+false	the diagonals of a rectangle are perpendicular
+false	the diagonals of a parallelogram have the same length
+false	a triangle with sides 4, 5 and 6 has a right angle
+false	the area of an equilateral triangle with side a is a^2/2
+false	|z + w| = |z| + |w| for complex numbers z and w
+no statement	(1 + i)^2 = 2
+false	z^2 >= 0 for every complex number z
+no statement	(a + b i)^2 = a^2 + b^2
+no statement	sin(pi/3) = 1/2
+no statement	sin(2 pi/6) = 2 sin(pi/6)
+no statement	cos(pi - x) = cos(x)
+no statement	sin(x + pi) = sin(x)
+false	3 sin(x) + 4 cos(x) < 5
+false	3 sin(x) + 4 cos(x) <= 4.9
+does not follow	two equal resistors in parallel have twice the resistance
+does not follow	if the speed doubles the kinetic energy doubles
+does not follow	a heavier body falls faster
+does not follow	the resistance of two resistors in parallel is larger than each of them
+refuted	sqrt(2) + sqrt(3) = sqrt(5)
+refuted	the cube root of 27 is irrational
+refuted	sqrt(2) + sqrt(3) is rational
+false	in a group, if a b = c a then b = c
+false	|z + w| >= |z| + |w| for complex numbers z and w
+false	|z - w| = |z| - |w| for complex numbers z and w
+false	|z - w| <= |z| - |w| for complex numbers z and w
+false	|z w| = |z| + |w| for complex numbers z and w
+false	|z|^2 = z^2 for every complex number z
+false	conjugate(z) = z for every complex number z
+false	conjugate(z) = -z for every complex number z
+false	conjugate(z w) = conjugate(z) w for complex numbers z and w
+no statement	the conjugate of z + w is the conjugate of z plus w
+false	z times its conjugate is |z|
+false	z conjugate(z) = 1 for every complex number z
+false	z^2 is real for every complex number z
+false	z - conjugate(z) is real for every complex number z
+false	i z is real for every complex number z
+false	|z| < 1 for every complex number z
+false	|z| > 0 for every complex number z
+false	|z + 1| = |z| + 1 for every complex number z
+false	|z^2| = z^2 for every complex number z
+false	Re(z w) = Re(z) Re(w) for complex numbers z and w
+false	Im(z w) = Im(z) Im(w) for complex numbers z and w
+false	Re(z) <= Im(z) for every complex number z
+false	|Re(z)| = |z| for every complex number z
+false	z < z + 1 for every complex number z
+false	is it true that (a + b i)^2 = a^2 + b^2
+false	is it true that (a + b i)^2 = a^2 - b^2
+false	is it true that (a + b i)(a - b i) = a^2 - b^2
+false	is it true that (1 + i)^2 = 2
+false	is it true that i^3 = i
+false	is it true that 1/i = i
+false	is it true that |3 + 4i| = 7
+false	is it true that |z| = z for every complex number z
+false	sin(x) < 1 for all real x
+false	sin(x) > -1 for all real x
+false	cos(x) < 1 for all real x
+false	|cos(x)| < 1 for all real x
+false	sin(2x) < 1 for all real x
+false	sin(x) + cos(x) <= 1 for all real x
+false	sin(x) + cos(x) <= 1.4 for all real x
+false	sin(x) + cos(x) < 2/3 for all real x
+cannot tell	sin(x) cos(x) < 1/2 for all real x
+false	sin(x) cos(x) <= 0.49 for all real x
+false	sin(x) cos(x) >= 0 for all real x
+false	3 sin(x) + 4 cos(x) < 5 for all real x
+false	3 sin(x) + 4 cos(x) <= 4 for all real x
+false	5 sin(x) + 12 cos(x) < 13 for all real x
+false	5 sin(x) + 12 cos(x) <= 12.9 for all real x
+false	3 sin(x) - 4 cos(x) > -5 for all real x
+false	8 sin(x) + 15 cos(x) < 17 for all real x
+false	sin(x)^2 < 1 for all real x
+false	sin(x)^2 + cos(x)^2 < 1 for all real x
+false	sin(x)^2 - cos(x)^2 = 1 for all real x
+false	if cos(x) = 0 then sin(x) = 1
+false	if sin(x) = 1 then cos(x) = 1
+cannot tell	if sin(x) = 0 then x = 0
+cannot tell	if cos(x) = 1 then x = 0
+false	sin(x) = cos(x) for all real x
+false	sin(-x) = sin(x) for all real x
+false	cos(-x) = -cos(x) for all real x
+false	sin(2x) = 2 sin(x) for all real x
+false	cos(2x) = 2 cos(x) for all real x
+false	cos(2x) = cos(x)^2 for all real x
+false	cos(2x) = 1 - sin(x)^2 for all real x
+false	sin(3x) = 3 sin(x) for all real x
+false	tan(x) = cos(x)/sin(x) for all real x
+false	sin(x)^2 = sin(x^2) for all real x
+false	sin(x) <= x for all real x
+false	cos(x) >= 1 - x for all real x
+false	|sin(x) + cos(x)| <= 1 for all real x
+false	2 sin(x) - 3 cos(x) >= -3 for all real x
+false	2 sin(x) + 3 cos(x) <= 3.6 for all real x
+false	sin(x) + 2 cos(x) <= 2.2 for all real x
+false	sin(x)^4 + cos(x)^4 = 1 for all real x
+false	sin(x)^4 + cos(x)^4 < 1 for all real x
+false	if a, b, c are the sides of a triangle then a^2 + b^2 = c^2
+false	if a, b, c are the sides of a triangle then a + b < c
+false	if a, b, c are the sides of a triangle then a^2 + b^2 > c^2
+false	if a, b, c are the sides of a triangle then a^2 + b^2 + c^2 < a b + b c + c a
+false	if a, b, c are the sides of a triangle then a b c < 1
+false	if a, b, c are the sides of a triangle then a = b
+false	if a, b, c are the sides of a triangle then 2 a > b + c
+refuted	log(a + b) = log(a) + log(b) for a, b > 0
+not read	log(a b) = log(a) log(b) for a, b > 0
+not read	log(a/b) = log(a)/log(b) for a, b > 0
+refuted	log_b (x^2) = log_b (x)^2 for b > 1 and x > 0
+refuted	log_b (x^2) = 2 log_b (x) + 1 for b > 1 and x > 0
+refuted	log_2(8) = 4
+refuted	log_10(1000) = 2
+cannot tell	log_2(3) = 3/2
+refuted	log_2(3) is rational
+refuted	log_10(5) is rational
+refuted	log_6(36) is irrational
+false	sqrt(4) is irrational
+refuted	sqrt(9/4) is irrational
+refuted	the cube root of 8 is irrational
+refuted	the cube root of 2 is rational
+refuted	8^(1/3) is irrational
+refuted	2^(1/3) is rational
+refuted	sqrt(2) + 1 is rational
+cannot tell	sqrt(2) = 1.41421356
+false	sqrt(x^2) = x for all real x
+false	sqrt(x + y) = sqrt(x) + sqrt(y) for x, y >= 0
+false	sqrt(x) < x for all x > 0
+false	sqrt(x) <= x for all x >= 0
+false	sqrt(x y) = x sqrt(y) for x, y >= 0
+no statement	the square of an irrational number is rational
+no statement	the product of a rational and an irrational number is irrational
+false	in a group, a b = b a
+false	in a group, (a b)^-1 = a^-1 b^-1
+false	in a group, (a b)^2 = a^2 b^2
+false	in a group, if a^2 = b^2 then a = b
+false	in a group, if a^2 = e then a = e
+false	in a group, if a^3 = e then a = e
+false	in a group, a b a^-1 = b
+false	in a group, if a b = e then a = b
+false	every group is abelian
+false	in a group, if a^2 = a then a = b
+false	in a group, if a b a = b then a = e
+no statement	among 13 people two are born in the same week
+false	among 12 people two are born in the same month
+false	among 366 people two have the same birthday
+no statement	among 7 people two are born on the same weekday
+no statement	among 5 socks of 5 colours there are two of the same colour
+false	C(n,2) = n^2/2
+false	C(n,2) = n(n+1)/2
+false	C(n,3) = n(n-1)(n-2)/3
+false	C(n,1) = 1
+false	C(n+1,2) = C(n,2)
+false	C(n,2) + C(n+1,2) = n^2 + 1
+false	1 + 2 + ... + n = n(n-1)/2
+false	1 + 3 + 5 + ... + (2n-1) = n^2 + 1
+false	1^2 + 2^2 + ... + n^2 = n(n+1)(2n+1)/3
+false	the sum of the first n cubes is n^2(n+1)^2/2
+false	n^2 + 1 is prime for every even n
+false	6n + 1 is prime for every natural number n
+false	the sum of two primes is even
+false	if n^2 is divisible by 12 then n is divisible by 12
+false	if 6 divides a b then 6 divides a or 6 divides b
+false	if a divides b c then a divides b or a divides c
+false	if a divides b and b divides a then a = b for integers a and b
+false	n^3 - n is divisible by 12 for every integer n
+false	n^2 - 1 is divisible by 8 for every integer n
+false	n^2 + n is divisible by 4 for every integer n
+false	n^5 - n is divisible by 60 for every integer n
+false	the product of three consecutive integers is divisible by 12
+false	the square of an odd number is even
+false	if a b is even then a is even and b is even
+false	every number divisible by 3 is divisible by 9
+false	every number divisible by 4 and 6 is divisible by 24
+false	every multiple of 2 is a multiple of 4
+false	n < 2^n - 1 for every natural number n
+false	2^n > n^2 for every natural number n
+false	n! >= n^2 for every natural number n
+false	3^n > n^3 for every natural number n
+false	(1 + x)^n >= 1 + n x for all real x and natural n
+false	x^2 > x for all real x
+false	x^3 >= x for all x > 0
+false	x^2 + x + 1/4 > 0 for all real x
+false	x^2 - 2x + 1 > 0 for all real x
+false	x^4 > x^2 for all x > 0
+false	1/x > 0 for all x != 0
+false	x + 1/x >= 2 for all x != 0
+false	x + 1/x > 2 for all x > 0
+false	|x| = x for all real x
+false	|x + y| = |x| + |y| for all real x and y
+false	|x - y| <= |x| - |y| for all real x and y
+false	|x| > 0 for all real x
+false	|x|^3 = x^3 for all real x
+false	(a + b)^2 > a^2 + b^2 for all real a and b
+false	a^2 + b^2 > 2 a b for all real a and b
+false	a^2 + b^2 >= 3 a b for all real a and b
+false	a^2 + b^2 + c^2 > a b + b c + c a for all real a, b, c
+false	a^3 + b^3 + c^3 >= 3 a b c for all real a, b, c
+false	(a + b)/2 <= sqrt(a b) for a, b > 0
+false	(a + b)/2 > sqrt(a b) for a, b > 0
+false	1/(a + b) = 1/a + 1/b for a, b > 0
+false	a/b = b/a for all a, b > 0
+false	if a x = a y then x = y
+false	if a b = 0 then a = 0
+false	if a b = 0 then a = 0 and b = 0
+false	if a b = 1 then a = 1
+false	if a^2 = b^2 then a = b
+false	if a^2 = 4 then a = 2
+false	if x^2 = x then x = 1
+false	if x^2 > 1 then x > 1
+false	if x^2 < 4 then 0 < x
+false	if x < 1 then x^2 < 1
+false	if a < b then 1/a > 1/b
+false	if a < b then a c < b c
+false	if a < b then c a <= c b for all real a, b, c
+false	if a > b and c > d then a c > b d
+false	if a > b and c > d then a - c > b - d
+false	if a/b < c/d then a d < b c
+false	if x/y > 1 then x > y
+false	if x y > 0 then x > 0
+false	if x + y > 0 then x > 0
+false	if x + y > 2 then x > 1 and y > 1
+false	if x y > 1 then x > 1 and y > 1
+false	if x > 0 then x >= 1
+refuted	for every real x there is a real y with y^2 = x
+refuted	there is a real y such that for every real x x + y = 0
+refuted	there is a real y such that for every real x y > x
+refuted	there is an integer n such that for every integer m m <= n
+refuted	for every integer n there is an integer m with 2 m = n
+refuted	there is an integer n with 3 n = 7
+refuted	there are integers a and b with 6 a + 9 b = 5
+refuted	there are integers a and b with 4 a + 6 b = 3
+refuted	there is a natural number n with n^2 + n = 7
+not read	there is a smallest positive real number
+refuted	there are only finitely many primes
+refuted	there is a real x such that x > x + 1
+refuted	for every real x there is an integer n with n = x
+cannot tell	between two integers there is always an integer
+refuted	x^2 - 7 y^2 = 3 has a solution in whole numbers
+false	x^2 - 7 y^2 = 1 has no solution in natural numbers
+refuted	x^2 + y^2 = 3 has a solution in whole numbers
+false	x^2 + y^2 = 5 has no solution in whole numbers
+asked back	x^2 = 2 y^2 has a solution in natural numbers
+refuted	2 x + 4 y = 7 has a solution in whole numbers
+false	2 x + 3 y = 7 has no solution in whole numbers
+refuted	x^2 = -1 has a solution in real numbers
+cannot tell	x^2 = 2 has no solution in real numbers
+refuted	x^2 = 2 has a solution in whole numbers
+false	A minus (B minus C) = (A minus B) minus C
+false	the complement of A union B is the union of the complements
+no statement	every set has an element
+no statement	the empty set has an element
+not read	if A is a subset of B or A is a subset of C then A is a subset of B intersect C
+not read	every injective function is surjective
+not read	every surjective function is injective
+not read	if g o f is injective then g is injective
+not read	if g o f is surjective then f is surjective
+no statement	f(A intersect B) = f(A) intersect f(B)
+no statement	f^-1(f(A)) = A
+no statement	f(f^-1(B)) = B
+no statement	the composition of two injective functions is surjective
+refuted	1/n goes to 1
+refuted	the limit of n/(n+1) is 0
+refuted	the limit of (n+1)/n is 0
+refuted	(-1)^n converges
+refuted	(-1)^n goes to 0
+refuted	2^n converges
+refuted	1/2^n goes to 1
+refuted	n^2/2^n goes to infinity
+refuted	2^n/n goes to 0
+no statement	the sum of the angles of a triangle is 360 degrees
+false	a triangle with sides 3, 4 and 6 has a right angle
+no statement	a triangle with sides 3, 4 and 5 is equilateral
+no statement	the angles of a quadrilateral add up to 180 degrees
+does not follow	the current doubles if the resistance doubles
+does not follow	the current halves if the voltage doubles
+does not follow	the kinetic energy doubles if the speed doubles
+does not follow	the kinetic energy doubles if the speed triples
+does not follow	the period of a pendulum doubles if its length doubles
+no statement	the period of a pendulum doubles if its mass doubles
+no statement	the area of a circle doubles if its radius doubles
+no statement	the volume of a sphere doubles if its radius doubles
+no statement	the area of a square doubles if its side doubles
+no statement	the volume of a cube triples if its edge triples
+no statement	two resistors in series have a smaller resistance than each of them
+false	R1 + R2 = R1 R2/(R1 + R2) for R1, R2 > 0
+not read	prove that p and q is a tautology
+not read	prove that p or q is a tautology
+not read	prove that p implies q is equivalent to q implies p
+not read	prove that not (p and q) is equivalent to not p and not q
+not read	prove that p implies q is equivalent to not p implies not q
+no statement	prove that p or (q and r) is equivalent to (p or q) and r
+not read	prove that A and B are logically equivalent
+false	0 = 1
+cannot tell	x/0 = 0 for all real x
+false	0 x = x for all real x
+false	x^0 = 0 for all x > 0
+false	0.999 = 1
+false	1 = 2
+false	3! = 5
+false	2 + 2 = 5
+false	100 is prime
+false	101 is not prime
+false	2^10 = 1000
+cannot tell	2^67 - 1 is prime
+false	7 divides 100
+no statement	the last digit of 7^100 is 7
+not read	every fourth Fibonacci number is divisible by 4
+not read	every third Fibonacci number is odd

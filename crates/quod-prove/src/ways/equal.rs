@@ -72,8 +72,25 @@ impl Prover<'_, '_> {
                 }
             }
         }
+        if let Some(f) = self.by_power(s, t, &eqs) { return Some(f) }
         let z = self.zero_by_signs(&d)?;
         Some(self.w.lemma("zeroSub", &[s, t], &[&z]))
+    }
+    /// The same for roots of a higher order: s^n = t^n, and neither side is below 0
+    fn by_power(&mut self, s: &Term, t: &Term, eqs: &[Fact]) -> Try {
+        let mut orders: Vec<i64> = eqs.iter().filter_map(|f| { let [l, _] = f.says.of("=")?; let [r, n] = l.of("^")?; r.as_name()?; natural(n).filter(|n| (3..=12).contains(n)) }).collect();
+        orders.sort_unstable();
+        orders.dedup();
+        for n in orders {
+            let k = number(n);
+            let (Some(a), Some(b)) = (self.known(|w, f| w.nonneg(s, f)), self.known(|w, f| w.nonneg(t, f))) else { return None };
+            if let Some(e) = self.combined(&power(s, &k), &power(t, &k), eqs) {
+                self.notes.push(format!("So both sides have the same power {n}. Neither side is below 0, so the sides are equal."));
+                let (nk, pk) = (self.nat(&k)?, self.w.rule_li(&n.into()));
+                return Some(self.w.lemma("powSame", &[s, t, &k], &[&a, &b, &nk, &pk, &e]));
+            }
+        }
+        None
     }
     /// d = 0 from d (d (... d)) = 0 with n factors
     fn nothing(&mut self, d: &Term, f: &Fact, n: usize) -> Try {

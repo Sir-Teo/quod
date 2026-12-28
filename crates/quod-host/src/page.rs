@@ -175,6 +175,13 @@ fn cards(r: &Reader, form: Option<usize>, call: &Expr, v: &Expr) -> Vec<(String,
     }
     out
 }
+/// The certificates that an entry names for its answer, with the sentence that says what they show: calls that are still to be made
+pub fn proofs(f: &crate::table::Form, call: &Expr, v: &Expr) -> Vec<(&'static str, Expr)> {
+    if f.entry.proof.is_empty() { return vec![] }
+    let Some(all) = call.args_of(f.name).and_then(|a| f.given(a)) else { return vec![] };
+    let names: Vec<_> = f.params.iter().map(|p| p.name).collect();
+    f.entry.proof.iter().filter_map(|(says, e)| Some((*says, slot(&put(&quod_expr::parse(e).ok()?, &names, &all), v)))).collect()
+}
 impl Page {
     pub fn text(&self, r: &Reader) -> String {
         let t = &r.table;

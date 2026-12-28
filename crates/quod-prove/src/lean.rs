@@ -116,6 +116,7 @@ impl Reader {
                     "some" => format!("(@Quod.some {C})"),
                     // The words for functions and for sets, which a file never writes alone
                     "someF" => format!("(@Quod.some ({C} → {C}))"),
+                    "someG" => format!("(@Quod.some ({C} → {C} → {C}))"),
                     "someS" => format!("(@Quod.some ({C} → Prop))"),
                     n if self.words.contains_key(n) => format!("w_{n}"),
                     n => format!("x_{n}"),
@@ -218,7 +219,7 @@ impl Reader {
             "df" => {
                 let word = if a[0] == "some" { format!("(@Quod.some {})", kind(a[1])) } else { self.plain(&name(a[0])) };
                 let m = self.meaning(a)?;
-                let s = eq(&name(match a { ["some", "(-> num bool)"] => "someS", ["some", k] if *k != "num" => "someF", _ => a[0] }), &m);
+                let s = eq(&name(match a { ["some", "(-> num bool)"] => "someS", ["some", "(-> num (-> num num))"] => "someG", ["some", k] if *k != "num" => "someF", _ => a[0] }), &m);
                 self.out.push(format!("theorem s_{n} : {word} = {} := rfl", self.plain(&m)));
                 self.steps.insert(n.into(), Step { says: s, rests: BTreeSet::new(), needs: BTreeSet::new() });
                 return Some(());
@@ -236,7 +237,7 @@ impl Reader {
     fn meaning(&mut self, a: &[&str]) -> Option<Term> {
         if let Some(w) = self.words.get(a[0]) { return Some(w.1.clone()) }
         let mut want = |n: &str, k: &str| if self.at(n).is_none() { self.names.push((n.into(), k.into())) };
-        for (n, k) in [("pa", "bool"), ("pb", "bool"), ("pc", "bool"), ("ua", "num"), ("xa", "num"), ("xb", "num"), ("na", "num"), ("ka", "num"), ("ma", "num"), ("mb", "num"), ("Pa", "(-> num bool)"), ("Fa", "(-> num num)"), ("Pf", "(-> (-> num num) bool)"), ("gq", "(-> (-> num bool) bool)")] { want(n, k); }
+        for (n, k) in [("pa", "bool"), ("pb", "bool"), ("pc", "bool"), ("ua", "num"), ("xa", "num"), ("xb", "num"), ("na", "num"), ("ka", "num"), ("ma", "num"), ("mb", "num"), ("Pa", "(-> num bool)"), ("Fa", "(-> num num)"), ("Pf", "(-> (-> num num) bool)"), ("gq", "(-> (-> num bool) bool)"), ("gvb", "(-> num (-> num num))"), ("gvf", "(-> (-> num (-> num num)) bool)")] { want(n, k); }
         Some(read(match a {
             ["False"] => "(all pa pa)",
             ["~"] => "(fun pa (=> pa False))",
@@ -244,6 +245,7 @@ impl Reader {
             ["|"] => "(fun pa (fun pb (all pc (=> (=> pa pc) (=> pb pc) pc))))",
             ["some", "num"] => "(fun Pa (all pc (=> (all ua (=> (Pa ua) pc)) pc)))",
             ["some", "(-> num bool)"] => "(fun gq (all pc (=> (all Pa (=> (gq Pa) pc)) pc)))",
+            ["some", "(-> num (-> num num))"] => "(fun gvf (all pc (=> (all gvb (=> (gvf gvb) pc)) pc)))",
             ["some", _] => "(fun Pf (all pc (=> (all Fa (=> (Pf Fa) pc)) pc)))",
             ["Real"] => "(fun xa (| (= xa 0) (Pos xa) (Pos (- xa))))",
             ["<"] => "(fun xa (fun xb (Pos (- xb xa))))",

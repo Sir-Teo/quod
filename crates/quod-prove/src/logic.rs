@@ -68,6 +68,20 @@ impl Writer<'_> {
         let e = self.rule_rw("Q", &eq(&q.apply(&fun(x, p)), &goal), &d, &r);
         self.rule_rw("pa", &name("pa"), &e, &f)
     }
+    /// The same for things of any other kind. `with`: letters of the file for a statement about such a
+    /// thing, for such a thing, and for a statement about such statements
+    pub fn there_is_kind(&mut self, x: &str, p: &Term, v: &Term, h: &Fact, kind: &str, with: [&str; 3]) -> Fact {
+        let (goal, pc, q) = (some(x, p), name("pc"), name(with[2]));
+        let given = self.rule_as(&all(x, &imp(p, &pc)));
+        let f = self.rule_sp(&given, &[v]);
+        let f = self.rule_mp(&f, &[h]);
+        let f = self.rule_im(&given.says, &f);
+        let f = self.rule_ge("pc", &f);
+        let d = self.rule_df("some", kind, &format!("(fun {0} (all pc (=> (all {1} (=> ({0} {1}) pc)) pc)))", with[0], with[1]));
+        let r = self.rule_rf(&goal);
+        let e = self.rule_rw(with[2], &eq(&q.apply(&fun(x, p)), &goal), &d, &r);
+        self.rule_rw("pa", &name("pa"), &e, &f)
+    }
     /// `goal` from (some x p), by a proof for a letter x about which only p is known
     pub fn take<E>(&mut self, h: &Fact, goal: &Term, then: impl FnOnce(&mut Self, &Fact) -> Result<Fact, E>) -> Result<Fact, E> {
         let (x, p) = h.says.binds("some").expect("a `there is`");

@@ -287,3 +287,36 @@ kind      law
 source    Euclid, Elements I, proposition 47
 read by   nobody yet
 revision  1
+
+law       Ohm's law
+short     Ohm
+letters   U J R
+called    ohm's law, ohms law
+says      U = J R
+holds     J is the current; conductors whose resistance does not change with the current, such as a metal wire at a steady temperature
+kind      law
+source    G. S. Ohm, Die galvanische Kette, mathematisch bearbeitet, Berlin 1827; the wording V = I R in Wikipedia, Ohm's law, read on 2026-12-28
+read by   nobody yet
+revision  1
+
+law       electric power is voltage times current
+short     Electric
+letters   P U J
+called    electric power, electrical power
+says      P = U J
+holds     J is the current; steady voltage and current, or their values at one moment
+kind      law
+source    The wording P = W/t = V I in Wikipedia, Electric power, read on 2026-12-28
+read by   nobody yet
+revision  1
+
+law       swing of a pendulum
+short     Pendulum
+letters   T l g pi
+called    pendulum, law of the pendulum
+says      T^2 = 4 pi^2 l/g
+holds     a small weight on a light string, small swings, no friction; T is the time there and back
+kind      law
+source    Huygens, Horologium oscillatorium, 1673; the wording T = 2 pi sqrt(l/g) in Wikipedia, Pendulum (mechanics), read on 2026-12-28
+read by   nobody yet
+revision  1

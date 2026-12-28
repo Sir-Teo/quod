@@ -90,7 +90,7 @@ fn the_second_slice() {
 fn the_later_slices() {
     let mut slow = vec![];
     let (wrong_for_true, wrong_for_false) = (["false", "does not follow", "refuted", ""], ["proved", "true if", "follows", "shown"]);
-    for (title, least, bad) in [("the third slice: true", 80, wrong_for_true), ("the third slice: false", 80, wrong_for_false), ("the fourth slice: true", 30, wrong_for_true), ("the fourth slice: false", 15, wrong_for_false), ("the fifth slice: true", 40, wrong_for_true), ("the fifth slice: false", 200, wrong_for_false), ("the sixth slice: true", 300, wrong_for_true), ("the sixth slice: false", 428, wrong_for_false), ("the seventh slice: true", 156, wrong_for_true), ("the seventh slice: false", 348, wrong_for_false)] {
+    for (title, least, bad) in [("the third slice: true", 80, wrong_for_true), ("the third slice: false", 80, wrong_for_false), ("the fourth slice: true", 30, wrong_for_true), ("the fourth slice: false", 15, wrong_for_false), ("the fifth slice: true", 40, wrong_for_true), ("the fifth slice: false", 200, wrong_for_false), ("the sixth slice: true", 300, wrong_for_true), ("the sixth slice: false", 428, wrong_for_false), ("the seventh slice: true", 157, wrong_for_true), ("the seventh slice: false", 347, wrong_for_false), ("the eighth slice: true", 126, wrong_for_true), ("the eighth slice: false", 327, wrong_for_false)] {
         let list: Vec<_> = part(title).into_iter().map(|l| l.split_once('\t').expect("an answer and a statement")).collect();
         assert!(list.len() >= least, "{title}: {}", list.len());
         let wrong: Vec<_> = list.iter().map(|(w, t)| (*w, asked(t, &mut slow), *t)).filter(|(w, said, _)| w != said || bad.contains(said)).collect();
@@ -119,7 +119,7 @@ fn the_lemmas_are_what_the_program_writes() {
 /// A law is only as good as its wording. When a person has compared one with its source, the name and the day go into laws.txt
 #[test]
 fn the_laws_say_who_has_read_them() {
-    assert_eq!(laws::book().len(), 26);
+    assert_eq!(laws::book().len(), 29);
     for l in laws::book() {
         assert!(["law", "definition", "model"].contains(&l.kind.as_str()) && [&l.says, &l.holds, &l.source, &l.read_by].iter().all(|t| !t.is_empty()) && l.revision > 0, "{}", l.name);
     }

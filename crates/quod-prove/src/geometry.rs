@@ -32,9 +32,14 @@ const THEOREMS: [Theorem; 7] = [
     Theorem { called: &["point on perpendicular bisector of segment is equidistant from its ends", "point on perpendicular bisector is equidistant from ends", "points on perpendicular bisector are equidistant from endpoints", "point on perpendicular bisector of segment is equidistant from endpoints"], says: "a point is equally far away from both ends of a segment exactly if it lies on the perpendicular bisector", letters: "the ends A = (a, b), B = (c, d), and a point (x, y)",
         proved: "(x - a)^2 + (y - b)^2 = (x - c)^2 + (y - d)^2 if and only if (x - (a + c)/2)*(c - a) + (y - (b + d)/2)*(d - b) = 0", notes: &["On the bisector: the way from the middle of AB to the point stands at a right angle to AB.", UPRIGHT, DISTANCE] },
 ];
+const TO_SHOW: [&str; 9] = ["prove that ", "prove ", "show that ", "is it true that ", "verify that ", "proof that ", "proof of ", "why do ", "why are "];
+/// The sentence without the words that ask for a proof
+pub(crate) fn to_show(text: &str) -> &str {
+    let t = crate::sentence::calm(text);
+    TO_SHOW.iter().find_map(|w| t.get(..w.len()).filter(|h| h.eq_ignore_ascii_case(w)).map(|_| &t[w.len()..])).unwrap_or(t)
+}
 fn plain(text: &str) -> String {
-    let t = crate::sentence::calm(text).to_lowercase().replace('’', "'");
-    let t = ["prove that ", "prove ", "show that ", "is it true that ", "verify that ", "proof that ", "proof of ", "why do ", "why are "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(&t);
+    let t = to_show(text).to_lowercase().replace('’', "'");
     t.split_whitespace().filter(|w| !["the", "a", "an", "any", "every", "always"].contains(w)).collect::<Vec<_>>().join(" ")
 }
 pub fn judge(text: &str) -> Option<Judged> {

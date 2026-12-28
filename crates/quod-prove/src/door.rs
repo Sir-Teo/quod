@@ -87,7 +87,7 @@ fn shape(n: &str) -> String {
 }
 /// Kinds as they are said, for those that occur in our statements
 pub fn say_kind(k: &str) -> &str {
-    match k { "num" => "number", "bool" => "truth value", "(-> num num)" => "function from number to number", _ => "function from number to truth value" }
+    match k { "num" => "number", "bool" => "truth value", "(-> num num)" => "function from number to number", "(-> num (-> num num))" => "function from number to function from number to number", _ => "function from number to truth value" }
 }
 impl Speaker<'_> {
     pub fn say(&self, e: &Term) -> String { self.at(e, 0, &mut vec![]) }

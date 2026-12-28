@@ -60,6 +60,16 @@ Entry::relation("KineticEnergy[m: Mass, v: Speed] -> Energy", "the energy of a b
 
 Try lines without building the program: `cargo run -p quod-prove --example rests < lines.tsv`.
 
+**Showing the answer itself.** Where a certificate of the area proofs says the same as an answer, or a part of it, the entry names it, and the page offers the file:
+
+```rust
+    .proof(&[("", "IdealCertificate[f, polynomials]")])
+```
+
+- The call has the names of the parameters, and `#` is the answer. It can also give a list of certificates. The first line that gives one counts; one that is refused changes nothing, so a "no" needs no case of its own.
+- With an empty sentence the certificates have to show **all** that the answer says. It is then graded "proved". Otherwise the sentence says what they show and what they do not, and the grade stays.
+- Put the answer into the call where it can be wrong: `DerivativeClaimCertificate[Last[s], Last[#], Symbol["t"]]` shows this answer, `DerivativeCertificate[...]` shows whatever the program finds.
+
 A complete small area with every form once is `crates/quod-all/tests/samples/triangles.rs`. Copy it. Formulas with a coefficient are in `coefficients.rs` beside it, and one tiny entry each for a table, a chart, a layout, a file and a draft in `desk.rs`.
 
 **The files** of an area are `areas/body/src/lib.rs`, which begins with `//!` and what it is about, and `areas/body/Cargo.toml`:
