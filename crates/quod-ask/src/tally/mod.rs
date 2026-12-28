@@ -96,6 +96,15 @@ pub fn read(t: &str) -> Option<Tale> {
     if low.rsplit(['.', ',']).next().is_some_and(|q| { let w: Vec<&str> = q.split_whitespace().collect(); w.windows(3).any(|x| matches!(x[0], "a" | "an" | "another") && x[1].ends_with("er") && lex::is(x[1], "faster slower bigger smaller larger heavier lighter longer shorter older younger cheaper stronger weaker taller better deeper wider") && x[2].chars().all(char::is_alphabetic)) }) { return None }
     // Which teams are possible is a matter of choosing, and not of how many play at the same time
     if ["teams are possible", "groups are possible", "committees are possible", "pairs are possible"].iter().any(|w| low.contains(w)) { return None }
+    let plain: Vec<&str> = low.split_whitespace().map(|w| w.trim_matches([',', '.', '?', '!'])).collect();
+    let number = |w: &str| w.starts_with(|c: char| c.is_ascii_digit());
+    // "How many teams of 5 can be formed from 12 players"
+    if plain.windows(5).any(|w| lex::is(w[0], "teams groups committees pairs crews") && w[1] == "of" && number(w[2]) && lex::is(w[3], "can could") && w[4] == "be") { return None }
+    // The salt of a solution is weighed and the water measured, so a share of its litres is no answer
+    if low.contains('%') && plain.iter().any(|w| lex::is(w, "solution saline brine")) && plain.iter().any(|w| lex::is(w, "salt sugar nacl powder")) && ["how much salt", "how much sugar", "how much nacl", "how much powder"].iter().any(|w| low.contains(w)) && plain.iter().any(|w| lex::is(w, "l ml litre litres liter liters")) { return None }
+    // A cake of 30 cm is more than one and a half times a cake of 20 cm
+    let sized: Vec<(&str, String)> = plain.windows(3).filter(|w| number(w[0]) && lex::is(w[1], "cm mm m inch inches metre meter centimetre centimeter") && w[2].chars().all(char::is_alphabetic) && !lex::is(w[2], "tall high long wide deep thick away apart off and or of on per a each every")).map(|w| (w[0], lex::singular(w[2]))).collect();
+    if sized.iter().any(|a| sized.iter().any(|b| a.1 == b.1 && a.0 != b.0) && !lex::is(&a.1, crate::rates::LONG)) { return None }
     let words = lex::lex(&spoken(t))?;
     let s = parse::story(&words)?;
     // One number alone gives no other one, and nothing is divided by zero
@@ -116,7 +125,10 @@ pub fn read(t: &str) -> Option<Tale> {
     if o.title == "Altogether" && s.ask.words.windows(2).any(|w| lex::is(&w[0], "each every") && lex::is(&w[1], "person child man woman boy girl pupil student guest visitor friend passenger adult member family")) { return None }
     let show = Show(&s);
     // "After how many weeks can he buy it": when a week is over
-    if let (Some(x), true) = (s.ask.unit.as_ref().filter(|x| x.u == o.u), s.ask.says("after how many") || s.ask.says("how many") && s.ask.has("can until")) {
+    let whole = s.ask.says("after how many") || s.ask.says("how many") && s.ask.has("can until");
+    // Whoever saves 15 a week has the money at the end of a week
+    let saved = || s.facts.iter().filter(|f| f.verb == "save" && s.ask.unit.is_none()).find_map(|f| f.per.as_ref());
+    if let Some(x) = s.ask.unit.as_ref().filter(|_| whole).or_else(saved).filter(|x| x.u == o.u) {
         let v = &o.v / &x.size;
         if !v.is_int() && s.facts.iter().any(|f| f.per.as_ref().is_some_and(|p| p.size == x.size && p.u == x.u)) {
             let up = &Rat::from(v.floor()) + &Rat::one();

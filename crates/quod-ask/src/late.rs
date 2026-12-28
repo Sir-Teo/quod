@@ -912,7 +912,7 @@ fn same(t: &str) -> Option<Said> {
     // Units of today come before old ones of the same name
     if let Some(c) = fits(t, "how many * (are|is|equal|equals) (there) (in) # *").into_iter().find(|c| number(c[1]) && [c[0], c[2]].iter().all(|u| quod_area::unit::unit(u).is_some() || matches!(*u, "degrees" | "radians" | "degree" | "radian"))) { return Some((format!("{} {} in {}", c[1], c[2], c[0]), None)) }
     SAME.iter().find_map(|(p, to, note)| {
-        let c = fits(t, p).into_iter().find(|c| { let mut places = p.split(' ').filter(|w| w.contains(['#', '*'])); c.iter().all(|x| places.next() != Some("#") || number(x)) && (*to != "expand $1" || c[0].contains('(')) })?;
+        let c = fits(t, p).into_iter().find(|c| { let mut places = p.split(' ').filter(|w| w.contains(['#', '*'])); c.iter().all(|x| places.next() != Some("#") || number(x)) && (*to != "expand $1" || c[0].contains('(') && !c[0].contains(',')) })?;
         // "5 permutations of 3" is said as well, and nobody chooses more than there are
         if p.contains("# permutations") {
             let (a, b): (u64, u64) = (c[0].parse().ok()?, c[1].parse().ok()?);

@@ -22,6 +22,10 @@ pub fn read(t: &str) -> Option<Heard> {
         weighted(t).or_else(|| counted(t)).or_else(|| percentile(t)).or_else(|| paid(t)).or_else(|| mapped(t)).or_else(|| fuel(t)).or_else(|| pizzas(t)).or_else(|| moments(t)).or_else(|| tour(t)).or_else(|| longest(t)).or_else(|| three(t))
     })
 }
+/// Is it said here which number is which? Then no other reader has to find it out.
+pub fn plain(t: &str) -> bool {
+    read(t).is_some_and(|r| r.is_ok())
+}
 /// Only the sentences that ask back.
 pub fn unsaid(t: &str) -> Option<String> {
     read(t)?.err()

@@ -199,7 +199,7 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool
     if let Some(m) = quod_ask::unsaid(text) {
         return (Asked::done(Page { problem: Some(Problem { message: m, word: None, nearest: vec![] }), ..Page::of(text) }), By::Before);
     }
-    if let Some(p) = quod_ask::told(text) { return (Asked::done(p), By::Before) }
+    if let Some(p) = Some(text).filter(|t| !quod_ask::plain(t)).and_then(quod_ask::told) { return (Asked::done(p), By::Before) }
     // What would be read, but not as it is meant
     let turned = quod_ask::turned(text).map(|(q, n)| { let left = quod_ask::left(text, &q); (q, n.into_iter().chain(left).collect::<Vec<_>>()) });
     let (mut a, mut by) = first(s, turned.as_ref().map_or(text, |t| &t.0), cx, brain);

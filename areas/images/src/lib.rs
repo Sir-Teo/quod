@@ -59,6 +59,8 @@ pub const AREA: Area = Area::new("images", "Pictures and QR codes", &[
         .cards(&[("The picture", "ImageFacts[picture]")])
         .laws(&["Length[ImageDimensions[picture]] === 2"])
         .examples(&[("size of the example picture", "{320, 200}"), ("ImageDimensions[Image[{{0, 1, 0}, {1, 0, 1}}]]", "{3, 2}"), ("how big is the example picture", "{320, 200}")]),
+    Entry::means("Dimensions[picture: Image] -> List", "how many rows and columns the numbers of a picture have, and how many numbers a point with colours", "Dimensions[ImageData[picture]]").cite(HAND)
+        .examples(&[("Dimensions[Image[{{0, 1, 0}, {1, 0, 1}}]]", "{2, 3}"), ("Dimensions[ExampleImage[]]", "{200, 320, 3}")]),
     Entry::run("ImageFacts[picture: Image] -> List", "size, shape and numbers of a picture", Exact, shape::facts).cite(HAND)
         .ask(&["(properties|details|information|info|facts) (of|about|on) {picture}", "aspect ratio of {picture}"])
         .examples(&[("aspect ratio of the example picture", "{\"points wide\" -> 320, \"points high\" -> 200, \"points\" -> 64000, \"shape\" -> \"8:5\", \"numbers for each point\" -> \"3, red, green and blue\", \"bytes without compression\" -> 192000}")]),

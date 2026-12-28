@@ -137,8 +137,9 @@ fn plain_formula(t: &str, names: &[(String, Expr)]) -> Option<Expr> {
         }
     }
     let e = used.then(|| quod_ask::formula(&out))??;
+    if e.any(&mut |t| t.is_list()) { return None }
     let e = e.rebuild_with(&|t| t.as_sym().and_then(|s| letters.iter().position(|l| s.name().chars().eq([*l]))).map(|k| names[k].1.clone()), &mut |t| t);
-    if e.variables().is_empty() && !e.any(&mut |t| t.is_list()) { shares(&e) } else { None }
+    if e.variables().is_empty() { shares(&e) } else { None }
 }
 /// `Pi*Quantity[4, "cm^2"]` as one quantity.
 pub fn gathered(v: &Expr) -> Expr {
@@ -228,6 +229,13 @@ pub fn sentences(k: &Kernel, t: &str) -> Vec<String> {
     v.dedup();
     v
 }
+/// A measurement keeps the name it was given: `a - a` is nothing, and no difference of two measurements.
+fn measured(v: &Expr, name: &str) -> Expr {
+    v.rebuild_with(&|t| match t.args_of("Around")? {
+        [v, e] => Some(Expr::call("Around", vec![v.clone(), e.clone(), Expr::list(vec![Expr::list(vec![Expr::str(name), e.clone()])])])),
+        _ => None,
+    }, &mut |t| t)
+}
 /// `kernel` works out names that are made of earlier ones, without what its session has defined.
 pub fn read(kernel: &Kernel, t: &str) -> Option<Small> {
     let parts = parts(t);
@@ -251,7 +259,7 @@ pub fn read(kernel: &Kernel, t: &str) -> Option<Small> {
         };
         let plain = unit::read(value).filter(unit::is).or_else(|| unit::typed(value).filter(Expr::is_number)).or_else(|| quod_ask::formula(value).filter(|e| e.variables().is_empty() && e.leaves() < 100 && !e.any(&mut |t| t.is_list() || matches!(t.head_name(), Some("Equal")))));
         match plain {
-            Some(v) => names.push((name.into(), v)),
+            Some(v) => names.push((name.into(), measured(&v, name))),
             None => {
                 let e = formula(value, &names)?;
                 if end {
@@ -297,6 +305,9 @@ mod tests {
             ("rent = 900\n20% of rent", "180"),
             ("price = 80, tax = 19%, price*(1+tax)", "95.2"),
             ("price = 80, off = 25%, price*off", "20"),
+            // One measurement, however often its name stands there, and two of them
+            ("a = Around[5.0, 0.3]; a - a", "0 ± 0"),
+            ("a = Around[5.0, 0.3]; b = Around[5.0, 0.4]; a - b", "0.0 ± 0.5"),
             // 25% of what? Of the price, says everybody, but the line does not
             ("price = 80, off = 25%, price - off", "-"),
             ("mass = 10 kg, force = mass * 9.81 m/s^2, force", "98.1 m*kg/s^2"),

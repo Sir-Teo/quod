@@ -1,0 +1,26 @@
+# Questions that the joining of a wave found answered wrongly, each with what is right. Same format as the other files here.
+# --- What the joining of wave 11 found wrong: several numbers of combinations in one line, a stone that is no unit, a map, a kWh that is no price.
+5 choose 2 times 4 choose 1	value	40
+5 choose 2 plus 3	value	13
+how long does a stone take to fall 45 m	near	3.029429966 s
+stone to kg 11 stone 4	text	71.66
+map scale 1:25000, 6 cm on the map is how far	text	1.5 km
+0x1F4 in decimal	value	500
+how many addresses in a /26 network	value	64
+how long does a train take to go 45 km	declines	
+60 watt bulb uses 3 kWh in 50 hours	declines	
+temperature of -300 C in kelvin	declines	
+where is the moment largest in a 10 m beam with 6 kN at 4 m	has	14.4 kN*m
+Emma reads 25 pages a day. Her book has 340 pages. How many days does she need?	text	14
+# --- What the joining of wave 11 with the repairs of the published version found wrong: a stove, a pan and a purse are no crew,
+# a wider cake grows in two directions, and the brackets of a quaternion are nothing to multiply out.
+it takes 6 eggs 9 minutes to boil, how long for 12 eggs	declines	
+a 24 cm tart needs 3 eggs, how many eggs for a 28 cm tart	declines	
+how many teams of 4 can be formed from 9 players	value	126
+how much salt is needed for 3 l of 0.9% solution	text	27 g
+saving 30 euros a week how long to save 200 euros	text	7
+multiply the quaternions (0, 1, 0, 0) and (0, 0, 1, 0)	text	Quaternion[0, 0, 0, 1]
+link budget	declines	
+titanic budget	declines	
+Dimensions[Image[{{0,1,0},{1,0,1}}]]	text	{2, 3}
+ImageDimensions[ImageResize[Image[{{0,1,0},{1,0,1}}], 30]]	text	{30, 20}

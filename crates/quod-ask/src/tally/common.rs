@@ -238,9 +238,11 @@ fn trips(s: &Story) -> Option<Out> {
     Some(o)
 }
 /// Twice as many hands need half the time
+/// Eggs that boil do not share the work
+const HANDS: &str = "nurse teacher mason carpenter plumber electrician cleaner cook tailor boy girl child volunteer neighbour neighbor colleague soldier sailor scout roofer miner excavator harvester mower bulldozer crane printer copier 3d-printer scanner";
 fn crew(s: &Story) -> Option<Out> {
     let [a, t, b] = &s.facts[..] else { return None };
-    if !plain(a) || !time(t) || !plain(b) || a.said != t.said || a.asks || t.asks || !b.asks || thing(&a.u).is_none() || a.u != b.u || !is(t.verb, "need take build paint clean dig harvest mow plant repair load unload pick") || s.ask.u.as_ref() != Some(&t.u) { return None }
+    if !plain(a) || !time(t) || !plain(b) || a.said != t.said || a.asks || t.asks || !b.asks || !thing(&a.u).is_some_and(|n| is(n, super::parse::CREW) || super::special::worker(&a.u) || is(n, HANDS)) || a.u != b.u || !is(t.verb, "need take build paint clean dig harvest mow plant repair load unload pick") || s.ask.u.as_ref() != Some(&t.u) { return None }
     let all = &a.v * &t.v;
     let v = &all / &b.v;
     let show = Show(s);

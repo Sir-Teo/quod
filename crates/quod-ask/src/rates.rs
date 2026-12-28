@@ -23,7 +23,7 @@ const FILL: &str = "a an the is are was were be been do does did will would can 
     altogether total same rate speed pace way distance time trip journey route route's distances money amount price long far much many approximately please exactly about only constant steady steadily constantly average normally usually always";
 /// What is bought or laid by its length. Of anything else a length is its size: a 30 cm cake is no length of cake, and needs more
 /// than one and a half times what a 20 cm cake needs
-const LONG: &str = "rope ribbon cable wire cloth fabric pipe string yarn wood thread tape road path track fence fencing wall hedge street trail trench tunnel line hose border curtain carpet timber plank gutter rail chain";
+pub(crate) const LONG: &str = "rope ribbon cable wire cloth fabric pipe string yarn wood thread tape road path track fence fencing wall hedge street trail trench tunnel line hose border curtain carpet timber plank gutter rail chain";
 /// Things that hold what is counted: a book of 320 pages, an 8 hour shift
 const HOLDERS: &str = "book novel text document tank pool bath bathtub bottle bucket barrel trip journey way route distance shift stretch job";
 const TURNS: &str = "not no never than less fewer more only except without twice all none both if when until about how what which who another half or extra least most uphill downhill first second other own old new full empty";

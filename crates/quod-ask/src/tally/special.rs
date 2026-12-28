@@ -494,7 +494,7 @@ fn team(s: &Story) -> Option<Out> {
     let steps = vec![(s.facts[0].said.clone(), format!("{} / ({} × {}) = {}", show.text(&p.0, &p.1), show.text(&w.0, &w.1), show.text(&t.0, &t.1), num(&(&one_each * &size)))), ("So much is done by one of them in one unit of time".into(), String::new()), (String::new(), show.text(&v, &u))];
     out(v, u, "Result", steps)
 }
-fn worker(u: &Units) -> bool {
+pub(super) fn worker(u: &Units) -> bool {
     thing(u).is_some_and(|n| is(n, "worker person man woman machine printer painter hen chicken cat cow horse gardener pump tap baker cook builder robot elf student pupil child tailor farmer bee pipe oven truck tractor carpenter employee typist gnome painter dog"))
 }
 /// In how many years, or how many years ago, one is so many times as old as the other

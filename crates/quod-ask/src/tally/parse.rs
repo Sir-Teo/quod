@@ -36,7 +36,7 @@ pub fn verb(w: &str) -> Option<&'static str> {
     }
     None
 }
-const CREW: &str = "person worker painter man woman gardener builder machine pump tractor friend helper student bricklayer digger robot";
+pub(super) const CREW: &str = "person worker painter man woman gardener builder machine pump tractor friend helper student bricklayer digger robot";
 const BE: &str = "is are was were be been has have had am it's that's he's she's i'm";
 pub const COST: &str = "cost charge pay spend sell buy earn";
 
