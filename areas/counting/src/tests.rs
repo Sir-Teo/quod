@@ -153,8 +153,7 @@ fn sentences_are_read() {
     for (t, want) in include_str!("asked.tsv").lines().filter(|l| !l.is_empty() && !l.starts_with('#')).map(|l| l.split_once('\t').unwrap()) {
         let e = crate::read::sentence(t).map_or("not read".into(), |e| e.to_string());
         // The host asks this reader only about texts that have one of its signs
-        let signs = include_str!("lib.rs").split_once("read(read::sentence)").unwrap().1.split_once(".only(\"").unwrap().1.split_once('"').unwrap().0;
-        if want != "not read" && !quod_area::signs::may(signs, t, |_| false) { wrong.push(format!("{t}\n    has none of the signs")) }
+        if want != "not read" && !quod_area::signs::may(crate::read::SIGNS, t, |_| false) { wrong.push(format!("{t}\n    has none of the signs")) }
         if e != want { wrong.push(format!("{t}\n    {e}\n    instead of {want}")) }
     }
     assert!(wrong.is_empty(), "{} are wrong:\n{}", wrong.len(), wrong.join("\n"));
