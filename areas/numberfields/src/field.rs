@@ -6,6 +6,8 @@ use quod_num::{prime, Int, Rat};
 
 /// The n of a + b Sqrt[n], as the kernel writes such numbers: Sqrt[2], I, 3 I 5^(1/2), 1/2 + 1/2 5^(1/2).
 fn radicand(e: &Expr) -> Option<Int> {
+    // Q(sqrt(4)) arrives as 2: it is let in, so that the answer can say what is wrong with it
+    if let Some(r) = e.as_rat() { let n = r.num() * r.den(); return (!n.is_neg()).then(|| &n * &n) }
     if e.is_sym("I") { return Some(i(-1)) }
     if let Some([_, b]) = e.args_of("Complex") { return b.as_rat().filter(|b| !b.is_zero()).map(|_| i(-1)) }
     if let Some([n]) = e.args_of("Sqrt") { return n.as_rat().map(|r| r.num() * r.den()) }
@@ -18,15 +20,16 @@ fn radicand(e: &Expr) -> Option<Int> {
     match e.args_of("Plus") { Some([a, b]) if a.as_rat().is_some() => radicand(b), _ => None }
 }
 pub fn is_field(e: &Expr) -> bool {
-    radicand(e).is_some_and(|n| root(&n).is_none())
+    radicand(e).is_some()
 }
 pub fn said(e: &Expr) -> String {
-    match radicand(e) { Some(n) if n == i(-1) => "Q(i)".into(), Some(n) => format!("Q(√{})", if n.is_neg() { format!("({n})") } else { n.to_string() }), None => e.to_string() }
+    match radicand(e) { Some(n) if root(&n).is_some() => "Q".into(), Some(n) if n == i(-1) => "Q(i)".into(), Some(n) => format!("Q(√{})", if n.is_neg() { format!("({n})") } else { n.to_string() }), None => e.to_string() }
 }
 /// Q(sqrt(d)) with d free of squares.
 struct Field { d: Int, disc: Int }
 fn open(cx: &mut Cx, e: &Expr) -> R<Field> {
     let n = radicand(e).unwrap_or(Int::ZERO);
+    if root(&n).is_some() { return cx.refuse(No::Undefined, "This root is a whole number or a fraction itself, so the field is Q, all fractions, and no quadratic field. Its class number is 1, and its units are 1 and -1") }
     let (d, f) = squarefree(cx, &n)?;
     if !f.is_one() { cx.note(say!("The root of {n} is {f} times that of {d}, so this is the field of {d}", n = Expr::int(n), f = Expr::int(f), d = Expr::int(d.clone()))) }
     let disc = if rem(&d, &i(4)).is_one() { d.clone() } else { &d * &i(4) };
@@ -475,7 +478,8 @@ pub fn gaussian_factors(cx: &mut Cx, a: &[Expr]) -> R {
     let mut list = vec![];
     if u != (Int::ONE, Int::ZERO) { list.push(Expr::list(vec![gexpr(cx, &u)?, Expr::from(1)])) }
     for (q, n) in &v { list.push(Expr::list(vec![gexpr(cx, q)?, Expr::from(*n as i64)])) }
-    findings("GaussianFactors", a, says, vec![("Factors with a positive real part", Expr::list(list)), ("Norm", Expr::int(norm(&z)))])
+    let what = if u == (Int::ONE, Int::ZERO) { "Factors with a positive real part" } else { "A unit, and factors with a positive real part" };
+    findings("GaussianFactors", a, says, vec![(what, Expr::list(list)), ("Norm", Expr::int(norm(&z)))])
 }
 pub fn gaussian_prime(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(z) = gaussian(&a[0]) else { return cx.refuse(No::Input, "A Gaussian integer is a + b i with whole a and b") };
@@ -509,16 +513,117 @@ pub fn gaussian_gcd(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("It is settled up to the factors 1, -1, i and -i; shown is the one with a positive real part and an imaginary part from 0 on");
     gexpr(cx, &x).and_then(done)
 }
-/// Only for Z[i], and otherwise a sentence that says so
-fn only_gauss(cx: &mut Cx, ring: &Expr) -> R<()> {
-    if matches!((if is_ring(ring) { said_ring(ring) } else { said(ring) }).as_str(), "Z[i]" | "Q(i)") { return Ok(()) }
-    cx.refuse(No::Unsupported, "Numbers are taken apart only for the Gaussian integers Z[i]. Whether another ring has one way only to do it, and how a prime number splits there, can be asked")
+// ---------- numbers and units in other rings ----------
+fn is_gauss(ring: &Expr) -> bool {
+    matches!((if is_ring(ring) { said_ring(ring) } else { said(ring) }).as_str(), "Z[i]" | "Q(i)")
+}
+/// What becomes of a prime number p in Z[sqrt(n)]: it stays prime, it is (x + y w)(x - y w) up to the sign, or it cannot be
+/// taken apart though it divides x^2 - n and neither x + w nor x - w
+enum Fate { Prime, Apart(Int, Int, bool), Whole(Int) }
+fn fate(cx: &mut Cx, p: &Int, n: &Int) -> R<Fate> {
+    let odd = *p != i(2);
+    let r = rem(n, p);
+    if odd && !r.is_zero() && !r.modpow(&(p - &Int::ONE).shr(1), p).is_one() { return Ok(Fate::Prime) }
+    // Units have the norm 1 or -1, so a true factor of p has the norm p or -p
+    if n.is_neg() {
+        let mut y = Int::ZERO;
+        loop {
+            cx.spend(20)?;
+            let sq = p + &(n * &(&y * &y));
+            if sq.is_neg() { break }
+            if let Some(x) = root(&sq) { return Ok(Fate::Apart(x, y, true)) }
+            y = &y + &Int::ONE;
+        }
+    } else {
+        for plus in [true, false] { if let Some((x, y)) = crate::whole::with_norm(cx, n, &if plus { p.clone() } else { -p })? { return Ok(Fate::Apart(x, y, plus)) } }
+    }
+    let most = p.to_i64().unwrap_or(i64::MAX);
+    for x in 1..=most { cx.spend(10)?; if rem(&(&i(x * x) - n), p).is_zero() { return Ok(Fate::Whole(i(x))) } }
+    cx.refuse(No::Unsupported, "This prime number is too large to be taken apart here")
+}
+fn apart(x: &Int, y: &Int, plus: bool, n: &Int) -> String {
+    // Without x the product w (-w) reads better as w w
+    if x.is_zero() { let w = text(x, y, n, 1); return format!("{}{w} · {w}", if plus { "-" } else { "" }) }
+    format!("{}({}) ({})", if plus { "" } else { "-" }, text(x, y, n, 1), text(x, &-y, n, 1))
+}
+const ROOTS: &str = "Here this is done for ordinary whole numbers such as 5, and for a + b i in Z[i]";
+/// The whole number in question and the n of Z[sqrt(n)], where that is the ring
+fn plain(cx: &mut Cx, a: &[Expr]) -> R<(Int, Int)> {
+    let ring = a[1].args_of("QuadraticRing").map(|v| v[0].clone());
+    let f = open(cx, ring.as_ref().unwrap_or(&a[1]))?;
+    let Some(z) = a[0].as_int().cloned() else { return cx.refuse(No::Unsupported, ROOTS) };
+    if ring.is_none() && f.d == f.disc { return cx.refuse(No::Unsupported, say!("The whole numbers of {q} have halves in them, and there this is not done. How a prime number splits in {q} can be asked", q = said(&a[1]))) }
+    Ok((z, ring.and_then(|r| radicand(&r)).unwrap_or(f.d)))
 }
 pub fn factor_in(cx: &mut Cx, a: &[Expr]) -> R {
-    only_gauss(cx, &a[1])?;
-    gaussian_factors(cx, &a[..1])
+    if is_gauss(&a[1]) { return gaussian_factors(cx, &a[..1]) }
+    let (z, n) = plain(cx, a)?;
+    let ring = Expr::call("QuadraticRing", vec![Expr::call("Sqrt", vec![Expr::int(n.clone())])]);
+    let name = said_ring(&ring);
+    if z.abs() <= Int::ONE { return cx.refuse(No::Undefined, "0, 1 and -1 are no products of primes") }
+    let (mut parts, mut same) = (vec![], true);
+    for (p, e) in primes(cx, &z)? {
+        let t = match fate(cx, &p, &n)? { Fate::Apart(x, y, plus) => { same = false; let t = apart(&x, &y, plus, &n); if t.starts_with('-') { format!("({t})") } else { t } } _ => p.to_string() };
+        parts.push(if e == 1 { t } else { format!("{}^{e}", if t.contains(' ') { format!("[{t}]") } else { t }) });
+    }
+    let f = open(cx, &Expr::call("Sqrt", vec![Expr::int(n.clone())]))?;
+    let one = n == f.d && f.d != f.disc && { let d = small(cx, &f.disc)?; classes(d).count() == 1 };
+    let product = if parts.len() == 1 && !z.is_neg() { parts.remove(0).trim_matches(['(', ')']).to_string() } else { parts.join(" · ") };
+    let product = if product.contains(") (") && !product.starts_with(['(', '-', '[']) { format!("({product})") } else { product };
+    let says = if same && prime::is_prime(&z.abs()) == Some(true) { format!("{z} cannot be taken apart in {name}") } else { format!("{z} = {}{product} in {name}, and none of these factors can be taken apart further", if z.is_neg() { "-" } else { "" }) };
+    findings("FactorInRing", a, format!("{says}{}", if one { "" } else { ". There can be other ways as well, because numbers there have no unique factorization" }), vec![("Only one way in this ring", Expr::bool(one)), ("Norm", Expr::int(&z * &z))])
 }
 pub fn prime_in(cx: &mut Cx, a: &[Expr]) -> R {
-    only_gauss(cx, &a[1])?;
-    gaussian_prime(cx, &a[..1])
+    if is_gauss(&a[1]) { return gaussian_prime(cx, &a[..1]) }
+    if let (Some(p), false) = (a[0].as_int(), is_ring(&a[1])) { if prime::is_prime(p) == Some(true) { return split(cx, a) } }
+    if a[0].as_int().is_none() { return prime_element(cx, a) }
+    let (z, n) = plain(cx, a)?;
+    let p = z.abs();
+    let name = said_ring(&Expr::call("QuadraticRing", vec![Expr::call("Sqrt", vec![Expr::int(n.clone())])]));
+    if p <= Int::ONE { return findings("PrimeInRingQ", a, format!("No: {z} is {}", if p.is_zero() { "0" } else { "a unit" }), vec![("Prime", Expr::bool(false))]) }
+    let f = primes(cx, &p)?;
+    if f.len() > 1 || f[0].1 > 1 { return findings("PrimeInRingQ", a, format!("No: {z} = {} · {}", f[0].0, z.divrem(&f[0].0).0), vec![("Prime", Expr::bool(false))]) }
+    let fate = fate(cx, &p, &n)?;
+    let says = match &fate {
+        Fate::Prime => format!("Yes: {z} stays prime in {name}, because no square leaves the same remainder as {n} when it is divided by {p}"),
+        Fate::Apart(x, y, plus) => format!("No: {p} = {} in {name}", apart(x, y, *plus, &n)),
+        Fate::Whole(x) => format!("No: {p} divides ({x} + {w}) ({x} - {w}) = {m} and neither of the two factors. Yet it cannot be taken apart in {name}: it is irreducible, but not prime", w = text(&Int::ZERO, &Int::ONE, &n, 1), m = &(x * x) - &n),
+    };
+    findings("PrimeInRingQ", a, says, vec![("Prime", Expr::bool(matches!(fate, Fate::Prime))), ("Can be taken apart", Expr::bool(matches!(fate, Fate::Apart(..))))])
+}
+/// z = a + b √n is prime where its norm is one, or where it is a unit times a prime number that stays prime
+fn prime_element(cx: &mut Cx, a: &[Expr]) -> R {
+    let (_, n) = plain(cx, &[Expr::from(1), a[1].clone()])?;
+    let ring = said_ring(&Expr::call("QuadraticRing", vec![Expr::call("Sqrt", vec![Expr::int(n.clone())])]));
+    let Some((x, y)) = crate::number::whole_in(&a[0], &n) else { return cx.refuse(No::Input, say!("This is no number of {r}", r = ring)) };
+    let (z, size) = (text(&x, &y, &n, 1), &(&x * &x) - &(&n * &(&y * &y)));
+    let m = size.abs();
+    let tell = |says: String, prime: bool| findings("PrimeInRingQ", a, says, vec![("Prime", Expr::bool(prime)), ("Norm", Expr::int(size.clone()))]);
+    if m <= Int::ONE { return tell(format!("No: {z} is {}", if m.is_zero() { "0" } else { "a unit" }), false) }
+    let f = primes(cx, &m)?;
+    if f.len() == 1 && f[0].1 == 1 { return tell(format!("Yes: {z} is prime in {ring}, because its norm {size} is a prime number or the opposite of one"), true) }
+    if let Some((p, _)) = f.iter().find(|f| rem(&x, &f.0).is_zero() && rem(&y, &f.0).is_zero()) {
+        let unit = &(p * p) == &m;
+        if unit && matches!(fate(cx, p, &n)?, Fate::Prime) { return tell(format!("Yes: {z} is {p} times a unit, and {p} stays prime in {ring}"), true) }
+        return tell(if unit { format!("No: {z} is {p} times a unit, and {p} is not prime in {ring}") } else { format!("No: {z} is {p} times a number that is no unit") }, false);
+    }
+    let parts: Vec<String> = f.iter().map(|(p, e)| if *e == 1 { p.to_string() } else { format!("{p}^{e}") }).collect();
+    tell(format!("No: {z} divides {m} = {}, up to its sign the norm, and none of these prime numbers. A prime would divide one of them", parts.join(" · ")), false)
+}
+/// All units: a few roots of 1, or the powers of one unit with both signs
+pub fn units_of(cx: &mut Cx, a: &[Expr]) -> R {
+    let ring = a[0].args_of("QuadraticRing").map(|v| v[0].clone());
+    let f = open(cx, ring.as_ref().unwrap_or(&a[0]))?;
+    let name = if ring.is_some() { said_ring(&a[0]) } else { format!("the whole numbers of {}", said(&a[0])) };
+    let n = ring.as_ref().and_then(radicand).unwrap_or(f.d.clone());
+    if n.is_neg() {
+        // The sixth roots of 1 have halves in them, and the ring of a root has none
+        let v = match (n.to_i64(), ring.is_some()) { (Some(-1), _) => "1, -1, i and -i", (Some(-3), false) => "1, -1 and (±1 ± √(-3))/2", _ => "1 and -1" };
+        let many = match v.len() { 8 => 2, 15 => 4, _ => 6 };
+        return findings("UnitsOfRing", a, format!("The units of {name} are {v}: numbers whose reciprocal lies in it as well"), vec![("How many", Expr::from(many))]);
+    }
+    let (t, norm) = if ring.is_some() { let (x, y) = crate::whole::unit_above(cx, &n)?; let k = &(&x * &x) - &(&n * &(&y * &y)); (text(&x, &y, &n, 1), if k.is_neg() { -1 } else { 1 }) } else { let (_, t, k) = unit_of(cx, &f)?; (t, k) };
+    let long = t.len() > 200;
+    let t = if long { "the smallest one above 1, which has too many digits to be shown,".to_string() } else { t };
+    findings("UnitsOfRing", a, format!("The units of {name} are 1 and {t} and all its powers, also those with a negative exponent, each with the sign + or -. There are infinitely many"), vec![("Smallest unit above 1", s(if long { "very long" } else { &t })), ("Its norm", Expr::from(norm))])
 }

@@ -39,7 +39,9 @@ pub fn field(t: &str) -> Option<Expr> {
 }
 /// Z[sqrt(-5)]
 pub fn ring(t: &str) -> Option<Expr> {
+    let gauss = fold(t).contains("gauss");
     let t = cut(t, &["the", "ring", "quadratic", "integral", "domain", "of", "gaussian", "integers"]);
+    if t.is_empty() && !gauss { return None }
     if t.is_empty() { return Some(root(Expr::from(-1))) }
     match inside(t, &['Z', 'ℤ', 'z']) { Some(r) => surd(r).map(|r| Expr::call("QuadraticRing", vec![r])), None => inside(t, &['Q', 'ℚ', 'q']).and_then(surd) }
 }
@@ -49,6 +51,22 @@ pub fn gaussian(t: &str) -> Option<Expr> {
     // As it is typed, "3 + 4i" is a sum with a product in it: the letter i is the unit here
     let e = e.rebuild_with(&|t| t.is_sym("i").then(|| Expr::sym("I")), &mut |t| t);
     is_gaussian(&e).then_some(e)
+}
+
+/// 1 + sqrt(2), 3 + 2i, (1 + √5)/2
+pub fn quadratic(t: &str) -> Option<Expr> {
+    algebraic(t).filter(crate::number::is_quadratic)
+}
+/// A number that is written with roots: sqrt(2)/2, 2^(1/3) + 1, i
+pub fn algebraic(t: &str) -> Option<Expr> {
+    let e = math(cut(t, &["the", "number", "complex"]))?;
+    Some(e.rebuild_with(&|t| t.is_sym("i").then(|| Expr::sym("I")), &mut |t| t)).filter(crate::number::is_algebraic)
+}
+/// Q(2^(1/3)), Q(sqrt(2), sqrt(3)): what is put into it
+pub fn adjoined(t: &str) -> Option<Expr> {
+    let r = inside(cut(t, &["the", "number", "field", "extension"]), &['Q', 'ℚ'])?;
+    // Roots have commas nowhere, so each comma parts two numbers
+    Some(Expr::list(r.split(',').map(algebraic).collect::<Option<_>>()?)).filter(crate::number::is_adjoined)
 }
 
 /// Exponents of the two letters with their coefficient
@@ -80,7 +98,7 @@ fn less(mut a: Poly, b: &Poly, k: &Rat) -> Poly {
     a
 }
 /// Left side minus right side of an equation in two letters, and the letters
-fn sides(t: &str) -> Option<(Poly, Vec<Expr>)> {
+pub fn sides(t: &str) -> Option<(Poly, Vec<Expr>)> {
     if t.matches('=').count() != 1 { return None }
     let e = math(t)?;
     let [l, r] = e.args_of("Equal")? else { return None };
@@ -95,36 +113,44 @@ fn whole(r: &Rat) -> Option<Expr> {
 }
 /// x^2 - 61 y^2 = 1, in any order of its terms
 pub fn pell(t: &str) -> Option<Expr> {
-    let (mut p, _) = sides(cut(t, &["the", "equation", "pell's", "pells", "pell"]))?;
+    let (mut p, v) = sides(cut(t, &["the", "equation", "pell's", "pells", "pell"]))?;
     let n = -p.remove(&(0, 0)).unwrap_or_else(Rat::zero);
     let (a, b) = (p.remove(&(2, 0))?, p.remove(&(0, 2))?);
     if !p.is_empty() { return None }
     // One square alone, the other with the opposite sign
     let one = Rat::one();
-    let (k, d) = if a.is_neg() == b.is_neg() { return None } else if a.abs() == one && !(b.abs() == one && a.is_neg()) { (a, b) } else if b.abs() == one { (b, a) } else { return None };
-    Some(Expr::call("PellForm", vec![whole(&-&(&d / &k))?, whole(&(&n / &k))?]))
+    let (k, d, l) = if a.is_neg() == b.is_neg() { return None } else if a.abs() == one && !(b.abs() == one && a.is_neg()) { (a, b, v) } else if b.abs() == one { (b, a, vec![v[1].clone(), v[0].clone()]) } else { return None };
+    let mut out = vec![whole(&-&(&d / &k))?, whole(&(&n / &k))?];
+    // y^2 - 2 x^2 = 1 is not x^2 - 2 y^2 = 1
+    if !(l[0].is_sym("x") && l[1].is_sym("y")) { out.push(Expr::list(l)) }
+    Some(Expr::call("PellForm", out))
 }
-/// Without a word beside it only where the right side is 1 or -1 and it is no product of two lines
+/// Without a word beside it only in x and y, where the right side is 1 or -1 and it is no product of two lines
 pub fn pell_alone(t: &str) -> Option<Expr> {
-    let e = pell(t)?;
-    let [d, n] = e.args() else { return None };
+    let e = pell(t).filter(|_| t.contains(['x', 'X']) && t.contains(['y', 'Y']))?;
+    let [d, n, ..] = e.args() else { return None };
     let d = d.as_int()?;
     (matches!(n.as_i64(), Some(1 | -1)) && crate::tool::root(d).is_none()).then(|| Expr::call("PellSolve", vec![e.clone()]))
 }
 /// y^2 = x^3 - x + 1, y^2 + y = x^3 - x, y^2 = x (x - 1) (x + 1)
 pub fn curve(t: &str) -> Option<Expr> {
-    let t = cut(t, &["the", "an", "elliptic", "curve", "curves", "e", "equation", "with", "given", "by"]);
+    // Answers speak of x and y, and x^2 = y^3 + 1 is another curve
+    cubic(cut(t, &["the", "an", "elliptic", "curve", "curves", "e", "equation", "with", "given", "by"])).filter(|(_, x, y)| x.is_sym("x") && y.is_sym("y")).map(|c| c.0)
+}
+/// The same in any two letters: the curve, the letter with the cube and the other one
+pub fn cubic(t: &str) -> Option<(Expr, Expr, Expr)> {
     let (p, v) = sides(t)?;
     // The letter with the cube comes first
     let flip = !p.contains_key(&(3, 0));
     let get = |a: u32, b: u32| p.get(&if flip { (b, a) } else { (a, b) }).cloned().unwrap_or_else(Rat::zero);
     let (c, k) = (get(0, 2), get(3, 0));
-    let _ = v;
     if c.is_zero() || k != -&c { return None }
     let mine = [(0, 2), (3, 0), (1, 1), (2, 0), (0, 1), (1, 0), (0, 0)];
     if p.keys().any(|(a, b)| !mine.contains(&if flip { (*b, *a) } else { (*a, *b) })) { return None }
-    let v: Vec<Expr> = [((1, 1), 1), ((2, 0), -1), ((0, 1), 1), ((1, 0), -1), ((0, 0), -1)].into_iter().map(|((a, b), s)| whole(&(&(&get(a, b) / &c) * &Rat::frac(s, 1)))).collect::<Option<_>>()?;
-    Some(Expr::call("EllipticCurve", vec![Expr::list(v)])).filter(crate::elliptic::is_curve)
+    let k: Vec<Expr> = [((1, 1), 1), ((2, 0), -1), ((0, 1), 1), ((1, 0), -1), ((0, 0), -1)].into_iter().map(|((a, b), s)| whole(&(&(&get(a, b) / &c) * &Rat::frac(s, 1)))).collect::<Option<_>>()?;
+    let e = Some(Expr::call("EllipticCurve", vec![Expr::list(k)])).filter(crate::elliptic::is_curve)?;
+    let [x, y] = if flip { [1, 0] } else { [0, 1] }.map(|k| v[k].clone());
+    Some((e, x, y))
 }
 pub fn curve_alone(t: &str) -> Option<Expr> {
     curve(t).filter(crate::elliptic::is_smooth).map(|e| Expr::call("EllipticCurveFacts", vec![e]))

@@ -123,6 +123,25 @@ fn open(cx: &mut Cx, e: &Expr) -> R<Curve> {
         None => cx.refuse(No::Input, "An elliptic curve is given by two whole numbers for y^2 = x^3 + a x + b, or by five: a1, a2, a3, a4, a6"),
     }
 }
+/// All points with whole x up to `most` and whole y. `None` if the coefficients are too long for it.
+pub fn whole_points(cx: &mut Cx, e: &Expr, most: i64) -> R<Option<Vec<(Int, Int)>>> {
+    let c = open(cx, e)?;
+    let Some([a1, a2, a3, a4, a6]) = c.0.iter().map(|x| x.to_i64().filter(|n| n.abs() < 1_000_000_000_000).map(i128::from)).collect::<Option<Vec<_>>>().and_then(|v| <[i128; 5]>::try_from(v).ok()) else { return Ok(None) };
+    // Left of -(1 + |a| + ...) the cubic below the root is negative
+    let size = 1 + a1 * a1 + 4 * a2.abs() + 2 * (a1 * a3).abs() + 4 * a4.abs() + a3 * a3 + 4 * a6.abs();
+    if size > 10_000_000 { return Ok(None) }
+    cx.spend((size + most as i128) as u64 * 10)?;
+    let mut out = vec![];
+    for x in -size..=most as i128 {
+        let l = a1 * x + a3;
+        let d = l * l + 4 * (((x + a2) * x + a4) * x + a6);
+        if d < 0 || !matches!(d & 15, 0 | 1 | 4 | 9) { continue }
+        let r = (d as f64).sqrt() as i128;
+        let Some(r) = (r - 2..=r + 2).find(|r| r * r == d) else { continue };
+        for y in if r == 0 { vec![-l / 2] } else { vec![(-l - r) / 2, (-l + r) / 2] } { out.push((i(x as i64), i(y as i64))) }
+    }
+    Ok(Some(out))
+}
 fn located(cx: &mut Cx, c: &Curve, e: &Expr) -> R<Point> {
     let p = point(e).unwrap_or(None);
     if c.on(&p) { Ok(p) } else { cx.refuse(No::Input, say!("The point {p} is not on the curve {c}", p = ptext(&p), c = c.text())) }
