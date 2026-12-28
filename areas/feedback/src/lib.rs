@@ -40,9 +40,9 @@ pub const AREA: Area = Area::new("feedback", "Control", &[
     Entry::kind("SwingPeriod", "how long one swing lasts: 2 s, or a number of seconds", design::is_period).read(design::read_period).samples(&[("2 s", "Quantity[2, \"s\"]"), ("2", "Quantity[2, \"s\"]")]),
     Entry::kind("MarginDegrees", "a phase margin in degrees: 45, 45 degrees", design::is_margin).read(design::read_margin).samples(&[("45 degrees", "45"), ("0", "0")]),
     // ---------- systems ----------
-    Entry::run("TransferFunctionModel[system: Plant] -> LinearSystem", "a system from a fraction of two polynomials in s or z", Exact, stable::model).cite("definition: the transform of what comes out by that of what goes in")
+    Entry::run("TransferFunctionModel[system: Plant, variable: Any = s] -> LinearSystem", "a system from a fraction of two polynomials in s or z", Exact, stable::model).cite("definition: the transform of what comes out by that of what goes in")
         .ask(&["transfer function {system}", "tf {system}"]).cards(&[("Is it stable", "StableSystem[system]"), ("After a step", "StepPlot[system]")])
-        .examples(&[("TransferFunctionFormula[TransferFunctionModel[1/(s^2 + s + 1)]]", "1/(s^2 + s + 1)"), ("transfer function (s+2)/(s^2+3s+5)", "TransferFunctionModel[(s + 2)/(s^2 + 3 s + 5)]")]),
+        .examples(&[("TransferFunctionFormula[TransferFunctionModel[1/(s^2 + s + 1)]]", "1/(s^2 + s + 1)"), ("transfer function (s+2)/(s^2+3s+5)", "TransferFunctionModel[(s + 2)/(s^2 + 3 s + 5)]"), ("TransferFunctionFormula[TransferFunctionModel[1/(s^2 + s + 1), s]]", "1/(s^2 + s + 1)")]),
     Entry::run("TransferFunctionFormula[system: Plant] -> Formula", "the transfer function of a system as a formula, also of one that is given by its states", Exact, stable::as_formula).cite("C (s 1 - A)^-1 B + D, by Faddeev and LeVerrier; compared with SymPy 1.14")
         .examples(&[("TransferFunctionFormula[StateSpaceModel[{{0, 1}, {-2, -3}}, {{0}, {1}}, {{4, 5}}]]", "(5 s + 4)/(s^2 + 3 s + 2)")]),
     Entry::run("StateSpaceModel[a: List, b: List, c: List, d: List = {}] -> LinearSystem", "a system from the matrices of its states: x' = A x + B u, y = C x + D u", Exact, design::make_states).cite("definition")

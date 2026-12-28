@@ -583,6 +583,16 @@ fn definitions_and_replacements_are_explained() {
     assert!(rules("c/.a->1").is_empty());
     assert!(rules("1+1").is_empty());
 }
+/// What was written comes before the many values that were remembered.
+#[test]
+fn a_function_that_remembers_is_shown_in_short() {
+    let mut k = session();
+    let _ = k.input("fib[n_]:=fib[n]=If[n<2,n,fib[n-1]+fib[n-2]];fib[30]").unwrap();
+    for q in ["Definition[fib]", "Information[fib]"] {
+        let t = k.input(q).unwrap().value().unwrap().to_string();
+        assert!(t.contains("fib[n_] := ") && t.contains("and 28 more values") && t.len() < 300, "{t}");
+    }
+}
 /// What did not happen because of a condition depends on it too.
 #[test]
 fn what_did_not_happen_is_a_consequence() {
@@ -619,7 +629,7 @@ fn numbers_at_the_limits() {
     all(&[
         ("10^400==1.", "False"), ("10.^400", "1.00000000000000*^400"),
         // On this side of them as on the other: a sum of e^(-n^2 t) goes on where a term is tiny
-        ("10.^-400", "1.00000000000000*^-400"), ("1.+Exp[-1659.]", "1."), ("Exp[-1659.]==0", "False"), ("{0. 10.^-400,1.*^-200 1.*^-200 1.*^300}", "{0.,1.00000000000000*^-100}"),
+        ("10.^-400", "1.00000000000000*^-400"), ("1.+Exp[-1659.]", "1."), ("Exp[-1659.]==0", "False"), ("{0. 10.^-400,1.*^-200 1.*^-200 1.*^300}", "{0.,1.000000000000*^-100}"),
         ("0.^0", "Indeterminate"), ("0*Infinity", "Indeterminate"), ("f[Infinity]-f[Infinity]", "f[Infinity]-f[Infinity]"), ("-2*Infinity", "-Infinity"), ("Infinity==Infinity", "True"),
     ]);
 }

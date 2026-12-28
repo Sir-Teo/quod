@@ -273,7 +273,7 @@ pub fn run(st: &Style, args: &[String], how: How) -> i32 {
         return 0;
     }
     let one = |k: &mut Kernel, q: &str| {
-        if let Some(name) = q.strip_prefix('?').map(|n| n.trim_start_matches('?').trim()).filter(|n| !n.is_empty() && !json) {
+        if let Some(name) = q.strip_prefix('?').map(|n| n.trim_start_matches('?').trim()).filter(|n| !n.is_empty() && !json && !k.knows(quod_expr::Sym::new(n))) {
             return about(name);
         }
         let with_steps = steps || wants_steps(q);

@@ -51,6 +51,8 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("HannWindow", "WindowValues[\"hann\", 64] has the 64 values of a window"),
     ("HammingWindow", "WindowValues[\"hamming\", 64] has the 64 values of a window"),
     ("LocationTest", "TTest[data, 1] compares the mean with 1"),
+    ("Dataset", "TableForm[rows] shows a list of rows or of associations as a table, and Select, GroupBy and SortBy work on the list itself"),
+    ("SchurDecomposition", "Eigensystem, QRDecomposition and SingularValueDecomposition are there"),
     ("PIDTune", "TransferFunctionModel[...] and BodePlot show how a loop with a controller behaves"),
 ];
 /// Read a question and answer it. `cx` lends the date and the customs of the person asking.

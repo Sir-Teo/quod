@@ -1,6 +1,13 @@
 //! What can be said about a name: `Names` and `Information`.
 use super::symbols::fits;
 use super::*;
+/// `f[n_] := f[n] = ...` has remembered many values: what was written comes first, then three of those, and how many there are.
+fn in_short(v: &Expr) -> (Vec<&Expr>, Option<String>) {
+    let (mut own, kept): (Vec<&Expr>, Vec<&Expr>) = v.args().iter().partition(|r| r.args()[0].any(&mut |t| matches!(t.head_name(), Some("Pattern" | "Blank" | "BlankSequence" | "BlankNullSequence"))));
+    let few = if own.is_empty() || kept.len() < 7 { kept.len() } else { 3 };
+    own.extend(&kept[..few]);
+    (own, (few < kept.len()).then(|| format!("(* and {} more values that were remembered *)", kept.len() - few)))
+}
 
 impl Kernel {
     /// The names of the table and those with a definition that fit the pattern, in the order of the alphabet.
@@ -30,7 +37,9 @@ impl Kernel {
         if self.attrs(s) & attr::READ_PROTECTED == 0 {
             for what in ["OwnValues", "DownValues", "SubValues", "UpValues", "NValues", "FormatValues", "Messages", "DefaultValues"] {
                 let Out::Done(v) = self.values_of(what, std::slice::from_ref(&name))? else { continue };
-                for r in v.args() {
+                let (rules, more) = in_short(&v);
+                t.extend(more);
+                for r in rules {
                     let (l, r) = (&r.args()[0], &r.args()[1]);
                     t.push(format!("{} := {r}", l.args().first().unwrap_or(l)));
                 }
@@ -66,10 +75,12 @@ impl Kernel {
         let mut t = usage.unwrap_or_else(|| s.to_string());
         for what in ["OwnValues", "DownValues", "SubValues", "UpValues"] {
             let Ok(Out::Done(v) | Out::Eval(v)) = self.values_of(what, &[Expr::symbol(s)]) else { continue };
-            for r in v.args() {
+            let (rules, more) = in_short(&v);
+            for r in rules {
                 let (l, r) = (&r.args()[0], &r.args()[1]);
                 t += &format!("\n  {} := {}", l.args().first().unwrap_or(l).text(200).0, r.text(400).0);
             }
+            more.iter().for_each(|m| t += &format!("\n  {m}"));
         }
         t
     }

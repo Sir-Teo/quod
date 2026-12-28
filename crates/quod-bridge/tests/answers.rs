@@ -166,6 +166,13 @@ fn functions_from_numbers() {
             let a: Vec<f64> = a.args().iter().map(|v| v.as_real().or(v.as_rat().map(|r| r.to_f64())).unwrap()).collect();
             assert!(a.len() == want.len() && a.iter().zip(&want).all(|(a, w)| (a - w).abs() < 2e-5), "{q}: {a:?}");
         }
+        for (q, want) in [("Integrate[x^2 E^(-x^2),{x,0,Infinity}]", "Sqrt[Pi]/4"), ("Integrate[x^2 E^(-x^2),{x,-Infinity,Infinity}]", "Sqrt[Pi]/2"), ("Integrate[x^(3/2) E^(-3x),{x,0,Infinity}]", "Sqrt[3]*Sqrt[Pi]/36")] {
+            let r = ask(q);
+            assert!(r.value.is_some_and(|v| v.to_string() == want) && !r.notes.iter().any(|n| n.contains("decimal")), "{q}");
+        }
+        // Waves that nearly cancel: Sqrt[Pi] E^-25, with no digits that are not known
+        let v = ask("NIntegrate[Exp[-x^2] Cos[10 x],{x,-Infinity,Infinity}]").result.and_then(|v| v.as_real()).unwrap();
+        assert!((v / 2.4615739584615114e-11 - 1.0).abs() < 1e-3 && v.to_string().len() < 23, "{v}");
         // Only numbers have a value there, and still it is a curve
         for q in ["Plot[x[t]/.NDSolve[{x'[t]==-x[t],x[0]==1},x,{t,0,3}],{t,0,3}]", "f[x_?NumericQ]:=FindRoot[y^3+y==x,{y,1}][[1,2]];Plot[f[x],{x,0,3}]"] {
             assert_eq!(ask(q).value.and_then(|v| v.head_name().map(String::from)).as_deref(), Some("Graphics"), "{q}");

@@ -349,6 +349,9 @@ pub fn as_formula(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Eval(Expr::call("Times", vec![formula(&g.num, &x), Expr::call("Power", vec![formula(&g.den, &x), whole(-1)])])))
 }
 pub fn model(cx: &mut Cx, a: &[Expr]) -> R {
+    if !a[1].is_sym("s") && !a[1].is_sym("z") {
+        return cx.refuse(No::Input, "A system is written with the letter s, or z for one that goes in steps");
+    }
     match plant::open(&a[0]) { Some(p) => { if let Some((num, den)) = flat(&p.num).zip(flat(&p.den)) { if !num.is_empty() { cancelled(cx, &Given { num, den, var: p.var, rate: None }); } } made(p) } None => cx.refuse(No::Input, "Give a fraction of two polynomials in s or z, such as 1/(s^2+s+1)") }
 }
 

@@ -381,6 +381,13 @@ fn definite(cx: &mut Cx, a: &[Expr], f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -
     if let Some(v) = endless::over_line(cx, f, x, lo, hi)? {
         return Ok(v);
     }
+    // A power of x beside one of E: where the search ends in a decimal value, the Gamma function has a formula
+    let (e, rest): (Vec<&Expr>, Vec<&Expr>) = f.args_if(sym::TIMES).unwrap_or_default().iter().partition(|t| t.args_if(sym::POWER).is_some_and(|p| p[0].is(sym::E)));
+    if !e.is_empty() && rest.iter().any(|t| t.contains(x)) {
+        if let Some(v) = crate::improper::improper(cx, f, x, lo, hi, true)? {
+            return Ok(v);
+        }
+    }
     Ok(match search(cx, "Integrate", a)? {
         // What was proved is that an antiderivative was differentiated back and has these values at the ends. That it is
         // continuous between them comes from interval arithmetic, not from the checker.
@@ -388,8 +395,6 @@ fn definite(cx: &mut Cx, a: &[Expr], f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -
             p.conditions().iter().try_for_each(|c| cx.covers(c.clone()))?;
             Found::Weak(v, Basis::Certified)
         }
-        // A decimal value is the last resort
-        Found::Weak(v, b) if v.as_real().is_some() => crate::improper::improper(cx, f, x, lo, hi, true)?.unwrap_or(Found::Weak(v, b)),
         r => r,
     })
 }

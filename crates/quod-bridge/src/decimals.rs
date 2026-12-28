@@ -100,12 +100,19 @@ pub fn roots(cx: &mut Cx, a: &[Expr]) -> F {
 /// The integral, if its bounds can be proved.
 pub fn quadrature(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result<Option<Found>, Stop> {
     cx.spend(1_000_000)?;
-    if let Some(Ok(r)) = ask::fading_wave(f, x, lo, hi) {
-        let b = basis(cx, &r.status);
-        return Ok(Some(Found::Weak(Expr::real(r.value), b)));
-    }
-    let Ok(r) = ask::integrate(f, x, lo, hi) else { return Ok(None) };
-    if r.status.grade == Grade::Estimate || !r.value.is_finite() {
+    // Where the waves nearly cancel, the way with proved bounds may still know more digits
+    let wave = ask::fading_wave(f, x, lo, hi).and_then(Result::ok);
+    let sharp = wave.as_ref().is_some_and(|r| r.error <= 1e-9 * r.value.abs());
+    let r = if sharp { None } else { ask::integrate(f, x, lo, hi).ok().filter(|r| r.status.grade != Grade::Estimate) };
+    let Some(r) = r.or(wave.map(|mut r| {
+        // No more digits than there are
+        if r.value.abs() > r.error && r.error > 0.0 {
+            let known = (r.value.abs().log10().floor() - r.error.log10().floor()) as usize;
+            r.value = format!("{:.known$e}", r.value).parse().unwrap_or(r.value);
+        }
+        r
+    })) else { return Ok(None) };
+    if !r.value.is_finite() {
         return Ok(None);
     }
     let b = basis(cx, &r.status);
