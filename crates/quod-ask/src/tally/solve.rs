@@ -78,7 +78,7 @@ const RISE: &str = "vat tax tip rise rises rose risen increase increased increas
 const CUT: &str = "off discount reduced reduce reduces reduction cheaper drop drops dropped fall falls fell fallen decrease decreased decreases less sale lower lowered rebate discounted fewer shorter knocked shrinks shrank";
 const PEOPLE: &str = "person friend child man woman boy girl pupil student brother sister player kid colleague guest member kitten adult worker cousin sibling neighbour neighbor grandchild teammate employee family pirate dog cat team class group";
 /// Names that take in others
-const KINDS: &str = "thing item piece animal fruit person vehicle ball marble toy drink coin vegetable flower tree bird pet passenger visitor guest pupil student child sweet card book ticket shape object car egg";
+const KINDS: &str = "thing item piece animal fruit person vehicle ball marble toy drink coin vegetable flower tree bird pet passenger visitor guest pupil student child sweet card book ticket shape object car";
 
 /// Every number with its unit, and prices and speeds multiplied by what they go with, until only sums are left
 #[derive(Clone, Debug)]
@@ -334,6 +334,11 @@ pub fn state(s: &Story) -> Option<Out> {
     if facts.iter().filter_map(|f| f.link.as_ref()).any(|l| facts.iter().any(|f| f.asks && f.u == l.1) && facts.iter().filter(|f| f.link.as_ref().is_some_and(|m| m.1 == l.1)).count() > 1) { return None }
     // Two pens and three pencils for one price: how it is shared among them is not said. Nor is a deposit for the whole box one for each bottle
     if let Some(l) = facts.iter().find_map(|f| f.link.as_ref().filter(|l| f.u == one("$") && !l.0.is_one() && facts.iter().any(|g| g.asks && g.v.is_one() && g.u == l.1))) { if facts.iter().any(|g| !g.asks && g.link.is_none() && g.is_amount() && g.u == one("$") && !g.asks && g.soft.as_ref().is_none_or(|n| !l.1.contains_key(n))) { return None } }
+    if facts.iter().filter_map(|f| f.link.as_ref().filter(|_| f.u == one("$")).map(|l| (f, l))).any(|(f, l)| facts.iter().any(|g| g.asks && g.u == l.1) && facts.iter().any(|g| !g.asks && g.line != f.line && g.link.is_none() && g.is_amount() && g.u == one("$") && g.verb == "cost" && !g.label.iter().any(|x| s.ask.label.contains(x)))) { return None }
+    // Three of them, or the first two, are things and no money
+    if facts.iter().any(|f| f.kind == Kind::Amount && (f.u.is_empty() || f.u == one("$") && f.unit.is_none()) && (f.near[1].first().is_some_and(|w| w == "of") && f.near[1].get(1).is_some_and(|w| w == "them") || f.near[0].first().is_some_and(|w| is(w, "first last"))) && s.ask.u.as_ref() == Some(&one("$"))) { return None }
+    // What a tenth of them look like does not matter, unless the question is about that
+    if facts.iter().any(|f| f.kind == Kind::Share && f.verb == "be" && f.sign == 0 && f.rel == 0 && !f.label.is_empty() && f.label.iter().all(|l| is(l, "red blue green yellow white black brown pink orange purple") && !s.ask.label.contains(l)) && !s.ask.not && !s.ask.has("rest others other neither remaining")) { return None }
     // 160 of something are no euros
     if s.ask.u.as_ref() == Some(&one("$")) && facts.iter().any(|f| f.is_amount() && f.u.is_empty() && !f.asks && f.link.is_none() && facts.iter().any(|g| g.is_amount() && thing(&g.u).is_some() && g.line == f.line && g.verb == f.verb)) { return None }
     // What is saved is a difference, and no day is as good as another if one of them is named
@@ -389,7 +394,7 @@ pub fn state(s: &Story) -> Option<Out> {
     // Seats and those who sit on them
     let sits = |a: &Units| ask.has("free empty left") && thing(&u) == Some("seat") && thing(a).is_some_and(|n| is(n, "ticket person passenger visitor spectator guest student pupil"));
     let shares_with = facts.iter().any(|f| f.has("share shares shared split splits") && f.has("with")) || s.facts.is_empty();
-    const HUMAN: &str = "person friend child man woman boy girl pupil student passenger visitor guest adult player member";
+    const HUMAN: &str = "person friend child man woman boy girl pupil student passenger visitor guest adult player member employee worker";
     // Two more people are no toys
     let kinds = |a: &Units| thing(a).is_some_and(|n| !is(n, HUMAN) || asked.is_some_and(|q| is(q, HUMAN))) && asked.is_some_and(|n| is(n, KINDS)) && thing(&u).is_some();
     // Legs are no cows
