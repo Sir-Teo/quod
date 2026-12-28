@@ -109,6 +109,8 @@ pub fn read(t: &str) -> Option<Tale> {
     let mut found: Vec<Out> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter_map(|(n, w)| w(&s).filter(|o| (n != "state" || !echo(o, &s)) && (matches!(n, "legs of a way" | "snail" | "relations" | "packs" | "third piece" | "break even") || heeded(w, &s, o)))).collect();
     let mut o = found.pop()?;
     if found.iter().any(|x| x.v != o.v || x.u != o.u) { return None }
+    // How long it takes is a time, and not the way that is made in it
+    if s.ask.said.to_lowercase().contains("how long ") && s.ask.has("take takes need needs") && ![lex::one("s"), lex::one("month")].contains(&o.u) { return None }
     if let Some(x) = found.into_iter().next() { o = x }
     // What each person pays is not what all of them pay
     if o.title == "Altogether" && s.ask.words.windows(2).any(|w| lex::is(&w[0], "each every") && lex::is(&w[1], "person child man woman boy girl pupil student guest visitor friend passenger adult member family")) { return None }
@@ -174,14 +176,23 @@ fn finish(mut o: Out, show: &Show, s: &parse::Story) -> Tale {
     if v != crate::numbers::round_to(&v, 4) {
         line = if money || unit != "" && !o.u.is_empty() { format!("≈ {}", crate::numbers::plain(&crate::numbers::round_to(&v, 4))) } else { v.to_string() };
     }
+    if money && unit.starts_with("cent") && v >= Rat::from(100) {
+        o.notes.push(format!("{} cents are {} euros or dollars", num(&v), num(&(&v / &Rat::from(100)))));
+        line = num(&(&v / &Rat::from(100)));
+        unit = String::new();
+    }
     // Two pizzas for three are 2/3 of one
     if !v.is_int() && solve::thing(&o.u).is_some() && !money && !percent && *v.den() < quod_num::Int::from(13) && !crate::numbers::finite(&v) { line = v.to_string() }
     // Nobody says 465 minutes
     let minutes = !s.facts.iter().any(|f| f.kind == parse::Kind::Clock) && s.facts.iter().any(|f| f.unit.iter().chain(&f.per).any(|u| u.name.starts_with("min")));
     if time && !minutes && s.ask.unit.is_none() && unit.starts_with("minute") && v > Rat::from(119) && v < Rat::from(6000) { line = clock_parts(&o.v); unit = String::new() }
     if time && s.ask.unit.is_none() && unit.starts_with("hour") && v < Rat::one() { line = clock_parts(&o.v); unit = String::new() }
-    // So many weeks if so much is saved every week
-    if time && !v.is_int() && ["week", "day"].iter().any(|n| unit.starts_with(n)) && !unit.is_empty() {
+    // 340 pages at 25 a day are read on the 14th day
+    let per_day = s.facts.iter().any(|f| f.per.as_ref().is_some_and(|p| p.name.starts_with("day"))) && s.ask.has("need needs take takes");
+    if time && !v.is_int() && per_day && unit.starts_with("day") && s.ask.said.to_lowercase().contains("how many days") {
+        o.notes.push(format!("Exactly it is {} days: {}. The last day is not a full one.", num(&v), clock_parts(&o.v)));
+        line = num(&(&Rat::from(v.floor()) + &Rat::one()));
+    } else if time && !v.is_int() && ["week", "day"].iter().any(|n| unit.starts_with(n)) && !unit.is_empty() {
         o.notes.push(format!("That is {}. In whole {unit} it is {}.", clock_parts(&o.v), num(&(&Rat::from(v.floor()) + &Rat::one()))));
     } else if time && !v.is_int() && !unit.is_empty() {
         let parts = clock_parts(&o.v);

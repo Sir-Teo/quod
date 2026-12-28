@@ -276,7 +276,11 @@ pub fn resize(cx: &mut Cx, a: &[Expr]) -> R {
     let ratio = h as f64 / w as f64;
     let (nw, nh) = if a[1].is_list() {
         match (part(0), part(1)) { (Some(x), Some(y)) => (x, y), (Some(x), None) => (x, x * ratio), (None, Some(y)) => (y / ratio, y), _ => (1.0, 1.0) }
-    } else { let s = num(&a[1]).unwrap_or(1.0); (w as f64 * s, h as f64 * s) };
+    } else {
+        // 1/2 and 2 are shares; nobody wants a picture 80 times as wide, but one of 80 points
+        let s = num(&a[1]).unwrap_or(1.0);
+        if s > 10.0 && a[1].as_i64().is_some() { cx.note(say!("{n} is taken as the new width in points", n = s as i64)); (s, s * ratio) } else { (w as f64 * s, h as f64 * s) }
+    };
     let (nw, nh) = (nw.round().max(1.0), nh.round().max(1.0));
     if nw * nh * c as f64 > MOST as f64 { return cx.refuse(No::Unsupported, say!("A picture of {w} by {h} points is larger than what is made here: 22 million points with colours", w = nw as i64, h = nh as i64)) }
     let (nw, nh) = (nw as usize, nh as usize);

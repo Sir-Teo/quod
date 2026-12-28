@@ -417,7 +417,8 @@ fn written(toks: &[T], head: &str) -> Option<Expr> {
             _ => return None,
         }
     }
-    if !waiting.is_empty() { return None }
+    // Points without a bar between them are points: "A=(0,0), B=(4,0)"
+    if !waiting.is_empty() || bars.is_empty() { return None }
     Some(system(head, joints, bars, supports, loads, more))
 }
 /// Whether a system of joints and bars is a frame: it is called so, a bar is clamped, or a bar carries something between its ends.
@@ -450,7 +451,11 @@ fn spans(toks: &[T]) -> Option<(Expr, Expr)> {
     let (mut wide, mut high, mut free) = (None, None, vec![]);
     for (k, t) in toks.iter().enumerate() {
         let Some(e) = length(t) else { continue };
-        let near = |w: &[&str], back: usize| w.contains(&word(toks.get(k + 1))) || (1..=back).any(|b| k >= b && w.contains(&word(toks.get(k - b))) && (b == 1 || word(toks.get(k - 1)) == "of"));
+        // "4 panels of 3 m" are 12 m, and "3 m height 2.6 m" gives the height behind its name
+        let before = |b: usize| if k >= b { toks.get(k - b) } else { None };
+        let panels = |t: Option<&T>| matches!(word(t), "panels" | "bays" | "fields");
+        if let (true, Some(T::Num(n))) = (panels(before(1)) || word(before(1)) == "of" && panels(before(2)), before(if panels(before(1)) { 2 } else { 3 })) { wide = Some(rat(&si(e)? * n, "m")); continue }
+        let near = |w: &[&str], back: usize| w.contains(&word(toks.get(k + 1))) && toks.get(k + 2).and_then(length).is_none() || (1..=back).any(|b| k >= b && w.contains(&word(toks.get(k - b))) && (b == 1 || word(toks.get(k - 1)) == "of"));
         if near(&["high", "tall", "height"], 2) && high.is_none() { high = Some(e.clone()) } else if near(&["wide", "long", "span", "width", "length", "spanning"], 2) && wide.is_none() { wide = Some(e.clone()) } else { free.push(e.clone()) }
     }
     free.reverse();

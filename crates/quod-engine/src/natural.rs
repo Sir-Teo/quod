@@ -381,6 +381,14 @@ pub fn m(t: &str) -> E {
         return Ok(Expr::call("Mod", vec![a, b]));
     }
     let nck = u.split_once('C').filter(|(a, b)| [a, b].iter().all(|v| !v.trim().is_empty() && v.trim().chars().all(|c| c.is_ascii_digit())));
+    // "5 choose 2 * 4 choose 1": each pair of numbers belongs together, before anything is multiplied or added
+    let w: Vec<&str> = u.split_whitespace().collect();
+    let whole = |x: &&str| x.bytes().all(|b| b.is_ascii_digit());
+    let pair = |k: usize| k > 0 && matches!(w[k].to_ascii_lowercase().as_str(), "choose" | "ncr") && whole(&w[k - 1]) && w.get(k + 1).is_some_and(whole);
+    if w.len() > 3 && (0..w.len()).any(pair) && (0..w.len()).all(|k| !matches!(w[k].to_ascii_lowercase().as_str(), "choose" | "ncr") || pair(k)) {
+        let t: Vec<String> = (0..w.len()).filter_map(|k| if pair(k) { Some(format!("C({}, {})", w[k - 1], w[k + 1])) } else if k + 1 < w.len() && pair(k + 1) || k > 0 && pair(k - 1) { None } else { Some(w[k].into()) }).collect();
+        return m(&t.join(" "));
+    }
     if let Some((a, b)) = cut(u, &[" choose ", " ncr "]).or(nck) {
         return Ok(Expr::call("Binomial", vec![m(a)?, m(b)?]));
     }

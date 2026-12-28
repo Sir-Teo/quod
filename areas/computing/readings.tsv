@@ -15,6 +15,8 @@ subnet 192.168.1.0/26	SubnetFacts["192.168.1.0/26"]
 how many hosts in a /24 network	HostCount[24]	
 hosts in a /30 subnet	HostCount[30]	
 how many hosts in a /33	HostCount[33]	
+how many addresses in a /26 network	AddressCount[26]	For devices
+how many ip addresses in a /24	AddressCount[24]	For devices
 subnet mask for /26	SubnetMask[26]	
 wildcard mask for /24	WildcardMask[24]	
 is 10.0.0.300 a valid ip address	AddressValid["10.0.0.300"]	

@@ -49,7 +49,7 @@ fn shares(v: &[(f64, bool)]) -> Option<Vec<f64>> {
 }
 /// What has a sign of its own: `#ff8800`, `rgb(...)`, `hsl(...)`, `cmyk 0 50 100 0`.
 fn written(low: &str) -> Option<Rgb> {
-    if let Some(h) = low.strip_prefix('#').or_else(|| low.strip_prefix("0x")) { return hex(h) }
+    if let Some(h) = low.strip_prefix('#').or_else(|| low.strip_prefix("0x").filter(|h| h.len() > 5)) { return hex(h) }
     let (name, v) = called(low)?;
     let first = v.first()?.0;
     match (name, v.len()) {

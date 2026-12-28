@@ -125,7 +125,7 @@ pub fn tests(cx: &mut Cx, a: &[Expr]) -> R {
 /// "I have a cough. Do I have covid?"
 pub fn no_diagnosis(cx: &mut Cx, _: &[Expr]) -> R {
     cx.spend(1)?;
-    Ok(Out::Done(s("This cannot be worked out, and nothing here is a diagnosis: whether somebody is ill is a question for a doctor. What can be calculated is what a test result means for a whole group, if it is known how common the illness is, how much the test finds and how much it clears, as in: positive test, prevalence 1%, sensitivity 90%, specificity 91%")))
+    cx.refuse(No::Unsupported, "This cannot be worked out, and nothing here is a diagnosis: whether somebody is ill is a question for a doctor. What can be calculated is what a test result means for a whole group, if it is known how common the illness is, how much the test finds and how much it clears, as in: positive test, prevalence 1%, sensitivity 90%, specificity 91%")
 }
 /// Nobody ever knows that a coin is fair; how near one gets with so many flips.
 pub fn flips(cx: &mut Cx, a: &[Expr]) -> R {

@@ -192,6 +192,10 @@ fn units(w: &[String]) -> Vec<String> {
         if named(&a) && one(b) {
             out.push(format!("1 {} in {}", join(&b[1..]), join(&a)));
         }
+        // "stone to kg 11 stone 4" names the first unit again, and 4 are pounds
+        if named(&a) && b.len() > 2 && b[b.len() - 2] == a[a.len() - 1] && matches!(a[a.len() - 1].as_str(), "stone" | "feet" | "foot") && number(&b[b.len() - 1]) && number(&b[b.len() - 3]) && named(&b[..b.len() - 3]) {
+            out.push(format!("{} {} {} {} in {}", b[b.len() - 3], join(&a), b[b.len() - 1], if a[a.len() - 1] == "stone" { "lb" } else { "in" }, join(&b[..b.len() - 3])));
+        }
         if named(&a) && b.len() > 1 && number(&b[b.len() - 1]) && named(&b[..b.len() - 1]) {
             out.push(format!("{} {} in {}", b[b.len() - 1], join(&a), join(&b[..b.len() - 1])));
         }

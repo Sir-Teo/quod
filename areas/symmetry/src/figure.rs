@@ -475,7 +475,9 @@ pub fn is_word(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| !t.is_empty() && t.chars().count() <= 24 && word(&t.to_uppercase()).is_some())
 }
 pub fn read_word(t: &str) -> Option<Expr> {
-    Some(text(t.trim().trim_matches(['"', '\'', '“', '”', '?']))).filter(is_word)
+    // "is the word MOM the same" is a question about a word, and not the word
+    let asks = t.split_whitespace().next().is_some_and(|w| ["is", "does", "do", "how", "what", "which", "why", "can"].iter().any(|a| w.eq_ignore_ascii_case(a))) && t.trim().contains(' ');
+    Some(text(t.trim().trim_matches(['"', '\'', '“', '”', '?']))).filter(|e| !asks && is_word(e))
 }
 /// A snowflake: one half arm is copied twelve times. Its two outer branches can be pulled.
 pub fn snowflake(cx: &mut Cx, a: &[Expr]) -> R {

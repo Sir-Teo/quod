@@ -324,6 +324,10 @@ impl Try<'_> {
                 if e - i > 1 && (self.fills[i] && !matches!(&*t.tok[i].0, "a" | "an" | "the") || self.fills[e - 1]) || e - i == 1 && self.fills[i] || greedy && e - i > 1 {
                     continue;
                 }
+                // "uses 3 kWh in 50 hours": the 3 are an amount of energy, and no price of 3
+                let energy = |k: usize| t.tok.get(k).is_some_and(|w| matches!(w.0.to_lowercase().as_str(), "kwh" | "wh" | "mwh"));
+                let priced = |k: usize| matches!(t.tok[k].0.to_lowercase().as_str(), "at" | "for" | "price" | "cost" | "costs" | "with" | "if" | "when" | "per" | "a" | "is");
+                if e - i == 1 && energy(e) && i > 0 && !priced(i - 1) && t.tok[i].0.bytes().all(|b| b.is_ascii_digit() || b == b'.') { continue }
                 let mut values = r.hole(t, kind, i, e, 1);
                 // What stands there is taken for what it is. Any words are no question of their own
                 if greedy || values.iter().any(|v| v.form.is_none()) {

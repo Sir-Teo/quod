@@ -188,7 +188,8 @@ pub fn is_energy_price(e: &Expr) -> bool {
 }
 pub fn read_energy_price(t: &str) -> Option<Expr> {
     // "at 0.30" beside watts and hours can only be the price of a kilowatt hour, and the page says so
-    per(t, &["kWh"]).or_else(|| per(&format!("{} per kWh", t.trim()), &["kWh"]))
+    // and 3 kWh are an amount and no price
+    per(t, &["kWh"]).or_else(|| Some(t.trim()).filter(|t| !t.to_lowercase().ends_with('h')).and_then(|t| per(&format!("{t} per kWh"), &["kWh"])))
 }
 pub fn is_fuel_price(e: &Expr) -> bool {
     is_per(e, "L")

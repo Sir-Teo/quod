@@ -708,6 +708,10 @@ pub(super) fn dimensions(cx: &Cx, e: &Expr) -> Result<Vec<usize>, Stop> {
     if let Some(a) = e.as_assoc() {
         return Ok(vec![a.len()]);
     }
+    // An array of numbers from an area, such as the points of a picture, says its lengths itself
+    if let Some([_, _, shape]) = e.args_of("NumericArray") {
+        if let Some(d) = shape.args_of("List").and_then(|d| d.iter().map(|n| n.as_i64().and_then(|n| usize::try_from(n).ok())).collect()) { return Ok(d) }
+    }
     loop {
         let Some(first) = row.first().filter(|x| !view::is_atom(x)) else { return Ok(out) };
         if let Some(p) = first.as_packed().filter(|_| row.len() == 1) {

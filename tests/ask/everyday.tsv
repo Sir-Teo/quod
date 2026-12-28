@@ -622,7 +622,7 @@ cholesterol 5.2 mmol/l in mg/dl	201
 hba1c 6.5 percent in mmol/mol	48
 creatinine clearance 60 years 70 kg creatinine 1.2 mg/dl	~65
 drip rate 1 l in 8 h	~125
-positive test, 1% ill, 95% sensitivity, 90% specificity	8.76 || 0.0876
+positive test, 1% ill, 95% sensitivity, 90% specificity	8.76 || 0.0876 || 19/217
 how much water should I drink per day at 70 kg	~2.3
 life expectancy in japan	~84
 do I have diabetes	refuse
@@ -1231,7 +1231,7 @@ simulate three bodies in space	refuse
 a tank of 100 L fills with 5 L/min and loses 2 L/min, when is it full	~33.33 min
 a ball is dropped from 10 m and keeps 80% of its speed at each bounce, when does it come to rest	12.85 s || 12.8528 s
 a ball bounces back to half its height, dropped from 4 m, how high after 2 bounces	1. m || 1 m
-a tank of 100 L fills with 5 L/min and loses 2 L/min, when is it full	33.3333 min
+a tank of 100 L fills with 5 L/min and loses 2 L/min, when is it full	33.3333 min || 33 minutes 20 seconds
 coffee at 90 °C in a 20 °C room, cooling constant 0.05 per minute, when is it 60 °C	11.1923 min
 a car of 1500 kg at 20 m/s brakes with 6000 N, how long until it stops	5. s & 50. m
 drop a ball from 20 m on Mars	~3.28 s

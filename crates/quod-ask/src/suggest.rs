@@ -62,9 +62,11 @@ const TONGUES: &[(&str, &str)] = &[
 ];
 /// When nothing is close: what else works, chosen by the form of the question. Whoever writes German hears that English is read.
 pub fn otherwise(text: &str) -> String {
+    // The y of y[n] = x[n] + y[n-1] is no Spanish
     let words: Vec<String> = word_list(text);
+    let formula = text.contains('=');
     let count = |list: &str| words.iter().filter(|w| list.split(' ').any(|l| l == *w)).count();
-    if let Some((_, l)) = TONGUES.iter().map(|(l, w)| (count(w), l)).max_by_key(|x| x.0).filter(|x| x.0 > 1 && x.0 > count("the is of and how what a in to are many much")) {
+    if let Some((_, l)) = TONGUES.iter().map(|(l, w)| (count(w), l)).max_by_key(|x| x.0).filter(|x| !formula && x.0 > 1 && x.0 > count("the is of and how what a in to are many much")) {
         return format!(" Questions are read in English, and this looks {l}. Only short notes with one school word work in other languages, such as \"ggT von 24 und 36\", \"PGCD de 24 et 36\" or \"raíz cuadrada de 144\".");
     }
     let has = |l: &str| count(l) > 0;

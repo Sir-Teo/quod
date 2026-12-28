@@ -88,6 +88,11 @@ pub fn host_count(cx: &mut Cx, a: &[Expr]) -> R {
     how_few(cx, p);
     Ok(Out::Done(Expr::from(hosts(p) as i64)))
 }
+pub fn address_count(cx: &mut Cx, a: &[Expr]) -> R {
+    let p = short(cx, &a[0])?;
+    if p < 31 { cx.note(say!("For devices there are {n}: the first address names the network and the last one reaches all of it", n = hosts(p).to_string())) }
+    Ok(Out::Done(Expr::from(1i64 << (32 - p))))
+}
 /// A prefix of version 4.
 fn short(cx: &Cx, e: &Expr) -> R<u32> {
     match e.as_i64() { Some(p @ 0..=32) => Ok(p as u32), _ => cx.refuse(No::Input, "An address of version 4 has 32 bits, so its networks end at /32. Networks of version 6 go to /128: ask with the address, as in 2001:db8::/48") }

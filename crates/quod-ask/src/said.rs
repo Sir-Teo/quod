@@ -292,6 +292,8 @@ const PAIRS: [(&str, &str); 5] = [("boys", "girls"), ("men", "women"), ("male", 
 
 /// What a reader would take for something else, and what is meant.
 const MEANT: &[(&str, &str)] = &[
+    ("(a|the|on|if) (a|the) (map) (scale) (of) (is) # (and|,) # on|in the|a map (is|are|means|,) (how) (far|long|much|many) (km|metres|meters) (is|are|in) (that|it) (in) (reality|real-life|really)", "scale $1 map distance $2 real distance"),
+    ("how long does|will|would (it) (a|an|the) stone|ball|rock|coin|apple|brick|object|body take|need to fall|drop (from) (down) #", "time to fall $1"),
     // A price that went up is a change and no rate of exchange
     ("(a|the|my) * went|rose|fell|dropped|increased from # to # euros|dollars|pounds|euro|€|$ (,) (what) (is) (the) (percent) (percentage) increase|decrease|change (in) (percent)", "percent change from $2 to $3"),
     ("how many calories|kcal|kilocalories does|do|has|have # kg|kilogram|kilograms (of) * have|contain at|with # kcal|calories per|a gram|g", "$3 kcal/g * $1 kg in kcal"),
@@ -749,6 +751,7 @@ const GRAVEL: &str = "The weight depends on the material and how wet it is. Quod
 const TASTE: &str = "Which one is the best is a matter of taste, and Quod does not judge. What is measured or counted can be asked: \"longest river\", \"films of 1994\" or \"most populous countries\".";
 const TAX: &str = "The tax on an income cannot be worked out here: every country has rules of its own, and they change every year.";
 const SLEEP: &str = "A mistake here could hurt somebody, so what a body needs every day stays off until a doctor or a nurse has read it.";
+const SPEED: &str = "Say how fast it goes, as in \"time for 45 km at 90 km/h\".";
 const NOW: &str = "Say what time it is now, as in \"14:20 to 18:00\".";
 const RATIO: &str = "This can be a ratio, a scale, a time or a range of numbers. Write what is meant, as in \"60 / 5\", \"divide 60 in the ratio 1:5\", \"4 cm on a map 1:50000\" or \"Range[1, 5]\".";
 const HINTS: &[(&str, &str)] = &[
@@ -851,11 +854,26 @@ const NEVER: &[(&str, &str)] = &[
     ("(what) (is) (the) current through|of|in (a|an|the) led at|with|on # (and|with|,) (a) # (resistor)", "An LED takes a part of the voltage itself, which its data sheet names, and only the rest lies across the resistor. With 2 V for the LED it can be asked as \"(5 V - 2 V) / 330 ohm\"."),
 ];
 pub fn never(t: &str) -> Option<&'static str> {
+    // Whatever is asked about it, and C is no charge here
+    let w: Vec<String> = t.to_lowercase().split(' ').map(str::to_string).collect();
+    let cold = w.windows(2).any(|w| w[0].parse::<f64>().is_ok_and(|n| match w[1].trim_start_matches(['°', '-']).trim_end_matches(['?', ',', '.']) {
+        "c" | "celsius" | "degc" => n < -273.15,
+        "f" | "fahrenheit" | "degf" => n < -459.67,
+        "k" | "kelvin" => n < 0.0,
+        _ => false,
+    }));
+    if cold && !w.iter().any(|w| matches!(w.as_str(), "change" | "difference" | "colder" | "charge")) {
+        return Some("Nothing is colder than absolute zero, which is 0 K, -273.15 °C or -459.67 °F.");
+    }
     let t = t.trim().trim_end_matches(['?', '.', '!']);
     if t.len() > 200 { return None }
     // 3/4 as a bar is a picture, and 3 as a bar has no whole
     if t.strip_suffix(" as a bar").is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit())) {
         return Some("A bar shows a part of something: how much is the whole? \"3/4 as a bar\" can be asked.");
+    }
+    // A train does not walk, and nobody knows how fast it goes
+    if fits(t, "how long does|will|would (it) (a|an|the|my) train|car|bus|plane|bike|truck|ship|boat take|need to go|travel|cover|do #").iter().any(|c| !c.is_empty() && !c[0].contains([',', '/']) && !c[0].contains(" at ")) {
+        return Some(SPEED);
     }
     NEVER.iter().find(|(p, _)| !fits(t, p).is_empty()).map(|h| h.1)
 }
@@ -871,17 +889,6 @@ pub fn off(t: &str) -> Option<&'static str> {
     OFF.iter().find(|(p, _)| !fits(t, p).is_empty()).map(|h| h.1)
 }
 pub fn hint(t: &str) -> Option<&'static str> {
-    // No table reaches below absolute zero, and the reason is worth more than "not understood"
-    let w: Vec<String> = t.to_lowercase().split(' ').map(str::to_string).collect();
-    let cold = w.windows(2).any(|w| w[0].parse::<f64>().is_ok_and(|n| match w[1].trim_start_matches(['°', '-']) {
-        "c" | "celsius" | "degc" => n < -273.15,
-        "f" | "fahrenheit" | "degf" => n < -459.67,
-        "k" | "kelvin" => n < 0.0,
-        _ => false,
-    }));
-    if cold {
-        return Some("Nothing is colder than absolute zero, which is 0 K, -273.15 °C or -459.67 °F.");
-    }
     if fits(t, "(how) (much) (is) # off #").iter().any(|c| c.iter().all(|x| x.parse::<f64>().is_ok())) {
         return Some("This can mean a part or an amount. \"30% off 80\" takes 30 percent away, and \"80 - 30\" takes 30 away.");
     }
@@ -889,7 +896,9 @@ pub fn hint(t: &str) -> Option<&'static str> {
         return Some("No real number has a square below 0, so there is no real square root of a number below 0. Without \"real\" the question gives the complex one, as in \"sqrt(-4)\".");
     }
     if t.split_once(':').is_some_and(|(a, b)| [a.trim(), b.trim()].iter().all(|x| !x.is_empty() && x.len() < 7 && x.bytes().all(|c| c.is_ascii_digit()))) { return Some(RATIO) }
-    HINTS.iter().find(|(p, _)| !fits(t, p).is_empty()).map(|h| h.1)
+    // "until a steel ball of 5 cm warms through" names no time of the day
+    let clock = |c: &Vec<&str>| c.first().is_none_or(|x| x.starts_with(|c: char| c.is_ascii_digit()));
+    HINTS.iter().find(|(p, s)| fits(t, p).iter().any(|c| *s != NOW || clock(c))).map(|h| h.1)
 }
 fn filled(to: &str, c: &[&str]) -> String {
     c.iter().enumerate().fold(to.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_end_matches(['.', ',']))).replace("%%", "%")

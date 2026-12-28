@@ -1,0 +1,25 @@
+temperature in the middle of a square plate with left side at 100 C and the others at 0 C	PlateTemperature[HeatPlate[{Quantity[1, "m"], Quantity[1, "m"]}, {"left" -> Quantity[100, "degC"], "top" -> Quantity[0, "degC"], "right" -> Quantity[0, "degC"], "bottom" -> Quantity[0, "degC"]}], "middle"]	The whole plate
+temperature at (5, 5) cm of a plate 20 x 10 cm, left side 100 C, other sides 20 C	PlateTemperature[HeatPlate[{Quantity[20, "cm"], Quantity[10, "cm"]}, {"left" -> Quantity[100, "degC"], "top" -> Quantity[20, "degC"], "right" -> Quantity[20, "degC"], "bottom" -> Quantity[20, "degC"]}], {Quantity[5, "cm"], Quantity[5, "cm"]}]	The whole plate
+heat map of a square plate with left side at 100 C and the others at 0 C	PlateTemperaturePlot[HeatPlate[{Quantity[1, "m"], Quantity[1, "m"]}, {"left" -> Quantity[100, "degC"], "top" -> Quantity[0, "degC"], "right" -> Quantity[0, "degC"], "bottom" -> Quantity[0, "degC"]}], "middle"]	
+mesh convergence of a square plate with left side at 100 C and the others at 0 C	PlateMeshCheck[HeatPlate[{Quantity[1, "m"], Quantity[1, "m"]}, {"left" -> Quantity[100, "degC"], "top" -> Quantity[0, "degC"], "right" -> Quantity[0, "degC"], "bottom" -> Quantity[0, "degC"]}], "middle"]	
+ground temperature 2 m deep with 0 C in winter and 20 C in summer	GroundTemperature[Quantity[2, "m"], Quantity[0, "degC"], Quantity[20, "degC"]]	
+how warm is the ground 2 m deep	GroundSwing[Quantity[2, "m"]]	
+solve u_t = u_xx, u(0,t) = u(pi,t) = 0, u(x,0) = 3 sin(2x)	SineSolve[SineProblem["heat", 3*Sin[2*x], Pi, 1]]	At five times
+solve u_tt = 4 u_xx, u(0,t) = u(pi,t) = 0, u(x,0) = sin(x), u_t(x,0) = 0	SineSolve[SineProblem["wave", Sin[x], Pi, 2]]	At five times
+plot the solution of the heat equation u_t = u_xx, u(0,t) = u(1,t) = 0, u(x,0) = x(1-x)	SinePlot[SineProblem["heat", x*(1 - x), 1, 1]]	
+overtones of a string plucked in the middle	PluckedOvertones[1/2]	How the string moves
+draw a plucked string at a third	PluckedStringPlot[1/3, 1/8]	
+overtones of a drum	DrumTones[]	A mode with one line that stands still
+modes of a square membrane 1 m by 1 m	RectangularDrumTones[Quantity[1, "m"], Quantity[1, "m"]]	
+show drum mode 2, 1	DrumPlot[2, 1]	
+torsion constant of a rectangle 50 x 100 mm	TorsionConstant[{"rectangle", Quantity[50, "mm"], Quantity[100, "mm"]}]	The stress function
+torsion constant of a circle 40 mm	TorsionConstant[{"circle", Quantity[40, "mm"]}]	
+torsion constant of a rectangle 1 x 1 m	TorsionConstant[{"rectangle", Quantity[1, "m"], Quantity[1, "m"]}]	The stress function
+shear stress in a twisted bar rectangle 20 x 40 mm with 100 N*m	TorsionStress[{"rectangle", Quantity[20, "mm"], Quantity[40, "mm"]}, Quantity[100, "N*m"]]	The stress function
+stress function of a rectangle 20 x 40 mm	TorsionPlot[{"rectangle", Quantity[20, "mm"], Quantity[40, "mm"]}]	
+stress concentration factor for a 10 mm hole in a 50 mm wide plate	HoleStressFactor[Quantity[10, "mm"], Quantity[50, "mm"]]	The stress round the hole
+stress concentration of a 60 mm hole in a 50 mm wide plate	HoleStressFactor[Quantity[60, "mm"], Quantity[50, "mm"]]	
+maximum stress in a 50 mm wide plate with a 10 mm hole pulled with 100 MPa	HoleStress[Quantity[10, "mm"], Quantity[50, "mm"], Quantity[100, "MPa"]]	The stress round the hole
+draw the stress around a 10 mm hole in a 50 mm wide plate	HolePlot[Quantity[10, "mm"], Quantity[50, "mm"]]	
+stress in the middle of a sheet 100 x 50 mm, left side fixed, right side pulled with 10 MPa	SheetStress[PulledSheet[{{Quantity[0, "mm"], Quantity[0, "mm"]}, {Quantity[100, "mm"], Quantity[0, "mm"]}, {Quantity[100, "mm"], Quantity[50, "mm"]}, {Quantity[0, "mm"], Quantity[50, "mm"]}}, {"free", Quantity[10, "MPa"], "free", "fixed"}, {}], "middle"]	The whole sheet
+draw the stress in a sheet 100 x 50 mm, left side fixed, right side pulled with 10 MPa	SheetPlot[PulledSheet[{{Quantity[0, "mm"], Quantity[0, "mm"]}, {Quantity[100, "mm"], Quantity[0, "mm"]}, {Quantity[100, "mm"], Quantity[50, "mm"]}, {Quantity[0, "mm"], Quantity[50, "mm"]}}, {"free", Quantity[10, "MPa"], "free", "fixed"}, {}]]	
