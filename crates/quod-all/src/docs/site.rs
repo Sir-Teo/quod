@@ -77,7 +77,19 @@ fn rules(s: &System) -> Vec<(&'static quod_area::Area, Vec<Rule>)> {
         (*a, a.all().filter(|e| matches!(e.body, quod_area::Body::Rule(..))).map(|e| Rule { entry: e, at_work: of(e.signature()) }).collect::<Vec<_>>())
     }).filter(|a| !a.1.is_empty()).collect()
 }
-pub fn build(s: &System, from: &Path) -> Site {
+/// Everything that stands on the pages, before an answer is worked out.
+struct Gathered<'a> {
+    sheets: BTreeMap<&'static str, Sheet<'a>>,
+    order: Vec<&'static str>,
+    guides: Vec<Guide>,
+    tutorials: Vec<Tutorial>,
+    topics: Vec<Topic>,
+    rules: Vec<(&'static quod_area::Area, Vec<Rule>)>,
+    /// The examples of all of them, each once.
+    jobs: Vec<Job>,
+    faults: Vec<String>,
+}
+fn gathered<'a>(s: &'a System, from: &Path) -> Gathered<'a> {
     let t = &*s.reader.table;
     let mut faults = vec![];
     let order = sheet::names(s);
@@ -99,7 +111,15 @@ pub fn build(s: &System, from: &Path) -> Site {
     fields(sheet::OPTIONS).for_each(|f| job(&option_example(t, f[0], f[2]), How::Short, None));
     let rules = rules(s);
     rules.iter().flat_map(|a| &a.1).flat_map(|r| &r.at_work).for_each(|q| job(q, How::Whole, None));
-    let jobs: Vec<Job> = jobs.into_values().collect();
+    Gathered { sheets, order, guides, tutorials, topics, rules, jobs: jobs.into_values().collect(), faults }
+}
+/// The questions that the pages answer.
+pub fn jobs(s: &System, from: &Path) -> Vec<Job> {
+    gathered(s, from).jobs
+}
+pub fn build(s: &System, from: &Path) -> Site {
+    let t = &*s.reader.table;
+    let Gathered { sheets, order, guides, tutorials, topics, rules, jobs, faults } = gathered(s, from);
     let answers = run::all(s, &jobs);
     let subjects = subjects(t, &sheets, &order);
     let mut w = World { s, t, sheets, order, subjects, guides, tutorials, topics, answers, told: HashMap::new(), speaks: HashMap::new(), rules };

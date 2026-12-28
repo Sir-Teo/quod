@@ -4,7 +4,11 @@ use std::sync::OnceLock;
 
 fn site() -> &'static Site {
     static S: OnceLock<Site> = OnceLock::new();
-    S.get_or_init(|| docs::build(quod_all::shared(), &docs::sources()))
+    S.get_or_init(|| {
+        // The ten seconds of an example are ten of its own, whatever else the machine does
+        quod_num::work::set_clock(quod_num::Busy::seconds);
+        docs::build(quod_all::shared(), &docs::sources())
+    })
 }
 /// Every example of every page, guide, tutorial and topic runs, those that show a refusal are refused, every link leads
 /// somewhere, and every notebook runs from top to bottom.

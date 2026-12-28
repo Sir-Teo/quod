@@ -158,7 +158,8 @@ pub fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, St
     for q in others(&t) {
         let q = school::word_order(&q).unwrap_or(q);
         if let Ok(f) = all(&q, cx, brain) {
-            return Ok(notes.into_iter().fold(f, |f, n| f.as_usual(n)));
+            let notes = notes.into_iter().chain(crate::roles::left(&t, &q));
+            return Ok(notes.fold(f, |f, n| f.as_usual(n)));
         }
     }
     if let Some((u, fixed)) = respell(&t) {
@@ -166,6 +167,7 @@ pub fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, St
         for q in again {
             if let Ok(mut f) = all(&q, cx, brain) {
                 f.reading.corrected = fixed;
+                f.reading.conventions.extend(crate::roles::left(&u, &q));
                 return Ok(f);
             }
         }

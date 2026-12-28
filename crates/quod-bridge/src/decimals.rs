@@ -36,6 +36,14 @@ fn basis(cx: &mut Cx, s: &Status) -> Basis {
         _ => Basis::Machine,
     }
 }
+/// Says how many digits of an answer are sure: `n` of them if there is a proof, and otherwise what such a search can know.
+fn sure(cx: &mut Cx, name: &str, s: &Status, n: usize, search: &str) {
+    match s.grade {
+        Grade::Exact | Grade::Enclosed => cx.because(Sym::new(name), quod_kernel::Grade::Certified, format!("Rigorous bounds guarantee {n} digits")),
+        _ => cx.because(Sym::new(name), quod_kernel::Grade::Checked, search),
+    }
+}
+const NEARLY: &str = "Worked out with machine numbers. A search for a lowest point knows its place to about 8 digits, the others that are shown may be wrong";
 fn list(e: &Expr) -> Vec<Expr> {
     e.args_if(sym::LIST).map_or(vec![e.clone()], |v| v.to_vec())
 }
@@ -95,6 +103,7 @@ pub fn roots(cx: &mut Cx, a: &[Expr]) -> F {
     let (plain, names) = plainly(&Expr::list(eqs), &xs);
     let r = run(cx, 2_000_000, || ask::find_root(plain.args(), &names, &start))?;
     let b = basis(cx, &r.status);
+    sure(cx, "FindRoot", &r.status, r.bounds.as_deref().map_or(0, ask::sure_digits), "Worked out with machine numbers. The digits could not be confirmed; at a repeated root about half of them are right");
     Ok(Found::Weak(Expr::list(xs.iter().zip(r.x).map(|(x, v)| rule(x, Expr::real(v))).collect()), b))
 }
 /// The integral, if its bounds can be proved.
@@ -159,6 +168,8 @@ fn lowest(cx: &mut Cx, a: &[Expr], up: bool, point: bool) -> F {
         }
     }
     let b = basis(cx, &s);
+    let name = match (up, point) { (false, false) => "FindMinimum", (true, false) => "FindMaximum", (false, true) => "FindArgMin", _ => "FindArgMax" };
+    sure(cx, name, &s, r.proof.as_ref().map_or(0, |c| ask::sure_digits(&c.at.x).min(ask::sure_digits(&[c.value]))), NEARLY);
     Ok(Found::Weak(show(r.min.value, r.min.x), b))
 }
 /// The range of every variable, if the conditions say nothing else.
@@ -200,6 +211,10 @@ fn overall(cx: &mut Cx, a: &[Expr], up: bool) -> F {
             cx.note("This is at the edge of the range, which the conditions leave out: values as near to it as one likes occur, and it itself may not.");
         }
         let v = real(&g.subst_all(&names, &r.x)).unwrap_or(r.value.hi());
+        if matches!(r.status.grade, Grade::Exact | Grade::Enclosed) {
+            let n = ask::sure_digits(&[r.value]);
+            cx.because(Sym::new(if up { "NMaximize" } else { "NMinimize" }), quod_kernel::Grade::Certified, format!("Rigorous bounds guarantee {n} digits of the value; the place where it is reached is less certain"));
+        }
         (v, r.x, basis(cx, &r.status))
     } else if !cons.is_empty() {
         let cons = plainly(&Expr::list(cons), &xs).0;
@@ -217,6 +232,7 @@ fn overall(cx: &mut Cx, a: &[Expr], up: bool) -> F {
         }
         let Some((v, x)) = best else { return failed(cx, why.unwrap()) };
         cx.note("The best of several searches from different places. That there is nothing better elsewhere is not known.");
+        cx.because(Sym::new(if up { "NMaximize" } else { "NMinimize" }), quod_kernel::Grade::Checked, NEARLY);
         (v, x, Basis::Machine)
     };
     let at = Expr::list(xs.iter().zip(x).map(|(x, v)| rule(x, Expr::real(v))).collect());
@@ -304,6 +320,7 @@ fn find_fit(cx: &mut Cx, a: &[Expr]) -> F {
     let (model, names) = plainly(&a[1], &ps);
     let r = run(cx, 1000 * d.len() as u64, || ask::fit(&model, &xs, &names, &d, &start))?;
     let b = basis(cx, &r.status);
+    sure(cx, "FindFit", &r.status, 12, NEARLY);
     Ok(Found::Weak(Expr::list(ps.iter().zip(r.params).map(|(p, v)| rule(p, Expr::real(v))).collect()), b))
 }
 

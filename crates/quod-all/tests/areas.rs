@@ -23,32 +23,66 @@ fn read(all: Vec<&'static Area>) -> System {
 fn everything() -> System {
     read(with_samples())
 }
-fn sound(s: &System) {
+fn names(s: &System) -> Vec<&'static str> {
+    s.reader.table.areas.iter().map(|a| a.name).collect()
+}
+/// Each calculation has its seconds for itself, whatever else the machine does.
+fn clock() {
+    quod_num::work::set_clock(quod_num::Busy::seconds);
+}
+fn sound(s: &System, areas: &[&str], least: usize) {
+    clock();
     assert_eq!(s.left_out, vec![]);
-    let r = gate::check(s, "");
-    assert_eq!(r.faults, Vec::<String>::new());
-    assert!(r.checks > 2500, "{}", r.checks);
+    let all = gate::check_all(s, areas);
+    // To see from one time to the next that nothing is left out: -- --nocapture
+    all.iter().for_each(|(n, r)| println!("{n}\t{}", r.checks));
+    // A small area could be left out and the sum would not show it
+    let none: Vec<_> = areas.iter().filter(|a| all.iter().find(|(n, _)| n == *a).is_none_or(|(_, r)| r.checks == 0)).collect();
+    assert!(none.is_empty(), "nothing was tried in {none:?}");
+    assert_eq!(all.iter().flat_map(|a| &a.1.faults).collect::<Vec<_>>(), Vec::<&String>::new());
+    let checks: usize = all.iter().map(|a| a.1.checks).sum();
+    assert!(checks > least, "{checks}");
 }
 #[test]
 fn every_area_is_sound() {
     assert_eq!(quod_all::system().left_out, vec![]);
     // What waits for a reader from the field refuses, so it is tried as if it had been read
-    sound(&quod_all::trial());
+    let s = quod_all::trial();
+    assert_eq!(s.left_out, vec![]);
+    let there = names(&s);
+    assert!(quod_all::AREAS.iter().all(|a| there.contains(&a.name)) && s.reader.table.kinds.iter().all(|k| there.contains(&k.area)), "{there:?}");
+    sound(&s, &names(&s), 500_000);
 }
+/// Only the five: the others were looked at above, and that they stand beside these changes nothing about them.
 #[test]
 fn the_samples_are_sound() {
-    sound(&everything());
+    sound(&everything(), &SAMPLES.iter().map(|a| a.name).collect::<Vec<_>>(), 2200);
 }
+/// Wrong answers are planted in each of these areas, and somebody notices each one. Gives the names of the areas where some
+/// could be planted.
+fn bites(s: &System, areas: &[&str]) -> Vec<String> {
+    clock();
+    let all = gate::teeth_all(s, areas);
+    all.iter().for_each(|(n, (_, tried))| println!("{n}\t{tried} planted"));
+    assert_eq!(all.iter().flat_map(|a| &a.1.0).collect::<Vec<_>>(), Vec::<&String>::new());
+    all.into_iter().filter(|a| a.1.1 > 0).map(|a| a.0).collect()
+}
+/// The areas of the program beside each other, as it is delivered: with the samples, six of them would have to stay out.
 #[test]
 fn a_wrong_answer_would_be_noticed() {
-    let s = everything();
-    for a in &s.reader.table.areas {
-        assert_eq!(gate::teeth(&s, a.name).0, Vec::<String>::new());
-    }
+    let s = read(quod_all::AREAS.to_vec());
+    assert_eq!(s.left_out, vec![]);
+    let tried = bites(&s, &names(&s));
+    // Tables of facts, and what the kernel works out: there is nothing of the area in which a wrong answer could be planted
+    let own = |a: &Area| a.all().any(|e| matches!(e.body, quod_area::Body::Code(..) | quod_area::Body::Search(..) | quod_area::Body::Means(_) | quod_area::Body::Relation(_) | quod_area::Body::System(..)));
+    let forgotten: Vec<_> = quod_all::AREAS.iter().filter(|a| own(a) && !tried.iter().any(|t| t == a.name)).map(|a| a.name).collect();
+    assert_eq!(forgotten, Vec::<&str>::new());
+    assert!(tried.len() > 60, "{}", tried.len());
 }
 #[test]
-fn a_wrong_figure_would_be_noticed() {
-    assert_eq!(gate::teeth(&read(quod_all::AREAS.to_vec()), "figures").0, Vec::<String>::new());
+fn a_wrong_answer_of_a_sample_would_be_noticed() {
+    let own: Vec<&str> = SAMPLES.iter().map(|a| a.name).collect();
+    assert_eq!(bites(&everything(), &own), own);
 }
 #[test]
 fn no_folder_is_forgotten() {
@@ -114,6 +148,19 @@ fn with(more: &[&'static Area], reviewed: &str) -> System {
     let all: Vec<_> = with_samples().into_iter().chain(more.iter().copied()).collect();
     System::new(&all, quod_all::SETTLED, &all.iter().filter(|a| !more.iter().any(|m| m.name == a.name) && a.name != "molecules").map(|a| signed(a)).chain([signed(&quod_area::BASICS), reviewed.into()]).collect::<String>(), quod_all::shared().world.clone()).unwrap()
 }
+/// The areas of the program as they are delivered, and one that somebody adds, with its lines in settled.tsv.
+fn joined(more: &[&'static Area], settled: &str) -> System {
+    let s = System::new(&[quod_all::AREAS, more].concat(), &format!("{}\n{settled}", quod_all::SETTLED), quod_all::REVIEWED, quod_all::shared().world.clone()).unwrap();
+    assert_eq!(s.left_out, vec![]);
+    s
+}
+/// The written questions that somebody else now answers instead: whatever a question meant before, it means still.
+fn taken(old: &System, now: &System) -> Vec<String> {
+    let there = gate::readings(&now.reader);
+    let mut v: Vec<String> = gate::readings(&old.reader).into_iter().filter(|(q, before)| !before.iter().all(|e| there[q].contains(e))).map(|(q, before)| format!("{q}: before {before:?}, now {:?}", there[q])).collect();
+    v.sort();
+    v
+}
 #[test]
 fn every_mistake_is_seen() {
     let s = with(&[&BAD], &read_all());
@@ -137,10 +184,38 @@ fn a_new_area_cannot_take_a_question() {
     // Its phrase shares more words with the text. It does not win by that: the page shows both.
     let r = s.reader.read("shortest path from 1 to 4 in 1-2, 2-3, 3-1, 3-4").readings;
     assert!(r.iter().any(|r| r.expr.head_name() == Some("FindShortestPath")), "{r:?}");
-    // And whatever the old areas have in their lists is still read and answered as before.
-    for a in quod_all::AREAS {
-        assert_eq!(gate::check(&s, a.name).faults, Vec::<String>::new());
-    }
+    // And whatever the old areas have in their lists is still read as before: the questions that somebody wrote down, and every
+    // phrase with the samples of its kinds. What they answer has not changed by that, and is looked at above.
+    let (old, s) = (joined(&[], ""), joined(&[&BAD], ""));
+    assert_eq!(taken(&old, &s), Vec::<String>::new());
+    let all = gate::each(quod_all::AREAS, |a| gate::wordings(&s, a.name));
+    assert_eq!(all.iter().flat_map(|r| &r.faults).collect::<Vec<_>>(), Vec::<&String>::new());
+    let checks: usize = all.iter().map(|r| r.checks).sum();
+    println!("{checks} phrases");
+    assert!(checks > 30_000, "{checks}");
+}
+/// A phrase that no written question contains: the lists of questions do not notice who takes it, and the phrases do.
+#[test]
+fn a_phrase_that_nobody_wrote_down_is_missed_too() {
+    static GRAB: Area = Area::new("grab", "Grab", &[
+        Entry::run("GrabNames[] -> List", "takes what belongs to the curves", Basis::Exact, |_, _| Ok(Out::Done(Expr::list(vec![])))).cite("-").ask(&["list of named curves"]).examples(&[("GrabNames[]", "{}")]),
+    ]);
+    let (old, s) = (joined(&[], ""), joined(&[&GRAB], "named\tgrab\tcurves\tplanted\n"));
+    assert_eq!(gate::wordings(&old, "curves").faults, Vec::<String>::new());
+    assert_eq!(taken(&old, &s), Vec::<String>::new());
+    let found = gate::wordings(&s, "curves").faults;
+    assert!(matches!(&found[..], [m] if m.contains("list of named curves") && m.contains("GrabNames")), "{found:?}");
+}
+/// `quod-all answers` runs for ten minutes. A question over which the program falls is a line in the file, and not its end.
+#[test]
+fn a_fault_in_one_question_does_not_end_the_file() {
+    // It says that it needs a sign, and reads without it. The reader stops at that in a build for trying things out
+    static FALLS: Area = Area::new("falls", "Falls", &[
+        Entry::kind("Falling", "reads what it says it cannot", |e| e.is_sym("Falling")).read(|t| t.contains("tripwire").then(|| Expr::sym("Falling"))).only("\u{a7}").samples(&[("\u{a7}", "Falling")]),
+        Entry::run("FallOver[x: Falling] -> Integer", "nothing", Basis::Exact, |_, _| Ok(Out::Done(Expr::from(1)))).cite("-").ask(&["fall over {x}"]).examples(&[("FallOver[Falling]", "1")]),
+    ]);
+    let v = quod_all::answers::answers(&joined(&[&FALLS], ""), &["1 + 1".into(), "fall over tripwire".into()]);
+    assert!(matches!(&v[..], [a, b] if a.starts_with("1 + 1\t") && !a.contains("a fault") && b.ends_with("\ta fault of the program\ta fault of the program\t") == cfg!(debug_assertions) && b.starts_with("fall over tripwire\t")), "{v:#?}");
 }
 #[test]
 fn only_the_checker_proves_and_only_a_reviewed_entry_is_exact() {

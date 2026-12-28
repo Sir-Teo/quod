@@ -378,6 +378,11 @@ pub fn minimize_from(e: &Expr, vars: &[Expr], start: &[f64]) -> R<LocalMin> {
         unproved_minimum(&|x| p.eval1(x), start, &mut min)?;
     }
     if let Some(c) = &proof {
+        // The search knows the place to half the digits only, the proof to nearly all.
+        if sure_digits(&c.at.x) >= 12 {
+            min.x = c.at.x.iter().map(|v| if v.contains(0.0) { 0.0 } else { v.mid() }).collect();
+            min.value = c.value.mid();
+        }
         match c.nature {
             opt::Nature::Minimum => min.status = Status::enclosed(format!("{} Lower points may exist elsewhere.", c.status.why)),
             opt::Nature::Saddle | opt::Nature::Maximum => min.status = Status::enclosed(c.status.why.clone()),
@@ -385,6 +390,11 @@ pub fn minimize_from(e: &Expr, vars: &[Expr], start: &[f64]) -> R<LocalMin> {
         }
     }
     Ok(LocalMin { min, proof })
+}
+/// How many digits of every one of these numbers their limits leave no doubt about, at most 15.
+pub fn sure_digits(v: &[Iv]) -> usize {
+    let one = |v: &Iv| if v.width() <= 1e-15 * v.mag().max(1e-6) { 15.0 } else { -(v.width() / v.mag()).log10() };
+    v.iter().map(one).fold(15.0, f64::min).max(0.0) as usize
 }
 /// Second thoughts about a low point without proof: a search also stops where the function falls
 /// ever more slowly towards infinity, plunges into a pole, or is simply flat.
@@ -449,7 +459,8 @@ fn lower_nearby(p: &Program, x: &[f64], f: f64, smooth: bool) -> Option<Vec<f64>
     }
     None
 }
-/// Fit `model` (an expression in `xs` and `params`) to rows of data (x1, .., xk, y).
+/// Fit `model` (an expression in `xs` and `params`) to rows of data (x1, .., xk, y). Where it can be proved that the sum of
+/// squares has a lowest point next to what was found, the parameters are those of that point.
 pub fn fit(model: &Expr, xs: &[Expr], params: &[Expr], data: &[Vec<f64>], start: &[f64]) -> R<opt::Fit> {
     let vars: Vec<Expr> = params.iter().chain(xs).cloned().collect();
     let p = Program::compile(std::slice::from_ref(model), &vars)?;
@@ -475,7 +486,24 @@ pub fn fit(model: &Expr, xs: &[Expr], params: &[Expr], data: &[Vec<f64>], start:
             .collect();
         (r, j)
     };
-    opt::levenberg_marquardt(&rj, start, 500)
+    let mut f = opt::levenberg_marquardt(&rj, start, 500)?;
+    if data.len() <= 100 && k <= 6 {
+        if let Some(at) = lowest_squares(model, xs, params, data, &f.params).filter(|at| sure_digits(at) >= 12) {
+            f.params = at.iter().map(|v| if v.contains(0.0) { 0.0 } else { v.mid() }).collect();
+            f.status = Status::enclosed(format!("Proved: the sum of the squares is lowest here among all values nearby. {}", f.status.why));
+        }
+    }
+    Ok(f)
+}
+fn lowest_squares(model: &Expr, xs: &[Expr], params: &[Expr], data: &[Vec<f64>], at: &[f64]) -> Option<Vec<Iv>> {
+    let squares = data.iter().map(|d| {
+        let v: Vec<Expr> = d.iter().map(|v| Rat::from_f64(*v).map(Expr::rat)).collect::<Option<_>>()?;
+        let miss = Expr::call("Plus", vec![xs.iter().zip(&v).fold(model.clone(), |m, (x, v)| m.subst_raw(x, v)), Expr::call("Times", vec![Expr::from(-1), v[xs.len()].clone()])]);
+        Some(Expr::call("Power", vec![miss, Expr::from(2)]))
+    }).collect::<Option<Vec<_>>>()?;
+    let p = Program::compile(&[Expr::call("Plus", squares)], params).ok()?;
+    let c = opt::certify_critical(&p, at).ok()?;
+    (c.nature == opt::Nature::Minimum).then_some(c.at.x)
 }
 
 #[derive(Clone, Debug)]

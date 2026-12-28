@@ -580,6 +580,11 @@ pub fn calculate(src: &str) -> Option<Result<Calculated, String>> {
         Some((k, n)) => (&s[..k], Some(s[k + n..].trim())),
         None => short.map_or((s, None), |(a, b)| (a, Some(b))),
     };
+    // "15 km/l in l/100km" asks for another unit, which was not found: this "in" is no inch between two units
+    let square = |b: &str| ["square", "sq", "cubic", "cu"].iter().any(|w| b.eq_ignore_ascii_case(w));
+    if target.is_none() && lhs.match_indices(" in ").any(|(k, _)| lhs[..k].split_whitespace().last().is_some_and(|b| b.ends_with(char::is_alphabetic) && !square(b)) && lhs[k + 4..].trim_start().starts_with(char::is_alphabetic)) {
+        return None;
+    }
     let rate = match rate(lhs)? {
         Ok(r) => r,
         Err(m) => return Some(Err(m)),
@@ -596,6 +601,10 @@ pub fn calculate(src: &str) -> Option<Result<Calculated, String>> {
         Ok(q) => q,
         Err(m) => return Some(Err(m)),
     };
+    // "A per B" without any number asks how many A make one B, and the quotient of two units of one sort is the other way round
+    if target.is_none() && lhs.contains(" per ") && !lhs.contains(|c: char| c.is_ascii_digit()) && q.d.iter().all(|x| *x == 0) {
+        return None;
+    }
     let lone = q.affine && q.unit.as_ref().is_some_and(|u| !u.off.is_zero());
     // A single temperature on an offset scale is a value on that scale: 20 °C is 293.15 K.
     let si_v = match (&q.unit, lone) {

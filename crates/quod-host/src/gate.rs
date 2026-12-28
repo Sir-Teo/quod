@@ -12,7 +12,8 @@ use quod_expr::{wire, Expr};
 use quod_kernel::{Grade, Kind as No, Record, Registry};
 use quod_num::Busy;
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
 
 #[derive(Default, Debug)]
 pub struct Report {
@@ -41,14 +42,54 @@ fn shelved(r: &Arc<Registry>) -> quod_kernel::Kernel {
     k.lend_outside(Arc::new(crate::shelf::Shelf::example()));
     k
 }
+/// What `f` gives for each of them, in their order, worked out on all cores: whoever is ready takes the next one. Calculations
+/// need a deep stack.
+pub fn each<T: Sync, R: Send>(all: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let (next, out) = (AtomicUsize::new(0), Mutex::new(vec![]));
+    let work = || loop {
+        let k = next.fetch_add(1, Relaxed);
+        let Some(x) = all.get(k) else { break };
+        let r = f(x);
+        out.lock().expect("nobody panics here").push((k, r));
+    };
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(all.len());
+    std::thread::scope(|t| (0..threads).for_each(|_| _ = std::thread::Builder::new().stack_size(1 << 28).spawn_scoped(t, work).expect("a thread")));
+    let mut v = out.into_inner().expect("nobody panics here");
+    v.sort_by_key(|r| r.0);
+    v.into_iter().map(|r| r.1).collect()
+}
 /// `only`: the name of an area, or nothing for all of them.
 pub fn check(s: &System, only: &str) -> Report {
+    area(s, only, true)
+}
+/// The areas of these names, on all cores, the largest first so that nobody waits for it in the end. What is wrong with the
+/// table and not with one of them stands in a last report without a name.
+pub fn check_all(s: &System, areas: &[&str]) -> Vec<(String, Report)> {
+    let mut v = by_size(s, areas, |n| area(s, n, false));
+    if let Some(b) = s.reader.table.check().and_then(|_| s.reader.check()).err() {
+        v.push((String::new(), Report { faults: vec![format!("{}: {}", b.area, b.text)], checks: 1, ..Report::default() }));
+    }
+    v
+}
+/// `teeth` for the areas of these names, on all cores.
+pub fn teeth_all(s: &System, areas: &[&str]) -> Vec<(String, (Vec<String>, usize))> {
+    by_size(s, areas, |n| teeth(s, n))
+}
+fn by_size<R: Send>(s: &System, areas: &[&str], f: impl Fn(&str) -> R + Sync) -> Vec<(String, R)> {
+    let t = &s.reader.table;
+    let mut order: Vec<usize> = (0..areas.len()).collect();
+    order.sort_by_key(|k| std::cmp::Reverse(t.of_area(areas[*k]).map(|k| t.at(k).entry.examples.len() + 1).sum::<usize>()));
+    let mut v: Vec<_> = order.iter().copied().zip(each(&order, |k| f(areas[*k]))).collect();
+    v.sort_by_key(|x| x.0);
+    v.into_iter().map(|(k, r)| (areas[k].to_string(), r)).collect()
+}
+fn area(s: &System, only: &str, table: bool) -> Report {
     let mut g = Gate { s, registry: s.registry.clone(), report: Report::default(), few: vec![] };
     for (area, why) in s.left_out.iter().filter(|l| only.is_empty() || l.0 == only) {
         g.check(false, || format!("{area} is left out of the program: {why}"));
     }
     let t = &s.reader.table;
-    if let Some(b) = t.check().and_then(|_| s.reader.check()).err().filter(|b| only.is_empty() || b.area == only) {
+    if let Some(b) = Some(()).filter(|_| table).and_then(|_| t.check().and_then(|_| s.reader.check()).err()).filter(|b| only.is_empty() || b.area == only) {
         g.check(false, || format!("{}: {}", b.area, b.text));
     }
     for (k, row) in t.kinds.iter().enumerate().filter(|(_, r)| only.is_empty() || r.area == only) {
@@ -73,6 +114,31 @@ pub fn check(s: &System, only: &str) -> Report {
     }
     g.report
 }
+/// The phrases alone, each with the samples that `check` puts into it: does each still come back to its entry? It is what other
+/// areas can change, and takes a small part of the time.
+pub fn wordings(s: &System, only: &str) -> Report {
+    let t = &s.reader.table;
+    let mut g = Gate { s, registry: s.registry.clone(), report: Report::default(), few: vec![] };
+    for f in t.of_area(only).map(|k| t.at(k)).filter(|f| f.off.is_empty() && !matches!(f.does, Does::Planned)) {
+        if matches!(f.does, Does::Relation(_) | Does::System(_)) {
+            g.worded(t, f);
+            continue;
+        }
+        let sets: Vec<_> = f.params.iter().map(|p| g.samples(t, p.kind)).collect();
+        if !sets.iter().any(Vec::is_empty) {
+            (0..rounds(&sets)).for_each(|r| g.phrases(t, f, &picked(&sets, r)));
+        }
+    }
+    g.report
+}
+type Samples = Vec<(String, Expr)>;
+/// Each sample at each place at least once, and different ones together.
+fn rounds(sets: &[Samples]) -> usize {
+    sets.iter().map(Vec::len).max().unwrap_or(1).min(12)
+}
+fn picked(sets: &[Samples], round: usize) -> Vec<&(String, Expr)> {
+    sets.iter().enumerate().map(|(k, s)| &s[(round * (2 * k + 1) + k) % s.len()]).collect()
+}
 /// Wrong answers on purpose: every entry in turn gives something else, and the examples and laws of its area are run. What
 /// nobody notices is returned, with the number of entries and mistakes that were tried.
 pub fn teeth(s: &System, only: &str) -> (Vec<String>, usize) {
@@ -85,14 +151,14 @@ pub fn teeth(s: &System, only: &str) -> (Vec<String>, usize) {
             let c = changed.clone();
             let how = Arc::new(move |args: &[Expr], v: &Expr| {
                 let w = wrong(args, v);
-                c.fetch_or(w != *v, std::sync::atomic::Ordering::Relaxed);
+                c.fetch_or(w != *v, Relaxed);
                 w
             });
             let Ok(registry) = link::registry(&t, s.world.clone(), Some(Arc::new(Tamper { form: k, how }))) else { continue };
             let mut g = Gate { s, registry, report: Report::default(), few: vec![] };
             g.examples(&t, t.areas.iter().find(|a| a.name == only).expect("an area"), f.entry);
             g.laws(&t, f);
-            if changed.load(std::sync::atomic::Ordering::Relaxed) {
+            if changed.load(Relaxed) {
                 tried += 1;
                 planted = true;
                 if g.report.faults.is_empty() {
@@ -283,11 +349,10 @@ impl Gate<'_> {
         if let Does::Relation(l) = &f.does {
             self.round(t, f, l, sets.iter().map(|s| s[0].1.clone()).collect());
         }
-        // Each sample at each place at least once, and different ones together.
-        let rounds = sets.iter().map(Vec::len).max().unwrap_or(1).min(12);
+        let rounds = rounds(&sets);
         let mut answered = 0;
         for r in 0..rounds {
-            let pick: Vec<&(String, Expr)> = sets.iter().enumerate().map(|(k, s)| &s[(r * (2 * k + 1) + k) % s.len()]).collect();
+            let pick = picked(&sets, r);
             let args: Vec<Expr> = pick.iter().map(|p| p.1.clone()).collect();
             let call = f.call(args.clone());
             answered += self.call(t, f, &call) as usize;

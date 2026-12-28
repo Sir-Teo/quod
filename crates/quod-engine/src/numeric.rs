@@ -119,6 +119,16 @@ pub fn gamma(x: f64) -> f64 {
     let a = G.iter().enumerate().skip(1).fold(G[0], |a, (k, g)| a + g / (x + k as f64));
     (2.0 * PI).sqrt() * t.powf(x + 0.5) * (-t).exp() * a
 }
+/// Log[Gamma[x]] for x > 0, by Stirling's series from 12 on.
+fn ln_gamma(x: f64) -> f64 {
+    let (mut y, mut p) = (x, 1.0);
+    while y < 12.0 {
+        p *= y;
+        y += 1.0;
+    }
+    let z = 1.0 / (y * y);
+    (y - 0.5) * y.ln() - y + 0.5 * (2.0 * PI).ln() + (1.0 / 12.0 - z * (1.0 / 360.0 - z * (1.0 / 1260.0 - z * (1.0 / 1680.0 - z / 1188.0)))) / y - p.ln()
+}
 
 /// Complex floating-point value with variables bound by `env`.
 pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
@@ -300,8 +310,28 @@ pub(crate) fn scaled(e: &Expr, x: &Expr, t: f64) -> Option<(f64, f64)> {
     let small = |v: (f64, f64)| if v.1 < 1000.0 { Some(v.0 * 2f64.powf(v.1)) } else { None };
     let a = e.args();
     let sub = |t0: &Expr| scaled(t0, x, t);
-    if let Some(v) = real_at(e, &[(x.clone(), c(t, 0.0))]).filter(|v| v.is_finite() && *v != 0.0) {
+    // Gamma overflows early, and what is made of it then need not show that.
+    let steep = |e: &Expr| e.any(&mut |t| t.contains(x) && matches!(t.head_name(), Some("Gamma" | "Factorial" | "Binomial")));
+    if let Some(v) = real_at(e, &[(x.clone(), c(t, 0.0))]).filter(|v| v.is_finite() && *v != 0.0 && !steep(e)) {
         return norm(v, 0.0);
+    }
+    if e.contains(x) && steep(e) {
+        let up = |k: usize, by: f64| small(sub(&a[k])?).map(|u| u + by);
+        match (e.head_name()?, a.len()) {
+            ("Gamma" | "Factorial", 1) => {
+                let u = up(0, if e.head_name() == Some("Gamma") { 0.0 } else { 1.0 })?;
+                return if u > 0.0 { expo(ln_gamma(u)) } else { norm(gamma(u), 0.0) };
+            }
+            ("Binomial", 2) => {
+                let (n, k) = (up(0, 1.0)?, up(1, 1.0)?);
+                return if n > 0.0 && k > 0.0 && n - k + 1.0 > 0.0 { expo(ln_gamma(n) - ln_gamma(k) - ln_gamma(n - k + 1.0)) } else { None };
+            }
+            ("Log", 1) => {
+                let (m, k) = sub(&a[0])?;
+                return if m > 0.0 { norm(m.ln() + k * std::f64::consts::LN_2, 0.0) } else { None };
+            }
+            _ => {}
+        }
     }
     if e == x {
         return Some((0.0, 0.0));

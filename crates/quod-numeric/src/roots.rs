@@ -78,9 +78,24 @@ pub fn newton(fj: &dyn Fn(&[f64]) -> (Vec<f64>, Mat), x0: &[f64], max_iter: usiz
     }
     let mut tiny = 0;
     let start = norm(&f);
+    // Beside a root the equations miss by more on every side. Where they miss by less and less in one direction, as
+    // Exp[-x] does, the search is running away, and 0 only means that the value is too small for machine numbers.
+    let away = |x: &[f64], r: f64| (0..x.len()).any(|i| {
+        let beside = |s: f64| {
+            let mut y = x.to_vec();
+            y[i] += s * 1e-2 * (1.0 + x[i].abs());
+            norm(&fj(&y).0)
+        };
+        let (a, b) = (beside(-1.0), beside(1.0));
+        a > 1e3 * r && b <= r || b > 1e3 * r && a <= r
+    });
+    const AWAY: &str = "No root was found: the search went to a place where the equations only come close to being satisfied, and still closer further on. If there is a root, another starting point may lead to it.";
     for it in 0..max_iter {
         let nf = norm(&f);
         if nf == 0.0 {
+            if away(&x, nf) {
+                return no(Kind::NotConverged, AWAY);
+            }
             return Ok(Root { x, residual: 0.0, iterations: it, status: Status::estimate("The equations are satisfied exactly in ordinary decimals.") });
         }
         if !j.data().iter().all(|v| v.is_finite()) {
@@ -123,6 +138,9 @@ pub fn newton(fj: &dyn Fn(&[f64]) -> (Vec<f64>, Mat), x0: &[f64], max_iter: usiz
             None => return no(Kind::NotConverged, "Newton's method got stuck where the equations are not zero; try another starting point."),
         }
         let residual = f.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+        if away(&x, norm(&f)) {
+            return no(Kind::NotConverged, AWAY);
+        }
         // A tiny relative step far from zero can still be a big miss: sin near 1e16, say.
         let turn: Vec<f64> = x.iter().map(|v| 4.0 * f64::EPSILON * v.abs()).collect();
         let reach = norm(&(0..f.len()).map(|i| (0..x.len()).map(|k| j[(i, k)].abs() * turn[k]).sum::<f64>()).collect::<Vec<_>>());

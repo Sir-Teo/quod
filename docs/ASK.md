@@ -157,6 +157,8 @@ A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **lin
 | `unverified` | no independent check | no |
 | `none` | nothing is claimed, as for a picture | no |
 
+A grade is about the arithmetic and says nothing about the reading. So `quod_ask::honest`, the last step for every page, takes the grade away where the question was guessed: a word was read as another one (`corrected`), or a wording had no place for it ("Not used in the answer"). The page then says so. Where the words leave open which number is which, as in "3 eggs make 12 pancakes, how many for 40", the page asks back (`crates/quod-ask/src/roles.rs`).
+
 **Cards** have `id`, `kind`, `title` and the fields of their kind:
 
 | `kind` | Fields |

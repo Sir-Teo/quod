@@ -1,14 +1,14 @@
 #!/bin/bash
 # Everything that has to hold before a version is published. It runs on the own machine; GitHub only builds and publishes the pages.
 #     scripts/check.sh                   all parts
-#     scripts/check.sh sources proofs    only these: sources suite gate proofs web halves browser sympy
+#     scripts/check.sh sources proofs    only these: sources suite proofs web halves browser sympy
 # What cannot disturb each other runs side by side. PYTHON names a Python that has SymPy, for the part sympy.
 set -u
 cd "$(dirname "$0")/.."
 export CARGO_INCREMENTAL=${CARGO_INCREMENTAL-0} CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG-0} CARGO_PROFILE_TEST_DEBUG=${CARGO_PROFILE_TEST_DEBUG-0}
 out=$PWD/target/check; mkdir -p "$out"; rm -f "$out"/*.txt "$out/failed"
-want=" ${*:-sources suite gate proofs web halves browser sympy} "
-for p in $want; do case " sources suite gate proofs web halves browser sympy " in *" $p "*) ;; *) echo "There is no part $p"; exit 2 ;; esac; done
+want=" ${*:-sources suite proofs web halves browser sympy} "
+for p in $want; do case " sources suite proofs web halves browser sympy " in *" $p "*) ;; *) echo "There is no part $p"; exit 2 ;; esac; done
 part() { # name, command
     [[ $want == *" $1 "* ]] || return 0
     local s=$SECONDS
@@ -17,9 +17,8 @@ part() { # name, command
 }
 part sources '! grep "^source" Cargo.lock && cargo metadata --format-version 1 --locked --offline > /dev/null && echo "no third-party crates"'
 part proofs 'python3 -I proof/second/test.py && python3 -I proof/second/door.py 1 5000' &
-# These two build in the same folder, one after the other
+# With the gate over all areas and wrong answers planted in each: crates/quod-all/tests/areas.rs
 part suite 'scripts/test.sh'
-part gate 'cargo run --offline --locked -q -p quod-all -- gate'
 wait
 part web 'sh scripts/build-web.sh'
 part halves 'node scripts/hot.js check' &

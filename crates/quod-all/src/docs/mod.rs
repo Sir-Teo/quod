@@ -13,7 +13,7 @@ mod site;
 mod topics;
 mod tutorial;
 pub use sheet::{sheet, State};
-pub use site::{build, Site};
+pub use site::{build, jobs, Site};
 
 use std::path::{Path, PathBuf};
 

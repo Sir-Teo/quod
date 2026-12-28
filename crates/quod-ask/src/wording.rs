@@ -479,7 +479,8 @@ fn fuel(t: &str) -> Reply {
         let to_km = to_km && !t.contains("100");
         // The same formula both ways: 100 g/(v m)
         let r = |uk: bool| if to_km { &(&v * &mile) / &gallon(uk) } else { &(Rat::from(100) * gallon(uk)) / &(&v * &mile) };
-        let from_mpg = t.find("mpg").or(t.find("miles")).unwrap_or(0) < t.find("100").unwrap_or(usize::MAX);
+        // 100 stands in "l/100km" as well, and 100 miles per gallon come before that
+        let from_mpg = t.find("mpg").or(t.find("miles")).unwrap_or(0) < t.rfind("100").unwrap_or(usize::MAX);
         let unit = if to_km { "km per litre" } else if from_mpg { "litres per 100 km" } else { "miles per gallon" };
         let line = |uk: bool| format!("≈ {} {unit}", short(&Expr::rat(r(uk)), 10));
         let name = |uk: bool| if uk { "UK gallon" } else { "US gallon" };

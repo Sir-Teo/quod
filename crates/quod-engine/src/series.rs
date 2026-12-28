@@ -670,12 +670,111 @@ fn spread(e: &Expr, x: &Expr) -> bool {
     let w: Option<Vec<f64>> = [8, 12, 16, 20].into_iter().map(width).collect();
     w.is_some_and(|w| w[0] > 1e-3 && w.windows(2).all(|p| p[1] > 0.7 * p[0]))
 }
+/// Gamma, factorials and binomial coefficients of something that moves with x.
+fn has_gamma(e: &Expr, x: &Expr) -> bool {
+    e.any(&mut |t| t.contains(x) && matches!(t.head_name(), Some("Gamma" | "Factorial" | "Binomial")))
+}
+/// e with every Gamma[u] written in functions whose growth is known. What is left out is a name \u{1}th, which stands for
+/// something that stays bounded: a limit in which none is left does not depend on it. For u to infinity this is Stirling's
+/// series, whose remainder is smaller than the first term left out; for u to a number c it is Taylor's formula.
+fn without_gamma(e: &Expr, x: &Expr, terms: usize) -> Option<Expr> {
+    let gamma = |u: Expr| Expr::call("Gamma", vec![u]);
+    let next = |u: &Expr| canon(&add(u, &i(1)));
+    let e = crate::simplify::map(e, &|t| {
+        if !t.contains(x) {
+            return None;
+        }
+        match (t.head_name()?, t.args()) {
+            ("Factorial", [u]) => Some(gamma(next(u))),
+            ("Binomial", [n, k]) => Some(match k.as_i64() {
+                Some(k @ 0..=60) => div(&times((0..k).map(|j| sub(n, &i(j))).collect()), &Expr::int((1..=k).fold(quod_num::Int::ONE, |p, j| p * quod_num::Int::from(j)))),
+                _ => div(&gamma(next(n)), &mul(&gamma(next(k)), &gamma(next(&canon(&sub(n, k)))))),
+            }),
+            _ => None,
+        }
+    });
+    let mut us: Vec<Expr> = vec![];
+    e.any(&mut |t| {
+        us.extend(t.args_of("Gamma").filter(|a| a.len() == 1 && a[0].contains(x) && !us.contains(&a[0])).map(|a| a[0].clone()));
+        false
+    });
+    let mut out = e;
+    let mut bases: Vec<Expr> = vec![];
+    for (n, u) in us.iter().enumerate() {
+        if has_gamma(u, x) {
+            return None;
+        }
+        let th = s(&format!("\u{1}th{n}"));
+        let l = at_infinity(u, x)?;
+        let new = if l.is_sym("Infinity") {
+            // Gamma[v + k] = v (v + 1) ... (v + k - 1) Gamma[v], so that what differs by a whole number cancels exactly
+            let whole = |d: Expr| crate::simplify::expand(&d).as_i64().filter(|k| k.abs() <= 60);
+            let (v, k) = match bases.iter().find_map(|b| Some((b.clone(), whole(sub(u, b))?))) {
+                Some(p) => p,
+                None => {
+                    let k = subst(u, x, &i(0)).as_rat().and_then(|c| c.floor().to_i64()).filter(|k| (0..=60).contains(k)).unwrap_or(0);
+                    let v = canon(&sub(u, &i(k)));
+                    bases.push(v.clone());
+                    (v, k)
+                }
+            };
+            // The name of the remainder goes with v
+            let th = s(&format!("\u{1}th_{}", bases.iter().position(|b| *b == v)?));
+            let steps = if k >= 0 { times((0..k).map(|j| add(&v, &i(j))).collect()) } else { powi(&times((k..0).map(|j| add(&v, &i(j))).collect()), -1) };
+            let known = [q(1, 12), q(-1, 360), q(1, 1260), q(-1, 1680)];
+            let mut r = vec![mul(&sub(&v, &q(1, 2)), &log(&v)), neg(&v), mul(&q(1, 2), &log(&mul(&i(2), &s("Pi"))))];
+            r.extend((0..terms).map(|j| mul(&known[j], &powi(&v, -(2 * j as i64 + 1)))));
+            r.push(mul(&th, &powi(&v, -(2 * terms as i64 + 1))));
+            mul(&steps, &exp(&plus(r)))
+        } else {
+            let c = l.as_rat()?;
+            let near = |u: &Expr, c: &Expr, slope: Option<Expr>| {
+                let d = sub(u, c);
+                let g = crate::funcs::apply("Gamma", vec![c.clone()]);
+                match slope {
+                    Some(m) => plus(vec![g, mul(&m, &d), mul(&th, &powi(&d, 2))]),
+                    None => add(&g, &mul(&th, &d)),
+                }
+            };
+            if c.is_int() && (&c - &Rat::from(2)).is_neg() {
+                let m = c.num().to_i64().filter(|m| *m >= -60)?;
+                // Down to 1, where the slope is -EulerGamma
+                let v = add(u, &i(1 - m));
+                div(&near(&v, &i(1), Some(neg(&s("EulerGamma")))), &times((0..1 - m).map(|j| add(u, &i(j))).collect()))
+            } else {
+                near(u, &l, None)
+            }
+        };
+        out = out.subst_raw(&gamma(u.clone()), &new);
+    }
+    let out = canon(&out);
+    // What stands below a fraction or in a logarithm must not hang on the bounded rest: where the terms before it cancel, nobody
+    // knows whether the rest is 0
+    let mut below: Vec<Expr> = vec![];
+    out.any(&mut |t| {
+        match (t.head_name(), t.args()) {
+            (Some("Power"), [b, k]) if !b.is_sym("E") && !k.as_i64().is_some_and(|k| k >= 0) => below.push(b.clone()),
+            (Some("Log"), [b]) => below.push(b.clone()),
+            _ => {}
+        }
+        false
+    });
+    let firm = |b: &Expr| !has_rest(b) || sign_inf(&open_logs(&to_exp(b, x), x), x, 0).is_some_and(|s| s != 0);
+    below.iter().all(firm).then_some(out)
+}
+/// Is there something in it of which only is known that it stays bounded?
+fn has_rest(e: &Expr) -> bool {
+    e.any(&mut |t| t.as_sym().is_some_and(|n| n.name().starts_with("\u{1}th")))
+}
 /// Limit as x -> +infinity.
 pub fn at_infinity(e: &Expr, x: &Expr) -> Option<Expr> {
     let e = canon(e);
     // One limit may ask for many others inside.
     if !work::spend(200 + 4 * e.size()) || !familiar(&e, x) {
         return None;
+    }
+    if has_gamma(&e, x) {
+        return [0, 1, 4].into_iter().find_map(|k| at_infinity(&without_gamma(&e, x, k)?, x).filter(|l| !has_rest(l)));
     }
     // Cases settle to one of them, and steps to one side of the jump
     if cases::has(&e, x) {
@@ -842,12 +941,19 @@ fn shells(f0: &Expr, x: &Expr, p: &Expr, sg: i32, claim: &Expr, quick: bool) -> 
             return None; // machine arithmetic would show only rounding noise
         }
         let t = at.to_f64();
-        let w = numeric::eval(f0, &[(x.clone(), numeric::c(t, 0.0))])?;
+        // Gamma overflows early, and 1/Infinity would look like a value.
+        let steep = has_gamma(f0, x);
+        let w = if steep { numeric::c(f64::NAN, 0.0) } else { numeric::eval(f0, &[(x.clone(), numeric::c(t, 0.0))])? };
         if w.finite() {
             return Some(if target == 0.0 { w.add(goal?.scale(-1.0)).abs() } else if w.re * target > 0.0 { 1.0 / w.abs() } else { f64::INFINITY });
         }
         let (m, k) = numeric::scaled(f0, x, t)?;
         let size = |k: f64| m.abs() * 2f64.powf(k);
+        if steep && target == 0.0 {
+            // What rounding does to a logarithm of Gamma is not a distance.
+            let noise = if far { 1e-13 * t.abs() } else { 0.0 } * goal?.abs();
+            return Some((((if k < 1000.0 { m * 2f64.powf(k) } else { f64::INFINITY }) - goal?.re).abs() - noise).max(0.0));
+        }
         Some(if target == 0.0 { size(k) } else if m * target > 0.0 { 1.0 / size(k) } else { f64::INFINITY })
     };
     let js: &[usize] = if quick { &[12, 27, 40] } else if far { &[3, 5, 8, 12, 18, 27, 40, 60, 90, 140] } else { &[3, 5, 8, 12, 18, 27, 40, 60, 90] };

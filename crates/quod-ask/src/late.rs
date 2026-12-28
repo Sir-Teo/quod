@@ -238,8 +238,18 @@ fn thing(t: &str) -> bool {
     t.split(' ').count() < 4 && t.chars().all(|c| c.is_alphabetic() || " '-".contains(c)) && !has_word(t, &["my", "your", "his", "her", "this", "that", "and", "or"])
 }
 
+fn put(to: &str, c: &[&str], t: &str) -> String {
+    c.iter().enumerate().fold(to.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_matches(|c| matches!(c, ',' | '"' | '\u{201c}' | '\u{201d}')).trim_end_matches('.'))).replace("$0", t)
+}
+/// For every wording that makes the question `made` from `t`: the words that neither it nor its note has a place for.
+pub(crate) fn ways(t: &str, made: &str) -> Vec<Vec<String>> {
+    let t = t.trim().trim_end_matches(ENDINGS);
+    let rows = LATE.iter().filter(|r| made.starts_with(r.1.split('$').next().unwrap_or("")));
+    rows.flat_map(|(p, to, note)| fits(t, p).into_iter().filter(|c| put(to, c, t) == made).map(|c| crate::said::unused(&format!("{to} {note}"), &c).into_iter().map(String::from).collect()).collect::<Vec<_>>()).collect()
+}
+const ENDINGS: [char; 4] = ['?', '.', '!', ' '];
 pub fn late(t: &str) -> Vec<Said> {
-    let t = t.trim().trim_end_matches(['?', '.', '!', ' ']);
+    let t = t.trim().trim_end_matches(ENDINGS);
     if t.len() > 300 || t.contains('\n') {
         return vec![];
     }
@@ -251,8 +261,7 @@ pub fn late(t: &str) -> Vec<Said> {
         // What stands for a number is a number, perhaps with its unit
         let short = |c: &[&str]| p.split(' ').filter(|x| x.contains(['#', '*'])).zip(c).all(|(x, v)| !x.contains('#') || v.split(' ').count() < 5 && !v.starts_with(char::is_alphabetic));
         for c in fits(t, p).into_iter().filter(|c| short(c) && (!named || c.iter().all(|x| thing(x)))).take(3) {
-            let fill = |s: &str| c.iter().enumerate().fold(s.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_matches(|c| matches!(c, ',' | '"' | '\u{201c}' | '\u{201d}')).trim_end_matches('.'))).replace("$0", t);
-            out.push((fill(to), (!note.is_empty()).then(|| fill(note))));
+            out.push((put(to, &c, t), (!note.is_empty()).then(|| put(note, &c, t))));
         }
     }
     out

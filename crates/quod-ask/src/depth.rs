@@ -333,9 +333,10 @@ fn reals_grade(s: quod_reals::answer::Status) -> Option<Grade> {
 }
 fn from_reals(e: &Expr, a: quod_reals::answer::Answer) -> Result<Found, String> {
     let Some(grade) = reals_grade(a.status) else { return Err(a.reason) };
+    let kind = quod_bridge::reply::kind_of_number(e);
     let line = match () {
-        _ if a.result.is_sym("True") => Piece::from("True for all real numbers"),
-        _ if a.result.is_sym("False") => Piece::from("No real numbers satisfy it"),
+        _ if a.result.is_sym("True") => Piece::from(format!("True for all {kind}")),
+        _ if a.result.is_sym("False") => Piece::from(format!("No {kind} satisfy it")),
         _ => Piece::from(&a.result),
     };
     let mut p = finish(page(e, "Solution set"), vec![line], None, grade, a.reason, &[]);

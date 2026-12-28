@@ -1,0 +1,8 @@
+# Lists to which every author adds lines: git keeps the lines of both sides and asks nobody. It never sees a contradiction,
+# so crates/quod-all/tests/lists.rs does, and after a merge scripts/gone.sh names the lines that came back although one side
+# had taken them out. A list that has to be here is one that several authors of a wave write in.
+crates/quod-all/settled.tsv merge=union
+crates/quod-all/src/docs/names.tsv merge=union
+crates/quod-areas/Cargo.toml merge=union
+docs/guides/order.txt merge=union
+tests/ask/everyday.tsv merge=union

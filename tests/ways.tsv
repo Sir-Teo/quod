@@ -1,0 +1,270 @@
+# Sentences in which everything hangs on which number is which. The question, and what its answer has to say; the truths were worked
+# out by hand and with another program before the first run. "refuse": no answer may stand on the page. "guess": one without a grade may.
+## how many of these in one of those
+km per mile	1.609 km
+how many km per mile	1.609 km
+kilometres per mile?	1.609 km
+what is the number of kilometers per mile	1.609 km
+how many kilometers in one mile	1.609 km
+miles per km	0.6214 miles
+seconds per hour	3600
+how many seconds are there per hour	3600
+bits per byte	8
+kg per lb	0.4536 kg
+pounds per kg	2.205 pounds
+ounces per pound	16
+feet per mile	5280
+acres per hectare	2.471 acres
+square feet per acre	43560
+pints per gallon	8
+joules per kWh	3600000
+degrees per radian	57.30
+cents per dollar	100
+pence per pound	100
+fahrenheit per celsius	1.8
+60 km per hour in m/s	16.67 m/s
+90 miles per hour in km/h	144.8 km/h
+5 miles in km	8.047 km
+## as much of one thing for so much of another
+3 eggs make 12 pancakes, how many eggs for 40	10
+3 eggs make 12 pancakes, eggs for 40	10
+3 eggs make 12 pancakes, how many eggs for 40 pancakes	10
+it takes 3 eggs to make 12 pancakes, how many eggs do i need for 40	10
+if 3 eggs make 12 pancakes, how many eggs are needed for 40 pancakes?	10
+for 12 pancakes you need 3 eggs, how many eggs for 40	10
+3 eggs make 12 pancakes, how many pancakes from 5 eggs	20
+if 3 eggs make 12 pancakes how many pancakes do 5 eggs make	20
+3 eggs make 12 pancakes, how many for 40	refuse
+250 g flour make 16 biscuits, how much for 40	625 g
+250 g of flour make 16 biscuits. How much flour for 40 biscuits?	625 g
+250 g flour make 16 biscuits, how many biscuits from 1 kg	64
+4 pens cost 6 euros, how much do 10 pens cost	15
+4 workers need 12 days, how many days do 6 workers need	8
+## weights, places in a list
+average of 80 and 90 weighted 2 and 3	86
+mean of 80 and 90 weighted by 2 and 3	86
+weighted average of 80 and 90 with weights 2 and 3	86
+average of 80 weighted 2 and 90 weighted 3	86
+average of 3, 4, 5 weighted 1, 2, 3	26/6 || 13/3
+weighted mean of 3, 4, 5 with weights 1, 2, 3	26/6 || 13/3
+average of 80, 90 and 70 weighted 1 and 2	refuse
+weighted average of 80, 90, 70 with weights 1, 2	refuse
+average of 80 and 90	85
+percentile 90 of 1, 2, 3, 4, 5, 6, 7, 8, 9, 10	9.1 || 91/10
+90th percentile of 1, 2, 3, 4, 5, 6, 7, 8, 9, 10	9.1 || 91/10
+what is percentile 90 of 1, 2, 3, 4, 5, 6, 7, 8, 9, 10	9.1 || 91/10
+percentile 25 in 10, 20, 30	15
+percentile 20 in 10, 20, 30	refuse
+## bought, sold and paid
+profit from buying at 60 and selling at 48	-12 || loss
+profit buying at 60 and selling at 48	-12 || loss
+profit selling at 48 and buying at 60	-12 || loss
+profit buying at 48 and selling at 60	12
+I pay with 50 for 38.25, how much change	11.75
+i give 50 for 38.25, how much change do i get	11.75
+if i pay with 50 for 38.25 what is my change	11.75
+i paid with 20 for 13.40, how much change	6.6
+i pay for 38.25, how much change with 50	11.75 || refuse
+change from 50 for 38.25	11.75
+## pizzas, maps, fuel
+two round pizzas, 30 cm for 9 or 40 cm for 14	refuse || 40 || 1256.6371
+which pizza is better, 30 cm for 9 or 40 cm for 14	1256.6371 cm^2
+30 cm pizza for 9 or 40 cm pizza for 14	1256.6371 cm^2
+map scale 1:25000, 6.4 cm is how far	1.6 km
+on a map with scale 1:25000, 6.4 cm is how far	1.6 km
+6.4 cm on a 1:25000 map	1.6 km
+how far is 6.4 cm on a 1:25000 map	1.6 km
+30 mpg us in l per 100 km	7.84
+30 miles per gallon us in l/100km	7.84
+40 mpg uk in l/100km	7.062
+100 miles per gallon uk in l per 100 km	2.825
+6 l/100km in mpg uk	47.08
+6 l/100km in mpg us	39.20
+## moments
+hours between 3 march 2025 14:00 and 5 march 2025 09:30	43.5 hours
+how many hours between 3 march 2025 14:00 and 5 march 2025 09:30	43.5 hours
+hours between 2025-03-03 14:00 and 2025-03-05 09:30	43.5 hours
+hours from march 3 2025 2 pm to march 5 2025 9:30 am	43.5 hours
+how many hours are there between 3 march 2025 at 14:00 and 5 march 2025 at 09:30	43.5 hours
+hours between 30 february 2025 14:00 and 5 march 2025 09:30	refuse
+hours between 5 march 2025 09:30 and 3 march 2025 14:00	refuse
+days between 3 march 2025 and 5 march 2025	2
+## names that are no words
+shortest round trip through Paris, Rome, Vienna	refuse
+shortest route through Paris, Rome and Vienna	refuse
+round trip through Paris, Rome, Vienna	refuse
+what is the shortest tour visiting Paris, Rome, Vienna	refuse
+fastest route through Berlin, Prague, Vienna	refuse
+longest of Rhine, Nile, Danube	refuse
+which is the longest of Rhine, Nile and Danube	refuse
+shortest of Rhine, Nile, Danube	refuse
+what is the longest, Rhine, Nile, Danube	refuse
+longest word of fig, apple, melon	apple
+longest word in fig, apple, banana	banana
+shortest name of Anna, Bo, Carla	Bo
+is {(1,2),(2,3),(1,3)} transitive	yes || true || transitive
+## eighty more, written before the first run
+inches per metre	39.37
+minutes per week	10080
+grams per ounce	28.35 g
+metres per nautical mile	1852
+how many hours per year are there in a day	refuse
+litres per cubic metre	1000
+how many teaspoons per tablespoon	3
+yards per mile	1760
+calories per joule	0.2390
+pascals per bar	100000
+how many days per week	7
+bytes per kilobit	125
+how many cm to the inch	2.54
+how many hours to a day	24
+120 km per hour in m/s	33.33 m/s
+revolutions per minute	refuse
+2 eggs make 9 waffles, how many eggs for 36	8
+2 eggs make 9 waffles, how many waffles from 6 eggs	27
+5 lemons give 400 ml juice, how many lemons for 1 litre	12.5 || 25/2
+5 lemons give 400 ml juice, how much juice from 8 lemons	640 ml
+300 g rice serves 4, how much rice for 10	750 g
+200 g butter makes 30 cookies, how much for 45	300 g
+200 g butter makes 30 cookies, how many cookies from 500 g	75
+6 candles need 450 g wax, how much wax for 10 candles	750 g
+2 litres of paint cover 24 m^2, how much paint for 60 m^2	5 l
+for 8 people you need 600 g pasta, how much pasta for 5 people	375 g
+7 oranges make 2 glasses, how many for 6	refuse
+3 kg apples cost 7.50 euros, how much do 5 kg cost	12.5
+it takes 4 bananas to make 10 muffins, how many bananas for 25 muffins	10
+it takes 4 bananas to make 10 muffins, how many muffins from 6 bananas	15
+3 painters need 8 hours, how long do 6 painters need	4
+average of 5, 8, 9 weighted 1, 3, 2	7.833 || 47/6
+average of 12 and 15 with weights 2 and 5	14.14 || 99/7
+mean of 70 and 85 weighted 30% and 70%	80.5
+average of 12 weighted 2 and 15 weighted 5	14.14 || 99/7
+average of 10, 20, 30 weighted by 1, 2, 3	23.33 || 70/3
+mean of 4, 5, 6 weighted 1, 2	refuse
+percentile 75 of 2, 4, 6, 8, 10	8
+percentile 10 of 5, 7, 9, 11, 13, 15	6
+percentile 50 of 3, 9, 12	9
+75th percentile of 2, 4, 6, 8, 10	8
+percentile 120 of 2, 4, 6	refuse
+profit from buying at 250 and selling at 310	60
+profit from buying at 310 and selling at 250	-60 || loss
+profit selling at 90 and buying at 75	15
+i bought at 80 and sold at 64, profit	-16 || loss || refuse
+I pay with 100 for 62.35, how much change	37.65
+i paid with 10 for 7.89, what is my change	2.11
+we gave 20 for 16.45 how much change do we get back	3.55
+i pay 45 with 50, how much change	5
+which pizza is better, 26 cm for 8 or 32 cm for 10	804.2477 cm^2
+12 inch pizza for 10 or 16 inch pizza for 15	201.0619
+10 inch pizza for 8 dollars or 14 inch pizza for 14 dollars	153.9380
+map scale 1:50000, 3 cm is how far	1.5 km
+3.5 cm on a 1:200000 map	7 km
+how far is 12 cm on a 1:10000 map	1.2 km
+how far is 8 mm on a map with scale 1:100000	0.8 km
+45 mpg uk in l per 100 km	6.277
+8 l/100km in mpg us	29.40
+100 mpg us in l/100km	2.352
+8 l/100km in km/l	12.5
+15 km/l in l/100km	6.667
+hours between 28 february 2024 9 pm and 1 march 2024 3 am	30 hours
+hours from 2026-05-31 23:15 to 2026-06-01 06:45	7.5 hours
+how many hours between 30 december 2025 8:00 and 2 january 2026 8:00	72 hours
+minutes between 1 july 2025 10:20 and 1 july 2025 18:05	465 minutes
+hours between 3 march 2025 25:00 and 5 march 2025 09:30	refuse
+shortest round trip through Madrid, Lisbon, Porto, Seville	refuse
+best route via Oslo, Stockholm, Helsinki	refuse
+shortest path through London, Leeds, York	refuse
+longest of Thames, Seine, Loire	refuse
+which is the shortest of Elbe, Oder and Weser	refuse
+longest word of kiwi, lemon, cherry	cherry
+shortest word in plum, fig, grape	fig
+which is longer, the Rhine or the Danube	Danube
+is {(1,1),(2,2)} symmetric on {1,2}	yes || true || symmetric
+divisors of 28	14
+arcsin(1/2) in degrees	30
+sqrt(2) in decimal	1.414
+time between 9:15 and 11:00	1.75 || 1 h 45 || 1:45 || 105
+## what is dropped or replaced has no grade
+if 5 machines take 5 minutes to make 5 widgets how long for 100 machines to make 100 widgets	guess
+integrte x^2 from 0 to 3	guess
+ArcSin[1/2] in degrees	refuse
+PoissonBracket[x py - y px, x, {{x, px}, {y, py}}]	y
+Expand[2 abc (abc + xy)]	2*abc^2 + 2*abc*xy
+D[mass vel^2/2, vel]	mass*vel
+Solve[rate time == 12, time]	time = 12/rate
+Sin[Pi/6] in degrees	refuse || guess
+balance H2 + O2 -> CO2	refuse
+shortest path from a to d in a-b, b-d, a-c, c-d	3 || a & d
+momentum of a 0.15 kg ball at 40 m/s	6 kg m/s
+calories per kcal	1000
+median of 3, 5, 9 weighted 1, 2, 3	refuse
+dollars per euro	refuse
+dollars per euro in march 2024	1.0872
+euros per dollar in march 2024	0.9198
+## found when both repairs were joined; the truths were written first
+# Whoever does one job together needs less time when there are more; laps and songs come one after the other
+5 bricklayers build a wall in 12 days, how many days for 3 bricklayers	20
+5 carpenters need 12 days, how many days for 3 carpenters	20
+2 hoses fill the pool in 9 hours, how many hours for 3 hoses	6
+6 children need 2 hours, how many hours for 4 children	3
+3 songs take 12 minutes, how long for 5 songs	20
+5 laps take 10 minutes, how long for 8 laps	16
+4 pipes take 20 minutes to make, how long for 6 pipes	30 || refuse
+speed 60 needs 2 hours, how many hours for speed 80	1.5 || refuse
+# 30 cm is the size of a cake, and so much of a rope
+a 20 cm cake needs 4 eggs, how many eggs for a 30 cm cake	9 || refuse
+a 2 m square needs 8 tiles, how many tiles for a 4 m square	32 || refuse
+a 12 inch pizza feeds 2, how many does a 16 inch pizza feed	refuse
+2 m of rope cost 3 euros, how much for 7 m	10.5
+5 km of road need 3 days, how many days for 20 km	12
+3 m of cloth make 2 shirts, how many shirts from 12 m	8
+4 eggs make 10 crepes, how many eggs for 25	10
+12 bottles hold 9 litres, how many bottles for 15 litres	20
+2 cups flour make 24 cookies, how many cups for 60 cookies	5
+weights 1, 4 and values 10, 20 average	18
+weighted average weights 1, 4 values 10, 20	18
+average of values 10, 20 with weights 1, 4	18
+average of values 10, 20, 30 and weights 1, 4	refuse
+average of the weights 60, 70, 80	70
+average of 3 numbers 4, 5, 9	6
+median of the 3 numbers 4, 5, 9	5
+sum of 3 numbers 4, 5, 9	18
+average of 4 numbers 4, 5, 9	refuse
+average of 5 points, 6 points, 7 points	6
+scale 1:2.5, 3 cm is how far	0.075 m || 7.5 cm || refuse
+map scale 1:50,000, 4 cm is how far	2 km
+map scale 1:2.500.000, 2 cm is how far	50 km
+two 20 cm pizzas for 12 or one 26 cm pizza for 12	refuse
+two pizzas, 30 cm for 9 or 40 cm for 14	1256.64 cm^2
+which of two pizzas is better, 30 cm for 9 or 40 cm for 14	1256.64 cm^2
+fathoms per nautical mile	1012.7
+square inches per square foot	144
+kelvin per fahrenheit	5/9
+ppm per percent	10000
+light years per parsec	3.262 || 10246429500/(999992651 Pi)
+hours between 29 february 2023 10:00 and 1 march 2023 10:00	refuse
+minutes between 28 feb 2023 23:30 and 1 mar 2023 00:15	45
+# In a call without a day, today is the day that the session knows, and not the year 1
+NextDate["Friday"]	Friday, 1 January 2027
+DaysUntil["Christmas"]	359
+UnixTime[]	1798718400
+MoonPhase[]	Thursday, 7 January 2027
+NextDate["Friday", DateObject[{2026, 12, 24}]]	Friday, 25 December 2026
+# Modulo 7 a is a letter, and in GF(9) it is the element that makes the field
+Solve[a x == 3 (mod 7), x]	refuse
+Solve[a^2 == 2 (mod 7), a]	a = 3 & a = 4
+Solve[x^2 + 1 == 0, x, Over -> FiniteField[9]]	x = a
+Options[NIntegrate]	refuse
+# Nobody can tell whether nurses share the work or loaves lie in one oven, so the page asks back
+5 nurses need 6 hours, how many hours for 3 nurses	refuse
+10 teachers need 3 days, how many days for 6 teachers	refuse
+it takes 5 nurses 6 hours, how many hours for 3 nurses	10 || refuse
+it takes 5 workers 6 hours, how many hours for 3 workers	10
+it takes 5 eggs 10 minutes to boil, how long for 10 eggs	refuse
+Timing[2+2]	refuse || 4
+# The day that was given is a day and no name of a shower, whichever form of the function comes first
+next meteor shower after 1 december 2027	Geminids
+NextMeteorShower["Perseids"]	12 to 13 August 2027
+# "Labels 0, 1, 1 and scores" is no count
+rmse of predictions 2, 4, 6 for true values 1, 4, 8	1.29 || Sqrt[5/3]
+auc of labels 0, 0, 1, 1, 1, 0 and scores 0.1, 0.4, 0.35, 0.8, 0.7, 0.7	13/18 || 0.7222

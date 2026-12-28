@@ -11,6 +11,7 @@ pub mod ode;
 pub mod roots;
 pub mod searches;
 pub mod series;
+pub mod settle;
 pub mod simplify;
 pub mod solve;
 pub mod answer;

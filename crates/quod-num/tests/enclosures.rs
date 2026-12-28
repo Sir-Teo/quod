@@ -300,3 +300,19 @@ fn powers_at_zero() {
     assert!(Iv::ZERO.pow(Iv::new(-2.0, -1.0)).is_empty());
     assert!(Iv::new(0.0, 2.0).pow(Iv::new(0.5, 1.0)).is_ok());
 }
+/// The angle of a large number needs pi to 1,300 bits, and the work of the question may end in the middle of that. Whatever
+/// comes out then is used by nobody, but there has to be something.
+#[test]
+fn stopped_while_an_angle_is_reduced() {
+    let sine = || Iv::from(1e300).sin();
+    let whole = work::within(work::Limits { units: Some(1 << 40), ..Default::default() }, sine);
+    assert!(whole.why.is_none() && whole.value.mag() <= 1.0);
+    let mut stopped = 0;
+    for n in 0..=whole.units {
+        let r = work::within(work::Limits { units: Some(n), ..Default::default() }, sine);
+        stopped += r.why.is_some() as u64;
+        // Within what it needs it is the same as without a limit
+        assert!(r.why.is_some() || r.value == whole.value, "{n}: {:?}", r.value);
+    }
+    assert!(stopped > 0 && whole.units > 0, "{stopped} of {}", whole.units);
+}

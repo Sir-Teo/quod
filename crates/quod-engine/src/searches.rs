@@ -104,15 +104,22 @@ pub fn search(h: &str, a: &[Expr], said: &mut Vec<String>) -> Found {
             let Some(mut t) = numeric::real(x0) else { return Ok(None) };
             for _ in 0..200 {
                 let (Some(p), Some(r)) = (numeric::at(&g, x, t), numeric::at(&dg, x, t)) else { return err("Newton's method left the domain; try another starting point") };
+                if p == 0.0 {
+                    break;
+                }
                 let st = p / r;
                 t -= st;
-                if st.abs() < 1e-15 * (1.0 + t.abs()) {
+                if st.abs() <= 1e-16 * t.abs() {
                     break;
                 }
             }
-            if numeric::at(&g, x, t).is_none_or(|v| v.abs() > 1e-8) {
-                return err("Newton's method did not converge; try another starting point");
-            }
+            let Some((t, _)) = crate::settle::zero(&g, x, t) else {
+                let place = if !t.is_finite() { "infinity".into() } else if (1e-3..1e6).contains(&t.abs()) { format!("{t:.3}") } else { format!("{t:.0e}") };
+                return err(match numeric::at(&g, x, t).filter(|v| v.abs() < 1e-6) {
+                    Some(_) => format!("No root was found: the search went to about {x} = {place}, where the function only gets small and neither changes its sign nor touches 0. If there is a root, another starting point may lead to it"),
+                    None => "Newton's method did not converge; try another starting point".into(),
+                });
+            };
             some(Expr::list(vec![Expr::call("Rule", vec![x.clone(), Expr::real(t)])]))
         }
         ("DSolve", [e, y, x]) if y.is_list() => {

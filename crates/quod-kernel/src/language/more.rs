@@ -264,6 +264,8 @@ const OWN: &[Function] = &[
                 std::thread::sleep(std::time::Duration::from_secs_f64((t + start - clock(cx)?).clamp(0.0, 0.005)));
                 cx.spend(1 << 16)?;
             }
+            let end = clock(cx)?;
+            cx.st_mut().session.waited += end - start;
         }
         let _ = t;
         Ok(Out::Done(Expr::null()))
