@@ -93,3 +93,4 @@ inverse	groups	colours	(1 2 3) with spaces and no commas is a cycle; a colour ha
 coordinates	tensors	maps	the metric or the Christoffel symbols of polar coordinates are asked, and not where a town lies
 l	motionlaws	equations	a formula for L with speeds in it, L = m x'^2/2 - k x^2/2, is a Lagrangian, and its equations of motion are wanted
 orders	groups	lists	The orders of the elements are how often each has to be used, and not lists of them in every order
+bits	fixed	lists	a range of values with a step asks how long a word has to be, and not for the numbers in it
