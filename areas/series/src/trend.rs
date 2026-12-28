@@ -49,7 +49,7 @@ fn orders(n: usize, s: i64) -> f64 {
     let all = (n * (n - 1) / 2) as i64;
     c.iter().enumerate().filter(|(k, _)| (all - 2 * *k as i64).abs() >= s.abs()).map(|x| x.1).sum::<f64>().min(1.0)
 }
-/// H. Mann (1945) and M. Kendall, with the slope of P. Sen (1968).
+/// The test of Mann and Kendall, with the slope of P. Sen (1968).
 pub fn trend(cx: &mut Cx, a: &[Expr]) -> R {
     let d = open(cx, &a[0], 4)?;
     let q = d.there();
@@ -319,6 +319,9 @@ fn cast(cx: &mut Cx, a: &[Expr]) -> R<(Data, Ahead, Vec<f64>, f64)> {
     let sure = num(&a[3]).unwrap_or(0.95);
     let out = 0.5 * (1.0 - sure);
     let z = tails::t_place(out, all.free);
+    // What is left of values that follow the rule exactly is rounding and no scatter
+    let large = d.v.iter().filter(|v| !v.is_nan()).fold(0.0f64, |m, v| m.max(v.abs()));
+    if all.wide[0] <= 1e-9 * large { all.wide.iter_mut().for_each(|w| *w = 0.0) }
     all.wide.iter_mut().for_each(|w| *w *= z);
     let times = (1..=h).map(|k| d.t[n - 1] + step * k as f64).collect();
     mind(cx, &d);
@@ -331,11 +334,11 @@ pub fn forecast(cx: &mut Cx, a: &[Expr]) -> R {
     let exact = f.wide[0] == 0.0;
     let one = |k: usize| format!("about {}{}", d.show(f.at[k]), if exact { String::new() } else { format!(", and with {} certainty between {} and {}", percent(sure), figure(f.at[k] - f.wide[k]), figure(f.at[k] + f.wide[k])) });
     let says = if end == 0 { format!("If it goes on as before, the next value is {}", one(0)) } else { format!("If it goes on as before, the next value is {}; {} steps ahead it is {}", one(0), end + 1, one(end)) };
-    cx.note("This is a forecast and no knowledge. It draws the past further by a simple rule and cannot see anything new coming, and its range holds only if things go on as they did");
+    cx.note(if exact { "This is a forecast and no knowledge. It draws the past further by a simple rule and cannot see anything new coming" } else { "This is a forecast and no knowledge. It draws the past further by a simple rule and cannot see anything new coming, and its range holds only if things go on as they did" });
     cx.note(say!("The rule: {about}. Other rules give other values, see how they did in the past", about = f.about.clone()));
     if a[2].as_str().is_some_and(|r| r.starts_with("smoothing")) { cx.note("The weights are taken as if they were known for certain. They are fitted, so the real range is somewhat wider") }
     if exact { cx.note("The values follow the rule without any scatter, so no range can be told. That does not make the next value certain") }
-    if d.v.len() - d.gaps() < 10 { cx.note("These are few values, so even the range is rough") }
+    else if d.v.len() - d.gaps() < 10 { cx.note("These are few values, so even the range is rough") }
     if d.unit == "%" || d.v.iter().all(|v| v.is_nan() || *v >= 0.0) && f.at.iter().zip(&f.wide).any(|(a, w)| a - w < 0.0) { cx.note("The range reaches below 0. If your values cannot do that, take 0 as its lower end") }
     let mut rows = vec![rule("Says", s(says))];
     for k in 0..=end.min(23) { rows.push(rule(&format!("{} {}", if d.dated { "on" } else { "at" }, d.time_text(t[k])), s(if exact { d.show(f.at[k]) } else { format!("{} ({} to {})", d.show(f.at[k]), figure(f.at[k] - f.wide[k]), figure(f.at[k] + f.wide[k])) }))); }

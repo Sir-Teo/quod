@@ -82,7 +82,12 @@ pub fn ask(s: &System, text: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&s
             if !asked && !numbers {
                 // An equation that does not always hold is one to solve or to draw, and a = b = 3 gives values, unless it looks like a rule that somebody has wrong
                 let claimed = j.statement.as_ref().is_some_and(|s| match &s.claim { Claim::Rel(r, a, b) => s.has(DOTS) || mistake(a) || mistake(b) || *r != Rel::Eq && rule(a, b), Claim::And(..) | Claim::Or(..) => false, _ => true });
-                match j.outcome { Outcome::Proved(_) | Outcome::TrueIf(..) => {} Outcome::False(..) if claimed => {} _ => return None }
+                match j.outcome { Outcome::Proved(_) | Outcome::TrueIf(..) => {} Outcome::False(..) | Outcome::Apart(_) if claimed => {} _ => return None }
+            }
+            // sin(x)^2 + cos(x)^2 = 1 is one of the suppositions itself, and that it follows from itself helps nobody
+            if matches!(&j.outcome, Outcome::Follows(_, f) if f.said.ifs.iter().any(|(p, _)| *p == f.said.then)) {
+                let o = old(t, brain);
+                if verdict(&o.page) { return Some(o) }
             }
             if matches!(j.outcome, Outcome::CannotTell(_)) {
                 if numbers && !words && !valueless { return right(t, brain, old) }
@@ -206,9 +211,9 @@ fn plain(s: &Statement) -> bool {
         _ => true,
     }
 }
-/// (a + b)^2, 1/(a + b) and sqrt(a + b) are what people take apart wrongly. x y = x + y has nothing like it, and is a curve
+/// (a + b)^2, 1/(a + b), sqrt(a + b) and sin(a + b) are what people take apart wrongly. x y = x + y has nothing like it, and is a curve
 fn mistake(e: &Expr) -> bool {
-    e.any(&mut |t| matches!(t.head_name(), Some("Power" | "Sqrt")) && t.args()[0].head_name() == Some("Plus") && t.args()[0].variables().len() > 1)
+    e.any(&mut |t| matches!(t.head_name(), Some("Power" | "Sqrt" | "Sin" | "Cos" | "Tan")) && t.args()[0].head_name() == Some("Plus") && t.args()[0].variables().len() > 1)
 }
 fn unread(t: &str, w: &str) -> Page {
     let known = ["sin", "cos", "tan", "log", "exp", "abs", "ln"].contains(&w);
@@ -250,7 +255,15 @@ fn page(s: &System, t: &str, j: Judged) -> Page {
                 _ if said.condition == Some(false) && st.is_some_and(quod_prove::hollow) => answer("Proved, but it says nothing", vec![line(st, &j.reading), "No numbers fit these conditions, and from what never holds everything follows".into()], grade, "A separate checker accepted the proof file below", vec![]),
                 _ => answer("Proved", vec![line(st, &j.reading)], grade, "A separate checker accepted the proof file below", vec![]),
             };
-            if said.condition == Some(false) && p.answer.as_ref().is_some_and(|a| a.lines.len() < 2) { p.cards.push(Card::new("notes", "Notes", Body::Notes(vec![if st.is_some_and(|s| s.has(FACTORIAL)) { "In the file n! is any function F with F(0) = 1 and F(k + 1) = (k + 1) F(k), where k is a natural number. The factorial is such a function. The file supposes this, and the checker says so" } else { "No numbers were found that fit the conditions. If there are none, this says nothing" }.into()]))); }
+            if said.condition == Some(false) && !st.is_some_and(|s| ANGLES.iter().any(|a| s.has(a))) && p.answer.as_ref().is_some_and(|a| a.lines.len() < 2) {
+                // n! in a limit has no statement of its own, and the reading holds it
+                let factorial = st.map_or(j.reading.contains('!'), |s| s.has(FACTORIAL));
+                let note = if factorial { "In the file n! is any function F with F(0) = 1 and F(k + 1) = (k + 1) F(k), where k is a natural number. The factorial is such a function. The file supposes this, and the checker says so" }
+                    else if j.reading.starts_with("for every sequence with ") { "The file supposes that there is such a sequence. There is one, because the rule gives every next term from those before it" }
+                    else if st.is_some_and(|s| s.given.is_empty() && s.has(DOTS)) { "In the file the sum is any function S that begins with the first term and gets the next one added at every step. The sum with dots is such a function. The file supposes this, and the checker says so" }
+                    else { "No numbers were found that fit the conditions. If there are none, this says nothing" };
+                p.cards.push(Card::new("notes", "Notes", Body::Notes(vec![note.into()])));
+            }
             if !f.notes.is_empty() { p.cards.push(Card::new("steps", "Why", Body::Steps(f.notes.iter().map(Step::words).collect()))); }
             p.cards.push(taken(f));
         }
@@ -297,6 +310,7 @@ fn page(s: &System, t: &str, j: Judged) -> Page {
             }
         }
         Outcome::Fails(how) => p.answer = answer("False", vec![how.as_str().into()], Grade::EXACT, "Worked out exactly. One case where it fails is enough", vec![]),
+        Outcome::Apart(how) => p.answer = answer("False", vec![how.as_str().into()], Grade::CHECKED, "Worked out with rounded values. The two sides are much further apart than the rounding can explain", vec![]),
         Outcome::DoesNotFollow { given, values, says } => {
             p.answer = answer("Does not follow", vec![format!("For {values}: {says}").into()], Grade::EXACT, "These numbers fit everything named below, and the statement is wrong for them", vec![]);
             rests_on(&mut p, given);

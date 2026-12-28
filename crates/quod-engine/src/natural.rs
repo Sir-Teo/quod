@@ -249,6 +249,8 @@ fn percents(t: &str) -> Result<String, String> {
                 Some(c) if c.is_alphabetic() && !r[c.len_utf8()..].starts_with(char::is_alphabetic) => Some(c.len_utf8()),
                 _ => None,
             };
+            // "20% of the people have a dog" is a story and nothing that lacks brackets
+            if n.is_none() && r.starts_with(char::is_alphabetic) && r.contains(' ') { return Err("It is not clear what this is a percentage of. 5% of 80 and 80 plus 5% are understood".into()) }
             let Some(n) = n.filter(|n| !r[*n..].trim_start().starts_with(['^', '!'])) else { return Err("Put brackets around the amount, as in 15% of (x + 3)".into()) };
             u = format!("{}(({}/100)*({})) {}", &a[..st], &a[st..], r[..n].trim_end_matches([',', '.']), &r[n..]);
             continue;

@@ -31,6 +31,7 @@ pub fn statement(t: &str) -> Option<Expr> {
 }
 /// The same, and "not not p" as well.
 pub fn sure(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_matches(['"', '“', '”']);
     statement(t).or_else(|| (t.trim_start().get(..4).is_some_and(|w| w.eq_ignore_ascii_case("not ")) || t.trim_start().starts_with(['¬', '~', '!'])).then(|| switches(t)).flatten())
 }
 pub fn said(e: &Expr) -> String {
@@ -38,13 +39,14 @@ pub fn said(e: &Expr) -> String {
 }
 /// "p -> q, p", "p or q; not p" as a list of statements.
 pub fn premises(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_matches(['"', '“', '”']);
     let of = |by: &[&str]| split(t, by).iter().filter(|p| !p.trim().is_empty()).map(|p| one(p)).collect::<Option<Vec<Expr>>>();
     // "p -> q and p" are two things that are given, and not p -> (q and p)
     of(&[", and ", "; and ", " and ", ". ", ",", ";"]).or_else(|| of(&[", and ", "; and ", ". ", ",", ";"])).filter(|v| !v.is_empty()).map(Expr::list)
 }
 /// A statement, also one that is a letter alone.
 pub fn one(t: &str) -> Option<Expr> {
-    let r = stmt::statement(t.trim().trim_end_matches(['?', '.']))?;
+    let r = stmt::statement(t.trim().trim_end_matches(['?', '.']).trim_matches(['"', '“', '”']))?;
     Some(r.is.expr(&r.names))
 }
 pub fn are(e: &Expr) -> bool {
@@ -162,10 +164,14 @@ pub fn negated(t: &str) -> String {
     let after = |w: &str| (t.len() > w.len() && t.is_char_boundary(w.len()) && t[..w.len()].eq_ignore_ascii_case(w)).then(|| &t[w.len()..]);
     // For all x something, there is an x with something
     for w in ["for all ", "for every ", "for each ", "∀ ", "∀"] {
-        if let Some((x, p)) = after(w).and_then(|r| r.split_once([',', ':'])) { return format!("there is {} {} with {}", if x.trim().starts_with(|c: char| "aeioux".contains(c)) { "an" } else { "a" }, x.trim(), negated(p.trim())) }
+        // "for all x there is a y with ..." has no comma
+        if let Some((x, p)) = after(w).and_then(|r| r.find(" there ").map(|k| (&r[..k], &r[k + 1..])).filter(|x| !x.0.contains([',', ':'])).or_else(|| r.split_once([',', ':']))) {
+            let no = negated(p.trim());
+            return format!("there is {} {} {} {no}", if x.trim().starts_with(|c: char| "aeioux".contains(c)) { "an" } else { "a" }, x.trim(), if no.starts_with("for all ") || no.starts_with("there ") { "such that" } else { "with" });
+        }
     }
     for w in ["there is an ", "there is a ", "there exists an ", "there exists a ", "there exists ", "for some ", "∃ ", "∃"] {
-        if let Some((x, p)) = after(w).and_then(|r| [" such that ", " with ", ": ", ", "].iter().find_map(|s| r.split_once(s))) { return format!("for all {}, {}", x.trim(), negated(p.trim())) }
+        if let Some((x, p)) = after(w).and_then(|r| [" such that ", " with ", " so that ", ": ", ", "].iter().find_map(|s| r.split_once(s))) { return format!("for all {}, {}", x.trim(), negated(p.trim())) }
     }
     let part = |r: &str, verb: &str| r.split_once(&format!(" {verb} ")).map(|(a, b)| (a.trim().to_string(), b.trim().to_string()));
     for v in ["are", "can", "have"] {
@@ -177,6 +183,11 @@ pub fn negated(t: &str) -> String {
     for v in ["is", "can", "has"] {
         if let Some((a, b)) = after("every ").and_then(|r| part(r, v)).filter(|(_, b)| !b.starts_with("not ")) { return if v == "has" { format!("some {a} does not have {b}") } else { format!("some {a} {v} not {b}") } }
     }
+    // "Some students like maths": where the subject is one word in the plural, the verb is the next one
+    let doing = |r: &str| { let (a, b) = r.split_once(' ')?; (a.len() > 3 && a.ends_with('s') && !a.ends_with("ss") && !b.starts_with(|c: char| !c.is_alphabetic()) && !matches!(b.split(' ').next()?, "of" | "in" | "with" | "who" | "that" | "from" | "and" | "or" | "do" | "will" | "must" | "on" | "at" | "were" | "never" | "always" | "often" | "had" | "did") && !b.split(' ').any(|w| matches!(w, "and" | "or" | "who" | "that")) && !b.split(' ').next()?.ends_with("ed")).then(|| (a.to_string(), b.to_string())) };
+    if let Some((a, b)) = after("all ").and_then(&doing) { return format!("some {a} do not {b}") }
+    if let Some((a, b)) = after("some ").and_then(&doing) { return format!("no {a} {b}") }
+    if let Some((a, b)) = after("no ").and_then(&doing) { return format!("some {a} {b}") }
     opposite(t)
 }
 
@@ -339,6 +350,12 @@ pub fn shaded(t: &str) -> Option<Expr> {
 /// 15 play tennis and 10 play both: how many play neither?"
 pub fn counts(t: &str) -> Option<Expr> {
     if t.len() > 1500 { return None }
+    // "venn diagram: 20 students, 12 french, 10 spanish, 5 both" asks for the picture
+    if let Some(r) = lead(t.trim(), &["draw a ", "make a ", "a "]).or(Some(t.trim())).and_then(|t| lead(t, &["venn diagram for ", "venn diagram: ", "venn diagram of ", "venn diagram with ", "venn diagram ", "venn: ", "venn "])) {
+        let e = story(&format!("{}, how many people are in the group", r.trim_end_matches(['.', '?'])))?;
+        let a = e.args();
+        return Some(call("VennCounts", vec![a[0].clone(), a[2].clone()]));
+    }
     symbols(t).or_else(|| story(t))
 }
 fn symbols(t: &str) -> Option<Expr> {
@@ -442,7 +459,7 @@ fn exactly(names: &[&str]) -> String {
     match names { [a, b] => format!("{a} Δ {b}"), [a, b, c] => format!("({a} \\ ({b} ∪ {c})) ∪ ({b} \\ ({a} ∪ {c})) ∪ ({c} \\ ({a} ∪ {b}))"), _ => names.concat() }
 }
 pub fn is_count(e: &Expr) -> bool {
-    e.args_of("CountSets").is_some() || e.args_of("SetParts").is_some()
+    ["CountSets", "SetParts", "VennCounts"].iter().any(|h| e.args_of(h).is_some())
 }
 
 // ---------- for all, there is ----------
@@ -606,6 +623,7 @@ mod tests {
             ("|A| = 3, |B| = 4, |A ∩ B| = 1, |A ∪ B| = ?", "CountSets[{\"A\" -> 3, \"B\" -> 4, \"A ∩ B\" -> 1}, \"A ∪ B\", {}]"),
             ("In a class of 30 students, 18 play football, 15 play tennis and 10 play both. How many play neither?", "CountSets[{\"U\" -> 30, \"A\" -> 18, \"B\" -> 15, \"A ∩ B\" -> 10}, \"(A ∪ B)'\", {\"A\" -> \"football\", \"B\" -> \"tennis\"}]"),
             ("40 people, 25 like tea, 20 like coffee, 5 like neither. How many like both?", "CountSets[{\"U\" -> 40, \"A\" -> 25, \"B\" -> 20, \"(A ∪ B)'\" -> 5}, \"A ∩ B\", {\"A\" -> \"tea\", \"B\" -> \"coffee\"}]"),
+            ("venn 20 students 12 french 10 spanish 5 both", "VennCounts[{\"U\" -> 20, \"A\" -> 12, \"B\" -> 10, \"A ∩ B\" -> 5}, {\"A\" -> \"french\", \"B\" -> \"spanish\"}]"),
             ("30 apples cost 5 dollars, how many do both buy", "-"), ("|x| = 3", "-"),
         ] { assert_eq!(said(counts(q)), a, "{q}") }
         for (q, a) in [

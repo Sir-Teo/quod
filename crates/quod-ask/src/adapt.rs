@@ -496,8 +496,17 @@ pub fn engine(text: &str, brain: &mut dyn Brain) -> Result<Found, String> {
     }
     if f.reading.conventions.iter().any(|c| c.starts_with("log is read as")) {
         if let Some(k) = text.to_lowercase().find("log") {
-            f = f.or("logarithm to base 10", format!("{}log10{}", &text[..k], &text[k + 3..]));
+            let ten = format!("{}log10{}", &text[..k], &text[k + 3..]);
+            // Which one is meant nobody can know: the other stands beside the answer
+            if let Some(Ok(v)) = f.answer.as_ref().and_then(|a| a.value.as_ref()).filter(|v| crate::school::is_number(v)).map(|_| brain.answer_text(&ten)) {
+                if let Some(v) = v.value { f = f.rows("forms", "With the other logarithm", vec![Row::new("To the base 10", decimal(&v, 10).filter(|_| v.as_rat().is_none()).map_or(v.to_string(), |d| format!("{v} ≈ {d}")), Grade::EXACT)]) }
+            }
+            f = f.or("logarithm to base 10", ten);
         }
+    }
+    // Books do not agree which sign the rest has when the divisor is below zero
+    if let Some([_, m]) = f.answer.as_ref().and_then(|_| quod_expr::parse(&f.reading.text).ok()).as_ref().and_then(|e| e.args_of("Mod")) {
+        if m.as_int().is_some_and(|m| m.to_string().starts_with('-')) { f = f.note("The rest has the sign of the divisor here, as in Wolfram Language and Python. Many books take it from 0 on whatever the sign: then it is this result less the divisor, where this is not 0") }
     }
     Ok(f)
 }

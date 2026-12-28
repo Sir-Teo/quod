@@ -12,6 +12,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-automata"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "area-belief"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-body"
 version = "0.1.0"
 dependencies = [
@@ -110,6 +128,15 @@ dependencies = [
 
 [[package]]
 name = "area-controls"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "area-counting"
 version = "0.1.0"
 dependencies = [
  "quod-area",
@@ -271,6 +298,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-groups"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-heat"
 version = "0.1.0"
 dependencies = [
@@ -286,6 +322,16 @@ dependencies = [
  "quod-area",
  "quod-expr",
  "quod-num",
+]
+
+[[package]]
+name = "area-ideals"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+ "quod-poly",
 ]
 
 [[package]]
@@ -398,6 +444,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-motionlaws"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-nature"
 version = "0.1.0"
 dependencies = [
@@ -408,6 +463,15 @@ dependencies = [
 
 [[package]]
 name = "area-nuclei"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "area-numberfields"
 version = "0.1.0"
 dependencies = [
  "quod-area",
@@ -601,6 +665,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-tensors"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+]
+
+[[package]]
 name = "area-tests"
 version = "0.1.0"
 dependencies = [
@@ -700,6 +772,8 @@ name = "quod-areas"
 version = "0.1.0"
 dependencies = [
  "area-arts",
+ "area-automata",
+ "area-belief",
  "area-body",
  "area-chance",
  "area-choices",
@@ -712,6 +786,7 @@ dependencies = [
  "area-computing",
  "area-constructions",
  "area-controls",
+ "area-counting",
  "area-curves",
  "area-documents",
  "area-domains",
@@ -729,8 +804,10 @@ dependencies = [
  "area-formats",
  "area-games",
  "area-graphs",
+ "area-groups",
  "area-heat",
  "area-home",
+ "area-ideals",
  "area-images",
  "area-layout",
  "area-lessons",
@@ -743,8 +820,10 @@ dependencies = [
  "area-mechanics",
  "area-models",
  "area-molecules",
+ "area-motionlaws",
  "area-nature",
  "area-nuclei",
+ "area-numberfields",
  "area-numerals",
  "area-people",
  "area-places",
@@ -766,6 +845,7 @@ dependencies = [
  "area-sport",
  "area-strings",
  "area-tables",
+ "area-tensors",
  "area-tests",
  "area-tiles",
  "area-trials",

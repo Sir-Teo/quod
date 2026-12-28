@@ -9,6 +9,8 @@ license.workspace = true
 quod-area.workspace = true
 # One line per area. The person who begins a wave adds all its lines at once, so authors never touch this file.
 area-arts = { path = "../../areas/arts" }
+area-automata = { path = "../../areas/automata" }
+area-belief = { path = "../../areas/belief" }
 area-body = { path = "../../areas/body" }
 area-chance = { path = "../../areas/chance" }
 area-choices = { path = "../../areas/choices" }
@@ -21,6 +23,7 @@ area-colours = { path = "../../areas/colours" }
 area-computing = { path = "../../areas/computing" }
 area-constructions = { path = "../../areas/constructions" }
 area-controls = { path = "../../areas/controls" }
+area-counting = { path = "../../areas/counting" }
 area-curves = { path = "../../areas/curves" }
 area-documents = { path = "../../areas/documents" }
 area-domains = { path = "../../areas/domains" }
@@ -38,8 +41,10 @@ area-food = { path = "../../areas/food" }
 area-formats = { path = "../../areas/formats" }
 area-games = { path = "../../areas/games" }
 area-graphs = { path = "../../areas/graphs" }
+area-groups = { path = "../../areas/groups" }
 area-heat = { path = "../../areas/heat" }
 area-home = { path = "../../areas/home" }
+area-ideals = { path = "../../areas/ideals" }
 area-images = { path = "../../areas/images" }
 area-layout = { path = "../../areas/layout" }
 area-lessons = { path = "../../areas/lessons" }
@@ -52,8 +57,10 @@ area-measuring = { path = "../../areas/measuring" }
 area-mechanics = { path = "../../areas/mechanics" }
 area-models = { path = "../../areas/models" }
 area-molecules = { path = "../../areas/molecules" }
+area-motionlaws = { path = "../../areas/motionlaws" }
 area-nature = { path = "../../areas/nature" }
 area-nuclei = { path = "../../areas/nuclei" }
+area-numberfields = { path = "../../areas/numberfields" }
 area-numerals = { path = "../../areas/numerals" }
 area-people = { path = "../../areas/people" }
 area-places = { path = "../../areas/places" }
@@ -75,6 +82,7 @@ area-space = { path = "../../areas/space" }
 area-sport = { path = "../../areas/sport" }
 area-strings = { path = "../../areas/strings" }
 area-tables = { path = "../../areas/tables" }
+area-tensors = { path = "../../areas/tensors" }
 area-tests = { path = "../../areas/tests" }
 area-tiles = { path = "../../areas/tiles" }
 area-trials = { path = "../../areas/trials" }

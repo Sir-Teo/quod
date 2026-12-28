@@ -9,12 +9,13 @@ central composite design for 3 factors	CurvedPlan[3, "star", 1]
 box behnken design for 3 factors	CurvedPlan[3, "box-behnken", 1]	
 assign 20 plants to water and sugar water	RandomAssignment[20, {"water", "sugar water"}, 1]	
 randomly assign 12 patients to 3 groups with seed 7	RandomAssignment[12, 3, 7]	
+split 60 patients randomly in two groups in blocks of 4	BlockedAssignment[60, 2, 4, 1]	
 randomized block design for A, B, C in 4 blocks	BlockPlan[{"a", "b", "c"}, 4, 1]	
 latin square for A, B, C, D	LatinSquarePlan[{"a", "b", "c", "d"}, 1]	
 latin square design for 5 treatments with seed 3	LatinSquarePlan[5, 3]	
 effects of a 2^3 design with results 60, 72, 54, 68, 52, 83, 45, 80	PlanEffects[{60, 72, 54, 68, 52, 83, 45, 80}]	Picture
-control chart of 49.6, 47.6, 49.9, 51.3, 47.8, 51.2, 52.6, 52.4, 53.6, 52.1	IndividualsChart[{248/5, 238/5, 499/10, 513/10, 239/5, 256/5, 263/5, 262/5, 268/5, 521/10}, "limits"]	Is it good enough? ; Picture
-is 5, 6, 5, 6, 5, 6, 20, 5, 6 in control by the western electric rules	IndividualsChart[{5, 6, 5, 6, 5, 6, 20, 5, 6}, "western electric"]	Is it good enough? ; Picture
+control chart of 49.6, 47.6, 49.9, 51.3, 47.8, 51.2, 52.6, 52.4, 53.6, 52.1	IndividualsChart[{248/5, 238/5, 499/10, 513/10, 239/5, 256/5, 263/5, 262/5, 268/5, 521/10}, "limits"]	Picture
+is 5, 6, 5, 6, 5, 6, 20, 5, 6 in control by the western electric rules	IndividualsChart[{5, 6, 5, 6, 5, 6, 20, 5, 6}, "western electric"]	Picture
 xbar s chart of 5, 6, 5; 6, 7, 6; 5, 5, 7	MeansChart[{{5, 6, 5}, {6, 7, 6}, {5, 5, 7}}, "limits", "deviation"]	Chart of the ranges ; Picture
 xbar r chart of 5, 6, 5; 6, 7, 6; 5, 5, 7	MeansChart[{{5, 6, 5}, {6, 7, 6}, {5, 5, 7}}, "limits", "range"]	Chart of the ranges ; Picture
 r chart of 5, 6, 5; 6, 7, 6; 5, 5, 7	RangesChart[{{5, 6, 5}, {6, 7, 6}, {5, 5, 7}}, "limits", "range"]	Picture
@@ -24,16 +25,23 @@ p chart of 12, 15, 8, 10 in samples of 50	ShareChart[{12, 15, 8, 10}, 50, "limit
 ewma chart of 5, 6, 5, 7, 8	EWMAChart[{5, 6, 5, 7, 8}, "mean", "short run", 3/10]	Picture
 cusum chart of 5, 6, 5, 7, 8 with target 5	CusumChart[{5, 6, 5, 7, 8}, 5, "short run", 1/2, 5]	Picture
 control chart constants for n = 5	ChartConstants[5]	
+control limits for an x-bar chart with mean 50, mean range 4 and samples of 5	MeansLimits[50, 4, 5, "range"]	The factors
+c chart with mean 16	CountLimits[16]	
+p chart with pbar 0.05 and n 100	ShareLimits[1/20, 100]	
 cpk of 9.98, 10.02, 10.01, 9.97, 10.03 with limits 9.9 and 10.1	ProcessCapability[{499/50, 501/50, 1001/100, 997/100, 1003/100}, {99/10, 101/10}]	Is it stable? ; Picture
 process capability of 9.98, 10.02, 10.01, 9.97, 10.03 with limits 10 ± 0.1	ProcessCapability[{499/50, 501/50, 1001/100, 997/100, 1003/100}, {99/10, 101/10}]	Is it stable? ; Picture
 cpk of 5, 6, 5; 6, 7, 6; 5, 5, 7 with limits 2 and 9	ProcessCapability[{{5, 6, 5}, {6, 7, 6}, {5, 5, 7}}, {2, 9}]	Is it stable? ; Picture
 cpk with mean 16, sd 2 and limits 8 and 20	CapabilityIndex[16, 2, {8, 20}]	
 cpk with limits 9.9 and 10.1, mean 10.02 and sd 0.03	CapabilityIndex[501/50, 3/100, {99/10, 101/10}]	
+cp for mean 10 sigma 0.1 with only an upper limit 10.4	CapabilityIndex[10, 1/10, {"none", 52/5}]	
+cp usl 10 lsl 4 sigma 0.8	CapabilityRoom[{4, 10}, 4/5]	
 what does a cpk of 1.33 mean	CapabilityMeaning[133/100]	
 gauge r and r {{{1, 2}, {1, 1}}, {{3, 4}, {3, 3}}}	GaugeStudy[{{{1, 2}, {1, 1}}, {{3, 4}, {3, 3}}}, "none"]	
 sample size for a lot of 500	LotSample[500, 1/100, 19/20]	With some bad pieces allowed
 how many parts should i check from a batch of 500 with 5% defective and 95% confidence	LotSample[500, 1/20, 19/20]	With some bad pieces allowed
 probability of accepting a lot with 5% defective with a sample of 20 and at most 1 bad	AcceptanceChance[20, 1, 1/20, 0]	As a decimal ; As a table ; For every share of bad pieces
+test 20 parts and accept with up to 1 bad. how likely is a lot with 5% bad accepted	AcceptanceChance[20, 1, 1/20, 0]	As a decimal ; As a table ; For every share of bad pieces
+sampling plan n = 20, accept with up to 1 bad. how likely is a lot with 5% bad accepted	AcceptanceChance[20, 1, 1/20, 0]	As a decimal ; As a table ; For every share of bad pieces
 sampling plan for aql 1% and ltpd 5%	AcceptancePlan[1/100, 1/20, 1/20, 1/10]	Picture
 oc curve for sample 52 with at most 3 bad	AcceptanceTable[52, 3, 0]	Picture
 reliability after 100 h with mtbf 1000 h	SurvivalChance[Quantity[100, "h"], Quantity[1000, "h"]]	
@@ -49,6 +57,9 @@ availability with mtbf 500 h and mttr 4 h	AvailabilityShare[Quantity[500, "h"], 
 i checked 30 pieces and found no defect	FaultFreeLimit[30, 19/20]	
 rule of three with 0 failures in 300 trials	FaultFreeLimit[300, 19/20]	
 dpmo for 15 defects in 1000 units with 5 opportunities	DefectsPerMillion[15, 1000, 5]	
+sigma level with 0 defects per 1000 units	SigmaLevel[0]	
+sigma level for 66807 dpmo	SigmaLevel[66807/1000000]	
+my process has 3 defects per 1000 units, what sigma level is that	SigmaLevel[3/1000]	
 mtbf with 2 failures in 800 hours	MTBFEstimate[Quantity[800, "hours"], 2, 9/10]	
 how long to test to show an mtbf of 500 hours	ReliabilityTestTime[Quantity[500, "hours"], 0, 9/10]	
 how many units to test to show 99% reliability with 95% confidence	ReliabilityTestUnits[99/100, 19/20, 0]	

@@ -7,7 +7,7 @@
 //! chance has a number, and the same number is the same run
 //! Traps: a world is no forecast and no measurement: its equations and its limits stand beside it; nothing moves by itself; a
 //! setting outside of the range is refused and not cut; the picture holds still while the time runs
-//! Later: worlds of your own, two worlds joined, several planets, the double pendulum
+//! Later: worlds of your own, two worlds joined, several planets
 #![forbid(unsafe_code)]
 use quod_area::{Area, Basis::Machine, Entry};
 use quod_expr::Expr;
@@ -122,12 +122,8 @@ pub const AREA: Area = Area::new("worlds", "Small worlds", &[
         .examples(&[("which simulations are there", "Worlds[]"), ("Length[Worlds[]]", "14"), ("what can you simulate", "Worlds[]")]),
     // ---------- two figures of the epidemic ----------
     // ---------- not there yet ----------
-    Entry::planned("DoublePendulumWorld[length1: Length = Quantity[1, \"m\"], length2: Length = Quantity[1, \"m\"]] -> Any", "Two pendulums joined to each other are not there yet. A single one is: simulate a pendulum")
-        .ask(&["[(simulate|animate|show me|show)] double pendulum [(simulation|animation|simulator)]", "chaotic pendulum", "[simulate] [a] double pendulum on (the moon|mars|jupiter)"]),
     Entry::planned("OwnWorld[rule: Any = Automatic] -> Any", "Worlds with rules of your own are not there yet. Manipulate and Animate make a picture of a formula move, and DSolve solves a rule of change")
         .ask(&["(make|write|build|create) my own (simulation|world)", "own simulation"]),
-    Entry::planned("LifeWorld[] -> Any", "The game of life is not there yet. The worlds that are there: small worlds")
-        .ask(&["(conway's game of life|conways game of life|game of life) (glider|blinker|gosper gun|glider gun|patterns|pulsar)", "[(simulate|simulation of|show me|show)] [(the|a)] (game of life|conway's game of life|conways game of life|langton's ant|langtons ant) [(simulation|simulator|animation|sim)]"]),
     Entry::planned("ChaosWorld[] -> Any", "A flow with chaos, such as the one of Lorenz, is not there yet as a small world. Its three equations can be given to NDSolve. The worlds that are there: small worlds")
         .ask(&["[(simulate|simulation of|show me|show)] [(the|a)] (lorenz attractor|lorenz system|lorenz equations) [(simulation|simulator|animation|sim)]", "(simulate|show me|show) the butterfly effect"]),
     Entry::planned("FlockWorld[] -> Any", "Flocks and swarms are not there yet. The worlds that are there: small worlds")

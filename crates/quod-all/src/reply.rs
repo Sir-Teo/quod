@@ -19,6 +19,12 @@ impl From<Reply> for Told {
         Told { reply, cards: vec![], formula: None }
     }
 }
+/// Has a word of several letters behind a number become a product of them?
+fn parted(src: &str, e: &Expr) -> bool {
+    let vars: Vec<String> = e.variables().iter().map(|v| v.to_string()).collect();
+    let w: Vec<&str> = src.split_whitespace().collect();
+    w.windows(2).any(|w| w[0].parse::<f64>().is_ok() && (2..5).contains(&w[1].len()) && w[1].bytes().all(|b| b.is_ascii_alphabetic()) && w[1].chars().all(|c| vars.iter().any(|v| *v == c.to_string())))
+}
 /// Read a question and answer it. `cx` lends the date and the customs of the person asking.
 pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
     let late = quod_num::work::after(3.0);
@@ -71,6 +77,11 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
     };
     let mut r = match r {
         Ok(r) if own(k, &r.question) => r,
+        // "60 dB + 60 dB": a product of letters for the language, and a measure for the page
+        Ok(r) if parted(src, &r.question) => match told(door::open(shared(), src, cx, k).0.finish(k)) {
+            Ok(t) if t.reply.question.variables().is_empty() => return Ok(t),
+            _ => match deeper(k, &r, cx, late) { Some(t) => return Ok(t), None => r },
+        },
         Ok(r) => match deeper(k, &r, cx, late) {
             Some(t) => return Ok(t),
             None => r,

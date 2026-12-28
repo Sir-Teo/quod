@@ -185,6 +185,7 @@ const SOLID: &str = "This is a solid. SurfaceArea has the area of its outside, a
 pub fn area_of(cx: &mut Cx, a: &[Expr]) -> R {
     let (v, s) = flat_area(cx, &a[0])?;
     rough(cx, s.rough);
+    if v == Expr::from(0) && a[0].head_name() == Some("Polygon") { cx.note("All corners lie on one line, so this encloses nothing") }
     done(s.with(v, 2))
 }
 /// Of a solid, its outside with all its parts.
@@ -289,6 +290,7 @@ fn place(cx: &mut Cx, e: &Expr, p: &Expr) -> R<Option<i32>> {
             let mut v = vec![];
             for (k, x) in a.iter().enumerate() { v.push(place(cx, x, p)?.map(|s| if h == "RegionDifference" && k == 1 { -s } else { s })) }
             let all: Option<Vec<i32>> = v.into_iter().collect();
+            if h == "RegionDifference" && all.as_ref().is_some_and(|v| v.iter().all(|s| *s == 0)) { return cx.refuse(No::Unsupported, "This point lies on the edge of the shape and on that of the part taken away. Whether anything is left there depends on the sides from which they touch, and that is not worked out here") }
             return Ok(all.and_then(|v| if h == "RegionUnion" { v.into_iter().max() } else { v.into_iter().min() }));
         }
         Some("ImplicitRegion") => {
@@ -341,7 +343,15 @@ fn place(cx: &mut Cx, e: &Expr, p: &Expr) -> R<Option<i32>> {
         _ => { let on = b.s.p.windows(2).any(|w| nearest(&w[0], &w[1], &q) == q); if b.s.rounded { None } else { Some(if on { 0 } else { -1 }) } }
     })
 }
+/// On the edge of two or more pieces of a union, and inside of none?
+fn several(cx: &mut Cx, e: &Expr, p: &Expr) -> R<bool> {
+    if e.head_name() != Some("RegionUnion") { return Ok(false) }
+    let mut v = vec![];
+    for x in e.args() { v.push(place(cx, x, p)?) }
+    Ok(!v.contains(&Some(1)) && v.iter().filter(|s| **s == Some(0)).count() > 1)
+}
 pub fn member(cx: &mut Cx, a: &[Expr]) -> R {
+    if several(cx, &a[0], &a[1])? { cx.note("The point lies on the edge of several pieces, and edges count as part of the region here"); return done(Expr::bool(true)) }
     match place(cx, &a[0], &a[1])? {
         Some(1) => done(Expr::bool(true)),
         Some(0) => { cx.note("The point lies exactly on the edge, which counts as part of the region here"); done(Expr::bool(true)) }
@@ -353,6 +363,8 @@ pub fn member(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn on_edge(cx: &mut Cx, a: &[Expr]) -> R {
     // An inequality says yes or no and not where its edge is
     if a[0].any(&mut |t| t.head_name() == Some("ImplicitRegion")) { return cx.refuse(No::Unsupported, "Whether a point lies on the edge of a region given by a rule is not worked out here. LiesOnCurve takes the equation of the edge") }
+    // Where two pieces touch along an edge, a point of it can lie inside of the whole
+    if several(cx, &a[0], &a[1])? { return cx.refuse(No::Unsupported, "This point lies on the edge of several pieces. Whether that is still an edge of the whole is not worked out here; the point belongs to it in any case") }
     let on = match place(cx, &a[0], &a[1])? { Some(k) => k == 0, None => return cx.refuse(No::Unsupported, "This point lies so near to the edge that it cannot be told whether it lies on it") };
     if !on && a[0].head_name() == Some("Line") { cx.note("Only the piece between the given points counts, and not what lies beyond them") }
     done(Expr::bool(on))

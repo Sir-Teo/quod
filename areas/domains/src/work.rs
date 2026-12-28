@@ -178,6 +178,18 @@ pub fn order(cx: &mut Cx, a: &[Expr]) -> R {
         _ => cx.refuse(No::Unsupported, "This works modulo a number and in finite fields"),
     }
 }
+/// `GeneratorCheck[3, IntegersModulo[17]]`
+pub fn generates(cx: &mut Cx, a: &[Expr]) -> R {
+    let Out::Done(n) = order(cx, a)? else { return cx.refuse(No::Unsupported, "The order of this element was not found") };
+    let all = match open(cx, &a[1])? {
+        Dom::Field(f) => &f.size() - &Int::ONE,
+        Dom::Ring(n, _) => match cx.value(&call("EulerPhi", vec![int(n)]))?.as_int() { Some(u) => u.clone(), None => return long(cx) },
+        _ => return cx.refuse(No::Unsupported, "This works modulo a number and in finite fields"),
+    };
+    let all = int(all);
+    let says = if all.is_int(1) { format!("Yes: {} is the only element that has an inverse", a[0]) } else if n == all { format!("Yes: the powers of {} are all {n} elements that have an inverse", a[0]) } else { format!("No: the powers of {} are only {n} of the {all} elements that have an inverse", a[0]) };
+    findings("GeneratorCheck", a, says, vec![("Order", n)])
+}
 /// The power of `base` that gives an element, by trying them.
 pub fn log(cx: &mut Cx, a: &[Expr]) -> R {
     let f = need_field(cx, &a[2])?;
@@ -225,8 +237,27 @@ pub fn factor(cx: &mut Cx, a: &[Expr]) -> R {
         Dom::Ring(n, _) => not_prime(cx, &n),
         Dom::Numbers('Q') => cx.value(&call("Factor", vec![a[0].clone()])).map(Out::Done),
         Dom::More(v) => cx.value(&call("Factor", vec![a[0].clone(), call("Rule", vec![Expr::sym("Extension"), if v.len() == 1 { v[0].clone() } else { Expr::list(v) }])])).map(Out::Done),
+        Dom::Numbers(_) if by_formula(cx, &a[0], &a[1])?.is_some() => match by_formula(cx, &a[0], &a[1])? { Some(e) => done(e), None => long(cx) },
         Dom::Numbers(_) => cx.refuse(No::Unsupported, "Over the real and the complex numbers the factors come from the roots: Solve gives them. Factor[f, Extension -> Sqrt[2]] takes single roots along"),
     }
+}
+/// A polynomial of degree 1 or 2 over the real or the complex numbers, by the formula for its two roots.
+fn by_formula(cx: &mut Cx, f: &Expr, over: &Expr) -> R<Option<Expr>> {
+    let mut g = Gens::default();
+    let Some(p) = to_poly(f, &mut g).filter(|_| g.all().len() == 1 && g.all()[0].as_sym().is_some()) else { return Ok(None) };
+    let c = |k: u32| p.terms().find(|t| t.0.first().copied().unwrap_or(0) == k).map_or(Rat::zero(), |t| t.1.clone());
+    let degree = p.terms().map(|t| t.0.first().copied().unwrap_or(0)).max().unwrap_or(0);
+    if degree == 1 { return Ok(Some(f.clone())) }
+    if degree != 2 { return Ok(None) }
+    let disc = &(&c(1) * &c(1)) - &(&Rat::from(4) * &(&c(0) * &c(2)));
+    if disc.is_neg() && over.args().get(1).and_then(Expr::as_str) == Some("R") { cx.note("It has no real root, so it cannot be taken apart further over the real numbers"); return Ok(Some(f.clone())) }
+    let half = (&Rat::from(2) * &c(2)).recip();
+    let x = g.all()[0].clone();
+    let root = |sign: i64| call("Plus", vec![x.clone(), Expr::rat(&c(1) * &half), call("Times", vec![Expr::rat(&Rat::from(sign) * &half), call("Power", vec![Expr::rat(disc.clone()), Expr::rat(Rat::frac(1, 2))])])]);
+    let parts = if disc.is_zero() { vec![call("Power", vec![root(1), Expr::from(2)])] } else { vec![root(-1), root(1)] };
+    let out = cx.value(&call("Times", [Expr::rat(c(2))].into_iter().chain(parts).collect()))?;
+    let test = cx.value(&call("Simplify", vec![call("Expand", vec![call("Plus", vec![out.clone(), call("Times", vec![Expr::from(-1), f.clone()])])])]))?;
+    Ok(test.is_int(0).then_some(out))
 }
 pub fn irreducible(cx: &mut Cx, a: &[Expr]) -> R {
     let (yes, _) = apart(cx, a)?;
@@ -259,13 +290,13 @@ fn apart(cx: &mut Cx, a: &[Expr]) -> R<(bool, Option<Expr>)> {
     cx.spend(100_000)?;
     match d {
         Dom::More(_) => { let v = cx.value(&call("Factor", vec![a[0].clone(), a[1].clone()]))?; let yes = degree == 1 || v.head_name() != Some("Times") && v.head_name() != Some("Power") || v.args_of("Times").is_some_and(|t| t.len() == 2 && t[0].as_rat().is_some() && t[1].head_name() == Some("Plus")); Ok((yes, (!yes).then_some(v))) }
-        Dom::Numbers('C') => Ok((degree == 1, None)),
+        Dom::Numbers('C') => Ok((degree == 1, if degree == 2 { by_formula(cx, &a[0], &a[1])? } else { None })),
         Dom::Numbers('R') if degree != 2 => Ok((degree == 1, None)),
         Dom::Numbers('R') => {
             let c = |k: u32| p.terms().find(|t| t.0.first().copied().unwrap_or(0) == k).map_or(Rat::zero(), |t| t.1.clone());
             // Two roots, or one twice, unless b^2 - 4 a c is below 0
             let disc = &(&c(1) * &c(1)) - &(&Rat::from(4) * &(&c(0) * &c(2)));
-            Ok((disc.is_neg(), None))
+            Ok((disc.is_neg(), if disc.is_neg() { None } else { by_formula(cx, &a[0], &a[1])? }))
         }
         _ => {
             let (_, v, whole) = factor_full(&p);

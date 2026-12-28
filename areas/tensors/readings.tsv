@@ -1,0 +1,88 @@
+quaternion for 90 degrees about z	QuaternionFromRotation[90*Pi/180, {0, 0, 1}]	As a matrix ; The turn ; Written out
+quaternion for a rotation of 120 degrees about (1, 1, 1)	QuaternionFromRotation[120*Pi/180, {1, 1, 1}]	As a matrix ; The turn ; Written out
+quaternion for 180 degrees about the x-axis	QuaternionFromRotation[180*Pi/180, {1, 0, 0}]	As a matrix ; The turn ; Written out
+multiply the quaternions 1 + 2i + 3j + 4k and 5 + 6i + 7j + 8k	QuaternionProduct[Quaternion[1, 2, 3, 4], Quaternion[5, 6, 7, 8]]	Written out
+add the quaternions 1 + 2i + 3j + 4k and 1 - k	QuaternionSum[Quaternion[1, 2, 3, 4], Quaternion[1, 0, 0, -1]]	Written out
+conjugate of the quaternion 1 + 2i + 3j + 4k	QuaternionConjugate[Quaternion[1, 2, 3, 4]]	Written out
+inverse of the quaternion 1 + 2i + 3j + 4k	QuaternionInverse[Quaternion[1, 2, 3, 4]]	Written out
+norm of the quaternion 1 + 2i + 3j + 4k	QuaternionNorm[Quaternion[1, 2, 3, 4]]	
+normalize the quaternion 1 + i + j + k	QuaternionUnit[Quaternion[1, 1, 1, 1]]	Written out
+1 + 2i + 3j + 4k	QuaternionFacts[Quaternion[1, 2, 3, 4]]	As a matrix
+quaternion (1, 0, 0, 0)	QuaternionFacts[Quaternion[1, 0, 0, 0]]	As a matrix
+axis and angle of the quaternion (0.7071068, 0, 0, 0.7071068)	TurnOfQuaternion[Quaternion[1767767/2500000, 0, 0, 1767767/2500000]]	
+rotation matrix of the quaternion 1 + i + j + k	MatrixOfQuaternion[Quaternion[1, 1, 1, 1]]	
+quaternion (1, 0, 0, 1) to matrix	MatrixOfQuaternion[Quaternion[1, 0, 0, 1]]	
+quaternion from the rotation matrix {{0, 0, 1}, {1, 0, 0}, {0, 1, 0}}	QuaternionOfMatrix[{{0, 0, 1}, {1, 0, 0}, {0, 1, 0}}]	Written out
+rotate (1, 0, 0) by the quaternion 1 + k	RotateByQuaternion[Quaternion[1, 0, 0, 1], {1, 0, 0}]	
+rotate (1, 0, 0) by 90 degrees about the z-axis	RotateAboutAxis[{1, 0, 0}, 90*Pi/180, {0, 0, 1}]	Its quaternion ; The turn
+rotate the vector (1, 2, 3) by 120 degrees about (1, 1, 1)	RotateAboutAxis[{1, 2, 3}, 120*Pi/180, {1, 1, 1}]	Its quaternion ; The turn
+quaternion that rotates (1, 0, 0) to (0, 1, 0)	QuaternionBetween[{1, 0, 0}, {0, 1, 0}]	Written out
+quaternion for roll 0, pitch 0 and yaw 90 degrees	QuaternionFromEuler[0, 0, 90*Pi/180, "XYZ"]	As a matrix
+euler angles of the quaternion 1 + k	EulerOfQuaternion[Quaternion[1, 0, 0, 1], "XYZ"]	
+quaternion 1 + i + j + k to euler angles	EulerOfQuaternion[Quaternion[1, 1, 1, 1], "XYZ"]	
+slerp between 1 + i and k at 0.5	QuaternionSlerp[Quaternion[1, 1, 0, 0], Quaternion[0, 0, 0, 1], 1/2]	Written out
+angle between the quaternions 1 + k and 1 - k	AngleBetweenQuaternions[Quaternion[1, 0, 0, 1], Quaternion[1, 0, 0, -1]]	
+draw a rotation by 60 degrees about (1, 1, 1)	TurnPicture[60*Pi/180, {1, 1, 1}]	
+levi-civita tensor in 3 dimensions	LeviCivitaTensor[3]	
+levi-civita symbol of (1, 3, 2)	LeviCivitaSymbol[{1, 3, 2}]	
+levi civita symbol 312	LeviCivitaSymbol[{3, 1, 2}]	
+tensor product of (1, 2) and (3, 4)	TensorProduct[{1, 2}, {3, 4}]	
+tensor rank of {{1, 2}, {3, 4}}	TensorRank[{{1, 2}, {3, 4}}]	
+symmetric part of {{1, 2}, {3, 4}}	TensorSymmetrize[{{1, 2}, {3, 4}}]	
+antisymmetric part of {{1, 2}, {3, 4}}	TensorAntisymmetrize[{{1, 2}, {3, 4}}]	
+curvature of x^2 at 1	CurveCurvature[{x, x^2}, 1]	As a decimal ; The circle that fits best
+curvature of a circle of radius 3	CurveCurvature[{3*Cos[t], 3*Sin[t]}, Automatic]	As a decimal
+curvature of the helix (cos t, sin t, t)	CurveCurvature[{Cos[t], Sin[t], t}, Automatic]	
+curvature of y = sin x at x = pi/2	CurveCurvature[{x, Sin[x]}, Pi/2]	The circle that fits best
+curvature of x^3 at 0	CurveCurvature[{x, x^3}, 0]	
+radius of curvature of x^2 at 1	CurvatureRadius[{x, x^2}, 1]	As a decimal ; The circle that fits best
+radius of curvature of x^2 at x = 0	CurvatureRadius[{x, x^2}, 0]	The circle that fits best
+torsion of the helix (cos t, sin t, t)	CurveTorsion[{Cos[t], Sin[t], t}, Automatic]	
+torsion of (t, t^2, t^3) at t = 0	CurveTorsion[{t, t^2, t^3}, 0]	
+frenet frame of the helix (cos t, sin t, t)	FrenetFrame[{Cos[t], Sin[t], t}, Automatic]	
+frenet frame of (t, t^2, t^3) at t = 0	FrenetFrame[{t, t^2, t^3}, 0]	
+osculating circle of x^2 at 0	OsculatingCircle[{x, x^2}, 0]	The circle
+center of curvature of x^2 at 1	OsculatingCircle[{x, x^2}, 1]	The circle
+draw the osculating circle of x^2 at 1	OsculatingPicture[{x, x^2}, 1]	
+curvature of a torus	SurfaceCurvatures[{{(b*Cos[theta] + a)*Cos[phi], (b*Cos[theta] + a)*Sin[phi], b*Sin[theta]}, {theta, phi}}, Automatic]	Its curvature as a space
+curvature of a sphere of radius 3	SurfaceCurvatures[{{3*Sin[theta]*Cos[phi], 3*Sin[theta]*Sin[phi], 3*Cos[theta]}, {theta, phi}}, Automatic]	Its curvature as a space
+curvature of the surface z = x^2 + y^2 at (0, 0)	SurfaceCurvatures[{{x, y, x^2 + y^2}, {x, y}}, {0, 0}]	Its curvature as a space
+curvature of a cylinder	SurfaceCurvatures[{{r*Cos[phi], r*Sin[phi], z}, {phi, z}}, Automatic]	Its curvature as a space
+gaussian curvature of a sphere	GaussianCurvature[{{r*Sin[theta]*Cos[phi], r*Sin[theta]*Sin[phi], r*Cos[theta]}, {theta, phi}}, Automatic]	
+gaussian curvature of the pseudosphere	GaussianCurvature[{{Sech[v]*Cos[u], Sech[v]*Sin[u], v - Tanh[v]}, {u, v}}, Automatic]	
+gaussian curvature of z = x y at (0, 0)	GaussianCurvature[{{x, y, x*y}, {x, y}}, {0, 0}]	
+gaussian curvature of a cone	GaussianCurvature[{{u*Cos[phi], u*Sin[phi], m*u}, {u, phi}}, Automatic]	
+gaussian curvature of a torus	GaussianCurvature[{{(b*Cos[theta] + a)*Cos[phi], (b*Cos[theta] + a)*Sin[phi], b*Sin[theta]}, {theta, phi}}, Automatic]	
+mean curvature of the catenoid	MeanCurvature[{{c*Cosh[v/c]*Cos[u], c*Cosh[v/c]*Sin[u], v}, {u, v}}, Automatic]	
+mean curvature of the helicoid	MeanCurvature[{{v*Cos[u], v*Sin[u], c*u}, {u, v}}, Automatic]	
+mean curvature of the surface z = x^2 + y^2 at the origin	MeanCurvature[{{x, y, x^2 + y^2}, {x, y}}, {0, 0}]	
+principal curvatures of z = x^2 - y^2 at (0, 0)	PrincipalCurvatures[{{x, y, x^2 - y^2}, {x, y}}, {0, 0}]	
+principal curvatures of a cylinder of radius 2	PrincipalCurvatures[{{2*Cos[phi], 2*Sin[phi], z}, {phi, z}}, Automatic]	
+first fundamental form of z = x y	FirstFundamentalForm[{{x, y, x*y}, {x, y}}]	
+first fundamental form of a unit sphere	FirstFundamentalForm[{{Sin[theta]*Cos[phi], Sin[theta]*Sin[phi], Cos[theta]}, {theta, phi}}]	
+second fundamental form of z = x^2 + y^2	SecondFundamentalForm[{{x, y, x^2 + y^2}, {x, y}}]	
+ds^2 = dr^2 + r^2 dtheta^2	MetricFacts[Metric[{{1, 0}, {0, r^2}}, {r, theta}]]	Christoffel symbols ; Straightest lines
+metric of the sphere	MetricFacts[Metric[{{r^2, 0}, {0, r^2*Sin[theta]^2}}, {theta, phi}]]	Christoffel symbols ; Straightest lines
+schwarzschild metric	MetricFacts[Metric[{{-(1 - 2*M/r), 0, 0, 0}, {0, 1/(1 - 2*M/r), 0, 0}, {0, 0, r^2, 0}, {0, 0, 0, r^2*Sin[theta]^2}}, {t, r, theta, phi}]]	Christoffel symbols ; Straightest lines
+christoffel symbols of the sphere	ChristoffelTable[Metric[{{r^2, 0}, {0, r^2*Sin[theta]^2}}, {theta, phi}]]	
+christoffel symbols of polar coordinates	ChristoffelTable[Metric[{{1, 0}, {0, r^2}}, {r, theta}]]	
+christoffel symbols of ds^2 = dx^2 + dy^2	ChristoffelTable[Metric[{{1, 0}, {0, 1}}, {x, y}]]	
+riemann tensor of the sphere	RiemannTable[Metric[{{r^2, 0}, {0, r^2*Sin[theta]^2}}, {theta, phi}]]	
+riemann tensor of polar coordinates	RiemannTable[Metric[{{1, 0}, {0, r^2}}, {r, theta}]]	
+ricci tensor of the schwarzschild metric	RicciTable[Metric[{{-(1 - 2*M/r), 0, 0, 0}, {0, 1/(1 - 2*M/r), 0, 0}, {0, 0, r^2, 0}, {0, 0, 0, r^2*Sin[theta]^2}}, {t, r, theta, phi}]]	
+ricci tensor of the 3-sphere	RicciTable[Metric[{{1, 0, 0}, {0, Sin[chi]^2, 0}, {0, 0, Sin[chi]^2*Sin[theta]^2}}, {chi, theta, phi}]]	
+ricci scalar of the schwarzschild metric	RicciScalar[Metric[{{-(1 - 2*M/r), 0, 0, 0}, {0, 1/(1 - 2*M/r), 0, 0}, {0, 0, r^2, 0}, {0, 0, 0, r^2*Sin[theta]^2}}, {t, r, theta, phi}]]	The Ricci tensor
+ricci scalar of the sphere	RicciScalar[Metric[{{r^2, 0}, {0, r^2*Sin[theta]^2}}, {theta, phi}]]	The Ricci tensor
+scalar curvature of the hyperbolic plane	RicciScalar[Metric[{{1/y^2, 0}, {0, 1/y^2}}, {x, y}]]	The Ricci tensor
+ricci scalar of de sitter space	RicciScalar[Metric[{{-(1 - H^2*r^2), 0, 0, 0}, {0, 1/(1 - H^2*r^2), 0, 0}, {0, 0, r^2, 0}, {0, 0, 0, r^2*Sin[theta]^2}}, {t, r, theta, phi}]]	The Ricci tensor
+scalar curvature of the 3-sphere	RicciScalar[Metric[{{1, 0, 0}, {0, Sin[chi]^2, 0}, {0, 0, Sin[chi]^2*Sin[theta]^2}}, {chi, theta, phi}]]	The Ricci tensor
+einstein tensor of the flrw metric	EinsteinTable[Metric[{{-1, 0, 0, 0}, {0, a[t]^2, 0, 0}, {0, 0, a[t]^2, 0}, {0, 0, 0, a[t]^2}}, {t, x, y, z}]]	
+einstein tensor of the schwarzschild metric	EinsteinTable[Metric[{{-(1 - 2*M/r), 0, 0, 0}, {0, 1/(1 - 2*M/r), 0, 0}, {0, 0, r^2, 0}, {0, 0, 0, r^2*Sin[theta]^2}}, {t, r, theta, phi}]]	
+kretschmann scalar of the schwarzschild metric	KretschmannScalar[Metric[{{-(1 - 2*M/r), 0, 0, 0}, {0, 1/(1 - 2*M/r), 0, 0}, {0, 0, r^2, 0}, {0, 0, 0, r^2*Sin[theta]^2}}, {t, r, theta, phi}]]	
+is ds^2 = dr^2 + r^2 dtheta^2 flat	FlatMetricQ[Metric[{{1, 0}, {0, r^2}}, {r, theta}]]	
+is the rindler metric flat	FlatMetricQ[Metric[{{-x^2, 0}, {0, 1}}, {t, x}]]	
+is the sphere flat	FlatMetricQ[Metric[{{r^2, 0}, {0, r^2*Sin[theta]^2}}, {theta, phi}]]	
+is ds^2 = du^2 + 2 v du dv + dv^2 flat	FlatMetricQ[Metric[{{1, (2*v)/2}, {(2*v)/2, 1}}, {u, v}]]	
+geodesic equations of the sphere	GeodesicEquations[Metric[{{r^2, 0}, {0, r^2*Sin[theta]^2}}, {theta, phi}]]	
+geodesics of the hyperbolic plane	GeodesicEquations[Metric[{{1/y^2, 0}, {0, 1/y^2}}, {x, y}]]	
+geodesic on the unit sphere from (pi/2, 0) in the direction (0, 1) for pi	GeodesicEnd[Metric[{{1, 0}, {0, Sin[theta]^2}}, {theta, phi}], {Pi/2, 0}, {0, 1}, Pi]	The line

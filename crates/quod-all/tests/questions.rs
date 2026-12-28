@@ -284,27 +284,32 @@ fn a_letter_can_be_moved() {
     assert!(p.says.contains("b = 2") && p.query.contains("y ==") && p.call.starts_with("CurvePlot["), "{} | {} | {}", p.says, p.query, p.call);
     assert!(open(&SYSTEM, &p.query, &Context::default(), &mut brain()).0.page.problem.is_none(), "{}", p.query);
 }
-/// Every slider beside a picture for school works on the picture that was asked for, whatever the words were: a call that only leads to
+/// Every slider beside a picture works on the picture that was asked for, whatever the words were: a call that only leads to
 /// another one, such as an amount for its coins, may not get the numbers that are meant for that other call.
 #[test]
 fn every_slider_moves_the_picture_that_was_asked_for() {
     use quod_ask::Body;
     let (mut wrong, mut n) = (vec![], 0);
-    for (q, _) in SYSTEM.reader.table.areas.iter().filter(|a| a.name == "tiles").flat_map(|a| (0..a.count()).map(|k| a.entry(k))).flat_map(|e| e.examples.iter()).filter(|e| !e.1.starts_with("refused")) {
+    let drawn = |e: &quod_area::Entry| e.signature().ends_with("Drawing");
+    for (q, _) in SYSTEM.reader.table.areas.iter().flat_map(|a| (0..a.count()).map(|k| a.entry(k))).filter(|e| drawn(e)).flat_map(|e| e.examples.iter()).filter(|e| !e.1.starts_with("refused")) {
         let p = open(&SYSTEM, q, &Context::default(), &mut brain()).0.page;
         for c in &p.cards {
             let Body::Drawing { source, sliders, .. } = &c.body else { continue };
             for s in sliders {
                 n += 1;
-                let to = if s.value > s.from { s.from + ((s.value - s.from) / 2.0).floor() } else { s.to };
+                // Half of the way to the end that is further away, on the grid that the slider keeps to
+                let (grid, end) = (if s.step > 0.0 { s.step } else { 1.0 }, if s.value - s.from > s.to - s.value { s.from } else { s.to });
+                let half = (s.value + end) / 2.0;
+                let to = if s.step > 0.0 || s.to - s.from >= 8.0 { ((half / grid).round() * grid).clamp(s.from, s.to) } else { half };
+                let near = (s.to - s.from) / 200.0;
                 match quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), source, s.handle, [to, 0.0], false) {
-                    Ok(p) => if !matches!(&p.card.body, Body::Drawing { sliders, .. } if sliders.iter().any(|x| x.name == s.name && (x.value - to).abs() < 1e-9)) { wrong.push(format!("{q}: {} does not go to {to}", s.name)) },
+                    Ok(p) => if !matches!(&p.card.body, Body::Drawing { sliders, .. } if sliders.iter().any(|x| x.name == s.name && (x.value - to).abs() <= near)) { wrong.push(format!("{q}: {} does not go to {to}", s.name)) },
                     Err(e) => wrong.push(format!("{q}: {} to {to}: {e}", s.name)),
                 }
             }
         }
     }
-    assert!(wrong.is_empty() && n > 40, "{n} sliders, these fail:\n{}", wrong.join("\n"));
+    assert!(wrong.is_empty() && n > 80, "{n} sliders, these fail:\n{}", wrong.join("\n"));
 }
 /// The notebook suggests what answers, and nothing that is only planned or waits for a reader.
 #[test]

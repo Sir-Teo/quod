@@ -45,7 +45,7 @@ false	1 + 2 + ... + n = n^2/2	n=1: 1 and 1/2
 does not follow	by Newton's second law: work to bring m from rest to v is 2 m v^2	m=2 kg, v=3 m/s: 9 J and 36 J
 does not follow	by steady braking: twice the speed needs twice the way	a=1 m/s^2: 2 m from 2 m/s and 8 m from 4 m/s
 cannot tell	every even number above 2 is a sum of two primes	10,000
-not read	sin(x+y) = sin x + sin y	sin
+false	sin(x+y) = sin x + sin y	x=1, y=1: 0.9093 and 1.6829
 asked back	1/2x = x/2	(1/2) x and 1/(2 x)
 a source says	the population of France is 68 million
 
@@ -1290,8 +1290,8 @@ false	prove |x| > 0 for all real x
 false	prove 2x > x for all real x
 false	prove x + 1/x > 2 for all x > 0
 not read	prove floor(x+y) = floor(x) + floor(y)
-not read	prove sin(2x) = 2 sin(x)
-not read	prove sin(x+y) = sin x + sin y
+false	prove sin(2x) = 2 sin(x)
+false	prove sin(x+y) = sin x + sin y
 refuted	prove ln(x+y) = ln x + ln y
 false	prove (-1)^n = -1 for all n
 false	prove 1 = 2
@@ -1536,7 +1536,7 @@ proved	for every real M there is a natural number N such that for all natural n 
 proved	for every real M there is a natural number N such that for all natural n > N: 2n - 5 > M
 proved	for every real M there is a natural number N such that for all natural n > N: 2^n > M
 proved	for every epsilon > 0 there is a natural number N such that for all natural n > N: 1/2^n < epsilon
-cannot tell	for every epsilon > 0 there is a natural number N such that for all natural n > N: |(-1)^n/n| < epsilon
+proved	for every epsilon > 0 there is a natural number N such that for all natural n > N: |(-1)^n/n| < epsilon
 proved	1/n converges to 0
 proved	the limit of (2n+1)/n is 2
 proved	the limit of (3n^2 + n)/(n^2 + 1) as n goes to infinity is 3
@@ -1547,24 +1547,22 @@ proved	the sequence 2^n goes to infinity
 proved	lim n->infinity 1/2^n = 0
 proved	lim x->2 (x^2-4)/(x-2) = 4
 proved	the sequence n/(n+1) converges
-cannot tell	the sequence n converges
 proved	the limit of 1/(x-3) as x goes to infinity is 0
 proved	the sequence (n^2+1)/(n^2+3) converges to 1
 proved	limit of (1 + 1/n) as n goes to infinity is 1
 cannot tell	limit of (1 + 1/n)^n as n goes to infinity is 3
-cannot tell	the limit of 1/x as x goes to 0 is 0
 proved	the limit of 1/n^3 is 0
 proved	x^2 goes to infinity as x goes to infinity
 proved	x^3 goes to infinity as x goes to infinity
 proved	the limit of 5 + 3/n is 5
-cannot tell	the limit of n/2^n is 0
+proved	the limit of n/2^n is 0
 true if	1 + x + x^2 + ... + x^n = (x^(n+1) - 1)/(x - 1) for x not 1
 true if	1 + r + r^2 + ... + r^n = (1 - r^(n+1))/(1 - r)
 true if	a + a r + a r^2 + ... + a r^n = a (1 - r^(n+1))/(1 - r) for r not 1
 no statement	(1 - r) (1 + r + r^2 + ... + r^n) = 1 - r^(n+1)
 proved	a + (a + d) + (a + 2d) + ... + (a + n d) = (n+1)(2a + n d)/2
 no statement	1 + 2 + ... + r^n = 3
-cannot tell	1 + 1/2 + 1/4 + ... + 1/2^n < 2
+proved	1 + 1/2 + 1/4 + ... + 1/2^n < 2
 proved	x + 2x + ... + n x = x n(n+1)/2
 proved	if r > 1 then 1 + r + r^2 + ... + r^n = (1 - r^(n+1))/(1 - r)
 proved	if r != 0 and r != 1 then 1 + r + r^2 + ... + r^n = (1 - r^(n+1))/(1 - r)
@@ -1630,6 +1628,8 @@ proved	for every real x > 0 there is a natural n with n < x
 proved	ln(x) >= 1 - x for all x > 0 and ln(x) > 0
 
 ## the sixth slice: false
+refuted	the limit of 1/x as x goes to 0 is 0
+refuted	the sequence n converges
 # Quantifiers in the wrong order, 0, empty sets, divisions, and what looks like a rule
 refuted	there is a natural number m such that for every natural number n, m > n
 refuted	for every whole number n there is a whole number k with n = 2k
@@ -1651,7 +1651,7 @@ false	the product of two increasing functions is increasing
 refuted	ln(a + b) = ln a + ln b
 false	sqrt(a + b) = sqrt(a) + sqrt(b)
 false	if a > b then a^2 > b^2
-cannot tell	the sequence (-1)^n converges
+refuted	the sequence (-1)^n converges
 refuted	the points (0,0), (1,1), (2,3) lie on one line
 refuted	the limit of 2x + 1 as x goes to 3 is 8
 no statement	a body falls twice as far in twice the time
@@ -1715,7 +1715,7 @@ refuted	for every epsilon > 0 there is a natural number N such that for all natu
 refuted	for every real M there is a natural number N such that for all natural n > N: 1/n > M
 refuted	1/n converges to 1
 refuted	the limit of (3n^2 + n)/(n^2 + 1) as n goes to infinity is 4
-cannot tell	the limit of 1/x as x goes to infinity is 1
+refuted	the limit of 1/x as x goes to infinity is 1
 refuted	the sequence 1/n goes to infinity
 refuted	lim x->2 (x^2-4)/(x-2) = 0
 refuted	the sequence n converges to 5
@@ -2024,14 +2024,14 @@ refuted	the limit of (2n+1)/n as n goes to infinity is 1
 refuted	the limit of n/(n+1) as n goes to infinity is 0
 refuted	the sequence n^2 converges to 0
 refuted	1/2^n converges to 1
-no statement	-n goes to infinity
-no statement	1/n goes to infinity
+refuted	-n goes to infinity
+refuted	1/n goes to infinity
 refuted	the limit of (x^2-1)/(x-1) as x goes to 1 is 1
 refuted	the limit of x^2 as x goes to 2 is 5
 refuted	there is N such that for all n > N: 1/n > 1
 refuted	there is N such that for all n > N: 1/n = 0
 refuted	for every e > 0 there is d > 0 such that for all x: if |x| < d then |x + 1| < e
-cannot tell	(-1)^n converges to 1
+refuted	(-1)^n converges to 1
 false	A union B = A
 false	A intersect B = A
 false	A is a subset of A intersect B
@@ -2057,3 +2057,509 @@ false	if a_0 = 0 and a_(n+1) = a_n + n then a_n = n^2
 false	if a_1 = 2 and a_(n+1) = a_n^2 then a_n = 2^n
 false	if a_0 = 1 and a_(n+1) = a_n/2 + 1 then a_n > 1
 false	if a_1 = 1 and a_(n+1) = a_n + 1 then a_n > n
+## the seventh slice: true
+asked back	1 + 1/2 + 1/4 + 1/8 + ... < 2
+asked back	1/2 + 1/4 + 1/8 + ... < 1
+asked back	2/3 + 2/9 + 2/27 + ... < 1
+asked back	all numbers have square roots
+asked back	does every number have a square root
+asked back	every number has a square root
+follows	(sin(x) + cos(x))^2 <= 2
+follows	(sin(x) + cos(x))^2 = 1 + sin(2x)
+follows	-1 <= sin(x) and sin(x) <= 1 for every real x
+follows	1 + tan(x)^2 = 1/cos(x)^2
+follows	1 + tan(x)^2 = 1/cos(x)^2 if cos(x) != 0
+follows	2 sin(x) cos(y) = sin(x+y) + sin(x-y)
+follows	cos(-x) = cos(x)
+follows	cos(0) = 1
+follows	cos(2x) = 1 - 2 sin(x)^2
+follows	cos(2x) = 2 cos(x)^2 - 1
+follows	cos(2x) = cos(x)^2 - sin(x)^2
+follows	cos(3x) = 4 cos(x)^3 - 3 cos(x)
+follows	cos(x + y) cos(x - y) = cos(x)^2 - sin(y)^2
+follows	cos(x) cos(y) = (cos(x - y) + cos(x + y))/2
+follows	cos(x)^2 = (1 + cos(2x))/2
+follows	cos(x)^4 - sin(x)^4 = cos(2x)
+follows	if sin(x) = 0 then cos(x)^2 = 1
+follows	if sin(x) = 0 then sin(2x) = 0
+follows	sin(-x) = -sin(x)
+follows	sin(0) = 0
+follows	sin(1)^2 + cos(1)^2 = 1
+follows	sin(2x) = 2 sin(x) cos(x)
+follows	sin(3x) = 3 sin(x) - 4 sin(x)^3
+follows	sin(4x) = 4 sin(x) cos(x) cos(2x)
+follows	sin(6x) = 2 sin(3x) cos(3x)
+follows	sin(x + y + z) = sin(x) cos(y) cos(z) + cos(x) sin(y) cos(z) + cos(x) cos(y) sin(z) - sin(x) sin(y) sin(z)
+follows	sin(x + y) = sin(x) cos(y) + cos(x) sin(y)
+follows	sin(x + y) sin(x - y) = sin(x)^2 - sin(y)^2
+follows	sin(x) - sin(y) = 2 cos((x+y)/2) sin((x-y)/2)
+follows	sin(x) = 2 sin(x/2) cos(x/2)
+follows	sin(x) cos(x) <= 1/2 for every real x
+follows	sin(x)/(1 + cos(x)) = (1 - cos(x))/sin(x)
+follows	sin(x)^2 + cos(x)^2 = 1
+follows	sin(x)^2 + cos(x)^2 > 0
+follows	sin(x)^2 = (1 - cos(2x))/2
+follows	sin(x)^4 + cos(x)^4 = 1 - 2 sin(x)^2 cos(x)^2
+follows	sqrt(1 - sin(x)^2) = |cos(x)|
+follows	tan(-x) = -tan(x)
+follows	tan(2x) = 2 tan(x)/(1 - tan(x)^2)
+follows	tan(x + y) = (tan(x) + tan(y))/(1 - tan(x) tan(y))
+follows	|sin(x) + cos(x)| <= 2 for every real x
+proved	(-1)^n does not converge
+proved	(2x^2+1)/(x^2-3) goes to 2 as x goes to infinity
+proved	(x+1)/(x-1) diverges as x goes to 1
+proved	1 + 1/2 + 1/3 + ... + 1/n < n + 1
+proved	1 + 1/2 + 1/3 + ... + 1/n <= n for n >= 1
+proved	1 + 1/2 + 1/3 + ... + 1/n > 1 for all n >= 2
+proved	1 + 1/2 + 1/3 + ... + 1/n >= 1 for all n >= 1
+proved	1 + 1/2 + 1/3 + ... + 1/n >= 2 for all n >= 4
+proved	1 + 1/2 + 1/4 + ... + 1/2^n < 2 for every natural number n
+proved	1 + 1/2 + 1/4 + ... + 1/2^n >= 1
+proved	1 + 1/3 + 1/9 + ... + 1/3^n < 3/2
+proved	1 + 1/4 + 1/16 + ... + 1/4^n < 4/3
+proved	1 + 1/4 + 1/9 + ... + 1/n^2 < 2 for all n >= 1
+proved	1 + 1/4 + 1/9 + ... + 1/n^2 < 5/3
+proved	1 + 1/4 + 1/9 + ... + 1/n^2 <= 2 - 1/n for n >= 1
+proved	1 + 1/4 + 1/9 + ... + 1/n^2 is less than 2 for every natural number n
+proved	1 + 1/8 + 1/27 + ... + 1/n^3 < 2
+proved	1 + 2 + ... + n <= n^2 for n >= 1
+proved	1/(1*2) + 1/(2*3) + ... + 1/(n(n+1)) < 1
+proved	1/(1*3) + 1/(3*5) + ... + 1/((2n-1)(2n+1)) < 1/2
+proved	1/(x-2) has no limit as x goes to 2
+proved	1/1^2 + 1/2^2 + ... + 1/n^2 < 2
+proved	1/2 + 1/4 + ... + 1/2^n < 1
+proved	1/2 + 1/4 + ... + 1/2^n <= 1
+proved	1/2 + 2/4 + 3/8 + ... + n/2^n < 2
+proved	1/2 - 1/3 < 1/4
+proved	1/3 + 1/8 + 1/15 + ... + 1/(n(n+2)) < 3/4
+proved	1/n + 1/n + 1/n = 3/n for n >= 1
+proved	1/n! goes to 0
+proved	1/x has no limit as x goes to 0
+proved	1/x^2 has no limit at 0
+proved	2/3 + 2/9 + ... + 2/3^n < 1
+proved	2^n diverges
+proved	2^n goes to infinity
+proved	2^n/n! goes to 0
+proved	all real numbers have a cube root
+proved	as n goes to infinity, (2n+1)/(3n-1) approaches 2/3
+proved	as x goes to 1, x^2 + 2x goes to 3
+proved	every integer that is divisible by 9 is divisible by 3
+proved	every natural number has a square root
+proved	every number has a cube root
+proved	every number that is divisible by 4 and by 6 is divisible by 12
+proved	every number that is even and divisible by 3 is divisible by 6
+proved	every positive number has a square root
+proved	if F(0) = 0, F(1) = 1 and F(n+2) = F(n+1) + F(n) then F(n) >= 0
+proved	if F(1) = 1, F(2) = 1 and F(n+2) = F(n+1) + F(n) then F(n) > 0 for all n >= 1
+proved	if a(0) = 1 and a(n+1) = (n+1) a(n) then a(n) = n!
+proved	if a(0) = 2, a(1) = 3 and a(n+2) = 3a(n+1) - 2a(n) then a(n) = 2^n + 1 for all n
+proved	if a(0)=1, a(1)=2, a(n+2)=2a(n+1)-a(n) then a(n)=n+1
+proved	if a(1) = 1 and a(n+1) = (n+1) a(n) then a(n) = n! for every n >= 1
+proved	if a(1) = 1, a(2) = 1 and a(n+2) = a(n+1) + a(n), then a(n) < 2^n for every n >= 1
+proved	if a_0 = 0, a_1 = 2 and a_(n+2) = 4a_(n+1) - 4a_n then a_n = n 2^n
+proved	if a_0 = 1 and a_n = 2 a_(n-1) + 1 for n >= 1 then a_n = 2^(n+1) - 1
+proved	if a_0 = 1, a_1 = 2 and a_(n+2) = a_(n+1) + a_n then a_n >= 1
+proved	if a_1 = 1 and a_(n+1) = a_n + (n+1)! then a_n >= n
+proved	if a_1 = 2, a_2 = 4 and a_(n+2) = 4 a_(n+1) - 4 a_n then a_n = 2^n for n >= 1
+proved	if a_1 = 3 and a_(n+1) = a_n + 6 then a_n is divisible by 3
+proved	if f(0) = 0, f(1) = 1 and f(n+2) = 5f(n+1) - 6f(n) then f(n) = 3^n - 2^n
+proved	if q_0 = 1 and q_(n+1) = 3 q_n then q_n = 3^n
+proved	if v(0) = 0, v(1) = 1 and v(n+2) = 5v(n+1) - 6v(n) then v(n) = 3^n - 2^n
+proved	let a_0 = 1, a_1 = 3, a_n = 4 a_(n-1) - 3 a_(n-2) for n >= 2. show that a_n = 3^n
+proved	n! goes to infinity
+proved	n/2^n goes to 0
+proved	n^2 - 5n goes to infinity
+proved	n^2 does not converge
+proved	n^2/(n+1) has no limit
+proved	n^2/2^n goes to 0
+proved	prove that every non-negative real number has a real square root
+proved	the limit of (x^2-1)/(x-1) as x goes to 1 exists
+proved	the limit of 1/x as x goes to 2 is 1/2
+proved	the limit of 5/n^3 is 0 as n goes to infinity
+proved	the limit of n^2/3^n as n goes to infinity is 0
+proved	the limit of |x-3|/(x-3) as x goes to 3 does not exist
+proved	the limit of |x|/x as x goes to 0 does not exist
+proved	the sequence (-1)^n (n+1)/n has no limit
+proved	the sequence (-1)^n has no limit
+proved	the sequence (-1)^n n does not converge
+proved	the sequence (-1)^n n/(n+1) does not converge
+proved	the sequence (-1)^n/n converges to 0
+proved	the sequence (-1/2)^n converges to 0
+proved	the sequence (1/2)^n converges to 0
+proved	the sequence (2/3)^n converges to 0
+proved	the sequence (2^n + 1)/2^n converges to 1
+proved	the sequence (2^n+1)/3^n converges to 0
+proved	the sequence (3n+2)/(n+5) converges to 3
+proved	the sequence (n^2-5n)/2^n converges to 0
+proved	the sequence 1 + (-1)^n/n^2 converges to 1
+proved	the sequence 1/2^n + 1/3^n converges to 0
+proved	the sequence 1/n! converges to 0
+proved	the sequence 2^n/3^n goes to 0
+proved	the sequence 3^n/n! converges to 0
+no statement	the sequence 5 converges to 5
+proved	the sequence n diverges
+proved	the sequence n! has no limit
+proved	the sequence n^3/n! converges to 0
+proved	the sequence n^5/2^n converges to 0
+proved	x^2 has no limit as x goes to infinity
+proved	x^3 has no limit as x goes to infinity
+asked back	every number is the square of a number
+proved	every real number x >= 0 has a real square root
+proved	every positive number is a square of a real number
+proved	for every eps > 0 there is a natural number N with 1/N < eps
+true if	tan(x) = sin(x)/cos(x)
+true if	tan(x) cos(x) = sin(x)
+proved	sin(x) = sin(x)
+follows	sin(x + y) = sin(y + x)
+true if	sin(x)/sin(x) = 1
+proved	sin(x)^2 + 2 sin(x) + 1 = (sin(x) + 1)^2
+follows	sin(x)^2 >= 0
+## the seventh slice: false
+false	tan(x) = cos(x)/sin(x)
+false	1/tan(x) = tan(x)
+false	if sin(x) = 0 then tan(x) = 1
+refuted	every natural number has a natural square root
+refuted	every real number x < 0 has a square root
+no statement	1 + 1/2 + 1/4 + 1/8 + ... = 2
+cannot tell	1 + 1/4 + 1/9 + ... + 1/n^2 < 1.645
+cannot tell	if F(0) = 0, F(1) = 1 and F(n+2) = F(n+1) + F(n) then F(n) > 0 for all n >= 1
+cannot tell	if F(1) = 1, F(2) = 1 and F(n+2) = F(n+1) + F(n) then F(n) >= n - 1 for all n >= 1
+cannot tell	sin(x) <= x for every x > 0
+cannot tell	the sequence 1.01^n/n converges
+cannot tell	there is a real x with sin(x) = 2
+refuted	(-1)^n/n converges to 1
+refuted	(-1)^n/n has no limit
+refuted	(-2)^n goes to infinity
+false	1 + 1/2 + 1/3 + ... + 1/n < 3
+false	1 + 1/2 + 1/3 + ... + 1/n > 1 for all n >= 1
+false	1 + 1/2 + 1/3 + ... + 1/n >= 2 for all n >= 2
+false	1 + 1/2 + 1/4 + ... + 1/2^n >= 2
+cannot tell	1 + 1/4 + 1/9 + ... + 1/n^2 < 1.64
+false	1 + 1/4 + 1/9 + ... + 1/n^2 < 3/2
+false	1/2 + 1/4 + ... + 1/2^n < 1/2
+refuted	1/n diverges
+refuted	1/n! goes to 1
+false	1/sin(x) = sin(1/x)
+refuted	1/x has a limit as x goes to 0
+false	3 sin(x) + 4 cos(x) <= 4.99
+false	cos(-x) = -cos(x)
+false	cos(0) = 0
+false	cos(x + y) = cos(x) cos(y) + sin(x) sin(y)
+false	every natural number that is prime is odd
+false	every number that is divisible by 3 is odd
+false	every number that is divisible by 4 and by 6 is divisible by 24
+false	if F(0) = 0, F(1) = 1 and F(n+2) = F(n+1) + F(n) then F(n) > 0 for all n >= 0
+false	if a(0) = 1, a(1) = 2 and a(n+2) = a(n+1) + a(n) then a(n) = 2^n
+false	if a(0)=1, a(1)=3, a(n+2)=2a(n+1)-a(n) then a(n)=n+1
+false	if a(1) = 1 and a(n+1) = a(n) + 2 then a(n) = 2n
+false	if a_0 = 1, a_1 = 1 and a_(n+2) = a_(n+1) + a_n then a_n is odd
+cannot tell	if sin(x) = 0 then cos(x) = 1
+refuted	n^2 converges to 5
+false	sin(2x) = 2 sin(x)
+false	sin(cos(x)) = cos(sin(x))
+false	sin(n) = 0 for every natural number n
+false	sin(x + y) = sin(x) + sin(y)
+cannot tell	sin(x) < 1
+false	sin(x) <= x for every real x
+false	sin(x) = cos(x)
+false	sin(x) cos(x) <= 1/3 for every real x
+false	sin(x)^2 + cos(x)^2 = 2
+false	sin(x)^2 - cos(x)^2 = 1
+false	sin(x)^2 = sin(x^2)
+false	sqrt(1 - sin(x)^2) = cos(x)
+false	tan(x + y) = tan(x) + tan(y)
+false	tan(x) = cos(x)/sin(x)
+refuted	the limit of (2n)/(n+1) as n goes to infinity is 1
+refuted	the limit of (2n)/(n+1) as n goes to infinity is 1.99
+refuted	the limit of (3n+2)/(n+5) as n goes to infinity is 2
+refuted	the limit of 1/n as n goes to infinity is 0.001
+refuted	the limit of 1/x as x goes to 2 does not exist
+refuted	the limit of 1/x^2 as x goes to 0 is 0
+cannot tell	the limit of sqrt(n) as n goes to infinity is 100
+refuted	the limit of x^2 as x goes to 2 does not exist
+refuted	the limit of x^2/x as x goes to 0 does not exist
+refuted	the limit of |x|/x as x goes to 0 is 1
+refuted	the sequence (-1)^n converges to 1
+refuted	the sequence (-1)^n goes to infinity
+refuted	the sequence (-1)^n n goes to infinity
+refuted	the sequence (n+1)/n goes to 0
+refuted	the sequence 1/n has no limit
+refuted	the sequence 2^n converges
+cannot tell	the sequence n!/10^n goes to 0
+refuted	x^2 has no limit as x goes to 1
+false	|sin(x)| <= 1/2
+cannot tell	3 sin(x) + 4 cos(x) <= 5
+cannot tell	if cos(x) = 0 then sin(3x) = -sin(x)^3
+refuted	1/n goes to 0 as n goes to 0
+no statement	if a_0 = 1 and a_(n+1) = a_n + u then a_n = 1 + n u
+no statement	if a_0 = 1 and a_n = 2 a_(n-1) + 1 for n >= 3 then a_n = 2^(n+1) - 1
+no statement	1 + 1/sqrt(2) + ... + 1/sqrt(n) >= 1
+refuted	for every real number x there is a real number y with x*y = 1
+refuted	there is a real number y such that for every real number x: x*y = 1
+refuted	there is a real number y such that for every real number x: x + y = 0
+refuted	there is a natural number n such that for every natural number m: m <= n
+refuted	for every real number x there is a natural number n with n = x
+refuted	for every real number x there is a real number y with y^2 = x
+refuted	for every real number x there is a real number y with y^4 = x
+refuted	there is a real number x such that for every real number y: x > y
+refuted	there is a real number x such that for every real number y: x*y = y + 1
+refuted	for every real number x there is a real number y with x*y = 2
+refuted	for every whole number n there is a whole number k with n = 2 k
+refuted	for every whole number n there is a whole number k with n = 2 k + 1
+refuted	for every natural number n there is a natural number k with n = k + 1
+refuted	there is a natural number n such that for every natural number k: n*k = n + k
+refuted	for every real number x there is a real number y with y > x and y < x + 1 and y < 0
+refuted	for every x > 0 there is a natural number n with n < x and n > 0
+refuted	for every epsilon > 0 there is a natural number n with 1/n > epsilon and n > 1
+refuted	for all real numbers x and y there is a real number z with x < z and z < y
+refuted	for every real number x there is a real number y with e^y = x
+refuted	for every real number x there is a real number y with x = y and y > 0
+refuted	there is a real number x with x^2 < 0
+refuted	there is a real number x with x^2 + x + 1 = 0
+refuted	there is a whole number n with 2 n = 7
+refuted	there is a natural number n with n^2 = 2
+refuted	there is a natural number n with n^2 = 10
+refuted	there is a real number x with x > 0 and x < 0
+refuted	there is a whole number k with 4 k + 1 = 2
+refuted	there is a natural number n with n^2 + n = 11
+refuted	there is a real number x with |x| < 0
+refuted	there is a real number x with e^x = 0
+no statement	x/x = 1 for every real number x and 0/0 = 1
+false	a^2 - b^2 = (a - b)^2
+false	(a + b)/c = a/c + b
+false	a/(b + c) = a/b + a/c
+false	-x^2 = (-x)^2
+false	(-x)^3 = x^3
+false	x^2 * x^3 = x^6
+false	2^(x + y) = 2^x + 2^y for all natural x and y
+false	2^(n + 1) = 2^n + 2 for every natural number n
+false	3^n = 3 n for every natural number n
+false	(a b)^2 = a b^2
+false	x^2 > 0 for every real x
+false	x^2 >= x for every real x
+false	x^2 > x for every x > 0
+false	x^3 >= x for every x > 0
+false	x^3 > x^2 for every x > 0
+false	2x > x for every real x
+false	x + 1/x >= 2 for every real x
+false	x + 1/x > 2 for every x > 0
+false	1/x < 1 for every x > 0
+false	1/x < x for every x > 0
+false	if x < y then x^2 < y^2
+false	if x^2 < y^2 then x < y
+false	if x > y then x*z > y*z
+false	if x*z > y*z then x > y
+false	if x*y = 0 then x = 0
+false	if x*y = 0 then x = 0 and y = 0
+false	if x*y = 1 then x = 1 and y = 1
+false	if x*y > 0 then x > 0
+false	if x + y > 0 then x > 0 or y > 1
+false	if x*z = y*z then x = y
+false	if |x| < 1 then x < 0
+false	if x > -1 then x^2 > 1
+false	if x^2 >= 4 then x >= 2
+false	if x^4 = 1 then x = 1
+false	if x^2 = x then x = 0
+false	if a > 0 and b > 0 then a*b > a
+false	if a > 0 and b > 0 then (a + b)/2 < sqrt(a*b)
+false	if a > 0 and b > 0 then a/b + b/a > 2
+false	if a < b and c < d then a*c < b*d
+false	if a < b and c < d then a - c < b - d
+false	if a < b and b < c then a + b < c
+false	if a <= b and b <= a then a < b
+false	a^2 + b^2 >= 2 a b + 1
+false	a^2 + b^2 > 2 a b
+false	a^2 + a b + b^2 > 0 for all real a and b
+false	x^2 + y^2 <= (x + y)^2
+false	x^2 - 4x + 3 >= 0 for every real x
+false	x^2 - 6x + 9 > 0 for every real x
+false	x^4 - x^2 >= 0 for every real x
+false	x^4 + x >= 0 for every real x
+false	x^2 + x + 1 > 1 for every real x
+false	n^2 is even for every natural number n
+false	n^2 + n is odd for every natural number n
+false	n^2 + n + 1 is even for every natural number n
+false	n^2 + n + 41 is prime for every natural number n
+false	n^2 - n + 11 is prime for every natural number n
+false	2^n - 1 is prime for every prime n
+false	2^n + 1 is prime for every natural number n
+false	2^(2^n) + 1 is prime for every natural number n
+false	6n - 1 is prime for every natural number n > 0
+false	n! + 1 is prime for every natural number n
+false	n^3 - n is divisible by 24 for every whole number n
+false	n^5 - n is divisible by 60 for every whole number n
+false	n^2 - 1 is divisible by 8 for every whole number n
+false	n^2 - 1 is divisible by 3 for every whole number n
+false	n^4 - n^2 is divisible by 24 for every whole number n
+false	n^7 - n is divisible by 84 for every whole number n
+false	10^n - 1 is divisible by 11 for every natural number n
+false	2^n + 1 is divisible by 3 for every natural number n
+false	3^n + 1 is divisible by 4 for every natural number n
+false	if n is divisible by 2 and n is divisible by 4 then n is divisible by 8
+false	if n is divisible by 6 and n is divisible by 4 then n is divisible by 24
+false	if a*b is divisible by 6 then a is divisible by 6 or b is divisible by 6
+false	if a*b is divisible by 4 then a is divisible by 4 or b is divisible by 4
+false	if a*b is even then a is even
+false	if a + b is even then a is even
+false	if a + b is even then a and b are even
+false	if n is odd then n + 1 is odd
+false	if p is prime then 2p + 1 is prime
+false	every odd number is prime
+false	every number that is divisible by 3 is divisible by 9
+false	every number that is divisible by 6 and by 10 is divisible by 60
+false	every number that is divisible by 6 and by 9 is divisible by 54
+false	every number that is even is divisible by 4
+false	every number that is divisible by 5 is odd
+false	the product of an even and an odd number is odd
+false	the sum of three consecutive numbers is even
+false	the sum of two consecutive numbers is even
+false	the product of three consecutive numbers is divisible by 12
+false	the sum of two consecutive odd numbers is divisible by 8
+no statement	the square of every odd number is divisible by 3
+refuted	every real number has a square root
+refuted	every negative number has a square root
+refuted	every natural number is a square
+refuted	every natural number has a natural cube root
+false	1 + 2 + ... + n = n (n - 1)/2
+false	1 + 2 + ... + n = n (n + 1)
+false	1 + 3 + 5 + ... + (2n - 1) = n (n + 1)
+false	1^2 + 2^2 + ... + n^2 = n (n + 1)/2
+false	1^2 + 2^2 + ... + n^2 = n (n + 1)(n + 2)/6
+false	1^3 + 2^3 + ... + n^3 = n^2 (n + 1)/4
+false	1 + 2 + 4 + ... + 2^n = 2^(n + 1)
+false	1/(1*2) + 1/(2*3) + ... + 1/(n(n+1)) = 1/(n + 1)
+false	1 + 1/2 + 1/3 + ... + 1/n < 2 for all n >= 1
+false	1 + 1/2 + 1/3 + ... + 1/n > 2 for all n >= 3
+false	1 + 1/4 + 1/9 + ... + 1/n^2 < 1.6
+cannot tell	1 + 1/4 + 1/9 + ... + 1/n^2 <= 2 - 1/n for every n >= 0
+false	1 + 1/4 + 1/9 + ... + 1/n^2 < 2 - 1/n for n >= 1
+false	1 + 1/2 + 1/4 + ... + 1/2^n < 1.99
+false	1 + 1/3 + 1/9 + ... + 1/3^n < 1.4
+false	1 + 1/1! + 1/2! + ... + 1/n! < 2.7
+false	1/1! + 1/2! + ... + 1/n! < 1.7
+false	1 + 1/8 + 1/27 + ... + 1/n^3 < 1.2
+false	1/2 + 2/4 + 3/8 + ... + n/2^n < 1.9
+false	2^n >= n^2 for every natural number n
+false	2^n > n^3 for all n >= 2
+false	n! > 2^n for every natural number n
+false	n! > 2^n for all n >= 3
+false	n! > 3^n for all n >= 5
+false	n! >= n^2 for all n >= 2
+false	n! >= n^3 for all n >= 4
+false	3^n > n! for every natural number n
+false	n^3 >= 2 n^2 for every natural number n
+false	n! is even for every natural number n
+false	(n + 1)! = n! + 1
+false	(n + 1)! = (n + 1) n
+false	n! = n (n + 1)/2
+refuted	the limit of 1/n is 1
+refuted	the limit of n/(n + 1) is 0
+refuted	the limit of (2n + 1)/(n + 3) is 1/3
+refuted	the limit of (n^2 + 1)/n is 1
+refuted	the limit of (-1)^n is 1
+refuted	the limit of (-1)^n is 0
+refuted	the sequence (-1)^n has a limit
+refuted	the sequence n^2 converges
+refuted	the sequence 2^n converges to 0
+no statement	the sequence 1/2^n diverges to infinity
+refuted	the sequence (-1)^n + 1/n converges to 0
+refuted	the limit of (-1)^n/n is 1
+refuted	the limit of 1/n! is 1
+refuted	the limit of 2^n/n! is 1
+refuted	the limit of n^2/2^n is 1
+refuted	the limit of (n + (-1)^n)/n is 0
+no statement	the limit of 1/x as x goes to 0 is infinity
+refuted	the limit of |x|/x as x goes to 0 is 0
+refuted	the limit of (x^2 - 1)/(x - 1) as x goes to 1 is 0
+refuted	the limit of (x^2 - 1)/(x - 1) as x goes to 1 is 1
+refuted	the limit of (x^2 - 4)/(x - 2) as x goes to 2 is 2
+refuted	the limit of x^2 as x goes to 3 is 6
+refuted	the limit of (x^3 - 8)/(x - 2) as x goes to 2 is 8
+cannot tell	the limit of sqrt(n + 1) - sqrt(n) is 1
+refuted	for every epsilon > 0 there is a natural number N such that for all natural n > N: |(-1)^n| < epsilon
+false	if a(0) = 1 and a(n+1) = 2 a(n) then a(n) = 2 n for every natural number n
+false	if a(0) = 1 and a(n+1) = 2 a(n) then a(n) = 2^n + 1 for every natural number n
+false	if a(0) = 0 and a(1) = 1 and a(n+2) = a(n+1) + a(n) then a(n) <= n for every natural number n
+false	if a(0) = 0 and a(1) = 1 and a(n+2) = a(n+1) + a(n) then a(n) is even for every natural number n
+false	if a(0) = 0 and a(1) = 1 and a(n+2) = a(n+1) + a(n) then a(n) = n for every natural number n
+false	if a(0) = 2 and a(1) = 3 and a(n+2) = 3 a(n+1) - 2 a(n) then a(n) = 2^n for every natural number n
+false	if a(0) = 1 and a(n+1) = (n+1) a(n) then a(n) = 2^n for every natural number n
+false	if a(0) = 1 and a(n+1) = a(n) + 2 then a(n) = 2 n for every natural number n
+false	if a(1) = 1 and a(n+1) = a(n) + 2n then a(n) = n^2 for every n >= 1
+false	if a(0) = 1 and a(n+1) = 2 a(n) + 1 then a(n) = 2^n for every natural number n
+false	cos(x + y) = cos(x) + cos(y)
+false	sin(x - y) = sin(x) cos(y) + cos(x) sin(y)
+false	cos(2x) = 2 cos(x)
+false	cos(2x) = 1 - sin(x)^2
+false	cos(2x) = sin(x)^2 - cos(x)^2
+false	sin(x)^2 = 1 + cos(x)^2
+false	sin(x) + cos(x) = 1
+false	sin(3x) = 3 sin(x)
+false	sin(3x) = 4 sin(x) - 3 sin(x)^3
+false	sin(-x) = sin(x)
+false	tan(2x) = 2 tan(x)
+false	1 + tan(x)^2 = 1/sin(x)^2
+false	sin(x)/x = sin(1)
+false	sin(x)/cos(x) = 1/tan(x)
+false	sin(x) >= 0 for every real x
+false	cos(x) >= 0 for every x > 0
+false	sin(x) <= 1/2 for every real x
+false	|sin(x) + cos(x)| <= 1 for every real x
+false	sin(x) cos(x) <= 1/4
+false	sin(x) >= x for every x > 0
+false	cos(x) >= 1 - x^2/4 for every real x
+false	sqrt(1 - cos(x)^2) = sin(x)
+false	sin(4x) = 4 sin(x) cos(x)
+false	sin(x/2) = sin(x)/2
+false	sin(x)^3 + cos(x)^3 = 1
+false	sin(n) = 0 for every whole number n
+cannot tell	if sin(x) = sin(y) then x = y
+false	e^(x + y) = e^x + e^y
+false	e^x > x + 1 for every real x
+refuted	e^x >= 1 for every real x
+cannot tell	e^x >= 2x + 1 for every real x
+refuted	ln(x + y) = ln(x) + ln(y) for x > 0 and y > 0
+refuted	ln(x y) = ln(x) ln(y) for x > 0 and y > 0
+refuted	ln(x/y) = ln(x)/ln(y) for x > 1 and y > 1
+refuted	ln(x^2) = ln(x)^2 for x > 0
+false	ln(x) > 0 for every x > 0
+false	ln(x) < x - 1 for every x > 0
+refuted	ln(2x) = 2 ln(x) for x > 0
+false	sqrt(12) is rational
+false	(A union B) \ B = A
+no statement	the union of two injective functions is injective
+false	f(x) = x^2 is injective
+refuted	f(x) = x^2 is surjective
+false	f(x) = x^3 - x is injective
+false	f(x) = x^3 + x^2 is odd
+false	f(x) = |x| is odd
+false	f(x) = x^2 + x is even
+cannot tell	f(x) = 1/x is bounded
+no statement	the diagonals of every rectangle are perpendicular
+no statement	a triangle with sides 3, 4 and 6 is right-angled
+cannot tell	0^0 = 1
+cannot tell	1/0 = 0
+cannot tell	0/0 = 1
+false	if 0*x = 0 then x = 0
+cannot tell	if x/0 = 1 then x = 1
+false	x^0 = 0 for every real x
+false	if x is a natural number then x > 0
+false	if n is a natural number then n >= 1
+cannot tell	if n is a natural number then 1/n <= 1 and n > 0
+false	x/y = y/x for x > 0 and y > 0
+false	(x + y)/(x + z) = y/z for x > 0 and y > 0 and z > 0
+false	(x^2 - 1)/(x - 1) = x - 1 for x != 1
+false	x^2/x = x^2 for x != 0
+false	if x + y = x*y then x = 0
+false	if x = 1/x then x = 1
+false	if a = b then a/c = b/c + 1
+cannot tell	x^2 = 2 if and only if x = sqrt(2)
+false	x^2 - 5x + 6 = 0 if and only if x = 2
+false	x + y = 3 and x - y = 1 if and only if x = 2
+false	x y = 0 if and only if x = 0
+false	2x + 3 = 7 if and only if x = 3
+no statement	floor(x + y) = floor(x) + floor(y)
+false	if a > b then a^2 > a b
+false	if a < b then a < (a + b)/3
+false	if x > 0 then x^2 + 1 < 2x + 1
+false	the sum of the first n odd numbers is n^2 + n

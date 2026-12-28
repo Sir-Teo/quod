@@ -290,7 +290,10 @@ function look() {
       await p.waitForFunction(([id, want]) => { const n = [...document.querySelectorAll('#doc [data-id]')].find(n => n.dataset.id === id); return n && want.every(w => n.textContent.includes(w)); }, [id, want], { timeout: 60000 });
       return p.locator(`#doc [data-id="${id}"]`);
     };
+    // On a phone the bar is one line, and the title has it for itself while it is written
+    if (width < 500) await p.tap('#title');
     if (await p.evaluate(() => document.querySelector('#title').clientWidth) < 250) fault('notebook', 'the title has no room');
+    await p.evaluate(() => document.activeElement.blur());
     await cell('ask', 'solve sqrt(x+3) = x-3 step by step', ['This is no solution']);
     await cell('ask', 'days until christmas', ['Read as the time from']);
     await cell('code', 'KineticEnergy[2 kg, 3 m/s]', ['9 J']);
@@ -303,6 +306,62 @@ function look() {
     await check(p, 'notebook');
     if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `notebook-${width}-${theme}.png`), fullPage: true });
     await p.context().close();
+  });
+  await test('the notebook on a phone', async () => {
+    const d = await open(360, 'light', {}, 'notebook.html');
+    // The first notebook runs as it opens; whoever works in it does so afterwards
+    await d.waitForFunction(() => !S.busy && !pumping);
+    await d.evaluate(() => { edit({ op: 'remove', ids: [...S.order] }); document.activeElement.blur(); });
+    // A cell is added, written with the keys of the row, and run, all by touch
+    await d.tap('.tail button:text-is("Code")');
+    await d.keyboard.type('Sqrt');
+    await d.tap('#keys [aria-label="Square brackets"]');
+    await d.keyboard.type('49');
+    same('the brackets are written around the caret', await d.evaluate(() => document.activeElement.value), 'Sqrt[49]');
+    await check(d, 'a cell is edited on a phone');
+    for (const at of await d.evaluate(() => [...document.querySelectorAll('#keys button, #bar button, .cell.active .run')].filter(n => n.checkVisibility()).map(n => [n.ariaLabel || n.textContent, n.getBoundingClientRect()]).filter(([n, r]) => r.width < 43.5 || r.height < 43.5).map(([n]) => n))) fault('the notebook on a phone', `${at} is too small for a finger`);
+    await d.tap('.cell.active .run');
+    await d.waitForFunction(() => document.querySelector('#doc .result')?.textContent === '7', null, { timeout: 60000 });
+    await d.waitForFunction(() => document.querySelector('#run-all').textContent === 'Run all', null, { timeout: 5000 });
+    same('the keyboard is gone', await d.evaluate(() => document.activeElement.tagName), 'BODY');
+    // Why it holds is told when it is asked for
+    const why = d.locator('#doc .grade').first(), told = () => d.evaluate(() => document.querySelector('#doc .reason').checkVisibility());
+    same('the reason waits', await told(), false);
+    await why.tap();
+    same('the reason is there', await told(), true);
+    // Another cell by the plus below the cell in use, then both are selected by their brackets
+    await d.tap('.tail button:text-is("Text")'); await d.keyboard.type('Words');
+    await d.tap('.cell.active .br'); await d.tap('#doc .cell .br >> nth=0');
+    same('two cells are selected', await d.evaluate(() => picked.length), 2);
+    await d.tap('#keys button:text-is("Delete")');
+    same('and gone', await d.evaluate(() => S.order.length), 0);
+    await d.tap('#undo');
+    same('and back', await d.evaluate(() => S.order.length), 2);
+    await d.context().close();
+  });
+  await test('cells, sections and menus of the notebook by keyboard and mouse', async () => {
+    const d = await open(1280, 'light', {}, 'notebook.html');
+    await d.waitForFunction(() => !S.busy && !pumping);
+    const seen = () => d.evaluate(() => [...document.querySelectorAll('.br')].filter(n => getComputedStyle(n).visibility === 'visible' && n.checkVisibility()).length);
+    same('no bracket while nothing is in use', await seen(), 0);
+    await d.click('.cell.code textarea >> nth=0');
+    same('one bracket for the cell in use', await seen(), 1);
+    // What is typed is not lost although the core hears of it later
+    await d.keyboard.press('End'); await d.keyboard.type(' + 1');
+    same('typed', await d.evaluate(() => core({ do: 'export', format: 'source' }).text.includes('981/100 + 1')), true);
+    await d.keyboard.press('Control+z');
+    same('taken back', await d.evaluate(() => core({ do: 'export', format: 'source' }).text.includes('981/100 + 1')), false);
+    await d.keyboard.press('Escape'); await d.keyboard.press('Control+a');
+    same('the section around it, by keyboard', await d.evaluate(() => picked.length === S.order.length), true);
+    await d.keyboard.press('Escape');
+    await d.hover('.cell.code >> nth=3');
+    await d.click('#rails .grp >> nth=1');
+    same('a section by its bracket', await d.evaluate(() => picked.map(id => cells.get(id).data.kind).join()), 'heading,code,code');
+    await d.hover('.cell.code >> nth=1'); await d.click('.cell.code >> nth=1 >> .dots');
+    await d.click('.pop >> text=Kind of cell'); await d.keyboard.press('ArrowLeft'); await d.click('.pop >> text=Kind of cell');
+    await d.click('.pop >> text=Question in words');
+    same('the kind is changed', await d.evaluate(() => cells.get(here).data.kind), 'ask');
+    await d.context().close();
   });
   for (const theme of ['light', 'dark']) await test(`marks, sources and credits, ${theme}`, async () => {
     for (const width of [360, 1280]) {
@@ -478,7 +537,7 @@ function look() {
   });
   await test('documentation: a parent taps through the examples, 420 px, light', async () => {
     const d = await open(420, 'light', { reducedMotion: 'reduce' }, 'docs/examples.html');
-    const all = [...new Set(await d.$$eval('.topics a', as => as.map(a => a.href.split('#')[0])))];
+    const all = [...new Set(await d.$$eval('.entries h3 a', as => as.map(a => a.href)))];
     if (all.length < 20) fault('examples', `${all.length} topics`);
     for (const to of all) {
       await d.goto(to);
@@ -496,10 +555,62 @@ function look() {
     }
     await d.context().close();
   });
+  // Every kind of page at the widths that people have
+  for (const [width, theme] of [[320, 'light'], [768, 'dark'], [1280, 'light']]) await test(`documentation: every kind of page, ${width} px, ${theme}`, async () => {
+    const d = await open(width, theme, {}, 'docs/index.html');
+    for (const at of ['index', 'learn', 'examples', 'names', 'letters', 'kinds', 'rules', 'ref/Integrate', 'ref/Entity', 'guide/maps', 'tutorial/dates', 'examples/equations', 'rule/PowerRule']) {
+      if (!fs.existsSync(path.join(WEB, `docs/${at}.html`))) { fault('documentation', `${at}.html is not there`); continue; }
+      await d.goto(`${home}docs/${at}.html`);
+      await d.waitForSelector('html[data-ready]');
+      await check(d, `docs/${at}.html`);
+      same(`${at}: the head and the parts of the documentation stand in one line each`, await d.evaluate(() => ['.top', '.bar nav'].map(s => new Set([...document.querySelectorAll(`${s} a`)].map(a => { const r = a.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); })).size)).then(v => v.join()), '1,1');
+      await d.$$eval('main details:not(.more)', v => v.slice(0, 4).forEach(n => { n.open = true; }));
+      await d.waitForTimeout(100);
+      await check(d, `docs/${at}.html, opened`);
+    }
+    await d.context().close();
+  });
+  await test('documentation: the search from inside a page, with the keyboard and with a finger', async () => {
+    const d = await open(1280, 'light', {}, 'docs/ref/Sort.html');
+    await d.keyboard.press('/');
+    same('/ goes to the search', await d.evaluate(() => document.activeElement.id), 'find-q');
+    await d.keyboard.type('fact');
+    await d.waitForSelector('#found [aria-selected=true]');
+    await d.keyboard.press('ArrowDown');
+    same('an arrow goes to the second', await d.evaluate(() => document.querySelector('#find-q').getAttribute('aria-activedescendant')), 'found-1');
+    await d.keyboard.press('Enter');
+    await d.waitForURL(u => !u.href.endsWith('Sort.html'));
+    await d.context().close();
+    const f = await open(360, 'light', {}, 'docs/ref/Sort.html');
+    same('waits behind its sign', await f.isVisible('#find-q'), false);
+    await f.tap('#seek');
+    await f.fill('#find-q', 'derivative');
+    await f.waitForSelector('#found [aria-selected=true]');
+    await check(f, 'documentation, search inside a page, 360 px');
+    await f.tap('#found a');
+    await f.waitForURL(u => !u.href.endsWith('Sort.html'));
+    await f.context().close();
+  });
+  await test('documentation: on paper the parts stand below each other', async () => {
+    const d = await open(1280, 'light', {}, 'docs/ref/Sort.html');
+    await d.emulateMedia({ media: 'print' });
+    same('one column', await d.evaluate(() => { const [a, b] = ['.begin', '.text'].map(s => document.querySelector(s).getBoundingClientRect()); return a.left === b.left && b.top >= a.bottom && !document.querySelector('.run, .bar').checkVisibility(); }), true);
+    await d.context().close();
+  });
+  await test('documentation: a link to something that is folded opens it', async () => {
+    const d = await open(1280, 'light', {}, 'docs/names.html#calculus');
+    same('opened', await d.isVisible('#calculus .list a:text-is("Integrate")'), true);
+    await d.context().close();
+  });
   await test('documentation: a page says everything without JavaScript', async () => {
     const c = await browser.newContext({ javaScriptEnabled: false }), d = await c.newPage();
     await d.goto(`${home}docs/ref/Integrate.html`);
     same('answers', await d.locator('.example .out .result').count() > 2, true);
+    await d.goto(`${home}docs/index.html`);
+    await d.click('.ways a[href="names.html"]');
+    await d.click('#calculus summary');
+    await d.click('#calculus a:text-is("Integrate")');
+    await d.waitForURL(/ref\/Integrate/);
     await c.close();
   });
   await test('documentation: a guide, and an example of it that is run', async () => {
@@ -526,6 +637,15 @@ function look() {
     await side.locator('.go a[href*="notebook.html"]').first().click();
     await d.waitForFunction(n => S.order.length > n, before);
     await check(d, 'help beside the notebook');
+    // The first page of it has the ways to its parts; on the others the path at the top leads up
+    await d.keyboard.press('Escape');
+    await side.locator('.path a').first().click();
+    await side.locator('h1:text-is("Functions")').waitFor({ timeout: 20000 });
+    await d.locator('#about iframe').evaluate(f => { f.contentWindow.location.href = new URL('docs/index.html', location.href).href; });
+    await side.locator('h1:text-is("Documentation")').waitFor({ timeout: 20000 });
+    same('the parts of the documentation beside the notebook', await side.locator('.bar nav a').evaluateAll(l => l.filter(n => n.checkVisibility()).map(n => n.textContent).join()), 'Learn,Examples,Functions');
+    await side.locator('.bar nav a', { hasText: 'Learn' }).click();
+    await side.locator('h1:text-is("Learn")').waitFor({ timeout: 20000 });
     if (SHOTS) await d.screenshot({ path: path.join(SHOTS, 'docs-help.png') });
     await d.context().close();
   });
@@ -618,7 +738,8 @@ function look() {
     await s.focus('.knobs input[type=range]');
     for (let k = 0; k < 7; k++) await s.keyboard.press('ArrowRight');
     await s.waitForFunction(() => [...document.querySelectorAll('.out')].some(n => n.textContent.includes('49')), null, { timeout: 20000 });
-    await s.click('#settings');
+    await s.click('#menu');
+    await s.click('.pop >> text=Options');
     await s.click('text=Page without code');
     await s.waitForTimeout(500);
     if (await s.evaluate(() => /Manipulate\[|DynamicModule\[/.test(document.body.innerText))) fault('a page without code', 'it shows code');

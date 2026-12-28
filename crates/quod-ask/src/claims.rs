@@ -46,6 +46,18 @@ fn sides(t: &str) -> Option<(String, &'static str, String)> {
     }
     None
 }
+/// The same with every "log" to the base 10: "log(2) + log(5)" as "log10(2) + log10(5)"
+fn base10(t: &str) -> Option<String> {
+    let mut out = String::new();
+    let mut rest = t;
+    while let Some(k) = rest.find("log") {
+        let before = rest[..k].chars().next_back().or(out.chars().next_back());
+        let after = rest[k + 3..].chars().next();
+        if before.is_some_and(char::is_alphabetic) || !matches!(after, Some('(' | ' ')) { return None }
+        (out, rest) = (out + &rest[..k] + "log10", &rest[k + 3..]);
+    }
+    Some(out + rest)
+}
 fn claim(t: &str, cx: &Context, brain: &mut dyn Brain) -> Reply {
     let (a, _, b) = sides(t)?;
     // y = 2x is no claim about a number
@@ -72,10 +84,17 @@ fn claim(t: &str, cx: &Context, brain: &mut dyn Brain) -> Reply {
             return Some(Ok(Found::new("checking", read).answer("Check", vec![format!("Yes, {a} = {b}").into()], Grade::EXACT, "Both sides were worked out exactly and agree")));
         }
         let v = neat(&l);
-        let mut f = Found::new("checking", read);
-        // On a school calculator "log" has the base 10
-        if [&a, &b].iter().any(|x| x.contains("log(") || x.starts_with("log ")) {
-            f = f.note("log is the natural logarithm here. For the one to the base 10 write log10, as in log10(100)");
+        let mut f = Found::new("checking", read.clone());
+        // On a school calculator "log" has the base 10, and then the answer may be the other one
+        if let Some([p, q]) = base10(&a).zip(base10(&b)).map(|(p, q)| [p, q]).filter(|[p, q]| *p != a || *q != b) {
+            if let (Some(x), Some(y)) = (worth(&p, cx, brain), worth(&q, cx, brain)) {
+                if check::equal(&x, &y).is_some() {
+                    let ln = |t: &str| t.replace("log", "ln");
+                    let line = format!("Yes to the base 10, and no for the natural logarithm: {}{}", ln(&a), decimal(&v, 8).map_or(format!(" = {v}"), |d| format!(" ≈ {d}")));
+                    return Some(Ok(Found::new("checking", read).answer("Check", vec![line.into()], Grade::EXACT, "Both sides were worked out exactly, with each of the two logarithms").note("log means the base 10 on most calculators and in school, and the base e in higher mathematics and in most programming languages. log10 and ln say which one is meant")));
+                }
+            }
+            f = f.note("log is the natural logarithm here, and to the base 10 it is not so either. For the one to the base 10 write log10, as in log10(100)");
         }
         // 0.33 for 1/3 is close, and worth saying so
         let near = numeric::real(&l).zip(numeric::real(&r)).is_some_and(|(x, y)| (x - y).abs() < 0.006 * x.abs().max(1e-9));

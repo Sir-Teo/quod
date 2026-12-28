@@ -45,6 +45,8 @@ fn mark(h: &mut Html, g: &str) {
 #[derive(Default)]
 pub struct Shown {
     pub html: Html,
+    /// The answer in a few letters, for a line in a list. None if it takes more.
+    pub short: Option<String>,
     pub picture: bool,
     pub refused: Option<String>,
     /// Something can be pulled or slid when it runs.
@@ -69,6 +71,8 @@ pub fn page(p: &Page, how: How) -> Shown {
     }
     if let Some(a) = p.answer.as_ref().filter(|a| !a.lines.is_empty()) {
         answer(h, a, how);
+        let all = a.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join(", ");
+        s.short = Some(all).filter(|t| t.chars().count() < 25 && !t.contains(['[', '{'])).map(|t| match &a.unit { Some(u) if a.lines[0].math.is_none() => format!("{t} {u}"), _ => t });
     }
     for c in &p.cards {
         s.picture |= matches!(c.body, Body::Plot(_) | Body::Drawing { .. } | Body::Layout { .. } | Body::Bars(_));

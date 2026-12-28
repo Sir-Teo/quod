@@ -22,6 +22,14 @@ Do you know only the sides? Then the area is not settled, because four sides can
 area of a field with sides 30 m, 40 m, 40 m, 30 m and diagonal 50 m
 ```
 
+```ask
+how many acres is a rectangular plot of 100 m by 80 m
+```
+
+```ask
+area of a triangular field with sides 50 m, 60 m and 70 m
+```
+
 - LandArea
 - LandAcres
 - LandHectares
@@ -32,10 +40,14 @@ area of a field with sides 30 m, 40 m, 40 m, 30 m and diagonal 50 m
 - LandCentre
 - MeasuredPolygonArea
 - MeasuredPolygonPerimeter
+- RectangularLand
+- TriangularLand
 - LargestLandArea
 - LandFromDiagonal
 - PolygonTriangles
 - GridPoints
+- PickArea
+- PlotConvexQ
 
 ## Inside, outside, how far
 
@@ -45,6 +57,10 @@ is (1,2) inside the polygon (0,0), (4,0), (4,4), (0,4)
 
 ```ask
 distance from (7,4) to the polygon (0,0), (4,0), (4,4), (0,4)
+```
+
+```ask
+what is the overlap of the squares (0,0),(2,0),(2,2),(0,2) and (1,1),(3,1),(3,3),(1,3)
 ```
 
 The edge belongs to a shape. In a call a region may be put together from others:
@@ -58,6 +74,9 @@ RegionMember[RegionDifference[Disk[{0, 0}, 3], Disk[{0, 0}, 1]], {2, 1}]
 - Disk
 - Ball
 - RegionUnion
+- FigureOverlap
+- CornersContain
+- PointBounds
 - RegionIntersection
 - RegionDifference
 - ImplicitRegion

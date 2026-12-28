@@ -91,30 +91,48 @@ pub fn blocks(n: i64) -> Picture {
         .dial("hundreds", h, [0, 9], &[("#", plus(call("Times", vec![int(100), v()]), n - 100 * h))]).dial("tens", t, [0, 9], &[("#", plus(call("Times", vec![int(10), v()]), n - 10 * t))]).dial("ones", o, [0, 9], &[("#", plus(v(), n - o))])
         .say(say!("Blocks for {n}: {t}", n, t = places(n)))
 }
-/// Rods and cubes from the left, ones in columns of five; `gone` of each are crossed out.
-fn heap(mut p: Picture, y: f64, hundreds: i64, tens: i64, ones: i64, gone: [i64; 2], from: [usize; 2]) -> Picture {
-    let b = Unit { u: 2.6 };
+/// How large a cube is drawn, and how high the heap gets: with more than one hundred the plates lie in rows of five above the rest.
+fn size([hundreds, tens, _]: [i64; 3]) -> (f64, f64) {
+    if hundreds == 0 || hundreds == 1 && tens < 12 { (2.6, 33.0) } else if hundreds == 1 { (1.6, 23.0) } else { (1.6, ((hundreds + 4) / 5) as f64 * 18.0 + 19.0) }
+}
+/// Plates, rods and cubes from the left, ones in columns of five; the last `gone` of each are crossed out. `from` is how many
+/// were drawn before.
+fn heap(mut p: Picture, y: f64, [hundreds, tens, ones]: [i64; 3], gone: [i64; 3], from: [i64; 3]) -> Picture {
+    let b = Unit { u: size([hundreds, tens, ones]).0 };
+    let s = 10.0 * b.u;
     let mut x = 3.0;
-    for k in 0..hundreds { p = b.hundred(p, x, y, k as usize + 1); x += 10.0 * b.u + 3.0; }
     let cross = |p: Picture, a: P, c: P| p.line([a, c], "bad", 2.0).line([[a[0], c[1]], [c[0], a[1]]], "bad", 2.0);
+    for k in 0..hundreds {
+        let a = if hundreds < 2 { [x, y] } else { [3.0 + (k % 5) as f64 * (s + 2.0), y + s + 2.0 + (k / 5) as f64 * (s + 2.0)] };
+        p = b.hundred(p, a[0], a[1], (from[0] + k) as usize + 1);
+        if k >= hundreds - gone[0] { p = cross(p, a, [a[0] + s, a[1] + s]); }
+    }
+    if hundreds == 1 { x += s + 3.0; }
     for k in 0..tens {
-        p = b.ten(p, x, y, from[0] + k as usize + 1);
-        if k >= tens - gone[0] { p = cross(p, [x, y], [x + b.u, y + 10.0 * b.u]); }
+        p = b.ten(p, x, y, (from[1] + k) as usize + 1);
+        if k >= tens - gone[1] { p = cross(p, [x, y], [x + b.u, y + s]); }
         x += b.u + 1.0;
     }
     x += 3.0;
     for k in 0..ones {
         let a = [x + (k / 5) as f64 * (b.u + 1.4), y + (k % 5) as f64 * (b.u + 1.4)];
-        p = b.one(p, a[0], a[1], from[1] + k as usize + 1);
-        if k >= ones - gone[1] { p = cross(p, a, [a[0] + b.u, a[1] + b.u]); }
+        p = b.one(p, a[0], a[1], (from[2] + k) as usize + 1);
+        if k >= ones - gone[2] { p = cross(p, a, [a[0] + b.u, a[1] + b.u]); }
     }
     p
 }
+fn digits(n: i64) -> [i64; 3] {
+    [n / 100, n / 10 % 10, n % 10]
+}
+/// "2 hundreds, 9 tens and 10 ones": tens and ones also where there are none.
+fn lying([h, t, o]: [i64; 3]) -> String {
+    joined(&(h > 0).then(|| many(h, "hundred")).into_iter().chain([many(t, "ten"), many(o, "one")]).collect::<Vec<_>>())
+}
 /// What is there after each step of a + b: hundreds, tens, ones, and what was done.
 pub fn sum_steps(a: i64, b: i64) -> Vec<([i64; 3], String)> {
-    let (t, o) = (a / 10 + b / 10, a % 10 + b % 10);
-    let mut v = vec![([0, t, o], format!("Together: {} and {}", many(t, "ten"), many(o, "one")))];
-    let (mut h, mut t, mut o) = (0, t, o);
+    let (x, y) = (digits(a), digits(b));
+    let [mut h, mut t, mut o] = [x[0] + y[0], x[1] + y[1], x[2] + y[2]];
+    let mut v = vec![([h, t, o], format!("Together: {}", lying([h, t, o])))];
     if o > 9 { t += 1; o -= 10; v.push(([h, t, o], "Ten ones are changed into one ten".into())); }
     if t > 9 { h += 1; t -= 10; v.push(([h, t, o], "Ten tens are changed into one hundred".into())); }
     v
@@ -123,27 +141,41 @@ pub fn blocks_sum(a: i64, b: i64, step: i64) -> Picture {
     let v = sum_steps(a, b);
     let last = v.len() as i64;
     let step = step.clamp(0, last);
-    let mut p = Picture::new([0.0, 100.0], [0.0, if step == 0 { 70.0 } else { 41.0 }]);
+    let (above, below) = (size(digits(a)).1, size(digits(b)).1);
+    let now = &v[(step - 1).max(0) as usize];
+    let mut p = Picture::new([0.0, 100.0], [0.0, if step == 0 { above + below + 8.0 } else { size(now.0).1 + 8.0 }]);
     let t = if step == 0 {
-        p = heap(p, 41.0, 0, a / 10, a % 10, [0, 0], [0, 0]).text([97.0, 52.0], a.to_string(), "ink", -1);
-        p = heap(p, 8.0, 0, b / 10, b % 10, [0, 0], [(a / 10) as usize, (a % 10) as usize]).text([97.0, 19.0], format!("+ {b}"), "ink", -1);
+        p = heap(p, below + 8.0, digits(a), [0; 3], [0; 3]).text([97.0, below + 19.0], a.to_string(), "ink", -1);
+        p = heap(p, 8.0, digits(b), [0; 3], digits(a)).text([97.0, 19.0], format!("+ {b}"), "ink", -1);
         format!("{a} and {b}")
     } else {
-        let ([h, t, o], what) = &v[step as usize - 1];
-        p = heap(p, 8.0, *h, *t, *o, [0, 0], [0, 0]);
-        if step == last { format!("{what}. {a} + {b} = {}", a + b) } else { what.clone() }
+        p = heap(p, 8.0, now.0, [0; 3], [0; 3]);
+        if step == last { format!("{}. {a} + {b} = {}", now.1, a + b) } else { now.1.clone() }
     };
     p.text([50.0, 1.5], t.clone(), "ink", 0).dial("step", step, [0, last], &[("#", int(a)), ("Step", v_())]).say(say!("Blocks for {a} + {b}, step {step} of {last}. {t}", a, b, step, last, t))
 }
-/// The same for a - b: a ten is broken open if there are too few ones, and then b is taken away.
+/// The same for a - b: what is there before b is taken away. A ten is broken open if there are too few ones; without a ten a
+/// hundred comes first, as in 300 - 167.
+pub fn less_steps(a: i64, b: i64) -> Vec<([i64; 3], String)> {
+    let ([mut h, mut t, mut o], y) = (digits(a), digits(b));
+    let mut v = vec![([h, t, o], format!("{a} = {}", places(a)))];
+    let hundred = |v: &mut Vec<_>, h: &mut i64, t: &mut i64, o: i64| { *h -= 1; *t += 10; v.push(([*h, *t, o], format!("A hundred into ten tens: {}", lying([*h, *t, o])))); };
+    if o < y[2] {
+        if t == 0 { hundred(&mut v, &mut h, &mut t, o); }
+        t -= 1;
+        o += 10;
+        v.push(([h, t, o], format!("A ten into ten ones: {}", lying([h, t, o]))));
+    }
+    if t < y[1] { hundred(&mut v, &mut h, &mut t, o); }
+    v
+}
 pub fn blocks_less(a: i64, b: i64, step: i64) -> Picture {
-    let open = a % 10 < b % 10;
-    let last = 1 + i64::from(open);
+    let v = less_steps(a, b);
+    let last = v.len() as i64;
     let step = step.clamp(0, last);
-    let (t, o) = if open && step > 0 { (a / 10 - 1, a % 10 + 10) } else { (a / 10, a % 10) };
-    let gone = if step == last { [b / 10, b % 10] } else { [0, 0] };
-    let says = if step == last { format!("{b} taken away: {a} - {b} = {}", a - b) } else if step == 0 { format!("{a} = {}", places(a)) } else { format!("One ten is changed into ten ones: {} and {}", many(t, "ten"), many(o, "one")) };
-    heap(Picture::new([0.0, 100.0], [0.0, 41.0]), 8.0, 0, t, o, gone, [0, 0]).text([50.0, 1.5], says.clone(), "ink", 0)
+    let (now, says) = &v[step.min(last - 1) as usize];
+    let (gone, says) = if step == last { (digits(b), format!("{b} taken away: {a} - {b} = {}", a - b)) } else { ([0; 3], says.clone()) };
+    heap(Picture::new([0.0, 100.0], [0.0, size(*now).1 + 8.0]), 8.0, *now, gone, [0; 3]).text([50.0, 1.5], says.clone(), "ink", 0)
         .dial("step", step, [0, last], &[("#", int(a)), ("Step", v_())]).say(say!("Blocks for {a} - {b}, step {step} of {last}. {t}", a, b, step, last, t = says))
 }
 fn small(cx: &Cx, e: &Expr, most: i64) -> R<i64> {
@@ -156,14 +188,15 @@ pub fn show_blocks(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn show_sum(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(60_000)?;
-    let (x, y) = (small(cx, &a[0], 99)?, small(cx, &a[1], 99)?);
-    Ok(Out::Done(blocks_sum(x, y, a[2].as_i64().unwrap_or(3)).done()))
+    let (x, y) = (small(cx, &a[0], 999)?, small(cx, &a[1], 999)?);
+    if x + y > 999 { return cx.refuse(No::Unsupported, say!("Together that is {n}, and the blocks go up to 999. Written below each other it works: {x} + {y} in columns", n = x + y, x, y)) }
+    Ok(Out::Done(blocks_sum(x, y, a[2].as_i64().unwrap_or(9)).done()))
 }
 pub fn show_less(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(60_000)?;
-    let (x, y) = (small(cx, &a[0], 99)?, small(cx, &a[1], 99)?);
+    let (x, y) = (small(cx, &a[0], 999)?, small(cx, &a[1], 999)?);
     if y > x { return cx.refuse(No::Input, say!("From {x} blocks {y} cannot be taken away. A number line shows it: {x} - {y} on a number line", x, y)) }
-    Ok(Out::Done(blocks_less(x, y, a[2].as_i64().unwrap_or(3)).done()))
+    Ok(Out::Done(blocks_less(x, y, a[2].as_i64().unwrap_or(9)).done()))
 }
 
 // ---------- rows and columns ----------
@@ -184,6 +217,88 @@ pub fn show_array(cx: &mut Cx, a: &[Expr]) -> R {
     let of = |e: &Expr| e.as_i64().filter(|n| (1..=20).contains(n));
     let (Some(r), Some(c)) = (of(&a[0]), of(&a[1])) else { return cx.refuse(No::Unsupported, "Rows and columns go from 1 to 20 each. Larger products are drawn as an area: area model 23 x 47") };
     Ok(Out::Done(array(r, c).done()))
+}
+
+// ---------- counters with a sign, and equal groups ----------
+/// `3 + -5`, `-4 + 2`, `3 - 5` as {3, -5}
+pub fn signed(t: &str) -> Option<Expr> {
+    let t: String = fold(t.trim()).replace('−', "-").replace(['(', ')'], "").split_whitespace().collect();
+    let k = t.char_indices().skip(1).find(|(k, c)| matches!(c, '+' | '-') && t.as_bytes()[k - 1].is_ascii_digit())?.0;
+    let (a, b) = (t[..k].parse::<i64>().ok()?, t[k + 1..].parse::<i64>().ok()?);
+    let e = ints(&[a, if t.as_bytes()[k] == b'-' { -b } else { b }]);
+    (is_signed(&e) && (a < 0 || b < 0 || t.as_bytes()[k] == b'-')).then_some(e)
+}
+pub fn is_signed(e: &Expr) -> bool {
+    whole::<2>(e).is_some_and(|v| v.iter().all(|x| x.abs() <= 20))
+}
+pub fn said_signed(e: &Expr) -> String {
+    whole::<2>(e).map_or(e.to_string(), |[a, b]| if b < 0 { format!("{a} + ({b})") } else { format!("{a} + {b}") })
+}
+/// Discs with + and rings with -; a + and a - above each other are 0 and are framed.
+pub fn charges(a: i64, b: i64) -> Picture {
+    let up = a.max(0) + b.max(0);
+    let down = -(a.min(0) + b.min(0));
+    let (wide, pairs) = (up.max(down).max(10), up.min(down));
+    let c = 96.0 / wide as f64;
+    let r = (c * 0.38).min(3.6);
+    let gap = r * 2.6;
+    let top = 2.0 * gap + 9.0;
+    let mut p = Picture::new([0.0, 100.0], [0.0, top]);
+    let x = |k: i64| 2.0 + (k as f64 + 0.5) * c;
+    let bar = |p: Picture, q: P| p.line([[q[0] - r * 0.5, q[1]], [q[0] + r * 0.5, q[1]]], "ink", 1.5);
+    for k in 0..up { let q = [x(k), top - 1.0 - gap * 0.5]; p = bar(p.disc(q, r, "tint1").circle(q, r, "ink", 1.0).name("plus", k as usize + 1, "A counter worth 1"), q).line([[q[0], q[1] - r * 0.5], [q[0], q[1] + r * 0.5]], "ink", 1.5); }
+    for k in 0..down { let q = [x(k), top - 1.0 - gap * 1.5]; p = bar(p.circle(q, r, "ink", 2.0).name("minus", k as usize + 1, "A counter worth -1"), q); }
+    for k in 0..pairs { p = p.frame([x(k) - c * 0.46, top - 1.0 - gap * 2.0], [x(k) + c * 0.46, top - 0.8], 1.0); }
+    let sum = if b < 0 { format!("{a} + ({b}) = {}", a + b) } else { format!("{a} + {b} = {}", a + b) };
+    let t = if pairs > 0 { format!("{sum}, because {} of + and - {} 0", many(pairs, "pair"), if pairs == 1 { "is" } else { "are" }) } else { sum };
+    p.text([50.0, 1.5], t.clone(), "ink", 0).dial("first number", a, [-20, 20], &[("#", list(vec![v_(), int(b)]))]).dial("second number", b, [-20, 20], &[("#", list(vec![int(a), v_()]))]).say(say!("Counters worth 1 and -1: {t}", t))
+}
+pub fn show_charges(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.spend(20_000)?;
+    let Some([x, y]) = whole::<2>(&a[0]) else { return cx.refuse(No::Input, "This needs two whole numbers") };
+    if y < 0 { cx.note(say!("{x} + ({y}) is the same as {x} - {n}", x, y, n = -y)) }
+    Ok(Out::Done(charges(x, y).done()))
+}
+/// n counters in rows of b, one row for each group; what is left over is drawn as rings.
+pub fn shared(n: i64, b: i64) -> Picture {
+    let rows = ((n + b - 1) / b).max(1);
+    let c = (96.0 / b as f64).min(6.0);
+    let high = c * 1.25;
+    let top = rows as f64 * high + 7.0;
+    let left = 50.0 - c * b as f64 / 2.0;
+    let mut p = Picture::new([0.0, 100.0], [0.0, top]);
+    for k in 0..n {
+        let (j, i) = (k / b, k % b);
+        let q = [left + (i as f64 + 0.5) * c, top - (j as f64 + 0.5) * high];
+        p = if j < n / b { p.disc(q, c * 0.36, "series1").name("counter", k as usize + 1, say!("Group {j}", j = j + 1)) } else { p.circle(q, c * 0.36, "series2", 2.5).name("counter", k as usize + 1, "Left over") };
+    }
+    for j in 0..n / b { let y = top - j as f64 * high; p = p.frame([left, y - high * 0.94], [left + c * b as f64, y - high * 0.06], 1.0); }
+    let t = shared_text(n, b);
+    p.text([50.0, 1.5], t.clone(), "ink", 0).dial("counters", n, [0, 60.max(n)], &[("#", v_())]).dial("in each group", b, [1, 12.max(b)], &[("#2", v_())]).say(say!("Counters in equal groups: {t}", t))
+}
+pub fn shared_text(n: i64, b: i64) -> String {
+    format!("{n} : {b} = {}{}", n / b, if n % b > 0 { format!(", {} left over", n % b) } else { String::new() })
+}
+pub fn show_shared(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.spend(40_000)?;
+    if a[1].is_int(0) { return cx.refuse(No::Undefined, "Nothing can be divided by 0: groups of nothing never use the counters up") }
+    let (Some(n), Some(b)) = (a[0].as_i64().filter(|n| (0..=120).contains(n)), a[1].as_i64().filter(|b| (1..=20).contains(b))) else { return cx.refuse(No::Unsupported, "Up to 120 counters are drawn, in groups of 1 to 20. Long division does larger numbers") };
+    Ok(Out::Done(shared(n, b).done()))
+}
+
+// ---------- the chart of places ----------
+/// Each digit under the name of its place.
+pub fn chart(cx: &mut Cx, a: &[Expr]) -> R {
+    let own = a[0].as_rat().filter(|r| !r.is_neg()).and_then(|r| (0..=3u32).find_map(|k| { let x = &r * &quod_num::Rat::from(10i64.pow(k)); if x.is_int() { x.num().to_i64() } else { None }.map(|n| (n, k)) })).filter(|(n, k)| *n < 1_000_000_000 * 10i64.pow(*k));
+    let Some((n, k)) = own else { return cx.refuse(No::Unsupported, "The chart of places takes a number from 0 on, below a thousand million and with at most three places behind the point") };
+    const NAMES: [&str; 12] = ["Thousandths", "Hundredths", "Tenths", "Ones", "Tens", "Hundreds", "Thousands", "Ten thousands", "Hundred thousands", "Millions", "Ten millions", "Hundred millions"];
+    let long = n.to_string().len().max(k as usize + 1);
+    let bold = |t: &str| call("Style", vec![Expr::str(t), Expr::sym("Bold")]);
+    let v: Vec<i64> = (0..long).rev().map(|j| n / 10i64.pow(j as u32) % 10).collect();
+    let head = list((0..long).rev().map(|j| bold(NAMES[3 - k as usize + j])).collect());
+    if k > 0 { cx.note("The point stands behind the ones") }
+    let rule = |a: &str, b: &str| call("Rule", vec![Expr::sym(a), Expr::sym(b)]);
+    Ok(Out::Done(call("Grid", vec![list(vec![head, ints(&v)]), rule("Frame", "All"), rule("Alignment", "Center")])))
 }
 
 // ---------- tallies, bonds, the hundred square ----------

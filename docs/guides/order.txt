@@ -13,6 +13,7 @@ functions
 strings
 calculus
 equations
+ideals
 matrices
 logic
 domains
@@ -30,17 +31,22 @@ practice
 lessons
 tiles
 numerals
+numberfields
 geometry
+groups
 constructions
 regions
 curves
 vectors
+tensors
 units
 mechanics
+motionlaws
 engineering
 statistics
 tests
 trials
+belief
 series
 fits
 models
@@ -61,6 +67,7 @@ solutions
 nature
 networks
 worlds
+automata
 
 # Every day
 home
@@ -78,6 +85,7 @@ colours
 images
 sound
 chance
+counting
 games
 
 # The world

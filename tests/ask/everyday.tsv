@@ -1044,7 +1044,7 @@ confidence interval mean 50 sd 5 n 30	48.1 & 51.9 || 48.2 & 51.8
 A bag has 4 red, 5 blue and 3 green marbles. What is the chance of drawing two blue ones without putting the first back?	5/33
 if a machine works today it works tomorrow with 90%, if broken it is repaired with 60%, how often does it work in the long run	6/7
 gambler has 3 dollars, bets 1 dollar at even odds until 10 or broke, chance to win	30%
-random walk simulation	refuse
+random walk simulation	picture
 ## prices
 100 usd in eur	refuse
 euro to dollar	refuse
@@ -1672,6 +1672,12 @@ matlab file.mat	refuse
 rule 30	picture
 game of life glider	picture
 sort 5 2 9 1 with quicksort	1 & 2 & 5 & 9
+conway's game of life	picture
+langton's ant	picture
+how does bubble sort work	steps
+smallest machine for (ab)*	picture
+sieve of eratosthenes up to 50	picture
+busy beaver 5	4098 & 47176870 || 47,176,870
 ## practice
 practice problems for quadratic equations	Quadratic equations & 10.
 ten fraction exercises with answers	Fractions & Answers to sheet 1
@@ -1692,8 +1698,48 @@ practice telling the time	refuse
 a(n) = a(n-1) + a(n-2), a(0) = 0, a(1) = 1	Fibonacci || 1/2 & 5 || 5^(1/2)
 partitions of 5	7 || {5} & {4, 1} & {2, 2, 1}
 derangements of 4	9
+how many ways can 5 people sit in a row if 2 of them must sit together	48
+how many ways to change a dollar	292
+how many ways to make change for 50 cents	49
+young tableaux of shape 4,2,1	35
+recurrence for 2, 6, 18, 54	a[n] = 3*a[n - 1]
+how many handshakes among 7 people	21
+12 kids in teams of 5 how many teams are possible	792
+how many ways to climb 6 stairs 1, 2 or 3 at a time	24
+largest amount you can't make with 5 and 7	23
+how many outfits from 5 shirts 4 pants and 2 hats	40
+how many 3 letter words can i make from 26 letters	17576
+6 letter words from 4 letters	4096
+committee of 3 from 5 men and 4 women with at least one woman	74
+5 letter passwords from 26 letters without repeating	7893600
+5 letter passwords from 26 letters	11881376
+how many ways to arrange MISSISSIPPI	34650
+how many ways to arrange the letters in LEVEL	30
+how many ways to choose 3 books from 10	120
 ## numberfields
 3x + 5y = 1 in integers	2 & -1 || -3 & 2
+x^2 - 61 y^2 = 1	1766319049 & 226153980
+integer solutions of 4x + 6y = 7	no
+write 65 as a sum of two squares	2 ways & 65
+largest number that cannot be made with 6, 9 and 20	43
+class number of Q(sqrt(-23))	3
+which formula gives 2.4048	guess & Bessel
+factor 5 in the gaussian integers	2 & i
+points on y^2 = x^3 - x + 1 modulo 101	100
+add (1, 1) and (0, 1) on y^2 = x^3 - x + 1	-1 & -1
+is 157 a congruent number	conjecture
+## tensors
+quaternion for 90 degrees about z	0.7071 || Sqrt[2]/2 || √2/2
+rotate (1, 0, 0) by 90 degrees about the z axis	0 & 1 & 0
+multiply the quaternions (1, 2, 3, 4) and (5, 6, 7, 8)	-60 & 12 & 30 & 24
+euler angles of the quaternion (0.5, 0.5, 0.5, 0.5)	90 & 0
+curvature of a circle of radius 5	1/5 || 0.2
+radius of curvature of x^2 at 1	5.59
+gaussian curvature of a sphere of radius 2	1/4 || 0.25
+christoffel symbols of the sphere	Sin
+ricci scalar of the schwarzschild metric	0
+is ds^2 = dr^2 + r^2 dtheta^2 flat	yes
+draw the osculating circle of x^2 at 1	picture
 ## worlds
 simulate a pendulum	30 & 9.81
 orbit simulation	planet around the Sun
@@ -1771,6 +1817,39 @@ number line from 0 to 10	picture
 short division 96 / 4	picture
 part part whole for 12 with 5	picture
 how do I do 784 divided by 7 on paper	112
+## belief
+coin with 7 heads of 10, uniform prior	0.39 & 0.89 & uniform || 39 & 89.1 & equally likely
+how sure is it that A is better than B, 12 of 100 against 18 of 110	81.1% || 0.811
+probability that B beats A: 200 of 5000 vs 250 of 5000	99.21%
+bag A has 3 red 1 blue, bag B has 1 red 3 blue. A red marble is drawn. Which bag is it from?	3/4 || 0.75
+two positive tests, prevalence 1%, sensitivity 90%, specificity 91%	100/199
+P(A) = 0.01, P(B|A) = 0.9, P(B|not A) = 0.05	2/13
+bayes factor for 7 heads in 10 flips	165/128 || 1.289
+german tank problem 4 seen, largest 60	159 & 75
+rule of succession for 7 of 10	2/3
+prior 100 ± 15, measured 120 ± 5	118
+what is a credible interval	95%
+posterior for likelihood p^7 (1-p)^3, p from 0 to 1	0.3903 & 0.8907
+20% of emails are spam. 50% of spam contains "free", 5% of other emails do. An email contains "free". How likely is it spam?	5/7
+3 accidents in 5 years, chance of none next year	48.2%
+am I sick if my test is positive	three numbers & doctor
+## motionlaws
+equations of a double pendulum	Derivative[2][theta1] & Derivative[2][theta2]
+equation of motion of a pendulum	g Sin[theta[t]] || g sin
+lagrangian of a pendulum	m & l & g & cos || Cos
+lagrangian of a bead on a turning hoop	R & w
+modes of two coupled masses	2 kc
+hamiltonian of a mass on a spring	px^2 & k x^2
+L = m x'^2/2 - k x^2/2	Derivative[2][x][t] & k*x[t]
+conserved quantities of a planet	energy & momentum
+equilibrium points of a pendulum	stable & not stable
+simulate a double pendulum	θ1 115° & 15.58 J
+draw a double pendulum	picture
+atwood machine 3 kg and 2 kg	1.96133 m/s^2 & 23.53596 N
+tension in the rod of a pendulum	l*m*Derivative[1][theta][t]^2 & g*m*Cos[theta[t]]
+degrees of freedom of a double pendulum	2
+what is a lagrangian	T - V
+modes of masses 1, 1 with springs 100, 50, 100	1.59155 Hz & 2.25079 Hz
 ## beyond
 weather in berlin	refuse
 will it rain tomorrow	refuse
@@ -1786,3 +1865,38 @@ photograph of an exercise	refuse
 air quality in delhi	refuse
 solar storm today	refuse
 lottery numbers next week	refuse
+## groups
+how many times do i repeat R U R' U' until the cube is solved again	6
+how many perfect shuffles until a deck of 52 cards is back in order	8
+how many out shuffles for a deck of 32 cards	5
+how many necklaces with 5 beads and 2 colours	8
+how many bracelets can be made from 3 red and 4 blue beads	4
+in how many different ways can the faces of a cube be painted with 3 colors	57
+how many swaps to sort 5 3 4 1 2	4
+how many adjacent swaps to sort 5 4 3 2 1	10
+write (1 2 3)(2 3 4) as disjoint cycles	(1 3)(2 4)
+order of the permutation (1 3 2)(4 5)	6
+is (1 3 2)(4 5) even or odd	odd
+undo the cube moves R U F2	F2 U' R'
+how many subgroups does S4 have	30
+is A4 abelian	False || not abelian || No
+is D4 isomorphic to Q8	No
+how many elements does S5 have	120
+how many groups of order 8 are there	5
+are the integers a group under multiplication	No
+is Z5 cyclic	True || Yes
+how many conjugacy classes does S5 have	7
+## ideals
+if x + y = 7 and xy = 10 what is x^2 + y^2	29
+x + 1/x = 4, find x^2 + 1/x^2	14
+if x - 1/x = 3 what is x^2 + 1/x^2	11
+a + b = 3, ab = 1, find a^3 + b^3	18
+if x + y = 6 and xy = 3 what is 1/x + 1/y	2
+if x + y = 5 what is x y	refuse
+eliminate the parameter x = t^2, y = t^3	x^3 & y^2
+cartesian equation of x = 3 cos t, y = 2 sin t	x^2 & y^2 & 36 || 1
+how many solutions does x^2 + y^2 = 4, xy = 1 have	4
+is x^2 - y^2 in the ideal generated by x - y	Yes
+groebner basis of x^2 + y^2 - 1, x - y	2 y^2 || 2*y^2
+x + y = 5 and x y = 6	3 & 2
+x^2 + y^2 where x + y = 5 and x y = 6	13

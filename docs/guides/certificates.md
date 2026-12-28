@@ -81,6 +81,27 @@ A sum is shown for the first number, and then from each number to the next.
 - LimitCertificate
 - SumCertificate
 
+## Solutions of equations
+
+```ask
+solve x + y = 3 and x - y = 1 with proof
+```
+
+Putting the numbers in shows that they fit. The file shows the other half, too: nothing else fits.
+
+- SolutionCertificate
+- SolutionClaimCertificate
+
+## Statements that are always true
+
+```ask
+proof that p -> q is equivalent to not q -> not p
+```
+
+A truth table with its reasons: every letter is true or false, and the file goes through all cases. It takes up to 6 letters.
+
+- TautologyCertificate
+
 ## Money, chance and means
 
 ```ask

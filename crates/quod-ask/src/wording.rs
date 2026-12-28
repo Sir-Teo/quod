@@ -76,6 +76,8 @@ fn under(t: &str) -> Option<(String, String)> {
         let from = k + 1 + t[k + 1..].len() - t[k + 1..].trim_start().len();
         let d = &t[from..];
         let n = d.bytes().take_while(|c| c.is_ascii_digit()).count();
+        // 3.2e5/4e-3 is over 0.004: this e writes a power of ten
+        if d[n..].strip_prefix('e').is_some_and(|r| r.strip_prefix(['+', '-']).unwrap_or(r).starts_with(|c: char| c.is_ascii_digit())) { return None }
         // Letters with their powers, tight behind the number
         let mut end = n;
         while let Some(c) = d.as_bytes().get(end) {

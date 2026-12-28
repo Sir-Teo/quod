@@ -9813,6 +9813,552 @@ primeWhole220 im (prime na) primeWhole219
 primeWhole221 ge mb primeWhole220
 primeWhole222 ge ma primeWhole221
 primeWhole ge na primeWhole222
+
+# lemma powSign: (all na (=> (Nat na) (| (= (^ -1 na) 1) (= (^ -1 na) -1))))
+powSign1 as (Nat na)
+powSign2 ri (^ -1 0) 1
+powSign3 sp orLeft (= (^ -1 0) 1) (= (^ -1 0) -1)
+powSign4 mp powSign3 powSign2
+powSign5 as (Nat ka)
+powSign6 as (| (= (^ -1 ka) 1) (= (^ -1 ka) -1))
+powSign7 sp powNext -1 ka
+powSign8 mp powSign7 powSign5
+powSign9 as (= (^ -1 ka) 1)
+powSign10 sp natNext 0
+powSign11 mp powSign10 natZero
+powSign12 ri (+ 0 1) 1
+powSign13 rw (fun ua (Nat ua)) powSign12 powSign11
+powSign14 ri (^ -1 (+ ka 1)) (- (+ -1 (* 1 (- (^ -1 (+ ka 1)) (- (^ -1 ka))))) (- (^ -1 ka) 1))
+powSign15 rw (fun ua (= (^ -1 (+ ka 1)) (- (+ -1 (* 1 (- ua (- (^ -1 ka))))) (- (^ -1 ka) 1)))) powSign8 powSign14
+powSign16 rw (fun ua (= (^ -1 (+ ka 1)) (- (+ -1 (* 1 (- (- (^ -1 ka)) (- (^ -1 ka))))) (- ua 1)))) powSign9 powSign15
+powSign17 ri (- (+ -1 (* 1 (- (- (^ -1 ka)) (- (^ -1 ka))))) (- 1 1)) -1
+powSign18 rw (fun ua (= (^ -1 (+ ka 1)) ua)) powSign17 powSign16
+powSign19 sp orRight (= (^ -1 (+ ka 1)) 1) (= (^ -1 (+ ka 1)) -1)
+powSign20 mp powSign19 powSign18
+powSign21 im (= (^ -1 ka) 1) powSign20
+powSign22 as (= (^ -1 ka) -1)
+powSign23 ri (^ -1 (+ ka 1)) (- (+ 1 (* 1 (- (^ -1 (+ ka 1)) (- (^ -1 ka))))) (- (^ -1 ka) -1))
+powSign24 rw (fun ua (= (^ -1 (+ ka 1)) (- (+ 1 (* 1 (- ua (- (^ -1 ka))))) (- (^ -1 ka) -1)))) powSign8 powSign23
+powSign25 rw (fun ua (= (^ -1 (+ ka 1)) (- (+ 1 (* 1 (- (- (^ -1 ka)) (- (^ -1 ka))))) (- ua -1)))) powSign22 powSign24
+powSign26 ri (- (+ 1 (* 1 (- (- (^ -1 ka)) (- (^ -1 ka))))) (- -1 -1)) 1
+powSign27 rw (fun ua (= (^ -1 (+ ka 1)) ua)) powSign26 powSign25
+powSign28 sp orLeft (= (^ -1 (+ ka 1)) 1) (= (^ -1 (+ ka 1)) -1)
+powSign29 mp powSign28 powSign27
+powSign30 im (= (^ -1 ka) -1) powSign29
+powSign31 sp orCases (= (^ -1 ka) 1) (= (^ -1 ka) -1) (| (= (^ -1 (+ ka 1)) 1) (= (^ -1 (+ ka 1)) -1))
+powSign32 mp powSign31 powSign6 powSign21 powSign30
+powSign33 im (| (= (^ -1 ka) 1) (= (^ -1 ka) -1)) powSign32
+powSign34 im (Nat ka) powSign33
+powSign35 ge ka powSign34
+powSign36 sp induct (fun ua (| (= (^ -1 ua) 1) (= (^ -1 ua) -1)))
+powSign37 mp powSign36 powSign4 powSign35
+powSign38 sp powSign37 na
+powSign39 mp powSign38 powSign1
+powSign40 im (Nat na) powSign39
+powSign ge na powSign40
+
+# lemma onePow: (all na (=> (Nat na) (= (^ 1 na) 1)))
+onePow1 as (Nat na)
+onePow2 ri (^ 1 0) 1
+onePow3 as (Nat ka)
+onePow4 as (= (^ 1 ka) 1)
+onePow5 sp powNext 1 ka
+onePow6 mp onePow5 onePow3
+onePow7 sp natNext 0
+onePow8 mp onePow7 natZero
+onePow9 ri (+ 0 1) 1
+onePow10 rw (fun ua (Nat ua)) onePow9 onePow8
+onePow11 ri (^ 1 (+ ka 1)) (+ 1 (* 1 (- (^ 1 (+ ka 1)) (* 1 (^ 1 ka)))) (* 1 (- (^ 1 ka) 1)))
+onePow12 rw (fun ua (= (^ 1 (+ ka 1)) (+ 1 (* 1 (- ua (* 1 (^ 1 ka)))) (* 1 (- (^ 1 ka) 1))))) onePow6 onePow11
+onePow13 rw (fun ua (= (^ 1 (+ ka 1)) (+ 1 (* 1 (- (* 1 (^ 1 ka)) (* 1 (^ 1 ka)))) (* 1 (- ua 1))))) onePow4 onePow12
+onePow14 ri (+ 1 (* 1 (- (* 1 (^ 1 ka)) (* 1 (^ 1 ka)))) (* 1 (- 1 1))) 1
+onePow15 rw (fun ua (= (^ 1 (+ ka 1)) ua)) onePow14 onePow13
+onePow16 im (= (^ 1 ka) 1) onePow15
+onePow17 im (Nat ka) onePow16
+onePow18 ge ka onePow17
+onePow19 sp induct (fun ua (= (^ 1 ua) 1))
+onePow20 mp onePow19 onePow2 onePow18
+onePow21 sp onePow20 na
+onePow22 mp onePow21 onePow1
+onePow23 im (Nat na) onePow22
+onePow ge na onePow23
+
+# lemma signEven: (all na (=> (Nat na) (= (^ -1 (* 2 na)) 1)))
+signEven1 as (Nat na)
+signEven2 sp natNext 0
+signEven3 mp signEven2 natZero
+signEven4 ri (+ 0 1) 1
+signEven5 rw (fun ua (Nat ua)) signEven4 signEven3
+signEven6 sp natAdd 1 1
+signEven7 mp signEven6 signEven5 signEven5
+signEven8 ri (+ 1 1) 2
+signEven9 rw (fun ua (Nat ua)) signEven8 signEven7
+signEven10 sp powMul -1 2 na
+signEven11 mp signEven10 signEven9 signEven1
+signEven12 ri (^ -1 2) 1
+signEven13 rw (fun ua (= (^ -1 (* 2 na)) (^ ua na))) signEven12 signEven11
+signEven14 sp onePow na
+signEven15 mp signEven14 signEven1
+signEven16 rw (fun ua (= (^ -1 (* 2 na)) ua)) signEven15 signEven13
+signEven17 im (Nat na) signEven16
+signEven ge na signEven17
+
+# lemma signOdd: (all na (=> (Nat na) (= (^ -1 (+ (* 2 na) 1)) -1)))
+signOdd1 as (Nat na)
+signOdd2 sp natNext 0
+signOdd3 mp signOdd2 natZero
+signOdd4 ri (+ 0 1) 1
+signOdd5 rw (fun ua (Nat ua)) signOdd4 signOdd3
+signOdd6 sp natAdd 1 1
+signOdd7 mp signOdd6 signOdd5 signOdd5
+signOdd8 ri (+ 1 1) 2
+signOdd9 rw (fun ua (Nat ua)) signOdd8 signOdd7
+signOdd10 sp natMul 2 na
+signOdd11 mp signOdd10 signOdd9 signOdd1
+signOdd12 sp powNext -1 (* 2 na)
+signOdd13 mp signOdd12 signOdd11
+signOdd14 sp signEven na
+signOdd15 mp signOdd14 signOdd1
+signOdd16 sp natWhole 2
+signOdd17 mp signOdd16 signOdd9
+signOdd18 ri (^ -1 (+ (* 2 na) 1)) (- (+ -1 (* 1 (- (^ -1 (+ (* 2 na) 1)) (- (^ -1 (* 2 na)))))) (- (^ -1 (* 2 na)) 1))
+signOdd19 rw (fun ua (= (^ -1 (+ (* 2 na) 1)) (- (+ -1 (* 1 (- ua (- (^ -1 (* 2 na)))))) (- (^ -1 (* 2 na)) 1)))) signOdd13 signOdd18
+signOdd20 rw (fun ua (= (^ -1 (+ (* 2 na) 1)) (- (+ -1 (* 1 (- (- (^ -1 (* 2 na))) (- (^ -1 (* 2 na)))))) (- ua 1)))) signOdd15 signOdd19
+signOdd21 ri (- (+ -1 (* 1 (- (- (^ -1 (* 2 na))) (- (^ -1 (* 2 na)))))) (- 1 1)) -1
+signOdd22 rw (fun ua (= (^ -1 (+ (* 2 na) 1)) ua)) signOdd21 signOdd20
+signOdd23 im (Nat na) signOdd22
+signOdd ge na signOdd23
+
+# lemma fallTwo: (all na (=> (Nat na) (<= 0 (* na (- na 1)))))
+fallTwo1 as (Nat na)
+fallTwo2 sp natCases na
+fallTwo3 mp fallTwo2 fallTwo1
+fallTwo4 as (= na 0)
+fallTwo5 ri (* na (- na 1)) (+ 0 (* (+ -1 na) (- na 0)))
+fallTwo6 rw (fun ua (= (* na (- na 1)) (+ 0 (* (+ -1 na) (- ua 0))))) fallTwo4 fallTwo5
+fallTwo7 ri (+ 0 (* (+ -1 na) (- 0 0))) 0
+fallTwo8 rw (fun ua (= (* na (- na 1)) ua)) fallTwo7 fallTwo6
+fallTwo9 sp zeroNn (* na (- na 1))
+fallTwo10 mp fallTwo9 fallTwo8
+fallTwo11 im (= na 0) fallTwo10
+fallTwo12 as (some ua (& (Nat ua) (= na (+ ua 1))))
+fallTwo13 as (& (Nat ka) (= na (+ ka 1)))
+fallTwo14 sp andLeft (Nat ka) (= na (+ ka 1))
+fallTwo15 mp fallTwo14 fallTwo13
+fallTwo16 sp andRight (Nat ka) (= na (+ ka 1))
+fallTwo17 mp fallTwo16 fallTwo13
+fallTwo18 sp natNext ka
+fallTwo19 mp fallTwo18 fallTwo15
+fallTwo20 sp natNn (+ ka 1)
+fallTwo21 mp fallTwo20 fallTwo19
+fallTwo22 sp natNn ka
+fallTwo23 mp fallTwo22 fallTwo15
+fallTwo24 sp nnMul (+ ka 1) ka
+fallTwo25 mp fallTwo24 fallTwo21 fallTwo23
+fallTwo26 ri (* (+ ka 1) ka) (* (+ ka 1) (- (+ ka 1) 1))
+fallTwo27 rw (fun ua (<= 0 ua)) fallTwo26 fallTwo25
+fallTwo28 rf na
+fallTwo29 rw (fun ua (= ua na)) fallTwo17 fallTwo28
+fallTwo30 rw (fun ua (<= 0 (* ua (- ua 1)))) fallTwo29 fallTwo27
+fallTwo31 im (& (Nat ka) (= na (+ ka 1))) fallTwo30
+fallTwo32 ge ka fallTwo31
+fallTwo33 sp someUse (fun ua (& (Nat ua) (= na (+ ua 1)))) (<= 0 (* na (- na 1)))
+fallTwo34 mp fallTwo33 fallTwo12 fallTwo32
+fallTwo35 im (some ua (& (Nat ua) (= na (+ ua 1)))) fallTwo34
+fallTwo36 sp orCases (= na 0) (some ua (& (Nat ua) (= na (+ ua 1)))) (<= 0 (* na (- na 1)))
+fallTwo37 mp fallTwo36 fallTwo3 fallTwo11 fallTwo35
+fallTwo38 im (Nat na) fallTwo37
+fallTwo ge na fallTwo38
+
+# lemma fallThree: (all na (=> (Nat na) (<= 0 (* na (- na 1) (- na 2)))))
+fallThree1 as (Nat na)
+fallThree2 sp natCases na
+fallThree3 mp fallThree2 fallThree1
+fallThree4 as (= na 0)
+fallThree5 ri (* na (- na 1) (- na 2)) (+ 0 (* (+ (- 2 (* 3 na)) (^ na 2)) (- na 0)))
+fallThree6 rw (fun ua (= (* na (- na 1) (- na 2)) (+ 0 (* (+ (- 2 (* 3 na)) (^ na 2)) (- ua 0))))) fallThree4 fallThree5
+fallThree7 ri (+ 0 (* (+ (- 2 (* 3 na)) (^ na 2)) (- 0 0))) 0
+fallThree8 rw (fun ua (= (* na (- na 1) (- na 2)) ua)) fallThree7 fallThree6
+fallThree9 sp zeroNn (* na (- na 1) (- na 2))
+fallThree10 mp fallThree9 fallThree8
+fallThree11 im (= na 0) fallThree10
+fallThree12 as (some ua (& (Nat ua) (= na (+ ua 1))))
+fallThree13 as (& (Nat ka) (= na (+ ka 1)))
+fallThree14 sp andLeft (Nat ka) (= na (+ ka 1))
+fallThree15 mp fallThree14 fallThree13
+fallThree16 sp andRight (Nat ka) (= na (+ ka 1))
+fallThree17 mp fallThree16 fallThree13
+fallThree18 sp natNext ka
+fallThree19 mp fallThree18 fallThree15
+fallThree20 sp natNn (+ ka 1)
+fallThree21 mp fallThree20 fallThree19
+fallThree22 sp fallTwo ka
+fallThree23 mp fallThree22 fallThree15
+fallThree24 sp nnMul (+ ka 1) (* ka (- ka 1))
+fallThree25 mp fallThree24 fallThree21 fallThree23
+fallThree26 ri (* (+ ka 1) (* ka (- ka 1))) (* (+ ka 1) (- (+ ka 1) 1) (- (+ ka 1) 2))
+fallThree27 rw (fun ua (<= 0 ua)) fallThree26 fallThree25
+fallThree28 rf na
+fallThree29 rw (fun ua (= ua na)) fallThree17 fallThree28
+fallThree30 rw (fun ua (<= 0 (* ua (- ua 1) (- ua 2)))) fallThree29 fallThree27
+fallThree31 im (& (Nat ka) (= na (+ ka 1))) fallThree30
+fallThree32 ge ka fallThree31
+fallThree33 sp someUse (fun ua (& (Nat ua) (= na (+ ua 1)))) (<= 0 (* na (- na 1) (- na 2)))
+fallThree34 mp fallThree33 fallThree12 fallThree32
+fallThree35 im (some ua (& (Nat ua) (= na (+ ua 1)))) fallThree34
+fallThree36 sp orCases (= na 0) (some ua (& (Nat ua) (= na (+ ua 1)))) (<= 0 (* na (- na 1) (- na 2)))
+fallThree37 mp fallThree36 fallThree3 fallThree11 fallThree35
+fallThree38 im (Nat na) fallThree37
+fallThree ge na fallThree38
+
+# lemma powTwo: (all xa (all na (=> (<= 0 (- xa 2)) (=> (Nat na) (<= 0 (- (^ xa na) (+ (* 1/2 na na) (* 1/2 na) 1)))))))
+powTwo1 as (<= 0 (- xa 2))
+powTwo2 as (Nat na)
+powTwo3 ri 0 (- (^ xa 0) (+ (* 1/2 0 0) (* 1/2 0) 1))
+powTwo4 rw (fun ua (<= 0 ua)) powTwo3 nnZero
+powTwo5 li 2
+powTwo6 sp posNn 2
+powTwo7 mp powTwo6 powTwo5
+powTwo8 ri 2 (- 2 0)
+powTwo9 rw (fun ua (<= 0 ua)) powTwo8 powTwo7
+powTwo10 ri (- 2 0) 2
+powTwo11 rw (fun ua (<= 0 ua)) powTwo10 powTwo9
+powTwo12 sp nnAdd (- xa 2) 2
+powTwo13 mp powTwo12 powTwo1 powTwo11
+powTwo14 ri (+ (- xa 2) 2) xa
+powTwo15 rw (fun ua (<= 0 ua)) powTwo14 powTwo13
+powTwo16 as (Nat ka)
+powTwo17 as (<= 0 (- (^ xa ka) (+ (* 1/2 ka ka) (* 1/2 ka) 1)))
+powTwo18 sp nnPow xa ka
+powTwo19 mp powTwo18 powTwo15 powTwo16
+powTwo20 sp nnMul (- xa 2) (^ xa ka)
+powTwo21 mp powTwo20 powTwo1 powTwo19
+powTwo22 sp nnAdd (- (^ xa ka) (+ (* 1/2 ka ka) (* 1/2 ka) 1)) (- (^ xa ka) (+ (* 1/2 ka ka) (* 1/2 ka) 1))
+powTwo23 mp powTwo22 powTwo17 powTwo17
+powTwo24 sp fallTwo ka
+powTwo25 mp powTwo24 powTwo16
+powTwo26 li 1/2
+powTwo27 sp posNn 1/2
+powTwo28 mp powTwo27 powTwo26
+powTwo29 sp nnMul 1/2 (* ka (- ka 1))
+powTwo30 mp powTwo29 powTwo28 powTwo25
+powTwo31 sp nnAdd (* (- xa 2) (^ xa ka)) (+ (- (^ xa ka) (+ (* 1/2 ka ka) (* 1/2 ka) 1)) (- (^ xa ka) (+ (* 1/2 ka ka) (* 1/2 ka) 1)))
+powTwo32 mp powTwo31 powTwo21 powTwo23
+powTwo33 sp nnAdd (+ (* (- xa 2) (^ xa ka)) (+ (- (^ xa ka) (+ (* 1/2 ka ka) (* 1/2 ka) 1)) (- (^ xa ka) (+ (* 1/2 ka ka) (* 1/2 ka) 1)))) (* 1/2 (* ka (- ka 1)))
+powTwo34 mp powTwo33 powTwo32 powTwo30
+powTwo35 ri (+ (* (- xa 2) (^ xa ka)) (+ (- (^ xa ka) (+ (* 1/2 ka ka) (* 1/2 ka) 1)) (- (^ xa ka) (+ (* 1/2 ka ka) (* 1/2 ka) 1))) (* 1/2 (* ka (- ka 1)))) (- (* xa (^ xa ka)) (+ (* 1/2 (+ ka 1) (+ ka 1)) (* 1/2 (+ ka 1)) 1))
+powTwo36 rw (fun ua (<= 0 ua)) powTwo35 powTwo34
+powTwo37 sp powNext xa ka
+powTwo38 mp powTwo37 powTwo16
+powTwo39 rf (^ xa (+ ka 1))
+powTwo40 rw (fun ua (= ua (^ xa (+ ka 1)))) powTwo38 powTwo39
+powTwo41 rw (fun ua (<= 0 (- ua (+ (* 1/2 (+ ka 1) (+ ka 1)) (* 1/2 (+ ka 1)) 1)))) powTwo40 powTwo36
+powTwo42 im (<= 0 (- (^ xa ka) (+ (* 1/2 ka ka) (* 1/2 ka) 1))) powTwo41
+powTwo43 im (Nat ka) powTwo42
+powTwo44 ge ka powTwo43
+powTwo45 sp induct (fun ua (<= 0 (- (^ xa ua) (+ (* 1/2 ua ua) (* 1/2 ua) 1))))
+powTwo46 mp powTwo45 powTwo4 powTwo44
+powTwo47 sp powTwo46 na
+powTwo48 mp powTwo47 powTwo2
+powTwo49 im (Nat na) powTwo48
+powTwo50 im (<= 0 (- xa 2)) powTwo49
+powTwo51 ge na powTwo50
+powTwo ge xa powTwo51
+
+# lemma powThree: (all xa (all na (=> (<= 0 (- xa 2)) (=> (Nat na) (<= 0 (- (^ xa na) (+ (* 1/6 na na na) (* 5/6 na) 1)))))))
+powThree1 as (<= 0 (- xa 2))
+powThree2 as (Nat na)
+powThree3 ri 0 (- (^ xa 0) (+ (* 1/6 0 0 0) (* 5/6 0) 1))
+powThree4 rw (fun ua (<= 0 ua)) powThree3 nnZero
+powThree5 li 2
+powThree6 sp posNn 2
+powThree7 mp powThree6 powThree5
+powThree8 ri 2 (- 2 0)
+powThree9 rw (fun ua (<= 0 ua)) powThree8 powThree7
+powThree10 ri (- 2 0) 2
+powThree11 rw (fun ua (<= 0 ua)) powThree10 powThree9
+powThree12 sp nnAdd (- xa 2) 2
+powThree13 mp powThree12 powThree1 powThree11
+powThree14 ri (+ (- xa 2) 2) xa
+powThree15 rw (fun ua (<= 0 ua)) powThree14 powThree13
+powThree16 as (Nat ka)
+powThree17 as (<= 0 (- (^ xa ka) (+ (* 1/6 ka ka ka) (* 5/6 ka) 1)))
+powThree18 sp nnPow xa ka
+powThree19 mp powThree18 powThree15 powThree16
+powThree20 sp nnMul (- xa 2) (^ xa ka)
+powThree21 mp powThree20 powThree1 powThree19
+powThree22 sp nnAdd (- (^ xa ka) (+ (* 1/6 ka ka ka) (* 5/6 ka) 1)) (- (^ xa ka) (+ (* 1/6 ka ka ka) (* 5/6 ka) 1))
+powThree23 mp powThree22 powThree17 powThree17
+powThree24 sp fallThree ka
+powThree25 mp powThree24 powThree16
+powThree26 li 1/6
+powThree27 sp posNn 1/6
+powThree28 mp powThree27 powThree26
+powThree29 sp nnMul 1/6 (* ka (- ka 1) (- ka 2))
+powThree30 mp powThree29 powThree28 powThree25
+powThree31 sp nnAdd (* (- xa 2) (^ xa ka)) (+ (- (^ xa ka) (+ (* 1/6 ka ka ka) (* 5/6 ka) 1)) (- (^ xa ka) (+ (* 1/6 ka ka ka) (* 5/6 ka) 1)))
+powThree32 mp powThree31 powThree21 powThree23
+powThree33 sp nnAdd (+ (* (- xa 2) (^ xa ka)) (+ (- (^ xa ka) (+ (* 1/6 ka ka ka) (* 5/6 ka) 1)) (- (^ xa ka) (+ (* 1/6 ka ka ka) (* 5/6 ka) 1)))) (* 1/6 (* ka (- ka 1) (- ka 2)))
+powThree34 mp powThree33 powThree32 powThree30
+powThree35 ri (+ (* (- xa 2) (^ xa ka)) (+ (- (^ xa ka) (+ (* 1/6 ka ka ka) (* 5/6 ka) 1)) (- (^ xa ka) (+ (* 1/6 ka ka ka) (* 5/6 ka) 1))) (* 1/6 (* ka (- ka 1) (- ka 2)))) (- (* xa (^ xa ka)) (+ (* 1/6 (+ ka 1) (+ ka 1) (+ ka 1)) (* 5/6 (+ ka 1)) 1))
+powThree36 rw (fun ua (<= 0 ua)) powThree35 powThree34
+powThree37 sp powNext xa ka
+powThree38 mp powThree37 powThree16
+powThree39 rf (^ xa (+ ka 1))
+powThree40 rw (fun ua (= ua (^ xa (+ ka 1)))) powThree38 powThree39
+powThree41 rw (fun ua (<= 0 (- ua (+ (* 1/6 (+ ka 1) (+ ka 1) (+ ka 1)) (* 5/6 (+ ka 1)) 1)))) powThree40 powThree36
+powThree42 im (<= 0 (- (^ xa ka) (+ (* 1/6 ka ka ka) (* 5/6 ka) 1))) powThree41
+powThree43 im (Nat ka) powThree42
+powThree44 ge ka powThree43
+powThree45 sp induct (fun ua (<= 0 (- (^ xa ua) (+ (* 1/6 ua ua ua) (* 5/6 ua) 1))))
+powThree46 mp powThree45 powThree4 powThree44
+powThree47 sp powThree46 na
+powThree48 mp powThree47 powThree2
+powThree49 im (Nat na) powThree48
+powThree50 im (<= 0 (- xa 2)) powThree49
+powThree51 ge na powThree50
+powThree ge xa powThree51
+
+# lemma placeNear: (all xa (=> (Pos xa) (some ub (& (Pos ub) (& (Pos (- xa ub)) (Pos (- 1 ub)))))))
+placeNear1 as (Pos xa)
+placeNear2 li 1
+placeNear3 sp posNn xa
+placeNear4 mp placeNear3 placeNear1
+placeNear5 sp posNnAdd 1 xa
+placeNear6 mp placeNear5 placeNear2 placeNear4
+placeNear7 sp posInv (+ 1 xa)
+placeNear8 mp placeNear7 placeNear6
+placeNear9 sp posMul xa (inv (+ 1 xa))
+placeNear10 mp placeNear9 placeNear1 placeNear8
+placeNear11 sp posReal xa
+placeNear12 mp placeNear11 placeNear1
+placeNear13 sp posReal 1
+placeNear14 mp placeNear13 placeNear2
+placeNear15 sp realNeg 1
+placeNear16 mp placeNear15 placeNear14
+placeNear17 ri (- 1) -1
+placeNear18 rw (fun ua (Real ua)) placeNear17 placeNear16
+placeNear19 sp realAdd 1 xa
+placeNear20 mp placeNear19 placeNear14 placeNear12
+placeNear21 sp posNotZero (+ 1 xa)
+placeNear22 mp placeNear21 placeNear6
+placeNear23 sp realInv (+ 1 xa)
+placeNear24 mp placeNear23 placeNear22 placeNear20
+placeNear25 sp realMul xa (inv (+ 1 xa))
+placeNear26 mp placeNear25 placeNear12 placeNear24
+placeNear27 sp realMul -1 (/ xa (+ 1 xa))
+placeNear28 mp placeNear27 placeNear18 placeNear26
+placeNear29 sp realAdd xa (- (/ xa (+ 1 xa)))
+placeNear30 mp placeNear29 placeNear12 placeNear28
+placeNear31 as (<= 0 (- (- xa (/ xa (+ 1 xa)))))
+placeNear32 sp inverse (+ 1 xa)
+placeNear33 mp placeNear32 placeNear22
+placeNear34 ri (* (+ 1 xa) (- (- xa (/ xa (+ 1 xa))))) (+ (- (^ xa 2)) (* xa (- (/ (+ 1 xa) (+ 1 xa)) 1)))
+placeNear35 rw (fun ua (= (* (+ 1 xa) (- (- xa (/ xa (+ 1 xa))))) (+ (- (^ xa 2)) (* xa (- ua 1))))) placeNear33 placeNear34
+placeNear36 ri (+ (- (^ xa 2)) (* xa (- 1 1))) (- (^ xa 2))
+placeNear37 rw (fun ua (= (* (+ 1 xa) (- (- xa (/ xa (+ 1 xa))))) ua)) placeNear36 placeNear35
+placeNear38 sp posNn (+ 1 xa)
+placeNear39 mp placeNear38 placeNear6
+placeNear40 sp nnMul (+ 1 xa) (- (- xa (/ xa (+ 1 xa))))
+placeNear41 mp placeNear40 placeNear39 placeNear31
+placeNear42 rw (fun ua (<= 0 ua)) placeNear37 placeNear41
+placeNear43 sp posMul xa xa
+placeNear44 mp placeNear43 placeNear1 placeNear1
+placeNear45 sp posNnAdd (* xa xa) (- (^ xa 2))
+placeNear46 mp placeNear45 placeNear44 placeNear42
+placeNear47 ri (- (* xa xa) (^ xa 2)) 0
+placeNear48 rw (fun ua (Pos ua)) placeNear47 placeNear46
+placeNear49 sp clash (Pos 0) False
+placeNear50 mp placeNear49 placeNear48 posZero
+placeNear51 im (<= 0 (- (- xa (/ xa (+ 1 xa))))) placeNear50
+placeNear52 sp posContrary (- xa (/ xa (+ 1 xa)))
+placeNear53 mp placeNear52 placeNear30 placeNear51
+placeNear54 sp realAdd 1 (- (/ xa (+ 1 xa)))
+placeNear55 mp placeNear54 placeNear14 placeNear28
+placeNear56 as (<= 0 (- (- 1 (/ xa (+ 1 xa)))))
+placeNear57 ri (* (+ 1 xa) (- (- 1 (/ xa (+ 1 xa))))) (+ -1 (* xa (- (/ (+ 1 xa) (+ 1 xa)) 1)))
+placeNear58 rw (fun ua (= (* (+ 1 xa) (- (- 1 (/ xa (+ 1 xa))))) (+ -1 (* xa (- ua 1))))) placeNear33 placeNear57
+placeNear59 ri (+ -1 (* xa (- 1 1))) -1
+placeNear60 rw (fun ua (= (* (+ 1 xa) (- (- 1 (/ xa (+ 1 xa))))) ua)) placeNear59 placeNear58
+placeNear61 sp nnMul (+ 1 xa) (- (- 1 (/ xa (+ 1 xa))))
+placeNear62 mp placeNear61 placeNear39 placeNear56
+placeNear63 rw (fun ua (<= 0 ua)) placeNear60 placeNear62
+placeNear64 sp posNnAdd 1 -1
+placeNear65 mp placeNear64 placeNear2 placeNear63
+placeNear66 ri (+ 1 -1) 0
+placeNear67 rw (fun ua (Pos ua)) placeNear66 placeNear65
+placeNear68 mp placeNear49 placeNear67 posZero
+placeNear69 im (<= 0 (- (- 1 (/ xa (+ 1 xa))))) placeNear68
+placeNear70 sp posContrary (- 1 (/ xa (+ 1 xa)))
+placeNear71 mp placeNear70 placeNear55 placeNear69
+placeNear72 sp andMake (Pos (- xa (/ xa (+ 1 xa)))) (Pos (- 1 (/ xa (+ 1 xa))))
+placeNear73 mp placeNear72 placeNear53 placeNear71
+placeNear74 sp andMake (Pos (/ xa (+ 1 xa))) (& (Pos (- xa (/ xa (+ 1 xa)))) (Pos (- 1 (/ xa (+ 1 xa)))))
+placeNear75 mp placeNear74 placeNear10 placeNear73
+placeNear76 sp someMake (fun ub (& (Pos ub) (& (Pos (- xa ub)) (Pos (- 1 ub))))) (/ xa (+ 1 xa))
+placeNear77 mp placeNear76 placeNear75
+placeNear78 im (Pos xa) placeNear77
+placeNear ge xa placeNear78
+
+# lemma aboveOne: (all xa (=> (Pos xa) (=> (Pos (- 1 xa)) (Pos (- (inv xa) 1)))))
+aboveOne1 as (Pos xa)
+aboveOne2 as (Pos (- 1 xa))
+aboveOne3 sp posInv xa
+aboveOne4 mp aboveOne3 aboveOne1
+aboveOne5 sp posReal xa
+aboveOne6 mp aboveOne5 aboveOne1
+aboveOne7 sp posNotZero xa
+aboveOne8 mp aboveOne7 aboveOne1
+aboveOne9 sp realInv xa
+aboveOne10 mp aboveOne9 aboveOne8 aboveOne6
+aboveOne11 li 1
+aboveOne12 sp posReal 1
+aboveOne13 mp aboveOne12 aboveOne11
+aboveOne14 sp realNeg 1
+aboveOne15 mp aboveOne14 aboveOne13
+aboveOne16 ri (- 1) -1
+aboveOne17 rw (fun ua (Real ua)) aboveOne16 aboveOne15
+aboveOne18 sp realMul -1 1
+aboveOne19 mp aboveOne18 aboveOne17 aboveOne13
+aboveOne20 sp realAdd (inv xa) (- 1)
+aboveOne21 mp aboveOne20 aboveOne10 aboveOne19
+aboveOne22 as (<= 0 (- (- (inv xa) 1)))
+aboveOne23 sp inverse xa
+aboveOne24 mp aboveOne23 aboveOne8
+aboveOne25 ri (* xa (- (- (inv xa) 1))) (- (+ -1 xa) (- (/ xa xa) 1))
+aboveOne26 rw (fun ua (= (* xa (- (- (inv xa) 1))) (- (+ -1 xa) (- ua 1)))) aboveOne24 aboveOne25
+aboveOne27 ri (- (+ -1 xa) (- 1 1)) (+ -1 xa)
+aboveOne28 rw (fun ua (= (* xa (- (- (inv xa) 1))) ua)) aboveOne27 aboveOne26
+aboveOne29 sp posNn xa
+aboveOne30 mp aboveOne29 aboveOne1
+aboveOne31 sp nnMul xa (- (- (inv xa) 1))
+aboveOne32 mp aboveOne31 aboveOne30 aboveOne22
+aboveOne33 rw (fun ua (<= 0 ua)) aboveOne28 aboveOne32
+aboveOne34 li 1/2
+aboveOne35 sp posMul 1/2 xa
+aboveOne36 mp aboveOne35 aboveOne34 aboveOne1
+aboveOne37 sp posMul (* 1/2 xa) (- 1 xa)
+aboveOne38 mp aboveOne37 aboveOne36 aboveOne2
+aboveOne39 sp posMul 1/2 (- 1 xa)
+aboveOne40 mp aboveOne39 aboveOne34 aboveOne2
+aboveOne41 sp posMul (* 1/2 (- 1 xa)) (- 1 xa)
+aboveOne42 mp aboveOne41 aboveOne40 aboveOne2
+aboveOne43 sp posAdd (* 1/2 xa (- 1 xa)) (* 1/2 (- 1 xa) (- 1 xa))
+aboveOne44 mp aboveOne43 aboveOne38 aboveOne42
+aboveOne45 sp posNn 1/2
+aboveOne46 mp aboveOne45 aboveOne34
+aboveOne47 sp nnMul 1/2 (+ -1 xa)
+aboveOne48 mp aboveOne47 aboveOne46 aboveOne33
+aboveOne49 sp posNnAdd (+ (* 1/2 xa (- 1 xa)) (* 1/2 (- 1 xa) (- 1 xa))) (* 1/2 (+ -1 xa))
+aboveOne50 mp aboveOne49 aboveOne44 aboveOne48
+aboveOne51 ri (+ (* 1/2 xa (- 1 xa)) (* 1/2 (- 1 xa) (- 1 xa)) (* 1/2 (+ -1 xa))) 0
+aboveOne52 rw (fun ua (Pos ua)) aboveOne51 aboveOne50
+aboveOne53 sp clash (Pos 0) False
+aboveOne54 mp aboveOne53 aboveOne52 posZero
+aboveOne55 im (<= 0 (- (- (inv xa) 1))) aboveOne54
+aboveOne56 sp posContrary (- (inv xa) 1)
+aboveOne57 mp aboveOne56 aboveOne21 aboveOne55
+aboveOne58 im (Pos (- 1 xa)) aboveOne57
+aboveOne59 im (Pos xa) aboveOne58
+aboveOne ge xa aboveOne59
+
+# lemma primePower: (all nb (all xa (all na (=> (prime nb) (=> (Nat xa) (=> (Nat na) (=> (some ub (& (Nat ub) (= (^ xa na) (* nb ub)))) (some ub (& (Nat ub) (= xa (* nb ub)))))))))))
+primePower1 as (prime nb)
+primePower2 as (Nat xa)
+primePower3 as (Nat na)
+primePower4 as (some ub (& (Nat ub) (= (^ xa na) (* nb ub))))
+primePower5 as (some ub (& (Nat ub) (= (^ xa 0) (* nb ub))))
+primePower6 as (& (Nat ka) (= (^ xa 0) (* nb ka)))
+primePower7 sp andLeft (Nat ka) (= (^ xa 0) (* nb ka))
+primePower8 mp primePower7 primePower6
+primePower9 sp andRight (Nat ka) (= (^ xa 0) (* nb ka))
+primePower10 mp primePower9 primePower6
+primePower11 sp primeAbove nb
+primePower12 mp primePower11 primePower1
+primePower13 ri (^ xa 0) 1
+primePower14 rw (fun ua (= ua (* nb ka))) primePower13 primePower10
+primePower15 sp natCases ka
+primePower16 mp primePower15 primePower8
+primePower17 as (= ka 0)
+primePower18 ri 1 (+ 0 (* nb (- ka 0)) (* 1 (- 1 (* nb ka))))
+primePower19 rw (fun ua (= 1 (+ 0 (* nb (- ua 0)) (* 1 (- 1 (* nb ka)))))) primePower17 primePower18
+primePower20 rw (fun ua (= 1 (+ 0 (* nb (- 0 0)) (* 1 (- ua (* nb ka)))))) primePower14 primePower19
+primePower21 ri (+ 0 (* nb (- 0 0)) (* 1 (- (* nb ka) (* nb ka)))) 0
+primePower22 rw (fun ua (= 1 ua)) primePower21 primePower20
+primePower23 sp clash (= 1 0) False
+primePower24 mp primePower23 primePower22 oneNotZero
+primePower25 im (= ka 0) primePower24
+primePower26 as (some ua (& (Nat ua) (= ka (+ ua 1))))
+primePower27 as (& (Nat kb) (= ka (+ kb 1)))
+primePower28 sp andLeft (Nat kb) (= ka (+ kb 1))
+primePower29 mp primePower28 primePower27
+primePower30 sp andRight (Nat kb) (= ka (+ kb 1))
+primePower31 mp primePower30 primePower27
+primePower32 sp natNn kb
+primePower33 mp primePower32 primePower29
+primePower34 sp posNnAdd (- nb 1) kb
+primePower35 mp primePower34 primePower12 primePower33
+primePower36 sp posNn (- nb 1)
+primePower37 mp primePower36 primePower12
+primePower38 sp nnMul kb (- nb 1)
+primePower39 mp primePower38 primePower33 primePower37
+primePower40 sp posNnAdd (+ (- nb 1) kb) (* kb (- nb 1))
+primePower41 mp primePower40 primePower35 primePower39
+primePower42 ri (+ (- nb 1) kb (* kb (- nb 1))) (- (+ 0 (* (- nb) (- ka (+ kb 1)))) (- 1 (* nb ka)))
+primePower43 rw (fun ua (= (+ (- nb 1) kb (* kb (- nb 1))) (- (+ 0 (* (- nb) (- ua (+ kb 1)))) (- 1 (* nb ka))))) primePower31 primePower42
+primePower44 rw (fun ua (= (+ (- nb 1) kb (* kb (- nb 1))) (- (+ 0 (* (- nb) (- (+ kb 1) (+ kb 1)))) (- ua (* nb ka))))) primePower14 primePower43
+primePower45 ri (- (+ 0 (* (- nb) (- (+ kb 1) (+ kb 1)))) (- (* nb ka) (* nb ka))) 0
+primePower46 rw (fun ua (= (+ (- nb 1) kb (* kb (- nb 1))) ua)) primePower45 primePower44
+primePower47 rw (fun ua (Pos ua)) primePower46 primePower41
+primePower48 sp clash (Pos 0) False
+primePower49 mp primePower48 primePower47 posZero
+primePower50 im (& (Nat kb) (= ka (+ kb 1))) primePower49
+primePower51 ge kb primePower50
+primePower52 sp someUse (fun ua (& (Nat ua) (= ka (+ ua 1)))) False
+primePower53 mp primePower52 primePower26 primePower51
+primePower54 im (some ua (& (Nat ua) (= ka (+ ua 1)))) primePower53
+primePower55 sp orCases (= ka 0) (some ua (& (Nat ua) (= ka (+ ua 1)))) False
+primePower56 mp primePower55 primePower16 primePower25 primePower54
+primePower57 im (& (Nat ka) (= (^ xa 0) (* nb ka))) primePower56
+primePower58 ge ka primePower57
+primePower59 sp someUse (fun ub (& (Nat ub) (= (^ xa 0) (* nb ub)))) False
+primePower60 mp primePower59 primePower5 primePower58
+primePower61 sp falseAny (some ub (& (Nat ub) (= xa (* nb ub))))
+primePower62 mp primePower61 primePower60
+primePower63 im (some ub (& (Nat ub) (= (^ xa 0) (* nb ub)))) primePower62
+primePower64 as (Nat ka)
+primePower65 as (=> (some ub (& (Nat ub) (= (^ xa ka) (* nb ub)))) (some ub (& (Nat ub) (= xa (* nb ub)))))
+primePower66 as (some ub (& (Nat ub) (= (^ xa (+ ka 1)) (* nb ub))))
+primePower67 sp powNext xa ka
+primePower68 mp primePower67 primePower64
+primePower69 rw (fun ua (some ub (& (Nat ub) (= ua (* nb ub))))) primePower68 primePower66
+primePower70 sp natPow xa ka
+primePower71 mp primePower70 primePower2 primePower64
+primePower72 sp primeSplit nb xa (^ xa ka)
+primePower73 mp primePower72 primePower1 primePower2 primePower71 primePower69
+primePower74 as (some ub (& (Nat ub) (= xa (* nb ub))))
+primePower75 im (some ub (& (Nat ub) (= xa (* nb ub)))) primePower74
+primePower76 as (some ub (& (Nat ub) (= (^ xa ka) (* nb ub))))
+primePower77 mp primePower65 primePower76
+primePower78 im (some ub (& (Nat ub) (= (^ xa ka) (* nb ub)))) primePower77
+primePower79 sp orCases (some ub (& (Nat ub) (= xa (* nb ub)))) (some ub (& (Nat ub) (= (^ xa ka) (* nb ub)))) (some ub (& (Nat ub) (= xa (* nb ub))))
+primePower80 mp primePower79 primePower73 primePower75 primePower78
+primePower81 im (some ub (& (Nat ub) (= (^ xa (+ ka 1)) (* nb ub)))) primePower80
+primePower82 im (=> (some ub (& (Nat ub) (= (^ xa ka) (* nb ub)))) (some ub (& (Nat ub) (= xa (* nb ub))))) primePower81
+primePower83 im (Nat ka) primePower82
+primePower84 ge ka primePower83
+primePower85 sp induct (fun ua (=> (some ub (& (Nat ub) (= (^ xa ua) (* nb ub)))) (some ub (& (Nat ub) (= xa (* nb ub))))))
+primePower86 mp primePower85 primePower63 primePower84
+primePower87 sp primePower86 na
+primePower88 mp primePower87 primePower3
+primePower89 mp primePower88 primePower4
+primePower90 im (some ub (& (Nat ub) (= (^ xa na) (* nb ub)))) primePower89
+primePower91 im (Nat na) primePower90
+primePower92 im (Nat xa) primePower91
+primePower93 im (prime nb) primePower92
+primePower94 ge na primePower93
+primePower95 ge xa primePower94
+primePower ge nb primePower95
 show wholeRest
 show euclid
 end

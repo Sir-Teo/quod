@@ -112,7 +112,6 @@ how many solutions does x^2+2x+5=0 have	SolutionCount[x^2 + 2*x + 5 == 0, Automa
 nature of the roots of x^2-6x+9=0	SolutionCount[x^2 - 6*x + 9 == 0, Automatic]	
 sum and product of the roots of 2x^2-3x+5=0	RootSumProduct[2*x^2 - 3*x + 5 == 0, Automatic]	
 quadratic with roots 2 and -3	QuadraticFromRoots[2, -3]	
-eliminate t from x = t + 1, y = t^2	Eliminated[t, {x == t + 1, y == t^2}]	
 add 3 to both sides of 2x-3=7	AddSides[2*x - 3 == 7, 3]	
 subtract 5 from both sides of x+5=12	SubtractSides[x + 5 == 12, 5]	
 multiply both sides of x/4=5 by 4	MultiplySides[x/4 == 5, 4]	

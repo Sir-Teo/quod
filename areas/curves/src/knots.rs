@@ -170,6 +170,19 @@ pub fn coloured(cx: &mut Cx, a: &[Expr]) -> R {
 fn mirrored(p: &Poly) -> Poly {
     p.iter().map(|(p, c)| (-p, *c)).collect()
 }
+/// The Jones polynomial can only tell two knots apart. That two are the same stands in the table: of the knots with a name the
+/// unknot, 4_1 and 6_3 are "fully amphicheiral" in the Knot Atlas, read on 2026-12-27.
+pub fn mirror(cx: &mut Cx, a: &[Expr]) -> R {
+    let (_, _, j) = both(cx, &a[0])?;
+    if mirrored(&j) != j {
+        cx.note("Its Jones polynomial changes if 1/t is put for t, as it does in a mirror, so no pulling and turning brings it to its mirror image");
+        return done(Expr::bool(false));
+    }
+    match a[0].as_str().and_then(|t| KNOTS.iter().find(|k| k.name == t)) {
+        Some(k) if ["0_1", "4_1", "6_3"].contains(&k.sign) => { cx.note("It can be pulled and turned into its mirror image"); done(Expr::bool(true)) }
+        _ => cx.refuse(No::Unsupported, "Its Jones polynomial is the same in the mirror, which says nothing: the knots can differ all the same"),
+    }
+}
 pub fn facts(cx: &mut Cx, a: &[Expr]) -> R {
     let (w, x, j) = both(cx, &a[0])?;
     let mut v = vec![];

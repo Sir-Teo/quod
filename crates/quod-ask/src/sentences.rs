@@ -74,7 +74,7 @@ fn compared(t: &str, add: &mut dyn FnMut(String)) {
     }
     for c in fits(t, "(compare) * vs|versus|compared-to|compared-with|or|and *") {
         let (a, b) = (c[0], c[1]);
-        if !t.contains(" vs ") && !t.contains(" versus ") && !t.contains("compared") && !t.starts_with("compare ") {
+        if !t.contains(" vs ") && !t.contains(" versus ") && !t.contains("compared") && !t.starts_with("compare ") || digit(a) && digit(b) {
             continue;
         }
         // nile vs amazon length
@@ -529,10 +529,11 @@ fn plainly(t: &str) -> Option<String> {
     if matches!(low.as_str(), "how do i convert celsius to fahrenheit" | "how to convert celsius to fahrenheit" | "convert celsius to fahrenheit" | "how do you convert celsius to fahrenheit" | "celsius to fahrenheit formula" | "formula for celsius to fahrenheit") {
         return Some("how to find celsius in fahrenheit".into());
     }
-    if let Some(c) = fits(&low, "(what) (is) (the) square of *").into_iter().find(|c| number(c[0])) {
+    // "square of 5 minus 3" is 5^2 - 3 and no "5 minus 3 squared": a number and at most its unit
+    if let Some(c) = fits(&low, "(what) (is) (the) square of *").into_iter().find(|c| number(c[0]) && c[0].split(' ').count() < 3) {
         return Some(format!("{} squared", c[0]));
     }
-    if let Some(c) = fits(&low, "(what) (is) (the) cube of *").into_iter().find(|c| number(c[0])) {
+    if let Some(c) = fits(&low, "(what) (is) (the) cube of *").into_iter().find(|c| number(c[0]) && c[0].split(' ').count() < 3) {
         return Some(format!("{} cubed", c[0]));
     }
     if let Some(c) = fits(&low, "days from|between * to|and today").first() {

@@ -2,6 +2,7 @@
 //! that contradict it are looked for ([`refute`]); then the ways to prove ([`ways`]) write a proof file, which quod-proof checks.
 //! Nothing in this crate is trusted: an answer that says "proved" says what the checker said about the file.
 #![forbid(unsafe_code)]
+mod angles;
 pub mod certify;
 mod compose;
 pub mod door;
@@ -21,6 +22,7 @@ pub mod sets;
 pub mod sheet;
 pub mod statement;
 pub mod term;
+mod truths;
 pub mod ways;
 pub mod worked;
 pub mod write;
@@ -53,6 +55,8 @@ pub enum Outcome {
     TrueIf(Vec<Claim>, File),
     /// Numbers for which the conditions hold and the claim does not; both sides of the claim, if it has sides
     False(Values, Option<(Rat, Rat)>),
+    /// The two sides are far apart for some numbers, worked out with rounded values
+    Apart(String),
     /// It follows from laws, figures and what you said
     Follows(Vec<laws::Given>, File),
     /// Numbers for which all of it holds, and how what was said fails for them
@@ -143,6 +147,7 @@ pub fn valueless(s: &Statement) -> bool {
 pub fn settle(s: Statement, asked: bool) -> Judged {
     let done = |reading: String, s: Statement, outcome| Judged { reading, statement: Some(s), asked, outcome };
     if valueless(&s) { return done(s.say(false), s, Outcome::CannotTell("This is neither true nor false: one side has no value, because nothing can be divided by 0 and 0^0 is not fixed.".into())) }
+    if ANGLES.iter().any(|a| s.has(a)) { return angles::settle(s, asked) }
     if s.there { let o = there(&s); return done(s.say(false), s, o) }
     let search = refute::search(&s);
     if let Some(v) = search.found {
@@ -471,7 +476,7 @@ fn against(s: &Statement) -> Option<(String, File)> {
 /// F(n) is n! where F stands for the factorial
 fn factorials(t: &str, l: &Lowered) -> String {
     let Some(f) = l.sums.iter().find(|s| s.next.of::<2>("*").is_some_and(|[_, b]| matches!(b.node(), term::Node::Apply(g, _) if g.is(&s.name)))) else { return t.into() };
-    let (open, mut t) = (format!("{}(", f.name), t.to_string());
+    let (open, mut t) = (format!("{}(", f.name), quant::with_mark(t, &format!("{}[", f.name)));
     while let Some(k) = t.find(&open) {
         let (mut depth, from) = (1, k + open.len());
         let Some(end) = t[from..].char_indices().find(|c| { depth += match c.1 { '(' => 1, ')' => -1, _ => 0 }; depth == 0 }).map(|c| from + c.0) else { return t };
@@ -517,7 +522,7 @@ fn accept(w: &Writer, about: &str, given: &[(Term, String)], free: &[Arc<str>], 
     };
     let said = shown.pop()?;
     // The names of what is bound come from all letters of the file, also from those that only the answers need
-    let more = [Some(c), means, can].into_iter().flatten().fold("show".to_string(), |t, f| format!("{t} {}", f.id));
+    let more = [Some(c), means, can].into_iter().flatten().chain(example.iter().flat_map(|e| &e.0)).fold("show".to_string(), |t, f| format!("{t} {}", f.id)) + &example.iter().flat_map(|e| &e.1).map(|(x, v)| format!(" {x} {v}")).collect::<String>();
     let want = w.expected(&c.says, free, &more);
     let ifs: Vec<(String, Option<String>)> = given.iter().map(|(t, l)| (w.expected(t, free, &more), Some(l.clone()))).collect();
     if said.then != want || said.ifs != ifs { debug_assert!(false, "said  {} {:?}\nmeant {want} {ifs:?}", said.then, said.ifs); return None }

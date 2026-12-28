@@ -208,6 +208,17 @@ fn a_name_has_one_home() {
     assert_eq!(l.run(0).see(), ["1 + a", "5"].map(|s| parse(s).unwrap().to_string()));
 }
 #[test]
+fn a_new_cell_does_not_run_in_place_of_one_that_is_gone() {
+    let mut l = Lab::new(R, &["1 + 1", "2 + 2"]);
+    l.s.request_all();
+    let id = l.s.notebook().cells[0].id.clone();
+    l.s.edit(Edit::Remove { id: id.clone() }).unwrap();
+    l.s.edit(Edit::Insert { at: 0, cell: Cell::new(id.clone(), Kind::Code, "3 + 3") }).unwrap();
+    assert!(!l.s.waiting().contains(&id));
+    assert_eq!(l.s.waiting().len(), 1);
+}
+
+#[test]
 fn clauses_of_one_function_may_live_apart() {
     let mut l = Lab::new(R, &["g[0] = 1", "g[x_] := x", "g[0] = 5"]);
     let p = l.s.graph().problems.clone();

@@ -1,8 +1,9 @@
 //! Certificates: a result with a file that shows it, which a small separate program checks. Primes, factorisations, greatest
 //! common divisors, identities, derivatives, antiderivatives, limits, sums, ideals and sums of squares, balances with interest,
-//! chances of at least one success, shared birthdays and means.
+//! chances of at least one success, shared birthdays and means, the only solutions of equations, statements that are always true.
 //!
-//! Typical questions: proof that 1000 at 5% for 10 years is 1628.89 | prove the birthday problem | mean of 2, 4 and 9 with proof |
+//! Typical questions: solve x + y = 3 and x - y = 1 with proof | proof that p -> q is equivalent to not q -> not p |
+//! proof that 1000 at 5% for 10 years is 1628.89 | prove the birthday problem | mean of 2, 4 and 9 with proof |
 //! certificate for 2^127 - 1 is prime | certificate that 6 is the gcd of 12 and 18 | proof that the
 //! derivative of 1/x is -1/x^2 | sum of k^2 with proof | write x^2 + 2x + 5 as a sum of squares | certificate for the limit of
 //! (x^2 - 4)/(x - 2) at 2
@@ -98,6 +99,42 @@ fn numbers(t: &str) -> Option<Expr> {
 }
 fn is_numbers(e: &Expr) -> bool { e.head_name() == Some("List") && e.args().len() > 1 && e.args().iter().all(|x| exact(x).is_some()) }
 
+// ---------- equations ----------
+/// `x + y = 3 and x - y = 1`: equations between formulas with letters
+fn equations(t: &str) -> Option<Expr> {
+    let v = t.trim().trim_start_matches('{').trim_end_matches('}').replace(" and ", ", ").split(',').map(str::trim).filter(|p| !p.is_empty()).map(|p| {
+        let (a, b) = p.split_once('=').filter(|(a, b)| !a.ends_with(['<', '>', '!']) && !b.contains('='))?;
+        Some(Expr::call("Equal", vec![quod_expr::parse_math(a.trim()).ok()?, quod_expr::parse_math(b.trim()).ok()?]))
+    }).collect::<Option<Vec<_>>>()?;
+    Some(Expr::call("List", v)).filter(is_equations)
+}
+fn unknowns(e: &Expr) -> Vec<Expr> {
+    let mut v: Vec<Expr> = vec![];
+    e.any(&mut |t| { if t.as_sym().is_some_and(|s| s.to_string().chars().count() == 1 && !["E", "I"].contains(&s.name())) && !v.contains(t) { v.push(t.clone()); } false });
+    v.sort_by_key(|x| x.to_string());
+    v
+}
+fn is_equations(e: &Expr) -> bool { e.head_name() == Some("List") && (1..=6).contains(&e.args().len()) && e.args().iter().all(|q| q.args_of("Equal").is_some_and(|a| a.len() == 2)) && (1..=6).contains(&unknowns(e).len()) }
+/// `x = 2 or x = 3`, `x = 2 and y = 1`: each solution as its equations. `x = 2 and x = -2` are two solutions as well
+fn claimed(t: &str) -> Option<Expr> {
+    let v = t.split(" or ").map(equations).collect::<Option<Vec<_>>>()?;
+    let v = match &v[..] { [one] if one.args().len() > 1 && one.args().iter().all(|q| q.args()[0] == one.args()[0].args()[0]) => one.args().iter().map(|q| Expr::call("List", vec![q.clone()])).collect(), _ => v };
+    Some(Expr::call("List", v)).filter(is_claimed)
+}
+fn is_values(e: &Expr) -> bool { is_equations(e) && e.args().iter().enumerate().all(|(k, q)| q.args()[0].as_sym().is_some() && q.args()[1].as_rat().is_some() && !e.args()[..k].iter().any(|o| o.args()[0] == q.args()[0])) }
+fn is_claimed(e: &Expr) -> bool { e.head_name() == Some("List") && !e.args().is_empty() && e.args().iter().all(is_values) }
+/// {{x -> 2, y -> 1}} or {{x == 2, y == 1}} as the values of these letters
+fn values(solved: &Expr, letters: &[Expr]) -> Option<Expr> {
+    let one = |s: &Expr| letters.iter().map(|x| s.args().iter().find(|r| matches!(r.head_name(), Some("Rule" | "Equal")) && r.args()[0] == *x).map(|r| r.args()[1].clone())).collect::<Option<Vec<_>>>().map(|v| Expr::call("List", v));
+    (solved.head_name() == Some("List")).then(|| solved.args().iter().map(one).collect::<Option<Vec<_>>>())?.map(|v| Expr::call("List", v))
+}
+fn solutions(cx: &mut Cx, a: &[Expr]) -> R {
+    let letters = unknowns(&a[0]);
+    let solved = match a.get(1) { Some(s) => s.clone(), None => cx.value(&Expr::call("Solve", vec![a[0].clone(), Expr::call("List", letters.clone()), Expr::sym("Reals")]))? };
+    let Some(v) = values(&solved, &letters) else { return cx.refuse(No::Input, "A certificate needs a value for every letter, and only so many solutions") };
+    made(cx, "solutions", &[a[0].clone(), Expr::call("List", letters), v])
+}
+
 pub const AREA: Area = Area::new("proofs", "Certificates", &[
     Entry::value("Certificate", "a result with its proof file: the sentence, the reasons and the file").formed(is_certificate).said(|e| e.args().first().and_then(|t| t.as_str().map(String::from)).unwrap_or_default()).samples(&[("Certificate[\"a\", {}, \"quod proof 1\"]", "Certificate[\"a\", {}, \"quod proof 1\"]")]),
     Entry::kind("WrittenNumber", "a whole number, also as a calculation: 97, 2^127 - 1", is_whole).read(read_number).samples(&[("97", "97"), ("2^7 - 1", "127")]),
@@ -143,6 +180,21 @@ pub const AREA: Area = Area::new("proofs", "Certificates", &[
     Entry::run("SumCertificate[f: Formula, k: Variable, from: Integer = 1, n: Variable = n] -> Certificate", "a formula for a sum up to n, proved by going from n to n + 1", Exact, sum).cite(FORMAT)
         .ask(&["sum of {f} with (proof|a proof|certificate|a certificate)", "(certificate|proof) (of|for) the sum of {f}"])
         .examples(&[("StringTake[Last[SumCertificate[k^2, k]], 12]", "\"quod proof 1\""), ("StringTake[First[SumCertificate[k^2, k]], 30]", "\"for every natural number n: if\""), ("SumCertificate[k^2, k, 1, k]", "refused up to a letter")]),
+    // ---------- equations, statements ----------
+    Entry::kind("PlainEquations", "one or more equations between formulas: x + y = 3 and x - y = 1", is_equations).read(equations).samples(&[("x + y = 3 and x - y = 1", "{x + y == 3, x - y == 1}"), ("x^2 = 4", "{x^2 == 4}")]),
+    Entry::kind("ClaimedSolutions", "values for letters: x = 2 and y = 1, or x = 2 or x = 3", is_claimed).read(claimed).samples(&[("x = 2 or x = 3", "{{x == 2}, {x == 3}}"), ("x = 2 and y = 1", "{{x == 2, y == 1}}"), ("x = 2 and x = -2", "{{x == 2}, {x == -2}}")]),
+    Entry::run("SolutionCertificate[equations: PlainEquations] -> Certificate", "the solutions of equations among the real numbers, with a proof that they fit and that there are no others. For solutions that are fractions", Exact, solutions).cite(FORMAT)
+        .ask(&["solve {equations} with (proof|a proof|certificate|a certificate)", "(certificate|proof) (of|for) the (solution|solutions) of {equations}", "(solution|solutions) of {equations} with (proof|a proof|certificate|a certificate)"])
+        .examples(&[("StringTake[Last[SolutionCertificate[{x + y == 3, x - y == 1}]], 12]", "\"quod proof 1\""), ("First[SolutionCertificate[{x^2 - 5 x + 6 == 0}]]", "\"for every number x: x^2 - 5*x + 6 = 0 if and only if (x = 2 or x = 3)\""), ("SolutionCertificate[{x^2 == 2}]", "refused fractions")]),
+    Entry::run("SolutionClaimCertificate[equations: PlainEquations, claimed: ClaimedSolutions] -> Certificate", "a proof that equations have the solutions that somebody says and no others", Exact, solutions).cite(FORMAT)
+        .ask(&["(prove|certificate|proof) that {claimed} is the only solution (of|to) {equations}", "(prove|certificate|proof) that {claimed} are the only solutions (of|to) {equations}", "(prove|certificate|proof) that {equations} has (only|exactly) the (solution|solutions) {claimed}"])
+        .examples(&[("StringTake[Last[SolutionClaimCertificate[{x + y == 3, x - y == 1}, {{x == 2, y == 1}}]], 12]", "\"quod proof 1\""), ("SolutionClaimCertificate[{x^2 == 4}, {{x == 2}}]", "refused false for x = -2"), ("SolutionClaimCertificate[{(x^2 - 1)/(x - 1) == 2}, {{x == 1}}]", "refused no value")]),
+    Entry::run("TautologyCertificate[s: SureStatement] -> Certificate", "a proof that a statement of letters is true whatever the letters stand for", Exact, |cx, a| made(cx, "always true", a)).cite(FORMAT)
+        .ask(&["(certificate|proof|prove) that {s} is (a tautology|always true)", "(certificate|proof) for the tautology {s}"])
+        .examples(&[("StringTake[Last[TautologyCertificate[p || !p]], 12]", "\"quod proof 1\""), ("First[TautologyCertificate[p || !p]]", "\"whatever p stands for: p or not p\""), ("TautologyCertificate[p || q]", "refused false for p false and q false")]),
+    Entry::means("EquivalenceCertificate[a: SureStatement, b: SureStatement] -> Certificate", "a proof that two statements of letters are true in the same cases", "TautologyCertificate[Equivalent[a, b]]").cite(FORMAT)
+        .ask(&["(certificate|proof|prove) that {a} is (equivalent to|the same as|logically equivalent to) {b}", "(certificate|proof) that {a} and {b} are (equivalent|logically equivalent)"])
+        .examples(&[("StringTake[Last[EquivalenceCertificate[Implies[p, q], Implies[!q, !p]]], 12]", "\"quod proof 1\"")]),
     // ---------- money, chance, means ----------
     Entry::kind("PlainAmount", "a sum of money or a plain number: 1000, $1,000, 1000 euros", is_amount).read(amount).samples(&[("$1,000", "1000"), ("12.50", "25/2")]),
     Entry::kind("YearlyRate", "interest for a year: 5%, 3.5 percent; in a call also 0.05", |e| part(e).is_some()).read(rate).said(said_rate).samples(&[("5%", "1/20"), ("2.5 percent", "1/40")]),

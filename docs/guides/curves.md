@@ -39,7 +39,28 @@ draw a hypocycloid with radii 4 and 1
 - SpirographPlot
 - EpicycloidPlot
 - HelixLength
+- SineArchLength
 - HelixPlot
+
+## Curves that you write down
+
+```ask
+area of the cardioid r = 1 + cos(theta)
+```
+
+```ask
+arc length of a cycloid x = t - sin t, y = 1 - cos t from 0 to 2 pi
+```
+
+```ask
+surface area when y = sqrt(x) from 0 to 4 is rotated about the x axis
+```
+
+Without angles the area of a curve in polar coordinates is that of the whole figure, counted once, also if the curve is drawn twice in a full turn.
+
+- PolarArea
+- WayLength
+- RevolutionSurface
 
 ## Surfaces
 
@@ -112,6 +133,7 @@ A knot may be given as a braid whose ends are joined: `KnotFacts[{-1, 2, -1, 2}]
 - AlexanderPolynomial
 - JonesPolynomial
 - TricolorableQ
+- MirrorKnotQ
 - Knots
 
 ## Special functions
@@ -129,6 +151,7 @@ branch cut of the logarithm
 - BranchCuts
 - SpecialFunctionFacts
 - BesselJZero
+- BesselJZeros
 - BesselYZero
 - AiryAiZero
 - ZetaZero

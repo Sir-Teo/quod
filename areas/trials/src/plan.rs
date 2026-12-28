@@ -155,6 +155,24 @@ pub fn assigned(cx: &mut Cx, a: &[Expr]) -> R {
     let c = vec![Column::of(cx, "number", &number)?, Column::of(cx, "gets", &gets)?];
     Ok(Out::Done(Table::new(c).expr(cx)?))
 }
+/// The same, but equal in every few of them: whoever stops in the middle still has equal groups.
+pub fn assigned_in_blocks(cx: &mut Cx, a: &[Expr]) -> R {
+    let t = treated(cx, &a[1])?;
+    let Some(n) = whole(&a[0]).filter(|n| (t.len()..=10_000).contains(n)) else { return cx.refuse(No::Input, say!("There are {k} treatments, so it takes {k} to 10,000 things to give them to", k = t.len())) };
+    let Some(size) = whole(&a[2]).filter(|b| *b >= t.len() && b % t.len() == 0 && *b <= n) else { return cx.refuse(No::Input, say!("Every block holds each treatment equally often, so its size is a multiple of {k}, and at most {n}", k = t.len(), n)) };
+    let Some(seed) = a[3].as_i64().and_then(|k| u64::try_from(k).ok()).filter(|k| *k > 0) else { return cx.refuse(No::Input, "The seed is a whole number from 1 on") };
+    cx.spend(100 * n as u64)?;
+    let mut random = Random::new(seed, "blocks of treatments");
+    let mut v = vec![];
+    while v.len() < n { let mut b: Vec<Expr> = (0..size).map(|k| s(&*t[k % t.len()])).collect(); shuffle(&mut b, &mut random); v.extend(b) }
+    v.truncate(n);
+    if n % size != 0 { cx.note("The last block is not full, so there the groups can differ") }
+    cx.note(say!("Given by chance inside every block of {size}, with the seed {seed}; the same seed gives the same plan again", size, seed = seed as i64));
+    cx.note("Whoever knows the size of the blocks can guess the last of each. So keep it from those who take people in, or change the size now and then");
+    let (number, block, gets) = (Expr::ints((1..=n as i64).collect()), Expr::ints((0..n as i64).map(|k| k / size as i64 + 1).collect()), Expr::list(v));
+    let c = vec![Column::of(cx, "number", &number)?, Column::of(cx, "block", &block)?, Column::of(cx, "gets", &gets)?];
+    Ok(Out::Done(Table::new(c).expr(cx)?))
+}
 pub fn blocks(cx: &mut Cx, a: &[Expr]) -> R {
     let t = treated(cx, &a[0])?;
     let Some(n) = whole(&a[1]).filter(|n| (2..=500).contains(n)) else { return cx.refuse(No::Input, "There are 2 to 500 blocks") };

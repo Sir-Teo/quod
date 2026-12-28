@@ -1,0 +1,110 @@
+# Word problems of two and three sentences, and refusals of those where a word would change the answer.
+# Written by scripts/ask/corpus.py. Change it there. A question, what the answer is (or "declines"), and its unit.
+A cyclist covers 5 km in 25 minutes. How long will 8 miles take her?	64.37376	minutes
+5 km in 25 minutes, how long for 8 miles	64.37376	minutes
+A candle is 24 cm long and burns 2 cm per hour. How long is it after 30 minutes?	23.0	cm
+A plant is 15 cm tall and grows 4 mm per day. How tall is it after 3 weeks?	23.4	cm
+A boat costs 5 euros per hour. How much do 5 hours cost?	25.0	
+a boat costs 5 euros per hour, how much for 5 hours	25.0	
+We rent a boat for 12 euros an hour. How much is it for 90 minutes?	18.0	
+A printer prints 20 pages per minute. How long does it take for 350 pages?	17.5	minute
+A tap drips 3 times every 5 seconds. How many drips is that in an hour?	2160.0	
+Tom saves 15 euros a month. How long until he can buy a bike for 240 euros?	16.0	months
+A pack of 6 eggs costs 2.10. How much does one egg cost?	0.35	
+A pump moves 200 litres per minute. How long does it take to empty a pool of 48000 litres?	240.0	minute
+A swimming pool holds 60000 litres. A hose delivers 25 litres per minute. How many hours does it take to fill it?	40.0	hours
+Lisa earns 14 euros an hour. She works 6 hours on Saturday. How much does she earn?	84.0	
+A baby drinks 150 ml of milk 5 times a day. How many litres does it drink in a week?	5.25	litres
+Every student needs 3 notebooks. How many are needed for 27 students?	81.0	
+A runner does 100 m in 12 seconds. What is that in km/h?	30.0	km/h
+For 4 people I need 300 g of rice. How much rice do I need for 7 people?	525.0	g
+A field is 120 m long and 80 m wide. How many hectares is that?	0.96	hectares
+The bathroom floor is 3 m by 2.4 m. One tile is 30 cm by 30 cm. How many tiles do I need?	80.0	
+A wall is 6 m long and 2.5 m high. One litre of paint covers 8 m2. How many litres do I need for two coats?	3.75	litres
+A pool is 8 m long, 4 m wide and 1.5 m deep. How many litres of water does it hold?	48000.0	litres
+Two resistors of 6 ohm and 3 ohm are in parallel. What is the total resistance?	2.0	ohm
+A heater has 2000 W and runs 3 hours a day. How much does it cost in 30 days at 0.30 per kWh?	54.0	
+A battery has 3000 mAh. The device draws 150 mA. How long does it last?	20.0	hours
+A cinema has 18 rows with 24 seats each. 150 tickets were sold. How many seats are free?	282.0	
+There are 25 students in a class. 40% of them have a pet. How many have no pet?	15.0	
+Of 80 passengers 3/5 are women. How many men are there?	32.0	
+Anna is 8 years old and her mother is 34. In how many years will her mother be three times as old as Anna?	5.0	
+A tree casts a shadow of 9 m. At the same time a 1.5 m stick casts a shadow of 2 m. How high is the tree?	6.75	m
+A bacteria culture doubles every 30 minutes. It starts with 100. How many are there after 4 hours?	25600.0	
+I mix 3 litres of 20% juice with 2 litres of 50% juice. What percentage is the mixture?	32.0	%
+A tank is one third full. After adding 200 litres it is half full. How much does the tank hold?	1200.0	litres
+A sum of 2000 euros earns 3 percent interest a year. How much is there after 5 years?	2318.55	
+A number is multiplied by 4 and then 7 is added. The result is 39. What is the number?	8.0	
+The wheel of a bike has a diameter of 70 cm. How far does it go in 100 turns?	219.911485751	m
+A square garden has an area of 144 m2. How long is one side?	12.0	m
+There are 365 days in a year. How many weeks is that?	52.1428571429	week
+sales jan: 120, feb: 150, mar: 90 average	120.0	
+visitors 2021: 340, 2022: 410 increase in percent	20.5882352941	%
+petrol 1.79 a litre 38 litres	68.02	
+R1=10 R2=20 R3=30 in series	60.0	ohm
+R1 = 100, R2 = 220 in parallel	68.75	ohm
+25 °C - 10 °C	15.0	K
+5 l/min in m3/h	0.3	m^3/h
+My phone charges 1 percent every 2 minutes. How long until it goes from 20 to 80 percent?	120.0	minutes
+A taxi charges 3 euros plus 2 euros per km. What does a 12 km ride cost?	27.0	
+A 5 litre bucket is filled in 40 seconds. How many litres flow per minute?	7.5	litre
+A worker earns 18 euros per hour and works 38 hours a week. What does he earn in 4 weeks?	2736.0	
+3 friends share a bill of 84 euros. How much does each of them pay?	28.0	
+A cube has a volume of 64 cm3. How long is one edge?	4.0	cm
+There are 12 boys and 18 girls in a class. What percent are girls?	60.0	%
+A book has 360 pages. I read 24 pages a day. After how many days am I done?	15.0	days
+Sound travels 343 m/s. The thunder comes 4 s after the lightning. How far away is the storm?	1372.0	m
+A 60 W bulb burns 5 hours. How much energy does it use?	0.3	kWh
+A battery of 5000 mAh is charged with 2 A. How long does it take?	2.5	hours
+A 12 V battery drives a current of 0.5 A through a lamp. What is its resistance?	24.0	ohm
+On a map 1:50000 two villages are 7 cm apart. How far is that really?	3.5	km
+In a group of 40 people 25% wear glasses. How many wear glasses?	10.0	
+A shop sells 240 rolls on Monday, 180 on Tuesday and 300 on Wednesday. How many on average?	240.0	
+half of my 28 stickers are gone, how many are left	14.0	
+an ice cream costs 1.40, how many can i buy for 10 euros	7.0	
+A bag has 3 red and 7 blue marbles. I take one without looking. What is the chance that it is red?	0.3	
+a garden 20 m by 15 m has a pond of 4 m by 3 m in it. how much lawn is left	288.0	m^2
+Eggs cost 2.40 for 10. What do 25 eggs cost?	6.0	
+How many tiles of 20 cm by 20 cm do I need for a floor of 4 m by 3 m?	300.0	
+300 m / 20 m/s	15.0	s
+A snail climbs 20 cm per hour. The wall is 3 m high. When does it reach the top?	15.0	hour
+We drove 450 km with 36 litres. How much does the car use per 100 km?	8.0	litres
+One dollar is worth 0.92 euros. How many euros do I get for 250 dollars?	230.0	
+A roll of wallpaper covers 5 m2. How many rolls do I need for 38 m2?	8.0	
+A population of 5000 grows by 2% per year. How big is it after 10 years?	6094.97209997	
+A triangle has sides of 5, 12 and 13 cm. What is its area?	30.0	cm^2
+the square of 13 minus the square of 12	25.0	
+square of 5 minus 3	22.0	
+how much bigger is 5/6 than 3/4	0.0833333333333	
+double 17 and add 6	40.0	
+two pizzas cost 17 euros, how much are five	42.5	
+A roof tile weighs 3.2 kg. How much do 450 tiles weigh?	1440.0	kg
+A pool is filled by two pipes in 6 and 3 hours. How long do both take together?	2.0	hours
+In a class of 30 there are twice as many girls as boys. How many boys are there?	10.0	
+Ben has 25 euros. He buys 3 books for 6 euros each. How much money does he have left?	7.0	
+A candle is 30 cm long. After 2 hours it is 24 cm long. How long does it burn in total?	10.0	hours
+The parking garage charges 2.50 for the first hour and 1.50 for each additional hour. What do I pay for 4 hours?	7.0	
+3.2e5 / 4e-3	80000000.0	
+A tank holds 60 litres and is 3/4 full. How many litres are in it?	45.0	litres
+A train is 200 m long and drives 72 km/h. How long does it take to pass a signal?	10.0	s
+Paul is 1.80 m tall and weighs 76 kg. What does he eat?	declines	
+twice the sum of 3 and 4	14.0	
+10 minus the sum of 3 and 4	3.0	
+the square of the sum of 3 and 4	49.0	
+sqrt of 144 plus 5	17.0	
+the sum of 3 and 4 times 2	14.0	
+A wire of 2.4 m is bent into a square. How long is one side?	0.6	m
+There are 8 runners in a race. In how many ways can the first three places be taken?	336.0	
+Eggs cost 2.40 for 10 in the market. What do 25 eggs cost?	declines	
+A car drives 150 km in 2 hours. How long does it need for 225 km uphill?	declines	
+A car drives 150 km in 2 hours with a break of 20 minutes. How long does it need for 225 km?	declines	
+3 shirts need 2 hours on the line. How long do 6 shirts need?	declines	
+burns 2 cm per hour, how long is it after 30 minutes	declines	
+A candle is 4 cm long and burns 2 cm per hour. How long is it after 3 hours?	declines	
+The first hour costs 5 euros and each more 2 euros. What do 4 hours cost?	declines	
+Lisa earns 14 euros an hour. She works 6 hours a day. How much does she earn?	declines	
+A taxi costs 5 euros for the first 3 km and 2 euros per km after that. How much do 8 km cost?	declines	
+A value grows 5 percent every year. How long until it goes from 20 to 80 percent?	declines	
+A shop buys a lamp for 30 and does not sell it for 45. What is the markup in percent?	declines	
+I mix 3 litres of 20% juice with 2 kg of 50% juice. What percentage is the mixture?	declines	
+25 °C + 10 °C	declines	

@@ -112,7 +112,10 @@ fn speed(v: f64, us: bool) -> Expr {
     if us { of(v / 0.3048, 3, "ft/s") } else { of(v, 3, "m/s") }
 }
 fn flow(q: f64, us: bool) -> Expr {
-    if us { of(q / 6.30901964e-5, 3, "gal/min") } else if q < 1e-3 { of(q * 6e4, 3, "L/min") } else if q < 0.1 { of(q * 1e3, 3, "L/s") } else { of(q, 3, "m^3/s") }
+    flowing(q, us, 3)
+}
+fn flowing(q: f64, us: bool, n: usize) -> Expr {
+    if us { of(q / 6.30901964e-5, n, "gal/min") } else if q < 1e-3 { of(q * 6e4, n, "L/min") } else if q < 0.1 { of(q * 1e3, n, "L/s") } else { of(q, n, "m^3/s") }
 }
 pub fn sort_of(cx: &mut Cx, a: &[Expr]) -> R {
     match si(&a[0]) {
@@ -229,7 +232,8 @@ pub fn runs(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn carries(cx: &mut Cx, a: &[Expr]) -> R {
     let (Some(v), Some(d)) = (si(&a[0]), si(&a[1])) else { return cx.refuse(No::Input, "This needs a speed and a diameter") };
     cx.note(INSIDE);
-    done(flow(v * area(d), american(&Expr::list(a.to_vec()))))
+    // Nothing but geometry is in it, and somebody may want it in m^3/h: three digits of L/s would be wrong there
+    done(flowing(v * area(d), american(&Expr::list(a.to_vec())), 6))
 }
 pub fn reynolds(cx: &mut Cx, a: &[Expr]) -> R {
     let c = &a[0];

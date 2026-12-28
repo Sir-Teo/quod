@@ -360,6 +360,9 @@ pub fn arguments(t: &str, own: &dyn Fn(&str) -> bool, valued: &dyn Fn(&str) -> b
     if !head || t.len() > 4000 {
         return None;
     }
+    // In `Curve[{Cos[t], 4 t}, t]` the t is a letter, because it stands alone in the same call
+    let alone = alone(t);
+    let valued = &|w: &str| alone.contains(&w) || valued(w);
     // A notebook sends what it has understood, and there `2 kg` is a product
     if t.contains("Times[") {
         let mut changed = false;
@@ -392,6 +395,17 @@ pub fn arguments(t: &str, own: &dyn Fn(&str) -> bool, valued: &dyn Fn(&str) -> b
     }
     out += &piece(&t[from..]);
     changed.then_some(out)
+}
+/// The words that are an argument or an element by themselves, and no factor in `Times[2, kg]`.
+fn alone(t: &str) -> Vec<&str> {
+    let (mut heads, mut out, mut from) = (vec![], vec![], 0);
+    for (k, c) in t.char_indices().filter(|x| matches!(x.1, '[' | ']' | '{' | '}' | ',')) {
+        let w = t[from..k].trim();
+        if matches!(c, '[' | '{') { heads.push(if c == '[' { w } else { "" }) } else if !w.is_empty() && w.chars().all(char::is_alphabetic) && !heads.last().is_some_and(|h| matches!(*h, "Times" | "Power" | "Plus")) { out.push(w) }
+        if matches!(c, ']' | '}') { heads.pop(); }
+        from = k + 1;
+    }
+    out
 }
 /// `Times[3, m, Power[s, -1]]` as 3 m/s, if the letters stand for nothing else here.
 fn product(e: &Expr, valued: &dyn Fn(&str) -> bool) -> Option<Expr> {

@@ -62,6 +62,12 @@ type Got<T> = Result<T, Stop>;
 
 /// None if this is no statement
 pub fn read(text: &str) -> Option<Reading> {
+    if let Some((a, b)) = endless(text) { return Some(Reading::Two(a, b)) }
+    let rooted = rooted(text);
+    if let Some((a, Some(b))) = &rooted { return Some(Reading::Two(a.clone(), b.clone())) }
+    let text = rooted.as_ref().map_or(text, |r| &r.0);
+    let every = that_is(text);
+    let text = every.as_deref().unwrap_or(text);
     let counted = counted(text);
     let text = counted.as_deref().unwrap_or(text);
     let leaves = [" has remainder ", " has a remainder of ", " has the remainder ", " leaves a remainder of ", " leaves the remainder "].iter().find(|w| text.contains(**w)).map(|w| text.replacen(*w, " leaves remainder ", 1));
@@ -108,6 +114,8 @@ pub fn read(text: &str) -> Option<Reading> {
     if let Some(w) = t.split(|c: char| !c.is_alphanumeric()).find(|w| w.len() > 1 && w.chars().all(|c| c.is_ascii_uppercase())) { return asked.then(|| Reading::Unread(w.into(), true)) }
     // Every letter stands for a real number here
     if t.to_ascii_lowercase().split(' ').any(|w| w == "complex") { return Some(Reading::Unread("complex".into(), asked || t.contains(" for ") || t.starts_with("for "))) }
+    // a(0) and a(n) are values of a function and no products
+    if let Some(a) = crate::recursion::applied(&t) { return Some(Reading::Unread(format!("{a}(...)"), asked || t.starts_with("if "))) }
     let mut r = Reader { letters: vec![], given: vec![], asked, fresh: vec!["n", "m", "k", "j"], any: vec![], every: false, same: None, there: false, stronger: None, unless: false };
     match r.sentence(&t) {
         Ok(claim) => {
@@ -131,6 +139,67 @@ pub fn read(text: &str) -> Option<Reading> {
         Err(Stop::Word(w)) if r.asked || known_function(&w) => Some(Reading::Unread(w, r.asked)),
         _ => None,
     }
+}
+/// What stands before a statement that is to be shown
+const TO_SHOW: [&str; 7] = ["prove that ", "show that ", "is it true that ", "prove: ", "prove ", "is ", "does "];
+fn bare(t: &str) -> String {
+    let t = calm(t).split_whitespace().collect::<Vec<_>>().join(" ").to_ascii_lowercase();
+    TO_SHOW.iter().find_map(|w| t.strip_prefix(w)).unwrap_or(&t).to_string()
+}
+/// `every positive number has a square root` in letters. If the kind of number is missing there are two sentences: below 0 there
+/// is none among the real numbers
+fn rooted(t: &str) -> Option<(String, Option<String>)> {
+    let t = bare(t);
+    let r = ["every ", "each ", "any ", "all "].iter().find_map(|w| t.strip_prefix(w))?;
+    let (who, what) = [" has a ", " have a ", " has an ", " have an ", " is a ", " is the ", " has ", " have ", " are "].iter().find_map(|w| r.split_once(w))?;
+    let sort = |w: &str| Some(match w { "real " | "" => ("real", "y"), "natural " => ("natural", "k"), "whole " | "integer " => ("whole", "k"), _ => return None });
+    let (root, n) = [("square root", 2), ("cube root", 3), ("third root", 3), ("fourth root", 4), ("fifth root", 5)].iter().find_map(|(w, n)| {
+        let r = what.strip_suffix('s').unwrap_or(what);
+        r.strip_suffix(w).map(|r| (r.to_string(), *n))
+    }).or_else(|| ["square of a real number", "square of a number", "square of a real"].contains(&what).then(|| ("real ".to_string(), 2))).or_else(|| ["perfect square", "square", "square number", "perfect squares", "squares", "square numbers"].contains(&what).then(|| ("natural ".to_string(), 2)))?;
+    let (kind, k) = sort(&root)?;
+    // "every real number x >= 0 has a real square root"
+    let who = [("x > 0", "positive "), ("x >= 0", "non-negative "), ("x ≥ 0", "non-negative "), ("x < 0", "negative "), ("x", "")].iter().find_map(|(w, k)| who.strip_suffix(w).filter(|r| r.ends_with(' ')).map(|r| format!("{k}{}", r.trim()))).unwrap_or(who.into());
+    let who = who.strip_suffix('s').unwrap_or(&who);
+    let (of, x, more) = match who {
+        "number" => ("real", "x", None),
+        "real number" => ("real", "x", Some("")),
+        "positive number" | "positive real number" | "positive real" => ("real", "x", Some(" > 0")),
+        "non-negative number" | "nonnegative number" | "non-negative real number" | "nonnegative real number" => ("real", "x", Some(" >= 0")),
+        "negative number" | "negative real number" => ("real", "x", Some(" < 0")),
+        "natural number" => ("natural", "n", Some("")),
+        "integer" | "whole number" => ("whole", "n", Some("")),
+        _ => return None,
+    };
+    let say = |more: &str| format!("for every {of} number {x}{more} there is a {kind} number {k} with {k}^{n} = {x}");
+    Some(match more { Some(m) => (say(m), None), None if n % 2 == 1 => (say(""), None), None => (say(""), Some(say(" >= 0"))) })
+}
+/// `every number that is divisible by 4 and by 6 is divisible by 12`
+fn that_is(t: &str) -> Option<String> {
+    let t = bare(t);
+    let r = ["every ", "each ", "any ", "a "].iter().find_map(|w| t.strip_prefix(w))?;
+    let (kind, r) = [("number", ""), ("integer", ""), ("whole number", ""), ("natural number", " for every natural number n")].iter().find_map(|(w, k)| Some((*k, r.strip_prefix(w)?)))?;
+    let r = [" that is ", " which is "].iter().find_map(|w| r.strip_prefix(w))?;
+    let (a, b) = r.split_once(" is ")?;
+    if !adjective(a) || !adjective(b) || b.contains(" that ") { return None }
+    let each = |p: &str| p.replace(" and by ", " and divisible by ").split(" and ").map(|p| format!("n is {p}")).collect::<Vec<_>>().join(" and ");
+    Some(format!("if {} then {}{kind}", each(a.trim_end_matches(',')), each(b)))
+}
+/// `1 + 1/2 + 1/4 + ... < 2` is right for every sum that ends, and wrong for the one without end, which is 2
+fn endless(t: &str) -> Option<(String, String)> {
+    let t = bare(&t.replace('…', "..."));
+    let (sum, rest) = t.split_once("...")?;
+    let rest = rest.trim();
+    if !["<", ">", "≤", "≥", "is less than ", "is below ", "is above ", "is at most "].iter().any(|w| rest.starts_with(w)) || rest.contains("...") { return None }
+    let v: Vec<Rat> = sum.trim().strip_suffix('+')?.split('+').map(|p| quod_expr::parse_math(p.trim()).ok().and_then(|e| value(&e, &Values::new()))).collect::<Option<_>>()?;
+    if v.len() < 3 || v.iter().any(Rat::is_zero) { return None }
+    let r = &v[1] / &v[0];
+    if !r.num().is_one() || v.windows(2).any(|w| &w[1] / &w[0] != r) { return None }
+    let q = r.den();
+    // The powers begin with q^0 or with q^1
+    let (c, from) = if v[0].is_one() { (v[0].clone(), 0) } else { (&v[0] / &r, 1) };
+    if !c.is_int() { return None }
+    Some((format!("{sum}... + {c}/{q}^n {rest} for every natural number n"), format!("sum of {c}/{q}^k for k = {from} to infinity {rest}")))
 }
 /// A sentence with both "for every" and "there is"
 fn quantified(t: &str) -> Option<Reading> {
@@ -420,7 +489,7 @@ fn two_ways(t: &str) -> Option<(String, String)> {
             } else if b.get(j).is_some_and(char::is_ascii_digit) { while b.get(j).is_some_and(|c| c.is_ascii_digit() || *c == '.') { j += 1 } } else {
                 while b.get(j).is_some_and(|c| c.is_alphabetic()) { j += 1 }
                 // A function with its bracket is one factor, `xy` are two
-                if j - start > 1 { if ["sqrt", "ln", "log", "exp"].contains(&text(&b[start..j]).to_ascii_lowercase().as_str()) && b.get(j) == Some(&'(') { let mut d = 0; while j < b.len() { d += match b[j] { '(' => 1, ')' => -1, _ => 0 }; j += 1; if d == 0 { break } } } else { j = start + 1 } }
+                if j - start > 1 { if ["sqrt", "ln", "log", "exp", "sin", "cos", "tan"].contains(&text(&b[start..j]).to_ascii_lowercase().as_str()) && b.get(j) == Some(&'(') { let mut d = 0; while j < b.len() { d += match b[j] { '(' => 1, ')' => -1, _ => 0 }; j += 1; if d == 0 { break } } } else { j = start + 1 } }
             }
             if j > start && b.get(j) == Some(&'^') { j += 1; let mut d = 0; while j < b.len() && (d > 0 || b[j].is_alphanumeric() || b[j] == '(') { d += match b[j] { '(' => 1, ')' => -1, _ => 0 }; j += 1; if d == 0 && !b.get(j).is_some_and(|c| c.is_ascii_digit()) { break } } }
             j
@@ -994,7 +1063,7 @@ fn check(e: &Expr) -> Got<()> {
     match (e.head_name(), e.args()) {
         (Some("Plus" | "Times"), a) => a.iter().try_for_each(check),
         (Some("Power"), [b, n]) => { check(b)?; if n.as_rat().is_some_and(|r| !r.is_int()) { return Err(Stop::Word(quod_expr::powers(&e.to_string()))) } check(n) }
-        (Some("Sqrt" | "Abs" | FACTORIAL | EXP | LOG), [a]) => check(a),
+        (Some("Sqrt" | "Abs" | FACTORIAL | EXP | LOG | "Sin" | "Cos" | "Tan"), [a]) => check(a),
         (Some(DOTS), [t, r, _]) => { check(t)?; r.args().iter().try_for_each(check) }
         (Some(h), _) => Err(Stop::Word(h.to_ascii_lowercase())),
         _ => Err(Stop::Word(e.to_string())),

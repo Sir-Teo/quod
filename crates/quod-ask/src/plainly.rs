@@ -247,6 +247,10 @@ fn pieces(w: &[String]) -> Vec<String> {
 /// The same pieces in every order, and what stands last put in front.
 fn orders(w: &[String]) -> Vec<String> {
     let mut out = vec![];
+    // "how many ways can 3 people choose 10 books": what is counted hangs on the order of the words, and another one asks something else
+    if w.iter().any(|x| is(x, &["many"])) && w.iter().any(|x| is(x, &["ways", "orders", "codes", "passwords", "pins", "words", "teams", "committees", "arrangements"])) {
+        return out;
+    }
     let p = pieces(w);
     let n = p.len();
     if (2..=4).contains(&n) {
@@ -305,7 +309,7 @@ pub fn turned(t: &str) -> Option<(String, Option<String>)> {
     if t.len() > 300 || t.contains(['\n', '"']) {
         return None;
     }
-    crate::said::meant(t).or_else(|| crate::sentences::turned(t)).map(|t| (t, None)).or_else(|| comma(t)).or_else(|| pause(t)).or_else(|| powers(t)).or_else(|| grouped(t)).or_else(|| slipped(t)).or_else(|| increased(t)).or_else(|| money(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t)).or_else(|| crate::late::early(t))
+    crate::aloud::read(t).or_else(|| crate::said::meant(t).or_else(|| crate::sentences::turned(t)).map(|t| (t, None))).or_else(|| comma(t)).or_else(|| pause(t)).or_else(|| powers(t)).or_else(|| grouped(t)).or_else(|| slipped(t)).or_else(|| increased(t)).or_else(|| money(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t)).or_else(|| crate::late::early(t))
 }
 /// "table size,city,price: 10,Oslo,3; 20,Rome,5; does price depend on size": a table typed on one line, with its question behind it.
 fn one_line(t: &str) -> Option<String> {
@@ -559,7 +563,8 @@ fn people_unit(t: &str) -> Option<(String, Option<String>)> {
 /// F=ma m=5 a=2, and c1v1 = c2v2 with c1 = 2, v1 = 50, c2 = 0.5: a formula and the values of its letters.
 fn given(t0: &str) -> Option<(String, Option<String>)> {
     let t = t0.replace('=', " = ").replace([',', ';'], " ");
-    let w: Vec<&str> = t.split_whitespace().filter(|w| !is(w, &["with", "where", "when", "if", "and", "for", "given"])).collect();
+    let link = |w: &&str| is(w, &["with", "where", "when", "if", "and", "for", "given"]);
+    let w: Vec<&str> = t.split_whitespace().filter(|w| !link(w)).collect();
     // From the end: letter = number
     let (mut end, mut known): (usize, Vec<(&str, &str)>) = (w.len(), vec![]);
     let letter = |x: &str| x.len() < 3 && x.starts_with(char::is_alphabetic) && x.chars().skip(1).all(|c| c.is_ascii_digit());
@@ -568,6 +573,8 @@ fn given(t0: &str) -> Option<(String, Option<String>)> {
         end -= 3;
     }
     let f = &w[..end];
+    // The formula is one piece: "x^2 + y^2 if x + y = 5 and x y = 6" has two equations, and its end is no value of y
+    if !t.split_whitespace().skip_while(link).take(end).eq(f.iter().copied()) { return None }
     // Behind a comma stand only values: "x + y = 10, x - y = 2" is a system
     let whole = |p: &str| p.split_whitespace().filter(|w| !is(w, &["with", "where", "when", "if", "and", "for", "given"])).count() % 3 == 0;
     if known.is_empty() || f.last()?.ends_with(['+', '-', '*', '/', '^']) || t0.split([',', ';']).skip(1).any(|p| p.contains(['+', '*', '/', '^']) || !whole(&p.replace('=', " = "))) {
@@ -635,7 +642,9 @@ pub fn others(t: &str) -> Vec<String> {
     }
     // Whether a coin is fair is no other wording of how likely its flips are, who shares with whom hangs on the order, as does what
     // is drawn from what in a lottery, no dice are none in any order, and what something means is no mean
-    if t.len() > 300 || has_word(t, &["lottery", "lotto", "alphabet"]) || has_word(t, &["dice"]) && has_word(t, &["0", "no", "zero"]) || t.ends_with(" mean") && has_word(t, &["does", "do", "did"]) || has_word(t, &["split", "share", "shared", "divide", "divided"]) && has_word(t, &["between", "among"]) || t.contains('\n') || has_word(t, &["fair", "biased", "loaded"]) && has_word(t, &["is", "was"]) {
+    // Words of two sentences stay where they are: "Eggs cost 2.40 for 10. What do 25 eggs cost?" is no "25 eggs for 10"
+    let two = { let l = t.to_lowercase(); ["how", "what", "when", "which", "who", "where", "is", "are"].iter().any(|w| l.contains(&format!(". {w} "))) };
+    if two || t.len() > 300 || has_word(t, &["lottery", "lotto", "alphabet"]) || has_word(t, &["dice"]) && has_word(t, &["0", "no", "zero"]) || t.ends_with(" mean") && has_word(t, &["does", "do", "did"]) || has_word(t, &["split", "share", "shared", "divide", "divided"]) && has_word(t, &["between", "among"]) || t.contains('\n') || has_word(t, &["fair", "biased", "loaded"]) && has_word(t, &["is", "was"]) {
         return sentences;
     }
     let mut out = sentences;

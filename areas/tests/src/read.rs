@@ -168,6 +168,8 @@ pub fn share(t: &str) -> Option<Expr> {
     let e = Expr::list(vec![Expr::rat(first(a)?), Expr::rat(first(b)?)]);
     // "60 percent of 100" is a sum of its own
     if word.is_some_and(|w| w.starts_with("percent")) { return None }
+    // "42/410 bayesian": a word behind it says something else than what was counted
+    if t.contains('/') && t.contains(char::is_alphabetic) { return None }
     // 1/6 is a number, and 200/5000 are visitors
     if t.contains('/') && !t.contains(' ') && e.at(1).and_then(|n| n.as_i64()).is_some_and(|n| n < 20) { return None }
     Some(e).filter(is_share)

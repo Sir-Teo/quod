@@ -1,6 +1,8 @@
 //! The ways to prove. A [`Prover`] holds what is supposed and known at a place of the proof and takes the goal apart from the
 //! outside; the ways do the rest. A way that does not get there gives None, and what it wrote does not come into the file.
 pub mod algebra;
+pub mod angles;
+mod bounded;
 mod descent;
 mod divides;
 pub mod equal;
@@ -33,6 +35,9 @@ pub struct Prover<'a, 'b> {
     halved: usize,
     /// How many cases are open
     cases: usize,
+    /// Sine and cosine, if the statement has them, and what they are already said of in single letters
+    pub(crate) turns: Option<angles::Turns>,
+    turned: Vec<Term>,
 }
 /// Whether p stands there, or follows by a look at it
 fn look(w: &mut Writer, cx: &[Fact], p: &Term) -> Try {
@@ -55,7 +60,7 @@ fn look(w: &mut Writer, cx: &[Fact], p: &Term) -> Try {
 }
 
 impl<'a, 'b> Prover<'a, 'b> {
-    pub fn new(w: &'a mut Writer<'b>) -> Self { Prover { w, cx: vec![], notes: vec![], depth: 0, induced: vec![], in_signs: false, levels: 3, halved: 0, cases: 0 } }
+    pub fn new(w: &'a mut Writer<'b>) -> Self { Prover { w, cx: vec![], notes: vec![], depth: 0, induced: vec![], in_signs: false, levels: 3, halved: 0, cases: 0, turns: None, turned: vec![] } }
 
     // ---------- what is known ----------
     pub fn known<T>(&mut self, f: impl FnOnce(&mut Writer<'b>, &mut dyn FnMut(&mut Writer, &Term) -> Try) -> T) -> T {
@@ -152,7 +157,8 @@ impl<'a, 'b> Prover<'a, 'b> {
             let b = self.solve(&q)?;
             return Some(self.w.both(&a, &b));
         }
-        if let Some([t]) = goal.of("Real") { let t = t.clone(); return self.real(&t).or_else(|| { self.powers(goal); self.sums(goal); self.growth(goal, false); self.calls(goal); self.real(&t) }).or_else(|| self.real_by_rule(&t)) }
+        if let Some(f) = self.by_angles(goal) { return f }
+        if let Some([t]) = goal.of("Real") { let t = t.clone(); return self.real(&t).or_else(|| { self.powers(goal); self.sums(goal); self.growth(goal, false); self.calls(goal); self.real(&t) }).or_else(|| self.real_by_rule(&t)).or_else(|| self.real_sum(&t)) }
         if let Some([t]) = goal.of("Nat") { let t = t.clone(); return self.nat(&t).or_else(|| { self.sums(goal); self.natural(&t) }) }
         if let Some([p]) = goal.of("~") {
             // Not (p and q), not (p or q): the parts are supposed, and that cannot be
@@ -179,6 +185,7 @@ impl<'a, 'b> Prover<'a, 'b> {
         self.sums(goal);
         self.calls(goal);
         if let Some(f) = self.by_growth(goal) { return Some(f) }
+        if let Some(f) = self.bounded_sum(goal) { return Some(f) }
         self.direct(goal).or_else(|| self.neither_larger(goal)).or_else(|| self.by_primes(goal)).or_else(|| self.by_cases(goal)).or_else(|| self.by_wholes(goal)).or_else(|| self.with_values(goal)).or_else(|| self.induction(goal))
     }
     /// With what a letter is known to be in its place: an odd n is 2 k + 1, and then the goal is about k

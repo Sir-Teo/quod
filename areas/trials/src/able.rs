@@ -5,6 +5,7 @@ use quod_area::draw::Picture;
 use quod_area::forms::figure;
 use quod_area::{say, tails, Basis, Cx, No, Out, R};
 use quod_expr::Expr;
+use quod_num::Rat;
 
 fn limits_of(cx: &mut Cx, e: &Expr) -> R<[f64; 2]> {
     match ends(e) { Some(l) if l[0] < l[1] => Ok(l), _ => cx.refuse(No::Input, "Say the limits as {9.9, 10.1}, the lower one first, or \"none\" for a side without one") }
@@ -32,12 +33,24 @@ pub fn from_figures(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("A capability means something only for a stable process. Whether it is stable shows a control chart and not this figure");
     cx.rests_on(Basis::Machine);
     let mut rows = vec![rule("Says", s(format!("Cpk = {}: {}", figure(cpk), verdict(cpk))))];
-    if let Some(c) = cp { rows.push(rule("Cp", real(c))) }
+    if let Some(c) = cp { rows.push(rule("Cp", real(c))) } else { cx.note("With a single limit there is no Cp, because it needs the distance between two. Cpk goes by the one limit there is") }
     rows.push(rule("Cpk", real(cpk)));
     rows.push(rule("outside the limits", s(many(p))));
     rows.push(rule("share outside", real(p)));
     rows.push(rule("Names", Expr::list(vec![rule("Cp", s("Cp, if the mean were in the middle")), rule("share outside", s(""))])));
     Ok(Out::Done(findings("CapabilityIndex", a, rows)))
+}
+/// Cp alone, which needs no mean.
+pub fn room(cx: &mut Cx, a: &[Expr]) -> R {
+    let [lo, hi] = limits_of(cx, &a[0])?;
+    let Some(sd) = num(&a[1]).filter(|d| *d > 0.0) else { return cx.refuse(No::Input, "This takes a standard deviation above 0") };
+    if !(lo.is_finite() && hi.is_finite()) { return cx.refuse(No::Input, "Cp needs a lower and an upper limit. With a single one there is only Cpk, which needs the mean as well") }
+    cx.note("Cp says only whether the spread would fit. It does not see where the mean lies: with the mean near a limit many pieces are bad all the same. Give the mean too, and Cpk says that");
+    // The distance as it was typed: 4.2 / 6 is no 0.7000000001
+    match (exact(&a[0].at(0).unwrap_or(Expr::from(0))), exact(&a[0].at(1).unwrap_or(Expr::from(0))), exact(&a[1])) {
+        (Some(l), Some(h), Some(d)) => Ok(Out::Done(Expr::rat(&(&h - &l) / &(&Rat::from(6) * &d)))),
+        _ => { cx.rests_on(Basis::Machine); Ok(Out::Done(real((hi - lo) / (6.0 * sd)))) }
+    }
 }
 /// What a Cpk says by itself, without the limits it came from.
 pub fn meaning(cx: &mut Cx, a: &[Expr]) -> R {

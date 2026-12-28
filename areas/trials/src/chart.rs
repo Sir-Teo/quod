@@ -41,8 +41,42 @@ pub fn constants(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("Worked out by integration and not read from a table. Printed tables have rounded figures, so limits by hand can differ in the last digits");
     cx.rests_on(Basis::Machine);
     let rows = vec![("d2", d2), ("d3", d3), ("c4", c4), ("A2", 3.0 / (d2 * root)), ("A3", 3.0 / (c4 * root)), ("D3", (1.0 - r).max(0.0)), ("D4", 1.0 + r), ("B3", (1.0 - sd).max(0.0)), ("B4", 1.0 + sd)];
-    let says = format!("For groups of {n} the limits of the means are the mean of all plus and minus {} times the mean range", figure(3.0 / (d2 * root)));
+    let says = format!("For groups of {n}: d2 = {}, A2 = {}, D3 = {}, D4 = {}. So the limits of the means are the mean of all plus and minus {} times the mean range", figure(d2), figure(3.0 / (d2 * root)), figure((1.0 - r).max(0.0)), figure(1.0 + r), figure(3.0 / (d2 * root)));
     Ok(Out::Done(findings("ChartConstants", a, [rule("Says", s(says))].into_iter().chain(rows.into_iter().map(|(k, v)| rule(k, round(v)))).collect())))
+}
+
+/// The limits from a mean and a mean range or standard deviation alone, as they stand on many a sheet.
+pub fn from_means(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some(m), Some(r)) = (num(&a[0]), num(&a[1]).filter(|r| *r > 0.0)) else { return cx.refuse(No::Input, "This takes the mean of all groups and the mean range in a group, which is above 0") };
+    let Some(n) = whole(&a[2]).filter(|n| (2..=50).contains(n)) else { return cx.refuse(No::Input, "The number of values in a group is from 2 to 50") };
+    let by_sd = a[3].as_str() == Some("deviation");
+    let [d, scatter] = if by_sd { [c4(n), (1.0 - c4(n).powi(2)).sqrt()] } else { width(cx, n)? };
+    let (step, edge, word) = (3.0 * r / d / (n as f64).sqrt(), 3.0 * scatter / d * r, if by_sd { "standard deviation" } else { "range" });
+    cx.supposes("normal", vec![])?;
+    cx.note(say!("The mean {word} divided by {d} gives sigma, and the limits of the means are three times sigma over the root of {n} away", word, d = figure(d), n));
+    cx.note("They hold for the means of groups, not for single values, and only if the process was stable while the figures were taken");
+    cx.rests_on(Basis::Machine);
+    let says = format!("The means of groups of {n} should lie between {} and {}", figure(m - step), figure(m + step));
+    Ok(Out::Done(findings("MeansLimits", a, vec![rule("Says", s(says)), rule("middle", real(m)), rule("lower limit", real(m - step)), rule("upper limit", real(m + step)), rule(&format!("limits of the {word}"), Expr::list(vec![real((r - edge).max(0.0)), real(r + edge)])), rule("sigma inside the groups", real(r / d))])))
+}
+/// The limits of counts from their mean.
+pub fn count_limits(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(m) = num(&a[0]).filter(|m| *m > 0.0) else { return cx.refuse(No::Input, "The mean number of faults is above 0") };
+    let (low, high) = ((m - 3.0 * m.sqrt()).max(0.0), m + 3.0 * m.sqrt());
+    if m < 5.0 { cx.note("With fewer than 5 faults on average these limits are rough") }
+    if low == 0.0 { cx.note("There is no lower limit: with a mean of 9 or less even no fault at all is nothing unusual by this rule") }
+    cx.note("For rare things that come independently, each count from an equally large piece (a Poisson distribution)");
+    cx.rests_on(Basis::Machine);
+    Ok(Out::Done(findings("CountLimits", a, vec![rule("Says", s(if low > 0.0 { format!("Counts between {} and {} are usual", figure(low), figure(high)) } else { format!("Counts up to {} are usual", figure(high)) })), rule("middle", real(m)), rule("lower limit", real(low)), rule("upper limit", real(high))])))
+}
+/// The limits of shares from the mean share and the size of a sample.
+pub fn share_limits(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some(p), Some(n)) = (num(&a[0]), whole(&a[1]).filter(|n| *n > 0)) else { return cx.refuse(No::Input, "This takes the mean share of bad pieces and the size of a sample") };
+    let step = 3.0 * (p * (1.0 - p) / n as f64).sqrt();
+    if (n as f64) * p.min(1.0 - p) < 5.0 { cx.note("With fewer than 5 bad ones expected in a sample these limits are rough") }
+    cx.rests_on(Basis::Machine);
+    let (low, high) = ((p - step).max(0.0), (p + step).min(1.0));
+    Ok(Out::Done(findings("ShareLimits", a, vec![rule("Says", s(format!("In samples of {n} a share of bad pieces from {} to {} is usual", percent(low), percent(high)))), rule("middle", real(p)), rule("lower limit", real(low)), rule("upper limit", real(high))])))
 }
 
 /// One chart: points, the middle, limits that may differ from point to point.
@@ -89,12 +123,28 @@ pub fn short(cx: &mut Cx, v: &[f64]) -> R<(f64, f64)> {
     let r = mean(&v.windows(2).map(|w| (w[1] - w[0]).abs()).collect::<Vec<_>>());
     Ok((r, r / width(cx, 2)?[0]))
 }
-fn rules(cx: &mut Cx, c: &mut Chart, e: &Expr, sd: f64) {
+/// How often a chart gives an alarm although nothing changed: once in 370 points for single values and means of a bell curve,
+/// and at other rates for ranges, counts and shares, which follow no bell curve.
+const BELL: f64 = 0.0026997960632601866;
+/// The chance that the range or the standard deviation of n values of a bell curve lies outside its limits, counted in sigma.
+fn beyond(by_sd: bool, n: usize, low: f64, high: f64) -> f64 {
+    if by_sd { let c = |x: f64| tails::chi((n as f64 - 1.0) * x * x, n as f64 - 1.0); return c(high) + 1.0 - c(low) }
+    let h = 0.02;
+    let below = |u: f64| (-450..=450).map(|k| k as f64 * h).map(|x| (-x * x / 2.0).exp() * (tails::normal(x) - tails::normal(x + u)).powi(n as i32 - 1)).sum::<f64>() * h * n as f64 / (2.0 * std::f64::consts::PI).sqrt();
+    1.0 - below(high) + if low > 0.0 { below(low) } else { 0.0 }
+}
+/// The same for counts, from the chances of 0, 1, 2, ... of them.
+fn outside(p: impl Iterator<Item = f64>, low: f64, high: f64) -> f64 {
+    (1.0 - p.enumerate().filter(|(k, _)| (low..=high).contains(&(*k as f64))).map(|x| x.1).sum::<f64>()).max(0.0)
+}
+fn rules(cx: &mut Cx, c: &mut Chart, e: &Expr, sd: f64, alarm: f64) {
+    let often = if alarm < 1e-6 { "hardly ever".to_string() } else { format!("about once in {} points", (1.0 / alarm).round()) };
     if e.as_str() == Some("western electric") {
         c.zones(sd);
         cx.note("Rules of Western Electric: a point beyond three sigma; 2 of 3 points beyond two sigma on one side; 4 of 5 beyond one sigma on one side; 8 in a row on one side of the middle; 6 in a row up or down; 14 in a row up and down in turns");
-        cx.note("With all these rules a process without any change gives a false alarm about once in 92 points instead of once in 371");
-    } else { cx.note("The rule: a point outside the limits is a signal. A process without any change gives such a false alarm about once in 371 points. With the rules \"western electric\" runs of points are looked at as well") }
+        // Counted in a simulation of 30,000 runs: 92 for the first four rules, as the handbook says, and 71 with the two for trends
+        if alarm == BELL { cx.note("With all these rules a process without any change gives a false alarm about once in 71 points instead of once in 370") } else { cx.note(say!("With the limits alone a process without any change gives a false alarm {often}, and with all these rules much more often: they are made for values that follow a bell curve", often)) }
+    } else { cx.note(say!("The rule: a point outside the limits is a signal. A process without any change gives such a false alarm {often}. With the rules \"western electric\" runs of points are looked at as well", often)) }
 }
 fn grouped(cx: &mut Cx, e: &Expr) -> R<Vec<Vec<f64>>> {
     let mut g = vec![];
@@ -112,7 +162,7 @@ fn chart(cx: &mut Cx, name: &str, a: &[Expr]) -> R<Chart> {
             let ((r, sd), m, n) = (short(cx, &v)?, mean(&v), v.len());
             if sd == 0.0 { return cx.refuse(No::Undefined, "All values are equal, so there are no limits to work out") }
             let mut c = Chart::new("single values", v, m, same(m - 3.0 * sd, n), same(m + 3.0 * sd, n));
-            rules(cx, &mut c, &a[1], sd);
+            rules(cx, &mut c, &a[1], sd, BELL);
             let top = r * (1.0 + 3.0 * width(cx, 2)?[1] / width(cx, 2)?[0]);
             let jumps: Vec<String> = c.v.windows(2).enumerate().filter(|(_, w)| (w[1] - w[0]).abs() > top).map(|(k, _)| format!("{} to {}", k + 1, k + 2)).collect();
             c.more = vec![rule("mean step between neighbours", real(r)), rule("largest step still usual", real(top))];
@@ -135,10 +185,10 @@ fn chart(cx: &mut Cx, name: &str, a: &[Expr]) -> R<Chart> {
             let (low, high) = ((usual - edge).max(0.0), usual + edge);
             let wide: Vec<String> = spread.iter().enumerate().filter(|(_, r)| **r > high || **r < low).map(|(k, _)| (k + 1).to_string()).collect();
             let word = if by_sd { "standard deviation" } else { "range" };
-            if name == "RangesChart" { let mut c = Chart::new(if by_sd { "standard deviations of the groups" } else { "ranges of the groups" }, spread, usual, same(low, k), same(high, k)); rules(cx, &mut c, &a[1], edge / 3.0); return Ok(c) }
+            if name == "RangesChart" { let mut c = Chart::new(if by_sd { "standard deviations of the groups" } else { "ranges of the groups" }, spread, usual, same(low, k), same(high, k)); cx.spend(200_000)?; rules(cx, &mut c, &a[1], edge / 3.0, beyond(by_sd, n, low / sd, high / sd)); return Ok(c) }
             let step = sd / (n as f64).sqrt();
             let mut c = Chart::new("means of the groups", means, all, same(all - 3.0 * step, k), same(all + 3.0 * step, k));
-            rules(cx, &mut c, &a[1], step);
+            rules(cx, &mut c, &a[1], step, BELL);
             c.more = vec![rule(&format!("mean {word} in a group"), real(usual)), rule(&format!("limits of the {word}"), Expr::list(vec![real(low), real(high)])), rule("sigma inside the groups", real(sd))];
             if !wide.is_empty() { c.more.push(rule(&format!("groups with an unusual {word}"), s(wide.join(", ")))); cx.note("The spread inside the groups is not stable. Look at that first: the limits of the means rest on it") }
             cx.supposes("normal", vec![])?;
@@ -151,9 +201,10 @@ fn chart(cx: &mut Cx, name: &str, a: &[Expr]) -> R<Chart> {
             if m == 0.0 { return cx.refuse(No::Undefined, "There was no fault at all, so there are no limits to work out") }
             let mut c = Chart::new("counts", v, m, same((m - 3.0 * m.sqrt()).max(0.0), n), same(m + 3.0 * m.sqrt(), n));
             c.counts = true;
-            rules(cx, &mut c, &a[1], m.sqrt());
+            let chance = outside((0..(m + 40.0 * m.sqrt() + 40.0).min(1e6) as usize).map(|k| (k as f64 * m.ln() - m - tails::ln_gamma(k as f64 + 1.0)).exp()), c.low[0], c.high[0]);
+            rules(cx, &mut c, &a[1], m.sqrt(), chance);
             cx.note("The limits are those of counts of rare things that come independently, each from an equally large piece (a Poisson distribution)");
-            if m < 5.0 { cx.note("With so few faults on average the lower limit says nothing, and the upper one gives more false alarms than usual") }
+            if m < 5.0 { cx.note("With fewer than 5 faults on average these limits are rough, and there is no lower one") }
             Ok(c)
         }
         "ShareChart" => {
@@ -166,7 +217,12 @@ fn chart(cx: &mut Cx, name: &str, a: &[Expr]) -> R<Chart> {
             let v = bad.iter().zip(&size).map(|(b, n)| b / n).collect();
             let mut c = Chart::new("shares", v, p, sd.iter().map(|d| (p - 3.0 * d).max(0.0)).collect(), sd.iter().map(|d| (p + 3.0 * d).min(1.0)).collect());
             c.counts = true;
-            if size.iter().all(|n| *n == size[0]) { rules(cx, &mut c, &a[2], sd[0]) } else { cx.note("The samples are not equally large, so every point has limits of its own, and only points outside them count as signals") }
+            if size.iter().all(|n| *n == size[0]) {
+                let n = size[0];
+                // The limits of shares as limits of counts, with a little room for the rounding of p n
+                let chance = if n <= 1e5 { outside(tails::binomial(n as u64, p).into_iter(), c.low[0] * n - 1e-9, c.high[0] * n + 1e-9) } else { BELL };
+                rules(cx, &mut c, &a[2], sd[0], chance)
+            } else { cx.note("The samples are not equally large, so every point has limits of its own, and only points outside them count as signals") }
             if size.iter().any(|n| n * p < 5.0) { cx.note("With fewer than 5 bad ones expected in a sample these limits are rough") }
             Ok(c)
         }
@@ -183,6 +239,7 @@ fn chart(cx: &mut Cx, name: &str, a: &[Expr]) -> R<Chart> {
             let mut c = Chart::new("weighted means", e, target, same(target - edge, n), same(target + edge, n));
             c.more = vec![rule("weight of the newest value", real(w)), rule("sigma of the single values", real(sd))];
             cx.note("Each point remembers the ones before, so a small shift that lasts is seen earlier than on a chart of single values, and a single wild value later");
+            cx.note("These are the limits for a chart that has run for a while. The first few points scatter less, so a true shift at the very start can lie inside of them");
             Ok(c)
         }
         _ => {
