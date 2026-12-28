@@ -12,13 +12,15 @@ use quod_prove::write::{Book, Fact, Writer};
 mod growth;
 #[path = "growth/further.rs"]
 mod further;
+#[path = "growth/counting.rs"]
+mod counting;
 
 type Done = Result<Fact, ()>;
 const LETTERS: &[(&str, &str)] = &[
     ("ua", ""), ("ub", ""), ("uc", ""), ("ud", ""), ("xa", ""), ("xb", ""), ("xc", ""), ("xd", ""), ("na", ""), ("nb", ""), ("ma", ""), ("mb", ""), ("ka", ""), ("kb", ""),
     ("qa", ""), ("qb", ""), ("qc", ""), ("ra", ""), ("rb", ""), ("rc", ""),
     ("pa", "bool"), ("pb", "bool"), ("pc", "bool"), ("Pa", "(-> num bool)"), ("ga", "(-> bool bool)"), ("gb", "(-> bool (-> bool bool))"), ("gc", "(-> num bool)"),
-    ("gd", "(-> num (-> num bool))"), ("gq", "(-> (-> num bool) bool)"), ("gr", "(-> (-> (-> num num) bool) bool)"), ("Pf", "(-> (-> num num) bool)"), ("Fa", "(-> num num)"), ("Fb", "(-> num num)"), ("ea", ""), ("sa", ""), ("sb", ""), ("ta", ""),
+    ("gd", "(-> num (-> num bool))"), ("gq", "(-> (-> num bool) bool)"), ("gr", "(-> (-> (-> num num) bool) bool)"), ("Pf", "(-> (-> num num) bool)"), ("Fa", "(-> num num)"), ("Fb", "(-> num num)"), ("Fc", "(-> num num)"), ("Ga", "(-> num (-> num num))"), ("ea", ""), ("sa", ""), ("sb", ""), ("ta", ""),
 ];
 /// The definitions of base.txt that are opened here
 const FALSE: &str = "(all pa pa)";
@@ -143,6 +145,7 @@ pub fn make() -> String {
     fractions(&mut m);
     growth::growth(&mut m);
     further::further(&mut m);
+    counting::counting(&mut m);
     m.text + "show wholeRest\nshow euclid\nend\n"
 }
 

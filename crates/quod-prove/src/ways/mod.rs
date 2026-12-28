@@ -9,6 +9,7 @@ pub mod equal;
 pub mod functions;
 pub mod growth;
 mod induct;
+mod irrational;
 mod limits;
 mod remainders;
 pub(crate) mod signs;
@@ -172,6 +173,7 @@ impl<'a, 'b> Prover<'a, 'b> {
             return self.descent(goal).or_else(|| self.divides(goal)).or_else(|| self.by_primes(goal)).or_else(|| self.remainders(goal)).or_else(|| self.with_values(goal)).or_else(|| self.induction(goal)).or_else(|| self.witness(goal));
         }
         if goal.of::<1>("some").is_some() { return self.witness(goal) }
+        if let Some(f) = self.irrational(goal) { return Some(f) }
         if goal.of::<1>("~").is_some_and(|[p]| p.of::<1>("prime").is_some()) {
             let [p] = goal.of("~")?;
             let p = p.clone();
@@ -276,12 +278,34 @@ impl<'a, 'b> Prover<'a, 'b> {
     }
 }
 impl Prover<'_, '_> {
+    /// That there is a root x, where no fraction is one: somewhere in b stands x^n = t, and a lemma has the root for it
+    fn root_there(&mut self, goal: &Term, x: &str, b: &Term, at: &[Term]) -> Try {
+        fn find(p: &Term, v: &Term) -> Option<(Term, Term)> {
+            if let Some((_, b)) = p.binds("some") { return find(&b, v) }
+            if let Some([a, b]) = p.of("&") { return find(a, v).or_else(|| find(b, v)) }
+            let [l, t] = p.of("=")?;
+            let [r, n] = l.of("^")?;
+            (r == v).then(|| (t.clone(), n.clone()))
+        }
+        let v = name(x);
+        let (t, n) = find(b, &v)?;
+        let facts = [self.solve(&le(&number(0), &t))?, self.nat(&n)?, self.w.rule_li(n.as_number()?)];
+        let f = self.w.lemma("rootThere", &[&t, &n], &facts.iter().collect::<Vec<_>>());
+        self.take(&f, x, goal, |me, h| {
+            let (low, _) = me.w.halves(h)?;
+            let r = me.w.lemma("nnReal", &[&v], &[&low]);
+            me.know(&r);
+            let f = me.example(b, at)?;
+            Some(me.w.there_is(x, b, &v, &f))
+        })
+    }
     /// That a condition can hold: `there is` with these values
     pub fn example(&mut self, goal: &Term, at: &[Term]) -> Try {
         // That there are such functions as e^x and ln x is a lemma
         let there = |w: &mut Writer| if goal.same(&growth::grows(&name("expo"))) { Some(w.lemma("expoThere", &[], &[])) } else if goal.same(&growth::undoes(&name("expo"), &name("loga"))) { Some(w.lemma("logaThere", &[], &[])) } else { None };
         if goal.has(&name("expo")) { if let Some(f) = there(self.w) { return Some(f) } }
         if let (Some((x, b)), Some((v, at))) = (goal.binds("some"), at.split_first()) {
+            if v.is(&x) { return self.root_there(goal, &x, &b, at) }
             let f = self.example(&b.put(&x, v), at)?;
             return Some(if matches!(v.node(), Node::Fun(..)) || v.is("expo") || v.is("loga") { self.w.there_is_function(&x, &b, v, &f) } else { self.w.there_is(&x, &b, v, &f) });
         }

@@ -33,6 +33,8 @@ letter gr (-> (-> (-> num num) bool) bool)
 letter Pf (-> (-> num num) bool)
 letter Fa (-> num num)
 letter Fb (-> num num)
+letter Fc (-> num num)
+letter Ga (-> num (-> num num))
 letter ea
 letter sa
 letter sb
@@ -10359,6 +10361,1655 @@ primePower93 im (prime nb) primePower92
 primePower94 ge na primePower93
 primePower95 ge xa primePower94
 primePower ge nb primePower95
+
+# lemma rootDown: (all nb (all qa (all qb (all qc (=> (prime nb) (=> (Nat qa) (=> (Nat qb) (=> (Nat qc) (=> (~ (some ub (& (Nat ub) (= qc (* nb ub))))) (all na (=> (Nat na) (all ra (all rb (=> (Nat ra) (=> (Nat rb) (=> (<= 0 (- na rb)) (=> (= (^ ra (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1))))) (= rb 0))))))))))))))))))
+rootDown1 as (prime nb)
+rootDown2 as (Nat qa)
+rootDown3 as (Nat qb)
+rootDown4 as (Nat qc)
+rootDown5 as (~ (some ub (& (Nat ub) (= qc (* nb ub)))))
+rootDown6 as (Nat na)
+rootDown7 as (Nat ra)
+rootDown8 as (Nat rb)
+rootDown9 as (<= 0 (- na rb))
+rootDown10 as (= (^ ra (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1)))))
+rootDown11 sp natNext 0
+rootDown12 mp rootDown11 natZero
+rootDown13 ri (+ 0 1) 1
+rootDown14 rw (fun ua (Nat ua)) rootDown13 rootDown12
+rootDown15 sp natAdd qa 1
+rootDown16 mp rootDown15 rootDown2 rootDown14
+rootDown17 sp natAdd qb 1
+rootDown18 mp rootDown17 rootDown3 rootDown14
+rootDown19 sp natAdd (+ qa 1) (+ qb 1)
+rootDown20 mp rootDown19 rootDown16 rootDown18
+rootDown21 sp primeNat nb
+rootDown22 mp rootDown21 rootDown1
+rootDown23 as (<= 0 (- 0 rb))
+rootDown24 sp natNn rb
+rootDown25 mp rootDown24 rootDown8
+rootDown26 ri (- 0 rb) (- rb)
+rootDown27 rw (fun ua (<= 0 ua)) rootDown26 rootDown23
+rootDown28 sp nnBoth rb
+rootDown29 mp rootDown28 rootDown25 rootDown27
+rootDown30 im (= (^ ra (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1))))) rootDown29
+rootDown31 im (<= 0 (- 0 rb)) rootDown30
+rootDown32 im (Nat rb) rootDown31
+rootDown33 im (Nat ra) rootDown32
+rootDown34 ge rb rootDown33
+rootDown35 ge ra rootDown34
+rootDown36 as (Nat ka)
+rootDown37 as (all ra (all rb (=> (Nat ra) (=> (Nat rb) (=> (<= 0 (- ka rb)) (=> (= (^ ra (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1))))) (= rb 0)))))))
+rootDown38 as (<= 0 (- (+ ka 1) rb))
+rootDown39 sp natPow rb (+ qa 1 (+ qb 1))
+rootDown40 mp rootDown39 rootDown8 rootDown20
+rootDown41 sp natPow nb qb
+rootDown42 mp rootDown41 rootDown22 rootDown3
+rootDown43 sp natPow nb qa
+rootDown44 mp rootDown43 rootDown22 rootDown2
+rootDown45 sp powNext nb qa
+rootDown46 mp rootDown45 rootDown2
+rootDown47 sp natMul (^ nb qa) qc
+rootDown48 mp rootDown47 rootDown44 rootDown4
+rootDown49 sp natMul (* (^ nb qa) qc) (^ rb (+ qa 1 (+ qb 1)))
+rootDown50 mp rootDown49 rootDown48 rootDown40
+rootDown51 sp natAdd 1 1
+rootDown52 mp rootDown51 rootDown14 rootDown14
+rootDown53 ri (+ 1 1) 2
+rootDown54 rw (fun ua (Nat ua)) rootDown53 rootDown52
+rootDown55 ri (^ ra (+ qa 1 (+ qb 1))) (+ (* nb (* (^ nb qa) qc (^ rb (+ qa 1 (+ qb 1))))) (* 1 (- (^ ra (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1)))))) (* (^ rb (+ qa 1 (+ qb 1))) qc (- (^ nb (+ qa 1)) (* nb (^ nb qa)))))
+rootDown56 rw (fun ua (= (^ ra (+ qa 1 (+ qb 1))) (+ (* nb (* (^ nb qa) qc (^ rb (+ qa 1 (+ qb 1))))) (* 1 (- ua (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1)))))) (* (^ rb (+ qa 1 (+ qb 1))) qc (- (^ nb (+ qa 1)) (* nb (^ nb qa))))))) rootDown10 rootDown55
+rootDown57 rw (fun ua (= (^ ra (+ qa 1 (+ qb 1))) (+ (* nb (* (^ nb qa) qc (^ rb (+ qa 1 (+ qb 1))))) (* 1 (- (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1)))) (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1)))))) (* (^ rb (+ qa 1 (+ qb 1))) qc (- ua (* nb (^ nb qa))))))) rootDown46 rootDown56
+rootDown58 ri (+ (* nb (* (^ nb qa) qc (^ rb (+ qa 1 (+ qb 1))))) (* 1 (- (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1)))) (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1)))))) (* (^ rb (+ qa 1 (+ qb 1))) qc (- (* nb (^ nb qa)) (* nb (^ nb qa))))) (* nb (* (^ nb qa) qc (^ rb (+ qa 1 (+ qb 1)))))
+rootDown59 rw (fun ua (= (^ ra (+ qa 1 (+ qb 1))) ua)) rootDown58 rootDown57
+rootDown60 sp andMake (Nat (* (^ nb qa) qc (^ rb (+ qa 1 (+ qb 1))))) (= (^ ra (+ qa 1 (+ qb 1))) (* nb (* (^ nb qa) qc (^ rb (+ qa 1 (+ qb 1))))))
+rootDown61 mp rootDown60 rootDown50 rootDown59
+rootDown62 sp someMake (fun ub (& (Nat ub) (= (^ ra (+ qa 1 (+ qb 1))) (* nb ub)))) (* (^ nb qa) qc (^ rb (+ qa 1 (+ qb 1))))
+rootDown63 mp rootDown62 rootDown61
+rootDown64 sp primePower nb ra (+ qa 1 (+ qb 1))
+rootDown65 mp rootDown64 rootDown1 rootDown7 rootDown20 rootDown63
+rootDown66 as (& (Nat xa) (= ra (* nb xa)))
+rootDown67 sp andLeft (Nat xa) (= ra (* nb xa))
+rootDown68 mp rootDown67 rootDown66
+rootDown69 sp andRight (Nat xa) (= ra (* nb xa))
+rootDown70 mp rootDown69 rootDown66
+rootDown71 sp natPow xa (+ qa 1 (+ qb 1))
+rootDown72 mp rootDown71 rootDown68 rootDown20
+rootDown73 sp mulPow nb xa (+ qa 1 (+ qb 1))
+rootDown74 mp rootDown73 rootDown20
+rootDown75 rf ra
+rootDown76 rw (fun ua (= ua ra)) rootDown70 rootDown75
+rootDown77 rw (fun uc (= (^ uc (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1 (+ qb 1))) (^ xa (+ qa 1 (+ qb 1)))))) rootDown76 rootDown74
+rootDown78 sp powAdd nb (+ qa 1) (+ qb 1)
+rootDown79 mp rootDown78 rootDown16 rootDown18
+rootDown80 sp powNext nb qb
+rootDown81 mp rootDown80 rootDown3
+rootDown82 sp primeAbove nb
+rootDown83 mp rootDown82 rootDown1
+rootDown84 sp natReal nb
+rootDown85 mp rootDown84 rootDown22
+rootDown86 as (<= 0 (- nb))
+rootDown87 sp natNn nb
+rootDown88 mp rootDown87 rootDown22
+rootDown89 li 1/2
+rootDown90 sp posMul 1/2 (- nb 1)
+rootDown91 mp rootDown90 rootDown89 rootDown83
+rootDown92 sp posAdd 1/2 (* 1/2 (- nb 1))
+rootDown93 mp rootDown92 rootDown89 rootDown91
+rootDown94 sp posNn 1/2
+rootDown95 mp rootDown94 rootDown89
+rootDown96 sp nnMul 1/2 (- nb)
+rootDown97 mp rootDown96 rootDown95 rootDown86
+rootDown98 sp posNnAdd (+ 1/2 (* 1/2 (- nb 1))) (* 1/2 (- nb))
+rootDown99 mp rootDown98 rootDown93 rootDown97
+rootDown100 ri (+ 1/2 (* 1/2 (- nb 1)) (* 1/2 (- nb))) 0
+rootDown101 rw (fun ua (Pos ua)) rootDown100 rootDown99
+rootDown102 sp clash (Pos 0) False
+rootDown103 mp rootDown102 rootDown101 posZero
+rootDown104 im (<= 0 (- nb)) rootDown103
+rootDown105 sp posContrary nb
+rootDown106 mp rootDown105 rootDown85 rootDown104
+rootDown107 sp posPow nb (+ qa 1)
+rootDown108 mp rootDown107 rootDown106 rootDown16
+rootDown109 sp posNotZero (^ nb (+ qa 1))
+rootDown110 mp rootDown109 rootDown108
+rootDown111 ri (* (^ nb (+ qa 1)) (- (* nb (^ nb qb) (^ xa (+ qa 1 (+ qb 1)))) (* qc (^ rb (+ qa 1 (+ qb 1)))))) (+ (- 0 (- (^ ra (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1 (+ qb 1))) (^ xa (+ qa 1 (+ qb 1)))))) (* 1 (- (^ ra (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1)))))) (* (- (^ xa (+ qa 1 (+ qb 1)))) (- (^ nb (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) (^ nb (+ qb 1))))) (* (- (^ nb (+ qa 1))) (^ xa (+ qa 1 (+ qb 1))) (- (^ nb (+ qb 1)) (* nb (^ nb qb)))))
+rootDown112 rw (fun ua (= (* (^ nb (+ qa 1)) (- (* nb (^ nb qb) (^ xa (+ qa 1 (+ qb 1)))) (* qc (^ rb (+ qa 1 (+ qb 1)))))) (+ (- 0 (- ua (* (^ nb (+ qa 1 (+ qb 1))) (^ xa (+ qa 1 (+ qb 1)))))) (* 1 (- (^ ra (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1)))))) (* (- (^ xa (+ qa 1 (+ qb 1)))) (- (^ nb (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) (^ nb (+ qb 1))))) (* (- (^ nb (+ qa 1))) (^ xa (+ qa 1 (+ qb 1))) (- (^ nb (+ qb 1)) (* nb (^ nb qb))))))) rootDown77 rootDown111
+rootDown113 rw (fun ua (= (* (^ nb (+ qa 1)) (- (* nb (^ nb qb) (^ xa (+ qa 1 (+ qb 1)))) (* qc (^ rb (+ qa 1 (+ qb 1)))))) (+ (- 0 (- (* (^ nb (+ qa 1 (+ qb 1))) (^ xa (+ qa 1 (+ qb 1)))) (* (^ nb (+ qa 1 (+ qb 1))) (^ xa (+ qa 1 (+ qb 1)))))) (* 1 (- ua (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1)))))) (* (- (^ xa (+ qa 1 (+ qb 1)))) (- (^ nb (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) (^ nb (+ qb 1))))) (* (- (^ nb (+ qa 1))) (^ xa (+ qa 1 (+ qb 1))) (- (^ nb (+ qb 1)) (* nb (^ nb qb))))))) rootDown10 rootDown112
+rootDown114 rw (fun ua (= (* (^ nb (+ qa 1)) (- (* nb (^ nb qb) (^ xa (+ qa 1 (+ qb 1)))) (* qc (^ rb (+ qa 1 (+ qb 1)))))) (+ (- 0 (- (* (^ nb (+ qa 1 (+ qb 1))) (^ xa (+ qa 1 (+ qb 1)))) (* (^ nb (+ qa 1 (+ qb 1))) (^ xa (+ qa 1 (+ qb 1)))))) (* 1 (- (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1)))) (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1)))))) (* (- (^ xa (+ qa 1 (+ qb 1)))) (- ua (* (^ nb (+ qa 1)) (^ nb (+ qb 1))))) (* (- (^ nb (+ qa 1))) (^ xa (+ qa 1 (+ qb 1))) (- (^ nb (+ qb 1)) (* nb (^ nb qb))))))) rootDown79 rootDown113
+rootDown115 rw (fun ua (= (* (^ nb (+ qa 1)) (- (* nb (^ nb qb) (^ xa (+ qa 1 (+ qb 1)))) (* qc (^ rb (+ qa 1 (+ qb 1)))))) (+ (- 0 (- (* (^ nb (+ qa 1 (+ qb 1))) (^ xa (+ qa 1 (+ qb 1)))) (* (^ nb (+ qa 1 (+ qb 1))) (^ xa (+ qa 1 (+ qb 1)))))) (* 1 (- (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1)))) (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1)))))) (* (- (^ xa (+ qa 1 (+ qb 1)))) (- (* (^ nb (+ qa 1)) (^ nb (+ qb 1))) (* (^ nb (+ qa 1)) (^ nb (+ qb 1))))) (* (- (^ nb (+ qa 1))) (^ xa (+ qa 1 (+ qb 1))) (- ua (* nb (^ nb qb))))))) rootDown81 rootDown114
+rootDown116 ri (+ (- 0 (- (* (^ nb (+ qa 1 (+ qb 1))) (^ xa (+ qa 1 (+ qb 1)))) (* (^ nb (+ qa 1 (+ qb 1))) (^ xa (+ qa 1 (+ qb 1)))))) (* 1 (- (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1)))) (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1)))))) (* (- (^ xa (+ qa 1 (+ qb 1)))) (- (* (^ nb (+ qa 1)) (^ nb (+ qb 1))) (* (^ nb (+ qa 1)) (^ nb (+ qb 1))))) (* (- (^ nb (+ qa 1))) (^ xa (+ qa 1 (+ qb 1))) (- (* nb (^ nb qb)) (* nb (^ nb qb))))) 0
+rootDown117 rw (fun ua (= (* (^ nb (+ qa 1)) (- (* nb (^ nb qb) (^ xa (+ qa 1 (+ qb 1)))) (* qc (^ rb (+ qa 1 (+ qb 1)))))) ua)) rootDown116 rootDown115
+rootDown118 sp cancel (^ nb (+ qa 1)) (- (* nb (^ nb qb) (^ xa (+ qa 1 (+ qb 1)))) (* qc (^ rb (+ qa 1 (+ qb 1)))))
+rootDown119 mp rootDown118 rootDown110 rootDown117
+rootDown120 sp zeroSub (* nb (^ nb qb) (^ xa (+ qa 1 (+ qb 1)))) (* qc (^ rb (+ qa 1 (+ qb 1))))
+rootDown121 mp rootDown120 rootDown119
+rootDown122 sp natMul (^ nb qb) (^ xa (+ qa 1 (+ qb 1)))
+rootDown123 mp rootDown122 rootDown42 rootDown72
+rootDown124 ri (* qc (^ rb (+ qa 1 (+ qb 1)))) (- (* nb (* (^ nb qb) (^ xa (+ qa 1 (+ qb 1))))) (- (* nb (^ nb qb) (^ xa (+ qa 1 (+ qb 1)))) (* qc (^ rb (+ qa 1 (+ qb 1))))))
+rootDown125 rw (fun ua (= (* qc (^ rb (+ qa 1 (+ qb 1)))) (- (* nb (* (^ nb qb) (^ xa (+ qa 1 (+ qb 1))))) (- ua (* qc (^ rb (+ qa 1 (+ qb 1)))))))) rootDown121 rootDown124
+rootDown126 ri (- (* nb (* (^ nb qb) (^ xa (+ qa 1 (+ qb 1))))) (- (* qc (^ rb (+ qa 1 (+ qb 1)))) (* qc (^ rb (+ qa 1 (+ qb 1)))))) (* nb (* (^ nb qb) (^ xa (+ qa 1 (+ qb 1)))))
+rootDown127 rw (fun ua (= (* qc (^ rb (+ qa 1 (+ qb 1)))) ua)) rootDown126 rootDown125
+rootDown128 sp andMake (Nat (* (^ nb qb) (^ xa (+ qa 1 (+ qb 1))))) (= (* qc (^ rb (+ qa 1 (+ qb 1)))) (* nb (* (^ nb qb) (^ xa (+ qa 1 (+ qb 1))))))
+rootDown129 mp rootDown128 rootDown123 rootDown127
+rootDown130 sp someMake (fun ub (& (Nat ub) (= (* qc (^ rb (+ qa 1 (+ qb 1)))) (* nb ub)))) (* (^ nb qb) (^ xa (+ qa 1 (+ qb 1))))
+rootDown131 mp rootDown130 rootDown129
+rootDown132 sp primeSplit nb qc (^ rb (+ qa 1 (+ qb 1)))
+rootDown133 mp rootDown132 rootDown1 rootDown4 rootDown40 rootDown131
+rootDown134 as (some ub (& (Nat ub) (= qc (* nb ub))))
+rootDown135 sp clash (some ub (& (Nat ub) (= qc (* nb ub)))) (= rb 0)
+rootDown136 mp rootDown135 rootDown134 rootDown5
+rootDown137 im (some ub (& (Nat ub) (= qc (* nb ub)))) rootDown136
+rootDown138 as (some ub (& (Nat ub) (= (^ rb (+ qa 1 (+ qb 1))) (* nb ub))))
+rootDown139 sp primePower nb rb (+ qa 1 (+ qb 1))
+rootDown140 mp rootDown139 rootDown1 rootDown8 rootDown20 rootDown138
+rootDown141 as (& (Nat xb) (= rb (* nb xb)))
+rootDown142 sp andLeft (Nat xb) (= rb (* nb xb))
+rootDown143 mp rootDown142 rootDown141
+rootDown144 sp andRight (Nat xb) (= rb (* nb xb))
+rootDown145 mp rootDown144 rootDown141
+rootDown146 sp mulPow nb xb (+ qa 1 (+ qb 1))
+rootDown147 mp rootDown146 rootDown20
+rootDown148 rf rb
+rootDown149 rw (fun ua (= ua rb)) rootDown145 rootDown148
+rootDown150 rw (fun uc (= (^ uc (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1 (+ qb 1))) (^ xb (+ qa 1 (+ qb 1)))))) rootDown149 rootDown147
+rootDown151 sp posPow nb (+ qb 1)
+rootDown152 mp rootDown151 rootDown106 rootDown18
+rootDown153 sp posNotZero (^ nb (+ qb 1))
+rootDown154 mp rootDown153 rootDown152
+rootDown155 ri (* (^ nb (+ qb 1)) (- (^ xa (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ xb (+ qa 1 (+ qb 1)))))) (+ 0 (* 1 (- (* nb (^ nb qb) (^ xa (+ qa 1 (+ qb 1)))) (* qc (^ rb (+ qa 1 (+ qb 1)))))) (* qc (- (^ rb (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1 (+ qb 1))) (^ xb (+ qa 1 (+ qb 1)))))) (* (^ xb (+ qa 1 (+ qb 1))) qc (- (^ nb (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) (^ nb (+ qb 1))))) (* (^ xa (+ qa 1 (+ qb 1))) (- (^ nb (+ qb 1)) (* nb (^ nb qb)))))
+rootDown156 rw (fun ua (= (* (^ nb (+ qb 1)) (- (^ xa (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ xb (+ qa 1 (+ qb 1)))))) (+ 0 (* 1 (- ua (* qc (^ rb (+ qa 1 (+ qb 1)))))) (* qc (- (^ rb (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1 (+ qb 1))) (^ xb (+ qa 1 (+ qb 1)))))) (* (^ xb (+ qa 1 (+ qb 1))) qc (- (^ nb (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) (^ nb (+ qb 1))))) (* (^ xa (+ qa 1 (+ qb 1))) (- (^ nb (+ qb 1)) (* nb (^ nb qb))))))) rootDown121 rootDown155
+rootDown157 rw (fun ua (= (* (^ nb (+ qb 1)) (- (^ xa (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ xb (+ qa 1 (+ qb 1)))))) (+ 0 (* 1 (- (* qc (^ rb (+ qa 1 (+ qb 1)))) (* qc (^ rb (+ qa 1 (+ qb 1)))))) (* qc (- ua (* (^ nb (+ qa 1 (+ qb 1))) (^ xb (+ qa 1 (+ qb 1)))))) (* (^ xb (+ qa 1 (+ qb 1))) qc (- (^ nb (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) (^ nb (+ qb 1))))) (* (^ xa (+ qa 1 (+ qb 1))) (- (^ nb (+ qb 1)) (* nb (^ nb qb))))))) rootDown150 rootDown156
+rootDown158 rw (fun ua (= (* (^ nb (+ qb 1)) (- (^ xa (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ xb (+ qa 1 (+ qb 1)))))) (+ 0 (* 1 (- (* qc (^ rb (+ qa 1 (+ qb 1)))) (* qc (^ rb (+ qa 1 (+ qb 1)))))) (* qc (- (* (^ nb (+ qa 1 (+ qb 1))) (^ xb (+ qa 1 (+ qb 1)))) (* (^ nb (+ qa 1 (+ qb 1))) (^ xb (+ qa 1 (+ qb 1)))))) (* (^ xb (+ qa 1 (+ qb 1))) qc (- ua (* (^ nb (+ qa 1)) (^ nb (+ qb 1))))) (* (^ xa (+ qa 1 (+ qb 1))) (- (^ nb (+ qb 1)) (* nb (^ nb qb))))))) rootDown79 rootDown157
+rootDown159 rw (fun ua (= (* (^ nb (+ qb 1)) (- (^ xa (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ xb (+ qa 1 (+ qb 1)))))) (+ 0 (* 1 (- (* qc (^ rb (+ qa 1 (+ qb 1)))) (* qc (^ rb (+ qa 1 (+ qb 1)))))) (* qc (- (* (^ nb (+ qa 1 (+ qb 1))) (^ xb (+ qa 1 (+ qb 1)))) (* (^ nb (+ qa 1 (+ qb 1))) (^ xb (+ qa 1 (+ qb 1)))))) (* (^ xb (+ qa 1 (+ qb 1))) qc (- (* (^ nb (+ qa 1)) (^ nb (+ qb 1))) (* (^ nb (+ qa 1)) (^ nb (+ qb 1))))) (* (^ xa (+ qa 1 (+ qb 1))) (- ua (* nb (^ nb qb))))))) rootDown81 rootDown158
+rootDown160 ri (+ 0 (* 1 (- (* qc (^ rb (+ qa 1 (+ qb 1)))) (* qc (^ rb (+ qa 1 (+ qb 1)))))) (* qc (- (* (^ nb (+ qa 1 (+ qb 1))) (^ xb (+ qa 1 (+ qb 1)))) (* (^ nb (+ qa 1 (+ qb 1))) (^ xb (+ qa 1 (+ qb 1)))))) (* (^ xb (+ qa 1 (+ qb 1))) qc (- (* (^ nb (+ qa 1)) (^ nb (+ qb 1))) (* (^ nb (+ qa 1)) (^ nb (+ qb 1))))) (* (^ xa (+ qa 1 (+ qb 1))) (- (* nb (^ nb qb)) (* nb (^ nb qb))))) 0
+rootDown161 rw (fun ua (= (* (^ nb (+ qb 1)) (- (^ xa (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ xb (+ qa 1 (+ qb 1)))))) ua)) rootDown160 rootDown159
+rootDown162 sp cancel (^ nb (+ qb 1)) (- (^ xa (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ xb (+ qa 1 (+ qb 1)))))
+rootDown163 mp rootDown162 rootDown154 rootDown161
+rootDown164 sp zeroSub (^ xa (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ xb (+ qa 1 (+ qb 1))))
+rootDown165 mp rootDown164 rootDown163
+rootDown166 sp natNn xb
+rootDown167 mp rootDown166 rootDown143
+rootDown168 sp natCases xb
+rootDown169 mp rootDown168 rootDown143
+rootDown170 as (= xb 0)
+rootDown171 ri rb (+ 0 (* nb (- xb 0)) (* 1 (- rb (* nb xb))))
+rootDown172 rw (fun ua (= rb (+ 0 (* nb (- ua 0)) (* 1 (- rb (* nb xb)))))) rootDown170 rootDown171
+rootDown173 rw (fun ua (= rb (+ 0 (* nb (- 0 0)) (* 1 (- ua (* nb xb)))))) rootDown145 rootDown172
+rootDown174 ri (+ 0 (* nb (- 0 0)) (* 1 (- (* nb xb) (* nb xb)))) 0
+rootDown175 rw (fun ua (= rb ua)) rootDown174 rootDown173
+rootDown176 im (= xb 0) rootDown175
+rootDown177 as (some ua (& (Nat ua) (= xb (+ ua 1))))
+rootDown178 as (& (Nat xc) (= xb (+ xc 1)))
+rootDown179 sp andLeft (Nat xc) (= xb (+ xc 1))
+rootDown180 mp rootDown179 rootDown178
+rootDown181 sp andRight (Nat xc) (= xb (+ xc 1))
+rootDown182 mp rootDown181 rootDown178
+rootDown183 sp natNn xc
+rootDown184 mp rootDown183 rootDown180
+rootDown185 sp natWhole 1
+rootDown186 mp rootDown185 rootDown14
+rootDown187 sp wholeNeg 1
+rootDown188 mp rootDown187 rootDown186
+rootDown189 ri (- 1) -1
+rootDown190 rw (fun ua (whole ua)) rootDown189 rootDown188
+rootDown191 sp natWhole nb
+rootDown192 mp rootDown191 rootDown22
+rootDown193 sp wholeAdd -1 nb
+rootDown194 mp rootDown193 rootDown190 rootDown192
+rootDown195 ri (+ -1 nb) (- nb 1)
+rootDown196 rw (fun ua (whole ua)) rootDown195 rootDown194
+rootDown197 sp wholeStrict (- nb 1)
+rootDown198 mp rootDown197 rootDown196 rootDown83
+rootDown199 sp nnMul (- (- nb 1) 1) xb
+rootDown200 mp rootDown199 rootDown198 rootDown167
+rootDown201 sp nnAdd (- (+ ka 1) rb) (* (- (- nb 1) 1) xb)
+rootDown202 mp rootDown201 rootDown38 rootDown200
+rootDown203 sp nnAdd (+ (- (+ ka 1) rb) (* (- (- nb 1) 1) xb)) xc
+rootDown204 mp rootDown203 rootDown202 rootDown184
+rootDown205 ri (+ (- (+ ka 1) rb) (* (- (- nb 1) 1) xb) xc) (- (- (- ka xb) (- rb (* nb xb))) (- xb (+ xc 1)))
+rootDown206 rw (fun ua (= (+ (- (+ ka 1) rb) (* (- (- nb 1) 1) xb) xc) (- (- (- ka xb) (- ua (* nb xb))) (- xb (+ xc 1))))) rootDown145 rootDown205
+rootDown207 rw (fun ua (= (+ (- (+ ka 1) rb) (* (- (- nb 1) 1) xb) xc) (- (- (- ka xb) (- (* nb xb) (* nb xb))) (- ua (+ xc 1))))) rootDown182 rootDown206
+rootDown208 ri (- (- (- ka xb) (- (* nb xb) (* nb xb))) (- (+ xc 1) (+ xc 1))) (- ka xb)
+rootDown209 rw (fun ua (= (+ (- (+ ka 1) rb) (* (- (- nb 1) 1) xb) xc) ua)) rootDown208 rootDown207
+rootDown210 rw (fun uc (<= 0 uc)) rootDown209 rootDown204
+rootDown211 sp rootDown37 xa xb
+rootDown212 mp rootDown211 rootDown68 rootDown143 rootDown210 rootDown165
+rootDown213 rw (fun ua (= rb (+ 0 (* nb (- ua 0)) (* 1 (- rb (* nb xb)))))) rootDown212 rootDown171
+rootDown214 rw (fun ua (= rb (+ 0 (* nb (- 0 0)) (* 1 (- ua (* nb xb)))))) rootDown145 rootDown213
+rootDown215 rw (fun ua (= rb ua)) rootDown174 rootDown214
+rootDown216 im (& (Nat xc) (= xb (+ xc 1))) rootDown215
+rootDown217 ge xc rootDown216
+rootDown218 sp someUse (fun ua (& (Nat ua) (= xb (+ ua 1)))) (= rb 0)
+rootDown219 mp rootDown218 rootDown177 rootDown217
+rootDown220 im (some ua (& (Nat ua) (= xb (+ ua 1)))) rootDown219
+rootDown221 sp orCases (= xb 0) (some ua (& (Nat ua) (= xb (+ ua 1)))) (= rb 0)
+rootDown222 mp rootDown221 rootDown169 rootDown176 rootDown220
+rootDown223 im (& (Nat xb) (= rb (* nb xb))) rootDown222
+rootDown224 ge xb rootDown223
+rootDown225 sp someUse (fun ub (& (Nat ub) (= rb (* nb ub)))) (= rb 0)
+rootDown226 mp rootDown225 rootDown140 rootDown224
+rootDown227 im (some ub (& (Nat ub) (= (^ rb (+ qa 1 (+ qb 1))) (* nb ub)))) rootDown226
+rootDown228 sp orCases (some ub (& (Nat ub) (= qc (* nb ub)))) (some ub (& (Nat ub) (= (^ rb (+ qa 1 (+ qb 1))) (* nb ub)))) (= rb 0)
+rootDown229 mp rootDown228 rootDown133 rootDown137 rootDown227
+rootDown230 im (& (Nat xa) (= ra (* nb xa))) rootDown229
+rootDown231 ge xa rootDown230
+rootDown232 sp someUse (fun ub (& (Nat ub) (= ra (* nb ub)))) (= rb 0)
+rootDown233 mp rootDown232 rootDown65 rootDown231
+rootDown234 im (= (^ ra (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1))))) rootDown233
+rootDown235 im (<= 0 (- (+ ka 1) rb)) rootDown234
+rootDown236 im (Nat rb) rootDown235
+rootDown237 im (Nat ra) rootDown236
+rootDown238 ge rb rootDown237
+rootDown239 ge ra rootDown238
+rootDown240 im (all ra (all rb (=> (Nat ra) (=> (Nat rb) (=> (<= 0 (- ka rb)) (=> (= (^ ra (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1))))) (= rb 0))))))) rootDown239
+rootDown241 im (Nat ka) rootDown240
+rootDown242 ge ka rootDown241
+rootDown243 sp induct (fun uc (all ra (all rb (=> (Nat ra) (=> (Nat rb) (=> (<= 0 (- uc rb)) (=> (= (^ ra (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1))))) (= rb 0))))))))
+rootDown244 mp rootDown243 rootDown35 rootDown242
+rootDown245 sp rootDown244 na
+rootDown246 mp rootDown245 rootDown6
+rootDown247 sp rootDown246 ra rb
+rootDown248 mp rootDown247 rootDown7 rootDown8 rootDown9 rootDown10
+rootDown249 im (= (^ ra (+ qa 1 (+ qb 1))) (* (^ nb (+ qa 1)) qc (^ rb (+ qa 1 (+ qb 1))))) rootDown248
+rootDown250 im (<= 0 (- na rb)) rootDown249
+rootDown251 im (Nat rb) rootDown250
+rootDown252 im (Nat ra) rootDown251
+rootDown253 ge rb rootDown252
+rootDown254 ge ra rootDown253
+rootDown255 im (Nat na) rootDown254
+rootDown256 ge na rootDown255
+rootDown257 im (~ (some ub (& (Nat ub) (= qc (* nb ub))))) rootDown256
+rootDown258 im (Nat qc) rootDown257
+rootDown259 im (Nat qb) rootDown258
+rootDown260 im (Nat qa) rootDown259
+rootDown261 im (prime nb) rootDown260
+rootDown262 ge qc rootDown261
+rootDown263 ge qb rootDown262
+rootDown264 ge qa rootDown263
+rootDown ge nb rootDown264
+
+# lemma zeroPow: (all na (=> (Nat na) (=> (Pos na) (= (^ 0 na) 0))))
+zeroPow1 as (Nat na)
+zeroPow2 as (Pos na)
+zeroPow3 sp natCases na
+zeroPow4 mp zeroPow3 zeroPow1
+zeroPow5 as (= na 0)
+zeroPow6 sp posNotZero na
+zeroPow7 mp zeroPow6 zeroPow2
+zeroPow8 sp clash (= na 0) (= (^ 0 na) 0)
+zeroPow9 mp zeroPow8 zeroPow5 zeroPow7
+zeroPow10 im (= na 0) zeroPow9
+zeroPow11 as (some ua (& (Nat ua) (= na (+ ua 1))))
+zeroPow12 as (& (Nat kb) (= na (+ kb 1)))
+zeroPow13 sp andLeft (Nat kb) (= na (+ kb 1))
+zeroPow14 mp zeroPow13 zeroPow12
+zeroPow15 sp andRight (Nat kb) (= na (+ kb 1))
+zeroPow16 mp zeroPow15 zeroPow12
+zeroPow17 sp powNext 0 kb
+zeroPow18 mp zeroPow17 zeroPow14
+zeroPow19 rf na
+zeroPow20 rw (fun ua (= ua na)) zeroPow16 zeroPow19
+zeroPow21 rw (fun uc (= (^ 0 uc) (* 0 (^ 0 kb)))) zeroPow20 zeroPow18
+zeroPow22 ri (^ 0 na) (+ 0 (* 1 (- (^ 0 na) (* 0 (^ 0 kb)))))
+zeroPow23 rw (fun ua (= (^ 0 na) (+ 0 (* 1 (- ua (* 0 (^ 0 kb))))))) zeroPow21 zeroPow22
+zeroPow24 ri (+ 0 (* 1 (- (* 0 (^ 0 kb)) (* 0 (^ 0 kb))))) 0
+zeroPow25 rw (fun ua (= (^ 0 na) ua)) zeroPow24 zeroPow23
+zeroPow26 im (& (Nat kb) (= na (+ kb 1))) zeroPow25
+zeroPow27 ge kb zeroPow26
+zeroPow28 sp someUse (fun ua (& (Nat ua) (= na (+ ua 1)))) (= (^ 0 na) 0)
+zeroPow29 mp zeroPow28 zeroPow11 zeroPow27
+zeroPow30 im (some ua (& (Nat ua) (= na (+ ua 1)))) zeroPow29
+zeroPow31 sp orCases (= na 0) (some ua (& (Nat ua) (= na (+ ua 1)))) (= (^ 0 na) 0)
+zeroPow32 mp zeroPow31 zeroPow4 zeroPow10 zeroPow30
+zeroPow33 im (Pos na) zeroPow32
+zeroPow34 im (Nat na) zeroPow33
+zeroPow ge na zeroPow34
+
+# lemma powSame: (all xa (all xb (all na (=> (<= 0 xa) (=> (<= 0 xb) (=> (Nat na) (=> (Pos na) (=> (= (^ xa na) (^ xb na)) (= xa xb)))))))))
+powSame1 as (<= 0 xa)
+powSame2 as (<= 0 xb)
+powSame3 as (Nat na)
+powSame4 as (Pos na)
+powSame5 as (= (^ xa na) (^ xb na))
+powSame6 sp zeroPow na
+powSame7 mp powSame6 powSame3 powSame4
+powSame8 sp nnCases xa
+powSame9 mp powSame8 powSame1
+powSame10 sp nnCases xb
+powSame11 mp powSame10 powSame2
+powSame12 rf (^ xa na)
+powSame13 rw (fun ua (= ua (^ xa na))) powSame5 powSame12
+powSame14 as (Pos xa)
+powSame15 as (Pos xb)
+powSame16 sp logPow expo loga xa na
+powSame17 mp powSame16 expoThere logaThere powSame14 powSame3
+powSame18 sp logPow expo loga xb na
+powSame19 mp powSame18 expoThere logaThere powSame15 powSame3
+powSame20 rw (fun uc (= (loga uc) (* na (loga xa)))) powSame5 powSame17
+powSame21 ri (* na (- (loga xa) (loga xb))) (+ (- 0 (- (loga (^ xb na)) (* na (loga xa)))) (* 1 (- (loga (^ xb na)) (* na (loga xb)))))
+powSame22 rw (fun ua (= (* na (- (loga xa) (loga xb))) (+ (- 0 (- ua (* na (loga xa)))) (* 1 (- (loga (^ xb na)) (* na (loga xb))))))) powSame20 powSame21
+powSame23 rw (fun ua (= (* na (- (loga xa) (loga xb))) (+ (- 0 (- (* na (loga xa)) (* na (loga xa)))) (* 1 (- ua (* na (loga xb))))))) powSame19 powSame22
+powSame24 ri (+ (- 0 (- (* na (loga xa)) (* na (loga xa)))) (* 1 (- (* na (loga xb)) (* na (loga xb))))) 0
+powSame25 rw (fun ua (= (* na (- (loga xa) (loga xb))) ua)) powSame24 powSame23
+powSame26 sp posNotZero na
+powSame27 mp powSame26 powSame4
+powSame28 sp cancel na (- (loga xa) (loga xb))
+powSame29 mp powSame28 powSame27 powSame25
+powSame30 sp zeroSub (loga xa) (loga xb)
+powSame31 mp powSame30 powSame29
+powSame32 sp logSame expo loga xa xb
+powSame33 mp powSame32 expoThere logaThere powSame14 powSame15 powSame31
+powSame34 im (Pos xb) powSame33
+powSame35 as (= xb 0)
+powSame36 rf xb
+powSame37 rw (fun ua (= ua xb)) powSame35 powSame36
+powSame38 rw (fun uc (= (^ uc na) 0)) powSame37 powSame7
+powSame39 rw (fun uc (= uc 0)) powSame13 powSame38
+powSame40 sp posPow xa na
+powSame41 mp powSame40 powSame14 powSame3
+powSame42 sp posNotZero (^ xa na)
+powSame43 mp powSame42 powSame41
+powSame44 sp clash (= (^ xa na) 0) (= xa xb)
+powSame45 mp powSame44 powSame39 powSame43
+powSame46 im (= xb 0) powSame45
+powSame47 sp orCases (Pos xb) (= xb 0) (= xa xb)
+powSame48 mp powSame47 powSame11 powSame34 powSame46
+powSame49 im (Pos xa) powSame48
+powSame50 as (= xa 0)
+powSame51 rf xa
+powSame52 rw (fun ua (= ua xa)) powSame50 powSame51
+powSame53 rw (fun uc (= (^ uc na) 0)) powSame52 powSame7
+powSame54 rw (fun uc (= uc 0)) powSame5 powSame53
+powSame55 sp posPow xb na
+powSame56 mp powSame55 powSame15 powSame3
+powSame57 sp posNotZero (^ xb na)
+powSame58 mp powSame57 powSame56
+powSame59 sp clash (= (^ xb na) 0) (= xa xb)
+powSame60 mp powSame59 powSame54 powSame58
+powSame61 im (Pos xb) powSame60
+powSame62 rw (fun uc (= xa uc)) powSame37 powSame50
+powSame63 im (= xb 0) powSame62
+powSame64 mp powSame47 powSame11 powSame61 powSame63
+powSame65 im (= xa 0) powSame64
+powSame66 sp orCases (Pos xa) (= xa 0) (= xa xb)
+powSame67 mp powSame66 powSame9 powSame49 powSame65
+powSame68 im (= (^ xa na) (^ xb na)) powSame67
+powSame69 im (Pos na) powSame68
+powSame70 im (Nat na) powSame69
+powSame71 im (<= 0 xb) powSame70
+powSame72 im (<= 0 xa) powSame71
+powSame73 ge na powSame72
+powSame74 ge xb powSame73
+powSame ge xa powSame74
+
+# lemma rootWhole: (all nb (all qa (all qb (all qc (all xd (all na (all xa (=> (prime nb) (=> (Nat qa) (=> (Nat qb) (=> (Nat qc) (=> (~ (some ub (& (Nat ub) (= qc (* nb ub))))) (=> (= na (+ qa 1 (+ qb 1))) (=> (= xd (+ qa 1)) (=> (<= 0 xa) (=> (= (^ xa na) (* (^ nb xd) qc)) (all ma (all mb (=> (whole ma) (=> (whole mb) (=> (= ma (* xa mb)) (= mb 0))))))))))))))))))))))
+rootWhole1 as (prime nb)
+rootWhole2 as (Nat qa)
+rootWhole3 as (Nat qb)
+rootWhole4 as (Nat qc)
+rootWhole5 as (~ (some ub (& (Nat ub) (= qc (* nb ub)))))
+rootWhole6 as (= na (+ qa 1 (+ qb 1)))
+rootWhole7 as (= xd (+ qa 1))
+rootWhole8 as (<= 0 xa)
+rootWhole9 as (= (^ xa na) (* (^ nb xd) qc))
+rootWhole10 as (whole ma)
+rootWhole11 as (whole mb)
+rootWhole12 as (= ma (* xa mb))
+rootWhole13 rw (fun uc (= (^ xa uc) (* (^ nb xd) qc))) rootWhole6 rootWhole9
+rootWhole14 rw (fun uc (= (^ xa (+ qa 1 (+ qb 1))) (* (^ nb uc) qc))) rootWhole7 rootWhole13
+rootWhole15 sp natNext 0
+rootWhole16 mp rootWhole15 natZero
+rootWhole17 ri (+ 0 1) 1
+rootWhole18 rw (fun ua (Nat ua)) rootWhole17 rootWhole16
+rootWhole19 sp natAdd qa 1
+rootWhole20 mp rootWhole19 rootWhole2 rootWhole18
+rootWhole21 sp natAdd qb 1
+rootWhole22 mp rootWhole21 rootWhole3 rootWhole18
+rootWhole23 sp natAdd (+ qa 1) (+ qb 1)
+rootWhole24 mp rootWhole23 rootWhole20 rootWhole22
+rootWhole25 sp wholeCases mb
+rootWhole26 mp rootWhole25 rootWhole11
+rootWhole27 as (Nat mb)
+rootWhole28 sp natNn mb
+rootWhole29 mp rootWhole28 rootWhole27
+rootWhole30 sp nnMul xa mb
+rootWhole31 mp rootWhole30 rootWhole8 rootWhole29
+rootWhole32 rf ma
+rootWhole33 rw (fun ua (= ua ma)) rootWhole12 rootWhole32
+rootWhole34 rw (fun uc (<= 0 uc)) rootWhole33 rootWhole31
+rootWhole35 sp wholeNat ma
+rootWhole36 mp rootWhole35 rootWhole10 rootWhole34
+rootWhole37 sp mulPow xa mb (+ qa 1 (+ qb 1))
+rootWhole38 mp rootWhole37 rootWhole24
+rootWhole39 rw (fun uc (= (^ uc (+ qa 1 (+ qb 1))) (* (^ xa (+ qa 1 (+ qb 1))) (^ mb (+ qa 1 (+ qb 1)))))) rootWhole33 rootWhole38
+rootWhole40 rw (fun uc (= (^ ma (+ qa 1 (+ qb 1))) (* uc (^ mb (+ qa 1 (+ qb 1)))))) rootWhole14 rootWhole39
+rootWhole41 sp rootDown nb qa qb qc
+rootWhole42 mp rootWhole41 rootWhole1 rootWhole2 rootWhole3 rootWhole4 rootWhole5
+rootWhole43 sp rootWhole42 mb
+rootWhole44 mp rootWhole43 rootWhole27
+rootWhole45 sp rootWhole44 ma mb
+rootWhole46 ri 0 (- mb mb)
+rootWhole47 rw (fun ua (<= 0 ua)) rootWhole46 nnZero
+rootWhole48 mp rootWhole45 rootWhole36 rootWhole27 rootWhole47 rootWhole40
+rootWhole49 im (Nat mb) rootWhole48
+rootWhole50 as (Nat (- mb))
+rootWhole51 sp wholeNeg ma
+rootWhole52 mp rootWhole51 rootWhole10
+rootWhole53 ri (- ma) (- (* xa (- mb)) (- ma (* xa mb)))
+rootWhole54 rw (fun ua (= (- ma) (- (* xa (- mb)) (- ua (* xa mb))))) rootWhole12 rootWhole53
+rootWhole55 ri (- (* xa (- mb)) (- (* xa mb) (* xa mb))) (* xa (- mb))
+rootWhole56 rw (fun ua (= (- ma) ua)) rootWhole55 rootWhole54
+rootWhole57 sp natNn (- mb)
+rootWhole58 mp rootWhole57 rootWhole50
+rootWhole59 sp nnMul xa (- mb)
+rootWhole60 mp rootWhole59 rootWhole8 rootWhole58
+rootWhole61 rf (- ma)
+rootWhole62 rw (fun ua (= ua (- ma))) rootWhole56 rootWhole61
+rootWhole63 rw (fun uc (<= 0 uc)) rootWhole62 rootWhole60
+rootWhole64 sp wholeNat (- ma)
+rootWhole65 mp rootWhole64 rootWhole52 rootWhole63
+rootWhole66 sp mulPow xa (- mb) (+ qa 1 (+ qb 1))
+rootWhole67 mp rootWhole66 rootWhole24
+rootWhole68 rw (fun uc (= (^ uc (+ qa 1 (+ qb 1))) (* (^ xa (+ qa 1 (+ qb 1))) (^ (- mb) (+ qa 1 (+ qb 1)))))) rootWhole62 rootWhole67
+rootWhole69 rw (fun uc (= (^ (- ma) (+ qa 1 (+ qb 1))) (* uc (^ (- mb) (+ qa 1 (+ qb 1)))))) rootWhole14 rootWhole68
+rootWhole70 sp rootWhole42 (- mb)
+rootWhole71 mp rootWhole70 rootWhole50
+rootWhole72 sp rootWhole71 (- ma) (- mb)
+rootWhole73 ri 0 (- (- mb) (- mb))
+rootWhole74 rw (fun ua (<= 0 ua)) rootWhole73 nnZero
+rootWhole75 mp rootWhole72 rootWhole65 rootWhole50 rootWhole74 rootWhole69
+rootWhole76 ri mb (- 0 (- (- mb) 0))
+rootWhole77 rw (fun ua (= mb (- 0 (- ua 0)))) rootWhole75 rootWhole76
+rootWhole78 ri (- 0 (- 0 0)) 0
+rootWhole79 rw (fun ua (= mb ua)) rootWhole78 rootWhole77
+rootWhole80 im (Nat (- mb)) rootWhole79
+rootWhole81 sp orCases (Nat mb) (Nat (- mb)) (= mb 0)
+rootWhole82 mp rootWhole81 rootWhole26 rootWhole49 rootWhole80
+rootWhole83 im (= ma (* xa mb)) rootWhole82
+rootWhole84 im (whole mb) rootWhole83
+rootWhole85 im (whole ma) rootWhole84
+rootWhole86 ge mb rootWhole85
+rootWhole87 ge ma rootWhole86
+rootWhole88 im (= (^ xa na) (* (^ nb xd) qc)) rootWhole87
+rootWhole89 im (<= 0 xa) rootWhole88
+rootWhole90 im (= xd (+ qa 1)) rootWhole89
+rootWhole91 im (= na (+ qa 1 (+ qb 1))) rootWhole90
+rootWhole92 im (~ (some ub (& (Nat ub) (= qc (* nb ub))))) rootWhole91
+rootWhole93 im (Nat qc) rootWhole92
+rootWhole94 im (Nat qb) rootWhole93
+rootWhole95 im (Nat qa) rootWhole94
+rootWhole96 im (prime nb) rootWhole95
+rootWhole97 ge xa rootWhole96
+rootWhole98 ge na rootWhole97
+rootWhole99 ge xd rootWhole98
+rootWhole100 ge qc rootWhole99
+rootWhole101 ge qb rootWhole100
+rootWhole102 ge qa rootWhole101
+rootWhole ge nb rootWhole102
+
+# lemma logWhole: (all Fa (all Fb (all nb (all xa (all xb (=> (& (all ua (=> (Real ua) (& (Real (Fa ua)) (<= (+ 1 ua) (Fa ua))))) (all ua (all ub (=> (Real ua) (=> (Real ub) (= (Fa (+ ua ub)) (* (Fa ua) (Fa ub)))))))) (=> (all ua (=> (Pos ua) (& (Real (Fb ua)) (= (Fa (Fb ua)) ua)))) (=> (prime nb) (=> (Nat xa) (=> (Nat xb) (=> (Pos (- xa 1)) (=> (Pos (- xb 1)) (=> (some ub (& (Nat ub) (= xa (* nb ub)))) (=> (~ (some ub (& (Nat ub) (= xb (* nb ub))))) (all ma (all mb (=> (whole ma) (=> (whole mb) (=> (= (* (/ (Fb xa) (Fb xb)) mb) ma) (= mb 0))))))))))))))))))))
+logWhole1 as (& (all xa (=> (Real xa) (& (Real (Fa xa)) (<= (+ 1 xa) (Fa xa))))) (all xa (all xb (=> (Real xa) (=> (Real xb) (= (Fa (+ xa xb)) (* (Fa xa) (Fa xb))))))))
+logWhole2 as (all xa (=> (Pos xa) (& (Real (Fb xa)) (= (Fa (Fb xa)) xa))))
+logWhole3 as (prime nb)
+logWhole4 as (Nat xa)
+logWhole5 as (Nat xb)
+logWhole6 as (Pos (- xa 1))
+logWhole7 as (Pos (- xb 1))
+logWhole8 as (some ub (& (Nat ub) (= xa (* nb ub))))
+logWhole9 as (~ (some ub (& (Nat ub) (= xb (* nb ub)))))
+logWhole10 as (whole ma)
+logWhole11 as (whole mb)
+logWhole12 as (= (* (/ (Fb xa) (Fb xb)) mb) ma)
+logWhole13 li 1
+logWhole14 sp posNn 1
+logWhole15 mp logWhole14 logWhole13
+logWhole16 sp posNnAdd (- xa 1) 1
+logWhole17 mp logWhole16 logWhole6 logWhole15
+logWhole18 ri (+ (- xa 1) 1) xa
+logWhole19 rw (fun ua (Pos ua)) logWhole18 logWhole17
+logWhole20 sp logUp Fa Fb 1 xa
+logWhole21 mp logWhole20 logWhole1 logWhole2 logWhole13 logWhole19 logWhole6
+logWhole22 sp logOne Fa Fb
+logWhole23 mp logWhole22 logWhole1 logWhole2
+logWhole24 ri (- (Fb xa) (Fb 1)) (- (Fb xa) (- (Fb 1) 0))
+logWhole25 rw (fun ua (= (- (Fb xa) (Fb 1)) (- (Fb xa) (- ua 0)))) logWhole23 logWhole24
+logWhole26 ri (- (Fb xa) (- 0 0)) (Fb xa)
+logWhole27 rw (fun ua (= (- (Fb xa) (Fb 1)) ua)) logWhole26 logWhole25
+logWhole28 rw (fun uc (Pos uc)) logWhole27 logWhole21
+logWhole29 sp posNnAdd (- xb 1) 1
+logWhole30 mp logWhole29 logWhole7 logWhole15
+logWhole31 ri (+ (- xb 1) 1) xb
+logWhole32 rw (fun ua (Pos ua)) logWhole31 logWhole30
+logWhole33 sp logUp Fa Fb 1 xb
+logWhole34 mp logWhole33 logWhole1 logWhole2 logWhole13 logWhole32 logWhole7
+logWhole35 ri (- (Fb xb) (Fb 1)) (- (Fb xb) (- (Fb 1) 0))
+logWhole36 rw (fun ua (= (- (Fb xb) (Fb 1)) (- (Fb xb) (- ua 0)))) logWhole23 logWhole35
+logWhole37 ri (- (Fb xb) (- 0 0)) (Fb xb)
+logWhole38 rw (fun ua (= (- (Fb xb) (Fb 1)) ua)) logWhole37 logWhole36
+logWhole39 rw (fun uc (Pos uc)) logWhole38 logWhole34
+logWhole40 sp posNotZero (Fb xb)
+logWhole41 mp logWhole40 logWhole39
+logWhole42 sp inverse (Fb xb)
+logWhole43 mp logWhole42 logWhole41
+logWhole44 as (= (Fb xb) 0)
+logWhole45 ri 1 (+ (- 0 (- (/ (Fb xb) (Fb xb)) 1)) (* (inv (Fb xb)) (- (Fb xb) 0)))
+logWhole46 rw (fun ua (= 1 (+ (- 0 (- ua 1)) (* (inv (Fb xb)) (- (Fb xb) 0))))) logWhole43 logWhole45
+logWhole47 rw (fun ua (= 1 (+ (- 0 (- 1 1)) (* (inv (Fb xb)) (- ua 0))))) logWhole44 logWhole46
+logWhole48 ri (+ (- 0 (- 1 1)) (* (inv (Fb xb)) (- 0 0))) 0
+logWhole49 rw (fun ua (= 1 ua)) logWhole48 logWhole47
+logWhole50 sp clash (= 1 0) False
+logWhole51 mp logWhole50 logWhole49 oneNotZero
+logWhole52 im (= (Fb xb) 0) logWhole51
+logWhole53 sp notMake (= (Fb xb) 0)
+logWhole54 mp logWhole53 logWhole52
+logWhole55 mp logWhole42 logWhole54
+logWhole56 ri (* (Fb xa) mb) (+ (* ma (Fb xb)) (* (Fb xb) (- (* (/ (Fb xa) (Fb xb)) mb) ma)) (* (- (Fb xa)) mb (- (/ (Fb xb) (Fb xb)) 1)))
+logWhole57 rw (fun ua (= (* (Fb xa) mb) (+ (* ma (Fb xb)) (* (Fb xb) (- ua ma)) (* (- (Fb xa)) mb (- (/ (Fb xb) (Fb xb)) 1))))) logWhole12 logWhole56
+logWhole58 rw (fun ua (= (* (Fb xa) mb) (+ (* ma (Fb xb)) (* (Fb xb) (- ma ma)) (* (- (Fb xa)) mb (- ua 1))))) logWhole43 logWhole57
+logWhole59 ri (+ (* ma (Fb xb)) (* (Fb xb) (- ma ma)) (* (- (Fb xa)) mb (- 1 1))) (* ma (Fb xb))
+logWhole60 rw (fun ua (= (* (Fb xa) mb) ua)) logWhole59 logWhole58
+logWhole61 sp wholeCases mb
+logWhole62 mp logWhole61 logWhole11
+logWhole63 as (Nat mb)
+logWhole64 sp natNn mb
+logWhole65 mp logWhole64 logWhole63
+logWhole66 sp posNn (Fb xa)
+logWhole67 mp logWhole66 logWhole28
+logWhole68 sp nnMul (Fb xa) mb
+logWhole69 mp logWhole68 logWhole67 logWhole65
+logWhole70 rw (fun uc (<= 0 uc)) logWhole60 logWhole69
+logWhole71 ri (* ma (Fb xb)) (* (Fb xb) ma)
+logWhole72 rw (fun ua (<= 0 ua)) logWhole71 logWhole70
+logWhole73 sp nnDivide (Fb xb) ma
+logWhole74 mp logWhole73 logWhole39 logWhole72
+logWhole75 sp wholeNat ma
+logWhole76 mp logWhole75 logWhole10 logWhole74
+logWhole77 sp logPow Fa Fb xa mb
+logWhole78 mp logWhole77 logWhole1 logWhole2 logWhole19 logWhole63
+logWhole79 sp logPow Fa Fb xb ma
+logWhole80 mp logWhole79 logWhole1 logWhole2 logWhole32 logWhole76
+logWhole81 sp posPow xa mb
+logWhole82 mp logWhole81 logWhole19 logWhole63
+logWhole83 sp posPow xb ma
+logWhole84 mp logWhole83 logWhole32 logWhole76
+logWhole85 ri (Fb (^ xa mb)) (+ (- (+ (Fb (^ xb ma)) (* 1 (- (Fb (^ xa mb)) (* mb (Fb xa))))) (- (Fb (^ xb ma)) (* ma (Fb xb)))) (* 1 (- (* (Fb xa) mb) (* ma (Fb xb)))))
+logWhole86 rw (fun ua (= (Fb (^ xa mb)) (+ (- (+ (Fb (^ xb ma)) (* 1 (- ua (* mb (Fb xa))))) (- (Fb (^ xb ma)) (* ma (Fb xb)))) (* 1 (- (* (Fb xa) mb) (* ma (Fb xb))))))) logWhole78 logWhole85
+logWhole87 rw (fun ua (= (Fb (^ xa mb)) (+ (- (+ (Fb (^ xb ma)) (* 1 (- (* mb (Fb xa)) (* mb (Fb xa))))) (- ua (* ma (Fb xb)))) (* 1 (- (* (Fb xa) mb) (* ma (Fb xb))))))) logWhole80 logWhole86
+logWhole88 rw (fun ua (= (Fb (^ xa mb)) (+ (- (+ (Fb (^ xb ma)) (* 1 (- (* mb (Fb xa)) (* mb (Fb xa))))) (- (* ma (Fb xb)) (* ma (Fb xb)))) (* 1 (- ua (* ma (Fb xb))))))) logWhole60 logWhole87
+logWhole89 ri (+ (- (+ (Fb (^ xb ma)) (* 1 (- (* mb (Fb xa)) (* mb (Fb xa))))) (- (* ma (Fb xb)) (* ma (Fb xb)))) (* 1 (- (* ma (Fb xb)) (* ma (Fb xb))))) (Fb (^ xb ma))
+logWhole90 rw (fun ua (= (Fb (^ xa mb)) ua)) logWhole89 logWhole88
+logWhole91 sp logSame Fa Fb (^ xa mb) (^ xb ma)
+logWhole92 mp logWhole91 logWhole1 logWhole2 logWhole82 logWhole84 logWhole90
+logWhole93 sp natCases mb
+logWhole94 mp logWhole93 logWhole63
+logWhole95 as (= mb 0)
+logWhole96 im (= mb 0) logWhole95
+logWhole97 as (some ua (& (Nat ua) (= mb (+ ua 1))))
+logWhole98 as (& (Nat kb) (= mb (+ kb 1)))
+logWhole99 sp andLeft (Nat kb) (= mb (+ kb 1))
+logWhole100 mp logWhole99 logWhole98
+logWhole101 sp andRight (Nat kb) (= mb (+ kb 1))
+logWhole102 mp logWhole101 logWhole98
+logWhole103 sp powNext xa kb
+logWhole104 mp logWhole103 logWhole100
+logWhole105 sp natPow xa kb
+logWhole106 mp logWhole105 logWhole4 logWhole100
+logWhole107 rf mb
+logWhole108 rw (fun ua (= ua mb)) logWhole102 logWhole107
+logWhole109 rw (fun uc (= (^ xa uc) (* xa (^ xa kb)))) logWhole108 logWhole104
+logWhole110 as (& (Nat xc) (= xa (* nb xc)))
+logWhole111 sp andLeft (Nat xc) (= xa (* nb xc))
+logWhole112 mp logWhole111 logWhole110
+logWhole113 sp andRight (Nat xc) (= xa (* nb xc))
+logWhole114 mp logWhole113 logWhole110
+logWhole115 sp natMul xc (^ xa kb)
+logWhole116 mp logWhole115 logWhole112 logWhole106
+logWhole117 ri (^ xb ma) (+ (- (* nb (* xc (^ xa kb))) (- (^ xa mb) (^ xb ma))) (* 1 (- (^ xa mb) (* xa (^ xa kb)))) (* (^ xa kb) (- xa (* nb xc))))
+logWhole118 rw (fun ua (= (^ xb ma) (+ (- (* nb (* xc (^ xa kb))) (- ua (^ xb ma))) (* 1 (- (^ xa mb) (* xa (^ xa kb)))) (* (^ xa kb) (- xa (* nb xc)))))) logWhole92 logWhole117
+logWhole119 rw (fun ua (= (^ xb ma) (+ (- (* nb (* xc (^ xa kb))) (- (^ xb ma) (^ xb ma))) (* 1 (- ua (* xa (^ xa kb)))) (* (^ xa kb) (- xa (* nb xc)))))) logWhole109 logWhole118
+logWhole120 rw (fun ua (= (^ xb ma) (+ (- (* nb (* xc (^ xa kb))) (- (^ xb ma) (^ xb ma))) (* 1 (- (* xa (^ xa kb)) (* xa (^ xa kb)))) (* (^ xa kb) (- ua (* nb xc)))))) logWhole114 logWhole119
+logWhole121 ri (+ (- (* nb (* xc (^ xa kb))) (- (^ xb ma) (^ xb ma))) (* 1 (- (* xa (^ xa kb)) (* xa (^ xa kb)))) (* (^ xa kb) (- (* nb xc) (* nb xc)))) (* nb (* xc (^ xa kb)))
+logWhole122 rw (fun ua (= (^ xb ma) ua)) logWhole121 logWhole120
+logWhole123 sp andMake (Nat (* xc (^ xa kb))) (= (^ xb ma) (* nb (* xc (^ xa kb))))
+logWhole124 mp logWhole123 logWhole116 logWhole122
+logWhole125 sp someMake (fun ub (& (Nat ub) (= (^ xb ma) (* nb ub)))) (* xc (^ xa kb))
+logWhole126 mp logWhole125 logWhole124
+logWhole127 im (& (Nat xc) (= xa (* nb xc))) logWhole126
+logWhole128 ge xc logWhole127
+logWhole129 sp someUse (fun ub (& (Nat ub) (= xa (* nb ub)))) (some ub (& (Nat ub) (= (^ xb ma) (* nb ub))))
+logWhole130 mp logWhole129 logWhole8 logWhole128
+logWhole131 sp primePower nb xb ma
+logWhole132 mp logWhole131 logWhole3 logWhole5 logWhole76 logWhole130
+logWhole133 sp clash (some ub (& (Nat ub) (= xb (* nb ub)))) (= mb 0)
+logWhole134 mp logWhole133 logWhole132 logWhole9
+logWhole135 im (& (Nat kb) (= mb (+ kb 1))) logWhole134
+logWhole136 ge kb logWhole135
+logWhole137 sp someUse (fun ua (& (Nat ua) (= mb (+ ua 1)))) (= mb 0)
+logWhole138 mp logWhole137 logWhole97 logWhole136
+logWhole139 im (some ua (& (Nat ua) (= mb (+ ua 1)))) logWhole138
+logWhole140 sp orCases (= mb 0) (some ua (& (Nat ua) (= mb (+ ua 1)))) (= mb 0)
+logWhole141 mp logWhole140 logWhole94 logWhole96 logWhole139
+logWhole142 im (Nat mb) logWhole141
+logWhole143 as (Nat (- mb))
+logWhole144 sp wholeNeg ma
+logWhole145 mp logWhole144 logWhole10
+logWhole146 ri (* (Fb xa) (- mb)) (- (* (- ma) (Fb xb)) (- (* (Fb xa) mb) (* ma (Fb xb))))
+logWhole147 rw (fun ua (= (* (Fb xa) (- mb)) (- (* (- ma) (Fb xb)) (- ua (* ma (Fb xb)))))) logWhole60 logWhole146
+logWhole148 ri (- (* (- ma) (Fb xb)) (- (* ma (Fb xb)) (* ma (Fb xb)))) (* (- ma) (Fb xb))
+logWhole149 rw (fun ua (= (* (Fb xa) (- mb)) ua)) logWhole148 logWhole147
+logWhole150 sp natNn (- mb)
+logWhole151 mp logWhole150 logWhole143
+logWhole152 sp nnMul (Fb xa) (- mb)
+logWhole153 mp logWhole152 logWhole67 logWhole151
+logWhole154 rw (fun uc (<= 0 uc)) logWhole149 logWhole153
+logWhole155 ri (* (- ma) (Fb xb)) (* (Fb xb) (- ma))
+logWhole156 rw (fun ua (<= 0 ua)) logWhole155 logWhole154
+logWhole157 sp nnDivide (Fb xb) (- ma)
+logWhole158 mp logWhole157 logWhole39 logWhole156
+logWhole159 sp wholeNat (- ma)
+logWhole160 mp logWhole159 logWhole145 logWhole158
+logWhole161 sp logPow Fa Fb xa (- mb)
+logWhole162 mp logWhole161 logWhole1 logWhole2 logWhole19 logWhole143
+logWhole163 sp logPow Fa Fb xb (- ma)
+logWhole164 mp logWhole163 logWhole1 logWhole2 logWhole32 logWhole160
+logWhole165 sp posPow xa (- mb)
+logWhole166 mp logWhole165 logWhole19 logWhole143
+logWhole167 sp posPow xb (- ma)
+logWhole168 mp logWhole167 logWhole32 logWhole160
+logWhole169 sp natNext 0
+logWhole170 mp logWhole169 natZero
+logWhole171 ri (+ 0 1) 1
+logWhole172 rw (fun ua (Nat ua)) logWhole171 logWhole170
+logWhole173 sp natWhole 1
+logWhole174 mp logWhole173 logWhole172
+logWhole175 sp wholeNeg 1
+logWhole176 mp logWhole175 logWhole174
+logWhole177 ri (- 1) -1
+logWhole178 rw (fun ua (whole ua)) logWhole177 logWhole176
+logWhole179 ri (Fb (^ xa (- mb))) (+ (- (+ (Fb (^ xb (- ma))) (* 1 (- (Fb (^ xa (- mb))) (* (- mb) (Fb xa))))) (- (Fb (^ xb (- ma))) (* (- ma) (Fb xb)))) (* 1 (- (* (Fb xa) (- mb)) (* (- ma) (Fb xb)))))
+logWhole180 rw (fun ua (= (Fb (^ xa (- mb))) (+ (- (+ (Fb (^ xb (- ma))) (* 1 (- ua (* (- mb) (Fb xa))))) (- (Fb (^ xb (- ma))) (* (- ma) (Fb xb)))) (* 1 (- (* (Fb xa) (- mb)) (* (- ma) (Fb xb))))))) logWhole162 logWhole179
+logWhole181 rw (fun ua (= (Fb (^ xa (- mb))) (+ (- (+ (Fb (^ xb (- ma))) (* 1 (- (* (- mb) (Fb xa)) (* (- mb) (Fb xa))))) (- ua (* (- ma) (Fb xb)))) (* 1 (- (* (Fb xa) (- mb)) (* (- ma) (Fb xb))))))) logWhole164 logWhole180
+logWhole182 rw (fun ua (= (Fb (^ xa (- mb))) (+ (- (+ (Fb (^ xb (- ma))) (* 1 (- (* (- mb) (Fb xa)) (* (- mb) (Fb xa))))) (- (* (- ma) (Fb xb)) (* (- ma) (Fb xb)))) (* 1 (- ua (* (- ma) (Fb xb))))))) logWhole149 logWhole181
+logWhole183 ri (+ (- (+ (Fb (^ xb (- ma))) (* 1 (- (* (- mb) (Fb xa)) (* (- mb) (Fb xa))))) (- (* (- ma) (Fb xb)) (* (- ma) (Fb xb)))) (* 1 (- (* (- ma) (Fb xb)) (* (- ma) (Fb xb))))) (Fb (^ xb (- ma)))
+logWhole184 rw (fun ua (= (Fb (^ xa (- mb))) ua)) logWhole183 logWhole182
+logWhole185 sp logSame Fa Fb (^ xa (- mb)) (^ xb (- ma))
+logWhole186 mp logWhole185 logWhole1 logWhole2 logWhole166 logWhole168 logWhole184
+logWhole187 sp natCases (- mb)
+logWhole188 mp logWhole187 logWhole143
+logWhole189 as (= (- mb) 0)
+logWhole190 im (= (- mb) 0) logWhole189
+logWhole191 as (some ua (& (Nat ua) (= (- mb) (+ ua 1))))
+logWhole192 as (& (Nat kb) (= (- mb) (+ kb 1)))
+logWhole193 sp andLeft (Nat kb) (= (- mb) (+ kb 1))
+logWhole194 mp logWhole193 logWhole192
+logWhole195 sp andRight (Nat kb) (= (- mb) (+ kb 1))
+logWhole196 mp logWhole195 logWhole192
+logWhole197 mp logWhole103 logWhole194
+logWhole198 mp logWhole105 logWhole4 logWhole194
+logWhole199 rf (- mb)
+logWhole200 rw (fun ua (= ua (- mb))) logWhole196 logWhole199
+logWhole201 rw (fun uc (= (^ xa uc) (* xa (^ xa kb)))) logWhole200 logWhole197
+logWhole202 mp logWhole115 logWhole112 logWhole198
+logWhole203 ri (^ xb (- ma)) (+ (- (* nb (* xc (^ xa kb))) (- (^ xa (- mb)) (^ xb (- ma)))) (* 1 (- (^ xa (- mb)) (* xa (^ xa kb)))) (* (^ xa kb) (- xa (* nb xc))))
+logWhole204 rw (fun ua (= (^ xb (- ma)) (+ (- (* nb (* xc (^ xa kb))) (- ua (^ xb (- ma)))) (* 1 (- (^ xa (- mb)) (* xa (^ xa kb)))) (* (^ xa kb) (- xa (* nb xc)))))) logWhole186 logWhole203
+logWhole205 rw (fun ua (= (^ xb (- ma)) (+ (- (* nb (* xc (^ xa kb))) (- (^ xb (- ma)) (^ xb (- ma)))) (* 1 (- ua (* xa (^ xa kb)))) (* (^ xa kb) (- xa (* nb xc)))))) logWhole201 logWhole204
+logWhole206 rw (fun ua (= (^ xb (- ma)) (+ (- (* nb (* xc (^ xa kb))) (- (^ xb (- ma)) (^ xb (- ma)))) (* 1 (- (* xa (^ xa kb)) (* xa (^ xa kb)))) (* (^ xa kb) (- ua (* nb xc)))))) logWhole114 logWhole205
+logWhole207 ri (+ (- (* nb (* xc (^ xa kb))) (- (^ xb (- ma)) (^ xb (- ma)))) (* 1 (- (* xa (^ xa kb)) (* xa (^ xa kb)))) (* (^ xa kb) (- (* nb xc) (* nb xc)))) (* nb (* xc (^ xa kb)))
+logWhole208 rw (fun ua (= (^ xb (- ma)) ua)) logWhole207 logWhole206
+logWhole209 sp andMake (Nat (* xc (^ xa kb))) (= (^ xb (- ma)) (* nb (* xc (^ xa kb))))
+logWhole210 mp logWhole209 logWhole202 logWhole208
+logWhole211 sp someMake (fun ub (& (Nat ub) (= (^ xb (- ma)) (* nb ub)))) (* xc (^ xa kb))
+logWhole212 mp logWhole211 logWhole210
+logWhole213 im (& (Nat xc) (= xa (* nb xc))) logWhole212
+logWhole214 ge xc logWhole213
+logWhole215 sp someUse (fun ub (& (Nat ub) (= xa (* nb ub)))) (some ub (& (Nat ub) (= (^ xb (- ma)) (* nb ub))))
+logWhole216 mp logWhole215 logWhole8 logWhole214
+logWhole217 sp primePower nb xb (- ma)
+logWhole218 mp logWhole217 logWhole3 logWhole5 logWhole160 logWhole216
+logWhole219 sp clash (some ub (& (Nat ub) (= xb (* nb ub)))) (= (- mb) 0)
+logWhole220 mp logWhole219 logWhole218 logWhole9
+logWhole221 im (& (Nat kb) (= (- mb) (+ kb 1))) logWhole220
+logWhole222 ge kb logWhole221
+logWhole223 sp someUse (fun ua (& (Nat ua) (= (- mb) (+ ua 1)))) (= (- mb) 0)
+logWhole224 mp logWhole223 logWhole191 logWhole222
+logWhole225 im (some ua (& (Nat ua) (= (- mb) (+ ua 1)))) logWhole224
+logWhole226 sp orCases (= (- mb) 0) (some ua (& (Nat ua) (= (- mb) (+ ua 1)))) (= (- mb) 0)
+logWhole227 mp logWhole226 logWhole188 logWhole190 logWhole225
+logWhole228 ri mb (- 0 (- (- mb) 0))
+logWhole229 rw (fun ua (= mb (- 0 (- ua 0)))) logWhole227 logWhole228
+logWhole230 ri (- 0 (- 0 0)) 0
+logWhole231 rw (fun ua (= mb ua)) logWhole230 logWhole229
+logWhole232 im (Nat (- mb)) logWhole231
+logWhole233 sp orCases (Nat mb) (Nat (- mb)) (= mb 0)
+logWhole234 mp logWhole233 logWhole62 logWhole142 logWhole232
+logWhole235 im (= (* (/ (Fb xa) (Fb xb)) mb) ma) logWhole234
+logWhole236 im (whole mb) logWhole235
+logWhole237 im (whole ma) logWhole236
+logWhole238 ge mb logWhole237
+logWhole239 ge ma logWhole238
+logWhole240 im (~ (some ub (& (Nat ub) (= xb (* nb ub))))) logWhole239
+logWhole241 im (some ub (& (Nat ub) (= xa (* nb ub)))) logWhole240
+logWhole242 im (Pos (- xb 1)) logWhole241
+logWhole243 im (Pos (- xa 1)) logWhole242
+logWhole244 im (Nat xb) logWhole243
+logWhole245 im (Nat xa) logWhole244
+logWhole246 im (prime nb) logWhole245
+logWhole247 im (all xa (=> (Pos xa) (& (Real (Fb xa)) (= (Fa (Fb xa)) xa)))) logWhole246
+logWhole248 im (& (all xa (=> (Real xa) (& (Real (Fa xa)) (<= (+ 1 xa) (Fa xa))))) (all xa (all xb (=> (Real xa) (=> (Real xb) (= (Fa (+ xa xb)) (* (Fa xa) (Fa xb)))))))) logWhole247
+logWhole249 ge xb logWhole248
+logWhole250 ge xa logWhole249
+logWhole251 ge nb logWhole250
+logWhole252 ge Fb logWhole251
+logWhole ge Fa logWhole252
+
+# lemma logWholeBase: (all Fa (all Fb (all nb (all xa (all xb (=> (& (all ua (=> (Real ua) (& (Real (Fa ua)) (<= (+ 1 ua) (Fa ua))))) (all ua (all ub (=> (Real ua) (=> (Real ub) (= (Fa (+ ua ub)) (* (Fa ua) (Fa ub)))))))) (=> (all ua (=> (Pos ua) (& (Real (Fb ua)) (= (Fa (Fb ua)) ua)))) (=> (prime nb) (=> (Nat xa) (=> (Nat xb) (=> (Pos (- xa 1)) (=> (Pos (- xb 1)) (=> (some ub (& (Nat ub) (= xb (* nb ub)))) (=> (~ (some ub (& (Nat ub) (= xa (* nb ub))))) (all ma (all mb (=> (whole ma) (=> (whole mb) (=> (= (* (/ (Fb xa) (Fb xb)) mb) ma) (= mb 0))))))))))))))))))))
+logWholeBase1 as (& (all xa (=> (Real xa) (& (Real (Fa xa)) (<= (+ 1 xa) (Fa xa))))) (all xa (all xb (=> (Real xa) (=> (Real xb) (= (Fa (+ xa xb)) (* (Fa xa) (Fa xb))))))))
+logWholeBase2 as (all xa (=> (Pos xa) (& (Real (Fb xa)) (= (Fa (Fb xa)) xa))))
+logWholeBase3 as (prime nb)
+logWholeBase4 as (Nat xa)
+logWholeBase5 as (Nat xb)
+logWholeBase6 as (Pos (- xa 1))
+logWholeBase7 as (Pos (- xb 1))
+logWholeBase8 as (some ub (& (Nat ub) (= xb (* nb ub))))
+logWholeBase9 as (~ (some ub (& (Nat ub) (= xa (* nb ub)))))
+logWholeBase10 as (whole ma)
+logWholeBase11 as (whole mb)
+logWholeBase12 as (= (* (/ (Fb xa) (Fb xb)) mb) ma)
+logWholeBase13 li 1
+logWholeBase14 sp posNn 1
+logWholeBase15 mp logWholeBase14 logWholeBase13
+logWholeBase16 sp posNnAdd (- xa 1) 1
+logWholeBase17 mp logWholeBase16 logWholeBase6 logWholeBase15
+logWholeBase18 ri (+ (- xa 1) 1) xa
+logWholeBase19 rw (fun ua (Pos ua)) logWholeBase18 logWholeBase17
+logWholeBase20 sp logUp Fa Fb 1 xa
+logWholeBase21 mp logWholeBase20 logWholeBase1 logWholeBase2 logWholeBase13 logWholeBase19 logWholeBase6
+logWholeBase22 sp logOne Fa Fb
+logWholeBase23 mp logWholeBase22 logWholeBase1 logWholeBase2
+logWholeBase24 ri (- (Fb xa) (Fb 1)) (- (Fb xa) (- (Fb 1) 0))
+logWholeBase25 rw (fun ua (= (- (Fb xa) (Fb 1)) (- (Fb xa) (- ua 0)))) logWholeBase23 logWholeBase24
+logWholeBase26 ri (- (Fb xa) (- 0 0)) (Fb xa)
+logWholeBase27 rw (fun ua (= (- (Fb xa) (Fb 1)) ua)) logWholeBase26 logWholeBase25
+logWholeBase28 rw (fun uc (Pos uc)) logWholeBase27 logWholeBase21
+logWholeBase29 sp posNnAdd (- xb 1) 1
+logWholeBase30 mp logWholeBase29 logWholeBase7 logWholeBase15
+logWholeBase31 ri (+ (- xb 1) 1) xb
+logWholeBase32 rw (fun ua (Pos ua)) logWholeBase31 logWholeBase30
+logWholeBase33 sp logUp Fa Fb 1 xb
+logWholeBase34 mp logWholeBase33 logWholeBase1 logWholeBase2 logWholeBase13 logWholeBase32 logWholeBase7
+logWholeBase35 ri (- (Fb xb) (Fb 1)) (- (Fb xb) (- (Fb 1) 0))
+logWholeBase36 rw (fun ua (= (- (Fb xb) (Fb 1)) (- (Fb xb) (- ua 0)))) logWholeBase23 logWholeBase35
+logWholeBase37 ri (- (Fb xb) (- 0 0)) (Fb xb)
+logWholeBase38 rw (fun ua (= (- (Fb xb) (Fb 1)) ua)) logWholeBase37 logWholeBase36
+logWholeBase39 rw (fun uc (Pos uc)) logWholeBase38 logWholeBase34
+logWholeBase40 sp posNotZero (Fb xb)
+logWholeBase41 mp logWholeBase40 logWholeBase39
+logWholeBase42 sp inverse (Fb xb)
+logWholeBase43 mp logWholeBase42 logWholeBase41
+logWholeBase44 as (= (Fb xb) 0)
+logWholeBase45 ri 1 (+ (- 0 (- (/ (Fb xb) (Fb xb)) 1)) (* (inv (Fb xb)) (- (Fb xb) 0)))
+logWholeBase46 rw (fun ua (= 1 (+ (- 0 (- ua 1)) (* (inv (Fb xb)) (- (Fb xb) 0))))) logWholeBase43 logWholeBase45
+logWholeBase47 rw (fun ua (= 1 (+ (- 0 (- 1 1)) (* (inv (Fb xb)) (- ua 0))))) logWholeBase44 logWholeBase46
+logWholeBase48 ri (+ (- 0 (- 1 1)) (* (inv (Fb xb)) (- 0 0))) 0
+logWholeBase49 rw (fun ua (= 1 ua)) logWholeBase48 logWholeBase47
+logWholeBase50 sp clash (= 1 0) False
+logWholeBase51 mp logWholeBase50 logWholeBase49 oneNotZero
+logWholeBase52 im (= (Fb xb) 0) logWholeBase51
+logWholeBase53 sp notMake (= (Fb xb) 0)
+logWholeBase54 mp logWholeBase53 logWholeBase52
+logWholeBase55 mp logWholeBase42 logWholeBase54
+logWholeBase56 ri (* (Fb xa) mb) (+ (* ma (Fb xb)) (* (Fb xb) (- (* (/ (Fb xa) (Fb xb)) mb) ma)) (* (- (Fb xa)) mb (- (/ (Fb xb) (Fb xb)) 1)))
+logWholeBase57 rw (fun ua (= (* (Fb xa) mb) (+ (* ma (Fb xb)) (* (Fb xb) (- ua ma)) (* (- (Fb xa)) mb (- (/ (Fb xb) (Fb xb)) 1))))) logWholeBase12 logWholeBase56
+logWholeBase58 rw (fun ua (= (* (Fb xa) mb) (+ (* ma (Fb xb)) (* (Fb xb) (- ma ma)) (* (- (Fb xa)) mb (- ua 1))))) logWholeBase43 logWholeBase57
+logWholeBase59 ri (+ (* ma (Fb xb)) (* (Fb xb) (- ma ma)) (* (- (Fb xa)) mb (- 1 1))) (* ma (Fb xb))
+logWholeBase60 rw (fun ua (= (* (Fb xa) mb) ua)) logWholeBase59 logWholeBase58
+logWholeBase61 sp wholeCases mb
+logWholeBase62 mp logWholeBase61 logWholeBase11
+logWholeBase63 as (Nat mb)
+logWholeBase64 sp natNn mb
+logWholeBase65 mp logWholeBase64 logWholeBase63
+logWholeBase66 sp posNn (Fb xa)
+logWholeBase67 mp logWholeBase66 logWholeBase28
+logWholeBase68 sp nnMul (Fb xa) mb
+logWholeBase69 mp logWholeBase68 logWholeBase67 logWholeBase65
+logWholeBase70 rw (fun uc (<= 0 uc)) logWholeBase60 logWholeBase69
+logWholeBase71 ri (* ma (Fb xb)) (* (Fb xb) ma)
+logWholeBase72 rw (fun ua (<= 0 ua)) logWholeBase71 logWholeBase70
+logWholeBase73 sp nnDivide (Fb xb) ma
+logWholeBase74 mp logWholeBase73 logWholeBase39 logWholeBase72
+logWholeBase75 sp wholeNat ma
+logWholeBase76 mp logWholeBase75 logWholeBase10 logWholeBase74
+logWholeBase77 sp logPow Fa Fb xa mb
+logWholeBase78 mp logWholeBase77 logWholeBase1 logWholeBase2 logWholeBase19 logWholeBase63
+logWholeBase79 sp logPow Fa Fb xb ma
+logWholeBase80 mp logWholeBase79 logWholeBase1 logWholeBase2 logWholeBase32 logWholeBase76
+logWholeBase81 sp posPow xa mb
+logWholeBase82 mp logWholeBase81 logWholeBase19 logWholeBase63
+logWholeBase83 sp posPow xb ma
+logWholeBase84 mp logWholeBase83 logWholeBase32 logWholeBase76
+logWholeBase85 ri (Fb (^ xa mb)) (+ (- (+ (Fb (^ xb ma)) (* 1 (- (Fb (^ xa mb)) (* mb (Fb xa))))) (- (Fb (^ xb ma)) (* ma (Fb xb)))) (* 1 (- (* (Fb xa) mb) (* ma (Fb xb)))))
+logWholeBase86 rw (fun ua (= (Fb (^ xa mb)) (+ (- (+ (Fb (^ xb ma)) (* 1 (- ua (* mb (Fb xa))))) (- (Fb (^ xb ma)) (* ma (Fb xb)))) (* 1 (- (* (Fb xa) mb) (* ma (Fb xb))))))) logWholeBase78 logWholeBase85
+logWholeBase87 rw (fun ua (= (Fb (^ xa mb)) (+ (- (+ (Fb (^ xb ma)) (* 1 (- (* mb (Fb xa)) (* mb (Fb xa))))) (- ua (* ma (Fb xb)))) (* 1 (- (* (Fb xa) mb) (* ma (Fb xb))))))) logWholeBase80 logWholeBase86
+logWholeBase88 rw (fun ua (= (Fb (^ xa mb)) (+ (- (+ (Fb (^ xb ma)) (* 1 (- (* mb (Fb xa)) (* mb (Fb xa))))) (- (* ma (Fb xb)) (* ma (Fb xb)))) (* 1 (- ua (* ma (Fb xb))))))) logWholeBase60 logWholeBase87
+logWholeBase89 ri (+ (- (+ (Fb (^ xb ma)) (* 1 (- (* mb (Fb xa)) (* mb (Fb xa))))) (- (* ma (Fb xb)) (* ma (Fb xb)))) (* 1 (- (* ma (Fb xb)) (* ma (Fb xb))))) (Fb (^ xb ma))
+logWholeBase90 rw (fun ua (= (Fb (^ xa mb)) ua)) logWholeBase89 logWholeBase88
+logWholeBase91 sp logSame Fa Fb (^ xa mb) (^ xb ma)
+logWholeBase92 mp logWholeBase91 logWholeBase1 logWholeBase2 logWholeBase82 logWholeBase84 logWholeBase90
+logWholeBase93 sp natCases ma
+logWholeBase94 mp logWholeBase93 logWholeBase76
+logWholeBase95 as (= ma 0)
+logWholeBase96 ri (* (Fb xa) mb) (+ 0 (* 1 (- (* (Fb xa) mb) (* ma (Fb xb)))) (* (Fb xb) (- ma 0)))
+logWholeBase97 rw (fun ua (= (* (Fb xa) mb) (+ 0 (* 1 (- ua (* ma (Fb xb)))) (* (Fb xb) (- ma 0))))) logWholeBase60 logWholeBase96
+logWholeBase98 rw (fun ua (= (* (Fb xa) mb) (+ 0 (* 1 (- (* ma (Fb xb)) (* ma (Fb xb)))) (* (Fb xb) (- ua 0))))) logWholeBase95 logWholeBase97
+logWholeBase99 ri (+ 0 (* 1 (- (* ma (Fb xb)) (* ma (Fb xb)))) (* (Fb xb) (- 0 0))) 0
+logWholeBase100 rw (fun ua (= (* (Fb xa) mb) ua)) logWholeBase99 logWholeBase98
+logWholeBase101 sp posNotZero (Fb xa)
+logWholeBase102 mp logWholeBase101 logWholeBase28
+logWholeBase103 sp cancel (Fb xa) mb
+logWholeBase104 mp logWholeBase103 logWholeBase102 logWholeBase100
+logWholeBase105 im (= ma 0) logWholeBase104
+logWholeBase106 as (some ua (& (Nat ua) (= ma (+ ua 1))))
+logWholeBase107 as (& (Nat kb) (= ma (+ kb 1)))
+logWholeBase108 sp andLeft (Nat kb) (= ma (+ kb 1))
+logWholeBase109 mp logWholeBase108 logWholeBase107
+logWholeBase110 sp andRight (Nat kb) (= ma (+ kb 1))
+logWholeBase111 mp logWholeBase110 logWholeBase107
+logWholeBase112 rf (^ xa mb)
+logWholeBase113 rw (fun ua (= ua (^ xa mb))) logWholeBase92 logWholeBase112
+logWholeBase114 sp powNext xb kb
+logWholeBase115 mp logWholeBase114 logWholeBase109
+logWholeBase116 sp natPow xb kb
+logWholeBase117 mp logWholeBase116 logWholeBase5 logWholeBase109
+logWholeBase118 rf ma
+logWholeBase119 rw (fun ua (= ua ma)) logWholeBase111 logWholeBase118
+logWholeBase120 rw (fun uc (= (^ xb uc) (* xb (^ xb kb)))) logWholeBase119 logWholeBase115
+logWholeBase121 as (& (Nat xc) (= xb (* nb xc)))
+logWholeBase122 sp andLeft (Nat xc) (= xb (* nb xc))
+logWholeBase123 mp logWholeBase122 logWholeBase121
+logWholeBase124 sp andRight (Nat xc) (= xb (* nb xc))
+logWholeBase125 mp logWholeBase124 logWholeBase121
+logWholeBase126 sp natMul xc (^ xb kb)
+logWholeBase127 mp logWholeBase126 logWholeBase123 logWholeBase117
+logWholeBase128 ri (^ xa mb) (+ (- (* nb (* xc (^ xb kb))) (- (^ xb ma) (^ xa mb))) (* 1 (- (^ xb ma) (* xb (^ xb kb)))) (* (^ xb kb) (- xb (* nb xc))))
+logWholeBase129 rw (fun ua (= (^ xa mb) (+ (- (* nb (* xc (^ xb kb))) (- ua (^ xa mb))) (* 1 (- (^ xb ma) (* xb (^ xb kb)))) (* (^ xb kb) (- xb (* nb xc)))))) logWholeBase113 logWholeBase128
+logWholeBase130 rw (fun ua (= (^ xa mb) (+ (- (* nb (* xc (^ xb kb))) (- (^ xa mb) (^ xa mb))) (* 1 (- ua (* xb (^ xb kb)))) (* (^ xb kb) (- xb (* nb xc)))))) logWholeBase120 logWholeBase129
+logWholeBase131 rw (fun ua (= (^ xa mb) (+ (- (* nb (* xc (^ xb kb))) (- (^ xa mb) (^ xa mb))) (* 1 (- (* xb (^ xb kb)) (* xb (^ xb kb)))) (* (^ xb kb) (- ua (* nb xc)))))) logWholeBase125 logWholeBase130
+logWholeBase132 ri (+ (- (* nb (* xc (^ xb kb))) (- (^ xa mb) (^ xa mb))) (* 1 (- (* xb (^ xb kb)) (* xb (^ xb kb)))) (* (^ xb kb) (- (* nb xc) (* nb xc)))) (* nb (* xc (^ xb kb)))
+logWholeBase133 rw (fun ua (= (^ xa mb) ua)) logWholeBase132 logWholeBase131
+logWholeBase134 sp andMake (Nat (* xc (^ xb kb))) (= (^ xa mb) (* nb (* xc (^ xb kb))))
+logWholeBase135 mp logWholeBase134 logWholeBase127 logWholeBase133
+logWholeBase136 sp someMake (fun ub (& (Nat ub) (= (^ xa mb) (* nb ub)))) (* xc (^ xb kb))
+logWholeBase137 mp logWholeBase136 logWholeBase135
+logWholeBase138 im (& (Nat xc) (= xb (* nb xc))) logWholeBase137
+logWholeBase139 ge xc logWholeBase138
+logWholeBase140 sp someUse (fun ub (& (Nat ub) (= xb (* nb ub)))) (some ub (& (Nat ub) (= (^ xa mb) (* nb ub))))
+logWholeBase141 mp logWholeBase140 logWholeBase8 logWholeBase139
+logWholeBase142 sp primePower nb xa mb
+logWholeBase143 mp logWholeBase142 logWholeBase3 logWholeBase4 logWholeBase63 logWholeBase141
+logWholeBase144 sp clash (some ub (& (Nat ub) (= xa (* nb ub)))) (= mb 0)
+logWholeBase145 mp logWholeBase144 logWholeBase143 logWholeBase9
+logWholeBase146 im (& (Nat kb) (= ma (+ kb 1))) logWholeBase145
+logWholeBase147 ge kb logWholeBase146
+logWholeBase148 sp someUse (fun ua (& (Nat ua) (= ma (+ ua 1)))) (= mb 0)
+logWholeBase149 mp logWholeBase148 logWholeBase106 logWholeBase147
+logWholeBase150 im (some ua (& (Nat ua) (= ma (+ ua 1)))) logWholeBase149
+logWholeBase151 sp orCases (= ma 0) (some ua (& (Nat ua) (= ma (+ ua 1)))) (= mb 0)
+logWholeBase152 mp logWholeBase151 logWholeBase94 logWholeBase105 logWholeBase150
+logWholeBase153 im (Nat mb) logWholeBase152
+logWholeBase154 as (Nat (- mb))
+logWholeBase155 sp wholeNeg ma
+logWholeBase156 mp logWholeBase155 logWholeBase10
+logWholeBase157 ri (* (Fb xa) (- mb)) (- (* (- ma) (Fb xb)) (- (* (Fb xa) mb) (* ma (Fb xb))))
+logWholeBase158 rw (fun ua (= (* (Fb xa) (- mb)) (- (* (- ma) (Fb xb)) (- ua (* ma (Fb xb)))))) logWholeBase60 logWholeBase157
+logWholeBase159 ri (- (* (- ma) (Fb xb)) (- (* ma (Fb xb)) (* ma (Fb xb)))) (* (- ma) (Fb xb))
+logWholeBase160 rw (fun ua (= (* (Fb xa) (- mb)) ua)) logWholeBase159 logWholeBase158
+logWholeBase161 sp natNn (- mb)
+logWholeBase162 mp logWholeBase161 logWholeBase154
+logWholeBase163 sp nnMul (Fb xa) (- mb)
+logWholeBase164 mp logWholeBase163 logWholeBase67 logWholeBase162
+logWholeBase165 rw (fun uc (<= 0 uc)) logWholeBase160 logWholeBase164
+logWholeBase166 ri (* (- ma) (Fb xb)) (* (Fb xb) (- ma))
+logWholeBase167 rw (fun ua (<= 0 ua)) logWholeBase166 logWholeBase165
+logWholeBase168 sp nnDivide (Fb xb) (- ma)
+logWholeBase169 mp logWholeBase168 logWholeBase39 logWholeBase167
+logWholeBase170 sp wholeNat (- ma)
+logWholeBase171 mp logWholeBase170 logWholeBase156 logWholeBase169
+logWholeBase172 sp logPow Fa Fb xa (- mb)
+logWholeBase173 mp logWholeBase172 logWholeBase1 logWholeBase2 logWholeBase19 logWholeBase154
+logWholeBase174 sp logPow Fa Fb xb (- ma)
+logWholeBase175 mp logWholeBase174 logWholeBase1 logWholeBase2 logWholeBase32 logWholeBase171
+logWholeBase176 sp posPow xa (- mb)
+logWholeBase177 mp logWholeBase176 logWholeBase19 logWholeBase154
+logWholeBase178 sp posPow xb (- ma)
+logWholeBase179 mp logWholeBase178 logWholeBase32 logWholeBase171
+logWholeBase180 sp natNext 0
+logWholeBase181 mp logWholeBase180 natZero
+logWholeBase182 ri (+ 0 1) 1
+logWholeBase183 rw (fun ua (Nat ua)) logWholeBase182 logWholeBase181
+logWholeBase184 sp natWhole 1
+logWholeBase185 mp logWholeBase184 logWholeBase183
+logWholeBase186 sp wholeNeg 1
+logWholeBase187 mp logWholeBase186 logWholeBase185
+logWholeBase188 ri (- 1) -1
+logWholeBase189 rw (fun ua (whole ua)) logWholeBase188 logWholeBase187
+logWholeBase190 ri (Fb (^ xa (- mb))) (+ (- (+ (Fb (^ xb (- ma))) (* 1 (- (Fb (^ xa (- mb))) (* (- mb) (Fb xa))))) (- (Fb (^ xb (- ma))) (* (- ma) (Fb xb)))) (* 1 (- (* (Fb xa) (- mb)) (* (- ma) (Fb xb)))))
+logWholeBase191 rw (fun ua (= (Fb (^ xa (- mb))) (+ (- (+ (Fb (^ xb (- ma))) (* 1 (- ua (* (- mb) (Fb xa))))) (- (Fb (^ xb (- ma))) (* (- ma) (Fb xb)))) (* 1 (- (* (Fb xa) (- mb)) (* (- ma) (Fb xb))))))) logWholeBase173 logWholeBase190
+logWholeBase192 rw (fun ua (= (Fb (^ xa (- mb))) (+ (- (+ (Fb (^ xb (- ma))) (* 1 (- (* (- mb) (Fb xa)) (* (- mb) (Fb xa))))) (- ua (* (- ma) (Fb xb)))) (* 1 (- (* (Fb xa) (- mb)) (* (- ma) (Fb xb))))))) logWholeBase175 logWholeBase191
+logWholeBase193 rw (fun ua (= (Fb (^ xa (- mb))) (+ (- (+ (Fb (^ xb (- ma))) (* 1 (- (* (- mb) (Fb xa)) (* (- mb) (Fb xa))))) (- (* (- ma) (Fb xb)) (* (- ma) (Fb xb)))) (* 1 (- ua (* (- ma) (Fb xb))))))) logWholeBase160 logWholeBase192
+logWholeBase194 ri (+ (- (+ (Fb (^ xb (- ma))) (* 1 (- (* (- mb) (Fb xa)) (* (- mb) (Fb xa))))) (- (* (- ma) (Fb xb)) (* (- ma) (Fb xb)))) (* 1 (- (* (- ma) (Fb xb)) (* (- ma) (Fb xb))))) (Fb (^ xb (- ma)))
+logWholeBase195 rw (fun ua (= (Fb (^ xa (- mb))) ua)) logWholeBase194 logWholeBase193
+logWholeBase196 sp logSame Fa Fb (^ xa (- mb)) (^ xb (- ma))
+logWholeBase197 mp logWholeBase196 logWholeBase1 logWholeBase2 logWholeBase177 logWholeBase179 logWholeBase195
+logWholeBase198 sp natCases (- ma)
+logWholeBase199 mp logWholeBase198 logWholeBase171
+logWholeBase200 as (= (- ma) 0)
+logWholeBase201 ri (* (Fb xa) (- mb)) (+ 0 (* 1 (- (* (Fb xa) (- mb)) (* (- ma) (Fb xb)))) (* (Fb xb) (- (- ma) 0)))
+logWholeBase202 rw (fun ua (= (* (Fb xa) (- mb)) (+ 0 (* 1 (- ua (* (- ma) (Fb xb)))) (* (Fb xb) (- (- ma) 0))))) logWholeBase160 logWholeBase201
+logWholeBase203 rw (fun ua (= (* (Fb xa) (- mb)) (+ 0 (* 1 (- (* (- ma) (Fb xb)) (* (- ma) (Fb xb)))) (* (Fb xb) (- ua 0))))) logWholeBase200 logWholeBase202
+logWholeBase204 ri (+ 0 (* 1 (- (* (- ma) (Fb xb)) (* (- ma) (Fb xb)))) (* (Fb xb) (- 0 0))) 0
+logWholeBase205 rw (fun ua (= (* (Fb xa) (- mb)) ua)) logWholeBase204 logWholeBase203
+logWholeBase206 sp cancel (Fb xa) (- mb)
+logWholeBase207 mp logWholeBase206 logWholeBase102 logWholeBase205
+logWholeBase208 im (= (- ma) 0) logWholeBase207
+logWholeBase209 as (some ua (& (Nat ua) (= (- ma) (+ ua 1))))
+logWholeBase210 as (& (Nat kb) (= (- ma) (+ kb 1)))
+logWholeBase211 sp andLeft (Nat kb) (= (- ma) (+ kb 1))
+logWholeBase212 mp logWholeBase211 logWholeBase210
+logWholeBase213 sp andRight (Nat kb) (= (- ma) (+ kb 1))
+logWholeBase214 mp logWholeBase213 logWholeBase210
+logWholeBase215 rf (^ xa (- mb))
+logWholeBase216 rw (fun ua (= ua (^ xa (- mb)))) logWholeBase197 logWholeBase215
+logWholeBase217 mp logWholeBase114 logWholeBase212
+logWholeBase218 mp logWholeBase116 logWholeBase5 logWholeBase212
+logWholeBase219 rf (- ma)
+logWholeBase220 rw (fun ua (= ua (- ma))) logWholeBase214 logWholeBase219
+logWholeBase221 rw (fun uc (= (^ xb uc) (* xb (^ xb kb)))) logWholeBase220 logWholeBase217
+logWholeBase222 mp logWholeBase126 logWholeBase123 logWholeBase218
+logWholeBase223 ri (^ xa (- mb)) (+ (- (* nb (* xc (^ xb kb))) (- (^ xb (- ma)) (^ xa (- mb)))) (* 1 (- (^ xb (- ma)) (* xb (^ xb kb)))) (* (^ xb kb) (- xb (* nb xc))))
+logWholeBase224 rw (fun ua (= (^ xa (- mb)) (+ (- (* nb (* xc (^ xb kb))) (- ua (^ xa (- mb)))) (* 1 (- (^ xb (- ma)) (* xb (^ xb kb)))) (* (^ xb kb) (- xb (* nb xc)))))) logWholeBase216 logWholeBase223
+logWholeBase225 rw (fun ua (= (^ xa (- mb)) (+ (- (* nb (* xc (^ xb kb))) (- (^ xa (- mb)) (^ xa (- mb)))) (* 1 (- ua (* xb (^ xb kb)))) (* (^ xb kb) (- xb (* nb xc)))))) logWholeBase221 logWholeBase224
+logWholeBase226 rw (fun ua (= (^ xa (- mb)) (+ (- (* nb (* xc (^ xb kb))) (- (^ xa (- mb)) (^ xa (- mb)))) (* 1 (- (* xb (^ xb kb)) (* xb (^ xb kb)))) (* (^ xb kb) (- ua (* nb xc)))))) logWholeBase125 logWholeBase225
+logWholeBase227 ri (+ (- (* nb (* xc (^ xb kb))) (- (^ xa (- mb)) (^ xa (- mb)))) (* 1 (- (* xb (^ xb kb)) (* xb (^ xb kb)))) (* (^ xb kb) (- (* nb xc) (* nb xc)))) (* nb (* xc (^ xb kb)))
+logWholeBase228 rw (fun ua (= (^ xa (- mb)) ua)) logWholeBase227 logWholeBase226
+logWholeBase229 sp andMake (Nat (* xc (^ xb kb))) (= (^ xa (- mb)) (* nb (* xc (^ xb kb))))
+logWholeBase230 mp logWholeBase229 logWholeBase222 logWholeBase228
+logWholeBase231 sp someMake (fun ub (& (Nat ub) (= (^ xa (- mb)) (* nb ub)))) (* xc (^ xb kb))
+logWholeBase232 mp logWholeBase231 logWholeBase230
+logWholeBase233 im (& (Nat xc) (= xb (* nb xc))) logWholeBase232
+logWholeBase234 ge xc logWholeBase233
+logWholeBase235 sp someUse (fun ub (& (Nat ub) (= xb (* nb ub)))) (some ub (& (Nat ub) (= (^ xa (- mb)) (* nb ub))))
+logWholeBase236 mp logWholeBase235 logWholeBase8 logWholeBase234
+logWholeBase237 sp primePower nb xa (- mb)
+logWholeBase238 mp logWholeBase237 logWholeBase3 logWholeBase4 logWholeBase154 logWholeBase236
+logWholeBase239 sp clash (some ub (& (Nat ub) (= xa (* nb ub)))) (= (- mb) 0)
+logWholeBase240 mp logWholeBase239 logWholeBase238 logWholeBase9
+logWholeBase241 im (& (Nat kb) (= (- ma) (+ kb 1))) logWholeBase240
+logWholeBase242 ge kb logWholeBase241
+logWholeBase243 sp someUse (fun ua (& (Nat ua) (= (- ma) (+ ua 1)))) (= (- mb) 0)
+logWholeBase244 mp logWholeBase243 logWholeBase209 logWholeBase242
+logWholeBase245 im (some ua (& (Nat ua) (= (- ma) (+ ua 1)))) logWholeBase244
+logWholeBase246 sp orCases (= (- ma) 0) (some ua (& (Nat ua) (= (- ma) (+ ua 1)))) (= (- mb) 0)
+logWholeBase247 mp logWholeBase246 logWholeBase199 logWholeBase208 logWholeBase245
+logWholeBase248 ri mb (- 0 (- (- mb) 0))
+logWholeBase249 rw (fun ua (= mb (- 0 (- ua 0)))) logWholeBase247 logWholeBase248
+logWholeBase250 ri (- 0 (- 0 0)) 0
+logWholeBase251 rw (fun ua (= mb ua)) logWholeBase250 logWholeBase249
+logWholeBase252 im (Nat (- mb)) logWholeBase251
+logWholeBase253 sp orCases (Nat mb) (Nat (- mb)) (= mb 0)
+logWholeBase254 mp logWholeBase253 logWholeBase62 logWholeBase153 logWholeBase252
+logWholeBase255 im (= (* (/ (Fb xa) (Fb xb)) mb) ma) logWholeBase254
+logWholeBase256 im (whole mb) logWholeBase255
+logWholeBase257 im (whole ma) logWholeBase256
+logWholeBase258 ge mb logWholeBase257
+logWholeBase259 ge ma logWholeBase258
+logWholeBase260 im (~ (some ub (& (Nat ub) (= xa (* nb ub))))) logWholeBase259
+logWholeBase261 im (some ub (& (Nat ub) (= xb (* nb ub)))) logWholeBase260
+logWholeBase262 im (Pos (- xb 1)) logWholeBase261
+logWholeBase263 im (Pos (- xa 1)) logWholeBase262
+logWholeBase264 im (Nat xb) logWholeBase263
+logWholeBase265 im (Nat xa) logWholeBase264
+logWholeBase266 im (prime nb) logWholeBase265
+logWholeBase267 im (all xa (=> (Pos xa) (& (Real (Fb xa)) (= (Fa (Fb xa)) xa)))) logWholeBase266
+logWholeBase268 im (& (all xa (=> (Real xa) (& (Real (Fa xa)) (<= (+ 1 xa) (Fa xa))))) (all xa (all xb (=> (Real xa) (=> (Real xb) (= (Fa (+ xa xb)) (* (Fa xa) (Fa xb)))))))) logWholeBase267
+logWholeBase269 ge xb logWholeBase268
+logWholeBase270 ge xa logWholeBase269
+logWholeBase271 ge nb logWholeBase270
+logWholeBase272 ge Fb logWholeBase271
+logWholeBase ge Fa logWholeBase272
+
+# lemma boxes: (all Fa (all Fb (all ma (=> (= (Fb 0) 0) (=> (all ka (=> (Nat ka) (= (Fb (+ ka 1)) (+ (Fb ka) (Fa (+ ka 1)))))) (all na (=> (Nat na) (=> (all kb (=> (Nat kb) (=> (<= 0 (- kb 1)) (=> (<= 0 (- na kb)) (<= 0 (- ma (Fa kb))))))) (<= 0 (- (* ma na) (Fb na)))))))))))
+boxes1 as (= (Fb 0) 0)
+boxes2 as (all ka (=> (Nat ka) (= (Fb (+ ka 1)) (+ (Fb ka) (Fa (+ ka 1))))))
+boxes3 as (Nat na)
+boxes4 as (all kb (=> (Nat kb) (=> (<= 0 (- kb 1)) (=> (<= 0 (- na kb)) (<= 0 (- ma (Fa kb)))))))
+boxes5 as (all kb (=> (Nat kb) (=> (<= 0 (- kb 1)) (=> (<= 0 (- 0 kb)) (<= 0 (- ma (Fa kb)))))))
+boxes6 ri 0 (+ (- (* ma 0) (Fb 0)) (* 1 (- (Fb 0) 0)))
+boxes7 rw (fun ua (= 0 (+ (- (* ma 0) (Fb 0)) (* 1 (- ua 0))))) boxes1 boxes6
+boxes8 ri (+ (- (* ma 0) (Fb 0)) (* 1 (- 0 0))) (- (* ma 0) (Fb 0))
+boxes9 rw (fun ua (= 0 ua)) boxes8 boxes7
+boxes10 rw (fun uc (<= 0 uc)) boxes9 nnZero
+boxes11 im (all kb (=> (Nat kb) (=> (<= 0 (- kb 1)) (=> (<= 0 (- 0 kb)) (<= 0 (- ma (Fa kb))))))) boxes10
+boxes12 as (Nat ka)
+boxes13 as (=> (all kb (=> (Nat kb) (=> (<= 0 (- kb 1)) (=> (<= 0 (- ka kb)) (<= 0 (- ma (Fa kb))))))) (<= 0 (- (* ma ka) (Fb ka))))
+boxes14 as (all kb (=> (Nat kb) (=> (<= 0 (- kb 1)) (=> (<= 0 (- (+ ka 1) kb)) (<= 0 (- ma (Fa kb)))))))
+boxes15 as (Nat kb)
+boxes16 as (<= 0 (- kb 1))
+boxes17 as (<= 0 (- ka kb))
+boxes18 sp boxes14 kb
+boxes19 li 1
+boxes20 sp posNn 1
+boxes21 mp boxes20 boxes19
+boxes22 sp nnAdd (- ka kb) 1
+boxes23 mp boxes22 boxes17 boxes21
+boxes24 ri (+ (- ka kb) 1) (- (+ ka 1) kb)
+boxes25 rw (fun ua (<= 0 ua)) boxes24 boxes23
+boxes26 mp boxes18 boxes15 boxes16 boxes25
+boxes27 im (<= 0 (- ka kb)) boxes26
+boxes28 im (<= 0 (- kb 1)) boxes27
+boxes29 im (Nat kb) boxes28
+boxes30 ge kb boxes29
+boxes31 mp boxes13 boxes30
+boxes32 sp natNext ka
+boxes33 mp boxes32 boxes12
+boxes34 sp natNn ka
+boxes35 mp boxes34 boxes12
+boxes36 ri ka (- (+ ka 1) 1)
+boxes37 rw (fun ua (<= 0 ua)) boxes36 boxes35
+boxes38 ri 0 (- (+ ka 1) (+ ka 1))
+boxes39 rw (fun ua (<= 0 ua)) boxes38 nnZero
+boxes40 sp boxes14 (+ ka 1)
+boxes41 mp boxes40 boxes33 boxes37 boxes39
+boxes42 sp nnAdd (- (* ma ka) (Fb ka)) (- ma (Fa (+ ka 1)))
+boxes43 mp boxes42 boxes31 boxes41
+boxes44 sp boxes2 ka
+boxes45 mp boxes44 boxes12
+boxes46 ri (+ (- (* ma ka) (Fb ka)) (- ma (Fa (+ ka 1)))) (+ (- (* ma (+ ka 1)) (Fb (+ ka 1))) (* 1 (- (Fb (+ ka 1)) (+ (Fb ka) (Fa (+ ka 1))))))
+boxes47 rw (fun ua (= (+ (- (* ma ka) (Fb ka)) (- ma (Fa (+ ka 1)))) (+ (- (* ma (+ ka 1)) (Fb (+ ka 1))) (* 1 (- ua (+ (Fb ka) (Fa (+ ka 1)))))))) boxes45 boxes46
+boxes48 ri (+ (- (* ma (+ ka 1)) (Fb (+ ka 1))) (* 1 (- (+ (Fb ka) (Fa (+ ka 1))) (+ (Fb ka) (Fa (+ ka 1)))))) (- (* ma (+ ka 1)) (Fb (+ ka 1)))
+boxes49 rw (fun ua (= (+ (- (* ma ka) (Fb ka)) (- ma (Fa (+ ka 1)))) ua)) boxes48 boxes47
+boxes50 rw (fun uc (<= 0 uc)) boxes49 boxes43
+boxes51 im (all kb (=> (Nat kb) (=> (<= 0 (- kb 1)) (=> (<= 0 (- (+ ka 1) kb)) (<= 0 (- ma (Fa kb))))))) boxes50
+boxes52 im (=> (all kb (=> (Nat kb) (=> (<= 0 (- kb 1)) (=> (<= 0 (- ka kb)) (<= 0 (- ma (Fa kb))))))) (<= 0 (- (* ma ka) (Fb ka)))) boxes51
+boxes53 im (Nat ka) boxes52
+boxes54 ge ka boxes53
+boxes55 sp induct (fun uc (=> (all kb (=> (Nat kb) (=> (<= 0 (- kb 1)) (=> (<= 0 (- uc kb)) (<= 0 (- ma (Fa kb))))))) (<= 0 (- (* ma uc) (Fb uc)))))
+boxes56 mp boxes55 boxes11 boxes54
+boxes57 sp boxes56 na
+boxes58 mp boxes57 boxes3
+boxes59 mp boxes58 boxes4
+boxes60 im (all kb (=> (Nat kb) (=> (<= 0 (- kb 1)) (=> (<= 0 (- na kb)) (<= 0 (- ma (Fa kb))))))) boxes59
+boxes61 im (Nat na) boxes60
+boxes62 ge na boxes61
+boxes63 im (all ka (=> (Nat ka) (= (Fb (+ ka 1)) (+ (Fb ka) (Fa (+ ka 1)))))) boxes62
+boxes64 im (= (Fb 0) 0) boxes63
+boxes65 ge ma boxes64
+boxes66 ge Fb boxes65
+boxes ge Fa boxes66
+
+# lemma rowStep: (all Ga (=> (all ka (=> (Nat ka) (= (Ga ka 0) 1))) (=> (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0))) (=> (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1)))))))) (all na (=> (Nat na) (all ma (=> (Nat ma) (= (* (+ ma 1) (Ga na (+ ma 1))) (* (- na ma) (Ga na ma)))))))))))
+rowStep1 as (all ka (=> (Nat ka) (= (Ga ka 0) 1)))
+rowStep2 as (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0)))
+rowStep3 as (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1))))))))
+rowStep4 as (Nat na)
+rowStep5 as (Nat ma)
+rowStep6 as (Nat mb)
+rowStep7 sp rowStep2 mb
+rowStep8 mp rowStep7 rowStep6
+rowStep9 sp natCases mb
+rowStep10 mp rowStep9 rowStep6
+rowStep11 as (= mb 0)
+rowStep12 ri (* (+ mb 1) (Ga 0 (+ mb 1))) (+ (* (- 0 mb) (Ga 0 mb)) (* (+ 1 mb) (- (Ga 0 (+ mb 1)) 0)) (* (Ga 0 mb) (- mb 0)))
+rowStep13 rw (fun ua (= (* (+ mb 1) (Ga 0 (+ mb 1))) (+ (* (- 0 mb) (Ga 0 mb)) (* (+ 1 mb) (- ua 0)) (* (Ga 0 mb) (- mb 0))))) rowStep8 rowStep12
+rowStep14 rw (fun ua (= (* (+ mb 1) (Ga 0 (+ mb 1))) (+ (* (- 0 mb) (Ga 0 mb)) (* (+ 1 mb) (- 0 0)) (* (Ga 0 mb) (- ua 0))))) rowStep11 rowStep13
+rowStep15 ri (+ (* (- 0 mb) (Ga 0 mb)) (* (+ 1 mb) (- 0 0)) (* (Ga 0 mb) (- 0 0))) (* (- 0 mb) (Ga 0 mb))
+rowStep16 rw (fun ua (= (* (+ mb 1) (Ga 0 (+ mb 1))) ua)) rowStep15 rowStep14
+rowStep17 im (= mb 0) rowStep16
+rowStep18 as (some ua (& (Nat ua) (= mb (+ ua 1))))
+rowStep19 as (& (Nat kb) (= mb (+ kb 1)))
+rowStep20 sp andLeft (Nat kb) (= mb (+ kb 1))
+rowStep21 mp rowStep20 rowStep19
+rowStep22 sp andRight (Nat kb) (= mb (+ kb 1))
+rowStep23 mp rowStep22 rowStep19
+rowStep24 sp rowStep2 kb
+rowStep25 mp rowStep24 rowStep21
+rowStep26 rf mb
+rowStep27 rw (fun ua (= ua mb)) rowStep23 rowStep26
+rowStep28 rw (fun uc (= (Ga 0 uc) 0)) rowStep27 rowStep25
+rowStep29 ri (* (+ mb 1) (Ga 0 (+ mb 1))) (+ (* (- 0 mb) (Ga 0 mb)) (* (+ 1 mb) (- (Ga 0 (+ mb 1)) 0)) (* mb (- (Ga 0 mb) 0)))
+rowStep30 rw (fun ua (= (* (+ mb 1) (Ga 0 (+ mb 1))) (+ (* (- 0 mb) (Ga 0 mb)) (* (+ 1 mb) (- ua 0)) (* mb (- (Ga 0 mb) 0))))) rowStep8 rowStep29
+rowStep31 rw (fun ua (= (* (+ mb 1) (Ga 0 (+ mb 1))) (+ (* (- 0 mb) (Ga 0 mb)) (* (+ 1 mb) (- 0 0)) (* mb (- ua 0))))) rowStep28 rowStep30
+rowStep32 ri (+ (* (- 0 mb) (Ga 0 mb)) (* (+ 1 mb) (- 0 0)) (* mb (- 0 0))) (* (- 0 mb) (Ga 0 mb))
+rowStep33 rw (fun ua (= (* (+ mb 1) (Ga 0 (+ mb 1))) ua)) rowStep32 rowStep31
+rowStep34 im (& (Nat kb) (= mb (+ kb 1))) rowStep33
+rowStep35 ge kb rowStep34
+rowStep36 sp someUse (fun ua (& (Nat ua) (= mb (+ ua 1)))) (= (* (+ mb 1) (Ga 0 (+ mb 1))) (* (- 0 mb) (Ga 0 mb)))
+rowStep37 mp rowStep36 rowStep18 rowStep35
+rowStep38 im (some ua (& (Nat ua) (= mb (+ ua 1)))) rowStep37
+rowStep39 sp orCases (= mb 0) (some ua (& (Nat ua) (= mb (+ ua 1)))) (= (* (+ mb 1) (Ga 0 (+ mb 1))) (* (- 0 mb) (Ga 0 mb)))
+rowStep40 mp rowStep39 rowStep10 rowStep17 rowStep38
+rowStep41 im (Nat mb) rowStep40
+rowStep42 ge mb rowStep41
+rowStep43 as (Nat ka)
+rowStep44 as (all mb (=> (Nat mb) (= (* (+ mb 1) (Ga ka (+ mb 1))) (* (- ka mb) (Ga ka mb)))))
+rowStep45 sp rowStep44 mb
+rowStep46 mp rowStep45 rowStep6
+rowStep47 sp rowStep3 ka mb
+rowStep48 mp rowStep47 rowStep43 rowStep6
+rowStep49 sp natNext ka
+rowStep50 mp rowStep49 rowStep43
+rowStep51 sp rowStep1 ka
+rowStep52 mp rowStep51 rowStep43
+rowStep53 sp rowStep1 (+ ka 1)
+rowStep54 mp rowStep53 rowStep50
+rowStep55 rw (fun ua (= ua mb)) rowStep11 rowStep26
+rowStep56 rw (fun uc (= (Ga ka uc) 1)) rowStep55 rowStep52
+rowStep57 rw (fun uc (= (Ga (+ ka 1) uc) 1)) rowStep55 rowStep54
+rowStep58 ri (* (+ mb 1) (Ga (+ ka 1) (+ mb 1))) (+ (* (- (+ ka 1) mb) (Ga (+ ka 1) mb)) (* 1 (- (* (+ mb 1) (Ga ka (+ mb 1))) (* (- ka mb) (Ga ka mb)))) (* (+ 1 mb) (- (Ga (+ ka 1) (+ mb 1)) (+ (Ga ka mb) (Ga ka (+ mb 1))))) (* (+ 1 ka) (- (Ga ka mb) 1)) (* (+ (- -1 ka) mb) (- (Ga (+ ka 1) mb) 1)) (* 1 (- mb 0)))
+rowStep59 rw (fun ua (= (* (+ mb 1) (Ga (+ ka 1) (+ mb 1))) (+ (* (- (+ ka 1) mb) (Ga (+ ka 1) mb)) (* 1 (- ua (* (- ka mb) (Ga ka mb)))) (* (+ 1 mb) (- (Ga (+ ka 1) (+ mb 1)) (+ (Ga ka mb) (Ga ka (+ mb 1))))) (* (+ 1 ka) (- (Ga ka mb) 1)) (* (+ (- -1 ka) mb) (- (Ga (+ ka 1) mb) 1)) (* 1 (- mb 0))))) rowStep46 rowStep58
+rowStep60 rw (fun ua (= (* (+ mb 1) (Ga (+ ka 1) (+ mb 1))) (+ (* (- (+ ka 1) mb) (Ga (+ ka 1) mb)) (* 1 (- (* (- ka mb) (Ga ka mb)) (* (- ka mb) (Ga ka mb)))) (* (+ 1 mb) (- ua (+ (Ga ka mb) (Ga ka (+ mb 1))))) (* (+ 1 ka) (- (Ga ka mb) 1)) (* (+ (- -1 ka) mb) (- (Ga (+ ka 1) mb) 1)) (* 1 (- mb 0))))) rowStep48 rowStep59
+rowStep61 rw (fun ua (= (* (+ mb 1) (Ga (+ ka 1) (+ mb 1))) (+ (* (- (+ ka 1) mb) (Ga (+ ka 1) mb)) (* 1 (- (* (- ka mb) (Ga ka mb)) (* (- ka mb) (Ga ka mb)))) (* (+ 1 mb) (- (+ (Ga ka mb) (Ga ka (+ mb 1))) (+ (Ga ka mb) (Ga ka (+ mb 1))))) (* (+ 1 ka) (- ua 1)) (* (+ (- -1 ka) mb) (- (Ga (+ ka 1) mb) 1)) (* 1 (- mb 0))))) rowStep56 rowStep60
+rowStep62 rw (fun ua (= (* (+ mb 1) (Ga (+ ka 1) (+ mb 1))) (+ (* (- (+ ka 1) mb) (Ga (+ ka 1) mb)) (* 1 (- (* (- ka mb) (Ga ka mb)) (* (- ka mb) (Ga ka mb)))) (* (+ 1 mb) (- (+ (Ga ka mb) (Ga ka (+ mb 1))) (+ (Ga ka mb) (Ga ka (+ mb 1))))) (* (+ 1 ka) (- 1 1)) (* (+ (- -1 ka) mb) (- ua 1)) (* 1 (- mb 0))))) rowStep57 rowStep61
+rowStep63 rw (fun ua (= (* (+ mb 1) (Ga (+ ka 1) (+ mb 1))) (+ (* (- (+ ka 1) mb) (Ga (+ ka 1) mb)) (* 1 (- (* (- ka mb) (Ga ka mb)) (* (- ka mb) (Ga ka mb)))) (* (+ 1 mb) (- (+ (Ga ka mb) (Ga ka (+ mb 1))) (+ (Ga ka mb) (Ga ka (+ mb 1))))) (* (+ 1 ka) (- 1 1)) (* (+ (- -1 ka) mb) (- 1 1)) (* 1 (- ua 0))))) rowStep11 rowStep62
+rowStep64 ri (+ (* (- (+ ka 1) mb) (Ga (+ ka 1) mb)) (* 1 (- (* (- ka mb) (Ga ka mb)) (* (- ka mb) (Ga ka mb)))) (* (+ 1 mb) (- (+ (Ga ka mb) (Ga ka (+ mb 1))) (+ (Ga ka mb) (Ga ka (+ mb 1))))) (* (+ 1 ka) (- 1 1)) (* (+ (- -1 ka) mb) (- 1 1)) (* 1 (- 0 0))) (* (- (+ ka 1) mb) (Ga (+ ka 1) mb))
+rowStep65 rw (fun ua (= (* (+ mb 1) (Ga (+ ka 1) (+ mb 1))) ua)) rowStep64 rowStep63
+rowStep66 im (= mb 0) rowStep65
+rowStep67 sp rowStep44 kb
+rowStep68 mp rowStep67 rowStep21
+rowStep69 sp rowStep3 ka kb
+rowStep70 mp rowStep69 rowStep43 rowStep21
+rowStep71 rw (fun uc (= (* uc (Ga ka uc)) (* (- ka kb) (Ga ka kb)))) rowStep27 rowStep68
+rowStep72 rw (fun uc (= (Ga (+ ka 1) uc) (+ (Ga ka kb) (Ga ka uc)))) rowStep27 rowStep70
+rowStep73 ri (* (+ mb 1) (Ga (+ ka 1) (+ mb 1))) (+ (* (- (+ ka 1) mb) (Ga (+ ka 1) mb)) (* 1 (- (* (+ mb 1) (Ga ka (+ mb 1))) (* (- ka mb) (Ga ka mb)))) (* (+ 1 mb) (- (Ga (+ ka 1) (+ mb 1)) (+ (Ga ka mb) (Ga ka (+ mb 1))))) (* 1 (- (* mb (Ga ka mb)) (* (- ka kb) (Ga ka kb)))) (* (+ (- -1 ka) mb) (- (Ga (+ ka 1) mb) (+ (Ga ka kb) (Ga ka mb)))) (* (Ga ka kb) (- mb (+ kb 1))))
+rowStep74 rw (fun ua (= (* (+ mb 1) (Ga (+ ka 1) (+ mb 1))) (+ (* (- (+ ka 1) mb) (Ga (+ ka 1) mb)) (* 1 (- ua (* (- ka mb) (Ga ka mb)))) (* (+ 1 mb) (- (Ga (+ ka 1) (+ mb 1)) (+ (Ga ka mb) (Ga ka (+ mb 1))))) (* 1 (- (* mb (Ga ka mb)) (* (- ka kb) (Ga ka kb)))) (* (+ (- -1 ka) mb) (- (Ga (+ ka 1) mb) (+ (Ga ka kb) (Ga ka mb)))) (* (Ga ka kb) (- mb (+ kb 1)))))) rowStep46 rowStep73
+rowStep75 rw (fun ua (= (* (+ mb 1) (Ga (+ ka 1) (+ mb 1))) (+ (* (- (+ ka 1) mb) (Ga (+ ka 1) mb)) (* 1 (- (* (- ka mb) (Ga ka mb)) (* (- ka mb) (Ga ka mb)))) (* (+ 1 mb) (- ua (+ (Ga ka mb) (Ga ka (+ mb 1))))) (* 1 (- (* mb (Ga ka mb)) (* (- ka kb) (Ga ka kb)))) (* (+ (- -1 ka) mb) (- (Ga (+ ka 1) mb) (+ (Ga ka kb) (Ga ka mb)))) (* (Ga ka kb) (- mb (+ kb 1)))))) rowStep48 rowStep74
+rowStep76 rw (fun ua (= (* (+ mb 1) (Ga (+ ka 1) (+ mb 1))) (+ (* (- (+ ka 1) mb) (Ga (+ ka 1) mb)) (* 1 (- (* (- ka mb) (Ga ka mb)) (* (- ka mb) (Ga ka mb)))) (* (+ 1 mb) (- (+ (Ga ka mb) (Ga ka (+ mb 1))) (+ (Ga ka mb) (Ga ka (+ mb 1))))) (* 1 (- ua (* (- ka kb) (Ga ka kb)))) (* (+ (- -1 ka) mb) (- (Ga (+ ka 1) mb) (+ (Ga ka kb) (Ga ka mb)))) (* (Ga ka kb) (- mb (+ kb 1)))))) rowStep71 rowStep75
+rowStep77 rw (fun ua (= (* (+ mb 1) (Ga (+ ka 1) (+ mb 1))) (+ (* (- (+ ka 1) mb) (Ga (+ ka 1) mb)) (* 1 (- (* (- ka mb) (Ga ka mb)) (* (- ka mb) (Ga ka mb)))) (* (+ 1 mb) (- (+ (Ga ka mb) (Ga ka (+ mb 1))) (+ (Ga ka mb) (Ga ka (+ mb 1))))) (* 1 (- (* (- ka kb) (Ga ka kb)) (* (- ka kb) (Ga ka kb)))) (* (+ (- -1 ka) mb) (- ua (+ (Ga ka kb) (Ga ka mb)))) (* (Ga ka kb) (- mb (+ kb 1)))))) rowStep72 rowStep76
+rowStep78 rw (fun ua (= (* (+ mb 1) (Ga (+ ka 1) (+ mb 1))) (+ (* (- (+ ka 1) mb) (Ga (+ ka 1) mb)) (* 1 (- (* (- ka mb) (Ga ka mb)) (* (- ka mb) (Ga ka mb)))) (* (+ 1 mb) (- (+ (Ga ka mb) (Ga ka (+ mb 1))) (+ (Ga ka mb) (Ga ka (+ mb 1))))) (* 1 (- (* (- ka kb) (Ga ka kb)) (* (- ka kb) (Ga ka kb)))) (* (+ (- -1 ka) mb) (- (+ (Ga ka kb) (Ga ka mb)) (+ (Ga ka kb) (Ga ka mb)))) (* (Ga ka kb) (- ua (+ kb 1)))))) rowStep23 rowStep77
+rowStep79 ri (+ (* (- (+ ka 1) mb) (Ga (+ ka 1) mb)) (* 1 (- (* (- ka mb) (Ga ka mb)) (* (- ka mb) (Ga ka mb)))) (* (+ 1 mb) (- (+ (Ga ka mb) (Ga ka (+ mb 1))) (+ (Ga ka mb) (Ga ka (+ mb 1))))) (* 1 (- (* (- ka kb) (Ga ka kb)) (* (- ka kb) (Ga ka kb)))) (* (+ (- -1 ka) mb) (- (+ (Ga ka kb) (Ga ka mb)) (+ (Ga ka kb) (Ga ka mb)))) (* (Ga ka kb) (- (+ kb 1) (+ kb 1)))) (* (- (+ ka 1) mb) (Ga (+ ka 1) mb))
+rowStep80 rw (fun ua (= (* (+ mb 1) (Ga (+ ka 1) (+ mb 1))) ua)) rowStep79 rowStep78
+rowStep81 im (& (Nat kb) (= mb (+ kb 1))) rowStep80
+rowStep82 ge kb rowStep81
+rowStep83 sp someUse (fun ua (& (Nat ua) (= mb (+ ua 1)))) (= (* (+ mb 1) (Ga (+ ka 1) (+ mb 1))) (* (- (+ ka 1) mb) (Ga (+ ka 1) mb)))
+rowStep84 mp rowStep83 rowStep18 rowStep82
+rowStep85 im (some ua (& (Nat ua) (= mb (+ ua 1)))) rowStep84
+rowStep86 sp orCases (= mb 0) (some ua (& (Nat ua) (= mb (+ ua 1)))) (= (* (+ mb 1) (Ga (+ ka 1) (+ mb 1))) (* (- (+ ka 1) mb) (Ga (+ ka 1) mb)))
+rowStep87 mp rowStep86 rowStep10 rowStep66 rowStep85
+rowStep88 im (Nat mb) rowStep87
+rowStep89 ge mb rowStep88
+rowStep90 im (all mb (=> (Nat mb) (= (* (+ mb 1) (Ga ka (+ mb 1))) (* (- ka mb) (Ga ka mb))))) rowStep89
+rowStep91 im (Nat ka) rowStep90
+rowStep92 ge ka rowStep91
+rowStep93 sp induct (fun uc (all mb (=> (Nat mb) (= (* (+ mb 1) (Ga uc (+ mb 1))) (* (- uc mb) (Ga uc mb))))))
+rowStep94 mp rowStep93 rowStep42 rowStep92
+rowStep95 sp rowStep94 na
+rowStep96 mp rowStep95 rowStep4
+rowStep97 sp rowStep96 ma
+rowStep98 mp rowStep97 rowStep5
+rowStep99 im (Nat ma) rowStep98
+rowStep100 ge ma rowStep99
+rowStep101 im (Nat na) rowStep100
+rowStep102 ge na rowStep101
+rowStep103 im (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1)))))))) rowStep102
+rowStep104 im (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0))) rowStep103
+rowStep105 im (all ka (=> (Nat ka) (= (Ga ka 0) 1))) rowStep104
+rowStep ge Ga rowStep105
+
+# lemma rowUp: (all Ga (=> (all ka (=> (Nat ka) (= (Ga ka 0) 1))) (=> (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0))) (=> (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1)))))))) (all na (all ma (=> (Nat na) (=> (Nat ma) (= (* (+ ma 1) (Ga (+ na 1) (+ ma 1))) (* (+ na 1) (Ga na ma)))))))))))
+rowUp1 as (all ka (=> (Nat ka) (= (Ga ka 0) 1)))
+rowUp2 as (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0)))
+rowUp3 as (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1))))))))
+rowUp4 as (Nat na)
+rowUp5 as (Nat ma)
+rowUp6 sp rowStep Ga
+rowUp7 mp rowUp6 rowUp1 rowUp2 rowUp3
+rowUp8 sp rowUp7 na
+rowUp9 mp rowUp8 rowUp4
+rowUp10 sp rowUp9 ma
+rowUp11 mp rowUp10 rowUp5
+rowUp12 sp rowUp3 na ma
+rowUp13 mp rowUp12 rowUp4 rowUp5
+rowUp14 ri (* (+ ma 1) (Ga (+ na 1) (+ ma 1))) (+ (* (+ na 1) (Ga na ma)) (* 1 (- (* (+ ma 1) (Ga na (+ ma 1))) (* (- na ma) (Ga na ma)))) (* (+ 1 ma) (- (Ga (+ na 1) (+ ma 1)) (+ (Ga na ma) (Ga na (+ ma 1))))))
+rowUp15 rw (fun ua (= (* (+ ma 1) (Ga (+ na 1) (+ ma 1))) (+ (* (+ na 1) (Ga na ma)) (* 1 (- ua (* (- na ma) (Ga na ma)))) (* (+ 1 ma) (- (Ga (+ na 1) (+ ma 1)) (+ (Ga na ma) (Ga na (+ ma 1)))))))) rowUp11 rowUp14
+rowUp16 rw (fun ua (= (* (+ ma 1) (Ga (+ na 1) (+ ma 1))) (+ (* (+ na 1) (Ga na ma)) (* 1 (- (* (- na ma) (Ga na ma)) (* (- na ma) (Ga na ma)))) (* (+ 1 ma) (- ua (+ (Ga na ma) (Ga na (+ ma 1)))))))) rowUp13 rowUp15
+rowUp17 ri (+ (* (+ na 1) (Ga na ma)) (* 1 (- (* (- na ma) (Ga na ma)) (* (- na ma) (Ga na ma)))) (* (+ 1 ma) (- (+ (Ga na ma) (Ga na (+ ma 1))) (+ (Ga na ma) (Ga na (+ ma 1)))))) (* (+ na 1) (Ga na ma))
+rowUp18 rw (fun ua (= (* (+ ma 1) (Ga (+ na 1) (+ ma 1))) ua)) rowUp17 rowUp16
+rowUp19 im (Nat ma) rowUp18
+rowUp20 im (Nat na) rowUp19
+rowUp21 ge ma rowUp20
+rowUp22 ge na rowUp21
+rowUp23 im (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1)))))))) rowUp22
+rowUp24 im (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0))) rowUp23
+rowUp25 im (all ka (=> (Nat ka) (= (Ga ka 0) 1))) rowUp24
+rowUp ge Ga rowUp25
+
+# lemma rowNat: (all Ga (=> (all ka (=> (Nat ka) (= (Ga ka 0) 1))) (=> (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0))) (=> (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1)))))))) (all na (=> (Nat na) (all ma (=> (Nat ma) (Nat (Ga na ma))))))))))
+rowNat1 as (all ka (=> (Nat ka) (= (Ga ka 0) 1)))
+rowNat2 as (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0)))
+rowNat3 as (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1))))))))
+rowNat4 as (Nat na)
+rowNat5 as (Nat ma)
+rowNat6 as (Nat mb)
+rowNat7 sp natCases mb
+rowNat8 mp rowNat7 rowNat6
+rowNat9 as (= mb 0)
+rowNat10 sp rowNat1 0
+rowNat11 mp rowNat10 natZero
+rowNat12 rf mb
+rowNat13 rw (fun ua (= ua mb)) rowNat9 rowNat12
+rowNat14 rw (fun uc (= (Ga 0 uc) 1)) rowNat13 rowNat11
+rowNat15 rf (Ga 0 mb)
+rowNat16 rw (fun ua (= ua (Ga 0 mb))) rowNat14 rowNat15
+rowNat17 sp natNext 0
+rowNat18 mp rowNat17 natZero
+rowNat19 ri (+ 0 1) 1
+rowNat20 rw (fun ua (Nat ua)) rowNat19 rowNat18
+rowNat21 rw (fun uc (Nat uc)) rowNat16 rowNat20
+rowNat22 im (= mb 0) rowNat21
+rowNat23 as (some ua (& (Nat ua) (= mb (+ ua 1))))
+rowNat24 as (& (Nat kb) (= mb (+ kb 1)))
+rowNat25 sp andLeft (Nat kb) (= mb (+ kb 1))
+rowNat26 mp rowNat25 rowNat24
+rowNat27 sp andRight (Nat kb) (= mb (+ kb 1))
+rowNat28 mp rowNat27 rowNat24
+rowNat29 sp rowNat2 kb
+rowNat30 mp rowNat29 rowNat26
+rowNat31 rf (Ga 0 (+ kb 1))
+rowNat32 rw (fun ua (= ua (Ga 0 (+ kb 1)))) rowNat30 rowNat31
+rowNat33 rw (fun uc (Nat uc)) rowNat32 natZero
+rowNat34 rw (fun ua (= ua mb)) rowNat28 rowNat12
+rowNat35 rw (fun uc (Nat (Ga 0 uc))) rowNat34 rowNat33
+rowNat36 im (& (Nat kb) (= mb (+ kb 1))) rowNat35
+rowNat37 ge kb rowNat36
+rowNat38 sp someUse (fun ua (& (Nat ua) (= mb (+ ua 1)))) (Nat (Ga 0 mb))
+rowNat39 mp rowNat38 rowNat23 rowNat37
+rowNat40 im (some ua (& (Nat ua) (= mb (+ ua 1)))) rowNat39
+rowNat41 sp orCases (= mb 0) (some ua (& (Nat ua) (= mb (+ ua 1)))) (Nat (Ga 0 mb))
+rowNat42 mp rowNat41 rowNat8 rowNat22 rowNat40
+rowNat43 im (Nat mb) rowNat42
+rowNat44 ge mb rowNat43
+rowNat45 as (Nat ka)
+rowNat46 as (all mb (=> (Nat mb) (Nat (Ga ka mb))))
+rowNat47 sp natNext ka
+rowNat48 mp rowNat47 rowNat45
+rowNat49 sp rowNat1 (+ ka 1)
+rowNat50 mp rowNat49 rowNat48
+rowNat51 rw (fun uc (= (Ga (+ ka 1) uc) 1)) rowNat13 rowNat50
+rowNat52 rf (Ga (+ ka 1) mb)
+rowNat53 rw (fun ua (= ua (Ga (+ ka 1) mb))) rowNat51 rowNat52
+rowNat54 rw (fun uc (Nat uc)) rowNat53 rowNat20
+rowNat55 im (= mb 0) rowNat54
+rowNat56 sp natNext kb
+rowNat57 mp rowNat56 rowNat26
+rowNat58 sp rowNat46 kb
+rowNat59 sp rowNat46 (+ kb 1)
+rowNat60 mp rowNat58 rowNat26
+rowNat61 mp rowNat59 rowNat57
+rowNat62 sp natAdd (Ga ka kb) (Ga ka (+ kb 1))
+rowNat63 mp rowNat62 rowNat60 rowNat61
+rowNat64 sp rowNat3 ka kb
+rowNat65 mp rowNat64 rowNat45 rowNat26
+rowNat66 rf (Ga (+ ka 1) (+ kb 1))
+rowNat67 rw (fun ua (= ua (Ga (+ ka 1) (+ kb 1)))) rowNat65 rowNat66
+rowNat68 rw (fun uc (Nat uc)) rowNat67 rowNat63
+rowNat69 rw (fun uc (Nat (Ga (+ ka 1) uc))) rowNat34 rowNat68
+rowNat70 im (& (Nat kb) (= mb (+ kb 1))) rowNat69
+rowNat71 ge kb rowNat70
+rowNat72 sp someUse (fun ua (& (Nat ua) (= mb (+ ua 1)))) (Nat (Ga (+ ka 1) mb))
+rowNat73 mp rowNat72 rowNat23 rowNat71
+rowNat74 im (some ua (& (Nat ua) (= mb (+ ua 1)))) rowNat73
+rowNat75 sp orCases (= mb 0) (some ua (& (Nat ua) (= mb (+ ua 1)))) (Nat (Ga (+ ka 1) mb))
+rowNat76 mp rowNat75 rowNat8 rowNat55 rowNat74
+rowNat77 im (Nat mb) rowNat76
+rowNat78 ge mb rowNat77
+rowNat79 im (all mb (=> (Nat mb) (Nat (Ga ka mb)))) rowNat78
+rowNat80 im (Nat ka) rowNat79
+rowNat81 ge ka rowNat80
+rowNat82 sp induct (fun uc (all mb (=> (Nat mb) (Nat (Ga uc mb)))))
+rowNat83 mp rowNat82 rowNat44 rowNat81
+rowNat84 sp rowNat83 na
+rowNat85 mp rowNat84 rowNat4
+rowNat86 sp rowNat85 ma
+rowNat87 mp rowNat86 rowNat5
+rowNat88 im (Nat ma) rowNat87
+rowNat89 ge ma rowNat88
+rowNat90 im (Nat na) rowNat89
+rowNat91 ge na rowNat90
+rowNat92 im (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1)))))))) rowNat91
+rowNat93 im (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0))) rowNat92
+rowNat94 im (all ka (=> (Nat ka) (= (Ga ka 0) 1))) rowNat93
+rowNat ge Ga rowNat94
+
+# lemma rowEnd: (all Ga (=> (all ka (=> (Nat ka) (= (Ga ka 0) 1))) (=> (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0))) (=> (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1)))))))) (all na (=> (Nat na) (= (Ga na na) 1)))))))
+rowEnd1 as (all ka (=> (Nat ka) (= (Ga ka 0) 1)))
+rowEnd2 as (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0)))
+rowEnd3 as (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1))))))))
+rowEnd4 as (Nat na)
+rowEnd5 sp rowEnd1 0
+rowEnd6 mp rowEnd5 natZero
+rowEnd7 as (Nat ka)
+rowEnd8 as (= (Ga ka ka) 1)
+rowEnd9 sp rowUp Ga
+rowEnd10 mp rowEnd9 rowEnd1 rowEnd2 rowEnd3
+rowEnd11 sp rowEnd10 ka ka
+rowEnd12 mp rowEnd11 rowEnd7 rowEnd7
+rowEnd13 sp natNn ka
+rowEnd14 mp rowEnd13 rowEnd7
+rowEnd15 li 1
+rowEnd16 sp posNnAdd 1 ka
+rowEnd17 mp rowEnd16 rowEnd15 rowEnd14
+rowEnd18 ri (+ 1 ka) (+ ka 1)
+rowEnd19 rw (fun ua (Pos ua)) rowEnd18 rowEnd17
+rowEnd20 sp posNotZero (+ ka 1)
+rowEnd21 mp rowEnd20 rowEnd19
+rowEnd22 ri (* (+ ka 1) (- (Ga (+ ka 1) (+ ka 1)) 1)) (+ 0 (* 1 (- (* (+ ka 1) (Ga (+ ka 1) (+ ka 1))) (* (+ ka 1) (Ga ka ka)))) (* (+ 1 ka) (- (Ga ka ka) 1)))
+rowEnd23 rw (fun ua (= (* (+ ka 1) (- (Ga (+ ka 1) (+ ka 1)) 1)) (+ 0 (* 1 (- ua (* (+ ka 1) (Ga ka ka)))) (* (+ 1 ka) (- (Ga ka ka) 1))))) rowEnd12 rowEnd22
+rowEnd24 rw (fun ua (= (* (+ ka 1) (- (Ga (+ ka 1) (+ ka 1)) 1)) (+ 0 (* 1 (- (* (+ ka 1) (Ga ka ka)) (* (+ ka 1) (Ga ka ka)))) (* (+ 1 ka) (- ua 1))))) rowEnd8 rowEnd23
+rowEnd25 ri (+ 0 (* 1 (- (* (+ ka 1) (Ga ka ka)) (* (+ ka 1) (Ga ka ka)))) (* (+ 1 ka) (- 1 1))) 0
+rowEnd26 rw (fun ua (= (* (+ ka 1) (- (Ga (+ ka 1) (+ ka 1)) 1)) ua)) rowEnd25 rowEnd24
+rowEnd27 sp cancel (+ ka 1) (- (Ga (+ ka 1) (+ ka 1)) 1)
+rowEnd28 mp rowEnd27 rowEnd21 rowEnd26
+rowEnd29 sp zeroSub (Ga (+ ka 1) (+ ka 1)) 1
+rowEnd30 mp rowEnd29 rowEnd28
+rowEnd31 im (= (Ga ka ka) 1) rowEnd30
+rowEnd32 im (Nat ka) rowEnd31
+rowEnd33 ge ka rowEnd32
+rowEnd34 sp induct (fun uc (= (Ga uc uc) 1))
+rowEnd35 mp rowEnd34 rowEnd6 rowEnd33
+rowEnd36 sp rowEnd35 na
+rowEnd37 mp rowEnd36 rowEnd4
+rowEnd38 im (Nat na) rowEnd37
+rowEnd39 ge na rowEnd38
+rowEnd40 im (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1)))))))) rowEnd39
+rowEnd41 im (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0))) rowEnd40
+rowEnd42 im (all ka (=> (Nat ka) (= (Ga ka 0) 1))) rowEnd41
+rowEnd ge Ga rowEnd42
+
+# lemma rowSame: (all Ga (=> (all ka (=> (Nat ka) (= (Ga ka 0) 1))) (=> (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0))) (=> (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1)))))))) (all ma (all na (=> (Nat ma) (=> (Nat na) (= (Ga (+ ma na) na) (Ga (+ ma na) ma))))))))))
+rowSame1 as (all ka (=> (Nat ka) (= (Ga ka 0) 1)))
+rowSame2 as (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0)))
+rowSame3 as (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1))))))))
+rowSame4 as (Nat ma)
+rowSame5 as (Nat na)
+rowSame6 sp rowSame1 ma
+rowSame7 mp rowSame6 rowSame4
+rowSame8 sp rowEnd Ga
+rowSame9 mp rowSame8 rowSame1 rowSame2 rowSame3
+rowSame10 sp rowSame9 ma
+rowSame11 mp rowSame10 rowSame4
+rowSame12 rf (Ga ma ma)
+rowSame13 rw (fun ua (= ua (Ga ma ma))) rowSame11 rowSame12
+rowSame14 rw (fun uc (= (Ga ma 0) uc)) rowSame13 rowSame7
+rowSame15 ri ma (+ ma 0)
+rowSame16 rw (fun uc (= (Ga uc 0) (Ga uc ma))) rowSame15 rowSame14
+rowSame17 as (Nat ka)
+rowSame18 as (= (Ga (+ ma ka) ka) (Ga (+ ma ka) ma))
+rowSame19 sp natAdd ma ka
+rowSame20 mp rowSame19 rowSame4 rowSame17
+rowSame21 sp rowUp Ga
+rowSame22 mp rowSame21 rowSame1 rowSame2 rowSame3
+rowSame23 sp rowSame22 (+ ma ka) ka
+rowSame24 mp rowSame23 rowSame20 rowSame17
+rowSame25 sp natCases ma
+rowSame26 mp rowSame25 rowSame4
+rowSame27 as (= ma 0)
+rowSame28 sp natNext (+ ma ka)
+rowSame29 mp rowSame28 rowSame20
+rowSame30 sp rowSame1 (+ ma ka 1)
+rowSame31 mp rowSame30 rowSame29
+rowSame32 sp rowSame1 (+ ma ka)
+rowSame33 mp rowSame32 rowSame20
+rowSame34 rf ma
+rowSame35 rw (fun ua (= ua ma)) rowSame27 rowSame34
+rowSame36 rw (fun uc (= (Ga (+ ma ka 1) uc) 1)) rowSame35 rowSame31
+rowSame37 rw (fun uc (= (Ga (+ ma ka) uc) 1)) rowSame35 rowSame33
+rowSame38 sp natNn ka
+rowSame39 mp rowSame38 rowSame17
+rowSame40 li 1
+rowSame41 sp posNnAdd 1 ka
+rowSame42 mp rowSame41 rowSame40 rowSame39
+rowSame43 ri (+ 1 ka) (+ ka 1)
+rowSame44 rw (fun ua (Pos ua)) rowSame43 rowSame42
+rowSame45 sp posNotZero (+ ka 1)
+rowSame46 mp rowSame45 rowSame44
+rowSame47 ri (* (+ ka 1) (- (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))) (+ 0 (* 1 (- (* (+ ka 1) (Ga (+ ma ka 1) (+ ka 1))) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (Ga (+ ma ka) ka) (Ga (+ ma ka) ma))) (* (- -1 ka) (- (Ga (+ ma ka 1) ma) 1)) (* (+ 1 ma ka) (- (Ga (+ ma ka) ma) 1)) (* 1 (- ma 0)))
+rowSame48 rw (fun ua (= (* (+ ka 1) (- (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))) (+ 0 (* 1 (- ua (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (Ga (+ ma ka) ka) (Ga (+ ma ka) ma))) (* (- -1 ka) (- (Ga (+ ma ka 1) ma) 1)) (* (+ 1 ma ka) (- (Ga (+ ma ka) ma) 1)) (* 1 (- ma 0))))) rowSame24 rowSame47
+rowSame49 rw (fun ua (= (* (+ ka 1) (- (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))) (+ 0 (* 1 (- (* (+ ma ka 1) (Ga (+ ma ka) ka)) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- ua (Ga (+ ma ka) ma))) (* (- -1 ka) (- (Ga (+ ma ka 1) ma) 1)) (* (+ 1 ma ka) (- (Ga (+ ma ka) ma) 1)) (* 1 (- ma 0))))) rowSame18 rowSame48
+rowSame50 rw (fun ua (= (* (+ ka 1) (- (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))) (+ 0 (* 1 (- (* (+ ma ka 1) (Ga (+ ma ka) ka)) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (Ga (+ ma ka) ma) (Ga (+ ma ka) ma))) (* (- -1 ka) (- ua 1)) (* (+ 1 ma ka) (- (Ga (+ ma ka) ma) 1)) (* 1 (- ma 0))))) rowSame36 rowSame49
+rowSame51 rw (fun ua (= (* (+ ka 1) (- (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))) (+ 0 (* 1 (- (* (+ ma ka 1) (Ga (+ ma ka) ka)) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (Ga (+ ma ka) ma) (Ga (+ ma ka) ma))) (* (- -1 ka) (- 1 1)) (* (+ 1 ma ka) (- ua 1)) (* 1 (- ma 0))))) rowSame37 rowSame50
+rowSame52 rw (fun ua (= (* (+ ka 1) (- (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))) (+ 0 (* 1 (- (* (+ ma ka 1) (Ga (+ ma ka) ka)) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (Ga (+ ma ka) ma) (Ga (+ ma ka) ma))) (* (- -1 ka) (- 1 1)) (* (+ 1 ma ka) (- 1 1)) (* 1 (- ua 0))))) rowSame27 rowSame51
+rowSame53 ri (+ 0 (* 1 (- (* (+ ma ka 1) (Ga (+ ma ka) ka)) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (Ga (+ ma ka) ma) (Ga (+ ma ka) ma))) (* (- -1 ka) (- 1 1)) (* (+ 1 ma ka) (- 1 1)) (* 1 (- 0 0))) 0
+rowSame54 rw (fun ua (= (* (+ ka 1) (- (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))) ua)) rowSame53 rowSame52
+rowSame55 sp cancel (+ ka 1) (- (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))
+rowSame56 mp rowSame55 rowSame46 rowSame54
+rowSame57 sp zeroSub (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma)
+rowSame58 mp rowSame57 rowSame56
+rowSame59 im (= ma 0) rowSame58
+rowSame60 as (some ua (& (Nat ua) (= ma (+ ua 1))))
+rowSame61 as (& (Nat kb) (= ma (+ kb 1)))
+rowSame62 sp andLeft (Nat kb) (= ma (+ kb 1))
+rowSame63 mp rowSame62 rowSame61
+rowSame64 sp andRight (Nat kb) (= ma (+ kb 1))
+rowSame65 mp rowSame64 rowSame61
+rowSame66 sp rowSame22 (+ ma ka) kb
+rowSame67 mp rowSame66 rowSame20 rowSame63
+rowSame68 sp rowStep Ga
+rowSame69 mp rowSame68 rowSame1 rowSame2 rowSame3
+rowSame70 sp rowSame69 (+ ma ka)
+rowSame71 mp rowSame70 rowSame20
+rowSame72 sp rowSame71 kb
+rowSame73 mp rowSame72 rowSame63
+rowSame74 rw (fun ua (= ua ma)) rowSame65 rowSame34
+rowSame75 rw (fun uc (= (* uc (Ga (+ ma ka 1) uc)) (* (+ ma ka 1) (Ga (+ ma ka) kb)))) rowSame74 rowSame67
+rowSame76 rw (fun uc (= (* uc (Ga (+ ma ka) uc)) (* (- (+ ma ka) kb) (Ga (+ ma ka) kb)))) rowSame74 rowSame73
+rowSame77 sp rowSame3 (+ ma ka) kb
+rowSame78 mp rowSame77 rowSame20 rowSame63
+rowSame79 rw (fun uc (= (Ga (+ ma ka 1) uc) (+ (Ga (+ ma ka) kb) (Ga (+ ma ka) uc)))) rowSame74 rowSame78
+rowSame80 ri (* (+ ka 1) (- (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))) (+ 0 (* 1 (- (* (+ ka 1) (Ga (+ ma ka 1) (+ ka 1))) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (Ga (+ ma ka) ka) (Ga (+ ma ka) ma))) (* 1 (- (* ma (Ga (+ ma ka) ma)) (* (- (+ ma ka) kb) (Ga (+ ma ka) kb)))) (* (- -1 ka) (- (Ga (+ ma ka 1) ma) (+ (Ga (+ ma ka) kb) (Ga (+ ma ka) ma)))) (* (Ga (+ ma ka) kb) (- ma (+ kb 1))))
+rowSame81 rw (fun ua (= (* (+ ka 1) (- (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))) (+ 0 (* 1 (- ua (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (Ga (+ ma ka) ka) (Ga (+ ma ka) ma))) (* 1 (- (* ma (Ga (+ ma ka) ma)) (* (- (+ ma ka) kb) (Ga (+ ma ka) kb)))) (* (- -1 ka) (- (Ga (+ ma ka 1) ma) (+ (Ga (+ ma ka) kb) (Ga (+ ma ka) ma)))) (* (Ga (+ ma ka) kb) (- ma (+ kb 1)))))) rowSame24 rowSame80
+rowSame82 rw (fun ua (= (* (+ ka 1) (- (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))) (+ 0 (* 1 (- (* (+ ma ka 1) (Ga (+ ma ka) ka)) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- ua (Ga (+ ma ka) ma))) (* 1 (- (* ma (Ga (+ ma ka) ma)) (* (- (+ ma ka) kb) (Ga (+ ma ka) kb)))) (* (- -1 ka) (- (Ga (+ ma ka 1) ma) (+ (Ga (+ ma ka) kb) (Ga (+ ma ka) ma)))) (* (Ga (+ ma ka) kb) (- ma (+ kb 1)))))) rowSame18 rowSame81
+rowSame83 rw (fun ua (= (* (+ ka 1) (- (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))) (+ 0 (* 1 (- (* (+ ma ka 1) (Ga (+ ma ka) ka)) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (Ga (+ ma ka) ma) (Ga (+ ma ka) ma))) (* 1 (- ua (* (- (+ ma ka) kb) (Ga (+ ma ka) kb)))) (* (- -1 ka) (- (Ga (+ ma ka 1) ma) (+ (Ga (+ ma ka) kb) (Ga (+ ma ka) ma)))) (* (Ga (+ ma ka) kb) (- ma (+ kb 1)))))) rowSame76 rowSame82
+rowSame84 rw (fun ua (= (* (+ ka 1) (- (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))) (+ 0 (* 1 (- (* (+ ma ka 1) (Ga (+ ma ka) ka)) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (Ga (+ ma ka) ma) (Ga (+ ma ka) ma))) (* 1 (- (* (- (+ ma ka) kb) (Ga (+ ma ka) kb)) (* (- (+ ma ka) kb) (Ga (+ ma ka) kb)))) (* (- -1 ka) (- ua (+ (Ga (+ ma ka) kb) (Ga (+ ma ka) ma)))) (* (Ga (+ ma ka) kb) (- ma (+ kb 1)))))) rowSame79 rowSame83
+rowSame85 rw (fun ua (= (* (+ ka 1) (- (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))) (+ 0 (* 1 (- (* (+ ma ka 1) (Ga (+ ma ka) ka)) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (Ga (+ ma ka) ma) (Ga (+ ma ka) ma))) (* 1 (- (* (- (+ ma ka) kb) (Ga (+ ma ka) kb)) (* (- (+ ma ka) kb) (Ga (+ ma ka) kb)))) (* (- -1 ka) (- (+ (Ga (+ ma ka) kb) (Ga (+ ma ka) ma)) (+ (Ga (+ ma ka) kb) (Ga (+ ma ka) ma)))) (* (Ga (+ ma ka) kb) (- ua (+ kb 1)))))) rowSame65 rowSame84
+rowSame86 ri (+ 0 (* 1 (- (* (+ ma ka 1) (Ga (+ ma ka) ka)) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (Ga (+ ma ka) ma) (Ga (+ ma ka) ma))) (* 1 (- (* (- (+ ma ka) kb) (Ga (+ ma ka) kb)) (* (- (+ ma ka) kb) (Ga (+ ma ka) kb)))) (* (- -1 ka) (- (+ (Ga (+ ma ka) kb) (Ga (+ ma ka) ma)) (+ (Ga (+ ma ka) kb) (Ga (+ ma ka) ma)))) (* (Ga (+ ma ka) kb) (- (+ kb 1) (+ kb 1)))) 0
+rowSame87 rw (fun ua (= (* (+ ka 1) (- (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))) ua)) rowSame86 rowSame85
+rowSame88 mp rowSame55 rowSame46 rowSame87
+rowSame89 mp rowSame57 rowSame88
+rowSame90 im (& (Nat kb) (= ma (+ kb 1))) rowSame89
+rowSame91 ge kb rowSame90
+rowSame92 sp someUse (fun ua (& (Nat ua) (= ma (+ ua 1)))) (= (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))
+rowSame93 mp rowSame92 rowSame60 rowSame91
+rowSame94 im (some ua (& (Nat ua) (= ma (+ ua 1)))) rowSame93
+rowSame95 sp orCases (= ma 0) (some ua (& (Nat ua) (= ma (+ ua 1)))) (= (Ga (+ ma ka 1) (+ ka 1)) (Ga (+ ma ka 1) ma))
+rowSame96 mp rowSame95 rowSame26 rowSame59 rowSame94
+rowSame97 ri (+ ma ka 1) (+ ma (+ ka 1))
+rowSame98 rw (fun uc (= (Ga uc (+ ka 1)) (Ga uc ma))) rowSame97 rowSame96
+rowSame99 im (= (Ga (+ ma ka) ka) (Ga (+ ma ka) ma)) rowSame98
+rowSame100 im (Nat ka) rowSame99
+rowSame101 ge ka rowSame100
+rowSame102 sp induct (fun uc (= (Ga (+ ma uc) uc) (Ga (+ ma uc) ma)))
+rowSame103 mp rowSame102 rowSame16 rowSame101
+rowSame104 sp rowSame103 na
+rowSame105 mp rowSame104 rowSame5
+rowSame106 im (Nat na) rowSame105
+rowSame107 im (Nat ma) rowSame106
+rowSame108 ge na rowSame107
+rowSame109 ge ma rowSame108
+rowSame110 im (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1)))))))) rowSame109
+rowSame111 im (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0))) rowSame110
+rowSame112 im (all ka (=> (Nat ka) (= (Ga ka 0) 1))) rowSame111
+rowSame ge Ga rowSame112
+
+# lemma rowFactorial: (all Ga (all Fa (=> (all ka (=> (Nat ka) (= (Ga ka 0) 1))) (=> (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0))) (=> (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1)))))))) (=> (= (Fa 0) 1) (=> (all ka (=> (Nat ka) (= (Fa (+ ka 1)) (* (+ ka 1) (Fa ka))))) (all ma (all na (=> (Nat ma) (=> (Nat na) (= (* (Ga (+ ma na) na) (Fa na) (Fa ma)) (Fa (+ ma na))))))))))))))
+rowFactorial1 as (all ka (=> (Nat ka) (= (Ga ka 0) 1)))
+rowFactorial2 as (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0)))
+rowFactorial3 as (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1))))))))
+rowFactorial4 as (= (Fa 0) 1)
+rowFactorial5 as (all ka (=> (Nat ka) (= (Fa (+ ka 1)) (* (+ ka 1) (Fa ka)))))
+rowFactorial6 as (Nat ma)
+rowFactorial7 as (Nat na)
+rowFactorial8 sp rowFactorial1 ma
+rowFactorial9 mp rowFactorial8 rowFactorial6
+rowFactorial10 ri ma (+ ma 0)
+rowFactorial11 ri (* (Ga ma 0) (Fa 0) (Fa ma)) (+ (Fa ma) (* (Fa 0) (Fa ma) (- (Ga ma 0) 1)) (* (Fa ma) (- (Fa 0) 1)))
+rowFactorial12 rw (fun ua (= (* (Ga ma 0) (Fa 0) (Fa ma)) (+ (Fa ma) (* (Fa 0) (Fa ma) (- ua 1)) (* (Fa ma) (- (Fa 0) 1))))) rowFactorial9 rowFactorial11
+rowFactorial13 rw (fun ua (= (* (Ga ma 0) (Fa 0) (Fa ma)) (+ (Fa ma) (* (Fa 0) (Fa ma) (- 1 1)) (* (Fa ma) (- ua 1))))) rowFactorial4 rowFactorial12
+rowFactorial14 ri (+ (Fa ma) (* (Fa 0) (Fa ma) (- 1 1)) (* (Fa ma) (- 1 1))) (Fa ma)
+rowFactorial15 rw (fun ua (= (* (Ga ma 0) (Fa 0) (Fa ma)) ua)) rowFactorial14 rowFactorial13
+rowFactorial16 rw (fun uc (= (* (Ga uc 0) (Fa 0) (Fa ma)) (Fa uc))) rowFactorial10 rowFactorial15
+rowFactorial17 as (Nat ka)
+rowFactorial18 as (= (* (Ga (+ ma ka) ka) (Fa ka) (Fa ma)) (Fa (+ ma ka)))
+rowFactorial19 sp natAdd ma ka
+rowFactorial20 mp rowFactorial19 rowFactorial6 rowFactorial17
+rowFactorial21 sp rowUp Ga
+rowFactorial22 mp rowFactorial21 rowFactorial1 rowFactorial2 rowFactorial3
+rowFactorial23 sp rowFactorial22 (+ ma ka) ka
+rowFactorial24 mp rowFactorial23 rowFactorial20 rowFactorial17
+rowFactorial25 sp rowFactorial5 ka
+rowFactorial26 mp rowFactorial25 rowFactorial17
+rowFactorial27 sp rowFactorial5 (+ ma ka)
+rowFactorial28 mp rowFactorial27 rowFactorial20
+rowFactorial29 ri (* (Ga (+ ma ka 1) (+ ka 1)) (Fa (+ ka 1)) (Fa ma)) (- (+ (Fa (+ ma ka 1)) (* (Fa ma) (Fa ka) (- (* (+ ka 1) (Ga (+ ma ka 1) (+ ka 1))) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (* (Ga (+ ma ka) ka) (Fa ka) (Fa ma)) (Fa (+ ma ka)))) (* (Ga (+ ma ka 1) (+ ka 1)) (Fa ma) (- (Fa (+ ka 1)) (* (+ ka 1) (Fa ka))))) (- (Fa (+ ma ka 1)) (* (+ ma ka 1) (Fa (+ ma ka)))))
+rowFactorial30 rw (fun ua (= (* (Ga (+ ma ka 1) (+ ka 1)) (Fa (+ ka 1)) (Fa ma)) (- (+ (Fa (+ ma ka 1)) (* (Fa ma) (Fa ka) (- ua (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (* (Ga (+ ma ka) ka) (Fa ka) (Fa ma)) (Fa (+ ma ka)))) (* (Ga (+ ma ka 1) (+ ka 1)) (Fa ma) (- (Fa (+ ka 1)) (* (+ ka 1) (Fa ka))))) (- (Fa (+ ma ka 1)) (* (+ ma ka 1) (Fa (+ ma ka))))))) rowFactorial24 rowFactorial29
+rowFactorial31 rw (fun ua (= (* (Ga (+ ma ka 1) (+ ka 1)) (Fa (+ ka 1)) (Fa ma)) (- (+ (Fa (+ ma ka 1)) (* (Fa ma) (Fa ka) (- (* (+ ma ka 1) (Ga (+ ma ka) ka)) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- ua (Fa (+ ma ka)))) (* (Ga (+ ma ka 1) (+ ka 1)) (Fa ma) (- (Fa (+ ka 1)) (* (+ ka 1) (Fa ka))))) (- (Fa (+ ma ka 1)) (* (+ ma ka 1) (Fa (+ ma ka))))))) rowFactorial18 rowFactorial30
+rowFactorial32 rw (fun ua (= (* (Ga (+ ma ka 1) (+ ka 1)) (Fa (+ ka 1)) (Fa ma)) (- (+ (Fa (+ ma ka 1)) (* (Fa ma) (Fa ka) (- (* (+ ma ka 1) (Ga (+ ma ka) ka)) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (Fa (+ ma ka)) (Fa (+ ma ka)))) (* (Ga (+ ma ka 1) (+ ka 1)) (Fa ma) (- ua (* (+ ka 1) (Fa ka))))) (- (Fa (+ ma ka 1)) (* (+ ma ka 1) (Fa (+ ma ka))))))) rowFactorial26 rowFactorial31
+rowFactorial33 rw (fun ua (= (* (Ga (+ ma ka 1) (+ ka 1)) (Fa (+ ka 1)) (Fa ma)) (- (+ (Fa (+ ma ka 1)) (* (Fa ma) (Fa ka) (- (* (+ ma ka 1) (Ga (+ ma ka) ka)) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (Fa (+ ma ka)) (Fa (+ ma ka)))) (* (Ga (+ ma ka 1) (+ ka 1)) (Fa ma) (- (* (+ ka 1) (Fa ka)) (* (+ ka 1) (Fa ka))))) (- ua (* (+ ma ka 1) (Fa (+ ma ka))))))) rowFactorial28 rowFactorial32
+rowFactorial34 ri (- (+ (Fa (+ ma ka 1)) (* (Fa ma) (Fa ka) (- (* (+ ma ka 1) (Ga (+ ma ka) ka)) (* (+ ma ka 1) (Ga (+ ma ka) ka)))) (* (+ 1 ma ka) (- (Fa (+ ma ka)) (Fa (+ ma ka)))) (* (Ga (+ ma ka 1) (+ ka 1)) (Fa ma) (- (* (+ ka 1) (Fa ka)) (* (+ ka 1) (Fa ka))))) (- (* (+ ma ka 1) (Fa (+ ma ka))) (* (+ ma ka 1) (Fa (+ ma ka))))) (Fa (+ ma ka 1))
+rowFactorial35 rw (fun ua (= (* (Ga (+ ma ka 1) (+ ka 1)) (Fa (+ ka 1)) (Fa ma)) ua)) rowFactorial34 rowFactorial33
+rowFactorial36 ri (+ ma ka 1) (+ ma (+ ka 1))
+rowFactorial37 rw (fun uc (= (* (Ga uc (+ ka 1)) (Fa (+ ka 1)) (Fa ma)) (Fa uc))) rowFactorial36 rowFactorial35
+rowFactorial38 im (= (* (Ga (+ ma ka) ka) (Fa ka) (Fa ma)) (Fa (+ ma ka))) rowFactorial37
+rowFactorial39 im (Nat ka) rowFactorial38
+rowFactorial40 ge ka rowFactorial39
+rowFactorial41 sp induct (fun uc (= (* (Ga (+ ma uc) uc) (Fa uc) (Fa ma)) (Fa (+ ma uc))))
+rowFactorial42 mp rowFactorial41 rowFactorial16 rowFactorial40
+rowFactorial43 sp rowFactorial42 na
+rowFactorial44 mp rowFactorial43 rowFactorial7
+rowFactorial45 im (Nat na) rowFactorial44
+rowFactorial46 im (Nat ma) rowFactorial45
+rowFactorial47 ge na rowFactorial46
+rowFactorial48 ge ma rowFactorial47
+rowFactorial49 im (all ka (=> (Nat ka) (= (Fa (+ ka 1)) (* (+ ka 1) (Fa ka))))) rowFactorial48
+rowFactorial50 im (= (Fa 0) 1) rowFactorial49
+rowFactorial51 im (all ka (all kb (=> (Nat ka) (=> (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1)))))))) rowFactorial50
+rowFactorial52 im (all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0))) rowFactorial51
+rowFactorial53 im (all ka (=> (Nat ka) (= (Ga ka 0) 1))) rowFactorial52
+rowFactorial54 ge Fa rowFactorial53
+rowFactorial ge Ga rowFactorial54
+
+# lemma digitSum: (all Fa (all Fb (all Fc (all qa (all qb (all ma (=> (whole qa) (=> (whole qb) (=> (whole ma) (=> (some ud (& (whole ud) (= (- qa qb) (* ma ud)))) (=> (all ka (=> (Nat ka) (whole (Fa ka)))) (=> (= (Fb 0) 0) (=> (= (Fc 0) 0) (=> (all ka (=> (Nat ka) (= (Fb (+ ka 1)) (+ (* qa (Fb ka)) (Fa (+ ka 1)))))) (=> (all ka (=> (Nat ka) (= (Fc (+ ka 1)) (+ (* qb (Fc ka)) (Fa (+ ka 1)))))) (all na (=> (Nat na) (& (whole (Fc na)) (some ud (& (whole ud) (= (- (Fb na) (Fc na)) (* ma ud))))))))))))))))))))))
+digitSum1 as (whole qa)
+digitSum2 as (whole qb)
+digitSum3 as (whole ma)
+digitSum4 as (some ud (& (whole ud) (= (- qa qb) (* ma ud))))
+digitSum5 as (all ka (=> (Nat ka) (whole (Fa ka))))
+digitSum6 as (= (Fb 0) 0)
+digitSum7 as (= (Fc 0) 0)
+digitSum8 as (all ka (=> (Nat ka) (= (Fb (+ ka 1)) (+ (* qa (Fb ka)) (Fa (+ ka 1))))))
+digitSum9 as (all ka (=> (Nat ka) (= (Fc (+ ka 1)) (+ (* qb (Fc ka)) (Fa (+ ka 1))))))
+digitSum10 as (Nat na)
+digitSum11 sp natWhole 0
+digitSum12 mp digitSum11 natZero
+digitSum13 rf (Fc 0)
+digitSum14 rw (fun ua (= ua (Fc 0))) digitSum7 digitSum13
+digitSum15 rw (fun uc (whole uc)) digitSum14 digitSum12
+digitSum16 ri (- (Fb 0) (Fc 0)) (- (+ (* ma 0) (* 1 (- (Fb 0) 0))) (- (Fc 0) 0))
+digitSum17 rw (fun ua (= (- (Fb 0) (Fc 0)) (- (+ (* ma 0) (* 1 (- ua 0))) (- (Fc 0) 0)))) digitSum6 digitSum16
+digitSum18 rw (fun ua (= (- (Fb 0) (Fc 0)) (- (+ (* ma 0) (* 1 (- 0 0))) (- ua 0)))) digitSum7 digitSum17
+digitSum19 ri (- (+ (* ma 0) (* 1 (- 0 0))) (- 0 0)) (* ma 0)
+digitSum20 rw (fun ua (= (- (Fb 0) (Fc 0)) ua)) digitSum19 digitSum18
+digitSum21 sp andMake (whole 0) (= (- (Fb 0) (Fc 0)) (* ma 0))
+digitSum22 mp digitSum21 digitSum12 digitSum20
+digitSum23 sp someMake (fun ud (& (whole ud) (= (- (Fb 0) (Fc 0)) (* ma ud)))) 0
+digitSum24 mp digitSum23 digitSum22
+digitSum25 sp andMake (whole (Fc 0)) (some ud (& (whole ud) (= (- (Fb 0) (Fc 0)) (* ma ud))))
+digitSum26 mp digitSum25 digitSum15 digitSum24
+digitSum27 as (Nat ka)
+digitSum28 as (& (whole (Fc ka)) (some ud (& (whole ud) (= (- (Fb ka) (Fc ka)) (* ma ud)))))
+digitSum29 sp andLeft (whole (Fc ka)) (some ud (& (whole ud) (= (- (Fb ka) (Fc ka)) (* ma ud))))
+digitSum30 mp digitSum29 digitSum28
+digitSum31 sp andRight (whole (Fc ka)) (some ud (& (whole ud) (= (- (Fb ka) (Fc ka)) (* ma ud))))
+digitSum32 mp digitSum31 digitSum28
+digitSum33 sp natNext ka
+digitSum34 mp digitSum33 digitSum27
+digitSum35 sp digitSum5 (+ ka 1)
+digitSum36 mp digitSum35 digitSum34
+digitSum37 sp digitSum8 ka
+digitSum38 mp digitSum37 digitSum27
+digitSum39 sp digitSum9 ka
+digitSum40 mp digitSum39 digitSum27
+digitSum41 sp wholeMul qb (Fc ka)
+digitSum42 mp digitSum41 digitSum2 digitSum30
+digitSum43 sp wholeAdd (Fa (+ ka 1)) (* qb (Fc ka))
+digitSum44 mp digitSum43 digitSum36 digitSum42
+digitSum45 ri (+ (Fa (+ ka 1)) (* qb (Fc ka))) (+ (* qb (Fc ka)) (Fa (+ ka 1)))
+digitSum46 rw (fun ua (whole ua)) digitSum45 digitSum44
+digitSum47 rf (Fc (+ ka 1))
+digitSum48 rw (fun ua (= ua (Fc (+ ka 1)))) digitSum40 digitSum47
+digitSum49 rw (fun uc (whole uc)) digitSum48 digitSum46
+digitSum50 as (& (whole xa) (= (- (Fb ka) (Fc ka)) (* ma xa)))
+digitSum51 sp andLeft (whole xa) (= (- (Fb ka) (Fc ka)) (* ma xa))
+digitSum52 mp digitSum51 digitSum50
+digitSum53 sp andRight (whole xa) (= (- (Fb ka) (Fc ka)) (* ma xa))
+digitSum54 mp digitSum53 digitSum50
+digitSum55 as (& (whole xb) (= (- qa qb) (* ma xb)))
+digitSum56 sp andLeft (whole xb) (= (- qa qb) (* ma xb))
+digitSum57 mp digitSum56 digitSum55
+digitSum58 sp andRight (whole xb) (= (- qa qb) (* ma xb))
+digitSum59 mp digitSum58 digitSum55
+digitSum60 sp wholeMul xb (Fc ka)
+digitSum61 mp digitSum60 digitSum57 digitSum30
+digitSum62 sp wholeMul qa xa
+digitSum63 mp digitSum62 digitSum1 digitSum52
+digitSum64 sp wholeAdd (* xb (Fc ka)) (* qa xa)
+digitSum65 mp digitSum64 digitSum61 digitSum63
+digitSum66 ri (+ (* xb (Fc ka)) (* qa xa)) (+ (* qa xa) (* xb (Fc ka)))
+digitSum67 rw (fun ua (whole ua)) digitSum66 digitSum65
+digitSum68 ri (- (Fb (+ ka 1)) (Fc (+ ka 1))) (+ (- (+ (* ma (+ (* qa xa) (* xb (Fc ka)))) (* 1 (- (Fb (+ ka 1)) (+ (* qa (Fb ka)) (Fa (+ ka 1)))))) (- (Fc (+ ka 1)) (+ (* qb (Fc ka)) (Fa (+ ka 1))))) (* (+ qb (* ma xb)) (- (- (Fb ka) (Fc ka)) (* ma xa))) (* (+ (* (- ma) xa) (Fb ka)) (- (- qa qb) (* ma xb))))
+digitSum69 rw (fun ua (= (- (Fb (+ ka 1)) (Fc (+ ka 1))) (+ (- (+ (* ma (+ (* qa xa) (* xb (Fc ka)))) (* 1 (- ua (+ (* qa (Fb ka)) (Fa (+ ka 1)))))) (- (Fc (+ ka 1)) (+ (* qb (Fc ka)) (Fa (+ ka 1))))) (* (+ qb (* ma xb)) (- (- (Fb ka) (Fc ka)) (* ma xa))) (* (+ (* (- ma) xa) (Fb ka)) (- (- qa qb) (* ma xb)))))) digitSum38 digitSum68
+digitSum70 rw (fun ua (= (- (Fb (+ ka 1)) (Fc (+ ka 1))) (+ (- (+ (* ma (+ (* qa xa) (* xb (Fc ka)))) (* 1 (- (+ (* qa (Fb ka)) (Fa (+ ka 1))) (+ (* qa (Fb ka)) (Fa (+ ka 1)))))) (- ua (+ (* qb (Fc ka)) (Fa (+ ka 1))))) (* (+ qb (* ma xb)) (- (- (Fb ka) (Fc ka)) (* ma xa))) (* (+ (* (- ma) xa) (Fb ka)) (- (- qa qb) (* ma xb)))))) digitSum40 digitSum69
+digitSum71 rw (fun ua (= (- (Fb (+ ka 1)) (Fc (+ ka 1))) (+ (- (+ (* ma (+ (* qa xa) (* xb (Fc ka)))) (* 1 (- (+ (* qa (Fb ka)) (Fa (+ ka 1))) (+ (* qa (Fb ka)) (Fa (+ ka 1)))))) (- (+ (* qb (Fc ka)) (Fa (+ ka 1))) (+ (* qb (Fc ka)) (Fa (+ ka 1))))) (* (+ qb (* ma xb)) (- ua (* ma xa))) (* (+ (* (- ma) xa) (Fb ka)) (- (- qa qb) (* ma xb)))))) digitSum54 digitSum70
+digitSum72 rw (fun ua (= (- (Fb (+ ka 1)) (Fc (+ ka 1))) (+ (- (+ (* ma (+ (* qa xa) (* xb (Fc ka)))) (* 1 (- (+ (* qa (Fb ka)) (Fa (+ ka 1))) (+ (* qa (Fb ka)) (Fa (+ ka 1)))))) (- (+ (* qb (Fc ka)) (Fa (+ ka 1))) (+ (* qb (Fc ka)) (Fa (+ ka 1))))) (* (+ qb (* ma xb)) (- (* ma xa) (* ma xa))) (* (+ (* (- ma) xa) (Fb ka)) (- ua (* ma xb)))))) digitSum59 digitSum71
+digitSum73 ri (+ (- (+ (* ma (+ (* qa xa) (* xb (Fc ka)))) (* 1 (- (+ (* qa (Fb ka)) (Fa (+ ka 1))) (+ (* qa (Fb ka)) (Fa (+ ka 1)))))) (- (+ (* qb (Fc ka)) (Fa (+ ka 1))) (+ (* qb (Fc ka)) (Fa (+ ka 1))))) (* (+ qb (* ma xb)) (- (* ma xa) (* ma xa))) (* (+ (* (- ma) xa) (Fb ka)) (- (* ma xb) (* ma xb)))) (* ma (+ (* qa xa) (* xb (Fc ka))))
+digitSum74 rw (fun ua (= (- (Fb (+ ka 1)) (Fc (+ ka 1))) ua)) digitSum73 digitSum72
+digitSum75 sp andMake (whole (+ (* qa xa) (* xb (Fc ka)))) (= (- (Fb (+ ka 1)) (Fc (+ ka 1))) (* ma (+ (* qa xa) (* xb (Fc ka)))))
+digitSum76 mp digitSum75 digitSum67 digitSum74
+digitSum77 sp someMake (fun ud (& (whole ud) (= (- (Fb (+ ka 1)) (Fc (+ ka 1))) (* ma ud)))) (+ (* qa xa) (* xb (Fc ka)))
+digitSum78 mp digitSum77 digitSum76
+digitSum79 sp andMake (whole (Fc (+ ka 1))) (some ud (& (whole ud) (= (- (Fb (+ ka 1)) (Fc (+ ka 1))) (* ma ud))))
+digitSum80 mp digitSum79 digitSum49 digitSum78
+digitSum81 im (& (whole xb) (= (- qa qb) (* ma xb))) digitSum80
+digitSum82 ge xb digitSum81
+digitSum83 sp someUse (fun ud (& (whole ud) (= (- qa qb) (* ma ud)))) (& (whole (Fc (+ ka 1))) (some ud (& (whole ud) (= (- (Fb (+ ka 1)) (Fc (+ ka 1))) (* ma ud)))))
+digitSum84 mp digitSum83 digitSum4 digitSum82
+digitSum85 im (& (whole xa) (= (- (Fb ka) (Fc ka)) (* ma xa))) digitSum84
+digitSum86 ge xa digitSum85
+digitSum87 sp someUse (fun ud (& (whole ud) (= (- (Fb ka) (Fc ka)) (* ma ud)))) (& (whole (Fc (+ ka 1))) (some ud (& (whole ud) (= (- (Fb (+ ka 1)) (Fc (+ ka 1))) (* ma ud)))))
+digitSum88 mp digitSum87 digitSum32 digitSum86
+digitSum89 im (& (whole (Fc ka)) (some ud (& (whole ud) (= (- (Fb ka) (Fc ka)) (* ma ud))))) digitSum88
+digitSum90 im (Nat ka) digitSum89
+digitSum91 ge ka digitSum90
+digitSum92 sp induct (fun uc (& (whole (Fc uc)) (some ud (& (whole ud) (= (- (Fb uc) (Fc uc)) (* ma ud))))))
+digitSum93 mp digitSum92 digitSum26 digitSum91
+digitSum94 sp digitSum93 na
+digitSum95 mp digitSum94 digitSum10
+digitSum96 im (Nat na) digitSum95
+digitSum97 ge na digitSum96
+digitSum98 im (all ka (=> (Nat ka) (= (Fc (+ ka 1)) (+ (* qb (Fc ka)) (Fa (+ ka 1)))))) digitSum97
+digitSum99 im (all ka (=> (Nat ka) (= (Fb (+ ka 1)) (+ (* qa (Fb ka)) (Fa (+ ka 1)))))) digitSum98
+digitSum100 im (= (Fc 0) 0) digitSum99
+digitSum101 im (= (Fb 0) 0) digitSum100
+digitSum102 im (all ka (=> (Nat ka) (whole (Fa ka)))) digitSum101
+digitSum103 im (some ud (& (whole ud) (= (- qa qb) (* ma ud)))) digitSum102
+digitSum104 im (whole ma) digitSum103
+digitSum105 im (whole qb) digitSum104
+digitSum106 im (whole qa) digitSum105
+digitSum107 ge ma digitSum106
+digitSum108 ge qb digitSum107
+digitSum109 ge qa digitSum108
+digitSum110 ge Fc digitSum109
+digitSum111 ge Fb digitSum110
+digitSum ge Fa digitSum111
 show wholeRest
 show euclid
 end

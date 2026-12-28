@@ -8,6 +8,9 @@ mod compose;
 pub mod door;
 pub mod functions;
 mod geometry;
+pub mod groups;
+mod irrational;
+mod boxes;
 pub mod laws;
 pub mod lean;
 pub mod logic;
@@ -97,7 +100,7 @@ pub enum Read {
 }
 /// None if the text is no statement
 pub fn read(text: &str) -> Option<Read> {
-    if let Some(j) = laws::judge(text).or_else(|| sets::judge(text)).or_else(|| functions::judge(text)).or_else(|| points::judge(text)).or_else(|| limits::judge(text)).or_else(|| recursion::judge(text)).or_else(|| geometry::judge(text)) { return Some(Read::Done(j)) }
+    if let Some(j) = laws::judge(text).or_else(|| sets::judge(text)).or_else(|| functions::judge(text)).or_else(|| points::judge(text)).or_else(|| limits::judge(text)).or_else(|| recursion::judge(text)).or_else(|| geometry::judge(text)).or_else(|| groups::judge(text)).or_else(|| irrational::judge(text)).or_else(|| boxes::judge(text)) { return Some(Read::Done(j)) }
     let done = |asked, outcome| Some(Read::Done(Judged { reading: String::new(), statement: None, asked, outcome }));
     let said = |outcome| Some(Read::Done(Judged { reading: text.trim().into(), statement: None, asked: true, outcome }));
     match sentence::read(text)? {
@@ -161,7 +164,7 @@ pub fn settle(s: Statement, asked: bool) -> Judged {
     let few = few();
     let s = with_conditions(s);
     let added: Vec<Claim> = s.given[..s.added].to_vec();
-    let roots = s.has("Sqrt") || s.has("Abs");
+    let roots = s.has("Sqrt") || s.has("Abs") || s.has_powers();
     let growth = s.has(EXP) || s.has(LOG);
     if growth { if let Some((says, f)) = against(&s) { return done(s.say(false), s, Outcome::Refuted(says, f)) } }
     let order = |c: &Claim| { let mut any = roots || growth; c.each(&mut |c| any |= matches!(c, Claim::Rel(r, ..) if !matches!(r, Rel::Eq | Rel::Ne))); any };
@@ -175,10 +178,15 @@ pub fn settle(s: Statement, asked: bool) -> Judged {
         }
     }
     if let Some(j) = few { return j }
+    // ln 3/ln 2 < 3/2 speaks of two numbers: if the opposite has a proof it is wrong
+    if (roots || growth) && s.letters.is_empty() && s.given.is_empty() && s.claim.roughly(&Values::new()) == Some(false) {
+        let no = Statement { claim: s.claim.negated(), ..s.clone() };
+        if let Some(f) = prove(&no, false, Some(&Values::new())) { return done(s.say(false), s, Outcome::Refuted(no.say(false), f)) }
+    }
     let exponent = s.letters.iter().any(|l| l.sort != Sort::Natural && s.all_claims().any(|c| c.formulas().iter().any(|e| e.any(&mut |t| matches!((t.head_name(), t.args()), (Some("Power"), [_, n]) if sentence::symbols(n).contains(&l.name))))));
     // 97 is prime: a test decides it, and there is no file
     if s.letters.is_empty() && s.given.is_empty() && s.claim.holds(&Values::new()) == Some(true) { return done(s.say(false), s, Outcome::Shown(Values::new(), None)) }
-    let why = if roots && search.fits.is_none() { "In a proof a root stands for a number whose square is known, and I found no fractions that fit all roots here.".into() }
+    let why = if roots && search.fits.is_none() { "In a proof a root stands for a number of which a power is known, and I found no numbers that fit all roots here.".into() }
         else if exponent { format!("A power stands in a proof only if its exponent is a natural number. {tried}") } else { format!("I have no proof. {}", tried) };
     done(s.say(false), s, Outcome::CannotTell(why))
 }
@@ -275,7 +283,7 @@ fn with_conditions(mut s: Statement) -> Statement {
     let mut below: Vec<(Expr, Rel)> = vec![];
     for c in s.all_claims() { for e in c.formulas() { e.any(&mut |t| {
         // 0^0 has no value either
-        let new = match (t.head_name(), t.args()) { (Some("Power"), [b, n]) if n.as_i64().is_some_and(|n| n <= 0) => Some((b, Rel::Ne)), (Some("Sqrt" | FACTORIAL), [b]) => Some((b, Rel::Ge)), (Some(LOG), [b]) => Some((b, Rel::Gt)), _ => None };
+        let new = match (t.head_name(), t.args()) { (Some("Power"), [b, n]) if n.as_i64().is_some_and(|n| n <= 0) => Some((b, Rel::Ne)), (Some("Sqrt" | FACTORIAL), [b]) => Some((b, Rel::Ge)), (Some("Power"), [b, n]) if n.as_rat().is_some_and(|r| !r.is_int()) => Some((b, if n.as_rat().is_some_and(|r| r.is_neg()) { Rel::Gt } else { Rel::Ge })), (Some(LOG), [b]) => Some((b, Rel::Gt)), _ => None };
         if let Some((b, r)) = new.filter(|n| n.0.as_rat().is_none() && !below.iter().any(|o| o.0 == *n.0 && o.1 == n.1)) {
             // A fraction inside another comes first
             let at = below.iter().position(|o| o.0.any(&mut |t| t == b)).unwrap_or(below.len());
@@ -377,7 +385,7 @@ pub(crate) fn finished(mut w: Writer, s: &Statement, any: bool, l: &Lowered, e: 
         let put = |n: &Arc<str>| Some(number(fits?.get(n)?.clone()));
         let sums = l.sums.iter().map(|s| early.iter().try_fold(closed_form(e, &s.name)?, |t, n| Some(t.swap(&name(n), &put(n)?))));
         let curves = l.curves.iter().zip(["expo", "loga"]).map(|(_, n)| Some(name(n)));
-        let at: Vec<Term> = curves.chain(early.iter().map(put)).chain(sums).chain(s.letters.iter().filter(|l| !early.contains(&l.name)).map(|l| put(&l.name))).chain(l.roots.iter().map(|r| value(&r.of, fits?).map(number))).collect::<Option<_>>()?;
+        let at: Vec<Term> = curves.chain(early.iter().map(put)).chain(sums).chain(s.letters.iter().filter(|l| !early.contains(&l.name)).map(|l| put(&l.name))).chain(l.roots.iter().map(|r| Some(value(&r.of, fits?).map_or_else(|| name(&r.name), number)))).collect::<Option<_>>()?;
         p.example(q, &at)
     }));
     // Without an example nobody knows that there is such a root

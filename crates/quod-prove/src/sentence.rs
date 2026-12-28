@@ -124,7 +124,7 @@ pub fn read(text: &str) -> Option<Reading> {
             match r.finish(claim, given) {
                 Ok(mut s) => {
                     // log is said for more than one base. What holds of it for each of them is a sum of logarithms on either side
-                    if s.has(LOG) && t.to_ascii_lowercase().split(|c: char| !c.is_alphabetic()).any(|w| w.starts_with("log")) && !any_base(&s) { return Some(Reading::Unread("log".into(), r.asked)) }
+                    if s.has(LOG) && bare_log(&t) && !any_base(&s) { return Some(Reading::Unread("log".into(), r.asked)) }
                     // `unless` and `or` may say more than they have to. That matters only where the two readings differ
                     if let Some(claim) = r.stronger.take() {
                         let more = Statement { claim, given: s.given[..s.given.len() - usize::from(r.unless)].to_vec(), ..s.clone() };
@@ -884,13 +884,26 @@ impl Reader {
             return Ok(Expr::call(DOTS, vec![term, Expr::call("List", vec![Expr::sym("k#"), from, to]), Expr::str(t)]));
         }
         if t.contains("...") { return self.dots(t) }
+        // the cube root of 2, log base 2 of 8
+        let root = ["cube root of ", "third root of ", "fourth root of ", "4th root of ", "fifth root of ", "5th root of ", "cbrt("].iter().position(|w| strip(&body, w).is_some());
+        if let Some(k) = root {
+            let words = ["cube root of ", "third root of ", "fourth root of ", "4th root of ", "fifth root of ", "5th root of ", "cbrt"];
+            let of = self.formula(&strip(&body, words[k]).ok_or(Stop::No)?)?;
+            return Ok(Expr::call("Power", vec![of, Expr::rat(Rat::frac(1, [3, 3, 4, 4, 5, 5, 3][k]))]));
+        }
         let e = quod_expr::parse_math(t).map_err(|e| {
             let w = e.msg.split(['“', '”']).nth(1).unwrap_or("").to_string();
             if w.is_empty() { Stop::No } else { Stop::Word(w) }
         })?;
+        // The exponent 1/3 is one number
+        let e = e.rebuild(&|_| false, &mut |t| match t.args_of("Power") { Some([b, n]) if !n.is_atom() => match value(n, &Values::new()) { Some(r) => Expr::call("Power", vec![b.clone(), Expr::rat(r)]), None => t }, _ => t });
         // x^(1/2) is the same root
         let half = Rat::frac(1, 2);
-        let e = e.rebuild(&|_| false, &mut |t| match t.args_of("Power") { Some([b, n]) if n.as_rat().is_some_and(|r| r == half) => Expr::call("Sqrt", vec![b.clone()]), Some([b, n]) if b.is_sym("E") => Expr::call(EXP, vec![n.clone()]), _ => t });
+        let e = e.rebuild(&|_| false, &mut |t| match t.args_of("Power") { Some([b, n]) if n.as_rat().is_some_and(|r| r == half) => Expr::call("Sqrt", vec![b.clone()]), Some([b, n]) if b.is_sym("E") => Expr::call(EXP, vec![n.clone()]), _ => match t.args_of(LOG) {
+            // The logarithm to the base b is ln(x)/ln(b)
+            Some([b, x]) => { let ln = |t: &Expr| Expr::call(LOG, vec![t.clone()]); Expr::call("Times", vec![ln(x), Expr::call("Power", vec![ln(b), (-1).into()])]) }
+            _ => t,
+        } });
         let e = if e.any(&mut |t| matches!(t.head_name(), Some(EXP | LOG))) { e.rebuild(&|_| false, &mut |t| if t.is_sym("E") { Expr::call(EXP, vec![1.into()]) } else { t }) } else { e };
         check(&e)?;
         Ok(e)
@@ -1038,6 +1051,11 @@ pub fn symbols(e: &Expr) -> Vec<Arc<str>> {
     go(e, &mut out);
     out
 }
+/// Is there a `log` without a base?
+fn bare_log(t: &str) -> bool {
+    let t = t.to_ascii_lowercase();
+    t.match_indices("log").any(|(k, _)| !t[..k].ends_with(|c: char| c.is_alphabetic()) && !t[k + 3..].starts_with(['_', '1', '2']) && !t[k + 3..].trim_start().starts_with("base "))
+}
 /// Whether each side is a sum of logarithms times numbers and letters. Then another base above 1 changes both sides by the same factor
 fn any_base(s: &Statement) -> bool {
     s.all_claims().all(|c| { let mut good = true; c.each(&mut |c| good &= match c {
@@ -1062,7 +1080,7 @@ fn check(e: &Expr) -> Got<()> {
     if let Some(s) = e.as_sym() { return match s.name() { "E" => Err(Stop::Word("e".into())), "Pi" => Err(Stop::Word("pi".into())), n if n.ends_with('#') || may_be_letter(n) => Ok(()), n => Err(Stop::Word(n.to_string())) } }
     match (e.head_name(), e.args()) {
         (Some("Plus" | "Times"), a) => a.iter().try_for_each(check),
-        (Some("Power"), [b, n]) => { check(b)?; if n.as_rat().is_some_and(|r| !r.is_int()) { return Err(Stop::Word(quod_expr::powers(&e.to_string()))) } check(n) }
+        (Some("Power"), [b, n]) => { check(b)?; if n.as_rat().is_some_and(|r| !r.is_int() && r.den().to_i64().is_none_or(|d| d > 12)) { return Err(Stop::Word(quod_expr::powers(&e.to_string()))) } check(n) }
         (Some("Sqrt" | "Abs" | FACTORIAL | EXP | LOG | "Sin" | "Cos" | "Tan"), [a]) => check(a),
         (Some(DOTS), [t, r, _]) => { check(t)?; r.args().iter().try_for_each(check) }
         (Some(h), _) => Err(Stop::Word(h.to_ascii_lowercase())),

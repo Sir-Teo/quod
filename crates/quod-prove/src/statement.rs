@@ -217,6 +217,8 @@ impl Statement {
     }
     pub fn all_claims(&self) -> impl Iterator<Item = &Claim> { self.given.iter().chain([&self.claim]) }
     pub fn sort(&self, x: &str) -> Option<Sort> { self.letters.iter().find(|l| *l.name == *x).map(|l| l.sort) }
+    /// Does an exponent have a fraction in it?
+    pub fn has_powers(&self) -> bool { self.all_claims().any(|c| c.formulas().iter().any(|e| e.any(&mut |t| t.args_of("Power").is_some_and(|a| a[1].as_rat().is_some_and(|r| !r.is_int()))))) }
     pub fn has(&self, word: &str) -> bool { self.all_claims().any(|c| c.formulas().iter().any(|e| e.any(&mut |t| t.head_name() == Some(word)))) }
 }
 
@@ -317,7 +319,21 @@ impl Lower {
                     Some(k) if (-1000..0).contains(&k) => Some(inv(&power(&t, &number(-k)))),
                     Some(k) if (0..=1000).contains(&k) => Some(power(&t, &number(k))),
                     Some(_) => None,
-                    None if n.as_rat().is_some() => None,
+                    // b^(3/2) is the third power of the root of b
+                    None if n.as_rat().is_some() => {
+                        let r = n.as_rat()?;
+                        let k = r.den().to_i64().filter(|k| *k <= 12)?;
+                        let up = r.num().to_i64()?;
+                        if up != 1 {
+                            let one = self.term(&Expr::call("Power", vec![b.clone(), Expr::rat(Rat::frac(1, k))]))?;
+                            return match up { 2..=1000 => Some(power(&one, &number(up))), -1 => Some(inv(&one)), -1000..=-2 => Some(inv(&power(&one, &number(-up)))), _ => None };
+                        }
+                        if let Some(r) = self.roots.iter().find(|r| r.of == *e) { return Some(name(&r.name)) }
+                        let l = self.fresh(&["r", "s", "u", "v", "w", "h", "g", "f"])?;
+                        let u = name(&l);
+                        self.roots.push(Root { name: l, says: and(&call("Real", &[&u]), &and(&le(&number(0), &u), &eq(&power(&u, &number(k)), &t))), of: e.clone() });
+                        Some(u)
+                    }
                     None => Some(power(&t, &self.term(n)?)),
                 }
             }
@@ -480,7 +496,14 @@ pub fn value(e: &Expr, at: &Values) -> Option<Rat> {
         "Times" => a.iter().try_fold(Rat::from(1), |s, x| small(&s * &value(x, at)?)),
         "Power" => {
             let b = value(&a[0], at)?;
-            if a[1].as_rat().is_some_and(|r| r == Rat::frac(1, 2)) { return root(&b) }
+            // 8^(2/3) = 4, if the root is a fraction
+            if let Some(r) = a[1].as_rat().filter(|r| !r.is_int()) {
+                let k = r.den().to_i64().filter(|k| *k <= 12)?;
+                if k == 2 { return root(&b)?.try_pow(r.num().to_i64().filter(|n| n.abs() < 1000 && (*n > 0 || !b.is_zero()))?) }
+                if b.is_neg() || b.is_zero() && r.is_neg() { return None }
+                let one = |n: &Int| { let x = n.to_i64()?; let y = (x as f64).powf(1.0 / k as f64).round() as i64; (y.checked_pow(k as u32) == Some(x)).then_some(y) };
+                return Rat::frac(one(b.num())?, one(b.den())?).try_pow(r.num().to_i64().filter(|n| n.abs() < 1000)?);
+            }
             let n = value(&a[1], at)?.to_i64().filter(|n| n.abs() < 3000)?;
             if b.is_zero() && n <= 0 { return None }
             small(b.try_pow(n)?)
