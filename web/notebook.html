@@ -12,6 +12,7 @@
 </head>
 <body>
 <header id="bar">
+  <button id="skip" type="button">Skip to the cells</button>
   <a class="brand" href="./" aria-label="Quod, ask a question" title="Ask a question">quod<i class="mark proved" aria-hidden="true"></i></a>
   <label for="title" class="sr">Title of this notebook</label>
   <input id="title" autocomplete="off" spellcheck="false" placeholder="Untitled" title="Title of this notebook">
@@ -19,6 +20,7 @@
   <button id="redo" class="icon" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled></button>
   <button id="palette-toggle" class="tool" aria-expanded="false" aria-controls="palette">Formulas</button>
   <button id="about-toggle" class="tool" aria-expanded="false" aria-controls="about" hidden>Help</button>
+  <a class="tool" id="docs-link" href="docs/index.html" target="_blank" rel="noopener">Documentation</a>
   <button id="run-all" title="Run every cell, from the top">Run all</button>
   <button id="menu" class="icon" title="Files and options" aria-label="Files and options" aria-haspopup="menu" aria-expanded="false"></button>
 </header>
@@ -32,6 +34,7 @@
 <footer id="dock">
   <div id="line">
     <div id="reading" aria-live="polite"></div>
+    <div id="loading" role="status"></div>
     <div id="state" role="status"></div>
   </div>
   <div id="keys" role="toolbar" hidden></div>

@@ -91,9 +91,38 @@ const wide = (n, name) => {
   return w;
 };
 const reach = root => root.querySelectorAll('.wide').forEach(w => {
-  const over = w.scrollWidth > w.clientWidth + 1;
+  if (w.matches('.eq > *')) { // a line of a working
+    const over = () => w.scrollWidth > w.clientWidth + 1;
+    w.style.fontSize = '';
+    whole(w);
+    if (over()) w.querySelectorAll('.m').forEach(broken);
+    if (over()) w.style.fontSize = '16px';
+  }
+  const over = w.scrollWidth > w.clientWidth + 1, fade = w.onscroll = () => w.classList.toggle('over', w.scrollLeft + w.clientWidth < w.scrollWidth - 2);
+  fade(); // the edge fades as long as there is more behind it
   if (over) { w.tabIndex = 0; w.setAttribute('role', 'group'); w.setAttribute('aria-label', w.dataset.name); } else for (const a of ['tabindex', 'role', 'aria-label']) w.removeAttribute(a);
 });
+
+/** A formula that is set small and still too wide goes on in the next line, before a sign or between two factors. MathML does
+    not break by itself, so each piece is a formula of its own. `whole` puts it together again. */
+function broken(m) {
+  const math = m.querySelector('math');
+  // A row in a row is only a group, unless brackets hold it together
+  const flat = n => [...n.children].flatMap(c => c.nodeName.toLowerCase() === 'mrow' && !/^[([{|⌊⌈]/.test(c.textContent) ? flat(c) : c);
+  const parts = [[]];
+  for (const n of flat(math)) {
+    const sign = n.nodeName.toLowerCase() === 'mo' && /^[+−±=≈≤≥<>∨∧]$/.test(n.textContent);
+    if ((sign || n.nodeName.toLowerCase() === 'mspace') && parts.at(-1).length) parts.push([]);
+    const copy = n.cloneNode(true);
+    if (sign) copy.setAttribute('form', 'infix'); // at the beginning of a piece it would lose its room
+    parts.at(-1).push(copy);
+  }
+  if (parts.length < 2) return;
+  m.whole ??= math;
+  m.classList.add('broken');
+  m.replaceChildren(...parts.flatMap(p => { const n = math.cloneNode(false); n.removeAttribute('display'); n.setAttribute('displaystyle', 'true'); n.append(...p); return [n, ' ']; }));
+}
+const whole = root => root.querySelectorAll('.m.broken').forEach(m => { m.classList.remove('broken'); m.replaceChildren(m.whole); });
 
 // ---------- the kinds of cards ----------
 /** So many rows of a long table are shown at first; copying takes all of them. */
@@ -143,8 +172,8 @@ const CARDS = {
       all.textContent = open === list.length ? 'Hide the steps' : `Show all ${list.length}`;
       reach(ol);
     };
-    next.onclick = () => { set(open + 1); if (next.hidden) all.focus(); };
-    all.onclick = () => set(open === list.length ? 0 : list.length);
+    next.onclick = () => { set(open + 1); if (next.hidden) all.focus(); host.say(`Step ${open} of ${list.length}: ${human(text[open - 1])}`); };
+    all.onclick = () => { set(open === list.length ? 0 : list.length); host.say(open ? `All ${open} steps are shown` : 'The steps are hidden'); };
     // Two steps are short enough to be read at once, and somebody who asks for steps wants them
     const buttons = list.length > 2 ? el('div', { className: 'more-steps' }, next, all) : null;
     set(!buttons || host.wants() ? list.length : 0);
@@ -506,7 +535,13 @@ function svgButton(c) {
   return b;
 }
 // The pieces are copies: the plot notes things in them, and an answer that changes is drawn again under the reader's hand
-const readable = s => ({ ...s, items: s.items?.map(i => ({ ...i })), legend: s.legend.map(([c, n]) => [c, human(n.replace(/[\s+*/(-]*\w*(\.\.\.|…)$/, ' …'))]), ...s.features && { features: s.features.map(f => ({ ...f, text: human(f.text) })) } });
+/** The engine cuts a long name anywhere. What it left open is closed again, so that the name is still read as a formula. */
+const short = n => {
+  const cut = n.replace(/[\s+*/(-]*\w*(\.\.\.|…)$/, ' …');
+  const open = cut === n ? [] : [...cut].reduce((s, c) => (c === '[' || c === '(' ? [c === '[' ? ']' : ')', ...s] : c === s[0] ? s.slice(1) : s), []);
+  return human(cut + open.join(''));
+};
+const readable = s => ({ ...s, items: s.items?.map(i => ({ ...i })), legend: s.legend.map(([c, n]) => [c, short(n)]), ...s.features && { features: s.features.map(f => ({ ...f, text: human(f.text) })) } });
 /** The source of a Manipulate whose inputs begin where they were moved to. The inputs stand behind the picture, so each is looked for from the end. */
 function moved(scene, values) {
   return scene.controls.reduce((t, k) => {
@@ -555,7 +590,7 @@ async function lent(f) {
 /** A drawing from an area. What can be pulled is worked out again by the engine for every place, so the picture never shows
     something that was not computed. The markup is our own, like the formulas. */
 function drawing(c) {
-  const box = el('div', { className: 'drawing' }), told = el('p', { className: 'dim' }), at = {}, shown = {};
+  const box = el('div', { className: 'drawing' }), told = el('p', { className: 'dim how' }), at = {}, shown = {};
   told.setAttribute('role', 'status');
   let held = null, last = null, asked = null, waiting = false, goal = null; // the handle in the hand, where it was moved to, what is wanted next, a question under way, the last place asked for
   const fill = card => {
@@ -709,5 +744,21 @@ function numberLine(spans) {
   }
   return n;
 }
-return { el, math, human, prose, piece, inline, sentence, because, GRADES, mark, copy, wide, reach, CARDS, picture, knob, turned, lent };
+return { el, math, human, prose, piece, inline, sentence, because, GRADES, mark, copy, wide, reach, broken, whole, CARDS, picture, knob, turned, lent };
 };
+/** A file of the engine as it comes in; `tell` hears how much of it is there, as "2.1 of 6.8 MB". */
+QuodCards.fetched = async (file, tell = () => {}) => {
+  const r = await fetch(file);
+  if (!r.ok) throw new Error(r.status === 404 ? `${file} is missing. Run scripts/build-web.sh.` : `The server answered ${r.status}.`);
+  let got = 0, all = +r.headers.get('content-length');
+  if (r.headers.get('content-encoding')) {
+    // Of a packed file the server says the packed size. Asked for one byte, it says how many there are
+    all = 0;
+    fetch(file, { headers: { Range: 'bytes=0-0' } }).then(o => { all = +(o.headers.get('content-range') || '').split('/')[1] || 0; o.body.cancel(); }, () => { /* then without it */ });
+  }
+  const mb = n => (n / 1e6).toFixed(1);
+  const count = new TransformStream({ transform(c, out) { got += c.length; tell(`${mb(got)}${all ? ` of ${mb(all)}` : ''} MB`); out.enqueue(c); } });
+  return new Response(r.body.pipeThrough(count), { headers: { 'Content-Type': 'application/wasm' } });
+};
+/** The same as a module, compiled while it comes in. */
+QuodCards.compiled = (file, tell) => WebAssembly.compileStreaming(QuodCards.fetched(file, tell));

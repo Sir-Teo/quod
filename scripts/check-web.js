@@ -747,6 +747,147 @@ function look() {
     if (SHOTS) await s.screenshot({ path: path.join(SHOTS, 'without-code.png') });
     await c.close();
   });
+
+  // ---------- how the pages behave under the hand ----------
+  const ask = async (p, q) => { await p.fill('#q', q); await p.press('#q', 'Enter'); await answered(p, q); };
+  const quiet = p => p.waitForFunction(() => !S.busy && !pumping, null, { timeout: 60000 });
+  const focus = p => p.evaluate(() => { const n = document.activeElement; return n.id || n.getAttribute('aria-label') || n.textContent.trim().slice(0, 40) || n.tagName; });
+  /** Fingers on the glass: a list of the points at each moment. */
+  const fingers = async (p, ...moments) => {
+    const c = await p.context().newCDPSession(p), send = (type, at) => c.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
+    for (const [k, at] of moments.entries()) { await send(k ? 'touchMove' : 'touchStart', at); await p.waitForTimeout(16); }
+    await send('touchEnd', []);
+    await p.waitForTimeout(300);
+  };
+  const path10 = f => Array.from({ length: 11 }, (_, k) => f(k / 10));
+
+  for (const at of ['', '#q=integrate%201%2F(x%5E5%2B1)', '#q=truth%20table%20for%20p%20and%20q%20and%20not%20r%20or%20s', '#q=y%20%3D%20a%20x%5E2%20%2B%20b%20x%20%2B%20c', 'notebook.html', 'notebook.html#open=first-steps', 'credits.html', 'docs/index.html', 'docs/learn.html', 'docs/examples.html', 'docs/examples/equations.html', 'docs/names.html', 'docs/kinds.html', 'docs/rules.html', 'docs/ref/Integrate.html'])
+    await test(`nothing scrolls sideways at 320 px: ${decodeURIComponent(at) || 'first page'}`, async () => {
+      const d = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), p = await d.newPage();
+      await p.goto(home + at);
+      if (at !== 'credits.html') await p.waitForSelector('html[data-ready]', { timeout: 60000 });
+      if (at.startsWith('#q')) await p.waitForFunction(() => now && now.done, null, { timeout: 60000 });
+      if (at.startsWith('notebook')) await quiet(p);
+      await p.waitForTimeout(200);
+      // The window of a phone grows with a page that is too wide: the width of the screen counts
+      const wide = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, innerWidth));
+      if (wide > 320) fault(at, `the page is ${wide} px wide`);
+      await d.close();
+    });
+
+  await test('nothing jumps when an answer comes in', async () => {
+    const p = await open(1280, 'light');
+    await p.evaluate(() => { window.shifts = []; new PerformanceObserver(l => { for (const e of l.getEntries()) shifts.push(e.value); }).observe({ type: 'layout-shift' }); });
+    for (const q of ['3/4 + 5/6', 'solve x^2 - 5x + 6 = 0', 'integrate x e^x', 'plot sin(x)/x', 'population of France', 'days until Christmas', 'eigenvalues of [[2,1],[1,2]]']) {
+      await p.evaluate(() => { shifts.length = 0; });
+      await ask(p, q);
+      await p.waitForTimeout(300);
+      const sum = await p.evaluate(() => shifts.reduce((a, b) => a + b, 0));
+      if (sum > 0.05) fault(q, `the page jumps by ${sum.toFixed(3)}`);
+    }
+    await p.context().close();
+  });
+  await test('menus: they open where there is room, and the keyboard finds in and out', async () => {
+    const p = await open(360, 'light'), q = 'solve x^2 - 5x + 6 = 0', lies = () => p.evaluate(() => !!document.querySelector('.menu[open]'));
+    await ask(p, q);
+    const last = p.locator('.menu summary').last();
+    for (const edge of ['bottom', 'top']) {
+      await last.evaluate((n, edge) => { const r = n.getBoundingClientRect(); scrollBy(0, edge === 'bottom' ? r.bottom - innerHeight + 4 : r.top - 80); }, edge);
+      await last.tap();
+      await p.waitForTimeout(100); // the menu turns with the event that says it is open
+      const [top, bottom, high] = await p.evaluate(() => { const r = document.querySelector('.menu[open] > div').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; });
+      if (top < 0 || bottom > high) fault('menus', `at the ${edge} it lies from ${top} to ${bottom} of ${high}`);
+      await p.keyboard.press('Escape');
+    }
+    await p.focus('#part-result .menu summary');
+    const at = await focus(p);
+    await p.keyboard.press('Enter'); await p.keyboard.press('ArrowDown');
+    same('an arrow goes into the menu', await p.evaluate(() => !!document.activeElement.closest('.menu > div')), true);
+    await p.keyboard.press('Escape');
+    same('Escape leads back to the three dots', await focus(p), at);
+    await p.keyboard.press('Enter');
+    for (let k = 0; k < 9; k++) await p.keyboard.press('Tab');
+    same('Tab past the menu closes it', await lies(), false);
+    await p.context().close();
+  });
+  await test('an old answer looks old, and an example hands the focus on', async () => {
+    const p = await open(1280, 'light'), pale = () => p.evaluate(() => +getComputedStyle(document.querySelector('#page')).opacity < 0.6);
+    await p.focus('.examples section.on a'); await p.keyboard.press('Enter');
+    await p.waitForFunction(() => now && now.done);
+    same('the focus is on the answer', await focus(p), 'asked');
+    same('a new answer is not pale', await pale(), false);
+    await p.focus('#q'); await p.keyboard.type('1');
+    await p.waitForFunction(() => +getComputedStyle(document.querySelector('#page')).opacity < 0.6, null, { timeout: 5000 });
+    await p.context().close();
+  });
+  await test('fingers: a new line, a picture that is pushed, a slider that is passed', async () => {
+    const p = await open(360, 'light');
+    await p.tap('#q'); await p.keyboard.type('2x = 4');
+    await p.tap('#line'); await p.keyboard.type('x = 2');
+    same('a new line without Shift', await p.inputValue('#q'), '2x = 4\nx = 2');
+    await ask(p, 'plot sin(x)/x');
+    const picture = () => p.evaluate(() => document.querySelector('.qp canvas').toDataURL()), before = await picture(), c = await p.locator('.qp canvas').boundingBox();
+    await fingers(p, ...path10(k => [[c.x + 80 + 90 * k, c.y + 90], [c.x + 140 + 90 * k, c.y + 90]]));
+    if (await picture() === before) fault('two fingers', 'the picture stays');
+    await ask(p, 'y = a x^2 + b x + c');
+    const s = p.locator('.sliders input').nth(1), v = await s.inputValue();
+    await s.scrollIntoViewIfNeeded();
+    let b = await s.boundingBox();
+    await fingers(p, ...path10(k => [[b.x + b.width * 0.8, b.y + b.height / 2 - 200 * k]]));
+    same('a slider that the finger only passes', await s.inputValue(), v);
+    b = await s.boundingBox();
+    await fingers(p, ...path10(k => [[b.x + b.width * 0.3 + 90 * k, b.y + b.height / 2]]));
+    if (await s.inputValue() === v) fault('a slider', 'a finger does not move it');
+    await p.context().close();
+  });
+  await test('the wheel moves the page and not the picture', async () => {
+    const p = await open(1280, 'light');
+    await ask(p, 'plot sin(x)/x');
+    const b = await p.locator('.qp canvas').boundingBox();
+    await p.mouse.move(b.x + 300, b.y + 150); await p.mouse.down(); await p.mouse.move(b.x + 330, b.y + 150, { steps: 4 }); await p.mouse.up();
+    await p.mouse.wheel(0, 200);
+    await p.waitForFunction(() => scrollY > 100, null, { timeout: 5000 });
+    await p.context().close();
+  });
+  await test('the notebook: panels, focus, printing and a stopped run', async () => {
+    const p = await open(1280, 'dark', {}, 'notebook.html');
+    await quiet(p);
+    for (const [button, panel] of [['palette-toggle', 'palette'], ['about-toggle', 'about']]) {
+      await p.focus(`#${button}`); await p.keyboard.press('Enter');
+      await p.waitForFunction(id => document.getElementById(id).contains(document.activeElement), panel, { timeout: 10000 }).catch(() => fault(panel, 'it opens without the focus'));
+      await p.keyboard.press('Escape');
+      same(`Escape closes ${panel}`, await p.evaluate(id => document.getElementById(id).hidden, panel), true);
+      same('the focus is back on its button', await focus(p), button);
+    }
+    await p.focus('.brand'); await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Enter');
+    same('the first stop leads to the cells', await p.evaluate(() => document.activeElement.classList.contains('cell')), true);
+    let lost = 0;
+    for (let k = 0; k < 50; k++) { await p.keyboard.press('Tab'); lost += await p.evaluate(() => document.activeElement === document.body); }
+    if (lost > 1) fault('the notebook', `Tab leads nowhere ${lost} times`); // once around, it leaves the page
+    const theme = () => p.evaluate(() => document.documentElement.dataset.theme || '');
+    const was = await theme();
+    await p.evaluate(() => dispatchEvent(new Event('beforeprint'))); same('it is printed on white', await theme(), 'light');
+    await p.evaluate(() => dispatchEvent(new Event('afterprint'))); same('and dark again', await theme(), was);
+    await p.evaluate(() => run([insert(cells.size, 'code', 'FactorInteger[2^389 - 25]'), insert(cells.size, 'code', '1 + 1')]));
+    await p.waitForFunction(() => document.querySelector('#run-all').textContent === 'Stop');
+    await p.click('#run-all'); // at once
+    await p.waitForFunction(() => /1 cell not run/.test(document.querySelector('#state').textContent), null, { timeout: 5000 });
+    await p.click('#state button:text-is("Run the rest")');
+    await p.waitForFunction(() => [...document.querySelectorAll('#doc .result')].at(-1).textContent === '2', null, { timeout: 60000 });
+    await p.context().close();
+  });
+  await test('the notebook can be read before its engine is there', async () => {
+    const c = await browser.newContext({ serviceWorkers: 'block' }), p = await c.newPage();
+    let come; const late = new Promise(ok => { come = ok; });
+    await p.route('**/rest.wasm', async r => { await late; await r.continue(); });
+    await p.goto(`${home}notebook.html`);
+    await p.waitForSelector('html[data-ready]', { timeout: 60000 });
+    if (await p.locator('.cell').count() < 5) fault('the notebook', 'its cells are not shown');
+    await p.waitForFunction(() => /Loading the engine/.test(document.querySelector('#loading').textContent), null, { timeout: 10000 });
+    come();
+    await p.waitForFunction(() => document.querySelectorAll('#doc .result').length > 3 && !document.querySelector('#loading').textContent, null, { timeout: 60000 });
+    await c.close();
+  });
   await browser.close();
   server.close();
   console.log(wrong.length ? `\n${wrong.length} faults` : '\nEverything is in order.');

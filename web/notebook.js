@@ -103,12 +103,7 @@ function inflate(src) {
 }
 /** The modules, and where a saved page has them. */
 const MODULES = { 'notebook.wasm': 'quod-core', 'core.wasm': 'quod-engine', 'rest.wasm': 'quod-rest' };
-async function load(name) {
-  if (ALONE) return inflate(unbase64(part(MODULES[name]).textContent));
-  const r = await fetch(name);
-  if (!r.ok) throw new Error(`${name} is missing. Run scripts/build-web.sh.`);
-  return new Uint8Array(await r.arrayBuffer());
-}
+const load = async (name, tell) => ALONE ? inflate(unbase64(part(MODULES[name]).textContent)) : new Uint8Array(await (await QuodCards.fetched(name, tell)).arrayBuffer());
 
 // ---------- the core ----------
 let nb;
@@ -193,11 +188,16 @@ const engine = {
   core: null, wasm: null, rest: null, // the bytes of the modules, for new workers and saved pages
   packs: new Map(), // the tables that were needed so far, for the same
   files: new Map(), // what calculations may read
-  worker: null, seq: 0, open: null,
+  worker: null, seq: 0, open: null, up: null,
+  /** Both halves at once: a cell may need any function. */
+  start() {
+    if (!this.up) loading('the engine');
+    return this.up ??= Promise.all([load('core.wasm'), load('rest.wasm', far => loading('the engine', far))]).then(([wasm, rest]) => { Object.assign(this, { wasm, rest }); this.boot(); }, e => { this.up = null; throw e; }).finally(() => loading(''));
+  },
   boot() {
     const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
     const w = this.worker = new Worker(url);
-    w.onmessage = ({ data }) => { if (data.pack) { this.packs.set(data.pack, data.bytes); return; } const f = this.open; if (f && f.id === data.id) { this.open = null; clearTimeout(f.timer); f.done(data); } };
+    w.onmessage = ({ data }) => { if (w !== this.worker) return; if (data.pack) { this.packs.set(data.pack, data.bytes); return; } const f = this.open; if (f && f.id === data.id) { this.open = null; clearTimeout(f.timer); f.done(data); } };
     w.onerror = e => this.fail(e.message || 'The engine could not start.');
     w.postMessage({ wasm: this.wasm, rest: this.rest, packs: this.packs, beside: ALONE ? '' : new URL('packs/', location.href).href });
     for (const [lend, bytes] of this.files) w.postMessage({ lend, bytes });
@@ -205,6 +205,8 @@ const engine = {
   },
   /** One request after the other. A picture that is dragged asks as well. */
   async ask(msg) {
+    try { await this.start(); } catch (e) { return { why: `The engine could not be loaded. ${e.message}` }; }
+    if (this.cut != null) { const why = this.cut; this.cut = null; return { why }; }
     while (this.open) await this.open.over;
     const over = new Promise(done => {
       const id = ++this.seq, s = limit();
@@ -214,7 +216,8 @@ const engine = {
     this.open.over = over;
     return over;
   },
-  stop(why) { this.worker.terminate(); this.boot(); this.fail(why); },
+  cut: null, // why it was stopped before it was there
+  stop(why) { if (!this.worker) { if (pumping) this.cut = why; return; } this.worker.terminate(); this.boot(); this.fail(why); },
   fail(why) { const f = this.open; this.open = null; if (f) { clearTimeout(f.timer); f.done({ why }); } },
 };
 /** Which answers from the file were made with a function that has changed since? */
@@ -230,6 +233,7 @@ const limit = () => Number(keep.get('quod.limit')) || 20;
 
 // ---------- running ----------
 let pumping = false, tell = null;
+let halted = false; // somebody stopped it, and cells may be left
 const slides = new Map(); // positions of inputs being dragged, waiting for the engine
 async function pump() {
   if (pumping) return;
@@ -264,6 +268,7 @@ async function pump() {
 const say = t => { $('#say').textContent = t; };
 /** The cells say at once that they run; the core and the engine begin after the picture of that. */
 function start(ids, go) {
+  halted = false;
   const on = ids.map(id => cells.get(id)).filter(c => c?.node && runs(c.data));
   on.forEach((c, k) => { c.node.classList.remove('stale'); c.node.classList.add(k ? 'queued' : 'running'); });
   let gone = false;
@@ -271,7 +276,7 @@ function start(ids, go) {
   requestAnimationFrame(() => setTimeout(f, 0));
   setTimeout(f, 60); // a page in the background has no pictures
 }
-function run(ids, follow = true) { start(ids, () => { core({ do: 'run', ids, follow }); tell = ids[ids.length - 1]; }); }
+function run(ids, follow = true) { if (passing) banner(''); start(ids, () => { core({ do: 'run', ids, follow }); tell = ids[ids.length - 1]; }); }
 function runAll(force) {
   const ids = force && S.mode === 'reactive' ? S.order.filter(id => runs(cells.get(id).data)) : null;
   start(ids || [], () => core(ids ? { do: 'run', ids, follow: true } : { do: 'runall' }));
@@ -335,7 +340,7 @@ const GRADES = {
   checked: ['Checked', 'A test with numbers agrees, or machine numbers were used'],
   unverified: ['Unverified', 'One method gave it and nothing confirms it'],
 };
-const mark = g => el('span', { className: `mark ${g}`, title: (GRADES[g] || [''])[0] });
+const mark = g => el('span', { className: `mark ${g}`, title: (GRADES[g] || [''])[0], ariaHidden: 'true' });
 const doc = $('#doc');
 function draw(s = core({ do: 'state' })) {
   S = { ...S, ...s };
@@ -406,7 +411,7 @@ function dress(n) {
   if (!c) return;
   c.gap.dress();
   if (at && !at.classList.contains('closed-in')) at.querySelector('.gap').dress();
-  if (!c.acts.firstChild) c.acts.append(...acts(c));
+  if (!c.acts.firstChild) { c.acts.append(...acts(c)); called(c); }
 }
 /** What can be done with a cell, beside it. */
 function acts(c) {
@@ -433,6 +438,8 @@ function patch(c) {
   if (c.shape !== shape) { c.shape = shape; build(c, look); }
   const keepers = ['sel', 'active', 'closed-in'].filter(k => c.node.classList.contains(k));
   c.node.className = [cls(d), ...keepers].join(' ');
+  if (!c.node.classList.contains('active')) c.node.style.containIntrinsicSize = `auto ${tall(d)}px`;
+  called(c);
   if (d.kind === 'heading' || !runs(d)) {
     if (c.show.innerHTML !== d.html) c.show.innerHTML = d.html;
     for (const a of c.show.querySelectorAll('a')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
@@ -453,6 +460,18 @@ function patch(c) {
     if (c.key !== key) { c.key = key; drawAnswers(c); }
   }
 }
+/** The number tells one cell from another for somebody who hears them. */
+function called(c) {
+  const d = c.data, at = d.label ? `, In ${d.label}` : '';
+  for (const n of [c.area, ...c.acts.children]) if (n) n.ariaLabel = `${n.said ??= n.ariaLabel}${at}`;
+  if (d.kind === 'heading') { c.show.role = 'heading'; c.show.ariaLevel = String(d.level || 2); }
+}
+/** About how high a cell will be before it was ever drawn, so that the length of the page is right from the start. */
+function tall(d) {
+  if (!runs(d)) return d.kind === 'heading' ? 70 : 40 + 25 * Math.ceil(d.source.length / 80);
+  const card = x => (x.scene || x.html ? 470 : 60 + 40 * (x.rows || x.steps || x.lines || []).length);
+  return 60 + 23 * d.source.split('\n').length + d.answers.reduce((h, a) => h + (a.plot ? 420 : 40) + (a.cards || []).reduce((s, x) => s + card(x), 0), 0);
+}
 const writing = c => document.activeElement === (c.fx ? c.fx.trap : c.area);
 const typing = c => c.node.contains(document.activeElement) && document.activeElement !== c.node;
 function complain(id, t) { const c = cells.get(id); if (c) { c.complaint = t; patch(c); } }
@@ -466,6 +485,7 @@ function build(c, look) {
     const names = { code: 'Code', ask: 'Question in words', slider: 'Slider', heading: 'Heading' };
     const a = el('textarea', { rows: 1, spellcheck: !runs(d), autocapitalize: 'off', autocomplete: 'off', placeholder: holder || '', ariaLabel: isProof(d) ? 'Proof, line by line: the statement, then one step on each line' : names[d.kind] || 'Text' });
     a.setAttribute('autocorrect', 'off');
+    if (d.kind === 'code') for (const [k, v] of [['aria-autocomplete', 'list'], ['aria-controls', 'complete']]) a.setAttribute(k, v);
     a.addEventListener('input', () => typed(c, a));
     a.addEventListener('keydown', e => areaKey(e, c, a));
     a.addEventListener('focus', () => { later(() => { paint(c); hint(c); }); });
@@ -474,7 +494,7 @@ function build(c, look) {
     return a;
   };
   if (!runs(d)) {
-    c.show = el('div', { className: 'show', tabIndex: 0, data: { empty: d.kind === 'heading' ? 'Heading' : 'Text' } });
+    c.show = el('div', { className: 'show', tabIndex: 0, ariaDescription: 'Press Enter to edit', data: { empty: d.kind === 'heading' ? 'Heading' : 'Text' } });
     c.show.addEventListener('click', e => { if (!e.target.closest('a') && getSelection().isCollapsed) focusCell(d.id); });
     c.show.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === c.show) { e.preventDefault(); e.stopPropagation(); focusCell(d.id); } });
     c.area = area(d.kind === 'heading' ? 'Heading' : 'Text with **bold**, *italics*, lists, links and $formulas$');
@@ -669,7 +689,7 @@ function answer(c, a) {
 }
 /** What the page would show below the answer. A card from a file is the text of one; the picture comes back when the cell runs. */
 // Powers and π in a sentence, as on the page
-const { prose, because, knob: turner, turned, lent } = QuodCards({});
+const { prose, because, broken, whole, knob: turner, turned, lent } = QuodCards({});
 function card(c, x) {
   if (!x.kind) return el('section', { className: 'card' }, el('h3', { textContent: x.title }), el('pre', { textContent: x.text }));
   const later = (kind, text) => run([insert(index(c.data.id) + 1, kind, text)]);
@@ -727,10 +747,13 @@ function fit(ns) {
   if (!unfit.size) queueMicrotask(() => {
     const all = [...unfit].filter(n => n.isConnected);
     unfit = new Set();
-    for (const n of all) n.style.fontSize = '';
+    for (const n of all) { n.style.fontSize = ''; whole(n); }
     for (const n of all.filter(n => n.scrollWidth > n.clientWidth + 1)) {
       let px = parseFloat(getComputedStyle(n).fontSize);
-      while (n.scrollWidth > n.clientWidth + 1 && px > 15) n.style.fontSize = `${--px}px`;
+      const over = () => n.scrollWidth > n.clientWidth + 1;
+      while (over() && px > 19) n.style.fontSize = `${--px}px`;
+      if (over()) n.querySelectorAll('.m').forEach(broken);
+      while (over() && px > 15) n.style.fontSize = `${--px}px`;
     }
     // What still does not fit fades out at the edge until it is scrolled there
     const edge = n => n.scrollLeft + n.clientWidth < n.scrollWidth - 2;
@@ -841,7 +864,7 @@ function plot(p, W, names) {
 
 // ---------- movable inputs ----------
 const ICON = {
-  plus: '<path d="M10 4.5v11M4.5 10h11"/>', run: '<path d="M7 5l8 5-8 5z"/>', halt: '<path d="M6.5 6.5h7v7h-7z"/>', left: '<path d="M12 5l-5 5 5 5"/>', right: '<path d="M8 5l5 5-5 5"/>', up: '<path d="M5 12l5-5 5 5"/>', down: '<path d="M5 8l5 5 5-5"/>',
+  plus: '<path d="M10 4.5v11M4.5 10h11"/>', run: '<path d="M7 5l8 5-8 5z"/>', halt: '<path d="M6.5 6.5h7v7h-7z"/>', left: '<path d="M16 10H4M9 5l-5 5 5 5"/>', right: '<path d="M4 10h12M11 5l5 5-5 5"/>', up: '<path d="M5 12l5-5 5 5"/>', down: '<path d="M5 8l5 5 5-5"/>',
   hop: '<path d="M4 10h9M9.5 6l4 4-4 4M16.5 5v10"/>',
   undo: '<path d="M7 5L3 9l4 4M3.5 9H12a4 4 0 010 8H9"/>', redo: '<path d="M13 5l4 4-4 4M16.5 9H8a4 4 0 000 8h3"/>',
 };
@@ -966,11 +989,11 @@ function inside(t, at) {
 // ---------- completing names ----------
 const list = $('#complete');
 let offer = null;
-function popdown() { offer = null; list.hidden = true; list.replaceChildren(); }
+function popdown() { offer?.a.removeAttribute('aria-activedescendant'); offer = null; list.hidden = true; list.replaceChildren(); }
 /** The functions of the areas, which only the engine knows. Asked for once, when nothing else is computed. */
 let areas = null;
 function learn() {
-  if (areas || pumping || engine.open) return;
+  if (areas || pumping || engine.open || !engine.worker) return;
   areas = [];
   engine.ask({ names: true }).then(({ out }) => { areas = Array.isArray(out) ? out : null; });
 }
@@ -993,6 +1016,7 @@ function suggest(c, a, forced) {
     return li;
   }));
   list.hidden = false;
+  say(`${items.length} suggestion${items.length > 1 ? 's' : ''}`);
   // The coloured copy under the text tells where the word stands
   const r = place(c.hl, offer.from), bottom = $('#dock').getBoundingClientRect().top || innerHeight;
   const h = list.offsetHeight, below = r.bottom + 4 + h < bottom;
@@ -1133,6 +1157,8 @@ function focusGap(k) {
   g.focus({ preventScroll: true });
   g.scrollIntoView({ block: 'nearest' });
 }
+/** What was never drawn has a guessed height: once it is there, its place is looked up again. */
+const sight = n => { n.scrollIntoView({ block: 'nearest' }); requestAnimationFrame(() => n.isConnected && n.scrollIntoView({ block: 'nearest' })); };
 function focusCell(id, at) {
   const c = cells.get(id);
   if (!c) return;
@@ -1145,7 +1171,7 @@ function focusCell(id, at) {
   c.area.focus({ preventScroll: true });
   const k = at === 'end' || at == null ? c.area.value.length : at;
   c.area.setSelectionRange(k, k);
-  c.node.scrollIntoView({ block: 'nearest' });
+  sight(c.node);
 }
 
 // ---------- whole cells ----------
@@ -1218,7 +1244,8 @@ $('#sheet').addEventListener('pointerover', e => { if (e.pointerType !== 'mouse'
 $('#sheet').addEventListener('pointerleave', () => rails(null));
 new ResizeObserver(() => rails()).observe(doc);
 // A tap beside the cells puts the one in use away
-document.addEventListener('click', e => { if (!here || e.target.closest('.cell, .pop, #dock, #bar, #palette, #about, #rails, #complete, #banner, dialog') || !e.target.isConnected) return; cells.get(here)?.node.classList.remove('active'); here = null; unpick(); rails(null); dock(); });
+// (the page may have moved under the finger that began to edit: then nothing is put away)
+document.addEventListener('click', e => { if (!here || writing(active() || {}) || e.target.closest('.cell, .pop, #dock, #bar, #palette, #about, #rails, #complete, #banner, dialog') || !e.target.isConnected) return; cells.get(here)?.node.classList.remove('active'); here = null; unpick(); rails(null); dock(); });
 let here = null; // the cell the reader is in
 const active = () => here && cells.has(here) ? cells.get(here) : null;
 
@@ -1547,6 +1574,7 @@ function stamp(t, text) {
   if (k >= 0) a.setSelectionRange(from + k, from + k + 1);
 }
 function palette(on) {
+  if (on && innerWidth < 1500 && !$('#about').hidden) $('#about-toggle').click(); // there is room for one of the two
   pal.hidden = !on;
   document.body.classList.toggle('pal', on);
   $('#palette-toggle').ariaExpanded = String(on);
@@ -1561,12 +1589,13 @@ function dock() {
   const st = $('#state'), c = active(), all = S.order.map(id => cells.get(id).data);
   const b = (t, f, title) => { const n = el('button', { type: 'button', textContent: t, title: title || '' }); n.addEventListener('pointerdown', e => e.preventDefault()); n.onclick = f; return n; };
   const out = [];
-  const old = all.filter(d => d.status === 'stale').length;
+  const old = all.filter(d => d.status === 'stale').length, left = halted ? all.filter(d => runs(d) && ['new', 'stale'].includes(d.status) && d.source.trim()).length : 0;
   busy(S.busy);
   if (S.busy) {
     const k = all.filter(d => d.status === 'running' || d.status === 'queued').length;
     if (k > 1) out.push(el('span', { className: 'late', textContent: `Running, ${k} cells left` }));
-  } else if (old) out.push(el('span', { textContent: `${old} cell${old > 1 ? 's' : ''} out of date` }), b('Run', () => runAll(false)));
+  } else if (left) out.push(el('span', { textContent: `${left} cell${left > 1 ? 's' : ''} not run` }), b('Run the rest', () => runAll(false)));
+  else if (old) out.push(el('span', { textContent: `${old} cell${old > 1 ? 's' : ''} out of date` }), b('Run', () => runAll(false)));
   else if (!stored) out.push(el('span', { textContent: 'Not saved in this browser' }));
   if (st.textContent !== out.map(n => n.textContent).join('')) st.replaceChildren(...out);
   keys();
@@ -1579,7 +1608,7 @@ function busy(on) {
   if (turning) return;
   turning = setTimeout(() => { turning = 0; if (S.busy === on) { b.classList.toggle('stop', on); b.textContent = on ? 'Stop' : 'Run all'; b.title = on ? 'Stop the engine (Ctrl+.)' : 'Run every cell, from the top'; } }, on ? 150 : 0);
 }
-function stop() { engine.stop('Stopped.'); }
+function stop() { halted = true; engine.stop('Stopped.'); }
 
 // ---------- the row above the keyboard of a phone ----------
 /** While a cell is edited: what is far away on such a keyboard. For a cell that is only in use: what can be done with it. */
@@ -1620,7 +1649,7 @@ function keys() {
         else if (t.includes('□')) { const p = h < 0 ? t.indexOf('□') : h; c.area.setSelectionRange(p, p + 1); } else if (c.data.kind === 'code') suggest(c, c.area, true);
       });
       const square = put('Square brackets', '[ ]', '[', ']'), round = put('Parentheses', '( )', '(', ')');
-      list = [...c.data.kind === 'code' ? [square, round, put('Braces', '{ }', '{', '}')] : [round, square], put('Comma', ',', c.data.kind === 'code' ? ', ' : ','), ...arrows, hop, put('Power', '^', '^'), put('Divided by', '/', '/'), put('Equals', '=', '='), put('Greater', '>', '>'), put('Less', '<', '<'), put('Plus', '+', '+'), put('Minus', '-', '-')];
+      list = [put('Power', '^', '^'), round, square, put('Divided by', '/', '/'), put('Equals', '=', '='), put('Comma', ',', c.data.kind === 'code' ? ', ' : ','), ...arrows, hop, ...c.data.kind === 'code' ? [put('Braces', '{ }', '{', '}')] : [], put('Greater', '>', '>'), put('Less', '<', '<'), put('Plus', '+', '+'), put('Minus', '-', '-')];
     }
   } else if (picked.length) list = [el('span', { className: 'dim', textContent: `${picked.length} selected` }), k('Select the section around it', 'Section', () => pick(wider(picked))), k('Delete what is selected', 'Delete', () => remove(picked)), k('Let go of the selection', 'Done', () => { unpick(); row = ''; keys(); })];
   else list = [k('Edit this cell', 'Edit', () => { if (c.data.kind === 'slider') c.open = true; focusCell(id); })];
@@ -1628,7 +1657,9 @@ function keys() {
   if (types) list[list.length - 1].setAttribute('aria-pressed', String(!pal.hidden));
   bar.setAttribute('aria-label', types ? 'Keys for typing' : 'This cell');
   const first = picked.length && !types ? k('Run what is selected', 'run', () => run(picked.filter(id => runs(cells.get(id).data)))) : runs(c.data) && c.data.kind !== 'slider' ? k('Run this cell', 'run', done, 'go') : types ? k('Done', 'Done', () => document.activeElement.blur(), 'word') : null;
-  bar.replaceChildren(...first ? [first] : [], el('div', {}, ...list), ...picked.length > 1 ? [] : [more]);
+  const strip = el('div', {}, ...list), edge = strip.onscroll = () => strip.classList.toggle('over', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2);
+  bar.replaceChildren(...first ? [first] : [], strip, ...picked.length > 1 ? [] : [more]);
+  edge();
 }
 /** Writes at the caret, around what is selected. */
 function wrap(c, a, z) {
@@ -1791,7 +1822,8 @@ async function savePage(again) {
   try {
     let parts;
     if (ALONE) parts = { shell: unhide(part('quod-shell').textContent), style: part('quod-style').textContent, app: APP, core: part('quod-core').textContent, engine: part('quod-engine').textContent, rest: part('quod-rest').textContent, packs: kept() };
-    else parts = { ...await texts(), core: send(engine.core, 'nb_squeeze'), engine: send(engine.wasm, 'nb_squeeze'), rest: send(engine.rest, 'nb_squeeze'), packs: kept() };
+    else await engine.start();
+    parts ??= { ...await texts(), core: send(engine.core, 'nb_squeeze'), engine: send(engine.wasm, 'nb_squeeze'), rest: send(engine.rest, 'nb_squeeze'), packs: kept() };
     const r = core({ do: 'pack', parts });
     if (r.error) throw new Error(r.error);
     await save(r.name, 'text/html', r.text, again);
@@ -1812,6 +1844,8 @@ function openText(name, text, back = true, theirs = false) {
   const undo = old && old !== text && act('Bring back the one before', () => { if (openText('The notebook before', old)) store(); });
   const go = theirs && unfinished() && act('Run all', () => runAll(false));
   banner(go ? `${S.title || name} is open. Some cells have no result yet, and nothing runs by itself.` : from ? `Read from a ${from}.` : s.notes.length ? 'Opened with remarks.' : undo ? `${name === 'new.quod' ? 'New notebook' : S.title || name} is open.` : '', s.notes, go || s.notes.length ? 0 : 30000, go, undo);
+  passing = !go && !s.notes.length; // it goes when the work begins; the menu still leads back
+  if (undo) before = old;
   return true;
 }
 const unfinished = () => S.order.some(id => ['new', 'stale'].includes(cells.get(id).data.status));
@@ -1850,7 +1884,7 @@ async function lend(files) {
     try {
       const { name, bytes, said } = await lent(f);
       engine.files.set(name, bytes);
-      engine.worker.postMessage({ lend: name, bytes });
+      engine.worker?.postMessage({ lend: name, bytes });
       ids.push(insert(S.order.length, 'ask', `open ${name}`));
       if (said) notes.push(said);
     } catch (e) { banner(e.message); }
@@ -1859,10 +1893,11 @@ async function lend(files) {
   banner('Calculations here can read this file and no other. It stays on this device and is not saved with the notebook.', notes, 12000);
   run(ids);
 }
-let hiding = 0;
+let hiding = 0, passing = false, before = null;
 const act = (t, f) => el('button', { type: 'button', textContent: t, onclick: () => { $('#banner').hidden = true; f(); } });
 function banner(text, notes = [], ms = 0, ...acts) {
   clearTimeout(hiding);
+  passing = false;
   const b = $('#banner');
   b.hidden = !text;
   b.replaceChildren(el('span', { textContent: text }), notes.length ? el('ul', {}, ...notes.map(t => el('li', { textContent: t }))) : '', ...acts.filter(Boolean), el('button', { type: 'button', textContent: 'Close', onclick: () => { b.hidden = true; } }));
@@ -1875,12 +1910,15 @@ $('#redo').append(icon('redo'));
 $('#undo').onclick = () => rewind('undo');
 $('#redo').onclick = () => rewind('redo');
 $('#menu').append(dots());
-$('#run-all').onclick = () => { if ($('#run-all').classList.contains('stop')) stop(); else runAll(true); };
+$('#run-all').onclick = e => { if (!$('#run-all').classList.contains('stop')) runAll(true); else if (e.detail < 2) stop(); }; // a second click of two was meant for the other one
 $('#palette-toggle').addEventListener('pointerdown', e => e.preventDefault());
-$('#palette-toggle').onclick = () => palette(pal.hidden);
-if (ALONE) $('.brand').removeAttribute('href'); // there is no Ask page next to a saved file
+// Whoever came with the keyboard goes on in the panel, and Escape leads back
+$('#palette-toggle').onclick = e => { palette(pal.hidden); if (!pal.hidden && !e.detail) pal.querySelector('button').focus(); };
+for (const n of [pal, $('#palette-toggle')]) n.addEventListener('keydown', e => { if (e.key === 'Escape' && !pal.hidden) { e.preventDefault(); palette(false); $('#palette-toggle').focus(); } });
+if (ALONE) { $('.brand').removeAttribute('href'); $('#docs-link').hidden = true; } // there is no Ask page next to a saved file
 $('#title').addEventListener('input', e => { edit({ op: 'title', text: e.target.value }); });
 $('#title').addEventListener('change', seal);
+$('#skip').onclick = () => $('.cell').focus();
 $('#title').addEventListener('keydown', e => { if (e.key === 'Enter') focusGap(0); });
 const bare = () => S.meta.code === 'hidden';
 const mode = m => { seal(); edit({ op: 'mode', mode: m }); seal(); core({ do: 'restart' }); draw(); };
@@ -1911,6 +1949,7 @@ $('#menu').onclick = e => {
   const narrow = !$('#palette-toggle').checkVisibility(), beside = $('#about-toggle');
   menu(e.currentTarget, [
     ['New', '', () => { if (openText('new.quod', 'quod notebook 1\n')) { store(); focusGap(0); } }],
+    before && ['Bring back the one before', '', () => { if (openText('The notebook before', before)) store(); }],
     ['Open…', `${MOD}O`, () => picker.click()],
     ['Read a data file…', '', () => data.click(), undefined, 'A table, a text or a picture. It stays on this device'],
     null,
@@ -1928,6 +1967,9 @@ $('#menu').onclick = e => {
 const dark = matchMedia('(prefers-color-scheme: dark)');
 function theme() { document.documentElement.dataset.theme = keep.get('quod.theme') || (dark.matches ? 'dark' : 'light'); }
 dark.addEventListener('change', theme);
+// Paper is white. Pictures repaint themselves when the theme changes
+addEventListener('beforeprint', () => { root.dataset.theme = 'light'; });
+addEventListener('afterprint', theme);
 theme();
 const KEYS = [
   ['Shift+Enter', 'Run the cell and go on'], [`${MOD}Enter`, 'Run the cell and stay'], ['=', 'At the start of a cell: ask in words'], ['↑ ↓', 'Between cells; typing there adds a cell'],
@@ -1960,7 +2002,7 @@ mode: reactive
 A swinging pendulum
 
 --- text t1
-Everything on this page is live. Drag the slider, or change a formula and press **Shift+Enter** or the triangle beside it: every cell that depends on it follows, and no other.
+Everything on this page is live. ${TOUCH ? 'Drag the slider. Tap a formula to change it, then press the triangle that appears beside it.' : 'Drag the slider. Click a formula to change it, then press the triangle beside it or **Shift+Enter**.'} Every cell that depends on it follows, and no other.
 
 --- slider s1
 L = 1 from 0.2 to 3 step 0.1
@@ -2004,14 +2046,31 @@ function receive() {
   history.replaceState(null, '', location.pathname); // so that a reload does not add it again
   run([insert(S.order.length, 'code', code)]);
 }
+/** While something is on its way that the page waits for, the line at the lower edge says so. */
+const since = performance.now();
+let shown = 0;
+function loading(what, far) {
+  const st = $('#loading');
+  clearTimeout(shown);
+  if (!what) { st.textContent = ''; return; }
+  const f = () => { st.textContent = `Loading ${what}${far ? `, ${far}` : ''}`; };
+  if (st.textContent || performance.now() - since > 700) f(); else shown = setTimeout(f, 700); // nothing flickers for what is there at once
+}
+/** Before the notebook is there, its buttons have nothing to work on. */
+const off = on => ['#run-all', '#menu', '#palette-toggle'].forEach(s => { $(s).disabled = on; });
 (async () => {
   try {
-    const [c, wasm, rest] = await Promise.all(Object.keys(MODULES).map(load));
-    nb = (await WebAssembly.instantiate(c, {})).instance.exports;
-    Object.assign(engine, { core: c, wasm, rest });
+    off(true);
+    loading('the notebook', '');
+    engine.core = await load('notebook.wasm', far => loading('the notebook', far));
+    nb = (await WebAssembly.instantiate(engine.core, {})).instance.exports;
+    loading('');
+    off(false);
     for (const l of ALONE ? part('quod-packs').textContent.split('\n').filter(Boolean) : []) { const [n, t] = l.split(' '); engine.packs.set(n, inflate(unbase64(t))); }
-    engine.boot();
+    // What is written stands there now; the engine comes behind it, and the cells wait for that
+    engine.start().catch(e => banner(`The engine could not be loaded. ${e.message}`));
   } catch (e) {
+    loading('');
     banner(`The notebook could not start. ${e.message}`);
     return;
   }

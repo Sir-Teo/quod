@@ -5,14 +5,16 @@
 const PAGES = 'docs/', side = $('#about'), button = $('#about-toggle');
 const frame = el('iframe', { title: 'Documentation' }), shut = el('button', { className: 'tool', type: 'button', textContent: 'Close', onclick: () => open(false) });
 const whole = el('a', { textContent: 'Open the page', target: '_blank', href: `${PAGES}index.html` });
-frame.onload = () => { try { whole.href = frame.contentWindow.location.href; } catch { /* a page from elsewhere keeps its address to itself */ } };
+frame.onload = () => { try { whole.href = frame.contentWindow.location.href; frame.contentWindow.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) leave(); }); } catch { /* a page from elsewhere keeps its address to itself */ } };
 side.append(el('div', {}, whole, shut), frame);
 const known = new Map(); // name → is there a page about it
 const page = name => `${PAGES}ref/${name.replace(/\$/g, '_')}.html`;
 /** Is there a page? Asked once for every name; without the documentation the answer is no. */
 const has = name => known.get(name) ?? known.set(name, fetch(page(name)).then(r => r.ok, () => { known.delete(name); return false; })).get(name);
 let told = '', back = null;
+const leave = () => { open(false); if (document.activeElement === document.body || document.activeElement === frame) button.focus(); };
 function open(yes) {
+  if (yes && innerWidth < 1500 && !pal.hidden) palette(false); // there is room for one of the two
   side.hidden = !yes;
   document.body.classList.toggle('about', yes);
   button.setAttribute('aria-expanded', yes);
@@ -44,11 +46,12 @@ function line(about) {
 }
 button.hidden = false;
 button.onmousedown = e => e.preventDefault(); // the caret stays where it is
-button.onclick = async () => {
+button.onclick = async e => {
   if (!side.hidden) { open(false); return; }
   const r = await fetch(`${PAGES}index.html`).catch(() => null);
   if (!r?.ok) { banner(r ? 'The documentation is missing here. Run scripts/build-web.sh.' : 'There is no connection, and the documentation was not kept.', [], 8000); return; }
-  if (!await tell(name())) tell('');
+  if (!await tell(name())) await tell('');
+  if (!e.detail) whole.focus(); // whoever came with the keyboard goes on in the panel
 };
 // The open panel follows the caret, once it rests
 let resting = 0;
@@ -63,7 +66,7 @@ addEventListener('keydown', e => {
     if (n) { e.preventDefault(); e.stopImmediatePropagation(); tell(n).then(ok => ok || line(n)); }
     return;
   }
-  if (e.key === 'Escape' && side.contains(document.activeElement)) { open(false); return; }
+  if (e.key === 'Escape' && !side.hidden && (side.contains(document.activeElement) || document.activeElement === button)) { leave(); return; }
   // ?Plot asks about Plot and is no calculation
   const a = e.target, c = e.key === 'Enter' && a.tagName === 'TEXTAREA' && [...cells.values()].find(c => c.area === a);
   const asked = c && c.data.kind === 'code' && /^\s*\?\??\s*([\p{L}$][\p{L}\p{N}$]*)\s*$/u.exec(a.value);

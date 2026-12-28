@@ -49,6 +49,15 @@ In the browser, `quod-wasm` has these functions. The input of the first three is
 
 `web/cards.js` draws the cards for the page and for the notebook.
 
+What the page does under the hand, on Ask and in the notebook alike, and what `scripts/check-web.js` holds it to:
+
+- While an answer comes in, nothing that is read moves. The old answer turns pale as soon as the question changes, and goes when the new one is there.
+- A formula that is too wide is first set smaller, then goes on in the next line before a sign (`broken` in `cards.js`), and only then scrolls in its own row, whose edge fades. The page itself never scrolls sideways, from 320 px on.
+- The wheel and one finger that moves up or down move the page. A picture is moved with the mouse or with two fingers, and made larger with its buttons, two fingers, or Ctrl and the wheel. A slider that the finger only passes stays where it was.
+- On a touch screen a button below the box begins a new line, and Enter computes. Every control is at least 44 px high for a finger.
+- A menu opens upwards where there is no room below. Arrows move in it, Escape leads back to its button, and Tab past its end closes it. The notebook has the focus in a panel as soon as the panel opens.
+- Pages are printed on white, with wide formulas broken and without controls.
+
 A name of at least two letters that a page gave to a value is kept in the browser. A later question that is not understood, and has such a name in it, is asked once more with `name = value` in front. The address then holds these lines too, so it gives the same page to everybody.
 
 ## How a text is read

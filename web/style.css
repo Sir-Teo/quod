@@ -10,7 +10,8 @@
   --book: "STIX Two Text", "Iowan Old Style", "Palatino Linotype", Palatino, Charter, "Bitstream Charter", Georgia, serif;
   --code: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   --math: "STIX Two Math", "Latin Modern Math", "Cambria Math", "DejaVu Math TeX Gyre", FreeSerif, "Noto Sans Math", math, serif;
-  --margin: 148px; --measure: 740px;
+  --margin: 148px; --measure: 740px; --beside: 232px;
+  --edge: color-mix(in srgb, var(--dim) 72%, var(--page)); /* where one types: 3 to 1 against the page */
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -20,7 +21,8 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { scroll-padding: 96px 0 24px; }
+/* What is reached with the keyboard does not lie below the box. While one types in it, the page stays where it is */
+html:not(:has(#q:focus)) { scroll-padding: 96px 0 24px; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 var(--ui); -webkit-text-size-adjust: 100%; }
 button, textarea, select { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
@@ -31,9 +33,12 @@ ul, ol { list-style: none; }
 sup, sub { line-height: 0; font-size: .72em; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .dim { color: var(--dim); }
+.skip:not(:focus) { position: absolute; left: -999px; }
+.skip:focus { position: absolute; left: 24px; top: 8px; z-index: 9; background: var(--page); padding: 8px; }
+[tabindex="-1"]:focus { outline: none; }
 
 /* ---------- the head and the box ---------- */
-.top, #hello, #ask, main, footer { max-width: calc(var(--margin) + var(--measure) + 232px); margin: 0 auto; padding: 0 24px; }
+.top, #hello, #ask, main, footer { max-width: calc(var(--margin) + var(--measure) + var(--beside)); margin: 0 auto; padding: 0 24px; }
 .top { display: flex; align-items: center; justify-content: space-between; height: 60px; }
 .brand { font-size: 25px; font-weight: 600; letter-spacing: -.02em; color: inherit; text-decoration: none; white-space: nowrap; }
 .brand .mark { margin-left: .16em; width: .42em; height: .62em; }
@@ -41,9 +46,9 @@ sup, sub { line-height: 0; font-size: .72em; }
 .top nav a { color: var(--dim); text-decoration: none; font-size: 15px; line-height: 20px; padding: 10px 12px; border-radius: 8px; white-space: nowrap; }
 .top nav a:hover { color: var(--ink); background: var(--wash); }
 #hello { padding-top: 56px; padding-bottom: 14px; }
-#hello { max-width: calc(var(--margin) + var(--measure) + 232px); padding-left: calc(24px + var(--margin)); }
+#hello { padding-left: calc(24px + var(--margin)); }
 #ask { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: var(--margin) minmax(0, var(--measure)); padding-top: 8px; padding-bottom: 8px; background: var(--page); }
-.box { grid-column: 2; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; border: 1px solid var(--axis); border-radius: 12px; background: var(--page); overflow: hidden; transition: border-color .12s, box-shadow .12s; }
+.box { grid-column: 2; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; border: 1px solid var(--edge); border-radius: 12px; background: var(--page); overflow: hidden; transition: border-color .12s, box-shadow .12s; }
 .box:hover { border-color: var(--dim); }
 .box:focus-within { border-color: var(--checked); box-shadow: 0 0 0 3px color-mix(in srgb, var(--checked) 20%, transparent); }
 #q { display: block; width: 100%; resize: none; border: 0; outline: 0; background: none; font-size: 20px; line-height: 28px; padding: 12px 4px 12px 16px; max-height: 45vh; overflow-y: auto; }
@@ -57,6 +62,9 @@ sup, sub { line-height: 0; font-size: .72em; }
 .keys #go:hover { background: var(--ink); color: var(--page); opacity: .85; }
 #go svg, #go .halt, #go.stop .ask { display: none; }
 #go.stop .halt { display: inline; fill: currentColor; }
+/* A keyboard on glass has no Shift and Enter: while one types, this stands below the box */
+#line { display: none; position: absolute; right: 16px; top: 100%; height: 44px; padding: 0 12px; border-radius: 8px; background: var(--page); color: var(--dim); font-size: 15px; }
+@media (hover: none) { #ask:focus-within:has(#q:not(:placeholder-shown)) #line { display: block; } #ask:focus-within:has(#q:not(:placeholder-shown)) ~ main #reading { padding-right: 90px; } }
 #ask kbd { color: var(--dim); border: 1px solid var(--rule); border-radius: 5px; font: 13px/22px var(--ui); width: 24px; text-align: center; margin-right: 4px; }
 .box:focus-within kbd, #q:not(:placeholder-shown) ~ .keys kbd { display: none; }
 /* Something is being worked out: a line runs along the lower edge of the box */
@@ -65,9 +73,13 @@ sup, sub { line-height: 0; font-size: .72em; }
 @media (prefers-reduced-motion: reduce) { .busy .box::after { width: 100%; animation: none; } .box { transition: none; } }
 
 main { display: grid; grid-template-columns: var(--margin) minmax(0, var(--measure)) minmax(0, 1fr); min-height: 62vh; align-content: start; }
+/* The foot of the page lies below the window while an answer comes in, and two lines of how it was read have their room */
+main:has(#page:not([hidden])) { min-height: calc(100vh - 124px); }
+main:has(#page:not([hidden])) #reading { min-height: 62px; }
 #note, #reading { grid-column: 2; }
 #note { color: var(--dim); padding: 8px 0 0; font-size: 15px; }
-#reading { min-height: 44px; padding: 9px 0 6px; font-size: 15px; color: var(--dim); }
+main:has(#reading:empty) :is(#note, #reading) { grid-row: 1; } /* it says how much is loaded where nothing else stands yet */
+#reading { min-height: 44px; padding: 9px 0 10px; font-size: 15px; color: var(--dim); }
 #reading p { overflow-wrap: anywhere; overflow-x: auto; overflow-y: hidden; padding: 1px 0; }
 #reading .said { color: var(--ink); }
 #reading math { font-size: 1.18em; }
@@ -80,7 +92,8 @@ main { display: grid; grid-template-columns: var(--margin) minmax(0, var(--measu
 /* ---------- a page ---------- */
 math { font-family: var(--math); font-size: 1.12em; margin: 0; }
 math[display="block"] { width: max-content; }
-#page { grid-column: 1 / 3; }
+#page { grid-column: 1 / 3; transition: opacity .12s; }
+#page.old { opacity: .45; }
 .part { display: grid; grid-template-columns: var(--margin) minmax(0, 1fr); padding: 20px 0 22px; border-top: 1px solid var(--rule); }
 .trouble { border-top: 0; padding-top: 12px; }
 main:has(.trouble) #reading:empty { min-height: 0; padding: 4px 0; }
@@ -100,9 +113,10 @@ main:has(#start:not([hidden])) #reading { min-height: 38px; padding: 5px 0; }
 .menu[open] summary { color: var(--ink); background: var(--wash); }
 .menu > div { position: absolute; z-index: 2; top: calc(100% + 4px); left: 0; display: grid; min-width: 168px; padding: 5px; background: var(--page); border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 6px 24px rgb(0 0 0 / .13); }
 .menu > div.left { left: auto; right: 0; }
+.menu > div.up { top: auto; bottom: calc(100% + 4px); }
 .menu > div > * { display: block; width: 100%; padding: 8px 10px; }
 .save { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; border-top: 1px solid var(--rule); padding: 10px 0 10px var(--margin); font-size: 14px; color: var(--dim); }
-.save > span:first-child { margin-right: 6px; }
+.save .as { margin-right: 6px; }
 
 .wide:has(> .result) { margin-top: -14px; }
 .result { font: 30px/1.4 var(--book); display: grid; justify-items: start; gap: 8px; padding: 6px 0; }
@@ -110,6 +124,7 @@ main:has(#start:not([hidden])) #reading { min-height: 38px; padding: 5px 0; }
 .result.long { font-size: 21px; line-height: 1.5; padding: 10px 0 4px; overflow-wrap: anywhere; }
 .result .small { font-size: 19px; }
 .result math { font-size: 1.06em; }
+.broken > math { margin: .12em 0; }
 .also { font: 18px/1.5 var(--book); color: var(--dim); margin-top: 4px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .grade { display: grid; grid-template-columns: auto 1fr; gap: 0 9px; align-items: baseline; margin-top: 14px; font-size: 15px; max-width: 64ch; color: var(--dim); }
 .grade .whole { grid-column: 1 / -1; }
@@ -134,13 +149,13 @@ main:has(#start:not([hidden])) #reading { min-height: 38px; padding: 5px 0; }
 /* ---------- earlier questions ---------- */
 #earlier { grid-column: 3; grid-row: 2 / span 3; padding: 12px 0 0 44px; font-size: 14px; }
 #earlier h2, #forget, #unname { font-size: 14px; font-weight: 600; color: var(--dim); }
-#forget, #unname { font-weight: 400; color: var(--checked); font-size: 15px; padding: 3px 0; }
-#forget:hover, #unname:hover { text-decoration: underline; text-underline-offset: 3px; }
+#forget, #unname { font-weight: 400; padding: 3px 0; }
+#forget:hover, #unname:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 #earlier ul { margin: 6px 0 8px; }
 #names { margin-top: 18px; }
 #names li { color: var(--dim); padding: 3px 0; overflow-wrap: anywhere; }
 #earlier > ul li:nth-child(n+15) { display: none; }
-#earlier a { display: block; padding: 3px 0; color: var(--dim); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#earlier a { border: solid transparent; border-width: 3px 0; color: var(--dim); text-decoration: none; line-height: 1.4; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 #earlier a:hover, #earlier a[aria-current] { color: var(--ink); }
 #earlier a:hover { text-decoration: underline; }
 
@@ -153,7 +168,7 @@ h1 { font-size: 32px; font-weight: 600; line-height: 1.2; letter-spacing: -.018e
 .lede a { color: inherit; }
 .lede a:hover { color: var(--ink); }
 .pictures { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 30px -10px 30px; }
-.pictures a { display: block; height: 100%; padding: 12px 10px; border-radius: 10px; color: var(--dim); font-size: 13px; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
+.pictures a { display: block; height: 100%; padding: 12px 10px; border-radius: 10px; color: var(--dim); font-size: 13px; line-height: 1.35; text-decoration: none; text-wrap: balance; overflow-wrap: anywhere; }
 .pictures a:hover { color: var(--ink); background: var(--wash); }
 .pictures svg { display: block; width: 100%; max-width: 150px; height: auto; margin-bottom: 8px; fill: none; stroke: var(--s1); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
 .pictures .thin { stroke-width: 1; }
@@ -162,10 +177,11 @@ h1 { font-size: 32px; font-weight: 600; line-height: 1.2; letter-spacing: -.018e
 .examples { padding: 0 0 34px; }
 .examples section:not(.on) { display: none; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); margin-bottom: 4px; }
-.tabs button { padding: 10px 12px; margin-bottom: -1px; font-size: 15px; line-height: 20px; color: var(--dim); border-bottom: 2px solid transparent; white-space: nowrap; }
+.tabs button { position: relative; padding: 11px 12px; margin-bottom: -1px; font-size: 15px; line-height: 20px; color: var(--dim); white-space: nowrap; }
 .tabs button:first-child { margin-left: -12px; }
 .tabs button:hover { color: var(--ink); }
-.tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; border-color: var(--ink); }
+.tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+.tabs button[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 12px 0; border-bottom: 2px solid; }
 .examples li { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 24px; border-bottom: 1px solid var(--rule); font-size: 15px; line-height: 1.4; }
 .examples li:last-child { border: 0; }
 .examples a { flex: 1; padding: 10px 0; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
@@ -179,13 +195,14 @@ h1 { font-size: 32px; font-weight: 600; line-height: 1.2; letter-spacing: -.018e
 .marks li { display: grid; grid-template-columns: 22px 118px minmax(0, 1fr); align-items: baseline; font-size: 15px; color: var(--dim); }
 .marks b { font-weight: 600; color: var(--ink); }
 
-footer { margin-top: 40px; padding-top: 18px; padding-bottom: 28px; font-size: 14px; color: var(--dim); }
+footer { margin-top: 40px; padding: 18px 24px 28px calc(24px + var(--margin)); font-size: 14px; color: var(--dim); }
 footer p { display: flex; flex-wrap: wrap; gap: 2px 22px; align-items: center; }
 footer a { color: inherit; }
-footer select { background: var(--page); border: 1px solid var(--axis); border-radius: 4px; padding: 3px 4px; margin-left: 4px; }
+footer select { background: var(--page); border: 1px solid transparent; border-radius: 6px; padding: 3px 4px; }
+footer select:hover { border-color: var(--edge); }
 
 /* ---------- marks, sources and credits ---------- */
-main.reading { display: block; max-width: 768px; padding-top: 14px; padding-bottom: 60px; }
+main.reading { display: block; padding-top: 14px; padding-bottom: 60px; padding-left: calc(24px + var(--margin)); padding-right: calc(24px + var(--beside)); }
 .reading section { margin-top: 34px; }
 .reading h2 { font-size: 19px; font-weight: 600; margin-bottom: 6px; }
 .reading h3 { font-size: 16px; font-weight: 600; margin: 0; }
@@ -197,18 +214,21 @@ main.reading { display: block; max-width: 768px; padding-top: 14px; padding-bott
 .credits p + p { color: var(--dim); }
 
 /* ---------- small screens ---------- */
+@media (min-width: 1500px) { :root { --beside: 340px; } }
 @media (max-width: 1120px) {
-  .top, #hello, #ask, main, footer { max-width: calc(var(--margin) + var(--measure) + 48px); }
+  :root { --beside: 48px; }
+  main.reading { padding-right: 24px; }
   main { grid-template-columns: var(--margin) minmax(0, 1fr); }
   #page { grid-column: 1 / -1; }
   #earlier { grid-column: 2; grid-row: auto; padding: 22px 0 0; border-top: 1px solid var(--rule); }
 }
 @media (max-width: 720px) {
   :root { --margin: 0px; }
-  .top, #hello, #ask, main, footer { padding-left: 16px; padding-right: 16px; }
+  .top, #hello, #ask, main, main.reading, footer { padding-left: 16px; padding-right: 16px; }
   .top { height: 52px; }
   .top nav { gap: 0; margin-right: -10px; }
   .top nav a { padding: 12px 10px; }
+  .skip:focus { left: 16px; }
   #hello { padding-top: 32px; padding-bottom: 8px; font-size: 26px; }
   main { grid-template-columns: minmax(0, 1fr); }
   main > * { grid-column: 1 !important; }
@@ -216,7 +236,6 @@ main.reading { display: block; max-width: 768px; padding-top: 14px; padding-bott
   .box { grid-column: 1; }
   #q { font-size: 18px; line-height: 26px; padding: 13px 0 13px 14px; }
   .keys { padding: 4px; gap: 0; }
-  .keys button { width: 44px; height: 44px; }
   #q:not(:placeholder-shown) ~ .keys #open { display: none; }
   .keys #go { min-width: 44px; padding: 0; margin-left: 2px; }
   #go svg { display: block; }
@@ -225,34 +244,56 @@ main.reading { display: block; max-width: 768px; padding-top: 14px; padding-bott
   .part { display: block; padding: 14px 0 18px; }
   .part > header { display: flex; align-items: center; justify-content: space-between; gap: 0 12px; padding: 0 0 4px; min-height: 40px; }
   .tools { margin: 0 -8px 0 0; }
-  .tools :is(a, button), .menu > div > *, .save button { padding: 12px 10px; }
-  .menu summary { min-width: 44px; height: 44px; padding: 0; }
   .menu > div { left: auto; right: 0; }
   .wide:has(> .result) { margin-top: 0; }
   .result { font-size: 26px; padding: 0; }
   .result.long { font-size: 19px; padding: 0; }
   .trouble p { font-size: 16px; }
   .tries a { padding: 11px 16px; border-radius: 22px; }
-  .save { gap: 0; padding: 4px 0; }
-  #earlier a { padding: 10px 0; }
+  .save { gap: 0; padding: 12px 0 4px; }
+  .save .as { flex: 1 0 100%; }
+  .save button:first-of-type { margin-left: -10px; }
   #earlier > ul li:nth-child(n+7) { display: none; }
-  #forget, #unname { padding: 10px 0; }
   .pictures { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 18px -8px 22px; }
   .pictures a { padding: 10px 8px; }
   .tabs { justify-content: space-between; }
   .tabs button { padding: 12px 6px; }
   .tabs button:first-child { margin-left: -6px; }
-  .examples a { padding: 12px 0; }
+  .tabs button[aria-selected="true"]::after { inset: auto 6px 0; }
   .examples .a { max-width: 45%; }
   .marks li { grid-template-columns: 20px 104px minmax(0, 1fr); }
-  footer a, footer label { padding: 10px 0; }
   .reading .marks li { grid-template-columns: 20px minmax(0, 1fr); }
   .reading .marks span { grid-column: 2; }
 }
+/* ---------- a finger: everything that is pressed is 44 px high ---------- */
+@media (max-width: 720px), (pointer: coarse) {
+  .brand { line-height: 44px; }
+  .top nav a { padding: 12px; }
+  .keys button { width: 44px; height: 44px; }
+  .tools :is(a, button), .menu > div > *, .save button { padding: 12px 10px; }
+  .menu summary { min-width: 44px; height: 44px; padding: 0; }
+  #earlier a { border-width: 12px 0; }
+  #forget, #unname, footer a, .examples a { padding: 12px 0; }
+  .tabs button { padding-top: 12px; padding-bottom: 12px; }
+  footer select { min-height: 44px; }
+}
+/* A phone held sideways, or a page set very large: the box scrolls away with the page */
+@media (max-height: 480px) {
+  html:not(:has(#q:focus)) { scroll-padding: 12px 0; }
+  #ask { position: relative; }
+  .drawing svg { max-height: 60vh; }
+  .body:has(> .drawing + .sliders) { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 24px; align-items: center; }
+}
+@media (forced-colors: active) {
+  .menu summary i, .menu summary i::before, .menu summary i::after { forced-color-adjust: none; background: ButtonText; }
+  .box, footer select { border-color: CanvasText; }
+}
 @media print {
   @page { margin: 18mm; }
-  main { display: block; }
-  .top nav, #ask, .tools, .save, #files, #earlier, #note, footer, .pending, .qp-bar, .qp details { display: none !important; }
+  main { display: block; min-height: 0 !important; }
+  .wide { overflow: visible; }
+  .wide.over { font-size: 11px; }
+  .top nav, #ask, .skip, .tools, .save, #files, #earlier, #note, #part-code, #part-links, footer, .pending, .qp-bar, .qp details { display: none !important; }
   .part { break-inside: avoid; }
   .qp canvas { height: auto !important; }
   .qp-legend i { print-color-adjust: exact; -webkit-print-color-adjust: exact; }

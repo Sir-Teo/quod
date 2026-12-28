@@ -208,6 +208,7 @@ if (!DISK) $$('.example:not(.fixed)').forEach(live);
 {
   // What is inside grows by itself when its font arrives, and the box around it does not
   const wide = new ResizeObserver(all => new Set(all.map(e => e.target.closest('.wide[data-name]'))).forEach(w => {
+    (w.onscroll = () => w.classList.toggle('over', w.scrollLeft + w.clientWidth < w.scrollWidth - 2))();
     if (w.scrollWidth > w.clientWidth + 1) { w.tabIndex = 0; w.setAttribute('role', 'group'); w.setAttribute('aria-label', w.dataset.name); } else for (const a of ['tabindex', 'role', 'aria-label']) w.removeAttribute(a);
   }));
   $$('.wide[data-name]').forEach(w => [w, ...w.children].forEach(n => wide.observe(n)));
@@ -297,7 +298,8 @@ function fits(w, e, loose) {
   if (!best && loose && w.length > 3) for (const x of [...e.name, ...e.words]) if (x.length > 3) { const n = slips(w, x, most); if (n <= most) best = Math.max(best, n < 2 ? 4 : 1); }
   return best;
 }
-function find(text) {
+/** With `loose`, words with slips in them are looked for where too few fit as they stand. That takes longer. */
+function find(text, loose = true) {
   const whole = plain(text.trim()).replace(/\[.*$/, ''), all = split(text), some = all.filter(w => !COMMON.has(w)), words = some.length ? some : all;
   if (!whole) return [];
   const look = loose => index.map(e => {
@@ -316,7 +318,7 @@ function find(text) {
     return [s - Math.min(3, Math.max(0, e.name.length - words.length) * 0.6) - (e.kind === 'p' ? 4 : 0) + ('gtx'.includes(e.kind) ? 1.5 : 0) - (e.kind === 'q' && words.length < 2 ? 2 : 0), e];
   }).filter(Boolean);
   let v = look(false);
-  if (v.length < 3) v = look(true);
+  if (v.length < 3 && loose) v = look(true);
   v.sort((a, b) => b[0] - a[0] || a[1].title.length - b[1].title.length);
   // Not ten questions of one kind
   let asked = 0;
@@ -351,8 +353,10 @@ function find(text) {
     rows.forEach((r, i) => r.setAttribute('aria-selected', i === at));
     if (at >= 0) { input.setAttribute('aria-activedescendant', rows[at].id); rows[at].scrollIntoView({ block: 'nearest' }); } else input.removeAttribute('aria-activedescendant');
   };
-  const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); at = -1; };
-  const show = async () => {
+  const close = () => { clearTimeout(slow); list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); at = -1; };
+  let slow = 0;
+  const show = async loose => {
+    clearTimeout(slow);
     const text = input.value.trim();
     clear.hidden = !input.value;
     if (!text) { close(); return; }
@@ -360,21 +364,24 @@ function find(text) {
     if (input.value.trim() !== text) return;
     const row = (href, title, says, kind) => { const li = el('li', { id: `found-${list.children.length}` }, el('a', { href, tabIndex: -1 }, el('b', {}, title), kind ? el('i', {}, kind) : null, el('span', {}, says))); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false'); list.append(li); };
     list.replaceChildren();
-    const v = find(text);
+    const v = find(text, loose === true);
+    if (v.length < 3 && loose !== true) slow = setTimeout(show, 160, true);
     v.forEach(e => row(DOCS + e.to, e.title, e.says, KINDS[e.kind]));
     row(link(text), `Ask: ${text}`, v.length ? 'Let the program work it out' : 'Nothing here has these words. The program may still know the answer', '');
     list.hidden = false;
     input.setAttribute('aria-expanded', 'true');
+    list.style.maxHeight = `${Math.min(560, Math.max(160, innerHeight - list.getBoundingClientRect().top - 16))}px`;
     pick(0);
     say(`${v.length} found`);
   };
   input.addEventListener('focus', () => { entries().catch(() => { coming = null; }); if (input.value) show(); });
-  input.addEventListener('input', show);
+  input.addEventListener('input', () => show());
+  if (home) (self.requestIdleCallback || setTimeout)(() => entries().catch(() => { coming = null; }));
   input.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (list.hidden) show(); else pick(at + (e.key === 'ArrowDown' ? 1 : -1)); }
     if (e.key === 'Escape') { if (!list.hidden) { e.preventDefault(); close(); } else if (seek && !input.value && bar.classList.contains('finding')) { reveal(false); seek.focus(); } }
   });
-  form.addEventListener('submit', async e => { e.preventDefault(); if (list.hidden) await show(); const a = $('[aria-selected=true] a', list); if (a) { close(); a.click(); } });
+  form.addEventListener('submit', async e => { e.preventDefault(); if (list.hidden || $$('[role=option]', list).length < 4) await show(true); const a = $('[aria-selected=true] a', list); if (a) { close(); a.click(); } });
   addEventListener('pointerdown', e => { if (!form.contains(e.target)) close(); });
   form.addEventListener('focusout', e => { if (!form.contains(e.relatedTarget)) setTimeout(() => { if (!form.contains(document.activeElement)) close(); }, 150); });
   addEventListener('keydown', e => { if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input, textarea, select')) { e.preventDefault(); if (seek) reveal(true); input.focus(); input.select(); } });
