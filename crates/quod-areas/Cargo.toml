@@ -39,6 +39,7 @@ area-fits = { path = "../../areas/fits" }
 area-fluids = { path = "../../areas/fluids" }
 area-food = { path = "../../areas/food" }
 area-formats = { path = "../../areas/formats" }
+area-frames = { path = "../../areas/frames" }
 area-games = { path = "../../areas/games" }
 area-graphs = { path = "../../areas/graphs" }
 area-groups = { path = "../../areas/groups" }
@@ -55,6 +56,7 @@ area-maps = { path = "../../areas/maps" }
 area-marrays = { path = "../../areas/marrays" }
 area-measuring = { path = "../../areas/measuring" }
 area-mechanics = { path = "../../areas/mechanics" }
+area-meshes = { path = "../../areas/meshes" }
 area-models = { path = "../../areas/models" }
 area-molecules = { path = "../../areas/molecules" }
 area-motionlaws = { path = "../../areas/motionlaws" }
