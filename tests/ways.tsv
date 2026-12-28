@@ -257,3 +257,6 @@ it takes 5 nurses 6 hours, how many hours for 3 nurses	10 || refuse
 it takes 5 workers 6 hours, how many hours for 3 workers	10
 it takes 5 eggs 10 minutes to boil, how long for 10 eggs	refuse
 Timing[2+2]	refuse || 4
+# The day that was given is a day and no name of a shower, whichever form of the function comes first
+next meteor shower after 1 december 2027	Geminids
+NextMeteorShower["Perseids"]	12 to 13 August 2027
