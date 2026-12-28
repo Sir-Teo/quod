@@ -37,6 +37,18 @@ fn plot(cx: &mut Cx, a: &[Expr]) -> R {
         Err(e) => return Err(e),
     };
     let fs = curves(&f);
+    // The size of the answer of a circuit, Abs[1/(1 + I w)], is real, though the way to it is not
+    if f.contains_sym(sym::I) || f.any(&mut |t| t.args_if(sym::COMPLEX).is_some()) {
+        let ps: Option<Vec<_>> = fs.iter().map(|f| crate::numeric::points(f, std::slice::from_ref(&y))).collect();
+        let Err(why) = cx.refuse::<()>(Kind::Undefined, "There are no real values to plot in that range") else { return Ok(Out::Same) };
+        return match ps.filter(|ps| (0..5).any(|k| ps.iter().any(|p| p(&[lo + (hi - lo) * (k as f64 + 0.37) / 5.0]).is_finite()))) {
+            Some(ps) => {
+                cx.spend(SAMPLES as u64 * 8 * f.size())?;
+                drawn(cx, lo, hi, fs.len(), |_, t| Ok(Some(ps.iter().map(|p| p(&[t])).collect())))
+            }
+            None => one_by_one(cx, &Expr::list(fs), &y, lo, hi, why),
+        };
+    }
     let p = match cx.compile(&fs, std::slice::from_ref(&y)) {
         Ok(p) => Some(p),
         // Values with cases are asked for one by one.

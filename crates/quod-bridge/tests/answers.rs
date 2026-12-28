@@ -174,7 +174,7 @@ fn functions_from_numbers() {
         let v = ask("NIntegrate[Exp[-x^2] Cos[10 x],{x,-Infinity,Infinity}]").result.and_then(|v| v.as_real()).unwrap();
         assert!((v / 2.4615739584615114e-11 - 1.0).abs() < 1e-3 && v.to_string().len() < 23, "{v}");
         // Only numbers have a value there, and still it is a curve
-        for q in ["Plot[x[t]/.NDSolve[{x'[t]==-x[t],x[0]==1},x,{t,0,3}],{t,0,3}]", "f[x_?NumericQ]:=FindRoot[y^3+y==x,{y,1}][[1,2]];Plot[f[x],{x,0,3}]"] {
+        for q in ["Plot[x[t]/.NDSolve[{x'[t]==-x[t],x[0]==1},x,{t,0,3}],{t,0,3}]", "f[x_?NumericQ]:=FindRoot[y^3+y==x,{y,1}][[1,2]];Plot[f[x],{x,0,3}]", "Plot[Abs[1/(1-w^2+0.2 I w)],{w,0,3}]", "Plot[Abs[Gamma[1/2+I x]],{x,0,3}]"] {
             assert_eq!(ask(q).value.and_then(|v| v.head_name().map(String::from)).as_deref(), Some("Graphics"), "{q}");
         }
     });

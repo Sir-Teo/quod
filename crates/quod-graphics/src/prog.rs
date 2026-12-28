@@ -390,7 +390,8 @@ impl Prog {
     }
     pub fn with(e: &Expr, vars: &[Expr], aid: &Aid) -> Result<Prog, String> {
         let mut c = Compiler { vars, ext: &aid.ext, help: aid.help.as_deref(), p: Prog { ops: vec![], ext: aid.ext.clone(), points: vec![], sure: true, notes: vec![] }, seen: HashMap::new(), depth: 0, asked: 0 };
-        let r = c.go(&real_form(e)?)?;
+        // Abs[Gamma[1/2 + I x]] has no parts that this can name, and still a value at every point
+        let r = match real_form(e) { Ok(f) => c.go(&f)?, Err(why) => c.other(e).ok_or(why)? };
         // the answer is always the last instruction
         if r + 1 != c.p.ops.len() {
             c.p.ops.push(c.p.ops[r]);

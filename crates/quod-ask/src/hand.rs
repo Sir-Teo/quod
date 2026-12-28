@@ -50,8 +50,8 @@ impl Help for Hand {
         // Something that has no value anywhere is no function
         let known = |f: &dyn Fn(&[f64]) -> f64| [0.37, 1.73, 2.0, 5.0, -1.0].iter().any(|t| f(&vec![*t; vars.len()]).is_finite());
         if let Some(f) = quod_bridge::numeric::points(e, vars) {
-            // E^(I x) is a formula, but none with real values
-            return (known(&*f) || !e.any(&mut |t| matches!(t.as_sym().map(|s| s.name()), Some("I" | "Complex")))).then_some(f);
+            // Abs[Gamma[1/2 + I x]] is real, but machine numbers alone do not get there; the kernel does. E^(I x) is real for neither
+            if known(&*f) || !e.any(&mut |t| matches!(t.as_sym().map(|s| s.name()), Some("I" | "Complex"))) { return Some(f) }
         }
         // H[w] is a sum of forty waves as soon as it is worked out
         let quick = self.formula(e, vars).and_then(|v| quod_bridge::numeric::points(&v, vars));

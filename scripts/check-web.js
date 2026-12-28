@@ -430,6 +430,7 @@ function look() {
     same('the caret goes on after ?name', await d.evaluate(() => !!document.activeElement.closest('.gap')), true);
     await cell('s = NDSolve[{x\'\'[t] + 0.4 x\'[t] + 4 x[t] == 0, x[0] == 1, x\'[0] == 0}, x, {t, 0, 20}];');
     same('a solution as a curve', await cell('Plot[x[t] /. s, {t, 0, 20}]'), 'plot');
+    same('the size of a complex function', await cell('Plot[{Abs[Gamma[1/2 + I x]], Abs[1/(1 - x^2 + 0.2 I x)]}, {x, 0, 3}]'), 'plot');
     same('Python', (await cell('import numpy as np')).includes('This line is Python'), true);
     await d.context().close();
   });
