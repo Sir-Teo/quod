@@ -260,3 +260,6 @@ Timing[2+2]	refuse || 4
 # The day that was given is a day and no name of a shower, whichever form of the function comes first
 next meteor shower after 1 december 2027	Geminids
 NextMeteorShower["Perseids"]	12 to 13 August 2027
+# "Labels 0, 1, 1 and scores" is no count
+rmse of predictions 2, 4, 6 for true values 1, 4, 8	1.29 || Sqrt[5/3]
+auc of labels 0, 0, 1, 1, 1, 0 and scores 0.1, 0.4, 0.35, 0.8, 0.7, 0.7	13/18 || 0.7222

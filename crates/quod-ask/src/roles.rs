@@ -154,7 +154,8 @@ fn weighted(t: &str) -> Option<Heard> {
 /// "Average of 4 numbers 5, 7, 9": is the 4 one of them, or is one missing?
 fn counted(t: &str) -> Option<Heard> {
     let c = fits(t, "* of (the|these) # numbers|values|scores|observations|measurements (:) *").into_iter().next()?;
-    let v = list(c[2]).filter(|v| v.len() > 1 && number(c[1]) != Some(Rat::from(v.len() as i64)))?;
+    let n = number(c[1])?;
+    let v = list(c[2]).filter(|v| v.len() > 1 && n != Rat::from(v.len() as i64))?;
     Some(Err(format!("The question speaks of {} numbers, and here are {}. Write only the numbers, as in \"{} of {}\".", c[1], v.len(), c[0], v.join(", "))))
 }
 fn percentile(t: &str) -> Option<Heard> {
