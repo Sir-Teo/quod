@@ -25,19 +25,6 @@ fn parted(src: &str, e: &Expr) -> bool {
     let w: Vec<&str> = src.split_whitespace().collect();
     w.windows(2).any(|w| w[0].parse::<f64>().is_ok() && (2..5).contains(&w[1].len()) && w[1].bytes().all(|b| b.is_ascii_alphabetic()) && w[1].chars().all(|c| vars.iter().any(|v| *v == c.to_string())))
 }
-/// A line of Python would be read as a product of letters. What it says there can be said here, but in other words.
-fn python(src: &str) -> Option<&'static str> {
-    const KNOWN: &[&str] = &["numpy", "scipy", "sympy", "math", "cmath", "matplotlib", "pandas", "random", "statistics", "itertools"];
-    let line = src.lines().map(str::trim).find(|l| !l.is_empty())?;
-    let w: Vec<&str> = line.split_whitespace().collect();
-    let known = |m: &str| KNOWN.contains(&m.split('.').next().unwrap_or(m).trim_end_matches(','));
-    match w[..] {
-        ["import", m, ..] | ["from", m, "import", ..] if known(m) => Some("This line is Python, and a cell speaks the Wolfram Language. What such a library does is built in here, so the line can go: Mean[data], Plot[Sin[x], {x, 0, 6}]"),
-        ["def", ..] if line.ends_with(':') => Some("This is Python, and a cell speaks the Wolfram Language. A function is written as f[x_] := x^2 + 1 there"),
-        ["for", _, "in", ..] if line.ends_with(':') => Some("This is Python, and a cell speaks the Wolfram Language. A loop is written as Do[..., {i, 10}] there, and a list as Table[i^2, {i, 10}]"),
-        _ => None,
-    }
-}
 /// What people know from Mathematica under a name that nobody has here, and what does the same work.
 const ELSEWHERE: &[(&str, &str)] = &[
     ("LowpassFilter", "FilterValues[data, \"low pass\", 50, 1000] filters samples taken 1000 times a second"),
@@ -58,7 +45,7 @@ const ELSEWHERE: &[(&str, &str)] = &[
 /// Read a question and answer it. `cx` lends the date and the customs of the person asking.
 pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
     let late = quod_num::work::after(3.0);
-    if let Some(why) = python(src) {
+    if let Some((_, why)) = quod_expr::foreign(src) {
         return Err(why.into());
     }
     // A proof line by line: its letters are its own, whatever they mean elsewhere here

@@ -75,7 +75,7 @@ addEventListener('keydown', e => {
   e.stopImmediatePropagation();
   popdown();
   // Without a page the notebook answers with the line it has itself
-  tell(asked[1]).then(ok => { if (ok) { a.value = ''; typed(c, a); } else run([c.data.id]); });
+  tell(asked[1]).then(ok => { if (ok) { a.value = ''; typed(c, a); } else { run([c.data.id]); if (document.activeElement === a) onward(c.data.id, true); } });
 }, true);
 // A page in the panel hands over an example
 addEventListener('message', e => {

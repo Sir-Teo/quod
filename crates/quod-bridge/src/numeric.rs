@@ -2,7 +2,7 @@
 //! of a decimal argument come from here through the kernel, bounds and plots as well.
 use crate::special::Special;
 use quod_code::{Elementary, Func, Numeric};
-use quod_expr::Expr;
+use quod_expr::{sym, Expr};
 use quod_num::{c64, ComplexBall, Iv, Rat, RealBall, C64};
 
 /// The middle of a box, where it says enough. A part that is far smaller than the other is 0; a value that may be 0 and is
@@ -107,8 +107,26 @@ pub static INVERSE_ERF: Elementary = Elementary::new("InverseErf", unerf).ball(|
 pub static INVERSE_ERFC: Elementary = Elementary::new("InverseErfc", unerfc).ball(|x| unerf_ball(x, true)).complex(|z| on_line(z, unerfc)).complex_ball(|z| if z.is_real() { unerf_ball(&z.re, true).into() } else { ComplexBall::unknown() }).slope("-Sqrt[Pi]/2 Exp[InverseErfc[x]^2]", known);
 /// A formula as a function of machine numbers, where everything in it is known to one.
 pub fn points(e: &Expr, vars: &[Expr]) -> Option<std::sync::Arc<dyn Fn(&[f64]) -> f64 + Send + Sync>> {
-    let p = quod_code::compile(std::slice::from_ref(e), vars, &known).ok()?;
-    Some(std::sync::Arc::new(move |x| p.run(x).map_or(f64::NAN, |v| v[0])))
+    let mut split = |t: Expr| match t.args_if(sym::COMPLEX) {
+        Some([a, b]) => Expr::fn2(sym::PLUS, a.clone(), Expr::fn2(sym::TIMES, b.clone(), Expr::symbol(sym::I))),
+        _ => t,
+    };
+    let e = e.rebuild(&|_| false, &mut split);
+    let p = quod_code::compile(std::slice::from_ref(&e), vars, &known).ok()?;
+    if !e.contains_sym(sym::I) {
+        return Some(std::sync::Arc::new(move |x| p.run(x).map_or(f64::NAN, |v| v[0])));
+    }
+    // The size of a sum of waves: complex on the way, and real in the end or no value
+    Some(std::sync::Arc::new(move |x| p.run(&x.iter().map(|x| C64::from(*x)).collect::<Vec<_>>()).filter(|v| v[0].im == 0.0).map_or(f64::NAN, |v| v[0].re)))
+}
+#[test]
+fn the_size_of_a_sum_of_waves() {
+    let e = quod_expr::parse("Abs[1 + E^(2 I x) + E^(-2 I x/3)/2]").unwrap();
+    let f = points(&e, &[Expr::sym("x")]).unwrap();
+    let (x, i) = (0.7, c64(0.0, 1.0));
+    let want = (c64(1.0, 0.0) + (i * c64(2.0 * x, 0.0)).exp() + (i * c64(-2.0 * x / 3.0, 0.0)).exp() * c64(0.5, 0.0)).norm();
+    assert!((f(&[x]) - want).abs() < 1e-14);
+    assert!(points(&quod_expr::parse("E^(I x)").unwrap(), &[Expr::sym("x")]).unwrap()(&[x]).is_nan());
 }
 /// The numeric functions of this crate, and behind them the kernel's: for the derivatives and rules of the special functions.
 pub fn known(h: &Expr, n: usize) -> Option<Func> {

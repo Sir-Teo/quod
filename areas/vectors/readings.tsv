@@ -114,3 +114,4 @@ angle between the planes x+y+z=1 and x-y+z=2	PlaneAngle[x + y + z == 1, x - y + 
 does the line (0,0,0)+t(1,2,3) lie in the plane x+y-z=0	LineInPlane[{{0, 0, 0}, {1, 2, 3}}, x + y - z == 0]	
 where does the line (1,2,3)+t(1,1,1) meet the plane x+y+z=12	LineMeetsPlane[{{1, 2, 3}, {1, 1, 1}}, x + y + z == 12]	
 distance between the skew lines (0,0,0)+t(1,0,0) and (0,1,1)+s(0,1,0)	LineDistance[{{0, 0, 0}, {1, 0, 0}}, {{0, 1, 1}, {0, 1, 0}}]	
+jordan form of {{2, 1}, {0, 2}}	JordanDecomposition[{{2, 1}, {0, 2}}]	

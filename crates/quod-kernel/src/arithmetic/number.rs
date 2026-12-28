@@ -130,8 +130,8 @@ impl N {
                     N::Real(y) => *y,
                     N::Exact(r) | N::Dec(r, _) if x.abs() >= f64::MIN_POSITIVE || r.is_zero() || r.to_f64().abs() >= f64::MIN_POSITIVE => r.to_f64(),
                     _ => {
-                        let o = o.widened(cx)?;
-                        return self.widened(cx)?.add(cx, &o);
+                        let (p, q) = (N::Real(*x).widened(cx)?, o.widened(cx)?);
+                        return p.add(cx, &q);
                     }
                 };
                 if (x + y).is_finite() { N::Real(x + y) } else { let (p, q) = (N::Real(*x).widened(cx)?, o.widened(cx)?); p.add(cx, &q)? }

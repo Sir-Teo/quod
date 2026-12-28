@@ -500,7 +500,8 @@ impl Int {
         }
         while b.to_u64().is_none() {
             let cost = b.bits() as u64 / 64;
-            if !go(16 + cost) {
+            // Each of the two new numbers takes two long products per digit
+            if !go(16 + 12 * cost) {
                 return None;
             }
             let down = a.bits() as usize - 62;

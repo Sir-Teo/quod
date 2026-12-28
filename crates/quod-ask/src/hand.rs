@@ -47,12 +47,30 @@ impl Help for Hand {
         Some(put(&v, &own, vars)).filter(|v| v != e)
     }
     fn points(&self, e: &Expr, vars: &[Expr]) -> Option<Points> {
+        // Something that has no value anywhere is no function
+        let known = |f: &dyn Fn(&[f64]) -> f64| [0.37, 1.73, 2.0, 5.0, -1.0].iter().any(|t| f(&vec![*t; vars.len()]).is_finite());
         if let Some(f) = quod_bridge::numeric::points(e, vars) {
-            return Some(f);
+            // E^(I x) is a formula, but none with real values
+            return (known(&*f) || !e.any(&mut |t| matches!(t.as_sym().map(|s| s.name()), Some("I" | "Complex")))).then_some(f);
         }
-        let (k, own, late) = (Mutex::new(self.kernel.lock().ok()?.fork()), fresh(vars), self.late.clone());
-        let (e, end) = (put(e, vars, &own), after(POINTS));
+        // H[w] is a sum of forty waves as soon as it is worked out
+        let quick = self.formula(e, vars).and_then(|v| quod_bridge::numeric::points(&v, vars));
+        let (mut k, own, late) = (self.kernel.lock().ok()?.fork(), fresh(vars), self.late.clone());
+        // The thousands of numbers in a solution of NDSolve get a name, or each point would go through all of them
+        let kept = std::cell::RefCell::new(vec![]);
+        let e = put(e, vars, &own).rebuild_with(&|t| (t.head_name() == Some("InterpolatingFunction")).then(|| {
+            let mut v = kept.borrow_mut();
+            let k = v.iter().position(|x| x == t).unwrap_or_else(|| { v.push(t.clone()); v.len() - 1 });
+            Expr::sym(&format!("\u{1}f{k}"))
+        }), &mut |t| t);
+        for (i, t) in kept.into_inner().into_iter().enumerate() {
+            k.answer(&Expr::call("Set", vec![Expr::sym(&format!("\u{1}f{i}")), t]), limits());
+        }
+        let (k, end) = (Mutex::new(k), after(POINTS));
         let f = move |x: &[f64]| {
+            if let Some(y) = quick.as_ref().map(|f| f(x)).filter(|y| y.is_finite()) {
+                return y;
+            }
             if end.as_ref().is_some_and(|f| f()) {
                 late.store(true, Ordering::Relaxed);
                 return f64::NAN;
@@ -65,9 +83,7 @@ impl Help for Hand {
             k.depth = quod_bridge::beside::LOOK;
             k.answer(&Expr::call("N", vec![put(&e, &own, &at)]), one).value().ok().and_then(number).unwrap_or(f64::NAN)
         };
-        // Something that has no value anywhere is no function
-        let known = [0.37, 1.73, 2.0, 5.0, -1.0].iter().any(|t| f(&vec![*t; vars.len()]).is_finite());
-        known.then(|| Arc::new(f) as Points)
+        known(&f).then(|| Arc::new(f) as Points)
     }
     fn late(&self) -> bool {
         self.late.load(Ordering::Relaxed)

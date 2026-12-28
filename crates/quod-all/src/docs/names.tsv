@@ -76,6 +76,7 @@ C	«C[1]», «C[2]» and so on are the numbers that a differential equation leav
 Cancel	Takes common factors out of a fraction.	Cancel[(x^2 - 1)/(x - 1)]	Cancel[(x^3 - x)/(x^2 + x)]
 Cases		Cases[{1, "a", 2, "b"}, _Integer]	Cases[{f[1], g[2], f[3]}, f[x_] :> x]
 Catch		Catch[Do[If[k^2 > 50, Throw[k]], {k, 100}]]
+CauchyDistribution		Median[CauchyDistribution[1, 2]]	PDF[CauchyDistribution[0, 1], x]
 Characters		Characters["quod"]
 Check		Check[1/0, "not a number"]	Check[1 + 1, "not a number"]
 CheckAbort		CheckAbort[Abort[], "stopped"]	CheckAbort[2 + 2, "stopped"]
@@ -143,6 +144,7 @@ Exp		Exp[0]	Exp[Log[5]]	N[Exp[1], 30]	D[Exp[2 x], x]
 Expand	Multiplies out all brackets.	Expand[(a + b)^3]	Expand[(x + 1) (x - 1)]	Expand[(x + y + z)^2]
 Exponent	The highest power of x in an expression.
 ExponentialDistribution		Mean[ExponentialDistribution[2]]	Probability[t > 1, Distributed[t, ExponentialDistribution[2]]]
+FRatioDistribution		Mean[FRatioDistribution[3, 10]]	N[SurvivalFunction[FRatioDistribution[2, 12], 3.89]]
 Factor	Writes a polynomial as a product.	Factor[x^2 - 5 x + 6]	Factor[x^4 - 1]	Factor[a^2 - b^2]	Factor[x^2 + 1]
 FactorInteger		FactorInteger[360]	FactorInteger[2^67 - 1]
 Factorial	«n!» is 1 times 2 times 3 and so on up to n.	Factorial[10]	50!	Factorial[1/2]
@@ -215,6 +217,7 @@ KeyValuePattern		MatchQ[<|"a" -> 1, "b" -> 2|>, KeyValuePattern[{"a" -> _}]]
 Keys		Keys[<|"a" -> 1, "b" -> 2|>]
 LCM		LCM[4, 6]	LCM[2, 3, 4, 5]
 Label	«Label[t]» is the place among statements that «Goto[t]» goes to.	k = 1; Label[again]; k = 2 k; If[k < 100, Goto[again]]; k
+LaplaceDistribution		Variance[LaplaceDistribution[0, b]]	N[CDF[LaplaceDistribution[0, 1], 2]]
 LaplaceTransform		LaplaceTransform[Exp[-a t], t, s]	LaplaceTransform[t^2, t, s]
 Last		Last[{a, b, c}]
 LastCharacters	So many characters from the end of a text.
@@ -229,6 +232,8 @@ List	«{a, b, ...}» is a list.	{1, 2, 3}	{1, 2, 3} + 10	{a, b} . {c, d}
 Listable	An attribute: f[{a, b}] is {f[a], f[b]}.	SetAttributes[f, Listable]; f[{a, b, c}]	MemberQ[Attributes[Sin], Listable]
 Locked	An attribute: the attributes can't be changed any more.	SetAttributes[f, Locked]; Attributes[f]
 Log		Log[E^3]	Log[2, 1024]	N[Log[10]]	D[Log[x], x]
+LogNormalDistribution		Mean[LogNormalDistribution[m, s]]	N[CDF[LogNormalDistribution[0, 1], 2]]
+LogisticDistribution		CDF[LogisticDistribution[0, 1], x]	Variance[LogisticDistribution[0, 1]]
 Longest		StringCases["aaab", Longest["a" ..]]
 Map		Map[f, {a, b, c}]	Map[#^2 &, {1, 2, 3}]	Sqrt /@ {1, 4, 9}
 MatchQ		MatchQ[5, _Integer]	MatchQ[{1, 2}, {_, _}]
@@ -252,6 +257,7 @@ NHoldRest	An attribute: «N» leaves the arguments after the first as they are.	
 NIntegrate		NIntegrate[Exp[-x^2], {x, 0, 1}]	NIntegrate[Sin[x]/x, {x, 1, 2}]
 NSolve		NSolve[x^3 - 2 x - 5 == 0, x]	NSolve[x^2 == 2, x]
 NValues	The definitions «N[f[...]]» of a function, as rules.	N[f[x_]] := 2.5; Length[NValues[f]]
+NegativeBinomialDistribution		Mean[NegativeBinomialDistribution[3, 1/4]]	PDF[NegativeBinomialDistribution[3, 1/2], 2]
 Nest		Nest[f, x, 3]	Nest[2 # + 1 &, 1, 5]
 NestList		NestList[2 # &, 1, 8]	NestList[Cos, 1., 4]
 NextPrime		NextPrime[100]	NextPrime[10^12]
@@ -279,6 +285,7 @@ OutputForm		OutputForm[x^2 + 1/2]
 OwnValues		x := 5; OwnValues[x]
 PadLeft	A list made longer at the front, with zeros or with what you give.
 PadRight	A list made longer at the end, with zeros or with what you give.
+ParetoDistribution		Mean[ParetoDistribution[1, 3]]	Probability[x > 2, Distributed[x, ParetoDistribution[1, 3]]]
 Pattern	«x_» stands for any expression and calls it x.	f[x_] := x^2; f[5]	{1, 2, 3} /. x_Integer :> x + 1
 PatternSequence		MatchQ[{1, 2, 3}, {PatternSequence[1, 2], _}]
 PatternTest	«p?f» matches p where f gives True.	Cases[{1, 2, 3, 4}, _?EvenQ]
@@ -307,6 +314,7 @@ Quit	«Quit[]» ends a script. A session in a page has no end.	Quit[]
 RSolve		RSolve[{a[n + 1] == 2 a[n] + 1, a[0] == 0}, a[n], n]
 RandomInteger		SeedRandom[1]; RandomInteger[{1, 6}, 10]
 Range		Range[10]	Range[2, 11, 3]	Range[0, 1, 1/4]
+RayleighDistribution		Mean[RayleighDistribution[1]]	CDF[RayleighDistribution[2], x]
 Re		Re[3 + 4 I]	Re[Exp[I Pi/3]]
 ReadProtected	An attribute: «Definition» does not show the definitions.	SetAttributes[f, ReadProtected]; Attributes[f]
 Real	The head of decimal numbers.	Head[2.5]	Cases[{1, 2.5, x}, _Real]
@@ -417,6 +425,7 @@ ValueQ	Does the name or the call have a value?	Module[{x = 5}, {ValueQ[x], Value
 Values		Values[<|"a" -> 1, "b" -> 2|>]
 Variance		Variance[{2, 4, 4, 6}]
 Verbatim		Cases[{_, 1}, Verbatim[_]]
+WeibullDistribution		Mean[WeibullDistribution[2, 1]]	N[CDF[WeibullDistribution[2, 10], 5]]
 Which		Which[2 > 3, "a", 3 > 2, "b"]	f[x_] := Which[x < 0, "below", x == 0, "zero", True, "above"]; {f[-1], f[0], f[5]}
 While		n = 100; While[EvenQ[n], n = n/2]; n
 With		With[{x = 5}, Hold[x + 1]]

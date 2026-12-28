@@ -410,6 +410,29 @@ function look() {
       await d.context().close();
     }
   });
+  await test('a day of work in the notebook: messages, solutions as curves, lines of other languages', async () => {
+    const d = await open(1100, 'light', {}, 'notebook.html');
+    await d.waitForFunction(() => !S.busy && !pumping);
+    await d.evaluate(() => { edit({ op: 'remove', ids: [...S.order] }); focusGap(0); });
+    const cell = async t => {
+      await d.keyboard.type(t[0]); await d.keyboard.insertText(t.slice(1)); await d.keyboard.press('Shift+Enter');
+      await d.waitForTimeout(100);
+      await d.waitForFunction(() => !S.busy && !pumping, null, { timeout: 90000 });
+      return d.evaluate(() => { const c = cells.get(S.order[S.order.length - 1]).data; return c.answers.map(a => a.error || (a.cards || []).map(x => x.kind).join() || a.result?.text || a.words || '').join('|'); });
+    };
+    // What is said about a function stands in cells of its own and belongs to it
+    await cell('half[x_] := If[EvenQ[x], x/2, Message[half::odd, x]; $Failed]');
+    await cell('half::odd = "`1` is odd.";');
+    same('a function with messages', await cell('half[8]'), '4');
+    await cell('half::usage = "half[x] is half of an even number.";');
+    same('no cell waits for another', await d.evaluate(() => S.order.filter(i => cells.get(i).data.status !== 'fresh').length), 0);
+    await cell('?half');
+    same('the caret goes on after ?name', await d.evaluate(() => !!document.activeElement.closest('.gap')), true);
+    await cell('s = NDSolve[{x\'\'[t] + 0.4 x\'[t] + 4 x[t] == 0, x[0] == 1, x\'[0] == 0}, x, {t, 0, 20}];');
+    same('a solution as a curve', await cell('Plot[x[t] /. s, {t, 0, 20}]'), 'plot');
+    same('Python', (await cell('import numpy as np')).includes('This line is Python'), true);
+    await d.context().close();
+  });
   for (const theme of ['light', 'dark']) await test(`marks, sources and credits, ${theme}`, async () => {
     for (const width of [360, 1280]) {
       const c = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: theme }), s = await c.newPage();

@@ -14,7 +14,7 @@
 //! The session never calls the engine itself. It hands out one request at a time
 //! (`next_action`) and takes the answer back (`reply`), which suits an engine in another thread;
 //! `run_with` is the same loop for an engine at hand.
-use crate::analyse::{analyse, asks, Analysis, Names, Reader};
+use crate::analyse::{analyse, asks, side_of, Analysis, Names, Reader};
 use crate::code::{self, as_ref, Control, Ref, Statement};
 use crate::guard::{self, Variable};
 use crate::json::Json;
@@ -473,6 +473,12 @@ impl Session {
                 }
             }
         }
+        let mut about: BTreeMap<&str, Vec<&'static str>> = BTreeMap::new();
+        for &n in setters.keys() {
+            if let Some(f) = side_of(n) {
+                about.entry(f).or_default().push(n);
+            }
+        }
         // Names a cell needs: what it reads now, and what the functions it uses read in turn.
         let mut deps: Vec<Vec<usize>> = vec![];
         let mut calls: Vec<(usize, &'static str, &'static str)> = vec![];
@@ -486,11 +492,14 @@ impl Session {
                 // Functions defined here and used here
                 if a.statements.len() > 1 {
                     need.extend(&d.later);
+                    need.extend(about.get(d.name).into_iter().flatten());
                 }
             }
             let mut todo: Vec<&'static str> = need.iter().copied().collect();
             let mut on = BTreeSet::new();
             while let Some(s) = todo.pop() {
+                // The options and messages of f belong to f
+                todo.extend(about.get(s).into_iter().flatten().filter(|n| need.insert(n)));
                 for &(j, _, _) in setters.get(s).into_iter().flatten().filter(|x| x.0 != k) {
                     on.insert(j);
                     for d in info[j].defs.iter().filter(|d| d.name == s) {
@@ -531,6 +540,7 @@ impl Session {
             }
         }
         const WAY_OUT: &str = "Rename one, put both in one cell, or switch the notebook to Mathematica order.";
+        const NO_NAME: &str = "Put both in one cell, or switch the notebook to Mathematica order.";
         for (name, v) in &setters {
             let cells: BTreeSet<usize> = v.iter().map(|x| x.0).collect();
             if cells.len() < 2 {
@@ -550,7 +560,7 @@ impl Session {
                     (_, Some(f)) => format!("{name} is set here and changed by using {f} in {}", self.who(*other)),
                     _ => format!("{name} is set here and also in {}", self.who(*other)),
                 };
-                problems[k].get_or_insert(format!("{how}, so results would depend on the order of running. {WAY_OUT}"));
+                problems[k].get_or_insert(format!("{how}, so results would depend on the order of running. {}", if name.starts_with('$') || side_of(name).is_some() { NO_NAME } else { WAY_OUT }));
             }
         }
         // Order the cells; what is left over lies on a cycle or behind one.
@@ -1292,7 +1302,12 @@ impl Session {
                 self.loaded.remove(&id);
             }
         }
-        self.quiet.push_back(Action::Ask { cell: String::new(), text: format!("Clear[{}]", names.join(",")) });
+        let (sides, own): (Vec<&str>, Vec<&str>) = names.into_iter().partition(|n| side_of(n).is_some());
+        let mut text: Vec<String> = sides.iter().map(|n| if n.contains("::") { format!("{n}=.") } else { format!("{n}={{}}") }).collect();
+        if !own.is_empty() {
+            text.push(format!("Clear[{}]", own.join(",")));
+        }
+        self.quiet.push_back(Action::Ask { cell: String::new(), text: text.join(";") });
     }
     fn refuse(&mut self, k: usize, m: String) {
         let c = &mut self.nb.cells[k];

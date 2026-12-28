@@ -167,6 +167,10 @@ pub fn statements(src: &str) -> Result<Vec<Statement>, CodeError> {
         let pos = src.lines().take(k).map(|l| l.chars().count() + 1).sum();
         return Err(CodeError { msg: "A version control program joined two versions here. Keep one side of <<<<<<< ... >>>>>>>".into(), pos });
     }
+    if let Some((k, why)) = quod_expr::foreign(src) {
+        let pos = src.lines().take(k).map(|l| l.chars().count() + 1).sum();
+        return Err(CodeError { msg: why.into(), pos });
+    }
     // The parser takes 5!! for (5!)!, where Mathematica means 5*3*1
     let mut double = None;
     scan(&cs, |i, c, inert| {
