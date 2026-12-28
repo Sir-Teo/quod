@@ -23,32 +23,58 @@ fn read(all: Vec<&'static Area>) -> System {
 fn everything() -> System {
     read(with_samples())
 }
-fn sound(s: &System) {
+fn names(s: &System) -> Vec<&'static str> {
+    s.reader.table.areas.iter().map(|a| a.name).collect()
+}
+/// Each calculation has its seconds for itself, whatever else the machine does.
+fn clock() {
+    quod_num::work::set_clock(quod_num::Busy::seconds);
+}
+fn sound(s: &System, least: usize) {
+    clock();
     assert_eq!(s.left_out, vec![]);
-    let r = gate::check(s, "");
-    assert_eq!(r.faults, Vec::<String>::new());
-    assert!(r.checks > 2500, "{}", r.checks);
+    let all = gate::check_all(s, &names(s));
+    // To see from one time to the next that nothing is left out: -- --nocapture
+    all.iter().for_each(|(n, r)| println!("{n}\t{}", r.checks));
+    assert_eq!(all.iter().flat_map(|a| &a.1.faults).collect::<Vec<_>>(), Vec::<&String>::new());
+    let checks: usize = all.iter().map(|a| a.1.checks).sum();
+    assert!(checks > least, "{checks}");
 }
 #[test]
 fn every_area_is_sound() {
     assert_eq!(quod_all::system().left_out, vec![]);
     // What waits for a reader from the field refuses, so it is tried as if it had been read
-    sound(&quod_all::trial());
+    sound(&quod_all::trial(), 500_000);
 }
 #[test]
 fn the_samples_are_sound() {
-    sound(&everything());
+    sound(&everything(), 2500);
 }
+/// Wrong answers are planted in each of these areas, and somebody notices each one. Gives the names of the areas where some
+/// could be planted.
+fn bites(s: &System, areas: &[&str]) -> Vec<String> {
+    clock();
+    let all = gate::teeth_all(s, areas);
+    all.iter().for_each(|(n, (_, tried))| println!("{n}\t{tried} planted"));
+    assert_eq!(all.iter().flat_map(|a| &a.1.0).collect::<Vec<_>>(), Vec::<&String>::new());
+    all.into_iter().filter(|a| a.1.1 > 0).map(|a| a.0).collect()
+}
+/// The areas of the program beside each other, as it is delivered: with the samples, six of them would have to stay out.
 #[test]
 fn a_wrong_answer_would_be_noticed() {
-    let s = everything();
-    for a in &s.reader.table.areas {
-        assert_eq!(gate::teeth(&s, a.name).0, Vec::<String>::new());
-    }
+    let s = read(quod_all::AREAS.to_vec());
+    assert_eq!(s.left_out, vec![]);
+    let tried = bites(&s, &names(&s));
+    // Tables of facts, and what the kernel works out: there is nothing of the area in which a wrong answer could be planted
+    let own = |a: &Area| a.all().any(|e| matches!(e.body, quod_area::Body::Code(..) | quod_area::Body::Search(..) | quod_area::Body::Means(_) | quod_area::Body::Relation(_) | quod_area::Body::System(..)));
+    let forgotten: Vec<_> = quod_all::AREAS.iter().filter(|a| own(a) && !tried.iter().any(|t| t == a.name)).map(|a| a.name).collect();
+    assert_eq!(forgotten, Vec::<&str>::new());
+    assert!(tried.len() > 60, "{}", tried.len());
 }
 #[test]
-fn a_wrong_figure_would_be_noticed() {
-    assert_eq!(gate::teeth(&read(quod_all::AREAS.to_vec()), "figures").0, Vec::<String>::new());
+fn a_wrong_answer_of_a_sample_would_be_noticed() {
+    let own: Vec<&str> = SAMPLES.iter().map(|a| a.name).collect();
+    assert_eq!(bites(&everything(), &own), own);
 }
 #[test]
 fn no_folder_is_forgotten() {

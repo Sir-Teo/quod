@@ -60,12 +60,36 @@ pub fn each<T: Sync, R: Send>(all: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
 }
 /// `only`: the name of an area, or nothing for all of them.
 pub fn check(s: &System, only: &str) -> Report {
+    area(s, only, true)
+}
+/// The areas of these names, on all cores, the largest first so that nobody waits for it in the end. What is wrong with the
+/// table and not with one of them stands in a last report without a name.
+pub fn check_all(s: &System, areas: &[&str]) -> Vec<(String, Report)> {
+    let mut v = by_size(s, areas, |n| area(s, n, false));
+    if let Some(b) = s.reader.table.check().and_then(|_| s.reader.check()).err() {
+        v.push((String::new(), Report { faults: vec![format!("{}: {}", b.area, b.text)], checks: 1, ..Report::default() }));
+    }
+    v
+}
+/// `teeth` for the areas of these names, on all cores.
+pub fn teeth_all(s: &System, areas: &[&str]) -> Vec<(String, (Vec<String>, usize))> {
+    by_size(s, areas, |n| teeth(s, n))
+}
+fn by_size<R: Send>(s: &System, areas: &[&str], f: impl Fn(&str) -> R + Sync) -> Vec<(String, R)> {
+    let t = &s.reader.table;
+    let mut order: Vec<usize> = (0..areas.len()).collect();
+    order.sort_by_key(|k| std::cmp::Reverse(t.of_area(areas[*k]).map(|k| t.at(k).entry.examples.len() + 1).sum::<usize>()));
+    let mut v: Vec<_> = order.iter().copied().zip(each(&order, |k| f(areas[*k]))).collect();
+    v.sort_by_key(|x| x.0);
+    v.into_iter().map(|(k, r)| (areas[k].to_string(), r)).collect()
+}
+fn area(s: &System, only: &str, table: bool) -> Report {
     let mut g = Gate { s, registry: s.registry.clone(), report: Report::default(), few: vec![] };
     for (area, why) in s.left_out.iter().filter(|l| only.is_empty() || l.0 == only) {
         g.check(false, || format!("{area} is left out of the program: {why}"));
     }
     let t = &s.reader.table;
-    if let Some(b) = t.check().and_then(|_| s.reader.check()).err().filter(|b| only.is_empty() || b.area == only) {
+    if let Some(b) = Some(()).filter(|_| table).and_then(|_| t.check().and_then(|_| s.reader.check()).err()).filter(|b| only.is_empty() || b.area == only) {
         g.check(false, || format!("{}: {}", b.area, b.text));
     }
     for (k, row) in t.kinds.iter().enumerate().filter(|(_, r)| only.is_empty() || r.area == only) {
@@ -102,14 +126,14 @@ pub fn teeth(s: &System, only: &str) -> (Vec<String>, usize) {
             let c = changed.clone();
             let how = Arc::new(move |args: &[Expr], v: &Expr| {
                 let w = wrong(args, v);
-                c.fetch_or(w != *v, std::sync::atomic::Ordering::Relaxed);
+                c.fetch_or(w != *v, Relaxed);
                 w
             });
             let Ok(registry) = link::registry(&t, s.world.clone(), Some(Arc::new(Tamper { form: k, how }))) else { continue };
             let mut g = Gate { s, registry, report: Report::default(), few: vec![] };
             g.examples(&t, t.areas.iter().find(|a| a.name == only).expect("an area"), f.entry);
             g.laws(&t, f);
-            if changed.load(std::sync::atomic::Ordering::Relaxed) {
+            if changed.load(Relaxed) {
                 tried += 1;
                 planted = true;
                 if g.report.faults.is_empty() {
