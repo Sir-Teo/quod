@@ -36,6 +36,7 @@ area-feedback = { path = "../../areas/feedback" }
 area-figures = { path = "../../areas/figures" }
 area-files = { path = "../../areas/files" }
 area-fits = { path = "../../areas/fits" }
+area-fixed = { path = "../../areas/fixed" }
 area-fluids = { path = "../../areas/fluids" }
 area-food = { path = "../../areas/food" }
 area-formats = { path = "../../areas/formats" }
@@ -49,6 +50,7 @@ area-ideals = { path = "../../areas/ideals" }
 area-images = { path = "../../areas/images" }
 area-layout = { path = "../../areas/layout" }
 area-lessons = { path = "../../areas/lessons" }
+area-links = { path = "../../areas/links" }
 area-lists = { path = "../../areas/lists" }
 area-logic = { path = "../../areas/logic" }
 area-machines = { path = "../../areas/machines" }

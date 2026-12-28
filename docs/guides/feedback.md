@@ -105,6 +105,8 @@ StateFeedbackGains[StateSpaceModel[{{0, 1}, {0, 0}}, {{0}, {1}}, {{1, 0}}], {-2,
 
 A model in steps that is stable does not prove that the plant is so between the steps.
 
+What becomes of a controller when a small processor rounds its numbers is in [Fixed-point numbers](guide:fixed).
+
 ## Not there yet
 
 - Dead time, and systems with several inputs or outputs.

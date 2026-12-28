@@ -253,6 +253,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-fixed"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-fluids"
 version = "0.1.0"
 dependencies = [
@@ -363,6 +372,15 @@ dependencies = [
 
 [[package]]
 name = "area-lessons"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "area-links"
 version = "0.1.0"
 dependencies = [
  "quod-area",
@@ -817,6 +835,7 @@ dependencies = [
  "area-figures",
  "area-files",
  "area-fits",
+ "area-fixed",
  "area-fluids",
  "area-food",
  "area-formats",
@@ -830,6 +849,7 @@ dependencies = [
  "area-images",
  "area-layout",
  "area-lessons",
+ "area-links",
  "area-lists",
  "area-logic",
  "area-machines",

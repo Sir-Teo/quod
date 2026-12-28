@@ -61,7 +61,9 @@ electricity
 circuits
 waves
 signals
+fixed
 feedback
+links
 machines
 nuclei
 chemistry

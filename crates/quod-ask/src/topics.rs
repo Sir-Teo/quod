@@ -356,27 +356,6 @@ fn answer(p: &Topic, given: &[Given], words: &[String], target: Option<&str>) ->
     Some(Ok(said.into_iter().fold(f, |f, s| f.as_usual(s))))
 }
 
-// ---------- decibels ----------
-/// 20 dB as a ratio, and a ratio in dB
-fn decibels(t: &str) -> Reply {
-    let ten = Expr::from(10i64);
-    if let Some(f) = try_fit(t, &["(what) (is) (convert) * db (as|in|to|into) (a) (power) (ratio)", "(what) (is) (convert) * db (as|in|to|into) (a) amplitude|voltage|field ratio", "(what) (is) (convert) * decibels|decibel (as|in|to|into) (a) (power|amplitude|voltage) (ratio)"], |c| {
-        let n = constant(c[0]).filter(crate::school::is_number)?;
-        let field = has_word(t, &["amplitude", "voltage", "field"]);
-        let ratio = |k: i64| neat(&Expr::call("Power", vec![ten.clone(), div(&undecimal(&n), &Expr::from(k))]));
-        let (v, w) = if field { (ratio(20), ratio(10)) } else { (ratio(10), ratio(20)) };
-        let (a, b) = if field { ("amplitude", "power") } else { ("power", "amplitude") };
-        let f = Found::exact(P, format!("{} dB as a ratio of {a}", c[0]), "Ratio", &v, "The definition of the decibel, worked out exactly");
-        Some(f.as_usual(format!("The ratio of two {}", if field { "amplitudes, such as voltages" } else { "powers" })).rows("properties", "Also", vec![Row::new(format!("As a ratio of {b}"), &w, Grade::EXACT)]).steps(vec![Step::new("The definition", format!("10^({}/{})", c[0], if field { 20 } else { 10 }))]))
-    }) {
-        return Some(Ok(f));
-    }
-    try_fit(t, &["(what) (is) (convert) (a) power ratio (of) * (as|in|to|into) db|decibels|decibel", "(what) (is) (convert) (a) (power) (ratio) (of) * in|to|into db|decibels|decibel"], |c| {
-        let n = undecimal(&constant(c[0]).filter(is_positive)?);
-        let v = neat(&mul(&ten, &Expr::call("Log", vec![ten.clone(), n])));
-        Some(Ok(Found::exact(P, format!("a power ratio of {} in dB", c[0]), "Level", &v, "Ten times the logarithm to base 10 of the ratio").unit("dB")))
-    })
-}
 /// Acids and bases that give away only a part of their hydrogen: name, formula, base, constant as a decimal and as shown
 const WEAK: &[(&str, &str, bool, &str, &str)] = &[
     ("acetic acid|ethanoic acid|ch3cooh|hc2h3o2", "acetic acid", false, "0.000018", "1.8 × 10^-5"), ("formic acid|methanoic acid|hcooh", "formic acid", false, "0.00018", "1.8 × 10^-4"),
@@ -480,7 +459,7 @@ fn molarity(t: &str) -> Reply {
     })
 }
 pub fn read(t: &str) -> Reply {
-    if let Some(r) = molarity(t).or_else(|| decibels(t)).or_else(|| weak(t)).or_else(|| dilution(t)).or_else(|| burning(t)) {
+    if let Some(r) = molarity(t).or_else(|| weak(t)).or_else(|| dilution(t)).or_else(|| burning(t)) {
         return Some(r);
     }
     if !t.chars().any(char::is_alphabetic) {
@@ -532,7 +511,6 @@ mod tests {
         for (q, a) in [
             ("time dilation factor at 0.8c", "≈ 1.6666667"),
             ("projectile launched at 20 m/s at 45 degrees range", "≈ 40.788649 m"),
-            ("20 dB as a power ratio", "100"),
             ("sharpe ratio return 12% risk free 3% volatility 18%", "0.5"),
             ("10 kN over 25 mm^2 in MPa", "400 MPa"),
             ("nernst equation E0 = 1.10 V, n = 2, Q = 100 at 25 C", "≈ 1.0408407 V"),

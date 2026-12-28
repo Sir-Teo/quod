@@ -333,8 +333,6 @@ const MEANT: &[(&str, &str)] = &[
     ("scale|convert|adapt|change (a|the|my) recipe for # (people|persons|servings) with|of|that (has|uses|needs|takes) * to|for # (people|persons|servings)", "scale recipe for $1 people to $3 people: $2"),
     ("(what) (is) (the) each interior angle (of|in) *", "interior angle of $1"),
     ("what does unicode (character) # mean", "unicode $1"),
-    // The electricians read the 3 of "power ratio of 3 dB" as the ratio
-    ("(what) (is) (the) power ratio (of|for) # db|decibel|decibels", "10^($1/10)"),
     // "5 more than 3" is 8, but "is 5 more than 3" asks which is larger
     ("is # more|greater than #", "is $1 greater than $2"),
     ("is # less than #", "is $2 greater than $1"),
