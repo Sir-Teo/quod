@@ -451,24 +451,17 @@ fn back(a: &Side, b: &Side, n: &str) -> Option<Heard> {
 }
 
 // ---------- a guess is no grade ----------
-thread_local! {
-    /// The words that a wording left out, beside the question that it made
-    static LEFT: std::cell::RefCell<Vec<(String, String)>> = const { std::cell::RefCell::new(vec![]) };
-}
 const UNUSED: &str = "Not used in the answer: ";
-/// The question `made` from a sentence has no place for these words of it.
-pub(crate) fn leave(made: &str, words: &[&str]) {
-    LEFT.with(|l| {
-        let mut l = l.borrow_mut();
-        // A page asks in many wordings, and only the last ones matter
-        if l.len() > 500 { l.clear() }
-        l.retain(|x| x.0 != made);
-        if !words.is_empty() { l.push((made.into(), words.iter().map(|w| format!("\"{w}\"")).collect::<Vec<_>>().join(", "))) }
-    })
-}
-/// The sentence for the page about what the question `made` leaves out.
-pub fn left(made: &str) -> Option<String> {
-    LEFT.with(|l| l.borrow().iter().find(|x| x.0 == made).map(|x| format!("{UNUSED}{}", x.1)))
+/// The sentence for the page about the words of `from` for which the question `made` from it has no place.
+pub fn left(from: &str, made: &str) -> Option<String> {
+    let words = |t: &str| -> Option<Vec<String>> {
+        let v: Vec<Vec<String>> = crate::said::ways(t, made).into_iter().chain(crate::late::ways(t, made)).collect();
+        // Where one wording has a place for all of them, nothing was left out
+        v.iter().find(|w| w.is_empty()).or(v.first()).cloned()
+    };
+    let near = [crate::plainly::polite(from), from].into_iter().find_map(words);
+    let w = near.or_else(|| crate::plainly::others(from).iter().find_map(|t| words(t))).filter(|w| !w.is_empty())?;
+    Some(format!("{UNUSED}{}", w.iter().map(|w| format!("\"{w}\"")).collect::<Vec<_>>().join(", ")))
 }
 /// The grade is about the arithmetic. Where a word was replaced by another one or not used at all, nobody knows whether this was the
 /// question, so the answer stays without a grade and the page says why.

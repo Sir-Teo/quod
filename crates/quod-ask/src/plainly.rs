@@ -52,7 +52,7 @@ fn unit_word(w: &str) -> bool {
     unit::unit(w.trim_end_matches(',')).is_some()
 }
 /// Without the words of politeness around it.
-fn polite(t: &str) -> &str {
+pub(crate) fn polite(t: &str) -> &str {
     let mut t = t.trim();
     loop {
         let was = t;

@@ -200,14 +200,14 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool
         return (Asked::done(Page { problem: Some(Problem { message: m, word: None, nearest: vec![] }), ..Page::of(text) }), By::Before);
     }
     // What would be read, but not as it is meant
-    let turned = quod_ask::turned(text).map(|(q, n)| { let left = quod_ask::left(&q); (q, n.into_iter().chain(left).collect::<Vec<_>>()) });
+    let turned = quod_ask::turned(text).map(|(q, n)| { let left = quod_ask::left(text, &q); (q, n.into_iter().chain(left).collect::<Vec<_>>()) });
     let (mut a, mut by) = first(s, turned.as_ref().map_or(text, |t| &t.0), cx, brain);
     // What was said in other words may itself be a thing that is said in other words
     if a.page.problem.as_ref().is_some_and(|p| unread(&p.message)) {
-        if let Some((q, more)) = turned.as_ref().and_then(|t| quod_ask::turned(&t.0)) {
+        if let Some((from, (q, more))) = turned.as_ref().and_then(|t| Some((&t.0, quod_ask::turned(&t.0)?))) {
             let mut x = first(s, &q, cx, brain);
             if x.0.page.problem.is_none() {
-                more.into_iter().chain(quod_ask::left(&q)).for_each(|n| x.0.page.reading.conventions.push(n));
+                more.into_iter().chain(quod_ask::left(from, &q)).for_each(|n| x.0.page.reading.conventions.push(n));
                 (a, by) = x;
             }
         }
@@ -283,7 +283,7 @@ fn later(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> Option<
         }
         x.0.page.query = text.trim().into();
         let own = &mut x.0.page.reading.conventions;
-        said.into_iter().chain(quod_ask::left(&q)).chain(turned.into_iter().flat_map(|(t, n)| { let left = quod_ask::left(&t); n.into_iter().chain(left) })).for_each(|n| if !own.contains(&n) { own.push(n) });
+        said.into_iter().chain(quod_ask::left(text, &q)).chain(turned.into_iter().flat_map(|(t, n)| { let left = quod_ask::left(&q, &t); n.into_iter().chain(left) })).for_each(|n| if !own.contains(&n) { own.push(n) });
         Some(x)
     })
 }
@@ -392,12 +392,12 @@ fn reworded(s: &System, text: &str, ask: &dyn Fn(&str) -> page::Page, cx: &Conte
         let p = ask(t);
         if answered(&p) {
             let mut page = Page { query: text.trim().into(), ..with_files(s, &p, show(s, &p)) };
-            page.reading.conventions.extend(quod_ask::left(t));
+            page.reading.conventions.extend(quod_ask::left(text, t));
             return Some((Asked::done(page), By::Areas));
         }
         let mut old = quod_ask::understood(t, cx, brain).filter(|a| a.page.answer.as_ref().is_some_and(|a| !a.lines.is_empty()))?;
         old.page.query = text.trim().into();
-        old.page.reading.conventions.extend(quod_ask::left(t));
+        old.page.reading.conventions.extend(quod_ask::left(text, t));
         Some((old, By::Before))
     })
 }

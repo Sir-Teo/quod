@@ -894,9 +894,12 @@ pub fn hint(t: &str) -> Option<&'static str> {
     HINTS.iter().find(|(p, _)| !fits(t, p).is_empty()).map(|h| h.1)
 }
 fn filled(to: &str, c: &[&str]) -> String {
-    let q = c.iter().enumerate().fold(to.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_end_matches(['.', ',']))).replace("%%", "%");
-    crate::roles::leave(&q, &unused(to, c));
-    q
+    c.iter().enumerate().fold(to.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_end_matches(['.', ',']))).replace("%%", "%")
+}
+/// For every wording that makes the question `made` from `t`: the words that it has no place for.
+pub(crate) fn ways(t: &str, made: &str) -> Vec<Vec<String>> {
+    let rows = SAID.iter().chain(MEANT).chain(CLAIMS).filter(|r| made.starts_with(r.1.split(['$', '%']).next().unwrap_or("")));
+    rows.flat_map(|(p, to)| fits(t, p).into_iter().filter(|c| filled(to, c) == made).map(|c| unused(to, &c).into_iter().map(String::from).collect()).collect::<Vec<_>>()).collect()
 }
 /// What a pattern took from a sentence and has no place for in the question.
 pub(crate) fn unused<'a>(to: &str, c: &[&'a str]) -> Vec<&'a str> {
