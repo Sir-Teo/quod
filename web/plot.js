@@ -34,10 +34,12 @@ margin:0;background:var(--qbg);color:var(--qink);font:14px/1.45 var(--ui,system-
 .qp-tip i{flex:none;width:12px;height:3px;border-radius:2px;background:var(--c)}
 .qp-tip b{font-weight:600}
 .qp-tip span{color:var(--qdim)}
-.qp-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 0}
-.qp-bar button,.qp-bar summary{font:inherit;font-size:13px;color:var(--qink);background:none;border:1px solid var(--qgrid);border-radius:4px;min-width:34px;height:32px;padding:0 10px;cursor:pointer}
-.qp-bar button:hover{border-color:var(--qaxis)}
-.qp-bar button:disabled{color:var(--qdim);cursor:default;opacity:.6}
+.qp-bar{display:flex;flex-wrap:wrap;gap:2px;align-items:center;margin:6px 0 0 -8px}
+.qp-bar button,.qp-bar summary{font:inherit;font-size:14px;color:var(--qdim);background:none;border:0;border-radius:6px;min-width:36px;height:34px;padding:0 10px;cursor:pointer}
+.qp-bar button:hover{color:var(--qink);background:color-mix(in srgb,var(--qink) 7%,transparent)}
+.qp-bar button:disabled{visibility:hidden}
+.qp-bar .last{order:1}
+@media (pointer:coarse){.qp-bar button{min-width:44px;height:44px}}
 .qp-controls{display:grid;gap:8px;margin:10px 0 0;max-width:460px}
 .qp-controls label{display:grid;grid-template-columns:minmax(2.5em,auto) 1fr 4.5em;gap:12px;align-items:center}
 .qp-controls input[type=range]{width:100%;min-height:24px;margin:0;accent-color:var(--q0)}
@@ -271,6 +273,7 @@ function plane(host, first, opts) {
   const title = el('div', { className: 'qp-title' }), legend = el('div', { className: 'qp-legend' });
   const btn = (text, label, f) => { const b = el('button', { type: 'button', textContent: text, title: label }); b.setAttribute('aria-label', label); b.addEventListener('click', f); return b; };
   const back = btn('Reset', 'Reset the view', () => go(home));
+  back.className = 'last'; // it comes and goes, and nothing else moves for it
   const moves = [btn('+', 'Zoom in', () => zoom(0.6)), btn('−', 'Zoom out', () => zoom(1 / 0.6)), back];
   const bar = el('div', { className: 'qp-bar' }, ...moves, btn('Save image', 'Save as a PNG image', save));
   let stat = el('div'), points = el('details'), ctl = null, tabled = false;
