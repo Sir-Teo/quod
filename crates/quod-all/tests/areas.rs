@@ -30,10 +30,10 @@ fn names(s: &System) -> Vec<&'static str> {
 fn clock() {
     quod_num::work::set_clock(quod_num::Busy::seconds);
 }
-fn sound(s: &System, least: usize) {
+fn sound(s: &System, areas: &[&str], least: usize) {
     clock();
     assert_eq!(s.left_out, vec![]);
-    let all = gate::check_all(s, &names(s));
+    let all = gate::check_all(s, areas);
     // To see from one time to the next that nothing is left out: -- --nocapture
     all.iter().for_each(|(n, r)| println!("{n}\t{}", r.checks));
     assert_eq!(all.iter().flat_map(|a| &a.1.faults).collect::<Vec<_>>(), Vec::<&String>::new());
@@ -44,11 +44,13 @@ fn sound(s: &System, least: usize) {
 fn every_area_is_sound() {
     assert_eq!(quod_all::system().left_out, vec![]);
     // What waits for a reader from the field refuses, so it is tried as if it had been read
-    sound(&quod_all::trial(), 500_000);
+    let s = quod_all::trial();
+    sound(&s, &names(&s), 500_000);
 }
+/// Only the five: the others were looked at above, and that they stand beside these changes nothing about them.
 #[test]
 fn the_samples_are_sound() {
-    sound(&everything(), 2500);
+    sound(&everything(), &SAMPLES.iter().map(|a| a.name).collect::<Vec<_>>(), 2200);
 }
 /// Wrong answers are planted in each of these areas, and somebody notices each one. Gives the names of the areas where some
 /// could be planted.
