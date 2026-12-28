@@ -685,7 +685,8 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
         // In 1970 is a year, and no amount of anything
         if prev == "in" && f.u.is_empty() && f.kind == Kind::Amount && f.v >= Rat::from(1500) && f.v < Rat::from(2200) { return None }
         // A number alone behind "costs" or "for" is an amount of money, and behind "for" after an amount of money so many of the things
-        if f.kind == Kind::Amount && f.u.keys().all(|n| f.u[n] < 0) {
+        // A pack of 20 holds 20
+        if f.kind == Kind::Amount && f.u.keys().all(|n| f.u[n] < 0) && !(prev == "of" && k > 1 && is_in(w(k - 2), HOLDER)) {
             let coins = is_in(verb, COST) && (k > at || prev == "for" || prev == "at") || is_in(prev, "at for") && (next == "each" || out.last().is_some_and(|p| p.is_amount()) || names.iter().any(|n| n.0 + 1 == k)) || has("price fee entry admission costs worth salary wage rent income budget") || told.iter().chain(&out).any(|p| p.u.contains_key("$") && p.unit.is_none() && p.verb == verb) || is_in(prev, "plus") && told.iter().any(|p| p.u.contains_key("$"));
             let wage = f.u.len() == 1 && (f.u.contains_key("s") || f.u.contains_key("month")) && is_in(verb, "get receive make");
             if coins || wage { f.u = join(&f.u, &money, 1) }

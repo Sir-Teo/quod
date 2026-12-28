@@ -40,12 +40,23 @@ impl Show<'_> {
     pub fn pair(&self, v: &Rat, u: &Units, ask: bool) -> (Rat, String) {
         if u.is_empty() { return (v.clone(), String::new()) }
         // From a hundred cents on it is the money they are cents of, whatever that is called
-        if let Some(x) = self.unit(u, ask).filter(|x| !(u.get("$") == Some(&1) && u.len() == 1 && x.size < Rat::one() && v.abs() >= Rat::one())) {
+        if let Some(x) = self.unit(u, ask).filter(|x| !(u.get("$") == Some(&1) && u.len() == 1 && x.size < Rat::one() && v.abs() >= Rat::one() && self.0.facts.iter().any(|f| f.u.contains_key("$") && f.unit.as_ref().is_none_or(|x| x.size.is_one())))) {
             let v = v / &x.size;
             let name = if v.is_one() { match &*x.name { "hours" => "hour", "minutes" => "minute", "seconds" => "second", "days" => "day", "weeks" => "week", "months" => "month", "years" => "year", n => n }.to_string() } else { x.name.clone() };
             return (v, name);
         }
         match thing(u) { Some("$") | None => (v.clone(), String::new()), Some(n) => (v.clone(), if v.is_one() { n.into() } else { many(n) }) }
+    }
+    /// An amount times or divided by what a fact says, in the numbers that were typed: 30 × 15 cigarettes for 15 a day
+    fn by(&self, v: &Rat, u: &Units, f: &Fact, over: bool) -> String {
+        if let Some((b, w)) = &f.link {
+            let (a, c) = if over { (self.text(&f.v, &f.u), self.text(b, w)) } else { (self.text(b, w), self.text(&f.v, &f.u)) };
+            return if !over && b.is_one() && thing(w).is_some() { format!("{} × {c}", num(v)) } else { format!("{} / {a} × {c}", self.text(v, u)) };
+        }
+        let up: Units = f.u.iter().filter(|x| *x.1 > 0).map(|(a, b)| (a.clone(), *b)).collect();
+        let down: Units = f.u.iter().filter(|x| *x.1 < 0).map(|(a, b)| (a.clone(), -*b)).collect();
+        let size = f.per.as_ref().filter(|p| p.u == down).map(|p| p.size.clone()).or_else(|| self.unit(&down, false).map(|x| x.size)).unwrap_or(Rat::one());
+        if over { format!("{} / {}", self.text(v, u), self.text(&(&f.v * &size), &up)) } else { format!("{} × {}", num(&(v / &size)), self.text(&(&f.v * &size), &up)) }
     }
     pub fn text(&self, v: &Rat, u: &Units) -> String {
         let (v, n) = self.pair(v, u, false);
@@ -150,26 +161,30 @@ pub fn chain(s: &Story) -> Option<Out> {
             for (k, r) in self.r.iter().enumerate().filter(|(k, _)| used >> k & 1 == 0) {
                 let timed = self.wanted.contains(&one("time"));
                 let per = r.amount.as_ref().is_some_and(|(_, w)| (w.contains_key("s") || w.contains_key("month")) && self.wanted.contains(&join(&u, w, -1)));
-                let mut to = |x: Rat, w: Units, sign: &str, by: &Rat, unit: &Units, round: i32| {
+                let show = Show(self.show.0);
+                let start = show.text(&v, &u);
+                let part = |x: &Rat, w: &Units| show.text(x, w);
+                let fact = &self.facts[k];
+                let how = |over: bool| if let (Some(n), None) = (&fact.soft, &fact.link) { if over { format!("{} / {}", start, show.text(&fact.v, &fact.u)) } else { format!("{} × {}", if u.contains_key(n) { num(&v) } else { start.clone() }, show.text(&fact.v, &fact.u)) } } else { show.by(&v, &u, fact, over) };
+                let mut to = |x: Rat, w: Units, how: String, round: i32| {
                     let mut st = steps.to_vec();
-                    let (what, side) = if by.is_int() && unit.values().any(|k| *k < 0) || unit.is_empty() { (num(by), "") } else { (self.show.text(by, unit), "") };
-                    st.push((self.facts[k].said.clone(), format!("{} {sign} {what}{side} = {}", self.show.text(&v, &u), self.show.text(&x, &w))));
+                    st.push((self.facts[k].said.clone(), format!("{how} = {}", self.show.text(&x, &w))));
                     self.go(x, w, used | 1 << k, &st, round);
                 };
-                if r.times { let a = r.amount.as_ref().unwrap(); to(&v * &a.0, u.clone(), "×", &a.0, &a.1, round); continue }
+                if r.times { let a = r.amount.as_ref().unwrap(); to(&v * &a.0, u.clone(), format!("{} × {}", start, num(&a.0)), round); continue }
                 // So much for each person and day: the days after the people
-                if let (None, Some((x, w))) = (&r.rate, &r.amount) { if per { to(&v / x, join(&u, w, -1), "/", x, w, round) } else if !w.is_empty() && w.iter().all(|(n, k)| u.get(n).is_some_and(|a| *a <= -*k)) { to(&v * x, join(&u, w, 1), "×", x, w, round) } continue }
+                if let (None, Some((x, w))) = (&r.rate, &r.amount) { if per { to(&v / x, join(&u, w, -1), format!("{start} / {}", part(x, w)), round) } else if !w.is_empty() && w.iter().all(|(n, k)| u.get(n).is_some_and(|a| *a <= -*k)) { to(&v * x, join(&u, w, 1), format!("{start} × {}", part(x, w)), round) } continue }
                 let Some((x, w)) = &r.rate else { continue };
                 if w.contains_key("a day") {
                     // Hours a day turn weeks into hours of work, and hours of work into weeks
-                    if u == one("s") { if larger { to(&v / x, u.clone(), "/", x, w, round) } else { to(&v * x, u.clone(), "×", x, w, round) } }
+                    if u == one("s") { if larger { to(&v / x, u.clone(), format!("{start} / {} of a day", num(x)), round) } else { to(&v * x, u.clone(), format!("{start} × {} of a day", num(x)), round) } }
                     continue;
                 }
                 let fit = |a: Units| { let mut a = a; if !timed { a.remove("time"); } a };
                 let (up, down): (Vec<_>, Vec<_>) = w.iter().partition(|x| *x.1 > 0);
                 // A rate stands for what it is a rate of: 3 euros for each kilo turns kilos into euros
-                if down.iter().any(|(n, k)| u.get(*n).is_some_and(|a| a >= &-**k)) || w.contains_key("time") && u.get("s") == Some(&1) { to(&v * x, fit(join(&u, w, 1)), "×", x, w, 0); }
-                else if up.iter().all(|(n, k)| u.get(*n).is_some_and(|a| a >= *k)) { let n = down.iter().any(|(n, _)| thing(&one(n)).is_some()); to(&v / x, fit(join(&u, w, -1)), "/", x, w, n as i32); }
+                if down.iter().any(|(n, k)| u.get(*n).is_some_and(|a| a >= &-**k)) || w.contains_key("time") && u.get("s") == Some(&1) { to(&v * x, fit(join(&u, w, 1)), how(false), 0); }
+                else if up.iter().all(|(n, k)| u.get(*n).is_some_and(|a| a >= *k)) { let n = down.iter().any(|(n, _)| thing(&one(n)).is_some()); to(&v / x, fit(join(&u, w, -1)), how(true), n as i32); }
             }
         }
     }
@@ -242,7 +257,7 @@ pub fn goal(s: &Story) -> Option<Out> {
     Some(Out { v: x, round: thing(&d).is_some() as i32, u: d, title: String::new(), steps, notes: vec![] })
 }
 /// Prices times numbers, speeds times hours: what goes together is multiplied, and what stays is added up later
-fn items(facts: &[Fact], u: &Option<Units>, show: &Show, steps: &mut Vec<(String, String)>) -> Option<Vec<Item>> {
+fn items(facts: &[Fact], show: &Show, steps: &mut Vec<(String, String)>) -> Option<Vec<Item>> {
     let mut used = vec![false; facts.len()];
     let mut made: Vec<Option<Item>> = facts.iter().enumerate().map(|(k, f)| Some(Item { v: f.v.clone(), u: f.u.clone(), f: k, by: None })).collect();
     let mut open: Vec<usize> = (0..facts.len()).filter(|k| facts[*k].rate() || facts[*k].speed() || facts[*k].soft.is_some() || facts[*k].link.is_some()).collect();
@@ -274,7 +289,7 @@ fn items(facts: &[Fact], u: &Option<Units>, show: &Show, steps: &mut Vec<(String
                     let d = made[j].clone()?;
                     let v = match &f.link { Some((b, _)) => &(&me.v * &d.v) / b, None => &me.v * &d.v };
                     let after = if f.soft.is_some() || f.link.is_some() { me.u.clone() } else { join(&me.u, &want, 1) };
-                    steps.push((if facts[j].said == f.said { f.said.clone() } else { format!("{}; {}", f.said, facts[j].said) }, format!("{} × {} = {}", num(&d.v), show.text(&me.v, &me.u.iter().filter(|x| *x.1 > 0).map(|(a, b)| (a.clone(), *b)).collect()), show.text(&v, &after))));
+                    steps.push((if facts[j].said == f.said { f.said.clone() } else { format!("{}; {}", f.said, facts[j].said) }, format!("{} = {}", if me.v == f.v { show.by(&d.v, &want, f, false) } else { format!("{} × {}", num(&d.v), show.text(&me.v, &me.u.iter().filter(|x| *x.1 > 0).map(|(a, b)| (a.clone(), *b)).collect())) }, show.text(&v, &after))));
                     used[j] = true;
                     if after.values().any(|k| *k < 0) { left.push(k) }
                     made[k] = Some(Item { v, u: after, f: k.max(if facts[j].asks { k } else { j }), by: Some((d.v, want)) });
@@ -298,7 +313,6 @@ fn items(facts: &[Fact], u: &Option<Units>, show: &Show, steps: &mut Vec<(String
     let mut v: Vec<Item> = made.into_iter().enumerate().filter(|(k, _)| !used[*k]).filter_map(|x| x.1).collect();
     if v.iter().any(|i| thing(&i.u).is_some_and(|n| is(n, "coat time lap layer"))) { return None }
     v.sort_by_key(|i| i.f);
-    let _ = u;
     Some(v)
 }
 /// One amount that changes from sentence to sentence, or several that are added up
@@ -314,7 +328,7 @@ pub fn state(s: &Story) -> Option<Out> {
     if facts.iter().filter_map(|f| f.link.as_ref()).any(|l| facts.iter().any(|f| f.asks && f.u == l.1) && facts.iter().filter(|f| f.link.as_ref().is_some_and(|m| m.1 == l.1)).count() > 1) { return None }
     // What is saved is the discount and not the price
     if s.ask.has("save saved saving discount") && facts.iter().any(|f| f.kind == Kind::Share && f.rel < 0) { return None }
-    let mut items = items(&facts, &s.ask.u, &show, &mut steps)?;
+    let mut items = items(&facts, &show, &mut steps)?;
     let ask = &s.ask;
     // "80 % full with 48 passengers": the 48 are the 80 %
     if facts.iter().any(|f| f.has("full") && f.kind == Kind::Share && facts.iter().any(|g| g.is_amount() && g.part == f.part)) { return None }
