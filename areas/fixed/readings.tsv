@@ -1,0 +1,35 @@
+range of Q15	FormatFacts[FixedFormat["signed", 16, 15]] ; FunctionRange[Q15, Automatic, y]	Graph
+range of a signed 12 bit number with 8 bits after the point	FormatFacts[FixedFormat["signed", 12, 8]]	
+what is Q7.8	FormatFacts[FixedFormat["signed", 16, 8]]	
+largest number in uint8	FormatFacts[FixedFormat["unsigned", 8, 0]]	
+q format for values up to 5 in 16 bits	FormatFor[5, 16]	What it holds
+which q format for values up to 100 with 32 bits	FormatFor[100, 32]	What it holds
+how many bits for up to 5 in steps of 0.25	WordLengthFor[5, 1/4]	
+how many bits for -10 to 10 in steps of 0.01	WordLengthFor[-10, 10, 1/100]	
+sqrt(2) in Q2.14	ToFixed[Sqrt[2], FixedFormat["signed", 16, 14]]	Other ways to round ; The bits
+0.1 as Q15	ToFixed[1/10, FixedFormat["signed", 16, 15]]	Other ways to round ; The bits
+0.1 in fixed point with 8 fractional bits	ToFixed[1/10, FixedFormat["signed", 16, 8]]	Other ways to round ; The bits
+convert -0.75 to Q15	ToFixed[-3/4, FixedFormat["signed", 16, 15]]	Other ways to round ; The bits
+200 as int8	ToFixed[200, FixedFormat["signed", 8, 0]]	
+3.75 in Q4.4	ToFixed[15/4, FixedFormat["signed", 8, 4]]	Other ways to round ; The bits
+raw value of 0.5 in Q15	FixedInteger[1/2, FixedFormat["signed", 16, 15]]	
+error of 0.1 in Q15	FixedError[1/10, FixedFormat["signed", 16, 15]]	
+ways to round -2.5 to int8	RoundingWays[-5/2, FixedFormat["signed", 8, 0]]	
+show the bits of -2.75 in Q4.4	FixedBits[-11/4, FixedFormat["signed", 8, 4]]	
+what is 0x0CCD in Q15	FromFixed["0x0ccd", FixedFormat["signed", 16, 15]]	
+0.75 + 0.5 in Q15	FixedArithmetic[{"+", 3/4, 1/2}, FixedFormat["signed", 16, 15]]	Bit by bit
+127 + 1 in int8	FixedArithmetic[{"+", 127, 1}, FixedFormat["signed", 8, 0]]	Bit by bit
+0.5 * 0.25 in Q15	FixedArithmetic[{"*", 1/2, 1/4}, FixedFormat["signed", 16, 15]]	Bit by bit
+0.75 + 0.5 in Q3.4 bit by bit	FixedWorking[{"+", 3/4, 1/2}, FixedFormat["signed", 8, 4]]	
+format of the product of Q15 and Q15	ProductFormat[FixedFormat["signed", 16, 15], FixedFormat["signed", 16, 15]]	
+multiply Q4.12 by Q1.15	ProductFormat[FixedFormat["signed", 16, 12], FixedFormat["signed", 16, 15]]	
+format of the sum of 8 numbers in Q15	SumFormat[FixedFormat["signed", 16, 15], 8]	
+rounding noise of Q15	RoundingNoise[FixedFormat["signed", 16, 15]]	
+sine table with 8 entries in Q15	SineTable[8, FixedFormat["signed", 16, 15]]	
+does 0.5 x(n) + 0.9 y(n-1) overflow in Q15	FilterOverflow[LinearSystem[{"transfer", {{1/2, 0}}, {{1, -9/10}}}, {"variable" -> "z"}], FixedFormat["signed", 16, 15], 1]	The worst input found ; With rounded coefficients
+does 0.1 x(n) + 0.8 y(n-1) overflow in Q15	FilterOverflow[LinearSystem[{"transfer", {{1/10, 0}}, {{1, -4/5}}}, {"variable" -> "z"}], FixedFormat["signed", 16, 15], 1]	The worst input found ; With rounded coefficients
+worst input for 0.5 x(n) + 0.9 y(n-1) in Q15	FilterOverflowPlot[LinearSystem[{"transfer", {{1/2, 0}}, {{1, -9/10}}}, {"variable" -> "z"}], FixedFormat["signed", 16, 15], 1]	
+round the coefficients of 0.1 x(n) + 0.9 y(n-1) to Q1.7	RoundedFilter[LinearSystem[{"transfer", {{1/10, 0}}, {{1, -9/10}}}, {"variable" -> "z"}], FixedFormat["signed", 8, 7]]	The numbers to store
+coefficients 0.1, 0.25, 0.7 in Q15	CoefficientTable[LinearSystem[{"transfer", {{1/10, 1/4, 7/10}}, {{1, 0, 0}}}, {"variable" -> "z"}], FixedFormat["signed", 16, 15]]	
+limit cycle of x(n) + 0.9 y(n-1) in int8	LimitCycle[LinearSystem[{"transfer", {{1, 0}}, {{1, -9/10}}}, {"variable" -> "z"}], FixedFormat["signed", 8, 0]]	
+pid with kp = 2, ki = 0.5, kd = 0.1, ts = 0.01 in Q8.8	RoundedController[2, 1/2, 1/10, 1/100, FixedFormat["signed", 16, 8]]	
