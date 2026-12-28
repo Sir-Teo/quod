@@ -374,7 +374,9 @@ pub fn state(s: &Story) -> Option<Out> {
     // Seats and those who sit on them
     let sits = |a: &Units| ask.has("free empty left") && thing(&u) == Some("seat") && thing(a).is_some_and(|n| is(n, "ticket person passenger visitor spectator guest student pupil"));
     let shares_with = facts.iter().any(|f| f.has("share shares shared split splits") && f.has("with")) || s.facts.is_empty();
-    let kinds = |a: &Units| thing(a).is_some() && asked.is_some_and(|n| is(n, KINDS)) && thing(&u).is_some();
+    const HUMAN: &str = "person friend child man woman boy girl pupil student passenger visitor guest adult player member";
+    // Two more people are no toys
+    let kinds = |a: &Units| thing(a).is_some_and(|n| !is(n, HUMAN) || asked.is_some_and(|q| is(q, HUMAN))) && asked.is_some_and(|n| is(n, KINDS)) && thing(&u).is_some();
     // Legs are no cows
     if let (Some(a), Some(b)) = (ask.u.as_ref().and_then(thing), thing(&u)) { if a != b && !is(a, KINDS) && !is(b, KINDS) && !is(b, PEOPLE) { return None } }
     if ask.u.as_ref().is_some_and(|w| *w != u && (thing(w).is_none() || thing(&u).is_none())) && ask.or.as_ref() != Some(&u) { return None }
@@ -383,6 +385,9 @@ pub fn state(s: &Story) -> Option<Out> {
     if items.len() < 2 && by.is_none() && facts[items[0].f].sign != 0 && u != one("$") && ["is it", "are they", "is he", "is she", "is the"].iter().any(|t| ask.says(t)) { return None }
     // A number alone in the question counts something that the story did not say
     if facts.iter().any(|f| f.asks && f.u.is_empty() && f.kind == Kind::Amount) && !u.is_empty() { return None }
+    // Three of them are things and no money, and a price that doubles is none of eggs
+    if u == one("$") && facts.iter().any(|f| f.u.is_empty() && f.kind == Kind::Amount && f.has("them ones broken") && f.near[1].first().is_some_and(|w| is(w, "of ones were are"))) { return None }
+    if u != one("$") && facts.iter().any(|f| f.has("price prices cost costs salary wage rent")) { return None }
     // A number alone is so many of the things, but no length and no time
     if thing(&u).is_none() && u != one("$") && !u.is_empty() && items.iter().any(|i| measured(i) && i.u.is_empty()) { return None }
     // What the question itself gives is not what it asks for

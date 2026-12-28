@@ -35,12 +35,17 @@ pub fn read(t: &str) -> Option<Tale> {
     // The train is longer than the signal, but not than the bridge
     if low.contains("train") && (low.contains("bridge") || low.contains("tunnel")) && low.contains(" long") { return None }
     if DEEP.split(' ').any(|w| low.split(|c: char| !c.is_alphanumeric()).any(|x| x == w)) || low.contains(" a die") || low.contains("through a ") || low.contains("half life") || low.contains("half-life") { return None }
+    // "How long would a faster car need": how much faster is not said
+    if low.rsplit(['.', ',']).next().is_some_and(|q| { let w: Vec<&str> = q.split_whitespace().collect(); w.windows(3).any(|x| matches!(x[0], "a" | "an" | "another") && x[1].ends_with("er") && lex::is(x[1], "faster slower bigger smaller larger heavier lighter longer shorter older younger cheaper stronger weaker taller better deeper wider") && x[2].chars().all(char::is_alphabetic)) }) { return None }
     let words = lex::lex(t)?;
     let s = parse::story(&words)?;
     // One number alone gives no other one, and nothing is divided by zero
     let count = words.iter().filter(|w| !matches!(w.t, lex::Tok::Word(_) | lex::Tok::Comma | lex::Tok::Stop)).count();
     let known: usize = s.facts.iter().map(|f| 1 + f.link.is_some() as usize + matches!(f.kind, parse::Kind::Shape(_)) as usize).sum();
     if s.facts.is_empty() || count.max(known) < 2 && !s.facts.iter().any(|f| f.has("all") && f.has("but")) || s.facts.iter().any(|f| f.v.is_zero() && f.u != lex::one("deg") && f.kind != parse::Kind::Clock) { return None }
+    // How long it rained belongs to no other time, and hours are no part of a cake
+    if s.facts.iter().any(|f| lex::is(f.verb, "rain snow") && f.u == lex::one("s")) && !s.ask.has("rain rained snow snowed water") { return None }
+    if s.facts.iter().any(|f| f.kind == parse::Kind::Share) && s.facts.iter().all(|f| f.kind == parse::Kind::Share || f.u == lex::one("s") && f.is_amount()) && s.ask.has("much left") { return None }
     // What is not is known to one way of working only
     let mut found: Vec<Out> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter_map(|(n, w)| w(&s).filter(|o| (n != "state" || !echo(o, &s)) && (matches!(n, "legs of a way" | "snail" | "relations") || heeded(w, &s, o)))).collect();
     let mut o = found.pop()?;

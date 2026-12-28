@@ -563,6 +563,9 @@ fn relations(s: &Story) -> Option<Out> {
         match (&known[..], &own[..]) { ([n], _) => Some(Some(n.to_string())), ([], [n]) => Some(Some(n.to_string())), ([], []) => Some(None), _ => None }
     };
     let whole = |f: &Fact| f.has("together altogether total sum both all share");
+    // Two who need so many hours each are quicker together, and that is no sum
+    if s.facts.iter().any(|f| f.u == one("s")) && s.ask.has("together both") { return None }
+    if s.facts.iter().any(|f| f.has("price") && f.kind != Kind::Amount) && !s.facts.iter().any(|f| f.u.contains_key("$")) { return None }
     let mut rows: Vec<(Vec<(String, Rat)>, Rat, &str)> = vec![];
     let mut sum: Option<(&Fact, Rat)> = None;
     let mut u: Option<Units> = None;

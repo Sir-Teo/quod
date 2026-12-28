@@ -321,6 +321,8 @@ pub fn story(t: &[Token]) -> Option<Story> {
             if joint && number(&c[*cuts.last()?..k]) && (rest || number(&c[k..])) { cuts.push(k) }
         }
         cuts.push(c.len());
+        // "Every second one is free", "his brother has the same": it changes the sum and has no number to be counted with
+        if line != q && !number(&c) && c.iter().any(|x| matches!(&x.0, C::W(w, _) if is_in(w, "same free every double twice half less fewer more again too only second other"))) { return None }
         let mut before: Option<Fact> = None;
         let mut waiting: Vec<usize> = vec![];
         for w in cuts.windows(2) {
