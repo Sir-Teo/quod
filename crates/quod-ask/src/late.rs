@@ -221,8 +221,6 @@ const LATE: &[(&str, &str, &str)] = &[
     ("(how) (many) hertz|hz (is) (a|an|the) (note) * in (the) fourth octave", "frequency of $1 4", ""),
     ("(how) (many) hertz|hz (is) (a|an|the) (note) * in (the) fifth octave", "frequency of $1 5", ""),
     ("(how) (many) hertz|hz (is) (a|an|the) (note) * in (the) sixth octave", "frequency of $1 6", ""),
-    ("db|decibel gain of|for #", "{\"as a gain of voltage\" -> Quantity[N[20*Log[10, $1]], \"dB\"], \"as a gain of power\" -> Quantity[N[10*Log[10, $1]], \"dB\"]}", "The question does not say whether a voltage or a power is $1 times as large, so both are here"),
-    ("gain of # in db|decibel|decibels", "{\"as a gain of voltage\" -> Quantity[N[20*Log[10, $1]], \"dB\"], \"as a gain of power\" -> Quantity[N[10*Log[10, $1]], \"dB\"]}", "The question does not say whether a voltage or a power is $1 times as large, so both are here"),
     ("what does repmat|linspace|bsxfun|meshgrid do", "$0 in matlab", ""),
 ];
 const ENDS: &[(&str, &str)] = &[("uk", "london"), ("united kingdom", "london"), ("england", "london"), ("britain", "london"), ("great britain", "london"), ("scotland", "london"), ("ireland", "dublin"), ("germany", "berlin"), ("france", "paris"), ("spain", "madrid"), ("italy", "rome"), ("netherlands", "amsterdam"), ("austria", "vienna"), ("poland", "warsaw"), ("sweden", "stockholm"), ("norway", "oslo"), ("switzerland", "zurich"), ("greece", "athens")];
