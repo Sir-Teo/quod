@@ -256,7 +256,7 @@ pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     }
     for (a, r) in b.at.iter().zip(&b.push) {
         let t = x(a.0.to_f64());
-        d = if a.1 { let s = if a.0.is_zero() { -1.0 } else { 1.0 }; d.line([[t, y0 - 0.09], [t, y0 + 0.09]], "ink", 3.0).text([t + 0.03 * s, y0 - 0.15], show(&best(r, u.force)), "ink", 0) } else { d.line([[t, y0], [t - 0.035, y0 - 0.06], [t + 0.035, y0 - 0.06], [t, y0]], "ink", 1.6).text([t, y0 - 0.12], show(&best(r, u.force)), "ink", 0) };
+        d = if a.1 { let s = if a.0.is_zero() { -1.0 } else { 1.0 }; d.line([[t, y0 - 0.09], [t, y0 + 0.09]], "ink", 3.0).text([t + 0.03 * s, y0 - 0.2], show(&best(r, u.force)), "ink", 0) } else { d.line([[t, y0], [t - 0.035, y0 - 0.06], [t + 0.035, y0 - 0.06], [t, y0]], "ink", 1.6).text([t, y0 - 0.16], show(&best(r, u.force)), "ink", 0) };
     }
     let (_, sag) = deepest(&b);
     if sag != 0.0 { d = d.line((0..=n).map(|k| { let t = l * k as f64 / n as f64; [x(t), y0 + 0.07 * b.at(&near(t), 3).to_f64() / sag.abs()] }), "series1", 1.4) }
@@ -279,7 +279,7 @@ pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
         for p in all {
             if p[1].abs() < 0.03 * most { continue }
             let w = to(p);
-            let w = [w[0], w[1] + if (w[1] >= y) == (w[1] != y) { 0.045 } else { -0.045 }];
+            let w = [w[0], w[1] + if (w[1] >= y) == (w[1] != y) { 0.06 } else { -0.06 }];
             if put.iter().any(|q| (q[0] - w[0]).abs() < 0.26 && (q[1] - w[1]).abs() < 0.07) { continue }
             put.push(w);
             d = d.text(w, show(&best(&figures(&near(p[1]), 5), unit)), "ink", 0);
@@ -303,6 +303,8 @@ pub fn read(t: &str) -> Option<Expr> {
     let (mut loads, mut more) = (Vec::<(Expr, Vec<T>)>::new(), vec![]);
     // The numbers from here on, each with the unit behind it or that of the next one
     let row = |mut k: usize| { let (mut v, from) = (Vec::<(Rat, Option<String>)>::new(), k); while let Some(t) = toks.get(k) { match t { T::Num(n) => v.push((n.clone(), None)), T::Of(e) if is(e, "m") => v.push((e.args()[0].as_rat()?, e.args()[1].as_str().map(String::from))), T::Word(w) if w == "and" && k > from && matches!(toks.get(k + 1), Some(T::Num(_))) || matches!(t, T::Word(w) if w == "and") && toks.get(k + 1).and_then(length).is_some() && k > from => {} _ => break } k += 1 } let mut u = v.iter().rev().find_map(|x| x.1.clone())?; let mut o: Vec<Expr> = v.into_iter().rev().map(|(n, w)| { if let Some(w) = w { u = w } rat(n, &u) }).collect(); o.reverse(); Some((o, k)) };
+    // "on 3 supports": as far from each other, as the answer then says
+    let mut even = None;
     let mut k = 0;
     while k < toks.len() {
         match &toks[k] {
@@ -319,9 +321,10 @@ pub fn read(t: &str) -> Option<Expr> {
             }
             T::Word(w) => match w.as_str() {
                 "support" | "supports" | "supported" | "columns" | "pillars" | "posts" | "props" => {
+                    let before = k;
                     k += 1;
                     while matches!(word(toks.get(k)), "at" | "are" | "is" | "by" | "located" | "placed") { k += 1 }
-                    if let Some((v, j)) = row(k) { if !at.is_empty() { return None } at = v; k = j }
+                    if let Some((v, j)) = row(k) { if !at.is_empty() { return None } at = v; k = j } else if let Some(T::Num(n)) = toks.get(before.wrapping_sub(1)) { even = Some(n.to_f64()) }
                 }
                 "spans" | "span" => {
                     k += 1;
@@ -337,6 +340,10 @@ pub fn read(t: &str) -> Option<Expr> {
             T::Num(_) => k += 1,
             _ => return None,
         }
+    }
+    if let (Some(n), Some(l), true, true) = (even, &long, at.is_empty(), spans.is_empty()) {
+        if !(2.0..=16.0).contains(&n) || n.fract() != 0.0 { return None }
+        at = (0..n as i64).map(|k| Some(rat(&l.args()[0].as_rat()? * &Rat::frac(k, n as i64 - 1), l.args()[1].as_str()?))).collect::<Option<_>>()?;
     }
     // Numbers of spans: "3 spans of 4 m", "two-span beam 5 m each"
     let count = toks.windows(2).find_map(|w| match (&w[0], word(Some(&w[1]))) { (T::Num(n), "span" | "spans" | "equal") if n.is_int() => Some(n.to_f64() as i64), _ => None });

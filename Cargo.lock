@@ -280,6 +280,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-frames"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-games"
 version = "0.1.0"
 dependencies = [
@@ -418,6 +427,15 @@ dependencies = [
 
 [[package]]
 name = "area-mechanics"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "area-meshes"
 version = "0.1.0"
 dependencies = [
  "quod-area",
@@ -802,6 +820,7 @@ dependencies = [
  "area-fluids",
  "area-food",
  "area-formats",
+ "area-frames",
  "area-games",
  "area-graphs",
  "area-groups",
@@ -818,6 +837,7 @@ dependencies = [
  "area-marrays",
  "area-measuring",
  "area-mechanics",
+ "area-meshes",
  "area-models",
  "area-molecules",
  "area-motionlaws",

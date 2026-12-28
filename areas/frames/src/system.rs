@@ -246,7 +246,7 @@ impl Page {
         let (lo, hi) = ([0, 1].map(|k| end(k, f64::min)), [0, 1].map(|k| end(k, f64::max)));
         let big = (hi[0] - lo[0]).max(hi[1] - lo[1]).max(1e-9);
         let (w, h) = ((hi[0] - lo[0]) / big, (hi[1] - lo[1]) / big);
-        (Page { mid: [0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1])], big }, Picture::new([-w / 2.0 - 0.28, w / 2.0 + 0.28], [-h / 2.0 - 0.26, h / 2.0 + 0.3]))
+        (Page { mid: [0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1])], big }, Picture::new([-w / 2.0 - 0.4, w / 2.0 + 0.4], [-h / 2.0 - 0.26, h / 2.0 + 0.3]))
     }
     fn at(&self, p: [f64; 2]) -> [f64; 2] {
         [(p[0] - self.mid[0]) / self.big, (p[1] - self.mid[1]) / self.big]
@@ -423,6 +423,17 @@ fn written(toks: &[T], head: &str) -> Option<Expr> {
 /// Whether a system of joints and bars is a frame: it is called so, a bar is clamped, or a bar carries something between its ends.
 fn stiff(toks: &[T]) -> bool {
     toks.iter().any(|t| matches!(word(Some(t)), "frame" | "fixed" | "clamped" | "fix") || matches!(t, T::Of(p) if is(p, "N/m")))
+}
+/// A bar by its two ends: AB, L0U1.
+pub fn read_bar(t: &str) -> Option<Expr> {
+    let t = t.trim();
+    ((2..=6).contains(&t.len()) && t.chars().all(|c| c.is_ascii_alphanumeric()) && t.starts_with(|c: char| c.is_ascii_alphabetic())).then(|| text(&t.to_uppercase()))
+}
+/// What stands beside the word beam or truss where somebody asks whether it holds: "4 m long", "200 x 100 steel I".
+pub fn read_words(t: &str) -> Option<Expr> {
+    let known = |w: &str| matches!(w, "long" | "wide" | "high" | "thick" | "steel" | "wooden" | "wood" | "timber" | "oak" | "pine" | "aluminium" | "concrete" | "i" | "h" | "t" | "ipe" | "heb" | "hea" | "x" | "by" | "and" | "with" | "a" | "an" | "span" | "of" | "load" | "roof" | "floor" | "to" | "carry" | "in" | "the" | "middle" | "m" | "people" | "car" | "balcony");
+    let toks = tokens(t)?;
+    (!toks.is_empty() && toks.iter().all(|t| !matches!(t, T::Joint(..)) && (word(Some(t)).is_empty() || known(word(Some(t)))))).then(|| text(t.trim()))
 }
 pub fn read_truss(t: &str) -> Option<Expr> {
     if !t.contains('(') && !signed(t, &["truss"]) { return None }

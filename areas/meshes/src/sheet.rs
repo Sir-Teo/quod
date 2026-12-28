@@ -71,7 +71,7 @@ pub fn hole_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let r = d / w;
     if !(0.05..=0.8).contains(&r) { return cx.refuse(No::Input, "For a picture the hole has to be between a twentieth and four fifths of the width of the plate") }
     cx.spend(30_000_000)?;
-    let Some((m, s)) = pulled(r, 14) else { return cx.refuse(No::Unsupported, "The equations on this mesh did not settle") };
+    let Some((m, s)) = pulled(r, 16) else { return cx.refuse(No::Unsupported, "The equations on this mesh did not settle") };
     // The quarter on all four sides of the hole, cut off where nothing changes any more
     let mut all = Mesh::default();
     let mut v = vec![];
@@ -83,7 +83,7 @@ pub fn hole_plot(cx: &mut Cx, a: &[Expr]) -> R {
         v.extend(s.iter().map(|s| s[0]));
     }
     // Straight sides stay where they are, only their length is less
-    for p in &mut all.p { let r = p[0].hypot(p[1]); if r > 1.0 { p[0] *= 1.0 - 0.5 * ((p[0].abs() - 1.0).max(0.0) / 2.0).min(1.0) } }
+    for p in &mut all.p { if p[0].abs() > 1.0 { p[0] = p[0].signum() * (1.0 + 0.25 * (p[0].abs() - 1.0)) } }
     cx.note(HOLE);
     cx.rests_on(Basis::Machine);
     done(paint(&all, &v, "times", 320, &|d, _, _| d.say(say!("The stress along the pull, from left to right, against the stress far from the hole. It is largest above and below the hole; the two ends are drawn shorter than they are"))))
@@ -203,7 +203,7 @@ pub fn movement(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     let s = open(cx, &a[0])?;
     let m = solve(cx, &s, None)?;
-    let (m, u) = &m[1];
+    let (m, u) = &m[2];
     let mut v: Vec<f64> = m.stress(s.nu, u).into_iter().map(|t| mises(t) / 1e6).collect();
     let bad = sharp(&s);
     if !bad.is_empty() {

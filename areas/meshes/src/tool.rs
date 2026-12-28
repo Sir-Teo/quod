@@ -178,7 +178,8 @@ pub fn paint(m: &Mesh, v: &[f64], unit: &str, wide: usize, more: &dyn Fn(Picture
             dots[4 * (y * nx + x)..][..4].copy_from_slice(&shade((z - least) / span));
         } }
     }
-    let mut d = Picture::new([-0.06, w + 0.3], [-0.08, h + 0.1]);
+    let (x, tall) = (w + 0.05, h.min(0.6));
+    let mut d = Picture::new([-0.06, w + 0.32], [-0.08, (h + 0.1).max(tall + 0.12)]);
     let mut rim: Vec<([u32; 3], usize)> = m.rim.clone();
     let mut put: Vec<P> = vec![];
     let levels = if most - least > 1e-9 * most.abs().max(least.abs()).max(1e-300) { steps(least, most) } else { vec![] };
@@ -198,11 +199,10 @@ pub fn paint(m: &Mesh, v: &[f64], unit: &str, wide: usize, more: &dyn Fn(Picture
         while let Some(k) = rim.iter().position(|e| e.0[2] == line[line.len() - 1]) { let e = rim.swap_remove(k); line.extend([e.0[1], e.0[0]]) }
         d = d.line(line.iter().map(|k| to(m.p[*k as usize])), "ink", 1.6);
     }
-    let (x, tall) = (w + 0.05, h.min(0.6));
     let scale: Vec<u8> = (0..64).flat_map(|k| { let c = shade(1.0 - k as f64 / 63.0); c.into_iter().chain(c) }).collect();
     d = d.line([[x, 0.0], [x + 0.035, 0.0], [x + 0.035, tall], [x, tall], [x, 0.0]], "dim", 1.0);
-    for z in [least].iter().chain(&levels).chain([&most]) { let y = tall * (z - least) / span; let near_end = *z != least && *z != most && (y < 0.05 || y > tall - 0.05); if !near_end { d = d.line([[x + 0.035, y], [x + 0.045, y]], "dim", 1.0).text([x + 0.055, y], show(&Expr::rat(near(*z, 4))), "ink", 1) } }
-    d = d.text([x, tall + 0.05], unit.replace("deg", "\u{b0}"), "ink", 1);
+    for z in [least].iter().chain(&levels).chain([&most]) { let y = tall * (z - least) / span; let near_end = *z != least && *z != most && (y < 0.07 || y > tall - 0.07); if !near_end { d = d.line([[x + 0.035, y], [x + 0.045, y]], "dim", 1.0).text([x + 0.055, y], show(&Expr::rat(near(*z, 4))), "ink", 1) } }
+    d = d.text([x, tall + 0.07], unit.replace("deg", "\u{b0}"), "ink", 1);
     d = more(d, &to, big);
     let e = d.done();
     let [s, o, g] = e.args() else { return e };

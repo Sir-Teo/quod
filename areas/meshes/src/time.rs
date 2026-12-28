@@ -268,13 +268,12 @@ pub fn curves(cx: &mut Cx, a: &[Expr]) -> R {
     let all: Vec<Vec<[f64; 2]>> = times.iter().map(|t| (0..=n).map(|i| { let x = long * i as f64 / n as f64; [x, u(x, *t)] }).collect()).collect();
     let (lo, hi) = all.iter().flatten().fold((0.0f64, 0.0f64), |a, p| (a.0.min(p[1]), a.1.max(p[1])));
     let h = (hi - lo).max(1e-9);
-    let mut d = Picture::new([-0.05 * long, 1.3 * long], [lo - 0.1 * h, hi + 0.12 * h]).option("axes", Expr::bool(true)).option("stretch", Expr::bool(true));
-    let mut put: Vec<f64> = vec![];
+    let mut d = Picture::new([-0.16 * long, 1.5 * long], [lo - 0.1 * h, hi + 0.12 * h]).option("axes", Expr::bool(true)).option("stretch", Expr::bool(true));
+    d = d.text([0.0, lo - 0.05 * h], "0", "dim", 0).text([long, lo - 0.05 * h], format!("x = {l}"), "dim", 0).text([-0.02 * long, hi], short(near(hi, 3).to_f64()), "dim", -1);
     for (j, (c, t)) in all.iter().zip(&times).enumerate() {
         d = d.line(c.iter().copied(), ["series1", "series2", "series3", "series4", "series5"][j], 2.0);
         // Each name beside the right end, one below the other
         let y = hi - 0.1 * h * j as f64;
-        put.push(y);
         d = d.line([[1.05 * long, y], [1.09 * long, y]], ["series1", "series2", "series3", "series4", "series5"][j], 3.0).text([1.1 * long, y], format!("t = {}", short(near(*t, 3).to_f64())), "ink", 1);
     }
     cx.note("Worked out with the first 200 sines");
@@ -287,6 +286,9 @@ pub fn read(t: &str) -> Option<Expr> {
     // Without the spaces, but "pi x" stays two letters
     let c: Vec<char> = low.chars().collect();
     let low: String = (0..c.len()).filter(|k| c[*k] != ' ' || *k > 0 && c[k - 1].is_alphanumeric() && c.get(k + 1).is_some_and(|c| c.is_alphanumeric())).map(|k| c[k]).collect();
+    // A word that nobody here knows could be the one that matters: damped, with a source
+    const KNOWN: &[&str] = &["solve", "solution", "the", "heat", "wave", "diffusion", "equation", "on", "with", "and", "for", "where", "initial", "boundary", "condition", "conditions", "length", "at", "rest", "sin", "cos", "pi", "string", "rod", "bar", "held", "ends", "both", "zero", "from", "temperature", "of", "to", "is", "subject", "in", "by", "separation", "variables", "using", "pde", "partial", "differential", "ut", "utt", "uxx", "u_t", "u_tt", "u_xx", "interval"];
+    if low.split(|c: char| !c.is_alphabetic() && c != '_').any(|w| w.chars().count() > 1 && !KNOWN.contains(&w)) { return None }
     // Everything from here to the comma that no bracket holds, or to a word that begins something else
     let after = |key: &str| { let k = low.find(key)? + key.len(); let r = &low[k..]; let mut depth = 0; let end = r.char_indices().find(|(i, c)| { match c { '(' => depth += 1, ')' => depth -= 1, _ => {} } depth < 0 || depth == 0 && matches!(c, ',' | ';') || ["with", "and", "for", "on0", "where", "0<", "u(", "u_t"].iter().any(|w| r[*i..].starts_with(w)) }).map_or(r.len(), |e| e.0); Some(r[..end].trim().to_string()) };
     let wave = low.contains("u_tt") || low.contains("utt=") || low.contains("wave equation") || low.contains("string");
@@ -302,11 +304,28 @@ pub fn read(t: &str) -> Option<Expr> {
     if low.contains("u_x(") || low.contains("ux(") || low.contains("insulated") { return None }
     let key = if wave { "u_tt=" } else { "u_t=" };
     let k = match low.find(key).or_else(|| low.find(&key.replace('_', ""))) {
-        Some(k) => { let r = &low[k..]; let r = &r[r.find('=')? + 1..]; let e = r.find("u_xx").or_else(|| r.find("uxx"))?; let c = r[..e].trim_end_matches(['*', ' ']); if c.is_empty() { Expr::from(1) } else { let v = math(c)?; if wave { root(&v)? } else { v } } }
+        Some(k) => { let r = &low[k..]; let r = &r[r.find('=')? + 1..]; let e = r.find("u_xx").or_else(|| r.find("uxx"))?; if !ends_here(&r[e..]) { return None } let c = r[..e].trim_end_matches(['*', ' ']); if c.is_empty() { Expr::from(1) } else { let v = Rat::parse(c).map(Expr::rat).or_else(|| math(c))?; if wave { root(&v)? } else { v } } }
+        // The equation is written in another order, such as u_t - 3 u_xx = 0: not guessed at
+        None if low.contains("u_xx") || low.contains("uxx") => return None,
         None => Expr::from(1),
     };
     let e = Expr::call("SineProblem", vec![text(if wave { "wave" } else { "heat" }), math(&f)?, math(&long)?, k.as_rat().map(Expr::rat).or_else(|| Some(k.clone()))?]);
     formed(&e).then_some(e)
+}
+/// Whether nothing more of the equation follows u_xx: a term -u or a divisor behind it makes it another equation.
+fn ends_here(r: &str) -> bool {
+    let r = r.trim_start_matches("u_xx").trim_start_matches("uxx").trim_start();
+    r.is_empty() || [",", ";", "with", "and", "for", "on", "where", "held", "length", "subject", "in", "by", "using", "0<", "u("].iter().any(|w| r.starts_with(w))
+}
+/// An equation of these names that is none of those that are solved here.
+pub fn read_other(t: &str) -> Option<Expr> {
+    let low = quod_area::fold(t);
+    let known = |w: &str| matches!(w, "on" | "in" | "a" | "an" | "the" | "for" | "with" | "of" | "disc" | "disk" | "circle" | "rectangle" | "square" | "sphere" | "ball" | "cylinder" | "polar" | "cylindrical" | "spherical" | "coordinates" | "source" | "term" | "damped" | "damping" | "neumann" | "robin" | "dirichlet" | "boundary" | "conditions" | "2d" | "3d" | "1d" | "two" | "three" | "dimensions" | "infinite" | "half" | "line" | "rod" | "plate" | "insulated" | "ends" | "fundamental" | "solution");
+    // One condition between two commas is not the question: without its beginning it is an equation alone or nothing
+    let whole = (low.contains("u_xx") || low.contains("uxx")) && (low.replace(' ', "").contains("u(x,0)=") || !low.contains("u("));
+    (whole || low.split_whitespace().all(known)).then_some(())?;
+    if read(t).is_some() || low.trim().is_empty() { return None }
+    Some(text(t.trim()))
 }
 /// The speed whose square stands in the equation of waves.
 fn root(e: &Expr) -> Option<Expr> {
@@ -389,10 +408,13 @@ pub fn drum_picture(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(20_000_000)?;
     let k = zero(m as i32, n as usize);
     // The function along the radius once, then all points from it
-    let along: Vec<f64> = (0..=400).map(|i| bessel(m as i32, k * i as f64 / 400.0)).collect();
+    let mut along: Vec<f64> = (0..=400).map(|i| bessel(m as i32, k * i as f64 / 400.0)).collect();
+    along[400] = 0.0;
     let most = along.iter().fold(0.0f64, |a, x| a.max(x.abs()));
-    let mesh = crate::mesh::mapped(24, 14, &|s, t| { let (r, w) = (0.02 + 0.98 * t, TAU * s); [r * w.cos(), r * w.sin()] });
+    let mesh = crate::mesh::mapped(24, 14, &|s, t| { let (r, w) = (0.001 + 0.999 * t, TAU * s); [r * w.cos(), r * w.sin()] });
     let v: Vec<f64> = mesh.p.iter().map(|p| { let r = p[0].hypot(p[1]).min(1.0); along[(r * 400.0).round() as usize] / most * (m as f64 * p[1].atan2(p[0])).cos() }).collect();
+    let top = v.iter().fold(1e-300f64, |a, x| a.max(x.abs()));
+    let v: Vec<f64> = v.iter().map(|x| x / top).collect();
     let rim: Vec<_> = mesh.rim.iter().filter(|e| e.1 == 2).copied().collect();
     let mesh = crate::mesh::Mesh { rim, ..mesh };
     cx.note("Where the numbers are above 0 the skin goes up while the rest goes down; on the line of 0 it stands still");
@@ -404,6 +426,13 @@ pub fn drum_picture(cx: &mut Cx, a: &[Expr]) -> R {
 mod tests {
     use super::*;
     /// Zeros of J_0, J_1 and J_2, and what is left in the middle, worked out with mpmath.
+    /// A term that is not solved for makes the question another one: it is not read, instead of being left out.
+    #[test]
+    fn no_term_is_dropped() {
+        let ends = "u(0,t) = u(1,t) = 0, u(x,0) = sin(pi x)";
+        for eq in ["u_t = u_xx", "u_t = 3 u_xx", "u_t = 1/4 u_xx", "u_tt = 4 u_xx"] { assert!(read(&format!("{eq}, {ends}")).is_some(), "{eq}") }
+        for eq in ["u_t = u_xx - u", "u_t = u_xx + x", "u_t = u_xx/4", "u_t = u_xx*2", "u_t = u_xx^2", "u_t = u u_xx", "u_tt = u_xx - u_t", "u_t - 3 u_xx = 0", "heat equation u_t - 3 u_xx = 0", "u_tt = u_xx - 2u"] { assert!(read(&format!("{eq}, {ends}")).is_none(), "{eq}") }
+    }
     #[test]
     fn against_mpmath() {
         for (m, n, x) in [(0, 1, 2.404825557695773), (0, 2, 5.520078110286311), (1, 1, 3.831705970207512), (2, 1, 5.135622301840683)] { assert!((zero(m, n) - x).abs() < 1e-10) }

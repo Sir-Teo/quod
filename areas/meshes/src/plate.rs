@@ -178,9 +178,10 @@ pub fn check(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn picture(cx: &mut Cx, a: &[Expr]) -> R {
     let p = open(cx, &a[0])?;
-    let q = place(cx, &p, &a[1])?;
     let m = meshes(cx, &p, None)?;
     let (m, v) = &m[2];
+    // Where the middle lies outside, the place that is farthest from every side is marked
+    let q = match place(cx, &p, &text("middle")) { Err(_) if a[1].as_str() == Some("middle") => m.p.iter().copied().max_by(|a, b| to_rim(&p.c, *a).total_cmp(&to_rim(&p.c, *b))).unwrap_or(p.c[0]), _ => place(cx, &p, &a[1])? };
     let here = on_side(cx, &p, q)?.or_else(|| m.at(v, q)).unwrap_or(0.0);
     cx.note(REST);
     cx.rests_on(Basis::Machine);
