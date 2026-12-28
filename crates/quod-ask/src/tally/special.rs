@@ -186,11 +186,12 @@ fn clock(s: &Story) -> Option<Out> {
     match (way, speed) { (None, None) => {} (Some(d), Some(v)) => { let t = &d.v / &v.v; steps.push((v.said.clone(), format!("{} / {} = {}", show.text(&d.v, &d.u), show.text(&v.v, &v.u), show.text(&t, &one("s"))))); sum = &sum + &t } _ => return None }
     // From the time of leaving to that of coming, or back
     let ends = |w: &str| is(w, "arrive arrives end ends finish finished over ready done back there home land lands reach reaches") ;
-    let starts = |w: &str| is(w, "leave leaves start starts set begin begins depart go get put wake");
+    let starts = |w: &str| is(w, "ago leave leaves start starts set begin begins depart go get put wake");
     // Whoever leaves home does not come there
     let leaves = s.ask.has("leave go");
     let ends = |w: &str| ends(w) && !(leaves && w == "home");
     let (to_end, to_start) = (s.ask.words.iter().any(|w| ends(w)), s.ask.words.iter().any(|w| starts(w)));
+    if s.ask.has("ago") && !is(a.verb, "show be") { return None }
     let by_start = is(a.verb, "leave start begin go depart drive travel put fall set ride run walk fly open come take begin fly");
     let forward = match (to_end, to_start) { (true, false) => by_start || !a.has("be there arrive arrives arrived until by"), (false, true) => false, _ => return None };
     // "School begins at 8": one has to be there before
@@ -365,7 +366,7 @@ fn mean(s: &Story) -> Option<Out> {
     let n = s.facts.len() as i64 - 1;
     let f: Vec<&Fact> = s.facts.iter().enumerate().filter(|(k, f)| !(*k as i64 == n && n > 1 && f.v == Rat::from(n) && thing(&f.u).is_some() && f.u != s.facts[0].u)).map(|x| x.1).collect();
     let f = &f;
-    if !s.ask.has("average") || s.ask.has("speed fast") || f.len() < 3 { return None }
+    if !s.ask.has("average") || s.ask.has("speed fast") || f.len() < 2 || f.len() == 2 && (!s.ask.says("on average") || f[0].line != f[1].line || f[0].v == f[1].v) { return None }
     let u = f.iter().find(|f| !f.u.is_empty()).map_or(Units::new(), |f| f.u.clone());
     if !f.iter().all(|x| x.is_amount() && x.link.is_none() && x.rel == 0 && !x.asks && (x.u == u || x.u.is_empty()) && x.verb == f[0].verb) { return None }
     let show = Show(s);

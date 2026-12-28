@@ -31,7 +31,7 @@ fn spoken(t: &str) -> String {
         (" and the same way back", " and back"), (" and the way back", " and back"), (" km home", " km back"), (" and back home", " and back"), (" and home again", " and back"), (" every day from monday to friday", " 5 days a week"), (" from monday to friday", " 5 days a week"),
         (" if it sells all of them", ""), (" if he sells all of them", ""), (" if she sells all of them", ""), (" if they are all sold", ""), (" if all of them are sold", ""), (" and do not come", ""), (" and don't come", ""), (" and cannot come", ""), (" and can't come", ""),
         (" per m2", " per square metre"), (" per m²", " per square metre"), (" per m3", " per cubic metre"), (" per m³", " per cubic metre"),
-        (" ice cream", " ice-cream"), (" about ", " \u{1}"), (" approximately ", " \u{1}"), (" roughly ", " \u{1}"), (" that is \u{1}", " that is "),
+        (" ice cream", " ice-cream"), (" right away", ""), (" an hour of parking", " parking for one hour"), (" is on page 1", " has read pages 1"), (" is on page ", " has read pages "), (" about ", " \u{1}"), (" approximately ", " \u{1}"), (" roughly ", " \u{1}"), (" that is \u{1}", " that is "),
     ] {
         while let Some(k) = t.to_lowercase().find(a).filter(|k| t.is_char_boundary(*k) && t.is_char_boundary(k + a.len())) { t.replace_range(k..k + a.len(), b) }
     }
@@ -72,7 +72,9 @@ pub fn read(t: &str) -> Option<Tale> {
     let low = t.to_lowercase();
     // The train is longer than the signal, but not than the bridge
     if low.contains("train") && (low.contains("bridge") || low.contains("tunnel")) && low.contains(" long") { return None }
-    if DEEP.split(' ').any(|w| low.split(|c: char| !c.is_alphanumeric()).any(|x| x == w)) || low.contains(" a die") || low.contains("through a ") || low.contains("half life") || low.contains("half-life") { return None }
+    // A loan without interest is only shared out
+    let plain = low.contains("instalment") && !low.contains(['%']) && !low.contains("interest") && !low.contains("percent");
+    if DEEP.split(' ').filter(|w| !(plain && *w == "loan")).any(|w| low.split(|c: char| !c.is_alphanumeric()).any(|x| x == w)) || low.contains(" a die") || low.contains("through a ") || low.contains("half life") || low.contains("half-life") { return None }
     // "How long would a faster car need": how much faster is not said
     if low.rsplit(['.', ',']).next().is_some_and(|q| { let w: Vec<&str> = q.split_whitespace().collect(); w.windows(3).any(|x| matches!(x[0], "a" | "an" | "another") && x[1].ends_with("er") && lex::is(x[1], "faster slower bigger smaller larger heavier lighter longer shorter older younger cheaper stronger weaker taller better deeper wider") && x[2].chars().all(char::is_alphabetic)) }) { return None }
     let words = lex::lex(&spoken(t))?;

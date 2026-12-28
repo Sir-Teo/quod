@@ -15,7 +15,7 @@ const PREPS: &str = "of in on at to for from with by per into onto through acros
 const ADJ: &str = "red blue green yellow white black brown pink orange purple golden silver small large big little new old young single different fresh whole equal identical normal good long short tall wide high deep thick thin heavy light empty full round square rectangular wooden metal plastic plain ripe rotten rare free cold hot warm open closed similar steady daily weekly monthly average other more extra additional further total final original only same main public local cheap expensive simple own online empty";
 pub const GAIN: &str = "get buy receive find win add pick collect gain earn save join arrive come grow rise climb increase warm fill pour deposit put raise catch enter board inherit score return hatch swell stretch top swell";
 const LOSE: &str = "eat lose sell spend use drink break remove throw burn drop fall leave die cancel lend donate shrink sink cool decrease reduce melt leak drain empty evaporate steal withdraw slide deduct consume give escape drip crack waste sack knock lower escape discard discount";
-const PLAIN: &str = "cost charge pay weigh hold carry contain need require take last read write print make produce work drive walk run ride cycle swim travel go jog hike sail fly play watch visit serve cover deliver pack share split divide cut saw sit live stand want start begin end finish keep own see cook bake paint build tile wear type plan order rent hire borrow invest learn sleep wait stay reach meet turn move bring send count measure store load unload scan process download upload stop pump flow travel photograph knit sew pull push plant sow harvest milk hand set lie hang mix dilute stir combine know like love consist belong plough mow dig lay clean wash iron repair charge offer show open close launch lead give help teach train stack roll pedal overtake chase follow catch dissolve land calculate rain snow beat think sprout germinate vote attend pass fail answer multiply crawl creep subtract double halve";
+const PLAIN: &str = "cost park charge pay weigh hold carry contain need require take last read write print make produce work drive walk run ride cycle swim travel go jog hike sail fly play watch visit serve cover deliver pack share split divide cut saw sit live stand want start begin end finish keep own see cook bake paint build tile wear type plan order rent hire borrow invest learn sleep wait stay reach meet turn move bring send count measure store load unload scan process download upload stop pump flow travel photograph knit sew pull push plant sow harvest milk hand set lie hang mix dilute stir combine know like love consist belong plough mow dig lay clean wash iron repair charge offer show open close launch lead give help teach train stack roll pedal overtake chase follow catch dissolve land calculate rain snow beat think sprout germinate vote attend pass fail answer multiply crawl creep subtract double halve";
 /// What is sold or carried by the piece, so that "50 kg sacks" hold 50 kg each
 const HOLDER: &str = "sack bag box piece board plank tile bottle glass can jar packet pack carton crate bar block parcel bucket jug cup barrel slab brick tin tube roll sheet strip portion serving step length slice";
 const ODD: &[(&str, &str)] = &[("ate", "eat"), ("eaten", "eat"), ("lost", "lose"), ("sold", "sell"), ("spent", "spend"), ("drank", "drink"), ("drunk", "drink"), ("broke", "break"), ("broken", "break"), ("threw", "throw"), ("thrown", "throw"), ("burnt", "burn"), ("fell", "fall"), ("fallen", "fall"), ("died", "die"), ("dies", "die"), ("dying", "die"), ("lent", "lend"),
@@ -465,6 +465,19 @@ pub fn story(t: &[Token]) -> Option<Story> {
     for f in facts.iter_mut().filter(|f| f.kind == Kind::Amount && f.u.is_empty() && f.near[0].first().is_some_and(|w| w == "of") && f.has("bill price cost fee fare rent salary wage")) { f.u = one("$") }
     // 2400 a month, and what is spent of it: one month of each
     if facts.len() > 2 && facts[0].u == join(&one("$"), &one("month"), -1) && is_in(facts[0].verb, "earn get") && facts[1..].iter().all(|f| f.is_amount() && f.u == one("$") && f.link.is_none() && f.rel == 0 && !f.asks && f.verb == "spend") && !ask.has("year week day") { facts[0].u = one("$"); facts[0].per = None }
+    // 220 tickets at 14 euros and 80 at 9
+    for k in 3..facts.len() {
+        let [n, p, m, q] = &facts[k - 3..=k] else { break };
+        if n.line == q.line && n.verb == q.verb && n.is_amount() && thing_of(&n.u).is_some() && p.u == join(&one("$"), &n.u, -1) && m.is_amount() && m.u.is_empty() && q.u == one("$") && q.link.is_none() && q.near[0].first().is_some_and(|w| w == "at") && [n, p, m, q].iter().all(|f| f.rel == 0 && !f.asks) {
+            let (u, r, s, t, l) = (n.u.clone(), p.u.clone(), n.sign, p.sign, n.label.clone());
+            (facts[k - 1].u, facts[k - 1].sign, facts[k - 1].label) = (u, s, l);
+            (facts[k].u, facts[k].sign) = (r, t);
+        }
+    }
+    // A voucher that somebody has is as good as money that is given back
+    if ask.has("pay cost") { for f in facts.iter_mut().filter(|f| f.verb == "be" && f.u == one("$") && !f.asks && f.has("voucher coupon")) { (f.verb, f.sign) = ("deduct", -1) } }
+    // It loses a fifth of its value in the first year, and is asked for after one
+    if ask.has("worth value") && facts.len() == 3 && facts[2].asks && facts[2].unit.as_ref().is_some_and(|u| u.size == facts[2].v) && facts[0].u == one("$") && facts[1].kind == Kind::Share && facts[1].has("first") && facts[1].per.is_none() && facts[1].label.iter().any(|l| facts[2].said.contains(l.as_str())) { facts.pop(); }
     // Snow that falls makes the snow deeper
     if facts.first().is_some_and(|f| f.verb == "snow" && f.u == one("m")) { for f in facts.iter_mut().filter(|f| f.verb == "fall") { f.sign = 1 } }
     // What is read is not left to be read
@@ -641,12 +654,19 @@ fn wish(a: &mut Ask, facts: &[Fact]) {
         if let (true, [r], true) = (a.has("much"), &rates[..], told.iter().all(|f| f.rate())) {
             if let Some((n, _)) = r.u.iter().find(|x| *x.1 > 0) { a.u = Some(one(n)); return }
         }
+        if a.has("much") && !a.has("many more") {
+            // "How much does it eat": what is eaten has one measure
+            let mut v: Vec<&str> = told.iter().flat_map(|f| f.u.iter()).filter(|(n, k)| **k > 0 && is_in(n, "kg l")).map(|x| x.0.as_str()).collect();
+            v.dedup();
+            if let ([n], true, false) = (&v[..], told.iter().any(|f| f.rate()), facts.iter().any(|f| f.u.contains_key("$"))) { a.u = Some(one(n)); return }
+        }
         // "What is it now": the only thing that has a measure
         if !a.has("many much") && a.has("now then today") {
             let mut u: Vec<Units> = told.iter().filter(|f| f.is_amount()).map(|f| f.u.clone()).collect();
             u.dedup();
             if let [u] = &u[..] { a.u = Some(u.clone()); return }
         }
+        if a.has("worth") && facts.iter().any(|f| f.u == one("$")) { a.u = Some(one("$")) }
         if (a.has("much") || a.has("total bill sum") && !a.has("many long far")) && facts.iter().any(|f| f.u.contains_key("$") || f.link.as_ref().is_some_and(|l| l.1.contains_key("$"))) { a.u = Some(one("$")) }
         return;
     };

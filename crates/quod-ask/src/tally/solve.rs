@@ -341,6 +341,8 @@ pub fn state(s: &Story) -> Option<Out> {
     if facts.iter().any(|f| f.kind == Kind::Share && f.verb == "be" && f.sign == 0 && f.rel == 0 && !f.label.is_empty() && f.label.iter().all(|l| is(l, "red blue green yellow white black brown pink orange purple") && !s.ask.label.contains(l)) && !s.ask.not && !s.ask.has("rest others other neither remaining") && !facts.iter().any(|f| f.has("rest others remainder"))) { return None }
     let colour = |w: &str| is(w, "red blue green yellow white black brown pink orange purple");
     if facts.len() > 2 && facts.iter().any(|f| f.verb == "be" && !f.asks && f.said.rsplit(' ').next().is_some_and(colour) && facts.iter().all(|g| g.line != f.line || g.said == f.said)) && !s.ask.words.iter().any(|w| colour(w)) && !s.ask.not && !s.ask.has("rest others other neither remaining") && !facts.iter().any(|f| f.has("rest others remainder")) { return None }
+    // How many more can come: what is there is no reason to add
+    if s.ask.says("how many more can") { return None }
     // 160 of something are no euros
     if s.ask.u.as_ref() == Some(&one("$")) && facts.iter().any(|f| f.is_amount() && f.u.is_empty() && !f.asks && f.link.is_none() && facts.iter().any(|g| g.is_amount() && thing(&g.u).is_some() && g.line == f.line && g.verb == f.verb)) { return None }
     // What is saved is a difference, and no day is as good as another if one of them is named
@@ -396,7 +398,7 @@ pub fn state(s: &Story) -> Option<Out> {
     // Seats and those who sit on them
     let sits = |a: &Units| ask.has("free empty left") && thing(&u) == Some("seat") && thing(a).is_some_and(|n| is(n, "ticket person passenger visitor spectator guest student pupil"));
     let shares_with = facts.iter().any(|f| f.has("share shares shared split splits") && f.has("with")) || s.facts.is_empty();
-    const HUMAN: &str = "person friend child man woman boy girl pupil student passenger visitor guest adult player member employee worker";
+    const HUMAN: &str = "person friend child man woman boy girl pupil student passenger visitor guest adult player member employee worker referee coach trainer teacher nurse driver";
     // Two more people are no toys
     let kinds = |a: &Units| thing(a).is_some_and(|n| !is(n, HUMAN) || asked.is_some_and(|q| is(q, HUMAN))) && asked.is_some_and(|n| is(n, KINDS)) && thing(&u).is_some();
     // Legs are no cows
