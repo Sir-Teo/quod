@@ -6,7 +6,7 @@ use quod_expr::Expr;
 use quod_num::Rat;
 
 /// The kinds of question that are read here; the host asks only about texts that have one of these.
-pub const SIGNS: &str = "sensitiv&%|specific&%|coin&in a row|coin&% prior|coin&prior|coin&biased|coin&fair|coin&rigged|die&loaded|die&rigged|die&fair|die&biased|dice&loaded|next one|risen&tomorrow|upper limit|upper bound|true share|true rate|true proportion|credible interval|better than one that|serial numbers|serial&tank|predict&next|gamma&counts|gamma&data|dirichlet|odds&bayes factor|odds&likelihood ratio|average&measurements&prior|mean&measurements&prior";
+pub const SIGNS: &str = "sensitiv&%|specific&%|coin&in a row|coin&% prior|coin&prior|coin&biased|coin&fair|coin&rigged|die&loaded|die&rigged|die&fair|die&biased|dice&loaded|next one|risen&tomorrow|upper limit|upper bound|true share|true rate|true proportion|credible interval|better than one that|serial numbers|serial&tank|predict&next|gamma&counts|gamma&data|dirichlet|beta prior|odds&bayes factor|odds&likelihood ratio|average&measurements&prior|mean&measurements&prior";
 pub const HEADS: &[&str] = &["BeliefAfterTests", "BiasedCoin", "FairShare", "NextShare", "ShareBelief", "BetterShare", "TankProblem", "NextTriesRange", "CountBelief", "SharesBelief", "BayesOdds", "NormalUpdate"];
 
 fn all_in(all: &str, w: &[&str]) -> bool {
@@ -23,7 +23,8 @@ pub fn read(t: &str) -> Option<Expr> {
     for w in t.split_whitespace() {
         let w = w.trim_end_matches(['.', ',']);
         if w.is_empty() { continue }
-        if w.contains(',') && !w.replace(',', "").chars().all(|c| c.is_ascii_digit()) { v.extend(w.split(',').map(String::from)) } else { v.push(w.into()) }
+        // 10,000 is one number, and 2,1 are two
+        if w.contains(',') && !w.split(',').skip(1).all(|p| p.len() == 3 && p.chars().all(|c| c.is_ascii_digit())) { v.extend(w.split(',').map(String::from)) } else { v.push(w.into()) }
     }
     let w: Vec<&str> = v.iter().map(String::as_str).collect();
     tests(&w).or_else(|| coin(&w)).or_else(|| die(&w)).or_else(|| next(&w)).or_else(|| one_share(&w)).or_else(|| two(&w)).or_else(|| tanks(&w)).or_else(|| ahead(&w)).or_else(|| counts(&w)).or_else(|| odds(&w)).or_else(|| average(&w))
@@ -184,6 +185,11 @@ fn ahead(w: &[&str]) -> Option<Expr> {
 }
 /// "posterior poisson gamma(2,1) counts 3 4 5", "dirichlet prior 1 1 1 counts 5 3 2", "beta prior 1,1 7 of 10".
 fn counts(w: &[&str]) -> Option<Expr> {
+    if let ["beta", "prior", a, b, rest @ ..] = w {
+        let ((k, n), rest) = lone(rest)?;
+        let (a, b) = (exact(a)?, exact(b)?);
+        return (rest.iter().all(|x| matches!(*x, "and" | "data" | "successes" | "heads" | "seen")) && k <= n && a > Rat::zero() && b > Rat::zero()).then(|| call("ShareBelief", vec![seen(k, n), list(vec![Expr::rat(a), Expr::rat(b)])]))
+    }
     let k = w.iter().position(|x| *x == "counts" || *x == "data")?;
     let v: Vec<Expr> = w[k + 1..].iter().filter(|x| **x != "and").map(|x| whole(x).map(Expr::from)).collect::<Option<_>>()?;
     let p: Vec<Expr> = w[..k].iter().filter_map(|x| exact(x)).map(Expr::rat).collect();
@@ -247,6 +253,8 @@ mod tests {
             ("german tank problem serial numbers 19 40 40 60", "-"),
             ("predict number of successes in next 10 trials after 7 of 10", "NextTriesRange[{7, 10}, 10]"),
             ("posterior poisson gamma(2,1) counts 3 4 5", "CountBelief[{3, 4, 5}, {2, 1}]"),
+            ("beta prior 1,1 7 of 10", "ShareBelief[{7, 10}, {1, 1}]"),
+            ("beta prior 1/2 1/2 7 of 10", "ShareBelief[{7, 10}, {1/2, 1/2}]"),
             ("dirichlet prior 1 1 1 counts 5 3 2", "SharesBelief[{5, 3, 2}, {1, 1, 1}]"),
             ("dirichlet prior 1 1 counts 5 3 2", "-"),
             ("odds 1 to 4 bayes factor 10", "BayesOdds[1/5, 10]"),

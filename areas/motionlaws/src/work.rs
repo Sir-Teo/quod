@@ -132,7 +132,12 @@ pub fn d(cx: &mut Cx, e: &Expr, by: &Expr) -> R<Expr> {
         for (_, q, n) in &all { v.push(times(vec![one(letter(q, *n))?, dot(q, n + 1, by)])) }
         plus(v)
     } else {
-        one(all.iter().find(|p| p.0 == *by).map_or(by.clone(), |(_, q, n)| letter(q, *n)))?
+        match all.iter().find(|p| p.0 == *by) {
+            Some((_, q, n)) => one(letter(q, *n))?,
+            None if by.as_sym().is_some() => one(by.clone())?,
+            // A place or a speed that does not stand there at all
+            None => Expr::from(0),
+        }
     };
     cx.value(&swap(&r, &back))
 }
@@ -219,7 +224,8 @@ fn left(cx: &mut Cx, s: &System, k: usize) -> R<(Expr, Expr)> {
 }
 /// A fixed factor in front of everything, such as m l, is taken away: masses and lengths are not 0.
 fn stripped(cx: &mut Cx, s: &System, e: Expr) -> R<(Expr, Expr)> {
-    let f = cx.value(&call("Factor", vec![e.clone()]))?;
+    let (plain, _, back) = lettered(&e);
+    let f = swap(&cx.value(&call("Factor", vec![plain]))?, &back);
     let Some(a) = f.args_of("Times") else { return Ok((e, Expr::from(1))) };
     let (fixed, rest): (Vec<Expr>, Vec<Expr>) = a.iter().cloned().partition(|x| !x.contains(&s.t));
     if fixed.is_empty() || rest.is_empty() { return Ok((e, Expr::from(1))) }
@@ -668,7 +674,7 @@ pub fn potential(cx: &mut Cx, a: &[Expr]) -> R {
     let slope = d(cx, v, &q)?;
     if at.is_sym("All") {
         let l = plus(vec![times(vec![sym("m"), power(sym("Speed"), Expr::from(2)), Expr::frac(1, 2)]), minus(v.clone())]);
-        let l = swap(&l, &[(sym("Speed"), read::rate(&q))]);
+        let l = swap(&l, &[(sym("Speed"), Expr::apply(call("Derivative", vec![Expr::from(1)]), vec![q.clone()]))]);
         cx.note(say!("For a mass m that moves along {q} with this stored energy", q = q.clone()));
         return rest_points(cx, &[list(vec![l, list(vec![q]), sym("t")])]);
     }
@@ -743,7 +749,9 @@ pub fn small(cx: &mut Cx, a: &[Expr]) -> R {
         match sign(cx, &x)? {
             Some(-1) => { let e = open(cx, power(minus(x), Expr::frac(1, 2)))?; rows.push((f64::INFINITY, e, shape, "leaves, growing with the rate")); }
             Some(0) => rows.push((-1.0, Expr::from(0), shape, "angular frequency")),
-            _ => { let e = open(cx, power(x, Expr::frac(1, 2)))?; rows.push((usual(&s, &e).unwrap_or(0.0), e, shape, "angular frequency")); }
+            way => {
+                if way.is_none() { let y = bare_sign(cx, &x)?; cx.note(say!("This swings only as long as {y} > 0. Below 0 it does not come back: it leaves", y)) }
+                 let e = open(cx, power(x, Expr::frac(1, 2)))?; rows.push((usual(&s, &e).unwrap_or(0.0), e, shape, "angular frequency")); }
         }
     }
     rows.sort_by(|a, b| a.0.total_cmp(&b.0));
