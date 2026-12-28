@@ -274,3 +274,10 @@ fn language() {
         assert_eq!(ask("x=2; If[x>1,{x,x^2},0]").shown(), "{2, 4}");
     });
 }
+#[test]
+fn conditions_about_numbers_are_not_said() {
+    let e = |s: &str| quod_expr::parse(s).unwrap();
+    let all = [e("10.5!=0"), e("Quantity[4,\"m\"]!=0"), e("x!=0"), e("0.!=0")];
+    let said: Vec<String> = quod_bridge::reply::grouped(&all).iter().map(|c| c.to_string()).collect();
+    assert_eq!(said, ["x != 0", "0. != 0"]);
+}

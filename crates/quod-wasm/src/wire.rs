@@ -35,7 +35,11 @@ thread_local! {
     };
     /// The files that somebody has chosen for this page. A calculation may read these and nothing else, and they stay in the
     /// memory of the page.
-    static LENT: Arc<Shelf> = Arc::new(Shelf { clock: Some(|| quod_now()), ..Shelf::new("Choose it with “Open a file” or drop it on the page") });
+    static LENT: Arc<Shelf> = {
+        let mut s = Shelf::new("Choose it with “Open a file” or drop it on the page");
+        s.clock = Some(|| quod_now());
+        Arc::new(s)
+    };
     static PAGE: RefCell<Option<Asked>> = const { RefCell::new(None) };
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };

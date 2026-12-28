@@ -533,9 +533,15 @@ fn solved(c: &Expr) -> Vec<Expr> {
     if plain { roots } else { same() }
 }
 /// The conditions as a reader wants them: what is said about one thing stands together, two bounds are one statement, and
-/// what follows from another condition is not said. Nothing else is left out.
+/// what follows from another condition is not said, nor that a number other than 0 is not 0. Nothing else is left out.
 pub fn grouped(all: &[Expr]) -> Vec<Expr> {
-    let all: Vec<Expr> = all.iter().flat_map(solved).collect();
+    /// `10.5 != 0` and `Quantity[4, "m"] != 0`, once a name in it got its value.
+    fn plain(c: &Expr) -> bool {
+        let Some([a, b]) = c.args_if(sym::UNEQUAL) else { return false };
+        let v = a.args_of("Quantity").filter(|q| q.len() == 2).map_or(a, |q| &q[0]);
+        b.is_int(0) && (v.as_rat().is_some_and(|v| !v.is_zero()) || v.as_real().is_some_and(|v| v != 0.0 && v.is_finite()))
+    }
+    let all: Vec<Expr> = all.iter().filter(|c| !plain(c)).flat_map(solved).collect();
     /// The thing, the relation as if the thing stood on its left, and the number on the other side.
     fn bound(c: &Expr) -> Option<(Expr, Sym, Rat)> {
         let ([a, b], h) = (c.args(), c.head_sym()?) else { return None };

@@ -63,7 +63,7 @@ UnitConvert[middle /. load, "Millimeters"]
 UnitConvert[(top /. load) (h/2)/area2, "Megapascals"]
 
 --- text t6
-9 mm on 4 m is one part in 440, and 69 MPa is far below the 235 MPa at which common steel yields.
+9 mm on 4 m is one part in 435, and 69 MPa is far below the 235 MPa at which common steel yields.
 
 --- heading h5 level=2
 The drawing
