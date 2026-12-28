@@ -236,8 +236,9 @@ impl Body for Choice {
         let dated;
         let args = match t.named(self.name).map(|k| t.at(k)).filter_map(|f| Some((f, f.given(args)?))).find(|(f, all)| all.iter().zip(&f.params).all(|(a, p)| left_out(a, p) || t.fit(a, p.kind) != Fit::No)).filter(|(f, all)| !f.constant && all.iter().zip(&f.params).any(|(a, p)| left_out(a, p))) {
             Some((f, all)) => {
-                let all = all.into_iter().zip(&f.params).map(|(a, p)| if p.default.as_ref() == Some(&a) { cx.value(&a) } else { Ok(a) }).collect::<Result<Vec<_>, _>>()?;
-                dated = f.call(all).args().to_vec();
+                // Without a clock the call goes on as it stands, and what else is wrong with it is said first
+                let all = all.into_iter().zip(&f.params).map(|(a, p)| if p.default.as_ref() == Some(&a) { cx.value(&a) } else { Ok(a) }).collect::<Result<Vec<_>, _>>();
+                dated = all.map_or(args.to_vec(), |all| f.call(all).args().to_vec());
                 &dated[..]
             }
             None => args,

@@ -35,8 +35,8 @@ fn a_guess_has_no_grade() {
 /// What a wording left out hangs on the sentence and the question made from it, and on nothing that was asked before.
 #[test]
 fn what_is_left_out_comes_from_the_sentence() {
-    let left = quod_ask::left("blue paper costs 12 plus 12 vat", "12 + 12");
+    let left = quod_ask::left("blue paper costs 12 plus 12 vat", "12 plus 12");
     assert!(left.as_ref().is_some_and(|l| l.contains("\"blue paper\"")), "{left:?}");
-    assert!(quod_ask::left("please tell me blue paper costs 12 plus 12 vat?", "12 + 12").is_some_and(|l| !l.contains("please")));
-    for from in ["12 + 12", "12 plus 12", "costs 12"] { assert_eq!(quod_ask::left(from, "12 + 12"), None, "{from}") }
+    assert!(quod_ask::left("please tell me blue paper costs 12 plus 12 vat?", "12 plus 12").is_some_and(|l| !l.contains("please")));
+    for from in ["12 + 12", "12 plus 12", "costs 12"] { assert_eq!(quod_ask::left(from, "12 plus 12"), None, "{from}") }
 }
