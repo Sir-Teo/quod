@@ -338,7 +338,7 @@ pub fn state(s: &Story) -> Option<Out> {
     // Three of them, or the first two, are things and no money
     if facts.iter().any(|f| f.kind == Kind::Amount && (f.u.is_empty() || f.u == one("$") && f.unit.is_none()) && (f.near[1].first().is_some_and(|w| w == "of") && f.near[1].get(1).is_some_and(|w| w == "them") || f.near[0].first().is_some_and(|w| is(w, "first last"))) && s.ask.u.as_ref() == Some(&one("$"))) { return None }
     // What a tenth of them look like does not matter, unless the question is about that
-    if facts.iter().any(|f| f.kind == Kind::Share && f.verb == "be" && f.sign == 0 && f.rel == 0 && !f.label.is_empty() && f.label.iter().all(|l| is(l, "red blue green yellow white black brown pink orange purple") && !s.ask.label.contains(l)) && !s.ask.not && !s.ask.has("rest others other neither remaining")) { return None }
+    if facts.iter().any(|f| f.kind == Kind::Share && f.verb == "be" && f.sign == 0 && f.rel == 0 && !f.label.is_empty() && f.label.iter().all(|l| is(l, "red blue green yellow white black brown pink orange purple") && !s.ask.label.contains(l)) && !s.ask.not && !s.ask.has("rest others other neither remaining") && !facts.iter().any(|f| f.has("rest others remainder"))) { return None }
     // 160 of something are no euros
     if s.ask.u.as_ref() == Some(&one("$")) && facts.iter().any(|f| f.is_amount() && f.u.is_empty() && !f.asks && f.link.is_none() && facts.iter().any(|g| g.is_amount() && thing(&g.u).is_some() && g.line == f.line && g.verb == f.verb)) { return None }
     // What is saved is a difference, and no day is as good as another if one of them is named

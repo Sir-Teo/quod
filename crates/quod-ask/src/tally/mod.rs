@@ -31,9 +31,21 @@ fn spoken(t: &str) -> String {
         (" and the same way back", " and back"), (" and the way back", " and back"), (" and back home", " and back"), (" and home again", " and back"), (" every day from monday to friday", " 5 days a week"), (" from monday to friday", " 5 days a week"),
         (" if it sells all of them", ""), (" if he sells all of them", ""), (" if she sells all of them", ""), (" if they are all sold", ""), (" if all of them are sold", ""), (" and do not come", ""), (" and don't come", ""), (" and cannot come", ""), (" and can't come", ""),
         (" per m2", " per square metre"), (" per m²", " per square metre"), (" per m3", " per cubic metre"), (" per m³", " per cubic metre"),
-        (" about ", " \u{1}"), (" approximately ", " \u{1}"), (" roughly ", " \u{1}"), (" that is \u{1}", " that is "),
+        (" ice cream", " ice-cream"), (" about ", " \u{1}"), (" approximately ", " \u{1}"), (" roughly ", " \u{1}"), (" that is \u{1}", " that is "),
     ] {
         while let Some(k) = t.to_lowercase().find(a).filter(|k| t.is_char_boundary(*k) && t.is_char_boundary(k + a.len())) { t.replace_range(k..k + a.len(), b) }
+    }
+    // "A class of 27 wears glasses": those are pupils
+    if let Some(k) = t.to_lowercase().find(" class of ").filter(|k| t.is_char_boundary(k + 10)) {
+        let mut w = t[k + 10..].splitn(3, ' ');
+        if let (Some(n), Some(v)) = (w.next(), w.next()) { if n.bytes().all(|b| b.is_ascii_digit()) && !n.is_empty() && parse::verb(v).is_some() { t.insert_str(k + 10 + n.len(), " pupils") } }
+    }
+    // The pupils of a class are the children who pay
+    let low = t.to_lowercase();
+    if let Some(p) = ["pupil", "student"].iter().find(|p| low.contains(&format!(" {p}"))) {
+        for (a, many) in [(" children", true), (" child", false), (" kids", true), (" kid", false)] {
+            while let Some(k) = t.to_lowercase().find(a).filter(|k| t.is_char_boundary(*k) && t.is_char_boundary(k + a.len()) && !t[k + a.len()..].starts_with(char::is_alphabetic)) { t.replace_range(k..k + a.len(), &format!(" {p}{}", if many { "s" } else { "" })) }
+        }
     }
     // "About 80 cm" is 80 cm, and "about cats" is not
     let mut out = String::new();
@@ -73,6 +85,8 @@ pub fn read(t: &str) -> Option<Tale> {
     let mut o = found.pop()?;
     if found.iter().any(|x| x.v != o.v || x.u != o.u) { return None }
     if let Some(x) = found.into_iter().next() { o = x }
+    // What each person pays is not what all of them pay
+    if o.title == "Altogether" && s.ask.words.windows(2).any(|w| lex::is(&w[0], "each every") && lex::is(&w[1], "person child man woman boy girl pupil student guest visitor friend passenger adult member family")) { return None }
     let show = Show(&s);
     // "After how many weeks can he buy it": when a week is over
     if let (Some(x), true) = (s.ask.unit.as_ref().filter(|x| x.u == o.u), s.ask.says("after how many") || s.ask.says("how many") && s.ask.has("can until")) {
@@ -165,4 +179,36 @@ fn clock_parts(s: &Rat) -> String {
         if m > 0 { v.push(format!("{m} {n}{}", if m == 1 { "" } else { "s" })) }
     }
     v.join(" ")
+}
+#[cfg(test)]
+mod tests {
+    use super::read;
+    #[test]
+    fn stories() {
+        for (q, a) in [
+            ("Mia buys 3 notebooks at 2.40 each and a pen for 1.80. She pays with a 20 euro note. How much change does she get?", "11 euros"),
+            ("One third of a class of 27 wears glasses. How many pupils do not wear glasses?", "18 pupils"),
+            ("A parking garage costs 2 euros for the first hour and 1.50 for every further hour. How much are 5 hours?", "8 euros"),
+            ("Sam and Lily shared 35 marbles. Sam got 5 more than Lily. How many did Lily get?", "15 marbles"),
+            ("We need 45 chairs. There are 6 rows with 6 chairs. How many are missing?", "9 chairs"),
+            ("A 250 g pack of butter costs 2.20. What does a kilo cost?", "8.8"),
+            ("I bought 3 T-shirts at 12 euros and got 6 euros off. What did I pay?", "30 euros"),
+            ("Eva buys a coat for 119 euros with a 20 euro voucher. How much does she pay?", "99 euros"),
+            ("Tim is 1.52 m tall and grew 6 cm last year. How tall was he a year ago?", "1.46 m"),
+            ("In a zoo there are 9 lions, that is 3 fewer than tigers. How many tigers are there?", "12 tigers"),
+        ] {
+            assert_eq!(read(q).map(|t| format!("{} {}", t.line, t.unit).trim().to_string()).as_deref(), Some(a), "{q}");
+        }
+    }
+    /// A sentence too many, a word that changes the sum, or two ways that end in different numbers
+    #[test]
+    fn no_story() {
+        for q in [
+            "Tim has 45 marbles. He gives 12 to Lea. How many does Lea have?", "A car drives 150 km in 2 hours. How long would a faster car need for 225 km?",
+            "Rice costs 3.20 for 2 kg. Tickets cost 9 euros. What do 5 kg cost?", "A runner does 12 laps of 400 m. Every second one is free. How many km is that?",
+            "Three pens and two pencils cost 5.20 euros. What does a pencil cost?", "8 chairs cost 360 euros. The first two are green. What do 5 chairs cost?",
+        ] {
+            assert_eq!(read(q).map(|t| t.line), None, "{q}");
+        }
+    }
 }

@@ -124,13 +124,13 @@ mod tests {
         for (q, a) in [
             ("if it rains the street is wet. the street is wet. does it rain?", "if p then q; q; therefore p"), ("if it rains the street is wet. the street is dry. did it rain?", "if p then q; not q; therefore not p"), ("If it rains, the street is wet. It rains. Is the street wet?", "if p then q; p; therefore q"),
             ("If it rains then the street is wet. The street is not wet. Therefore it does not rain.", "if p then q; not q; therefore not p"), ("All men are mortal. Socrates is a man. Is Socrates mortal?", "if p then q; p; therefore q"),
-            ("No fish are mammals. Nemo is a fish. Therefore Nemo is not a mammal", "if p then not q; p; therefore not q"), ("No reptiles are mammals. A snake is a reptile. Is a snake a mammal?", "if p then not q; p; therefore not q"), ("no birds are mammals. a bat is a mammal. is a bat a bird?", "if p then not q; q; therefore not p"), ("all birds can fly. tweety is a bird. can tweety fly?", "if p then q; p; therefore q"),
+            ("if it snows school is closed. school is open. did it snow?", "if p then not q; q; therefore not p"), ("No fish are mammals. Nemo is a fish. Therefore Nemo is not a mammal", "if p then not q; p; therefore not q"), ("No reptiles are mammals. A snake is a reptile. Is a snake a mammal?", "if p then not q; p; therefore not q"), ("no birds are mammals. a bat is a mammal. is a bat a bird?", "if p then not q; q; therefore not p"), ("all birds can fly. tweety is a bird. can tweety fly?", "if p then q; p; therefore q"),
             ("all cats have tails. felix is a cat. does felix have a tail?", "if p then q; p; therefore q"), ("no fish can fly. a trout is a fish. can a trout fly?", "if p then not q; p; therefore not q"),
             ("all cats are animals. all animals are mortal. therefore all cats are mortal", "if p then q; if q then r; therefore if p then r"),
         ] {
             assert_eq!(read(q).map(|x| x.0).as_deref(), Some(a), "{q}");
         }
-        for q in ["if it rains the street is wet. does it snow?", "some cats are black. tom is a cat. is tom black?", "all men are mortal. socrates is a man. is plato mortal?", "if x > 3 then x > 2. x > 3. is x > 2?", "if i save money i am rich. i am rich", "if p then q; r; therefore p", "if it snows school is closed. school is open. did it snow?"] {
+        for q in ["if it rains the street is wet. does it snow?", "some cats are black. tom is a cat. is tom black?", "all men are mortal. socrates is a man. is plato mortal?", "if x > 3 then x > 2. x > 3. is x > 2?", "if i save money i am rich. i am rich", "if p then q; r; therefore p"] {
             assert_eq!(read(q), None, "{q}");
         }
     }

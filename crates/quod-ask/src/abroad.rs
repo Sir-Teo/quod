@@ -56,7 +56,7 @@ pub fn read(t: &str) -> Option<(String, Option<String>)> {
         let c = fits(t, p).into_iter().find(|c| c.iter().filter(|x| !x.is_empty()).all(|x| x.chars().all(|c| c.is_ascii_digit() || " .:/*+-,×÷".contains(c))))?;
         let q = c.iter().enumerate().fold(to.to_string(), |q, (k, v)| q.replace(&format!("${}", k + 1), v));
         let q = if *means == "written work" { written(&q)? } else { q };
-        Some((q, Some(format!("Read as {means}"))))
+        Some((q, Some(format!("Read in English as \"{means}\""))))
     })
 }
 /// The sum itself says which of the four it is. A colon divides, and so does the sign of a schoolbook
