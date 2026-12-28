@@ -190,6 +190,8 @@ function act(data) {
   return call(f, t, data.svg ? 1 : 0);
 }
 function answer(data) {
+  // A file that is lent while a cell waits is read by the engine that comes, and must not take the place of the cell
+  if (waiting && data.lend) { heard.push(data); return; }
   try {
     const out = act(data);
     if (!rest) { if (data.reset) heard = heard.filter(d => d.lend); if (data.lend || data.text != null || data.turn) heard.push(data); }
