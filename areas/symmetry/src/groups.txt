@@ -1,0 +1,233 @@
+# The 230 space groups: number, short name after Hermann and Mauguin, name after Schoenflies, generators as Hall wrote them, names in other settings.
+# Names and signs from the file spg.csv of spglib (github.com/spglib/spglib, copyright 2024 Spglib team, BSD 3-Clause), read on 28 December 2026.
+# The operations are made from the generators here, and listing.rs finds the same 230 groups without this table.
+1	P1	C1.1	P 1	
+2	P-1	Ci.1	-P 1	
+3	P2	C2.1	P 2y	P121|P112|P211
+4	P2_1	C2.2	P 2yb	P12_11|P112_1|P2_111
+5	C2	C2.3	C 2y	C121|A121|I121|A112|B112|I112|B211|C211|I211
+6	Pm	Cs.1	P -2y	P1m1|P11m|Pm11
+7	Pc	Cs.2	P -2yc	P1c1|P1n1|P1a1|P11a|P11n|P11b|Pb11|Pn11|Pc11
+8	Cm	Cs.3	C -2y	C1m1|A1m1|I1m1|A11m|B11m|I11m|Bm11|Cm11|Im11
+9	Cc	Cs.4	C -2yc	C1c1|A1n1|I1a1|A1a1|C1n1|I1c1|A11a|B11n|I11b|B11b|A11n|I11a|Bb11|Cn11|Ic11|Cc11|Bn11|Ib11
+10	P2/m	C2h.1	-P 2y	P12/m1|P112/m|P2/m11
+11	P2_1/m	C2h.2	-P 2yb	P12_1/m1|P112_1/m|P2_1/m11
+12	C2/m	C2h.3	-C 2y	C12/m1|A12/m1|I12/m1|A112/m|B112/m|I112/m|B2/m11|C2/m11|I2/m11
+13	P2/c	C2h.4	-P 2yc	P12/c1|P12/n1|P12/a1|P112/a|P112/n|P112/b|P2/b11|P2/n11|P2/c11
+14	P2_1/c	C2h.5	-P 2ybc	P12_1/c1|P12_1/n1|P12_1/a1|P112_1/a|P112_1/n|P112_1/b|P2_1/b11|P2_1/n11|P2_1/c11
+15	C2/c	C2h.6	-C 2yc	C12/c1|A12/n1|I12/a1|A12/a1|C12/n1|I12/c1|A112/a|B112/n|I112/b|B112/b|A112/n|I112/a|B2/b11|C2/n11|I2/c11|C2/c11|B2/n11|I2/b11
+16	P222	D2.1	P 2 2	
+17	P222_1	D2.2	P 2c 2	P2_122|P22_12
+18	P2_12_12	D2.3	P 2 2ab	P22_12_1|P2_122_1
+19	P2_12_12_1	D2.4	P 2ac 2ab	
+20	C222_1	D2.5	C 2c 2	A2_122|B22_12
+21	C222	D2.6	C 2 2	A222|B222
+22	F222	D2.7	F 2 2	
+23	I222	D2.8	I 2 2	
+24	I2_12_12_1	D2.9	I 2b 2c	
+25	Pmm2	C2v.1	P 2 -2	P2mm|Pm2m
+26	Pmc2_1	C2v.2	P 2c -2	Pcm2_1|P2_1ma|P2_1am|Pb2_1m|Pm2_1b
+27	Pcc2	C2v.3	P 2 -2c	P2aa|Pb2b
+28	Pma2	C2v.4	P 2 -2a	Pbm2|P2mb|P2cm|Pc2m|Pm2a
+29	Pca2_1	C2v.5	P 2c -2ac	Pbc2_1|P2_1ab|P2_1ca|Pc2_1b|Pb2_1a
+30	Pnc2	C2v.6	P 2 -2bc	Pcn2|P2na|P2an|Pb2n|Pn2b
+31	Pmn2_1	C2v.7	P 2ac -2	Pnm2_1|P2_1mn|P2_1nm|Pn2_1m|Pm2_1n
+32	Pba2	C2v.8	P 2 -2ab	P2cb|Pc2a
+33	Pna2_1	C2v.9	P 2c -2n	Pbn2_1|P2_1nb|P2_1cn|Pc2_1n|Pn2_1a
+34	Pnn2	C2v.10	P 2 -2n	P2nn|Pn2n
+35	Cmm2	C2v.11	C 2 -2	A2mm|Bm2m
+36	Cmc2_1	C2v.12	C 2c -2	Ccm2_1|A2_1ma|A2_1am|Bb2_1m|Bm2_1b
+37	Ccc2	C2v.13	C 2 -2c	A2aa|Bb2b
+38	Amm2	C2v.14	A 2 -2	Bmm2|B2mm|C2mm|Cm2m|Am2m
+39	Aem2	C2v.15	A 2 -2b	Bme2|B2em|C2me|Cm2e|Ae2m
+40	Ama2	C2v.16	A 2 -2a	Bbm2|B2mb|C2cm|Cc2m|Am2a
+41	Aea2	C2v.17	A 2 -2ab	Bbe2|B2eb|C2ce|Cc2e|Ae2a
+42	Fmm2	C2v.18	F 2 -2	F2mm|Fm2m
+43	Fdd2	C2v.19	F 2 -2d	F2dd|Fd2d
+44	Imm2	C2v.20	I 2 -2	I2mm|Im2m
+45	Iba2	C2v.21	I 2 -2c	I2cb|Ic2a
+46	Ima2	C2v.22	I 2 -2a	Ibm2|I2mb|I2cm|Ic2m|Im2a
+47	Pmmm	D2h.1	-P 2 2	P2/m2/m2/m
+48	Pnnn	D2h.2	-P 2ab 2bc	P2/n2/n2/n
+49	Pccm	D2h.3	-P 2 2c	P2/c2/c2/m|Pmaa|P2/m2/a2/a|Pbmb|P2/b2/m2/b
+50	Pban	D2h.4	-P 2ab 2b	P2/b2/a2/n|Pncb|P2/n2/c2/b|Pcna|P2/c2/n2/a
+51	Pmma	D2h.5	-P 2a 2a	P2_1/m2/m2/a|Pmmb|P2/m2_1/m2/b|Pbmm|P2/b2_1/m2/m|Pcmm|P2/c2/m2_1/m|Pmcm|P2/m2/c2_1/m|Pmam|P2_1/m2/a2/m
+52	Pnna	D2h.6	-P 2a 2bc	P2/n2_1/n2/a|Pnnb|P2_1/n2/n2/b|Pbnn|P2/b2/n2_1/n|Pcnn|P2/c2_1/n2/n|Pncn|P2_1/n2/c2/n|Pnan|P2/n2/a2_1/n
+53	Pmna	D2h.7	-P 2ac 2	P2/m2/n2_1/a|Pnmb|P2/n2/m2_1/b|Pbmn|P2_1/b2/m2/n|Pcnm|P2_1/c2/n2/m|Pncm|P2/n2_1/c2/m|Pman|P2/m2_1/a2/n
+54	Pcca	D2h.8	-P 2a 2ac	P2_1/c2/c2/a|Pccb|P2/c2_1/c2/b|Pbaa|P2/b2_1/a2/a|Pcaa|P2/c2/a2_1/a|Pbcb|P2/b2/c2_1/b|Pbab|P2_1/b2/a2/b
+55	Pbam	D2h.9	-P 2 2ab	P2_1/b2_1/a2/m|Pmcb|P2/m2_1/c2_1/b|Pcma|P2_1/c2/m2_1/a
+56	Pccn	D2h.10	-P 2ab 2ac	P2_1/c2_1/c2/n|Pnaa|P2/n2_1/a2_1/a|Pbnb|P2_1/b2/n2_1/b
+57	Pbcm	D2h.11	-P 2c 2b	P2/b2_1/c2_1/m|Pcam|P2_1/c2/a2_1/m|Pmca|P2_1/m2/c2_1/a|Pmab|P2_1/m2_1/a2/b|Pbma|P2_1/b2_1/m2/a|Pcmb|P2/c2_1/m2_1/b
+58	Pnnm	D2h.12	-P 2 2n	P2_1/n2_1/n2/m|Pmnn|P2/m2_1/n2_1/n|Pnmn|P2_1/n2/m2_1/n
+59	Pmmn	D2h.13	-P 2ab 2a	P2_1/m2_1/m2/n|Pnmm|P2/n2_1/m2_1/m|Pmnm|P2_1/m2/n2_1/m
+60	Pbcn	D2h.14	-P 2n 2ab	P2_1/b2/c2_1/n|Pcan|P2/c2_1/a2_1/n|Pnca|P2_1/n2_1/c2/a|Pnab|P2_1/n2/a2_1/b|Pbna|P2/b2_1/n2_1/a|Pcnb|P2_1/c2_1/n2/b
+61	Pbca	D2h.15	-P 2ac 2ab	P2_1/b2_1/c2_1/a|Pcab|P2_1/c2_1/a2_1/b
+62	Pnma	D2h.16	-P 2ac 2n	P2_1/n2_1/m2_1/a|Pmnb|P2_1/m2_1/n2_1/b|Pbnm|P2_1/b2_1/n2_1/m|Pcmn|P2_1/c2_1/m2_1/n|Pmcn|P2_1/m2_1/c2_1/n|Pnam|P2_1/n2_1/a2_1/m
+63	Cmcm	D2h.17	-C 2c 2	C2/m2/c2_1/m|Ccmm|C2/c2/m2_1/m|Amma|A2_1/m2/m2/a|Amam|A2_1/m2/a2/m|Bbmm|B2/b2_1/m2/m|Bmmb|B2/m2_1/m2/b
+64	Cmce	D2h.18	-C 2ac 2	C2/m2/c2_1/e|Ccme|C2/c2/m2_1/e|Aema|A2_1/e2/m2/a|Aeam|A2_1/e2/a2/m|Bbem|B2/b2_1/e2/m|Bmeb|B2/m2_1/e2/b
+65	Cmmm	D2h.19	-C 2 2	C2/m2/m2/m|Ammm|A2/m2/m2/m|Bmmm|B2/m2/m2/m
+66	Cccm	D2h.20	-C 2 2c	C2/c2/c2/m|Amaa|A2/m2/a2/a|Bbmb|B2/b2/m2/b
+67	Cmme	D2h.21	-C 2a 2	C2/m2/m2/e|Aemm|A2/e2/m2/m|Bmem|B2/m2/e2/m
+68	Ccce	D2h.22	-C 2a 2ac	C2/c2/c2/e|Aeaa|A2/e2/a2/a|Bbeb|B2/b2/e2/b|Bbcb
+69	Fmmm	D2h.23	-F 2 2	F2/m2/m2/m
+70	Fddd	D2h.24	-F 2uv 2vw	F2/d2/d2/d
+71	Immm	D2h.25	-I 2 2	I2/m2/m2/m
+72	Ibam	D2h.26	-I 2 2c	I2/b2/a2/m|Imcb|I2/m2/c2/b|Icma|I2/c2/m2/a
+73	Ibca	D2h.27	-I 2b 2c	I2/b2/c2/a|Icab|I2/c2/a2/b
+74	Imma	D2h.28	-I 2b 2	I2/m2/m2/a|Immb|I2/m2/m2/b|Ibmm|I2/b2/m2/m|Icmm|I2/c2/m2/m|Imcm|I2/m2/c2/m|Imam|I2/m2/a2/m
+75	P4	C4.1	P 4	
+76	P4_1	C4.2	P 4w	
+77	P4_2	C4.3	P 4c	
+78	P4_3	C4.4	P 4cw	
+79	I4	C4.5	I 4	
+80	I4_1	C4.6	I 4bw	
+81	P-4	S4.1	P -4	
+82	I-4	S4.2	I -4	
+83	P4/m	C4h.1	-P 4	
+84	P4_2/m	C4h.2	-P 4c	
+85	P4/n	C4h.3	-P 4a	
+86	P4_2/n	C4h.4	-P 4bc	
+87	I4/m	C4h.5	-I 4	
+88	I4_1/a	C4h.6	-I 4ad	
+89	P422	D4.1	P 4 2	
+90	P42_12	D4.2	P 4ab 2ab	
+91	P4_122	D4.3	P 4w 2c	
+92	P4_12_12	D4.4	P 4abw 2nw	
+93	P4_222	D4.5	P 4c 2	
+94	P4_22_12	D4.6	P 4n 2n	
+95	P4_322	D4.7	P 4cw 2c	
+96	P4_32_12	D4.8	P 4nw 2abw	
+97	I422	D4.9	I 4 2	
+98	I4_122	D4.10	I 4bw 2bw	
+99	P4mm	C4v.1	P 4 -2	
+100	P4bm	C4v.2	P 4 -2ab	
+101	P4_2cm	C4v.3	P 4c -2c	
+102	P4_2nm	C4v.4	P 4n -2n	
+103	P4cc	C4v.5	P 4 -2c	
+104	P4nc	C4v.6	P 4 -2n	
+105	P4_2mc	C4v.7	P 4c -2	
+106	P4_2bc	C4v.8	P 4c -2ab	
+107	I4mm	C4v.9	I 4 -2	
+108	I4cm	C4v.10	I 4 -2c	
+109	I4_1md	C4v.11	I 4bw -2	
+110	I4_1cd	C4v.12	I 4bw -2c	
+111	P-42m	D2d.1	P -4 2	
+112	P-42c	D2d.2	P -4 2c	
+113	P-42_1m	D2d.3	P -4 2ab	
+114	P-42_1c	D2d.4	P -4 2n	
+115	P-4m2	D2d.5	P -4 -2	
+116	P-4c2	D2d.6	P -4 -2c	
+117	P-4b2	D2d.7	P -4 -2ab	
+118	P-4n2	D2d.8	P -4 -2n	
+119	I-4m2	D2d.9	I -4 -2	
+120	I-4c2	D2d.10	I -4 -2c	
+121	I-42m	D2d.11	I -4 2	
+122	I-42d	D2d.12	I -4 2bw	
+123	P4/mmm	D4h.1	-P 4 2	P4/m2/m2/m
+124	P4/mcc	D4h.2	-P 4 2c	P4/m2/c2/c
+125	P4/nbm	D4h.3	-P 4a 2b	P4/n2/b2/m
+126	P4/nnc	D4h.4	-P 4a 2bc	P4/n2/n2/c
+127	P4/mbm	D4h.5	-P 4 2ab	P4/m2_1/bm
+128	P4/mnc	D4h.6	-P 4 2n	P4/m2_1/nc
+129	P4/nmm	D4h.7	-P 4a 2a	P4/n2_1/mm
+130	P4/ncc	D4h.8	-P 4a 2ac	P4/n2_1/cc
+131	P4_2/mmc	D4h.9	-P 4c 2	P4_2/m2/m2/c
+132	P4_2/mcm	D4h.10	-P 4c 2c	P4_2/m2/c2/m
+133	P4_2/nbc	D4h.11	-P 4ac 2b	P4_2/n2/b2/c
+134	P4_2/nnm	D4h.12	-P 4ac 2bc	P4_2/n2/n2/m
+135	P4_2/mbc	D4h.13	-P 4c 2ab	P4_2/m2_1/b2/c
+136	P4_2/mnm	D4h.14	-P 4n 2n	P4_2/m2_1/n2/m
+137	P4_2/nmc	D4h.15	-P 4ac 2a	P4_2/n2_1/m2/c
+138	P4_2/ncm	D4h.16	-P 4ac 2ac	P4_2/n2_1/c2/m
+139	I4/mmm	D4h.17	-I 4 2	I4/m2/m2/m
+140	I4/mcm	D4h.18	-I 4 2c	I4/m2/c2/m
+141	I4_1/amd	D4h.19	-I 4bd 2	I4_1/a2/m2/d
+142	I4_1/acd	D4h.20	-I 4bd 2c	I4_1/a2/c2/d
+143	P3	C3.1	P 3	
+144	P3_1	C3.2	P 31	
+145	P3_2	C3.3	P 32	
+146	R3	C3.4	R 3	
+147	P-3	C3i.1	-P 3	
+148	R-3	C3i.2	-R 3	
+149	P312	D3.1	P 3 2	
+150	P321	D3.2	P 3 2=	
+151	P3_112	D3.3	P 31 2 (0 0 4)	
+152	P3_121	D3.4	P 31 2=	
+153	P3_212	D3.5	P 32 2 (0 0 2)	
+154	P3_221	D3.6	P 32 2=	
+155	R32	D3.7	R 3 2=	
+156	P3m1	C3v.1	P 3 -2=	
+157	P31m	C3v.2	P 3 -2	
+158	P3c1	C3v.3	P 3 -2=c	
+159	P31c	C3v.4	P 3 -2c	
+160	R3m	C3v.5	R 3 -2=	
+161	R3c	C3v.6	R 3 -2=c	
+162	P-31m	D3d.1	-P 3 2	P-312/m
+163	P-31c	D3d.2	-P 3 2c	P-312/c
+164	P-3m1	D3d.3	-P 3 2=	P-32/m1
+165	P-3c1	D3d.4	-P 3 2=c	P-32/c1
+166	R-3m	D3d.5	-R 3 2=	R-32/m
+167	R-3c	D3d.6	-R 3 2=c	R-32/c
+168	P6	C6.1	P 6	
+169	P6_1	C6.2	P 61	
+170	P6_5	C6.3	P 65	
+171	P6_2	C6.4	P 62	
+172	P6_4	C6.5	P 64	
+173	P6_3	C6.6	P 6c	
+174	P-6	C3h.1	P -6	
+175	P6/m	C6h.1	-P 6	
+176	P6_3/m	C6h.2	-P 6c	
+177	P622	D6.1	P 6 2	
+178	P6_122	D6.2	P 61 2 (0 0 5)	
+179	P6_522	D6.3	P 65 2 (0 0 1)	
+180	P6_222	D6.4	P 62 2 (0 0 4)	
+181	P6_422	D6.5	P 64 2 (0 0 2)	
+182	P6_322	D6.6	P 6c 2c	
+183	P6mm	C6v.1	P 6 -2	
+184	P6cc	C6v.2	P 6 -2c	
+185	P6_3cm	C6v.3	P 6c -2	
+186	P6_3mc	C6v.4	P 6c -2c	
+187	P-6m2	D3h.1	P -6 2	
+188	P-6c2	D3h.2	P -6c 2	
+189	P-62m	D3h.3	P -6 -2	
+190	P-62c	D3h.4	P -6c -2c	
+191	P6/mmm	D6h.1	-P 6 2	P6/m2/m2/m
+192	P6/mcc	D6h.2	-P 6 2c	P6/m2/c2/c
+193	P6_3/mcm	D6h.3	-P 6c 2	P6_3/m2/c2/m
+194	P6_3/mmc	D6h.4	-P 6c 2c	P6_3/m2/m2/c
+195	P23	T.1	P 2 2 3	
+196	F23	T.2	F 2 2 3	
+197	I23	T.3	I 2 2 3	
+198	P2_13	T.4	P 2ac 2ab 3	
+199	I2_13	T.5	I 2b 2c 3	
+200	Pm-3	Th.1	-P 2 2 3	P2/m-3
+201	Pn-3	Th.2	-P 2ab 2bc 3	P2/n-3
+202	Fm-3	Th.3	-F 2 2 3	F2/m-3
+203	Fd-3	Th.4	-F 2uv 2vw 3	F2/d-3
+204	Im-3	Th.5	-I 2 2 3	I2/m-3
+205	Pa-3	Th.6	-P 2ac 2ab 3	P2_1/a-3
+206	Ia-3	Th.7	-I 2b 2c 3	I2_1/a-3
+207	P432	O.1	P 4 2 3	
+208	P4_232	O.2	P 4n 2 3	
+209	F432	O.3	F 4 2 3	
+210	F4_132	O.4	F 4d 2 3	
+211	I432	O.5	I 4 2 3	
+212	P4_332	O.6	P 4acd 2ab 3	
+213	P4_132	O.7	P 4bd 2ab 3	
+214	I4_132	O.8	I 4bd 2c 3	
+215	P-43m	Td.1	P -4 2 3	
+216	F-43m	Td.2	F -4 2 3	
+217	I-43m	Td.3	I -4 2 3	
+218	P-43n	Td.4	P -4n 2 3	
+219	F-43c	Td.5	F -4a 2 3	
+220	I-43d	Td.6	I -4bd 2c 3	
+221	Pm-3m	Oh.1	-P 4 2 3	P4/m-32/m
+222	Pn-3n	Oh.2	-P 4a 2bc 3	P4/n-32/n
+223	Pm-3n	Oh.3	-P 4n 2 3	P4_2/m-32/n
+224	Pn-3m	Oh.4	-P 4bc 2bc 3	P4_2/n-32/m
+225	Fm-3m	Oh.5	-F 4 2 3	F4/m-32/m
+226	Fm-3c	Oh.6	-F 4a 2 3	F4/m-32/c
+227	Fd-3m	Oh.7	-F 4vw 2vw 3	F4_1/d-32/m
+228	Fd-3c	Oh.8	-F 4ud 2vw 3	F4_1/d-32/c
+229	Im-3m	Oh.9	-I 4 2 3	I4/m-32/m
+230	Ia-3d	Oh.10	-I 4bd 2c 3	I4_1/a-32/d

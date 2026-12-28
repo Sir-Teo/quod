@@ -214,3 +214,22 @@ fn what_is_read_has_its_signs() {
         for t in &texts { assert!(quod_area::signs::may(k.only, t, |_| false) || read(t).is_none(), "{} reads {t:?}", e.sig) }
     }
 }
+
+#[test]
+fn characters_are_orthogonal_both_ways() {
+    for n in ["Z1", "Z2", "Z7", "Z12", "Z2 x Z4", "S3", "D4", "Q8", "D5", "A4", "Dic3", "D7", "SL(2,3)", "S4", "A5", "GL(2,3)", "PSL(2,7)", "S5", "A6", "S6"] {
+        let g = with(|cx| { let e = named::read(n).unwrap(); let b = build(cx, &e)?; Finite::new(cx, &b, 720) });
+        let t = with(|cx| crate::characters::Characters::new(cx, &g));
+        let (v, k) = (t.values(), t.classes.len());
+        assert_eq!(t.rows.len(), k, "{n}");
+        assert_eq!(t.rows.iter().map(|r| r.dim * r.dim).sum::<usize>(), g.n, "{n}");
+        for a in 0..k { for b in 0..k {
+            // Rows with the sizes of the classes as weights, columns without
+            let row = (0..k).fold((0.0, 0.0), |s, c| { let (x, y, m) = (v[a][c], v[b][c], t.classes[c].len() as f64); (s.0 + m * (x.0 * y.0 + x.1 * y.1), s.1 + m * (x.1 * y.0 - x.0 * y.1)) });
+            let col = (0..k).fold((0.0, 0.0), |s, r| { let (x, y) = (v[r][a], v[r][b]); (s.0 + x.0 * y.0 + x.1 * y.1, s.1 + x.1 * y.0 - x.0 * y.1) });
+            let want = if a == b { (g.n as f64, g.n as f64 / t.classes[a].len() as f64) } else { (0.0, 0.0) };
+            assert!((row.0 - want.0).abs() < 1e-6 && row.1.abs() < 1e-6, "{n}: rows {a} and {b}");
+            assert!((col.0 - want.1).abs() < 1e-6 && col.1.abs() < 1e-6, "{n}: columns {a} and {b}");
+        } }
+    }
+}

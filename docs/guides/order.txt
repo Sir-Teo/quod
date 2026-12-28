@@ -34,6 +34,7 @@ numerals
 numberfields
 geometry
 groups
+symmetry
 constructions
 regions
 curves

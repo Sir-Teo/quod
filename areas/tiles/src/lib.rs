@@ -7,7 +7,7 @@
 //! long division from Wikipedia, coins from 31 U.S. Code 5112, the European Central Bank and the Bank of England
 //! Traps: 2/4 is another picture than 1/2; a clock with hands does not know noon; countries write a division in different ways;
 //! colour alone must say nothing; a place that is pulled has to be large enough for a finger
-//! Later: thermometer and ruler, symmetry with a mirror line, sorting in rings, pictures for ratios
+//! Later: thermometer and ruler, sorting in rings, pictures for ratios
 #![forbid(unsafe_code)]
 use quod_area::{Area, Basis::Exact, Entry};
 mod count;
@@ -164,6 +164,5 @@ pub const AREA: Area = Area::new("tiles", "Pictures for school", &[
         .ask(&["(area model|box method|grid method|area model multiplication|box multiplication) [(for|of)] {a} (x|by|times|*|×) {b}", "[(show|do)] {a} (x|by|times|*|×) {b} (with|as|in|by|using) (the|an|a|) (area model|box method|grid method|rectangle)"])
         .examples(&[("area model 23 x 47", "AreaModel[23, 47]"), ("23 times 47 with the box method", "AreaModel[23, 47]"), ("AreaModel[0, 5]", "refused from 1 to 9999")]),
 
-    Entry::planned("SymmetryPicture[shape: Words] -> Drawing", "a shape with its mirror lines, which can be folded"),
     Entry::planned("RatioBars[ratio: List] -> Drawing", "bars that show a ratio such as 2 : 3 with a total"),
 ]);
