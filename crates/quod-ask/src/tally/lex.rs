@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 /// temperature, months, and every thing by its own name. `{$: 1, notebook: -1}` is a price for each notebook.
 pub type Units = BTreeMap<String, i32>;
 /// What is measured, and so neither counted nor called by a name
-pub const BASES: &str = "$ s m l kg deg month part time bit A K % clock";
+pub const BASES: &str = "$ s m l kg deg month time bit A K % clock";
 pub fn one(n: &str) -> Units {
     Units::from([(n.to_string(), 1)])
 }
@@ -49,6 +49,7 @@ pub fn singular(w: &str) -> String {
     const ODD: &[(&str, &str)] = &[("children", "child"), ("kids", "child"), ("kid", "child"), ("people", "person"), ("persons", "person"), ("men", "man"), ("women", "woman"), ("feet", "foot"), ("geese", "goose"), ("mice", "mouse"), ("teeth", "tooth"), ("loaves", "loaf"),
         ("halves", "half"), ("knives", "knife"), ("shelves", "shelf"), ("leaves", "leaf"), ("wolves", "wolf"), ("boxes", "box"), ("buses", "bus"), ("glasses", "glass"), ("classes", "class"), ("dresses", "dress"), ("potatoes", "potato"), ("tomatoes", "tomato"), ("cookies", "cookie"), ("movies", "movie"), ("pies", "pie"), ("ties", "tie"), ("oxen", "ox")];
     if let Some(x) = ODD.iter().find(|x| x.0 == w) { return x.1.into() }
+    if w.ends_with("buses") { return w[..w.len() - 2].into() }
     if let Some(r) = w.strip_suffix("ies").filter(|r| r.len() > 1) { return format!("{r}y") }
     if let Some(r) = ["ches", "shes", "xes", "sses"].iter().find_map(|e| w.strip_suffix("es").filter(|_| w.ends_with(e))) { return r.into() }
     w.strip_suffix('s').filter(|r| r.len() > 1 && !r.ends_with(['s', 'u', 'i'])).unwrap_or(w).into()
@@ -212,6 +213,9 @@ pub fn lex(t: &str) -> Option<Vec<Token>> {
             // "The other one" is no number
             k += 1;
             Tok::Word("one".into())
+        } else if at(k) == "as" && is(at(k + 1), "many much old tall long heavy") && (is(at(k + 2), "as") || is(at(k + 3), "as")) && k > 0 && !matches!(v.last(), Some(Token { t: Tok::Times(_) | Tok::Num(..) | Tok::Share(_), .. })) {
+            // As many as the others: once as many
+            Tok::Times(Rat::one())
         } else if let Some((r, n)) = number(&low[k..]) {
             k += n;
             // Three quarters; one third

@@ -30,7 +30,7 @@ pub fn debug(t: &str) -> String {
     o
 }
 /// Stories with a law of nature, or of chance, behind them. Others read these.
-const DEEP: &str = "thrown throws throw dropped halflife gravity pendulum accelerates accelerate acceleration decelerates brakes resistor resistors resistance voltage volts volt amps ampere parallel probability odds dice die coin cards compound compounded depreciates bridge tunnel lever density pressure kwh watts watt power energy tax bracket mortgage loan apr shadow scale map triangle circle radius diameter circumference radioactive decays decay doubling permutations combinations arrange arranged random randomly ways graph vertices edges faces molar naoh hcl colours colors inflation";
+const DEEP: &str = "thrown throws throw dropped halflife gravity pendulum accelerates accelerate acceleration decelerates brakes resistor resistors resistance voltage volts volt amps ampere parallel probability odds dice coin cards compound compounded depreciates bridge tunnel lever density pressure kwh watts watt power energy tax bracket mortgage loan apr shadow scale map triangle circle radius diameter circumference carbon isotope radioactive decays decay doubling permutations combinations arrange arranged random randomly ways graph vertices edges faces molar naoh hcl colours colors inflation";
 type Way = fn(&parse::Story) -> Option<Out>;
 fn ways() -> Vec<(&'static str, Way)> {
     let mut v: Vec<(&'static str, Way)> = vec![("chain", solve::chain), ("goal", solve::goal), ("state", solve::state)];
@@ -40,13 +40,13 @@ fn ways() -> Vec<(&'static str, Way)> {
 pub fn read(t: &str) -> Option<Tale> {
     if t.len() > 700 || t.split_whitespace().count() < 7 || t.contains(['=', '[', '{', '^', '\\']) { return None }
     let low = t.to_lowercase();
-    if DEEP.split(' ').any(|w| low.split(|c: char| !c.is_alphanumeric()).any(|x| x == w)) || low.contains("half life") || low.contains("half-life") { return None }
+    if DEEP.split(' ').any(|w| low.split(|c: char| !c.is_alphanumeric()).any(|x| x == w)) || low.contains(" a die") || low.contains("half life") || low.contains("half-life") { return None }
     let s = parse::story(&lex::lex(t)?)?;
     // One number alone gives no other one, and nothing is divided by zero
     let count: usize = s.facts.iter().map(|f| 1 + f.link.is_some() as usize + matches!(f.kind, parse::Kind::Shape(_)) as usize).sum();
     if count < 2 && !s.facts.iter().any(|f| f.has("all") && f.has("but")) || s.facts.iter().any(|f| f.v.is_zero() && f.u != lex::one("deg") && f.kind != parse::Kind::Clock) { return None }
     // What is not is known to one way of working only
-    let mut found: Vec<Out> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter_map(|(_, w)| w(&s)).collect();
+    let mut found: Vec<Out> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter_map(|(n, w)| w(&s).filter(|o| n != "state" || !echo(o, &s))).collect();
     let mut o = found.pop()?;
     if found.iter().any(|x| x.v != o.v || x.u != o.u) { return None }
     if let Some(x) = found.into_iter().next() { o = x }
@@ -60,6 +60,11 @@ pub fn read(t: &str) -> Option<Tale> {
         else if lex::is(n, "person child man woman boy girl pupil student guest passenger adult car ticket visitor animal") { return None }
     }
     Some(finish(o, &show, &s))
+}
+/// A number that the story itself gives is no answer, but for what somebody was given and what was left out
+fn echo(o: &Out, s: &parse::Story) -> bool {
+    s.facts.len() > 1 && s.facts.iter().any(|f| f.kind == parse::Kind::Amount && f.v == o.v && f.u == o.u && f.link.is_none() && !(f.sign < 0 && f.has("to")))
+        && !o.steps.iter().rev().take(1).any(|x| x.1.contains(" = "))
 }
 fn finish(mut o: Out, show: &Show, s: &parse::Story) -> Tale {
     if o.u == lex::one("clock") {
@@ -77,11 +82,20 @@ fn finish(mut o: Out, show: &Show, s: &parse::Story) -> Tale {
     if v != crate::numbers::round_to(&v, 4) {
         line = if money || unit != "" && !o.u.is_empty() { format!("≈ {}", crate::numbers::plain(&crate::numbers::round_to(&v, 4))) } else { v.to_string() };
     }
-    if time && !v.is_int() {
+    // Nobody says 465 minutes
+    let minutes = s.facts.iter().any(|f| f.unit.iter().chain(&f.per).any(|u| u.name.starts_with("min")));
+    if time && !minutes && s.ask.unit.is_none() && unit.starts_with("minute") && v > Rat::from(119) && v < Rat::from(6000) { line = clock_parts(&o.v); unit = String::new() }
+    if time && s.ask.unit.is_none() && unit.starts_with("hour") && v < Rat::one() { line = clock_parts(&o.v); unit = String::new() }
+    // So many weeks if so much is saved every week
+    if time && !v.is_int() && ["week", "day"].iter().any(|n| unit.starts_with(n)) && !unit.is_empty() {
+        o.notes.push(format!("That is {}. In whole {unit} it is {}.", clock_parts(&o.v), num(&(&Rat::from(v.floor()) + &Rat::one()))));
+    } else if time && !v.is_int() && !unit.is_empty() {
         let parts = clock_parts(&o.v);
         if !crate::numbers::finite(&v) || crate::numbers::round_to(&v, 5) != v { line = parts; unit = String::new() } else { o.notes.push(format!("That is {parts}.")) }
     }
-    if s.ask.noun.as_deref() == Some("share") && o.u.is_empty() { line = v.to_string() }
+    // Whoever speaks of quarters wants no decimal
+    let broken = s.ask.noun.as_deref() == Some("part") && s.facts.iter().any(|f| f.said.contains('/') || !f.said.contains('%'));
+    if (broken || s.ask.noun.as_deref() == Some("share")) && o.u.is_empty() { line = v.to_string() }
     let title = if !o.title.is_empty() { o.title.clone() } else if time || o.u == lex::one("month") { "Time".into() } else if s.ask.has("each") { "Each".into() } else { "Result".into() };
     let read = s.ask.said.trim_end_matches(['?', '.', ' ']).to_string();
     Tale { title, value: v, line, unit, steps: o.steps, notes: o.notes, read }
