@@ -191,7 +191,8 @@ pub fn fair(cx: &mut Cx, a: &[Expr]) -> R {
     let says = format!("{} {lean}. Whoever gave {name} a chance of {} before should now give it {}", subject(&said_seen(&a[0])), percent(w), percent(after));
     let mut rows = vec![("Bayes factor", exact.filter(|f| f.den().bits() < 60 && f.num().bits() < 60).map_or(Expr::real(factor), Expr::rat))];
     rows.push(("chance before", a[2].clone()));
-    rows.push(("chance after", Expr::real(after)));
+    let after = rows[0].1.as_rat().map_or(Expr::real(after), |f| { let x = &first * &f; Expr::rat(&x / &(&(&x + &one) - &first)) });
+    rows.push(("chance after", after));
     findings(cx, "FairShare", a, says, rows)
 }
 pub fn figure(x: f64) -> String {

@@ -89,8 +89,8 @@ fn words_grow_as_printed() {
     let word = |s: &str, n| grow::system(s).unwrap().word(n);
     assert_eq!(word("algae", 6), "ABAABABAABAABABAABABA");
     assert_eq!(word("binary tree", 3), "1111[11[1[0]0]1[0]0]11[1[0]0]1[0]0");
-    assert_eq!(word("koch curve", 1), "F+F-F-F+F");
-    for s in ["fractal plant", "binary tree", "algae", "koch curve", "sierpinski triangle", "sierpinski arrowhead", "dragon curve", "cantor set"] {
+    assert_eq!(word("quadratic koch curve", 1), "F+F-F-F+F");
+    for s in ["fractal plant", "binary tree", "algae", "quadratic koch curve", "sierpinski triangle", "sierpinski arrowhead", "dragon curve", "cantor set"] {
         for n in 0..6 { assert_eq!(grow::system(s).unwrap().length(n), quod_num::Int::from(word(s, n).len()), "{s}") }
     }
 }

@@ -87,7 +87,7 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
     // ---------- with a wish ----------
     Entry::kind("LetterPlace", "a wish for letters: {\"first\", \"P\"}, {\"last\", \"P\"}, {\"together\", \"vowels\"}, {\"apart\", \"A\"} or {\"apart\", \"alike\"}", wishes::is_wish).samples(&[("", "{\"first\", \"P\"}"), ("", "{\"apart\", \"alike\"}")]),
     Entry::run("LetterWish[word: LetterRow, wish: LetterPlace] -> Integer", "in how many orders the letters of a word can stand if some stand first, last, together or apart", Exact, wishes::letter_wish).cite(ALL)
-        .examples(&[("how many ways can you arrange the letters in BANANA so that no two As are next to each other", "12"), ("how many 5 letter arrangements of the word APPLE start with P", "24"), ("how many ways can the letters of BANANA be arranged if the vowels stay together", "12"), ("how many ways can you arrange the letters of MISSISSIPPI so that no two identical letters are adjacent", "2016"), ("LetterWish[\"APPLE\", {\"first\", \"Z\"}]", "refused no Z")]).laws(&["LetterWish[word, {\"first\", \"A\"}] == LetterWish[word, {\"last\", \"A\"}]"]),
+        .examples(&[("how many ways can you arrange the letters in BANANA so that no two As are next to each other", "12"), ("how many 5 letter arrangements of the word APPLE start with P", "24"), ("how many ways can the letters of BANANA be arranged if the vowels stay together", "12"), ("how many ways can you arrange the letters of MISSISSIPPI so that no two identical letters are adjacent", "2016"), ("arrangements of TENNESSEE with all the E's together", "180"), ("LetterWish[\"APPLE\", {\"first\", \"Z\"}]", "refused no Z")]).laws(&["LetterWish[StringJoin[word, \"a\"], {\"first\", \"A\"}] == LetterWish[StringJoin[word, \"a\"], {\"last\", \"A\"}]"]),
     Entry::run("CodesWithSome[places: Integer, signs: Integer, wanted: Integer] -> Integer", "how many codes have at least one sign of a sort: a digit among letters and digits", Exact, wishes::codes_with).cite(ALL)
         .examples(&[("how many passwords of 8 characters with letters and digits at least one digit", "2612282842880"), ("how many 4 digit pins contain a 7", "3439"), ("CodesWithSome[2, 3, 3]", "9"), ("CodesWithSome[2, 3, 4]", "refused from 1 to 3")]),
     Entry::run("NumbersWithDigit[digits: Integer, digit: Integer] -> Integer", "how many whole numbers with so many digits have a certain digit in them", Exact, wishes::numbers_with).cite(ALL)
@@ -98,11 +98,13 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
         .examples(&[("how many ways can 7 people sit around a round table if two refuse to sit next to each other", "480"), ("RoundApart[4, 3]", "0")]).laws(&["RoundApart[Min[Max[n, 3], 50], 2] + RoundTogether[Min[Max[n, 3], 50], 2] == RoundTableSeatings[Min[Max[n, 3], 50]]"]),
     Entry::run("ChoicesWithMust[n: Integer, k: Integer, must: Integer = 1] -> Integer", "in how many ways some of several can be chosen if certain ones have to be among them", Exact, wishes::with_must).cite(ALL)
         .examples(&[("how many ways to choose 3 people from 10 if John must be included", "36"), ("ChoicesWithMust[5, 2, 2]", "1"), ("ChoicesWithMust[5, 1, 2]", "0")]),
+    Entry::run("ChoicesWithLeader[n: Integer, k: Integer] -> Integer", "in how many ways a group can be chosen in which one leads", Exact, wishes::with_leader).cite(ALL)
+        .examples(&[("how many ways to choose a committee of 3 with a chairman from 10 people", "360"), ("ChoicesWithLeader[3, 3]", "3"), ("ChoicesWithLeader[2, 3]", "0")]),
     Entry::run("ChoicesNotBoth[n: Integer, k: Integer] -> Integer", "in how many ways some of several can be chosen if two of them will not be together", Exact, wishes::not_both).cite(ALL)
         .examples(&[("how many ways to choose 3 people from 10 if two of them refuse to work together", "112"), ("ChoicesNotBoth[2, 2]", "0"), ("ChoicesNotBoth[1, 1]", "refused from 2")]),
-    Entry::run("MatchCount[teams: Integer, times: Integer = 1] -> Integer", "how many matches there are if every team plays every other one", Exact, wishes::matches).cite(ALL)
+    Entry::means("MatchCount[teams: Integer, times: Integer = 1] -> Integer", "how many matches there are if every team plays every other one", "RoundRobinGames[teams, times]").cite("RoundRobinGames of the area for sport")
         .ask(&["matches of {teams} teams that meet {times} times"])
-        .examples(&[("how many games if 10 teams all play each other twice", "90"), ("how many matches if 6 players play each other once", "15"), ("MatchCount[0]", "0")]),
+        .examples(&[("how many games if 10 teams all play each other twice", "90"), ("MatchCount[6]", "15")]),
 
     // ---------- choices ----------
     Entry::run("ChoiceCount[n: Integer, k: Integer] -> Integer", "in how many ways some of several can be chosen if the order does not matter, as for teams or lottery numbers", Exact, ways::choices).cite(SYMPY)

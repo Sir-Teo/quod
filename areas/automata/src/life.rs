@@ -265,6 +265,10 @@ pub fn soup(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("Each of the {n} cells lives with the chance 1/2. Run number {seed} is the same every time", n = side * side, seed));
     done(Expr::list((0..side).map(|_| Expr::ints((0..side).map(|_| r.below(2) as i64).collect::<Vec<_>>())).collect()))
 }
+pub fn computes(cx: &mut Cx, _: &[Expr]) -> R {
+    cx.note("Gliders can carry signals, and patterns can be built that count, store and decide. Given room and time without end they work out whatever a computer can. So no program can tell for every pattern whether another one will ever appear");
+    done(Expr::bool(true))
+}
 pub fn all_die(cx: &mut Cx, _: &[Expr]) -> R {
     cx.note("A block of four cells never changes: each of them has three living neighbours. A blinker changes for ever between two shapes, a glider flies away, and the glider gun even grows without end");
     done(Expr::bool(false))

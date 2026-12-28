@@ -71,6 +71,11 @@ pub fn dark(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("Counted on a floor that was all white. The square under the ant counts too");
     done(Expr::from(walk(turns, t).floor.values().filter(|c| **c > 0).count() as i64))
 }
+/// The road of 104 steps, and what is known of it.
+pub fn highway(cx: &mut Cx, _: &[Expr]) -> R {
+    cx.spend(1)?;
+    done(Expr::str("On a floor that is all white it does: for about 10,000 steps it seems to wander, and then it builds a straight road for ever, the same 104 steps again and again. From every floor with a few dark squares it runs away without end. That the road comes in the end from each of them was long believed, and is false: in December 2026 a floor with 741 dark squares was found from which it never does. Try: langton's ant after 11000 steps"))
+}
 /// Where the ant is after so many steps.
 pub fn place(cx: &mut Cx, a: &[Expr]) -> R {
     let t = whole(cx, &a[0], 0, 1_000_000, "The number of steps")?;

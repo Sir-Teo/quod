@@ -290,6 +290,11 @@ pub fn read_pattern(t: &str) -> Option<Expr> {
         let w: Vec<&str> = w.into_iter().filter(|x| !matches!(*x, "all" | "the" | "binary" | "bit" | "that" | "which" | "are" | "exactly")).collect();
         if let ["strings" | "words" | "numbers" | "multiples", "divisible" | "of", .., n] = w[..] { return Some(Expr::str(&format!("binary multiples of {n}"))).filter(is_pattern) }
         let last = *w.last()?;
+        if let ["strings" | "words", "of" | "with", what @ ("even" | "odd"), "length", ref rest @ ..] = w[..] {
+            // Over {0,1}, unless the letters a and b are named
+            let one = match *rest { [] => "(0|1)", ["over", ref x @ ..] => match x.concat().replace(['{', '}', ','], "").as_str() { "01" => "(0|1)", "ab" => "(a|b)", _ => return None }, _ => return None };
+            return Some(Expr::str(&if what == "even" { format!("({one}{one})*") } else { format!("{one}({one}{one})*") }));
+        }
         // "an even number of 1s": pairs of them, and anything else between
         if let ["strings" | "words" | "numbers", "with" | "having" | "containing" | "contain" | "have", "an" | "a", what @ ("even" | "odd"), "number", "of", x] = w[..] {
             let x = x.trim_end_matches('s').trim_end_matches(['\'', '’']);

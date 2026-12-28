@@ -131,6 +131,14 @@ pub fn round_apart(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("Turning the whole round does not count as another way. Without the wish there are {all}", all = Expr::int(factorial(n - 1))));
     told(cx, v)
 }
+pub fn with_leader(cx: &mut Cx, a: &[Expr]) -> R {
+    let (n, k) = (whole(cx, &a[0], 1, 1_000_000, "How many there are")?, whole(cx, &a[1], 1, 1000, "How many are chosen")?);
+    let c = choose(n, k);
+    cx.step("EachGroup", text(format!("the group: C({n}, {k})")), Expr::int(c.clone()));
+    cx.step("MultiplyChoices", text(format!("one of the {k} leads it: × {k}")), Expr::int(&c * &int(k)));
+    cx.note("The one who leads is one of those chosen");
+    told(cx, &c * &int(k))
+}
 pub fn with_must(cx: &mut Cx, a: &[Expr]) -> R {
     let (n, k) = (whole(cx, &a[0], 0, 100_000, "How many there are")?, whole(cx, &a[1], 0, 5000, "How many are taken")?);
     let must = whole(cx, &a[2], 0, n, "How many have to be among them")?;
@@ -151,15 +159,6 @@ pub fn not_both(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("One of the two may be chosen, or none of them. The order does not matter");
     told(cx, v)
 }
-pub fn matches(cx: &mut Cx, a: &[Expr]) -> R {
-    let (n, times) = (whole(cx, &a[0], 0, 1_000_000, "How many teams there are")?, whole(cx, &a[1], 1, 1000, "How often two teams meet")?);
-    let pairs = choose(n, 2);
-    cx.step("EveryPairOnce", text(format!("{n} × ({n} - 1) / 2")), Expr::int(pairs.clone()));
-    if times > 1 { cx.step("MultiplyChoices", text(format!("{times} matches for every pair")), Expr::int(&pairs * &int(times))) }
-    if n > 1 { cx.note(say!("Every team plays {m} matches", m = (n - 1) * times)) }
-    told(cx, &pairs * &int(times))
-}
-
 // ---------- the sentences ----------
 fn call(h: &str, a: &[i64]) -> Expr {
     Expr::call(h, a.iter().map(|n| Expr::from(*n)).collect())
@@ -183,13 +182,15 @@ pub fn sentence(t: &str) -> Option<Expr> {
 fn of_letters(w: &[&str], raw: &[String]) -> Option<Expr> {
     let k = (1..w.len()).rev().find(|k| match w[*k - 1] { "word" => true, "of" | "in" | "from" => *k > 1 && matches!(w[*k - 2], "letters" | "arrangements" | "permutations" | "anagrams"), _ => false } && !matches!(w[*k], "the" | "a" | "which" | "that" | "letters"))?;
     let (head, word, tail) = (&w[..k], &raw[k], &w[k + 1..]);
-    if !word.chars().all(char::is_alphabetic) || word.len() > 40 || tail.is_empty() { return None }
+    if !word.chars().all(char::is_alphabetic) || word.len() > 40 { return None }
+    // In capitals it is the well-known sum. What the dictionary has is asked for in small letters
+    if tail.is_empty() { return (word.chars().all(char::is_uppercase) && word.len() > 1 && all_in("how|many|different|distinct|words|arrangements|orders|can|be|made|formed|you|make|form|we|with|from|of|the|letters|word|all|using", head)).then(|| Expr::call("WordArrangements", vec![Expr::str(word.as_str())])) }
     // "5 letter arrangements of APPLE" uses all letters
     let n = word.chars().count() as i64;
     let head: Vec<&str> = (0..head.len()).filter(|k| !(number(head[*k]) == Some(n) && head.get(k + 1).is_some_and(|x| *x == "letter"))).map(|k| head[k]).collect();
     if !all_in("how|many|in|ways|way|can|you|we|i|arrange|rearrange|order|the|letters|letter|of|word|different|distinct|arrangements|permutations|anagrams|are|there|to|number|be|arranged|do|does|have|all", &head) { return None }
     let mut t = tail;
-    while t.first().is_some_and(|x| all_in("be|arranged|rearranged|ordered|are|there|if|so|such|that|with|where|when|in|which|the|have", &[x])) { t = &t[1..] }
+    while t.first().is_some_and(|x| all_in("be|arranged|rearranged|ordered|are|there|if|so|such|that|with|where|when|in|which|the|have|all", &[x])) { t = &t[1..] }
     let one = |x: &str| -> Option<String> { let c = x.chars().next()?; (x.chars().count() == 1 || x.len() == 2 && x.ends_with('s')).then(|| c.to_uppercase().collect()) };
     let group = |v: &[&str]| -> Option<String> { match v { ["vowels"] | ["the", "vowels"] => Some("vowels".into()), ["consonants"] | ["the", "consonants"] => Some("consonants".into()), [x] | ["letter", x] => one(x), _ => None } };
     let ends = |how: &str, v: &[&str]| { let v: Vec<&str> = v.iter().copied().filter(|x| !matches!(*x, "the" | "a" | "an" | "letter") || v.len() == 1).collect(); if let [x] = v[..] { one(x).map(|x| (how.to_string(), x)) } else { None } };
@@ -232,6 +233,11 @@ fn of_codes(w: &[&str]) -> Option<Expr> {
 }
 /// "how many ways to choose 3 people from 10 if John must be included", "... if two of them refuse to work together".
 fn of_choices(w: &[&str]) -> Option<Expr> {
+    // "a committee of 3 with a chairman from 10 people": one of the chosen is named besides
+    if let Some(k) = (1..w.len().saturating_sub(1)).find(|k| w[*k - 1] == "with" && matches!(w[*k], "a" | "one") && matches!(w[*k + 1], "chairman" | "chair" | "chairperson" | "president" | "leader" | "captain")) {
+        let e = crate::read::sentence(&[&w[..k - 1], &w[k + 2..]].concat().join(" ")).filter(|e| e.head_name() == Some("ChoiceCount"))?;
+        return Some(Expr::call("ChoicesWithLeader", vec![e.at(0)?, e.at(1)?]));
+    }
     let k = w.iter().rposition(|x| *x == "if" || *x == "but" || *x == "when")?;
     let e = crate::read::sentence(&w[..k].join(" ")).filter(|e| e.head_name() == Some("ChoiceCount"))?;
     let (n, size) = (e.at(0)?, e.at(1)?);

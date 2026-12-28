@@ -289,10 +289,10 @@ fn of_letters(q: &mut Q) -> Option<Expr> {
     Some(Expr::call("WordArrangements", vec![Expr::str(t.as_str())]))
 }
 fn own(q: &mut Q) -> Option<Expr> {
-    if !q.take("their own|her own|his own|his or her own|its own|own|themselves|wrong envelopes|the wrong envelopes|wrong envelope|the wrong envelope|derangements of|derangements|derangement") { return None }
+    if !q.take("their own|her own|his own|his or her own|its own|own|themselves|wrong envelopes|the wrong envelopes|wrong envelope|the wrong envelope|derangements of|derangements|derangement|the right one|the right envelope") { return None }
     let [k] = q.numbers()[..] else { return None };
     let n = q.thing(k).0;
-    q.drop("nobody|no one|noone|none|gets|get|draws|draw|takes|takes back|receives|person|everyone|all|go|goes|into|put|in|secret santa|name|names|hat|hats|coat|coats|gift|gifts|present|letter|letters|envelope|place|themselves|not|back|each|returned|return|ends up with|picks|items|things|elements|so that|where|person|exchange|exchange gifts");
+    q.drop("nobody|no one|noone|none|gets|get|draws|draw|takes|takes back|receives|person|everyone|all|go|goes|into|put|in|secret santa|name|names|hat|hats|coat|coats|gift|gifts|present|letter|letters|envelope|envelopes|right|one|the right one|the right|place|themselves|not|back|each|returned|return|ends up with|picks|items|things|elements|so that|where|person|exchange|exchange gifts");
     Some(call("NobodyGetsOwn", &[n]))
 }
 

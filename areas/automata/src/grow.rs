@@ -6,14 +6,16 @@ use quod_expr::Expr;
 use quod_num::Int;
 
 pub struct System { start: String, rules: Vec<(char, String)>, turn: f64, draws: String, first: f64, last: i64 }
-/// (names, start, rules, angle, letters that draw, direction at the start, steps of the film). From the article "L-system" of
-/// Wikipedia, read on 27 December 2026; "|G" is a letter that only moves.
+/// (names, start, rules, angle, letters that draw, direction at the start, steps of the film). From the articles "L-system" and
+/// "Koch snowflake" of Wikipedia, read on 27 and 28 December 2026; "|G" is a letter that only moves.
 type Named = (&'static str, &'static str, &'static str, i64, &'static str, i64, i64);
 pub const NAMED: &[Named] = &[
     ("fractal plant|plant|weed|fern|bush|tree", "-X", "X->F+[[X]-X]-F[-FX]+X; F->FF", 25, "F", 90, 6),
     ("binary tree|fractal tree|fractal binary tree", "0", "1->11; 0->1[0]0", 45, "01", 90, 7),
     ("algae|algae growth|lindenmayers algae|fibonacci word", "A", "A->AB; B->A", 0, "", 0, 8),
-    ("koch curve|quadratic koch curve|koch", "F", "F->F+F-F-F+F", 90, "F", 0, 5),
+    ("koch curve|koch", "F", "F->F+F--F+F", 60, "F", 0, 6),
+    ("koch snowflake|snowflake", "F--F--F", "F->F+F--F+F", 60, "F", 0, 5),
+    ("quadratic koch curve|square koch curve", "F", "F->F+F-F-F+F", 90, "F", 0, 5),
     ("sierpinski triangle|sierpinski", "F-G-G", "F->F-G+F+G-F; G->GG", 120, "FG", 0, 6),
     ("sierpinski arrowhead|arrowhead curve|sierpinski arrowhead curve", "A", "A->B-A-B; B->A+B+A", 60, "AB", 0, 8),
     ("dragon curve|dragon|heighway dragon", "F", "F->F+G; G->F-G", 90, "FG", 0, 12),

@@ -6,7 +6,7 @@ use quod_expr::Expr;
 use quod_num::Rat;
 
 /// The kinds of question that are read here; the host asks only about texts that have one of these.
-pub const SIGNS: &str = "sensitiv&%|specific&%|coin&in a row|coin&% prior|coin&prior|coin&biased|coin&fair|coin&rigged|die&loaded|die&rigged|die&fair|die&biased|dice&loaded|next one|risen&tomorrow|upper limit|upper bound|true share|true rate|true proportion|credible interval|better than one that|serial numbers|serial&tank|predict&next|gamma&counts|gamma&data|dirichlet|beta prior|odds&bayes factor|odds&likelihood ratio|average&measurements&prior|mean&measurements&prior";
+pub const SIGNS: &str = "sensitiv&%|specific&%|accura&%|coin&in a row|coin&% prior|coin&prior|coin&biased|coin&fair|coin&rigged|die&loaded|die&rigged|die&fair|die&biased|dice&loaded|next one|risen&tomorrow|upper limit|upper bound|true share|true rate|true proportion|credible interval|better than one that|serial numbers|serial&tank|predict&next|gamma&counts|gamma&data|dirichlet|beta prior|odds&bayes factor|odds&likelihood ratio|average&measurements&prior|mean&measurements&prior";
 pub const HEADS: &[&str] = &["BeliefAfterTests", "BiasedCoin", "FairShare", "NextShare", "ShareBelief", "BetterShare", "TankProblem", "NextTriesRange", "CountBelief", "SharesBelief", "BayesOdds", "NormalUpdate"];
 
 fn all_in(all: &str, w: &[&str]) -> bool {
@@ -70,6 +70,10 @@ fn tests(w: &[&str]) -> Option<Expr> {
     let r = s(if many("positive") == 1 { "positive" } else { "negative" });
     Some(call("BeliefAfterTests", vec![before, Expr::rat(finds), Expr::rat(&Rat::one() - &wrong), list(vec![r; if twice { 2 } else { 1 }])]))
 }
+/// With every share equally likely before: said in full, so that the page can say it in words.
+fn share_of(e: Expr) -> Expr {
+    call("ShareBelief", vec![e, list(vec![Expr::from(1), Expr::from(1)])])
+}
 /// "K of N" in this place.
 fn of(w: &[&str], k: usize) -> Option<(i64, i64)> {
     let (a, b) = (whole(w.get(k)?)?, whole(w.get(k + 2)?)?);
@@ -104,13 +108,13 @@ fn coin(w: &[&str]) -> Option<Expr> {
         let ((a, b), rest) = lone(&w)?;
         if !all_in(PLAIN, &rest) { return None }
         // More heads than flips: the entry says what is wrong with that
-        if a > b { return Some(call("ShareBelief", vec![seen(a, b)])) }
+        if a > b { return Some(share_of(seen(a, b))) }
         // "9 heads of 10, is it fair" without a word of chance is the test of the area for tests
         if first.is_none() && !w.iter().any(|x| matches!(*x, "likely" | "probability" | "chance" | "sure" | "odds" | "probably")) { return None }
         seen(a, b)
     };
     let fair = first.map(|p| if rigged { &Rat::one() - &p } else { p });
-    Some(call("FairShare", match fair { Some(p) => vec![e, Expr::frac(1, 2), Expr::rat(p)], None => vec![e] }))
+    Some(call("FairShare", vec![e, Expr::frac(1, 2), fair.map_or(Expr::frac(1, 2), Expr::rat)]))
 }
 /// "I got 0 sixes in 20 rolls. Is my die loaded?"
 fn die(w: &[&str]) -> Option<Expr> {
@@ -146,12 +150,12 @@ fn one_share(w: &[&str]) -> Option<Expr> {
     let text = w.join(" ");
     let asks = ["upper limit", "upper bound", "true share", "true rate", "true proportion", "credible interval"].iter().any(|x| text.contains(x));
     if !asks { return None }
-    const PLAIN: &str = "the a an what is are was were all only of my our in trials tests tries runs flights launches flips attempts failures failure failed errors accidents defects upper limit bound true share rate proportion 95% credible interval bayesian how many high can be for on with to patients customers people users visitors parts machines products satisfied cured healed happy worked passed defective broken faulty well recovered responded clicked bought said yes voted successes heads treated and";
+    const PLAIN: &str = "the a an what is are was were all only of my our in trials tests tries runs flights launches flips attempts failures failure failed errors accidents defects upper limit bound true share rate proportion 95% credible interval bayesian how many high can be for on with to patients customers people users visitors seeds plants eggs games shots parts machines products satisfied cured healed happy worked passed defective broken faulty well recovered responded clicked bought said yes voted successes heads treated and";
     // "no failures in 100 trials"
     let (e, rest) = if let Some(k) = (0..w.len()).find(|k| whole(w[*k]).is_some() && w.get(k + 2) == Some(&"in") && w.get(k + 3).is_some_and(|x| whole(x).is_some())) {
         (seen(whole(w[k])?, whole(w[k + 3])?), w[..k].iter().chain(&w[k + 1..k + 3]).chain(&w[k + 4..]).copied().collect::<Vec<_>>())
     } else { let w: Vec<&str> = w.iter().copied().filter(|x| *x != "95%").collect(); let ((a, n), r) = lone(&w)?; (seen(a, n), r) };
-    all_in(PLAIN, &rest).then(|| call("ShareBelief", vec![e])).filter(|e| crate::read::is_seen(&e.args()[0]))
+    all_in(PLAIN, &rest).then(|| share_of(e)).filter(|e| crate::read::is_seen(&e.args()[0]))
 }
 /// "is a drug that helped 14 of 20 better than one that helped 9 of 20": the first is A.
 fn two(w: &[&str]) -> Option<Expr> {
@@ -233,8 +237,8 @@ mod tests {
             ("disease 1% test 99% sensitive 95% specific positive 7", "-"),
             ("disease 1% test 99% sensitive 95% specific, chance to test positive without the disease", "-"),
             ("disease 1% test 99% sensitive 95% specific, positive then negative", "-"),
-            ("My coin landed heads 5 times in a row, is it rigged?", "FairShare[{5, 5}]"),
-            ("12 of 10 heads, is the coin fair", "ShareBelief[{12, 10}]"),
+            ("My coin landed heads 5 times in a row, is it rigged?", "FairShare[{5, 5}, 1/2, 1/2]"),
+            ("12 of 10 heads, is the coin fair", "ShareBelief[{12, 10}, {1, 1}]"),
             ("probability that the coin is biased if it was heads 8 of 10 times, prior 50%", "FairShare[{8, 10}, 1/2, 1/2]"),
             ("probability that the coin is biased if it was heads 8 of 10 times, prior 10%", "FairShare[{8, 10}, 1/2, 9/10]"),
             ("heads 8 of 10 times and tails 2, is the coin fair, prior 50%", "-"),
@@ -243,10 +247,10 @@ mod tests {
             ("0 of 20 machines failed. How likely does the next one work?", "-"),
             ("3 of 20 machines did not fail. How likely does the next one fail?", "-"),
             ("The sun has risen 10000 days in a row, how sure is it tomorrow", "NextShare[{10000, 10000}]"),
-            ("no failures in 100 trials what is the upper limit", "ShareBelief[{0, 100}]"),
-            ("all 10 of 10 customers were satisfied. What is the true share?", "ShareBelief[{10, 10}]"),
+            ("no failures in 100 trials what is the upper limit", "ShareBelief[{0, 100}, {1, 1}]"),
+            ("all 10 of 10 customers were satisfied. What is the true share?", "ShareBelief[{10, 10}, {1, 1}]"),
             ("3 of 10 customers were not satisfied. What is the true share?", "-"),
-            ("how many patients cured 15 of 15, 95% credible interval", "ShareBelief[{15, 15}]"),
+            ("how many patients cured 15 of 15, 95% credible interval", "ShareBelief[{15, 15}, {1, 1}]"),
             ("is a drug that helped 14 of 20 better than one that helped 9 of 20", "BetterShare[{{14, 20}, {9, 20}}]"),
             ("is a drug that helped 14 of 20 better than one that killed 9 of 20", "-"),
             ("german tank problem serial numbers 19 40 42 60", "TankProblem[60, 4]"),

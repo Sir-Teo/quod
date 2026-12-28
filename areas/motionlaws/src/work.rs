@@ -266,40 +266,29 @@ pub fn equations(cx: &mut Cx, a: &[Expr]) -> R {
     second_way(cx, &s, &v)?;
     Ok(Out::Done(list(v.into_iter().map(|(e, _)| call("Equal", vec![e, Expr::from(0)])).collect())))
 }
-/// The square of masses in front of the accelerations, and what stands beside them.
-fn split(cx: &mut Cx, s: &System) -> R<(Vec<Vec<Expr>>, Vec<Expr>)> {
-    let (v, acc) = (s.at(1), s.at(2));
-    let mut m = vec![];
-    for a in &v {
-        let p = d(cx, &s.l, a)?;
-        let mut row = vec![];
-        for b in &v { let x = d(cx, &p, b)?; row.push(neat(cx, x)?) }
-        m.push(row);
-    }
-    let zero: Vec<(Expr, Expr)> = acc.into_iter().map(|a| (a, Expr::from(0))).collect();
-    let mut rest = vec![];
-    for k in 0..s.n() {
-        let p = d(cx, &s.l, &v[k])?;
-        let (rate, push) = (d(cx, &p, &s.t)?, d(cx, &s.l, &dot(&s.q[k], 0, &s.t))?);
-        let mut all = vec![swap(&rate, &zero), minus(push)];
-        if let Some(f) = &s.friction { all.push(d(cx, f, &v[k])?) }
-        rest.push(neat(cx, plus(all))?);
-    }
-    Ok((m, rest))
-}
 fn matrix(m: Vec<Vec<Expr>>) -> Expr {
     list(m.into_iter().map(list).collect())
 }
 pub fn accelerations(cx: &mut Cx, a: &[Expr]) -> R {
     let s = system(cx, &a[0])?;
     if s.n() > 2 { return cx.refuse(No::Unsupported, "Solved for each acceleration, three and more joined equations fill pages. The equations themselves are short, and a run solves them in numbers") }
-    let (m, r) = split(cx, &s)?;
+    // From the equations without their fixed factors: what stands before each acceleration, and what is left without them
+    let acc = s.at(2);
+    let zero: Vec<(Expr, Expr)> = acc.iter().map(|a| (a.clone(), Expr::from(0))).collect();
+    let (mut m, mut r) = (vec![], vec![]);
+    for k in 0..s.n() {
+        let (e, _) = left(cx, &s, k)?;
+        let mut row = vec![];
+        for a in &acc { let x = d(cx, &e, a)?; row.push(neat(cx, x)?) }
+        m.push(row);
+        r.push(neat(cx, swap(&e, &zero))?);
+    }
     let det = if s.n() == 1 { m[0][0].clone() } else { neat(cx, plus(vec![times(vec![m[0][0].clone(), m[1][1].clone()]), minus(times(vec![m[0][1].clone(), m[1][0].clone()]))]))? };
     if det.as_i64() == Some(0) { return cx.refuse(No::Undefined, "These coordinates depend on each other: the equations do not settle the accelerations") }
     let up = if s.n() == 1 { vec![minus(r[0].clone())] } else { vec![plus(vec![times(vec![m[0][1].clone(), r[1].clone()]), minus(times(vec![m[1][1].clone(), r[0].clone()]))]), plus(vec![times(vec![m[1][0].clone(), r[0].clone()]), minus(times(vec![m[0][0].clone(), r[1].clone()]))])] };
     s.told(cx);
     let mut v = vec![];
-    for (q, u) in s.at(2).into_iter().zip(up) { let x = neat(cx, times(vec![u, power(det.clone(), Expr::from(-1))]))?; v.push(call("Equal", vec![q, x])) }
+    for (q, u) in acc.into_iter().zip(up) { let x = neat(cx, times(vec![u, power(det.clone(), Expr::from(-1))]))?; v.push(call("Equal", vec![q, x])) }
     Ok(Out::Done(list(v)))
 }
 
