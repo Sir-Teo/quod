@@ -41,10 +41,11 @@ impl Html {
         self
     }
     /// A page stays light: pictures that alone are too much leave it, such as a map of the world, and then the later ones,
-    /// from the last on, until it has at most so many bytes. The first of the others stays.
+    /// from the last on, until it has at most so many bytes. The first of the others stays. If that is not enough, long workings
+    /// leave it in the same way.
     pub fn light(&mut self, most: usize) {
         const RUN: &str = "<p class=\"dim\">Run it to see the picture.</p>";
-        const PICTURES: [(&str, &str); 2] = [("<div class=\"drawing\"><svg", "</svg></div>"), ("<img class=\"graph\"", ">")];
+        const PICTURES: [(&str, &str); 3] = [("<div class=\"drawing\"><svg", "</svg></div>"), ("<div><svg", "</svg></div>"), ("<img class=\"graph\"", ">")];
         for (start, end) in PICTURES {
             let mut at = 0;
             while let Some(from) = self.0[at..].find(start).map(|k| k + at) {
@@ -59,6 +60,14 @@ impl Html {
             let Some((from, end)) = PICTURES.iter().filter_map(|p| Some((self.0.rfind(p.0)?, p.1))).max() else { return };
             let Some(to) = self.0[from..].find(end) else { return };
             self.0.replace_range(from..from + to + end.len(), RUN);
+        }
+        const WORKING: (&str, &str) = ("<details class=\"more\"><summary>", "</ol></details>");
+        let mut end = self.0.len();
+        while self.0.len() > most {
+            let Some(from) = self.0[..end].rfind(WORKING.0) else { return };
+            let to = self.0[from..].find(WORKING.1).map_or(0, |k| k + WORKING.1.len());
+            if to > 8_000 { self.0.replace_range(from..from + to, "<p class=\"dim\">Run it to see the working.</p>") }
+            end = from;
         }
     }
     /// A formula as MathML or a picture as SVG, made by this program.
