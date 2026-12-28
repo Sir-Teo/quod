@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 /// Powers of what is measured or counted: metres, kilograms, seconds, `$` for whatever currency the story has, `deg` for a
 /// temperature, months, and every thing by its own name. `{$: 1, notebook: -1}` is a price for each notebook.
 pub type Units = BTreeMap<String, i32>;
+/// What is measured, and so neither counted nor called by a name
+pub const BASES: &str = "$ s m l kg deg month part time bit A K % clock";
 pub fn one(n: &str) -> Units {
     Units::from([(n.to_string(), 1)])
 }
@@ -85,8 +87,11 @@ pub fn measure(w: &[&str], pounds: bool) -> Option<(Unit, usize)> {
     if x.pi != 0 || x.root != 1 { return None }
     const BASE: [&str; 10] = ["m", "kg", "s", "A", "K", "mol", "cd", "rad", "bit", "$"];
     let u: Units = BASE.iter().zip(x.dim).filter(|x| x.1 != 0).map(|(n, k)| (n.to_string(), k / quod_area::unit::WHOLE)).collect();
+    // Litres are kept apart from cubic metres, or litres for each metre would be square metres
+    let cube = low.contains(['3', '³']);
+    let (u, size) = if u == Units::from([("m".into(), 3)]) && !cube { (one("l"), &x.factor * &Rat::from(1000)) } else { (u, x.factor) };
     let name = if w[0].len() < 3 || w[0].contains(['/', '^', '²', '³']) || is(&low, "km kmh kph mph sqm kwh lbs min sec cm2 km2 mm2 cm3 hr gb mb tb kb wh kcal") { w[0].into() } else if low.ends_with('s') || low == "feet" { low.clone() } else if low == "foot" { "feet".into() } else if low == "inch" { "inches".into() } else { format!("{low}s") };
-    Some((Unit { u, size: x.factor, name }, 1))
+    Some((Unit { u, size, name }, 1))
 }
 fn digits(t: &str) -> Option<Rat> {
     let (neg, t) = t.strip_prefix(['-', '−']).map_or((false, t), |r| (true, r));
@@ -203,6 +208,10 @@ pub fn lex(t: &str) -> Option<Vec<Token>> {
         } else if is(at(k), "twice double doubles doubled triple triples tripled thrice") {
             k += 1;
             if is(at(k), "a per each every") && at(k - 1) == "twice" { Tok::Num(Rat::from(2), Some(Unit { u: one("time"), size: Rat::one(), name: "times".into() })) } else { Tok::Times(Rat::from(if at(k - 1).starts_with('t') && at(k - 1) != "twice" { 3 } else { 2 })) }
+        } else if at(k) == "one" && k > 0 && (is(at(k - 1), "the a this that second first third other another next last each every which big small large new old only") || is(at(k + 1), "of has is was")) {
+            // "The other one" is no number
+            k += 1;
+            Tok::Word("one".into())
         } else if let Some((r, n)) = number(&low[k..]) {
             k += n;
             // Three quarters; one third

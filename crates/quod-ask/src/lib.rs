@@ -52,6 +52,7 @@ mod study;
 mod suggest;
 mod sums;
 mod tales;
+mod tally;
 mod text;
 mod topics;
 mod wording;
@@ -65,6 +66,16 @@ pub use late::late;
 /// What to say of a story in several sentences that nobody understood.
 pub fn story(t: &str) -> Option<String> {
     story::unread(t).or_else(|| tales::unread(t)).or_else(|| change::unread(t))
+}
+/// A story in a few sentences with one question, if every number of it has its place in the answer.
+pub fn told(text: &str) -> Option<Page> {
+    let t = tally::read(text)?;
+    let v = quod_expr::Expr::rat(t.value.clone());
+    let mut f = found::Found::new("Word problems", t.read).answer(&t.title, vec![t.line.as_str().into()], Grade::EXACT, "Every number of the story was used once, and the units fit");
+    if t.line == numbers::plain(&t.value) || t.line == t.value.to_string() { f = f.value(&v) }
+    f = f.unit(&t.unit).steps(t.steps.into_iter().map(|(said, how)| match (said.is_empty(), how.is_empty()) { (true, _) => Step::words(how), (_, true) => Step::words(said), _ => Step::new(said, how) }).collect());
+    f = t.notes.into_iter().fold(f, |f, n| f.note(n));
+    Some(read::page(text, f).0)
 }
 pub use plainly::{others, turned};
 pub use suggest::{close, EXAMPLES};

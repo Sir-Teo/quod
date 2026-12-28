@@ -29,6 +29,8 @@ pub fn debug(t: &str) -> String {
     for (n, w) in ways() { if let Some(x) = w(&s) { o += &format!("  {n}: {} {:?} {:?}\n", x.v, x.u, x.steps) } }
     o
 }
+/// Stories with a law of nature, or of chance, behind them. Others read these.
+const DEEP: &str = "thrown throws throw dropped halflife gravity pendulum accelerates accelerate acceleration decelerates brakes resistor resistors resistance voltage volts volt amps ampere parallel probability odds dice die coin cards compound compounded depreciates bridge tunnel lever density pressure kwh watts watt power energy tax bracket mortgage loan apr shadow scale map triangle circle radius diameter circumference radioactive decays decay doubling permutations combinations arrange arranged random randomly ways graph vertices edges faces molar naoh hcl colours colors inflation";
 type Way = fn(&parse::Story) -> Option<Out>;
 fn ways() -> Vec<(&'static str, Way)> {
     let mut v: Vec<(&'static str, Way)> = vec![("chain", solve::chain), ("goal", solve::goal), ("state", solve::state)];
@@ -37,8 +39,12 @@ fn ways() -> Vec<(&'static str, Way)> {
 }
 pub fn read(t: &str) -> Option<Tale> {
     if t.len() > 700 || t.split_whitespace().count() < 7 || t.contains(['=', '[', '{', '^', '\\']) { return None }
+    let low = t.to_lowercase();
+    if DEEP.split(' ').any(|w| low.split(|c: char| !c.is_alphanumeric()).any(|x| x == w)) || low.contains("half life") || low.contains("half-life") { return None }
     let s = parse::story(&lex::lex(t)?)?;
-    if s.facts.is_empty() { return None }
+    // One number alone gives no other one, and nothing is divided by zero
+    let count: usize = s.facts.iter().map(|f| 1 + f.link.is_some() as usize + matches!(f.kind, parse::Kind::Shape(_)) as usize).sum();
+    if count < 2 && !s.facts.iter().any(|f| f.has("all") && f.has("but")) || s.facts.iter().any(|f| f.v.is_zero() && f.u != lex::one("deg") && f.kind != parse::Kind::Clock) { return None }
     // What is not is known to one way of working only
     let mut found: Vec<Out> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter_map(|(_, w)| w(&s)).collect();
     let mut o = found.pop()?;
@@ -61,7 +67,10 @@ fn finish(mut o: Out, show: &Show, s: &parse::Story) -> Tale {
         return Tale { title: "Time".into(), value: o.v, line, unit: String::new(), steps: o.steps, notes: o.notes, read: s.ask.said.trim_end_matches(['?', '.', ' ']).to_string() };
     }
     let percent = o.u == lex::one("%");
-    let (v, mut unit) = if percent { (&o.v * &Rat::from(100), "%".to_string()) } else { show.pair(&o.v, &o.u, true) };
+    // Hours or days that nobody typed
+    let typed = s.ask.unit.iter().chain(s.facts.iter().filter_map(|f| f.unit.as_ref())).chain(s.facts.iter().filter_map(|f| f.per.as_ref())).any(|u| u.u == lex::one("s"));
+    let free = [("days", 86400), ("hours", 3600)].into_iter().find(|(_, k)| !typed && o.u == lex::one("s") && (&o.v / &Rat::from(*k)).is_int());
+    let (v, mut unit) = if let Some((n, k)) = free { (&o.v / &Rat::from(k), n.to_string()) } else if percent { (&o.v * &Rat::from(100), "%".to_string()) } else { show.pair(&o.v, &o.u, true) };
     let mut line = num(&v);
     let time = o.u == lex::one("s");
     let money = o.u == lex::one("$");
