@@ -558,10 +558,12 @@ pub fn solid_picture(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn list_elements(cx: &mut Cx, a: &[Expr]) -> R {
     let (n, g) = ops(cx, &a[0])?;
     let e = point::elements(&g, &n);
-    let way = |v: &V| if v[2].abs() > 0.999 { "along z, the main axis".to_string() } else if v[2].abs() < 1e-3 { format!("across z, at {}° to x", crate::figure::degrees(v[1].atan2(v[0]).to_degrees().rem_euclid(180.0))) } else { let m = v.iter().map(|x| x.abs()).filter(|x| *x > 1e-3).fold(f64::MAX, f64::min); format!("along ({})", v.iter().map(|x| crate::figure::degrees(x / m)).collect::<Vec<_>>().join(", ")) };
+    let degrees = |y: f64, x: f64| format!("{}°", ((y.atan2(x).to_degrees() * 1e3).round() / 1e3).rem_euclid(180.0));
+    let way = |v: &V| if v[2].abs() > 0.999 { "along z, the main axis".to_string() } else if v[2].abs() < 1e-3 { format!("across z, at {} to x", degrees(v[1], v[0])) } else { let m = v.iter().map(|x| x.abs()).filter(|x| *x > 1e-3).fold(f64::MAX, f64::min); format!("along ({})", v.iter().map(|x| crate::figure::degrees(x / m)).collect::<Vec<_>>().join(", ")) };
+    let plane = |v: &V| if v[2].abs() > 0.999 { "across z".to_string() } else if v[2].abs() < 1e-3 { format!("holds z, at {} to x", degrees(-v[0], v[1])) } else { format!("square to the line {}", way(v)) };
     if e.is_empty() { cx.note("C1 has only E, which changes nothing.") }
     let what = |x: &Element| match x.sort { Sort::Turn => format!("axis for turns by {}°", crate::figure::degrees(360.0 / x.n as f64)), Sort::Both => format!("axis for turns by {}° with a mirror across it", crate::figure::degrees(360.0 / x.n as f64)), Sort::Mirror => "mirror plane".into(), _ => "centre".into() };
-    table(cx, vec![("element", texts(e.iter().map(|x| &x.sign))), ("what it is", texts(e.iter().map(what))), ("where", texts(e.iter().map(|x| match x.sort { Sort::Middle => "the middle".into(), Sort::Mirror => format!("upright on the line {}", way(&x.axis)), _ => way(&x.axis) })))])
+    table(cx, vec![("element", texts(e.iter().map(|x| &x.sign))), ("what it is", texts(e.iter().map(what))), ("where", texts(e.iter().map(|x| match x.sort { Sort::Middle => "the middle".into(), Sort::Mirror => plane(&x.axis), _ => way(&x.axis) })))])
 }
 #[cfg(test)]
 mod tests {

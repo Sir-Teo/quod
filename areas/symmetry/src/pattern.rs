@@ -254,6 +254,38 @@ pub fn read_frieze(t: &str) -> Option<Expr> {
 pub fn names(f: &mut dyn FnMut(&str)) {
     WALL.iter().for_each(|p| { f(p.short); f(p.long); f(p.fold); f(&p.fold.replace('×', "x")) });
 }
+/// Names, the group, and what is meant where the name leaves it open.
+const KNOWN: [(&str, &str, &str); 12] = [
+    ("brick wall|bricks|running bond|brick pattern|brickwork", "cmm", "Meant is the usual running bond: every row is shifted by half a brick."),
+    ("chessboard|checkerboard|chequerboard|chess board|checker board", "p4m", "The two colours count: a turn or a mirror has to carry black to black."),
+    ("square tiles|square tiling|square grid|graph paper|squared paper|tiled bathroom wall", "p4m", "Meant are equal squares in straight rows and columns."),
+    ("honeycomb|hexagonal tiling|hexagonal tiles|hexagon tiles|bee honeycomb", "p6m", "Meant are equal regular hexagons, all of one colour."),
+    ("triangular tiling|triangle tiles|triangular grid", "p6m", "Meant are equal triangles with three equal sides, all of one colour."),
+    ("herringbone|herringbone pattern|herringbone floor|herringbone parquet", "pgg", "All stones or boards are taken as equal and of one colour."),
+    ("houndstooth|houndstooth pattern", "cm", "The two colours count."),
+    ("pythagorean tiling|hopscotch pattern", "p4", "Meant are squares of two sizes."),
+    ("trihexagonal tiling|kagome|kagome lattice", "p6m", "Meant are hexagons and triangles, each sort of one colour."),
+    ("snub square tiling", "p4g", "All triangles have one colour and all squares another."),
+    ("truncated square tiling|octagons and squares", "p4m", "All octagons have one colour."),
+    ("floret pentagonal tiling", "p6", "All pentagons have one colour."),
+];
+fn known(t: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
+    KNOWN.iter().find(|k| k.0.split('|').any(|n| n == t))
+}
+pub fn is_known(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| known(t).is_some())
+}
+pub fn read_known(t: &str) -> Option<Expr> {
+    known(&plain(t)).and_then(|k| k.0.split('|').next()).map(text)
+}
+pub fn known_names(f: &mut dyn FnMut(&str)) {
+    KNOWN.iter().flat_map(|k| k.0.split('|')).for_each(f);
+}
+pub fn of_known(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(k) = a[0].as_str().and_then(known) else { return cx.refuse(No::Input, "This pattern is not in the list here. WallpaperFinder[] finds the group of any pattern with four questions") };
+    cx.note(k.2);
+    done(text(k.1))
+}
 fn look(cx: &Cx, a: &[Expr], g: &Pattern, band: bool) -> R<Look> {
     let (at, d) = free(g, band);
     let own = match &a[1] { e if e.is_sym("Automatic") => at, e => match point(e) { Some(p) => p, None => return cx.refuse(No::Input, "Place is a pair of numbers from 0 to 1: where the motif stands in its cell") } };
@@ -365,11 +397,11 @@ fn gallery(cx: &Cx, all: &[&Pattern], band: bool) -> R {
     for (k, g) in all.iter().enumerate() {
         let at = [(k % across) as f64 * w, -((k / across) as f64) * h - h];
         let (u, d) = free(g, band);
-        let win = if band { [[0.0, -0.9], [w - 0.2, 0.9]] } else { [[0.0, 0.0], [w - 0.25, h - 0.6]] };
+        let win = if band { [[0.0, -0.9], [w - 0.2, 0.9]] } else { [[0.0, 0.0], [w - 0.25, h - 0.7]] };
         let look = Look { at: u, turn: 0.0, marks: false, size: 0.75 * d };
-        p = paint(p, g, &look, win, [at[0] + 0.1, at[1] + if band { 1.05 } else { 0.42 }], band, !band && all.len() > 6);
+        p = paint(p, g, &look, win, [at[0] + 0.1, at[1] + if band { 1.05 } else { 0.5 }], band, !band && all.len() > 6);
         let name = if band { format!("{}   {}", g.short, g.hint) } else { g.short.to_string() };
-        p = p.text(if band { [at[0] + 0.1, at[1] + 2.2] } else { [at[0] + (w - 0.2) / 2.0, at[1] + 0.12] }, name, "ink", if band { 1 } else { 0 });
+        p = p.text(if band { [at[0] + 0.1, at[1] + 2.2] } else { [at[0] + (w - 0.2) / 2.0, at[1] + 0.08] }, name, "ink", if band { 1 } else { 0 });
     }
     done(p.say(say!("{n} patterns with their names: {names}. Blue is the motif as it is, orange is its mirror image", n = all.len(), names = joined(&all.iter().map(|g| g.short.to_string()).collect::<Vec<_>>()))).done())
 }
@@ -439,6 +471,12 @@ pub fn finder(cx: &mut Cx, _: &[Expr]) -> R {
     done(call("DynamicModule", vec![list(vec![first("turn", int(4)), first("mirrors", text("yes")), first("more", not()), first("last", not())]), call("Column", vec![list(rows)])]))
 }
 /// rotation order 4 and mirrors, no glide
+pub fn said_clues(e: &Expr) -> String {
+    let a = e.args();
+    let turn = match a[0].as_i64() { Some(1) => "no turns".into(), Some(2) => "half turns".into(), n => format!("turns of order {}", n.unwrap_or(0)) };
+    let also = |e: &Expr, what: &str| match answer(e) { Some(true) => format!(", with {what}"), Some(false) => format!(", without {what}"), None => String::new() };
+    format!("{turn}{}{}", also(&a[1], "mirrors"), if answer(&a[1]) == Some(false) { a.get(2).map_or(String::new(), |g| also(g, "glides")) } else { String::new() })
+}
 pub fn read_clues(t: &str) -> Option<Expr> {
     let t = plain(t).replace("no rotations", "rotation order 1").replace("no rotation", "rotation order 1").replace("without rotation", "rotation order 1").replace("half turns", "rotation order 2").replace("quarter turns", "rotation order 4").replace("-fold", " fold");
     let t = t.replace("180 degree", "order 2").replace("120 degree", "order 3").replace("90 degree", "order 4").replace("60 degree", "order 6").replace("180°", "order 2").replace("120°", "order 3").replace("90°", "order 4").replace("60°", "order 6");

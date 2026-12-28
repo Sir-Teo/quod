@@ -412,12 +412,12 @@ pub fn read_sort(t: &str) -> Option<Expr> {
     let t = plain(t).replace("lines", "line").replace("axes", "line").replace("axis", "line").replace("symmetrical", "symmetry").replace("reflectional", "reflection").replace("reflective", "reflection").replace("mirror ", "").replace("reflection ", "line ").replace("rotation ", "rotational ").replace("point ", "rotational ");
     let t = t.trim();
     Some(text(match t {
-        "vertical line of symmetry" | "vertical symmetry" | "vertical line symmetry" | "vertical line" => "vertical",
+        "vertical line of symmetry" | "vertical symmetry" | "vertical line symmetry" | "vertical line" | "look the same in a" | "look the same in a mirror" | "are the same in a mirror" => "vertical",
         "horizontal line of symmetry" | "horizontal symmetry" | "horizontal line symmetry" | "horizontal line" => "horizontal",
-        "line of symmetry" | "line symmetry" | "one line of symmetry" | "symmetry" | "at least one line of symmetry" | "line line symmetry" => "line",
+        "line of symmetry" | "line symmetry" | "one line of symmetry" | "symmetry" | "at least one line of symmetry" | "line line symmetry" | "are symmetry" | "are symmetric" => "line",
         "two line of symmetry" | "2 line of symmetry" | "vertical and horizontal line of symmetry" | "both vertical and horizontal line of symmetry" | "more than one line of symmetry" | "horizontal and vertical line of symmetry" | "vertical and horizontal symmetry" | "horizontal and vertical symmetry" => "two",
         "line and rotational symmetry" | "both line and rotational symmetry" | "both line symmetry and rotational symmetry" | "rotational and line symmetry" | "both rotational and line symmetry" | "both kinds of symmetry" => "both",
-        "rotational symmetry" | "half turn symmetry" | "half-turn symmetry" | "180 degree rotational symmetry" | "rotational symmetry of order 2" | "order 2 rotational symmetry" | "turn symmetry" => "turn",
+        "rotational symmetry" | "half turn symmetry" | "half-turn symmetry" | "180 degree rotational symmetry" | "rotational symmetry of order 2" | "order 2 rotational symmetry" | "turn symmetry" | "look the same upside down" | "are the same upside down" | "look the same when turned upside down" => "turn",
         "rotational symmetry but no line symmetry" | "rotational symmetry but no line of symmetry" | "only rotational symmetry" | "rotational but not line symmetry" | "rotational but no line symmetry" => "turn only",
         "no line of symmetry" | "no line symmetry" => "no line",
         "no symmetry" | "no symmetry at all" | "neither line nor rotational symmetry" => "none",

@@ -15,12 +15,14 @@ pub struct Solid {
     a: f64,
     c: f64,
     entry: &'static str,
+    /// The temperature in kelvin, or nothing.
+    warm: &'static str,
 }
 fn all() -> impl Iterator<Item = Solid> {
     TABLE.lines().filter(|l| !l.starts_with('#')).filter_map(|l| {
         let f: Vec<&'static str> = l.split('\t').collect();
-        let [names, parts, kind, a, c, entry] = f[..] else { return None };
-        Some(Solid { names, parts, kind, a: a.parse().ok()?, c: c.parse().unwrap_or(0.0), entry })
+        let [names, parts, kind, a, c, entry, warm] = f[..] else { return None };
+        Some(Solid { names, parts, kind, a: a.parse().ok()?, c: c.parse().unwrap_or(0.0), entry, warm })
     })
 }
 impl Solid {
@@ -37,7 +39,7 @@ impl Solid {
 fn solid(cx: &mut Cx, e: &Expr) -> R<Solid> {
     let t = e.as_str().unwrap_or("");
     let Some(s) = all().find(|s| s.name() == t) else { return cx.refuse(No::Input, "This crystal is not in the table here. Give the lattice constant instead, as in \"spacing of the 111 planes for a = 3.61 angstrom\"") };
-    cx.note(say!("Lattice constant from the Crystallography Open Database, entry {n}, at room temperature unless the source says otherwise; it grows a little with the temperature", n = s.entry));
+    cx.note(say!("Lattice constant from the Crystallography Open Database, entry {n}, {w}. It grows a little with the temperature", n = s.entry, w = if s.warm.is_empty() { "which names no temperature, so room temperature is supposed".to_string() } else { format!("measured at {} K", s.warm) }));
     Ok(s)
 }
 pub fn is(e: &Expr) -> bool {
@@ -389,7 +391,7 @@ pub fn facts(cx: &mut Cx, a: &[Expr]) -> R {
     v.extend([("Atoms in a cell", int(k.at.len() as i64)), ("Nearest neighbours", int(k.near as i64)), ("Distance to the nearest", length(s.a * nearest(k, ca).0)), ("Volume of the cell", text(format!("{volume:.2} Å³"))), ("Space group", int(k.group))]);
     if density.is_finite() { v.push(("Density from these figures", call("Quantity", vec![rounded(density, 2), text("g/cm^3")]))) }
     if k.hexagonal { cx.note("Six neighbours lie in the same layer and three each above and below; if c/a is not 1.633 their distances differ a little, and the shorter one is given.") }
-    findings("CrystalFacts", a, format!("{} is {}: {}", capital(s.name()), k.name, k.said), v)
+    findings("CrystalFacts", a, format!("{} {}: {}", capital(s.name()), if k.name.contains('-') { format!("is {}", k.name) } else { format!("has the {} structure", k.name) }, k.said), v)
 }
 const ELEMENT_NAMES: [(&str, &str); 38] = [("Ag", "silver"), ("Al", "aluminium"), ("Ar", "argon"), ("As", "arsenic"), ("Au", "gold"), ("Ba", "barium"), ("Be", "beryllium"), ("Br", "bromine"), ("C", "carbon"), ("Ca", "calcium"), ("Cd", "cadmium"), ("Cl", "chlorine"), ("Co", "cobalt"), ("Cr", "chromium"), ("Cs", "caesium"), ("Cu", "copper"), ("F", "fluorine"), ("Fe", "iron"), ("Ga", "gallium"), ("Ge", "germanium"), ("I", "iodine"), ("Ir", "iridium"), ("K", "potassium"), ("Li", "lithium"), ("Mg", "magnesium"), ("Mo", "molybdenum"), ("Na", "sodium"), ("Nb", "niobium"), ("Ni", "nickel"), ("O", "oxygen"), ("Pb", "lead"), ("Pt", "platinum"), ("Rh", "rhodium"), ("S", "sulfur"), ("Si", "silicon"), ("Ti", "titanium"), ("W", "tungsten"), ("Zn", "zinc")];
 

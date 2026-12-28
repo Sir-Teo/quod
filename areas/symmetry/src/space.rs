@@ -130,6 +130,16 @@ pub fn names(f: &mut dyn FnMut(&str)) {
 pub fn is(e: &Expr) -> bool {
     e.as_i64().is_some_and(|n| (1..=230).contains(&n))
 }
+/// A full symbol names all three directions, and only gaps keep them apart: P 2₁/n 2₁/m 2₁/a.
+fn spaced(t: &str) -> String {
+    let mut parts: Vec<String> = vec![];
+    for c in t.chars() {
+        let glued = parts.last().is_some_and(|p| p.ends_with(['/', '-', '_']) || matches!(c, '/' | '_') || c == ':' || p.contains(':'));
+        if glued { parts.last_mut().unwrap().push(c) } else { parts.push(c.into()) }
+    }
+    let full = parts.iter().filter(|p| p.contains('/')).count() > 1 || parts.iter().any(|p| p == "1");
+    pretty(&parts.join(if full { " " } else { "" }))
+}
 fn pretty(t: &str) -> String {
     let (mut o, mut under) = (String::new(), false);
     for c in t.chars() { match c { '_' => under = true, c if under => { o.push_str(&point::low(c as usize - 48)); under = false } c => o.push(c) } }
@@ -164,7 +174,7 @@ pub fn facts(cx: &mut Cx, a: &[Expr]) -> R {
     let mut v = vec![("Number", int(r.number as i64)), ("Hermann-Mauguin", text(pretty(r.name))), ("Schoenflies", text(schoenflies(r.schoen))), ("Generators after Hall", text(r.hall)), ("Crystal system", text(system(r.number))), ("Lattice points in the cell", int(lattice as i64)), ("Point group", text(format!("{} ({hm})", crate::mol::fine(&p)))), ("Operations in the cell", int(m.len() as i64)),
         ("Has a centre", Expr::bool(m.iter().any(|m| m.0 == ONE.map(|r| r.map(|x| -x))))), ("Without screws and glides", Expr::bool(symmorphic(&m, m.len() / lattice))), ("Chiral crystals possible", Expr::bool(proper))];
     if let Some(o) = PAIRS.iter().find_map(|p| if p.0 == r.number { Some(p.1) } else if p.1 == r.number { Some(p.0) } else { None }) { v.push(("Its mirror image is number", int(o as i64))) }
-    if !r.others.is_empty() { v.push(("Names in other settings", text(r.others.split('|').take(12).map(pretty).collect::<Vec<_>>().join(", ")))) }
+    if !r.others.is_empty() { v.push(("Names in other settings", text(r.others.split('|').take(12).map(spaced).collect::<Vec<_>>().join(", ")))) }
     cx.note("The operations are made from the generators in the usual setting: axis b for monoclinic groups, the hexagonal cell for R, the origin at a centre where there is one.");
     findings("SpaceGroupFacts", a, format!("Space group {} is {}, {}, with the point group {hm} and {} in the cell", r.number, pretty(r.name), system(r.number), many(m.len(), "operation")), v)
 }

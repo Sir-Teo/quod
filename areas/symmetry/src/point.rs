@@ -365,9 +365,13 @@ pub fn irreps(g: &[M], group: &str) -> Vec<Irrep> {
             if middle { put(c.iter().zip(&d).map(|(a, b)| a * b).collect(), p, l, i, &mut all) }
         }
     } else {
-        // What a turn does to the plane across the main axis, and to the axis itself
-        let plane: Vec<(f64, bool)> = g.iter().map(|m| { let r = m[0][0] * m[1][1] - m[0][1] * m[1][0] > 0.0; (m[1][0].atan2(m[0][0]), r) }).collect();
-        let up: Vec<f64> = g.iter().map(|m| m[2][2].signum()).collect();
+        // What an operation does to the plane across the main axis, and to the axis itself. With a
+        // middle the group is its turns twice over, so the turn in each operation counts, and what
+        // the middle does comes from the determinant: D5d has the names of D5 with g and u
+        let det3: Vec<f64> = g.iter().map(|m| det(m).signum()).collect();
+        let r: Vec<M> = g.iter().map(|m| if middle { times(m, det(m).signum()) } else { *m }).collect();
+        let plane: Vec<(f64, bool)> = r.iter().map(|m| { let r = m[0][0] * m[1][1] - m[0][1] * m[1][0] > 0.0; (m[1][0].atan2(m[0][0]), r) }).collect();
+        let up: Vec<f64> = r.iter().map(|m| m[2][2].signum()).collect();
         let n = plane.iter().filter(|p| p.1).map(|p| part(p.0.rem_euclid(TAU)).0).max().unwrap_or(1);
         let step = |w: f64| (w / TAU * n as f64).round() as i64;
         let det2: Vec<f64> = plane.iter().map(|p| if p.1 { 1.0 } else { -1.0 }).collect();
@@ -379,13 +383,13 @@ pub fn irreps(g: &[M], group: &str) -> Vec<Irrep> {
         let mut ones = vec![one.clone(), det2.clone()];
         if n % 2 == 0 { ones.extend([b.clone(), of(&b, &det2)]) }
         // The operation whose sign tells A from B, and the one that tells 1 from 2
-        let main = plane.iter().zip(&up).enumerate().filter(|(_, (p, _))| p.1 && part(p.0.rem_euclid(TAU)) == (n, 1 % n)).max_by(|a, b| (a.1 .1).total_cmp(b.1 .1)).map_or(0, |x| x.0);
+        let main = plane.iter().zip(&det3).enumerate().filter(|(_, (p, _))| p.1 && part(p.0.rem_euclid(TAU)) == (n, 1 % n)).max_by(|a, b| (a.1 .1).total_cmp(b.1 .1)).map_or(0, |x| x.0);
         let main = if n == 1 { 0 } else { main };
-        let side = plane.iter().zip(&up).enumerate().filter(|(_, (p, _))| !p.1 && p.0.abs() < 1e-3).min_by(|a, b| (a.1 .1).total_cmp(b.1 .1)).map(|x| x.0);
+        let side = plane.iter().zip(&det3).enumerate().filter(|(_, (p, _))| !p.1 && p.0.abs() < 1e-3).max_by(|a, b| (a.1 .1).total_cmp(b.1 .1)).map(|x| x.0);
         let turned = ["D2", "D2h"].contains(&group);
         let half = |axis: usize| g.iter().position(|m| { let o = op(m); o.sort == Sort::Turn && dot(&o.axis, &ONE[axis]).abs() > 0.999 }).unwrap_or(0);
         for c in &ones {
-            for e in [&one, &up] {
+            for e in [&one, if middle { &det3 } else { &up }] {
                 let c = of(c, e);
                 if (inner(&c, &c) - 1.0).abs() > 1e-6 { continue }
                 let (letter, index) = if turned {
@@ -396,7 +400,7 @@ pub fn irreps(g: &[M], group: &str) -> Vec<Irrep> {
         }
         let real: Vec<Vec<f64>> = all.iter().map(|a| a.0.clone()).collect();
         for m in 1..=n / 2 {
-            for e in [&one, &up] {
+            for e in [&one, if middle { &det3 } else { &up }] {
                 let c: Vec<f64> = plane.iter().zip(e).map(|(p, e)| if p.1 { 2.0 * (m as f64 * p.0).cos() * e } else { 0.0 }).collect();
                 if real.iter().any(|r| inner(r, &c).abs() > 1e-6) { continue }
                 let pair = inner(&c, &c) > 1.5;
@@ -485,6 +489,20 @@ mod tests {
             let p = placed(&h, |_| 0.0);
             assert!(h.iter().all(|m| g.iter().any(|w| same(w, &mul(&mul(&p, m), &turn(&p))))), "{n}");
         }
+    }
+    /// The names over i, C2′ and σd: Wikipedia, List of character tables for chemically important
+    /// 3D point groups, read on 28 December 2026
+    #[test]
+    fn groups_with_an_odd_axis_and_a_middle() {
+        let line = |n: &str| irreps(&named(n).unwrap(), n).iter().map(|i| i.name.clone()).collect::<Vec<_>>().join(" ");
+        assert_eq!(line("D3d"), "A₁g A₂g Eg A₁u A₂u Eu");
+        assert_eq!(line("D5d"), "A₁g A₂g E₁g E₂g A₁u A₂u E₁u E₂u");
+        assert_eq!(line("S6"), "Ag Eg Au Eu");
+        let g = named("D5d").unwrap();
+        let all = irreps(&g, "D5d");
+        let f = functions(&g, &all);
+        let place = |n: &str| all.iter().position(|i| i.name == n).unwrap();
+        assert_eq!((f[place("A₂u")].0.join(""), f[place("E₁u")].0.join("")), ("z".to_string(), "(x, y)".to_string()));
     }
     #[test]
     fn characters_are_orthogonal_and_complete() {
