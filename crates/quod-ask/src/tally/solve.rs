@@ -342,7 +342,7 @@ pub fn state(s: &Story) -> Option<Out> {
     // 160 of something are no euros
     if s.ask.u.as_ref() == Some(&one("$")) && facts.iter().any(|f| f.is_amount() && f.u.is_empty() && !f.asks && f.link.is_none() && facts.iter().any(|g| g.is_amount() && thing(&g.u).is_some() && g.line == f.line && g.verb == f.verb)) { return None }
     // What is saved is a difference, and no day is as good as another if one of them is named
-    if s.ask.has("save saved saving") && s.ask.has("much") && facts.iter().filter(|f| f.u == one("$") && f.verb != "save").count() > 1 { return None }
+    if s.ask.has("save saved saving") && s.ask.has("much") && !facts[1..].iter().all(|f| f.verb == "spend") && facts.iter().filter(|f| f.u == one("$") && f.verb != "save").count() > 1 { return None }
     if facts.iter().any(|f| f.rate() && f.u.contains_key("s")) && facts.iter().any(|f| f.kind == Kind::Times && f.label.iter().any(|l| is(l, "monday tuesday wednesday thursday friday saturday sunday weekend weekends"))) { return None }
     // What is saved is the discount and not the price
     if s.ask.has("save saved saving discount") && facts.iter().any(|f| f.kind == Kind::Share && f.rel < 0) { return None }

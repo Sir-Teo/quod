@@ -6,7 +6,7 @@ use super::solve::{num, thing, Out, Show};
 use quod_num::Rat;
 
 type Steps = Vec<(String, String)>;
-pub const WAYS: &[(&str, fn(&Story) -> Option<Out>)] = &[("further", further), ("missing", missing), ("spent", spent), ("ratio", ratio), ("born", born), ("speed", speed), ("cheaper by", saving), ("week", week), ("lasts", lasts), ("out of", out_of), ("basket", basket), ("break even", even), ("tare", tare), ("lawn", lawn), ("two parts", parts), ("trips", trips), ("crew", crew), ("fewer", fewer), ("offer", offer), ("catch up", catch_up), ("absent", absent), ("per one", per_one), ("packs", packs), ("votes", votes), ("commission", commission), ("late", late), ("margin", margin), ("every so often", nth), ("lengths", lengths), ("before", before), ("path", path), ("still to pay", still), ("third piece", third), ("of them", of_them), ("times", times), ("ago", ago), ("pile", pile), ("both kinds", both_kinds), ("whole box", whole_box), ("fewer than", other_way)];
+pub const WAYS: &[(&str, fn(&Story) -> Option<Out>)] = &[("further", further), ("missing", missing), ("spent", spent), ("ratio", ratio), ("born", born), ("speed", speed), ("cheaper by", saving), ("week", week), ("lasts", lasts), ("out of", out_of), ("basket", basket), ("break even", even), ("tare", tare), ("lawn", lawn), ("two parts", parts), ("trips", trips), ("crew", crew), ("fewer", fewer), ("offer", offer), ("catch up", catch_up), ("absent", absent), ("per one", per_one), ("packs", packs), ("votes", votes), ("commission", commission), ("late", late), ("margin", margin), ("every so often", nth), ("lengths", lengths), ("before", before), ("path", path), ("still to pay", still), ("third piece", third), ("of them", of_them), ("times", times), ("ago", ago), ("pile", pile), ("both kinds", both_kinds), ("whole box", whole_box), ("fewer than", other_way), ("part asked", part_asked), ("shift", shift), ("trade", trade), ("window", window), ("second", second)];
 
 fn out(v: Rat, u: Units, title: &str, steps: Steps) -> Option<Out> {
     (!v.is_neg() && !v.is_zero()).then(|| Out { v, u, title: title.into(), steps, notes: vec![], round: 0 })
@@ -494,4 +494,54 @@ fn other_way(s: &Story) -> Option<Out> {
     let v = if b.rel > 0 { &a.v - &b.v } else { &a.v + &b.v };
     let show = Show(s);
     out(v.clone(), one(u), "Result", vec![(both(a, b), format!("{} {} {} = {}", num(&a.v), if b.rel > 0 { "−" } else { "+" }, num(&b.v), show.text(&v, &one(u))))])
+}
+/// 3/8 of 240 pages are read, 15% of 60 fish are carp: how many are
+fn part_asked(s: &Story) -> Option<Out> {
+    let [a, b] = &s.facts[..] else { return None };
+    if !plain(a) || thing(&a.u).is_none() || a.asks || b.asks || b.kind != Kind::Share || b.rel != 0 || b.v >= Rat::one() || a.sign != 0 || !s.ask.has("many") || s.ask.not || s.ask.has("left remain remains still rest others other more fewer less before") { return None }
+    let of = |w: &str| super::parse::verb(w) == Some(b.verb);
+    let said = b.verb != "be" && !b.verb.is_empty() && s.ask.words.iter().any(|w| of(w)) && s.ask.u.as_ref() == Some(&a.u);
+    let named = b.verb == "be" && b.said.contains("of them") && s.ask.noun.as_ref().is_some_and(|n| b.label.contains(n) && !a.u.contains_key(n));
+    if !(said || named) { return None }
+    let v = &a.v * &b.v;
+    let u = if named { one(s.ask.noun.as_ref()?) } else { a.u.clone() };
+    let show = Show(s);
+    out(v.clone(), u.clone(), "Result", vec![(both(a, b), format!("{} × {} = {}", num(&b.v), num(&a.v), show.text(&v, &u)))])
+}
+/// From 7:30 to 16:15 with a break of 45 minutes
+fn shift(s: &Story) -> Option<Out> {
+    let [a, b, p] = &s.facts[..] else { return None };
+    if a.kind != Kind::Clock || b.kind != Kind::Clock || b.v <= a.v || a.line != b.line || !a.said.to_lowercase().starts_with("from") || !plain(p) || p.u != one("s") || p.asks || !p.has("break pause") || s.ask.u.as_ref() != Some(&p.u) || !s.ask.has("long hours") || !s.ask.has("work") { return None }
+    let all = &(&b.v - &a.v) * &Rat::from(60);
+    let v = &all - &p.v;
+    let show = Show(s);
+    out(v.clone(), p.u.clone(), "Time", vec![(a.said.clone(), show.text(&all, &p.u)), (p.said.clone(), format!("{} − {} = {}", show.text(&all, &p.u), show.text(&p.v, &p.u), show.text(&v, &p.u)))])
+}
+/// 40 lamps bought for 15 each and sold for 24 each
+fn trade(s: &Story) -> Option<Out> {
+    let [n, a, b] = &s.facts[..] else { return None };
+    if !plain(n) || thing(&n.u).is_none() || [a, b].iter().any(|f| f.kind != Kind::Amount || f.link.is_some() || f.rel != 0) || a.u != join(&one("$"), &n.u, -1) || b.u != a.u || a.verb != "buy" || b.verb != "sell" || n.verb != "buy" || !s.ask.has("profit earn gain") || !b.has("them") && !b.said.contains(" them ") { return None }
+    let each = &b.v - &a.v;
+    let v = &each * &n.v;
+    let show = Show(s);
+    out(v.clone(), one("$"), "Profit", vec![(both(a, b), format!("{} − {} = {}", num(&b.v), num(&a.v), num(&each))), (String::new(), format!("{} × {} = {}", num(&n.v), num(&each), show.text(&v, &one("$"))))])
+}
+/// A wall of 6 m by 2.5 m without the window in it
+fn window(s: &Story) -> Option<Out> {
+    let [w, a] = &s.facts[..] else { return None };
+    let Kind::Shape(d) = &w.kind else { return None };
+    let u = Units::from([("m".to_string(), 2)]);
+    if d.len() != 2 || w.asks || a.asks || !w.has("wall") || !plain(a) || a.u != u || !a.has("window door opening") || s.ask.u.as_ref() != Some(&u) || !s.ask.has("paint painted wallpaper papered") { return None }
+    let all = &d[0] * &d[1];
+    let v = &all - &a.v;
+    let show = Show(s);
+    out(v.clone(), u.clone(), "Area", vec![(w.said.clone(), format!("{} × {} = {}", num(&d[0]), num(&d[1]), show.text(&all, &u))), (a.said.clone(), format!("{} − {} = {}", show.text(&all, &u), show.text(&a.v, &u), show.text(&v, &u)))])
+}
+/// The winner took 48 seconds, and the second 3.5 seconds longer
+fn second(s: &Story) -> Option<Out> {
+    let [a, b] = &s.facts[..] else { return None };
+    if !plain(a) || a.asks || b.asks || a.u != one("s") || b.u != a.u || !b.is_amount() || b.link.is_some() || b.rel == 0 || !b.than.is_empty() || a.line != b.line || a.verb != b.verb || s.ask.u.as_ref() != Some(&a.u) || a.label.iter().any(|l| s.ask.label.contains(l)) || !shares(b, &s.ask.label) || s.ask.has("together altogether both") { return None }
+    let v = if b.rel > 0 { &a.v + &b.v } else { &a.v - &b.v };
+    let show = Show(s);
+    out(v.clone(), a.u.clone(), "Time", vec![(both(a, b), format!("{} {} {} = {}", show.text(&a.v, &a.u), if b.rel > 0 { "+" } else { "−" }, show.text(&b.v, &a.u), show.text(&v, &a.u)))])
 }

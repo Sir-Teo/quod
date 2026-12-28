@@ -165,7 +165,7 @@ fn clock(s: &Story) -> Option<Out> {
     let show = Show(s);
     let at: Vec<&Fact> = s.facts.iter().filter(|f| f.kind == Kind::Clock).collect();
     let rest: Vec<&Fact> = s.facts.iter().filter(|f| f.kind != Kind::Clock).collect();
-    if s.facts.iter().any(|f| f.rel != 0) { return None }
+    if s.facts.iter().any(|f| f.rel != 0 || f.said.contains("every ")) || s.ask.has("second third fourth fifth sixth seventh eighth ninth tenth") { return None }
     let day = Rat::from(1440);
     if let ([a, b], [], true) = (&at[..], &rest[..], s.ask.u.as_ref() == Some(&one("s")) && !s.ask.has("when")) {
         let mut d = &b.v - &a.v;

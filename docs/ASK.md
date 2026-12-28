@@ -88,6 +88,8 @@ The phrases are sorted by subject, one file each in `crates/quod-ask/src`:
 | `sums`, `calc`, `fields` | series, calculus, several variables and differential equations |
 | `methods` | named methods, orthogonal polynomials, remainders, distributions |
 | `everyday` | shopping, cooking, sport and puzzles |
+| `tally` | stories of a few sentences, read before all others: what there is, what one of each costs or holds, how it changes, what is asked for. See "Stories" below |
+| `abroad` | short notes in the school words of other countries, "ggT von 24 und 36", "20 Prozent von 50". Only where one word is enough; the answer stays English and a note says how the word was read |
 | `story` | word problems about numbers, ages and amounts: every sentence becomes an equation, and one that cannot is named in the refusal |
 | `tales` | stories that are one known question: a stone that falls, two trains, a tank with two pipes. A word that is on no list keeps the story from being told |
 | `change` | things that come and go: "Tim has 45 marbles, gives 12 to Lea and loses 5". One number and one known verb in every clause, all about one thing, or nothing is answered |
@@ -173,6 +175,23 @@ A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **lin
 | `code` | `code`: input for the notebook with the same result. Left out where the notebook cannot compute it yet |
 | `files` | `said`: what the checker of proof files said, to be shown letter by letter; `files`: `name`, `about`, `text` for each file to take along. Id: `proof` |
 | `working` | `report`: the report of `quod-work`; with `proof: true` a proof line by line: `lines` (`number`, `source`, `status`, `word`, `depth`, `read`, `why`, `how`), `hints`, `hint` (the text that asks for one more, or null) and `forms` (`text`, `query`) |
+
+## Stories
+
+"Mia buys 3 notebooks at 2.40 each and a pen for 1.80. She pays with a 20 euro note. How much change does she get?" No reader in `tally` is made for shopping, or for any other kind of story:
+
+1. `lex.rs` finds the numbers, units and words.
+2. `parse.rs` makes a fact of every number: what it counts, per what, whose it is, with which verb it stands, whether that verb adds or takes away. The question becomes the unit that is wanted and the words it speaks of.
+3. `solve.rs`, `special.rs` and `common.rs` hold ways of working: a product of rates, a sum of changes, the way to a goal, two that work together. All of them are tried.
+
+An answer may be refused, but not be wrong with confidence. So a result counts only if
+
+- the units end in what was asked for,
+- every number of the story has a say in it: with a slightly different number in its place another answer has to come out (`heeded`),
+- no two ways end in different numbers,
+- people, boxes and tickets come out whole, or it says how they were rounded.
+
+"The shop has 5 employees" in the middle of a story therefore ends it in a refusal, and so does "every second one is free". Sentences without a number are passed over only if they are known to change nothing. A new kind of story is best added as a fact that is read better, and as a new way only if none of the others can reach it. Ways that cannot be checked by changing a number are named in `read`.
 
 ## Tests
 

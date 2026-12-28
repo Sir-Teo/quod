@@ -28,7 +28,7 @@ const DEEP: &str = "thrown throw dropped halflife gravity pendulum accelerates a
 fn spoken(t: &str) -> String {
     let mut t = format!(" {} ", t.trim());
     for (a, b) in [
-        (" and the same way back", " and back"), (" and the way back", " and back"), (" and back home", " and back"), (" and home again", " and back"), (" every day from monday to friday", " 5 days a week"), (" from monday to friday", " 5 days a week"),
+        (" and the same way back", " and back"), (" and the way back", " and back"), (" km home", " km back"), (" and back home", " and back"), (" and home again", " and back"), (" every day from monday to friday", " 5 days a week"), (" from monday to friday", " 5 days a week"),
         (" if it sells all of them", ""), (" if he sells all of them", ""), (" if she sells all of them", ""), (" if they are all sold", ""), (" if all of them are sold", ""), (" and do not come", ""), (" and don't come", ""), (" and cannot come", ""), (" and can't come", ""),
         (" per m2", " per square metre"), (" per m²", " per square metre"), (" per m3", " per cubic metre"), (" per m³", " per cubic metre"),
         (" ice cream", " ice-cream"), (" about ", " \u{1}"), (" approximately ", " \u{1}"), (" roughly ", " \u{1}"), (" that is \u{1}", " that is "),
@@ -46,6 +46,10 @@ fn spoken(t: &str) -> String {
         for (a, many) in [(" children", true), (" child", false), (" kids", true), (" kid", false)] {
             while let Some(k) = t.to_lowercase().find(a).filter(|k| t.is_char_boundary(*k) && t.is_char_boundary(k + a.len()) && !t[k + a.len()..].starts_with(char::is_alphabetic)) { t.replace_range(k..k + a.len(), &format!(" {p}{}", if many { "s" } else { "" })) }
         }
+    }
+    // "A litre of milk costs 1.15": the price is for one
+    for (a, b) in [("a litre of ", "1 litre of "), ("a liter of ", "1 liter of "), ("a kilo of ", "1 kilo of "), ("a metre of ", "1 metre of "), ("a pound of ", "1 pound of ")] {
+        if let Some(r) = t.to_lowercase().strip_prefix(&format!(" {a}")) { if r.split(' ').nth(1).is_some_and(|w| w == "costs") { t.replace_range(1..1 + a.len(), b) } }
     }
     // "About 80 cm" is 80 cm, and "about cats" is not
     let mut out = String::new();
@@ -152,7 +156,7 @@ fn finish(mut o: Out, show: &Show, s: &parse::Story) -> Tale {
     // Two pizzas for three are 2/3 of one
     if !v.is_int() && solve::thing(&o.u).is_some() && !money && !percent && *v.den() < quod_num::Int::from(13) && !crate::numbers::finite(&v) { line = v.to_string() }
     // Nobody says 465 minutes
-    let minutes = s.facts.iter().any(|f| f.unit.iter().chain(&f.per).any(|u| u.name.starts_with("min")));
+    let minutes = !s.facts.iter().any(|f| f.kind == parse::Kind::Clock) && s.facts.iter().any(|f| f.unit.iter().chain(&f.per).any(|u| u.name.starts_with("min")));
     if time && !minutes && s.ask.unit.is_none() && unit.starts_with("minute") && v > Rat::from(119) && v < Rat::from(6000) { line = clock_parts(&o.v); unit = String::new() }
     if time && s.ask.unit.is_none() && unit.starts_with("hour") && v < Rat::one() { line = clock_parts(&o.v); unit = String::new() }
     // So many weeks if so much is saved every week

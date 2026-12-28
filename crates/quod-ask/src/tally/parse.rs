@@ -461,6 +461,12 @@ pub fn story(t: &[Token]) -> Option<Story> {
         let day = Rat::from(86400);
         (a.v, a.u, a.per) = (&a.v / &day, join(&a.u, &one("s"), -1), Some(Unit { u: one("s"), size: day, name: "days".into() }));
     }
+    // A bill of 73.50
+    for f in facts.iter_mut().filter(|f| f.kind == Kind::Amount && f.u.is_empty() && f.near[0].first().is_some_and(|w| w == "of") && f.has("bill price cost fee fare rent salary wage")) { f.u = one("$") }
+    // 2400 a month, and what is spent of it: one month of each
+    if facts.len() > 2 && facts[0].u == join(&one("$"), &one("month"), -1) && is_in(facts[0].verb, "earn get") && facts[1..].iter().all(|f| f.is_amount() && f.u == one("$") && f.link.is_none() && f.rel == 0 && !f.asks && f.verb == "spend") && !ask.has("year week day") { facts[0].u = one("$"); facts[0].per = None }
+    // Snow that falls makes the snow deeper
+    if facts.first().is_some_and(|f| f.verb == "snow" && f.u == one("m")) { for f in facts.iter_mut().filter(|f| f.verb == "fall") { f.sign = 1 } }
     // What is read is not left to be read
     if ask.has("left remain remains still") && facts.len() > 2 && facts[0].is_amount() && facts[0].verb == "be" {
         let u = facts[0].u.clone();
@@ -767,7 +773,7 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
             // He has 60 cows and sells 20: cows, for nobody spoke of money
             let coins = coins && !(is_in(verb, "sell buy") && k == at + 1 && f.u.is_empty() && f.link.is_none() && next.is_empty() && !asks && told.iter().any(|p| p.is_amount() && thing_of(&p.u).is_some()) && !told.iter().any(|p| p.u.contains_key("$") || p.link.as_ref().is_some_and(|l| l.1.contains_key("$"))));
             // 15 new ones are none, and "a jacket costs 39.90 and a cap 14.50" says it once for both
-            let coins = coins && next != "ones" && !next_is(c, k, "ones") && !next_is(c, k + 1, "ones") || found.is_none() && prev == "for" && next.is_empty() && before.is_some_and(|b| is_in(b.verb, COST) && b.u.contains_key("$")) || found.is_none() && next.is_empty() && before.is_some_and(|b| is_in(b.verb, "cost") && b.u == money && b.link.is_none());
+            let coins = coins && next != "ones" && !next_is(c, k, "ones") && !next_is(c, k + 1, "ones") || found.is_none() && prev == "of" && next.is_empty() && k > 1 && matches!(&c[k - 2].0, C::W(w, _) if is_in(w, "bill price cost fee fare rent salary")) || found.is_none() && is_in(&next, "on for") && prev != "on" && before.is_some_and(|b| b.verb == "spend" && b.u == money && b.near[1].first().is_some_and(|w| is_in(w, "on for"))) || found.is_none() && prev == "for" && next.is_empty() && before.is_some_and(|b| is_in(b.verb, COST) && b.u.contains_key("$")) || found.is_none() && next.is_empty() && before.is_some_and(|b| is_in(b.verb, "cost") && b.u == money && b.link.is_none());
             if coins || wage { f.u = join(&f.u, &money, 1) }
         }
         if let (Some((v, u)), true) = (&f.link, f.u.is_empty() || f.link.as_ref().is_some_and(|l| l.1.is_empty())) {
@@ -979,6 +985,7 @@ fn asked(l: &[Token], said: String) -> Option<Ask> {
         ("when", _) => { a.u = Some(one("s")); a.or = Some(one("month")) }
         _ => {}
     }
+    if a.u.is_none() && a.says("the time of") { a.u = Some(one("s")) }
     if a.u.is_none() && a.has("weigh") { a.u = Some(one("kg")) }
     if a.u.is_none() { for (n, k) in [("perimeter", 1), ("area", 2), ("volume", 3)] { if a.has(n) { a.u = Some(Units::from([("m".into(), k)])) } } }
     if a.has("temperature") { a.u = Some(one("deg")) }
