@@ -172,6 +172,90 @@ fn functions_from_numbers() {
         }
     });
 }
+/// What a law says of powers must be what its density says; the numbers must scatter as it does.
+#[test]
+fn laws_with_powers_and_random_numbers() {
+    on_big_stack(|| {
+        let mut s = quod_bridge::session();
+        for (law, density, from, powers) in [
+            ("LogNormalDistribution[0,1/2]", "Exp[-Log[x]^2/(2/4)]/(Sqrt[2 Pi] x/2)", "0", 4),
+            ("WeibullDistribution[2,3]", "2/3 (x/3) Exp[-(x/3)^2]", "0", 4),
+            ("RayleighDistribution[2]", "x/4 Exp[-x^2/8]", "0", 4),
+            ("LaplaceDistribution[1,1/2]", "Exp[-2 Abs[x-1]]", "-Infinity", 4),
+            ("LogisticDistribution[1,1/3]", "3 Exp[-3 Abs[x-1]]/(1+Exp[-3 Abs[x-1]])^2", "-Infinity", 4),
+            ("ParetoDistribution[2,6]", "6 2^6/x^7", "2", 3),
+            ("FRatioDistribution[4,14]", "PDF[FRatioDistribution[4,14],x]", "0", 3),
+        ] {
+            for k in 1..=powers {
+                let q = format!("Abs[N[Expectation[x^{k},Distributed[x,{law}]]]/(NIntegrate[x^{k} {density},{{x,{from},1}}]+NIntegrate[x^{k} {density},{{x,1,Infinity}}])-1]<10^-6");
+                let q = if from == "2" { q.replace(",1}]+NIntegrate", ",3}]+NIntegrate").replace("{x,1,", "{x,3,") } else { q };
+                assert_eq!(reply(&mut s, &q).unwrap_or_else(|m| panic!("{q}: {m}")).value.unwrap().to_string(), "True", "{q}");
+            }
+            let q = format!("SeedRandom[5];v=RandomVariate[{law},20000];Table[c=Quantile[{law},q/4.];Abs[Length[Select[v,#<=c&]]/20000.-q/4]<0.015,{{q,3}}]");
+            assert_eq!(reply(&mut s, &q).unwrap_or_else(|m| panic!("{q}: {m}")).value.unwrap().to_string(), "{True, True, True}", "{q}");
+        }
+        for (q, want) in [
+            ("v=RandomVariate[CauchyDistribution[1,2],20000];Abs[Length[Select[v,#<=3&]]/20000.-3/4]<0.015", "True"),
+            ("v=RandomVariate[NegativeBinomialDistribution[4,1/3],40000];Abs[Mean[v]-8.]<0.15&&Abs[Variance[v]-24.]<1.5", "True"),
+            ("Expectation[x^2,Distributed[x,NegativeBinomialDistribution[4,1/3]]]", "88"),
+            ("Expectation[x,Distributed[x,LogNormalDistribution[0,1]]]", "Sqrt[E]"),
+            ("Expectation[x,Distributed[x,CauchyDistribution[0,1]]]", "The expected value does not exist: the integral with the power 1 diverges"),
+            ("Expectation[x^3,Distributed[x,ParetoDistribution[1,3]]]", "The expected value does not exist: the integral with the power 3 diverges"),
+        ] {
+            let got = match reply(&mut s, q) { Ok(r) => r.value.map_or(r.words.unwrap_or_default(), |v| v.to_string()), Err(m) => m };
+            assert_eq!(got, want, "{q}");
+        }
+    });
+}
+#[test]
+fn best_points_under_conditions() {
+    on_big_stack(|| {
+        let mut s = quod_bridge::session();
+        // f, conditions, the best value: linear, on a circle, a product, Rosenbrock's valley, whole numbers
+        for (q, want) in [
+            ("NMaximize[{3x+4y,x+2y<=14,3x-y>=0,x-y<=2},{x,y}]", 34.0),
+            ("NMinimize[{(x-1)^2+(y-2)^2,x^2+y^2<=1},{x,y}]", 6.0 - 2.0 * 5f64.sqrt()),
+            ("NMaximize[{x y z,x+y+z==3,x>0,y>0,z>0},{x,y,z}]", 1.0),
+            ("NMinimize[{100(y-x^2)^2+(1-x)^2,x^2+y^2<=2},{x,y}]", 0.0),
+            ("NMinimize[{x[1]^2+x[2]^2,x[1]+x[2]>=1},{x[1],x[2]}]", 0.5),
+            ("NMinimize[{(x-7/2)^2+(y-1/3)^2,Element[{x,y},Integers],0<=x<=10,0<=y<=10},{x,y}]", 13.0 / 36.0),
+            ("FindMaximum[{Sum[-p[i] Log[p[i]],{i,3}],p[1]+p[2]+p[3]==1},{{p[1],.2},{p[2],.3},{p[3],.4}}]", 3f64.ln()),
+        ] {
+            let v = reply(&mut s, q).unwrap_or_else(|m| panic!("{q}: {m}")).value.unwrap();
+            let got = v.args()[0].as_real().unwrap_or_else(|| panic!("{q}: {v}"));
+            assert!((got - want).abs() < 1e-8, "{q}: {v}");
+        }
+        for (q, want) in [("NMinimize[{-x,x+y<=1},{x,y}]", "no best value"), ("NMinimize[{x+y,x^2+y^2==-1},{x,y}]", "No point was found")] {
+            let said = reply(&mut s, q).map_or_else(|m| m, |r| r.words.unwrap_or_default());
+            assert!(said.contains(want), "{q}: {said}");
+        }
+    });
+}
+#[test]
+fn units_by_their_names() {
+    on_big_stack(|| {
+        for (q, want) in [
+            ("Quantity[5,\"Kilonewtons\"/\"Meters\"]", "Quantity[5, \"kN/m\"]"),
+            ("Quantity[9,\"Meters\"/\"Seconds\"^2]", "Quantity[9, \"m/s^2\"]"),
+            ("Quantity[9,\"MetersPerSecondSquared\"]", "Quantity[9, \"m/s^2\"]"),
+            ("Quantity[2,\"SquareKilometers\"]", "Quantity[2, \"km^2\"]"),
+            ("Quantity[2,\"DegreesCelsius\"]", "Quantity[2, \"°C\"]"),
+            ("Quantity[2,\"KilowattHours\"]", "Quantity[2, \"kWh\"]"),
+            ("Quantity[2,\"PoundsForce\"/\"Inches\"^2]", "Quantity[2, \"lbf/in^2\"]"),
+            ("Quantity[3,\"Days\"]", "Quantity[3, \"days\"]"),
+            ("Quantity[3,\"Sheep\"]", "Quantity[3, \"Sheep\"]"),
+            ("Quantity[3,\"MHz\"]", "Quantity[3, \"MHz\"]"),
+            ("Quantity[3,\"Volts\"*\"Amperes\"]", "Quantity[3, \"A*V\"]"),
+            ("UnitConvert[Quantity[21.,\"N\"],\"Kilonewtons\"]", "Quantity[0.021, \"kN\"]"),
+            ("UnitConvert[Quantity[25.,\"DegreesCelsius\"],\"Kelvins\"]", "Quantity[298.15, \"K\"]"),
+            ("UnitConvert[Quantity[1,\"Joules\"],\"Kilowatts\" \"Hours\"]", "Quantity[1/3600000, \"h*kW\"]"),
+            ("UnitConvert[Quantity[1.5,\"m\"],\"s\"]", "These two units do not measure the same"),
+        ] {
+            let got = match reply(&mut quod_bridge::session(), q) { Ok(r) => r.value.map_or(String::new(), |v| v.to_string()), Err(m) => m };
+            assert_eq!(got, want, "{q}");
+        }
+    });
+}
 #[test]
 fn one_side_of_an_equation_is_a_list() {
     check(&[("Solve[{x+y-3,x-y-1}==0,{x,y}]", "{{x -> 2, y -> 1}}", Proved), ("Solve[D[x^2+y^2-l(x+y-1),{{x,y,l}}]==0,{x,y,l}]", "{{x -> 1/2, y -> 1/2, l -> 1}}", Proved)]);

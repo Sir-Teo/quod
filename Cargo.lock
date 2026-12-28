@@ -882,6 +882,7 @@ dependencies = [
 name = "quod-bridge"
 version = "0.1.0"
 dependencies = [
+ "quod-area",
  "quod-check",
  "quod-code",
  "quod-engine",

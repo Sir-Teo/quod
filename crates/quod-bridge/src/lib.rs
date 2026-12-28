@@ -20,11 +20,13 @@ pub mod beside;
 mod calculus;
 mod chance;
 pub mod claims;
+mod constrained;
 mod decimals;
 mod endless;
 mod extension;
 mod fields;
 mod improper;
+mod likewise;
 mod matrices;
 pub mod numeric;
 mod old;
@@ -33,6 +35,7 @@ mod products;
 mod reals;
 pub mod reply;
 pub mod special;
+mod spelling;
 mod sums;
 mod table;
 mod things;
@@ -56,6 +59,7 @@ pub const PACKAGES: &[Package] = &[
     package("fields, steps and blocks", fields::FUNCTIONS),
     package("distributions", chance::LAWS_AS_FUNCTIONS),
     package("chance", chance::FUNCTIONS),
+    package("said with others", likewise::FUNCTIONS),
     package("pictures and units", things::FUNCTIONS),
 ];
 /// The kernel's table with these functions behind it.

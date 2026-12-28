@@ -375,7 +375,7 @@ fn definite(cx: &mut Cx, a: &[Expr], f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -
             return Ok(v);
         }
     }
-    if let Some(v) = crate::improper::improper(cx, f, x, lo, hi)? {
+    if let Some(v) = crate::improper::improper(cx, f, x, lo, hi, false)? {
         return Ok(v);
     }
     if let Some(v) = endless::over_line(cx, f, x, lo, hi)? {
@@ -388,6 +388,8 @@ fn definite(cx: &mut Cx, a: &[Expr], f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -
             p.conditions().iter().try_for_each(|c| cx.covers(c.clone()))?;
             Found::Weak(v, Basis::Certified)
         }
+        // A decimal value is the last resort
+        Found::Weak(v, b) if v.as_real().is_some() => crate::improper::improper(cx, f, x, lo, hi, true)?.unwrap_or(Found::Weak(v, b)),
         r => r,
     })
 }
@@ -496,7 +498,18 @@ fn limit(cx: &mut Cx, a: &[Expr]) -> F {
             _ => return cx.refuse(Kind::Unsupported, format!("Limit does not know what to do with {}", o.text(60).0)),
         }
     }
-    search(cx, "Limit", a)
+    let found = search(cx, "Limit", a)?;
+    // What depends on the sign of a letter: the limit of ArcTan[k x] with k > 0
+    if let (Found::Nothing, Some([x, to])) = (&found, a[1].args_if(sym::RULE)) {
+        let mut needs = vec![];
+        if let Some(up) = crate::improper::is_up(to) {
+            if let Some(v) = crate::improper::limit(cx, &a[0], x, up, &mut needs)? {
+                needs.into_iter().try_for_each(|c| cx.covers(c))?;
+                return Ok(Found::Weak(v, Basis::Certified));
+            }
+        }
+    }
+    Ok(found)
 }
 fn expansion(cx: &mut Cx, a: &[Expr]) -> F {
     let Some([x, _, _]) = a[1].args_if(sym::LIST) else { return cx.refuse(Kind::Input, "Write series as Series[f, {x, a, n}]") };

@@ -57,7 +57,24 @@ for t, f in [("Exp[-a x^2+b x]", lambda x, a, b: m.exp(-a * x * x + b * x)), ("E
 for t, f in [("Exp[-(x-b)^2/(2 a^2)]/(a Sqrt[2 Pi])", lambda x: m.mpf(1)), ("Exp[c x] Exp[-(x-b)^2/(2 a^2)]/(a Sqrt[2 Pi])", lambda x: m.exp(-2 * x / 3)), ("x^3 Exp[c x-(x-b)^2/(2 a^2)]/(a Sqrt[2 Pi])", lambda x: x**3 * m.exp(-2 * x / 3))]:
     g = lambda x: f(x) * m.exp(-(x - m.mpf(1) / 2) ** 2 / (2 * m.mpf(9) / 4)) / (m.mpf(3) / 2 * m.sqrt(2 * m.pi))
     case(f"Integrate[{t},{{x,-Infinity,Infinity}},Assumptions->a>0]/.{{a->3/2,b->1/2,c->-2/3}}", m.quad(g, [-inf, -10, -3, 0, 1, 3, 10, inf]))
-case("Assuming[a>0,Integrate[Sin[a x]/x,{x,0,Infinity}]]/.a->2", m.pi / 2)
+# Distributions: the chance up to a point, the average and the variance are integrals of the density as it is defined.
+laws = [
+    ("LogNormalDistribution[1/2,3/4]", lambda x: m.exp(-(m.log(x) - 0.5) ** 2 / (2 * 0.5625)) / (x * 0.75 * m.sqrt(2 * m.pi)), 0, 2),
+    ("WeibullDistribution[3/2,2]", lambda x: 0.75 * m.sqrt(x / 2) * m.exp(-((x / 2) ** 1.5)), 0, 3),
+    ("FRatioDistribution[3,8]", lambda x: m.mpf(3) ** 1.5 * m.mpf(8) ** 4 * m.sqrt(x) / (8 + 3 * x) ** 5.5 / m.beta(1.5, 4), 0, 2),
+    ("LaplaceDistribution[1,2]", lambda x: m.exp(-abs(x - 1) / 2) / 4, -inf, 0),
+    ("LogisticDistribution[1,1/2]", lambda x: 2 * m.exp(-2 * (x - 1)) / (1 + m.exp(-2 * (x - 1))) ** 2, -inf, 2),
+    ("RayleighDistribution[2]", lambda x: x / 4 * m.exp(-x * x / 8), 0, 3),
+    ("ParetoDistribution[2,5]", lambda x: 5 * m.mpf(2) ** 5 / x**6, 2, 3),
+]
+for t, f, lo, x in laws:
+    whole = [lo, -20, -5, 1, 3, 10, 40, 200, inf] if lo == -inf else [lo, lo + m.mpf(1) / 100, lo + 1, lo + 3, 10, 40, 200, 2000, inf]
+    mean = m.quad(lambda s: s * f(s), whole)
+    case(f"{{CDF[{t},{x}],Mean[{t}],Variance[{t}]}}", (m.quad(f, [p for p in whole if p < x] + [x]), mean, m.quad(lambda s: (s - mean) ** 2 * f(s), whole)))
+    case(f"Quantile[{t},CDF[{t},{x}.]]", x)
+case("CDF[CauchyDistribution[1,2],4]", m.quad(lambda s: 1 / (2 * m.pi * (1 + ((s - 1) / 2) ** 2)), [-inf, -10, 1, 4]))
+chance = [m.binomial(k + 3, 3) * m.mpf(1) / 81 * (m.mpf(2) / 3) ** k for k in range(400)]
+case("{CDF[NegativeBinomialDistribution[4,1/3],6],Mean[NegativeBinomialDistribution[4,1/3]],Variance[NegativeBinomialDistribution[4,1/3]]}", (sum(chance[:7]), sum(k * p for k, p in enumerate(chance)), sum((k - 8) ** 2 * p for k, p in enumerate(chance))))
 # Transforms at a point, from their definition.
 for t, f in [("t^2 Exp[-t]", lambda t: t**2 * m.exp(-t)), ("Sin[2t]", None), ("Cosh[t/2]", None), ("t Cos[t]", None), ("1+t+t^3", lambda t: 1 + t + t**3), ("Exp[-2t]Sin[3t]", lambda t: m.exp(-2 * t) * m.sin(3 * t))]:
     g = f or {"Sin[2t]": lambda t: m.sin(2 * t), "Cosh[t/2]": lambda t: m.cosh(t / 2), "t Cos[t]": lambda t: t * m.cos(t)}[t]

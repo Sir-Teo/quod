@@ -30,7 +30,7 @@ lm = LinearModelFit[data, x, x]
 lm["ParameterTable"]
 
 --- text t3
-The slope is certain to about two parts in a thousand. The offset is not: its error is nearly as large as the offset itself, and P says that readings like these would often come from a cell without any.
+The slope is certain to about half a per cent. The offset is not: its error is larger than the offset itself, and P says that readings like these would often come from a cell without any.
 
 --- code c5
 {lm["RSquared"], lm["ParameterConfidenceIntervals"]}
@@ -96,7 +96,7 @@ Without a load the display is set to zero, so somebody asks for a line through t
 through = 0
 
 --- code c14
-check[s_] := Which[s == 0, "Waiting for your answer", Abs[s - 0.2006373] < 0.00001, "Right", Abs[s - slope] < 0.00001, "That is the slope with an offset", True, "Not yet"]
+check[s_] := Which[s == 0, "Waiting for your answer", Abs[s - 0.2003297] < 0.00001, "Right", Abs[s - slope] < 0.00001, "That is the slope with an offset", True, "Not yet"]
 
 --- code c15
 check[through]

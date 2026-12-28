@@ -90,7 +90,7 @@ The deflection may be one part in 500 of the length, which is 8 mm. Which height
 needed = 0
 
 --- code c15
-check[z_] := Which[z == 0, "Waiting for your answer", Abs[z - 125.4] < 0.5, "Right", Abs[z - 0.1254] < 0.001, "That is in metres", True, "Not yet"]
+check[z_] := Which[z == 0, "Waiting for your answer", Abs[z - 125.66] < 0.2, "Right", Abs[z - 0.12566] < 0.001, "That is in metres", True, "Not yet"]
 
 --- code c16
 check[needed]

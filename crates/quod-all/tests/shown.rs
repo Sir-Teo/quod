@@ -66,3 +66,22 @@ fn options_named_in_the_help_are_there() {
         assert!(parse(e.sig).is_ok());
     }
 }
+/// What NDSolve and TestReport give is an object with everything in it. A cell shows what somebody wants to know of it.
+#[test]
+fn objects_are_said_in_short() {
+    std::thread::Builder::new().stack_size(1 << 28).spawn(|| {
+        let ask = |q: &str| {
+            let mut k = quod_all::shared().kernel();
+            let r = quod_all::reply(&mut k, q, &Context::default());
+            quod_all::json(q, &k, r)
+        };
+        let s = ask("NDSolve[{x''[t]==-x[t],x[0]==1,x'[0]==0},x,{t,0,10}]");
+        assert!(s.contains("InterpolatingFunction[{{0., 10.}}, …]") && s.len() < 20_000, "{}", s.len());
+        let s = ask("TestReport[{VerificationTest[1+1,2],VerificationTest[1+1,3]}]");
+        assert!(s.contains("1 of 2 tests succeed. Test 2: 1 + 1 gave 2 where 3 was expected"), "{s}");
+        let s = ask("LowpassFilter[{1,2,3},0.5]");
+        assert!(s.contains("FilterValues[data"), "{s}");
+        let s = ask("FilterDesign[\"lowpass\",1000,8000,2]");
+        assert!(!s.contains("needs"), "{s}");
+    }).unwrap().join().unwrap();
+}

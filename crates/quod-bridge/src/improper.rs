@@ -118,7 +118,7 @@ fn far(cx: &mut Cx, e: &Expr, x: &Expr, up: bool, needs: &mut Needs) -> Result<O
     })
 }
 /// The limit of a sum of products for `x` to infinity, or to minus infinity.
-fn limit(cx: &mut Cx, e: &Expr, x: &Expr, up: bool, needs: &mut Needs) -> Result<Option<Expr>, Stop> {
+pub fn limit(cx: &mut Cx, e: &Expr, x: &Expr, up: bool, needs: &mut Needs) -> Result<Option<Expr>, Stop> {
     let e = cx.value(&Expr::fn1(sym::EXPAND, e.clone()))?;
     let mut sum = vec![];
     for t in e.args_if(sym::PLUS).map_or(vec![e.clone()], |v| v.to_vec()) {
@@ -166,7 +166,7 @@ fn smooth(e: &Expr, x: &Expr) -> bool {
     });
     fine
 }
-fn is_up(e: &Expr) -> Option<bool> {
+pub fn is_up(e: &Expr) -> Option<bool> {
     if e.is(sym::INFINITY) { Some(true) } else { e.args_if(sym::TIMES).filter(|t| t.len() == 2 && t[0].is_int(-1) && t[1].is(sym::INFINITY)).map(|_| false) }
 }
 /// Is it so for some numbers that satisfy the conditions? `None`: such numbers were found, but not the integral with them.
@@ -191,7 +191,8 @@ fn agrees(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr, v: &Expr, needs
         fit = true;
         cx.spend(1_000_000)?;
         let Some(want) = real(&put(v)) else { return Ok(Some(false)) };
-        let Ok(have) = quod_numeric::ask::integrate(&put(f), x, &put(lo), &put(hi)) else { continue };
+        let (g, l, h) = (put(f), put(lo), put(hi));
+        let Ok(have) = quod_numeric::ask::fading_wave(&g, x, &l, &h).filter(|r| r.is_ok()).unwrap_or_else(|| quod_numeric::ask::integrate(&g, x, &l, &h)) else { continue };
         if (want - have.value).abs() > 1e-6 * (1.0 + want.abs()) {
             return Ok(Some(false));
         }
@@ -274,9 +275,10 @@ fn either_sign(cx: &mut Cx, f: &Expr, ends: &[&Expr], mut v: Expr, mut needs: Ne
     Ok((v, needs))
 }
 /// The integral of `f` over `x` from `lo` to `hi`, one of which is infinite or where `f` has a power with a name in it.
-pub fn improper(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result<Option<Found>, Stop> {
+/// Without a name in it, it is `plain`, and others are asked first.
+pub fn improper(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr, plain: bool) -> Result<Option<Found>, Stop> {
     let (from, to) = (is_up(lo), is_up(hi));
-    if from == Some(true) || to == Some(false) || f.variables().iter().all(|y| y == x) {
+    if from == Some(true) || to == Some(false) || f.variables().iter().all(|y| y == x) != plain || plain && from.is_none() && to.is_none() {
         return Ok(None);
     }
     if from.is_some() || to.is_some() {

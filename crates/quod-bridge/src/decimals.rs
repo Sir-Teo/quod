@@ -52,11 +52,15 @@ fn number(cx: &mut Cx, e: &Expr) -> Result<f64, Stop> {
 fn rule(x: &Expr, v: Expr) -> Expr {
     Expr::fn2(sym::RULE, x.clone(), v)
 }
+/// `x[1]`, one of several variables.
+fn numbered(x: &Expr) -> bool {
+    x.head_sym().is_some_and(|s| !matches!(s.name(), "List" | "Plus" | "Times" | "Power")) && x.len() > 0 && x.args().iter().all(|k| k.as_int().is_some())
+}
 /// `{x, 1}` or `{{x, 1}, {y, 2}}`, or names without a start: the names and the rest of each. The names may not have values.
 fn places(cx: &mut Cx, a: &Expr) -> Result<Vec<(Expr, Vec<f64>)>, Stop> {
     let rows = match a.args_if(sym::LIST) {
         Some(v) if v.first().is_some_and(|x| x.is_list()) => v.to_vec(),
-        Some(v) if v.len() > 1 && v[1].as_sym().is_some_and(|s| !quod_expr::is_constant_sym(s)) => v.to_vec(),
+        Some(v) if v.len() > 1 && (v[1].as_sym().is_some_and(|s| !quod_expr::is_constant_sym(s)) || numbered(&v[1])) => v.to_vec(),
         _ => vec![a.clone()],
     };
     rows.iter().map(|r| {
@@ -64,7 +68,7 @@ fn places(cx: &mut Cx, a: &Expr) -> Result<Vec<(Expr, Vec<f64>)>, Stop> {
         let Some(x) = r.first() else { return cx.refuse(Kind::Input, "A letter to look for is missing here") };
         let x = cx.value(x)?;
         unknown(cx, &x)?;
-        if x.as_sym().is_none() {
+        if x.as_sym().is_none() && !numbered(&x) {
             return cx.refuse(Kind::Input, format!("{} is not a variable", x.text(60).0));
         }
         Ok((x, r[1..].iter().map(|v| number(cx, v)).collect::<Result<_, _>>()?))
@@ -88,13 +92,18 @@ pub fn roots(cx: &mut Cx, a: &[Expr]) -> F {
         return cx.refuse(Kind::Input, "FindRoot needs a starting point for each unknown, such as {{x, 1}, {y, 2}}, and as many equations");
     }
     let start: Vec<f64> = at.into_iter().flatten().collect();
-    let r = run(cx, 2_000_000, || ask::find_root(&eqs, &xs, &start))?;
+    let (plain, names) = plainly(&Expr::list(eqs), &xs);
+    let r = run(cx, 2_000_000, || ask::find_root(plain.args(), &names, &start))?;
     let b = basis(cx, &r.status);
     Ok(Found::Weak(Expr::list(xs.iter().zip(r.x).map(|(x, v)| rule(x, Expr::real(v))).collect()), b))
 }
 /// The integral, if its bounds can be proved.
 pub fn quadrature(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result<Option<Found>, Stop> {
     cx.spend(1_000_000)?;
+    if let Some(Ok(r)) = ask::fading_wave(f, x, lo, hi) {
+        let b = basis(cx, &r.status);
+        return Ok(Some(Found::Weak(Expr::real(r.value), b)));
+    }
     let Ok(r) = ask::integrate(f, x, lo, hi) else { return Ok(None) };
     if r.status.grade == Grade::Estimate || !r.value.is_finite() {
         return Ok(None);
@@ -118,10 +127,23 @@ fn plainly(f: &Expr, xs: &[Expr]) -> (Expr, Vec<Expr>) {
 fn lowest(cx: &mut Cx, a: &[Expr], up: bool, point: bool) -> F {
     let p = places(cx, &a[1])?;
     let f = cx.value(&a[0])?;
+    let (f, cons) = match f.args_if(sym::LIST) {
+        Some([f, c @ ..]) => (f.clone(), c.to_vec()),
+        _ => (f, vec![]),
+    };
     let g = if up { Expr::fn2(sym::TIMES, Expr::from(-1), f) } else { f };
     let (xs, at): (Vec<Expr>, Vec<Vec<f64>>) = p.into_iter().unzip();
     let start: Vec<f64> = at.iter().map(|v| v.first().copied().unwrap_or(1.0)).collect();
     let (g, names) = plainly(&g, &xs);
+    let show = |v: f64, x: Vec<f64>| {
+        let at = Expr::list(xs.iter().zip(&x).map(|(x, v)| rule(x, Expr::real(*v))).collect());
+        if point { Expr::list(x.into_iter().map(Expr::real).collect()) } else { Expr::list(vec![Expr::real(if up { -v } else { v }), at]) }
+    };
+    if !cons.is_empty() {
+        let cons = plainly(&Expr::list(cons), &xs).0;
+        let (v, x, b) = crate::constrained::least(cx, &g, cons.args(), &names, Some(&start))?;
+        return Ok(Found::Weak(show(v, x), b));
+    }
     let r = run(cx, 4_000_000, || ask::minimize_from(&g, &names, &start))?;
     let mut s = r.min.status;
     if up {
@@ -130,9 +152,28 @@ fn lowest(cx: &mut Cx, a: &[Expr], up: bool, point: bool) -> F {
         }
     }
     let b = basis(cx, &s);
-    let at = Expr::list(xs.iter().zip(&r.min.x).map(|(x, v)| rule(x, Expr::real(*v))).collect());
-    let v = Expr::real(if up { -r.min.value } else { r.min.value });
-    Ok(Found::Weak(if point { Expr::list(r.min.x.iter().map(|v| Expr::real(*v)).collect()) } else { Expr::list(vec![v, at]) }, b))
+    Ok(Found::Weak(show(r.min.value, r.min.x), b))
+}
+/// The range of every variable, if the conditions say nothing else.
+fn bounds(cons: &[Expr], xs: &[Expr]) -> Option<Vec<(f64, f64)>> {
+    let mut range = vec![(f64::NEG_INFINITY, f64::INFINITY); xs.len()];
+    for c in cons {
+        let less = match c.head_name() {
+            Some("Less" | "LessEqual") => true,
+            Some("Greater" | "GreaterEqual") => false,
+            _ => return None,
+        };
+        for w in c.args().windows(2) {
+            let (l, r) = if less { (&w[0], &w[1]) } else { (&w[1], &w[0]) };
+            match (xs.iter().position(|x| x == l), xs.iter().position(|x| x == r), real(l), real(r)) {
+                (Some(k), None, _, Some(v)) => range[k].1 = range[k].1.min(v),
+                (None, Some(k), Some(v), _) => range[k].0 = range[k].0.max(v),
+                (None, None, Some(_), Some(_)) => {}
+                _ => return None,
+            }
+        }
+    }
+    Some(range)
 }
 /// NMinimize: with bounds for every variable the lowest value of all, otherwise the best of several searches.
 fn overall(cx: &mut Cx, a: &[Expr], up: bool) -> F {
@@ -143,35 +184,19 @@ fn overall(cx: &mut Cx, a: &[Expr], up: bool) -> F {
     };
     let xs: Vec<Expr> = list(&written(cx, &a[1])?).iter().map(|x| cx.value(x.args_if(sym::LIST).and_then(|l| l.first()).unwrap_or(x))).collect::<Result<_, _>>()?;
     xs.iter().try_for_each(|x| unknown(cx, x))?;
-    let mut range = vec![(f64::NEG_INFINITY, f64::INFINITY); xs.len()];
-    for c in &cons {
-        // Every link of a chain bounds a variable by a number.
-        let less = match c.head_name() {
-            Some("Less" | "LessEqual") => true,
-            Some("Greater" | "GreaterEqual") => false,
-            _ => return cx.refuse(Kind::Unsupported, format!("{} is no bound for a variable. Minimize finds exact answers under other conditions", c.text(60).0)),
-        };
-        for w in c.args().windows(2) {
-            let (l, r) = if less { (&w[0], &w[1]) } else { (&w[1], &w[0]) };
-            match (xs.iter().position(|x| x == l), xs.iter().position(|x| x == r), real(l), real(r)) {
-                (Some(k), None, _, Some(v)) => range[k].1 = range[k].1.min(v),
-                (None, Some(k), Some(v), _) => range[k].0 = range[k].0.max(v),
-                (None, None, Some(_), Some(_)) => {}
-                _ => return cx.refuse(Kind::Unsupported, format!("{} is no bound for a variable. Minimize finds exact answers under other conditions", c.text(60).0)),
-            }
-        }
-    }
     let g = if up { Expr::fn2(sym::TIMES, Expr::from(-1), f) } else { f };
     let (g, names) = plainly(&g, &xs);
-    let (v, x, b) = if range.iter().all(|r| r.0.is_finite() && r.1.is_finite()) {
+    let bounds = bounds(&cons, &xs);
+    let (v, x, b) = if let Some(range) = bounds.filter(|r| !cons.is_empty() && r.iter().all(|r| r.0.is_finite() && r.1.is_finite())) {
         let r = run(cx, 40_000_000, || ask::minimize_in(&g, &names, &range))?;
         if cons.iter().any(|c| matches!(c.head_name(), Some("Less" | "Greater"))) && r.x.iter().zip(&range).any(|(x, r)| x == &r.0 || x == &r.1) {
             cx.note("This is at the edge of the range, which the conditions leave out: values as near to it as one likes occur, and it itself may not.");
         }
         let v = real(&g.subst_all(&names, &r.x)).unwrap_or(r.value.hi());
         (v, r.x, basis(cx, &r.status))
-    } else if range.iter().any(|r| r.0.is_finite() || r.1.is_finite()) {
-        return cx.refuse(Kind::Unsupported, "Give a lower and an upper bound for every variable, or none at all");
+    } else if !cons.is_empty() {
+        let cons = plainly(&Expr::list(cons), &xs).0;
+        crate::constrained::least(cx, &g, cons.args(), &names, None)?
     } else {
         let (mut best, mut why): (Option<(f64, Vec<f64>)>, _) = (None, None);
         for s in [0.1, 1.0, -1.3, 4.7, -6.1] {
@@ -269,7 +294,8 @@ fn find_fit(cx: &mut Cx, a: &[Expr]) -> F {
     let (ps, at): (Vec<Expr>, Vec<Vec<f64>>) = p.into_iter().unzip();
     let start: Vec<f64> = at.iter().map(|v| v.first().copied().unwrap_or(1.0)).collect();
     let d = table(cx, &a[0], xs.len())?;
-    let r = run(cx, 1000 * d.len() as u64, || ask::fit(&a[1], &xs, &ps, &d, &start))?;
+    let (model, names) = plainly(&a[1], &ps);
+    let r = run(cx, 1000 * d.len() as u64, || ask::fit(&model, &xs, &names, &d, &start))?;
     let b = basis(cx, &r.status);
     Ok(Found::Weak(Expr::list(ps.iter().zip(r.params).map(|(p, v)| rule(p, Expr::real(v))).collect()), b))
 }
@@ -593,7 +619,7 @@ pub const FUNCTIONS: &[Function] = &[
     f("FindMaximum", "FindMaximum[f, {x, x0}] looks for a high point near x0", 2, 2).attrs(HOLD_ALL).binds(near).search(|cx, a| lowest(cx, a, true, false), claims::never).examples(&[("Round[FindMaximum[5-(x-1)^2,{x,0}][[1]]]", "5")]),
     f("FindArgMin", "where FindMinimum finds a low point", 2, 2).attrs(HOLD_ALL).binds(near).search(|cx, a| lowest(cx, a, false, true), claims::never).examples(&[("FindArgMin[(x-2)^2,{x,1}]", "{2.}")]),
     f("FindArgMax", "where FindMaximum finds a high point", 2, 2).attrs(HOLD_ALL).binds(near).search(|cx, a| lowest(cx, a, true, true), claims::never).examples(&[("FindArgMax[-(x-2)^2,{x,1}]", "{2.}")]),
-    f("NMinimize", "NMinimize[f, x] looks for the least value; NMinimize[{f, 0<x<3}, x] finds it between bounds", 2, 2).attrs(HOLD_ALL).binds(near).search(|cx, a| overall(cx, a, false), claims::never).examples(&[("Round[NMinimize[{x^2-2x,0<=x<=3},x][[1]]]", "-1")]),
+    f("NMinimize", "NMinimize[f, x] looks for the least value; NMinimize[{f, 0<x<3}, x] finds it between bounds, and NMinimize[{f, x+y>=1, ...}, {x, y}] under conditions", 2, 2).attrs(HOLD_ALL).binds(near).search(|cx, a| overall(cx, a, false), claims::never).examples(&[("Round[NMinimize[{x^2-2x,0<=x<=3},x][[1]]]", "-1"), ("NMinimize[{x+2y,x>=0,y>=0,x+y>=3},{x,y}]", "{3.,{x->3.,y->0.}}")]),
     f("NMaximize", "NMaximize[f, x] looks for the greatest value; NMaximize[{f, 0<x<3}, x] finds it between bounds", 2, 2).attrs(HOLD_ALL).binds(near).search(|cx, a| overall(cx, a, true), claims::never).examples(&[("NMaximize[{x(1-x),0<=x<=1},x]", "{0.25,{x->0.5}}")]),
     f("LinearProgramming", "LinearProgramming[c, m, b] is the x with x >= 0 and m.x >= b for which c.x is least", 3, 3).search(linear, claims::never).examples(&[("LinearProgramming[{1,1},{{1,2}},{3}]", "{0,3/2}")]),
     f("Fit", "Fit[data, {1, x, x^2}, x] combines the functions so that they come nearest to the data", 3, 3).search(fit, claims::never).examples(&[("Round[Fit[{{0,1},{1,3},{2,5}},{1,x},x]/.x->10]", "21")]),

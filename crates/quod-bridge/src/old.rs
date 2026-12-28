@@ -4,7 +4,7 @@ use quod_check as check;
 use quod_engine::answer::Answer;
 use quod_engine::verdict::{Grade, Verdict};
 use quod_engine::{arith::canon, diff, searches, verify};
-use quod_expr::{Expr, Node, Sym};
+use quod_expr::{sym, Expr, Node, Sym};
 use quod_kernel::{Basis, Cx, Found, Kind, Out, Step, Stop};
 
 pub type R = Result<Out, Stop>;
@@ -73,11 +73,25 @@ pub fn judge(cx: &mut Cx, name: &str, a: &[Expr], v: Expr, said: &[String]) -> R
     }
     grade(cx, name, a, v, verdict, out)
 }
+/// The condition in its shortest form, and `None` for one that always holds: `Abs[s] != 0` says `s != 0`, and
+/// `E^(m^2/2) != 0` nothing.
+fn needed(cx: &mut Cx, c: &Expr) -> Result<Option<Expr>, Stop> {
+    if let Some([l, z]) = c.args_if(sym::UNEQUAL).filter(|a| a[1].is_int(0)) {
+        if l.args_if(sym::POWER).is_some_and(|a| a[0].is(sym::E)) {
+            return Ok(None);
+        }
+        if let Some([u]) = l.args_if(sym::ABS) {
+            return needed(cx, &Expr::fn2(sym::UNEQUAL, u.clone(), z.clone()));
+        }
+    }
+    Ok(if c.variables().is_empty() && cx.value(c)?.is(sym::TRUE) { None } else { Some(c.clone()) })
+}
 fn grade(cx: &mut Cx, name: &str, a: &[Expr], v: Expr, verdict: Verdict, out: Answer) -> Result<Found, Stop> {
     if verdict.is_contradicted() {
         return cx.refuse(Kind::Unsupported, out.words.unwrap_or("A value was found, but an independent test disagrees with it, so it is not shown".into()));
     }
     for c in out.conditions.iter().chain(&verdict.conditions) {
+        let Some(c) = &needed(cx, c)? else { continue };
         // A derivative that is not defined somewhere is no matter of the formula for it.
         if name == "D" { cx.need(c.clone())? } else { cx.covers(c.clone())? }
     }

@@ -67,6 +67,104 @@ fn exponential(cx: &mut Cx, a: &[Expr]) -> F {
     }
     Ok(Found::Again(Expr::call("Simplify", vec![Expr::of(sym::PLUS, terms)])))
 }
+/// {p, j} with m = p.j.p^-1, and j with 1 beside the diagonal where a matrix has too few eigenvectors. For each eigenvalue
+/// the longest chains v, N v, N^2 v, ... with N = m - x I come first.
+fn jordan(cx: &mut Cx, a: &[Expr]) -> F {
+    let m = &a[0];
+    let Some(v) = rows(cx, m, "JordanDecomposition")? else { return Ok(Found::Nothing) };
+    let n = v.len();
+    if n != v[0].len() {
+        return cx.refuse(Kind::Input, "JordanDecomposition needs a matrix with as many rows as columns");
+    }
+    if is_machine(m) {
+        return cx.refuse(Kind::Unsupported, "The Jordan form jumps with the smallest change of a number, so it is worked out for exact numbers only. Rationalize[m, 0] makes them exact");
+    }
+    let e = cx.value(&apply("Eigenvalues", &[m]))?;
+    let Some(l) = elements(&e).filter(|l| l.len() == n) else { return Ok(Found::Nothing) };
+    let one = cx.value(&Expr::call("IdentityMatrix", vec![Expr::from(n as i64)]))?;
+    let mut seen: Vec<(Expr, usize)> = vec![];
+    for x in l {
+        match seen.iter_mut().find(|s| s.0 == x) {
+            Some(s) => s.1 += 1,
+            None => seen.push((x, 1)),
+        }
+    }
+    let list = |cx: &mut Cx, e: Expr| -> Result<Vec<Expr>, Stop> { Ok(elements(&cx.value(&e)?).unwrap_or_default()) };
+    let rank = |cx: &mut Cx, v: &[Expr]| -> Result<usize, Stop> { Ok(if v.is_empty() { 0 } else { cx.value(&Expr::call("MatrixRank", vec![Expr::list(v.to_vec())]))?.as_i64().unwrap_or(0) as usize }) };
+    // The columns of p, and where a block begins
+    let (mut columns, mut blocks): (Vec<Expr>, Vec<(Expr, usize)>) = (vec![], vec![]);
+    for (x, many) in &seen {
+        if *many > 1 && x.as_rat().is_none() && !x.is_atom() {
+            return cx.refuse(Kind::Unsupported, format!("The Jordan form for the eigenvalue {} is not worked out here", x.text(60).0));
+        }
+        let shift = cx.value(&Expr::fn2(sym::PLUS, m.clone(), Expr::of(sym::TIMES, vec![Expr::from(-1), x.clone(), one.clone()])))?;
+        // The vectors that N, N^2, ... send to 0
+        let (mut power, mut kernels) = (shift.clone(), vec![vec![]]);
+        loop {
+            let k = list(cx, apply("NullSpace", &[&power]))?;
+            if k.len() <= kernels.last().map_or(0, Vec::len) {
+                break;
+            }
+            let full = k.len() >= *many;
+            kernels.push(k);
+            if full {
+                break;
+            }
+            power = cx.value(&apply("Dot", &[&power, &shift]))?;
+        }
+        if kernels.last().map_or(0, Vec::len) != *many {
+            return Ok(Found::Nothing);
+        }
+        let mut chains: Vec<Vec<Expr>> = vec![];
+        for k in (1..kernels.len()).rev() {
+            let mut have = kernels[k - 1].clone();
+            have.extend(chains.iter().map(|c| c[c.len() - k].clone()));
+            let mut size = rank(cx, &have)?;
+            for v in &kernels[k] {
+                have.push(v.clone());
+                let next = rank(cx, &have)?;
+                if next == size {
+                    have.pop();
+                    continue;
+                }
+                size = next;
+                // v, N v, N^2 v, ...: the eigenvector comes last, and has to stand first in p
+                let mut chain = vec![v.clone()];
+                for i in 1..k {
+                    let w = cx.value(&apply("Dot", &[&shift, &chain[i - 1]]))?;
+                    chain.push(w);
+                }
+                chains.push(chain);
+            }
+        }
+        for c in chains {
+            blocks.push((x.clone(), c.len()));
+            columns.extend(c.into_iter().rev());
+        }
+    }
+    if columns.len() != n {
+        return Ok(Found::Nothing);
+    }
+    let p = cx.value(&Expr::call("Transpose", vec![Expr::list(columns)]))?;
+    let mut j = vec![vec![Expr::from(0); n]; n];
+    let mut at = 0;
+    for (x, len) in blocks {
+        for i in at..at + len {
+            j[i][i] = x.clone();
+            if i + 1 < at + len {
+                j[i][i + 1] = Expr::from(1);
+            }
+        }
+        at += len;
+    }
+    let j = Expr::list(j.into_iter().map(Expr::list).collect());
+    let same = Expr::fn2(sym::EQUAL, apply("Dot", &[m, &p]), apply("Dot", &[&p, &j]));
+    if !cx.value(&Expr::call("Simplify", vec![same]))?.is(sym::TRUE) || rank(cx, &elements(&p).unwrap_or_default())? != n {
+        return Ok(Found::Nothing);
+    }
+    cx.note("m . p = p . j was multiplied out, and the columns of p are independent.");
+    Ok(Found::Weak(Expr::list(vec![p, j]), Basis::Certified))
+}
 /// Gram and Schmidt: every vector without its parts along those before, with length 1.
 fn orthogonal(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(v) = rows(cx, &a[0], "Orthogonalize")? else { return Ok(Out::Same) };
@@ -156,6 +254,8 @@ const fn f(name: &'static str, usage: &'static str, lo: usize, hi: usize) -> Fun
 pub const FUNCTIONS: &[Function] = &[
     f("CharacteristicPolynomial", "CharacteristicPolynomial[m, x] is Det[m - x I]", 2, 2).search(characteristic, claims::never).examples(&[("Expand[CharacteristicPolynomial[{{1,2},{3,4}},x]]", "x^2-5 x-2")]),
     f("MatrixExp", "MatrixExp[m] is the sum of the powers m^k/k!", 1, 1).search(exponential, claims::never).examples(&[("MatrixExp[{{0,1,0},{0,1,0},{0,0,2}}]", "{{1,E-1,0},{0,E,0},{0,0,E^2}}")]),
+    f("JordanDecomposition", "JordanDecomposition[m] is {p, j} with m = p.j.Inverse[p]; j has the eigenvalues on its diagonal, and a 1 beside them where eigenvectors are missing", 1, 1).search(jordan, claims::never)
+        .examples(&[("JordanDecomposition[{{2,1},{0,2}}]", "{{{1,0},{0,1}},{{2,1},{0,2}}}"), ("JordanDecomposition[{{5,4,2,1},{0,1,-1,-1},{-1,-1,3,0},{1,1,-1,2}}][[2]]", "{{4,1,0,0},{0,4,0,0},{0,0,2,0},{0,0,0,1}}")]),
     f("Orthogonalize", "the vectors with length 1 and at right angles to each other, one after the other", 1, 1).run(Basis::Exact, orthogonal).examples(&[("Orthogonalize[{{1,1},{0,1}}]", "{{1/Sqrt[2],1/Sqrt[2]},{-1/Sqrt[2],1/Sqrt[2]}}")]),
     f("Fourier", "Fourier[l] is the discrete Fourier transform of a list; FourierParameters -> {1, -1} is what most other programs call fft", 1, 2).run(Basis::Exact, |cx, a| discrete(cx, a, false)).examples(&[("Round[Fourier[{1,0,0,0}]*2]", "{1,1,1,1}")]),
     f("InverseFourier", "InverseFourier[l] is the list whose discrete Fourier transform is l", 1, 2).run(Basis::Exact, |cx, a| discrete(cx, a, true)).examples(&[("Round[InverseFourier[Fourier[{1,2,3}]]]", "{1,2,3}")]),

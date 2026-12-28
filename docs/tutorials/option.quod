@@ -63,7 +63,7 @@ Histogram[Select[pay, # > 0 &], 40]
 More than half of the options pay nothing and are left out of the picture. The others have a long tail, and that is why the error is so large.
 
 --- heading h5 level=2
-Half the error for nothing
+A smaller error for nothing
 
 --- text t7
 Every `z` is used twice, once with the opposite sign. If one of the two is unlucky, the other is lucky, and their mean scatters less.

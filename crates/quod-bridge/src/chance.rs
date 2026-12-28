@@ -84,6 +84,42 @@ const LAWS: &[Law] = &[
         density: "#1 (1-#1)^#3", below: "1-(1-#1)^(#3+1)", above: "(1-#1)^(#3+1)", mean: ("", "(1-#1)/#1"), variance: ("", "(1-#1)/#1^2"), quantile: "Max[0,Ceiling[Log[1-#3]/Log[1-#1]]-1]",
     },
     Law {
+        name: "LogNormalDistribution", standard: &[], ends: false, needs: &[("#2>0", "The standard deviation of the logarithm must be greater than 0")], whole: false, from: "0", to: "Infinity",
+        density: "Exp[-(Log[#3]-#1)^2/(2 #2^2)]/(Sqrt[2 Pi] #2 #3)", below: "Erfc[(#1-Log[#3])/(Sqrt[2] #2)]/2", above: "Erfc[(Log[#3]-#1)/(Sqrt[2] #2)]/2", mean: ("", "Exp[#1+#2^2/2]"), variance: ("", "(Exp[#2^2]-1) Exp[2 #1+#2^2]"), quantile: "Exp[#1-Sqrt[2] #2 InverseErfc[2 #3]]",
+    },
+    Law {
+        name: "WeibullDistribution", standard: &[], ends: false, needs: &[("#1>0", "The shape of a Weibull distribution must be greater than 0"), ("#2>0", "The scale of a Weibull distribution must be greater than 0")], whole: false, from: "0", to: "Infinity",
+        density: "#1/#2 (#3/#2)^(#1-1) Exp[-(#3/#2)^#1]", below: "1-Exp[-(#3/#2)^#1]", above: "Exp[-(#3/#2)^#1]", mean: ("", "#2 Gamma[1+1/#1]"), variance: ("", "#2^2 (Gamma[1+2/#1]-Gamma[1+1/#1]^2)"), quantile: "#2 (-Log[1-#3])^(1/#1)",
+    },
+    Law {
+        name: "FRatioDistribution", standard: &[], ends: false, needs: &[("#1>0", "The degrees of freedom must be greater than 0"), ("#2>0", "The degrees of freedom must be greater than 0")], whole: false, from: "0", to: "Infinity",
+        density: "(#1/#2)^(#1/2) #3^(#1/2-1) (1+#1 #3/#2)^(-(#1+#2)/2)/Beta[#1/2,#2/2]", below: "BetaRegularized[#1 #3/(#1 #3+#2),#1/2,#2/2]", above: "BetaRegularized[#2/(#1 #3+#2),#2/2,#1/2]", mean: ("#2>2", "#2/(#2-2)"), variance: ("#2>4", "2 #2^2 (#1+#2-2)/(#1 (#2-2)^2 (#2-4))"), quantile: "",
+    },
+    Law {
+        name: "CauchyDistribution", standard: &[], ends: false, needs: &[("#2>0", "The width of a Cauchy distribution must be greater than 0")], whole: false, from: "-Infinity", to: "Infinity",
+        density: "1/(Pi #2 (1+((#3-#1)/#2)^2))", below: "1/2+ArcTan[(#3-#1)/#2]/Pi", above: "1/2-ArcTan[(#3-#1)/#2]/Pi", mean: ("1<0", "#1"), variance: ("1<0", "#1"), quantile: "#1+#2 Tan[Pi (#3-1/2)]",
+    },
+    Law {
+        name: "LaplaceDistribution", standard: &[], ends: false, needs: &[("#2>0", "The width of a Laplace distribution must be greater than 0")], whole: false, from: "-Infinity", to: "Infinity",
+        density: "Exp[-Abs[#3-#1]/#2]/(2 #2)", below: "Piecewise[{{Exp[(#3-#1)/#2]/2,#3<#1}},1-Exp[(#1-#3)/#2]/2]", above: "Piecewise[{{1-Exp[(#3-#1)/#2]/2,#3<#1}},Exp[(#1-#3)/#2]/2]", mean: ("", "#1"), variance: ("", "2 #2^2"), quantile: "Piecewise[{{#1+#2 Log[2 #3],#3<=1/2}},#1-#2 Log[2-2 #3]]",
+    },
+    Law {
+        name: "LogisticDistribution", standard: &[], ends: false, needs: &[("#2>0", "The width of a logistic distribution must be greater than 0")], whole: false, from: "-Infinity", to: "Infinity",
+        density: "Exp[-(#3-#1)/#2]/(#2 (1+Exp[-(#3-#1)/#2])^2)", below: "1/(1+Exp[-(#3-#1)/#2])", above: "1/(1+Exp[(#3-#1)/#2])", mean: ("", "#1"), variance: ("", "Pi^2 #2^2/3"), quantile: "#1+#2 Log[#3/(1-#3)]",
+    },
+    Law {
+        name: "RayleighDistribution", standard: &[], ends: false, needs: &[("#1>0", "The parameter of a Rayleigh distribution must be greater than 0")], whole: false, from: "0", to: "Infinity",
+        density: "#3/#1^2 Exp[-#3^2/(2 #1^2)]", below: "1-Exp[-#3^2/(2 #1^2)]", above: "Exp[-#3^2/(2 #1^2)]", mean: ("", "#1 Sqrt[Pi/2]"), variance: ("", "(2-Pi/2) #1^2"), quantile: "#1 Sqrt[-2 Log[1-#3]]",
+    },
+    Law {
+        name: "ParetoDistribution", standard: &[], ends: false, needs: &[("#1>0", "The least value of a Pareto distribution must be greater than 0"), ("#2>0", "The exponent of a Pareto distribution must be greater than 0")], whole: false, from: "#1", to: "Infinity",
+        density: "#2 #1^#2 #3^(-#2-1)", below: "1-(#1/#3)^#2", above: "(#1/#3)^#2", mean: ("#2>1", "#1 #2/(#2-1)"), variance: ("#2>2", "#1^2 #2/((#2-1)^2 (#2-2))"), quantile: "#1 (1-#3)^(-1/#2)",
+    },
+    Law {
+        name: "NegativeBinomialDistribution", standard: &[], ends: false, needs: &[("#1>0&&Element[#1,Integers]", "The number of successes must be a whole number greater than 0"), ("0<#2<=1", "A probability must be greater than 0 and at most 1")], whole: true, from: "0", to: "Infinity",
+        density: "Binomial[#3+#1-1,#1-1] #2^#1 (1-#2)^#3", below: "BetaRegularized[#2,#1,#3+1]", above: "BetaRegularized[1-#2,#3+1,#1]", mean: ("", "#1 (1-#2)/#2"), variance: ("", "#1 (1-#2)/#2^2"), quantile: "",
+    },
+    Law {
         name: "DiscreteUniformDistribution", standard: &[], ends: true, needs: &[("#1<=#2", "The lower end of a uniform distribution must not be above the upper end"), ("Element[#1,Integers]&&Element[#2,Integers]", "The ends of a discrete uniform distribution must be whole numbers")], whole: true, from: "#1", to: "#2",
         density: "1/(#2-#1+1)", below: "(#3-#1+1)/(#2-#1+1)", above: "(#2-#3)/(#2-#1+1)", mean: ("", "(#1+#2)/2"), variance: ("", "((#2-#1+1)^2-1)/12"), quantile: "Max[#1,#1-1+Ceiling[#3 (#2-#1+1)]]",
     },
@@ -112,7 +148,7 @@ impl Dist {
     /// The distribution that `e` names, after its parameters were looked at. `None`: it names none.
     fn read(cx: &mut Cx, e: &Expr) -> Result<Option<Dist>, Stop> {
         let Some(law) = e.head_name().and_then(|h| LAWS.iter().find(|l| l.name == h)).filter(|_| !e.is_atom()) else { return Ok(None) };
-        let count = if law.name == "NormalDistribution" || law.ends || matches!(law.name, "GammaDistribution" | "BetaDistribution" | "BinomialDistribution") { 2 } else { 1 };
+        let count = if law.ends || law.density.contains("#2") { 2 } else { 1 };
         let p = match e.args() {
             [] => law.standard.iter().map(|s| quod_expr::parse(s).unwrap()).collect(),
             [l] if law.ends => elements(l).unwrap_or_default(),
@@ -223,7 +259,7 @@ fn density(cx: &mut Cx, d: &Dist, x: &Expr) -> R {
     let inside = (is(cx, &lo, sym::LESS_EQUAL, x), is(cx, x, sym::LESS_EQUAL, &hi));
     let f = |d: &Dist, x: &Expr| d.put(d.law.density, Some(x));
     // At an end where the density has no value, the interval is taken without it.
-    let open = !d.law.whole && matches!(d.law.name, "GammaDistribution" | "ChiSquareDistribution" | "BetaDistribution");
+    let open = !d.law.whole && matches!(d.law.name, "GammaDistribution" | "ChiSquareDistribution" | "BetaDistribution" | "LogNormalDistribution" | "WeibullDistribution" | "FRatioDistribution");
     if open && ([&lo, &hi].iter().any(|e| cx.decide(&Expr::fn2(sym::EQUAL, x.clone(), (*e).clone())) == Some(true))) {
         let v = cx.attempt(&f(d, x), 1_000_000)?;
         return match v {
@@ -617,6 +653,33 @@ fn power_mean(cx: &mut Cx, d: &Dist, k: i64) -> Result<Option<Expr>, Stop> {
             times((1..=k / 2).flat_map(|j| [a.clone(), n(2 * j - 1), pow(&plus(a, n(-2 * j)), -1)]).collect())
         }
         "BernoulliDistribution" => a.clone(),
+        "LogNormalDistribution" => Expr::fn2(sym::POWER, Expr::symbol(sym::E), plus(&times(vec![n(k), a.clone()]), times(vec![Expr::frac(k * k, 2), pow(b.unwrap(), 2)]))),
+        "WeibullDistribution" => times(vec![pow(b.unwrap(), k), Expr::call("Gamma", vec![plus(&n(1), times(vec![n(k), pow(a, -1)]))])]),
+        "RayleighDistribution" => times(vec![pow(a, k), Expr::fn2(sym::POWER, n(2), Expr::frac(k, 2)), Expr::call("Gamma", vec![Expr::frac(k + 2, 2)])]),
+        // Around the middle, which every power with an odd exponent leaves out
+        "LaplaceDistribution" | "LogisticDistribution" => {
+            let round = |j: i64| match (d.law.name, j) {
+                (_, 0) => n(1),
+                ("LaplaceDistribution", _) => Expr::int(quod_num::Int::factorial(j as u64)),
+                _ => times(vec![pow(&Expr::symbol(sym::PI), j), plus(&pow(&n(2), j), n(-2)), Expr::fn1(sym::ABS, Expr::call("BernoulliB", vec![n(j)]))]),
+            };
+            Expr::of(sym::PLUS, (0..=k).step_by(2).map(|j| times(vec![Expr::call("Binomial", vec![n(k), n(j)]), pow(a, k - j), pow(b.unwrap(), j), round(j)])).collect())
+        }
+        "ParetoDistribution" | "FRatioDistribution" | "CauchyDistribution" => {
+            // The tail falls like a power of x, and only smaller powers have an average
+            let tail = match d.law.name { "ParetoDistribution" => b.unwrap().clone(), "FRatioDistribution" => times(vec![Expr::frac(1, 2), b.unwrap().clone()]), _ => n(1) };
+            let c = Expr::fn2(sym::GREATER, tail.clone(), n(k));
+            match cx.decide(&c) {
+                Some(true) => {}
+                Some(false) => return cx.refuse(Kind::Undefined, format!("The expected value does not exist: the integral with the power {k} diverges")),
+                None => cx.need(c)?,
+            }
+            if d.law.name == "ParetoDistribution" {
+                times(vec![tail.clone(), pow(a, k), pow(&plus(&tail, n(-k)), -1)])
+            } else {
+                times((0..k).flat_map(|j| [b.unwrap().clone(), pow(a, -1), plus(&times(vec![Expr::frac(1, 2), a.clone()]), n(j)), pow(&plus(&tail, n(-j - 1)), -1)]).collect())
+            }
+        }
         "DiscreteUniformDistribution" => return Ok(None),
         // By the powers x (x-1) (x-2) ..., whose averages are short, and Stirling's numbers.
         _ => {
@@ -628,6 +691,7 @@ fn power_mean(cx: &mut Cx, d: &Dist, k: i64) -> Result<Option<Expr>, Stop> {
             let falling = |j: i64| match d.law.name {
                 "BinomialDistribution" => times([(0..j).map(|i| plus(a, n(-i))).collect(), vec![pow(b.unwrap(), j)]].concat()),
                 "PoissonDistribution" => pow(a, j),
+                "NegativeBinomialDistribution" => times(vec![rising(a, j), pow(&plus(&pow(b.unwrap(), -1), n(-1)), j)]),
                 _ => times(vec![Expr::int(quod_num::Int::factorial(j as u64)), pow(&plus(&n(1), times(vec![n(-1), a.clone()])), j), pow(a, -j)]),
             };
             Expr::of(sym::PLUS, (1..=k).map(|j| times(vec![Expr::int(s[j as usize].clone()), falling(j)])).collect())
@@ -788,6 +852,22 @@ fn variate(cx: &mut Cx, a: &[Expr]) -> R {
             let t = table(cx, x * y, (x * y * (1.0 - y)).sqrt(), x, |k| (x - k + 1.0) / k * (y / (1.0 - y)))?;
             Box::new(move |r| look(&t, r.unit()))
         }
+        "LogNormalDistribution" => Box::new(move |r| (x + y * r.normal()).exp()),
+        "CauchyDistribution" => Box::new(move |r| x + y * r.normal() / r.normal()),
+        "FRatioDistribution" => Box::new(move |r| r.gamma(x / 2.0) / x / (r.gamma(y / 2.0) / y)),
+        // From the formula for the quantile; 1 - u is as evenly spread as u
+        "WeibullDistribution" => Box::new(move |r| y * (-r.unit().ln()).powf(1.0 / x)),
+        "RayleighDistribution" => Box::new(move |r| x * (-2.0 * r.unit().ln()).sqrt()),
+        "ParetoDistribution" => Box::new(move |r| x * r.unit().powf(-1.0 / y)),
+        "LogisticDistribution" => Box::new(move |r| {
+            let u = r.unit();
+            x + y * (u / (1.0 - u)).ln()
+        }),
+        "LaplaceDistribution" => Box::new(move |r| x + y * (r.unit() / r.unit()).ln()),
+        "NegativeBinomialDistribution" => {
+            let t = table(cx, x * (1.0 - y) / y, (x * (1.0 - y)).sqrt() / y, f64::INFINITY, |k| (k + x - 1.0) / k * (1.0 - y))?;
+            Box::new(move |r| look(&t, r.unit()))
+        }
         _ => {
             let t = table(cx, x, x.sqrt(), f64::INFINITY, |k| x / k)?;
             Box::new(move |r| look(&t, r.unit()))
@@ -838,6 +918,15 @@ laws! {
     "BernoulliDistribution" 1 1 "BernoulliDistribution[p] is 1 with probability p and otherwise 0";
     "PoissonDistribution" 1 1 "PoissonDistribution[m] is the number of events where m are expected and each comes independently";
     "GeometricDistribution" 1 1 "GeometricDistribution[p] is the number of failures before the first success, with probability p of success";
+    "LogNormalDistribution" 2 2 "LogNormalDistribution[m, s] is the distribution of E^x where x is normal with the average m and the standard deviation s";
+    "WeibullDistribution" 2 2 "WeibullDistribution[a, b] is the Weibull distribution of lifetimes with shape a and scale b";
+    "FRatioDistribution" 2 2 "FRatioDistribution[n, m] is the F distribution with n degrees of freedom above and m below";
+    "CauchyDistribution" 2 2 "CauchyDistribution[a, b] is the Cauchy distribution around a with half the width b at half the height";
+    "LaplaceDistribution" 2 2 "LaplaceDistribution[m, b] falls off to both sides of m as E^(-Abs[x - m]/b)";
+    "LogisticDistribution" 2 2 "LogisticDistribution[m, b] is the logistic distribution around m with the width b";
+    "RayleighDistribution" 1 1 "RayleighDistribution[s] is the distance from the middle where both coordinates are normal with the standard deviation s";
+    "ParetoDistribution" 2 2 "ParetoDistribution[k, a] has values from k on, and the part (k/x)^a of them lies above x";
+    "NegativeBinomialDistribution" 2 2 "NegativeBinomialDistribution[n, p] is the number of failures before n successes, each with probability p";
     "DiscreteUniformDistribution" 1 1 "DiscreteUniformDistribution[{a, b}] takes every whole number from a to b equally likely";
 }
 pub const FUNCTIONS: &[Function] = &[

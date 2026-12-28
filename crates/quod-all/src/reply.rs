@@ -38,6 +38,21 @@ fn python(src: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+/// What people know from Mathematica under a name that nobody has here, and what does the same work.
+const ELSEWHERE: &[(&str, &str)] = &[
+    ("LowpassFilter", "FilterValues[data, \"low pass\", 50, 1000] filters samples taken 1000 times a second"),
+    ("HighpassFilter", "FilterValues[data, \"high pass\", 50, 1000] filters samples taken 1000 times a second"),
+    ("BandpassFilter", "FilterValues[data, \"band pass\", {50, 100}, 1000] filters samples taken 1000 times a second"),
+    ("ButterworthFilterModel", "FilterDesign[\"low pass\", 50, 1000, 4] is a Butterworth filter of order 4, and FilterPlot draws it"),
+    ("Periodogram", "SpectrumPlot[data, 1000] draws the spectrum of samples taken 1000 times a second"),
+    ("Spectrogram", "SpectrumOverTime[data, 1000] draws how the spectrum changes"),
+    ("FourierDCT", "CosineTransform[data] is the cosine transform"),
+    ("FourierDST", "SineTransform[data] is the sine transform"),
+    ("HannWindow", "WindowValues[\"hann\", 64] has the 64 values of a window"),
+    ("HammingWindow", "WindowValues[\"hamming\", 64] has the 64 values of a window"),
+    ("LocationTest", "TTest[data, 1] compares the mean with 1"),
+    ("PIDTune", "TransferFunctionModel[...] and BodePlot show how a loop with a controller behaves"),
+];
 /// Read a question and answer it. `cx` lends the date and the customs of the person asking.
 pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
     let late = quod_num::work::after(3.0);
@@ -92,6 +107,14 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
         _ => bridge::reply(k, typed),
     };
     let mut r = match r {
+        Ok(mut r) if r.notes.iter().any(|n| n.contains(" is not a function that is known here")) => {
+            for n in &mut r.notes {
+                if let Some((_, says)) = ELSEWHERE.iter().find(|e| n.strip_prefix(e.0).is_some_and(|n| n.starts_with(" is not a function"))) {
+                    *n = format!("{} is not known here by this name. {says}", n.split(' ').next().unwrap_or(""));
+                }
+            }
+            r
+        }
         Ok(r) if own(k, &r.question) => r,
         // "60 dB + 60 dB": a product of letters for the language, and a measure for the page
         Ok(r) if parted(src, &r.question) => match told(door::open(shared(), src, cx, k).0.finish(k)) {
@@ -163,7 +186,7 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
         r.reason = door::reason(own).into();
     }
     if r.words.is_none() {
-        r.words = r.value.as_ref().and_then(measured);
+        r.words = r.value.as_ref().and_then(|v| measured(v).or_else(|| tested(v)));
     }
     r.notes.extend(dated.map(|d| d.1));
     Ok(r.into())
@@ -311,6 +334,28 @@ fn brief(e: &Expr) -> Expr {
         return e.clone();
     }
     e.rebuild_with(&|t| long(t).map(|mut a| { a[1] = Expr::sym("…"); Expr::call("InterpolatingFunction", a) }), &mut |t| t)
+}
+/// What came of a test or of a report about several: how many hold, and what the others gave.
+fn tested(v: &Expr) -> Option<String> {
+    let of = |e: &Expr, k: &str| e.args_of("Association")?.iter().find_map(|r| r.args_of("Rule").filter(|r| r[0].as_str() == Some(k)).map(|r| r[1].clone()));
+    let plain = |e: Option<Expr>| e.map_or(String::new(), |e| e.args_of("HoldForm").and_then(|a| a.first()).unwrap_or(&e).text(120).0);
+    let one = |t: &Expr| -> Option<Option<String>> {
+        let [a] = t.args_of("TestResultObject")? else { return None };
+        let what = plain(of(a, "Input"));
+        Some((of(a, "Outcome")?.as_str() != Some("Success")).then(|| {
+            let said = of(a, "ActualMessages").filter(|m| m.len() > 0).map_or(String::new(), |m| format!(", with the message {}", m.text(120).0));
+            format!("{what} gave {} where {} was expected{said}", plain(of(a, "ActualOutput")), plain(of(a, "ExpectedOutput")))
+        }))
+    };
+    if let Some(r) = one(v) {
+        return Some(r.map_or("The test succeeds".into(), |f| format!("The test fails: {f}")));
+    }
+    let [a] = v.args_of("TestReportObject")? else { return None };
+    let results = of(a, "TestResults")?;
+    let each: Vec<Option<String>> = results.args_of("Association")?.iter().map(|r| one(r.args_of("Rule")?.get(1)?)).collect::<Option<_>>()?;
+    let failed: Vec<String> = each.iter().enumerate().filter_map(|(k, f)| Some(format!("Test {}: {}", k + 1, f.as_ref()?))).collect();
+    let good = each.len() - failed.len();
+    Some(if let [None] = each[..] { "The test succeeds".into() } else if failed.is_empty() { format!("All {good} tests succeed") } else { format!("{good} of {} tests succeed. {}", each.len(), failed.join(". ")) })
 }
 /// `9.43 ± 0.31 m` and `10 cm`.
 fn measured(v: &Expr) -> Option<String> {

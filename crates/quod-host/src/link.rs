@@ -3,7 +3,7 @@ use crate::index::{Call, Part};
 use crate::table::{put, Bad, Chosen, Does, Form, KindRow, Param, Table};
 use crate::{claims, solve, World};
 use quod_area::{self as area, fold, unit, Host, No};
-use quod_expr::{Expr, Got, Source, Wish};
+use quod_expr::{sym, Expr, Got, Source, Wish};
 use quod_kernel::{attr, Basis, Body, Cx, Found, Function, Kind, Out, Package, Registry, Said, Step, Stop};
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -188,6 +188,10 @@ struct Choice {
     binding: bool,
     entry: usize,
 }
+/// Nobody reads five hundred numbers in a sentence.
+fn short(s: String) -> String {
+    if s.chars().count() > 120 { s.chars().take(100).chain(" ...".chars()).collect() } else { s }
+}
 type R = Result<Said, Stop>;
 fn out(o: Out) -> R {
     Ok(Said::Out(o))
@@ -263,8 +267,20 @@ impl Body for Choice {
             }
             Chosen::Wrong(f, k, a) => {
                 let kind = &t.kinds[f.params[k].kind];
+                // "lowpass" is "low pass" for people as well, and {Sin[1], Sin[2]} are numbers as soon as they are worked out
+                let other = match a.as_str() {
+                    Some(s) => kind.def.read.and_then(|read| read(s)),
+                    None if a.is_list() && a.len() > 0 && a.variables().is_empty() => Some(cx.value(&Expr::fn1(sym::N, a.clone()))?),
+                    None => None,
+                };
+                if let Some(b) = other.filter(|b| *b != a) {
+                    let again: Vec<Expr> = args.iter().map(|x| if *x == a { b.clone() } else { x.clone() }).collect();
+                    if matches!(t.choose(self.name, &again), Chosen::Form(..)) {
+                        return out(Out::Eval(Expr::call(self.name, again)));
+                    }
+                }
                 let such = kind.def.samples.first().map(|s| format!(", such as {}", s.1)).or(kind.facts.as_ref().and_then(|r| Some(format!(", such as Entity[\"{}\", \"{}\"]", kind.name, r.rows().rows.first()?[0])))).unwrap_or_default();
-                cx.refuse(Kind::Input, format!("{} needs {}{such}, and got {}", self.name, t.describe(f.params[k].kind), t.say(&a)))
+                cx.refuse(Kind::Input, format!("{} needs {}{such}, and got {}", self.name, t.describe(f.params[k].kind), short(t.say(&a))))
             }
             _ => out(Out::Same),
         }
