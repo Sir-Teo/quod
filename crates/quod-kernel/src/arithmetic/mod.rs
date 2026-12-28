@@ -76,8 +76,8 @@ const FUNCTIONS: &[Function] = &[
     f("Abs", "the absolute value").args(1, 1).numeric(&complex::ABS).derivative(&["Sign[#]&"]).run(Exact, abs).examples(&[("Abs[3+4I]", "5")]),
     f("Sign", "-1, 0 or 1 for real numbers, x/Abs[x] for others").args(1, 1).numeric(&complex::SIGN).run(Exact, complex::sign).examples(&[("Sign[-Pi]", "-1")]),
     // Any number of arguments, for patterns such as `Complex[__]`.
-    f("Complex", "Complex[a, b] is the number a + b I").attrs(NUMERIC).run(Exact, |cx, a| Ok(match a.iter().map(N::of).collect::<Option<Vec<N>>>().as_deref() {
-        Some([x, y]) => Out::Done(C::new(cx, x.clone(), y.clone())?.expr()),
+    f("Complex", "Complex[a, b] is the number a + b I").attrs(NUMERIC).run(Exact, |_, a| Ok(match a.iter().map(N::of).collect::<Option<Vec<N>>>().as_deref() {
+        Some([x, y]) => Out::Done(C::new(x.clone(), y.clone()).expr()),
         _ => Out::Same,
     })).examples(&[("Complex[1,2]", "1+2I"), ("2+3I/.Complex[a_,b_]:>Complex[a,-b]", "2-3I")]),
     f("Rational", "Rational[p, q] is the fraction p/q of two integers").attrs(NUMERIC).run(Exact, |_, a| Ok(match a {
@@ -103,6 +103,7 @@ const FUNCTIONS: &[Function] = &[
         Some(sym::FALSE) => Out::Done(0.into()),
         _ => Out::Same,
     })).examples(&[("Boole[{2>1,1>2}]", "{1,0}")]),
+    f("Sinc", "Sinc[x] is Sin[x]/x, and 1 at 0").args(1, 1).attrs(LISTABLE).run(Exact, complex::sinc).examples(&[("Sinc[{0,Pi/2}]", "{1,2/Pi}")]),
     f("UnitStep", "0 for negative numbers and 1 from 0 on").args(1, usize::MAX).numeric(&complex::UNIT_STEP).run(Exact, complex::unit_step).examples(&[("UnitStep[{-1,0,Pi}]", "{0,1,1}"), ("UnitStep[1,-1]", "0")]),
     f("NumberQ", "is it a number written out?").args(1, 1).run(Exact, |cx, a| is(cx, a, "NumberQ")),
     f("NumericQ", "is it a number, as Sin[1] is?").args(1, 1).run(Exact, |cx, a| is(cx, a, "NumericQ")).examples(&[("NumericQ[Sin[1]]", "True")]),

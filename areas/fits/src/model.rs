@@ -117,6 +117,8 @@ pub struct Kind<'a> {
     pub form: Expr,
     pub x: String,
     pub letters: Vec<(String, Look)>,
+    /// What somebody gave to begin with.
+    pub start: Option<Vec<f64>>,
     pub named: Option<&'a curves::Curve>,
     /// Of a sum of powers, for exact fractions, and whether it has a constant.
     pub degree: Option<(usize, bool)>,
@@ -126,12 +128,12 @@ pub fn kind_of(cx: &mut Cx, name: &str) -> R<Kind<'static>> {
     if let Some(c) = curves::find(name) {
         let Ok(form) = quod_expr::parse(c.form) else { return cx.refuse(No::Unsupported, "This curve is not known") };
         let degree = curves::degree(name).map(|d| (d, true)).or((name == "proportional").then_some((1, false)));
-        return Ok(Kind { form, x: "x".into(), letters: c.letters.iter().map(|l| (l.0.to_string(), l.1)).collect(), named: Some(c), degree });
+        return Ok(Kind { form, x: "x".into(), letters: c.letters.iter().map(|l| (l.0.to_string(), l.1)).collect(), start: None, named: Some(c), degree });
     }
     let Some(n) = curves::degree(name).filter(|n| (1..10).contains(n)) else { return cx.refuse(No::Input, say!("{name} is no curve that is known here. FitCurves[] lists them", name = name.to_string())) };
     let letters: Vec<(String, Look)> = (0..=n).map(|k| (((b'a' + k as u8) as char).to_string(), Look::Out)).collect();
     let form = Expr::call("Plus", (0..=n).map(|k| power(Expr::sym(&letters[k].0), n - k)).collect());
-    Ok(Kind { form, x: "x".into(), letters, named: None, degree: Some((n, true)) })
+    Ok(Kind { form, x: "x".into(), letters, start: None, named: None, degree: Some((n, true)) })
 }
 fn power(c: Expr, k: usize) -> Expr {
     match k { 0 => c, 1 => Expr::call("Times", vec![c, Expr::sym("x")]), _ => Expr::call("Times", vec![c, Expr::call("Power", vec![Expr::sym("x"), Expr::from(k as i64)])]) }
@@ -154,7 +156,7 @@ pub fn fit(cx: &mut Cx, call: Expr, p: &Points, k: &Kind) -> R {
     if different.len() < m && n >= m { return cx.refuse(No::Undefined, say!("{m} letters need points at {m} different places at least, and these have only {n}", m, n = different.len())) }
     let c = Curve::new(cx, &k.form, &k.x, &k.letters)?;
     let straight = k.letters.iter().all(|l| l.1 == Look::Out);
-    let mut b: Best = c.fit(cx, &p.d)?;
+    let mut b: Best = c.fit(cx, &p.d, k.start.as_deref())?;
     tidy(k, &mut b);
     // What the search leaves of a zero, where a zero is as good
     let top = k.letters.iter().zip(&b.p).filter(|l| l.0.1 == Look::Out).map(|l| l.1.abs()).fold(0.0, f64::max);
@@ -320,19 +322,47 @@ pub fn typed(cx: &mut Cx, a: &[Expr]) -> R {
     if rest.len() > 5 { return cx.refuse(No::Unsupported, "Up to five letters are looked for at once") }
     let p = points(cx, &a[0], a.get(2))?;
     let form = a[1].clone();
-    let k = Kind { form, x, letters: rest.into_iter().map(|l| (l, Look::Any)).collect(), named: None, degree: None };
+    let k = Kind { form, x, letters: rest.into_iter().map(|l| (l, Look::Any)).collect(), start: None, named: None, degree: None };
+    fit(cx, Expr::call("NonlinearModelFit", a.to_vec()), &p, &k)
+}
+/// `NonlinearModelFit[data, form, {a, {b, 2}}, x]`: the letters are named, some with a value to begin with.
+pub fn lettered(cx: &mut Cx, a: &[Expr]) -> R {
+    let x = a[3].as_sym().map_or("x", |s| s.name()).to_string();
+    let (mut letters, mut start, mut given) = (vec![], vec![], false);
+    for k in 0..a[2].len() {
+        let Some(l) = a[2].at(k) else { continue };
+        let (name, from) = if l.is_list() { (l.at(0), l.at(1)) } else { (Some(l.clone()), None) };
+        let Some(name) = name.and_then(|n| Some(n.as_sym()?.name().to_string())) else { return cx.refuse(No::Input, "Name the letters that are looked for, {a, k}, or with values to begin with, {{a, 1}, {k, 0.5}}") };
+        given |= from.is_some();
+        start.push(match from.map(|v| (num(&v), v)) { None => 1.0, Some((Some(v), _)) => v, Some((None, v)) => return cx.refuse(No::Input, say!("{v} is no number to begin with", v = v.to_string())) });
+        letters.push((name, Look::Any));
+    }
+    let others: Vec<String> = a[1].variables().iter().map(Expr::to_string).filter(|v| *v != x && !letters.iter().any(|l| l.0 == *v)).collect();
+    if let Some(v) = others.first() { return cx.refuse(No::Input, say!("{v} in the formula is neither one of the letters nor the variable {x}. Give it a value or put it into the list of letters", v = v.clone(), x)) }
+    if letters.is_empty() || letters.len() > 20 { return cx.refuse(No::Input, "One to twenty letters can be looked for") }
+    let p = points(cx, &a[0], a.get(4))?;
+    if letters.len() > 5 && !given { return cx.refuse(No::Unsupported, "More than five letters need values to begin with, {{a, 1}, {b, 2}, ...}") }
+    let k = Kind { form: a[1].clone(), x, letters, start: Some(start), named: None, degree: None };
     fit(cx, Expr::call("NonlinearModelFit", a.to_vec()), &p, &k)
 }
 pub fn basis(cx: &mut Cx, a: &[Expr]) -> R {
     let x = a[2].as_sym().map_or("x", |s| s.name()).to_string();
+    let mut a = a.to_vec();
+    if !a[1].is_list() { a[1] = Expr::list(vec![a[1].clone()]) }
+    // As in Mathematica: LinearModelFit[data, {x, x^2}, x] has a constant as well
+    let still = |e: &Expr| !e.contains(&Expr::sym(&x));
+    if a[3].is_sym("True") && !(0..a[1].len()).any(|k| a[1].at(k).is_some_and(|e| still(&e))) {
+        a[1] = Expr::list([Expr::from(1)].into_iter().chain((0..a[1].len()).filter_map(|k| a[1].at(k))).collect());
+        cx.note("A constant is part of the sum. IncludeConstantBasis -> False leaves it out");
+    }
     let m = a[1].len();
     if !(1..=12).contains(&m) { return cx.refuse(No::Input, "Give one to twelve functions of x, such as {1, x, Sin[x]}") }
-    let p = points(cx, &a[0], a.get(3))?;
+    let p = points(cx, &a[0], a.get(4))?;
     let used = |n: &str| crate::read::letters(&a[1]).iter().any(|l| l == n) || n == x;
     let names: Vec<String> = ('a'..='z').map(|c| c.to_string()).filter(|c| !used(c)).take(m).collect();
     let form = Expr::call("Plus", names.iter().enumerate().filter_map(|(k, n)| Some(Expr::call("Times", vec![Expr::sym(n), a[1].at(k)?]))).collect());
     let form = cx.value(&form)?;
-    let k = Kind { form, x, letters: names.into_iter().map(|l| (l, Look::Out)).collect(), named: None, degree: None };
+    let k = Kind { form, x, letters: names.into_iter().map(|l| (l, Look::Out)).collect(), start: None, named: None, degree: None };
     fit(cx, Expr::call("LinearModelFit", a.to_vec()), &p, &k)
 }
 
@@ -470,7 +500,10 @@ pub fn beside(cx: &mut Cx, a: &[Expr]) -> R {
 /// `ModelValue[m, "RSquared"]`, or by the name in the table.
 pub fn value(cx: &mut Cx, a: &[Expr]) -> R {
     let [_, r] = a[0].args() else { return Ok(Out::Same) };
-    let k = a[1].as_str().unwrap_or("");
+    let Some(k) = a[1].as_str() else {
+        let (Some(f), Some(x)) = (said(r, "Formula"), said(r, "Variable").and_then(Expr::as_str)) else { return cx.refuse(No::Input, "This model has no formula of one variable. ModelPredict asks it") };
+        return Ok(Out::Eval(f.subst_raw(&Expr::sym(x), &a[1])));
+    };
     let names = said(r, "Names");
     let label = |key: &str| names.and_then(|n| said(n, key)).and_then(Expr::as_str).unwrap_or(key).split(',').next().unwrap_or("").to_string();
     let keys = || r.args().iter().filter_map(|r| r.args().first()?.as_str()).filter(|k| *k != "Names");
@@ -479,8 +512,60 @@ pub fn value(cx: &mut Cx, a: &[Expr]) -> R {
     match key.and_then(|k| said(r, k)) {
         Some(v) => { if v.any(&mut |t| t.as_real().is_some()) { cx.rests_on(Basis::Machine); } Ok(Out::Done(v.clone())) }
         None if k == "RSquared" => cx.refuse(No::Undefined, "All y are equal, so there are no ups and downs that a curve could follow, and R squared has no value"),
-        None => { let all = keys().collect::<Vec<_>>().join(", "); cx.refuse(No::Input, say!("This fit has no figure \"{k}\". It has {all}", k, all)) }
+        None if said(r, "Estimate").is_some() && KNOWN.contains(&k) => figures(cx, &a[0], r, k),
+        None => { let all = keys().chain(if said(r, "Estimate").is_some() { KNOWN } else { &[] }.iter().copied()).collect::<Vec<_>>().join(", "); cx.refuse(No::Input, say!("This fit has no figure \"{k}\". It has {all}", k, all)) }
     }
+}
+/// What Mathematica calls the figures of a fit.
+const KNOWN: &[&str] = &["BestFit", "BestFitParameters", "ParameterTable", "ParameterErrors", "ParameterConfidenceIntervals", "ParameterTStatistics", "ParameterPValues", "FitResiduals", "PredictedResponse", "EstimatedVariance", "CovarianceMatrix", "CorrelationMatrix", "AdjustedRSquared", "AIC", "AICc", "BIC", "Function", "Data", "Properties"];
+fn figures(cx: &mut Cx, m: &Expr, r: &Expr, k: &str) -> R {
+    let o = open(cx, m)?;
+    let names: Vec<Expr> = said(r, "Estimate").map_or(vec![], |e| e.args().iter().filter_map(|r| r.args().first()?.as_str().map(s)).collect());
+    let e: Vec<f64> = (0..o.p.len()).map(|j| o.cov[j][j].max(0.0).sqrt()).collect();
+    let (n, q) = (o.d.d.x.len() as f64, o.p.len() as f64 + 1.0);
+    let sum = said(r, "Sum").and_then(num).unwrap_or(0.0);
+    let straight = m.args()[0].args().first().is_some_and(|c| c.head_name() == Some("LinearModelFit"));
+    if o.free == 0 && matches!(k, "ParameterErrors" | "ParameterTable" | "ParameterConfidenceIntervals" | "ParameterTStatistics" | "ParameterPValues" | "EstimatedVariance" | "CovarianceMatrix" | "CorrelationMatrix" | "AdjustedRSquared") { return cx.refuse(No::Undefined, "The curve has as many letters as there are points, so nothing tells how sure they are") }
+    // The logarithm of the likelihood with a bell curve around the curve, as Mathematica counts it
+    let likely = |cx: &mut Cx| if sum > 0.0 { Ok(n * ((std::f64::consts::TAU * sum / n).ln() + 1.0)) } else { cx.refuse(No::Undefined, "The curve goes through every point, so this criterion has no value") };
+    let p_value = |cx: &mut Cx, t: f64| -> R<f64> {
+        let v = cx.value(&Expr::call("N", vec![Expr::call("Times", vec![Expr::from(2), Expr::call("CDF", vec![Expr::call("StudentTDistribution", vec![Expr::from(o.free as i64)]), Expr::real(-t.abs())])])]))?;
+        match num(&v) { Some(p) => Ok(p), None => cx.refuse(No::Unsupported, "The table of the t distribution gives no value here") }
+    };
+    let grid = |rows: Vec<Expr>| Expr::list(rows);
+    cx.rests_on(Basis::Machine);
+    Ok(Out::Done(match k {
+        "BestFit" => return formula(cx, std::slice::from_ref(m)),
+        "BestFitParameters" if straight => list(o.p.iter().copied()),
+        "BestFitParameters" => Expr::list(names.iter().zip(&o.p).map(|(l, v)| Expr::call("Rule", vec![Expr::sym(l.as_str().unwrap_or("")), Expr::real(*v)])).collect()),
+        "ParameterErrors" => list(e),
+        "ParameterConfidenceIntervals" => { let t = t_place(cx, o.free)?; grid(o.p.iter().zip(&e).map(|(v, e)| list([v - t * e, v + t * e])).collect()) }
+        "ParameterTStatistics" => list(o.p.iter().zip(&e).map(|(v, e)| v / e)),
+        "ParameterPValues" => { let v = o.p.iter().zip(&e).map(|(v, e)| p_value(cx, v / e)).collect::<R<Vec<_>>>()?; list(v) }
+        "ParameterTable" => {
+            // For a sum of functions the function itself says more than the letter that was made up for it
+            let basis = m.args()[0].args().first().filter(|_| straight).and_then(|c| c.args().get(1));
+            let mut rows = vec![Expr::list(["", "Estimate", "Standard error", "t", "P"].map(s).to_vec())];
+            for (j, (v, e)) in o.p.iter().zip(&e).enumerate() {
+                let name = basis.and_then(|b| b.at(j)).unwrap_or_else(|| names[j].clone());
+                rows.push(Expr::list(vec![name, Expr::real(*v), Expr::real(*e), Expr::real(v / e), Expr::real(p_value(cx, v / e)?)]));
+            }
+            Expr::call("Grid", vec![Expr::list(rows)])
+        }
+        "FitResiduals" => return residuals(cx, std::slice::from_ref(m)),
+        "PredictedResponse" => match o.d.d.x.iter().map(|x| o.c.at(*x, &o.p)).collect::<Option<Vec<_>>>() { Some(v) => list(v), None => return cx.refuse(No::Undefined, "The curve has no value at one of the points") },
+        "EstimatedVariance" => real(o.var),
+        "CovarianceMatrix" => grid(o.cov.iter().map(|r| list(r.iter().copied())).collect()),
+        "CorrelationMatrix" => grid(o.cov.iter().enumerate().map(|(i, r)| list(r.iter().enumerate().map(|(j, c)| if i == j { 1.0 } else { c / (e[i] * e[j]) }))).collect()),
+        "AdjustedRSquared" => match said(r, "RSquared").and_then(num) { Some(v) => real(1.0 - (1.0 - v) * (n - 1.0) / o.free as f64), None => return cx.refuse(No::Undefined, "All y are equal, so R squared has no value") },
+        "AIC" => real(likely(cx)? + 2.0 * q),
+        "AICc" if n > q + 1.0 => real(likely(cx)? + 2.0 * q + 2.0 * q * (q + 1.0) / (n - q - 1.0)),
+        "AICc" => return cx.refuse(No::Undefined, "There are too few points for this criterion"),
+        "BIC" => real(likely(cx)? + q * n.ln()),
+        "Function" => { let (Some(f), Some(x)) = (said(r, "Formula"), said(r, "Variable").and_then(Expr::as_str)) else { return cx.refuse(No::Input, "This fit has no formula") }; Expr::call("Function", vec![Expr::list(vec![Expr::sym(x)]), f.clone()]) }
+        "Data" => m.args()[0].args()[0].args()[0].clone(),
+        _ => Expr::list(KNOWN.iter().map(|k| s(*k)).collect()),
+    }))
 }
 pub fn formula(cx: &mut Cx, a: &[Expr]) -> R {
     let f = a[0].args().get(1).and_then(|r| said(r, "Formula")).cloned();

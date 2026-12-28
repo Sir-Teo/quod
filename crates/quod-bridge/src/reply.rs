@@ -10,15 +10,22 @@ use quod_expr::{sym, Expr, Node, Sym};
 use quod_kernel::{Grade, Kernel, Kind, Record, Why};
 use quod_num::work::{within, Limits};
 use quod_num::Rat;
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
-/// What one question may cost, from now on: ten seconds, and a gigabyte.
+/// The seconds that one question may take. Whoever works in a notebook can allow more.
+static PATIENCE: AtomicU32 = AtomicU32::new(10);
+pub fn allow(seconds: u32) {
+    PATIENCE.store(seconds.clamp(1, 3600), Relaxed);
+}
+/// What one question may cost, from now on: ten seconds or what was allowed, and a gigabyte.
 pub fn limits() -> Limits {
-    Limits { units: Some(3_000_000_000), bytes: Some(1 << 30), late: quod_num::work::after(10.0), ..Default::default() }
+    let s = PATIENCE.load(Relaxed);
+    Limits { units: Some(300_000_000 * s as u64), bytes: Some(1 << 30), late: quod_num::work::after(s as f64), ..Default::default() }
 }
 /// When the last thing has to be done that is said about an answer, given that the question begins now: one clock for the
 /// decimal, the picture and the related questions together.
 fn last() -> Late {
-    quod_num::work::after(12.0)
+    quod_num::work::after(PATIENCE.load(Relaxed) as f64 + 2.0)
 }
 type Late = Option<std::sync::Arc<dyn Fn() -> bool + Send + Sync>>;
 

@@ -41,6 +41,16 @@
 </footer>
 <ul id="complete" role="listbox" aria-label="Suggestions" hidden></ul>
 <dialog id="help"></dialog>
+<dialog id="find" aria-label="Find and replace">
+  <input id="find-text" type="text" aria-label="Find" placeholder="Find" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <input id="find-by" type="text" aria-label="Replace with" placeholder="Replace with" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <label><input id="find-whole" type="checkbox"> Whole names only</label>
+  <span id="find-count" role="status"></span>
+  <button id="find-next" class="tool" type="button">Next</button>
+  <button id="find-one" class="tool" type="button">Replace</button>
+  <button id="find-all" class="tool" type="button">Replace all</button>
+  <button id="find-close" class="tool" type="button">Close</button>
+</dialog>
 <div id="say" class="sr" aria-live="polite"></div>
 <noscript>This notebook needs JavaScript and WebAssembly. Its text is stored in the page source and can be read there.</noscript>
 <script src="plot.js"></script>

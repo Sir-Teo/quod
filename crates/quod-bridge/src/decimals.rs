@@ -313,7 +313,9 @@ fn interpolation(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(Expr::call("InterpolatingFunction", vec![range, Expr::list([kind, vec![Expr::list(xs), Expr::list(ys)]].concat())])))
 }
 fn interpolated(cx: &mut Cx, head: &Expr, a: &[Expr]) -> R {
-    let (Some([_, d]), [x]) = (head.args_of("InterpolatingFunction"), a) else { return Ok(Out::Same) };
+    let (Some([_, d, more @ ..]), [x]) = (head.args_of("InterpolatingFunction"), a) else { return Ok(Out::Same) };
+    // Which derivative
+    let n = more.first().and_then(Expr::as_i64).unwrap_or(0).clamp(0, 50) as usize;
     if let Some(v) = elements(x) {
         return Ok(Out::Eval(Expr::list(v.into_iter().map(|x| Expr::apply(head.clone(), vec![x])).collect())));
     }
@@ -324,22 +326,69 @@ fn interpolated(cx: &mut Cx, head: &Expr, a: &[Expr]) -> R {
     let broken = |cx: &Cx| cx.refuse(Kind::Input, "This is no interpolating function");
     let kind = d.first().and_then(|k| k.as_str()).unwrap_or("").to_string();
     let k = if kind == "Local" { 2 } else { 1 };
+    let outside = |cx: &Cx, at: &Expr| cx.refuse(Kind::Undefined, format!("{} is outside of the range from {} to {} that the points cover", x.text(60).0, at.at(0).unwrap().text(30).0, at.at(at.len() - 1).unwrap().text(30).0));
+    if let ("Hermite", [_, xs, ys, slopes]) = (&kind[..], &d[..]) {
+        // What NDSolve gives has thousands of steps and is asked thousands of times: only the step around x is looked at.
+        let (u, m) = (t.to_f64(), xs.len());
+        let of = |v: &Expr, k: usize| v.at(k).as_ref().and_then(real);
+        if m < 2 || ys.len() != m || slopes.len() != m {
+            return broken(cx);
+        }
+        let (Some(a), Some(b)) = (of(xs, 0), of(xs, m - 1)) else { return broken(cx) };
+        if !(a..=b).contains(&u) {
+            return outside(cx, xs);
+        }
+        let (mut lo, mut hi) = (0, m - 1);
+        while hi - lo > 1 {
+            let mid = (lo + hi) / 2;
+            if of(xs, mid).is_some_and(|x| x <= u) { lo = mid } else { hi = mid }
+        }
+        cx.spend(64)?;
+        let (Some(p), Some(q), Some(y0), Some(y1), Some(s0), Some(s1)) = (of(xs, lo), of(xs, hi), of(ys, lo), of(ys, hi), of(slopes, lo), of(slopes, hi)) else { return broken(cx) };
+        let (h, w) = (q - p, (u - p) / (q - p));
+        // c0 + c1 w + c2 w^2 + c3 w^3
+        let rise = y1 - y0;
+        let c = [y0, h * s0, 3.0 * rise - h * (2.0 * s0 + s1), h * (s0 + s1) - 2.0 * rise];
+        cx.machine();
+        return Ok(Out::Done(Expr::real(match n {
+            0 => y0 * (1.0 + 2.0 * w) * (1.0 - w) * (1.0 - w) + y1 * w * w * (3.0 - 2.0 * w) + h * w * (1.0 - w) * (s0 * (1.0 - w) - s1 * w),
+            1 => (c[1] + w * (2.0 * c[2] + 3.0 * w * c[3])) / h,
+            2 => (2.0 * c[2] + 6.0 * w * c[3]) / (h * h),
+            3 => 6.0 * c[3] / (h * h * h),
+            _ => 0.0,
+        })));
+    }
     cx.spend(16 * d.get(k).map_or(0, |x| x.len()) as u64)?;
     let Some(xs) = column(k).filter(|x| x.len() > 1) else { return broken(cx) };
     if t < xs[0] || t > xs[xs.len() - 1] {
-        return cx.refuse(Kind::Undefined, format!("{} is outside of the range from {} to {} that the points cover", x.text(60).0, d[k].at(0).unwrap().text(30).0, d[k].at(xs.len() - 1).unwrap().text(30).0));
+        return outside(cx, &d[k]);
     }
     let at = xs.partition_point(|x| *x <= t).clamp(1, xs.len() - 1);
     let exact = x.as_rat().is_some() && [k, k + 1].iter().all(|k| d.get(*k).is_some_and(|c| c.flags() & quod_expr::flag::INEXACT == 0));
     let v = match &kind[..] {
         "Local" => {
-            let (Some(ys), Some(n)) = (column(3), d[1].as_i64()) else { return broken(cx) };
+            let (Some(ys), Some(degree)) = (column(3), d[1].as_i64()) else { return broken(cx) };
             // The points nearest to the piece, as many on its left as on its right where there are enough.
-            let m = (n.clamp(0, 9) as usize + 1).min(xs.len());
+            let m = (degree.clamp(0, 9) as usize + 1).min(xs.len());
             let from = at.saturating_sub(m.div_ceil(2)).min(xs.len() - m);
-            if n == 0 {
+            if m == 1 {
                 // From one point on until the next the value of the later one.
-                ys[if xs[at - 1] == t { at - 1 } else { at }].clone()
+                if n == 0 { ys[if xs[at - 1] == t { at - 1 } else { at }].clone() } else { Rat::zero() }
+            } else if n > 0 {
+                // The coefficients of the same polynomial in x - t, by Newton's differences
+                let (px, mut f): (Vec<Rat>, Vec<Rat>) = (from..from + m).map(|i| (&xs[i] - &t, ys[i].clone())).unzip();
+                for k in 1..m {
+                    for i in (k..m).rev() {
+                        f[i] = &(&f[i] - &f[i - 1]) / &(&px[i] - &px[i - k]);
+                    }
+                }
+                let mut c = vec![Rat::zero(); m + 1];
+                for i in (0..m).rev() {
+                    for j in (0..m).rev() {
+                        c[j] = &(if j > 0 { c[j - 1].clone() } else { f[i].clone() }) - &(&c[j] * &px[i]);
+                    }
+                }
+                if n < m { (1..=n).fold(c[n].clone(), |c, k| &c * &Rat::from(k as i64)) } else { Rat::zero() }
             } else {
                 (from..from + m).fold(Rat::zero(), |s, i| {
                     let l = (from..from + m).filter(|j| *j != i).fold(ys[i].clone(), |p, j| &p * &(&(&t - &xs[j]) / &(&xs[i] - &xs[j])));
@@ -351,14 +400,7 @@ fn interpolated(cx: &mut Cx, head: &Expr, a: &[Expr]) -> R {
             let (Some(x), Some(y)) = (floats(1), floats(2)) else { return broken(cx) };
             let s = run(cx, 64 * x.len() as u64, || interp::Spline::new(&x, &y, interp::Ends::NotAKnot))?;
             cx.machine();
-            return Ok(Out::Done(Expr::real(s.eval(t.to_f64()).unwrap_or(y[at]))));
-        }
-        "Hermite" => {
-            let (Some(x), Some(y), Some(s)) = (floats(1), floats(2), floats(3)) else { return broken(cx) };
-            let (h, u) = (x[at] - x[at - 1], (t.to_f64() - x[at - 1]) / (x[at] - x[at - 1]));
-            cx.machine();
-            let v = y[at - 1] * (1.0 + 2.0 * u) * (1.0 - u) * (1.0 - u) + y[at] * u * u * (3.0 - 2.0 * u) + h * u * (1.0 - u) * (s[at - 1] * (1.0 - u) - s[at] * u);
-            return Ok(Out::Done(Expr::real(v)));
+            return Ok(Out::Done(Expr::real(if n == 0 { s.eval(t.to_f64()).unwrap_or(y[at]) } else { s.derivative(t.to_f64(), n).unwrap_or(0.0) })));
         }
         _ => return broken(cx),
     };
@@ -498,6 +540,39 @@ fn differential(cx: &mut Cx, a: &[Expr]) -> F {
     Ok(Found::Weak(Expr::list(vec![Expr::list(out)]), Basis::Machine))
 }
 
+/// The functions that these equations are about: what is called with x, and is no function that is built in.
+fn asked_of(cx: &mut Cx, eqs: &Expr, x: &Expr) -> Result<Vec<Expr>, Stop> {
+    let raw = cx.value(&Expr::call("Assuming", vec![Expr::list(vec![]), eqs.clone()]))?;
+    let mut v: Vec<Expr> = vec![];
+    raw.visit(&mut |t| {
+        let y = match t.head().args() { [y] if t.head().head().args_of("Derivative").is_some() => y.clone(), _ => t.head().clone() };
+        if !t.is_atom() && t.args() == std::slice::from_ref(x) && y.as_sym().is_some_and(|s| !cx.is_built_in(s)) && !v.contains(&y) {
+            v.push(y);
+        }
+        true
+    });
+    if v.is_empty() { cx.refuse(Kind::Input, format!("No function of {} is looked for in these equations", x.text(30).0)) } else { Ok(v) }
+}
+/// NDSolveValue[equations, e, {x, a, b}]: what e is with the solution put in.
+fn solution_value(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some([x, ..]) = a[2].args_if(sym::LIST) else { return cx.refuse(Kind::Input, "NDSolveValue needs a range such as {x, 0, 10}") };
+    let ys = Expr::list(asked_of(cx, &a[0], x)?);
+    let s = cx.value(&Expr::call("NDSolve", vec![a[0].clone(), ys, a[2].clone()]))?;
+    match s.args_if(sym::LIST) {
+        Some([rules]) => Ok(Out::Eval(Expr::call("ReplaceAll", vec![a[1].clone(), rules.clone()]))),
+        _ => Ok(Out::Same),
+    }
+}
+/// ParametricNDSolveValue[equations, e, {x, a, b}, {p}] is a function of p. ParametricNDSolve gives it in a rule.
+fn with_letters(cx: &mut Cx, name: &str, a: &[Expr]) -> R {
+    let letters = list(&a[3]).into_iter().map(|p| p.args_if(sym::LIST).and_then(|v| v.first()).cloned().unwrap_or(p)).collect::<Vec<_>>();
+    if letters.is_empty() || letters.iter().any(|p| p.as_sym().is_none()) {
+        return cx.refuse(Kind::Input, format!("{name} needs the letters that stay open, such as {{a, b}}"));
+    }
+    let of = |e: Expr| Expr::fn2(sym::FUNCTION, Expr::list(letters.clone()), Expr::call("NDSolveValue", vec![a[0].clone(), e, a[2].clone()]));
+    Ok(Out::Done(if name == "ParametricNDSolve" { Expr::list(list(&a[1]).into_iter().map(|y| rule(&y, of(y.clone()))).collect()) } else { of(a[1].clone()) }))
+}
+
 /// Puts numbers in for names.
 trait SubstAll {
     fn subst_all(&self, xs: &[Expr], v: &[f64]) -> Expr;
@@ -526,4 +601,7 @@ pub const FUNCTIONS: &[Function] = &[
     f("Interpolation", "Interpolation[{{x1, y1}, {x2, y2}, ...}] is a function that goes through the points; with Method -> \"Spline\" one without kinks", 1, 3).run(Basis::Exact, interpolation).examples(&[("Interpolation[{1,4,9,16,25}][5/2]", "25/4")]),
     f("InterpolatingFunction", "what Interpolation and NDSolve give: it can be called with a number", 0, usize::MAX).on_head(interpolated).examples(&[("Interpolation[{1,4,9,16}][5/2]", "25/4")]),
     f("NDSolve", "NDSolve[{y'[x] == y[x], y[0] == 1}, y, {x, 0, 2}] follows a differential equation in small steps", 3, 3).attrs(HOLD_ALL).binds(crate::calculus::bound).search(differential, claims::never).examples(&[("Round[1000 (y[1]/.NDSolve[{y'[x]==y[x],y[0]==1},y,{x,0,2}][[1]])]", "2718")]),
+    f("NDSolveValue", "NDSolveValue[{y'[x] == y[x], y[0] == 1}, y, {x, 0, 2}] is the function itself; y[2] in the place of y gives a number", 3, 3).attrs(HOLD_ALL).binds(crate::calculus::bound).run(Basis::Machine, solution_value).examples(&[("Round[1000 NDSolveValue[{y'[x]==y[x],y[0]==1},y[1],{x,0,2}]]", "2718")]),
+    f("ParametricNDSolveValue", "ParametricNDSolveValue[{y'[x] == a y[x], y[0] == 1}, y[1], {x, 0, 2}, {a}] is a function of a, which is worked out for each number", 4, 4).attrs(HOLD_ALL).run(Basis::Exact, |cx, a| with_letters(cx, "ParametricNDSolveValue", a)).examples(&[("Round[1000 ParametricNDSolveValue[{y'[x]==a y[x],y[0]==1},y[1],{x,0,2},{a}][1]]", "2718")]),
+    f("ParametricNDSolve", "ParametricNDSolve[{y'[x] == a y[x], y[0] == 1}, y, {x, 0, 2}, {a}] gives a rule with a function of a", 4, 4).attrs(HOLD_ALL).run(Basis::Exact, |cx, a| with_letters(cx, "ParametricNDSolve", a)).examples(&[("Round[1000 (y/.ParametricNDSolve[{y'[x]==a y[x],y[0]==1},y,{x,0,2},{a}])[1][1]]", "2718")]),
 ];

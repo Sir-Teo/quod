@@ -1,0 +1,120 @@
+quod notebook 1
+title: A price by simulation
+mode: sequential
+
+--- heading h1 level=1
+A price by simulation
+
+--- text t1
+A call option pays what a share is worth above an agreed price on a certain day, or nothing. What is that worth today? There is a formula for it, which makes this a good case to test a simulation on: first with the formula, then without one.
+
+--- heading h2 level=2
+The model
+
+--- text t2
+The share stands at 100, the agreed price is 105, the day is one year off, money earns 3 % and the share swings by 20 % a year. In the model of Black and Scholes the logarithm of the price follows a bell curve.
+
+--- code c1
+{s0, strike, years, rate, vol} = {100, 105, 1, 0.03, 0.2};
+
+--- code c2
+price[z_] := s0 Exp[(rate - vol^2/2) years + vol Sqrt[years] z]
+
+--- heading h3 level=2
+The formula
+
+--- code c3
+d1 = (Log[s0/strike] + (rate + vol^2/2) years)/(vol Sqrt[years]); d2 = d1 - vol Sqrt[years];
+
+--- code c4
+exact = s0 CDF[NormalDistribution[0, 1], d1] - strike Exp[-rate years] CDF[NormalDistribution[0, 1], d2]
+
+--- text t3
+The same as an integral over all bell-shaped chances. Two ways that agree are worth more than one:
+
+--- code c5
+Exp[-rate years] NIntegrate[Max[price[z] - strike, 0] PDF[NormalDistribution[0, 1], z], {z, -8, 8}]
+
+--- heading h4 level=2
+The simulation
+
+--- text t4
+The seed is fixed, so that everybody who opens this page gets the same numbers.
+
+--- code c6
+SeedRandom[2024]; z = RandomVariate[NormalDistribution[0, 1], 20000];
+
+--- code c7
+pay = Exp[-rate years] Map[Max[# - strike, 0] &, price[z]];
+
+--- code c8
+{mean, error} = {Mean[pay], StandardDeviation[pay]/Sqrt[Length[pay]]}
+
+--- code c9
+{Abs[mean - exact]/error, Abs[mean - exact] < 2 error}
+
+--- text t5
+The first number is the distance to the formula in standard errors. It should be below 2 in nineteen of twenty cases.
+
+--- code c10
+Histogram[Select[pay, # > 0 &], 40]
+
+--- text t6
+More than half of the options pay nothing and are left out of the picture. The others have a long tail, and that is why the error is so large.
+
+--- heading h5 level=2
+Half the error for nothing
+
+--- text t7
+Every `z` is used twice, once with the opposite sign. If one of the two is unlucky, the other is lucky, and their mean scatters less.
+
+--- code c11
+half = Take[z, 10000]; pairs = Exp[-rate years] (Map[Max[# - strike, 0] &, price[half]] + Map[Max[# - strike, 0] &, price[-half]])/2;
+
+--- code c12
+{Mean[pairs], StandardDeviation[pairs]/Sqrt[Length[pairs]]}
+
+--- text t8
+As many prices as before, and a smaller error.
+
+--- heading h6 level=2
+How the error shrinks
+
+--- code c13
+steps = {500, 1000, 2000, 5000, 10000, 20000}; ListLogLogPlot[Table[{n, StandardDeviation[Take[pay, n]]/Sqrt[n]}, {n, steps}], AxesLabel -> {"runs", "standard error"}]
+
+--- text t9
+Four times the work halves the error, whatever the question. That is the price of chance, and its strength as well: it does not get worse when the question gets harder.
+
+--- heading h7 level=2
+Where there is no formula
+
+--- text t10
+An option on the mean of the twelve prices at the end of each month has no such formula. The simulation hardly notices.
+
+--- code c14
+SeedRandom[7]; walks = Table[Accumulate[RandomVariate[NormalDistribution[0, 1], 12]], {4000}];
+
+--- code c15
+month = years/12; path = Table[(rate - vol^2/2) month j, {j, 12}];
+
+--- code c16
+asian = Exp[-rate years] Table[Max[Mean[s0 Exp[path + vol Sqrt[month] w]] - strike, 0], {w, walks}]; {Mean[asian], StandardDeviation[asian]/Sqrt[4000]}
+
+--- text t11
+It is worth about half as much: a mean swings less than the last price.
+
+--- heading h8 level=2
+Your turn
+
+--- text t12
+The opposite is a put: it pays what the share is worth *below* the agreed price. Write the mean of the simulation with the same `z` in place of the 0.
+
+--- code c17 solution="put = Mean[Exp[-rate years] Map[Max[strike - #, 0] &, price[z]]]"
+put = 0
+
+--- code c18
+check[p_] := Which[p == 0, "Waiting for your answer", Abs[p - Mean[Exp[-rate years] Map[Max[strike - #, 0] &, price[z]]]] < 0.0001, "Right", Abs[p - (exact - s0 + strike Exp[-rate years])] < 0.01, "That is the formula, and a good check. The simulation is a little off", True, "Not yet"]
+
+--- code c19
+check[put]

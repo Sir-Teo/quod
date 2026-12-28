@@ -402,7 +402,8 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
     let only = |n: usize, how: &str| if body.len() == n { Ok(()) } else { Err(format!("Write it as {how}")) };
     let mut s = match h {
         "Plot" | "LogPlot" | "LogLogPlot" | "LogLinearPlot" => {
-            let fs = items(f);
+            // Rules give their results in lists of lists, as x[t] /. {{x -> f}, {x -> g}} does
+            let fs: Vec<Expr> = items(f).iter().flat_map(|f| if f.is_list() { items(f) } else { vec![f.clone()] }).collect();
             let (x, r) = match &body[1..] {
                 [r] => spec(r)?,
                 [] => match &free(&fs)[..] { [x] => (x.clone(), None), [] => (Expr::sym("x"), None), v => return Err(format!("Say which variable to plot against: {}", v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" or "))) },

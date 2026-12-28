@@ -98,7 +98,7 @@ fn far(cx: &mut Cx, e: &Expr, x: &Expr, up: bool, needs: &mut Needs) -> Result<O
             _ => None,
         },
         (Some(sym::SIN | sym::COS), [u]) if leading(cx, u, x)?.is_some() => Some(Far::Bounded),
-        (Some(h), [u]) if matches!(h.name(), "ArcTan" | "Erf" | "Erfc") => {
+        (Some(h), [u]) if matches!(h.name(), "ArcTan" | "Erf" | "Erfc" | "SinIntegral") => {
             let Some(c) = toward(cx, u)? else { return Ok(None) };
             // These are odd, so the sign of the number in front can be taken apart.
             let c = cx.value(&c)?;
@@ -109,7 +109,7 @@ fn far(cx: &mut Cx, e: &Expr, x: &Expr, up: bool, needs: &mut Needs) -> Result<O
                 None => return Ok(None),
             }
             Some(Far::Is(match (h.name(), less) {
-                ("ArcTan", _) => times(vec![Expr::frac(if less { -1 } else { 1 }, 2), Expr::symbol(sym::PI)]),
+                ("ArcTan" | "SinIntegral", _) => times(vec![Expr::frac(if less { -1 } else { 1 }, 2), Expr::symbol(sym::PI)]),
                 ("Erf", _) => Expr::from(if less { -1 } else { 1 }),
                 _ => Expr::from(if less { 2 } else { 0 }),
             }))
@@ -159,7 +159,7 @@ fn smooth(e: &Expr, x: &Expr) -> bool {
             (None, _) => t.is_atom(),
             (Some(sym::PLUS | sym::TIMES), _) => true,
             (Some(sym::POWER), [b, k]) => b.is(sym::E) || k.as_i64().is_some_and(|k| k >= 0),
-            (Some(h), [_]) => matches!(h.name(), "Sin" | "Cos" | "Exp" | "Erf" | "Erfc" | "ArcTan"),
+            (Some(h), [_]) => matches!(h.name(), "Sin" | "Cos" | "Exp" | "Erf" | "Erfc" | "ArcTan" | "SinIntegral"),
             _ => false,
         };
         fine
@@ -174,11 +174,14 @@ fn agrees(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr, v: &Expr, needs
     let mut names: Vec<Expr> = [f, v, lo, hi].iter().flat_map(|e| e.variables()).filter(|y| y != x).collect();
     names.sort_by_key(|n| n.to_string());
     names.dedup();
+    // What was supposed holds for the numbers as well: under a > 0 the integral is not asked about a = -3/2.
+    let given = cx.value(&Expr::sym("$Assumptions"))?;
+    let given: Needs = given.args_if(sym::AND).map_or(vec![given.clone()], |v| v.to_vec()).into_iter().filter(|c| { let v = c.variables(); !v.is_empty() && v.iter().all(|y| names.contains(y)) }).collect();
     let (mut good, mut fit) = (0, false);
-    for try_ in [[(3, 2), (5, 3), (7, 4), (9, 5)], [(-3, 2), (5, 3), (-9, 4), (2, 5)], [(5, 2), (-1, 3), (4, 3), (-8, 5)], [(-7, 3), (-9, 4), (-5, 2), (-4, 3)]] {
+    for try_ in [[(3, 2), (5, 3), (7, 4), (9, 5)], [(-3, 2), (5, 3), (-9, 4), (2, 5)], [(5, 2), (-1, 3), (4, 3), (-8, 5)], [(-7, 3), (-9, 4), (-5, 2), (-4, 3)], [(23, 2), (31, 3), (41, 4), (37, 3)]] {
         let put = |e: &Expr| names.iter().zip(try_.iter().cycle()).fold(e.clone(), |e, (y, (p, q))| e.subst_raw(y, &Expr::frac(*p, *q)));
         let mut holds = true;
-        for c in needs {
+        for c in needs.iter().chain(&given) {
             holds &= cx.value(&put(c))?.is(sym::TRUE);
         }
         if !holds {

@@ -251,7 +251,7 @@ const engine = {
     while (this.open) await this.open.over;
     const over = new Promise(done => {
       const id = ++this.seq, s = limit();
-      const f = this.open = { id, done, arm() { f.timer = setTimeout(() => engine.stop(`Stopped after ${s} seconds. A longer limit can be set under Options.`), s * 1000); } };
+      const f = this.open = { id, done, arm() { f.timer = setTimeout(() => engine.stop(`Stopped after ${s} seconds.`), s * 1000 + 5000); } };
       f.arm();
       this.worker.postMessage({ id, ...msg });
     });
@@ -269,9 +269,10 @@ async function aged() {
   const { out } = await engine.ask({ records: old.map(([, a]) => a.record).join('\n') });
   if (out) old.forEach(([c, a], k) => { if (out[k]) { a.aged = true; if (c.node) drawAnswers(c); } });
 }
-/** The date and the language, for questions such as "days until Christmas". */
-const who = () => { const d = new Date(), two = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${navigator.language || ''}`; };
-const limit = () => Number(keep.get('quod.limit')) || 20;
+/** The date, the language, no time, and how long it may take, for questions such as "days until Christmas". */
+const who = () => { const d = new Date(), two = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${navigator.language || ''} - ${limit()}`; };
+/** The seconds that a cell may take. The engine stops by itself then and keeps what was defined; only if it does not, the worker is ended. */
+const limit = () => Number(keep.get('quod.limit')) || 20, LONG = 300;
 
 // ---------- running ----------
 let pumping = false, tell = null;
@@ -669,7 +670,11 @@ function drawAnswers(c) {
 const reads = r => [r.verb && el('span', { textContent: r.verb }), r.mathml && math(r.mathml), r.tail && el('span', { textContent: r.tail })].filter(Boolean);
 function answer(c, a) {
   const box = el('div', { className: 'ans' });
-  if (!a.ok) { box.append(el('p', { className: 'error', textContent: a.error })); return box; }
+  if (!a.ok) {
+    box.append(el('p', { className: 'error', textContent: a.error }));
+    if (a.live && limit() < LONG && /took too long|^Stopped after/.test(a.error)) box.append(el('button', { type: 'button', className: 'tool', textContent: `Allow ${LONG / 60} minutes and run again`, onclick: () => { keep.set('quod.limit', LONG); run([c.data.id]); } }));
+    return box;
+  }
   const add = n => box.append(n);
   // The result leads. Beside it stands how far it was checked, in one word; the reason opens below
   const lead = el('div', { className: 'lead' });
@@ -1103,7 +1108,7 @@ function common(e, c) {
   if (e.key === 'Enter' && (e.shiftKey || mod(e))) {
     e.preventDefault();
     go(c);
-    if (e.shiftKey) onward(id);
+    if (e.shiftKey) onward(id, true);
     return true;
   }
   const kind = kindKey(e);
@@ -1113,10 +1118,10 @@ function common(e, c) {
   return false;
 }
 // After running: into the next cell if it is waiting to be used, else to the place below
-function onward(id) {
+function onward(id, typing) {
   const k = index(id) + 1, n = S.order[k] && cells.get(S.order[k]);
   if (n && (n.data.kind === 'code' || n.data.kind === 'ask') && !n.node.classList.contains('closed-in')) focusCell(n.data.id, 'end');
-  else if (TOUCH) document.activeElement.blur();
+  else if (TOUCH && !typing) document.activeElement.blur(); // but Shift+Enter comes from a keyboard, and that goes on
   else focusGap(k);
 }
 function shift(id, by) {
@@ -1257,7 +1262,7 @@ function clipCells(e, cut) {
   e.preventDefault();
   const ds = picked.map(id => cells.get(id).data);
   e.clipboardData.setData('text/plain', ds.map(d => d.source).join('\n\n'));
-  e.clipboardData.setData(CLIP, JSON.stringify(ds.map(d => ({ kind: d.kind, level: d.level, text: d.source }))));
+  e.clipboardData.setData(CLIP, JSON.stringify(ds.map(d => ({ kind: d.kind, level: d.level, text: d.source, attrs: d.attrs }))));
   if (cut) remove(picked);
 }
 document.addEventListener('copy', e => clipCells(e));
@@ -1269,6 +1274,8 @@ function paste(e, at) {
   try { if (own) l = JSON.parse(own); } catch { /* not ours after all */ }
   seal();
   const made = edit({ op: 'many', list: l.map((c, k) => ({ op: 'insert', at: at + k, kind: c.kind, level: c.level, text: c.text })) });
+  const marks = l.flatMap((c, k) => made[k] ? Object.entries(c.attrs || {}).map(([name, value]) => ({ op: 'attr', id: made[k], name, value })) : []);
+  if (marks.length) edit({ op: 'many', list: marks });
   seal();
   if (made.length) focusCell(made[made.length - 1], 'end');
 }
@@ -1973,7 +1980,7 @@ const options = () => [
   null,
   ...[['As the system', ''], ['Light', 'light'], ['Dark', 'dark']].map(([t, v]) => [t, '', () => { keep.set('quod.theme', v); theme(); }, (keep.get('quod.theme') || '') === v]),
   null,
-  ...[20, 300].map(s => [s < 60 ? `Stop a step after ${s} seconds` : `Stop a step after ${s / 60} minutes`, '', () => keep.set('quod.limit', s), limit() === s]),
+  ...[20, LONG].map(s => [s < 60 ? `Stop a step after ${s} seconds` : `Stop a step after ${s / 60} minutes`, '', () => keep.set('quod.limit', s), limit() === s]),
   null,
   ['Forget all results and restart', '', () => { engine.stop(''); core({ do: 'restart' }); runAll(true); }],
 ];
@@ -1999,6 +2006,7 @@ $('#menu').onclick = e => {
     ALONE ? ['Save this page', `${MOD}S`, () => savePage(true)] : ['Save', `${MOD}S`, () => saveAs('quod', true)],
     ['Save as, export', '', exports_()],
     ['Print…', `${MOD}P`, () => print()],
+    ['Find and replace…', FIND, seek],
     null,
     narrow && ['Formulas', '', () => palette(pal.hidden)],
     narrow && !beside.hidden && ['Help', '', () => beside.click()],
@@ -2014,11 +2022,12 @@ dark.addEventListener('change', theme);
 addEventListener('beforeprint', () => { root.dataset.theme = 'light'; });
 addEventListener('afterprint', theme);
 theme();
+const FIND = MAC ? '⌥⌘F' : 'Ctrl+H';
 const KEYS = [
   ['Shift+Enter', 'Run the cell and go on'], [`${MOD}Enter`, 'Run the cell and stay'], ['=', 'At the start of a cell: ask in words'], ['↑ ↓', 'Between cells; typing there adds a cell'],
   ['Esc', 'Select the whole cell, then: Enter edits, Delete removes, Shift+↑ ↓ selects more'], [`${MOD}A`, 'With a cell selected: the section around it'], ['Alt+↑ ↓', 'Move the cell'], ['Alt+1 2 3', 'Title, section, subsection'],
   ['Alt+6 7 8 9 0', 'Proof, text, slider, code, question'], [`${MOD}M`, 'Code as a formula, and back'], ['/ ^ Space', 'In a formula: fraction, power, step out'], ['Tab', 'Next empty box; accept a suggestion'],
-  ['Ctrl+Space', 'Suggest names'], ...ALONE ? [] : [['F1', 'In a name: the page about it'], ['?Plot', 'As a cell: the page about Plot']], ['Ctrl+.', 'Stop'], [`${MOD}Z`, 'Undo'], [`${MOD}S`, 'Save'],
+  ['Ctrl+Space', 'Suggest names'], [FIND, 'Find and replace; F3 goes to the next'], ...ALONE ? [] : [['F1', 'In a name: the page about it'], ['?Plot', 'As a cell: the page about Plot']], ['Ctrl+.', 'Stop'], [`${MOD}Z`, 'Undo'], [`${MOD}S`, 'Save'],
 ];
 function help() {
   const d = $('#help');
@@ -2034,6 +2043,58 @@ addEventListener('keydown', e => {
   if (k === 's') { e.preventDefault(); saveMain(); }
   if (k === 'o') { e.preventDefault(); picker.click(); }
   if (k === 'z' || k === 'y') { e.preventDefault(); rewind(k === 'y' || e.shiftKey ? 'redo' : 'undo'); }
+});
+
+// ---------- find and replace ----------
+let hit = null; // the place that is shown: { id, from, to }
+function hits() {
+  const t = $('#find-text').value, word = '[\\p{L}\\p{N}$]';
+  if (!t) return [];
+  const what = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), r = new RegExp($('#find-whole').checked ? `(?<!${word})${what}(?!${word})` : what, 'gu');
+  return S.order.flatMap(id => [...cells.get(id).data.source.matchAll(r)].map(m => ({ id, from: m.index, to: m.index + m[0].length })));
+}
+function seek() {
+  const d = $('#find'), at = document.activeElement, t = at?.value?.slice?.(at.selectionStart, at.selectionEnd);
+  if (!d.open) d.show();
+  hit = null;
+  if (t && !t.includes('\n') && doc.contains(at)) $('#find-text').value = t;
+  $('#find-text').select();
+  count();
+}
+function count(done) {
+  const l = hits(), k = hit ? l.findIndex(h => h.id === hit.id && h.from === hit.from) : -1;
+  $('#find-count').textContent = done || (!$('#find-text').value ? '' : !l.length ? 'Not found' : k < 0 ? `${l.length} found` : `${k + 1} of ${l.length}`);
+  for (const b of ['#find-next', '#find-one', '#find-all']) $(b).disabled = !l.length;
+}
+/** To the next place behind the one that is shown, or behind the caret; after the last comes the first. */
+function next() {
+  const l = hits(), c = active(), from = hit || c && c.area && { id: c.data.id, from: c.area.selectionStart - 1 };
+  hit = from && l.find(h => index(h.id) > index(from.id) || h.id === from.id && h.from > from.from) || l[0] || null;
+  if (hit) { focusCell(hit.id); cells.get(hit.id).area?.setSelectionRange(hit.from, hit.to); }
+  count();
+}
+function replaceIn(l) {
+  const by = $('#find-by').value, ids = [...new Set(l.map(h => h.id))];
+  seal();
+  edit({ op: 'many', list: ids.map(id => ({ op: 'source', id, text: l.filter(h => h.id === id).reduceRight((t, h) => t.slice(0, h.from) + by + t.slice(h.to), cells.get(id).data.source) })) });
+  seal();
+}
+$('#find-text').oninput = $('#find-whole').onchange = () => { hit = null; count(); };
+$('#find-next').onclick = next;
+$('#find-one').onclick = () => {
+  const now = hit && hits().find(h => h.id === hit.id && h.from === hit.from);
+  if (now) { replaceIn([now]); hit = { id: now.id, from: now.from + $('#find-by').value.length - 1 }; }
+  next();
+};
+$('#find-all').onclick = () => { const l = hits(); replaceIn(l); hit = null; count(`${l.length} replaced`); };
+$('#find-close').onclick = () => { $('#find').close(); if (hit) focusCell(hit.id); };
+$('#find').onkeydown = e => {
+  if (e.key === 'Escape') { e.preventDefault(); $('#find-close').click(); }
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); (e.target.id === 'find-by' ? $('#find-one') : $('#find-next')).click(); }
+};
+addEventListener('keydown', e => {
+  if (MAC ? e.metaKey && e.altKey && e.code === 'KeyF' : e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'h') { e.preventDefault(); seek(); }
+  if (e.key === 'F3' && $('#find').open) { e.preventDefault(); next(); }
 });
 
 // ---------- start ----------

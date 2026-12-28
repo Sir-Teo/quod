@@ -158,7 +158,8 @@ impl Curve {
         }
         Some((p, s, false))
     }
-    pub fn fit(&self, cx: &mut Cx, d: &Data) -> R<Best> {
+    /// `start`: letters that somebody gives to begin with. They are tried beside the others, or alone if there are too many letters.
+    pub fn fit(&self, cx: &mut Cx, d: &Data, start: Option<&[f64]>) -> R<Best> {
         let (n, m) = (d.x.len(), self.look.len());
         let mut out: Vec<usize> = (0..m).filter(|k| self.look[*k] == Look::Out).collect();
         if out.is_empty() { for k in 0..m { if self.look[k] == Look::Any { out.push(k); if !self.linear(d, &out) { out.pop(); } } } }
@@ -180,7 +181,7 @@ impl Curve {
         let every = n.div_ceil(60);
         let some = Data { x: d.x.iter().step_by(every).copied().collect(), y: d.y.iter().step_by(every).copied().collect(), w: d.w.iter().step_by(every).copied().collect() };
         let some = if some.x.len() < m { Data { x: d.x.clone(), y: d.y.clone(), w: d.w.clone() } } else { some };
-        let lists: Vec<Vec<f64>> = rest.iter().map(|k| starts(self.look[*k], d, rest.len())).collect();
+        let lists: Vec<Vec<f64>> = if rest.len() > 5 { vec![vec![]] } else { rest.iter().map(|k| starts(self.look[*k], d, rest.len())).collect() };
         let many: usize = lists.iter().map(Vec::len).product();
         cx.spend((many * some.x.len() * (out.len() + 1) * (self.run.len() + 8)) as u64)?;
         let mut found: Vec<(f64, Vec<f64>)> = vec![];
@@ -190,7 +191,7 @@ impl Curve {
             if let Some(s) = self.settle(&some, &mut p, &out) { found.push((s, p)) }
         }
         found.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut from: Vec<Vec<f64>> = vec![];
+        let mut from: Vec<Vec<f64>> = start.map(<[f64]>::to_vec).into_iter().collect();
         for (_, p) in found {
             let close = |q: &Vec<f64>| rest.iter().all(|k| (p[*k] - q[*k]).abs() <= 0.35 * p[*k].abs().max(q[*k].abs()));
             if from.len() < 12 && !from.iter().any(close) { from.push(p) }

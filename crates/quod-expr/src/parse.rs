@@ -191,6 +191,7 @@ impl Lexer<'_> {
             '∨' => Some(Tok::Op("||")),
             '¬' => Some(Tok::Op("!")),
             '∈' => Some(Tok::Op("∈")),
+            '\u{F3D2}' => Some(Tok::Op("\u{F3D2}")),
             '⟨' => Some(Tok::Op("<|")),
             '⟩' => Some(Tok::Op("|>")),
             _ => None,
@@ -427,7 +428,7 @@ const CHARACTERS: &[(&str, char)] = &[
     ("Phi", 'ϕ'), ("CurlyPhi", 'φ'), ("Chi", 'χ'), ("Psi", 'ψ'), ("Omega", 'ω'), ("CapitalGamma", 'Γ'), ("CapitalDelta", 'Δ'), ("CapitalTheta", 'Θ'), ("CapitalLambda", 'Λ'),
     ("CapitalXi", 'Ξ'), ("CapitalPi", 'Π'), ("CapitalSigma", 'Σ'), ("CapitalPhi", 'Φ'), ("CapitalPsi", 'Ψ'), ("CapitalOmega", 'Ω'), ("Infinity", '∞'), ("Degree", '°'),
     ("ExponentialE", 'ⅇ'), ("ImaginaryI", 'ⅈ'), ("Rule", '→'), ("RuleDelayed", '⧴'), ("Function", '↦'), ("Equal", '⩵'), ("NotEqual", '≠'), ("LessEqual", '≤'), ("GreaterEqual", '≥'),
-    ("And", '∧'), ("Or", '∨'), ("Not", '¬'), ("Element", '∈'), ("Times", '×'), ("Divide", '÷'), ("Minus", '−'), ("CenterDot", '·'), ("LeftAssociation", '⟨'), ("RightAssociation", '⟩'),
+    ("And", '∧'), ("Or", '∨'), ("Not", '¬'), ("Element", '∈'), ("Distributed", '\u{F3D2}'), ("Times", '×'), ("Divide", '÷'), ("Minus", '−'), ("CenterDot", '·'), ("LeftAssociation", '⟨'), ("RightAssociation", '⟩'),
     ("Dash", '–'), ("LongDash", '—'), ("Ellipsis", '…'), ("Euro", '€'), ("Sterling", '£'), ("Copyright", '©'), ("Section", '§'), ("NewLine", '\n'), ("Tab", '\t'), ("Null", '\u{0}'),
 ];
 fn superscript(c: char) -> Option<char> {
@@ -923,6 +924,8 @@ impl Parser {
                         "<->" => (125, 126, "TwoWayRule"),
                         "~~" => (135, 136, "StringExpression"),
                         "∈" => (250, 251, "Element"),
+                        // The sign of Mathematica, which has no other character
+                        "\u{F3D2}" => (250, 251, "Distributed"),
                         "**" => (510, 511, "NonCommutativeMultiply"),
                         "//@" => (620, 620, "MapAll"),
                         "/*" => (642, 643, "RightComposition"),

@@ -89,6 +89,13 @@ impl N {
             N::Real(r) => Ok(*r),
         }
     }
+    /// The nearest machine number, also where there is none that is close.
+    fn near(&self) -> f64 {
+        match self {
+            N::Real(x) => *x,
+            N::Exact(r) | N::Dec(r, _) => r.to_f64(),
+        }
+    }
     fn error(&self) -> f64 {
         match self {
             N::Dec(r, d) if !r.is_zero() => log10(&r.abs()) - *d as f64,
@@ -121,8 +128,11 @@ impl N {
                 // Beside a number of ordinary size something tiny does not matter.
                 let y = match o {
                     N::Real(y) => *y,
-                    N::Exact(r) | N::Dec(r, _) if x.abs() >= f64::MIN_POSITIVE => r.to_f64(),
-                    o => o.float(cx)?,
+                    N::Exact(r) | N::Dec(r, _) if x.abs() >= f64::MIN_POSITIVE || r.is_zero() || r.to_f64().abs() >= f64::MIN_POSITIVE => r.to_f64(),
+                    _ => {
+                        let o = o.widened(cx)?;
+                        return self.widened(cx)?.add(cx, &o);
+                    }
                 };
                 if (x + y).is_finite() { N::Real(x + y) } else { let (p, q) = (N::Real(*x).widened(cx)?, o.widened(cx)?); p.add(cx, &q)? }
             }
@@ -138,13 +148,17 @@ impl N {
             (N::Exact(a), N::Exact(b)) => N::Exact(cx.afford(a.try_mul(b))?),
             (N::Real(_), _) | (_, N::Real(_)) => {
                 cx.machine();
-                let (a, b) = (self.float(cx)?, o.float(cx)?);
-                let v = if a == 0.0 || b == 0.0 { 0.0 } else { a * b };
-                if !v.is_finite() {
+                if self.is_zero() || o.is_zero() {
+                    return Ok(N::Real(0.0));
+                }
+                let (a, b) = (self.near(), o.near());
+                let v = a * b;
+                // What is too large or too close to 0 for a machine number keeps as many digits as one has.
+                if v.is_normal() && a.is_normal() && b.is_normal() {
+                    N::Real(v)
+                } else {
                     let (p, q) = (self.widened(cx)?, o.widened(cx)?);
                     p.mul(cx, &q)?
-                } else {
-                    N::Real(if v == 0.0 && (a == 0.0 || b == 0.0) { 0.0 } else { normal(cx, v)? })
                 }
             }
             // An exact 0 times anything known is 0.
@@ -173,18 +187,18 @@ pub(crate) struct C {
     pub im: N,
 }
 impl C {
-    pub fn new(cx: &mut Cx, re: N, im: N) -> Result<C, Stop> {
+    pub fn new(re: N, im: N) -> C {
         let zero = im.is_zero();
-        Ok(match (&re, &im) {
+        match (&re, &im) {
             // The imaginary part says that it is 0: a real number.
             _ if zero => C { re, im: N::int(0) },
             (N::Real(_), N::Real(_)) => C { re, im },
             (N::Real(_), _) | (_, N::Real(_)) => {
-                let (a, b) = (re.float(cx)?, im.float(cx)?);
-                if a.is_finite() && b.is_finite() { C { re: N::Real(a), im: N::Real(b) } } else { C { re: re.wide(), im: im.wide() } }
+                let (a, b) = (re.near(), im.near());
+                if a.is_finite() && b.is_finite() && (a.is_normal() || re.is_zero()) && b.is_normal() { C { re: N::Real(a), im: N::Real(b) } } else { C { re: re.wide(), im: im.wide() } }
             }
             _ => C { re, im },
-        })
+        }
     }
     pub fn real(re: N) -> C {
         C { re, im: N::int(0) }
@@ -251,7 +265,7 @@ impl C {
     }
     pub fn add(&self, cx: &mut Cx, o: &C) -> Result<C, Stop> {
         let (re, im) = (self.re.add(cx, &o.re)?, if self.im.is(0) { o.im.clone() } else if o.im.is(0) { self.im.clone() } else { self.im.add(cx, &o.im)? });
-        C::new(cx, re, im)
+        Ok(C::new(re, im))
     }
     pub fn mul(&self, cx: &mut Cx, o: &C) -> Result<C, Stop> {
         if self.im.is(0) && o.im.is(0) {
@@ -270,7 +284,7 @@ impl C {
             Ok(s)
         };
         let (re, im) = (sum([(&self.re, &o.re, false), (&self.im, &o.im, true)])?, sum([(&self.re, &o.im, false), (&self.im, &o.re, false)])?);
-        C::new(cx, re, im)
+        Ok(C::new(re, im))
     }
     pub fn neg(&self) -> C {
         C { re: self.re.neg(), im: self.im.neg() }

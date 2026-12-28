@@ -549,6 +549,10 @@ impl quod_kernel::Shelf for Calls {
                 }
             }
         }
+        // m["RSquared"] and m[3] ask a model as in Mathematica
+        if shown.get(k) == "FittedModel" {
+            f = f.on_head(|_, h, a| Ok(if let [k] = a { Out::Eval(Expr::call("ModelValue", vec![h.clone(), k.clone()])) } else { Out::Same }));
+        }
         Some(f)
     }
     fn names(&self) -> Vec<&'static str> {

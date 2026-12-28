@@ -218,6 +218,10 @@ fn primed(cx: &mut Cx, head: &Expr, a: &[Expr]) -> R {
     if n.iter().all(|n| *n == 0) {
         return Ok(Out::Eval(f.clone()));
     }
+    if let (Some([range, d, more @ ..]), [n]) = (f.args_of("InterpolatingFunction"), &n[..]) {
+        let n = n + more.first().and_then(Expr::as_i64).unwrap_or(0);
+        return Ok(Out::Done(Expr::call("InterpolatingFunction", vec![range.clone(), d.clone(), n.into()])));
+    }
     let xs: Vec<Expr> = (0..n.len()).map(|k| Expr::sym(&if k == 0 { "\u{1}x".to_string() } else { format!("\u{1}x{k}") })).collect();
     let call = Expr::apply(f.clone(), xs.clone());
     let known = f.as_sym().is_some_and(|s| cx.is_built_in(s));
@@ -874,6 +878,16 @@ fn sifted(cx: &mut Cx, name: &str, rest: Vec<Expr>, tests: Vec<Expr>, a: &[Expr]
         _ => Expr::list(out),
     }))
 }
+/// `{a, b} == 0` as `{a == 0, b == 0}`: a list is compared with one value in each of its places.
+fn threaded(q: &Expr) -> Option<Expr> {
+    if let Some(v) = q.args_if(sym::AND).or(q.args_if(sym::LIST)) {
+        return v.iter().any(|q| threaded(q).is_some()).then(|| Expr::list(v.iter().map(|q| threaded(q).unwrap_or_else(|| q.clone())).collect()));
+    }
+    let [l, r] = q.args_if(sym::EQUAL)? else { return None };
+    let (v, one, turned) = match (l.args_if(sym::LIST), r.args_if(sym::LIST)) { (Some(v), None) => (v, r, false), (None, Some(v)) => (v, l, true), _ => return None };
+    let e = |x: &Expr| if turned { Expr::fn2(sym::EQUAL, one.clone(), x.clone()) } else { Expr::fn2(sym::EQUAL, x.clone(), one.clone()) };
+    Some(Expr::list(v.iter().map(|x| threaded(&e(x)).unwrap_or_else(|| e(x))).collect()))
+}
 fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     let v = if a.len() > 1 { unknowns(a) } else { a[0].variables() };
     for x in &v {
@@ -882,6 +896,9 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     }
     if let Some(e) = asked(cx, name, a, v)? {
         return Ok(Found::Again(e));
+    }
+    if let Some(q) = threaded(&a[0]) {
+        return Ok(Found::Again(Expr::call(name, [vec![q], a[1..].to_vec()].concat())));
     }
     if let Some((rest, tests)) = tests(&a[0]) {
         return sifted(cx, name, rest, tests, a);

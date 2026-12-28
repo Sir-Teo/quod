@@ -27,3 +27,8 @@ mathematica
 
 # For fun
 toys
+
+# At work
+calibration
+beam
+option

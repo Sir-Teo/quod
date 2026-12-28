@@ -702,7 +702,16 @@ pub fn at_infinity(e: &Expr, x: &Expr) -> Option<Expr> {
     let clean = !["Infinity", "ComplexInfinity", "Indeterminate"].iter().any(|n| v.contains(&s(n)));
     // 0^a is 0 only for a > 0, which nobody promised.
     let open = v.any(&mut |t| t.args_of("Power").is_some_and(|a| a[0].is_int(0)));
-    if clean || v.is_sym("Infinity") || is_neg_infinity(&v) {
+    // 1^(Infinity y) and (Infinity y)^0 are written as 1, and say nothing about (1 + 1/x)^(x y).
+    let at = |t: &Expr| subst(t, x, &infinity());
+    let far = |l: &Expr| ["Infinity", "ComplexInfinity", "Indeterminate"].iter().any(|n| l.contains(&s(n)));
+    let undecided = e.any(&mut |t| t.args_of("Power").is_some_and(|a| a[1].contains(x) && a[0].contains(x) && {
+        let (b, p) = (at(&a[0]), at(&a[1]));
+        far(&p) && !far(&b) && (b.is_int(1) || !b.variables().is_empty()) || p.is_int(0) && far(&b)
+    }));
+    if undecided {
+        // Growth rates settle it below
+    } else if clean || v.is_sym("Infinity") || is_neg_infinity(&v) {
         return if open || !approached(&e, x, &v) { None } else { Some(simplify(&v)) };
     }
     let r = lim_inf(&open_logs(&to_exp(&e, x), x), x, 0)?;
@@ -774,8 +783,17 @@ pub fn limit_evidence(f0: &Expr, x: &Expr, p: &Expr, side: Side, claim: &Expr) -
         },
     }
 }
+/// Numbers in the place of the other letters: what holds for every value holds for these.
+pub fn tried(e: &Expr, x: &Expr) -> Expr {
+    e.variables().iter().filter(|v| *v != x).fold(e.clone(), |e, v| {
+        // By the name, so that a letter has the same number in the question and in the answer
+        let n = v.to_string().bytes().fold(0u64, |h, b| h.wrapping_mul(31) + b as u64) % 23;
+        subst(&e, v, &Expr::rat(Rat::frac(12 + n as i64, 17)))
+    })
+}
 /// A quick look: do values stay away from the claim on some side? Finds no evidence in favour.
 pub fn refuted(f0: &Expr, x: &Expr, p: &Expr, side: Side, claim: &Expr) -> bool {
+    let (f0, p, claim) = (&tried(f0, x), &tried(p, x), &tried(claim, x));
     let fixed = f0.variables().iter().all(|v| v == x) && claim.variables().is_empty() && p.variables().is_empty();
     let sides: &[i32] = if is_infinite(p) || side == Side::Right { &[1] } else if side == Side::Left { &[-1] } else { &[1, -1] };
     fixed && !claim.is_sym("Indeterminate") && !claim.is_sym("ComplexInfinity") && sides.iter().any(|sg| matches!(shells(f0, x, p, *sg, claim, true), Evidence::Against(_)))
