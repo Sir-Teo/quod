@@ -10,7 +10,7 @@ For people who build, repair and learn: how a beam bends, what a bolt or a rod h
 simply supported beam 3 m 1 kn load in the middle
 ```
 
-Say how long the beam is, what it carries and where. It lies on two supports unless you say `cantilever` or `fixed at both ends`. With the material and the section you also get millimetres and the stress:
+Say how long the beam is, what it carries and where. It lies on two supports unless you say `cantilever` or `fixed at both ends`. Beams that stick out or lie on more than two supports are in [Sections, trusses and frames](guide:frames). With the material and the section you also get millimetres and the stress:
 
 ```ask
 deflection of a 3 m steel beam 50 x 100 mm with 500 N in the middle
@@ -150,7 +150,6 @@ hydropower of 2 m^3/s falling 50 m
 ## Not there yet
 
 - What a rope, a hook or a hoist may lift. That stays with the plate on the tool and with people who know the rules.
-- Beams that stick out over a support or lie on more than two, frames and trusses.
 - The torque for a certain bolt, wrench sizes, clearance holes and fits such as H7/g6: their tables are not free.
 - Strength of brass, cast iron, concrete, glass and plastics, and the sizes of rolled shapes such as IPE 200.
 - Where the electricity of a country comes from.
