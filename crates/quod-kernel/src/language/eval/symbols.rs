@@ -295,6 +295,10 @@ impl Kernel {
     }
     pub(crate) fn options(&mut self, a: &[Expr]) -> R<Out> {
         let v = self.options_of(&a[0])?;
+        // The functions of the table do not list what they take after their arguments, and {} would say that there is nothing.
+        if let Some(s) = a[0].as_sym().filter(|s| v.is_empty() && self.reg.get(*s).is_some()) {
+            return self.cx.refuse(Kind::Unsupported, format!("Options lists what a program has set with Options[f] = ..., and for the built-in function {s} there is no such list here"));
+        }
         let v = match a.get(1) {
             Some(x) => v.into_iter().filter(|r| x.args_if(sym::LIST).unwrap_or(std::slice::from_ref(x)).iter().any(|x| same_name(x, &r.args()[0]))).collect(),
             None => v,

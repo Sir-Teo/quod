@@ -2,7 +2,7 @@
 use crate::{claims, endless, pieces, products};
 use crate::old::{ask, judge, search, step, R};
 use quod_check as check;
-use quod_engine::{arith::{canon, is_infinite}, numeric, solve::{one_form, real_only}};
+use quod_engine::{arith::{canon, is_infinite}, numeric, settle::{zero, Zero}, solve::{one_form, real_only}};
 use quod_expr::{sym, Expr, Sym};
 use quod_integrate::{continuous_on, integrate, Antiderivative, Continuity, Outcome, Proof as Sure};
 use quod_kernel::{attr::*, Basis, Case, Grade, Cx, Found, Function, Kind, Out, Span, Stop};
@@ -474,10 +474,12 @@ fn limit(cx: &mut Cx, a: &[Expr]) -> F {
     }
     match now[1].args_if(sym::RULE) {
         Some([x, _]) => {
-            unknown(cx, x)?;
+            x.args_if(sym::LIST).unwrap_or(std::slice::from_ref(x)).iter().try_for_each(|x| unknown(cx, x))?;
             if x.as_sym().is_some() {
                 let Some(body) = all_at_once(cx, &now[0], &x.clone(), &[], Span::Near)? else { return Ok(Found::Nothing) };
                 now[0] = body;
+            } else if x.is_list() {
+                return crate::several::limit(cx, &now);
             }
         }
         _ => now[0] = cx.value(&now[0])?,
@@ -874,7 +876,41 @@ fn sifted(cx: &mut Cx, name: &str, rest: Vec<Expr>, tests: Vec<Expr>, a: &[Expr]
         _ => Expr::list(out),
     }))
 }
+/// `Solve[l == r (mod m), x]`, where the brackets read as r times m times a letter: the same with `Modulus -> m`.
+pub fn congruence(e: &Expr) -> Option<Expr> {
+    let letter = Expr::sym("mod");
+    let [q, x] = e.args_of("Solve").or(e.args_of("Reduce"))? else { return None };
+    let [l, r] = q.args_if(sym::EQUAL)? else { return None };
+    let mut sum = r.args_if(sym::PLUS).map_or(vec![r.clone()], |v| v.to_vec());
+    let last = sum.last_mut()?;
+    let mut fs = last.args_if(sym::TIMES)?.to_vec();
+    let m = match fs.iter().position(|f| *f == letter) {
+        Some(j) if j > 0 && j + 2 == fs.len() => { fs.remove(j); fs.pop()? }
+        None => match fs.pop()?.args_if(sym::TIMES)? { [w, m] if *w == letter && !fs.is_empty() => m.clone(), _ => return None },
+        _ => return None,
+    };
+    *last = if fs.len() == 1 { fs.remove(0) } else { Expr::of(sym::TIMES, fs) };
+    let r = if sum.len() == 1 { sum.remove(0) } else { Expr::of(sym::PLUS, sum) };
+    let fine = m.as_i64().is_some_and(|m| m > 1) && [l, &r, x].iter().all(|e| !e.contains(&letter));
+    fine.then(|| Expr::call("Solve", vec![Expr::fn2(sym::EQUAL, l.clone(), r), x.clone(), Expr::fn2(sym::RULE, Expr::sym("Modulus"), m)]))
+}
 fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
+    let letter = Expr::sym("mod");
+    if a[0].contains(&letter) && !a[1..].iter().any(|v| v.contains(&letter)) && cx.value(&letter)? == letter {
+        return match congruence(&Expr::call(name, a.to_vec())) {
+            Some(e) => Ok(Found::Again(e)),
+            None => cx.refuse(Kind::Input, "Here mod would be a letter that the rest is multiplied by. Write a congruence as Solve[3 x == 5, x, Modulus -> 7]"),
+        };
+    }
+    // Two unknowns and one equation leave a condition such as Element[1/3 - 3 y/2, Integers], which may never hold.
+    if name == "Solve" && matches!(a, [_, v, d] if v.args().len() > 1 && d.is_sym("Integers")) && crate::reals::is_statement(a) {
+        if let Ok(Found::Weak(v, b)) = crate::reals::reduce(cx, a) {
+            if v.is(sym::FALSE) {
+                cx.note("There are no solutions among the whole numbers");
+                return Ok(Found::Weak(Expr::list(vec![]), b));
+            }
+        }
+    }
     let v = if a.len() > 1 { unknowns(a) } else { a[0].variables() };
     for x in &v {
         let x = if a.len() > 1 { x.clone() } else { cx.value(x)? };
@@ -991,17 +1027,14 @@ fn find_root(cx: &mut Cx, a: &[Expr]) -> F {
     if let Some(c) = needs.iter().find(hole) {
         return cx.refuse(Kind::Unsupported, format!("The search ended at {}, where the function has no value, because it needs {}. Another starting point may lead to a solution", v.args()[0].text(60).0, c.text(80).0));
     }
-    let near = at.is_some_and(|t| {
-        let g = quod_engine::solve::residual(&f);
-        let at = |t: f64| numeric::at(&g, &x, t);
-        let h = 1e-7 * (1.0 + t.abs());
-        // A change of sign beside the point shows that a zero is there, if the function is continuous.
-        at(t - h).zip(at(t + h)).is_some_and(|(a, b)| a * b <= 0.0)
-    });
-    if near {
-        cx.note("The function changes its sign there.");
+    let how = at.and_then(|t| zero(&canon(&quod_engine::solve::residual(&f)), &x, t)).map(|z| z.1);
+    match how {
+        Some(Zero::Exact) => cx.note("The function is exactly 0 there."),
+        Some(Zero::Crosses | Zero::Seen) => cx.note("The function changes its sign there."),
+        Some(Zero::Touches) => cx.note("The function comes down to 0 there, to 90 digits, and turns back without changing its sign."),
+        None => {}
     }
-    Ok(Found::Weak(v, if near { Basis::Machine } else { Basis::Unchecked }))
+    Ok(Found::Weak(v, if matches!(how, Some(Zero::Exact | Zero::Crosses | Zero::Seen)) { Basis::Machine } else { Basis::Unchecked }))
 }
 /// Variables of the ranges, which an answer does not speak about.
 pub fn bound(a: &[Expr]) -> Vec<Expr> {

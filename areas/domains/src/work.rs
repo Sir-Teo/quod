@@ -436,7 +436,10 @@ pub fn solve(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(x) = a[1].as_sym().map(|s| s.name().to_string()) else { return cx.refuse(No::Input, "The second argument is the letter that is looked for") };
     if let Some(y) = domain::letters(&e).into_iter().find(|y| *y != x && y != "a") { return cx.refuse(No::Unsupported, say!("One equation in one letter can be solved here, and {y} is in it as well", y)) }
     let rules = |v: Vec<Expr>| Expr::list(v.into_iter().map(|r| Expr::list(vec![call("Rule", vec![Expr::sym(&x), r])])).collect());
-    match open(cx, &a[2])? {
+    let over = open(cx, &a[2])?;
+    // Only in a field like GF(9) is a the element that makes it. Modulo 7 it is a letter whose value nobody has said
+    if x != "a" && matches!(&over, Dom::Ring(..)) | matches!(&over, Dom::Field(f) if f.degree() == 1) && domain::letters(&e).iter().any(|y| y == "a") { return cx.refuse(No::Unsupported, "One equation in one letter can be solved here, and a is in it as well") }
+    match over {
         Dom::Field(f) => {
             let n = Names { x: x.clone(), root: if x == "a" { "b".into() } else { "a".into() } };
             let p = poly(cx, &f, &e, &n)?;

@@ -450,7 +450,10 @@ fn shorter(f: &mut Found, e: &Expr, brain: &mut dyn Brain) {
             });
             for u in logs {
                 a.conditions.push(Piece::from(&Expr::call("Greater", vec![u.clone(), Expr::from(0i64)])));
-                f.reading.conventions.push(format!("Where {u} is negative, the same holds with the logarithm of -{u}"));
+                if !quod_engine::funcs::bounds(&u).is_some_and(|b| b.lo >= 0.0) {
+                    let less = quod_engine::arith::canon(&Expr::call("Times", vec![Expr::from(-1i64), u.clone()]));
+                    f.reading.conventions.push(format!("Where {u} is negative, the same holds with the logarithm of {less}"));
+                }
             }
         }
         _ => {}
@@ -460,6 +463,11 @@ fn shorter(f: &mut Found, e: &Expr, brain: &mut dyn Brain) {
 pub fn engine(text: &str, brain: &mut dyn Brain) -> Result<Found, String> {
     let read = natural::interpret(text)?;
     let asked = if let Request::Math(e) = &read { Some(e.clone()) } else { None };
+    if let Some(e) = asked.as_ref().and_then(quod_bridge::congruence) {
+        return engine(&e.to_string(), brain);
+    }
+    // Where it says mod and no congruence was made out, the kernel says how to write one.
+    let asked = asked.filter(|e| !(matches!(e.head_name(), Some("Solve" | "Reduce")) && e.args()[0].contains(&Expr::sym("mod"))));
     if let Some(f) = asked.as_ref().and_then(|e| depth::first(e, brain)) {
         return f;
     }

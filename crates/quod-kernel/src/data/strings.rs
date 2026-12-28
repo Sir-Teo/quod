@@ -747,12 +747,13 @@ struct Pattern {
     /// Which one matched is seen from its group.
     tags: Vec<u32>,
     rules: Vec<Option<Expr>>,
-    names: Names,
+    /// Does $1 stand for the first group, as it does for a regular expression without named parts?
+    fills: Vec<bool>,
 }
 impl Pattern {
     fn of(cx: &Cx, e: &Expr, o: &Settings) -> Result<Option<Pattern>, Stop> {
         let list: Vec<Expr> = if e.is_list() { (0..e.len()).map(|k| e.at(k).unwrap()).collect() } else { vec![e.clone()] };
-        let (mut names, mut all, mut tags, mut rules) = (Names::default(), vec![], vec![], vec![]);
+        let (mut names, mut all, mut tags, mut rules, mut fills) = (Names::default(), vec![], vec![], vec![], vec![]);
         for e in &list {
             let (p, r) = match (e.head_sym(), e.args()) {
                 (Some(sym::RULE | sym::RULE_DELAYED), [p, r]) => (p, Some(r.clone())),
@@ -770,13 +771,14 @@ impl Pattern {
             let from = names.known.len();
             let Some(re) = compile(cx, p, &mut names, true, 0)? else { return Ok(None) };
             all.push(if several { Re::Group(tags[tags.len() - 1], Box::new(re)) } else { re });
+            fills.push(names.known.len() == from && p.any(&mut |t| t.head_name() == Some("RegularExpression")));
             rules.push(r.map(|r| {
                 // The names in what it is replaced by get the numbers of their groups.
                 names.known[from..].iter().fold(r, |r, (s, n)| r.subst_raw(&Expr::symbol(*s), &Expr::fn2(sym::SLOTS, Expr::from(*n as i64), Expr::null())))
             }));
         }
         let re = if all.len() == 1 { all.pop().expect("one") } else { Re::Alt(all) };
-        Ok(Some(Pattern { re: build(cx, &re, o.fold || names.fold)?, tags, rules, names }))
+        Ok(Some(Pattern { re: build(cx, &re, o.fold || names.fold)?, tags, rules, fills }))
     }
     /// Calls `f` for each match with the text, the number of the pattern, and the places of its groups.
     fn matches(&self, cx: &Cx, s: &str, overlaps: bool, most: usize, f: &mut dyn FnMut(&str, usize, &[Option<usize>])) -> Result<(), Stop> {
@@ -806,8 +808,8 @@ impl Pattern {
             _ => "",
         };
         let Some(r) = &self.rules[k] else { return Expr::str(part(0)) };
-        // $1 in a text stands for the first group of a regular expression.
-        if let Some(t) = r.as_str().filter(|t| t.contains('$') && self.names.known.is_empty()) {
+        let filled = |e: &Expr| {
+            let t = e.as_str().filter(|t| self.fills[k] && t.contains('$'))?;
             let base = self.tags[k] as usize;
             let (mut out, mut c) = (String::new(), t.chars().peekable());
             while let Some(x) = c.next() {
@@ -821,14 +823,14 @@ impl Pattern {
                 }
                 c.next();
             }
-            return Expr::str(out);
-        }
+            Some(Expr::str(out))
+        };
         if r.is_atom() {
-            return r.clone();
+            return filled(r).unwrap_or_else(|| r.clone());
         }
-        let known = |e: &Expr| match e.args_if(sym::SLOTS)? {
-            [n, _] => Some(Expr::str(part(n.as_i64()? as usize))),
-            _ => None,
+        let known = |e: &Expr| match e.args_if(sym::SLOTS) {
+            Some([n, _]) => Some(Expr::str(part(n.as_i64()? as usize))),
+            _ => filled(e),
         };
         r.rebuild_with(&known, &mut |e| e)
     }

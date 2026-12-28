@@ -43,6 +43,21 @@ fn hidden() -> Expr {
 }
 
 /// General solution of one equation for y(x).
+/// `Log[-u]` for every `Log[u]` in which `below` says that u is negative. Of a linear equation with real coefficients both give
+/// solutions, because `Log[u]` comes in linearly and the difference is a multiple of i. `Log[Sin[x] - 1]` is never real.
+fn turned(t: &Expr, x: &Expr, below: &dyn Fn(&Expr) -> bool) -> Expr {
+    let mut us: Vec<Expr> = vec![];
+    t.any(&mut |t| {
+        us.extend(t.args_of("Log").filter(|u| u.len() == 1 && u[0].contains(x) && !us.contains(&u[0]) && below(&u[0])).map(|u| u[0].clone()));
+        false
+    });
+    let z = s("\u{1}log");
+    us.iter().fold(t.clone(), |t, u| {
+        let g = t.subst_raw(&Expr::call("Log", vec![u.clone()]), &z);
+        let minus = Expr::call("Log", vec![crate::simplify::expand(&canon(&Expr::call("Times", vec![i(-1), u.clone()])))]);
+        if is_zero(&d(&d(&g, &z), &z)) { subst(&g, &z, &minus) } else { t }
+    })
+}
 pub fn dsolve(eq: &Expr, y: &Expr, x: &Expr) -> Option<Ode> {
     let e = canon(&solve::residual(eq));
     let yx = Expr::apply(y.clone(), vec![x.clone()]);
@@ -67,6 +82,7 @@ pub fn dsolve(eq: &Expr, y: &Expr, x: &Expr) -> Option<Ode> {
         a.push(c);
     }
     let mut out = linear(&g, &ys, a, x, &yx)?;
+    out.solutions.iter_mut().for_each(|t| *t = turned(t, x, &|u| crate::funcs::bounds(u).is_some_and(|b| b.hi <= 0.0)));
     // The formula breaks down where a denominator without x vanishes (resonance, equal roots).
     let mut bad = vec![];
     out.solutions[0].any(&mut |t| {
@@ -431,6 +447,9 @@ pub fn with_conditions(l: &[Expr], y: &Expr, x: &Expr) -> Option<Ode> {
     // On the left of 0 the antiderivative of 1/x is Log[-x]
     let (log, places) = (Expr::call("Log", vec![x.clone()]), points(&conds, y));
     let left = |s: &Expr| numeric::real(s).is_some_and(|p| p < 0.0);
+    // The same for Log[x - 3] and others, in which the logarithm comes in linearly
+    let under = |u: &Expr| *u != *x && !places.is_empty() && places.iter().all(|p| left(&subst(u, x, p)));
+    sols.iter_mut().for_each(|t| *t = turned(t, x, &under));
     if sols.iter().any(|t| t.contains(&log)) && places.iter().any(left) {
         if !places.iter().all(left) {
             return None;

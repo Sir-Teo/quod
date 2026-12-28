@@ -348,6 +348,15 @@ impl Try<'_> {
         let unit = |k: usize| k > 1 && digit(k - 2) && !self.fills[k - 1];
         digit(i.wrapping_sub(1)) || unit(i) || next(i + 1) || t.tok.get(i + 1).is_some_and(|_| !self.fills[i + 1] && next(i + 2))
     }
+    /// Has every value the same word of the wording before it as in the wording itself?
+    fn led(&self, f: &Found) -> bool {
+        let word = |at: usize| self.shape.lits.iter().any(|l| l.0 == at);
+        let mut last = None;
+        f.at.iter().all(|(at, _)| {
+            if word(*at) { last = Some(*at); return true }
+            last == self.shape.lits.iter().map(|l| l.0).filter(|l| l < at).max()
+        })
+    }
     /// Of several ways to give the values their places, the one that the words themselves tell. None, if they do not.
     fn settle(&self, t: &Text, all: Vec<Found>) -> Vec<Found> {
         let place = |k: usize| self.shape.holes.iter().find(|h| h.0 == k);
@@ -382,6 +391,18 @@ impl Try<'_> {
             v.retain(|x| x.0 || x.1 == most && most == self.shape.holes.len());
             if v.iter().any(|x| x.0) {
                 v.retain(|x| x.0);
+            } else {
+                // "Profit buying at 60 and selling at 48": each value belongs to the word of the wording that stands before it
+                let kept: Vec<bool> = v.iter().map(|x| self.led(&x.2)).collect();
+                if kept.contains(&true) {
+                    let mut kept = kept.into_iter();
+                    v.retain(|_| kept.next() == Some(true));
+                }
+            }
+            // Who is who cannot be told, and a guess would look like an answer
+            let args = |f: &Found| f.args.iter().map(|a| a.as_ref().map(|r| r.expr.to_string())).collect::<Vec<_>>();
+            if twins && v.iter().any(|x| args(&x.2) != args(&v[0].2) && starts(&x.2).iter().map(|s| s.1).eq(starts(&v[0].2).iter().map(|s| s.1))) {
+                return vec![];
             }
         }
         // A shorter value has left something to the words that only join

@@ -52,7 +52,7 @@ fn unit_word(w: &str) -> bool {
     unit::unit(w.trim_end_matches(',')).is_some()
 }
 /// Without the words of politeness around it.
-fn polite(t: &str) -> &str {
+pub(crate) fn polite(t: &str) -> &str {
     let mut t = t.trim();
     loop {
         let was = t;
@@ -309,6 +309,7 @@ pub fn turned(t: &str) -> Option<(String, Option<String>)> {
     if t.len() > 300 || t.contains(['\n', '"']) {
         return None;
     }
+    if let Some(r) = crate::roles::read(t) { return r.ok() }
     crate::aloud::read(t).or_else(|| crate::said::meant(t).or_else(|| crate::sentences::turned(t)).map(|t| (t, None))).or_else(|| comma(t)).or_else(|| pause(t)).or_else(|| powers(t)).or_else(|| grouped(t)).or_else(|| slipped(t)).or_else(|| increased(t)).or_else(|| money(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t)).or_else(|| crate::late::early(t))
 }
 /// "table size,city,price: 10,Oslo,3; 20,Rome,5; does price depend on size": a table typed on one line, with its question behind it.

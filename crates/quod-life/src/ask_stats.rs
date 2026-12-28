@@ -51,7 +51,16 @@ fn lists(q: &mut Q, split: bool) -> Vec<Vec<Rat>> {
 }
 /// All the data in one list. "1 to 100" and "1, 2, ..., 10" stand for every number in between.
 fn data(q: &mut Q) -> Vec<Rat> {
-    let n = q.nums();
+    let mut n = q.nums();
+    // "The 3 numbers 4, 5, 9": the first says how many there are and is none of them
+    const THINGS: &[&str] = &["numbers", "values", "scores", "observations", "measurements"];
+    if n.len() > 2 && THINGS.contains(&q.raw(n[0] + 1)) && !n[1..].iter().any(|i| THINGS.contains(&q.raw(i + 1))) {
+        if q.val(n[0]) == r(n.len() as i64 - 1) {
+            q.mark(n.remove(0), 1);
+        } else {
+            q.t[n[0] + 1].raw = "…".into();
+        }
+    }
     let plain = |k: usize| q.raw(n[k] + 1) == "to" && n[k + 1] == n[k] + 2;
     let holes: Vec<usize> = (0..n.len().saturating_sub(1)).filter(|&k| plain(k) || (n[k] + 1..n[k + 1]).any(|i| q.raw(i) == "…")).collect();
     if let Some(&k) = holes.first() {
