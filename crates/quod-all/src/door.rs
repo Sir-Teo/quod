@@ -902,8 +902,8 @@ fn show(s: &System, p: &page::Page) -> Page {
                 None => lines,
             };
             let lines = solutions(s, v).unwrap_or(lines);
-            // Several equations stand below each other
-            let lines = if v.is_list() && (2..=200).contains(&v.len()) && v.args().iter().all(|x| x.head_name() == Some("Equal")) { v.args().iter().map(|x| piece(s, x)).collect() } else { lines };
+            // Several equations stand below each other; x = 3, y = 1 is one solution and stays on its line
+            let lines = if v.is_list() && (2..=200).contains(&v.len()) && v.args().iter().any(|x| x.at(0).is_some_and(|l| l.as_sym().is_none())) && v.args().iter().all(|x| x.head_name() == Some("Equal")) { v.args().iter().map(|x| piece(s, x)).collect() } else { lines };
             let conditions = conditions(s, rec).map(|p| condition(&p)).collect();
             let title = if p.answers.len() > 1 && !a.label.is_empty() { a.label.clone() } else { "Result".into() };
             out.answer = Some(Answer { title, lines, value: Some(v.clone()), decimal, unit: None, grade: Grade::of(rec.grade()), reason: reason(rec).into(), conditions });
