@@ -71,7 +71,9 @@ pub fn lattice(marks: &[(usize, String, String)], edges: &[(usize, usize)], titl
         let ([ax, ay], [bx, by]) = (place[*a], place[*b]);
         place.iter().filter(|m| m[1] > ay + 0.1 && m[1] < by - 0.1 && (ax + (bx - ax) * (m[1] - ay) / (by - ay) - m[0]).abs() < w * 0.36).count()
     }).sum::<usize>();
-    for r in (0..sizes.len()).chain(0..sizes.len()) {
+    // The ends stay in the middle as long as another row can give way
+    let rows = 0..sizes.len();
+    for r in rows.clone().skip(1).take(sizes.len().saturating_sub(2)).chain(rows) {
         let v = in_row(r);
         let tried = [0.0, 0.5, -0.5, 0.25, -0.25, 0.75, -0.75, 1.0, -1.0].map(|d| { let mut q = place.clone(); v.iter().for_each(|k| q[*k][0] += d * w); (through(&q), q) });
         if let Some(best) = tried.into_iter().min_by_key(|t| t.0) { place = best.1 }

@@ -382,7 +382,7 @@ pub fn lattice(cx: &mut Cx, a: &[Expr]) -> R {
     let all = g.subgroups(cx)?;
     let mut rows = g.subgroup_classes(cx, &all)?;
     // Each alone as long as they fit on the picture, else one mark for those that differ by a renaming
-    let alone = all.len() <= 32;
+    let alone = all.len() <= 16;
     if alone { rows = all.iter().map(|s| vec![*s]).collect() }
     if rows.len() > 60 { return cx.refuse(No::Unsupported, say!("It has {n} subgroups, too many for a picture", n = all.len())) }
     cx.spend((rows.len() * all.len() * 20) as u64)?;
