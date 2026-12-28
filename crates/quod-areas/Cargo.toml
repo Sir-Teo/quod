@@ -81,6 +81,7 @@ area-sound = { path = "../../areas/sound" }
 area-space = { path = "../../areas/space" }
 area-sport = { path = "../../areas/sport" }
 area-strings = { path = "../../areas/strings" }
+area-symmetry = { path = "../../areas/symmetry" }
 area-tables = { path = "../../areas/tables" }
 area-tensors = { path = "../../areas/tensors" }
 area-tests = { path = "../../areas/tests" }

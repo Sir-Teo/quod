@@ -1,0 +1,23 @@
+# Crystals of elements and simple salts: names, atoms, structure, edge a and height c of the cell in angstrom, number in the database.
+# Source: Crystallography Open Database, www.crystallography.net, entries as numbered, public domain (CC0), read on 28 December 2026.
+# Most entries give values collected by R. W. G. Wyckoff, Crystal Structures, 2nd edition, volume 1 (1963).
+argon|Ar	Ar	face-centred cubic	5.256		9008462
+barium|Ba	Ba	body-centred cubic	5.		9008528
+cadmium|Cd	Cd	hexagonal close-packed	2.97887	5.61765	9008490
+caesium|cesium|Cs	Cs	body-centred cubic	6.045		9008532
+calcium|Ca	Ca	face-centred cubic	5.576		9008464
+chromium|Cr	Cr	body-centred cubic	2.8839		9008531
+diamond	C	diamond	3.56679		9008564
+gold|Au	Au	face-centred cubic	4.07825		9008463
+iridium|Ir	Ir	face-centred cubic	3.8394		9008470
+iron|alpha iron|ferrite|Fe	Fe	body-centred cubic	2.8665		9008536
+magnesium|Mg	Mg	hexagonal close-packed	3.20927	5.21033	9008506
+molybdenum|Mo	Mo	body-centred cubic	3.1473		9008543
+nickel|Ni	Ni	face-centred cubic	3.52387		9008476
+platinum|Pt	Pt	face-centred cubic	3.9231		9008480
+potassium|K	K	body-centred cubic	5.225		9008539
+rhodium|Rh	Rh	face-centred cubic	3.8031		9008482
+silver|Ag	Ag	face-centred cubic	4.0862		9008459
+sodium|Na	Na	body-centred cubic	4.225		9008544
+tungsten|W	W	body-centred cubic	3.16469		9008558
+zinc|Zn	Zn	hexagonal close-packed	2.6648	4.9467	9008522
