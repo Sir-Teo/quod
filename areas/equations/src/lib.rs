@@ -6,7 +6,7 @@
 //! bounds from intervals or two runs; 200 equations were compared with SymPy
 //! Traps: constant solutions lost by dividing; singular solutions; solutions that end; "all" is said only where it was shown;
 //! letters without values; y(0) = 1 is a value and y(x + 1) a product
-//! Later: partial differential equations, delays, boundary problems with a parameter, symmetries, the algorithm of Kovacic
+//! Later: delays, boundary problems with a parameter, symmetries, the algorithm of Kovacic
 #![forbid(unsafe_code)]
 use quod_area::Basis::{Certified, Exact, Machine};
 use quod_area::{Area, Claim, Entry};
@@ -127,7 +127,6 @@ pub const AREA: Area = Area::new("equations", "Differential equations", &[
     Entry::rule("ODEStep", "one step", "e_", "e"),
     Entry::rule("ODEEigen", "the eigenvalues of the matrix", "e_", "e"),
     // ---------- later ----------
-    Entry::planned("PartialDifferentialSolve[equation: Text] -> Any", "partial differential equations: heat, wave, Laplace").ask(&["(heat equation|wave equation|laplace equation|partial differential equation|pde) {equation}"]),
     Entry::planned("DelayEquationSolve[equation: Text] -> Any", "equations in which an earlier value stands").ask(&["(delay differential equation|delay equation) {equation}"]),
     Entry::planned("BoundaryEigenvalues[equation: ODE] -> List", "for which numbers a boundary problem has solutions").ask(&["(eigenvalues of the boundary value problem|sturm-liouville problem|boundary eigenvalues) (of|for|) {equation}"]),
     Entry::planned("ODESymmetries[equation: ODE] -> List", "the symmetries of Lie, which lead to further solutions").ask(&["(lie symmetries|symmetries) of {equation}"]),
