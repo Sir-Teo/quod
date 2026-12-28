@@ -290,7 +290,10 @@ function look() {
       await p.waitForFunction(([id, want]) => { const n = [...document.querySelectorAll('#doc [data-id]')].find(n => n.dataset.id === id); return n && want.every(w => n.textContent.includes(w)); }, [id, want], { timeout: 60000 });
       return p.locator(`#doc [data-id="${id}"]`);
     };
+    // On a phone the bar is one line, and the title has it for itself while it is written
+    if (width < 500) await p.tap('#title');
     if (await p.evaluate(() => document.querySelector('#title').clientWidth) < 250) fault('notebook', 'the title has no room');
+    await p.evaluate(() => document.activeElement.blur());
     await cell('ask', 'solve sqrt(x+3) = x-3 step by step', ['This is no solution']);
     await cell('ask', 'days until christmas', ['Read as the time from']);
     await cell('code', 'KineticEnergy[2 kg, 3 m/s]', ['9 J']);
@@ -303,6 +306,60 @@ function look() {
     await check(p, 'notebook');
     if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `notebook-${width}-${theme}.png`), fullPage: true });
     await p.context().close();
+  });
+  await test('the notebook on a phone', async () => {
+    const d = await open(360, 'light', {}, 'notebook.html');
+    await d.evaluate(() => { edit({ op: 'remove', ids: [...S.order] }); document.activeElement.blur(); });
+    // A cell is added, written with the keys of the row, and run, all by touch
+    await d.tap('.tail button:text-is("Code")');
+    await d.keyboard.type('Sqrt');
+    await d.tap('#keys [aria-label="Square brackets"]');
+    await d.keyboard.type('49');
+    same('the brackets are written around the caret', await d.evaluate(() => document.activeElement.value), 'Sqrt[49]');
+    await check(d, 'a cell is edited on a phone');
+    for (const at of await d.evaluate(() => [...document.querySelectorAll('#keys button, #bar button, .cell.active .run')].filter(n => n.checkVisibility()).map(n => [n.ariaLabel || n.textContent, n.getBoundingClientRect()]).filter(([n, r]) => r.width < 43.5 || r.height < 43.5).map(([n]) => n))) fault('the notebook on a phone', `${at} is too small for a finger`);
+    await d.tap('.cell.active .run');
+    await d.waitForFunction(() => document.querySelector('#doc .result')?.textContent === '7', null, { timeout: 60000 });
+    await d.waitForFunction(() => document.querySelector('#run-all').textContent === 'Run all', null, { timeout: 5000 });
+    same('the keyboard is gone', await d.evaluate(() => document.activeElement.tagName), 'BODY');
+    // Why it holds is told when it is asked for
+    const why = d.locator('#doc .grade').first(), told = () => d.evaluate(() => document.querySelector('#doc .reason').checkVisibility());
+    same('the reason waits', await told(), false);
+    await why.tap();
+    same('the reason is there', await told(), true);
+    // Another cell by the plus below the cell in use, then both are selected by their brackets
+    await d.tap('.tail button:text-is("Text")'); await d.keyboard.type('Words');
+    await d.tap('.cell.active .br'); await d.tap('#doc .cell .br >> nth=0');
+    same('two cells are selected', await d.evaluate(() => picked.length), 2);
+    await d.tap('#keys button:text-is("Delete")');
+    same('and gone', await d.evaluate(() => S.order.length), 0);
+    await d.tap('#undo');
+    same('and back', await d.evaluate(() => S.order.length), 2);
+    await d.context().close();
+  });
+  await test('cells, sections and menus of the notebook by keyboard and mouse', async () => {
+    const d = await open(1280, 'light', {}, 'notebook.html');
+    await d.waitForFunction(() => !S.busy && !pumping);
+    const seen = () => d.evaluate(() => [...document.querySelectorAll('.br')].filter(n => getComputedStyle(n).visibility === 'visible' && n.checkVisibility()).length);
+    same('no bracket while nothing is in use', await seen(), 0);
+    await d.click('.cell.code textarea >> nth=0');
+    same('one bracket for the cell in use', await seen(), 1);
+    // What is typed is not lost although the core hears of it later
+    await d.keyboard.press('End'); await d.keyboard.type(' + 1');
+    same('typed', await d.evaluate(() => core({ do: 'export', format: 'source' }).text.includes('981/100 + 1')), true);
+    await d.keyboard.press('Control+z');
+    same('taken back', await d.evaluate(() => core({ do: 'export', format: 'source' }).text.includes('981/100 + 1')), false);
+    await d.keyboard.press('Escape'); await d.keyboard.press('Control+a');
+    same('the section around it, by keyboard', await d.evaluate(() => picked.length === S.order.length), true);
+    await d.keyboard.press('Escape');
+    await d.hover('.cell.code >> nth=3');
+    await d.click('#rails .grp >> nth=1');
+    same('a section by its bracket', await d.evaluate(() => picked.map(id => cells.get(id).data.kind).join()), 'heading,code,code');
+    await d.hover('.cell.code >> nth=1'); await d.click('.cell.code >> nth=1 >> .dots');
+    await d.click('.pop >> text=Kind of cell'); await d.keyboard.press('ArrowLeft'); await d.click('.pop >> text=Kind of cell');
+    await d.click('.pop >> text=Question in words');
+    same('the kind is changed', await d.evaluate(() => cells.get(here).data.kind), 'ask');
+    await d.context().close();
   });
   for (const theme of ['light', 'dark']) await test(`marks, sources and credits, ${theme}`, async () => {
     for (const width of [360, 1280]) {
@@ -618,7 +675,8 @@ function look() {
     await s.focus('.knobs input[type=range]');
     for (let k = 0; k < 7; k++) await s.keyboard.press('ArrowRight');
     await s.waitForFunction(() => [...document.querySelectorAll('.out')].some(n => n.textContent.includes('49')), null, { timeout: 20000 });
-    await s.click('#settings');
+    await s.click('#menu');
+    await s.click('.pop >> text=Options');
     await s.click('text=Page without code');
     await s.waitForTimeout(500);
     if (await s.evaluate(() => /Manipulate\[|DynamicModule\[/.test(document.body.innerText))) fault('a page without code', 'it shows code');

@@ -9,7 +9,7 @@ The first ten minutes
 A notebook is a page you can calculate on. Run a line, change it, and watch the rest of the page follow.
 
 --- text t2
-Click into the line below and press **Shift+Enter**. That runs it. **Run all** at the top runs the whole page.
+Click into the line below and press **Shift+Enter** or the triangle beside it. That runs it. **Run all** at the top runs the whole page.
 
 --- code c1
 2 + 3 * 4
@@ -129,4 +129,4 @@ check[n_] := Which[n == 21, "Right", n < 21, "Not yet: somebody would go without
 Where to go next
 
 --- text t16
-*Asking in plain words* is for you if you would rather type sentences. *What the marks mean* says how far you can trust an answer. *Functions you can pull* has more pictures. To begin a page of your own, choose **New** under **File**. This page stays in your browser as you leave it.
+*Asking in plain words* is for you if you would rather type sentences. *What the marks mean* says how far you can trust an answer. *Functions you can pull* has more pictures. To begin a page of your own, choose **New** in the menu behind the three dots at the top. This page stays in your browser as you leave it.

@@ -12,24 +12,29 @@
 </head>
 <body>
 <header id="bar">
-  <a class="brand" href="./" aria-label="Quod, ask a question" title="Ask a question">quod<i class="mark proved"></i></a>
+  <a class="brand" href="./" aria-label="Quod, ask a question" title="Ask a question">quod<i class="mark proved" aria-hidden="true"></i></a>
   <label for="title" class="sr">Title of this notebook</label>
-  <input id="title" autocomplete="off" spellcheck="false" placeholder="Untitled">
+  <input id="title" autocomplete="off" spellcheck="false" placeholder="Untitled" title="Title of this notebook">
   <button id="undo" class="icon" title="Undo (Ctrl+Z)" aria-label="Undo" disabled></button>
   <button id="redo" class="icon" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled></button>
-  <button id="palette-toggle" class="tool" aria-expanded="false" aria-controls="palette">Formula</button>
-  <button id="run-all" class="tool">Run all</button>
+  <button id="palette-toggle" class="tool" aria-expanded="false" aria-controls="palette">Formulas</button>
   <button id="about-toggle" class="tool" aria-expanded="false" aria-controls="about" hidden>Help</button>
-  <button id="menu" class="tool" aria-haspopup="menu" aria-expanded="false">File</button>
-  <button id="settings" class="tool" aria-haspopup="menu" aria-expanded="false">Options</button>
+  <button id="run-all" title="Run every cell, from the top">Run all</button>
+  <button id="menu" class="icon" title="Files and options" aria-label="Files and options" aria-haspopup="menu" aria-expanded="false"></button>
 </header>
 <div id="banner" role="status" hidden></div>
-<main id="doc" aria-label="Notebook"></main>
-<aside id="palette" aria-label="Formula palette" hidden></aside>
+<div id="sheet">
+  <main id="doc" aria-label="Notebook"></main>
+  <div id="rails"></div>
+</div>
+<aside id="palette" aria-label="Formulas" hidden></aside>
 <aside id="about" aria-label="Documentation" hidden></aside>
 <footer id="dock">
-  <div id="reading" aria-live="polite"></div>
-  <div id="state" role="status"></div>
+  <div id="line">
+    <div id="reading" aria-live="polite"></div>
+    <div id="state" role="status"></div>
+  </div>
+  <div id="keys" role="toolbar" hidden></div>
 </footer>
 <ul id="complete" role="listbox" aria-label="Suggestions" hidden></ul>
 <dialog id="help"></dialog>
