@@ -1,6 +1,6 @@
 //! Roots of any order that are no fractions, things in boxes, the numbers of Pascal's triangle, and a number against its digits.
 use super::*;
-use crate::growth::{grows, undoes};
+use super::growth::{grows, undoes};
 
 /// What is supposed of the triangle: its left edge, the empty top row, and that each number is the sum of the two above it
 pub const TRIANGLE: [&str; 3] = ["(all ka (=> (Nat ka) (= (Ga ka 0) 1)))", "(all ka (=> (Nat ka) (= (Ga 0 (+ ka 1)) 0)))", "(all ka (all kb (=> (Nat ka) (Nat kb) (= (Ga (+ ka 1) (+ kb 1)) (+ (Ga ka kb) (Ga ka (+ kb 1)))))))"];

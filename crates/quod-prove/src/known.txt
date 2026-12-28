@@ -1,0 +1,282 @@
+# Sentences that people know by heart, and what they say in letters. `called` is the sentence: (this|that) are two ways to say it,
+# {s} is something that is put in, such as a letter, a number or a formula, and the, a, an, any, every, all, always may stand
+# anywhere. `letters` says what the letters stand for. `proved` is the statement that is judged: whether it is right is not said
+# here, it is worked out every time. {s} and {t} are lengths: a letter there stands for a number above 0. With `laws` it has to follow from laws of nature (laws.txt), written as `.rests(...)` in the
+# areas; `wrong` stands for a sentence whose opposite follows from them: an example, and what happens in it. `note` is for the proof.
+
+called    diagonals of rectangle (have the same length|have equal length|are equally long|are equal|are equal in length|are the same length)
+called    rectangle has diagonals of (equal|the same) length
+says      the diagonals of a rectangle are equally long
+letters   the corners A = (a, b), B = (c, d), C = (p, q), D = (u, v)
+proved    if (a - c)*(p - c) + (b - d)*(q - d) = 0 and u = a + p - c and v = b + q - d then (p - a)^2 + (q - b)^2 = (u - c)^2 + (v - d)^2
+note      There is a right angle at B: the products of the coordinates of the arrows from B to A and from B to C add up to 0. D is the fourth corner, u = a + p - c and v = b + q - d.
+
+called    diagonals of parallelogram (have the same length|have equal length|are equally long|are equal|are equal in length)
+says      the diagonals of a parallelogram are equally long
+letters   the corners A = (a, b), B = (c, d), C = (p, q), and the fourth corner (a + p - c, b + q - d)
+proved    for all numbers a, b, c, d, p and q: (p - a)^2 + (q - b)^2 = (a + p - 2*c)^2 + (b + q - 2*d)^2
+
+called    diagonals of rectangle (are perpendicular|are perpendicular to each other|stand at right angles|meet at a right angle)
+says      the diagonals of a rectangle are perpendicular
+letters   the corners (0, 0), (a, 0), (a, b), (0, b)
+proved    if a > 0 and b > 0 then a*(-a) + b*b = 0
+
+called    diagonals of square (are perpendicular|are perpendicular to each other|meet at a right angle)
+says      the diagonals of a square are perpendicular
+letters   the corners A = (a, b), B = (c, d), C = (p, q) with a right angle at B and AB as long as BC, and the fourth corner (a + p - c, b + q - d)
+proved    if (a - c)*(p - c) + (b - d)*(q - d) = 0 and (a - c)^2 + (b - d)^2 = (p - c)^2 + (q - d)^2 then (p - a)*(a + p - 2*c) + (q - b)*(b + q - 2*d) = 0
+
+called    if diagonals of parallelogram (are equal|are equally long|have the same length|are equal in length) then it is a rectangle
+called    parallelogram with (equal diagonals|diagonals of the same length|diagonals of equal length) is a rectangle
+says      a parallelogram whose diagonals are equally long is a rectangle
+letters   the corners A = (a, b), B = (c, d), C = (p, q), and the fourth corner (a + p - c, b + q - d)
+proved    if (p - a)^2 + (q - b)^2 = (a + p - 2*c)^2 + (b + q - 2*d)^2 then (a - c)*(p - c) + (b - d)*(q - d) = 0
+note      The difference of the squares of the diagonals is 4 times the sum that says whether there is a right angle at B.
+
+called    if diagonals of parallelogram (are perpendicular|meet at a right angle) then it is a rhombus
+called    parallelogram with perpendicular diagonals is a rhombus
+says      a parallelogram whose diagonals are perpendicular is a rhombus
+letters   the corners A = (a, b), B = (c, d), C = (p, q), and the fourth corner (a + p - c, b + q - d)
+proved    if (p - a)*(a + p - 2*c) + (q - b)*(b + q - 2*d) = 0 then (a - c)^2 + (b - d)^2 = (p - c)^2 + (q - d)^2
+
+called    in right triangle the median to hypotenuse is half (as long as the hypotenuse|the hypotenuse|the length of the hypotenuse)
+called    median to hypotenuse of right triangle is half (as long as the hypotenuse|the hypotenuse|the length of the hypotenuse)
+called    midpoint of hypotenuse is (equidistant from|equally far from|equally far away from) (three corners|three vertices|all corners|all vertices|corners|vertices)
+says      in a triangle with a right angle the median to the longest side is half as long as this side
+letters   the corners A = (a, b), B = (c, d), C = (p, q) with the right angle at C
+proved    if (a - p)*(c - p) + (b - q)*(d - q) = 0 then ((a + c)/2 - p)^2 + ((b + d)/2 - q)^2 = ((a - c)^2 + (b - d)^2)/4
+note      The squares are compared: the square of half a length is a quarter of the square of the length.
+
+called    sum of squares of diagonals of parallelogram (equals|is|is equal to) sum of squares of (its|the) (four sides|4 sides|sides)
+says      in a parallelogram the squares of the diagonals add up to as much as the squares of the four sides
+letters   the corners A = (a, b), B = (c, d), C = (p, q), and the fourth corner (a + p - c, b + q - d)
+proved    for all numbers a, b, c, d, p and q: (p - a)^2 + (q - b)^2 + (a + p - 2*c)^2 + (b + q - 2*d)^2 = 2*((a - c)^2 + (b - d)^2) + 2*((p - c)^2 + (q - d)^2)
+
+called    sum of squares of medians of triangle is (three quarters of|3/4 of|3/4 times) sum of squares of (its|the) sides
+says      the squares of the three medians of a triangle add up to 3/4 of the squares of its sides
+letters   the corners A = (a, b), B = (c, d), C = (p, q)
+proved    for all numbers a, b, c, d, p and q: ((c + p)/2 - a)^2 + ((d + q)/2 - b)^2 + ((a + p)/2 - c)^2 + ((b + q)/2 - d)^2 + ((a + c)/2 - p)^2 + ((b + d)/2 - q)^2 = 3/4*((a - c)^2 + (b - d)^2 + (p - c)^2 + (q - d)^2 + (p - a)^2 + (q - b)^2)
+
+called    british flag theorem
+called    for point and rectangle sums of squares of distances to opposite corners are equal
+says      for every point, the squares of the distances to two opposite corners of a rectangle add up to as much as those to the other two
+letters   the corners A = (a, b), B = (c, d), C = (p, q) with the right angle at B, the fourth corner (a + p - c, b + q - d), and the point (x, y)
+proved    if (a - c)*(p - c) + (b - d)*(q - d) = 0 then (x - a)^2 + (y - b)^2 + (x - p)^2 + (y - q)^2 = (x - c)^2 + (y - d)^2 + (x - a - p + c)^2 + (y - b - q + d)^2
+
+called    height of equilateral triangle with (side|sides|side length|sides of length) {s} (is|equals) {x}
+called    equilateral triangle with (side|sides|side length) {s} has height {x}
+says      the height of an equilateral triangle with side {s} is {x}
+letters   the foot of the height is the middle of the base, so Pythagoras says height^2 + ({s}/2)^2 = {s}^2
+proved    {x} > 0 and {x}^2 + ({s}/2)^2 = {s}^2
+note      There is only one number above 0 with this square, so it is the height.
+
+called    area of equilateral triangle with (side|sides|side length|sides of length) {s} (is|equals) {x}
+called    equilateral triangle with (side|sides|side length) {s} has (area|the area) {x}
+says      the area of an equilateral triangle with side {s} is {x}
+letters   the area is half of the base times the height, so the height is 2 times the area divided by {s}; and Pythagoras says height^2 + ({s}/2)^2 = {s}^2
+proved    {x} > 0 and (2*{x}/{s})^2 + ({s}/2)^2 = {s}^2
+note      There is only one number above 0 with this square, so it is the height, and the area belongs to it.
+
+called    diagonal of square with (side|sides|side length|sides of length) {s} (is|equals) {x}
+called    diagonal of square with (side|sides|side length|sides of length) {s} (is|has the length|has length) {x} long
+says      the diagonal of a square with side {s} is {x}
+letters   Pythagoras says diagonal^2 = {s}^2 + {s}^2
+proved    {x} > 0 and {x}^2 = {s}^2 + {s}^2
+note      There is only one number above 0 with this square, so it is the diagonal.
+
+called    diagonal of rectangle with sides {s} and {t} (is|equals) {x}
+says      the diagonal of a rectangle with sides {s} and {t} is {x}
+letters   Pythagoras says diagonal^2 = {s}^2 + {t}^2
+proved    {x} > 0 and {x}^2 = {s}^2 + {t}^2
+note      There is only one number above 0 with this square, so it is the diagonal.
+
+called    diagonal of cube with (side|sides|edge|edges|side length|edge length) {s} (is|equals) {x}
+called    space diagonal of cube with (side|sides|edge|edges|side length|edge length) {s} (is|equals) {x}
+says      the diagonal through the inside of a cube with edge {s} is {x}
+letters   Pythagoras, used twice, says diagonal^2 = {s}^2 + {s}^2 + {s}^2
+proved    {x} > 0 and {x}^2 = {s}^2 + {s}^2 + {s}^2
+note      There is only one number above 0 with this square, so it is the diagonal.
+
+called    hypotenuse of right triangle with (legs|sides) {s} and {t} (is|equals) {x}
+says      the longest side of a triangle with a right angle between the sides {s} and {t} is {x}
+letters   Pythagoras says longest side^2 = {s}^2 + {t}^2
+proved    {x} > 0 and {x}^2 = {s}^2 + {t}^2
+note      There is only one number above 0 with this square, so it is the longest side.
+
+called    set with n elements has {x} subsets
+called    number of subsets of set with n elements is {x}
+called    set of n elements has {x} subsets
+says      a set with n elements has {x} subsets
+letters   a_n is the number of subsets of a set with n elements
+proved    if a_0 = 1 and a_(n+1) = 2*a_n then a_n = {x}
+note      The empty set has one subset, itself. With one element more, every subset is there twice: once without the new element and once with it.
+
+called    sum of {c} for k from 0 to n is {x}
+where     {c} C(n, k)
+says      the sum of the binomials in row n of the triangle of Pascal is {x}
+letters   a_n is the sum of row n
+proved    if a_0 = 1 and a_(n+1) = 2*a_n then a_n = {x}
+note      Row 0 is 1 alone. Each number of a row goes into two numbers of the next one, so every row has twice the sum of the one before.
+
+called    n (people|persons|guests) shake hands {x} times
+called    if n (people|persons|guests) shake hands with each other there are {x} handshakes
+called    n (people|persons|guests) make {x} handshakes
+says      if each of n people shakes hands with every other one, that makes {x} handshakes
+letters   a_n is the number of handshakes of n people
+proved    if a_0 = 0 and a_(n+1) = a_n + n then a_n = {x}
+note      Nobody makes no handshake. One person more shakes hands with the n who are there already.
+
+called    polygon with n sides has {x} diagonals
+called    n-gon has {x} diagonals
+says      a polygon with n corners has {x} diagonals
+letters   a_n is the number of diagonals with n + 3 corners, so n stands for the corners beyond the triangle
+proved    if a_0 = 0 and a_(n+1) = a_n + n + 2 then a_n = {x:n+3}
+note      A triangle has no diagonal. A new corner has a diagonal to all others except its two neighbours, and the side between these becomes a diagonal: from n + 3 corners on, that is n + 2 more.
+
+called    if number ends in 0 or 5 then it is divisible by {m}
+called    number is divisible by {m} if it ends in 0 or 5
+called    number that ends in 0 or 5 is divisible by {m}
+called    numbers that end in 0 or 5 are divisible by {m}
+says      a number that ends in 0 or 5 is divisible by {m}
+letters   the number is 10 k or 10 k + 5, where k is what stands before the last digit
+proved    10*k is divisible by {m} and 10*k + 5 is divisible by {m} for every whole number k
+
+called    if number ends in {d} then it is divisible by {m}
+called    number is divisible by {m} if it ends in {d}
+called    number that ends in {d} is divisible by {m}
+where     {d} 0 to 9
+says      a number that ends in {d} is divisible by {m}
+letters   the number is 10 k + {d}, where k is what stands before the last digit
+proved    10*k + {d} is divisible by {m} for every whole number k
+
+called    (square|square of whole number|square of integer|square of number|square number|perfect square) (never ends|does not end|cannot end|can not end) in {d}
+called    no square (number ends|ends) in {d}
+where     {d} 0 to 9
+says      no square of a whole number ends in {d}
+letters   the last digit is the remainder when divided by 10
+proved    n^2 is not of the form 10k + {d} for every whole number n
+
+called    three-digit number is divisible by {m} if sum of its digits is (divisible by {m}|a multiple of {m})
+called    if sum of digits of three-digit number is divisible by {m} then it is divisible by {m}
+called    if sum of digits of three-digit number is divisible by {m} then the number is divisible by {m}
+says      a three-digit number is divisible by {m} if the sum of its digits is
+letters   the digits are a, b and c, so the number is 100 a + 10 b + c
+proved    if a, b and c are whole numbers and a + b + c is divisible by {m} then 100*a + 10*b + c is divisible by {m}
+
+called    if sum of digits of number is even then (the number|it) is even
+called    number is even if sum of its digits is even
+says      a number is even if the sum of its digits is even
+letters   two digits a and b are enough: the number is 10 a + b
+proved    if a and b are whole numbers and 0 < a and a < 10 and 0 <= b and b < 10 and a + b is even then 10*a + b is even
+
+called    number of form abcabc is divisible by {m}
+called    (six-digit number|number) abcabc is divisible by {m}
+says      a number that is three digits written twice, as in abcabc, is divisible by {m}
+letters   the digits are a, b and c, so the number is 100000 a + 10000 b + 1000 c + 100 a + 10 b + c
+proved    100000*a + 10000*b + 1000*c + 100*a + 10*b + c is divisible by {m} for all whole numbers a, b and c
+
+called    difference (between|of) two-digit number and (its reverse|the number with its digits reversed|the reversed number|its reversal) is divisible by {m}
+says      a two-digit number minus the number with its digits the other way round is divisible by {m}
+letters   the digits are a and b: 10 a + b and 10 b + a
+proved    (10*a + b) - (10*b + a) is divisible by {m} for all whole numbers a and b
+
+called    sum of two-digit number and (its reverse|the number with its digits reversed|the reversed number|its reversal) is divisible by {m}
+says      a two-digit number and the number with its digits the other way round add up to a multiple of {m}
+letters   the digits are a and b: 10 a + b and 10 b + a
+proved    (10*a + b) + (10*b + a) is divisible by {m} for all whole numbers a and b
+
+called    number is divisible by {m} if it is divisible by {p} and (by|) {q}
+called    if number is divisible by {p} and (by|) {q} then it is divisible by {m}
+called    number divisible by {p} and (by|) {q} is divisible by {m}
+says      a number that is divisible by {p} and by {q} is divisible by {m}
+letters   the number is n
+proved    if n is divisible by {p} and n is divisible by {q} then n is divisible by {m}
+
+called    difference of squares of two odd numbers is divisible by {m}
+says      the difference of the squares of two odd numbers is divisible by {m}
+letters   the numbers are 2 a + 1 and 2 b + 1
+proved    (2*a + 1)^2 - (2*b + 1)^2 is divisible by {m} for all whole numbers a and b
+
+called    product of two consecutive even numbers is divisible by {m}
+says      the product of two consecutive even numbers is divisible by {m}
+letters   the numbers are 2 n and 2 n + 2
+proved    2*n*(2*n + 2) is divisible by {m} for every whole number n
+
+called    two equal resistors in parallel have {f} resistance
+called    resistance of two equal resistors in parallel is {f} (as large|as big|as high|resistance of one|that of one|of one of them)
+where     {f} times
+says      two equal resistors side by side have {f} times the resistance of one
+letters   a is one resistor, R both together, U the voltage, J the current through each, L the whole current
+laws      Ohm[U, J, a]; Ohm[U, L, R]; L == 2 J: the same current goes through each of the two; J > 0
+proved    R == {f} a
+
+called    resistance of two resistors in parallel is (smaller|less|lower) than (each of them|either of them|each one|each|both)
+called    two resistors in parallel have (smaller|less|lower) resistance than (each of them|either of them|each one)
+says      two resistors side by side have less resistance than each of them alone
+letters   a and b are the resistors, R both together, U the voltage, J and K the currents through a and b, L the whole current
+laws      Ohm[U, J, a]; Ohm[U, K, b]; Ohm[U, L, R]; L == J + K: what goes into the branches comes out of them; J > 0; K > 0; a > 0; b > 0; so R (a + b) == a b
+proved    a - R == a^2/(a + b)
+proved    b - R == b^2/(a + b)
+note      a^2/(a + b) and b^2/(a + b) are above 0, so R is below a and below b.
+
+called    resistance of two resistors in parallel is (larger|greater|higher|more) than (each of them|either of them|each one|each|both)
+says      two resistors side by side have more resistance than each of them alone
+letters   a and b are the resistors, R both together
+laws      Ohm[U, J, a]; Ohm[U, K, b]; Ohm[U, L, R]; L == J + K: what goes into the branches comes out of them; J > 0; K > 0; a > 0; b > 0; so R (a + b) == a b
+proved    a - R == a^2/(a + b)
+wrong     two resistors of 2 ohm ; together they have 1 ohm. The whole current is the sum of the two, so it is larger, and the resistance is smaller
+
+called    resistance of two resistors in series is R1 + R2
+called    resistances in series add (up|)
+called    resistors in series add (up|)
+says      the resistance of two resistors in a row is a + b
+letters   a and b are the resistors, R both together, J the current through both, V and W the voltages at a and b
+laws      Ohm[V, J, a]; Ohm[W, J, b]; Ohm[U, J, R]; U == V + W: the voltages add up in a row; J > 0
+proved    R == a + b
+
+called    resistance of two resistors in parallel is R1 R2/(R1 + R2)
+called    resistance of two resistors in parallel is R1*R2/(R1 + R2)
+called    resistance of two resistors in parallel is R1*R2/(R1+R2)
+says      the resistance of two resistors side by side is a b/(a + b)
+letters   a and b are the resistors, R both together, U the voltage, J and K the currents through a and b, L the whole current
+laws      Ohm[U, J, a]; Ohm[U, K, b]; Ohm[U, L, R]; L == J + K: what goes into the branches comes out of them; J > 0; a > 0; b > 0
+proved    R == a b/(a + b)
+
+called    power in resistor is {x}
+called    power of resistor is {x}
+called    (heat power|heating power) of resistor is {x}
+says      the power in a resistor is {x}
+letters   U the voltage, J the current, R the resistance, P the power
+laws      Electric[P, U, J]; Ohm[U, J, R]; R > 0
+proved    P == {x}
+
+called    body dropped from height h hits ground (with speed|at|at speed|with the speed) {x}
+called    body that falls from height h has (speed|the speed) {x}
+says      a body that falls from the height h without resistance of the air reaches the ground with the speed {x}
+letters   t the time of the fall, v the speed at the end
+laws      Speeding[v, 0, g, t]; Way[h, 0, v, t]
+proved    v == {x}
+
+called    (in|) perfectly inelastic collision (kinetic energy is lost|loses kinetic energy)
+called    kinetic energy is lost in perfectly inelastic collision
+says      two bodies that stick together after a collision have less energy of motion than before, unless they were equally fast
+letters   m and n the masses, u and v the speeds before, w the speed of both together after it, A the energy before and B after it, p and q the momentum before and after
+laws      Kinetic[C, m, u]; Kinetic[D, n, v]; A == C + D: before the collision; Kinetic[B, m + n, w]; Momentum[p, q]; p == m u + n v: before; q == (m + n) w: they stick together; m > 0; n > 0
+proved    A - B == m n (u - v)^2/(2 (m + n))
+note      What is lost is a square times masses, so it is above 0 unless u = v.
+
+called    heavier (body falls|bodies fall|object falls|objects fall|things fall|thing falls|stone falls|stones fall) faster (than lighter one|than light one|than lighter ones|)
+called    heavy (bodies|objects|things|stones) fall faster than light ones
+says      a heavier body falls faster
+letters   F the weight, m the mass, a the acceleration
+laws      Weight[F, m, g]; Newton2[F, m, a]; m > 0
+proved    a == g
+wrong     1 kg and 10 kg ; both speed up with a = g. The weight is ten times as large, and so is the mass that has to be moved. Only the resistance of the air makes a difference
+
+called    (throwing range|range of throw|range of projectile|range) is (largest|greatest|longest|maximal|a maximum) at (45 degrees|45°|45 deg|an angle of 45 degrees)
+called    you throw farthest at (45 degrees|45°)
+says      without resistance of the air and from level ground, no throw goes farther than the one at 45 degrees
+letters   v the speed at the start, S and C the sine and cosine of the angle, t the time in the air, r the range
+laws      Speeding[-v S, v S, -g, t]; Steady[r, v C, t]; SineCosine[S, C]; g > 0; so t g == 2 v S
+proved    r == v^2/g - v^2 (S - C)^2/g
+note      A square is taken away from v^2/g, and that is never below 0. At 45 degrees sine and cosine are equal, so nothing is taken away: no angle gives more.

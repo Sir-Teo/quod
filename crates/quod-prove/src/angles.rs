@@ -7,7 +7,7 @@ use crate::ways::{angles::{laws, Turns}, Prover};
 use crate::write::{questions, Book, Fact, Writer};
 use crate::{accept, laws::Given, with_conditions, with_numbers, File, Judged, Outcome};
 use quod_expr::Expr;
-use quod_num::Rat;
+use quod_num::{Int, Rat};
 use std::sync::Arc;
 
 /// The numbers that are tried for each letter
@@ -23,6 +23,7 @@ pub(crate) fn settle(s: Statement, asked: bool) -> Judged {
     if s.there { return done(s, Outcome::CannotTell("Whether there is a number with this sine or cosine needs more than the addition formulas.".into())) }
     let (apart, fits) = look(&s);
     if let Some(how) = apart { return done(s, Outcome::Apart(how)) }
+    if let Some(how) = exactly(&s) { return done(s, Outcome::Fails(how)) }
     let mut t = with_conditions(whole(&s));
     let n = t.added;
     t.given[..n].sort_by_key(|c| std::cmp::Reverse(c.say().len()));
@@ -71,6 +72,52 @@ fn look(s: &Statement) -> (Option<String>, bool) {
         return (Some(format!("{how}. Angles are in radians")), true);
     }
     (None, fits)
+}
+/// An angle with a sine and a cosine that are fractions, for which the statement is wrong: sin(x) < 1 for x = pi/2. Rounded
+/// values cannot show this, because the sides are not far apart; here nothing is rounded
+fn exactly(s: &Statement) -> Option<String> {
+    let [x] = &s.letters[..] else { return None };
+    if x.sort != Sort::Real { return None }
+    let r = |a: i64, b: i64| Rat::frac(a, b);
+    // sin(2 x) and cos(4 x) speak of the angle 2 x, which is as free as x
+    let mut unit = 0i64;
+    for e in s.all_claims().flat_map(Claim::formulas) { e.any(&mut |t| { if let (Some("Sin" | "Cos" | "Tan"), [a]) = (t.head_name(), t.args()) { if let Some((n, _)) = linear(a, &x.name) { unit = Int::from(unit).gcd(&Int::from(n)).to_i64().unwrap_or(1); } } false }); }
+    if unit == 0 { return None }
+    let thirds = [(3, 4, 5), (4, 3, 5), (5, 12, 13), (12, 5, 13), (8, 15, 17), (15, 8, 17), (7, 24, 25), (24, 7, 25)];
+    let points = [(0, 1), (1, 0), (0, -1), (-1, 0)].iter().enumerate().map(|(k, (a, b))| (Some(r(k as i64, 2 * unit)), (r(*a, 1), r(*b, 1)))).chain([(1, 1), (1, -1), (-1, 1), (-1, -1)].iter().flat_map(|(p, q)| thirds.iter().map(move |(a, b, d)| (None, (Rat::frac(p * a, *d), Rat::frac(q * b, *d))))));
+    for (place, at) in points {
+        let put = |e: &Expr| e.rebuild(&|_| false, &mut |t| match (t.head_name(), t.args()) {
+            (Some(h @ ("Sin" | "Cos" | "Tan")), [a]) => match turned(a, &x.name, unit, &at) {
+                Some((s, c)) => match h { "Sin" => Expr::rat(s), "Cos" => Expr::rat(c), _ if !c.is_zero() => Expr::rat(&s / &c), _ => t },
+                None => t,
+            },
+            _ => t,
+        });
+        let none = Values::new();
+        let one = Statement { claim: s.claim.map(&put), given: s.given.iter().map(|c| c.map(&put)).collect(), ..s.clone() };
+        if !one.given.iter().all(|c| c.holds(&none) == Some(true)) || one.claim.holds(&none) != Some(false) { continue }
+        let who = match place { Some(p) => format!("For {} = {}", x.name, match (p.num().to_string().as_str(), p.den().to_string().as_str()) { ("0", _) => "0".into(), ("1", "1") => "pi".into(), ("1", d) => format!("pi/{d}"), (n, "1") => format!("{n} pi"), (n, d) => format!("{n} pi/{d}") }), None => { let u = if unit == 1 { x.name.to_string() } else { format!("{unit} {}", x.name) }; format!("There is an angle {u} with sin({u}) = {} and cos({u}) = {}, because the squares of these two add up to 1. For it", at.0, at.1) } };
+        let how = crate::sides(&one.claim, &none).map_or("it does not hold".to_string(), |(a, b)| if a == b { format!("both sides are {a}") } else { format!("the left side is {a} and the right side is {b}") });
+        return Some(format!("{who} {how}"));
+    }
+    None
+}
+/// n and k of an angle n x + k pi/2
+fn linear(a: &Expr, x: &str) -> Option<(i64, i64)> {
+    let a = a.rebuild(&|_| false, &mut |t| if t.is_sym("Pi") { Expr::sym("pp") } else { t });
+    let f = |u: i64, v: i64| value(&a, &[(Arc::from(x), Rat::from(u)), (Arc::from("pp"), Rat::from(v))].into_iter().collect());
+    let (n, k) = (f(1, 0)?, f(0, 2)?);
+    if !f(0, 0)?.is_zero() || f(3, 2) != Some(&(&n * &Rat::from(3)) + &k) || f(1, 4) != Some(&n + &(&k * &Rat::from(2))) || f(2, 0) != Some(&n * &Rat::from(2)) { return None }
+    Some((n.to_i64().filter(|n| n.abs() <= 12)?, k.to_i64()?))
+}
+/// Sine and cosine of n x + k pi/2, for the angle `unit` x with these
+fn turned(a: &Expr, x: &str, unit: i64, (s, c): &(Rat, Rat)) -> Option<(Rat, Rat)> {
+    let (n, k) = linear(a, x)?;
+    let (n, k) = (n / unit, k.rem_euclid(4));
+    let add = |a: &(Rat, Rat), b: &(Rat, Rat)| (&(&a.0 * &b.1) + &(&a.1 * &b.0), &(&a.1 * &b.1) - &(&a.0 * &b.0));
+    let one = (if n < 0 { -s } else { s.clone() }, c.clone());
+    let start = [(0, 1), (1, 0), (0, -1), (-1, 0)][k as usize];
+    Some((0..n.abs()).fold((Rat::from(start.0), Rat::from(start.1)), |p, _| add(&p, &one)))
 }
 /// The part of a claim that fails there
 fn failing<'a>(c: &'a Claim, at: &Values) -> Option<&'a Claim> {
@@ -122,8 +169,9 @@ fn follows(s: &Statement, only: bool) -> Option<Option<(Vec<Given>, File)>> {
     let values: Vec<(Arc<str>, Term)> = at.into_iter().filter(|(x, _)| need.iter().any(|k| laws[*k].0.has(&name(x)))).collect();
     let holds: Vec<Fact> = need.iter().map(|k| Prover::new(&mut w).solve(&values.iter().fold(laws[*k].0.clone(), |t, (x, v)| t.put(x, v)))).collect::<Option<_>>()?;
     let given: Vec<(Term, String)> = need.iter().map(|k| (laws[*k].0.clone(), laws[*k].1.to_string())).collect();
+    let roots: Vec<(String, String)> = l.roots.iter().map(|r| (r.name.to_string(), say(&r.of))).collect();
     let words = |t: &str| [(&sine, "sin("), (&cosine, "cos(")].iter().fold(t.to_string(), |t, (f, w)| f.as_name().map_or(t.clone(), |f| t.replace(&format!("{f}["), w))).replace(']', ")");
-    let mut notes: Vec<String> = notes.iter().map(|n| words(n)).collect();
+    let mut notes: Vec<String> = notes.iter().map(|n| crate::with_names(&words(n), &roots)).collect();
     if s.has("Tan") { notes.insert(0, "tan(x) means sin(x)/cos(x).".into()); }
     let example = (holds, values);
     let used: Vec<Arc<str>> = free.iter().filter(|x| e.has(&name(x))).cloned().collect();

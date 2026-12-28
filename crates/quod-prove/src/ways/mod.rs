@@ -13,6 +13,7 @@ mod irrational;
 mod limits;
 mod remainders;
 pub(crate) mod signs;
+mod tight;
 mod witness;
 use crate::logic::*;
 use crate::term::*;
@@ -220,7 +221,7 @@ impl<'a, 'b> Prover<'a, 'b> {
                 let (s, t) = (s.clone(), t.clone());
                 if t == number(0) { return self.nonzero(&s) }
                 // a, b different: one of them is larger, or a - b is not 0
-                if let Some(f) = self.no_multiple(goal) { return Some(f) }
+                if let Some(f) = self.no_multiple(goal).or_else(|| self.no_remainder(goal)) { return Some(f) }
                 let f = self.nonzero(&minus(&s, &t))?;
                 return self.refuse(&p, |me, h| { let z = me.w.lemma("subZero", &[&s, &t], &[h]); Some(me.w.clash(&z, &f, &name("False"))) });
             }
@@ -235,7 +236,7 @@ impl<'a, 'b> Prover<'a, 'b> {
         }
         if let Some([s, t]) = goal.of("<=") {
             let (s, t) = (s.clone(), t.clone());
-            let f = self.sure_nn(&minus(&t, &s))?;
+            let f = self.sure_nn(&minus(&t, &s)).or_else(|| self.tight(&minus(&t, &s), 2))?;
             return Some(if s == number(0) { self.w.recast("0<=", &f, &t) } else { self.w.lemma("leMake", &[&s, &t], &[&f]) });
         }
         if goal.of::<2>("|").is_some() { return self.one_of(goal) }

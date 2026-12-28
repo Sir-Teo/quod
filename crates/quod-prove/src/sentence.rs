@@ -746,7 +746,7 @@ impl Reader {
         Ok(if v.len() == 1 { v.remove(0) } else { Claim::And(v) })
     }
     fn is_a(&mut self, s: &str, never: bool, what: &str) -> Got<Claim> {
-        let num = |t: &str| t.trim().parse::<i64>().ok().filter(|n| (1..1000).contains(n)).ok_or(Stop::No);
+        let num = |t: &str| t.trim().parse::<i64>().ok().filter(|n| (1..10_000).contains(n)).ok_or(Stop::No);
         for (w, r) in [("greater than or equal to ", Rel::Ge), ("less than or equal to ", Rel::Le), ("above ", Rel::Gt), ("greater than ", Rel::Gt), ("larger than ", Rel::Gt), ("bigger than ", Rel::Gt), ("below ", Rel::Lt), ("less than ", Rel::Lt), ("smaller than ", Rel::Lt), ("at least ", Rel::Ge), ("at most ", Rel::Le)] {
             if let Some(t) = strip(what, w).filter(|_| !never) { return Ok(Claim::Rel(r, self.about(s)?, self.formula(&t)?)) }
         }

@@ -10,7 +10,9 @@ pub mod functions;
 mod geometry;
 pub mod groups;
 mod irrational;
+mod known;
 mod boxes;
+mod complex;
 pub mod laws;
 pub mod lean;
 pub mod logic;
@@ -100,7 +102,7 @@ pub enum Read {
 }
 /// None if the text is no statement
 pub fn read(text: &str) -> Option<Read> {
-    if let Some(j) = laws::judge(text).or_else(|| sets::judge(text)).or_else(|| functions::judge(text)).or_else(|| points::judge(text)).or_else(|| limits::judge(text)).or_else(|| recursion::judge(text)).or_else(|| geometry::judge(text)).or_else(|| groups::judge(text)).or_else(|| irrational::judge(text)).or_else(|| boxes::judge(text)) { return Some(Read::Done(j)) }
+    if let Some(j) = laws::judge(text).or_else(|| sets::judge(text)).or_else(|| functions::judge(text)).or_else(|| points::judge(text)).or_else(|| limits::judge(text)).or_else(|| recursion::judge(text)).or_else(|| geometry::judge(text)).or_else(|| groups::judge(text)).or_else(|| irrational::judge(text)).or_else(|| boxes::judge(text)).or_else(|| complex::judge(text)).or_else(|| known::judge(text)) { return Some(Read::Done(j)) }
     let done = |asked, outcome| Some(Read::Done(Judged { reading: String::new(), statement: None, asked, outcome }));
     let said = |outcome| Some(Read::Done(Judged { reading: text.trim().into(), statement: None, asked: true, outcome }));
     match sentence::read(text)? {
@@ -248,7 +250,7 @@ fn there(s: &Statement) -> Outcome {
     }
 }
 /// The file for a number that is there
-fn shown(s: &Statement, v: &Values) -> Option<File> {
+pub(crate) fn shown(s: &Statement, v: &Values) -> Option<File> {
     let l = s.lower(false)?;
     let e = l.whole(s);
     let mut w = Writer::new(Book::shared(), l.letters.clone())?;

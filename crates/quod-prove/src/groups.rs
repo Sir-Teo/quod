@@ -103,6 +103,8 @@ fn read(text: &str) -> Option<(Got, bool)> {
     // Every question of the program comes by here
     if t.len() > 200 || !t.contains("group") { return None }
     let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
+    // `if b a = c a in a group then b = c`
+    let t = match t.split_once(" in a group") { Some((a, b)) if !b.starts_with([' ', '.']) || b.starts_with(" then ") => format!("in a group {a}{b}"), _ => t };
     let (mut asked, mut t) = (false, t);
     for w in ["prove that ", "prove ", "show that ", "is it true that ", "verify that ", "proof that ", "true or false: ", "is ", "does "] { if let Some(r) = t.strip_prefix(w) { (asked, t) = (true, r.into()); break } }
     let mut c = Claim::default();
@@ -174,6 +176,10 @@ fn say(w: &Word) -> String {
         let (t, minus) = match &p { One => ("e".to_string(), false), Letter(c) => (c.to_string(), false), Inverse(a) => (if matches!(**a, Letter(_)) { say(a) } else { format!("({})", say(a)) }, true), Times(..) => (say(&p), false) };
         match out.last_mut() { Some(l) if l.0 == t && l.2 == minus && t != "e" => l.1 += 1, _ => out.push((t, 1, minus)) }
     }
+    // a b a b is (a b)^2
+    for p in (2..=out.len() / 2).filter(|p| out.len() % p == 0) {
+        if out.chunks(p).all(|c| *c == out[..p]) { let part: Vec<Word> = { let mut v = vec![]; flat(w, &mut v); let n = v.len() / (out.len() / p); v.truncate(n); v }; return format!("({})^{}", say(&product(part)), out.len() / p) }
+    }
     out.iter().map(|(t, n, minus)| match (n, minus) { (1, false) => t.clone(), (n, false) => format!("{t}^{n}"), (n, true) => format!("{t}^-{n}") }).collect::<Vec<_>>().join(" ")
 }
 fn told(e: &Equation) -> String { format!("{} = {}", say(&e.0), say(&e.1)) }
@@ -213,7 +219,7 @@ fn way(from: &Row, to: &Row, known: &[Known]) -> Option<Vec<Step>> {
             let r = if minus { back(&r.row) } else { r.row.clone() };
             for j in 0..r.len() {
                 let t = join_(&r[j..], &r[..j]);
-                if t.len() == r.len() && !turns.iter().any(|x| x.0 == t) { turns.push((t, r[..j].to_vec(), k, minus)); }
+                if !t.is_empty() && !turns.iter().any(|x| x.0 == t) { turns.push((t, r[..j].to_vec(), k, minus)); }
             }
         }
     }
@@ -382,9 +388,9 @@ fn written(about: &str, all_: &[char], given: &[Term], then: &Term, notes: Vec<S
 /// That such a group is there: 0 alone, with + for the product
 fn trivial(w: &mut Writer, q: &Term) -> Try {
     if let Some((x, p)) = q.binds("some") {
-        let at: Term = match &*x { "G" => fun("ud", &zero(&name("ud"))), "m" => name("+"), "v" => fun("ud", &neg(&name("ud"))), _ => number(0) };
+        let at: Term = match &*x { "G" | "H" | "K" => fun("ud", &zero(&name("ud"))), "m" => name("+"), "v" => fun("ud", &neg(&name("ud"))), _ => number(0) };
         let f = trivial(w, &p.put(&x, &at))?;
-        return Some(match &*x { "G" => w.there_is_set(&x, &p, &at, &f), "v" => w.there_is_function(&x, &p, &at, &f), "m" => w.there_is_kind(&x, &p, &at, &f, "(-> num (-> num num))", ["S", "T", "R"]), _ => w.there_is(&x, &p, &at, &f) });
+        return Some(match &*x { "G" | "H" | "K" => w.there_is_set(&x, &p, &at, &f), "v" => w.there_is_function(&x, &p, &at, &f), "m" => w.there_is_kind(&x, &p, &at, &f, "(-> num (-> num num))", ["S", "T", "R"]), _ => w.there_is(&x, &p, &at, &f) });
     }
     if let Some([a, b]) = q.of("&") { let (a, b) = (a.clone(), b.clone()); let (a, b) = (trivial(w, &a)?, trivial(w, &b)?); return Some(w.both(&a, &b)) }
     crate::Prover::new(w).solve(q)
@@ -558,7 +564,8 @@ fn meet() -> Option<File> {
     for g in rules.iter().rev() { c = w.rule_im(&g.says, &c); }
     for x in ["v", "e", "m", "G"] { c = w.rule_ge(x, &c); }
     let notes = ["Call the subgroups H and K. An element is in the intersection if it is in both.", "e is in H and in K.", "If x and y are in both, then x y is in H, because H is a subgroup, and in K for the same reason.", "In the same way x^-1 is in H and in K. So the intersection has all that a subgroup needs."];
-    accept(&w, "the intersection of two subgroups is a subgroup", &[], &[], &c, None, None, None, notes.map(String::from).to_vec())
+    let can = questions(&c.says).1.and_then(|q| trivial(&mut w, &q));
+    accept(&w, "the intersection of two subgroups is a subgroup", &[], &[], &c, None, can.as_ref(), None, notes.map(String::from).to_vec())
 }
 
 /// None if this is no statement about every group

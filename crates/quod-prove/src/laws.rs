@@ -182,7 +182,7 @@ pub fn judge(text: &str) -> Option<Judged> {
         None => (vec![], t.to_string()),
     };
     let low = rest.to_ascii_lowercase();
-    let mut j = match work(&rest).or_else(|| falling(&low)).or_else(|| stopping(&low)).or_else(|| twice(&low)) { Some(j) => j, None if laws.is_empty() => return None, None => formula(&laws, &rest)? };
+    let mut j = match work(&rest).or_else(|| falling(&low)).or_else(|| stopping(&low)).or_else(|| twice(&low)) { Some(j) => j, None if laws.is_empty() => return None, None => formula(&laws, &rest).or_else(|| crate::known::judge(&rest))? };
     // "By friction: ..." must not stand above something that has nothing to do with friction
     if let Outcome::Follows(given, _) | Outcome::DoesNotFollow { given, .. } = &j.outcome {
         for l in laws.iter().filter(|l| given.iter().all(|g| g.name != l.name)) { j.reading += &format!(". Not needed for it: {}", l.name); }
@@ -282,7 +282,9 @@ fn without_units(t: &str) -> (String, bool) {
 }
 /// `by Newton's second law: a = F/m`
 fn formula(laws: &[&Law], t: &str) -> Option<Judged> {
-    let (t, in_si) = without_units(t);
+    // In I = U/R the I is the current; the law calls it J, because I is the imaginary unit for the reader of formulas
+    let t = if laws.iter().any(|l| l.letters.iter().any(|x| x == "J")) { t.split(' ').map(|w| if w == "I" { "J" } else { w }).collect::<Vec<_>>().join(" ") } else { t.to_string() };
+    let (t, in_si) = without_units(&t);
     let s = match sentence::read(&t) { Some(sentence::Reading::Claim(s, _)) => s, Some(sentence::Reading::Unread(w, _)) => return judged(String::new(), Outcome::Unread(w)), _ => return None };
     if s.letters.iter().any(|l| l.sort != Sort::Real) { return None }
     let mut given: Vec<Claim> = laws.iter().map(|l| l.claim()).chain(s.given.iter().cloned()).collect();

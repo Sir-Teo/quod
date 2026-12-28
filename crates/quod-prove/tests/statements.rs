@@ -119,7 +119,7 @@ fn the_lemmas_are_what_the_program_writes() {
 /// A law is only as good as its wording. When a person has compared one with its source, the name and the day go into laws.txt
 #[test]
 fn the_laws_say_who_has_read_them() {
-    assert_eq!(laws::book().len(), 26);
+    assert_eq!(laws::book().len(), 29);
     for l in laws::book() {
         assert!(["law", "definition", "model"].contains(&l.kind.as_str()) && [&l.says, &l.holds, &l.source, &l.read_by].iter().all(|t| !t.is_empty()) && l.revision > 0, "{}", l.name);
     }

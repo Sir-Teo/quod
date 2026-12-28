@@ -198,6 +198,34 @@ impl Prover<'_, '_> {
             Some(me.w.lemma("wholeNone", &[&x, &by, &dd], &[&wx, &e?, &a, &b]))
         })
     }
+    /// s = t cannot be for whole numbers, because s - t is never divisible by some m: x^2 + y^2 = 3 leaves 1, 2 or 3 of 4
+    pub fn no_remainder(&mut self, goal: &Term) -> Try {
+        let [p] = goal.of("~")?;
+        let [s, t] = p.of("=")?;
+        let (p, d) = (p.clone(), minus(s, t));
+        let mut a = Atoms::default();
+        let all = a.poly(&d).filter(whole_poly)?;
+        if a.0.is_empty() || a.0.len() > 3 || a.0.iter().any(|x| x.as_name().is_none()) { return None }
+        // A square leaves few remainders of these
+        for m in [4i64, 3, 5, 7, 8, 9, 11, 13, 16].into_iter().filter(|m| m.pow(a.0.len() as u32) <= 150) {
+            let terms: Vec<(&[u32], i64)> = all.terms().map(|(e, c)| Some((&e[..], c.num().div_floor(&Int::from(m)).1.to_i64()?))).collect::<Option<_>>()?;
+            let hit = |c: i64| terms.iter().map(|(e, k)| e.iter().enumerate().fold(*k, |v, (j, n)| (0..*n).fold(v, |v, _| v * (c / m.pow(j as u32) % m) % m))).sum::<i64>() % m == 0;
+            if (0..m.pow(a.0.len() as u32)).any(hit) { continue }
+            let (k, dd) = (name("xd"), a.term(&all));
+            let body = |t: &Term| and(&call("whole", &[&k]), &eq(t, &times(&number(m), &k)));
+            let Some(never) = self.remainders(&not(&some("xd", &body(&dd)))) else { continue };
+            self.notes.insert(0, format!("If the sides were equal, {} would be 0, and 0 is divisible by {m}. But it is never divisible by {m}:", say(&dd)));
+            return self.refuse(&p, |me, h| {
+                me.know(h);
+                let e = me.equal(&dd, &times(&number(m), &number(0)))?;
+                let w = me.known(|w, k| w.whole(&number(0), k))?;
+                let f = me.w.both(&w, &e);
+                let f = me.w.there_is("xd", &body(&dd), &number(0), &f);
+                Some(me.w.clash(&f, &never, &name("False")))
+            });
+        }
+        None
+    }
     /// s = t cannot be for whole numbers: by K = d with 0 < d < by, as in 4 a + 6 b = 1
     pub fn no_multiple(&mut self, goal: &Term) -> Try {
         let [p] = goal.of("~")?;
