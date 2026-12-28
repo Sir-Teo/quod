@@ -195,15 +195,19 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool
     if let Some(m) = quod_ask::never(text) {
         return (Asked::done(Page { problem: Some(Problem { message: m.into(), word: None, nearest: vec![] }), ..Page::of(text) }), By::Before);
     }
+    // Which number is which has to be asked back
+    if let Some(m) = quod_ask::unsaid(text) {
+        return (Asked::done(Page { problem: Some(Problem { message: m, word: None, nearest: vec![] }), ..Page::of(text) }), By::Before);
+    }
     // What would be read, but not as it is meant
-    let turned = quod_ask::turned(text);
+    let turned = quod_ask::turned(text).map(|(q, n)| { let left = quod_ask::left(&q); (q, n.into_iter().chain(left).collect::<Vec<_>>()) });
     let (mut a, mut by) = first(s, turned.as_ref().map_or(text, |t| &t.0), cx, brain);
     // What was said in other words may itself be a thing that is said in other words
     if a.page.problem.as_ref().is_some_and(|p| unread(&p.message)) {
         if let Some((q, more)) = turned.as_ref().and_then(|t| quod_ask::turned(&t.0)) {
             let mut x = first(s, &q, cx, brain);
             if x.0.page.problem.is_none() {
-                more.into_iter().for_each(|n| x.0.page.reading.conventions.push(n));
+                more.into_iter().chain(quod_ask::left(&q)).for_each(|n| x.0.page.reading.conventions.push(n));
                 (a, by) = x;
             }
         }
@@ -265,6 +269,7 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool
             *c = c.replace(&word.to_string(), day);
         }
     }
+    quod_ask::honest(&mut a.page);
     (a, by)
 }
 /// The last wordings to try. A refusal with a reason of its own, as "every country has other rules for the tax on an income", is an
@@ -278,7 +283,7 @@ fn later(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> Option<
         }
         x.0.page.query = text.trim().into();
         let own = &mut x.0.page.reading.conventions;
-        said.into_iter().chain(turned.and_then(|t| t.1)).for_each(|n| if !own.contains(&n) { own.push(n) });
+        said.into_iter().chain(quod_ask::left(&q)).chain(turned.into_iter().flat_map(|(t, n)| { let left = quod_ask::left(&t); n.into_iter().chain(left) })).for_each(|n| if !own.contains(&n) { own.push(n) });
         Some(x)
     })
 }
@@ -296,7 +301,11 @@ fn second(text: &str, p: &Page) -> Option<Link> {
     }
 }
 fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
-    tried(s, text, cx, brain, true)
+    let (a, by) = tried(s, text, cx, brain, true);
+    // "arcsin(1/2) in degrees" is no product of three things
+    let Some(word) = quod_ask::lettered(text, &a.page) else { return (a, by) };
+    let why = Problem { message: format!("The word \"{word}\" was not understood in this question."), word: Some(word), nearest: vec![] };
+    (nearby(s, text, Asked::done(Page { problem: Some(why), ..Page::of(text) }), cx, brain), By::Before)
 }
 /// Without `near` a refusal is left as it is. Where only an answer counts, a search for questions like it would take away one word
 /// after the other again and again, which took minutes for a sentence of a dozen words.
@@ -382,10 +391,13 @@ fn reworded(s: &System, text: &str, ask: &dyn Fn(&str) -> page::Page, cx: &Conte
     quod_ask::others(text).iter().find_map(|t| {
         let p = ask(t);
         if answered(&p) {
-            return Some((Asked::done(Page { query: text.trim().into(), ..with_files(s, &p, show(s, &p)) }), By::Areas));
+            let mut page = Page { query: text.trim().into(), ..with_files(s, &p, show(s, &p)) };
+            page.reading.conventions.extend(quod_ask::left(t));
+            return Some((Asked::done(page), By::Areas));
         }
         let mut old = quod_ask::understood(t, cx, brain).filter(|a| a.page.answer.as_ref().is_some_and(|a| !a.lines.is_empty()))?;
         old.page.query = text.trim().into();
+        old.page.reading.conventions.extend(quod_ask::left(t));
         Some((old, By::Before))
     })
 }

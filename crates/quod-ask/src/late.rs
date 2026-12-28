@@ -254,6 +254,7 @@ pub fn late(t: &str) -> Vec<Said> {
         let short = |c: &[&str]| p.split(' ').filter(|x| x.contains(['#', '*'])).zip(c).all(|(x, v)| !x.contains('#') || v.split(' ').count() < 5 && !v.starts_with(char::is_alphabetic));
         for c in fits(t, p).into_iter().filter(|c| short(c) && (!named || c.iter().all(|x| thing(x)))).take(3) {
             let fill = |s: &str| c.iter().enumerate().fold(s.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_matches(|c| matches!(c, ',' | '"' | '\u{201c}' | '\u{201d}')).trim_end_matches('.'))).replace("$0", t);
+            crate::roles::leave(&fill(to), &crate::said::unused(&format!("{to} {note}"), &c));
             out.push((fill(to), (!note.is_empty()).then(|| fill(note))));
         }
     }

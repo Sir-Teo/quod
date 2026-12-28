@@ -499,7 +499,9 @@ pub fn respell(t: &str) -> Option<(String, Vec<(String, String)>)> {
 /// around it says which was meant. A letter too many, one that is missing and two that changed places are slips all the same.
 pub fn doubtful(t: &str, fixed: &[(String, String)]) -> bool {
     let alone = t.split_whitespace().count() == 1;
-    fixed.iter().any(|(w, m)| {
+    // "weighted" is a word of its own, and no slip of "weight"
+    let ends = |a: &str, b: &str| a.to_lowercase().strip_prefix(&b.to_lowercase()).is_some_and(|e| matches!(e, "ed" | "ing" | "er" | "est" | "less" | "ful" | "ly" | "al" | "ive" | "ion" | "ish" | "ity" | "ment" | "ness" | "d" | "r"));
+    fixed.iter().any(|(w, m)| ends(w, m) || ends(m, w) || {
         let mut letters = [w.to_lowercase().into_bytes(), m.to_lowercase().into_bytes()];
         letters.iter_mut().for_each(|v| v.sort_unstable());
         w.len() == m.len() && w.len() < if alone { 6 } else { 5 } && letters[0] != letters[1]

@@ -42,6 +42,8 @@ mod plainly;
 mod plots;
 mod rates;
 mod read;
+mod roles;
+pub use roles::{honest, left, lettered, unsaid};
 mod said;
 pub use said::{braces, claimed, hint, never, off};
 mod school;

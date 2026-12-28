@@ -894,7 +894,13 @@ pub fn hint(t: &str) -> Option<&'static str> {
     HINTS.iter().find(|(p, _)| !fits(t, p).is_empty()).map(|h| h.1)
 }
 fn filled(to: &str, c: &[&str]) -> String {
-    c.iter().enumerate().fold(to.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_end_matches(['.', ',']))).replace("%%", "%")
+    let q = c.iter().enumerate().fold(to.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_end_matches(['.', ',']))).replace("%%", "%");
+    crate::roles::leave(&q, &unused(to, c));
+    q
+}
+/// What a pattern took from a sentence and has no place for in the question.
+pub(crate) fn unused<'a>(to: &str, c: &[&'a str]) -> Vec<&'a str> {
+    c.iter().enumerate().filter(|(k, x)| !x.is_empty() && !to.contains("$0") && !to.contains(&format!("${}", k + 1))).map(|x| *x.1).collect()
 }
 /// "the film casablanca" and "imagine song": the title and nothing asked about it.
 fn work(t: &str) -> Option<String> {
