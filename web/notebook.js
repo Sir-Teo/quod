@@ -120,7 +120,29 @@ function send(bytes, f) {
 }
 // Most commands answer with the cells that changed; they are kept until the next drawing.
 const news = new Map();
+/** What was typed and the core has not heard yet. A long notebook takes the core longer than a key may take, so it hears of a
+    text once the keys rest, and before anything else that depends on the document. */
+let unheard = null, resting = 0;
+const TEXT_ONLY = ['look', 'complete', 'boxes', 'builtins'];
+function hear() {
+  if (!unheard) return;
+  const u = unheard;
+  unheard = null;
+  clearTimeout(resting);
+  edit({ op: 'source', id: u.id, text: u.text });
+  if (u.word) seal();
+}
+function write(c, text, word) {
+  if (unheard && unheard.id !== c.data.id) hear();
+  unheard = { id: c.data.id, text, word: word || !!unheard?.word };
+  c.data.source = text;
+  paint(c);
+  store();
+  clearTimeout(resting);
+  resting = setTimeout(hear, 220);
+}
 function core(cmd) {
+  if (unheard && !TEXT_ONLY.includes(cmd.do)) hear();
   const r = JSON.parse(send(enc.encode(JSON.stringify(cmd)), 'nb_call'));
   if (r.order) for (const c of r.cells) news.set(c.id, c);
   return r;
@@ -240,12 +262,19 @@ async function pump() {
   }
 }
 const say = t => { $('#say').textContent = t; };
-function run(ids, follow = true) { seal(); core({ do: 'run', ids, follow }); tell = ids[ids.length - 1]; pump(); }
+/** The cells say at once that they run; the core and the engine begin after the picture of that. */
+function start(ids, go) {
+  const on = ids.map(id => cells.get(id)).filter(c => c?.node && runs(c.data));
+  on.forEach((c, k) => { c.node.classList.remove('stale'); c.node.classList.add(k ? 'queued' : 'running'); });
+  let gone = false;
+  const f = () => { if (gone) return; gone = true; seal(); go(); on.forEach(c => { if (cells.get(c.data.id) === c) patch(c); }); pump(); };
+  requestAnimationFrame(() => setTimeout(f, 0));
+  setTimeout(f, 60); // a page in the background has no pictures
+}
+function run(ids, follow = true) { start(ids, () => { core({ do: 'run', ids, follow }); tell = ids[ids.length - 1]; }); }
 function runAll(force) {
-  seal();
   const ids = force && S.mode === 'reactive' ? S.order.filter(id => runs(cells.get(id).data)) : null;
-  if (ids) core({ do: 'run', ids, follow: true }); else core({ do: 'runall' });
-  pump();
+  start(ids || [], () => core(ids ? { do: 'run', ids, follow: true } : { do: 'runall' }));
 }
 const runs = c => ['code', 'ask', 'slider'].includes(c.kind);
 
@@ -332,11 +361,16 @@ function draw(s = core({ do: 'state' })) {
   $('#redo').disabled = !S.redo;
   dock();
 }
-const GAP = [['Code', 'code'], ['Text', 'text'], ['Heading', 'heading', 2], ['Ask in words', 'ask'], ['Slider', 'slider'], ['Proof', 'proof']];
+const GAP = [['Code', 'code'], ['Text', 'text'], ['Heading', 'heading', 2], ['Question', 'ask'], ['Slider', 'slider'], ['Proof', 'proof']];
 function gap(at) {
   const g = el('div', { className: 'gap', tabIndex: -1, ariaLabel: 'Between two cells. Type to add a code cell, or choose a kind.' });
   g.setAttribute('role', 'group');
-  g.append(...GAP.map(([t, k, l]) => el('button', { type: 'button', textContent: t, onclick: () => addCell(at(), k, l) })));
+  g.dress = () => {
+    if (g.firstChild) return;
+    const plus = el('button', { type: 'button', className: 'plus', title: 'Add a cell here', ariaLabel: 'Add a cell here', onclick: e => { mark1(g, true); (e.detail ? g : plus.nextSibling).focus({ preventScroll: true }); } });
+    plus.append(icon('plus'));
+    g.append(plus, ...GAP.map(([t, k, l]) => el('button', { type: 'button', textContent: t, onclick: () => addCell(at(), k, l) })));
+  };
   g.addEventListener('focus', () => { mark1(g, true); });
   g.addEventListener('focusout', e => { if (!g.contains(e.relatedTarget)) mark1(g, false); });
   g.addEventListener('keydown', e => gapKey(e, at()));
@@ -354,14 +388,44 @@ function toProof(id) {
   edit({ op: 'attr', id, name: 'look', value: 'proof' });
   focusCell(id, 'end');
 }
-function mark1(g, on) { document.querySelectorAll('.gap.on').forEach(x => x.classList.remove('on')); g.classList.toggle('on', on); }
+function mark1(g, on) { g.dress(); document.querySelectorAll('.gap.on').forEach(x => x.classList.remove('on')); g.classList.toggle('on', on); }
 function make(c) {
   const id = c.data.id;
   c.node = el('section', { className: 'cell', tabIndex: -1, data: { id } });
   c.gap = gap(() => index(id));
   c.body = el('div', { className: 'body' });
-  c.node.append(c.gap, c.body);
+  // One bracket for a cell; those of its sections are drawn beside it while it is in use, see rails()
+  const take = e => pick([id], e.shiftKey || TOUCH && picked.length > 0);
+  c.node.append(c.gap, c.body, el('button', { type: 'button', className: 'br', tabIndex: -1, title: 'Select this cell', ariaLabel: 'Select this cell', onmousedown: e => { e.preventDefault(); take(e); }, onclick: e => { if (!e.detail) take(e); } }));
 }
+/** The buttons of a cell and of the places around it are made when it is first used or pointed at: a long notebook has
+    thousands of them, and one is seen at a time. */
+function dress(n) {
+  if (n === tail) return;
+  const c = cells.get(n.dataset.id), at = n.nextElementSibling;
+  if (!c) return;
+  c.gap.dress();
+  if (at && !at.classList.contains('closed-in')) at.querySelector('.gap').dress();
+  if (!c.acts.firstChild) c.acts.append(...acts(c));
+}
+/** What can be done with a cell, beside it. */
+function acts(c) {
+  const id = c.data.id, still = b => { b.addEventListener('pointerdown', e => e.preventDefault()); b.addEventListener('mousedown', e => e.preventDefault()); return b; }; // the caret stays
+  const play = runs(c.data) && c.data.kind !== 'slider' && still(el('button', { type: 'button', className: 'icon run', title: 'Run this cell (Shift+Enter)', ariaLabel: 'Run this cell', onclick: () => { if (/running|queued/.test(c.node.className)) stop(); else { go(c); if (TOUCH) document.activeElement.blur(); } } }));
+  if (play) play.append(icon('run'), icon('halt'));
+  const more = still(el('button', { type: 'button', className: 'icon dots', title: 'More for this cell', ariaLabel: 'More for this cell', onclick: () => cellMenu(more, cells.get(id)) }));
+  more.setAttribute('aria-haspopup', 'menu');
+  more.append(dots());
+  return play ? [play, more] : [more];
+}
+/** Runs one cell as it is asked for by hand. */
+function go(c) {
+  popdown();
+  // A statement alone would be answered with the machine's own proof
+  if (isProof(c.data) && c.area && !c.data.source.includes('\n')) rewrite(c.data.id, `${c.data.source}\n`);
+  if (runs(c.data)) run([c.data.id]);
+}
+const dots = () => el('i', { className: 'more', ariaHidden: 'true' });
 const cls = c => `cell ${c.kind === 'code' || c.kind === 'ask' || c.kind === 'slider' || c.kind === 'heading' ? c.kind : 'text'}${c.kind === 'heading' ? ` l${c.level}` : ''} ${c.status}${c.kind === 'code' && !c.answers.length ? ' plain' : ''}`;
 function patch(c) {
   const d = c.data, look = d.kind === 'code' && d.attrs.look === 'formula';
@@ -376,7 +440,7 @@ function patch(c) {
   if (c.area && c.area.value !== d.source) { c.area.value = d.source; growAll([c.area]); }
   if (c.fx && c.fx.text !== d.source) c.fx.set(d.source);
   if (runs(d)) {
-    if (c.tag) c.tag.textContent = d.label ? `In[${d.label}]${d.kind === 'ask' ? '' : ':='}` : '';
+    if (c.tag) c.tag.textContent = d.label ? `In[${d.label}]` : '';
     paint(c);
     const knobs = d.kind === 'slider' || d.controls.length ? d.controls : [];
     drawKnobs(c, knobs);
@@ -389,14 +453,15 @@ function patch(c) {
     if (c.key !== key) { c.key = key; drawAnswers(c); }
   }
 }
+const writing = c => document.activeElement === (c.fx ? c.fx.trap : c.area);
 const typing = c => c.node.contains(document.activeElement) && document.activeElement !== c.node;
 function complain(id, t) { const c = cells.get(id); if (c) { c.complaint = t; patch(c); } }
 function build(c, look) {
   const d = c.data;
   c.body.replaceChildren();
   c.area = c.fx = c.hl = c.tag = null;
+  c.acts = el('div', { className: 'acts' });
   c.key = '';
-  const bracket = title => el('span', { className: 'br', title, onmousedown: e => { e.preventDefault(); pick([d.id], e.shiftKey); } });
   const area = holder => {
     const names = { code: 'Code', ask: 'Question in words', slider: 'Slider', heading: 'Heading' };
     const a = el('textarea', { rows: 1, spellcheck: !runs(d), autocapitalize: 'off', autocomplete: 'off', placeholder: holder || '', ariaLabel: isProof(d) ? 'Proof, line by line: the statement, then one step on each line' : names[d.kind] || 'Text' });
@@ -416,8 +481,7 @@ function build(c, look) {
     c.ed = el('div', { className: 'ed', hidden: true }, c.area);
     c.area.addEventListener('blur', () => { c.ed.hidden = true; c.show.hidden = false; });
     c.fold = d.kind === 'heading' ? el('button', { className: 'fold', type: 'button', onclick: () => fold(d.id) }) : null;
-    c.body.append(c.fold || '', c.show, c.ed);
-    c.body.prepend(bracket('Select this cell'));
+    c.body.append(c.fold || '', c.show, c.ed, c.acts);
     return;
   }
   c.said = el('p', { className: 'said', hidden: true });
@@ -434,16 +498,18 @@ function build(c, look) {
     c.ed = el('div', { className: 'ed' }, d.kind === 'code' ? c.hl : '', c.area);
   }
   if (d.kind === 'slider') {
-    c.body.append(c.tag, c.knobs, c.ed, c.said, bracket('Select this cell'));
+    c.body.append(c.tag, c.knobs, c.ed, c.said, c.acts);
     return;
   }
-  c.body.append(el('div', { className: 'part in' }, c.tag, c.ed, c.said, bracket('Select this cell')), c.knobs, c.out, bracket('Select this cell'));
+  c.body.append(el('div', { className: 'part in' }, c.tag, el('div', { className: 'box' }, c.ed, c.acts), c.said), c.knobs, c.out);
 }
 const later = f => setTimeout(f, 0);
-function grow(a) { a.style.height = 'auto'; a.style.height = a.scrollHeight + 'px'; }
+const GROWS = CSS.supports('field-sizing', 'content'); // the browser does it, and only for what is on the screen
+function grow(a) { if (GROWS) return; a.style.height = 'auto'; a.style.height = a.scrollHeight + 'px'; }
 // Many at once: every measurement after a change lays out the whole page again
 let ungrown = new Set();
 function growAll(as) {
+  if (GROWS) return;
   if (!ungrown.size) queueMicrotask(() => {
     const all = [...ungrown];
     ungrown = new Set();
@@ -464,23 +530,15 @@ function group() {
     if (d.kind === 'heading') { const g = { id, level: d.level, from: k, to: k, shut: d.attrs.closed === 'yes' }; open.push(g); spans.push(g); }
     for (const g of open) g.to = k;
   });
-  const depth = Math.max(0, ...spans.map(g => g.depth = spans.filter(h => h.from < g.from && h.to >= g.from).length + 1));
   const key = JSON.stringify([S.order, spans]);
   if (key === group.key) return;
   group.key = key;
-  document.documentElement.style.setProperty('--groups', depth);
+  for (const g of spans) g.depth = spans.filter(h => h.from < g.from && h.to >= g.from).length + 1;
+  group.spans = spans;
+  rails();
   S.order.forEach((id, k) => {
     const c = cells.get(id), mine = spans.filter(g => g.from <= k && k <= g.to);
     c.node.classList.toggle('closed-in', mine.some(g => g.shut && g.from < k));
-    c.node.querySelectorAll('.grp').forEach(x => x.remove());
-    for (const g of mine) {
-      if (g.to === g.from) continue;
-      const end = g.shut ? k === g.from : k === g.to;
-      const b = el('span', { className: `grp${k === g.from ? ' first' : ''}${end ? ' last' : ''}${g.shut ? ' shut' : ''}`, title: 'Double-click to fold this section' });
-      b.style.right = `${(g.depth - 1) * 7}px`;
-      b.addEventListener('mousedown', e => { e.preventDefault(); if (e.detail > 1) fold(g.id); else pick(S.order.slice(g.from, g.to + 1)); });
-      c.node.append(b);
-    }
     const own = mine.find(g => g.from === k);
     if (c.fold) {
       const n = own ? own.to - own.from : 0;
@@ -491,6 +549,37 @@ function group() {
       c.fold.dataset.n = own && own.shut ? `${n} hidden` : '';
     }
   });
+}
+/** The brackets of the sections around the cell in use or under the pointer. */
+let over = null, drawing = 0;
+function rails(id = over) {
+  over = id;
+  if (drawing) return;
+  drawing = requestAnimationFrame(() => {
+    drawing = 0;
+    const k = index(over ?? here), box = $('#rails');
+    const mine = k < 0 ? [] : (group.spans || []).filter(g => g.from <= k && k <= g.to && g.to > g.from);
+    const old = [...box.children];
+    mine.forEach((g, j) => {
+      const b = old[j] || box.appendChild(el('button', { type: 'button', tabIndex: -1, className: 'grp', title: 'Select this section. Double-click to fold it', ariaLabel: 'Select this section' }));
+      b.onmousedown = e => { e.preventDefault(); if (e.detail > 1) fold(g.id); else pick(S.order.slice(g.from, g.to + 1)); };
+      b.onclick = e => { if (!e.detail) pick(S.order.slice(g.from, g.to + 1)); };
+      const from = cells.get(g.id), last = cells.get(S.order[g.shut ? g.from : g.to]);
+      if (!from?.node || !last?.node) return;
+      const top = from.node.offsetTop + from.gap.offsetHeight;
+      b.style.top = `${top}px`;
+      b.style.height = `${last.node.offsetTop + last.node.offsetHeight - top}px`;
+      b.style.setProperty('--depth', Math.min(3, mine.length - 1 - j));
+      b.classList.toggle('shut', g.shut);
+    });
+    old.slice(mine.length).forEach(b => b.remove());
+  });
+}
+/** The smallest section around these cells that has more in it than they; at last the whole notebook. */
+function wider(ids) {
+  const ks = ids.map(index), lo = Math.min(...ks), hi = Math.max(...ks);
+  const g = (group.spans || []).filter(g => g.from <= lo && hi <= g.to && g.to - g.from > hi - lo).sort((a, b) => a.to - a.from - b.to + b.from)[0];
+  return g ? S.order.slice(g.from, g.to + 1) : [...S.order];
 }
 function fold(id) { const c = cells.get(id); seal(); edit({ op: 'attr', id, name: 'closed', value: c.data.attrs.closed === 'yes' ? null : 'yes' }); seal(); }
 function unfold(id) {
@@ -506,12 +595,12 @@ function unfold(id) {
 
 // ---------- answers ----------
 function drawAnswers(c) {
-  const d = c.data, keepOpen = !!c.out.querySelector('details[open]');
+  const d = c.data, headed = x => x.querySelector('summary')?.textContent, open = new Set([...c.out.querySelectorAll('details[open]')].map(headed));
   c.out.replaceChildren(...d.answers.map(a => {
-    const p = el('div', { className: 'part' }, el('div', { className: 'tag', textContent: d.label && a.ok && (a.result || a.plot) ? `Out[${d.label}]=` : '' }), answer(c, a), el('span', { className: 'br', onmousedown: e => { e.preventDefault(); pick([d.id], e.shiftKey); } }));
+    const p = el('div', { className: 'part' }, el('div', { className: 'tag', textContent: d.label && a.ok && (a.result || a.plot) ? `Out[${d.label}]` : '' }), answer(c, a));
     return p;
   }));
-  if (keepOpen) c.out.querySelectorAll('details').forEach(x => { x.open = true; });
+  if (open.size) c.out.querySelectorAll('details').forEach(x => { if (open.has(headed(x))) { x.hidden = false; x.open = true; } });
   fit(c.out.querySelectorAll('.result'));
 }
 // "Solve [equation] for x": a request in words around its mathematics
@@ -520,15 +609,19 @@ function answer(c, a) {
   const box = el('div', { className: 'ans' });
   if (!a.ok) { box.append(el('p', { className: 'error', textContent: a.error })); return box; }
   const add = n => box.append(n);
+  // The result leads. Beside it stands how far it was checked, in one word; the reason opens below
+  const lead = el('div', { className: 'lead' });
+  let why = null;
   if (a.printed.length) add(el('div', { className: 'printed', textContent: a.printed.join('\n') }));
   if (c.data.kind === 'ask' && a.reading) add(el('div', { className: 'read dim' }, ...reads(a.reading)));
-  if (a.formula) add(el('div', { className: 'result', tabIndex: -1 }, math(a.formula)));
-  else if (a.words) add(el('div', { className: 'words' }, ...a.words.split('; ').map(w => el('p', {}, prose(w)))));
+  add(lead);
+  if (a.formula) lead.append(el('div', { className: 'result', tabIndex: -1 }, math(a.formula)));
+  else if (a.words) lead.append(el('div', { className: 'words' }, ...a.words.split('; ').map(w => el('p', {}, prose(w)))));
   else if (a.result) {
     const r = el('div', { className: 'result', tabIndex: -1 });
     if (a.result.lines && a.result.lines.length) r.append(el('div', { className: 'lines' }, ...a.result.lines.map(l => math(l))));
     else r.append(show(a.result));
-    add(r);
+    lead.append(r);
   }
   if (a.decimal) {
     // 75/2 is 37.5 and nothing follows: its zeros say nothing
@@ -541,24 +634,37 @@ function answer(c, a) {
   if (GRADES[a.grade]) {
     const [n] = GRADES[a.grade];
     // An answer that came with the file is what the file says, not what this engine found
-    add(el('p', { className: `grade ${a.live ? a.grade : ''}` }, a.live ? mark(a.grade) : null, el('strong', { textContent: a.live ? n : `Saved as ${n.toLowerCase()}` }),
-      a.live ? el('span', {}, because(a.reason)) : el('span', { textContent: `${a.reason ? a.reason.replace(/\.?$/, '. ') : ''}${a.aged ? 'A function that was used has changed since, so run the cell again.' : 'Run the cell to check it here.'}` })));
-  } else if (!a.live && a.result) add(el('p', { className: 'grade', textContent: 'Saved with the file, not computed here yet' }));
+    why = el('p', { className: 'reason', hidden: !a.aged }, a.live ? el('span', {}, because(a.reason)) : `${a.reason ? a.reason.replace(/\.?$/, '. ') : ''}${a.aged ? 'A function that was used has changed since, so run the cell again.' : 'Run the cell to check it here.'}`);
+    lead.append(el('button', { type: 'button', className: `grade ${a.live ? a.grade : ''}`, title: 'Why?', ariaExpanded: String(!why.hidden), onclick: e => { why.hidden = !why.hidden; e.currentTarget.ariaExpanded = String(!why.hidden); } }, a.live ? mark(a.grade) : null, el('span', { textContent: a.live ? n : `Saved as ${n.toLowerCase()}` })));
+    add(why);
+  } else if (!a.live && a.result) add(el('p', { className: 'reason', textContent: 'Saved with the file, not computed here yet' }));
   if (a.conditions.length) add(el('p', { className: 'when' }, el('span', { className: 'dim', textContent: 'Valid when' }), ...a.conditions.map(x => show(x))));
   if (a.notes.length) add(el('ul', { className: 'notes' }, ...a.notes.map(n => el('li', {}, prose(n)))));
   if (a.sources && a.sources.length) add(el('p', { className: 'notes' }, el('span', { className: 'dim', textContent: 'Source' }), ` ${a.sources.join('; ')}`));
   if (a.plot) add(plot(a.plot, Math.min(640, Math.max(280, doc.clientWidth - (innerWidth > 720 ? 130 : 48))), a.plot.curves.length === 2 && NAMES[a.title]));
   // A picture says itself how it was drawn
-  if (a.grade === 'none' && a.reason && !(a.cards || []).some(x => x.scene)) add(el('p', { className: 'grade', textContent: a.reason }));
+  if (a.grade === 'none' && a.reason && !(a.cards || []).some(x => x.scene)) add(el('p', { className: 'reason', textContent: a.reason }));
   for (const x of a.cards || []) add(card(c, x));
   if (a.steps.length) add(el('details', { className: 'steps' }, el('summary', { textContent: 'Show the steps' }), el('ol', {}, ...a.steps.map(step))));
+  let more = null;
   if (a.related.length) {
-    add(el('details', {}, el('summary', { textContent: 'More about this' }), el('dl', { className: 'related' }, ...a.related.flatMap(r => [
+    // It waits in the menu beside the result, and is gone again when it is closed
+    more = el('details', { hidden: true, ontoggle: () => { if (!more.open) more.hidden = true; } }, el('summary', { textContent: 'More about this' }), el('dl', { className: 'related' }, ...a.related.flatMap(r => [
       el('dt', {}, mark(r.grade), el('button', { type: 'button', textContent: r.title, title: 'Ask this in a new cell', onclick: () => run([insert(index(c.data.id) + 1, 'ask', r.query)]) })),
       el('dd', {}, ...(r.result.lines.length ? r.result.lines.map(l => math(l)) : [r.result.text === '{}' ? 'None' : show(r.result)]), ...(r.conditions.length ? [el('span', { className: 'when' }, el('span', { className: 'dim', textContent: 'when' }), ...r.conditions.map(x => show(x)))] : [])),
-    ]))));
+    ])));
+    add(more);
   }
-  if (a.result) add(el('div', { className: 'tools' }, copy('Copy', a.result.text), a.result.tex ? copy('Copy TeX', a.result.tex) : null));
+  const rest = [a.result?.tex && ['Copy as TeX', '', async () => say(await clip(a.result.tex) ? 'Copied' : 'Copying is blocked here')],
+    more && ['More about this', '', () => { more.hidden = false; more.open = true; more.scrollIntoView({ block: 'nearest' }); }]].filter(Boolean);
+  const bar = el('div', { className: 'tools' }, a.result && copy('Copy', a.result.text));
+  if (rest.length) {
+    const b = el('button', { type: 'button', className: 'icon', title: 'More for this result', ariaLabel: 'More for this result', onclick: () => menu(b, rest) }, dots());
+    b.setAttribute('aria-haspopup', 'menu');
+    bar.append(b);
+  }
+  if (!lead.firstChild) lead.classList.add('none');
+  if (bar.firstChild) lead.append(bar); else if (!lead.firstChild) lead.remove();
   return box;
 }
 /** What the page would show below the answer. A card from a file is the text of one; the picture comes back when the cell runs. */
@@ -735,6 +841,8 @@ function plot(p, W, names) {
 
 // ---------- movable inputs ----------
 const ICON = {
+  plus: '<path d="M10 4.5v11M4.5 10h11"/>', run: '<path d="M7 5l8 5-8 5z"/>', halt: '<path d="M6.5 6.5h7v7h-7z"/>', left: '<path d="M12 5l-5 5 5 5"/>', right: '<path d="M8 5l5 5-5 5"/>', up: '<path d="M5 12l5-5 5 5"/>', down: '<path d="M5 8l5 5 5-5"/>',
+  hop: '<path d="M4 10h9M9.5 6l4 4-4 4M16.5 5v10"/>',
   undo: '<path d="M7 5L3 9l4 4M3.5 9H12a4 4 0 010 8H9"/>', redo: '<path d="M13 5l4 4-4 4M16.5 9H8a4 4 0 000 8h3"/>',
 };
 const icon = n => { const s = svg('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' }); s.innerHTML = ICON[n]; return s; };
@@ -809,8 +917,7 @@ function typed(c, a) {
   if (d.kind === 'code' && t === '=') { convert(d.id, 'ask', 0, ''); return; }
   const h = d.kind === 'text' && /^(#{1,6}) $/.exec(t);
   if (h) { convert(d.id, 'heading', h[1].length, ''); return; }
-  edit({ op: 'source', id: d.id, text: t });
-  if (/[\s;]$/.test(t.slice(0, a.selectionStart))) seal();
+  write(c, t, /[\s;]$/.test(t.slice(0, a.selectionStart)));
   suggest(c, a);
   hint(c);
 }
@@ -829,7 +936,7 @@ function hint(c) {
   clearTimeout(hinting);
   hinting = setTimeout(() => {
     const box = $('#reading'), a = c.area;
-    if (!cells.has(c.data.id) || !typing(c)) { if (!/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)) box.replaceChildren(); return; }
+    if (!cells.has(c.data.id) || !writing(c)) { if (!/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)) box.replaceChildren(); return; }
     const { kind, source } = c.data, out = [];
     if (runs(c.data) && source.trim()) {
       const r = core({ do: 'look', kind, text: source });
@@ -887,7 +994,7 @@ function suggest(c, a, forced) {
   }));
   list.hidden = false;
   // The coloured copy under the text tells where the word stands
-  const r = place(c.hl, offer.from), bottom = innerHeight - $('#dock').offsetHeight;
+  const r = place(c.hl, offer.from), bottom = $('#dock').getBoundingClientRect().top || innerHeight;
   const h = list.offsetHeight, below = r.bottom + 4 + h < bottom;
   list.style.left = `${Math.max(8, Math.min(r.left + scrollX - 9, innerWidth - list.offsetWidth - 8))}px`;
   list.style.top = `${scrollY + (below ? r.bottom + 4 : r.top - h - 4)}px`;
@@ -929,10 +1036,7 @@ function common(e, c) {
   const id = c.data.id;
   if (e.key === 'Enter' && (e.shiftKey || mod(e))) {
     e.preventDefault();
-    popdown();
-    // A statement alone would be answered with the machine's own proof
-    if (isProof(c.data) && c.area && !c.data.source.includes('\n')) rewrite(id, `${c.data.source}\n`);
-    if (runs(c.data)) run([id]);
+    go(c);
     if (e.shiftKey) onward(id);
     return true;
   }
@@ -1047,18 +1151,22 @@ function focusCell(id, at) {
 // ---------- whole cells ----------
 let picked = [];
 function pick(ids, more) {
-  picked = more ? [...new Set([...picked, ...ids])].sort((a, b) => index(a) - index(b)) : ids;
+  // A finger has no Shift: while something is selected, a tap adds a cell or lets it go
+  if (TOUCH && more && ids.length === 1 && picked.includes(ids[0])) picked = picked.filter(id => id !== ids[0]);
+  else picked = more ? [...new Set([...picked, ...ids])].sort((a, b) => index(a) - index(b)) : ids;
   for (const [id, c] of cells) c.node.classList.toggle('sel', picked.includes(id));
+  document.body.classList.toggle('picking', picked.length > 0);
   const c = cells.get(ids[ids.length - 1]);
   if (c) { c.node.focus({ preventScroll: true }); c.node.scrollIntoView({ block: 'nearest' }); }
   say(`${picked.length} cell${picked.length > 1 ? 's' : ''} selected`);
 }
-function unpick() { if (picked.length) { picked = []; document.querySelectorAll('.cell.sel').forEach(n => n.classList.remove('sel')); } }
+function unpick() { if (picked.length) { picked = []; document.body.classList.remove('picking'); document.querySelectorAll('.cell.sel').forEach(n => n.classList.remove('sel')); } }
 doc.addEventListener('keydown', e => {
   const n = e.target;
   if (!n.classList.contains('cell') || !picked.length) return;
   const c = cells.get(n.dataset.id), k = index(n.dataset.id);
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(picked); return; }
+  if (mod(e) && e.key.toLowerCase() === 'a') { e.preventDefault(); const all = wider(picked), at = n.dataset.id; pick(all); cells.get(at).node.focus({ preventScroll: true }); return; }
   if (common(e, c)) return;
   if (e.key === 'Enter') { e.preventDefault(); focusCell(c.data.id); }
   if (e.key === 'Escape') { e.preventDefault(); focusGap(k + 1); }
@@ -1100,9 +1208,17 @@ doc.addEventListener('focusin', e => {
   const n = e.target.closest('.cell');
   document.querySelectorAll('.cell.active').forEach(x => { if (x !== n) x.classList.remove('active'); });
   if (!e.target.classList.contains('cell')) unpick();
-  if (n && n !== tail && !e.target.closest('.gap')) { n.classList.add('active'); here = n.dataset.id; } else if (n) here = null;
+  if (n && n !== tail && !e.target.closest('.gap')) { n.classList.add('active'); here = n.dataset.id; } else if (n) { n.classList.remove('active'); here = null; }
+  if (n) dress(n);
+  rails(null);
   dock();
 });
+doc.addEventListener('focusout', () => later(keys));
+$('#sheet').addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const n = e.target.closest('#doc > .cell'); if (n && n !== tail && n.dataset.id !== over) { dress(n); rails(n.dataset.id); } });
+$('#sheet').addEventListener('pointerleave', () => rails(null));
+new ResizeObserver(() => rails()).observe(doc);
+// A tap beside the cells puts the one in use away
+document.addEventListener('click', e => { if (!here || e.target.closest('.cell, .pop, #dock, #bar, #palette, #about, #rails, #complete, #banner, dialog') || !e.target.isConnected) return; cells.get(here)?.node.classList.remove('active'); here = null; unpick(); rails(null); dock(); });
 let here = null; // the cell the reader is in
 const active = () => here && cells.has(here) ? cells.get(here) : null;
 
@@ -1178,7 +1294,7 @@ class Formula {
     if (drafts.size > 300) drafts.clear();
     drafts.set(this.text, freeze(this.root));
     this.draw();
-    edit({ op: 'source', id: this.c.data.id, text: this.text });
+    write(this.c, this.text);
     hint(this.c);
   }
   focus(at) {
@@ -1434,6 +1550,10 @@ function palette(on) {
   pal.hidden = !on;
   document.body.classList.toggle('pal', on);
   $('#palette-toggle').ariaExpanded = String(on);
+  keys();
+  // On a phone it lies over the lower part of the page
+  root.style.setProperty('--palette', on && innerWidth <= 720 ? `${pal.offsetHeight}px` : '0px');
+  later(near);
 }
 
 // ---------- the line at the bottom ----------
@@ -1442,32 +1562,118 @@ function dock() {
   const b = (t, f, title) => { const n = el('button', { type: 'button', textContent: t, title: title || '' }); n.addEventListener('pointerdown', e => e.preventDefault()); n.onclick = f; return n; };
   const out = [];
   const old = all.filter(d => d.status === 'stale').length;
+  busy(S.busy);
   if (S.busy) {
     const k = all.filter(d => d.status === 'running' || d.status === 'queued').length;
-    out.push(el('span', { textContent: k > 1 ? `Running, ${k} cells left` : 'Running' }), b('Stop', stop, 'Stop the engine (Ctrl+.)'));
+    if (k > 1) out.push(el('span', { className: 'late', textContent: `Running, ${k} cells left` }));
   } else if (old) out.push(el('span', { textContent: `${old} cell${old > 1 ? 's' : ''} out of date` }), b('Run', () => runAll(false)));
   else if (!stored) out.push(el('span', { textContent: 'Not saved in this browser' }));
-  if (c && !S.busy) {
-    if (runs(c.data)) out.push(b('Run cell', () => run([c.data.id]), 'Shift+Enter'));
-    const n = b('Cell', () => cellMenu(n, c));
-    n.setAttribute('aria-haspopup', 'menu');
-    out.push(n);
-  }
-  st.replaceChildren(...out);
+  if (st.textContent !== out.map(n => n.textContent).join('')) st.replaceChildren(...out);
+  keys();
+}
+/** While cells run for longer than a moment, the button that runs them stops them. */
+let turning = 0;
+function busy(on) {
+  const b = $('#run-all');
+  if (on === b.classList.contains('stop')) { clearTimeout(turning); turning = 0; return; }
+  if (turning) return;
+  turning = setTimeout(() => { turning = 0; if (S.busy === on) { b.classList.toggle('stop', on); b.textContent = on ? 'Stop' : 'Run all'; b.title = on ? 'Stop the engine (Ctrl+.)' : 'Run every cell, from the top'; } }, on ? 150 : 0);
 }
 function stop() { engine.stop('Stopped.'); }
+
+// ---------- the row above the keyboard of a phone ----------
+/** While a cell is edited: what is far away on such a keyboard. For a cell that is only in use: what can be done with it. */
+let row = '';
+function keys() {
+  const bar = $('#keys');
+  if (!TOUCH) return;
+  const c = active(), at = document.activeElement, types = c && writing(c);
+  if (c && (types || c.node.contains(at) || picked.length)) { /* it stays in use while a menu is open */ } else if (c && at.closest?.('.pop')) return;
+  const kind = !c ? '' : types ? `type ${c.data.kind} ${!!c.fx}` : picked.length ? `pick ${picked.length}` : `use ${c.data.kind}`;
+  if (row === kind + (c ? c.data.id : '') && pal.hidden === !bar.querySelector('[aria-pressed="true"]')) return;
+  row = kind + (c ? c.data.id : '');
+  bar.hidden = !c;
+  if (!c) { bar.replaceChildren(); return; }
+  const id = c.data.id;
+  const k = (name, face, f, cls = '') => {
+    const b = el('button', { type: 'button', className: cls, title: name, ariaLabel: name });
+    b.append(ICON[face] ? icon(face) : face);
+    for (const e of ['pointerdown', 'mousedown']) b.addEventListener(e, x => x.preventDefault()); // the keyboard stays open
+    b.onclick = f;
+    return b;
+  };
+  const more = k('More for this cell', dots(), () => cellMenu(more, cells.get(id)), 'end');
+  more.setAttribute('aria-haspopup', 'menu');
+  const done = () => { go(c); document.activeElement.blur(); };
+  let list;
+  if (types && c.fx) {
+    const f = (name, face, g) => k(name, face, () => { g(c.fx); c.fx.change(); c.fx.focus(); }), to = (name, face, key) => k(name, face, () => c.fx.key({ key, preventDefault() {} }));
+    list = [to('Left', 'left', 'ArrowLeft'), to('Right', 'right', 'ArrowRight'), to('Next empty box', 'hop', 'Tab'), f('Fraction', '/', x => x.type('/')), f('Power', '^', x => x.type('^')), f('Square root', '√', x => x.type('√')), f('Parentheses', '( )', x => { x.type('('); x.type(')'); x.left(); }), f('Comma', ',', x => x.type(',')), to('Up', 'up', 'ArrowUp'), to('Down', 'down', 'ArrowDown')];
+  } else if (types) {
+    const put = (name, face, a, z = '') => k(name, face, () => wrap(c, a, z)), move = (name, face, d) => k(name, face, () => { const a = c.area, p = Math.max(0, Math.min(a.value.length, (d < 0 ? a.selectionStart : a.selectionEnd) + d)); a.setSelectionRange(p, p); popdown(); paint(c); });
+    const arrows = [move('Left', 'left', -1), move('Right', 'right', 1)];
+    if (!runs(c.data)) list = [...arrows, put('Bold', '**', '**', '**'), put('Italics', '*', '*', '*'), put('Formula', '$', '$', '$'), put('List', '-', '- '), put('Link', '[ ]', '[', ']()')];
+    else {
+      const hop = k('Complete the name, or go to the next empty box', 'hop', () => {
+        const t = c.area.value, h = t.indexOf('□', c.area.selectionEnd);
+        if (offer) accept();
+        else if (t.includes('□')) { const p = h < 0 ? t.indexOf('□') : h; c.area.setSelectionRange(p, p + 1); } else if (c.data.kind === 'code') suggest(c, c.area, true);
+      });
+      const square = put('Square brackets', '[ ]', '[', ']'), round = put('Parentheses', '( )', '(', ')');
+      list = [...c.data.kind === 'code' ? [square, round, put('Braces', '{ }', '{', '}')] : [round, square], put('Comma', ',', c.data.kind === 'code' ? ', ' : ','), ...arrows, hop, put('Power', '^', '^'), put('Divided by', '/', '/'), put('Equals', '=', '='), put('Greater', '>', '>'), put('Less', '<', '<'), put('Plus', '+', '+'), put('Minus', '-', '-')];
+    }
+  } else if (picked.length) list = [el('span', { className: 'dim', textContent: `${picked.length} selected` }), k('Select the section around it', 'Section', () => pick(wider(picked))), k('Delete what is selected', 'Delete', () => remove(picked)), k('Let go of the selection', 'Done', () => { unpick(); row = ''; keys(); })];
+  else list = [k('Edit this cell', 'Edit', () => { if (c.data.kind === 'slider') c.open = true; focusCell(id); })];
+  if (types) list.push(k('More formulas', '∑', () => palette(pal.hidden)));
+  if (types) list[list.length - 1].setAttribute('aria-pressed', String(!pal.hidden));
+  bar.setAttribute('aria-label', types ? 'Keys for typing' : 'This cell');
+  const first = picked.length && !types ? k('Run what is selected', 'run', () => run(picked.filter(id => runs(cells.get(id).data)))) : runs(c.data) && c.data.kind !== 'slider' ? k('Run this cell', 'run', done, 'go') : types ? k('Done', 'Done', () => document.activeElement.blur(), 'word') : null;
+  bar.replaceChildren(...first ? [first] : [], el('div', {}, ...list), ...picked.length > 1 ? [] : [more]);
+}
+/** Writes at the caret, around what is selected. */
+function wrap(c, a, z) {
+  const t = c.area, s = t.selectionStart, e = t.selectionEnd, in_ = t.value.slice(s, e);
+  t.setRangeText(a + in_ + z, s, e, 'end');
+  if (z) t.setSelectionRange(s + a.length, s + a.length + in_.length);
+  typed(c, t);
+  t.focus({ preventScroll: true });
+}
+// The keyboard of a phone lies over the page, or makes it smaller: what is fixed to the lower edge stays above it
+const root = document.documentElement, view = window.visualViewport;
+let low = -1;
+function above() {
+  const k = !view || view.scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - view.height - view.offsetTop));
+  if (k === low) return;
+  low = k;
+  root.style.setProperty('--keyboard', `${k}px`);
+  if (k) later(near);
+}
+/** What is being written stays in sight, whatever opens at the lower edge. */
+function near() { const c = active(); if (c && writing(c)) c.ed.scrollIntoView({ block: 'nearest' }); }
+if (view) for (const e of ['resize', 'scroll']) view.addEventListener(e, above);
+new ResizeObserver(([e]) => { root.style.setProperty('--dock', `${Math.round(e.borderBoxSize?.[0]?.blockSize ?? 0)}px`); if (TOUCH) near(); }).observe($('#dock'));
+addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 4), { passive: true });
+
 function cellMenu(at, c) {
   const id = c.data.id, k = index(id), kinds = [['Code', 'code'], ['Question in words', 'ask'], ['Slider', 'slider'], ['Text', 'text'], ['Title', 'heading', 1], ['Section', 'heading', 2], ['Subsection', 'heading', 3]];
   const keys = { code: '9', ask: '0', slider: '8', text: '7' };
-  menu(at, [
-    c.data.kind === 'code' && [c.fx ? 'Show as code' : 'Show as formula', `${MOD}M`, () => formula(id)],
-    c.data.kind === 'code' && null,
+  const now = isProof(c.data) ? 'Proof, line by line' : kinds.find(([, kd, l]) => kd === c.data.kind && (!l || l === c.data.level))?.[0];
+  const fitted = [
     ['Proof, line by line', 'Alt+6', () => toProof(id), isProof(c.data)],
-    ...kinds.map(([t, kd, l]) => [t, `Alt+${l || keys[kd]}`, () => convert(id, kd, l, kd === 'slider' && !c.data.source.trim() ? STARTS.slider : null), kd === c.data.kind && !isProof(c.data) && (!l || l === c.data.level)]),
+    ...kinds.map(([t, kd, l]) => [t, `Alt+${l || keys[kd]}`, () => convert(id, kd, l, kd === 'slider' && !c.data.source.trim() ? STARTS.slider : null), t === now]),
+  ];
+  menu(at, [
+    c.data.kind === 'slider' && ['Edit the slider', '', () => { c.open = true; focusCell(id); }],
+    c.data.kind === 'heading' && !c.fold.hidden && [c.data.attrs.closed === 'yes' ? 'Unfold this section' : 'Fold this section', '← →', () => fold(id)],
+    c.data.kind === 'code' && [c.fx ? 'Show as code' : 'Show as formula', `${MOD}M`, () => formula(id)],
+    ['Kind of cell', now || '', fitted],
     null,
     k > 0 && ['Move up', 'Alt+↑', () => shift(id, -1)],
     k < S.order.length - 1 && ['Move down', 'Alt+↓', () => shift(id, 1)],
     ['Add a cell below', '', () => insert(k + 1, 'code')],
+    null,
+    ['Select this cell', 'Esc', () => pick([id])],
+    ['Select this section', `Esc, ${MOD}A`, () => pick(wider([id]))],
     ['Delete', 'Esc, Del', () => remove([id])],
   ]);
 }
@@ -1476,35 +1682,44 @@ function cellMenu(at, c) {
 let popped = null;
 function menu(at, items) {
   if (popped) { const same = popped.at === at; closeMenu(); if (same) return; }
-  const ul = el('ul', { className: 'pop' });
+  const ul = el('ul', { className: 'pop' }), back = document.activeElement;
   ul.setAttribute('role', 'menu');
-  const checks = items.some(i => i && i[3] !== undefined);
-  for (const i of items) {
-    if (i === false) continue;
-    if (!i) { ul.append(el('hr')); continue; }
-    const [t, k, f, on, small] = i;
-    const b = el('button', { type: 'button', className: `${checks ? 'opt' : ''}${on ? ' on' : ''}` }, el('span', { textContent: t }, small ? el('small', { textContent: small }) : null), k ? el('kbd', { textContent: k }) : null);
-    b.setAttribute('role', on !== undefined ? 'menuitemradio' : 'menuitem');
-    if (on !== undefined) b.ariaChecked = String(!!on);
-    b.addEventListener('pointerdown', e => e.preventDefault());
-    b.onclick = () => { closeMenu(); f(); };
-    ul.append(el('li', { role: 'none' }, b));
-  }
+  /** A list, or one that opened out of a row of it and leads back there. */
+  const fill = (items, from) => {
+    const checks = items.some(i => i && i[3] !== undefined);
+    ul.replaceChildren();
+    if (from) items = [['Back', '', items0, undefined, '', 'back'], null, ...items];
+    for (const i of items) {
+      if (i === false) continue;
+      if (!i) { ul.append(el('hr')); continue; }
+      const [t, k, f, on, small, cls] = i, sub = Array.isArray(f);
+      const b = el('button', { type: 'button', className: `${cls || (checks ? 'opt' : '')}${on ? ' on' : ''}${sub && !cls ? ' sub' : ''}` }, el('span', { textContent: t }, small ? el('small', { textContent: small }) : null), k ? el('kbd', { textContent: k }) : null);
+      b.setAttribute('role', on !== undefined ? 'menuitemradio' : 'menuitem');
+      if (on !== undefined) b.ariaChecked = String(!!on);
+      if (sub && !cls) b.setAttribute('aria-haspopup', 'menu');
+      b.addEventListener('pointerdown', e => e.preventDefault());
+      b.onclick = () => { if (sub) { fill(f, cls ? null : t); (cls && [...ul.querySelectorAll('button')].find(b => b.firstChild.textContent === from) || ul.querySelector('button')).focus({ preventScroll: true }); } else { closeMenu(); f(); } };
+      ul.append(el('li', { role: 'none' }, b));
+    }
+    const r = at.getBoundingClientRect(), top = view?.offsetTop || 0, end = top + (view?.height || innerHeight), up = r.top - top > (end - top) / 2;
+    ul.style.maxHeight = `${Math.max(160, up ? r.top - top - 14 : end - r.bottom - 12)}px`;
+    ul.style.left = `${Math.max(8, Math.min(r.right - ul.offsetWidth, innerWidth - ul.offsetWidth - 8))}px`;
+    ul.style.top = up ? `${Math.max(top + 8, r.top - ul.offsetHeight - 6)}px` : `${r.bottom + 4}px`;
+  };
+  const items0 = items;
   document.body.append(ul);
-  const r = at.getBoundingClientRect(), up = r.top > innerHeight / 2;
-  ul.style.left = `${Math.max(8, Math.min(r.right - ul.offsetWidth, innerWidth - ul.offsetWidth - 8))}px`;
-  ul.style.top = up ? `${Math.max(8, r.top - ul.offsetHeight - 6)}px` : `${r.bottom + 4}px`;
-  const back = document.activeElement;
   popped = { ul, at, back };
+  fill(items);
   at.ariaExpanded = 'true';
-  const bs = [...ul.querySelectorAll('button')];
   ul.addEventListener('keydown', e => {
-    const j = bs.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    const bs = [...ul.querySelectorAll('button')], j = bs.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (d) { e.preventDefault(); bs[(j + d + bs.length) % bs.length].focus(); }
+    if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); bs[e.key === 'Home' ? 0 : bs.length - 1].focus(); }
+    if (e.key === 'ArrowRight' && bs[j]?.classList.contains('sub') || e.key === 'ArrowLeft' && bs[0].classList.contains('back')) { e.preventDefault(); bs[e.key === 'ArrowRight' ? j : 0].click(); }
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
     if (e.key === 'Tab') closeMenu(true);
   });
-  bs[0].focus({ preventScroll: true });
+  ul.querySelector('button').focus({ preventScroll: true });
 }
 function closeMenu(back) {
   if (!popped) return;
@@ -1659,33 +1874,17 @@ $('#undo').append(icon('undo'));
 $('#redo').append(icon('redo'));
 $('#undo').onclick = () => rewind('undo');
 $('#redo').onclick = () => rewind('redo');
-$('#run-all').onclick = () => runAll(true);
+$('#menu').append(dots());
+$('#run-all').onclick = () => { if ($('#run-all').classList.contains('stop')) stop(); else runAll(true); };
 $('#palette-toggle').addEventListener('pointerdown', e => e.preventDefault());
 $('#palette-toggle').onclick = () => palette(pal.hidden);
 if (ALONE) $('.brand').removeAttribute('href'); // there is no Ask page next to a saved file
 $('#title').addEventListener('input', e => { edit({ op: 'title', text: e.target.value }); });
 $('#title').addEventListener('change', seal);
 $('#title').addEventListener('keydown', e => { if (e.key === 'Enter') focusGap(0); });
-$('#menu').onclick = e => menu(e.currentTarget, [
-  ['New', '', () => { if (openText('new.quod', 'quod notebook 1\n')) { store(); focusGap(0); } }],
-  ['Open…', `${MOD}O`, () => picker.click()],
-  ['Read a data file…', '', () => data.click(), undefined, 'A table, a text or a picture. It stays on this device'],
-  null,
-  ALONE ? ['Save this page', `${MOD}S`, () => savePage(true)] : ['Save', `${MOD}S`, () => saveAs('quod', true)],
-  ALONE ? ['Save as a .quod file', '', () => saveAs('quod')] : ['Save as one web page', '', () => savePage(false), undefined, 'Opens anywhere, offline, with the engine inside'],
-  ['Save without results', '', () => saveAs('source')],
-  null,
-  ['Export a page to read', '.html', () => saveAs('html')],
-  ['Export Markdown', '.md', () => saveAs('md')],
-  ['Export LaTeX', '.tex', () => saveAs('tex')],
-  ['Export Jupyter', '.ipynb', () => saveAs('ipynb')],
-  ['Export Wolfram Language', '.wl', () => saveAs('wl')],
-  ['Print…', `${MOD}P`, () => print()],
-  ...ALONE ? [] : [null, ['Ask a question', '', () => { location.href = './'; }], ['Documentation', '', () => { window.open('docs/index.html', '_blank', 'noopener'); }]],
-]);
 const bare = () => S.meta.code === 'hidden';
 const mode = m => { seal(); edit({ op: 'mode', mode: m }); seal(); core({ do: 'restart' }); draw(); };
-$('#settings').onclick = e => menu(e.currentTarget, [
+const options = () => [
   ['Keep results up to date', '', () => { mode('reactive'); runAll(false); }, S.mode === 'reactive', 'A change runs every cell that depends on it'],
   ['Mathematica order', '', () => mode('sequential'), S.mode === 'sequential', 'Cells run when you run them, one after another'],
   null,
@@ -1696,15 +1895,43 @@ $('#settings').onclick = e => menu(e.currentTarget, [
   ...[20, 300].map(s => [s < 60 ? `Stop a step after ${s} seconds` : `Stop a step after ${s / 60} minutes`, '', () => keep.set('quod.limit', s), limit() === s]),
   null,
   ['Forget all results and restart', '', () => { engine.stop(''); core({ do: 'restart' }); runAll(true); }],
-  ['Keyboard', 'F1', help],
-]);
+];
+const exports_ = () => [
+  ALONE ? ['Save as a .quod file', '', () => saveAs('quod')] : ['Save as one web page', '', () => savePage(false), undefined, 'Opens anywhere, offline, with the engine inside'],
+  ['Save without results', '', () => saveAs('source')],
+  null,
+  ['Export a page to read', '.html', () => saveAs('html')],
+  ['Export Markdown', '.md', () => saveAs('md')],
+  ['Export LaTeX', '.tex', () => saveAs('tex')],
+  ['Export Jupyter', '.ipynb', () => saveAs('ipynb')],
+  ['Export Wolfram Language', '.wl', () => saveAs('wl')],
+];
+$('#menu').onclick = e => {
+  // What has no room in the bar of a phone stands here
+  const narrow = !$('#palette-toggle').checkVisibility(), beside = $('#about-toggle');
+  menu(e.currentTarget, [
+    ['New', '', () => { if (openText('new.quod', 'quod notebook 1\n')) { store(); focusGap(0); } }],
+    ['Open…', `${MOD}O`, () => picker.click()],
+    ['Read a data file…', '', () => data.click(), undefined, 'A table, a text or a picture. It stays on this device'],
+    null,
+    ALONE ? ['Save this page', `${MOD}S`, () => savePage(true)] : ['Save', `${MOD}S`, () => saveAs('quod', true)],
+    ['Save as, export', '', exports_()],
+    ['Print…', `${MOD}P`, () => print()],
+    null,
+    narrow && ['Formulas', '', () => palette(pal.hidden)],
+    narrow && !beside.hidden && ['Help', '', () => beside.click()],
+    ['Options', '', options()],
+    ['Keyboard', 'F1', help],
+    ...ALONE ? [] : [null, ['Ask a question', '', () => { location.href = './'; }], ['Documentation', '', () => { window.open('docs/index.html', '_blank', 'noopener'); }]],
+  ]);
+};
 const dark = matchMedia('(prefers-color-scheme: dark)');
 function theme() { document.documentElement.dataset.theme = keep.get('quod.theme') || (dark.matches ? 'dark' : 'light'); }
 dark.addEventListener('change', theme);
 theme();
 const KEYS = [
   ['Shift+Enter', 'Run the cell and go on'], [`${MOD}Enter`, 'Run the cell and stay'], ['=', 'At the start of a cell: ask in words'], ['↑ ↓', 'Between cells; typing there adds a cell'],
-  ['Esc', 'Select the whole cell, then: Enter edits, Delete removes, Shift+↑ ↓ selects more'], ['Alt+↑ ↓', 'Move the cell'], ['Alt+1 2 3', 'Title, section, subsection'],
+  ['Esc', 'Select the whole cell, then: Enter edits, Delete removes, Shift+↑ ↓ selects more'], [`${MOD}A`, 'With a cell selected: the section around it'], ['Alt+↑ ↓', 'Move the cell'], ['Alt+1 2 3', 'Title, section, subsection'],
   ['Alt+6 7 8 9 0', 'Proof, text, slider, code, question'], [`${MOD}M`, 'Code as a formula, and back'], ['/ ^ Space', 'In a formula: fraction, power, step out'], ['Tab', 'Next empty box; accept a suggestion'],
   ['Ctrl+Space', 'Suggest names'], ...ALONE ? [] : [['F1', 'In a name: the page about it'], ['?Plot', 'As a cell: the page about Plot']], ['Ctrl+.', 'Stop'], [`${MOD}Z`, 'Undo'], [`${MOD}S`, 'Save'],
 ];
@@ -1733,7 +1960,7 @@ mode: reactive
 A swinging pendulum
 
 --- text t1
-Everything on this page is live. Drag the slider, or change a formula and press **Shift+Enter**: every cell that depends on it follows, and no other.
+Everything on this page is live. Drag the slider, or change a formula and press **Shift+Enter** or the triangle beside it: every cell that depends on it follows, and no other.
 
 --- slider s1
 L = 1 from 0.2 to 3 step 0.1
@@ -1789,6 +2016,7 @@ function receive() {
     return;
   }
   KNOWN = new Map(core({ do: 'builtins' }).map(b => [b[0], b]));
+  tail.firstChild.dress();
   doc.append(tail);
   let text = STARTER, draft = null;
   const course = ALONE ? null : lesson();

@@ -77,7 +77,7 @@ convert markdown to html: some **bold** words
 
 ## A page without code
 
-Under Options in the notebook, *Page without code* leaves the text, the inputs and the results. The code stays in the file and comes back with the same entry. `WithoutCode` does it to a document as a value.
+Under Options, in the menu of the notebook behind the three dots, *Page without code* leaves the text, the inputs and the results. The code stays in the file and comes back with the same entry. `WithoutCode` does it to a document as a value.
 
 - WithoutCode
 - WithoutResults

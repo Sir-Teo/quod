@@ -33,13 +33,13 @@ f[x_, n_Integer: 2] := x^n
 <|"a" -> 1, "b" -> 2|>["b"]
 
 --- text t3
-A package between `BeginPackage` and `EndPackage` is read with `Needs` or `Get`, and `quod --file` runs a whole script. **Open** under **File** reads `.nb`, `.wl` and `.m` files and says what it had to leave out.
+A package between `BeginPackage` and `EndPackage` is read with `Needs` or `Get`, and `quod --file` runs a whole script. **Open**, in the menu behind the three dots, reads `.nb`, `.wl` and `.m` files and says what it had to leave out.
 
 --- heading h3 level=2
 Different: the page is alive
 
 --- text t4
-In Mathematica a cell keeps its old result until you run it again. Here a change runs every cell that depends on it, and only those. So the same name cannot be given two values in two cells. If you want the old way, choose **Mathematica order** under **Options**: cells then run when you ask, in the order you ask.
+In Mathematica a cell keeps its old result until you run it again. Here a change runs every cell that depends on it, and only those. So the same name cannot be given two values in two cells. If you want the old way, choose **Mathematica order** under **Options** in the menu behind the three dots: cells then run when you ask, in the order you ask.
 
 --- slider s1
 n = 5 from 1 to 12 step 1
