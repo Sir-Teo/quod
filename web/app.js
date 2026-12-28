@@ -103,7 +103,7 @@ const who = () => ({ today: day(), locale: navigator.language || '' });
 // ---------- the box ----------
 const q = $('#q'), go = $('#go'), page = $('#page'), start = $('#start'), reading = $('#reading'), note = $('#note');
 const tell = text => { note.textContent = text; note.hidden = !text; };
-const grow = () => { q.style.height = 'auto'; q.style.height = `${q.scrollHeight + 2}px`; };
+const grow = () => { $('#clear').hidden = !q.value; q.style.height = 'auto'; q.style.height = `${q.scrollHeight + 2}px`; };
 let typing = 0, peeking = false;
 q.addEventListener('input', () => { grow(); button(); clearTimeout(typing); typing = setTimeout(peek, 70); });
 /** Show how the text is read so far. Only one look at a time, and none while something is being computed. */
@@ -148,7 +148,13 @@ const seen = new Map(); // finished pages, so that going back is instant
 const FIRST = 40, NEXT = 20; // seconds without news after which a computation is stopped
 const busy = () => !!now && !now.done;
 const stoppable = () => busy() && now.sent;
-const button = () => { const s = stoppable() && performance.now() - now.sent > 300 && q.value.trim() === now.text; go.textContent = s ? 'Stop' : 'Compute'; };
+const button = () => {
+  const late = stoppable() && performance.now() - now.sent > 300, s = late && q.value.trim() === now.text;
+  go.lastChild.textContent = s ? 'Stop' : 'Compute';
+  go.classList.toggle('stop', s);
+  $('#ask').classList.toggle('busy', late);
+};
+$('#clear').onclick = () => { q.value = ''; q.dispatchEvent(new Event('input')); q.focus(); };
 
 function route() {
   let text = '';
@@ -161,7 +167,7 @@ function route() {
   q.value = text;
   grow();
   const on = !!text;
-  start.hidden = on;
+  start.hidden = $('#hello').hidden = on;
   page.hidden = !on;
   $('#asked').hidden = !on;
   $('#asked').textContent = text;
@@ -258,11 +264,31 @@ function showReading(p) {
 }
 
 // ---------- parts of a page ----------
+/** Things to do that open below a button. One menu at a time; it closes with Escape, with a click elsewhere and after a choice. */
+function menu(name, all) {
+  const s = el('summary', { title: 'More' }, el('i', { ariaHidden: 'true' }));
+  s.setAttribute('aria-label', name);
+  const d = el('details', { className: 'menu' }, s, el('div', {}, all));
+  d.addEventListener('toggle', () => { if (d.open) d.lastChild.classList.toggle('left', d.getBoundingClientRect().left + d.lastChild.offsetWidth > innerWidth - 8); });
+  // "Copied" is read before it goes
+  d.lastChild.addEventListener('click', () => setTimeout(() => { d.open = false; }, 900));
+  return d;
+}
+const shut = but => document.querySelectorAll('.menu[open]').forEach(d => { if (!d.contains(but)) d.open = false; });
+addEventListener('click', e => shut(e.target));
+addEventListener('keydown', e => { const d = e.key === 'Escape' && document.querySelector('.menu[open]'); if (d) { d.open = false; d.firstChild.focus(); } });
 function part(title, id, tools, ...body) {
   const h = el('h2', {}, title);
   const head = el('header', {}, h);
   tools = tools.filter(Boolean);
-  if (tools.length) { const t = el('div', { className: 'tools' }, tools); t.setAttribute('role', 'group'); t.setAttribute('aria-label', `${title}: copy and open`); head.append(t); }
+  // What is wanted most often stands there, everything else waits behind one button
+  if (tools.length) {
+    const first = tools[0].textContent === 'Copy' || tools.length === 1 ? [tools.shift()] : [];
+    const t = el('div', { className: 'tools' }, first, tools.length ? menu(`${title}: more to copy and open`, tools) : null);
+    t.setAttribute('role', 'group');
+    t.setAttribute('aria-label', `${title}: copy and open`);
+    head.append(t);
+  }
   // An answer may have several tables: the first has the short address
   const at = k => `part-${id}${k > 1 ? `-${k}` : ''}`;
   let k = 1;
@@ -313,9 +339,14 @@ function result(p, a, code) {
   g ? el('p', { className: `grade ${a.grade}` }, el('i', { className: `mark ${a.grade}`, ariaHidden: 'true' }), el('span', {}, el('a', { href: 'credits.html#marks', title: 'What the marks mean' }, g), '. ', because(a.reason)))
     : a.reason ? el('p', { className: 'grade' }, el('span', { className: 'whole' }, prose(sentence(a.reason)))) : null);
 }
+/** Examples that a sentence gives in quotation marks can be asked as they stand. */
+function tried(text) {
+  const k = text.search(/\b(such as|like|as in) "/i);
+  return k < 0 ? [text] : [text.slice(0, k), ...text.slice(k).split(/"([^"]+)"/).map((t, i) => i % 2 ? ask(t, t) : t)];
+}
 function trouble(text, nearest, hint) {
-  return el('section', { className: 'part trouble', id: 'part-problem' }, el('header', {}, el('h2', {}, 'No answer')), el('div', { className: 'body' }, el('p', {}, text),
-    nearest.length ? el('div', { className: 'notes' }, el('span', { className: 'dim' }, 'These work:'), el('ul', { className: 'links' }, nearest.map(l => el('li', {}, ask(l.text, l.query))))) : null,
+  return el('section', { className: 'part trouble', id: 'part-problem' }, el('header', {}, el('h2', {}, 'No answer')), el('div', { className: 'body' }, el('p', {}, tried(text)),
+    nearest.length ? el('div', { className: 'notes' }, el('span', { className: 'dim' }, 'These work:'), el('ul', { className: 'tries' }, nearest.map(l => el('li', {}, ask(l.text, l.query))))) : null,
     hint ? el('div', { className: 'notes dim' }, hint) : null));
 }
 /** Add a card at the end, above the line that says more is coming. */
@@ -345,8 +376,8 @@ function report(text) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   } });
-  return part('Report', 'report', [file('Web page', 'html', 'text/html'), file('Markdown', 'md', 'text/markdown'), file('LaTeX', 'tex', 'text/x-tex'), file('Notebook', 'quod', 'text/plain')],
-    el('p', { className: 'dim' }, 'This answer as a file: how it was read, the result, the working, what was assumed, and the sources. ', told));
+  return el('section', { className: 'save', id: 'part-report', ariaLabel: 'Save this answer' }, el('span', { title: 'How it was read, the result, the working, what was assumed, and the sources' }, 'Save as'),
+    file('Web page', 'html', 'text/html'), file('Markdown', 'md', 'text/markdown'), file('LaTeX', 'tex', 'text/x-tex'), file('Notebook', 'quod', 'text/plain'), told);
 }
 // ---------- earlier questions ----------
 const list = () => { try { return JSON.parse(keep.get('quod.asked')) || []; } catch { return []; } };
@@ -426,6 +457,29 @@ function showNames() {
 $('#unname').onclick = () => { keep.set('quod.names', '[]'); showNames(); q.focus(); };
 
 // ---------- start ----------
+// The examples: one subject at a time, chosen by its name
+{
+  const all = [...document.querySelectorAll('.examples section')], bar = el('div', { className: 'tabs' });
+  bar.setAttribute('role', 'tablist');
+  bar.setAttribute('aria-label', 'Examples');
+  const choose = k => all.forEach((s, i) => { s.classList.toggle('on', i === k); bar.children[i].setAttribute('aria-selected', i === k); bar.children[i].tabIndex = i === k ? 0 : -1; });
+  all.forEach((s, k) => {
+    const h = s.querySelector('h2'), b = el('button', { type: 'button', id: `tab-${k}`, onclick: () => choose(k) }, h.textContent);
+    b.setAttribute('role', 'tab');
+    s.id = `examples-${k}`;
+    b.setAttribute('aria-controls', s.id);
+    s.setAttribute('role', 'tabpanel');
+    s.setAttribute('aria-labelledby', b.id);
+    h.hidden = true;
+    bar.append(b);
+  });
+  bar.onkeydown = e => {
+    const to = { ArrowRight: 1, ArrowLeft: -1 }[e.key], k = all.findIndex(s => s.classList.contains('on'));
+    if (to) { const n = (k + to + all.length) % all.length; choose(n); bar.children[n].focus(); }
+  };
+  document.querySelector('.examples').prepend(bar);
+  choose(0);
+}
 $('#theme').value = keep.get('quod.theme') || '';
 $('#theme').onchange = e => { keep.set('quod.theme', e.target.value); dispatchEvent(new Event('quod-theme')); };
 addEventListener('click', e => { if (e.target.closest?.('a[href^="#q="]')) onward = true; });

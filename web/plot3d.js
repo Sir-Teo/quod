@@ -95,6 +95,7 @@ function solid(host, first, opts) {
   const title = el('div', { className: 'qp-title' }), legend = el('div', { className: 'qp-legend' });
   const btn = (t, label, f) => { const b = el('button', { type: 'button', textContent: t, title: label }); b.setAttribute('aria-label', label); b.addEventListener('click', f); return b; };
   const back = btn('Reset', 'Reset the view', () => go(HOME));
+  back.className = 'last';
   const bar = el('div', { className: 'qp-bar' }, btn('+', 'Zoom in', () => go({ ...cam, zoom: cam.zoom * 1.35 })), btn('−', 'Zoom out', () => go({ ...cam, zoom: cam.zoom / 1.35 })), btn('From above', 'Look straight down', () => go({ ...cam, az: -Math.PI / 2, el: Math.PI / 2 })), back, btn('Save image', 'Save as a PNG image', save));
   let stat = el('div'), ctl = null;
   const warn = oops();
