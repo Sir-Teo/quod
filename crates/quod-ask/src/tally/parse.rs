@@ -15,7 +15,7 @@ const PREPS: &str = "of in on at to for from with by per into onto through acros
 const ADJ: &str = "red blue green yellow white black brown pink orange purple golden silver small large big little new old young single different fresh whole equal identical normal good long short tall wide high deep thick thin heavy light empty full round square rectangular wooden metal plastic plain ripe rotten rare free cold hot warm open closed similar steady daily weekly monthly average other more extra additional further total final original only same main public local cheap expensive simple own online empty";
 pub const GAIN: &str = "get buy receive find win add pick collect gain earn save join arrive come grow rise climb increase warm fill pour deposit put raise catch enter board inherit score return hatch swell stretch top swell";
 const LOSE: &str = "eat lose sell spend use drink break remove throw burn drop fall leave die cancel lend donate shrink sink cool decrease reduce melt leak drain empty evaporate steal withdraw slide deduct consume give escape drip crack waste sack knock lower escape discard discount";
-const PLAIN: &str = "cost charge pay weigh hold carry contain need require take last read write print make produce work drive walk run ride cycle swim travel go jog hike sail fly play watch visit serve cover deliver pack share split divide cut saw sit live stand want start begin end finish keep own see cook bake paint build tile wear type plan order rent hire borrow invest learn sleep wait stay reach meet turn move bring send count measure store load unload scan process download upload stop pump flow travel photograph knit sew pull push plant sow harvest milk hand set lie hang mix dilute stir combine know like love consist belong plough mow dig lay clean wash iron repair charge offer show open close launch lead give help teach train stack roll pedal overtake chase follow catch dissolve land calculate rain snow beat think multiply subtract double halve";
+const PLAIN: &str = "cost charge pay weigh hold carry contain need require take last read write print make produce work drive walk run ride cycle swim travel go jog hike sail fly play watch visit serve cover deliver pack share split divide cut saw sit live stand want start begin end finish keep own see cook bake paint build tile wear type plan order rent hire borrow invest learn sleep wait stay reach meet turn move bring send count measure store load unload scan process download upload stop pump flow travel photograph knit sew pull push plant sow harvest milk hand set lie hang mix dilute stir combine know like love consist belong plough mow dig lay clean wash iron repair charge offer show open close launch lead give help teach train stack roll pedal overtake chase follow catch dissolve land calculate rain snow beat think sprout germinate vote attend pass fail answer multiply subtract double halve";
 /// What is sold or carried by the piece, so that "50 kg sacks" hold 50 kg each
 const HOLDER: &str = "sack bag box piece board plank tile bottle glass can jar packet pack carton crate bar block parcel bucket jug cup barrel slab brick tin tube roll sheet strip portion serving step length slice";
 const ODD: &[(&str, &str)] = &[("ate", "eat"), ("eaten", "eat"), ("lost", "lose"), ("sold", "sell"), ("spent", "spend"), ("drank", "drink"), ("drunk", "drink"), ("broke", "break"), ("broken", "break"), ("threw", "throw"), ("thrown", "throw"), ("burnt", "burn"), ("fell", "fall"), ("fallen", "fall"), ("died", "die"), ("dies", "die"), ("dying", "die"), ("lent", "lend"),
@@ -139,7 +139,7 @@ fn noun(t: &[Token], many: bool) -> Option<(Vec<String>, usize)> {
     for x in t {
         let Tok::Word(w) = &x.t else { break };
         let first = v.iter().all(|x| is_in(x, ADJ));
-        if is_in(w, "goes does") || small(w) && !is_in(w, ADJ) || is_in(w, TURNS) || !first && (verb(w).is_some() || is_in(w, BE)) || first && verb(w).is_some() && !(plural(w) == many || is_in(w, "drink work ride paint plant tile charge milk stock")) { break }
+        if is_in(w, "goes does costs weighs") || small(w) && !is_in(w, ADJ) || is_in(w, TURNS) || !first && (verb(w).is_some() || is_in(w, BE)) || first && verb(w).is_some() && !(plural(w) == many || is_in(w, "drink work ride paint plant tile charge milk stock")) { break }
         v.push(w.clone());
         if !is_in(w, ADJ) && many && plural(w) || v.len() == 4 { break }
     }
@@ -404,6 +404,30 @@ pub fn story(t: &[Token]) -> Option<Story> {
             if any { facts.remove(k); }
         }
     }
+    // "Every month 15 leave and 22 join": both are so many members a month
+    if let Some(n) = facts.first().filter(|f| f.is_amount() && f.link.is_none()).and_then(|f| thing_of(&f.u).cloned()) {
+        let time = |x: &str| match x { "month" => Some(Unit { u: one("month"), size: Rat::one(), name: "month".into() }), "year" => Some(Unit { u: one("month"), size: Rat::from(12), name: "year".into() }), _ => measure(&[x], false).map(|x| x.0).filter(|u| u.u == one("s")) };
+        for line in 1..=facts.last().map_or(0, |f| f.line) {
+            let every = facts.iter().find(|f| f.line == line && !f.asks && f.words.first().is_some_and(|w| is_in(w, "every each"))).and_then(|f| f.words.get(1)).and_then(|w| time(w));
+            if let Some(t) = every { for f in facts.iter_mut().filter(|f| f.line == line && f.is_amount() && f.u.is_empty() && f.sign != 0 && f.link.is_none()) { (f.v, f.u, f.per) = (&f.v / &t.size, join(&one(&n), &t.u, -1), Some(t.clone())) } }
+        }
+    }
+    // "9.99 a month plus 5 cents per minute", and no other month is spoken of: it is for one
+    let coin = one("$");
+    if ask.u.as_ref() == Some(&coin) && !ask.has("month months year week day") && facts.iter().filter(|f| f.u.contains_key("month") || f.link.as_ref().is_some_and(|l| l.1.contains_key("month"))).count() == 1 && facts.iter().any(|f| f.u.get("$") == Some(&1) && f.u.len() == 2 && !f.u.contains_key("month")) {
+        for f in facts.iter_mut().filter(|f| f.u == join(&coin, &one("month"), -1)) { (f.u, f.per) = (coin.clone(), None) }
+    }
+    // "We drove 432 km and used 30 litres. How many litres is that per 100 km?"
+    if let [a, b, c] = &facts[..] {
+        let plain = |f: &Fact| f.is_amount() && f.link.is_none() && f.soft.is_none() && f.rel == 0 && !f.u.is_empty();
+        if plain(a) && plain(b) && plain(c) && c.asks && !a.asks && !b.asks && a.u != b.u && ask.u.is_some() && a.line == b.line {
+            let (x, y) = if c.u == a.u && ask.u.as_ref() == Some(&b.u) { (1, 0) } else if c.u == b.u && ask.u.as_ref() == Some(&a.u) { (0, 1) } else { (3, 3) };
+            if x < 3 && facts[x].sign <= 0 && facts[y].sign <= 0 && !(facts[0].verb == "be" && facts[1].verb == "be") { facts[x].link = Some((facts[y].v.clone(), facts[y].u.clone())); facts.remove(y); }
+        }
+    }
+    // A pack of 20 costs 8 euros: 20 of what the story counts
+    let counts: Vec<String> = facts.iter().filter_map(|f| f.u.iter().find(|(n, k)| **k > 0 && !is_in(n, BASES)).map(|x| x.0.clone())).fold(vec![], |mut v, n| { if !v.contains(&n) { v.push(n) } v });
+    if let [n] = &counts[..] { for f in facts.iter_mut().filter(|f| f.has("pack box bag packet carton")) { if let Some(l) = f.link.as_mut().filter(|l| l.1.is_empty()) { l.1 = one(n) } } }
     // Two hoses: one so and the other so. Their number says nothing more
     if let Some(k) = (0..facts.len()).find(|k| { let f = &facts[*k]; f.is_amount() && !f.asks && f.v.is_int() && thing_of(&f.u).is_some() && f.link.is_none() && Rat::from(facts[k + 1..].iter().filter(|g| !g.asks).count() as i64) == f.v && facts[k + 1..].iter().any(|g| { let t = g.said.to_lowercase(); t.starts_with("the other") || t.starts_with("the second") }) && !facts.iter().any(|g| g.u != f.u && g.u.keys().any(|n| f.u.contains_key(n))) }) { facts.remove(k); }
     // "5 red, 7 blue and 8 green pencils": all of them are pencils
@@ -419,7 +443,7 @@ pub fn story(t: &[Token]) -> Option<Story> {
         }
     }
     // "He gives a third of them to Mia and 6 to Leo. How many does he keep?"
-    if ask.u.is_none() && ask.noun.is_none() && ask.has("many") && ask.has("keep left") {
+    if ask.u.is_none() && ask.noun.is_none() && ask.has("many") && (ask.has("keep left") || ask.has("now")) {
         let kinds: Vec<Units> = facts.iter().filter(|f| !f.u.is_empty()).map(|f| f.u.clone()).fold(vec![], |mut v, u| { if !v.contains(&u) { v.push(u) } v });
         if let ([u], true) = (&kinds[..], facts.iter().all(|f| f.link.is_none() && f.soft.is_none())) {
             if thing_of(u).is_some() { for f in facts.iter_mut().filter(|f| f.kind == Kind::Amount && f.u.is_empty() && f.sign != 0) { f.u = u.clone() } ask.u = Some(u.clone()) }
@@ -622,6 +646,7 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
         }
         if x == "left" && (k + 1 == c.len() || is_in(prev, BE) || asks || is_in(w(k + 1), "over in on at for of and")) || small(x) && x != "left" && !be && !(x == "till" && thing) {
             // It says nothing about the numbers
+        } else if !asks && x == "average" && prev == "on" { words.pop();
         } else if asks && is_in(x, "not no neither") {
             // What is not is asked for
         } else if be || verb(x).is_some() && !(thing && prev != "that" && prev != "all") && !(names.last().is_some_and(|n| n.0 + 1 == k) && !x.ends_with('s') && (verb(w(k + 1)).is_some() || is_in(w(k + 1), BE))) {
@@ -632,7 +657,7 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
             // A name stands behind an article, a preposition or another name, at the beginning, or has a capital
             let next = w(k + 1);
             let chained = names.last().is_some_and(|n| n.0 + 1 == k);
-            let there = thing || *cap || asks && is_in(prev, "first more") || k == 0 || is_in(prev, PREPS) || is_in(prev, "than as next last first second third") || prev.is_empty() || chained || is_in(prev, "how many much what which") || is_in(next, BE) || verb(next).is_some() || is_in(prev, BE) || is_in(x, ADJ) || is_in(x, FREE) || k > 0 && verb(prev).is_some() && plural(x);
+            let there = thing || *cap || asks && is_in(prev, "first more") || k == 0 || is_in(prev, PREPS) || is_in(prev, "than as next last first second third") || prev.is_empty() || chained || is_in(prev, "how many much what which") || is_in(next, BE) || verb(next).is_some() || is_in(prev, BE) || is_in(x, ADJ) || is_in(x, FREE) || k > 0 && verb(prev).is_some();
             if !there { return None }
             let s = singular(x.strip_suffix("'s").unwrap_or(x));
             names.push((k, prev.to_string(), s.clone()));
@@ -640,7 +665,6 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
         }
         k += 1;
     }
-    let has = |l: &str| words.iter().any(|w| is_in(w, l));
     if asks { words.retain(|w| !is_in(w, "average no not until till without neither first")) }
     let has = |l: &str| words.iter().any(|w| is_in(w, l));
     if has("not no never without except unless either neither nor or if least most average until") { return None }
@@ -751,6 +775,10 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
         if verb == "give" && names.iter().any(|n| n.0 < at) && has("him her me them us") && c[at..].iter().take(2).any(|c| matches!(&c.0, C::W(w, _) if is_in(w, "him her me them us"))) && told.first().is_some_and(|t| !names.iter().filter(|n| n.0 < at).any(|n| t.label.contains(&n.2))) { f.sign = 1 }
         // Things that are bought come in, and the money for them goes out
         if f.u.get("$") == Some(&1) && is_in(f.verb, "buy sell pay") { f.sign = if f.verb == "sell" { 1 } else if prev == "from" { 0 } else { -1 } }
+        // After buying a game he has 46.50 left
+        if f.is_amount() && next == "left" && has("has have had is are") && f.verb != "be" { (f.verb, f.sign) = ("be", 0) }
+        // Somebody went home
+        if f.verb == "go" && f.sign == 0 && has("home away") { f.sign = -1 }
         // The rent goes up by 4 %
         if f.kind == Kind::Share && f.rel == 0 && is_in(f.verb, "go come put") && has("up down") { f.rel = if has("up") { 1 } else { -1 } }
         // From -3 to 8 degrees

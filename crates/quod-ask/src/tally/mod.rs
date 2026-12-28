@@ -2,7 +2,8 @@
 //!
 //! No reader here belongs to one kind of story. [`lex`] finds the numbers with their units, [`parse`] what each of them counts and
 //! which verb it stands with, and [`solve`] has a few ways of working, a product, a sum of changes, the way to a goal. A way counts
-//! only if it uses every number once and ends in the unit that was asked for. If two of them end in different numbers, none is right.
+//! only if every number has a say in its answer ([`heeded`]) and it ends in the unit that was asked for. If two of them end in
+//! different numbers, none is right.
 mod lex;
 mod parse;
 mod solve;
@@ -19,18 +20,8 @@ pub struct Tale {
     pub notes: Vec<String>,
     pub read: String,
 }
-pub fn debug(t: &str) -> String {
-    let Some(t) = lex::lex(t) else { return "no words".into() };
-    let Some(s) = parse::story(&t) else { return format!("no story: {:?}", t.iter().map(|t| &t.t).collect::<Vec<_>>()) };
-    let mut o = String::new();
-    for f in &s.facts { o += &format!("  {:?} {} {:?} soft={:?} link={:?} verb={} sign={} rel={} than={:?} label={:?} asks={} [{}]\n", f.kind, f.v, f.u, f.soft, f.link, f.verb, f.sign, f.rel, f.than, f.label, f.asks, f.said) }
-    o += &format!("  ask u={:?} or={:?} noun={:?} label={:?}\n", s.ask.u, s.ask.or, s.ask.noun, s.ask.label);
-    o += &format!("  not={}\n", s.ask.not);
-    for (n, w) in ways() { if let Some(x) = w(&s) { o += &format!("  {n}: {} {:?} {:?}\n", x.v, x.u, x.steps) } }
-    o
-}
-/// Stories with a law of nature, or of chance, behind them. Others read these.
 const COLOURS: &str = "red blue green yellow white black brown pink orange purple golden silver big small large old new";
+/// Stories with a law of nature, or of chance, behind them. Others read these.
 const DEEP: &str = "thrown throw dropped halflife gravity pendulum accelerates accelerate acceleration decelerates brakes resistor resistors resistance voltage volts volt amps ampere parallel probability odds dice coin deck compound compounded depreciates lever density pressure kwh watts watt power energy tax bracket mortgage loan apr scale map triangle circle radius diameter circumference carbon isotope radioactive decays decay doubling permutations combinations arrange arranged random randomly ways graph vertices edges faces molar naoh hcl colours colors inflation";
 type Way = fn(&parse::Story) -> Option<Out>;
 fn ways() -> Vec<(&'static str, Way)> {

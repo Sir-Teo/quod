@@ -39,7 +39,8 @@ impl Show<'_> {
     /// The number and its unit
     pub fn pair(&self, v: &Rat, u: &Units, ask: bool) -> (Rat, String) {
         if u.is_empty() { return (v.clone(), String::new()) }
-        if let Some(x) = self.unit(u, ask) {
+        // From a hundred cents on it is the money they are cents of, whatever that is called
+        if let Some(x) = self.unit(u, ask).filter(|x| !(u.get("$") == Some(&1) && u.len() == 1 && x.size < Rat::one() && v.abs() >= Rat::one())) {
             let v = v / &x.size;
             let name = if v.is_one() { match &*x.name { "hours" => "hour", "minutes" => "minute", "seconds" => "second", "days" => "day", "weeks" => "week", "months" => "month", "years" => "year", n => n }.to_string() } else { x.name.clone() };
             return (v, name);
@@ -62,7 +63,6 @@ pub fn num(v: &Rat) -> String {
 /// a + b x
 type Line = (Rat, Rat);
 
-const CONTENTS: &str = "holds hold capacity contains contain full";
 const RISE: &str = "vat tax tip rise rises rose risen increase increased increases raise raised raises surcharge service markup dearer more grows grew grow extra higher fee longer";
 const CUT: &str = "off discount reduced reduce reduces reduction cheaper drop drops dropped fall falls fell fallen decrease decreased decreases less sale lower lowered rebate discounted fewer shorter knocked shrinks shrank";
 const PEOPLE: &str = "person friend child man woman boy girl pupil student brother sister player kid colleague guest member kitten adult worker cousin sibling neighbour neighbor grandchild teammate employee family pirate dog cat team class group";
@@ -302,11 +302,16 @@ fn items(facts: &[Fact], u: &Option<Units>, show: &Show, steps: &mut Vec<(String
     Some(v)
 }
 /// One amount that changes from sentence to sentence, or several that are added up
+fn ask_verbs(a: &super::parse::Ask) -> Vec<&'static str> { a.words.iter().filter_map(|w| super::parse::verb(w)).filter(|v| *v != "do").collect() }
 pub fn state(s: &Story) -> Option<Out> {
     let show = Show(s);
     let mut steps = vec![];
     let facts: Vec<Fact> = halves(&s.facts);
     if facts.iter().any(|f| f.kind == Kind::Clock || matches!(f.kind, Kind::Shape(_))) || facts.iter().any(|f| f.has("average") || f.out_of) || s.ask.has("average mean") { return None }
+    // "5 % more than we paid. What did we pay": the share is taken of what is asked for
+    if facts.iter().any(|f| f.kind == Kind::Share && f.rel != 0 && f.has("than") && f.verb != "be" && ask_verbs(&s.ask).contains(&f.verb)) { return None }
+    // Two packs at their prices are compared, and nobody buys both
+    if facts.iter().filter_map(|f| f.link.as_ref()).any(|l| facts.iter().any(|f| f.asks && f.u == l.1) && facts.iter().filter(|f| f.link.as_ref().is_some_and(|m| m.1 == l.1)).count() > 1) { return None }
     // What is saved is the discount and not the price
     if s.ask.has("save saved saving discount") && facts.iter().any(|f| f.kind == Kind::Share && f.rel < 0) { return None }
     let mut items = items(&facts, &s.ask.u, &show, &mut steps)?;
