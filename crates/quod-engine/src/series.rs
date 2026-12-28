@@ -747,7 +747,24 @@ fn without_gamma(e: &Expr, x: &Expr, terms: usize) -> Option<Expr> {
         };
         out = out.subst_raw(&gamma(u.clone()), &new);
     }
-    Some(canon(&out))
+    let out = canon(&out);
+    // What stands below a fraction or in a logarithm must not hang on the bounded rest: where the terms before it cancel, nobody
+    // knows whether the rest is 0
+    let mut below: Vec<Expr> = vec![];
+    out.any(&mut |t| {
+        match (t.head_name(), t.args()) {
+            (Some("Power"), [b, k]) if !b.is_sym("E") && !k.as_i64().is_some_and(|k| k >= 0) => below.push(b.clone()),
+            (Some("Log"), [b]) => below.push(b.clone()),
+            _ => {}
+        }
+        false
+    });
+    let firm = |b: &Expr| !has_rest(b) || sign_inf(&open_logs(&to_exp(b, x), x), x, 0).is_some_and(|s| s != 0);
+    below.iter().all(firm).then_some(out)
+}
+/// Is there something in it of which only is known that it stays bounded?
+fn has_rest(e: &Expr) -> bool {
+    e.any(&mut |t| t.as_sym().is_some_and(|n| n.name().starts_with("\u{1}th")))
 }
 /// Limit as x -> +infinity.
 pub fn at_infinity(e: &Expr, x: &Expr) -> Option<Expr> {
@@ -757,8 +774,7 @@ pub fn at_infinity(e: &Expr, x: &Expr) -> Option<Expr> {
         return None;
     }
     if has_gamma(&e, x) {
-        let settled = |t: &Expr| !t.any(&mut |t| t.as_sym().is_some_and(|n| n.name().starts_with("\u{1}th")));
-        return [0, 1, 4].into_iter().find_map(|k| at_infinity(&without_gamma(&e, x, k)?, x).filter(settled));
+        return [0, 1, 4].into_iter().find_map(|k| at_infinity(&without_gamma(&e, x, k)?, x).filter(|l| !has_rest(l)));
     }
     // Cases settle to one of them, and steps to one side of the jump
     if cases::has(&e, x) {

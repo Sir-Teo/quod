@@ -19,7 +19,7 @@ pub fn read(t: &str) -> Option<Heard> {
         // The names of units need their capitals; what follows does not
         let low = t.to_lowercase();
         let t = low.trim_start_matches("please ").trim();
-        weighted(t).or_else(|| percentile(t)).or_else(|| paid(t)).or_else(|| mapped(t)).or_else(|| fuel(t)).or_else(|| pizzas(t)).or_else(|| moments(t)).or_else(|| tour(t)).or_else(|| longest(t)).or_else(|| three(t))
+        weighted(t).or_else(|| counted(t)).or_else(|| percentile(t)).or_else(|| paid(t)).or_else(|| mapped(t)).or_else(|| fuel(t)).or_else(|| pizzas(t)).or_else(|| moments(t)).or_else(|| tour(t)).or_else(|| longest(t)).or_else(|| three(t))
     })
 }
 /// Only the sentences that ask back.
@@ -115,6 +115,7 @@ fn per(t: &str) -> Option<Heard> {
 // ---------- means and places in a list ----------
 /// Numbers with commas, spaces or "and" between them. A share in percent stays one.
 fn list(t: &str) -> Option<Vec<String>> {
+    let t = ["the ", "values ", "numbers ", "scores ", "marks ", "grades "].iter().fold(t, |t, w| t.strip_prefix(w).unwrap_or(t));
     let v: Vec<String> = t.replace(" and ", " ").replace([',', ';'], " ").split_whitespace().map(String::from).collect();
     (!v.is_empty() && v.iter().all(|w| number(w.trim_start_matches('-').trim_end_matches('%')).is_some())).then_some(v)
 }
@@ -142,9 +143,19 @@ fn weighted(t: &str) -> Option<Heard> {
     let ways = ["(what) (is) (the) (weighted) average|mean|avg (of) * (,) (and) (with) (the) weights|weight|weighted|weighing (of|are|is|by|with|as) *", "weights|weight * (,) (and) values|value *"];
     let c = ways.iter().flat_map(|p| fits(t, p)).next()?;
     let turned = t.starts_with("weight") && t.contains("value");
+    // "Weights 1, 4 and values 10, 20 average"
+    let c: Vec<&str> = c.into_iter().map(|c| [" weighted average", " average", " mean"].iter().find_map(|w| c.strip_suffix(w)).unwrap_or(c).trim_end_matches([',', ' '])).collect();
     let (v, w) = if turned { (c[1], c[0]) } else { (c[0], c[1]) };
     let w = w.trim_end_matches(" respectively").replace(':', " ");
-    done(list(v)?, list(&w)?)
+    if let (Some(v), Some(w)) = (list(v), list(&w)) { return done(v, w) }
+    // The weights are none of the values, and nobody may take the mean of all of them
+    (crate::words::has_word(t, &["weights"]) && crate::words::has_word(t, &["values"])).then(|| Err("Which numbers are the weights? Ask as in \"average of 80 and 90 with weights 2 and 3\".".into()))
+}
+/// "Average of 4 numbers 5, 7, 9": is the 4 one of them, or is one missing?
+fn counted(t: &str) -> Option<Heard> {
+    let c = fits(t, "* of (the|these) # numbers|values|scores|observations|measurements (:) *").into_iter().next()?;
+    let v = list(c[2]).filter(|v| v.len() > 1 && number(c[1]) != Some(Rat::from(v.len() as i64)))?;
+    Some(Err(format!("The question speaks of {} numbers, and here are {}. Write only the numbers, as in \"{} of {}\".", c[1], v.len(), c[0], v.join(", "))))
 }
 fn percentile(t: &str) -> Option<Heard> {
     let c = fits(t, "(what) (is) (the) percentile # of|for|in *").into_iter().chain(fits(t, "(what) (is) (the) # percentile of|for|in *")).find(|c| number(c[0].trim_end_matches('%').trim_start_matches('p')).is_some())?;
@@ -182,7 +193,8 @@ fn mapped(t: &str) -> Option<Heard> {
     let ways = ["(on|with|at) (a|the) (map) scale|map (of|is|with|at) (scale) (of) # (,) (a|the) (map) (distance) (of) # (on|the|a|map) (on) (the) (map) is|are|means|equals|measures (how) (far|long|much|what) (in-reality|in-nature|really|away|distance)", "# on (a|the) # (scale) map (is) (how) (far) (in-reality|in-nature|really)", "# on (a|the) (scale) map (of|with|at) (a|the) (scale) (of) # (is) (how) (far) (in-reality|in-nature|really)", "how far|long is # on (a|the) # (scale) map", "how far|long is # on (a|the) map (of|with|at) (a|the) (scale) (of) #"];
     let (map, scale) = ways.iter().flat_map(|p| fits(t, p)).find_map(|c| {
         let (s, m) = if c[0].starts_with("1:") { (c[0], c[1]) } else { (c[1], c[0]) };
-        let n = s.strip_prefix("1:").map(|n| n.replace([',', '.'], "")).filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))?;
+        // 1:50,000 and 1:50.000 are 50000, and 1:2.5 is no map
+        let n = s.strip_prefix("1:").filter(|n| n.split([',', '.']).skip(1).all(|p| p.len() == 3)).map(|n| n.replace([',', '.'], "")).filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))?;
         let (v, u) = m.split_once(' ')?;
         (number(v).is_some() && matches!(u, "mm" | "cm" | "inch" | "inches" | "centimeters" | "centimetres" | "millimeters" | "millimetres")).then(|| (m.to_string(), n))
     })?;
@@ -213,6 +225,11 @@ fn fuel(t: &str) -> Option<Heard> {
 fn pizzas(t: &str) -> Option<Heard> {
     if !crate::words::has_word(t, &["pizza", "pizzas"]) || !t.contains(" or ") && !t.contains(" vs ") { return None }
     let t = t.replace(" vs ", " or ").replace([',', ':'], " ").split_whitespace().collect::<Vec<_>>().join(" ");
+    // "Two pizzas, 30 cm for 9 or 40 cm for 14" says that there are two, "two 20 cm pizzas for 9" what one pays for
+    let w: Vec<&str> = t.split(' ').collect();
+    if w.windows(2).any(|w| is(w[0], "two three four five six 2x 3x 4x") && w[1].starts_with(|c: char| c.is_ascii_digit())) {
+        return Some(Err("Here one pizza is compared with one other. Of several, give the price of one.".into()));
+    }
     let sides: Vec<&str> = t.split(" or ").collect();
     let one = |s: &str| -> Option<(Rat, bool, Rat, String)> {
         let w: Vec<&str> = s.split(' ').filter(|w| !is(w, "which what is the a an one two better cheaper best cheapest buy deal value pizza pizzas round diameter wide costs cost costing priced at for in more of offer worth i should get me")).collect();

@@ -196,3 +196,57 @@ median of 3, 5, 9 weighted 1, 2, 3	refuse
 dollars per euro	refuse
 dollars per euro in march 2024	1.0872
 euros per dollar in march 2024	0.9198
+## found when both repairs were joined; the truths were written first
+# Whoever does one job together needs less time when there are more; laps and songs come one after the other
+5 bricklayers build a wall in 12 days, how many days for 3 bricklayers	20
+5 carpenters need 12 days, how many days for 3 carpenters	20
+2 hoses fill the pool in 9 hours, how many hours for 3 hoses	6
+6 children need 2 hours, how many hours for 4 children	3
+3 songs take 12 minutes, how long for 5 songs	20
+5 laps take 10 minutes, how long for 8 laps	16
+4 pipes take 20 minutes to make, how long for 6 pipes	30 || refuse
+speed 60 needs 2 hours, how many hours for speed 80	1.5 || refuse
+# 30 cm is the size of a cake, and so much of a rope
+a 20 cm cake needs 4 eggs, how many eggs for a 30 cm cake	9 || refuse
+a 2 m square needs 8 tiles, how many tiles for a 4 m square	32 || refuse
+a 12 inch pizza feeds 2, how many does a 16 inch pizza feed	refuse
+2 m of rope cost 3 euros, how much for 7 m	10.5
+5 km of road need 3 days, how many days for 20 km	12
+3 m of cloth make 2 shirts, how many shirts from 12 m	8
+4 eggs make 10 crepes, how many eggs for 25	10
+12 bottles hold 9 litres, how many bottles for 15 litres	20
+2 cups flour make 24 cookies, how many cups for 60 cookies	5
+weights 1, 4 and values 10, 20 average	18
+weighted average weights 1, 4 values 10, 20	18
+average of values 10, 20 with weights 1, 4	18
+average of values 10, 20, 30 and weights 1, 4	refuse
+average of the weights 60, 70, 80	70
+average of 3 numbers 4, 5, 9	6
+median of the 3 numbers 4, 5, 9	5
+sum of 3 numbers 4, 5, 9	18
+average of 4 numbers 4, 5, 9	refuse
+average of 5 points, 6 points, 7 points	6
+scale 1:2.5, 3 cm is how far	0.075 m || 7.5 cm || refuse
+map scale 1:50,000, 4 cm is how far	2 km
+map scale 1:2.500.000, 2 cm is how far	50 km
+two 20 cm pizzas for 12 or one 26 cm pizza for 12	refuse
+two pizzas, 30 cm for 9 or 40 cm for 14	1256.64 cm^2
+which of two pizzas is better, 30 cm for 9 or 40 cm for 14	1256.64 cm^2
+fathoms per nautical mile	1012.7
+square inches per square foot	144
+kelvin per fahrenheit	5/9
+ppm per percent	10000
+light years per parsec	3.262 || 10246429500/(999992651 Pi)
+hours between 29 february 2023 10:00 and 1 march 2023 10:00	refuse
+minutes between 28 feb 2023 23:30 and 1 mar 2023 00:15	45
+# In a call without a day, today is the day that the session knows, and not the year 1
+NextDate["Friday"]	Friday, 1 January 2027
+DaysUntil["Christmas"]	359
+UnixTime[]	1798718400
+MoonPhase[]	Thursday, 7 January 2027
+NextDate["Friday", DateObject[{2026, 12, 24}]]	Friday, 25 December 2026
+# Modulo 7 a is a letter, and in GF(9) it is the element that makes the field
+Solve[a x == 3 (mod 7), x]	refuse
+Solve[a^2 == 2 (mod 7), a]	a = 3 & a = 4
+Solve[x^2 + 1 == 0, x, Over -> FiniteField[9]]	x = a
+Options[NIntegrate]	refuse

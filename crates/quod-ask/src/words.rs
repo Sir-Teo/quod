@@ -393,7 +393,9 @@ fn words() -> &'static std::collections::HashSet<String> {
     })
 }
 pub fn known(w: &str) -> bool {
-    words().contains(&w.to_lowercase())
+    // Timing and NIntegrate are functions of the language, and no slips of tiling and integrate
+    let function = || w.starts_with(char::is_uppercase) && quod_bridge::PACKAGES.iter().chain(quod_kernel::PACKAGES).any(|p| p.functions.iter().any(|f| f.name() == w));
+    words().contains(&w.to_lowercase()) || function()
 }
 /// Slips between two words: a letter changed, missing, extra, or two neighbours swapped.
 fn slips(a: &[char], b: &[char]) -> usize {

@@ -628,6 +628,7 @@ fn many(noun: &str, n: &Rat) -> String {
         "person" => "people".into(),
         "man" => "men".into(),
         "woman" => "women".into(),
+        "child" => "children".into(),
         _ => match noun.strip_suffix('y') {
             Some(s) if !s.ends_with(['a', 'e', 'o']) => format!("{s}ies"),
             _ => format!("{noun}s"),
@@ -647,6 +648,7 @@ fn same_rate(q: &mut Q) -> Out {
             "people" => "person".into(),
             "men" => "man".into(),
             "women" => "woman".into(),
+            "children" => "child".into(),
             w => w.strip_suffix("ies").map(|s| format!("{s}y")).or_else(|| w.strip_suffix('s').map(String::from)).unwrap_or(w.to_string()),
         })
     };
@@ -662,9 +664,12 @@ fn same_rate(q: &mut Q) -> Out {
     let (a, b, val) = (q.val(k), q.val(n[2]), q.val(v));
     let unit = noun(q, v);
     let span = q.span_at(v).is_some();
-    const HANDS: &[&str] = &["worker", "man", "woman", "person", "painter", "machine", "pump", "tap", "builder", "farmer", "printer", "robot", "student", "volunteer", "gardener", "cleaner"];
+    const HANDS: &[&str] = &["worker", "man", "woman", "person", "painter", "machine", "pump", "tap", "builder", "farmer", "printer", "robot", "student", "volunteer", "gardener", "cleaner", "bricklayer", "carpenter", "plumber", "electrician", "roofer", "mason", "tiler", "plasterer", "cook", "baker", "labourer", "laborer", "mechanic", "engineer", "programmer", "developer", "employee", "helper", "child", "boy", "girl"];
     // More hands need less time, and less time needs more hands
-    let inverse = span && HANDS.contains(&c.as_str()) || q.span_at(k).is_some() && unit.as_ref().is_some_and(|u| HANDS.contains(&u.as_str()));
+    // "5 roofers cover the roof in 12 days": whoever does one job together, whatever they are called
+    const WORK: &[&str] = &["build", "paint", "finish", "complete", "dig", "fill", "empty", "mow", "clean", "harvest", "plough", "plow", "repair", "tile", "cover", "erect", "drain"];
+    let one_job = WORK.contains(&q.raw(k + 2)) && ["a", "an", "the", "one"].contains(&q.raw(k + 3));
+    let inverse = span && (one_job || HANDS.contains(&c.as_str())) || q.span_at(k).is_some() && unit.as_ref().is_some_and(|u| HANDS.contains(&u.as_str()));
     for &i in &n {
         q.mark(i, 1);
         if noun(&Q { used: vec![false; q.len()], ..q.clone() }, i).is_some() {

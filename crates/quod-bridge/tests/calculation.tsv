@@ -206,3 +206,22 @@ FindRoot[Erf[x]+1, {x, -1}]	refused
 # Start values where the logarithm is not that of the general solution as it was written
 # (checked by putting them in)
 DSolve[{y''[x] + y[x] == Tan[x], y[0] == 0, y'[0] == 0}, y[x], x][[1, 1, 2]] /. x -> 1/2	0.021118486012340280744
+# Gamma[1+x] is 1 - g x + c x^2 - 0.907 x^3 with c = g^2/2 + Pi^2/12, so the first has the limit -Infinity, and what is known here
+# about the rest after x^2 cannot tell
+Limit[x^(5/2)/(Gamma[1+x]-1+EulerGamma x-(EulerGamma^2/2+Pi^2/12) x^2), x -> 0, Direction -> "FromAbove"]	refused
+Limit[x^2/(Gamma[1+x]-1+EulerGamma x-(EulerGamma^2/2+Pi^2/12) x^2), x -> 0, Direction -> "FromAbove"]	refused
+Limit[1/((n! E^n/(n^n Sqrt[2 Pi n])-1) n), n -> Infinity]	12
+Limit[1/(x Gamma[x]), x -> 0]	1
+Limit[Log[Gamma[x+1]]/x, x -> 0]	-EulerGamma
+Limit[Gamma[x]/Gamma[2 x], x -> 0]	2
+Limit[Log[n!]/Log[(2 n)!], n -> Infinity]	1/2
+Limit[(n! E^n/(n^n Sqrt[2 Pi n]))^n, n -> Infinity]	E^(1/12)
+Limit[(3 n)! n/(27^n (n!)^3), n -> Infinity]	Sqrt[3]/(2 Pi)
+Limit[Gamma[1+x]/x-1/x, x -> 0]	-EulerGamma
+Limit[(x+2) Gamma[x], x -> -2]	1/2
+Limit[x^3 y/(x^4+y^2), {x, y} -> {0, 0}]	0
+Limit[x^2 y^2/(x^2 y^2+(x-y)^2), {x, y} -> {0, 0}]	none
+Limit[(x^3+y^3)/(x-y), {x, y} -> {0, 0}]	none
+Limit[x^2 y/(x^2+y^2-3 x y), {x, y} -> {0, 0}]	refused
+FindRoot[Exp[-1/x^2], {x, 1}]	refused
+FindRoot[1/Log[x], {x, 2}]	refused

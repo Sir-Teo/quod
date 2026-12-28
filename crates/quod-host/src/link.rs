@@ -230,6 +230,17 @@ impl Body for Choice {
             args
         };
         let back = |e: Expr| other.as_ref().map_or(e.clone(), |(y, x)| e.subst_raw(y, x));
+        // Where today is left out it is the day that the session knows. Kinds look at days and not at the name "Today"
+        let clock = |e: &Expr| e.any(&mut |e| matches!(e.args_of("DateObject"), Some([n]) if n.as_str().is_some()));
+        let dated;
+        let args = match t.named(self.name).map(|k| t.at(k)).find_map(|f| f.given(args).filter(|all| !f.constant && all.iter().zip(&f.params).any(|(a, p)| p.default.as_ref() == Some(a) && clock(a) && !args.contains(a))).map(|all| (f, all))) {
+            Some((f, all)) => {
+                let all = all.into_iter().zip(&f.params).map(|(a, p)| if p.default.as_ref() == Some(&a) { cx.value(&a) } else { Ok(a) }).collect::<Result<Vec<_>, _>>()?;
+                dated = f.call(all).args().to_vec();
+                &dated[..]
+            }
+            None => args,
+        };
         match t.choose(self.name, args) {
             Chosen::Form(f, all) => {
                 for (p, text) in f.valid() {

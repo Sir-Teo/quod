@@ -21,6 +21,9 @@ const LEVEL: &str = "is are was has have had holds hold contains contain measure
 /// Words that say nothing where one rate is all that there is
 const FILL: &str = "a an the is are was were be been do does did will would can could must should shall may it he she they we i you one this that these those them her him us me my your his their its our there here in for of to at on by with and per every each then now if so when from until \
     altogether total same rate speed pace way distance time trip journey route route's distances money amount price long far much many approximately please exactly about only constant steady steadily constantly average normally usually always";
+/// What is bought or laid by its length. Of anything else a length is its size: a 30 cm cake is no length of cake, and needs more
+/// than one and a half times what a 20 cm cake needs
+const LONG: &str = "rope ribbon cable wire cloth fabric pipe string yarn wood thread tape road path track fence fencing wall hedge street trail trench tunnel line hose border curtain carpet timber plank gutter rail chain";
 /// Things that hold what is counted: a book of 320 pages, an 8 hour shift
 const HOLDERS: &str = "book novel text document tank pool bath bathtub bottle bucket barrel trip journey way route distance shift stretch job";
 const TURNS: &str = "not no never than less fewer more only except without twice all none both if when until about how what which who another half or extra least most uphill downhill first second other own old new full empty";
@@ -262,6 +265,8 @@ impl Heard {
                 }
                 // The charge of a battery goes by the same part of the whole. Other per cents are taken of what is left
                 let charge = c.iter().any(|t| is("battery phone laptop tablet", t.word()));
+                // At a higher speed the same way takes less time
+                if [&a, &b].iter().any(|x| x.kind == Kind::Bare) && [&a, &b].iter().any(|x| x.is("s")) && c.iter().any(|t| is("speed pace", t.word())) { return None }
                 if a.kind == b.kind || a.n.is_zero() || b.n.is_zero() || b.unit == "%" || a.unit == "%" && !charge { return None }
                 // Two numbers of people and days are no rate: more of them need less time
                 if matches!(&a.kind, Kind::Thing(_)) && b.is("s") && m.is_some() { return None }
@@ -448,6 +453,7 @@ fn asked(h: &Heard, q: &[Tok], raw: &str) -> Option<Said> {
             let mut more = vec![];
             if let Some(y) = [&r.a, &r.b].into_iter().find(|y| y.is("s") || y.kind == Kind::Thing("month".into())) { spans(&mut c, y, &mut more)? }
             let (x, y) = if same(&c, &r.b) && !same(&c, &r.a) { (&r.a, &r.b) } else if same(&c, &r.a) { (&r.b, &r.a) } else { return None };
+            if [&c, y].iter().any(|a| a.is("m") && !a.what.is_empty() && !is(LONG, &a.what)) { return None }
             if !good(x) || has("left remaining remain remains still after") && !(has("after") && (!r.down || has("leaked lost burned burnt used dripped evaporated drunk eaten melted drained fallen shrunk") && !has("left remaining remain remains still"))) { return None }
             // Where something went before, the question may be what is left
             whole(x, c.over(y).map(|k| k * x.n.clone()));
