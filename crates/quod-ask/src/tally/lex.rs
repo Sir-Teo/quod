@@ -209,7 +209,7 @@ pub fn lex(t: &str) -> Option<Vec<Token>> {
         } else if is(at(k), "twice double doubles doubled triple triples tripled thrice") {
             k += 1;
             if is(at(k), "a per each every") && at(k - 1) == "twice" { Tok::Num(Rat::from(2), Some(Unit { u: one("time"), size: Rat::one(), name: "times".into() })) } else { Tok::Times(Rat::from(if at(k - 1).starts_with('t') && at(k - 1) != "twice" { 3 } else { 2 })) }
-        } else if at(k) == "one" && k > 0 && (is(at(k - 1), "the a this that second first third other another next last each every which big small large new old only") || is(at(k + 1), "of has is was")) {
+        } else if at(k) == "one" && (k > 0 || text.contains("the other")) && (k > 0 && is(at(k - 1), "the a this that second first third other another next last each every which big small large new old only") || is(at(k + 1), "of has is was") || text.contains("the other") && (at(k + 1) == "at" || at(k + 1).ends_with('s'))) {
             // "The other one" is no number
             k += 1;
             Tok::Word("one".into())

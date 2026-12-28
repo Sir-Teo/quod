@@ -320,6 +320,18 @@ pub fn state(s: &Story) -> Option<Out> {
     let each = each || piece.is_some();
     if let Some(k) = piece { items.remove(k); }
     let measured = |i: &Item| facts[i.f].kind == Kind::Amount;
+    // A price with a discount of its own among other prices
+    for k in 1..items.len() {
+        let (a, b) = (items[k - 1].clone(), items[k].clone());
+        let (f, g) = (&facts[a.f], &facts[b.f]);
+        if g.kind != Kind::Share || f.kind != Kind::Amount || a.u != one("$") || f.part != g.part || facts.iter().all(|x| x.part == f.part) || g.rel >= 0 { continue }
+        let x = &int(1) + &(&b.v * &int(g.rel as i64));
+        let v = &a.v * &x;
+        steps.push((g.said.clone(), format!("{} × {} = {}", num(&x), show.text(&a.v, &a.u), show.text(&v, &a.u))));
+        items[k - 1].v = v;
+        items.remove(k);
+        break;
+    }
     let first = items.iter().find(|i| measured(i) && !i.u.is_empty()).or_else(|| items.iter().find(|i| measured(i)))?;
     let mut u = first.u.clone();
     if let Some(w) = ask.u.as_ref().filter(|w| items.iter().any(|i| measured(i) && i.u == **w)) { u = w.clone() }
@@ -347,6 +359,8 @@ pub fn state(s: &Story) -> Option<Out> {
     if items.len() < 2 && by.is_none() && facts[items[0].f].sign != 0 && u != one("$") && ["is it", "are they", "is he", "is she", "is the"].iter().any(|t| ask.says(t)) { return None }
     // A number alone in the question counts something that the story did not say
     if facts.iter().any(|f| f.asks && f.u.is_empty() && f.kind == Kind::Amount) && !u.is_empty() { return None }
+    // A number alone is so many of the things, but no length and no time
+    if thing(&u).is_none() && u != one("$") && !u.is_empty() && items.iter().any(|i| measured(i) && i.u.is_empty()) { return None }
     // What the question itself gives is not what it asks for
     if ask.u.as_ref() == Some(&u) && facts.iter().any(|f| !f.asks && f.is_amount()) && !ask.has("left remain remains remaining") && items.iter().any(|i| facts[i.f].asks && measured(i) && i.by.is_none() && i.u == u) { return None }
     if items.iter().any(|i| measured(i) && i.u != u && !i.u.is_empty() && !kinds(&i.u) && !sits(&i.u)) { return None }
@@ -354,7 +368,7 @@ pub fn state(s: &Story) -> Option<Out> {
     let total = ask.has("altogether total combined overall together") || ["in both", "on both"].iter().any(|t| ask.says(t)) || ask.says("in all");
     let change = asked == Some("change") || ask.has("change") || ask.says("get back");
     let left = ask.has("left remain remains remaining still missing free empty rest over now then finally") || change || facts.iter().any(|f| f.asks && f.has("after")) || ask.has("fine intact usable good unbroken okay") && facts.iter().any(|f| f.sign < 0);
-    let before = ask.has("before original originally initially beginning start without before net") || ask.says("at first") || ask.has("did") && ask.has("have") && facts.last().is_some_and(|f| f.has("left now") && f.verb == "be" && f.kind == Kind::Amount);
+    let before = ask.has("before original originally initially beginning start without before net") || ask.says("at first") || ask.has("did were was") && (ask.has("have") || ask.says("were there") || ask.says("was there")) && facts.last().is_some_and(|f| f.has("left now") && f.verb == "be" && f.kind == Kind::Amount);
     let mut st: Option<Line> = None;
     let mut whole: Option<Line> = None;
     let mut parts: Vec<(Vec<String>, Line, i32, usize)> = vec![];
@@ -389,9 +403,9 @@ pub fn state(s: &Story) -> Option<Out> {
                 } else if before && had && last.is_none() && (f.verb == "be" || matches!(f.verb, "cost" | "leave" | "have" | "pay" | "keep")) { last = Some(i.v.clone()); steps.push((said, format!("x is what is asked for, and in the end it is {}", show.text(&i.v, &u)))) }
                 else if st.is_none() { st = Some((i.v.clone(), zero())); whole = st.clone(); parts.push((f.label.clone(), (i.v.clone(), zero()), f.sign, i.f)); if i.by.is_none() { steps.push((said, show.text(&i.v, &u))) } }
                 else {
-                    let sign = if money { -1 } else if f.rel != 0 && f.sign == 0 { f.rel } else if f.rel != 0 && f.verb == "get" { f.rel } else { taken(f) };
+                    let sign = if money && (f.sign <= 0 || !is(f.verb, GAIN)) { -1 } else if f.rel != 0 && f.sign == 0 { f.rel } else if f.rel != 0 && f.verb == "get" { f.rel } else { taken(f) };
                     // What is spent first and what is spent then are spent together
-                    let gone = parts.first().is_some_and(|p| p.2 < 0 && facts[p.3].verb == f.verb);
+                    let gone = u == one("$") && !left && parts.first().is_some_and(|p| p.2 < 0 && facts[p.3].verb == f.verb);
                     parts.push((f.label.clone(), (i.v.clone(), zero()), sign, i.f));
                     let sign = if gone { 1 } else { sign };
                     if sign != 0 { let a = st.clone()?; let b = add(&a, &(&i.v * &int(sign as i64))); steps.push((said, format!("{} {} {} = {}", line(&a), if sign > 0 { "+" } else { "−" }, show.text(&i.v, &u), line(&b)))); st = Some(b) }
@@ -577,7 +591,7 @@ pub fn state(s: &Story) -> Option<Out> {
         let l = &shares[0].0;
         let other = |a: &str, b: &str| l.iter().any(|x| is(x, a)) && ask.label.iter().any(|x| is(x, b));
         let turned = [("boy", "girl"), ("man", "woman"), ("adult", "child"), ("ill sick absent home away", "school present class there"), ("male", "female"), ("empty", "occupied"), ("red", "blue"), ("local", "foreign"), ("used", "unused")].iter().any(|(a, b)| other(a, b) || other(b, a));
-        let turned = turned || ask.has("rest others neither healthy") || ask.words.iter().any(|w| is(w, "others neither"));
+        let turned = turned || ask.has("rest others other otherwise neither healthy") || ask.words.iter().any(|w| is(w, "others neither"));
         return turned.then(|| done(a.0.clone(), "The others", steps.clone())).flatten();
     }
     if shares.len() > 1 && shares.iter().all(|p| !facts[p.3].has("rest")) { return ask.has("neither rest others left").then(|| done(a.0.clone(), "The rest", steps.clone())).flatten() }

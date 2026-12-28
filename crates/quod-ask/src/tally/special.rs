@@ -11,7 +11,7 @@ fn parallel<'a>(s: &'a Story, of: &dyn Fn(&Fact) -> bool) -> Vec<&'a Fact> {
     s.facts.iter().filter(|f| !(thing(&f.u).is_some() && f.is_amount() && f.v == n && f.rel == 0 && f.link.is_none())).collect()
 }
 type Steps = Vec<(String, String)>;
-pub const WAYS: &[(&str, fn(&Story) -> Option<Out>)] = &[("work", work), ("legs of a way", average), ("meeting", meeting), ("mixture", mixture), ("clock", clock), ("legs", legs), ("interest", interest), ("same", same), ("snail", snail), ("number", number), ("percent", percent), ("mean", mean), ("growth", growth), ("split", split), ("two kinds", kinds), ("team", team), ("ages", ages), ("later", later), ("relations", relations), ("level", level), ("net", net), ("profit", profit), ("full", full)];
+pub const WAYS: &[(&str, fn(&Story) -> Option<Out>)] = &[("work", work), ("legs of a way", average), ("meeting", meeting), ("mixture", mixture), ("clock", clock), ("legs", legs), ("interest", interest), ("same", same), ("snail", snail), ("number", number), ("percent", percent), ("mean", mean), ("growth", growth), ("split", split), ("two kinds", kinds), ("team", team), ("ages", ages), ("later", later), ("relations", relations), ("level", level), ("net", net), ("profit", profit), ("full", full), ("rest", rest), ("pace", pace), ("gap", gap)];
 
 fn out(v: Rat, u: Units, title: &str, steps: Steps) -> Option<Out> {
     Some(Out { v, u, title: title.into(), steps, notes: vec![], round: 0 })
@@ -320,7 +320,18 @@ fn percent(s: &Story) -> Option<Out> {
         let steps = vec![(format!("{}; {}", a.said, b.said), format!("({} − {}) / {}", num(&b.v), num(&a.v), num(&a.v)))];
         return out(v.abs(), one("%"), if down { "Less" } else { "More" }, steps);
     }
+    // A raise of 80 for whom 2500 was paid
+    if let ([a, b], true) = (&f[..], s.ask.says("is that") || s.ask.says("is it")) { if a.u == b.u && a.line != b.line && b.v < a.v && (b.sign != 0 || b.has("raise discount tip rise more extra off")) && b.near[0].first().is_some_and(|w| w == "of" || w == "get") { let v = &b.v / &a.v; return out(v.clone(), if share { Units::new() } else { one("%") }, "Share", vec![(format!("{}; {}", a.said, b.said), format!("{} / {} = {}", show.text(&b.v, &b.u), show.text(&a.v, &a.u), num(&v)))]) } }
     if turned { return None }
+    // Out of 25 questions 21; 300 ml of juice with 700 ml of water
+    if let [a, b] = &f[..] { if a.near[0].first().is_some_and(|w| w == "of") && a.said.to_lowercase().starts_with("o") && a.part == b.part && b.v < a.v && (b.u.is_empty() || b.u == a.u) { let v = &b.v / &a.v; return out(v.clone(), if share { Units::new() } else { one("%") }, "Share", vec![(a.said.clone(), format!("{} / {} = {}", num(&b.v), num(&a.v), num(&v)))]) } }
+    if told(s, "mix mixed mixture") && f.iter().all(|x| x.u == f[0].u && thing(&x.u).is_none() && !x.u.is_empty()) {
+        let hit: Vec<&Fact> = f.iter().filter(|f| f.label.iter().any(|l| s.ask.label.contains(l))).collect();
+        let [h] = hit[..] else { return None };
+        let all = f.iter().fold(zero(), |x, f| &x + &f.v);
+        let v = &h.v / &all;
+        return out(v.clone(), if share { Units::new() } else { one("%") }, "Share", vec![("All of it".into(), show.text(&all, &h.u)), (h.said.clone(), format!("{} / {} = {}", show.text(&h.v, &h.u), show.text(&all, &h.u), num(&v)))]);
+    }
     if let ([a, b], true) = (&f[..], f[0].out_of) { let v = &a.v / &b.v; return out(v.clone(), if share { Units::new() } else { one("%") }, "Share", vec![(a.said.clone(), format!("{} / {} = {}", num(&a.v), num(&b.v), num(&v)))]) }
     // 40 pencils, 15 are sharp
     if let [a, b] = &f[..] { if b.u.is_empty() && b.verb == "be" && thing(&a.u).is_some() && b.v < a.v && b.label.iter().any(|l| s.ask.label.contains(l)) { let v = &b.v / &a.v; return out(v.clone(), if share { Units::new() } else { one("%") }, "Share", vec![(a.said.clone(), show.text(&a.v, &a.u)), (b.said.clone(), format!("{} / {} = {}", num(&b.v), num(&a.v), num(&v)))]) } }
@@ -690,4 +701,32 @@ fn full(s: &Story) -> Option<Out> {
     if thing(&u).is_some() && !v.is_int() { return None }
     let steps = vec![(a.said.clone(), format!("{} / {} = {}", show.text(&a.v, &a.u), num(&p.v), num(&v)))];
     out(v, u, "Altogether", steps)
+}
+/// 14 of 20 won, and the rest lost
+fn rest(s: &Story) -> Option<Out> {
+    let [a, b, ..] = &s.facts[..] else { return None };
+    let more = &s.facts[2..];
+    if !a.out_of || a.part != b.part || more.len() > 1 || more.iter().any(|f| f.kind != Kind::Share || !f.v.is_one()) || s.facts.iter().any(|f| f.asks) || s.ask.noun.as_deref().is_some_and(|n| is(n, "percent share")) { return None }
+    let same = |f: &Fact| s.ask.words.iter().any(|w| super::parse::verb(w) == Some(f.verb)) && f.verb != "be" || f.label.iter().any(|l| s.ask.label.contains(l) && !b.u.contains_key(l));
+    let others = s.ask.not && same(a) || s.ask.has("left other others rest otherwise missing") || more.iter().any(same) && !same(a);
+    if !others { return None }
+    let v = &b.v - &a.v;
+    let steps = vec![(a.said.clone(), format!("{} − {} = {}", num(&b.v), num(&a.v), num(&v)))];
+    out(v, b.u.clone(), "The others", steps)
+}
+/// 240 euros for 8 days: how much each day
+fn pace(s: &Story) -> Option<Out> {
+    let show = Show(s);
+    let [x, t, d] = &s.facts[..] else { return None };
+    let time = |f: &Fact| unit(f, "s") || unit(f, "month");
+    if !x.is_amount() || x.link.is_some() || x.rel != 0 || time(x) || !time(t) || t.asks || !d.asks || d.u != t.u || !d.unit.as_ref().is_some_and(|u| u.size == d.v) || t.near[0].first().is_none_or(|w| !is(w, "in for within over")) || s.ask.u.as_ref() != Some(&x.u) || !s.ask.has("each every per day week month hour a") { return None }
+    let v = &(&x.v / &t.v) * &d.v;
+    let steps = vec![(x.said.clone(), show.text(&x.v, &x.u)), (t.said.clone(), format!("{} / {} = {}", show.text(&x.v, &x.u), num(&(&t.v / &d.v)), show.text(&v, &x.u)))];
+    out(v, x.u.clone(), "Each time", steps)
+}
+/// From 35 to 62: nothing else is asked
+fn gap(s: &Story) -> Option<Out> {
+    let [f] = &s.facts[..] else { return None };
+    if !f.gap || f.link.is_some() || s.ask.u.as_ref() != Some(&f.u) || !s.ask.has("much many far") { return None }
+    out(f.v.clone(), f.u.clone(), "The difference", vec![(f.said.clone(), Show(s).text(&f.v, &f.u))])
 }
