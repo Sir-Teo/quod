@@ -14,6 +14,7 @@
 //! Reading has a fixed order, written down in `read`. No reader may skip a word: a phrase has to fit the whole text.
 //! Where two readings make sense the page says which one was taken and links to the other.
 #![forbid(unsafe_code)]
+mod abroad;
 mod adapt;
 mod aloud;
 mod argue;
@@ -78,7 +79,7 @@ pub fn told(text: &str) -> Option<Page> {
     Some(read::page(text, f).0)
 }
 pub use plainly::{others, turned};
-pub use suggest::{close, EXAMPLES};
+pub use suggest::{close, otherwise, EXAMPLES};
 pub use words::{doubtful, fits, known, nearest, respell};
 
 use cards::Task;

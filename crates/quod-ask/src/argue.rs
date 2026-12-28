@@ -34,6 +34,10 @@ fn general(t: &str) -> Option<(String, String, bool)> {
 pub fn read(t: &str) -> Option<Said> {
     let low = t.trim().trim_end_matches(['?', '.', '!', ' ']).to_lowercase().replace('\u{2019}', "'");
     if low.len() > 300 || low.contains(|c: char| c.is_ascii_digit() || matches!(c, '=' | '(' | '[' | '>' | '<')) || !["if ", "all ", "every ", "no "].iter().any(|w| low.starts_with(w) || low.contains(&format!(". {w}"))) { return None }
+    // Of two contraries one is the other denied: dry is not wet
+    let has = |x: &str| low.split(|c: char| !c.is_alphabetic()).any(|w| w == x);
+    let pair = [("wet", "dry"), ("open", "closed"), ("open", "shut"), ("on", "off"), ("alive", "dead"), ("true", "false"), ("awake", "asleep"), ("guilty", "innocent"), ("possible", "impossible"), ("even", "odd"), ("present", "absent"), ("full", "empty")].into_iter().find(|(a, b)| has(a) && has(b));
+    let low = pair.filter(|_| !low.contains("wet and dry")).map_or(low.clone(), |(a, b)| low.split(' ').map(|w| if w.trim_end_matches(['.', ',', ';']) == b { format!("not {a}{}", &w[b.len()..]) } else { w.to_string() }).collect::<Vec<_>>().join(" "));
     let low = [", therefore ", ", hence ", ", so ", " therefore "].iter().fold(low, |t, w| t.replace(w, ". therefore "));
     let mut v: Vec<&str> = low.split(['.', '?', ';']).map(str::trim).filter(|s| !s.is_empty()).collect();
     // "if p then q; q; therefore p" has its letters already
@@ -109,7 +113,7 @@ pub fn read(t: &str) -> Option<Said> {
     let other = goal.strip_prefix("not ").map_or(format!("not {goal}"), str::to_string);
     let (goal, answer) = if goal.starts_with("if ") || follows(&goal) || !follows(&other) { (goal.clone(), "") } else { (other, "What was asked is not so, because the contrary follows. ") };
     let said = names.iter().zip("pqrs".chars()).map(|(n, c)| format!("{c} is \"{}\"", n.1.trim_start_matches("does ").replace("isn't", "is").replace("doesn't ", "").replace("does not ", "").replace(" not ", " "))).collect::<Vec<_>>().join(", ");
-    Some((format!("{}; therefore {goal}", out.join("; ")), Some(format!("{answer}Here {said}. Only the form of the argument is looked at, and not whether what it says is true"))))
+    Some((format!("{}; therefore {goal}", out.join("; ")), Some(format!("{answer}Here {said}{}. Only the form of the argument is looked at, and not whether what it says is true", pair.map(|(a, b)| format!(", and {b} is taken as not {a}")).unwrap_or_default()))))
 }
 
 #[cfg(test)]
@@ -118,7 +122,7 @@ mod tests {
     #[test]
     fn arguments_in_everyday_words() {
         for (q, a) in [
-            ("if it rains the street is wet. the street is wet. does it rain?", "if p then q; q; therefore p"), ("If it rains, the street is wet. It rains. Is the street wet?", "if p then q; p; therefore q"),
+            ("if it rains the street is wet. the street is wet. does it rain?", "if p then q; q; therefore p"), ("if it rains the street is wet. the street is dry. did it rain?", "if p then q; not q; therefore not p"), ("If it rains, the street is wet. It rains. Is the street wet?", "if p then q; p; therefore q"),
             ("If it rains then the street is wet. The street is not wet. Therefore it does not rain.", "if p then q; not q; therefore not p"), ("All men are mortal. Socrates is a man. Is Socrates mortal?", "if p then q; p; therefore q"),
             ("No fish are mammals. Nemo is a fish. Therefore Nemo is not a mammal", "if p then not q; p; therefore not q"), ("No reptiles are mammals. A snake is a reptile. Is a snake a mammal?", "if p then not q; p; therefore not q"), ("no birds are mammals. a bat is a mammal. is a bat a bird?", "if p then not q; q; therefore not p"), ("all birds can fly. tweety is a bird. can tweety fly?", "if p then q; p; therefore q"),
             ("all cats have tails. felix is a cat. does felix have a tail?", "if p then q; p; therefore q"), ("no fish can fly. a trout is a fish. can a trout fly?", "if p then not q; p; therefore not q"),

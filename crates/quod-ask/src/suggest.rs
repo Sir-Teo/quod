@@ -53,6 +53,33 @@ fn subject(w: &str) -> Option<String> {
     let w = w.to_lowercase();
     (w.chars().count() > 2 && !small(&w) && !matches!(w.as_str(), "sin" | "cos" | "tan" | "calculate" | "calculator" | "calculation" | "number" | "numbers" | "value" | "formula" | "convert" | "question")).then(|| w.strip_suffix('s').filter(|w| w.len() > 3).unwrap_or(&w).to_string())
 }
+/// Words that say in which language somebody asks
+const TONGUES: &[(&str, &str)] = &[
+    ("German", "der die das und ist wie viel viele eine einen ein von aus mit für hat kostet was wieviel sind nach wenn auf im ich"),
+    ("French", "le les une des est quel quelle combien font et avec pour dans sur je il elle sont du aux"),
+    ("Spanish", "el los las una es cuánto cuanto cuántos cuantos que qué con para por y tiene son del cuál cual"),
+    ("Italian", "il gli una quanto quanti è che con per sono della del di ha quale"),
+];
+/// When nothing is close: what else works, chosen by the form of the question. Whoever writes German hears that English is read.
+pub fn otherwise(text: &str) -> String {
+    let words: Vec<String> = word_list(text);
+    let count = |list: &str| words.iter().filter(|w| list.split(' ').any(|l| l == *w)).count();
+    if let Some((_, l)) = TONGUES.iter().map(|(l, w)| (count(w), l)).max_by_key(|x| x.0).filter(|x| x.0 > 1 && x.0 > count("the is of and how what a in to are many much")) {
+        return format!(" Questions are read in English, and this looks {l}. Only short notes with one school word work in other languages, such as \"ggT von 24 und 36\", \"PGCD de 24 et 36\" or \"raíz cuadrada de 144\".");
+    }
+    let has = |l: &str| count(l) > 0;
+    let commas = text.matches(',').count() > 1 && text.contains(|c: char| c.is_ascii_digit());
+    let v: [&str; 3] = if has("probability chance chances odds likely random dice coin") { ["probability of 3 heads in 5 flips", "probability of rolling a sum of 7 with 2 dice", "distribution of the sum of 2 dice"] }
+        else if text.contains('%') || has("percent percentage") { ["what is 15% of 80", "20% tip on 45.50", "3/8 as a percentage"] }
+        else if text.contains('=') || has("equation equations solve") { ["solve 2x + 3 = 7", "solve x + y = 5, x - y = 1", "solve x^2 > 4"] }
+        else if commas { ["mean of 2, 4, 9", "bar chart of 3, 5, 2", "2, 5, 8, 11 next term"] }
+        else if has("triangle circle square rectangle cone sphere cylinder cube angle side area volume perimeter") { ["area of a circle with radius 3", "volume of a cone with radius 3 and height 5", "distance between (1,2) and (4,6)"] }
+        else if has("proof prove theorem true") { ["prove that the sum of two even numbers is even", "is 97 prime", "does q follow from p or q, not p"] }
+        else if has("who where when which country city born") { ["population of France", "capital of Japan", "radius of Mars"] }
+        else if has("day days date week month year time clock") { ["how many days from 2024-01-01 to 2024-12-25", "what day of the week is 2000-01-01", "7.75 h in hours and minutes"] }
+        else { ["15% of 80", "solve 2x + 3 = 7", "population of France"] };
+    format!(" What works is, for example, \"{}\", \"{}\" or \"{}\".", v[0], v[1], v[2])
+}
 /// The questions of a list that speak of the same thing as the text, the closest first. A word counts more, the fewer of
 /// them have it; one that none of them has counts against all. Where less than half of what the text is about is there, a
 /// question would only be beside the point, and nothing is offered.

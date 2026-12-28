@@ -747,6 +747,7 @@ pub fn early(t: &str) -> Option<Said> {
     }
     // A story whose every word and number is accounted for is that story, and asking all areas about each piece of it takes seconds
     .or_else(|| if [". ", "? ", ", how ", ", what ", ", is it ", ", growth ", ", npv ", ", angle "].iter().any(|s| has(s)) { crate::tales::strict(t) } else { None })
+    .or_else(|| same(t))
 }
 /// "discriminant of x^3 - 3x + 1", "resultant of x^2 - 2 and x^2 - 3 in x"
 fn algebra(t: &str) -> Option<Said> {
@@ -869,6 +870,33 @@ fn drawn(t: &str) -> Option<Said> {
     };
     Some((format!("plot {to}"), Some(format!("The plainest curve of this name, y = {to}"))))
 }
+/// Wordings that one other wording answers, with what the page says about it.
+const SAME: &[(&str, &str, &str)] = &[
+    ("(how) (many) permutations of|for # (different) (things|objects|items|elements|letters|people) (,) taken|choosing|chosen (at) (a) (time) # (at) (a) (time)", "ordered choices of $2 from $1", ""),
+    ("(how) (many) combinations of|for # (different) (things|objects|items|elements|letters|people) (,) taken|choosing|chosen (at) (a) (time) # (at) (a) (time)", "$1 choose $2", ""),
+    ("multiply|foil (out) (*)", "expand $1", ""),
+    ("(what) (are) (the) (all) common factors|divisors of|for # and|,|& #", "divisors of GCD[$1, $2]", "The common factors are the factors of the greatest one"),
+    ("(what) (is) (the) (average|mean) (of) # and # weighted|weighted-by|with-weights (by|with) # and #", "weighted average of $1, $2 with weights $3, $4", ""),
+    ("(a|the|my) coin (is|was) flipped|tossed|thrown # times (and|,) (it) shows|lands|gives|came|had|has (up) (on) # heads|tails (,) (is) (it) (the|this|that) (coin) fair (or) (biased)", "$2 heads in $1 flips is the coin fair", ""),
+    ("(which) (one) (is) better (,|:) # of|out-of # or|vs|versus|against # of|out-of #", "$1 of $2 vs $3 of $4", "More is taken as better, and the question is whether the difference is more than chance"),
+    ("order of * on a|the rubik's|rubiks|rubik cube", "order of $1 on a cube", ""),
+    ("rotate * by # degrees around|about the * axis (,) (with) (a|as) quaternion", "rotate $1 by $2 degrees about the $3-axis", "A quaternion q turns v into q v q^-1, which is the same turn"),
+    ("how much|many is|are # dozen (*)", "$1 * 12", ""),
+    ("# (euros|euro|dollars|pounds|€|$) growing (by|at) # a|per|each|every year for # years", "$1 grows $2 a year for $3 years", ""),
+    ("nPr (of) # #", "ordered choices of $2 from $1", ""), ("nCr (of) # #", "$1 choose $2", ""),
+    ("bayesian (update) (prior) (with) (prior) *", "bayesian $1", ""),
+];
+fn same(t: &str) -> Option<Said> {
+    let number = |x: &str| x.trim().trim_end_matches('%').parse::<f64>().is_ok();
+    // The name of a button on every pocket calculator, and no product of letters
+    if let Some((a, b)) = ["nPr(", "nCr("].iter().find_map(|f| t.strip_prefix(f)).and_then(|r| r.strip_suffix(')')).and_then(|r| r.split_once(',')).filter(|(a, b)| number(a) && number(b)) { return same(&format!("{} {} {}", &t[..3], a.trim(), b.trim())) }
+    // Units of today come before old ones of the same name
+    if let Some(c) = fits(t, "how many * (are|is|equal|equals) (there) (in) # *").into_iter().find(|c| number(c[1]) && [c[0], c[2]].iter().all(|u| quod_area::unit::unit(u).is_some() || matches!(*u, "degrees" | "radians" | "degree" | "radian"))) { return Some((format!("{} {} in {}", c[1], c[2], c[0]), None)) }
+    SAME.iter().find_map(|(p, to, note)| {
+        let c = fits(t, p).into_iter().find(|c| { let mut places = p.split(' ').filter(|w| w.contains(['#', '*'])); c.iter().all(|x| places.next() != Some("#") || number(x)) })?;
+        Some((c.iter().enumerate().fold(to.to_string(), |q, (k, v)| q.replace(&format!("${}", k + 1), v)), (!note.is_empty()).then(|| note.to_string())))
+    })
+}
 /// "long division 845/7" and "845 : 7 schriftlich"
 fn by_hand(t: &str) -> Option<Said> {
     let german = t.contains("schriftlich");
@@ -955,6 +983,8 @@ mod tests {
             assert!(late(q).iter().any(|x| x.0 == a), "{q}: {:?}", late(q));
         }
         for (q, a) in [
+            ("permutations of 5 things taken 3", "ordered choices of 3 from 5"), ("nPr(5, 3)", "ordered choices of 3 from 5"), ("how many grams in 3 ounces", "3 ounces in grams"), ("how many radians is 120 degrees", "120 degrees in radians"), ("multiply (x+2)(x-3)", "expand (x+2)(x-3)"),
+            ("common factors of 24 and 36", "divisors of GCD[24, 36]"), ("average of 80 and 90 weighted 2 and 3", "weighted average of 80, 90 with weights 2, 3"), ("coin is flipped 10 times and shows 9 heads is it fair", "9 heads in 10 flips is the coin fair"),
             ("845 : 7 schriftlich", "german long division of 845 : 7"), ("long division 845/7", "long division 845 : 7"), ("V1 a b 9; R1 a b 3", "solve the circuit V1 a 0 9; R1 a 0 3"), ("V1 in 0 9; R1 in 0 3", "solve the circuit V1 in 0 9; R1 in 0 3"),
             ("is 4 invertible mod 6", "are 4 and 6 coprime"), ("lim x->0 sin(x)/x = 1", "lim x->0 sin(x)/x"), ("mtbf for 5 units running 1000 hours with 2 failures", "mtbf with 2 failures in 5000 hours"), ("rc circuit 1k 1uF 5V", "RC time constant 1 kohm 1uF"),
             ("draw a figure eight curve", "draw a lemniscate"), ("map scale of 1:25000 and 6 cm on the map how many m", "6 cm * 25000 in m"), ("R1=10 R2=20 R3=30 in series", "10 ohm, 20 ohm, 30 ohm resistors in series"), ("C1 = 4 uF, C2 = 12 uF in series", "4 uF, 12 uF capacitors in series"),

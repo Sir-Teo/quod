@@ -30,7 +30,8 @@ pub fn debug(t: &str) -> String {
     o
 }
 /// Stories with a law of nature, or of chance, behind them. Others read these.
-const DEEP: &str = "hole thrown throw dropped halflife gravity pendulum accelerates accelerate acceleration decelerates brakes resistor resistors resistance voltage volts volt amps ampere parallel probability odds dice coin cards compound compounded depreciates lever density pressure kwh watts watt power energy tax bracket mortgage loan apr scale map triangle circle radius diameter circumference carbon isotope radioactive decays decay doubling permutations combinations arrange arranged random randomly ways graph vertices edges faces molar naoh hcl colours colors inflation";
+const COLOURS: &str = "red blue green yellow white black brown pink orange purple golden silver big small large old new";
+const DEEP: &str = "thrown throw dropped halflife gravity pendulum accelerates accelerate acceleration decelerates brakes resistor resistors resistance voltage volts volt amps ampere parallel probability odds dice coin deck compound compounded depreciates lever density pressure kwh watts watt power energy tax bracket mortgage loan apr scale map triangle circle radius diameter circumference carbon isotope radioactive decays decay doubling permutations combinations arrange arranged random randomly ways graph vertices edges faces molar naoh hcl colours colors inflation";
 type Way = fn(&parse::Story) -> Option<Out>;
 fn ways() -> Vec<(&'static str, Way)> {
     let mut v: Vec<(&'static str, Way)> = vec![("chain", solve::chain), ("goal", solve::goal), ("state", solve::state)];
@@ -42,7 +43,7 @@ pub fn read(t: &str) -> Option<Tale> {
     let low = t.to_lowercase();
     // The train is longer than the signal, but not than the bridge
     if low.contains("train") && (low.contains("bridge") || low.contains("tunnel")) && low.contains(" long") { return None }
-    if DEEP.split(' ').any(|w| low.split(|c: char| !c.is_alphanumeric()).any(|x| x == w)) || low.contains(" a die") || low.contains("half life") || low.contains("half-life") { return None }
+    if DEEP.split(' ').any(|w| low.split(|c: char| !c.is_alphanumeric()).any(|x| x == w)) || low.contains(" a die") || low.contains("through a ") || low.contains("half life") || low.contains("half-life") { return None }
     let words = lex::lex(t)?;
     let s = parse::story(&words)?;
     // One number alone gives no other one, and nothing is divided by zero
@@ -50,7 +51,7 @@ pub fn read(t: &str) -> Option<Tale> {
     let known: usize = s.facts.iter().map(|f| 1 + f.link.is_some() as usize + matches!(f.kind, parse::Kind::Shape(_)) as usize).sum();
     if s.facts.is_empty() || count.max(known) < 2 && !s.facts.iter().any(|f| f.has("all") && f.has("but")) || s.facts.iter().any(|f| f.v.is_zero() && f.u != lex::one("deg") && f.kind != parse::Kind::Clock) { return None }
     // What is not is known to one way of working only
-    let mut found: Vec<Out> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter_map(|(n, w)| w(&s).filter(|o| n != "state" || !echo(o, &s))).collect();
+    let mut found: Vec<Out> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter_map(|(n, w)| w(&s).filter(|o| (n != "state" || !echo(o, &s)) && (matches!(n, "legs of a way" | "snail" | "relations") || heeded(w, &s, o)))).collect();
     let mut o = found.pop()?;
     if found.iter().any(|x| x.v != o.v || x.u != o.u) { return None }
     if let Some(x) = found.into_iter().next() { o = x }
@@ -66,8 +67,12 @@ pub fn read(t: &str) -> Option<Tale> {
     }
     // People and boxes come in whole numbers
     if let (Some(n), false) = (solve::thing(&o.u).filter(|n| *n != "%"), o.v.is_int()) {
-        let fits = s.ask.has("can could possible formed form filled full complete") || s.ask.says("do i get") || s.ask.says("do you get") || s.ask.says("do we get");
+        let fits = s.ask.has("can could possible formed form filled full complete whole") || s.ask.has("over") || s.ask.says("do i get") || s.ask.says("do you get") || s.ask.says("do we get");
         let whole = Rat::from(o.v.floor());
+        if let ([a, b], true) = (&s.facts[..], o.round != 0 && fits && s.ask.has("left remain remains over")) {
+            if a.is_amount() && b.rate() && b.u.get(n) == Some(&-1) { o.notes.push(format!("{} are left over.", show.text(&(&a.v - &(&whole * &b.v)), &a.u))) }
+        }
+        if let Some((x, _)) = s.facts[0].link.as_ref().filter(|l| l.1 == o.u && o.round != 0 && s.ask.has("over remain remains")) { o.notes.push(format!("{} are left over.", show.text(&(x - &(&whole * &s.facts[0].v)), &o.u))) }
         if o.round != 0 && fits { o.notes.push(format!("{} fit exactly, so {} whole ones.", num(&o.v), num(&whole))); o.v = whole }
         else if o.round != 0 { o.notes.push(format!("It would be {} exactly, so {} are needed.", num(&o.v), num(&(&whole + &Rat::one())))); o.v = &whole + &Rat::one() }
         else if lex::is(n, "person child man woman boy girl pupil student guest passenger adult car ticket visitor animal") { return None }
@@ -75,6 +80,21 @@ pub fn read(t: &str) -> Option<Tale> {
     o.notes.extend(s.notes.iter().cloned());
     o.notes.dedup();
     Some(finish(o, &show, &s))
+}
+/// Every number of the story has a say in the answer: with another number in its place another answer would come out. An
+/// answer that stays the same has passed over something that was told.
+fn heeded(way: Way, s: &parse::Story, o: &Out) -> bool {
+    let other = |t: &parse::Story| way(t).is_none_or(|x| x.v != o.v || x.u != o.u);
+    let more = &Rat::from(1009) / &Rat::from(997);
+    (0..s.facts.len()).all(|k| {
+        let f = &s.facts[k];
+        // One of something may be the article before it, and all of it is all
+        // "All but 9" says what is left, and of red and blue ones only the blue ones may be asked for
+        let aside = f.has("but") || f.is_amount() && s.ask.label.iter().any(|l| lex::is(l, COLOURS) && !f.label.contains(l) && s.facts.iter().any(|g| g.u == f.u && g.label.contains(l))) && f.label.iter().any(|l| lex::is(l, COLOURS));
+        let one = aside || f.v.is_one() && f.kind != parse::Kind::Clock || matches!(f.kind, parse::Kind::Shape(_));
+        let change = |to: &dyn Fn(&mut parse::Fact)| { let mut t = s.clone(); to(&mut t.facts[k]); other(&t) };
+        (one || change(&|f| f.v = if f.kind == parse::Kind::Clock { &f.v + &Rat::from(7) } else { &f.v * &more })) && (aside || f.link.as_ref().is_none_or(|l| l.0.is_one()) || change(&|f| if let Some(l) = &mut f.link { l.0 = &l.0 * &more }))
+    })
 }
 /// A number that the story itself gives is no answer, but for what somebody was given and what was left out
 fn echo(o: &Out, s: &parse::Story) -> bool {

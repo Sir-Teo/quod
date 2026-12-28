@@ -454,7 +454,9 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
     if let Some(m) = quod_ask::off(&text.to_lowercase()).or_else(|| quod_ask::hint(&text.to_lowercase()).filter(|_| unread(&p.message))) {
         p.message = m.into();
     }
-    if unread(&p.message) { if let Some(m) = quod_ask::story(text) { p.message = m } }
+    // What a story lacks is said in its own words, and questions about something else beside it would only distract
+    let mut told = false;
+    if unread(&p.message) { if let Some(m) = quod_ask::story(text) { (p.message, told) = (m, true) } }
     // Of "battle of narnia" an area knows the battles, and what nobody knows is the name
     let odd = p.message.strip_prefix("The word \"").and_then(|m| m.strip_suffix("\" was not understood in this question.")).filter(|w| s.reader.knows(&w.to_lowercase()));
     if let ([w], Some(_)) = (&slips(s, text)[..], odd) {
@@ -486,7 +488,7 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
     let own = std::mem::take(&mut p.nearest);
     // The question without the word that was not understood comes first; the others are weighed together with those of the areas
     let (cut, known): (Vec<Link>, Vec<Link>) = own.into_iter().partition(|l| !quod_ask::EXAMPLES.contains(&l.query.as_str()));
-    let news = known.is_empty() && p.message.starts_with("Quod ");
+    let news = told || known.is_empty() && p.message.starts_with("Quod ");
     near.extend(cut);
     near.extend(if news { vec![] } else { close(s, text) });
     p.nearest = near.into_iter().fold(vec![], |mut v: Vec<Link>, l| { if v.len() < 3 && !v.iter().any(|o| o.query == l.query) { v.push(l) } v });
@@ -494,7 +496,7 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
     if p.message.starts_with("The word") && !p.message.contains("Did you mean") || p.message.starts_with("This was not understood") {
         p.message += &match p.nearest.first() {
             Some(l) => format!(" Something like \"{}\" can be answered.", l.query),
-            None => " A calculation, a formula, a unit, a date or a fact can be asked, such as \"15% of 80\", \"solve 2x + 3 = 7\" or \"population of France\".".into(),
+            None => quod_ask::otherwise(text),
         };
     }
     old

@@ -306,7 +306,9 @@ pub fn state(s: &Story) -> Option<Out> {
     let show = Show(s);
     let mut steps = vec![];
     let facts: Vec<Fact> = halves(&s.facts);
-    if facts.iter().any(|f| f.kind == Kind::Clock || matches!(f.kind, Kind::Shape(_))) || facts.iter().any(|f| f.has("average") || f.out_of) { return None }
+    if facts.iter().any(|f| f.kind == Kind::Clock || matches!(f.kind, Kind::Shape(_))) || facts.iter().any(|f| f.has("average") || f.out_of) || s.ask.has("average mean") { return None }
+    // What is saved is the discount and not the price
+    if s.ask.has("save saved saving discount") && facts.iter().any(|f| f.kind == Kind::Share && f.rel < 0) { return None }
     let mut items = items(&facts, &s.ask.u, &show, &mut steps)?;
     let ask = &s.ask;
     // "80 % full with 48 passengers": the 48 are the 80 %
@@ -370,7 +372,7 @@ pub fn state(s: &Story) -> Option<Out> {
     // ---------- the changes, one after the other ----------
     let total = ask.has("altogether total combined overall together") || ["in both", "on both"].iter().any(|t| ask.says(t)) || ask.says("in all");
     let change = asked == Some("change") || ask.has("change") || ask.says("get back");
-    let left = ask.has("left remain remains remaining still missing free empty rest over now then finally") || change || facts.iter().any(|f| f.asks && f.has("after")) || ask.has("fine intact usable good unbroken okay") && facts.iter().any(|f| f.sign < 0);
+    let left = ask.has("left keep remain remains remaining still missing free empty rest over now then finally") || change || facts.iter().any(|f| f.asks && f.has("after")) || ask.has("fine intact usable good unbroken okay") && facts.iter().any(|f| f.sign < 0);
     let before = ask.has("before original originally initially beginning start without before net") || ask.says("at first") || ask.has("did were was") && (ask.has("have") || ask.says("were there") || ask.says("was there")) && facts.last().is_some_and(|f| f.has("left now") && f.verb == "be" && f.kind == Kind::Amount);
     let mut st: Option<Line> = None;
     let mut whole: Option<Line> = None;
