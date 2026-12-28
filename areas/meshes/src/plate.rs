@@ -34,9 +34,9 @@ pub fn said(e: &Expr) -> String {
     let [size, c] = e.args() else { return e.to_string() };
     let cond = |c: &Expr| if c.as_str() == Some("insulated") { "insulated".to_string() } else { format!("at {}", show(c)) };
     match size.args() {
-        [w, h] => format!("a plate {} wide and {} high, {}", show(w), show(h), c.args().iter().filter_map(named).map(|(k, c)| format!("{} {}", SIDES[k], cond(c))).collect::<Vec<_>>().join(", ")),
-        [] => "a plate of unknown size".into(),
-        p => format!("a plate with {} corners; its sides in turn {}", p.len(), c.args().iter().map(cond).collect::<Vec<_>>().join(", ")),
+        [w, h] => format!("plate {} wide and {} high, {}", show(w), show(h), c.args().iter().filter_map(named).map(|(k, c)| format!("{} {}", SIDES[k], cond(c))).collect::<Vec<_>>().join(", ")),
+        [] => "plate of unknown size".into(),
+        p => format!("plate with {} corners; its sides in turn {}", p.len(), c.args().iter().map(cond).collect::<Vec<_>>().join(", ")),
     }
 }
 struct Plate { c: Vec<P>, side: Vec<Option<f64>>, flat: bool, long: &'static str, warm: &'static str }
@@ -125,7 +125,7 @@ fn on_side(cx: &mut Cx, p: &Plate, q: P) -> R<Option<f64>> {
     Ok(t.first().copied())
 }
 fn meshes(cx: &mut Cx, p: &Plate, keep: Option<P>) -> R<Vec<(Mesh, Vec<f64>)>> {
-    cx.spend(60_000_000)?;
+    cx.spend(30_000_000)?;
     let Some(m) = three(&p.c, keep, if p.flat { 7.0 } else { 9.0 }) else { return cx.refuse(No::Unsupported, "This shape is too narrow somewhere for the meshes that fit here. At most some ten thousand points can be worked out") };
     let mut out = vec![];
     for m in m { match m.spread(0.0, &fixed(&m, &p.side)) { Some(v) => out.push((m, v)), None => return cx.refuse(No::Unsupported, "The equations on this mesh did not settle") } }
@@ -201,6 +201,9 @@ pub fn picture(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn is_place(e: &Expr) -> bool {
     e.as_str() == Some("middle") || corner(e).is_some() && e.args().len() == 2
 }
+pub fn said_place(e: &Expr) -> String {
+    match e.args() { [x, y] => format!("({}, {})", show(x), show(y)), _ => "the middle".into() }
+}
 /// "the middle", "(5, 3) cm", "(0.2, 0.3)".
 pub fn read_place(t: &str) -> Option<Expr> {
     let toks = tokens(t)?;
@@ -213,6 +216,7 @@ pub fn read_place(t: &str) -> Option<Expr> {
 enum Item { Side(Vec<usize>), Rest, Is(Expr) }
 /// `plate 20 x 10 cm with the left side at 100 C and the others at 20 C`; "sides" beside top and bottom are left and right.
 pub fn read(t: &str) -> Option<Expr> {
+    if !signed(t, &["side", "edge", "top", "bottom", "left", "right", "insul"]) { return None }
     let t = quod_area::fold(t).replace("edge", "side").replace("everything else", "others").replace("the rest", "others").replace("remaining", "other").replace("all around", "all sides").replace("lower", "bottom").replace("upper", "top");
     let toks = tokens(&t)?;
     let mut size: Vec<Expr> = vec![];
@@ -238,7 +242,7 @@ pub fn read(t: &str) -> Option<Expr> {
                 "insulated" | "insulating" | "adiabatic" => items.push(Item::Is(text("insulated"))),
                 "m" | "cm" | "mm" | "ft" if k > 0 && matches!(toks[k - 1], T::Pt(..)) => {}
                 "square" => square = true,
-                "plate" | "slab" | "sheet" => plate = true,
+                "plate" => plate = true,
                 "x" | "by" | "a" | "an" | "the" | "with" | "of" | "and" | "is" | "are" | "at" | "to" | "on" | "held" | "kept" | "while" | "where" | "its" | "metal" | "steel" | "copper" | "aluminium" | "flat" | "thin" | "rectangular" | "wide" | "high" | "tall" | "long" | "hot" | "cold" | "warm" | "heated" | "cooled" | "temperature" | "but" | "whose" | "side's" | "corners" | "in" | "turn" | "four" | "one" | "if" => {}
                 _ => return None,
             },

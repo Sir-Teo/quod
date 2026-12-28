@@ -26,7 +26,7 @@ pub fn said(e: &Expr) -> String {
     let [l, s, q, ..] = e.args() else { return e.to_string() };
     let hold: Vec<String> = s.args().iter().map(|s| format!("{}{}", show(&s.args()[0]), if s.args()[1].as_str() == Some("fixed") { " (held fast)" } else { "" })).collect();
     let loads: Vec<String> = q.args().iter().map(|q| match q.args() { [_, p, a] => format!("{} at {}", show(p), show(a)), [_, p, a, b] => format!("{} from {} to {}", show(p), show(a), show(b)), _ => String::new() }).collect();
-    format!("a beam {} long, supported at {}, with {}", show(l), hold.join(", "), if loads.is_empty() { "no load".into() } else { loads.join(" and ") })
+    format!("beam {} long, supported at {}, with {}", show(l), hold.join(", "), if loads.is_empty() { "no load".into() } else { loads.join(" and ") })
 }
 /// <x - a>^n / n!
 fn bracket(x: &Rat, a: &Rat, n: i64) -> Rat {
@@ -296,6 +296,7 @@ pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
 const FILLER: &[&str] = &["a", "an", "the", "beam", "girder", "joist", "continuous", "long", "with", "and", "over", "on", "of", "each", "equal", "is", "are", "load", "loads", "loaded", "loading", "uniform", "uniformly", "distributed", "udl", "carrying", "carries", "carry", "under", "point", "force", "that", "which", "all", "along", "everywhere", "across", "length", "total", "has", "overhanging", "cantilevered", "sticking", "out", "whole", "by", "in", "resting", "rests", "rest", "it", "down", "downward", "concentrated", "weighing", "bridge", "m", "span", "spans", "at"];
 /// `beam 10 m long supports at 0, 4 and 10 m with 5 kN/m`, `three spans of 4 m with 5 kN/m`, `spans 4 m and 6 m`.
 pub fn read(t: &str) -> Option<Expr> {
+    if !signed(t, &["span", "support", "beam"]) { return None }
     let t = quod_area::fold(t).replace(" centre", " middle").replace(" center", " middle").replace("midspan", "middle").replace("mid-span", "middle").replace(" half way", " middle").replace("young's modulus", "e").replace("moment of inertia", "i").replace("overhang ", "overhanging ");
     let toks = tokens(&format!(" {t}"))?;
     let (mut long, mut spans, mut at, mut fixed, mut out) = (None::<Expr>, Vec::<Expr>::new(), Vec::<Expr>::new(), (false, false), None::<Expr>);
@@ -358,7 +359,7 @@ pub fn read(t: &str) -> Option<Expr> {
     let long = long.or_else(|| at.last().cloned())?;
     let (l, u) = (si(&long)?, long.args()[1].as_str()?.to_string());
     if at.is_empty() { let out = out.take()?; at = vec![rat(Rat::zero(), &u), rat(per(&(&l - &si(&out)?), &u), &u)] }
-    if out.is_some() || at.len() < 2 && !fixed.0 && !fixed.1 { return None }
+    if out.is_some() || at.is_empty() && !fixed.0 && !fixed.1 { return None }
     let place = |x: &Rat| rat(per(x, &u), &u);
     let span = |n: usize| Some((si(at.get(n)?)?, si(at.get(n + 1)?)?));
     let mut put = vec![];

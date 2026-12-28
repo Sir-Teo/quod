@@ -50,6 +50,7 @@ fn left(body: &str, f: f64) -> f64 {
 /// The diffusivity: as it is given, or from the conductivity, the density and the specific heat of a named material.
 fn diffusivity(cx: &mut Cx, e: &Expr) -> R<f64> {
     if let Some(a) = Some(e).filter(|e| over(e, "m^2/s")).and_then(si) { return Ok(a) }
+    if matches!(e.as_str(), Some("steel" | "iron")) { return cx.refuse(No::Input, "How well steel and iron let heat through depends much on the kind. Say stainless steel, or give the thermal diffusivity, such as 12 mm^2/s") }
     let mut v = [0.0; 3];
     for (x, (f, u)) in v.iter_mut().zip([("ConductivityOf", "W/(m*K)"), ("MaterialDensity", "kg/m^3"), ("SpecificHeatOf", "J/(kg*K)")]) {
         let q = cx.quietly(&Expr::call(f, vec![e.clone()]), 2_000_000)?;
@@ -60,7 +61,7 @@ fn diffusivity(cx: &mut Cx, e: &Expr) -> R<f64> {
     cx.note(say!("Thermal diffusivity {a}: the conductivity {k} by the density {r} and the specific heat {c}, from the tables of heat and engineering", a = of(near(a * 1e6, 3), "mm^2/s"), k = of(near(v[0], 4), "W/(m*K)"), r = of(near(v[1], 4), "kg/m^3"), c = of(near(v[2], 4), "J/(kg*K)")));
     Ok(a)
 }
-const METALS: &[&str] = &["copper", "aluminium", "steel", "iron", "gold", "silver", "lead", "stainless steel", "brass", "glass", "concrete", "water", "ice", "wood"];
+const METALS: &[&str] = &["copper", "aluminium", "stainless steel", "steel", "iron", "brass", "lead", "gold", "silver", "glass", "concrete"];
 pub fn is_path(e: &Expr) -> bool {
     over(e, "m^2/s") || e.as_str().is_some_and(|t| METALS.contains(&t))
 }
@@ -116,14 +117,15 @@ fn swing(z: f64, a: f64) -> (f64, f64) {
     let k = z * (PI / (a * YEAR)).sqrt();
     ((-k).exp(), k / TAU * 365.25)
 }
-const SOILS: &str = "For ground without snow and flowing water, whose diffusivity lies between 0.39 and 0.90 mm²/s, as at most of the 63 places in the United States that were measured. The first figure is for the slowest of these grounds, the second for the quickest";
+const SOILS: &str = "For ground without snow and flowing water, whose diffusivity lies between 0.39 and 0.90 mm²/s, as at most of the places in the United States where it was measured. The first figure is for the slowest of these grounds, the second for the quickest";
 pub fn ground(cx: &mut Cx, a: &[Expr]) -> R {
     let z = si(&a[0]).unwrap_or(0.0);
     let (cold, warm, u) = pair(cx, &a[1], &a[2])?;
     if cold > warm { return cx.refuse(No::Input, "The temperature of the coldest month comes first, then that of the warmest") }
     let (m, s) = ((cold + warm) / 2.0, (warm - cold) / 2.0);
     let f = SOIL.map(|a| swing(z, a));
-    let two = |x: f64, y: f64| list(vec![of(near(x, 3), u), of(near(y, 3), u)]);
+    let one = |x: f64| of(Rat::frac((x * 10.0).round() as i64, 10), u);
+    let two = |x: f64, y: f64| list(vec![one(x), one(y)]);
     cx.note(say!("Taken as a wave with the mean {m} that goes down from the surface. The two temperatures are means of the coldest and the warmest month at the surface of the ground, and not of the coldest night", m = of(near(m, 4), u)));
     cx.note(SOILS);
     cx.rests_on(Basis::Machine);
@@ -142,7 +144,7 @@ pub fn share(cx: &mut Cx, a: &[Expr]) -> R {
 
 /// `SineProblem["heat", f, L, k]`: u_t = k u_xx, or u_tt = k^2 u_xx, on 0 < x < L, 0 at both ends, u = f at the beginning.
 pub fn formed(e: &Expr) -> bool {
-    matches!(e.args_of("SineProblem"), Some([w, f, l, k]) if matches!(w.as_str(), Some("heat" | "wave")) && !f.any(&mut |t| t.as_sym().is_some_and(|s| !matches!(s.name(), "x" | "Pi" | "E"))) && of_pi(l).is_some_and(|l| !l.0.is_neg() && !l.0.is_zero()) && k.as_rat().is_some_and(|k| !k.is_neg() && !k.is_zero()))
+    matches!(e.args_of("SineProblem"), Some([w, f, l, k]) if matches!(w.as_str(), Some("heat" | "wave")) && !f.any(&mut |t| t.as_sym().is_some_and(|s| !matches!(s.name(), "x" | "Pi" | "E" | "Plus" | "Times" | "Power" | "Sin"))) && of_pi(l).is_some_and(|l| !l.0.is_neg() && !l.0.is_zero()) && k.as_rat().is_some_and(|k| !k.is_neg() && !k.is_zero()))
 }
 pub fn said(e: &Expr) -> String {
     let [w, f, l, k] = e.args() else { return e.to_string() };
@@ -281,11 +283,14 @@ pub fn curves(cx: &mut Cx, a: &[Expr]) -> R {
 }
 /// `heat equation u_t = u_xx, u(0,t) = u(1,t) = 0, u(x,0) = sin(pi x)`: the equation, the length and the beginning.
 pub fn read(t: &str) -> Option<Expr> {
-    let low = quod_area::fold(&t.replace('π', "pi").replace('²', "^2").replace('−', "-")).replace(" ", "");
+    let low = quod_area::fold(&t.replace('π', "pi").replace('²', "^2").replace('−', "-"));
+    // Without the spaces, but "pi x" stays two letters
+    let c: Vec<char> = low.chars().collect();
+    let low: String = (0..c.len()).filter(|k| c[*k] != ' ' || *k > 0 && c[k - 1].is_alphanumeric() && c.get(k + 1).is_some_and(|c| c.is_alphanumeric())).map(|k| c[k]).collect();
     // Everything from here to the comma that no bracket holds, or to a word that begins something else
-    let after = |key: &str| { let k = low.find(key)? + key.len(); let r = &low[k..]; let mut depth = 0; let end = r.char_indices().find(|(i, c)| { match c { '(' => depth += 1, ')' => depth -= 1, _ => {} } depth < 0 || depth == 0 && matches!(c, ',' | ';') || ["with", "and", "for", "on0", "where", "0<", "u(", "u_t"].iter().any(|w| r[*i..].starts_with(w)) }).map_or(r.len(), |e| e.0); Some(r[..end].to_string()) };
-    let wave = low.contains("u_tt") || low.contains("utt=") || low.contains("waveequation") || low.contains("string");
-    let heat = low.contains("u_t=") || low.contains("ut=") || low.contains("heatequation") || low.contains("diffusionequation");
+    let after = |key: &str| { let k = low.find(key)? + key.len(); let r = &low[k..]; let mut depth = 0; let end = r.char_indices().find(|(i, c)| { match c { '(' => depth += 1, ')' => depth -= 1, _ => {} } depth < 0 || depth == 0 && matches!(c, ',' | ';') || ["with", "and", "for", "on0", "where", "0<", "u(", "u_t"].iter().any(|w| r[*i..].starts_with(w)) }).map_or(r.len(), |e| e.0); Some(r[..end].trim().to_string()) };
+    let wave = low.contains("u_tt") || low.contains("utt=") || low.contains("wave equation") || low.contains("string");
+    let heat = low.contains("u_t=") || low.contains("ut=") || low.contains("heat equation") || low.contains("diffusion equation");
     if wave == heat && !low.contains("u_tt") { return None }
     let f = after("u(x,0)=").or_else(|| after("f(x)="))?;
     if ["u_t(x,0)=", "ut(x,0)="].iter().any(|k| after(k).is_some_and(|v| v != "0")) { return None }
@@ -297,7 +302,7 @@ pub fn read(t: &str) -> Option<Expr> {
     if low.contains("u_x(") || low.contains("ux(") || low.contains("insulated") { return None }
     let key = if wave { "u_tt=" } else { "u_t=" };
     let k = match low.find(key).or_else(|| low.find(&key.replace('_', ""))) {
-        Some(k) => { let r = &low[k..]; let r = &r[r.find('=')? + 1..]; let e = r.find("u_xx").or_else(|| r.find("uxx"))?; let c = r[..e].trim_end_matches('*'); if c.is_empty() { Expr::from(1) } else { let v = math(c)?; if wave { root(&v)? } else { v } } }
+        Some(k) => { let r = &low[k..]; let r = &r[r.find('=')? + 1..]; let e = r.find("u_xx").or_else(|| r.find("uxx"))?; let c = r[..e].trim_end_matches(['*', ' ']); if c.is_empty() { Expr::from(1) } else { let v = math(c)?; if wave { root(&v)? } else { v } } }
         None => Expr::from(1),
     };
     let e = Expr::call("SineProblem", vec![text(if wave { "wave" } else { "heat" }), math(&f)?, math(&long)?, k.as_rat().map(Expr::rat).or_else(|| Some(k.clone()))?]);

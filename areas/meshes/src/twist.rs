@@ -48,7 +48,7 @@ fn box_j(cx: &mut Cx, w: f64, h: f64, t: f64) -> R<Settled> {
 }
 /// J and, where the shape has no corner that points inwards, the stress for a moment of 1.
 fn solid(cx: &mut Cx, e: &Expr) -> R<(Settled, Option<Settled>)> {
-    cx.spend(80_000_000)?;
+    cx.spend(30_000_000)?;
     let b = open(cx, e)?;
     let exact = |j: f64, t: f64| { let s = |x: f64| Settled { value: x, off: 1e-9 * x, order: 0.0 }; Ok((s(j), Some(s(t)))) };
     match (b.name.as_str(), &b.v[..]) {
@@ -107,7 +107,7 @@ pub fn angle(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     let b = open(cx, &a[0])?;
     let c = if let ("rectangle", [w, h]) = (b.name.as_str(), &b.v[..]) { vec![[0.0, 0.0], [*w, 0.0], [*w, *h], [0.0, *h]] } else { corners(cx, &a[0])? };
-    cx.spend(40_000_000)?;
+    cx.spend(30_000_000)?;
     let Some(m) = three(&c, None, 9.0) else { return cx.refuse(No::Unsupported, "This shape is too thin somewhere for the meshes that fit here") };
     let m = &m[1];
     let Some(v) = m.spread(2.0, &held(m, &|_| true, 0.0, vec![None; m.p.len()])) else { return cx.refuse(No::Unsupported, "The equations on this mesh did not settle") };

@@ -34,7 +34,7 @@ fn formed(e: &Expr, head: &str) -> bool {
         && match more { [] => true, [o] => o.is_list() && o.args().iter().all(|r| r.args_of("Rule").is_some_and(|r| match r[0].as_str() { Some("E") => over(&r[1], "Pa"), Some("I") => over(&r[1], "m^4"), Some("A") => over(&r[1], "m^2"), _ => false })), _ => false }
 }
 pub fn is_truss(e: &Expr) -> bool {
-    formed(e, "Truss")
+    formed(e, "PlaneTruss")
 }
 pub fn is_frame(e: &Expr) -> bool {
     formed(e, "PlaneFrame")
@@ -47,17 +47,17 @@ pub fn said(e: &Expr) -> String {
     let supports: Vec<String> = s.args().iter().filter_map(pair).map(|(j, k)| format!("{j} {}", SUPPORTS.iter().find(|x| x.0 == k).map_or("", |x| x.1))).collect();
     let loads: Vec<String> = l.args().iter().map(|l| { let a = l.args(); let at = a[0].as_str().map(String::from).or_else(|| pair(&a[0]).map(|(a, b)| format!("{a}{b}"))).unwrap_or_default(); format!("{} {} {at}", show(&a[1]), match a[2].as_str() { Some("down") => "down on".to_string(), Some("up") => "up on".into(), Some(d) => format!("to the {d} on"), None => format!("at {}° on", n(&a[2])) }) }).collect();
     let or = |v: Vec<String>, no: &str| if v.is_empty() { no.to_string() } else { v.join(", ") };
-    format!("a {} with the joints {} in metres; bars {}; {}; {}", if e.head_name() == Some("Truss") { "truss" } else { "frame" }, joints.join(" "), or(bars, "none"), or(supports, "no support"), or(loads, "no load"))
+    format!("{} with the joints {} in metres; bars {}; {}; {}", if e.head_name() == Some("PlaneTruss") { "truss" } else { "frame" }, joints.join(" "), or(bars, "none"), or(supports, "no support"), or(loads, "no load"))
 }
 pub fn short(e: &Expr) -> String {
     let n = |k: usize| e.args().get(k).map_or(0, |x| x.args().len());
-    format!("a {} of {} joints and {} bars", if e.head_name() == Some("Truss") { "truss" } else { "frame" }, n(0), n(1))
+    format!("{} of {} joints and {} bars", if e.head_name() == Some("PlaneTruss") { "truss" } else { "frame" }, n(0), n(1))
 }
 struct Open { sys: Sys, names: Vec<String>, bars: Vec<String>, stiff: bool, feet: bool }
 fn option(e: &Expr, name: &str) -> Option<f64> {
     e.args().get(4)?.args().iter().filter_map(|r| r.args_of("Rule")).find(|r| r[0].as_str() == Some(name)).and_then(|r| si(&r[1])).map(|x| x.to_f64())
 }
-fn open(cx: &mut Cx, e: &Expr) -> R<Open> {
+fn open(cx: &mut Cx, e: &Expr, loaded: bool) -> R<Open> {
     let truss = is_truss(e);
     if !truss && !is_frame(e) { return cx.refuse(No::Input, "Write the joints with their places, the bars, the supports and the loads: truss A(0,0) B(4,0) C(2,3) bars AB BC AC pin A roller B 10 kN down at C") }
     let [j, b, s, l, ..] = e.args() else { return cx.refuse(No::Input, "A system has joints, bars, supports and loads") };
@@ -94,7 +94,7 @@ fn open(cx: &mut Cx, e: &Expr) -> R<Open> {
         let f = &mut sys.fix[place(n)];
         match k { "pin" => { f[0] = true; f[1] = true } "roller" => f[1] = true, "wall roller" => f[0] = true, _ => *f = [true, true, !truss] }
     }
-    if l.args().is_empty() { return cx.refuse(No::Input, "There is no load, so there is nothing to work out. Say it with its place: 10 kN down at C") }
+    if l.args().is_empty() && loaded { return cx.refuse(No::Input, "There is no load, so there is nothing to work out. Say it with its place: 10 kN down at C") }
     for l in l.args() {
         let [at, p, d] = l.args() else { continue };
         let (Some(p), Some(d)) = (si(p).map(|p| p.to_f64()), direction(d)) else { continue };
@@ -157,7 +157,7 @@ fn spare(s: &Sys, truss: bool) -> i64 {
     if truss { (s.bars.len() + holds) as i64 - 2 * s.p.len() as i64 } else { 3 * s.bars.len() as i64 + holds as i64 - 3 * s.p.len() as i64 }
 }
 pub fn truss_forces(cx: &mut Cx, a: &[Expr]) -> R {
-    let o = open(cx, &a[0])?;
+    let o = open(cx, &a[0], true)?;
     let v = solve(cx, &o)?;
     let most = v.ends.iter().map(|e| e[0].abs()).fold(1e-300, f64::max);
     let mut out: Vec<Expr> = o.bars.iter().zip(&v.ends).map(|(n, e)| rule(&format!("{n}, {}", kind(e[0], most)), o.force(e[0].abs(), most))).collect();
@@ -175,7 +175,7 @@ fn say_truss(cx: &mut Cx, o: &Open) {
     cx.note(NO_APPROVAL);
 }
 pub fn bar_force(cx: &mut Cx, a: &[Expr]) -> R {
-    let o = open(cx, &a[0])?;
+    let o = open(cx, &a[0], true)?;
     let want = a[1].as_str().unwrap_or("").to_uppercase().replace(['-', ' '], "");
     let turned = |b: &Bar| format!("{}{}", o.names[b.b], o.names[b.a]);
     let Some(k) = (0..o.bars.len()).find(|k| o.bars[*k] == want || turned(&o.sys.bars[*k]) == want) else { return cx.refuse(No::Input, say!("There is no bar {b}. The bars are {all}", b = want, all = o.bars.join(", "))) };
@@ -185,14 +185,14 @@ pub fn bar_force(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(list(vec![rule(&format!("{}, {}", o.bars[k], kind(v.ends[k][0], most)), o.force(v.ends[k][0].abs(), most))])))
 }
 pub fn supports(cx: &mut Cx, a: &[Expr]) -> R {
-    let o = open(cx, &a[0])?;
+    let o = open(cx, &a[0], true)?;
     let v = solve(cx, &o)?;
     cx.note(NO_APPROVAL);
     Ok(Out::Done(list(o.supports(&v))))
 }
 /// Is it stable, and are there more bars than needed?
 pub fn stable(cx: &mut Cx, a: &[Expr]) -> R {
-    let o = open(cx, &a[0])?;
+    let o = open(cx, &a[0], false)?;
     let truss = is_truss(&a[0]);
     cx.note("Stable here means only that its bars and supports leave it no way to move. That says nothing about what it bears, or whether a bar buckles");
     match o.sys.solve() {
@@ -210,7 +210,7 @@ fn stations(s: &Sys, b: &Bar, e: &[f64; 3]) -> Vec<f64> {
     x
 }
 pub fn analysis(cx: &mut Cx, a: &[Expr]) -> R {
-    let o = open(cx, &a[0])?;
+    let o = open(cx, &a[0], true)?;
     let v = solve(cx, &o)?;
     let mut top = [(0.0f64, 0, 0.0f64); 3];
     for (k, (b, e)) in o.sys.bars.iter().zip(&v.ends).enumerate() { for x in stations(&o.sys, b, e) { let f = b.at(&o.sys, e, x); for d in 0..3 { if f[d].abs() > top[d].0.abs() * (1.0 + 1e-9) { top[d] = (f[d], k, x) } } } }
@@ -293,7 +293,7 @@ fn named(mut d: Picture, g: &Page, o: &Open) -> Picture {
     d
 }
 pub fn truss_plot(cx: &mut Cx, a: &[Expr]) -> R {
-    let o = open(cx, &a[0])?;
+    let o = open(cx, &a[0], true)?;
     let v = solve(cx, &o)?;
     let (g, mut d) = Page::new(&o.sys);
     let most = v.ends.iter().map(|e| e[0].abs()).fold(1e-300, f64::max);
@@ -314,7 +314,7 @@ pub fn truss_plot(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(d.say(say!("The truss with its supports and loads. Blue bars with a plus are pulled, the others with a minus are pushed; the largest force is {f}", f = o.force(most, most))).done()))
 }
 pub fn frame_plot(cx: &mut Cx, a: &[Expr]) -> R {
-    let o = open(cx, &a[0])?;
+    let o = open(cx, &a[0], true)?;
     let v = solve(cx, &o)?;
     let what = a[1].as_str().unwrap_or("moment");
     let (g, mut d) = Page::new(&o.sys);
@@ -390,7 +390,7 @@ fn written(toks: &[T], head: &str) -> Option<Expr> {
                     let t = toks.get(k);
                     // "10 kN at A" and "pin A": a name ends the load when a support begins
                     if let Some(w) = WAYS.iter().find(|w| w.0 == word(t)) { way = w.1; k += 1; continue }
-                    if force { if let Some(n) = one(t).filter(|_| !(word(t) == "a" && kind(toks.get(k + 1)).is_some())) { at.push(text(&n)); k += 1; continue } } else if let Some((a, b)) = two(t) { at.push(list(vec![text(&a), text(&b)])); k += 1; continue } else if let (Some(a), Some(b)) = (one(t), one(toks.get(k + 1))) { at.push(list(vec![text(&a), text(&b)])); k += 2; continue }
+                    if force { if let Some(n) = one(t).filter(|_| at.is_empty() || !(word(t) == "a" && kind(toks.get(k + 1)).is_some())) { at.push(text(&n)); k += 1; continue } } else if let Some((a, b)) = two(t) { at.push(list(vec![text(&a), text(&b)])); k += 1; continue } else if let (Some(a), Some(b)) = (one(t), one(toks.get(k + 1))) { at.push(list(vec![text(&a), text(&b)])); k += 2; continue }
                     if filler(word(t)) { k += 1; continue }
                     break;
                 }
@@ -406,7 +406,8 @@ fn written(toks: &[T], head: &str) -> Option<Expr> {
                 } else if let Some(s) = kind(toks.get(k)) {
                     k += 1;
                     if !waiting.is_empty() { supports.extend(waiting.drain(..).map(|n| (n, s))); continue }
-                    while let Some(t) = toks.get(k) { if let Some(n) = one(Some(t)).filter(|_| !(word(Some(t)) == "a" && kind(toks.get(k + 1)).is_some())) { supports.push((n, s)) } else if !filler(word(Some(t))) { break } k += 1 }
+                    let first = supports.len();
+                    while let Some(t) = toks.get(k) { if let Some(n) = one(Some(t)).filter(|_| supports.len() == first || !(word(Some(t)) == "a" && kind(toks.get(k + 1)).is_some())) { supports.push((n, s)) } else if !filler(word(Some(t))) { break } k += 1 }
                 } else if w == "e" || w == "i" {
                     let Some(T::Of(v)) = toks.get(k + 1) else { return None };
                     more.push(rule(&w.to_uppercase(), v.clone()));
@@ -419,13 +420,19 @@ fn written(toks: &[T], head: &str) -> Option<Expr> {
     if !waiting.is_empty() { return None }
     Some(system(head, joints, bars, supports, loads, more))
 }
+/// Whether a system of joints and bars is a frame: it is called so, a bar is clamped, or a bar carries something between its ends.
+fn stiff(toks: &[T]) -> bool {
+    toks.iter().any(|t| matches!(word(Some(t)), "frame" | "fixed" | "clamped" | "fix") || matches!(t, T::Of(p) if is(p, "N/m")))
+}
 pub fn read_truss(t: &str) -> Option<Expr> {
+    if !t.contains('(') && !signed(t, &["truss"]) { return None }
     let toks = tokens(t)?;
-    written(&toks, "Truss").or_else(|| by_name(&toks)).filter(is_truss)
+    written(&toks, "PlaneTruss").filter(|_| !stiff(&toks)).or_else(|| by_name(&toks)).filter(is_truss)
 }
 pub fn read_frame(t: &str) -> Option<Expr> {
+    if !t.contains('(') && !signed(t, &["frame"]) { return None }
     let toks = tokens(t)?;
-    written(&toks, "PlaneFrame").or_else(|| portal(&toks)).filter(is_frame)
+    written(&toks, "PlaneFrame").filter(|_| stiff(&toks)).or_else(|| portal(&toks)).filter(is_frame)
 }
 /// The lengths of a named system: what is said to be wide and high, otherwise the first and the second.
 fn spans(toks: &[T]) -> Option<(Expr, Expr)> {
@@ -464,7 +471,7 @@ fn by_name(toks: &[T]) -> Option<Expr> {
         let mut bars = vec![b("A", "C"), b("B", "C")];
         let middle = has("middle") || has("center") || has("centre") || has("bottom") || has("lower");
         let at = if name == "king" { joints.push(j("D", half, &z)); bars.extend([b("A", "D"), b("B", "D"), b("C", "D")]); if middle { "D" } else { "C" } } else { if middle { return None } bars.push(b("A", "B")); "C" };
-        return Some(system("Truss", joints, bars, vec![("A".into(), "pin"), ("B".into(), "roller")], on(vec![at.into()]), vec![]));
+        return Some(system("PlaneTruss", joints, bars, vec![("A".into(), "pin"), ("B".into(), "roller")], on(vec![at.into()]), vec![]));
     }
     let step = &w / &int(n);
     let low = |k: i64| format!("L{k}");
@@ -484,7 +491,7 @@ fn by_name(toks: &[T]) -> Option<Expr> {
         for k in 1..n - 1 { let down = (k < n / 2) == (name == "pratt"); bars.push(if down { (up(k), low(k + 1)) } else { (low(k), up(k + 1)) }) }
     }
     let at: Vec<String> = if has("each") || has("every") || has("per") { if has("top") || has("upper") { (1..=if name == "warren" { n } else { n - 1 }).map(up).collect() } else { (1..n).map(low).collect() } } else if (has("middle") || has("center") || has("centre")) && n % 2 == 0 { vec![low(n / 2)] } else { return None };
-    Some(system("Truss", joints, bars, vec![(low(0), "pin"), (low(n), "roller")], on(at), vec![]))
+    Some(system("PlaneTruss", joints, bars, vec![(low(0), "pin"), (low(n), "roller")], on(at), vec![]))
 }
 /// Two posts and a beam: `portal frame 6 m wide 4 m high with 10 kN/m on the beam and fixed feet`.
 fn portal(toks: &[T]) -> Option<Expr> {

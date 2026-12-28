@@ -74,6 +74,11 @@ pub fn short(x: f64) -> String {
 
 // ---------- words ----------
 
+/// Whether a text has a number or "insulated", and one of these pieces, which the kinds name as their signs.
+pub fn signed(t: &str, any: &[&str]) -> bool {
+    let t = quod_area::fold(t);
+    t.contains(|c: char| c.is_ascii_digit()) && any.iter().any(|w| t.contains(w)) || t.contains("insul") && any.contains(&"insul")
+}
 #[derive(Clone, Debug, PartialEq)]
 pub enum T { Num(Rat), Of(Expr), Word(String), Pt(Rat, Rat) }
 const UNITS: &[(&str, &str)] = &[

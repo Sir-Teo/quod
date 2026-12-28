@@ -248,7 +248,7 @@ fn above(p: &[Vec<[f64; 2]>], y: f64) -> (f64, f64) {
             if u[1] >= y { cut.push(*u) }
             if (u[1] >= y) != (v[1] >= y) { let t = (y - u[1]) / (v[1] - u[1]); cut.push([u[0] + t * (v[0] - u[0]), y]) }
         }
-        for (k, u) in cut.iter().enumerate() { let v = cut[(k + 1) % cut.len()]; let c = u[0] * v[1] - v[0] * u[1]; a += c / 2.0; m += c * (u[1] + v[1] - 2.0 * y) / 6.0 }
+        for (k, u) in cut.iter().enumerate() { let v = cut[(k + 1) % cut.len()]; let c = u[0] * v[1] - v[0] * u[1]; a += c / 2.0; m += c * (u[1] + v[1] - 3.0 * y) / 6.0 }
     }
     (a, m)
 }
@@ -335,6 +335,11 @@ pub fn walk(cx: &mut Cx, a: &[Expr]) -> R {
 // ---------- as it is typed ----------
 
 /// `T 100 x 80 x 10 mm`, `l-section 100 x 50 x 8`, `triangle base 60 mm height 90 mm`.
+/// "50 x 100", with or without the spaces.
+fn crossed(t: &str) -> bool {
+    let c: Vec<char> = t.chars().collect();
+    c.windows(3).any(|w| w[0].is_ascii_digit() && w[1] == 'x' && w[2].is_ascii_digit()) || c.windows(5).any(|w| w[0].is_ascii_digit() && w[1..4] == [' ', 'x', ' '] && w[4].is_ascii_digit())
+}
 pub fn read_any(t: &str) -> Option<Expr> {
     if let Some(e) = corners(t) { return Some(e) }
     let low = format!(" {} ", quod_area::fold(t).replace(['-', '_'], " ")).replace(" double t ", " i ").replace(" wide flange ", " i ").replace(" half round ", " semicircle ").replace(" half circle ", " semicircle ").replace(" half a circle ", " semicircle ").replace(" semi circle ", " semicircle ").replace(" h beam ", " i ").replace(" h section ", " i ").replace(" in the ", " ");
@@ -359,7 +364,7 @@ pub fn read_any(t: &str) -> Option<Expr> {
                 "box" => shape = "box",
                 "radius" => radius = true,
                 "web" | "flange" | "flanges" | "base" | "height" | "width" | "thickness" | "thick" | "wall" | "high" | "tall" | "wide" | "deep" => named.push((k, w.clone())),
-                "x" | "by" | "a" | "an" | "the" | "with" | "of" | "and" | "section" | "beam" | "profile" | "shape" | "shaped" | "bar" | "diameter" | "equal" | "size" | "cross" | "in" | "steel" | "axes" | "side" | "sides" | "is" | "mm" => {}
+                "x" | "by" | "a" | "an" | "the" | "equal" | "unequal" | "with" | "of" | "and" | "section" | "beam" | "profile" | "shape" | "shaped" | "bar" | "diameter" | "size" | "cross" | "in" | "steel" | "axes" | "side" | "sides" | "is" | "mm" => {}
                 _ => return None,
             },
             T::Num(n) => nums.push((k, n.clone(), None)),
@@ -368,8 +373,9 @@ pub fn read_any(t: &str) -> Option<Expr> {
         }
         k += 1;
     }
-    // A number without a unit has that of the next one; without any unit nobody knows how large it is
-    let mut unit = nums.iter().rev().find_map(|n| n.2.clone())?;
+    // A number without a unit has that of the next one. Without any unit "I 200 x 100" is in millimetres, as such sections are
+    // named; small numbers could be inches
+    let mut unit = nums.iter().rev().find_map(|n| n.2.clone()).or_else(|| (nums.iter().any(|n| n.1 > int(39)) && crossed(t)).then(|| "mm".into()))?;
     let mut v = vec![];
     for (k, n, u) in nums.iter().rev() {
         if n.is_zero() || n.is_neg() { return None }

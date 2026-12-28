@@ -48,7 +48,7 @@ fn factor_of(cx: &mut Cx, a: &[Expr]) -> R<(Settled, f64)> {
         cx.note("The hole is so small against the plate that the exact value for an endless plate is taken, 3 (Kirsch)");
         return Ok((Settled { value: 3.0, off: 0.01, order: 0.0 }, r));
     }
-    cx.spend(90_000_000)?;
+    cx.spend(30_000_000)?;
     let Some(s) = raised(r) else { return cx.refuse(No::Unsupported, "The equations on this mesh did not settle") };
     cx.note(say!("From three meshes of triangles; the error is estimated at {p}", p = of(near(100.0 * s.off / s.value, 1), "%")));
     Ok((s, r))
@@ -70,7 +70,7 @@ pub fn hole_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let (d, w) = (si(&a[0]).unwrap_or(0.0), si(&a[1]).unwrap_or(0.0));
     let r = d / w;
     if !(0.05..=0.8).contains(&r) { return cx.refuse(No::Input, "For a picture the hole has to be between a twentieth and four fifths of the width of the plate") }
-    cx.spend(60_000_000)?;
+    cx.spend(30_000_000)?;
     let Some((m, s)) = pulled(r, 14) else { return cx.refuse(No::Unsupported, "The equations on this mesh did not settle") };
     // The quarter on all four sides of the hole, cut off where nothing changes any more
     let mut all = Mesh::default();
@@ -102,7 +102,7 @@ pub fn formed(e: &Expr) -> bool {
 pub fn said(e: &Expr) -> String {
     let [c, s, _] = e.args() else { return e.to_string() };
     let one = |e: &Expr| match (e.as_str(), e.args()) { (Some("held"), _) => "held, free to slide".to_string(), (Some(t), _) => t.into(), (_, [x, y]) if e.is_list() => format!("pulled by {} to the right and {} upwards", show(x), show(y)), _ => format!("pulled outwards by {}", show(e)) };
-    format!("a sheet with the corners {}; its sides in turn: {}", c.args().iter().map(|p| format!("({}, {})", show(&p.args()[0]), show(&p.args()[1]))).collect::<Vec<_>>().join(" "), s.args().iter().map(one).collect::<Vec<_>>().join(", "))
+    format!("sheet with the corners {}; its sides in turn: {}", c.args().iter().map(|p| format!("({}, {})", show(&p.args()[0]), show(&p.args()[1]))).collect::<Vec<_>>().join(" "), s.args().iter().map(one).collect::<Vec<_>>().join(", "))
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Side { Fixed, Held, Pull(P), Out(f64) }
@@ -138,7 +138,7 @@ fn sharp(s: &Sheet) -> Vec<usize> {
 }
 type Moves = [Vec<f64>; 2];
 fn solve(cx: &mut Cx, s: &Sheet, keep: Option<P>) -> R<Vec<(Mesh, Moves)>> {
-    cx.spend(120_000_000)?;
+    cx.spend(30_000_000)?;
     let Some(m) = three(&s.c, keep, 6.0).filter(|m| 2 * m[2].p.len() <= mesh::MOST) else { return cx.refuse(No::Unsupported, "This shape is too narrow somewhere for the meshes that fit here") };
     let n = s.c.len();
     let mut out = vec![];
@@ -226,6 +226,7 @@ pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
 
 /// `sheet 100 x 50 mm, left side fixed, right side pulled with 10 MPa`; or its corners with a condition for each side.
 pub fn read(t: &str) -> Option<Expr> {
+    if !signed(t, &["fixed", "clamped", "welded", "glued", "slid"]) { return None }
     let t = quod_area::fold(t).replace("edge", "side").replace("clamped", "fixed").replace("welded", "fixed").replace("glued", "fixed").replace("lower", "bottom").replace("upper", "top").replace("poisson's ratio", "nu").replace("poisson ratio", "nu").replace("young's modulus", "e").replace(" end", " side");
     let toks = tokens(&t)?;
     let (mut size, mut points, mut turn): (Vec<Expr>, Vec<Expr>, Vec<Expr>) = (vec![], vec![], vec![]);
@@ -259,7 +260,12 @@ pub fn read(t: &str) -> Option<Expr> {
                 }
                 "sliding" | "slides" => if !put(text("held"), &mut now) { return None },
                 "down" | "downwards" => way = 1, "up" | "upwards" => way = 2, "pushed" | "pressed" => way = 3, "pulled" | "loaded" | "stretched" => {
-                    if now.is_none() { let j = (k + 1..(k + 5).min(toks.len())).find_map(|j| ["bottom", "right", "top", "left"].iter().position(|s| *s == word(toks.get(j))).map(|s| (j, s))); if let Some((j, s)) = j { now = Some(s); k = j } }
+                    if now.is_none() { let j = (k + 1..(k + 5).min(toks.len())).find_map(|j| ["bottom", "right", "top", "left"].iter().position(|s| *s == word(toks.get(j))).map(|s| (j, s))); if let Some((j, s)) = j {
+                        now = Some(s);
+                        // "pulled down at the right"
+                        for w in &toks[k + 1..j] { match word(Some(w)) { "down" | "downwards" => way = 1, "up" | "upwards" => way = 2, _ => {} } }
+                        k = j;
+                    } }
                 }
                 "sheet" | "plate" | "panel" => thing = true,
                 "x" | "by" | "a" | "an" | "the" | "with" | "of" | "and" | "is" | "are" | "at" | "on" | "side" | "sides" | "steel" | "aluminium" | "metal" | "thin" | "flat" | "corners" | "e" | "nu" | "its" | "in" | "turn" | "that" | "to" | "outwards" | "rectangular" | "mm" | "cm" | "m" => {}

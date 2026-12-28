@@ -4,6 +4,11 @@ use quod_area::unit::{self, quantity};
 use quod_expr::Expr;
 use quod_num::Rat;
 
+/// Whether a text has a number and one of these pieces, which the kinds name as their signs.
+pub fn signed(t: &str, any: &[&str]) -> bool {
+    let t = quod_area::fold(t);
+    t.contains(|c: char| c.is_ascii_digit()) && any.iter().any(|w| t.contains(w))
+}
 pub fn int(n: i64) -> Rat {
     Rat::from(n)
 }
