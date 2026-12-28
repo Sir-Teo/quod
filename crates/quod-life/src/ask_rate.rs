@@ -552,6 +552,10 @@ fn ratio(q: &mut Q) -> Out {
                 return None;
             }
             if !q.has(&["ratio", "ratios", "proportion", "::"]) && a.iter().chain(b).all(|&i| q.is_num(i)) && [a[1], b[1]].iter().any(|&i| q.raw(i).len() == 2 && q.raw(i).starts_with('0')) {
+                // 9:30 to 13:00 are both on the clock, and what is asked about them is for others
+                if [a, b].iter().all(|c| q.val(c[0]) < Rat::from(24) && q.val(c[1]) < Rat::from(60)) {
+                    return None;
+                }
                 q.mark(0, q.len());
                 return Some(Err("These look like times of day, but one of them is not on the clock. Hours go up to 23 and minutes up to 59".into()));
             }

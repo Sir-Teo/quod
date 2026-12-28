@@ -456,7 +456,9 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
     }
     // What a story lacks is said in its own words, and questions about something else beside it would only distract
     let mut told = false;
-    if unread(&p.message) { if let Some(m) = quod_ask::story(text) { (p.message, told) = (m, true) } }
+    // Sentences with three numbers and more are no argument about true and false
+    let sums = p.message.starts_with("The conclusion speaks of") && text.split(|c: char| !c.is_ascii_digit()).filter(|w| !w.is_empty()).count() > 2;
+    if unread(&p.message) || sums { if let Some(m) = quod_ask::story(text) { (p.message, told) = (m, true) } }
     // Of "battle of narnia" an area knows the battles, and what nobody knows is the name
     let odd = p.message.strip_prefix("The word \"").and_then(|m| m.strip_suffix("\" was not understood in this question.")).filter(|w| s.reader.knows(&w.to_lowercase()));
     if let ([w], Some(_)) = (&slips(s, text)[..], odd) {

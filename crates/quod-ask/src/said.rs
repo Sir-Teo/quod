@@ -329,7 +329,7 @@ const MEANT: &[(&str, &str)] = &[
     ("(what) (is) (the) angle|steepness (of) (a|an|the) slope|incline|grade|gradient|ramp|roof (of|with) 1 in # (in) (degrees)", "arctan(1/($1)) in degrees"),
     ("is|was a|the|my|this coin fair if (it) (lands|shows|comes) (up) (on) heads|tails # times (out) of|in # (tosses|flips|throws|times)", "is my coin fair $1 heads in $2"),
     ("(the) mass|weight of # (of) water", "$1 * 1 kg/l in kg"),
-    ("(how) (many) (is|are) (in) # dozen (eggs|donuts|doughnuts|roses|cookies|bagels|rolls|bottles|people|pencils|apples|oranges)", "$1 * 12"),
+    ("(how) (much|many) (eggs|things|pieces|roses|rolls|bottles) (is|are) (in) # dozen (eggs|donuts|doughnuts|roses|cookies|bagels|rolls|bottles|people|pencils|apples|oranges)", "$1 * 12"),
     ("scale|convert|adapt|change (a|the|my) recipe for # (people|persons|servings) with|of|that (has|uses|needs|takes) * to|for # (people|persons|servings)", "scale recipe for $1 people to $3 people: $2"),
     ("(what) (is) (the) each interior angle (of|in) *", "interior angle of $1"),
     ("what does unicode (character) # mean", "unicode $1"),

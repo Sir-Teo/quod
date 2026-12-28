@@ -452,7 +452,8 @@ fn dice(q: &mut Q) -> Out {
     if n.is_none() {
         n = plain_count(q, &["fair dice", "standard dice", "six sided dice", "dice", "fair six sided dice", "die", "regular dice"]);
     }
-    if n.is_some_and(|n| n > 1) && sides.is_none() && (1..q.len()).any(|i| q.t[i].raw == "die" && q.t[i - 1].num.is_some()) {
+    // "All but 9 die" are animals
+    if n.is_some_and(|n| n > 1) && sides.is_none() && !q.has(&["all but", "all except"]) && (1..q.len()).any(|i| q.t[i].raw == "die" && q.t[i - 1].num.is_some()) {
         q.mark(0, q.len());
         return Some(Err("I can't tell whether that number counts dice or sides, so say for example 2 dice, or a 20-sided die".into()));
     }
