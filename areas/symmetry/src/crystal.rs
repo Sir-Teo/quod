@@ -39,6 +39,7 @@ impl Solid {
 fn solid(cx: &mut Cx, e: &Expr) -> R<Solid> {
     let t = e.as_str().unwrap_or("");
     let Some(s) = all().find(|s| s.name() == t) else { return cx.refuse(No::Input, "This crystal is not in the table here. Give the lattice constant instead, as in \"spacing of the 111 planes for a = 3.61 angstrom\"") };
+    if s.entry == "CODATA" { cx.note("Lattice constant of pure silicon as CODATA recommended it in 2022, 5.431020511 Å. It grows a little with the temperature"); return Ok(s) }
     cx.note(say!("Lattice constant from the Crystallography Open Database, entry {n}, {w}. It grows a little with the temperature", n = s.entry, w = if s.warm.is_empty() { "which names no temperature, so room temperature is supposed".to_string() } else { format!("measured at {} K", s.warm) }));
     Ok(s)
 }

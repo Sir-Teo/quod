@@ -1,5 +1,6 @@
 # Crystals of elements and simple salts: names, atoms, structure, edge a and height c of the cell in angstrom, number in the database, and the temperature in kelvin where the entry gives it.
 # Source: Crystallography Open Database, www.crystallography.net, entries as numbered, public domain (CC0), read on 28 December 2026.
+# Silicon is the exception: the lattice parameter of CODATA 2022, as in crates/quod-facts/data/constants.tsv (arXiv:2409.03787, CC BY 4.0).
 # Most entries give values collected by R. W. G. Wyckoff, Crystal Structures, 2nd edition, volume 1 (1963).
 aluminium|aluminum|Al	Al	face-centred cubic	4.04958		9008460	
 argon|Ar	Ar	face-centred cubic	5.256		9008462	4.2
@@ -31,7 +32,7 @@ potassium bromide|KBr	K Br	rock salt	6.6		9008650
 potassium chloride|KCl	K Cl	rock salt	6.29294		9008651	
 potassium|K	K	body-centred cubic	5.247		9008540	78
 rhodium|Rh	Rh	face-centred cubic	3.8031		9008482	
-silicon|Si	Si	diamond	5.4307		9008565	300
+silicon|Si	Si	diamond	5.431020511		CODATA	
 silver|Ag	Ag	face-centred cubic	4.0862		9008459	
 sodium chloride|table salt|common salt|halite|NaCl	Na Cl	rock salt	5.64056		9008678	
 sodium|Na	Na	body-centred cubic	4.2906		9008545	293

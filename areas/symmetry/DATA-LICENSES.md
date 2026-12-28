@@ -3,7 +3,7 @@
 | File | Source | Licence |
 |---|---|---|
 | `src/groups.txt` | spglib, `database/spg.csv`: names of the 230 space groups after Hermann and Mauguin and after Schoenflies, generators as Hall wrote them, names in other settings. Read on 28 December 2026 | BSD 3-Clause, below |
-| `src/crystals.tsv` | Crystallography Open Database, the entries that the table numbers; most of them values of R. W. G. Wyckoff, Crystal Structures 1 (1963). Read on 28 December 2026 | public domain (CC0) |
+| `src/crystals.tsv` | Crystallography Open Database, the entries that the table numbers; most of them values of R. W. G. Wyckoff, Crystal Structures 1 (1963). Read on 28 December 2026. Silicon: CODATA 2022, arXiv:2409.03787 | public domain (CC0); CC BY 4.0 |
 | `src/molecules.txt` | written for Quod: the usual shapes, with rounded lengths that only the picture uses | MIT, as Quod |
 
 The operations of the space groups, the 17 and the 230 are worked out here and are not copied from the International Tables.
