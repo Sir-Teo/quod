@@ -110,3 +110,14 @@ Reduce[x^2+1>0,x]	?text	True || True for all real numbers
 Length[Reduce[(x^2-1)/(x-1)>0,x]]	value	2
 Reduce[Sqrt[x-1]<2,x]	?text	1 <= x < 5 || 1 <= x && x < 5
 Reduce[x^2>4,x,Integers]	?value	Element[x, Integers] && (x <= -3 || x >= 3)
+# Whole numbers: an empty set is one of whole numbers, and (mod 7) is no letter (4*3 = 12 = 5 + 7; 3^2 = 9 and 4^2 = 16 leave 2)
+Reduce[2x==3,x,Integers]	text	No whole numbers satisfy it
+Reduce[x^2<0,x,Integers]	text	No whole numbers satisfy it
+Reduce[x^2+1==0,x,Reals]	text	No real numbers satisfy it
+Solve[6x+9y==2,{x,y},Integers]	text	There are no solutions among the whole numbers
+Solve[3x==5 (mod 7),x]	?roots	{4}
+Solve[3x==5 mod 7,x]	?roots	{4}
+Reduce[3x==5 (mod 7),x]	?roots	{4}
+Solve[x^2==2 (mod 7),x]	?roots	{3,4}
+Solve[x==5+4 (mod 7),x]	?roots	{2}
+Solve[mod x==2,x]	declines	

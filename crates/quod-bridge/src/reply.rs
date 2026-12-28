@@ -427,6 +427,15 @@ fn endless(v: &Expr) -> bool {
 fn operation(h: &str) -> bool {
     quod_engine::names::is_unevaluated(&Expr::call(h, vec![]))
 }
+/// What the unknowns of `Reduce[statement, x, Integers]` are, in words.
+pub fn kind_of_number(e: &Expr) -> &'static str {
+    match e.args().get(2).and_then(|d| d.as_sym()).map(|d| d.name()) {
+        Some("Integers") => "whole numbers",
+        Some("Complexes") => "complex numbers",
+        Some("Rationals") => "fractions",
+        _ => "real numbers",
+    }
+}
 /// Does the statement speak of an unknown number? `Sum[1/k, {k, 1, 9}] > 2` does not, and is just true or false.
 fn open(e: &Expr) -> bool {
     let mut bound = vec![];
@@ -444,7 +453,7 @@ fn present(k: &Kernel, r: &mut Reply, h: &str, e: &Expr, v: Expr) {
         r.words = Some("All real numbers".into());
     }
     if h == "Reduce" && (v.is_sym("True") || v.is_sym("False")) && e.args().first().is_some_and(open) {
-        r.words = Some(if v.is_sym("True") { "True for all real numbers" } else { "No real numbers satisfy it" }.into());
+        r.words = Some(format!("{} {}{}", if v.is_sym("True") { "True for all" } else { "No" }, kind_of_number(e), if v.is_sym("True") { "" } else { " satisfy it" }));
     }
     if h == "Integrate" && e.args().get(1).is_some_and(|x| x.as_sym().is_some()) {
         r.notes.push("Add any constant to get every antiderivative.".into());

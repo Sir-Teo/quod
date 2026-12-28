@@ -84,6 +84,8 @@ fn time() {
     assert!(v.at(0).unwrap().as_real().is_some_and(|t| t > 0.0) && v.at(1).unwrap().as_i64() == Some(2));
     // Nobody proves how long something takes, but its value stays what it was.
     assert!(r.grade() == Grade::Checked && ask(&mut k, "Timing[1+1][[2]]").grade() == Grade::Exact);
+    // Waiting is no work, but the clock goes on.
+    all(&mut k, &[("Timing[Pause[50]][[1]]<49", "True"), ("AbsoluteTiming[Pause[50]][[1]]>=50", "True")]);
     all(&mut k, &[
         ("TimeConstrained[2+2,10^6]", "4"), ("TimeConstrained[While[True],3]", "$Aborted"), ("TimeConstrained[While[True],3,late]", "late"),
         ("n=0;TimeConstrained[While[True,n=n+1],3];n>0", "True"),

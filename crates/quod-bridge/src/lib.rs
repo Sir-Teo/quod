@@ -18,6 +18,7 @@
 #![forbid(unsafe_code)]
 pub mod beside;
 mod calculus;
+pub use calculus::congruence;
 mod chance;
 pub mod claims;
 mod decimals;
@@ -32,6 +33,7 @@ mod pieces;
 mod products;
 mod reals;
 pub mod reply;
+mod several;
 pub mod special;
 mod sums;
 mod table;

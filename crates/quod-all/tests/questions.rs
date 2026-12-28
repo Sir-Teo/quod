@@ -395,3 +395,18 @@ fn the_last_wordings() {
         assert!(open(&SYSTEM, q, &cx, &mut k).0.page.answer.is_none(), "{q}");
     }
 }
+/// `(mod 7)` is no letter that is multiplied by 7. By hand: 3*4 = 12 = 5 + 7, 3^2 = 9 and 4^2 = 16 leave 2, 5 + 4 = 9 leaves 2.
+#[test]
+fn a_congruence_is_solved() {
+    for (q, want) in [
+        ("Solve[3 x == 5 (mod 7), x]", "x = 4"),
+        ("Solve[3 x == 5 mod 7, x]", "x = 4"),
+        ("Reduce[3 x == 5 (mod 7), x]", "x = 4"),
+        ("Solve[x^2 == 2 (mod 7), x]", "x = 3 ; x = 4"),
+        ("Solve[x == 5 + 4 (mod 7), x]", "x = 2"),
+    ] {
+        let page = open(&SYSTEM, q, &Context::default(), &mut brain()).0;
+        assert_eq!(page.page.answer.as_ref().map(|a| a.lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join(" ; ")).as_deref(), Some(want), "{q}");
+    }
+    assert!(open(&SYSTEM, "Solve[mod x == 2, x]", &Context::default(), &mut brain()).0.page.answer.is_none());
+}
