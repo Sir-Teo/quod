@@ -209,7 +209,22 @@ fn joined(t: &Tree, after: &mut BTreeSet<(usize, usize)>) -> (bool, BTreeSet<usi
 /// Every state has a next one for every sign; state 0 is the first.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Automaton { pub signs: Vec<char>, pub next: Vec<Vec<usize>>, pub good: Vec<bool> }
+/// The smallest machine: of a pattern; of `not` and a pattern, all other words of its signs; of `binary multiples of 6`.
 pub fn smallest(t: &str, more: &[char]) -> Option<Automaton> {
+    if let Some(t) = t.strip_prefix("not ") {
+        let mut a = smallest(t, more)?;
+        a.good.iter_mut().for_each(|g| *g = !*g);
+        return Some(least(a.signs, &a.next, &a.good));
+    }
+    if let Some(n) = t.strip_prefix("binary multiples of ") {
+        let n: usize = n.trim().parse().ok().filter(|n| (1..=200).contains(n))?;
+        // The state is what is left over. One more sign doubles it and adds the sign; any other sign leads out
+        let mut signs: Vec<char> = "01".chars().chain(more.iter().copied()).collect();
+        signs.sort_unstable();
+        signs.dedup();
+        let step = |k: usize| signs.iter().map(|c| c.to_digit(2).filter(|_| k < n).map_or(n, |d| (2 * k + d as usize) % n)).collect();
+        return Some(least(signs.clone(), &(0..=n).map(step).collect::<Vec<Vec<usize>>>(), &(0..=n).map(|k| k == 0).collect::<Vec<_>>()));
+    }
     let mut r = Reader { t: t.chars().filter(|c| !c.is_whitespace()).collect(), k: 0, signs: vec![] };
     let tree = r.either(0)?;
     if r.k < r.t.len() { return None }
@@ -232,7 +247,10 @@ pub fn smallest(t: &str, more: &[char]) -> Option<Automaton> {
         if sets.len() > 300 { return None }
     }
     let good: Vec<bool> = sets.iter().map(|s| s.iter().any(|k| if *k == begin { empty } else { last.contains(k) })).collect();
-    // States that no word tells apart become one
+    Some(least(signs, &next, &good))
+}
+/// States that no word tells apart become one, those that are never reached go.
+fn least(signs: Vec<char>, next: &[Vec<usize>], good: &[bool]) -> Automaton {
     let mut class: Vec<usize> = good.iter().map(|g| usize::from(*g)).collect();
     loop {
         let mut kinds: Vec<(usize, Vec<usize>)> = vec![];
@@ -249,7 +267,7 @@ pub fn smallest(t: &str, more: &[char]) -> Option<Automaton> {
     // The state from which no word fits any more goes to the end
     if let Some(k) = (1..order.len()).find(|k| { let s = of(order[*k]); !good[s] && next[s].iter().all(|j| class[*j] == order[*k]) }) { let c = order.remove(k); order.push(c) }
     let number = |c: usize| order.iter().position(|x| *x == c).unwrap_or(0);
-    Some(Automaton { next: order.iter().map(|c| next[of(*c)].iter().map(|j| number(class[*j])).collect()).collect(), good: order.iter().map(|c| good[of(*c)]).collect(), signs })
+    Automaton { next: order.iter().map(|c| next[of(*c)].iter().map(|j| number(class[*j])).collect()).collect(), good: order.iter().map(|c| good[of(*c)]).collect(), signs }
 }
 impl Automaton {
     /// The state from which nothing leads to the end any more.
@@ -269,9 +287,20 @@ pub fn read_pattern(t: &str) -> Option<Expr> {
     let w: Vec<&str> = t.trim().split(' ').collect();
     if w.len() > 1 {
         let of = |x: &str| if x.bytes().all(|b| matches!(b, b'0' | b'1')) { Some("(0|1)*") } else if x.bytes().all(|b| matches!(b, b'a' | b'b')) { Some("(a|b)*") } else { None };
-        let any = of(w.last()?)?;
-        let w: Vec<&str> = w.into_iter().filter(|x| !matches!(*x, "all" | "binary" | "that" | "which")).collect();
+        let w: Vec<&str> = w.into_iter().filter(|x| !matches!(*x, "all" | "the" | "binary" | "bit" | "that" | "which" | "are" | "exactly")).collect();
+        if let ["strings" | "words" | "numbers" | "multiples", "divisible" | "of", .., n] = w[..] { return Some(Expr::str(&format!("binary multiples of {n}"))).filter(is_pattern) }
+        let last = *w.last()?;
+        // "an even number of 1s": pairs of them, and anything else between
+        if let ["strings" | "words" | "numbers", "with" | "having" | "containing" | "contain" | "have", "an" | "a", what @ ("even" | "odd"), "number", "of", x] = w[..] {
+            let x = x.trim_end_matches('s').trim_end_matches(['\'', '’']);
+            let o = match x { "0" | "zeroe" | "zero" => ('0', '1'), "1" | "one" => ('1', '0'), "a" => ('a', 'b'), "b" => ('b', 'a'), _ => return None };
+            let (x, o) = o;
+            return Some(Expr::str(&if what == "even" { format!("({o}|{x}{o}*{x})*") } else { format!("({o}|{x}{o}*{x})*{x}{o}*") }));
+        }
+        let any = of(last)?;
         return match w[..] {
+            ["strings" | "words" | "numbers", "not" | "never", "containing" | "contain", x] | ["strings" | "words" | "numbers", "without", x] | ["strings" | "words" | "numbers", "do", "not", "contain", x] => Some(Expr::str(&format!("not {any}{x}{any}"))),
+            ["strings" | "words" | "numbers", "not", "ending", "in" | "with", x] => Some(Expr::str(&format!("not {any}{x}"))),
             ["strings" | "words" | "numbers", "ending" | "end", "in" | "with", x] => Some(Expr::str(&format!("{any}{x}"))),
             ["strings" | "words" | "numbers", "beginning" | "begin" | "starting" | "start", "with" | "in", x] => Some(Expr::str(&format!("{x}{any}"))),
             ["strings" | "words" | "numbers", "containing" | "contain" | "with", x] => Some(Expr::str(&format!("{any}{x}{any}"))),
@@ -297,6 +326,7 @@ pub fn machine(cx: &mut Cx, a: &[Expr]) -> R {
     let n = m.next.len() - usize::from(m.lost().is_some());
     cx.note("It begins in state 0 and reads one sign after the other. A word fits if it ends in a state with two rings");
     if m.lost().is_some() { cx.note("Where there is no arrow for a sign, the word does not fit. Books that want an arrow for every sign count one state more") }
+    if a[0].as_str().is_some_and(|t| t.starts_with("binary")) { cx.note("The first sign is the highest one. Zeros in front are allowed, and the empty word counts as 0") }
     let ends = (0..m.good.len()).filter(|k| m.good[*k]).map(|k| k.to_string()).collect::<Vec<_>>().join(", ");
     shown(cx, &m, &[], say!("The smallest machine for {t} has {n} states. It begins in 0 and ends in {ends}", t = a[0], n, ends))
 }
@@ -349,6 +379,41 @@ pub fn at(cx: &mut Cx, a: &[Expr]) -> R {
     let more = match s { None => "no state is left, the word does not fit", Some(s) if k == w.len() => if m.good[s] { "the word is over, and it fits" } else { "the word is over too early, it does not fit" }, _ => "it goes on" };
     cx.note(say!("Read: {now}. Still to come: {left}. Now {more}", now = if now.is_empty() { "nothing".into() } else { now }, left = if left.is_empty() { "nothing".into() } else { left }, more));
     shown(cx, &m, &name.iter().map(String::as_str).collect::<Vec<_>>(), say!("After {k} signs: state {s}, {more}", k, s = name.clone().unwrap_or("none".into()), more))
+}
+/// Languages that no machine with so many states can tell: (names, how it is said, a beginning, its end). The beginning with k
+/// signs and the end with m of them make a word of the language only if k is m, so any two beginnings need states of their own.
+/// Wikipedia, "Regular language" and "Pumping lemma for regular languages", read on 28 December 2026, name all four.
+type Lang = (&'static str, &'static str, fn(usize, usize) -> String);
+pub const ENDLESS: &[Lang] = &[
+    ("a^n b^n|a^nb^n|anbn|{a^n b^n}|0^n 1^n|0^n1^n", "a^k with b^m behind it", |k, m| "a".repeat(k) + &"b".repeat(m)),
+    ("palindromes|all palindromes|palindrome", "a^k b with a^m behind it", |k, m| "a".repeat(k) + "b" + &"a".repeat(m)),
+    ("as many a as b|equal number of a and b|words with as many a as b|strings with as many a as b|strings with equal number of a and b|strings with the same number of a and b|words with the same number of a and b", "a^k with b^m behind it", |k, m| "a".repeat(k) + &"b".repeat(m)),
+    ("balanced brackets|balanced parentheses|matching brackets|nested brackets|well formed brackets", "k opening brackets with m closing ones behind them", |k, m| "(".repeat(k) + &")".repeat(m)),
+];
+fn language(t: &str) -> Option<(&'static Lang, &'static str)> {
+    crate::tool::named(ENDLESS, |l| l.0, t)
+}
+pub fn languages(f: &mut dyn FnMut(&str)) {
+    for l in ENDLESS { l.0.split('|').for_each(&mut *f) }
+}
+pub fn is_language(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| language(t).is_some()) || is_pattern(e)
+}
+pub fn read_language(t: &str) -> Option<Expr> {
+    if let Some((_, n)) = language(t) { return Some(Expr::str(n)) }
+    // A single word such as "zebra" is no language to anybody
+    read_pattern(t).filter(|e| e.as_str().is_some_and(|t| t.contains(['(', '*', '+', '|', ' '])))
+}
+/// Is there a machine with so many states that accepts just these words?
+pub fn regular(cx: &mut Cx, a: &[Expr]) -> R {
+    if let Some((l, _)) = a[0].as_str().and_then(language) {
+        cx.note(say!("Take {what}. It is in the language only if k = m. So after two beginnings of different length the same end must give different answers, and a machine has to be in different states. There are endlessly many beginnings, and it has only so many states", what = l.1));
+        cx.note("A machine with a stack can tell these words, a machine with states alone cannot");
+        return done(Expr::bool(false));
+    }
+    let m = pattern(cx, &a[0])?;
+    cx.note(say!("A machine with {n} states tells these words from all others", n = m.next.len()));
+    done(Expr::bool(true))
 }
 /// Do two patterns fit the same words? If not, a shortest word tells them apart.
 pub fn same(cx: &mut Cx, a: &[Expr]) -> R {

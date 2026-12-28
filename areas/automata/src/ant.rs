@@ -1,5 +1,5 @@
 //! Langton's ant, also with more than two colours: at each colour a letter says whether it turns to the right or to the left.
-use crate::tool::{away, done, whole};
+use crate::tool::{away, done, rule, whole};
 use quod_area::draw::Picture;
 use quod_area::{say, Cx, No, R};
 use quod_expr::Expr;
@@ -68,5 +68,15 @@ pub fn dark(cx: &mut Cx, a: &[Expr]) -> R {
     let t = whole(cx, &a[0], 0, 1_000_000, "The number of steps")?;
     let Some(turns) = a[1].as_str().filter(|_| is_turns(&a[1])) else { return cx.refuse(No::Input, "The turns are 2 to 12 letters R and L, such as RL") };
     cx.spend(10 * t as u64)?;
+    cx.note("Counted on a floor that was all white. The square under the ant counts too");
     done(Expr::from(walk(turns, t).floor.values().filter(|c| **c > 0).count() as i64))
+}
+/// Where the ant is after so many steps.
+pub fn place(cx: &mut Cx, a: &[Expr]) -> R {
+    let t = whole(cx, &a[0], 0, 1_000_000, "The number of steps")?;
+    let Some(turns) = a[1].as_str().filter(|_| is_turns(&a[1])) else { return cx.refuse(No::Input, "The turns are 2 to 12 letters R and L, such as RL") };
+    cx.spend(10 * t as u64)?;
+    let ant = walk(turns, t);
+    cx.note(say!("Seen from its first square: {place}. It begins facing up and looks {way} now", place = away(ant.at.0 as i64, ant.at.1 as i64), way = ["up", "to the right", "down", "to the left"][ant.way]));
+    done(Expr::list(vec![rule("to the right", Expr::from(ant.at.0 as i64)), rule("up", Expr::from(ant.at.1 as i64))]))
 }

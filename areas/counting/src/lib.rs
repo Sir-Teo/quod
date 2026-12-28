@@ -17,6 +17,7 @@ mod rule;
 #[cfg(test)]
 mod tests;
 mod ways;
+mod wishes;
 
 const ALL: &str = "all small cases are written out and counted in the tests of this area";
 const SYMPY: &str = "SymPy 1.14, functions.combinatorial; all small cases are written out and counted in the tests of this area";
@@ -69,19 +70,39 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
         .examples(&[("how many ways can 5 people sit in a row if 2 of them must sit together", "48"), ("4 boys and 3 girls sit in a row, how many ways if the girls sit together", "720"), ("TogetherArrangements[4, 5]", "refused from 1 to 4")]).laws(&["TogetherArrangements[Min[Max[n, 2], 100], 2] + ApartArrangements[Min[Max[n, 2], 100], 2] == ArrangementCount[Min[Max[n, 2], 100]]"]),
     Entry::run("ApartArrangements[n: Integer, k: Integer] -> Integer", "in how many orders no two of some people stand side by side", Exact, ways::apart).cite(ALL)
         .ask(&["arrangements of {n} (people|things|books) with no two of {k} (together|side by side|next to each other)"])
-        .examples(&[("how many ways can 5 people sit in a row if 2 of them refuse to sit together", "72"), ("how many ways can 4 boys and 3 girls sit in a row if no two girls sit next to each other", "1440"), ("ApartArrangements[3, 3]", "0")]),
+        .examples(&[("how many ways can 5 people sit in a row if 2 of them refuse to sit together", "72"), ("How many ways can 6 children stand in a line if Anna and Ben must not stand next to each other?", "480"), ("how many ways can 4 boys and 3 girls sit in a row if no two girls sit next to each other", "1440"), ("ApartArrangements[3, 3]", "0")]),
     Entry::run("NotTogetherArrangements[n: Integer, k: Integer] -> Any", "in how many orders some of the people do not stand together, in both senses of these words", Exact, ways::not_together).cite(ALL)
         .ask(&["arrangements of {n} (people|things|books) with {k} not together"])
         .examples(&[("how many ways can 4 boys and 3 girls sit in a row if the girls must not sit together", "{\"no two of them side by side\" -> 1440, \"not all of them in one block\" -> 4320}"), ("NotTogetherArrangements[5, 2]", "72")]),
     Entry::run("BlockArrangements[groups: GroupSizes] -> Integer", "in how many orders several groups stand in a row if every group stays together", Exact, ways::blocks).cite(ALL)
         .ask(&["arrangements of groups of {groups} (people|things|books) with each group together"])
-        .examples(&[("how many ways to arrange 3 maths books and 2 physics books if books of the same subject stay together", "24"), ("BlockArrangements[{3, 4, 2}]", "1728"), ("BlockArrangements[{0}]", "refused list of their sizes")]),
+        .examples(&[("how many ways to arrange 3 maths books and 2 physics books if books of the same subject stay together", "24"), ("BlockArrangements[{3, 4, 2}]", "1728"), ("in how many ways can 4 couples sit in a row with each couple together", "384"), ("BlockArrangements[{0}]", "refused list of their sizes")]),
     Entry::run("AlternatingArrangements[m: Integer, n: Integer] -> Integer", "in how many orders two groups stand in a row by turns", Exact, ways::alternating).cite(ALL)
         .ask(&["alternating arrangements of {m} and {n} (people|things)"])
         .examples(&[("how many ways can 3 boys and 3 girls sit in a row alternately", "72"), ("AlternatingArrangements[3, 2]", "12"), ("AlternatingArrangements[5, 2]", "0")]),
     Entry::run("NobodyGetsOwn[n: Integer] -> Integer", "in how many ways gifts, hats or letters can be mixed up so that nobody gets the own one (derangements)", Exact, ways::nobodys_own).cite(SYMPY)
         .ask(&["(derangements|number of derangements|how many derangements) of {n} [(things|people|objects|letters|items|elements)]", "subfactorial (of|) {n}"])
         .examples(&[("derangements of 4", "9"), ("how many ways can 5 people draw names so that nobody gets their own", "44"), ("how many ways to put 6 letters into the wrong envelopes", "265"), ("NobodyGetsOwn[1]", "0")]).laws(&["NobodyGetsOwn[Min[Abs[n], 200]] == Subfactorial[Min[Abs[n], 200]]"]),
+
+    // ---------- with a wish ----------
+    Entry::kind("LetterPlace", "a wish for letters: {\"first\", \"P\"}, {\"last\", \"P\"}, {\"together\", \"vowels\"}, {\"apart\", \"A\"} or {\"apart\", \"alike\"}", wishes::is_wish).samples(&[("", "{\"first\", \"P\"}"), ("", "{\"apart\", \"alike\"}")]),
+    Entry::run("LetterWish[word: LetterRow, wish: LetterPlace] -> Integer", "in how many orders the letters of a word can stand if some stand first, last, together or apart", Exact, wishes::letter_wish).cite(ALL)
+        .examples(&[("how many ways can you arrange the letters in BANANA so that no two As are next to each other", "12"), ("how many 5 letter arrangements of the word APPLE start with P", "24"), ("how many ways can the letters of BANANA be arranged if the vowels stay together", "12"), ("how many ways can you arrange the letters of MISSISSIPPI so that no two identical letters are adjacent", "2016"), ("LetterWish[\"APPLE\", {\"first\", \"Z\"}]", "refused no Z")]).laws(&["LetterWish[word, {\"first\", \"A\"}] == LetterWish[word, {\"last\", \"A\"}]"]),
+    Entry::run("CodesWithSome[places: Integer, signs: Integer, wanted: Integer] -> Integer", "how many codes have at least one sign of a sort: a digit among letters and digits", Exact, wishes::codes_with).cite(ALL)
+        .examples(&[("how many passwords of 8 characters with letters and digits at least one digit", "2612282842880"), ("how many 4 digit pins contain a 7", "3439"), ("CodesWithSome[2, 3, 3]", "9"), ("CodesWithSome[2, 3, 4]", "refused from 1 to 3")]),
+    Entry::run("NumbersWithDigit[digits: Integer, digit: Integer] -> Integer", "how many whole numbers with so many digits have a certain digit in them", Exact, wishes::numbers_with).cite(ALL)
+        .examples(&[("how many 3 digit numbers contain the digit 7", "252"), ("NumbersWithDigit[2, 0]", "9"), ("NumbersWithDigit[1, 0]", "1"), ("NumbersWithDigit[3, 10]", "refused from 0 to 9")]),
+    Entry::run("RoundTogether[n: Integer, k: Integer] -> Integer", "in how many ways people sit around a round table if some of them sit side by side", Exact, wishes::round_together).cite(ALL)
+        .examples(&[("how many ways can 5 people sit around a round table if 2 must sit together", "12"), ("RoundTogether[5, 5]", "24"), ("RoundTogether[5, 6]", "refused from 1 to 5")]),
+    Entry::run("RoundApart[n: Integer, k: Integer] -> Integer", "in how many ways people sit around a round table if no two of some of them are neighbours", Exact, wishes::round_apart).cite(ALL)
+        .examples(&[("how many ways can 7 people sit around a round table if two refuse to sit next to each other", "480"), ("RoundApart[4, 3]", "0")]).laws(&["RoundApart[Min[Max[n, 3], 50], 2] + RoundTogether[Min[Max[n, 3], 50], 2] == RoundTableSeatings[Min[Max[n, 3], 50]]"]),
+    Entry::run("ChoicesWithMust[n: Integer, k: Integer, must: Integer = 1] -> Integer", "in how many ways some of several can be chosen if certain ones have to be among them", Exact, wishes::with_must).cite(ALL)
+        .examples(&[("how many ways to choose 3 people from 10 if John must be included", "36"), ("ChoicesWithMust[5, 2, 2]", "1"), ("ChoicesWithMust[5, 1, 2]", "0")]),
+    Entry::run("ChoicesNotBoth[n: Integer, k: Integer] -> Integer", "in how many ways some of several can be chosen if two of them will not be together", Exact, wishes::not_both).cite(ALL)
+        .examples(&[("how many ways to choose 3 people from 10 if two of them refuse to work together", "112"), ("ChoicesNotBoth[2, 2]", "0"), ("ChoicesNotBoth[1, 1]", "refused from 2")]),
+    Entry::run("MatchCount[teams: Integer, times: Integer = 1] -> Integer", "how many matches there are if every team plays every other one", Exact, wishes::matches).cite(ALL)
+        .ask(&["matches of {teams} teams that meet {times} times"])
+        .examples(&[("how many games if 10 teams all play each other twice", "90"), ("how many matches if 6 players play each other once", "15"), ("MatchCount[0]", "0")]),
 
     // ---------- choices ----------
     Entry::run("ChoiceCount[n: Integer, k: Integer] -> Integer", "in how many ways some of several can be chosen if the order does not matter, as for teams or lottery numbers", Exact, ways::choices).cite(SYMPY)
@@ -92,7 +113,7 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
         .examples(&[("how many ways to choose 3 donuts from 5 kinds with repetition allowed", "35"), ("ChoicesWithRepeats[10, 3]", "220"), ("ChoicesWithRepeats[0, 3]", "refused from 1")]),
     Entry::run("ScoopChoices[n: Integer, k: Integer] -> List", "choices such as scoops of ice cream, once with all different and once with the same one again", Exact, ways::scoops).cite(SYMPY)
         .ask(&["choices of {k} scoops from {n} (flavours|flavors)"])
-        .examples(&[("how many ways to choose 3 scoops from 10 flavours", "{\"all different\" -> 120, \"the same one may be taken again\" -> 220}"), ("ScoopChoices[2, 3]", "{\"all different\" -> 0, \"the same one may be taken again\" -> 4}")]),
+        .examples(&[("how many ways to choose 3 scoops from 10 flavours", "{\"all different\" -> 120, \"the same one may be taken again\" -> 220}"), ("3 scoops of ice cream from 5 flavours", "{\"all different\" -> 10, \"the same one may be taken again\" -> 35}"), ("ScoopChoices[2, 3]", "{\"all different\" -> 0, \"the same one may be taken again\" -> 4}")]),
     Entry::run("SubsetCount[n: Integer] -> Integer", "how many subsets a set has, the empty one and the whole one counted", Exact, ways::subsets).cite(ALL)
         .ask(&["(how many|number of) subsets [(does|has|of)] [(a|the)] [set] (with|of) {n} [(elements|things|members)] [have]"])
         .examples(&[("how many subsets does a set with 5 elements have", "32"), ("SubsetCount[0]", "1")]),
@@ -101,13 +122,13 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
         .examples(&[("committee of 2 men and 3 women from 5 men and 6 women", "200"), ("how many ways to choose 2 red and 1 blue marbles from 4 red and 5 blue marbles", "30"), ("GroupChoices[{{2, 5}}]", "10"), ("GroupChoices[{{3, 2}}]", "0")]),
     Entry::run("ConditionedChoices[size: Integer, first: Integer, second: Integer, wanted: FewPeople] -> Integer", "in how many ways a group can be chosen from two groups if so many have to come from the first one", Exact, ways::with_condition).cite(SYMPY)
         .ask(&["choices of {size} from {first} and {second}, with {wanted} from the first group"])
-        .examples(&[("how many committees of 4 from 5 men and 6 women with at least 2 women", "265"), ("how many ways to choose 3 people from 4 boys and 5 girls with at least one girl", "80"), ("ConditionedChoices[3, 4, 5, {0, 0}]", "10")]),
+        .examples(&[("how many committees of 4 from 5 men and 6 women with at least 2 women", "265"), ("how many ways to choose 3 people from 4 boys and 5 girls with at least one girl", "80"), ("how many 5 card hands have exactly 2 aces", "103776"), ("ConditionedChoices[3, 4, 5, {0, 0}]", "10")]),
     Entry::run("OneOfEach[sorts: GroupSizes] -> Integer", "how many outfits or meals there are if one of each sort is taken", Exact, ways::one_of_each).cite("the rule of the product: definition")
         .ask(&["choices of one from each of {sorts}"])
         .examples(&[("3 shirts, 4 pants and 2 hats how many outfits", "24"), ("how many meals from a menu with 3 starters, 5 mains and 2 desserts", "30"), ("OneOfEach[{3, 4}]", "12")]),
     Entry::run("EqualTeams[people: Integer, teams: Integer] -> Integer", "in how many ways people can be split into teams of the same size without names", Exact, ways::equal_teams).cite(ALL)
         .ask(&["(number of|how many) ways to split {people} people into {teams} equal (teams|groups)", "(split|divide) {people} (people|players|students|children|kids) into {teams} equal (teams|groups) how many ways", "how many ways (are there|) to (split|divide) {people} (people|players|students|children|kids) into {teams} equal (teams|groups)"])
-        .examples(&[("how many ways to split 10 people into 2 teams", "126"), ("how many ways to divide 12 people into groups of 4", "5775"), ("how many ways to put 8 players into pairs", "105"), ("EqualTeams[10, 3]", "refused of the same size")]),
+        .examples(&[("how many ways to split 10 people into 2 teams", "126"), ("how many ways to divide 12 people into groups of 4", "5775"), ("how many ways to put 8 players into pairs", "105"), ("8 people split into 2 teams of 4", "35"), ("EqualTeams[10, 3]", "refused of the same size")]),
     Entry::run("TeamSplits[sizes: GroupSizes] -> Integer", "in how many ways people can be split into teams of given sizes", Exact, ways::teams).cite(ALL)
         .ask(&["ways to split people into teams of {sizes}"])
         .examples(&[("how many ways to split 7 people into teams of 3 and 4", "35"), ("TeamSplits[{2, 2, 3}]", "105"), ("TeamSplits[{5}]", "refused at least two teams")]),
@@ -115,7 +136,7 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
     // ---------- codes and numbers ----------
     Entry::run("CodeCount[places: CodePlaces, repeat: MayRepeat = True] -> Integer", "how many codes, PINs or number plates there are with so many places of each sort", Exact, ways::codes).cite("the rule of the product: definition")
         .ask(&["number of codes with {places}", "number of codes {repeat} with {places}"])
-        .examples(&[("how many 4 digit pins are there", "10000"), ("how many license plates with 3 letters and 3 digits", "17576000"), ("how many codes with 8 lowercase letters", "208827064576"), ("how many 3 letter codes without repetition", "15600"), ("CodeCount[{{2, 26}, {2, 10}}, False]", "58500")]),
+        .examples(&[("how many 4 digit pins are there", "10000"), ("how many license plates with 3 letters and 3 digits", "17576000"), ("license plate 3 letters 3 digits", "17576000"), ("how many codes with 8 lowercase letters", "208827064576"), ("how many 3 letter codes without repetition", "15600"), ("CodeCount[{{2, 26}, {2, 10}}, False]", "58500")]),
     Entry::run("DigitNumbers[digits: Integer, from: DigitSet = All, repeat: MayRepeat = Automatic, test: RestTest = None] -> Any", "how many whole numbers have so many digits, made of some digits, with or without one of them coming again", Exact, ways::numbers_of_digits).cite(ALL)
         .ask(&["how many {digits} digit numbers are there", "{digits} digit numbers {repeat}", "{digits} digit numbers of the digits {from}", "{digits} digit numbers of the digits {from} {repeat}", "{digits} digit numbers that are {test}", "{digits} digit numbers {repeat} that are {test}", "{digits} digit numbers of the digits {from} {repeat} that are {test}", "{digits} digit numbers of the digits {from} that are {test}"])
         .examples(&[("how many 3 digit numbers with different digits", "648"), ("how many 4 digit numbers are there", "9000"), ("how many 3 digit numbers can be formed from the digits 1, 2, 3, 4, 5 without repetition", "60"), ("how many 3 digit numbers can be made with the digits 1, 2, 3", "{\"digits may be used again\" -> 27, \"every digit at most once\" -> 6}"), ("how many even 3 digit numbers with different digits", "328"), ("DigitNumbers[2, {1, 1}]", "refused stands twice")]),
@@ -138,7 +159,7 @@ pub const AREA: Area = Area::new("counting", "In how many ways", &[
         .examples(&[("how many ways to give 10 candies to 3 children", "{\"the things are all alike\" -> 66, \"the things are all different\" -> 59049}"), ("ShareWays[4, 2, True]", "{\"the things are all alike\" -> 3, \"the things are all different\" -> 14}")]),
     Entry::run("DrawsToBeSure[colours: Integer, wanted: Integer = 2] -> Integer", "how many socks or balls have to be drawn in the dark until so many of one colour are certain", Exact, ways::to_be_sure).cite(ALL)
         .ask(&["draws to be sure of {wanted} of one of {colours} (colours|colors)"])
-        .examples(&[("how many socks of 4 colours do I need to be sure of a pair", "5"), ("DrawsToBeSure[3, 4]", "10"), ("DrawsToBeSure[1, 1]", "1")]),
+        .examples(&[("how many socks of 4 colours do I need to be sure of a pair", "5"), ("how many people do you need so that two share a birthday month", "13"), ("DrawsToBeSure[3, 4]", "10"), ("DrawsToBeSure[1, 1]", "1")]),
     Entry::run("DivisibleCount[last: Integer, by: DivisorList, how: DivisorTest = \"any\", but: List = {}, first: Integer = 1] -> Integer", "how many whole numbers up to a limit are divisible by one of several numbers, by all or by none", Exact, rule::divisible_count).cite(ALL)
         .ask(&["how many [(whole|natural|)] [(numbers|integers)] (up to|from 1 to|between 1 and|below or equal to) {last} [(are|is)] divisible by {by}", "numbers (up to|from 1 to) {last} [that are] divisible by {by}"])
         .examples(&[("how many numbers up to 100 are divisible by 3 or 5", "47"), ("DivisibleCount[100, {3}, \"any\", {5}]", "27"), ("DivisibleCount[100, {7}, \"any\", {}, 50]", "7")]),

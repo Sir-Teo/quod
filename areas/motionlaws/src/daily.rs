@@ -219,3 +219,13 @@ pub fn three(t: &str) -> Option<Expr> {
     let v: Vec<Expr> = t.replace(" and ", ", ").split(',').map(str::trim).filter(|p| !p.is_empty()).map(|p| unit::read(p).or_else(|| unit::exact(p))).collect::<Option<_>>()?;
     Some(list(v)).filter(is_three)
 }
+/// n equal masses, n + 1 equal springs: angular frequency 2 sqrt(k/m) sin(j pi/(2 (n + 1))).
+pub fn equal(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(n) = a[0].as_i64().filter(|n| (1..=100).contains(n)) else { return cx.refuse(No::Input, "The number of masses is a whole number from 1 to 100") };
+    if a[1].as_i64().is_some_and(|s| s != 0 && s != n + 1) { return cx.refuse(No::Unsupported, say!("This is for a row between two walls, where {n} masses have {s} springs. For a row with free ends or other masses give them all: modes of masses 1, 1 with springs 100, 50, 100", n, s = n + 1)) }
+    cx.note(say!("{n} masses m between two walls, joined by {s} springs k. These are the angular frequencies, the slowest first; divided by 2 Pi they are how often it swings in a second", n, s = n + 1));
+    cx.note("In the slowest one all masses move the same way, in the fastest one each against its neighbours");
+    let base = Expr::call("Sqrt", vec![quod_expr::parse("k/m").unwrap_or_else(|_| Expr::from(1))]);
+    let v = (1..=n).map(|j| { let x = Expr::call("Times", vec![Expr::from(2), base.clone(), Expr::call("Sin", vec![Expr::call("Times", vec![Expr::frac(j, 2 * (n + 1)), Expr::sym("Pi")])])]); cx.value(&x) }).collect::<R<Vec<_>>>()?;
+    Ok(Out::Done(Expr::list(v)))
+}

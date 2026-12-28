@@ -61,7 +61,8 @@ pub fn is(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| machine(t).is_some())
 }
 /// Tape, place of the head, state. Signs and states are numbers, so that millions of steps take no time.
-pub struct Run<'m> { m: &'m Machine, signs: Vec<char>, states: Vec<&'m str>, next: Vec<Option<(u8, i8, u8)>>, pub tape: Vec<u8>, pub zero: usize, pub head: usize, state: u8, pub steps: u64, pub over: bool }
+pub struct Run<'m> { m: &'m Machine, signs: Vec<char>, states: Vec<&'m str>, next: Vec<Option<(u8, i8, u8)>>, pub tape: Vec<u8>, pub zero: usize, pub head: usize, state: u8, pub steps: u64, pub over: bool, /// Why it never stops, if that was seen.
+    pub never: Option<&'static str> }
 impl<'m> Run<'m> {
     pub fn new(m: &'m Machine, tape: &str) -> Run<'m> {
         let mut signs = vec![m.blank];
@@ -75,7 +76,7 @@ impl<'m> Run<'m> {
         let place = |s: &str| states.iter().position(|x| *x == s).unwrap_or(0);
         let code = |c: char| signs.iter().position(|x| *x == c).unwrap_or(0);
         for r in &m.rules { next[place(&r.0) * signs.len() + code(r.1)] = Some((code(r.2) as u8, r.3, place(&r.4) as u8)) }
-        Run { m, next, tape: if start.is_empty() { vec![0] } else { start }, zero: 0, head: 0, state: 0, steps: 0, over: false, signs, states }
+        Run { m, next, tape: if start.is_empty() { vec![0] } else { start }, zero: 0, head: 0, state: 0, steps: 0, over: false, never: None, signs, states }
     }
     fn case(&self) -> Option<(u8, i8, u8)> {
         self.next[self.state as usize * self.signs.len() + self.tape[self.head] as usize]
@@ -92,6 +93,30 @@ impl<'m> Run<'m> {
             if way < 0 { if self.head == 0 { let more = self.tape.len().max(16); self.tape.splice(0..0, std::iter::repeat_n(0, more)); self.zero += more; self.head += more } self.head -= 1 }
         }
         self.over = self.case().is_none();
+    }
+    /// Some steps with an eye on what repeats itself. Two things settle that it never stops: tape, head and state are as they
+    /// were; or it comes to a new end of the tape in a state in which it was at an earlier end, and in between it never went back
+    /// behind that end, so it did not see what lies there.
+    pub fn watched(&mut self, most: u64) {
+        let first = self.tape.len() as i64;
+        let mut seen: Vec<(Vec<u8>, usize, usize, u8)> = vec![];
+        // For either side: place, state, and how far back it went since
+        let mut ends: [Vec<(i64, u8, i64)>; 2] = [vec![], vec![]];
+        while !self.over && self.steps < most {
+            let at = self.head as i64 - self.zero as i64;
+            let now = (self.tape.clone(), self.head, self.zero, self.state);
+            if seen.contains(&now) { self.never = Some("tape, head and state are again as they were before"); return }
+            seen.push(now);
+            for (side, v) in ends.iter_mut().enumerate() {
+                let p = if side == 0 { at } else { -at };
+                v.iter_mut().for_each(|e| e.2 = e.2.min(p));
+                // Beyond the first tape and all it has seen
+                if p <= v.last().map_or(if side == 0 { first - 1 } else { 0 }, |e| e.0) { continue }
+                if v.iter().any(|e| e.1 == self.state && e.2 >= e.0) { self.never = Some("it goes on along the empty tape and does the same again and again"); return }
+                v.push((p, self.state, p));
+            }
+            self.go(1);
+        }
     }
     pub fn written(&self) -> String {
         let (a, b) = match (self.tape.iter().position(|c| *c != 0), self.tape.iter().rposition(|c| *c != 0)) { (Some(a), Some(b)) => (a, b + 1), _ => (0, 0) };
@@ -120,9 +145,11 @@ fn told(cx: &mut Cx, a: &Expr) {
 pub fn play(cx: &mut Cx, a: &[Expr]) -> R {
     let (m, tape) = given(cx, &a[0], &a[1])?;
     let mut r = Run::new(&m, &tape);
-    r.go(FILM);
+    r.watched(FILM);
+    let never = r.never;
+    r.go(FILM.saturating_sub(r.steps));
     told(cx, &a[0]);
-    if r.over { cx.note(say!("It stops after {n} steps. On the tape stands then: {t}", n = r.steps as i64, t = if r.written().is_empty() { "nothing".into() } else { r.written() })) } else { cx.note(say!("It is still running after {n} steps, where the film ends", n = FILM as i64)) }
+    if r.over { cx.note(say!("It stops after {n} steps. On the tape stands then: {t}", n = r.steps as i64, t = if r.written().is_empty() { "nothing".into() } else { r.written() })) } else if let Some(why) = never { cx.note(say!("It never stops: {why}. The film ends after {n} steps", why, n = FILM as i64)) } else { cx.note(say!("It is still running after {n} steps, where the film ends", n = FILM as i64)) }
     film(cx, Expr::call("TuringAt", vec![a[0].clone(), Expr::str(tape), Expr::sym("t")]), "t", "step", (0, r.steps.max(1) as i64), vec![])
 }
 /// Tape, head and state after so many steps, and the rule that comes next.
@@ -162,7 +189,9 @@ const LONGEST: u64 = 60_000_000;
 pub fn result(cx: &mut Cx, a: &[Expr]) -> R {
     let (m, tape) = given(cx, &a[0], &a[1])?;
     let mut r = Run::new(&m, &tape);
-    while !r.over && r.steps < LONGEST { cx.spend(1_000_000)?; r.go(1_000_000) }
+    r.watched(FILM);
+    while !r.over && r.never.is_none() && r.steps < LONGEST { cx.spend(1_000_000)?; r.go(1_000_000) }
+    if let Some(why) = r.never { return cx.refuse(No::Undefined, say!("It had not stopped after {n} steps, and it never will: {why}", n = r.steps as i64, why)) }
     if !r.over { return cx.refuse(No::Unsupported, say!("It had not stopped after {n} steps. Whether it ever stops is not decided by this", n = r.steps as i64)) }
     told(cx, &a[0]);
     let w = r.written();
@@ -199,4 +228,15 @@ pub fn beaver(cx: &mut Cx, a: &[Expr]) -> R {
     let Some((ones, steps)) = BEST.get(n as usize - 1) else { return cx.refuse(No::Undefined, say!("Nobody knows the busy beaver for {n} states. It is known up to five, and no program can find it for every number", n)) };
     cx.note("Two records, not always of the same machine: how many 1s a machine with so many states can leave on an empty tape, and how many steps it can make before it stops");
     done(Expr::list(vec![rule("most ones", Expr::from(*ones)), rule("most steps", Expr::from(*steps))]))
+}
+/// "Alan Turing proved in 1937 that the halting problem is undecidable": Wikipedia, "Halting problem", read on 28 December 2026.
+pub fn all_stop(cx: &mut Cx, _: &[Expr]) -> R {
+    cx.note("The machine with the one rule A 0 -> 1 R A writes 1s for ever. For many machines it can be seen whether they stop, but no program can tell it for all of them, as Alan Turing proved");
+    done(Expr::bool(false))
+}
+/// A rule for every state and sign: what is written, left or right, and one of the states or the end.
+pub fn count(cx: &mut Cx, a: &[Expr]) -> R {
+    let (n, m) = (whole(cx, &a[0], 1, 100, "The number of states")?, whole(cx, &a[1], 2, 100, "The number of signs")?);
+    cx.note(say!("In each of {k} cases a machine writes one of {m} signs, goes left or right, and then is in one of {n} states or stops: {c} ways for each case. The state in which it stops is not counted as one of the {n}", k = n * m, m, n, c = 2 * m * (n + 1)));
+    done(Expr::from(quod_num::Int::from(2 * m * (n + 1)).pow((n * m) as u64)))
 }

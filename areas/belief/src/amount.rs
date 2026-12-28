@@ -82,6 +82,21 @@ pub fn rate(cx: &mut Cx, a: &[Expr]) -> R {
     findings(cx, "RateBelief", a, says, rows)
 }
 
+/// Counts such as calls in an hour: a gamma curve before, and after.
+pub fn counts(cx: &mut Cx, a: &[Expr]) -> R {
+    let v: Vec<Rat> = a[0].args().iter().map(rat).collect();
+    let (p, q) = (rat(&at(&a[1], 0)), rat(&at(&a[1], 1)));
+    if v.is_empty() || v.iter().any(|x| x.is_neg() || !x.is_int()) || p <= Rat::zero() || q <= Rat::zero() { return cx.refuse(No::Input, "This needs whole counts, and two numbers above 0 for the prior: shape and rate") }
+    cx.spend(300_000 + 50 * v.len() as u64)?;
+    let (shape, time) = (v.iter().fold(p.clone(), |s, x| &s + x), &q + &Rat::from(v.len() as i64));
+    let mean = &shape / &time;
+    let [lo, hi] = [0.025, 0.975].map(|x| curve::rate_place(x, shape.to_f64(), time.to_f64()));
+    cx.note(say!("Believed before the data (the prior): gamma({a}, {b}) with shape and rate, an average of {m}. If the second number is meant as a scale, give 1 divided by it", a = Expr::rat(p.clone()), b = Expr::rat(q.clone()), m = figure((&p / &q).to_f64())));
+    cx.note(say!("After the data it is gamma({a}, {b}): the counts are added to the first number, and how many there are to the second", a = Expr::rat(shape), b = Expr::rat(time)));
+    cx.supposes("independent", vec![])?;
+    findings(cx, "CountBelief", a, format!("The average count lies between {} and {} with a chance of 95%. The best single guess, the average of all this, is {}", figure(lo), figure(hi), figure(mean.to_f64())), vec![("average", Expr::rat(mean)), ("95% interval", pair_of([lo, hi]))])
+}
+
 // ---------- how many are there ----------
 /// Things numbered 1 to N, k of them seen, the largest number m. Every N equally likely before.
 pub fn tanks(cx: &mut Cx, a: &[Expr]) -> R {

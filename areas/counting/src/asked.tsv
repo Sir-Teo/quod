@@ -20,7 +20,7 @@ how many ways to arrange 3 maths books and 2 physics books if books of the same 
 how many ways can 5 people sit in a row if two are angry	not read
 how many ways can 5 people sit around a round table	RoundTableSeatings[5]
 how many ways can 8 people be seated at a round table	RoundTableSeatings[8]
-how many ways can 5 people sit around a round table if 2 must sit together	not read
+how many ways can 5 people sit around a round table if 2 must sit together	RoundTogether[5, 2]
 how many ways can the letters of LEVEL be arranged	WordArrangements["LEVEL"]
 how many ways can you arrange the letters in the word banana	WordArrangements["banana"]
 how many ways can you arrange the letters of MISSISSIPPI	WordArrangements["MISSISSIPPI"]
@@ -72,7 +72,7 @@ how many 3 digit numbers can be formed from the digits 1, 2, 3, 4, 5 without rep
 how many 3 digit numbers can be made with the digits 1, 2, 3	DigitNumbers[3, {1, 2, 3}, Automatic, None]
 how many even 3 digit numbers with different digits	DigitNumbers[3, All, False, {2, 0}]
 how many 3 digit numbers are divisible by 7	DigitNumbers[3, All, Automatic, {7, 0}]
-how many 3 digit numbers contain the digit 7	not read
+how many 3 digit numbers contain the digit 7	NumbersWithDigit[3, 7]
 10 people shake hands with each other, how many handshakes	HandshakeCount[10]
 how many handshakes if 6 people all shake hands	HandshakeCount[6]
 8 friends clink glasses, how many clinks	HandshakeCount[8]
@@ -110,8 +110,8 @@ what is the probability that 5 people sit in a row in order	not read
 how many ways can you skin a cat	not read
 how many ways can 5 people sit in a row if one of them must sit at the end	not read
 how many ways can 5 people sit in a row if Anna sits in the middle	not read
-how many ways to choose 3 people from 10 if John must be included	not read
-how many ways to choose 3 people from 10 if two of them do not get along	not read
+how many ways to choose 3 people from 10 if John must be included	ChoicesWithMust[10, 3, 1]
+how many ways to choose 3 people from 10 if two of them do not get along	ChoicesNotBoth[10, 3]
 how many people sit in a row	not read
 how many books are on the shelf	not read
 how many ways to pick 5 cards from a deck	ChoiceCount[52, 5]
@@ -165,17 +165,17 @@ how many ways to choose 3 cards from a deck without replacement	ChoiceCount[52, 
 how many ways can 5 people sit in a row if 2 of them sit at the ends	not read
 how many ways can 5 people sit in a row if one sits in the middle	not read
 how many 4 digit numbers start with 7	not read
-how many 4 digit pins contain a 7	not read
+how many 4 digit pins contain a 7	CodesWithSome[4, 10, 1]
 how many 5 letter words start with a vowel	not read
 how many passwords of 8 characters with at least one digit	not read
-how many ways can the letters of BANANA be arranged if the vowels stay together	not read
-how many ways to arrange the letters of LEVEL starting with L	not read
+how many ways can the letters of BANANA be arranged if the vowels stay together	LetterWish["BANANA", {"together", "vowels"}]
+how many ways to arrange the letters of LEVEL starting with L	LetterWish["LEVEL", {"first", "L"}]
 how many ways to change a dollar without pennies	not read
 how many ways to change a dollar using 6 coins	not read
 how many ways to climb 10 stairs without stepping on the 5th	not read
 how many ways to split 10 people into 2 teams of 4	not read
-how many ways to choose 3 people from 10 if ann must be chosen	not read
-how many ways to choose 3 people from 10 if 2 of them refuse to work together	not read
+how many ways to choose 3 people from 10 if ann must be chosen	ChoicesWithMust[10, 3, 1]
+how many ways to choose 3 people from 10 if 2 of them refuse to work together	ChoicesNotBoth[10, 3]
 how many ways to give 10 identical candies to 3 children if nobody gets more than 5	not read
 how many ways to give 10 identical candies to 3 children so that tom gets 2	not read
 how many handshakes if 10 people shake hands but nobody shakes hands with his spouse	not read
@@ -214,3 +214,30 @@ how many 3 letter words with 2 vowels	not read
 on 3 people how many ways can 5 chairs sit	not read
 on 5 chairs how many ways can 3 people sit	OrderedChoices[5, 3]
 how many codes 26 letters	not read
+How many ways can 6 children stand in a line if Anna and Ben must not stand next to each other?	ApartArrangements[6, 2]
+How many ways can 6 people line up if Tom and Ann want to stand together?	TogetherArrangements[6, 2]
+how many ways can 7 people sit around a round table if two refuse to sit next to each other	RoundApart[7, 2]
+how many ways can 7 people sit around a round table if three refuse to sit together	not read
+how many ways can 7 people sit around a round table if two are angry	not read
+in how many ways can 4 couples sit in a row with each couple together	BlockArrangements[{2, 2, 2, 2}]
+how many ways can 4 couples sit in a row if no couple sits together	not read
+3 scoops of ice cream from 5 flavours	ScoopChoices[5, 3]
+license plate 3 letters 3 digits	CodeCount[{{3, 26}, {3, 10}}, True]
+8 people split into 2 teams of 4	EqualTeams[8, 2]
+how many 5 card hands have exactly 2 aces	ConditionedChoices[5, 4, 48, {2, 2}]
+how many 5 card hands contain at least 3 hearts	ConditionedChoices[5, 13, 39, {3, 5}]
+how many 5 card hands with no aces	ConditionedChoices[5, 4, 48, {0, 0}]
+how many 5 card hands have 2 aces and 2 kings	not read
+how many games if 10 teams all play each other twice	MatchCount[10, 2]
+if 8 players play each other once how many matches	MatchCount[8, 1]
+how many people do you need so that two share a birthday month	DrawsToBeSure[12, 2]
+how many people do you need to be sure that two share a birthday	DrawsToBeSure[366, 2]
+how many people do you need so that two share a birthday	not read
+how many passwords of 8 characters with letters and digits at least one digit	CodesWithSome[8, 36, 10]
+how many ways can you arrange the letters in BANANA so that no two As are next to each other	LetterWish["BANANA", {"apart", "A"}]
+how many ways can you arrange the letters of BANANA so that no two vowels are adjacent	LetterWish["BANANA", {"apart", "vowels"}]
+how many 5 letter arrangements of the word APPLE start with P	LetterWish["APPLE", {"first", "P"}]
+how many 3 letter arrangements of the word APPLE start with P	not read
+how many ways to arrange the letters of APPLE so that the P is not first	not read
+how many ways to choose 3 people from 10 if Tom and Ann must be included	ChoicesWithMust[10, 3, 2]
+how many ways to choose 3 people from 10 if Tom or Ann must be included	not read

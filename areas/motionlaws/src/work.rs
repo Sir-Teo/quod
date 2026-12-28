@@ -82,7 +82,7 @@ impl System {
     }
     /// Does the time stand in L itself, as it does when something is driven?
     fn driven(&self) -> bool {
-        self.bare(&swap(&self.l, &self.at(1).into_iter().map(|v| (v, Expr::from(0))).collect::<Vec<_>>())).contains(&self.t)
+        lettered(&self.l).0.contains(&self.t)
     }
     /// What every coordinate means, said with the answer: a sign that is not said is worth nothing.
     pub fn told(&self, cx: &mut Cx) {
@@ -96,29 +96,52 @@ impl System {
         }
     }
 }
+/// The places and speeds in an expression: each as it stands there, its coordinate, and which derivative it is.
+fn moving(e: &Expr, out: &mut Vec<(Expr, Expr, i64)>) {
+    let Node::Fn(h, a) = e.node() else { return };
+    if a.len() == 1 && a[0].as_sym().is_some() {
+        // One capital letter can be a coordinate, a longer name with a capital is Sin or Exp
+        let place = h.as_sym().filter(|h| h.name().starts_with(|c: char| c.is_ascii_lowercase()) || h.name().chars().skip(1).all(|c| c.is_ascii_digit())).map(|_| (h.clone(), 0));
+        let speed = match h.node() { Node::Fn(d, q) if d.head_name() == Some("Derivative") && q.len() == 1 => Some((q[0].clone(), d.args().first().and_then(Expr::as_i64).unwrap_or(0))), _ => None };
+        if let Some((q, n)) = place.or(speed) {
+            if !out.iter().any(|p| p.0 == *e) { out.push((e.clone(), q, n)) }
+            return;
+        }
+    }
+    a.iter().for_each(|x| moving(x, out));
+}
+fn letter(q: &Expr, n: i64) -> Expr {
+    sym(&format!("{q}at{n}"))
+}
+/// Plain letters for places and speeds, and the way back.
+fn lettered(e: &Expr) -> (Expr, Vec<(Expr, Expr, i64)>, Vec<(Expr, Expr)>) {
+    let mut all = vec![];
+    moving(e, &mut all);
+    let to: Vec<(Expr, Expr)> = all.iter().map(|(x, q, n)| (x.clone(), letter(q, *n))).collect();
+    let back = to.iter().map(|(a, b)| (b.clone(), a.clone())).collect();
+    (swap(e, &to), all, back)
+}
+/// Derived by a place, a speed or the time. The kernel sees plain letters only: what it finds then can be checked, which a
+/// derivative by x'[t] cannot. How something changes with the time is put together after the chain rule.
 pub fn d(cx: &mut Cx, e: &Expr, by: &Expr) -> R<Expr> {
-    cx.value(&call("D", vec![e.clone(), by.clone()]))
+    let (plain, all, back) = lettered(e);
+    let by_time = all.iter().any(|(x, ..)| x.args().first() == Some(by));
+    let mut one = |by: Expr| cx.value(&call("D", vec![plain.clone(), by]));
+    let r = if by_time {
+        let mut v = vec![one(by.clone())?];
+        for (_, q, n) in &all { v.push(times(vec![one(letter(q, *n))?, dot(q, n + 1, by)])) }
+        plus(v)
+    } else {
+        one(all.iter().find(|p| p.0 == *by).map_or(by.clone(), |(_, q, n)| letter(q, *n)))?
+    };
+    cx.value(&swap(&r, &back))
 }
 /// In its shortest form. Places and speeds stand there as plain letters meanwhile: then the kernel can try the result at places,
 /// which it cannot do with functions that nobody has given.
 pub fn neat(cx: &mut Cx, e: Expr) -> R<Expr> {
-    fn moving(e: &Expr, out: &mut Vec<(Expr, Expr)>) {
-        let Node::Fn(h, a) = e.node() else { return };
-        if a.len() == 1 && a[0].as_sym().is_some() {
-            let place = h.as_sym().filter(|h| h.name().starts_with(|c: char| c.is_ascii_lowercase())).map(|h| (h.name().to_string(), 0));
-            let speed = match h.node() { Node::Fn(d, q) if d.head_name() == Some("Derivative") && q.len() == 1 => Some((q[0].to_string(), d.args().first().and_then(Expr::as_i64).unwrap_or(0))), _ => None };
-            if let Some((q, n)) = place.or(speed) {
-                if !out.iter().any(|p| p.0 == *e) { out.push((e.clone(), sym(&format!("{q}at{n}")))) }
-                return;
-            }
-        }
-        a.iter().for_each(|x| moving(x, out));
-    }
-    let mut by = vec![];
-    moving(&e, &mut by);
-    let v = cx.value(&call("Simplify", vec![swap(&e, &by)]))?;
-    if by.is_empty() { return Ok(v) }
-    let back: Vec<(Expr, Expr)> = by.into_iter().map(|(a, b)| (b, a)).collect();
+    let (plain, _, back) = lettered(&e);
+    let v = cx.value(&call("Simplify", vec![plain]))?;
+    if back.is_empty() { return Ok(v) }
     cx.value(&swap(&v, &back))
 }
 fn wide(cx: &mut Cx, e: Expr) -> R<Expr> {
@@ -178,8 +201,8 @@ pub fn lagrangian(cx: &mut Cx, a: &[Expr]) -> R {
     if s.friction.is_some() { cx.note("Friction is no part of L. It comes into the equations from outside") }
     Ok(Out::Done(s.l))
 }
-/// d/dt of dL/dq' less dL/dq, and what friction takes, for the k-th coordinate.
-fn left(cx: &mut Cx, s: &System, k: usize) -> R<Expr> {
+/// d/dt of dL/dq' less dL/dq, and what friction takes, for the k-th coordinate; and the fixed factor that was taken away.
+fn left(cx: &mut Cx, s: &System, k: usize) -> R<(Expr, Expr)> {
     let (q, v) = (dot(&s.q[k], 0, &s.t), dot(&s.q[k], 1, &s.t));
     let p = d(cx, &s.l, &v)?;
     let rate = d(cx, &p, &s.t)?;
@@ -195,21 +218,47 @@ fn left(cx: &mut Cx, s: &System, k: usize) -> R<Expr> {
     stripped(cx, s, all)
 }
 /// A fixed factor in front of everything, such as m l, is taken away: masses and lengths are not 0.
-fn stripped(cx: &mut Cx, s: &System, e: Expr) -> R<Expr> {
+fn stripped(cx: &mut Cx, s: &System, e: Expr) -> R<(Expr, Expr)> {
     let f = cx.value(&call("Factor", vec![e.clone()]))?;
-    let Some(a) = f.args_of("Times") else { return Ok(e) };
+    let Some(a) = f.args_of("Times") else { return Ok((e, Expr::from(1))) };
     let (fixed, rest): (Vec<Expr>, Vec<Expr>) = a.iter().cloned().partition(|x| !x.contains(&s.t));
-    if fixed.is_empty() || rest.is_empty() { return Ok(e) }
-    neat(cx, times(vec![e, power(times(fixed), Expr::from(-1))]))
+    if fixed.is_empty() || rest.is_empty() { return Ok((e, Expr::from(1))) }
+    let by = times(fixed);
+    Ok((neat(cx, times(vec![e, power(by.clone(), Expr::from(-1))]))?, by))
 }
-pub fn equations_of(cx: &mut Cx, s: &System) -> R<Vec<Expr>> {
-    (0..s.n()).map(|k| left(cx, s, k)).collect()
+/// The same equations on another way, compared in numbers at some places. Where all masses are points that is Newton's: every
+/// force along each way that is open. Otherwise it is the energy: along the equations it may only change as L and friction say.
+fn second_way(cx: &mut Cx, s: &System, found: &[(Expr, Expr)]) -> R<()> {
+    let whole: Vec<Expr> = found.iter().map(|(e, by)| times(vec![e.clone(), by.clone()])).collect();
+    let points = s.case.filter(|c| !c.bodies.is_empty() && c.turning == "0" && c.other == "0");
+    let mut gaps = vec![];
+    if let Some(c) = points {
+        for (k, e) in whole.into_iter().enumerate() { gaps.push(plus(vec![e, minus(forces(cx, c, s, k)?)])) }
+    } else {
+        let v = s.at(1);
+        let mut h = vec![minus(s.l.clone())];
+        let mut all = vec![];
+        for (v, e) in v.iter().zip(whole) {
+            h.push(times(vec![v.clone(), d(cx, &s.l, v)?]));
+            all.push(times(vec![v.clone(), e]));
+            if let Some(f) = &s.friction { all.push(minus(times(vec![v.clone(), d(cx, f, v)?]))) }
+        }
+        let rate = d(cx, &plus(h), &s.t)?;
+        let (plain, _, back) = lettered(&s.l);
+        let own = cx.value(&call("D", vec![plain, s.t.clone()]))?;
+        gaps.push(plus(all.into_iter().chain([minus(rate), minus(swap(&own, &back))]).collect()));
+    }
+    for g in &gaps { if !zero_at_places(cx, &lettered(g).0) { return cx.refuse(No::Unsupported, "Two ways to these equations did not give the same, so nothing is said") } }
+    cx.note(if points.is_some() { say!("{twice}, after Newton, from the forces on every mass along each way it can go: the same at several places and speeds, to eleven figures", twice = quod_area::TWICE) } else { say!("{twice}, from the energy: along these equations it changes just as L says, at several places and speeds, to eleven figures", twice = quod_area::TWICE) });
+    Ok(())
 }
 pub fn equations(cx: &mut Cx, a: &[Expr]) -> R {
     let s = system(cx, &a[0])?;
-    let v = equations_of(cx, &s)?;
+    let mut v = vec![];
+    for k in 0..s.n() { v.push(left(cx, &s, k)?) }
     s.told(cx);
-    Ok(Out::Done(list(v.into_iter().map(|e| call("Equal", vec![e, Expr::from(0)])).collect())))
+    second_way(cx, &s, &v)?;
+    Ok(Out::Done(list(v.into_iter().map(|(e, _)| call("Equal", vec![e, Expr::from(0)])).collect())))
 }
 /// The square of masses in front of the accelerations, and what stands beside them.
 fn split(cx: &mut Cx, s: &System) -> R<(Vec<Vec<Expr>>, Vec<Expr>)> {
@@ -328,16 +377,47 @@ pub fn hamilton_equations(cx: &mut Cx, a: &[Expr]) -> R {
     cx.step("MotionHamilton", h, list(v.clone()));
     Ok(Out::Done(list(v)))
 }
+/// The places and momenta among some letters: x with p or px, q1 with p1, theta with ptheta.
+fn pairs_of(all: &[Expr]) -> Option<Vec<(Expr, Expr)>> {
+    let has = |n: &str| all.iter().any(|x| x.is_sym(n));
+    let mut v = vec![];
+    for p in all.iter().filter_map(|x| x.as_sym().map(|s| s.name().to_string())) {
+        let Some(tail) = p.strip_prefix('p').filter(|t| !matches!(*t, "hi" | "si")) else { continue };
+        let own = if tail.is_empty() || tail.bytes().all(|c| c.is_ascii_digit()) { ["x", "q", "r", "theta", "phi", "z", "y"].iter().map(|n| format!("{n}{tail}")).filter(|n| has(n)).collect() } else { vec![tail.to_string()] };
+        // {p, g(p)} is 0 whatever the place is called; with x and q beside one p nobody knows which belongs to it
+        match &own[..] { [] => v.push((sym(&format!("x{tail}")), sym(&p))), [q] => v.push((sym(q), sym(&p))), _ => return None }
+    }
+    Some(v)
+}
+/// The momentum of turning around an axis: "Lx" typed in a formula is L times x to whoever reads formulas.
+const TURNS: [(&str, &str); 3] = [("x", "y pz - z py"), ("y", "z px - x pz"), ("z", "x py - y px")];
 /// `{f, g} = sum of df/dq dg/dp - df/dp dg/dq`.
 pub fn bracket(cx: &mut Cx, a: &[Expr]) -> R {
-    let pairs: Vec<(Expr, Expr)> = a[2].args().iter().filter_map(|p| Some((p.at(0)?.clone(), p.at(1)?.clone()))).collect();
-    if pairs.is_empty() || pairs.len() != a[2].len() || pairs.iter().any(|p| p.0.as_sym().is_none() || p.1.as_sym().is_none()) { return cx.refuse(No::Input, "Give the pairs of place and momentum: {{x, p}}") }
+    let (mut f, mut g) = (a[0].clone(), a[1].clone());
+    let given = !a[2].is_sym("Automatic");
+    let mut turning = false;
+    if !given {
+        for e in [&mut f, &mut g] {
+            for (axis, body) in TURNS { for l in [sym(&format!("L{axis}")), times(vec![sym("L"), sym(axis)])] { let l = cx.value(&l)?; if *e == l { *e = part(body); turning = true } } }
+            if e.contains(&sym("L")) { return cx.refuse(No::Input, "What does L stand for? A momentum of turning is written out, such as x py - y px for that around z") }
+        }
+    }
+    let pairs: Vec<(Expr, Expr)> = if given {
+        a[2].args().iter().filter_map(|p| Some((p.at(0)?.clone(), p.at(1)?.clone()))).collect()
+    } else {
+        let mut all = f.variables();
+        for x in g.variables() { if !all.contains(&x) { all.push(x) } }
+        match pairs_of(&all) { Some(v) if !v.is_empty() => v, _ => return cx.refuse(No::Input, "Which letter is the momentum of which place? Say it behind the two functions, such as: poisson bracket of q^2 and p^2 with q, p") }
+    };
+    if pairs.is_empty() || given && (pairs.len() != a[2].len() || pairs.iter().any(|p| p.0.as_sym().is_none() || p.1.as_sym().is_none())) { return cx.refuse(No::Input, "Give the pairs of place and momentum: {{x, p}}") }
     let mut all = vec![];
     for (q, p) in &pairs {
-        let (fq, gp, fp, gq) = (d(cx, &a[0], q)?, d(cx, &a[1], p)?, d(cx, &a[0], p)?, d(cx, &a[1], q)?);
+        let (fq, gp, fp, gq) = (d(cx, &f, q)?, d(cx, &g, p)?, d(cx, &f, p)?, d(cx, &g, q)?);
         all.push(times(vec![fq, gp]));
         all.push(minus(times(vec![fp, gq])));
     }
+    if !given { cx.note(say!("Places with their momenta: {pairs}. Every other letter is taken as fixed", pairs = Expr::str(pairs.iter().map(|(q, p)| format!("{q} with {p}")).collect::<Vec<_>>().join(", ")))) }
+    if turning { cx.note("The momentum of turning is L = r x p: Lx = y pz - z py, Ly = z px - x pz, Lz = x py - y px. The bracket of two of them, in the order x, y, z, is the third") }
     neat(cx, plus(all)).map(Out::Done)
 }
 
@@ -370,10 +450,30 @@ pub fn kept(cx: &mut Cx, a: &[Expr]) -> R {
     }
     s.told(cx);
     if s.friction.is_some() { cx.note("Friction takes energy away, so neither energy nor a momentum is promised here") }
-    if s.driven() { cx.note("Something drives this system from outside, so its energy is not kept") }
+    if s.driven() { cx.note("The time stands in L itself, as where something drives a system from outside, so the energy is not kept") }
+    if s.case.is_none() && s.friction.is_none() && !s.driven() { cx.note("What is called energy here is each speed times its momentum, less L. It is T + V if the coordinates themselves do not turn or drive along with something") }
     if found.is_empty() { return Ok(Out::Done(Expr::str("Nothing that these two rules find: neither the energy nor the momentum of a coordinate is kept"))) }
     cx.note("Found by two rules: if the time does not stand in L itself, the energy is kept; if a coordinate does not, its momentum is. There may be more that these rules do not see");
     Ok(Out::Done(list(found.into_iter().map(|(n, e)| rule(n, e)).collect())))
+}
+/// Newton's way along the k-th coordinate: every mass times its acceleration, less the forces on it. L is not used.
+fn forces(cx: &mut Cx, c: &Case, s: &System, k: usize) -> R<Expr> {
+    let q = dot(&s.q[k], 0, &s.t);
+    let mut all = vec![];
+    for (b, (m, _)) in c.bodies.iter().enumerate() {
+        for (i, x) in place(c, b, &s.q, &s.t).iter().enumerate() {
+            let way = d(cx, x, &q)?;
+            if way.as_i64() == Some(0) { continue }
+            let v = d(cx, x, &s.t)?;
+            let acc = d(cx, &v, &s.t)?;
+            let weight = if i == 1 && c.heavy { times(vec![sym(m), sym("g")]) } else { Expr::from(0) };
+            all.push(times(vec![plus(vec![times(vec![sym(m), acc]), weight]), way]));
+        }
+    }
+    // Springs and the like: their force is how fast their energy falls along this way
+    all.push(d(cx, &dressed(&part(c.stored), &s.q, &s.t), &q)?);
+    if let Some(f) = &s.friction { all.push(d(cx, f, &dot(&s.q[k], 1, &s.t))?) }
+    Ok(plus(all))
 }
 /// Newton's way: every mass times its acceleration less the forces on it, along each way that the system can move. L is not used.
 pub fn newton(cx: &mut Cx, a: &[Expr]) -> R {
@@ -382,22 +482,8 @@ pub fn newton(cx: &mut Cx, a: &[Expr]) -> R {
     let s = system(cx, &a[0])?;
     let mut rows = vec![];
     for (k, q) in s.at(0).into_iter().enumerate() {
-        let mut all = vec![];
-        for (b, (m, _)) in c.bodies.iter().enumerate() {
-            for (i, x) in place(c, b, &s.q, &s.t).iter().enumerate() {
-                let way = d(cx, x, &q)?;
-                if way.as_i64() == Some(0) { continue }
-                let v = d(cx, x, &s.t)?;
-                let acc = d(cx, &v, &s.t)?;
-                let weight = if i == 1 && c.heavy { times(vec![sym(m), sym("g")]) } else { Expr::from(0) };
-                all.push(times(vec![plus(vec![times(vec![sym(m), acc]), weight]), way]));
-            }
-        }
-        // Springs and the like: their force is how fast their energy falls along this way
-        let stored = d(cx, &dressed(&part(c.stored), &s.q, &s.t), &q)?;
-        all.push(stored);
-        if let Some(f) = &s.friction { all.push(d(cx, f, &dot(&s.q[k], 1, &s.t))?) }
-        let newton = neat(cx, plus(all))?;
+        let newton = forces(cx, c, &s, k)?;
+        let newton = neat(cx, newton)?;
         let p = d(cx, &s.l, &dot(&s.q[k], 1, &s.t))?;
         let (rate, push) = (d(cx, &p, &s.t)?, d(cx, &s.l, &q)?);
         let mut lagrange = vec![rate, minus(push)];
@@ -462,10 +548,21 @@ struct Rest {
     at: Vec<Expr>,
     m: Vec<Vec<Expr>>,
     k: Vec<Vec<Expr>>,
+    /// What a speed along j pushes along i: 0 everywhere unless something turns or a magnetic field is there.
+    g: Vec<Vec<Expr>>,
+}
+impl Rest {
+    fn turns(&self) -> bool {
+        self.g.iter().flatten().any(|x| x.as_i64() != Some(0))
+    }
+}
+/// The stored energy that holds a system at rest, in the bare letters.
+fn stored(cx: &mut Cx, s: &System) -> R<Expr> {
+    cx.value(&minus(s.still(&s.l)))
 }
 fn rests(cx: &mut Cx, s: &System) -> R<Vec<Rest>> {
     if s.driven() { return cx.refuse(No::Input, "Something drives this system from outside, so it has no place of rest") }
-    let energy = cx.value(&minus(s.still(&s.l)))?;
+    let energy = stored(cx, s)?;
     let mut slope = vec![];
     for q in &s.q { let g = d(cx, &energy, q)?; slope.push(neat(cx, g)?) }
     let mut places: Vec<Vec<Expr>> = match s.case {
@@ -497,20 +594,24 @@ fn rests(cx: &mut Cx, s: &System) -> R<Vec<Rest>> {
         let mut pulls = false;
         for g in &slope { let x = neat(cx, swap(g, &by))?; pulls |= x.as_i64() != Some(0) }
         if pulls { continue }
-        let (mut m, mut k) = (vec![], vec![]);
+        let (mut m, mut k, mut turn) = (vec![], vec![], vec![]);
         for i in 0..s.n() {
             let p = d(cx, &s.l, &v[i])?;
-            let (mut row, mut hold) = (vec![], vec![]);
+            let (mut row, mut hold, mut side) = (vec![], vec![], vec![]);
             for j in 0..s.n() {
                 let x = d(cx, &p, &v[j])?;
                 row.push(neat(cx, swap(&s.still(&x), &by))?);
                 let x = d(cx, &slope[i], &s.q[j])?;
                 hold.push(neat(cx, swap(&x, &by))?);
+                let (x, push) = (d(cx, &p, &dot(&s.q[j], 0, &s.t))?, d(cx, &s.l, &dot(&s.q[i], 0, &s.t))?);
+                let x = plus(vec![x, minus(d(cx, &push, &v[j])?)]);
+                side.push(neat(cx, swap(&s.still(&x), &by))?);
             }
             m.push(row);
             k.push(hold);
+            turn.push(side);
         }
-        out.push(Rest { at, m, k });
+        out.push(Rest { at, m, k, g: turn });
     }
     if out.is_empty() { return cx.refuse(No::Undefined, "No place was found where this system can rest") }
     Ok(out)
@@ -534,9 +635,58 @@ fn bare_sign(cx: &mut Cx, e: &Expr) -> R<Expr> {
     for x in f.args_of("Times").map_or(vec![f.clone()], |a| a.to_vec()) { if sign(cx, &x)? != Some(1) { keep.push(x) } }
     cx.value(&times(keep))
 }
+/// One coordinate, where the second derivative is 0: the first one that is not decides. An even one above 0 is a flat valley.
+fn flat(cx: &mut Cx, energy: &Expr, q: &Expr, at: &Expr) -> R<&'static str> {
+    let mut e = energy.clone();
+    for n in 1..=8 {
+        e = d(cx, &e, q)?;
+        let x = neat(cx, swap(&e, &[(q.clone(), at.clone())]))?;
+        match sign(cx, &x)? {
+            Some(0) => continue,
+            Some(1) if n % 2 == 0 => return Ok("stable: pushed a little, it swings around this place, the slower the smaller the swing"),
+            Some(_) => return Ok("not stable: the smallest push to one side and it leaves"),
+            None => return Ok("not settled here: it depends on the letters"),
+        }
+    }
+    Ok(if e.as_i64() == Some(0) && !energy.contains(q) { BETWEEN } else { "not settled here: the first eight derivatives of the stored energy are 0" })
+}
+const BETWEEN: &str = "in between: pushed along one way, nothing brings it back and nothing drives it on";
+/// Does the stored energy stay the same along the ways that nothing holds? Only then nothing brings it back.
+fn free(cx: &mut Cx, energy: &Expr, s: &System, r: &Rest) -> R<bool> {
+    let Some(ways) = cx.quietly(&call("NullSpace", vec![matrix(r.k.clone())]), 20_000_000)?.filter(|v| v.is_list() && !v.is_empty()) else { return Ok(false) };
+    for w in ways.args() {
+        let by: Vec<(Expr, Expr)> = s.q.iter().zip(w.args()).map(|(q, w)| (q.clone(), plus(vec![q.clone(), times(vec![sym("sat0"), w.clone()])]))).collect();
+        if neat(cx, plus(vec![swap(energy, &by), minus(energy.clone())]))?.as_i64() != Some(0) { return Ok(false) }
+    }
+    Ok(true)
+}
+/// One coordinate and a stored energy of its own: V = x^4 - 2 x^2. A place that is asked for, or all of them.
+pub fn potential(cx: &mut Cx, a: &[Expr]) -> R {
+    let (v, at) = (&a[0], &a[1]);
+    let all = v.variables();
+    let q = match (["x", "q", "r", "theta", "y", "z"].iter().map(|n| sym(n)).find(|q| all.contains(q)), &all[..]) { (Some(q), _) => q, (None, [q]) => q.clone(), _ => return cx.refuse(No::Input, "Which letter is the place? Write V with x, as in V = x^4 - 2 x^2") };
+    let slope = d(cx, v, &q)?;
+    if at.is_sym("All") {
+        let l = plus(vec![times(vec![sym("m"), power(sym("Speed"), Expr::from(2)), Expr::frac(1, 2)]), minus(v.clone())]);
+        let l = swap(&l, &[(sym("Speed"), read::rate(&q))]);
+        cx.note(say!("For a mass m that moves along {q} with this stored energy", q = q.clone()));
+        return rest_points(cx, &[list(vec![l, list(vec![q]), sym("t")])]);
+    }
+    let here = neat(cx, swap(&slope, &[(q.clone(), at.clone())]))?;
+    if here.as_i64() != Some(0) {
+        if sign(cx, &here)?.is_none() { return cx.refuse(No::Unsupported, say!("Whether {q} = {at} is a place of rest depends on the letters: the slope of V is {here} there", q, at = at.clone(), here)) }
+        cx.note(say!("The slope of V is {here} there, and a force of minus that much pushes it", here));
+        return Ok(Out::Done(Expr::str("no place of rest: a force acts there, so it does not stay")));
+    }
+    let said = flat(cx, v, &q, at)?;
+    cx.note("The slope of V is 0 there. What decides is the first of its derivatives that is not 0: an even one above 0 is a valley, everything else is not");
+    if said.starts_with("stable") { cx.note("With some friction it even comes back to rest there") }
+    Ok(Out::Done(Expr::str(said)))
+}
 pub fn rest_points(cx: &mut Cx, a: &[Expr]) -> R {
     let s = system(cx, &a[0])?;
     let all = rests(cx, &s)?;
+    let energy = stored(cx, &s)?;
     let mut rows = vec![];
     for r in &all {
         let v = minors(cx, &r.k)?;
@@ -545,8 +695,9 @@ pub fn rest_points(cx: &mut Cx, a: &[Expr]) -> R {
         let mut sides = vec![];
         for k in 0..s.n() { sides.push(sign(cx, &r.k[k][k])?) }
         let says = if signs.iter().all(|x| *x == Some(1)) { "stable: pushed a little, it swings around this place".to_string() }
+            else if r.turns() { "not settled here: the stored energy does not hold it, but what pushes sideways as it moves may".into() }
             else if signs.contains(&Some(-1)) || sides.contains(&Some(-1)) { "not stable: the smallest push and it leaves".into() }
-            else if signs.contains(&Some(0)) { "in between: pushed along one way, nothing brings it back and nothing drives it on".into() }
+            else if signs.contains(&Some(0)) { if s.n() == 1 { flat(cx, &energy, &s.q[0], &r.at[0])?.to_string() } else if free(cx, &energy, &s, r)? { BETWEEN.into() } else { "not settled here: along one way the stored energy is flatter than any spring".into() } }
             else { format!("stable as long as {}", v.iter().zip(&signs).filter(|(_, s)| **s != Some(1)).map(|(x, _)| x.clone()).collect::<Vec<_>>().iter().map(|x| bare_sign(cx, x).map(|x| format!("{x} > 0"))).collect::<R<Vec<_>>>()?.join(" and ")) };
         rows.push(rule(said(&s, r), Expr::str(says)));
     }
@@ -561,6 +712,7 @@ pub fn small(cx: &mut Cx, a: &[Expr]) -> R {
     let which = a[1].as_i64().unwrap_or(1);
     let all = rests(cx, &s)?;
     let Some(r) = usize::try_from(which - 1).ok().and_then(|k| all.get(k)) else { return cx.refuse(No::Input, say!("This system has {n} places of rest that were found", n = all.len())) };
+    if r.turns() { return cx.refuse(No::Unsupported, "A speed pushes sideways here, as in a magnetic field or on something that turns, so small motions go round and not to and fro. Their rates are the eigenvalues of A, which comes from: linearize, and the same system") }
     let back = cx.value(&call("Inverse", vec![matrix(r.m.clone())]))?;
     let mut square = vec![];
     for i in 0..s.n() {
@@ -598,7 +750,11 @@ pub fn small(cx: &mut Cx, a: &[Expr]) -> R {
     s.told(cx);
     cx.note(say!("Around the rest with {at}, for small motions only. All letters stand for positive numbers", at = Expr::str(said(&s, r))));
     cx.note(say!("A shape says how far {q} go beside each other: the same sign means the same way at the same time", q = list(s.q.clone())));
-    if rows.iter().any(|r| r.0 == -1.0) { cx.note("The frequency 0 is no swinging: moved in this way as a whole, nothing brings it back") }
+    if rows.iter().any(|r| r.0 == -1.0) {
+        let energy = stored(cx, &s)?;
+        let loose = free(cx, &energy, &s, r)?;
+        cx.note(if loose { "The frequency 0 is no swinging: moved in this way as a whole, nothing brings it back" } else { "The frequency 0 says only that nothing holds it here as a spring would. How long a swing takes then depends on how far it goes" })
+    }
     if s.friction.is_some() { cx.note("Friction is left out here: with it the swinging becomes a little slower and dies away") }
     if let Some(c) = s.case.filter(|_| rows.iter().all(|r| r.0 > 0.0 && r.0.is_finite())) {
         let letters: Vec<String> = c.letters.iter().map(|l| format!("{} = {} {}", l.name, crate::run::fig(l.value), crate::run::human(l.unit))).collect();
@@ -614,14 +770,18 @@ pub fn small(cx: &mut Cx, a: &[Expr]) -> R {
 fn swap_abs(e: &Expr) -> Expr {
     match e.node() { Node::Fn(_, a) if e.head_name() == Some("Abs") && a.len() == 1 && a[0].as_sym().is_some() => a[0].clone(), Node::Fn(h, a) => Expr::apply(h.clone(), a.iter().map(swap_abs).collect()), _ => e.clone() }
 }
-/// Is this 0 for positive letters? By algebra, or else at three places with 13 figures.
+/// Is this 0 for positive letters? By algebra, or else at three places with 11 figures.
 fn vanishes(cx: &mut Cx, e: &Expr) -> R<bool> {
     if cx.quietly(&call("Simplify", vec![e.clone()]), 20_000_000)?.is_some_and(|v| v.as_i64() == Some(0)) { return Ok(true) }
     cx.rests_on(quod_area::Basis::Sampled);
+    Ok(zero_at_places(cx, e))
+}
+/// Is this 0 at five places, beside the size of its parts?
+fn zero_at_places(cx: &Cx, e: &Expr) -> bool {
     let vars = e.variables();
-    let Ok(p) = cx.compile(&[e.clone()], &vars) else { return Ok(false) };
-    let Ok(size) = cx.compile(&[e.args_of("Plus").map_or(e.clone(), |a| call("Plus", a.iter().map(|x| call("Abs", vec![x.clone()])).collect()))], &vars) else { return Ok(false) };
-    Ok((1..=3).all(|k| { let at: Vec<f64> = (0..vars.len()).map(|j| 0.7 + ((k * 7 + j * 5) % 11) as f64 * 0.37).collect(); matches!((p.run(&at), size.run(&at)), (Some(a), Some(b)) if a[0].abs() <= 1e-11 * b[0].abs().max(1e-3)) }))
+    let size = e.args_of("Plus").map_or(e.clone(), |a| call("Plus", a.iter().map(|x| call("Abs", vec![x.clone()])).collect()));
+    let Ok(p) = cx.compile(&[e.clone(), size], &vars) else { return false };
+    (1..=5).all(|k| { let at: Vec<f64> = (0..vars.len()).map(|j| 0.7 + ((k * 7 + j * 5) % 11) as f64 * 0.37).collect(); p.run(&at).is_some_and(|v| v[0].abs() <= 1e-11 * v[1].abs().max(1e-3)) })
 }
 /// The size of an expression of plain numbers and Pi that nobody has worked out yet.
 pub fn number(e: &Expr) -> Option<f64> {
@@ -646,6 +806,7 @@ pub fn linear(cx: &mut Cx, a: &[Expr]) -> R {
     let mut rub = vec![vec![Expr::from(0); n]; n];
     let by: Vec<(Expr, Expr)> = s.q.iter().cloned().zip(r.at.iter().cloned()).collect();
     if let Some(f) = &s.friction { for i in 0..n { for j in 0..n { let x = d(cx, f, &dot(&s.q[i], 1, &s.t))?; let x = d(cx, &x, &dot(&s.q[j], 1, &s.t))?; rub[i][j] = swap(&s.still(&x), &by); } } }
+    for i in 0..n { for j in 0..n { rub[i][j] = plus(vec![rub[i][j].clone(), r.g[i][j].clone()]) } }
     let entry = |i: usize, j: usize| back.at(i).and_then(|r| r.at(j)).unwrap_or(Expr::from(0));
     let mut big: Vec<Vec<Expr>> = (0..n).map(|i| (0..2 * n).map(|j| Expr::from((j == n + i) as i64)).collect()).collect();
     for i in 0..n {

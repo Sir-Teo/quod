@@ -1,5 +1,5 @@
 //! Published figures, and second programs that do the same in the plainest way.
-use crate::{ant, grow, life, rows, sorting, states, turing, walk};
+use crate::{ant, grow, life, rows, sand, sorting, states, turing, walk};
 use life::Fate;
 use quod_expr::Expr;
 use std::collections::BTreeSet;
@@ -177,6 +177,61 @@ impl quod_area::Host for Alone {
     fn seed(&mut self) -> quod_area::R<(u64, u64)> { Ok((1, 1)) }
 }
 /// What an entry says to arguments that are written as they are in the language.
+#[test]
+fn machines_for_numbers_and_for_all_other_words() {
+    for n in 1..=24usize {
+        let a = states::smallest(&format!("binary multiples of {n}"), &[]).unwrap();
+        let no = states::smallest("not (0|1)*11(0|1)*", &[]).unwrap();
+        for len in 0..8 { for bits in 0..1usize << len {
+            let word: Vec<usize> = (0..len).rev().map(|k| bits >> k & 1).collect();
+            let end = |m: &states::Automaton| m.good[word.iter().fold(0, |s, b| m.next[s][*b])];
+            assert_eq!(end(&a), bits % n == 0, "{word:?} by {n}");
+            assert_eq!(end(&no), bits & bits >> 1 == 0, "{word:?}");
+        } }
+        // Words that are told apart: from no smaller machine. 2^k m needs m states for its odd part and k more, unless m is 1
+        let (k, m) = (n.trailing_zeros() as usize, n >> n.trailing_zeros());
+        if k == 0 { assert_eq!(a.next.len(), n) } else if m == 1 { assert_eq!(a.next.len(), k + 1) }
+    }
+}
+#[test]
+fn a_beginning_fits_only_its_own_end() {
+    let good: [fn(&str) -> bool; 4] = [
+        |w| { let n = w.len() / 2; w == "a".repeat(n) + &"b".repeat(n) },
+        |w| w.chars().rev().eq(w.chars()),
+        |w| w.matches('a').count() == w.matches('b').count(),
+        |w| { let mut d = 0i32; w.chars().all(|c| { d += if c == '(' { 1 } else { -1 }; d >= 0 }) && d == 0 },
+    ];
+    for (l, good) in states::ENDLESS.iter().zip(good) { for k in 0..12 { for m in 0..12 { assert_eq!(good(&l.2(k, m)), k == m, "{} {k} {m}", l.0) } } }
+}
+#[test]
+fn sand_comes_to_rest() {
+    // Slowly, one square after the other, on a floor that is large enough
+    for n in [1u32, 3, 4, 5, 16, 100, 777] {
+        let mut v = vec![vec![0u32; 61]; 61];
+        v[30][30] = n;
+        while let Some((y, x)) = (0..61).flat_map(|y| (0..61).map(move |x| (y, x))).find(|(y, x)| v[*y][*x] > 3) { v[y][x] -= 4; v[y - 1][x] += 1; v[y + 1][x] += 1; v[y][x - 1] += 1; v[y][x + 1] += 1 }
+        let own = sand::fallen(n);
+        let d = own.len() / 2;
+        assert_eq!(own.iter().flatten().sum::<u32>(), n);
+        for (y, r) in own.iter().enumerate() { assert_eq!(r[..], v[30 - d + y][30 - d..=30 + d]) }
+    }
+    assert_eq!(sand::fallen(100).len(), 9);
+}
+#[test]
+fn machines_that_are_said_never_to_stop_do_not() {
+    // All machines with two states and two signs
+    let (mut never, mut stops) = (0, 0);
+    let part = |k: usize| format!("{}{}{}", k % 2, if k / 2 % 2 == 0 { "R" } else { "L" }, ["A", "B", "H"][k / 4]);
+    for n in 0..12usize.pow(4) {
+        let t = format!("{}{}_{}{}", part(n % 12), part(n / 12 % 12), part(n / 144 % 12), part(n / 1728));
+        let Some(m) = turing::machine(&t) else { continue };
+        let mut r = turing::Run::new(&m, "");
+        r.watched(200);
+        if r.over { stops += 1; assert!(r.steps <= 6) }
+        if r.never.is_some() { never += 1; let mut r = turing::Run::new(&m, ""); r.go(3000); assert!(!r.over, "{t}") }
+    }
+    assert!(never > 5000 && stops > 5000, "{never} {stops}");
+}
 fn says(f: fn(&mut quod_area::Cx, &[Expr]) -> quod_area::R, a: &str) -> String {
     let a = quod_expr::parse(&format!("{{{a}}}")).unwrap();
     match f(&mut quod_area::Cx::new(&mut Alone), a.args()) { Ok(quod_area::Out::Done(e)) => e.to_string(), _ => "refused".into() }

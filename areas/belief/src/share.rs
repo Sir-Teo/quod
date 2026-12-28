@@ -56,6 +56,9 @@ pub fn belief(cx: &mut Cx, a: &[Expr]) -> R {
     rows.push(("chance that it is above 1/2", Expr::real(1.0 - c.below(0.5))));
     rows.push(("chance that the next one succeeds", Expr::rat(mean.clone())));
     let says = format!("With {} before, and then {}, the true share lies between {} and {} with a chance of 95%. Its average is {}", if even(&a[1]) { "every share equally likely".to_string() } else { format!("the prior {}", said_prior(&a[1])) }, said_seen(&a[0]), percent(lo), percent(hi), percent(mean.to_f64()));
+    // Nothing or everything seen: one end is what people want to know
+    let (says, k, n) = (says, at(&a[0], 0).as_i64(), at(&a[0], 1).as_i64());
+    let says = if k == Some(0) && n > Some(0) { let x = c.place(0.95); rows.push(("95% below", Expr::real(x))); format!("{says}. None was seen, so also: below {} with a chance of 95%", percent(x)) } else if k == n && n > Some(0) { let x = c.place(0.05); rows.push(("95% above", Expr::real(x))); format!("{says}. All succeeded, so also: above {} with a chance of 95%", percent(x)) } else { says };
     cx.note(say!("With whole numbers the curve of what is known is beta({p}, {q}): the yes and the no, each added to the prior", p = Expr::rat(ab.0.clone()), q = Expr::rat(ab.1.clone())));
     findings(cx, "ShareBelief", a, says, rows)
 }
@@ -107,6 +110,42 @@ pub fn next_tries(cx: &mut Cx, a: &[Expr]) -> R {
     cx.supposes("independent", vec![])?;
     let v = ahead(&parts(&a[0], &a[3]), m);
     Ok(Out::Done(Expr::rat(v[lo as usize..=hi.min(m) as usize].iter().fold(Rat::zero(), |t, x| &t + x))))
+}
+/// How many of the next tries succeed: the average, and from where to where with 95%.
+pub fn next_range(cx: &mut Cx, a: &[Expr]) -> R {
+    let m = a[1].as_i64().unwrap_or(0);
+    if !(1..=200).contains(&m) { return cx.refuse(No::Input, "The next tries are between 1 and 200") }
+    cx.spend((m * m * 400) as u64)?;
+    before(cx, &a[2]);
+    cx.supposes("independent", vec![])?;
+    let ab = parts(&a[0], &a[2]);
+    let v: Vec<f64> = ahead(&ab, m).iter().map(Rat::to_f64).collect();
+    let mut sum = 0.0;
+    let below: Vec<f64> = v.iter().map(|x| { sum += x; sum }).collect();
+    let place = |p: f64| below.iter().position(|x| *x >= p - 1e-12).unwrap_or(m as usize) as i64;
+    let (lo, hi) = (place(0.025), place(0.975));
+    let sure = below[hi as usize] - if lo > 0 { below[lo as usize - 1] } else { 0.0 };
+    let mean = &(&ab.0 * &Rat::from(m)) / &(&ab.0 + &ab.1);
+    let best = v.iter().enumerate().fold(0, |b, (k, x)| if *x > v[b] * (1.0 + 1e-12) { k } else { b });
+    let says = format!("Of the next {m} about {} succeed on average, and between {lo} and {hi} of them with a chance of {}", figure_of(mean.to_f64()), percent(sure));
+    findings(cx, "NextTriesRange", a, says, vec![("average", Expr::rat(mean)), ("most likely", Expr::from(best as i64)), ("from", Expr::from(lo)), ("to", Expr::from(hi)), ("chance of this range", Expr::real(sure))])
+}
+fn figure_of(x: f64) -> String {
+    quod_area::forms::figure(x)
+}
+/// Several shares that make a whole, and how often each was seen.
+pub fn shares_after(cx: &mut Cx, a: &[Expr]) -> R {
+    let (v, p): (Vec<Rat>, Vec<Rat>) = (a[0].args().iter().map(rat).collect(), a[1].args().iter().map(rat).collect());
+    if v.len() != p.len() || v.len() < 2 || v.iter().any(Rat::is_neg) || p.iter().any(|x| *x <= Rat::zero()) { return cx.refuse(No::Input, "This needs as many counts as numbers of the prior, which are above 0") }
+    cx.spend(300_000 * v.len() as u64)?;
+    let w: Vec<Rat> = v.iter().zip(&p).map(|(x, y)| x + y).collect();
+    let all = w.iter().fold(Rat::zero(), |s, x| &s + x);
+    cx.note("The numbers of the prior count like things that were seen before, and are added to the counts. With all of them 1 every mixture was equally likely");
+    cx.supposes("independent", vec![])?;
+    let means: Vec<Expr> = w.iter().map(|x| Expr::rat(x / &all)).collect();
+    let ends: Vec<Expr> = w.iter().map(|x| { let c = Beta { a: x.to_f64(), b: (&all - x).to_f64() }; pair_of([c.place(0.025), c.place(0.975)]) }).collect();
+    let says = format!("The shares are on average {}", w.iter().map(|x| percent((x / &all).to_f64())).collect::<Vec<_>>().join(", "));
+    findings(cx, "SharesBelief", a, says, vec![("averages", list(means)), ("95% interval of each", list(ends)), ("prior and counts together", list(w.into_iter().map(Expr::rat).collect()))])
 }
 /// at least 2, all, exactly 3, no: from how many to how many.
 pub fn count(t: &str) -> Option<Expr> {

@@ -38,7 +38,13 @@ fn id(s: &str) -> MBox {
     if let Some((_, g)) = G.iter().find(|(a, _)| *a == s) {
         return if matches!(s, "E" | "I" | "Pi") { Upright(g.to_string()) } else { Id(g.to_string()) };
     }
-    if s.chars().count() == 1 { Id(s.into()) } else { Upright(s.into()) }
+    if s.chars().count() == 1 { return Id(s.into()) }
+    // l1 and theta2 are letters with a number, and ptheta1 is the momentum p of theta1
+    let head = s.trim_end_matches(|c: char| c.is_ascii_digit());
+    let letter = |t: &str| t.chars().count() == 1 && t.chars().all(char::is_alphabetic) || G.iter().any(|(a, _)| *a == t && t.starts_with(|c: char| c.is_ascii_lowercase()));
+    if head.len() < s.len() && s.len() < head.len() + 3 && letter(head) { return Sub(Box::new(if head.len() > 1 { id(head) } else { Id(head.into()) }), Box::new(Num(s[head.len()..].into()))) }
+    if let Some(of) = head.strip_prefix('p').filter(|t| matches!(*t, "theta" | "phi" | "psi")) { return Sub(Box::new(Id("p".into())), Box::new(id(&s[s.len() - of.len() - (s.len() - head.len())..]))) }
+    Upright(s.into())
 }
 fn op(s: &str) -> MBox {
     Op(s.into())
@@ -516,6 +522,11 @@ pub fn to_tex(e: &Expr) -> String {
 #[cfg(test)]
 mod tests {
     use crate::*;
+    #[test]
+    fn letters_with_numbers() {
+        let of = |t: &str| super::to_tex(&crate::parse(t).unwrap());
+        assert_eq!([of("theta1"), of("l12"), of("ptheta2"), of("px"), of("x123"), of("E1")], ["{\\theta }_{1}", "{l}_{12}", "{p}_{{\\theta }_{2}}", "\\operatorname{px}", "\\operatorname{x123}", "{E}_{1}"]);
+    }
     #[test]
     fn printing() {
         let p = |s: &str| parse(s).unwrap().to_string();

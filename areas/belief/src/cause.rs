@@ -116,10 +116,27 @@ pub fn tests(cx: &mut Cx, a: &[Expr]) -> R {
         now = new;
         rows.push((format!("after test {}, {}", k + 1, r.as_str().unwrap_or("")), Expr::rat(now.clone())));
     }
-    cx.note("The answer after one test is the beginning for the next one");
-    cx.note("This holds if the tests err independently of each other. If the same thing can fool both of them, as when the same test is done twice on the same sample, a second result says less than this");
+    if p.is_zero() || p.is_one() { cx.note("Whoever is certain before stays certain: a chance of 0% or 100% cannot be moved by any test") }
+    if a[3].len() > 1 { cx.note("The answer after one test is the beginning for the next one") }
+    if a[3].len() > 1 { cx.note("This holds if the tests err independently of each other. If the same thing can fool both of them, as when the same test is done twice on the same sample, a second result says less than this") }
     cx.note("It is arithmetic with the numbers that were given, for somebody like everybody else in the group, and it says nothing about a single person. What a result means for somebody is a matter for a doctor who knows them");
     Ok(Out::Done(list(rows.into_iter().map(|(n, v)| rule(&n, v)).collect())))
+}
+/// "I have a cough. Do I have covid?"
+pub fn no_diagnosis(cx: &mut Cx, _: &[Expr]) -> R {
+    cx.spend(1)?;
+    Ok(Out::Done(s("This cannot be worked out, and nothing here is a diagnosis: whether somebody is ill is a question for a doctor. What can be calculated is what a test result means for a whole group, if it is known how common the illness is, how much the test finds and how much it clears, as in: positive test, prevalence 1%, sensitivity 90%, specificity 91%")))
+}
+/// Nobody ever knows that a coin is fair; how near one gets with so many flips.
+pub fn flips(cx: &mut Cx, a: &[Expr]) -> R {
+    let m = num(&a[0]).unwrap_or(0.0);
+    if !(0.0001..=0.4).contains(&m) { return cx.refuse(No::Input, "How near it is to be known is a share between 0.01% and 40%, such as 5%") }
+    cx.spend(100)?;
+    cx.rests_on(quod_area::Basis::Machine);
+    let z = quod_area::tails::normal_place(0.025);
+    cx.note(say!("Never for certain: a coin with 50.001% heads looks the same. After so many flips the share of heads is known to {m} up or down with a chance of 95%", m = percent(m)));
+    cx.note("Half as far takes four times as many flips. Counted with the bell curve for a share near one half");
+    Ok(Out::Done(Expr::from((z / (2.0 * m)).powi(2).ceil() as i64)))
 }
 /// Without three numbers nobody can say what a result means, and this says which.
 pub fn numbers(cx: &mut Cx, _: &[Expr]) -> R {
