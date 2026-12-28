@@ -2566,6 +2566,8 @@ false	the sum of the first n odd numbers is n^2 + n
 
 ## the eighth slice: true
 # Groups, complex numbers, irrational numbers, logarithms to a base, choices, boxes, bounds of sine and cosine that are met, and laws in words
+proved	abs(sqrt(x^2+1))^2 = x^2+1
+proved	abs(sqrt(x^2+1)) = sqrt(x^2+1)
 proved	log_2(8) = 3
 proved	log_2(3) is irrational
 proved	log_10(2) is irrational

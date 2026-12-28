@@ -95,15 +95,19 @@ fn edges(s: &Statement) -> Option<Vec<Rat>> {
     Some(at)
 }
 pub fn search(s: &Statement) -> Search {
-    let mut w = Walk { s, lists: vec![], shell: 0, at: Values::new(), left: 40_000, out: Search { found: None, tried: 0, fits: None } };
+    let mut w = Walk { s, lists: vec![], shell: 0, at: Values::new(), left: 40_000, rough: None, out: Search { found: None, tried: 0, fits: None } };
     for pass in 0..4 {
         if pass == 2 && s.letters.iter().all(|l| l.sort != Sort::Real) { continue }
         w.lists = if pass < 3 { small(s, pass) } else if let Some(v) = edges(s) { vec![v] } else { continue };
         for shell in 0..w.lists.iter().map(Vec::len).max().unwrap_or(1) {
             w.shell = shell;
-            if w.go(0, shell == 0) { return w.out }
+            if w.go(0, shell == 0) {
+                if w.out.fits.is_none() { w.out.fits = w.rough }
+                return w.out;
+            }
         }
     }
+    if w.out.fits.is_none() { w.out.fits = w.rough }
     w.out
 }
 /// Goes through all sets of values in which the largest place in the lists is `shell`
@@ -114,6 +118,8 @@ struct Walk<'a> {
     at: Values,
     /// Sets of values are counted, not seconds: the same question gets the same answer everywhere
     left: usize,
+    /// Values that fit the conditions, and for which the claim has a root that is no fraction
+    rough: Option<Values>,
     out: Search,
 }
 impl Walk<'_> {
@@ -125,7 +131,9 @@ impl Walk<'_> {
             self.left -= 1;
             if self.s.given.iter().any(|g| g.holds(&self.at) != Some(true)) { return false }
             let claim = self.s.claim.holds(&self.at);
-            if claim.is_none() && self.out.fits.is_none() && (self.s.has(EXP) || self.s.has(LOG) || self.s.has("Sqrt") || self.s.has_powers()) { self.out.fits = Some(self.at.clone()); }
+            if claim.is_none() && self.out.fits.is_none() && (self.s.has(EXP) || self.s.has(LOG)) { self.out.fits = Some(self.at.clone()); }
+            // A root that is no fraction is an example only if there is none with fractions
+            if claim.is_none() && self.rough.is_none() && (self.s.has("Sqrt") || self.s.has_powers()) { self.rough = Some(self.at.clone()); }
             let Some(c) = claim else { return false };
             self.out.tried += 1;
             if self.out.fits.is_none() { self.out.fits = Some(self.at.clone()); }

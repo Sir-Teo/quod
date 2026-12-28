@@ -415,7 +415,7 @@ fn gallery(cx: &Cx, all: &[&Pattern], band: bool) -> R {
         let at = [(k % across) as f64 * w, -((k / across) as f64) * h - h];
         let (u, d) = free(g, band);
         let win = if band { [[0.0, -0.9], [w - 0.2, 0.9]] } else { [[0.0, 0.0], [w - 0.25, h - 0.7]] };
-        let look = Look { at: u, turn: 0.0, marks: false, size: 0.75 * d };
+        let look = Look { at: u, turn: 0.0, marks: false, size: 0.75 * d.min(if band { d } else { 0.62 }) };
         p = paint(p, g, &look, win, [at[0] + 0.1, at[1] + if band { 1.05 } else { 0.5 }], band, !band && all.len() > 6);
         let name = if band { format!("{}   {}", g.short, g.hint) } else { g.short.to_string() };
         p = p.text(if band { [at[0] + 0.1, at[1] + 2.2] } else { [at[0] + (w - 0.2) / 2.0, at[1] + 0.08] }, name, "ink", if band { 1 } else { 0 });

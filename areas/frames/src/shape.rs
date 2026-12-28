@@ -285,7 +285,7 @@ pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     if p.len() > 1 && !hole { for r in rim(&p) { d = d.line(r.map(|p| at(&p)), "ink", 2.0) } }
     let c = at(&[f.cx.to_f64(), f.cy.to_f64()]);
     let u = units(&a[0])[0];
-    d = d.line([[-0.85, c[1]], [0.85, c[1]]], "series2", 1.2).disc(c, 0.015, "series2").text([0.0, -h / big / 2.0 - 0.1], show(&five(&near(w), u)), "ink", 0).text([w / big / 2.0 + 0.05, c[1] + 0.07], show(&five(&near(h), u)), "ink", 1);
+    d = d.line([[-0.85, c[1]], [0.85, c[1]]], "series2", 1.2).disc(c, 0.015, "series2").text([0.0, -h / big / 2.0 - 0.1], format!("{} wide", show(&five(&near(w), u))), "ink", 0).text([w / big / 2.0 + 0.05, c[1] + 0.07], format!("{} high", show(&five(&near(h), u))), "ink", 1);
     Ok(Out::Done(d.say(say!("The cut through {shape}. The dot is its centre, and the line through it the one about which it is bent", shape = said(&a[0]))).done()))
 }
 /// The sides of blocks that touch each other, without the pieces where two of them meet.
