@@ -31,8 +31,10 @@ pub(crate) fn story(t: &str) -> bool {
     let Some((told, _)) = crate::rates::split(&low) else { return sentences(t).len() > 1 };
     // "work when power is 60 W and time is 10 s" names what it wants and gives the values: a line for a calculator too
     if sentences(t).len() < 2 && told.first().is_some_and(|s| !s.contains(|c: char| c.is_ascii_digit())) { return false }
-    sentences(t).len() > 1 || told.iter().any(|s| s.split(|c: char| !c.is_alphabetic() && c != '\'').any(quod_story::verb))
+    // To be tells nothing by itself, and "30 is what percent of 120" need not wait for the list of verbs
+    sentences(t).len() > 1 || told.iter().any(|s| s.split(|c: char| !c.is_alphabetic() && c != '\'').any(|w| !BE.contains(&w) && quod_story::verb(w)))
 }
+const BE: [&str; 6] = ["", "is", "are", "was", "were", "be"];
 /// Points, tables, rows of values and the moves of a game are given, not told
 fn data(t: &str) -> bool {
     let w: Vec<&str> = t.split_whitespace().collect();
@@ -342,6 +344,7 @@ mod tests {
     #[test]
     fn what_a_story_is() {
         for t in ["Tom has 5 pens. He buys 3 more. How many does he have?", "If a pack holds 6 eggs and I buy 4 packs, how many eggs do I have?", "A shirt costs 20 euros. It is 10% off. What do I pay?"] { assert!(story(t), "{t}") }
-        for t in ["15% of 80", "loan 200000 at 4% for 30 years", "3 kg in pounds", "what is 15% of 80?", "loan 200000 at 4% for 30 years, what is the monthly payment", "f(x) = x^2. What is f(3)?", "how many days until christmas", "What is 12 times 12?", "what opening is 1. e4 c5", "fen after 1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O", "corners of my land are (0,0), (100,0), (100,50). how big is it", "our sales were 5, 7, 6, 9, 11. what comes next", "work when power is 60 W and time is 10 s", "table size,price: 50,200; 70,260; 100,330. what would 85 cost", "population of France in 1990", "triangle with sides 3, 4 and 5, what is the area"] { assert!(!story(t), "{t}") }
+        for w in BE { assert!(!quod_story::verb(w), "{w}") }
+        for t in ["15% of 80", "loan 200000 at 4% for 30 years", "3 kg in pounds", "what is 15% of 80?", "loan 200000 at 4% for 30 years, what is the monthly payment", "f(x) = x^2. What is f(3)?", "how many days until christmas", "What is 12 times 12?", "what opening is 1. e4 c5", "fen after 1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O", "corners of my land are (0,0), (100,0), (100,50). how big is it", "our sales were 5, 7, 6, 9, 11. what comes next", "work when power is 60 W and time is 10 s", "table size,price: 50,200; 70,260; 100,330. what would 85 cost", "population of France in 1990", "triangle with sides 3, 4 and 5, what is the area", "30 is what percent of 120"] { assert!(!story(t), "{t}") }
     }
 }
