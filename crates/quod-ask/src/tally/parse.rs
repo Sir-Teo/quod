@@ -10,12 +10,12 @@ const SMALL: &str = "the a an and but then so of in on at to for from with by pe
     because since therefore finally first original originally initially beginning start end daily weekly monthly hourly yearly once separately original currently normally usually regularly constantly evenly fairly average per-cent possible necessary done enough least most instead afterwards meanwhile suddenly another's though towards toward opposite apart ahead behind until till plus minus including included worth available altogether, combined overall lots ones none nothing maximum minimum please later's constant steady straight against along above below under next last second third slow late early remain remains";
 /// They turn a sentence round, or say more than a sum can hold.
 const TURNS: &str = "not no never nobody without except unless least most neither nor or either only-if instead maximum minimum average until till first second third last alternately average maybe perhaps probably doesn't don't didn't isn't aren't wasn't can't won't couldn't hasn't haven't unlike if whether than-expected nothing none odd even random randomly probability chance likely";
-const DETS: &str = "the a an this that these those its his her my your their our each every per another one both some any same whole of all other no";
-const PREPS: &str = "of in on at to for from with by per into onto through across around between among against along above below under behind towards after before during within as and called named";
-const ADJ: &str = "red blue green yellow white black brown pink orange purple golden silver small large big little new old young single different fresh whole equal identical normal good long short tall wide high deep thick thin heavy light empty full round square rectangular wooden metal plastic plain ripe rotten rare free cold hot warm open closed similar steady daily weekly monthly average other more extra additional further total final original only same main public local cheap expensive simple own online empty";
+pub(super) const DETS: &str = "the a an this that these those its his her my your their our each every per another one both some any same whole of all other no";
+pub(super) const PREPS: &str = "of in on at to for from with by per into onto through across around between among against along above below under behind towards after before during within as and called named";
+pub(super) const ADJ: &str = "red blue green yellow white black brown pink orange purple golden silver small large big little new old young single different fresh whole equal identical normal good long short tall wide high deep thick thin heavy light empty full round square rectangular wooden metal plastic plain ripe rotten rare free cold hot warm open closed similar steady daily weekly monthly average other more extra additional further total final original only same main public local cheap expensive simple own online empty";
 pub const GAIN: &str = "get buy receive find win add pick collect gain earn save join arrive come grow rise climb increase warm fill pour deposit put raise catch enter board inherit score return hatch swell stretch top swell";
-const LOSE: &str = "eat lose sell spend use drink break remove throw burn drop fall leave die cancel lend donate shrink sink cool decrease reduce melt leak drain empty evaporate steal withdraw slide deduct consume give escape drip crack waste sack knock lower escape discard discount";
-const PLAIN: &str = "cost park charge pay weigh hold carry contain need require take last read write print make produce work drive walk run ride cycle swim travel go jog hike sail fly play watch visit serve cover deliver pack share split divide cut saw sit live stand want start begin end finish keep own see cook bake paint build tile wear type plan order rent hire borrow invest learn sleep wait stay reach meet turn move bring send count measure store load unload scan process download upload stop pump flow travel photograph knit sew pull push plant sow harvest milk hand set lie hang mix dilute stir combine know like love consist belong plough mow dig lay clean wash iron repair charge offer show open close launch lead give help teach train stack roll pedal overtake chase follow catch dissolve land calculate rain snow beat think sprout germinate vote attend pass fail answer multiply crawl creep subtract double halve";
+pub(super) const LOSE: &str = "eat lose sell spend use drink break remove throw burn drop fall leave die cancel lend smoke donate shrink sink cool decrease reduce melt leak drain empty evaporate steal withdraw slide deduct consume give escape drip crack waste sack knock lower escape discard discount";
+pub(super) const PLAIN: &str = "cost park charge pay weigh hold carry contain need require take last read write print make produce work drive walk run ride cycle swim travel go jog hike sail fly play watch visit serve cover deliver pack share split divide cut saw sit live stand want start begin end finish keep own see cook bake paint build tile wear type plan order rent hire borrow invest learn sleep wait stay reach meet turn move bring send count measure store load unload scan process download upload stop pump flow travel photograph knit sew pull push plant sow harvest milk hand set lie hang mix dilute stir combine know like love consist belong plough mow dig lay clean wash iron repair charge offer show open close launch lead give help teach train stack roll pedal overtake chase follow catch dissolve land calculate rain snow beat think sprout germinate vote attend pass fail answer multiply crawl creep subtract double halve";
 /// What is sold or carried by the piece, so that "50 kg sacks" hold 50 kg each
 const HOLDER: &str = "sack bag box piece board plank tile bottle glass can jar packet pack carton crate bar block parcel bucket jug cup barrel slab brick tin tube roll sheet strip portion serving step length slice";
 const ODD: &[(&str, &str)] = &[("ate", "eat"), ("eaten", "eat"), ("lost", "lose"), ("sold", "sell"), ("spent", "spend"), ("drank", "drink"), ("drunk", "drink"), ("broke", "break"), ("broken", "break"), ("threw", "throw"), ("thrown", "throw"), ("burnt", "burn"), ("fell", "fall"), ("fallen", "fall"), ("died", "die"), ("dies", "die"), ("dying", "die"), ("lent", "lend"),
@@ -37,7 +37,7 @@ pub fn verb(w: &str) -> Option<&'static str> {
     None
 }
 pub(super) const CREW: &str = "person worker painter man woman gardener builder machine pump tractor friend helper student bricklayer digger robot";
-const BE: &str = "is are was were be been has have had am it's that's he's she's i'm";
+pub(super) const BE: &str = "is are was were be been has have had am it's that's he's she's i'm";
 pub const COST: &str = "cost charge pay spend sell buy earn";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -87,9 +87,7 @@ pub struct Fact {
     pub said: String,
 }
 impl Fact {
-    pub fn has(&self, list: &str) -> bool {
-        self.words.iter().any(|w| list.split(' ').any(|x| x == w))
-    }
+    pub fn has(&self, list: &str) -> bool { looked(&self.words, list, Some(self.line)) }
     pub fn rate(&self) -> bool {
         self.u.contains_key("a day") || self.u.values().any(|k| *k < 0) && self.u.values().any(|k| *k > 0) && !self.speed()
     }
@@ -113,14 +111,32 @@ pub struct Ask {
     /// "How many have no pet"
     pub not: bool,
     pub said: String,
+    /// How many words, numbers and commas it has
+    pub len: usize,
 }
 impl Ask {
-    pub fn has(&self, list: &str) -> bool {
-        self.words.iter().any(|w| list.split(' ').any(|x| x == w))
-    }
+    pub fn has(&self, list: &str) -> bool { looked(&self.words, list, None) }
     pub fn says(&self, t: &str) -> bool {
-        format!(" {} ", self.words.join(" ")).contains(&format!(" {t} "))
+        format!(" {} ", self.words.join(" ")).contains(&format!(" {t} ")) && t.split(' ').all(|w| looked(&self.words, w, None))
     }
+}
+thread_local! { static SEEN: std::cell::RefCell<Option<Seen>> = const { std::cell::RefCell::new(None) } }
+/// Words with the sentence they stand in, and none for the question
+pub(super) type Seen = Vec<(Option<usize>, String)>;
+/// Is one of these words there? Whoever asks has heard it, and that is written down for [`super::account`]
+fn looked(words: &[String], list: &str, line: Option<usize>) -> bool {
+    let mut some = false;
+    for w in words.iter().filter(|w| list.split(' ').any(|x| x == *w)) {
+        some = true;
+        SEEN.with_borrow_mut(|s| if let Some(s) = s { s.push((line, w.clone())) });
+    }
+    some
+}
+/// The words of the story that a way of working asks about
+pub(super) fn seen(f: impl FnOnce()) -> Seen {
+    let before = SEEN.replace(Some(vec![]));
+    f();
+    SEEN.replace(before).unwrap_or_default()
 }
 #[derive(Clone, Debug)]
 enum C {
@@ -351,6 +367,7 @@ pub fn story(t: &[Token]) -> Option<Story> {
         }
         if line == q {
             ask = asked(l, text(l))?;
+            ask.len = l.len();
             // "What does a kilo cost", "in a week": one of them
             for k in 1..l.len() {
                 let first = is_in(&word(&l[k - 1]), "first") && k > 1 && is_in(&word(&l[k - 2]), "the");
@@ -972,7 +989,7 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
     Some(out)
 }
 /// Adverbs and the like, which stand anywhere
-const FREE: &str = "midnight afterwards online downhill uphill part time everyday abroad monday tuesday wednesday thursday friday saturday sunday weekdays weekends morning afternoon evening night noon simple interest home back tip vat tax discount sale right wrong correct correctly";
+pub(super) const FREE: &str = "midnight afterwards online downhill uphill part time everyday abroad monday tuesday wednesday thursday friday saturday sunday weekdays weekends morning afternoon evening night noon simple interest home back tip vat tax discount sale right wrong correct correctly";
 fn raw_at(c: &[(C, usize, usize)], k: usize) -> String {
     (k..c.len()).map_while(|k| if let C::W(w, _) = &c[k].0 { (!small(w) && verb(w).is_none()).then(|| w.clone()) } else { None }).last().unwrap_or_default()
 }

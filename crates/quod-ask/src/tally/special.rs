@@ -192,7 +192,7 @@ fn clock(s: &Story) -> Option<Out> {
     // Whoever leaves home does not come there
     let leaves = s.ask.has("leave go");
     let ends = |w: &str| ends(w) && !(leaves && w == "home");
-    let (to_end, to_start) = (s.ask.words.iter().any(|w| ends(w)), s.ask.words.iter().any(|w| starts(w)));
+    let (to_end, to_start) = (s.ask.words.iter().any(|w| ends(w) && s.ask.has(w)), s.ask.words.iter().any(|w| starts(w) && s.ask.has(w)));
     if s.ask.has("ago") && !is(a.verb, "show be") { return None }
     let by_start = gone && a.has("light lit") || is(a.verb, "leave start begin go depart drive travel put fall set ride run walk fly open come take begin fly");
     let forward = match (to_end, to_start) { (true, false) => by_start || !a.has("be there arrive arrives arrived until by"), (false, true) => false, _ => return None };
@@ -303,7 +303,8 @@ fn number(s: &Story) -> Option<Out> {
         let near = |l: &[&str]| l.iter().any(|w| f.near[0].iter().take(3).any(|x| x == w) || f.near[1].iter().take(2).any(|x| x == w) && w.ends_with("ed"));
         let op = if f.kind == Kind::Times { '×' } else if f.kind == Kind::Share { if !ops.is_empty() { return None } '×' }
             else if near(&["multiply", "multiplied", "times", "multiplies"]) { '×' } else if near(&["add", "adds", "added", "plus", "increase", "increased"]) { '+' } else if near(&["subtract", "subtracts", "subtracted", "minus", "take away"]) { '−' } else if near(&["divide", "divides", "divided"]) { ':' } else if near(&["get", "is", "gives", "equals", "obtain", "are", "makes"]) { '=' } else { return None };
-        if op == '=' { end = Some(f.v.clone()) } else { ops.push((op, f.v.clone())) }
+        // "Increased by 20 %" is a fifth more, and not a fifth
+        if op == '=' { end = Some(f.v.clone()) } else if f.kind == Kind::Share && f.sign != 0 && f.said.contains(" by ") { return None } else { ops.push((op, f.v.clone())) }
     }
     let end = end?;
     if ops.is_empty() { return None }
