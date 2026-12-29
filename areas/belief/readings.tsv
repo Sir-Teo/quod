@@ -32,7 +32,6 @@ disease 1% test 99% sensitive 95% specific positive	BeliefAfterTests[1/100, 99/1
 disease 0% test 99% sensitive 95% specific positive	BeliefAfterTests[0, 99/100, 19/20, {"positive"}]	
 My test was negative. 2% are infected, sensitivity 80%, specificity 98%. Am I infected anyway?	BeliefAfterTests[1/50, 4/5, 49/50, {"negative"}]	
 am i ill if my test is positive	BeliefTestNumbers[{"positive"}]	
-I have a cough. Do I have covid?	NoDiagnosis[]	
 prior 100 ± 15, measured 120 ± 5	NormalUpdate[{100, 15}, {120, 5}]	
 normal prior mean 100 sd 15, measured 110 sd 5	NormalUpdate[{100, 15}, {110, 5}]	
 credible interval for the mean of 5, 7, 8, 9	AverageBelief[{5, 7, 8, 9}]	

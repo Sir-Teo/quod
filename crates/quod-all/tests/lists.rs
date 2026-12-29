@@ -76,13 +76,13 @@ fn what_is_planted_is_found() {
 const OWNED: &[&str] = &[
     "crates/quod-all/older.tsv", "crates/quod-all/src/docs/options.tsv", "crates/quod-all/src/docs/subjects.tsv", "crates/quod-all/src/docs/topics.tsv", "crates/quod-all/tests/statements.tsv",
     "crates/quod-area/tests/curves.tsv",
-    "crates/quod-bridge/tests/fields.tsv", "crates/quod-bridge/tests/packages.tsv", "crates/quod-bridge/tests/ranges.tsv", "crates/quod-bridge/tests/solutions.tsv",
+    "crates/quod-bridge/tests/calculation.tsv", "crates/quod-bridge/tests/fields.tsv", "crates/quod-bridge/tests/packages.tsv", "crates/quod-bridge/tests/ranges.tsv", "crates/quod-bridge/tests/solutions.tsv",
     "crates/quod-facts/tests/truth/equations.tsv", "crates/quod-facts/tests/truth/molar.tsv", "crates/quod-facts/tests/truth/worldbank.tsv",
     "crates/quod-kernel/tests/semantics/arithmetic.tsv", "crates/quod-kernel/tests/semantics/assume.tsv", "crates/quod-kernel/tests/semantics/data.tsv", "crates/quod-kernel/tests/semantics/language.tsv", "crates/quod-kernel/tests/semantics/random.tsv",
     "crates/quod-kernel/tests/semantics/session.tsv", "crates/quod-kernel/tests/semantics/sympy.tsv", "crates/quod-kernel/tests/semantics/tutorial.tsv", "crates/quod-kernel/tests/semantics/values.tsv", "crates/quod-kernel/tests/semantics/wolfram.tsv",
     "crates/quod-sums/tests/adversary.tsv", "crates/quod-sums/tests/answers.tsv",
-    "tests/ask/bare.tsv", "tests/ask/electricity.tsv", "tests/ask/figures.tsv", "tests/ask/nuclei.tsv", "tests/ask/trust-differences.tsv",
-    "tests/proofs.tsv", "tests/sheets.tsv", "tests/stories.tsv",
+    "tests/ask/bare.tsv", "tests/ask/electricity.tsv", "tests/ask/figures.tsv", "tests/ask/joined.tsv", "tests/ask/nuclei.tsv", "tests/ask/trust-differences.tsv",
+    "tests/proofs.tsv", "tests/sheets.tsv", "tests/stories.tsv", "tests/ways.tsv",
 ];
 /// The tables that programs outside of the areas have in them, each with the file that names it.
 fn included(folder: &Path, out: &mut BTreeMap<String, String>) {

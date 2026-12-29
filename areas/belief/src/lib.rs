@@ -158,9 +158,8 @@ pub const AREA: Area = Area::new("belief", "Belief and data", &[
     Entry::run("BeliefTestNumbers[results: TestAnswers] -> Text", "what is still needed to say what a result means", Exact, cause::numbers).cite(BAYES)
         .ask(&["(am i sick|am i ill|do i have it) (after|with|if|when) {results}", "(how sure am i|how likely am i ill|what does it mean|chance of being ill|probability of being ill|am i ill) (after|with|if i have|if i had) {results}"])
         .examples(&[("am i ill if my test is positive", "BeliefTestNumbers[{\"positive\"}]"), ("StringContainsQ[BeliefTestNumbers[{\"positive\"}], \"three numbers\"]", "True")]),
-    Entry::run("NoDiagnosis[] -> Text", "what this program says when somebody asks whether they are ill", Exact, cause::no_diagnosis).cite("no illness is told from a sentence")
-        .ask(&["[i have (a|the)] [(cough|fever|headache|cold|sore throat|rash|lump)] [(.|,)] do i have (covid|corona|cancer|the flu|flu|diabetes|a cold|pneumonia|a tumor|a tumour|an infection)"])
-        .examples(&[("I have a cough. Do I have covid?", "refused question for a doctor")]),
+    Entry::planned("NoDiagnosis[] -> Text", "whether somebody is ill: that is a question for a doctor, and nothing here is a diagnosis. What can be calculated is what a test result means for a whole group, if it is known how common the illness is, how much the test finds and how much it clears, as in: positive test, prevalence 1%, sensitivity 90%, specificity 91%")
+        .ask(&["[i have (a|the)] [(cough|fever|headache|cold|sore throat|rash|lump)] [(.|,)] do i have (covid|corona|cancer|the flu|flu|diabetes|a cold|pneumonia|a tumor|a tumour|an infection)"]),
     // ---------- amounts ----------
     Entry::run("NormalUpdate[before: NearValue, measured: NearValue] -> Findings", "a value that was believed before and a measured one put together, each by how sharp it is", Machine, amount::combine).cite(PAIRS)
         .ask(&["[normal] prior {before} [(,|and|;|then)] (measured|measurement|data|observed|observation|a measurement of|measured as|new measurement) {measured}", "(update|combine|bayesian update of) [(the|a|my)] [(prior|estimate|guess|old value|belief)] {before} with [(the|a)] [(measurement|measurement of|measured value|data|observation)] {measured}", "(believed|expected) {before} [(,|and|;)] measured {measured}"])
