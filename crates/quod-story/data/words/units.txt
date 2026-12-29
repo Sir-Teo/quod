@@ -1,0 +1,40 @@
+# word | unit | what is measured, and how many of the base unit | other forms, the plural first
+metre | unit | len 1 | metres meter meters m
+centimetre | unit | len 1/100 | cm centimetres centimeter centimeters cms
+millimetre | unit | len 1/1000 | mm millimetres millimeter millimeters
+kilometre | unit | len 1000 | km kilometres kilometer kilometers kms
+mile | unit | len 1609.344 | miles
+yard | unit | len 0.9144 | yards
+foot | unit | len 0.3048 | feet ft
+inch | unit | len 0.0254 | inches
+gram | unit | mass 1/1000 | g grams gramme grammes
+kilogram | unit | mass 1 | kg kilograms kilo kilos
+tonne | unit | mass 1000 | tonnes ton tons
+pound_(weight) | unit | mass 0.45359237 | lb pound pounds lbs
+ounce | unit | mass 0.028349523125 | ounces oz
+litre | unit | vol 1 | litres liter liters l
+millilitre | unit | vol 1/1000 | ml millilitres milliliter milliliters
+centilitre | unit | vol 1/100 | cl centilitres centiliter
+minute | unit | time 1 | minutes min mins
+second | unit | time 1/60 | seconds sec secs
+hour | unit | time 60 | hours h hrs
+day | unit | time 1440 | days
+night | unit | time 1440 | nights
+week | unit | time 10080 | weeks
+fortnight | unit | time 20160 | fortnights
+month | unit | year 1/12 | months
+year | unit | year 1 | years
+degree | unit | temp 1 | degrees °C
+euro | unit | money 1 | euros
+dollar | unit | money 1 | dollars bucks buck
+pound | unit | money 1 | pounds quid
+franc | unit | money 1 | francs
+cent | unit | money 1/100 | cents
+penny | unit | money 1/100 | pence p pennies
+square_metre | unit | len^2 1 | m² m2 square_metres square_meter square_meters sqm
+square_centimetre | unit | len^2 1/10000 | cm² cm2 square_centimetres square_centimeters
+square_foot | unit | len^2 0.09290304 | square_feet
+cubic_metre | unit | len^3 1 | cubic_metres m³ m3
+km/h | unit | len*time^-1 50/3 | km/h kmh kph kilometres_an_hour kilometres_per_hour km_per_hour km_an_hour kilometers_per_hour kilometers_an_hour
+mph | unit | len*time^-1 26.8224 | miles_per_hour miles_an_hour
+m/s | unit | len*time^-1 60 | metres_per_second meters_per_second metres_a_second

@@ -1144,6 +1144,13 @@ name = "quod-split"
 version = "0.1.0"
 
 [[package]]
+name = "quod-story"
+version = "0.1.0"
+dependencies = [
+ "quod-num",
+]
+
+[[package]]
 name = "quod-sums"
 version = "0.1.0"
 dependencies = [

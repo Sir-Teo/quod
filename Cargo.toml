@@ -31,6 +31,7 @@ quod-document = { path = "crates/quod-document" }
 quod-notebook = { path = "crates/quod-notebook" }
 quod-reals = { path = "crates/quod-reals" }
 quod-sums = { path = "crates/quod-sums" }
+quod-story = { path = "crates/quod-story" }
 quod-ask = { path = "crates/quod-ask" }
 quod-data = { path = "crates/quod-data" }
 quod-area = { path = "crates/quod-area" }

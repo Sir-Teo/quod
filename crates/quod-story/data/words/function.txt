@@ -1,0 +1,42 @@
+# Small words. adv: mid = can stand between the parts of a verb; what else it means for the reader:
+#   now, first (before everything), last (at the end), then, all (together), each, left, again, even (in equal parts), full, about (not exact), only
+already, just, also, only, really, actually | adv | mid
+now | adv | mid, now
+currently, at the moment, today, nowadays, by now, at present | adv | now
+then, later, afterwards, after that, next, meanwhile, soon, finally | adv | mid, then
+at first, originally, initially, to begin with, at the beginning, at the start, in the beginning, before, to start with, beforehand | adv | first
+in the end, at the end, in all, so far, after all that | adv | now
+altogether, in total, together, all together, between them, in all, overall, combined, all told, between the two of them, as a whole | adv | all
+together | adv | joint
+left, left over, over, remaining | adv | left
+back | adv | back
+each, apiece, a piece | adv | each
+out, away, home, down, up | adv | way
+again, too, as well, instead, at home, outside, inside, there, here, please, well, gladly, proudly, carefully, quickly, slowly, happily, outdoors, indoors, upstairs, downstairs | adv | says nothing about numbers
+equally, evenly, fairly, in equal shares, in equal parts | adv | mid, even
+when full, completely, fully, in full, to the top, entirely | adv | mid, full
+exactly, precisely, in fact, of course, in the same way, all day, all week, that day, in one go, at once, at the same time, all day long, without stopping, non-stop, as usual, straight away | adv | mid, says nothing about numbers
+about, nearly, almost, roughly, around, approximately, at least, at most, up to, more or less, over | adv | mid, about
+at a time, each time, per trip, at once | adv | at a time
+every day, each day, daily, a day, per day | adv | per 1440
+every week, each week, weekly, a week, per week | adv | per 10080
+every hour, each hour, hourly, an hour, per hour | adv | per 60
+every minute, each minute, a minute, per minute | adv | per 1
+on average | adv | mean
+yesterday, this morning, in the morning, in the afternoon, this afternoon, this week, this year, this month, this season, this summer, last week, last year, last month, last night, last summer, tomorrow, tonight, at lunchtime, at midday, at break, at breakfast, at lunch, at dinner, next week, next year, during the day, during the morning, during the night, all morning, the next day, on the way home, on the way, in the meantime, one day, every evening, in spring, in summer, in autumn, in winter, at christmas, at easter, that morning, that afternoon | adv | when
+once | adv | when
+mr, mrs, ms, miss, dr, aunt, uncle, team, class, shop, farmer, grandpa, grandma, professor, room, flat, table, store, coach, bus, town, auntie | title |
+# verbs that people use for the same thing
+give | alike | give away
+eat | alike | eat up
+use | alike | use up
+find | alike | collect, gather, pick
+come | alike | arrive, come in, come back
+collect | alike | gather, pick
+leave | alike | go away, fly away, run away, drive away
+fly away | alike | fly off
+get | alike | receive, collect, win
+in the evening, at night, this evening, that evening, at the end of the day, by the evening, at the end of the week | adv | when, late
+still | adv | mid, now
+to do something | adv | mid, says nothing about numbers
+since, since then | adv | mid, says nothing about numbers

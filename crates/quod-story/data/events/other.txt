@@ -1,0 +1,106 @@
+# Events whose equations are made by the rules of the reader; here is what each is read from.
+
+event cost
+read A pencil costs 3 dollars. How much do 7 pencils cost? => 21 dollars
+read Three shirts and a tie cost 70 euros. A tie costs 10 euros. How much does a shirt cost? => 20 euros
+twin 7 pencils cost 21 dollars. How much does a pencil cost? => 3 dollars
+refuse A pencil costs 3 dollars. How much does a pen cost? => open
+
+event weigh
+read Joe weighs 34 kg. His dog weighs 16 kg. How much do they weigh together? => 50 kg
+twin Joe weighs 34 kg. His dog weighs 16 kg. How much does his dog weigh? => 16 kg
+refuse A glass jar with sweets weighs 900 g. How much does the jar weigh when it is empty? => open
+
+event hold
+read A crate holds 24 bottles. How many bottles do 3 crates hold? => 72
+read A van can carry 8 people. How many vans are needed for 30 people? => 4
+twin A van can carry 8 people. How many vans are needed for 32 people? => 4
+refuse A van can carry 8 people. How many vans are needed? => open
+
+event need
+read One shelf needs 8 screws. How many screws do 12 shelves need? => 96
+twin A bike costs 140 euros. Amir has 95 euros. How much more money does he need? => 45 euros
+refuse One shelf needs 8 screws. How many nails do 12 shelves need? => open
+
+event share
+read Mia has 24 stickers. She shares them equally among 4 friends. How many stickers does each friend get? => 6
+twin 17 sweets are shared equally among 5 children. How many sweets are left over? => 2
+refuse 17 sweets are shared among some children. How many sweets does each child get? => open
+
+event pack
+read Rosa has 36 cookies. She puts them into bags of 4. How many bags does she fill? => 9
+twin Rosa has 38 cookies. She puts them into bags of 4. How many full bags does she fill? => 9
+refuse Rosa has 38 cookies. She puts them into bags of 4. How many bags are there? => clash
+
+event sold
+read Pens are sold in packs of 4. Lena needs 10 pens. How many packs must she buy? => 3
+twin Pens are sold in packs of 4. A pack costs 3 euros. Lena needs 10 pens. How much does she pay? => 9 euros
+refuse Pens are sold in packs of 4. How many packs must Lena buy? => open
+
+event cut
+read A ribbon is 60 cm long. Julia cuts it into 5 equal pieces. How long is each piece? => 12 cm
+twin A ribbon is 60 cm long. Julia cuts it into pieces of 5 cm. How many pieces does she get? => 12
+refuse A ribbon is 60 cm long. Julia cuts it into pieces. How long is each piece? => open
+
+event trim
+read A rope is 18 metres long. Dad cuts off 5 metres. How long is the rope now? => 13 metres
+twin A rope is 18 metres long. Dad cuts off 5 metres. How long was the rope at first? => 18 metres
+refuse A rope is long. Dad cuts off 5 metres. How long is the rope now? => open
+
+event change
+read The temperature was 12 degrees in the morning. It rose by 9 degrees. What is the temperature now? => 21 degrees
+read A toy costs 25 dollars. It is reduced by 20 percent. What does the toy cost now? => 20 dollars
+twin A toy costs 25 dollars. It is reduced by 5 dollars. What does the toy cost now? => 20 dollars
+refuse A jumper is reduced by 30 percent. What does it cost now? => open
+
+event go
+read A car drives at 60 km/h for 3 hours. How far does it drive? => 180 km
+read A car drives 80 km in one hour. How far does it drive in 3 hours? => 240 km
+twin A car drives 180 km in 3 hours. How fast does it drive? => 60 km/h
+refuse A car drives at 60 km/h. How far does it drive? => open
+
+event start
+read A film starts at 3:15 pm and lasts 95 minutes. When does the film end? => 4:50 pm
+twin A film starts at 3:15 pm and ends at 4:50 pm. How long does the film last? => 1 hour 35 minutes
+refuse A film starts at 3:15 pm. When does the film end? => open
+
+event end
+read A lesson ends at 9:30 am. It lasts 45 minutes. When does the lesson start? => 8:45 am
+twin A lesson ends at 9:30 am. It lasts 45 minutes. When does the lesson end? => 9:30 am
+refuse A lesson ends at 9:30 am. When does the lesson start? => open
+
+event last
+read A lesson lasts 45 minutes. How many minutes do 4 lessons last? => 180 minutes
+twin A lesson lasts 45 minutes. How many minutes does a lesson last? => 45 minutes
+refuse A lesson lasts 45 minutes. How many minutes does a film last? => open
+
+event do
+read Oliver reads 15 pages every day. How many pages does he read in 8 days? => 120
+read Oliver reads 15 pages every day. How many days does he need to read 120 pages? => 8 days
+twin Oliver reads 15 pages. How many pages did he read? => 15
+refuse Oliver reads 15 pages every day. How many pages does he read? => open
+
+event part
+read 12 of the 30 pupils wear glasses. How many pupils wear glasses? => 12
+twin 12 of the 30 pupils wear glasses. How many pupils do not wear glasses? => 18
+refuse 12 of the pupils wear glasses. How many pupils do not wear glasses? => open
+
+event begin
+read Tom starts with 9 pens and buys 4 more. How many pens does he have? => 13
+twin Tom starts with 9 pens and loses 4. How many pens does he have? => 5
+refuse Tom buys 4 pens and starts with a few pens. How many pens does he have? => open
+
+event finally
+read Ann had 9 pens. She lost some pens and ended up with 6 pens. How many pens did she lose? => 3
+
+event stay
+read 14 birds sit in a tree. 5 birds fly away. How many birds remain? => 9
+twin 14 birds sit in a tree. 6 birds fly away. How many birds stay in the tree? => 8
+
+event place
+read 6 cows stand on the meadow. 3 cows come along. How many cows are there? => 9
+refuse 6 cows stand on the meadow. Some cows come along. How many cows are there? => open
+
+event note
+read Tom has 9 pens. He lives in Bern. How many pens does he have? => 9
+refuse Tom has 9 pens. He juggles 3 of them. How many pens does he have? => word

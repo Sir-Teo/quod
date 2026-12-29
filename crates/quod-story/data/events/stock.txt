@@ -1,0 +1,96 @@
+# Something is there and becomes more or less.
+#   slot NAME TYPE     what can stand there: holder (a person or place), goods (counted or measured), money
+#   stock WHO GOODS +  the stock of WHO grows. "own": only what is theirs. "any": it can be somebody else's. "fresh": begins at nothing
+#   rule A = B * C     an equation between slots
+#   read STORY => ANSWER      twin STORY => ANSWER (one thing changed)      refuse STORY => why
+
+event gain
+slot who holder
+slot goods goods
+slot from holder
+stock who goods + own
+stock from goods - own
+read Tom has 14 marbles. He finds 9 marbles. How many marbles does he have now? => 23
+read Tom found 9 marbles and Ann found 4. How many marbles did Ann find? => 4
+twin Tom has 14 marbles. He finds 9 marbles. How many marbles did he find? => 9
+refuse Tom finds 9 marbles. How many marbles does he have now? => open
+
+event make
+slot who holder
+slot goods goods
+stock who goods + fresh
+read Olga baked 30 buns. She sold 12 buns. How many buns are left? => 18
+twin Olga baked 30 buns. She sold 12 buns. How many buns did she bake? => 30
+refuse Olga baked some buns. She sold 12 buns. How many buns are left? => open
+
+event lose
+slot who holder
+slot goods goods
+stock who goods - own
+read Nina had 40 beads. She lost 6 beads. How many beads does she have left? => 34
+twin Nina had 40 beads. Ben lost 6 beads. How many beads does Nina have? => 40
+refuse Carla has 6 balloons. She loses 9 balloons. How many balloons does she have left? => clash
+
+event use
+slot who holder
+slot goods goods
+slot from holder
+stock who goods - any
+read There are 24 biscuits in the tin. Papa eats 8 biscuits. How many biscuits are left? => 16
+twin There are 24 biscuits in the tin. Papa eats 8 biscuits. How many biscuits did Papa eat? => 8
+refuse Tom has 12 plums. Ann has 9 plums. Ben eats 4 plums. How many plums are left? => open
+
+event take
+slot who holder
+slot goods goods
+slot from holder
+stock from goods - any
+stock who goods + own
+read Felix had 27 nuts. A squirrel stole 11 nuts from Felix. How many nuts does Felix have? => 16
+twin Felix had 27 nuts. A squirrel stole 11 nuts from Felix. How many nuts did the squirrel steal? => 11
+refuse Felix had some nuts. A squirrel stole 11 nuts from Felix. How many nuts does Felix have? => open
+
+event move
+slot who holder
+slot goods goods
+slot to holder
+stock who goods - own
+stock to goods + own
+read David has 13 fish. He gives 4 fish to Ella. How many fish does David have now? => 9
+read Omar has 19 stickers. His cousin gives him 12 stickers. How many stickers does Omar have now? => 31
+twin Omar has 19 stickers. He gives his cousin 12 stickers. How many stickers does Omar have now? => 7
+refuse Peter gave Paul 5 euros. How much does Paul have now? => open
+
+event leave
+slot goods goods
+slot from holder
+stock from goods - any
+read There are 52 birds in a tree. 20 birds fly away. How many birds are in the tree now? => 32
+twin There are 52 birds in a tree. 20 birds fly away. How many birds flew away? => 20
+refuse There were 18 birds on the wire. Some flew away. How many are left? => open
+
+event arrive
+slot goods goods
+slot to holder
+stock to goods + any
+read There are 5 cars in the yard. 3 cars arrive. How many cars are in the yard now? => 8
+twin There are 5 cars in the yard. 3 cars arrive. How many cars arrived? => 3
+refuse 3 cars arrive. How many cars are in the yard now? => open
+
+event spend
+slot who holder
+slot goods money
+slot to holder
+stock who goods - own
+read Mr Berg has 50 euros. He spends 32 euros. How much money does he have left? => 18 euros
+twin Mr Berg has 50 euros. He spends 32 euros. How much money did he spend? => 32 euros
+refuse Mr Berg spends 32 euros. How much money does he have left? => open
+
+event earn
+slot who holder
+slot goods money
+slot from holder
+stock who goods + own
+read Pia has 50 euros. She earns 32 euros. How much money does she have now? => 82 euros
+twin Pia has 50 euros. She earns 32 euros. How much money did she earn? => 32 euros
+refuse Pia earns 32 euros. How much money does she have now? => open

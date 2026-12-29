@@ -1,0 +1,36 @@
+# Buying and selling. A price that is not told with the event is the price of the thing.
+
+event buy
+slot who holder
+slot goods goods
+slot price money
+slot bill money
+slot from holder
+rule bill = price * goods
+stock who goods + own
+stock who bill - own
+read A cinema ticket costs 9 dollars. Mr Hill buys 4 tickets. How much does he pay? => 36 dollars
+read Ann has 20 euros. She buys 3 mugs for 4 euros each. How much money does she have left? => 8 euros
+twin Ann has 20 euros. She buys 3 mugs for 12 euros. How much money does she have left? => 8 euros
+refuse Tim buys 4 bars of chocolate and pays with a 10 euro note. How much change does he get? => open
+
+event sell
+slot who holder
+slot goods goods
+slot price money
+slot bill money
+slot to holder
+rule bill = price * goods
+stock who goods - own
+stock who bill + own
+read Henry had 8 kites. He sold 3 kites for 6 dollars each. How much money did he get? => 18 dollars
+twin Henry had 8 kites. He sold 3 kites for 6 dollars each. How many kites does he have left? => 5
+refuse Henry had 8 kites. He sold 3 kites. How much money did he get? => open
+
+event tender
+slot who holder
+slot hand money
+rule hand = bill + change
+read A cinema ticket costs 9 dollars. Mr Hill buys 4 and pays with a 50 dollar note. How much change does he get? => 14 dollars
+twin A cinema ticket costs 9 dollars. Mr Hill buys 4 and has a 50 dollar note. How much does he pay? => 36 dollars
+refuse A cinema ticket costs 9 dollars. Mr Hill buys 4 and pays with a 20 dollar note. How much change does he get? => clash

@@ -1,0 +1,8 @@
+person/people | noun | whole
+human, passenger, guest, visitor, customer, member, player, friend, neighbour, neighbor, worker, painter, employee, colleague, tourist, hiker, runner, swimmer, driver, teacher, farmer, baker, doctor, nurse, cook, chef, gardener, carpenter, florist, tailor, librarian, builder, student, pupil, schoolchild/schoolchildren, adult, grown-up, teenager, camper, scout, volunteer, singer, dancer, musician, cyclist, jogger, reader, cousin, twin, parent, child/children, kid, baby, toddler, picker, rower, patient, shopkeeper, plumber, mechanic, potter, beekeeper, caretaker, principal, artist, writer, secretary, captain, resident, inhabitant, spectator, fan, seller, tea seller, stranger, class mate, classmate, teammate, trainer, coach | noun | is person
+boy, man/men, father, brother, son, uncle, grandfather, grandson, nephew, husband, waiter, postman/postmen, dad, king, prince, fisherman/fishermen | noun | is person, he
+girl, woman/women, mother, sister, daughter, aunt, grandmother, granddaughter, niece, wife, waitress, mum, queen, princess, lady | noun | is person, she
+boy | noun | is child, is pupil, is student, pair girl
+girl | noun | is child, is pupil, is student, pair boy
+pupil, schoolchild/schoolchildren | noun | is child
+family, team, class, group, choir, club, couple, crew, school, band, crowd, company, orchestra, gang | noun | group

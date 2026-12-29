@@ -1,0 +1,58 @@
+# of: what it measures; less: a small one; not: the opposite state
+long | adj | of length
+short | adj | of length, less
+tall, high | adj | of height
+low | adj | of height, less
+wide, broad | adj | of width
+narrow | adj | of width, less
+deep | adj | of depth
+thick | adj | of thickness
+old | adj | of age
+young | adj | of age, less
+heavy | adj | of weight
+light | adj | of weight, less
+fast, quick | adj | of speed
+slow | adj | of speed, less
+warm, hot | adj | of temp
+cold, cool | adj | of temp, less
+far | adj | of distance
+near, close | adj | of distance, less
+expensive, dear | adj | of price
+cheap | adj | of price, less
+large, big | adj | of size
+small, little | adj | of size, less
+broken | adj | not whole, state
+whole, intact | adj | not broken, state
+empty | adj | not full, state
+full | adj | not empty, state
+taken, occupied | adj | not free, state
+free | adj | not taken, state
+ripe | adj | not unripe, state
+unripe | adj | not ripe, state
+open | adj | not closed, state
+closed, shut | adj | not open, state
+rotten, bad, mouldy | adj | not good, state
+good, fine, fresh | adj | not rotten, state
+present | adj | not absent, state
+absent, ill, sick | adj | not present, state
+wrong, incorrect | adj | not right, state
+right, correct | adj | not wrong, state
+red, blue, green, yellow, white, black, brown, grey, gray, pink, purple, golden, silver, wooden, round, square, loose, ready, sweet, sour, wet, dry, dirty, clean, average, boiled, plastic, second-hand, french, italian, happy, hungry, tired | adj | state
+new, equal, same, identical, single, extra, different, real, special, favourite, own, available, necessary, regular, normal, more, further, full-sized, equal-sized, whole, hungry, thirsty, lovely, beautiful, little, small-sized | adj | plain
+# what is measured by which name
+length | quantity | len
+height | quantity | len
+width | quantity | len
+depth | quantity | len
+thickness | quantity | len
+distance | quantity | len
+age | quantity | year
+weight | quantity | mass
+speed | quantity | len*time^-1
+temp | quantity | temp
+price | quantity | money
+capacity | quantity | vol
+duration | quantity | time
+ready, done, finished, over, complete | adj | state, end
+steady, constant, combined, straight | adj | plain
+born | adj | state, birth

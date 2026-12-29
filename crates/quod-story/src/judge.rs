@@ -1,0 +1,183 @@
+//! Whether a world answers its question: everything fixed, nothing against the equations, whole things whole, and no number
+//! without a place.
+use crate::lex::int;
+use crate::say;
+use crate::solve::{solve, Poly, Solved, Used, Whole};
+use crate::words::dim;
+use crate::world::*;
+use quod_num::Rat;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Found { pub text: Vec<String>, pub values: Vec<Rat>, pub steps: Vec<String>, pub assumed: Vec<String>, pub loose: Vec<String> }
+#[derive(Clone, Debug, PartialEq)]
+pub enum Verdict { Fixed(Found), Open(String), Clash(String) }
+
+/// Boxes and shares come out even, unless the question speaks of whole ones or of what is left
+fn settle(w: &mut World) {
+    for p in w.packs.clone() {
+        if p.up || p.count_known && p.per_known { continue }
+        let ask = p.rest_asked || w.down;
+        let (q, known) = if p.per_known { (&p.count, &p.per) } else { (&p.per, &p.count) };
+        let single = q.p.vars().len() == 1 && q.p == Poly::var(q.p.vars()[0]);
+        let round = |up| Whole { q: q.p.vars()[0], a: p.total.p.clone(), b: known.p.clone(), up };
+        if single && ask && q.dims.is_empty() { w.wholes.push(round(false)) }
+        else if single && w.up && p.per_known { w.wholes.push(round(true)); for v in p.rest.p.vars() { w.vars[v].signed = true } }
+        else { w.eqs.push(Eq { p: p.rest.p.clone(), from: From::Rule }) }
+    }
+}
+fn check(w: &World, s: &Solved) -> Option<String> {
+    let bad = |v: &Rat, whole: bool, signed: bool, name: &str| {
+        if v.is_neg() && !signed { return Some(format!("{name} would be {}, less than nothing", say::number(v))) }
+        if whole && !v.is_int() { return Some(format!("{name} would be {}, and that is no whole number", say::number(v))) }
+        None
+    };
+    for (i, (v, _)) in &s.known {
+        let x = &w.vars[*i];
+        let free = x.signed || x.dims == dim("temp") || x.dims == dim("clock");
+        if let Some(b) = bad(v, x.whole, free, &x.name) { return Some(b) }
+    }
+    for l in &w.lines {
+        for v in &l.lv {
+            let Some((r, _)) = s.value(&v.p) else { continue };
+            let whole = v.dims.is_empty() && matches!(l.key, Key::Stock { .. });
+            let what = match &l.key { Key::Stock { kind, .. } => format!("the number of {}", crate::refer::show(kind, true)), Key::Attr { what, .. } => what.clone(), Key::Price { .. } => "the price".into() };
+            if let Some(b) = bad(&r, whole, v.dims == dim("temp"), &what) { return Some(b) }
+        }
+    }
+    None
+}
+/// Where a quantity stands: its kind, whose it is, and in which event
+fn places(w: &World, v: usize) -> Vec<(Kind, Vec<usize>, String)> {
+    let mut r = vec![];
+    let has = |x: &Val| x.p.vars().contains(&v);
+    for l in &w.lines {
+        if !l.lv.iter().any(has) { continue }
+        match &l.key {
+            Key::Stock { who, kind } => r.push((kind.clone(), who.iter().copied().collect(), String::new())),
+            Key::Attr { of, what } => r.push((Kind { noun: what.clone(), marks: vec![] }, vec![*of], "be".into())),
+            Key::Price { kind, .. } => r.push((Kind { noun: "money".into(), marks: kind.marks.clone() }, vec![], "price".into())),
+        }
+    }
+    for f in &w.flows { for s in f.slots.iter().filter(|s| has(&s.1)) { r.push((s.2.clone(), f.who.clone(), f.verb.clone())) } }
+    for x in w.spans.iter().filter(|x| x.start.iter().chain(&x.end).chain(&x.dur).any(has)) { r.push((Kind { noun: x.noun.clone(), marks: vec![] }, vec![], "last".into())) }
+    for x in w.rates.iter().filter(|x| has(&x.val)) { r.push((x.of.clone(), vec![], "rate".into())); r.push((x.per.clone(), vec![], "rate".into())) }
+    for x in w.wants.iter().filter(|x| has(&x.2)) { r.push((x.1.clone(), x.0.clone(), "need".into())) }
+    r
+}
+/// A number that was told and not used needs a reason: it is of another kind, belongs to another person, or to another day.
+/// Without one the story was not understood
+fn stray(w: &World, p: &Poly, used: &[(Kind, Vec<usize>, String)], used_vars: &[usize], after: bool) -> bool {
+    let (who, verb, first) = &w.quest;
+    let b = crate::words::book();
+    let near = |a: &str, n: &str| !a.is_empty() && !n.is_empty() && (b.is_a(a, n) || b.is_a(n, a));
+    let state = ["be", "have", "stay", "remain", "stand", "own", "keep"].contains(&verb.as_str());
+    let all: Vec<_> = p.vars().into_iter().flat_map(|v| places(w, v)).collect();
+    // Only what is told of a thing that has a part in the answer can matter for it
+    let linked = |x: &(Kind, Vec<usize>, String)| used.iter().any(|u| near(&u.0.noun, &x.0.noun)) || w.asks.iter().any(|a| near(&a.noun, &x.0.noun));
+    // Packed in bags, and the bags sold: the same thing under two names
+    let linked = |x: &(Kind, Vec<usize>, String)| linked(x) || x.0.noun.is_empty() || w.rates.iter().any(|r| near(&r.of.noun, &x.0.noun) && used.iter().any(|u| near(&u.0.noun, &r.per.noun)))
+        // The same person does the same again
+        || !x.2.is_empty() && w.flows.iter().any(|f| f.verb == x.2) && (used.iter().any(|u| u.2 == x.2 && u.1 == x.1) || x.2 == *verb && x.1.iter().any(|i| who.contains(i))) && p.0.get(&vec![]).is_none_or(|c| !c.abs().is_one());
+    // One amount of an event is used, and the others go with it
+    let along = p.vars().iter().any(|v| w.flows.iter().any(|f| f.slots.len() > 1 && f.slots.iter().any(|s| s.1.p.vars().contains(v)) && f.slots.iter().any(|s| s.1.p.vars().iter().any(|v| used_vars.contains(v)))));
+    if along { return false }
+    // "12 of the 30 pupils": who asks for the 12 needs no 30; and of a film that ends at 8 how long it lasts is one more thing
+    if w.parts.iter().any(|x| p.vars().iter().any(|v| x.all.p.vars().contains(v)) && x.val.p.vars().iter().any(|v| used_vars.contains(v))) { return false }
+    if !all.is_empty() && all.iter().all(|x| x.2 == "last") && used.iter().any(|u| u.2 == "last") && w.asks.iter().all(|a| a.form == Form::Clock || w.spans.iter().any(|s| s.dur.as_ref() == Some(&a.val))) { return false }
+    let marked = |x: &(Kind, Vec<usize>, String)| !x.0.marks.is_empty() && used.iter().all(|u| !near(&u.0.noun, &x.0.noun) || !u.0.marks.is_empty() && u.0.marks != x.0.marks);
+    let other = |x: &(Kind, Vec<usize>, String)| !who.is_empty() && !x.1.is_empty() && !x.1.iter().any(|i| who.contains(i));
+    let event = |x: &(Kind, Vec<usize>, String)| !state && !x.2.is_empty() && x.2 != "rate" && x.2 != *verb && used.iter().all(|u| u.2 != x.2) && w.flows.iter().any(|f| f.verb == *verb);
+    // What was there before is no part of "how many did he sell"
+    let before = |x: &(Kind, Vec<usize>, String)| !state && x.2.is_empty() && used.iter().any(|u| !u.2.is_empty() && u.2 != "rate" && u.2 != "price" && near(&u.0.noun, &x.0.noun));
+    // "Each book has 200 pages", and no word of pages elsewhere
+    let rate = |x: &(Kind, Vec<usize>, String)| x.2 == "rate" && !(w.asked_now && w.asks.iter().any(|a| near(&a.noun, &x.0.noun))) && w.rates.iter().any(|r| r.per == x.0 && !r.of.noun.is_empty() && !w.asks.iter().any(|a| near(&a.noun, &r.of.noun)) && !used.iter().any(|u| near(&u.0.noun, &r.of.noun)) && !w.lines.iter().any(|l| matches!(&l.key, Key::Stock { kind, .. } if near(&kind.noun, &r.of.noun))) && !w.flows.iter().any(|f| f.slots.iter().any(|s| near(&s.2.noun, &r.of.noun))));
+    if *first {
+        // What came after the amount that was told is no part of the beginning; an amount told now, and something that was before it, is
+        let flow = w.flows.iter().filter(|f| f.slots.iter().any(|s| s.1.p.vars().iter().any(|v| p.vars().contains(v)))).any(|f| !f.tags.is_empty());
+        let now = w.lines.iter().any(|l| !l.past && l.lv.iter().any(|v| v.p.vars().iter().any(|v| used_vars.contains(v))));
+        return after || flow && now && all.iter().any(|x| x.1.iter().any(|i| who.contains(i)));
+    }
+    all.is_empty() || all.iter().any(linked) && !all.iter().any(|x| marked(x) || other(x) || event(x) || before(x) || rate(x))
+}
+fn text(w: &World, a: &Ask, r: &Rat) -> Option<String> {
+    Some(match &a.form {
+        Form::Percent => format!("{} percent", say::number(&(r * &int(100)))),
+        Form::Fraction => r.to_string(),
+        Form::Clock => { if !r.is_int() { return None } say::clock(r.to_i64()?, true) }
+        Form::Mean if a.val.dims.is_empty() && !a.noun.is_empty() => format!("{} {}", say::number(r), crate::refer::show(&Kind { noun: a.noun.clone(), marks: vec![] }, !r.is_one())),
+        Form::Age => say::amount(r, &a.val.dims, None, ""),
+        _ => {
+            let seen = w.units.iter().filter(|u| u.dims == a.val.dims && !u.dims.contains_key("money") && !u.dims.contains_key("time")).max_by(|a, b| a.size.cmp(&b.size));
+            let small = w.units.iter().filter(|u| u.dims == a.val.dims && !u.dims.contains_key("money") && !u.dims.contains_key("time")).find(|u| (r / &u.size).is_int());
+            // A way at so many km/h is told in km; 0.3 m of a ribbon of 180 cm in cm
+            let way = (a.val.dims == dim("len") && small.is_none()).then(|| w.units.iter().any(|u| u.name == "km/h")).filter(|x| *x).and_then(|_| crate::words::book().unit("km").first());
+            let u = a.unit.as_ref().or(small).or(way).or(seen);
+            let n = say::amount(r, &a.val.dims, u, &w.money);
+            let k = Kind { noun: a.noun.clone(), marks: vec![] };
+            if a.val.dims.is_empty() && !a.noun.is_empty() { format!("{n} {}", crate::refer::show(&k, !r.is_one())) } else { n }
+        }
+    })
+}
+pub fn judge(world: &World) -> Verdict {
+    let mut w = world.clone();
+    settle(&mut w);
+    let polys: Vec<Poly> = w.eqs.iter().map(|e| e.p.clone()).collect();
+    if polys.len() > crate::solve::MOST { return Verdict::Open("this story is too long".into()) }
+    let s = match solve(&polys, &w.wholes) {
+        Ok(s) => s,
+        Err(used) => return Verdict::Clash(format!("the numbers contradict each other: {}", say::steps(&w, used).join("; "))),
+    };
+    if let Some(b) = check(&w, &s) { return Verdict::Clash(b) }
+    let mut found = Found { text: vec![], values: vec![], steps: vec![], assumed: vec![], loose: vec![] };
+    let mut used: Used = 0;
+    if w.asks.is_empty() { return Verdict::Open("nothing is asked".into()) }
+    for a in &w.asks {
+        if let Form::Which(all, least) = &a.form {
+            let mut v = vec![];
+            for (n, x) in all { let Some((r, u)) = s.value(&x.p) else { return Verdict::Open(format!("how large {n} is was not said")) }; used |= u; v.push((r, n.clone())) }
+            v.sort();
+            if !least { v.reverse() }
+            if v[0].0 == v[1].0 { return Verdict::Clash("two of them are equal".into()) }
+            found.text.push(v[0].1.clone());
+            found.values.push(v[0].0.clone());
+            continue;
+        }
+        let Some((r, u)) = s.value(&a.val.p) else {
+            let (left, _) = s.reduce(&a.val.p);
+            let what = left.vars().iter().map(|v| w.vars[*v].name.clone()).filter(|n| n != ASKED).collect::<Vec<_>>().join(", ");
+            return Verdict::Open(if what.is_empty() { "the story does not say enough for this".into() } else { format!("the story does not say this: {what}") });
+        };
+        used |= u;
+        if a.val.dims.is_empty() && a.form == Form::Number && !a.noun.is_empty() && !r.is_int() { return Verdict::Clash(format!("the answer would be {}, and that is no whole number", say::number(&r))) }
+        if r.is_neg() && a.val.dims != dim("temp") && a.form != Form::Clock { return Verdict::Clash("the answer would be less than nothing".into()) }
+        // Who needs 4.8 days has begun the fifth: which of the two is wanted is not said
+        if a.unit.as_ref().is_some_and(|u| ["day", "week", "month"].contains(&u.name.as_str()) && !(&r / &u.size).is_int()) { return Verdict::Open("that ends in the middle of a day, and whether this day counts was not said".into()) }
+        let Some(t) = text(&w, a, &r) else { return Verdict::Clash("this is no time of day".into()) };
+        found.text.push(t);
+        found.values.push(r);
+    }
+    let mut in_use: Vec<usize> = w.eqs.iter().enumerate().filter(|(i, _)| used >> i & 1 == 1).flat_map(|(_, e)| e.p.vars()).collect();
+    in_use.sort_unstable();
+    in_use.dedup();
+    let mut places_used: Vec<_> = in_use.iter().flat_map(|v| places(&w, *v)).collect();
+    for f in w.flows.iter().filter(|f| f.slots.iter().any(|s| s.1.p.vars().iter().any(|v| in_use.contains(v)))) { places_used.extend(f.slots.iter().map(|s| (s.2.clone(), f.who.clone(), f.verb.clone()))) }
+    // Told later than this, or the same amount once more
+    let after = |i: usize| w.eqs.iter().enumerate().any(|(k, e)| used >> k & 1 == 1 && matches!((&e.from, &w.eqs[i].from), (From::Said(a), From::Said(b)) if a > b));
+    let again = |p: &Poly| !p.vars().iter().any(|v| places(&w, *v).iter().any(|x| w.flows.iter().any(|f| f.verb == x.2) && places_used.iter().any(|u| u.2 == x.2))) && matches!(p.vars().as_slice(), [v] if !w.vars[*v].dims.is_empty()) && p.0.get(&vec![]).is_some_and(|c| w.eqs.iter().enumerate().any(|(k, e)| used >> k & 1 == 1 && e.p.0.values().any(|x| x.abs() == c.abs())));
+    for (i, e) in w.eqs.iter().enumerate() {
+        let inside = used >> i & 1 == 1;
+        match &e.from {
+            From::Assumed(a) if inside && !found.assumed.contains(a) => found.assumed.push(a.clone()),
+            From::Said(_) if !inside => {
+                let n = say::steps(&w, 1 << i).join("");
+                if n.is_empty() || n.contains(ASKED) { continue }
+                if stray(&w, &e.p, &places_used, &in_use, after(i)) && !again(&e.p) { return Verdict::Open(format!("this was told and has no part in the answer: {n}")) }
+                found.loose.push(n)
+            }
+            _ => {}
+        }
+    }
+    found.steps = say::steps(&w, used);
+    for x in &w.wholes { if w.asks.iter().any(|a| a.form == Form::Number) { let n = &w.vars[x.q].name; found.steps.push(format!("only whole ones count{}", if x.up { format!(", and enough of them ({n})") } else { format!(" ({n})") })) } }
+    Verdict::Fixed(found)
+}

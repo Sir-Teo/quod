@@ -1,0 +1,63 @@
+# Things that are told apart from their kind: what they are, their parts, what they are like
+animal, pet | noun | whole
+cow, sheep/sheep, goat, horse, pig, dog, cat, rabbit, donkey, lion, tiger, elephant, mouse/mice, cat, hamster, fox, wolf/wolves, monkey, zebra, giraffe, camel, bear, turtle, lamb, foal, calf/calves, puppy, kitten, deer/deer, pony | noun | is animal, legs 4
+hen, chicken, duck, goose/geese, bird, parrot, chick, turkey, penguin, ostrich, pigeon, swan, owl, canary, sparrow | noun | is animal, legs 2
+pigeon, sparrow, swan, owl, canary, duck, goose/geese, parrot | noun | is bird
+spider | noun | is animal, legs 8
+beetle, ant, bee, butterfly, ladybird, fly, insect | noun | is animal, legs 6
+squirrel, heron, snail, fish/fish, whale, dolphin, shark, slug, snake, worm, frog | noun | is animal
+trout/trout, perch/perch, salmon/salmon, goldfish/goldfish, guppy | noun | is fish
+car, lorry, truck, van, taxi | noun | is vehicle, wheels 4
+bike, bicycle, motorbike, scooter | noun | is vehicle, wheels 2
+tricycle | noun | is vehicle, wheels 3
+bus, coach, tram, train, boat, ship, ferry | noun | is vehicle
+vehicle | noun | whole
+fruit/fruit fruits | noun | whole
+apple, pear, plum, orange, banana, peach, lemon, melon, kiwi, mango, apricot | noun | is fruit
+strawberry, cherry, raspberry, blueberry, grape | noun | is fruit
+vegetable | noun | whole
+carrot, onion, tomato/tomatoes, potato/potatoes, cucumber, pepper, cabbage, pumpkin | noun | is vegetable
+flower | noun | whole
+rose, tulip, daisy, lily, daffodil, sunflower, carnation | noun | is flower
+tree, chair, house, leaf/leaves, loaf/loaves, shelf/shelves, knife/knives, half/halves, glass, box, dish, watch, brush, bench, bus, match, sandwich, photo/photos, piano/pianos, dress, bunch, batch, branch, class, page, plate, cup, wheel, leg | noun | thing
+toy | noun | whole
+doll, teddy, ball, kite, puzzle, marble | noun | is toy
+coin | noun | whole
+note | noun | thing
+bread, flour, sugar, water, milk, juice, rice, butter, tea, coffee, lemonade, paint, sand, gravel, cloth, fabric, wool, wire, rope, ribbon, wood, oil, petrol, fuel, honey, jam, cheese, meat, salt, soup, syrup, vinegar, cocoa, fat, yoghurt, food, soil, cement, stock, squash, grass, corn, wheat, hay, chocolate, string, wine, apple juice, orange juice, dough, fertiliser, compost, stone, cake, pizza, pie, fence, land, ice cream, fish, cotton, tape, garden hose, beef, washing powder, dog food, cat food | noun | mass
+work, homework, breakfast, lunch, dinner, supper, fun, rain, snow, sunshine, school, town, bed, sale, holiday, tax, change, interest, pay, age, height, length, width, weight | noun | bare
+money, cash, pocket money | noun | mass, money
+pair | noun | thing
+round, jelly/jellies, belly/bellies, family | noun | thing
+bill, total, cost, sum, amount | noun | total
+price | noun | price
+fare, fee, rent | noun | price
+speed | noun | attr speed
+temperature | noun | attr temp
+height | noun | attr height
+length | noun | attr length
+width | noun | attr width
+depth | noun | attr depth
+weight | noun | attr weight
+age | noun | attr age
+capacity | noun | attr capacity
+distance | noun | attr distance
+discount, reduction, saving | noun | cut
+profit | noun | profit
+change | noun | change
+average, mean | noun | mean
+box, bag, crate, basket, pack, packet, carton, bottle, jar, tin, can, tub, bucket, sack, shelf, album, tray, bowl, vase, case, sheet, strip, roll, bunch, bouquet, bundle, pile, row, team, table, page, rack, drawer, jug, tank, barrel, pot, glass, cup, mug, plate, lift, bus, van, taxi, boat, coach, ferry, tent, pond, garden, field, tree, room, house, car park, classroom, shed, barn, farm, nest, fridge, freezer, pocket, purse, wallet, chest, folder, envelope, truck, lorry, train, minibus, carriage, dozen, group, class, cage, aquarium, hall, cinema, theatre, parcel, book, notebook, pen case, school, library, shop, piggy bank, bus stop, bunch, plane, cart, trolley, block, floor, necklace, bracelet, chain, garland, bin, stall, cake, pizza, pie, carton, tube, stack, hive, set, bank account, account, savings account, jar | noun | holds
+piece, slice, part, portion, length, share | noun | piece
+lesson, film, movie, concert, match, party, meeting, journey, trip, ride, flight, show, game, class, play, programme, training, practice, rehearsal, exam, test, walk, drive, crossing, course, race, break, session, performance, lecture, race, swim, shift, visit, picnic, bus ride, train ride, football training, school | noun | event
+monday, tuesday, wednesday, thursday, friday, saturday, sunday, january, february, march, april, may, june, july, august, september, october, november, december, weekend, morning, afternoon, lunchtime, christmas, easter, spring, summer, autumn, winter, birthday, season | noun | when, bare
+start, beginning, end | noun | when
+journey, trip, ride, drive, flight, crossing, walk, bus ride, train ride | noun | event, journey
+day, week, month, year, hour, night, minute | noun | when
+yard, flat, shop, foot/feet, screen, seat, bus line | noun | thing
+evening | noun | when, bare, late
+tax, vat, tip, interest, service charge, sales tax | noun | extra
+red, blue, green, yellow, white, black, orange, purple, pink, brown | noun | mass
+cocoa, nitrogen, sand, salt, alcohol, sugar, protein, water, gravel, cleaner, syrup, concentrate, almond, resin, hardener, fruit juice, lemon juice, mash, clay, chalk, lime, iron, copper, tin, zinc, gold, silver, bronze | noun | mass
+cookie, pie, movie, smoothie, brownie, scarf/scarves, die/dice, thief/thieves, wife/wives, ox/oxen, louse/lice, cactus/cacti, radish, dish, hero/heroes, echo/echoes, mosquito/mosquitoes | noun | thing
+present, seed, sweet, t-shirt, sweatshirt, weed, bead, bed, shed, reed | noun | thing
+robot, card, sticker, stamp, ticket, token, badge, medal, button, string, cable, plank, board, brick, tile, stone, rock, shell, stick, bush, bulb, plant, candle, battery/batteries, torch, clock, mirror, picture, painting, poster, book, notebook, magazine, newspaper, comic, letter, envelope, parcel, postcard, poem, song, pen, pencil, crayon, marker, eraser, ruler, folder, pin, needle, nail, screw, bolt, hammer, spade, shirt, skirt, sweater, jacket, coat, hat, cap, glove, sock, shoe, boot, belt, tie, backpack, wallet, umbrella, ring, necklace, bracelet, earring, egg, cake, biscuit, tart, muffin, doughnut, pancake, waffle, bun, pretzel, pizza, burger, sausage, chocolate, lollipop, cracker, magnet, feather, pebble, key, lock, balloon, lantern, flag, sign, banner, costume, mask, cube, chip, spoon, fork, straw, lid, cork, pill, tablet, post, pole, pipe, window, door, tent, wagon, plane, helicopter, canoe, tractor, tyre, prize, question, answer, mistake, exercise, problem | noun | thing
