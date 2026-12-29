@@ -74,7 +74,7 @@ cost of a 12 x 10 ft carpet at $3 per square foot	GroundCost[{Quantity[12, "ft"]
 how many tiles for 12 m^2 with 30x30 cm tiles	TilesNeeded[Quantity[12, "m^2"], {Quantity[30, "cm"], Quantity[30, "cm"]}]	
 how many 60 x 60 cm tiles for 3 x 4 m	TilesNeeded[{Quantity[3, "m"], Quantity[4, "m"]}, {Quantity[60, "cm"], Quantity[60, "cm"]}]	Laid from one corner
 tiles for 12 m^2 with 30x30 cm tiles with 15% waste	TilesNeeded[Quantity[12, "m^2"], {Quantity[30, "cm"], Quantity[30, "cm"]}, Waste -> 3/20]	
-tiles 60x60 cm for 20 m2 plus 10%	TilesNeeded[Quantity[20, "m^2"], {Quantity[60, "cm"], Quantity[60, "cm"]}]	
+tiles 60x60 cm for 20 m2 plus 10%	TilesNeeded[Quantity[20, "m^2"], {Quantity[60, "cm"], Quantity[60, "cm"]}, Waste -> 1/10]	
 how much laminate for a 4 x 5 m room	FlooringNeeded[{Quantity[4, "m"], Quantity[5, "m"]}, "none"]	
 how many packs of laminate for 20 m^2 with 2.22 m^2 per pack	FlooringPacks[Quantity[20, "m^2"], Quantity[111/50, "m^2"]]	
 carpet for 4 x 5 m	CarpetNeeded[{Quantity[4, "m"], Quantity[5, "m"]}]	

@@ -21,6 +21,8 @@ const LEVEL: &str = "is are was has have had holds hold contains contain measure
 /// Words that say nothing where one rate is all that there is
 const FILL: &str = "a an the is are was were be been do does did will would can could must should shall may it he she they we i you one this that these those them her him us me my your his their its our there here in for of to at on by with and per every each then now if so when from until \
     altogether total same rate speed pace way distance time trip journey route route's distances money amount price long far much many approximately please exactly about only constant steady steadily constantly average normally usually always";
+/// Ten eggs boil as long as five, and between three strokes there are only two waits: no rate
+const NO_RATE: &str = "boil boils boiled boiling fry fries fried steam steams steamed dry dries dried hatch hatches hatched soak soaks soaked strike strikes struck chime chimes chimed toll tolls tolled ring rings rang flash flashes flashed";
 /// What is bought or laid by its length. Of anything else a length is its size: a 30 cm cake is no length of cake, and needs more
 /// than one and a half times what a 20 cm cake needs
 pub(crate) const LONG: &str = "rope ribbon cable wire cloth fabric pipe string yarn wood thread tape road path track fence fencing wall hedge street trail trench tunnel line hose border curtain carpet timber plank gutter rail chain";
@@ -243,6 +245,8 @@ impl Heard {
                 let v = l.map(|k| left[k].clone()).or(m.map(|k| mid[k].clone()));
                 let link = mid.iter().any(|w| matches!(&**w, "in" | "for" | "per" | "every" | "each" | "at" | "on" | "with" | "within" | "over" | "=" | "from" | "worth"));
                 // "15 euros a month" has nothing between the two
+                // "A clock strikes 3 times in 6 seconds": from the first to the last there are two waits, and a verb that nobody knows may be such a one
+                if v.is_none() && !left.is_empty() && amount(i).is_some_and(|a| a.kind == Kind::Thing("time".into())) { return None }
                 if v.is_none() && !link && !(mid.is_empty() && c[j - 1].amount().is_some()) || v.is_none() && !left.is_empty() && !link { return None }
                 let who: Vec<&str> = left[..l.unwrap_or(left.len())].iter().map(String::as_str).collect();
                 // "a pack of 6 eggs costs 2.10", "it needs about 3 litres": behind the verb only words that say nothing
@@ -556,6 +560,7 @@ pub fn unbegun(t: &str) -> Option<String> {
 fn story(t: &str) -> Option<Said> {
     if t.len() > 400 || t.contains(['=', '[', '{', '^']) || !t.contains(|c: char| c.is_ascii_digit()) { return None }
     let t = digits(t);
+    if t.to_lowercase().split(|c: char| !c.is_alphabetic()).any(|w| is(NO_RATE, w)) { return None }
     let (told, q) = split(&t)?;
     if told.is_empty() || told.len() > 4 { return None }
     let coins = money(&t.to_lowercase());

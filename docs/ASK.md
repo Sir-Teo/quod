@@ -184,18 +184,24 @@ A grade is about the arithmetic and says nothing about the reading. So `quod_ask
 
 1. `lex.rs` finds the numbers, units and words.
 2. `parse.rs` makes a fact of every number: what it counts, per what, whose it is, with which verb it stands, whether that verb adds or takes away. The question becomes the unit that is wanted and the words it speaks of.
-3. `solve.rs`, `special.rs` and `common.rs` hold ways of working: a product of rates, a sum of changes, the way to a goal, two that work together. All of them are tried.
+3. `settle.rs` brings a number to what it changes before anything is multiplied: 20 dollars off belong to the price of one jacket and not to the sum for three or to the note it is paid with, "2 dollars less for children" is a price of its own, and two boxes that are sold take their pencils with them. If the story does not say which price or whose boxes, it ends there.
+4. `solve.rs`, `special.rs` and `common.rs` hold ways of working: a product of rates, a sum of changes, the way to a goal, two that work together. All of them are tried.
 
 An answer may be refused, but not be wrong with confidence. So a result counts only if
 
 - the units end in what was asked for,
 - every number of the story has a say in it: with a slightly different number in its place another answer has to come out (`heeded`),
-- and so does every word that carries a step: where the same comes out without "the same again", "half", "more", "both sides" or "none on", the word was passed over and there is no answer (`STEPS`),
+- every word has its place as well (`account.rs`): a unit, a verb, a thing, a step, a time, a word that the way of working asks for, or one of a short list that says nothing for the sum, each with its reason. A name is told by where it stands, for a thing may be called anything; a word that says a step is taken out, and if the same comes out nobody listened to it. A word that no entry takes ends the story, and the page names it: "Tom finds 5 and mislays 3" answers that "mislays" was not understood,
 - two shares told one after the other are shares of what was there before the first of them, unless the rest is named or something came or went in between, and a pure product never answers what is left,
-- no two ways end in different numbers,
-- people, boxes and tickets come out whole, or it says how they were rounded.
+- no two ways end in different numbers: a story that can be read in two ways is refused, and both are named,
+- people, boxes and tickets come out whole, or it says how they were rounded; whoever buys gets whole packs and cans for his money,
+- who asks how many were eaten or sold gets those, and not what is left,
+- money goes the other way than the things: who buys pays, who sells or works is paid, and where nobody says which way it goes there is no answer,
+- a price or a share belongs to the number and the word that stand beside it, and who asks for one of several things, or for the reduction itself, does not get the sum or the new price.
 
-"The shop has 5 employees" in the middle of a story therefore ends it in a refusal, and so does "every second one is free". Sentences without a number are passed over only if they are known to change nothing. A new kind of story is best added as a fact that is read better, and as a new way only if none of the others can reach it. Ways that cannot be checked by changing a number are named in `read`.
+"The shop has 5 employees" in the middle of a story therefore ends it in a refusal, and so does "every second one is free". Sentences without a number are held to the same rule. A word that ordinary stories need is taught as an entry that says where it may stand, with a story as its example, and is called harmless only if it is. A new kind of story is best added as a fact that is read better, and as a new way only if none of the others can reach it. Ways that cannot be checked by changing a number are named in `read`.
+
+Two readers of stories have lists of their own, `rates.rs` and `late.rs`. What they make of a story, or of a statement with two numbers and a question after it, keeps its grade only if the wording has a place for every word or if the tally, which accounts for all of them, comes to the same number (`by_pattern` in `roles.rs`). Otherwise the page shows the result without a grade and says that a pattern read it.
 
 ## Tests
 

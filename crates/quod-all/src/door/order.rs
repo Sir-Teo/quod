@@ -26,6 +26,7 @@ pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Ask
         let (mut a, by) = open(s, &t, cx, brain);
         a.page.query = text.trim().into();
         a.page.reading.conventions.extend(note);
+        quod_ask::by_pattern(text, &t, &mut a.page);
         return (a, by);
     }
     if let Some(n) = crate::names::read(&s.kernel(), text) {
@@ -187,11 +188,13 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool
     // What would be read, but not as it is meant
     let turned = quod_ask::turned(text).map(|(q, n)| { let left = quod_ask::left(text, &q); (q, n.into_iter().chain(left).collect::<Vec<_>>()) });
     let (mut a, mut by) = first(s, turned.as_ref().map_or(text, |t| &t.0), cx, brain);
+    if let Some((q, _)) = &turned { quod_ask::by_pattern(text, q, &mut a.page) }
     // What was said in other words may itself be a thing that is said in other words
     if a.page.problem.as_ref().is_some_and(|p| unread(&p.message)) {
         if let Some((from, (q, more))) = turned.as_ref().and_then(|t| Some((&t.0, quod_ask::turned(&t.0)?))) {
             let mut x = first(s, &q, cx, brain);
             if x.0.page.problem.is_none() {
+                quod_ask::by_pattern(from, &q, &mut x.0.page);
                 more.into_iter().chain(quod_ask::left(from, &q)).for_each(|n| x.0.page.reading.conventions.push(n));
                 (a, by) = x;
             }
@@ -267,6 +270,7 @@ fn later(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> Option<
             return None;
         }
         x.0.page.query = text.trim().into();
+        quod_ask::by_pattern(text, &q, &mut x.0.page);
         let own = &mut x.0.page.reading.conventions;
         said.into_iter().chain(quod_ask::left(text, &q)).chain(turned.into_iter().flat_map(|(t, n)| { let left = quod_ask::left(&q, &t); n.into_iter().chain(left) })).for_each(|n| if !own.contains(&n) { own.push(n) });
         Some(x)
@@ -326,6 +330,8 @@ fn tried(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, near: bool
                 (Asked::done(page), By::Areas)
             }
             None if named || long || old.page.problem.is_none() => (if near { nearby(s, text, old, cx, brain) } else { old }, By::Before),
+            // Other words would leave out what it asks about, and answer what is open
+            None if old.page.problem.as_ref().is_some_and(|p| asks_back(&p.message)) => (old, By::Before),
             None => reworded(s, text, &ask, cx, brain).or_else(|| respelt(s, text, cx, brain)).or_else(|| old.page.problem.as_ref().filter(|p| unread(&p.message)).map(|_| page::nearly(&s.reader, &mut session(), text)).filter(answered).map(|p| (Asked::done(Page { query: text.trim().into(), ..with_files(s, &p, show(s, &p)) }), By::Areas))).unwrap_or_else(|| (if near { nearby(s, text, old, cx, brain) } else { old }, By::Before)),
         };
     };
@@ -366,6 +372,10 @@ fn tried(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, near: bool
 /// Does this only say that nobody understood the text? Any other reason is a better answer than a reading that nearly fits.
 fn unread(m: &str) -> bool {
     m.starts_with("The word") || m.starts_with("This was not understood") || ["is not a unit that is known", "can't make sense", "side by side", "looks like a unit", "I don't know what", "Some numbers come before", "The input ends", "Say how many degrees", "I don't know how to convert", "is a time of day: "].iter().any(|t| m.contains(t))
+}
+/// "How is this paid back?" was understood, and only the person who asked can say it.
+fn asks_back(m: &str) -> bool {
+    ["How ", "Is "].iter().any(|w| m.starts_with(w)) && m.split_inclusive(['?', '.']).next().is_some_and(|s| s.ends_with('?'))
 }
 /// Did the areas answer this, with more than the question itself?
 fn answered(p: &page::Page) -> bool {

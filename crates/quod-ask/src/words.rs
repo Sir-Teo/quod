@@ -419,6 +419,8 @@ fn slips(a: &[char], b: &[char]) -> usize {
 }
 /// Slips that are as close to another word as to the one that was meant.
 const USUAL: &[(&str, &str)] = &[("slove", "solve"), ("sovle", "solve"), ("teh", "the"), ("aera", "area"), ("raduis", "radius"), ("lenght", "length"), ("widht", "width"), ("heigth", "height"), ("squre", "square"), ("sqaure", "square"), ("capitol", "capital")];
+/// Words that compare, and no slips of "order" or "larger"
+const COMPARED: &str = "older younger taller shorter longer heavier lighter larger smaller bigger cheaper dearer faster slower higher lower deeper wider thicker thinner warmer colder hotter cooler";
 /// The one word that was probably meant: a single nearest word, one slip away (two in words of eight letters or more),
 /// with the same first letter unless the first two are swapped.
 pub fn meant(w: &str) -> Option<&'static str> {
@@ -426,7 +428,7 @@ pub fn meant(w: &str) -> Option<&'static str> {
     if let Some(u) = USUAL.iter().find(|u| u.0 == w.to_lowercase()) {
         return Some(u.1);
     }
-    if lo.len() < 4 || !lo.iter().all(|c| c.is_ascii_lowercase()) || known(w) {
+    if lo.len() < 4 || !lo.iter().all(|c| c.is_ascii_lowercase()) || known(w) || COMPARED.split(' ').any(|c| w.eq_ignore_ascii_case(c)) {
         return None;
     }
     let most = if lo.len() < 8 { 1 } else { 2 };

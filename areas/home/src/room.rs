@@ -118,7 +118,13 @@ pub fn tiles(cx: &mut Cx, a: &[Expr]) -> R {
     let all = &(&m2 / &one) * &waste(cx, &a[2], CUTTING)?;
     let n = count(cx, &all)?;
     cx.note("Counted by area: a joint of some millimetres makes it one tile in a hundred less, and many cuts along the edges make it more");
-    done(list(vec![rule("tiles", Expr::from(n)), rule("without waste", Expr::from(bare)), rule("area", area(cx, &m2, like(&a[0]))?)]))
+    let area = rule("area", area(cx, &m2, like(&a[0]))?);
+    // Who names no waste is told what fits, and what is commonly added stands beside it
+    if n == bare {
+        let more = count(cx, &(&(&m2 / &one) * &(&int(1) + &Rat::frac(1, 10))))?;
+        return done(list(vec![rule("tiles", Expr::from(bare)), rule("with 10 % more for cutting", Expr::from(more)), area]));
+    }
+    done(list(vec![rule("tiles", Expr::from(n)), rule("without waste", Expr::from(bare)), area]))
 }
 /// The tiles as they lie on a floor, from the corner: whole ones, and cut ones in another colour.
 pub fn tile_plot(cx: &mut Cx, a: &[Expr]) -> R {
