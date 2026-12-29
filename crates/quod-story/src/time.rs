@@ -333,7 +333,14 @@ impl Reader<'_> {
         self.assume(&rate.mul(d), &all, "Everybody works at the same speed all the time.")
     }
     /// How much one of them does in a minute
+    /// Four eggs in one pot are boiled as fast as one
+    fn at_once(&self, verb: &str) -> R<()> {
+        if self.w.asking && ["boil", "dry", "freeze", "soak", "thaw"].contains(&verb) { return open("whether they are done at the same time was not said") }
+        Ok(())
+    }
     pub fn pace(&mut self, e: usize, verb: &str, q: &Q) -> R<Val> {
+        // Four eggs in one pot are boiled as fast as one
+        self.at_once(verb)?;
         let d = join(&q.v.dims, &dim("time"), -1);
         let old: Vec<Val> = self.w.flows.iter().filter(|f| f.event == "do" && f.habit && f.who == [e] && f.verb == verb && f.slots.iter().any(|s| self.covers(&s.2, &q.kind) || self.covers(&q.kind, &s.2))).map(|f| f.slots[0].1.clone()).collect();
         // The printer does 12 pages a minute, and prints for 20 minutes
@@ -648,6 +655,7 @@ impl Reader<'_> {
                 let k = self.qty(o)?;
                 if !self.covers(&k.kind, &f.slots[0].2) { return no("what is done in this time was not understood") }
                 let v = self.unknown("the time", &dim("time"));
+                self.at_once(&f.verb)?;
                 self.w.note(format!("the question: how long for {}", self.much(&k.v, &k.kind)));
                 self.equal(&f.slots[0].1.mul(&v), &k.v)?;
                 self.ask(v, if let Amt::AskUnit(u) = &d.amt { Some(u.clone()) } else { None }, Form::Number, "");

@@ -130,6 +130,10 @@ pub struct World {
     pub named: Vec<(String, String, String)>,
     /// Who does something at a rate, and for which time that was told: 60 for "an hour"
     pub paces: Vec<(Vec<usize>, Rat)>,
+    /// What grows or burns down evenly: the quantity, by how much, in which time, and whether the question used it
+    pub rises: Vec<(usize, Val, Val, bool)>,
+    /// For what one of them was bought
+    pub singly: Vec<(Kind, Val)>,
     /// "She wants 5": in all, or 5 more?
     pub wished: bool,
     /// A way that somebody has to go
@@ -171,6 +175,7 @@ pub struct World {
     /// Later or earlier than the time the story is told
     /// Something is old, so that "new" tells two things apart
     /// "He works 6 hours a day": who, how long, in what time
+    pub dutied: String,
     pub duty: Option<(Vec<usize>, Rat, Rat)>,
     /// "... every day", so that a week has seven of them
     pub daily: bool,

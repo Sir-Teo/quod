@@ -43,7 +43,7 @@ age | noun | attr age
 capacity | noun | attr capacity
 distance | noun | attr distance
 discount, reduction, saving | noun | cut
-profit | noun | profit
+profit, loss | noun | profit
 change | noun | change
 average, mean | noun | mean
 box, bag, crate, basket, pack, packet, carton, bottle, jar, tin, can, tub, bucket, sack, shelf, album, tray, bowl, vase, case, sheet, strip, roll, bunch, bouquet, bundle, pile, row, team, table, page, rack, drawer, jug, tank, barrel, pot, glass, cup, mug, plate, lift, bus, van, taxi, boat, coach, ferry, tent, pond, garden, field, tree, room, house, car park, classroom, shed, barn, farm, nest, fridge, freezer, pocket, purse, wallet, chest, folder, envelope, truck, lorry, train, minibus, carriage, dozen, group, class, cage, aquarium, hall, cinema, theatre, parcel, book, notebook, pen case, school, library, shop, piggy bank, bus stop, bunch, plane, cart, trolley, block, floor, necklace, bracelet, chain, garland, bin, stall, cake, pizza, pie, carton, tube, stack, hive, set, bank account, account, savings account, jar | noun | holds
@@ -73,3 +73,4 @@ picture, painting, portrait, poster, landscape, drawing, card, sign, star, circl
 trousers, jeans, scissors, shorts, tights | noun | one thing
 egg, cup, plate, glass, bowl, vase, jar, mug, bottle, dish, saucer, lamp, bulb | noun | is breaks
 rectangle, field, garden, room, floor, wall, lawn, yard, meadow, carpet, rug, playground, courtyard, classroom, kitchen, hall, terrace, sheet, poster, tablecloth, stage, court, plot | noun | flat
+seat, room, chair, bed, table, space, place, cabin, stool, bench, parking space, parking lot, locker, desk | noun | sits one

@@ -276,9 +276,9 @@ hatch | verb | arrive(goods=subj, but=egg) |
 add | verb | gain(who=subj, goods=obj) |
 download | verb | gain(who=subj, goods=obj) |
 inherit | verb | gain(who=subj, goods=obj, from=from) |
-swap | verb | swap(who=subj, goods=obj, got=for) |
-exchange | verb | swap(who=subj, goods=obj, got=for) |
-trade | verb | swap(who=subj, goods=obj, got=for) |
+swap | verb | swap(who=subj, goods=obj, got=for, with=with) |
+exchange | verb | swap(who=subj, goods=obj, got=for, with=with) |
+trade | verb | swap(who=subj, goods=obj, got=for, with=with) |
 grow | verb | gain(who=subj, goods=obj) | grew grown
 charge | verb | cost(what=subj, bill=obj) |
 rent | verb | buy(who=subj, goods=obj, price=for*/at*, bill=for, from=from) |
@@ -546,3 +546,5 @@ sprout | verb | part(who=subj) |
 germinate | verb | part(who=subj) |
 throw | verb | pack(who=subj, goods=obj, into=into) | threw thrown
 burn down | verb | change(what=subj, by=by/obj, to=to, up=0) | burnt burned
+count | verb | place(who=subj, goods=obj, place!=in/on/at) |
+rise | verb | change(what=subj, by=by/obj, to=to, up=1) | rose risen

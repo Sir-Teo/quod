@@ -521,6 +521,8 @@ impl<'a> Reader<'a> {
     }
     /// The amount of a phrase
     pub fn qty(&mut self, n: &Np) -> R<Q> {
+        // "7 coins of 2 euros"
+        if let (true, None, Some(o)) = (["note", "bill", "coin", "voucher"].contains(&n.noun.as_str()) && matches!(n.amt, Amt::Num(_)) && n.more == 0, &n.size, &n.of) { if let (Amt::Unit(x, u), true) = (&o.amt, o.noun.is_empty() && o.of.is_none() && o.per == Per::No && o.more == 0) { if u.dims == dim("money") { self.w.heard.push(x.clone()); return self.qty(&Np { size: Some((x.clone(), u.clone())), of: None, ..n.clone() }) } } }
         self.hear(n);
         self.quantity(n)
     }
@@ -613,6 +615,7 @@ impl<'a> Reader<'a> {
                 if !n.pron.is_empty() { return self.set(n) }
                 if n.det == "a" || !n.many && ["one", "each", "every"].contains(&n.det.as_str()) { return Ok(Q { v: Val::num(int(1)), kind: self.kind(n)? }) }
                 // "Mrs Akin sews curtains": some, and nobody knows how many
+                if n.det.is_empty() && n.amt == Amt::No && self.b.flag(&n.noun, "one thing") && self.beside_event() == "buy" { return Ok(Q { v: Val::num(int(1)), kind: self.kind(n)? }) }
                 if n.det.is_empty() && n.own.is_none() && (n.many || self.b.flag(&n.noun, "mass")) && !n.noun.is_empty() { return self.qty(&Np { amt: Amt::Some, ..n.clone() }) }
                 if n.det.is_empty() { return no("how many was not said") }
                 return if n.many || self.b.flag(&n.noun, "mass") { self.set(n) } else { Ok(Q { v: Val::num(int(1)), kind: self.kind(n)? }) };

@@ -101,28 +101,44 @@ slot who holder
 slot goods goods
 slot from holder
 stock who goods ?- any
+read Ina has 9 nails. She uses 4 nails. How many nails are left? => 5
+twin Ina has 9 nails. She uses 4 nails. How many nails did she use? => 4
+refuse Ina has 9 spoons. She uses 4 spoons. How many spoons does she have? => open
 
 # Candles that are blown out are still there, but do not burn
 event douse
 slot who holder
 slot goods goods
 stock none goods ?- any
+read There are 9 candles on the cake. The wind blows out 4 candles. How many candles still burn? => 5
+refuse There are 9 candles on the cake. The wind blows out some candles. How many candles still burn? => open
 
 event drop
 slot who holder
 slot goods goods
 stock who goods ?- own
+read Ina has 9 cups. She drops 2 cups. How many cups are left? => 7
+twin Ina has 9 cups. She drops 2 cups. How many cups did she drop? => 2
+refuse Ina has 9 pens. She drops 2 pens. How many pens does she have? => open
 
 event swap
 slot who holder
 slot goods goods
 slot got goods
+slot with holder
 stock who goods ?- own
 stock who got + own
+stock with goods + own
+stock with got - own
+twin Ina swaps 3 pens for 2 pens with Tom. Tom had 9 pens. How many pens does Tom have now? => 10
+read Ina has 9 pens. She swaps 2 pens for 5 pens. How many pens does she have now? => 12
+refuse Ina has 9 pens. She swaps some pens for 5 pens. How many pens does she have now? => open
 
 event hatch
 slot goods goods
 stock none goods ?- any
+read There are 9 eggs in the nest. 4 eggs hatch. How many eggs are left? => 5
+refuse A hen has 9 eggs. 4 eggs hatch. How many eggs does the hen have? => open
 
 event bring
 slot who holder
@@ -130,9 +146,13 @@ slot goods goods
 slot to holder
 stock who goods ?- own
 stock to goods + own
+read Ina has 9 pens. She brings Tom 2 pens. How many pens does Ina have now? => 7
+refuse Ina has 9 pens. She brings 2 pens to school. How many pens does she have? => open
 
 event turn
 slot who holder
 slot goods goods
 slot into word
 stock who goods - any
+read Ina has 9 apples. She turns 4 apples into jam. How many apples does she have left? => 5
+refuse Ina has 9 apples. She turns some apples into jam. How many apples does she have left? => open

@@ -516,7 +516,7 @@ impl<'a> Grammar<'a> {
                 if x.one == "one" { continue }
                 let verb = !x.known && !self.b.verb(&self.t[e - 1].w).is_empty();
                 if verb && !self.b.verb(&self.t[e - 1].w).iter().any(|v| v.1 == Form::Ing) { continue }
-                if verb || !x.known && !x.many && i > 0 && !self.b.verb(self.w(i - 1)).is_empty() || x.many || self.b.flag(&x.one, "mass") || self.b.flag(&x.one, "bare") || self.b.flag(&x.one, "event") { r.push((Np { marks: m, noun: x.one, many: x.many, known: x.known, ..Np::default() }, e)) }
+                if verb || !x.known && !x.many && i > 0 && !self.b.verb(self.w(i - 1)).is_empty() || x.many || self.b.flag(&x.one, "mass") || self.b.flag(&x.one, "bare") || self.b.flag(&x.one, "one thing") || self.b.flag(&x.one, "event") { r.push((Np { marks: m, noun: x.one, many: x.many, known: x.known, ..Np::default() }, e)) }
             }
         }
         r

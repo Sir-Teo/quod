@@ -103,7 +103,7 @@ impl Reader<'_> {
         }
         Ok(Some(i))
     }
-    fn beside_event(&self) -> &str {
+    pub fn beside_event(&self) -> &str {
         match &self.beside { Beside::Flow(_, e) => e, _ => "" }
     }
     pub fn happen(&mut self, f: &Frame, slots: &[(String, Np)], pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
@@ -333,6 +333,7 @@ impl Reader<'_> {
             };
             if bill.dims != dim("money") { return no("the price is for something else") }
             slots.push((a.clone(), bill, coin()));
+            if let (true, Some(p)) = (f.event == "buy", amount(b)) { self.w.singly.push((goods.kind.clone(), p.v)) }
         }
         if let Some(q) = amount("got") { let v = self.told_var(&format!("{} that come for them", show(&q.kind, true)), &q.v)?; slots.push(("got".into(), v, q.kind)) }
         let cost = slots.iter().find(|s| s.0 == "bill").map_or(String::new(), |s| format!(", for {}", if s.1.p.constant().is_some() { self.number(&s.1) } else { "the price of one times the number".into() }));
@@ -349,10 +350,24 @@ impl Reader<'_> {
             // Where they come from or go to matters only if it was said
             if named.is_none() && (w == "to" || w == "from") && rule == "own" { continue }
             let h = named.unwrap_or_default();
+            // "60 rolls are baked": those are there, by whomever
+            if h.is_empty() && f.event == "make" && *up && g == "goods" && c.passive && t.plain() && self.stocks(None, &s.2, Some(&s.1.dims)).is_empty() && self.w.flows.is_empty() {
+                let i = self.start(None, &s.2, &s.1.dims);
+                let v = self.level(i, false);
+                self.w.lines[i].told[0] = true;
+                self.assume(&v, &s.1, "There were none before.")?;
+                continue;
+            }
+            if h.is_empty() && f.event == "make" && *up && g == "goods" && c.passive && t.plain() {
+                if let [i] = self.stocks(None, &s.2, Some(&s.1.dims)).as_slice() { if matches!(&self.w.lines[*i].key, Key::Stock { who: None, kind } if *kind == s.2) { self.change(*i, &s.1, true, t)?; continue } }
+            }
             // "5 lamps are sold": from the only ones that are there
-            if h.is_empty() && w == "who" && f.event == "sell" && g == "goods" && !*up {
-                let all: Vec<usize> = self.stocks(None, &s.2, Some(&s.1.dims));
-                if let [i] = all.as_slice() { if self.w.lines[*i].told[0] { self.change(*i, &s.1, false, t)? } }
+            if h.is_empty() && w == "who" && (f.event == "sell" || rule == "own") && g == "goods" && !*up {
+                if !self.stocks(None, &s.2, Some(&s.1.dims)).is_empty() { if let Some(i) = self.target(&[], &Q { v: s.1.clone(), kind: s.2.clone() }, "any", false)? {
+                    // "sold at the market" are not surely those in the shop
+                    let elsewhere = t.tags.iter().any(|x| self.w.places.contains(x) && !matches!(&self.w.lines[i].key, Key::Stock { who: Some(h), .. } if self.w.ents[*h].noun == *x));
+                    if elsewhere { self.doubt(i, &s.1, false, false, t)? } else { self.change(i, &s.1, false, t)? }
+                } }
                 continue;
             }
             if h.is_empty() && rule != "any" || h.len() > 1 { continue }
@@ -527,7 +542,7 @@ impl Reader<'_> {
         if let [r] = rates.as_slice() {
             let v = match (&t.dur, per) { (Some(d), None) => r.mul(&self.stretch(who, d)?), (None, Some(p)) => r.mul(&self.stretch(who, &Val::of(p, dim("time")))?),
                 // "She worked for 6 hours"
-                (None, None) => { let v: Vec<Val> = self.w.told.iter().filter(|v| v.dims == dim("time")).cloned().collect(); match v.as_slice() { [d] if v.len() == 1 && r.dims == join(&q.v.dims, &d.dims, -1) => r.mul(d), _ => return open("for how long was not said") } }
+                (None, None) => { let v: Vec<Val> = self.w.told.iter().filter(|v| v.dims == dim("time")).cloned().collect(); match v.as_slice() { [d] if v.len() == 1 && self.w.duty.is_none() && r.dims == join(&q.v.dims, &d.dims, -1) => r.mul(d), _ => return open("for how long was not said") } }
                 _ => return open("for how long was not said") };
             self.w.note(format!("the question: how much \"{}\" in that time", c.verb));
             return self.equal(&q.v, &v);

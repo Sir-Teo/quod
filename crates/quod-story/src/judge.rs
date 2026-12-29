@@ -84,6 +84,10 @@ fn stray(w: &World, p: &Poly, used: &[(Kind, Vec<usize>, String)], used_vars: &[
     // "12 of the 30 pupils": who asks for the 12 needs no 30; and of a film that ends at 8 how long it lasts is one more thing
     if w.parts.iter().any(|x| p.vars().iter().any(|v| x.all.p.vars().contains(v)) && x.val.p.vars().iter().any(|v| used_vars.contains(v))) { return false }
     if !all.is_empty() && all.iter().all(|x| x.2 == "last") && used.iter().any(|u| u.2 == "last") && w.asks.iter().all(|a| a.form == Form::Clock || w.spans.iter().any(|s| s.dur.as_ref() == Some(&a.val))) { return false }
+    // The price for adults, when only children pay
+    let folk = |v: &Val, vars: &[usize]| v.p.vars().iter().any(|x| vars.contains(x));
+    let fare = |vars: &[usize]| w.lines.iter().any(|l| matches!(&l.key, Key::Price { kind, .. } if b.person(&kind.noun)) && l.lv.iter().any(|v| folk(v, vars)));
+    if !all.is_empty() && all.iter().all(|x| x.2 == "price") && fare(&p.vars()) && fare(used_vars) { return false }
     // "Her mother gives her 8 euros. How much does she pay?": all of it, or 8 less of her own
     if verb == "pay" && w.flows.iter().any(|f| ["move", "gain", "earn"].contains(&f.event.as_str()) && f.to.iter().chain(&f.who).any(|x| who.contains(x)) && f.slots.iter().any(|s| s.2.noun == "money" && s.1.p.vars().iter().any(|v| p.vars().contains(v)))) { return true }
     // "30 of the 50 places are taken. 5 cars leave"
@@ -170,6 +174,7 @@ pub fn judge(world: &World) -> Verdict {
         } }
     }
     if w.asks.is_empty() { return Verdict::Open("nothing is asked".into()) }
+    if w.rises.iter().any(|r| !r.3) { return Verdict::Open("how something changes with time was told and has no part in the answer".into()) }
     for a in &w.asks {
         if let Form::Which(all, least) = &a.form {
             let mut v = vec![];

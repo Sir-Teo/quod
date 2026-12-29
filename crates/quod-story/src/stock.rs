@@ -28,6 +28,17 @@ impl Reader<'_> {
         if let [o] = objs.as_slice() { if o.and.len() > 1 && !asks(o) {
             // "5 hens and 2 ducks"
             if self.c.wh != Wh::No || t.each || !matches!(o.and[0].amt, Amt::Num(_) | Amt::Unit(..)) { return no("what is there was not understood") }
+            // "3 five euro notes and 2 two euro coins"
+            let worth = |n: &Np| ["note", "bill", "coin", "voucher"].contains(&n.noun.as_str()) && n.more == 0 && (n.size.as_ref().is_some_and(|x| x.1.dims == dim("money")) || n.of.as_ref().is_some_and(|x| matches!(&x.amt, Amt::Unit(_, u) if u.dims == dim("money"))));
+            if o.and.iter().all(worth) {
+                let mut v = vec![];
+                let w = self.who(subj.as_ref())?;
+                for x in &o.and { v.push(self.qty(x)?.v) }
+                let v = self.sum(&v)?;
+                let v = self.told_var("the money in notes and coins", &v)?;
+                self.silent(pps, t)?;
+                return self.tell(&w, Q { v, kind: Kind { noun: "money".into(), marks: vec![] } }, t, false);
+            }
             for (i, x) in o.and.clone().into_iter().enumerate() { let mut p = if i == 0 { std::mem::take(pps) } else { vec![] }; self.have(subj.clone(), vec![x], &mut p, t)? }
             self.w.kind = None;
             return Ok(());
@@ -242,6 +253,7 @@ impl Reader<'_> {
         let (changed, before, moves) = (x.changed, x.past, x.lv.len());
         let name = self.line_name(i);
         if ask {
+            if !t.first { self.savings(i)? }
             if t.first { let v = self.level(i, true); self.w.note(format!("the question: {name} at first")); return self.equal(&v, &q.v) }
             let going = t.dur.is_some();
             for (x, by, event) in self.w.doubts.clone() {
@@ -683,6 +695,8 @@ impl Reader<'_> {
                 let same = p.what == what;
                 if !same && opposite.as_ref() != Some(&p.what) { continue }
                 let v = if same != not { p.val.clone() } else { self.plus(&p.all, &p.val, -1)? };
+                // Half full is neither: that there are none of these is taken for granted, and said
+                let v = if !same && ["empty", "full"].contains(&what.as_str()) { let x = self.unknown(&format!("those that are {what}"), &v.dims); self.assume(&x, &v, &format!("What is not {} is {what}.", p.what))?; x } else { v };
                 self.w.note(format!("the question: the part that is {}\"{what}\"", if not { "not " } else { "" }));
                 if let Amt::AskPart(percent) = s.amt {
                     let v = self.ratio(&v, &p.all)?;
@@ -744,6 +758,11 @@ impl Reader<'_> {
                 self.equal(&l, &Val::num(x.clone()))?;
                 return Ok(Q { v: l, kind: k });
             }
+        }
+        // "14 rows with 20 seats each": all the seats
+        if n.pron.is_empty() && !n.noun.is_empty() && n.own.is_none() && n.of.is_none() && n.post.is_empty() && !matches!(n.amt, Amt::Num(_)) {
+            let k = self.kind(n)?;
+            if self.stocks(None, &k, None).is_empty() && self.w.flows.is_empty() { if let Some(v) = self.derived(None, &k, &Dims::new())? { return Ok(Q { v, kind: k }) } }
         }
         self.set(n)
     }
@@ -935,8 +954,37 @@ impl Reader<'_> {
         let one = |x: &str| *d == dim(x);
         if one("year") { Some("age") } else if one("len") { self.w.ents[e].person.then_some("height") } else if one("mass") { Some("weight") } else if one("temp") { Some("temp") } else { None }
     }
-    pub fn attribute(&mut self, e: &[usize], what: &str, o: &Np, t: &When) -> R<()> {
+    pub fn attribute(&mut self, e: &[usize], what: &str, o: &Np, t: &mut When) -> R<()> {
         self.beside = Beside::Attr(what.into());
+        // "How tall is it after 5 years?"
+        let grown = if let ([x], true, false) = (e, asks(o) && o.per == Per::No, self.w.rises.is_empty()) {
+            let i = self.attr(*x, what)?;
+            let time = t.dur.clone().or_else(|| self.w.shift.clone().filter(|_| what != "age"));
+            match (self.w.rises.iter().position(|r| r.0 == i), time) {
+                (None, _) => None,
+                (Some(_), None) => return open("after how much time was not said"),
+                (Some(k), Some(d)) => {
+                    let (_, by, every, _) = self.w.rises[k].clone();
+                    if t.gone || t.first || t.left || t.each || t.per.is_some() || d.dims != every.dims || self.w.lines[i].lv.len() != 1 || self.w.flows.len() > 0 { return no("how this changes with time was not understood") }
+                    let (Some(d), Some(p)) = (d.p.constant(), every.p.constant()) else { return no("how this changes with time was not understood") };
+                    if d < int(0) { return no("how this changes with time was not understood") }
+                    self.w.rises[k].3 = true;
+                    let up = by.times(&(&d / &p));
+                    let v = self.plus(&self.level(i, true), &up, 1)?;
+                    let x = self.unknown(&format!("the {what} then"), &v.dims);
+                    self.assume(&x, &v, "It goes on evenly.")?;
+                    self.w.shift = None;
+                    t.dur = None;
+                    Some(x)
+                }
+            }
+        } else { None };
+        if let Some(x) = grown {
+            let unit = if let Amt::AskUnit(u) = &o.amt { if u.dims != x.dims { return no("the question asks for another measure") } Some(u.clone()) } else { None };
+            self.w.note(format!("the question: the {} of {} after that time", word_for(what), self.calls(e)));
+            self.ask(x, unit, Form::Number, "");
+            return Ok(());
+        }
         if !t.plain() || o.per != Per::No { return no("how this changes with time was not understood") }
         let d = self.dims_of(what)?;
         let shift = if what == "age" { self.w.shift.clone() } else if self.w.shift.is_some() { return no("another time was not understood here") } else { None };
@@ -979,7 +1027,7 @@ impl Reader<'_> {
         let sense = self.b.sense(&a.word, "adj").cloned();
         let of = sense.as_ref().and_then(|s| s.get("of").map(String::from));
         let less = sense.as_ref().is_some_and(|s| s.has("less"));
-        if t.dur.is_some() || !t.clock.is_empty() { return no("a time has no place here") }
+        if t.dur.is_some() && (self.w.rises.is_empty() || !matches!(a.by, Amt::Ask | Amt::AskUnit(_)) || a.deg != Deg::Plain) || !t.clock.is_empty() { return no("a time has no place here") }
         if let (true, true, Some("length"), Amt::Ask | Amt::AskUnit(_), Deg::Plain) = (s.other && s.det == "the", s.noun.is_empty() && s.amt == Amt::No && s.of.is_none(), of.as_deref(), &a.by, a.deg) {
             // "Lea cuts off 1.8 metres. How long is the rest?"
             let all = self.lengths();
@@ -1037,9 +1085,12 @@ impl Reader<'_> {
         if a.deg == Deg::Plain && a.by == Amt::No && a.times.is_none() {
             // Broken, free, red: a part of the set
             let opposite = sense.and_then(|s| s.get("not").map(String::from));
+            // An empty seat is a free one
+            let seat = self.b.flag(if s.noun.is_empty() { self.w.kind.as_ref().map_or("", |k| &k.noun) } else { &s.noun }, "sits one");
+            let (word, opposite) = match (seat, a.word.as_str()) { (true, "empty" | "free") => ("free".to_string(), Some("taken".to_string())), (true, "full" | "taken" | "occupied") => ("taken".to_string(), Some("free".to_string())), _ => (a.word.clone(), opposite) };
             if t.joint || !(matches!(s.amt, Amt::Num(_) | Amt::Part(_) | Amt::Ask | Amt::AskPart(_)) || s.other) { return no(format!("what \"{}\" means here was not understood", a.word)) }
             self.silent(pps, t)?;
-            return self.part(&s, a.word.clone(), c.not, opposite);
+            return self.part(&s, word, c.not, opposite);
         }
         let Some(mut what) = of else { return no(format!("what \"{}\" means here was not understood", a.word)) };
         if what == "length" && c.verb != "be" { what = "duration".into() }

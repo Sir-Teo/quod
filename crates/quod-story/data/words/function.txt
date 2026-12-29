@@ -22,6 +22,7 @@ about, nearly, almost, roughly, around, approximately, at least, at most, up to,
 at a time, each time, per trip, at once | adv | at a time
 every day, each day, daily, a day, per day | adv | per 1440
 every week, each week, weekly, a week, per week | adv | per 10080
+every year, each year, yearly | adv | annual
 every hour, each hour, hourly, an hour, per hour | adv | per 60
 every minute, each minute, a minute, per minute | adv | per 1
 on average | adv | mean
