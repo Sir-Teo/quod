@@ -158,6 +158,8 @@ impl Pile {
             self.way?
         } else { return None };
         if self.part.is_some() { return None }
+        // "8 get off and half of them get back on": half of those who went, and not of those who stayed
+        if share && !loses && self.way == Some(true) { return None }
         let (m, said) = if share { (self.now.clone() * n, format!("({})*({})", c[k], self.sum)) } else { (n, c[k].trim_start_matches(['$', '€', '£']).to_string()) };
         self.now = if loses { self.now.clone() - m } else { self.now.clone() + m };
         if self.now < Rat::from(0) || !self.now.is_int() && !is(COINS, &self.thing) { return None }
