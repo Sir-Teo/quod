@@ -74,7 +74,7 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
     // A statement, unless its letters have a value here or it is written in the language
     let words = src.split(|c: char| !c.is_alphanumeric()).filter(|w| w.starts_with(char::is_alphabetic));
     if !src.contains(['[', '{', '"', ';']) && !src.contains("==") && !words.clone().any(|w| k.knows(Sym::new(w))) {
-        if let Some(a) = crate::proofs::ask(shared(), src, k, &mut |t, k| door::open(shared(), t, cx, k).0) {
+        if let Some(a) = crate::proofs::ask(shared(), src, k, &mut |t, k| if t == src.trim() { door::open(shared(), t, cx, k).0 } else { door::part(shared(), t, cx, k) }) {
             return told(a.finish(k)).map_err(|m| m.unwrap_or("There is no answer".into()));
         }
     }
@@ -234,7 +234,9 @@ fn deeper(k: &mut Kernel, r: &Reply, cx: &Context, late: Option<std::sync::Arc<d
     Some(t).filter(|t| t.reply.grade != Grade::NoClaim)
 }
 /// A page as a reply. Where it has no answer, the reason if there is a particular one.
-fn told(page: Page) -> Result<Told, Option<String>> {
+fn told(mut page: Page) -> Result<Told, Option<String>> {
+    // Not every way here went through `door::open`
+    quod_ask::honest(&mut page);
     let said = page.problem.map(|p| p.message).filter(|m| !m.starts_with("This was not understood") && !m.starts_with("This was understood only without") && !m.starts_with("The word"));
     let a = page.answer.filter(|a| !a.lines.is_empty());
     let shows = page.cards.iter().any(|c| matches!(c.body, Body::Drawing { .. } | Body::Plot(_) | Body::Layout { .. }));
@@ -351,5 +353,24 @@ fn measured(v: &Expr) -> Option<String> {
     match v.args_of("Quantity") {
         Some([v, u]) => Some(format!("{} {}", measured(v).or_else(|| v.is_number().then(|| v.to_string()))?, u.as_str()?)),
         _ => Some(v).filter(|v| quod_area::unit::is_around(v)).map(quod_area::unit::math::around_text),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use quod_ask::{Answer, Reading, Said};
+    /// A sheet of proof, a small calculation, a proof and a page all end in `told`, and a guess has no grade in any of them.
+    #[test]
+    fn a_guess_has_no_grade_in_a_reply_either() {
+        let grade = |reading: Reading| {
+            let answer = Answer { title: "Result".into(), lines: vec!["4".into()], value: None, decimal: None, unit: None, grade: quod_ask::Grade::EXACT, reason: String::new(), conditions: vec![] };
+            told(Page { reading, answer: Some(answer), ..Page::of("") }).ok().map(|t| t.reply.grade)
+        };
+        let mut lost = Reading::default();
+        lost.retold(Said { left: vec!["blue".into()], ..Said::from("2 + 2".to_string()) });
+        assert_eq!(grade(Reading::default()), Some(Grade::Exact));
+        assert_eq!(grade(lost), Some(Grade::NoClaim));
+        assert_eq!(grade(Reading { corrected: vec![("factr".into(), "factor".into())], ..Reading::default() }), Some(Grade::NoClaim));
     }
 }

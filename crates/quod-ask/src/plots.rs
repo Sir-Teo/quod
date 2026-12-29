@@ -9,7 +9,7 @@
 //! Sentences may be told in any order. Every word has to be in the row: one more may change the answer.
 use crate::rates::{money, name, one, split, tokens, Amount, Kind, Tok};
 use crate::story::digits;
-use crate::teller::Said;
+use crate::teller::Pair;
 use quod_area::unit;
 use quod_num::Rat;
 
@@ -259,7 +259,7 @@ fn orders(n: usize) -> Vec<Vec<usize>> {
     match n { 1 => vec![vec![0]], 2 => vec![vec![0, 1], vec![1, 0]], _ => vec![(0..n).collect()] }
 }
 /// What is more than a row can say
-fn made(what: &str, g: &Got) -> Option<Said> {
+fn made(what: &str, g: &Got) -> Option<Pair> {
     let a = &g.amounts;
     let n = |k: usize| a.get(k).map(Amount::number);
     let same = |x: &str, y: &str| one(x) == one(y);
@@ -411,7 +411,7 @@ fn made(what: &str, g: &Got) -> Option<Said> {
         _ => None,
     }
 }
-fn known(p: &Plot, told: &[Vec<Tok>], q: &[Tok]) -> Option<Said> {
+fn known(p: &Plot, told: &[Vec<Tok>], q: &[Tok]) -> Option<Pair> {
     let rows: Vec<&str> = p.told.split(" . ").collect();
     let clean = |t: &[Tok]| t.iter().filter(|x| !matches!(x, Tok::Word(w) if w == "," || w == "please" || w == "then")).cloned().collect::<Vec<Tok>>();
     let q = clean(q);
@@ -443,7 +443,7 @@ fn known(p: &Plot, told: &[Vec<Tok>], q: &[Tok]) -> Option<Said> {
     None
 }
 /// "A number is multiplied by 4 and then 7 is added. The result is 39." The steps in their order, as one formula
-fn puzzle(told: &[Vec<Tok>], q: &[Tok]) -> Option<Said> {
+fn puzzle(told: &[Vec<Tok>], q: &[Tok]) -> Option<Pair> {
     let words = |t: &[Tok]| t.iter().map(|x| match x { Tok::Word(w) => w.clone(), Tok::Is(a) => if a.kind == Kind::Thing("time".into()) { format!("{} times", a.number()) } else { a.number() } }).collect::<Vec<_>>().join(" ");
     let q = words(q);
     let q: Vec<&str> = q.split(' ').filter(|w| !matches!(*w, "the" | "my" | "a" | "original" | "it" | "this")).collect();
@@ -473,7 +473,7 @@ fn puzzle(told: &[Vec<Tok>], q: &[Tok]) -> Option<Said> {
     (x != "n").then_some(())?;
     Some((format!("solve {x} = {}", end?), Some("n is the number".into())))
 }
-pub fn read(t: &str) -> Option<Said> {
+pub fn read(t: &str) -> Option<Pair> {
     if t.len() > 400 || t.contains(['=', '[', '{', '^']) || !t.contains(|c: char| c.is_ascii_digit()) { return None }
     const PARTS: [(&str, &str); 10] = [("one third", "1/3"), ("a third", "1/3"), ("two thirds", "2/3"), ("one quarter", "1/4"), ("a quarter", "1/4"), ("three quarters", "3/4"), ("one half", "1/2"), ("half of", "1/2 of"), ("half full", "1/2 full"), ("half-full", "1/2 full")];
     let t = digits(&PARTS.iter().fold(crate::rates::small(t), |t, (a, b)| t.replace(a, b)));

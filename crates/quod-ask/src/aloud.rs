@@ -1,7 +1,7 @@
 //! Sums as they are read aloud: "twice the sum of 3 and 4" is 2*(3 + 4). A sum, a difference, a product and a quotient that are
 //! named hold together, whatever stands before or behind them. Where the words behind may belong to the last number alone, as in
 //! "the sum of 3 and 4 times 2", the page says how the other reading is written.
-use crate::teller::Said;
+use crate::teller::Pair;
 
 /// What was read: the text, its value, and how tightly it holds together: 1 a sum, 2 a product, 3 a number or a bracket
 type Part = (String, f64, u8);
@@ -113,7 +113,7 @@ impl Reader<'_> {
         (!x.ends_with('%')).then_some(part)
     }
 }
-pub fn read(t: &str) -> Option<Said> {
+pub fn read(t: &str) -> Option<Pair> {
     let low = t.trim().trim_end_matches(['?', '.', ' ']).to_lowercase();
     if low.len() > 160 || !["sum ", "difference ", "product ", "quotient ", "sqrt of "].iter().any(|w| low.contains(w)) { return None }
     let low = ["what is ", "what's ", "whats ", "calculate ", "work out ", "compute ", "find "].iter().fold(low.as_str(), |t, h| t.strip_prefix(h).unwrap_or(t)).to_string();

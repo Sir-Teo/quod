@@ -1,5 +1,6 @@
 //! Words that a school in another country uses, in short notes: "ggT von 24 und 36", "raíz cuadrada de 144". Only where one
 //! word is enough to know what is meant; the answer stays English, and a note says how the word was read.
+use crate::teller::Said;
 use crate::words::fits;
 
 /// What stands before one number or a list: the words, the question in front of the numbers, how many at least, and what the word means.
@@ -37,7 +38,7 @@ pub(crate) const SENTENCES: &[(&str, &str, &str)] = &[
 ];
 
 /// The question in English, and what the page says about the word.
-pub fn read(t: &str) -> Option<(String, Option<String>)> {
+pub fn read(t: &str) -> Option<Said> {
     if t.len() > 120 || !t.contains(char::is_numeric) { return None }
     let number = |x: &str| x.strip_prefix('-').unwrap_or(x).split('.').all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
     let low = t.to_lowercase();
@@ -49,14 +50,14 @@ pub fn read(t: &str) -> Option<(String, Option<String>)> {
             let Some(rest) = low.strip_prefix(word).and_then(|r| r.strip_prefix([' ', '(', ':'])) else { continue };
             let list: Vec<&str> = rest.split([' ', ',', ';', '(', ')', ':']).filter(|x| !matches!(*x, "" | "von" | "aus" | "der" | "zahlen" | "zahl" | "und" | "de" | "y" | "et" | "e" | "di" | "van" | "en" | "du" | "del" | "delle" | "=")).collect();
             if list.len() < *least || *least == 1 && list.len() > 1 || !list.iter().all(|x| number(x)) { return None }
-            return Some((format!("{to} {}", list.join(", ")), Some(format!("\"{}\" was read as {means}", t.chars().skip(before).take(word.chars().count()).collect::<String>()))));
+            return Some((format!("{to} {}", list.join(", ")), Some(format!("\"{}\" was read as {means}", t.chars().skip(before).take(word.chars().count()).collect::<String>()))).into());
         }
     }
     SENTENCES.iter().find_map(|(p, to, means)| {
         let c = fits(t, p).into_iter().find(|c| c.iter().filter(|x| !x.is_empty()).all(|x| x.chars().all(|c| c.is_ascii_digit() || " .:/*+-,×÷".contains(c))))?;
         let q = c.iter().enumerate().fold(to.to_string(), |q, (k, v)| q.replace(&format!("${}", k + 1), v));
         let q = if *means == "written work" { written(&q)? } else { q };
-        Some((q, Some(format!("Read in English as \"{means}\""))))
+        Some(Said::from((q, Some(format!("Read in English as \"{means}\"")))).by("abroad", p))
     })
 }
 /// The sum itself says which of the four it is. A colon divides, and so does the sign of a schoolbook
@@ -75,7 +76,7 @@ mod tests {
             ("raíz cuadrada de 144", "square root of 144"), ("Wurzel aus 144", "square root of 144"), ("die Hälfte von 90", "half of 90"), ("Mittelwert von 3, 4, 8", "mean of 3, 4, 8"), ("20 Prozent von 50", "20% of 50"), ("2 hoch 10", "2^10"),
             ("845 : 7 schriftlich", "german long division of 845 : 7"), ("23 * 45 schriftlich", "long multiplication of 23 * 45"), ("Umfang eines Kreises mit Radius 3", "circumference of a circle with radius 3"), ("ein Viertel von 60", "a quarter of 60"),
         ] {
-            assert_eq!(read(q).map(|x| x.0).as_deref(), Some(a), "{q}");
+            assert_eq!(read(q).map(|x| x.text).as_deref(), Some(a), "{q}");
         }
         for q in ["media 5", "gcd of 24 and 36", "mcm 250", "teiler", "factorial 5 minutes", "15% of 80", "mcd menu 2 for 5", "tiers 1, 2 and 3"] { assert_eq!(read(q), None, "{q}") }
     }

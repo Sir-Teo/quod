@@ -7,6 +7,6 @@
 mod order;
 mod page;
 mod pictures;
-pub use order::{functions, is_area, open, reading, small, stepwise, By};
+pub use order::{functions, is_area, open, part, reading, small, stepwise, By};
 pub use page::reason;
 pub use pictures::{drawn, look, look_in, picture, pull, turn, Pulled, WIDTH};

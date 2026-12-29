@@ -66,6 +66,7 @@ fn around(text: &str, mut p: Page, read: String, inner: &Page) -> Option<Page> {
         if weak(&b.grade) && !weak(&a.grade) { (a.grade, a.reason) = (b.grade, b.reason.clone()) }
     }
     p.reading.conventions.extend(inner.reading.conventions.iter().cloned());
+    p.reading.inherit(&inner.reading);
     Some(p)
 }
 fn the(t: &str) -> &str {
@@ -130,6 +131,7 @@ fn joined(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
     let (a, b) = (one(c[0], ask)?, one(c[1], ask)?);
     let (x, y) = (formula(&a)?, formula(&b)?);
     let mut p = around(text, ask(&format!("({}) {sign} ({})", spoken(&x), spoken(&y))), format!("({x}) {sign} ({y}): {} and {}", a.reading.text, b.reading.text), &b)?;
+    p.reading.inherit(&a.reading);
     if let (Some(to), Some(from)) = (&mut p.answer, &a.answer) {
         if from.grade.kernel() != quod_kernel::Grade::Proved && to.grade.kernel() == quod_kernel::Grade::Proved { (to.grade, to.reason) = (from.grade, from.reason.clone()) }
     }
@@ -153,6 +155,7 @@ fn outmost(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
     p.answer.as_ref()?;
     p.reading.text = format!("{}, the {which}", p.reading.text);
     p.reading.conventions.push(format!("The {which} is {line}"));
+    p.reading.inherit(&list.reading);
     Some(p)
 }
 fn superlative(t: &str) -> Option<(&str, &str)> {

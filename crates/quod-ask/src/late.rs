@@ -1,7 +1,7 @@
 //! Sentences that nobody understood, one last time: what people type every day about things that a reader knows in other
 //! words. A pair is the question to ask instead and, where something was taken for granted, a sentence that says so.
 //! `early` has the few that would be answered, but not as they are meant.
-use crate::teller::{first, Early, Said, Teller, Turn};
+use crate::teller::{first, Early, Pair, Said, Teller, Turn};
 use crate::words::{fits, has_word};
 use quod_num::Rat;
 
@@ -295,14 +295,15 @@ pub fn late(t: &str) -> Vec<Said> {
         return vec![];
     }
     let low = t.to_lowercase();
-    let mut out: Vec<Said> = LATER.iter().filter_map(|x| (x.read)(&low).said()).chain(joined(t)).collect();
-    out.extend(crate::tales::retold(t));
+    let mut out: Vec<Said> = LATER.iter().filter_map(|x| (x.read)(&low).said().map(|s| s.by("later", x.name))).collect();
+    out.extend(joined(t).map(|s| Said::from(s).by("later", "joined")));
+    out.extend(crate::tales::retold(t).map(|s| s.by("later", "tales")));
     for (p, to, note) in LATE {
         let named = to.contains("the words") || to.contains("dictionary");
         // What stands for a number is a number, perhaps with its unit
         let short = |c: &[&str]| p.split(' ').filter(|x| x.contains(['#', '*'])).zip(c).all(|(x, v)| !x.contains('#') || v.split(' ').count() < 5 && !v.starts_with(char::is_alphabetic));
         for c in fits(t, p).into_iter().filter(|c| short(c) && (!named || c.iter().all(|x| thing(x)))).take(3) {
-            out.push((put(to, &c, t), (!note.is_empty()).then(|| put(note, &c, t))));
+            out.push(Said::from((put(to, &c, t), (!note.is_empty()).then(|| put(note, &c, t)))).by("late", p));
         }
     }
     out
@@ -313,33 +314,33 @@ fn measure(t: &str) -> Option<(&str, &str)> {
     number(&t[..k]).then(|| (&t[..k], t[k..].trim()))
 }
 /// "angle of stairs with 18 cm rise and 28 cm going"
-fn stairs(t: &str) -> Option<Said> {
+fn stairs(t: &str) -> Option<Pair> {
     let c = fits(t, "(what) (is) (the) angle|slope|steepness (of) (the|a|my) stairs|staircase|steps with (a) # rise|riser|high (and|,) (a) # going|run|tread|deep").into_iter().next()?;
     let ((a, u), (b, v)) = (measure(c[0])?, measure(c[1])?);
     (u == v).then(|| (format!("arctan({a}/{b}) in degrees"), None))
 }
 /// "55 inch tv 16:9 how wide and high": the size of a screen is its diagonal.
-fn screen(t: &str) -> Option<Said> {
+fn screen(t: &str) -> Option<Pair> {
     let t = t.replace("a 16:9 ", "").replace("16:9 ", "").replace(" 16:9", "");
     let c = fits(&t, "(a|the) # tv|screen|monitor|television|display how wide (is) (it) (and) (how) (high|tall)").into_iter().next().or_else(|| fits(&t, "how wide (and) (how) (high|tall) is a|an|the|my # tv|screen|monitor|television|display").into_iter().next())?;
     let (n, u) = measure(c[0])?;
     matches!(u, "inch" | "in" | "-inch" | "inches" | "\"" | "cm").then(|| (format!("N[{{\"wide\" -> {n}*16/Sqrt[16^2 + 9^2], \"high\" -> {n}*9/Sqrt[16^2 + 9^2]}}, 5]"), Some(format!("In {}. The size of a screen is its diagonal, and 16:9 is its width to its height", if u == "cm" { "cm" } else { "inches" }))))
 }
 /// "angle opposite side 8 in a triangle with sides 5 7 8", by the law of cosines
-fn opposite(t: &str) -> Option<Said> {
+fn opposite(t: &str) -> Option<Pair> {
     let c = fits(t, "(what) (is) (the) angle opposite (of) (the) (side) # in|of (a|the) triangle (with) (the) (sides) * (,|and) # (,|and) #").into_iter().find(|c| c.iter().all(|x| number(x)))?;
     let k = (1..4).rev().find(|k| c[*k] == c[0])?;
     let side: Vec<&str> = (1..4).filter(|j| *j != k).map(|j| c[j]).collect();
     Some((format!("arccos((({a})^2 + ({b})^2 - ({c})^2)/(2*{a}*{b})) in degrees", a = side[0], b = side[1], c = c[0]), Some("By the law of cosines".into())))
 }
 /// "voltage divider 12 V with 1k and 2k, voltage over the 2k": the resistor that is asked for comes second.
-fn divider(t: &str) -> Option<Said> {
+fn divider(t: &str) -> Option<Pair> {
     let c = fits(t, "voltage divider (of|with|from) # with|of|and|, # and|, # (,) (the|what-is-the) voltage over|across (the) #").into_iter().find(|c| c.iter().all(|x| x.split(' ').count() < 3))?;
     let (a, b) = if c[3] == c[2] { (c[1], c[2]) } else if c[3] == c[1] { (c[2], c[1]) } else { return None };
     Some((format!("voltage divider {} with {a} and {b}", c[0]), Some(format!("This is the voltage over the resistor of {b}"))))
 }
 /// "full factorial design with temperature 20, 30 and pressure 1, 2, 3": a name and its values, one after the other.
-fn factors(t: &str) -> Option<Said> {
+fn factors(t: &str) -> Option<Pair> {
     let c = fits(t, "(a|make-a) (full) factorial (design|plan|experiment) with|for|of *").into_iter().next()?;
     let mut v: Vec<(String, Vec<&str>)> = vec![];
     for w in c[0].split([' ', ',', ':', ';']).filter(|w| !w.is_empty()) {
@@ -354,20 +355,20 @@ fn factors(t: &str) -> Option<Said> {
     (v.len() > 1 && v.iter().all(|x| x.1.len() > 1 && !x.0.contains(' '))).then(|| (format!("factorial design {}", v.iter().map(|(n, l)| format!("{n}: {}", l.join(", "))).collect::<Vec<_>>().join("; ")), None))
 }
 /// "cp with limits 9 and 11 and sigma 0.25": the mean is not named, and Cp does not need it.
-fn capable(t: &str) -> Option<Said> {
+fn capable(t: &str) -> Option<Pair> {
     let c = fits(t, "(what) (is) (the) (process) (capability) (index) cp (with|for|of) (the) limits (of) # and|to # (,|and|with) (a) sigma|sd|standard-deviation (of|=) #").into_iter().find(|c| c.iter().all(|x| number(x)))?;
     let mean = (c[0].parse::<f64>().ok()? + c[1].parse::<f64>().ok()?) / 2.0;
     Some((format!("cp with mean {mean}, sigma {} and limits {} and {}", c[2], c[0], c[1]), Some("Cp does not depend on the mean. It was put in the middle, and Cpk is the same there".into())))
 }
 /// "if a machine works today it works tomorrow with 90%, if broken it is repaired with 60%, how often does it work in the long run"
-fn repaired(t: &str) -> Option<Said> {
+fn repaired(t: &str) -> Option<Pair> {
     let c = fits(t, "if (a|the) machine works|runs today it works|runs tomorrow with (probability) # (and) if (it) (is) broken it is repaired with (probability) # (,) how often|much (of) (the) (time) does it work|run in (the) (long) (run)").into_iter().next()?;
     let p = |x: &str| x.trim_end_matches(|c: char| c == '%' || c == ',').parse::<f64>().ok().filter(|n| x.contains('%') && (0.0..=100.0).contains(n)).map(|n| n / 100.0);
     let (a, b) = (p(c[0])?, p(c[1])?);
     Some((format!("steady state of the markov chain {{{{{a}, {}}}, {{{b}, {}}}}}", (100.0 - a * 100.0).round() / 100.0, (100.0 - b * 100.0).round() / 100.0), Some("The first number is the part of the days on which it works, the second the part on which it is broken".into())))
 }
 /// "a quarter of a million" and "250 thousand" in digits
-fn large(t: &str) -> Option<Said> {
+fn large(t: &str) -> Option<Pair> {
     let w: Vec<&str> = t.split(' ').collect();
     let mut out: Vec<String> = vec![];
     let mut k = 0;
@@ -392,17 +393,17 @@ fn large(t: &str) -> Option<Said> {
     (q != t).then(|| (part.unwrap_or(q), None))
 }
 /// "what is mcmxcix"
-fn roman(t: &str) -> Option<Said> {
+fn roman(t: &str) -> Option<Pair> {
     let w = t.rsplit(' ').next().filter(|w| w.len() > 2 && crate::plainly::roman(&w.to_uppercase()))?;
     matches!(t[..t.len() - w.len()].trim(), "" | "what is" | "what number is" | "convert" | "roman numeral" | "the roman numeral" | "what is the roman numeral").then(|| (format!("what is {}", w.to_uppercase()), None))
 }
-fn quarter(t: &str) -> Option<Said> {
+fn quarter(t: &str) -> Option<Pair> {
     let c = fits(t, "(what|which) quarter (of) (the) (year) is|has * (in)").into_iter().next()?;
     let m = MONTHS.iter().position(|m| *m == c[0].trim_matches(|c: char| c.is_ascii_digit() || c == ' '))? + 1;
     Some((format!("Ceiling[{m}/3]"), Some("The quarter of the calendar year. The business year of a firm or a country can begin in another month".into())))
 }
 /// In "x2 + 5x + 6 = 0" the 2 stands for a square: with x beside it, x2 is no name of its own.
-fn square(t: &str) -> Option<Said> {
+fn square(t: &str) -> Option<Pair> {
     let x = t.find("x2").filter(|_| !t.contains("x1") && !t.contains("x3") && t.contains('='))?;
     let rest = t.replace("x2", "");
     let ends = !t[x + 2..].starts_with(|c: char| c.is_alphanumeric() || c == '^');
@@ -412,7 +413,7 @@ fn square(t: &str) -> Option<Said> {
     })
 }
 /// "is (1,2) inside the circle x^2 + y^2 = 9"
-fn inside(t: &str) -> Option<Said> {
+fn inside(t: &str) -> Option<Pair> {
     let c = fits(t, "is (the) (point) * inside|outside|in|on (the|a) (of) (the) circle|ellipse (of) *").into_iter().next()?;
     let (x, y) = c[0].strip_prefix('(')?.strip_suffix(')')?.split_once(',').filter(|(x, y)| number(x.trim()) && number(y.trim()))?;
     let (l, r) = c[1].split_once('=').filter(|(l, r)| number(r.trim()) && l.chars().all(|c| "xy0123456789.^+*/-() ".contains(c)))?;
@@ -420,7 +421,7 @@ fn inside(t: &str) -> Option<Said> {
     Some((format!("{} {sign} {}", l.trim().replace('x', &format!("({})", x.trim())).replace('y', &format!("({})", y.trim())), r.trim()), Some(format!("The point was put into the left side, and {sign} {} is what was asked", r.trim()))))
 }
 /// "join a, b, c with dashes" and "split "a,b,c" at the comma"
-fn joined(t: &str) -> Option<Said> {
+fn joined(t: &str) -> Option<Pair> {
     const SIGNS: [(&str, &str); 12] = [("dash", "-"), ("hyphen", "-"), ("comma", ","), ("space", " "), ("underscore", "_"), ("slash", "/"), ("semicolon", ";"), ("colon", ":"), ("dot", "."), ("point", "."), ("plus", "+"), ("bar", "|")];
     let sign = |w: &str| SIGNS.iter().find(|s| w == s.0 || w.strip_prefix(s.0).is_some_and(|r| matches!(r, "s" | "es"))).map(|s| s.1);
     if let Some(c) = fits(t, "join * with|by|using (a|the) *").into_iter().find(|c| c[0].contains(',') && !c[0].contains(['"', '[', '{']) && !has_word(c[0], &["not"])) {
@@ -431,13 +432,13 @@ fn joined(t: &str) -> Option<Said> {
     Some((format!("StringSplit[{}, \"{}\"]", c[0], sign(c[1])?), None))
 }
 /// "taylor series of cos x to x^4"
-fn taylor(t: &str) -> Option<Said> {
+fn taylor(t: &str) -> Option<Pair> {
     let c = fits(t, "maclaurin|taylor (series|polynomial|expansion) (of|for) * to|up-to|until (the) (term) (in) *").into_iter().next()?;
     let n = c[1].split_once('^').filter(|(x, n)| x.len() == 1 && n.parse::<u8>().is_ok_and(|n| n < 30))?.1;
     Some((format!("taylor series of {} to order {n}", c[0]), None))
 }
 /// "i am facing north and turn 270 degrees clockwise which way do i face"
-fn turn(t: &str) -> Option<Said> {
+fn turn(t: &str) -> Option<Pair> {
     const WINDS: [&str; 8] = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
     let c = fits(t, "(if) (i) (am|i'm) facing|face * (and) (i) turn # (degrees|°) clockwise|anticlockwise|anti-clockwise|counterclockwise|right|left (,) which|what way|direction (do|am|will) i (face|facing) (now)").into_iter().next()?;
     let from = WINDS.iter().position(|w| *w == c[0] || w.replace('-', "") == c[0])? as i64;
@@ -447,32 +448,32 @@ fn turn(t: &str) -> Option<Said> {
     Some((format!("\"{to}\""), Some(format!("From {} by {} degrees to the {}", c[0], c[1].trim_end_matches('°'), if right { "right" } else { "left" }))))
 }
 /// "if 3 workers take 8 days how long do 4 workers take"
-fn crew(t: &str) -> Option<Said> {
+fn crew(t: &str) -> Option<Pair> {
     let c = fits(t, "(if) # workers|men|people|painters|builders|machines|pumps|taps take|need # days|hours|minutes|weeks (,) how long|many (days|hours|minutes|weeks) do|will|would # (workers|men|people|painters|builders|machines|pumps|taps) take|need").into_iter().find(|c| c.iter().all(|x| number(x)))?;
     let unit = ["days", "hours", "minutes", "weeks"].into_iter().find(|w| has_word(t, &[w]))?;
     Some((format!("{} * {} {unit} / ({})", c[0], c[1], c[2]), Some("All were taken to work equally fast and not to be in each other's way".into())))
 }
 /// "a jumper costs 45 after a rise of 12.5% what did it cost before"
-fn before(t: &str) -> Option<Said> {
+fn before(t: &str) -> Option<Pair> {
     let c = fits(t, "* costs|cost|is # after (a|an) rise|increase|fall|drop|cut|reduction|discount of # (,) what did|was (it|the) (price) (cost) before").into_iter().find(|c| !c[0].contains(|c: char| c.is_ascii_digit()))?;
     let p = c[2].strip_suffix('%').or(c[2].strip_suffix(" percent")).filter(|p| number(p.trim()))?.trim();
     let sign = if has_word(t, &["rise", "increase"]) { '+' } else { '-' };
     Some((format!("{} / (1 {sign} {p}/100)", c[1]), Some("The percentage is one of the price before".into())))
 }
 /// "i have a 20 cm round cake tin and want to use a 25cm one, how much more mixture"
-fn tin(t: &str) -> Option<Said> {
+fn tin(t: &str) -> Option<Pair> {
     let c = fits(t, "(i) (have|have-got) (a) # (round|square) (cake) tin|pan (and|but) (i) (want|need|have) (to) (use) (a) # (round|square) one|tin|pan (,) how much more (mixture|batter|dough|cake) (do) (i) (need)").into_iter().next()?;
     Some((format!("({} / ({}))^2", c[1], c[0]), Some("This is how many times as much is needed for the same height of the cake: both sides grow, so the ratio counts twice".into())))
 }
 /// "baker's percentage 500 g flour 340 g water hydration"
-fn hydration(t: &str) -> Option<Said> {
+fn hydration(t: &str) -> Option<Pair> {
     let c = fits(t, "(baker's|bakers) (percentage|percent) (hydration) (of|for|with) # flour (and|,) # water (hydration)").into_iter().next().filter(|_| has_word(t, &["hydration"]) || t.starts_with("baker"))?;
     let cut = |x: &str| { let k = x.find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(x.len()); (x[..k].to_string(), x[k..].trim().to_string()) };
     let ((f, a), (w, b)) = (cut(c[0]), cut(c[1]));
     (a == b).then(|| (format!("{w}/{f} as a percentage"), Some("In baker's percentages the flour is 100 %".into())))
 }
 /// "pool 10 by 4 m 1.5 m deep how long to fill at 20 litres a minute"
-fn basin(t: &str) -> Option<Said> {
+fn basin(t: &str) -> Option<Pair> {
     let c = fits(t, "(a) pool|tank|pond|basin (of) # by|x # (and) # deep|high (,) how long (does|will) (it) (take) to fill at|with # litres|liters|l|gallons (a|per|every) minute|hour").into_iter().find(|c| c[2].starts_with(|c: char| c.is_ascii_digit()))?;
     let unit = c[1].trim_start_matches(|c: char| c.is_ascii_digit() || c == '.').trim();
     let long = if number(c[0]) { format!("{} {unit}", c[0]) } else { c[0].into() };
@@ -480,7 +481,7 @@ fn basin(t: &str) -> Option<Said> {
     Some((format!("{long} * {} * {} / ({} {}/{per}) in hours", c[1], c[2], c[3], if has_word(t, &["gallons"]) { "gallon" } else { "L" }), None))
 }
 /// "how many bricks for a wall 4m by 2.5m at 60 bricks per square metre"
-fn bricks(t: &str) -> Option<Said> {
+fn bricks(t: &str) -> Option<Pair> {
     const THINGS: &str = "bricks|tiles|blocks|slates|stones";
     let c = fits(t, &format!("how many {THINGS} (do) (i) (need) for (a|the|my) wall|floor|roof|path (of) # by|x # at|with # ({THINGS}) per (a|one) square-metre|square-meter|m2|m²")).into_iter().next()?;
     let metres = |x: &str| x.trim_end_matches(|c: char| c.is_alphabetic() || c == ' ').to_string();
@@ -488,7 +489,7 @@ fn bricks(t: &str) -> Option<Said> {
     (ends(c[1]) && (ends(c[0]) || number(c[0])) && number(&metres(c[0])) && number(&metres(c[1]))).then(|| (format!("{} * {} * {}", metres(c[0]), metres(c[1]), c[2]), Some("Nothing is added for breakage, and nothing is taken off for doors and windows".into())))
 }
 /// "f/2.8 to f/5.6 how many stops": one stop is half or twice the light, and that goes with the square of the number.
-fn stops(t: &str) -> Option<Said> {
+fn stops(t: &str) -> Option<Pair> {
     let c = fits(t, "(how) (many) (f-stops) (stops) (from|between|is) * to|and * (how) (many) (stops|f-stops)").into_iter().next().filter(|_| t.contains("stops"))?;
     let v: Vec<&str> = c.iter().filter_map(|x| x.strip_prefix("f/").filter(|x| number(x))).collect();
     let [a, b] = v[..] else { return None };
@@ -498,25 +499,25 @@ fn stops(t: &str) -> Option<Said> {
     ((k - near).abs() < 0.06).then(|| (format!("Round[{}]/3", (near * 3.0).round()), Some("The numbers on a lens are rounded, so this is to the nearest third of a stop. Above 0 less light comes in, below 0 more".into())))
 }
 /// "scale 1:87 of 25 m"
-fn model(t: &str) -> Option<Said> {
+fn model(t: &str) -> Option<Pair> {
     let c = fits(t, "(scale) (model) # (scale) (model) of|for #").into_iter().next()?;
     let n = c[0].strip_prefix("1:").filter(|n| n.parse::<u32>().is_ok_and(|n| n > 0))?;
     Some((format!("{} / {n} in cm", c[1]), Some(format!("The model is {n} times as small"))))
 }
 /// "president of france"
-fn office(t: &str) -> Option<Said> {
+fn office(t: &str) -> Option<Pair> {
     let r = t.strip_prefix("the ").unwrap_or(t);
     let first = r.strip_prefix("current ").unwrap_or(r).split_once(" of ")?.0;
     ["president", "chancellor", "king", "queen", "prime minister", "monarch", "emperor", "head of state"].contains(&first).then(|| (format!("who is the {r}"), None))
 }
 /// "is ff0000 red"
-fn tint(t: &str) -> Option<Said> {
+fn tint(t: &str) -> Option<Pair> {
     let c = fits(t, "is * (a|the) (color|colour) *").into_iter().find(|c| c[1].chars().all(char::is_alphabetic))?;
     let code = c[0].trim_start_matches('#');
     (code.len() == 6 && code.bytes().all(|b| b.is_ascii_hexdigit())).then(|| (format!("color name of #{code}"), None))
 }
 /// "2300 hours in 12 hour format" and "8pm in 24 hour", where the hours are not to be added
-fn clock(t: &str) -> Option<Said> {
+fn clock(t: &str) -> Option<Pair> {
     if let Some(c) = fits(t, "(what) (is) (convert) # in|to|as (a) (the) 24 hour|hr (format|time|clock)").into_iter().find(|c| c[0].ends_with(['m', 'M'])) {
         return Some((format!("{} in 24 hour format", c[0]), None));
     }
@@ -525,7 +526,7 @@ fn clock(t: &str) -> Option<Said> {
     Some((format!("{h}:{m} in 12 hour format"), None))
 }
 /// "hex ff + 1"
-fn hexadecimal(t: &str) -> Option<Said> {
+fn hexadecimal(t: &str) -> Option<Pair> {
     let r = t.strip_prefix("what is ").unwrap_or(t);
     let r = r.strip_prefix("hex ").or(r.strip_prefix("hexadecimal "))?.replace("0x", "");
     let w: Vec<&str> = r.split(' ').collect();
@@ -533,7 +534,7 @@ fn hexadecimal(t: &str) -> Option<Said> {
     sum.then(|| (format!("{} in hex", w.iter().enumerate().map(|(k, x)| if k % 2 == 1 { x.to_string() } else { format!("0x{x}") }).collect::<Vec<_>>().join(" ")), Some("All the numbers were read as hexadecimal".into())))
 }
 /// "inverse of matrix 2 1 / 5 3"
-fn rows(t: &str) -> Option<Said> {
+fn rows(t: &str) -> Option<Pair> {
     let at = t.find(|c: char| c.is_ascii_digit() || c == '-').filter(|k| has_word(&t[..*k], &["matrix", "determinant", "inverse", "transpose", "rank", "trace", "eigenvalues"]))?;
     let (head, r) = (t[..at].replace("matrix ", ""), &t[at..]);
     let v: Vec<Vec<&str>> = r.split([';', '/', '|']).map(numbers).collect::<Option<_>>()?;
@@ -541,7 +542,7 @@ fn rows(t: &str) -> Option<Said> {
     (v.len() > 1 && n > 1 && v.iter().all(|x| x.len() == n)).then(|| (format!("{head}{{{}}}", v.iter().map(|x| format!("{{{}}}", x.join(", "))).collect::<Vec<_>>().join(", ")), None))
 }
 /// "hours 1,2,3 passed 0,0,1" and "correlation between height 160,170,180 and weight 55,68,80": two lists with their names.
-fn labelled(t: &str) -> Option<Said> {
+fn labelled(t: &str) -> Option<Pair> {
     let list = |x: &&str| x.contains(',') && numbers(x).is_some_and(|v| v.len() > 2);
     let w: Vec<&str> = t.split(' ').collect();
     let v: Vec<&str> = w.iter().copied().filter(list).collect();
@@ -560,7 +561,7 @@ fn labelled(t: &str) -> Option<Said> {
     both.then(|| (format!("logistic regression x {a} y {b}"), Some(format!("Read as how the odds of \"{}\", which is y, change with \"{}\", which is x", names[1], names[0]))))
 }
 /// "16:9 width 1280 height"
-fn ratio(t: &str) -> Option<Said> {
+fn ratio(t: &str) -> Option<Pair> {
     let ends = |c: &[&str], turned: bool| {
         let (a, b) = c[0].split_once(':').filter(|(a, b)| number(a) && number(b) && number(c[1]))?;
         Some((if turned { format!("{} * {a}/{b}", c[1]) } else { format!("{} * {b}/{a}", c[1]) }, Some(format!("The width is to the height as {a} to {b}"))))
@@ -570,14 +571,14 @@ fn ratio(t: &str) -> Option<Said> {
         .or_else(|| of("(aspect) (ratio) # (aspect) (ratio) (with) height (of) # (what|find) (is) (the) width").and_then(|c| ends(&c, true)))
 }
 /// "limit (1+1/n)^n": a limit in n that does not say where to
-fn no_end(t: &str) -> Option<Said> {
+fn no_end(t: &str) -> Option<Pair> {
     let r = t.strip_prefix("what is the ").unwrap_or(t);
     let r = r.strip_prefix("limit of ").or(r.strip_prefix("limit ")).or(r.strip_prefix("lim "))?;
     let alone = letter(r)? == "n" && !r.contains("->") && !has_word(r, &["as", "to", "at"]);
     alone.then(|| (format!("limit {r} as n -> infinity"), Some("n was taken to grow without end".into())))
 }
 /// The clocks of one country that all change on the same day
-fn clocks(t: &str) -> Option<Said> {
+fn clocks(t: &str) -> Option<Pair> {
     let place = ENDS.iter().find(|p| has_word(t, &p.0.split(' ').collect::<Vec<_>>()[..1]) && t.contains(p.0)).filter(|_| has_word(t, &["clocks", "daylight"]))?;
     let year = t.split(' ').find(|w| w.len() == 4 && w.bytes().all(|b| b.is_ascii_digit())).map_or(String::new(), |y| format!(" in {y}"));
     Some((format!("when do the clocks change in {}{year}", place.1), Some(DAY.into())))
@@ -590,7 +591,7 @@ fn letter(t: &str) -> Option<&str> {
 }
 
 /// "laplace transform of t e^-2t": what stands in an exponent without a space was meant to be up there, and the page says so
-fn power(t: &str) -> Option<Said> {
+fn power(t: &str) -> Option<Pair> {
     let k = t.find("e^").filter(|k| !t[..*k].ends_with(char::is_alphanumeric))? + 2;
     let end = t[k..].find([' ', ')', ',', '+', '*', '/']).map_or(t.len(), |e| k + e);
     let x = &t[k..end];
@@ -599,13 +600,13 @@ fn power(t: &str) -> Option<Said> {
     (number(&bare[..cut]) && bare.len() == cut + 1).then(|| (format!("{}({x}){}", &t[..k], &t[end..]), Some(format!("e^{x} was read as e^({x})"))))
 }
 /// "fibonacci numbers up to 100"
-fn fibonacci(t: &str) -> Option<Said> {
+fn fibonacci(t: &str) -> Option<Pair> {
     let c = |p: &str| fits(t, &format!("(what) (are) (the) (list) (all) (of) (the) fibonacci numbers|sequence {p} #")).first().map(|c| c[0].to_string()).filter(|n| n.len() < 60 && n.bytes().all(|b| b.is_ascii_digit()));
     let (sign, n) = c("up-to|until|through").map(|n| ("<=", n)).or_else(|| c("below|under|less-than|smaller-than|before").map(|n| ("<", n)))?;
     Some((format!("Select[Table[Fibonacci[n], {{n, 1, 300}}], # {sign} {n} &]"), Some("Counted from 1, 1. Some begin with a 0 in front".into())))
 }
 /// "make a graph with nodes a b c and edges ab bc"
-fn wired(t: &str) -> Option<Said> {
+fn wired(t: &str) -> Option<Pair> {
     let c = fits(t, "(make|draw|plot|show) (me) (a) graph with (the) nodes|vertices * (and) (with) (the) edges *").into_iter().next()?;
     let nodes: Vec<&str> = c[0].split([' ', ',']).filter(|x| !x.is_empty() && *x != "and").collect();
     let edges: Vec<String> = c[1].split([' ', ',']).filter(|x| !x.is_empty() && *x != "and").map(|e| nodes.iter().find_map(|n| e.strip_prefix(n).map(|r| (n, r.trim_start_matches('-'))).filter(|(_, r)| nodes.contains(r))).map(|(a, b)| format!("{a}-{b}"))).collect::<Option<_>>()?;
@@ -613,7 +614,7 @@ fn wired(t: &str) -> Option<Said> {
     nodes.iter().all(|n| edges.iter().any(|e| e.split('-').any(|x| x == *n))).then(|| (format!("graph with edges {}", edges.join(", ")), None))
 }
 /// "determinant of 3x3 matrix 1 2 3 4 5 6 7 8 10"
-fn filled(t: &str) -> Option<Said> {
+fn filled(t: &str) -> Option<Pair> {
     let c = fits(t, "* (of) (a|the) # matrix *").into_iter().next()?;
     let (n, m) = c[1].split_once('x').and_then(|(n, m)| Some((n.parse::<usize>().ok()?, m.parse::<usize>().ok()?))).filter(|(n, m)| (1..13).contains(n) && (1..13).contains(m))?;
     let v = numbers(c[2]).filter(|v| v.len() == n * m)?;
@@ -621,21 +622,21 @@ fn filled(t: &str) -> Option<Said> {
     Some((format!("{head} of {{{}}}", v.chunks(m).map(|r| format!("{{{}}}", r.join(", "))).collect::<Vec<_>>().join(", ")), Some("The numbers were read row by row".into())))
 }
 /// "entropy of water at 30 bar and 300 K": the tables of steam are asked in degrees Celsius
-fn steam(t: &str) -> Option<Said> {
+fn steam(t: &str) -> Option<Pair> {
     let c = fits(t, "* of|for water|steam at # and|, # k|kelvin").into_iter().next()?;
     let k = quod_num::Rat::parse(c[2]).filter(|k| *k > quod_num::Rat::parse("273.15").unwrap_or(quod_num::Rat::from(274)))? - quod_num::Rat::parse("273.15")?;
     let what = if has_word(t, &["steam"]) { "steam" } else { "water" };
     Some((format!("{} of {what} at {} and {} °C", c[0], c[1], crate::numbers::plain(&k)), Some(format!("{} K is {} °C", c[2], crate::numbers::plain(&k)))))
 }
 /// "parallel resistance of 100 220 and 470 ohm"
-fn side_by_side(t: &str) -> Option<Said> {
+fn side_by_side(t: &str) -> Option<Pair> {
     let way = ["parallel", "series"].into_iter().find(|w| has_word(t, &[w]))?;
     let c = fits(t, "(what) (is) (the) (total|equivalent) parallel|series (total|equivalent) resistance|resistors (of|for) * ohm|ohms|Ω").into_iter().chain(fits(t, "(what) (is) (the) (total|equivalent) resistance (of|for) * ohm|ohms|Ω in (parallel|series)")).next()?;
     let v: Vec<&str> = c[0].split([' ', ',']).filter(|x| !x.is_empty() && *x != "and").collect();
     (v.len() > 1 && v.iter().all(|x| number(x))).then(|| (format!("{} ohm in {way}", v.join(" ohm, ")), None))
 }
 /// "is (p -> q) equivalent to (not p or q)"
-fn logic(t: &str) -> Option<Said> {
+fn logic(t: &str) -> Option<Pair> {
     let c = fits(t, "is|are * (logically) equivalent|equal to|with *").into_iter().chain(fits(t, "is|are * (logically) the same as *")).next()?;
     let own = |x: &str| x.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).all(|w| w.len() == 1 || matches!(w, "and" | "or" | "not" | "xor" | "implies" | "iff" | "true" | "false"));
     let sign = |x: &str| x.contains("->") || x.contains("&&") || x.contains("||") || has_word(x, &["and", "or", "not", "xor", "implies"]);
@@ -643,7 +644,7 @@ fn logic(t: &str) -> Option<Said> {
     (c.iter().all(|x| own(x)) && c.iter().any(|x| sign(x))).then(|| (format!("is ({}) <-> ({}) a tautology", clean(c[0]), clean(c[1])), Some("Two statements are equivalent if each follows from the other in every case".into())))
 }
 /// "p value of the slope x 1,2,3,4 y 1,2,4,5": what belongs to a fitted line stands on the page of the model
-fn fitted(t: &str) -> Option<Said> {
+fn fitted(t: &str) -> Option<Pair> {
     let of = ["residual standard error", "p value of the slope", "p-value of the slope", "slope significant", "standard error of the slope"].iter().find(|w| t.contains(*w))?;
     let list = |x: &&str| x.contains(',') && numbers(x).is_some_and(|v| v.len() > 2);
     let w: Vec<&str> = t.split(' ').filter(list).collect();
@@ -676,7 +677,7 @@ fn fitted(t: &str) -> Option<Said> {
 }
 
 /// "A recipe uses 250 g of flour for 12 cookies. How much flour for 30 cookies?"
-fn scaled(t: &str) -> Option<Said> {
+fn scaled(t: &str) -> Option<Pair> {
     let same = |a: &str, b: &str| a.trim_end_matches('s').eq_ignore_ascii_case(b.trim_end_matches('s'));
     let t = t.replace(". ", " ");
     let c = fits(&t, "(a|the|my) recipe uses|needs|takes|calls-for|has # (of) * for|makes # * how much|many * (do|does|is|are) (i|we|you|it|there) (need|needed|use) for|makes|make # *").into_iter()
@@ -684,7 +685,7 @@ fn scaled(t: &str) -> Option<Said> {
     Some((format!("{} * {} / {}", c[0], c[5], c[2]), Some(format!("For {} {} instead of {}, everything in the same proportion", c[5], c[6], c[2]))))
 }
 /// "with R1 = 1k and Rf = 10k": the names say which is which, and R1 is no cell of a table here
-fn parts_named(t: &str) -> Option<Said> {
+fn parts_named(t: &str) -> Option<Pair> {
     let t = t.replace('=', " = ").split_whitespace().collect::<Vec<_>>().join(" ");
     let low = t.to_lowercase();
     let one = |p: &str, to: &dyn Fn(&[&str]) -> String| fits(&t, p).into_iter().find(|c| c.iter().rev().take(2).all(|x| x.split(' ').count() < 3)).map(|c| (to(&c), None));
@@ -798,10 +799,10 @@ pub(crate) const TAIL: &[Teller] = &[
     Teller { name: "same", specimen: "permutations of 5 things taken 3", read: |t| same(t).into() },
 ];
 pub fn early(t: &str) -> Option<Said> {
-    EARLY.iter().find(|e| (e.sign)(t)).and_then(|e| (e.read)(t)).or_else(|| first(TAIL, t).said())
+    EARLY.iter().find(|e| (e.sign)(t)).and_then(|e| (e.read)(t).map(|s| Said::from(s).by("early", e.name))).or_else(|| first("tail", TAIL, t).said())
 }
 /// "discriminant of x^3 - 3x + 1", "resultant of x^2 - 2 and x^2 - 3 in x"
-fn algebra(t: &str) -> Option<Said> {
+fn algebra(t: &str) -> Option<Pair> {
     let poly = |p: &str, x: &str| quod_expr::parse(p).ok().is_some_and(|e| { let v = e.variables(); v.iter().any(|s| s.as_sym().is_some_and(|s| s.name() == x)) && v.iter().all(|s| s.as_sym().is_some_and(|s| s.name().len() == 1)) });
     if let Some(c) = fits(t, "(what-is) (the) resultant of # and # in|by|with-respect-to|for *").into_iter().find(|c| c[2].len() == 1 && c[..2].iter().all(|p| poly(p, c[2]))) {
         return Some((format!("Resultant[{}, {}, {}]", c[0], c[1], c[2]), None));
@@ -814,7 +815,7 @@ fn algebra(t: &str) -> Option<Said> {
     (["^3", "^4", "^5", "^6"].iter().any(|p| c[0].contains(p)) && !c[0].contains('=') && poly(c[0], x)).then(|| (format!("Discriminant[{}, {}]", c[0], x), None))
 }
 /// "x^2+xy+y^2=1": the directions are the eigenvectors of its matrix, and a half axis is 1 over the root of its eigenvalue
-fn axes(t: &str) -> Option<Said> {
+fn axes(t: &str) -> Option<Pair> {
     let (l, r) = t.trim().split_once('=')?;
     let l = quod_expr::parse(&l.replace("xy", "x*y")).ok()?;
     let r = quod_expr::parse(r).ok()?.as_rat().filter(|r| !r.is_zero() && !r.is_neg())?;
@@ -829,33 +830,33 @@ fn axes(t: &str) -> Option<Said> {
     Some((format!("eigenvectors of {{{{{a}, {b}}}, {{{b}, {c}}}}}"), Some("The eigenvectors of the matrix of the form are the directions of the axes. A half axis is 1/sqrt of its eigenvalue, where that is above 0".into())))
 }
 /// "all cats are animals and tom is a cat. is tom an animal": three sentences, however they are joined
-fn syllogism(t: &str) -> Option<Said> {
+fn syllogism(t: &str) -> Option<Pair> {
     let c = fits(t, "all|every * are|is * and * is a|an * is * a|an *").into_iter().find(|c| c.iter().all(|x| !x.contains(['.', ' ']) || x.split(' ').count() < 3 && !x.contains(". ")) && c[2] == c[4])?;
     Some((format!("all {} are {}. {} is a {}. is {} an {}?", c[0], c[1], c[2], c[3].trim_end_matches('.'), c[4], c[5]), None))
 }
 /// "confidence interval for 7 of 10" is about a share, and not about the numbers 7 and 10
-fn share_of(t: &str) -> Option<Said> {
+fn share_of(t: &str) -> Option<Pair> {
     let p = ["(a|the) (95%) confidence interval (for|of) (a) (share|proportion) (of) # of|out-of #", "# of|out-of # confidence interval", "# of|out-of # (patients|people|users|customers|persons|children|women|men) (got|were|are|said|felt) (better|cured|yes|well|satisfied|happy) (a|the) confidence interval"];
     let c = p.iter().find_map(|p| fits(t, p).into_iter().find(|c| c.iter().all(|x| x.bytes().all(|b| b.is_ascii_digit()))))?;
     let (k, n): (u64, u64) = (c[0].parse().ok()?, c[1].parse().ok()?);
     (k <= n && n > 1).then(|| (format!("confidence interval for {k} out of {n}"), Some(format!("Read as {k} of {n} tries. For the mean of measured values write them as a list"))))
 }
 /// "solve x = 2 mod 3, x = 3 mod 5"
-fn remainders(t: &str) -> Option<Said> {
+fn remainders(t: &str) -> Option<Pair> {
     let t = t.trim_start_matches("solve ").replace(" and ", ", ");
     let v: Vec<Vec<&str>> = t.split(',').map(|p| p.split_whitespace().collect()).collect();
     let good = |p: &Vec<&str>| p.len() == 5 && p[0] == v[0][0] && p[1] == "=" && p[3] == "mod" && [p[2], p[4]].iter().all(|x| x.bytes().all(|b| b.is_ascii_digit()));
     (v.len() > 1 && v.iter().all(good)).then(|| (format!("solve {}", t.replace('=', "\u{2261}")), None))
 }
 /// "How many tiles of 20 cm by 20 cm do I need for a floor of 4 m by 3 m?"
-fn tiled(t: &str) -> Option<Said> {
+fn tiled(t: &str) -> Option<Pair> {
     let c = fits(t, "how many tiles (of) # by|x # (do|are) (i|we|needed) (need) (for|to-cover) (a|the) (floor|room|wall|bathroom|kitchen) (of) # by|x #").into_iter().find(|c| c.iter().all(|x| x.split(' ').count() < 3 && x.starts_with(|c: char| c.is_ascii_digit())))?;
     let unit = |k: usize| c[k].split_once(' ').map(|x| x.1.trim());
     let full = |k: usize, l: usize| format!("{}{}", c[k], if unit(k).is_none() { unit(l).map_or(String::new(), |u| format!(" {u}")) } else { String::new() });
     Some((format!("how many tiles for {} x {} with {} x {} tiles", full(2, 3), c[3].trim_end_matches('?'), full(0, 1), c[1]), None))
 }
 /// "4 GB / 50 Mbit/s" is a time: the second unit belongs to its number
-fn over(t: &str) -> Option<Said> {
+fn over(t: &str) -> Option<Pair> {
     let (a, b) = t.split_once(" / ")?;
     let ((m, u), (n, v)) = (a.split_once(' ')?, b.split_once(' ')?);
     let (v1, w) = v.split_once('/')?;
@@ -863,7 +864,7 @@ fn over(t: &str) -> Option<Said> {
     Some((format!("{a} / ({b}) in {w}"), None))
 }
 /// "V1 a b 9; R1 a b 3": parts between two points each, and no product of letters
-fn netlist(t: &str) -> Option<Said> {
+fn netlist(t: &str) -> Option<Pair> {
     let v: Vec<Vec<&str>> = t.split(';').map(|p| p.split_whitespace().collect::<Vec<_>>()).filter(|p| !p.is_empty()).collect();
     let part = |p: &Vec<&str>| p.len() == 4 && p[0].len() > 1 && p[0].starts_with(['V', 'I', 'R', 'C', 'L']) && p[0][1..].bytes().all(|b| b.is_ascii_digit()) && p[3].starts_with(|c: char| c.is_ascii_digit());
     if v.len() < 2 || !v.iter().all(part) { return None }
@@ -874,7 +875,7 @@ fn netlist(t: &str) -> Option<Said> {
     Some((format!("solve the circuit {}", parts.join("; ")), (!ground).then(|| format!("The voltages are counted from the point {zero}"))))
 }
 /// "R1=10 R2=20 R3=30 in series": the names say only what kind of part it is
-fn side(t: &str) -> Option<Said> {
+fn side(t: &str) -> Option<Pair> {
     let t = t.replace(" = ", "=").replace(',', " ");
     let (mut v, mut unit, mut way, mut kind) = (vec![], None, None, None);
     for w in t.split_whitespace() {
@@ -897,13 +898,13 @@ fn side(t: &str) -> Option<Said> {
     Some((format!("{} {part} in {way}", v.iter().map(|x| format!("{x} {unit}")).collect::<Vec<_>>().join(", ")), None))
 }
 /// "5 l/min in m3/h": the 3 is a power, and only in a unit
-fn powers(t: &str) -> Option<Said> {
+fn powers(t: &str) -> Option<Pair> {
     let w: Vec<String> = t.split(' ').map(|x| if x.contains('/') { x.replace("m2", "m^2").replace("m3", "m^3") } else { x.into() }).collect();
     let new = w.join(" ");
     (new != t).then_some((new, None))
 }
 /// "25 °C - 10 °C": two temperatures have a difference, and no sum
-fn warmth(t: &str) -> Option<Said> {
+fn warmth(t: &str) -> Option<Pair> {
     let w = t.replace("degrees celsius", "\u{b0}C").replace("degrees c ", "\u{b0}C ").replace("degrees fahrenheit", "\u{b0}F");
     let one = |x: &str| ["\u{b0}C", "\u{b0}c", "\u{b0}F", "\u{b0}f"].iter().find_map(|u| x.trim().strip_suffix(u)).map(str::trim).filter(|n| number(n.trim_start_matches('-'))).map(|n| (n.to_string(), if x.trim().ends_with(['c', 'C']) { "celsius" } else { "fahrenheit" }));
     if let Some((n, u)) = one(&w) { return Some((format!("{n} {u} in {}", if u == "celsius" { "fahrenheit" } else { "celsius" }), None)) }
@@ -913,7 +914,7 @@ fn warmth(t: &str) -> Option<Said> {
     // The readers of units say why two temperatures cannot be added
     Some(if sign.contains(['-', 'm']) { (format!("{} K{}", crate::numbers::plain(&(crate::numbers::rational(&a)? - crate::numbers::rational(&b)?)), if u == "celsius" { "" } else { " * 5/9" }), Some(format!("A difference of temperatures: 1 kelvin is as much as 1 degree Celsius{}", if u == "celsius" { "" } else { ", and 1 degree Fahrenheit is 5/9 of it" }))) } else { (format!("{a} {u} + {b} {u}"), None) })
 }
-fn drawn(t: &str) -> Option<Said> {
+fn drawn(t: &str) -> Option<Pair> {
     let c = fits(t, "show|draw|plot|graph|sketch (me) (a|an|the) (picture|graph|plot|curve) (of) (a|an|the) *").into_iter().min_by_key(|c| c[0].len())?;
     let to = match c[0].trim_end_matches(" curve").trim_end_matches(" function").trim_end_matches(" graph") {
         "sine" | "sine wave" | "sinus" | "sin wave" => "sin(x)", "cosine" | "cosine wave" => "cos(x)", "tangent" => "tan(x)", "parabola" => "x^2", "cubic" | "cubic parabola" => "x^3", "hyperbola" => "1/x", "exponential" => "e^x", "logarithm" | "natural logarithm" => "ln(x)", "square root" => "sqrt(x)",
@@ -946,6 +947,10 @@ fn same(t: &str) -> Option<Said> {
     let number = |x: &str| x.trim().trim_end_matches('%').parse::<f64>().is_ok();
     // The name of a button on every pocket calculator, and no product of letters
     if let Some((a, b)) = ["nPr(", "nCr("].iter().find_map(|f| t.strip_prefix(f)).and_then(|r| r.strip_suffix(')')).and_then(|r| r.split_once(',')).filter(|(a, b)| number(a) && number(b)) { return same(&format!("{} {} {}", &t[..3], a.trim(), b.trim())) }
+    spelt(t).map(Said::from).or_else(|| listed(t))
+}
+fn spelt(t: &str) -> Option<Pair> {
+    let number = |x: &str| x.trim().trim_end_matches('%').parse::<f64>().is_ok();
     // Z6 is written with a line below as well
     if let Some(w) = t.split(' ').find(|w| w.len() > 1 && w.len() < 7 && w.starts_with(['Z', 'z']) && w[1..].bytes().all(|b| b.is_ascii_digit())).filter(|_| t.split(' ').any(|w| matches!(w, "field" | "ring" | "group" | "domain"))) { return Some((t.replacen(w, &format!("Z_{}", &w[1..]), 1), None)) }
     // "xy=1, yz=1": two letters in a row that come again elsewhere are products, and no names
@@ -955,22 +960,26 @@ fn same(t: &str) -> Option<Said> {
     if let Some((sum, is)) = t.strip_prefix("the sum of ").filter(|r| r.contains(" from ")).and_then(|r| r.split_once(" is ")).filter(|(_, b)| !b.contains(' ') && b.contains(|c: char| c.is_ascii_digit())) { return Some((format!("sum of {sum}"), Some(format!("Compare it with {is}, which was said to be the same")))) }
     // Units of today come before old ones of the same name
     if let Some(c) = fits(t, "how many * (are|is|equal|equals) (there) (in) # *").into_iter().find(|c| number(c[1]) && [c[0], c[2]].iter().all(|u| quod_area::unit::unit(u).is_some() || matches!(*u, "degrees" | "radians" | "degree" | "radian"))) { return Some((format!("{} {} in {}", c[1], c[2], c[0]), None)) }
+    None
+}
+fn listed(t: &str) -> Option<Said> {
+    let number = |x: &str| x.trim().trim_end_matches('%').parse::<f64>().is_ok();
     SAME.iter().find_map(|(p, to, note)| {
         let c = fits(t, p).into_iter().find(|c| { let mut places = p.split(' ').filter(|w| w.contains(['#', '*'])); c.iter().all(|x| places.next() != Some("#") || number(x)) && (*to != "expand $1" || c[0].contains('(') && !c[0].contains(',')) })?;
         // "5 permutations of 3" is said as well, and nobody chooses more than there are
         if p.contains("# permutations") {
             let (a, b): (u64, u64) = (c[0].parse().ok()?, c[1].parse().ok()?);
-            return Some((format!("ordered choices of {} from {}", a.min(b), a.max(b)), None));
+            return Some(Said::from(format!("ordered choices of {} from {}", a.min(b), a.max(b))).by("same", p));
         }
         if to.starts_with("factors of GCD") {
             let gcd = |mut a: u64, mut b: u64| { while b > 0 { (a, b) = (b, a % b) } a };
-            return Some((format!("factors of {}", gcd(c[0].parse().ok()?, c[1].parse().ok()?)), Some(note.to_string())));
+            return Some(Said::from((format!("factors of {}", gcd(c[0].parse().ok()?, c[1].parse().ok()?)), Some(note.to_string()))).by("same", p));
         }
-        Some((c.iter().enumerate().fold(to.to_string(), |q, (k, v)| q.replace(&format!("${}", k + 1), v)), (!note.is_empty()).then(|| note.to_string())))
+        Some(Said::from((c.iter().enumerate().fold(to.to_string(), |q, (k, v)| q.replace(&format!("${}", k + 1), v)), (!note.is_empty()).then(|| note.to_string()))).by("same", p))
     })
 }
 /// "long division 845/7" and "845 : 7 schriftlich"
-fn by_hand(t: &str) -> Option<Said> {
+fn by_hand(t: &str) -> Option<Pair> {
     let german = t.contains("schriftlich");
     let c = ["(show|do) (the) (long) division (of|for) #", "(show|do) (the) (long) division (of|for) # :|/|÷|by|divided-by #", "# (by|with|as|using|in) long division", "# :|/|÷|by|divided-by # (by|with|as|using|in) long division", "# :|/|÷|by|divided-by # schriftlich (dividieren|teilen|dividiert)", "# schriftlich (dividieren|teilen|dividiert)", "divide # by # by|with|using long division", "schriftlich # :|/|÷|durch|by #", "schriftliche division (von) #", "schriftliche division (von) # :|/|÷|durch|by #"].iter().find_map(|p| fits(t, p).into_iter().next())?;
     let (a, b) = match c[..] { [a, b] => (a, b), [x] => x.split_once(['/', ':', '÷']).map(|(a, b)| (a.trim(), b.trim()))?, _ => return None };
@@ -978,7 +987,7 @@ fn by_hand(t: &str) -> Option<Said> {
     ok.then(|| (if german { format!("german long division of {a} : {b}") } else { format!("long division {a} : {b}") }, None))
 }
 /// "0xff & 0x0f"
-fn bits(t: &str) -> Option<Said> {
+fn bits(t: &str) -> Option<Pair> {
     let w: Vec<&str> = t.split(' ').collect();
     let [a, sign, b] = w[..] else { return None };
     let f = match sign { "&" | "and" => "BitAnd", "|" | "or" => "BitOr", "^" | "xor" => "BitXor", _ => return None };
@@ -987,12 +996,12 @@ fn bits(t: &str) -> Option<Said> {
     Some((format!("{f}[{a}, {b}]"), Some(format!("The bits of {a} and {b}, one by one"))))
 }
 /// "568 ml * 5% in ml"
-fn parts(t: &str) -> Option<Said> {
+fn parts(t: &str) -> Option<Pair> {
     let c = fits(t, "# *|x|times # in *").into_iter().find(|c| c.len() == 3 && c[1].ends_with('%') && !c[0].ends_with('%') && c[0].contains(' '))?;
     Some((format!("{} * {}/100 in {}", c[0], c[1].trim_end_matches('%'), c[2]), None))
 }
 /// "50 m * tan(32 degrees)": the sine of an angle is a number, and a length times a number is a length
-fn slanted(t: &str) -> Option<Said> {
+fn slanted(t: &str) -> Option<Pair> {
     let open = ["sin(", "cos(", "tan("].iter().find_map(|f| t.find(f))?;
     let (head, r) = (&t[open..open + 3], &t[open + 4..]);
     let (angle, tail) = r.split_once(')')?;
@@ -1006,21 +1015,21 @@ fn slanted(t: &str) -> Option<Said> {
     (number(n) && quod_area::unit::unit(u).is_some()).then(|| (format!("Quantity[N[{n}{by}{}[{deg} Degree]], \"{u}\"]", ["Sin", "Cos", "Tan"][["sin", "cos", "tan"].iter().position(|h| *h == head).unwrap_or(0)]), None))
 }
 /// "2x2 - 8 = 0" is an equation, though 2x2 alone is 2 times 2
-fn doubled(t: &str) -> Option<Said> {
+fn doubled(t: &str) -> Option<Pair> {
     let r = t.strip_prefix("solve ").unwrap_or(t);
     let n = r.split_once("x2 ").filter(|(n, r)| number(n) && !r.contains("x2"))?.0;
     Some((format!("solve {}", r.replacen("x2", "x^2", 1)), Some(format!("{n}x2 was read as {n}x^2 and not as {n} times 2"))))
 }
 /// The difference between 1998 and 2026 is how far they are apart, and nobody expects it below zero.
-fn apart(t: &str) -> Option<Said> {
+fn apart(t: &str) -> Option<Pair> {
     let c = fits(t, "(what|whats|what's) (is) (the) difference between * and *").into_iter().find(|c| c.iter().all(|x| number(x)))?;
     (c[0].parse::<f64>().ok()? < c[1].parse::<f64>().ok()?).then(|| (format!("{} - ({})", c[1], c[0]), Some(format!("The smaller number was taken from the larger one. In the order they are named, {} - {}, the result is below zero", c[0], c[1]))))
 }
-fn endless(t: &str) -> Option<Said> {
+fn endless(t: &str) -> Option<Pair> {
     let c = fits(t, "(what) (is) (the) (infinite) sum of * from # to infinity|inf|infinite").into_iter().find(|c| number(c[1]))?;
     Some((format!("sum of {} from {} = {} to infinity", c[0], letter(c[0])?, c[1]), None))
 }
-fn named(t: &str) -> Option<Said> {
+fn named(t: &str) -> Option<Pair> {
     const NAMES: [&str; 6] = ["thousand", "million", "billion", "trillion", "quadrillion", "quintillion"];
     let w = t.rsplit(' ').next()?;
     let k = NAMES[..5].iter().position(|n| *n == w)?;
@@ -1028,12 +1037,12 @@ fn named(t: &str) -> Option<Said> {
     Some((format!("1{} + 1", "000".repeat(k + 1)), Some(format!("The next number with a name of its own is a {}, which is a thousand {w}", NAMES[k + 1]))))
 }
 /// "3/8 of a cup in tablespoons"
-fn share(t: &str) -> Option<Said> {
+fn share(t: &str) -> Option<Pair> {
     let c = fits(t, "(what) (is) (convert) (how) (many|much) (is) # of (a|an) * in|to *").into_iter().find(|c| c[0].contains('/') && quod_area::unit::unit(c[1]).is_some())?;
     Some((format!("{} {} in {}", c[0], c[1], c[2]), None))
 }
 /// "how many liters of soil for a bed 2m by 1m by 30cm"
-fn bed(t: &str) -> Option<Said> {
+fn bed(t: &str) -> Option<Pair> {
     let c = fits(t, "how many|much * of soil|earth|compost|water|sand|mulch|concrete|gravel (do) (i|we) (need) for|in|to (fill) (a|an|the|my) (raised) * # by|x # by|x # (deep|high|thick)").into_iter().find(|c| c[1].split(' ').count() < 3 && quod_area::unit::unit(c[0]).is_some())?;
     Some((format!("volume of a box {} by {} by {} in {}", c[2], c[3], c[4], c[0]), None))
 }
@@ -1052,7 +1061,7 @@ mod tests {
             ("when do the clocks change in the uk in 2027", "when do the clocks change in london in 2027"), ("is gold a metal", "does the dictionary put gold under metal"), ("convert the markdown \"# Title\" to html", "markdown to html: # Title"),
             ("difference between a square and a rectangle", "difference between the words square and rectangle"), ("tax on 50000 in the uk", "income tax on 50000 in uk"),
         ] {
-            assert!(late(q).iter().any(|x| x.0 == a), "{q}: {:?}", late(q));
+            assert!(late(q).iter().any(|x| x.text == a), "{q}: {:?}", late(q));
         }
         for (q, a) in [
             ("permutations of 5 things taken 3", "ordered choices of 3 from 5"), ("nPr(5, 3)", "ordered choices of 3 from 5"), ("how many grams in 3 ounces", "3 ounces in grams"), ("how many radians is 120 degrees", "120 degrees in radians"), ("multiply (x+2)(x-3)", "expand (x+2)(x-3)"),
@@ -1062,7 +1071,7 @@ mod tests {
             ("draw a figure eight curve", "draw a lemniscate"), ("map scale of 1:25000 and 6 cm on the map how many m", "6 cm * 25000 in m"), ("R1=10 R2=20 R3=30 in series", "10 ohm, 20 ohm, 30 ohm resistors in series"), ("C1 = 4 uF, C2 = 12 uF in series", "4 uF, 12 uF capacitors in series"),
             ("Ai(0)", "AiryAi[0]"), ("double 17 and add 6", "2*17 + 6"), ("the square of 13 minus the square of 12", "13^2 - 12^2"), ("how much bigger is 5/6 than 3/4", "5/6 - 3/4"), ("4 GB / 50 Mbit/s", "4 GB / (50 Mbit/s) in s"), ("300 m / 20 m/s", "300 m / (20 m/s) in s"), ("How many tiles of 20 cm by 20 cm do I need for a floor of 4 m by 3 m?", "how many tiles for 4 m x 3 m with 20 cm x 20 cm tiles"), ("sin 45 degrees exact", "sin 45 degrees"), ("SMA(2) of 4 8 6 10", "moving average of 4 8 6 10 with window 2"), ("split 130 euros 60/40", "divide 130 euros in the ratio 60:40"), ("confidence interval for 7 of 10", "confidence interval for 7 out of 10"), ("solve x = 2 mod 3, x = 3 mod 5", "solve x \u{2261} 2 mod 3, x \u{2261} 3 mod 5"), ("A bag has 3 red and 7 blue marbles. I take one without looking. What is the chance that it is red?", "Binomial[3, 1]/Binomial[10, 1]"), ("show me a hyperbola", "plot 1/x"), ("draw a sine curve", "plot sin(x)"), ("sqrt of 200 simplified", "simplify sqrt(200)"),
         ] {
-            assert_eq!(early(q).map(|x| x.0).unwrap_or_default(), a, "{q}");
+            assert_eq!(early(q).map(|x| x.text).unwrap_or_default(), a, "{q}");
         }
     }
     /// A name x2 beside x1, a word that is no number, a list without its partner
@@ -1084,7 +1093,7 @@ mod tests {
             ("how far apart are (1,2,3) and (4,6,3)", "distance between (1,2,3) and (4,6,3)"),
             ("how many liters of soil for a bed 2m by 1m by 30cm", "volume of a box 2m by 1m by 30cm in liters"),
         ] {
-            assert_eq!(early(q).map(|x| x.0).as_deref(), Some(a), "{q}");
+            assert_eq!(early(q).map(|x| x.text).as_deref(), Some(a), "{q}");
         }
     }
 }

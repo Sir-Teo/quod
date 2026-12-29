@@ -3,7 +3,7 @@
 //! nobody understood the text as it stands, and each wording still has to fit a reader word for word. Only words that mean
 //! nothing here are ever left out, so what the page shows as read is the whole question.
 use crate::numbers::plain as decimal;
-use crate::teller::{first, Said, Teller, Turn};
+use crate::teller::{first, Pair, Said, Teller, Turn};
 use crate::words::{constant, fits, has_word};
 use quod_area::unit;
 use quod_engine::units;
@@ -328,10 +328,10 @@ pub(crate) const TURNED: &[Teller] = &[
 pub fn turned(t: &str) -> Option<Said> {
     let t = t.trim().trim_end_matches(['?', ' ']);
     let long = t.len() > 300 || t.contains(['\n', '"']);
-    match first(BEFORE, t) { Turn::No if !long => first(TURNED, t), x => x }.said()
+    match first("before", BEFORE, t) { Turn::No if !long => first("turned", TURNED, t), x => x }.said()
 }
 /// The roads are not known here, and the answer has to say that it is not about them.
-fn roads(t: &str) -> Option<Said> {
+fn roads(t: &str) -> Option<Pair> {
     let c = fits(t, "(what) (is) (the) driving|road|route|walking|cycling|car distance between|from * and|to *").into_iter().next()?;
     Some((format!("distance between {} and {}", c[0], c[1]), Some("This is the straight line. The way by road is longer, and no table of roads is known here".into())))
 }
@@ -358,14 +358,14 @@ fn one_line(t: &str) -> Option<String> {
     (v.len() > 1 && v.iter().all(|r| cells(r) == n) && question.contains(' ')).then(|| format!("{}\n{}\n{question}", head.trim(), v.join("\n")))
 }
 /// "who is older, joe biden or donald trump": the comma belongs to none of the names.
-fn pause(t: &str) -> Option<Said> {
+fn pause(t: &str) -> Option<Pair> {
     let (a, b) = t.split_once(", ")?;
     let w: Vec<&str> = a.split(' ').collect();
     let asks = matches!(w[..], [q, is, _] if self::is(q, &["who", "which", "what"]) && self::is(is, &["is", "was", "are", "were", "came", "lived"]));
     (asks && !b.contains(',') && b.contains(" or ")).then(|| (format!("{a} {b}"), None))
 }
 /// "1500 sq ft in m2" and "2 h 50": a unit with its power behind it, and minutes behind hours.
-fn powers(t: &str) -> Option<Said> {
+fn powers(t: &str) -> Option<Pair> {
     let w: Vec<&str> = t.split(' ').collect();
     let mut found = false;
     let v: Vec<String> = w.iter().enumerate().map(|(k, x)| {
@@ -386,7 +386,7 @@ fn powers(t: &str) -> Option<Said> {
 }
 /// "45 dollars plus 11 dollars" and "3 times $4.50" as they are typed into a calculator: amounts in one currency, numbers and
 /// signs, and nothing else.
-fn money(t: &str) -> Option<Said> {
+fn money(t: &str) -> Option<Pair> {
     let (mut sign, mut said) = ("", false);
     let mut out: Vec<String> = vec![];
     let low = t.to_lowercase().replace(" divided by ", " / ").replace(" multiplied by ", " * ");
@@ -426,7 +426,7 @@ pub(crate) fn roman(t: &str) -> bool {
     }
     t.is_empty()
 }
-fn shaped_first(t: &str) -> Option<Said> {
+fn shaped_first(t: &str) -> Option<Pair> {
     let bare = fits(t, "(what) (is|are|does) (the) (roman) (number|numeral) * (mean|stand) (for)").into_iter().flatten().next().unwrap_or(t);
     // XIV is a number, and I, V or CD may be anything
     if bare.len() > 2 && roman(bare) {
@@ -490,7 +490,7 @@ fn shaped_first(t: &str) -> Option<Said> {
     None
 }
 /// 3,5 km and 2,5 % as most of Europe writes them. Only in front of a unit: 1,2 may be two numbers, and 1,234 m is over a thousand.
-fn comma(t: &str) -> Option<Said> {
+fn comma(t: &str) -> Option<Pair> {
     let w: Vec<&str> = t.split(' ').collect();
     let digits = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit());
     // 1,5; 2,5 has another sign between the numbers, and 3,3 0,5; 5,0 1,1 is a table of pairs
@@ -513,7 +513,7 @@ fn comma(t: &str) -> Option<Said> {
     said.map(|s| (v.join(" "), Some(s)))
 }
 /// 1,234, 999, 12: a comma without a space behind it belongs to the number, if the others have one.
-fn grouped(t: &str) -> Option<Said> {
+fn grouped(t: &str) -> Option<Pair> {
     let from = t.find(|c: char| c.is_ascii_digit())?;
     let v: Vec<&str> = t[from..].split(", ").collect();
     let fine = |n: &str| n.split(',').enumerate().all(|(k, p)| p.chars().all(|c| c.is_ascii_digit()) && if k == 0 { (1..=3).contains(&p.len()) } else { p.len() == 3 });
@@ -521,7 +521,7 @@ fn grouped(t: &str) -> Option<Said> {
     ok.then(|| (format!("{}{}", &t[..from], v.iter().map(|n| n.replace(',', "")).collect::<Vec<_>>().join(", ")), Some("A comma without a space behind it stands between thousands here, so 1,234 is one number".into())))
 }
 /// 1.5, 1,25, 1.05: two numbers, or one with a comma for the point. Nobody can tell, so the page says which it was.
-fn slipped(t: &str) -> Option<Said> {
+fn slipped(t: &str) -> Option<Pair> {
     let short = |w: &str| w.split(',').count() == 2 && w.split(',').all(|p| (1..3).contains(&p.len()) && p.chars().all(|c| c.is_ascii_digit()));
     let w: Vec<&str> = t.split([' ', '[', '{', '(', ']', '}', ')']).map(|w| w.trim_end_matches(',')).filter(|w| digit(w)).collect();
     let odd: Vec<&str> = w.iter().copied().filter(|w| short(w)).collect();
@@ -536,7 +536,7 @@ fn measured(t: &str) -> bool {
     t.starts_with(|c: char| c.is_ascii_digit() || c == '.') && units::calculate(t).is_some_and(|r| r.is_ok_and(|c| !c.unit.is_empty() && c.unit != "K"))
 }
 /// 80 kg + 10%: ten percent of the 80 kg.
-fn increased(t: &str) -> Option<Said> {
+fn increased(t: &str) -> Option<Pair> {
     let c = fits(t, "(what) (is) * +|-|plus|minus|less|more|and|add|with *").into_iter().find(|c| c[1].ends_with('%') && measured(c[0]))?;
     let sign = t[..t.rfind(c[1])?].trim_end().rsplit(' ').next()?;
     let p = Rat::parse(c[1].trim_end_matches('%').trim())?;
@@ -549,7 +549,7 @@ fn increased(t: &str) -> Option<Said> {
 }
 /// What people expect the answer in, when they name no unit: 60 km in 45 min in km/h, 2 ft * 3 ft in square feet, 50 mph * 30 min in
 /// miles, 2 kW * 3 h in kWh.
-fn people_unit(t: &str) -> Option<Said> {
+fn people_unit(t: &str) -> Option<Pair> {
     if !t.starts_with(|c: char| c.is_ascii_digit()) || !t.contains(['*', '/', '×']) && !t.contains(" in ") && !t.contains(" x ") {
         return None;
     }
@@ -585,7 +585,7 @@ fn people_unit(t: &str) -> Option<Said> {
     (r.unit != want && units::calculate(&format!("{t} in {want}"))?.is_ok()).then(|| (format!("{t} in {want}"), None))
 }
 /// F=ma m=5 a=2, and c1v1 = c2v2 with c1 = 2, v1 = 50, c2 = 0.5: a formula and the values of its letters.
-fn given(t0: &str) -> Option<Said> {
+fn given(t0: &str) -> Option<Pair> {
     let t = t0.replace('=', " = ").replace([',', ';'], " ");
     let link = |w: &&str| is(w, &["with", "where", "when", "if", "and", "for", "given"]);
     let w: Vec<&str> = t.split_whitespace().filter(|w| !link(w)).collect();
@@ -762,7 +762,7 @@ mod tests {
             ("sort 1.5, 1,25, 1.05", "sort 1.5, 1, 25, 1.05"), ("mean of 1,5, 2,5", "mean of 1, 5, 2, 5"), ("mean of 1,5; 2,5", "mean of 1.5; 2.5"), ("1500 sq ft in m2", "1500 sq ft in m^2"), ("add 2 h 50 to 9:20", "add 2 h 50 min to 9:20"),
             ("largest number in 1,234, 999, 12", "largest number in 1234, 999, 12"), ("9:15 - 17:45", "9:15 to 17:45"), ("3,5 km in miles", "3.5 km in miles"), ("2,5% of 80", "2.5% of 80"), ("count words: the cat sat", "how many words are in \"the cat sat\""), ("count words in this text: one two", "how many words are in \"one two\""), ("what is IC in roman numerals", "IC as a number"), ("what is MCMXC", "MCMXC as a number"), ("absolute value of 3 + 4i", "modulus of 3 + 4i"), ("min 4, -2, 0", "minimum of 4, -2, 0"), ("0.35 in simplest form", "0.35 as a fraction"), ("number line x > 3", "solve x > 3"), ("2 GB 50 Mbps", "download time for 2 GB at 50 Mbps"), ("show -1 <= x < 4 on a number line", "solve -1 <= x < 4"),
         ] {
-            assert_eq!(turned(a).map(|x| x.0).as_deref(), Some(b), "{a}");
+            assert_eq!(turned(a).map(|x| x.text).as_deref(), Some(b), "{a}");
         }
         for a in ["5 dollars plus 3 euros", "100 dollars in euros", "45 dollars", "LCD", "what is DIM", "IIII", "1,234 m in km", "mean of 1,2 and 3", "2024 in roman numerals", "count to ten", "100 + 10%", "17:15 - 8:45", "mean of 1,2,3", "1, 200, 3", "60 km in miles", "2 ft * 3 ft in m^2", "x = 3", "a = 1, b = 2", "x + y = 10, x - y = 2", "x + y = 10 x - y = 2", "absolute value of -3", "5 kg * 3 m/s^2", "100 m / 9.58 s", "12 ft", "y = m x + b"] {
             assert_eq!(turned(a), None, "{a}");

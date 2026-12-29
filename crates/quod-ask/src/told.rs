@@ -150,7 +150,7 @@ fn both(text: &str, p: &mut Page, r: &Account) {
     // Nothing that belongs to a grade of the arithmetic alone
     p.cards.retain(|c| c.id != "exactly");
 }
-const ONE: &str = "Only one of two readers understood this story, so nobody has confirmed how it was read, and the answer has no grade. Check below whether each sentence was read as you mean it";
+pub(crate) const ONE: &str = "Only one of two readers understood this story, so nobody has confirmed how it was read, and the answer has no grade. Check below whether each sentence was read as you mean it";
 /// Only an older reader has an answer
 fn alone(text: &str, p: &mut Page, stop: Option<(String, String)>) {
     let card = account_of("How each sentence was read", text, p);

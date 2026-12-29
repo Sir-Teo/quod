@@ -1,7 +1,7 @@
 //! Values with their names beside them, as people write down a year or a week: "sales jan: 120, feb: 150, mar: 90, average".
 use crate::numbers::plain;
 use crate::rates::one;
-use crate::teller::Said;
+use crate::teller::Pair;
 use quod_num::Rat;
 
 const DAYS: [&str; 14] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -50,7 +50,7 @@ fn taken(t: &str) -> Option<(String, Vec<(String, Rat)>, String)> {
     let named = |x: &str| x.len() > 1 && x.chars().all(|c| c.is_alphabetic() || c == '-') || year(x).is_some();
     (v.len() > 1 && v.iter().all(|x| named(&x.0)) && !head.contains(|c: char| c.is_ascii_digit())).then_some((head, v, tail))
 }
-pub fn read(t: &str) -> Option<Said> {
+pub fn read(t: &str) -> Option<Pair> {
     let t = t.to_lowercase();
     let (head, v, tail) = taken(&t)?;
     let list = v.iter().map(|x| plain(&x.1)).collect::<Vec<_>>().join(", ");

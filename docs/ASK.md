@@ -158,7 +158,7 @@ A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **lin
 | `unverified` | no independent check | no |
 | `none` | nothing is claimed, as for a picture | no |
 
-A grade is about the arithmetic and says nothing about the reading. So `quod_ask::honest`, the last step for every page, takes the grade away where the question was guessed: a word was read as another one (`corrected`), or a wording had no place for it ("Not used in the answer"). The page then says so. Where the words leave open which number is which, as in "3 eggs make 12 pancakes, how many for 40", the page asks back (`crates/quod-ask/src/roles.rs`).
+A grade is about the arithmetic and says nothing about the reading. So `quod_ask::honest` takes the grade away where the question was guessed: a word was read as another one (`corrected`), or a wording had no place for it ("Not used in the answer"). It is called at the two exits, `door::open` for a page and `reply::told` for the terminal and the notebook, and nowhere does a page leave without it. A page that is made from another one takes its guesses along (`Reading::inherit`). The page then says so. Where the words leave open which number is which, as in "3 eggs make 12 pancakes, how many for 40", the page asks back (`crates/quod-ask/src/roles.rs`).
 
 **Cards** have `id`, `kind`, `title` and the fields of their kind:
 
@@ -245,7 +245,7 @@ Before a reader works something out, others may say the sentence in other words.
 | `LATER` | `late.rs` | when nobody has understood the text |
 | `ASKERS` | `read.rs` | the readers with answers of their own |
 
-An entry has a name and a specimen: a sentence that it reads and that no entry above it takes. A test asks them all. So a new entry goes where its own sentences reach it, and if it takes those of another one, the test names both. An entry can also say `Stop`: it knows what the sentence is and that something is missing, and nobody after it is asked.
+An entry has a name and a specimen: a sentence that it reads and that no entry above it takes. A test asks them all. So a new entry goes where its own sentences reach it, and if it takes those of another one, the test names both. What an entry makes of a sentence is a `Said`: the text, what the page says about it, the words that have no place in it, and by whom it is. It gets on a page by `Reading::retold`, and `quod-all answers` writes in a column of its own which entry it was. An entry can also say `Stop`: it knows what the sentence is and that something is missing, and nobody after it is asked.
 
 ## Tests
 

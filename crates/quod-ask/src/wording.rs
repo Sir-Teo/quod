@@ -2,6 +2,7 @@
 //! sentences for questions that nobody can answer.
 use crate::found::*;
 use crate::page::*;
+use crate::teller::{Pair, Said};
 use crate::words::*;
 use crate::Brain;
 use quod_engine::arith::{i, sub, subst};
@@ -11,14 +12,14 @@ use quod_area::unit::size;
 use quod_num::Rat;
 
 /// Readings that have to come before all others, with what the page says about them.
-pub fn turn(t: &str) -> Option<(String, Option<String>)> {
+pub fn turn(t: &str) -> Option<Said> {
     let angle = |f: &str| has_word(f, &["theta", "θ"]) || f.contains('θ');
     if let Some(f) = fits(t, "(plot|graph|sketch|draw) (the) (graph|curve|equation) (of) (the) (curve|equation) r = *").first().map(|c| c[0]).or_else(|| fits(t, "plot|graph|sketch|draw (the) (graph|curve) (of) *").first().and_then(|c| c[0].strip_prefix("r="))).filter(|f| angle(f)) {
-        return Some((format!("polar plot r = {f}"), None));
+        return Some(format!("polar plot r = {f}").into());
     }
-    if let Some(u) = crate::plainly::turned(t).or_else(|| quantities(t)) {
-        return Some(u);
-    }
+    crate::plainly::turned(t).or_else(|| quantities(t).or_else(|| scaled(t)).map(Said::from))
+}
+fn scaled(t: &str) -> Option<Pair> {
     // 350 f in celsius: small letters are fine where the other scale says what they mean
     let lo = t.to_lowercase();
     if let Some((n, from, to)) = try_fit(&lo, &["(convert|what) (is) * in|to|into (degrees) c|celsius|centigrade|f|fahrenheit"], |c| {
@@ -857,7 +858,7 @@ mod tests {
     }
     #[test]
     fn turned() {
-        let to = |t: &str| turn(t).map(|r| r.0);
+        let to = |t: &str| turn(t).map(|r| r.text);
         assert_eq!(to("integral of 1/x over 1 <= x <= 2").as_deref(), Some("integral of 1/x dx from 1 to 2"));
         // The same letter above and below the line
         assert_eq!(to("6x^2/2x").as_deref(), Some("6x^2/(2x)"));

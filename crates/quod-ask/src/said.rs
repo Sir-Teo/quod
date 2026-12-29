@@ -1,5 +1,6 @@
 //! Whole sentences as people type them, each turned into the plain wording that a reader knows. A star takes any words, a # takes a
 //! number or a measure. What was read stands under the question, so nobody has to guess what was made of a sentence.
+use crate::teller::Said;
 use crate::words::fits;
 
 pub(crate) const SAID: &[(&str, &str)] = &[
@@ -668,9 +669,9 @@ pub(crate) const CLAIMS: &[(&str, &str)] = &[
     ("does|do every|each|any number (always) have|has a bigger|larger|greater prime (number)", "prove that there are infinitely many primes"),
 ];
 /// A question that is a statement or an argument in other words, and what the other words leave unsaid.
-pub fn claimed(t: &str) -> Option<crate::teller::Said> {
+pub fn claimed(t: &str) -> Option<Said> {
     let note = |q: &str| q.ends_with("then n - 1 is odd").then(|| "An even n is the sum of 1 and n - 1, and 1 is odd: so it is enough that n - 1 is odd too. Below 2 one of the two is not positive, as in 0 = 1 + (-1)".to_string());
-    claim(t).map(|q| { let n = note(&q); (q, n) }).or_else(|| logic(t).map(|q| (q, None))).or_else(|| crate::argue::read(t))
+    claim(t).map(|mut q| { q.notes.extend(note(&q.text)); q }).or_else(|| logic(t).map(Said::from)).or_else(|| crate::argue::read(t).map(Said::from)).map(|q| q.by("claimed", ""))
 }
 /// "if p or q, and not q, does p follow" and "show that p -> q and not p or q are equivalent", with letters for statements
 fn logic(t: &str) -> Option<String> {
@@ -687,13 +688,13 @@ fn logic(t: &str) -> Option<String> {
     Some(format!("are {} and {} equivalent", c[0], c[1]))
 }
 /// "two odd numbers have an even sum": a statement in the words that the prover knows.
-fn claim(t: &str) -> Option<String> {
+fn claim(t: &str) -> Option<Said> {
     let t = t.trim().trim_end_matches(['?', '.', ' ']);
     let parity = |x: &str| matches!(&x.to_lowercase()[..], "odd" | "even");
     if let Some(c) = fits(t, "(do|does) (any) two * numbers|integers (always) have|has|make|give (a|an) * sum|product").into_iter().find(|c| c.iter().all(|x| parity(x))) {
-        return Some(format!("the {} of two {} numbers is {}", if t.to_lowercase().ends_with("sum") { "sum" } else { "product" }, c[0], c[1]));
+        return Some(format!("the {} of two {} numbers is {}", if t.to_lowercase().ends_with("sum") { "sum" } else { "product" }, c[0], c[1]).into());
     }
-    if let Some(q) = CLAIMS.iter().find_map(|(p, to)| fits(t, p).first().map(|c| filled(to, c))) { return Some(q) }
+    if let Some(q) = CLAIMS.iter().find_map(|(p, to)| fits(t, p).first().map(|c| Said::from(filled(to, c)).by("claims", p))) { return Some(q) }
     // "is every prime odd", "are all multiples of 6 even": what is said of them begins after the noun or its number
     for (p, all, is) in [("is every|each *", "every", "is"), ("are all *", "all", "are")] {
         const SAYS: [&str; 16] = ["odd", "even", "prime", "composite", "positive", "negative", "divisible", "greater", "less", "larger", "smaller", "rational", "irrational", "a", "an", "at"];
@@ -702,12 +703,18 @@ fn claim(t: &str) -> Option<String> {
         let starts: Vec<usize> = (1..w.len()).filter(|k| SAYS.contains(&w[*k])).collect();
         let noun = |x: &str| x.bytes().all(|b| b.is_ascii_digit()) || ["number", "integer", "prime", "square", "cube"].contains(&x.trim_end_matches('s'));
         if let Some(k) = starts.iter().find(|k| noun(w[**k - 1])).or(starts.last()) {
-            return Some(format!("{all} {} {is} {}", w[..*k].join(" "), w[*k..].join(" ")));
+            return Some(format!("{all} {} {is} {}", w[..*k].join(" "), w[*k..].join(" ")).into());
         }
     }
-    fits(t, "is (the) * of two * numbers|integers (always) *").into_iter().find(|c| matches!(c[0], "sum" | "product") && parity(c[1]) && parity(c[2])).map(|c| format!("the {} of two {} numbers is {}", c[0], c[1], c[2]))
+    fits(t, "is (the) * of two * numbers|integers (always) *").into_iter().find(|c| matches!(c[0], "sum" | "product") && parity(c[1]) && parity(c[2])).map(|c| format!("the {} of two {} numbers is {}", c[0], c[1], c[2]).into())
 }
-pub fn meant(t: &str) -> Option<String> {
+pub fn meant(t: &str) -> Option<Said> {
+    // The place of a number begins with the number, if it can: "4 m" and "35", and not "4" and "m and pitch 35"
+    let neat = |p: &str, c: &[&str]| p.split(' ').filter(|x| x.contains(['#', '*'])).zip(c).all(|(x, v)| !x.contains('#') || !v.starts_with(char::is_alphabetic));
+    unlisted(t).map(Said::from).or_else(|| MEANT.iter().find_map(|(p, to)| { let v = fits(t, p); v.iter().find(|c| neat(p, c)).or(v.first()).map(|c| Said::from(filled(to, c)).by("meant", p)) }))
+}
+/// What no pattern can say
+fn unlisted(t: &str) -> Option<String> {
     let (low, w) = (t.to_lowercase(), t.split(' ').collect::<Vec<_>>());
     if let Some(q) = noted(t).or_else(|| whole_list(&low)).or_else(|| shared(&low, &w)) {
         return Some(q);
@@ -764,9 +771,7 @@ pub fn meant(t: &str) -> Option<String> {
     if let Some(c) = fits(t, "is a|an|the * always|really a|an *").into_iter().find(|c| c.iter().all(|x| x.chars().all(char::is_alphabetic))) {
         return Some(format!("is a {} a {}", c[0], c[1]));
     }
-    // The place of a number begins with the number, if it can: "4 m" and "35", and not "4" and "m and pitch 35"
-    let neat = |p: &str, c: &[&str]| p.split(' ').filter(|x| x.contains(['#', '*'])).zip(c).all(|(x, v)| !x.contains('#') || !v.starts_with(char::is_alphabetic));
-    MEANT.iter().find_map(|(p, to)| { let v = fits(t, p); v.iter().find(|c| neat(p, c)).or(v.first()).map(|c| filled(to, c)) })
+    None
 }
 const GRAVEL: &str = "The weight depends on the material and how wet it is. Quod can give the volume, as in \"volume of a box 20 m by 3 m by 10 cm\"; the seller says how much a cubic metre weighs.";
 /// Questions that no wording can answer, with the reason and what can be asked in their place.
@@ -1149,14 +1154,14 @@ mod tests {
     #[test]
     fn what_would_be_read_wrongly() {
         for (a, b) in [("two thirds of 90 plus 6", "(2/3)*90 plus 6"), ("solve 3x = 4 mod 7", "3x = 4 mod 7"), ("Solve the system x + y = 3, x - y = 1 mod 5", "solve x + y = 3, x - y = 1 mod 5"), ("solve x = 2 mod 3, x = 3 mod 5", "x = 2 mod 3, x = 3 mod 5"), ("32 mpg in litres per 100 km (US gallons)", "32 mpg us in litres per 100 km"), ("what speed do I need for a marathon in 3:30", "pace for a marathon in 3:30"), ("sqrt(-4) on the other branch", "-(sqrt(-4))"), ("is 5 a quadratic residue mod 11", "solve x^2 = 5 mod 11"), ("1/3 of 90 minus 5", "(1/3)*90 minus 5"), ("binary of the letter A", "\"A\" in binary"), ("how many tablespoons in a quarter cup", "how many tablespoons in 1/4 cup"), ("three quarter cup sugar", "3/4 cup sugar"), ("double the recipe 2/3 cup", "2/3 cup * 2"), ("angle of a slope 1 in 12", "arctan(1/(12)) in degrees"), ("anova for 3 4 5, 6 7 8", "anova {3,4,5}, {6,7,8}"), ("regression y on x: x 1 2 3 y 2 4 5", "linear regression x: 1, 2, 3, y: 2, 4, 5"), ("the angles of a triangle are x, 2x and 3x, find x", "solve x + 2x + 3x = 180"), ("power of a wind turbine 40 m rotor radius at 10 m/s", "wind turbine power 80 m diameter 10 m/s"), ("linreg 1,2 2,4 3,7", "fit a line to the points (1,2), (2,4), (3,7)"), ("95% confidence interval mean 50 sd 10 n 100 (z)", "95% confidence interval for mean 50 with population standard deviation 10 and n = 100"), ("gcd of x^4-1 and x^6-1", "PolynomialGCD[x^4 - 1, x^6 - 1]"), ("all real solutions of x^3 - 2x - 5 = 0", "Solve[x^3 - 2*x - 5 == 0, x, Reals]"), ("A1:A3 = 1, 2, 3; =SUM(A1:A3)*2", "=SUM(A1:A3)*2 for A1:A3 = 1, 2, 3"), ("price per barrel of oil", "price per 1 bbl"), ("600 g pasta for 4 people how much for 7", "600 g * 7 / 4"), ("is (3,4,5) a right triangle", "is a triangle with sides 3,4,5 right"), ("what does morse ... --- ... mean", "what does \"... --- ...\" mean in morse code"), ("3 dozen eggs", "3 * 12"), ("is 5 more than 3", "is 5 greater than 3"), ("is 0.5 less than 0.4", "is 0.4 greater than 0.5"), ("price before vat of 119 at 19%", "119 including 19% tax"), ("how many ounces in a gallon", "1 gallon in fl oz"), ("12 oz in ml", "12 fl oz in ml"), ("a million minus one", "one million minus one"), ("hectares in 2 km^2", "2 km^2 in hectares"), ("teaspoons in 3 tablespoons", "3 tablespoons in teaspoons"), ("ounces in a pint", "1 pint in fl oz"), ("grams in 2 kg", "2 kg in grams"), ("5 people share 3 pizzas how much each", "3 / 5"), ("raise from 2400 to 2550 percent", "percent change from 2400 to 2550"), ("grams of butter in a stick", "1 stick butter in grams"), ("28 mpg in l per 100 km", "28 mpg in l/100km"), ("E=mc2 for 1 gram", "mass energy of 1 gram"), ("2d6", "2d6 mean"), ("Q3 graph", "draw the graph Q3"), ("size of the moon", "diameter of moon"), ("focal length of a +2 diopter lens", "focal length of a 2 diopter lens"), ("planets in order", "the 8 closest planets to the sun"), ("how much does 1000 litres of water weigh", "1000 litres * 1 kg/l in kg"), ("how many cards in a deck are red", "52/2")] {
-            assert_eq!(meant(a).as_deref(), Some(b), "{a}");
+            assert_eq!(meant(a).map(|s| s.text).as_deref(), Some(b), "{a}");
         }
         for (a, b) in [("average of 4 8 times 3", "(4 + 8)/2 * 3"), ("{1,2,3} sum times 2", "(1 + 2 + 3) * 2"), ("days from may 3 to 7 2027", "days from may 3 2027 to may 7 2027"), ("working days between 3 and 7 may 2027", "working days between 3 may 2027 and 7 may 2027"),
             ("3 dozen plus 5", "3 * 12 plus 5"), ("10k in miles", "10 km in miles"), ("pascals triangle 6 rows", "Table[Binomial[n, k], {n, 0, 6 - 1}, {k, 0, n}]")] {
-            assert_eq!(meant(a).as_deref(), Some(b), "{a}");
+            assert_eq!(meant(a).map(|s| s.text).as_deref(), Some(b), "{a}");
         }
         assert_eq!(whole_list("sum of 5 and 3 times 2"), None);
-        assert_eq!(claim("two odd numbers have an even sum?").as_deref(), Some("the sum of two odd numbers is even"));
+        assert_eq!(claim("two odd numbers have an even sum?").map(|s| s.text).as_deref(), Some("the sum of two odd numbers is even"));
         assert_eq!(claim("two odd numbers have an equal sum"), None);
         for a in ["1/3 of 90", "third of may 2026", "a third side of 5", "x of 5 minus 2", "how many ounces in a pound", "raise from 19 to 21 percent", "people in france", "hectares in a square km", "12 oz in g", "5 more than 3", "119 plus 19% tax", "a quarter of the cup", "double the recipe: 300 g flour, 2 eggs", "is (0,0),(1,0),(0,1) a right triangle", "2d", "gcd of 12 and 18", "regression of price on size", "e=mc2", "|x| < 3", "letter to my landlord"] {
             assert_eq!(meant(a), None, "{a}");

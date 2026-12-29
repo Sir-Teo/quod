@@ -2,7 +2,7 @@
 //! number and one verb that adds or takes away, and all of them count the same thing. A clause that says anything else is not
 //! read, and then nothing is answered.
 use crate::story::{digits, sentences, singular};
-use crate::teller::Said;
+use crate::teller::Pair;
 use quod_num::Rat;
 
 const START: &str = "has had have holds held contains contained are were is was carries made baked bought picked collected";
@@ -195,7 +195,7 @@ impl Pile {
         (self.moved && w.iter().all(|x| own(x) || good(x))).then(|| self.sum.clone())
     }
 }
-pub fn read(t: &str) -> Option<Said> {
+pub fn read(t: &str) -> Option<Pair> {
     if t.len() > 500 || t.contains(['=', '[', '{']) { return None }
     let t = digits(&t.to_lowercase().replace(':', " "));
     let t = ["of them", "of the", "are", "is", "have", "like", "play", "wear", "own", "speak", "take", "learn", "drink", "eat"].iter().fold(t.replace(" percent", "%"), |t, v| t.replace(&format!("% {v}"), &format!("/100 {v}")));

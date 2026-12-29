@@ -14,6 +14,7 @@ use crate::adapt;
 use crate::cards::{self, Task};
 use crate::found::*;
 use crate::page::*;
+use crate::teller::Said;
 use crate::words::{self, respell, tidy};
 use crate::{calc, claims, everyday, family, fields, graph, laws, lines, matrix, methods, numbers, school, sets, suggest, sums, topics, wording, Brain, Context};
 use quod_engine::{natural, numeric};
@@ -137,9 +138,11 @@ pub fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, St
         return r;
     }
     let (mut t, mut notes) = tidy(raw);
-    if let Some((u, said)) = wording::turn(&t) {
-        t = u;
-        notes.extend(said);
+    let mut by = None;
+    if let Some(s) = wording::turn(&t) {
+        t = s.text;
+        notes.extend(s.notes);
+        by = s.by;
     }
     notes.extend(wording::assumed(&t));
     let t = school::word_order(&t).unwrap_or(t);
@@ -148,7 +151,10 @@ pub fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, St
     }
     let mut first = None;
     match all(&t, cx, brain) {
-        Ok(f) => return Ok(wording::school_rows(notes.into_iter().fold(f, |f, n| f.as_usual(n)), &t)),
+        Ok(mut f) => {
+            f.reading.by.extend(by);
+            return Ok(wording::school_rows(notes.into_iter().fold(f, |f, n| f.as_usual(n)), &t));
+        }
         Err(m) => first = first.or(m),
     }
     // 0.45... goes on in a way that nobody can see, and no other wording may cut that off
@@ -158,8 +164,10 @@ pub fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, St
     for q in others(&t) {
         let q = school::word_order(&q).unwrap_or(q);
         if let Ok(f) = all(&q, cx, brain) {
-            let notes = notes.into_iter().chain(crate::roles::left(&t, &q));
-            return Ok(notes.fold(f, |f, n| f.as_usual(n)));
+            let mut f = notes.into_iter().fold(f, |f, n| f.as_usual(n));
+            f.reading.by.extend(by);
+            f.reading.retold(Said::of(&t, &q));
+            return Ok(f);
         }
     }
     if let Some((u, fixed)) = respell(&t) {
@@ -167,7 +175,8 @@ pub fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, St
         for q in again {
             if let Ok(mut f) = all(&q, cx, brain) {
                 f.reading.corrected = fixed;
-                f.reading.conventions.extend(crate::roles::left(&u, &q));
+                f.reading.by.extend(by);
+                f.reading.retold(Said::of(&u, &q));
                 return Ok(f);
             }
         }

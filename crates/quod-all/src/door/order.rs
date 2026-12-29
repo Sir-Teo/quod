@@ -13,31 +13,50 @@ pub enum By {
     Areas,
     Before,
 }
+/// The page of a question. Whatever way it took, its grade is settled here: `reply::told` is the only other exit.
 pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
+    let (mut a, by) = opened(s, text, cx, brain, true);
+    quod_ask::honest(&mut a.page);
+    (a, by)
+}
+/// A part of a question, as "what percent of 80" in "what percent of 80 is 12". Nobody sees a refusal of it, so questions like it are not
+/// looked for: that means to go through the examples of all entries, which a page in the browser would have to load first.
+pub fn part(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> Asked {
+    let mut a = opened(s, text, cx, brain, false).0;
+    quod_ask::honest(&mut a.page);
+    a
+}
+fn opened(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, near: bool) -> (Asked, By) {
     if let Some(p) = crate::proofs::sheet(text) { return (Asked::done(p), By::Areas) }
     let shorter = stepwise(text);
     let text = shorter.as_deref().unwrap_or(text);
     if let Some(t) = program(text) {
-        let (mut a, by) = open(s, &t, cx, brain);
+        let (mut a, by) = opened(s, &t, cx, brain, near);
         a.page.query = text.trim().into();
         return (a, by);
     }
-    if let Some((t, note)) = quod_ask::claimed(text).filter(|c| c.0 != text) {
-        let (mut a, by) = open(s, &t, cx, brain);
+    if let Some(said) = quod_ask::claimed(text).filter(|c| c.text != text) {
+        let (mut a, by) = opened(s, &said.text, cx, brain, near);
         a.page.query = text.trim().into();
-        a.page.reading.conventions.extend(note);
-        quod_ask::by_pattern(text, &t, &mut a.page);
+        quod_ask::by_pattern(text, &said.text, &mut a.page);
+        a.page.reading.retold(said);
         return (a, by);
     }
     if let Some(n) = crate::names::read(&s.kernel(), text) {
         return (small(s, text, &n, cx, brain), By::Areas);
     }
     // A part of a statement, as "what percent of 80" in "what percent of 80 is 12", needs no last wordings
-    let mut before = |t: &str, brain: &mut dyn Brain| asked(s, t, cx, brain, t == text.trim()).0;
+    let mut before = |t: &str, brain: &mut dyn Brain| {
+        let whole = t == text.trim();
+        let mut a = asked(s, t, cx, brain, whole, whole && near).0;
+        // What a statement is weighed against has to have its own grade
+        quod_ask::honest(&mut a.page);
+        a
+    };
     let (mut a, by) = match crate::proofs::ask(s, text, brain, &mut before) {
         Some(a) => (a, By::Areas),
         None => {
-            let (mut a, by) = asked(s, text, cx, brain, true);
+            let (mut a, by) = asked(s, text, cx, brain, true, near);
             a.page.reading.others.extend(crate::proofs::other(text).filter(|_| a.page.answer.is_some()));
             (a, by)
         }
@@ -110,7 +129,7 @@ pub fn small(s: &System, text: &str, n: &Small, cx: &Context, brain: &mut dyn Br
     let names = Card::new("names", "What the names stand for", Body::Table { head: vec!["Name".into(), "Value".into()], rows: n.names.iter().map(|(name, v)| vec![name.clone(), value(s, n, v)]).collect() });
     let mut a = match &n.last {
         Last::Words(t) => {
-            let mut a = asked(s, t, cx, brain, true).0;
+            let mut a = asked(s, t, cx, brain, true, true).0;
             a.page = drawn(s, a.page);
             a
         }
@@ -176,7 +195,7 @@ fn dated(mut k: Kernel, cx: &Context) -> Kernel {
     }
     k
 }
-fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool) -> (Asked, By) {
+fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool, near: bool) -> (Asked, By) {
     if let Some(m) = quod_ask::never(text) {
         return (Asked::done(Page { problem: Some(Problem { message: m.into(), word: None, nearest: vec![] }), ..Page::of(text) }), By::Before);
     }
@@ -186,22 +205,22 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool
     }
     // A story is read twice, and `told` weighs what comes out. Everything else is asked only once
     let mut by = By::Before;
-    let mut others = || { let (a, b) = once(s, text, cx, brain, last); by = b; a };
-    match quod_ask::told(text, &mut others) { Some(a) => (a, by), None => once(s, text, cx, brain, last) }
+    let mut others = || { let (a, b) = once(s, text, cx, brain, last, near); by = b; a };
+    match quod_ask::told(text, &mut others) { Some(a) => (a, by), None => once(s, text, cx, brain, last, near) }
 }
 /// The areas, the older readers, and the same question in other words.
-fn once(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool) -> (Asked, By) {
+fn once(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool, near: bool) -> (Asked, By) {
     // What would be read, but not as it is meant
-    let turned = quod_ask::turned(text).map(|(q, n)| { let left = quod_ask::left(text, &q); (q, n.into_iter().chain(left).collect::<Vec<_>>()) });
-    let (mut a, mut by) = first(s, turned.as_ref().map_or(text, |t| &t.0), cx, brain);
-    if let Some((q, _)) = &turned { quod_ask::by_pattern(text, q, &mut a.page) }
+    let turned = quod_ask::turned(text).map(|x| x.leaving(text));
+    let (mut a, mut by) = first(s, turned.as_ref().map_or(text, |x| &x.text), cx, brain, near);
+    if let Some(x) = &turned { quod_ask::by_pattern(text, &x.text, &mut a.page) }
     // What was said in other words may itself be a thing that is said in other words
     if a.page.problem.as_ref().is_some_and(|p| unread(&p.message)) {
-        if let Some((from, (q, more))) = turned.as_ref().and_then(|t| Some((&t.0, quod_ask::turned(&t.0)?))) {
-            let mut x = first(s, &q, cx, brain);
+        if let Some((from, again)) = turned.as_ref().and_then(|x| Some((&x.text, quod_ask::turned(&x.text)?))) {
+            let mut x = first(s, &again.text, cx, brain, near);
             if x.0.page.problem.is_none() {
-                quod_ask::by_pattern(from, &q, &mut x.0.page);
-                more.into_iter().chain(quod_ask::left(from, &q)).for_each(|n| x.0.page.reading.conventions.push(n));
+                quod_ask::by_pattern(from, &again.text, &mut x.0.page);
+                x.0.page.reading.retold(again.leaving(from));
                 (a, by) = x;
             }
         }
@@ -210,13 +229,13 @@ fn once(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool)
     // a word that nobody knows is no answer
     let echo = |p: &Page| p.answer.as_ref().filter(|_| !text.contains('(')).and_then(|a| a.value.as_ref()).is_some_and(|v| v.any(&mut |t| t.head_name().is_some_and(|h| h.len() > 3 && h.bytes().all(|c| c.is_ascii_lowercase()) && text.contains(&format!("{h} ")))));
     if matches!(by, By::Before) && (a.page.problem.is_some() || echo(&a.page)) {
-        let braced = quod_ask::braces(text).map(|t| first(s, &t, cx, brain)).filter(|x| x.0.page.answer.is_some() && !echo(&x.0.page));
+        let braced = quod_ask::braces(text).map(|t| first(s, &t, cx, brain, near)).filter(|x| x.0.page.answer.is_some() && !echo(&x.0.page));
         if let Some(x) = braced {
             (a, by) = x;
             a.page.query = text.trim().into();
         } else if echo(&a.page) {
             let why = Problem { message: "This was not understood as a question that can be worked out.".into(), word: None, nearest: vec![] };
-            a = nearby(s, text, Asked::done(Page { problem: Some(why), ..Page::of(text) }), cx, brain);
+            a = nearby(s, text, Asked::done(Page { problem: Some(why), ..Page::of(text) }), cx, brain, near);
         }
     }
     // Two things that no reader has beside each other, or only beside each other: "which is longer 5 miles or 7 km"
@@ -225,15 +244,15 @@ fn once(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool)
     // "Brazil has 1.107 times the area of Australia" leaves it to the reader whether that is a yes
     let times = |p: &Page| p.reading.text.starts_with("size of ") || p.answer.as_ref().is_some_and(|a| a.lines.len() == 1 && a.lines[0].text.contains(" times the "));
     if a.page.problem.is_some() || pair(&a.page) || times(&a.page) || weight() {
-        if let Some(p) = crate::versus::read(text, &mut |t| first(s, t, cx, brain).0.page) {
+        if let Some(p) = crate::versus::read(text, &mut |t| first(s, t, cx, brain, near).0.page) {
             (a, by) = (Asked::done(p), By::Areas);
         }
     }
     // One question inside another. "Double the distance" would be answered without its first word
     if a.page.problem.is_some() || crate::inner::first(text) {
         let mut ask = |t: &str| {
-            let p = first(s, t, cx, brain).0.page;
-            if p.problem.is_none() { p } else { later(s, t, cx, brain).map_or(p, |x| x.0.page) }
+            let p = first(s, t, cx, brain, near).0.page;
+            if p.problem.is_none() { p } else { later(s, t, cx, brain, near).map_or(p, |x| x.0.page) }
         };
         if let Some(p) = crate::inner::read(text, &mut ask) {
             (a, by) = (Asked::done(p), By::Areas);
@@ -243,7 +262,7 @@ fn once(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool)
     let settled = |m: &str| ["no live", "different things", "converted to the other"].iter().any(|t| m.contains(t)) && quod_ask::story(text).is_none();
     if last && a.page.problem.as_ref().is_some_and(|p| !settled(&p.message)) {
         // Where an area has refused, only an answer is better, and that of the dictionary is not: "people do not agree which are the big cats"
-        let x = turned.as_ref().and_then(|t| later(s, &t.0, cx, brain)).or_else(|| later(s, text, cx, brain));
+        let x = turned.as_ref().and_then(|t| later(s, &t.text, cx, brain, near)).or_else(|| later(s, text, cx, brain, near));
         if let Some(x) = x.filter(|x| !matches!(by, By::Areas) || x.0.page.problem.is_none() && !x.0.page.reading.text.starts_with("does the dictionary")) {
             (a, by) = x;
         }
@@ -251,9 +270,9 @@ fn once(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool)
     if let Some(other) = second(text, &a.page) {
         a.page.reading.others.push(other);
     }
-    if let Some((_, said)) = turned {
+    if let Some(x) = turned {
         a.page.query = text.trim().into();
-        said.into_iter().for_each(|n| if !a.page.reading.conventions.contains(&n) { a.page.reading.conventions.push(n) });
+        a.page.reading.retold(x);
     }
     // A notebook has no clock, and what is opened there tomorrow should still say the same: the day itself is written
     for n in ["Today", "Tomorrow", "Yesterday", "Now"] {
@@ -263,22 +282,23 @@ fn once(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool)
             *c = c.replace(&word.to_string(), day);
         }
     }
-    quod_ask::honest(&mut a.page);
     (a, by)
 }
 /// The last wordings to try. A refusal with a reason of its own, as "every country has other rules for the tax on an income", is an
 /// answer to these as well.
-fn later(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> Option<(Asked, By)> {
-    quod_ask::late(text).into_iter().find_map(|(q, said)| {
-        let turned = quod_ask::turned(&q);
-        let mut x = first(s, turned.as_ref().map_or(&q, |t| &t.0), cx, brain);
+fn later(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, near: bool) -> Option<(Asked, By)> {
+    quod_ask::late(text).into_iter().find_map(|said| {
+        let turned = quod_ask::turned(&said.text);
+        let mut x = first(s, turned.as_ref().map_or(&said.text, |t| &t.text), cx, brain, near);
         if x.0.page.problem.as_ref().is_some_and(|p| unread(&p.message) || p.message.starts_with("This was understood only")) {
             return None;
         }
         x.0.page.query = text.trim().into();
-        quod_ask::by_pattern(text, &q, &mut x.0.page);
-        let own = &mut x.0.page.reading.conventions;
-        said.into_iter().chain(quod_ask::left(text, &q)).chain(turned.into_iter().flat_map(|(t, n)| { let left = quod_ask::left(&q, &t); n.into_iter().chain(left) })).for_each(|n| if !own.contains(&n) { own.push(n) });
+        quod_ask::by_pattern(text, &said.text, &mut x.0.page);
+        let turned = turned.map(|t| t.leaving(&said.text));
+        let own = &mut x.0.page.reading;
+        own.retold(said.leaving(text));
+        turned.into_iter().for_each(|t| own.retold(t));
         Some(x)
     })
 }
@@ -295,12 +315,12 @@ fn second(text: &str, p: &Page) -> Option<Link> {
         _ => None,
     }
 }
-fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
-    let (a, by) = tried(s, text, cx, brain, true);
+fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, near: bool) -> (Asked, By) {
+    let (a, by) = tried(s, text, cx, brain, near);
     // "arcsin(1/2) in degrees" is no product of three things
     let Some(word) = quod_ask::lettered(text, &a.page) else { return (a, by) };
     let why = Problem { message: format!("The word \"{word}\" was not understood in this question."), word: Some(word), nearest: vec![] };
-    (nearby(s, text, Asked::done(Page { problem: Some(why), ..Page::of(text) }), cx, brain), By::Before)
+    (nearby(s, text, Asked::done(Page { problem: Some(why), ..Page::of(text) }), cx, brain, near), By::Before)
 }
 /// Without `near` a refusal is left as it is. Where only an answer counts, a search for questions like it would take away one word
 /// after the other again and again, which took minutes for a sentence of a dozen words.
@@ -335,10 +355,10 @@ fn tried(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, near: bool
                 page.reading.corrected = words;
                 (Asked::done(page), By::Areas)
             }
-            None if named || long || old.page.problem.is_none() => (if near { nearby(s, text, old, cx, brain) } else { old }, By::Before),
+            None if named || long || old.page.problem.is_none() => (nearby(s, text, old, cx, brain, near), By::Before),
             // Other words would leave out what it asks about, and answer what is open
             None if old.page.problem.as_ref().is_some_and(|p| asks_back(&p.message)) => (old, By::Before),
-            None => reworded(s, text, &ask, cx, brain).or_else(|| respelt(s, text, cx, brain)).or_else(|| old.page.problem.as_ref().filter(|p| unread(&p.message)).map(|_| page::nearly(&s.reader, &mut session(), text)).filter(answered).map(|p| (Asked::done(Page { query: text.trim().into(), ..with_files(s, &p, show(s, &p)) }), By::Areas))).unwrap_or_else(|| (if near { nearby(s, text, old, cx, brain) } else { old }, By::Before)),
+            None => reworded(s, text, &ask, cx, brain).or_else(|| respelt(s, text, cx, brain)).or_else(|| old.page.problem.as_ref().filter(|p| unread(&p.message)).map(|_| page::nearly(&s.reader, &mut session(), text)).filter(answered).map(|p| (Asked::done(Page { query: text.trim().into(), ..with_files(s, &p, show(s, &p)) }), By::Areas))).unwrap_or_else(|| (nearby(s, text, old, cx, brain, near), By::Before)),
         };
     };
     let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.at(k).name)]);
@@ -393,12 +413,12 @@ fn reworded(s: &System, text: &str, ask: &dyn Fn(&str) -> page::Page, cx: &Conte
         let p = ask(t);
         if answered(&p) {
             let mut page = Page { query: text.trim().into(), ..with_files(s, &p, show(s, &p)) };
-            page.reading.conventions.extend(quod_ask::left(text, t));
+            page.reading.retold(quod_ask::Said::of(text, t));
             return Some((Asked::done(page), By::Areas));
         }
         let mut old = quod_ask::understood(t, cx, brain).filter(|a| a.page.answer.as_ref().is_some_and(|a| !a.lines.is_empty()))?;
         old.page.query = text.trim().into();
-        old.page.reading.conventions.extend(quod_ask::left(text, t));
+        old.page.reading.retold(quod_ask::Said::of(text, t));
         Some((old, By::Before))
     })
 }
@@ -452,8 +472,8 @@ pub(super) fn close(s: &System, text: &str) -> Vec<Link> {
 }
 /// Under a refusal: what is missing if that is known, what a misspelt name may have been, and questions about the same thing
 /// that have an answer. Nothing is better than something beside the point.
-fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn Brain) -> Asked {
-    let Some(p) = &mut old.page.problem else { return old };
+fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn Brain, near: bool) -> Asked {
+    let Some(p) = old.page.problem.as_mut().filter(|_| near) else { return old };
     if let Some(m) = s.reader.waiting(text).or_else(|| s.reader.lacking(text)) {
         p.message = m;
     }
@@ -521,7 +541,7 @@ pub fn reading(s: &System, text: &str, cx: &Context, brain: &dyn Brain, units: u
         return Some(small_reading(s, &n));
     }
     let turned = quod_ask::turned(text);
-    let text = turned.as_ref().map_or(text, |t| &t.0);
+    let text = turned.as_ref().map_or(text, |t| &t.text);
     let h = s.reader.read(text);
     match h.readings.first() {
         Some(r) if !text.contains('\n') || r.words == u64::MAX => Some(Reading { area: area(s, r), text: of_table(&r.expr).unwrap_or_else(|| s.reader.echo(&r.expr)), ..Reading::default() }),

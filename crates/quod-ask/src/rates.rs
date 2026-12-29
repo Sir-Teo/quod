@@ -5,7 +5,7 @@
 //! and every word is a verb that keeps such a rate, a word that says nothing here, or a name that was heard before. A word on no list
 //! may change the meaning ("uphill", "with a flat tyre", "the first"), and then nothing is answered.
 use crate::story::{digits, singular};
-use crate::teller::Said;
+use crate::teller::Pair;
 use quod_area::unit::{self, Dim};
 use quod_num::Rat;
 
@@ -362,7 +362,7 @@ enum Wants {
     Rate(String),
 }
 /// The question with what the sentences told
-fn asked(h: &Heard, q: &[Tok], raw: &str) -> Option<Said> {
+fn asked(h: &Heard, q: &[Tok], raw: &str) -> Option<Pair> {
     // What a rate is worth in another unit, "What is his speed in m/s?": the hour of km/h is no amount
     let to = raw.rsplit_once(" in ").map(|x| x.1.trim().trim_end_matches(['?', '.', ' ']).replace("ml per hour", "ml/hour")).filter(|u| unit::unit(u).is_some());
     let per = |u: &str| h.rates.first().is_some_and(|r| unit::unit(u).zip(unit::unit(&format!("({})/({})", r.a.unit, r.b.unit))).is_some_and(|(x, y)| x.dim == y.dim));
@@ -534,7 +534,7 @@ pub(crate) fn split(t: &str) -> Option<(Vec<String>, String)> {
 pub(crate) fn money(t: &str) -> bool {
     crate::words::has_word(t, &["cost", "costs", "pay", "pays", "price", "earn", "earns", "charge", "charges", "save", "saves", "buy", "sell", "sells", "rent", "salary"])
 }
-pub fn read(t: &str) -> Option<Said> {
+pub fn read(t: &str) -> Option<Pair> {
     // "petrol 1.79 a litre, 38 litres": what is asked is only named
     if let Some(c) = crate::words::fits(t, "(the) * # a|per|an litre|liter|kg|kilo|kilogram|metre|meter|hour|day|night|pound|gallon|piece (,) (for) #").first().filter(|c| c[0].split(' ').count() < 4 && c[1].split(' ').count() < 3 && c[2].starts_with(|c: char| c.is_ascii_digit())) {
         let of = ["a", "per", "an"].iter().find_map(|w| t.split_once(&format!(" {w} "))).map(|x| x.1.split([' ', ',']).next().unwrap_or(""))?;
@@ -557,7 +557,7 @@ pub fn unbegun(t: &str) -> Option<String> {
     if !crate::numbers::finite(&by.n) { return None }
     Some(format!("What it was at the beginning is missing, and without it only the change can be worked out: {} {} in {}. Add the beginning, as in \"It is 20 {} at first\".", by.show(), if r.up { "more" } else { "less" }, c.show(), r.a.unit))
 }
-fn story(t: &str) -> Option<Said> {
+fn story(t: &str) -> Option<Pair> {
     if t.len() > 400 || t.contains(['=', '[', '{', '^']) || !t.contains(|c: char| c.is_ascii_digit()) { return None }
     let t = digits(t);
     if t.to_lowercase().split(|c: char| !c.is_alphabetic()).any(|w| is(NO_RATE, w)) { return None }

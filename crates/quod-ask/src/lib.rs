@@ -78,6 +78,7 @@ pub fn story(t: &str) -> Option<String> {
 }
 pub use told::told;
 pub use plainly::{others, turned};
+pub use teller::{By, Said};
 pub use suggest::{close, otherwise, EXAMPLES};
 pub use words::{doubtful, fits, known, nearest, respell};
 

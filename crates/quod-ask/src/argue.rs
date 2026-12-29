@@ -1,6 +1,6 @@
 //! An argument in everyday words: "If it rains, the street is wet. The street is wet. Does it rain?" Each statement in it gets a
 //! letter, and whether the last one follows from the others is a question of logic alone.
-use crate::teller::Said;
+use crate::teller::Pair;
 
 /// A statement without the order of its words, so that "is the street wet" is "the street is wet", and whether it is denied
 type Atom = (Vec<String>, bool);
@@ -31,7 +31,7 @@ fn general(t: &str) -> Option<(String, String, bool)> {
     let (a, b) = (atom(a)?, atom(b)?);
     (!a.1).then(|| (a.0.join(" "), b.0.join(" "), deny != b.1))
 }
-pub fn read(t: &str) -> Option<Said> {
+pub fn read(t: &str) -> Option<Pair> {
     let low = t.trim().trim_end_matches(['?', '.', '!', ' ']).to_lowercase().replace('\u{2019}', "'");
     if low.len() > 300 || low.contains(|c: char| c.is_ascii_digit() || matches!(c, '=' | '(' | '[' | '>' | '<')) || !["if ", "all ", "every ", "no "].iter().any(|w| low.starts_with(w) || low.contains(&format!(". {w}"))) { return None }
     // Of two contraries one is the other denied: dry is not wet

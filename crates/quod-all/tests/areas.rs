@@ -215,7 +215,7 @@ fn a_fault_in_one_question_does_not_end_the_file() {
         Entry::run("FallOver[x: Falling] -> Integer", "nothing", Basis::Exact, |_, _| Ok(Out::Done(Expr::from(1)))).cite("-").ask(&["fall over {x}"]).examples(&[("FallOver[Falling]", "1")]),
     ]);
     let v = quod_all::answers::answers(&joined(&[&FALLS], ""), &["1 + 1".into(), "fall over tripwire".into()]);
-    assert!(matches!(&v[..], [a, b] if a.starts_with("1 + 1\t") && !a.contains("a fault") && b.ends_with("\ta fault of the program\ta fault of the program\t") == cfg!(debug_assertions) && b.starts_with("fall over tripwire\t")), "{v:#?}");
+    assert!(matches!(&v[..], [a, b] if a.starts_with("1 + 1\t") && !a.contains("a fault") && b.ends_with("\ta fault of the program\ta fault of the program\t\t") == cfg!(debug_assertions) && b.starts_with("fall over tripwire\t")), "{v:#?}");
 }
 #[test]
 fn only_the_checker_proves_and_only_a_reviewed_entry_is_exact() {

@@ -36,7 +36,18 @@ fn a_guess_has_no_grade() {
 #[test]
 fn what_is_left_out_comes_from_the_sentence() {
     let left = quod_ask::left("blue paper costs 12 plus 12 vat", "12 plus 12");
-    assert!(left.as_ref().is_some_and(|l| l.contains("\"blue paper\"")), "{left:?}");
-    assert!(quod_ask::left("please tell me blue paper costs 12 plus 12 vat?", "12 plus 12").is_some_and(|l| !l.contains("please")));
-    for from in ["12 + 12", "12 plus 12", "costs 12"] { assert_eq!(quod_ask::left(from, "12 plus 12"), None, "{from}") }
+    assert!(left.iter().any(|w| w == "blue paper"), "{left:?}");
+    let polite = quod_ask::left("please tell me blue paper costs 12 plus 12 vat?", "12 plus 12");
+    assert!(!polite.is_empty() && polite.iter().all(|w| !w.contains("please")), "{polite:?}");
+    for from in ["12 + 12", "12 plus 12", "costs 12"] { assert_eq!(quod_ask::left(from, "12 plus 12"), Vec::<String>::new(), "{from}") }
+}
+/// The part of a statement is asked for its answer alone. Questions like it are not looked for, because that goes through the examples of all
+/// entries, and "what percent of 80 is 12" would have to wait for them.
+#[test]
+fn a_part_brings_no_questions_like_it() {
+    let s = quod_all::system();
+    let whole = open(&s, "what percent of 80", &context(), &mut s.kernel()).0.page.problem.expect("a refusal");
+    let part = quod_all::door::part(&s, "what percent of 80", &context(), &mut s.kernel()).page.problem.expect("a refusal");
+    assert!(!whole.nearest.is_empty() && part.nearest.is_empty(), "{:?}, {:?}", whole.nearest, part.nearest);
+    assert!(matches!(judge(&open(&s, "what percent of 80 is 12", &context(), &mut s.kernel()).0.page, "15%").0, How::Right));
 }

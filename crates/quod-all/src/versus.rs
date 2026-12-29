@@ -45,6 +45,8 @@ pub(crate) struct Side {
     pub(crate) query: Option<String>,
     pub(crate) cards: Vec<Card>,
     pub(crate) said: Vec<String>,
+    /// How it was read, for what was guessed there
+    pub(crate) reading: Reading,
     pub(crate) measure: &'static str,
 }
 pub(crate) type Ask<'a> = dyn FnMut(&str) -> Page + 'a;
@@ -123,7 +125,7 @@ impl Side {
         let q = amount(name, wants)?;
         let (v, dim) = size(&q)?;
         let unit = q.args_of("Quantity").or_else(|| q.args_of("Plus")?[0].args_of("Quantity"))?[1].as_str()?.to_string();
-        Some(Side { name: name.into(), read: name.into(), shown: name.into(), at: [v, v], exact: exact(&q), unit, dim, query: None, cards: vec![], said: vec![], measure: "" })
+        Some(Side { name: name.into(), read: name.into(), shown: name.into(), at: [v, v], exact: exact(&q), unit, dim, query: None, cards: vec![], said: vec![], reading: Reading::default(), measure: "" })
     }
     /// What the readers know of a thing, if that is one measure.
     pub(crate) fn thing(name: &str, measure: &'static str, question: &str, ask: &mut Ask) -> Option<Side> {
@@ -140,11 +142,11 @@ impl Side {
         }
         let range = line.split_once("range from ").and_then(|(_, r)| r.split_once(" to ")).and_then(|(a, b)| Some([size(&written(a)?)?.0, size(&written(b)?)?.0]));
         let shown = if range.is_some() { line.split(", but").next().unwrap_or(&line).to_string() } else { line };
-        let said = p.cards.iter().filter_map(|c| if let Body::Notes(v) = &c.body { Some(v.clone()) } else { None }).flatten().chain(p.reading.conventions).collect();
+        let said = p.cards.iter().filter_map(|c| if let Body::Notes(v) = &c.body { Some(v.clone()) } else { None }).flatten().chain(p.reading.conventions.iter().cloned()).collect();
         p.cards.retain(|c| matches!(c.body, Body::Sources(_)));
         // Texas and not texas, where the reader wrote it so
         let name = p.reading.text.to_lowercase().find(&name.to_lowercase()).and_then(|k| p.reading.text.get(k..k + name.len())).unwrap_or(name);
-        Some(Side { name: name.into(), read: p.reading.text.clone(), shown, at: range.unwrap_or([at, at]), exact: None, unit, dim, query: Some(q), cards: p.cards, said, measure })
+        Some(Side { name: name.into(), read: p.reading.text.clone(), shown, at: range.unwrap_or([at, at]), exact: None, unit, dim, query: Some(q), cards: p.cards, said, reading: p.reading, measure })
     }
 }
 /// The page of an answer from two others.
@@ -158,7 +160,8 @@ pub(crate) fn page(text: &str, title: &str, read: String, line: String, sides: V
     }
     let mut sources = vec![];
     for s in sides {
-        s.said.into_iter().for_each(|n| if !notes.contains(&n) { notes.push(n) });
+        p.reading.inherit(&s.reading);
+        s.said.into_iter().for_each(|n| if !notes.contains(&n) && !p.reading.conventions.contains(&n) { notes.push(n) });
         s.cards.into_iter().for_each(|c| if let Body::Sources(v) = c.body { v.into_iter().for_each(|x| if !sources.contains(&x) { sources.push(x) }) });
     }
     if !notes.is_empty() { p.cards.push(Card::new("notes", "Notes", Body::Notes(notes))) }
@@ -350,6 +353,7 @@ fn capital(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
     q.answer.as_ref()?;
     q.query = text.trim().into();
     q.reading.conventions.push(format!("The capital of {land} is {}", town.text));
+    q.reading.inherit(&of.reading);
     Some(q)
 }
 /// "how old was mozart when he wrote the magic flute": the day of the one is a question, and the age on that day another.
@@ -371,6 +375,7 @@ fn age(text: &str, t: &str, ask: &mut Ask) -> Option<Page> {
     q.answer.as_ref()?;
     q.query = text.trim().into();
     q.reading.conventions.push(format!("{}: {}", p.reading.text, line.text));
+    q.reading.inherit(&p.reading);
     Some(q)
 }
 

@@ -64,7 +64,11 @@ fn line(t: &str) -> String {
     t.replace('\\', "\\\\").replace('\n', "\\n").replace('\r', "\\r").replace('\t', "\\t")
 }
 const FAULT: &str = "a fault of the program";
-/// One line for each question: the question, who answered, the areas that can read it, and the whole page.
+/// The entries that said a question in other words: "late: stairs". A pattern is its own name
+fn said_by(by: &[quod_ask::By]) -> String {
+    by.iter().map(|(list, entry)| if entry.is_empty() { list.to_string() } else { format!("{list}: {entry}") }).collect::<Vec<_>>().join("; ")
+}
+/// One line for each question: the question, who answered, the areas that can read it, who said it in other words, and the whole page.
 pub fn answers(s: &System, texts: &[String]) -> Vec<String> {
     let cx = crate::everyday::context();
     let mut v = gate::each(texts, |text| {
@@ -72,20 +76,22 @@ pub fn answers(s: &System, texts: &[String]) -> Vec<String> {
             let mut brain = s.kernel();
             // Examples that work with files get the ones that the gate lends
             brain.lend_outside(std::sync::Arc::new(quod_host::shelf::Shelf::example()));
-            let (mut by, mut pages) = (vec![], vec![]);
+            let (mut by, mut pages, mut said) = (vec![], vec![], vec![]);
             for q in session(text) {
                 let (a, b) = door::open(s, q, &cx, &mut brain);
                 by.push(format!("{b:?}"));
-                pages.push(a.finish(&mut brain).json().replace('\n', "\\n"));
+                let page = a.finish(&mut brain);
+                said.extend(page.reading.by.iter().copied());
+                pages.push(page.json().replace('\n', "\\n"));
             }
-            (by.join(" "), pages.join(" ;;; "))
+            (by.join(" "), said_by(&said), pages.join(" ;;; "))
         };
         let areas = || session(text).flat_map(|q| s.reader.read(q).readings).filter_map(|r| r.form).map(|k| s.reader.table.at(k).area).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>().join(" ");
         // Somebody waits for this file: a fault of the program in one question is a line in it, also one that the door catches
         // and the reader alone does not
-        let (by, pages) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(one)).unwrap_or_else(|_| (FAULT.into(), String::new()));
+        let (by, said, pages) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(one)).unwrap_or_else(|_| (FAULT.into(), String::new(), String::new()));
         let areas = std::panic::catch_unwind(std::panic::AssertUnwindSafe(areas)).unwrap_or_else(|_| FAULT.into());
-        format!("{}\t{by}\t{areas}\t{pages}", line(text))
+        format!("{}\t{by}\t{areas}\t{said}\t{pages}", line(text))
     });
     v.sort();
     v
@@ -97,14 +103,14 @@ pub fn retold(texts: &[String]) -> Vec<String> {
     let texts: Vec<&str> = texts.into_iter().collect();
     gate::each(&texts, |t| {
         let mut out = vec![];
-        let mut say = |by: &str, to: &str, note: Option<String>| out.push(format!("{}\t{by}\t{}\t{}", line(t), line(to), line(&note.unwrap_or_default())));
+        let mut say = |by: &str, s: quod_ask::Said| out.push(format!("{}\t{by}\t{}\t{}\t{}", line(t), line(&s.text), line(&s.notes.join(" ")), said_by(&s.by.into_iter().collect::<Vec<_>>())));
         let all = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            quod_ask::turned(t).into_iter().for_each(|(to, note)| say("turned", &to, note));
-            quod_ask::claimed(t).into_iter().for_each(|(to, note)| say("claimed", &to, note));
-            quod_ask::late(t).into_iter().for_each(|(to, note)| say("late", &to, note));
-            quod_ask::others(t).iter().for_each(|to| say("others", to, None));
+            quod_ask::turned(t).into_iter().for_each(|s| say("turned", s));
+            quod_ask::claimed(t).into_iter().for_each(|s| say("claimed", s));
+            quod_ask::late(t).into_iter().for_each(|s| say("late", s));
+            quod_ask::others(t).into_iter().for_each(|to| say("others", to.into()));
         }));
-        if all.is_err() { out.push(format!("{}\t{FAULT}\t\t", line(t))) }
+        if all.is_err() { out.push(format!("{}\t{FAULT}\t\t\t", line(t))) }
         out
     }).concat()
 }

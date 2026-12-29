@@ -1,4 +1,5 @@
 //! What an answer looks like: a [`Page`], as data. `docs/ASK.md` describes the JSON.
+use crate::teller::By;
 use quod_check::Proof;
 use quod_expr::{to_mathml, to_tex, Expr};
 use quod_graphics::scene::{esc, list};
@@ -174,6 +175,10 @@ pub struct Reading {
     pub corrected: Vec<(String, String)>,
     /// Conventions used where the text could mean something else
     pub conventions: Vec<String>,
+    /// Words that no reader has listened to. `conventions` names them in a sentence for the page
+    pub left: Vec<String>,
+    /// Who said the question in other words, in this order. Not shown: `quod-all answers` writes it down
+    pub by: Vec<By>,
     /// Readings that were possible but not taken
     pub others: Vec<Link>,
 }

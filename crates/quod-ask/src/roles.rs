@@ -5,16 +5,16 @@
 //! `honest` and `lettered` keep the other half of the promise for all readers: a sentence of which a word was replaced or left out gets
 //! an answer without a grade, and one of which a word was taken for a letter gets none.
 use crate::page::{Grade, Page};
-use crate::teller::{Said, Turn};
+use crate::teller::{Pair, Turn};
 use crate::words::fits;
 use quod_area::unit::{self, Unit};
 use quod_num::Rat;
 
 /// The question in words that a reader knows and what the page says about it, or a sentence that asks back.
-type Heard = Result<Said, String>;
+type Heard = Result<Pair, String>;
 
 pub(crate) fn read(t: &str) -> Turn {
-    match heard(t) { None => Turn::No, Some(Ok(s)) => Turn::To(s), Some(Err(m)) => Turn::Stop(m) }
+    match heard(t) { None => Turn::No, Some(Ok(s)) => Turn::To(s.into()), Some(Err(m)) => Turn::Stop(m) }
 }
 fn heard(t: &str) -> Option<Heard> {
     let t = t.trim().trim_end_matches(['?', '.', '!', ' ']);
@@ -472,25 +472,25 @@ fn back(a: &Side, b: &Side, n: &str) -> Option<Heard> {
 }
 
 // ---------- a guess is no grade ----------
-const UNUSED: &str = "Not used in the answer: ";
-/// The sentence for the page about the words of `from` for which the question `made` from it has no place.
-pub fn left(from: &str, made: &str) -> Option<String> {
+/// The words of `from` for which the question `made` from it has no place.
+pub fn left(from: &str, made: &str) -> Vec<String> {
     let words = |t: &str| -> Option<Vec<String>> {
         let v: Vec<Vec<String>> = crate::said::ways(t, made).into_iter().chain(crate::late::ways(t, made)).collect();
         // Where one wording has a place for all of them, nothing was left out
         v.iter().find(|w| w.is_empty()).or(v.first()).cloned()
     };
     let near = [crate::plainly::polite(from), from].into_iter().find_map(words);
-    let w = near.or_else(|| crate::plainly::others(from).iter().find_map(|t| words(t))).filter(|w| !w.is_empty())?;
-    Some(format!("{UNUSED}{}", w.iter().map(|w| format!("\"{w}\"")).collect::<Vec<_>>().join(", ")))
+    near.or_else(|| crate::plainly::others(from).iter().find_map(|t| words(t))).unwrap_or_default()
 }
 /// The grade is about the arithmetic. Where a word was replaced by another one or not used at all, nobody knows whether this was the
 /// question, so the answer stays without a grade and the page says why.
 pub fn honest(p: &mut Page) {
-    let guess = !p.reading.corrected.is_empty() || p.reading.conventions.iter().any(|c| c.starts_with(UNUSED));
-    let Some(a) = p.answer.as_mut().filter(|_| guess) else { return };
+    let guess = !p.reading.corrected.is_empty() || !p.reading.left.is_empty();
+    // That only one of two readers understood a story says more about it
+    let Some(a) = p.answer.as_mut().filter(|a| guess && a.reason != crate::told::ONE) else { return };
     const WHY: &str = "The question was guessed, so its answer has no grade";
     (a.grade, a.reason) = (Grade::NO_CLAIM, WHY.into());
+    uncertain(p);
 }
 /// A story, or a statement with numbers and a question after it: "5 km in 25 minutes, how long for 8 miles"
 pub(crate) fn tells(t: &str) -> bool {
@@ -512,12 +512,16 @@ pub fn by_pattern(text: &str, made: &str, p: &mut Page) {
     let sure = match crate::tally::read(text) { crate::tally::Heard::Tale(t) => a.value.as_ref().is_some_and(|v| equal(v, a.unit.as_deref().unwrap_or(""), &t.value, &t.unit)), _ => false };
     if sure || !a.grade.is_badge() || placed(text, made) { return }
     (a.grade, a.reason) = (Grade::NO_CLAIM, "This story was read by a pattern that does not account for every word of it, so its answer has no grade".into());
+    uncertain(p);
+}
+/// The unrounded form of a result without a grade has none either
+fn uncertain(p: &mut Page) {
     for c in p.cards.iter_mut().filter(|c| c.id == "exactly") { if let crate::page::Body::Rows(v) = &mut c.body { v.iter_mut().for_each(|r| r.grade = Grade::NO_CLAIM) } }
 }
 /// With a word that does not exist in the place of another one, the story should not be understood any more, or be another question.
 /// Where the same question comes out, nobody has listened to this word. That is fine only for a word that says nothing and for a name that stands where names do.
 fn placed(text: &str, made: &str) -> bool {
-    let same = |t: &str| crate::turned(t).iter().chain(&crate::claimed(t)).chain(&read(t).said()).any(|q| q.0 == made) || crate::late(t).iter().any(|q| q.0 == made);
+    let same = |t: &str| crate::turned(t).iter().chain(&crate::claimed(t)).chain(&read(t).said()).any(|q| q.text == made) || crate::late(t).iter().any(|q| q.text == made);
     let w: Vec<&str> = text.split_whitespace().collect();
     w.len() < 80 && same(text) && w.iter().enumerate().all(|(k, x)| {
         let bare = x.trim_matches(|c: char| !c.is_alphanumeric());
@@ -566,12 +570,12 @@ pub fn lettered(text: &str, p: &Page) -> Option<String> {
 mod tests {
     use super::*;
     fn asked(t: &str) -> String {
-        match read(t) { Turn::To(q) => q.0, Turn::Stop(m) => format!("? {m}"), Turn::No => "-".into() }
+        match read(t) { Turn::To(q) => q.text, Turn::Stop(m) => format!("? {m}"), Turn::No => "-".into() }
     }
     /// A word that says nothing or was asked for by the pattern keeps the grade, one that nobody listened to takes it away.
     #[test]
     fn a_pattern_has_a_place_for_each_word() {
-        let made = |t: &str| crate::claimed(t).or_else(|| crate::turned(t)).or_else(|| read(t).said()).map(|q| q.0).or_else(|| crate::late(t).into_iter().next().map(|q| q.0));
+        let made = |t: &str| crate::claimed(t).or_else(|| crate::turned(t)).or_else(|| read(t).said()).map(|q| q.text).or_else(|| crate::late(t).into_iter().next().map(|q| q.text));
         for (t, sure) in [
             ("300 g rice serves 4, how much rice for 10", true), ("250 g of flour make 16 biscuits. How much flour for 40 biscuits?", true), ("A cube has a volume of 64 cm3. How long is one edge?", true), ("A population of 5000 grows by 2% per year. How big is it after 10 years?", true),
             ("A robot welds 40 joints in 5 minutes. How many joints does it weld in 2 hours?", false), ("My phone charges 1 percent every 2 minutes. How long until it goes from 20 to 80 percent?", false),

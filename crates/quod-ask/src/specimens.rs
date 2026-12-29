@@ -78,6 +78,9 @@ mod tests {
                     read::ASKERS.iter().find(|x| matches!((x.read)(&t, &crate::Context::default(), &mut brain), Some(Ok(_)))).map(|x| x.name)
                 }
             };
+            // The page can say who it was
+            let by = match list { "before" | "turned" => plainly::turned(q).and_then(|s| s.by), "early" | "tail" => late::early(q).and_then(|s| s.by), _ => None };
+            if by.is_some_and(|b| b != (list, name) && b.0 == list) { wrong.push(format!("{list}, {name}: {q} says it is by {by:?}")) }
             if got != Some(name) { wrong.push(format!("{list}, {name}: {q} is read by {got:?}")) }
         }
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));

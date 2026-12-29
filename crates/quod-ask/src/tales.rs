@@ -3,7 +3,7 @@
 //!
 //! Such a story is known by what must stand in it, by its measures, and by its question. Every other word has to be one of those that
 //! change nothing here. A word on no list says something more, and then the story is not told.
-use crate::teller::Said;
+use crate::teller::{Pair, Said};
 use crate::words::{fits, has_word};
 use quod_num::Rat;
 
@@ -137,7 +137,7 @@ fn measures(w: &[String]) -> (Vec<Measure>, Vec<String>) {
     (v, rest)
 }
 /// The question that such a story stands for, if none of its words says more
-fn told(t: &str) -> Option<Said> {
+fn told(t: &str) -> Option<Pair> {
     TALES.iter().find_map(|x| known(t, x)).filter(|x| x.1.is_empty()).map(|x| x.0)
 }
 /// What to say of a story that is nearly known: the word that is one too many, and the question without it
@@ -150,7 +150,7 @@ pub fn unread(t: &str) -> Option<String> {
     Some(format!("This story is nearly one that is known here, but {odd} in it {were} not understood and may change the answer.{ask}"))
 }
 /// The same with the words that are on no list
-fn known(t: &str, tale: &Tale) -> Option<(Said, Vec<String>)> {
+fn known(t: &str, tale: &Tale) -> Option<(Pair, Vec<String>)> {
     let w = words(t);
     let (mut v, rest) = measures(&w);
     let must = |g: &&str| g.split(' ').any(|m| rest.iter().any(|r| r == m) || m == "0" && v.iter().any(|q| q.number == "0"));
@@ -257,7 +257,7 @@ fn bare(t: &str) -> String {
     t.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect()
 }
 /// "A population of 500 bacteria doubles every 20 minutes. How many are there after 3 hours?"
-fn grows(t: &str) -> Option<Said> {
+fn grows(t: &str) -> Option<Pair> {
     let c = fits(t, "(a|the) (colony|culture|population|sample|number) (of|with|starts|starting) (with) # * doubles|double|triples|triple every|each # how many (*) (are|will|is) (there|be) (there|be) after|in #").into_iter().next()
         .or_else(|| fits(t, "(a|an|the|my) * of # (*) doubles|double|triples|triple|halves every|each # how much|many (*) (are|will|is) (there|be) (there|be|left|remain|remains) after|in #").into_iter().next().map(|c| vec![c[1], c[2], c[3], c[4], c[5]]))?;
     if c[1].contains(|x: char| x.is_ascii_digit()) || has_word(c[1], &["not", "that", "never"]) { return None }
@@ -267,14 +267,14 @@ fn grows(t: &str) -> Option<Said> {
     (x == y && a > Rat::from(0)).then(|| (format!("{} * {base}^({})", c[0], b / a), Some(format!("One factor {base} for each {}", c[2]))))
 }
 /// "Anna paints a room in 4 hours and Ben in 6 hours. How long do they take together?"
-fn work(t: &str) -> Option<Said> {
+fn work(t: &str) -> Option<Pair> {
     let c = fits(t, "* paints|paint|mows|mow|cleans|clean|digs|dig|builds|build|does|do|finishes|finish|completes|can-paint|can-mow|can-clean|can-dig|can-do|can-finish|can-build (a|the|this|an|same) * in # (and|but|while) * (paints|mows|cleans|digs|does|can|do) (it|the-same|the-same-job) in|takes|needs # (how-long|how-many-hours|how-many-minutes) (do|does|will|would) (it|they|both) (both) (take|need) (them|if|working|when|to) (they|do) (both) (work|it) together").into_iter().find(|c| c[2].contains(' ') && c[4].contains(' '))?;
     if [c[0], c[1], c[3]].iter().any(|x| x.contains(|x: char| x.is_ascii_digit()) || x.split(' ').count() > 3) { return None }
     Some((format!("1/(1/({}) + 1/({}))", c[2], c[4]), Some("What each of them does in an hour was added, as if they were not in each other's way".into())))
 }
 /// "I buy 3 apples at 0.50 each and 2 pears at 0.80 each. What do I pay?" and "Coffee costs 2.40 and a bun 1.80. How much do 3 coffees
 /// and 2 buns cost?"
-fn bill(t: &str) -> Option<Said> {
+fn bill(t: &str) -> Option<Pair> {
     let price = |x: &str| x.trim_start_matches(['$', '€', '£']).to_string();
     let bought = "(i|we|he|she) (buy|bought|buys|want|need|take|order) # * at|for # each|a-piece and # * at|for # each|a-piece what|how-much (do|does|did|is|must) (that|it|i|we|he|she) (the) (total|cost|pay) (to) (pay|cost) (altogether|in-total)";
     let fits_all = |c: &Vec<&str>, n: &[usize]| n.iter().all(|k| plain(&price(c[*k])));
@@ -286,7 +286,7 @@ fn bill(t: &str) -> Option<Said> {
     if same(c[0], c[5]) && same(c[2], c[7]) { Some(of(c[4], c[1], c[6], c[3])) } else { (same(c[0], c[7]) && same(c[2], c[5])).then(|| of(c[6], c[1], c[4], c[3])) }
 }
 /// "A shop sells pens at 1.20 and pads at 3.50. Lea buys 4 pens and 2 pads and pays with 20. How much change does she get?"
-fn change(t: &str) -> Option<Said> {
+fn change(t: &str) -> Option<Pair> {
     let price = |x: &str| x.trim_start_matches(['$', '€', '£']).to_string();
     let c = fits(t, "(a|the) (shop|store|baker|kiosk) (sells) * at|for|cost|costs # (each) and * at|for|cost|costs # (each) * buys|bought|buy|takes # * and # * and pays|paid|pay with|by (a) # (note|bill) how much change|money does|do|will he|she|i|they get (back)").into_iter()
         .find(|c| [1, 3, 5, 7, 9].iter().all(|k| plain(&price(c[*k]))) && [0, 2, 4, 6, 8].iter().all(|k| !c[*k].contains(|x: char| x.is_ascii_digit()) && c[*k].split(' ').count() < 3))?;
@@ -295,7 +295,7 @@ fn change(t: &str) -> Option<Said> {
     Some((format!("{} - ({}*{} + {}*{})", price(c[9]), c[5], price(a), c[7], price(b)), Some("What is paid less what it costs".into())))
 }
 /// "A bag has 4 red, 5 blue and 3 green marbles. What is the chance of drawing two blue ones without putting the first back?"
-fn urn(t: &str) -> Option<Said> {
+fn urn(t: &str) -> Option<Pair> {
     const THINGS: &str = "marbles|balls|marble|ball|beads|sweets|socks|ones|chips|cards|stones";
     // "I take one without looking. What is the chance that it is red?"
     let one = ["i take", "i draw", "i pick", "i pull out", "you take", "you draw"].iter().flat_map(|v| ["one", "a marble", "a ball", "one marble", "one ball"].map(|n| format!("{v} {n}"))).find_map(|p| t.split_once(&p).map(|(a, b)| (a.to_string(), b.to_string())));
@@ -319,7 +319,7 @@ fn urn(t: &str) -> Option<Said> {
 }
 /// "A plant is 12 cm tall and grows 3 cm a week. How tall is it after 5 weeks?", "a candle burns 2 cm per hour, when is it burnt down",
 /// "she earns 15 an hour, how much in 38 hours"
-fn steady(t: &str) -> Option<Said> {
+fn steady(t: &str) -> Option<Pair> {
     const PERIODS: &str = "minute|hour|day|week|month|year";
     let t = words(&["hour", "minute", "day", "week", "month", "year"].iter().fold(t.to_string(), |t, p| t.replace(&format!("per {p}"), &format!("a {p}")))).join(" ");
     // The period that the rate speaks of, which has to be that of the question too
@@ -344,14 +344,14 @@ fn steady(t: &str) -> Option<Said> {
     })
 }
 /// "Scale 1:50000, 4 cm on the map, how many km?"
-fn mapped(t: &str) -> Option<Said> {
+fn mapped(t: &str) -> Option<Pair> {
     let c = fits(t, "(on|with|at) (a|the) (map) scale|map (of|is|with) (scale) (of) # (,) (a) (distance) (of) # (on) (the|a) (map) how many|far km|m|metres|meters|miles|kilometres|kilometers|is (is|are) (that|it) (in-reality|in-nature|really)").into_iter().find(|c| kind(c[1][bare(c[1]).len()..].trim()) == Some('m'))?;
     let n = c[0].strip_prefix("1:").map(|n| n.replace([',', '.'], "")).filter(|n| plain(n))?;
     let to = ["miles", "metres", "meters", "m"].iter().find(|u| has_word(t, &[u])).filter(|u| t.contains(&format!("many {u}"))).unwrap_or(&"km");
     Some((format!("{} * {n} in {to}", c[1]), Some(format!("On the map everything is {n} times smaller"))))
 }
 /// "The ratio of boys to girls is 3:5 and there are 40 children. How many boys are there?"
-fn parted(t: &str) -> Option<Said> {
+fn parted(t: &str) -> Option<Pair> {
     let c = fits(t, "(if) (the) ratio of * to * is # (and|,) (there|in-total|altogether) are|is # * (in-total|altogether) how many * (are-there|are-they)").into_iter().find(|c| c[2].contains(':') && plain(c[3]) && [0, 1, 4, 5].iter().all(|k| !c[*k].contains(' ')))?;
     let (a, b) = c[2].split_once(':').filter(|(a, b)| plain(a) && plain(b))?;
     // If the 40 were boys, the sum would be another
@@ -360,7 +360,7 @@ fn parted(t: &str) -> Option<Said> {
     Some((format!("{}*{own}/({a} + {b})", c[3]), Some(format!("{a} + {b} parts in all, and {own} of them are {}", c[5]))))
 }
 /// "Two sides of a right triangle are 6 and 8. What is the third?" The longest side may be the 8 or the one that is missing.
-fn third(t: &str) -> Option<Said> {
+fn third(t: &str) -> Option<Pair> {
     let c = fits(t, "(if) (the) 2|two sides of a right|right-angled triangle are|have|measure (length|lengths) # and # what|how-long is the third|other|missing|last (side|one)").into_iter().next()?;
     let (m, n) = (c[0], c[1]);
     let (a, b, u) = (bare(m), bare(n), n[bare(n).len()..].trim());
@@ -370,21 +370,21 @@ fn third(t: &str) -> Option<Said> {
     Some((format!("{{\"if both are at the right angle\" -> {}, \"if {l} is the longest side\" -> {}}}", put(format!("Sqrt[{s}^2 + {l}^2]")), put(format!("Sqrt[{l}^2 - {s}^2]"))), Some("The question leaves open which of the sides is the longest, so both are answered".into())))
 }
 /// The readers that account for every word and every number, asked before all others
-pub fn strict(t: &str) -> Option<Said> {
+pub fn strict(t: &str) -> Option<Pair> {
     crate::change::read(t).or_else(|| crate::plots::read(t)).or_else(|| crate::labels::read(t)).or_else(|| crate::rates::read(t)).or_else(|| { let t = words(&t.to_lowercase()).join(" "); urn(&t).or_else(|| mapped(&t)) })
 }
 pub fn retold(t: &str) -> Option<Said> {
     if !t.contains(|c: char| c.is_ascii_digit()) { return None }
-    if let Some(x) = told(t).or_else(|| crate::change::read(t)) { return Some(x) }
+    if let Some(x) = told(t).or_else(|| crate::change::read(t)) { return Some(x.into()) }
     let whole = t;
     let t = t.replace('=', " = ");
     // "Four people share it"
-    retell(&t).or_else(|| Some(crate::story::digits(&t)).filter(|d| *d != t).and_then(|d| retell(&d))).or_else(|| crate::labels::read(whole)).or_else(|| crate::plots::read(whole)).or_else(|| crate::rates::read(whole))
+    retell(&t).or_else(|| Some(crate::story::digits(&t)).filter(|d| *d != t).and_then(|d| retell(&d))).or_else(|| crate::labels::read(whole).or_else(|| crate::plots::read(whole)).or_else(|| crate::rates::read(whole)).map(Said::from))
 }
 fn retell(t: &str) -> Option<Said> {
-    if let Some(x) = steady(t) { return Some(x) }
+    if let Some(x) = steady(t) { return Some(x.into()) }
     let t = words(t).join(" ");
-    grows(&t).or_else(|| urn(&t)).or_else(|| bill(&t)).or_else(|| change(&t)).or_else(|| parted(&t)).or_else(|| mapped(&t)).or_else(|| third(&t)).or_else(|| work(&t)).or_else(|| TOLD.iter().find_map(|(p, to, note)| {
+    grows(&t).or_else(|| urn(&t)).or_else(|| bill(&t)).or_else(|| change(&t)).or_else(|| parted(&t)).or_else(|| mapped(&t)).or_else(|| third(&t)).or_else(|| work(&t)).map(Said::from).or_else(|| TOLD.iter().find_map(|(p, to, note)| {
         let digits = |x: &str| x.starts_with(|c: char| c.is_ascii_digit());
         fits(&t, p).into_iter().filter(|c| p.split(' ').filter(|x| x.contains(['#', '*'])).zip(c.iter()).all(|(x, v)| if x.contains('#') { digits(v) && v.split(' ').count() < 5 } else { !digits(v) && v.split(' ').count() < 5 && !has_word(v, &["not", "without", "except"]) })).find_map(|c| {
         // "1.75 per litre" and "40 litres" have to speak of one measure
@@ -435,7 +435,7 @@ fn retell(t: &str) -> Option<Said> {
         }
         let fill = |s: &str| c.iter().enumerate().fold(s.to_string(), |s, (k, x)| s.replace(&format!("${}n", k + 1), &bare(x)).replace(&format!("${}u", k + 1), short(x[bare(x).len()..].trim())).replace(&format!("${}", k + 1), x));
         Some((fill(to), (!note.is_empty()).then(|| fill(note))))
-        })
+        }).map(|s: Pair| Said::from(s).by("told", p))
     }))
 }
 
@@ -485,7 +485,7 @@ mod tests {
             ("sound travels 343 m/s. how far in 5 seconds", "343 m/s * (5 seconds)"), ("Three brothers share 120 euros in the ratio 1:2:3. How much does each get?", "divide 120 in the ratio 1:2:3"),
             ("Anna paints a room in 4 hours and Ben in 6 hours. How long do they take together?", "1/(1/(4 hours) + 1/(6 hours))"), ("The population of a town grew from 12000 to 15000 in 5 years. What is the yearly growth rate?", "annual growth rate from 12000 to 15000 in 5 years"),
         ] {
-            assert_eq!(retold(q).map(|x| x.0).as_deref(), Some(a), "{q}");
+            assert_eq!(retold(q).map(|x| x.text).as_deref(), Some(a), "{q}");
         }
     }
     /// One word more, a measure that is left over, or a question about something else
