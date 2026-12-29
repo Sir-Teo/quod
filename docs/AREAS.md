@@ -27,7 +27,7 @@ Several people work on Quod at the same time. Two of them seldom meet in one fil
 | New | Goes to | Shared file |
 |---|---|---|
 | a wording of a subject that has an area | the entry in `areas/X` | none; one line in `settled.tsv` if two areas claim a word |
-| a wording that has to be turned round before anybody reads it | `quod-ask`, with an example that it takes and one that it must leave | that file, written by the one author of `quod-ask` |
+| a wording that has to be turned round before anybody reads it | `quod-ask`: an entry in a table of patterns, or one with a specimen in a [list of readers](ASK.md#the-order-of-those-that-turn-a-sentence), with an example that it takes and one that it must leave | that file, written by the one author of `quod-ask` |
 | a story over several sentences | `quod-story`: a word or an event in `data/`, with stories in `tests/stories.tsv`; never the same rule in `quod-ask` as well, for the two check each other | none |
 | a function of an area, a card or a line of an answer | the entry in `areas/X` | none |
 | a function of the core | a new file in `crates/quod-bridge/src`, or its family in `quod-kernel` | one line in the table, one in `names.tsv` |
@@ -318,11 +318,12 @@ cargo run -p quod-all -- freeze           # at the end of a wave: keeps calls an
 scripts/test.sh -p quod-all               # all of it, for all areas, several test programs at a time
 ```
 
-**What a change does to answers** shows a file made before it and one made after it: more than 18,000 questions, those of the documentation, `tests/ask`, `tests/trust` and `tests/stories.tsv`, each with the whole page. Every line in the difference was meant, or it is a fault. `retold` is the same for what the sentences are turned into, without an answer:
+**What a change does to answers** shows a file made before it and one made after it: some 25,000 questions, those of the documentation, of the files in `tests` (statements and proofs line by line as well), and a specimen of every entry in `quod-ask`, each with the whole page. Every line in the difference was meant, or it is a fault. `retold` is the same for what the sentences are turned into, without an answer:
 
 ```sh
 cargo run -p quod-all -- answers before.txt              # ten minutes of one processor, shared out over all there are
-cargo run -p quod-all -- answers part.txt ask/units 1/5  # only these files (docs, trust, stories ...), and of them every fifth question
+cargo run -p quod-all -- answers part.txt ask/units 1/5  # only these files (docs, trust, proofs, specimens ...), and of them every fifth question
+cargo run -p quod-all -- answers own.txt @mine.txt       # the lines of a file of your own
 cargo run -p quod-all -- retold turned.txt ask           # three minutes for all, seconds without the documentation
 ```
 

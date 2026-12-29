@@ -9,7 +9,7 @@
 //! Sentences may be told in any order. Every word has to be in the row: one more may change the answer.
 use crate::rates::{money, name, one, split, tokens, Amount, Kind, Tok};
 use crate::story::digits;
-use crate::tales::Said;
+use crate::teller::Said;
 use quod_area::unit;
 use quod_num::Rat;
 

@@ -2,9 +2,10 @@
 //! `diff` shows what the change does to answers, and that nothing else moved. `quod-all retold FILE` is the smaller sister:
 //! what the sentences are turned into before anybody works out something.
 //!
-//! The questions are the examples of the documentation, tests/ask, tests/trust, tests/stories.tsv and tests/ways.tsv. Words
-//! behind the file choose: `ask/units`, `trust`, `stories`, `docs` take what begins with them, `1/20` every twentieth, the
-//! same ones each time.
+//! The questions are the examples of the documentation, tests/ask, tests/trust, the statements of tests/proofs.tsv, the proofs of
+//! tests/sheets.tsv, tests/stories.tsv, tests/ways.tsv and the specimens of quod-ask. Words behind the file choose:
+//! `ask/units`, `trust`, `stories`, `docs` take what begins with them, `1/20` every twentieth, the same ones each time, and
+//! `@FILE` the lines of a file.
 use crate::docs;
 use crate::door;
 use quod_host::{gate, System};
@@ -20,12 +21,17 @@ fn files() -> Vec<(String, Vec<String>)> {
         v.sort();
         v
     };
-    let names = tables("ask").into_iter().chain(tables("trust")).chain(["stories".into(), "ways".into()]);
-    names.filter_map(|n| {
+    // The question is the first column of a table. In front of a statement stands what is wanted, and a sheet has several lines
+    let first = |l: &str| l.split('\t').next().unwrap_or(l).replace("\\n", "\n");
+    let behind = |l: &str| l.split('\t').nth(1).unwrap_or(l).to_string();
+    let sheet = |l: &str| l.replace(" | ", "\n");
+    let own: [(&str, &dyn Fn(&str) -> String); 4] = [("proofs", &behind), ("sheets", &sheet), ("stories", &first), ("ways", &first)];
+    let names = tables("ask").into_iter().chain(tables("trust")).map(|n| (n, &first as &dyn Fn(&str) -> String)).chain(own.map(|(n, f)| (n.to_string(), f)));
+    names.filter_map(|(n, read)| {
         let t = std::fs::read_to_string(root.join(format!("{n}.tsv"))).ok()?;
-        let first = |l: &str| l.split('\t').next().unwrap_or(l).replace("\\n", "\n");
-        Some((n, t.lines().filter(|l| !l.trim().is_empty() && !l.starts_with('#')).map(first).collect()))
-    }).collect()
+        let lines = t.lines().filter(|l| !l.trim().is_empty() && !l.starts_with('#')).map(read).collect();
+        Some((n, lines))
+    }).chain([("specimens".into(), quod_ask::specimens())]).collect()
 }
 /// One of so many, by the text itself: another question more or less does not change which ones are taken.
 fn drawn(text: &str, of: u64) -> bool {
@@ -34,8 +40,12 @@ fn drawn(text: &str, of: u64) -> bool {
 /// The questions, each once and sorted. An error names the word that chooses nothing.
 pub fn questions(s: &System, only: &[String]) -> Result<Vec<String>, String> {
     let share = only.iter().filter_map(|w| w.strip_prefix("1/")?.parse().ok().filter(|n| *n > 0)).next_back().unwrap_or(1);
+    let own = |w: &str| w.strip_prefix('@').map(|f| std::fs::read_to_string(f).map(|t| (w.to_string(), t.lines().filter(|l| !l.trim().is_empty()).map(|l| l.replace("\\n", "\n")).collect())).map_err(|e| format!("{f}: {e}")));
     let parts: Vec<&str> = only.iter().filter(|w| !w.starts_with("1/")).map(String::as_str).collect();
     let mut all = files();
+    for f in parts.iter().filter_map(|w| own(w)) {
+        all.push(f?)
+    }
     // To know the examples of the rules, all workings with rules are worked out: only if they are wanted
     if parts.is_empty() || parts.iter().any(|p| "docs".starts_with(p)) {
         all.push(("docs".into(), docs::jobs(s, &docs::sources()).into_iter().map(|j| j.text).collect()));

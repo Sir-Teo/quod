@@ -5,14 +5,18 @@
 //! `honest` and `lettered` keep the other half of the promise for all readers: a sentence of which a word was replaced or left out gets
 //! an answer without a grade, and one of which a word was taken for a letter gets none.
 use crate::page::{Grade, Page};
+use crate::teller::{Said, Turn};
 use crate::words::fits;
 use quod_area::unit::{self, Unit};
 use quod_num::Rat;
 
 /// The question in words that a reader knows and what the page says about it, or a sentence that asks back.
-pub type Heard = Result<(String, Option<String>), String>;
+type Heard = Result<Said, String>;
 
-pub fn read(t: &str) -> Option<Heard> {
+pub(crate) fn read(t: &str) -> Turn {
+    match heard(t) { None => Turn::No, Some(Ok(s)) => Turn::To(s), Some(Err(m)) => Turn::Stop(m) }
+}
+fn heard(t: &str) -> Option<Heard> {
     let t = t.trim().trim_end_matches(['?', '.', '!', ' ']);
     if t.len() > 300 || t.contains(['\n', '"', '[', '{']) { return None }
     per(t).or_else(|| {
@@ -24,11 +28,11 @@ pub fn read(t: &str) -> Option<Heard> {
 }
 /// Is it said here which number is which? Then no other reader has to find it out.
 pub fn plain(t: &str) -> bool {
-    read(t).is_some_and(|r| r.is_ok())
+    matches!(read(t), Turn::To(_))
 }
 /// Only the sentences that ask back.
 pub fn unsaid(t: &str) -> Option<String> {
-    read(t).and_then(Result::err).or_else(|| before_or_after(t))
+    if let Turn::Stop(m) = read(t) { Some(m) } else { before_or_after(t) }
 }
 /// "It costs 340 euros. It was reduced by 15 %. How much was the reduction?" The price may be the one of today or the one before
 fn before_or_after(t: &str) -> Option<String> {
@@ -513,7 +517,7 @@ pub fn by_pattern(text: &str, made: &str, p: &mut Page) {
 /// With a word that does not exist in the place of another one, the story should not be understood any more, or be another question.
 /// Where the same question comes out, nobody has listened to this word. That is fine only for a word that says nothing and for a name that stands where names do.
 fn placed(text: &str, made: &str) -> bool {
-    let same = |t: &str| crate::turned(t).iter().chain(&crate::claimed(t)).chain(&read(t).and_then(Result::ok)).any(|q| q.0 == made) || crate::late(t).iter().any(|q| q.0 == made);
+    let same = |t: &str| crate::turned(t).iter().chain(&crate::claimed(t)).chain(&read(t).said()).any(|q| q.0 == made) || crate::late(t).iter().any(|q| q.0 == made);
     let w: Vec<&str> = text.split_whitespace().collect();
     w.len() < 80 && same(text) && w.iter().enumerate().all(|(k, x)| {
         let bare = x.trim_matches(|c: char| !c.is_alphanumeric());
@@ -562,12 +566,12 @@ pub fn lettered(text: &str, p: &Page) -> Option<String> {
 mod tests {
     use super::*;
     fn asked(t: &str) -> String {
-        match read(t) { Some(Ok(q)) => q.0, Some(Err(m)) => format!("? {m}"), None => "-".into() }
+        match read(t) { Turn::To(q) => q.0, Turn::Stop(m) => format!("? {m}"), Turn::No => "-".into() }
     }
     /// A word that says nothing or was asked for by the pattern keeps the grade, one that nobody listened to takes it away.
     #[test]
     fn a_pattern_has_a_place_for_each_word() {
-        let made = |t: &str| crate::claimed(t).or_else(|| crate::turned(t)).or_else(|| read(t).and_then(Result::ok)).map(|q| q.0).or_else(|| crate::late(t).into_iter().next().map(|q| q.0));
+        let made = |t: &str| crate::claimed(t).or_else(|| crate::turned(t)).or_else(|| read(t).said()).map(|q| q.0).or_else(|| crate::late(t).into_iter().next().map(|q| q.0));
         for (t, sure) in [
             ("300 g rice serves 4, how much rice for 10", true), ("250 g of flour make 16 biscuits. How much flour for 40 biscuits?", true), ("A cube has a volume of 64 cm3. How long is one edge?", true), ("A population of 5000 grows by 2% per year. How big is it after 10 years?", true),
             ("A robot welds 40 joints in 5 minutes. How many joints does it weld in 2 hours?", false), ("My phone charges 1 percent every 2 minutes. How long until it goes from 20 to 80 percent?", false),

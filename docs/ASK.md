@@ -232,6 +232,21 @@ A text counts as a story if it tells something before it asks (`story` in `told.
 
 Two readers of stories have lists of their own, `rates.rs` and `late.rs`. What they make of a story, or of a statement with two numbers and a question after it, keeps its grade only if the wording has a place for every word or if the tally, which accounts for all of them, comes to the same number (`by_pattern` in `roles.rs`). Otherwise the page shows the result without a grade and says that a pattern read it. Two readers that agree outweigh that.
 
+## The order of those that turn a sentence
+
+Before a reader works something out, others may say the sentence in other words. Who is asked, and when, stands in lists with a line for each (`teller.rs`):
+
+| List | File | What it is |
+|---|---|---|
+| `BEFORE` | `plainly.rs` | tables and roads, in a text of any length |
+| `TURNED` | `plainly.rs` | what would be read, but not as it is meant. One after the other, until one says something |
+| `EARLY` | `late.rs` | the same with a sign for each: only the first entry whose sign occurs is tried |
+| `TAIL` | `late.rs` | after `EARLY`, where that read nothing |
+| `LATER` | `late.rs` | when nobody has understood the text |
+| `ASKERS` | `read.rs` | the readers with answers of their own |
+
+An entry has a name and a specimen: a sentence that it reads and that no entry above it takes. A test asks them all. So a new entry goes where its own sentences reach it, and if it takes those of another one, the test names both. An entry can also say `Stop`: it knows what the sentence is and that something is missing, and nobody after it is asked.
+
 ## Tests
 
 `tests/ask/*.tsv` holds the questions with their true answers; `crates/quod-ask/tests/corpus.rs` explains the rules. The truths are written by `scripts/ask/corpus.py`, which computes them with SymPy and mpmath. The trust gate in `tests/trust` is asked in the same way; `tests/ask/trust-differences.tsv` lists every question where a page says something else than the evaluator, with the reason.

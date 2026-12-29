@@ -2,7 +2,7 @@
 //! number or a measure. What was read stands under the question, so nobody has to guess what was made of a sentence.
 use crate::words::fits;
 
-const SAID: &[(&str, &str)] = &[
+pub(crate) const SAID: &[(&str, &str)] = &[
     // ---------- kitchen ----------
     ("(how) (much) salt (do) (i) (need) (for|in) (a) # brine (with|in|for) # (of) water", "$1 of $2 * 1 kg/l"),
     ("# (of) (a) chicken|turkey|beef|roast|pork|lamb|ham|joint|meat (at|for) # per|a|every pound|lb plus|and|+ #", "$1 * $2 / (1 pound) + $3"),
@@ -291,7 +291,7 @@ const SAID: &[(&str, &str)] = &[
 const PAIRS: [(&str, &str); 5] = [("boys", "girls"), ("men", "women"), ("male", "female"), ("adults", "children"), ("red", "blue")];
 
 /// What a reader would take for something else, and what is meant.
-const MEANT: &[(&str, &str)] = &[
+pub(crate) const MEANT: &[(&str, &str)] = &[
     ("(a|the|on|if) (a|the) (map) (scale) (of) (is) # (and|,) # on|in the|a map (is|are|means|,) (how) (far|long|much|many) (km|metres|meters) (is|are|in) (that|it) (in) (reality|real-life|really)", "scale $1 map distance $2 real distance"),
     ("how long does|will|would (it) (a|an|the) stone|ball|rock|coin|apple|brick|object|body take|need to fall|drop (from) (down) #", "time to fall $1"),
     // A price that went up is a change and no rate of exchange
@@ -658,7 +658,7 @@ fn shared(low: &str, w: &[&str]) -> Option<String> {
     Some(format!("{} * 12 {op} {}", c[0], c[1]))
 }
 /// Questions that are a statement in other words.
-const CLAIMS: &[(&str, &str)] = &[
+pub(crate) const CLAIMS: &[(&str, &str)] = &[
     ("(is) the square of every|any|each|a number (always) bigger|larger|greater than the number (itself)", "is x^2 > x for all real numbers x"),
     ("is the|this argument valid *", "is the argument \"$1\" valid"),
     ("(prove|show|is) (that) (is) every even (whole|natural) number|integer (is) (always) (the) sum of two odd numbers|integers", "for every whole number n: if n is even then n - 1 is odd"),
@@ -668,7 +668,7 @@ const CLAIMS: &[(&str, &str)] = &[
     ("does|do every|each|any number (always) have|has a bigger|larger|greater prime (number)", "prove that there are infinitely many primes"),
 ];
 /// A question that is a statement or an argument in other words, and what the other words leave unsaid.
-pub fn claimed(t: &str) -> Option<crate::tales::Said> {
+pub fn claimed(t: &str) -> Option<crate::teller::Said> {
     let note = |q: &str| q.ends_with("then n - 1 is odd").then(|| "An even n is the sum of 1 and n - 1, and 1 is odd: so it is enough that n - 1 is odd too. Below 2 one of the two is not positive, as in 0 = 1 + (-1)".to_string());
     claim(t).map(|q| { let n = note(&q); (q, n) }).or_else(|| logic(t).map(|q| (q, None))).or_else(|| crate::argue::read(t))
 }

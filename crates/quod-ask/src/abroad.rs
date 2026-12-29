@@ -17,7 +17,7 @@ const BEFORE: &[(&str, &str, usize, &str)] = &[
     ("hälfte|haelfte|mitad|moitié|moitie|metà|helft", "half of", 1, "one half"),
 ];
 /// Sentences with places in them.
-const SENTENCES: &[(&str, &str, &str)] = &[
+pub(crate) const SENTENCES: &[(&str, &str, &str)] = &[
     ("(wie) (viel|wieviel) (ist|sind|cuánto-es|combien-font) # prozent|percento|procent|porcento von|vom|aus|di|van|de #", "$1% of $2", "percent"),
     ("(wie) (viel|wieviel) (ist|sind) # % von|vom|aus|van|di|de #", "$1% of $2", "percent"),
     ("(cuánto|cuanto) (es) (el) # por ciento de #", "$1% of $2", "percent"),

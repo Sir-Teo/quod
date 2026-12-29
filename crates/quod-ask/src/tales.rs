@@ -3,10 +3,10 @@
 //!
 //! Such a story is known by what must stand in it, by its measures, and by its question. Every other word has to be one of those that
 //! change nothing here. A word on no list says something more, and then the story is not told.
+use crate::teller::Said;
 use crate::words::{fits, has_word};
 use quod_num::Rat;
 
-pub type Said = (String, Option<String>);
 /// Words that say nothing in any of the stories
 const FILL: &str = "a an the is are was were it its this that of from at in on to by for with and what how when will would does do did be there then so if i we you he she they my your his her their has have gets get take takes go goes give me find calculate if long far fast high tall much many me one initial speed about velocity time distance height same";
 
@@ -195,7 +195,7 @@ fn short(u: &str) -> &str {
     match u { "hours" | "hour" => "h", "minutes" | "minute" => "min", "seconds" | "second" => "s", "metres" | "meters" | "metre" | "meter" => "m", "kilometres" | "kilometers" => "km", "miles" => "mile", "feet" => "ft", u => u }
 }
 /// Stories whose numbers have to stay in order. The points and commas are gone, and "$1" is what the first piece stands for.
-const TOLD: &[(&str, &str, &str)] = &[
+pub(crate) const TOLD: &[(&str, &str, &str)] = &[
     ("(a|the|my) * reads # a|per|each|every day (and) (his|her|the|a|my|their) book|novel has # (pages) how many|long days (does|do|will|would) (he|she|i|they|it) (need|take) (to) (read|finish) (it|the-book)", "Ceiling[$3n/$2n]", "The last day may be a short one"),
     ("(my|the) * is # and counts # * (is) # (and) counts # (what-is) (my|the) (final|overall|total) mark|grade", "weighted average of $2n, $5n with weights $3n, $6n", "Each mark was counted with the weight that stands beside it"),
     ("(i|we) have # and it|this counts # what do i|we need in|on the final|exam (*) # to get #", "what do i need on the final to get $5n if i have $1n and the final counts $4n%", ""),

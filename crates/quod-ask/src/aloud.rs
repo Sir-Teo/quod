@@ -1,7 +1,7 @@
 //! Sums as they are read aloud: "twice the sum of 3 and 4" is 2*(3 + 4). A sum, a difference, a product and a quotient that are
 //! named hold together, whatever stands before or behind them. Where the words behind may belong to the last number alone, as in
 //! "the sum of 3 and 4 times 2", the page says how the other reading is written.
-use crate::tales::Said;
+use crate::teller::Said;
 
 /// What was read: the text, its value, and how tightly it holds together: 1 a sum, 2 a product, 3 a number or a bracket
 type Part = (String, f64, u8);

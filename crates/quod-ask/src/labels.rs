@@ -1,7 +1,7 @@
 //! Values with their names beside them, as people write down a year or a week: "sales jan: 120, feb: 150, mar: 90, average".
 use crate::numbers::plain;
 use crate::rates::one;
-use crate::tales::Said;
+use crate::teller::Said;
 use quod_num::Rat;
 
 const DAYS: [&str; 14] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "mon", "tue", "wed", "thu", "fri", "sat", "sun"];

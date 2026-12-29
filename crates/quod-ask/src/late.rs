@@ -1,17 +1,17 @@
 //! Sentences that nobody understood, one last time: what people type every day about things that a reader knows in other
 //! words. A pair is the question to ask instead and, where something was taken for granted, a sentence that says so.
 //! `early` has the few that would be answered, but not as they are meant.
+use crate::teller::{first, Early, Said, Teller, Turn};
 use crate::words::{fits, has_word};
 use quod_num::Rat;
 
-type Said = (String, Option<String>);
 const DAY: &str = "The dates are those of all of the country";
 const ROADS: &str = "This is the straight line. The way by road is longer, and no table of roads is known here";
 
 const CHARGE: &str = "Nothing is lost here. A real battery takes longer, because a part of the energy turns into heat and the last part goes in slowly";
 
 /// The pattern, the question, and what the answer has to say about how it was read
-const LATE: &[(&str, &str, &str)] = &[
+pub(crate) const LATE: &[(&str, &str, &str)] = &[
     ("is (a|an|the) * a|an string|stringed instrument", "does the dictionary put $1 under stringed instrument", ""),
     ("(how) (long) (is) (the|a) rafter (length) (for|with) (a) rise (of) # and (a) run (of) #", "hypotenuse of right triangle with legs $1 and $2", "From the ridge to the wall, without what stands over"),
     ("braking distance from|at # with|at (a) (deceleration) (of) # m/s^2|m/s2|m/s²", "($1)^2/(2*$2 m/s^2) in m", "Only the way while braking. The way until the driver reacts comes on top"),
@@ -248,13 +248,54 @@ pub(crate) fn ways(t: &str, made: &str) -> Vec<Vec<String>> {
     rows.flat_map(|(p, to, note)| fits(t, p).into_iter().filter(|c| put(to, c, t) == made).map(|c| crate::said::unused(&format!("{to} {note}"), &c).into_iter().map(String::from).collect()).collect::<Vec<_>>()).collect()
 }
 const ENDINGS: [char; 4] = ['?', '.', '!', ' '];
+/// Read in small letters. All that are understood are tried, in this order.
+pub(crate) const LATER: &[Teller] = &[
+    Teller { name: "large", specimen: "a quarter of a million", read: |t| large(t).into() },
+    Teller { name: "roman", specimen: "what is mcmxcix", read: |t| roman(t).into() },
+    Teller { name: "quarter", specimen: "what quarter is august in", read: |t| quarter(t).into() },
+    Teller { name: "square", specimen: "quadradic x2+3x-4=0", read: |t| square(t).into() },
+    Teller { name: "hexadecimal", specimen: "hex ff + 1", read: |t| hexadecimal(t).into() },
+    Teller { name: "rows", specimen: "inverse of matrix 2 1 / 5 3", read: |t| rows(t).into() },
+    Teller { name: "labelled", specimen: "height 150,160,170 weight 50,60,65 correlation", read: |t| labelled(t).into() },
+    Teller { name: "ratio", specimen: "16:9 width 1280 height", read: |t| ratio(t).into() },
+    Teller { name: "no_end", specimen: "limit (1+1/n)^n", read: |t| no_end(t).into() },
+    Teller { name: "clocks", specimen: "when do the clocks change in the uk in 2027", read: |t| clocks(t).into() },
+    Teller { name: "tint", specimen: "is 00ff00 green", read: |t| tint(t).into() },
+    Teller { name: "office", specimen: "king of spain", read: |t| office(t).into() },
+    Teller { name: "inside", specimen: "is (1,2) inside the circle x^2 + y^2 = 9", read: |t| inside(t).into() },
+    Teller { name: "model", specimen: "scale 1:87 of 25 m", read: |t| model(t).into() },
+    Teller { name: "taylor", specimen: "maclaurin series of tan x up to x^7", read: |t| taylor(t).into() },
+    Teller { name: "turn", specimen: "i am facing north and turn 270 degrees clockwise which way do i face", read: |t| turn(t).into() },
+    Teller { name: "crew", specimen: "3 painters need 8 hours, how long do 6 painters need", read: |t| crew(t).into() },
+    Teller { name: "before", specimen: "a jumper costs 45 after a rise of 12.5% what did it cost before", read: |t| before(t).into() },
+    Teller { name: "tin", specimen: "i have a 20 cm round cake tin and want to use a 25cm one, how much more mixture", read: |t| tin(t).into() },
+    Teller { name: "hydration", specimen: "baker's percentage 500 g flour 340 g water hydration", read: |t| hydration(t).into() },
+    Teller { name: "basin", specimen: "pool 10 by 4 m 1.5 m deep how long to fill at 20 litres a minute", read: |t| basin(t).into() },
+    Teller { name: "bricks", specimen: "how many bricks for a wall 4m by 2.5m at 60 bricks per square metre", read: |t| bricks(t).into() },
+    Teller { name: "stops", specimen: "f/2.8 to f/5.6 how many stops", read: |t| stops(t).into() },
+    Teller { name: "fibonacci", specimen: "fibonacci numbers up to 100", read: |t| fibonacci(t).into() },
+    Teller { name: "power", specimen: "derivative of e^2x", read: |t| power(t).into() },
+    Teller { name: "wired", specimen: "make a graph with nodes a b c and edges ab bc", read: |t| wired(t).into() },
+    Teller { name: "filled", specimen: "determinant of 3x3 matrix 1 2 3 4 5 6 7 8 10", read: |t| filled(t).into() },
+    Teller { name: "steam", specimen: "enthalpy of steam at 0.035 bar and 300 K", read: |t| steam(t).into() },
+    Teller { name: "side_by_side", specimen: "parallel resistance of 100 220 and 470 ohm", read: |t| side_by_side(t).into() },
+    Teller { name: "logic", specimen: "is not (p or q) logically equivalent to not p and not q", read: |t| logic(t).into() },
+    Teller { name: "fitted", specimen: "standard error of the slope for (1,2), (2,3), (3,5), (4,4)", read: |t| fitted(t).into() },
+    Teller { name: "stairs", specimen: "angle of stairs with 18 cm rise and 28 cm going", read: |t| stairs(t).into() },
+    Teller { name: "screen", specimen: "55 inch tv 16:9 how wide and high", read: |t| screen(t).into() },
+    Teller { name: "opposite", specimen: "angle opposite side 8 in a triangle with sides 5 7 8", read: |t| opposite(t).into() },
+    Teller { name: "divider", specimen: "voltage divider 12 V with 1k and 2k, voltage over the 2k", read: |t| divider(t).into() },
+    Teller { name: "factors", specimen: "full factorial design with heat 20, 30; time 5, 10, 15", read: |t| factors(t).into() },
+    Teller { name: "repaired", specimen: "if a machine works today it works tomorrow with 90%, if broken it is repaired with 60%, how often does it work in the long run", read: |t| repaired(t).into() },
+    Teller { name: "capable", specimen: "cp with limits 9 and 11 and sigma 0.25", read: |t| capable(t).into() },
+];
 pub fn late(t: &str) -> Vec<Said> {
     let t = t.trim().trim_end_matches(ENDINGS);
     if t.len() > 300 || t.contains('\n') {
         return vec![];
     }
     let low = t.to_lowercase();
-    let mut out: Vec<Said> = [large, roman, quarter, square, hexadecimal, rows, labelled, ratio, no_end, clocks, tint, office, inside, model, taylor, turn, crew, before, tin, hydration, basin, bricks, stops, fibonacci, power, wired, filled, steam, side_by_side, logic, fitted, stairs, screen, opposite, divider, factors, repaired, capable].iter().filter_map(|f| f(&low)).chain(joined(t)).collect();
+    let mut out: Vec<Said> = LATER.iter().filter_map(|x| (x.read)(&low).said()).chain(joined(t)).collect();
     out.extend(crate::tales::retold(t));
     for (p, to, note) in LATE {
         let named = to.contains("the words") || to.contains("dictionary");
@@ -659,102 +700,105 @@ fn parts_named(t: &str) -> Option<Said> {
             Some((format!("{} and {} in {} at {}", ohm(c[0]), ohm(c[1]), if has_word(&low, &["series"]) { "series" } else { "parallel" }, c[2]), None))
         })
 }
-/// What a reader would answer, but not as it is meant.
-pub fn early(t: &str) -> Option<Said> {
-    let has = |x: &str| t.contains(x);
-    match () {
-        _ if has("ifference between") => apart(t),
-        _ if has(" mod ") && has("invertible") => fits(t, "is # (a) (unit|invertible) (invertible) mod|modulo #").into_iter().find(|c| c.iter().all(|x| number(x))).map(|c| (format!("are {} and {} coprime", c[0], c[1]), Some(format!("{} has an inverse modulo {} exactly if the two have no common divisor", c[0], c[1])))),
-        _ if t.starts_with("step ->") || t.starts_with("ramp ->") => Some((format!("block diagram {t}"), Some("The course in time can be asked with \"simulate\" before it".into()))),
-        _ if has(";") => netlist(t),
-        // A limit with its value: what it is stands in the answer, and nobody has to solve the line
-        _ if t.starts_with("lim") && has(" = ") => t.rsplit_once(" = ").filter(|(a, b)| !a.contains('=') && b.len() < 20).map(|(a, b)| (a.to_string(), Some(format!("The limit is worked out here. If it is {b}, what was written is true")))),
-        _ if t.starts_with("mtbf ") => fits(t, "mtbf for|of # units|devices|machines running|each|for # hours with # failures|failure").first().and_then(|c| Some((format!("mtbf with {} failures in {} hours", c[2], c[0].parse::<u32>().ok()?.checked_mul(c[1].parse().ok()?)?), Some("All units together ran for that long".into())))),
-        _ if t.starts_with("rc circuit ") => fits(t, "rc circuit (with) # (ohm|ohms) (and) # #").into_iter().find(|c| c[1].to_lowercase().ends_with('f') && c[2].to_lowercase().ends_with('v')).map(|c| (format!("RC time constant {} {}", if c[0].ends_with('k') { c[0].replace('k', " kohm") } else { format!("{} ohm", c[0]) }, c[1]), Some(format!("After this time the capacitor has 63 % of the {}", c[2])))),
-        _ if has("figure eight") || has("figure 8") => fits(t, "(show|draw|plot|sketch) (me) (a|the) figure eight|8 (curve)").first().map(|_| ("draw a lemniscate".into(), Some("There are several curves in the form of an eight, and this is the lemniscate".into()))),
-        _ if has("map scale") || has("scale of") => fits(t, "(a|the) (map) scale of # and # on (the) (a) map how many m|metres|meters|km|kilometres|kilometers (is|are) (that|it)").into_iter().find(|c| c[0].starts_with("1:")).map(|c| (format!("{} * {} in {}", c[1], &c[0][2..], if t.contains("km") || t.contains("kilo") { "km" } else { "m" }), Some(format!("On the map everything is {} times smaller", &c[0][2..])))),
-        _ if has(" mod -") => fits(t, "(what-is) # mod #").into_iter().find(|c| c.iter().all(|x| x.trim_start_matches('-').bytes().all(|b| b.is_ascii_digit())))
-            .map(|c| (format!("Mod[{}, {}]", c[0], c[1]), Some("The result has the sign of the divisor here. Many books take the remainder from 0 on, whatever the sign".into()))),
-        // The method of drawing it says nothing about the numbers
-        _ if t.starts_with("Bar model: ") || t.starts_with("bar model: ") => Some((t[11..].into(), Some("Worked out in numbers, without the bars".into()))),
-        _ if has("vaccine efficacy") => fits(t, "(the) vaccine efficacy (of) # of # against|vs|versus|and # of #").into_iter().find(|c| c.iter().all(|x| number(x))).map(|c| (format!("relative risk {} of {} and {} of {}", c[0], c[1], c[2], c[3]), Some("The efficacy is 1 minus the relative risk".into()))),
-        _ if t.starts_with("unit group of Q(") => Some((t.replacen("unit group", "fundamental unit", 1), Some("The units of its whole numbers are the powers of the fundamental unit, with either sign".into()))),
-        _ if has("discriminant of ") || has("resultant of ") => algebra(t),
-        _ if t.ends_with(" au") && has("period") => fits(t, "(kepler's|keplers) (third) (law) (:|,) (orbital) period (of) (a) (planet) at|for|of # au").into_iter().find(|c| number(c[0])).map(|c| (format!("Quantity[N[({})^(3/2)], \"years\"]", c[0]), Some("On an orbit around the Sun with this half axis. In years and au Kepler's third law is t^2 = a^3".into()))),
-        _ if has("principal axes") => fits(t, "(find) (the) principal axes (of|for) *").first().and_then(|c| axes(c[0])),
-        _ if t.to_lowercase().starts_with("all ") && has(". ") => syllogism(t),
-        _ if has(" mod ") => fits(t, "(is) # =|≡|== # mod #").into_iter().find(|c| c.iter().all(|x| number(x.trim_start_matches('-')))).map(|c| (format!("Mod[{} - ({}), {}] == 0", c[0], c[1], c[2]), Some(format!("Read as a congruence: is the difference of the two a multiple of {}?", c[2])))).or_else(|| remainders(t)),
-        _ if has("m2") || has("m3") => powers(t),
-        // With a sign behind it the C is no letter of a formula
-        _ if has("\u{b0}") || has("degrees c") => warmth(t),
-        // The curve that everybody means by its name, and not the word in the dictionary
-        _ if ["show", "draw", "plot", "graph", "sketch"].iter().any(|w| t.starts_with(w)) => drawn(t),
-        // In a circle is not on it
-        _ if has(") in the circle ") || has(") in the ellipse ") || has(") in a circle ") => Some((t.replacen(") in ", ") inside ", 1), Some("Inside means nearer than the edge. A point on the edge is not counted".into()))),
-        _ if has(" percent increase") || has("% increase") => fits(t, "(from) # to # percent|% increase").into_iter().find(|c| c.iter().all(|x| number(x.trim_end_matches('%')))).map(|c| (format!("percent change from {} to {}", c[0].trim_end_matches('%'), c[1].trim_end_matches('%')), Some("Read as the increase from the first number to the second, in percent of the first. If something is to grow by one of these per cents, name it, as in \"80 plus 40%\"".into()))),
-        _ if t.starts_with("gini index of ") => fits(t, "gini index of # * and # *").into_iter().find(|c| number(c[0]) && number(c[2])).map(|c| (format!("gini impurity of {} {} and {} {}", c[0], c[1], c[2], c[3]), Some("Two groups are named, so this is the Gini impurity of decision trees and not the coefficient of incomes".into()))),
-        _ if t.starts_with("moving average ") || t.starts_with("rolling mean ") => fits(t, "moving|rolling average|mean (of|for) *").first().filter(|c| numbers(c[0]).is_some_and(|v| v.len() > 3)).map(|c| (format!("moving average of {} with window 3", c[0]), Some("No window was named, so 3 values were taken together each time. Another one is asked with \"with window 4\" at the end".into()))),
-        _ if (t.starts_with("sin") || t.starts_with("cos") || t.starts_with("tan") || t.starts_with("log(") || t.starts_with("ln(")) && (t.ends_with(" exact") || t.ends_with(" exactly") || t.ends_with(" principal value")) => Some((t.trim_end_matches(" exactly").trim_end_matches(" exact").trim_end_matches(" principal value").into(), None)),
-        _ if t.to_lowercase().starts_with("sma(") => t[4..].split_once(')').filter(|(n, r)| number(n) && numbers(r.trim().trim_start_matches("of ")).is_some()).map(|(n, r)| (format!("moving average of {} with window {n}", r.trim().trim_start_matches("of ")), Some("SMA is the simple moving average".into()))),
-        _ if t.starts_with("split ") => fits(t, "split # (in) (a|the) (ratio) #").into_iter().find(|c| c[1].split('/').count() == 2 && c[1].split('/').all(number)).map(|c| (format!("divide {} in the ratio {}", c[0], c[1].replace('/', ":")), None)),
-        _ if t.ends_with(" simplified") => fits(t, "(the) (square) root (of) # simplified").first().map(|c| (format!("simplify sqrt({})", c[0]), None)).or_else(|| fits(t, "sqrt (of) # simplified").first().map(|c| (format!("simplify sqrt({})", c[0]), None))),
-        _ if has("square of ") || has("cube of ") => fits(t, "(what-is) (the) square|cube of # minus|plus|times (the) square|cube of #").into_iter().find(|c| c.iter().all(|x| number(x))).map(|c| {
-            let w: Vec<&str> = t.split_whitespace().collect();
-            let p: Vec<&str> = w.iter().filter_map(|w| match *w { "square" => Some("2"), "cube" => Some("3"), _ => None }).collect();
-            let sign = if has(" minus ") { "-" } else if has(" plus ") { "+" } else { "*" };
-            (format!("{}^{} {sign} {}^{}", c[0], p[0], c[1], p[1]), None)
-        }),
-        _ if t.starts_with("how much ") && has(" than ") => fits(t, "how much bigger|larger|greater|more|higher is # than #").into_iter().find(|c| c.iter().all(|x| x.split('/').all(number))).map(|c| (format!("{} - {}", c[0], c[1]), Some("How much bigger is taken as the difference, not as how many times".into()))),
-        _ if t.starts_with("double ") || t.starts_with("triple ") => fits(t, "double|triple # (,) and|then (then) add|subtract #").into_iter().find(|c| c.iter().all(|x| number(x))).map(|c| (format!("{}*{} {} {}", if t.starts_with('d') { 2 } else { 3 }, c[0], if has(" add ") { "+" } else { "-" }, c[1]), None)),
-        _ if has("tiles") => tiled(t),
-        _ if has(" / ") && t.matches('/').count() == 2 => over(t),
-        _ if has("fractions") => fits(t, "(find|show|give|list) (me) (some) equal|equivalent fractions of|to|for #").first().map(|c| (format!("fractions equal to {} on a fraction wall", c[0]), None)),
-        _ if has("division") || has("divide") || has("schriftlich") => by_hand(t),
-        _ if has("(") && (has("vector") || has(" times (") || has(") x (")) => fits(t, "(vector|vectors) * times|x|by (vector) *").into_iter().find(|c| c.iter().all(|x| x.starts_with('(') && x.ends_with(')') && x.matches(',').count() == 2))
-            .map(|c| { let v = |x: &str| x.replace('(', "{").replace(')', "}"); (format!("{{\"dot product\" -> Dot[{0}, {1}], \"cross product\" -> Cross[{0}, {1}]}}", v(c[0]), v(c[1])), Some("There are two products of vectors, and the question does not say which: the first is a number and the second a vector".into())) }),
-        _ if has("sum of ") && has(" from ") && has(" inf") => endless(t),
-        _ if has(" comes after ") => named(t),
-        // Of these numbers only the sum is known, and 4 and 50 are none of them
-        _ if has(" numbers ") && (has("average of ") || has("mean of ")) => fits(t, "(what) (is) (the) average|mean of # numbers (with|whose|that|which) (a) sum|total|add-up-to|sum-to (is|of|to) #").first().filter(|c| c.iter().all(|x| number(x))).map(|c| (format!("{}/{}", c[1], c[0]), Some("The mean is the sum divided by how many there are".into()))),
-        _ if has("roman numerals and ") => fits(t, "(write|convert|show|what-is) # in|to|as roman numerals and (in) binary").first().filter(|c| c[0].len() < 5 && c[0].bytes().all(|b| b.is_ascii_digit())).map(|c| (format!("{{\"in roman numerals\" -> RomanNumeral[{0}], \"in binary\" -> IntegerString[{0}, 2]}}", c[0]), None)),
-        _ if ["r1", "R1", "r=", "R=", "r =", "R =", "C1", "c1", "L1"].iter().any(|x| has(x)) => parts_named(t).or_else(|| side(t)),
-        // A dozen of them, each for so much
-        _ if has(" dozen ") && t.ends_with(" each") => fits(t, "(what) (how) (much) (does|do|is|are) # dozen * (cost) at|for # (cents|cent|euros|dollars|pounds) each").into_iter().find(|c| number(c[0]) && !has_word(c[1], &["and", "plus"])).map(|c| (format!("{}*12*{}", c[0], if has(" cents each") || has(" cent each") { format!("{}/100", c[2]) } else { c[2].trim_start_matches(['$', '€', '£']).into() }), Some(if has(" cent") { format!("A dozen is 12, and 100 cents are one euro or one dollar: each costs {} of them", c[2]) } else { format!("A dozen is 12, and {} is the price of each", c[2]) }))),
-        _ if has(" now ") => fits(t, "(a|an|the|my) * was|cost|used-to-cost # (and|but) (it) (is|costs) (now) (costs|is) # (now) (how) many|much|what percent|percentage|% (off|discount|less|cheaper|reduction) (is|was) (that|it|the-discount|the-reduction)").into_iter().find(|c| number(c[1].trim_start_matches(['$', '€', '£'])) && number(c[2].trim_start_matches(['$', '€', '£'])) && c[0].split(' ').count() < 4)
-            .map(|c| (format!("percent change from {} to {}", c[1].trim_start_matches(['$', '€', '£']), c[2].trim_start_matches(['$', '€', '£'])), None)),
-        _ if t.contains("recipe") => scaled(t),
-        // One banana weighs 118 g, and that is not how many there are in a kilogram
-        _ if has("how many ") && (has(" kg") || has(" kilo") || has(" pound") || has(" lb")) => fits(t, "how many * (are|go) (there) in|to|into|make (a|one|1) kg|kilo|kilogram|pound|lb").into_iter().find(|c| c[0].split(' ').count() < 3 && quod_area::unit::unit(c[0]).is_none() && !c[0].contains(" of"))
-            .map(|c| (format!("how many {} weigh 1 {}", c[0].trim_end_matches(" are"), if has(" pound") || has(" lb") { "lb" } else { "kg" }), None)),
-        _ if t.starts_with("how far apart are (") => fits(t, "how far apart are * and *").into_iter().find(|c| c.iter().all(|x| x.starts_with('(') && x.ends_with(')') && x.contains(','))).map(|c| (format!("distance between {} and {}", c[0], c[1]), None)),
-        _ if t.starts_with("join ") => joined(t),
-        _ if t.starts_with("a graph with ") => Some((t[2..].into(), None)),
-        // Foot and pound side by side are one unit, and N m is not a nanometre here
-        _ if has("ft lb") || has("ft-lb") || has("foot pound") || has("ft lbf") => fits(t, "(convert) (torque) (of) # ft-lb|ft-lbs|ft-lbf|foot-pound|foot-pounds|lb-ft in|to|as nm|n-m|newton-metres|newton-meters|newton-metre|newton-meter").into_iter()
-            .find(|c| number(c[0])).map(|c| (format!("{} ft-lb to N m", c[0]), Some("Read as newton metres, not as nanometres".into()))),
-        _ if t.starts_with("simplify !") => Some((format!("simplify not {}", t[10..].replace("&&", "and").replace("||", "or").replace('!', "not ")), None)),
-        _ if has("0x") || has("0b") || has(" & ") => bits(t),
-        _ if has("% in ") => parts(t),
-        _ if has("tan(") || has("sin(") || has("cos(") => slanted(t),
-        // Litres were asked for, and the answer was the gallons for that way
-        _ if has("mpg") && has(" 100 km") && has("how many") => fits(t, "(my|a|the) (car) (does|gets|has|do) # mpg (,) how many litres|liters|l per 100 km (is|are|does) (that|it|this) (use|need)").first().map(|c| (format!("{} mpg in l/100km", c[0]), None)),
-        _ if has("mpg") || has("miles per gallon") => fits(t, "(how) (many) l|litres|liters per 100 (km|kilometres|kilometers) is|are|for (the) # mpg|miles-per-gallon").first().map(|c| (format!("{} mpg in l/100km", c[0]), None)),
-        // "Easter be in 2031" was taken for 2031 days after the next Easter
-        _ if t.starts_with("what day ") && has(" in ") => fits(t, "what day (of) (the) (week) will|does|did|is|was * (be) (fall|falls) (on) in #").into_iter()
-            .find(|c| c[0] != "it" && number(&c[1]) && c[1].len() == 4).map(|c| (format!("what day is {} {}", c[0], c[1]), None)),
-        _ if has("x2 ") && t.ends_with("= 0") => doubled(t),
-        _ if has("a prime ") => fits(t, "(is) there (is) (always) a prime (number) between # and #").first().map(|c| (format!("prime numbers between {} and {}", c[0], c[1]), Some("The answer lists them, and an empty list {} says that there is none".into()))),
-        _ if has("2 h") || has("4 h") || has("military") => clock(t),
-        _ if has("/") && has(" of a") => share(t),
-        _ if has("how many ") || has("how much ") => bed(t),
-        // Ai alone is no product of A and i
-        _ if t.starts_with("Ai(") || t.starts_with("Bi(") => t[3..].strip_suffix(')').filter(|x| number(x.trim_start_matches('-')) || *x == "x").map(|x| (format!("Airy{}[{x}]", &t[..2]), Some(format!("Read as the Airy function {}", &t[..2])))),
-        _ if has("confidence interval") => share_of(t),
-        _ => None,
-    }
+/// What a reader would answer, but not as it is meant, one sign for each: the first entry whose sign occurs is tried, and no other one
+/// of this list. Where it reads nothing, `TAIL` is still asked. So a new entry stands above those whose sign its sentences have as well.
+pub(crate) const EARLY: &[Early] = &[
+    Early { name: "difference", sign: |t| t.contains("ifference between"), specimen: "difference between 1998 and 2026", read: |t| apart(t) },
+    Early { name: "invertible", sign: |t| t.contains(" mod ") && t.contains("invertible"), specimen: "is 4 invertible mod 6", read: |t| fits(t, "is # (a) (unit|invertible) (invertible) mod|modulo #").into_iter().find(|c| c.iter().all(|x| number(x))).map(|c| (format!("are {} and {} coprime", c[0], c[1]), Some(format!("{} has an inverse modulo {} exactly if the two have no common divisor", c[0], c[1])))) },
+    Early { name: "response", sign: |t| t.starts_with("step ->") || t.starts_with("ramp ->"), specimen: "step -> 1/(s+1) -> scope", read: |t| Some((format!("block diagram {t}"), Some("The course in time can be asked with \"simulate\" before it".into()))) },
+    Early { name: "netlist", sign: |t| t.contains(";"), specimen: "V1 a b 9; R1 a b 3", read: |t| netlist(t) },
+    // A limit with its value: what it is stands in the answer, and nobody has to solve the line
+    Early { name: "limit with value", sign: |t| t.starts_with("lim") && t.contains(" = "), specimen: "lim x->0 sin(x)/x = 1", read: |t| t.rsplit_once(" = ").filter(|(a, b)| !a.contains('=') && b.len() < 20).map(|(a, b)| (a.to_string(), Some(format!("The limit is worked out here. If it is {b}, what was written is true")))) },
+    Early { name: "mtbf", sign: |t| t.starts_with("mtbf "), specimen: "mtbf for 5 units running 1000 hours with 2 failures", read: |t| fits(t, "mtbf for|of # units|devices|machines running|each|for # hours with # failures|failure").first().and_then(|c| Some((format!("mtbf with {} failures in {} hours", c[2], c[0].parse::<u32>().ok()?.checked_mul(c[1].parse().ok()?)?), Some("All units together ran for that long".into())))) },
+    Early { name: "rc circuit", sign: |t| t.starts_with("rc circuit "), specimen: "rc circuit 1k 1uF 5V", read: |t| fits(t, "rc circuit (with) # (ohm|ohms) (and) # #").into_iter().find(|c| c[1].to_lowercase().ends_with('f') && c[2].to_lowercase().ends_with('v')).map(|c| (format!("RC time constant {} {}", if c[0].ends_with('k') { c[0].replace('k', " kohm") } else { format!("{} ohm", c[0]) }, c[1]), Some(format!("After this time the capacitor has 63 % of the {}", c[2])))) },
+    Early { name: "figure eight", sign: |t| t.contains("figure eight") || t.contains("figure 8"), specimen: "draw a figure eight curve", read: |t| fits(t, "(show|draw|plot|sketch) (me) (a|the) figure eight|8 (curve)").first().map(|_| ("draw a lemniscate".into(), Some("There are several curves in the form of an eight, and this is the lemniscate".into()))) },
+    Early { name: "map scale", sign: |t| t.contains("map scale") || t.contains("scale of"), specimen: "map scale of 1:25000 and 6 cm on the map how many m", read: |t| fits(t, "(a|the) (map) scale of # and # on (the) (a) map how many m|metres|meters|km|kilometres|kilometers (is|are) (that|it)").into_iter().find(|c| c[0].starts_with("1:")).map(|c| (format!("{} * {} in {}", c[1], &c[0][2..], if t.contains("km") || t.contains("kilo") { "km" } else { "m" }), Some(format!("On the map everything is {} times smaller", &c[0][2..])))) },
+    Early { name: "negative modulus", sign: |t| t.contains(" mod -"), specimen: "17 mod -5", read: |t| fits(t, "(what-is) # mod #").into_iter().find(|c| c.iter().all(|x| x.trim_start_matches('-').bytes().all(|b| b.is_ascii_digit())))
+        .map(|c| (format!("Mod[{}, {}]", c[0], c[1]), Some("The result has the sign of the divisor here. Many books take the remainder from 0 on, whatever the sign".into()))) },
+    // The method of drawing it says nothing about the numbers
+    Early { name: "bar model", sign: |t| t.starts_with("Bar model: ") || t.starts_with("bar model: "), specimen: "bar model: 3/4 of 20", read: |t| Some((t[11..].into(), Some("Worked out in numbers, without the bars".into()))) },
+    Early { name: "vaccine", sign: |t| t.contains("vaccine efficacy"), specimen: "vaccine efficacy 8 of 100 vs 162 of 200", read: |t| fits(t, "(the) vaccine efficacy (of) # of # against|vs|versus|and # of #").into_iter().find(|c| c.iter().all(|x| number(x))).map(|c| (format!("relative risk {} of {} and {} of {}", c[0], c[1], c[2], c[3]), Some("The efficacy is 1 minus the relative risk".into()))) },
+    Early { name: "unit group", sign: |t| t.starts_with("unit group of Q("), specimen: "unit group of Q(sqrt(2))", read: |t| Some((t.replacen("unit group", "fundamental unit", 1), Some("The units of its whole numbers are the powers of the fundamental unit, with either sign".into()))) },
+    Early { name: "discriminant", sign: |t| t.contains("discriminant of ") || t.contains("resultant of "), specimen: "discriminant of x^3 - 3x + 1", read: |t| algebra(t) },
+    Early { name: "kepler", sign: |t| t.ends_with(" au") && t.contains("period"), specimen: "orbital period at 5 au", read: |t| fits(t, "(kepler's|keplers) (third) (law) (:|,) (orbital) period (of) (a) (planet) at|for|of # au").into_iter().find(|c| number(c[0])).map(|c| (format!("Quantity[N[({})^(3/2)], \"years\"]", c[0]), Some("On an orbit around the Sun with this half axis. In years and au Kepler's third law is t^2 = a^3".into()))) },
+    Early { name: "principal axes", sign: |t| t.contains("principal axes"), specimen: "principal axes of x^2 + x*y + y^2 = 1", read: |t| fits(t, "(find) (the) principal axes (of|for) *").first().and_then(|c| axes(c[0])) },
+    Early { name: "syllogism", sign: |t| t.to_lowercase().starts_with("all ") && t.contains(". "), specimen: "all men are mortal and Socrates is a man. is Socrates a mortal", read: |t| syllogism(t) },
+    Early { name: "congruence", sign: |t| t.contains(" mod "), specimen: "x = 2 mod 3, x = 3 mod 5", read: |t| fits(t, "(is) # =|≡|== # mod #").into_iter().find(|c| c.iter().all(|x| number(x.trim_start_matches('-')))).map(|c| (format!("Mod[{} - ({}), {}] == 0", c[0], c[1], c[2]), Some(format!("Read as a congruence: is the difference of the two a multiple of {}?", c[2])))).or_else(|| remainders(t)) },
+    Early { name: "area and volume", sign: |t| t.contains("m2") || t.contains("m3"), specimen: "5 l/min in m3/h", read: |t| powers(t) },
+    // With a sign behind it the C is no letter of a formula
+    Early { name: "warmth", sign: |t| t.contains("\u{b0}") || t.contains("degrees c"), specimen: "25 °C + 10 °C", read: |t| warmth(t) },
+    // The curve that everybody means by its name, and not the word in the dictionary
+    Early { name: "drawn", sign: |t| ["show", "draw", "plot", "graph", "sketch"].iter().any(|w| t.starts_with(w)), specimen: "show me a hyperbola", read: |t| drawn(t) },
+    // In a circle is not on it
+    Early { name: "inside", sign: |t| t.contains(") in the circle ") || t.contains(") in the ellipse ") || t.contains(") in a circle "), specimen: "(1,2) in the circle x^2 + y^2 = 9", read: |t| Some((t.replacen(") in ", ") inside ", 1), Some("Inside means nearer than the edge. A point on the edge is not counted".into()))) },
+    Early { name: "percent increase", sign: |t| t.contains(" percent increase") || t.contains("% increase"), specimen: "80 to 100 percent increase", read: |t| fits(t, "(from) # to # percent|% increase").into_iter().find(|c| c.iter().all(|x| number(x.trim_end_matches('%')))).map(|c| (format!("percent change from {} to {}", c[0].trim_end_matches('%'), c[1].trim_end_matches('%')), Some("Read as the increase from the first number to the second, in percent of the first. If something is to grow by one of these per cents, name it, as in \"80 plus 40%\"".into()))) },
+    Early { name: "gini", sign: |t| t.starts_with("gini index of "), specimen: "gini index of 3 cats and 5 dogs", read: |t| fits(t, "gini index of # * and # *").into_iter().find(|c| number(c[0]) && number(c[2])).map(|c| (format!("gini impurity of {} {} and {} {}", c[0], c[1], c[2], c[3]), Some("Two groups are named, so this is the Gini impurity of decision trees and not the coefficient of incomes".into()))) },
+    Early { name: "moving average", sign: |t| t.starts_with("moving average ") || t.starts_with("rolling mean "), specimen: "moving average of 1, 2, 3, 4, 5", read: |t| fits(t, "moving|rolling average|mean (of|for) *").first().filter(|c| numbers(c[0]).is_some_and(|v| v.len() > 3)).map(|c| (format!("moving average of {} with window 3", c[0]), Some("No window was named, so 3 values were taken together each time. Another one is asked with \"with window 4\" at the end".into()))) },
+    Early { name: "exact", sign: |t| (t.starts_with("sin") || t.starts_with("cos") || t.starts_with("tan") || t.starts_with("log(") || t.starts_with("ln(")) && (t.ends_with(" exact") || t.ends_with(" exactly") || t.ends_with(" principal value")), specimen: "sin 45 degrees exact", read: |t| Some((t.trim_end_matches(" exactly").trim_end_matches(" exact").trim_end_matches(" principal value").into(), None)) },
+    Early { name: "sma", sign: |t| t.to_lowercase().starts_with("sma("), specimen: "SMA(2) of 4 8 6 10", read: |t| t[4..].split_once(')').filter(|(n, r)| number(n) && numbers(r.trim().trim_start_matches("of ")).is_some()).map(|(n, r)| (format!("moving average of {} with window {n}", r.trim().trim_start_matches("of ")), Some("SMA is the simple moving average".into()))) },
+    Early { name: "split", sign: |t| t.starts_with("split "), specimen: "split 130 euros 60/40", read: |t| fits(t, "split # (in) (a|the) (ratio) #").into_iter().find(|c| c[1].split('/').count() == 2 && c[1].split('/').all(number)).map(|c| (format!("divide {} in the ratio {}", c[0], c[1].replace('/', ":")), None)) },
+    Early { name: "root simplified", sign: |t| t.ends_with(" simplified"), specimen: "sqrt of 200 simplified", read: |t| fits(t, "(the) (square) root (of) # simplified").first().map(|c| (format!("simplify sqrt({})", c[0]), None)).or_else(|| fits(t, "sqrt (of) # simplified").first().map(|c| (format!("simplify sqrt({})", c[0]), None))) },
+    Early { name: "squares and cubes", sign: |t| t.contains("square of ") || t.contains("cube of "), specimen: "the square of 13 minus the square of 12", read: |t| fits(t, "(what-is) (the) square|cube of # minus|plus|times (the) square|cube of #").into_iter().find(|c| c.iter().all(|x| number(x))).map(|c| {
+        let w: Vec<&str> = t.split_whitespace().collect();
+        let p: Vec<&str> = w.iter().filter_map(|w| match *w { "square" => Some("2"), "cube" => Some("3"), _ => None }).collect();
+        let sign = if t.contains(" minus ") { "-" } else if t.contains(" plus ") { "+" } else { "*" };
+        (format!("{}^{} {sign} {}^{}", c[0], p[0], c[1], p[1]), None)
+    }) },
+    Early { name: "how much bigger", sign: |t| t.starts_with("how much ") && t.contains(" than "), specimen: "how much bigger is 5/6 than 3/4", read: |t| fits(t, "how much bigger|larger|greater|more|higher is # than #").into_iter().find(|c| c.iter().all(|x| x.split('/').all(number))).map(|c| (format!("{} - {}", c[0], c[1]), Some("How much bigger is taken as the difference, not as how many times".into()))) },
+    Early { name: "double and add", sign: |t| t.starts_with("double ") || t.starts_with("triple "), specimen: "double 17 and add 6", read: |t| fits(t, "double|triple # (,) and|then (then) add|subtract #").into_iter().find(|c| c.iter().all(|x| number(x))).map(|c| (format!("{}*{} {} {}", if t.starts_with('d') { 2 } else { 3 }, c[0], if t.contains(" add ") { "+" } else { "-" }, c[1]), None)) },
+    Early { name: "tiles", sign: |t| t.contains("tiles"), specimen: "How many tiles of 20 cm by 20 cm do I need for a floor of 4 m by 3 m?", read: |t| tiled(t) },
+    Early { name: "over", sign: |t| t.contains(" / ") && t.matches('/').count() == 2, specimen: "4 GB / 50 Mbit/s", read: |t| over(t) },
+    Early { name: "equal fractions", sign: |t| t.contains("fractions"), specimen: "find equivalent fractions of 2/3", read: |t| fits(t, "(find|show|give|list) (me) (some) equal|equivalent fractions of|to|for #").first().map(|c| (format!("fractions equal to {} on a fraction wall", c[0]), None)) },
+    Early { name: "by hand", sign: |t| t.contains("division") || t.contains("divide") || t.contains("schriftlich"), specimen: "long division 845/7", read: |t| by_hand(t) },
+    Early { name: "two products", sign: |t| t.contains("(") && (t.contains("vector") || t.contains(" times (") || t.contains(") x (")), specimen: "(1,2,3) times (4,5,6)", read: |t| fits(t, "(vector|vectors) * times|x|by (vector) *").into_iter().find(|c| c.iter().all(|x| x.starts_with('(') && x.ends_with(')') && x.matches(',').count() == 2))
+        .map(|c| { let v = |x: &str| x.replace('(', "{").replace(')', "}"); (format!("{{\"dot product\" -> Dot[{0}, {1}], \"cross product\" -> Cross[{0}, {1}]}}", v(c[0]), v(c[1])), Some("There are two products of vectors, and the question does not say which: the first is a number and the second a vector".into())) }) },
+    Early { name: "endless sum", sign: |t| t.contains("sum of ") && t.contains(" from ") && t.contains(" inf"), specimen: "sum of 1/n^2 from 1 to infinity", read: |t| endless(t) },
+    Early { name: "comes after", sign: |t| t.contains(" comes after "), specimen: "what comes after a trillion", read: |t| named(t) },
+    // Of these numbers only the sum is known, and 4 and 50 are none of them
+    Early { name: "mean of a sum", sign: |t| t.contains(" numbers ") && (t.contains("average of ") || t.contains("mean of ")), specimen: "what is the average of 4 numbers with sum 50", read: |t| fits(t, "(what) (is) (the) average|mean of # numbers (with|whose|that|which) (a) sum|total|add-up-to|sum-to (is|of|to) #").first().filter(|c| c.iter().all(|x| number(x))).map(|c| (format!("{}/{}", c[1], c[0]), Some("The mean is the sum divided by how many there are".into()))) },
+    Early { name: "roman and binary", sign: |t| t.contains("roman numerals and "), specimen: "write 25 in roman numerals and binary", read: |t| fits(t, "(write|convert|show|what-is) # in|to|as roman numerals and (in) binary").first().filter(|c| c[0].len() < 5 && c[0].bytes().all(|b| b.is_ascii_digit())).map(|c| (format!("{{\"in roman numerals\" -> RomanNumeral[{0}], \"in binary\" -> IntegerString[{0}, 2]}}", c[0]), None)) },
+    Early { name: "resistors", sign: |t| ["r1", "R1", "r=", "R=", "r =", "R =", "C1", "c1", "L1"].iter().any(|x| t.contains(x)), specimen: "R1=10 R2=20 R3=30 in series", read: |t| parts_named(t).or_else(|| side(t)) },
+    // A dozen of them, each for so much
+    Early { name: "dozen", sign: |t| t.contains(" dozen ") && t.ends_with(" each"), specimen: "what does 3 dozen eggs cost at 25 cents each", read: |t| fits(t, "(what) (how) (much) (does|do|is|are) # dozen * (cost) at|for # (cents|cent|euros|dollars|pounds) each").into_iter().find(|c| number(c[0]) && !has_word(c[1], &["and", "plus"])).map(|c| (format!("{}*12*{}", c[0], if t.contains(" cents each") || t.contains(" cent each") { format!("{}/100", c[2]) } else { c[2].trim_start_matches(['$', '€', '£']).into() }), Some(if t.contains(" cent") { format!("A dozen is 12, and 100 cents are one euro or one dollar: each costs {} of them", c[2]) } else { format!("A dozen is 12, and {} is the price of each", c[2]) }))) },
+    Early { name: "was and is now", sign: |t| t.contains(" now "), specimen: "a jacket was 80 and is now 60 how many percent off is that", read: |t| fits(t, "(a|an|the|my) * was|cost|used-to-cost # (and|but) (it) (is|costs) (now) (costs|is) # (now) (how) many|much|what percent|percentage|% (off|discount|less|cheaper|reduction) (is|was) (that|it|the-discount|the-reduction)").into_iter().find(|c| number(c[1].trim_start_matches(['$', '€', '£'])) && number(c[2].trim_start_matches(['$', '€', '£'])) && c[0].split(' ').count() < 4)
+        .map(|c| (format!("percent change from {} to {}", c[1].trim_start_matches(['$', '€', '£']), c[2].trim_start_matches(['$', '€', '£'])), None)) },
+    Early { name: "recipe", sign: |t| t.contains("recipe"), specimen: "a recipe uses 250 g of flour for 12 cookies. how much flour for 30 cookies", read: |t| scaled(t) },
+    // One banana weighs 118 g, and that is not how many there are in a kilogram
+    Early { name: "how many weigh", sign: |t| t.contains("how many ") && (t.contains(" kg") || t.contains(" kilo") || t.contains(" pound") || t.contains(" lb")), specimen: "how many bananas in a kg", read: |t| fits(t, "how many * (are|go) (there) in|to|into|make (a|one|1) kg|kilo|kilogram|pound|lb").into_iter().find(|c| c[0].split(' ').count() < 3 && quod_area::unit::unit(c[0]).is_none() && !c[0].contains(" of"))
+        .map(|c| (format!("how many {} weigh 1 {}", c[0].trim_end_matches(" are"), if t.contains(" pound") || t.contains(" lb") { "lb" } else { "kg" }), None)) },
+    Early { name: "how far apart", sign: |t| t.starts_with("how far apart are ("), specimen: "how far apart are (1,2,3) and (4,6,3)", read: |t| fits(t, "how far apart are * and *").into_iter().find(|c| c.iter().all(|x| x.starts_with('(') && x.ends_with(')') && x.contains(','))).map(|c| (format!("distance between {} and {}", c[0], c[1]), None)) },
+    Early { name: "join", sign: |t| t.starts_with("join "), specimen: "join a, b, c with dashes", read: |t| joined(t) },
+    Early { name: "a graph", sign: |t| t.starts_with("a graph with "), specimen: "a graph with 5 nodes", read: |t| Some((t[2..].into(), None)) },
+    // Foot and pound side by side are one unit, and N m is not a nanometre here
+    Early { name: "torque", sign: |t| t.contains("ft lb") || t.contains("ft-lb") || t.contains("foot pound") || t.contains("ft lbf"), specimen: "torque 50 ft lb in nm", read: |t| fits(t, "(convert) (torque) (of) # ft-lb|ft-lbs|ft-lbf|foot-pound|foot-pounds|lb-ft in|to|as nm|n-m|newton-metres|newton-meters|newton-metre|newton-meter").into_iter()
+        .find(|c| number(c[0])).map(|c| (format!("{} ft-lb to N m", c[0]), Some("Read as newton metres, not as nanometres".into()))) },
+    Early { name: "simplify not", sign: |t| t.starts_with("simplify !"), specimen: "simplify !(p && q)", read: |t| Some((format!("simplify not {}", t[10..].replace("&&", "and").replace("||", "or").replace('!', "not ")), None)) },
+    Early { name: "bits", sign: |t| t.contains("0x") || t.contains("0b") || t.contains(" & "), specimen: "0xff & 0x0f", read: |t| bits(t) },
+    Early { name: "parts of a mixture", sign: |t| t.contains("% in "), specimen: "568 ml * 5% in ml", read: |t| parts(t) },
+    Early { name: "slanted", sign: |t| t.contains("tan(") || t.contains("sin(") || t.contains("cos("), specimen: "50 m * tan(32 degrees)", read: |t| slanted(t) },
+    // Litres were asked for, and the answer was the gallons for that way
+    Early { name: "litres from mpg", sign: |t| t.contains("mpg") && t.contains(" 100 km") && t.contains("how many"), specimen: "my car gets 30 mpg how many litres per 100 km is that", read: |t| fits(t, "(my|a|the) (car) (does|gets|has|do) # mpg (,) how many litres|liters|l per 100 km (is|are|does) (that|it|this) (use|need)").first().map(|c| (format!("{} mpg in l/100km", c[0]), None)) },
+    Early { name: "mpg", sign: |t| t.contains("mpg") || t.contains("miles per gallon"), specimen: "litres per 100 km for 30 mpg", read: |t| fits(t, "(how) (many) l|litres|liters per 100 (km|kilometres|kilometers) is|are|for (the) # mpg|miles-per-gallon").first().map(|c| (format!("{} mpg in l/100km", c[0]), None)) },
+    // "Easter be in 2031" was taken for 2031 days after the next Easter
+    Early { name: "weekday in year", sign: |t| t.starts_with("what day ") && t.contains(" in "), specimen: "what day will christmas be in 2031", read: |t| fits(t, "what day (of) (the) (week) will|does|did|is|was * (be) (fall|falls) (on) in #").into_iter()
+        .find(|c| c[0] != "it" && number(&c[1]) && c[1].len() == 4).map(|c| (format!("what day is {} {}", c[0], c[1]), None)) },
+    Early { name: "doubled", sign: |t| t.contains("x2 ") && t.ends_with("= 0"), specimen: "2x2 - 8 = 0", read: |t| doubled(t) },
+    Early { name: "a prime between", sign: |t| t.contains("a prime "), specimen: "is there a prime between 114 and 126", read: |t| fits(t, "(is) there (is) (always) a prime (number) between # and #").first().map(|c| (format!("prime numbers between {} and {}", c[0], c[1]), Some("The answer lists them, and an empty list {} says that there is none".into()))) },
+    Early { name: "clock", sign: |t| t.contains("2 h") || t.contains("4 h") || t.contains("military"), specimen: "2300 hours in 12 hour format", read: |t| clock(t) },
+    Early { name: "share", sign: |t| t.contains("/") && t.contains(" of a"), specimen: "3/8 of a cup in tablespoons", read: |t| share(t) },
+    Early { name: "bed", sign: |t| t.contains("how many ") || t.contains("how much "), specimen: "how many liters of soil for a bed 2m by 1m by 30cm", read: |t| bed(t) },
+    // Ai alone is no product of A and i
+    Early { name: "airy", sign: |t| t.starts_with("Ai(") || t.starts_with("Bi("), specimen: "Ai(0)", read: |t| t[3..].strip_suffix(')').filter(|x| number(x.trim_start_matches('-')) || *x == "x").map(|x| (format!("Airy{}[{x}]", &t[..2]), Some(format!("Read as the Airy function {}", &t[..2])))) },
+    Early { name: "confidence interval", sign: |t| t.contains("confidence interval"), specimen: "confidence interval for 7 of 10", read: |t| share_of(t) },
+];
+/// Asked where no sign occurs, and where the entry with the sign read nothing.
+pub(crate) const TAIL: &[Teller] = &[
     // A story whose every word and number is accounted for is that story, and asking all areas about each piece of it takes seconds
-    .or_else(|| if [". ", "? ", ", how ", ", what ", ", is it ", ", growth ", ", npv ", ", angle "].iter().any(|s| has(s)) { crate::tales::strict(t) } else { None })
-    .or_else(|| same(t))
+    Teller { name: "strict", specimen: "A bag has 3 red and 7 blue marbles. I take one without looking. What is the chance that it is red?", read: |t| if [". ", "? ", ", how ", ", what ", ", is it ", ", growth ", ", npv ", ", angle "].iter().any(|s| t.contains(s)) { crate::tales::strict(t).into() } else { Turn::No } },
+    Teller { name: "same", specimen: "permutations of 5 things taken 3", read: |t| same(t).into() },
+];
+pub fn early(t: &str) -> Option<Said> {
+    EARLY.iter().find(|e| (e.sign)(t)).and_then(|e| (e.read)(t)).or_else(|| first(TAIL, t).said())
 }
 /// "discriminant of x^3 - 3x + 1", "resultant of x^2 - 2 and x^2 - 3 in x"
 fn algebra(t: &str) -> Option<Said> {
@@ -878,7 +922,7 @@ fn drawn(t: &str) -> Option<Said> {
     Some((format!("plot {to}"), Some(format!("The plainest curve of this name, y = {to}"))))
 }
 /// Wordings that one other wording answers, with what the page says about it.
-const SAME: &[(&str, &str, &str)] = &[
+pub(crate) const SAME: &[(&str, &str, &str)] = &[
     ("(how) (many) permutations of|for # (different) (things|objects|items|elements|letters|people) (,) taken|choosing|chosen (at) (a) (time) # (at) (a) (time)", "ordered choices of $2 from $1", ""),
     ("(how) (many) combinations of|for # (different) (things|objects|items|elements|letters|people) (,) taken|choosing|chosen (at) (a) (time) # (at) (a) (time)", "$1 choose $2", ""),
     ("multiply|foil (out) (*)", "expand $1", ""),

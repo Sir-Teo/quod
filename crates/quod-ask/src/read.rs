@@ -187,6 +187,31 @@ fn others(t: &str) -> Vec<String> {
     }
     [claims::rephrase(t), wording::rephrase(t), everyday::rephrase(t), school::rephrase(t)].concat()
 }
+/// A reader with answers of its own, and a sentence that it is the first to read.
+pub(crate) struct Asker {
+    pub name: &'static str,
+    pub specimen: &'static str,
+    pub read: fn(&str, &Context, &mut dyn Brain) -> Reply,
+}
+/// They get the text one after the other. `all` has those that stand in front of them for a reason and behind them.
+pub(crate) const ASKERS: &[Asker] = &[
+    Asker { name: "claims", specimen: "is 12/18 = 2/3", read: claims::read },
+    Asker { name: "wording", specimen: "30 mpg in l/100km", read: |t, _, b| wording::read(t, b) },
+    Asker { name: "story", specimen: "Anna has twice as many books as Tim. Together they have 36 books. How many books does Anna have?", read: |t, _, b| crate::story::read(t, b) },
+    Asker { name: "graph", specimen: "plot 1/x", read: |t, _, b| graph::read(t, b) },
+    Asker { name: "numbers", specimen: "lowest common multiple of 6, 8 and 15", read: |t, _, b| numbers::read(t, b) },
+    Asker { name: "sets", specimen: "all subsets of {1,2,3}", read: |t, _, _| sets::read(t) },
+    Asker { name: "lines", specimen: "distance between (1,2,3) and (4,6,3)", read: |t, _, _| lines::read(t) },
+    Asker { name: "matrix", specimen: "inverse of {{2, 1}, {5, 3}}", read: |t, _, b| matrix::read(t, b) },
+    Asker { name: "laws", specimen: "bmi 80 kg 1.80 m", read: |t, _, _| laws::read(t) },
+    Asker { name: "sums", specimen: "does the harmonic series converge", read: |t, _, b| sums::read(t, b) },
+    Asker { name: "calc", specimen: "(xy)^2 at x=2, y=3", read: |t, _, b| calc::read(t, b) },
+    Asker { name: "methods", specimen: "solve x = 2 mod 3, x = 3 mod 5", read: |t, _, b| methods::read(t, b) },
+    Asker { name: "fields", specimen: "bernoulli equation y' + y = y^2", read: |t, _, b| fields::read(t, b) },
+    Asker { name: "everyday", specimen: "divide 130 euros in the ratio 60:40", read: |t, _, _| everyday::read(t) },
+    Asker { name: "topics", specimen: "time to fall 45 m", read: |t, _, _| topics::read(t) },
+    Asker { name: "sentences", specimen: "how do i calculate a percentage", read: |t, _, _| crate::sentences::read(t) },
+];
 /// Every reader in turn. The error is the first reason given by a reader that knew the words, if one did.
 fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<String>> {
     if t.is_empty() {
@@ -215,23 +240,7 @@ fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<Str
     let texts = if polite == t || polite.is_empty() { vec![t.to_string()] } else { vec![t.to_string(), polite] };
     if t.split(' ').count() <= WORDS {
         for t in &texts {
-            let f = take(claims::read(t, cx, brain))
-                .or_else(|| take(wording::read(t, brain)))
-                .or_else(|| take(crate::story::read(t, brain)))
-                .or_else(|| take(graph::read(t, brain)))
-                .or_else(|| take(numbers::read(t, brain)))
-                .or_else(|| take(sets::read(t)))
-                .or_else(|| take(lines::read(t)))
-                .or_else(|| take(matrix::read(t, brain)))
-                .or_else(|| take(laws::read(t)))
-                .or_else(|| take(sums::read(t, brain)))
-                .or_else(|| take(calc::read(t, brain)))
-                .or_else(|| take(methods::read(t, brain)))
-                .or_else(|| take(fields::read(t, brain)))
-                .or_else(|| take(everyday::read(t)))
-                .or_else(|| take(topics::read(t)))
-                .or_else(|| take(crate::sentences::read(t)));
-            if let Some(f) = f {
+            if let Some(f) = ASKERS.iter().find_map(|a| take((a.read)(t, cx, brain))) {
                 return Ok(f);
             }
         }

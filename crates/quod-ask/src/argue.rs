@@ -1,6 +1,6 @@
 //! An argument in everyday words: "If it rains, the street is wet. The street is wet. Does it rain?" Each statement in it gets a
 //! letter, and whether the last one follows from the others is a question of logic alone.
-use crate::tales::Said;
+use crate::teller::Said;
 
 /// A statement without the order of its words, so that "is the street wet" is "the street is wet", and whether it is denied
 type Atom = (Vec<String>, bool);

@@ -5,7 +5,7 @@
 //! and every word is a verb that keeps such a rate, a word that says nothing here, or a name that was heard before. A word on no list
 //! may change the meaning ("uphill", "with a flat tyre", "the first"), and then nothing is answered.
 use crate::story::{digits, singular};
-use crate::tales::Said;
+use crate::teller::Said;
 use quod_area::unit::{self, Dim};
 use quod_num::Rat;
 

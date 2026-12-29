@@ -3,6 +3,7 @@
 //! nobody understood the text as it stands, and each wording still has to fit a reader word for word. Only words that mean
 //! nothing here are ever left out, so what the page shows as read is the whole question.
 use crate::numbers::plain as decimal;
+use crate::teller::{first, Said, Teller, Turn};
 use crate::words::{constant, fits, has_word};
 use quod_area::unit;
 use quod_engine::units;
@@ -98,7 +99,7 @@ fn shares(w: &[String]) -> Option<Vec<String>> {
     found.then_some(out)
 }
 /// Whole sentences of a shape that everybody uses, and the plain order of the same words.
-const SHAPES: &[(&str, &str)] = &[
+pub(crate) const SHAPES: &[(&str, &str)] = &[
     ("on a map with|of (a) (scale) (of) * two places|towns|points are * apart (,) how far (is|are) (that|it|they) (really|apart) (in) (reality)", "scale $1 map distance $2 real distance"),
     ("how many * is|are * on a * map", "map distance for $2 at scale $3"),
     ("* are|is * on the map (,) what|whats|what's (is) (the) scale", "$1 / $2"),
@@ -297,24 +298,42 @@ fn orders(w: &[String]) -> Vec<String> {
     out
 }
 // ---------- what would be read wrongly as it stands ----------
+/// Tables and roads, in a text of any length.
+pub(crate) const BEFORE: &[Teller] = &[
+    Teller { name: "empty table", specimen: "md5 of the empty string", read: |t| crate::sentences::empty(t).into() },
+    Teller { name: "table on a line", specimen: "table name,score: Ann,12; Bob,15; Cid,9; how many rows", read: |t| one_line(t).into() },
+    Teller { name: "roads", specimen: "driving distance from paris to berlin", read: |t| roads(t).into() },
+];
+/// One after the other, for a text on one line that is no story of many sentences.
+pub(crate) const TURNED: &[Teller] = &[
+    Teller { name: "roles", specimen: "average of 80 and 90 weighted 2 and 3", read: crate::roles::read },
+    Teller { name: "abroad", specimen: "845 : 7 schriftlich", read: |t| crate::abroad::read(t).into() },
+    Teller { name: "aloud", specimen: "twice the sum of 3 and 4", read: |t| crate::aloud::read(t).into() },
+    Teller { name: "meant", specimen: "two thirds of 90 plus 6", read: |t| crate::said::meant(t).into() },
+    Teller { name: "sentences", specimen: "is 2/4 fully simplified", read: |t| crate::sentences::turned(t).into() },
+    Teller { name: "comma", specimen: "mean of 1,5; 2,5", read: |t| comma(t).into() },
+    Teller { name: "pause", specimen: "which is longer, the Rhine or the Danube", read: |t| pause(t).into() },
+    Teller { name: "powers", specimen: "1500 sq ft in m2", read: |t| powers(t).into() },
+    Teller { name: "grouped", specimen: "largest number in 1,234, 999, 12", read: |t| grouped(t).into() },
+    Teller { name: "slipped", specimen: "sort 1.5, 1,25, 1.05", read: |t| slipped(t).into() },
+    Teller { name: "increased", specimen: "80 kg + 10%", read: |t| increased(t).into() },
+    Teller { name: "money", specimen: "45 dollars plus 11 dollars", read: |t| money(t).into() },
+    Teller { name: "people's unit", specimen: "60 km in 45 min", read: |t| people_unit(t).into() },
+    Teller { name: "given", specimen: "F=ma m=5 a=2", read: |t| given(t).into() },
+    Teller { name: "shaped", specimen: "what is MCMXCIX", read: |t| shaped_first(t).into() },
+    // EARLY and TAIL, which look at one sign each
+    Teller { name: "early", specimen: "17 mod -5", read: |t| crate::late::early(t).into() },
+];
 /// Texts that a reader would understand, but not as they are meant: the text that says so, and what the page says about it.
-pub fn turned(t: &str) -> Option<(String, Option<String>)> {
+pub fn turned(t: &str) -> Option<Said> {
     let t = t.trim().trim_end_matches(['?', ' ']);
-    if let Some(hash) = crate::sentences::empty(t) {
-        return Some((hash, None));
-    }
-    if let Some(table) = one_line(t) {
-        return Some((table, None));
-    }
-    // The roads are not known here, and the answer has to say that it is not about them
-    if let Some(c) = fits(t, "(what) (is) (the) driving|road|route|walking|cycling|car distance between|from * and|to *").first() {
-        return Some((format!("distance between {} and {}", c[0], c[1]), Some("This is the straight line. The way by road is longer, and no table of roads is known here".into())));
-    }
-    if t.len() > 300 || t.contains(['\n', '"']) {
-        return None;
-    }
-    if let Some(r) = crate::roles::read(t) { return r.ok() }
-    crate::abroad::read(t).or_else(|| crate::aloud::read(t)).or_else(|| crate::said::meant(t).or_else(|| crate::sentences::turned(t)).map(|t| (t, None))).or_else(|| comma(t)).or_else(|| pause(t)).or_else(|| powers(t)).or_else(|| grouped(t)).or_else(|| slipped(t)).or_else(|| increased(t)).or_else(|| money(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t)).or_else(|| crate::late::early(t))
+    let long = t.len() > 300 || t.contains(['\n', '"']);
+    match first(BEFORE, t) { Turn::No if !long => first(TURNED, t), x => x }.said()
+}
+/// The roads are not known here, and the answer has to say that it is not about them.
+fn roads(t: &str) -> Option<Said> {
+    let c = fits(t, "(what) (is) (the) driving|road|route|walking|cycling|car distance between|from * and|to *").into_iter().next()?;
+    Some((format!("distance between {} and {}", c[0], c[1]), Some("This is the straight line. The way by road is longer, and no table of roads is known here".into())))
 }
 /// "table size,city,price: 10,Oslo,3; 20,Rome,5; does price depend on size": a table typed on one line, with its question behind it.
 fn one_line(t: &str) -> Option<String> {
@@ -339,14 +358,14 @@ fn one_line(t: &str) -> Option<String> {
     (v.len() > 1 && v.iter().all(|r| cells(r) == n) && question.contains(' ')).then(|| format!("{}\n{}\n{question}", head.trim(), v.join("\n")))
 }
 /// "who is older, joe biden or donald trump": the comma belongs to none of the names.
-fn pause(t: &str) -> Option<(String, Option<String>)> {
+fn pause(t: &str) -> Option<Said> {
     let (a, b) = t.split_once(", ")?;
     let w: Vec<&str> = a.split(' ').collect();
     let asks = matches!(w[..], [q, is, _] if self::is(q, &["who", "which", "what"]) && self::is(is, &["is", "was", "are", "were", "came", "lived"]));
     (asks && !b.contains(',') && b.contains(" or ")).then(|| (format!("{a} {b}"), None))
 }
 /// "1500 sq ft in m2" and "2 h 50": a unit with its power behind it, and minutes behind hours.
-fn powers(t: &str) -> Option<(String, Option<String>)> {
+fn powers(t: &str) -> Option<Said> {
     let w: Vec<&str> = t.split(' ').collect();
     let mut found = false;
     let v: Vec<String> = w.iter().enumerate().map(|(k, x)| {
@@ -367,7 +386,7 @@ fn powers(t: &str) -> Option<(String, Option<String>)> {
 }
 /// "45 dollars plus 11 dollars" and "3 times $4.50" as they are typed into a calculator: amounts in one currency, numbers and
 /// signs, and nothing else.
-fn money(t: &str) -> Option<(String, Option<String>)> {
+fn money(t: &str) -> Option<Said> {
     let (mut sign, mut said) = ("", false);
     let mut out: Vec<String> = vec![];
     let low = t.to_lowercase().replace(" divided by ", " / ").replace(" multiplied by ", " * ");
@@ -407,7 +426,7 @@ pub(crate) fn roman(t: &str) -> bool {
     }
     t.is_empty()
 }
-fn shaped_first(t: &str) -> Option<(String, Option<String>)> {
+fn shaped_first(t: &str) -> Option<Said> {
     let bare = fits(t, "(what) (is|are|does) (the) (roman) (number|numeral) * (mean|stand) (for)").into_iter().flatten().next().unwrap_or(t);
     // XIV is a number, and I, V or CD may be anything
     if bare.len() > 2 && roman(bare) {
@@ -471,7 +490,7 @@ fn shaped_first(t: &str) -> Option<(String, Option<String>)> {
     None
 }
 /// 3,5 km and 2,5 % as most of Europe writes them. Only in front of a unit: 1,2 may be two numbers, and 1,234 m is over a thousand.
-fn comma(t: &str) -> Option<(String, Option<String>)> {
+fn comma(t: &str) -> Option<Said> {
     let w: Vec<&str> = t.split(' ').collect();
     let digits = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit());
     // 1,5; 2,5 has another sign between the numbers, and 3,3 0,5; 5,0 1,1 is a table of pairs
@@ -494,7 +513,7 @@ fn comma(t: &str) -> Option<(String, Option<String>)> {
     said.map(|s| (v.join(" "), Some(s)))
 }
 /// 1,234, 999, 12: a comma without a space behind it belongs to the number, if the others have one.
-fn grouped(t: &str) -> Option<(String, Option<String>)> {
+fn grouped(t: &str) -> Option<Said> {
     let from = t.find(|c: char| c.is_ascii_digit())?;
     let v: Vec<&str> = t[from..].split(", ").collect();
     let fine = |n: &str| n.split(',').enumerate().all(|(k, p)| p.chars().all(|c| c.is_ascii_digit()) && if k == 0 { (1..=3).contains(&p.len()) } else { p.len() == 3 });
@@ -502,7 +521,7 @@ fn grouped(t: &str) -> Option<(String, Option<String>)> {
     ok.then(|| (format!("{}{}", &t[..from], v.iter().map(|n| n.replace(',', "")).collect::<Vec<_>>().join(", ")), Some("A comma without a space behind it stands between thousands here, so 1,234 is one number".into())))
 }
 /// 1.5, 1,25, 1.05: two numbers, or one with a comma for the point. Nobody can tell, so the page says which it was.
-fn slipped(t: &str) -> Option<(String, Option<String>)> {
+fn slipped(t: &str) -> Option<Said> {
     let short = |w: &str| w.split(',').count() == 2 && w.split(',').all(|p| (1..3).contains(&p.len()) && p.chars().all(|c| c.is_ascii_digit()));
     let w: Vec<&str> = t.split([' ', '[', '{', '(', ']', '}', ')']).map(|w| w.trim_end_matches(',')).filter(|w| digit(w)).collect();
     let odd: Vec<&str> = w.iter().copied().filter(|w| short(w)).collect();
@@ -517,7 +536,7 @@ fn measured(t: &str) -> bool {
     t.starts_with(|c: char| c.is_ascii_digit() || c == '.') && units::calculate(t).is_some_and(|r| r.is_ok_and(|c| !c.unit.is_empty() && c.unit != "K"))
 }
 /// 80 kg + 10%: ten percent of the 80 kg.
-fn increased(t: &str) -> Option<(String, Option<String>)> {
+fn increased(t: &str) -> Option<Said> {
     let c = fits(t, "(what) (is) * +|-|plus|minus|less|more|and|add|with *").into_iter().find(|c| c[1].ends_with('%') && measured(c[0]))?;
     let sign = t[..t.rfind(c[1])?].trim_end().rsplit(' ').next()?;
     let p = Rat::parse(c[1].trim_end_matches('%').trim())?;
@@ -530,7 +549,7 @@ fn increased(t: &str) -> Option<(String, Option<String>)> {
 }
 /// What people expect the answer in, when they name no unit: 60 km in 45 min in km/h, 2 ft * 3 ft in square feet, 50 mph * 30 min in
 /// miles, 2 kW * 3 h in kWh.
-fn people_unit(t: &str) -> Option<(String, Option<String>)> {
+fn people_unit(t: &str) -> Option<Said> {
     if !t.starts_with(|c: char| c.is_ascii_digit()) || !t.contains(['*', '/', '×']) && !t.contains(" in ") && !t.contains(" x ") {
         return None;
     }
@@ -566,7 +585,7 @@ fn people_unit(t: &str) -> Option<(String, Option<String>)> {
     (r.unit != want && units::calculate(&format!("{t} in {want}"))?.is_ok()).then(|| (format!("{t} in {want}"), None))
 }
 /// F=ma m=5 a=2, and c1v1 = c2v2 with c1 = 2, v1 = 50, c2 = 0.5: a formula and the values of its letters.
-fn given(t0: &str) -> Option<(String, Option<String>)> {
+fn given(t0: &str) -> Option<Said> {
     let t = t0.replace('=', " = ").replace([',', ';'], " ");
     let link = |w: &&str| is(w, &["with", "where", "when", "if", "and", "for", "given"]);
     let w: Vec<&str> = t.split_whitespace().filter(|w| !link(w)).collect();

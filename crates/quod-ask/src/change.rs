@@ -2,7 +2,7 @@
 //! number and one verb that adds or takes away, and all of them count the same thing. A clause that says anything else is not
 //! read, and then nothing is answered.
 use crate::story::{digits, sentences, singular};
-use crate::tales::Said;
+use crate::teller::Said;
 use quod_num::Rat;
 
 const START: &str = "has had have holds held contains contained are were is was carries made baked bought picked collected";
