@@ -1,5 +1,6 @@
 //! From words to facts: every number with what it counts or measures, what each of it goes with, the verb it stands with and
 //! whom the sentence is about. A word that is on no list and stands where no name of a thing can stand ends the reading.
+use std::{cell::RefCell, rc::Rc};
 use super::lex::*;
 use quod_num::Rat;
 
@@ -85,9 +86,10 @@ pub struct Fact {
     pub line: usize,
     pub asks: bool,
     pub said: String,
+    pub(super) ear: Option<Ear>,
 }
 impl Fact {
-    pub fn has(&self, list: &str) -> bool { looked(&self.words, list, Some(self.line)) }
+    pub fn has(&self, list: &str) -> bool { looked(&self.words, list, Some(self.line), &self.ear) }
     /// The same, for a rule that only steps back at the word: it has not heard it, and the word still needs its place
     pub fn mentions(&self, list: &str) -> bool { self.words.iter().any(|w| is(w, list)) }
     pub fn rate(&self) -> bool {
@@ -115,32 +117,37 @@ pub struct Ask {
     pub said: String,
     /// How many words, numbers and commas it has
     pub len: usize,
+    pub(super) ear: Option<Ear>,
 }
 impl Ask {
-    pub fn has(&self, list: &str) -> bool { looked(&self.words, list, None) }
+    pub fn has(&self, list: &str) -> bool { looked(&self.words, list, None, &self.ear) }
     /// As for a fact
     pub fn mentions(&self, list: &str) -> bool { self.words.iter().any(|w| is(w, list)) }
     pub fn says(&self, t: &str) -> bool {
-        format!(" {} ", self.words.join(" ")).contains(&format!(" {t} ")) && t.split(' ').all(|w| looked(&self.words, w, None))
+        format!(" {} ", self.words.join(" ")).contains(&format!(" {t} ")) && t.split(' ').all(|w| looked(&self.words, w, None, &self.ear))
     }
 }
-thread_local! { static SEEN: std::cell::RefCell<Option<Seen>> = const { std::cell::RefCell::new(None) } }
 /// Words with the sentence they stand in, and none for the question
 pub(super) type Seen = Vec<(Option<usize>, String)>;
+/// Where the facts and the question of one story write down which of their words were asked about
+pub(super) type Ear = Rc<RefCell<Seen>>;
 /// Is one of these words there? Whoever asks has heard it, and that is written down for [`super::account`]
-fn looked(words: &[String], list: &str, line: Option<usize>) -> bool {
+fn looked(words: &[String], list: &str, line: Option<usize>, ear: &Option<Ear>) -> bool {
     let mut some = false;
     for w in words.iter().filter(|w| list.split(' ').any(|x| x == *w)) {
         some = true;
-        SEEN.with_borrow_mut(|s| if let Some(s) = s { s.push((line, w.clone())) });
+        if let Some(e) = ear { e.borrow_mut().push((line, w.clone())) }
     }
     some
 }
 /// The words of the story that a way of working asks about
-pub(super) fn seen(f: impl FnOnce()) -> Seen {
-    let before = SEEN.replace(Some(vec![]));
-    f();
-    SEEN.replace(before).unwrap_or_default()
+pub(super) fn seen(s: &Story, f: impl FnOnce(&Story)) -> Seen {
+    let ear = Ear::default();
+    let mut s = s.clone();
+    s.ask.ear = Some(ear.clone());
+    for x in &mut s.facts { x.ear = Some(ear.clone()) }
+    f(&s);
+    ear.take()
 }
 #[derive(Clone, Debug)]
 enum C {
@@ -170,7 +177,7 @@ fn noun(t: &[Token], many: bool) -> Option<(Vec<String>, usize)> {
     (n > 0).then_some((v, n))
 }
 fn bare() -> Fact {
-    Fact { kind: Kind::Amount, v: Rat::one(), u: Units::new(), unit: None, per: None, soft: None, link: None, of: vec![], verb: "", sign: 0, often: 1, out_of: false, gap: false, rel: 0, than: vec![], words: vec![], label: vec![], near: [vec![], vec![]], part: 0, line: 0, asks: false, said: String::new() }
+    Fact { kind: Kind::Amount, v: Rat::one(), u: Units::new(), unit: None, per: None, soft: None, link: None, of: vec![], verb: "", sign: 0, often: 1, out_of: false, gap: false, rel: 0, than: vec![], words: vec![], label: vec![], near: [vec![], vec![]], part: 0, line: 0, asks: false, said: String::new(), ear: None }
 }
 fn text(t: &[Token]) -> String {
     t.iter().fold(String::new(), |s, x| if s.is_empty() || matches!(x.t, Tok::Comma | Tok::Stop) { s + &x.raw } else { s + " " + &x.raw })

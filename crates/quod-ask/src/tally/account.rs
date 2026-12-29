@@ -412,7 +412,7 @@ pub fn told<'a>(a: &'a super::Worked, again: &'a Again<'a>) -> Told<'a> {
         line.push(n);
         if x.t == Tok::Stop { n += some as usize; some = false } else { some = true }
     }
-    let seen = parse::seen(|| for (n, w) in super::ways() { if a.ways.contains(&n) { w(s); } });
+    let seen = parse::seen(s, |s| for (n, w) in super::ways() { if a.ways.contains(&n) { w(s); } });
     Told { words, low, line, asks, s, a, seen, again }
 }
 /// A word that says nothing by ENTRIES, or the name of a person or a thing by its place alone: behind an article, or at the beginning,

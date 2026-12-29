@@ -230,7 +230,7 @@ pub fn spared(s: &Story) -> Option<Out> {
     if s.facts.iter().filter(|f| !moved(f)).count() < 2 || s.ask.has("percent percentage each per") || s.ask.noun.as_deref().is_some_and(|n| is(n, "percent share")) || s.ask.u.as_ref().is_some_and(|u| *u != one("$")) { return None }
     if s.facts.iter().any(|f| f.has("now before originally after")) || s.facts.iter().any(|f| f.mentions("have has had with") && f.u == one("$")) { return None }
     let mut then = s.clone();
-    then.ask = Ask { words: ["how", "much", "does", "he", "pay"].map(String::from).to_vec(), u: Some(one("$")), said: "How much does he pay".into(), len: 5, ..Ask::default() };
+    then.ask = Ask { words: ["how", "much", "does", "he", "pay"].map(String::from).to_vec(), u: Some(one("$")), said: "How much does he pay".into(), len: 5, ear: s.ask.ear.clone(), ..Ask::default() };
     for f in then.facts.iter_mut().filter(|f| f.asks) { f.words = then.ask.words.clone() }
     let mut before = then.clone();
     before.facts.retain(|f| !moved(f));
