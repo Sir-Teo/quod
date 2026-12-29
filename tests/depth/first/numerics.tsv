@@ -1,0 +1,57 @@
+# Written by scripts/depth/first/numerics.py. Frozen: see docs/DEPTH.md.
+## roots
+FindRoot[Cos[x] == x^2, {x, 1}]	close 0.8241323123025224	mpmath
+FindRoot[x + Log[x] == 4, {x, 3}]	close 2.926271062443501	mpmath
+FindRoot[x Exp[x] == 2000, {x, 4}]	close 5.836731494908179	mpmath
+FindRoot[{x^2 + y^2 == 5, Exp[x] - y == 1}, {{x, 1}, {y, 2}}]	roots(1e-6) {{x -> 1.083790491001135, y -> 1.955862513474687}}	mpmath
+FindRoot[Zeta[1/2 + I t], {t, 21}]	close 21.02203963877155	mpmath
+FindRoot[x^2 + 2 x + 5, {x, I}]	close -1 + 2 I || -1 - 2 I	hand
+FindRoot[1/(x + 2), {x, 1}]	refuse	law
+FindRoot[Exp[-x] , {x, 3}]	refuse	law
+FindRoot[Erf[x] - 1, {x, 1}]	refuse	law
+FindRoot[ArcTan[x] == 1, {x, 1, 0, 3}]	close 1.557407724654902	mpmath
+FindRoot[x^3 == 2, {x, 1}, WorkingPrecision -> 30][[1, 2]]	digits 1.25992104989487316476721060728	mpmath
+NSolve[x^5 - 2 x + 3 == 0, x]	roots(1e-6) {{x -> -1.4236058485523 + (0.0) I}, {x -> -0.24672925691056 + (-1.3208163474502) I}, {x -> -0.24672925691056 + (1.3208163474502) I}, {x -> 0.95853218118673 + (-0.49842777903185) I}, {x -> 0.95853218118673 + (0.49842777903185) I}}	sympy
+## smallest and largest values
+NMinimize[x^2 + 8 Sin[4 x], x]	close {-7.84816004599595, {x -> -0.386656978220123}}	mpmath
+NMinimize[{Exp[x] + y^2, x + y == 2}, {x, y}]	close {3.661965448079897, {x -> 0.8408414953783738, y -> 1.159158504621626}}	mpmath
+NMinimize[{5 a + 8 b, 3 a + 7 b >= 40, a >= 0, b >= 0, Element[a | b, Integers]}, {a, b}]	says 48	python
+FindMinimum[x Cos[x], {x, 3}]	close {-3.288371395590896, {x -> 3.425618459481728}}	mpmath
+FindMaximum[x^2 Exp[-x], {x, 1.5}]	close {0.5413411329464508, {x -> 2}}	mpmath
+FindMinimum[{(x - 1)^2 + 2, x >= 3}, {x, 5}]	close {6, {x -> 3}}	hand
+FindArgMin[(x - 2)^4 + x, {x, 1}]	close(1e-4) {1.370039475052563}	mpmath
+LinearProgramming[{-2, -5}, {{1, 1}, {1, 3}}, {{8, -1}, {15, -1}}]	exact {9/2, 7/2}	hand
+QuadraticOptimization[x^2 + y^2 - 4 x - 6 y, {x + y <= 3}, {x, y}]	close {x -> 1, y -> 2}	hand
+SemidefiniteOptimization[x + y, {VectorGreaterEqual[{{{x, 2}, {2, y}}, 0}, {"SemidefiniteCone", 2}]}, {x, y}]	close(1e-4) {x -> 2, y -> 2}	hand
+ConvexOptimization[Exp[x] + Exp[y], {x + y == 2}, {x, y}]	close(1e-4) {x -> 1, y -> 1}	hand
+knapsack with weights 4, 3, 6, 2, 5, values 12, 9, 15, 7, 11 and capacity 10	says 28	python
+## integrals and sums
+NIntegrate[Sin[x^2], {x, 0, 4}]	close 0.7471338446481147	mpmath
+NIntegrate[Exp[-x] Sqrt[x], {x, 0, Infinity}]	close 0.886226925452758	mpmath
+NIntegrate[Log[x] Sin[x], {x, 0, 1}]	close -0.2398117420005647	mpmath
+NIntegrate[Cos[x y], {x, 0, 1}, {y, 0, 2}]	close 1.605412976802695	mpmath
+NIntegrate[1/(1 + x^2 + y^2), Element[{x, y}, Disk[]]]	close 2.177586090303602	mpmath
+NIntegrate[BesselJ[1, x], {x, 0, 30}]	close 1.08636798358104	mpmath
+NIntegrate[Cos[2000 x] x, {x, 0, 1}]	close 0.0004646778873207933	mpmath
+NIntegrate[Sin[x]/x, {x, 0, Infinity}]	close 1.570796326794897	mpmath
+NIntegrate[1/Sqrt[Abs[x - 1/3]], {x, 0, 1}]	close 2.787693700234704	mpmath
+NSum[1/n^(3/2), {n, 1, Infinity}]	close 2.612375348685488	mpmath
+NSum[1/(n^2 + Sqrt[n]), {n, 1, Infinity}]	close 1.046152528586987	mpmath
+NProduct[1 + 1/n^3, {n, 1, Infinity}]	close 2.42818979209887	mpmath
+NIntegrate[Exp[-x^2], {x, 0, 1}, WorkingPrecision -> 30]	digits 0.746824132812427025399467436132	mpmath
+## differential equations as numbers
+y[2] /. First[NDSolve[{y'[x] == Sin[x y[x]], y[0] == 1}, y, {x, 0, 2}]]	close(1e-5) 1.822412556745445	mpmath
+NDSolveValue[{y''[x] + 0.1 y'[x] + Sin[y[x]] == 0, y[0] == 1, y'[0] == 0}, y[3], {x, 0, 3}]	close(1e-5) -0.8010432217415779	mpmath
+{x[2], y[2]} /. First[NDSolve[{x'[t] == x[t] (2 - y[t]), y'[t] == y[t] (x[t] - 1), x[0] == 1, y[0] == 1}, {x, y}, {t, 0, 2}]]	close(1e-5) {0.8625577094842393, 3.488576768228141}	mpmath
+ParametricNDSolveValue[{y'[x] == -k y[x], y[0] == 3}, y[2], {x, 0, 2}, {k}][0.5]	close(1e-5) 1.103638323514327	mpmath
+y[0.5] /. First[NDSolve[{y''[x] == -Exp[y[x]], y[0] == 0, y[1] == 0}, y, {x, 0, 1}]]	close(1e-5) 0.1405392144004718	mpmath
+y[2] /. First[NDSolve[{y'[t] == -y[t - 1], y[t /; t <= 0] == 1}, y, {t, 0, 2}]]	close(1e-5) -0.5	hand
+y[1.5] /. First[NDSolve[{y''[t] == -10, y[0] == 5, y'[0] == 0, WhenEvent[y[t] == 0, y'[t] -> -0.5 y'[t]]}, y, {t, 0, 1.5}]]	close(1e-5) 1.25	hand
+NDSolveValue[{D[u[x, t], t] == D[u[x, t], x, x], u[x, 0] == Sin[x], u[0, t] == 0, u[Pi, t] == 0}, u[1, 0.5], {x, 0, Pi}, {t, 0, 0.5}]	close(1e-3) 0.5103779515445728	hand
+NDEigenvalues[{-u''[x], DirichletCondition[u[x] == 0, True]}, u[x], {x, 0, Pi}, 3]	says 1.0 & 4.0 & 9.0 || {1, 4, 9}	law
+## data between points
+Interpolation[{{0, 0}, {1, 1}, {2, 8}, {3, 27}}][1.5]	close 3.375	hand
+Interpolation[{{0, 1}, {2, 5}, {4, 3}}, InterpolationOrder -> 1][3]	close 4	hand
+ListInterpolation[{1, 4, 9, 16, 25}][2.5]	close 6.25	hand
+BSplineFunction[{{0, 0}, {1, 3}, {3, 3}, {4, 0}}][0.5]	close {2, 2.25}	hand
+f = Interpolation[{{0, 0}, {1, 1}, {2, 8}, {3, 27}}]; f'[2.]	close 12	hand

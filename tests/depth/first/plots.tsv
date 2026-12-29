@@ -1,0 +1,85 @@
+# Written by scripts/depth/first/plots.py. Frozen: see docs/DEPTH.md.
+## curves
+Plot[x^3 - 3 x, {x, -2, 2}]	drawn picture	hand
+Plot[{Sin[x], Cos[x]}, {x, 0, 6}, PlotLegends -> {"sine", "cosine"}]	drawn sine & cosine	hand
+Plot[x^2, {x, 0, 3}, PlotLabel -> "area", AxesLabel -> {"side", "size"}]	drawn area & side & size	hand
+Plot[x^2, {x, 0, 3}, PlotStyle -> Red]	drawn colour red	hand
+Plot[Sin[x], {x, 0, 6}, ColorFunction -> "Rainbow"]	drawn colour red & colour blue	hand
+Plot[Callout[x^2, "parabola"], {x, 0, 2}]	drawn parabola	hand
+Plot[{x, x^2}, {x, 0, 2}, PlotLabels -> {"line", "curve"}]	drawn line & curve	hand
+Plot[Tan[x], {x, 0, 6}, Exclusions -> None]	drawn picture	hand
+Plot[x, {x, 0, 1}, Ticks -> {{{0, "start"}, {1, "end"}}, Automatic}]	drawn start & end	hand
+Plot[x^2, {x, 0, 3}, Epilog -> {Text["here", {1, 4}]}]	drawn here	hand
+ParametricPlot[{Sin[2 t], Cos[3 t]}, {t, 0, 2 Pi}]	drawn picture	hand
+ParametricPlot[{r Cos[t], r Sin[t]}, {t, 0, Pi/2}, {r, 1, 3}]	drawn picture	hand
+PolarPlot[2 Cos[3 t], {t, 0, Pi}]	drawn picture	hand
+PolarPlot[1 + Sin[t], {t, 0, 2 Pi}, PolarAxes -> True]	drawn picture	hand
+LogPlot[Exp[x] + 1, {x, 0, 8}]	drawn picture	hand
+NumberLinePlot[x^2 < 9 && x > -1, x]	drawn picture	hand
+plot x^2 and 2x + 1 from -2 to 4	drawn picture	hand
+## two letters
+ContourPlot[x^2 + 2 y^2, {x, -2, 2}, {y, -2, 2}]	drawn picture	hand
+ContourPlot[x y, {x, 0, 4}, {y, 0, 4}, Contours -> {2, 6}, ContourLabels -> True]	drawn 2 & 6	hand
+DensityPlot[x y, {x, 0, 1}, {y, 0, 1}, ColorFunction -> "SunsetColors"]	drawn picture	hand
+RegionPlot[x^2 + y^2 < 4 && x + y > 1, {x, -3, 3}, {y, -3, 3}]	drawn picture	hand
+VectorPlot[{y, -x}, {x, -2, 2}, {y, -2, 2}, VectorPoints -> 6]	drawn picture	hand
+StreamPlot[{y, -x - y}, {x, -2, 2}, {y, -2, 2}]	drawn picture	hand
+Plot3D[Sin[x y], {x, 0, 3}, {y, 0, 3}]	drawn picture	hand
+Plot3D[x^2 + y^2, {x, -1, 1}, {y, -1, 1}, ColorFunction -> "Rainbow"]	drawn colour red & colour blue	hand
+Plot3D[x + y, {x, 0, 2}, {y, 0, 2}, RegionFunction -> Function[{x, y, z}, x^2 + y^2 < 2]]	drawn picture	hand
+ContourPlot3D[x^2 + y^2 + z^2 == 4, {x, -2, 2}, {y, -2, 2}, {z, -2, 2}]	drawn picture	hand
+ParametricPlot3D[{Cos[t], Sin[t], t/4}, {t, 0, 12}]	drawn picture	hand
+RevolutionPlot3D[Sqrt[t], {t, 0, 4}]	drawn picture	hand
+## data
+ListPlot[{4, 7, 1, 8}]	drawn picture	hand
+ListPlot[<|"north" -> {1, 3, 2}, "south" -> {2, 2, 4}|>]	drawn north & south	hand
+ListPlot[{2, 5, 3} -> {"ape", "bee", "cow"}]	drawn ape & bee & cow	hand
+ListPlot[{Around[3, 0.5], Around[5, 0.8], Around[4, 0.3]}]	drawn picture	hand
+ListPlot[{Labeled[4, "peak"], 2, 1}]	drawn peak	hand
+ListLinePlot[{1, 4, 2, 6}, InterpolationOrder -> 2]	drawn picture	hand
+BarChart[{3, 6, 2}, ChartLabels -> {"red", "tan", "blue"}]	drawn red & tan & blue	hand
+BarChart[{{2, 5}, {4, 1}}, ChartLabels -> {{"spring", "autumn"}, {"m", "f"}}]	drawn spring & autumn & m & f	hand
+BarChart[{4, 2, 7}, ChartLabels -> {"x1", None, "x3"}]	drawn x1 & x3	hand
+bar chart of apples 5, pears 3, plums 8	drawn apples & pears & plums	hand
+PieChart[{3, 1, 1}, ChartLabels -> {"rent", "food", "rest"}]	drawn rent & food & rest	hand
+PieChart[{1, 2, 3}, SectorOrigin -> {Pi/2, "Clockwise"}]	drawn picture	hand
+Histogram[{1, 2, 2, 3, 3, 3, 4, 7}]	drawn picture	hand
+Histogram[{{1, 2, 2, 3}, {2, 3, 4, 4}}, ChartLegends -> {"men", "women"}]	drawn men & women	hand
+Histogram[{1, 2, 2, 3, 5, 8}, {0, 9, 3}, "Probability"]	drawn picture	hand
+SmoothHistogram[{1, 2, 2, 3, 5}]	drawn picture	hand
+BoxWhiskerChart[{{1, 2, 3, 4, 9}, {2, 4, 5, 6, 7}}, ChartLabels -> {"old", "new"}]	drawn old & new	hand
+BoxWhiskerChart[{1, 2, 3, 4, 19}, "Outliers"]	drawn picture	hand
+BubbleChart[{{1, 2, 3}, {2, 1, 5}}, ChartLabels -> {"Oslo", "Rome"}]	drawn Oslo & Rome	hand
+DateListPlot[{{"2026-01-05", 3}, {"2026-02-09", 6}, {"2026-03-02", 5}}, PlotLabel -> "weight"]	drawn weight	hand
+TimelinePlot[{DateObject[{1903, 12, 17}] -> "flight", DateObject[{1969, 7, 20}] -> "moon"}]	drawn flight & moon	hand
+RadialAxisPlot[{4, 2, 5, 3}, ChartLabels -> {"force", "speed", "skill", "luck"}]	drawn force & speed & skill & luck	hand
+radar chart of force 4, speed 2, skill 5, luck 3	drawn force & speed & skill & luck	hand
+MatrixPlot[{{1, 0, 2}, {3, 1, 0}}]	drawn picture	hand
+ArrayPlot[{{1, 0}, {0, 1}}, ColorRules -> {1 -> Red, 0 -> Blue}, Mesh -> True]	drawn colour red & colour blue	hand
+ListPlot3D[{{1, 2, 1}, {2, 5, 2}, {1, 2, 1}}]	drawn picture	hand
+ListContourPlot[{{1, 2, 3}, {2, 4, 6}, {3, 6, 9}}]	drawn picture	hand
+WordCloud[{"rain", "rain", "sun", "wind", "rain"}]	drawn rain & sun & wind	hand
+AngularGauge[35, {0, 50}]	drawn 50	hand
+PairedBarChart[{1, 2}, {3, 4}]	drawn picture	hand
+SankeyDiagram[{"gas" -> "heat", "gas" -> "loss"}]	drawn gas & heat & loss	hand
+## drawing by hand
+Graphics[{Red, Disk[{0, 0}, 1], Blue, Rectangle[{2, 0}, {3, 1}]}]	drawn colour red & colour blue	hand
+Graphics[{Text[Style["title", 30, Red], {0, 0}]}]	drawn title & colour red	hand
+Graphics[{Green, Annulus[{0, 0}, {1, 2}]}]	drawn colour green	hand
+Graphics[Rotate[Rectangle[], Pi/6]]	drawn picture	hand
+Graphics[{Arrow[{{0, 0}, {2, 1}}], Text["v", {1, 1}]}]	drawn v	hand
+Graphics3D[{Red, Sphere[], Blue, Cuboid[{2, 0, 0}, {3, 1, 1}]}]	drawn colour red & colour blue	hand
+Show[Plot[x, {x, 0, 2}], ListPlot[{{0, 1}, {1, 2}}], PlotLabel -> "both"]	drawn both	hand
+GraphicsRow[{Plot[x, {x, 0, 1}], Plot[x^2, {x, 0, 1}]}]	drawn picture	hand
+Manipulate[Plot[Sin[k x], {x, 0, 6}], {k, 1, 5}]	drawn picture	hand
+## images and sound
+ImageDimensions[Image[{{0, 1, 0}, {1, 0, 1}}]]	value {3, 2}	hand
+ImageDimensions[ImageResize[Image[Table[Mod[i + j, 2], {i, 40}, {j, 60}]], 30]]	value {30, 20}	hand
+ImageData[ColorNegate[Image[{{0, 1}, {0.25, 0.5}}]]]	close {{1, 0}, {0.75, 0.5}}	hand
+Dimensions[ImageData[Image[Table[{1, 0, 0}, {4}, {7}]]]]	value {4, 7, 3}	hand
+Total[Flatten[ImageData[Binarize[Image[{{0.2, 0.8}, {0.6, 0.4}}], 0.5]]]]	value 2	hand
+Max[MorphologicalComponents[Image[{{1, 0, 1}, {1, 0, 0}, {0, 0, 1}}]]]	value 3	hand
+ColorConvert[RGBColor[1, 0, 0], "Hue"]	says Hue[0 || Hue[0, 1, 1]	hand
+mix of red and yellow	says orange	hand
+Spectrogram[Table[Sin[0.3 n^1.2], {n, 0, 2000}]]	drawn picture	hand
+frequency of the note A5	says 880	law

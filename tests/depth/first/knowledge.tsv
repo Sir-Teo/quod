@@ -1,0 +1,44 @@
+# Written by scripts/depth/first/knowledge.py. Frozen: see docs/DEPTH.md.
+## places
+capital of Mongolia	says ulaanbaatar || ulan bator	source
+population of Portugal	says ~10.75 million || ~11.4 million	source
+countries that border Bolivia	says argentina & brazil & chile & paraguay & peru	source
+largest country of Africa by area	says algeria	source
+is Peru larger than Mongolia	says no	source
+five largest countries by area	says russia & canada & china & united states & brazil	source
+height of Kilimanjaro	says ~5895 m	source
+length of the Danube	says ~2850 km	source
+population density of the Netherlands	says ~520	source
+time zone of Nepal	says 5:45	source
+languages of Switzerland	says german & french & italian & romansh	source
+## people and works
+when was Marie Curie born	says 7 November 1867	source
+who painted the night watch	says rembrandt	source
+when was the battle of waterloo	says 18 June 1815 || 1815	source
+who was us president in 1950	says truman	source
+## the sky
+mass of Saturn	says 5.68	source
+moons of Mars	says phobos & deimos	source
+distance to Proxima Centauri	says 4.24 || 4.25	source
+weight of 70 kg on mars	says ~260 N || ~26.6 kg	source
+orbital period of jupiter	says ~11.86 || ~4333	source
+## health, food and home
+bmi 82 kg 1.81 m	says 25.03 || 25.0	python
+calories in 200 g of banana	says ~178	source
+how much paint for 48 m^2 with two coats at 8 m^2 per litre	says 12	hand
+cups of flour in 250 g	says 2	source
+eu shoe size 42 in us men	says 9	source
+maximum heart rate at age 40	says 180	law
+how much paracetamol can I give a child	refuse	law
+how many tiles of 30 x 30 cm for 5.4 m^2	says 60	hand
+decibels of twice the sound power	says 3.01	law
+2026 in binary	says 11111101010	python
+morse code of quod	says --.- ..- --- -..	law
+nato alphabet for KEY	says kilo & echo & yankee	law
+meaning of the word obdurate	says stubborn || stubbornly	source
+contrast of #777777 on white	says 4.48	python
+hex colour of rgb 255 165 0	says #ffa500	python
+checksum of isbn 978-0-306-40615-?	says 7	python
+subnet mask of 10.1.4.0/22	says 255.255.252.0	python
+5 dice with 6 sides, average sum	says 17.5 || 35/2	hand
+chance of 5 heads in a row	says 1/32 || 0.03125 || 3.125 %	hand

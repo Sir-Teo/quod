@@ -1,0 +1,50 @@
+# Written by scripts/depth/first/shapes.py. Frozen: see docs/DEPTH.md.
+## in the plane
+Area[Polygon[{{0, 0}, {5, 0}, {6, 3}, {1, 4}}]]	exact 18	python
+Area[Disk[{0, 0}, r]]	exact Pi*r^2	law
+Area[Ellipsoid[{0, 0}, {3, 5}]]	exact 15*Pi	law
+Perimeter[Triangle[{{0, 0}, {5, 0}, {0, 12}}]]	exact 30	hand
+ArcLength[Circle[{1, 2}, 7]]	exact 14*Pi	law
+EuclideanDistance[{1, -2, 3}, {4, 2, 3}]	exact 5	hand
+RegionCentroid[Triangle[{{0, 0}, {6, 0}, {3, 9}}]]	exact {3, 3}	law
+Area[RegionUnion[Rectangle[{0, 0}, {4, 2}], Rectangle[{3, 1}, {6, 5}]]]	exact 19	hand
+Area[RegionIntersection[Disk[{0, 0}, 2], Disk[{2, 0}, 2]]]	exact -2*3^(1/2) + (8/3)*Pi	sympy
+Area[RegionDifference[Rectangle[{0, 0}, {6, 6}], Disk[{3, 3}, 2]]]	exact 36 - 4*Pi	hand
+Area[ImplicitRegion[x^2/9 + y^2/4 <= 1, {x, y}]]	exact 6*Pi	law
+RegionDistance[Rectangle[{0, 0}, {2, 1}], {5, 5}]	exact 5	hand
+RegionIntersection[Line[{{0, 0}, {4, 4}}], Circle[{0, 0}, 1]]	says Sqrt[2]/2 || 1/Sqrt[2] || 0.7071	hand
+RegionMember[Polygon[{{0, 0}, {4, 0}, {2, 5}}], {2, 3}]	value True	hand
+Sort[ConvexHullMesh[{{0, 0}, {4, 0}, {2, 1}, {4, 3}, {0, 3}}] // MeshCoordinates]	close {{0, 0}, {0, 3}, {4, 0}, {4, 3}}	hand
+Area[ConvexHullRegion[{{0, 0}, {4, 0}, {2, 1}, {4, 3}, {0, 3}}]]	exact 12	hand
+Area[DiscretizeRegion[Disk[]]]	close(1e-2) 3.141592653589793238462643383279502884197	mpmath
+triangle with sides 7, 8 and 9	says 48.19 & 26.83	python
+hypotenuse of a right triangle with legs 20 and 21	says 29	hand
+area of a regular hexagon with side 4	says 41.57 || 24 Sqrt[3]	hand
+angle sum of a 9-gon	says 1260	hand
+circle through (0,0), (6,0) and (0,8)	says 5 & 3, 4 || (x - 3)^2 + (y - 4)^2 = 25 || radius 5	hand
+distance from the point (3, 4) to the line 3x + 4y = 5	says 4	hand
+construct a triangle with sides 5, 6, 7	says picture	hand
+## in space
+Volume[Ball[{0, 0, 0}, r]]	exact (4/3)*Pi*r^3	law
+Volume[Cylinder[{{0, 0, 0}, {0, 0, 6}}, 2]]	exact 24*Pi	law
+Volume[Cone[{{0, 0, 0}, {0, 0, 9}}, 2]]	exact 12*Pi	law
+Volume[Tetrahedron[{{0, 0, 0}, {3, 0, 0}, {0, 4, 0}, {0, 0, 5}}]]	exact 10	hand
+SurfaceArea[Cuboid[{0, 0, 0}, {2, 3, 4}]]	exact 52	hand
+Volume[Ellipsoid[{0, 0, 0}, {1, 2, 3}]]	exact 8*Pi	law
+Volume[RegionIntersection[Ball[{0, 0, 0}, 2], Ball[{2, 0, 0}, 2]]]	exact (10/3)*Pi	law
+PolyhedronData["Icosahedron", "Volume"] // N	close 2.181694990624912	law
+volume of a torus with radii 5 and 2	says 394.8 || 40 Pi^2 || 40 π^2	hand
+how many faces, edges and corners has a truncated cube	says 14 & 36 & 24	law
+angle between the diagonals of a cube	says 70.53	python
+## on the earth
+GeoDistance[{48.2, 16.37}, {41.9, 12.5}]	says 763.4 km	python
+distance from Vienna to Rome	says ~765 km	python
+GeoDestination[GeoPosition[{0, 0}], {111319.49, 90}]	says 1.0 || 1.00 || 1	law
+midpoint between 10 N 20 E and 10 N 40 E	says 30	law
+which is further north, Rome or New York	says rome	source
+map of italy	drawn picture	hand
+GeoListPlot[{{48.2, 16.37}, {41.9, 12.5}}]	drawn picture	hand
+GeoRegionValuePlot[{"Italy" -> 3, "Austria" -> 8}]	drawn picture	hand
+map of europe coloured by population	drawn picture	hand
+GeoGraphics[{GeoPath[{{48.2, 16.37}, {41.9, 12.5}}]}]	drawn picture	hand
+shortest round trip through Vienna, Rome, Paris, Berlin	says vienna & rome & paris & berlin	hand

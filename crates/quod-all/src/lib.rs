@@ -1,6 +1,8 @@
 //! All areas and all doors in one program.
 #![forbid(unsafe_code)]
 pub mod answers;
+#[cfg(not(target_family = "wasm"))]
+pub mod depth;
 pub mod docs;
 pub mod door;
 pub mod everyday;

@@ -1,0 +1,41 @@
+# Written by scripts/depth/first/graphs.py. Frozen: see docs/DEPTH.md.
+## ways
+FindShortestPath[Graph[{1 <-> 2, 1 <-> 3, 3 <-> 2, 2 <-> 4, 3 <-> 4}, EdgeWeight -> {4, 1, 2, 5, 9}], 1, 4]	value {1, 3, 2, 4}	python
+GraphDistance[Graph[{1 <-> 2, 1 <-> 3, 3 <-> 2, 2 <-> 4, 3 <-> 4}, EdgeWeight -> {4, 1, 2, 5, 9}], 1, 4]	value 8	python
+shortest path from A to D with A-B 4, A-C 1, C-B 2, B-D 5, C-D 9	says {A, C, B, D} || A, C, B, D	python
+First[FindShortestTour[{{0, 0}, {4, 0}, {4, 3}, {0, 3}, {2, 5}}]]	close 15.65685424949238	python
+FindShortestTour[{{0, 0}, {1, 0}, {5, 0}, {2, 0}}][[1]]	value 10	hand
+does the complete graph on 5 points have an eulerian cycle	says yes || true || 1, 2, 3	law
+EulerianGraphQ[CompleteGraph[6]]	value False	law
+HamiltonianGraphQ[PetersenGraph[]]	value False	law
+## measures
+VertexDegree[Graph[{1 <-> 2, 1 <-> 3, 1 <-> 4, 3 <-> 4}]]	value {3, 1, 2, 2}	hand
+GraphDiameter[CycleGraph[9]]	value 4	law
+BetweennessCentrality[Graph[{1 <-> 2, 2 <-> 3, 3 <-> 4}]]	value {0, 2, 2, 0} || {1 -> 0, 2 -> 2, 3 -> 2, 4 -> 0}	hand
+Normal[AdjacencyMatrix[Graph[{1 -> 2, 2 -> 3}]]]	value {{0, 1, 0}, {0, 0, 1}, {0, 0, 0}}	hand
+PageRankCentrality[Graph[{1 -> 2, 2 -> 3, 3 -> 1}], 0.85]	close {1/3, 1/3, 1/3} || {1 -> 1/3, 2 -> 1/3, 3 -> 1/3}	law
+VertexConnectivity[CompleteGraph[{3, 4}]]	value 3	law
+GlobalClusteringCoefficient[Graph[{1 <-> 2, 2 <-> 3, 3 <-> 1, 3 <-> 4}]]	value 3/5	hand
+## parts and shapes
+ConnectedComponents[Graph[{1 <-> 2, 3 <-> 4, 4 <-> 5}]]	value {{3, 4, 5}, {1, 2}} || {{1, 2}, {3, 4, 5}}	hand
+IsomorphicGraphQ[CompleteGraph[{2, 2}], CycleGraph[4]]	value True	law
+PlanarGraphQ[CompleteGraph[{3, 3}]]	value False	law
+BipartiteGraphQ[CycleGraph[7]]	value False	law
+length of the minimum spanning tree of A-B 4, A-C 1, C-B 2, B-D 5, C-D 9	says 8	hand
+TopologicalSort[Graph[{"cut" -> "sew", "sew" -> "iron", "cut" -> "iron"}]]	value {"cut", "sew", "iron"}	hand
+chromatic number of the petersen graph	says 3	law
+ChromaticPolynomial[CycleGraph[4], k]	exact (k - 1)^4 + (k - 1)	law
+FindClique[Graph[{1 <-> 2, 2 <-> 3, 1 <-> 3, 3 <-> 4}]]	value {{1, 2, 3}} || {1, 2, 3}	hand
+EdgeCount[NestGraph[{2 #, 2 # + 1} &, 1, 3]]	value 14	hand
+FindMaximumFlow[Graph[{1 -> 2, 1 -> 3, 2 -> 4, 3 -> 4}, EdgeCapacity -> {3, 6, 4, 2}], 1, 4]	value 5	hand
+best way to assign 2 workers to 2 jobs with costs A 4 7, B 3 9	says 10	hand
+maximum matching of a-x, a-y, b-x, c-y	says {{a, y}, {b, x}} || {{a, x}, {c, y}} || {{b, x}, {c, y}}	hand
+## drawings
+Graph[{"in" -> "mix", "mix" -> "out"}, VertexLabels -> "Name"]	drawn in & mix & out	hand
+Graph[{1 <-> 2, 2 <-> 3}, EdgeLabels -> {(1 <-> 2) -> "road"}]	drawn road	hand
+Graph[{1 <-> 2, 2 <-> 3}, VertexStyle -> Red]	drawn colour red	hand
+GraphPlot[{1 -> 2, 2 -> 3, 3 -> 1}]	drawn picture	hand
+GraphPlot[CycleGraph[6], GraphLayout -> "CircularEmbedding"]	drawn picture	hand
+HighlightGraph[CycleGraph[5], {1, 2}]	drawn picture	hand
+TreePlot[{1 -> 2, 1 -> 3, 3 -> 4}]	drawn picture	hand
+LayeredGraphPlot[{1 -> 2, 1 -> 3, 3 -> 4}]	drawn picture	hand

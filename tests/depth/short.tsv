@@ -1,0 +1,8 @@
+# Answers that are true and short of what was asked, read by a person: they count as refused and not as wrong.
+# question, the answer word for word, what is missing. Any other answer to the question is judged anew.
+Solve[4 x + 7 y == 61 && x > 0 && y > 0, {x, y}, Integers]	x = 61/4 - 7*y/4	a line between the unknowns is not the two solutions
+languages of Switzerland	German, French, Italian, and 1 more	one of the four is not named
+simplify kg m/s^2	g*k*m/s^2	the units were read as letters, and nothing was claimed
+CharacterCounts["level"]["e"]	{"e" -> 2, "l" -> 2, "v" -> 1}["e"]	the value is not taken out of the association
+WordCounts["a rose is a rose"]["rose"]	{"a" -> 2, "rose" -> 2, "is" -> 1}["rose"]	the value is not taken out of the association
+ImageData[ColorNegate[Image[{{0, 1}, {0.25, 0.5}}]]]	an array of 2 by 2 numbers (U8)	the numbers are not shown

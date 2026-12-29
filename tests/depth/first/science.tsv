@@ -1,0 +1,95 @@
+# Written by scripts/depth/first/science.py. Frozen: see docs/DEPTH.md.
+## units
+km per mile	says 1.609 km || 1.609	law
+miles per km	says 0.6214 mi || 0.6214 || 0.62137	law
+seconds per day	says 86400	law
+ounces per pound	says 16	law
+convert 72 km/h to m/s	says 20 m/s	hand
+100 psi in bar	says 6.895 bar	law
+8 l/100km in mpg us	says 29.4	python
+45 mpg uk in l/100km	says 6.277	python
+-40 F in C	says -40	hand
+UnitConvert[Quantity[70, "Miles"/"Hours"], "Meters"/"Seconds"]	says 31.2928 || 19558/625	python
+UnitConvert[Quantity[100, "DegreesFahrenheit"], "DegreesCelsius"]	says 37.78 || 340/9	law
+UnitConvert[Quantity[2, "Hours"]]	says 7200	hand
+Quantity[5, "Feet"] + Quantity[7, "Inches"]	says 67 & in || 5.583 & ft || 67/12 & ft || 67/12 & feet	hand
+Quantity[6, "Newtons"]*Quantity[2, "Meters"]	says 12 J || 12 N m || 12 N*m	law
+UnitSimplify[Quantity[20, "Watts"]*Quantity[3, "Seconds"]]	says 60 J || 60 joules	law
+simplify kg m/s^2	says newton || N	law
+what unit is kg/(m s^2)	says pascal || Pa	law
+Sqrt[Quantity[49, "Meters"^2]]	says 7 m || 7 meters	hand
+UnitDimensions[Quantity[1, "Joules"]]	says length & 2 & mass & time & -2	law
+CompatibleUnitQ[Quantity[1, "Pounds"], Quantity[1, "Grams"]]	says true || yes	law
+UnitConvert[Quantity[5000, "Seconds"], MixedUnit[{"Hours", "Minutes", "Seconds"}]]	says 1 h 23 min 20 s || 1 hours & 23 minutes & 20 seconds	hand
+1.75 m in feet and inches	says 5 ft & 8.9	hand
+how many pints are in 3 uk gallons	says 24	law
+is 5 kg more than 10 lb	says yes	law
+## measurements with errors
+Around[4.0, 0.3]*Around[2.5, 0.1]	says 10.0 & 0.85	python
+d = Around[7.0, 0.2]; d - d	says 0 || 0.0	hand
+Around[8.0, 0.6] + Around[3.0, 0.8]	says 11.0 & 1.0	hand
+Around[{4.9, 5.1, 5.3, 4.7}]	says 5.00 & 0.13	python
+(20.0 ± 0.5) / (4.0 ± 0.1)	says 5.00 & 0.18 || 5.0 & 0.18	python
+## motion and forces
+kinetic energy of 1500 kg at 20 m/s	says 300000 J || 300 kJ	hand
+how long does a stone fall from 30 m	says 2.47 s	python
+range of a throw at 25 m/s and 40 degrees	says ~62.8 m	python
+period of a pendulum of 1.5 m	says 2.457 s	python
+force to accelerate 800 kg from 0 to 72 km/h in 10 s	says 1600 N	hand
+FormulaData["KineticEnergy"]	says m v^2/2 || 1/2 m v^2 || (m v^2)/2	law
+formula for the orbital speed	says sqrt || G M/r	law
+pressure at 35 m under water	says ~3.5 bar || ~4.5 bar	law
+euler buckling load of a steel column 4 m long, pinned at both ends, E = 210 GPa, I = 800 cm^4	says 1036.0 kN	python
+roof pitch 30 degrees, half span 5 m, length of the rafter	says 5.774 m	hand
+## heat, light and small things
+density of water at 60 C	says ~983	source
+ideal gas: 2 mol at 300 K in 50 l, pressure	says 99.77 kPa || 99774 || 0.9977 bar || 99.77	python
+wavelength of light with 6e14 Hz	says 499.7 nm || 4.997	law
+energy of a photon of 500 nm in eV	says 2.48 eV	python
+peak wavelength of a black body at 4000 K	says 724.4 nm	python
+half life of caesium-137	says ~30.1	source
+how much of 80 mg of iodine-131 is left after 24 days	says ~10 mg	source
+critical angle from glass 1.5 to air	says 41.81	python
+time dilation at 0.8 c	says 1.667 || 5/3	law
+## substances
+molar mass of Ca(OH)2	says 74.09	source
+balance C3H8 + O2 -> CO2 + H2O	says C3H8 + 5 O2 & 3 CO2 + 4 H2O	hand
+balance MnO4- + Fe2+ + H+ -> Mn2+ + Fe3+ + H2O	says MnO4^- + 5 Fe^2+ + 8 H^+ -> Mn^2+ + 5 Fe^3+ + 4 H2O	hand
+balance Na + Cl2 -> KCl	refuse	law
+Molecule["caffeine"]	says C8H10N4O2	source
+molar mass of ethanol	says 46.07	source
+draw aspirin	drawn picture	hand
+structure of glucose	drawn picture	hand
+boiling point of acetone	says ~56 °C || ~329 K	source
+melting point of naphthalene	says ~80 °C || ~353 K	source
+ph of 0.01 M HCl	says 2.0 || 2	law
+ph of a buffer of 0.1 M acetic acid and 0.2 M acetate with pKa 4.76	says 5.06	python
+how many grams of NaCl for 500 ml of a 0.2 M solution	says 5.844 || 5.84	source
+oxidation state of Cr in K2Cr2O7	says 6	law
+elements that are liquid at room temperature	says bromine & mercury	source
+ElementData["Copper", "AtomicNumber"]	says 29	source
+ElementData["Copper", "MeltingPoint"]	says ~1084.6 || ~1357.8	source
+electron configuration of iron	says 3d6 || 3d^6	source
+translate dna ATGGCTTGGTAA	says MAW || Met-Ala-Trp	python
+reverse complement of GATTACA	says TGTAATC	python
+## circuits
+voltage divider 9 V, 2k and 1k, output	says 3 V	hand
+current through 220 ohm at 5 V	says 22.73 mA || 0.02273 A	hand
+2 ohm in series with 6 ohm parallel to 3 ohm, total	says 4	hand
+time constant of 10 kohm and 47 uF	says 0.47 s || 470 ms	hand
+resonance frequency of 10 mH and 100 nF	says 5033 || 5.033 kHz	python
+colour code of a 4.7 kohm resistor	says yellow & violet & red	law
+impedance of 100 ohm and 0.2 H at 50 Hz	says 118.1	python
+## control and signals
+is s^2 + 4 s + 13 stable	drawn picture	hand
+is s^3 + s^2 + 2 s + 8 stable	says no || unstable || not stable	law
+step response of 9/(s^2 + 3 s + 9), overshoot	says 16.3	python
+gain margin of 4/(s (s + 1) (s + 2))	says 1.5 || 3.522	law
+LQRegulatorGains[StateSpaceModel[{{{0, 1}, {0, 0}}, {{0}, {1}}}], {{{1, 0}, {0, 0}}, {{1}}}]	close {{1, 1.414213562373095}}	law
+ControllableModelQ[StateSpaceModel[{{{1, 0}, {0, 2}}, {{1}, {1}}}]]	value True	law
+OutputResponse[TransferFunctionModel[1/(s + 2), s], UnitStep[t], t]	says 1/2 & E^(-2 t) || (1 - E^(-2 t))/2	law
+butterworth filter of order 2	says s^2 & 1.414 || sqrt(2) s	law
+FindPeaks[{0, 3, 1, 6, 2}]	says {2, 3} & {4, 6}	hand
+Abs[Fourier[{1, 0, -1, 0}, FourierParameters -> {1, -1}]]	exact {0, 2, 0, 2}	hand
+BodePlot[10/(s^2 + 2 s + 10)]	drawn picture	hand
+NyquistPlot[3/(s^3 + 3 s^2 + 3 s + 1)]	drawn picture	hand

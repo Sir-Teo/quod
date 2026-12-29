@@ -182,6 +182,8 @@ The web pages are tested in a real browser. This asks 52 questions on a small li
 sh scripts/build-web.sh && node scripts/check-web.js
 ```
 
+`cargo run -p quod-all -- depth` counts how many tasks of each field are solved, refused and answered wrongly: [how deep Quod goes](docs/DEPTH.md).
+
 `tests/oracle/compare.py` generates random problems and compares the answers with SymPy. SymPy is used only for testing:
 
 ```bash

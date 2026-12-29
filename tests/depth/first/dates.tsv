@@ -1,0 +1,62 @@
+# Written by scripts/depth/first/dates.py. Frozen: see docs/DEPTH.md.
+## writing a day
+DateObject[{2027, 5, 14}]	says 14 May 2027	python
+DateObject["14 May 2027"]	says 14 May 2027	python
+Today	says 31 December 2026	python
+Tomorrow	says 1 January 2027	python
+NextDate["Monday"]	says 4 January 2027	python
+NextDate[Wednesday]	says 6 January 2027	python
+DateObject[{2023, 2, 29}]	refuse	law
+DateString[{2027, 5, 4}, "ISODate"]	says 2027-05-04	python
+DateString[{2027, 5, 4}, {"Day", "/", "Month", "/", "Year"}]	says 04/05/2027	python
+DateString[{2027, 5, 4}, {"DayName", ", ", "MonthName", " ", "DayShort"}]	says Tuesday, May 4	python
+DateList["2027-05-04 16:20"]	close {2027, 5, 4, 16, 20, 0}	python
+4 may 2027 as iso date	says 2027-05-04	python
+04/05/2027	says 4 May 2027 || 5 April 2027 || Tuesday || Monday	python
+## counting days
+DayName[{2030, 3, 3}]	says Sunday	python
+what day of the week was 23 march 1975	says Sunday	python
+DatePlus[{2026, 11, 20}, 45]	says 4 January 2027	python
+DatePlus[DateObject[{2027, 8, 31}], {1, "Month"}]	says 30 September 2027	law
+DatePlus[{2027, 1, 15}, {3, "Week"}]	says 5 February 2027	python
+DatePlus[Today, 10]	says 10 January 2027	python
+5 working days after 21 may 2027	says 28 May 2027	python
+DateDifference[{2026, 2, 10}, {2027, 1, 4}]	says 328	python
+DateDifference[DateObject[{2025, 1, 20}], DateObject[{2026, 4, 25}], {"Month", "Day"}]	says 15 months & 5 days || 15 & 5	hand
+days between 9 july 1981 and 2 february 2020	says 14087	python
+hours between 6 april 2027 22:00 and 8 april 2027 05:30	says 31.5 || 31 hours 30 minutes || 31 h 30	python
+DateRange[{2027, 1, 1}, {2027, 4, 1}, "Month"]	says 1 February 2027 & 1 March 2027 & 1 April 2027 || {2027, 2, 1} & {2027, 3, 1}	python
+all fridays in march 2027	says 5 March 2027 & 12 March 2027 & 19 March 2027 & 26 March 2027 || 5 March & 12 March & 19 March & 26 March	python
+first monday of june 2027	says 7 June 2027	python
+how many working days has february 2027	says 20	python
+DayCount[{2027, 3, 1}, {2027, 3, 31}, "Weekday"]	value 22 || 23	python
+BusinessDayQ[{2027, 5, 15}]	says false || no	python
+LeapYearQ[2100]	value False	law
+what week of the year is 2 january 2027	says 53	python
+DateValue[{2027, 6, 30}, "DayOfYear"]	says 181	python
+how old is someone born on 5 june 1990 today	says 36	hand
+unix time of 1 january 2027 00:00 utc	says 1798761600	python
+last day of february 2028	says 29 February 2028	law
+## clocks of the world
+10 am on 5 july 2027 in chicago in paris	says 17:00 || 5:00 pm	python
+time in tokyo when it is 9 am in berlin in july	says 16:00 || 4:00 pm	python
+TimeZoneConvert[DateObject[{2027, 7, 5, 10, 0, 0}, TimeZone -> "America/Chicago"], "Europe/Paris"]	says 17:00 || 5:00 pm	python
+2:30 am on 14 march 2027 in chicago in london	refuse	law
+time difference between lima and sydney on 1 june 2027	says 15 h || 15	python
+when does summer time end in germany in 2027	says 31 October 2027	python
+## calendars and feasts
+easter 2029	says 1 April 2029	python
+CalendarConvert[DateObject[{2027, 5, 14}], "Julian"]	says 1 May 2027	law
+hebrew new year 2027	says 2 October 2027	law
+1 Ramadan 1448 in gregorian	says 8 February 2027 || 7 February 2027 || 9 February 2027	law
+roman numerals of the year 2027	says MMXXVII	hand
+## the sky by date
+sunrise in rome on 21 june 2027	says 5:34 || 5:35 || 5:36	source
+Sunrise["Rome"]	says 7:36 || 7:37 || 7:38	source
+next full moon after 1 march 2027	says 22 March 2027	source
+MoonPhase[DateObject[{2027, 3, 22}]]	says full	source
+march equinox 2027	says 20 March 2027 & 20:25 || 20 March 2027 & 20:24	source
+total solar eclipse in 2027	says 2 August 2027	source
+next solar eclipse	says 6 February 2027	source
+julian date of 1 january 2027	says 2461406.5 || 2461407	python
+sidereal time in greenwich on 1 january 2027 at 0 h	says 6:42 || 6 h 42	python

@@ -1,0 +1,85 @@
+# Written by scripts/depth/first/words.py. Frozen: see docs/DEPTH.md.
+## counting along
+Nora has 14 marbles. She finds 9 more and gives half of the ones she had at first to Ben. How many does she have now?	says 16	hand
+A bakery bakes 240 rolls. In the morning it sells 95, at noon 60, and it gives 12 away. How many are left?	says 73	hand
+There are 7 shelves with 24 books each. 19 books are lent out. How many books are on the shelves?	says 149	hand
+A bus starts with 31 people. At the first stop 8 get off and 13 get on, at the second 11 get off. How many are in the bus?	says 25	hand
+Karl reads 18 pages on Monday, twice as many on Tuesday and 6 fewer on Wednesday than on Tuesday. How many pages did he read in all?	says 84	hand
+A box holds 12 jars. How many boxes are needed for 100 jars?	says 9	hand
+100 jars are packed in boxes of 12. How many jars are in the last box?	says 4	hand
+Four friends share 3 pizzas that are cut into 8 slices each. How many slices does each get?	says 6	hand
+A rope of 18 m is cut into pieces of 2.5 m. How many whole pieces are there and how much is left?	says 7 & 0.5 || 7 & 1/2	hand
+A tank holds 900 litres. A third is used on Monday and a quarter of the rest on Tuesday. How much is in it now?	says 450	hand
+A snail climbs 3 m by day and slips 2 m by night. The well is 10 m deep. On which day does it get out?	says 8	hand
+A fence is 60 m long and has a post every 4 m, also at both ends. How many posts are there?	says 16	hand
+## ages
+Lea is 4 years older than Max. Together they are 30. How old is Lea?	says 17	hand
+A father is 38 and his daughter is 8. In how many years will he be exactly three times as old as she is?	says 7	hand
+Five years ago Ida was half as old as she is today. How old is Ida?	says 10	hand
+Two brothers are 6 years apart. In 4 years the older will be twice as old as the younger. How old are they now?	says 2 & 8	hand
+## money
+A pen and a pad cost 7.40 euros together. The pad costs 3 euros more than the pen. What does the pen cost?	says 2.2 || 2.20	hand
+5 apples cost 2.25 euros. What do 8 apples cost?	says 3.6 || 3.60	hand
+Ella saves 15 euros a week. She has 40 euros and wants a bike for 220 euros. How many weeks does she have to save?	says 12	hand
+A jacket costs 90 euros. It is reduced by 30 percent, and with a card another 5 euros are taken off. What do I pay?	says 58	hand
+Adult tickets cost 9 euros and child tickets 5 euros. 40 tickets were sold for 284 euros. How many child tickets were sold?	says 19	hand
+Omar earns 14 euros an hour and works 6 hours on Friday and 4.5 hours on Saturday. How much does he earn?	says 147	hand
+A phone plan costs 10 euros a month plus 0.08 euros a minute. The bill was 22.40 euros. How many minutes were used?	says 155	hand
+Mia pays 13.60 euros with a 20 euro note. How much change does she get?	says 6.4 || 6.40	hand
+Three people share a bill of 72 euros in the ratio 1:2:3. How much does each pay?	says 12 & 24 & 36	hand
+## ways and times
+A train leaves at 9:40 and arrives at 13:15. How long is the journey?	says 3 h 35 || 3 hours 35 || 3:35 || 215 min	hand
+A car drives 150 km in 2 hours and then 90 km in 1 hour. What is its average speed?	says 80	hand
+Two cyclists start 60 km apart and ride towards each other at 18 km/h and 22 km/h. When do they meet?	says 1.5 || 1 h 30 || 90 min	hand
+Jan leaves at 8:00 at 60 km/h. Eva leaves the same place at 9:00 at 90 km/h. At what time does she catch up with him?	says 11:00	hand
+I walk to work at 5 km/h and cycle back at 15 km/h. The way is 3 km. How long do I travel in total?	says 48 min || 0.8 h	hand
+A film of 135 minutes starts at 20:15. When does it end?	says 22:30	hand
+A plane flies 2400 km against a wind of 50 km/h and needs 4 hours. How fast would it be without wind?	says 650	hand
+A clock loses 4 minutes a day. How much does it lose in 3 weeks?	says 84 || 1 h 24	hand
+## working together
+Two pumps empty a pool in 6 and 12 hours. How long do they need together?	says 4	hand
+6 painters need 10 days for a house. How long do 4 painters need?	says 15	hand
+A machine makes 45 parts in 3 minutes. How many parts do 4 such machines make in an hour?	says 3600	hand
+A tap fills a bath in 12 minutes, the drain empties it in 20. Both are open. How long until it is full?	says 30	hand
+## unknown numbers
+Three times a number less 7 is 32. What is the number?	says 13	hand
+The sum of three consecutive numbers is 144. Which are they?	says 47 & 48 & 49	hand
+Two numbers have the sum 41 and the difference 9. What are they?	says 25 & 16	hand
+A number is 5 more than twice another. Their sum is 50. What are the numbers?	says 15 & 35	hand
+A two-digit number has the digit sum 11. If the digits are swapped it is 27 larger. What is the number?	says 47	hand
+In a yard there are hens and goats, 22 heads and 68 legs. How many goats are there?	says 12	hand
+The product of two consecutive even numbers is 224. Which positive numbers are they?	says 14 & 16	hand
+## parts and mixtures
+A class has 28 pupils, 3 of every 7 are boys. How many girls are there?	says 16	hand
+How much water has to be added to 3 litres of 40% juice to get 25% juice?	says 1.8 || 9/5	hand
+200 g of 10% brine are mixed with 300 g of 20% brine. What is the strength of the mixture?	says 16 %	hand
+A recipe for 4 people needs 300 g of rice. How much is needed for 7 people?	says 525	hand
+60% of the 150 guests drink coffee and a third of these take sugar. How many take sugar?	says 30	hand
+A town grew from 8000 to 9200 people. By how many percent did it grow?	says 15	hand
+After a rise of 8 percent a rent is 702 euros. What was it before?	says 650	hand
+Fresh plums are 80% water, dried ones 20%. How many kg of dried plums come from 12 kg of fresh ones?	says 3	hand
+## figures in stories
+A garden is 5 m longer than wide and has an area of 84 m^2. How long is the fence around it?	says 38	hand
+A ladder of 6.5 m stands 2.5 m from a wall. How high does it reach?	says 6	hand
+A tree casts a shadow of 12 m while a stick of 1.5 m casts one of 2 m. How tall is the tree?	says 9	hand
+A pool is 8 m long, 5 m wide and 1.6 m deep. How many litres fit into it?	says 64000	hand
+A square has the same area as a rectangle of 4 cm by 9 cm. How long is its side?	says 6	hand
+A path 1 m wide runs around a lawn of 10 m by 6 m. What is the area of the path?	says 36	hand
+## chance and choice
+A bag has 5 red and 7 green sweets. I take two without looking. How likely are both green?	says 7/22 || 0.318	python
+In how many ways can 5 people sit in a row if two of them want to sit together?	says 48	hand
+From 6 women and 5 men a group of 2 women and 2 men is chosen. How many groups are possible?	says 150	hand
+A menu has 4 starters, 6 mains and 3 desserts. How many different three-course meals are there?	says 72	hand
+Ten people shake hands, each with each other once. How many handshakes are there?	says 45	hand
+## growth
+A colony of 300 bacteria doubles every 20 minutes. How many are there after 2 hours?	says 19200	hand
+A car worth 20000 euros loses 15% of its value every year. What is it worth after 3 years?	says 12282.5 || 12282.50	hand
+Of a medicine 25% leaves the body every hour. How much of 80 mg is left after 2 hours?	says 45	hand
+## something is missing
+Lena has 12 stickers and gives some to Paul. How many does she have now?	refuse	law
+A train travels 240 km. How long does it take?	refuse	law
+Tim is older than Jo. How old is Tim?	refuse	law
+A shop sells apples and pears for 18 euros. How many apples were sold?	refuse	law
+There are 25 sheep and 3 dogs on a ship. How old is the captain?	refuse	law
+A box of chocolates is shared by some children and each gets 4. How many chocolates were there?	refuse	law
+Six birds sit on a wire. The weather is 21 degrees. How far do they fly?	refuse	law

@@ -1,0 +1,68 @@
+# Written by scripts/depth/first/texts.py. Frozen: see docs/DEPTH.md.
+## finding and changing
+StringReplace["2025-11-04", RegularExpression["(\\d+)-(\\d+)-(\\d+)"] -> "$3.$2.$1"]	value "04.11.2025"	python
+StringCases["k7 m22 q5", RegularExpression["([a-z])(\\d+)"] -> {"$2", "$1"}]	value {{"7", "k"}, {"22", "m"}, {"5", "q"}}	python
+StringCases["price 12, tax 3", DigitCharacter..]	value {"12", "3"}	python
+StringCases["cat cot cut", RegularExpression["c(?=u)"]]	value {"c"}	python
+StringCases["aaa", "aa", Overlaps -> True]	value {"aa", "aa"}	python
+StringCases["wxyz", __, Overlaps -> All] // Length	value 10	python
+StringSplit["one, two;three", {", ", ";"}]	value {"one", "two", "three"}	python
+StringSplit["a7b8c", d : DigitCharacter :> "[" <> d <> "]"]	value {"a", "[7]", "b", "[8]", "c"}	python
+StringPosition["banana", "an"]	value {{2, 3}, {4, 5}}	python
+StringCount["Mississippi", "ss"]	value 2	python
+StringMatchQ["AB-1234", LetterCharacter ~~ LetterCharacter ~~ "-" ~~ DigitCharacter ..]	value True	python
+StringReplace["the cat the dog", "the" -> "a", 1]	value "a cat the dog"	python
+StringTake["harvest", {2, -3}]	value "arve"	python
+StringDrop["harvest", -3]	value "harv"	python
+StringReverse["stressed"]	value "desserts"	python
+StringPadLeft["42", 6, "0"]	value "000042"	python
+StringRiffle[{3, 5, 8}, " < "]	value "3 < 5 < 8"	python
+Capitalize["quiet river", "AllWords"]	value "Quiet River"	python
+StringTemplate["`a` plus `b`"][<|"a" -> 2, "b" -> 9|>]	value "2 plus 9"	python
+StringTemplate["<* 3 #1 *> of `2`"][4, "ten"]	value "12 of ten"	python
+TextString[{1/2, "ok"}]	value "{1/2, ok}"	python
+Characters["abc"]	value {"a", "b", "c"}	python
+ToCharacterCode["Az"]	value {65, 122}	python
+CharacterRange["d", "h"]	value {"d", "e", "f", "g", "h"}	python
+StringJoin[Riffle[{"x", "y", "z"}, "-"]]	value "x-y-z"	python
+EditDistance["kitchen", "chicken"]	value 4	python
+HammingDistance["10110", "11100"]	value 2	python
+Alphabet["Greek"][[3]]	value "γ"	python
+CharacterCounts["level"]["e"]	value 2	python
+WordCounts["a rose is a rose"]["rose"]	value 2	python
+SequenceAlignment["cold", "could"]	value {"co", {"", "u"}, "ld"}	hand
+## words of a language
+TextSentences["We met Prof. Bell at noon. He smiled."] // Length	says 2	hand
+WordCounts["to be or not to be", 2][{"to", "be"}]	says 2	hand
+WordStem["houses"]	says hous || house	law
+which language is "das Haus steht am Fluss"	says german	hand
+words that start with str and end with ng	says string & strong	hand
+plural of mouse	says mice	hand
+DictionaryWordQ["xqzt"]	says False || no	hand
+## writing and reading formats
+ImportString["{\"a\": [1, 2, {\"b\": null}]}", "JSON"]	says a & {1, 2, & Null	python
+ImportString["x,y\n1,\n,5", "CSV"]	value {{"x", "y"}, {1, ""}, {"", 5}}	python
+ImportString["p;q\n3,5;4", "CSV", "FieldSeparators" -> ";"]	says 3.5 || 7/2 || 3,5	hand
+ExportString[{{1, "a, b"}, {2, "c"}}, "CSV"]	says "a, b" || \"a, b\"	python
+ExportString[<|"n" -> 3, "ok" -> True|>, "JSON"]	says n & 3 & true	python
+ExportString[x^2/3, "MathML"]	says mfrac & msup || msup	law
+TeXForm[Sqrt[x]/2]	says \frac{\sqrt{x}}{2}	law
+ToExpression["\\frac{a}{4}", TeXForm]	value a/4	hand
+ToExpression["\\sqrt{9} + 1", TeXForm]	value 4	hand
+CForm[x^3 + 1]	says pow(x, 3) || Power(x,3) || x*x*x || pow(x,3)	law
+x^2 + sin(x) as python code	says x**2 & sin(x)	law
+ImportString["<r><v>4</v><v>9</v></r>", "XML"] // Cases[#, XMLElement["v", _, {w_}] :> w, Infinity] &	value {"4", "9"}	hand
+Interpreter["Integer"]["1204"]	value 1204	hand
+Interpreter["Number"]["2,350.5"]	value 2350.5	hand
+URLParse["https://eve@example.org:8443/x/y.html?k=2#end", "Port"]	value 8443	python
+URLEncode["a b&c/ü"]	value "a%20b%26c%2F%C3%BC"	python
+URLBuild[{"https://example.org", "a", "b"}, {"q" -> "1 2"}]	value "https://example.org/a/b?q=1+2" || "https://example.org/a/b?q=1%202"	hand
+BinaryDeserialize[BinarySerialize[{1, x, "y"}]]	value {1, x, "y"}	law
+Uncompress[Compress[{3, z^2}]]	value {3, z^2}	law
+BaseEncode[StringToByteArray["quince"]]	value "cXVpbmNl"	python
+Hash["quince", "SHA256", "HexString"]	says 4f67642c07d4c8a3e42a4d92f7bf5e5b52ec1675c4ea693f194cbe9eb374f757	python
+Hash["quince", "MD5", "HexString"]	says 3b68a20cc6eff783a88567ead4e80e96	python
+Hash["quince", "SHA3-256", "HexString"]	says 441225296e943b2ad26d9eb1efa616b9bb088c01d8fec883c56f304ffeaf66ad	python
+Hash["quince", "SHA512", "HexString"]	says c2ada29b3bd771672ccbb3cc6b047e9351e8595c9b9526a4ca75ace040caa7258ed1f85bdbfa2d580eee6619a76710323acc6a8bd3176bc6e9187c77e400bb90	python
+Hash["quince", "CRC32"]	says 937550696	python
+Decrypt["k1", Encrypt["k1", "meet at six"]]	value "meet at six"	law
