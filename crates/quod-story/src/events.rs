@@ -378,6 +378,7 @@ impl Reader<'_> {
         if !v.is_empty() && quiet(&doers) { return open(format!("how much was \"{}\" by each of them was not said", c.verb)) }
         if v.is_empty() && !time { if let Some(x) = self.made(who, q, &f.event)? { return self.equal(&q.v, &x) } }
         if !v.is_empty() && !time {
+            if v.len() > 1 { self.one_place(&t.tags)? }
             let s = self.sum(&v)?;
             self.w.note(format!("the question: how much was \"{}\"{}", c.verb, if v.len() > 1 { ", all together" } else { "" }));
             return self.equal(&q.v, &s);

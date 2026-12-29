@@ -96,6 +96,14 @@ pub fn asks(n: &Np) -> bool {
 pub fn bare(n: &Np) -> bool {
     n.amt == Amt::Ask && n.noun.is_empty() && n.more == 0
 }
+/// The places and persons to whom, from whom or where something goes on
+fn where_told(c: &Clause) -> Vec<String> {
+    fn of(p: &Pp, v: &mut Vec<String>) { if ["in", "on", "at", "to", "from", "into", "by", "near"].contains(&p.prep.as_str()) && p.np.amt == Amt::No && !(p.np.noun.is_empty() && p.np.name.is_empty()) { v.push(if p.np.noun.is_empty() { p.np.name.clone() } else { p.np.noun.clone() }) } }
+    let mut v = vec![];
+    for p in &c.pps { of(p, &mut v) }
+    for n in c.objs.iter().chain(&c.subj).flat_map(|n| n.and.iter().chain([n])) { for p in &n.post { of(p, &mut v) } }
+    v
+}
 impl Reader<'_> {
     pub fn says(&self, w: &str, m: &str) -> bool {
         self.b.sense(w, "adv").is_some_and(|s| s.has(m))
@@ -169,10 +177,20 @@ impl Reader<'_> {
         *pps = rest;
         Ok(t)
     }
+    /// "How many did she buy at the shop", when others were bought at the market: only a part is asked
+    pub fn one_place(&self, heeded: &[String]) -> R<()> {
+        let when = |x: &str| self.b.flag(x, "when");
+        for x in where_told(self.c) {
+            if !when(&x) && self.w.places.contains(&x) && self.w.places.iter().any(|y| *y != x && !when(y)) && !(heeded.contains(&x) && self.w.flows.iter().any(|f| f.tags.contains(&x))) { return no(format!("what belongs only to \"{x}\" was not understood")) }
+        }
+        Ok(())
+    }
     /// What no slot took can only be a place or a purpose without a number
     pub fn silent(&mut self, pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
         for p in pps.drain(..) {
             let n = &p.np;
+            // "How much does Paul weigh with his bag"
+            if self.w.asking && p.prep == "with" && !n.noun.is_empty() && self.w.lines.iter().any(|l| matches!(&l.key, crate::world::Key::Attr { of, .. } if self.w.ents[*of].noun == n.noun)) { return no(format!("what \"with {}\" adds was not understood", n.noun)) }
             let number = n.amt != Amt::No || n.nth.is_some() && (n.noun.is_empty() || self.w.asking) || n.noun == "first" || n.size.is_some() || n.per != Per::No || !n.rel.is_empty() || !n.and.is_empty() || n.det == "each" || n.other || n.of.as_ref().is_some_and(|o| o.amt != Amt::No) || !n.post.is_empty();
             if number || ["than", "without", "of", "off", "per", "plus", "including", "worth", "until", "till"].contains(&p.prep.as_str()) {
                 return no(format!("what \"{} {}\" does here was not understood", p.prep, if n.noun.is_empty() { &n.pron } else { &n.noun }));
@@ -216,7 +234,13 @@ impl Reader<'_> {
         let c = self.c;
         self.w.past = c.tense == Tense::Past;
         for u in units_in(c) { if !self.w.units.contains(&u) { self.w.units.push(u) } }
+        // "a blue pen costs 3 euros" speaks of no "pen costs"
+        if c.objs.iter().chain(&c.subj).flat_map(|n| n.and.iter().chain([n])).any(|n| n.det == "a" && n.many && n.amt == Amt::No && self.b.flag(&n.noun, "total")) { return no("what this amount is for was not understood") }
+        // "4 birds in the park and 7 birds at the lake": the lake is no place of the first four
+        let at = |p: &Pp| ["in", "on", "at", "to", "from", "into"].contains(&p.prep.as_str()) && p.np.amt == Amt::No && !self.b.flag(&p.np.noun, "when");
+        if c.pps.iter().any(at) && c.objs.iter().any(|n| n.and.len() > 1 && n.and[..n.and.len() - 1].iter().any(|x| x.post.iter().any(at)) && !n.and.last().unwrap().post.iter().any(at)) { return no("which of them are where was not understood") }
         let mut pps = c.pps.clone();
+        if !self.w.asking { let v = where_told(c); self.w.places.extend(v) }
         let old = self.w.shift.take();
         let mut t = self.when(&mut pps)?;
         // "In 3 years he will be 12 and she will be 9": it holds for the sentence, and for "then"
@@ -268,7 +292,7 @@ impl Reader<'_> {
         if c.wh != Wh::No && c.objs.iter().chain(&c.subj).any(|n| asks(n) && n.marks.iter().any(|m| ["full", "whole", "complete"].contains(&m.as_str()))) { self.w.down = true }
         if c.wh != Wh::No {
             self.w.up |= c.modal == "must" || ["need", "buy", "order"].contains(&c.verb.as_str()) && c.modal != "can";
-            self.w.asked_now |= t.now;
+            self.w.asked_now |= t.now || t.left;
             self.w.down |= c.modal == "can" || c.modal == "could" || t.full;
         }
         self.w.down |= t.full;

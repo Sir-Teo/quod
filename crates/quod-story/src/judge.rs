@@ -84,8 +84,19 @@ fn stray(w: &World, p: &Poly, used: &[(Kind, Vec<usize>, String)], used_vars: &[
     // "12 of the 30 pupils": who asks for the 12 needs no 30; and of a film that ends at 8 how long it lasts is one more thing
     if w.parts.iter().any(|x| p.vars().iter().any(|v| x.all.p.vars().contains(v)) && x.val.p.vars().iter().any(|v| used_vars.contains(v))) { return false }
     if !all.is_empty() && all.iter().all(|x| x.2 == "last") && used.iter().any(|u| u.2 == "last") && w.asks.iter().all(|a| a.form == Form::Clock || w.spans.iter().any(|s| s.dur.as_ref() == Some(&a.val))) { return false }
+    // "45 rooms are taken. 5 guests leave": and some rooms with them
+    if w.parts.iter().any(|x| x.all.p.vars().iter().chain(&x.val.p.vars()).any(|v| used_vars.contains(v))) && all.iter().any(|x| b.person(&x.0.noun) && w.flows.iter().any(|f| f.verb == x.2 && ["leave", "arrive", "lose", "gain", "move"].contains(&f.event.as_str()))) { return true }
     let marked = |x: &(Kind, Vec<usize>, String)| !x.0.marks.is_empty() && used.iter().all(|u| !near(&u.0.noun, &x.0.noun) || !u.0.marks.is_empty() && u.0.marks != x.0.marks);
-    let other = |x: &(Kind, Vec<usize>, String)| !who.is_empty() && !x.1.is_empty() && !x.1.iter().any(|i| who.contains(i));
+    // What somebody buys may well be for the hall that is asked about; what another person buys is his
+    // (and what a shop sells may be the baker's); but who has read 60 pages takes none from the book
+    let moves = |f: &crate::world::Flow| f.event != "need" && (f.event != "do" || w.asked_now);
+    let person = |v: &[usize]| v.iter().all(|i| w.ents[*i].person);
+    let place = !who.is_empty() && all.iter().any(|x| w.flows.iter().any(|f| f.verb == x.2 && f.who == x.1 && moves(f) && !(person(who) && person(&f.who) && !f.who.is_empty())));
+    // What is poured into another bowl can come out of this bottle
+    let place = place || w.asked_now && !person(who) && w.lines.iter().any(|l| l.changed && matches!(&l.key, Key::Stock { who: Some(h), .. } if !who.contains(h)) && l.lv.iter().any(|x| x.p.vars().iter().any(|v| p.vars().contains(v))));
+    // Her brother sells 4 sheep: hers or his was not said
+    let place = place || all.iter().any(|x| x.1.iter().any(|i| w.ents[*i].owner.is_some_and(|o| who.contains(&o))) && w.flows.iter().any(|f| f.verb == x.2 && f.who == x.1 && ["sell", "lose", "use"].contains(&f.event.as_str())));
+    let other = |x: &(Kind, Vec<usize>, String)| !who.is_empty() && !x.1.is_empty() && !x.1.iter().any(|i| who.contains(i)) && !place;
     let event = |x: &(Kind, Vec<usize>, String)| !state && !x.2.is_empty() && x.2 != "rate" && x.2 != *verb && used.iter().all(|u| u.2 != x.2) && w.flows.iter().any(|f| f.verb == *verb);
     // What was there before is no part of "how many did he sell"
     let before = |x: &(Kind, Vec<usize>, String)| !state && x.2.is_empty() && used.iter().any(|u| !u.2.is_empty() && u.2 != "rate" && u.2 != "price" && near(&u.0.noun, &x.0.noun));

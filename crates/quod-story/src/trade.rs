@@ -265,6 +265,7 @@ impl Reader<'_> {
         if let Some(b) = self.w.bill.clone() { if !v.is_empty() { return no("a bill and what is bought together were not understood") } v.push(b) }
         if v.is_empty() && !self.w.extra.is_empty() { if let [i] = self.prices()[..] { v.push(self.level(i, false)) } }
         if v.is_empty() { return open("what has to be paid was not said") }
+        if v.len() > 1 && self.w.asking { self.one_place(&[])? }
         let v = self.sum(&v)?;
         Ok(self.with_extra(v))
     }
@@ -734,7 +735,7 @@ impl Reader<'_> {
         Ok(())
     }
     // ---------------------------------------------------------------- cutting
-    fn lengths(&self) -> Vec<usize> {
+    pub fn lengths(&self) -> Vec<usize> {
         (0..self.w.lines.len()).filter(|i| matches!(&self.w.lines[*i].key, Key::Attr { what, .. } if what == "length")).collect()
     }
     /// The length of something that is cut

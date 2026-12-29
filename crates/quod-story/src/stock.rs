@@ -164,6 +164,8 @@ impl Reader<'_> {
             return self.equal(&s, &q.v);
         }
         let one = who.first().copied();
+        // "How many cups are in the kitchen": the question is about the kitchen
+        if let (true, true, Some(w)) = (ask, self.subject.is_empty(), one) { self.subject = vec![w] }
         let mut line = self.stock(one, &q.kind, &d)?;
         // "How many litres of the drink are there", after syrup and water were mixed
         if let (None, true, [a, b], true) = (line, ask && !t.left && !t.first, self.w.blend.clone().as_slice(), ["mix", "mixture", "drink", "juice", "paint", "liquid", "drinks", "squash", "cocktail", "solution", "dough", "punch"].contains(&q.kind.noun.as_str())) {
@@ -198,7 +200,7 @@ impl Reader<'_> {
                 line = match all.as_slice() { [] => None, [i] => Some(*i), _ => {
                     // Red and blue ones on the same table are all counted; those of two owners can be meant one by one
                     let owner = |i: &usize| match &self.w.lines[*i].key { Key::Stock { who, .. } => *who, _ => None };
-                    let k = if (t.left || t.first) && all.iter().any(|i| owner(i) != owner(&all[0])) { self.pick(all.len() + 1) } else { 0 };
+                    let k = if (t.left || t.first) && all.iter().any(|i| owner(i) != owner(&all[0])) && all.iter().any(|i| owner(i).is_none_or(|o| self.w.ents[o].person)) { self.pick(all.len() + 1) } else { 0 };
                     Some(if k > 0 { all[k - 1] } else { self.sum_all(&all, &q.kind)? })
                 } };
             }
@@ -439,6 +441,19 @@ impl Reader<'_> {
             // "There is a discount of 25 percent"
             if let (true, Some(Amt::Part(r))) = (self.b.flag(&o.noun, "cut") && o.det == "a" && !asks(&o), o.of.as_ref().map(|x| x.amt.clone())) { return self.cheaper(None, &Np { amt: Amt::Part(r), known: true, ..Np::default() }, false, pps, t) }
             if matches!(o.amt, Amt::Part(_)) && self.b.flag(&o.noun, "cut") { return self.cheaper(None, &o, false, pps, t) }
+            // "There are 14 cups in the kitchen and 6 cups in the hall": each in its own place
+            let mut o = o;
+            let place = |n: &Np| match n.post.as_slice() { [p] => ["in", "on", "at", "under", "inside"].contains(&p.prep.as_str()) && !number_in(&p.np) && !["each", "every"].contains(&p.np.det.as_str()), _ => false };
+            let near = pps.iter().any(|p| ["in", "on", "at", "under", "inside"].contains(&p.prep.as_str()));
+            if o.and.len() > 1 && o.and.iter().any(place) && !asks(&o) {
+                let last = o.and.len() - 1;
+                if near && o.and[..last].iter().any(place) { return no("which of them are where was not understood") }
+                if o.and.iter().all(place) {
+                    for mut n in std::mem::take(&mut o.and) { let p = n.post.remove(0).np; self.exist(Some(p), n, pps, t)? }
+                    return Ok(());
+                }
+            }
+            if !near && place(&o) && o.and.is_empty() && !asks(&o) { let p = o.post.remove(0); pps.push(p) }
             let Some(p) = Self::take(pps, "in on at under inside") else { return self.exist(None, o, pps, t) };
             if p.det == "each" || p.det == "every" || p.amt != Amt::No || p.det == "a" && asks(&o) { return self.in_each(Some(&o), &p, pps, t) }
             return self.exist(Some(p), o, pps, t);
@@ -648,6 +663,13 @@ impl Reader<'_> {
         let the = |k: Kind| Np { det: "the".into(), noun: k.noun, marks: k.marks, many: true, known: true, ..Np::default() };
         let (set, val) = match (&s.amt, &s.of) {
             (Amt::Part(r), Some(o)) => { let q = self.set_of(o)?; let v = q.v.times(r); (q, v) }
+            // "A school has 400 pupils. 45 percent are boys."
+            (Amt::Part(r), None) if !s.other && s.noun.is_empty() && self.w.parts.is_empty() && !self.w.flows.iter().any(|f| !f.habit) => {
+                let k = self.w.kind.clone().ok_or(Why::No("how many of them was not said".into()))?;
+                let q = self.set_of(&the(k))?;
+                let v = q.v.times(r);
+                (q, v)
+            }
             (Amt::Num(n), Some(o)) => (self.set_of(o)?, Val::num(n.clone())),
             (Amt::Num(n), None) => { let k = self.kind(s)?; (self.set_of(&the(k))?, Val::num(n.clone())) }
             (Amt::No, None) if s.other => {
@@ -856,7 +878,9 @@ impl Reader<'_> {
     /// The measure a number belongs to if it stands alone
     /// The ages of several people make a sum
     fn ages(&mut self, w: &[usize], o: &Np, pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
-        let q = self.qty(&Np { noun: String::new(), ..o.clone() })?;
+        // "Together they are 24": of years, though no thing was counted yet
+        let q = match &o.amt { Amt::Num(x) => Q { v: Val::num(x.clone()), kind: Kind { noun: String::new(), marks: vec![] } }, _ => self.qty(&Np { noun: String::new(), ..o.clone() })? };
+        if let Amt::Num(x) = &o.amt { self.w.heard.push(x.clone()) }
         let v = if q.v.dims.is_empty() { Val { dims: dim("year"), ..q.v } } else { q.v };
         if v.dims != dim("year") || w.len() < 2 { return no("what this says about them was not understood") }
         // Only of people whose ages were spoken of
@@ -917,6 +941,16 @@ impl Reader<'_> {
         let of = sense.as_ref().and_then(|s| s.get("of").map(String::from));
         let less = sense.as_ref().is_some_and(|s| s.has("less"));
         if t.dur.is_some() || !t.clock.is_empty() { return no("a time has no place here") }
+        if let (true, true, Some("length"), Amt::Ask | Amt::AskUnit(_), Deg::Plain) = (s.other && s.det == "the", s.noun.is_empty() && s.amt == Amt::No && s.of.is_none(), of.as_deref(), &a.by, a.deg) {
+            // "Lea cuts off 1.8 metres. How long is the rest?"
+            let all = self.lengths();
+            let [i] = all.as_slice() else { return no("the rest of what is open") };
+            let l = &self.w.lines[*i];
+            let Key::Attr { of: e, .. } = l.key else { return no("the rest of what is open") };
+            if l.lv.len() < 2 || !t.plain() || c.not || self.w.shift.is_some() { return no("the rest of what is open") }
+            self.silent(pps, t)?;
+            return self.attribute(&[e], "length", &Np { amt: a.by.clone(), ..Np::default() }, t);
+        }
         if let ("late" | "early", Amt::Unit(x, u), Deg::Plain) = (a.word.as_str(), &a.by, a.deg) { if u.dims == dim("time") {
             // "should arrive at 14:12, but it is 35 minutes late"
             let [sp] = self.w.spans.as_slice() else { return no("what is late was not understood") };

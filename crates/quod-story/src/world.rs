@@ -174,6 +174,8 @@ pub struct World {
     /// What the question or a sentence says about rounding: whole ones only, or enough of them
     pub down: bool,
     pub up: bool,
+    /// The places and persons that were told with "in", "at", "to" ...: a question that names one of them means only that
+    pub places: Vec<String>,
     /// "now" was said of something that was told before in the past
     pub told_now: bool,
     /// "How many are there now": something may have changed

@@ -88,7 +88,7 @@ impl Reader<'_> {
         }
         // Ways without a time, and beside them a way for every day: how they belong together is open
         if asking && t.dur.is_some() && trips.iter().any(|f| f.slots[1].1.p.constant().is_none() && f.slots[1].1.p.vars().iter().all(|v| self.w.vars[*v].name == "the time")) { return open("which of these ways belong to that time was not said") }
-        let sum = |r: &Self, k: usize| { let v: Vec<Val> = trips.iter().map(|f| f.slots[k].1.clone()).collect(); r.sum(&v) };
+        let sum = |r: &Self, k: usize| { if trips.len() > 1 { r.one_place(&[])? } let v: Vec<Val> = trips.iter().map(|f| f.slots[k].1.clone()).collect(); r.sum(&v) };
         match what.as_deref() {
             Some("speed") => {
                 self.w.note(format!("the question: the speed of {name}"));
@@ -130,6 +130,7 @@ impl Reader<'_> {
             (Some(d), None) if self.asked => {
                 let f: Vec<Val> = trips.iter().filter(|f| t.tags.iter().all(|g| f.tags.contains(g))).map(|f| f.slots[0].1.clone()).collect();
                 if f.is_empty() { return open("how far was not said") }
+                if f.len() > 1 { self.one_place(&t.tags)? }
                 let s = self.sum(&f)?;
                 self.w.note(format!("the question: how far {name} goes{}", if f.len() > 1 { " in all" } else { "" }));
                 return self.equal(&d, &s);
@@ -227,6 +228,7 @@ impl Reader<'_> {
         let v: Vec<Val> = self.w.flows.iter().filter(|f| !f.habit && f.verb == c.verb && (w.is_empty() || f.who.iter().all(|x| w.contains(x))) && t.tags.iter().all(|x| f.tags.contains(x)))
             .flat_map(|f| f.slots.iter().filter(|s| self.covers(&q.kind, &s.2) && s.1.dims == q.v.dims).map(|s| s.1.clone())).collect();
         if v.is_empty() { return match self.made(w, q, "do")? { Some(x) => self.equal(&q.v, &x), None => open("for how long or how many was not said") } }
+        if v.len() > 1 { self.one_place(&t.tags)? }
         let s = self.sum(&v)?;
         self.w.note(format!("the question: how many {} for {}{}", show(&q.kind, true), self.calls(w), if v.len() > 1 { " in all" } else { "" }));
         self.equal(&q.v, &s)
