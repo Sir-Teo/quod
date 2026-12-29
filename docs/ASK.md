@@ -213,12 +213,18 @@ The arithmetic of a story is easy to check, its reading is not: a sum can be rig
 | an answer | the same | the answer with its grade; two readers came to it on their own |
 | an answer | another one | no answer. Both readings, sentence by sentence, and the question which one is meant |
 | an answer | every sentence read, but it finds the question open, in doubt or against itself | no answer, and what is missing |
+| an answer | a sentence that can mean two things | no answer, and what is open in that sentence |
+| an answer | stops at a sentence, and there is a turn in the story that the older readers have no rule for | no answer, and the sentence with that turn |
 | an answer | stops at a sentence | the answer without a grade, how it was read, and which sentence the other did not understand |
 | none | an answer | the answer without a grade, and how each sentence was read |
 
 Results are the same if they are the same amount: 240 cents and $2.40, 150 minutes and 2 hours 30 minutes, but not 5 hours and 5 o'clock.
 
-The third row costs answers that would have been right. It was measured on some six thousand stories with known answers: where the grammar read everything and found the question open, the older readers were wrong more than twice as often as right. Where it only stopped in the middle they were right more often than wrong, so that is the fourth row. What `quod-story` knows it cannot do (the way around a garden, a price that changes after the first hour, a day that is used only in part) stands in its `limits.rs` and counts as stopping, for then the story is not to blame.
+The third row costs answers that would have been right. It was measured on some six thousand stories with known answers: where the grammar read everything and found the question open, the older readers were wrong more than twice as often as right. Where it only stopped in the middle they were right more often than wrong, so that is the sixth row. What `quod-story` knows it cannot do (the way around a garden, a price that changes after the first hour, a day that is used only in part) stands in its `limits.rs` and counts as stopping, for then the story is not to blame.
+
+The fourth and the fifth row came out of the first blind round: every wrong answer in it was one that an older reader gave alone, and nearly all of them had a turn in the story that this reader walks past ("and his 3 friends", "instead of", "tomorrow", "in the first hour"). `turns.txt` lists such turns, each with what it leaves open. The list only takes answers away, and never one on which both readers agree.
+
+Turns that lean on what was told before ("all but 9 of them", "gives 5 to each of 9 children", "how many is that in April") are said again in plain words by `retell.rs` of `quod-story` before its grammar reads them, and each such step stands in the account of the reading. Stories without a number that only put people or things in order ("Who is the tallest?") are answered by its `rank.rs`, and only if every order that fits the story has the same one in that place.
 
 A text counts as a story if it tells something before it asks (`story` in `told.rs`): it has a number and a question, two sentences or more, or one sentence that tells something with a verb; it has no signs of a formula and at most 2000 characters. "15% of 80", "loan 200000 at 4% for 30 years" and "3 kg in pounds" are none. For them `quod-story` is not asked, and their grade and their time stay what they were. What the calculator of an area makes of a story falls under the table as everything else does.
 

@@ -2,6 +2,11 @@
 //! that: it was not understood, and whoever asks is told where. Only turns that people use with one meaning belong here.
 use crate::Line;
 
+/// Does this reason say that a sentence can mean two things, and not only that it was not understood? Then no other reader should
+/// answer alone. The reasons of this crate begin with "whether" or end in "is open" where people themselves would have to ask.
+pub fn doubt(why: &str) -> bool {
+    !why.contains("more than this reader understands") && (why.starts_with("whether ") || why.ends_with(" is open") || why.contains(" really in them") || why.starts_with("what a") && why.contains(" costs was not said"))
+}
 fn words(s: &str) -> Vec<String> {
     s.to_lowercase().split_whitespace().map(|w| w.trim_matches(|c: char| !c.is_alphanumeric() && c != '$').to_string()).filter(|w| !w.is_empty()).collect()
 }

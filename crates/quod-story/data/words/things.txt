@@ -76,3 +76,5 @@ trousers, jeans, scissors, shorts, tights | noun | one thing
 egg, cup, plate, glass, bowl, vase, jar, mug, bottle, dish, saucer, lamp, bulb | noun | is breaks
 rectangle, field, garden, room, floor, wall, lawn, yard, meadow, carpet, rug, playground, courtyard, classroom, kitchen, hall, terrace, sheet, poster, tablecloth, stage, court, plot | noun | flat
 seat, room, chair, bed, table, space, place, cabin, stool, bench, parking space, parking lot, locker, desk | noun | sits one
+cat, dog, puppy, kitten, rabbit, hamster, parrot, canary, budgie, goldfish/goldfish, guinea pig, tortoise | noun | is pet
+tv, pass, plan, membership | noun | thing

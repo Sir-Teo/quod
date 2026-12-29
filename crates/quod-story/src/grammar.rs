@@ -657,6 +657,14 @@ impl<'a> Grammar<'a> {
             let j = if self.is(i + 1, "of") && p == "out" { i + 2 } else { i + 1 };
             for (n, e) in self.np(j) { if has("i he she we they", &n.pron) { continue } r.push((Pp { prep: p.clone(), np: n }, e)) }
             if p == "between" || p == "of" || p == "from" || p == "in" || p == "with" || p == "for" { for (n, e) in self.many(j) { r.push((Pp { prep: p.clone(), np: n }, e)) } }
+            // "than in the afternoon", "than last week"
+            if p == "than" {
+                if self.is(i + 1, "in on at") { for (x, e) in self.pp(i + 1) { if x.np.amt == Amt::No && !x.np.noun.is_empty() { r.push((Pp { prep: p.clone(), np: Np { post: vec![x], known: true, ..Np::default() } }, e)) } } }
+                else if self.is(i + 1, "last this") { for (x, e) in self.pp(i + 1) { r.push((Pp { prep: p.clone(), np: Np { post: vec![x], known: true, ..Np::default() } }, e)) } }
+                else { for (a, e) in self.adv(i + 1) { if self.b.sense(&a, "adv").is_some_and(|s| s.has("when")) { r.push((Pp { prep: p.clone(), np: Np { state: a, known: true, ..Np::default() } }, e)) } } }
+                // "than Anna did"
+                for (n, e) in self.name(i + 1) { if self.is(e, "did does") { r.push((Pp { prep: p.clone(), np: n }, e + 1)) } }
+            }
             // "since yesterday", "since last year"
             if p == "since" {
                 if self.w(i + 1) == "yesterday" { r.push((Pp { prep: p.clone(), np: Np { noun: "yesterday".into(), known: true, ..Np::default() } }, i + 2)) }
@@ -666,7 +674,7 @@ impl<'a> Grammar<'a> {
         }
         // "last winter", "that week", "this Monday"
         if self.is(i, "this that last next") {
-            for n in self.b.noun(self.w(i + 1)) { if !n.many && self.b.flag(&n.one, "when") { r.push((Pp { prep: "on".into(), np: Np { det: "the".into(), noun: n.one, marks: if self.is(i, "last next") { vec![self.w(i).into()] } else { vec![] }, known: true, ..Np::default() } }, i + 2)) } }
+            for n in self.b.noun(self.w(i + 1)) { if !n.many && self.b.flag(&n.one, "when") { r.push((Pp { prep: "on".into(), np: Np { det: "the".into(), noun: n.one, marks: if self.is(i, "this last next") { vec![self.w(i).into()] } else { vec![] }, known: true, ..Np::default() } }, i + 2)) } }
         }
         // "by bike", "in hospital": a place or a way, without an article
         if self.is(i, "in on at by from to with for of about") && !has(CLOSED, self.w(i + 1)) {
@@ -1024,12 +1032,14 @@ impl<'a> Grammar<'a> {
             let mut j = i;
             while self.w(j) == "," || self.w(j) == ";" || self.is(j, "and but so then or because while") && j < i + 3 { j += 1 }
             let cause = self.w(j.wrapping_sub(1)) == "because" && j > i;
+            let then = (i..j).any(|k| self.w(k) == "then");
             let mut link = String::new();
             if self.is(j, "if when after before") { link = self.w(j).into() }
             if j == i && link.is_empty() && self.w(i.wrapping_sub(1)) != "," && !(v.last().is_some_and(|c| !c.link.is_empty()) && self.is(i, "he she they i we")) { continue }
             for (c, e) in self.one(j, v.iter().rev().find(|c| c.link.is_empty()).or(v.last())) {
                 let mut v = v.clone();
-                let c = Clause { cause, ..c };
+                let mut c = Clause { cause, ..c };
+                if then { c.advs.push("then".into()) }
                 // A clause with "after" or "when" at the end comes before the one it belongs to
                 if !link.is_empty() && (link != "before" || v.iter().chain([&c]).any(|c| c.wh != Wh::No)) && self.end(e) && v.last().is_some_and(|c| c.link.is_empty()) {
                     let n = v.len() - 1;
@@ -1037,8 +1047,12 @@ impl<'a> Grammar<'a> {
                     // "How many wheels do they have if every car has four": four wheels
                     if let Some(q) = v[n].objs.iter().chain(&v[n].subj).find(|o| matches!(o.amt, Amt::Ask)) { for o in &mut c.objs { if o.noun.is_empty() && o.pron.is_empty() && o.of.is_none() && matches!(o.amt, Amt::Num(_)) { o.noun = q.noun.clone(); o.marks = q.marks.clone(); o.known = q.known } } }
                     // "Ben had 20 after he lost 6": the name moves to the front
-                    let name = |s: &Option<Np>| s.as_ref().is_some_and(|s| !s.name.is_empty() && s.and.is_empty());
-                    if link != "if" && name(&v[n].subj) && c.subj.as_ref().is_some_and(|s| has("he she", &s.pron)) { c.subj = v[n].subj.clone() }
+                    let name = |s: &Option<Np>| s.as_ref().is_some_and(|s| (!s.name.is_empty() || self.b.person(&s.noun) && !s.many && s.amt == Amt::No && s.det == "a" && s.post.is_empty() && s.rel.is_empty() && s.of.is_none()) && s.and.is_empty());
+                    if link != "if" && name(&v[n].subj) && c.subj.as_ref().is_some_and(|s| has("he she", &s.pron)) {
+                        let he = c.subj.replace(v[n].subj.clone().unwrap_or_default());
+                        // "A farmer has 17 after he sold 4": there is one farmer
+                        if v[n].subj.as_ref().is_some_and(|s| s.name.is_empty()) { v[n].subj = he }
+                    }
                     v.insert(n, c)
                 } else { v.push(c) }
                 order(&mut v);

@@ -1,6 +1,7 @@
 # of: what it measures; less: a small one; not: the opposite state
 long | adj | of length
 short | adj | of length, less
+monthly, annual | adj |
 tall, high | adj | of height
 low | adj | of height, less
 wide, broad | adj | of width

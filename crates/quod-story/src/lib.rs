@@ -13,7 +13,9 @@ mod lex;
 mod limits;
 mod mean;
 mod order;
+mod rank;
 mod refer;
+mod retell;
 mod say;
 mod solve;
 mod stock;
@@ -23,6 +25,7 @@ mod words;
 mod world;
 
 pub use judge::Found;
+pub use limits::doubt;
 use judge::Verdict;
 use refer::{Reader, Why};
 use world::World;
@@ -51,6 +54,10 @@ const WORLDS: usize = 64;
 /// Is this a form of a verb that is known?
 pub fn verb(w: &str) -> bool {
     !words::book().verb(w).is_empty()
+}
+/// A story without a number that only puts people or things in order: who is the tallest?
+pub fn ranked(text: &str) -> bool {
+    rank::read(&lex::sentences(text)).is_some()
 }
 /// Something is told, there is a number, and the end is a question
 pub fn is_story(text: &str) -> bool {
@@ -104,7 +111,7 @@ pub fn read(text: &str) -> Outcome {
     }
 }
 fn whole(text: &str) -> Outcome {
-    if !is_story(text) { return Outcome::NotStory }
+    if !is_story(text) { return rank::read(&lex::sentences(text)).unwrap_or(Outcome::NotStory) }
     let all = lex::sentences(text);
     let texts: Vec<String> = all.iter().map(|s| s.text.clone()).collect();
     let b = words::book();
@@ -113,8 +120,13 @@ fn whole(text: &str) -> Outcome {
     let long = |w: &World| Outcome::NotRead { sentence: text.into(), why: "this story has more readings than can be compared here".into(), before: reading(w, &texts, None) };
     if all.iter().map(|s| s.toks.len()).sum::<usize>() > 150 { return long(&worlds[0]) }
     let mut half: Vec<(Vec<(usize, usize)>, String)> = vec![];
+    let mut before: Vec<Vec<lex::Token>> = vec![];
     for (i, s) in all.iter().enumerate() {
-        let (toks, put) = full::full(s, b);
+        let (toks, mut put) = full::full(s, b);
+        let (toks, more, stop) = retell::retell(toks, s.asks, &before, b);
+        if let Some(why) = stop { return Outcome::NotRead { sentence: s.text.clone(), why, before: reading(&worlds[0], &texts, None) } }
+        put.extend(more);
+        before.push(toks.clone());
         if let Some(why) = limits::never(&s.text) { return Outcome::NotRead { sentence: s.text.clone(), why, before: reading(&worlds[0], &texts, None) } }
         let g = grammar::Grammar::new(&toks);
         let Ok(ways) = g.sentence(s.asks) else { return long(&worlds[0]) };

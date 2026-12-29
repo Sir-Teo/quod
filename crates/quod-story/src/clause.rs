@@ -692,6 +692,8 @@ impl Reader<'_> {
             "stay" | "place" if get("place").as_ref().is_some_and(|p| p.det == "each" || p.det == "every" || p.amt != Amt::No) || get("place").is_none() && pps.iter().any(|p| ["in", "on", "at", "under"].contains(&p.prep.as_str()) && (p.np.det == "each" || p.np.det == "every" || matches!(p.np.amt, Amt::Num(_)) && !p.np.noun.is_empty() && self.b.fact(&p.np.noun, "when").is_none() && !self.b.flag(&p.np.noun, "when"))) => {
                 // "On each bench sit 3 pigeons"
                 let Some(o) = get("goods") else { return no("what is there was not said") };
+                // "Two thirds of the cows are grazing. How many are grazing?": not all that are there
+                if asks(&o) && self.w.parts.iter().any(|p| p.what.split(' ').next().is_some_and(|w| w == c.verb || self.b.verb(w).iter().any(|v| self.b.senses[v.0].word == c.verb))) { return no("which part is asked was not understood") }
                 if !matches!(o.amt, Amt::Num(_) | Amt::Ask | Amt::Unit(..) | Amt::AskUnit(_)) || !c.modal.is_empty() || c.not || f.event == "stay" { return no("how many are there was not said") }
                 let p = match get("place") { Some(p) => p, None => { let i = pps.iter().position(|p| ["in", "on", "at", "under"].contains(&p.prep.as_str()) && (p.np.det == "each" || p.np.det == "every" || matches!(p.np.amt, Amt::Num(_)))).unwrap(); pps.remove(i).np } };
                 if o.and.len() > 1 {

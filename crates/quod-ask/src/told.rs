@@ -7,13 +7,14 @@
 //! | an answer | the same | the answer with its grade |
 //! | an answer | another one | none; both readings, and which one is meant |
 //! | an answer | read, but open, in doubt or contradictory | none, and the reason |
-//! | an answer | a sentence not understood | the answer without a grade, and how it was read |
+//! | an answer | a sentence that can mean two things ([`quod_story::doubt`]) | none, and the reason |
+//! | an answer | a sentence not understood | the answer without a grade, and how it was read; none if the story has a turn for which the older readers have no rule (`turns`) |
 //! | none | an answer | the same |
 //!
 //! `told` is the only place where this is decided. The door gives it the text and the way to all older readers and areas.
 use crate::found::Found;
 use crate::page::*;
-use crate::{numbers, read, roles, tally, Asked};
+use crate::{numbers, read, roles, tally, turns, Asked};
 use quod_area::unit;
 use quod_expr::Expr;
 use quod_num::Rat;
@@ -23,6 +24,7 @@ use quod_story::{Outcome, Reading as Account};
 /// before it asks. The part that tells needs a verb: "loan 200000 at 4% for 30 years, how much a month" is a line for a
 /// calculator. So is whatever has the signs of a formula.
 pub(crate) fn story(t: &str) -> bool {
+    if t.len() < 2000 && quod_story::ranked(t) { return true }
     if t.len() > 2000 || t.contains(['=', '^', '[', ']', '{', '}', '<', '>', '\\', '"', '|', '\n', '≤', '≥']) || !roles::tells(t) { return false }
     if data(t) { return false }
     let low = t.to_lowercase();
@@ -96,8 +98,18 @@ fn settle(text: &str, a: &mut Asked, new: Outcome) {
             let cards = vec![account("How each sentence was read", &r), account_of(&format!("How {old} would come out"), text, &a.page)];
             refuse(a, format!("One reader comes to {old} here, but another one finds that the story does not settle it: {why}. So there is no answer. Say it in a sentence more, or in other words."), cards)
         }
-        (Some(_), Outcome::NotRead { sentence, why, .. }) => alone(text, &mut a.page, Some((sentence, why))),
-        (Some(_), Outcome::NotStory) => alone(text, &mut a.page, None),
+        (Some(old), Outcome::NotRead { sentence, why, .. }) if quod_story::doubt(&why) => {
+            let cards = vec![account_of(&format!("How {old} would come out"), text, &a.page)];
+            refuse(a, format!("One reader comes to {old} here, but another one finds that \"{sentence}\" can be meant in more than one way: {why}. So there is no answer. Say it in a sentence more, or in other words."), cards)
+        }
+        (Some(old), new @ (Outcome::NotRead { .. } | Outcome::NotStory)) => {
+            // Nobody else has read the story to the end, so the reader that is left has to know every turn in it
+            if let Some((sentence, why)) = turns::turn(&sentences(text)) {
+                let cards = vec![account_of(&format!("How {old} would come out"), text, &a.page)];
+                return refuse(a, format!("One reader comes to {old} here, but it has no rule for a turn in \"{sentence}\", and no other reader confirms it. What is not sure: {why}. So there is no answer. Say it in other words."), cards);
+            }
+            alone(text, &mut a.page, if let Outcome::NotRead { sentence, why, .. } = new { Some((sentence, why)) } else { None })
+        }
         (None, Outcome::Answer(r)) => { let p = answered(text, &r); *a = Asked::done(p) }
         // A refusal that already names its reason keeps it
         (None, Outcome::Two(x, y)) => { let cards = vec![account(&format!("One reading: {}", result(&x)), &x), account(&format!("Another reading: {}", result(&y)), &y)]; explain(&mut a.page, two(&x, &y, ""), cards) }
@@ -119,7 +131,12 @@ fn both(text: &str, p: &mut Page, r: &Account) {
     let Some(a) = p.answer.as_mut() else { return };
     // "23" says less than "23 marbles"
     let bare = a.unit.is_none() && a.lines.len() == 1 && a.lines[0].text.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '/' | ' '));
-    if let (true, Some(x)) = (bare, own.answer) { *a = x }
+    // Miles in hours are no metres in seconds, if nobody spoke of those
+    let odd = match (a.unit.clone().or_else(|| a.lines.first().and_then(|l| l.text.split_once(' ')).map(|x| x.1.to_string())), &r.found) {
+        (Some(u), Some(f)) => match (of(&u), f.text.iter().flat_map(|t| amounts(t)).next().map(|x| x.unit)) { (Of::Unit(d, x), Some(Of::Unit(e, y))) => d == e && x != y && u.contains('/') && !text.contains(u.as_str()), _ => false },
+        _ => false,
+    };
+    if let (true, Some(x)) = (bare || odd, own.answer) { *a = x }
     if a.lines.len() == 1 && matches!(a.grade.name(), "proved" | "exact" | "unverified" | "none" | "checked") || !a.grade.is_badge() { a.grade = Grade::EXACT }
     a.reason = "Two readers that share no rules read this story, each on its own, and came to the same result".into();
     p.reading = own.reading;

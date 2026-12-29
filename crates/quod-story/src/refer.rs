@@ -442,7 +442,12 @@ impl<'a> Reader<'a> {
             let kind = self.kind(x)?;
             if kind == *k { return no("the same thing is compared with itself") }
             let mine = self.stocks((!me.is_empty()).then_some(me.as_slice()), &kind, Some(dims));
-            match mine.as_slice() { [i] => return Ok(self.level(*i, false)), [] if !self.b.person(&x.noun) => return no("what this is compared with was not said"), [] => {} _ => return no("which of them are compared is open") }
+            match mine.as_slice() { [i] => return Ok(self.level(*i, false)), [] if !self.b.person(&x.noun) => {
+                // "4 times as many ducks as geese", and how many geese is still to be found
+                if !self.w.lines.iter().all(|l| matches!(&l.key, Key::Stock { kind: y, .. } if self.covers(k, y) || self.covers(y, k))) || me.len() > 1 { return no("what this is compared with was not said") }
+                let i = self.start(me.first().copied(), &kind, dims);
+                return Ok(self.level(i, false));
+            } [] => {} _ => return no("which of them are compared is open") }
         } }
         let time = n.and_then(|n| n.post.first().map(|p| p.np.noun.clone()).or((n.noun == "yesterday").then(|| "yesterday".to_string())));
         let who = match n { Some(n) if time.is_none() && n.amt == Amt::No => { let v = self.ents(n)?; if v == me { return no("nobody is compared with himself") } Some(v) } Some(n) if time.is_none() => { let q = self.qty(n)?; return Ok(q.v) } _ => None };
@@ -495,8 +500,10 @@ impl<'a> Reader<'a> {
         if ["them", "they", "these", "those"].contains(&n.pron.as_str()) && n.own.is_none() && matches!(self.beside, Beside::Flow(..)) {
             let last = self.w.flows.last().filter(|f| !f.habit).and_then(|f| f.slots.iter().find(|s| s.0 == "goods" && self.w.kind.as_ref().is_some_and(|k| self.covers(k, &s.2))).cloned());
             if let Some((_, v, kind)) = last {
-                let again = self.c.verb.ends_with(" back") || self.c.advs.iter().any(|a| self.says(a, "back") || self.says(a, "again"));
-                if again || self.w.flowed == self.w.now || self.stocks(None, &kind, None).is_empty() || self.pick(2) == 0 { return Ok(Q { v, kind }) }
+                let again = self.c.verb.ends_with(" back") || self.beside_event() == "back" || self.c.advs.iter().any(|a| self.says(a, "back") || self.says(a, "again"));
+                // "She finds 2 and then loses half of them": of the 2, or of all she has now
+                let share = self.c.advs.iter().any(|a| self.says(a, "then")) && matches!(self.c.objs.first().map(|o| &o.amt), Some(Amt::Part(_))) && self.stocks(Some(&self.subject.clone()), &kind, None).iter().any(|i| self.w.lines[*i].told.contains(&true));
+                if again || self.w.flowed == self.w.now && !share || self.stocks(None, &kind, None).is_empty() || self.pick(2) == 0 { return Ok(Q { v, kind }) }
             }
         }
         // "He earns 32 euros and spends half of it"

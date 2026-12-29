@@ -83,8 +83,35 @@ fn stray(w: &World, p: &Poly, used: &[(Kind, Vec<usize>, String)], used_vars: &[
     if along { return false }
     // The story says itself that these are others, or a part of what is counted already
     if state && p.vars().iter().any(|v| w.apart.iter().any(|a| a.0 == *v && (a.1.is_empty() || !who.is_empty() && !a.1.iter().any(|h| who.contains(h))))) { return false }
+    let vars = p.vars();
+    let lines = |v: &usize| { let v = *v; w.lines.iter().filter(move |l| l.lv.iter().any(|x| x.p.vars().contains(&v))) };
+    // "How many did Tom have at first": what somebody else had was no part of it
+    if *first && !who.is_empty() && !all.is_empty() && all.iter().all(|x| x.2.is_empty() && !x.1.is_empty() && !x.1.iter().any(|i| who.contains(i)) && x.1.iter().all(|i| w.ents[*i].person)) && who.iter().all(|i| w.ents[*i].person) { return false }
+    // What went or came after the amount that was told, when nothing was told after that
+    let begun = |l: &Line| matches!(&l.key, Key::Stock { who: Some(h), .. } if who.contains(h)) && l.lv[0].p.vars().iter().any(|v| used_vars.contains(v)) && l.sooner == 0 && !l.stands && l.told[0] && l.told.iter().filter(|t| **t).count() == 1 && vars.iter().all(|v| l.lv[1..].iter().any(|x| x.p.vars().contains(v)) || !lines(v).any(|l| matches!(&l.key, Key::Stock { who: Some(h), .. } if who.contains(h))) && l.lv.len() > 1);
+    if *first && !vars.is_empty() && !w.asked_now && vars.iter().all(|v| w.flows.iter().any(|f| f.tags.is_empty() && f.slots.iter().any(|s| s.1.p.vars().contains(v)))) && w.lines.iter().any(begun) && who.len() == 1 { return false }
+    // "Tom gives 2 to Anna. How many do they have together": as many as before
+    if state && who.len() > 1 && w.flows.iter().any(|f| f.event == "move" && f.who.len() == 1 && f.to.len() == 1 && f.who != f.to && f.who.iter().chain(&f.to).all(|x| who.contains(x)) && f.slots.iter().any(|s| vars.iter().any(|v| s.1.p.vars().contains(v)))) { return false }
+    // "He sells the cows", all 4 of them; "it is reduced to 20 euros": what was there before is gone
+    if !vars.is_empty() && vars.iter().all(|v| lines(v).next().is_some() && lines(v).all(|l| l.changed && l.later == 0 && !l.now().p.vars().contains(v) && match &l.key { Key::Stock { .. } => l.now().p.constant().is_some_and(|x| x.is_zero()), Key::Price { .. } => {
+        // What is reduced to more than before is not understood
+        let told = |v: usize| w.eqs.iter().find(|e| e.p.vars() == [v]).and_then(|e| Some(&(&int(0) - e.p.0.get(&vec![])?) / e.p.0.get(&vec![v])?));
+        let new = l.now().p.constant().or(if let [v] = l.now().p.vars()[..] { told(v) } else { None });
+        l.now().p.vars().iter().all(|v| used_vars.contains(v)) && (!l.fell || told(*v).is_some_and(|a| new.is_some_and(|b| b < a)))
+    } _ => false })) && state | (verb == "cost") { return false }
+    // "He pays with a 10 euro note. How much did the pens cost?"
+    if verb == "cost" && !vars.is_empty() && vars.iter().all(|v| w.vars[*v].name == "what is handed over") && !w.eqs.iter().any(|e| matches!(e.from, From::Said(_)) && e.p.vars().iter().any(|v| w.vars[*v].name == "the change")) { return false }
+    // "The book has 50 pages. How many pages has he read?"
+    if !all.is_empty() && all.iter().all(|x| x.2 == "rate") && w.flows.iter().any(|f| f.event == "do" && f.verb == *verb && f.slots.iter().any(|s| s.1.p.vars().iter().any(|v| used_vars.contains(v)))) && w.rates.iter().filter(|r| r.val.p.vars().iter().any(|v| vars.contains(v))).all(|r| !w.flows.iter().any(|f| f.slots.iter().any(|s| near(&s.2.noun, &r.per.noun)))) { return false }
+    // "Each of the 4 boxes has 5 pens. How many pens are in one box?"
+    if w.flows.is_empty() && w.asks.len() == 1 && state && w.rates.iter().any(|r| used_vars.len() <= 2 && r.val.p.vars().iter().any(|v| used_vars.contains(v)) && !vars.is_empty() && vars.iter().all(|v| lines(v).any(|l| matches!(&l.key, Key::Stock { kind, .. } if *kind == r.per)))) { return false }
+    // "30 km on Monday and 18 km on Tuesday. How far did he run on Monday?"
+    let way = |vs: &[usize]| w.flows.iter().find(|f| f.event == "go" && !f.tags.is_empty() && f.slots[0].1.p.vars().iter().any(|v| vs.contains(v)));
+    if let (false, Some(x), Some(y)) = (vars.is_empty(), way(&vars), way(used_vars)) { if x.who == y.who && x.who == *who && x.tags != y.tags && vars.iter().all(|v| x.slots[0].1.p.vars().contains(v)) { return false } }
     // "3 more learn it. How many can swim now?"
     if w.asked_now && !state && !w.flows.iter().any(|f| f.verb == *verb) { return true }
+    // "10 of the 24 pupils are girls. How many pupils are there?": all of them, with the girls
+    if state && !w.asked_now && !vars.is_empty() && w.flows.is_empty() && w.parts.iter().any(|x| b.person(&x.what) && x.val.p.vars() == vars && x.all.p.vars().iter().any(|v| used_vars.contains(v)) && w.asks.iter().all(|a| a.noun == x.set.noun)) { return false }
     // "12 of the 30 pupils": who asks for the 12 needs no 30; and of a film that ends at 8 how long it lasts is one more thing
     if w.parts.iter().any(|x| p.vars().iter().any(|v| x.all.p.vars().contains(v)) && x.val.p.vars().iter().any(|v| used_vars.contains(v))) { return false }
     if !all.is_empty() && all.iter().all(|x| x.2 == "last") && used.iter().any(|u| u.2 == "last") && w.asks.iter().all(|a| a.form == Form::Clock || w.spans.iter().any(|s| s.dur.as_ref() == Some(&a.val))) { return false }
@@ -230,6 +257,9 @@ pub fn judge(world: &World) -> Verdict {
     // Told later than this, or the same amount once more
     let after = |i: usize| w.eqs.iter().enumerate().any(|(k, e)| used >> k & 1 == 1 && matches!((&e.from, &w.eqs[i].from), (From::Said(a), From::Said(b)) if a > b));
     let again = |p: &Poly| !p.vars().iter().any(|v| places(&w, *v).iter().any(|x| w.flows.iter().any(|f| f.verb == x.2) && places_used.iter().any(|u| u.2 == x.2))) && matches!(p.vars().as_slice(), [v] if !w.vars[*v].dims.is_empty()) && p.0.get(&vec![]).is_some_and(|c| w.eqs.iter().enumerate().any(|(k, e)| used >> k & 1 == 1 && e.p.0.values().any(|x| x.abs() == c.abs())));
+    // "2 birds leave the roof and 2 birds come to the tree": who asks for the roof needs only the first
+    let moved = |p: &Poly, n: &str| p.vars().iter().any(|v| w.flows.iter().any(|f| f.event == n && f.slots.iter().any(|s| s.1.p.vars().contains(v))));
+    let pair = |e: &Eq| w.eqs.iter().enumerate().any(|(k, x)| used >> k & 1 == 1 && x.from == e.from && x.p.0.get(&vec![]) == e.p.0.get(&vec![]) && (moved(&x.p, "leave") && moved(&e.p, "arrive") || moved(&x.p, "arrive") && moved(&e.p, "leave")));
     for (i, e) in w.eqs.iter().enumerate() {
         let inside = used >> i & 1 == 1;
         match &e.from {
@@ -237,7 +267,7 @@ pub fn judge(world: &World) -> Verdict {
             From::Said(_) if !inside => {
                 let n = say::steps(&w, 1 << i).join("");
                 if n.is_empty() || n.contains(ASKED) { continue }
-                if stray(&w, &e.p, &places_used, &in_use, after(i)) && !again(&e.p) { return Verdict::Open(format!("this was told and has no part in the answer: {n}")) }
+                if stray(&w, &e.p, &places_used, &in_use, after(i)) && !again(&e.p) && !pair(e) { return Verdict::Open(format!("this was told and has no part in the answer: {n}")) }
                 found.loose.push(n)
             }
             _ => {}

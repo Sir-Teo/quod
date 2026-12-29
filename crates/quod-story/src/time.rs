@@ -315,7 +315,22 @@ impl Reader<'_> {
         self.w.kind = Some(q.kind.clone());
         let r = self.pace(e, &c.verb, &q)?;
         if let Some(p) = per {
-            if t.dur.is_some() && !ask { return no("a rate and a time together were not understood") }
+            // "reads 5 pages a day for 4 days": 20 pages are read
+            let mut done = None;
+            if let (Some(d), false) = (&t.dur, ask) {
+                let n = d.p.constant().map(|d| &d / &p).filter(|n| n.is_int() && p >= int(1440));
+                let (Some(n), true) = (n, t.tags.is_empty()) else { return no("a rate and a time together were not understood") };
+                self.w.heard.push(n.clone());
+                done = Some(n);
+            }
+            if let Some(d) = done {
+                let one = self.told_var(&format!("{} in {}", show(&q.kind, true), crate::say::amount(&p, &dim("time"), None, "")), &q.v)?;
+                let v = one.times(&d);
+                self.w.note(format!("{name}: {} {} in {}, {} times", c.verb, self.much(&q.v, &q.kind), crate::say::amount(&p, &dim("time"), None, ""), d));
+                self.w.last = Some((v.clone(), q.kind.clone(), format!("{}~do", c.verb)));
+                self.w.flows.push(Flow { event: "do".into(), verb: c.verb.clone(), who: vec![e], slots: vec![("goods".into(), v, q.kind.clone())], tags: vec![], habit: false, to: vec![], clock: None });
+                return Ok(());
+            }
             self.w.paces.push((vec![e], p.clone()));
             let p = Val::of(p, dim("time"));
             self.w.note(format!("{name}: {} {} in {}", c.verb, self.much(&q.v, &q.kind), self.number(&p)));

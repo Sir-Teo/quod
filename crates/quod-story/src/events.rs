@@ -129,6 +129,7 @@ impl Reader<'_> {
         self.days = t.tags.iter().filter(|x| self.b.flag(x, "when") || self.says(x, "when")).cloned().collect();
         let mut asked = false;
         let mut times: Option<Val> = None;
+        let mut versus: Option<(Np, i8)> = None;
         let mut per: Option<Rat> = t.per.clone();
         let mut order: Vec<&(String, Np)> = slots.iter().collect();
         order.sort_by_key(|s| e.slots.iter().position(|x| x.0 == s.0));
@@ -254,7 +255,12 @@ impl Reader<'_> {
                     if let [k] = k.as_slice() { self.w.kind = Some(k.clone()) }
                 }
                 if n.noun.is_empty() && n.amt == Amt::Ask && self.w.kind.is_none() { return no("how much of what?") }
-                if n.more != 0 { return no("how many more was not understood") }
+                if n.more != 0 {
+                    // "How many more did he sell in the morning than in the afternoon"
+                    let (Some(x), None, true) = (Self::take(pps, "than"), &n.than, n.amt == Amt::Ask) else { return no("how many more was not understood") };
+                    versus = Some((x, n.more));
+                    n.more = 0;
+                }
             }
             // "20 stamps and 3 coins. He buys 4 more": of which?
             if !asks(&n) && n.noun.is_empty() && n.of.is_none() && matches!(n.amt, Amt::Num(_)) && kind == "goods" {
@@ -333,6 +339,10 @@ impl Reader<'_> {
         t.tags.extend(t.clock.drain(..).map(|c| c.1.to_string()));
         if asked {
             if times.is_some() { return no("each of them was not understood here") }
+            if let Some((than, sign)) = versus {
+                if per.is_some() || amount("price").is_some() || amount("bill").is_some() { return no("how many more was not understood") }
+                return self.versus(f, &who, &goods, t, &than, sign);
+            }
             return self.happened(f, &who, &goods, t, per, amount("price"), amount("bill"));
         }
         if c.wh != Wh::No { return no("what is asked here was not understood") }
@@ -402,7 +412,9 @@ impl Reader<'_> {
         let mut origin = false;
         // "earns 80 euros and saves a quarter of it": that is in the 80 already
         if let (true, Some(g), Some(k)) = (of_those, &gainer, last) { let x = &self.w.flows[k]; if !fell(x) && x.who == who && *g == who && x.to.is_empty() { origin = true } }
-        if let (true, Some(g), false) = (!origin && (of_them || within && of_those), &gainer, last.is_some_and(|k| fell(&self.w.flows[k]))) {
+        // "gives half of her stickers to Max": out of hers, and new to him
+        let hers_first = !of_them && said.of.as_ref().is_some_and(|o| o.own.is_some()) && f.event == "move" && gainer.as_ref().is_some_and(|g| *g != who);
+        if let (true, Some(g), false) = (!origin && !hers_first && (of_them || within && of_those), &gainer, last.is_some_and(|k| fell(&self.w.flows[k]))) {
             let all: Vec<usize> = self.stocks(None, &goods.kind, Some(&goods.v.dims)).into_iter().filter(|i| self.w.lines[*i].told.contains(&true)).collect();
             let hers: Vec<usize> = all.iter().copied().filter(|i| matches!(&self.w.lines[*i].key, Key::Stock { who: Some(h), .. } if *h == g[0])).collect();
             if !hers.is_empty() {
@@ -595,6 +607,10 @@ impl Reader<'_> {
             }
             [] => {
                 let [w] = who[..] else { return no("who gives this back was not said") };
+                // "He lends 3 to Ann. She returns them": to him
+                let mut from: Vec<Vec<usize>> = self.w.flows.iter().filter(|f| !f.habit && f.to == [w] && f.who.len() == 1 && f.slots.iter().any(|s| self.covers(&goods.kind, &s.2))).map(|f| f.who.clone()).collect();
+                from.dedup();
+                let to = match from.as_slice() { [x] if to.is_empty() => x.clone(), [_, _, ..] if to.is_empty() => return open("to whom this was given back was not said"), _ => to.clone() };
                 self.w.note(format!("{}: {verb} {}", self.call(w), self.much(&goods.v, &goods.kind)));
                 let others = !self.stocks(None, &goods.kind, Some(&v.dims)).is_empty();
                 match self.stock(Some(w), &goods.kind, &v.dims)? {
@@ -640,6 +656,27 @@ impl Reader<'_> {
     }
     /// A question about an event: the amounts of all events of this kind, or what happened between two told stocks
     #[allow(clippy::too_many_arguments)]
+    /// The same done twice, by two people or on two days: how much more the one is than the other
+    fn versus(&mut self, f: &Frame, who: &[usize], q: &Q, t: &When, than: &Np, sign: i8) -> R<()> {
+        let c = self.c;
+        if !t.plain() || t.joint || t.dur.is_some() || !c.modal.is_empty() || c.not || self.w.flows.iter().any(|x| x.habit) { return no("how many more was not understood") }
+        let mut other = who.to_vec();
+        let mut tags = t.tags.clone();
+        if !than.state.is_empty() { tags = vec![than.state.clone()] }
+        else if let [p] = than.post.as_slice() { tags = [p.np.noun.clone()].into_iter().chain(p.np.marks.iter().cloned()).collect() }
+        else { if number_in(than) { return no("how many more was not understood") } other = self.ents(than)? }
+        if other == who && (tags == t.tags || tags.is_empty() || t.tags.is_empty()) { return no("more than what?") }
+        let mut v = vec![];
+        for (w, tags) in [(who, &t.tags), (&other[..], &tags)] {
+            let x: Vec<Val> = self.w.flows.iter().filter(|x| x.who == w && x.verb == c.verb && tags.iter().all(|g| x.tags.contains(g))).flat_map(|x| x.slots.iter().filter(|s| s.0 == "goods" && self.covers(&q.kind, &s.2) && s.1.dims == q.v.dims).map(|s| s.1.clone())).collect();
+            if x.is_empty() { return open(format!("one of the two amounts of \"{}\" was not said", f.event)) }
+            v.push(self.sum(&x)?);
+        }
+        self.heeded.set(true);
+        let v = self.plus(&v[0], &v[1], -1)?.times(&int(sign.into()));
+        self.w.note(format!("the question: the difference between the two amounts of \"{}\"", c.verb));
+        self.equal(&q.v, &v)
+    }
     fn happened(&mut self, f: &Frame, who: &[usize], q: &Q, t: &When, per: Option<Rat>, price: Option<Q>, bill: Option<Q>) -> R<()> {
         let c = self.c;
         let money = q.v.dims == dim("money");
@@ -687,13 +724,18 @@ impl Reader<'_> {
         let time = t.dur.is_some() || per.is_some();
         let habits: Vec<Flow> = self.w.flows.iter().filter(|x| x.habit && x.verb == c.verb && hers(x) && x.slots.iter().any(|s| self.covers(&q.kind, &s.2) || q.kind.noun.is_empty())).cloned().collect();
         // "Paul drinks 3 cups a day, his wife drinks 2"
-        if !v.is_empty() && !habits.is_empty() { return open(format!("whether each time of \"{}\" is meant for the same time was not said", c.verb)) }
+        // "eats 3 a day for 4 days": the 12 come from that rate
+        let same = |v: &Val| habits.iter().any(|h| h.slots.iter().any(|s| !s.1.p.vars().is_empty() && s.1.p.vars() == v.p.vars()));
+        if !v.is_empty() && !habits.is_empty() && !(v.len() == 1 && habits.len() == 1 && same(&v[0]) && !time) { return open(format!("whether each time of \"{}\" is meant for the same time was not said", c.verb)) }
         // All who are asked about must have done something
         let quiet = |did: &[usize]| who.len() > 1 && who.iter().any(|w| !did.contains(w));
         if !v.is_empty() && quiet(&doers) { return open(format!("how much was \"{}\" by each of them was not said", c.verb)) }
         if v.is_empty() && !time { if let Some(x) = self.made(who, q, &f.event)? { return self.equal(&q.v, &x) } }
         if !v.is_empty() && !time {
             if v.len() > 1 { self.one_place(&t.tags)? }
+            let back: Vec<Val> = self.w.flows.iter().filter(|x| money && f.event == "spend" && x.event == "back" && hers(x)).flat_map(|x| x.slots.iter().filter(|s| s.0 == "bill").map(|s| s.1.times(&int(-1)))).collect();
+            if !back.is_empty() && !t.now { return open("whether the money that came back counts was not said") }
+            v.extend(back);
             let s = self.sum(&v)?;
             self.w.note(format!("the question: how much was \"{}\"{}", c.verb, if v.len() > 1 { ", all together" } else { "" }));
             return self.equal(&q.v, &s);
