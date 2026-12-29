@@ -1705,6 +1705,69 @@ for q in [
     'Mr Hill sells 12 pies at $5 each. He pays $20 for apples. How much did he pay?',
 ]:
     nw(q)
+# Who gives and who gets, what is still needed, and the saving itself. Worked out by hand before the program was asked
+for q, v, unit in [
+    ('Julia has $50. She spends $18 on a dress and $9 on lunch. Then her aunt gives her $15. How much money does she have now?', 50 - 18 - 9 + 15, 'dollars'),
+    ('Julia has $50. She buys a dress for $18. She gives $15 to her aunt. How much money does she have now?', 50 - 18 - 15, 'dollars'),
+    ('Julia has $50. She buys a dress for $18. Her aunt gives $15 to her. How much money does she have now?', 50 - 18 + 15, 'dollars'),
+    ('Tom has $50. He spends $10. His father lends him $20. How much does he have now?', 50 - 10 + 20, 'dollars'),
+    ('Tom has $50. He lends his friend $20. How much does he have now?', 50 - 20, 'dollars'),
+    ('Tom has $50. He spends $10. He borrows $20 from his father. How much does he have now?', 50 - 10 + 20, 'dollars'),
+    ('Tom has $50. He spends $10. Then he is paid $20 for mowing the lawn. How much does he have now?', 50 - 10 + 20, 'dollars'),
+    ('Sophie has $200. Her boss pays her $80. She pays $50 for shoes. How much money does she have?', 200 + 80 - 50, 'dollars'),
+    ('We have 300 euros. Our aunt sends us 50 euros. We spend 120 euros. How much do we have left?', 300 + 50 - 120, 'euros'),
+    ('My brother has 40 euros. I give him 10 euros. How much does he have now?', 40 + 10, 'euros'),
+    ('Tom and Maya have 50 euros. Their aunt gives them 20 euros. How much do they have now?', 50 + 20, 'euros'),
+    ('A club has 200 euros. A sponsor gives the club 50 euros. The club spends 120 euros. How much money does the club have now?', 200 + 50 - 120, 'euros'),
+    ('Anna has 20 euros. Tom gives her 5 euros. Then he gives her 3 euros more. How much does Anna have?', 20 + 5 + 3, ''),
+    ('Tom has 20 euros. Anna gives him 5 euros. He gives her 2 euros back. How much does Tom have now?', 20 + 5 - 2, ''),
+    ('Eva has 60 euros. Three friends give her 10 euros each. How much does she have now?', 60 + 3 * 10, 'euros'),
+    ('Eva has 60 euros. She gives 3 friends 10 euros each. How much does she have now?', 60 - 3 * 10, 'euros'),
+    ('Max has 25 stamps. Lisa gives Max 6 stamps. How many stamps does Max have now?', 25 + 6, 'stamps'),
+    ('Max has 25 stamps. Max gives Lisa 6 stamps. How many stamps does Max have now?', 25 - 6, 'stamps'),
+    ('Ben has 12 cards. He takes 5 cards from his brother. How many cards does he have now?', 12 + 5, 'cards'),
+    ('Maya gives Tom 10 euros. Tom has 30 euros now. How much did he have before?', 30 - 10, 'euros'),
+    ('Max gave 4 cards to his sister and 3 cards to his brother. Now he has 11 cards. How many cards did he have before?', 11 + 4 + 3, 'cards'),
+    ('Oscar wants to buy a bike for $150. He has already saved $90. How much does he still need?', 150 - 90, 'dollars'),
+    ('Oscar has saved $90. He wants to buy a bike for $150. How much does he still need?', 150 - 90, 'dollars'),
+    ('Oscar wants to buy a bike for $150. He has saved $90 and earns $20 more. How much does he still need?', 150 - 90 - 20, 'dollars'),
+    ('Emma wants to buy a bike for $150. She has $90. Then she spends $20. How much more does she need?', 150 - (90 - 20), 'dollars'),
+    ('Nina is saving for a 240 euro phone. She has saved 150 euros. How much does she still need?', 240 - 150, 'euros'),
+    ('The tent costs 120 euros and the lamp costs 20 euros. Kate has 50 euros. How much more does she need?', 120 + 20 - 50, 'euros'),
+    ('Mia needs 40 stamps. She has already collected 25. How many does she still need?', 40 - 25, 'stamps'),
+    ('Mia wants to read 200 pages. She has read 120 pages. How many pages does she still need to read?', 200 - 120, 'pages'),
+    ('Eva needs 12 eggs. She has 7 eggs and drops 2 eggs. How many eggs does she still need?', 12 - (7 - 2), 'eggs'),
+    ('Eva needs 2 kg of sugar. She has 350 g. How much sugar does she still need?', 2 - F(350, 1000), 'kg'),
+    ('Emma wants to buy a dress for 80 euros. She has 30 euros. She earns 15 euros a week. How many weeks does she need?', 4, 'weeks'),
+    ('A book costs 12 dollars. Sara buys 4 books and gets 25% off. How much does she save?', 4 * 12 * F(25, 100), 'dollars'),
+    ('A book costs 12 dollars. Sara buys 4 books and gets 25% off. How much is the discount?', 4 * 12 * F(25, 100), 'dollars'),
+    ('A book costs 12 dollars. Sara buys 4 books and gets 25% off. How much does she pay?', 4 * 12 * F(75, 100), 'dollars'),
+    ('A chair costs 40 euros. It is reduced by 10%. Tim buys 3 chairs. How much does he save?', 3 * 40 * F(10, 100), 'euros'),
+    ('A chair costs 40 euros. The price falls by 10%. By how much does the price of 3 chairs fall?', 3 * 40 * F(10, 100), 'euros'),
+    ('Lea buys a coat for 80 euros and shoes for 60 euros. She gets 10% off. How much does she save?', (80 + 60) * F(10, 100), 'euros'),
+    ('How much do you save if you buy 5 shirts at 20 euros each with 15% off?', 5 * 20 * F(15, 100), ''),
+    ('What do I pay for 5 shirts at 20 euros each with 15% off?', 5 * 20 * F(85, 100), ''),
+    ('What do 3 chairs at 50 euros each cost?', 3 * 50, ''),
+    ('The kids have 45 euros. Their grandmother gives them 15 euros. How much do they have now?', 45 + 15, 'euros'),
+    ('The kids have 45 euros. They give their mother 15 euros. How much do they have now?', 45 - 15, 'euros'),
+    ('Noah earned $45. He gave $10 to his sister and spent $15. How much does he have left?', 45 - 10 - 15, 'dollars'),
+    ("Tim's uncle gives him 90 euros. He gives 30 euros to his sister. How much does he have left?", 90 - 30, 'euros'),
+    ('Rosa needs 40 euros. She already has 15 euros. How much is still missing?', 40 - 15, 'euros'),
+]:
+    W(q, v, unit)
+# What Lisa had is not said, nor what Emma has, nor whether breakfast is paid once, nor what the bag costs more than
+for q in [
+    'Max has 25 euros. Max gives Lisa 6 euros. How much does Lisa have now?',
+    'Max has 25 stamps. Max gives Lisa 6 stamps. How many stamps does Lisa have now?',
+    'Emma wants to buy a bike for $150. Her brother has $90. How much does she still need?',
+    'My brother has 40 euros. My sister has 10 euros. How much does he have now?',
+    'There were 45 euros in the till. A customer pays 15 euros. How much is in the till now?',
+    'Rosa found 14 shells. She gave 6 of them to Tim. How many shells does Tim have now?',
+    'A hotel room costs $80 a night and breakfast costs $10. How much do 3 nights with breakfast cost?',
+    'A pen costs $2, a book costs $5 more and a bag costs $10 more. How much do they cost together?',
+    'Tom has 50 euros. He pays his sister some of it. Ann spends 20 euros. How much does Tom have left?',
+]:
+    nw(q)
 with open(os.path.join(OUT, '..', 'stories.tsv'), 'w', encoding='utf-8') as f:
     f.write('\n'.join(stories) + '\n')
 print(len(stories) - 2, 'word problems')

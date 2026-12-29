@@ -208,6 +208,25 @@ pub fn rephrase(t: &str) -> Vec<String> {
             let c: Vec<&str> = c.iter().map(|c| c.trim_end_matches(['?', '.', ','])).collect();
             // Third order, x^7
             let c: Vec<String> = c.iter().map(|c| ORDER.iter().position(|w| w == c).map_or(c.to_string(), |k| (k + 1).to_string())).collect();
+            // "5 shirts at 20 euros each with 15% off": a piece without a place in the new wording is a name, and no count of things
+            let off = *q == "$2 with $3 off";
+            // Who asks for the saving does not ask for the price
+            let saves = off && (t.split(|c: char| !c.is_alphanumeric()).any(|w| matches!(&*w.to_lowercase(), "save" | "saved" | "saving" | "cheaper")) || ["is the discount", "was the discount", "the reduction"].iter().any(|w| t.to_lowercase().contains(w)));
+            if saves && !c.get(2).is_some_and(|c| c.ends_with('%') && !c.contains(' ')) { continue }
+            let counts = |c: &str| { let w: Vec<&str> = c.split(' ').collect(); w.iter().enumerate().any(|(k, x)| x.parse::<f64>().is_ok() && (k == 0 || k + 1 < w.len())) };
+            if c.len() > 1 && c.iter().enumerate().any(|(k, c)| !q.contains(&format!("${}", k + 1)) && counts(c)) {
+                // For all of them together, or for each
+                let n = c[0].split(' ').filter_map(|w| w.parse::<u32>().ok()).collect::<Vec<_>>();
+                let one = c[1].trim_end_matches(" apiece").trim_end_matches(" each");
+                let at = one.find(|x: char| x.is_ascii_digit()).unwrap_or(0);
+                let end = one[at..].find(|x: char| !x.is_ascii_digit() && x != '.').map_or(one.len(), |e| at + e);
+                match (off, &n[..], quod_num::Rat::parse(&one[at..end])) {
+                    (true, _, Some(_)) if c[0].ends_with(" for") && one == c[1] && !saves => {}
+                    (true, [n], Some(p)) if one != c[1] => { out.push(format!("{}{}{}{} with {} off", if saves { "how much do i save " } else { "" }, &one[..at], crate::numbers::plain(&(&p * &quod_num::Rat::from(*n as i64))), &one[end..], c[2])); continue }
+                    _ => continue,
+                }
+            }
+            if saves { out.push(format!("how much do i save {} with {} off", c[1], c[2])); continue }
             if c.iter().all(|c| !c.is_empty()) && !(q.contains(" / ") && !c.iter().all(|c| quod_engine::units::calculate(c).is_some_and(|r| r.is_ok()))) {
                 // Up to x^7 is order 7
                 let c: Vec<String> = c.iter().map(|c| if q.contains("order $") { c.strip_prefix("x^").unwrap_or(c).to_string() } else { c.clone() }).collect();

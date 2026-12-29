@@ -590,6 +590,8 @@ fn relations(s: &Story) -> Option<Out> {
     let whole = |f: &Fact| f.has("together altogether total sum both all share");
     // Two who need so many hours each are quicker together, and that is no sum
     if s.facts.iter().any(|f| f.u == one("s")) && s.ask.has("together both") { return None }
+    // "A book costs 5 more and a bag 10 more": than the pen, or than the book?
+    if f.windows(2).any(|w| w.iter().all(|f| f.kind == Kind::Amount && f.rel != 0 && f.than.is_empty()) && w[0].line == w[1].line) { return None }
     if s.facts.iter().any(|f| f.has("price") && f.kind != Kind::Amount) && !s.facts.iter().any(|f| f.u.contains_key("$")) { return None }
     let mut rows: Vec<(Vec<(String, Rat)>, Rat, &str)> = vec![];
     let mut sum: Option<(&Fact, Rat)> = None;

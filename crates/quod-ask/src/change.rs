@@ -132,6 +132,11 @@ impl Pile {
             let given = matches!(before.get(j), Some(&"gives" | &"gave" | &"give"));
             let to = match r { [] => false, ["him" | "her" | "me" | "us" | "them"] if given => true, _ => return None };
             let mine = self.own(&whose);
+            // "Tom gives her 5": she has the pile, and he who gives her more then is Tom
+            if let (true, false, [p @ ("him" | "her" | "me" | "us" | "them")]) = (given, mine, r) {
+                let p = match *p { "him" => "he", "her" => "she", "me" => "i", "us" => "we", _ => "they" };
+                if self.stands.get_or_insert(p.into()) != p { return None }
+            }
             // "Lea gives him 5" adds, "he gives her 5" takes away
             let takes = if mine { takes } else if to && plain(&whose) && whose.len() < 4 { false } else { return None };
             Self::tail(rest).then_some(takes)?
