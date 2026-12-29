@@ -1,6 +1,6 @@
 # The foundation
 
-This document describes the lower layers of Quod: numbers, expressions, and the new kernel that will replace the evaluator. It is for people who work on the code. [How it works](ARCHITECTURE.md) describes the program as users have it today.
+This document describes the lower layers of Quod: numbers, expressions, and the kernel, which has replaced the old evaluator. It is for people who work on the code. [How it works](ARCHITECTURE.md) describes the program as users have it today.
 
 Two marks are used throughout:
 
@@ -30,7 +30,7 @@ quod-prove   statements in, proof files out; not trusted                        
 quod-numeric matrices of machine numbers                                        uses num expr
 quod-special special functions with error bounds                                uses num expr
 quod-kernel  Kernel Cx Prov Val Fact Registry Record Step                       uses all of the above
-quod-engine  today's evaluator, solvers and answers                             uses num expr poly check
+quod-engine  algorithms: integrals, equations, steps                             uses num expr poly check
 quod-bridge  the searches of the engine and the feature crates for the kernel  uses kernel engine special integrate
                                                                                     sums reals numeric
 ```
@@ -483,7 +483,7 @@ let kernel = Kernel::new(Registry::new(&[PACKAGE])?);
 
 Rules that are easier to write in the language go into the package's `prelude`. It runs once when the table is made, and its names are then protected. It must not contain a rule with `/;` or a pattern with a test: `Registry::new` refuses it. A rule like that can change its mind at any time, so the evaluator has to look again at every expression whose names share a bucket with it, and programs of users became slower with the square of their length.
 
-Until the kernel is in use, features for users still go into `quod-engine`, by the rules in [How it works](ARCHITECTURE.md#rules-for-contributors).
+New functions of the language go into the kernel or into a file of `quod-bridge`, and subjects into [areas](AREAS.md#where-a-new-thing-goes). `quod-engine` gets algorithms only, plain functions of their arguments that the bridge calls: it depends neither on the kernel nor on the bridge nor on anything that reads sentences, and a test holds that (`the_engine_knows_no_kernel_and_no_sentences`). [How it works](ARCHITECTURE.md#rules-for-contributors) has the rules for all of it.
 
 ## Bringing older code over
 
@@ -622,6 +622,8 @@ What was wrong: every start parsed all signatures, wordings, laws and units, and
 *With 82 areas* the first half has 7.16 and 2.81 MB, the other half 26.4 and 9.99 MB. Wave 10 cost the first download 108 KB: its eight areas 67 KB by their own code and data (counting 15, motionlaws 14, groups 12, numberfields 8, belief 7, tensors 5, ideals 3, automata 3), and the core, the index, the proofs and the repairs of older areas the rest. An area costs 11 KB on average. 379 of 416 questions are answered by the first half alone, and 74 tables are fetched for all of them. The first ten questions in Node, each with a fresh start, take 0.52 s together and took 0.49 s before wave 10, compiling the first half 5.4 ms instead of 5.2, a start 9.0 instead of 8.7, and the first answer 39 ms instead of 36, measured one after the other on the same day. At the terminal ten questions take 0.29 s instead of 0.28; a bare start 4 ms as before.
 
 *With 87 areas* the first half has 8.10 and 3.18 MB, the other half 28.4 and 10.8 MB. Wave 11 with the repairs of the published version cost the first download 370 KB, more than any wave before it, and its five areas only 40 KB of that by their own code and data (frames 12, symmetry 9, fixed 8, links 8, meshes 3). The rest is the reader of word problems, the readings that ask back, the proofs and the notebook's side of the kernel; `quod_ask` alone has 391 KB now. An area costs 11 KB on average, all 87 together 0.97 MB. 222 KB are left up to the limit of 3.4 MB at which the build stops, so the next wave has to begin with what the older readers cost.
+
+*What was in the first half for nothing.* 145 KB of the first download, 3.18 to 3.03 MB, went without a change to any answer. Dates, times and drawings were values of a form that the index did not know, so seven questions such as `easter 2027` showed them to every kind and opened some 900 entries each; the index knows these forms now, and 1,770 entries are in the first half instead of 2,420 (96 KB). The table of the kernel's functions was a `const` and stood there three times; as a `static` it stands there once (about 40 KB). The table for the check sum of links is computed, the table of known sentences for proofs is read only if a question has one of its words, and a name of a mechanical system is looked for in a list of names. The page is ready as fast as before from the own machine, and on a line of 8 Mbit/s the first answer comes about 0.1 s earlier (4.2 instead of 4.3 s, ten questions in Chromium). What is left to gain is mostly in `quod_ask`: 371 KB, of which the deep part of the stories is run by fewer than ten everyday questions that are no stories.
 
 *An area that is left out costs everything its index.* When two areas have a kind of the same name, one of them is left out at the start with a note; the index that was made with the program then fits no longer and is made anew at every start, which reads the tables of all areas. Such a build looks smaller and is slower. `every_area_is_sound` fails for it, so run it after every join and not only at the end.
 

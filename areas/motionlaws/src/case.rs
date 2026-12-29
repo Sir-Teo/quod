@@ -171,16 +171,24 @@ pub const CASES: &[Case] = &[
         coords: &[("theta", "how far its axis leans from straight up", Turn("0, 0", "Pi/2", "Pi/2 - theta")), ("phi", "how far its axis has gone around the upright line", Way("0, l Cos[theta]", "l Sin[theta] Cos[phi], l Cos[theta]")), ("psi", "how far it has turned around its own axis", Turn("l Sin[theta] Cos[phi], l Cos[theta]", "0", "psi"))], letters: &[M, letter("l", 0.05, "m", "distance from the tip to the centre of mass"), letter("Ja", 0.0004, "kg m^2", "moment of inertia across the axis, about the tip"), letter("Jc", 0.0002, "kg m^2", "moment of inertia about its axis"), G],
         bodies: &[], turning: "Ja (theta'^2 + Sin[theta]^2 phi'^2)/2 + Jc (psi' + Cos[theta] phi')^2/2", stored: "m g l Cos[theta]", taken: "the tip stays where it is and does not rub, and the top is equally wide on all sides", parts: &[Rod("0, 0", "l Sin[theta] Cos[phi], l Cos[theta]")], start: &[0.4, 0.0, 0.0, 0.0, 0.0, 150.0], seconds: 2.0, ..NONE },
 ];
-pub fn named(t: &str) -> Option<&'static Case> {
+/// The names and the other names by themselves. "Mass of Jupiter" asks whether it is one of them, and in the browser the
+/// whole list, 28 kB, would come with that question.
+static NAMES: [(&str, &str); CASES.len()] = {
+    let (mut v, mut k) = ([("", ""); CASES.len()], 0);
+    while k < v.len() { v[k] = (CASES[k].name, CASES[k].also); k += 1 }
+    v
+};
+/// The name in the list of what is called so.
+pub fn named(t: &str) -> Option<&'static str> {
     let t = fold(t.trim().trim_end_matches(['?', '.'])).replace('\u{2019}', "'").replace("rotating", "turning").replace("spinning top", "top that spins");
     let t = t.trim_start_matches("the ").trim_start_matches("an ").trim_start_matches("a ").trim();
     let same = |n: &str| n.replace("rotating", "turning").replace("spinning top", "top that spins") == t;
-    CASES.iter().find(|c| same(c.name) || c.also.split('|').any(same))
+    NAMES.iter().find(|c| same(c.0) || c.1.split('|').any(same)).map(|c| c.0)
 }
 pub fn of(e: &Expr) -> Option<&'static Case> {
     CASES.iter().find(|c| e.as_str() == Some(c.name))
 }
 /// Every name, for the table by which a question finds its reader.
 pub fn names(f: &mut dyn FnMut(&str)) {
-    for c in CASES { f(c.name); c.also.split('|').for_each(&mut *f); }
+    for c in &NAMES { f(c.0); c.1.split('|').for_each(&mut *f); }
 }

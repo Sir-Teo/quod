@@ -157,8 +157,11 @@ pub struct Form {
     /// Who has to read it before it answers; it is off until then.
     pub off: &'static str,
 }
-/// What most answers look like.
-const SHAPES: [&str; 10] = ["a text", "a whole number", "a number", "a truth", "a name", "Quantity", "List", "Plus", "Times", "Power"];
+/// What most answers look like. A value of any other form is shown to every kind, which opens some 900 entries, and in the browser
+/// everything that is opened by an everyday question belongs to the first download: hence dates, times and drawings stand here.
+const SHAPES: [&str; 16] = [
+    "a text", "a whole number", "a number", "a truth", "a name", "Quantity", "List", "Plus", "Times", "Power", "DateObject", "TimeObject", "Entity", "HolidayDate", "DiceSet", "Drawing",
+];
 pub struct Table {
     pub areas: Vec<&'static Area>,
     pub kinds: Kinds,
@@ -291,7 +294,7 @@ impl Table {
     pub(crate) fn takes(&self) -> Vec<Vec<usize>> {
         let samples = self.kinds.iter().flat_map(|k| k.def.samples.iter()).map(|s| s.1);
         let examples = self.areas.iter().flat_map(|a| a.all()).flat_map(|e| e.examples.iter().map(|x| x.1));
-        let mut texts: Vec<&str> = samples.chain(examples).chain(["2/3", "0.5", "1 + 2 I", "True", "x", "x + 1", "2 x", "x^2", "{}", "{x -> 2}"]).filter(|t| !t.starts_with("refused")).collect();
+        let mut texts: Vec<&str> = samples.chain(examples).chain(["2/3", "0.5", "1 + 2 I", "True", "x", "x + 1", "2 x", "x^2", "{}", "{x -> 2}", "DateObject[\"Today\"]", "Entity[\"Planet\", \"Mars\"]"]).filter(|t| !t.starts_with("refused")).collect();
         texts.sort();
         texts.dedup();
         let mut all: Vec<(usize, Expr)> = texts.into_iter().filter_map(|t| quod_expr::parse(t).ok()).filter_map(|e| Some((Table::shape(&e)?, e))).collect();

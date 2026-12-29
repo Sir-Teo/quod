@@ -1,4 +1,4 @@
-//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `docs <folder>` (the documentation; `docs --check` only looks for faults), `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`, `size <costs> <core.wasm> <limit>` (what each area costs the first download; it fails above the limit), `everyday [right|refused|unclear|wrong|each] [area]`, `answers <file> [part]...` and `retold <file> [part]...` (what is said to thousands of questions, to compare before and after a change; a part is docs, trust, ask/units or 1/20)
+//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `docs <folder>` (the documentation; `docs --check` only looks for faults), `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`, `size <costs> <core.wasm> <limit> [sizes]` (what each area and each crate costs the first download; it fails above the limit, and if a part has grown much since the join that wrote `sizes`), `sizes <costs>` (that file anew), `everyday [right|refused|unclear|wrong|each] [area]`, `answers <file> [part]...` and `retold <file> [part]...` (what is said to thousands of questions, to compare before and after a change; a part is docs, trust, ask/units or 1/20)
 #![forbid(unsafe_code)]
 use quod_host::{gate, help, page, System};
 fn main() {
@@ -7,6 +7,7 @@ fn main() {
     std::panic::set_hook(Box::new(move |p| if p.to_string().contains("failed printing to stdout") { std::process::exit(0) } else { hook(p) }));
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.first().is_some_and(|w| w == "size") { size(&a[1..]) }
+    if let [w, costs] = &a[..] { if w == "sizes" { return print!("{}", quod_all::size::sizes(&std::fs::read_to_string(costs).expect("a list of costs"))) } }
     // Where many questions are asked at a time, the seconds that each may take are its own
     if matches!(a.first().map(String::as_str), Some("docs" | "answers" | "gate" | "teeth" | "check")) { quod_num::work::set_clock(quod_num::Busy::seconds) }
     // TRIAL=1 answers what waits for an expert, for the expert and the author
@@ -65,10 +66,14 @@ fn main() {
 }
 /// `scripts/build-web.sh` asks for it with what `quod-split` wrote.
 fn size(a: &[String]) -> ! {
-    let [costs, core, limit] = a else { println!("size <costs> <core.wasm> <limit>"); std::process::exit(2) };
-    let (text, fits) = quod_all::size::report(&std::fs::read_to_string(costs).expect("a list of costs"), &std::fs::read(core).expect("the first half"), limit.parse().expect("a number of bytes"));
+    let read = |f: &String| std::fs::read_to_string(f).unwrap_or_else(|e| { println!("{f}: {e}"); std::process::exit(2) });
+    let [costs, core, limit, last @ ..] = a else { println!("size <costs> <core.wasm> <limit> [sizes]"); std::process::exit(2) };
+    let costs = read(costs);
+    let (text, fits) = quod_all::size::report(&costs, &std::fs::read(core).expect("the first half"), limit.parse().expect("a number of bytes"));
     print!("{text}");
-    std::process::exit(!fits as i32)
+    let grown = last.first().map_or(vec![], |f| quod_all::size::grown(&costs, &read(f)));
+    grown.iter().for_each(|g| println!("{g}. If that has to be, its line in {} gets the reason; target/heavy.tsv has its functions", last[0]));
+    std::process::exit((!fits || !grown.is_empty()) as i32)
 }
 /// The documentation, into the folder of this name; with --check it is only made and looked at.
 fn docs(to: &str) {

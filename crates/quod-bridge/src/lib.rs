@@ -48,7 +48,8 @@ use std::sync::{Arc, LazyLock};
 const fn package(name: &'static str, functions: &'static [Function]) -> Package {
     Package { name, version: env!("CARGO_PKG_VERSION"), functions, prelude: "" }
 }
-pub const PACKAGES: &[Package] = &[
+/// A `static`, since every crate that names a `const` gets a copy of the whole table, and the browser fetches each.
+pub static PACKAGES: &[Package] = &[
     package("special functions", special::FUNCTIONS),
     package("cube root", table::CUBE_ROOT),
     package("names", table::NAMES),

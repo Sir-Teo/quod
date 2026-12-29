@@ -27,7 +27,8 @@ pub use quod_expr::Source;
 pub use registry::{arranges, attr, Body, Said, Found, Function, Out, Package, Registry, Resume, Shelf};
 
 /// The functions every kernel has, by who looks after them. Each folder has one table, and this is the only list of them.
-pub const PACKAGES: &[Package] = &[language::PACKAGE, data::PACKAGE, arithmetic::PACKAGE, assume::PACKAGE];
+/// A `static`, since every crate that names a `const` gets a copy of the whole table, and the browser fetches each.
+pub static PACKAGES: &[Package] = &[language::PACKAGE, data::PACKAGE, arithmetic::PACKAGE, assume::PACKAGE];
 
 /// What kind of "no" an answer is. Screens choose their words and colours from this, never from the text.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

@@ -3,6 +3,8 @@
 // comes to are the parts it needs.
 //   node scripts/hot.js file            find them out, for the engine that was just built: scripts/build-web.sh does so
 //   node scripts/hot.js                 write the names of the functions to scripts/hot.txt, which serves where there is no Node
+//   node scripts/hot.js why quod_ask.tally   which of these questions run functions whose names begin so, how many bytes of
+//                                       them, and how many no other question runs; target/heavy.tsv has the names
 //   node scripts/hot.js check           which of these questions need the rest of the engine, and which a table that is fetched
 // A list that is out of date costs time and never an answer: what is not in the core comes with the rest.
 'use strict';
@@ -147,6 +149,16 @@ function ask(w, q) {
       ask(w, q);
       for (let g = 0; g * 32 < size.length; g++) for (let v = w[`c${g}`].value, k = 32 * g; v; v >>>= 1, k++) if (v & 1) hit.add(k);
       asked.push(hit);
+    }
+    if (process.argv[2] === 'why') {
+      const mine = new Set(from.flatMap((f, k) => names[k].startsWith(process.argv[3]) ? Array.from({ length: (from[k + 1] ?? size.length) - f }, (_, i) => f + i) : []));
+      const by = [];
+      asked.forEach(s => s.forEach(f => { if (mine.has(f)) by[f] = (by[f] || 0) + 1; }));
+      const sum = v => v.reduce((n, f) => n + size[f], 0);
+      const rows = asked.map((s, k) => { const v = [...s].filter(f => mine.has(f)); return [sum(v), sum(v.filter(f => by[f] === 1)), ASK[k].replace(/\s+/g, ' ').slice(0, 100)]; }).filter(r => r[0]);
+      rows.sort((a, b) => b[0] - a[0]).forEach(r => console.log(`${String(r[0]).padStart(8)}${String(r[1]).padStart(8)}  ${r[2]}`));
+      console.log(`${rows.length} questions run ${sum([...mine].filter(f => by[f]))} of ${sum([...mine])} bytes`);
+      return;
     }
     // With the function for an entry of an area go the texts of the entry. A question that is refused looks through every
     // entry for something like it, and that may take the second half

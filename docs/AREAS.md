@@ -16,7 +16,42 @@ This page is for people who write or read an area. What comes when is in the [pl
 | `quod-data` | tables of facts: their format, and a tool that makes, checks and packs them |
 | `quod-split` | cuts the engine for the browser into a core, the functions and the branches in them that everyday questions come to, and the rest, which the page fetches afterwards. Large tables are in neither: they are packs, see below |
 
+**Look here before you write it yourself**: `quod_poly::linear` has matrices with exact entries (rows made simple, determinants, the forms of Hermite and Smith), `quod_num::C64` complex machine numbers, `quod_area::ode` the solver of differential equations, `quod_area::series` values in the course of time, `quod_area::tables` tables, `quod_area::flate` packed bytes and `quod_area::pixels` pictures made of points.
+
 A question goes to the areas first. What they do not understand, the older readers of `quod-ask` answer, until each of those has become an area as well. `crates/quod-all/older.tsv` lists where the older reader still leads, with the reason.
+
+## Where a new thing goes
+
+Several people work on Quod at the same time. Two of them seldom meet in one file if each thing goes to its place:
+
+| New | Goes to | Shared file |
+|---|---|---|
+| a wording of a subject that has an area | the entry in `areas/X` | none; one line in `settled.tsv` if two areas claim a word |
+| a wording that has to be turned round before anybody reads it | `quod-ask`, with an example that it takes and one that it must leave | that file, written by the one author of `quod-ask` |
+| a story over several sentences | a file of its own in `quod-ask`, as in `src/tally` | one line in a list of readers |
+| a function of an area, a card or a line of an answer | the entry in `areas/X` | none |
+| a function of the core | a new file in `crates/quod-bridge/src`, or its family in `quod-kernel` | one line in the table, one in `names.tsv` |
+| a card on every answer | the door of `quod-all` | that file |
+| a picture of a subject | `areas/X`, with `quod_area::draw` | none |
+| a rule for proofs | a file in `crates/quod-prove/src/ways`; for an area `.proof(...)` at its entry | one line |
+| a test of an entry | the area: examples, `readings.tsv`, its tests | none |
+| an everyday question | its section of `tests/ask/everyday.tsv` | merges by itself |
+| an algorithm behind the bridge | `quod-engine`, `quod-numeric` and the others: plain functions of their arguments | none |
+
+What a crate may know, from the bottom to the top. A test holds the lines marked with a star (`crates/quod-all/tests/rules.rs`):
+
+| Crate | Knows | Never knows |
+|---|---|---|
+| `quod-engine`, `quod-numeric`, `quod-reals` and the like | mathematics; `quod-engine` also the units of `quod-area` | the kernel, the bridge, sentences (* for `quod-engine`) |
+| `quod-kernel` | the language, its rules and limits | the engine, sentences |
+| `quod-bridge` | the kernel and the algorithms, and turns one into the other | sentences, areas |
+| `areas/X` | `quod-area` and the crates named above | another area, the door, the page (*) |
+| `quod-area` | the contract | any area (*) |
+| `quod-host` | phrases, tables and the gate, for whichever areas it is given | an area by its name (*) |
+| `quod-ask`, `quod-life`, `quod-facts` | words, and their own older answers | the areas |
+| `quod-all` | everything: it decides the order, finishes pages, checks | the inside of an area. The names of areas stand in `older.tsv` and `settled.tsv` and not in code (*) |
+
+A list to which several authors add merges by itself, with a test for what two sides can say against each other, or it is a folder with a file for each. In `quod-ask` a new or moved entry that turns a sentence into another has an example that it takes and one that it must leave, and it uses each of its gaps, or says which words are lost. How a wave is planned and joined is in [the plan](PLAN.md#a-wave-from-beginning-to-end).
 
 ## Entries
 
@@ -235,7 +270,11 @@ A start opens nothing: neither an area, nor a kind, nor a table, nor a function.
 - **Kinds** are opened by number (`quod_host::table::Kinds`). The index knows their names, what each belongs to, what stands in for what and which can be turned into which. It also knows what the values of each look like, tried with the samples and examples of all areas, so that the kind of an answer is found without asking 700 of them. A build with checks asks them all the same and stops where the two differ: then the kind needs a sample that shows such a value.
 - **Tables** are unpacked when a name in the question can be one of theirs.
 
-So an area adds to the first download only its lines in the index and what the questions in `scripts/hot.js` read of it. Put a question there only if many people ask it. `scripts/build-web.sh` ends with a table of what every area and every crate costs the first download, and fails if the whole is above its limit; the same again without a build is `quod-all size target/costs.tsv web/core.wasm 3400000`. An area above some 10 KB there has a table that should be a pack, or a kind that is asked about too many texts. `cargo run --profile quick -p quod-all --example scale -- start` measures the start with none, ours, and up to 200 more areas.
+So an area adds to the first download only its lines in the index and what the questions in `scripts/hot.js` read of it. Put a question there only if many people ask it. `scripts/build-web.sh` ends with a table of what every area and every crate costs the first download, and fails if the whole is above its limit. The same again without a build is `quod-all size target/costs.tsv web/core.wasm 3400000 scripts/sizes.tsv`.
+
+`scripts/sizes.tsv` is what the last join left. A crate or an area that has grown by more than 25 KB since then, or a new one above 25 KB, fails the build as well, because every visitor pays for it. `target/heavy.tsv` says which functions it is, the heaviest first, with the bytes of their code and of the texts and tables that only they name. Mostly it is one of these, and none has to be in the first half: a table (make it a pack), a reader that works a text through before it says no (let it look for its words first), a list of texts that is built in code (`vec!` or an array of `String`; make it one text, or a `const` table), a list of names inside a table of everything (a list with only the names is enough to say no), a `pub const` list that several crates use (each gets a copy; make it a `static`), or a value of an unusual form, which every kind of every area is asked about (`SHAPES` in `quod-host`, `table.rs`). Then look which question of `scripts/hot.js` runs it: `node scripts/hot.js why quod_ask.tally` names them. If the growth has to be, the line of the part in `scripts/sizes.tsv` gets the reason behind a tab; a new part gets a line with 0 bytes and the reason. Only whoever joins a wave writes the numbers anew, `quod-all sizes target/costs.tsv > scripts/sizes.tsv`, and the reasons go with it.
+
+An area above some 10 KB there has a table that should be a pack, or a kind that is asked about too many texts. `cargo run --profile quick -p quod-all --example scale -- start` measures the start with none, ours, and up to 200 more areas.
 
 Signatures, wordings, conditions and laws are text, and are parsed when a question comes to them. In release builds a mistake in one would show only then, so test builds and `quod-all gate` parse them all. Do not rely on a user to find it.
 

@@ -212,6 +212,24 @@ Of the 466 features 58 are refused on purpose, and 77 wait without a wave.
 
 The contract may still change during wave 1. After it, it is frozen.
 
+### Rules for the authors of one wave
+
+- [Where a new thing goes](AREAS.md#where-a-new-thing-goes) comes first: whoever writes there meets nobody.
+- One author writes in `quod-ask`, one in `quod-area`, one in `quod-bridge`. Whoever else needs something there hands it in: the wording, the kind, the function with its example.
+- An area that takes a subject over from the older readers does not delete their entries. Its author hands in the patterns, and the author of `quod-ask` or whoever joins the wave deletes them. Until then `crates/quod-all/older.tsv` says who leads.
+- Begin with `scripts/warm.sh`, and count on 6 GB of disk for each checkout, 12 with a build for the browser.
+- Before you hand in, look at what your change does to answers: `quod-all answers` [before and after](AREAS.md#working-on-an-area).
+- The numbers in the README and in `scripts/sizes.tsv` are not yours. A part that had to grow gets a reason there, and nothing else.
+
+### What whoever joins a wave does
+
+1. Free the disk: the `target` of a checkout goes when all of it is in what is kept and nothing builds there any more.
+2. `quod-all answers` and `quod-all retold`, once before the join.
+3. Merge. `scripts/gone.sh` names lines that one side had taken out of the lists that merge by themselves. Cargo writes `Cargo.lock` anew.
+4. The answers again. Every line that changed was somebody's intention, or it is a fault.
+5. `scripts/check.sh`. If a part of the first download has grown too much, its author gets it back or gives the reason: [what an area costs](AREAS.md#what-an-area-costs). Then `quod-all sizes target/costs.tsv > scripts/sizes.tsv`, and only now the numbers in the README and on this page.
+6. Note the free disk and how long building and testing took each author, for the next plan.
+
 ## The areas
 
 For each: what the first version covers, typical questions, data, where the true values come from, the traps, and what is left for later. The number is an estimate of its functions.

@@ -22,6 +22,7 @@
 use crate::expr::{MOST_DIGITS, MOST_DIMENSIONS};
 use crate::{Data, Expr, Node, Packed, Sym};
 use std::collections::HashMap;
+use std::sync::LazyLock;
 use quod_num::{Int, Rat};
 
 pub const VERSION: u8 = 2;
@@ -36,8 +37,9 @@ fn uint(mut x: u64, out: &mut Vec<u8>) {
 fn zig(x: i64, out: &mut Vec<u8>) {
     uint((x << 1 ^ x >> 63) as u64, out)
 }
-const CRC: [[u32; 256]; 8] = {
-    let mut t = [[0u32; 256]; 8];
+/// Made when it is first needed: 8 kB of numbers that no compression makes smaller would be fetched by every visitor.
+static CRC: LazyLock<Box<[[u32; 256]; 8]>> = LazyLock::new(|| {
+    let mut t = Box::new([[0u32; 256]; 8]);
     let mut i = 0;
     while i < 256 {
         let (mut c, mut k) = (i as u32, 0);
@@ -55,18 +57,18 @@ const CRC: [[u32; 256]; 8] = {
         i += 1;
     }
     t
-};
+});
 /// CRC-32 (as in zip files), eight bytes at a time.
 fn crc32(b: &[u8]) -> u32 {
-    let mut c = !0u32;
+    let (mut c, crc) = (!0u32, &**CRC);
     let (chunks, rest) = b.as_chunks::<8>();
     for x in chunks {
         let lo = c ^ u32::from_le_bytes([x[0], x[1], x[2], x[3]]);
-        c = CRC[7][lo as usize & 255] ^ CRC[6][lo as usize >> 8 & 255] ^ CRC[5][lo as usize >> 16 & 255] ^ CRC[4][lo as usize >> 24]
-            ^ CRC[3][x[4] as usize] ^ CRC[2][x[5] as usize] ^ CRC[1][x[6] as usize] ^ CRC[0][x[7] as usize];
+        c = crc[7][lo as usize & 255] ^ crc[6][lo as usize >> 8 & 255] ^ crc[5][lo as usize >> 16 & 255] ^ crc[4][lo as usize >> 24]
+            ^ crc[3][x[4] as usize] ^ crc[2][x[5] as usize] ^ crc[1][x[6] as usize] ^ crc[0][x[7] as usize];
     }
     for &x in rest {
-        c = c >> 8 ^ CRC[0][(c as u8 ^ x) as usize];
+        c = c >> 8 ^ crc[0][(c as u8 ^ x) as usize];
     }
     !c
 }

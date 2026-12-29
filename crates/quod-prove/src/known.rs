@@ -106,13 +106,17 @@ pub(crate) fn times_as_much(t: &str) -> Option<Rat> {
 }
 fn judged(reading: String, outcome: Outcome) -> Option<Judged> { Some(Judged { reading, statement: None, asked: true, outcome }) }
 
+/// One of these words stands in every sentence of the table. Every question comes by here, and the table is long: whoever asks
+/// for none of it does not read it, and in the browser it is no part of the first download.
+const KEYS: &str = " range resistors sides length faster divisible hypotenuse diagonals end diagonal n ends side body inelastic resistor then add farthest flag distances its ";
+fn speaks(w: &str) -> bool { KEYS.contains(&format!(" {} ", w.trim_end_matches(',').to_ascii_lowercase())) }
 pub fn judge(text: &str) -> Option<Judged> {
     // Every question of the program comes by here
     if text.len() > 200 { return None }
     let t = to_show(text);
     let words: Vec<&str> = t.split_whitespace().collect();
     if words.len() < 3 { return None }
-    for e in book() {
+    for e in if words.iter().any(|w| speaks(w)) { book() } else { &[] } {
         for p in &e.called {
             let mut gaps = vec![];
             if fits(p, &words, &mut gaps) { if let Some(j) = e.judge(&gaps) { return Some(j) } }
@@ -402,6 +406,7 @@ mod tests {
     #[test]
     fn every_sentence_has_an_answer() {
         for e in book() {
+            for p in &e.called { assert!(p.iter().any(|w| speaks(w)), "no word of {p:?} stands in KEYS, so nobody finds it"); }
             // The last field of each entry is there, and a sentence without gaps is judged
             assert!(!e.says.is_empty() && !e.letters.is_empty() && !e.proved.is_empty(), "{:?}", e.called[0]);
             let t = e.called[0].join(" ");

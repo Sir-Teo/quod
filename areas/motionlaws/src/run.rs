@@ -402,6 +402,13 @@ pub fn double(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn is_named(e: &Expr) -> bool {
     case::of(e).is_some()
 }
+/// For the index: a text without one of these is none of this kind. `case::named` takes these words for each other.
+pub fn names(f: &mut dyn FnMut(&str)) {
+    case::names(&mut |n| {
+        f(n);
+        for (a, b) in [("turning", "rotating"), ("spinning top", "top that spins")] { f(&n.replace(a, b)); f(&n.replace(b, a)); }
+    })
+}
 pub fn name(t: &str) -> Option<Expr> {
-    case::named(t).map(|c| Expr::str(c.name))
+    case::named(t).map(Expr::str)
 }

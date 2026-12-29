@@ -1,7 +1,7 @@
 //! Cuts a finished WebAssembly module in two: the core, which a page loads before it can answer, and the rest, which it
 //! fetches afterwards.
 //!
-//!     quod-split all.wasm hot.txt core.wasm rest.wasm costs.tsv
+//!     quod-split all.wasm hot.txt core.wasm rest.wasm costs.tsv heavy.tsv
 //!     quod-split all.wasm marked.wasm marks.txt        an engine that notes which places it comes to, and what they are
 //!     quod-split all.wasm whole.wasm                   only takes out the names
 //!
@@ -602,21 +602,21 @@ fn owner(path: &str) -> &str {
     // The entries of an area are made in the list of areas
     if own == "quod_areas" && v.next() == Some("each") { v.next().unwrap_or(own) } else { own.strip_prefix("area_").unwrap_or(own) }
 }
-/// What of the core belongs to whom, a line for each: the owner, the bytes of its functions, and those of texts and tables that
-/// only its functions name; then the same as text for `quod-all size`, which knows how small it is when compressed.
-fn costs(m: &Module, hot: &dyn Fn(usize) -> bool) -> String {
+/// The functions of the core under the names that `whose` gives them, and for each thing in the memory which of these names it:
+/// its number, or how many names there are for several.
+type Belongs = (Vec<(String, Vec<usize>)>, Vec<Option<usize>>, Notes);
+fn belongs(m: &Module, hot: &dyn Fn(usize) -> bool, whose: &dyn Fn(&str) -> String) -> Belongs {
     let mut own: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-    (m.imported..m.types.len()).filter(|f| hot(*f)).for_each(|f| own.entry(owner(&path(&m.names[f])).into()).or_default().push(f));
-    let names: Vec<&String> = own.keys().collect();
+    (m.imported..m.types.len()).filter(|f| hot(*f)).for_each(|f| own.entry(whose(&path(&m.names[f]))).or_default().push(f));
+    let own: Vec<(String, Vec<usize>)> = own.into_iter().collect();
     let notes = m.notes().unwrap_or_default();
-    // Which owner names a thing, or `names.len()` for several
     let mut of: Vec<Option<usize>> = vec![None; notes.things.len()];
     let from = |id: u8, b: &[u8]| b.as_ptr() as usize - m.section(id).as_ptr() as usize;
     let within = |v: &[(usize, usize)], a: usize, b: usize| v[v.partition_point(|n| n.0 < a)..v.partition_point(|n| n.0 < b)].iter().map(|n| n.1).collect::<Vec<_>>();
-    for (k, name) in names.iter().enumerate() {
-        let mut open: Vec<(usize, usize)> = own[*name].iter().flat_map(|f| { let at = from(10, m.body(*f)); within(&notes.code, at, at + m.body(*f).len()) }).map(|t| (t, k)).collect();
+    for (k, (_, functions)) in own.iter().enumerate() {
+        let mut open: Vec<(usize, usize)> = functions.iter().flat_map(|f| { let at = from(10, m.body(*f)); within(&notes.code, at, at + m.body(*f).len()) }).map(|t| (t, k)).collect();
         while let Some((t, k)) = open.pop() {
-            let k = if of[t].is_some_and(|o| o != k) { names.len() } else { k };
+            let k = if of[t].is_some_and(|o| o != k) { own.len() } else { k };
             if of[t] == Some(k) { continue }
             of[t] = Some(k);
             if let Thing::Data(seg, a, b) = notes.things[t] {
@@ -625,7 +625,13 @@ fn costs(m: &Module, hot: &dyn Fn(usize) -> bool) -> String {
             }
         }
     }
-    let mut data = vec![vec![]; names.len() + 1];
+    (own, of, notes)
+}
+/// What of the core belongs to whom, a line for each: the owner, the bytes of its functions, and those of texts and tables that
+/// only its functions name; then the same as text for `quod-all size`, which knows how small it is when compressed.
+fn costs(m: &Module, hot: &dyn Fn(usize) -> bool) -> String {
+    let (own, of, notes) = belongs(m, hot, &|p| owner(p).into());
+    let mut data = vec![vec![]; own.len() + 1];
     let mut done = BTreeSet::new();
     for (t, k) in of.iter().enumerate().filter_map(|(t, k)| Some((t, (*k)?))) {
         if let Thing::Data(seg, a, b) = notes.things[t] {
@@ -633,10 +639,27 @@ fn costs(m: &Module, hot: &dyn Fn(usize) -> bool) -> String {
         }
     }
     let hex = |b: &[u8]| b.iter().map(|b| format!("{b:02x}")).collect::<String>();
-    names.iter().map(|n| n.as_str()).chain(["several"]).zip(data).map(|(n, d)| {
-        let code: Vec<u8> = own.get(n).into_iter().flatten().flat_map(|f| renumbered(m.body(*f), At::Here, |g| g, |t| t)).collect();
+    let nobody = ("several".to_string(), vec![]);
+    own.iter().chain([&nobody]).zip(data).map(|((n, functions), d)| {
+        let code: Vec<u8> = functions.iter().flat_map(|f| renumbered(m.body(*f), At::Here, |g| g, |t| t)).collect();
         format!("{n}\t{}\t{}\t{}\n", code.len(), d.len(), hex(&[code, d].concat()))
     }).collect()
+}
+/// What is heavy in the core, the heaviest first, nothing compressed: bytes of code, bytes of the texts and tables that nobody
+/// else names, and the function. What several functions name has a line of its own with the beginning of its text.
+fn heavy(m: &Module, hot: &dyn Fn(usize) -> bool) -> String {
+    let (own, of, notes) = belongs(m, hot, &|p| p.into());
+    let mut v: Vec<(usize, usize, String)> = own.iter().map(|(n, f)| (f.iter().map(|f| m.body(*f).len()).sum(), 0, n.clone())).collect();
+    let mut done = BTreeSet::new();
+    for (t, k) in of.iter().enumerate().filter_map(|(t, k)| Some((t, (*k)?))) {
+        let Thing::Data(seg, a, b) = notes.things[t] else { continue };
+        if !done.insert((seg, a)) { continue }
+        if k < own.len() { v[k].1 += b - a; continue }
+        let text: String = m.data[seg].1[a..b].iter().take(80).map(|c| if (32..127).contains(c) { *c as char } else { '.' }).collect();
+        v.push((0, b - a, format!("several: {text}")));
+    }
+    v.sort_by_key(|x| std::cmp::Reverse(x.0 + x.1));
+    v.iter().map(|(code, data, n)| format!("{code}\t{data}\t{n}\n")).collect()
 }
 /// Places of the table and the functions in them, those side by side together.
 fn elements(o: &mut Vec<u8>, places: impl Iterator<Item = (usize, usize)>) {
@@ -664,29 +687,30 @@ fn main() {
             write(marked, &m);
             write(list, l.as_bytes());
         }
-        [_, list, core, rest, costly] => {
+        [_, list, core, rest, costly, heaviest] => {
             let mark = format!("quod-{:016x}", plain(&bytes).iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100_0000_01b3)));
             let list = std::fs::read_to_string(list).expect("the list of functions");
             // Which marks were come to, or without them the names of functions
-            let ((c, r), cost) = match list.strip_prefix("marks\n") {
+            let ((c, r), cost, most) = match list.strip_prefix("marks\n") {
                 Some(l) => {
                     let (all, run) = parts::apart(&bytes, &l.lines().map(|n| n.parse().expect("the number of a mark")).collect());
                     let (m, hot) = (Module::read(&all), |f: usize| run.contains(&f));
-                    (cut(&m, &hot, &mark), costs(&m, &hot))
+                    (cut(&m, &hot, &mark), costs(&m, &hot), heavy(&m, &hot))
                 }
                 None => {
                     let (m, hot) = (Module::read(&bytes), list.lines().collect::<BTreeSet<_>>());
                     assert!(m.names.iter().any(|n| !n.is_empty()), "to be cut, a module needs the names of its functions");
                     let hot = |f: usize| hot.contains(path(&m.names[f]).as_str());
-                    (cut(&m, &hot, &mark), costs(&m, &hot))
+                    (cut(&m, &hot, &mark), costs(&m, &hot), heavy(&m, &hot))
                 }
             };
             write(core, &c);
             write(rest, &r);
             write(costly, cost.as_bytes());
+            write(heaviest, most.as_bytes());
         }
         _ => {
-            eprintln!("quod-split all.wasm hot.txt core.wasm rest.wasm costs.tsv, or all.wasm marked.wasm marks.txt, or all.wasm whole.wasm");
+            eprintln!("quod-split all.wasm hot.txt core.wasm rest.wasm costs.tsv heavy.tsv, or all.wasm marked.wasm marks.txt, or all.wasm whole.wasm");
             std::process::exit(2);
         }
     }
@@ -729,6 +753,7 @@ mod tests {
         assert_eq!((c.imported, c.types.len(), c.table.len()), (0, 1, 0));
         assert_eq!(c.code[0], [0, 0x20, 0, 0x41, 2, 0x11, 0, 0, 0x0b]);
         assert_eq!(costs(&m, &|f| f == 0), "rust\t6\t0\t002000100100\nseveral\t0\t0\t\n".replace("100100", "10010b"));
+        assert_eq!(heavy(&m, &|f| f == 0), "6\t0\t\n");
         assert!(r.more() && rest.windows(4).any(|w| w == b"mark"));
     }    /// `main` names "hot" and the pointer in it to "deep"; `lone`, which it does not call, names "cold".
     #[test]
