@@ -184,7 +184,13 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool
     if let Some(m) = quod_ask::unsaid(text) {
         return (Asked::done(Page { problem: Some(Problem { message: m, word: None, nearest: vec![] }), ..Page::of(text) }), By::Before);
     }
-    if let Some(p) = Some(text).filter(|t| !quod_ask::plain(t)).and_then(quod_ask::told) { return (Asked::done(p), By::Before) }
+    // A story is read twice, and `told` weighs what comes out. Everything else is asked only once
+    let mut by = By::Before;
+    let mut others = || { let (a, b) = once(s, text, cx, brain, last); by = b; a };
+    match quod_ask::told(text, &mut others) { Some(a) => (a, by), None => once(s, text, cx, brain, last) }
+}
+/// The areas, the older readers, and the same question in other words.
+fn once(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool) -> (Asked, By) {
     // What would be read, but not as it is meant
     let turned = quod_ask::turned(text).map(|(q, n)| { let left = quod_ask::left(text, &q); (q, n.into_iter().chain(left).collect::<Vec<_>>()) });
     let (mut a, mut by) = first(s, turned.as_ref().map_or(text, |t| &t.0), cx, brain);

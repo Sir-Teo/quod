@@ -202,6 +202,7 @@ cargo build --release -p quod-cli && python3 tests/oracle/compare.py 1 50
 | `quod-bridge` | what the kernel does not have itself, from the engine and the specialised crates; replies as screens show them |
 | `quod-engine` | older calculus, solvers and checks behind the bridge; plain-English input |
 | `quod-ask` | [questions in everyday words](docs/ASK.md), answered with a page; joins the crates below |
+| `quod-story` | reads word problems by a grammar, as a second reader beside those of `quod-ask`; an answer has a grade only if both agree |
 | `quod-area`, `areas/*` | [subjects](docs/AREAS.md) such as figures, graphs or planets: one folder and one list of entries each |
 | `quod-areas`, `quod-host`, `quod-all` | list the areas, join them to the kernel, read questions, build pages, check every entry |
 | `quod-data` | tables of facts: format, sources, a tool that makes and packs them |

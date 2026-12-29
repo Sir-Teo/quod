@@ -21,4 +21,5 @@ quod-integrate.workspace = true
 quod-numeric.workspace = true
 quod-reals.workspace = true
 quod-sums.workspace = true
+quod-story.workspace = true
 quod-graphics.workspace = true

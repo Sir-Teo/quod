@@ -58,6 +58,8 @@ impl Reader<'_> {
     }
     pub fn worth_of(&mut self, q: &Q) -> R<Val> {
         let i = self.price(&q.kind, &q.v.dims, true)?.ok_or(Why::No("no price".into()))?;
+        let Key::Price { kind, .. } = &self.w.lines[i].key else { unreachable!() };
+        if self.w.lines[i].told[0] && q.v.p.constant().or(self.known(&q.v)).is_some_and(|n| !n.is_one()) && self.maybe_other(kind, &q.kind) { return open(format!("whether these are {} was not said", show(kind, true))) }
         Ok(self.level(i, false).mul(&q.v))
     }
     /// Does the kind have a price that was told for itself?
@@ -1018,8 +1020,10 @@ impl Reader<'_> {
                     let e = self.sort(&kb);
                     let l = self.attr(e, "length")?;
                     let per = self.level(l, false);
-                    self.w.note(format!("the length is cut into {x} equal {}", show(&kb, true)));
-                    self.assume(&per.times(x), &total.v, "All pieces are equally long.")?;
+                    // "into 6 pieces" can be long and short ones
+                    let even = t.even || self.c.advs.iter().any(|a| self.says(a, "even")) || b.of.is_some() || b.marks.iter().any(|m| m.starts_with("equal") || ["same", "identical", "even"].contains(&m.as_str()));
+                    self.w.note(format!("the length is cut into {x} {}{}", if even { "equal " } else { "" }, show(&kb, true)));
+                    if even { self.assume(&per.times(x), &total.v, "All pieces are equally long.")? }
                     self.w.kind = Some(kb);
                     return self.there(&n);
                 }

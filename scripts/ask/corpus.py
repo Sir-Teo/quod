@@ -1604,7 +1604,8 @@ for q, v in [
     ('Emil gets 3 euros pocket money a week. How much is that in a year?', '156'),
 ]:
     W(q, F(v))
-nw('Oskar has 5 euros more than Anna. Anna has 12 euros. The box weighs 2 kg. How much do they have together?')
+# What the box weighs has nothing to do with it
+W('Oskar has 5 euros more than Anna. Anna has 12 euros. The box weighs 2 kg. How much do they have together?', 12 + 5 + 12, 'euros')
 W('A paper is 0.1 mm thick. How high is a pile of 500 sheets?', 50, 'mm')
 W('Eva buys a coat for 119 euros with a 20 euro voucher. How much does she pay?', 119 - 20, 'euros')
 W('Our dog weighs 18 kg, the cat 4.5 kg. How many times heavier is the dog?', 18 / F(45, 10))
@@ -1644,11 +1645,11 @@ for q in [
     'A runner does 12 laps of 400 m. Every second one is free. How many km is that?',
     'Noah saves 5 euros every week. His brother has the same. How much does he have after half a year?',
     'A bus with 32 passengers stops. 9 get off and 14 get on. It was 20 degrees outside. How many passengers are on the bus now?',
-    '8 chairs cost 360 euros. The box weighs 2 kg. What do 5 chairs cost?',
     'A tree is 1.8 m high and grows 40 cm a year. Then the price doubled. In how many years will it be 5 m high?',
     'A garden is 20 m long and 15 m wide. On Sunday the shop is closed. How much fence do I need to go all around it?',
 ]:
     nw(q)
+W('8 chairs cost 360 euros. The box weighs 2 kg. What do 5 chairs cost?', F(360, 8) * 5, 'euros')
 nw('25 °C + 10 °C')
 # What a number belongs to: the price of one, the boxes with all that is in them, whole packs, and only what the question names. The
 # truths were worked out by hand before the program was asked
@@ -1661,7 +1662,6 @@ for q, v, unit in [
     ('A pack of 4 batteries costs 5 euros. Mia has 22 euros. How many batteries can she buy?', 22 // 5 * 4, 'batteries'),
     ('A jacket costs $80. The price is reduced by 20%. Tom pays with a $100 note. How much change does he get?', 100 - 80 * F(4, 5), ''),
     ('A jacket costs $80. The price is reduced by 20% and then by another 10%. Tom pays with a $100 note. How much change does he get?', 100 - 80 * F(4, 5) * F(9, 10), ''),
-    ('Tom has $100. He buys a jacket for $80. The price is reduced by 20%. How much money does he have left?', 100 - 80 * F(4, 5), ''),
     ('A jacket costs $80. The price is reduced by $20. How much do 3 jackets cost now?', 3 * (80 - 20), ''),
     ('A jacket costs $80. The price is reduced by $20 and then by another $10. How much do 2 jackets cost now?', 2 * (80 - 20 - 10), ''),
     ('A cake costs 12 euros. The baker raises the price by 3 euros. How much do 4 cakes cost now?', 4 * (12 + 3), ''),
@@ -1695,16 +1695,18 @@ for q, v, unit in [
 # Which price it is, whose boxes went, or what was lost beside the cards is not said, or nobody can do anything with it
 for q in [
     'Tom has $100. He buys a jacket for $50 and a shirt for $20. The price is reduced by 10%. How much money does he have left?',
+    'Tom has $100. He buys a jacket for $80. The price is reduced by 20%. How much money does he have left?',
     'A jacket costs $80. There is a discount of $20. How much do 3 jackets cost?',
     'A jacket costs $80. Tom has $100 and gets 10% more. He buys the jacket. How much does he have left?',
-    'A shop has 5 boxes with 12 pencils each. 2 cars are sold. How many pencils are left?',
     'Tom has 5 boxes with 12 cards each. Ann sells 2 boxes. How many cards does Tom have left?',
-    'Tom has 5 boxes with 12 cards each. He loses 2 pencils. How many cards does he have left?',
     'Tom has 40 cards and loses 3 pencils. How many cards does he have left?',
     'Tom has 20 pens. He sells 5 red pens and 3 blue pens. How many red pens did he sell?',
-    'Mr Hill sells 12 pies at $5 each. He pays $20 for apples. How much did he pay?',
 ]:
     nw(q)
+# Things that are no part of what is asked, and are read as that
+W('A shop has 5 boxes with 12 pencils each. 2 cars are sold. How many pencils are left?', 5 * 12, 'pencils')
+W('Tom has 5 boxes with 12 cards each. He loses 2 pencils. How many cards does he have left?', 5 * 12, 'cards')
+W('Mr Hill sells 12 pies at $5 each. He pays $20 for apples. How much did he pay?', 20, 'dollars')
 with open(os.path.join(OUT, '..', 'stories.tsv'), 'w', encoding='utf-8') as f:
     f.write('\n'.join(stories) + '\n')
 print(len(stories) - 2, 'word problems')

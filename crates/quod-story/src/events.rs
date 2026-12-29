@@ -82,7 +82,12 @@ impl Reader<'_> {
                 return Ok(Some(*i));
             }
             if fits.len() != all.len() { return open("whose they are was not said") }
-            if !fits.is_empty() { let k = self.pick(fits.len()); return Ok(Some(fits[k])) }
+            if !fits.is_empty() {
+                let i = fits[self.pick(fits.len())];
+                // "His sister eats 11 nuts": from his, if he is asked what is left
+                if let (Key::Stock { who: Some(h), .. }, Some(w), "use") = (&self.w.lines[i].key, who.first(), self.beside_event()) { if h != w && self.w.ents[*h].person && self.w.ents[*w].person { self.w.guests.push(i) } }
+                return Ok(Some(i));
+            }
             if self.w.lines.iter().any(|l| matches!(&l.key, Key::Stock { kind, .. } if self.covers(kind, &q.kind) || kind.noun == q.kind.noun)) { return no(format!("which {} this is about is open", show(&q.kind, true))) }
         }
         // "4 boxes with 25 nails each", and then some of the nails go: so many were there
@@ -305,7 +310,7 @@ impl Reader<'_> {
             return self.equal(&goods.v, &v);
         }
         // "buys 3 stamps for his sister": whose they are then is open
-        let favour = c.wh == Wh::No && pps.iter().any(|p| p.prep == "for" && p.np.amt == Amt::No && (!p.np.name.is_empty() || self.b.person(&p.np.noun) || self.b.flag(&p.np.noun, "group")));
+        let favour = c.wh == Wh::No && pps.iter().any(|p| p.prep == "for" && p.np.amt == Amt::No && (!p.np.name.is_empty() || self.b.person(&p.np.noun) || self.b.flag(&p.np.noun, "group") || f.event == "make" && ["shop", "cafe", "café", "bakery", "restaurant", "market", "hotel", "fair"].contains(&p.np.noun.as_str())));
         // "4 pears from her bag": the bag has a part in the event
         if c.wh == Wh::No && !slots.iter().any(|s| s.0 == "from") && said.post.iter().any(|p| p.prep == "from" && !p.np.noun.is_empty()) { return no("from where these are was not understood") }
         // "2 tickets for children" may have a price of their own
@@ -425,7 +430,7 @@ impl Reader<'_> {
             if let (true, Some(p)) = (f.event == "buy" && !crate::trade::differ(&said), amount(b)) { self.w.singly.push((goods.kind.clone(), p.v)) }
         }
         if let Some(q) = amount("got") { let v = self.told_var(&format!("{} that come for them", show(&q.kind, true)), &q.v)?; slots.push(("got".into(), v, q.kind)) }
-        let cost = slots.iter().find(|s| s.0 == "bill").map_or(String::new(), |s| format!(", for {}", if s.1.p.constant().is_some() { self.number(&s.1) } else { "the price of one times the number".into() }));
+        let cost = slots.iter().find(|s| s.0 == "bill").map_or(String::new(), |s| format!(", for {}", if s.1.p.constant().is_some() { self.number(&s.1) } else { crate::say::worth(&self.w, &s.1.p) }));
         self.w.note(format!("{name}{} {}{cost}", c.verb, self.much(&goods.v, &goods.kind)));
         match c.modal.as_str() {
             "" => {}

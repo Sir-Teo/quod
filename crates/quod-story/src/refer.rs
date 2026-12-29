@@ -394,6 +394,17 @@ impl<'a> Reader<'a> {
         Ok(d)
     }
     /// The price of one of a kind, or of a kilo of it. A cinema ticket is a ticket
+    /// A mark that tells things of one kind apart, which can well differ in price or weight: large, red, for a child
+    pub fn tells_apart(&self, m: &str) -> bool {
+        self.b.sense(m, "adj").is_some_and(|s| s.get("of").is_some()) || self.b.person(m) || m.strip_prefix("with ").is_some_and(|m| self.b.flag(m, "cut")) || m.strip_prefix("for ").is_some_and(|m| self.b.person(m)) || ["special", "luxury", "premium", "first-class", "used", "reduced", "single", "return", "family", "group", "simple", "fancy"].contains(&m)
+    }
+    /// "A red toy costs 25 dollars. Tom buys 3 toys": whether they are red ones is open. "How much do 2 cakes cost" right after a big
+    /// cake speaks of such a cake, but a ticket for a child is not any ticket.
+    pub fn maybe_other(&self, told: &Kind, k: &Kind) -> bool {
+        let size = |m: &str| self.b.sense(m, "adj").is_some_and(|s| s.get("of").is_some());
+        let apart = |m: &str| if self.c.wh == crate::grammar::Wh::No { self.b.is(m, "adj") || self.tells_apart(m) } else { self.tells_apart(m) && !size(m) };
+        told.marks.iter().any(|m| !k.marks.contains(m) && apart(m)) || told.noun.strip_suffix(k.noun.as_str()).map(str::trim).is_some_and(|m| !k.noun.is_empty() && !m.is_empty() && apart(m))
+    }
     pub fn price(&mut self, k: &Kind, dims: &Dims, make: bool) -> R<Option<usize>> {
         let fits = |r: &Self, a: &Kind, b: &Kind| r.covers(a, b) || a.noun.is_empty() && !dims.is_empty();
         let all: Vec<usize> = (0..self.w.lines.len()).filter(|i| matches!(&self.w.lines[*i].key, Key::Price { kind, dims: d } if d == dims && (kind == k || fits(self, k, kind) || fits(self, kind, k)))).collect();
@@ -401,7 +412,7 @@ impl<'a> Reader<'a> {
         if let [i] = all.as_slice() {
             // "A pizza costs 8 euros" says nothing about a large one, "a ticket" nothing about one for a child
             let Key::Price { kind, .. } = &self.w.lines[*i].key else { unreachable!() };
-            let own = |m: &str| self.b.sense(m, "adj").is_some_and(|s| s.get("of").is_some()) || self.b.person(m) || m.strip_prefix("with ").is_some_and(|m| self.b.flag(m, "cut")) || m.strip_prefix("for ").is_some_and(|m| self.b.person(m)) || ["special", "luxury", "premium", "first-class", "used", "reduced", "single", "return", "family", "group", "simple", "fancy"].contains(&m);
+            let own = |m: &str| self.tells_apart(m);
             let head = k.noun.strip_suffix(kind.noun.as_str()).map_or("", str::trim);
             if self.w.lines[*i].told[0] && (k.marks.iter().any(|m| !kind.marks.contains(m) && own(m)) || !head.is_empty() && own(head)) { return open(format!("what a {} costs was not said", show(k, false))) }
             return Ok(Some(*i));

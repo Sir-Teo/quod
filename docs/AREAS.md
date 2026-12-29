@@ -28,7 +28,7 @@ Several people work on Quod at the same time. Two of them seldom meet in one fil
 |---|---|---|
 | a wording of a subject that has an area | the entry in `areas/X` | none; one line in `settled.tsv` if two areas claim a word |
 | a wording that has to be turned round before anybody reads it | `quod-ask`, with an example that it takes and one that it must leave | that file, written by the one author of `quod-ask` |
-| a story over several sentences | a file of its own in `quod-ask`, as in `src/tally` | one line in a list of readers |
+| a story over several sentences | `quod-story`: a word or an event in `data/`, with stories in `tests/stories.tsv`; never the same rule in `quod-ask` as well, for the two check each other | none |
 | a function of an area, a card or a line of an answer | the entry in `areas/X` | none |
 | a function of the core | a new file in `crates/quod-bridge/src`, or its family in `quod-kernel` | one line in the table, one in `names.tsv` |
 | a card on every answer | the door of `quod-all` | that file |
@@ -49,6 +49,7 @@ What a crate may know, from the bottom to the top. A test holds the lines marked
 | `quod-area` | the contract | any area (*) |
 | `quod-host` | phrases, tables and the gate, for whichever areas it is given | an area by its name (*) |
 | `quod-ask`, `quod-life`, `quod-facts` | words, and their own older answers | the areas |
+| `quod-story` | numbers and its own words: how a story is read | every other reader, `quod-ask` first of all |
 | `quod-all` | everything: it decides the order, finishes pages, checks | the inside of an area. The names of areas stand in `older.tsv` and `settled.tsv` and not in code (*) |
 
 A list to which several authors add merges by itself, with a test for what two sides can say against each other, or it is a folder with a file for each. In `quod-ask` a new or moved entry that turns a sentence into another has an example that it takes and one that it must leave, and it uses each of its gaps, or says which words are lost. How a wave is planned and joined is in [the plan](PLAN.md#a-wave-from-beginning-to-end).

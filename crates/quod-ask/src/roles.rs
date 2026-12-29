@@ -489,7 +489,7 @@ pub fn honest(p: &mut Page) {
     (a.grade, a.reason) = (Grade::NO_CLAIM, WHY.into());
 }
 /// A story, or a statement with numbers and a question after it: "5 km in 25 minutes, how long for 8 miles"
-fn tells(t: &str) -> bool {
+pub(crate) fn tells(t: &str) -> bool {
     let low = crate::story::digits(&t.to_lowercase());
     let sentences = low.split_inclusive(['.', '?', '!', '\n']).fold(vec![String::new()], |mut v, s| {
         if v.last().is_some_and(|l| l.split_whitespace().count() > 1 && l.ends_with(['.', '?', '!', '\n']) && !l.ends_with("..")) && s.starts_with(char::is_whitespace) { v.push(String::new()) }

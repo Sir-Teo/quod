@@ -260,8 +260,12 @@ impl Reader<'_> {
             Some(&(&int(0) - &rest.constant()?) / c)
         }), _ => None }
     }
+    /// One quantity of which nothing is known, and not "10 more than Joy"
+    fn plain(&self, v: &Val) -> bool {
+        matches!(v.p.vars().as_slice(), [x] if v.p == Poly::var(*x))
+    }
     pub fn number(&self, v: &Val) -> String {
-        match v.p.constant().or(self.known(v)) { Some(r) => crate::say::amount(&r, &v.dims, None, &self.w.money), None => "an unknown amount of".into() }
+        match v.p.constant().or(self.known(v)) { Some(r) => crate::say::amount(&r, &v.dims, None, &self.w.money), None if self.plain(v) => "an unknown amount".into(), None => crate::say::worth(&self.w, &v.p) }
     }
     /// Reads the clause into the world
     pub fn run(&mut self) -> R<()> {
@@ -441,7 +445,8 @@ impl Reader<'_> {
         Ok(())
     }
     pub fn much(&self, v: &Val, k: &Kind) -> String {
-        if k.noun.is_empty() || k.noun == "money" { return self.number(v).trim_end_matches(" of").to_string() }
+        if k.noun.is_empty() || k.noun == "money" { return self.number(v) }
+        if v.p.constant().or(self.known(v)).is_none() { return if self.plain(v) { format!("an unknown amount of {}", show(k, true)) } else { crate::say::worth(&self.w, &v.p) } }
         let one = v.p.constant() == Some(Rat::one());
         // "24 cakes", though cake can be weighed too
         if v.dims.is_empty() && k.marks.is_empty() { return format!("{} {}", self.number(v), if one { k.noun.clone() } else { crate::refer::many_of(&k.noun) }) }
@@ -660,7 +665,7 @@ impl Reader<'_> {
         if f.event == "do" && get("goods").is_some_and(|g| matches!(&g.amt, Amt::Unit(_, u) if u.dims == dim("time")) || self.b.flag(&g.noun, "when")) { return no("what is done here was not said") }
         if ["part", "note"].contains(&f.event.as_str()) && self.in_groups(get("who").as_ref(), pps, t)? { return Ok(()) }
         // What the word does to those that are there already is open
-        if let (Wh::No, Some(g), false) = (c.wh, get("goods").filter(|g| matches!(g.amt, Amt::Num(_)) && (!g.noun.is_empty() || g.more != 0 && self.w.kind.is_some()) && g.of.is_none()), f.event == "pack") {
+        if let (Wh::No, Some(g), false) = (c.wh, get("goods").filter(|g| matches!(g.amt, Amt::Num(_)) && (!g.noun.is_empty() || (g.more != 0 || ["collect", "find", "gather", "pick up"].contains(&c.verb.as_str())) && self.w.kind.is_some()) && g.of.is_none()), f.event == "pack") {
             let k = if g.noun.is_empty() { self.w.kind.clone().unwrap_or_default() } else { self.kind(&Np { amt: Amt::No, more: 0, ..g.clone() })? };
             let there: Vec<bool> = self.stocks(None, &k, None).into_iter().filter(|i| self.w.lines[*i].told.contains(&true)).map(|i| matches!(&self.w.lines[i].key, Key::Stock { who: Some(h), .. } if self.w.ents[*h].person)).collect();
             let from = |p: &Pp| (p.prep == "from" && !p.np.noun.is_empty() || ["under", "behind", "in"].contains(&p.prep.as_str()) && p.np.own.is_some()) && p.np.name.is_empty() && !self.b.person(&p.np.noun);
@@ -672,6 +677,11 @@ impl Reader<'_> {
                 "collect" | "find" | "gather" | "pick up" => there.contains(&true) && place,
                 _ => false,
             };
+            // Tom has 13 fish and "gives his 4 fish to Ann": then he had 4 and not 13
+            if let (Some(_), Amt::Num(n), true) = (&g.own, &g.amt, g.more == 0 && !g.noun.is_empty()) {
+                let mut all = self.stocks(None, &k, None).into_iter().filter(|i| self.w.lines[*i].told[0] && matches!(&self.w.lines[*i].key, Key::Stock { who: Some(h), kind } if self.w.ents[*h].person && *kind == k));
+                if all.any(|i| self.known(self.w.lines[i].now()).is_some_and(|x| x != *n)) { return crate::refer::open(format!("whether these are all {} or only some was not said", show(&k, true))) }
+            }
             if open { return no(format!("whether \"{}\" speaks of the {} that are counted already is open", c.verb, show(&k, true))) }
         }
         match f.event.as_str() {
@@ -754,6 +764,7 @@ impl Reader<'_> {
                     let same: Vec<usize> = all.iter().copied().filter(|i| self.w.ents[*i].marks == k.marks).collect();
                     let same = if same.is_empty() { all.into_iter().filter(|i| k.marks.iter().all(|m| self.w.ents[*i].marks.contains(m))).collect() } else { same };
                     let e = match same.as_slice() { [] if asks(&o) => return open("what one of them weighs was not said"), [] => self.sort(&k), [e] => *e, _ => return no("which of them weigh so much is open") };
+                    if self.maybe_other(&Kind { noun: self.w.ents[e].noun.clone(), marks: self.w.ents[e].marks.clone() }, &k) { return open("whether the others weigh as much was not said") }
                     self.w.heard.push(x.clone());
                     let i = self.attr(e, "weight")?;
                     let all = self.level(i, false).times(&x);

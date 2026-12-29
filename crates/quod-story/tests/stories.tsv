@@ -1014,3 +1014,35 @@ Ina has 9 shells. She collects 2 shells from the beach. How many shells does she
 Ina has 9 flowers. She plants 2 flowers. How many flowers does she have now?	refuse
 There are 24 eggs in the fridge. Papa cooks 5 eggs. How many eggs are in the fridge?	refuse
 Papa cooks 5 eggs. Mama cooks 3 eggs. How many eggs do they cook?	8 eggs
+# Whether the same things are meant, and what takes off so much that nobody told
+A child ticket costs 7 euros. Ina buys 3 tickets. How much does she pay?	refuse
+A child ticket costs 7 euros. Ina buys 3 child tickets. How much does she pay?	21 euros
+A red toy costs 25 dollars. Tom buys 3 toys. How much does he pay?	refuse
+A toy costs 25 dollars. Tom buys 3 toys. How much does he pay?	75 dollars
+A small coffee costs 3 euros. Ina buys 2 coffees. How much does she pay?	refuse
+A child ticket costs 5 euros. How much do 3 tickets cost?	refuse
+A toy costs 25 dollars. Tom buys 3 toys. The shop is in a sale. How much does he pay?	refuse
+A toy costs 25 dollars. Tom buys 3 toys. He has a coupon. How much does he pay?	refuse
+A pen costs 2 euros. Tom buys 3 pens. He has a gift card. How much does he pay?	refuse
+Ina has 40 euros. She pays 10 euros with her card. How much money does Ina have now?	refuse
+There are 12 bottles in the crate. Ann drinks 2 bottles. How many bottles are in the crate?	refuse
+Eva has 9 pencils. She breaks 4 of them. How many pencils does she have?	refuse
+Eva has 9 plums. She collects 4 from the floor. How many plums does she have now?	refuse
+David has 13 fish. He gives his 4 fish to Ella. How many fish does David have now?	refuse
+David has 13 fish. He gives 4 fish to Ella. How many fish does David have now?	9 fish
+Felix has 27 nuts. His sister eats 11 nuts. How many nuts does Felix have?	refuse
+Felix has 27 nuts. His sister eats 11 nuts. How many nuts does Felix have left?	16 nuts
+Ina has 9 cakes. She bakes 2 cakes for a shop. How many cakes does she have?	refuse
+Lena cuts a rope of 24 m into 6 pieces. How long is each piece?	refuse
+Lena cuts a rope of 24 m into 6 equal pieces. How long is each piece?	4 metres
+There are 24 apples on the tree. Papa eats 8 apples. How many apples are on the tree?	refuse
+# Pounds that are paid, a percentage of something, a share, and what one of several has
+A jumper costs £40. Tom buys 2 jumpers. How much does he pay?	80 pounds
+A jumper costs 40 pounds. Tom buys 2 jumpers. How much does he pay?	80 pounds
+Two adults and four children go to the museum. Adults pay 12 pounds and children 5 pounds. What does it cost altogether?	44 pounds
+I bought a bike for 120 and sold it for 150. What is my percentage profit?	refuse
+A cinema has 10 rows of 20 seats. The first row has only 15. How many seats are there?	refuse
+Ann has 80 euros. She spends 1/4 on shoes, gets 20 euros and spends 1/4 on a hat. How much is left?	refuse
+6 workers need 10 days to build a wall and take 2 breaks. How long do 4 workers need?	refuse
+Tom has 5 boxes with 12 cards each. Ann sells 2 boxes. How many cards does Tom have left?	refuse
+Tom has 40 cards. He buys 2 packs with 6 cards each. How many cards did he buy?	12 cards

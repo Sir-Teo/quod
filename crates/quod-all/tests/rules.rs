@@ -33,6 +33,12 @@ fn areas_know_only_the_contract() {
     }
     assert_eq!(bad, Vec::<String>::new());
 }
+/// The second reader of stories confirms the first only as long as it shares nothing with it but numbers.
+#[test]
+fn two_readers_of_stories_share_nothing() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    assert_eq!(needs(&root.join("crates/quod-story/Cargo.toml")), ["quod-num"]);
+}
 /// Every crate that a manifest names for the program itself, in whatever way it is written; not those for tests.
 fn named(manifest: &str) -> Vec<String> {
     let mut v: Vec<String> = manifest.split("\n[").filter(|p| !p.starts_with("dev-dependencies")).flat_map(|p| {

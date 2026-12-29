@@ -924,6 +924,7 @@ dependencies = [
  "quod-numeric",
  "quod-reals",
  "quod-special",
+ "quod-story",
  "quod-sums",
  "quod-work",
 ]

@@ -231,7 +231,7 @@ impl Reader<'_> {
             let split = ask && who.iter().all(|w| self.stock(Some(*w), &q.kind, &d).is_ok_and(|i| i.is_some_and(|i| self.w.split.contains(&i))));
             if !t.joint && !split { return no("whether each has that or all together is open") }
             let s = self.sum(&v)?;
-            self.w.note(format!("{}{}: {} together", if ask { "the question: " } else { "" }, self.calls(who), self.much(&q.v, &q.kind)));
+            if ask { let k = if q.kind.noun.is_empty() || q.kind.noun == "money" { "how much money".into() } else { format!("how many {}", show(&q.kind, true)) }; self.w.note(format!("the question: {k} {} have together", self.calls(who))) } else { self.w.note(format!("{}: {} together", self.calls(who), self.much(&q.v, &q.kind))) }
             if !ask { self.w.kind = Some(q.kind.clone()) }
             return self.equal(&s, &q.v);
         }
@@ -311,6 +311,12 @@ impl Reader<'_> {
             }
             if line.is_none() { return open(format!("how many {} {} was not said", show(&q.kind, true), one.map_or("there are".into(), |w| format!("{} has", self.call(w))))) }
         }
+        // Who breaks 4 of 9 pencils has 9, or 5 that can still be used; and an empty bottle is a bottle
+        let spoilt = |f: &Flow| f.verb == "break" || f.verb == "drink" && f.slots.iter().any(|s| s.0 == "goods" && s.1.dims.is_empty() && ["bottle", "can", "glass", "cup", "carton"].contains(&s.2.noun.as_str()));
+        if ask && !t.left && (!t.now && one.is_some_and(|w| self.w.ents[w].person) || self.w.flows.iter().any(|f| f.verb == "drink")) && self.w.flows.iter().any(|f| !f.habit && spoilt(f) && f.slots.iter().any(|s| s.0 == "goods" && (self.covers(&q.kind, &s.2) || self.covers(&s.2, &q.kind)))) { return open("whether the broken or empty ones are counted was not said") }
+        // "24 apples on the tree. Papa eats 8 apples. How many are on the tree?": from where his came was not said
+        let elsewhere = |f: &Flow| f.verb == "eat" && f.who.iter().any(|w| self.w.ents[*w].person);
+        if ask && !t.left && !t.now && one.is_some_and(|w| ["tree", "bush"].contains(&self.w.ents[w].noun.as_str())) && self.w.flows.iter().any(|f| !f.habit && elsewhere(f) && f.slots.iter().any(|s| s.0 == "goods" && s.2 == q.kind)) { return open("whether what was eaten came from these was not said") }
         if let (true, Some(i), Some(w), false) = (ask, line, one, t.left || t.first) { if self.w.guests.contains(&i) && self.w.ents[w].person { return open("whether the others took from these was not said") } }
         let Some(i) = line else {
             let i = self.start(one, &q.kind, &d);

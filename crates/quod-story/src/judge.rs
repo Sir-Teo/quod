@@ -108,12 +108,14 @@ fn stray(w: &World, p: &Poly, used: &[(Kind, Vec<usize>, String)], used_vars: &[
     let place = place || w.asked_now && !person(who) && w.lines.iter().any(|l| l.changed && !l.fell && matches!(&l.key, Key::Stock { who: Some(h), .. } if !who.contains(h)) && l.lv.iter().any(|x| x.p.vars().iter().any(|v| p.vars().contains(v))));
     // Her brother sells 4 sheep: hers or his was not said
     let place = place || all.iter().any(|x| x.1.iter().any(|i| w.ents[*i].owner.is_some_and(|o| who.contains(&o))) && w.flows.iter().any(|f| f.verb == x.2 && f.who == x.1 && ["sell", "lose", "use"].contains(&f.event.as_str())));
+    // "Tom has 5 boxes with 12 cards each. Ann sells 2 boxes": his or hers was not said either
+    let place = place || state && all.iter().any(|x| used.iter().any(|u| u.0.noun == x.0.noun && u.2 == "rate") && w.flows.iter().any(|f| f.verb == x.2 && f.who == x.1 && ["sell", "lose", "use"].contains(&f.event.as_str())));
     let other = |x: &(Kind, Vec<usize>, String)| !who.is_empty() && !x.1.is_empty() && !x.1.iter().any(|i| who.contains(i)) && !place;
     let event = |x: &(Kind, Vec<usize>, String)| !state && !x.2.is_empty() && x.2 != "rate" && x.2 != *verb && used.iter().all(|u| u.2 != x.2) && w.flows.iter().any(|f| f.verb == *verb);
     // What was there before is no part of "how many did he sell"
     // But "150 were there, then 38" tells itself how many were sold
     let gap = p.vars().iter().any(|v| w.lines.iter().any(|l| matches!(l.key, Key::Stock { .. }) && l.told.iter().filter(|t| **t).count() > 1 && l.lv.iter().any(|x| x.p.vars().contains(v))));
-    let before = |x: &(Kind, Vec<usize>, String)| !gap && !state && x.2.is_empty() && used.iter().any(|u| !u.2.is_empty() && u.2 != "rate" && u.2 != "price" && near(&u.0.noun, &x.0.noun));
+    let before = |x: &(Kind, Vec<usize>, String)| !gap && !state && x.2.is_empty() && used.iter().any(|u| !u.2.is_empty() && u.2 != "price" && near(&u.0.noun, &x.0.noun) && (u.2 != "rate" || used.iter().any(|v| v.2 == *verb && w.rates.iter().any(|r| near(&r.per.noun, &v.0.noun) && near(&r.of.noun, &u.0.noun)))));
     // "A bag of 5 kg costs 11 dollars. How much do 3 bags cost?"
     if !all.is_empty() && all.iter().all(|x| x.2 == "rate") && w.asks.iter().all(|a| a.val.dims == dim("money")) && p.vars().iter().all(|v| !w.vars[*v].dims.is_empty()) && w.rates.iter().any(|r| p.vars().iter().any(|v| r.val.p.vars().contains(v)) && used.iter().any(|u| u.2 == "price") && w.lines.iter().any(|l| matches!(&l.key, Key::Price { kind, dims } if dims.is_empty() && kind.noun == r.per.noun) && l.lv.iter().any(|v| v.p.vars().iter().any(|v| used_vars.contains(v))))) { return false }
     // "Each book has 200 pages", and no word of pages elsewhere
@@ -159,9 +161,18 @@ pub fn judge(world: &World) -> Verdict {
     for (p, noun, verb) in &w.named {
         // "A discount on shoes" says nothing about the coat
         if p == "off" && !b.flag(noun, "when") && !b.person(noun) && w.lines.iter().any(|l| matches!(l.key, Key::Price { .. })) && !w.lines.iter().any(|l| matches!(&l.key, Key::Price { kind, .. } if b.is_a(&kind.noun, noun) || b.is_a(noun, &kind.noun))) { return Verdict::Open(format!("what the discount for \"{noun}\" changes was not said")) }
+        // "The shop is in a sale", and by how much was not said; money paid with a card may or may not be counted in what she has
+        if (p == "in" || p == "on") && noun == "sale" && w.asks.iter().any(|a| a.val.dims == dim("money")) && w.extra.is_empty() && !w.lines.iter().any(|l| l.changed && matches!(l.key, Key::Price { .. })) { return Verdict::Open("what the sale takes off was not said".into()) }
+        if p == "with" && ["card", "credit card", "debit card", "phone"].contains(&noun.as_str()) && w.quest.1 == "have" && w.asks.iter().any(|a| a.val.dims == dim("money")) { return Verdict::Open("whether the money on the card is counted in was not said".into()) }
         if !["with", "in", "without", "on"].contains(&p.as_str()) || !["weigh", "be", "cost", "measure", "have"].contains(&verb.as_str()) { continue }
         let own = |l: &Line| l.told[0] && match &l.key { Key::Attr { of, .. } => w.ents[*of].noun == *noun, Key::Price { kind, .. } => kind.noun == *noun && p != "in" && p != "on", _ => false };
         if w.lines.iter().any(own) { return Verdict::Open(format!("whether \"{p} {noun}\" is counted in was not said")) }
+    }
+    // "He has a coupon": worth how much?
+    if w.asks.iter().any(|a| a.val.dims == dim("money")) {
+        if let Some(k) = w.lines.iter().find_map(|l| match &l.key { Key::Stock { who: Some(_), kind } if ["coupon", "voucher", "gift card", "discount card", "loyalty card"].iter().any(|n| kind.noun == *n || kind.marks.iter().any(|m| format!("{m} {}", kind.noun) == *n)) => Some(kind), _ => None }) {
+            if !w.asks.iter().any(|a| a.noun == k.noun) && !w.lines.iter().any(|l| matches!(&l.key, Key::Price { kind, .. } if kind.noun == k.noun)) && !w.flows.iter().any(|f| f.slots.iter().any(|s| s.2.noun == k.noun)) { return Verdict::Open(format!("what the {} takes off was not said", crate::refer::show(k, false))) }
+        }
     }
     let polys: Vec<Poly> = w.eqs.iter().map(|e| e.p.clone()).collect();
     if polys.len() > crate::solve::MOST { return Verdict::Open("this story is too long".into()) }

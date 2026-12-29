@@ -80,6 +80,7 @@ const OWNED: &[&str] = &[
     "crates/quod-facts/tests/truth/equations.tsv", "crates/quod-facts/tests/truth/molar.tsv", "crates/quod-facts/tests/truth/worldbank.tsv",
     "crates/quod-kernel/tests/semantics/arithmetic.tsv", "crates/quod-kernel/tests/semantics/assume.tsv", "crates/quod-kernel/tests/semantics/data.tsv", "crates/quod-kernel/tests/semantics/language.tsv", "crates/quod-kernel/tests/semantics/random.tsv",
     "crates/quod-kernel/tests/semantics/session.tsv", "crates/quod-kernel/tests/semantics/sympy.tsv", "crates/quod-kernel/tests/semantics/tutorial.tsv", "crates/quod-kernel/tests/semantics/values.tsv", "crates/quod-kernel/tests/semantics/wolfram.tsv",
+    "crates/quod-story/tests/stories.tsv",
     "crates/quod-sums/tests/adversary.tsv", "crates/quod-sums/tests/answers.tsv",
     "tests/ask/bare.tsv", "tests/ask/electricity.tsv", "tests/ask/figures.tsv", "tests/ask/joined.tsv", "tests/ask/nuclei.tsv", "tests/ask/trust-differences.tsv",
     "tests/proofs.tsv", "tests/sheets.tsv", "tests/stories.tsv", "tests/ways.tsv",

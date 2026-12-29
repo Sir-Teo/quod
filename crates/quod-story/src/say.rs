@@ -43,7 +43,9 @@ pub fn amount(r: &Rat, d: &Dims, u: Option<&Unit>, money: &str) -> String {
     if is("money") {
         let n = number(r);
         let n = match n.split_once('.') { Some((_, b)) if b.len() == 1 => format!("{n}0"), _ => n };
-        let u = if money.is_empty() { "" } else if r.is_one() { &unit(money).name } else { &unit(money).many };
+        // A pound can be a weight as well
+        let coin = book().unit(money).iter().find(|u| u.dims == dim("money"));
+        let u = coin.map_or("", |u| if r.is_one() { &u.name } else { &u.many });
         return format!("{n} {u}").trim_end().into();
     }
     if is("time") {
@@ -88,6 +90,12 @@ fn sum(w: &World, p: &Poly, sign: i64) -> String {
         s.push_str(&t);
     }
     if s.is_empty() { "0".into() } else { s }
+}
+/// "10 + marbles of Joy", "80 euros − the discount"
+pub fn worth(w: &World, p: &Poly) -> String {
+    let part = |neg: bool| Poly(p.0.iter().filter(|(_, c)| c.is_neg() == neg).map(|(m, c)| (m.clone(), c.abs())).collect());
+    let (up, down) = (part(false), part(true));
+    if down.0.is_empty() { sum(w, &up, 1) } else { format!("{} − {}", sum(w, &up, 1), sum(w, &down, 1).replace(" + ", " − ")) }
 }
 /// "a + b = c"
 fn equation(w: &World, p: &Poly) -> String {

@@ -86,7 +86,7 @@ fn piece(raw: &str, out: &mut Vec<Token>) {
         let ps: Option<Vec<Rat>> = raw.split(':').map(figures).collect();
         if let Some(ps) = ps { return out.push(made(raw, raw, Kind::Ratio(ps))) }
     }
-    for (sign, name) in [('$', "dollars"), ('€', "euros"), ('£', "pounds")] {
+    for (sign, name) in [('$', "dollars"), ('€', "euros"), ('£', "quid")] {
         if let Some(r) = raw.strip_prefix(sign).or_else(|| raw.strip_suffix(sign)) {
             if let Some(n) = figures(r) {
                 out.push(made(raw, r, Kind::Num(n)));

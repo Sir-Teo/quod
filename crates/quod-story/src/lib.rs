@@ -10,6 +10,7 @@ mod full;
 mod grammar;
 mod judge;
 mod lex;
+mod limits;
 mod mean;
 mod order;
 mod refer;
@@ -47,6 +48,10 @@ pub enum Outcome {
     NotStory,
 }
 const WORLDS: usize = 64;
+/// Is this a form of a verb that is known?
+pub fn verb(w: &str) -> bool {
+    !words::book().verb(w).is_empty()
+}
 /// Something is told, there is a number, and the end is a question
 pub fn is_story(text: &str) -> bool {
     let s = lex::sentences(text);
@@ -89,6 +94,16 @@ fn step(w: &World, c: &grammar::Clause, ends: &mut Vec<Why>, paths: &mut Vec<(Ve
     out
 }
 pub fn read(text: &str) -> Outcome {
+    match whole(text) {
+        // The story may well be settled, only not for this reader: then it says so, and does not blame the story
+        Outcome::Open(why, before) | Outcome::Clash(why, before) if before.lines.iter().all(|l| !l.read.is_empty()) && limits::beyond(&before.lines, &why).is_some() => {
+            let (sentence, why) = limits::beyond(&before.lines, &why).unwrap();
+            Outcome::NotRead { sentence, why, before }
+        }
+        o => o,
+    }
+}
+fn whole(text: &str) -> Outcome {
     if !is_story(text) { return Outcome::NotStory }
     let all = lex::sentences(text);
     let texts: Vec<String> = all.iter().map(|s| s.text.clone()).collect();
@@ -100,6 +115,7 @@ pub fn read(text: &str) -> Outcome {
     let mut half: Vec<(Vec<(usize, usize)>, String)> = vec![];
     for (i, s) in all.iter().enumerate() {
         let (toks, put) = full::full(s, b);
+        if let Some(why) = limits::never(&s.text) { return Outcome::NotRead { sentence: s.text.clone(), why, before: reading(&worlds[0], &texts, None) } }
         let g = grammar::Grammar::new(&toks);
         let Ok(ways) = g.sentence(s.asks) else { return long(&worlds[0]) };
         if ways.is_empty() {

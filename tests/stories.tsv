@@ -248,7 +248,7 @@ Granny gives her 4 grandchildren 100 euros to share. How much does each of them 
 My book has 320 pages. I read 1/4 on Monday and 60 pages on Tuesday. How many pages are left?	180.0	
 In a zoo there are 9 lions, that is 3 fewer than tigers. How many tigers are there?	12.0	
 Emil gets 3 euros pocket money a week. How much is that in a year?	156.0	
-Oskar has 5 euros more than Anna. Anna has 12 euros. The box weighs 2 kg. How much do they have together?	declines	
+Oskar has 5 euros more than Anna. Anna has 12 euros. The box weighs 2 kg. How much do they have together?	29.0	euros
 A paper is 0.1 mm thick. How high is a pile of 500 sheets?	50.0	mm
 Eva buys a coat for 119 euros with a 20 euro voucher. How much does she pay?	99.0	euros
 Our dog weighs 18 kg, the cat 4.5 kg. How many times heavier is the dog?	4.0	
@@ -286,9 +286,9 @@ Tom has twice as many cards as Tim. Together they have 48. She is 12 years old. 
 A runner does 12 laps of 400 m. Every second one is free. How many km is that?	declines	
 Noah saves 5 euros every week. His brother has the same. How much does he have after half a year?	declines	
 A bus with 32 passengers stops. 9 get off and 14 get on. It was 20 degrees outside. How many passengers are on the bus now?	declines	
-8 chairs cost 360 euros. The box weighs 2 kg. What do 5 chairs cost?	declines	
 A tree is 1.8 m high and grows 40 cm a year. Then the price doubled. In how many years will it be 5 m high?	declines	
 A garden is 20 m long and 15 m wide. On Sunday the shop is closed. How much fence do I need to go all around it?	declines	
+8 chairs cost 360 euros. The box weighs 2 kg. What do 5 chairs cost?	225.0	euros
 25 °C + 10 °C	declines	
 A gallon of paint covers 350 square feet. How many gallons do I need to buy for 1200 square feet?	4.0	gallons
 A litre of paint covers 8 square metres. How many litres do I need to buy for 40 square metres?	5.0	litres
@@ -298,7 +298,6 @@ A pack of 6 rolls costs $4. How many rolls can I buy for $30?	42.0	rolls
 A pack of 4 batteries costs 5 euros. Mia has 22 euros. How many batteries can she buy?	16.0	batteries
 A jacket costs $80. The price is reduced by 20%. Tom pays with a $100 note. How much change does he get?	36.0	
 A jacket costs $80. The price is reduced by 20% and then by another 10%. Tom pays with a $100 note. How much change does he get?	42.4	
-Tom has $100. He buys a jacket for $80. The price is reduced by 20%. How much money does he have left?	36.0	
 A jacket costs $80. The price is reduced by $20. How much do 3 jackets cost now?	180.0	
 A jacket costs $80. The price is reduced by $20 and then by another $10. How much do 2 jackets cost now?	100.0	
 A cake costs 12 euros. The baker raises the price by 3 euros. How much do 4 cakes cost now?	60.0	
@@ -328,11 +327,12 @@ A cyclist leaves at 15 km/h. One hour later a second cyclist follows at 20 km/h.
 A TV was $640 and now sells for $544. What percent discount is that?	15.0	
 One painter needs 6 hours to paint a room and another needs 3 hours. How long do they need together?	2.0	hours
 Tom has $100. He buys a jacket for $50 and a shirt for $20. The price is reduced by 10%. How much money does he have left?	declines	
+Tom has $100. He buys a jacket for $80. The price is reduced by 20%. How much money does he have left?	declines	
 A jacket costs $80. There is a discount of $20. How much do 3 jackets cost?	declines	
 A jacket costs $80. Tom has $100 and gets 10% more. He buys the jacket. How much does he have left?	declines	
-A shop has 5 boxes with 12 pencils each. 2 cars are sold. How many pencils are left?	declines	
 Tom has 5 boxes with 12 cards each. Ann sells 2 boxes. How many cards does Tom have left?	declines	
-Tom has 5 boxes with 12 cards each. He loses 2 pencils. How many cards does he have left?	declines	
 Tom has 40 cards and loses 3 pencils. How many cards does he have left?	declines	
 Tom has 20 pens. He sells 5 red pens and 3 blue pens. How many red pens did he sell?	declines	
-Mr Hill sells 12 pies at $5 each. He pays $20 for apples. How much did he pay?	declines	
+A shop has 5 boxes with 12 pencils each. 2 cars are sold. How many pencils are left?	60.0	pencils
+Tom has 5 boxes with 12 cards each. He loses 2 pencils. How many cards does he have left?	60.0	cards
+Mr Hill sells 12 pies at $5 each. He pays $20 for apples. How much did he pay?	20.0	dollars

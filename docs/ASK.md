@@ -90,6 +90,7 @@ The phrases are sorted by subject, one file each in `crates/quod-ask/src`:
 | `everyday` | shopping, cooking, sport and puzzles |
 | `tally` | stories of a few sentences, read before all others: what there is, what one of each costs or holds, how it changes, what is asked for. See "Stories" below |
 | `abroad` | short notes in the school words of other countries, "ggT von 24 und 36", "20 Prozent von 50". Only where one word is enough; the answer stays English and a note says how the word was read |
+| `told` | the one place where stories are answered: it asks the readers of this crate and `quod-story`, each on its own, and compares. See "Two readers" below |
 | `story` | word problems about numbers, ages and amounts: every sentence becomes an equation, and one that cannot is named in the refusal |
 | `tales` | stories that are one known question: a stone that falls, two trains, a tank with two pipes. A word that is on no list keeps the story from being told |
 | `change` | things that come and go: "Tim has 45 marbles, gives 12 to Lea and loses 5". One number and one known verb in every clause, all about one thing, or nothing is answered |
@@ -201,7 +202,27 @@ An answer may be refused, but not be wrong with confidence. So a result counts o
 
 "The shop has 5 employees" in the middle of a story therefore ends it in a refusal, and so does "every second one is free". Sentences without a number are held to the same rule. A word that ordinary stories need is taught as an entry that says where it may stand, with a story as its example, and is called harmless only if it is. A new kind of story is best added as a fact that is read better, and as a new way only if none of the others can reach it. Ways that cannot be checked by changing a number are named in `read`.
 
-Two readers of stories have lists of their own, `rates.rs` and `late.rs`. What they make of a story, or of a statement with two numbers and a question after it, keeps its grade only if the wording has a place for every word or if the tally, which accounts for all of them, comes to the same number (`by_pattern` in `roles.rs`). Otherwise the page shows the result without a grade and says that a pattern read it.
+### Two readers
+
+The arithmetic of a story is easy to check, its reading is not: a sum can be right to the last digit and answer another question. So every story is read twice. The readers of this crate go by numbers, units and known turns of speech; the crate `quod-story` takes each sentence apart by a grammar and makes equations of its verbs. They share no rules and no word lists. `told.rs` compares, and nobody else decides about it:
+
+| Readers of `quod-ask` | `quod-story` | The page |
+|---|---|---|
+| an answer | the same | the answer with its grade; two readers came to it on their own |
+| an answer | another one | no answer. Both readings, sentence by sentence, and the question which one is meant |
+| an answer | every sentence read, but it finds the question open, in doubt or against itself | no answer, and what is missing |
+| an answer | stops at a sentence | the answer without a grade, how it was read, and which sentence the other did not understand |
+| none | an answer | the answer without a grade, and how each sentence was read |
+
+Results are the same if they are the same amount: 240 cents and $2.40, 150 minutes and 2 hours 30 minutes, but not 5 hours and 5 o'clock.
+
+The third row costs answers that would have been right. It was measured on some six thousand stories with known answers: where the grammar read everything and found the question open, the older readers were wrong more than twice as often as right. Where it only stopped in the middle they were right more often than wrong, so that is the fourth row. What `quod-story` knows it cannot do (the way around a garden, a price that changes after the first hour, a day that is used only in part) stands in its `limits.rs` and counts as stopping, for then the story is not to blame.
+
+A text counts as a story if it tells something before it asks (`story` in `told.rs`): it has a number and a question, two sentences or more, or one sentence that tells something with a verb; it has no signs of a formula and at most 2000 characters. "15% of 80", "loan 200000 at 4% for 30 years" and "3 kg in pounds" are none. For them `quod-story` is not asked, and their grade and their time stay what they were. What the calculator of an area makes of a story falls under the table as everything else does.
+
+### Readers with lists
+
+Two readers of stories have lists of their own, `rates.rs` and `late.rs`. What they make of a story, or of a statement with two numbers and a question after it, keeps its grade only if the wording has a place for every word or if the tally, which accounts for all of them, comes to the same number (`by_pattern` in `roles.rs`). Otherwise the page shows the result without a grade and says that a pattern read it. Two readers that agree outweigh that.
 
 ## Tests
 
@@ -211,7 +232,7 @@ Two readers of stories have lists of their own, `rates.rs` and `late.rs`. What t
 
 `tests/ask/everyday.tsv` has a form of its own, which its first lines explain. It is no test that has to pass but a yardstick: `quod-all everyday` counts how many of its questions are answered right, refused, not understood and answered wrongly.
 
-`tests/stories.tsv` holds word problems of two and three sentences with their answers, and others with one word more that has to end in a refusal; `crates/quod-all/tests/stories.rs` asks them as the web page does.
+`tests/stories.tsv` holds word problems of two and three sentences with their answers, and others where a word more or less has to end in a refusal; `crates/quod-all/tests/stories.rs` asks them as the web page does.
 
 The files `asked-*` come from people who asked without having seen the program, and from sets of our own. Each line is a question that was once refused or answered badly. They show that a mistake does not come back. They do not show how well new questions are understood, because the readers were written with these questions in sight. To measure that, write new questions and count before you fix anything.
 

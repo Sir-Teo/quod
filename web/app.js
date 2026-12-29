@@ -336,6 +336,8 @@ function show() {
   showReading(p);
   if (p.problem) {
     page.replaceChildren(trouble(p.problem.message, p.problem.nearest, ''));
+    // How a story was read, where that is the reason
+    p.cards.filter(c => c.id === 'readings').forEach(place);
     say(p.problem.message);
     return;
   }

@@ -49,6 +49,8 @@ A question goes to the [areas](AREAS.md) first: subjects such as figures, graphs
 
 What the areas do not understand goes to the older readers. `quod-ask` sits above the evaluator and the specialised crates. It reads a line of text, asks whichever of them understands it, and returns a page. [Ask](ASK.md) describes the order of the readers and the form of the page.
 
+A text that tells something and then asks is read twice, by the readers of `quod-ask` and by `quod-story`, which knows nothing of them: a grammar, a list of verbs with what they do to amounts, and equations between named quantities. Only what both come to gets a grade. `quod_ask::told` compares them, and it is the only place that does ([Ask](ASK.md#two-readers)).
+
 ## The kernel
 
 In `quod-kernel` every value carries its conditions. It answers everything: the command line, the page, the notebook and the areas. It is the only evaluator. The algorithms of `quod-engine` stand behind `quod-bridge` as plain functions of their arguments. [The foundation](FOUNDATION.md) describes the kernel, the layers below it, and how the change is made in steps.
