@@ -353,6 +353,8 @@ fn grow(q: &mut Q) -> Out {
     if !(q.has(&["compound interest", "compounded", "compounding", "compound", "invest", "invested", "investment", "investing", "grow", "grows", "future value", "worth", "interest", "savings account", "become"]) || deposit_words || q.has(&["apy"]) && q.nums().len() >= 3) || q.has(&["present value", "inflation", "double", "loan", "mortgage"]) {
         return None;
     }
+    // "I earn 2500 a month and save 20%": a share of the pay, and no interest
+    if !q.has(&["interest", "at"]) && (q.has(&["i earn", "we earn", "earns", "salary", "wage", "income", "pay is"]) || (1..q.len()).any(|i| q.raw(i) == "of" && (q.raw(i - 1).ends_with('%') || q.raw(i - 1) == "percent"))) { return None }
     let only_interest = q.has(&["how much interest", "interest earned"]);
     let named = q.has(&["compound interest", "interest on"]);
     let cur = q.cur;

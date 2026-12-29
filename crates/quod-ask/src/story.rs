@@ -86,7 +86,8 @@ pub fn digits(t: &str) -> String {
         let new = match low.as_str() {
             "twice" | "double" => "2 times".into(),
             "thrice" | "triple" => "3 times".into(),
-            "dozen" if out.last().is_some_and(|a| a == "a") => { out.pop(); "12".into() }
+            "dozen" if out.last().is_some_and(|a| a.eq_ignore_ascii_case("a")) => { out.pop(); "12".into() }
+            "score" if out.last().is_some_and(|a| a.eq_ignore_ascii_case("a")) && t.to_lowercase().contains(" score of ") => { out.pop(); "20".into() }
             _ => N.iter().position(|n| *n == low).map_or(core.to_string(), |k| (k + 2).to_string()),
         };
         out.push(new + tail);

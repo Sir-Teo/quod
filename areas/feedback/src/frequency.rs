@@ -318,7 +318,12 @@ pub fn locus(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(pic.say(say!("How the poles of the closed loop wander while the gain grows from 0: from the crosses to the rings or away. The points belong to the gain {k}, poles at {at}. On the shaded side the loop is stable. {more}", k = figure(k), at = listed(&closed), more)).done()))
 }
 pub fn places(cx: &mut Cx, a: &[Expr]) -> R {
-    let g = plant::need(cx, &a[0])?;
+    let mut g = plant::need(cx, &a[0])?;
+    // As for StableSystem: a polynomial alone is what stands below the fraction line, and its zeros are the poles
+    if g.den.len() == 1 && g.num.len() > 1 {
+        cx.note("A polynomial alone is taken as what stands below the fraction line: the question is where its zeros lie");
+        g.den = std::mem::replace(&mut g.num, vec![Rat::one()]);
+    }
     cancelled(cx, &g);
     cx.rests_on(Basis::Machine);
     let (p, z) = (poly::roots(&g.den), poly::roots(&g.num));

@@ -293,7 +293,15 @@ fn log_base(t: &str) -> String {
 fn operand(mut u: String, phrase: &str, shape: (&str, &str)) -> String {
     while let Some(k) = find(&u, phrase) {
         let r = u[k + phrase.len()..].trim_start();
-        let n = if r.starts_with('(') { group(r).unwrap_or(r.len()) } else { r.find([' ', ')', ',']).unwrap_or(r.len()) };
+        let mut n = if r.starts_with('(') { group(r).unwrap_or(r.len()) } else { r.find([' ', ')', ',']).unwrap_or(r.len()) };
+        // "The square root of 16 x", "of 2 pi": what is multiplied without a sign belongs together
+        while let Some(w) = r[n..].strip_prefix(' ').filter(|_| phrase.ends_with("root of") && !r.starts_with('(')).map(|t| &t[..t.find([' ', ')', ',']).unwrap_or(t.len())]) {
+            let name = w.trim_end_matches(|c: char| c.is_ascii_digit() || matches!(c, '^' | '²' | '³'));
+            if name != "pi" && !(name.len() == 1 && name.starts_with(|c: char| c.is_ascii_alphabetic())) { break }
+            // 5 x 3 is a product of numbers
+            if r[n + 1 + w.len()..].trim_start().starts_with(|c: char| c.is_ascii_digit()) { break }
+            n += 1 + w.len();
+        }
         u = format!("{}{}{}{}{}", &u[..k], shape.0, &r[..n], shape.1, &r[n..]);
     }
     u

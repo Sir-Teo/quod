@@ -22,8 +22,10 @@ pub struct Tale {
     pub read: String,
 }
 const COLOURS: &str = "red blue green yellow white black brown pink orange purple golden silver big small large old new";
+/// Nobody has half of one of these
+const WHOLE: &str = "person child man woman boy girl pupil student guest passenger adult car ticket visitor animal marble sticker card coin stamp book ball balloon toy doll dog cat horse cow sheep pig goat hen chicken duck rabbit bird fish";
 /// Stories with a law of nature, or of chance, behind them. Others read these.
-const DEEP: &str = "thrown throw dropped halflife gravity pendulum accelerates accelerate acceleration decelerates brakes resistor resistors resistance voltage volts volt amps ampere parallel probability odds dice coin deck compound compounded depreciates lever density pressure kwh watts watt power energy tax bracket mortgage loan apr scale map triangle circle radius diameter circumference carbon isotope radioactive decays decay doubling permutations combinations arrange arranged random randomly ways graph vertices edges faces molar naoh hcl colours colors inflation";
+const DEEP: &str = "shadow shadows thrown throw dropped halflife gravity pendulum accelerates accelerate acceleration decelerates brakes resistor resistors resistance voltage volts volt amps ampere parallel probability odds dice coin deck compound compounded depreciates lever density pressure kwh watts watt power energy tax bracket mortgage loan apr scale map triangle circle radius diameter circumference carbon isotope radioactive decays decay doubling permutations combinations arrange arranged random randomly ways graph vertices edges faces molar naoh hcl colours colors inflation";
 /// Turns of speech that say nothing more, or the same as fewer words do
 fn spoken(t: &str) -> String {
     let mut t = format!(" {} ", t.trim());
@@ -34,6 +36,12 @@ fn spoken(t: &str) -> String {
         (" ice cream", " ice-cream"), (" right away", ""), (" per week?", " a week?"), (" an hour of parking", " parking for one hour"), (" is on page 1", " has read pages 1"), (" is on page ", " has read pages "), (" about ", " \u{1}"), (" approximately ", " \u{1}"), (" roughly ", " \u{1}"), (" that is \u{1}", " that is "),
     ] {
         while let Some(k) = t.to_lowercase().find(a).filter(|k| t.is_char_boundary(*k) && t.is_char_boundary(k + a.len())) { t.replace_range(k..k + a.len(), b) }
+    }
+    // "A third of what Paul has" is a third as much as Paul. What it is a part of has to have a name
+    let w: Vec<&str> = t.split(' ').collect();
+    if let Some(k) = w.windows(4).position(|w| w[0] == "of" && w[1] == "what" && w[2].starts_with(char::is_uppercase) && lex::is(w[3].trim_end_matches(['.', ',', '?']), "has had gets got earns pays paid")) {
+        let end = &w[k + 3][w[k + 3].trim_end_matches(['.', ',', '?']).len()..];
+        t = [&w[..k], &["as", "much", "as", &format!("{}{end}", w[k + 2])], &w[k + 4..]].concat().join(" ");
     }
     // "A class of 27 wears glasses": those are pupils
     if let Some(k) = t.to_lowercase().find(" class of ").filter(|k| t.is_char_boundary(k + 10)) {
@@ -84,7 +92,28 @@ fn ways() -> Vec<(&'static str, Way)> {
     v.extend(special::WAYS.iter().chain(common::WAYS).copied());
     v
 }
+/// Words that say a step of the sum. Where the same comes out without them, nobody has worked with them
+const STEPS: [&str; 30] = ["more", "less", "fewer", "after", "increased", "decreased", "reduced", "raised", "the same again", "none on", "nothing on", "not on", "both sides", "either side", "each side", "as many", "as much", "free", "double", "doubled", "doubles", "half", "halved", "twice", "triple", "tripled", "quarter", "third", "squared", "except"];
+/// The story, unless one of its words was passed over
 pub fn read(t: &str) -> Option<Tale> {
+    let a = tell(t)?;
+    let low = t.to_lowercase();
+    if low.len() != t.len() { return Some(a) }
+    let edge = |k: usize| !low[..k].ends_with(char::is_alphanumeric) && !low[..k].ends_with('-');
+    for w in STEPS {
+        for (k, _) in low.match_indices(w).filter(|(k, _)| edge(*k) && !low[k + w.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '-')) {
+            let before = low[..k].trim_end().rsplit([' ', '.', ',']).next().unwrap_or("");
+            // "Twice as many" is one step, and "how many" asks. "A third of it" is a share, "the third one" a place in a row
+            if w.starts_with("as ") && (lex::is(before, "twice half thrice times quarter third fifth double triple quarters thirds") || before.contains(['%', '/'])) { continue }
+            // "After giving a third to Ben she has 30": what was there before is meant. "After 3 days" is a time like any other
+            if w == "after" && !lex::is(low[k + w.len()..].split_whitespace().next().unwrap_or(""), "giving spending selling losing eating using paying taking") { continue }
+            let Some(x) = tell(&format!("{}{}", &t[..k], t[k + w.len()..].trim_start())) else { continue };
+            if x.value == a.value && x.unit == a.unit { return None }
+        }
+    }
+    Some(a)
+}
+fn tell(t: &str) -> Option<Tale> {
     if t.len() > 700 || t.split_whitespace().count() < 7 || t.contains(['=', '[', '{', '^', '\\', ';']) { return None }
     let low = t.to_lowercase();
     // The train is longer than the signal, but not than the bridge
@@ -105,11 +134,23 @@ pub fn read(t: &str) -> Option<Tale> {
     // A cake of 30 cm is more than one and a half times a cake of 20 cm
     let sized: Vec<(&str, String)> = plain.windows(3).filter(|w| number(w[0]) && lex::is(w[1], "cm mm m inch inches metre meter centimetre centimeter") && w[2].chars().all(char::is_alphabetic) && !lex::is(w[2], "tall high long wide deep thick away apart off and or of on per a each every")).map(|w| (w[0], lex::singular(w[2]))).collect();
     if sized.iter().any(|a| sized.iter().any(|b| a.1 == b.1 && a.0 != b.0) && !lex::is(&a.1, crate::rates::LONG)) { return None }
+    // The sisters of one brother are the sisters of the others as well
+    const KIN: &str = "brother brothers sister sisters sibling siblings cousin cousins";
+    if plain.windows(5).any(|w| lex::is(w[0], "each every") && lex::is(w[1], "brother sister child sibling cousin boy girl kid") && lex::is(w[2], "has have got") && lex::is(w[4], KIN)) || plain.windows(5).any(|w| w[0] == "of" && lex::is(w[2], KIN) && lex::is(w[3], "has have") ) && lex::is(plain[0], "each every") { return None }
+    // "A brick weighs 1 kg plus half a brick": what is asked for is in its own weight
+    if plain.windows(4).enumerate().any(|(k, w)| lex::is(w[0], "plus and") && lex::is(w[1], "half quarter third") && lex::is(w[2], "a an its the of") && plain[..k].contains(&w[3]) && plain[..k].iter().any(|v| lex::is(v, "weighs costs weigh cost is"))) { return None }
     let words = lex::lex(&spoken(t))?;
-    let s = parse::story(&words)?;
+    let mut s = parse::story(&words)?;
+    // "Milk costs 1.20 a litre and rises by 10 cents": every litre costs more, and not all of them together
+    const MOVES: &str = "rise fall drop increase decrease grow climb sink reduce raise lower cut";
+    if s.facts.iter().any(|f| f.rate() && f.u.contains_key("$")) && s.facts.iter().any(|f| f.is_amount() && f.u == lex::one("$") && f.per.is_none() && lex::is(f.verb, MOVES)) { return None }
+    // "He charges 40 euros and 50 an hour": the fifty are euros as well
+    let coins: Vec<usize> = s.facts.iter().filter(|f| f.u == lex::one("$")).map(|f| f.line).collect();
+    let hourly = lex::Units::from([("s".to_string(), -1)]);
+    for f in s.facts.iter_mut().filter(|f| f.u == hourly && coins.contains(&f.line)) { f.u.insert("$".into(), 1); }
     // One number alone gives no other one, and nothing is divided by zero
     let count = words.iter().filter(|w| !matches!(w.t, lex::Tok::Word(_) | lex::Tok::Comma | lex::Tok::Stop)).count();
-    let known: usize = s.facts.iter().map(|f| 1 + f.link.is_some() as usize + matches!(f.kind, parse::Kind::Shape(_)) as usize).sum();
+    let known: usize = s.facts.iter().filter(|f| !(f.asks && f.kind == parse::Kind::Amount && f.v.is_one() && f.link.is_none())).map(|f| 1 + f.link.is_some() as usize + matches!(f.kind, parse::Kind::Shape(_)) as usize).sum();
     if s.facts.is_empty() || count.max(known) < 2 && !(s.facts[0].kind == parse::Kind::Share && s.facts[0].per.is_some() && s.ask.has("full")) && !s.facts.iter().any(|f| f.has("all") && f.has("but")) || s.facts.iter().any(|f| f.v.is_zero() && f.u != lex::one("deg") && f.kind != parse::Kind::Clock) { return None }
     // How long it rained belongs to no other time, and hours are no part of a cake
     if s.facts.iter().any(|f| lex::is(f.verb, "rain snow") && f.u == lex::one("s")) && !s.ask.has("rain rained snow snowed water") { return None }
@@ -118,9 +159,19 @@ pub fn read(t: &str) -> Option<Tale> {
     let mut found: Vec<Out> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter_map(|(n, w)| w(&s).filter(|o| (n != "state" || !echo(o, &s)) && (matches!(n, "legs of a way" | "snail" | "relations" | "packs" | "third piece" | "break even") || heeded(w, &s, o)))).collect();
     let mut o = found.pop()?;
     if found.iter().any(|x| x.v != o.v || x.u != o.u) { return None }
-    // How long it takes is a time, and not the way that is made in it
-    if s.ask.said.to_lowercase().contains("how long ") && s.ask.has("take takes need needs") && ![lex::one("s"), lex::one("month")].contains(&o.u) { return None }
+    // How long it takes, falls or burns is a time, and not the way that is made in it. How long it is, or has to be, is a length
+    let said = s.ask.said.to_lowercase();
+    let does = ["how long do ", "how long does ", "how long did ", "how long will ", "how long would ", "how long can ", "how long could ", "how long must ", "how long should "].iter().any(|t| said.contains(t));
+    if said.contains("how long ") && (s.ask.has("take takes need needs") || does && !s.ask.has("be become becomes get gets grow grows")) && ![lex::one("s"), lex::one("month")].contains(&o.u) { return None }
+    // Two ropes burn at the same time or one after the other, and two buses need no longer than one
+    let time = lex::one("s");
+    let longer = o.u == time && does && s.facts.iter().filter(|f| f.u == time && !f.asks).all(|f| f.v < o.v);
+    let row = ["after the other", "after another", "in a row", "one by one", "after each other", "one at a time"].iter().any(|t| low.contains(t));
+    let many = plain.windows(3).any(|w| w[0] == "long" && lex::is(w[1], "do did will would can could must should") && w[2] != "they" && w[2] != "we" && w[2] != "i" && w[2] != "you");
+    if longer && many && !row && (s.ask.has("burn bake dry boil cook grow sleep fly travel melt freeze") || s.ask.has("take need") && s.ask.has("bus buses train trains car cars plane planes ship ships man men woman women boy boys girl girls child children person people runner runners friend friends dog dogs cat cats worker workers painter painters")) { return None }
     if let Some(x) = found.into_iter().next() { o = x }
+    // "How many more girls than boys" asks for the difference, and not for the girls
+    if ["how many more ", "how many fewer ", "how much more ", "how much less "].iter().any(|w| said.contains(w)) && said.contains(" than ") && !["difference", "more", "less"].iter().any(|w| o.title.to_lowercase().contains(w)) { return None }
     // What each person pays is not what all of them pay
     if o.title == "Altogether" && s.ask.words.windows(2).any(|w| lex::is(&w[0], "each every") && lex::is(&w[1], "person child man woman boy girl pupil student guest visitor friend passenger adult member family")) { return None }
     let show = Show(&s);
@@ -138,7 +189,7 @@ pub fn read(t: &str) -> Option<Tale> {
     }
     // People and boxes come in whole numbers
     if let (Some(n), false) = (solve::thing(&o.u).filter(|n| *n != "%"), o.v.is_int()) {
-        let fits = s.ask.has("can could possible formed form filled full complete whole") || s.ask.has("over") || s.ask.says("do i get") || s.ask.says("do you get") || s.ask.says("do we get");
+        let fits = s.ask.has("can could possible formed form filled full complete whole") || s.ask.has("over from") || ["piece", "strip", "slice", "length"].contains(&n) && !low.contains(" need") || s.ask.says("out of") || s.ask.says("do i get") || s.ask.says("do you get") || s.ask.says("do we get");
         let whole = Rat::from(o.v.floor());
         if let ([a, b], true) = (&s.facts[..], o.round != 0 && fits && s.ask.has("left remain remains over")) {
             if a.is_amount() && b.rate() && b.u.get(n) == Some(&-1) { o.notes.push(format!("{} are left over.", show.text(&(&a.v - &(&whole * &b.v)), &a.u))) }
@@ -146,8 +197,12 @@ pub fn read(t: &str) -> Option<Tale> {
         if let Some((x, _)) = s.facts[0].link.as_ref().filter(|l| l.1 == o.u && o.round != 0 && s.ask.has("over remain remains")) { o.notes.push(format!("{} are left over.", show.text(&(x - &(&whole * &s.facts[0].v)), &o.u))) }
         if o.round != 0 && fits { o.notes.push(format!("{} fit exactly, so {} whole ones.", num(&o.v), num(&whole))); o.v = whole }
         else if o.round != 0 { o.notes.push(format!("It would be {} exactly, so {} are needed.", num(&o.v), num(&(&whole + &Rat::one())))); o.v = &whole + &Rat::one() }
-        else if lex::is(n, "person child man woman boy girl pupil student guest passenger adult car ticket visitor animal") { return None }
+        else if lex::is(n, WHOLE) { return None }
     }
+    // What a car is worth is no number of cars
+    if s.ask.has("worth value") && solve::thing(&o.u).is_some_and(|n| n != "$" && n != "%") { o.u = lex::Units::new() }
+    // Twice as many books as pens are books
+    if let (Some(a), Some(b)) = (s.ask.u.as_ref().and_then(solve::thing), solve::thing(&o.u)) { if a != b && ![a, b].contains(&"$") && ![a, b].contains(&"%") { o.u = lex::one(a) } }
     o.notes.extend(s.notes.iter().cloned());
     o.notes.dedup();
     Some(finish(o, &show, &s))
@@ -180,8 +235,10 @@ fn finish(mut o: Out, show: &Show, s: &parse::Story) -> Tale {
     let percent = o.u == lex::one("%");
     // Hours or days that nobody typed
     let typed = s.ask.unit.iter().chain(s.facts.iter().filter_map(|f| f.unit.as_ref())).chain(s.facts.iter().filter_map(|f| f.per.as_ref())).any(|u| u.u == lex::one("s"));
+    let month = |u: &lex::Unit| u.u == lex::one("month");
+    let years = o.u == lex::one("month") && (&o.v / &Rat::from(12)).is_int() && !s.ask.unit.iter().chain(s.facts.iter().flat_map(|f| f.unit.iter().chain(&f.per))).any(month);
     let free = [("days", 86400), ("hours", 3600)].into_iter().find(|(_, k)| !typed && o.u == lex::one("s") && (&o.v / &Rat::from(*k)).is_int());
-    let (v, mut unit) = if let Some((n, k)) = free { (&o.v / &Rat::from(k), n.to_string()) } else if percent { (&o.v * &Rat::from(100), "%".to_string()) } else { show.pair(&o.v, &o.u, true) };
+    let (v, mut unit) = if years { let v = &o.v / &Rat::from(12); let one = v.is_one(); (v, if one { "year" } else { "years" }.to_string()) } else if let Some((n, k)) = free { (&o.v / &Rat::from(k), n.to_string()) } else if percent { (&o.v * &Rat::from(100), "%".to_string()) } else { show.pair(&o.v, &o.u, true) };
     let mut line = num(&v);
     let time = o.u == lex::one("s");
     let money = o.u == lex::one("$");
@@ -246,6 +303,11 @@ mod tests {
             ("A candle burns for 6 hours. I light it at 18:30. When does it go out?", "0:30"),
             ("Emma has 15 more stickers than Lucas. Lucas has 28 stickers. How many stickers does Emma have?", "43 stickers"),
             ("In a zoo there are 9 lions, that is 3 fewer than tigers. How many tigers are there?", "12 tigers"),
+            ("A price of 200 euros rises by 10% and then by another 5%. What is it now?", "231 euros"), ("A jacket costs 80 euros. It is reduced by 25% and then by another 10%. What does it cost now?", "54 euros"),
+            ("I think of a number, double it, add 6 and halve the result. I get 11. What was it?", "8"), ("Tom has 24 marbles. He gives a quarter to Ann and half of the rest to Ben. How many are left?", "9 marbles"),
+            ("A song lasts 4 minutes. How long do 5 songs last?", "20 minutes"), ("Peter has a third of what Paul has. Together they have 60. How much has Paul?", "45"), ("How many 0.3 l glasses from a 5 l keg?", "16 glasses"),
+            ("A 10 m rope is cut into pieces of 1.5 m. How many pieces?", "6 pieces"), ("A plumber charges 40 euros call-out and 50 an hour. What do 3 hours cost?", "190 euros"),
+            ("A car loses 15% of its value each year. What is a 20000 car worth after 2 years?", "14450"), ("Anna has twice as many books as Ben has pens. Ben has 6 pens. How many books has Anna?", "12 books"),
         ] {
             assert_eq!(read(q).map(|t| format!("{} {}", t.line, t.unit).trim().to_string()).as_deref(), Some(a), "{q}");
         }
@@ -258,6 +320,14 @@ mod tests {
             "Rice costs 3.20 for 2 kg. Tickets cost 9 euros. What do 5 kg cost?", "A runner does 12 laps of 400 m. Every second one is free. How many km is that?",
             "Three pens and two pencils cost 5.20 euros. What does a pencil cost?", "8 chairs cost 360 euros. The first two are green. What do 5 chairs cost?",
             "12 kids in teams of 5 how many teams are possible",
+            // A word that carries a step of its own, and was passed over
+            "A tank of 100 l loses 10% on Monday and 10% on Tuesday. How much is left?", "I think of a number. I square it and add 5. I get 30. What is it?", "Tom has 20 marbles. He gives a quarter to Ann and half of the rest to Ben. How many are left?",
+            "how long does a stone fall from 80 m", "how many days does a cat sleep 16 hours", "A candle burns 3 hours. How long do 4 candles burn?", "A bus takes 30 minutes to the station. How long do two buses take?",
+            "Tom has 2 brothers and each brother has 3 sisters. How many sisters does Tom have?",
+            "Ann has 20 euros. She spends 5 on Monday and the same again on Tuesday. How much is left?", "Tom has 15 sweets. He eats 3 and gives as many to Ben. How many are left?", "A shop sells 5 bikes a day, but none on Sunday. How many in a week?",
+            "A road of 100 m gets a tree every 10 m on both sides, ends too. How many trees?", "Milk costs 1.20 a litre and rises by 10 cents. What do 3 litres cost now?", "A brick weighs 1 kg plus half a brick. What does a brick weigh?",
+            "A school has 600 pupils, 48% boys. How many more girls than boys?",
+            "Ann has 30 euros after giving a third to Tom. How much did Tom get?", "A number increased by 20% is 60. What is it?", "Tim has 40% of 200 stamps, Lea the rest. How many more has Lea?",
         ] {
             assert_eq!(read(q).map(|t| t.line), None, "{q}");
         }

@@ -98,6 +98,13 @@ fn the_later_slices() {
     }
     assert!(slow.is_empty(), "longer than two seconds: {slow:#?}");
 }
+/// Without the signs of the keyboard u and n stand for union and intersection, but only between sets
+#[test]
+fn sets_without_their_signs() {
+    let list = part("sets as a keyboard");
+    assert_eq!(list.len(), 5);
+    for l in list { let (w, t) = l.split_once('\t').expect("an answer and a statement"); assert_eq!(asked(t, &mut vec![]), w, "{t}"); }
+}
 /// In `F = 3 m` the m is a mass and no metre, and a rule that can be read in two ways is asked back
 #[test]
 fn what_may_be_meant_otherwise() {

@@ -25,3 +25,71 @@ titanic budget	declines
 Dimensions[Image[{{0,1,0},{1,0,1}}]]	text	{2, 3}
 ImageDimensions[ImageResize[Image[{{0,1,0},{1,0,1}}], 30]]	text	{30, 20}
 I have a cough. Do I have covid?	says	question for a doctor
+# --- What the doubting of the joined wave 11 found wrong. In all of them the numbers were used and a word was not: another, halve,
+# square it, a dozen, doubles, a share of what is left, a tax that is in the price already, a root that reaches over the unit.
+A jacket costs 80 euros. It is reduced by 25% and then by another 10%. What does it cost now?	text	54 euros
+A price of 200 euros rises by 10% and then by another 5%. What is it now?	text	231 euros
+A wage of 2000 euros rises by 5% and then by a further 2%. What is it now?	text	2142 euros
+A tank of 100 l loses 10% on Monday and 10% on Tuesday. How much is left?	declines	
+A price goes up 25% to 100. What was it?	value	80
+price fell 20% to 80	value	100
+add 10% to 50	value	55
+100 dropped by 20%	value	80
+how long does a stone fall from 80 m	near	4.0392 s
+how long does an apple fall from 5 m	near	1.00981 s
+how long does a candle burn 20 cm	declines	
+how many days does a cat sleep 16 hours	declines	
+A candle burns 3 hours. How long do 4 candles burn?	declines	
+A song lasts 4 minutes. How long do 5 songs last?	text	20 minutes
+A bus takes 30 minutes to the station. How long do two buses take?	declines	
+Tom has 20 marbles. He gives a quarter to Ann and half of the rest to Ben. How many are left?	declines	
+I think of a number, double it, add 6 and halve the result. I get 11. What was it?	text	8
+I think of a number, triple it, subtract 4 and halve the result. I get 10. What was the number?	text	8
+I think of a number, halve it, add 6 and double the result. I get 22. What was it?	text	10
+I think of a number. I square it and add 5. I get 30. What is it?	declines	
+A dozen eggs costs 3.60. What do 5 cost?	value	1.5
+A score of apples costs 5 euros. How much for 8?	declines	
+The price is 120 with 20% tax. How much is the tax?	text	20
+The bill is 240 with 20% VAT. How much is the VAT?	text	40
+20% tax on 120	text	144
+I earn 2500 a month and save 20%. How much do I save in a year?	declines	
+Tom has 2 brothers and each brother has 3 sisters. How many sisters does Tom have?	declines	
+Ann has 3 children and each child has 2 siblings. How many children are there?	declines	
+A drug of 500 mg halves every 6 hours. How much is left after 24 hours?	has	31.25
+A drug of 500 mg halves every 6 hours. How much is left after a day?	declines	
+A colony of 100 triples every 2 hours. How many after 6 hours?	value	2700
+How many months have 28 days?	declines	
+square root of 50 m^2	has	5*Sqrt[2]
+square root of 16 a^2	has	4*Abs[a]
+limit of (-1)^n as n goes to infinity	declines	
+limit of (-1)^n*n/(n+1) as n goes to infinity	declines	
+limit of (1+(-1)^n)/2 as n goes to infinity	declines	
+pole zero plot of s^2+2s+5	has	Poles as crosses at -1 ± 2i, no zeros
+Ann has 20 euros. She spends 5 on Monday and the same again on Tuesday. How much is left?	declines	
+Tom has 15 sweets. He eats 3 and gives as many to Ben. How many are left?	declines	
+A shop sells 5 bikes a day, but none on Sunday. How many in a week?	declines	
+Peter has a third of what Paul has. Together they have 60. How much has Paul?	text	45
+A road of 100 m gets a tree every 10 m on both sides, ends too. How many trees?	declines	
+Milk costs 1.20 a litre and rises by 10 cents. What do 3 litres cost now?	declines	
+Apples cost 2 euros a kilo and are reduced by 50 cents. What do 4 kg cost?	declines	
+Buy 2 get 1 free. A shirt costs 10 euros. What do 6 cost?	declines	
+Buy 3 pay 2. A shirt costs 10 euros. What do 6 cost?	declines	
+cheapest way to buy 23 eggs: 6 for 2.10, 10 for 3.20	has	8.4
+How many 0.3 l glasses from a 5 l keg?	text	16 glasses
+A lorry carries 5 t. How many trips for 23 t?	value	5
+A car loses 15% of its value each year. What is a 20000 car worth after 2 years?	text	14450
+A brick weighs 1 kg plus half a brick. What does a brick weigh?	declines	
+A 10 m rope is cut into pieces of 1.5 m. How many pieces?	text	6 pieces
+How many 2 m pieces do I need for 7 m?	declines	
+A plumber charges 40 euros call-out and 50 an hour. What do 3 hours cost?	text	190 euros
+A school has 600 pupils, 48% boys. How many more girls than boys?	declines	
+A roll of 25 m gives how many 2.4 m strips?	text	10 strips
+Ann has 30 euros after giving a third to Tom. How much did Tom get?	declines	
+A number increased by 20% is 60. What is it?	value	50
+Tim has 40% of 200 stamps, Lea the rest. How many more has Lea?	declines	
+A watch gains 5 seconds an hour. How much is it ahead after 3 days?	text	360 seconds
+A bottle is 1/3 full. After pouring in 200 ml it is half full. How much does it hold?	text	1200 ml
+increase 60 by 20%	value	72
+a price reduced by 20% from 80	value	64
+if 80 is increased by 10% it is	value	88
+limit of (-1)^n/n as n goes to infinity	value	0

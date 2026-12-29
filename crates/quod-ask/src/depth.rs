@@ -398,6 +398,13 @@ fn limit_table(e: &Expr, f: &Expr, r: &[Expr]) -> Option<Found> {
     if !settled || !steady || !last.is_finite() {
         return None;
     }
+    // Every power of ten is an even number: one further on, (-1)^n has its other value
+    if *a == infinity() {
+        for k in [1, 2, 3] {
+            let next = at(Expr::rat(quod_num::Rat::from(10_000_000 + k)))?;
+            if (next - last).abs() > 1e-5 * last.abs().max(1.0) { return None }
+        }
+    }
     let shown = tidy_float(&format!("{last:.4e}"));
     let mut p = page(e, "Limit");
     p = finish(p, vec![Piece::from(format!("about {shown}"))], None, Grade::ESTIMATE, "The values close to the point settle down to this. That is evidence, not a proof.", &[]);

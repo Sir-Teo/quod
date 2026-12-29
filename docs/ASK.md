@@ -190,6 +190,7 @@ An answer may be refused, but not be wrong with confidence. So a result counts o
 
 - the units end in what was asked for,
 - every number of the story has a say in it: with a slightly different number in its place another answer has to come out (`heeded`),
+- and so does every word that carries a step: where the same comes out without "the same again", "half", "more", "both sides" or "none on", the word was passed over and there is no answer (`STEPS`),
 - no two ways end in different numbers,
 - people, boxes and tickets come out whole, or it says how they were rounded.
 

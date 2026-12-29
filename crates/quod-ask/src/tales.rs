@@ -258,11 +258,12 @@ fn bare(t: &str) -> String {
 }
 /// "A population of 500 bacteria doubles every 20 minutes. How many are there after 3 hours?"
 fn grows(t: &str) -> Option<Said> {
-    let c = fits(t, "(a|the) (colony|culture|population|sample|number) (of|with|starts|starting) (with) # * doubles|double|triples|triple every|each # how many (*) (are|will|is) (there|be) (there|be) after|in #").into_iter().next()?;
+    let c = fits(t, "(a|the) (colony|culture|population|sample|number) (of|with|starts|starting) (with) # * doubles|double|triples|triple every|each # how many (*) (are|will|is) (there|be) (there|be) after|in #").into_iter().next()
+        .or_else(|| fits(t, "(a|an|the|my) * of # (*) doubles|double|triples|triple|halves every|each # how much|many (*) (are|will|is) (there|be) (there|be|left|remain|remains) after|in #").into_iter().next().map(|c| vec![c[1], c[2], c[3], c[4], c[5]]))?;
     if c[1].contains(|x: char| x.is_ascii_digit()) || has_word(c[1], &["not", "that", "never"]) { return None }
     let time = |t: &str| { let (n, u) = t.split_once(' ')?; let u = quod_area::unit::unit(u).filter(|u| u.coin.is_none() && u.pi == 0)?; Some((Rat::parse(n)? * u.factor.clone(), u.dim)) };
     let ((a, x), (b, y)) = (time(c[2])?, time(c[4])?);
-    let base = if has_word(t, &["triples", "triple"]) { 3 } else { 2 };
+    let base = if has_word(t, &["triples", "triple"]) { "3" } else if has_word(t, &["halves"]) { "(1/2)" } else { "2" };
     (x == y && a > Rat::from(0)).then(|| (format!("{} * {base}^({})", c[0], b / a), Some(format!("One factor {base} for each {}", c[2]))))
 }
 /// "Anna paints a room in 4 hours and Ben in 6 hours. How long do they take together?"

@@ -26,7 +26,7 @@ const FILL: &str = "a an the is are was were be been do does did will would can 
 pub(crate) const LONG: &str = "rope ribbon cable wire cloth fabric pipe string yarn wood thread tape road path track fence fencing wall hedge street trail trench tunnel line hose border curtain carpet timber plank gutter rail chain";
 /// Things that hold what is counted: a book of 320 pages, an 8 hour shift
 const HOLDERS: &str = "book novel text document tank pool bath bathtub bottle bucket barrel trip journey way route distance shift stretch job";
-const TURNS: &str = "not no never than less fewer more only except without twice all none both if when until about how what which who another half or extra least most uphill downhill first second other own old new full empty";
+const TURNS: &str = "not no never than less fewer more only except without twice all none both if when until about how what which who another half or extra least most uphill downhill first second other own old new full empty dozen dozens score gross couple double doubles doubled triple triples tripled quadruple quadruples halve halves halved";
 
 fn is(list: &str, w: &str) -> bool {
     list.split_whitespace().any(|x| x == w)

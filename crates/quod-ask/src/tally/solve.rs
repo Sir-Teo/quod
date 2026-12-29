@@ -486,8 +486,11 @@ pub fn state(s: &Story) -> Option<Out> {
             }
             Kind::Share => {
                 let a = st.clone()?;
-                let up = f.rel > 0 || f.has(RISE) && f.rel == 0 || is("tip", &f.words.join(" "));
-                let down = f.rel < 0 || !up && (f.has(CUT) || f.verb == "drop");
+                let (up, down) = way(f);
+                // "It is reduced by 25 % and then by another 10 %": the same again, of what is there by then
+                let same = !up && !down && f.near[0].iter().any(|w| w == "by");
+                let (up, down) = if same { facts[..i.f].iter().rev().find(|g| g.kind == Kind::Share && g.line == f.line).map_or((false, false), way) } else { (up, down) };
+                if same && !up && !down { return None }
                 let other = f.rel != 0 && !f.has("it") && !parts.is_empty() && parts.last().is_some_and(|p| facts[p.3].verb == f.verb) && !f.label.is_empty() && !f.has("sale");
                 if f.has("interest") || f.near[0].first().is_some_and(|w| w == "at") && !down && !up || up && down && f.rel == 0 { return None }
                 if other {
@@ -526,6 +529,8 @@ pub fn state(s: &Story) -> Option<Out> {
                     }
                     // "Then a third" can be a third of the rest or of everything
                     if !rest && f.has("then") && parts.len() > 1 { return None }
+                    // 10 % on Monday and 10 % on Tuesday: of what is there on Tuesday, or of all that was there once?
+                    if !rest && parts.iter().any(|p| facts[p.3].kind == Kind::Share) && f.has("monday tuesday wednesday thursday friday saturday sunday day week month year hour morning afternoon evening later again afterwards second next") { return None }
                     // A third of the women
                     let inner = parts.iter().filter(|p| p.2 == 2 && f.than.iter().any(|t| p.0.contains(t))).map(|p| p.1.clone()).next();
                     if let Some(to) = inner {
@@ -686,6 +691,11 @@ pub fn state(s: &Story) -> Option<Out> {
         return done(sum, "Altogether", steps);
     }
     (changed && about && items.len() > 1).then(|| done(a.0, "Result", steps)).flatten()
+}
+/// Does this share make it more, or less?
+fn way(f: &Fact) -> (bool, bool) {
+    let up = f.rel > 0 || f.has(RISE) && f.rel == 0 || is("tip", &f.words.join(" "));
+    (up, f.rel < 0 || !up && (f.has(CUT) || f.verb == "drop"))
 }
 fn filled_(f: &[Fact]) -> bool {
     f.iter().any(|f| f.has("full"))

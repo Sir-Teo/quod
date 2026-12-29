@@ -288,9 +288,14 @@ fn snail(s: &Story) -> Option<Out> {
     let steps = vec![("Each day and night".to_string(), format!("{} − {} = {}", m(up), m(&down), m(&net))), (format!("After {} days it is within one climb of the top", num(&days)), format!("{} × {} + {} ≥ {}", num(&days), m(&net), m(up), m(high)))];
     Some(Out { notes: vec!["On the last day it is out and does not slide back.".into()], ..out(&v * &Rat::from(86400), one("s"), "Time", steps)? })
 }
+/// All that may be said around the steps from a number to a result
+const KNOWN: &str = "i you we he she they a an the of to by from with and then now when if so that this which it them my your his her what whats what's is was are be number result answer product sum total end finally first next after start started think thinks thought choose chooses chose pick picks picked have has had find did do does will would must \
+    multiply multiplied multiplies times add adds added adding plus increase increased subtract subtracts subtracted minus take takes away divide divides divided get gets got gives give equals equal obtain makes make find calculate determine unknown certain secret as called";
 /// "I think of a number, multiply it by 3 and subtract 5. I get 22."
 fn number(s: &Story) -> Option<Out> {
     if !s.facts[0].words.iter().any(|w| w == "number") && !s.ask.has("number") || s.ask.noun.is_some() { return None }
+    // "Halve it", "square it", "its half": a word that is not known here may be one more step
+    if !s.facts.iter().flat_map(|f| &f.words).chain(&s.ask.words).all(|w| is(w, KNOWN) || s.facts.iter().any(|f| f.words.windows(2).any(|x| x[0] == *w && is(&x[1], "think thinks thought choose chooses chose pick picks picked")))) { return None }
     let mut ops: Vec<(char, Rat)> = vec![];
     let mut end = None;
     for f in &s.facts {

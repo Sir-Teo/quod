@@ -26,6 +26,7 @@ fn tidy(text: &str) -> Option<(String, bool)> {
     let mut asked = false;
     for w in [" prove that ", " prove : ", " prove ", " show that ", " is it true that ", " verify that ", " true or false : ", " proof that "] { if let Some(r) = t.strip_prefix(w) { (t, asked) = (format!(" {r}"), true); break } }
     if let Some(r) = t.strip_prefix(" is ").and_then(|r| ["true ", "right ", "correct "].iter().find_map(|w| r.strip_suffix(w))) { (t, asked) = (format!(" {r}"), true); }
+    if t.contains(" = ") { if let Some(r) = t.strip_prefix(" is ").filter(|r| r.starts_with('(') || r.split(' ').next().is_some_and(|w| name_of(w).is_some())) { (t, asked) = (format!(" {r}"), true) } }
     for w in [" for all sets ", " for any sets ", " for every set ", " for any set ", " for all "] {
         let Some(r) = t.strip_prefix(w) else { continue };
         // The names of the sets, up to the first word that is none
@@ -42,6 +43,17 @@ fn tidy(text: &str) -> Option<(String, bool)> {
         (" is a subset of ", " ⊆ "), (" is always a subset of ", " ⊆ "), (" is contained in ", " ⊆ "), (" subset of ", " ⊆ "), (" ⊂ ", " ⊆ "), (" is a superset of ", " ⊇ "), (" contains ", " ⊇ "), (" ⊃ ", " ⊇ "),
         (" is not an element of ", " ∉ "), (" is an element of ", " ∈ "), (" is not in ", " ∉ "), (" is in ", " ∈ "), (" is equal to ", " = "), (" equals ", " = ")] { t = t.replace(from, to); }
     Some((t.trim().to_string(), asked))
+}
+/// "A u (B n C)" is what a keyboard without the signs gives. Only if everything else stands for a set: a, b and x are numbers
+fn typed(text: &str) -> Option<String> {
+    if !text.contains(" u ") && !text.contains(" n ") && !text.contains(" U ") { return None }
+    let word = |w: &str| ["prove", "that", "show", "is", "it", "true", "if", "then", "and", "Prove", "Show", "Is", "If"].contains(&w);
+    let w: Vec<&str> = text.split_whitespace().collect();
+    let ends = |w: &str| w.ends_with([')', '\'']) || name_of(w.trim_start_matches(['(', '-', '\\'])).is_some();
+    let begins = |w: &str| w.starts_with('(') || name_of(w.trim_end_matches([')', '\'', '?', '.', ','])).is_some();
+    let sign = |k: usize| k > 0 && matches!(w[k], "u" | "U" | "n") && ends(w[k - 1]) && w.get(k + 1).is_some_and(|w| begins(w));
+    if !(0..w.len()).any(sign) || !w.iter().enumerate().all(|(k, x)| sign(k) || word(x) || !x.chars().any(|c| c.is_ascii_lowercase() || c.is_ascii_digit())) { return None }
+    Some(w.iter().enumerate().map(|(k, x)| match *x { "u" | "U" if sign(k) => "∪", "n" if sign(k) => "∩", x => x }).collect::<Vec<_>>().join(" "))
 }
 fn name_of(w: &str) -> Option<char> { let mut c = w.chars(); c.next().filter(|x| x.is_ascii_uppercase() && c.next().is_none()) }
 struct Words<'a> { w: Vec<&'a str>, at: usize }
@@ -112,6 +124,7 @@ fn read(text: &str) -> Option<(Claim, bool)> {
     let law = named.and_then(|r| LAWS.iter().find(|(n, _)| r.strip_prefix(n).is_some_and(|r| [" law for sets", " laws for sets", " law of sets", " laws of sets"].contains(&r))));
     if let Some((_, says)) = law { return read(&format!("prove that {says}")) }
     // Nothing else is looked at for long: every question of the program comes by here
+    if let Some(t) = typed(text) { return read(&t) }
     let low = text.to_lowercase();
     let words: Vec<&str> = text.split_whitespace().collect();
     let less = words.windows(3).any(|w| ["minus", "without"].contains(&w[1]) && name_of(w[0].trim_start_matches('(')).is_some() && name_of(w[2].trim_end_matches([')', '.', '?', ','])).is_some());

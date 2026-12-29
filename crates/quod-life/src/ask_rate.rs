@@ -232,11 +232,14 @@ fn change(q: &mut Q) -> Out {
     // "50 is 10% more than what", "what increased by 10% is 50"
     let asked = |q: &Q| q.find("what").or_else(|| q.find("which number"));
     let back = v < p && (0..q.len()).any(|i| i > p && q.raw(i) == "than" && matches!(q.raw(i + 1), "what" | "which"))
-        || p < v && v > 0 && matches!(q.raw(v - 1), "is" | "=" | "gives" | "makes" | "equals") && asked(q).is_some_and(|i| i < p);
+        || p < v && v > 0 && matches!(q.raw(v - 1), "is" | "=" | "gives" | "makes" | "equals") && (asked(q).is_some_and(|i| i < p) || p > 0 && q.raw(p - 1) == "by" && q.has(&["a number", "the number", "price", "it", "when"]));
+    // "Up 25% to 100": 100 is what came out. "Add 25% to 100" is another thing
+    let back = back || p < v && v > 0 && q.raw(v - 1) == "to" && (0..p).any(|i| matches!(q.raw(i), "up" | "down" | "rises" | "rose" | "rise" | "risen" | "increases" | "increased" | "grew" | "grown" | "grow" | "falls" | "fell" | "fall" | "fallen" | "drops" | "dropped" | "drop" | "decreases" | "decreased" | "reduced" | "cut" | "raised")) && !(0..v).any(|i| matches!(q.raw(i), "add" | "added"));
     let (up, down) = (q.takes(UP), q.takes(DOWN));
     if up == down {
         return None;
     }
+    if back { q.allow(&["to", "was", "it", "before", "were"]) }
     q.claim("changing a number by a percentage");
     q.mark(p, 1);
     q.mark(v, 1);
@@ -406,6 +409,8 @@ fn tax(q: &mut Q) -> Out {
         q.mark(0, q.len());
         return Some(Err("Is this the price with the tax in it or without? Say for example 119 including 19% tax, or 100 plus 19% tax".into()));
     }
+    // "The bill is 240 with 20% VAT": who names what is paid names it with the tax in it
+    let bill = q.has(&["with"]) && q.has(&["price is", "price was", "bill is", "bill was", "total is", "total was", "costs", "cost", "i paid", "we paid", "i pay"]);
     let included = included || paid;
     let part = q.takes(&["how much is the tax", "how much is the vat", "how much is the gst", "what is the tax", "what is the vat", "what is the gst", "how much tax", "how much vat", "how much gst", "how much of it is tax", "how much of that is tax", "how much of it is vat", "how much of that is vat"]);
     q.takes(&["sales tax", "tax", "vat", "gst"]);
@@ -420,6 +425,7 @@ fn tax(q: &mut Q) -> Out {
     let k = r(1) + &f;
     // "How much is the VAT" asks for the tax and not for a price
     if part {
+        let included = included || bill;
         let x = if included { &v - &(&v / &k) } else { &v * &f };
         let (read, first) = if included { (format!("the {} tax in a total of {}", pct(&f), money(&v, cur)), ("The price before tax", format!("{} / {} {}", show(&v), show(&k), eq(&(&v / &k))))) } else { (format!("{} tax on {}", pct(&f), money(&v, cur)), ("The total with it", money(&(&v * &k), cur))) };
         return Some(Ok(ans("The tax alone", read).cash(&x, cur).step(first.0, first.1).step("The tax", if included { format!("{} - {} {}", show(&v), show(&(&v / &k)), eq(&x)) } else { format!("{} × {} {}", show(&v), show(&f), eq(&x)) })));

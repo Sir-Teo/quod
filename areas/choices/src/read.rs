@@ -268,6 +268,8 @@ pub fn read_room(t: &str) -> Option<Expr> {
 pub fn read_packs(t: &str) -> Option<Expr> {
     let low = t.trim().to_lowercase();
     if !low.contains([' ']) || low.len() > 2000 { return None }
+    // "2 get 1 free. A shirt costs 10. What do 6 cost?" is a story with a rule of its own, and no list of packs
+    if low.contains('?') || low.contains(". ") || low.split(|c: char| !c.is_alphanumeric()).any(|w| ["free", "get", "pay", "what", "how", "off", "half", "second"].contains(&w)) { return None }
     let mut v = vec![];
     for p in low.replace(" or ", ",").replace(" and ", ",").replace(';', ",").split(',').map(str::trim).filter(|p| !p.is_empty()) {
         let (n, price) = [" for ", " at ", " cost ", " costs ", " @ ", ": "].iter().find_map(|s| p.split_once(s))?;

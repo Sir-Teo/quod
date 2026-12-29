@@ -840,6 +840,7 @@ const OFF: &[(&str, &str)] = &[
 ];
 /// These have an answer in one of the areas, but as if a word in them were not there
 const NEVER: &[(&str, &str)] = &[
+    ("how many months (of) (the|a) (year) have|has (at-least|only|exactly) # days", "All 12 months have at least 28 days, 11 have at least 30 and 7 have 31. How long 28 days are is another question: \"28 days in months\"."),
     ("is 1/0 stable", "A number divided by 0 has no value, so this is no transfer function. A question that works is \"is 1/(s^2+s+1) stable\"."),
     ("(is) the empty set a group (*)", "No. A group needs a neutral element, and the empty set has no element at all. The smallest group has one element."),
     ("(what) (is) (the) volume|surface|area of a|the mesh|model (*) (in) (a|an|my|the) stl|obj|off (file)", "The numbers of the mesh stand in the file. Open it first: drop it on the page, or write \"open the mesh in part.stl\"."),

@@ -3024,3 +3024,10 @@ false	7 divides 100
 no statement	the last digit of 7^100 is 7
 not read	every fourth Fibonacci number is divisible by 4
 not read	every third Fibonacci number is odd
+
+## sets as a keyboard without their signs gives them: u and n between two sets are no numbers
+false	prove that A u (B n C) = (A u B) n C
+proved	prove that A u (B n C) = (A u B) n (A u C)
+proved	is A n (B u C) = (A n B) u (A n C)
+proved	prove that A - (B u C) = (A - B) n (A - C)
+proved	a n = n a
