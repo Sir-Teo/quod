@@ -61,7 +61,7 @@ impl Reader<'_> {
                 self.w.note("a moment, and no number in it".into());
                 return Ok(());
             }
-            else if c.link == "after" && c.verb != "be" && c.verb != "have" && c.wh == Wh::No && self.w.shift.is_none() && t.plain() && ["gain", "lose", "use", "take", "move", "leave", "arrive", "spend", "earn", "buy", "sell", "make"].iter().any(|e| self.b.frames_of(&c.senses, e)) {
+            else if c.link == "after" && c.verb != "be" && c.verb != "have" && c.wh == Wh::No && self.w.shift.is_none() && t.plain() && ["gain", "lose", "use", "take", "move", "leave", "arrive", "spend", "earn", "buy", "sell", "make", "change"].iter().any(|e| self.b.frames_of(&c.senses, e)) {
                 // "After he sold some, he had 41"
                 self.clause(&mut pps, &mut t)?;
                 self.w.since = true;
@@ -71,6 +71,7 @@ impl Reader<'_> {
         }
         // What is said with "if" holds for a question; without one it is a rule, and no rule is read here
         if c.link == "if" && c.wh == Wh::No && !self.w.asking { return no("the part with \"if\" was not understood") }
+        if c.not && self.not_done(&mut pps, &mut t)? { return Ok(()) }
         if c.not && c.verb != "be" && !(c.verb == "have" && c.wh == Wh::Amount && !self.w.parts.is_empty() && c.subj.as_ref().is_some_and(|s| s.amt == Amt::Ask)) && !self.b.frames_of(&c.senses, "part") { return no("what \"not\" changes here was not understood") }
         // "How many full bags": whole ones only
         if c.wh != Wh::No && c.objs.iter().chain(&c.subj).any(|n| asks(n) && n.marks.iter().any(|m| ["full", "whole", "complete"].contains(&m.as_str()))) { self.w.down = true }
@@ -97,10 +98,33 @@ impl Reader<'_> {
         }
         Ok(())
     }
+    /// "..., in cm?": the answer is shown in this unit, and has to measure the same
+    pub fn in_unit(&mut self, old: usize) -> R<()> {
+        if self.c.unit.is_empty() { return Ok(()) }
+        if self.c.unit[0].name == "percent" {
+            let [a] = &mut self.w.asks[old..] else { return no("a share of what?") };
+            if !matches!(a.form, crate::world::Form::Percent | crate::world::Form::Fraction) { return no("a share of what?") }
+            a.form = crate::world::Form::Percent;
+            return Ok(())
+        }
+        for a in self.w.asks.iter_mut().skip(old) {
+            let Some(u) = self.c.unit.iter().find(|u| u.dims == a.val.dims) else { return no("the question asks for another measure") };
+            if a.unit.as_ref().is_some_and(|x| x.name != u.name) || a.form == crate::world::Form::Clock { return no("in which unit the answer is wanted was not understood") }
+            a.unit = Some(u.clone());
+        }
+        // An answer in euros, where dollars were told
+        for u in &self.c.unit { if u.dims == dim("money") && self.w.asks.last().is_some_and(|a| a.val.dims == u.dims) { self.money(&u.name)? } }
+        Ok(())
+    }
     fn clause(&mut self, pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
         let c = self.c;
-        if self.share_or_ratio(pps, t)? { return Ok(()) }
-        if self.enough(pps, t)? { return Ok(()) }
+        // A rule that leaves the clause to others leaves nothing of what it took
+        let (old, when) = (pps.clone(), t.clone());
+        for (_, rule) in super::rules::RULES {
+            if rule(self, pps, t)? { return Ok(()) }
+            if *pps != old { pps.clone_from(&old) }
+            t.clone_from(&when);
+        }
         match c.verb.as_str() {
             "be" => self.be(pps, t),
             "keep" if c.wh == Wh::Amount && c.advs.is_empty() => { let (s, g) = (c.subj.clone(), c.objs.clone()); t.left = true; self.have(s, g, pps, t) }

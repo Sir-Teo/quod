@@ -69,7 +69,7 @@ impl Reader<'_> {
     pub fn much(&self, v: &Val, k: &Kind) -> String {
         if k.noun.is_empty() || k.noun == "money" { return self.number(v) }
         if v.p.constant().or(self.known(v)).is_none() { return if self.plain(v) { format!("an unknown amount of {}", show(k, true)) } else { crate::say::worth(&self.w, &v.p) } }
-        let one = v.p.constant() == Some(Rat::one());
+        let one = v.p.constant().or(self.known(v)) == Some(Rat::one());
         // "24 cakes", though cake can be weighed too
         if v.dims.is_empty() && k.marks.is_empty() { return format!("{} {}", self.number(v), if one { k.noun.clone() } else { crate::refer::many_of(&k.noun) }) }
         let of = if v.dims.is_empty() || v.p.constant().is_none() { " " } else { " of " };

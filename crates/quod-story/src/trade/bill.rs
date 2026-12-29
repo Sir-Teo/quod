@@ -232,7 +232,7 @@ impl Reader<'_> {
             // What was bought is told later or asked for
             Err(Why::Open(_)) => if let [i] = self.prices()[..] {
                 let p = self.level(i, false);
-                self.assume(&b2, &p, &format!("One {} is bought.", self.line_name(i).trim_start_matches("price of ").trim_start_matches("a ")))?
+                self.assume(&b2, &p, &format!("One {} is bought.", self.line_name(i).trim_start_matches("price of ").trim_start_matches("a ").trim_start_matches("an ")))?
             },
             Err(e) => return Err(e),
         }

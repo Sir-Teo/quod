@@ -58,6 +58,8 @@ impl Reader<'_> {
             }
         }
         if fits.is_empty() { return open(format!("how much there is for one {} or in all was not said", show(k, false))) }
+        // Buses for 40 and vans for 8: how many "vehicles" depends on which of them are taken
+        if fits[0].0.per.noun != k.noun && self.w.rates.iter().any(|r| r.per.noun != fits[0].0.per.noun && r.of == fits[0].0.of) { return open(format!("which {} are meant was not said", show(k, true))) }
         let i = self.pick(fits.len());
         let (r, v) = fits.swap_remove(i);
         let count = self.whole(&format!("number of {}", show(k, true)));

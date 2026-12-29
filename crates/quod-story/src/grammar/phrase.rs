@@ -98,6 +98,12 @@ impl<'a> Grammar<'a> {
         } else if self.is(j, "first second third last next") {
             b.nth = Some(match self.w(j) { "first" => 1, "second" => 2, "third" => 3, "next" => 0, _ => -1 });
             j += 1;
+            // "the first three marks"
+            if let (Some(n), true) = (self.num(j), self.is(j - 1, "first last")) { if n > int(1) {
+                let b = Np { amt: Amt::Num(n), many: true, ..b.clone() };
+                r.push((b.clone(), j + 1));
+                for ((m, x), e) in self.nouns(j + 1) { r.push((Np { marks: m, noun: x.one, many: x.many, known: x.known, ..b.clone() }, e)) }
+            } }
             if self.is(j - 1, "last first next") { for ((n, u), e) in self.measure(j) { r.push((Np { amt: Amt::Unit(n, u), ..b.clone() }, e)) } }
             r.push((b.clone(), j));
         } else if b.other { r.push((b.clone(), j)) }
@@ -206,7 +212,12 @@ impl<'a> Grammar<'a> {
         }
         if self.is(i, "what which") {
             let j = i + 1;
-            if self.is(j, "fraction percentage percent share proportion part") { r.push((Np { amt: Amt::AskPart(self.is(j, "percentage percent")), ..blank.clone() }, j + 1)) }
+            if self.is(j, "fraction percentage percent share proportion part") {
+                let ask = Np { amt: Amt::AskPart(self.is(j, "percentage percent")), ..blank.clone() };
+                // "What percentage increase is that"
+                if self.is(j, "percentage percent") { for ((m, x), e) in self.nouns(j + 1) { if m.is_empty() && self.b.flag(&x.one, "shift") { r.push((Np { noun: x.one, ..ask.clone() }, e)) } } }
+                r.push((ask, j + 1))
+            }
             else { for ((m, x), e) in self.nouns(j) { r.push((Np { det: "which".into(), marks: m, noun: x.one, many: x.many, known: x.known, ..blank.clone() }, e)) } }
         }
         // Shares and multiples
@@ -330,7 +341,8 @@ impl<'a> Grammar<'a> {
         // 3 shirts at 5 euros each, a box with 12 eggs, 6 chairs in each row
         if n.pron.is_empty() && n.time.is_none() && n.post.len() < 2 && n.rel.is_empty() {
             let p = self.w(j);
-            if self.is(j, "for at with worth in on to into from plus including without about by near under behind") {
+            let mean = self.b.flag(&n.noun, "mean");
+            if self.is(j, "for at with worth in on to into from plus including without about by near under behind") || mean && self.w(j) == "over" {
                 for (x, e) in self.np(j + 1) {
                     let money = x.noun.is_empty() && (matches!(&x.amt, Amt::Unit(_, u) if u.dims.contains_key("money")) || matches!(x.amt, Amt::Num(_)) && x.per == Per::Each && x.of.is_none());
                     let good = match p {
@@ -338,6 +350,7 @@ impl<'a> Grammar<'a> {
                         "worth" => money,
                         "with" | "including" | "plus" | "without" => !n.noun.is_empty() && !unnumbered(&x) || p == "with" && x.det == "a",
                         "to" => some && (x.det == "a" || x.det == "each"),
+                        _ if mean && has("over in for from", p) && matches!(x.amt, Amt::Num(_)) && !x.noun.is_empty() => true,
                         "in" | "on" => some && x.det == "each" || !n.noun.is_empty() && unnumbered(&x) && !self.b.flag(&x.noun, "when"),
                         "from" => !n.noun.is_empty() && unnumbered(&x),
                         _ => false,

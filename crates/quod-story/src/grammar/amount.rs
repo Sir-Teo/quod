@@ -24,6 +24,8 @@ impl<'a> Grammar<'a> {
                 if !may { for n in self.b.noun(&t.w) { r.push(((marks.clone(), n), j + 1)) } }
             }
             let nouns = self.b.noun(&t.w);
+            // "Sales tax": a noun of two words, of which the first is a plural
+            if let Some(n) = self.t.get(j + 1).filter(|n| n.k == Kind::Word) { let two = format!("{} {}", t.w, n.w); if nouns.iter().any(|n| n.many) && self.b.known_noun(&two) { for n in self.b.noun(&two) { r.push(((marks.clone(), n), j + 2)) } } }
             let plural = !nouns.is_empty() && nouns.iter().all(|n| n.many);
             let shape = self.b.verb(&t.w).iter().any(|(_, f)| matches!(f, Form::Done | Form::Ing));
             let mark = self.b.is(&t.w, "adj") || !nouns.is_empty() && !plural || shape;

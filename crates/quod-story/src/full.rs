@@ -93,16 +93,6 @@ impl Line<'_> {
             return;
         }
     }
-    /// "How long is the bridge in metres?": how many metres long is it
-    fn measure(&mut self) {
-        let n = self.t.len();
-        if n < 5 || !self.is(0, "how") || !self.is(n - 2, "in") || self.b.unit(self.w(n - 1)).is_empty() || self.b.sense(self.w(1), "adj").is_none_or(|s| s.get("of").is_none()) { return }
-        if self.b.unit(self.w(n - 1)).iter().any(|u| u.dims == crate::words::dim("time") || u.dims == crate::words::dim("money")) { return }
-        let unit = self.t.pop().unwrap();
-        self.t.pop();
-        self.t.insert(1, word("many"));
-        self.t.insert(2, unit);
-    }
     /// "What is the total weight of the crates?": how much do they weigh together
     fn weight(&mut self) {
         if !self.is(0, "what") || !self.is(1, "is was") || !self.is(2, "the") { return }
@@ -145,6 +135,6 @@ pub fn full(s: &Sentence, b: &Book) -> (Vec<Token>, Vec<String>) {
     l.fewer(&mut notes);
     l.every();
     l.row();
-    if !s.asks { l.times(&mut notes) } else { l.measure(); l.weight() }
+    if !s.asks { l.times(&mut notes) } else { l.weight() }
     (l.t, notes)
 }

@@ -1,0 +1,9 @@
+# Work and use that is paid for
+tutor | verb | earn(who=subj, goods!=for) |
+tutor | verb | note(who=subj) |
+park | verb | note(who=subj) |
+clean | verb | note(who=subj) |
+repair | verb | note(who=subj) |
+extra, further, additional | adj | plain
+gigabyte, megabyte, call-out, visit, guest, booking fee, joining fee, flat fee, base price, base fee, basic price | noun | thing
+fee, charge, surcharge | noun | thing

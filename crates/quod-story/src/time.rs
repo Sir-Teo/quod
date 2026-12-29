@@ -308,8 +308,8 @@ impl Reader<'_> {
         if per.is_none() && t.dur.is_none() {
             if ask { if let Some(v) = self.undone(&q)? { self.w.note(format!("the question: all {} less those that are done", show(&q.kind, true))); return self.assume(&q.v, &v, "Nothing is done twice.") } return self.did(&[e], &q, t) }
             self.w.kind = Some(q.kind.clone());
-            self.w.note(format!("{name}: {} {}", c.verb, self.much(&q.v, &q.kind)));
-            let v = self.told_var(&format!("{} ({name}, {})", show(&q.kind, true), c.verb), &q.v)?;
+            self.w.note(format!("{} {}", self.does(&[e], &c.verb), self.much(&q.v, &q.kind)));
+            let v = self.told_var(&format!("{} {}", show(&q.kind, true), self.does(&[e], &c.verb)), &q.v)?;
             self.w.last = Some((v.clone(), q.kind.clone(), format!("{}~do", c.verb)));
             self.w.flows.push(Flow { event: "do".into(), verb: c.verb.clone(), who: vec![e], slots: vec![("goods".into(), v, q.kind)], tags: t.tags.clone(), habit: false, to: vec![], clock: None });
             return Ok(());

@@ -3,6 +3,7 @@ mod amount;
 mod groups;
 mod numbers;
 mod places;
+mod rules;
 mod run;
 mod verb;
 mod when;

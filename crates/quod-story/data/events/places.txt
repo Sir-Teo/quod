@@ -1,0 +1,14 @@
+# From one place to the other: as many are missing here as there are more there
+
+event shift
+slot who holder
+slot goods goods
+slot from holder
+slot to holder
+stock from goods - any
+stock to goods + any
+read There are 5 cups on the table and 3 cups on the shelf. Ina moves 2 cups from the shelf to the table. How many cups are on the table? => 7
+read There are 5 cups on the table and 3 cups on the shelf. Ina moves 2 cups from the shelf to the table. How many cups are on the shelf? => 1
+twin There are 5 cups on the table and 3 cups on the shelf. Ina moves 2 cups from the table to the shelf. How many cups are on the table? => 3
+read There are 5 cups on the table and 3 cups on the shelf. Ina moves 2 cups from the table to the kitchen. How many cups are on the shelf? => 3
+refuse There are 5 cups on the table. Ina moves some cups from the table to the shelf. How many cups are on the table? => open

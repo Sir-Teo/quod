@@ -50,6 +50,10 @@ pub fn show(k: &Kind, many: bool) -> String {
     let (after, before): (Vec<&String>, Vec<&String>) = k.marks.iter().partition(|m| m.contains(' '));
     before.iter().map(|m| m.as_str()).chain([n.as_str()]).chain(after.iter().map(|m| m.as_str())).collect::<Vec<_>>().join(" ")
 }
+/// "a pen", "an apple"
+pub fn a(noun: &str) -> String {
+    format!("{} {noun}", if noun.starts_with(|c| "aeio".contains(c)) { "an" } else { "a" })
+}
 /// The plural as the word list has it
 pub fn many_of(w: &str) -> String {
     let b = book();
@@ -84,7 +88,7 @@ impl<'a> Reader<'a> {
     }
     pub fn call(&self, e: usize) -> String {
         let x = &self.w.ents[e];
-        if !x.name.is_empty() { return x.name.clone() }
+        if !x.name.is_empty() { return match x.name.as_str() { "i" => "me", "we" => "us", n => n }.into() }
         let (after, before): (Vec<&String>, Vec<&String>) = x.marks.iter().partition(|m| m.contains(' '));
         let n = if x.many { many_of(&x.noun) } else { x.noun.clone() };
         let n = before.iter().map(|m| m.as_str()).chain([n.as_str()]).chain(after.iter().map(|m| m.as_str())).collect::<Vec<_>>().join(" ");
@@ -92,6 +96,18 @@ impl<'a> Reader<'a> {
     }
     pub fn calls(&self, v: &[usize]) -> String {
         v.iter().map(|e| self.call(*e)).collect::<Vec<_>>().join(" and ")
+    }
+    /// "Mia buys", "Mia and Ben buy"; without anybody the word alone
+    pub fn does(&self, v: &[usize], verb: &str) -> String {
+        if v.is_empty() { return format!("\"{verb}\"") }
+        let who = self.calls(v);
+        let who = match who.as_str() { "me" => "I".into(), "us" => "we".into(), _ => who };
+        let many = v.len() > 1 || self.w.ents[v[0]].many || matches!(self.w.ents[v[0]].name.as_str(), "i" | "you" | "we" | "they");
+        if many { return format!("{who} {verb}") }
+        let (first, rest) = verb.split_once(' ').map_or((verb, String::new()), |(a, b)| (a, format!(" {b}")));
+        let end = |x: &str| first.ends_with(x);
+        let s = if first == "have" { "has".into() } else if end("y") && !["ay", "ey", "oy", "uy"].iter().any(|x| end(x)) { format!("{}ies", &first[..first.len() - 1]) } else if ["s", "x", "ch", "sh", "z", "o"].iter().any(|x| end(x)) { format!("{first}es") } else { format!("{first}s") };
+        format!("{who} {s}{rest}")
     }
     fn new_ent(&mut self, e: Ent) -> usize {
         self.w.ents.push(e);
@@ -361,7 +377,7 @@ impl<'a> Reader<'a> {
         match &self.w.lines[i].key {
             Key::Stock { who, kind } => match who { Some(w) => format!("{} of {}", show(kind, true), self.call(*w)), None => show(kind, true) },
             Key::Attr { of, what } => format!("{what} of {}", self.call(*of)),
-            Key::Price { kind, .. } => format!("price of a {}", show(kind, false)),
+            Key::Price { kind, .. } => format!("price of {}", a(&show(kind, false))),
         }
     }
     pub fn unknown(&mut self, name: &str, dims: &Dims) -> Val {
@@ -414,13 +430,13 @@ impl<'a> Reader<'a> {
             let Key::Price { kind, .. } = &self.w.lines[*i].key else { unreachable!() };
             let own = |m: &str| self.tells_apart(m);
             let head = k.noun.strip_suffix(kind.noun.as_str()).map_or("", str::trim);
-            if self.w.lines[*i].told[0] && (k.marks.iter().any(|m| !kind.marks.contains(m) && own(m)) || !head.is_empty() && own(head)) { return open(format!("what a {} costs was not said", show(k, false))) }
+            if self.w.lines[*i].told[0] && (k.marks.iter().any(|m| !kind.marks.contains(m) && own(m)) || !head.is_empty() && own(head)) { return open(format!("what {} costs was not said", a(&show(k, false)))) }
             return Ok(Some(*i));
         }
-        if all.len() > 1 { return open(format!("which price a {} has was not said", show(k, false))) }
+        if all.len() > 1 { return open(format!("which price {} has was not said", a(&show(k, false)))) }
         if !make { return Ok(None) }
         let d = crate::words::join(&dim("money"), dims, -1);
-        let v = self.unknown(&format!("price of {} {}", if dims.is_empty() { "a" } else { "one measure of" }, show(k, false)), &d);
+        let v = self.unknown(&if dims.is_empty() { format!("price of {}", a(&show(k, false))) } else { format!("price of one measure of {}", show(k, false)) }, &d);
         self.w.lines.push(Line::new(Key::Price { kind: k.clone(), dims: dims.clone() }, vec![v], false, self.w.past));
         Ok(Some(self.w.lines.len() - 1))
     }
@@ -662,6 +678,15 @@ impl<'a> Reader<'a> {
                     let v = self.parallel(n.than.as_deref(), &k, &d)?;
                     return Ok(Q { v: v.times(&(&int(1) + &(r * &int(n.more.into())))), kind: k });
                 }
+                // "She gives half to Emil": half of what she has now
+                None if n.noun.is_empty() && n.marks.is_empty() && !n.other && self.c.wh == crate::grammar::Wh::No && self.w.halves == 0 && self.subject.len() == 1 && !self.w.read.iter().any(|r| r.0 == self.w.now) => {
+                    let Some(k) = self.w.kind.clone() else { return no("a share of what?") };
+                    let all = self.stocks(Some(&self.subject.clone()), &k, None);
+                    let [i] = all[..] else { return no("a share of what?") };
+                    // The next one could be a share of all, or of what is left
+                    self.w.halves += 1;
+                    Q { v: self.level(i, false).times(r), kind: k }
+                }
                 None => return no("a share of what?"),
             },
             Amt::Times(r) => {
@@ -672,6 +697,10 @@ impl<'a> Reader<'a> {
             }
             Amt::AskPart(_) | Amt::AskTimes => return no("this share has no place here"),
             Amt::No => {
+                // "a bill of 147 euros", "a deposit of 20 dollars"
+                if let (Some(o), true) = (&n.of, self.b.flag(&n.noun, "price") || self.b.flag(&n.noun, "total") || self.b.flag(&n.noun, "paid")) { if matches!(&o.amt, Amt::Unit(_, u) if u.dims == dim("money")) && o.noun.is_empty() && o.of.is_none() && o.more == 0 && o.per == Per::No && !n.many { self.hear(o); return self.quantity(o) } }
+                // "a 36 euro bill": a note of that worth, or a bill for a meal
+                if let (Some((x, u)), true, false) = (&n.size, self.b.flag(&n.noun, "price") || self.b.flag(&n.noun, "total") || self.b.flag(&n.noun, "paid"), n.many) { if u.dims == dim("money") { self.w.heard.push(x.clone()); return self.quantity(&Np { amt: Amt::Unit(x.clone(), u.clone()), known: true, ..Np::default() }) } }
                 if n.other { return self.others(n) }
                 if !n.pron.is_empty() { return self.set(n) }
                 if n.det == "a" || !n.many && ["one", "each", "every"].contains(&n.det.as_str()) { return Ok(Q { v: Val::num(int(1)), kind: self.kind(n)? }) }
@@ -730,6 +759,13 @@ impl<'a> Reader<'a> {
         let k = if n.noun.is_empty() { self.w.kind.clone().ok_or(Why::No("the rest of what?".into()))? } else { self.kind(n)? };
         let all = self.stocks(None, &k, None);
         if all.len() != 1 { return no("the rest of what is open") }
+        // "She keeps a quarter and gives the rest to him"
+        if let Some((i, v, done)) = self.w.kept.clone().filter(|x| x.0 == all[0]) {
+            if done { return no("the rest of what is open") }
+            let v = self.plus(&self.level(i, false), &v, -1)?;
+            self.w.kept = self.w.kept.take().map(|k| (k.0, k.1, true));
+            return Ok(Q { v, kind: k });
+        }
         Ok(Q { v: self.level(all[0], false), kind: k })
     }
     /// What an amount of this kind measures in the story

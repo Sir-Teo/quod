@@ -21,6 +21,8 @@ impl Reader<'_> {
         self.step(l, p, &t.tags, |r, v, back| r.plus(v, by, if up != back { 1 } else { -1 }))
     }
     pub fn have(&mut self, subj: Option<Np>, objs: Vec<Np>, pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
+        // "With a card you get 10 percent off. I have no card."
+        if let Some(o) = objs.iter().find(|o| matches!(&o.amt, Amt::Num(x) if x.is_zero()) && self.w.named.iter().any(|n| n.0 == "with" && n.1 == o.noun)) { return no(format!("what follows without {} was not understood", many_of(&o.noun))) }
         self.beside = Beside::Stock;
         if self.c.not { return no("how many there are was not said, only how many there are not") }
         // "5 ten dollar notes and 3 five dollar notes" are no two amounts of the same money

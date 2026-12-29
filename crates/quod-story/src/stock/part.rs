@@ -95,6 +95,8 @@ impl Reader<'_> {
     }
     /// The whole that a share is taken of; "the 26 children" tells it at the same time
     pub fn set_of(&mut self, n: &Np) -> R<Q> {
+        // "three quarters of a class of 36 pupils"
+        if let (true, Some(o)) = (n.amt == Amt::No && self.b.flag(&n.noun, "group") && n.own.is_none() && n.post.is_empty(), &n.of) { if matches!(o.amt, Amt::Num(_)) && self.b.person(&o.noun) && o.of.is_none() { return self.set_of(&Np { det: "the".into(), ..(**o).clone() }) } }
         if let (Amt::Num(x), true) = (&n.amt, n.pron.is_empty()) {
             let k = self.kind(&Np { post: vec![], ..n.clone() })?;
             if self.stocks(None, &k, Some(&Dims::new())).is_empty() {

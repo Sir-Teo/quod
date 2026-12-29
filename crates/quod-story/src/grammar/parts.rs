@@ -94,6 +94,8 @@ pub struct Clause {
     pub advs: Vec<String>,
     pub to: Option<Box<Clause>>,
     pub wh: Wh,
+    /// "..., in cm?": the unit that the answer has to have; a word can name two
+    pub unit: Vec<Unit>,
     /// after, when, if: a clause that comes with this one
     pub link: String,
     /// ", half as many as Milan": it says more about the amount before

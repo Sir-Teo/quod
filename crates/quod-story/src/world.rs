@@ -182,6 +182,28 @@ pub struct World {
     /// Tax, tip, discount: a share of the bill that comes on top (true) or off
     pub extra: Vec<(String, Rat, bool)>,
     pub bill: Option<Val>,
+    /// A price was told without the tax, and somebody has to pay that too
+    pub net: bool,
+    /// How often "half" was said without "of"
+    pub halves: u8,
+    /// What the topics keep, each for itself
+    pub fits: Option<crate::topic::fits::Fits>,
+    /// The equations that hold only for the question: "if 20 stay at home"
+    pub supposed: Option<(usize, usize)>,
+    pub steady: Option<crate::topic::steady::Steady>,
+    pub wages: Option<crate::topic::wages::Wages>,
+    /// A bill, how many share it, and whether each pays the same
+    pub party: Option<(Val, Val, bool)>,
+    pub labour: Option<crate::topic::crew::Crew>,
+    pub puzzle: Option<crate::topic::puzzle::Puzzle>,
+    pub herd: Option<crate::topic::heads::Heads>,
+    pub average: Option<crate::topic::average::Mean>,
+    pub angles: Option<Val>,
+    pub square: Option<Val>,
+    /// So much once, and so much for each hour or guest
+    pub tariff: Option<crate::trade::tariff::Tariff>,
+    /// "She keeps a quarter of them": of which stock, how much, and whether the story says what becomes of the rest
+    pub kept: Option<(usize, Val, bool)>,
     /// The work that is spoken of: the verb, what is made or cleaned, how much of it
     pub job: Option<(String, Kind, Val)>,
     /// The thing that is worked on, with all that was said of it

@@ -263,12 +263,15 @@ impl Reader<'_> {
             "note" => {
                 // Nothing here changes what is there. An amount of money that somebody goes out with is what he has
                 if let Some(i) = pps.iter().position(|p| p.prep == "with" && coin(&p.np)) { let m = pps.remove(i).np; t.clock.clear(); return self.have(get("who"), vec![m], pps, t) }
+                // "5 children walk": those who walk may be some of those who were counted
+                if let Some(w) = get("who").filter(|w| self.b.frames_of(&c.senses, "go") && matches!(&w.amt, Amt::Num(x) if !x.is_one())) { let k = Kind { noun: w.noun.clone(), marks: vec![] }; if !w.noun.is_empty() && !self.stocks(None, &k, None).is_empty() { return open(format!("whether these {} are some of those told before was not said", crate::refer::many_of(&w.noun))) } }
                 if get("who").is_some_and(|w| w.pron != "it") { self.who(get("who").as_ref())?; }
                 if c.wh != Wh::No || t.joint || c.not { return no("what this says was not understood") }
+                self.silent(pps, t)?;
                 if t.dur.is_some() && t.per.is_some() { return no("how long this goes on in all was not understood") }
                 if let Some(d) = t.dur.clone() {
                     let v = self.told_var(&format!("the time of \"{}\"", c.verb), &d)?;
-                    let f = Flow { event: "note".into(), verb: c.verb.clone(), who: self.subject.clone(), slots: vec![("time".into(), v, Kind::default())], tags: vec![], habit: false, to: vec![], clock: None };
+                    let f = Flow { event: "note".into(), verb: c.verb.clone(), who: self.subject.clone(), slots: vec![("time".into(), v, Kind::default())], tags: t.tags.iter().filter(|x| self.b.flag(x, "when") || self.says(x, "when")).cloned().collect(), habit: false, to: vec![], clock: None };
                     self.w.flows.push(f);
                 }
                 self.w.note(if t.dur.is_some() { "this goes on for that time".into() } else { "nothing changes".to_string() });

@@ -8,7 +8,7 @@ use crate::world::*;
 use quod_num::Rat;
 
 /// When, how long, how often, and the small words of a clause
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct When {
     pub first: bool,
     pub now: bool,
@@ -114,7 +114,7 @@ impl Reader<'_> {
                 d.sort(); d.dedup();
                 if d.len() == 2 { t.all = true; continue }
             }
-            if self.b.flag(&n.noun, "when") && n.amt == Amt::No && n.of.is_none() { if let Some(k) = n.nth { if self.w.asking { return no(format!("which {} this is was not understood", n.noun)) } t.tags.push(format!("number {k}")) } t.gone |= n.marks.iter().any(|m| m == "last"); t.ahead |= n.marks.iter().any(|m| m == "next"); t.tags.push(n.noun.clone()); t.tags.extend(n.marks.iter().cloned()); continue }
+            if self.b.flag(&n.noun, "when") && n.amt == Amt::No && n.of.is_none() && !(p.prep == "for" && n.nth == Some(1)) { if let Some(k) = n.nth { if self.w.asking { return no(format!("which {} this is was not understood", n.noun)) } t.tags.push(format!("number {k}")) } t.gone |= n.marks.iter().any(|m| m == "last"); t.ahead |= n.marks.iter().any(|m| m == "next"); t.tags.push(n.noun.clone()); t.tags.extend(n.marks.iter().cloned()); continue }
             // "on the two days": all that were told
             if let (Amt::Num(x), "the", "day", "on" | "in") = (&n.amt, n.det.as_str(), n.noun.as_str(), p.prep.as_str()) {
                 let mut d: Vec<&String> = self.w.flows.iter().flat_map(|f| &f.tags).chain(self.w.lines.iter().flat_map(|l| &l.tags)).filter(|x| self.b.flag(x, "when")).collect();

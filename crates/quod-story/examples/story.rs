@@ -1,5 +1,6 @@
 //! Reads a story and shows the answer, how each sentence was read and the working, or why there is no answer.
 //!     cargo run -p quod-story --example story -- 'Tom has 5 pens. He buys 3 pens. How many pens does he have now?'
+//!     cargo run -p quod-story --example story -- --parse 'Tom has 5 pens.'       how the grammar reads each sentence
 //!     cargo run -p quod-story --example story -- --file stories.tsv      one story in a line, the answer behind a tab
 use quod_story::{read, Outcome, Reading};
 fn show(r: &Reading) {
@@ -28,6 +29,10 @@ fn main() {
             let mut c = l.split('\t');
             println!("{l}\t{}", short(&read(c.next().unwrap_or(""))));
         }
+        return;
+    }
+    if a.first().is_some_and(|x| x == "--parse") {
+        for l in a[1..].iter().flat_map(|s| quod_story::parses(s)) { println!("{l}") }
         return;
     }
     for s in &a {

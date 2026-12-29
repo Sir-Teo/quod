@@ -16,9 +16,11 @@ pub fn numbered(c: &Clause) -> bool {
 /// The numbers that a clause tells, each with the forms in which it can stand in an equation
 pub fn told_numbers(c: &Clause) -> Vec<Vec<Rat>> {
     fn put(n: &Rat, size: &Rat, v: &mut Vec<Vec<Rat>>) {
-        if n.is_one() || n.is_zero() { return }
+        if n.is_one() && size.is_one() || n.is_zero() { return }
         let x = n * size;
         let mut f = vec![n.clone(), x.clone(), n.recip(), x.recip()];
+        // One hour is known only by its minutes: a one stands in every equation
+        if n.is_one() { f = vec![x.clone(), x.recip()] }
         if size.is_one() { f.push(&int(12) * n) }
         v.push(f.iter().map(|r| r.abs()).collect());
     }
@@ -32,11 +34,12 @@ pub fn told_numbers(c: &Clause) -> Vec<Vec<Rat>> {
         }
     }
     fn np(n: &Np, v: &mut Vec<Vec<Rat>>) {
-        if n.and.is_empty() { amt(&n.amt, v) }
+        // "Every night" is no number
+        if n.and.is_empty() && !(["every", "each"].contains(&n.det.as_str()) && matches!(&n.amt, Amt::Unit(x, _) if x.is_one())) { amt(&n.amt, v) }
         if let Some((x, u)) = &n.size { put(x, &u.size, v) }
         if let Some((m, _)) = n.time { v.push(vec![int(m), int(m + 720)]) }
         n.ratio.iter().for_each(|r| put(r, &Rat::one(), v));
-        if let Per::Of(p) = &n.per { np(p, v) }
+        if let Per::Of(p) = &n.per { if !matches!(&p.amt, Amt::Unit(x, _) if x.is_one()) { np(p, v) } }
         n.of.iter().chain(&n.own).chain(&n.than).for_each(|x| np(x, v));
         n.and.iter().chain(n.post.iter().map(|p| &p.np)).for_each(|x| np(x, v));
         n.rel.iter().for_each(|c| v.extend(told_numbers(c)));

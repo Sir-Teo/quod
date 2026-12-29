@@ -76,7 +76,7 @@ impl Reader<'_> {
         let sign = if up { 1 } else { -1 };
         // How the value after follows from the one before
         let turn = match &by {
-            Some(b) if b.per != Per::No || b.more != 0 || asks(b) => return no("by how much was not understood"),
+            Some(b) if b.per != Per::No || b.more != 0 && !(b.another && matches!(b.amt, Amt::Part(_) | Amt::Unit(..))) || asks(b) => return no("by how much was not understood"),
             Some(b) => Some(match &b.amt {
                 Amt::Part(r) => { if b.of.is_some() { return no("a share of what?") } (&int(1) + &(r * &int(sign)), None) }
                 _ => (int(1), Some(self.qty(b)?.v)),

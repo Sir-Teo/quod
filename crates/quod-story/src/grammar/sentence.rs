@@ -1,7 +1,8 @@
 //! Clauses and sentences: told, asked, and one after the other.
 use super::parts::*;
 use super::words::*;
-use crate::words::Form;
+use crate::words::{Form, Unit};
+use quod_num::Rat;
 
 /// "Ben had 20 before he lost 6", "before Ben lost 6, he had 20": first the one, then what "before" speaks of
 fn order(v: &mut [Clause]) {
@@ -129,8 +130,24 @@ impl<'a> Grammar<'a> {
         r.extend(more);
         r
     }
+    /// "How long is each piece, in cm?": the unit of the answer stands at the end and belongs to no verb
+    fn in_unit(&self) -> Option<(Vec<Unit>, usize)> {
+        let n = self.t.len();
+        let i = (n.saturating_sub(6)..n).rev().find(|i| self.w(*i) == "in")?;
+        let u: Vec<Unit> = self.units(i + 1).into_iter().filter(|x| x.1 == n).map(|x| x.0).collect();
+        let u = if i + 2 == n && self.is(i + 1, "percent %") { vec![Unit { name: "percent".into(), many: "percent".into(), dims: Default::default(), size: Rat::frac(1, 100) }] } else { u };
+        if i < 3 || u.is_empty() { return None }
+        Some((u, if self.w(i - 1) == "," { i - 1 } else { i }))
+    }
     /// All readings of the whole sentence, each a row of clauses
     pub fn sentence(&self, asks: bool) -> Result<Vec<Vec<Clause>>, TooMany> {
+        if let Some((u, cut)) = self.in_unit().filter(|_| asks) {
+            let g = Grammar::new(&self.t[..cut]);
+            let mut all = g.sentence(asks)?;
+            self.far.set(self.far.get().max(g.far.get()));
+            for c in all.iter_mut().flatten().filter(|c| c.wh != Wh::No) { c.unit = u.clone() }
+            return Ok(all);
+        }
         let mut done: Vec<Vec<Clause>> = vec![];
         let mut open: Vec<(Vec<Clause>, usize, String)> = vec![];
         for (c, e) in self.one(0, None) { open.push((vec![c], e, String::new())) }
@@ -172,7 +189,7 @@ impl<'a> Grammar<'a> {
                 } else { v.push(c) }
                 order(&mut v);
                 // "After giving 7 to his sister, Omar has 16": it is Omar who gives
-                if let [.., a, b] = v.as_mut_slice() { if has("after before", &a.link) && a.subj.is_none() && !a.passive && b.link.is_empty() && b.wh == Wh::No && b.subj.as_ref().is_some_and(|s| !s.name.is_empty() || !s.pron.is_empty() && s.pron != "there") { a.subj = b.subj.clone() } }
+                if let [.., a, b] = v.as_mut_slice() { if has("after before", &a.link) && a.subj.is_none() && b.link.is_empty() && b.wh == Wh::No && b.subj.as_ref().is_some_and(|s| a.passive || !s.name.is_empty() || !s.pron.is_empty() && s.pron != "there") { a.subj = b.subj.clone() } }
                 open.push((v, e, String::new()));
             }
         }
@@ -196,7 +213,10 @@ impl<'a> Grammar<'a> {
             let mut v = self.told(i + 1);
             if self.is(i, "after before") {
                 // "After buying a book": the subject comes with the main clause
-                for (c, e) in self.main(i + 1, &[Form::Ing], &Clause { at: (i, i), tense: Tense::Past, ..Clause::default() }) { v.extend(self.args(c, e, 0)) }
+                let past = Clause { at: (i, i), tense: Tense::Past, ..Clause::default() };
+                for (c, e) in self.main(i + 1, &[Form::Ing], &past) { v.extend(self.args(c, e, 0)) }
+                // "after being marked down by 20%"
+                if self.w(i + 1) == "being" { for (c, e) in self.main(i + 2, &[Form::Done], &Clause { passive: true, ..past }) { v.extend(self.args(c, e, 0)) } }
             }
             for (c, e) in v { if self.w(e) == "," || self.end(e) || self.is(e, "and how what when he she they i we") { r.push((Clause { link: link.clone(), ..c }, if self.w(e) == "," { e + 1 } else { e })) } }
         }
@@ -224,11 +244,22 @@ impl<'a> Grammar<'a> {
                 let placed = |p: &Pp| has("in on at under inside", &p.prep) && p.np.amt == Amt::No && p.np.time.is_none() && !self.b.flag(&p.np.noun, "when");
                 let there = l.subj.as_ref().is_some_and(|s| s.pron == "there") && l.verb == "be" && c.pps.is_empty() && c.advs.is_empty();
                 let lead = l.pps.first().filter(|p| there && placed(p) && self.w(l.at.0) == p.prep);
+                // "goes up by 20 percent and then down by 10": the other way
+                let mut same = same.clone();
+                if let Some(w) = same.advs.last().cloned().filter(|w| ["up", "down"].contains(&w.as_str()) && ["go up", "go down"].contains(&l.verb.as_str())) {
+                    let verb = format!("go {w}");
+                    same.senses = self.b.senses.iter().enumerate().filter(|(_, s)| s.class == "verb" && s.word == verb).map(|x| x.0).collect();
+                    same.verb = verb;
+                    same.advs.pop();
+                }
                 for (mut x, e) in self.args(same.clone(), j, 0) {
                     let own = x.pps.iter().any(placed) || x.objs.iter().any(|o| o.post.iter().any(placed));
                     if own && there && self.w(i - 1) == "and" && l.pps.is_empty() && l.objs.iter().all(|o| o.post.is_empty()) && !l.short { continue }
                     if let (Some(p), false) = (lead, own) { x.pps.insert(0, p.clone()) }
-                    let x = alike(x); if x.objs.len() + usize::from(x.adj.is_some()) == 1 { r.push((x, e)) } }
+                    let x = alike(x);
+                    // "by 20% and then by another 10%"
+                    let by = |c: &Clause| c.advs.iter().all(|a| a == "then") && c.objs.is_empty() && c.adj.is_none() && c.pps.len() == 1 && c.pps[0].prep == "by" && matches!(c.pps[0].np.amt, Amt::Part(_) | Amt::Unit(..));
+                    if x.objs.len() + usize::from(x.adj.is_some()) == 1 || by(&x) && by(l) { r.push((x, e)) } }
                 for (s, e) in self.np(j) {
                     if l.subj.as_ref().is_some_and(|s| s.pron == "there") { continue }
                     if s.per != Per::No { continue }

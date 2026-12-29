@@ -56,19 +56,8 @@ impl Reader<'_> {
         if let (Wh::Amount, Some(o)) = (c.wh, c.objs.iter().chain(&c.subj).find(|o| !asks(o) && ["area", "perimeter"].contains(&o.noun.as_str()) && !number_in(o))) {
             if c.objs.len() + usize::from(c.subj.is_some()) != 2 || c.adj.is_some() || !pps.is_empty() || !t.plain() { return no("what is asked about the area was not understood") }
             let who = match (&o.of, &o.own) { (Some(x), None) => Some(self.thing(x)?), (None, Some(x)) if x.pron != "its" => Some(self.thing(x)?), _ => None };
-            let find = |r: &Self, w: &str| -> Vec<(usize, Val)> { r.w.lines.iter().filter(|l| l.told[0] && l.lv.len() == 1).filter_map(|l| match &l.key { Key::Attr { of, what } if what == w && who.is_none_or(|x| x == *of) => Some((*of, l.now().clone())), _ => None }).collect() };
-            let (long, wide) = (find(self, "length"), find(self, "width"));
-            let ([(a, x)], [(b, y)]) = (long.as_slice(), wide.as_slice()) else { return open("how long and how wide it is was not said") } ;
-            // Only of what is flat and has four right corners this is known
-            let e = &self.w.ents[*a];
-            let form = e.marks.iter().any(|m| m == "rectangular") || self.b.flag(&e.noun, "flat");
-            let solid = self.w.lines.iter().any(|l| matches!(&l.key, Key::Attr { of, what } if of == a && ["height", "depth", "thickness"].contains(&what.as_str())));
-            if !form || solid || e.marks.iter().any(|m| ["triangular", "round", "circular", "oval", "curved", "irregular"].contains(&m.as_str())) { return no(format!("what form {} has was not said", self.call(*a))) }
-            if a != b || !["", "the"].contains(&o.det.as_str()) { return open("how long and how wide it is was not said") }
-            let v = if o.noun == "area" { x.mul(y) } else { self.plus(x, y, 1)?.times(&int(2)) };
-            let q = self.unknown(&format!("the {}", o.noun), &v.dims);
-            self.w.note(format!("the question: the {} of {}", o.noun, self.call(*a)));
-            self.assume(&q, &v, "It is a rectangle.")?;
+            if !["", "the"].contains(&o.det.as_str()) { return open("how long and how wide it is was not said") }
+            let q = self.rectangle(&o.noun, who)?;
             self.ask(q, None, Form::Number, "");
             return Ok(());
         }

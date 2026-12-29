@@ -3,6 +3,9 @@
 //! A sentence becomes phrases (`grammar`), a clause becomes an event with its slots (`clause`, `events`), and events become
 //! equations between named quantities (`world`). The answer is what the equations fix (`solve`), and it is given only if every
 //! word had its part and all ways to read the story give the same (`judge`). Words and events are lists in `data/`.
+//!
+//! A new subject is one file in `topic/` with its state in `world.rs`, one line in the table of `clause/rules.rs`, its words in
+//! a file of `data/words/`, and its stories in a file of `tests/stories/`, with refusals that lie close to what is answered.
 #![forbid(unsafe_code)]
 mod clause;
 mod events;
@@ -20,6 +23,7 @@ mod say;
 mod solve;
 mod stock;
 mod time;
+mod topic;
 mod trade;
 mod words;
 mod world;
@@ -74,7 +78,7 @@ fn step(w: &World, c: &grammar::Clause, ends: &mut Vec<Why>, paths: &mut Vec<(Ve
     let mut tapes: Vec<Vec<usize>> = vec![vec![]];
     while let Some(tape) = tapes.pop() {
         let mut r = Reader::new(w.clone(), c, &tape);
-        let x = r.run();
+        let x = r.run().and_then(|_| r.in_unit(w.asks.len()));
         // The choices that were not on the tape: all others come later
         for k in tape.len()..r.wide.len() {
             for other in 1..r.wide[k] {
@@ -95,6 +99,8 @@ fn step(w: &World, c: &grammar::Clause, ends: &mut Vec<Why>, paths: &mut Vec<(Ve
         }
         // What leaves no trace on the page was not read
         if x.is_ok() && r.w.read.len() == w.read.len() { ends.push(Why::No("a part of this left no trace".into())); continue }
+        // "if 20 stay at home": this has to matter for the answer
+        if x.is_ok() && c.link == "if" && clause::numbered(c) { r.w.supposed = Some((w.eqs.len(), r.w.eqs.len())) }
         match x { Ok(()) => { if !out.contains(&r.w) { out.push(r.w) } } Err(e) => { if let Why::Open(s) = &e { paths.push((r.w.path.clone(), s.clone())) } if !ends.contains(&e) { ends.push(e) } } }
         if tapes.len() + out.len() > 4 * WORLDS { return vec![] }
     }
@@ -188,4 +194,16 @@ pub fn frames() -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = b.frames.iter().map(|(i, f)| (b.senses[*i].word.clone(), f.event.clone())).collect();
     v.sort();
     v
+}
+/// How the grammar reads each sentence, for whoever works on it
+pub fn parses(text: &str) -> Vec<String> {
+    let (b, mut before, mut out) = (words::book(), vec![], vec![]);
+    for s in lex::sentences(text) {
+        let (toks, _) = full::full(&s, b);
+        let (toks, _, stop) = retell::retell(toks, s.asks, &before, b);
+        before.push(toks.clone());
+        out.push(format!("{} {}", s.text, stop.unwrap_or_default()));
+        match grammar::Grammar::new(&toks).sentence(s.asks) { Ok(w) => out.extend(w.iter().flat_map(|w| w.iter().map(|c| format!("  {c:?}")).chain(["  ---".to_string()]))), Err(_) => out.push("  too many".into()) }
+    }
+    out
 }
