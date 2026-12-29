@@ -813,6 +813,8 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
             let wage = f.u.len() == 1 && (f.u.contains_key("s") || f.u.contains_key("month")) && is_in(verb, "get receive make");
             // He has 60 cows and sells 20: cows, for nobody spoke of money
             let coins = coins && !(is_in(verb, "sell buy") && k == at + 1 && f.u.is_empty() && f.link.is_none() && next.is_empty() && !asks && told.iter().any(|p| p.is_amount() && thing_of(&p.u).is_some()) && !told.iter().any(|p| p.u.contains_key("$") || p.link.as_ref().is_some_and(|l| l.1.contains_key("$"))));
+            // "A sweater costs 35 euros. I buy 2": two sweaters, and not two euros
+            if coins && !asks && is_in(verb, "buy sell") && k == at + 1 && f.u.is_empty() && f.link.is_none() && next.is_empty() { return None }
             // 15 new ones are none, and "a jacket costs 39.90 and a cap 14.50" says it once for both
             let coins = coins && next != "ones" && !next_is(c, k, "ones") && !next_is(c, k + 1, "ones") || found.is_none() && prev == "of" && next.is_empty() && k > 1 && matches!(&c[k - 2].0, C::W(w, _) if is_in(w, "bill price cost fee fare rent salary")) || found.is_none() && is_in(&next, "on for") && prev != "on" && before.is_some_and(|b| b.verb == "spend" && b.u == money && b.near[1].first().is_some_and(|w| is_in(w, "on for"))) || found.is_none() && prev == "for" && next.is_empty() && before.is_some_and(|b| is_in(b.verb, COST) && b.u.contains_key("$")) || found.is_none() && next.is_empty() && before.is_some_and(|b| is_in(b.verb, "cost") && b.u == money && b.link.is_none());
             if coins || wage { f.u = join(&f.u, &money, 1) }

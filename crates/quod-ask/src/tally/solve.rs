@@ -645,7 +645,7 @@ pub fn state(s: &Story) -> Option<Out> {
         if parts.len() > 1 && parts[1..].iter().any(|p| p.2 == 0) { return None }
         return done(a.0, if change { "Change" } else { "Left" }, steps);
     }
-    if filled { let w = whole?; return if ask.has("missing") || ask.says("fill it") { let v = &w.0 - &a.0; steps.push((String::new(), format!("{} − {} = {}", num(&w.0), num(&a.0), show.text(&v, &u)))); done(v, "Missing", steps) } else { done(a.0, "Left", steps) } }
+    if filled { let w = whole?; return if ask.has("missing empty free unoccupied") || ask.says("fill it") { let v = &w.0 - &a.0; steps.push((String::new(), format!("{} − {} = {}", num(&w.0), num(&a.0), show.text(&v, &u)))); done(v, "Missing", steps) } else { done(a.0, "Left", steps) } }
     // What was found is no answer to what somebody has then, nor a rise to how warm it is
     let did = |p: &(Vec<String>, Line, i32, usize)| p.2 != 1 && u != one("deg") || p.2 == 0 || ask.words.iter().any(|w| verb(w) == Some(facts[p.3].verb));
     let hit: Vec<_> = parts.iter().enumerate().filter(|(k, p)| did(p) && !(*k == 0 && parts.iter().any(|q| q.2.abs() == 1 && q.3 != p.3)) && (*k > 0 || p.2 == 0 && !parts.iter().any(|q| q.2 == 2)) && named(p)).map(|p| p.1).collect();

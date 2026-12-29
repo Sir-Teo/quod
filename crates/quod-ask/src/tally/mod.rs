@@ -175,6 +175,10 @@ fn tell(t: &str) -> Option<Tale> {
     let many = plain.windows(3).any(|w| w[0] == "long" && lex::is(w[1], "do did will would can could must should") && w[2] != "they" && w[2] != "we" && w[2] != "i" && w[2] != "you");
     if longer && many && !row && (s.ask.has("burn bake dry boil cook grow sleep fly travel melt freeze") || s.ask.has("take need") && s.ask.has("bus buses train trains car cars plane planes ship ships man men woman women boy boys girl girls child children person people runner runners friend friends dog dogs cat cats worker workers painter painters")) { return None }
     if let Some(x) = found.into_iter().next() { o = x }
+    // The side of a square is no perimeter
+    if s.ask.has("side sides edge edges wide width length radius diameter") && !s.ask.has("perimeter area volume") && ["perimeter", "circumference"].iter().any(|w| low.contains(w)) && o.title.is_empty() { return None }
+    // Nobody gets on while he rests
+    if o.u == lex::one("m") && s.facts.iter().any(|f| f.u == lex::one("s") && f.has("rest rests rested pause pauses paused break breaks wait waits waited stop stops stopped")) { return None }
     // "Oranges cost 3 for 2 euros. How many do I get for 10 euros" asks for oranges and not for money
     let counted = said.split_once("how many ").and_then(|x| x.1.split_whitespace().next());
     if o.u == lex::one("$") && counted.is_some_and(|w| !lex::is(w, "euro euros dollar dollars cent cents pound pounds pence francs yen rupees")) { return None }
@@ -182,6 +186,9 @@ fn tell(t: &str) -> Option<Tale> {
     if [" is in ", " are in ", " left", " still"].iter().any(|t| said.contains(t)) && (o.title.is_empty() || o.title == "Result") && s.facts.iter().any(|f| lex::is(f.verb, "empty drain leak evaporate") || f.has("empties empty drains drained emptied")) { return None }
     // "How many more girls than boys" asks for the difference, and not for the girls
     if ["how many more ", "how many fewer ", "how much more ", "how much less "].iter().any(|w| said.contains(w)) && said.contains(" than ") && !["difference", "more", "less"].iter().any(|w| o.title.to_lowercase().contains(w)) { return None }
+    // "How much heavier is the dog" as well
+    const MORE: &str = "heavier lighter older younger taller shorter longer higher lower deeper wider thicker thinner bigger smaller larger warmer colder hotter cooler cheaper dearer faster slower";
+    if said.split("how much ").skip(1).any(|r| r.split(|c: char| !c.is_alphabetic()).next().is_some_and(|w| lex::is(w, MORE))) && !["difference", "more", "less"].iter().any(|w| o.title.to_lowercase().contains(w)) { return None }
     // What each person pays is not what all of them pay
     if o.title == "Altogether" && s.ask.words.windows(2).any(|w| lex::is(&w[0], "each every") && lex::is(&w[1], "person child man woman boy girl pupil student guest visitor friend passenger adult member family")) { return None }
     let show = Show(&s);

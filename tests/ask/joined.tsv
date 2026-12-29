@@ -119,3 +119,8 @@ There are 32 cards. Each of 4 players gets 7. How many cards remain?	declines
 Of 24 hours I sleep 8 and work 7. How many hours are left?	declines	
 The ice is 20 cm thick. It gets 2 cm thinner a day. How thick is it after 4 days?	text	12 cm
 The ice is 20 cm thick. It gets 2 cm thicker a day. How thick is it after 4 days?	text	28 cm
+A sweater costs 35 euros. I buy 2 and get 5 euros off the second one. What do I pay?	declines	
+A cat weighs 4 kg, a dog weighs 5 times as much. How much heavier is the dog?	declines	
+A hiker walks 4 km/h for 3 hours and rests 30 minutes. How far does he walk?	declines	
+A theatre has 300 seats and is 85% full. How many seats are empty?	text	45 seats
+The perimeter of a square is 36 cm. How long is a side?	text	9 cm
