@@ -158,6 +158,8 @@ impl Pile {
             self.way?
         } else { return None };
         if self.part.is_some() { return None }
+        // "8 get off and half of them get back on": half of those who went, and not of those who stayed
+        if share && !loses && self.way == Some(true) { return None }
         let (m, said) = if share { (self.now.clone() * n, format!("({})*({})", c[k], self.sum)) } else { (n, c[k].trim_start_matches(['$', '€', '£']).to_string()) };
         self.now = if loses { self.now.clone() - m } else { self.now.clone() + m };
         if self.now < Rat::from(0) || !self.now.is_int() && !is(COINS, &self.thing) { return None }
@@ -212,13 +214,21 @@ pub fn read(t: &str) -> Option<Said> {
     let note = if pile.part.is_some() { "One part of the whole, and the rest" } else if pile.way.is_some() { "What comes is added, and what goes is taken away" } else { "The same number in each" };
     Some((pile.asked(&q)?, Some(note.into())))
 }
-/// What to say of a story that nobody understood. A word of it is seldom the reason.
+/// What to say of a story that nobody understood, with the words of it that no reader knows if there are any
 pub fn unread(t: &str) -> Option<String> {
     let (told, asked) = sentences(t)?;
-    let numbers = t.split(|c: char| !c.is_ascii_digit()).filter(|w| !w.is_empty()).count();
-    (numbers > 1 && told.iter().chain(&asked).map(|s| s.split(' ').count()).sum::<usize>() > 9 && told[0].split(' ').count() > 2 && !t.contains(['[', '{', '=', '\n'])).then(|| {
-        "This story was not understood as a whole, and nothing was worked out from a part of it. What helps are short sentences that each say one thing, and one question at the end, as in \"Tim has 45 marbles. He gives 12 to Lea. How many does he have left?\". The calculation itself can be asked too: \"45 - 12\".".into()
-    })
+    let low = digits(&t.to_lowercase());
+    let numbers = low.split(|c: char| !c.is_ascii_digit()).filter(|w| !w.is_empty()).count();
+    let words = told.iter().chain(&asked).map(|s| s.split(' ').count()).sum::<usize>();
+    let many = |s: &String| { let s = s.to_lowercase(); ["how many ", "how much ", "how long ", "how far ", "how old "].iter().any(|h| s.starts_with(h)) };
+    // One number may be all that the digits show: "They bury half"
+    if !(numbers > 1 || numbers == 1 && told.len() > 1 && asked.iter().any(many)) || words < 10 || told[0].split(' ').count() < 3 || t.contains(['[', '{', '=', '\n']) { return None }
+    let odd = crate::tally::strange(t);
+    let odd = match &odd[..] {
+        [] => String::new(),
+        v => format!(": {} {} not understood", v.iter().take(3).map(|w| format!("“{w}”")).collect::<Vec<_>>().join(", "), if v.len() == 1 { "was" } else { "were" }),
+    };
+    Some(format!("This story was not understood as a whole{odd}{} What helps are short sentences that each say one thing, and one question at the end, as in \"Tim has 45 marbles. He gives 12 to Lea. How many does he have left?\". The calculation itself can be asked too: \"45 - 12\".", if odd.is_empty() { ", and nothing was worked out from a part of it." } else { ". Nothing was worked out from the rest." }))
 }
 
 #[cfg(test)]
@@ -252,5 +262,12 @@ mod tests {
         }
         assert!(unread("A dog runs 3 rounds of 40 m. It rests for 5 minutes. How tired is it?").is_some());
         assert!(unread("what is 5 + 5").is_none());
+    }
+    #[test]
+    fn a_refusal_names_the_verb() {
+        for (q, w) in [("Pirates have 60 coins. They bury half. How many are left?", "“bury”"), ("A pirate has 90 doubloons and gambles 20 away. How many are left?", "“gambles”")] {
+            assert!(unread(q).is_some_and(|m| m.contains("story") && m.contains(w)), "{q}: {:?}", unread(q));
+        }
+        assert_eq!(unread("The capital of France has 2 million people. What is it called?"), None);
     }
 }

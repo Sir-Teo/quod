@@ -309,8 +309,24 @@ fn per_one(s: &Story) -> Option<Out> {
     o.notes.push("This is for one month, as the rent is.".into());
     Some(o)
 }
+/// "A pack of 8 rolls costs 2 euros. Tom needs 20 rolls": three packs, because nobody sells a half of one
+pub fn whole_packs(s: &Story) -> Option<Out> {
+    let [c, a] = &s.facts[..] else { return None };
+    let (n, u) = c.link.as_ref()?;
+    let pack = c.of.iter().chain(&c.label).find(|w| is(w, "pack packet box bag carton crate tray case sack"))?;
+    if c.kind != Kind::Amount || c.u != one("$") || c.rel != 0 || c.verb != "cost" || !plain(a) || a.u != *u || n.is_zero() || super::solve::thing(u).is_none() || s.ask.u.as_ref() != Some(&c.u) || s.ask.has("each per one single") { return None }
+    let q = &a.v / n;
+    if q.is_int() || q < Rat::one() { return None }
+    let k = &Rat::from(q.floor()) + &Rat::one();
+    let v = &k * &c.v;
+    let show = Show(s);
+    let mut o = out(v.clone(), c.u.clone(), "Altogether", vec![(a.said.clone(), format!("{} × {} = {}, so {} times this {pack}", num(&k), show.text(n, u), show.text(&(&k * n), u), num(&k))), (c.said.clone(), format!("{} × {} = {}", num(&k), num(&c.v), show.text(&v, &c.u)))])?;
+    o.notes.push(format!("{} would be needed exactly, and only whole ones are sold.", num(&q)));
+    Some(o)
+}
 /// 750 g are needed, and there are packs of 500 g: nobody sells one and a half
 fn packs(s: &Story) -> Option<Out> {
+    if let Some(o) = whole_packs(s) { return Some(o) }
     let [a, b, c] = &s.facts[..] else { return None };
     let n = b.u.iter().find(|x| *x.1 == -1).map(|x| x.0).filter(|n| super::parse::holds(n))?;
     if !plain(a) || b.kind != Kind::Amount || c.kind != Kind::Amount || b.u != join(&a.u, &one(n), -1) || c.u != join(&one("$"), &one(n), -1) || s.ask.u.as_ref() != Some(&one("$")) || s.ask.has("each per") || b.v.is_zero() { return None }

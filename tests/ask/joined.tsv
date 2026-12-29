@@ -120,7 +120,36 @@ Of 24 hours I sleep 8 and work 7. How many hours are left?	declines
 The ice is 20 cm thick. It gets 2 cm thinner a day. How thick is it after 4 days?	text	12 cm
 The ice is 20 cm thick. It gets 2 cm thicker a day. How thick is it after 4 days?	text	28 cm
 A sweater costs 35 euros. I buy 2 and get 5 euros off the second one. What do I pay?	declines	
-A cat weighs 4 kg, a dog weighs 5 times as much. How much heavier is the dog?	declines	
-A hiker walks 4 km/h for 3 hours and rests 30 minutes. How far does he walk?	declines	
+A cat weighs 4 kg, a dog weighs 5 times as much. How much heavier is the dog?	text	16 kg
+A hiker walks 4 km/h for 3 hours and rests 30 minutes. How far does he walk?	says	rests
 A theatre has 300 seats and is 85% full. How many seats are empty?	text	45 seats
 The perimeter of a square is 36 cm. How long is a side?	text	9 cm
+# A word that no rule heard ends a story, and the page names it
+Tom has 20 marbles. He finds 5 and mislays 3. How many does he have now?	says	mislays
+Ann has 30 euros. She spends 12 and is refunded 5. How much does she have left?	says	refunded
+A cinema has 10 rows of 20 seats. The first row has only 15. How many seats are there?	says	first
+A plant is 10 cm tall and grows 2 cm every second week. How tall is it after 10 weeks?	says	second
+Tom has 40 cards. Ben has 10 and Ann the same as Tom. How many are there altogether?	says	same
+There are 12 apples in a basket. Ann takes 5 and Ben takes the same number. How many are left?	says	takes
+A car drives 80 km/h for 3 hours with a break of 30 minutes. How far does it go?	says	break
+A rope is 20 m long. Tom cuts off 3 m twice. How long is it now?	says	twice
+A candle is 20 cm long and burns 2 cm an hour. It is lit an hour late. How long is it after 5 hours?	says	late
+Ben is 8. Ann is twice as old. Tom is as old as both. How old is Tom?	says	both
+3 pens cost 6 euros. How much do 5 scented pens cost?	says	scented
+A coat costs 120 euros. There is a discount of 25%. What does it cost now?	text	90 euros
+A cook uses 250 g of rice for 4 people. How much rice does he need for 6 people?	text	375 g
+A bus has 30 passengers. 8 get off and half of them get back on. How many are on the bus?	declines	
+# Whole packs, the price before a cut, a price of two parts, waits between strokes, how much older, and a time before another
+A pack of 8 rolls costs 2 euros. Tom needs 20 rolls. What does he pay?	text	6 euros
+A coat is reduced by 30% and now costs 84 euros. What did it cost?	text	120 euros
+A price was raised by 5% and is now 84 euros. What was the price?	text	80 euros
+A bottle costs 0.90 plus 0.25 deposit. What do 12 bottles cost?	text	13.8
+A clock strikes 3 times in 6 seconds. How long does it take to strike 6 times?	text	15 seconds
+The clock strikes 3 in 6 seconds. How long does it take to strike 6?	says	strikes
+Tom is 5 years old, his uncle is 7 times as old. How much older is his uncle?	text	30 years
+A shop closes at 18:00 and opens 10 hours earlier. When does it open?	text	8:00
+A cook boils 5 eggs in 8 minutes. How long do 10 eggs take?	says	boils
+12 pirates and 3 parrots share a treasure. How many legs?	declines	
+# A story that nobody understood is a story, and its verb is named
+Pirates have 60 coins. They bury half. How many are left?	says	“bury”
+Sam's rope is 12 m long. He knots 3 m. How long is the rope now?	says	“knots”

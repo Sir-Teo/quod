@@ -29,6 +29,7 @@ pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Ask
         let (mut a, by) = open(s, &t, cx, brain);
         a.page.query = text.trim().into();
         a.page.reading.conventions.extend(note);
+        quod_ask::by_pattern(text, &t, &mut a.page);
         return (a, by);
     }
     if let Some(n) = crate::names::read(&s.kernel(), text) {
@@ -203,11 +204,13 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool
     // What would be read, but not as it is meant
     let turned = quod_ask::turned(text).map(|(q, n)| { let left = quod_ask::left(text, &q); (q, n.into_iter().chain(left).collect::<Vec<_>>()) });
     let (mut a, mut by) = first(s, turned.as_ref().map_or(text, |t| &t.0), cx, brain);
+    if let Some((q, _)) = &turned { quod_ask::by_pattern(text, q, &mut a.page) }
     // What was said in other words may itself be a thing that is said in other words
     if a.page.problem.as_ref().is_some_and(|p| unread(&p.message)) {
         if let Some((from, (q, more))) = turned.as_ref().and_then(|t| Some((&t.0, quod_ask::turned(&t.0)?))) {
             let mut x = first(s, &q, cx, brain);
             if x.0.page.problem.is_none() {
+                quod_ask::by_pattern(from, &q, &mut x.0.page);
                 more.into_iter().chain(quod_ask::left(from, &q)).for_each(|n| x.0.page.reading.conventions.push(n));
                 (a, by) = x;
             }
@@ -283,6 +286,7 @@ fn later(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> Option<
             return None;
         }
         x.0.page.query = text.trim().into();
+        quod_ask::by_pattern(text, &q, &mut x.0.page);
         let own = &mut x.0.page.reading.conventions;
         said.into_iter().chain(quod_ask::left(text, &q)).chain(turned.into_iter().flat_map(|(t, n)| { let left = quod_ask::left(&q, &t); n.into_iter().chain(left) })).for_each(|n| if !own.contains(&n) { own.push(n) });
         Some(x)

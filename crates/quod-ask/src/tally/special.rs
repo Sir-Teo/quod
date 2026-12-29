@@ -11,7 +11,7 @@ fn parallel<'a>(s: &'a Story, of: &dyn Fn(&Fact) -> bool) -> Vec<&'a Fact> {
     s.facts.iter().filter(|f| !(thing(&f.u).is_some() && f.is_amount() && f.v == n && f.rel == 0 && f.link.is_none())).collect()
 }
 type Steps = Vec<(String, String)>;
-pub const WAYS: &[(&str, fn(&Story) -> Option<Out>)] = &[("work", work), ("legs of a way", average), ("meeting", meeting), ("mixture", mixture), ("clock", clock), ("legs", legs), ("interest", interest), ("same", same), ("snail", snail), ("number", number), ("percent", percent), ("mean", mean), ("growth", growth), ("split", split), ("two kinds", kinds), ("team", team), ("ages", ages), ("later", later), ("relations", relations), ("level", level), ("net", net), ("profit", profit), ("full", full), ("rest", rest), ("pace", pace), ("gap", gap), ("differ", differ), ("saved", saved), ("basis", basis), ("other", other), ("again", again), ("posts", posts), ("overlap", overlap)];
+pub const WAYS: &[(&str, fn(&Story) -> Option<Out>)] = &[("work", work), ("legs of a way", average), ("meeting", meeting), ("mixture", mixture), ("clock", clock), ("legs", legs), ("interest", interest), ("same", same), ("snail", snail), ("number", number), ("percent", percent), ("mean", mean), ("growth", growth), ("split", split), ("two kinds", kinds), ("team", team), ("ages", ages), ("later", later), ("relations", relations), ("level", level), ("net", net), ("profit", profit), ("full", full), ("rest", rest), ("pace", pace), ("gap", gap), ("differ", differ), ("saved", saved), ("basis", basis), ("other", other), ("again", again), ("posts", posts), ("overlap", overlap), ("strikes", strikes), ("times more", times_more)];
 
 fn out(v: Rat, u: Units, title: &str, steps: Steps) -> Option<Out> {
     Some(Out { v, u, title: title.into(), steps, notes: vec![], round: 0 })
@@ -179,7 +179,7 @@ fn clock(s: &Story) -> Option<Out> {
     if !(s.ask.has("when") || s.ask.says("what time") || s.ask.says("which time")) || rest.is_empty() { return None }
     let (mut sum, mut steps) = (zero(), vec![(a.said.clone(), face(&a.v))]);
     let (mut way, mut speed) = (None, None);
-    for f in rest {
+    for f in rest.iter().copied() {
         let slot = if unit(f, "s") { sum = &sum + &f.v; steps.push((f.said.clone(), show.text(&f.v, &f.u))); continue } else if unit(f, "m") { &mut way } else if f.speed() { &mut speed } else { return None };
         if slot.replace(f).is_some() { return None }
     }
@@ -192,18 +192,27 @@ fn clock(s: &Story) -> Option<Out> {
     // Whoever leaves home does not come there
     let leaves = s.ask.has("leave go");
     let ends = |w: &str| ends(w) && !(leaves && w == "home");
-    let (to_end, to_start) = (s.ask.words.iter().any(|w| ends(w)), s.ask.words.iter().any(|w| starts(w)));
+    let (to_end, to_start) = (s.ask.words.iter().any(|w| ends(w) && s.ask.has(w)), s.ask.words.iter().any(|w| starts(w) && s.ask.has(w)));
     if s.ask.has("ago") && !is(a.verb, "show be") { return None }
     let by_start = gone && a.has("light lit") || is(a.verb, "leave start begin go depart drive travel put fall set ride run walk fly open come take begin fly");
+    // "It closes at 18:00 and opens 10 hours earlier. When does it open?"
+    let moved: Vec<&&Fact> = rest.iter().filter(|f| f.has("earlier later sooner")).collect();
+    let shifted = match (&moved[..], rest.len()) { ([], _) => None, ([f], 1) if f.verb != a.verb && !f.verb.is_empty() && s.ask.words.iter().any(|w| super::parse::verb(w) == Some(f.verb)) && !s.ask.words.iter().any(|w| super::parse::verb(w) == Some(a.verb)) => Some(f.has("later")), _ => return None };
+    if let Some(later) = shifted { return told_time(&show, a, &sum, later, steps) }
     let forward = match (to_end, to_start) { (true, false) => by_start || !a.has("be there arrive arrives arrived until by"), (false, true) => false, _ => return None };
     // "School begins at 8": one has to be there before
     if to_end && !forward { return None }
-    let m = &sum / &Rat::from(60);
+    told_time(&show, a, &sum, forward, steps)
+}
+/// So long before or after a time of day
+fn told_time(show: &Show, a: &Fact, sum: &Rat, forward: bool, mut steps: Steps) -> Option<Out> {
+    let day = Rat::from(1440);
+    let m = sum / &Rat::from(60);
     let v = if forward { &a.v + &m } else { &a.v - &m };
     let mut notes = vec![];
     let turned = if v.is_neg() { notes.push("That is on the day before.".to_string()); &v + &day } else if v >= day { notes.push("That is on the next day.".to_string()); &v - &day } else { v.clone() };
     if turned.is_neg() || turned >= day || !turned.is_int() { return None }
-    steps.push((String::new(), format!("{} {} {} = {}", face(&a.v), if forward { "+" } else { "−" }, show.text(&sum, &one("s")), face(&turned))));
+    steps.push((String::new(), format!("{} {} {} = {}", face(&a.v), if forward { "+" } else { "−" }, show.text(sum, &one("s")), face(&turned))));
     Some(Out { notes, ..out(turned, one("clock"), "Time", steps)? })
 }
 /// 7:45
@@ -303,7 +312,8 @@ fn number(s: &Story) -> Option<Out> {
         let near = |l: &[&str]| l.iter().any(|w| f.near[0].iter().take(3).any(|x| x == w) || f.near[1].iter().take(2).any(|x| x == w) && w.ends_with("ed"));
         let op = if f.kind == Kind::Times { '×' } else if f.kind == Kind::Share { if !ops.is_empty() { return None } '×' }
             else if near(&["multiply", "multiplied", "times", "multiplies"]) { '×' } else if near(&["add", "adds", "added", "plus", "increase", "increased"]) { '+' } else if near(&["subtract", "subtracts", "subtracted", "minus", "take away"]) { '−' } else if near(&["divide", "divides", "divided"]) { ':' } else if near(&["get", "is", "gives", "equals", "obtain", "are", "makes"]) { '=' } else { return None };
-        if op == '=' { end = Some(f.v.clone()) } else { ops.push((op, f.v.clone())) }
+        // "Increased by 20 %" is a fifth more, and not a fifth
+        if op == '=' { end = Some(f.v.clone()) } else if f.kind == Kind::Share && f.sign != 0 && f.said.contains(" by ") { return None } else { ops.push((op, f.v.clone())) }
     }
     let end = end?;
     if ops.is_empty() { return None }
@@ -783,6 +793,34 @@ fn differ(s: &Story) -> Option<Out> {
     let of = |v: &Rat| num(&show.pair(v, &a.u, false).0);
     let steps = vec![(format!("{}; {}", a.said, b.said), format!("{} − {} = {}", of(&(if up { &first.v } else { &other.v }).clone()), of(&(if up { &other.v } else { &first.v }).clone()), show.text(&v, &a.u)))];
     out(v, a.u.clone(), "The difference", steps)
+}
+/// 5 years, and the uncle is 7 times as old: how much older he is
+fn times_more(s: &Story) -> Option<Out> {
+    let [a, b] = &s.facts[..] else { return None };
+    let up = s.ask.has("much") && s.ask.has("older taller longer heavier higher bigger larger faster wider deeper dearer") || s.ask.says("how many more");
+    let named = |f: &Fact| s.ask.words.iter().position(|w| f.label.contains(w));
+    if !up || !a.is_amount() || a.asks || a.link.is_some() || a.rel != 0 || a.sign != 0 || a.u.is_empty() || b.kind != Kind::Times || b.rel != 0 || b.asks || b.sign != 0 || a.verb != b.verb || b.v <= Rat::one() || s.ask.has("need needs percent times together") { return None }
+    if !b.than.is_empty() && !b.than.iter().any(|t| a.label.contains(t)) { return None }
+    match (named(a), named(b)) { (None, Some(_)) => {} (Some(x), Some(y)) if y < x => {} _ => return None }
+    let show = Show(s);
+    let (x, v) = (&a.v * &b.v, &a.v * &(&b.v - &Rat::one()));
+    let of = |v: &Rat| num(&show.pair(v, &a.u, false).0);
+    let steps = vec![(a.said.clone(), show.text(&a.v, &a.u)), (b.said.clone(), format!("{} × {} = {}", num(&b.v), of(&a.v), show.text(&x, &a.u))), (String::new(), format!("{} − {} = {}", of(&x), of(&a.v), show.text(&v, &a.u)))];
+    out(v, a.u.clone(), "The difference", steps)
+}
+/// 3 strokes in 6 seconds: from the first to the last there are two waits, and not three
+fn strikes(s: &Story) -> Option<Out> {
+    let [a, b] = &s.facts[..] else { return None };
+    const RINGS: &str = "strike strikes struck chime chimes chimed toll tolls tolled";
+    let (t, u) = a.link.as_ref()?;
+    let one = Rat::one();
+    if !a.has(RINGS) || !(b.has(RINGS) || s.ask.has(RINGS)) || a.u != super::lex::one("time") || *u != super::lex::one("s") || !b.asks || !(b.kind == Kind::Times || b.u == a.u) || b.link.is_some() || a.v <= one || b.v <= one || !a.v.is_int() || !b.v.is_int() || s.ask.u.as_ref() != Some(u) { return None }
+    let show = Show(s);
+    let (n, m) = (&a.v - &one, &b.v - &one);
+    let wait = t / &n;
+    let v = &wait * &m;
+    let steps = vec![(a.said.clone(), format!("{} waits between the strokes, {} / {} = {} each", num(&n), show.text(t, u), num(&n), show.text(&wait, u))), (b.said.clone(), format!("{} waits, {} × {} = {}", num(&m), num(&m), show.text(&wait, u), show.text(&v, u)))];
+    Some(Out { notes: vec!["The time was counted from the first stroke to the last one.".into()], ..out(v, u.clone(), "Time", steps)? })
 }
 /// 18 learn French, 15 Spanish and 6 both
 fn overlap(s: &Story) -> Option<Out> {

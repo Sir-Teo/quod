@@ -132,6 +132,7 @@ fn flat(s: &Story) -> Option<(Vec<Fact>, Vec<(String, String)>)> {
 }
 /// A product: one amount, and then rates one after the other until the unit is the one that is asked for
 pub fn chain(s: &Story) -> Option<Out> {
+    if super::common::whole_packs(s).is_some() { return None }
     let (facts, first) = flat(s)?;
     if facts.iter().any(|f| f.kind != Kind::Amount || f.rel != 0) || facts.len() > 7 { return None }
     if s.ask.has("total altogether together combined left remain remaining change still more") && facts.iter().filter(|f| f.is_amount() && f.link.is_none() && f.soft.is_none()).count() != 1 { return None }
@@ -434,7 +435,7 @@ pub fn state(s: &Story) -> Option<Out> {
     let total = ask.has("altogether total combined overall together") || ["in both", "on both"].iter().any(|t| ask.says(t)) || ask.says("in all");
     let change = asked == Some("change") || ask.has("change") || ask.says("get back");
     let left = ask.has("left keep remain remains remaining still missing free empty rest over now then finally") || change || ["does he have", "does she have", "do i have", "do we have", "do they have", "are there", "does it have"].iter().any(|t| ask.says(t)) && facts.iter().any(|f| f.kind == Kind::Share && f.sign < 0) || facts.iter().any(|f| f.asks && f.has("after")) || ask.has("fine intact usable good unbroken okay") && facts.iter().any(|f| f.sign < 0);
-    let before = ask.has("before original originally initially beginning start without before net") || ask.says("at first") || ask.has("did were was") && (ask.has("have") || ask.says("were there") || ask.says("was there")) && facts.last().is_some_and(|f| f.has("left now") && f.verb == "be" && f.kind == Kind::Amount);
+    let before = ask.has("before original originally initially beginning start without before net") || ask.says("at first") || ask.has("did were was") && (ask.has("have") || ask.says("were there") || ask.says("was there")) && facts.last().is_some_and(|f| f.has("left now") && f.verb == "be" && f.kind == Kind::Amount) || once(&facts, ask);
     let mut st: Option<Line> = None;
     let mut whole: Option<Line> = None;
     // What a share is a share of, if nobody says so: what was there before the first of them
@@ -715,6 +716,14 @@ pub fn state(s: &Story) -> Option<Out> {
         return done(sum, "Altogether", steps);
     }
     (changed && about && items.len() > 1).then(|| done(a.0, "Result", steps)).flatten()
+}
+/// "It is reduced by 30 % and now costs 84 euros. What did it cost": the price is told of today, and asked for of before
+fn once(f: &[Fact], ask: &Ask) -> bool {
+    let (shares, rest): (Vec<&Fact>, Vec<&Fact>) = f.iter().partition(|f| f.kind == Kind::Share);
+    let ([a], false) = (&rest[..], shares.is_empty()) else { return false };
+    let verbs = ask_verbs(ask);
+    a.is_amount() && !a.asks && a.link.is_none() && a.rel == 0 && is(a.verb, "cost be weigh") && a.has("now costs is are weighs") && !ask.has("now today left") && ask.has("did was were") && verbs.iter().all(|v| is(v, "cost weigh"))
+        && shares.iter().all(|b| { let (up, down) = way(b); up != down && (a.part > b.part || b.has("after")) })
 }
 /// "How many rungs are above me", "how many are behind her"
 fn ask_place(a: &Ask) -> bool { a.has("above below behind ahead beneath") }

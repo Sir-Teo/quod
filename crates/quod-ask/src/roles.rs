@@ -475,6 +475,50 @@ pub fn honest(p: &mut Page) {
     const WHY: &str = "The question was guessed, so its answer has no grade";
     (a.grade, a.reason) = (Grade::NO_CLAIM, WHY.into());
 }
+/// A story, or a statement with numbers and a question after it: "5 km in 25 minutes, how long for 8 miles"
+fn tells(t: &str) -> bool {
+    let low = crate::story::digits(&t.to_lowercase());
+    let sentences = low.split_inclusive(['.', '?', '!', '\n']).fold(vec![String::new()], |mut v, s| {
+        if v.last().is_some_and(|l| l.split_whitespace().count() > 1 && l.ends_with(['.', '?', '!', '\n']) && !l.ends_with("..")) && s.starts_with(char::is_whitespace) { v.push(String::new()) }
+        if let Some(l) = v.last_mut() { l.push_str(s) }
+        v
+    }).into_iter().filter(|s| s.split_whitespace().count() > 1).count();
+    let numbers = low.split(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | ','))).filter(|w| w.contains(|c: char| c.is_ascii_digit())).count();
+    numbers > 0 && sentences > 1 || numbers > 1 && crate::rates::split(&low).is_some_and(|(told, _)| !told.is_empty())
+}
+/// Rates and the last wordings have lists of words of their own, and a word that says something else than they think may be on
+/// them. So a story that one of them turned into the question `made` keeps its grade only if the reader that accounts for all words
+/// of a story comes to the same number, or if each word had its place in the pattern.
+pub fn by_pattern(text: &str, made: &str, p: &mut Page) {
+    if p.answer.is_none() || !tells(text) { return }
+    let Some(a) = p.answer.as_mut() else { return };
+    let sure = match crate::tally::read(text) { crate::tally::Heard::Tale(t) => a.value.as_ref().is_some_and(|v| equal(v, a.unit.as_deref().unwrap_or(""), &t.value, &t.unit)), _ => false };
+    if sure || !a.grade.is_badge() || placed(text, made) { return }
+    (a.grade, a.reason) = (Grade::NO_CLAIM, "This story was read by a pattern that does not account for every word of it, so its answer has no grade".into());
+    for c in p.cards.iter_mut().filter(|c| c.id == "exactly") { if let crate::page::Body::Rows(v) = &mut c.body { v.iter_mut().for_each(|r| r.grade = Grade::NO_CLAIM) } }
+}
+/// With a word that does not exist in the place of another one, the story should not be understood any more, or be another question.
+/// Where the same question comes out, nobody has listened to this word. That is fine only for a word that says nothing and for a name that stands where names do.
+fn placed(text: &str, made: &str) -> bool {
+    let same = |t: &str| crate::turned(t).iter().chain(&crate::claimed(t)).chain(&read(t).and_then(Result::ok)).any(|q| q.0 == made) || crate::late(t).iter().any(|q| q.0 == made);
+    let w: Vec<&str> = text.split_whitespace().collect();
+    w.len() < 80 && same(text) && w.iter().enumerate().all(|(k, x)| {
+        let bare = x.trim_matches(|c: char| !c.is_alphanumeric());
+        if bare.is_empty() || !bare.chars().all(|c| c.is_alphabetic() || matches!(c, '-' | '\'')) { return true }
+        let odd = format!("{}{}", if bare.starts_with(char::is_uppercase) { "Zorp" } else { "zorp" }, if bare.ends_with('s') { "s" } else { "" });
+        let other: Vec<String> = w.iter().enumerate().map(|(j, y)| if j == k { y.replacen(bare, &odd, 1) } else { y.to_string() }).collect();
+        crate::tally::by_place(&w, k) || !same(&other.join(" "))
+    })
+}
+/// The same amount, whatever unit it is written in
+fn equal(v: &quod_expr::Expr, of: &str, n: &Rat, u: &str) -> bool {
+    let size = |u: &str| unit::unit(u).filter(|u| u.coin.is_none() && u.zero.is_zero() && u.pi == 0 && u.root == 1);
+    let whole = |n: Rat, u: &str| match size(u) { Some(x) => (n * x.factor, Some(x.dim)), None => (n, None) };
+    let (x, own) = match v.args_of("Quantity") { Some([x, u]) => (x.as_rat(), u.as_str().unwrap_or("").to_string()), _ => (v.as_rat(), of.to_string()) };
+    let Some(x) = x else { return false };
+    let (a, b) = (whole(x, &own), whole(n.clone(), u));
+    a.0 == b.0 && (a.1 == b.1 || own.is_empty())
+}
 /// A word of the question that an answer has as a factor, as in "degrees*in*Pi/6": nobody multiplies by a word that only stands
 /// beside something else. With a sign beside it, in an equation, or between the brackets of a call, it is a name that somebody gave.
 pub fn lettered(text: &str, p: &Page) -> Option<String> {
@@ -506,6 +550,21 @@ mod tests {
     use super::*;
     fn asked(t: &str) -> String {
         match read(t) { Some(Ok(q)) => q.0, Some(Err(m)) => format!("? {m}"), None => "-".into() }
+    }
+    /// A word that says nothing or was asked for by the pattern keeps the grade, one that nobody listened to takes it away.
+    #[test]
+    fn a_pattern_has_a_place_for_each_word() {
+        let made = |t: &str| crate::claimed(t).or_else(|| crate::turned(t)).or_else(|| read(t).and_then(Result::ok)).map(|q| q.0).or_else(|| crate::late(t).into_iter().next().map(|q| q.0));
+        for (t, sure) in [
+            ("300 g rice serves 4, how much rice for 10", true), ("A cube has a volume of 64 cm3. How long is one edge?", true), ("A population of 5000 grows by 2% per year. How big is it after 10 years?", true),
+            ("A robot welds 40 joints in 5 minutes. How many joints does it weld in 2 hours?", false), ("My phone charges 1 percent every 2 minutes. How long until it goes from 20 to 80 percent?", false),
+            ("In a class of 30 there are twice as many girls as boys. How many boys are there?", false),
+        ] {
+            let q = made(t).unwrap_or_else(|| panic!("nobody read {t}"));
+            assert!(tells(t), "{t}");
+            assert_eq!(placed(t, &q), sure, "{t} -> {q}");
+        }
+        for t in ["15% of 80", "km per mile", "What is the sum of 3 and 4?", "is 1 + 3 + 5 + ... + (2n-1) a square"] { assert!(!tells(t), "{t}") }
     }
     #[test]
     fn who_is_what() {
