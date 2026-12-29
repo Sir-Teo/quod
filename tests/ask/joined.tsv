@@ -35,8 +35,8 @@ A price goes up 25% to 100. What was it?	value	80
 price fell 20% to 80	value	100
 add 10% to 50	value	55
 100 dropped by 20%	value	80
-how long does a stone fall from 80 m	near	4.0392 s
-how long does an apple fall from 5 m	near	1.00981 s
+how long does a stone fall from 80 m	near	4.039239954 s
+how long does an apple fall from 5 m	near	1.009809989 s
 how long does a candle burn 20 cm	declines	
 how many days does a cat sleep 16 hours	declines	
 A candle burns 3 hours. How long do 4 candles burn?	declines	
@@ -64,7 +64,6 @@ square root of 16 a^2	has	4*Abs[a]
 limit of (-1)^n as n goes to infinity	declines	
 limit of (-1)^n*n/(n+1) as n goes to infinity	declines	
 limit of (1+(-1)^n)/2 as n goes to infinity	declines	
-pole zero plot of s^2+2s+5	has	Poles as crosses at -1 ± 2i, no zeros
 Ann has 20 euros. She spends 5 on Monday and the same again on Tuesday. How much is left?	declines	
 Tom has 15 sweets. He eats 3 and gives as many to Ben. How many are left?	declines	
 A shop sells 5 bikes a day, but none on Sunday. How many in a week?	declines	
@@ -80,7 +79,7 @@ A lorry carries 5 t. How many trips for 23 t?	value	5
 A car loses 15% of its value each year. What is a 20000 car worth after 2 years?	text	14450
 A brick weighs 1 kg plus half a brick. What does a brick weigh?	declines	
 A 10 m rope is cut into pieces of 1.5 m. How many pieces?	text	6 pieces
-How many 2 m pieces do I need for 7 m?	declines	
+How many 2 m pieces do I need for 7 m?	text	4 pieces
 A plumber charges 40 euros call-out and 50 an hour. What do 3 hours cost?	text	190 euros
 A school has 600 pupils, 48% boys. How many more girls than boys?	declines	
 A roll of 25 m gives how many 2.4 m strips?	text	10 strips

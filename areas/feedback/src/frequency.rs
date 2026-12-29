@@ -317,13 +317,15 @@ pub fn locus(cx: &mut Cx, a: &[Expr]) -> R {
     let more = match &edge { Some((e, w)) => format!("They reach the edge at the gain {} with {} rad/s", figure(e.0.to_f64()), figure(*w)), None => "No gain above 0 brings them to swing on the edge".into() };
     Ok(Out::Done(pic.say(say!("How the poles of the closed loop wander while the gain grows from 0: from the crosses to the rings or away. The points belong to the gain {k}, poles at {at}. On the shaded side the loop is stable. {more}", k = figure(k), at = listed(&closed), more)).done()))
 }
+/// As for StableSystem: a polynomial alone is what stands below the fraction line, and its zeros are the poles
+fn alone(num: &mut P, den: &mut P) -> bool {
+    let y = den.len() == 1 && num.len() > 1;
+    if y { *den = std::mem::replace(num, vec![Rat::one()]) }
+    y
+}
 pub fn places(cx: &mut Cx, a: &[Expr]) -> R {
     let mut g = plant::need(cx, &a[0])?;
-    // As for StableSystem: a polynomial alone is what stands below the fraction line, and its zeros are the poles
-    if g.den.len() == 1 && g.num.len() > 1 {
-        cx.note("A polynomial alone is taken as what stands below the fraction line: the question is where its zeros lie");
-        g.den = std::mem::replace(&mut g.num, vec![Rat::one()]);
-    }
+    if alone(&mut g.num, &mut g.den) { cx.note("A polynomial alone is taken as what stands below the fraction line: the question is where its zeros lie") }
     cancelled(cx, &g);
     cx.rests_on(Basis::Machine);
     let (p, z) = (poly::roots(&g.den), poly::roots(&g.num));
@@ -355,6 +357,16 @@ mod tests {
         assert!((m.one[0].0 - w).abs() < 1e-12 && (m.one[0].1 - (180.0 - 3.0 * w.atan().to_degrees())).abs() < 1e-9);
         // Three crossings: a swing in the middle lifts the gain over 1 once more
         assert_eq!(margins(&p(&[1]), &mul(&p(&[1, 0]), &scale(&p(&[100, 2, 100]), &Rat::frac(1, 30)))).one.len(), 3);
+    }
+    /// s^2 + 2 s + 5 has its zeros at -1 +- 2 i. A stable system has them as poles, and (s + 1)/(s + 2) stays what it is
+    #[test]
+    fn a_polynomial_alone_gives_the_poles() {
+        let (mut n, mut d) = (p(&[1, 2, 5]), p(&[1]));
+        assert!(alone(&mut n, &mut d) && n == p(&[1]) && d == p(&[1, 2, 5]));
+        let z = poly::roots(&d);
+        assert!(z.len() == 2 && z.iter().all(|z| (z.re + 1.0).abs() < 1e-9 && (z.im.abs() - 2.0).abs() < 1e-9));
+        let (mut n, mut d) = (p(&[1, 1]), p(&[1, 2]));
+        assert!(!alone(&mut n, &mut d) && n == p(&[1, 1]));
     }
     #[test]
     fn the_phase_is_one_line() {
