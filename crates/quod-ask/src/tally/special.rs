@@ -24,7 +24,8 @@ fn told(s: &Story, l: &str) -> bool {
 }
 /// Two pipes, two painters: what each does in an hour is added up
 fn work(s: &Story) -> Option<Out> {
-    let f = parallel(s, &|f| unit(f, "s"));
+    // "One painter needs 6 hours and another needs 3": the one is no number to work with
+    let f: Vec<&Fact> = parallel(s, &|f| unit(f, "s")).into_iter().filter(|f| !(thing(&f.u).is_some() && f.v.is_one() && f.link.is_none() && f.rel == 0)).collect();
     let time = s.ask.u.as_ref() == Some(&one("s"));
     let done = |f: &Fact| is(f.verb, "need take fill empty drain paint build finish clean wash dig mow plough do pack print pump load unload cut repair type pick harvest bake make");
     let joint = s.ask.has("together both all jointly") || s.ask.says("open at") || told(s, "together both all") || s.ask.has("all");
@@ -337,14 +338,14 @@ fn percent(s: &Story) -> Option<Out> {
     if s.ask.noun.as_deref() != Some("percent") && !share || s.facts.len() < 2 || !s.facts.iter().all(|f| f.is_amount() && f.link.is_none() && f.rel == 0) { return None }
     let show = Show(s);
     let f = &s.facts;
-    let turned = s.ask.has("reduced reduce increase increased rise rose risen fall fallen fell drop dropped cheaper dearer change changed grow grown grew decrease decreased more less down up raise raised save saved lost gained");
+    let turned = s.ask.has("reduced reduce increase increased rise rose risen fall fallen fell drop dropped cheaper dearer change changed grow grown grew decrease decreased more less down up raise raised save saved lost gained discount");
     let turned = turned || f.len() == 2 && f[0].part == f[1].part && f[0].near[0].first().is_some_and(|w| w == "from") && f[1].near[0].first().is_some_and(|w| w == "to") && f[0].verb != "be";
     if let ([a, b], true) = (&f[..], turned) {
         // The same thing at two times, and not one thing and another
         if a.u != b.u || share || !(b.has("now today later then") || b.has("it") || f[1].verb == "rise" || a.part == b.part && a.near[0].first().is_some_and(|w| w == "from") && b.near[0].first().is_some_and(|w| w == "to")) || a.has("now today") { return None }
         let v = &(&b.v - &a.v) / &a.v;
         let down = v.is_neg();
-        if s.ask.has("reduced reduce fall fallen fell drop dropped cheaper decrease decreased less save saved lost") && !down || s.ask.has("increase increased rise rose risen dearer grow grown grew more raise raised gained") && down { return None }
+        if s.ask.has("reduced reduce fall fallen fell drop dropped cheaper decrease decreased less save saved lost discount") && !down || s.ask.has("increase increased rise rose risen dearer grow grown grew more raise raised gained") && down { return None }
         let steps = vec![(format!("{}; {}", a.said, b.said), format!("({} − {}) / {}", num(&b.v), num(&a.v), num(&a.v)))];
         return out(v.abs(), one("%"), if down { "Less" } else { "More" }, steps);
     }

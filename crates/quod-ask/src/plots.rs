@@ -74,7 +74,7 @@ const PLOTS: &[Plot] = &[
     Plot { told: "(a|1) (pack|box|bag|bottle) (of|with) <x> costs|cost|is|for <e> (,) and|but (a|1) (pack|box|bag|bottle|1|one) (of|with) <x> costs|cost|is|for <e>", asks: &[("which|what (one|pack|box|bag|offer|bottle) is (the) (cheaper|better|best) (deal|value|offer|buy) (per) (*)", "which is cheaper $1 for $2n or $3 for $4n", "")] },
     // ---------- counting ----------
     Plot { told: "(a|the|an) * carries|has|holds|contains|lifts <n> with|of|weighing|at <w> each", asks: &[("how much|heavy|what (weight|is|are) (is|the) (that|they|it|load|total|total-weight) (weigh) (in-total|together|altogether|in-all)", "$1n * $2", "")] },
-    Plot { told: "(a|the|my|an) * has|with <n> with|of <n> each . <n> (*) (were|are|have-been) (already) sold|taken|empty|broken|missing|eaten|gone|booked|occupied|used", asks: &[("how many (*) are|is (still) (free|left|not-sold|unsold|available|there|good|not-taken) (left)", "$1n * $2n - $3n", "")] },
+    Plot { told: "(a|the|my|an) * has|with <n> with|of <n> each . <n> (*) (were|are|have-been) (already) sold|taken|empty|broken|missing|eaten|gone|booked|occupied|used", asks: &[("how many (*) are|is (still) (free|left|not-sold|unsold|available|there|good|not-taken) (left)", "seats", "")] },
     Plot { told: "(a|the|my) * has|is-cut-into|is-divided-into <n> . <n> eat|take|ate|took|get|got <n> each (of) (it|them)", asks: SLICES },
     Plot { told: "(a|the|my) * has|is-cut-into|is-divided-into <n> . <n> each eat|take|ate|took|get|got <n> (of) (it|them)", asks: SLICES },
     Plot { told: "(a|1|the) coin is thrown|tossed|flipped <n>", asks: &[("what is the chance|probability|odds (of|for|to|that) (get|getting|having|there-are) (exactly) <n>", "probability of $2n heads in $1n flips", "Heads and tails are equally likely")] },
@@ -317,6 +317,16 @@ fn made(what: &str, g: &Got) -> Option<Said> {
             let part = if same(asked, many) { a[1].n.clone() } else if same(asked, few) { Rat::from(1) } else { return None };
             let all = a[1].n.clone() + Rat::from(1);
             Some((format!("{}*({part})/({all})", n(0)?), Some(format!("In {all} equal parts, one part are {few} and the rest are {many}"))))
+        }
+        // Boxes that are sold are no pencils, and a ticket is a seat
+        "seats" => {
+            let named = |a: &Amount| if let Kind::Thing(x) = &a.kind { x.clone() } else { String::new() };
+            let (one, gone) = (named(&a[1]), named(&a[2]));
+            let sits = matches!(&*one, "seat" | "place" | "chair" | "space") && matches!(&*gone, "ticket" | "person" | "visitor" | "passenger" | "guest" | "spectator" | "car");
+            if !gone.is_empty() && gone != one && !sits { return None }
+            // Nor are the boxes that are left asked for with pencils
+            if g.names.len() > 1 && !one.is_empty() && !g.names[1..].iter().any(|n| n.rsplit(' ').next().is_some_and(|w| same(w, &one))) { return None }
+            Some((format!("{} * {} - {}", n(0)?, n(1)?, n(2)?), None))
         }
         "candle" => {
             if a[0].unit != a[2].unit || a[2].n >= a[0].n { return None }

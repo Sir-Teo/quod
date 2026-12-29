@@ -6,7 +6,7 @@ use super::solve::{num, thing, Out, Show};
 use quod_num::Rat;
 
 type Steps = Vec<(String, String)>;
-pub const WAYS: &[(&str, fn(&Story) -> Option<Out>)] = &[("further", further), ("missing", missing), ("spent", spent), ("ratio", ratio), ("born", born), ("speed", speed), ("cheaper by", saving), ("week", week), ("lasts", lasts), ("out of", out_of), ("basket", basket), ("break even", even), ("tare", tare), ("lawn", lawn), ("two parts", parts), ("trips", trips), ("crew", crew), ("fewer", fewer), ("offer", offer), ("catch up", catch_up), ("absent", absent), ("per one", per_one), ("packs", packs), ("votes", votes), ("commission", commission), ("late", late), ("margin", margin), ("every so often", nth), ("lengths", lengths), ("before", before), ("path", path), ("still to pay", still), ("third piece", third), ("of them", of_them), ("times", times), ("ago", ago), ("pile", pile), ("both kinds", both_kinds), ("whole box", whole_box), ("fewer than", other_way), ("part asked", part_asked), ("shift", shift), ("trade", trade), ("window", window), ("second", second), ("gap", gap), ("rest of", rest_of), ("clocked", clocked), ("laps", laps), ("today", today), ("room for", room_for), ("part of pay", part_of_pay), ("whole number", whole_number), ("daily", daily)];
+pub const WAYS: &[(&str, fn(&Story) -> Option<Out>)] = &[("further", further), ("missing", missing), ("spent", spent), ("ratio", ratio), ("born", born), ("speed", speed), ("cheaper by", saving), ("week", week), ("lasts", lasts), ("out of", out_of), ("basket", basket), ("break even", even), ("tare", tare), ("lawn", lawn), ("two parts", parts), ("trips", trips), ("crew", crew), ("fewer", fewer), ("offer", offer), ("catch up", catch_up), ("absent", absent), ("per one", per_one), ("packs", packs), ("bought", bought), ("deed", deed), ("votes", votes), ("commission", commission), ("late", late), ("margin", margin), ("every so often", nth), ("lengths", lengths), ("before", before), ("path", path), ("still to pay", still), ("third piece", third), ("of them", of_them), ("times", times), ("ago", ago), ("pile", pile), ("both kinds", both_kinds), ("whole box", whole_box), ("fewer than", other_way), ("part asked", part_asked), ("shift", shift), ("trade", trade), ("window", window), ("second", second), ("gap", gap), ("rest of", rest_of), ("clocked", clocked), ("laps", laps), ("today", today), ("room for", room_for), ("part of pay", part_of_pay), ("whole number", whole_number), ("daily", daily)];
 
 fn out(v: Rat, u: Units, title: &str, steps: Steps) -> Option<Out> {
     (!v.is_neg() && !v.is_zero()).then(|| Out { v, u, title: title.into(), steps, notes: vec![], round: 0 })
@@ -345,6 +345,96 @@ fn packs(s: &Story) -> Option<Out> {
     let show = Show(s);
     let mut o = out(v.clone(), one("$"), "Altogether", vec![(both(a, b), format!("{} packs of {} are {}", num(&k), show.text(&b.v, &a.u), show.text(&(&k * &b.v), &a.u))), (c.said.clone(), format!("{} × {} = {}", num(&k), num(&c.v), num(&v)))])?;
     if !q.is_int() { o.notes.push(format!("{} would be needed exactly, and only whole ones are sold.", num(&q))) }
+    Some(o)
+}
+/// "Pens are sold in packs of 6. A pack costs 4 dollars. Tom has 30": seven packs, for nobody sells half of one
+pub fn bought(s: &Story) -> Option<Out> {
+    let coin = one("$");
+    let purse = |f: &&Fact| money(f) && f.soft.is_none() && if f.asks { f.near[0].first().is_some_and(|w| is(w, "for with")) } else { f.verb == "be" && f.mentions("have has had") };
+    // "He buys as many as he can" says no number
+    let most = |f: &Fact| f.kind == Kind::Times && f.v.is_one() && f.verb == "buy" && ["as he can", "as she can", "as they can", "as possible"].iter().any(|t| f.said.to_lowercase().ends_with(t));
+    let facts: Vec<&Fact> = s.facts.iter().filter(|f| !most(f)).collect();
+    let all = facts.len() < s.facts.len();
+    let m = facts.iter().copied().find(|f| purse(f))?;
+    let rest: Vec<&Fact> = facts.iter().copied().filter(|f| !std::ptr::eq(*f, m)).collect();
+    if rest.iter().any(|f| f.kind != Kind::Amount || f.rel != 0 || f.asks) || !(all || s.ask.mentions("buy get afford")) || s.ask.mentions("need needs more") { return None }
+    let holds = |n: &str| super::parse::holds(n) || is(n, "case crate tray");
+    // What a pack costs, how many are in it, and what both are called
+    let (cost, size, pack, item, said) = match rest[..] {
+        [c] => { let (n, u) = c.link.as_ref()?; let pack = c.of.iter().chain(&c.label).find(|w| holds(w))?; if c.u != coin || c.verb != "cost" { return None } (c.v.clone(), n.clone(), pack.clone(), thing(u)?.to_string(), vec![c]) }
+        [a, b] => {
+            let (c, p) = if a.u.contains_key("$") { (a, b) } else { (b, a) };
+            let of = |f: &Fact| f.soft.clone().or_else(|| f.u.iter().find(|x| *x.1 == -1).map(|x| x.0.clone()));
+            let pack = of(p).filter(|n| holds(n))?;
+            let item = p.u.iter().find(|x| *x.1 == 1)?.0.clone();
+            if c.u.get("$") != Some(&1) || c.link.is_some() || p.link.is_some() || of(c).as_ref() != Some(&pack) && !c.label.contains(&pack) || c.verb != "cost" || thing(&one(&item)).is_none() { return None }
+            (c.v.clone(), p.v.clone(), pack, item, vec![p, c])
+        }
+        _ => return None,
+    };
+    if cost.is_zero() || !size.is_int() { return None }
+    let q = &m.v / &cost;
+    let k = Rat::from(q.floor());
+    let show = Show(s);
+    let packs = |k: &Rat| show.text(k, &one(&pack));
+    let mut steps = vec![(format!("{}; {}", m.said, said[said.len() - 1].said), format!("{} / {} = {}{}", show.text(&m.v, &coin), show.text(&cost, &coin), num(&q), if q.is_int() { String::new() } else { format!(", so {}", packs(&k)) }))];
+    let (v, u) = if s.ask.u.as_ref() == Some(&one(&item)) { let v = &k * &size; steps.push((said[0].said.clone(), format!("{} × {} = {}", num(&k), show.text(&size, &one(&item)), show.text(&v, &one(&item))))); (v, one(&item)) }
+        else if s.ask.u.as_ref() == Some(&one(&pack)) { (k.clone(), one(&pack)) }
+        else if all && s.ask.u.as_ref() == Some(&coin) && s.ask.mentions("left remain remains over change") { let v = &m.v - &(&k * &cost); steps.push((String::new(), format!("{} − {} × {} = {}", num(&m.v), num(&k), num(&cost), show.text(&v, &coin)))); (v, coin.clone()) } else { return None };
+    // None at all is an answer too
+    let mut o = Out { v, u, title: "Result".into(), steps, notes: vec![], round: 0 };
+    if !q.is_int() { o.notes.push(format!("Only a whole {pack} is sold, and the money is not enough for {}.", packs(&(&k + &Rat::one())))) }
+    Some(o)
+}
+/// "3 pizzas are cut into 8 slices each. 5 children eat 4 slices each. How many slices were eaten": what the question names as done,
+/// and not what is there before or after it
+fn deed(s: &Story) -> Option<Out> {
+    let ask = &s.ask;
+    let u = ask.u.clone().filter(|u| thing(u).is_some() || u == &one("$") || u == &one("l"))?;
+    if ask.not || ask.mentions("left remain remains remaining still now more less fewer than before first each every rest others most per and") || s.facts.iter().any(|f| f.asks || f.rel != 0 || f.kind != Kind::Amount || f.link.is_some()) { return None }
+    let verbs = super::solve::ask_verbs(ask);
+    // What is spent goes for what is bought
+    let coin = u == one("$") && verbs.iter().any(|v| is(v, "spend pay"));
+    let does = |f: &Fact| f.sign != 0 && (verbs.contains(&f.verb) || coin && is(f.verb, "buy spend pay"));
+    let mut own: Vec<Fact> = s.facts.iter().filter(|f| does(f)).cloned().collect();
+    // What is off the bill, or came back, belongs to it
+    if coin && s.facts.iter().any(|f| !does(f) && !(f.u.contains_key("$") && f.verb == "be" && f.mentions("have has had"))) { return None }
+    // What there was of the same thing may be passed over, and the boxes it came in, but no number that speaks of something else
+    let same = |f: &Fact| f.u.is_empty() || f.u.keys().any(|n| u.contains_key(n));
+    if s.facts.iter().any(|f| !does(f) && !same(f) && !s.facts.iter().any(|g| !does(g) && same(g) && (f.u.keys().any(|n| g.u.contains_key(n)) || g.soft.as_ref().is_some_and(|n| f.u.contains_key(n))))) { return None }
+    let first = own.first()?.clone();
+    if own.len() == s.facts.len() || !coin && own.iter().any(|f| f.sign != first.sign) || coin && own.iter().any(|f| f.u.contains_key("$") && f.sign > 0) { return None }
+    // Who did it, if more than one did something
+    let who = |f: &Fact| super::settle::doer(f);
+    let asked: Vec<&String> = ask.label.iter().filter(|l| s.facts.iter().any(|f| who(f).contains(l))).collect();
+    let mut doers: Vec<String> = own.iter().flat_map(&who).collect();
+    doers.dedup();
+    let all = asked.is_empty() && ask.mentions("were was been they altogether total together") && !ask.mentions("he she");
+    if doers.len() > 1 && !all || !doers.is_empty() && !asked.is_empty() && !asked.iter().any(|a| doers.contains(a)) { return None }
+    // Adults and children, red ones and blue ones: only some of them may be asked for
+    let n = u.keys().next()?;
+    for l in ask.label.iter().filter(|l| !u.contains_key(*l) && !doers.contains(l)) {
+        let said = |f: &Fact| f.label.contains(l) || f.soft.as_ref() == Some(l) || f.u.contains_key(l);
+        // Children who eat four slices each stand beside the slices
+        let with = |f: &Fact| said(f) || own.iter().any(|g| g.part == f.part && g.u.contains_key(l));
+        if !own.iter().any(said) { if s.facts[0].label.contains(l) { continue } return None }
+        // Hats and caps were bought, and only the hats are asked for
+        let keep: Vec<Fact> = own.iter().filter(|f| with(f)).cloned().collect();
+        if !keep.iter().any(|f| f.u.contains_key(n)) { return None }
+        own = keep;
+    }
+    // How many are in a box may have been told before
+    let known: Vec<Fact> = s.facts.iter().filter(|f| !does(f) && (f.soft.is_some() || f.rate()) && f.u.keys().any(|n| u.contains_key(n))).filter(|f| f.soft.iter().chain(f.u.keys()).any(|n| !u.contains_key(n) && own.iter().any(|g| g.u.contains_key(n)) && !own.iter().any(|g| g.rate() && g.u.contains_key(n)))).cloned().collect();
+    own.extend(known);
+    let show = Show(s);
+    let mut steps = vec![];
+    let items = super::solve::items(&own, &show, &mut steps)?;
+    // What the story says of itself is no answer
+    if items.iter().any(|i| i.u != u && !i.u.is_empty()) || items.len() == 1 && items[0].by.is_none() { return None }
+    let v = items.iter().fold(Rat::zero(), |x, i| &x + &i.v);
+    if items.len() > 1 { steps.push((first.said, format!("{} = {}", items.iter().map(|i| num(&i.v)).collect::<Vec<_>>().join(" + "), show.text(&v, &u)))) }
+    let mut o = out(v, u, "Result", steps)?;
+    o.notes.push("Only what the question asks for was added up. The other numbers of the story do not change it.".into());
     Some(o)
 }
 /// 54 % of 1200 votes

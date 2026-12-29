@@ -30,7 +30,7 @@ impl Show<'_> {
     /// The unit in which such an amount was typed
     fn unit(&self, u: &Units, ask: bool) -> Option<Unit> {
         let own = self.0.ask.unit.iter().filter(|_| ask);
-        own.chain(self.0.facts.iter().filter_map(|f| f.unit.as_ref())).chain(self.0.facts.iter().filter_map(|f| f.per.as_ref())).find(|x| x.u == *u).cloned().or_else(|| {
+        own.chain(self.0.facts.iter().filter_map(|f| f.unit.as_ref())).chain(self.0.facts.iter().filter_map(|f| f.per.as_ref())).chain(self.0.ask.unit.iter().filter(|x| x.u == one("l"))).find(|x| x.u == *u).cloned().or_else(|| {
             let (size, name) = if *u == one("m") { let typed = |c: char| self.0.facts.iter().any(|f| f.unit.as_ref().is_some_and(|u| u.name.starts_with(c))); if typed('k') { (int(1000), "km") } else if self.0.facts.iter().any(|f| f.unit.as_ref().is_some_and(|u| u.name == "mph")) { (Rat::frac(1609344, 1000), "miles") } else { (int(1), "m") } } else if *u == Units::from([("m".into(), 2)]) { (int(1), "m²") } else if *u == Units::from([("m".into(), 3)]) { (int(1), "m³") } else if *u == one("l") { (int(1), "litres") } else if *u == one("s") { if self.0.facts.iter().any(|f| f.unit.as_ref().is_some_and(|u| u.name.ends_with('h'))) { (int(3600), "hours") } else { (int(60), "minutes") } }
                 else if *u == one("month") { (int(1), "months") } else if *u == one("kg") { (int(1), "kg") } else if *u == Units::from([("m".into(), 1), ("s".into(), -1)]) { let km = self.0.facts.iter().any(|f| f.unit.as_ref().is_some_and(|u| u.name.starts_with('k'))); if km { (Rat::frac(5, 18), "km/h") } else { (int(1), "m/s") } } else { return None };
             Some(Unit { u: u.clone(), size, name: name.into() })
@@ -63,7 +63,7 @@ impl Show<'_> {
         format!("{} {n}", num(&v)).trim_end().into()
     }
 }
-fn many(n: &str) -> String {
+pub fn many(n: &str) -> String {
     match n { "person" => "people".into(), "man" => "men".into(), "woman" => "women".into(), "child" => "children".into(), "foot" => "feet".into(), "goose" => "geese".into(), "mouse" => "mice".into(), "tooth" => "teeth".into(), "loaf" => "loaves".into(), "knife" => "knives".into(), "shelf" => "shelves".into(), "leaf" => "leaves".into(), "sheep" | "fish" | "cattle" | "deer" => n.into(),
         _ if n.ends_with('y') && !n.ends_with(['a', 'e', 'o', 'u']) && !n[..n.len() - 1].ends_with(['a', 'e', 'o']) => format!("{}ies", &n[..n.len() - 1]), _ if n.ends_with(['s', 'x']) || n.ends_with("ch") || n.ends_with("sh") => format!("{n}es"), "potato" | "tomato" => format!("{n}es"), _ => format!("{n}s") }
 }
@@ -82,14 +82,14 @@ const KINDS: &str = "thing item piece animal fruit person vehicle ball marble to
 
 /// Every number with its unit, and prices and speeds multiplied by what they go with, until only sums are left
 #[derive(Clone, Debug)]
-struct Item {
-    v: Rat,
-    u: Units,
+pub struct Item {
+    pub v: Rat,
+    pub u: Units,
     f: usize,
     /// The fact that says how much for each, where something was multiplied
     p: usize,
     /// The number of things that it was multiplied by, for "each"
-    by: Option<(Rat, Units)>,
+    pub by: Option<(Rat, Units)>,
 }
 /// A length, an area or a volume of a rectangle or a box
 fn shape(s: &[Rat], power: i32, walls: bool) -> Option<(Rat, String)> {
@@ -134,7 +134,7 @@ fn flat(s: &Story) -> Option<(Vec<Fact>, Vec<(String, String)>)> {
 }
 /// A product: one amount, and then rates one after the other until the unit is the one that is asked for
 pub fn chain(s: &Story) -> Option<Out> {
-    if super::common::whole_packs(s).is_some() { return None }
+    if super::common::whole_packs(s).is_some() || super::common::bought(s).is_some() { return None }
     let (facts, first) = flat(s)?;
     if facts.iter().any(|f| f.kind != Kind::Amount || f.rel != 0) || facts.len() > 7 { return None }
     if s.ask.has("total altogether together combined left remain remaining change still more") && facts.iter().filter(|f| f.is_amount() && f.link.is_none() && f.soft.is_none()).count() != 1 { return None }
@@ -187,8 +187,8 @@ pub fn chain(s: &Story) -> Option<Out> {
                 let fit = |a: Units| { let mut a = a; if !timed { a.remove("time"); } a };
                 let (up, down): (Vec<_>, Vec<_>) = w.iter().partition(|x| *x.1 > 0);
                 // A rate stands for what it is a rate of: 3 euros for each kilo turns kilos into euros
-                // Nobody sells a part of a pack
-                if !v.is_int() && round == 1 && thing(&u).is_some_and(|n| super::parse::holds(n)) && w.contains_key("$") { continue }
+                // Nobody sells a part of a pack, a ticket or a pizza
+                if !v.is_int() && round == 1 && thing(&u).is_some() { continue }
                 if down.iter().any(|(n, k)| u.get(*n).is_some_and(|a| a >= &-**k)) || w.contains_key("time") && u.get("s") == Some(&1) { to(&v * x, fit(join(&u, w, 1)), how(false), 0); }
                 else if up.iter().all(|(n, k)| u.get(*n).is_some_and(|a| a >= *k)) { let n = down.iter().any(|(n, _)| thing(&one(n)).is_some()); to(&v / x, fit(join(&u, w, -1)), how(true), n as i32); }
             }
@@ -263,7 +263,7 @@ pub fn goal(s: &Story) -> Option<Out> {
     Some(Out { v: x, round: thing(&d).is_some() as i32, u: d, title: String::new(), steps, notes: vec![] })
 }
 /// Prices times numbers, speeds times hours: what goes together is multiplied, and what stays is added up later
-fn items(facts: &[Fact], show: &Show, steps: &mut Vec<(String, String)>) -> Option<Vec<Item>> {
+pub fn items(facts: &[Fact], show: &Show, steps: &mut Vec<(String, String)>) -> Option<Vec<Item>> {
     let mut used = vec![false; facts.len()];
     let mut made: Vec<Option<Item>> = facts.iter().enumerate().map(|(k, f)| Some(Item { v: f.v.clone(), u: f.u.clone(), f: k, p: k, by: None })).collect();
     let mut open: Vec<usize> = (0..facts.len()).filter(|k| facts[*k].rate() || facts[*k].speed() || facts[*k].soft.is_some() || facts[*k].link.is_some()).collect();
@@ -321,15 +321,17 @@ fn items(facts: &[Fact], show: &Show, steps: &mut Vec<(String, String)>) -> Opti
     v.sort_by_key(|i| i.f);
     Some(v)
 }
+const HUMAN: &str = "person friend child man woman boy girl pupil student passenger visitor guest adult player member employee worker referee coach trainer teacher nurse driver";
 /// One amount that changes from sentence to sentence, or several that are added up
-fn ask_verbs(a: &super::parse::Ask) -> Vec<&'static str> { a.words.iter().filter_map(|w| super::parse::verb(w)).filter(|v| *v != "do").collect() }
+pub fn ask_verbs(a: &super::parse::Ask) -> Vec<&'static str> { a.words.iter().filter_map(|w| super::parse::verb(w)).filter(|v| *v != "do").collect() }
 /// Some are ill, and the others do what all of them would have done
 fn absent(f: &[Fact], ask: &super::parse::Ask) -> bool { ask.has("others each everyone everybody") && f.iter().any(|f| f.verb == "be" && f.has("ill sick absent")) }
 fn told_ratio(f: &[Fact]) -> bool { f.iter().any(|f| f.has("ratio")) }
 pub fn state(s: &Story) -> Option<Out> {
     let show = Show(s);
     let mut steps = vec![];
-    let facts: Vec<Fact> = halves(&s.facts);
+    let facts: Vec<Fact> = super::settle::settle(halves(&s.facts), &s.ask, &show, &mut steps)?;
+    if super::settle::open(&facts) { return None }
     if facts.iter().any(|f| f.kind == Kind::Clock || matches!(f.kind, Kind::Shape(_))) || facts.iter().any(|f| f.has("average") || f.out_of) || s.ask.has("average mean") { return None }
     // "5 % more than we paid. What did we pay": the share is taken of what is asked for
     if facts.iter().any(|f| f.kind == Kind::Share && f.rel != 0 && f.has("than") && f.verb != "be" && ask_verbs(&s.ask).contains(&f.verb)) { return None }
@@ -361,7 +363,7 @@ pub fn state(s: &Story) -> Option<Out> {
     if s.ask.has("save saved saving") && s.ask.has("much") && !facts[1..].iter().all(|f| f.verb == "spend") && facts.iter().filter(|f| f.u == one("$") && f.verb != "save").count() > 1 { return None }
     if facts.iter().any(|f| f.rate() && f.u.contains_key("s")) && facts.iter().any(|f| f.kind == Kind::Times && f.label.iter().any(|l| is(l, "monday tuesday wednesday thursday friday saturday sunday weekend weekends"))) { return None }
     // What is saved is the discount and not the price
-    if s.ask.has("save saved saving discount") && facts.iter().any(|f| f.kind == Kind::Share && f.rel < 0) || moves(&s.ask).is_some() && facts.iter().any(|f| f.kind == Kind::Share) { return None }
+    if s.ask.has("save saved saving discount") && facts.iter().any(|f| f.kind == Kind::Share && f.rel < 0) || moves(&s.ask).is_some() && facts.iter().any(|f| f.kind == Kind::Share && !f.said.to_lowercase().contains(" of what ")) { return None }
     let mut items = items(&facts, &show, &mut steps)?;
     let ask = &s.ask;
     // "At each of 5 stops 4 people get on and 1 gets off": the one gets off at every stop too
@@ -414,9 +416,8 @@ pub fn state(s: &Story) -> Option<Out> {
     // Seats and those who sit on them
     let sits = |a: &Units| ask.has("free empty left") && thing(&u) == Some("seat") && thing(a).is_some_and(|n| is(n, "ticket person passenger visitor spectator guest student pupil"));
     let shares_with = facts.iter().any(|f| f.has("share shares shared split splits") && f.has("with")) || s.facts.is_empty();
-    const HUMAN: &str = "person friend child man woman boy girl pupil student passenger visitor guest adult player member employee worker referee coach trainer teacher nurse driver";
     // Two more people are no toys
-    let kinds = |a: &Units| thing(a).is_some_and(|n| !is(n, HUMAN) || asked.is_some_and(|q| is(q, HUMAN))) && asked.is_some_and(|n| is(n, KINDS)) && thing(&u).is_some();
+    let kinds = |a: &Units| thing(a).is_some_and(|n| !is(n, HUMAN) || asked.is_some_and(|q| is(q, HUMAN))) && asked.is_some_and(|n| is(n, KINDS)) && thing(&u).is_some() && (asked != thing(&u) || asked.is_some_and(|q| a.keys().all(|n| kind(n, q))));
     // Legs are no cows
     if let (Some(a), Some(b)) = (ask.u.as_ref().and_then(thing), thing(&u)) { if a != b && !is(a, KINDS) && !is(b, KINDS) && !is(b, PEOPLE) { return None } }
     if ask.u.as_ref().is_some_and(|w| *w != u && (thing(w).is_none() || thing(&u).is_none())) && ask.or.as_ref() != Some(&u) { return None }
@@ -450,6 +451,8 @@ pub fn state(s: &Story) -> Option<Out> {
     let pays = |i: &Item| { let f = &facts[i.f]; i.u == one("$") && measured(i) && (f.verb == "pay" && f.has("with") || f.asks && f.has("from of") || f.verb == "give" || f.verb == "be" && f.has("have has had") && !f.has("i've")) };
     if change || left && u == one("$") { if let Some(k) = items.iter().position(pays) { let i = items.remove(k); items.insert(0, i) } }
     let money = items.len() > 1 && (change || left) && u == one("$") && pays(&items[0]);
+    // The share is off a price, or it is on top of one, and never off what is left of the money
+    if money && items[1..].iter().any(measured) && items.iter().any(|i| facts[i.f].kind == Kind::Share && { let (up, down) = way(&facts[i.f]); up != down }) && !facts.iter().all(|f| f.part == facts[0].part || f.kind != Kind::Share) { return None }
     let line = |l: &Line| if l.1.is_zero() { show.text(&l.0, &u) } else if l.0.is_zero() { format!("{} × x", num(&l.1)) } else { format!("{} × x {} {}", num(&l.1), if l.0.is_neg() { "−" } else { "+" }, num(&l.0.abs())) };
     let plain = |v: &Rat| num(&show.pair(v, &u, false).0);
     let add = |a: &Line, b: &Rat| (&a.0 + b, a.1.clone());
@@ -470,6 +473,8 @@ pub fn state(s: &Story) -> Option<Out> {
                 } else if f.rel != 0 && (f.sign == 0 || !f.than.is_empty() || parts.last().is_some_and(|p| facts[p.3].verb == f.verb)) && !parts.is_empty() && !(f.has("it") && f.verb == "be") {
                     let back = turned(f, &parts, ask);
                     let (to, rel, whose) = match back { Some(p) => (p, -f.rel, f.than.clone()), None => (refers(f, &parts)?, f.rel, f.label.clone()) };
+                    // "A book costs 5 more and a bag 10 more": than the pen, or than the book?
+                    if u == one("$") && f.than.is_empty() && f.verb == "cost" && parts.last().is_some_and(|p| facts[p.3].rel != 0 && facts[p.3].line == f.line && facts[p.3].than.is_empty()) { return None }
                     let v = add(&to, &(&i.v * &int(rel as i64)));
                     steps.push((said, format!("{} {} {} = {}", line(&to), if rel > 0 { "+" } else { "−" }, plain(&i.v), line(&v))));
                     parts.push((whose, v, 0, i.f));
@@ -511,6 +516,20 @@ pub fn state(s: &Story) -> Option<Out> {
             }
             Kind::Share => {
                 let a = st.clone()?;
+                // "That is 25 % of what he needs": the whole is what he needs, and nothing is taken from the 60 that he has
+                let told = f.near[0].first().is_some_and(|w| is(w, "is was are were only already just exactly about")) && f.near[0].iter().any(|w| is(w, "that this which it"));
+                if told && f.said.to_lowercase().contains(" of what ") {
+                    if items.len() != 2 || !a.1.is_zero() || f.rel != 0 || !(is(f.verb, "need want be have earn owe") || ask_verbs(ask).contains(&f.verb)) { return None }
+                    let all = &a.0 / &i.v;
+                    steps.push((said, format!("{} / {} = {}", show.text(&a.0, &u), num(&i.v), show.text(&all, &u))));
+                    let more = ask.has("still left more missing remain remains remaining");
+                    let same = ask_verbs(ask).contains(&f.verb) || f.has("have has had") && ask.has("have had");
+                    if !more { return if same { Some(Out { v: all, u: u.clone(), title: "Altogether".into(), steps, notes: vec![], round: 0 }) } else { None } }
+                    let v = &all - &a.0;
+                    if v.is_neg() { return None }
+                    steps.push((String::new(), format!("{} − {} = {}", show.text(&all, &u), show.text(&a.0, &u), show.text(&v, &u))));
+                    return Some(Out { v, u: u.clone(), title: if is(f.verb, "need want") { "Still needed" } else { "Left" }.into(), steps, notes: vec![], round: 0 });
+                }
                 let (up, down) = way(f);
                 // "It is reduced by 25 % and then by another 10 %": the same again, of what is there by then
                 let same = !up && !down && f.near[0].iter().any(|w| w == "by");
@@ -533,12 +552,18 @@ pub fn state(s: &Story) -> Option<Out> {
                     steps.push((said, format!("{} × {} = {}", num(&i.v), line(&a), line(&v))));
                     st = Some(v);
                     there = st.clone();
-                } else if !up && !down && items.len() == 2 && f.verb == "be" && f.has("that this which") && !f.than.is_empty() && f.has("of") && (f.than.iter().any(|t| ask.label.contains(t)) || is(&f.than[0], "income salary wage") && ask.words.iter().any(|w| verb(w) == Some("earn"))) {
+                } else if !up && !down && items.len() == 2 && f.verb == "be" && f.has("that this which") && !f.than.is_empty() && (f.has("of") || f.has("much many")) && (f.than.iter().any(|t| ask.label.contains(t)) || is(&f.than[0], "income salary wage") && ask.words.iter().any(|w| verb(w) == Some("earn"))) {
                     // 780 euros, that is 30 % of what is asked for
                     let v = (&a.0 / &i.v, &a.1 / &i.v);
                     steps.push((said, format!("{} / {} = {}", line(&a), num(&i.v), line(&v))));
                     st = Some(v);
-                } else if f.verb == "be" && !up && !down && f.near[1].first().is_some_and(|w| w == "of") && f.near[0].iter().any(|w| w == "that") && f.near[0].iter().all(|w| is(w, "that is only already just exactly about")) {
+                } else if !up && !down && f.verb == "be" && f.rel == 0 && f.mentions("that this which") && f.said.contains(" as much as ") && f.near[0].iter().all(|w| is(w, "that this which is only already just exactly about")) {
+                    // "Ann has 30. That is 60 % of what Ben has": Ben has more than she has
+                    if items.len() != 2 || f.label.is_empty() || !f.label.iter().all(|l| ask.label.contains(l)) { return None }
+                    let v = (&a.0 / &i.v, &a.1 / &i.v);
+                    steps.push((said, format!("{} / {} = {}", line(&a), num(&i.v), line(&v))));
+                    st = Some(v);
+                } else if f.verb == "be" && !up && !down && f.near[1].first().is_some_and(|w| w == "of") && f.near[0].iter().any(|w| is(w, "that this which")) && f.near[0].iter().all(|w| is(w, "that this which is was are were only already just exactly about")) {
                     // "We drove 240 km. That is two thirds of the way": the share is told of what there is, and nothing is taken
                     return None;
                 } else if up || down {
@@ -621,10 +646,14 @@ pub fn state(s: &Story) -> Option<Out> {
         return Some(Out { v, u: if asked == Some("percent") { one("%") } else { Units::new() }, title: "Left".into(), steps, notes: vec![], round: 0 });
     }
     if ask.not && (total || filled) { return None }
+    // "How many slices were eaten" asks for those, and not for what is there after it
+    let verbs = ask_verbs(ask);
+    let deed = |p: &(Vec<String>, Line, i32, usize)| p.2 != 0 && verbs.contains(&facts[p.3].verb);
+    let deeds = u != one("$") && parts.iter().any(deed) && !parts.iter().all(deed);
     if total {
         // What came and what went is no sum
         let same = parts.iter().all(|p| p.2 != 2) && (parts.iter().all(|p| facts[p.3].sign >= 0) || parts.iter().all(|p| facts[p.3].verb == facts[parts[0].3].verb));
-        if !same || parts.len() < 2 && items.len() < 2 || u == one("s") && ask.has("together") { return None }
+        if deeds || !same || parts.len() < 2 && items.len() < 2 || u == one("s") && ask.has("together") { return None }
         // "After 2 hours it is 24 cm long" says something new about the same thing
         if parts.iter().enumerate().any(|(k, p)| k > 0 && p.2 == 0 && facts[p.3].verb == "be" && facts[p.3].has("it")) { return None }
         // 6 euros off, or a voucher
@@ -654,7 +683,7 @@ pub fn state(s: &Story) -> Option<Out> {
     }
     if left && !filled && !ask.not {
         if parts.len() > 1 && parts[1..].iter().any(|p| p.2 == 0) { return None }
-        return done(a.0, if change { "Change" } else { "Left" }, steps);
+        return done(a.0, if change { "Change" } else if u == one("$") && verbs.contains(&"cost") && !ask.mentions("left remain remains") { "Price" } else { "Left" }, steps);
     }
     if filled { let w = whole?; return if ask.has("missing empty free unoccupied") || ask.says("fill it") { let v = &w.0 - &a.0; steps.push((String::new(), format!("{} − {} = {}", num(&w.0), num(&a.0), show.text(&v, &u)))); done(v, "Missing", steps) } else { done(a.0, "Left", steps) } }
     // What was found is no answer to what somebody has then, nor a rise to how warm it is
@@ -707,17 +736,25 @@ pub fn state(s: &Story) -> Option<Out> {
     if shares.len() > 1 && shares.iter().all(|p| !facts[p.3].has("rest")) { return ask.has("neither rest others left").then(|| done(a.0.clone(), "The rest", steps.clone())).flatten() }
     // One price or one amount that has changed is what is asked for
     let changed = parts.len() == 1 || parts[1..].iter().all(|p| p.2 == 1 || p.2 == -1);
-    let about = ask.label.iter().all(|l| facts.iter().any(|f| f.label.contains(l) || f.u.contains_key(l)) || is(l, "final price new total temperature end money bill reading weight height year month")) || ask.u.as_ref() == Some(&one("deg"));
+    // "How much does Tom pay for 2 jackets", and nobody else was named
+    let payer = |l: &String| u == one("$") && verbs.contains(&"pay") && facts.iter().filter(|f| !f.asks).all(|f| super::settle::names(f).is_empty()) && ask.said.split(' ').skip(1).any(|w| w.starts_with(char::is_uppercase) && w.to_lowercase() == **l);
+    let about = ask.label.iter().all(|l| payer(l) || facts.iter().any(|f| f.label.contains(l) || f.u.contains_key(l)) || is(l, "final price new total temperature end money bill reading weight height year month")) || ask.u.as_ref() == Some(&one("deg"));
     // Several things that are bought are paid together
     if hit.len() > 1 && !(u == one("$") && items.iter().all(|i| i.by.is_some())) { return None }
     // Boxes with cans and single cans; one way after the other
     let apart = |k: usize| items.iter().any(|i| i.f == parts[k].3 && i.by.is_some()) || parts[k].0.iter().any(|l| !parts[0].0.contains(l));
     if parts.len() > 1 && hit.is_empty() && ask.u.as_ref() == Some(&u) && u != one("$") && !ask.has("more less fewer high deep thick tall wide heavy") && parts.iter().all(|p| p.2 <= 0 && facts[p.3].sign == facts[parts[0].3].sign && !facts[p.3].asks)
         && (thing(&u).is_some() || items.iter().all(|i| i.by.is_some()) || parts.iter().all(|p| facts[p.3].verb == facts[parts[0].3].verb && facts[p.3].verb != "be")) && (1..parts.len()).all(apart) {
+        // "She read 20 pages and 30 pages. The book has 200": the book is not what she read
+        let does = |p: &(Vec<String>, Line, i32, usize)| verbs.contains(&facts[p.3].verb);
+        if !verbs.contains(&"be") && parts.iter().any(does) && !parts.iter().all(does) { return None }
         let sum = parts.iter().fold(zero(), |x, p| &x + &p.1.0);
         steps.push((String::new(), format!("{} = {}", parts.iter().map(|p| plain(&p.1.0)).collect::<Vec<_>>().join(" + "), show.text(&sum, &u))));
         return done(sum, "Altogether", steps);
     }
+    // Who asks what was spent does not ask for what was there before it
+    let went = parts.iter().any(|p| is(facts[p.3].verb, "spend pay buy"));
+    if u == one("$") && !ask.mentions("can could may") && went && verbs.iter().any(|v| is(v, "spend pay")) && parts.iter().any(|p| facts[p.3].verb == "be" && facts[p.3].mentions("have has had") || facts[p.3].rel >= 0 && is(facts[p.3].verb, "sell earn get receive")) { return None }
     let bare = items.iter().all(|i| facts[i.f].kind == Kind::Amount && !(facts[i.f].verb == "save" && facts[i.f].sign < 0));
     if bare && parts.len() > 1 && parts.iter().all(|p| p.2 <= 0) && u == one("$") && ask.words.iter().any(|w| verb(w).is_some_and(|v| is(v, "cost pay spend charge"))) || bare && parts.len() > 1 && u == one("$") && items.iter().all(|i| i.by.is_some() || facts[i.f].sign == 0) && parts.iter().all(|p| p.2 <= 0) {
         if parts.iter().any(|p| p.2 < 0 && (facts[p.3].rel < 0 || facts[p.3].verb == "deduct")) { return done(a.0, "Altogether", steps) }
@@ -725,7 +762,8 @@ pub fn state(s: &Story) -> Option<Out> {
         steps.push((String::new(), format!("{} = {}", parts.iter().map(|p| num(&p.1.0)).collect::<Vec<_>>().join(" + "), show.text(&sum, &u))));
         return done(sum, "Altogether", steps);
     }
-    (changed && about && items.len() > 1).then(|| done(a.0, "Result", steps)).flatten()
+    let settled = facts.len() < s.facts.len() && items.iter().any(|i| i.by.is_some());
+    (changed && about && !deeds && (items.len() > 1 || settled)).then(|| done(a.0, "Result", steps)).flatten()
 }
 /// "It is reduced by 30 % and now costs 84 euros. What did it cost": the price is told of today, and asked for of before
 pub fn once(f: &[Fact], ask: &Ask) -> bool {
@@ -734,6 +772,11 @@ pub fn once(f: &[Fact], ask: &Ask) -> bool {
     let verbs = ask_verbs(ask);
     a.is_amount() && !a.asks && a.link.is_none() && a.rel == 0 && is(a.verb, "cost be weigh") && a.has("now costs is are weighs") && !ask.has("now today left") && ask.has("did was were") && verbs.iter().all(|v| is(v, "cost weigh"))
         && shares.iter().all(|b| { let (up, down) = way(b); up != down && (a.part > b.part || b.has("after")) })
+}
+/// Is a doll a toy? Of two names that stand in no list nobody says so: who loses pencils has all his cards
+fn kind(n: &str, of: &str) -> bool {
+    const OF: &[(&str, &str)] = &[("toy", "doll teddy puzzle robot ball car train kite block"), ("book", "novel comic textbook dictionary cookbook atlas"), ("animal", "cat dog cow horse pig sheep goat hen duck rabbit bird fish lion tiger monkey elephant"), ("bird", "duck hen crow gull parrot goose swan pigeon"), ("pet", "cat dog rabbit hamster bird fish"), ("fruit", "apple pear plum orange banana lemon peach cherry"), ("flower", "rose tulip daisy lily daffodil sunflower"), ("tree", "oak pine birch beech maple fir palm"), ("vehicle", "car bus van truck lorry bike motorbike taxi"), ("car", "taxi van limousine"), ("drink", "juice coffee tea lemonade cola milk"), ("vegetable", "carrot onion potato tomato pepper cabbage"), ("sweet", "candy toffee lollipop chocolate")];
+    n == of || is(of, HUMAN) && is(n, HUMAN) || OF.iter().any(|(q, all)| *q == of && is(n, all))
 }
 /// "How many rungs are above me", "how many are behind her"
 fn ask_place(a: &Ask) -> bool { a.has("above below behind ahead beneath") }

@@ -840,6 +840,10 @@ struct Found {
     spans: Vec<Rat>,
     clocks: Vec<(i64, Clock)>,
 }
+/// "A second train": the next one, and no second of time
+fn next_one(q: &Q, i: usize) -> bool {
+    matches!(q.raw(i), "a" | "the" | "one") && q.raw(i + 1) == "second" && q.raw(i + 2).starts_with(char::is_alphabetic) && !matches!(q.raw(i + 2), "later" | "earlier" | "after" | "before" | "and" | "of" | "to" | "at" | "from" | "with" | "ago" | "in" | "for")
+}
 /// Takes every speed, distance, length of time and time of day, leaving other numbers alone.
 fn quantities(q: &mut Q) -> Found {
     let mut f = Found { speeds: vec![], ways: vec![], spans: vec![], clocks: vec![] };
@@ -851,7 +855,7 @@ fn quantities(q: &mut Q) -> Found {
         } else if let Some((w, n)) = way_at(q, i) {
             f.ways.push(w);
             n
-        } else if let Some((s, n)) = q.span_at(i).and_then(|(s, n)| s.seconds().map(|s| (s, n))) {
+        } else if let Some((s, n)) = q.span_at(i).filter(|_| !next_one(q, i)).and_then(|(s, n)| s.seconds().map(|s| (s, n))) {
             f.spans.push(s);
             n
         } else if let Some((s, k, n)) = q.clock_at(i) {

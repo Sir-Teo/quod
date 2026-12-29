@@ -88,6 +88,8 @@ pub struct Fact {
 }
 impl Fact {
     pub fn has(&self, list: &str) -> bool { looked(&self.words, list, Some(self.line)) }
+    /// The same, for a rule that only steps back at the word: it has not heard it, and the word still needs its place
+    pub fn mentions(&self, list: &str) -> bool { self.words.iter().any(|w| is(w, list)) }
     pub fn rate(&self) -> bool {
         self.u.contains_key("a day") || self.u.values().any(|k| *k < 0) && self.u.values().any(|k| *k > 0) && !self.speed()
     }
@@ -116,6 +118,8 @@ pub struct Ask {
 }
 impl Ask {
     pub fn has(&self, list: &str) -> bool { looked(&self.words, list, None) }
+    /// As for a fact
+    pub fn mentions(&self, list: &str) -> bool { self.words.iter().any(|w| is(w, list)) }
     pub fn says(&self, t: &str) -> bool {
         format!(" {} ", self.words.join(" ")).contains(&format!(" {t} ")) && t.split(' ').all(|w| looked(&self.words, w, None))
     }

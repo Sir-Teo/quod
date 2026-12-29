@@ -1650,6 +1650,61 @@ for q in [
 ]:
     nw(q)
 nw('25 °C + 10 °C')
+# What a number belongs to: the price of one, the boxes with all that is in them, whole packs, and only what the question names. The
+# truths were worked out by hand before the program was asked
+for q, v, unit in [
+    ('A gallon of paint covers 350 square feet. How many gallons do I need to buy for 1200 square feet?', 4, 'gallons'),
+    ('A litre of paint covers 8 square metres. How many litres do I need to buy for 40 square metres?', F(40, 8), 'litres'),
+    ('Pens are sold in packs of 6. A pack costs $4. Tom has $30. How many pens can he buy?', 30 // 4 * 6, 'pens'),
+    ('A pack of 6 pens costs $4. Tom has $30. How many packs can he buy?', 30 // 4, 'packs'),
+    ('A pack of 6 rolls costs $4. How many rolls can I buy for $30?', 30 // 4 * 6, 'rolls'),
+    ('A pack of 4 batteries costs 5 euros. Mia has 22 euros. How many batteries can she buy?', 22 // 5 * 4, 'batteries'),
+    ('A jacket costs $80. The price is reduced by 20%. Tom pays with a $100 note. How much change does he get?', 100 - 80 * F(4, 5), ''),
+    ('A jacket costs $80. The price is reduced by 20% and then by another 10%. Tom pays with a $100 note. How much change does he get?', 100 - 80 * F(4, 5) * F(9, 10), ''),
+    ('Tom has $100. He buys a jacket for $80. The price is reduced by 20%. How much money does he have left?', 100 - 80 * F(4, 5), ''),
+    ('A jacket costs $80. The price is reduced by $20. How much do 3 jackets cost now?', 3 * (80 - 20), ''),
+    ('A jacket costs $80. The price is reduced by $20 and then by another $10. How much do 2 jackets cost now?', 2 * (80 - 20 - 10), ''),
+    ('A cake costs 12 euros. The baker raises the price by 3 euros. How much do 4 cakes cost now?', 4 * (12 + 3), ''),
+    ('A hotel room costs 90 euros a night. The price goes down by 10 euros. How much do 3 nights cost?', 3 * (90 - 10), ''),
+    ('Petrol costs 1.50 euros a litre and the price falls by 20 cents. How much do 40 litres cost?', 40 * F(13, 10), ''),
+    ('A shirt costs $20. Tom buys 3 shirts. The total is reduced by $5. How much does he pay?', 3 * 20 - 5, ''),
+    ('A coffee costs $3 and a cake costs $4. The cake is reduced by $1. How much do 2 coffees and 3 cakes cost?', 2 * 3 + 3 * (4 - 1), ''),
+    ('A jacket costs $80 and is 25% off. How much do I pay for two of them?', 2 * 80 * F(3, 4), ''),
+    ('Tickets cost $8 for adults and $2 less for children. How much do 2 adults and 3 children pay?', 2 * 8 + 3 * (8 - 2), ''),
+    ('Coffee costs 3 euros and tea costs 1 euro less. How much do 2 coffees and 2 teas cost?', 2 * 3 + 2 * (3 - 1), ''),
+    ('A shirt costs $25. A sweater costs $15 more. How much do 2 shirts and 1 sweater cost?', 2 * 25 + 25 + 15, ''),
+    ('Three pizzas are cut into 8 slices each. 5 children eat 4 slices each. How many slices were eaten?', 5 * 4, 'slices'),
+    ('Three pizzas are cut into 8 slices each. 5 children eat 4 slices each. How many slices are left?', 3 * 8 - 5 * 4, 'slices'),
+    ('Tom has 40 cards. He buys 2 packs with 6 cards each. How many cards did he buy?', 2 * 6, 'cards'),
+    ('A farmer has 50 eggs. He sells 3 boxes with 6 eggs each. How many eggs does he sell?', 3 * 6, 'eggs'),
+    ('There were 20 plums. Tom ate 3 plums and Ann ate 5 plums. How many plums were eaten?', 3 + 5, 'plums'),
+    ('Tom has 20 euros. He spends 5 euros and then 3 euros. How much did he spend?', 5 + 3, ''),
+    ('A shop has 5 boxes with 12 pencils each. 2 boxes are sold. How many pencils are left?', (5 - 2) * 12, 'pencils'),
+    ('Ann has 6 packs of 10 cards. She gives 2 packs to Ben. How many cards does she have left?', (6 - 2) * 10, 'cards'),
+    ('A shop has 10 boxes with 6 eggs each. It sells 3 boxes and 4 eggs. How many eggs are left?', (10 - 3) * 6 - 4, 'eggs'),
+    ('A shop has 10 boxes with 6 eggs each. It sells 3 boxes in the morning and 2 in the afternoon. How many eggs are left?', (10 - 3 - 2) * 6, 'eggs'),
+    ('I have saved $450, which is 30% of what I need. How much do I still need to save?', 450 / F(3, 10) - 450, ''),
+    ('I spent $45, which is 30% of what I had. How much do I have left?', 45 / F(3, 10) - 45, ''),
+    ('Ann has 30 stickers. That is 60% of what Ben has. How many stickers does Ben have?', 30 / F(6, 10), 'stickers'),
+    ('A train leaves at 60 km/h and one hour later a second train follows at 90 km/h. How long does the second train need to catch up?', F(60, 90 - 60), 'hours'),
+    ('A cyclist leaves at 15 km/h. One hour later a second cyclist follows at 20 km/h. How long until the second catches the first?', F(15, 20 - 15), 'hours'),
+    ('A TV was $640 and now sells for $544. What percent discount is that?', F(640 - 544, 640) * 100, ''),
+    ('One painter needs 6 hours to paint a room and another needs 3 hours. How long do they need together?', 1 / (F(1, 6) + F(1, 3)), 'hours'),
+]:
+    W(q, v, unit)
+# Which price it is, whose boxes went, or what was lost beside the cards is not said, or nobody can do anything with it
+for q in [
+    'Tom has $100. He buys a jacket for $50 and a shirt for $20. The price is reduced by 10%. How much money does he have left?',
+    'A jacket costs $80. There is a discount of $20. How much do 3 jackets cost?',
+    'A jacket costs $80. Tom has $100 and gets 10% more. He buys the jacket. How much does he have left?',
+    'A shop has 5 boxes with 12 pencils each. 2 cars are sold. How many pencils are left?',
+    'Tom has 5 boxes with 12 cards each. Ann sells 2 boxes. How many cards does Tom have left?',
+    'Tom has 5 boxes with 12 cards each. He loses 2 pencils. How many cards does he have left?',
+    'Tom has 40 cards and loses 3 pencils. How many cards does he have left?',
+    'Tom has 20 pens. He sells 5 red pens and 3 blue pens. How many red pens did he sell?',
+    'Mr Hill sells 12 pies at $5 each. He pays $20 for apples. How much did he pay?',
+]:
+    nw(q)
 with open(os.path.join(OUT, '..', 'stories.tsv'), 'w', encoding='utf-8') as f:
     f.write('\n'.join(stories) + '\n')
 print(len(stories) - 2, 'word problems')

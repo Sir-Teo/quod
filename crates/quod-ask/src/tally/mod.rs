@@ -8,6 +8,7 @@ mod account;
 mod common;
 mod lex;
 mod parse;
+mod settle;
 mod solve;
 mod special;
 use quod_num::Rat;
@@ -40,7 +41,9 @@ fn spoken(t: &str) -> String {
     }
     // "A third of what Paul has" is a third as much as Paul. What it is a part of has to have a name
     let w: Vec<&str> = t.split(' ').collect();
-    if let Some(k) = w.windows(4).position(|w| w[0] == "of" && w[1] == "what" && w[2].starts_with(char::is_uppercase) && lex::is(w[3].trim_end_matches(['.', ',', '?']), "has had gets got earns pays paid")) {
+    // "I spent 45, which is 30 % of what I had": that is said of the 45, and nothing goes off them
+    let own = |k: usize| w[k + 2] == "I" && w[k.saturating_sub(4)..k].contains(&"is");
+    if let Some(k) = w.windows(4).position(|w| w[0] == "of" && w[1] == "what" && w[2].starts_with(char::is_uppercase) && lex::is(w[3].trim_end_matches(['.', ',', '?']), "has had gets got earns pays paid")).filter(|k| !own(*k)) {
         let end = &w[k + 3][w[k + 3].trim_end_matches(['.', ',', '?']).len()..];
         t = [&w[..k], &["as", "much", "as", &format!("{}{end}", w[k + 2])], &w[k + 4..]].concat().join(" ");
     }
@@ -167,7 +170,7 @@ fn tell(t: &str) -> Option<Worked> {
     let mut s = parse::story(&words)?;
     // "Milk costs 1.20 a litre and rises by 10 cents": every litre costs more, and not all of them together
     const MOVES: &str = "rise fall drop increase decrease grow climb sink reduce raise lower cut";
-    if s.facts.iter().any(|f| f.rate() && f.u.contains_key("$")) && s.facts.iter().any(|f| f.is_amount() && f.u == lex::one("$") && f.per.is_none() && lex::is(f.verb, MOVES)) { return None }
+    if s.facts.iter().any(|f| f.rate() && f.u.contains_key("$")) && s.facts.iter().any(|f| f.is_amount() && f.u == lex::one("$") && f.per.is_none() && (lex::is(f.verb, MOVES) || f.verb == "get" && f.has("raise rise increase"))) && s.facts.iter().filter(|f| f.rate() && f.u.contains_key("$") && !f.u.keys().any(|n| lex::is(n, "s day week month year night")) || f.has("room") && f.rate()).count() != 1 { return None }
     // "He charges 40 euros and 50 an hour": the fifty are euros as well
     let coins: Vec<usize> = s.facts.iter().filter(|f| f.u == lex::one("$")).map(|f| f.line).collect();
     let hourly = lex::Units::from([("s".to_string(), -1)]);
@@ -188,7 +191,7 @@ fn tell(t: &str) -> Option<Worked> {
     // What is left is a difference, and no product alone
     let left = s.ask.has("left remain remains remaining");
     // What is not is known to one way of working only
-    let mut found: Vec<(&'static str, Out)> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter(|w| w.0 != "chain" || !left).filter_map(|(n, w)| w(&s).map(|o| (n, o)).filter(|(_, o)| (n != "state" || !echo(o, &s)) && (matches!(n, "legs of a way" | "legs" | "trade" | "snail" | "strikes" | "relations" | "packs" | "third piece" | "break even") || heeded(w, &s, o)))).collect();
+    let mut found: Vec<(&'static str, Out)> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter(|w| w.0 != "chain" || !left).filter_map(|(n, w)| w(&s).map(|o| (n, o)).filter(|(_, o)| (n != "state" || !echo(o, &s)) && (matches!(n, "legs of a way" | "legs" | "trade" | "snail" | "strikes" | "relations" | "packs" | "bought" | "deed" | "third piece" | "break even") || heeded(w, &s, o)))).collect();
     // "How much heavier is the dog" asks for the difference, and not for the dog
     const MORE: &str = "heavier lighter older younger taller shorter longer higher lower deeper wider thicker thinner bigger smaller larger warmer colder hotter cooler cheaper dearer faster slower";
     if s.ask.said.to_lowercase().split("how much ").skip(1).any(|r| r.split(|c: char| !c.is_alphabetic()).next().is_some_and(|w| lex::is(w, MORE))) { found.retain(|x| ["difference", "more", "less"].iter().any(|w| x.1.title.to_lowercase().contains(w))) }
@@ -231,6 +234,15 @@ fn tell(t: &str) -> Option<Worked> {
             o.v = &up * &x.size;
         }
     }
+    // Paint and milk are bought in whole cans and bottles, and only fuel runs out of a pump
+    if let Some(x) = s.ask.unit.as_ref().filter(|x| x.u == lex::one("l") && x.u == o.u && s.ask.has("buy") && !pumped(&low)) {
+        let v = &o.v / &x.size;
+        if !v.is_int() {
+            let up = &Rat::from(v.floor()) + &Rat::one();
+            o.notes.push(format!("About {} {} would be needed, and only whole ones are sold.", crate::numbers::plain(&crate::numbers::round_to(&v, 2)), x.name));
+            o.v = &up * &x.size;
+        }
+    }
     // People and boxes come in whole numbers
     if let (Some(n), false) = (solve::thing(&o.u).filter(|n| *n != "%"), o.v.is_int()) {
         let fits = s.ask.has("can could possible formed form filled full complete whole") || s.ask.has("over from") || ["piece", "strip", "slice", "length"].contains(&n) && !low.contains(" need") || s.ask.says("out of") || s.ask.says("do i get") || s.ask.says("do you get") || s.ask.says("do we get");
@@ -254,6 +266,8 @@ fn tell(t: &str) -> Option<Worked> {
     let (tale, other) = (finish(o.clone(), &show, &s), other.map(|x| finish(x, &show, &s)));
     Some(Worked { tale, other, words, story: s, out: o, ways })
 }
+/// Is this about what comes out of a pump?
+fn pumped(t: &str) -> bool { t.split(|c: char| !c.is_alphabetic()).any(|w| lex::is(w, "fuel petrol gas gasoline diesel kerosene drive drives driving car miles km")) }
 /// No name of the things that are counted here
 fn measureless(w: &str, s: &parse::Story) -> bool { !s.facts.iter().any(|f| f.u.contains_key(&lex::singular(w))) }
 /// Every number of the story has a say in the answer: with another number in its place another answer would come out. An
@@ -348,6 +362,10 @@ mod tests {
             ("We need 45 chairs. There are 6 rows with 6 chairs. How many are missing?", "9 chairs"),
             ("A 250 g pack of butter costs 2.20. What does a kilo cost?", "8.8"),
             ("I bought 3 T-shirts at 12 euros and got 6 euros off. What did I pay?", "30 euros"),
+            ("Milk costs 1.20 a litre and rises by 10 cents. What do 3 litres cost now?", "3.9"), ("Pens are sold in packs of 6. A pack costs 4 euros. Tom has 30 euros. How many pens can he buy?", "42 pens"),
+            ("A jacket costs 80 euros. The price is reduced by 20 euros. How much do 3 jackets cost now?", "180 euros"), ("A shop has 5 boxes with 12 pencils each. 2 boxes are sold. How many pencils are left?", "36 pencils"),
+            ("Tickets cost 8 euros for adults and 2 euros less for children. How much do 2 adults and 3 children pay?", "34 euros"),
+            ("Three pizzas are cut into 8 slices each. 5 children eat 4 slices each. How many slices were eaten?", "20 slices"),
             ("Eva buys a coat for 119 euros with a 20 euro voucher. How much does she pay?", "99 euros"),
             ("Tim is 1.52 m tall and grew 6 cm last year. How tall was he a year ago?", "1.46 m"),
             ("A candle burns for 6 hours. I light it at 18:30. When does it go out?", "0:30"),
@@ -386,7 +404,7 @@ mod tests {
             "how long does a stone fall from 80 m", "how many days does a cat sleep 16 hours", "A candle burns 3 hours. How long do 4 candles burn?", "A bus takes 30 minutes to the station. How long do two buses take?",
             "Tom has 2 brothers and each brother has 3 sisters. How many sisters does Tom have?",
             "Ann has 20 euros. She spends 5 on Monday and the same again on Tuesday. How much is left?", "Tom has 15 sweets. He eats 3 and gives as many to Ben. How many are left?", "A shop sells 5 bikes a day, but none on Sunday. How many in a week?",
-            "A road of 100 m gets a tree every 10 m on both sides, ends too. How many trees?", "Milk costs 1.20 a litre and rises by 10 cents. What do 3 litres cost now?", "A brick weighs 1 kg plus half a brick. What does a brick weigh?",
+            "A road of 100 m gets a tree every 10 m on both sides, ends too. How many trees?", "Tom has 40 cards and loses 3 pencils. How many cards does he have left?", "A shop has 5 boxes with 12 pencils each. 2 cars are sold. How many pencils are left?", "A brick weighs 1 kg plus half a brick. What does a brick weigh?",
             "A school has 600 pupils, 48% boys. How many more girls than boys?",
             "A price of 200 euros is raised by 10% and then trimmed by 5%. What is it now?", "A ladder has 15 rungs. I go up 6 rungs, down 2 and up 5. How many rungs are above me?", "There are 32 cards. Each of 4 players gets 7. How many cards remain?",
             "Tom runs 5 km on Monday and 2 km more on every following day. How far does he run on Thursday?", "Two pens and a pencil cost 5 euros. A pencil costs 1 euro. What does a pen cost?", "Of 24 hours I sleep 8 and work 7. How many hours are left?",

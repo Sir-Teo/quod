@@ -184,7 +184,8 @@ A grade is about the arithmetic and says nothing about the reading. So `quod_ask
 
 1. `lex.rs` finds the numbers, units and words.
 2. `parse.rs` makes a fact of every number: what it counts, per what, whose it is, with which verb it stands, whether that verb adds or takes away. The question becomes the unit that is wanted and the words it speaks of.
-3. `solve.rs`, `special.rs` and `common.rs` hold ways of working: a product of rates, a sum of changes, the way to a goal, two that work together. All of them are tried.
+3. `settle.rs` brings a number to what it changes before anything is multiplied: 20 dollars off belong to the price of one jacket and not to the sum for three or to the note it is paid with, "2 dollars less for children" is a price of its own, and two boxes that are sold take their pencils with them. If the story does not say which price or whose boxes, it ends there.
+4. `solve.rs`, `special.rs` and `common.rs` hold ways of working: a product of rates, a sum of changes, the way to a goal, two that work together. All of them are tried.
 
 An answer may be refused, but not be wrong with confidence. So a result counts only if
 
@@ -193,7 +194,8 @@ An answer may be refused, but not be wrong with confidence. So a result counts o
 - every word has its place as well (`account.rs`): a unit, a verb, a thing, a step, a time, a word that the way of working asks for, or one of a short list that says nothing for the sum, each with its reason. A name is told by where it stands, for a thing may be called anything; a word that says a step is taken out, and if the same comes out nobody listened to it. A word that no entry takes ends the story, and the page names it: "Tom finds 5 and mislays 3" answers that "mislays" was not understood,
 - two shares told one after the other are shares of what was there before the first of them, unless the rest is named or something came or went in between, and a pure product never answers what is left,
 - no two ways end in different numbers: a story that can be read in two ways is refused, and both are named,
-- people, boxes and tickets come out whole, or it says how they were rounded,
+- people, boxes and tickets come out whole, or it says how they were rounded; whoever buys gets whole packs and cans for his money,
+- who asks how many were eaten or sold gets those, and not what is left,
 - money goes the other way than the things: who buys pays, who sells or works is paid, and where nobody says which way it goes there is no answer,
 - a price or a share belongs to the number and the word that stand beside it, and who asks for one of several things, or for the reduction itself, does not get the sum or the new price.
 

@@ -457,6 +457,8 @@ fn three(t: &str) -> Option<Heard> {
     let whole = x.unit.is_some() || size(new, u.as_deref().unwrap_or(&y.of)).zip(size(y.typed, &y.of)).zip(number(x.typed)).is_some_and(|((n, d), t)| (&(&t * &n) / &d).is_int());
     // Rolls, tins and bags are bought whole, and the reader of stories knows how many are enough
     if !whole && x.typed == "1" { return None }
+    // Nor does anybody sell 3.43 gallons of paint
+    if q.contains(&"buy") && x.unit.as_ref().is_some_and(|x| unit::unit("litre").is_some_and(|l| l.dim == x.dim)) { return None }
     let round = if whole { "" } else { ". What is counted comes in whole numbers, and this is not one: round it as it makes sense" };
     yes(format!("{} * ({above}) / ({below}){into}", x.amount()), format!("{} and {} go together, and what is asked for is {ask} for {of}. The same rate was taken all the time{round}", a.says(), b.says()))
 }

@@ -186,7 +186,9 @@ fn wanted(t: &Told, k: usize) -> bool {
     let priced = t.w(b) == "for" && t.number(b + 1);
     let drives = || is(x, "car van truck lorry bus train motorbike") && (0..t.asks).any(|j| is(t.w(j), "drive drives drove driven travel travels"));
     let shape = || is(x, MATERIAL) && t.s.facts.iter().any(|f| matches!(f.kind, Kind::Shape(_)));
-    t.told(x) || quantity(t, k) || sized || much || priced || drives() || shape() || t.prev(a) == "of" && x == "water" && (answers(t, "m", 3) || answers(t, "l", 1)) || (0..t.asks).any(|j| pair(t.w(j), x)) || is(&singular(x), KINDS) && kinds()
+    // "How much does Tom pay", and nobody else was named
+    let payer = t.capital(k) && b - a == 1 && is(t.prev(k), "does did must will") && is(t.w(k + 1), "pay") && !(1..t.asks).any(|j| t.capital(j) && !t.begins(j)) && !t.s.facts.iter().any(|f| !f.asks && !super::settle::names(f).is_empty());
+    payer || t.told(x) || quantity(t, k) || sized || much || priced || drives() || shape() || t.prev(a) == "of" && x == "water" && (answers(t, "m", 3) || answers(t, "l", 1)) || (0..t.asks).any(|j| pair(t.w(j), x)) || is(&singular(x), KINDS) && kinds()
         || is(x, "top end goal ground bottom") && t.asks_for("reach") || is(x, "journey trip flight ride way film drive") && answers(t, "s", 1)
 }
 /// From the last comma, stop, "and" or "but" to the next one
@@ -365,6 +367,7 @@ const ENTRIES: &[Entry] = &[
     Entry { name: "what is free", words: "free", how: Place(|t, k| t.asked(k) && worked(t, "−")), example: ("A cinema has 90 seats. 50 tickets are sold. How many seats are free?", "free") },
     Entry { name: "the time of the question", words: "now today currently", how: Place(|t, k| t.asked(k) || clause(t, k).any(|j| t.number(j))), example: ("Tom has 9 pens. He loses 2. How many has he now?", "now") },
     Entry { name: "what is mixed", words: "add added pour poured mix mixed salt sugar acid alcohol salty strong", how: Place(|t, k| t.asked(k) && t.a.ways.contains(&"mixture") && !(is(t.w(k), "salt sugar acid alcohol") && !is(t.w(k + 1), "solution mixture"))), example: ("How many litres of water do I add to 2 litres of a 30% salt solution to get a 20% solution?", "add") },
+    Entry { name: "more of the same", words: "more", how: Place(|t, k| t.number_before(k) && worked(t, " + ") && goes(t, k, 1) && (t.s.facts.len() > 2 || t.s.ask.says("at first")) && t.facts(k).any(|f| f.sign > 0) && t.facts(k).all(|f| f.than.is_empty())), example: ("A shop has 8 crates with 24 bottles each. It gets 3 more crates. How many bottles does it have now?", "more") },
     Entry { name: "a further share", words: "another further additional extra more", how: Place(|t, k| then_number(t, k, 1)), example: ("A jacket costs 80 euros. It is reduced by 25% and then by another 10%. What does it cost now?", "another") },
     Entry { name: "another one of these", words: "another other one", how: Place(|t, k| !t.asked(k) && clause(t, k).any(|j| j > k && t.number(j)) && (!name(t.w(k + 1)) || parse::verb(t.w(k + 1)).is_some()) && measure(&[t.w(k + 1)], false).is_none()), example: ("A tap fills a bath in 12 minutes, another one in 6 minutes. How long do both need?", "another") },
     Entry { name: "a direction down", words: "down off away out thinner thicker shorter lower cheaper colder cooler lighter narrower shallower smaller", how: Place(|t, k| goes(t, k, -1)), example: ("A candle is 20 cm long and burns down 3 cm an hour. How long is it after 2 hours?", "down") },
