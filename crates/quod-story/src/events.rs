@@ -118,9 +118,12 @@ impl Reader<'_> {
             // "gives her friend 3 pens and a book": to the same
             let same = self.w.flows.last().filter(|f| c.short && f.verb == c.verb && f.who == w && f.to.len() == 1).map(|f| f.to.clone());
             let from: Vec<Vec<usize>> = if let Some(x) = &same { vec![x.clone()] } else { self.w.flows.iter().filter(|f| f.to == w && !f.who.is_empty()).map(|f| f.who.clone()).collect() };
+            // "The library lent 34 books": to whom does not matter, if nobody is there who could have got them
+            let free = same.is_none() && !c.verb.ends_with(" back") && !c.advs.iter().any(|a| self.says(a, "back")) && slots.iter().find(|s| s.0 == "goods").is_some_and(|s| !asks(&s.1)) && !(0..self.w.ents.len()).any(|e| self.w.ents[e].person && !w.contains(&e));
+            if free { back = vec![]; slots } else {
             if same.is_none() && !c.verb.ends_with(" back") || from.is_empty() || from.iter().any(|x| *x != from[0]) || from[0].len() != 1 { return no("to whom was not said") }
             back = from[0].clone();
-            slots
+            slots }
         } else { back = vec![]; slots };
         if t.joint && !slots.iter().any(|s| asks(&s.1)) { return no("who does that together was not understood") }
         // "gives 3 apples each to two friends"
@@ -138,6 +141,10 @@ impl Reader<'_> {
                 let each = t.each && name == "who" || n.per == Per::Each || n.det == "each" || n.det == "every";
                 let inner = if n.det == "each" && n.noun.is_empty() { n.of.as_deref().unwrap_or(n) } else { n };
                 if asks(inner) { return no("who is asked was not understood") }
+                // "each of them": of those among whom it was shared
+                let those = self.w.packs.iter().map(|p| p.into.clone()).filter(|k| self.b.person(&k.noun)).collect::<Vec<_>>();
+                let them = Np { noun: those.first().map(|k| k.noun.clone()).unwrap_or_default(), marks: those.first().map(|k| k.marks.clone()).unwrap_or_default(), det: "each".into(), known: true, ..Np::default() };
+                let inner = if each && c.wh != Wh::No && ["them", "they"].contains(&inner.pron.as_str()) && those.len() == 1 && self.w.packs.len() == 1 { &them } else { inner };
                 if each && name == "who" && matches!(inner.amt, Amt::No) && c.wh != Wh::No && inner.pron.is_empty() { return self.each_gets(inner, slots, pps, t) }
                 if each && !inner.pron.is_empty() || each && !inner.name.is_empty() { return no("each of whom was not understood") }
                 if each {
@@ -184,6 +191,8 @@ impl Reader<'_> {
                     Some((x, d)) if d == dim("len") && f.event == "use" && t.plain() && c.wh == Wh::No && c.modal.is_empty() => {
                         // "uses 6 litres for every 100 km"
                         let w = match slots.iter().find(|s| s.0 == "who") { Some((_, w)) => self.who(Some(w))?, None => vec![] };
+                        if let Per::Of(x) = p { self.hear(x) }
+                        self.hear(&n);
                         let q = self.qty(&n)?;
                         self.silent(pps, t)?;
                         self.w.kind = Some(q.kind.clone());
@@ -381,6 +390,17 @@ impl Reader<'_> {
             // Everybody has a rate of his own
             if rates.len() > 1 && did.len() == rates.len() && did.iter().all(|x| did.iter().filter(|y| *y == x).count() == 1) && rates.iter().all(|r| r.dims == rates[0].dims) { rates = vec![self.sum(&rates)?] }
         }
+        if let ([r], Some((w, long, every))) = (rates.as_slice(), self.w.duty.clone()) {
+            // "15 euros an hour, 6 hours a day. How much in 5 days?"
+            let d = match (&t.dur, &per) { (Some(d), None) => d.p.constant(), (None, Some(p)) => Some(p.clone()), _ => None };
+            let Some(d) = d.filter(|_| who.is_empty() || who == w) else { return open("for how long was not said") };
+            let times = &d / &every;
+            // A week has five working days, or seven
+            if !times.is_int() || every == int(1440) && times >= int(7) || r.dims != join(&q.v.dims, &dim("time"), -1) { return open("how many hours of work are in that time was not said") }
+            let v = r.mul(&Val::of(&long * &times, dim("time")));
+            self.w.note(format!("the question: how much for {} of work", self.number(&Val::of(&long * &times, dim("time")))));
+            return self.equal(&q.v, &v);
+        }
         if let [r] = rates.as_slice() {
             let v = match (&t.dur, per) { (Some(d), None) => r.mul(d), (None, Some(p)) => r.mul(&Val::of(p, dim("time"))),
                 // "She worked for 6 hours"
@@ -426,6 +446,13 @@ impl Reader<'_> {
         let per: Vec<Kind> = self.w.rates.iter().filter(|r| self.covers(&q.kind, &r.of) && r.val.dims == q.v.dims).map(|r| r.per.clone()).collect();
         let [k] = per.as_slice() else { return Ok(None) };
         if !mine(self, k) { return Ok(None) }
+        // What was bought counts, not what was there before
+        let k2 = k.clone();
+        let bought: Vec<Val> = self.w.flows.iter().filter(|f| !f.habit && self.close(&f.verb, &self.c.verb) && (who.is_empty() || f.who == who)).flat_map(|f| f.slots.iter().filter(|s| s.0 == "goods" && self.covers(&k2, &s.2) && s.1.dims.is_empty()).map(|s| s.1.clone())).collect();
+        if let (false, Some(r)) = (bought.is_empty(), self.rate_of(&q.kind, &k2, &q.v.dims)) {
+            self.w.note(format!("the question: {} in all the {}", show(&q.kind, true), show(&k2, true)));
+            return Ok(Some(self.sum(&bought)?.mul(&r)));
+        }
         let v = self.derived(None, &q.kind, &q.v.dims)?;
         if v.is_some() { self.w.note(format!("the question: {} for all the {}", show(&q.kind, true), show(k, true))) }
         Ok(v)

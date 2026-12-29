@@ -220,7 +220,7 @@ fn every_verb() {
 /// Every event that a verb names is one the reader knows
 #[test]
 fn every_frame() {
-    const KNOWN: &[&str] = &["have", "change_back", "crowd", "fill", "fit", "pay", "room", "tender"];
+    const KNOWN: &[&str] = &["have", "change_back", "crowd", "fill", "fit", "mix", "pay", "room", "stream", "tender"];
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/data/events");
     let files: Vec<String> = std::fs::read_dir(dir).unwrap().map(|f| std::fs::read_to_string(f.unwrap().path()).unwrap()).collect();
     for (v, e) in frames() { assert!(KNOWN.contains(&e.as_str()) || files.iter().any(|f| f.lines().any(|l| l == format!("event {e}"))), "{v}: {e}") }

@@ -109,8 +109,10 @@ impl Reader<'_> {
             if !own.is_empty() && v.len() != own.len() { return open("not all of these numbers were said") }
             return self.mean_row(v.into_iter().map(|v| (v, Kind::default(), vec!["row".into()])).collect());
         }
-        if !self.b.flag(&s.noun, "mean") { return no("which average is asked was not understood") }
         let v = self.all_of(&own, None, None);
+        // "What was his average score?"
+        let score = ["score", "result", "mark", "grade"].contains(&s.noun.as_str()) && v.iter().all(|x| x.1.marks.is_empty() && (x.1.noun == "point" || x.1.noun == s.noun));
+        if !self.b.flag(&s.noun, "mean") && !score { return no("which average is asked was not understood") }
         self.mean_row(v)
     }
     // ---------------------------------------------------------------- percent
@@ -227,7 +229,13 @@ impl Reader<'_> {
                 Some(v) => v,
                 None => {
                     for p in &places {
-                        let mix = p.of.as_deref().filter(|o| o.amt == Amt::No && !self.w.ratio.iter().any(|x| x.0.noun == o.noun));
+                        // "for 15 litres of yellow", when that is one of the parts
+                        if let Some(o) = p.of.as_deref().filter(|o| o.amt == Amt::No && matches!(p.amt, Amt::Unit(..))) {
+                            let part = self.kind(o)?;
+                            if part == k { return no("what this amount is of was not understood") }
+                            if self.w.ratio.iter().any(|x| x.0 == part) { let q = self.qty(p)?; self.there(&q)?; continue }
+                        }
+                        let mix = p.of.as_deref().filter(|o| o.amt == Amt::No && !self.w.ratio.iter().any(|x| x.0.noun == o.noun || x.0.marks.contains(&o.noun)));
                         let (Amt::Unit(..), Some(_)) = (&p.amt, mix) else { return no("what this amount is of was not understood") };
                         let q = self.qty(&Np { of: None, ..p.clone() })?;
                         let k = Kind { noun: "mixture".into(), marks: vec![] };

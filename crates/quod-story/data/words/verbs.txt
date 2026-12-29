@@ -505,3 +505,21 @@ lose | verb | move(who=subj, goods=obj, to!=to) | lost
 pop | verb | leave(goods=subj) |
 vanish | verb | leave(goods=subj) |
 chase away | verb | use(who=subj, goods=obj) |
+# What runs from a tap: so much in a minute
+flow | verb | stream(goods=subj, rate=at) |
+stream | verb | stream(goods=subj, rate=at) |
+run | verb | stream(goods=subj, rate=at) | ran run
+pour | verb | stream(goods=subj, rate=at) |
+drip | verb | stream(goods=subj, rate=at) |
+take part | verb | note(who=subj) | took taken
+pour | verb | pack(who=subj, goods=obj, into=into) |
+tip | verb | pack(who=subj, goods=obj, into=into) |
+# To bed in the evening, up in the morning
+go to bed | verb | start(what=subj) | went gone
+fall asleep | verb | start(what=subj) | fell fallen
+empty | verb | do(who=subj, goods=obj) |
+drain | verb | do(who=subj, goods=obj) |
+sell | verb | sold(who=subj, goods=obj, packs!=in/by) | sold
+pack | verb | sold(who=subj, goods=obj, packs!=in/by) | packed
+mix | verb | mix(who=subj, goods=obj, with!=with/and) |
+stir | verb | mix(who=subj, goods=obj, with!=with/into) |

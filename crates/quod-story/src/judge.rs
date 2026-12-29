@@ -114,7 +114,13 @@ fn text(w: &World, a: &Ask, r: &Rat) -> Option<String> {
             let u = a.unit.as_ref().or(small).or(way).or(seen);
             let n = say::amount(r, &a.val.dims, u, &w.money);
             let k = Kind { noun: a.noun.clone(), marks: vec![] };
-            if a.val.dims.is_empty() && !a.noun.is_empty() { format!("{n} {}", crate::refer::show(&k, !r.is_one())) } else { n }
+            // "7 cakes", though cake can also be weighed
+            let name = |k: &Kind| if r.is_one() { k.noun.clone() } else { crate::refer::many_of(&k.noun) };
+            let n = if a.val.dims.is_empty() && !a.noun.is_empty() { format!("{n} {}", name(&k)) } else { n };
+            // "4 nuts each, 5 nuts left over"
+            let is = |v: &Val| w.eqs.iter().any(|e| { let x = e.p.vars(); x.len() == 2 && [&a.val, v].iter().all(|y| y.p.vars().len() == 1 && x.contains(&y.p.vars()[0])) });
+            let twin = w.asks.iter().filter(|x| x.noun == a.noun && x.val.dims == a.val.dims).count() > 1;
+            if !twin { n } else if w.packs.iter().any(|p| is(&p.rest)) { format!("{n} left over") } else if w.packs.iter().any(|p| is(&p.per)) { format!("{n} each") } else { n }
         }
     })
 }

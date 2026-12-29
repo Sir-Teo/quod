@@ -98,7 +98,9 @@ pub struct Rate { pub of: Kind, pub per: Kind, pub val: Val, pub who: Option<usi
 pub struct Part { pub set: Kind, pub all: Val, pub what: String, pub val: Val }
 /// Something that begins, lasts and ends
 #[derive(Clone, Debug, PartialEq)]
-pub struct Span { pub noun: String, pub start: Option<Val>, pub end: Option<Val>, pub dur: Option<Val>, pub sure: bool, pub at: Vec<Rat> }
+pub struct Span { pub noun: String, pub start: Option<Val>, pub end: Option<Val>, pub dur: Option<Val>, pub sure: bool, pub at: Vec<Rat>,
+    /// "should arrive at 14:12": and then it is late
+    pub plan: bool }
 /// So many things in so many boxes, so many in each, and what is left over
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pack { pub of: Kind, pub into: Kind, pub total: Val, pub count: Val, pub per: Val, pub rest: Val, pub count_known: bool, pub per_known: bool, pub up: bool, pub rest_asked: bool,
@@ -155,6 +157,12 @@ pub struct World {
     pub ratio: Vec<(Kind, Rat)>,
     /// Later or earlier than the time the story is told
     /// Something is old, so that "new" tells two things apart
+    /// "He works 6 hours a day": who, how long, in what time
+    pub duty: Option<(Vec<usize>, Rat, Rat)>,
+    /// "was born in 2009"
+    pub born: Vec<(usize, Rat)>,
+    /// What was mixed
+    pub blend: Vec<Val>,
     pub aged: bool,
     /// "She shares them with 3 friends"
     pub shared_with: bool,

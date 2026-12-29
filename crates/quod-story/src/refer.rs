@@ -151,11 +151,20 @@ impl<'a> Reader<'a> {
             // "Joe weighs 34 kg, his dog weighs 16 kg": all of whom something was told
             if groups.is_empty() {
                 let all: Vec<usize> = (0..self.w.ents.len()).filter(|e| self.w.lines.iter().any(|l| matches!(&l.key, Key::Attr { of, .. } | Key::Stock { who: Some(of), .. } if of == e))).collect();
-                if all.len() > 1 && all.iter().all(|e| !self.w.ents[*e].many) && all.iter().any(|e| self.w.ents[*e].person) { return Ok(all) }
+                // An apple and a pear: they are the two that were measured
+                let things = single.is_empty() && all.iter().all(|e| self.w.lines.iter().any(|l| matches!(&l.key, Key::Attr { of, .. } if of == e)));
+                if all.len() > 1 && all.iter().all(|e| !self.w.ents[*e].many) && (things || all.iter().any(|e| self.w.ents[*e].person)) { return Ok(all) }
             }
+            // "A family drives 480 km. What is their average speed?"
+            let set: Vec<usize> = (0..self.w.ents.len()).filter(|e| !self.w.ents[*e].noun.is_empty() && self.b.flag(&self.w.ents[*e].noun, "group")).collect();
+            if groups.is_empty() && single.is_empty() && set.len() == 1 { return Ok(set) }
+            let two: Vec<usize> = (0..self.w.ents.len()).filter(|e| self.w.ents[*e].marks == ["one"] || self.w.ents[*e].marks == ["other"]).collect();
+            if two.len() == 2 && groups.is_empty() && single.is_empty() { return Ok(two) }
             if groups.len() == 1 { return if self.pick(2) == 0 { Ok(groups) } else if single.len() > 1 { Ok(single) } else { no("who they are is open") } }
             return no("who \"they\" are is open");
         }
+        // "the two classes": all that were named one by one
+        if let Some(v) = self.all_named(n) { if let Amt::Num(x) = &n.amt { self.w.heard.push(x.clone()) } return Ok(v) }
         // "A family of 5", "the 6 volunteers": the number says how many they are
         let people = |r: &Self, n: &Np| n.pron.is_empty() && n.name.is_empty() && n.per == Per::No && n.more == 0 && !n.other && n.size.is_none() && n.rel.is_empty() && n.post.is_empty() && (r.b.person(&n.noun) || r.b.flag(&n.noun, "group"));
         if let (true, Some(o), Amt::No) = (people(self, n), &n.of, &n.amt) {
@@ -173,9 +182,33 @@ impl<'a> Reader<'a> {
             self.w.ents[e].many = true;
             return Ok(vec![e]);
         }
+        // "One box weighs 5 kg, the other 7 kg": two boxes
+        let single = |r: &Self| r.b.known_noun(&n.noun) && !n.many || n.noun == "one" || n.noun.is_empty();
+        let first = (matches!(&n.amt, Amt::Num(x) if x.is_one()) && n.det.is_empty() || n.noun == "one" && n.amt == Amt::No && n.det.is_empty()) && !n.other;
+        let second = n.other && n.amt == Amt::No && n.det == "the";
+        if n.more == 0 && n.pron.is_empty() && n.name.is_empty() && n.own.is_none() && n.marks.is_empty() && n.nth.is_none() && n.size.is_none() && (first || second) && single(self) && self.c.wh == crate::grammar::Wh::No {
+            let last = self.w.ents.iter().rev().find(|e| e.marks.iter().any(|m| m == "one" || m == "other")).map(|e| e.noun.clone());
+            let noun = if n.noun.is_empty() || n.noun == "one" { last.or(n.of.as_ref().map(|o| o.noun.clone()).filter(|x| !x.is_empty())).or(self.w.kind.as_ref().map(|k| k.noun.clone())).unwrap_or_default() } else { n.noun.clone() };
+            if noun.is_empty() || noun == "money" { return no("one of what?") }
+            let mark = if first { "one" } else { "other" };
+            if self.w.ents.iter().any(|e| e.noun == noun && e.marks == ["one"]) && self.w.ents.iter().any(|e| e.noun == noun && e.marks == ["other"]) || second && self.w.ents.iter().any(|e| e.noun == noun && e.marks == ["one"]) || first && !self.w.ents.iter().any(|e| e.noun == noun && !e.many) {
+                if first { self.w.heard.push(int(1)) }
+                return Ok(vec![self.sort(&Kind { noun, marks: vec![mark.into()] })]);
+            }
+        }
         // No number may get lost: "6 of them" or "the box of 12" is more than somebody or something
         if crate::clause::number_in(&Np { size: None, ..n.clone() }) { return no("what the number with this person or thing means was not understood") }
         Ok(vec![self.ent(n)?])
+    }
+    /// "The two classes", when just two were told of, each by itself
+    pub fn all_named(&self, n: &Np) -> Option<Vec<usize>> {
+        let two = int(2);
+        let n2 = if n.det == "both" && n.amt == Amt::No { Np { det: "the".into(), amt: Amt::Num(two), ..n.clone() } } else { n.clone() };
+        let n = &n2;
+        let (Amt::Num(x), "the", true) = (&n.amt, n.det.as_str(), n.more == 0 && !n.other && n.of.is_none() && n.own.is_none() && n.post.is_empty() && n.rel.is_empty() && !n.noun.is_empty()) else { return None };
+        let marks = self.marks(n);
+        let all: Vec<usize> = (0..self.w.ents.len()).filter(|e| { let e = &self.w.ents[*e]; !e.many && self.b.is_a(&e.noun, &n.noun) && marks.iter().all(|m| e.marks.contains(m)) }).collect();
+        (all.len() > 1 && int(all.len() as i64) == *x).then_some(all)
     }
     /// One thing, and no number with it
     pub fn thing(&mut self, n: &Np) -> R<usize> {
@@ -247,6 +280,8 @@ impl<'a> Reader<'a> {
         let noun = if n.noun == "one" || n.noun.is_empty() { self.w.kind.clone().map(|k| k.noun).or(self.w.ents.iter().rev().find(|e| !e.person).map(|e| e.noun.clone())).unwrap_or_default() } else { n.noun.clone() };
         let person_like = self.b.person(&noun) || self.b.flag(&noun, "group");
         let mut marks = self.marks(n);
+        // "The first tower", "the second tower"
+        if let Some(k) = n.nth { if !self.b.flag(&noun, "when") { if let Some(w) = ["first", "second", "third", "fourth", "fifth"].get((k - 1) as usize) { marks.push((*w).into()); marks.sort() } } }
         // A bag of rice is no bag of flour
         if let Some(o) = &n.of { if !person_like && !o.noun.is_empty() && o.amt == Amt::No && o.pron.is_empty() && o.name.is_empty() { marks.push(format!("of {}", many_or(self.b, &o.noun, o.many))) } }
         let many = n.many && n.det != "each";
@@ -255,7 +290,10 @@ impl<'a> Reader<'a> {
             !e.noun.is_empty() && self.b.is_a(&e.noun, &noun) && marks.iter().all(|m| e.marks.contains(m)) && (owner.is_none() || e.owner == owner || e.owner.is_none() && n.own.as_ref().is_some_and(|o| !o.pron.is_empty()) && !self.b.person(&noun)) && (e.many == many || !e.person)
         }).collect();
         let known = ["the", "this", "that", "each", "these", "those", "every"].contains(&n.det.as_str()) || n.det.is_empty() || !self.b.person(&noun) && n.det == "a";
-        if known && !fits.is_empty() && n.nth.is_none() {
+        if known && !fits.is_empty() && (n.nth.is_none() || marks.iter().any(|m| ["first", "second", "third", "fourth", "fifth"].contains(&m.as_str()))) {
+            // Whose it is comes first: "our street" is not "the next street"
+            let own: Vec<usize> = fits.iter().copied().filter(|i| owner.is_some() && self.w.ents[*i].owner == owner).collect();
+            let fits = if own.is_empty() { fits } else { own };
             // The same marks come before more marks
             let exact: Vec<usize> = fits.iter().copied().filter(|i| self.w.ents[*i].marks == marks).collect();
             let fits = if exact.is_empty() { fits } else { exact };
@@ -625,11 +663,14 @@ impl<'a> Reader<'a> {
         let mut v: Vec<Dims> = vec![];
         for x in self.w.last.iter() { if self.covers(k, &x.1) { v.push(x.0.dims.clone()) } }
         for l in &self.w.lines { if let Key::Stock { kind, .. } = &l.key { if self.covers(k, kind) { v.push(l.lv[0].dims.clone()) } } }
-        for f in &self.w.flows { for s in &f.slots { if self.covers(k, &s.2) && !f.habit { v.push(s.1.dims.clone()) } if f.habit && self.covers(k, &s.2) { v.push(crate::words::join(&s.1.dims, &dim("time"), 1)) } } }
+        for f in &self.w.flows { for s in &f.slots { if self.covers(k, &s.2) && !f.habit { v.push(s.1.dims.clone()) } if f.habit && self.covers(k, &s.2) { v.push(crate::words::join(&s.1.dims, &dim(if ["use"].contains(&f.event.as_str()) && s.1.dims.iter().any(|d| *d.0 == *"len" && *d.1 < 0) { "len" } else { "time" }), 1)) } } }
         for r in &self.w.rates { if self.covers(k, &r.of) { v.push(r.val.dims.clone()) } }
         for x in &self.w.wants { if self.covers(k, &x.1) { v.push(x.2.dims.clone()) } }
+        for x in &self.w.packs { if self.covers(k, &x.of) { v.push(x.total.dims.clone()) } }
         v.dedup();
         if k.noun == "money" { return Ok(dim("money")) }
+        // "The tank holds 90 litres", and nobody said of what
+        if v.is_empty() && self.b.flag(&k.noun, "mass") { let bare: Vec<Dims> = self.w.lines.iter().filter(|l| matches!(&l.key, Key::Stock { kind, .. } if kind.noun.is_empty())).map(|l| l.lv[0].dims.clone()).collect(); if let [d] = bare.as_slice() { return Ok(d.clone()) } }
         match v.as_slice() { [] if self.b.flag(&k.noun, "mass") => open(format!("no amount of {} was told", k.noun)), [] => Ok(Dims::new()), [d] => Ok(d.clone()), _ => { let d = v[0].clone(); if v.iter().all(|x| *x == d) { Ok(d) } else { no("this is measured in two ways") } } }
     }
 }

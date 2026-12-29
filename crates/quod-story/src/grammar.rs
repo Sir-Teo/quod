@@ -231,6 +231,9 @@ impl<'a> Grammar<'a> {
         if let Some(n) = self.num(i) { put(n, i + 1) }
         if self.is(i, "a an") { put(int(1), i + 1) }
         if self.w(i) == "half" && self.is(i + 1, "a an") { put(Rat::frac(1, 2), i + 2) }
+        // "a quarter of an hour", "three quarters of an hour"
+        if self.is(i, "a one") && self.w(i + 1) == "quarter" && self.w(i + 2) == "of" && self.is(i + 3, "a an") { put(Rat::frac(1, 4), i + 4) }
+        if self.is(i, "three") && self.w(i + 1) == "quarters" && self.w(i + 2) == "of" && self.is(i + 3, "a an") { put(Rat::frac(3, 4), i + 4) }
         if self.w(i) == "half" { put(Rat::frac(1, 2), i + 1) }
         // 2 hours (and) 30 minutes, 5 euros 20 cents
         for (x, k) in r.clone() {
@@ -255,6 +258,13 @@ impl<'a> Grammar<'a> {
                 n.noun = t.w.clone();
                 r.push((n, i + 2));
             }
+        }
+        // "Pipe A", "tap B": one of several with the same name
+        if title.is_none() && self.b.known_noun(&t.w) && self.t.get(i + 1).is_some_and(|n| n.cap && n.raw.len() == 1 && !n.first && !self.t.get(i + 2).is_some_and(|x| x.cap)) {
+            let noun = t.w.clone();
+            let mut n = np(i + 2, format!("{} {}", noun, self.t[i + 1].raw));
+            n.noun = noun;
+            r.push((n, i + 2));
         }
         if self.b.is(&t.w, "name") {
             // Mum, Grandpa, Ann
@@ -694,7 +704,7 @@ impl<'a> Grammar<'a> {
     fn past(&self, i: usize) -> usize {
         // "has already sold": words between the parts of a verb
         let mut j = i;
-        while self.adv(j).first().is_some_and(|a| a.1 == j + 1 && self.b.sense(&a.0, "adv").is_some_and(|s| s.has("mid"))) { j += 1 }
+        while self.adv(j).first().is_some_and(|a| a.1 == j + 1 && (a.0 == "together" || self.b.sense(&a.0, "adv").is_some_and(|s| s.has("mid")))) { j += 1 }
         j
     }
     /// The verb itself in one of these forms
@@ -704,7 +714,7 @@ impl<'a> Grammar<'a> {
         c.advs.extend(self.t[i..i2].iter().map(|t| t.w.clone()));
         let i = i2;
         let mut by: Vec<(String, Vec<usize>, Form, usize)> = vec![];
-        for n in [2, 1] {
+        for n in [3, 2, 1] {
             if i + n > self.t.len() || self.t[i..i + n].iter().any(|t| t.mark()) { continue }
             let s = self.t[i..i + n].iter().map(|t| t.w.as_str()).collect::<Vec<_>>().join(" ");
             for (k, f) in self.b.verb(&s) {
@@ -882,6 +892,12 @@ impl<'a> Grammar<'a> {
         for (c, j) in self.lead(i) {
             for (s, e) in self.subject(j) {
                 if self.is(i, "me him us them") || s.amt == Amt::Ask || s.det == "which" { continue }
+                let (mut s, mut c) = (s, c.clone());
+                if s.noun.is_empty() && s.of.is_none() && s.pron.is_empty() && s.name.is_empty() && s.more == 0 && (matches!(s.amt, Amt::Part(_)) || matches!(&s.amt, Amt::Num(x) if x.is_int())) {
+                    // The set stands in front: of it, or in the group that it makes
+                    let set = c.pps.iter().position(|p| p.prep == "of" && matches!(p.np.amt, Amt::Num(_)) && !p.np.noun.is_empty() || p.prep == "in" && p.np.amt == Amt::No && p.np.of.as_ref().is_some_and(|o| matches!(o.amt, Amt::Num(_)) && !o.noun.is_empty()));
+                    if let Some(k) = set { let p = c.pps.remove(k); s.of = Some(if p.prep == "of" { Box::new(p.np) } else { p.np.of.unwrap() }) }
+                }
                 for x in self.vp(e, Clause { subj: Some(s.clone()), ..c.clone() }) { r.push(x) }
                 // "A recipe for 4 people needs"
                 if self.w(e) == "for" && s.det == "a" && !s.noun.is_empty() { for (p, e) in self.pp(e) { if matches!(p.np.amt, Amt::Num(_)) && self.b.person(&p.np.noun) {
@@ -992,6 +1008,8 @@ impl<'a> Grammar<'a> {
                     v.insert(n, c)
                 } else { v.push(c) }
                 order(&mut v);
+                // "After giving 7 to his sister, Omar has 16": it is Omar who gives
+                if let [.., a, b] = v.as_mut_slice() { if has("after before", &a.link) && a.subj.is_none() && !a.passive && b.link.is_empty() && b.wh == Wh::No && b.subj.as_ref().is_some_and(|s| !s.name.is_empty() || !s.pron.is_empty() && s.pron != "there") { a.subj = b.subj.clone() } }
                 open.push((v, e, String::new()));
             }
         }
@@ -1046,7 +1064,11 @@ impl<'a> Grammar<'a> {
                     // "Ann buys 3 mugs and a plate for 4 euros": the plate buys nothing
                     let person = |s: &Np| !s.name.is_empty() || !s.pron.is_empty() || self.b.person(&s.noun) || !s.and.is_empty();
                     if l.subj.as_ref().is_some_and(person) && !person(&s) && l.verb != "be" && l.verb != "have" { continue }
-                    for (x, e) in self.args(Clause { subj: Some(s.clone()), ..same.clone() }, e, 0) { let x = alike(x); if x.objs.len() + usize::from(x.adj.is_some()) == 1 || !l.pps.is_empty() && x.pps.len() == 1 { r.push((x, e)) } }
+                    for (x, e) in self.args(Clause { subj: Some(s.clone()), ..same.clone() }, e, 0) {
+                        let mut x = alike(x);
+                        // "pipe B in 6 hours": it fills the same pool
+                        if let ([], None, [o], [p]) = (x.objs.as_slice(), &x.adj, l.objs.as_slice(), x.pps.as_slice()) { if o.amt == Amt::No && !o.noun.is_empty() && o.of.is_none() && !o.many && l.pps.iter().any(|q| q.prep == p.prep) { x.objs = vec![o.clone()] } }
+                        if x.objs.len() + usize::from(x.adj.is_some()) == 1 || !l.pps.is_empty() && x.pps.len() == 1 { r.push((x, e)) } }
                 }
             }
         }

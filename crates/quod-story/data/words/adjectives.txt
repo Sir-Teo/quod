@@ -8,7 +8,7 @@ narrow | adj | of width, less
 deep | adj | of depth
 thick | adj | of thickness
 old | adj | of age, aged
-second-hand, used | adj | state, aged
+second-hand | adj | state, aged
 new | adj | plain, unaged
 different, unequal, various, uneven | adj | plain, uneven
 young | adj | of age, less
@@ -59,3 +59,5 @@ duration | quantity | time
 ready, done, finished, over, complete | adj | state, end
 steady, constant, combined, straight | adj | plain
 born | adj | state, birth
+late, early | adj | state
+such | adj | plain

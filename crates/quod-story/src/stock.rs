@@ -8,6 +8,11 @@ use crate::words::{dim, join, Dims};
 use crate::world::*;
 use quod_num::Rat;
 
+/// "in 2021"
+fn year(n: &Np) -> Option<Rat> {
+    match &n.amt { Amt::Num(x) if x.is_int() && *x >= int(1000) && *x < int(2200) && n.noun.is_empty() && n.of.is_none() && n.more == 0 && n.per == Per::No && n.det.is_empty() => Some(x.clone()), _ => None }
+}
+fn what_of(o: &Option<String>) -> &str { o.as_deref().unwrap_or_default() }
 impl Reader<'_> {
     pub fn change(&mut self, l: usize, by: &Val, up: bool, t: &When) -> R<()> {
         let size = !matches!(self.w.lines[l].key, Key::Stock { .. });
@@ -160,6 +165,25 @@ impl Reader<'_> {
         }
         let one = who.first().copied();
         let mut line = self.stock(one, &q.kind, &d)?;
+        // "How many litres of the drink are there", after syrup and water were mixed
+        if let (None, true, [a, b], true) = (line, ask && !t.left && !t.first, self.w.blend.clone().as_slice(), ["mix", "mixture", "drink", "juice", "paint", "liquid", "drinks", "squash", "cocktail", "solution", "dough", "punch"].contains(&q.kind.noun.as_str())) {
+            if a.dims != d || self.w.ratio.iter().any(|r| r.0.noun == q.kind.noun) { return no("how much there is of the mixture was not understood") }
+            let s = self.sum(&[a.clone(), b.clone()])?;
+            self.w.note("the question: all that was mixed".into());
+            return self.equal(&q.v, &s);
+        }
+        // Water in a tank of which only its size was told
+        if let (None, true, Some(w), true) = (line, ask, one, self.b.flag(&q.kind.noun, "mass") && !d.is_empty()) { line = self.stocks(Some(&[w]), &Kind::default(), Some(&d)).into_iter().find(|i| matches!(&self.w.lines[*i].key, Key::Stock { kind, .. } if kind.noun.is_empty())) }
+        // "They sit in groups of 4. How many groups are there?"
+        if let (None, true, Some(p)) = (line, ask && !t.left && !t.first, self.w.packs.iter().find(|p| self.covers(&q.kind, &p.into) && d.is_empty() && !p.count_known).cloned()) {
+            self.w.note(format!("the question: the number of {}", show(&q.kind, true)));
+            return self.equal(&q.v, &p.count);
+        }
+        // "There were 32 eggs in the kitchen. Now there are only 19": the same eggs
+        if line.is_none() && !ask && one.is_none() && (t.now || t.left || t.then || self.c.advs.iter().any(|a| a == "only")) {
+            let all = self.stocks(None, &q.kind, Some(&d));
+            if let [i] = all.as_slice() { if matches!(&self.w.lines[*i].key, Key::Stock { who: Some(h), kind } if *kind == q.kind && !self.w.ents[*h].person) { line = Some(*i) } }
+        }
         if line.is_none() && ask {
             if let Some(v) = self.derived(one, &q.kind, &d)? { self.w.note(format!("the question: how many {} there are", show(&q.kind, true))); return self.equal(&q.v, &v) }
             // Nobody named: the stock that is there. A place named only in the question: the same
@@ -247,7 +271,8 @@ impl Reader<'_> {
             self.w.lines[i].told[0] = true;
             return self.equal(&v, &q.v);
         }
-        if t.first || past && !before && !t.then && !t.now && !t.left && changed {
+        // "Every child gets 3 balloons. There are 14 children": nobody came or went
+        if t.first || !changed && moves == 1 && self.w.lines[i].told == [false] && !t.then && !t.now && !t.left || past && !before && !t.then && !t.now && !t.left && changed {
             let v = self.level(i, true);
             self.w.note(format!("{name} at first: {}", self.number(&q.v)));
             self.w.lines[i].told[0] = true;
@@ -257,7 +282,7 @@ impl Reader<'_> {
         self.w.lines[i].past = past;
         self.w.lines[i].stands = t.now || t.left;
         self.w.note(format!("{name} then: {}", self.number(&q.v)));
-        if last_told && (before != past || t.now || t.then) {
+        if last_told && (before != past || t.now || t.then || t.left) {
             // Something happened in between that was not told
             let l = &mut self.w.lines[i];
             l.lv.push(q.v);
@@ -380,7 +405,7 @@ impl Reader<'_> {
             if c.not || !t.plain() || !pps.is_empty() || !self.w.spans.is_empty() { return no("what this says about the time was not understood") }
             let v = self.told_var("the time now", &Val::of(int(m), dim("clock")))?;
             self.w.note(format!("now it is {}", crate::say::clock(m, true)));
-            self.w.spans.push(Span { noun: "until".into(), start: Some(v), end: None, dur: None, sure, at: vec![int(m)] });
+            self.w.spans.push(Span { noun: "until".into(), start: Some(v), end: None, dur: None, sure, at: vec![int(m)], plan: false });
             return Ok(());
         } }
         // "How long is it until 4 pm"
@@ -405,7 +430,9 @@ impl Reader<'_> {
         if c.wh == Wh::When || c.to.is_some() || t.per.is_some() { return no("what is asked about the time was not understood") }
         if c.wh == Wh::Which { return self.which(pps, t) }
         if let Some(a) = &c.adj { if !c.objs.is_empty() { return no("what this says was not understood") } return self.sized(a, pps, t) }
-        let Some(s) = c.subj.clone() else { return no("who or what this is about was not said") };
+        let Some(mut s) = c.subj.clone() else { return no("who or what this is about was not said") };
+        // "Only 9 were left": of what the talk is about
+        if t.left && c.objs.is_empty() && matches!(s.amt, Amt::Num(_)) && s.noun.is_empty() && s.of.is_none() && s.more == 0 { if let Some(k) = &self.w.kind { s.noun = k.noun.clone(); s.marks = k.marks.clone() } }
         if s.pron == "there" {
             if c.objs.len() != 1 || c.not { return no("what is there was not understood") }
             let o = c.objs[0].clone();
@@ -421,8 +448,15 @@ impl Reader<'_> {
             // "How many children are on the bus", "5 books are on the shelf"
             if matches!(s.amt, Amt::Num(_) | Amt::Ask | Amt::Some | Amt::Unit(..) | Amt::AskUnit(_)) {
                 if c.modal == "must" { return no("what has to be was not understood") }
+                if let (true, Some(d), Some(u)) = (asks(&s) && t.per.is_none() && s.more == 0, t.dur.clone(), self.b.unit(&s.noun).first().cloned()) { if u.dims == d.dims {
+                    self.silent(pps, t)?;
+                    self.w.note(format!("the question: how many {} make {}", many_of(&s.noun), self.number(&d)));
+                    self.ask(d, Some(u), Form::Number, "");
+                    return Ok(());
+                } }
                 if s.per != Per::No || t.dur.is_some() || !t.clock.is_empty() { return no("what this says was not understood") }
                 let place = Self::take(pps, "in on at inside");
+                if let Some(w) = place.as_ref().filter(|_| t.joint && asks(&s) && s.more == 0).and_then(|p| self.all_named(p)) { let q = self.qty(&s)?; self.hear(place.as_ref().unwrap()); self.silent(pps, t)?; return self.tell(&w, q, t, true) }
                 if let Some(p) = &place { if p.det == "each" || p.det == "every" || p.amt != Amt::No || p.det == "a" && asks(&s) { return self.in_each(Some(&s), p, pps, t) } }
                 if place.is_none() && !t.left && !asks(&s) { return no("what this says about them was not understood") }
                 return self.exist(place, s, pps, t);
@@ -458,6 +492,7 @@ impl Reader<'_> {
         }
         let n = self.qty(p)?;
         if ask {
+            self.w.note(format!("the question: how many {} are in {}", show(&q.kind, true), self.much(&n.v, &n.kind)));
             return match self.rate_of(&q.kind, &n.kind, &q.v.dims) { Some(r) => self.equal(&q.v, &r.mul(&n.v)), None => open(format!("how many {} are in one {} was not said", show(&q.kind, true), show(&n.kind, false))) };
         }
         // "45 chairs in 5 equal rows"
@@ -508,7 +543,19 @@ impl Reader<'_> {
         let place = place.map(|p| Np { rel: vec![], ..p });
         let who = match &place { Some(p) => { let [e] = self.ents(p)?[..] else { return no("where this is was not understood") }; self.topic(e); vec![e] } None => vec![] };
         if ask && o.more != 0 {
-            let Some(n) = Self::take(pps, "than").or(o.than.as_deref().cloned()) else { return no("more than what?") };
+            let Some(n) = Self::take(pps, "than").or(o.than.as_deref().cloned()) else {
+                // "How many more houses are in our street": than in the other one that was told
+                let k = self.kind(&o)?;
+                let all = self.stocks(None, &k, Some(&Dims::new()));
+                let (here, there): (Vec<usize>, Vec<usize>) = all.iter().partition(|i| matches!(&self.w.lines[**i].key, Key::Stock { who: Some(h), .. } if who.contains(h)));
+                let ([x], [y], [_], Amt::Ask) = (here.as_slice(), there.as_slice(), who.as_slice(), &o.amt) else { return no("more than what?") };
+                if !matches!(&self.w.lines[*y].key, Key::Stock { who: Some(_), .. }) { return no("more than what?") }
+                self.silent(pps, t)?;
+                let v = self.plus(&self.level(*x, false), &self.level(*y, false), -1)?.times(&int(o.more.into()));
+                self.w.note(format!("the question: how many {} {} than {}", if o.more > 0 { "more" } else { "fewer" }, self.line_name(*x), self.line_name(*y)));
+                self.ask(v, None, Form::Number, &k.noun);
+                return Ok(());
+            };
             self.silent(pps, t)?;
             let (ka, kb) = (self.kind(&o)?, self.kind(&n)?);
             let (x, y) = (self.stocks(None, &ka, Some(&Dims::new())), self.stocks(None, &kb, Some(&Dims::new())));
@@ -648,6 +695,11 @@ impl Reader<'_> {
     /// "Tim is 9", "13 of the pupils are boys", "what is the price of a lamp"
     fn is_a(&mut self, s: Np, o: Np, pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
         let c = self.c;
+        // "The tax is 20 percent"
+        if let (true, Amt::Part(_), Wh::No) = ((self.b.flag(&s.noun, "extra") || self.b.flag(&s.noun, "cut")) && s.amt == Amt::No && s.of.is_none() && s.own.is_none() && !c.not && t.plain(), &o.amt, c.wh) { if o.noun.is_empty() && o.of.is_none() && o.more == 0 {
+            self.silent(pps, t)?;
+            return self.on_top(&Np { amt: o.amt.clone(), post: vec![], ..s });
+        } }
         // The asked side comes last
         let (s, o) = if (bare(&s) || matches!(s.amt, Amt::AskPart(_) | Amt::AskUnit(_))) && !bare(&o) && s.of.is_none() && o.amt == Amt::No && !o.many { (o, s) } else { (s, o) };
         if matches!(o.amt, Amt::Part(_)) && o.of.is_none() && !o.noun.is_empty() { return if self.b.flag(&o.noun, "cut") { self.cheaper(Some(&s), &o, false, pps, t) } else { self.made_of(&s, &o, pps, t) } }
@@ -865,6 +917,49 @@ impl Reader<'_> {
         let of = sense.as_ref().and_then(|s| s.get("of").map(String::from));
         let less = sense.as_ref().is_some_and(|s| s.has("less"));
         if t.dur.is_some() || !t.clock.is_empty() { return no("a time has no place here") }
+        if let ("late" | "early", Amt::Unit(x, u), Deg::Plain) = (a.word.as_str(), &a.by, a.deg) { if u.dims == dim("time") {
+            // "should arrive at 14:12, but it is 35 minutes late"
+            let [sp] = self.w.spans.as_slice() else { return no("what is late was not understood") };
+            if c.wh != Wh::No || c.not || !t.plain() || !c.modal.is_empty() || !sp.plan || s.pron != "it" && s.noun != sp.noun || sp.start.is_some() == sp.end.is_some() { return no("what is late was not understood") }
+            self.silent(pps, t)?;
+            let d = self.told_var("how late it is", &Val::of(x * &u.size, dim("time")))?;
+            let old = self.w.spans[0].start.clone().or(self.w.spans[0].end.clone()).unwrap();
+            let v = self.plus(&Val { dims: dim("time"), p: old.p }, &d, if a.word == "late" { 1 } else { -1 })?;
+            let v = Some(Val { dims: dim("clock"), p: v.p });
+            self.w.note(format!("{} {} than it should be", self.number(&d), if a.word == "late" { "later" } else { "earlier" }));
+            let s = &mut self.w.spans[0];
+            if s.start.is_some() { s.start = v } else { s.end = v }
+            s.plan = false;
+            return Ok(());
+        } }
+        // "How long was it?", after "the concert lasted from 8 until 10"
+        if s.pron == "it" && what_of(&of) == "length" && a.deg == Deg::Plain && matches!(a.by, Amt::Ask | Amt::AskUnit(_)) && self.w.spans.len() == 1 && self.w.lines.is_empty() {
+            return self.lasts_verb(Some(s), Some(Np { amt: a.by.clone(), known: true, ..Np::default() }), pps, t);
+        }
+        // "How old was she in 2021?"
+        if let (Some("age"), Some(i), Amt::Ask, Wh::Amount) = (of.as_deref(), pps.iter().position(|p| p.prep == "in" && year(&p.np).is_some()), &a.by, c.wh) {
+            let y = year(&pps.remove(i).np).unwrap();
+            let [e] = self.who(Some(&s))?[..] else { return no("whose age is asked was not understood") };
+            self.silent(pps, t)?;
+            let Some((_, b)) = self.w.born.iter().find(|b| b.0 == e).cloned() else { return open("when that was was not said") };
+            if a.deg != Deg::Plain || !t.plain() || self.w.shift.is_some() || y < b { return no("which moment is asked was not understood") }
+            self.w.heard.push(y.clone());
+            let b = self.told_var("the year of birth", &Val::of(b, dim("year")))?;
+            let v = self.plus(&Val::of(y, dim("year")), &b, -1)?;
+            self.w.note(format!("the question: the age of {} in that year, once the birthday has been", self.call(e)));
+            self.ask(v, None, Form::Age, "");
+            return Ok(());
+        }
+        if a.word == "born" && a.deg == Deg::Plain && a.by == Amt::No && c.wh == Wh::No && !c.not { if let Some(i) = pps.iter().position(|p| p.prep == "in" && year(&p.np).is_some()) {
+            let y = year(&pps.remove(i).np).unwrap();
+            let [e] = self.who(Some(&s))?[..] else { return no("who was born was not understood") };
+            if !self.w.ents[e].person || !t.plain() || self.w.shift.is_some() || self.w.born.iter().any(|b| b.0 == e) { return no("when that was was not understood") }
+            self.silent(pps, t)?;
+            self.w.heard.push(y.clone());
+            self.w.note(format!("{} was born in {y}", self.call(e)));
+            self.w.born.push((e, y));
+            return Ok(());
+        } }
         if a.word == "full" && a.deg == Deg::Plain && !number_in(&s) && !t.joint { return self.how_full(&s, a, pps, t) }
         if a.deg == Deg::Plain && a.by == Amt::No && a.times.is_none() {
             // Broken, free, red: a part of the set
@@ -883,6 +978,8 @@ impl Reader<'_> {
             let by = Np { amt: a.by.clone(), known: true, ..Np::default() };
             return if a.deg == Deg::Plain { self.lasts_verb(Some(s), Some(by), pps, t) } else { no("which lasts longer was not understood") };
         }
+        let by = pps.iter().position(|p| p.prep == "by" && (asks(&p.np) || matches!(p.np.amt, Amt::AskUnit(_) | Amt::Unit(..))) && a.deg == Deg::More && a.by == Amt::No && a.times.is_none());
+        let a = &match by { Some(i) => Adj { by: pps.remove(i).np.amt, ..a.clone() }, None => a.clone() };
         let other = a.than.as_deref().cloned().or_else(|| Self::take(pps, "than"));
         if t.now && self.w.shift.is_some() { return no("two times in one sentence were not understood") }
         if what == "price" { self.silent(pps, t)?; return self.price_compared(&s, a, other, less) }

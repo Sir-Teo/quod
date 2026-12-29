@@ -62,3 +62,6 @@ cookie, pie, movie, smoothie, brownie, scarf/scarves, die/dice, thief/thieves, w
 present, seed, sweet, t-shirt, sweatshirt, weed, bead, bed, shed, reed | noun | thing
 robot, card, sticker, stamp, ticket, token, badge, medal, button, string, cable, plank, board, brick, tile, stone, rock, shell, stick, bush, bulb, plant, candle, battery/batteries, torch, clock, mirror, picture, painting, poster, book, notebook, magazine, newspaper, comic, letter, envelope, parcel, postcard, poem, song, pen, pencil, crayon, marker, eraser, ruler, folder, pin, needle, nail, screw, bolt, hammer, spade, shirt, skirt, sweater, jacket, coat, hat, cap, glove, sock, shoe, boot, belt, tie, backpack, wallet, umbrella, ring, necklace, bracelet, earring, egg, cake, biscuit, tart, muffin, doughnut, pancake, waffle, bun, pretzel, pizza, burger, sausage, chocolate, lollipop, cracker, magnet, feather, pebble, key, lock, balloon, lantern, flag, sign, banner, costume, mask, cube, chip, spoon, fork, straw, lid, cork, pill, tablet, post, pole, pipe, window, door, tent, wagon, plane, helicopter, canoe, tractor, tyre, prize, question, answer, mistake, exercise, problem | noun | thing
 stop, rest, break | noun | thing
+net, pouch, hamper, jar, pallet, punnet | noun | thing, holds
+pump, tap, hose, press, printer, mower | noun | thing
+drink, liquid, mixture | noun | mass

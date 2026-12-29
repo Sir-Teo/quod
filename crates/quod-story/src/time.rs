@@ -172,6 +172,7 @@ impl Reader<'_> {
             let q = self.qty(&g)?;
             return self.did(&[], &q, t);
         };
+        if s.amt == Amt::Ask && s.noun.is_empty() { return no("who does this was not said") }
         self.beside = Beside::Flow(c.verb.clone(), "do".into());
         self.days = t.tags.iter().filter(|x| self.b.flag(x, "when") || self.says(x, "when")).cloned().collect();
         // Several people together: only what they did can be added
@@ -267,7 +268,7 @@ impl Reader<'_> {
     fn job_time(&mut self, s: &Np, d: &Val, t: &When) -> R<()> {
         let Some((verb, kind, all)) = self.w.job.clone() else { return no("which work this is was not said") };
         let q = Q { v: all.clone(), kind: kind.clone() };
-        let several = !s.and.is_empty() || ["they", "we"].contains(&s.pron.as_str());
+        let several = !s.and.is_empty() || self.all_named(s).is_some() || ["they", "we"].contains(&s.pron.as_str());
         let (rate, name) = if several {
             let w = self.who(Some(s))?;
             let crew = self.w.crew.clone();
@@ -299,17 +300,54 @@ impl Reader<'_> {
         let c = self.c;
         let Some(to) = &c.to else {
             // "Olga knits 6 rows in 9 minutes. How long does she need for 20 rows?"
+            // "needs 5 minutes for one kilometre", "how long does it need for 20 metres"
+            if let (Some(i), Some(s), true) = (pps.iter().position(|p| p.prep == "for" && p.np.per == Per::No && p.np.more == 0 && p.np.noun.is_empty() && matches!(&p.np.amt, Amt::Unit(_, u) if u.dims == dim("len"))), &who, t.plain() && !t.joint && g.more == 0 && g.per == Per::No && !c.not && c.modal.is_empty() && self.w.job.is_none()) {
+                let ask = asks(&g);
+                if !ask && (c.wh != Wh::No || !matches!(g.amt, Amt::Unit(..))) || matches!(s.amt, Amt::Num(_)) { return no("how long this takes was not understood") }
+                let e = self.who(Some(s))?;
+                let [me] = e.as_slice() else { return no("who goes was not said") };
+                let d = self.qty(&pps.remove(i).np)?.v;
+                self.silent(pps, t)?;
+                let i = self.attr(*me, "speed")?;
+                let trips = self.trips(&e);
+                if ask && !self.w.lines[i].told[0] && trips.len() != 1 || !ask && (self.w.lines[i].told[0] || !trips.is_empty()) { return open("how fast that is was not said") }
+                let v = self.level(i, false);
+                if ask {
+                    self.w.note(format!("the question: how long for {}", self.number(&d)));
+                    let x = self.unknown("the time", &dim("time"));
+                    self.assume(&v.mul(&x), &d, "The speed stays the same.")?;
+                    self.ask(x, if let Amt::AskUnit(u) = &g.amt { Some(u.clone()) } else { None }, Form::Number, "");
+                    return Ok(());
+                }
+                let x = self.qty(&g)?.v;
+                self.w.note(format!("{}: {} in {}", self.calls(&e), self.number(&d), self.number(&x)));
+                self.assume(&v.mul(&x), &d, "The speed stays the same.")?;
+                self.w.flows.push(Flow { event: "go".into(), verb: "go".into(), who: e, slots: vec![("way".into(), d, Kind::default()), ("time".into(), x, Kind::default())], tags: t.tags.clone(), habit: false, to: vec![], clock: None });
+                return Ok(());
+            }
             let i = pps.iter().position(|p| p.prep == "for" && matches!(p.np.amt, Amt::Num(_) | Amt::Unit(..)) && !p.np.noun.is_empty() && p.np.per == Per::No && p.np.more == 0);
             if let (true, Some(i), Some(s), true) = (asks(&g), i, &who, t.plain() && !t.joint && g.more == 0 && !c.not) {
-                let e = self.who(Some(s))?;
+                // 12 workers do it twelve times as fast as one of them
+                let (e, n) = if matches!(s.amt, Amt::Num(_)) { let (e, n) = self.workers(s)?; (vec![e], n) } else { (self.who(Some(s))?, Val::num(int(1))) };
                 let q = self.qty(&pps.remove(i).np)?;
                 self.silent(pps, t)?;
-                let known: Vec<Flow> = self.w.flows.iter().filter(|f| f.event == "do" && f.who == e && f.slots[0].2 == q.kind).cloned().collect();
+                let known: Vec<Flow> = self.w.flows.iter().filter(|f| ["do", "make"].contains(&f.event.as_str()) && f.habit && f.who == e && f.slots[0].2 == q.kind).cloned().collect();
                 let ([e], [f]) = (e.as_slice(), known.as_slice()) else { return open("how long one of them takes was not said") };
-                let r = self.pace(*e, &f.verb, &q)?;
-                let v = self.qty(&g)?.v;
+                let r = if f.event == "make" { f.slots[0].1.clone() } else { self.pace(*e, &f.verb, &q)? };
+                let v = if matches!(g.amt, Amt::Ask) { let v = self.unknown("the time", &dim("time")); self.ask(v.clone(), None, Form::Number, ""); v } else { self.qty(&g)?.v };
                 self.w.note(format!("the question: how long for {}", self.much(&q.v, &q.kind)));
-                return self.assume(&r.mul(&v), &q.v, "The work goes on at the same rate.");
+                return self.assume(&r.mul(&n).mul(&v), &q.v, "The work goes on at the same rate.");
+            }
+            // "Two painters need 6 days for a house"
+            if let (Some(i), Some(s), true) = (pps.iter().position(|p| p.prep == "for" && p.np.det == "a" && !number_in(&p.np) && !p.np.many && !p.np.noun.is_empty() && !self.b.person(&p.np.noun) && !self.b.flag(&p.np.noun, "event") && !self.b.flag(&p.np.noun, "when") && !self.b.flag(&p.np.noun, "journey") && !self.b.flag(&p.np.noun, "mass")), &who, matches!(g.amt, Amt::Unit(..)) && c.wh == Wh::No && t.plain() && !t.joint && g.per == Per::No && g.more == 0 && !c.not && self.w.job.is_none()) {
+                if self.b.person(&s.noun) || !s.name.is_empty() || ["he", "she", "i"].contains(&s.pron.as_str()) {
+                    let what = pps.remove(i).np;
+                    let d = self.qty(&g)?.v;
+                    self.w.told.push(d.clone());
+                    let mut t2 = When { dur: Some(d), tags: t.tags.clone(), ..When::default() };
+                    let s = s.clone();
+                    return self.job(Some(s), &what, false, pps, &mut t2);
+                }
             }
             return self.lasts_verb(who, Some(g), pps, t)
         };
@@ -347,7 +385,7 @@ impl Reader<'_> {
         if journey && ride || one && self.w.spans[0].noun.is_empty() && !make && !who && n.det == "the" { return Ok(0) }
         if make {
             if !self.w.spans.is_empty() && who { return no("two things that begin and end were not understood") }
-            self.w.spans.push(Span { noun, start: None, end: None, dur: None, sure: true, at: vec![] });
+            self.w.spans.push(Span { noun, start: None, end: None, dur: None, sure: true, at: vec![], plan: false });
             return Ok(self.w.spans.len() - 1);
         }
         open("when that is was not said")
@@ -357,8 +395,26 @@ impl Reader<'_> {
         // "Ruth starts her homework": the homework is only named
         let what = c.subj.clone().filter(|_| !c.passive).or(what);
         for o in &c.objs { if o.amt != Amt::No || o.of.is_some() || o.nth.is_some() || self.b.person(&o.noun) { return no("this beginning or end was not understood") } }
+        // "It is 10:40. The break starts in 25 minutes"
+        let soon = c.wh == Wh::No && t.clock.is_empty() && c.pps.iter().any(|p| p.prep == "in" && matches!(&p.np.amt, Amt::Unit(_, u) if u.dims == dim("time")));
+        if let (true, Some(d)) = (soon, t.dur.clone()) {
+            let Some(now) = self.w.spans.iter().find(|s| s.noun == "until").and_then(|s| s.start.clone().map(|x| (x, s.at.clone(), s.sure))) else { return open("what time it is now was not said") };
+            t.dur = None;
+            if !t.plain() || c.not || !matches!(c.modal.as_str(), "" | "will") || what.as_ref().is_some_and(|w| self.b.person(&w.noun) || !w.name.is_empty() || !w.pron.is_empty()) { return no("this beginning or end was not understood") }
+            self.silent(pps, t)?;
+            let i = self.span(what.as_ref(), true)?;
+            let d = self.told_var("the time until then", &d)?;
+            let v = self.plus(&Val { dims: dim("time"), p: now.0.p }, &d, 1)?;
+            let v = Some(Val { dims: dim("clock"), p: v.p });
+            self.w.note(format!("{} so long after now", if start { "begins" } else { "ends" }));
+            let s = &mut self.w.spans[i];
+            if s.start.is_some() || s.end.is_some() { return no("two times for the same moment") }
+            if start { s.start = v } else { s.end = v }
+            s.sure &= now.2;
+            return Ok(());
+        }
         let dur = if start { None } else { t.dur.take() };
-        if t.dur.is_some() || t.per.is_some() || t.each || t.first || self.w.shift.is_some() || !matches!(c.modal.as_str(), "" | "must" | "will" | "can") { return no("this beginning or end was not understood") }
+        if t.dur.is_some() || t.per.is_some() || t.each || t.first || self.w.shift.is_some() || !matches!(c.modal.as_str(), "" | "must" | "will" | "can" | "should") { return no("this beginning or end was not understood") }
         if let Some(w) = what.as_ref().filter(|w| self.b.person(&w.noun) || !w.name.is_empty() || !w.pron.is_empty() && w.pron != "it") { self.who(Some(w))?; }
         let ask = c.wh == Wh::When;
         let clocks = std::mem::take(&mut t.clock);
@@ -369,6 +425,7 @@ impl Reader<'_> {
         if let Some(d) = dur { if ask || self.w.spans[i].dur.is_some() { return no("two durations for the same thing") } let v = self.told_var("how long it lasts", &d)?; self.w.note(format!("it lasts {}", self.number(&d))); self.w.spans[i].dur = Some(v) }
         if ask {
             if !clocks.is_empty() { return no("the time is told and asked") }
+            if self.w.spans[i].plan { return no("what should be and what is were not told apart") }
             self.join_span(i)?;
             let s = &self.w.spans[i];
             let Some(v) = (if start { s.start.clone() } else { s.end.clone() }) else { return open(if start { "when it ends or how long it lasts was not said" } else { "when it begins or how long it lasts was not said" }) };
@@ -381,6 +438,7 @@ impl Reader<'_> {
             self.w.note(format!("{} at {}", if first { "begins" } else { "ends" }, crate::say::clock(m, true)));
             let v = self.told_var(if first { "the beginning" } else { "the end" }, &Val::of(int(m), dim("clock")))?;
             let s = &mut self.w.spans[i];
+            s.plan |= c.modal == "should";
             s.sure &= sure;
             let slot = if first { &mut s.start } else { &mut s.end };
             if slot.is_some() { return no("two times for the same moment") }
@@ -413,8 +471,22 @@ impl Reader<'_> {
         if let Some(a) = c.adj.as_ref().filter(|a| a.deg != Deg::Plain && dur.is_none()) { if a.word != "long" && a.word != "short" { return no("how long that is was not understood") } return self.sized(a, pps, t) }
         let how = c.adj.as_ref().filter(|a| self.b.sense(&a.word, "adj").is_some_and(|s| s.get("of") == Some("length") && !s.has("less")) && a.deg == Deg::Plain).map(|a| Np { amt: a.by.clone(), known: true, ..Np::default() });
         if c.adj.is_some() && how.is_none() { return no("how long that is was not understood") }
+        // "The concert lasted from 8 pm until 10:45 pm"
+        if let (None, None, [(p, a, s1), (q, b, s2)], Wh::No, true) = (&dur, &how, t.clock.as_slice(), c.wh, !c.not && t.dur.is_none() && c.to.is_none()) { if p == "from" && ["to", "until", "till"].contains(&q.as_str()) {
+            let (a, b, sure) = (*a, *b, *s1 && *s2);
+            t.clock.clear();
+            if !t.plain() { return no("how long this takes was not understood") }
+            self.silent(pps, t)?;
+            let i = self.span(what.as_ref(), true)?;
+            if self.w.spans[i].start.is_some() || self.w.spans[i].end.is_some() || self.w.spans[i].dur.is_some() { return no("two times for the same moment") }
+            let (x, y) = (self.told_var("the beginning", &Val::of(int(a), dim("clock")))?, self.told_var("the end", &Val::of(int(b), dim("clock")))?);
+            self.w.note(format!("from {} until {}", crate::say::clock(a, true), crate::say::clock(b, true)));
+            let s = &mut self.w.spans[i];
+            (s.start, s.end, s.at, s.sure) = (Some(x), Some(y), vec![int(a), int(b)], sure);
+            return Ok(());
+        } }
         let d = match (dur, how) { (Some(d), _) | (None, Some(d)) => d, _ => return no("how long was not said") };
-        let unit = match &d.amt { Amt::Unit(_, u) | Amt::AskUnit(u) if u.dims == dim("time") => Some(u.clone()), Amt::Ask if d.noun.is_empty() && c.adj.is_some() => None, _ => return no("this is not a time") };
+        let unit = match &d.amt { Amt::Unit(_, u) | Amt::AskUnit(u) if u.dims == dim("time") => Some(u.clone()), Amt::Ask if (d.noun.is_empty() || d.noun == "time") && c.adj.is_some() => None, _ => return no("this is not a time") };
         if d.more != 0 || d.per != Per::No && d.per != Per::Each || !t.plain() || t.left { return no("how long this takes was not understood") }
         if c.to.is_some() {
             if !matches!(&what, Some(n) if n.pron == "it") { return self.time_needed(what, d, pps, t) }
@@ -520,6 +592,20 @@ impl Reader<'_> {
     /// "How long does it take to drive 320 km at 80 km/h"
     fn time_alone(&mut self, d: Np, pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
         let to = self.c.to.clone().unwrap();
+        // "A printer prints 15 pages per minute. How long does it take to print 90 pages?"
+        if let ([o], true) = (to.objs.as_slice(), asks(&d) && !t.joint && t.plain() && to.advs.is_empty() && !to.not && to.pps.is_empty()) {
+            let known: Vec<Flow> = self.w.flows.iter().filter(|f| f.habit && f.verb == to.verb).cloned().collect();
+            if let ([f], Amt::Num(_) | Amt::Unit(..), 0) = (known.as_slice(), &o.amt, o.more) {
+                self.silent(pps, t)?;
+                let k = self.qty(o)?;
+                if !self.covers(&k.kind, &f.slots[0].2) { return no("what is done in this time was not understood") }
+                let v = self.unknown("the time", &dim("time"));
+                self.w.note(format!("the question: how long for {}", self.much(&k.v, &k.kind)));
+                self.equal(&f.slots[0].1.mul(&v), &k.v)?;
+                self.ask(v, if let Amt::AskUnit(u) = &d.amt { Some(u.clone()) } else { None }, Form::Number, "");
+                return Ok(());
+            }
+        }
         if !self.b.frames_of(&to.senses, "go") || !pps.is_empty() || t.joint || to.objs.len() != 1 || to.objs[0].amt == Amt::No || !asks(&d) || !to.advs.is_empty() { return no("what takes this time was not understood") }
         let me = Np { pron: "you".into(), known: true, ..Np::default() };
         let v = self.unknown("the time", &dim("time"));
