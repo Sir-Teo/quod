@@ -150,6 +150,9 @@ Tom is 5 years old, his uncle is 7 times as old. How much older is his uncle?	te
 A shop closes at 18:00 and opens 10 hours earlier. When does it open?	text	8:00
 A cook boils 5 eggs in 8 minutes. How long do 10 eggs take?	says	boils
 12 pirates and 3 parrots share a treasure. How many legs?	declines	
+12 pirates share 60 coins. Then the captain takes 5. How many coins has a pirate?	declines	
+12 pirates share 60 coins. How many coins has a pirate?	text	5 coins
 # A story that nobody understood is a story, and its verb is named
 Pirates have 60 coins. They bury half. How many are left?	says	“bury”
 Sam's rope is 12 m long. He knots 3 m. How long is the rope now?	says	“knots”
+Pirates bury 60 coins. How many are left?	says	“bury”

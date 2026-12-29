@@ -418,11 +418,19 @@ pub fn by_place(w: &[&str], k: usize) -> bool {
     let bare = |j: usize| w.get(j).map_or(String::new(), |x| x.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase());
     let act = |x: &str| parse::verb(x).is_some() || is(x, BE) || is(x, "do does did will would can could must should");
     let x = bare(k);
-    if ENTRIES.iter().any(|e| matches!(e.how, Nothing(_)) && is(&x, e.words)) { return true }
+    // What makes, gives or covers so much is a rate, and that is what the patterns take every verb for
+    const GIVES: &str = "make makes give gives yield yields cover covers serve serves";
+    if ENTRIES.iter().any(|e| matches!(e.how, Nothing(_)) && is(&x, e.words)) || is(&x, GIVES) || x == "it" && is(&bare(k + 1), "take takes") { return true }
     let ends = |j: usize| w[j].ends_with(['.', ',', '?', '!', ';', ':']);
     // "A 12 V battery"
     let sized = k > 2 && is(&bare(k - 3), DETS) && bare(k - 2).starts_with(|c: char| c.is_ascii_digit()) && measure(&[&bare(k - 1)], false).is_some();
-    name(&x) && !act(&x) && !is(&x, ADJ) && (k == 0 || ends(k - 1) || is(&bare(k - 1), DETS) || sized)
+    // "250 g of flour": what was weighed or measured out
+    let weighed = |at: usize| at > 1 && bare(at - 2).starts_with(|c: char| c.is_ascii_digit()) && measure(&[&bare(at - 1)], false).is_some_and(|m| m.0.u == super::lex::one("kg") || m.0.u == super::lex::one("l"));
+    if x == "of" { return weighed(k) }
+    let stuff = weighed(if k > 0 && bare(k - 1) == "of" { k - 1 } else { k });
+    // "They make 12 pancakes, how many eggs for 40": forty of these
+    let made = k > 1 && ends(k) && bare(k - 1).starts_with(|c: char| c.is_ascii_digit()) && is(&bare(k - 2), GIVES);
+    name(&x) && !act(&x) && !is(&x, ADJ) && (k == 0 || ends(k - 1) || is(&bare(k - 1), DETS) || sized || stuff || made)
         && (k + 1 == w.len() || ends(k) || act(&bare(k + 1)) || parse::small(&bare(k + 1)))
 }
 /// The words of a story that stand where its verbs do and are on no list: "They bury half", "Tom gambles away 20"

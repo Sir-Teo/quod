@@ -176,6 +176,12 @@ fn tell(t: &str) -> Option<Worked> {
     let count = words.iter().filter(|w| !matches!(w.t, lex::Tok::Word(_) | lex::Tok::Comma | lex::Tok::Stop)).count();
     let known: usize = s.facts.iter().filter(|f| !(f.asks && f.kind == parse::Kind::Amount && f.v.is_one() && f.link.is_none())).map(|f| 1 + f.link.is_some() as usize + matches!(f.kind, parse::Kind::Shape(_)) as usize).sum();
     if s.facts.is_empty() || count.max(known) < 2 && !(s.facts[0].kind == parse::Kind::Share && s.facts[0].per.is_some() && s.ask.has("full")) && !s.facts.iter().any(|f| f.has("all") && f.has("but")) || s.facts.iter().any(|f| f.v.is_zero() && f.u != lex::one("deg") && f.kind != parse::Kind::Clock) { return None }
+    // "12 pirates share 60 coins. Then the captain takes 5": from whom, nobody says, and what he takes is not what each pirate has.
+    // Only what the one takes or gives who is asked about changes his share
+    if let Some(at) = s.facts.iter().filter(|f| { const SHARE: &str = "share shares shared split splits divide divides divided"; f.has(SHARE) || lex::is(f.verb, SHARE) || f.said.split(' ').any(|w| lex::is(&w.to_lowercase(), SHARE)) }).map(|f| f.line).min() {
+        let asked = |f: &parse::Fact| f.said.split(|c: char| !c.is_alphanumeric()).any(|w| { let w = w.to_lowercase(); lex::is(&w, "he she they") || !parse::small(&w) && parse::verb(&w).is_none() && w.chars().all(char::is_alphabetic) && measureless(&w, &s) && s.ask.words.iter().any(|x| lex::singular(&x.to_lowercase()) == lex::singular(&w)) });
+        if s.facts.iter().any(|f| f.line > at && f.is_amount() && !f.asks && (f.u.is_empty() || s.facts.iter().any(|g| g.line <= at && g.u == f.u)) && !asked(f)) { return None }
+    }
     // How long it rained belongs to no other time, and hours are no part of a cake
     if s.facts.iter().any(|f| lex::is(f.verb, "rain snow") && f.u == lex::one("s")) && !s.ask.has("rain rained snow snowed water") { return None }
     if s.facts.iter().any(|f| f.kind == parse::Kind::Share) && s.facts.iter().all(|f| f.kind == parse::Kind::Share || f.u == lex::one("s") && f.is_amount()) && s.ask.has("much left") { return None }
@@ -248,6 +254,8 @@ fn tell(t: &str) -> Option<Worked> {
     let (tale, other) = (finish(o.clone(), &show, &s), other.map(|x| finish(x, &show, &s)));
     Some(Worked { tale, other, words, story: s, out: o, ways })
 }
+/// No name of the things that are counted here
+fn measureless(w: &str, s: &parse::Story) -> bool { !s.facts.iter().any(|f| f.u.contains_key(&lex::singular(w))) }
 /// Every number of the story has a say in the answer: with another number in its place another answer would come out. An
 /// answer that stays the same has passed over something that was told.
 fn heeded(way: Way, s: &parse::Story, o: &Out) -> bool {
@@ -366,7 +374,7 @@ mod tests {
             "Tim has 45 marbles. He gives 12 to Lea. How many does Lea have?", "A car drives 150 km in 2 hours. How long would a faster car need for 225 km?",
             "Rice costs 3.20 for 2 kg. Tickets cost 9 euros. What do 5 kg cost?", "A runner does 12 laps of 400 m. Every second one is free. How many km is that?",
             "Three pens and two pencils cost 5.20 euros. What does a pencil cost?", "8 chairs cost 360 euros. The first two are green. What do 5 chairs cost?",
-            "12 kids in teams of 5 how many teams are possible", "12 pirates and 3 parrots share a treasure. How many legs?",
+            "12 kids in teams of 5 how many teams are possible", "12 pirates and 3 parrots share a treasure. How many legs?", "12 pirates share 60 coins. Then the captain takes 5. How many coins has a pirate?", "12 pirates share 60 coins. Then the captain loses 5. How many coins has a pirate?",
             // A word that carries a step of its own, and was passed over
             "A tank of 100 l loses 10% on Monday and 10% on Tuesday. How much is left?", "I think of a number. I square it and add 5. I get 30. What is it?", "Tom has 20 marbles. He gives a quarter to Ann and half of the rest to Ben. How many are left?",
             "how long does a stone fall from 80 m", "how many days does a cat sleep 16 hours", "A candle burns 3 hours. How long do 4 candles burn?", "A bus takes 30 minutes to the station. How long do two buses take?",

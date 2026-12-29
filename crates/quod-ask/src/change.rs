@@ -222,8 +222,10 @@ pub fn unread(t: &str) -> Option<String> {
     let words = told.iter().chain(&asked).map(|s| s.split(' ').count()).sum::<usize>();
     let many = |s: &String| { let s = s.to_lowercase(); ["how many ", "how much ", "how long ", "how far ", "how old "].iter().any(|h| s.starts_with(h)) };
     // One number may be all that the digits show: "They bury half"
-    if !(numbers > 1 || numbers == 1 && told.len() > 1 && asked.iter().any(many)) || words < 10 || told[0].split(' ').count() < 3 || t.contains(['[', '{', '=', '\n']) { return None }
     let odd = crate::tally::strange(t);
+    // With its unknown verb even a short story is one: "Pirates bury 60 coins. How many are left?"
+    let short = !odd.is_empty() && numbers == 1 && words > 6 && told[0].split(' ').count() > 2 && asked.iter().any(many);
+    if !short && !(numbers > 1 || numbers == 1 && told.len() > 1 && asked.iter().any(many)) || !short && words < 10 || told[0].split(' ').count() < 3 || t.contains(['[', '{', '=', '\n']) { return None }
     let odd = match &odd[..] {
         [] => String::new(),
         v => format!(": {} {} not understood", v.iter().take(3).map(|w| format!("“{w}”")).collect::<Vec<_>>().join(", "), if v.len() == 1 { "was" } else { "were" }),
@@ -265,7 +267,7 @@ mod tests {
     }
     #[test]
     fn a_refusal_names_the_verb() {
-        for (q, w) in [("Pirates have 60 coins. They bury half. How many are left?", "“bury”"), ("A pirate has 90 doubloons and gambles 20 away. How many are left?", "“gambles”")] {
+        for (q, w) in [("Pirates have 60 coins. They bury half. How many are left?", "“bury”"), ("Pirates bury 60 coins. How many are left?", "“bury”"), ("A pirate has 90 doubloons and gambles 20 away. How many are left?", "“gambles”")] {
             assert!(unread(q).is_some_and(|m| m.contains("story") && m.contains(w)), "{q}: {:?}", unread(q));
         }
         assert_eq!(unread("The capital of France has 2 million people. What is it called?"), None);

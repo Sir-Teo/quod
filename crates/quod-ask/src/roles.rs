@@ -556,7 +556,7 @@ mod tests {
     fn a_pattern_has_a_place_for_each_word() {
         let made = |t: &str| crate::claimed(t).or_else(|| crate::turned(t)).or_else(|| read(t).and_then(Result::ok)).map(|q| q.0).or_else(|| crate::late(t).into_iter().next().map(|q| q.0));
         for (t, sure) in [
-            ("300 g rice serves 4, how much rice for 10", true), ("A cube has a volume of 64 cm3. How long is one edge?", true), ("A population of 5000 grows by 2% per year. How big is it after 10 years?", true),
+            ("300 g rice serves 4, how much rice for 10", true), ("250 g of flour make 16 biscuits. How much flour for 40 biscuits?", true), ("A cube has a volume of 64 cm3. How long is one edge?", true), ("A population of 5000 grows by 2% per year. How big is it after 10 years?", true),
             ("A robot welds 40 joints in 5 minutes. How many joints does it weld in 2 hours?", false), ("My phone charges 1 percent every 2 minutes. How long until it goes from 20 to 80 percent?", false),
             ("In a class of 30 there are twice as many girls as boys. How many boys are there?", false),
         ] {
