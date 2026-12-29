@@ -37,6 +37,8 @@ pub struct Reader<'a> {
     pub phase: Option<crate::order::Phase>,
     /// The days that this clause names
     pub days: Vec<String>,
+    /// "since the morning"
+    pub since: Vec<String>,
 }
 fn covers(b: &Book, all: &Kind, one: &Kind) -> bool {
     // A toy cow is no animal
@@ -55,7 +57,7 @@ pub fn many_of(w: &str) -> String {
 }
 impl<'a> Reader<'a> {
     pub fn new(w: World, c: &'a Clause, tape: &'a [usize]) -> Self {
-        Reader { w, b: book(), c, tape, wide: vec![], beside: Beside::No, asked: false, subject: vec![], heeded: std::cell::Cell::new(false), phase: None, days: vec![] }
+        Reader { w, b: book(), c, tape, wide: vec![], beside: Beside::No, asked: false, subject: vec![], heeded: std::cell::Cell::new(false), phase: None, days: vec![], since: vec![] }
     }
     pub fn pick(&mut self, n: usize) -> usize {
         if n < 2 { return 0 }
@@ -110,7 +112,7 @@ impl<'a> Reader<'a> {
     /// The marks that tell one thing from another
     pub fn marks(&self, n: &Np) -> Vec<String> {
         let mut m: Vec<String> = n.marks.iter().filter(|m| !(self.w.asking && self.w.down && ["full", "whole", "complete"].contains(&m.as_str())) && !self.b.sense(m, "adj").is_some_and(|s| s.has("plain") && !(self.w.aged && s.has("unaged")))).cloned().collect();
-        for p in &n.post { if p.np.amt == Amt::No && p.np.size.is_none() && !p.np.noun.is_empty() && p.np.det != "each" { m.push(format!("{} {}", p.prep, p.np.noun)) } }
+        for p in &n.post { if p.np.amt == Amt::No && p.np.size.is_none() && !p.np.noun.is_empty() && p.np.det != "each" && !(p.prep == "for" && p.np.own.is_some()) { m.push(format!("{} {}", p.prep, p.np.noun)) } }
         if let Some((n, u)) = &n.size { m.push(format!("of {n} {}", u.name)) }
         m.sort();
         m.dedup();
@@ -279,6 +281,8 @@ impl<'a> Reader<'a> {
             Some(o) => { let s = std::mem::take(&mut self.subject); let e = self.ent(o); self.subject = s; Some(e?) }
             None => None,
         };
+        // The uncle is not meant with "his uncle"
+        if owner.is_some_and(|o| self.w.ents[o].person && self.w.ents[o].noun == n.noun && self.w.ents[o].owner.is_some() && !n.noun.is_empty()) && self.b.person(&n.noun) { return no(format!("whose {} this is was not understood", n.noun)) }
         let noun = if n.noun == "one" || n.noun.is_empty() { self.w.kind.clone().map(|k| k.noun).or(self.w.ents.iter().rev().find(|e| !e.person).map(|e| e.noun.clone())).unwrap_or_default() } else { n.noun.clone() };
         let person_like = self.b.person(&noun) || self.b.flag(&noun, "group");
         let mut marks = self.marks(n);
@@ -390,7 +394,14 @@ impl<'a> Reader<'a> {
         let fits = |r: &Self, a: &Kind, b: &Kind| r.covers(a, b) || a.noun.is_empty() && !dims.is_empty();
         let all: Vec<usize> = (0..self.w.lines.len()).filter(|i| matches!(&self.w.lines[*i].key, Key::Price { kind, dims: d } if d == dims && (kind == k || fits(self, k, kind) || fits(self, kind, k)))).collect();
         if let Some(i) = all.iter().find(|i| matches!(&self.w.lines[**i].key, Key::Price { kind, .. } if kind == k)) { return Ok(Some(*i)) }
-        if all.len() == 1 { return Ok(Some(all[0])) }
+        if let [i] = all.as_slice() {
+            // "A pizza costs 8 euros" says nothing about a large one, "a ticket" nothing about one for a child
+            let Key::Price { kind, .. } = &self.w.lines[*i].key else { unreachable!() };
+            let own = |m: &str| self.b.sense(m, "adj").is_some_and(|s| s.get("of").is_some()) || self.b.person(m) || m.strip_prefix("with ").is_some_and(|m| self.b.flag(m, "cut")) || m.strip_prefix("for ").is_some_and(|m| self.b.person(m)) || ["special", "luxury", "premium", "first-class", "used", "reduced", "single", "return", "family", "group", "simple", "fancy"].contains(&m);
+            let head = k.noun.strip_suffix(kind.noun.as_str()).map_or("", str::trim);
+            if self.w.lines[*i].told[0] && (k.marks.iter().any(|m| !kind.marks.contains(m) && own(m)) || !head.is_empty() && own(head)) { return open(format!("what a {} costs was not said", show(k, false))) }
+            return Ok(Some(*i));
+        }
         if all.len() > 1 { return open(format!("which price a {} has was not said", show(k, false))) }
         if !make { return Ok(None) }
         let d = crate::words::join(&dim("money"), dims, -1);
@@ -401,6 +412,16 @@ impl<'a> Reader<'a> {
     /// The amount that "than Tom" and "as Tom" speak of
     pub fn parallel(&mut self, n: Option<&Np>, k: &Kind, dims: &Dims) -> R<Val> {
         let me = self.subject.clone();
+        // "as old as Ada was 3 years ago"
+        if let Some(back) = n.and_then(|n| n.back.clone()) {
+            let mut x = n.cloned().unwrap_or_default();
+            x.back = None;
+            let (Some((m, u)), true) = (back, self.beside == Beside::Attr("age".into())) else { return no("how much that was at another time was not said") };
+            if u.dims != dim("year") { return no("how much that was at another time was not said") }
+            self.w.heard.push(m.clone());
+            let v = self.parallel(Some(&x), k, dims)?;
+            return self.plus(&v, &Val::of(&m * &u.size, u.dims), -1);
+        }
         // "half as many birds as fish": the fish are no birds' owner
         if let (Beside::Stock, Some(x)) = (&self.beside, n) { if x.many && x.amt == Amt::No && x.det.is_empty() && x.pron.is_empty() && x.name.is_empty() && x.own.is_none() && x.of.is_none() && x.post.is_empty() && x.and.is_empty() && !x.noun.is_empty() {
             let kind = self.kind(x)?;
@@ -463,6 +484,11 @@ impl<'a> Reader<'a> {
                 if again || self.w.flowed == self.w.now || self.stocks(None, &kind, None).is_empty() || self.pick(2) == 0 { return Ok(Q { v, kind }) }
             }
         }
+        // "He earns 32 euros and spends half of it"
+        if ["it", "that", "this"].contains(&n.pron.as_str()) && n.own.is_none() && matches!(self.beside, Beside::Flow(..)) {
+            let last = self.w.flows.last().filter(|f| !f.habit).and_then(|f| f.slots.iter().find(|s| s.0 == "goods" && self.w.kind.as_ref().is_some_and(|k| self.covers(k, &s.2))).cloned());
+            if let Some((_, v, kind)) = last { if self.w.flowed == self.w.now || self.stocks(None, &kind, None).is_empty() || self.pick(2) == 0 { return Ok(Q { v, kind }) } }
+        }
         let k = if n.pron.is_empty() { self.kind(n)? } else if ["it", "them", "they", "this", "that", "these", "those"].contains(&n.pron.as_str()) { self.w.kind.clone().ok_or(Why::No("what this means was not said".into()))? } else { return no("a share needs something it is taken of") };
         let own = match &n.own { Some(o) => Some(self.owner(o)?), None => None };
         let all = self.stocks(own.as_deref(), &k, None);
@@ -488,6 +514,12 @@ impl<'a> Reader<'a> {
             if let Some(i) = self.stocks(own.as_deref(), &k, Some(&dims)).first() { return Ok(Q { v: self.level(*i, false), kind: k }) }
             let i = self.start(who, &k, &dims);
             return Ok(Q { v: self.level(i, false), kind: k });
+        }
+        // "Half of the animals": of the cows and horses together
+        let who = |r: &Self, i: usize| match &r.w.lines[i].key { Key::Stock { who, .. } => *who, _ => None };
+        if all.len() > 1 && all.iter().all(|i| who(self, *i) == who(self, all[0]) && !self.w.lines[*i].fresh) && !all.iter().any(|i| matches!(&self.w.lines[*i].key, Key::Stock { kind, .. } if *kind == k)) {
+            let d = self.w.lines[all[0]].lv[0].dims.clone();
+            if all.iter().all(|i| self.w.lines[*i].lv[0].dims == d) { let h = who(self, all[0]); if let Some(i) = self.stock(h, &k, &d)? { return Ok(Q { v: self.level(i, false), kind: k }) } }
         }
         let i = self.pick(all.len());
         let Key::Stock { kind, .. } = self.w.lines[all[i]].key.clone() else { unreachable!() };
@@ -550,6 +582,13 @@ impl<'a> Reader<'a> {
         let coin = Kind { noun: "money".into(), marks: vec![] };
         let of_kind = |r: &Self, dims: &Dims| -> R<Kind> {
             if dims.contains_key("money") { return Ok(coin.clone()) }
+            // "How many packs of pens": packs, though the story may only say "packs"
+            if n.amt == Amt::Ask && n.of.is_some() && r.b.flag(&n.noun, "holds") {
+                let k = r.kind(n)?;
+                let told = |k: &Kind| r.w.rates.iter().any(|x| x.per == *k) || r.w.packs.iter().any(|x| x.into == *k) || !r.stocks(None, k, None).is_empty() || r.w.flows.iter().any(|f| f.slots.iter().any(|s| s.2 == *k));
+                let plain = Kind { noun: k.noun.clone(), marks: k.marks.iter().filter(|m| !m.starts_with("of ")).cloned().collect() };
+                return Ok(if told(&k) || !told(&plain) { k } else { plain });
+            }
             match &n.of { Some(o) => { if o.amt != Amt::No { return no("an amount of an amount") } r.kind(&Np { of: None, ..(**o).clone() }) } None if n.noun.is_empty() => Ok(r.w.kind.clone().filter(|k| k.noun != "money").unwrap_or_default()), None => r.kind(n) }
         };
         // "a 50 dollar note" is 50 dollars
@@ -627,7 +666,7 @@ impl<'a> Reader<'a> {
         }
         if n.noun == "pair" { if let Some(o) = &n.of { if o.amt == Amt::No && !o.noun.is_empty() {
             let of = self.kind(&Np { of: None, ..(**o).clone() })?;
-            if !self.w.rates.iter().any(|r| r.per == base.kind) { self.w.rates.push(Rate { of, per: base.kind.clone(), val: Val::num(int(2)), who: None, sold: false }); self.w.eqs_known("A pair is two.".into()) }
+            if !self.w.rates.iter().any(|r| r.per == base.kind) { self.w.rates.push(Rate { of, per: base.kind.clone(), val: Val::num(int(2)), who: None, sold: false, room: false, cap: false }); self.w.eqs_known("A pair is two.".into()) }
         } } }
         self.compared(n, base)
     }

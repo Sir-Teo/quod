@@ -80,10 +80,14 @@ pub struct Line {
     pub at: Vec<(usize, String)>,
     /// The sentence of the last change, and whether it was before the amount that was told
     pub lately: Option<(usize, bool)>,
+    /// Something of a wider kind went or came: how many of these was not said
+    pub blur: bool,
+    /// Told as it is now, and what changed it as past: before or after that?
+    pub mixed: bool,
 }
 impl Line {
     pub fn new(key: Key, lv: Vec<Val>, told: bool, past: bool) -> Line {
-        Line { key, lv, told: vec![told], changed: false, fresh: false, fell: false, past, tags: vec![], clock: None, sooner: 0, later: 0, stands: false, at: vec![], lately: None }
+        Line { key, lv, told: vec![told], changed: false, fresh: false, fell: false, past, tags: vec![], clock: None, sooner: 0, later: 0, stands: false, at: vec![], lately: None, blur: false, mixed: false }
     }
     /// The level that holds when the story is told
     pub fn now(&self) -> &Val {
@@ -95,7 +99,11 @@ impl Line {
 pub struct Flow { pub event: String, pub verb: String, pub who: Vec<usize>, pub slots: Vec<(String, Val, Kind)>, pub tags: Vec<String>, pub habit: bool, pub to: Vec<usize>, pub clock: Option<i64> }
 /// How many of one kind come with one of another
 #[derive(Clone, Debug, PartialEq)]
-pub struct Rate { pub of: Kind, pub per: Kind, pub val: Val, pub who: Option<usize>, pub sold: bool }
+pub struct Rate { pub of: Kind, pub per: Kind, pub val: Val, pub who: Option<usize>, pub sold: bool,
+    /// "can hold 8": and nothing about how many are in it
+    pub room: bool,
+    /// Said with "hold": so much fits in
+    pub cap: bool }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Part { pub set: Kind, pub all: Val, pub what: String, pub val: Val }
 /// Something that begins, lasts and ends
@@ -126,6 +134,14 @@ pub struct World {
     /// Changes of which the story does not say whether they took place: what is gone or came, how much it would be, and
     /// by which event
     pub doubts: Vec<(Val, Val, String)>,
+    /// Amounts that the story itself puts elsewhere or into another amount, so that they need no part in an answer: the quantity,
+    /// whose they were, the verb
+    pub apart: Vec<(usize, Vec<usize>, String)>,
+    /// Which events were told with "of them"; which of them say only where something came from
+    pub within: Vec<usize>,
+    pub origin: Vec<usize>,
+    /// To how many something was given at the last event
+    pub heads: Option<Val>,
     /// Phrases without a number that only name something: the preposition, the thing, the verb
     pub named: Vec<(String, String, String)>,
     /// Who does something at a rate, and for which time that was told: 60 for "an hour"
@@ -164,6 +180,8 @@ pub struct World {
     pub bill: Option<Val>,
     /// The work that is spoken of: the verb, what is made or cleaned, how much of it
     pub job: Option<(String, Kind, Val)>,
+    /// The thing that is worked on, with all that was said of it
+    pub site: Option<(String, Vec<String>)>,
     /// Who does it together
     pub crew: Vec<usize>,
     /// The way that is the same at every speed

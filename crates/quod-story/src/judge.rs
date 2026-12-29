@@ -81,6 +81,10 @@ fn stray(w: &World, p: &Poly, used: &[(Kind, Vec<usize>, String)], used_vars: &[
     // One amount of an event is used, and the others go with it
     let along = p.vars().iter().any(|v| w.flows.iter().any(|f| f.slots.len() > 1 && f.slots.iter().any(|s| s.1.p.vars().contains(v)) && f.slots.iter().any(|s| s.1.p.vars().iter().any(|v| used_vars.contains(v)))));
     if along { return false }
+    // The story says itself that these are others, or a part of what is counted already
+    if state && p.vars().iter().any(|v| w.apart.iter().any(|a| a.0 == *v && (a.1.is_empty() || !who.is_empty() && !a.1.iter().any(|h| who.contains(h))))) { return false }
+    // "3 more learn it. How many can swim now?"
+    if w.asked_now && !state && !w.flows.iter().any(|f| f.verb == *verb) { return true }
     // "12 of the 30 pupils": who asks for the 12 needs no 30; and of a film that ends at 8 how long it lasts is one more thing
     if w.parts.iter().any(|x| p.vars().iter().any(|v| x.all.p.vars().contains(v)) && x.val.p.vars().iter().any(|v| used_vars.contains(v))) { return false }
     if !all.is_empty() && all.iter().all(|x| x.2 == "last") && used.iter().any(|u| u.2 == "last") && w.asks.iter().all(|a| a.form == Form::Clock || w.spans.iter().any(|s| s.dur.as_ref() == Some(&a.val))) { return false }

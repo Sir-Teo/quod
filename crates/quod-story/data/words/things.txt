@@ -21,6 +21,7 @@ flower | noun | whole
 rose, tulip, daisy, lily, daffodil, sunflower, carnation | noun | is flower
 tree, chair, house, leaf/leaves, loaf/loaves, shelf/shelves, knife/knives, half/halves, glass, box, dish, watch, brush, bench, bus, match, sandwich, photo/photos, piano/pianos, dress, bunch, batch, branch, class, page, plate, cup, wheel, leg | noun | thing
 toy | noun | whole
+picture, snapshot, selfie | noun | is photo
 doll, teddy, ball, kite, puzzle, marble | noun | is toy
 coin | noun | whole
 note | noun | thing
@@ -62,6 +63,7 @@ cookie, pie, movie, smoothie, brownie, scarf/scarves, die/dice, thief/thieves, w
 present, seed, sweet, t-shirt, sweatshirt, weed, bead, bed, shed, reed | noun | thing
 robot, card, sticker, stamp, ticket, token, badge, medal, button, string, cable, plank, board, brick, tile, stone, rock, shell, stick, bush, bulb, plant, candle, battery/batteries, torch, clock, mirror, picture, painting, poster, book, notebook, magazine, newspaper, comic, letter, envelope, parcel, postcard, poem, song, pen, pencil, crayon, marker, eraser, ruler, folder, pin, needle, nail, screw, bolt, hammer, spade, shirt, skirt, sweater, jacket, coat, hat, cap, glove, sock, shoe, boot, belt, tie, backpack, wallet, umbrella, ring, necklace, bracelet, earring, egg, cake, biscuit, tart, muffin, doughnut, pancake, waffle, bun, pretzel, pizza, burger, sausage, chocolate, lollipop, cracker, magnet, feather, pebble, key, lock, balloon, lantern, flag, sign, banner, costume, mask, cube, chip, spoon, fork, straw, lid, cork, pill, tablet, post, pole, pipe, window, door, tent, wagon, plane, helicopter, canoe, tractor, tyre, prize, question, answer, mistake, exercise, problem | noun | thing
 stop, rest, break | noun | thing
+house, wall, fence, garage, shed, bridge, roof, room, field, garden, lawn, trench, ditch, road, path, kitchen, barn, flat, hall, floor, ceiling, corridor, staircase, playground, tunnel, well, hole, pit, pool, tank, harvest, order, car, ship, boat, job, work, task, repair, renovation, stable, hedge, terrace, patio, door, window, classroom, office, orchard, vineyard, square, pond | noun | work
 net, pouch, hamper, jar, pallet, punnet | noun | thing, holds
 pump, tap, hose, press, printer, mower | noun | thing
 drink, liquid, mixture | noun | mass

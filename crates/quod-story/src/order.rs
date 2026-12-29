@@ -28,6 +28,12 @@ impl Reader<'_> {
         let l = self.w.lines[i].clone();
         if !l.told.contains(&true) { return if t.ahead && c.wh == crate::grammar::Wh::No { Ok(Phase::Ahead) } else { Ok(Phase::After) } }
         let past = c.tense == Tense::Past || c.perfect;
+        // "Before that he found 9", "it has risen by 9 degrees since the morning"
+        if (t.earlier || !self.since.is_empty()) && c.wh == crate::grammar::Wh::No {
+            if l.changed || l.lv.len() > 1 || l.past && !self.since.is_empty() { return no("before or after which moment this happened is open") }
+            self.w.lines[i].lately = Some((self.w.now, true));
+            return Ok(Phase::Before)
+        }
         let old = c.perfect && c.tense == Tense::Past;
         let p = if t.ahead || c.tense == Tense::Will { Phase::Ahead }
             else if c.cause { if past { Phase::Before } else { return no("what this reason changes was not understood") } }
@@ -60,6 +66,7 @@ impl Reader<'_> {
             l.told.insert(0, false);
             l.sooner += 1;
             for x in &mut l.at { x.0 += 1 }
+            l.at.extend(self.since.iter().map(|t| (0, t.clone())));
         } else {
             l.lv.push(v);
             l.told.push(false);

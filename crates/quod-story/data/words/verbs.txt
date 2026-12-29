@@ -58,7 +58,8 @@ pour | verb | use(who=subj, goods=obj, from=from) |
 pour out | verb | use(who=subj, goods=obj) |
 cut down | verb | use(who=subj, goods=obj) | cut
 steal | verb | take(who=subj, goods=obj, from=from) | stole stolen
-take | verb | take(who=subj, goods=obj, from=from) | took taken
+take | verb | take(who=subj, goods=obj, from=from, but=photo) | took taken
+take | verb | make(who=subj, goods=obj, only=photo) | took taken
 take away | verb | take(who=subj, goods=obj, from=from) | took taken
 carry away | verb | take(who=subj, goods=obj, from=from) |
 take out | verb | take(who=subj, goods=obj, from=of) | took taken

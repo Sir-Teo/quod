@@ -216,7 +216,7 @@ impl Reader<'_> {
             let q = self.qty(&g)?;
             return self.did(&[], &q, t);
         };
-        if s.amt == Amt::Ask && s.noun.is_empty() { return no("who does this was not said") }
+        if s.amt == Amt::Ask && s.noun.is_empty() || s.more != 0 { return no("who does this was not said") }
         self.beside = Beside::Flow(c.verb.clone(), "do".into());
         self.days = t.tags.iter().filter(|x| self.b.flag(x, "when") || self.says(x, "when")).cloned().collect();
         // Several people together: only what they did can be added
@@ -299,6 +299,7 @@ impl Reader<'_> {
         if self.c.wh != Wh::No || t.each || c.not || !matches!(c.modal.as_str(), "" | "can" | "will" | "would") { return no("how this work is asked was not understood") }
         let kind = if same { let Some(j) = &self.w.job else { return no("which work this is was not said") }; j.1.clone() } else { self.kind(g)? };
         if let Some(j) = &self.w.job { if j.1 != kind { return no("two kinds of work were not understood") } }
+        self.one_job(g)?;
         self.silent(pps, t)?;
         let Some(s) = who else { return no("who does this was not said") };
         self.w.job = Some((c.verb.clone(), kind.clone(), Val::num(int(1))));
@@ -312,10 +313,22 @@ impl Reader<'_> {
         };
         self.job_time(&s, &d, t)
     }
+    /// A big house is another work than a small one
+    fn one_job(&mut self, g: &Np) -> R<()> {
+        if g.noun.is_empty() || ["work", "job", "task"].contains(&g.noun.as_str()) { return Ok(()) }
+        let mut m: Vec<String> = g.marks.iter().filter(|m| *m != "same").cloned().collect();
+        m.sort();
+        let (noun, same) = (g.noun.clone(), g.det == "the" && m.is_empty());
+        match &self.w.site { Some((n, x)) if *n != noun || *x != m && !same => no("two kinds of work were not understood"), Some(_) => Ok(()), None => { self.w.site = Some((noun, m)); Ok(()) } }
+    }
     /// The rates of all who do it, times the time, make the job
     fn job_time(&mut self, s: &Np, d: &Val, t: &When) -> R<()> {
         let Some((verb, kind, all)) = self.w.job.clone() else { return no("which work this is was not said") };
         let q = Q { v: all.clone(), kind: kind.clone() };
+        // More musicians are not faster with a song, and nobody is done sooner with a book because another reads it too
+        let alone = if ["need", "take"].contains(&verb.as_str()) { !self.b.flag(&kind.noun, "work") } else { !self.b.sense("work", "together").is_some_and(|s| s.has(&verb)) };
+        let one = |r: &Self| s.and.is_empty() && !t.joint && !["they", "we"].contains(&s.pron.as_str()) && !matches!(&s.amt, Amt::Num(n) if !n.is_one()) && r.all_named(s).is_none();
+        if alone && !one(self) { return no("whether several people are faster with this is open") }
         let several = !s.and.is_empty() || self.all_named(s).is_some() || ["they", "we"].contains(&s.pron.as_str());
         let (rate, name) = if several {
             let w = self.who(Some(s))?;
@@ -353,6 +366,7 @@ impl Reader<'_> {
     /// "How many days does he need to read 120 pages", "two workers need 6 days to dig a trench"
     pub fn time_needed(&mut self, who: Option<Np>, g: Np, pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
         let c = self.c;
+        if !g.post.is_empty() || !g.rel.is_empty() { return no("what stands behind the time was not understood") }
         let Some(to) = &c.to else {
             // "Olga knits 6 rows in 9 minutes. How long does she need for 20 rows?"
             // "needs 5 minutes for one kilometre", "how long does it need for 20 metres"
@@ -553,6 +567,12 @@ impl Reader<'_> {
             // "Her brother needs 6 hours", "how long do three workers need"
             let work = ["work", "job", "task"].contains(&n.noun.as_str());
             if !work && (self.b.person(&n.noun) || !n.name.is_empty() || !n.and.is_empty() || !n.pron.is_empty() && n.pron != "it" || matches!(n.amt, Amt::Num(_)) || self.w.flows.iter().any(|f| f.event == "do" && f.habit && f.who.iter().any(|w| self.w.ents[*w].noun == n.noun))) {
+                // "... for the fence"
+                if let Some(i) = pps.iter().position(|p| p.prep == "for" && !p.np.noun.is_empty() && !self.b.person(&p.np.noun)) {
+                    let g = pps.remove(i).np;
+                    if number_in(&g) { return no("two kinds of work were not understood") }
+                    self.one_job(&g)?;
+                }
                 self.silent(pps, t)?;
                 let v = if ask { let v = self.unknown("the time", &dim("time")); self.asked = true; v } else { self.qty(&d)?.v };
                 self.job_time(&Np { rel: vec![], ..n.clone() }, &v, t)?;
@@ -620,6 +640,7 @@ impl Reader<'_> {
         let mut times = int(1);
         let mut what = what;
         if let Some(n) = &mut what {
+            if self.b.person(&n.noun) && matches!(&n.amt, Amt::Num(x) if !x.is_one()) { return no("whether they do this one after the other is open") }
             if let Amt::Num(x) = &n.amt { times = x.clone(); n.amt = Amt::No; n.many = false }
             if !n.name.is_empty() || self.b.person(&n.noun) || !n.pron.is_empty() && n.pron != "it" { self.who(Some(n))?; }
         }

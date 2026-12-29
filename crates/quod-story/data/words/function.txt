@@ -7,7 +7,7 @@ today | adv | now, when
 currently, at the moment, nowadays, by now, at present | adv | now
 then, later, afterwards, after that, next, meanwhile, soon, finally | adv | mid, then
 at first, originally, initially, to begin with, at the beginning, at the start, in the beginning, before, to start with, beforehand | adv | first
-in the end, at the end, in all, so far, after all that | adv | now
+in the end, at the end, so far, after all that | adv | now
 altogether, in total, together, all together, between them, in all, overall, combined, all told, between the two of them, as a whole | adv | all
 together | adv | joint
 left, left over, over, remaining | adv | left
@@ -33,6 +33,8 @@ once | adv | when
 mr, mrs, ms, miss, dr, aunt, uncle, team, class, shop, farmer, grandpa, grandma, professor, room, flat, table, store, coach, bus, town, auntie | title |
 # verbs that people use for the same thing
 stop, rest, pause, halt, stand still, take a break, break down, sleep, have a break | halt | yes
+# work that is done sooner when more people do it
+work | together | paint, build, dig, clean, mow, wash, repair, pack, fold, sew, plant, harvest, pick, load, unload, clear, clear out, tidy, iron, wrap, assemble, peel, fill, empty, drain, sort, stack, polish, decorate, put up, set up, prepare, water, shovel, sweep, rake, plaster, tile, renovate, deliver, count, type, copy, check, print, produce, make, weed, saw, cut, pump, pump out, wallpaper, correct, mark, translate, cover, serve, feed, sign, solve, answer
 give | alike | give away
 eat | alike | eat up
 use | alike | use up

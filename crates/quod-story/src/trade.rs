@@ -9,6 +9,10 @@ use crate::words::{dim, Dims};
 use crate::world::*;
 use quod_num::Rat;
 
+/// "3 different books": one is not like the other
+pub fn differ(n: &Np) -> bool {
+    n.marks.iter().any(|m| ["different", "various", "assorted", "mixed", "unequal"].contains(&m.as_str()))
+}
 impl Reader<'_> {
     /// "a kilo", "per 100 g": the amount something is for
     pub fn per_unit(&mut self, p: &Per) -> R<Option<(Rat, Dims)>> {
@@ -47,6 +51,7 @@ impl Reader<'_> {
                 if let (Some(g), Some(b)) = (get("goods"), get("bill")) { if self.w.wants.is_empty() && (n.pron == "they" || self.kind(n).is_ok_and(|k| k.noun == g.2.noun && k.marks.iter().all(|m| g.2.marks.contains(m)))) { return Ok(b.1.clone()) } }
             }
         }
+        if differ(n) && self.c.wh == Wh::No { return no("each of them can have a price of its own") }
         let q = if n.amt != Amt::No || n.det == "a" { self.qty(n)? } else if n.many || !n.pron.is_empty() { if n.det.is_empty() && n.pron.is_empty() { return no("how many of them was not said") } self.set(n)? } else { Q { v: Val::num(int(1)), kind: self.kind(n)? } };
         self.extras(n, &q)?;
         self.worth_of(&q)
@@ -349,10 +354,10 @@ impl Reader<'_> {
     /// "How many still fit in": what it holds less what is in it
     pub fn room(&mut self, goods: Option<Np>, pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
         let Some(g) = goods.filter(asks) else { return no("what fits was not understood") };
-        if !t.plain() || self.c.not { return no("what fits was not understood") }
+        if !t.plain() || self.c.not || !["can", "could"].contains(&self.c.modal.as_str()) && g.more == 0 && !self.c.verb.starts_with("fit") { return no("what fits was not understood") }
         self.silent(pps, t)?;
         let q = self.qty(&Np { more: 0, ..g })?;
-        let fits: Vec<Rate> = self.w.rates.iter().filter(|r| r.val.dims == q.v.dims && (r.of.noun.is_empty() || self.covers(&q.kind, &r.of) || self.covers(&r.of, &q.kind) || q.kind.noun.is_empty())).cloned().collect();
+        let fits: Vec<Rate> = self.w.rates.iter().filter(|r| (r.cap || r.of.noun.is_empty()) && r.val.dims == q.v.dims && (r.of.noun.is_empty() || self.covers(&q.kind, &r.of) || self.covers(&r.of, &q.kind) || q.kind.noun.is_empty())).cloned().collect();
         let [r] = fits.as_slice() else { return open("how much fits in was not said") };
         let mut v = vec![];
         for l in &self.w.lines { if let Key::Stock { who: Some(h), .. } = &l.key { if self.w.ents[*h].noun == r.per.noun && l.lv[0].dims == q.v.dims && l.lv.last() != Some(&r.val) && l.told.contains(&true) { v.push(l.lv.last().unwrap().clone()) } } }
@@ -567,6 +572,8 @@ impl Reader<'_> {
         }
         self.w.kind = Some(q.kind.clone());
         self.rate(q.kind.clone(), n.kind, q.v)?;
+        if ["can", "could"].contains(&self.c.modal.as_str()) { if let Some(r) = self.w.rates.last_mut() { r.room = true } }
+        if let Some(r) = self.w.rates.last_mut() { r.cap = true }
         if !each && b.amt == Amt::No && !q.kind.noun.is_empty() && !["can", "could"].contains(&self.c.modal.as_str()) { let e = self.thing(&b)?; self.full(e, &q.kind) }
         Ok(())
     }

@@ -165,6 +165,7 @@ impl Reader<'_> {
             _ => self.prices(),
         };
         let i = match all.as_slice() { [i] => *i, [] => return open("the price before was not said"), _ => return no("of which price this is taken off is open") };
+        if self.w.flows.iter().any(|f| f.event == "buy" && !f.habit) { return no("whether that was bought at the old price or at the new one is open") }
         let share = if up { &int(1) + r } else { &int(1) - r };
         let p = self.phase(i, t, true)?;
         let name = self.line_name(i);

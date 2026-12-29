@@ -35,6 +35,8 @@ pub struct Np {
     pub more: i8,
     /// "than Tom has now"
     pub now: bool,
+    /// "than Tom was 3 years ago", "than Tom had last week": the time back, or nothing if it is not known how long
+    pub back: Option<Option<(Rat, Unit)>>,
     /// "3 pens more": the word stands behind; "another 3"
     pub behind: bool,
     pub another: bool,
@@ -178,7 +180,9 @@ impl<'a> Grammar<'a> {
             if t.k != Kind::Word || has(CLOSED, &t.w) || has(PREPS, &t.w) && !self.b.known_noun(&t.w) || self.is(j, "percent % times half halves third thirds quarter quarters") || t.w.strip_suffix('s').is_some_and(|w| crate::lex::ORDINALS[4..].contains(&w)) { break }
             // A name is no thing
             if !(t.cap && !t.first && !self.b.known_noun(&t.w)) {
-                for n in self.b.noun(&t.w) { r.push(((marks.clone(), n), j + 1)) }
+                // "A crate can hold 20 bottles" is about a crate and no can
+                let may = t.w == "can" && !marks.is_empty() && self.t.get(j + 1).is_some_and(|n| n.k == Kind::Word && self.b.verb(&n.w).iter().any(|(_, f)| *f == Form::Base) && !has(PREPS, &n.w));
+                if !may { for n in self.b.noun(&t.w) { r.push(((marks.clone(), n), j + 1)) } }
             }
             let nouns = self.b.noun(&t.w);
             let plural = !nouns.is_empty() && nouns.iter().all(|n| n.many);
@@ -528,6 +532,16 @@ impl<'a> Grammar<'a> {
         for (n, e) in self.owned(i + 1) {
             r.push((Some(Box::new(n.clone())), e));
             if self.is(e, "does did do has had have is was are am") {
+                // "as old as Eva was 2 years ago"
+                if self.is(e, "had was were did") {
+                    let ago = self.measure(e + 1).into_iter().filter(|(_, k)| self.is(*k, "ago earlier before")).collect::<Vec<_>>();
+                    let gone = self.adv(e + 1).into_iter().find(|a| self.b.sense(&a.0, "adv").is_some_and(|s| s.has("gone") || s.has("first") || s.has("when") && !s.has("now")));
+                    if !ago.is_empty() { for (m, k) in ago { r.push((Some(Box::new(Np { back: Some(Some(m)), ..n.clone() })), k + 1)) } continue }
+                    // "than Max had on Monday"
+                    let day = self.is(e + 1, "on in at since during") && { let k = if self.is(e + 2, "the last this") { e + 3 } else { e + 2 }; self.b.noun(self.w(k)).iter().any(|n| self.b.flag(&n.one, "when")) };
+                    if day { let k = if self.is(e + 2, "the last this") { e + 4 } else { e + 3 }; r.push((Some(Box::new(Np { back: Some(None), ..n })), k)); continue }
+                    if let Some(a) = gone { r.push((Some(Box::new(Np { back: Some(None), ..n })), a.1)); continue }
+                }
                 r.push((Some(Box::new(n.clone())), e + 1));
                 // "as old as Eva is now": at that time, and not at the time of the sentence
                 if self.is(e, "is are am has have") && self.is(e + 1, "now today") { r.push((Some(Box::new(Np { now: true, ..n })), e + 2)) }
@@ -643,6 +657,11 @@ impl<'a> Grammar<'a> {
             let j = if self.is(i + 1, "of") && p == "out" { i + 2 } else { i + 1 };
             for (n, e) in self.np(j) { if has("i he she we they", &n.pron) { continue } r.push((Pp { prep: p.clone(), np: n }, e)) }
             if p == "between" || p == "of" || p == "from" || p == "in" || p == "with" || p == "for" { for (n, e) in self.many(j) { r.push((Pp { prep: p.clone(), np: n }, e)) } }
+            // "since yesterday", "since last year"
+            if p == "since" {
+                if self.w(i + 1) == "yesterday" { r.push((Pp { prep: p.clone(), np: Np { noun: "yesterday".into(), known: true, ..Np::default() } }, i + 2)) }
+                if self.is(i + 1, "last this") { for n in self.b.noun(self.w(i + 2)) { if !n.many && self.b.flag(&n.one, "when") { r.push((Pp { prep: p.clone(), np: Np { noun: n.one, marks: if self.w(i + 1) == "last" { vec!["last".into()] } else { vec![] }, known: true, ..Np::default() } }, i + 3)) } } }
+            }
             if p == "in" || p == "into" { if self.w(i + 1) == "half" { r.push((Pp { prep: p, np: Np { amt: Amt::Num(int(2)), noun: "part".into(), known: true, ..Np::default() } }, i + 2)) } }
         }
         // "last winter", "that week", "this Monday"
@@ -662,7 +681,8 @@ impl<'a> Grammar<'a> {
         for n in (1..=5).rev() {
             if i + n > self.t.len() { continue }
             let s = self.t[i..i + n].iter().map(|t| t.w.as_str()).collect::<Vec<_>>().join(" ");
-            if self.b.is(&s, "adv") { return vec![(s, i + n)] }
+            // "since the morning" is a time, "since" alone says nothing
+            if self.b.is(&s, "adv") && (s != "since" || self.stop(i + n)) { return vec![(s, i + n)] }
         }
         vec![]
     }
