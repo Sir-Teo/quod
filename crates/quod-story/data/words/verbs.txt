@@ -71,7 +71,7 @@ lend out | verb | move(who=subj, goods=obj, to=to) | lent
 send out | verb | move(who=subj, goods=obj, to=to) | sent
 hand | verb | move(who=subj, goods=obj, to=iobj/to) |
 lend | verb | move(who=subj, goods=obj, to=iobj/to) | lent
-bring | verb | bring(who=subj, goods=obj, to=iobj/to) | brought
+bring | verb | bring(who=subj, goods=obj, to=iobj/to/into) | brought
 send | verb | move(who=subj, goods=obj, to=iobj/to) | sent
 pass | verb | move(who=subj, goods=obj, to=iobj/to) |
 leave | verb | leave(goods=subj, from=obj) | left
@@ -549,3 +549,7 @@ throw | verb | pack(who=subj, goods=obj, into=into) | threw thrown
 burn down | verb | change(what=subj, by=by/obj, to=to, up=0) | burnt burned
 count | verb | place(who=subj, goods=obj, place!=in/on/at) |
 rise | verb | change(what=subj, by=by/obj, to=to, up=1) | rose risen
+owe | verb | owe(who=subj, goods=obj) |
+cover | verb | hold(what=subj, goods=obj) |
+bring in | verb | arrive(goods=obj) | brought
+carry in | verb | arrive(goods=obj) |

@@ -168,7 +168,7 @@ impl Reader<'_> {
                     "later" => { self.w.shift = Some(v); continue }
                     "in" | "for" | "after" | "over" | "within" | "during" | "per" => {
                         if t.dur.is_some() { return no("two durations") }
-                        if v.dims == dim("year") && ["in", "after"].contains(&p.prep.as_str()) { t.ahead |= p.prep == "in" && !ask; self.w.shift = Some(v) } else { t.dur = Some(v) }
+                        if v.dims == dim("year") && ["in", "after"].contains(&p.prep.as_str()) && !(self.w.asking && p.prep == "in" && ["cost", "pay", "earn", "save", "spend"].contains(&self.c.verb.as_str()) && !self.w.lines.iter().any(|l| matches!(l.key, Key::Attr { .. }))) { t.ahead |= p.prep == "in" && !ask; self.w.shift = Some(v) } else { t.dur = Some(v) }
                         continue
                     }
                     _ => {}
@@ -183,6 +183,8 @@ impl Reader<'_> {
             // "has risen since the morning", "at the last stop": before the moment that is told
             if p.prep == "since" && (self.b.flag(&n.noun, "when") || n.noun == "yesterday") && !number_in(n) && !self.w.asking && (self.c.perfect || self.c.tense == Tense::Past) { self.since.push(n.noun.clone()); self.since.extend(n.marks.iter().cloned()); continue }
             if n.nth == Some(-1) && n.amt == Amt::No && !self.w.asking && self.c.tense == Tense::Past { t.gone = true }
+            // "After a week 38 were left"
+            if p.prep == "after" && n.det == "a" && self.b.flag(&n.noun, "when") && !number_in(n) && !self.w.asking && self.w.flows.iter().all(|f| !f.habit) && ["be", "have"].contains(&self.c.verb.as_str()) { t.then = true; continue }
             if self.b.flag(&n.noun, "when") && (["from", "since", "until", "till", "before"].contains(&p.prep.as_str()) || p.prep == "after" && n.det != "the") { return no(format!("what \"{} {}\" says about the time was not understood", p.prep, n.noun)) }
             // "on both days"
             if n.det == "both" && n.noun == "day" && n.amt == Amt::No && p.prep == "on" && self.w.asking {
@@ -326,7 +328,7 @@ impl Reader<'_> {
         }
         // What is said with "if" holds for a question; without one it is a rule, and no rule is read here
         if c.link == "if" && c.wh == Wh::No && !self.w.asking { return no("the part with \"if\" was not understood") }
-        if c.not && c.verb != "be" && !self.b.frames_of(&c.senses, "part") { return no("what \"not\" changes here was not understood") }
+        if c.not && c.verb != "be" && !(c.verb == "have" && c.wh == Wh::Amount && !self.w.parts.is_empty() && c.subj.as_ref().is_some_and(|s| s.amt == Amt::Ask)) && !self.b.frames_of(&c.senses, "part") { return no("what \"not\" changes here was not understood") }
         // "How many full bags": whole ones only
         if c.wh != Wh::No && c.objs.iter().chain(&c.subj).any(|n| asks(n) && n.marks.iter().any(|m| ["full", "whole", "complete"].contains(&m.as_str()))) { self.w.down = true }
         if c.wh != Wh::No {
@@ -462,7 +464,7 @@ impl Reader<'_> {
             if !c.passive { let n = pps.len(); self.who(s.as_ref())?; if self.rows(o, pps, t)? { return Ok(()) } if pps.len() < n { self.subject.clear() } }
         } }
         // "a magazine for 2.40 euros and a drink for 1.25 euros": one after the other
-        if let Some((i, o)) = c.objs.iter().enumerate().find(|(_, o)| o.and.len() > 1).filter(|_| crate::events::events().contains_key(&f.event) && !["share", "pack", "need", "pay", "cost", "part", "note", "hold", "cut"].contains(&f.event.as_str())) {
+        if let Some((i, o)) = c.objs.iter().enumerate().find(|(_, o)| o.and.len() > 1).filter(|_| (f.event == "go" || crate::events::events().contains_key(&f.event)) && !["share", "pack", "need", "pay", "cost", "part", "note", "hold", "cut"].contains(&f.event.as_str())) {
             let all = o.and.clone();
             let mut all = all;
             if f.event == "buy" || f.event == "sell" {
@@ -509,8 +511,21 @@ impl Reader<'_> {
             if let Some(s) = subj.take() { if !(c.wh == Wh::Amount && objs.len() == 1 && f.slots.iter().any(|s| s.1.contains("iobj"))) && !objs.is_empty() { objs.push(s) } else { objs.insert(0, s) } }
             if let Some(i) = pps.iter().position(|p| p.prep == "by" && p.np.amt == Amt::No && p.np.det != "each") { subj = Some(pps.remove(i).np) }
         }
+        // "The caretaker brought in 3 chairs": who did it changes nothing
+        if ["bring in", "carry in"].contains(&c.verb.as_str()) && f.event == "arrive" && !c.passive && c.wh == Wh::No { let s = subj.take(); if s.as_ref().is_some_and(number_in) { return no("who brings this was not understood") } self.who(s.as_ref())?; self.subject.clear() }
+        if f.event == "owe" { return self.owes(subj, objs, pps, t) }
+        // "He pays back 18 dollars", when his debt was told
+        if self.w.debt.is_some() && (c.verb == "pay" && c.advs.iter().any(|a| self.says(a, "back")) || c.verb == "pay back") { return self.repays(subj, objs, pps, t) }
         // "She was left with 8"
         if c.passive && c.verb == "leave" { if let (Some(o), true) = (Self::take(pps, "with"), objs.len() == 1) { t.now = true; return self.have(objs.pop(), vec![o], pps, t) } }
+        // "The bus left the station with 32 passengers": so many are in it
+        if let (true, Wh::No, true, Some(s), Some(i)) = (["leave", "start", "set off", "depart"].contains(&c.verb.as_str()) && !c.passive && !c.not && c.modal.is_empty(), c.wh, t.plain() && !t.left && !t.first && objs.iter().all(|o| !number_in(o) && !self.b.person(&o.noun)), &subj, pps.iter().position(|p| p.prep == "with" && matches!(p.np.amt, Amt::Num(_)) && !p.np.noun.is_empty())) { if self.b.is_a(&s.noun, "vehicle") && s.amt == Amt::No && s.pron.is_empty() {
+            let g = pps.remove(i).np;
+            if self.w.lines.iter().any(|l| matches!(&l.key, Key::Stock { who: Some(h), .. } if self.w.ents[*h].noun == s.noun)) { return no("whether these were there already is open") }
+            return self.have(subj, vec![g], pps, t);
+        } }
+        // "Nils works from 9:30 to 16:45. How long does he work?"
+        if DOES.contains(&c.verb.as_str()) && f.event != "last" && objs.is_empty() && (matches!(t.clock.as_slice(), [(p, ..), (q, ..)] if p == "from" && ["to", "until", "till"].contains(&q.as_str())) || c.wh != Wh::No && c.adj.as_ref().is_some_and(|a| a.word == "long" && a.deg == Deg::Plain) && self.w.spans.len() == 1 && self.w.spans[0].noun.is_empty() && self.w.flows.is_empty() && self.w.lines.is_empty()) { if c.wh != Wh::No && (!t.plain() || !t.tags.is_empty() || self.w.duty.is_some()) || t.per.is_some() || !c.modal.is_empty() { return no("how long this goes on was not understood") } return self.lasts_verb(subj, None, pps, t) }
         // "every 12 minutes" stands where an object stands
         objs.retain(|o| match (&o.amt, o.det.as_str()) { (Amt::Unit(x, u), "every") if u.dims == dim("time") => { self.w.heard.push(x.clone()); t.per = Some(x * &u.size); false } _ => true });
         if objs.len() == 2 && asks(&objs[0]) { objs.swap(0, 1) }
@@ -735,11 +750,35 @@ impl Reader<'_> {
                         self.w.eqs.last_mut().unwrap().from = From::Assumed(format!("One {} weighs as much as the other.", show(&k, false)));
                         return Ok(());
                     }
-                    let q = self.qty(&Np { noun: String::new(), ..o.clone() })?;
+                    let q = self.qty(&Np { noun: String::new(), per: Per::No, ..o.clone() })?;
                     if q.v.dims != dim("mass") { return no("this measures something else") }
+                    if o.per == Per::Each {
+                        // "Four crates weigh 35 kg each"
+                        self.w.note(format!("the weight of one {}: {}", show(&k, false), self.number(&q.v)));
+                        self.there(&Q { v: Val::num(x), kind: k })?;
+                        self.w.lines[i].told[0] = true;
+                        let one = self.level(i, false);
+                        return self.equal(&one, &q.v);
+                    }
+                    if o.per != Per::No { return no("how much they weigh was not understood") }
                     self.w.note(format!("the weight of {}", self.much(&Val::num(x), &k)));
                     self.w.lines[i].told[0] = true;
                     return self.assume(&all, &q.v, &format!("One {} weighs as much as the other.", show(&k, false)));
+                }
+                // "There are 24 crates. Each weighs 35 kg. How much do the crates weigh?": all of them
+                if let Some(n) = get("what").filter(|n| asks(&o) && n.many && n.amt == Amt::No && !n.noun.is_empty() && !self.b.person(&n.noun) && n.and.is_empty() && !t.each && n.det != "each") {
+                    let k = self.kind(&n)?;
+                    let own: Vec<usize> = (0..self.w.ents.len()).filter(|i| self.w.ents[*i].noun == k.noun && self.w.lines.iter().any(|l| matches!(&l.key, Key::Attr { of, what } if of == i && what == "weight"))).collect();
+                    let Some(x) = self.count(&k) else { return open(format!("how many {} there are was not said", show(&k, true))) };
+                    let [e] = own.as_slice() else { return open("what one of them weighs was not said") };
+                    if !t.plain() || t.left || t.first || c.not || self.w.ents[*e].marks != k.marks || !matches!(&o.amt, Amt::Ask | Amt::AskUnit(_)) || matches!(&o.amt, Amt::AskUnit(u) if u.dims != dim("mass")) { return no("how much they weigh was not understood") }
+                    self.silent(pps, t)?;
+                    let i = self.attr(*e, "weight")?;
+                    let all = self.level(i, false).mul(&x);
+                    self.w.note(format!("the question: the weight of all {}", show(&k, true)));
+                    let all = { let y = self.unknown("the weight of all of them", &dim("mass")); self.assume(&y, &all, &format!("One {} weighs as much as the other.", show(&k, false)))?; y };
+                    self.ask(all, if let Amt::AskUnit(u) = &o.amt { Some(u.clone()) } else { None }, Form::Number, "");
+                    return Ok(());
                 }
                 // "Tilda weighs 40 kg with her rucksack": both together
                 let mut s = get("what");

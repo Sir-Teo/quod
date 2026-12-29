@@ -111,7 +111,11 @@ fn stray(w: &World, p: &Poly, used: &[(Kind, Vec<usize>, String)], used_vars: &[
     let other = |x: &(Kind, Vec<usize>, String)| !who.is_empty() && !x.1.is_empty() && !x.1.iter().any(|i| who.contains(i)) && !place;
     let event = |x: &(Kind, Vec<usize>, String)| !state && !x.2.is_empty() && x.2 != "rate" && x.2 != *verb && used.iter().all(|u| u.2 != x.2) && w.flows.iter().any(|f| f.verb == *verb);
     // What was there before is no part of "how many did he sell"
-    let before = |x: &(Kind, Vec<usize>, String)| !state && x.2.is_empty() && used.iter().any(|u| !u.2.is_empty() && u.2 != "rate" && u.2 != "price" && near(&u.0.noun, &x.0.noun));
+    // But "150 were there, then 38" tells itself how many were sold
+    let gap = p.vars().iter().any(|v| w.lines.iter().any(|l| matches!(l.key, Key::Stock { .. }) && l.told.iter().filter(|t| **t).count() > 1 && l.lv.iter().any(|x| x.p.vars().contains(v))));
+    let before = |x: &(Kind, Vec<usize>, String)| !gap && !state && x.2.is_empty() && used.iter().any(|u| !u.2.is_empty() && u.2 != "rate" && u.2 != "price" && near(&u.0.noun, &x.0.noun));
+    // "A bag of 5 kg costs 11 dollars. How much do 3 bags cost?"
+    if !all.is_empty() && all.iter().all(|x| x.2 == "rate") && w.asks.iter().all(|a| a.val.dims == dim("money")) && p.vars().iter().all(|v| !w.vars[*v].dims.is_empty()) && w.rates.iter().any(|r| p.vars().iter().any(|v| r.val.p.vars().contains(v)) && used.iter().any(|u| u.2 == "price") && w.lines.iter().any(|l| matches!(&l.key, Key::Price { kind, dims } if dims.is_empty() && kind.noun == r.per.noun) && l.lv.iter().any(|v| v.p.vars().iter().any(|v| used_vars.contains(v))))) { return false }
     // "Each book has 200 pages", and no word of pages elsewhere
     let rate = |x: &(Kind, Vec<usize>, String)| x.2 == "rate" && !(w.asked_now && w.asks.iter().any(|a| near(&a.noun, &x.0.noun))) && w.rates.iter().any(|r| r.per == x.0 && !r.of.noun.is_empty() && !w.asks.iter().any(|a| near(&a.noun, &r.of.noun)) && !used.iter().any(|u| near(&u.0.noun, &r.of.noun)) && !w.lines.iter().any(|l| matches!(&l.key, Key::Stock { kind, .. } if near(&kind.noun, &r.of.noun))) && !w.flows.iter().any(|f| f.slots.iter().any(|s| near(&s.2.noun, &r.of.noun))));
     if *first {

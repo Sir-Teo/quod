@@ -281,6 +281,26 @@ impl Reader<'_> {
         if let Some(i) = pps.iter().position(|p| p.prep == "in" && p.np.noun == "ratio") {
             let r = pps.remove(i).np.ratio;
             let Some(l) = all.iter().find(|n| n.and.len() > 1) else { return no("what this ratio is of was not understood") };
+            // "Ali and Bea share 30 dollars in the ratio 2 to 3"
+            if let ([o], Some(s), true) = (c.objs.as_slice(), &c.subj, ["share", "divide", "split"].contains(&c.verb.as_str())) {
+                if s.and.len() != r.len() || !matches!(o.amt, Amt::Unit(..) | Amt::Num(_)) || o.of.is_some() || o.more != 0 || o.and.len() > 1 || c.not || !t.plain() || !c.modal.is_empty() || !self.w.flows.is_empty() || r.iter().any(|x| x.is_zero() || x.is_neg()) { return no("what is shared in this ratio was not understood") }
+                let w = self.who(Some(s))?;
+                self.silent(pps, t)?;
+                if w.len() != r.len() { return no("who shares this was not understood") }
+                let q = self.qty(o)?;
+                let v = self.told_var("what is shared", &q.v)?;
+                let sum = r.iter().fold(int(0), |s, x| &s + x);
+                for (e, x) in w.iter().zip(&r) {
+                    self.w.heard.push(x.clone());
+                    self.w.note(format!("{} gets {} of {} parts", self.call(*e), x, sum));
+                    let part = v.times(&(x / &sum));
+                    let y = self.unknown(&format!("the part of {}", self.call(*e)), &part.dims);
+                    self.equal(&y, &part)?;
+                    self.w.flows.push(Flow { event: "gain".into(), verb: "get".into(), who: vec![*e], slots: vec![("goods".into(), y, q.kind.clone())], tags: vec![], habit: false, to: vec![], clock: None });
+                }
+                self.w.kind = Some(q.kind);
+                return Ok(true);
+            }
             if c.not || !t.plain() { return no("this ratio was not understood") }
             self.silent(pps, t)?;
             self.in_ratio(&l.and, &r)?;
@@ -289,6 +309,33 @@ impl Reader<'_> {
         // "We leave a 15 percent tip", "he gets a discount of 10 percent"
         let share = |n: &Np| self.b.flag(&n.noun, "extra") || self.b.flag(&n.noun, "cut");
         let told = |n: &Np| matches!(n.amt, Amt::Part(_)) && n.of.is_none() || n.amt == Amt::No && n.of.as_ref().is_some_and(|o| matches!(o.amt, Amt::Part(_)));
+        // "She gets a discount of 60 dollars": so much less
+        if let ([o], true) = (c.objs.as_slice(), ["get", "receive", "have"].contains(&c.verb.as_str())) {
+            let less = [Some(o), o.of.as_deref()].into_iter().flatten().find(|n| matches!(&n.amt, Amt::Unit(_, u) if u.dims == dim("money")) && n.more == 0 && n.per == Per::No && n.post.is_empty()).cloned();
+            if let (true, Some(n)) = (self.b.flag(&o.noun, "cut") && o.post.is_empty() && o.marks.is_empty() && o.more == 0, less) {
+                if c.not || !t.plain() || t.each || t.joint || !c.modal.is_empty() || !self.w.extra.is_empty() || !self.w.wants.is_empty() || self.w.bill.is_some() || c.subj.as_ref().is_some_and(|s| number_in(s) || s.of.is_some()) || pps.iter().any(|p| number_in(&p.np)) { return no("what this discount changes was not understood") }
+                self.who(c.subj.as_ref())?;
+                self.silent(pps, t)?;
+                let q = self.qty(&Np { of: None, noun: String::new(), marks: vec![], ..n })?;
+                let v = self.told_var("the discount", &q.v)?;
+                self.w.note(format!("{} less has to be paid", self.number(&q.v)));
+                let prices = self.prices();
+                let buys: Vec<usize> = (0..self.w.flows.len()).filter(|i| self.w.flows[*i].event == "buy").collect();
+                match (prices.as_slice(), buys.as_slice()) {
+                    ([i], []) if self.w.flows.is_empty() => self.change(*i, &v, false, t)?,
+                    (_, [f]) if self.w.flows.len() == 1 && self.w.flows[*f].who == self.subject => {
+                        let Some(k) = self.w.flows[*f].slots.iter().position(|s| s.0 == "bill") else { return no("what this discount is on was not understood") };
+                        let old = self.w.flows[*f].slots[k].1.clone();
+                        let new = self.unknown("the bill less the discount", &old.dims);
+                        let s = self.plus(&new, &v, 1)?;
+                        self.equal(&s, &old)?;
+                        self.w.flows[*f].slots[k].1 = new;
+                    }
+                    _ => return no("what this discount is on was not understood"),
+                }
+                return Ok(true);
+            }
+        }
         if let ([o], true) = (c.objs.as_slice(), ["leave", "give", "pay", "add", "get", "have", "receive", "offer", "charge"].contains(&c.verb.as_str())) {
             if share(o) && told(o) {
                 if c.not || !t.plain() || !["", "want", "must", "will"].contains(&c.modal.as_str()) || c.subj.as_ref().is_some_and(|s| number_in(s) || s.of.is_some()) { return no("who gets this share was not understood") }

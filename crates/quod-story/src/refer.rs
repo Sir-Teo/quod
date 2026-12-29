@@ -104,7 +104,7 @@ impl<'a> Reader<'a> {
         let g = self.b.sense(&first, "name").map_or("", |s| if s.has("she") { "she" } else { "he" });
         let g = match first.as_str() { "mr" => "he", "mrs" | "ms" | "miss" | "aunt" => "she", "uncle" => "he", _ => g };
         let person = noun.is_empty() || !self.b.known_noun(noun) || self.b.person(noun);
-        self.new_ent(Ent { name: name.into(), noun: noun.into(), gender: g.into(), person, many: ["i", "we", "you", "they"].contains(&name) && name != "i", ..Ent::default() })
+        self.new_ent(Ent { name: name.into(), noun: noun.into(), gender: g.into(), person, many: ["we", "you", "they"].contains(&name) || name.starts_with("The ") && name.ends_with('s'), ..Ent::default() })
     }
     fn gender(&self, noun: &str) -> &'static str {
         if self.b.flag(noun, "he") { "he" } else if self.b.flag(noun, "she") { "she" } else { "" }
@@ -239,6 +239,10 @@ impl<'a> Reader<'a> {
     pub fn ent(&mut self, n: &Np) -> R<usize> {
         if !n.name.is_empty() {
             let known = self.w.ents.iter().any(|e| e.name == n.name);
+            // Mr Miller is one of the Millers
+            let last = |x: &str| x.rsplit(' ').next().unwrap_or("").trim_end_matches('s').to_string();
+            let family = |x: &str| x.starts_with("The ") && x.ends_with('s');
+            if self.w.ents.iter().any(|e| e.name != n.name && !e.name.is_empty() && (family(&e.name) || family(&n.name)) && last(&e.name) == last(&n.name)) { return no("whether one of the family is counted with them is open") }
             let e = self.named(&n.name, &n.noun);
             if let (Some(o), false) = (&n.own, known) { let s = std::mem::take(&mut self.subject); let o = self.ent(o); self.subject = s; self.w.ents[e].owner = Some(o?) }
             return Ok(e);
@@ -722,6 +726,7 @@ impl<'a> Reader<'a> {
         v.dedup();
         if k.noun == "money" { return Ok(dim("money")) }
         // "The tank holds 90 litres", and nobody said of what
+        if v.is_empty() && self.b.is_a(&k.noun, "fruit") { return Ok(Dims::new()) }
         if v.is_empty() && self.b.flag(&k.noun, "mass") { let bare: Vec<Dims> = self.w.lines.iter().filter(|l| matches!(&l.key, Key::Stock { kind, .. } if kind.noun.is_empty())).map(|l| l.lv[0].dims.clone()).collect(); if let [d] = bare.as_slice() { return Ok(d.clone()) } }
         match v.as_slice() { [] if self.b.flag(&k.noun, "mass") => open(format!("no amount of {} was told", k.noun)), [] => Ok(Dims::new()), [d] => Ok(d.clone()), _ => { let d = v[0].clone(); if v.iter().all(|x| *x == d) { Ok(d) } else { no("this is measured in two ways") } } }
     }

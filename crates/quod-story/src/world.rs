@@ -137,6 +137,10 @@ pub struct World {
     /// Amounts that the story itself puts elsewhere or into another amount, so that they need no part in an answer: the quantity,
     /// whose they were, the verb
     pub apart: Vec<(usize, Vec<usize>, String)>,
+    /// Stocks of which a part went, and only for all of them together it was said how much
+    pub split: Vec<usize>,
+    /// Who owes, to whom, and how much
+    pub debt: Option<(usize, Option<usize>, Val)>,
     /// Which events were told with "of them"; which of them say only where something came from
     pub within: Vec<usize>,
     pub origin: Vec<usize>,

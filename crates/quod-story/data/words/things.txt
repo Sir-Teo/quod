@@ -25,7 +25,7 @@ picture, snapshot, selfie | noun | is photo
 doll, teddy, ball, kite, puzzle, marble | noun | is toy
 coin | noun | whole
 note | noun | thing
-bread, flour, sugar, water, milk, juice, rice, butter, tea, coffee, lemonade, paint, sand, gravel, cloth, fabric, wool, wire, rope, ribbon, wood, oil, petrol, fuel, honey, jam, cheese, meat, salt, soup, syrup, vinegar, cocoa, fat, yoghurt, food, soil, cement, stock, squash, grass, corn, wheat, hay, chocolate, string, wine, apple juice, orange juice, dough, fertiliser, compost, stone, cake, pizza, pie, fence, land, ice cream, fish, cotton, tape, garden hose, beef, washing powder, dog food, cat food | noun | mass
+bread, flour, sugar, water, milk, juice, rice, butter, tea, coffee, lemonade, paint, sand, gravel, cloth, fabric, wool, wire, rope, ribbon, wood, oil, petrol, fuel, honey, jam, cheese, meat, salt, soup, syrup, vinegar, cocoa, fat, yoghurt, food, soil, cement, stock, squash, grass, corn, wheat, hay, chocolate, string, wine, paper, cardboard, apple juice, orange juice, dough, fertiliser, compost, stone, cake, pizza, pie, fence, land, ice cream, fish, cotton, tape, garden hose, beef, washing powder, dog food, cat food | noun | mass
 work, homework, breakfast, lunch, dinner, supper, fun, rain, snow, sunshine, school, town, bed, sale, holiday, tax, change, interest, pay, age, height, length, width, weight | noun | bare
 money, cash, pocket money | noun | mass, money
 pair | noun | thing

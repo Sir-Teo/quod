@@ -48,6 +48,29 @@ impl Reader<'_> {
         // "6 km at noon"
         if c.wh == Wh::No && t.dur.is_none() && matches!(t.clock.as_slice(), [(p, ..)] if p == "at") && way.is_some() { self.w.heard.extend(t.clock.iter().map(|x| int(x.1))); t.tags.extend(t.clock.drain(..).map(|x| x.1.to_string())) }
         let ask = c.adj.as_ref();
+        // "How much further did his sister cycle", "how many more kilometres did she run than he"
+        let more = way.as_ref().filter(|n| asks(n) && n.more != 0 && n.per == Per::No && n.of.is_none()).map(|n| (n.more, n.than.as_deref().cloned(), n.amt.clone())).or(ask.filter(|a| a.word == "far" && a.deg == Deg::More && matches!(a.by, Amt::Ask | Amt::AskUnit(_)) && way.is_none()).map(|a| (1, a.than.as_deref().cloned(), a.by.clone())));
+        if let Some((sign, than, by)) = more {
+            let than = than.or_else(|| Self::take(pps, "than"));
+            if !t.plain() || !t.tags.is_empty() || t.joint || t.each || !c.modal.is_empty() || c.not || speed.is_some() || matches!(&by, Amt::AskUnit(u) if u.dims != dim("len")) { return no("how this is compared was not understood") }
+            let w = self.who(who.as_ref())?;
+            self.silent(pps, t)?;
+            let mut all: Vec<Vec<usize>> = vec![];
+            for f in self.w.flows.iter().filter(|f| f.event == "go" && !f.habit) { if !all.contains(&f.who) { all.push(f.who.clone()) } }
+            let other = match than { Some(n) => { if number_in(&n) { return no("how this is compared was not understood") } self.ents(&n)? } None => { all.retain(|x| *x != w); let [o] = all.as_slice() else { return open("further than who was not said") }; o.clone() } };
+            if other == w || w.len() != 1 || self.w.flows.iter().any(|f| f.event == "go" && f.habit) { return no("how this is compared was not understood") }
+            let mut v = vec![];
+            for x in [&w, &other] {
+                if self.trips(x).iter().any(|f| f.verb != c.verb && !["go", "travel"].contains(&c.verb.as_str())) { return open("which of these ways are meant was not said") }
+                let d: Vec<Val> = self.trips(x).iter().map(|f| f.slots[0].1.clone()).collect();
+                if d.is_empty() { return open("how far one of the two went was not said") }
+                v.push(self.sum(&d)?);
+            }
+            let v = self.plus(&v[0], &v[1], -1)?.times(&int(sign.into()));
+            self.w.note(format!("the question: how much further {} goes than {}", self.calls(&w), self.calls(&other)));
+            self.ask(v, if let Amt::AskUnit(u) = by { Some(u) } else { None }, Form::Number, "");
+            return Ok(());
+        }
         if ask.is_some_and(|a| !matches!(a.by, Amt::Ask | Amt::AskUnit(_)) || a.deg != Deg::Plain) { return no("how this is compared was not understood") }
         if t.joint && c.wh == Wh::No || t.each || !t.clock.is_empty() || t.first || t.left || !matches!(c.modal.as_str(), "" | "will" | "can" | "would" | "could" | "must") || matches!(who.as_ref().map(|w| &w.amt), Some(Amt::Num(_) | Amt::Ask)) { return no("this journey was not understood") }
         let w = self.who(who.as_ref())?;
@@ -194,6 +217,54 @@ impl Reader<'_> {
             }
             (None, None) => if c.wh != Wh::No { return no("what is asked about the journey was not understood") },
         }
+        Ok(())
+    }
+    /// "Henry owes his sister 45 dollars", "how much does he still owe her"
+    pub fn owes(&mut self, who: Option<Np>, mut objs: Vec<Np>, pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
+        let c = self.c;
+        let w = self.who(who.as_ref())?;
+        let [me] = w.as_slice() else { return no("who owes this was not understood") };
+        let to = if objs.len() == 2 { let i = if asks(&objs[0]) || matches!(objs[0].amt, Amt::Unit(..)) { 1 } else { 0 }; Some(objs.remove(i)) } else { Self::take(pps, "to") };
+        let Some(o) = objs.pop() else { return no("what is owed was not said") };
+        if !objs.is_empty() || !t.plain() || t.joint || t.each || t.first || c.not || !c.modal.is_empty() || o.more != 0 || o.per != Per::No || o.of.is_some() || c.adj.is_some() || t.dur.is_some() { return no("what is owed was not understood") }
+        let e = match &to { Some(n) => { if number_in(n) { return no("to whom this is owed was not understood") } Some(self.thing(n)?) } None => None };
+        self.silent(pps, t)?;
+        self.subject = w.clone();
+        let q = self.qty(&Np { noun: "money".into(), many: false, ..o.clone() })?;
+        if q.v.dims != dim("money") { return no("what is owed is an amount of money") }
+        if asks(&o) {
+            let Some((x, y, v)) = self.w.debt.clone() else { return open("how much is owed was not said") };
+            if x != *me || e.is_some() && y.is_some() && e != y { return open("how much is owed was not said") }
+            // Whatever else went on with money can be a part of it
+            if self.w.flows.iter().any(|f| f.verb != "pay back" && f.slots.iter().any(|s| s.1.dims == dim("money"))) { return no("whether this money pays the debt is open") }
+            self.w.note(format!("the question: how much {} owes", self.call(*me)));
+            return self.equal(&q.v, &v);
+        }
+        if self.w.debt.is_some() || c.wh != crate::grammar::Wh::No { return no("two debts were not understood") }
+        let v = self.told_var("the debt", &q.v)?;
+        self.w.note(format!("{} owes {}", self.call(*me), self.number(&q.v)));
+        self.w.debt = Some((*me, e, v));
+        Ok(())
+    }
+    /// "He pays back 18 dollars": his debt is less
+    pub fn repays(&mut self, who: Option<Np>, mut objs: Vec<Np>, pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
+        let c = self.c;
+        let w = self.who(who.as_ref())?;
+        let to = if objs.len() == 2 { let i = if matches!(objs[0].amt, Amt::Unit(..)) { 1 } else { 0 }; Some(objs.remove(i)) } else { Self::take(pps, "to") };
+        let (Some(o), Some((x, y, v))) = (objs.pop(), self.w.debt.clone()) else { return no("what \"back\" changes was not understood") };
+        if !objs.is_empty() || w != [x] || asks(&o) || c.wh != crate::grammar::Wh::No || !t.plain() || t.joint || t.each || t.first || t.dur.is_some() || t.per.is_some() || c.not || !c.modal.is_empty() || o.more != 0 || o.per != Per::No { return no("what is paid back was not understood") }
+        if let Some(n) = &to { let e = self.thing(n)?; if y.is_some() && y != Some(e) { return no("who gets this money was not understood") } }
+        self.silent(pps, t)?;
+        // "He pays back a third of it"
+        let q = match (&o.amt, &o.of) { (Amt::Part(r), Some(n)) if n.pron == "it" && o.noun.is_empty() => { self.w.heard.push(r.clone()); v.times(r) } (Amt::Unit(..), None) if self.w.lines.iter().all(|l| !matches!(&l.key, Key::Stock { kind, .. } if kind.noun == "money")) => self.qty(&o)?.v, _ => return no("what is paid back was not understood") };
+        if q.dims != dim("money") { return no("what is paid back is an amount of money") }
+        let q = self.told_var("what is paid back", &q)?;
+        let rest = self.unknown("what is still owed", &q.dims);
+        let s = self.plus(&rest, &q, 1)?;
+        self.equal(&s, &v)?;
+        self.w.note(format!("the debt is {} less", self.number(&q)));
+        self.w.debt = Some((x, y, rest));
+        self.w.flows.push(Flow { event: "repay".into(), verb: "pay back".into(), who: w, slots: vec![("goods".into(), q, Kind { noun: "money".into(), marks: vec![] })], tags: t.tags.clone(), habit: false, to: vec![], clock: None });
         Ok(())
     }
     /// Work: amount = rate of one * how many work * time
@@ -524,7 +595,7 @@ impl Reader<'_> {
             (Some(a), Some(b), None) => {
                 let mut d = self.plus(&bare(&b), &bare(&a), -1)?;
                 let [x, y] = s.at.as_slice() else { return no("the times were not understood") };
-                if y < x { d = self.plus(&d, &Val::of(int(if s.sure { 1440 } else { 720 }), dim("time")), 1)? }
+                if y < x { d = self.plus(&d, &Val::of(int(if s.sure || *x >= int(780) { 1440 } else { 720 }), dim("time")), 1)? }
                 self.w.spans[i].dur = Some(d);
             }
             (Some(a), None, Some(d)) => { let v = self.plus(&bare(&a), &d, 1)?; self.w.spans[i].end = Some(Val { dims: dim("clock"), p: v.p }) }
@@ -547,6 +618,7 @@ impl Reader<'_> {
             if !t.plain() { return no("how long this takes was not understood") }
             self.silent(pps, t)?;
             let i = self.span(what.as_ref(), true)?;
+            if let Some(n) = what.as_ref().filter(|n| !n.name.is_empty() || self.b.person(&n.noun)) { self.who(Some(n))?; }
             if self.w.spans[i].start.is_some() || self.w.spans[i].end.is_some() || self.w.spans[i].dur.is_some() { return no("two times for the same moment") }
             let (x, y) = (self.told_var("the beginning", &Val::of(int(a), dim("clock")))?, self.told_var("the end", &Val::of(int(b), dim("clock")))?);
             self.w.note(format!("from {} until {}", crate::say::clock(a, true), crate::say::clock(b, true)));

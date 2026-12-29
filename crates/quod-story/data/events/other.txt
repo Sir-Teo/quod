@@ -110,3 +110,8 @@ event back
 slot who holder
 slot goods goods
 slot to holder
+
+event owe
+read Henry owes his sister 45 dollars. He pays back 18 dollars. How much does he still owe? => 27 dollars
+twin Henry owes his sister 45 dollars. He pays back a third of it. How much does he still owe? => 30 dollars
+refuse Henry owes his sister some money. He pays back 18 dollars. How much does he still owe? => open

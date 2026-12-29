@@ -212,6 +212,16 @@ impl Reader<'_> {
                     self.w.kind = Some(k.clone());
                     return self.rate(q.kind, k, q.v);
                 }
+                // "A chef uses 3 eggs for each omelette"
+                Per::Of(k) if f.event == "use" && c.wh == Wh::No && t.plain() && c.modal.is_empty() && !asks(&n) && n.more == 0 && k.amt == Amt::No && !k.noun.is_empty() && !self.b.flag(&k.noun, "when") && self.per_unit(&p)?.is_none() => {
+                    if let Some((_, w)) = slots.iter().find(|s| s.0 == "who") { self.who(Some(w))?; }
+                    let k = self.kind(k)?;
+                    let q = self.qty(&n)?;
+                    self.silent(pps, t)?;
+                    if q.kind.noun.is_empty() || !self.b.is_a(&q.kind.noun, "spent") && q.v.dims.is_empty() { return no("what this amount is for was not understood") }
+                    self.w.kind = Some(q.kind.clone());
+                    return self.rate(q.kind, k, q.v);
+                }
                 p => match self.per_unit(p)? {
                     Some((x, d)) if d == dim("time") => per = Some(x),
                     Some((x, d)) if d == dim("len") && f.event == "use" && t.plain() && c.wh == Wh::No && c.modal.is_empty() => {
@@ -286,7 +296,7 @@ impl Reader<'_> {
             return self.at_rate(&who, &goods, &d);
         }
         // "How many loaves can the baker make from 4 kg"
-        if let (true, "make", "can", Some(i)) = (asked, f.event.as_str(), c.modal.as_str(), pps.iter().position(|p| ["from", "with"].contains(&p.prep.as_str()) && matches!(p.np.amt, Amt::Unit(..)))) {
+        if let (true, "make", "can", Some(i)) = (asked, f.event.as_str(), c.modal.as_str(), pps.iter().position(|p| ["from", "with"].contains(&p.prep.as_str()) && (matches!(p.np.amt, Amt::Unit(..)) || matches!(p.np.amt, Amt::Num(_)) && !p.np.noun.is_empty()))) {
             let g = pps.remove(i).np;
             self.silent(pps, t)?;
             let q = self.qty(&g)?;
@@ -470,6 +480,24 @@ impl Reader<'_> {
                 } }
                 continue;
             }
+            // "Lars picked 18, Mia 25. They ate 20": how many of whose was not said
+            if h.len() > 1 && g == "goods" && !*up && *sure && !elsewhere {
+                let mut lines = vec![];
+                for x in &h { if let Some(i) = self.stock(Some(*x), &s.2, &s.1.dims)? { lines.push(i) } }
+                if lines.len() == h.len() {
+                    self.w.split.extend(&lines);
+                    let mut parts = vec![];
+                    for i in lines {
+                        let n = format!("the part of it from the {}", self.line_name(i));
+                        let x = self.unknown(&n, &s.1.dims);
+                        self.change(i, &x, false, t)?;
+                        parts.push(x);
+                    }
+                    let all = self.sum(&parts)?;
+                    self.equal(&all, &s.1)?;
+                    continue;
+                }
+            }
             if h.is_empty() && rule != "any" || h.len() > 1 { continue }
             let q = Q { v: s.1, kind: s.2 };
             // Money is kept for those who are said to have some
@@ -637,6 +665,14 @@ impl Reader<'_> {
             for s in &x.slots {
                 if !self.covers(&q.kind, &s.2) || s.1.dims != q.v.dims || !money && s.0 != "goods" { continue }
                 if tags(x) || x.tags.is_empty() && !t.tags.iter().any(|g| self.w.flows.iter().any(|f| f.tags.contains(g))) { v.push(s.1.clone()); doers.extend(&x.who) } else { other = true }
+            }
+        }
+        // "Greta gave 9 sweets to Hugo. How many did he get?"
+        if let (true, [w]) = (["get", "receive"].contains(&c.verb.as_str()) && t.plain(), who) {
+            let gifts = self.w.flows.iter().any(|x| !x.habit && x.to == [*w] && x.who != who);
+            if gifts && (c.pps.iter().any(|p| p.prep == "from") || c.objs.iter().any(|o| o.post.iter().any(|p| p.prep == "from"))) { return no("from whom these came was not understood") }
+            for x in self.w.flows.iter().filter(|x| !x.habit && x.to == [*w] && ["move", "bring"].contains(&x.event.as_str()) && x.who != who) {
+                for s in x.slots.iter().filter(|s| s.0 == "goods" && self.covers(&q.kind, &s.2) && s.1.dims == q.v.dims) { if tags(x) { v.push(s.1.clone()); doers.push(*w) } else { other = true } }
             }
         }
         if v.is_empty() && other {

@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 mod clause;
 mod events;
+mod full;
 mod grammar;
 mod judge;
 mod lex;
@@ -98,11 +99,12 @@ pub fn read(text: &str) -> Outcome {
     if all.iter().map(|s| s.toks.len()).sum::<usize>() > 150 { return long(&worlds[0]) }
     let mut half: Vec<(Vec<(usize, usize)>, String)> = vec![];
     for (i, s) in all.iter().enumerate() {
-        let g = grammar::Grammar::new(&s.toks);
+        let (toks, put) = full::full(s, b);
+        let g = grammar::Grammar::new(&toks);
         let Ok(ways) = g.sentence(s.asks) else { return long(&worlds[0]) };
         if ways.is_empty() {
             let b = words::book();
-            let last = s.toks.get(g.far.get());
+            let last = toks.get(g.far.get());
             let odd = last.filter(|t| t.k == lex::Kind::Word && !t.cap && !b.knows(&t.w)).map(|t| format!("what \"{}\" does here is not known", t.w));
             let far = last.map_or(String::new(), |t| format!(", at \"{}\"", t.raw));
             return Outcome::NotRead { sentence: s.text.clone(), why: odd.unwrap_or(format!("this sentence is built in a way that was not understood{far}")), before: reading(&worlds[0], &texts, None) };
@@ -112,7 +114,7 @@ pub fn read(text: &str) -> Outcome {
         let mut paths = vec![];
         for w in &worlds {
             for (k, way) in ways.iter().enumerate() {
-                let mut now = vec![World { now: i, asking: s.asks, path: w.path.iter().copied().chain([(i, 1000 + k)]).collect(), ..w.clone() }];
+                let mut now = vec![World { now: i, asking: s.asks, path: w.path.iter().copied().chain([(i, 1000 + k)]).collect(), read: w.read.iter().cloned().chain(put.iter().map(|n| (i, n.clone()))).collect(), ..w.clone() }];
                 for c in way { now = now.iter().flat_map(|w| step(w, c, &mut ends, &mut paths)).collect() }
                 for w in now { if !next.iter().any(|x| x.same(&w)) { next.push(w) } }
                 if next.len() > WORLDS { return long(&worlds[0]) }
