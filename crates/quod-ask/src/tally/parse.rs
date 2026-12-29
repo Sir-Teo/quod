@@ -933,9 +933,10 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
         if f.u.is_empty() && prev == "from" && next == "to" { if let Some((C::Q(g), ..)) = c.get(k + 2) { if let Some(u) = &g.unit { (f.v, f.u, f.unit) = (&f.v * &u.size, g.u.clone(), g.unit.clone()) } } }
         if f.u == money && verb == "save" && told.iter().any(|t| is_in(t.verb, "cost") || t.has("price")) { f.sign = -1 }
         let word = |l: &str| next_is(c, k, l) || is_in(prev, l);
-        if f.rel == 0 && word("warmer higher taller older longer heavier deeper wider") { f.rel = 1 }
-        if f.rel == 0 && (word("colder cooler lower shorter younger lighter cheaper") || word("off") && (f.kind == Kind::Share || f.u == money)) { f.rel = -1 }
-        if f.sign == 0 && word("up down") && is_in(verb, "go move come") { f.sign = if word("up") { 1 } else { -1 } }
+        if f.rel == 0 && word("warmer higher taller older longer heavier deeper wider thicker bigger larger hotter") { f.rel = 1 }
+        if f.rel == 0 && (word("colder cooler lower shorter younger lighter cheaper thinner smaller narrower shallower") || word("off") && (f.kind == Kind::Share || f.u == money)) { f.rel = -1 }
+        // "I go up 6 rungs, down 2": the second one has no verb of its own, and it is no step up
+        if (f.sign == 0 || found.is_none()) && word("up down") && is_in(verb, "go move come climb walk step run") { f.sign = if word("up") { 1 } else { -1 } }
         if f.kind == Kind::Share {
             // A third of the women; 2 % every year
             if next == "of" { f.than = names.iter().filter(|n| n.0 > k && n.0 < k + 4).map(|n| n.2.clone()).take(1).collect() }

@@ -123,6 +123,9 @@ fn tell(t: &str) -> Option<Tale> {
     if DEEP.split(' ').filter(|w| !(plain && *w == "loan")).any(|w| low.split(|c: char| !c.is_alphanumeric()).any(|x| x == w)) || low.contains(" a die") || low.contains("through a ") || low.contains("half life") || low.contains("half-life") { return None }
     // "How long would a faster car need": how much faster is not said
     if low.rsplit(['.', ',']).next().is_some_and(|q| { let w: Vec<&str> = q.split_whitespace().collect(); w.windows(3).any(|x| matches!(x[0], "a" | "an" | "another") && x[1].ends_with("er") && lex::is(x[1], "faster slower bigger smaller larger heavier lighter longer shorter older younger cheaper stronger weaker taller better deeper wider") && x[2].chars().all(char::is_alphabetic)) }) { return None }
+    // "Twice as much as both together": of what these have together, and not of the last one
+    let all: Vec<&str> = low.split_whitespace().map(|w| w.trim_matches([',', '.', '?', '!'])).collect();
+    if all.windows(3).any(|w| lex::is(w[0], "as than") && (w[1] == "both" || w[1] == "all" || w[1] == "the") && lex::is(w[2], "together of others two three")) { return None }
     // Which teams are possible is a matter of choosing, and not of how many play at the same time
     if ["teams are possible", "groups are possible", "committees are possible", "pairs are possible"].iter().any(|w| low.contains(w)) { return None }
     let plain: Vec<&str> = low.split_whitespace().map(|w| w.trim_matches([',', '.', '?', '!'])).collect();
@@ -155,8 +158,10 @@ fn tell(t: &str) -> Option<Tale> {
     // How long it rained belongs to no other time, and hours are no part of a cake
     if s.facts.iter().any(|f| lex::is(f.verb, "rain snow") && f.u == lex::one("s")) && !s.ask.has("rain rained snow snowed water") { return None }
     if s.facts.iter().any(|f| f.kind == parse::Kind::Share) && s.facts.iter().all(|f| f.kind == parse::Kind::Share || f.u == lex::one("s") && f.is_amount()) && s.ask.has("much left") { return None }
+    // What is left is a difference, and no product alone
+    let left = s.ask.has("left remain remains remaining");
     // What is not is known to one way of working only
-    let mut found: Vec<Out> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter_map(|(n, w)| w(&s).filter(|o| (n != "state" || !echo(o, &s)) && (matches!(n, "legs of a way" | "snail" | "relations" | "packs" | "third piece" | "break even") || heeded(w, &s, o)))).collect();
+    let mut found: Vec<Out> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter(|w| w.0 != "chain" || !left).filter_map(|(n, w)| w(&s).filter(|o| (n != "state" || !echo(o, &s)) && (matches!(n, "legs of a way" | "snail" | "relations" | "packs" | "third piece" | "break even") || heeded(w, &s, o)))).collect();
     let mut o = found.pop()?;
     if found.iter().any(|x| x.v != o.v || x.u != o.u) { return None }
     // How long it takes, falls or burns is a time, and not the way that is made in it. How long it is, or has to be, is a length
@@ -170,6 +175,11 @@ fn tell(t: &str) -> Option<Tale> {
     let many = plain.windows(3).any(|w| w[0] == "long" && lex::is(w[1], "do did will would can could must should") && w[2] != "they" && w[2] != "we" && w[2] != "i" && w[2] != "you");
     if longer && many && !row && (s.ask.has("burn bake dry boil cook grow sleep fly travel melt freeze") || s.ask.has("take need") && s.ask.has("bus buses train trains car cars plane planes ship ships man men woman women boy boys girl girls child children person people runner runners friend friends dog dogs cat cats worker workers painter painters")) { return None }
     if let Some(x) = found.into_iter().next() { o = x }
+    // "Oranges cost 3 for 2 euros. How many do I get for 10 euros" asks for oranges and not for money
+    let counted = said.split_once("how many ").and_then(|x| x.1.split_whitespace().next());
+    if o.u == lex::one("$") && counted.is_some_and(|w| !lex::is(w, "euro euros dollar dollars cent cents pound pounds pence francs yen rupees")) { return None }
+    // What is in a pool some hours after somebody began to empty it is the rest, and not what has run out
+    if [" is in ", " are in ", " left", " still"].iter().any(|t| said.contains(t)) && (o.title.is_empty() || o.title == "Result") && s.facts.iter().any(|f| lex::is(f.verb, "empty drain leak evaporate") || f.has("empties empty drains drained emptied")) { return None }
     // "How many more girls than boys" asks for the difference, and not for the girls
     if ["how many more ", "how many fewer ", "how much more ", "how much less "].iter().any(|w| said.contains(w)) && said.contains(" than ") && !["difference", "more", "less"].iter().any(|w| o.title.to_lowercase().contains(w)) { return None }
     // What each person pays is not what all of them pay
@@ -307,6 +317,7 @@ mod tests {
             ("I think of a number, double it, add 6 and halve the result. I get 11. What was it?", "8"), ("Tom has 24 marbles. He gives a quarter to Ann and half of the rest to Ben. How many are left?", "9 marbles"),
             ("A song lasts 4 minutes. How long do 5 songs last?", "20 minutes"), ("Peter has a third of what Paul has. Together they have 60. How much has Paul?", "45"), ("How many 0.3 l glasses from a 5 l keg?", "16 glasses"),
             ("A 10 m rope is cut into pieces of 1.5 m. How many pieces?", "6 pieces"), ("A plumber charges 40 euros call-out and 50 an hour. What do 3 hours cost?", "190 euros"),
+            ("Peter earns 2000 euros a month. He spends 40% on rent and 25% on food. How much is left?", "700 euros"), ("A salary of 3000 euros is raised by 5% and then cut by 5%. What is it now?", "2992.5 euros"),
             ("A car loses 15% of its value each year. What is a 20000 car worth after 2 years?", "14450"), ("Anna has twice as many books as Ben has pens. Ben has 6 pens. How many books has Anna?", "12 books"),
         ] {
             assert_eq!(read(q).map(|t| format!("{} {}", t.line, t.unit).trim().to_string()).as_deref(), Some(a), "{q}");
@@ -327,6 +338,9 @@ mod tests {
             "Ann has 20 euros. She spends 5 on Monday and the same again on Tuesday. How much is left?", "Tom has 15 sweets. He eats 3 and gives as many to Ben. How many are left?", "A shop sells 5 bikes a day, but none on Sunday. How many in a week?",
             "A road of 100 m gets a tree every 10 m on both sides, ends too. How many trees?", "Milk costs 1.20 a litre and rises by 10 cents. What do 3 litres cost now?", "A brick weighs 1 kg plus half a brick. What does a brick weigh?",
             "A school has 600 pupils, 48% boys. How many more girls than boys?",
+            "A price of 200 euros is raised by 10% and then trimmed by 5%. What is it now?", "A ladder has 15 rungs. I go up 6 rungs, down 2 and up 5. How many rungs are above me?", "There are 32 cards. Each of 4 players gets 7. How many cards remain?",
+            "Tom runs 5 km on Monday and 2 km more on every following day. How far does he run on Thursday?", "Two pens and a pencil cost 5 euros. A pencil costs 1 euro. What does a pen cost?", "Of 24 hours I sleep 8 and work 7. How many hours are left?",
+            "Oranges cost 3 for 2 euros. How many do I get for 10 euros?", "A pump empties a pool of 9000 litres in 6 hours. How much is in the pool after 2 hours?", "We drove 240 km. That is two thirds of the way. How far is it still?",
             "Ann has 30 euros after giving a third to Tom. How much did Tom get?", "A number increased by 20% is 60. What is it?", "Tim has 40% of 200 stamps, Lea the rest. How many more has Lea?",
         ] {
             assert_eq!(read(q).map(|t| t.line), None, "{q}");

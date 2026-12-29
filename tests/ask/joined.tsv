@@ -92,3 +92,30 @@ increase 60 by 20%	value	72
 a price reduced by 20% from 80	value	64
 if 80 is increased by 10% it is	value	88
 limit of (-1)^n/n as n goes to infinity	value	0
+# --- Stories that the last check of the join found answered wrongly: shares of the same whole, a cut after a raise, steps down, a rest that was given as what ran out, money for a number of things.
+Peter earns 2000 euros a month. He spends 40% on rent and 25% on food. How much is left?	text	700 euros
+Peter earns 2000 euros a month. He spends 40% on rent and 25% of the rest on food. How much is left?	text	900 euros
+Of a 500 g cake Tim eats 20% and Eva 30%. How much is left?	text	250 g
+A farmer sells 1/4 of his 80 hens to Ann and 1/5 to Bob. How many hens are left?	text	44 hens
+Ann has 80 euros. She spends 1/4 on shoes, gets 20 euros and spends 1/4 on a hat. How much is left?	text	60 euros
+A tank holds 60 litres and is 3/4 full. A third is used. How many litres are left?	text	30 litres
+A salary of 3000 euros is raised by 5% and then cut by 5%. What is it now?	text	2992.5 euros
+A price of 200 euros is raised by 10% and then trimmed by 5%. What is it now?	declines	
+A farmer has 300 sheep. He sells 20% in May and 10% in June. How many are left?	declines	
+A ladder has 15 rungs. I go up 6 rungs, down 2 and up 5. How many rungs are above me?	declines	
+Tom runs 5 km on Monday and 2 km more on every following day. How far does he run on Thursday?	declines	
+A bus has 40 seats. 60% are taken and 4 more people get on. How many seats are free?	declines	
+Two pens and a pencil cost 5 euros. A pencil costs 1 euro. What does a pen cost?	declines	
+Jo has 6 euros. Ina has twice as much as Jo and Leo has twice as much as both together. How much does Leo have?	declines	
+A pump empties a pool of 9000 litres in 6 hours. How much is in the pool after 2 hours?	declines	
+A pump fills a pool of 9000 litres in 6 hours. How much is in the pool after 2 hours?	text	3000 litres
+Oranges cost 3 for 2 euros. How many do I get for 10 euros?	declines	
+Tickets are 4 for 30 euros. How many can we buy for 90 euros?	declines	
+We drove 240 km. That is two thirds of the way. How far is it still?	declines	
+A bag of rice lasts 4 people 6 days. How long does it last 3 people?	declines	
+A bus is empty. At each of 5 stops 4 people get on and 1 gets off. How many are on it then?	declines	
+A machine fills 20 bottles a minute, 2 of them break. How many good ones are there after 10 minutes?	declines	
+There are 32 cards. Each of 4 players gets 7. How many cards remain?	declines	
+Of 24 hours I sleep 8 and work 7. How many hours are left?	declines	
+The ice is 20 cm thick. It gets 2 cm thinner a day. How thick is it after 4 days?	text	12 cm
+The ice is 20 cm thick. It gets 2 cm thicker a day. How thick is it after 4 days?	text	28 cm

@@ -274,7 +274,10 @@ impl Heard {
                 for x in [&mut a, &mut b] { if cost && x.kind == Kind::Bare { x.kind = Kind::Money(String::new()) } }
                 if a.kind == Kind::Bare && b.kind == Kind::Bare { return None }
                 let way = |l: &str| v.as_deref().is_some_and(|v| is(l, v));
-                self.rates.push(Rate { a, b, up: way(UP), down: way(DOWN) });
+                // "It gets 1.5 cm shorter every hour": it gets, and yet it is less
+                let less = mid.iter().chain(&right).chain([&a.what, &b.what]).any(|w| is("shorter lower thinner smaller lighter narrower colder cooler shallower cheaper less fewer younger", w));
+                if less && !way(UP) { return None }
+                self.rates.push(Rate { a, b, up: way(UP) && !less, down: way(DOWN) || less });
                 Some(())
             }
             [i] => {
@@ -428,7 +431,7 @@ fn asked(h: &Heard, q: &[Tok], raw: &str) -> Option<Said> {
         Wants::Time => a.is("s") || a.kind == Kind::Thing("month".into()),
         Wants::Length => a.is("m"),
         Wants::Money => matches!(a.kind, Kind::Money(_)),
-        Wants::Much(x) if x.is_empty() => !a.is("s"),
+        Wants::Much(x) if x.is_empty() => !a.is("s") && !(has("many") && matches!(a.kind, Kind::Money(_))),
         Wants::Much(x) if x == "money" => matches!(a.kind, Kind::Money(_)),
         // "It drips 3 times": how many drips
         Wants::Much(x) => a.is(x) || a.kind == Kind::Thing(one(x).into()) || a.what == one(x) || matches!(a.kind, Kind::Thing(ref t) if t == "time") && is(VERBS, x) || a.what.is_empty() && matches!(a.kind, Kind::Of(_)) && !a.is("s") && !a.is("m") && is("water petrol fuel gas diesel electricity juice milk oil", x) || matches!(a.kind, Kind::Money(_)) && matches!(&**x, "euros" | "dollars" | "pounds"),
@@ -454,6 +457,8 @@ fn asked(h: &Heard, q: &[Tok], raw: &str) -> Option<Said> {
             let mut more = vec![];
             if let Some(y) = [&r.a, &r.b].into_iter().find(|y| y.is("s") || y.kind == Kind::Thing("month".into())) { spans(&mut c, y, &mut more)? }
             let (x, y) = if same(&c, &r.b) && !same(&c, &r.a) { (&r.a, &r.b) } else if same(&c, &r.a) { (&r.b, &r.a) } else { return None };
+            // "A bag lasts 4 people 6 days. How long does it last 3 people": fewer of them need longer, and not less long
+            if wants == Wants::Time && q.iter().position(|t| t.amount().is_some()).is_some_and(|k| w[..k].iter().rev().find(|x| **x != "for").is_some_and(|x| is("last lasts enough", x))) && matches!(y.kind, Kind::Thing(_)) { return None }
             if [&c, y].iter().any(|a| a.is("m") && !a.what.is_empty() && !is(LONG, &a.what)) { return None }
             if !good(x) || has("left remaining remain remains still after") && !(has("after") && (!r.down || has("leaked lost burned burnt used dripped evaporated drunk eaten melted drained fallen shrunk") && !has("left remaining remain remains still"))) { return None }
             // Where something went before, the question may be what is left
