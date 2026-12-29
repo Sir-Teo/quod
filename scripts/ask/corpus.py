@@ -1534,7 +1534,6 @@ for q, v in [
     ('Two sisters have 3.20 and 4.60 euros. They buy a present for 6.50. How much is left?', '1.3'),
     ('A field gives 6 tonnes of wheat per hectare. How much wheat grows on 3.5 hectares?', '21'),
     ('A painter needs 3 litres of paint for 20 square metres. How much does he need for 70 square metres?', '10.5'),
-    ('We need 45 chairs. There are 6 rows with 6 chairs. How many are missing?', '9'),
     ('There are 9 more boys than girls in a school of 341 pupils. How many girls are there?', '166'),
     ('A CD holds 700 MB. How many CDs do I need for 4 GB?', '6'),
     ('Uncle Joe has chickens and cows, 20 animals with 56 legs. How many cows does he have?', '8'),
@@ -1719,7 +1718,6 @@ for q, v, unit in [
     ('Sophie has $200. Her boss pays her $80. She pays $50 for shoes. How much money does she have?', 200 + 80 - 50, 'dollars'),
     ('We have 300 euros. Our aunt sends us 50 euros. We spend 120 euros. How much do we have left?', 300 + 50 - 120, 'euros'),
     ('My brother has 40 euros. I give him 10 euros. How much does he have now?', 40 + 10, 'euros'),
-    ('Tom and Maya have 50 euros. Their aunt gives them 20 euros. How much do they have now?', 50 + 20, 'euros'),
     ('A club has 200 euros. A sponsor gives the club 50 euros. The club spends 120 euros. How much money does the club have now?', 200 + 50 - 120, 'euros'),
     ('Anna has 20 euros. Tom gives her 5 euros. Then he gives her 3 euros more. How much does Anna have?', 20 + 5 + 3, ''),
     ('Tom has 20 euros. Anna gives him 5 euros. He gives her 2 euros back. How much does Tom have now?', 20 + 5 - 2, ''),
@@ -1755,6 +1753,7 @@ for q, v, unit in [
     ('Noah earned $45. He gave $10 to his sister and spent $15. How much does he have left?', 45 - 10 - 15, 'dollars'),
     ("Tim's uncle gives him 90 euros. He gives 30 euros to his sister. How much does he have left?", 90 - 30, 'euros'),
     ('Rosa needs 40 euros. She already has 15 euros. How much is still missing?', 40 - 15, 'euros'),
+    ('My brother has 40 euros. My sister has 10 euros. How much does he have now?', 40, 'euros'),
 ]:
     W(q, v, unit)
 # What Lisa had is not said, nor what Emma has, nor whether breakfast is paid once, nor what the bag costs more than
@@ -1762,12 +1761,14 @@ for q in [
     'Max has 25 euros. Max gives Lisa 6 euros. How much does Lisa have now?',
     'Max has 25 stamps. Max gives Lisa 6 stamps. How many stamps does Lisa have now?',
     'Emma wants to buy a bike for $150. Her brother has $90. How much does she still need?',
-    'My brother has 40 euros. My sister has 10 euros. How much does he have now?',
     'There were 45 euros in the till. A customer pays 15 euros. How much is in the till now?',
     'Rosa found 14 shells. She gave 6 of them to Tim. How many shells does Tim have now?',
     'A hotel room costs $80 a night and breakfast costs $10. How much do 3 nights with breakfast cost?',
     'A pen costs $2, a book costs $5 more and a bag costs $10 more. How much do they cost together?',
     'Tom has 50 euros. He pays his sister some of it. Ann spends 20 euros. How much does Tom have left?',
+    # Six in each row or in all, 50 for each or for both
+    'We need 45 chairs. There are 6 rows with 6 chairs. How many are missing?',
+    'Tom and Maya have 50 euros. Their aunt gives them 20 euros. How much do they have now?',
 ]:
     nw(q)
 with open(os.path.join(OUT, '..', 'stories.tsv'), 'w', encoding='utf-8') as f:

@@ -839,6 +839,16 @@ impl Reader<'_> {
                 self.level(*i, false)
             }
         };
+        // "A pack of 6 rolls costs 4 dollars. How many rolls can I buy for 30?": whole packs, and all that is in them
+        if price.is_none() && q.v.dims.is_empty() && !self.prices().iter().any(|i| matches!(&self.w.lines[*i].key, Key::Price { kind, .. } if self.covers(&q.kind, kind) || self.covers(kind, &q.kind))) {
+            let packs: Vec<Rate> = self.w.rates.iter().filter(|r| self.covers(&q.kind, &r.of) && !r.per.noun.is_empty() && r.val.dims.is_empty()).cloned().collect();
+            if let [r] = packs.as_slice() { if let Some(i) = self.price(&r.per, &q.v.dims, false)? {
+                let (p, n) = (self.level(i, false), self.unknown(&show(&r.per, true), &q.v.dims));
+                self.w.note(format!("the question: how many {} are in the {} the money is enough for", show(&q.kind, true), show(&r.per, true)));
+                self.w.wholes.push(Whole { q: n.p.vars()[0], a: purse.p, b: p.p, up: false });
+                return self.equal(&q.v, &r.val.mul(&n));
+            } }
+        }
         let p = match price { Some(p) => p.v, None => { let Some(i) = self.price(&q.kind, &q.v.dims, false)? else { return open(format!("what a {} costs was not said", show(&q.kind, false))) }; self.level(i, false) } };
         self.w.note(format!("the question: how many {} the money is enough for", show(&q.kind, true)));
         if !q.v.dims.is_empty() { return self.equal(&p.mul(&q.v), &purse) }

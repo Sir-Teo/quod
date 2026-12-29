@@ -150,6 +150,59 @@ impl Story<'_> {
         let days = self.before.iter().flatten().filter(|t| t.w == "yesterday").count();
         if self.is(n - 1, "today") && days == 1 { self.t.extend([word("than"), word("yesterday")]) }
     }
+    /// "A farmer has twice as many hens as ducks. Together there are 48 birds": the farmer has them
+    fn in_all(&mut self) {
+        let n = self.t.len();
+        let k = if self.is(0, "together altogether") { 1 } else if self.is(0, "in") && self.is(1, "total all") { 2 } else { return };
+        let ([first], true) = (self.before, n == k + 4 && self.is(k, "there") && self.is(k + 1, "are were") && self.num(k + 2).is_some()) else { return };
+        let Some(h) = first.iter().position(|t| t.w == "has" || t.w == "had").filter(|h| (1..4).contains(h)) else { return };
+        if !first[h..].iter().any(|t| ["times", "twice", "more", "fewer"].contains(&t.w.as_str())) || first[..h].iter().any(|t| t.k != Kind::Word) { return }
+        let mut v = first[..h].to_vec();
+        if v[0].w == "a" || v[0].w == "an" { v[0] = word("the") }
+        v.extend([first[h].clone(), self.t[k + 2].clone(), self.t[k + 3].clone(), word("in"), word("total")]);
+        self.t = v;
+    }
+    /// What this reader has no rule for, said before the grammar makes something else of it
+    fn beyond(&mut self) {
+        let n = self.t.len();
+        let two = |s: &Self, all: &str, i: usize| s.is(i, "same") && s.is(i + 1, all);
+        if self.asks && (self.is(0, "when") || self.is(0, "after") && self.is(1, "how")) && (0..n).any(|i| two(self, "amount number height length age", i)) { self.why = Some("when two amounts become the same is more than this reader understands".into()) }
+        // "20 animals with 56 legs"
+        if !self.asks && (0..n).any(|i| self.num(i).is_some() && self.is(i + 2, "with and") && self.num(i + 3).is_some() && self.is(i + 4, "legs wheels feet heads")) && self.t.iter().any(|t| t.w == "and") { self.why = Some("how the legs or wheels are shared among them is more than this reader understands".into()) }
+    }
+    /// "How many weeks must she save to buy it", "until she can buy the bike": how many weeks does she need
+    fn saving(&mut self) {
+        let n = self.t.len();
+        let has = |s: &Self, all: &str| (0..n).any(|i| s.is(i, all));
+        if !(self.is(0, "how") && self.is(1, "many") && self.is(2, "days weeks months years") || self.is(0, "how") && self.is(1, "long")) || self.t.iter().any(|t| t.num().is_some() || t.k != Kind::Word) || !has(self, "save buy afford") { return }
+        if !self.before.iter().any(|s| s.iter().any(|t| ["saves", "save", "earns", "earn", "gets", "get", "receives"].contains(&t.w.as_str())) && s.iter().any(|t| ["week", "month", "day", "year", "weekly", "monthly"].contains(&t.w.as_str()))) { return }
+        let at = if self.is(1, "long") { 2 } else { 3 };
+        let Some(who) = (at..n).find(|i| self.is(*i, "he she they i we her him") || self.name(*i)) else { return };
+        let one = match self.w(who) { "her" => word("she"), "him" => word("he"), _ => self.t[who].clone() };
+        let mut v = self.t[..at].to_vec();
+        if at == 2 {
+            let mut told: Vec<&str> = self.before.iter().flatten().filter_map(|t| ["week", "month", "day", "year"].into_iter().find(|p| t.w == *p)).collect();
+            told.dedup();
+            let [p] = told.as_slice() else { return };
+            v = vec![word("how"), word("many"), word(&format!("{p}s"))];
+        }
+        v.extend([word(if self.is(who, "they i we") { "do" } else { "does" }), one, word("need")]);
+        self.notes.push("how long until there is enough money".into());
+        self.t = v;
+    }
+    /// "Her boss pays her 80 dollars" gives them to her. "Then he gives her 3 euros more": another 3 euros
+    fn paid(&mut self) {
+        let n = self.t.len();
+        if self.asks { return }
+        if n == 6 && self.is(0, "his her their my our") && self.is(2, "pays paid pay") && self.is(3, "him her them me us") && self.num(4).is_some() || n == 5 && self.is(0, "his her their my our") && self.is(2, "pays paid pay") && self.is(3, "him her them me us") && self.t[4].k != Kind::Word {
+            let w = word(if self.is(2, "paid") { "gave" } else if self.is(2, "pay") { "give" } else { "gives" });
+            self.t[2] = w;
+        }
+        if n > 5 && self.is(0, "then later") && self.is(n - 1, "more") && self.is(n - 5, GIVE) && self.num(n - 3).is_some() {
+            self.t.pop();
+            self.t.insert(n - 3, word("another"));
+        }
+    }
     /// "What is the sale price?" is the price as it is now
     fn sale_price(&mut self) {
         let Some(i) = (0..self.t.len()).find(|i| self.is(*i, "sale reduced discounted final") && self.is(i + 1, "price") && self.is(i.wrapping_sub(1), "the")) else { return };
@@ -201,6 +254,6 @@ impl Story<'_> {
 }
 pub fn retell(t: Vec<Token>, asks: bool, before: &[Vec<Token>], b: &Book) -> (Vec<Token>, Vec<String>, Option<String>) {
     let mut s = Story { t, asks, before, b, notes: vec![], why: None };
-    if s.asks { s.in_unit(); s.sale_price(); s.short(); s.the_two(); s.left_to(); s.month() } else { s.all_but(); s.given(); s.to_each(); s.moves(); s.per_pack() }
+    if s.asks { s.in_unit(); s.sale_price(); s.short(); s.the_two(); s.left_to(); s.month(); s.saving(); s.beyond() } else { s.all_but(); s.given(); s.to_each(); s.moves(); s.per_pack(); s.paid(); s.in_all(); s.beyond() }
     (s.t, s.notes, s.why)
 }

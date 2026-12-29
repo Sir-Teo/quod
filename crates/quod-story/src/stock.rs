@@ -331,6 +331,8 @@ impl Reader<'_> {
             self.w.kind = Some(q.kind.clone());
             return self.equal(&v, &q.v);
         };
+        // "Twice as many hens as ducks. He has 48 birds": the birds are not the ducks alone
+        if let (false, false, Key::Stock { kind, .. }) = (ask, self.w.lines[i].changed || self.w.lines[i].told.contains(&true), &self.w.lines[i].key) { if *kind != q.kind && kind.noun != q.kind.noun && self.w.lines.iter().enumerate().any(|(j, l)| j != i && matches!(&l.key, Key::Stock { who, .. } if *who == one)) { return no(format!("whether the {} are the only {} is open", show(kind, true), show(&q.kind, true))) } }
         if !ask { self.w.last = Some((q.v.clone(), q.kind.clone(), String::new())) }
         let past = self.c.tense == Tense::Past;
         let x = &self.w.lines[i];
@@ -339,6 +341,7 @@ impl Reader<'_> {
         let name = self.line_name(i);
         if ask {
             if !t.first { self.savings(i)? }
+            if t.left { self.earnings(i)? }
             // "He sells half of the animals. How many cows does he have?"
             if self.w.lines[i].blur && !t.first { return open(format!("how many {} were among them was not said", show(&q.kind, true))) }
             if t.first && self.w.lines[i].mixed { return open("whether that happened before or after the amount that was told is open") }

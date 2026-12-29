@@ -7,7 +7,7 @@
 # do equally well, "#" is a number, "_" any one word, "*" up to six words. Several conditions stand between " ; ": all must hold.
 t earlier/before he/she/they/i/we/the ; t # | q earlier/before/then | what was earlier is counted in already, or it is not
 t since he/she/they/i | | what was before that moment is counted in already
-t tomorrow/will/could/might/may * # ; q how | q will/would/then/after/tomorrow/next/could/need/needs/must/take/wait/save/cost/left | this has not happened yet
+t tomorrow/will/could/might/may * # ; q how | q will/would/then/after/tomorrow/next/could/need/needs/must/take/wait/save/cost/left ; t tomorrow with | this has not happened yet
 t last/next year/week/month/summer * less/more/older/shorter/taller/younger/lighter/heavier/than | q last/next | it speaks of two points in time
 t than * was/had/did/is last/yesterday/now/on | q last | it speaks of two points in time
 t has/have risen/fallen/cooled/dropped/gone/grown/gained ; q was/did | | whether the amount before or after is asked
@@ -99,8 +99,8 @@ t for # _ lasts/last | | fewer eat longer
 t on monday/tuesday/wednesday/thursday/friday/saturday/sunday * twice/half/times as | | the other days are not like this one
 t finds/found # * of his/her/the _ | | whose they are
 t plays a piece/song ; q # _ play | | several can play at the same time
-t third/quarter/half/percent/% ; t that is # | t # * that is | whether the part or the whole is told
-t room for # | | what there is room for is not there yet
+t third/quarter/half/percent/% ; t that is # | t # * that is ; t % of what | whether the part or the whole is told
+t room for # | q how many more | what there is room for is not there yet
 t puts/put * into/in ; t weighs ; q do/does the * weigh | | what is weighed
 q each/person/one pay ; t # * for # * each | | what each has to pay
 q do/does the _ cost ; t # _ and _ for # | | what the price is for
@@ -108,6 +108,18 @@ q each piece/part/one ; t remain/remains/over/left | t each | what is left over 
 t moves/moved * from | | it goes from one place to the other and is not lost
 t die/died/dies/dead ; q did | | what came first
 t share/shares/shared ; t each _ eats/gives/loses/uses/sells ; q left | | how many each of them has left
-t share/shares/shared the cost/bill/price | | what each has to pay
+t share/shares/shared the cost/bill/price | t equally | what each has to pay
 q when * twice/half/times | | when that will be
 q free ; t broken | | whether a broken one is free
+q on both days | | which two days are meant
+t on # of the # | | on how many of them it is so
+t there is a * every | | whether there is one at each end
+q fit ; q need/needs/needed | | what has to go into what
+t earn/earns/earned ; t save/saves/saved ; q spend | | what is not saved is spent
+t uncle/aunt/brother/sister/friend/mother/father/grandma/grandpa gives/gave * half/quarter/third of them | | of whose things the part is taken
+t gave/gives _ # * and _ # | | to whom each part goes
+t found/finds * homes for | | what is given away
+q must * buy/rent ; t has/have | q to/left | what is there already
+t the _ temperature | q the _ temperature | which temperature changes
+t # * and # brown/red/blue/green/black/white/yellow cows/sheep/horses/dogs/cats ; q how many cows/sheep/horses/dogs/cats | t # brown/red/blue/green/black/white/yellow * and # | whether these are among the others
+t is # m/cm/metres/meters deep ; t water rises/rose | | how deep the water was before

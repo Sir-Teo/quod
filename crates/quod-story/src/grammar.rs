@@ -1105,7 +1105,15 @@ impl<'a> Grammar<'a> {
                 if self.w(i - 1) == "," {
                     for (x, e) in self.args(Clause { same: true, ..same.clone() }, j, 0) { if let [o] = x.objs.as_slice() { if x.adj.is_none() && (o.more != 0 && o.than.is_some() || matches!(o.amt, Amt::Times(_))) { r.push((x, e)) } } }
                 }
-                for (x, e) in self.args(same.clone(), j, 0) { let x = alike(x); if x.objs.len() + usize::from(x.adj.is_some()) == 1 { r.push((x, e)) } }
+                // "On the shelf there are 9 cups and 6 plates": the plates are there too. "9 cups and 6 plates on a shelf": so are the cups
+                let placed = |p: &Pp| has("in on at under inside", &p.prep) && p.np.amt == Amt::No && p.np.time.is_none() && !self.b.flag(&p.np.noun, "when");
+                let there = l.subj.as_ref().is_some_and(|s| s.pron == "there") && l.verb == "be" && c.pps.is_empty() && c.advs.is_empty();
+                let lead = l.pps.first().filter(|p| there && placed(p) && self.w(l.at.0) == p.prep);
+                for (mut x, e) in self.args(same.clone(), j, 0) {
+                    let own = x.pps.iter().any(placed) || x.objs.iter().any(|o| o.post.iter().any(placed));
+                    if own && there && self.w(i - 1) == "and" && l.pps.is_empty() && l.objs.iter().all(|o| o.post.is_empty()) && !l.short { continue }
+                    if let (Some(p), false) = (lead, own) { x.pps.insert(0, p.clone()) }
+                    let x = alike(x); if x.objs.len() + usize::from(x.adj.is_some()) == 1 { r.push((x, e)) } }
                 for (s, e) in self.np(j) {
                     if l.subj.as_ref().is_some_and(|s| s.pron == "there") { continue }
                     if s.per != Per::No { continue }

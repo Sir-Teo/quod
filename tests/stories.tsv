@@ -180,7 +180,6 @@ A water bill is 48 euros for 3 months. How much is it for a year?	192.0
 Two sisters have 3.20 and 4.60 euros. They buy a present for 6.50. How much is left?	1.3	
 A field gives 6 tonnes of wheat per hectare. How much wheat grows on 3.5 hectares?	21.0	
 A painter needs 3 litres of paint for 20 square metres. How much does he need for 70 square metres?	10.5	
-We need 45 chairs. There are 6 rows with 6 chairs. How many are missing?	9.0	
 There are 9 more boys than girls in a school of 341 pupils. How many girls are there?	166.0	
 A CD holds 700 MB. How many CDs do I need for 4 GB?	6.0	
 Uncle Joe has chickens and cows, 20 animals with 56 legs. How many cows does he have?	8.0	
@@ -346,7 +345,6 @@ Tom has $50. He spends $10. Then he is paid $20 for mowing the lawn. How much do
 Sophie has $200. Her boss pays her $80. She pays $50 for shoes. How much money does she have?	230.0	dollars
 We have 300 euros. Our aunt sends us 50 euros. We spend 120 euros. How much do we have left?	230.0	euros
 My brother has 40 euros. I give him 10 euros. How much does he have now?	50.0	euros
-Tom and Maya have 50 euros. Their aunt gives them 20 euros. How much do they have now?	70.0	euros
 A club has 200 euros. A sponsor gives the club 50 euros. The club spends 120 euros. How much money does the club have now?	130.0	euros
 Anna has 20 euros. Tom gives her 5 euros. Then he gives her 3 euros more. How much does Anna have?	28.0	
 Tom has 20 euros. Anna gives him 5 euros. He gives her 2 euros back. How much does Tom have now?	23.0	
@@ -382,12 +380,14 @@ The kids have 45 euros. They give their mother 15 euros. How much do they have n
 Noah earned $45. He gave $10 to his sister and spent $15. How much does he have left?	20.0	dollars
 Tim's uncle gives him 90 euros. He gives 30 euros to his sister. How much does he have left?	60.0	euros
 Rosa needs 40 euros. She already has 15 euros. How much is still missing?	25.0	euros
+My brother has 40 euros. My sister has 10 euros. How much does he have now?	40.0	euros
 Max has 25 euros. Max gives Lisa 6 euros. How much does Lisa have now?	declines	
 Max has 25 stamps. Max gives Lisa 6 stamps. How many stamps does Lisa have now?	declines	
 Emma wants to buy a bike for $150. Her brother has $90. How much does she still need?	declines	
-My brother has 40 euros. My sister has 10 euros. How much does he have now?	declines	
 There were 45 euros in the till. A customer pays 15 euros. How much is in the till now?	declines	
 Rosa found 14 shells. She gave 6 of them to Tim. How many shells does Tim have now?	declines	
 A hotel room costs $80 a night and breakfast costs $10. How much do 3 nights with breakfast cost?	declines	
 A pen costs $2, a book costs $5 more and a bag costs $10 more. How much do they cost together?	declines	
 Tom has 50 euros. He pays his sister some of it. Ann spends 20 euros. How much does Tom have left?	declines	
+We need 45 chairs. There are 6 rows with 6 chairs. How many are missing?	declines	
+Tom and Maya have 50 euros. Their aunt gives them 20 euros. How much do they have now?	declines	

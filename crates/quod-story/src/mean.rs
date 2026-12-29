@@ -139,8 +139,15 @@ impl Reader<'_> {
     pub fn extra_asked(&mut self, noun: &str, o: &Np, pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
         if !asks(o) || o.more != 0 || !t.plain() { return no(format!("what the {noun} is was not understood")) }
         self.silent(pps, t)?;
-        let Some((_, r, _)) = self.w.extra.iter().find(|x| x.0 == noun).cloned() else { return open(format!("how large the {noun} is was not said")) };
-        let v = self.base()?.times(&r);
+        let Some((_, r, up)) = self.w.extra.iter().find(|x| x.0 == noun).cloned() else { return open(format!("how large the {noun} is was not said")) };
+        // "Sara buys 4 books and gets 25% off": the discount on all four
+        let base = if self.w.bill.is_none() && self.w.flows.iter().any(|f| f.event == "buy" && !f.habit) {
+            // What is paid is what remains after the discount
+            let all = &int(1) + &(&r * &int(if up { 1 } else { -1 }));
+            if all.is_zero() { return open("the amount before was not said") }
+            self.bill(None)?.times(&all.recip())
+        } else { self.base()? };
+        let v = base.times(&r);
         let u = self.asked_unit();
         self.w.note(format!("the question: the {noun}, that share of the amount"));
         self.ask(v, u, Form::Number, "");

@@ -291,6 +291,17 @@ impl Reader<'_> {
         if x.p.constant().is_some() || self.known(&x).is_some() { return Ok(()) }
         self.assume(&x, &Val::of(int(0), dim("money")), "There is no other money than what was saved.")
     }
+    /// "Noah earned 45 dollars and spent 15. How much is left?": left of what came in, if nothing was told of other money
+    pub fn earnings(&mut self, i: usize) -> R<()> {
+        let l = &self.w.lines[i];
+        let Key::Stock { who: Some(w), kind } = &l.key else { return Ok(()) };
+        if kind.noun != "money" || l.told.contains(&true) || self.w.flows.iter().any(|f| f.habit || !f.tags.is_empty()) { return Ok(()) }
+        let first = self.w.flows.iter().find(|f| f.who == [*w] || f.to == [*w]);
+        if first.is_none_or(|f| !(f.event == "earn" && f.who == [*w] && l.past || f.event == "move" && f.to == [*w] && f.who != [*w])) { return Ok(()) }
+        let x = l.lv[0].clone();
+        if x.p.constant().is_some() || self.known(&x).is_some() { return Ok(()) }
+        self.assume(&x, &Val::of(int(0), dim("money")), "Left of what came in: of other money the story says nothing.")
+    }
     /// All that has to be paid in the story
     pub fn bill(&mut self, who: Option<&[usize]>) -> R<Val> {
         let mut v = vec![];

@@ -2,7 +2,7 @@
 animal, pet | noun | whole
 cow, sheep/sheep, goat, horse, pig, dog, cat, rabbit, donkey, lion, tiger, elephant, mouse/mice, cat, hamster, fox, wolf/wolves, monkey, zebra, giraffe, camel, bear, turtle, lamb, foal, calf/calves, puppy, kitten, deer/deer, pony | noun | is animal, legs 4
 hen, chicken, duck, goose/geese, bird, parrot, chick, turkey, penguin, ostrich, pigeon, swan, owl, canary, sparrow | noun | is animal, legs 2
-pigeon, sparrow, swan, owl, canary, duck, goose/geese, parrot | noun | is bird
+pigeon, sparrow, swan, owl, canary, duck, goose/geese, parrot, hen, turkey, penguin, ostrich | noun | is bird
 spider | noun | is animal, legs 8
 beetle, ant, bee, butterfly, ladybird, fly, insect | noun | is animal, legs 6
 squirrel, heron, snail, fish/fish, whale, dolphin, shark, slug, snake, worm, frog | noun | is animal

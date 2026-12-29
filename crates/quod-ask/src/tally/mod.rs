@@ -248,7 +248,7 @@ fn tell(t: &str) -> Option<Worked> {
     }
     // People and boxes come in whole numbers
     if let (Some(n), false) = (solve::thing(&o.u).filter(|n| *n != "%"), o.v.is_int()) {
-        let fits = s.ask.has("can could possible formed form filled full complete whole") || s.ask.has("over from") || ["piece", "strip", "slice", "length"].contains(&n) && !low.contains(" need") || s.ask.says("out of") || s.ask.says("do i get") || s.ask.says("do you get") || s.ask.says("do we get");
+        let fits = s.ask.has("can could possible formed form filled full complete whole fit fits") || s.ask.has("over from") || ["piece", "strip", "slice", "length"].contains(&n) && !low.contains(" need") || s.ask.says("out of") || s.ask.says("do i get") || s.ask.says("do you get") || s.ask.says("do we get");
         let whole = Rat::from(o.v.floor());
         if let ([a, b], true) = (&s.facts[..], o.round != 0 && fits && s.ask.has("left remain remains over")) {
             if a.is_amount() && b.rate() && b.u.get(n) == Some(&-1) { o.notes.push(format!("{} are left over.", show.text(&(&a.v - &(&whole * &b.v)), &a.u))) }

@@ -3,7 +3,9 @@ use crate::clause::*;
 use crate::grammar::*;
 use crate::lex::int;
 use crate::refer::*;
-use crate::words::{dim, join};
+use crate::events::events;
+use crate::solve::Whole;
+use crate::words::{dim, join, Dims};
 use crate::world::*;
 
 fn time(v: &Val) -> bool {
@@ -685,6 +687,27 @@ impl Reader<'_> {
                 let e = self.who(what.as_ref())?;
                 let (r, k) = (f.slots[0].1.clone(), f.slots[0].2.clone());
                 let d = join(&r.dims, &dim("time"), 1);
+                // "She has 30 euros, saves 15 a week, and wants a dress for 80": as many whole weeks as it takes
+                if k.noun == "money" && (f.event == "earn" || events().get(&f.event).is_some_and(|x| x.stocks.iter().any(|s| s.0 == "who" && s.1 == "goods" && s.2))) && f.who == e {
+                    // "He wants to buy a game for 60 euros", "she buys 2 dresses": all that has to be paid
+                    let bought: Vec<Flow> = self.w.flows.iter().filter(|x| x.event == "buy").cloned().collect();
+                    let buys = bought.len();
+                    let clear = |r: &Self, x: &Flow| matches!(r.prices().as_slice(), [i] if x.slots.iter().any(|s| s.0 == "goods" && matches!(&r.w.lines[*i].key, Key::Price { kind, .. } if r.covers(kind, &s.2))));
+                    let wanted = matches!((self.w.wants.as_slice(), self.prices().as_slice()), ([x], [i]) if x.0 == e && matches!(&self.w.lines[*i].key, Key::Price { kind, .. } if self.covers(kind, &x.1)));
+                    let goals: Vec<Val> = if self.w.wants.is_empty() && buys == 1 && clear(self, &bought[0]) || buys == 0 && wanted { vec![self.bill(Some(&e))?] } else if buys == 0 && self.w.wants.is_empty() { self.prices().iter().map(|i| self.level(*i, false)).collect() } else { vec![] };
+                    let rest = self.w.flows.iter().filter(|x| !x.habit).any(|x| x.event != "buy" || x.who != e);
+                    let have = self.stocks(Some(&e), &k, Some(&d));
+                    let ([goal], false, true, Some((_, p))) = (goals.as_slice(), rest, have.len() < 2 && self.w.extra.is_empty() && self.w.bill.is_none(), self.w.paces.iter().rev().find(|x| x.0 == f.who).cloned()) else { return open("what this time is needed for was not said") };
+                    if goal.dims != d { return open("what it costs was not said") }
+                    let missing = match have.as_slice() { [i] => { let l = self.level(*i, false); self.plus(goal, &l, -1)? } _ => goal.clone() };
+                    self.silent(pps, t)?;
+                    let n = self.unknown("how many times", &Dims::new());
+                    let one = r.mul(&Val::of(p.clone(), dim("time")));
+                    self.w.note("the question: after how long the money is enough for what it costs".into());
+                    self.w.wholes.push(Whole { q: n.p.vars()[0], a: missing.p, b: one.p, up: true });
+                    self.ask(n.mul(&Val::of(p, dim("time"))), unit, Form::Number, "");
+                    return Ok(());
+                }
                 let all = self.stocks(None, &k, Some(&d));
                 let other = self.w.flows.iter().any(|x| !x.habit && x.slots.iter().any(|s| self.covers(&k, &s.2)));
                 let ([i], true, false) = (all.as_slice(), f.who == e, other) else { return open("what this time is needed for was not said") };
