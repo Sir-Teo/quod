@@ -65,3 +65,11 @@ stop, rest, break | noun | thing
 net, pouch, hamper, jar, pallet, punnet | noun | thing, holds
 pump, tap, hose, press, printer, mower | noun | thing
 drink, liquid, mixture | noun | mass
+tooth/teeth | noun | thing
+# What is gone when it was used
+fruit, vegetable, egg, sheet, screw, nail, stamp, battery, match, bead, brick, plank, tile, bandage, tissue, coupon, voucher, ticket, seed, cube, slice, spoonful, envelope, sticker, teabag, log, stone | noun | is spent
+animal, vehicle, person | noun | is mover
+picture, painting, portrait, poster, landscape, drawing, card, sign, star, circle, heart, flower, tree, square, triangle | noun | is art
+trousers, jeans, scissors, shorts, tights | noun | one thing
+egg, cup, plate, glass, bowl, vase, jar, mug, bottle, dish, saucer, lamp, bulb | noun | is breaks
+rectangle, field, garden, room, floor, wall, lawn, yard, meadow, carpet, rug, playground, courtyard, classroom, kitchen, hall, terrace, sheet, poster, tablecloth, stage, court, plot | noun | flat

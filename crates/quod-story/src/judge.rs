@@ -84,6 +84,10 @@ fn stray(w: &World, p: &Poly, used: &[(Kind, Vec<usize>, String)], used_vars: &[
     // "12 of the 30 pupils": who asks for the 12 needs no 30; and of a film that ends at 8 how long it lasts is one more thing
     if w.parts.iter().any(|x| p.vars().iter().any(|v| x.all.p.vars().contains(v)) && x.val.p.vars().iter().any(|v| used_vars.contains(v))) { return false }
     if !all.is_empty() && all.iter().all(|x| x.2 == "last") && used.iter().any(|u| u.2 == "last") && w.asks.iter().all(|a| a.form == Form::Clock || w.spans.iter().any(|s| s.dur.as_ref() == Some(&a.val))) { return false }
+    // "Her mother gives her 8 euros. How much does she pay?": all of it, or 8 less of her own
+    if verb == "pay" && w.flows.iter().any(|f| ["move", "gain", "earn"].contains(&f.event.as_str()) && f.to.iter().chain(&f.who).any(|x| who.contains(x)) && f.slots.iter().any(|s| s.2.noun == "money" && s.1.p.vars().iter().any(|v| p.vars().contains(v)))) { return true }
+    // "30 of the 50 places are taken. 5 cars leave"
+    if w.parts.iter().any(|x| ["taken", "free", "occupied", "empty", "full"].iter().any(|s| x.what.split(' ').any(|y| y == *s)) && x.all.p.vars().iter().chain(&x.val.p.vars()).any(|v| used_vars.contains(v))) && all.iter().any(|x| w.flows.iter().any(|f| f.verb == x.2 && ["leave", "arrive"].contains(&f.event.as_str()))) { return true }
     // "45 rooms are taken. 5 guests leave": and some rooms with them
     if w.parts.iter().any(|x| x.all.p.vars().iter().chain(&x.val.p.vars()).any(|v| used_vars.contains(v))) && all.iter().any(|x| b.person(&x.0.noun) && w.flows.iter().any(|f| f.verb == x.2 && ["leave", "arrive", "lose", "gain", "move"].contains(&f.event.as_str()))) { return true }
     let marked = |x: &(Kind, Vec<usize>, String)| !x.0.marks.is_empty() && used.iter().all(|u| !near(&u.0.noun, &x.0.noun) || !u.0.marks.is_empty() && u.0.marks != x.0.marks);
@@ -93,7 +97,7 @@ fn stray(w: &World, p: &Poly, used: &[(Kind, Vec<usize>, String)], used_vars: &[
     let person = |v: &[usize]| v.iter().all(|i| w.ents[*i].person);
     let place = !who.is_empty() && all.iter().any(|x| w.flows.iter().any(|f| f.verb == x.2 && f.who == x.1 && moves(f) && !(person(who) && person(&f.who) && !f.who.is_empty())));
     // What is poured into another bowl can come out of this bottle
-    let place = place || w.asked_now && !person(who) && w.lines.iter().any(|l| l.changed && matches!(&l.key, Key::Stock { who: Some(h), .. } if !who.contains(h)) && l.lv.iter().any(|x| x.p.vars().iter().any(|v| p.vars().contains(v))));
+    let place = place || w.asked_now && !person(who) && w.lines.iter().any(|l| l.changed && !l.fell && matches!(&l.key, Key::Stock { who: Some(h), .. } if !who.contains(h)) && l.lv.iter().any(|x| x.p.vars().iter().any(|v| p.vars().contains(v))));
     // Her brother sells 4 sheep: hers or his was not said
     let place = place || all.iter().any(|x| x.1.iter().any(|i| w.ents[*i].owner.is_some_and(|o| who.contains(&o))) && w.flows.iter().any(|f| f.verb == x.2 && f.who == x.1 && ["sell", "lose", "use"].contains(&f.event.as_str())));
     let other = |x: &(Kind, Vec<usize>, String)| !who.is_empty() && !x.1.is_empty() && !x.1.iter().any(|i| who.contains(i)) && !place;
@@ -138,6 +142,15 @@ fn text(w: &World, a: &Ask, r: &Rat) -> Option<String> {
 pub fn judge(world: &World) -> Verdict {
     let mut w = world.clone();
     settle(&mut w);
+    // "He weighs 34 kg with his bag", and what the bag weighs was told too
+    let b = crate::words::book();
+    for (p, noun, verb) in &w.named {
+        // "A discount on shoes" says nothing about the coat
+        if p == "off" && !b.flag(noun, "when") && !b.person(noun) && w.lines.iter().any(|l| matches!(l.key, Key::Price { .. })) && !w.lines.iter().any(|l| matches!(&l.key, Key::Price { kind, .. } if b.is_a(&kind.noun, noun) || b.is_a(noun, &kind.noun))) { return Verdict::Open(format!("what the discount for \"{noun}\" changes was not said")) }
+        if !["with", "in", "without", "on"].contains(&p.as_str()) || !["weigh", "be", "cost", "measure", "have"].contains(&verb.as_str()) { continue }
+        let own = |l: &Line| l.told[0] && match &l.key { Key::Attr { of, .. } => w.ents[*of].noun == *noun, Key::Price { kind, .. } => kind.noun == *noun && p != "in" && p != "on", _ => false };
+        if w.lines.iter().any(own) { return Verdict::Open(format!("whether \"{p} {noun}\" is counted in was not said")) }
+    }
     let polys: Vec<Poly> = w.eqs.iter().map(|e| e.p.clone()).collect();
     if polys.len() > crate::solve::MOST { return Verdict::Open("this story is too long".into()) }
     let s = match solve(&polys, &w.wholes) {
@@ -147,6 +160,15 @@ pub fn judge(world: &World) -> Verdict {
     if let Some(b) = check(&w, &s) { return Verdict::Clash(b) }
     let mut found = Found { text: vec![], values: vec![], steps: vec![], assumed: vec![], loose: vec![] };
     let mut used: Used = 0;
+    // The wheels of the cars beside one that lies there, or a spare one for each: which of them are asked is open
+    for a in w.asks.iter().filter(|a| a.val.dims.is_empty() && !a.noun.is_empty()) {
+        for l in &w.lines { if let Key::Stock { kind, .. } = &l.key {
+            let Some(n) = b.fact(&kind.noun, &format!("{}s", a.noun)).and_then(|n| Rat::parse(&n)) else { continue };
+            let beside = w.lines.iter().any(|l| matches!(&l.key, Key::Stock { kind: k, .. } if k.noun == a.noun));
+            let spare = w.rates.iter().any(|r| r.of.noun == a.noun && r.per.noun == kind.noun && s.value(&r.val.p).is_none_or(|v| v.0 != n));
+            if beside || spare { return Verdict::Open(format!("whether the {} of the {} are counted too was not said", crate::refer::many_of(&a.noun), crate::refer::many_of(&kind.noun))) }
+        } }
+    }
     if w.asks.is_empty() { return Verdict::Open("nothing is asked".into()) }
     for a in &w.asks {
         if let Form::Which(all, least) = &a.form {
@@ -165,6 +187,8 @@ pub fn judge(world: &World) -> Verdict {
             return Verdict::Open(if what.is_empty() { "the story does not say enough for this".into() } else { format!("the story does not say this: {what}") });
         };
         used |= u;
+        // So many hours of work are more days than they are hours by the clock
+        if a.val.dims == dim("time") && a.unit.as_ref().is_some_and(|u| u.size >= int(1440)) && !w.paces.is_empty() && w.paces.iter().all(|p| p.1 < int(1440)) { return Verdict::Open("how many hours of this a day has was not said".into()) }
         if a.val.dims.is_empty() && a.form == Form::Number && !a.noun.is_empty() && !r.is_int() { return Verdict::Clash(format!("the answer would be {}, and that is no whole number", say::number(&r))) }
         if r.is_neg() && a.val.dims != dim("temp") && a.form != Form::Clock { return Verdict::Clash("the answer would be less than nothing".into()) }
         // Who needs 4.8 days has begun the fifth: which of the two is wanted is not said

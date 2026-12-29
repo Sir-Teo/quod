@@ -98,7 +98,7 @@ pub fn bare(n: &Np) -> bool {
 }
 /// The places and persons to whom, from whom or where something goes on
 fn where_told(c: &Clause) -> Vec<String> {
-    fn of(p: &Pp, v: &mut Vec<String>) { if ["in", "on", "at", "to", "from", "into", "by", "near"].contains(&p.prep.as_str()) && p.np.amt == Amt::No && !(p.np.noun.is_empty() && p.np.name.is_empty()) { v.push(if p.np.noun.is_empty() { p.np.name.clone() } else { p.np.noun.clone() }) } }
+    fn of(p: &Pp, v: &mut Vec<String>) { if ["in", "on", "at", "to", "from", "into", "by", "near", "under", "inside", "behind"].contains(&p.prep.as_str()) && p.np.amt == Amt::No && !(p.np.noun.is_empty() && p.np.name.is_empty()) { v.push(if p.np.noun.is_empty() { p.np.name.clone() } else { p.np.noun.clone() }) } }
     let mut v = vec![];
     for p in &c.pps { of(p, &mut v) }
     for n in c.objs.iter().chain(&c.subj).flat_map(|n| n.and.iter().chain([n])) { for p in &n.post { of(p, &mut v) } }
@@ -163,7 +163,14 @@ impl Reader<'_> {
                 t.dur = Some(Val::of(int(y - x), dim("time")));
                 continue;
             } }
+            if self.b.flag(&n.noun, "when") && (["from", "since", "until", "till", "before"].contains(&p.prep.as_str()) || p.prep == "after" && n.det != "the") { return no(format!("what \"{} {}\" says about the time was not understood", p.prep, n.noun)) }
             if self.b.flag(&n.noun, "when") && n.amt == Amt::No && n.of.is_none() { if let Some(k) = n.nth { if self.w.asking { return no(format!("which {} this is was not understood", n.noun)) } t.tags.push(format!("number {k}")) } t.gone |= n.marks.iter().any(|m| m == "last"); t.ahead |= n.marks.iter().any(|m| m == "next"); t.tags.push(n.noun.clone()); t.tags.extend(n.marks.iter().cloned()); continue }
+            // "on both days"
+            if n.det == "both" && n.noun == "day" && n.amt == Amt::No && p.prep == "on" && self.w.asking {
+                let mut d: Vec<&String> = self.w.flows.iter().flat_map(|f| &f.tags).filter(|x| self.b.flag(x, "when") || self.says(x, "when")).collect();
+                d.sort(); d.dedup();
+                if d.len() == 2 { t.all = true; continue }
+            }
             // "on the two days": all that were told
             if let (Amt::Num(x), "the", "day", "on" | "in") = (&n.amt, n.det.as_str(), n.noun.as_str(), p.prep.as_str()) {
                 let mut d: Vec<&String> = self.w.flows.iter().flat_map(|f| &f.tags).chain(self.w.lines.iter().flat_map(|l| &l.tags)).filter(|x| self.b.flag(x, "when")).collect();
@@ -192,7 +199,7 @@ impl Reader<'_> {
             // "How much does Paul weigh with his bag"
             if self.w.asking && p.prep == "with" && !n.noun.is_empty() && self.w.lines.iter().any(|l| matches!(&l.key, crate::world::Key::Attr { of, .. } if self.w.ents[*of].noun == n.noun)) { return no(format!("what \"with {}\" adds was not understood", n.noun)) }
             let number = n.amt != Amt::No || n.nth.is_some() && (n.noun.is_empty() || self.w.asking) || n.noun == "first" || n.size.is_some() || n.per != Per::No || !n.rel.is_empty() || !n.and.is_empty() || n.det == "each" || n.other || n.of.as_ref().is_some_and(|o| o.amt != Amt::No) || !n.post.is_empty();
-            if number || ["than", "without", "of", "off", "per", "plus", "including", "worth", "until", "till"].contains(&p.prep.as_str()) {
+            if number || ["than", "without", "of", "off", "out", "per", "plus", "including", "worth", "until", "till"].contains(&p.prep.as_str()) {
                 return no(format!("what \"{} {}\" does here was not understood", p.prep, if n.noun.is_empty() { &n.pron } else { &n.noun }));
             }
             if ["total", "change", "profit", "cut", "mean"].iter().any(|f| self.b.flag(&n.noun, f)) { return no(format!("what \"{} {}\" does here was not understood", p.prep, n.noun)) }
@@ -203,6 +210,9 @@ impl Reader<'_> {
                 if has || n.noun.is_empty() && n.name.is_empty() && ["him", "her", "them", "me", "us", "he", "she", "i", "we"].contains(&n.pron.as_str()) { return no(format!("what \"{} {}\" changes was not understood", p.prep, if !n.name.is_empty() { &n.name } else if n.noun.is_empty() { &n.pron } else { &n.noun })) }
             }
             if n.noun.is_empty() && n.name.is_empty() { continue }
+            // "How many are behind the shed", when some were told for the shed
+            if self.w.asking && !n.noun.is_empty() && ["behind", "near", "beside", "outside", "over", "between", "under", "around"].contains(&p.prep.as_str()) && self.w.lines.iter().any(|l| matches!(&l.key, Key::Stock { who: Some(h), .. } if self.w.ents[*h].noun == n.noun)) { return no(format!("what \"{} {}\" does here was not understood", p.prep, n.noun)) }
+            if !n.noun.is_empty() { self.w.named.push((p.prep.clone(), n.noun.clone(), self.c.verb.clone())) }
             t.tags.push(if n.noun.is_empty() { n.name.clone() } else { n.noun.clone() });
         }
         Ok(())
@@ -239,6 +249,13 @@ impl Reader<'_> {
         // "4 birds in the park and 7 birds at the lake": the lake is no place of the first four
         let at = |p: &Pp| ["in", "on", "at", "to", "from", "into"].contains(&p.prep.as_str()) && p.np.amt == Amt::No && !self.b.flag(&p.np.noun, "when");
         if c.pps.iter().any(at) && c.objs.iter().any(|n| n.and.len() > 1 && n.and[..n.and.len() - 1].iter().any(|x| x.post.iter().any(at)) && !n.and.last().unwrap().post.iter().any(at)) { return no("which of them are where was not understood") }
+        for n in c.objs.iter().chain(&c.subj) { for p in n.post.iter().filter(|p| p.np.amt == Amt::No && !p.np.noun.is_empty()) { self.w.named.push((p.prep.clone(), p.np.noun.clone(), c.verb.clone())) } }
+        // "a discount of 25 percent on shoes", "from Monday": not for everything, and not always
+        for n in c.objs.iter().chain(&c.subj).flat_map(|n| [Some(n), n.of.as_deref()]).flatten() { for p in &n.post {
+            if self.b.flag(&p.np.noun, "when") && ["from", "since", "until", "till"].contains(&p.prep.as_str()) { return no(format!("what \"{} {}\" says about the time was not understood", p.prep, p.np.noun)) }
+            if self.b.flag(&n.noun, "cut") && ["on", "for"].contains(&p.prep.as_str()) && !p.np.noun.is_empty() { self.w.named.push(("off".into(), p.np.noun.clone(), String::new())) }
+        } }
+        if c.objs.iter().chain(&c.subj).any(|n| self.b.flag(&n.noun, "cut")) { for p in c.pps.iter().filter(|p| ["on", "for"].contains(&p.prep.as_str()) && !p.np.noun.is_empty()) { self.w.named.push(("off".into(), p.np.noun.clone(), String::new())) } }
         let mut pps = c.pps.clone();
         if !self.w.asking { let v = where_told(c); self.w.places.extend(v) }
         let old = self.w.shift.take();
@@ -458,6 +475,9 @@ impl Reader<'_> {
         }
         // "He does not eat 6 nuts"
         if c.not && f.event != "part" { return no("what \"not\" changes here was not understood") }
+        // "3 are taken", "2 are broken" say how they are, and nothing happens
+        if c.passive && c.tense == Tense::Now && !c.perfect && c.wh == Wh::No && f.event != "part" && c.advs.iter().all(|a| !self.says(a, "way")) && !pps.iter().any(|p| ["by", "from", "out"].contains(&p.prep.as_str())) && self.b.senses.iter().any(|s| s.class == "adj" && s.has("state") && self.b.verb(&s.word).iter().any(|(k, x)| *x == crate::words::Form::Done && c.senses.contains(k))) { return no(format!("\"{}\" says here how they are", c.verb)) }
+        if c.advs.iter().any(|a| self.says(a, "back")) && ["pay", "tender", "spend", "buy", "sell"].contains(&f.event.as_str()) { return no("what \"back\" changes was not understood") }
         // Who stands where; in the passive the subject is what the verb is done to
         let mut subj = c.subj.clone();
         let mut objs = c.objs.clone();
@@ -482,6 +502,14 @@ impl Reader<'_> {
             self.silent(pps, t)?;
             return self.part(&o, what, false, None);
         }
+        // "It takes Robin 12 minutes to wash one window"
+        if let (true, true, true, Some(i)) = (c.verb == "take" && f.event == "last", c.to.is_some(), subj.as_ref().is_some_and(|s| s.pron == "it"), if objs.len() == 1 { Some(0) } else { objs.iter().position(|o| !matches!(&o.amt, Amt::Unit(_, u) | Amt::AskUnit(u) if u.dims == dim("time")) && !(o.amt == Amt::Ask && o.noun == "time")) }) {
+            let ask = c.adj.as_ref().is_some_and(|a| a.word == "long" && a.deg == Deg::Plain && a.by == Amt::Ask);
+            let who = objs.remove(i);
+            let g = match objs.pop() { Some(g) if !ask => Some(g), None if ask => Some(Np { amt: Amt::Ask, noun: "time".into(), known: true, ..Np::default() }), _ => None };
+            if let (Some(g), true) = (g, objs.is_empty() && !matches!(&who.amt, Amt::Unit(..) | Amt::AskUnit(_))) { return self.time_needed(Some(who), g, pps, t) }
+            return no("how long this takes was not understood");
+        }
         let trades = f.event == "buy" || f.event == "sell";
         let coin = |n: &Np| matches!(&n.amt, Amt::Unit(_, u) | Amt::AskUnit(u) if u.dims == dim("money")) && n.noun.is_empty();
         let coin2 = |n: &Np| coin(n) || matches!(n.amt, Amt::Num(_)) && n.noun.is_empty() && n.of.is_none();
@@ -499,6 +527,16 @@ impl Reader<'_> {
                 return Ok(());
             }
         } } }
+        // "She reads for 2 hours every day": the time in which her work of a day goes on
+        if let (Some(p), Some(d), true) = (t.per.clone(), t.dur.as_ref().and_then(|d| d.p.constant()), c.wh == Wh::No && objs.is_empty() && c.adj.is_none() && f.event != "last") {
+            let w = self.who(subj.as_ref())?;
+            if c.not || !c.modal.is_empty() || t.joint || t.each || !t.clock.is_empty() || self.w.duty.is_some() || d >= p || w.len() != 1 { return no("how long somebody does this was not understood") }
+            self.silent(pps, t)?;
+            self.w.note(format!("{}: {} in {}", self.calls(&w), self.number(&Val::of(d.clone(), dim("time"))), crate::say::amount(&p, &dim("time"), None, "")));
+            self.w.daily = c.advs.iter().any(|a| a.contains("every") || a.contains("each") || a == "daily");
+            self.w.duty = Some((w, d, p));
+            return Ok(());
+        }
         if t.dur.is_none() && t.per.is_none() && objs.len() == 1 && c.wh == Wh::No && ["work", "sleep", "rest"].contains(&c.verb.as_str()) && f.event != "last" { if let Some(i) = objs.iter().position(|o| matches!(&o.amt, Amt::Unit(_, u) if u.dims == dim("time")) && o.noun.is_empty() && o.of.is_none() && o.more == 0 && o.per == Per::No) {
             if let Amt::Unit(x, u) = objs.remove(i).amt { let v = Val::of(&x * &u.size, u.dims); self.w.heard.push(x); self.w.told.push(v.clone()); t.dur = Some(v) }
         } }
@@ -509,6 +547,9 @@ impl Reader<'_> {
                 pps.extend(money);
             }
         }
+        // "sells each bag for 2 euros": all bags, and the price is for one
+        let mut every = false;
+        if let (true, [o]) = (trades && c.wh == Wh::No, objs.as_mut_slice()) { if o.det == "each" && o.amt == Amt::No && !o.noun.is_empty() && o.of.is_none() { o.det = "the".into(); o.many = true; every = true } }
         let with = f.event == "share" && pps.iter().any(|p| p.prep == "with");
         let mut slots: Slots = vec![];
         let (mut oo, mut io) = (None, None);
@@ -528,7 +569,7 @@ impl Reader<'_> {
                             if !trades || q.prep != "for" && q.prep != "at" { return true }
                             // A price for one is said with "each", "a kilo" or "at"; "for 8 euros" is the price of all
                             if !coin2(&q.np) { return name == "from" && q.np.amt == Amt::No }
-                            star == (q.np.per != Per::No || t.each || q.prep == "at") && name != "from"
+                            star == (q.np.per != Per::No || t.each || every || q.prep == "at") && name != "from"
                         });
                         i.map(|i| pps.remove(i).np)
                     }
@@ -537,7 +578,9 @@ impl Reader<'_> {
             }
         }
         // "started the year with 27 pupils"
-        if oo.as_ref().is_some_and(|o| self.b.flag(&o.noun, "when") && o.amt == Amt::No && o.det != "a") { t.tags.push(oo.take().unwrap().noun) }
+        if oo.as_ref().is_some_and(|o| self.b.flag(&o.noun, "when") && o.amt == Amt::No && o.det != "a") {
+            if oo.as_ref().is_some_and(|o| o.det == "each") { return no("how often this happens was not understood") }
+            t.tags.push(oo.take().unwrap().noun) }
         if f.event == "part" { oo = None }
         // "How much profit does she make"
         if let Some((_, g)) = slots.iter().find(|s| s.0 == "goods" && asks(&s.1) && self.b.flag(&s.1.noun, "profit")) { let g = g.clone(); self.who(slots.iter().find(|s| s.0 == "who").map(|s| &s.1))?; return self.profit(&g, pps, t) }
@@ -552,12 +595,27 @@ impl Reader<'_> {
         if c.to.is_some() && !["need", "last"].contains(&f.event.as_str()) { return no("what the part with \"to\" says was not understood") }
         if c.wh == Wh::When && !["start", "end"].contains(&f.event.as_str()) { return no("when this happens was not understood") }
         if c.wh == Wh::Which { return no("which one is asked was not understood") }
+        // "works 6 hours every day": the day is nothing that is made
+        if f.event == "do" && get("goods").is_some_and(|g| matches!(&g.amt, Amt::Unit(_, u) if u.dims == dim("time")) || g.det == "every" && self.b.flag(&g.noun, "when")) { return no("what is done here was not said") }
         if ["part", "note"].contains(&f.event.as_str()) && self.in_groups(get("who").as_ref(), pps, t)? { return Ok(()) }
         match f.event.as_str() {
             // What somebody keeps is there after all that was given away
             "have" => { t.left |= c.verb == "keep" && c.wh == Wh::No; let o = get("goods").into_iter().collect(); self.have(get("who"), o, pps, t) }
             // "The class started with 27 pupils", "he ended up with 12"
             "begin" | "finally" => { if t.first || t.left { return no("when that was is open") } if f.event == "begin" { t.first = true } else { t.now = true } let o = get("goods").into_iter().collect(); self.have(get("who"), o, pps, t) }
+            "stay" | "place" if get("place").as_ref().is_some_and(|p| p.det == "each" || p.det == "every" || p.amt != Amt::No) || get("place").is_none() && pps.iter().any(|p| ["in", "on", "at", "under"].contains(&p.prep.as_str()) && (p.np.det == "each" || p.np.det == "every" || matches!(p.np.amt, Amt::Num(_)) && !p.np.noun.is_empty() && self.b.fact(&p.np.noun, "when").is_none() && !self.b.flag(&p.np.noun, "when"))) => {
+                // "On each bench sit 3 pigeons"
+                let Some(o) = get("goods") else { return no("what is there was not said") };
+                if !matches!(o.amt, Amt::Num(_) | Amt::Ask | Amt::Unit(..) | Amt::AskUnit(_)) || !c.modal.is_empty() || c.not || f.event == "stay" { return no("how many are there was not said") }
+                let p = match get("place") { Some(p) => p, None => { let i = pps.iter().position(|p| ["in", "on", "at", "under"].contains(&p.prep.as_str()) && (p.np.det == "each" || p.np.det == "every" || matches!(p.np.amt, Amt::Num(_)))).unwrap(); pps.remove(i).np } };
+                if o.and.len() > 1 {
+                    if !pps.is_empty() || !o.and.iter().all(|x| matches!(x.amt, Amt::Num(_)) && x.post.is_empty()) { return no("how many are there was not said") }
+                    for x in &o.and { self.in_each(Some(x), &p, pps, t)? }
+                    self.w.kind = None;
+                    return Ok(());
+                }
+                self.in_each(Some(&o), &p, pps, t)
+            }
             "stay" | "place" => {
                 let Some(o) = get("goods") else { return no("what is there was not said") };
                 if !matches!(o.amt, Amt::Num(_) | Amt::Ask | Amt::Some | Amt::Unit(..) | Amt::AskUnit(_)) || !c.modal.is_empty() { return no("how many are there was not said") }
@@ -570,6 +628,7 @@ impl Reader<'_> {
                 if let Some(i) = pps.iter().position(|p| p.prep == "with" && coin(&p.np)) { let m = pps.remove(i).np; t.clock.clear(); return self.have(get("who"), vec![m], pps, t) }
                 if get("who").is_some_and(|w| w.pron != "it") { self.who(get("who").as_ref())?; }
                 if c.wh != Wh::No || t.joint || c.not { return no("what this says was not understood") }
+                if t.dur.is_some() && t.per.is_some() { return no("how long this goes on in all was not understood") }
                 if let Some(d) = t.dur.clone() {
                     let v = self.told_var(&format!("the time of \"{}\"", c.verb), &d)?;
                     let f = Flow { event: "note".into(), verb: c.verb.clone(), who: self.subject.clone(), slots: vec![("time".into(), v, Kind::default())], tags: vec![], habit: false, to: vec![], clock: None };
@@ -636,6 +695,30 @@ impl Reader<'_> {
                     self.w.lines[i].told[0] = true;
                     return self.assume(&all, &q.v, &format!("One {} weighs as much as the other.", show(&k, false)));
                 }
+                // "Tilda weighs 40 kg with her rucksack": both together
+                let mut s = get("what");
+                let mut with = None;
+                let load = |p: &Pp| (p.prep == "with" || p.prep == "in" && p.np.own.is_some()) && !p.np.noun.is_empty() && !number_in(&p.np) && !self.b.flag(&p.np.noun, "when");
+                if let Some(i) = pps.iter().position(load) { with = Some(pps.remove(i).np) }
+                if let Some(x) = &mut s { if let Some(i) = x.post.iter().position(load) { if with.is_some() { return no("what is weighed together was not understood") } with = Some(x.post.remove(i).np) } }
+                if let Some(mut x) = with {
+                    if !t.plain() || t.joint || t.left || t.first || c.not || o.per != Per::No || o.more != 0 { return no("what is weighed together was not understood") }
+                    let post = std::mem::take(&mut x.post);
+                    if post.iter().any(|p| number_in(&p.np)) { return no("what is weighed together was not understood") }
+                    let e = self.who(s.as_ref())?;
+                    let y = self.thing(&x)?;
+                    if e.len() != 1 || e[0] == y { return no("what is weighed together was not understood") }
+                    let (i, j) = (self.attr(e[0], "weight")?, self.attr(y, "weight")?);
+                    let both = self.plus(&self.level(i, false), &self.level(j, false), 1)?;
+                    self.w.named.retain(|n| n.1 != x.noun);
+                    self.silent(pps, t)?;
+                    self.beside = Beside::Attr("weight".into());
+                    self.w.note(format!("{} and {} together", self.calls(&e), self.call(y)));
+                    let q = self.qty(&Np { noun: if asks(&o) { String::new() } else { o.noun.clone() }, ..o.clone() })?;
+                    if asks(&o) && !matches!(&o.amt, Amt::AskUnit(_)) { self.w.asks.pop(); self.ask(both, None, Form::Number, ""); return Ok(()) }
+                    if q.v.dims != dim("mass") { return no("this measures something else") }
+                    return self.equal(&both, &q.v);
+                }
                 let e = self.who(get("what").as_ref())?;
                 self.silent(pps, t)?;
                 let kind = match get("what") { Some(n) if n.det == "a" && self.b.flag(&n.noun, "mass") && !asks(&o) => Some(self.kind(&n)?), _ => None };
@@ -685,6 +768,21 @@ impl Reader<'_> {
             "do" => self.work(get("who"), get("goods"), pps, t),
             "start" | "end" => self.starts(f.event == "start", get("what"), pps, t),
             "last" => self.lasts_verb(get("what"), get("dur"), pps, t),
+            // "makes 5 equal bunches": from what she has
+            "make" if get("goods").is_some_and(|g| matches!(g.amt, Amt::Num(_)) && g.of.is_none() && g.marks.iter().any(|m| ["equal", "even", "equal-sized"].contains(&m.as_str())) && !self.w.kind.as_ref().is_none_or(|k| k.noun == g.noun)) && c.wh == Wh::No => {
+                let mut g = get("goods").unwrap();
+                g.marks.retain(|m| !["equal", "even", "equal-sized"].contains(&m.as_str()));
+                t.even = true;
+                self.packed(get("who"), Some(Np { pron: "them".into(), many: true, known: true, ..Np::default() }), Some(g), pps, t)
+            }
+            // "makes 7 bouquets of 12 roses": from the roses that are there
+            "make" if c.wh == Wh::No && get("goods").is_some_and(|g| matches!(g.amt, Amt::Num(_)) && !g.noun.is_empty() && g.of.as_ref().is_some_and(|o| matches!(o.amt, Amt::Num(_)) && !o.noun.is_empty() && self.kind(o).is_ok_and(|k| !self.stocks(None, &k, Some(&Dims::new())).is_empty()))) => {
+                let g = get("goods").unwrap();
+                let o = Np { amt: Amt::No, det: "the".into(), many: true, ..(**g.of.as_ref().unwrap()).clone() };
+                t.even = true;
+                self.packed(get("who"), Some(o), Some(g), pps, t)
+            }
+            "save" | "earn" if c.verb == "save" && (!pps.is_empty() || get("goods").is_some_and(|g| !g.post.is_empty())) => no("what is saved here was not understood"),
             "make" | "gain" | "sell" | "buy" if self.idle(get("goods").as_ref(), pps, t) => { self.who(get("who").as_ref())?; self.silent(pps, t) }
             _ => self.happen(f, &slots, pps, t),
         }

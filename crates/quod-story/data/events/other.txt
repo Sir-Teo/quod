@@ -104,3 +104,9 @@ refuse 6 cows stand on the meadow. Some cows come along. How many cows are there
 event note
 read Tom has 9 pens. He lives in Bern. How many pens does he have? => 9
 refuse Tom has 9 pens. He juggles 3 of them. How many pens does he have? => word
+
+# What was bought goes back to the shop, and the money for it comes back
+event back
+slot who holder
+slot goods goods
+slot to holder

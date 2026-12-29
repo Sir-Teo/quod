@@ -154,6 +154,11 @@ impl Reader<'_> {
     pub fn cheaper(&mut self, s: Option<&Np>, n: &Np, up: bool, pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
         let Amt::Part(r) = &n.amt else { return no("how much is taken off was not understood") };
         if self.c.wh != Wh::No || self.c.not || !t.plain() || n.of.is_some() || n.more != 0 { return no("how much is taken off was not understood") }
+        // "25 percent off on shoes": then the coat costs what it did
+        for p in pps.iter().filter(|p| p.np.amt == Amt::No && ["on", "for", "of", "with"].contains(&p.prep.as_str())) {
+            let k = self.kind(&p.np)?;
+            if !self.prices().iter().any(|i| matches!(&self.w.lines[*i].key, Key::Price { kind, .. } if self.covers(&k, kind))) && !matches!(p.np.noun.as_str(), "price" | "it") { return no(format!("what the discount for \"{}\" changes was not understood", p.np.noun)) }
+        }
         self.silent(pps, t)?;
         let all: Vec<usize> = match s {
             Some(s) if s.pron.is_empty() => { let k = self.kind(s)?; self.prices().into_iter().filter(|i| matches!(&self.w.lines[*i].key, Key::Price { kind, .. } if self.covers(&k, kind) || self.covers(kind, &k))).collect() }
@@ -206,6 +211,7 @@ impl Reader<'_> {
     /// How much of one part is in it: the share of the one amount that was told
     pub fn part_asked(&mut self, k: &Kind, n: &[&Np]) -> R<Option<Val>> {
         let Some((_, r)) = self.w.mix.iter().find(|m| m.0 == *k).cloned() else { return Ok(None) };
+        if n.iter().any(|x| matches!(&x.amt, Amt::Num(k) if !k.is_one())) { return no("how much there is in so many of them was not understood") }
         for x in n { self.extent(x)? }
         let mut v: Vec<Val> = self.w.told.iter().filter(|v| v.dims == dim("mass") || v.dims == dim("vol")).cloned().collect();
         v.dedup();

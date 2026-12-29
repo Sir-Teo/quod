@@ -11,14 +11,16 @@ catch | verb | make(who=subj, goods=obj) | caught
 pick | verb | make(who=subj, goods=obj) |
 bake | verb | make(who=subj, goods=obj) |
 make | verb | make(who=subj, goods=obj) | made
+make | verb | turn(who=subj, goods=obj, into!=into) | made
+turn | verb | turn(who=subj, goods=obj, into!=into) |
 knit | verb | make(who=subj, goods=obj) | knitted
 sew | verb | make(who=subj, goods=obj) | sewed sewn
 plant | verb | make(who=subj, goods=obj) |
 grow | verb | make(who=subj, goods=obj) | grew grown
 harvest | verb | make(who=subj, goods=obj) |
 lay | verb | make(who=subj, goods=obj) | laid
-draw | verb | make(who=subj, goods=obj) | drew drawn
-paint | verb | make(who=subj, goods=obj) |
+draw | verb | make(who=subj, goods=obj, only=art) | drew drawn
+paint | verb | make(who=subj, goods=obj, only=art) |
 paint | verb | do(who=subj, goods=obj) |
 build | verb | do(who=subj, goods=obj) | built
 write | verb | do(who=subj, goods=obj) | wrote written
@@ -40,13 +42,14 @@ score | verb | do(who=subj, goods=obj) |
 pack | verb | do(who=subj, goods=obj) |
 sleep | verb | last(what=subj, dur=obj) | slept
 lose | verb | lose(who=subj, goods=obj) | lost
-drop | verb | lose(who=subj, goods=obj) |
+drop | verb | drop(who=subj, goods=obj) |
 throw away | verb | lose(who=subj, goods=obj) | threw thrown
 give away | verb | lose(who=subj, goods=obj) | gave given
 donate | verb | lose(who=subj, goods=obj) |
 eat | verb | use(who=subj, goods=obj, from=from) | ate eaten
 drink | verb | use(who=subj, goods=obj, from=from) | drank drunk
-use | verb | use(who=subj, goods=obj, from=from) |
+use | verb | use(who=subj, goods=obj, from=from, only=spent) |
+use | verb | wield(who=subj, goods=obj, from=from, but=spent) |
 use up | verb | use(who=subj, goods=obj) |
 break | verb | use(who=subj, goods=obj) | broke broken
 destroy | verb | use(who=subj, goods=obj) |
@@ -56,12 +59,18 @@ pour out | verb | use(who=subj, goods=obj) |
 cut down | verb | use(who=subj, goods=obj) | cut
 steal | verb | take(who=subj, goods=obj, from=from) | stole stolen
 take | verb | take(who=subj, goods=obj, from=from) | took taken
+take away | verb | take(who=subj, goods=obj, from=from) | took taken
+carry away | verb | take(who=subj, goods=obj, from=from) |
 take out | verb | take(who=subj, goods=obj, from=of) | took taken
 borrow | verb | take(who=subj, goods=obj, from=from) |
 give | verb | move(who=subj, goods=obj, to=iobj/to) | gave given
+hand out | verb | move(who=subj, goods=obj, to=to) |
+give out | verb | move(who=subj, goods=obj, to=to) | gave given
+lend out | verb | move(who=subj, goods=obj, to=to) | lent
+send out | verb | move(who=subj, goods=obj, to=to) | sent
 hand | verb | move(who=subj, goods=obj, to=iobj/to) |
 lend | verb | move(who=subj, goods=obj, to=iobj/to) | lent
-bring | verb | move(who=subj, goods=obj, to=iobj/to) | brought
+bring | verb | bring(who=subj, goods=obj, to=iobj/to) | brought
 send | verb | move(who=subj, goods=obj, to=iobj/to) | sent
 pass | verb | move(who=subj, goods=obj, to=iobj/to) |
 leave | verb | leave(goods=subj, from=obj) | left
@@ -85,7 +94,9 @@ sink | verb | leave(goods=subj) | sank sunk
 arrive | verb | arrive(goods=subj, to=in/at) |
 arrive | verb | end(what=subj) |
 come | verb | arrive(goods=subj, to=to/into/in) | came come
-come back | verb | arrive(goods=subj, to=to) | came come
+come back | verb | arrive(goods=subj, to=to, only=mover) | came come
+come back | verb | back(goods=subj, but=mover) | came come
+come out | verb | leave(goods=subj, from=of) | came come
 come in | verb | arrive(goods=subj) | came come
 come along | verb | arrive(goods=subj) | came come
 join | verb | arrive(goods=subj, to=obj) |
@@ -228,9 +239,10 @@ sign | verb | do(who=subj, goods=obj) |
 check | verb | do(who=subj, goods=obj) |
 mark | verb | do(who=subj, goods=obj) |
 delete | verb | lose(who=subj, goods=obj) |
-return | verb | lose(who=subj, goods=obj, to=to) |
-send back | verb | lose(who=subj, goods=obj, to=to) | sent
+return | verb | back(who=subj, goods=obj, to=to) |
+send back | verb | back(who=subj, goods=obj, to=to) | sent
 give back | verb | move(who=subj, goods=obj, to=iobj/to) | gave given
+pay back | verb | move(who=subj, goods=obj, to=iobj/to) | paid
 hand in | verb | lose(who=subj, goods=obj) |
 remove | verb | take(who=subj, goods=obj, from=from) |
 cut out | verb | use(who=subj, goods=obj) | cut
@@ -259,18 +271,21 @@ come over | verb | arrive(goods=subj) | came come
 drive in | verb | arrive(goods=subj) | drove driven
 land | verb | arrive(goods=subj, to=on) |
 return | verb | arrive(goods=subj, to=to) |
-hatch | verb | arrive(goods=subj) |
+hatch | verb | hatch(goods=subj, only=egg) |
+hatch | verb | arrive(goods=subj, but=egg) |
 add | verb | gain(who=subj, goods=obj) |
 download | verb | gain(who=subj, goods=obj) |
 inherit | verb | gain(who=subj, goods=obj, from=from) |
-swap | verb | lose(who=subj, goods=obj) |
+swap | verb | swap(who=subj, goods=obj, got=for) |
+exchange | verb | swap(who=subj, goods=obj, got=for) |
+trade | verb | swap(who=subj, goods=obj, got=for) |
 grow | verb | gain(who=subj, goods=obj) | grew grown
 charge | verb | cost(what=subj, bill=obj) |
 rent | verb | buy(who=subj, goods=obj, price=for*/at*, bill=for, from=from) |
 hire | verb | buy(who=subj, goods=obj, price=for*/at*, bill=for, from=from) |
 eat up | verb | use(who=subj, goods=obj) | ate eaten
 swallow | verb | use(who=subj, goods=obj) |
-feed | verb | use(who=subj, goods=obj) | fed
+feed | verb | use(who=subj, goods=obj, only=mass) | fed
 remain | verb | stay(goods=subj, place=in/on/at) |
 stay | verb | stay(goods=subj, place=in/on/at) |
 start with | verb | begin(who=subj, goods=obj) |
@@ -324,7 +339,7 @@ return | verb | finally(who=subj, goods!=with) |
 take | verb | need(who=subj, goods=obj) | took taken
 get | verb | hold(what=subj, goods=obj) | got got gotten
 burn | verb | place(goods=subj, place=in/on/at) |
-blow out | verb | use(who=subj, goods=obj) | blew blown
+blow out | verb | douse(who=subj, goods=obj) | blew blown
 blow down | verb | use(who=subj, goods=obj) | blew blown
 knock over | verb | use(who=subj, goods=obj) |
 put out | verb | do(who=subj, goods=obj) | put
@@ -522,3 +537,12 @@ sell | verb | sold(who=subj, goods=obj, packs!=in/by) | sold
 pack | verb | sold(who=subj, goods=obj, packs!=in/by) | packed
 mix | verb | mix(who=subj, goods=obj, with!=with/and) |
 stir | verb | mix(who=subj, goods=obj, with!=with/into) |
+start work | verb | start(what=subj) |
+begin work | verb | start(what=subj) | began begun
+finish work | verb | end(what=subj) |
+stop work | verb | end(what=subj) | stopped
+light | verb | do(who=subj, goods=obj) | lit
+sprout | verb | part(who=subj) |
+germinate | verb | part(who=subj) |
+throw | verb | pack(who=subj, goods=obj, into=into) | threw thrown
+burn down | verb | change(what=subj, by=by/obj, to=to, up=0) | burnt burned

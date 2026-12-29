@@ -479,7 +479,7 @@ impl<'a> Grammar<'a> {
         for ((n, u), e) in measures.iter().cloned() {
             let b = Np { amt: Amt::Unit(n.clone(), u.clone()), ..blank.clone() };
             if self.is(e, "more less fewer") {
-                let b = Np { more: if self.w(e) == "more" { 1 } else { -1 }, ..b.clone() };
+                let b = Np { more: if self.w(e) == "more" { 1 } else { -1 }, behind: true, ..b.clone() };
                 r.push((b.clone(), e + 1));
                 for (x, e) in self.than(e + 1) { r.push((Np { than: x, ..b.clone() }, e)) }
             }
@@ -583,6 +583,13 @@ impl<'a> Grammar<'a> {
                 let end = if self.end(j + 2) { j + 2 } else { j + 3 };
                 put(Np { rel: vec![age.clone()], ..n.clone() }, end, out);
                 if self.w(j + 2) == "," { put(Np { rel: vec![age], ..n.clone() }, j + 2, out) }
+            }
+            // "A rope 18 m long"
+            if n.det == "a" && n.rel.is_empty() && n.amt == Amt::No && n.post.is_empty() && !n.noun.is_empty() && self.num(j).is_some() {
+                for ((x, u), e) in self.measure(j) { if let Some(s) = self.b.sense(self.w(e), "adj").filter(|s| s.get("of").is_some()) {
+                    let c = Clause { verb: "be".into(), adj: Some(Adj { word: s.word.clone(), by: Amt::Unit(x, u), ..Adj::default() }), at: (j, e + 1), ..Clause::default() };
+                    put(Np { rel: vec![c], ..n.clone() }, e + 1, out)
+                } }
             }
             // who is 41, that costs 5 euros
             let (k, comma) = if self.w(j) == "," { (j + 1, true) } else { (j, false) };
@@ -890,6 +897,13 @@ impl<'a> Grammar<'a> {
     fn told(&self, i: usize) -> Ways<Clause> {
         let mut r = vec![];
         for (c, j) in self.lead(i) {
+            // "On each bench sit 3 pigeons": first the place, then the verb
+            if let ([p], [], false) = (c.pps.as_slice(), c.advs.as_slice(), self.aux(j)) { if has("in on at under by near", &p.prep) && p.np.amt == Amt::No && p.np.time.is_none() && !self.b.flag(&p.np.noun, "when") {
+                for (x, e) in self.main(j, &[Form::Base, Form::Third, Form::Past], &c) {
+                    if !self.b.frames_of(&x.senses, "place") || x.advs.len() > c.advs.len() { continue }
+                    for (s, e) in self.subject(e) { if (matches!(s.amt, Amt::Num(_)) || !s.and.is_empty()) && s.pron.is_empty() && s.name.is_empty() && self.stop(e) { r.push((Clause { subj: Some(s), at: (i, e), ..x.clone() }, e)) } }
+                }
+            } }
             for (s, e) in self.subject(j) {
                 if self.is(i, "me him us them") || s.amt == Amt::Ask || s.det == "which" { continue }
                 let (mut s, mut c) = (s, c.clone());

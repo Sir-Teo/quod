@@ -19,6 +19,7 @@ impl Reader<'_> {
         let p = self.phase(l, t, size)?;
         let past = self.c.tense == Tense::Past || self.c.perfect;
         if !self.w.lines[l].told.contains(&true) { self.w.lines[l].past = past }
+        self.w.lines[l].fell |= !up;
         self.step(l, p, &t.tags, |r, v, back| r.plus(v, by, if up != back { 1 } else { -1 }))
     }
     pub fn have(&mut self, subj: Option<Np>, objs: Vec<Np>, pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
@@ -131,7 +132,7 @@ impl Reader<'_> {
         let d = q.v.dims.clone();
         if ask && t.left {
             // What is left over from boxes and shares
-            if let Some(i) = self.w.packs.iter().rposition(|p| self.covers(&q.kind, &p.of) && p.total.dims == d) {
+            if let Some(i) = self.w.packs.iter().rposition(|p| self.covers(&q.kind, &p.of) && p.total.dims == d).filter(|i| { let p = &self.w.packs[*i]; !self.w.flows[p.flows..].iter().any(|f| f.slots.iter().any(|s| s.2 == p.into)) }) {
                 let p = self.w.packs[i].clone();
                 // Something was eaten or sold after that
                 if self.w.flows[p.flows..].iter().any(|f| f.slots.iter().any(|s| self.covers(&q.kind, &s.2) || self.covers(&s.2, &q.kind))) { return no("what is left after that was not understood") }
@@ -243,7 +244,18 @@ impl Reader<'_> {
         if ask {
             if t.first { let v = self.level(i, true); self.w.note(format!("the question: {name} at first")); return self.equal(&v, &q.v) }
             let going = t.dur.is_some();
-            if t.left && !changed && !going { return no("nothing was taken away, so \"left\" has no meaning here") }
+            for (x, by, event) in self.w.doubts.clone() {
+                let whole = self.c.objs.iter().chain(&self.c.subj).any(|n| n.marks.iter().any(|m| m == "whole" || m == "intact"));
+                match event.as_str() {
+                    "wield" if t.left => self.assume(&x, &by, "What was used is gone.")?,
+                    "hatch" if t.left => self.assume(&x, &by, "An egg that has hatched is no egg any more.")?,
+                    "drop" if t.left && self.b.is_a(&q.kind.noun, "breaks") => self.assume(&x, &by, "What was dropped is broken and does not count.")?,
+                    "drop" if whole => self.assume(&x, &by, "What was dropped is broken.")?,
+                    "douse" if self.c.verb == "burn" => self.assume(&x, &by, "What was blown out does not burn.")?,
+                    _ => {}
+                }
+            }
+            if t.left && !(changed && self.w.lines[i].fell) && !going { return no("nothing was taken away, so \"left\" has no meaning here") }
             if self.w.shift.is_some() { return no("which moment is asked was not understood") }
             let (later, sooner) = (self.w.lines[i].later, self.w.lines[i].sooner);
             if later > 0 || t.gone || t.ahead {
@@ -326,7 +338,8 @@ impl Reader<'_> {
         if all.iter().any(|i| self.w.lines[*i].later > 0) { return no("which moment is asked was not understood") }
         self.w.note(format!("{} are all together the {}", all.iter().map(|i| self.line_name(*i)).collect::<Vec<_>>().join(" and "), show(k, true)));
         let changed = all.iter().any(|i| self.w.lines[*i].changed);
-        let mut l = Line { changed, ..Line::new(Key::Stock { who: None, kind: k.clone() }, vec![s], true, self.w.past) };
+        let fell = all.iter().any(|i| self.w.lines[*i].fell);
+        let mut l = Line { changed, fell, ..Line::new(Key::Stock { who: None, kind: k.clone() }, vec![s], true, self.w.past) };
         if changed {
             let v: Vec<Val> = all.iter().map(|i| self.level(*i, true)).collect();
             l.lv.insert(0, self.sum(&v)?);
@@ -344,9 +357,9 @@ impl Reader<'_> {
         for f in self.w.flows.clone() {
             let (Some(e), true) = (events().get(&f.event), f.habit) else { continue };
             for s in f.slots.iter().filter(|s| s.0 == "goods" && self.covers(&kind, &s.2)) {
-                for (w, g, up, _) in &e.stocks {
+                for (w, g, up, _, _) in &e.stocks {
                     let his = who.is_none_or(|w| f.who.first() == Some(&w) || !self.w.ents[w].person);
-                    if g == "goods" && w == "who" && his { v = self.plus(&v, &s.1.mul(d), if *up { 1 } else { -1 })?; n += 1 }
+                    if g == "goods" && w == "who" && his { let d = self.stretch(&f.who, d)?; v = self.plus(&v, &s.1.mul(&d), if *up { 1 } else { -1 })?; n += 1 }
                 }
             }
         }
@@ -429,6 +442,32 @@ impl Reader<'_> {
             self.ask(d, if let Amt::AskUnit(u) = how { Some(u) } else { None }, Form::Number, "");
             return Ok(());
         }
+        // "What was her profit?"
+        if let (Wh::Amount, Some(o)) = (c.wh, c.objs.iter().chain(&c.subj).find(|o| !asks(o) && self.b.flag(&o.noun, "profit") && !number_in(o))) {
+            if c.objs.len() + usize::from(c.subj.is_some()) != 2 || c.adj.is_some() { return no("which profit is asked was not understood") }
+            let o = Np { amt: Amt::Ask, det: String::new(), own: None, ..o.clone() };
+            return self.profit(&o, pps, t);
+        }
+        // "What is the area of the field?"
+        if let (Wh::Amount, Some(o)) = (c.wh, c.objs.iter().chain(&c.subj).find(|o| !asks(o) && ["area", "perimeter"].contains(&o.noun.as_str()) && !number_in(o))) {
+            if c.objs.len() + usize::from(c.subj.is_some()) != 2 || c.adj.is_some() || !pps.is_empty() || !t.plain() { return no("what is asked about the area was not understood") }
+            let who = match (&o.of, &o.own) { (Some(x), None) => Some(self.thing(x)?), (None, Some(x)) if x.pron != "its" => Some(self.thing(x)?), _ => None };
+            let find = |r: &Self, w: &str| -> Vec<(usize, Val)> { r.w.lines.iter().filter(|l| l.told[0] && l.lv.len() == 1).filter_map(|l| match &l.key { Key::Attr { of, what } if what == w && who.is_none_or(|x| x == *of) => Some((*of, l.now().clone())), _ => None }).collect() };
+            let (long, wide) = (find(self, "length"), find(self, "width"));
+            let ([(a, x)], [(b, y)]) = (long.as_slice(), wide.as_slice()) else { return open("how long and how wide it is was not said") } ;
+            // Only of what is flat and has four right corners this is known
+            let e = &self.w.ents[*a];
+            let form = e.marks.iter().any(|m| m == "rectangular") || self.b.flag(&e.noun, "flat");
+            let solid = self.w.lines.iter().any(|l| matches!(&l.key, Key::Attr { of, what } if of == a && ["height", "depth", "thickness"].contains(&what.as_str())));
+            if !form || solid || e.marks.iter().any(|m| ["triangular", "round", "circular", "oval", "curved", "irregular"].contains(&m.as_str())) { return no(format!("what form {} has was not said", self.call(*a))) }
+            if a != b || !["", "the"].contains(&o.det.as_str()) { return open("how long and how wide it is was not said") }
+            let v = if o.noun == "area" { x.mul(y) } else { self.plus(x, y, 1)?.times(&int(2)) };
+            let q = self.unknown(&format!("the {}", o.noun), &v.dims);
+            self.w.note(format!("the question: the {} of {}", o.noun, self.call(*a)));
+            self.assume(&q, &v, "It is a rectangle.")?;
+            self.ask(q, None, Form::Number, "");
+            return Ok(());
+        }
         if c.wh == Wh::When || c.to.is_some() || t.per.is_some() { return no("what is asked about the time was not understood") }
         if c.wh == Wh::Which { return self.which(pps, t) }
         if let Some(a) = &c.adj { if !c.objs.is_empty() { return no("what this says was not understood") } return self.sized(a, pps, t) }
@@ -470,7 +509,7 @@ impl Reader<'_> {
                     return Ok(());
                 } }
                 if s.per != Per::No || t.dur.is_some() || !t.clock.is_empty() { return no("what this says was not understood") }
-                let place = Self::take(pps, "in on at inside");
+                let place = Self::take(pps, "in on at under inside");
                 if let Some(w) = place.as_ref().filter(|_| t.joint && asks(&s) && s.more == 0).and_then(|p| self.all_named(p)) { let q = self.qty(&s)?; self.hear(place.as_ref().unwrap()); self.silent(pps, t)?; return self.tell(&w, q, t, true) }
                 if let Some(p) = &place { if p.det == "each" || p.det == "every" || p.amt != Amt::No || p.det == "a" && asks(&s) { return self.in_each(Some(&s), p, pps, t) } }
                 if place.is_none() && !t.left && !asks(&s) { return no("what this says about them was not understood") }
@@ -553,7 +592,7 @@ impl Reader<'_> {
             return Ok(());
         }
         if self.b.flag(&o.noun, "event") && !ask && !(matches!(o.amt, Amt::Num(_)) && o.many && o.per == Per::No && o.of.is_none()) { return no("what comes in between was not understood") }
-        let place = place.or_else(|| o.post.iter().position(|p| has("in on at", &p.prep) && p.np.amt == Amt::No && p.np.det != "each" && !self.b.flag(&p.np.noun, "when")).map(|i| o.post.remove(i).np));
+        let place = place.or_else(|| o.post.iter().position(|p| has("in on at under inside", &p.prep) && p.np.amt == Amt::No && p.np.det != "each" && !self.b.flag(&p.np.noun, "when")).map(|i| o.post.remove(i).np));
         if let Some(p) = &place { self.place_rel(p)? }
         let place = place.map(|p| Np { rel: vec![], ..p });
         let who = match &place { Some(p) => { let [e] = self.ents(p)?[..] else { return no("where this is was not understood") }; self.topic(e); vec![e] } None => vec![] };

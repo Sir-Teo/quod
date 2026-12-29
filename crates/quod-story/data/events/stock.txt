@@ -94,3 +94,45 @@ stock who goods + own
 read Pia has 50 euros. She earns 32 euros. How much money does she have now? => 82 euros
 twin Pia has 50 euros. She earns 32 euros. How much money did she earn? => 32 euros
 refuse Pia earns 32 euros. How much money does she have now? => open
+
+# "?-": the story does not say whether they are gone. An answer that needs it is open; "left" says that they are
+event wield
+slot who holder
+slot goods goods
+slot from holder
+stock who goods ?- any
+
+# Candles that are blown out are still there, but do not burn
+event douse
+slot who holder
+slot goods goods
+stock none goods ?- any
+
+event drop
+slot who holder
+slot goods goods
+stock who goods ?- own
+
+event swap
+slot who holder
+slot goods goods
+slot got goods
+stock who goods ?- own
+stock who got + own
+
+event hatch
+slot goods goods
+stock none goods ?- any
+
+event bring
+slot who holder
+slot goods goods
+slot to holder
+stock who goods ?- own
+stock to goods + own
+
+event turn
+slot who holder
+slot goods goods
+slot into word
+stock who goods - any

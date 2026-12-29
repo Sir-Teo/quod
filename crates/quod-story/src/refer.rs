@@ -39,6 +39,8 @@ pub struct Reader<'a> {
     pub days: Vec<String>,
 }
 fn covers(b: &Book, all: &Kind, one: &Kind) -> bool {
+    // A toy cow is no animal
+    if one.noun != all.noun && one.marks.iter().any(|m| ["toy", "plastic", "paper", "chocolate", "model", "stuffed"].contains(&m.as_str()) && !all.marks.contains(m)) && !b.is_a(&all.noun, "toy") { return false }
     b.is_a(&one.noun, &all.noun) && all.marks.iter().all(|m| one.marks.contains(m))
 }
 pub fn show(k: &Kind, many: bool) -> String {
@@ -464,6 +466,8 @@ impl<'a> Reader<'a> {
         let k = if n.pron.is_empty() { self.kind(n)? } else if ["it", "them", "they", "this", "that", "these", "those"].contains(&n.pron.as_str()) { self.w.kind.clone().ok_or(Why::No("what this means was not said".into()))? } else { return no("a share needs something it is taken of") };
         let own = match &n.own { Some(o) => Some(self.owner(o)?), None => None };
         let all = self.stocks(own.as_deref(), &k, None);
+        // "36 cookies in bags of 4": the bags
+        if let (true, true, Some(p)) = (all.is_empty() && own.is_none() && n.pron.is_empty(), n.many, self.w.packs.iter().rev().find(|p| p.into == k)) { return Ok(Q { v: p.count.clone(), kind: k }) }
         if all.is_empty() {
             let v: Vec<Q> = self.w.flows.iter().filter(|f| !f.habit && own.as_ref().is_none_or(|o| f.who == *o)).flat_map(|f| f.slots.iter().filter(|s| s.0 == "goods" && self.covers(&k, &s.2)).map(|s| Q { v: s.1.clone(), kind: s.2.clone() })).collect();
             if v.len() == 1 { return Ok(v[0].clone()) }
@@ -487,6 +491,12 @@ impl<'a> Reader<'a> {
         }
         let i = self.pick(all.len());
         let Key::Stock { kind, .. } = self.w.lines[all[i]].key.clone() else { unreachable!() };
+        // "Boris collected 72 chestnuts. He put them into bags": those, for of others nobody spoke
+        let l = &self.w.lines[all[i]];
+        if !l.told.contains(&true) && l.lv.len() == 2 && !l.fell && !self.asked {
+            let v: Vec<Val> = self.w.flows.iter().filter(|f| !f.habit).flat_map(|f| f.slots.iter().filter(|s| s.0 == "goods" && s.2 == kind).map(|s| s.1.clone())).collect();
+            if let ([v], 1) = (v.as_slice(), all.len()) { return Ok(Q { v: v.clone(), kind }) }
+        }
         Ok(Q { v: self.level(all[i], false), kind })
     }
     /// "the 26 children": told and meant at once
@@ -643,7 +653,7 @@ impl<'a> Reader<'a> {
                     let other = old.iter().any(|f| f.0 != me);
                     let day = !self.days.is_empty() && old.iter().any(|f| self.days.iter().any(|d| !f.1.contains(d)));
                     if old.is_empty() || !other && !day && !n.behind { return Ok(q) }
-                    if !(other && n.behind) && self.pick(2) == 0 { return Ok(q) }
+                    if !((other || day) && n.behind) && self.pick(2) == 0 { return Ok(q) }
                 }
                 _ => return no("more than what?"),
             }

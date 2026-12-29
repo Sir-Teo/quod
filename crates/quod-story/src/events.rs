@@ -14,8 +14,8 @@ use std::sync::OnceLock;
 pub struct Event {
     /// A name and what can stand there
     pub slots: Vec<(String, String)>,
-    /// Who, what, whether it grows, and whose it can be
-    pub stocks: Vec<(String, String, bool, String)>,
+    /// Who, what, whether it grows, whose it can be, and whether that is sure: "?-" may be less
+    pub stocks: Vec<(String, String, bool, String, bool)>,
     /// a = b * c
     pub rules: Vec<(String, String, String)>,
 }
@@ -31,7 +31,7 @@ pub fn events() -> &'static HashMap<String, Event> {
             match w[0] {
                 "event" => {}
                 "slot" => e.slots.push((w[1].into(), w[2].into())),
-                "stock" => e.stocks.push((w[1].into(), w[2].into(), w[3] == "+", w[4].into())),
+                "stock" => e.stocks.push((w[1].into(), w[2].into(), w[3].ends_with('+'), w[4].into(), !w[3].starts_with('?'))),
                 "rule" => e.rules.push((w[1].into(), w[3].into(), w[5].into())),
                 x => panic!("no line of an event begins with {x}"),
             }
@@ -45,12 +45,18 @@ fn coin() -> Kind {
 }
 impl Reader<'_> {
     /// Which stock an event takes from or adds to
-    fn target(&mut self, who: &[usize], q: &Q, rule: &str) -> R<Option<usize>> {
+    fn target(&mut self, who: &[usize], q: &Q, rule: &str, place: bool) -> R<Option<usize>> {
         let d = q.v.dims.clone();
         if who.len() > 1 { return no("whose stock changes is open") }
         if let Some(w) = who.first() { if let Some(i) = self.stock(Some(*w), &q.kind, &d)? { return Ok(Some(i)) } }
         if rule == "any" {
-            let all: Vec<usize> = self.stocks(None, &q.kind, Some(&d));
+            let mut all: Vec<usize> = self.stocks(None, &q.kind, Some(&d));
+            // "6 people get off the tram" are none of those on the bus
+            if let Some(w) = who.first().filter(|w| place && !self.w.ents[**w].person) {
+                let n = all.len();
+                all.retain(|i| matches!(&self.w.lines[*i].key, Key::Stock { who: None, .. }));
+                if all.is_empty() && n > 0 { return Ok(Some(self.start(Some(*w), &q.kind, &d))) }
+            }
             // The things of a person are taken by others only if they belong to him: "Tom has 12, Ann eats 5" is open
             let may = |i: &usize| match (&self.w.lines[*i].key, who.first()) {
                 (Key::Stock { who: Some(h), .. }, Some(w)) => {
@@ -102,6 +108,8 @@ impl Reader<'_> {
     }
     pub fn happen(&mut self, f: &Frame, slots: &[(String, Np)], pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
         let c = self.c;
+        let as_use = Frame { event: "use".into(), slots: f.slots.iter().filter(|s| s.0 != "but").cloned().collect() };
+        let f = if c.wh != Wh::No && f.event == "wield" { &as_use } else { f };
         let Some(e) = events().get(&f.event) else { return no("this event is not known") };
         self.beside = Beside::Flow(c.verb.clone(), f.event.clone());
         let mut got: Vec<(String, Fill)> = vec![];
@@ -113,7 +121,7 @@ impl Reader<'_> {
         order.sort_by_key(|s| e.slots.iter().position(|x| x.0 == s.0));
         // "He gave 1 back": to whoever gave them
         let back;
-        let slots = if f.event == "move" && c.wh == Wh::No && !slots.iter().any(|s| s.0 == "to") {
+        let slots = if ["move", "bring"].contains(&f.event.as_str()) && c.wh == Wh::No && !slots.iter().any(|s| s.0 == "to") {
             let w = match slots.iter().find(|s| s.0 == "who") { Some((_, n)) => self.who(Some(n))?, None => return no("to whom was not said") };
             // "gives her friend 3 pens and a book": to the same
             let same = self.w.flows.last().filter(|f| c.short && f.verb == c.verb && f.who == w && f.to.len() == 1).map(|f| f.to.clone());
@@ -126,17 +134,21 @@ impl Reader<'_> {
             slots }
         } else { back = vec![]; slots };
         if t.joint && !slots.iter().any(|s| asks(&s.1)) { return no("who does that together was not understood") }
+        // "gets 4 plums out of her bag", "brings 3 home": where to or where from decides what changes
+        if let Some(a) = c.advs.iter().find(|a| self.says(a, "way") && c.wh == Wh::No) { return no(format!("what \"{a}\" changes here was not understood")) }
+        let said = slots.iter().find(|s| s.0 == "goods").map(|s| s.1.clone()).unwrap_or_default();
         // "gives 3 apples each to two friends"
         let mut to_all = None;
         if let (Some((_, to)), true) = (slots.iter().find(|s| s.0 == "to"), t.each || slots.iter().any(|s| s.0 == "goods" && s.1.per == Per::Each)) { if let (Amt::Num(x), true, true) = (&to.amt, !to.noun.is_empty() && to.of.is_none() && to.more == 0, c.wh == Wh::No) { to_all = Some(x.clone()); t.each = false } }
         // "gives 4 friends 3 sweets": three to each, or three in all?
-        if f.event == "move" && to_all.is_none() && c.wh == Wh::No {
+        if ["move", "bring"].contains(&f.event.as_str()) && to_all.is_none() && c.wh == Wh::No {
             let some = slots.iter().any(|s| s.0 == "to" && matches!(&s.1.amt, Amt::Num(x) if !x.is_one()));
             if some && !t.all && !t.joint { return no("whether each of them gets so many or all together is open") }
         }
         for (name, n) in order {
             if let (Some(x), "to") = (&to_all, name.as_str()) { self.w.heard.push(x.clone()); times = Some(Val::num(x.clone())); continue }
             let Some((_, kind)) = e.slots.iter().find(|x| x.0 == *name) else { return no("this slot is not known") };
+            if kind == "word" { if number_in(n) { return no(format!("what \"{name}\" adds here was not understood")) } self.w.note(format!("into {}", n.noun)); continue }
             if kind == "holder" {
                 let each = t.each && name == "who" || n.per == Per::Each || n.det == "each" || n.det == "every";
                 let inner = if n.det == "each" && n.noun.is_empty() { n.of.as_deref().unwrap_or(n) } else { n };
@@ -215,6 +227,13 @@ impl Reader<'_> {
                 if n.noun.is_empty() && n.amt == Amt::Ask && self.w.kind.is_none() { return no("how much of what?") }
                 if n.more != 0 { return no("how many more was not understood") }
             }
+            // "20 stamps and 3 coins. He buys 4 more": of which?
+            if !asks(&n) && n.noun.is_empty() && n.of.is_none() && matches!(n.amt, Amt::Num(_)) && kind == "goods" {
+                let w = self.subject.clone();
+                let mut k: Vec<Kind> = self.w.lines.iter().filter(|l| l.told[0]).filter_map(|l| match &l.key { Key::Stock { who: Some(h), kind } if w.contains(h) && kind.noun != "money" => Some(kind.clone()), _ => None }).collect();
+                k.dedup();
+                if k.len() > 1 && self.w.flows.is_empty() { return no("which of these things that is was not said") }
+            }
             let moving = f.event == "leave" || f.event == "arrive";
             if moving && !asked && !matches!(&n.amt, Amt::Num(_) | Amt::Some | Amt::Part(_)) && !matches!(&n.amt, Amt::Unit(_, u) if u.dims == dim("vol") || u.dims == dim("mass")) && n.det != "a" { return no("how many was not said") }
             let q = self.qty(&n)?;
@@ -230,6 +249,9 @@ impl Reader<'_> {
         let amount = |s: &str| got.iter().find_map(|x| match &x.1 { Fill::Amount(q) if x.0 == s => Some(q.clone()), _ => None });
         let Some(mut goods) = amount("goods") else { return no(format!("what \"{}\" is about was not said", c.verb)) };
         let who = who_of("who").unwrap_or_default();
+        // "uses 4 eggs" and "uses 4 cups" are two things: a verb can be for some kinds only
+        let of_sort = |r: &Self, x: &str| match x { "mass" => !goods.v.dims.is_empty(), "spent" => !goods.v.dims.is_empty() || r.b.is_a(&goods.kind.noun, x), "mover" => r.b.person(&goods.kind.noun) || r.b.flag(&goods.kind.noun, "group") || !r.b.known_noun(&goods.kind.noun) || r.b.is_a(&goods.kind.noun, x), x => r.b.is_a(&goods.kind.noun, x) };
+        for (n, x) in f.slots.iter().filter(|_| c.wh == Wh::No) { if n == "only" && !of_sort(self, x) || n == "but" && of_sort(self, x) { return no(format!("\"{}\" with {} is something else", c.verb, show(&goods.kind, true))) } }
         // "pays 20 euros and gets 8 back": that much less was paid
         if ["gain", "earn"].contains(&f.event.as_str()) && goods.v.dims == dim("money") && c.advs.iter().any(|a| self.says(a, "back")) && self.w.flows.iter().any(|x| ["spend", "buy"].contains(&x.event.as_str())) { return no("what the money back is for was not understood") }
         if let (true, "use", Some(i)) = (asked, f.event.as_str(), pps.iter().position(|p| ["for", "on", "in"].contains(&p.prep.as_str()) && matches!(&p.np.amt, Amt::Unit(_, u) if u.dims == dim("len")))) {
@@ -246,6 +268,12 @@ impl Reader<'_> {
             self.w.note(format!("the question: for how many {} it is enough", show(&goods.kind, true)));
             return self.equal(&goods.v, &v);
         }
+        // "buys 3 stamps for his sister": whose they are then is open
+        let favour = c.wh == Wh::No && pps.iter().any(|p| p.prep == "for" && p.np.amt == Amt::No && (!p.np.name.is_empty() || self.b.person(&p.np.noun) || self.b.flag(&p.np.noun, "group")));
+        // A lorry that drops sacks at a farm leaves them there
+        let set_down = f.event == "drop" && pps.iter().any(|p| p.prep == "at" || p.prep == "off");
+        // What is ordered has not come yet, and what is rented is not hers
+        let not_hers = ["order", "rent", "hire"].contains(&c.verb.as_str()) || f.event == "gain" && pps.iter().any(|p| p.prep == "in" && p.np.own.is_some());
         self.silent(pps, t)?;
         self.w.heard.extend(t.clock.iter().map(|c| int(c.1)));
         t.tags.extend(t.clock.drain(..).map(|c| c.1.to_string()));
@@ -255,6 +283,16 @@ impl Reader<'_> {
         }
         if c.wh != Wh::No { return no("what is asked here was not understood") }
         if let Some(n) = &times { goods.v = goods.v.mul(n) }
+        if f.event == "back" { return self.returned(&who, who_of("to").unwrap_or_default(), &goods, t) }
+        if (c.verb == "come back" || ["come", "send", "bring", "give", "take"].contains(&c.verb.as_str()) && c.advs.iter().any(|a| self.says(a, "back"))) && self.w.flows.iter().any(|x| ["buy", "sell"].contains(&x.event.as_str()) && x.slots.iter().any(|s| s.0 == "goods" && self.covers(&goods.kind, &s.2))) { return no("what comes back was not understood") }
+        // "4 of them", "4 of her books", "them": they were counted already
+        let one_of = |n: &Np| ["them", "it", "they", "these", "those"].contains(&n.pron.as_str());
+        let within = one_of(&said) || said.of.as_ref().is_some_and(|o| one_of(o) || o.det == "the" || o.own.is_some());
+        let fell = |x: &Flow| events().get(&x.event).is_some_and(|e| e.stocks.iter().any(|s| s.1 == "goods" && !s.2));
+        // "lost 6 and found 4 of them": those come back
+        let within = within && !self.w.flows.iter().rev().find(|x| !x.habit && x.slots.iter().any(|s| s.0 == "goods" && self.covers(&goods.kind, &s.2))).is_some_and(fell);
+        let there = within && !self.stocks(None, &goods.kind, Some(&goods.v.dims)).is_empty();
+        if there && e.stocks.iter().any(|s| s.3 == "fresh") { return no("these were there before, and are not made now") }
         let name = if who.is_empty() { String::new() } else { format!("{}: ", self.calls(&who)) };
         self.w.kind = Some(goods.kind.clone());
         let trades = f.event == "buy" || f.event == "sell";
@@ -266,13 +304,15 @@ impl Reader<'_> {
             let r = Val { dims: join(&goods.v.dims, &dim("time"), -1), ..goods.v.times(&p.recip()) };
             self.w.note(format!("{name}{} {} in {}", c.verb, self.much(&goods.v, &goods.kind), crate::say::amount(&p, &dim("time"), None, "")));
             self.w.flows.push(habit(r.clone(), &goods.kind, &t.tags));
+            self.w.paces.push((who.clone(), p));
             let Some(d) = &t.dur else { return Ok(()) };
-            goods.v = r.mul(d);
+            goods.v = r.mul(&self.stretch(&who, d)?);
         } else if let Some(d) = &t.dur {
             // So much in so long: also the rate, if it goes on like that
             let r = self.w.var(&format!("{} in one minute", show(&goods.kind, true)), &join(&goods.v.dims, &dim("time"), -1), false);
             self.assume(&r.mul(d), &goods.v, "It goes on at the same rate.")?;
             self.w.flows.push(habit(r, &goods.kind, &[]));
+            if let Some(d) = d.p.constant() { self.w.paces.push((who.clone(), d)) }
         }
         self.w.last = Some((goods.v.clone(), goods.kind.clone(), format!("{}~{}", c.verb, f.event)));
         let mut slots = vec![("goods".to_string(), goods.v.clone(), goods.kind.clone())];
@@ -294,7 +334,8 @@ impl Reader<'_> {
             if bill.dims != dim("money") { return no("the price is for something else") }
             slots.push((a.clone(), bill, coin()));
         }
-        let cost = slots.get(1).map_or(String::new(), |s| format!(", for {}", if s.1.p.constant().is_some() { self.number(&s.1) } else { "the price of one times the number".into() }));
+        if let Some(q) = amount("got") { let v = self.told_var(&format!("{} that come for them", show(&q.kind, true)), &q.v)?; slots.push(("got".into(), v, q.kind)) }
+        let cost = slots.iter().find(|s| s.0 == "bill").map_or(String::new(), |s| format!(", for {}", if s.1.p.constant().is_some() { self.number(&s.1) } else { "the price of one times the number".into() }));
         self.w.note(format!("{name}{} {}{cost}", c.verb, self.much(&goods.v, &goods.kind)));
         match c.modal.as_str() {
             "" => {}
@@ -302,21 +343,111 @@ impl Reader<'_> {
             "want" | "must" if trades => { self.w.wants.push((who, goods.kind, goods.v)); return Ok(()) }
             m => return no(format!("whether this happens is open (\"{m}\")")),
         }
-        for (w, g, up, rule) in &e.stocks {
+        for (w, g, up, rule, sure) in &e.stocks {
             let Some(s) = slots.iter().find(|s| s.0 == *g).cloned() else { continue };
             let named = who_of(w);
             // Where they come from or go to matters only if it was said
             if named.is_none() && (w == "to" || w == "from") && rule == "own" { continue }
             let h = named.unwrap_or_default();
+            // "5 lamps are sold": from the only ones that are there
+            if h.is_empty() && w == "who" && f.event == "sell" && g == "goods" && !*up {
+                let all: Vec<usize> = self.stocks(None, &s.2, Some(&s.1.dims));
+                if let [i] = all.as_slice() { if self.w.lines[*i].told[0] { self.change(*i, &s.1, false, t)? } }
+                continue;
+            }
             if h.is_empty() && rule != "any" || h.len() > 1 { continue }
             let q = Q { v: s.1, kind: s.2 };
             // Money is kept for those who are said to have some
             if g == "bill" && self.stocks(Some(&h), &q.kind, None).is_empty() { continue }
-            if let Some(i) = self.target(&h, &q, rule)? { self.change(i, &q.v, *up, t)? }
+            let to_person = who_of("to").is_some_and(|w| w.iter().all(|w| self.w.ents[*w].person));
+            // "Bring" to a person is giving; to a place it can still be hers
+            let mut sure = *sure || f.event == "bring" && to_person || f.event == "swap" && amount("got").is_some() || set_down;
+            if not_hers && g == "goods" && *up { sure = false }
+            let old = there && *up && g == "goods" && !e.stocks.iter().any(|s| s.1 == "goods" && !s.2 && who_of(&s.0).is_some_and(|w| !w.is_empty()));
+            // "takes 4 plums from the bowl": they may have been hers
+            if *up && f.event == "take" && who_of("from").is_some_and(|w| w.iter().all(|w| !self.w.ents[*w].person && !self.w.lines.iter().any(|l| l.told[0] && matches!(&l.key, Key::Stock { who: Some(h), .. } if h == w)))) { sure = false }
+            let all = if old { self.stocks(None, &q.kind, Some(&q.v.dims)) } else { vec![] };
+            let Some(i) = self.target(&h, &q, rule, w != "who")? else { continue };
+            if old {
+                if all.contains(&i) { sure = false }
+                // From whose they were
+                else { for j in all { if ["buy", "take"].contains(&f.event.as_str()) { self.change(j, &q.v, false, t)? } else { self.doubt(j, &q.v, false, false, t)? } } }
+            }
+            if favour && g == "goods" && rule == "own" { sure = false }
+            if sure { self.change(i, &q.v, *up, t)? } else { self.doubt(i, &q.v, *up, favour, t)? }
         }
+        // "She sold 3 bunches": and the flowers in them
+        if e.stocks.iter().any(|s| s.0 == "who" && s.1 == "goods" && !s.2 && s.4) { if let Some(p) = self.w.packs.iter().rev().find(|p| p.into == goods.kind).cloned() {
+            let all: Vec<usize> = self.stocks(None, &p.of, Some(&p.total.dims)).into_iter().filter(|i| !self.w.lines[*i].fell).collect();
+            if let [i] = all.as_slice() { self.w.heard.extend(goods.v.p.constant()); self.change(*i, &goods.v.mul(&p.per), false, t)? }
+        } }
         self.w.flowed = self.w.now;
         self.w.flows.push(Flow { event: f.event.clone(), verb: c.verb.clone(), who, slots, tags: t.tags.clone(), habit: false, to: who_of("to").unwrap_or_default(), clock: self.w.clock });
         Ok(())
+    }
+    /// It may be that a stock changes: by how much is an unknown of its own, and only "left" can settle it
+    pub fn doubt(&mut self, i: usize, by: &Val, up: bool, favour: bool, t: &When) -> R<()> {
+        let n = format!("whether the {} are {} after \"{}\"", self.line_name(i), if up { "more" } else { "fewer" }, self.c.verb);
+        let x = self.unknown(&n, &by.dims);
+        let e = if favour { "favour" } else { self.beside_event() }.to_string();
+        self.w.doubts.push((x.clone(), by.clone(), e));
+        self.change(i, &x, up, t)
+    }
+    /// What goes back to where it came from: bought things to the shop, and the money for them comes back
+    fn returned(&mut self, who: &[usize], to: Vec<usize>, goods: &Q, t: &mut When) -> R<()> {
+        if !t.plain() || !self.c.modal.is_empty() { return no("what is given back was not understood") }
+        let trade = |r: &Self, e: &str| -> Vec<Flow> { r.w.flows.iter().filter(|f| f.event == e && !f.habit && (who.is_empty() || f.who == who) && f.slots.iter().any(|s| s.0 == "goods" && r.covers(&goods.kind, &s.2) && s.1.dims == goods.v.dims)).cloned().collect() };
+        if !trade(self, "sell").is_empty() { return no("whether the money for it goes back was not said") }
+        let bought = trade(self, "buy");
+        let verb = self.c.verb.clone();
+        let v = self.told_var(&format!("{} ({}, {verb})", show(&goods.kind, true), self.calls(who)), &goods.v)?;
+        let mut slots = vec![("goods".to_string(), v.clone(), goods.kind.clone())];
+        let mut who = who.to_vec();
+        match bought.as_slice() {
+            [b] => {
+                if to.iter().any(|w| self.w.ents[*w].person && !self.b.is_a(&self.w.ents[*w].noun, "seller")) { return no("to whom this goes was not understood") }
+                let get = |n: &str| b.slots.iter().find(|s| s.0 == n).map(|s| s.1.clone());
+                let (Some(all), Some(bill)) = (get("goods"), get("bill")) else { return no("what was paid for it was not said") };
+                let x = self.unknown("the money that comes back", &dim("money"));
+                self.assume(&x.mul(&all), &bill.mul(&v), "For what is returned the price is paid back.")?;
+                let rest = self.plus(&all, &v, -1)?;
+                if rest.p.constant().is_some_and(|x| x < int(0)) { return no("more go back than were bought") }
+                who = b.who.clone();
+                slots.push(("bill".into(), x.clone(), coin()));
+                self.w.note(format!("{} go back, and the money for them comes back", self.much(&goods.v, &goods.kind)));
+                if who.len() == 1 {
+                    if let Some(i) = self.stock(Some(who[0]), &goods.kind, &v.dims)? { self.change(i, &v, false, t)? }
+                    if let Some(i) = self.stock(Some(who[0]), &coin(), &dim("money"))? { self.change(i, &x, true, t)? }
+                }
+            }
+            [] => {
+                let [w] = who[..] else { return no("who gives this back was not said") };
+                self.w.note(format!("{}: {verb} {}", self.call(w), self.much(&goods.v, &goods.kind)));
+                let others = !self.stocks(None, &goods.kind, Some(&v.dims)).is_empty();
+                match self.stock(Some(w), &goods.kind, &v.dims)? {
+                    Some(i) => self.change(i, &v, false, t)?,
+                    None if others && to.is_empty() => return open("to whom this was given back was not said"),
+                    None => {}
+                }
+                if let [w] = to[..] { let i = match self.stock(Some(w), &goods.kind, &v.dims)? { Some(i) => i, None => self.start(Some(w), &goods.kind, &v.dims) }; self.change(i, &v, true, t)? }
+            }
+            _ => return no("which of the purchases this belongs to is open"),
+        }
+        self.w.kind = Some(goods.kind.clone());
+        self.w.flowed = self.w.now;
+        self.w.flows.push(Flow { event: "back".into(), verb, who, slots, tags: t.tags.clone(), habit: false, to, clock: self.w.clock });
+        Ok(())
+    }
+    /// Three days of work are not 72 hours: the time in which it really goes on
+    pub fn stretch(&self, who: &[usize], d: &Val) -> R<Val> {
+        let Some(x) = d.p.constant().filter(|x| *x >= int(1440) && d.dims == dim("time")) else { return Ok(d.clone()) };
+        let of = |w: &[usize]| w == who || w.is_empty() || who.is_empty();
+        if !self.w.paces.iter().any(|p| of(&p.0) && p.1 < int(1440)) { return Ok(d.clone()) }
+        let Some((w, long, every)) = self.w.duty.clone() else { return open("how many hours a day this goes on was not said") };
+        let times = &x / &every;
+        // A week has five working days, or seven; "every day" is every day
+        if !of(&w) || !times.is_int() || every == int(1440) && times >= int(7) && !self.w.daily { return open("how many hours of this are in that time was not said") }
+        Ok(Val::of(&long * &times, dim("time")))
     }
     /// "How many does each friend get": from a share or from what is in each
     fn each_gets(&mut self, n: &Np, slots: &[(String, Np)], pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
@@ -327,6 +458,8 @@ impl Reader<'_> {
         let mut o = o.clone();
         if bare(&o) { if let [p] = self.w.packs.as_slice() { o.noun = p.of.noun.clone(); o.marks = p.of.marks.clone() } }
         let q = self.qty(&o)?;
+        // Others who come or go after the sharing: whether it is shared anew is open
+        if let Some(p) = self.w.packs.iter().find(|p| self.covers(&b, &p.into) || self.b.person(&p.into.noun)) { if self.w.flows.iter().skip(p.flows).any(|f| ["arrive", "leave"].contains(&f.event.as_str()) && f.slots.iter().any(|s| self.covers(&p.into, &s.2) || self.covers(&s.2, &p.into) || self.b.person(&s.2.noun))) { return no("whether it is shared once more is open") } }
         let hit = self.w.packs.iter().find(|p| (self.covers(&b, &p.into) || self.b.person(&p.into.noun) && self.b.person(&b.noun)) && self.covers(&q.kind, &p.of) && p.total.dims == q.v.dims).map(|p| p.per.clone());
         let v = match hit { Some(v) => v, None => match self.per_each(&q.kind, &b, &q.v.dims)? { Some(v) => v, None => return open("what is shared or among how many was not said") } };
         self.w.note(format!("the question: how many {} for each {}", show(&q.kind, true), show(&b, false)));
@@ -391,19 +524,8 @@ impl Reader<'_> {
             // Everybody has a rate of his own
             if rates.len() > 1 && did.len() == rates.len() && did.iter().all(|x| did.iter().filter(|y| *y == x).count() == 1) && rates.iter().all(|r| r.dims == rates[0].dims) { rates = vec![self.sum(&rates)?] }
         }
-        if let ([r], Some((w, long, every))) = (rates.as_slice(), self.w.duty.clone()) {
-            // "15 euros an hour, 6 hours a day. How much in 5 days?"
-            let d = match (&t.dur, &per) { (Some(d), None) => d.p.constant(), (None, Some(p)) => Some(p.clone()), _ => None };
-            let Some(d) = d.filter(|_| who.is_empty() || who == w) else { return open("for how long was not said") };
-            let times = &d / &every;
-            // A week has five working days, or seven
-            if !times.is_int() || every == int(1440) && times >= int(7) || r.dims != join(&q.v.dims, &dim("time"), -1) { return open("how many hours of work are in that time was not said") }
-            let v = r.mul(&Val::of(&long * &times, dim("time")));
-            self.w.note(format!("the question: how much for {} of work", self.number(&Val::of(&long * &times, dim("time")))));
-            return self.equal(&q.v, &v);
-        }
         if let [r] = rates.as_slice() {
-            let v = match (&t.dur, per) { (Some(d), None) => r.mul(d), (None, Some(p)) => r.mul(&Val::of(p, dim("time"))),
+            let v = match (&t.dur, per) { (Some(d), None) => r.mul(&self.stretch(who, d)?), (None, Some(p)) => r.mul(&self.stretch(who, &Val::of(p, dim("time")))?),
                 // "She worked for 6 hours"
                 (None, None) => { let v: Vec<Val> = self.w.told.iter().filter(|v| v.dims == dim("time")).cloned().collect(); match v.as_slice() { [d] if v.len() == 1 && r.dims == join(&q.v.dims, &d.dims, -1) => r.mul(d), _ => return open("for how long was not said") } }
                 _ => return open("for how long was not said") };
@@ -416,7 +538,7 @@ impl Reader<'_> {
         }
         if time { return open("how much that is in a certain time was not said") }
         // Between two told stocks
-        if let Some((_, _, up, _)) = events()[&f.event].stocks.iter().find(|s| s.1 == "goods" && (s.0 == "who" || s.0 == "from" || s.0 == "to")) {
+        if let Some((_, _, up, _, _)) = events()[&f.event].stocks.iter().find(|s| s.1 == "goods" && (s.0 == "who" || s.0 == "from" || s.0 == "to")) {
             let mut gaps = vec![];
             for i in self.stocks(if who.is_empty() { None } else { Some(who) }, &q.kind, Some(&q.v.dims)) {
                 let l = &self.w.lines[i];

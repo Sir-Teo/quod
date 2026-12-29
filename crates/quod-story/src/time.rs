@@ -30,6 +30,23 @@ impl Reader<'_> {
         if let Some(Amt::Unit(x, u)) = way.as_ref().filter(|n| n.per == Per::No && n.more == 0 && n.noun.is_empty() && n.of.is_none()).map(|n| n.amt.clone()) { if u.dims == dim("time") && t.dur.is_none() && c.wh == Wh::No { self.w.heard.push(x.clone()); t.dur = Some(Val::of(&x * &u.size, u.dims)); way = None } }
         if matches!(way.as_ref().map(|n| &n.amt), Some(Amt::Unit(_, u)) if u.dims == fast) { speed = way.take() }
         if speed.is_none() { if let Some(i) = pps.iter().position(|p| p.prep == "at" && p.np.amt != Amt::No) { speed = Some(pps.remove(i).np) } }
+        // "14 km on Saturday and twice as far on Sunday"
+        if let (Some(a), None, Wh::No) = (&c.adj, &way, c.wh) { if let ("far", Deg::As, Some(n), Amt::No) = (a.word.as_str(), a.deg, &a.times, &a.by) {
+            if a.than.is_some() || !c.modal.is_empty() || !t.plain() || t.joint || t.each || !pps.iter().all(|p| p.np.amt == Amt::No) { return no("how this is compared was not understood") }
+            let w = self.who(who.as_ref())?;
+            let all: Vec<Flow> = self.w.flows.iter().filter(|f| f.event == "go" && !f.habit).cloned().collect();
+            let [f] = all.as_slice() else { return no("than which way this is further is open") };
+            if f.who == w && (t.tags.is_empty() || f.tags == t.tags) || w.len() != 1 { return no("than which way this is further is open") }
+            self.silent(pps, t)?;
+            self.w.heard.push(n.clone());
+            let d = f.slots[0].1.times(n);
+            self.w.note(format!("{}: {} times that way", self.calls(&w), n));
+            let x = self.unknown("the time", &dim("time"));
+            self.w.flows.push(Flow { event: "go".into(), verb: c.verb.clone(), who: w, slots: vec![("way".into(), d, Kind::default()), ("time".into(), x, Kind::default())], tags: t.tags.clone(), habit: false, to: vec![], clock: None });
+            return Ok(());
+        } }
+        // "6 km at noon"
+        if c.wh == Wh::No && t.dur.is_none() && matches!(t.clock.as_slice(), [(p, ..)] if p == "at") && way.is_some() { self.w.heard.extend(t.clock.iter().map(|x| int(x.1))); t.tags.extend(t.clock.drain(..).map(|x| x.1.to_string())) }
         let ask = c.adj.as_ref();
         if ask.is_some_and(|a| !matches!(a.by, Amt::Ask | Amt::AskUnit(_)) || a.deg != Deg::Plain) { return no("how this is compared was not understood") }
         if t.joint && c.wh == Wh::No || t.each || !t.clock.is_empty() || t.first || t.left || !matches!(c.modal.as_str(), "" | "will" | "can" | "would" | "could" | "must") || matches!(who.as_ref().map(|w| &w.amt), Some(Amt::Num(_) | Amt::Ask)) { return no("this journey was not understood") }
@@ -63,6 +80,7 @@ impl Reader<'_> {
             // Two speeds are two parts of a way
             if self.w.lines[i].told[0] { return no("two speeds of the same journey were not understood") }
             self.w.lines[i].told[0] = true;
+            self.w.paces.push((w.clone(), int(60)));
             self.equal(&v, &q)?;
         }
         if let Some(p) = per {
@@ -76,7 +94,30 @@ impl Reader<'_> {
             if self.asked || ask.is_some() || self.w.lines[i].told[0] { return no("how far in that time was not understood") }
             self.w.lines[i].told[0] = true;
             self.w.note(format!("{name}: {} in {}", self.number(&d), crate::say::amount(&p, &dim("time"), None, "")));
+            self.w.paces.push((w.clone(), p.clone()));
             return self.equal(&v.mul(&Val::of(p, dim("time"))), &d);
+        }
+        // "Vera has to walk 9 km" is a way before her, and she has not gone it yet
+        let far = |r: &Self| r.w.lengths_of();
+        if c.modal == "must" {
+            if ask.is_none() && !self.asked {
+                let (Some(d), None, true) = (&dist, &t.dur, self.w.goal.is_none() && self.trips(&w).is_empty()) else { return no("which way is before somebody was not understood") };
+                self.w.note(format!("{name} has to go {}", self.number(d)));
+                self.w.goal = Some((w, d.clone()));
+                return Ok(());
+            }
+            if ask.is_none_or(|a| a.word == "far") && t.dur.is_none() && (dist.is_none() || self.asked) {
+                let trips = self.trips(&w);
+                let all = match (&self.w.goal, far(self).as_slice()) { (Some((x, v)), _) if *x == w => v.clone(), (None, [v]) => v.clone(), _ => return open("how long the whole way is was not said") };
+                let mut v = all;
+                for f in &trips { v = self.plus(&v, &f.slots[0].1, -1)? }
+                self.w.note(format!("the question: the whole way less what {name} has gone"));
+                if let Some(d) = dist { return self.equal(&d, &v) }
+                let unit = if let Some(Amt::AskUnit(u)) = ask.map(|a| &a.by) { Some(u.clone()) } else { None };
+                self.ask(v, unit, Form::Number, "");
+                return Ok(());
+            }
+            return no("what is asked about the way that is left was not understood");
         }
         let what = match ask { Some(a) => Some(self.b.sense(&a.word, "adj").and_then(|s| s.get("of").map(String::from)).unwrap_or_default()), None => None };
         let mut trips = self.trips(&w);
@@ -103,7 +144,7 @@ impl Reader<'_> {
             }
             Some("distance") => {
                 if dist.is_some() { return no("the way is told and asked") }
-                let d = match &t.dur { Some(d) => v.mul(d), None => { if trips.is_empty() { return open("for how long was not said") } sum(self, 0)? } };
+                let d = match &t.dur { Some(d) => v.mul(&self.stretch(&w, d)?), None => { if trips.is_empty() { return open("for how long was not said") } sum(self, 0)? } };
                 let unit = if let Some(Amt::AskUnit(u)) = ask.map(|a| &a.by) { Some(u.clone()) } else { None };
                 self.w.note(format!("the question: how far {name} goes"));
                 self.ask(d, unit, Form::Number, "");
@@ -123,6 +164,7 @@ impl Reader<'_> {
             (Some(d), Some(x)) => {
                 if self.asked { self.w.note(format!("the question: how {name} goes in that time")); return self.assume(&v.mul(x), &d, "The speed stays the same.") }
                 self.assume(&v.mul(x), &d, "The speed stays the same.")?;
+                if let Some(x) = x.p.constant() { self.w.paces.push((w.clone(), x)) }
                 self.w.note(format!("{name}: {} in {}", self.number(&d), self.number(x)));
                 let f = flow(d, x.clone(), &t.tags);
                 self.w.flows.push(f);
@@ -145,6 +187,7 @@ impl Reader<'_> {
             }
             (None, Some(x)) => {
                 if self.asked { return open("how far was not said") }
+                let x = &self.stretch(&w, x)?;
                 let f = flow(v.mul(x), x.clone(), &t.tags);
                 self.w.note(format!("{name}: {} on the way", self.number(x)));
                 self.w.flows.push(f);
@@ -202,11 +245,14 @@ impl Reader<'_> {
         let r = self.pace(e, &c.verb, &q)?;
         if let Some(p) = per {
             if t.dur.is_some() && !ask { return no("a rate and a time together were not understood") }
+            self.w.paces.push((vec![e], p.clone()));
             let p = Val::of(p, dim("time"));
             self.w.note(format!("{name}: {} {} in {}", c.verb, self.much(&q.v, &q.kind), self.number(&p)));
             return self.equal(&r.mul(&n).mul(&p), &q.v);
         }
         let Some(d) = t.dur.clone() else { return no("for how long was not said") };
+        let d = self.stretch(&[e], &d)?;
+        if let (Some(x), false) = (d.p.constant(), ask) { self.w.paces.push((vec![e], x)) }
         self.w.note(format!("{}{name}: {} {} in {}", if self.asked { "the question: " } else { "" }, c.verb, self.much(&q.v, &q.kind).replace("unknown", "asked"), self.number(&d)));
         self.assume(&r.mul(&n).mul(&d), &q.v, "The work goes on at the same rate.")
     }
@@ -354,7 +400,7 @@ impl Reader<'_> {
             return self.lasts_verb(who, Some(g), pps, t)
         };
         if to.objs.len() != 1 || to.senses.is_empty() || !t.plain() || t.joint || to.not || to.to.is_some() || g.more != 0 || g.per != Per::No || to.advs.iter().any(|a| !self.says(a, "mid")) { return no("what is done in this time was not understood") }
-        let q = self.qty(&g)?;
+        let q = if matches!(g.amt, Amt::Ask) { let v = self.unknown("the time", &dim("time")); self.ask(v.clone(), None, Form::Number, ""); Q { v, kind: Kind::default() } } else { self.qty(&g)? };
         let doer = Clause { subj: who, verb: to.verb.clone(), senses: to.senses.clone(), objs: to.objs.clone(), to: None, adj: None, modal: String::new(), advs: vec![], pps: vec![], ..c.clone() };
         let (s, o) = (doer.subj.clone(), to.objs[0].clone());
         let mut t2 = When { ask_dur: self.asked, tags: std::mem::take(&mut t.tags), dur: Some(q.v.clone()), ..When::default() };

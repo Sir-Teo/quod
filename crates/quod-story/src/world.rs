@@ -66,6 +66,8 @@ pub struct Line {
     pub told: Vec<bool>,
     pub changed: bool,
     pub fresh: bool,
+    /// Something was taken away
+    pub fell: bool,
     pub past: bool,
     pub tags: Vec<String>,
     pub clock: Option<i64>,
@@ -81,7 +83,7 @@ pub struct Line {
 }
 impl Line {
     pub fn new(key: Key, lv: Vec<Val>, told: bool, past: bool) -> Line {
-        Line { key, lv, told: vec![told], changed: false, fresh: false, past, tags: vec![], clock: None, sooner: 0, later: 0, stands: false, at: vec![], lately: None }
+        Line { key, lv, told: vec![told], changed: false, fresh: false, fell: false, past, tags: vec![], clock: None, sooner: 0, later: 0, stands: false, at: vec![], lately: None }
     }
     /// The level that holds when the story is told
     pub fn now(&self) -> &Val {
@@ -121,6 +123,17 @@ pub struct World {
     pub lines: Vec<Line>,
     /// Stocks of a person from which somebody else took without a word on whose they were
     pub guests: Vec<usize>,
+    /// Changes of which the story does not say whether they took place: what is gone or came, how much it would be, and
+    /// by which event
+    pub doubts: Vec<(Val, Val, String)>,
+    /// Phrases without a number that only name something: the preposition, the thing, the verb
+    pub named: Vec<(String, String, String)>,
+    /// Who does something at a rate, and for which time that was told: 60 for "an hour"
+    pub paces: Vec<(Vec<usize>, Rat)>,
+    /// "She wants 5": in all, or 5 more?
+    pub wished: bool,
+    /// A way that somebody has to go
+    pub goal: Option<(Vec<usize>, Val)>,
     /// The amount that was told last, and what "that is" and "which is" speak of
     pub last: Option<(Val, Kind, String)>,
     pub last_who: Vec<usize>,
@@ -159,6 +172,8 @@ pub struct World {
     /// Something is old, so that "new" tells two things apart
     /// "He works 6 hours a day": who, how long, in what time
     pub duty: Option<(Vec<usize>, Rat, Rat)>,
+    /// "... every day", so that a week has seven of them
+    pub daily: bool,
     /// "was born in 2009"
     pub born: Vec<(usize, Rat)>,
     /// What was mixed
@@ -248,11 +263,15 @@ impl World {
         for x in &self.spans { x.start.iter().chain(&x.end).chain(&x.dur).for_each(|v| p(&v.p)) }
         self.wants.iter().for_each(|x| p(&x.2.p));
         self.asks.iter().for_each(|x| p(&x.val.p));
-        self.told.iter().chain(&self.bill).chain(&self.way).chain(&self.shift).chain(self.job.iter().map(|j| &j.2)).for_each(|v| p(&v.p));
+        self.told.iter().chain(&self.bill).chain(&self.way).chain(&self.shift).chain(self.goal.iter().map(|g| &g.1)).chain(self.job.iter().map(|j| &j.2)).for_each(|v| p(&v.p));
         for x in &self.wholes { p(&x.a); p(&x.b) }
         r.extend(self.heard.iter().cloned().chain(self.clock.map(Rat::from)));
         r.extend(self.extra.iter().map(|x| x.1.clone()).chain(self.mix.iter().chain(&self.ratio).map(|x| x.1.clone())).chain(self.spans.iter().flat_map(|s| s.at.clone())));
         r
+    }
+    /// The lengths that were told, of ways and things
+    pub fn lengths_of(&self) -> Vec<Val> {
+        self.lines.iter().filter(|l| matches!(&l.key, Key::Attr { what, .. } if what == "length")).map(|l| l.now().clone()).collect()
     }
     pub fn line(&self, key: &Key) -> Option<usize> {
         self.lines.iter().position(|l| l.key == *key)

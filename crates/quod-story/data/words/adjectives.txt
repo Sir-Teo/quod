@@ -25,6 +25,7 @@ cheap | adj | of price, less
 large, big | adj | of size
 small, little | adj | of size, less
 broken | adj | not whole, state
+cracked, damaged, faulty, torn | adj | not whole, state
 whole, intact | adj | not broken, state
 empty | adj | not full, state
 full | adj | not empty, state
@@ -61,3 +62,4 @@ steady, constant, combined, straight | adj | plain
 born | adj | state, birth
 late, early | adj | state
 such | adj | plain
+triangular, circular, oval, curved, irregular | adj | state

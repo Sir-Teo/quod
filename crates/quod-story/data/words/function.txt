@@ -3,7 +3,8 @@
 already | adv | mid, done
 just, also, only, really, actually | adv | mid
 now | adv | mid, now
-currently, at the moment, today, nowadays, by now, at present | adv | now
+today | adv | now, when
+currently, at the moment, nowadays, by now, at present | adv | now
 then, later, afterwards, after that, next, meanwhile, soon, finally | adv | mid, then
 at first, originally, initially, to begin with, at the beginning, at the start, in the beginning, before, to start with, beforehand | adv | first
 in the end, at the end, in all, so far, after all that | adv | now
