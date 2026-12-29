@@ -104,7 +104,9 @@ fn settle(text: &str, a: &mut Asked, new: Outcome) {
         }
         (Some(old), new @ (Outcome::NotRead { .. } | Outcome::NotStory)) => {
             // Nobody else has read the story to the end, so the reader that is left has to know every turn in it
-            if let Some((sentence, why)) = turns::turn(&sentences(text)) {
+            // A table of all that follows from a throw is no reading of a story: the turns are about one number
+            let one = a.page.answer.as_ref().is_some_and(|x| x.lines.len() == 1);
+            if let Some((sentence, why)) = turns::turn(&sentences(text)).filter(|_| one) {
                 let cards = vec![account_of(&format!("How {old} would come out"), text, &a.page)];
                 return refuse(a, format!("One reader comes to {old} here, but it has no rule for a turn in \"{sentence}\", and no other reader confirms it. What is not sure: {why}. So there is no answer. Say it in other words."), cards);
             }
