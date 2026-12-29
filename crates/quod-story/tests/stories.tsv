@@ -1005,3 +1005,12 @@ Four crates weigh 35 kg each. How much do 10 crates weigh?	350 kg
 Four crates weigh 35 kg each. How much do they weigh together?	refuse
 Four planks are 2 m long each. How long are they together?	refuse
 Four apples cost 2 euros each. How much do the apples cost?	8 euros
+# What a word does to those that are counted already
+Ina has 9 toys. She finds 2 toys on the street. How many toys does she have now?	11 toys
+Ina has 9 toys. She finds 2 toys under her bed. How many toys does she have now?	refuse
+Ina has 9 shells. She collects 2 shells. How many shells does she have now?	11 shells
+Ina has 9 shells. She collects 2 shells on the beach. How many shells does she have now?	11 shells
+Ina has 9 shells. She collects 2 shells from the beach. How many shells does she have now?	refuse
+Ina has 9 flowers. She plants 2 flowers. How many flowers does she have now?	refuse
+There are 24 eggs in the fridge. Papa cooks 5 eggs. How many eggs are in the fridge?	refuse
+Papa cooks 5 eggs. Mama cooks 3 eggs. How many eggs do they cook?	8 eggs

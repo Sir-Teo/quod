@@ -659,6 +659,21 @@ impl Reader<'_> {
         // "works 6 hours every day": the day is nothing that is made
         if f.event == "do" && get("goods").is_some_and(|g| matches!(&g.amt, Amt::Unit(_, u) if u.dims == dim("time")) || self.b.flag(&g.noun, "when")) { return no("what is done here was not said") }
         if ["part", "note"].contains(&f.event.as_str()) && self.in_groups(get("who").as_ref(), pps, t)? { return Ok(()) }
+        // What the word does to those that are there already is open
+        if let (Wh::No, Some(g), false) = (c.wh, get("goods").filter(|g| matches!(g.amt, Amt::Num(_)) && (!g.noun.is_empty() || g.more != 0 && self.w.kind.is_some()) && g.of.is_none()), f.event == "pack") {
+            let k = if g.noun.is_empty() { self.w.kind.clone().unwrap_or_default() } else { self.kind(&Np { amt: Amt::No, more: 0, ..g.clone() })? };
+            let there: Vec<bool> = self.stocks(None, &k, None).into_iter().filter(|i| self.w.lines[*i].told.contains(&true)).map(|i| matches!(&self.w.lines[i].key, Key::Stock { who: Some(h), .. } if self.w.ents[*h].person)).collect();
+            let from = |p: &Pp| (p.prep == "from" && !p.np.noun.is_empty() || ["under", "behind", "in"].contains(&p.prep.as_str()) && p.np.own.is_some()) && p.np.name.is_empty() && !self.b.person(&p.np.noun);
+            let place = c.pps.iter().chain(c.objs.iter().flat_map(|o| &o.post)).any(from);
+            let open = match c.verb.as_str() {
+                "cook" | "fry" | "boil" | "roast" => !there.is_empty(),
+                "count" => !there.is_empty() && g.more != 0,
+                "plant" => there.contains(&true) && !["tree", "bush", "shrub"].contains(&k.noun.as_str()),
+                "collect" | "find" | "gather" | "pick up" => there.contains(&true) && place,
+                _ => false,
+            };
+            if open { return no(format!("whether \"{}\" speaks of the {} that are counted already is open", c.verb, show(&k, true))) }
+        }
         match f.event.as_str() {
             // What somebody keeps is there after all that was given away
             "have" => { t.left |= c.verb == "keep" && c.wh == Wh::No; let o = get("goods").into_iter().collect(); self.have(get("who"), o, pps, t) }
