@@ -86,6 +86,8 @@ struct Item {
     v: Rat,
     u: Units,
     f: usize,
+    /// The fact that says how much for each, where something was multiplied
+    p: usize,
     /// The number of things that it was multiplied by, for "each"
     by: Option<(Rat, Units)>,
 }
@@ -263,7 +265,7 @@ pub fn goal(s: &Story) -> Option<Out> {
 /// Prices times numbers, speeds times hours: what goes together is multiplied, and what stays is added up later
 fn items(facts: &[Fact], show: &Show, steps: &mut Vec<(String, String)>) -> Option<Vec<Item>> {
     let mut used = vec![false; facts.len()];
-    let mut made: Vec<Option<Item>> = facts.iter().enumerate().map(|(k, f)| Some(Item { v: f.v.clone(), u: f.u.clone(), f: k, by: None })).collect();
+    let mut made: Vec<Option<Item>> = facts.iter().enumerate().map(|(k, f)| Some(Item { v: f.v.clone(), u: f.u.clone(), f: k, p: k, by: None })).collect();
     let mut open: Vec<usize> = (0..facts.len()).filter(|k| facts[*k].rate() || facts[*k].speed() || facts[*k].soft.is_some() || facts[*k].link.is_some()).collect();
     if facts.iter().any(|f| f.u.contains_key("a day") ) { return None }
     let mut rounds = 0;
@@ -296,7 +298,7 @@ fn items(facts: &[Fact], show: &Show, steps: &mut Vec<(String, String)>) -> Opti
                     steps.push((if facts[j].said == f.said { f.said.clone() } else { format!("{}; {}", f.said, facts[j].said) }, format!("{} = {}", if me.v == f.v { show.by(&d.v, &want, f, false) } else { format!("{} × {}", num(&d.v), show.text(&me.v, &me.u.iter().filter(|x| *x.1 > 0).map(|(a, b)| (a.clone(), *b)).collect())) }, show.text(&v, &after))));
                     used[j] = true;
                     if after.values().any(|k| *k < 0) { left.push(k) }
-                    made[k] = Some(Item { v, u: after, f: k.max(if facts[j].asks { k } else { j }), by: Some((d.v, want)) });
+                    made[k] = Some(Item { v, u: after, f: k.max(if facts[j].asks { k } else { j }), p: k, by: Some((d.v, want)) });
                 }
                 [] if f.soft.is_some() => {}
                 [] if f.link.is_some() => made[k].as_mut()?.by = f.link.clone(),
@@ -359,7 +361,7 @@ pub fn state(s: &Story) -> Option<Out> {
     if s.ask.has("save saved saving") && s.ask.has("much") && !facts[1..].iter().all(|f| f.verb == "spend") && facts.iter().filter(|f| f.u == one("$") && f.verb != "save").count() > 1 { return None }
     if facts.iter().any(|f| f.rate() && f.u.contains_key("s")) && facts.iter().any(|f| f.kind == Kind::Times && f.label.iter().any(|l| is(l, "monday tuesday wednesday thursday friday saturday sunday weekend weekends"))) { return None }
     // What is saved is the discount and not the price
-    if s.ask.has("save saved saving discount") && facts.iter().any(|f| f.kind == Kind::Share && f.rel < 0) { return None }
+    if s.ask.has("save saved saving discount") && facts.iter().any(|f| f.kind == Kind::Share && f.rel < 0) || moves(&s.ask).is_some() && facts.iter().any(|f| f.kind == Kind::Share) { return None }
     let mut items = items(&facts, &show, &mut steps)?;
     let ask = &s.ask;
     // "At each of 5 stops 4 people get on and 1 gets off": the one gets off at every stop too
@@ -474,7 +476,15 @@ pub fn state(s: &Story) -> Option<Out> {
                 } else if before && had && last.is_none() && (f.verb == "be" || matches!(f.verb, "cost" | "leave" | "have" | "pay" | "keep")) { last = Some(i.v.clone()); steps.push((said, format!("x is what is asked for, and in the end it is {}", show.text(&i.v, &u)))) }
                 else if st.is_none() { st = Some((i.v.clone(), zero())); whole = st.clone(); there = st.clone(); parts.push((f.label.clone(), (i.v.clone(), zero()), f.sign, i.f)); if i.by.is_none() { steps.push((said, show.text(&i.v, &u))) } }
                 else {
-                    let sign = if money && (f.sign <= 0 || !is(f.verb, GAIN)) { -1 } else if f.rel != 0 && f.sign == 0 { f.rel } else if f.rel != 0 && f.verb == "get" { f.rel } else { taken(f) };
+                    // The verb speaks of the things, and the money for them goes the other way: who buys 4 pays for them. For what is
+                    // found, made or collected nobody says which way it goes
+                    let verbs = [facts[i.p].verb, f.verb];
+                    let priced = u == one("$") && i.by.is_some();
+                    let any = |l: &str| verbs.iter().any(|v| is(v, l));
+                    let comes = if !priced { None } else if change { Some(-1) } else if any("sell earn") { Some(1) } else if any("buy pay spend") { Some(-1) } else if is(verbs[0], "get receive") { Some(1) } else { None };
+                    // Lawns that somebody mows are paid to him, and burgers that he eats are not
+                    if priced && comes.is_none() && left && f.sign == 0 && !any("cost charge eat drink order need want take use rent ride visit be go drive travel send print stay") || priced && comes.is_none() && any("find make win collect") { return None }
+                    let sign = if let Some(s) = comes { s } else if money && (f.sign <= 0 || !is(f.verb, GAIN)) { -1 } else if f.rel != 0 && f.sign == 0 { f.rel } else if f.rel != 0 && f.verb == "get" { f.rel } else { taken(f) };
                     // What is spent first and what is spent then are spent together
                     let gone = u == one("$") && !left && parts.first().is_some_and(|p| p.2 < 0 && facts[p.3].verb == f.verb);
                     parts.push((f.label.clone(), (i.v.clone(), zero()), sign, i.f));
@@ -718,7 +728,7 @@ pub fn state(s: &Story) -> Option<Out> {
     (changed && about && items.len() > 1).then(|| done(a.0, "Result", steps)).flatten()
 }
 /// "It is reduced by 30 % and now costs 84 euros. What did it cost": the price is told of today, and asked for of before
-fn once(f: &[Fact], ask: &Ask) -> bool {
+pub fn once(f: &[Fact], ask: &Ask) -> bool {
     let (shares, rest): (Vec<&Fact>, Vec<&Fact>) = f.iter().partition(|f| f.kind == Kind::Share);
     let ([a], false) = (&rest[..], shares.is_empty()) else { return false };
     let verbs = ask_verbs(ask);
@@ -727,8 +737,20 @@ fn once(f: &[Fact], ask: &Ask) -> bool {
 }
 /// "How many rungs are above me", "how many are behind her"
 fn ask_place(a: &Ask) -> bool { a.has("above below behind ahead beneath") }
+/// "How much was the reduction", "by how much did it rise": the question is about the change itself, and not about what there is
+/// before or after it. Up is 1, down is -1, and 0 is either
+pub fn moves(a: &Ask) -> Option<i32> {
+    let named = |k: usize| k > 0 && is(&a.words[k - 1], "the price") && (0..k - 1).rev().take(2).any(|j| is(&a.words[j], "is was what's"));
+    let by = a.says("by how");
+    a.words.iter().enumerate().filter(|(k, w)| is(w, "save saved saving savings") || (named(*k) || by) && (is(w, RISE) || is(w, CUT) || is(w, "change difference"))).map(|(_, w)| if is(w, RISE) { 1 } else if is(w, "change difference") { 0 } else { -1 }).next()
+}
 /// Does this share make it more, or less?
-fn way(f: &Fact) -> (bool, bool) {
+pub fn way(f: &Fact) -> (bool, bool) {
+    // "After an increase of 10 % it is reduced by 10 %": of two words in one sentence the one that is nearer to the share
+    if f.rel == 0 && f.has(RISE) && f.has(CUT) {
+        let near = f.near[1].iter().take(1).chain(&f.near[0]).find(|w| is(w, RISE) || is(w, CUT));
+        return near.map_or((false, false), |w| (is(w, RISE), is(w, CUT)));
+    }
     let up = f.rel > 0 || f.has(RISE) && f.rel == 0 || is("tip", &f.words.join(" "));
     (up, f.rel < 0 || !up && (f.has(CUT) || f.verb == "drop" || f.verb == "cut" && f.near[0].first().is_some_and(|w| w == "by")))
 }

@@ -836,10 +836,12 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
         if prev == "in" && f.u.is_empty() && f.kind == Kind::Amount && f.v >= Rat::from(1500) && f.v < Rat::from(2200) { return None }
         // A number alone behind "costs" or "for" is an amount of money, and behind "for" after an amount of money so many of the things
         // A pack of 20 holds 20
-        if f.kind == Kind::Amount && f.u.keys().all(|n| f.u[n] < 0) && !(prev == "of" && k > 1 && is_in(w(k - 2), HOLDER)) {
+        if f.kind == Kind::Amount && f.u.keys().all(|n| f.u[n] < 0) && !(prev == "of" && k > 1 && is_in(&singular(w(k - 2)), HOLDER)) {
             let coins = is_in(verb, COST) && (k > at || prev == "for" || prev == "at") || is_in(prev, "at for") && (next == "each" || out.last().is_some_and(|p| p.is_amount()) || names.iter().any(|n| n.0 + 1 == k)) || has("price fee entry admission costs worth salary wage rent income budget") || told.iter().chain(&out).any(|p| p.u.contains_key("$") && p.unit.is_none() && p.verb == verb) || is_in(prev, "plus") && told.iter().any(|p| p.u.contains_key("$"));
             let wage = f.u.len() == 1 && (f.u.contains_key("s") || f.u.contains_key("month")) && is_in(verb, "get receive make");
             // He has 60 cows and sells 20: cows, for nobody spoke of money
+            // He has 8 kites and sells 3 for 6 euros: the money is named behind it
+            let coins = coins && !(is_in(verb, "sell buy") && k == at + 1 && f.u.is_empty() && f.link.is_none() && is_in(next, "for at") && matches!(c.get(k + 2), Some((C::Q(g), ..)) if g.u.contains_key("$")));
             let coins = coins && !(is_in(verb, "sell buy") && k == at + 1 && f.u.is_empty() && f.link.is_none() && next.is_empty() && !asks && told.iter().any(|p| p.is_amount() && thing_of(&p.u).is_some()) && !told.iter().any(|p| p.u.contains_key("$") || p.link.as_ref().is_some_and(|l| l.1.contains_key("$"))));
             // "A sweater costs 35 euros. I buy 2": two sweaters, and not two euros
             if coins && !asks && is_in(verb, "buy sell") && k == at + 1 && f.u.is_empty() && f.link.is_none() && next.is_empty() { return None }
@@ -891,8 +893,11 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
             (f.kind, f.u) = (Kind::Shape(vec![f.v.clone(), f.v.clone()]), Units::new());
         }
         // Pieces of 75 cm
-        let of = names.iter().find(|n| n.0 + 2 == k && prev == "of" && plural(w(k - 2)) && f.is_amount() && thing_of(&f.u).is_none());
-        if let Some(n) = of { f.u = join(&f.u, &one(&n.2), -1) }
+        let of = names.iter().find(|n| n.0 + 2 == k && prev == "of" && plural(w(k - 2)) && f.is_amount() && thing_of(&f.u).is_none()).map(|n| n.2.clone());
+        // "Pens are sold in packs of 4": so many pens for each pack. To pack is a verb as well, but not behind "in"
+        let of = of.or_else(|| (k > 2 && prev == "of" && f.u.is_empty() && f.is_amount() && is_in(w(k - 3), "in by") && plural(w(k - 2))).then(|| singular(w(k - 2))).filter(|n| is_in(n, HOLDER)));
+        if let (Some(n), true, Some((what, ..))) = (&of, f.u.is_empty() && is_in(verb, "be sell come buy"), subject.as_ref().filter(|s| plural(&raw_at(c, s.2)) && s.2 < k)) { if is_in(n, HOLDER) && what != n { f.u = one(what) } }
+        if let Some(n) = &of { f.u = join(&f.u, &one(n), -1) }
         // Each step is 70 cm; a box holds 12 eggs; 6 euros for children
         let free = f.is_amount() && f.link.is_none() && f.soft.is_none();
         let every = k > 0 && (0..k).rev().find(|j| matches!(c[*j].0, C::Q(_))).is_some_and(|j| { let j = if j > 0 && w(j - 1) == "the" { j - 1 } else { j }; j > 1 && w(j - 1) == "of" && is_in(w(j - 2), "each one") });

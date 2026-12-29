@@ -28,7 +28,18 @@ pub fn plain(t: &str) -> bool {
 }
 /// Only the sentences that ask back.
 pub fn unsaid(t: &str) -> Option<String> {
-    read(t)?.err()
+    read(t).and_then(Result::err).or_else(|| before_or_after(t))
+}
+/// "It costs 340 euros. It was reduced by 15 %. How much was the reduction?" The price may be the one of today or the one before
+fn before_or_after(t: &str) -> Option<String> {
+    let low = t.to_lowercase();
+    let has = |v: &[&str]| v.iter().any(|w| low.contains(w));
+    let cut = low.find(" was reduced by ").or_else(|| low.find(" has been reduced by "))?;
+    // "A price of 200 euros was reduced" names the one that was reduced
+    let (before, by) = low[..cut].rsplit_once(". ")?;
+    let told = before.contains(" costs ") && !by.contains(|c: char| c.is_ascii_digit()) && low.contains('%');
+    let asked = has(&["was the reduction", "is the reduction", "was the discount", "is the discount"]) && !has(&["percent", " now", " before", " after", " original"]);
+    (told && asked).then(|| "Is the price the one before the reduction or the one after it? Say \"it now costs\" for the price after it, or \"it cost\" for the one before.".into())
 }
 fn yes(q: String, note: impl Into<String>) -> Option<Heard> {
     Some(Ok((q, Some(note.into()).filter(|n| !n.is_empty()))))

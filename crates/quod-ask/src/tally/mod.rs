@@ -188,7 +188,7 @@ fn tell(t: &str) -> Option<Worked> {
     // What is left is a difference, and no product alone
     let left = s.ask.has("left remain remains remaining");
     // What is not is known to one way of working only
-    let mut found: Vec<(&'static str, Out)> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter(|w| w.0 != "chain" || !left).filter_map(|(n, w)| w(&s).map(|o| (n, o)).filter(|(_, o)| (n != "state" || !echo(o, &s)) && (matches!(n, "legs of a way" | "snail" | "strikes" | "relations" | "packs" | "third piece" | "break even") || heeded(w, &s, o)))).collect();
+    let mut found: Vec<(&'static str, Out)> = if s.ask.not { vec![("state", solve::state as Way)] } else { ways() }.into_iter().filter(|w| w.0 != "chain" || !left).filter_map(|(n, w)| w(&s).map(|o| (n, o)).filter(|(_, o)| (n != "state" || !echo(o, &s)) && (matches!(n, "legs of a way" | "legs" | "trade" | "snail" | "strikes" | "relations" | "packs" | "third piece" | "break even") || heeded(w, &s, o)))).collect();
     // "How much heavier is the dog" asks for the difference, and not for the dog
     const MORE: &str = "heavier lighter older younger taller shorter longer higher lower deeper wider thicker thinner bigger smaller larger warmer colder hotter cooler cheaper dearer faster slower";
     if s.ask.said.to_lowercase().split("how much ").skip(1).any(|r| r.split(|c: char| !c.is_alphabetic()).next().is_some_and(|w| lex::is(w, MORE))) { found.retain(|x| ["difference", "more", "less"].iter().any(|w| x.1.title.to_lowercase().contains(w))) }
@@ -363,6 +363,12 @@ mod tests {
             ("A bottle costs 0.90 plus 0.25 deposit. What do 12 bottles cost?", "13.8"), ("A clock strikes 3 times in 6 seconds. How long does it take to strike 6 times?", "15 seconds"), ("Tom is 5 years old, his uncle is 7 times as old. How much older is his uncle?", "30 years"), ("A cat weighs 4 kg, a dog weighs 5 times as much. How much heavier is the dog?", "16 kg"),
             ("A shop closes at 18:00 and opens 10 hours earlier. When does it open?", "8:00"), ("A shop opens at 9:00 and closes 10 hours later. When does it close?", "19:00"),
             ("A car loses 15% of its value each year. What is a 20000 car worth after 2 years?", "14450"), ("Anna has twice as many books as Ben has pens. Ben has 6 pens. How many books has Anna?", "12 books"),
+            // Money goes the other way than the things, a price is for what stands beside it, and who asks for a part wants no sum
+            ("A pen costs 2 euros. Anna buys 3 pens and pays with a 10 euro note. How much change does she get?", "4 euros"), ("Tom has 50 euros. He sells 4 books for 9 euros each. How much does he have now?", "86 euros"), ("Tom has 30 euros. He earns 5 euros an hour and works 3 hours. How much does he have now?", "45 euros"),
+            ("A farmer has 20 hens. He sells 5 hens at 7 euros each. How much does he earn?", "35 euros"), ("50 tickets were sold for $500. Adults pay $15 and children pay $5. How many child tickets were sold?", "25 tickets"), ("Anna has 5 dogs and 3 birds. How many legs do the birds have?", "6 legs"),
+            ("Eggs come in boxes of 6. A box costs 2 euros. Tom needs 20 eggs. How much does he pay?", "8 euros"), ("Pens are sold in packs of 4. Lena needs 10 pens. How many packs does she have to buy?", "3 packs"),
+            // The change itself, and which of two words a share belongs to
+            ("After a 25% increase a ticket costs 100 euros. How much was the increase?", "20 euros"), ("A rent of 500 euros is raised by 4%. How much is the increase?", "20 euros"), ("A rent of 500 euros is raised by 4%. How much is it after the increase?", "520 euros"), ("A coat costs 80 euros. After a reduction of 10% the price is increased by 20%. What does it cost now?", "86.4 euros"),
         ] {
             assert_eq!(tale(q).map(|t| format!("{} {}", t.line, t.unit).trim().to_string()).as_deref(), Some(a), "{q}");
         }
@@ -385,7 +391,8 @@ mod tests {
             "A price of 200 euros is raised by 10% and then trimmed by 5%. What is it now?", "A ladder has 15 rungs. I go up 6 rungs, down 2 and up 5. How many rungs are above me?", "There are 32 cards. Each of 4 players gets 7. How many cards remain?",
             "Tom runs 5 km on Monday and 2 km more on every following day. How far does he run on Thursday?", "Two pens and a pencil cost 5 euros. A pencil costs 1 euro. What does a pen cost?", "Of 24 hours I sleep 8 and work 7. How many hours are left?",
             "Oranges cost 3 for 2 euros. How many do I get for 10 euros?", "A pump empties a pool of 9000 litres in 6 hours. How much is in the pool after 2 hours?", "We drove 240 km. That is two thirds of the way. How far is it still?",
-            "Ann has 30 euros after giving a third to Tom. How much did Tom get?", "A number increased by 20% is 60. What is it?", "Tim has 40% of 200 stamps, Lea the rest. How many more has Lea?",
+            "Ann has 30 euros after giving a third to Tom. How much did Tom get?", "A number increased by 20% is 60. What is it?", "Tom has 50 euros. He finds 4 bottles at 2 euros each. How much does he have now?", "Tom has 30 euros. He mows 4 lawns for 5 euros each. How much does he have now?", "He had 8 kites and sold 3 for 6 dollars each. How much money did he get?",
+            "Pens are sold in packs of 4. A pack costs 3 euros. How much does one pen cost?", "Tim has 40% of 200 stamps, Lea the rest. How many more has Lea?",
         ] {
             assert_eq!(tale(q).map(|t| t.line), None, "{q}");
         }

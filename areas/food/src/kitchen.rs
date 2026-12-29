@@ -128,6 +128,9 @@ fn scaled(cx: &mut Cx, t: &str, by: f64) -> R {
             if let Some(k) = (1..w.len()).find(|&k| count(&w[k..]).is_some_and(|(_, u)| k + u == w.len() || k + u + 1 == w.len() && (weight(&stem(&w[w.len() - 1])).is_some() || volume(&stem(&w[w.len() - 1])).is_some()))) {
                 let (n, u) = count(&w[k..]).unwrap_or((1.0, 1));
                 out.push((w[..k].join(" "), said(n * by, w.get(k + u).map(|x| x.as_str()))));
+            } else if p.contains(|c: char| c.is_ascii_digit()) {
+                // Its amount stands where nobody looked for it, and must not be passed over
+                return cx.refuse(No::Input, Say::raw(format!("What is \u{201c}{p}\u{201d}? Write each ingredient as in 300 g flour")));
             } else {
                 free = true;
                 out.push((p.to_string(), Expr::str("as you like")));
@@ -177,6 +180,8 @@ pub fn read_recipe(t: &str) -> Option<Expr> {
     // "a recipe for 4 with 300 g flour": how many eat now changes nothing when everything is doubled
     let t = t.strip_prefix("for ").unwrap_or(t).split_once(" with ").filter(|(n, _)| { let n = words(n.trim_end_matches(" people").trim_end_matches(" persons")); count(&n).is_some_and(|c| c.1 == n.len()) }).map_or(t, |(_, r)| r);
     let t = ["with ", "of "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(t);
+    // A sentence about a recipe, with its question, is no list of ingredients
+    if words(t).iter().any(|w| matches!(&w[..], "how" | "what" | "much" | "many" | "calls" | "needs" | "need" | "requires" | "uses" | "recipe" | "recipes" | "i" | "we" | "do" | "does")) { return None }
     // "for 6 people: 300 g flour" has been cut in the wrong place
     // Nor has "g flour to 6", which has lost its number
     if words(t).first().is_some_and(|w| weight(&stem(w)).is_some()) { return None }

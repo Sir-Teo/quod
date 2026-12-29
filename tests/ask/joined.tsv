@@ -156,3 +156,35 @@ A cook boils 5 eggs in 8 minutes. How long do 10 eggs take?	says	boils
 Pirates have 60 coins. They bury half. How many are left?	says	“bury”
 Sam's rope is 12 m long. He knots 3 m. How long is the rope now?	says	“knots”
 Pirates bury 60 coins. How many are left?	says	“bury”
+# --- What unseen stories found wrong. What was left out of account: money goes the other way than the things that are bought, a price is for
+# what stands beside it, some of the tickets or animals are asked for and not all, a change is asked for and not the price after it,
+# 4 in a pack are no euros, nobody spoke of monthly payments, a sentence is no list of ingredients, and 10 % more was not asked for.
+A cinema ticket costs 9 dollars. Mr Hill buys 4 tickets and pays with a 50 dollar note. How much change does he get?	text	14 dollars
+Henry had 8 kites. He sold 3 kites for 6 dollars each. How much money did he get?	text	18 dollars
+Henry had 8 kites. He bought 3 kites for 6 dollars each. How much did he pay?	text	18 dollars
+40 tickets were sold for $380. Adults pay $12 and children pay $7. How many adult tickets were sold?	text	20 tickets
+50 tickets were sold for $500. Adults pay $15 and children pay $5. How many adult tickets were sold?	text	25 tickets
+A recipe calls for 3/4 cup of sugar. How much sugar do I need for half the recipe?	has	3/8 cup
+The recipe needs 2 eggs. How many eggs do I need for double the recipe?	has	4
+A recipe needs 3/4 cup of sugar and 2 eggs. How much flour do I need for half the recipe?	declines	
+I borrow $2000 at 6% annual interest. How much interest do I pay for one year?	text	$120.00
+I borrow $2000 at 6% per year. How much do I pay back after one year?	text	$2,120.00
+I borrow $2000 at 6% interest for 3 years. How much interest do I pay?	says	How is this paid back
+how much interest do i pay if i borrow 3000 at 5% for 2 years with monthly payments	near	158.7408
+How many tiles of 20 cm by 20 cm do I need for a floor of 3 m by 4 m?	has	300
+A laptop costs $1200 before 8% sales tax. What is the total price?	text	$1,296.00
+How many liters of water do I add to 2 liters of a 30% salt solution to get a 20% solution?	text	1 liters
+how much water should a 70 kg man drink a day	says	A mistake here could hurt somebody
+Pens are sold in packs of 4. A pack costs 3 euros. Lena needs 10 pens. How much does she pay?	text	9 euros
+After a 20% reduction a coat costs 80 euros. How much was the reduction in euros?	text	20 euros
+A coat costs 80 euros. After a price increase of 10% it is reduced by 10%. What does it cost now?	text	79.2 euros
+There are 6 cows and 4 chickens on a farm. How many legs do the cows have?	text	24 legs
+A shirt costs 40 euros. The price is reduced by 25%. What was the discount?	text	10 euros
+A TV costs 340 euros. It was reduced by 15%. How much was the reduction?	says	before the reduction or the one after
+500 increased by 4% how much is the increase	value	20
+A price of 200 euros was reduced by 10% and then by 20%. How much was the reduction?	text	€56.00
+Tom has 50 euros. He finds 4 bottles at 2 euros each. How much does he have now?	declines	
+I borrow $400 at 10% a year for 3 months. How much interest do I pay?	text	$10.00
+I borrow $400 at 2% per month for 3 months. How much interest do I pay?	says	How is this paid back
+There are 5 spiders, 2 dogs and 3 cows. How many legs do the spiders and the dogs have?	text	48 legs
+Tickets are sold in blocks of 10. A block costs 15 euros. A class needs 24 tickets. How much does the class pay?	text	45 euros

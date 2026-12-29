@@ -110,6 +110,18 @@ fn percent_of(q: &mut Q) -> Out {
     }
     None
 }
+/// Who asks so wants what is added or taken off, and not what is there after it
+const CHANGE: &[&str] = &[
+    "how much is the discount", "how much was the discount", "what is the discount", "what was the discount", "whats the discount",
+    "how much is the reduction", "how much was the reduction", "what is the reduction", "what was the reduction", "whats the reduction",
+    "how much is the increase", "how much was the increase", "what is the increase", "what was the increase", "whats the increase",
+    "how much is the decrease", "how much was the decrease", "what is the decrease", "what was the decrease", "whats the decrease",
+    "how much is the raise", "how much was the raise", "what is the raise", "what was the raise", "whats the raise",
+    "how much is the rise", "how much was the rise", "what is the rise", "what was the rise", "whats the rise",
+    "how much is the drop", "how much was the drop", "what is the drop", "what was the drop", "whats the drop",
+    "how much do i save", "how much will i save", "how much did i save", "how much do you save", "how much do we save",
+    "how much is saved",
+];
 /// 200 increased by 10% then decreased by 10%
 fn chain(q: &mut Q) -> Out {
     let n = q.nums();
@@ -117,6 +129,7 @@ fn chain(q: &mut Q) -> Out {
     if n.len() < 3 || base.len() != 1 || q.has(&["tax", "off", "discount", "tip", "interest", "chance", "probability", "loan", "mortgage"]) {
         return None;
     }
+    let part = q.takes(CHANGE);
     let way = |w: &str| match w {
         "increase" | "increased" | "up" | "raised" | "rises" | "rose" | "rise" | "raise" | "grows" | "grew" | "growth" | "plus" | "+" | "increases" | "gains" | "gain" => Some(true),
         "decrease" | "decreased" | "down" | "reduced" | "reduction" | "falls" | "fell" | "fall" | "drops" | "dropped" | "drop" | "minus" | "-" | "decreases" | "loses" | "loss" => Some(false),
@@ -145,14 +158,17 @@ fn chain(q: &mut Q) -> Out {
     q.allow(&["then", "and", "again", "first", "after", "price", "stock", "value", "followed", "goes", "go", "another", "result"]);
     let k = moves.iter().fold(r(1), |k, (up, p)| k * if *up { r(1) + p } else { r(1) - p });
     let x = &v * &k;
+    if part && moves.iter().any(|m| m.0 != moves[0].0) { return None }
     let said = moves.iter().map(|(up, p)| format!("{} {}", if *up { "up" } else { "down" }, pct(p))).collect::<Vec<_>>().join(", then ");
-    let mut a = give(ans("Percentage changes in a row", format!("{} {said}", say(&v, cur))), &x, cur);
+    let whole = |x: &Rat| ans(if part { "The change" } else { "Percentage changes in a row" }, format!("{}{} {said}", if part { "what changes in " } else { "" }, say(x, cur)));
+    let mut a = give(whole(&v), &if part { (&x - &v).abs() } else { x.clone() }, cur);
     let mut t = v.clone();
     for (up, p) in &moves {
         let f = if *up { r(1) + p } else { r(1) - p };
         a = a.step(format!("{} {}", if *up { "Up" } else { "Down" }, pct(p)), format!("{} × {} {}", show(&t), show(&f), eq(&(&t * &f))));
         t = &t * &f;
     }
+    if part { a = a.step("From the first to the last", format!("{} - {} {}", show(if x > v { &x } else { &v }), show(if x > v { &v } else { &x }), eq(&(&x - &v).abs()))); }
     Some(Ok(a.note(format!("Altogether that is a change of {}, because each percentage is of the new amount", signed_pct(&(k - r(1)))))))
 }
 fn change(q: &mut Q) -> Out {
@@ -235,10 +251,12 @@ fn change(q: &mut Q) -> Out {
         || p < v && v > 0 && matches!(q.raw(v - 1), "is" | "=" | "gives" | "makes" | "equals") && (asked(q).is_some_and(|i| i < p) || p > 0 && q.raw(p - 1) == "by" && q.has(&["a number", "the number", "price", "it", "when"]));
     // "Up 25% to 100": 100 is what came out. "Add 25% to 100" is another thing
     let back = back || p < v && v > 0 && q.raw(v - 1) == "to" && (0..p).any(|i| matches!(q.raw(i), "up" | "down" | "rises" | "rose" | "rise" | "risen" | "increases" | "increased" | "grew" | "grown" | "grow" | "falls" | "fell" | "fall" | "fallen" | "drops" | "dropped" | "drop" | "decreases" | "decreased" | "reduced" | "cut" | "raised")) && !(0..v).any(|i| matches!(q.raw(i), "add" | "added"));
-    let (up, down) = (q.takes(UP), q.takes(DOWN));
+    let part = q.takes(CHANGE);
+    let (up, down) = if part { (q.has(UP), q.has(DOWN)) } else { (q.takes(UP), q.takes(DOWN)) };
     if up == down {
         return None;
     }
+    if part { q.takes(UP); q.takes(DOWN); if back { return None } }
     if back { q.allow(&["to", "was", "it", "before", "were"]) }
     q.claim("changing a number by a percentage");
     q.mark(p, 1);
@@ -258,6 +276,11 @@ fn change(q: &mut Q) -> Out {
             .step("The change multiplies by", show(&k)).step("So divide by it", format!("{} / {} {}", show(&v), show(&k), eq(&x)))));
     }
     let x = &v * &k;
+    // "By how much", "how much is the increase": what is added or taken off, and not what comes out
+    if part {
+        let d = &v * &f;
+        return Some(Ok(give(ans(if up { "The increase" } else { "The decrease" }, format!("{} of {}", pct(&f), say(&v, cur))), &d, cur).step("The change", format!("{} × {} {}", show(&v), show(&f), eq(&d))).note(format!("It is {} after it", say(&x, cur)))));
+    }
     Some(Ok(give(ans(if up { "Percentage increase" } else { "Percentage decrease" }, format!("{} {} by {}", say(&v, cur), if up { "increased" } else { "decreased" }, pct(&f))), &x, cur)
         .step(if up { "Keep 100% and add the rest" } else { "Take the percentage off 100%" }, format!("multiply by {}", show(&k))).step("Multiply", format!("{} × {} {}", show(&v), show(&k), eq(&x)))))
 }
@@ -355,6 +378,8 @@ fn off(q: &mut Q) -> Out {
     }
     let tax = q.has(&["tax", "vat", "gst"]).then(|| q.before(&["sales tax", "tax", "vat", "gst"]).or_else(|| q.after(&["sales tax", "tax", "vat", "gst"]))).flatten();
     q.claim("a discount");
+    // "What was the discount" asks for what is taken off, and not for the price after it
+    let part = q.takes(CHANGE);
     let back = q.takes(&["original price", "original cost", "original", "before the discount", "before discount", "price before", "full price", "regular price"]);
     let mut cuts = vec![];
     while let Some(p) = q.percent() {
@@ -368,6 +393,7 @@ fn off(q: &mut Q) -> Out {
     }
     let keep = cuts.iter().fold(r(1), |a, p| a * (r(1) - p));
     let list = cuts.iter().map(pct).collect::<Vec<_>>().join(", then ");
+    if back && part { return Some(Err("Is the price the one before the discount or after it? Say for example 80 with 20% off".into())); }
     if back {
         if keep.is_zero() {
             return Some(Err("After 100% off every price is 0, so the original cannot be recovered".into()));
@@ -386,6 +412,13 @@ fn off(q: &mut Q) -> Out {
     }
     if let Some(t) = &tax {
         a = a.step("Add the tax", format!("{} × {} {}", near(&mid), show(&(r(1) + t)), eq(&x)));
+    }
+    if part {
+        if tax.is_some() { return Some(Err("Is this about what is taken off before the tax or after it? Ask without the tax".into())); }
+        let saved = &v - &mid;
+        let mut b = ans("Taken off", format!("what {list} off takes from {}", money(&v, cur))).cash(&saved, cur);
+        b = b.step(if cuts.len() > 1 { "The price before and after" } else { "The share of the price" }, if let [p] = &cuts[..] { format!("{} × {} {}", near(&v), show(p), eq(&saved)) } else { format!("{} - {} {}", near(&v), near(&mid), eq(&saved)) });
+        return Some(Ok(b.note(format!("The price after it is {}", money(&mid, cur)))));
     }
     a = a.note(format!("You save {}", money(&(&v - &mid), cur)));
     if tax.is_none() && !keep.is_zero() {

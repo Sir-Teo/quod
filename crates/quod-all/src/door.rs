@@ -346,6 +346,8 @@ fn tried(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, near: bool
                 (Asked::done(page), By::Areas)
             }
             None if named || long || old.page.problem.is_none() => (if near { nearby(s, text, old, cx, brain) } else { old }, By::Before),
+            // Other words would leave out what it asks about, and answer what is open
+            None if old.page.problem.as_ref().is_some_and(|p| asks_back(&p.message)) => (old, By::Before),
             None => reworded(s, text, &ask, cx, brain).or_else(|| respelt(s, text, cx, brain)).or_else(|| old.page.problem.as_ref().filter(|p| unread(&p.message)).map(|_| page::nearly(&s.reader, &mut session(), text)).filter(answered).map(|p| (Asked::done(Page { query: text.trim().into(), ..with_files(s, &p, show(s, &p)) }), By::Areas))).unwrap_or_else(|| (if near { nearby(s, text, old, cx, brain) } else { old }, By::Before)),
         };
     };
@@ -386,6 +388,10 @@ fn tried(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, near: bool
 /// Does this only say that nobody understood the text? Any other reason is a better answer than a reading that nearly fits.
 fn unread(m: &str) -> bool {
     m.starts_with("The word") || m.starts_with("This was not understood") || ["is not a unit that is known", "can't make sense", "side by side", "looks like a unit", "I don't know what", "Some numbers come before", "The input ends", "Say how many degrees", "I don't know how to convert", "is a time of day: "].iter().any(|t| m.contains(t))
+}
+/// "How is this paid back?" was understood, and only the person who asked can say it.
+fn asks_back(m: &str) -> bool {
+    ["How ", "Is "].iter().any(|w| m.starts_with(w)) && m.split_inclusive(['?', '.']).next().is_some_and(|s| s.ends_with('?'))
 }
 /// Did the areas answer this, with more than the question itself?
 fn answered(p: &page::Page) -> bool {

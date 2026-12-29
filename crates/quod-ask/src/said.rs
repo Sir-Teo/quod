@@ -459,10 +459,32 @@ fn cook(low: &str, w: &[&str]) -> Option<String> {
     if let Some(c) = fits(low, "(what) (does) (the) morse (code) * mean").first().filter(|c| c[0].chars().all(|c| matches!(c, '.' | '-' | ' ' | '/' | '·' | '−'))) {
         return Some(format!("what does \"{}\" mean in morse code", c[0]));
     }
+    if let Some(q) = part_of_recipe(low).or_else(|| taxed(low)) { return Some(q) }
     let c = fits(low, "double|triple|halve|half|doubling|halving|tripling (a|the|my) recipe (of|with|for|:) #").into_iter().next()?;
     let v: Vec<&str> = c[0].split(' ').collect();
     let measure = v.len() < 4 && v[..v.len() - 1].iter().all(|x| x.starts_with(|c: char| c.is_ascii_digit())) && quod_area::unit::unit(v[v.len() - 1]).is_some();
     measure.then(|| format!("{} {}", c[0], if low.starts_with('d') { "* 2" } else if low.starts_with('t') { "* 3" } else { "/ 2" }))
+}
+/// "A laptop costs $1200 before 8% sales tax. What is the total price"
+fn taxed(low: &str) -> Option<String> {
+    let c = fits(low, "(a|an|the|my) * costs|cost|is # before|plus # (sales) tax|vat|gst what|how (is|does|will|much) (is|does|will) (the|it|i) total|final|cost|pay|full (price|cost|bill|with|including) (tax)").into_iter().next()?;
+    let [thing, price, tax] = c[..] else { return None };
+    let number = |x: &str| x.trim_start_matches(['$', '€', '£']).starts_with(|c: char| c.is_ascii_digit());
+    (thing.split(' ').count() < 4 && price.split(' ').count() < 3 && number(price) && number(tax) && tax.ends_with('%') && !tax.contains(' ')).then(|| format!("{price} plus {tax} sales tax"))
+}
+/// "A recipe calls for 3/4 cup of sugar. How much sugar do I need for half the recipe": one amount of one thing, and the same thing is
+/// asked for
+fn part_of_recipe(low: &str) -> Option<String> {
+    let t = low.replace("calls for", "needs").replace("asks for", "needs").replace("to make", "for");
+    for (said, to) in [("half", "half"), ("double|twice", "double"), ("triple", "triple")] {
+        let c = fits(&t, &format!("(a|the|my|one|this) recipe needs|requires|uses|takes|has # how much|many * (do|does|is|are) (i|we|you|it) (need|use|take|needed) for {said} (of) (the|a|this|my) recipe")).into_iter().next();
+        let Some([told, thing]) = c.as_deref() else { continue };
+        let told = told.trim_end_matches(['.', ',']);
+        let name = |x: &str| x.trim_end_matches('s').to_string();
+        let one = !told.contains([',', '.']) && !told.split(' ').any(|w| matches!(w, "and" | "for" | "or" | "with")) && told.split(' ').filter(|w| w.contains(|c: char| c.is_ascii_digit())).count() < 3;
+        return (one && told.rsplit(' ').next().map(name) == Some(name(thing))).then(|| format!("{to} the recipe: {told}"));
+    }
+    None
 }
 /// "fft of [1,2,3]": a list in square brackets behind a word, as other programs write it. The areas write {1, 2, 3}.
 pub fn braces(t: &str) -> Option<String> {
@@ -792,7 +814,7 @@ const HINTS: &[(&str, &str)] = &[
     ("calorie|calories needs|need|requirement|requirements (of|for|per) *", "A mistake here could hurt somebody, so the energy that a body needs stays off until a doctor or a nurse has read it. The energy of a food can be asked: \"calories in 2 eggs\"."),
     ("(how) (long) (is) (a|the) flight time|duration|length (from|between) *", "Quod has no timetables of flights. It knows how far places are apart, as in \"distance from london to new york\"."),
     ("(the) weather|forecast (in|for|at) (*)", "Quod has no live data and so no weather of today. It knows the usual climate: \"average temperature in rome in july\"."),
-    ("* (stock|share) price (today|now)", "Quod has no live data and so no prices of shares."),
+    ("* stock|share price (today|now)", "Quod has no live data and so no prices of shares."),
     ("(my) dog|cat (is) # how old (is) (he|she|it|that) (in) (human) (years)", "There is no rule that turns the age of a dog or a cat into human years: it depends on the size and the breed. \"How long does a dog live\" can be answered."),
     ("gravel|sand|soil|mulch|topsoil * tons|tonnes|kg", GRAVEL),
     ("* gravel|sand|soil|mulch|topsoil * tons|tonnes|kg", GRAVEL),
@@ -899,7 +921,9 @@ pub fn hint(t: &str) -> Option<&'static str> {
     if t.split_once(':').is_some_and(|(a, b)| [a.trim(), b.trim()].iter().all(|x| !x.is_empty() && x.len() < 7 && x.bytes().all(|c| c.is_ascii_digit()))) { return Some(RATIO) }
     // "until a steel ball of 5 cm warms through" names no time of the day
     let clock = |c: &Vec<&str>| c.first().is_none_or(|x| x.starts_with(|c: char| c.is_ascii_digit()));
-    HINTS.iter().find(|(p, s)| fits(t, p).iter().any(|c| *s != NOW || clock(c))).map(|h| h.1)
+    // Water that is added to a solution of 30 % is not what a body needs
+    let mixed = t.contains('%') || ["add", "added", "solution", "mix", "mixture", "dilute", "tank", "bucket"].iter().any(|w| t.split(|c: char| !c.is_alphabetic()).any(|x| x == *w));
+    HINTS.iter().find(|(p, s)| !(mixed && *s == SLEEP) && fits(t, p).iter().any(|c| *s != NOW || clock(c))).map(|h| h.1)
 }
 fn filled(to: &str, c: &[&str]) -> String {
     c.iter().enumerate().fold(to.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_end_matches(['.', ',']))).replace("%%", "%")

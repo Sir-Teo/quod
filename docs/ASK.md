@@ -193,7 +193,9 @@ An answer may be refused, but not be wrong with confidence. So a result counts o
 - every word has its place as well (`account.rs`): a unit, a verb, a thing, a step, a time, a word that the way of working asks for, or one of a short list that says nothing for the sum, each with its reason. A name is told by where it stands, for a thing may be called anything; a word that says a step is taken out, and if the same comes out nobody listened to it. A word that no entry takes ends the story, and the page names it: "Tom finds 5 and mislays 3" answers that "mislays" was not understood,
 - two shares told one after the other are shares of what was there before the first of them, unless the rest is named or something came or went in between, and a pure product never answers what is left,
 - no two ways end in different numbers: a story that can be read in two ways is refused, and both are named,
-- people, boxes and tickets come out whole, or it says how they were rounded.
+- people, boxes and tickets come out whole, or it says how they were rounded,
+- money goes the other way than the things: who buys pays, who sells or works is paid, and where nobody says which way it goes there is no answer,
+- a price or a share belongs to the number and the word that stand beside it, and who asks for one of several things, or for the reduction itself, does not get the sum or the new price.
 
 "The shop has 5 employees" in the middle of a story therefore ends it in a refusal, and so does "every second one is free". Sentences without a number are held to the same rule. A word that ordinary stories need is taught as an entry that says where it may stand, with a story as its example, and is called harmless only if it is. A new kind of story is best added as a fact that is read better, and as a new way only if none of the others can reach it. Ways that cannot be checked by changing a number are named in `read`.
 

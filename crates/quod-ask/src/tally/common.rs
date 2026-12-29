@@ -327,16 +327,24 @@ pub fn whole_packs(s: &Story) -> Option<Out> {
 /// 750 g are needed, and there are packs of 500 g: nobody sells one and a half
 fn packs(s: &Story) -> Option<Out> {
     if let Some(o) = whole_packs(s) { return Some(o) }
-    let [a, b, c] = &s.facts[..] else { return None };
-    let n = b.u.iter().find(|x| *x.1 == -1).map(|x| x.0).filter(|n| super::parse::holds(n))?;
-    if !plain(a) || b.kind != Kind::Amount || c.kind != Kind::Amount || b.u != join(&a.u, &one(n), -1) || c.u != join(&one("$"), &one(n), -1) || s.ask.u.as_ref() != Some(&one("$")) || s.ask.has("each per") || b.v.is_zero() { return None }
+    let holds = |f: &Fact| f.u.iter().find(|x| *x.1 == -1).map(|x| x.0.clone()).filter(|n| super::parse::holds(n) && !f.u.contains_key("$"));
+    let b = s.facts.iter().find(|f| holds(f).is_some())?;
+    let n = &holds(b)?;
+    // The price of a pack is told as one for each pack, or in a sentence about the pack
+    let price = |f: &Fact| f.u == join(&one("$"), &one(n), -1) || f.u == one("$") && f.verb == "cost" && f.link.is_none() && (f.soft.as_ref() == Some(n) || f.label.contains(n));
+    let c = s.facts.iter().find(|f| price(f))?;
+    let mut rest = s.facts.iter().filter(|f| !std::ptr::eq(*f, b) && !std::ptr::eq(*f, c));
+    let (a, None) = (rest.next()?, rest.next()) else { return None };
+    // What one pen costs is a part of the price, and no whole pack
+    if a.asks && a.v < b.v || !plain(a) || b.kind != Kind::Amount || c.kind != Kind::Amount || c.rel != 0 || c.asks || b.u != join(&a.u, &one(n), -1) || s.ask.u.as_ref() != Some(&one("$")) || s.ask.has("each per one single") || b.v.is_zero() { return None }
     let q = &a.v / &b.v;
-    if q.is_int() { return None }
-    let k = &Rat::from(q.floor()) + &Rat::one();
+    // Whole packs of a price for each pack are a product, which others know
+    if q.is_int() && c.u != one("$") { return None }
+    let k = if q.is_int() { q.clone() } else { &Rat::from(q.floor()) + &Rat::one() };
     let v = &k * &c.v;
     let show = Show(s);
     let mut o = out(v.clone(), one("$"), "Altogether", vec![(both(a, b), format!("{} packs of {} are {}", num(&k), show.text(&b.v, &a.u), show.text(&(&k * &b.v), &a.u))), (c.said.clone(), format!("{} × {} = {}", num(&k), num(&c.v), num(&v)))])?;
-    o.notes.push(format!("{} would be needed exactly, and only whole ones are sold.", num(&q)));
+    if !q.is_int() { o.notes.push(format!("{} would be needed exactly, and only whole ones are sold.", num(&q))) }
     Some(o)
 }
 /// 54 % of 1200 votes

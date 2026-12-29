@@ -181,6 +181,9 @@ fn loan(q: &mut Q) -> Out {
     let house = q.has(&["mortgage", "house", "home"]);
     let want_interest = q.takes(&["total interest", "how much interest", "interest paid", "interest will i pay", "what is the interest", "whats the interest", "interest on", "interest for", "interest cost"]);
     let want_total = !want_interest && q.takes(&["in total", "altogether", "total cost", "total amount", "total paid", "total repaid", "total repayment", "total payment", "total payments", "pay back"]);
+    // "I borrow 2000 at 6%. How much interest for one year": nobody spoke of paying it back month by month
+    let monthly = house || q.has(&["loan", "finance", "financed", "financing", "monthly", "payment", "payments", "instalment", "instalments", "installment", "installments", "repay", "repaid", "repayment", "paying", "pay off", "down", "deposit", "credit card", "car", "amortize", "amortization", "amortisation"]);
+    let at_once = !monthly && (want_interest || want_total && q.has(&["after"])) && q.has(&["borrow", "borrowed", "borrowing"]);
     let extra = q.before(&["extra a month", "extra per month", "extra each month", "extra monthly", "extra every month"]).or_else(|| q.has(&["extra", "additional", "overpay", "overpayment"]).then(|| q.after(&["extra", "additional", "overpay", "overpayment"])).flatten());
     if extra.is_some() {
         q.takes(&MONTHLY[..9]);
@@ -227,6 +230,18 @@ fn loan(q: &mut Q) -> Out {
         }
         let (i, how) = month_rate(&rt, c)?;
         let rate_text = format!("{}{}", pct(&rt.v), if rt.monthly { " a month" } else if rt.effective { " effective a year" } else { " a year" });
+        if let (true, None, Some(y)) = (at_once, &paying, &term) {
+            // Within the time of the rate there is no interest on interest. Beyond that the plan matters, and it was not said
+            let times = if rt.monthly { y * r(12) } else { y.clone() };
+            if times > r(1) || c.is_some() {
+                return Err(format!("How is this paid back? Say \"simple interest on {0} at {1} for {2}\", \"compound interest on {0} at {1} for {2}\", or \"interest on a {0} loan at {1} for {2}\" for equal monthly payments", show(&p), rate_text.trim_end_matches(" a year"), span_text(y)));
+            }
+            let int = &(&p * &rt.v) * &times;
+            let all = &p + &int;
+            let a = ans(if want_interest { "Interest" } else { "To pay back" }, format!("{}{} borrowed at {rate_text} for {}, all of it paid back at the end", if want_interest { "the interest on " } else { "" }, money(&p, cur), span_text(y)));
+            let a = a.cash(if want_interest { &int } else { &all }, cur).step("Interest", format!("{} × {} × {} {}", show(&p), show(&rt.v), show(&times), eq(&int)));
+            return Ok(a.step("Total paid", money(&all, cur)).note("Paying it back in monthly parts costs less interest, as the debt shrinks: ask for a loan with monthly payments"));
+        }
         if let (Some(pay), None) = (&paying, &term) {
             // How long until it is paid off
             let i = i.as_rat().ok_or("For paying off a debt I need interest charged monthly")?;
