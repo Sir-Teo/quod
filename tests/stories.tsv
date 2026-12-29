@@ -336,3 +336,58 @@ Tom has 20 pens. He sells 5 red pens and 3 blue pens. How many red pens did he s
 A shop has 5 boxes with 12 pencils each. 2 cars are sold. How many pencils are left?	60.0	pencils
 Tom has 5 boxes with 12 cards each. He loses 2 pencils. How many cards does he have left?	60.0	cards
 Mr Hill sells 12 pies at $5 each. He pays $20 for apples. How much did he pay?	20.0	dollars
+Julia has $50. She spends $18 on a dress and $9 on lunch. Then her aunt gives her $15. How much money does she have now?	38.0	dollars
+Julia has $50. She buys a dress for $18. She gives $15 to her aunt. How much money does she have now?	17.0	dollars
+Julia has $50. She buys a dress for $18. Her aunt gives $15 to her. How much money does she have now?	47.0	dollars
+Tom has $50. He spends $10. His father lends him $20. How much does he have now?	60.0	dollars
+Tom has $50. He lends his friend $20. How much does he have now?	30.0	dollars
+Tom has $50. He spends $10. He borrows $20 from his father. How much does he have now?	60.0	dollars
+Tom has $50. He spends $10. Then he is paid $20 for mowing the lawn. How much does he have now?	60.0	dollars
+Sophie has $200. Her boss pays her $80. She pays $50 for shoes. How much money does she have?	230.0	dollars
+We have 300 euros. Our aunt sends us 50 euros. We spend 120 euros. How much do we have left?	230.0	euros
+My brother has 40 euros. I give him 10 euros. How much does he have now?	50.0	euros
+Tom and Maya have 50 euros. Their aunt gives them 20 euros. How much do they have now?	70.0	euros
+A club has 200 euros. A sponsor gives the club 50 euros. The club spends 120 euros. How much money does the club have now?	130.0	euros
+Anna has 20 euros. Tom gives her 5 euros. Then he gives her 3 euros more. How much does Anna have?	28.0	
+Tom has 20 euros. Anna gives him 5 euros. He gives her 2 euros back. How much does Tom have now?	23.0	
+Eva has 60 euros. Three friends give her 10 euros each. How much does she have now?	90.0	euros
+Eva has 60 euros. She gives 3 friends 10 euros each. How much does she have now?	30.0	euros
+Max has 25 stamps. Lisa gives Max 6 stamps. How many stamps does Max have now?	31.0	stamps
+Max has 25 stamps. Max gives Lisa 6 stamps. How many stamps does Max have now?	19.0	stamps
+Ben has 12 cards. He takes 5 cards from his brother. How many cards does he have now?	17.0	cards
+Maya gives Tom 10 euros. Tom has 30 euros now. How much did he have before?	20.0	euros
+Max gave 4 cards to his sister and 3 cards to his brother. Now he has 11 cards. How many cards did he have before?	18.0	cards
+Oscar wants to buy a bike for $150. He has already saved $90. How much does he still need?	60.0	dollars
+Oscar has saved $90. He wants to buy a bike for $150. How much does he still need?	60.0	dollars
+Oscar wants to buy a bike for $150. He has saved $90 and earns $20 more. How much does he still need?	40.0	dollars
+Emma wants to buy a bike for $150. She has $90. Then she spends $20. How much more does she need?	80.0	dollars
+Nina is saving for a 240 euro phone. She has saved 150 euros. How much does she still need?	90.0	euros
+The tent costs 120 euros and the lamp costs 20 euros. Kate has 50 euros. How much more does she need?	90.0	euros
+Mia needs 40 stamps. She has already collected 25. How many does she still need?	15.0	stamps
+Mia wants to read 200 pages. She has read 120 pages. How many pages does she still need to read?	80.0	pages
+Eva needs 12 eggs. She has 7 eggs and drops 2 eggs. How many eggs does she still need?	7.0	eggs
+Eva needs 2 kg of sugar. She has 350 g. How much sugar does she still need?	1.65	kg
+Emma wants to buy a dress for 80 euros. She has 30 euros. She earns 15 euros a week. How many weeks does she need?	4.0	weeks
+A book costs 12 dollars. Sara buys 4 books and gets 25% off. How much does she save?	12.0	dollars
+A book costs 12 dollars. Sara buys 4 books and gets 25% off. How much is the discount?	12.0	dollars
+A book costs 12 dollars. Sara buys 4 books and gets 25% off. How much does she pay?	36.0	dollars
+A chair costs 40 euros. It is reduced by 10%. Tim buys 3 chairs. How much does he save?	12.0	euros
+A chair costs 40 euros. The price falls by 10%. By how much does the price of 3 chairs fall?	12.0	euros
+Lea buys a coat for 80 euros and shoes for 60 euros. She gets 10% off. How much does she save?	14.0	euros
+How much do you save if you buy 5 shirts at 20 euros each with 15% off?	15.0	
+What do I pay for 5 shirts at 20 euros each with 15% off?	85.0	
+What do 3 chairs at 50 euros each cost?	150.0	
+The kids have 45 euros. Their grandmother gives them 15 euros. How much do they have now?	60.0	euros
+The kids have 45 euros. They give their mother 15 euros. How much do they have now?	30.0	euros
+Noah earned $45. He gave $10 to his sister and spent $15. How much does he have left?	20.0	dollars
+Tim's uncle gives him 90 euros. He gives 30 euros to his sister. How much does he have left?	60.0	euros
+Rosa needs 40 euros. She already has 15 euros. How much is still missing?	25.0	euros
+Max has 25 euros. Max gives Lisa 6 euros. How much does Lisa have now?	declines	
+Max has 25 stamps. Max gives Lisa 6 stamps. How many stamps does Lisa have now?	declines	
+Emma wants to buy a bike for $150. Her brother has $90. How much does she still need?	declines	
+My brother has 40 euros. My sister has 10 euros. How much does he have now?	declines	
+There were 45 euros in the till. A customer pays 15 euros. How much is in the till now?	declines	
+Rosa found 14 shells. She gave 6 of them to Tim. How many shells does Tim have now?	declines	
+A hotel room costs $80 a night and breakfast costs $10. How much do 3 nights with breakfast cost?	declines	
+A pen costs $2, a book costs $5 more and a bag costs $10 more. How much do they cost together?	declines	
+Tom has 50 euros. He pays his sister some of it. Ann spends 20 euros. How much does Tom have left?	declines	

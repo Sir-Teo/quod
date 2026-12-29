@@ -11,6 +11,7 @@ mod parse;
 mod settle;
 mod solve;
 mod special;
+mod whom;
 use quod_num::Rat;
 use solve::{num, Out, Show};
 
@@ -92,7 +93,7 @@ fn spoken(t: &str) -> String {
 }
 type Way = fn(&parse::Story) -> Option<Out>;
 fn ways() -> Vec<(&'static str, Way)> {
-    let mut v: Vec<(&'static str, Way)> = vec![("chain", solve::chain), ("goal", solve::goal), ("state", solve::state)];
+    let mut v: Vec<(&'static str, Way)> = vec![("chain", solve::chain), ("goal", solve::goal), ("state", solve::state), ("needed", whom::needed), ("spared", whom::spared)];
     v.extend(special::WAYS.iter().chain(common::WAYS).copied());
     v
 }
@@ -226,6 +227,8 @@ fn tell(t: &str) -> Option<Worked> {
     let whole = s.ask.says("after how many") || s.ask.says("how many") && s.ask.has("can until");
     // Whoever saves 15 a week has the money at the end of a week
     let saved = || s.facts.iter().filter(|f| f.verb == "save" && s.ask.unit.is_none()).find_map(|f| f.per.as_ref());
+    // The money of a week or a month comes at its end
+    let whole = whole || s.ask.says("how many") && o.title.is_empty() && s.ask.unit.as_ref().is_some_and(|x| s.facts.iter().any(|f| f.rate() && f.u.contains_key("$") && lex::is(f.verb, "save earn get") && f.per.as_ref().is_some_and(|p| p.u == x.u && p.size == x.size && (p.u != lex::one("s") || p.size >= Rat::from(86400)))));
     if let Some(x) = s.ask.unit.as_ref().filter(|_| whole).or_else(saved).filter(|x| x.u == o.u) {
         let v = &o.v / &x.size;
         if !v.is_int() && s.facts.iter().any(|f| f.per.as_ref().is_some_and(|p| p.size == x.size && p.u == x.u)) {

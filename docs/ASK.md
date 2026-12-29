@@ -200,6 +200,8 @@ An answer may be refused, but not be wrong with confidence. So a result counts o
 - money goes the other way than the things: who buys pays, who sells or works is paid, and where nobody says which way it goes there is no answer,
 - a price or a share belongs to the number and the word that stand beside it, and who asks for one of several things, or for the reduction itself, does not get the sum or the new price.
 
+`whom.rs` says who gives and who gets: "her aunt gives her 15" and "she gives her aunt 15" have the same verb and the same number, and only the direction tells them apart. If money goes between others, or two purses are told of, there is no answer. What somebody needs or wants to buy is an aim and is never added to what is there ("still needed"), and a question about the discount or the saving is answered by the difference of two prices and not by the price that is paid.
+
 "The shop has 5 employees" in the middle of a story therefore ends it in a refusal, and so does "every second one is free". Sentences without a number are held to the same rule. A word that ordinary stories need is taught as an entry that says where it may stand, with a story as its example, and is called harmless only if it is. A new kind of story is best added as a fact that is read better, and as a new way only if none of the others can reach it. Ways that cannot be checked by changing a number are named in `read`.
 
 ### Two readers

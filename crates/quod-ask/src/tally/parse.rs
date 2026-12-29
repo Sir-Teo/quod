@@ -811,7 +811,7 @@ fn clause(c: &[(C, usize, usize)], told: &[Fact], before: Option<&Fact>, asks: b
             // A name stands behind an article, a preposition or another name, at the beginning, or has a capital
             let next = w(k + 1);
             let chained = names.last().is_some_and(|n| n.0 + 1 == k);
-            let there = thing || *cap || asks && is_in(prev, "first more") || k == 0 || is_in(prev, PREPS) || is_in(prev, "than as next last first second third") || prev.is_empty() || chained || is_in(prev, "how many much what which") || is_in(next, BE) || verb(next).is_some() || is_in(prev, BE) || is_in(x, ADJ) || is_in(x, FREE) || k > 0 && verb(prev).is_some();
+            let there = thing || *cap || asks && is_in(prev, "first more") || asks && x == "missing" && prev == "still" || k == 0 || is_in(prev, PREPS) || is_in(prev, "than as next last first second third") || prev.is_empty() || chained || is_in(prev, "how many much what which") || is_in(next, BE) || verb(next).is_some() || is_in(prev, BE) || is_in(x, ADJ) || is_in(x, FREE) || k > 0 && verb(prev).is_some();
             if !there { return None }
             let s = singular(x.strip_suffix("'s").unwrap_or(x));
             names.push((k, prev.to_string(), s.clone()));
