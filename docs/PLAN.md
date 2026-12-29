@@ -109,7 +109,7 @@ The areas of waves 1 to 11 are built and joined, but for `tax`, whose tables nee
 | 10 | `tensors` | 73 | 4 | 151 | 173 |
 | 10 | `automata` | 74 | 4 | 128 | 170 |
 | 10 | `counting` | 74 | 4 | 96 | 230 |
-| 10 | `belief` | 40 | 3 | 71 | 139 |
+| 10 | `belief` | 40 | 4 | 71 | 138 |
 | 10 | `motionlaws` | 41 | 2 | 90 | 112 |
 | 11 | `meshes` | 29 | 3 | 51 | 40 |
 | 11 | `frames` | 24 | 5 | 43 | 26 |

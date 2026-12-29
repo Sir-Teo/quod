@@ -24,3 +24,4 @@ link budget	declines
 titanic budget	declines	
 Dimensions[Image[{{0,1,0},{1,0,1}}]]	text	{2, 3}
 ImageDimensions[ImageResize[Image[{{0,1,0},{1,0,1}}], 30]]	text	{30, 20}
+I have a cough. Do I have covid?	says	question for a doctor
