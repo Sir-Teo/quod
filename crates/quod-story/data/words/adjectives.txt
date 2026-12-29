@@ -7,7 +7,10 @@ wide, broad | adj | of width
 narrow | adj | of width, less
 deep | adj | of depth
 thick | adj | of thickness
-old | adj | of age
+old | adj | of age, aged
+second-hand, used | adj | state, aged
+new | adj | plain, unaged
+different, unequal, various, uneven | adj | plain, uneven
 young | adj | of age, less
 heavy | adj | of weight
 light | adj | of weight, less
@@ -37,8 +40,8 @@ present | adj | not absent, state
 absent, ill, sick | adj | not present, state
 wrong, incorrect | adj | not right, state
 right, correct | adj | not wrong, state
-red, blue, green, yellow, white, black, brown, grey, gray, pink, purple, golden, silver, wooden, round, square, loose, ready, sweet, sour, wet, dry, dirty, clean, average, boiled, plastic, second-hand, french, italian, happy, hungry, tired | adj | state
-new, equal, same, identical, single, extra, different, real, special, favourite, own, available, necessary, regular, normal, more, further, full-sized, equal-sized, whole, hungry, thirsty, lovely, beautiful, little, small-sized | adj | plain
+red, blue, green, yellow, white, black, brown, grey, gray, pink, purple, golden, silver, wooden, round, square, loose, ready, sweet, sour, wet, dry, dirty, clean, average, boiled, plastic, french, italian, happy, hungry, tired | adj | state
+equal, same, identical, single, extra, real, special, favourite, own, available, necessary, regular, normal, more, further, full-sized, equal-sized, whole, hungry, thirsty, lovely, beautiful, little, small-sized | adj | plain
 # what is measured by which name
 length | quantity | len
 height | quantity | len

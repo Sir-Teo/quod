@@ -60,7 +60,34 @@ pub enum Key {
 }
 /// One quantity through the story: a level for every moment at which it changes
 #[derive(Clone, Debug, PartialEq)]
-pub struct Line { pub key: Key, pub lv: Vec<Val>, pub told: Vec<bool>, pub changed: bool, pub fresh: bool, pub past: bool, pub tags: Vec<String>, pub clock: Option<i64> }
+pub struct Line {
+    pub key: Key,
+    pub lv: Vec<Val>,
+    pub told: Vec<bool>,
+    pub changed: bool,
+    pub fresh: bool,
+    pub past: bool,
+    pub tags: Vec<String>,
+    pub clock: Option<i64>,
+    /// How many levels at the front were before the one that was told, and how many at the end are still to come
+    pub sooner: usize,
+    pub later: usize,
+    /// Told with "now", "still" or "left": what happened came before that
+    pub stands: bool,
+    /// The day or the hour that a level belongs to
+    pub at: Vec<(usize, String)>,
+    /// The sentence of the last change, and whether it was before the amount that was told
+    pub lately: Option<(usize, bool)>,
+}
+impl Line {
+    pub fn new(key: Key, lv: Vec<Val>, told: bool, past: bool) -> Line {
+        Line { key, lv, told: vec![told], changed: false, fresh: false, past, tags: vec![], clock: None, sooner: 0, later: 0, stands: false, at: vec![], lately: None }
+    }
+    /// The level that holds when the story is told
+    pub fn now(&self) -> &Val {
+        &self.lv[self.lv.len() - 1 - self.later]
+    }
+}
 /// Something that happened, with the amounts in it
 #[derive(Clone, Debug, PartialEq)]
 pub struct Flow { pub event: String, pub verb: String, pub who: Vec<usize>, pub slots: Vec<(String, Val, Kind)>, pub tags: Vec<String>, pub habit: bool, pub to: Vec<usize>, pub clock: Option<i64> }
@@ -74,7 +101,9 @@ pub struct Part { pub set: Kind, pub all: Val, pub what: String, pub val: Val }
 pub struct Span { pub noun: String, pub start: Option<Val>, pub end: Option<Val>, pub dur: Option<Val>, pub sure: bool, pub at: Vec<Rat> }
 /// So many things in so many boxes, so many in each, and what is left over
 #[derive(Clone, Debug, PartialEq)]
-pub struct Pack { pub of: Kind, pub into: Kind, pub total: Val, pub count: Val, pub per: Val, pub rest: Val, pub count_known: bool, pub per_known: bool, pub up: bool, pub rest_asked: bool }
+pub struct Pack { pub of: Kind, pub into: Kind, pub total: Val, pub count: Val, pub per: Val, pub rest: Val, pub count_known: bool, pub per_known: bool, pub up: bool, pub rest_asked: bool,
+    /// Who shares with others and gets a part too; how many events were told before
+    pub with: Option<usize>, pub flows: usize }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ask { pub val: Val, pub unit: Option<crate::words::Unit>, pub form: Form, pub noun: String }
 #[derive(Clone, Debug, PartialEq)]
@@ -125,6 +154,12 @@ pub struct World {
     /// How many parts of each
     pub ratio: Vec<(Kind, Rat)>,
     /// Later or earlier than the time the story is told
+    /// Something is old, so that "new" tells two things apart
+    pub aged: bool,
+    /// "She shares them with 3 friends"
+    pub shared_with: bool,
+    /// The sentence of the last event
+    pub flowed: usize,
     pub shift: Option<Val>,
     /// The sentence that said it
     pub shift_in: usize,

@@ -33,6 +33,10 @@ pub struct Reader<'a> {
     pub subject: Vec<usize>,
     /// Did the reading look at the day that a question names?
     pub heeded: std::cell::Cell<bool>,
+    /// The choice between before and after, made once in a clause
+    pub phase: Option<crate::order::Phase>,
+    /// The days that this clause names
+    pub days: Vec<String>,
 }
 fn covers(b: &Book, all: &Kind, one: &Kind) -> bool {
     b.is_a(&one.noun, &all.noun) && all.marks.iter().all(|m| one.marks.contains(m))
@@ -49,7 +53,7 @@ pub fn many_of(w: &str) -> String {
 }
 impl<'a> Reader<'a> {
     pub fn new(w: World, c: &'a Clause, tape: &'a [usize]) -> Self {
-        Reader { w, b: book(), c, tape, wide: vec![], beside: Beside::No, asked: false, subject: vec![], heeded: std::cell::Cell::new(false) }
+        Reader { w, b: book(), c, tape, wide: vec![], beside: Beside::No, asked: false, subject: vec![], heeded: std::cell::Cell::new(false), phase: None, days: vec![] }
     }
     pub fn pick(&mut self, n: usize) -> usize {
         if n < 2 { return 0 }
@@ -77,7 +81,9 @@ impl<'a> Reader<'a> {
     pub fn call(&self, e: usize) -> String {
         let x = &self.w.ents[e];
         if !x.name.is_empty() { return x.name.clone() }
-        let n = x.marks.iter().map(|m| m.as_str()).chain([if x.many { many_of(&x.noun) } else { x.noun.clone() }.as_str()]).collect::<Vec<_>>().join(" ");
+        let (after, before): (Vec<&String>, Vec<&String>) = x.marks.iter().partition(|m| m.contains(' '));
+        let n = if x.many { many_of(&x.noun) } else { x.noun.clone() };
+        let n = before.iter().map(|m| m.as_str()).chain([n.as_str()]).chain(after.iter().map(|m| m.as_str())).collect::<Vec<_>>().join(" ");
         match x.owner { Some(o) => format!("the {n} of {}", self.call(o)), None => format!("the {n}") }
     }
     pub fn calls(&self, v: &[usize]) -> String {
@@ -101,7 +107,7 @@ impl<'a> Reader<'a> {
     }
     /// The marks that tell one thing from another
     pub fn marks(&self, n: &Np) -> Vec<String> {
-        let mut m: Vec<String> = n.marks.iter().filter(|m| !(self.w.asking && self.w.down && ["full", "whole", "complete"].contains(&m.as_str())) && !self.b.sense(m, "adj").is_some_and(|s| s.has("plain"))).cloned().collect();
+        let mut m: Vec<String> = n.marks.iter().filter(|m| !(self.w.asking && self.w.down && ["full", "whole", "complete"].contains(&m.as_str())) && !self.b.sense(m, "adj").is_some_and(|s| s.has("plain") && !(self.w.aged && s.has("unaged")))).cloned().collect();
         for p in &n.post { if p.np.amt == Amt::No && p.np.size.is_none() && !p.np.noun.is_empty() && p.np.det != "each" { m.push(format!("{} {}", p.prep, p.np.noun)) } }
         if let Some((n, u)) = &n.size { m.push(format!("of {n} {}", u.name)) }
         m.sort();
@@ -239,7 +245,10 @@ impl<'a> Reader<'a> {
             None => None,
         };
         let noun = if n.noun == "one" || n.noun.is_empty() { self.w.kind.clone().map(|k| k.noun).or(self.w.ents.iter().rev().find(|e| !e.person).map(|e| e.noun.clone())).unwrap_or_default() } else { n.noun.clone() };
-        let marks = self.marks(n);
+        let person_like = self.b.person(&noun) || self.b.flag(&noun, "group");
+        let mut marks = self.marks(n);
+        // A bag of rice is no bag of flour
+        if let Some(o) = &n.of { if !person_like && !o.noun.is_empty() && o.amt == Amt::No && o.pron.is_empty() && o.name.is_empty() { marks.push(format!("of {}", many_or(self.b, &o.noun, o.many))) } }
         let many = n.many && n.det != "each";
         let fits: Vec<usize> = (0..self.w.ents.len()).filter(|i| {
             let e = &self.w.ents[*i];
@@ -269,7 +278,7 @@ impl<'a> Reader<'a> {
     }
     pub fn level(&self, l: usize, first: bool) -> Val {
         let l = &self.w.lines[l];
-        if first { l.lv[0].clone() } else { l.lv[l.lv.len() - 1].clone() }
+        if first { l.lv[0].clone() } else if self.c.tense == crate::grammar::Tense::Will { l.lv[l.lv.len() - 1].clone() } else { l.now().clone() }
     }
     /// The stocks a phrase can mean
     pub fn stocks(&self, who: Option<&[usize]>, k: &Kind, dims: Option<&Dims>) -> Vec<usize> {
@@ -294,7 +303,7 @@ impl<'a> Reader<'a> {
             _ => {
                 let v: Vec<Val> = all.iter().map(|i| self.level(*i, false)).collect();
                 let s = self.sum(&v)?;
-                self.w.lines.push(Line { key: Key::Stock { who, kind: k.clone() }, lv: vec![s], told: vec![true], changed: false, fresh: false, past: self.w.past, tags: vec![], clock: None });
+                self.w.lines.push(Line::new(Key::Stock { who, kind: k.clone() }, vec![s], true, self.w.past));
                 self.w.note(format!("{} are all together the {}", all.iter().map(|i| self.line_name(*i)).collect::<Vec<_>>().join(" and "), show(k, true)));
                 Ok(Some(self.w.lines.len() - 1))
             }
@@ -311,7 +320,7 @@ impl<'a> Reader<'a> {
         self.w.var(name, dims, dims.is_empty())
     }
     pub fn start(&mut self, who: Option<usize>, k: &Kind, dims: &Dims) -> usize {
-        self.w.lines.push(Line { key: Key::Stock { who, kind: k.clone() }, lv: vec![], told: vec![false], changed: false, fresh: false, past: self.w.past, tags: vec![], clock: None });
+        self.w.lines.push(Line::new(Key::Stock { who, kind: k.clone() }, vec![], false, self.w.past));
         let i = self.w.lines.len() - 1;
         let n = self.line_name(i);
         let v = self.unknown(&n, dims);
@@ -324,7 +333,7 @@ impl<'a> Reader<'a> {
         if let Some(i) = self.w.line(&key) { return Ok(i) }
         let dims = self.dims_of(what)?;
         let v = self.unknown(&format!("{what} of {}", self.call(of)), &dims);
-        self.w.lines.push(Line { key, lv: vec![v], told: vec![false], changed: false, fresh: false, past: self.w.past, tags: vec![], clock: None });
+        self.w.lines.push(Line::new(key, vec![v], false, self.w.past));
         Ok(self.w.lines.len() - 1)
     }
     pub fn dims_of(&self, what: &str) -> R<Dims> {
@@ -346,7 +355,7 @@ impl<'a> Reader<'a> {
         if !make { return Ok(None) }
         let d = crate::words::join(&dim("money"), dims, -1);
         let v = self.unknown(&format!("price of {} {}", if dims.is_empty() { "a" } else { "one measure of" }, show(k, false)), &d);
-        self.w.lines.push(Line { key: Key::Price { kind: k.clone(), dims: dims.clone() }, lv: vec![v], told: vec![false], changed: false, fresh: false, past: self.w.past, tags: vec![], clock: None });
+        self.w.lines.push(Line::new(Key::Price { kind: k.clone(), dims: dims.clone() }, vec![v], false, self.w.past));
         Ok(Some(self.w.lines.len() - 1))
     }
     /// The amount that "than Tom" and "as Tom" speak of
@@ -374,7 +383,7 @@ impl<'a> Reader<'a> {
                 self.sum(&v)
             }
             Beside::Flow(verb, event) => {
-                let all: Vec<Val> = self.w.flows.iter().filter(|f| f.verb == verb && !f.habit && (time.is_none() || f.tags.iter().any(|t| Some(t) == time.as_ref())) && (who.as_ref().is_none_or(|w| f.who == *w)))
+                let all: Vec<Val> = self.w.flows.iter().filter(|f| self.close(&f.verb, &verb) && !f.habit && (time.is_none() || f.tags.iter().any(|t| Some(t) == time.as_ref())) && (who.as_ref().is_none_or(|w| f.who == *w)))
                     .flat_map(|f| f.slots.iter().filter(|s| s.0 == "goods" && self.covers(k, &s.2) && s.1.dims == *dims).map(|s| s.1.clone())).collect();
                 if let (true, false, None, Some(w)) = (all.is_empty(), self.asked, &time, &who) {
                     // "half as many as Milan", and Milan's number comes later
@@ -406,6 +415,14 @@ impl<'a> Reader<'a> {
     pub fn set(&mut self, n: &Np) -> R<Q> {
         if let Some(q) = self.sum_of(n)? { return Ok(q) }
         if let Amt::Num(_) | Amt::Unit(..) = n.amt { if n.pron.is_empty() { return self.counted(n) } }
+        // "lost 6 and found them again": those that were lost
+        if ["them", "they", "these", "those"].contains(&n.pron.as_str()) && n.own.is_none() && matches!(self.beside, Beside::Flow(..)) {
+            let last = self.w.flows.last().filter(|f| !f.habit).and_then(|f| f.slots.iter().find(|s| s.0 == "goods" && self.w.kind.as_ref().is_some_and(|k| self.covers(k, &s.2))).cloned());
+            if let Some((_, v, kind)) = last {
+                let again = self.c.verb.ends_with(" back") || self.c.advs.iter().any(|a| self.says(a, "back") || self.says(a, "again"));
+                if again || self.w.flowed == self.w.now || self.stocks(None, &kind, None).is_empty() || self.pick(2) == 0 { return Ok(Q { v, kind }) }
+            }
+        }
         let k = if n.pron.is_empty() { self.kind(n)? } else if ["it", "them", "they", "this", "that", "these", "those"].contains(&n.pron.as_str()) { self.w.kind.clone().ok_or(Why::No("what this means was not said".into()))? } else { return no("a share needs something it is taken of") };
         let own = match &n.own { Some(o) => Some(self.owner(o)?), None => None };
         let all = self.stocks(own.as_deref(), &k, None);
@@ -572,10 +589,26 @@ impl<'a> Reader<'a> {
     }
     fn compared(&mut self, n: &Np, q: Q) -> R<Q> {
         if n.more == 0 { return Ok(q) }
-        if n.than.is_none() {
-            // "9 more marbles" are added; "7 more" and "7 fewer" alone can be a comparison
-            if n.more == 1 && self.beside != Beside::Attr(String::new()) { return Ok(q) }
-            if n.more == 1 { return no("more than what?") }
+        if n.than.is_none() && n.more == 1 {
+            if n.another || n.amt == Amt::Some || n.amt == Amt::Ask { return Ok(q) }
+            // "9 more marbles" are added to those that somebody has himself, or they are more than those of somebody else
+            let me = self.subject.clone();
+            match self.beside.clone() {
+                Beside::Stock => {
+                    let all = self.stocks(None, &q.kind, Some(&q.v.dims));
+                    let others = all.iter().any(|i| !matches!(&self.w.lines[*i].key, Key::Stock { who: Some(h), .. } if me.contains(h)));
+                    if !others { return no("more than what?") }
+                    if me.is_empty() && self.pick(2) == 0 { return Ok(q) }
+                }
+                Beside::Flow(verb, _) => {
+                    let old: Vec<(Vec<usize>, Vec<String>)> = self.w.flows.iter().filter(|f| !f.habit && self.close(&f.verb, &verb) && f.slots.iter().any(|s| s.0 == "goods" && self.covers(&q.kind, &s.2) && s.1.dims == q.v.dims)).map(|f| (f.who.clone(), f.tags.clone())).collect();
+                    let other = old.iter().any(|f| f.0 != me);
+                    let day = !self.days.is_empty() && old.iter().any(|f| self.days.iter().any(|d| !f.1.contains(d)));
+                    if old.is_empty() || !other && !day && !n.behind { return Ok(q) }
+                    if !(other && n.behind) && self.pick(2) == 0 { return Ok(q) }
+                }
+                _ => return no("more than what?"),
+            }
         }
         let v = self.parallel(n.than.as_deref(), &q.kind, &q.v.dims)?;
         Ok(Q { v: self.plus(&v, &q.v, n.more.into())?, kind: q.kind })

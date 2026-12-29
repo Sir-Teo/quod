@@ -103,7 +103,7 @@ fn text(w: &World, a: &Ask, r: &Rat) -> Option<String> {
     Some(match &a.form {
         Form::Percent => format!("{} percent", say::number(&(r * &int(100)))),
         Form::Fraction => r.to_string(),
-        Form::Clock => { if !r.is_int() { return None } say::clock(r.to_i64()?, true) }
+        Form::Clock => { if !r.is_int() { return None } if w.spans.iter().any(|s| !s.sure && !s.at.is_empty()) { say::hour(r.to_i64()?) } else { say::clock(r.to_i64()?, true) } }
         Form::Mean if a.val.dims.is_empty() && !a.noun.is_empty() => format!("{} {}", say::number(r), crate::refer::show(&Kind { noun: a.noun.clone(), marks: vec![] }, !r.is_one())),
         Form::Age => say::amount(r, &a.val.dims, None, ""),
         _ => {
@@ -153,6 +153,7 @@ pub fn judge(world: &World) -> Verdict {
         // Who needs 4.8 days has begun the fifth: which of the two is wanted is not said
         if a.unit.as_ref().is_some_and(|u| ["day", "week", "month"].contains(&u.name.as_str()) && !(&r / &u.size).is_int()) { return Verdict::Open("that ends in the middle of a day, and whether this day counts was not said".into()) }
         let Some(t) = text(&w, a, &r) else { return Verdict::Clash("this is no time of day".into()) };
+        if a.form == Form::Clock && w.spans.iter().any(|s| !s.sure && !s.at.is_empty()) { found.assumed.push("Morning or evening was not said; only the hour can be told.".into()) }
         found.text.push(t);
         found.values.push(r);
     }

@@ -33,6 +33,11 @@ pub struct Np {
     pub amt: Amt,
     /// 1: more, -1: fewer
     pub more: i8,
+    /// "than Tom has now"
+    pub now: bool,
+    /// "3 pens more": the word stands behind; "another 3"
+    pub behind: bool,
+    pub another: bool,
     /// The other 6, the rest
     pub other: bool,
     pub marks: Vec<String>,
@@ -95,6 +100,8 @@ pub struct Clause {
     pub link: String,
     /// ", half as many as Milan": it says more about the amount before
     pub same: bool,
+    /// It gives the reason: "because she bought 6"
+    pub cause: bool,
     /// The verb was left out and taken from the clause before
     pub short: bool,
     pub at: (usize, usize),
@@ -122,6 +129,20 @@ fn asks_np(n: &Np) -> bool {
 const AIMS: &str = "want need have like plan try start begin stop ask tell take be use go come get hope learn decide wait help manage seem";
 fn unnumbered(n: &Np) -> bool {
     n.amt == Amt::No && n.time.is_none() && n.size.is_none()
+}
+/// "Ben had 20 before he lost 6", "before Ben lost 6, he had 20": first the one, then what "before" speaks of
+fn order(v: &mut [Clause]) {
+    if v.iter().any(|c| c.wh != Wh::No) { return }
+    let n = v.len();
+    if n < 2 { return }
+    if v[n - 2].link == "before" && v[n - 1].link.is_empty() {
+        // The name can stand in the part that is told second
+        let name = |s: &Option<Np>| s.as_ref().is_some_and(|s| !s.name.is_empty());
+        if name(&v[n - 2].subj) && v[n - 1].subj.as_ref().is_some_and(|s| has("he she it they", &s.pron)) { v[n - 1].subj = v[n - 2].subj.clone() }
+        v.swap(n - 2, n - 1);
+    } else if v[n - 1].link != "before" { return }
+    v[n - 1].link.clear();
+    v[n - 1].advs.push("then".into());
 }
 impl<'a> Grammar<'a> {
     pub fn new(t: &'a [Token]) -> Self {
@@ -383,7 +404,7 @@ impl<'a> Grammar<'a> {
         // Another 5, another cup
         if self.w(i) == "another" {
             for (n, e) in self.core(i + 1).into_iter().chain(self.head(i + 1, "a")) {
-                if n.pron.is_empty() && n.name.is_empty() && (n.det.is_empty() || n.det == "a") { r.push((Np { more: 1, ..n }, e)) }
+                if n.pron.is_empty() && n.name.is_empty() && (n.det.is_empty() || n.det == "a") { r.push((Np { more: 1, another: true, ..n }, e)) }
             }
             return r;
         }
@@ -470,7 +491,7 @@ impl<'a> Grammar<'a> {
                 if n.is_one() == x.many && self.b.known_noun(&x.one) && x.one != self.w(e - 1) { continue }
                 let mut y = Np { marks: m, noun: x.one, many: x.many, known: x.known, ..b.clone() };
                 let mut e = e;
-                if b.more == 0 && self.is(e, "more less fewer") { y.more = if self.w(e) == "more" { 1 } else { -1 }; e += 1 }
+                if b.more == 0 && self.is(e, "more less fewer") { y.more = if self.w(e) == "more" { 1 } else { -1 }; y.behind = true; e += 1 }
                 // "One car in four"
                 if y.more == 0 && y.of.is_none() && self.w(e) == "in" && n.is_int() { if let Some(m) = self.num(e + 1).filter(|m| n < *m) { if self.nouns(e + 2).is_empty() && self.units(e + 2).is_empty() {
                     r.push((Np { amt: Amt::Part(&n / &m), of: Some(Box::new(Np { det: "the".into(), many: true, amt: Amt::No, ..y.clone() })), ..blank.clone() }, e + 2));
@@ -496,7 +517,11 @@ impl<'a> Grammar<'a> {
         let mut r = vec![];
         for (n, e) in self.owned(i + 1) {
             r.push((Some(Box::new(n.clone())), e));
-            if self.is(e, "does did do has had have is was are am") { r.push((Some(Box::new(n)), e + 1)) }
+            if self.is(e, "does did do has had have is was are am") {
+                r.push((Some(Box::new(n.clone())), e + 1));
+                // "as old as Eva is now": at that time, and not at the time of the sentence
+                if self.is(e, "is are am has have") && self.is(e + 1, "now today") { r.push((Some(Box::new(Np { now: true, ..n })), e + 2)) }
+            }
         }
         if self.is(i + 1, "on in yesterday") { for (p, e) in self.pp(i + 1) { r.push((Some(Box::new(Np { post: vec![p], known: true, ..Np::default() })), e)) } if self.w(i + 1) == "yesterday" { r.push((Some(Box::new(Np { noun: "yesterday".into(), ..Np::default() })), i + 2)) } }
         r
@@ -599,13 +624,13 @@ impl<'a> Grammar<'a> {
         if self.is(i, PREPS) {
             let p = self.w(i).to_string();
             let j = if self.is(i + 1, "of") && p == "out" { i + 2 } else { i + 1 };
-            for (n, e) in self.np(j) { r.push((Pp { prep: p.clone(), np: n }, e)) }
+            for (n, e) in self.np(j) { if has("i he she we they", &n.pron) { continue } r.push((Pp { prep: p.clone(), np: n }, e)) }
             if p == "between" || p == "of" || p == "from" || p == "in" || p == "with" || p == "for" { for (n, e) in self.many(j) { r.push((Pp { prep: p.clone(), np: n }, e)) } }
             if p == "in" || p == "into" { if self.w(i + 1) == "half" { r.push((Pp { prep: p, np: Np { amt: Amt::Num(int(2)), noun: "part".into(), known: true, ..Np::default() } }, i + 2)) } }
         }
         // "last winter", "that week", "this Monday"
         if self.is(i, "this that last next") {
-            for n in self.b.noun(self.w(i + 1)) { if !n.many && self.b.flag(&n.one, "when") { r.push((Pp { prep: "on".into(), np: Np { det: "the".into(), noun: n.one, known: true, ..Np::default() } }, i + 2)) } }
+            for n in self.b.noun(self.w(i + 1)) { if !n.many && self.b.flag(&n.one, "when") { r.push((Pp { prep: "on".into(), np: Np { det: "the".into(), noun: n.one, marks: if self.is(i, "last next") { vec![self.w(i).into()] } else { vec![] }, known: true, ..Np::default() } }, i + 2)) } }
         }
         // "by bike", "in hospital": a place or a way, without an article
         if self.is(i, "in on at by from to with for of about") && !has(CLOSED, self.w(i + 1)) {
@@ -839,7 +864,8 @@ impl<'a> Grammar<'a> {
             k += 1;
             if c.pps.len() + c.advs.len() > 2 { continue }
             let skip = |e: usize| if self.w(e) == "," { e + 1 } else { e };
-            for (a, e) in self.adv(j) { let mut d = c.clone(); d.advs.push(a); r.push((d, skip(e))) }
+            // "Before, he had 20", but not "before he lost 6"
+            for (a, e) in self.adv(j) { if a == "before" && self.w(e) != "," { continue } let mut d = c.clone(); d.advs.push(a); r.push((d, skip(e))) }
             for (p, e) in self.pp(j) { let mut d = c.clone(); d.pps.push(p); r.push((d, skip(e))) }
             // "To fix the path, we need"
             if k == 1 && self.w(j) == "to" { for (v, a) in self.main(j + 1, &[Form::Base], &Clause { at: (j, j), ..Clause::default() }) { for (v, e) in self.args(v, a, 4) { if (self.w(e) == "," || self.w(e) == "how") && !crate::clause::numbered(&v) && v.to.is_none() { let mut d = c.clone(); d.advs.push("to do something".into()); r.push((d, skip(e))) } } } }
@@ -947,19 +973,25 @@ impl<'a> Grammar<'a> {
             // Up to two words between clauses
             let mut j = i;
             while self.w(j) == "," || self.w(j) == ";" || self.is(j, "and but so then or because while") && j < i + 3 { j += 1 }
+            let cause = self.w(j.wrapping_sub(1)) == "because" && j > i;
             let mut link = String::new();
             if self.is(j, "if when after before") { link = self.w(j).into() }
             if j == i && link.is_empty() && self.w(i.wrapping_sub(1)) != "," && !(v.last().is_some_and(|c| !c.link.is_empty()) && self.is(i, "he she they i we")) { continue }
             for (c, e) in self.one(j, v.iter().rev().find(|c| c.link.is_empty()).or(v.last())) {
                 let mut v = v.clone();
+                let c = Clause { cause, ..c };
                 // A clause with "after" or "when" at the end comes before the one it belongs to
-                if !link.is_empty() && self.end(e) && v.last().is_some_and(|c| c.link.is_empty()) {
+                if !link.is_empty() && (link != "before" || v.iter().chain([&c]).any(|c| c.wh != Wh::No)) && self.end(e) && v.last().is_some_and(|c| c.link.is_empty()) {
                     let n = v.len() - 1;
                     let mut c = c;
                     // "How many wheels do they have if every car has four": four wheels
                     if let Some(q) = v[n].objs.iter().chain(&v[n].subj).find(|o| matches!(o.amt, Amt::Ask)) { for o in &mut c.objs { if o.noun.is_empty() && o.pron.is_empty() && o.of.is_none() && matches!(o.amt, Amt::Num(_)) { o.noun = q.noun.clone(); o.marks = q.marks.clone(); o.known = q.known } } }
+                    // "Ben had 20 after he lost 6": the name moves to the front
+                    let name = |s: &Option<Np>| s.as_ref().is_some_and(|s| !s.name.is_empty() && s.and.is_empty());
+                    if link != "if" && name(&v[n].subj) && c.subj.as_ref().is_some_and(|s| has("he she", &s.pron)) { c.subj = v[n].subj.clone() }
                     v.insert(n, c)
                 } else { v.push(c) }
+                order(&mut v);
                 open.push((v, e, String::new()));
             }
         }
@@ -1011,6 +1043,9 @@ impl<'a> Grammar<'a> {
                 for (s, e) in self.np(j) {
                     if l.subj.as_ref().is_some_and(|s| s.pron == "there") { continue }
                     if s.per != Per::No { continue }
+                    // "Ann buys 3 mugs and a plate for 4 euros": the plate buys nothing
+                    let person = |s: &Np| !s.name.is_empty() || !s.pron.is_empty() || self.b.person(&s.noun) || !s.and.is_empty();
+                    if l.subj.as_ref().is_some_and(person) && !person(&s) && l.verb != "be" && l.verb != "have" { continue }
                     for (x, e) in self.args(Clause { subj: Some(s.clone()), ..same.clone() }, e, 0) { let x = alike(x); if x.objs.len() + usize::from(x.adj.is_some()) == 1 || !l.pps.is_empty() && x.pps.len() == 1 { r.push((x, e)) } }
                 }
             }

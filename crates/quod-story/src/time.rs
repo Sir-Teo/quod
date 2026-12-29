@@ -173,6 +173,7 @@ impl Reader<'_> {
             return self.did(&[], &q, t);
         };
         self.beside = Beside::Flow(c.verb.clone(), "do".into());
+        self.days = t.tags.iter().filter(|x| self.b.flag(x, "when") || self.says(x, "when")).cloned().collect();
         // Several people together: only what they did can be added
         if s.pron == "they" || !s.and.is_empty() {
             let w = self.who(Some(&s))?;

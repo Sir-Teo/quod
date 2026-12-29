@@ -105,6 +105,7 @@ impl Reader<'_> {
         let Some(e) = events().get(&f.event) else { return no("this event is not known") };
         self.beside = Beside::Flow(c.verb.clone(), f.event.clone());
         let mut got: Vec<(String, Fill)> = vec![];
+        self.days = t.tags.iter().filter(|x| self.b.flag(x, "when") || self.says(x, "when")).cloned().collect();
         let mut asked = false;
         let mut times: Option<Val> = None;
         let mut per: Option<Rat> = t.per.clone();
@@ -125,6 +126,11 @@ impl Reader<'_> {
         // "gives 3 apples each to two friends"
         let mut to_all = None;
         if let (Some((_, to)), true) = (slots.iter().find(|s| s.0 == "to"), t.each || slots.iter().any(|s| s.0 == "goods" && s.1.per == Per::Each)) { if let (Amt::Num(x), true, true) = (&to.amt, !to.noun.is_empty() && to.of.is_none() && to.more == 0, c.wh == Wh::No) { to_all = Some(x.clone()); t.each = false } }
+        // "gives 4 friends 3 sweets": three to each, or three in all?
+        if f.event == "move" && to_all.is_none() && c.wh == Wh::No {
+            let some = slots.iter().any(|s| s.0 == "to" && matches!(&s.1.amt, Amt::Num(x) if !x.is_one()));
+            if some && !t.all && !t.joint { return no("whether each of them gets so many or all together is open") }
+        }
         for (name, n) in order {
             if let (Some(x), "to") = (&to_all, name.as_str()) { self.w.heard.push(x.clone()); times = Some(Val::num(x.clone())); continue }
             let Some((_, kind)) = e.slots.iter().find(|x| x.0 == *name) else { return no("this slot is not known") };
@@ -215,6 +221,8 @@ impl Reader<'_> {
         let amount = |s: &str| got.iter().find_map(|x| match &x.1 { Fill::Amount(q) if x.0 == s => Some(q.clone()), _ => None });
         let Some(mut goods) = amount("goods") else { return no(format!("what \"{}\" is about was not said", c.verb)) };
         let who = who_of("who").unwrap_or_default();
+        // "pays 20 euros and gets 8 back": that much less was paid
+        if ["gain", "earn"].contains(&f.event.as_str()) && goods.v.dims == dim("money") && c.advs.iter().any(|a| self.says(a, "back")) && self.w.flows.iter().any(|x| ["spend", "buy"].contains(&x.event.as_str())) { return no("what the money back is for was not understood") }
         if let (true, "use", Some(i)) = (asked, f.event.as_str(), pps.iter().position(|p| ["for", "on", "in"].contains(&p.prep.as_str()) && matches!(&p.np.amt, Amt::Unit(_, u) if u.dims == dim("len")))) {
             let d = self.qty(&pps.remove(i).np)?.v;
             self.silent(pps, t)?;
@@ -295,8 +303,9 @@ impl Reader<'_> {
             let q = Q { v: s.1, kind: s.2 };
             // Money is kept for those who are said to have some
             if g == "bill" && self.stocks(Some(&h), &q.kind, None).is_empty() { continue }
-            if let Some(i) = self.target(&h, &q, rule)? { self.change(i, &q.v, *up)? }
+            if let Some(i) = self.target(&h, &q, rule)? { self.change(i, &q.v, *up, t)? }
         }
+        self.w.flowed = self.w.now;
         self.w.flows.push(Flow { event: f.event.clone(), verb: c.verb.clone(), who, slots, tags: t.tags.clone(), habit: false, to: who_of("to").unwrap_or_default(), clock: self.w.clock });
         Ok(())
     }
@@ -430,7 +439,7 @@ impl Reader<'_> {
         self.equal(&q.v, &r)
     }
     /// Two verbs that the lists make one event, and that people use for the same thing
-    fn close(&self, a: &str, b: &str) -> bool {
+    pub fn close(&self, a: &str, b: &str) -> bool {
         a == b || self.b.sense(a, "alike").is_some_and(|s| s.has(b)) || self.b.sense(b, "alike").is_some_and(|s| s.has(a))
     }
     fn afford(&mut self, who: &[usize], q: &Q, price: Option<Q>, bill: Option<Q>) -> R<()> {

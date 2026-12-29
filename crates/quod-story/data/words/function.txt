@@ -1,6 +1,7 @@
 # Small words. adv: mid = can stand between the parts of a verb; what else it means for the reader:
 #   now, first (before everything), last (at the end), then, all (together), each, left, again, even (in equal parts), full, about (not exact), only
-already, just, also, only, really, actually | adv | mid
+already | adv | mid, done
+just, also, only, really, actually | adv | mid
 now | adv | mid, now
 currently, at the moment, today, nowadays, by now, at present | adv | now
 then, later, afterwards, after that, next, meanwhile, soon, finally | adv | mid, then
@@ -23,10 +24,13 @@ every week, each week, weekly, a week, per week | adv | per 10080
 every hour, each hour, hourly, an hour, per hour | adv | per 60
 every minute, each minute, a minute, per minute | adv | per 1
 on average | adv | mean
-yesterday, this morning, in the morning, in the afternoon, this afternoon, this week, this year, this month, this season, this summer, last week, last year, last month, last night, last summer, tomorrow, tonight, at lunchtime, at midday, at break, at breakfast, at lunch, at dinner, next week, next year, during the day, during the morning, during the night, all morning, the next day, on the way home, on the way, in the meantime, one day, every evening, in spring, in summer, in autumn, in winter, at christmas, at easter, that morning, that afternoon | adv | when
+yesterday, last week, last year, last month, last night, last summer, last winter, last weekend, the day before | adv | when, gone
+tomorrow, next week, next year, next month, next summer, the day after tomorrow | adv | when, ahead
+this morning, in the morning, in the afternoon, this afternoon, this week, this year, this month, this season, this summer, tonight, at lunchtime, at midday, at break, at breakfast, at lunch, at dinner, during the day, during the morning, during the night, all morning, the next day, on the way home, on the way, in the meantime, one day, every evening, in spring, in summer, in autumn, in winter, at christmas, at easter, that morning, that afternoon | adv | when
 once | adv | when
 mr, mrs, ms, miss, dr, aunt, uncle, team, class, shop, farmer, grandpa, grandma, professor, room, flat, table, store, coach, bus, town, auntie | title |
 # verbs that people use for the same thing
+stop, rest, pause, halt, stand still, take a break, break down, sleep, have a break | halt | yes
 give | alike | give away
 eat | alike | eat up
 use | alike | use up

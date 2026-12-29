@@ -9,14 +9,12 @@ use crate::world::*;
 use quod_num::Rat;
 
 impl Reader<'_> {
-    pub fn change(&mut self, l: usize, by: &Val, up: bool) -> R<()> {
-        let v = self.level(l, false);
-        let v = self.plus(&v, by, if up { 1 } else { -1 })?;
-        let x = &mut self.w.lines[l];
-        x.lv.push(v);
-        x.told.push(false);
-        x.changed = true;
-        Ok(())
+    pub fn change(&mut self, l: usize, by: &Val, up: bool, t: &When) -> R<()> {
+        let size = !matches!(self.w.lines[l].key, Key::Stock { .. });
+        let p = self.phase(l, t, size)?;
+        let past = self.c.tense == Tense::Past || self.c.perfect;
+        if !self.w.lines[l].told.contains(&true) { self.w.lines[l].past = past }
+        self.step(l, p, &t.tags, |r, v, back| r.plus(v, by, if up != back { 1 } else { -1 }))
     }
     pub fn have(&mut self, subj: Option<Np>, objs: Vec<Np>, pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
         self.beside = Beside::Stock;
@@ -53,6 +51,7 @@ impl Reader<'_> {
                 let (n, k) = (self.told_var("how many of them", &Val::num(n.clone()))?, self.told_var(&format!("{} for each of them", show(&x.kind, true)), &x.v)?);
                 return self.tell(&[], Q { v: n.mul(&k), kind: x.kind }, t, false);
             }
+            if each && t.left { return no("what each has left was not understood") }
             let q = match &s.of { Some(of) if s.noun.is_empty() => self.set_of(&Np { det: "the".into(), ..(**of).clone() })?, _ => self.qty(&Np { of: None, rel: vec![], det: if s.det == "every" { "each".into() } else { s.det.clone() }, ..s.clone() })? };
             self.silent(pps, t)?;
             let ask = asks(&o);
@@ -128,6 +127,14 @@ impl Reader<'_> {
         if ask && t.left {
             // What is left over from boxes and shares
             if let Some(i) = self.w.packs.iter().rposition(|p| self.covers(&q.kind, &p.of) && p.total.dims == d) {
+                let p = self.w.packs[i].clone();
+                // Something was eaten or sold after that
+                if self.w.flows[p.flows..].iter().any(|f| f.slots.iter().any(|s| self.covers(&q.kind, &s.2) || self.covers(&s.2, &q.kind))) { return no("what is left after that was not understood") }
+                if let Some(e) = p.with.filter(|_| !who.is_empty()) {
+                    if who != [e] { return no("whose are left was not understood") }
+                    self.w.note(format!("the question: how many {} {} has as one of those who share", show(&q.kind, true), self.call(e)));
+                    return self.equal(&q.v, &p.per);
+                }
                 self.w.packs[i].rest_asked = true;
                 let r = self.w.packs[i].rest.clone();
                 self.w.note(format!("the question: how many {} are left over", show(&q.kind, true)));
@@ -161,12 +168,15 @@ impl Reader<'_> {
             let place = one.map_or(String::new(), |w| self.w.ents[w].noun.clone());
             let placed = all.iter().any(|i| matches!(&self.w.lines[*i].key, Key::Stock { who: Some(h), .. } if !self.w.ents[*h].person) && !self.w.lines[*i].tags.contains(&place));
             if !named && !(one.is_some() && placed) {
-                let changed: Vec<usize> = all.iter().copied().filter(|i| self.w.lines[*i].changed).collect();
-                let all = if t.left && !changed.is_empty() { changed } else { all };
                 // Of a stock nobody told anything of, nothing can be said
                 let told: Vec<usize> = all.iter().copied().filter(|i| self.w.lines[*i].told.contains(&true)).collect();
                 let all = if t.left && !told.is_empty() { told } else { all };
-                line = match all.as_slice() { [] => None, [i] => Some(*i), _ if t.left || t.first => { let k = self.pick(all.len()); Some(all[k]) } _ => Some(self.sum_all(&all, &q.kind)?) };
+                line = match all.as_slice() { [] => None, [i] => Some(*i), _ => {
+                    // Red and blue ones on the same table are all counted; those of two owners can be meant one by one
+                    let owner = |i: &usize| match &self.w.lines[*i].key { Key::Stock { who, .. } => *who, _ => None };
+                    let k = if (t.left || t.first) && all.iter().any(|i| owner(i) != owner(&all[0])) { self.pick(all.len() + 1) } else { 0 };
+                    Some(if k > 0 { all[k - 1] } else { self.sum_all(&all, &q.kind)? })
+                } };
             }
             if line.is_none() && one.is_none_or(|w| !self.w.ents[w].person) {
                 // "Four ninths of them are pears. How many pears are there?"
@@ -188,6 +198,8 @@ impl Reader<'_> {
         let Some(i) = line else {
             let i = self.start(one, &q.kind, &d);
             self.w.lines[i].tags = t.tags.clone();
+            self.w.lines[i].stands = t.now || t.left;
+            self.w.lines[i].at = t.tags.iter().map(|x| (0, x.clone())).collect();
             self.w.lines[i].clock = self.w.clock;
             let v = self.level(i, false);
             self.w.lines[i].told[0] = true;
@@ -205,8 +217,17 @@ impl Reader<'_> {
         if ask {
             if t.first { let v = self.level(i, true); self.w.note(format!("the question: {name} at first")); return self.equal(&v, &q.v) }
             let going = t.dur.is_some();
-            let when = self.moment(i, t)?;
             if t.left && !changed && !going { return no("nothing was taken away, so \"left\" has no meaning here") }
+            if self.w.shift.is_some() { return no("which moment is asked was not understood") }
+            let (later, sooner) = (self.w.lines[i].later, self.w.lines[i].sooner);
+            if later > 0 || t.gone || t.ahead {
+                if going { return no("which moment is asked was not understood") }
+                let v = self.level_at(i, t)?;
+                self.w.note(format!("the question: {name}{}", if t.gone { " then" } else if self.c.tense == Tense::Will || t.ahead { " after that" } else { " now" }));
+                return self.equal(&q.v, &v);
+            }
+            if sooner > 0 && t.tags.iter().any(|x| self.b.flag(x, "when") || self.says(x, "when") || x.parse::<i64>().is_ok()) { return no("which moment is asked was not understood") }
+            let when = self.moment(i, t)?;
             // "How many did he have?" can be before or after what happened
             let early = past && moves > 1 && !t.now && !t.left;
             let first = if let Some(f) = when { f } else { early } && if when.is_some() { true } else if !before || self.w.told_now { true } else { self.pick(2) == 1 };
@@ -215,9 +236,18 @@ impl Reader<'_> {
             self.w.note(format!("the question: {name}{}", if first { " at first" } else if changed { " at the end" } else { "" }));
             return self.equal(&q.v, &v);
         }
-        if t.dur.is_some() { return no("a time has no place here") }
+        if t.dur.is_some() || self.w.shift.is_some() { return no("a time has no place here") }
         self.w.kind = Some(q.kind.clone());
-        if t.first || past && !before && !t.then && !t.now && changed {
+        if self.w.lines[i].later > 0 { return no("whether this holds before or after what is to come is open") }
+        // "Kim gives Tom 4 pens. She has 9 pens": before that or after it?
+        let marked = t.first || t.then || t.now || t.left;
+        if changed && !marked && !self.w.lines[i].told.contains(&true) && (self.w.lines[i].past == past) && self.pick(2) == 1 {
+            let v = self.level(i, true);
+            self.w.note(format!("{name} before that: {}", self.number(&q.v)));
+            self.w.lines[i].told[0] = true;
+            return self.equal(&v, &q.v);
+        }
+        if t.first || past && !before && !t.then && !t.now && !t.left && changed {
             let v = self.level(i, true);
             self.w.note(format!("{name} at first: {}", self.number(&q.v)));
             self.w.lines[i].told[0] = true;
@@ -225,6 +255,7 @@ impl Reader<'_> {
         }
         self.w.told_now |= !past && before;
         self.w.lines[i].past = past;
+        self.w.lines[i].stands = t.now || t.left;
         self.w.note(format!("{name} then: {}", self.number(&q.v)));
         if last_told && (before != past || t.now || t.then) {
             // Something happened in between that was not told
@@ -265,9 +296,16 @@ impl Reader<'_> {
     fn sum_all(&mut self, all: &[usize], k: &Kind) -> R<usize> {
         let v: Vec<Val> = all.iter().map(|i| self.level(*i, false)).collect();
         let s = self.sum(&v)?;
+        if all.iter().any(|i| self.w.lines[*i].later > 0) { return no("which moment is asked was not understood") }
         self.w.note(format!("{} are all together the {}", all.iter().map(|i| self.line_name(*i)).collect::<Vec<_>>().join(" and "), show(k, true)));
         let changed = all.iter().any(|i| self.w.lines[*i].changed);
-        self.w.lines.push(Line { key: Key::Stock { who: None, kind: k.clone() }, lv: vec![s], told: vec![true], changed, fresh: false, past: self.w.past, tags: vec![], clock: None });
+        let mut l = Line { changed, ..Line::new(Key::Stock { who: None, kind: k.clone() }, vec![s], true, self.w.past) };
+        if changed {
+            let v: Vec<Val> = all.iter().map(|i| self.level(*i, true)).collect();
+            l.lv.insert(0, self.sum(&v)?);
+            l.told.insert(0, false);
+        }
+        self.w.lines.push(l);
         Ok(self.w.lines.len() - 1)
     }
     /// "uses 4 kg each day": what is left after some days
@@ -313,7 +351,7 @@ impl Reader<'_> {
             let Key::Stock { kind, who: h } = &l.key else { continue };
             if !l.lv[0].dims.is_empty() || kind == k || only.is_empty() && who.is_some() && h.is_some() && who != *h { continue }
             let Some(r) = self.rate_of(k, kind, d) else { return Ok(None) };
-            let x = r.mul(&l.lv[l.lv.len() - 1]);
+            let x = r.mul(l.now());
             self.w.eqs_known(format!("A {} has {} {}.", show(kind, false), self.number(&r), show(k, true)));
             s = Some(match s { Some(s) => self.plus(&s, &x, 1)?, None => x });
         }
@@ -435,6 +473,8 @@ impl Reader<'_> {
         if let Some(r) = self.rate_of(a, b, d) { return Ok(Some(r)) }
         let all = self.stocks(None, a, Some(d));
         let ([i], Some(n)) = (all.as_slice(), self.count(b)) else { return Ok(None) };
+        // Four bags and 36 cookies of the same person: that they are in the bags was not said
+        if let Key::Stock { who: Some(h), .. } = &self.w.lines[*i].key { if self.w.ents[*h].person { return open(format!("whether the {} are in the {} was not said", show(a, true), show(b, true))) } }
         let total = self.level(*i, false);
         let v = self.unknown(&format!("{} in one {}", show(a, true), show(b, false)), d);
         self.assume(&v.mul(&n), &total, "There are equally many in each.")?;
@@ -556,6 +596,7 @@ impl Reader<'_> {
             self.ask(all.remove(0), None, Form::Number, &noun);
             return Ok(());
         }
+        if not && (s.other || !self.w.parts.is_empty()) { return no("what \"not\" changes beside the other parts was not understood") }
         // The set they are part of
         let the = |k: Kind| Np { det: "the".into(), noun: k.noun, marks: k.marks, many: true, known: true, ..Np::default() };
         let (set, val) = match (&s.amt, &s.of) {
@@ -787,7 +828,7 @@ impl Reader<'_> {
         if e.is_empty() || e.len() > 1 && !t.joint { return no("whether that is each or all together is open") }
         let lines: Vec<usize> = e.iter().map(|x| self.attr(*x, what)).collect::<R<_>>()?;
         let mut v = vec![];
-        for i in &lines { let x = self.level(*i, t.first); v.push(match &shift { Some(y) => self.plus(&x, y, 1)?, None => x }) }
+        for i in &lines { let x = if asks(o) && what != "age" { self.level_at(*i, t)? } else { self.level(*i, t.first) }; v.push(match &shift { Some(y) => self.plus(&x, y, 1)?, None => x }) }
         let s = self.sum(&v)?;
         let names = format!("{} of {}", word_for(what), self.calls(e));
         if asks(o) {
@@ -808,7 +849,10 @@ impl Reader<'_> {
         let past = self.c.tense == Tense::Past;
         if let [i] = lines.as_slice() {
             let l = &mut self.w.lines[*i];
-            if what != "age" && *l.told.last().unwrap() && l.past && !past { l.lv.push(q.v); l.told.push(true); l.changed = true; l.past = false; return Ok(()) }
+            if what != "age" { if l.later > 0 || t.gone && !past || t.ahead { return no("when this was so was not understood") } l.stands = t.now || t.left }
+            let n = l.lv.len() - 1;
+            l.at.extend(t.tags.iter().map(|x| (n, x.clone())));
+            if what != "age" && *l.told.last().unwrap() && l.past && !past { l.lv.push(q.v); l.told.push(true); l.at.retain(|x| x.0 < n || x.0 == n && !t.tags.contains(&x.1)); l.at.extend(t.tags.iter().map(|x| (n + 1, x.clone()))); l.changed = true; l.past = false; return Ok(()) }
             *l.told.last_mut().unwrap() = true;
             l.past = past;
         }
@@ -840,6 +884,7 @@ impl Reader<'_> {
             return if a.deg == Deg::Plain { self.lasts_verb(Some(s), Some(by), pps, t) } else { no("which lasts longer was not understood") };
         }
         let other = a.than.as_deref().cloned().or_else(|| Self::take(pps, "than"));
+        if t.now && self.w.shift.is_some() { return no("two times in one sentence were not understood") }
         if what == "price" { self.silent(pps, t)?; return self.price_compared(&s, a, other, less) }
         let e = self.who(Some(&s))?;
         self.silent(pps, t)?;
@@ -856,7 +901,7 @@ impl Reader<'_> {
         if let Some(y) = self.w.shift.clone() {
             if what != "age" { return no("another time was not understood here") }
             mine = self.plus(&mine, &y, 1)?;
-            theirs.0 = self.plus(&theirs.0, &y, 1)?;
+            if !other.as_ref().is_some_and(|o| o.now) { theirs.0 = self.plus(&theirs.0, &y, 1)?; }
         } else if what == "age" && c.tense != Tense::Now { return no("at which time was not said") }
         let theirs = theirs.0.times(&theirs.1);
         let sign = if less { -1 } else { 1 };

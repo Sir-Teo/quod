@@ -10,6 +10,7 @@ mod grammar;
 mod judge;
 mod lex;
 mod mean;
+mod order;
 mod refer;
 mod say;
 mod solve;
@@ -90,7 +91,9 @@ pub fn read(text: &str) -> Outcome {
     if !is_story(text) { return Outcome::NotStory }
     let all = lex::sentences(text);
     let texts: Vec<String> = all.iter().map(|s| s.text.clone()).collect();
-    let mut worlds = vec![World::default()];
+    let b = words::book();
+    let aged = all.iter().flat_map(|s| &s.toks).any(|t| b.sense(&t.w, "adj").is_some_and(|s| s.has("aged")));
+    let mut worlds = vec![World { aged, ..World::default() }];
     let long = |w: &World| Outcome::NotRead { sentence: text.into(), why: "this story has more readings than can be compared here".into(), before: reading(w, &texts, None) };
     if all.iter().map(|s| s.toks.len()).sum::<usize>() > 150 { return long(&worlds[0]) }
     let mut half: Vec<(Vec<(usize, usize)>, String)> = vec![];

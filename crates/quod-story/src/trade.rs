@@ -2,6 +2,7 @@
 use crate::clause::*;
 use crate::grammar::*;
 use crate::lex::int;
+use crate::order::Phase;
 use crate::refer::*;
 use crate::solve::Whole;
 use crate::words::{dim, Dims};
@@ -337,7 +338,7 @@ impl Reader<'_> {
         }
         self.w.kind = Some(coin.clone());
         self.w.note(format!("{} pays {}", self.calls(&w), self.number(&q.v)));
-        if let [x] = w.as_slice() { if let Some(i) = self.stock(Some(*x), &coin, &dim("money"))? { self.change(i, &v, false)? } }
+        if let [x] = w.as_slice() { if let Some(i) = self.stock(Some(*x), &coin, &dim("money"))? { self.change(i, &v, false, t)? } }
         self.w.flows.push(Flow { event: "spend".into(), verb: "pay".into(), who: w, slots: vec![("goods".into(), v, coin)], tags: t.tags.clone(), habit: false, to: vec![], clock: None });
         Ok(())
     }
@@ -375,7 +376,7 @@ impl Reader<'_> {
         let rest = self.w.var(&format!("{n} left over"), &a.v.dims, a.v.dims.is_empty());
         let sum = self.plus(&per.mul(&b.v), &rest, 1)?;
         if !self.w.equal(&a.v, &sum, From::Rule) { return no("these do not measure the same") }
-        self.w.packs.push(Pack { of: a.kind, into: b.kind, total: a.v, count: b.v, per, rest, count_known, per_known, up: false, rest_asked: false });
+        self.w.packs.push(Pack { of: a.kind, into: b.kind, total: a.v, count: b.v, per, rest, count_known, per_known, up: false, rest_asked: false, with: None, flows: self.w.flows.len() });
         Ok(self.w.packs.len() - 1)
     }
     /// How many boxes: from what goes into one and how much there is
@@ -391,7 +392,7 @@ impl Reader<'_> {
                     let of = if r.of.noun.is_empty() { any } else { r.of.clone() };
                     let full = |i: &usize| matches!(&self.w.lines[*i].key, Key::Stock { who: Some(h), .. } if self.w.ents[*h].noun == r.per.noun);
                     let mut all: Vec<Val> = self.stocks(None, &of, Some(&r.val.dims)).iter().filter(|i| !full(i)).map(|i| self.level(*i, false)).collect();
-                    if of.noun.is_empty() { all.extend(self.w.lines.iter().filter(|l| matches!(l.key, Key::Stock { .. }) && l.lv[0].dims == r.val.dims).map(|l| l.lv[l.lv.len() - 1].clone())) }
+                    if of.noun.is_empty() { all.extend(self.w.lines.iter().filter(|l| matches!(l.key, Key::Stock { .. }) && l.lv[0].dims == r.val.dims).map(|l| l.now().clone())) }
                     all.extend(self.w.wants.iter().filter(|w| (self.covers(&r.of, &w.1) || r.of.noun.is_empty()) && w.2.dims == r.val.dims).map(|w| w.2.clone()));
                     all.dedup();
                     // A full box is no stock that boxes are made from
@@ -407,7 +408,7 @@ impl Reader<'_> {
         if up || self.w.up && !self.w.down {
             self.w.wholes.push(Whole { q: count.p.vars()[0], a: v.p.clone(), b: r.val.p.clone(), up: true });
             let rest = self.plus(&r.val.mul(&count), &v, -1)?;
-            self.w.packs.push(Pack { of: r.of, into: r.per, total: v, count: count.clone(), per: r.val, rest, count_known: true, per_known: true, up: true, rest_asked: false });
+            self.w.packs.push(Pack { of: r.of, into: r.per, total: v, count: count.clone(), per: r.val, rest, count_known: true, per_known: true, up: true, rest_asked: false, with: None, flows: self.w.flows.len() });
         } else {
             let p = self.pack(Q { v, kind: r.of }, Q { v: count.clone(), kind: r.per }, Some(r.val))?;
             self.w.packs[p].count_known = false;
@@ -578,8 +579,16 @@ impl Reader<'_> {
         self.silent(pps, t)?;
         self.w.note(format!("{} in equal parts for {}", self.much(&a.v, &a.kind), self.much(&b.v, &b.kind)));
         self.w.kind = Some(a.kind.clone());
-        let n = self.told_var(&show(&b.kind, true), &b.v)?;
-        self.pack(a, Q { v: n, kind: b.kind }, None)?;
+        let mut n = self.told_var(&show(&b.kind, true), &b.v)?;
+        // Who shares with three friends equally gets a part too
+        let with = std::mem::take(&mut self.w.shared_with) && w.is_some();
+        let with = if !with { None } else if self.subject.len() != 1 { return no("among how many was not said") } else if t.even || self.pick(2) == 0 { Some(self.subject[0]) } else { None };
+        if let Some(e) = with {
+            n = self.plus(&n, &Val::num(int(1)), 1)?;
+            self.w.note(format!("{} gets a part too", self.call(e)));
+        }
+        let p = self.pack(a, Q { v: n, kind: b.kind }, None)?;
+        self.w.packs[p].with = with;
         if !t.even { self.w.eqs.last_mut().unwrap().from = From::Assumed("Everybody gets the same.".into()) }
         Ok(())
     }
@@ -615,7 +624,7 @@ impl Reader<'_> {
                 let i = match self.stock(Some(e), &a.kind, &a.v.dims)? { Some(i) => i, None => self.start(Some(e), &a.kind, &a.v.dims) };
                 self.w.kind = Some(a.kind.clone());
                 self.w.note(format!("{} come to {}", self.much(&a.v, &a.kind), self.call(e)));
-                return self.change(i, &a.v, true);
+                return self.change(i, &a.v, true, t);
             }
             _ => return no("into how many was not said"),
         };
@@ -702,6 +711,7 @@ impl Reader<'_> {
         let kb = self.kind(&Np { of: None, size: None, ..b.clone() })?;
         if let (Amt::Num(x), None) = (&b.amt, size(&b)) {
             let n = Q { v: Val::num(x.clone()), kind: kb.clone() };
+            if b.marks.iter().chain(b.of.iter().flat_map(|o| &o.marks)).any(|m| self.b.sense(m, "adj").is_some_and(|s| s.has("uneven"))) { return open("the pieces are not equally long") }
             if b.of.as_ref().is_some_and(|o| !["length", "size"].contains(&o.noun.as_str()) || o.amt != Amt::No) { return no("into what it is cut was not understood") }
             match total {
                 Ok(total) => {
@@ -744,7 +754,7 @@ impl Reader<'_> {
         let i = match from { Some(f) => { let e = self.thing(&f)?; self.attr(e, "length")? } None => { let all = self.lengths(); let [i] = all.as_slice() else { return open("from what it is cut was not said") }; *i } };
         self.w.note(format!("{} is cut off", self.number(&q.v)));
         let v = self.told_var("what is cut off", &q.v)?;
-        self.change(i, &v, false)
+        self.change(i, &v, false, t)
     }
     /// Something rises or falls by an amount or a share, or to a value
     #[allow(clippy::too_many_arguments)]
@@ -795,24 +805,26 @@ impl Reader<'_> {
         let now = self.level(i, false);
         let name = self.line_name(i);
         let sign = if up { 1 } else { -1 };
-        let next = match &by {
+        // How the value after follows from the one before
+        let turn = match &by {
             Some(b) if b.per != Per::No || b.more != 0 || asks(b) => return no("by how much was not understood"),
             Some(b) => Some(match &b.amt {
-                Amt::Part(r) => { if b.of.is_some() { return no("a share of what?") } now.times(&(&int(1) + &(r * &int(sign)))) }
-                _ => { let q = self.qty(b)?; self.plus(&now, &q.v, sign)? }
+                Amt::Part(r) => { if b.of.is_some() { return no("a share of what?") } (&int(1) + &(r * &int(sign)), None) }
+                _ => (int(1), Some(self.qty(b)?.v)),
             }),
             None => None,
         };
         let end = match &to { Some(x) => Some(self.qty(x)?.v), None => None };
-        self.w.note(format!("the {name} {}{}", if up { "rises" } else { "falls" }, match (&by, &end) { (Some(b), _) => match &b.amt { Amt::Part(r) => format!(" by {} percent of what it was", r * &int(100)), _ => String::new() }, _ => String::new() }));
-        let v = self.unknown(&format!("{name}, then"), &now.dims);
-        if let Some(n) = next { self.equal(&v, &n)? }
-        if let Some(n) = end { self.equal(&v, &n)? }
-        let l = &mut self.w.lines[i];
-        l.lv.push(v);
-        l.told.push(false);
-        l.changed = true;
-        l.past = self.w.past;
+        let p = self.phase(i, t, true)?;
+        self.w.note(format!("the {name} {}{}{}", if p == Phase::Before { "before that " } else { "" }, if up { "rises" } else { "falls" }, match (&by, &end) { (Some(b), _) => match &b.amt { Amt::Part(r) => format!(" by {} percent of what it was", r * &int(100)), _ => String::new() }, _ => String::new() }));
+        let v = self.unknown(&format!("{name}, {}", if p == Phase::Before { "earlier" } else { "then" }), &now.dims);
+        self.step(i, p, &t.tags, |r, old, back| {
+            let (a, b) = if back { (&v, old) } else { (old, &v) };
+            if let Some((times, more)) = &turn { let x = a.times(times); let x = match more { Some(m) => r.plus(&x, m, sign)?, None => x }; r.equal(b, &x)? }
+            if let Some(n) = &end { r.equal(b, n)? }
+            Ok(v)
+        })?;
+        if p == Phase::After { self.w.lines[i].past = self.w.past }
         Ok(())
     }
 }

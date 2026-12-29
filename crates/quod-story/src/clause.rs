@@ -20,6 +20,9 @@ pub struct When {
     pub even: bool,
     pub full: bool,
     pub mean: bool,
+    /// Before the story is told, or after it: yesterday, tomorrow
+    pub gone: bool,
+    pub ahead: bool,
     /// Once in so many minutes
     pub per: Option<Rat>,
     pub dur: Option<Val>,
@@ -111,6 +114,8 @@ impl Reader<'_> {
             t.even |= self.says(a, "even");
             t.full |= self.says(a, "full");
             t.mean |= self.says(a, "mean");
+            t.gone |= self.says(a, "gone");
+            t.ahead |= self.says(a, "ahead");
             if self.says(a, "when") { t.tags.push(a.clone()) }
             if let Some(p) = self.b.sense(a, "adv").and_then(|s| s.get("per").map(String::from)) { t.per = Rat::parse(&p) }
         }
@@ -134,11 +139,11 @@ impl Reader<'_> {
             if let Some((mut v, ask)) = measured {
                 if ask { v = self.qty(n)?.v; t.ask_dur = true }
                 match p.prep.as_str() {
-                    "ago" | "earlier" => { self.w.shift = Some(v.times(&int(-1))); continue }
+                    "ago" | "earlier" => { self.w.shift = Some(v.times(&int(-1))); t.gone = true; continue }
                     "later" => { self.w.shift = Some(v); continue }
                     "in" | "for" | "after" | "over" | "within" | "during" | "per" => {
                         if t.dur.is_some() { return no("two durations") }
-                        if v.dims == dim("year") && ["in", "after"].contains(&p.prep.as_str()) { self.w.shift = Some(v) } else { t.dur = Some(v) }
+                        if v.dims == dim("year") && ["in", "after"].contains(&p.prep.as_str()) { t.ahead |= p.prep == "in" && !ask; self.w.shift = Some(v) } else { t.dur = Some(v) }
                         continue
                     }
                     _ => {}
@@ -150,7 +155,9 @@ impl Reader<'_> {
                 t.dur = Some(Val::of(int(y - x), dim("time")));
                 continue;
             } }
-            if self.b.flag(&n.noun, "when") && n.amt == Amt::No && n.of.is_none() { if let Some(k) = n.nth { if self.w.asking { return no(format!("which {} this is was not understood", n.noun)) } t.tags.push(format!("number {k}")) } t.tags.push(n.noun.clone()); t.tags.extend(n.marks.iter().cloned()); continue }
+            if self.b.flag(&n.noun, "when") && n.amt == Amt::No && n.of.is_none() { if let Some(k) = n.nth { if self.w.asking { return no(format!("which {} this is was not understood", n.noun)) } t.tags.push(format!("number {k}")) } t.gone |= n.marks.iter().any(|m| m == "last"); t.ahead |= n.marks.iter().any(|m| m == "next"); t.tags.push(n.noun.clone()); t.tags.extend(n.marks.iter().cloned()); continue }
+            // "Before that he had 20"
+            if p.prep == "before" && ["that", "this"].contains(&n.pron.as_str()) && !number_in(n) { t.first = true; continue }
             rest.push(p);
         }
         *pps = rest;
@@ -349,6 +356,8 @@ impl Reader<'_> {
     }
     /// So many of `of` for each of `per`
     pub fn rate(&mut self, of: Kind, per: Kind, v: Val) -> R<()> {
+        // Each of four brothers has the same two sisters
+        if self.b.flag(&of.noun, "kin") && self.b.person(&per.noun) { return no("whether these are the same ones for all is open") }
         if let Some(r) = self.w.rates.iter().find(|r| r.of == of && r.per == per && r.val.dims == v.dims).cloned() { return self.equal(&r.val, &v) }
         self.w.note(format!("in or with one {}: {}", show(&per, false), self.much(&v, &of)));
         // The number becomes a quantity of its own, so that the page can say where it was used
@@ -371,6 +380,8 @@ impl Reader<'_> {
     }
     fn verb(&mut self, f: &Frame, pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
         let c = self.c;
+        // A machine that stands still for an hour makes nothing in that hour
+        if self.b.sense(&c.verb, "halt").is_some() && (t.dur.is_some() || c.objs.iter().chain(pps.iter().map(|p| &p.np)).any(number_in)) && self.w.flows.iter().any(|f| f.habit) { return no("how the time without work counts was not understood") }
         if let [o] = c.objs.as_slice() { if o.and.len() > 1 {
             let s = c.subj.clone();
             if !c.passive { let n = pps.len(); self.who(s.as_ref())?; if self.rows(o, pps, t)? { return Ok(()) } if pps.len() < n { self.subject.clear() } }
@@ -378,6 +389,25 @@ impl Reader<'_> {
         // "a magazine for 2.40 euros and a drink for 1.25 euros": one after the other
         if let Some((i, o)) = c.objs.iter().enumerate().find(|(_, o)| o.and.len() > 1).filter(|_| crate::events::events().contains_key(&f.event) && !["share", "pack", "need", "pay", "cost", "part", "note", "hold", "cut"].contains(&f.event.as_str())) {
             let all = o.and.clone();
+            let mut all = all;
+            if f.event == "buy" || f.event == "sell" {
+                // "3 mugs and a plate for 4 euros each": every mug and the plate; behind "2 plates" it can be meant for these alone
+                let n = all.len() - 1;
+                let price = |p: &Pp| matches!(&p.np.amt, Amt::Unit(_, u) if u.dims == dim("money")) && (p.prep == "for" || p.prep == "at");
+                let i = all[n].post.iter().position(price);
+                let one = i.map(|i| all[n].post.remove(i)).or_else(|| pps.iter().position(price).map(|i| pps.remove(i)));
+                if let Some(mut p) = one {
+                    let each = p.np.per == Per::Each || t.each;
+                    let own = all[..n].iter().any(|x| x.post.iter().any(price));
+                    if own { all[n].post.push(p) }
+                    else if each {
+                        if all[n].det != "a" && all[n].amt != Amt::Num(int(1)) { return no("whether this price is for each of them is open") }
+                        t.each = false;
+                        p.np.per = Per::Each;
+                        for x in &mut all { x.post.push(p.clone()) }
+                    } else { return no("whether this price is for all of them is open") }
+                }
+            }
             if c.wh != Wh::No || t.each || pps.iter().any(|p| number_in(&p.np)) { return no("whether that is for each of them is open") }
             let row = all.iter().all(|x| x.noun == all[0].noun && x.marks == all[0].marks);
             for (k, x) in all.into_iter().enumerate() {
@@ -427,6 +457,7 @@ impl Reader<'_> {
                 pps.extend(money);
             }
         }
+        let with = f.event == "share" && pps.iter().any(|p| p.prep == "with");
         let mut slots: Slots = vec![];
         let (mut oo, mut io) = (None, None);
         // "What will the flat cost us"
@@ -470,7 +501,8 @@ impl Reader<'_> {
         if c.wh == Wh::When && !["start", "end"].contains(&f.event.as_str()) { return no("when this happens was not understood") }
         if c.wh == Wh::Which { return no("which one is asked was not understood") }
         match f.event.as_str() {
-            "have" => { let o = get("goods").into_iter().collect(); self.have(get("who"), o, pps, t) }
+            // What somebody keeps is there after all that was given away
+            "have" => { t.left |= c.verb == "keep" && c.wh == Wh::No; let o = get("goods").into_iter().collect(); self.have(get("who"), o, pps, t) }
             // "The class started with 27 pupils", "he ended up with 12"
             "begin" | "finally" => { if t.first || t.left { return no("when that was is open") } if f.event == "begin" { t.first = true } else { t.now = true } let o = get("goods").into_iter().collect(); self.have(get("who"), o, pps, t) }
             "stay" | "place" => {
@@ -514,7 +546,7 @@ impl Reader<'_> {
             "weigh" => {
                 let Some(o) = get("amount") else { return no("the weight was not said") };
                 // "weighs three times as much", "weighs 3 kg more"
-                if let (true, Some(_)) = (matches!(o.amt, Amt::Times(_)) || o.more != 0 && matches!(o.amt, Amt::Unit(..)), &c.subj) {
+                if let (true, Some(_)) = (matches!(o.amt, Amt::Times(_)) || o.more != 0 && (asks(&o) || matches!(o.amt, Amt::Unit(..))), &c.subj) {
                     if o.per != Per::No || o.of.is_some() { return no("how much it weighs was not understood") }
                     let a = Adj { word: "heavy".into(), deg: if o.more != 0 { Deg::More } else { Deg::As }, by: if o.more != 0 { o.amt.clone() } else { Amt::No }, times: if let Amt::Times(r) = &o.amt { Some(r * &int(1)) } else { None }, than: o.than.clone(), ..Adj::default() };
                     if o.more < 0 { return no("how much less it weighs was not understood") }
@@ -523,8 +555,11 @@ impl Reader<'_> {
                 // "Six bags weigh 150 kg. How much do 10 bags weigh?": all bags weigh the same
                 if let Some((n, x)) = get("what").and_then(|n| if let Amt::Num(x) = n.amt.clone() { Some((n, x)) } else { None }).filter(|(n, _)| !n.noun.is_empty() && !self.b.person(&n.noun) && !t.each && n.more == 0) {
                     if !t.plain() || !(asks(&o) || matches!(o.amt, Amt::Unit(..)) && o.more == 0) || c.not { return no("how much they weigh was not understood") }
-                    let k = self.kind(&Np { amt: Amt::No, of: None, ..n.clone() })?;
-                    let same: Vec<usize> = (0..self.w.ents.len()).filter(|i| self.w.ents[*i].noun == k.noun).collect();
+                    let k = self.kind(&Np { amt: Amt::No, ..n.clone() })?;
+                    // A bag of rice tells nothing about bags of flour, nor a small box about big ones
+                    let all: Vec<usize> = (0..self.w.ents.len()).filter(|i| self.w.ents[*i].noun == k.noun).collect();
+                    let same: Vec<usize> = all.iter().copied().filter(|i| self.w.ents[*i].marks == k.marks).collect();
+                    let same = if same.is_empty() { all.into_iter().filter(|i| k.marks.iter().all(|m| self.w.ents[*i].marks.contains(m))).collect() } else { same };
                     let e = match same.as_slice() { [] if asks(&o) => return open("what one of them weighs was not said"), [] => self.sort(&k), [e] => *e, _ => return no("which of them weigh so much is open") };
                     self.w.heard.push(x.clone());
                     let i = self.attr(e, "weight")?;
@@ -579,7 +614,7 @@ impl Reader<'_> {
                 }
                     _ => no("what came back was not understood") }
             }
-            "share" => self.share(get("who"), get("goods"), get("among"), pps, t),
+            "share" => { self.w.shared_with = with; self.share(get("who"), get("goods"), get("among"), pps, t) }
             "pack" => self.packed(get("who"), get("goods"), get("into"), pps, t),
             "fill" => self.fill(get("who"), get("boxes"), get("goods"), pps, t),
             "sold" => self.sold(get("goods"), get("packs"), pps, t),

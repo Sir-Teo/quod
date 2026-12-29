@@ -118,7 +118,7 @@ impl Reader<'_> {
     fn base(&mut self) -> R<Val> {
         if let Some(b) = self.w.bill.clone() { return Ok(b) }
         let mut v: Vec<Val> = self.prices().iter().map(|i| self.level(*i, false)).collect();
-        for l in &self.w.lines { if let Key::Stock { kind, .. } = &l.key { if kind.noun == "money" { v.push(l.lv[l.lv.len() - 1].clone()) } } }
+        for l in &self.w.lines { if let Key::Stock { kind, .. } = &l.key { if kind.noun == "money" { v.push(l.now().clone()) } } }
         match v.as_slice() { [v] => Ok(v.clone()), [] => open("a share of what was not said"), _ => no("a share of which amount is open") }
     }
     /// "19% tax", "a 15 percent tip": comes on top. "20 percent off": comes down
@@ -158,14 +158,12 @@ impl Reader<'_> {
             _ => self.prices(),
         };
         let i = match all.as_slice() { [i] => *i, [] => return open("the price before was not said"), _ => return no("of which price this is taken off is open") };
-        let v = self.level(i, false).times(&if up { &int(1) + r } else { &int(1) - r });
+        let share = if up { &int(1) + r } else { &int(1) - r };
+        let p = self.phase(i, t, true)?;
         let name = self.line_name(i);
         self.w.note(format!("the {name} {} by {} percent of what it was", if up { "rises" } else { "falls" }, crate::say::number(&(r * &int(100)))));
-        let l = &mut self.w.lines[i];
-        l.lv.push(v);
-        l.told.push(false);
-        l.changed = true;
-        l.past = self.w.past;
+        self.step(i, p, &t.tags, |_, v, back| Ok(v.times(&if back { share.recip() } else { share })))?;
+        if p == crate::order::Phase::After { self.w.lines[i].past = self.w.past }
         Ok(())
     }
     /// "By how many percent did it grow": the change, divided by what was there before
@@ -313,7 +311,7 @@ impl Reader<'_> {
             let part = self.w.ratio.iter().find(|x| x.0 == *kind).map(|x| x.1.clone());
             // All of them: children, when the ratio is of boys and girls; a mix, when it is of what is in it
             let all = self.w.ratio.iter().all(|x| self.b.is_a(&x.0.noun, &kind.noun) && x.0.noun != kind.noun) || ["mix", "mixture"].contains(&kind.noun.as_str());
-            if let Some(r) = part.or(all.then(|| sum.clone())) { told.push((r, l.lv[l.lv.len() - 1].clone(), kind.clone())) }
+            if let Some(r) = part.or(all.then(|| sum.clone())) { told.push((r, l.now().clone(), kind.clone())) }
         }
         match told.as_slice() {
             [(r, v, _)] => { self.w.note(format!("the question: {} parts, when {} are {} parts", mine, self.number(v), r)); Ok(Some(v.times(&(&mine / r)))) }

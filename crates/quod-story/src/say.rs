@@ -69,6 +69,11 @@ pub fn clock(m: i64, half: bool) -> String {
     if !half { return format!("{h}:{n:02}") }
     format!("{}:{n:02} {}", if h % 12 == 0 { 12 } else { h % 12 }, if h < 12 { "am" } else { "pm" })
 }
+/// Morning or evening was not said: the hour alone
+pub fn hour(m: i64) -> String {
+    let m = m.rem_euclid(720);
+    format!("{}:{:02}", if m < 60 { 12 } else { m / 60 }, m % 60)
+}
 fn sum(w: &World, p: &Poly, sign: i64) -> String {
     let mut s = String::new();
     for (m, c) in &p.0 {
