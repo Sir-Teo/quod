@@ -37,6 +37,7 @@ They share one engine and one kind of result. Any answer of Ask opens as a noteb
 | Statistics, probability, finance, dates | deep | first versions as areas: distributions, dice, cards, tests; prices of earlier years; the rest answered in Ask |
 | Chemistry, constants, planets, countries | very broad | a core with sources, answered in Ask; pH, dilution and balanced reactions as an area |
 | Heat, living things, words | very broad | first versions as areas: gas and weather formulas, animals and heredity, an English dictionary with rhymes and anagrams |
+| Stories with numbers, from school and daily life | broad in Wolfram\|Alpha | read twice, by known turns of speech and by a grammar; only what both come to gets a grade, and the page shows how the sentences were read |
 | Tables that people paste | broad | first version: groups, filters, joins, gaps, and questions in plain words |
 | 2D and 3D graphics | excellent | live in Ask; the notebook draws in 2D; charts with options that are used or refused by name |
 | Notebook | excellent, paid | works in the browser and saves as one file; computes with the kernel and all areas |
