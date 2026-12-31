@@ -92,7 +92,10 @@ const FUNCTIONS: &[Function] = &[
     f("Im", "the imaginary part").args(1, 1).numeric(&complex::IM).run(Exact, |cx, a| complex::part(cx, "Im", a)).examples(&[("Im[2+3I]", "3")]),
     f("Conjugate", "a - b I for a + b I").args(1, 1).numeric(&complex::CONJUGATE).run(Exact, |cx, a| complex::part(cx, "Conjugate", a)).examples(&[("Conjugate[2+3I]", "2-3I")]),
     f("Arg", "the angle of a complex number, above -Pi and up to Pi").args(1, 1).numeric(&complex::ARG).domain("# != 0 &").run(Exact, |cx, a| complex::part(cx, "Arg", a)).examples(&[("Arg[-1]", "Pi")]),
-    f("ComplexExpand", "real and imaginary part, for real names").attrs(LISTABLE).args(1, 1).run(Exact, complex::expand).examples(&[("ComplexExpand[(x+I y)^2]", "x^2-y^2+2 I x y")]),
+    f("ComplexExpand", "ComplexExpand[e] is e as real and imaginary part, for real names").args(1, 2).run(Exact, |cx, a| match &a[..] {
+        [x] if x.is_list() => Ok(Out::Eval(Expr::fn2(sym::MAP, Expr::sym("ComplexExpand"), x.clone()))),
+        _ => complex::expand(cx, a),
+    }).examples(&[("ComplexExpand[(x+I y)^2]", "x^2-y^2+2 I x y"), ("ComplexExpand[Re[(x+I y)^2],{}]", "x^2-y^2")]),
     f("N", "N[e] in machine numbers, N[e, d] with d digits, all of them certain").args(1, 2).run(Certified, numbers).examples(&[("N[1/4]", "0.25"), ("N[Pi]", "3.141592653589793")]),
     // Whole numbers.
     f("EvenQ", "is it an even number?").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| is(cx, a, "EvenQ")),

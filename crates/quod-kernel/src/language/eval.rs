@@ -880,6 +880,10 @@ impl Kernel {
     }
     /// `Listable`: `h` of every element of lists, or of every value of associations with the same keys.
     fn thread(&mut self, h: &Expr, base: usize) -> R<Act> {
+        if let Some(s) = h.as_sym().filter(|s| !self.defs.get(*s).is_some_and(SymDef::has_rules)) {
+            // A list in a place that the function does not have must not become the shape of the answer: `Sin[2, {}]`.
+            self.counted(s, base)?;
+        }
         let a = &self.vals[base..];
         if let Some(first) = a.iter().find_map(|x| x.as_assoc()) {
             let n = first.len();

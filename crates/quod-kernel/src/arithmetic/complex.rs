@@ -402,6 +402,16 @@ pub(super) fn part(cx: &mut Cx, h: &str, a: &[Expr]) -> R {
 /// `ComplexExpand[e]`: `a + I b` with real formulas `a` and `b`, all names being real unless they are assumed to be not.
 pub(super) fn expand(cx: &mut Cx, a: &[Expr]) -> R {
     let x = &a[0];
+    if let Some(v) = a.get(1) {
+        // `ComplexExpand[e, {z}]`: these names stand for complex numbers. Their `Re` and `Im` would lose that as soon as they are out of here
+        let one = |z: &Expr| x.contains(z);
+        if let Some(z) = if v.is_list() { v.args().iter().find(|z| one(z)) } else { Some(v).filter(|z| one(z)) } {
+            return cx.refuse(Kind::Unsupported, format!("Names stand for real numbers here. Write u + I v for the complex number {}, with real u and v", z.text(40).0));
+        }
+        if x.is_list() {
+            return Ok(Out::Eval(Expr::list((0..x.len()).filter_map(|k| x.at(k)).map(|x| Expr::call("ComplexExpand", vec![x, v.clone()])).collect())));
+        }
+    }
     let whole = |cx: &mut Cx, x: &Expr| -> Result<Option<Expr>, Stop> {
         Ok(match parts(cx, x)? {
             Some((u, v)) => {
