@@ -78,7 +78,9 @@ main colours of the example picture
 - DominantColors
 - ImageHistogram
 
-The numbers from 0 to 255 in a picture are not amounts of light: 128 is much less than half as bright as 255. These functions calculate with the numbers as they stand, as most programs do.
+`ImageData[picture]` gives the numbers from 0, black, to 1, white. `ImageData[picture, "Byte"]` gives them from 0 to 255, as files keep them; earlier versions did that without being asked.
+
+The numbers in a picture are not amounts of light: 128 is much less than half as bright as 255. These functions calculate with the numbers as they stand, as most programs do.
 
 ## Blur, sharpen and edges
 

@@ -22,13 +22,15 @@ pub struct Chart {
     pub each: usize,
     /// The first number of each point is a day.
     pub date: bool,
+    /// The axes reach these places too: the ends of what may be off.
+    pub also: Vec<P2>,
 }
 impl Default for Chart {
     fn default() -> Chart {
-        Chart { names: vec![], labels: vec![], x: None, y: None, log: (false, false), horizontal: false, dots: None, stack: Stack::Beside, tell: false, each: 0, date: false }
+        Chart { names: vec![], labels: vec![], x: None, y: None, log: (false, false), horizontal: false, dots: None, stack: Stack::Beside, tell: false, each: 0, date: false, also: vec![] }
     }
 }
-fn finish(x: AxisSpec, y: AxisSpec, items: Vec<Item>, sets: usize, c: &Chart, reason: &str, notes: Vec<String>) -> Scene {
+pub(crate) fn finish(x: AxisSpec, y: AxisSpec, items: Vec<Item>, sets: usize, c: &Chart, reason: &str, notes: Vec<String>) -> Scene {
     let legend = if sets > 1 { (0..sets.min(8)).map(|i| (i, c.names.get(i).cloned().unwrap_or_else(|| format!("Set {}", i + 1)))).collect() } else { vec![] };
     Scene {
         title: String::new(),
@@ -56,9 +58,9 @@ pub fn points(sets: Vec<Vec<P2>>, joined: bool, fill: Option<f64>, c: &Chart) ->
     limits(sets.iter().map(|s| s.len()).sum())?;
     if sets.len() > 8 { return Err("At most eight data sets can be told apart in one plot".into()) }
     let all = || sets.iter().flatten();
-    let x = c.x.map_or_else(|| span(all().map(|p| p[0]), c.log.0, false), Ok)?;
+    let x = c.x.map_or_else(|| span(all().chain(&c.also).map(|p| p[0]), c.log.0, false), Ok)?;
     let near0 = { let (a, b) = all().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| (a.min(p[1]), b.max(p[1]))); (a >= 0.0 && a < 0.4 * b) || (b <= 0.0 && b > 0.4 * a) };
-    let y = c.y.map_or_else(|| span(all().map(|p| p[1]), c.log.1, near0 || fill == Some(0.0)), Ok)?;
+    let y = c.y.map_or_else(|| span(all().chain(&c.also).map(|p| p[1]), c.log.1, near0 || fill == Some(0.0)), Ok)?;
     let fill = fill.map(|b| if b == f64::INFINITY { y.1 } else if b == f64::NEG_INFINITY || c.log.1 && b <= 0.0 { y.0 } else { b });
     let mut notes = vec![];
     let bad = all().filter(|p| !p[0].is_finite() || !p[1].is_finite() || (c.log.0 && p[0] <= 0.0) || (c.log.1 && p[1] <= 0.0)).count();
@@ -102,7 +104,7 @@ pub fn bars(groups: Vec<Vec<f64>>, c: &Chart) -> Result<Scene, String> {
             for v in g { let h = v.1 * k; (v.0, v.1) = (at, at + h); at += h }
         }
     }
-    let mut y = c.y.map_or_else(|| span(groups.iter().flatten().map(|v| v.1), false, true), Ok)?;
+    let mut y = c.y.map_or_else(|| span(groups.iter().flatten().map(|v| v.1).chain(c.also.iter().map(|p| p[1])), false, true), Ok)?;
     // Room for the number at the end of the longest bar
     if c.tell && c.y.is_none() { let h = 0.06 * (y.1 - y.0); y = (if y.0 < 0.0 { y.0 - h } else { y.0 }, if y.1 > 0.0 { y.1 + h } else { y.1 }) }
     if c.y.is_some_and(|r| r.0 > 0.0 || r.1 < 0.0) { return Err("Bars are read from zero, so the range must include 0".into()) }
@@ -210,50 +212,153 @@ pub(crate) fn cells(rows: Vec<Vec<f64>>, tint: Vec<Rgb>, rules: &[(f64, Paint)],
     Ok(s)
 }
 /// How a histogram's bins are chosen.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub enum Bins {
     Auto,
     Count(usize),
     Width(f64),
+    /// From, to, and the width.
+    Range(f64, f64, f64),
+    Edges(Vec<f64>),
+    Sturges,
+    Scott,
+    Freedman,
 }
 /// Histogram with round bin edges near the Freedman-Diaconis width 2 IQR / n^(1/3).
-pub fn histogram(mut v: Vec<f64>, bins: Bins, c: &Chart) -> Result<Scene, String> {
-    limits(v.len())?;
-    let total = v.len();
-    v.retain(|x| x.is_finite());
-    if v.is_empty() { return Err("There is no data to draw".into()) }
-    v.sort_by(f64::total_cmp);
-    let (lo, hi, n) = (v[0], v[v.len() - 1], v.len());
+pub fn histogram(v: Vec<f64>, bins: Bins, c: &Chart) -> Result<Scene, String> {
+    histograms(vec![v], &bins, Height::Count, c)
+}
+/// What the height of a bar says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Height {
+    Count,
+    /// The share of all values.
+    Probability,
+    /// The share divided by the width, so that all areas together are 1.
+    Density,
+    /// So many values for each unit of the axis.
+    Intensity,
+    /// All values up to the right edge, as a number or as a share.
+    Sum,
+    SumShare,
+    /// All values from the left edge on.
+    Rest,
+    RestShare,
+}
+impl Height {
+    pub fn named(n: &str) -> Option<Height> {
+        Some(match n { "Count" => Height::Count, "Probability" => Height::Probability, "PDF" | "ProbabilityDensity" => Height::Density, "Intensity" => Height::Intensity, "CumulativeCount" => Height::Sum, "CDF" => Height::SumShare, "SurvivalCount" => Height::Rest, "SF" | "SurvivalFunction" => Height::RestShare, _ => return None })
+    }
+    fn word(self) -> &'static str {
+        match self { Height::Count => "count", Height::Probability => "share", Height::Density => "density", Height::Intensity => "count for each unit", Height::Sum => "count up to here", Height::SumShare => "share up to here", Height::Rest => "count from here", Height::RestShare => "share from here" }
+    }
+}
+/// The edges of the bins for all sets together.
+fn edges(all: &[f64], bins: &Bins) -> Result<(Vec<f64>, Option<f64>), String> {
+    let (lo, hi, n) = (all[0], all[all.len() - 1], all.len());
     let w = hi - lo;
+    let by_rule = |k: f64| if w > 0.0 { step(w, k) } else { 1.0 };
+    let iqr = quantile(all, 0.75) - quantile(all, 0.25);
+    let sturges = (n as f64).log2().ceil() + 1.0;
     let mut d = match bins {
-        Bins::Width(d) if d > 0.0 && w / d < 5000.0 => d,
-        Bins::Width(_) => return Err("The bin width must be positive and not so small that there are thousands of bins".into()),
-        Bins::Count(k) if (1..=1000).contains(&k) => if w > 0.0 { step(w, k as f64) } else { 1.0 },
-        Bins::Count(_) => return Err("Use between 1 and 1000 bins".into()),
-        Bins::Auto => {
-            let iqr = quantile(&v, 0.75) - quantile(&v, 0.25);
-            let fd = 2.0 * iqr / (n as f64).cbrt();
-            // skewed or tiny data can make the rule too coarse, so never below Sturges' count
-            let k = if fd > 0.0 { (w / fd).clamp(1.0, 80.0) } else { 1.0 }.max((n as f64).log2().ceil() + 1.0);
-            if w > 0.0 { step(w, k) } else { 1.0 }
+        Bins::Edges(e) => {
+            if e.len() < 2 || !e.windows(2).all(|w| w[0] < w[1]) || e.iter().any(|x| !x.is_finite()) { return Err("The edges of the bins must grow from one to the next, as in Histogram[data, {{0, 1, 5}}]".into()) }
+            if e.len() > 5000 { return Err("Those are thousands of bins".into()) }
+            return Ok((e.clone(), None));
         }
+        Bins::Range(a, b, d) => {
+            if !(*d > 0.0 && a < b && (b - a) / d <= 5000.0) { return Err("Bins from a to b need a width above 0 that is not so small that there are thousands of them: {0, 10, 2}".into()) }
+            let k = ((b - a) / d - 1e-9).ceil().max(1.0) as usize;
+            return Ok(((0..=k).map(|i| a + d * i as f64).collect(), Some(*d)));
+        }
+        Bins::Width(d) if *d > 0.0 && w / d < 5000.0 => *d,
+        Bins::Width(_) => return Err("The bin width must be positive and not so small that there are thousands of bins".into()),
+        Bins::Count(k) if (1..=1000).contains(k) => by_rule(*k as f64),
+        Bins::Count(_) => return Err("Use between 1 and 1000 bins".into()),
+        Bins::Sturges => by_rule(sturges),
+        Bins::Scott => { let m = all.iter().sum::<f64>() / n as f64; let sd = (all.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (n as f64 - 1.0).max(1.0)).sqrt(); by_rule(if sd > 0.0 { (w / (3.49 * sd / (n as f64).cbrt())).clamp(1.0, 1000.0) } else { 1.0 }) }
+        // skewed or tiny data can make the rule too coarse, so never below Sturges' count
+        Bins::Freedman | Bins::Auto => { let fd = 2.0 * iqr / (n as f64).cbrt(); let k = if fd > 0.0 { (w / fd).clamp(1.0, 80.0) } else { 1.0 }; by_rule(if matches!(bins, Bins::Auto) { k.max(sturges) } else { k }) }
     };
     if !(d > 0.0) { d = 1.0 }
     // whole numbers get bins that each cover equally many whole numbers
-    if matches!(bins, Bins::Auto) && v.iter().all(|x| x.fract() == 0.0) { d = if d < 2.0 { 1.0 } else if d == 2.5 { 2.0 } else { d } }
+    if matches!(bins, Bins::Auto) && all.iter().all(|x| x.fract() == 0.0) { d = if d < 2.0 { 1.0 } else if d == 2.5 { 2.0 } else { d } }
+    if !((lo / d).abs() < 1e15 && (hi / d).abs() < 1e15) { return Err("These bins are too narrow for numbers this large".into()) }
     // 0.3 / 0.1 falls a hair below 3: a value within rounding of an edge is on it
     let bin = |x: f64| { let q = x / d; let r = q.round(); if (q - r).abs() <= 1e-9_f64.min(4.0 * f64::EPSILON * (1.0 + q.abs())) { r } else { q.floor() } };
     let first = bin(lo);
-    if !((lo / d).abs() < 1e15 && (hi / d).abs() < 1e15) { return Err("These bins are too narrow for numbers this large".into()) }
     let k = (bin(hi) - first) as usize + 1;
-    let mut count = vec![0usize; k];
-    for x in &v { count[((bin(*x) - first) as usize).min(k - 1)] += 1 }
-    let bars = count.iter().enumerate().map(|(i, &m)| { let a = (first + i as f64) * d; ([a, a + d, 0.0, m as f64], 0, format!("{} to {}: {m}", number(a, 6), number(a + d, 6))) }).collect();
-    let top = *count.iter().max().unwrap() as f64;
-    let mut notes = vec![format!("{n} value{} in bins of width {}. Each bin includes its left edge.", if n == 1 { "" } else { "s" }, number(d, 4))];
+    Ok(((0..=k).map(|i| (first + i as f64) * d).collect(), Some(d)))
+}
+/// Histograms of one or several sets over the same bins. One set is drawn as bars; several lie over each other as outlines, or
+/// on top of each other if they are stacked.
+pub fn histograms(mut sets: Vec<Vec<f64>>, bins: &Bins, how: Height, c: &Chart) -> Result<Scene, String> {
+    limits(sets.iter().map(Vec::len).sum())?;
+    if sets.len() > 8 { return Err("At most eight data sets can be told apart in one plot".into()) }
+    let total: usize = sets.iter().map(Vec::len).sum();
+    for v in &mut sets { v.retain(|x| x.is_finite()); v.sort_by(f64::total_cmp) }
+    let mut all = sets.concat();
+    if all.is_empty() || sets.iter().any(Vec::is_empty) { return Err("There is no data to draw".into()) }
+    all.sort_by(f64::total_cmp);
+    let n = all.len();
+    let (e, d) = edges(&all, bins)?;
+    let k = e.len() - 1;
+    let near = |x: f64, y: f64| (x - y).abs() <= 1e-9_f64.min(4.0 * f64::EPSILON * (1.0 + (x / (e[1] - e[0])).abs())) * (e[1] - e[0]);
+    // The last bin has its right edge too where the edges were chosen, because nothing comes after it
+    let chosen = matches!(bins, Bins::Edges(_) | Bins::Range(..));
+    let place = |x: f64| -> Option<usize> { let i = e.partition_point(|a| *a <= x || near(*a, x)); if i == 0 { None } else if i <= k { Some(i - 1) } else if !chosen || near(x, e[k]) || x == e[k] { Some(k - 1) } else { None } };
+    let mut out = 0;
+    let mut high: Vec<Vec<f64>> = vec![];
+    let mut count: Vec<Vec<usize>> = vec![];
+    for v in &sets {
+        let mut m = vec![0usize; k];
+        for x in v { match place(*x) { Some(i) => m[i] += 1, None => out += 1 } }
+        let (n, inside) = (v.len() as f64, m.iter().sum::<usize>() as f64);
+        let below = v.iter().filter(|x| **x < e[0] && place(**x).is_none()).count() as f64;
+        let mut up = below;
+        high.push(m.iter().enumerate().map(|(i, m)| { let m = *m as f64; up += m; let rest = n - up + m; match how { Height::Count => m, Height::Probability => m / n, Height::Density => m / n / (e[i + 1] - e[i]), Height::Intensity => m / (e[i + 1] - e[i]), Height::Sum => up, Height::SumShare => up / n, Height::Rest => rest, Height::RestShare => rest / n } }).collect());
+        if inside == 0.0 { return Err("None of the values lies in these bins".into()) }
+        count.push(m);
+    }
+    let many = sets.len();
+    let name = |i: usize| c.names.get(i).cloned().unwrap_or_else(|| format!("Set {}", i + 1));
+    let stacked = many > 1 && c.stack != Stack::Beside;
+    if stacked && c.stack == Stack::Share { return Err("ChartLayout of a Histogram can be \"Overlapped\" or \"Stacked\"".into()) }
+    let mut items = vec![];
+    let mut top = 0.0f64;
+    if many == 1 || stacked {
+        let mut bars = vec![];
+        for i in 0..k {
+            let mut base = 0.0;
+            for (s, h) in high.iter().enumerate() {
+                let who = if many > 1 { format!("{}, ", name(s)) } else { String::new() };
+                let what = if how == Height::Count { String::new() } else { format!(" ({} {})", how.word(), number(h[i], 4)) };
+                bars.push(([e[i], e[i + 1], base, base + h[i]], s, format!("{who}{} to {}: {}{what}", number(e[i], 6), number(e[i + 1], 6), count[s][i])));
+                base += h[i];
+            }
+            top = top.max(base);
+        }
+        items.push(Item::Bars { bars, horizontal: c.horizontal, rows: vec![], tell: c.tell });
+    } else {
+        for (s, h) in high.iter().enumerate() {
+            let mut p: Vec<P2> = vec![[e[0], 0.0]];
+            for i in 0..k { p.push([e[i], h[i]]); p.push([e[i + 1], h[i]]); top = top.max(h[i]) }
+            p.push([e[k], 0.0]);
+            if c.horizontal { for q in &mut p { q.swap(0, 1) } }
+            items.push(Item::Area { style: Style::series(s).alpha(0.22), loops: vec![p.clone()] });
+            items.push(Item::Lines { style: Style::series(s), paths: vec![p] });
+        }
+    }
+    let mut notes = vec![match d { Some(d) => format!("{n} value{} in bins of width {}. Each bin includes its left edge.", if n == 1 { "" } else { "s" }, number(d, 4)), None => format!("{n} value{} in {k} bin{}. Each bin includes its left edge.", if n == 1 { "" } else { "s" }, if k == 1 { "" } else { "s" }) }];
+    if c.tell && many > 1 && !stacked { notes.push("Outlines that lie over each other have no numbers. ChartLayout -> \"Stacked\" has room for them.".into()) }
     if total > n { notes.push(format!("{} values that are not finite numbers are left out.", total - n)) }
-    let y = c.y.unwrap_or((0.0, top * 1.06));
-    Ok(finish(AxisSpec::new((first - 0.4) * d, (first + k as f64 + 0.4) * d), AxisSpec { label: "count".into(), ..AxisSpec::new(y.0, y.1) }, vec![Item::Bars { bars, horizontal: false, rows: vec![], tell: false }], 1, c, "Every value is counted in exactly one bin", notes))
+    if out > 0 { notes.push(format!("{out} value{} outside of these bins{}.", if out == 1 { " lies" } else { "s lie" }, if matches!(how, Height::Count | Height::Intensity) { "" } else { " and count among all values" })) }
+    if d.is_none() && matches!(how, Height::Count | Height::Probability) && e.windows(2).any(|w| (w[1] - w[0] - (e[1] - e[0])).abs() > 1e-9 * (e[1] - e[0])) { notes.push("The bins have different widths, so a wide one looks larger than its share. The height \"PDF\" makes the areas right.".into()) }
+    let y = c.y.unwrap_or((0.0, top * if c.tell { 1.14 } else { 1.06 }));
+    let pad = 0.4 * d.unwrap_or((e[k] - e[0]) / k as f64);
+    let (x, y) = (AxisSpec::new(c.x.map_or(e[0] - pad, |r| r.0), c.x.map_or(e[k] + pad, |r| r.1)), AxisSpec { label: how.word().into(), ..AxisSpec::new(y.0, y.1) });
+    let (x, y) = if c.horizontal { (y, x) } else { (x, y) };
+    Ok(finish(x, y, items, many, c, "Every value is counted in exactly one bin", notes))
 }
 /// Quantile by linear interpolation between order statistics (Hyndman and Fan 1996, type 7).
 pub fn quantile(sorted: &[f64], q: f64) -> f64 {
@@ -262,13 +367,20 @@ pub fn quantile(sorted: &[f64], q: f64) -> f64 {
     let f = h - i as f64;
     if f == 0.0 { sorted[i] } else { sorted[i] + (sorted[i + 1] - sorted[i]) * f }
 }
+/// Which marks a box has besides its quartiles.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Whiskers {
+    /// The whiskers reach the last values, however far away they are.
+    pub ends: bool,
+    pub mean: bool,
+}
 /// Box plots after Tukey: whiskers reach the last value within 1.5 box heights.
-pub fn boxes(sets: Vec<Vec<f64>>, c: &Chart) -> Result<Scene, String> {
+pub fn boxes(sets: Vec<Vec<f64>>, how: Whiskers, c: &Chart) -> Result<Scene, String> {
     limits(sets.iter().map(|s| s.len()).sum())?;
     if sets.is_empty() || sets.len() > 100 { return Err("Give between 1 and 100 data sets".into()) }
     let y = c.y.map_or_else(|| span(sets.iter().flatten().copied(), false, false), Ok)?;
     let n = sets.len();
-    let (mut fill, mut lines, mut mid, mut out, mut names, mut tips) = (vec![], vec![], vec![], vec![], vec![], labelled(c, n));
+    let (mut fill, mut lines, mut mid, mut out, mut means, mut names, mut tips) = (vec![], vec![], vec![], vec![], vec![], vec![], labelled(c, n));
     for (i, mut s) in sets.into_iter().enumerate() {
         s.retain(|x| x.is_finite());
         let at = i as f64 + 1.0;
@@ -277,7 +389,7 @@ pub fn boxes(sets: Vec<Vec<f64>>, c: &Chart) -> Result<Scene, String> {
         if s.is_empty() { continue }
         s.sort_by(f64::total_cmp);
         let (a, m, b) = (quantile(&s, 0.25), quantile(&s, 0.5), quantile(&s, 0.75));
-        let r = 1.5 * (b - a);
+        let r = if how.ends { f64::INFINITY } else { 1.5 * (b - a) };
         let lo = s.iter().copied().find(|x| *x >= a - r).unwrap().min(a);
         let hi = s.iter().rev().copied().find(|x| *x <= b + r).unwrap().max(b);
         let (l, h) = (at - 0.22, at + 0.22);
@@ -285,7 +397,9 @@ pub fn boxes(sets: Vec<Vec<f64>>, c: &Chart) -> Result<Scene, String> {
         lines.extend([vec![[l, a], [h, a], [h, b], [l, b], [l, a]], vec![[at, a], [at, lo]], vec![[at, b], [at, hi]], vec![[at - 0.1, lo], [at + 0.1, lo]], vec![[at - 0.1, hi], [at + 0.1, hi]]]);
         mid.push(vec![[l, m], [h, m]]);
         out.extend(s.iter().filter(|x| **x < lo || **x > hi).map(|x| [at, *x]));
-        tips.push(format!("{name}: median {}, middle half from {} to {}, whiskers {} to {}", number(m, 6), number(a, 6), number(b, 6), number(lo, 6), number(hi, 6)));
+        let average = s.iter().sum::<f64>() / s.len() as f64;
+        if how.mean { means.push([at, average]) }
+        tips.push(format!("{name}: {}median {}, middle half from {} to {}, whiskers {} to {}", if how.mean { format!("mean {}, ", number(average, 6)) } else { String::new() }, number(m, 6), number(a, 6), number(b, 6), number(lo, 6), number(hi, 6)));
     }
     let st = Style::series(0);
     let mut items = vec![
@@ -294,7 +408,8 @@ pub fn boxes(sets: Vec<Vec<f64>>, c: &Chart) -> Result<Scene, String> {
         Item::Lines { style: Style { width: 3.0, ..st }, paths: mid },
     ];
     if !out.is_empty() { items.push(Item::Dots { style: st, pts: out, open: true, size: 3.0, labels: vec![], rows: vec![] }) }
-    tips.push("The box holds the middle half of the data, the thick line is the median, and dots lie more than 1.5 box heights away.".into());
+    if !means.is_empty() { items.push(Item::Dots { style: Style { paint: Paint::Ink, ..st }, labels: means.iter().map(|m| format!("mean {}", number(m[1], 6))).collect(), pts: means, open: true, size: 4.5, rows: vec![] }) }
+    tips.push(format!("The box holds the middle half of the data, the thick line is the median, {}.{}", if how.ends { "and the whiskers reach the smallest and the largest value" } else { "and dots lie more than 1.5 box heights away" }, if how.mean { " The black ring is the mean." } else { "" }));
     let x = AxisSpec { names, ..AxisSpec::new(0.4, n as f64 + 0.6) };
     Ok(finish(x, AxisSpec::new(y.0, y.1), items, 1, c, "Computed directly from the data", tips))
 }

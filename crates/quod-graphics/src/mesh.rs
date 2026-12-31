@@ -697,3 +697,18 @@ pub fn points3(sets: Vec<Vec<P3>>, want: &Want3) -> Result<Scene, String> {
         Status { grade: Grade::Exact, reason: "Every point is drawn where the data puts it".into() }, notes,
     ))
 }
+/// ListPlot3D: a surface of flat triangles between the values of a table or between loose points.
+pub(crate) fn terrain(t: &crate::terrain::Terrain, want: &Want3) -> Result<Scene, String> {
+    let (mut lo, mut hi) = t.ends();
+    if hi[2] - lo[2] < 1e-9 * (1.0 + hi[2].abs()) { lo[2] -= 1.0; hi[2] += 1.0 } else { let w = 0.02 * (hi[2] - lo[2]); lo[2] -= w; hi[2] += w }
+    for (k, r) in [want.x, want.y, want.z].into_iter().enumerate() { if let Some(r) = r { range_ok(r)?; lo[k] = r.0; hi[k] = r.1 } }
+    let mut mesh = t.mesh();
+    let mut cut = false;
+    for k in 0..3 { cut |= clip(&mut mesh, k, hi[k], 1.0) | clip(&mut mesh, k, lo[k], -1.0) }
+    if mesh.tri.is_empty() { return Err("Nothing falls inside this box; try a different range".into()) }
+    Ok(scene3(
+        Scene3 { lo, hi, ratio: [1.0, 1.0, 0.6], labels: labels(want, ["x", "y", "z"]), surfaces: vec![Surface { mesh, paint: None, lines: [15, 15], alpha: 1.0 }], curves: vec![], points: vec![], legend: vec![], axes: true },
+        Status { grade: Grade::Exact, reason: "Between the values that are given lie flat triangles; the values themselves are those of the data".into() },
+        if cut { vec![OUTSIDE.into()] } else { vec![] },
+    ))
+}

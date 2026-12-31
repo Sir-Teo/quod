@@ -38,7 +38,7 @@ const DARK: &str = "--bg:#191919;--ink:#efefef;--dim:#a3a3a3;--grid:#303030;--ax
 pub fn xml(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
-fn wide(s: &str, size: f64) -> f64 {
+pub(crate) fn wide(s: &str, size: f64) -> f64 {
     s.chars().map(|c| match c { 'i' | 'l' | '.' | ',' | '\'' | 'j' | '|' | ' ' | '(' | ')' => 0.31, 'm' | 'w' | 'M' | 'W' => 0.88, '⁰'..='⁹' | '¹' | '²' | '³' | '⁻' => 0.38, c if c.is_uppercase() => 0.68, _ => 0.56 }).sum::<f64>() * size
 }
 fn paint(p: Paint, dark: bool) -> String {
@@ -359,9 +359,10 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
                     }
                 }
             }
-            Item::Text { at, text, anchor, paint: p } => {
+            Item::Text { at, text, anchor, paint: p, look } => {
                 let a = ["end", "middle", "start"][(*anchor + 1) as usize];
-                let _ = write!(d.o, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{a}\" style=\"fill:{};font-size:14px\">{}</text>", px(at[0]), py(at[1]) + 5.0, paint(*p, false), xml(text));
+                let size = look.px((py(f.y.lo) - py(f.y.hi)) / (f.y.hi - f.y.lo));
+                let _ = write!(d.o, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{a}\" style=\"fill:{};font-size:{size:.4}px\">{}</text>", px(at[0]) + look.shift[0], py(at[1]) + 0.36 * size + look.shift[1], paint(*p, false), xml(text));
             }
             // Drawn above, alone
             Item::Pie { .. } => {}
