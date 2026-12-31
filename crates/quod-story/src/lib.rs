@@ -120,14 +120,13 @@ pub fn read(text: &str) -> Outcome {
 /// The great grammar first; what it cannot read may be a story of a kind that has rules of its own
 fn whole(text: &str) -> Outcome {
     let o = grammar_reads(text);
-    let more = match &o { Outcome::NotRead { why, .. } => !limits::doubt(why), Outcome::Open(why, _) => !limits::doubt(why), Outcome::Clash(..) => true, _ => false };
+    let why = match &o { Outcome::NotRead { why, .. } | Outcome::Open(why, _) => why.as_str(), Outcome::Clash(..) | Outcome::Two(..) => "", _ => return o };
     // Two readings, and the right one is neither of them
-    if let Outcome::Two(a, b) = &o { if let Some(r) = scene::read(text) {
+    if let Outcome::Two(a, b) = &o { if let Some(r) = scene::read(text, why) {
         let value = |r: &Reading| r.found.as_ref().map(|f| f.values.clone());
         if value(&r) != value(a) && value(&r) != value(b) { return Outcome::Answer(r) }
-    } }
-    if more { if let Some(r) = scene::read(text) { return Outcome::Answer(r) } }
-    o
+    } return o }
+    scene::read(text, why).map_or(o, Outcome::Answer)
 }
 /// How the rules of `data/scenes` read a story, for whoever works on them
 pub fn scenes(text: &str) -> Vec<String> {

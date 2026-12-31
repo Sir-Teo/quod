@@ -47,13 +47,13 @@ say after {n:n} rises|raises|increases of {p:part} each => v := v * pow(1 + p, n
 say after {c:rise} (there) => v := v * c
 say <who> got|get|gets|received {c:rise} => v := v * c
 say {c:rise} brings|brought|takes|lifts|lowers <price> to {m:amt} <per> => v := v * c; v = m
-say now ( [ <price> / {A:thing} ] ) [costs|cost|weighs|earns|makes|earn|make|pay|is|get / is worth] {m:amt} <long> <per> => role it A; moved v; mark now; v = m
-say ( [ <price> / <who> / {A:thing} ] ) [costs|cost|weighs|earns|makes|earn|make|pay|is|get / is worth] <now> {m:amt} <long> <per>  => role it A; moved v; mark now; v = m
+say now ( [ <price> / {A:thing} ] ) [costs|cost|weighs|earns|makes|earn|make|pay|is|get / is worth] {m:amt} <long> <per> => role it A; moved v; mark now_too; v = m
+say ( [ <price> / <who> / {A:thing} ] ) [costs|cost|weighs|earns|makes|earn|make|pay|is|get / is worth] <now> {m:amt} <long> <per>  => role it A; moved v; mark now_too; v = m
 say ( [ <price> / <who> / {A:thing} ] ) [costs|cost|weighs|earns|makes|earn|make|pay|is|get / is worth]  {m:amt} <long> <per>  => role it A; moved v; v = m
 say ( [ <price> / <who> / {A:thing} ] ) is|are|costs|weighs|earns|earn now {m:amt} <long> <per> => role it A; still v; v := m
 say ( [ <price> / <who> / {A:thing} ] ) now is|are|costs|weighs|earns|earn {m:amt} <long> <per> => role it A; still v; v := m
 say ( [ <price> / <who> / {A:thing} ] ) is|are|costs|weighs|earns|earn {m:amt} <long> <per> now|today => role it A; still v; v := m
-say after {c:rise} (,) [ <price> / <who> / {A:thing} ] [is|costs|earn|earns|make|makes|weighs|get|gets|pay] {m:amt} <per> => role it A; v := v * c; mark now; v = m
+say after {c:rise} (,) [ <price> / <who> / {A:thing} ] [is|costs|earn|earns|make|makes|weighs|get|gets|pay] {m:amt} <per> => role it A; v := v * c; mark now_too; v = m
 say {A:thing} ~rise|increase|climb|jump|grow/grew/grown from {a:amt} to {b:amt} => role it A; test b > a; new v; v = a; v := b
 say {A:thing} ~fall|drop|sink|decrease|shrink/shrank/shrunk from {a:amt} to {b:amt} => role it A; test b < a; new v; v = a; v := b
 say {A:thing} ~go up from {a:amt} to {b:amt} => role it A; test b > a; new v; v = a; v := b

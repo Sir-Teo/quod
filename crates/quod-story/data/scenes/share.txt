@@ -1,0 +1,85 @@
+scene shared in a ratio
+about ratio : parts part
+name p = the parts of *
+name x = one part
+name s = all together
+name a = the amount of *
+set split = is|are split|shared|divided
+set in = ( in_the_ratio|in_a_ratio|with_the_ratio|in_proportion|in|as ) ( of )
+set do = [ ( {_:who} ) ~share|split|divide|mix / {_:who} and {_:who} ~share|split|divide|mix ]
+set r = : / to
+say <do> {A:thing} and {B:thing} <in> {p1:n} [:|to] {q1:n} (to (get|make) {m:amt}) => differ A B; p[A] = p1; p[B] = q1; x = m / (p1 + q1); s = m
+say <do> {m:amt} (of {_:kind}) (between {A:who} and {B:who}) <in> {p1:n} [:|to] {q1:n} => p[first] = p1; p[second] = q1; p[A] = p1; p[B] = q1; s = m; x = m / (p1 + q1)
+say {_:thing} (of|has|with) {m:amt} (of {_:kind}) (<split>) (between {A:who} and {B:who}) <in> {p1:n} [:|to] {q1:n} => p[first] = p1; p[second] = q1; p[A] = p1; p[B] = q1; s = m; x = m / (p1 + q1)
+say <do> {m:amt} (of {_:kind}) (between {_:who} (,) {_:who} and {_:who}) <in> {p1:n} [:|to] {q1:n} [:|to] {r1:n} => p[first] = p1; p[second] = q1; p[third] = r1; s = m; x = m / (p1 + q1 + r1)
+say {_:thing} (of|has|with) {m:amt} (of {_:kind}) (<split>) <in> {p1:n} [:|to] {q1:n} [:|to] {r1:n} => p[first] = p1; p[second] = q1; p[third] = r1; s = m; x = m / (p1 + q1 + r1)
+say {m:amt} (of {_:kind}) @split (between {A:who} and {B:who}) <in> {p1:n} [:|to] {q1:n} => p[first] = p1; p[second] = q1; p[A] = p1; p[B] = q1; s = m; x = m / (p1 + q1)
+say {_:thing} is|are|has|needs|contains {p1:n} part|parts (of) {A:thing} (and|to|,) {q1:n} part|parts (of) {B:thing} => differ A B; p[A] = p1; p[B] = q1
+say {A:kind} and {B:kind} are mixed <in> {p1:n} [:|to] {q1:n} => differ A B; p[A] = p1; p[B] = q1
+say the ratio of {A:kind} to {B:kind} is {p1:n} [:|to] {q1:n} => differ A B; p[A] = p1; p[B] = q1
+say {_:thing} (has|have) {A:kind} and {B:kind} <in> {p1:n} [:|to] {q1:n} => differ A B; p[A] = p1; p[B] = q1
+say there are {m:amt} (in {_:thing}) (in all|altogether) => known p; new x; s = m; x = m / sum(p)
+say there are {m:n} {A:kind} => known p[A]; new x; x = m / p[A]; a[A] = m
+say {_:who} has|have|takes|uses {m:amt} (of) {A:kind} => known p[A]; new x; x = m / p[A]; a[A] = m
+ask how_much|how_many {A:thing} (is|are) (there|needed|necessary|that|in_it|used) => x * p[A] as A
+ask how_much|how_many {A:kind} [ (do|does|must) {_:who} (need|take|use) ] (for {m:amt} (of) ({T:kind})) => new p[T]; (or(m / sum(p), x)) * p[A] as A
+ask how_much|how_many {A:kind} (is needed|is there|are needed|do i need) for|in {m:amt} (of) ({T:kind}) => new p[T]; m / sum(p) * p[A] as A
+ask how_much|how_many {A:kind} ( (is|are) needed / goes / (do|does) {_:who} need ) for|with|to {m:amt} (of) {B:kind} => differ A B; m / p[B] * p[A] as A
+ask how_much|what|how_many does|do|will {A:who} get|receive|pay => x * p[A]
+ask how_much|what|how_many does|do|will each (one|of_them) get|receive|pay => x * p[first], x * p[second]
+ask how (big|large) is|are the larger|largest|biggest|bigger (part|share) => x * max(p[first], max(p[second], or(p[third], 0)))
+ask how (big|large) is|are the smaller|smallest (part|share) => x * min(p[first], min(p[second], or(p[third], p[first])))
+ask how (big|large) are the parts|shares => x * p[first], x * p[second]
+read Mix juice and water 2:3 to get 1 litre. How much juice? => 0.4 litres
+twin Mix juice and water 1:3 to get 1 litre. How much juice? => 0.25 litres
+read A water bill of 90 euros is split 2:1. What does each pay? => 60 euros, 30 euros
+read Lemonade is 1 part syrup to 6 parts water. How much syrup for 2.1 l lemonade? => 0.3 litres
+read Share 90 euros between Ann and Ben in the ratio 2 to 1. How much does Ann get? => 60 euros
+twin Share 90 euros between Ann and Ben in the ratio 2 to 1. How much does Ben get? => 30 euros
+read A sum of 90 euros is split in the ratio 2:3:4. How big is the largest part? => 40 euros
+read A class has boys and girls in the ratio 3 to 2. There are 30 children in all. How many girls are there? => 12
+read The ratio of rice to water is 1 to 2. How much water do I need for 350 g of rice? => 700 g
+refuse Share 90 euros between Ann and Ben in the ratio 2 to 1. How much does Tom get? => nobody told of him
+refuse Mix juice and water 2:3. How much juice? => how much in all
+
+scene each one more than the last
+about each last share shared
+name a = the smallest share
+name d = how much more each gets
+name n = how many share
+name s = all together
+say {k:n} {_:kind} share {m:amt} (,) so_that each (one) gets|has {x:amt} more than the last|one_before|previous|next (one) => n = k; s = m; d = x; a = (m - x * k * (k - 1) / 2) / k
+say {k:n} {_:kind} share {m:amt} (,) each (one) gets|has {x:amt} more than the last|one_before|previous (one) => n = k; s = m; d = x; a = (m - x * k * (k - 1) / 2) / k
+ask how_much|what|how_many does|do the first|youngest (one) get|receive => a
+ask how_much|what|how_many does|do the last|oldest (one) get|receive => a + d * (n - 1)
+read Three friends share 90 euros so that each gets 10 more than the last. What does the first get? => 20 euros
+twin Three friends share 90 euros so that each gets 10 more than the last. What does the last get? => 40 euros
+
+scene paid by some of them
+about pay pays pay paid share shares bill each others other costs cost
+name n = how many there are
+name k = how many pay
+name s = the bill
+set pay = pay|pays|share|shares|has|have
+set not = [ do|does|did not pay / pay|pays nothing / forgot|forgets his|her|their|the purse|purses|wallet|wallets|money / is|are invited / is|are the guest|guests / has|have no money ]
+set who = we|they|you
+set each = ( each|every (one|of_them|of_us) )
+say {_:thing} costs|is|cost {m:money?} (for {x:n} (of us|people|friends)) => new s; s = m; n = x
+say {_:thing} (of) {m:money?} is paid|shared|split (equally|evenly) (by|between|among) {x:n} {_:kind} => new s; s = m; n = x
+say @who are {x:n} (people|friends|of us) => new n; n = x
+say {x:n} (of (us|them)) ({_:kind}) <not> => known n; k = n - x
+say {x:n} {_:kind} share|split ( the|a bill of ) {m:money?} (for {_:thing}) => new s; s = m; n = x
+say {x:n} {_:kind} order|buy|eat|take|share {y:n} {_:kind} at|for {m:money?} (each) => new s; s = y * m; n = x
+say {x:n} {_:kind} order|buy|eat|take|share {y:n} {_:kind} for {m:money?} each => new s; s = y * m; n = x
+say (,) (but) one of them|us pays|pay {q:times} as much as each|one of the others|other => known n; mark more; f = q
+say (,) (but) one of them|us pays|pay {q:times} as much as the|each|one others|other => known n; mark more; f = q
+ask how_much|what does|do|must|will each|every|everyone|everybody (one|of_them|of_us|friend|person) (have to) pay|get => new k; s / n
+ask how_much|what does|do|must|will each|every (one) of the others|other|rest (have to) pay => known k; s / k
+ask how_much|what does|do|must|will the others|other|rest (have to) pay each => known k; s / k
+ask how_much|what does|do|must|will he|she|this_one (have to) pay => marked more; s * f / (n - 1 + f)
+read A meal costs 80 euros. We are 5 and one does not pay. How much does each of the others pay? => 20 euros
+twin A meal costs 90 euros. We are 5 and two do not pay. How much does each of the others pay? => 30 euros
+read A bill of 60 euros is paid by 5 people, but one forgot her purse. How much do the others pay each? => 15 euros
+read Six friends order 4 pizzas at 9 euros. What does each pay? => 6 euros
+read Three friends share a bill of 75 euros, but one of them pays twice as much as the others. How much does he pay? => 37.50 euros
+refuse A meal costs 80 euros. We are 5 and one does not pay. How much does each pay? => with him or without

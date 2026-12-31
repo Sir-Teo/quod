@@ -46,7 +46,7 @@ impl Finder<'_> {
         if self.left.get() == 0 { return vec![] }
         self.left.set(self.left.get() - 1);
         let heads: Ways = match first {
-            Node::Word(v) => if v.iter().any(|x| x == self.w(i)) { vec![(i + 1, env.clone())] } else { return vec![] },
+            Node::Word(v) => if v.iter().any(|x| x == self.w(i) || x == "a" && self.w(i) == "an") { vec![(i + 1, env.clone())] } else { return vec![] },
             Node::Verb(v) => {
                 let mut r = vec![];
                 if v.contains(self.w(i)) { r.push((i + 1, env.clone())) }
@@ -60,7 +60,7 @@ impl Finder<'_> {
             Node::Slot { name, kind, lax } => self.slot(kind, *lax, i).into_iter().filter_map(|(k, g)| {
                 let mut e = env.clone();
                 // The same name twice: the same thing twice
-                if name == "_" { return Some((k, e)) }
+                if name == "_" { if matches!(g, Got::K(_)) { e.push(("_".into(), g)) } return Some((k, e)) }
                 if let Some((_, old)) = e.iter().find(|x| x.0 == *name) { return match (old, &g) { (Got::K(a), Got::K(b)) if a == b => Some((k, e)), _ => None } }
                 e.push((name.clone(), g));
                 Some((k, e))
@@ -84,6 +84,7 @@ impl Finder<'_> {
             // "a day", "per hour", "every 3 hours", "each week", "daily"
             "each" => self.each(i),
             "every" => { let k = if ["every", "each"].contains(&self.w(i)) { i + 1 } else { return vec![] }; let mut r = self.amount(&dim("time"), false, k).map(|(k, v)| (k, Got::Q(v))).into_iter().collect::<Vec<_>>(); r.extend(self.period(k)); r }
+            "period" => self.period(i),
             "unit" => { let u = self.units_at(i); if u.is_empty() { vec![] } else { vec![(i + 1, Got::Units(u))] } }
             // "come by car", "wear glasses": a few words that have to come back in the question
             "phrase" => {
@@ -131,7 +132,7 @@ impl Finder<'_> {
         let (n, k) = match self.num(i) {
             Some(n) => (n, i + 1),
             None => {
-                let (k, n) = match self.w(i) { "a" | "an" => (i + 1, int(1)), "half" if ["a", "an"].contains(&self.w(i + 1)) => (i + 2, Rat::frac(1, 2)), _ => return None };
+                let (k, n) = match self.w(i) { "a" | "an" | "per" | "each" => (i + 1, int(1)), "half" if ["a", "an"].contains(&self.w(i + 1)) => (i + 2, Rat::frac(1, 2)), _ => return None };
                 if self.w(i) == "a" && self.w(i + 1) == "quarter" && self.w(i + 2) == "of" && ["a", "an"].contains(&self.w(i + 3)) { (Rat::frac(1, 4), i + 4) } else { (n, k) }
             }
         };
@@ -204,6 +205,8 @@ impl Finder<'_> {
             return if kind == "kind" { vec![] } else { got(i + 1, w.into()) };
         }
         let mut words: Vec<String> = vec![];
+        // "2.1 l lemonade": the l is no thing
+        if !det && k > 0 && self.num(k - 1).is_some() && !b.unit(w).is_empty() && !b.known_noun(w) { return vec![] }
         while words.len() < 4 {
             let Some(t) = self.t.get(k) else { break };
             let x = t.w.as_str();
@@ -212,7 +215,8 @@ impl Finder<'_> {
                 if n.one.len() < 2 || !b.unit(x).is_empty() && words.is_empty() && !det { continue }
                 // "Ann's age" is a number and no thing
                 if b.is(&n.one, "quantity") { continue }
-                let person = b.person(&n.one);
+                // "A caterer": a word of no list
+                let person = person(&n.one) && (det || b.known_noun(x));
                 if kind == "who" && !person { continue }
                 let mut all = words.clone();
                 all.push(n.one.clone());
@@ -238,11 +242,17 @@ impl Finder<'_> {
         let b = book();
         let last = key.rsplit(' ').next().unwrap_or(key);
         let name = b.is(key, "name") || !b.known_noun(last) && self.t.iter().any(|t| t.w == *key && t.cap && !t.first);
-        let person = name || b.person(last) || ["mr", "mrs", "ms", "dr"].iter().any(|t| key.starts_with(&format!("{t} ")));
-        let is = |s: &str| b.sense(key, "name").or(b.sense(last, "noun")).is_some_and(|x| x.has(s));
-        let sex = if is("he") || key.starts_with("mr ") { "he" } else if is("she") || key.starts_with("mrs ") || key.starts_with("ms ") { "she" } else { "" };
-        Topic { key: key.into(), person, sex, many: self.t.iter().any(|t| b.noun(&t.w).iter().any(|n| n.many && n.one == last)) }
+        let person = name || self::person(last) || ["mr", "mrs", "ms", "dr"].iter().any(|t| key.starts_with(&format!("{t} ")));
+        Topic { key: key.into(), person, sex: sex(key), many: self.t.iter().any(|t| b.noun(&t.w).iter().any(|n| n.many && n.one == last)) }
     }
+}
+fn person(noun: &str) -> bool {
+    book().person(noun) || !book().known_noun(noun) && ["er", "or", "ist"].iter().any(|e| noun.ends_with(e))
+}
+pub fn sex(key: &str) -> &'static str {
+    let b = book();
+    let is = |s: &str| b.sense(key, "name").or(b.sense(key.rsplit(' ').next().unwrap_or(key), "noun")).is_some_and(|x| x.has(s));
+    if is("he") || key.starts_with("mr ") { "he" } else if is("she") || key.starts_with("mrs ") || key.starts_with("ms ") { "she" } else { "" }
 }
 pub fn one_over(w: &str) -> Option<i64> {
     let w = w.strip_suffix('s').unwrap_or(w);

@@ -1,0 +1,81 @@
+scene a clock that is wrong
+about clock watch fast slow late early gains loses gained lost
+name e = how much the clock is ahead
+name t = what the clock shows
+name g = how much it goes ahead in one minute
+signed e g
+set clock = [ a|the|my|his|her|our|this|tom's|ann's ( {_:kind} ) clock|watch / it / {_:thing} / the time ]
+set shows = shows|says|showed|reads|is_at
+set now = ( now|exactly )
+set real = [ the ( right|real|correct|true|actual ) time / it ( really|actually|in fact|now ) / the time ( really|now ) ]
+say <clock> is {x:time} (too) fast (and @shows {c:clock}) => new e; e = x; t = c
+say <clock> is {x:time} (too) slow (and @shows {c:clock}) => new e; e = 0 - x; t = c
+say <clock> @shows {c:clock} (and is {x:time} (too) fast) => new t; t = c; e = x
+say <clock> @shows {c:clock} and is {x:time} (too) slow => new t; t = c; e = 0 - x
+say (it) is {x:time} (too) fast => new e; e = x
+say (it) is {x:time} (too) slow => new e; e = 0 - x
+say it is {c:clock} <now> => new real; real = c
+say <clock> gains {x:time} {T:each} => g = x / T
+say <clock> loses {x:time} {T:each} => g = 0 - x / T
+say <clock> is|was (set) right|correct (at {c:clock}) => new start; start = c
+say <clock> is|was set right|correctly at {c:clock} => new start; start = c
+ask what time is|was it (really|now|actually|in_fact) => t - e as clock
+ask what is|was the right|real|correct|true|actual time => t - e as clock
+ask how late is it (really|now|actually) => t - e as clock
+ask what (time) does <clock> show (now|then) => known real; real + e as clock
+ask what (time) does <clock> show after|in {h:time} => known start; start + h + g * h as clock
+ask how_much ( does it lose|gain|go_wrong ) (is that) in {h:time} => known g; abs(g * h)
+ask how_much is|does it (wrong|fast|slow|off) after {h:time} => known g; abs(g * h)
+read My watch shows 10:20 and is 15 minutes fast. What time is it? => 10:05
+twin My watch shows 10:20 and is 15 minutes slow. What time is it? => 10:35
+read My clock is 5 minutes fast. It shows 10:03. What time is it? => 9:58
+read A clock loses 2 minutes every 3 hours. How much in one day? => 16 minutes
+refuse My clock is 5 minutes fast. What time is it? => what it shows
+
+scene something that comes again and again
+about every bus train tram ferry light bell boat shuttle lighthouse leaves
+name f = the first time
+name d = the time from one to the next
+name e = the time from one to the next of the other
+set K = ( a|the|one {_:kind} )
+set goes = comes|leaves|goes|runs|rings|departs|starts|arrives|sails|flashes|passes|come|leave|go|run
+set when = ( (at|from|to|for) {_:name} )
+say (a|the) {A:kind} @goes every {x:time} (from {c:clock} (on|onwards)) => role bus A; new d; d = x; f = c; mark open_too
+say every {x:time} a|the|one {A:kind} @goes => role bus A; new d; d = x
+say {A:kind} @goes every {x:time} (from {c:clock} (on|onwards)) => role bus A; new d; d = x; f = c
+say (the|a) first|last (one|{A:kind}) (came|comes|is|was|left|leaves|goes|went) (at) {c:clock} => role bus A; new f; f = c
+say one ({A:kind}) @goes every {x:time} (,) (and) the_other|another|the_second (one) every {y:time} => role bus A; new d; d = x; e = y
+say two {A:kind} @goes every {x:time} and (every) {y:time} => role bus A; new d; d = x; e = y
+say (the) {A:kind} @goes every {x:time} (,) (and) (the) {B:kind} (@goes) every {y:time} => differ A B; new d; d = x; e = y
+say (at) {c:clock} they|both (@goes) (leave|start|ring|flash) together|at_the_same_time => new f; f = c; mark both
+say they|both (@goes) (leave|start|ring|flash|left|started) together|at_the_same_time at {c:clock} => new f; f = c; mark both
+say they|both start|leave|started|left|ring|rang together|at_the_same_time => mark both
+ask when does|do|will|is (the) next (one|{A:kind}) (come|leave|go|due|ring|start) => role bus A; new e; f + d as clock
+ask when does|do|will|is the {n:nth} (one|{A:kind}) (come|leave|go|due|ring|start) => role bus A; new e; f + d * (n - 1) as clock
+ask how_many ({A:kind}) (come|leave|go|do|run|are_there) (come|leave|go|run) (by|until|till) {c:clock} => role bus A; new e; test c > f; down((c - f) / d) + 1 as whole
+ask when do|will they|both (@goes) (next) (leave|start|ring|flash|meet) together|at_the_same_time (again|next) (next) => marked both; f + lcm(d, e) as clock
+ask after|in how_many minutes|what_time do|will they|both (@goes) (leave|start|ring|flash|meet) together|at_the_same_time (again|next) => marked both; new f; lcm(d, e)
+read A bus comes every 12 minutes. The last came at 8:07. When does the next one come? => 8:19
+twin A bus comes every 15 minutes. The last came at 8:07. When does the next one come? => 8:22
+read Every 15 minutes a bus leaves. The first one is at 6:00. When does the fifth leave? => 7:00
+read The bus comes every 20 minutes from 6:00. How many by 8:00? => 7
+refuse A bus comes every 12 minutes. When does the next one come? => when the last one came
+
+scene parts of a day one after the other
+about lessons breaks break lesson pause pauses starts begins
+name f = when it starts
+name t = how long it takes
+set what = [ the|a|our {_:kind} ( day ) / school / work / it / {_:thing} ]
+set part = lessons|classes|parts|talks|halves|rounds|sets
+set gap = [ a|one|the break|pause|interval / break|pause|interval ]
+say <what> starts|begins (at) {c:clock} => new f; f = c
+say <what> starts|begins at {c:clock} and has {n:n} @part of {x:time} (each) => new f; new t; f = c; t = n * x
+say (<what>) has {n:n} @part of {x:time} (each) => new t; t = n * x
+say there are {n:n} @part of {x:time} (each) => new t; t = n * x
+say (and) breaks of {x:time} (long) in_all|altogether|in_total => known t; t := t + x
+say there is <gap> of {x:time} => known t; t := t + x
+say <gap> of {x:time} => known t; t := t + x
+ask when does|is <what> end|finish|over|finished => f + t as clock
+ask how_long does <what> last|take => new f; t
+read The school day starts at 8:00 and has 6 lessons of 45 minutes and breaks of 30 minutes in all. When does it end? => 13:00
+twin The school day starts at 8:00 and has 5 lessons of 45 minutes and breaks of 30 minutes in all. When does it end? => 12:15

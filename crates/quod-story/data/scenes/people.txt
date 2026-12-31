@@ -28,7 +28,7 @@ say {p:part} of the rest|others|remaining|remainder ({K:kind}) (@does) {X:phrase
 say {b:n} by|on|in|with {X:phrase} => known g; g[X] = b
 say {p:part} by|on|in|with {X:phrase} => known g; g[X] = p * n
 say {p:part} of|and_of|and of those|these|them are|is {Y:phrase} => g[Y] = p * n
-say (and) the rest|others|remaining|remainder ({K:kind}) (@does) ({X:phrase}) => known g; role all K; new r; g[X] = n - sum(g); mark rest
+say (and) the rest|others|remaining|remainder ({K:kind}) (@does) ({X:phrase}) => known g; role all K; new r; g[X] = n - sum(g)
 say in a|the class {p:part} (@does) {X:phrase} => g[X] = p * n
 say {p:part} of the {K:kind} (in {_:thing}) (@does) {X:phrase} => role all K; g[X] = p * n
 say there are {a:n} {X:phrase} => known g; g[X] = a

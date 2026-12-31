@@ -1,0 +1,109 @@
+scene rows of things
+about of with in each
+name n = the number of *
+whole n
+loose q
+set has = has|have|hold|holds|contain|contains|with|of
+set verb = [ {_:who} ~plant|buy|pack|bake|have|drink|eat|order|put|set|load|use|make (up) / there are / [in|on a {_:thing}] there|are are / {_:thing} has|holds|contains|gets ]
+set each = ( each / in each )
+set gone = [ broken|sold|eaten|rotten|empty|bad|missing|withered|damaged|gone|cracked|burnt|taken|spoiled|drunk / ill|absent ]
+set in = ( in it|them|all / in total / altogether )
+set box = [ {_:kind} / {_:period} ]
+set part = morning|afternoon|evening|week|day|night
+say <verb> {a:n} <box> (@has|of) {b:n} {K:kind} <each> => new n[K]; n[K] = a * b
+say <verb> {a:n} <box> (@has|of) {b:n} {K:kind} <each> and {c:n} <box> (@has|of) {d:n} {L:kind} <each> => new n[K]; n[K] = a * b; n[L] := or(n[L], 0) + c * d
+say <verb> {a:n} <box> @has {b:n} <box> (each) @has {c:n} {K:kind} <each> => new n[K]; n[K] = a * b * c
+say (a|the|each|every|one {_:kind}) has {a:n} <box> @has {b:n} {K:kind} <each> => new n[K]; n[K] = a * b
+say (a|the|each|every|one {_:kind}) has {a:n} <box> @has {b:n} <box> (each) @has {c:n} {K:kind} <each> => new n[K]; n[K] = a * b * c
+say {_:thing} has {a:n} {R:kind} (,) (and) each {R:kind} has {b:n} {K:kind} => new n[K]; n[K] = a * b
+say {c:n} (of_them|of_these) are|is (already) <gone> => known n; bad := or(bad, 0) + c
+say {c:n} {K:kind} are|is (already) <gone> => known n; test among(n, K) > c; bad := or(bad, 0) + c
+ask how_many {F:kind} (are) (that|there|they|these|it|this|is) <in> => new bad; among(n, F) as F
+ask how_many {F:kind} is|are that|it|this|there <in> => new bad; among(n, F) as F
+ask how_many {F:kind} does|do|did it|{_:thing} have|has|plant|buy|hold|contain|need|bake (in all) => new bad; among(n, F) as F
+ask how_many are (still) whole|good|left|fresh|fine|usable|intact|full => known bad; test sum(n) > bad; sum(n) - bad as whole
+ask how_many {F:kind} are (still) whole|good|left|fresh|fine|usable|intact|full => known bad; test among(n, F) > bad; among(n, F) - bad as F
+read A gardener plants 4 rows of 8 roses and 3 rows of 5 tulips. How many flowers are that? => 47
+twin A gardener plants 4 rows of 8 roses and 2 rows of 5 tulips. How many flowers are that? => 42
+read A school year has 38 weeks with 5 days of 6 lessons. How many lessons is that? => 1140
+read A box of eggs has 2 rows of 5 eggs. 3 eggs are broken. How many are whole? => 7
+refuse A gardener plants 4 rows of 8 roses and 3 rows of 5 tulips. How many trees are that? => roses are no trees
+refuse A gardener plants 4 rows of 8 roses and 3 rows of 5 tulips. How many roses are left? => nothing went
+
+scene cups and trips of the same size
+about cups glasses bottles jugs mugs cans bags boxes trips laps rounds spoons spoonfuls buckets coins pills sheets crates parcels films lessons songs
+name s = how much one holds
+name t = how much it is in all
+set verb = [ {_:who} ~drink|eat|take|carry|buy|use|pour|swim|run|walk|have|pack|fill / it takes / there are ]
+set when = ( in|on|at the morning|afternoon|evening|night / at|for noon|lunch|breakfast|dinner|night / a day )
+say <verb> {a:n} {C:kind} (of|with) {m:meas} (each) (of {_:kind}) <when> => role cup C; new t; s = m; t = a * m
+say (<verb>) {b:n} (more) {C:kind} <when> => role cup C; known t; t := t + b * s
+meas: {g:mass} => g
+meas: {g:vol} => g
+meas: {g:len} => g
+meas: {g:time} => g
+ask how_much|how_far|what|how_long|how_heavy is|are|does|did (that|it|this|they|she|he) (drink|eat|carry|swim|run|walk) ( in all / altogether / in total / together / a day ) => t
+ask how_many litres|kilos|metres|km is|are|does|did (that|it|this|they|she|he) (drink|eat|carry|swim|run|walk) ( in all / altogether / in total / together / a day ) => t
+read Vera drinks 3 cups of 200 ml in the morning and 2 cups in the afternoon. How much is that? => 1 litre
+twin Vera drinks 3 cups of 200 ml in the morning and 4 cups in the afternoon. How much is that? => 1.4 litres
+refuse Vera drinks 3 cups of 200 ml in the morning and 2 glasses in the afternoon. How much is that? => a glass is no cup
+
+scene handed out
+about each every players children friends pupils guests people per
+name n = how many there are
+name k = how many went
+name w = what is left
+whole n w
+set give = gets|get|takes|receives|eats|has|needs|gives_away|drinks
+set left = [ (are) left (over) / remain|remains / are not used / does he|she have left ]
+set make = [ ~make|bake|need|order|buy|cook|prepare|have ]
+say there are {a:n} {K:kind} (in {_:thing}) => new n; role good K; n = a
+say each|every of {b:n} {_:kind} @give {c:n} ({K:kind}) => role good K; new k; k = b * c
+say {b:n} {_:kind} (each) get|take|receive|eat|have {c:n} ({K:kind}) each => role good K; new k; k = b * c
+say {_:who} (has|have) {a:n} {K:kind} => new n; role good K; n = a
+say it|he|she|they has|have {a:n} {K:kind} => new n; role good K; n = a
+say {_:who} gives {c:n} ({K:kind}) to each of {b:n} {_:kind} => role good K; new k; k = b * c
+say {_:who} ( <make> / plans|plan ) {c:n} {K:kind} [per / a|every / for a|each|every / for] {P:kind} => role good K; new e; role eater P; e = c
+say {_:who} ( <make> / plans|plan ) {c:n} {K:kind} for each {P:kind} => role good K; new e; role eater P; e = c
+say {_:who} ~make|bake|cook|build|sew|knit {b:n} {P:kind} => known e; role eater P; new k; k = e * b
+say {b:n} {P:kind} (come|arrive|are_there) => known e; role eater P; new k; k = e * b
+say {_:who} uses {c:n} {K:kind} for each {P:kind} and bakes|makes|cooks {b:n} {P:kind} => role good K; new k; k = c * b
+say {c:n} {K:kind} are left (over) => known k; role good K; w = c
+say (now) there are {c:n} {K:kind} left (over) => known k; role good K; w = c
+ask how_many ({K:kind}) <left> => role good K; known n; known k; n - k as whole
+ask how_many {K:kind} ( did|does|do|will {_:who} ) ( <make> ) (at first) => role good K; known w; k + w as K
+read There are 32 cards. Each of 4 players gets 7. How many cards remain? => 4
+twin There are 32 cards. Each of 4 players gets 6. How many cards remain? => 8
+read A caterer plans 3 rolls per guest. 45 guests come and 10 rolls are left over. How many rolls did he make? => 145
+read A cook uses 3 eggs for each cake and bakes 7 cakes. He has 30 eggs. How many are left? => 9
+refuse There are 32 cards. Each of 4 players gets 9. How many cards remain? => not enough cards
+
+scene handshakes and hidden brothers
+about hands handshakes brothers sisters brother sister clinks matches games
+settles same ones for all
+name n = how many people there are
+name b = how many brothers there are
+name s = how many sisters there are
+loose b s
+say {k:n} [people|friends|guests|men|women|colleagues|players|teams / of us] (all) (each) shake (hands) (hands) (with) (each other|with everybody|once|all) => n = k
+say {k:n} people|friends|guests|men|women|colleagues each shake hands with the other|others {m:n} => test m = k - 1; n = k
+say {k:n} people|friends|guests|men|women|colleagues each|all shake hands (with each other / with everybody else / once) => n = k
+say everybody|everyone|each (one) shakes hands with everybody|everyone|every other (else) (once) => known n
+say {k:n} teams|players play each other once => n = k
+say each|every (team|player) plays (against) every other (team|player) once => known n
+say there are {k:n} teams|players (in {_:thing}) => n = k
+say {k:n} people|friends|guests meet => n = k
+ask how_many handshakes ( are there / are that / is that ) => n * (n - 1) / 2
+ask how_many games|matches ( are there / are played / is that / are needed ) => n * (n - 1) / 2
+say {A:thing} has {k:n} brothers and each (brother|of_them) has {m:n} sisters => role who A; assume All of them have the same parents.; b = k; s = m; mark brothers
+say {A:thing} has {k:n} sisters and each (sister|of_them) has {m:n} brothers => role who A; assume All of them have the same parents.; s = k; b = m; mark sisters
+ask how_many sisters does {A:thing} have => role who A; marked brothers; male A; s
+ask how_many sisters does {A:thing} have => role who A; marked brothers; female A; test s > 0; s - 1
+ask how_many brothers does {A:thing} have => role who A; marked sisters; female A; b
+ask how_many brothers does {A:thing} have => role who A; marked sisters; male A; test b > 0; b - 1
+read 5 people each shake hands with the other 4. How many handshakes? => 10
+read 6 friends all shake hands with each other. How many handshakes are there? => 15
+read Tom has 2 brothers and each brother has 3 sisters. How many sisters does Tom have? => 3
+twin Lisa has 2 brothers and each brother has 3 sisters. How many sisters does Lisa have? => 2
+read Paul has 3 sisters and each sister has 2 brothers. How many brothers does Paul have? => 1
+refuse Robin has 3 sisters and each sister has 2 brothers. How many brothers does Robin have? => a boy or a girl

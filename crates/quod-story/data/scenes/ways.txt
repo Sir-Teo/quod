@@ -3,11 +3,11 @@ about km mile miles m metre metres km/h mph
 name s = the way
 name t = the time on the way
 name p = the time of rest
-loose p
 name v = the speed
 set ride = ride|rides|rode|drive|drives|drove|walk|walks|walked|cycle|cycles|cycled|run|runs|ran|go|goes|went|travel|travels|travelled|fly|flies|flew|sail|sails|sailed|hike|hikes|hiked|swim|swims|swam|jog|jogs
 set at = at|with ( a speed of )
 set then = ( then|again )
+set rest = [ rest|rests|rested|stop|stops|stopped|pause|pauses / has|takes|makes a break|rest|pause of / waits ]
 say {A:thing} @ride {l:len} (there|to_work|to_school) in {h:time} => role who A; new s; s = l; t = h; v = l / h
 say {A:thing} @ride {l:len} (there) at {k:speed} => role who A; new s; s = l; t = l / k; v = k
 say {A:thing} @ride {h:time} at {k:speed} => role who A; new s; s = k * h; t = h; v = k
@@ -19,7 +19,9 @@ say (then|he|she|it) <then> (@ride) (another|a further) {l:len} in {h:time} => k
 say (then|he|she|it) <then> (@ride) (another|a further) {l:len} at {k:speed} => known s; s := s + l; t := t + l / k
 say (then|he|she|it) <then> @ride (for) (another|a further) {h:time} at {k:speed} => known s; s := s + k * h; t := t + h
 say (then|he|she|it) <then> @ride another {h:time} => known v; known s; s := s + v * h; t := t + h
-say (he|she|it) (then) [rest|rests|rested|stop|stops|stopped|pause|pauses / has|takes|makes a break|rest|pause of / waits] (for) {h:time} => known s; p := or(p, 0) + h
+say (he|she|it) (then) <rest> (for) {h:time} => known s; p := or(p, 0) + h
+say (then|he|she|it) <rest> (for) {h:time} [and / , / , and / , then / and then] <then> @ride (for) {g:time} at {k:speed} => known s; p := or(p, 0) + h; s := s + k * g; t := t + g; aside
+say (then|he|she|it) <rest> (for) {h:time} [and / , / , and / , then / and then] <then> @ride (another|a further) {l:len} at {k:speed} => known s; p := or(p, 0) + h; s := s + l; t := t + l / k; aside
 ask how_far does|did|has {A:thing} (still) (@ride|gone|come|get|got|walked|driven|ridden|travelled) (in all|total / altogether) => role who A; s
 ask how_long does|did {A:thing} (@ride|take|need) (for {W:thing}) (in all|total / altogether) => role who A; test W > 0; t + p
 ask how_long does|did {A:thing} @ride (in all|total / altogether) => role who A; t
@@ -59,7 +61,7 @@ say one @go|goes|rides|walks|drives|runs|flies|travels|cycles (at) {p:speed} (,)
 say <two> @go <where> <away> <at> {p:speed} and (at) {q:speed} => role one A; role other B; role kinds K; new w; a = p; b = q; w = 0 - p - q
 say <two> @go <where> <at> {p:speed} and (at) {q:speed} <away> => role one A; role other B; role kinds K; new w; a = p; b = q; w = 0 - p - q
 say <two> @go <where> <same> <at> {p:speed} and (at) {q:speed} => role one A; role other B; role kinds K; new w; a = p; b = q; w = 0 - abs(p - q)
-say <two> @go {_:thing} (,) one north|south at {p:speed} (,) (and) one|the_other east|west at {q:speed} => role one A; role other B; role kinds K; new w; mark square; a = p; b = q; w = 0 - root(p * p + q * q)
+say <two> @go {_:thing} (,) one north|south at {p:speed} (,) (and) one|the_other east|west at {q:speed} => role one A; role other B; role kinds K; new w; a = p; b = q; w = 0 - root(p * p + q * q)
 say {A:thing} [drives|rides|walks|runs|goes|sails|flies|travels / starts|leaves|sets_off] at {p:speed} => new a; role first A; a = p
 say {t:time} later {B:thing} [follows|starts|leaves|sets_off / drives|rides|goes|runs after him|her|it] ({A:thing}) (him|her|it) at {q:speed} => role first A; role later B; known a; new w; b = q; d = a * t; test b > a; w = b - a
 say {B:thing} [follows|starts|leaves|sets_off] {t:time} later at {q:speed} => role later B; known a; new w; b = q; d = a * t; test b > a; w = b - a

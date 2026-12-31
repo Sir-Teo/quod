@@ -132,6 +132,12 @@ impl State {
             let v: Vec<Val> = self.vals.iter().filter(|(k, _)| k.starts_with(&format!("{n}["))).filter_map(|(_, v)| v.last().cloned()).collect();
             return match f { "count" => Ok(Val::num(int(v.len() as i64))), "only" => if let [v] = v.as_slice() { Ok(v.clone()) } else { Err(Off) }, _ => { let (a, b) = v.split_first().ok_or(Off)?; b.iter().try_fold(a.clone(), |a, b| State::add(&a, b, 1)) } };
         }
+        // All of these that are flowers, where nothing else was told: `among(n, F)`
+        if let ("among", Expr::Name(n, None), Expr::Name(k, None)) = (f, &x[0], x.get(1).unwrap_or(&x[0])) {
+            let Some((_, Got::K(k))) = env.iter().find(|y| y.0 == *k) else { return Err(Off) };
+            let mut v = self.vals.iter().filter_map(|(x, v)| Some((x.strip_prefix(&format!("{n}["))?.strip_suffix(']')?, v.last()?.clone())));
+            return v.try_fold(Val::num(int(0)), |a, (x, b)| if kin(x, k) { State::add(&a, &b, 1) } else { Err(Off) });
+        }
         if f == "or" { let mut y = self.clone(); if let Ok(v) = y.eval(s, &x[0], env) { *self = y; return Ok(v) } return self.eval(s, &x[1], env) }
         let v: Vec<Val> = x.iter().map(|x| self.eval(s, x, env)).collect::<Res<_>>()?;
         let same = |a: &Val, b: &Val| if a.dims == b.dims { Ok(()) } else { Err(Off) };
@@ -178,11 +184,23 @@ impl State {
             let start = self.w.eqs.len();
             // What only a word that is left out here would say
             let mut v = vec![];
-            match a { Act::Set(_, _, _, e) => names(e, &mut v), Act::Same(a, b) | Act::Test(_, a, b) => { names(a, &mut v); names(b, &mut v) } _ => {} }
+            match a { Act::Set(_, _, _, e) => names(e, &mut v), Act::Same(a, b) | Act::Test(_, a, b) => { names(a, &mut v); names(b, &mut v) } Act::New(_, Some(i)) | Act::Known(_, Some(i)) => v.push(i.clone()), _ => {} }
             if v.iter().any(|n| r.slots.contains(n) && !env.iter().any(|x| x.0 == *n)) { continue }
             self.act(s, a, env, from)?;
             let mut v = vec![];
-            match a { Act::Set(n, _, _, e) => { v.push(n.clone()); names(e, &mut v) } Act::Same(a, b) => { names(a, &mut v); names(b, &mut v) } _ => continue }
+            match a {
+                Act::Set(n, _, _, e) => { v.push(n.clone()); names(e, &mut v) }
+                Act::Same(a, b) => { names(a, &mut v); names(b, &mut v) }
+                // A number that had to stand a test did its part: without it there would be no answer
+                Act::Test(_, a, b) => {
+                    names(a, &mut v); names(b, &mut v);
+                    let mut at = vec![];
+                    self.places(&v, env, &self.clause.to_string(), &mut at);
+                    for (k, _) in at { self.told.remove(&k); }
+                    continue
+                }
+                _ => continue,
+            }
             let mask = (start..self.w.eqs.len()).fold(0, |m: Used, i| m | 1 << i);
             let mut at = vec![(self.clause.to_string(), String::new())];
             self.places(&v, env, &self.clause.to_string(), &mut at);
@@ -197,8 +215,8 @@ impl State {
             Act::Role(n, of) => { let k = State::key("", &Some(of.clone()), env)?; if *self.roles.entry(n.clone()).or_insert(k.clone()) != k { return Err(Off) } }
             Act::Moved(n, of) => if self.vals.get(&State::key(n, of, env)?).is_none_or(|v| v.len() < 2) { return Err(Off) },
             Act::Still(n, of) => if self.vals.get(&State::key(n, of, env)?).is_none_or(|v| v.len() != 1) { return Err(Off) },
-            Act::Mark(n) => { self.roles.insert(format!("mark {n}"), String::new()); }
-            Act::Marked(n) => if !self.roles.contains_key(&format!("mark {n}")) { return Err(Off) },
+            Act::Mark(n) => { let n = n.strip_suffix("_too").map_or((n.as_str(), ""), |n| (n, "loose")); self.roles.insert(format!("mark {}", n.0), n.1.into()); }
+            Act::Marked(n) => match self.roles.get_mut(&format!("mark {n}")) { Some(x) => *x = "seen".into(), None => return Err(Off) },
             Act::Aside => { self.roles.insert(format!("aside {}", self.clause), String::new()); for e in &mut self.w.eqs[from..] { e.from = From::Rule } }
             Act::Set(n, of, up, e) => {
                 // "t = 3", where t is a phrase of the sentence
@@ -221,6 +239,8 @@ impl State {
             }
             Act::New(n, of) => if self.has(&State::key(n, of, env)?) { return Err(Off) },
             Act::Known(n, of) => if !self.has(&State::key(n, of, env)?) { return Err(Off) },
+            Act::Sex(sex, a) => match env.iter().find(|x| x.0 == *a) { Some((_, Got::K(k))) if find::sex(k) == *sex => {} _ => return Err(Off) },
+            Act::Kin(a, b) => { let (a, b) = (State::key("", &Some(a.clone()), env)?, State::key("", &Some(b.clone()), env)?); if !kin(a.trim_matches(['[', ']']), b.trim_matches(['[', ']'])) { return Err(Off) } }
             Act::Differ(a, b) => if State::key("", &Some(a.clone()), env)? == State::key("", &Some(b.clone()), env)? { return Err(Off) },
             Act::Assume(t) => if !self.w.known.contains(t) { self.w.known.push(t.clone()) },
         }
@@ -238,6 +258,10 @@ impl State {
         if let Some(d) = find(e, env) { return Ok(d) }
         self.w.units.iter().find(|u| u.dims != dim("time") && u.dims != dim("year")).map(|u| u.dims.clone()).or(Some(Dims::new())).ok_or(Off)
     }
+}
+/// Roses are flowers, red balls are balls
+fn kin(one: &str, all: &str) -> bool {
+    one == all || one.ends_with(&format!(" {all}")) || !all.contains(' ') && book().is_a(one.rsplit(' ').next().unwrap_or(one), all)
 }
 const BETWEEN: [&[&str]; 14] = [&[",", "and", "then"], &["and", "then"], &[",", "and"], &[",", "but"], &[",", "then"], &[","], &["and"], &["but"], &["then"], &[";"], &[",", "so"], &["while"], &[",", "while"], &["so"]];
 struct Told<'a> { scene: &'a Scene, units: &'a [Unit] }
@@ -275,7 +299,12 @@ impl Told<'_> {
     fn question(&self, x: &mut State, r: &Rule, env: &Env) -> Res<()> {
         for e in &r.out {
             let v = x.eval(self.scene, e, env)?;
-            let mut a = Ask { val: v, unit: None, form: Form::Number, noun: String::new() };
+            // Euros times litres for a kilo: nobody asks for that
+            if v.dims.len() > 1 && v.dims != dims_of("speed").unwrap_or_default() { return Err(Off) }
+            // A story of cents alone is answered in cents
+            let small: Vec<&Unit> = self.units.iter().filter(|u| u.dims == dim("money")).collect();
+            let small = match small.as_slice() { [u] if v.dims == u.dims && u.size < int(1) => Some((*u).clone()), _ => None };
+            let mut a = Ask { val: v, unit: small, form: Form::Number, noun: String::new() };
             match r.form.as_str() {
                 "" => {}
                 "percent" => { if !a.val.dims.is_empty() { return Err(Off) } a.form = Form::Percent }
@@ -284,7 +313,7 @@ impl Told<'_> {
                 "clock" => { if a.val.dims != dim("clock") { return Err(Off) } a.form = Form::Clock }
                 n => match env.iter().find(|y| y.0 == *n).map(|y| &y.1) {
                     Some(Got::Units(u)) => a.unit = Some(u.iter().find(|u| u.dims == a.val.dims).ok_or(Off)?.clone()),
-                    Some(Got::K(k)) => { if !a.val.dims.is_empty() { return Err(Off) } a.noun = k.clone() }
+                    Some(Got::K(k)) => if a.val.dims.is_empty() { a.noun = k.clone() },
                     None if n.starts_with(|c: char| c.is_uppercase()) => {}
                     _ => { if !a.val.dims.is_empty() { return Err(Off) } a.noun = n.replace('_', " ") }
                 },
@@ -292,6 +321,13 @@ impl Told<'_> {
             x.w.asks.push(a);
         }
         Ok(())
+    }
+    /// How far the rules get into a sentence that none of them reads, for whoever writes them
+    fn nearly(&self, s: &Sentence, st: &State) -> String {
+        let f = self.finder(&s.toks, st);
+        let far = |r: &Rule| (1..=r.nodes.len()).rev().find_map(|n| f.row(&r.nodes[..n], 0, &vec![]).into_iter().map(|x| x.0).max()).unwrap_or(0);
+        let r = self.scene.say.iter().chain(if s.asks { self.scene.ask.as_slice() } else { &[] }).map(|r| (far(r), &r.line)).max_by_key(|x| x.0);
+        r.filter(|r| r.0 > 0).map_or(String::new(), |(k, l)| format!(", but to \"{}\" with {l}", s.toks[k - 1].raw))
     }
     /// All ways through a sentence. A question can have a condition before it or behind it
     fn sentence(&self, s: &Sentence, st: &State) -> Vec<State> {
@@ -334,6 +370,8 @@ fn judge(s: &Scene, st: &State) -> Result<Found, String> {
         f.text.push(text(w, a, &r).ok_or("this is no time of day")?);
         f.values.push(r);
     }
+    // "The second is half price": what was said without a number has its part in the answer too
+    if let Some((k, _)) = st.roles.iter().find(|(k, v)| k.starts_with("mark ") && k.as_str() != "mark whole" && v.is_empty()) { return Err(format!("this was told and has no part in the answer: {}", &k[5..])) }
     for (k, (text, mask)) in &st.told {
         if mask & used != 0 || st.roles.contains_key(&format!("aside {}", k.split('/').next().unwrap_or(k))) { continue }
         let n = say::steps(w, *mask).join("");
@@ -345,8 +383,20 @@ fn judge(s: &Scene, st: &State) -> Result<Found, String> {
     Ok(f)
 }
 /// Every scene that can read the whole story, with what comes out
-fn all(text: &str, ends: &mut Vec<String>) -> Vec<(&'static str, State, Result<Found, String>)> {
-    let story = sentences(text);
+fn all(text: &str, free: &dyn Fn(&Scene) -> bool, mut ends: Option<&mut Vec<String>>) -> Vec<(&'static str, State, Result<Found, String>)> {
+    let mut story = sentences(text);
+    // "A model at 1:18" speaks of no time of day
+    let scale = story.iter().flat_map(|s| &s.toks).any(|t| ["model", "scale", "map", "ratio"].contains(&t.w.as_str()));
+    if scale { for t in story.iter_mut().flat_map(|s| &mut s.toks) { if let (Kind::Time(..), Some((a, b))) = (&t.k, t.raw.split_once(':')) { if let (Ok(a), Ok(b)) = (a.parse::<i64>(), b.parse::<i64>()) { t.k = Kind::Ratio(vec![int(a), int(b)]) } } } }
+    // "2:3" as the patterns write it: 2 : 3
+    for s in &mut story { s.toks = s.toks.iter().flat_map(|t| match &t.k {
+        Kind::Ratio(v) => v.iter().enumerate().flat_map(|(i, r)| {
+            let n = Token { w: say::number(r), raw: say::number(r), k: Kind::Num(r.clone()), cap: false, first: t.first && i == 0 };
+            let dots = Token { w: ":".into(), raw: ":".into(), k: Kind::Mark, cap: false, first: false };
+            if i == 0 { vec![n] } else { vec![dots, n] }
+        }).collect(),
+        _ => vec![t.clone()],
+    }).collect() }
     let mut out = vec![];
     if story.iter().rev().skip(1).any(|s| s.asks) || !story.last().is_some_and(|s| s.asks) || story.iter().map(|s| s.toks.len()).sum::<usize>() > 120 { return out }
     let toks = || story.iter().flat_map(|s| &s.toks);
@@ -362,32 +412,39 @@ fn all(text: &str, ends: &mut Vec<String>) -> Vec<(&'static str, State, Result<F
     if let [u] = units.iter().filter(|u| u.dims == dim("len")).collect::<Vec<_>>().as_slice() { shown.extend(book().unit(&format!("square_{}", u.name)).iter().cloned()) }
     let base = World { units: shown, money: units.iter().find(|u| u.dims == dim("money") && u.size >= int(1)).map_or(String::new(), |u| u.name.clone()), ..World::default() };
     for s in scenes() {
-        if !s.about.iter().all(|v| v.iter().any(|a| toks().any(|t| t.w == *a))) { continue }
+        if !free(s) || !s.about.iter().all(|v| v.iter().any(|a| toks().any(|t| t.w == *a))) { continue }
         let told = Told { scene: s, units: &units };
         let mut first = State { w: base.clone(), ..State::default() };
         if clocks { first.w.spans.push(Span { noun: String::new(), start: None, end: None, dur: None, sure: false, at: vec![int(0)], plan: false }) }
         let mut now = vec![first];
         for (i, x) in story.iter().enumerate() {
+            let before = if ends.is_some() { now.clone() } else { vec![] };
             now = now.into_iter().flat_map(|mut st| { st.w.now = i; told.sentence(x, &st) }).collect();
             if now.len() > MOST { now.clear() }
-            if now.is_empty() { ends.push(format!("{}: no way through {}", s.name, x.text)); break }
+            if now.is_empty() { if let Some(ends) = ends.as_mut() { ends.push(format!("{}: no way through {}{}", s.name, x.text, before.first().map_or(String::new(), |b| told.nearly(x, b)))) } break }
         }
         for st in now { let r = judge(s, &st); out.push((s.name.as_str(), st, r)) }
     }
     out
 }
-pub fn read(text: &str) -> Option<Reading> {
-    let all = all(text, &mut vec![]);
+/// `why` the great grammar did not answer: a doubt about the story itself stays, but for the scenes that settle it
+pub fn read(text: &str, why: &str) -> Option<Reading> {
+    let free = |s: &Scene| !crate::limits::doubt(why) || s.settles.iter().any(|x| why.contains(x));
+    if !scenes().iter().any(free) { return None }
+    let all = all(text, &free, None);
     // The one that names the things that were counted comes first
     let (name, st, found) = all.iter().filter_map(|(n, s, r)| Some((*n, s, r.as_ref().ok()?))).max_by_key(|x| x.2.text.iter().map(String::len).sum::<usize>())?;
     let kind = |st: &State| st.w.asks.iter().map(|a| (a.val.dims.clone(), a.form.clone())).collect::<Vec<_>>();
     // Another way to read it that ends elsewhere, or in the same scene nowhere
-    if all.iter().any(|(n, s, r)| match r { Ok(f) => f.values != found.values || f.text != found.text && kind(s) != kind(st), Err(_) => *n == name }) { return None }
+    let scene = scenes().iter().find(|s| s.name == name)?;
+    // One that leaves a number over but ends at the same amount is no other way to read it
+    let same = |s: &State| { let mut s = s.clone(); s.told.clear(); judge(scene, &s).is_ok_and(|f| f.values == found.values) };
+    if all.iter().any(|(n, s, r)| match r { Ok(f) => f.values != found.values || f.text != found.text && kind(s) != kind(st), Err(_) => *n == name && !same(s) }) { return None }
     let lines = sentences(text).iter().enumerate().map(|(i, s)| Line { sentence: s.text.clone(), read: st.w.read.iter().filter(|r| r.0 == i).map(|r| r.1.clone()).collect() }).collect();
     Some(Reading { lines, found: Some(found.clone()) })
 }
 pub fn trace(text: &str) -> Vec<String> {
     let mut ends = vec![];
-    let v = all(text, &mut ends);
+    let v = all(text, &|_| true, Some(&mut ends));
     v.into_iter().map(|(n, st, r)| format!("{n}: {:?} | {:?}", r.map(|f| f.text), st.w.read)).chain(ends).collect()
 }

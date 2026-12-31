@@ -41,6 +41,8 @@ impl Reader<'_> {
             let v = match &o.amt { Amt::Num(x) => Val::num(x.clone()), Amt::Unit(x, u) => Val::of(x * &u.size, u.dims.clone()), _ => return no("how much that is was not said") };
             if v.dims == dim("money") && ["note", "bill", "coin", "voucher"].contains(&n.noun.as_str()) { return Ok(()) }
             if v.dims == dim("money") || v.dims == dim("time") { return no("what is in it was not understood") }
+            // "4 rows of 8 roses and 3 rows of 5 tulips": these are not the same rows
+            if self.w.rates.iter().any(|r| r.per == q.kind && r.of != k && r.val.dims == v.dims && !self.covers(&r.of, &k) && !self.covers(&k, &r.of)) { return no(format!("which {} hold what was not understood", show(&q.kind, true))) }
             self.rate(k, q.kind.clone(), v)?;
         }
         for p in &n.post {

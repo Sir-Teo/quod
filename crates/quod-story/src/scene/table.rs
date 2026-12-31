@@ -32,6 +32,10 @@ pub enum Act {
     New(String, Option<String>),
     Known(String, Option<String>),
     Differ(String, String),
+    /// The first is one of the second: roses are flowers
+    Kin(String, String),
+    /// A man or a boy, or a woman or a girl
+    Sex(&'static str, String),
     Assume(String),
     /// Whoever plays this part is the same all through the story
     Role(String, String),
@@ -61,6 +65,8 @@ pub struct Scene {
     pub names: HashMap<String, String>,
     /// What can be told and be of no use, and is shown as that
     pub loose: Vec<String>,
+    /// Doubts of the great grammar that the words of this scene settle
+    pub settles: Vec<String>,
 }
 
 struct Lex<'a> { t: Vec<&'a str>, i: usize }
@@ -126,6 +132,9 @@ fn act(s: &str) -> Act {
     if l.take("still") { let n = l.next().into(); return Act::Still(n, l.index()) }
     if l.take("aside") { return Act::Aside }
     if l.take("role") { return Act::Role(l.next().into(), l.next().into()) }
+    if l.take("male") { return Act::Sex("he", l.next().into()) }
+    if l.take("female") { return Act::Sex("she", l.next().into()) }
+    if l.take("kin") { return Act::Kin(l.next().into(), l.next().into()) }
     if l.take("differ") { return Act::Differ(l.next().into(), l.next().into()) }
     if l.take("test") { let a = l.sum(); let op = l.next().to_string(); return Act::Test(op, a, l.sum()) }
     let a = l.sum();
@@ -225,16 +234,20 @@ fn check(r: &Rule) -> Vec<String> {
     let mut all = vec![];
     slots(&r.nodes, &mut all);
     let mut used = vec![r.form.clone()];
+    // "3 boxes, and each box": the name that comes twice has to be the same one
+    let parts: Vec<Vec<(String, String)>> = r.nodes.iter().map(|n| { let mut v = vec![]; slots(std::slice::from_ref(n), &mut v); v }).collect();
+    used.extend(all.iter().map(|x| x.0.clone()).filter(|n| parts.iter().filter(|p| p.iter().any(|x| x.0 == *n)).count() > 1));
     r.out.iter().for_each(|e| names(e, &mut used));
     for a in &r.acts { match a {
         Act::Set(n, i, _, e) => { used.push(n.clone()); used.extend(i.iter().map(|i| i.trim_start_matches('^').to_string())); names(e, &mut used) }
         Act::Same(a, b) | Act::Test(_, a, b) => { names(a, &mut used); names(b, &mut used) }
         Act::Role(_, i) => used.push(i.clone()),
         Act::New(_, i) | Act::Known(_, i) | Act::Moved(_, i) | Act::Still(_, i) => used.extend(i.clone()),
-        Act::Differ(a, b) => used.extend([a.clone(), b.clone()]),
+        Act::Sex(_, a) => used.push(a.clone()),
+        Act::Differ(a, b) | Act::Kin(a, b) => used.extend([a.clone(), b.clone()]),
         Act::Assume(_) | Act::Aside | Act::Mark(_) | Act::Marked(_) => {}
     } }
-    all.into_iter().filter(|(n, k)| !(k == "unit" || n == "_" && ["thing", "kind", "who"].contains(&k.as_str()) || used.contains(n))).map(|(n, _)| format!("{n} is lost: {}", r.line)).collect()
+    all.into_iter().filter(|(n, k)| !(k == "unit" || n == "_" && ["thing", "kind", "who", "period"].contains(&k.as_str()) || used.contains(n))).map(|(n, _)| format!("{n} is lost: {}", r.line)).collect()
 }
 pub fn scenes() -> &'static [Scene] {
     static S: OnceLock<Vec<Scene>> = OnceLock::new();
@@ -260,6 +273,7 @@ pub fn scenes() -> &'static [Scene] {
                     "set" => { let (n, v) = rest.split_once(" = ").expect("a list"); own.insert(n.trim().into(), v.trim().into()); }
                     "about" => s.about.push(rest.split_whitespace().map(String::from).collect()),
                     "whole" => s.whole.extend(rest.split_whitespace().map(String::from)),
+                    "settles" => s.settles.push(rest.trim().into()),
                     "loose" => s.loose.extend(rest.split_whitespace().map(String::from)),
                     "signed" => s.signed = Some(rest.split_whitespace().map(String::from).collect()),
                     "name" => { let (n, v) = rest.split_once(" = ").expect("a name"); s.names.insert(n.trim().into(), v.trim().into()); }
