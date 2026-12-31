@@ -519,50 +519,28 @@ pub fn hamiltonian(cx: &mut Cx, a: &[Expr]) -> R {
         Err(()) => cx.refuse(No::Unsupported, "No round was found in 200,000 steps, and not everything was tried. This question becomes hard quickly as a graph grows"),
     }
 }
-/// The shortest round trip by Held and Karp: the best way through each set of places that ends at each of them.
+/// The shortest round trip by Held and Karp: the best way through each set of places that ends at each of them. The answer is
+/// its length and the vertices in their order, as for places in the plane.
 pub fn tour(cx: &mut Cx, a: &[Expr]) -> R {
     let g = net(cx, a)?;
     positive(cx, g)?;
     let n = g.v.len();
-    if !(2..=13).contains(&n) {
-        return cx.refuse(No::Unsupported, "The shortest round trip is worked out for 2 to 13 places. With more there are too many orders to be sure of the best");
+    if !(2..=PLACES).contains(&n) {
+        return cx.refuse(No::Unsupported, say!("The shortest round trip is worked out for 2 to {most} places. With more there are too many orders to be sure of the best", most = PLACES));
     }
     let next = g.next(false);
     let all: Vec<Ways> = (0..n).map(|s| far(cx, g, &next, s)).collect::<R<_>>()?;
     if all.iter().flatten().any(Option::is_none) {
         return cx.refuse(No::Undefined, "There is no round trip: not every place can be reached from every other");
     }
-    let d = |x: usize, y: usize| all[x][y].as_ref().map_or(Rat::zero(), |p| p.0.clone());
-    cx.spend((40 * n * n) as u64 * (1 << (n - 1)))?;
-    // Sets of the places 1 to n-1
-    let m = n - 1;
-    let mut best: Vec<Vec<Option<(Rat, usize)>>> = vec![vec![None; m]; 1 << m];
-    for k in 0..m {
-        best[1 << k][k] = Some((d(0, k + 1), m));
-    }
-    for set in 1..1usize << m {
-        for k in (0..m).filter(|k| set >> k & 1 == 1) {
-            let Some((so, _)) = best[set][k].clone() else { continue };
-            for j in (0..m).filter(|j| set >> j & 1 == 0) {
-                let l = &so + &d(k + 1, j + 1);
-                let to = &mut best[set | 1 << j][j];
-                if to.as_ref().is_none_or(|o| l < o.0) {
-                    *to = Some((l, k));
-                }
-            }
-        }
-    }
-    let full = (1 << m) - 1;
-    let Some((l, last)) = (0..m).filter_map(|k| best[full][k].as_ref().map(|b| (&b.0 + &d(k + 1, 0), k))).min() else { return cx.refuse(No::Unsupported, "No round trip was found") };
-    let (mut set, mut k, mut stops) = (full, last, vec![0]);
-    while k < m {
-        stops.push(k + 1);
-        let p = best[set][k].as_ref().map_or(m, |b| b.1);
-        set ^= 1 << k;
-        k = p;
-    }
-    stops.push(0);
-    stops.reverse();
+    // As whole numbers of the smallest part, so that the comparison is exact
+    let part = all.iter().flatten().flatten().fold(quod_num::Int::from(1), |l, d| l.lcm(d.0.den()));
+    let whole: Option<Vec<i64>> = all.iter().flatten().flatten().map(|d| (&d.0 * &Rat::from(part.clone())).to_i64().filter(|x| *x < 1 << 57)).collect();
+    let Some(whole) = whole else { return cx.refuse(No::Unsupported, "These lengths have too many digits to compare all round trips exactly") };
+    cx.spend((3 * n * n) as u64 * (1 << (n - 1)))?;
+    let _room = cx.room((24 * n as u64) << (n - 1))?;
+    let Some((l, stops)) = best(n, &|x, y| whole[x * n + y], None) else { return cx.refuse(No::Unsupported, "No round trip was found") };
+    let l = &Rat::from(quod_num::Int::from(l)) / &Rat::from(part);
     // Between two stops the way may lead through other places
     let mut v = vec![0];
     for w in stops.windows(2) {
@@ -573,5 +551,129 @@ pub fn tour(cx: &mut Cx, a: &[Expr]) -> R {
     if twice {
         cx.note("Some places are passed more than once, because that is shorter or there is no other way");
     }
-    done(g.names(v))
+    done(Expr::list(vec![g.sized(&l), g.names(v)]))
+}
+
+// ---------- places ----------
+/// The best order in which to come to `n` places, by Held and Karp. With `ends` it is a way from the one to the other, without
+/// it a round from the first place that ends there again.
+pub fn best<T: Copy + PartialOrd + std::ops::Add<Output = T>>(n: usize, d: &dyn Fn(usize, usize) -> T, ends: Option<(usize, usize)>) -> Option<(T, Vec<usize>)> {
+    let (s, t) = ends.unwrap_or((0, 0));
+    // The places between, which can come in any order
+    let mid: Vec<usize> = (0..n).filter(|k| *k != s && *k != t).collect();
+    let m = mid.len();
+    if m == 0 { return Some(if s == t { (d(s, s), vec![s, s]) } else { (d(s, t), vec![s, t]) }) }
+    let mut best: Vec<Option<(T, u8)>> = vec![None; m << m];
+    (0..m).for_each(|k| best[(1 << k) * m + k] = Some((d(s, mid[k]), k as u8)));
+    for set in 1..1usize << m {
+        for k in (0..m).filter(|k| set >> k & 1 == 1) {
+            let Some((so, _)) = best[set * m + k] else { continue };
+            for j in (0..m).filter(|j| set >> j & 1 == 0) {
+                let l = so + d(mid[k], mid[j]);
+                let to = &mut best[(set | 1 << j) * m + j];
+                if to.is_none_or(|o| l < o.0) { *to = Some((l, k as u8)) }
+            }
+        }
+    }
+    let full = (1 << m) - 1;
+    let mut end: Option<(T, usize)> = None;
+    for k in 0..m {
+        let Some((l, _)) = best[full * m + k] else { continue };
+        let l = l + d(mid[k], t);
+        if end.is_none_or(|e| l < e.0) { end = Some((l, k)) }
+    }
+    let (l, mut k) = end?;
+    let (mut set, mut v) = (full, vec![t]);
+    loop {
+        v.push(mid[k]);
+        let before = best[set * m + k]?.1 as usize;
+        set ^= 1 << k;
+        if set == 0 { break }
+        k = before;
+    }
+    v.push(s);
+    v.reverse();
+    Some((l, v))
+}
+/// How many places a tour can have: the work doubles with each.
+const PLACES: usize = 16;
+/// `FindShortestTour[{{0, 0}, {1, 2}, ...}]`: how long the best round is and the numbers of the places in its order.
+pub fn tour_of_places(cx: &mut Cx, a: &[Expr]) -> R {
+    let (p, how) = (a[0].args(), &a[1]);
+    around(cx, p, how, None)
+}
+pub fn way_of_places(cx: &mut Cx, a: &[Expr]) -> R {
+    let p = a[0].args();
+    let at = |e: &Expr| e.as_i64().filter(|k| (1..=p.len() as i64).contains(k)).map(|k| k as usize - 1);
+    let (Some(s), Some(t)) = (at(&a[1]), at(&a[2])) else { return cx.refuse(No::Input, say!("Start and end are numbers of places in the list, from 1 to {n}", n = p.len())) };
+    around(cx, p, &a[3], if s == t { None } else { Some((s, t)) })
+}
+fn around(cx: &mut Cx, p: &[Expr], how: &Expr, ends: Option<(usize, usize)>) -> R {
+    let n = p.len();
+    if !(2..=PLACES).contains(&n) {
+        return cx.refuse(No::Unsupported, say!("The shortest round trip is worked out for 2 to {most} places. With more there are too many orders to be sure of the best", most = PLACES));
+    }
+    let towns = how.is_sym("GeoDistance");
+    let own = how.is_sym("Automatic") || how.is_sym("EuclideanDistance");
+    let size = |e: &Expr| if e.is_list() { e.len() } else { 0 };
+    let number = |e: &Expr| !e.is_list() && e.as_str().is_none();
+    if own && !p.iter().all(|e| size(e) == size(&p[0]) && if e.is_list() { !e.is_empty() && e.args().iter().all(number) } else { number(e) }) {
+        return cx.refuse(No::Input, "The places are points with as many numbers each, such as {{0, 0}, {3, 4}}. For towns ask for the shortest round trip through Vienna, Rome and Paris, and for a map with distances give a graph");
+    }
+    if own && p.iter().any(|e| e.any(&mut |x| x.as_real().is_some())) { cx.rests_on(quod_area::Basis::Machine) }
+    // The length of every way as an expression, and as a number to compare
+    let mut long: Vec<Expr> = vec![];
+    for i in 0..n {
+        for j in 0..n {
+            let e = if i == j { Expr::from(0) } else if towns && j < i { long[j * n + i].clone() } else if !own { Expr::apply(how.clone(), vec![p[i].clone(), p[j].clone()]) } else if j < i { long[j * n + i].clone() } else {
+                let pairs: Vec<(Expr, Expr)> = if p[i].is_list() { p[i].args().iter().cloned().zip(p[j].args().iter().cloned()).collect() } else { vec![(p[i].clone(), p[j].clone())] };
+                let less = |a: Expr, b: Expr| Expr::call("Plus", vec![a, Expr::call("Times", vec![Expr::from(-1), b])]);
+                Expr::call("Sqrt", vec![Expr::call("Plus", pairs.into_iter().map(|(a, b)| Expr::call("Power", vec![less(a, b), Expr::from(2)])).collect())])
+            };
+            // Each way between two towns has a remark of its own, and one for all of them is enough
+            let e = if i == j || (own || towns) && j < i { e } else if towns { match cx.quietly(&e, 10_000_000)? { Some(v) => v, None => cx.value(&e)? } } else { cx.value(&e)? };
+            long.push(e);
+        }
+    }
+    let mut unit: Option<String> = None;
+    let mut near = vec![];
+    for (k, e) in long.iter().enumerate() {
+        let (x, u) = match e.args_of("Quantity") { Some([x, u]) => (x.clone(), u.as_str().unwrap_or("").to_string()), _ => (e.clone(), String::new()) };
+        if k / n != k % n && *unit.get_or_insert(u.clone()) != u { return cx.refuse(No::Input, "The distances have different units") }
+        let v = if x.as_real().is_some() || x.as_rat().is_some() { x } else { cx.value(&Expr::call("N", vec![x]))? };
+        match quod_area::draw::num(&v).filter(|x| *x >= 0.0) { Some(x) => near.push(x), None => return cx.refuse(No::Input, say!("A distance has to be a number from 0 on, and this one is {e}", e)) }
+    }
+    cx.spend((3 * n * n) as u64 * (1 << (n - 1)))?;
+    let _room = cx.room((24 * n as u64) << (n - 1))?;
+    let Some((_, mut v)) = best(n, &|i, j| near[i * n + j], ends) else { return cx.refuse(No::Unsupported, "No round trip was found") };
+    // Of the two directions the one that comes to the place with the smaller number first
+    let back: f64 = v.windows(2).map(|w| near[w[1] * n + w[0]]).sum();
+    let there: f64 = v.windows(2).map(|w| near[w[0] * n + w[1]]).sum();
+    if ends.is_none() && n > 2 && v[1] > v[n - 1] && (back - there).abs() <= 1e-12 * there { v.reverse() }
+    let sum = cx.value(&Expr::call("Plus", v.windows(2).map(|w| long[w[0] * n + w[1]].clone()).collect()))?;
+    cx.note(if ends.is_some() { "The length first, then the numbers of the places in the order of the way" } else { "The length first, then the numbers of the places in the order of the round" });
+    cx.note("All orders were compared by their lengths to 15 digits, and none is shorter");
+    done(Expr::list(vec![sum, Expr::list(v.into_iter().map(|k| whole(k + 1)).collect())]))
+}
+/// A round through towns, along the great circles between them.
+pub fn towns(cx: &mut Cx, a: &[Expr]) -> R {
+    let mut p: Vec<Expr> = vec![];
+    for t in a[0].args() {
+        if p.contains(t) { return cx.refuse(No::Input, say!("{t} is named twice", t)) }
+        p.push(t.clone());
+    }
+    if p.len() < 3 { return cx.refuse(No::Input, "A round trip needs three places or more. For two it is the way there and back") }
+    let found = around(cx, &p, &Expr::sym("GeoDistance"), None)?;
+    let quod_area::Out::Done(r) = &found else { return Ok(found) };
+    let [l, order] = r.args() else { return Ok(found) };
+    cx.note("As the crow flies. Roads are longer, and with them another order can be the best");
+    let names = order.args().iter().filter_map(|k| p.get(k.as_i64()? as usize - 1).cloned()).collect();
+    done(Expr::list(vec![l.clone(), Expr::list(names)]))
+}
+pub fn spanning_length(cx: &mut Cx, a: &[Expr]) -> R {
+    let quod_area::Out::Done(t) = spanning(cx, a)? else { return cx.refuse(No::Unsupported, "No tree was found") };
+    let (g, t) = (net(cx, a)?, cx.stored::<Net>(&t)?);
+    let all = (0..t.e.len()).fold(Rat::zero(), |s, k| &s + &t.long(k));
+    cx.note(say!("With the edges {e}", e = t.edges(0..t.e.len())));
+    done(g.sized(&all))
 }

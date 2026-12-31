@@ -494,7 +494,7 @@ pub fn edges(cx: &mut Cx, a: &[Expr]) -> R {
 // ---------- shapes on a ground ----------
 struct Shape { size: usize, sum: [f64; 2], lo: [usize; 2], hi: [usize; 2] }
 /// Numbers the shapes from the top on, 0 for the ground, which is the side of the threshold that most of the edge has.
-fn shapes(cx: &mut Cx, e: &Expr) -> R<(Vec<i64>, Vec<Shape>, usize, usize)> {
+fn shapes(cx: &mut Cx, e: &Expr, white: bool) -> R<(Vec<i64>, Vec<Shape>, usize, usize)> {
     let p = pic(cx, e)?;
     let _room = asked(cx, p.wide, p.high, 32)?;
     let (w, h, l) = (p.wide, p.high, light(&p));
@@ -503,6 +503,11 @@ fn shapes(cx: &mut Cx, e: &Expr) -> R<(Vec<i64>, Vec<Shape>, usize, usize)> {
     let rim: Vec<i64> = (0..w).flat_map(|x| [x, (h - 1) * w + x]).chain((0..h).flat_map(|y| [y * w, y * w + w - 1])).map(|k| mark[k]).collect();
     let bright = 2 * rim.iter().sum::<i64>() > rim.len() as i64;
     let one = l.iter().all(|x| *x == l[0]);
+    // In a picture of black and white alone the white points are the ones that were chosen
+    let two = white && l.iter().all(|x| *x == 0 || *x == 255);
+    let (bright, one) = (bright && !two, one && !(two && l[0] == 255));
+    if two && one { return Ok((vec![0; w * h], vec![], w, h)) }
+    if two { mark = l.iter().map(|x| (*x == 255) as i64).collect() }
     mark.iter_mut().for_each(|m| *m = if one || (*m == 1) == bright { 0 } else { -1 });
     let mut all: Vec<Shape> = vec![];
     let mut open = vec![];
@@ -522,11 +527,11 @@ fn shapes(cx: &mut Cx, e: &Expr) -> R<(Vec<i64>, Vec<Shape>, usize, usize)> {
         }
         all.push(s);
     }
-    if one { cx.note("This picture has one colour only") } else { cx.note(say!("The ground is what is {side} than {t} of 255, as most of the edge of the picture is. Points that touch, also at a corner, belong together", side = if bright { "brighter" } else { "darker" }, t = t as i64)) }
+    if one { cx.note("This picture has one colour only") } else if two { cx.note("The white points are the shapes and black is the ground. Points that touch, also at a corner, belong together") } else { cx.note(say!("The ground is what is {side} than {t} of 255, as most of the edge of the picture is. Points that touch, also at a corner, belong together", side = if bright { "brighter" } else { "darker" }, t = t as i64)) }
     Ok((mark, all, w, h))
 }
 pub fn components(cx: &mut Cx, a: &[Expr]) -> R {
-    let (m, _, w, h) = shapes(cx, &a[0])?;
+    let (m, _, w, h) = shapes(cx, &a[0], true)?;
     Ok(Out::Done(Expr::packed(vec![h, w], Data::I64(m))))
 }
 fn at_least(cx: &Cx, e: &Expr) -> R<usize> {
@@ -534,7 +539,7 @@ fn at_least(cx: &Cx, e: &Expr) -> R<usize> {
 }
 pub fn count(cx: &mut Cx, a: &[Expr]) -> R {
     let least = at_least(cx, &a[1])?;
-    let (_, v, ..) = shapes(cx, &a[0])?;
+    let (_, v, ..) = shapes(cx, &a[0], false)?;
     let small = v.iter().filter(|s| s.size < 10).count();
     if least == 1 && small > 0 { cx.note(say!("{n} of them have fewer than 10 points and may be specks. ImageObjectCount[picture, 10] leaves them out", n = small)) }
     cx.note("This counts patches that are apart from each other. It does not know what they show, and things that touch count as one");
@@ -542,7 +547,7 @@ pub fn count(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn objects(cx: &mut Cx, a: &[Expr]) -> R {
     let least = at_least(cx, &a[1])?;
-    let (_, v, ..) = shapes(cx, &a[0])?;
+    let (_, v, ..) = shapes(cx, &a[0], false)?;
     let v: Vec<Shape> = v.into_iter().filter(|s| s.size >= least).collect();
     if v.is_empty() { return cx.refuse(No::Undefined, "There is no shape on the ground of this picture") }
     let col = |n: &str, f: &dyn Fn(&Shape) -> Expr| Expr::call("Rule", vec![Expr::str(n), Expr::list(v.iter().map(f).collect())]);
