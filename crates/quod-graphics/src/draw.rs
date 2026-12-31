@@ -858,8 +858,13 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
         if o.curve_names.len() > count { return Err(format!("There are {} names in PlotLabels for {count} curve{} or sets", o.curve_names.len(), if count == 1 { "" } else { "s" })) }
         tags.extend(std::mem::take(&mut o.curve_names).into_iter().enumerate().filter(|n| !n.1.is_empty()).map(|(k, n)| (k, n, false, None)));
         tags.extend(said.sets.iter().map(|(k, n, far, side)| (*k, n.clone(), *far, *side)));
+        // Curves with their names beside them need no legend, unless somebody wants one
+        if o.legend.is_none() && !f.legend.is_empty() && f.legend.iter().all(|l| tags.iter().any(|t| t.0 == l.0)) { f.legend.clear() }
         let mut all: Vec<Tag> = tags.into_iter().map(|(k, n, far, side)| Tag { far, side, must: true, ..Tag::new(n, along(f, k)) }).collect();
-        all.extend(said.names.iter().filter_map(|(s, i, n, far, side)| Some(Tag { far: *far, side: *side, must: said.names.len() == 1, ..Tag::new(n.clone(), vec![*held.get(*s)?.get(*i)?]) })));
+        all.extend(said.names.iter().filter_map(|(s, i, n, far, side)| { let p = *held.get(*s)?.get(*i)?;
+            // The name of a large dot stands beside it, or in the middle if it fits
+            let r = if h == "BubbleChart" { f.items.iter().find_map(|i| if let Item::Dots { pts, size, .. } = i { (pts.len() == 1 && pts[0] == p).then_some(*size) } else { None }) } else { None };
+            Some(Tag { far: *far, side: *side, must: said.names.len() == 1, radius: r.unwrap_or(0.0), ..Tag::new(n.clone(), vec![p]) }) }));
         let points = said.names.len();
         for (l, p) in &levels { let n = p.len(); all.push(Tag::new(ticks::number(*l, 5), [0.5, 0.3, 0.7, 0.15, 0.85, 0.4, 0.6].iter().map(|t| p[((n - 1) as f64 * t) as usize]).collect())) }
         if !all.is_empty() {
@@ -1277,7 +1282,7 @@ fn arc(c: P2, r: P2, a: f64, b: f64) -> Vec<P2> {
 fn letters(e: &Expr) -> Result<Option<f64>, String> {
     let v = match e.args_of("Rule") { Some([k, v]) if k.is_sym("FontSize") => v, Some(_) => return Err(format!("{e} is no style of a text here. It takes a colour and a size")), None => e };
     if let Some(s) = v.as_sym() { return Ok(match s.name() { "Tiny" => Some(9.0), "Small" => Some(11.0), "Medium" => Some(14.0), "Large" => Some(20.0), _ => None }) }
-    match num(v) { Some(k) if (4.0..=200.0).contains(&k) => Ok(Some(k)), Some(_) => Err("Letters are between 4 and 200 points large".into()), None => Ok(None) }
+    match constant(v).ok() { Some(k) if (4.0..=200.0).contains(&k) => Ok(Some(k)), Some(_) => Err("Letters are between 4 and 200 points large".into()), None => Ok(None) }
 }
 /// Left, right, bottom and top of some shapes.
 fn bounds(v: &[Item]) -> Option<[f64; 4]> {
@@ -1442,7 +1447,12 @@ fn graphics(a: &[Expr], q: &Request) -> Result<Scene, String> {
     let [b] = &body[..] else { return Err("Write it as Graphics[{shapes}]".into()) };
     let mut it = vec![];
     let mut pen = Pen { s: Style { paint: Paint::Ink, width: 1.5, dash: Dash::Solid, alpha: 1.0 }, size: 3.5, set: false, edge: None, hollow: false, far: Far::default() };
-    walk(b, &mut pen, &mut it)?;
+    if let Err(why) = walk(b, &mut pen, &mut it) {
+        // Shapes may be the value of a formula, such as Map[Disk, points]
+        let b = q.help.as_ref().and_then(|h| h.value(b).ok()).filter(|v| v != b).ok_or(&why)?;
+        it.clear();
+        walk(&b, &mut pen, &mut it).map_err(|_| why)?;
+    }
     let mut r = [f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY];
     for i in &it {
         let p: Vec<P2> = match i { Item::Lines { paths, .. } => paths.concat(), Item::Area { loops, .. } => loops.concat(), Item::Dots { pts, .. } => pts.clone(), Item::Arrow { path, .. } => path.clone(), Item::Text { at, .. } => vec![*at], _ => vec![] };
@@ -1476,7 +1486,13 @@ fn graphics3(a: &[Expr], q: &Request) -> Result<Scene, String> {
     let [b] = &body[..] else { return Err("Write it as Graphics3D[{shapes}]".into()) };
     let mut sc = Scene3 { lo: [f64::INFINITY; 3], hi: [f64::NEG_INFINITY; 3], ratio: [1.0; 3], labels: std::array::from_fn(|k| o.labels.get(k).cloned().unwrap_or_default()), surfaces: vec![], curves: vec![], points: vec![], legend: vec![], axes: o.axes.is_some_and(|a| a[0]) };
     let pen = Pen { s: Style { paint: Paint::Series(0), width: 2.0, dash: Dash::Solid, alpha: 1.0 }, size: 4.0, set: false, edge: None, hollow: false, far: Far::default() };
-    walk3(b, &mut pen.clone(), &mut sc, if o.n > 0 { o.n.clamp(4, 200) } else if q.detail > 0 { q.detail } else { 40 })?;
+    let fine = if o.n > 0 { o.n.clamp(4, 200) } else if q.detail > 0 { q.detail } else { 40 };
+    let mut empty = sc.clone();
+    if let Err(why) = walk3(b, &mut pen.clone(), &mut sc, fine) {
+        let b = q.help.as_ref().and_then(|h| h.value(b).ok()).filter(|v| v != b).ok_or(&why)?;
+        walk3(&b, &mut pen.clone(), &mut empty, fine).map_err(|_| why)?;
+        sc = empty;
+    }
     let pts = sc.surfaces.iter().flat_map(|s| s.mesh.pos.iter()).chain(sc.curves.iter().flat_map(|c| c.0.iter().flatten())).chain(sc.points.iter().flat_map(|p| p.0.iter()));
     let (mut lo, mut hi) = (sc.lo, sc.hi);
     for p in pts { for k in 0..3 { lo[k] = lo[k].min(p[k]); hi[k] = hi[k].max(p[k]) } }

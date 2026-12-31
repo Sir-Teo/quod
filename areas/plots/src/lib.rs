@@ -1,6 +1,7 @@
 //! Pictures of numbers and of functions, with their options, and how people ask for a chart in words.
 //!
 //! Typical questions: bar chart of 3, 5, 2 | pie chart of rent 900, food 400, rest 300 | line graph of jan 3, feb 5, mar 4 |
+//! radar chart of force 4, speed 2, skill 5 | timeline of 1957 first satellite, 1969 moon landing | word cloud of rain, sun, rain |
 //! histogram of 1, 2, 2, 3 | scatter plot of (1,2), (3,4) | BarChart[{3, 5, 2}, ChartStyle -> Red]
 //! Truth: the scene as data, compared with places worked out by hand in quod-graphics/tests/options.rs; Python for shares
 //! Traps: An option is used or refused by its name; a unit is kept as a label; a circle has no negative parts; more than eight
@@ -39,14 +40,14 @@ macro_rules! together {
 const HERE: &str = "the call that it gives is in the examples; quod-graphics draws it";
 pub const AREA: Area = Area::new("plots", "Plots and charts", &[
     // ---------- pictures of data ----------
-    drawn!("BarChart", "bars as long as their numbers; options such as ChartLabels, ChartStyle, ChartLayout, BarOrigin", "BarChart[{3, 5, 2}]", "BarChart[{3, 5, 2}, ChartLabels -> {\"a\", \"b\", \"c\"}, ChartStyle -> Red]"),
+    drawn!("BarChart", "bars as long as their numbers; options such as ChartLabels, ChartStyle, ChartLayout, BarOrigin", "BarChart[{3, 5, 2}]", "BarChart[{3, 5, 2}, ChartLabels -> {\"a\", \"b\", \"c\"}, ChartStyle -> Red]", "BarChart[{{3, 5}, {2, 6}}, ChartLabels -> {{\"north\", \"south\"}, {\"2023\", \"2024\"}}]"),
     drawn!("PieChart", "the parts of a whole as parts of a circle; options such as ChartLabels, ChartStyle", "PieChart[{3, 5, 2}]"),
     drawn!("RingChart", "a pie chart with a hole; options such as ChartLabels, ChartStyle", "RingChart[{3, 5, 2}]"),
-    drawn!("BubbleChart", "circles at x and y whose area shows a third number; options ChartStyle, ChartLegends", "BubbleChart[{{1, 2, 3}, {4, 5, 6}}]"),
+    drawn!("BubbleChart", "circles at x and y whose area shows a third number; options ChartLabels, ChartStyle, ChartLegends", "BubbleChart[{{1, 2, 3}, {4, 5, 6}}]"),
     drawn!("DateListPlot", "values over time, with dates on the axis: {date, value} for each, or the values and the day of the first", "DateListPlot[{{{2024, 1, 1}, 5}, {{2024, 1, 2}, 7}}]", "DateListPlot[{5, 7, 6}, {2024, 1, 1}]", "DateListPlot[{5, 7, 6}, {{2024, 1, 1}, Automatic, \"Month\"}, PlotLabel -> \"rain\"]"),
-    drawn!("Histogram", "how many numbers lie in each stretch", "Histogram[{1, 2, 2, 3}]"),
+    drawn!("Histogram", "how many numbers lie in each stretch, of one set or of several; the bins and a height such as \"Probability\" may follow", "Histogram[{1, 2, 2, 3}]", "Histogram[{1, 2, 2, 3, 7}, {0, 9, 3}, \"Probability\"]", "Histogram[{{1, 2, 2, 3}, {2, 3, 4}}, ChartLegends -> {\"before\", \"after\"}]"),
     drawn!("BoxWhiskerChart", "the middle half of some numbers as a box, and how far the others reach", "BoxWhiskerChart[{1, 2, 3, 9}]"),
-    drawn!("ListPlot", "dots at the values of a list, or at points; options such as Joined, Filling, PlotMarkers, PlotStyle", "ListPlot[{1, 4, 9}]", "ListPlot[{{1, 2}, {3, 5}}, Joined -> True]"),
+    drawn!("ListPlot", "dots at the values of a list, or at points; options such as Joined, Filling, PlotMarkers, PlotStyle; a value may be Around[5, 0.3] or Labeled[5, \"name\"]", "ListPlot[{1, 4, 9}]", "ListPlot[{Around[2, 0.3], Around[3, 0.5]}]", "ListPlot[{Labeled[{1, 2}, \"Anna\"], Labeled[{2, 3}, \"Ben\"]}]", "ListPlot[{{1, 2}, {3, 5}}, Joined -> True]"),
     drawn!("ListLinePlot", "a line through the values of a list, or one for each of several lists", "ListLinePlot[{1, 4, 9}]", "ListLinePlot[{{1, 4}, {2, 3}}, PlotLegends -> {\"us\", \"them\"}]"),
     drawn!("ListLogPlot", "as ListPlot, with a logarithmic scale upwards", "ListLogPlot[{1, 10, 100}]"),
     drawn!("ListLogLogPlot", "as ListPlot, with two logarithmic scales", "ListLogLogPlot[{1, 10, 100}]"),
@@ -54,8 +55,22 @@ pub const AREA: Area = Area::new("plots", "Plots and charts", &[
     drawn!("ListPointPlot3D", "points in space", "ListPointPlot3D[{{1, 2, 3}, {2, 3, 1}}]"),
     drawn!("ArrayPlot", "a square for each number of a table, in a shade for its size; option ColorRules", "ArrayPlot[{{1, 0}, {0, 1}}]"),
     drawn!("MatrixPlot", "as ArrayPlot, with numbers for rows and columns, blue below 0 and red above", "MatrixPlot[{{1, -2}, {0, 3}}]"),
-    drawn!("Graphics", "a picture made of points, lines, circles and text", "Graphics[{Red, Disk[{0, 0}, 1]}]"),
-    drawn!("Graphics3D", "a picture made of balls, boxes, tubes and more in space", "Graphics3D[{Sphere[{0, 0, 0}, 1]}]"),
+    drawn!("Graphics", "a picture made of points, lines, circles and text", "Graphics[{Red, Disk[{0, 0}, 1]}]", "Graphics[{Green, Annulus[{0, 0}, {1, 2}]}]").held(),
+    drawn!("Graphics3D", "a picture made of balls, boxes, tubes and more in space", "Graphics3D[{Sphere[{0, 0, 0}, 1]}]").held(),
+    drawn!("SmoothHistogram", "a smooth curve in place of a histogram; a width and \"PDF\" or \"CDF\" may follow the numbers", "SmoothHistogram[{1, 2, 2, 3, 5}]", "SmoothHistogram[{{1, 2, 2}, {3, 4, 6}}, 1/2, \"CDF\", PlotLegends -> {\"a\", \"b\"}]"),
+    drawn!("StackedListPlot", "lines on top of each other, with the space between them filled", "StackedListPlot[{{1, 2, 3}, {2, 2, 1}}]"),
+    drawn!("RadialAxisPlot", "a radar chart: one spoke for each value; options such as ChartLabels, PlotLegends", "RadialAxisPlot[{4, 2, 5, 3}, ChartLabels -> {\"force\", \"speed\", \"skill\", \"luck\"}]", "RadialAxisPlot[<|\"force\" -> 4, \"speed\" -> 2, \"skill\" -> 5|>]"),
+    drawn!("PairedBarChart", "two sets of bars back to back", "PairedBarChart[{1, 2}, {3, 4}, ChartLabels -> {\"young\", \"old\"}]"),
+    drawn!("SectorChart", "parts of a circle, each with an angle and a radius", "SectorChart[{{1, 2}, {2, 1}, {3, 3}}]"),
+    drawn!("SankeyDiagram", "bands between places, as wide as what flows from one to the other", "SankeyDiagram[{{\"gas\", \"heat\", 3}, {\"gas\", \"loss\", 1}}]"),
+    drawn!("WordCloud", "words in sizes that show how often they come, or their weight", "WordCloud[{\"rain\", \"sun\", \"rain\"}]", "WordCloud[{\"rain\" -> 5, \"sun\" -> 3}]"),
+    drawn!("AngularGauge", "a number on a round scale, as on the dashboard of a car", "AngularGauge[35, {0, 50}]"),
+    drawn!("TimelinePlot", "events along a line of time", "TimelinePlot[{DateObject[{1957, 10, 4}] -> \"satellite\", DateObject[{1969, 7, 20}] -> \"moon landing\"}]"),
+    drawn!("NumberLinePlot", "numbers, intervals, and where a condition holds, on a line", "NumberLinePlot[{1, 2, 5}]", "NumberLinePlot[x^2 < 9 && x > -1, x]", "NumberLinePlot[{Interval[{-3, 1}], {2, 4}}]").held(),
+    drawn!("ListPlot3D", "a surface through a table of heights, or through points in space", "ListPlot3D[{{1, 2, 1}, {2, 5, 2}, {1, 2, 0}}]"),
+    drawn!("ListContourPlot", "lines of equal height between the values of a table or of points", "ListContourPlot[{{1, 2, 1}, {2, 5, 2}, {1, 2, 0}}]"),
+    drawn!("ListDensityPlot", "colours between the values of a table or of points", "ListDensityPlot[{{0, 0, 1}, {1, 0, 2}, {0, 1, 4}, {1, 1, 3}}]"),
+    drawn!("Spectrogram", "which waves a list of values holds, and when; option SampleRate", "Spectrogram[Table[Sin[k^2/900.], {k, 2000}]]"),
     // ---------- pictures of functions; Plot itself is a function of the kernel ----------
     drawn!("LogPlot", "a graph with a logarithmic scale upwards", "LogPlot[Exp[x], {x, 0, 5}]").held(),
     drawn!("LogLogPlot", "a graph with two logarithmic scales", "LogLogPlot[x^2, {x, 1, 100}]").held(),
@@ -135,17 +150,27 @@ pub const AREA: Area = Area::new("plots", "Plots and charts", &[
     Entry::run("GroupedBarsOf[rows: ChartMatrix, title: PictureTitle = Automatic] -> BarChart", "bars side by side in groups, one group for each row", Exact, data::grouped).cite(HERE)
         .ask(&["grouped (bar chart|bar graph|column chart|barchart) (of|for|with|from|) {rows}", "(bar chart|bar graph|column chart) (of|for|with|from) {rows}", "(make|draw|create|show) [me] [a] grouped (bar chart|bar graph|column chart) (of|for|with|from|) {rows}", "{rows} as [a] grouped (bar chart|bar graph|column chart)", "grouped (bar chart|bar graph|column chart) (of|for|with|from) {rows} (titled|called|named) {title}"])
         .examples(&[("grouped bar chart of 1 2; 3 4", "BarChart[{{1, 2}, {3, 4}}]")]),
+    Entry::run("RadarOf[data: ChartData, title: PictureTitle = Automatic, colour: ChartColour = Automatic] -> RadialAxisPlot", "a radar chart, also called spider chart: one spoke for each number", Exact, data::radar).cite(HERE)
+        .ask(&["(radar|spider|web|star|kiviat|cobweb) (chart|plot|graph|diagram) (of|for|with|from|showing|) {data}", "(make|draw|create|show|plot|give|do) [me] [a] (radar|spider|web|star|kiviat|cobweb) (chart|plot|graph|diagram) (of|for|with|from|showing|) {data}", "{data} (as|in|on) [a] (radar|spider|web|star|kiviat|cobweb) (chart|plot|graph|diagram)", "(show|compare|display|put|plot|draw) {data} (as|in|on) [a] (radar|spider|web|star|kiviat|cobweb) (chart|plot|graph|diagram)", "(radar|spider|web|star|kiviat|cobweb) (chart|plot|graph|diagram) (of|for|with|from|showing|) {data} (titled|called|named) {title}"])
+        .examples(&[("radar chart of force 4, speed 2, skill 5, luck 3", "RadialAxisPlot[{4, 2, 5, 3}, ChartLabels -> {\"force\", \"speed\", \"skill\", \"luck\"}]"), ("spider chart of 3, 5, 2, 4", "RadialAxisPlot[{3, 5, 2, 4}]"), ("RadarOf[{3, 5}]", "refused at least three")]),
+    Entry::run("DensityOf[data: ChartData, title: PictureTitle = Automatic, colour: ChartColour = Automatic] -> SmoothHistogram", "a smooth curve in place of a histogram: an estimate of the density behind the numbers", Exact, data::density).cite(HERE)
+        .ask(&["(smooth histogram|smoothed histogram|density plot|density curve|density chart|kde plot|kde|kernel density plot|kernel density estimate|kernel density estimation|kernel density) (of|for|with|from|showing|) {data}", "(make|draw|create|show|plot|give|do) [me] [a] (smooth histogram|smoothed histogram|density plot|density curve|kde plot|kernel density plot|kernel density estimate) (of|for|with|from|showing|) {data}", "{data} (as|in) [a] (smooth histogram|smoothed histogram|density plot|density curve|kde plot)", "(smooth histogram|density plot|density curve|kde plot) (of|for|with|from|showing|) {data} (titled|called|named) {title}"])
+        .examples(&[("smooth histogram of 1, 2, 2, 3", "SmoothHistogram[{1, 2, 2, 3}]"), ("DensityOf[{\"a\" -> 1, \"b\" -> 2}]", "refused no place for names")]),
+    Entry::run("RunningTotalOf[data: ChartData, title: PictureTitle = Automatic, colour: ChartColour = Automatic] -> Histogram", "how many numbers lie below each edge, or in it", Exact, data::running).cite(HERE)
+        .ask(&["(cumulative histogram|cumulative frequency histogram|cumulative frequency graph|cumulative frequency diagram|cumulative frequency plot) (of|for|with|from|showing|) {data}", "(make|draw|create|show|plot|give|do) [me] [a] (cumulative histogram|cumulative frequency histogram|cumulative frequency graph|cumulative frequency diagram) (of|for|with|from|showing|) {data}"])
+        .examples(&[("cumulative histogram of 1, 2, 2, 3", "Histogram[{1, 2, 2, 3}, Automatic, \"CumulativeCount\"]")]),
+    Entry::kind("CloudWords", "a text, or words with their weights", data::is_words).read(data::read_words).said(data::said_words)
+        .samples(&[("rain, sun, rain, snow", "{\"rain\", \"sun\", \"rain\", \"snow\"}"), ("rain 5, sun 3", "{\"rain\" -> 5, \"sun\" -> 3}"), ("the rain in spain stays mainly in the plain", "\"the rain in spain stays mainly in the plain\"")]),
+    Entry::run("CloudOf[words: CloudWords] -> WordCloud", "words in sizes that show how often they come", Exact, data::cloud).cite(HERE)
+        .ask(&["(word cloud|wordcloud|tag cloud) (of|for|with|from|showing|) {words}", "(make|draw|create|show|give|do) [me] [a] (word cloud|wordcloud|tag cloud) (of|for|with|from|showing|out of|) {words}", "{words} as [a] (word cloud|wordcloud|tag cloud)"])
+        .examples(&[("word cloud of rain, sun, rain, snow", "WordCloud[{\"rain\", \"sun\", \"rain\", \"snow\"}]"), ("word cloud of rain 5, sun 3, snow 1", "WordCloud[{\"rain\" -> 5, \"sun\" -> 3, \"snow\" -> 1}]")]),
+    Entry::kind("DatedEvents", "events with a year or a day each", data::is_events).read(data::read_events).said(data::said_events)
+        .samples(&[("1957 first satellite, 1969 moon landing", "{\"first satellite\" -> DateObject[{1957, 1, 1}], \"moon landing\" -> DateObject[{1969, 1, 1}]}"), ("start: 2024-01-05, end: 2024-03-01", "{\"start\" -> DateObject[{2024, 1, 5}], \"end\" -> DateObject[{2024, 3, 1}]}")]),
+    Entry::run("TimelineOf[events: DatedEvents, title: PictureTitle = Automatic] -> TimelinePlot", "events along a line of time", Exact, data::timeline).cite(HERE)
+        .ask(&["(timeline|time line) (of|for|with|from|showing|) {events}", "(make|draw|create|show|plot|give|do) [me] [a] (timeline|time line) (of|for|with|from|showing|) {events}", "(show|put|plot|draw) {events} (on|as|in) [a] (timeline|time line)", "{events} (on|as|in) [a] (timeline|time line)", "(timeline|time line) (of|for|with|from|showing|) {events} (titled|called|named) {title}"])
+        .examples(&[("timeline of 1957 first satellite, 1961 first human in space, 1969 moon landing", "TimelinePlot[{\"first satellite\" -> DateObject[{1957, 1, 1}], \"first human in space\" -> DateObject[{1961, 1, 1}], \"moon landing\" -> DateObject[{1969, 1, 1}]}]")]),
     // ---------- not yet ----------
     Entry::planned("DateHistogram[data: Any] -> Picture", "how many days lie in each month or year"),
-    Entry::planned("SectorChart[data: Any] -> Picture", "parts of a circle with different radius"),
-    Entry::planned("SmoothHistogram[data: Any] -> Picture", "an estimate of the density behind some numbers"),
-    Entry::planned("ListDensityPlot[data: Any] -> Picture", "colours between values that are given at points; MatrixPlot shows a table without anything between"),
-    Entry::planned("ListContourPlot[data: Any] -> Picture", "lines of equal height between values that are given at points"),
-    Entry::planned("ListPlot3D[data: Any] -> Picture", "a surface through values that are given at points"),
     Entry::planned("ListStreamPlot[data: Any] -> Picture", "flow lines of a field that is given at points"),
     Entry::planned("ComplexPlot[f: Any, range: Any] -> Picture", "a complex function in colours"),
-    Entry::planned("StackedListPlot[data: Any] -> Picture", "lines on top of each other; BarChart with ChartLayout -> \"Stacked\" does it with bars"),
-    Entry::planned("PairedBarChart[left: Any, right: Any] -> Picture", "two sets of bars back to back"),
-    Entry::planned("WordCloud[text: Any] -> Picture", "words in sizes that show how often they come"),
-    Entry::planned("TimelinePlot[data: Any] -> Picture", "events along a line of time"),
 ]);

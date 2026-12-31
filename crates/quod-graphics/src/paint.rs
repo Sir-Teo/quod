@@ -200,7 +200,7 @@ pub(crate) fn sheet(x: &Expr, y: &Expr, v: &[Expr; 2], r: [(f64, f64); 2], want:
     let thin: Vec<Vec<P2>> = (1..10).flat_map(|k| { let s = k as f64 / 10.0; [run(&|t| at(s, t)), run(&|t| at(t, s))].concat() }).collect();
     let border: Vec<Vec<P2>> = [0.0, 1.0].iter().flat_map(|s| [run(&|t| at(*s, t)), run(&|t| at(t, *s))].concat()).collect();
     let items = vec![
-        Item::Raster { nx, ny, rect: [rx.0, rx.1, ry.0, ry.1], v: c, lo: 0.0, hi: 2.0, diverging: false, levels: vec![], tint: vec![[0x9c, 0xc6, 0xf4]], cells: false },
+        Item::Raster { nx, ny, rect: [rx.0, rx.1, ry.0, ry.1], v: c, lo: 0.0, hi: 2.0, diverging: false, levels: vec![], tint: vec![[0x7d, 0xb2, 0xee]], cells: false },
         Item::Lines { style: Style { width: 1.0, ..Style::series(0) }.alpha(0.55), paths: thin },
         Item::Lines { style: Style::series(0), paths: border },
     ];
@@ -226,8 +226,11 @@ pub(crate) fn polar(f: &mut Scene2) {
         let (s, c) = (std::f64::consts::TAU * k as f64 / 12.0).sin_cos();
         f.items.push(text([top * c, top * s], format!("{}\u{b0}", 30 * k), if c > 0.2 { 1 } else if c < -0.2 { -1 } else { 0 }, [6.0 * c, -10.0 * s], 12.0));
     }
-    // Between two rays, where the numbers cover no line but their own circle
-    let (s, c) = (75f64.to_radians()).sin_cos();
+    // Between two rays, where the numbers cover no line but their own circle, and as few curves as possible
+    let curve: Vec<P2> = f.items[1..].iter().filter_map(|i| if let Item::Lines { paths, .. } = i { Some(paths) } else { None }).flatten().flatten().copied().collect();
+    let hits = |a: f64| { let (s, c) = a.to_radians().sin_cos(); t.iter().map(|r| curve.iter().filter(|p| (p[0] - r * c).abs() < 0.13 * top && (p[1] - r * s).abs() < 0.08 * top).count()).sum::<usize>() };
+    let best = [75.0, 105.0, 15.0, 165.0, 45.0, 135.0, 255.0, 285.0, 195.0, 345.0, 225.0, 315.0].into_iter().min_by_key(|a| hits(*a)).unwrap_or(75.0);
+    let (s, c) = best.to_radians().sin_cos();
     for r in &t { f.items.push(text([r * c, r * s], crate::ticks::number(*r, 5), 0, [0.0, 7.0], 11.0)) }
     (f.x.lo, f.x.hi, f.y.lo, f.y.hi) = (-1.4 * top, 1.4 * top, -1.2 * top, 1.2 * top);
     (f.axes, f.equal, f.live) = (false, true, false);

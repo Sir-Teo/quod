@@ -13,10 +13,12 @@ pub(crate) struct Tag {
     pub must: bool,
     /// Right (1) or left (-1), below (1) or above (-1), where somebody said so.
     pub side: Option<[i8; 2]>,
+    /// Half the width of the dot that it names.
+    pub radius: f64,
 }
 impl Tag {
     pub fn new(text: impl Into<String>, spots: Vec<P2>) -> Tag {
-        Tag { text: text.into(), spots, far: false, must: false, side: None }
+        Tag { text: text.into(), spots, far: false, must: false, side: None, radius: 0.0 }
     }
 }
 /// Width and height of the drawing itself, on a phone and on a desk.
@@ -89,11 +91,16 @@ pub(crate) fn place(f: &mut Scene2, tags: Vec<Tag>) -> Vec<String> {
             }
         }
     }
+    // The special points of curves have dots, and usually their numbers beside them
+    for m in &mut maps { for p in &f.features { let c = m.at(f, [p.x, p.y]); if f.features.len() <= 14 { m.fill_box(c, 24.0, 9.0) } else { m.fill_dot(c, 4.0) } } }
     let mut lost = vec![];
     let mut leads: Vec<Vec<P2>> = vec![];
     for t in tags {
         // Where the name can stand around its place: anchor and pixels
+        let way = |v: f64| if v == 0.0 { 0.0 } else { v.signum() };
         let near = [(1i8, 9.0, 0.0), (-1, -9.0, 0.0), (0, 0.0, -15.0), (0, 0.0, 15.0), (1, 6.0, -12.0), (1, 6.0, 12.0), (-1, -6.0, -12.0), (-1, -6.0, 12.0)];
+        let r = t.radius;
+        let near: Vec<(i8, f64, f64)> = if r > 6.0 { [(0, 0.0, 0.0)].into_iter().filter(|_| wide(&t.text, 14.0) < 1.8 * r).chain(near.iter().map(|n| (n.0, n.1 + r * way(n.1) * if n.2 != 0.0 { 0.6 } else { 0.8 }, n.2 + r * way(n.2) * if n.1 != 0.0 { 0.5 } else { 0.9 }))).collect() } else { near.to_vec() };
         let mut best: Option<(f64, P2, i8, Look, Option<P2>)> = None;
         for (k, p) in t.spots.iter().enumerate() {
             if !p.iter().all(|x| x.is_finite()) { continue }
@@ -112,7 +119,8 @@ pub(crate) fn place(f: &mut Scene2, tags: Vec<Tag>) -> Vec<String> {
                     let mut w = frame(b, &t.text, anchor, &look);
                     // A little air
                     (w[0], w[1]) = (w[0] - 1.0, w[1] + 1.0);
-                    c += m.cost(w);
+                    // In the middle of its own dot a name covers nothing else
+                    c += if r > 6.0 && look.shift == [0.0; 2] { 0.0 } else { m.cost(w) };
                     // The line may leave its own curve, and is better alone after that
                     if t.far { for s in 4..=10 { let s = s as f64 / 10.0; let r = [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s]; c += 0.6 * m.cost([r[0], r[0], r[1], r[1]]) } }
                 }
@@ -134,6 +142,9 @@ pub(crate) fn place(f: &mut Scene2, tags: Vec<Tag>) -> Vec<String> {
     lost
 }
 impl Taken {
+    fn fill_box(&mut self, c: P2, w: f64, h: f64) {
+        if c.iter().all(|x| x.is_finite() && x.abs() < 1e5) && c[0] >= 0.0 && c[1] >= 0.0 && c[0] <= self.size[0] && c[1] <= self.size[1] { self.fill([c[0] - w, c[0] + w, c[1] - h, c[1] + h]) }
+    }
     fn fill_dot(&mut self, c: P2, r: f64) {
         if c.iter().all(|x| x.is_finite() && x.abs() < 1e5) && c[0] > -r && c[1] > -r && c[0] < self.size[0] + r && c[1] < self.size[1] + r { self.fill([c[0] - r, c[0] + r, c[1] - r, c[1] + r]) }
     }

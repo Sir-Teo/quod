@@ -361,6 +361,9 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
             }
             Item::Text { at, text, anchor, paint: p, look } => {
                 let a = ["end", "middle", "start"][(*anchor + 1) as usize];
+                let (w, y) = (wide(text, look.px(0.0)), py(at[1]) + look.shift[1]);
+                let l = px(at[0]) + look.shift[0] - w * (1 - *anchor) as f64 / 2.0;
+                for k in 0..=(w / 6.0) as usize { for j in -1..=1 { busy.push((l + 6.0 * k as f64, y + 6.0 * j as f64)) } }
                 let size = look.px((py(f.y.lo) - py(f.y.hi)) / (f.y.hi - f.y.lo));
                 let _ = write!(d.o, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{a}\" style=\"fill:{};font-size:{size:.4}px\">{}</text>", px(at[0]) + look.shift[0], py(at[1]) + 0.36 * size + look.shift[1], paint(*p, false), xml(text));
             }

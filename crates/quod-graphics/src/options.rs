@@ -605,6 +605,7 @@ pub(crate) fn dressed(h: &str, s: &mut Scene, o: &mut Opts) -> Result<(), String
         if g.is_some() { a.grid = g }
     }
     let count = f.items.iter().flat_map(series).max().map_or(0, |k| k + 1);
+    let moved = given("AxesOrigin");
     let filled = given("FillingStyle") && !h.starts_with("Smooth") && o.fill.is_none();
     let mut given = std::mem::take(&mut o.styles);
     // PlotStyle -> {Red, Thick} is one style for one curve, and a style for each of several
@@ -641,7 +642,11 @@ pub(crate) fn dressed(h: &str, s: &mut Scene, o: &mut Opts) -> Result<(), String
     all.append(&mut f.items);
     all.append(&mut o.after);
     f.items = all;
-    f.dress = std::mem::take(&mut o.dress);
+    let own = std::mem::replace(&mut f.dress, std::mem::take(&mut o.dress));
+    f.dress.scale &= own.scale;
+    f.dress.aspect = f.dress.aspect.or(own.aspect);
+    if own.cross == [None; 2] && had.iter().any(|g| g == "Axes") && o.axes.is_some_and(|a| a[0] || a[1]) { s.notes.push("Axes would run through the squares of this picture, so it has none.".into()) }
+    if !moved { for (k, c) in own.cross.iter().enumerate() { if c.is_none() { f.dress.cross[k] = None } } }
     Ok(())
 }
 /// The series that a part of a picture belongs to.

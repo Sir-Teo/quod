@@ -59,7 +59,8 @@ pub(crate) fn named(e: &Expr) -> Result<Option<Named>, String> {
 pub(crate) fn around(e: &Expr) -> Result<Option<(f64, f64, f64)>, String> {
     let bad = || format!("{e} is no number with its uncertainty. Write Around[3, 0.5] or Around[3, {{0.5, 0.2}}]");
     let (v, d) = match (e.head_name(), e.args()) {
-        (Some("Around" | "PlusMinus"), [v, d]) => (v, d),
+        // The third part says from where the uncertainty comes
+        (Some("Around" | "PlusMinus"), [v, d] | [v, d, _]) => (v, d),
         (Some("Around" | "PlusMinus"), _) => return Err(bad()),
         (Some("Interval"), [r]) => {
             let Some([a, b]) = r.args_of("List") else { return Err(bad()) };

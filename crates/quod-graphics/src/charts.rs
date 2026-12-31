@@ -85,39 +85,57 @@ pub(crate) fn timeline(mut v: Vec<Event>, c: &Chart) -> Result<Scene, String> {
     let w = 280.0;
     let px = |t: f64| (t - lo) / (hi - lo) * w;
     // Each name has a line of its own as soon as it would touch another name, or the stem of a higher one
+    #[derive(Default)]
     struct Row { words: Vec<(f64, f64)>, stems: Vec<f64> }
-    let mut rows: Vec<Row> = vec![];
+    let anchor = |e: &Event| { let x = px(e.from); if x + wide(&e.name, 14.0) + 9.0 <= w || x < w - x { 1i8 } else { -1 } };
+    let stand = |order: &[usize]| -> (usize, usize, Vec<Option<usize>>) {
+        let mut rows: Vec<Row> = vec![];
+        let (mut crossed, mut at) = (0, vec![None; v.len()]);
+        for &i in order {
+            let e = &v[i];
+            let (x, l, span) = (px(e.from), wide(&e.name, 14.0) + 9.0, e.to > e.from);
+            let (p, q) = if anchor(e) == 1 { (x - 5.0, x + l) } else { (x - l, x + 5.0) };
+            let (p, q) = if span { (p, q.max(px(e.to))) } else { (p, q) };
+            let free = |r: &Row| r.words.iter().all(|s| q + 6.0 < s.0 || p - 6.0 > s.1) && r.stems.iter().all(|s| *s < p - 2.0 || *s > q + 2.0);
+            // Below its own row nothing may stand in the way of the stem
+            let open = |k: usize| rows[..k].iter().all(|r| r.words.iter().all(|s| x < s.0 - 2.0 || x > s.1 + 2.0));
+            let need = if span { 2 } else { 1 };
+            let k = (0..=rows.len()).find(|k| open(*k) && (0..need).all(|j| rows.get(k + j).is_none_or(free))).unwrap_or_else(|| { crossed += 1; rows.len() });
+            if k + need > 9 { continue }
+            while rows.len() < k + need { rows.push(Row::default()) }
+            for r in &mut rows[k..k + need] { r.words.push((p, q)) }
+            for r in &mut rows[..k] { r.stems.push(x) }
+            at[i] = Some(k);
+        }
+        (at.iter().filter(|k| k.is_none()).count() * 10 + crossed, rows.len(), at)
+    };
+    // A name to the right is crossed by the stems of what comes later and stands higher, so the last of these comes first
+    let up: Vec<usize> = (0..v.len()).collect();
+    let down: Vec<usize> = up.iter().rev().copied().collect();
+    let (left, right): (Vec<usize>, Vec<usize>) = up.iter().partition(|i| anchor(&v[**i]) == -1);
+    let turned: Vec<usize> = right.iter().rev().copied().collect();
+    let best = [up.clone(), down, [left.clone(), turned.clone()].concat(), [turned, left].concat()].iter().map(|o| stand(o)).min_by_key(|r| (r.0, r.1)).ok_or("There is nothing to draw")?;
     let (mut stems, mut dots, mut bars, mut texts, mut lost) = (vec![], vec![], vec![], vec![], 0);
     let day = |t: f64| crate::ticks::moment(t);
-    for e in &v {
-        let (x, l, span) = (px(e.from), wide(&e.name, 14.0) + 9.0, e.to > e.from);
-        let anchor = if x + l <= w || x < w - x { 1i8 } else { -1 };
-        let (p, q) = if anchor == 1 { (x - 5.0, x + l) } else { (x - l, x + 5.0) };
-        let (p, q) = if span { (p, q.max(px(e.to))) } else { (p, q) };
-        let free = |r: &Row| r.words.iter().all(|s| q + 6.0 < s.0 || p - 6.0 > s.1) && r.stems.iter().all(|s| *s < p - 2.0 || *s > q + 2.0);
-        // Below its own row nothing may stand in the way of the stem
-        let open = |k: usize| rows[..k].iter().all(|r| r.words.iter().all(|s| x < s.0 - 2.0 || x > s.1 + 2.0));
-        let need = if span { 2 } else { 1 };
-        let k = (0..=rows.len()).find(|k| open(*k) && (0..need).all(|j| rows.get(k + j).is_none_or(free))).unwrap_or(rows.len());
+    for (e, k) in v.iter().zip(&best.2) {
+        let (span, anchor) = (e.to > e.from, anchor(e));
         let tip = if span { format!("{}: {} to {}", e.name, day(e.from), day(e.to)) } else { format!("{}: {}", e.name, day(e.from)) };
-        if k + need > 9 { lost += 1; dots.push(([e.from, 0.0], tip)); continue }
-        while rows.len() < k + need { rows.push(Row { words: vec![], stems: vec![] }) }
-        for r in &mut rows[k..k + need] { r.words.push((p, q)) }
-        for r in &mut rows[..k] { r.stems.push(x) }
-        let y = k as f64 + 1.0;
+        let Some(k) = k else { lost += 1; dots.push(([e.from, 0.0], tip)); continue };
+        let y = *k as f64 + 1.0;
         stems.push(vec![[e.from, 0.0], [e.from, y]]);
         dots.push(([e.from, y], tip));
         if span { bars.push(vec![[e.from, y], [e.to, y]]) }
         if !e.name.is_empty() { texts.push(text([e.from, y + if span { 0.8 } else { 0.0 }], e.name.clone(), anchor, Paint::Ink, [if span { 0.0 } else { 9.0 * anchor as f64 }, 0.0], 14.0)) }
     }
+    let rows = best.1;
     let mut items = vec![line(Paint::Dim, 1.0, 0.7, stems)];
     if !bars.is_empty() { items.push(Item::Lines { style: Style { width: 6.0, ..Style::series(0) }, paths: bars }) }
     let (pts, labels) = dots.into_iter().unzip();
     items.push(Item::Dots { style: Style::series(0), pts, open: false, size: 5.0, labels, rows: vec![] });
     items.append(&mut texts);
     let notes = if lost > 0 { vec![format!("{lost} of the events stand too close together for their names. They appear when you point at the dots on the axis.")] } else { vec![] };
-    let mut s = finish(AxisSpec { date: true, ..AxisSpec::new(lo, hi) }, AxisSpec::new(0.0, rows.len().max(1) as f64 + 0.7), items, 1, c, "Every event stands at its date", notes);
-    if let View::Flat(f) = &mut s.view { (f.y.ticks, f.y.grid) = (Some(vec![]), Some(vec![])); if rows.len() < 5 { f.dress.aspect = Some(0.14 + 0.09 * rows.len() as f64) } }
+    let mut s = finish(AxisSpec { date: true, ..AxisSpec::new(lo, hi) }, AxisSpec::new(0.0, rows.max(1) as f64 + 0.7), items, 1, c, "Every event stands at its date", notes);
+    if let View::Flat(f) = &mut s.view { (f.y.ticks, f.y.grid, f.x.grid) = (Some(vec![]), Some(vec![]), Some(vec![])); if rows < 5 { f.dress.aspect = Some(0.14 + 0.09 * rows as f64) } }
     Ok(s)
 }
 /// WordCloud: the size of each word follows its weight, and the heaviest stands in the middle.

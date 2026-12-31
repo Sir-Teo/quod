@@ -31,10 +31,12 @@ impl Default for Chart {
     }
 }
 pub(crate) fn finish(x: AxisSpec, y: AxisSpec, items: Vec<Item>, sets: usize, c: &Chart, reason: &str, notes: Vec<String>) -> Scene {
+    // The first of January 1970 is nothing special
+    let dress = Dress { cross: [Some(0.0), if x.date { None } else { Some(0.0) }], ..Dress::default() };
     let legend = if sets > 1 { (0..sets.min(8)).map(|i| (i, c.names.get(i).cloned().unwrap_or_else(|| format!("Set {}", i + 1)))).collect() } else { vec![] };
     Scene {
         title: String::new(),
-        view: View::Flat(Scene2 { x, y, equal: false, axes: true, items, features: vec![], legend, live: false, dress: Dress::default() }),
+        view: View::Flat(Scene2 { x, y, equal: false, axes: true, items, features: vec![], legend, live: false, dress }),
         status: Status { grade: Grade::Exact, reason: reason.into() }, notes, controls: vec![], source: String::new(),
     }
 }

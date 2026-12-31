@@ -303,3 +303,78 @@ pub fn read_colour(t: &str) -> Option<Expr> {
     let t = t.trim().to_lowercase().replace("grey", "gray");
     COLOURS.iter().find(|c| c.to_lowercase() == t).map(|c| Expr::sym(c))
 }
+pub fn radar(cx: &mut Cx, a: &[Expr]) -> R {
+    let (v, n, u) = split(cx, &a[0])?;
+    if v.len() < 3 { return cx.refuse(No::Input, "A radar chart needs at least three numbers, one for each spoke. A bar chart shows two: bar chart of 3, 5") }
+    if v.len() > 24 { return cx.refuse(No::Input, "A radar chart with more than 24 spokes cannot be read. A bar chart can") }
+    let mut o = looks(a, "PlotStyle");
+    if !n.is_empty() { o.insert(0, opt("ChartLabels", Expr::list(n))) }
+    if !u.is_empty() && !o.iter().any(|o| o.args()[0].is_sym("PlotLabel")) { o.push(opt("PlotLabel", Expr::str(format!("in {u}")))) }
+    picture("RadialAxisPlot", Expr::list(v), o)
+}
+pub fn density(cx: &mut Cx, a: &[Expr]) -> R {
+    bare(cx, a, "SmoothHistogram", "PlotStyle")
+}
+pub fn running(cx: &mut Cx, a: &[Expr]) -> R {
+    let Out::Done(e) = bare(cx, a, "Histogram", "ChartStyle")? else { return cx.refuse(No::Input, "This is no list of numbers") };
+    let mut v = e.args().to_vec();
+    v.splice(1..1, [Expr::sym("Automatic"), Expr::str("CumulativeCount")]);
+    Ok(Out::Done(Expr::call("Histogram", v)))
+}
+/// A text of some words, a list of words, or words with their weights.
+pub fn is_words(e: &Expr) -> bool {
+    if let Some(t) = e.as_str() { return t.split_whitespace().count() > 1 }
+    let (v, n) = values(e);
+    !v.is_empty() && v.len() <= 10_000 && if n.is_empty() { v.iter().all(|w| w.as_str().is_some_and(|w| !w.is_empty())) } else { v.iter().all(Expr::is_number) }
+}
+pub fn read_words(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_end_matches(['.', '?']);
+    if t.starts_with(['{', '<', '"']) { return quod_expr::parse(t).ok().filter(is_words) }
+    if t.contains(['[', '{', '=']) { return None }
+    if let Some(e) = rows(t) { return Some(e).filter(|e| !values(e).1.is_empty() && is_words(e)) }
+    let l: Vec<&str> = t.split([',', ';', '\n']).map(str::trim).filter(|w| !w.is_empty()).collect();
+    // Words with commas between them are a list, and sentences are a text
+    if l.len() > 1 && l.iter().all(|w| w.split_whitespace().count() <= 3) { return Some(Expr::list(l.iter().map(|w| Expr::str(w.trim_start_matches("and "))).collect())) }
+    Some(Expr::str(t)).filter(|_| t.split_whitespace().count() > 3)
+}
+pub fn said_words(e: &Expr) -> String {
+    if let Some(t) = e.as_str() { return t.into() }
+    let (v, n) = values(e);
+    if n.is_empty() { v.iter().filter_map(Expr::as_str).collect::<Vec<_>>().join(", ") } else { said(e) }
+}
+pub fn cloud(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.spend(a[0].size() as u64)?;
+    picture("WordCloud", a[0].clone(), vec![])
+}
+/// `1969`, `2024-03-05` or `2024-03` as a date. A year alone is its first day.
+fn when(t: &str) -> Option<Expr> {
+    let t = t.trim();
+    let n = |p: &str| p.parse::<i64>().ok();
+    let v = if day(t) { t.split('-').map(n).collect::<Option<Vec<_>>>()? } else if t.len() == 4 && t.bytes().all(|b| b.is_ascii_digit()) { vec![n(t)?, 1, 1] } else { return None };
+    let fits = v.get(1).is_none_or(|m| (1..=12).contains(m)) && v.get(2).is_none_or(|d| (1..=31).contains(d));
+    fits.then(|| Expr::call("DateObject", vec![Expr::list(v.into_iter().map(Expr::from).collect())]))
+}
+pub fn is_events(e: &Expr) -> bool {
+    e.args_of("List").is_some_and(|l| !l.is_empty() && l.len() <= 200 && l.iter().all(|x| x.args_of("Rule").is_some_and(|r| r.len() == 2 && r[0].as_str().is_some() && r[1].args_of("DateObject").is_some())))
+}
+pub fn read_events(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_end_matches(['.', '?']);
+    if t.starts_with('{') { return quod_expr::parse(t).ok().filter(is_events) }
+    let one = |p: &str| -> Option<Expr> {
+        let p = p.trim().trim_start_matches("and ").trim();
+        // The day stands first or last, perhaps in brackets or behind a colon
+        let clean = |s: &str| s.trim().trim_matches([':', '=', '(', ')', ',']).trim().trim_start_matches("in ").trim_end_matches(" in").trim().to_string();
+        let (first, rest) = p.split_once([' ', ':'])?;
+        let (d, n) = match when(&clean(first)) { Some(d) => (d, clean(rest)), None => { let (n, d) = p.rsplit_once([' ', ':'])?; (when(&clean(d))?, clean(n)) } };
+        (!n.is_empty() && n.chars().count() <= 60 && n.chars().any(char::is_alphabetic)).then(|| rule(Expr::str(n), d))
+    };
+    Some(Expr::list(t.split([',', ';', '\n']).filter(|p| !p.trim().is_empty()).map(one).collect::<Option<Vec<_>>>()?)).filter(is_events)
+}
+pub fn said_events(e: &Expr) -> String {
+    let of = |d: &Expr| d.args().first().and_then(|l| l.args_of("List")).map_or(String::new(), |l| l.iter().map(|x| format!("{:02}", x.as_i64().unwrap_or(0))).collect::<Vec<_>>().join("-"));
+    e.args().iter().filter_map(|r| r.args_of("Rule")).map(|r| format!("{} {}", of(&r[1]), r[0].as_str().unwrap_or(""))).collect::<Vec<_>>().join(", ")
+}
+pub fn timeline(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.spend(a[0].size() as u64)?;
+    picture("TimelinePlot", a[0].clone(), looks(a, ""))
+}
