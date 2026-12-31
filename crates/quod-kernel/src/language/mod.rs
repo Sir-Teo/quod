@@ -214,7 +214,7 @@ impl Resume for First {
     }
 }
 fn filter_rules(cx: &mut Cx, a: &[Expr]) -> R {
-    if cx.is_open(&a[0]) || cx.is_open(&a[1]) {
+    if cx.is_open(&a[0]) || cx.is_open(&a[1]) && a[1].as_sym().is_none() {
         return Ok(Out::Same);
     }
     let name = |e: &Expr| e.as_str().map(str::to_string).unwrap_or_else(|| e.to_string());

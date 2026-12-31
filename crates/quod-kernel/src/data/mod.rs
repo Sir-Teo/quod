@@ -16,6 +16,7 @@ mod regex;
 pub(crate) mod seq;
 mod stats;
 pub(crate) mod strings;
+mod query;
 mod words;
 
 use crate::language::view;
@@ -28,7 +29,7 @@ pub(crate) use numbers::digits as digits_of;
 
 pub const PACKAGE: Package = Package { name: "data", version: env!("CARGO_PKG_VERSION"), functions: &ALL, prelude: stats::PRELUDE };
 
-const TABLES: &[&[Function]] = &[FUNCTIONS, assoc::FUNCTIONS, bits::FUNCTIONS, func::FUNCTIONS, lists::FUNCTIONS, logic::FUNCTIONS, matrix::FUNCTIONS, numbers::FUNCTIONS, order::FUNCTIONS, stats::FUNCTIONS, strings::FUNCTIONS, words::FUNCTIONS];
+const TABLES: &[&[Function]] = &[FUNCTIONS, assoc::FUNCTIONS, bits::FUNCTIONS, func::FUNCTIONS, lists::FUNCTIONS, logic::FUNCTIONS, matrix::FUNCTIONS, numbers::FUNCTIONS, order::FUNCTIONS, stats::FUNCTIONS, strings::FUNCTIONS, query::FUNCTIONS, words::FUNCTIONS];
 const fn count() -> usize {
     let (mut n, mut t) = (0, 0);
     while t < TABLES.len() {

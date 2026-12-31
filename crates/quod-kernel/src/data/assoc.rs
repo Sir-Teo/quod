@@ -74,7 +74,11 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }).examples(&[("KeyComplement[{<|a->1,b->2|>,<|b->3|>}]", "<|a->1|>")]),
     f("JoinAcross", "JoinAcross[as, bs, k] joins the rows of two tables that have the same value for k").args(3, 4).parts(join_across)
         .examples(&[("JoinAcross[{<|a->1,b->2|>},{<|a->1,c->3|>},Key[a]]", "{<|a->1,b->2,c->3|>}")]),
-    f("Normal", "Normal[as] is the list of rules, and Normal[s] is a series without its remainder").args(1, 1).parts(|cx, a| match a[0].expr().as_assoc() {
+    f("Normal", "Normal[as] is the list of rules, Normal[s] is a series without its remainder, and Normal[Dataset[rows]] are the rows").args(1, 1).parts(|cx, a| match a[0].expr().as_assoc() {
+        None if a[0].expr().args_of("Dataset").is_some_and(|d| d.len() == 1) => {
+            let r = Val::new(a[0].expr().args()[0].clone(), a[0].prov().whole());
+            value(cx, r)
+        }
         Some(_) => {
             cx.spend(8 * a[0].len() as u64)?;
             let r = list((0..a[0].len()).map(|k| a[0].item(k)).collect(), a[0].prov().level());

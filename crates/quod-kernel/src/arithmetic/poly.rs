@@ -1118,7 +1118,7 @@ pub(super) fn expand_in(cx: &mut Cx, e: &Expr, x: &Expr) -> Result<Expr, Stop> {
                 // Factors without x belong together, and so do terms
                 let (with, free): (Vec<Expr>, Vec<Expr>) = if e.head_sym() == Some(sym::POWER) { (v, vec![]) } else { v.into_iter().partition(|t| has(t)) };
                 let mut out: Vec<Expr> = with.iter().map(|t| hide(t, has, kept)).collect();
-                if e.head_sym() == Some(sym::TIMES) && free.iter().any(|t| t.head_sym() == Some(sym::PLUS)) {
+                if e.head_sym() == Some(sym::TIMES) {
                     out.extend(free.iter().map(|t| hide(t, &|_| false, kept)));
                 } else {
                     out.extend(free);

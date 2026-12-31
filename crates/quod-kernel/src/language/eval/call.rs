@@ -35,10 +35,15 @@ impl Kernel {
     /// Arrays from an area, such as the points of a picture, become lists for a function that looks at elements.
     fn unpacked(&mut self, h: Sym, base: usize) -> R<()> {
         for k in base..self.vals.len() {
-            if !matches!(self.vals[k].head_name(), Some("NumericArray")) {
-                continue;
-            }
-            let v = self.vals[k].clone();
+            let v = match self.vals[k].head_name() {
+                Some("NumericArray") => self.vals[k].clone(),
+                // A table is the list of its rows
+                Some("Dataset") if h.name() != "Normal" && self.vals[k].len() == 1 => {
+                    self.vals[k] = self.vals[k].args()[0].clone();
+                    continue;
+                }
+                _ => continue,
+            };
             let (Some(p), Some(shape)) = (v.args().first().and_then(|d| d.as_packed()), v.args().get(2).and_then(view::shape)) else { continue };
             let odd = match p.data() {
                 Data::F64(v) => v.iter().any(|x| !x.is_finite()),

@@ -549,7 +549,8 @@ impl Search<'_> {
                 forms.push(Form { e: v, cost, needs: n, tried: false });
             }
         }
-        let best = forms.into_iter().min_by_key(|f| f.cost).unwrap();
+        // Of two that are equally long, the one without names says more
+        let best = forms.into_iter().min_by_key(|f| (f.cost, f.e.bloom() != 0)).unwrap();
         Ok((best.e, best.needs))
     }
     fn run(&mut self, cx: &mut Cx, e: &Expr) -> Result<(Expr, Prov), Stop> {

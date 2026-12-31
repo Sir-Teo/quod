@@ -91,7 +91,7 @@ impl Kernel {
         let mut look = |t: &Expr| {
             if let Some(h) = t.head_sym().filter(|h| h.serial() == 0 && !t.is_atom() && found.len() < 3 && !found.contains(h)) {
                 let n = h.name();
-                if n.len() > 2 && n != "Sequence" && n.starts_with(|c: char| c.is_ascii_uppercase()) && !n.contains('`') && !self.knows(h) && !quod_expr::is_constant_sym(h) && question.contains_sym(h) {
+                if n.len() > 2 && !matches!(n, "Sequence" | "Slot" | "SlotSequence") && n.starts_with(|c: char| c.is_ascii_uppercase()) && !n.contains('`') && !self.knows(h) && !quod_expr::is_constant_sym(h) && question.contains_sym(h) {
                     found.push(h);
                 }
             }

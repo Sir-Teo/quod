@@ -202,6 +202,10 @@ const TEXT: &[&str] = &[
     "StringMatchQ[s,RegularExpression[\"(a*)*(a|b)*(a?b?)*c\"]]\nStringCases[s,RegularExpression[\"(?:(?:ab){1,99}){1,40}c\"]]\nStringContainsQ[s,RegularExpression[\"(a|b)*\\\\1\\\\1c\"]]\nStringPosition[s,__~~\"c\"]\nStringPosition[s,__]",
 ];
 #[test]
+fn forms() {
+    all(FORMS);
+}
+#[test]
 fn numbers() {
     all(NUMBERS);
 }
@@ -241,6 +245,21 @@ fn associations() {
 fn texts() {
     after("s=StringRepeat[\"ab\",200000]", TEXT.iter());
 }
+/// Functions of functions, shorter texts and polynomials in several names.
+const FORMS: &[&str] = &[
+    "l=Range[200000];While[True,FoldWhile[Plus,0,l,#>=0&];FoldWhileList[Plus,0,l,#>=0&];SequenceFold[g,{1},l];SequenceFoldList[g,{1,2},l]]",
+    "l=Range[200000];While[True,Comap[{g,h},l];ComapApply[{g,h},l];SubsetMap[Reverse,l,{1,2}];ArrayFilter[Total,l,2];CurryApplied[g,2][l][1];ReverseApplied[g][l,1]]",
+    "m=Table[i j,{i,300},{j,300}];While[True,HermitianMatrixQ[m];PositiveDefiniteMatrixQ[m];PositiveSemidefiniteMatrixQ[m];NegativeDefiniteMatrixQ[m];NegativeSemidefiniteMatrixQ[m];IndefiniteMatrixQ[m]]",
+    "PositiveDefiniteMatrixQ[Table[1/(i+j-1),{i,300},{j,300}]]",
+    "s=StringRepeat[\"running nationally \",2000];While[True,StringReplaceList[s,\"n\"->\"m\"]]",
+    "l=Range[200000];While[True,TextString[l];WordStem[Table[\"nationalization\",{3000}]];Interpreter[\"Number\"][\"12.5\"]]",
+    "While[True,URLBuild[URLParse[\"https://a.org:8080/b/c?d=e&f=g#h\"]]]",
+    "l=Table[<|\"a\"->Mod[i,7],\"b\"->i|>,{i,30000}];While[True,Query[GroupBy[\"a\"],Total,\"b\"][l];Dataset[l][Select[#b>3&],\"b\"]]",
+    "SymmetricPolynomial[12,Table[x[i],{i,24}]]",
+    "SymmetricReduction[Expand[(x+y+z+u+v)^20],{x,y,z,u,v}]",
+    "n=1;While[True,n=n+1;p=Expand[(x+y+1)^n];{FactorSquareFree[p],FactorSquareFreeList[p],FromCoefficientRules[CoefficientRules[p,{x,y}],{x,y}],PolynomialExtendedGCD[x^n+a,x^2+b x+1,x]}]",
+    "n=1;While[True,n=n+1;{ToRadicals[Root[#^4-n #-1&,1]],Root[#^2-n&,2],RootReduce[n/3]}]",
+];
 const COUNTS: &[&str] = &[
     "n=1;While[True,n=2n;{Precision[N[Pi,n]],Accuracy[N[Pi,n]],SetPrecision[Pi,n],SetAccuracy[E,n],RealDigits[Pi,10,n]}]",
     "RealDigits[1/(10^18+9)]",
@@ -358,7 +377,7 @@ const SESSION: &[&str] = &[
 #[test]
 fn every_function_is_tried() {
     let mut seen = std::collections::HashSet::new();
-    for l in [NUMBERS, ALGEBRA, LISTS, SEARCHES, PROGRAMS, DATA, TEXT, COUNTS, MEASURES, SESSION].concat().iter().flat_map(|p| p.split('\n')) {
+    for l in [NUMBERS, ALGEBRA, LISTS, SEARCHES, PROGRAMS, DATA, TEXT, FORMS, COUNTS, MEASURES, SESSION].concat().iter().flat_map(|p| p.split('\n')) {
         quod_expr::parse(l).unwrap().visit(&mut |t| {
             seen.extend(t.head_sym().map(|s| s.name().to_string()));
             true

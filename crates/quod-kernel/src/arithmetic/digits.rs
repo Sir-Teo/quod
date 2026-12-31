@@ -10,6 +10,7 @@ use quod_num::{ComplexBall, Int, Rat, RealBall};
 pub(crate) struct Constant {
     prog: Program,
     at: Vec<(Rat, u32)>,
+    roots: Vec<Expr>,
 }
 impl Constant {
     pub fn new(cx: &Cx, e: &Expr) -> Option<Constant> {
@@ -29,17 +30,29 @@ impl Constant {
                 t.flags() & flag::INEXACT != 0
             });
         }
-        let prog = quod_code::compile(std::slice::from_ref(e), &decs, &|h, n| table.map_or_else(|| super::numeric(h, n), |t| t.numeric(h, n))).ok()?;
+        // Roots that are known by their number are found once for a precision
+        let mut roots: Vec<Expr> = vec![];
+        if e.bloom() != 0 {
+            e.visit(&mut |t| {
+                if t.head_name() == Some("Root") && super::roots::is_root(t) && !roots.contains(t) {
+                    roots.push(t.clone());
+                }
+                t.bloom() != 0
+            });
+        }
+        let names: Vec<Expr> = decs.iter().chain(&roots).cloned().collect();
+        let prog = quod_code::compile(std::slice::from_ref(e), &names, &|h, n| table.map_or_else(|| super::numeric(h, n), |t| t.numeric(h, n))).ok()?;
         let at = decs.iter().map(|d| if let Node::Dec(r, k) = d.node() { (r.clone(), *k) } else { unreachable!() }).collect();
-        Some(Constant { prog, at })
+        Some(Constant { prog, at, roots })
     }
     /// With `bits` of working precision. `None` where it has no value, or none is found.
     pub fn enclose(&self, bits: usize) -> Option<ComplexBall> {
+        let roots: Vec<ComplexBall> = self.roots.iter().map(|r| super::roots::value(r, bits)).collect::<Option<_>>()?;
         with_prec(bits as u32, || {
             let at: Vec<ComplexBall> = self.at.iter().map(|(r, d)| {
                 let e = r.abs() / Rat::from(Int::from(10).pow(*d as u64));
                 RealBall::interval(&(r - &e), &(r + &e)).into()
-            }).collect();
+            }).chain(roots).collect();
             self.prog.run(&at)?.pop().filter(|b| b.is_finite())
         })
     }
@@ -61,6 +74,7 @@ pub(crate) fn nonzero(c: &Constant) -> bool {
 /// Is there no name in the formula but those of constants and of functions that are built in?
 pub(crate) fn nameless(e: &Expr) -> bool {
     e.bloom() == 0 || e.leaves() <= 1000 && match e.node() {
+        Node::Fn(..) if e.head_name() == Some("Root") => super::roots::is_root(e),
         Node::Fn(h, a) => (h.bloom() == 0 || super::numeric(h, a.len()).is_some()) && a.iter().all(nameless),
         Node::Sym(s) => quod_expr::is_constant_sym(*s),
         _ => false,

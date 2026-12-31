@@ -134,9 +134,8 @@ const FUNCTIONS: &[Function] = &[
     f("Gamma", "Gamma[n] is (n - 1)! for whole numbers").args(1, 1).numeric(&integers::GAMMA).run(Exact, |cx, a| integers::factorial(cx, a, -1)).examples(&[("Gamma[5]", "24"), ("Gamma[1/2]", "Sqrt[Pi]")]),
     f("Binomial", "n choose k").attrs(LISTABLE | NUMERIC).args(2, 2).run(Exact, integers::binomial).examples(&[("Binomial[5,2]", "10")]),
     // Polynomials and their quotients.
-    f("Expand", "multiplies out; Expand[e, x] leaves what is free of x as it is, Expand[e, Modulus -> n] takes the coefficients modulo n").args(1, 2).run(Exact, |cx, a| match a.get(1) {
+    f("Expand", "multiplies out; Expand[e, x] leaves what is free of x as it is").args(1, 2).run(Exact, |cx, a| match a.get(1) {
         None => map(cx, a, &poly::expand),
-        Some(o) if o.args_if(sym::RULE).is_some_and(|r| r[0].is_sym("Modulus")) => Ok(said("PolynomialMod[Expand[a1],Last[a2]]", a)),
         Some(o) if o.args_if(sym::RULE).is_some() || o.head_name() == Some("DomainOf") => Ok(Out::Same),
         Some(x) => map(cx, a, &|cx, e| poly::expand_in(cx, e, x)),
     }).examples(&[("Expand[(x+1)^2]", "1+2x+x^2")]),
@@ -256,13 +255,6 @@ fn is_prime(cx: &mut Cx, a: &[Expr]) -> R {
 }
 /// Whoever asks for 10 digits gets 10 that are right.
 fn numbers(cx: &mut Cx, a: &[Expr]) -> R {
-    // A root is known by its number among all of them, and gets its digits from the radicals
-    if a[0].any(&mut |t| t.head_name() == Some("Root") && t.len() == 2) {
-        let e = cx.value(&Expr::call("ToRadicals", vec![a[0].clone()]))?;
-        if !e.any(&mut |t| t.head_name() == Some("Root")) {
-            return Ok(Out::Eval(Expr::call("N", std::iter::once(e).chain(a[1..].iter().cloned()).collect())));
-        }
-    }
     let d = match a.get(1) {
         None => None,
         Some(d) if d.head_name() == Some("MachinePrecision") || d.as_sym().is_some_and(|s| s.name() == "MachinePrecision") => None,

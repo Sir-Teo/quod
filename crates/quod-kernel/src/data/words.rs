@@ -90,7 +90,10 @@ pub(super) const FUNCTIONS: &[Function] = &[
             }
         }
     }).examples(&[("URLParse[\"https://a.org:81/x?k=2\",\"Port\"]", "81"), ("URLParse[\"https://a.org/x?k=2\",\"Query\"]", "{\"k\"->\"2\"}")]),
-    f("URLBuild", "URLBuild[{\"https://a.org\", \"b\"}, {\"q\" -> \"1 2\"}] is the address with these steps and this query").args(1, 2).run(Exact, |cx, a| {
+    f("URLBuild", "URLBuild[{\"https://a.org\", \"b\"}, {\"q\" -> \"1 2\"}] is the address with these steps and this query; it also puts together what URLParse took apart").args(1, 2).run(Exact, |cx, a| {
+        if a[0].as_assoc().is_some() {
+            return put_together(cx, a);
+        }
         let steps: Option<Vec<String>> = match a[0].as_str() {
             Some(s) => Some(vec![s.to_string()]),
             None if a[0].is_list() => (0..a[0].len()).map(|k| a[0].at(k)?.as_str().map(str::to_string)).collect(),
@@ -225,6 +228,52 @@ fn address(s: &str) -> Result<Vec<(&'static str, Expr)>, String> {
         ("QueryString", or(query)),
         ("Fragment", or(fragment)),
     ])
+}
+/// The other way round, from what `address` gives.
+fn put_together(cx: &mut crate::Cx, a: &[Expr]) -> super::R {
+    const KNOWN: [&str; 9] = ["Scheme", "User", "Domain", "Port", "Path", "PathString", "Query", "QueryString", "Fragment"];
+    let parts = a[0].as_assoc().expect("an association");
+    if let Some((k, _)) = parts.iter().find(|p| p.0.as_str().is_none_or(|k| !KNOWN.contains(&k))) {
+        return cx.refuse(Kind::Input, format!("{k} is no part of an address. The parts are {}", KNOWN.join(", ")));
+    }
+    let get = |k: &str| parts.iter().find(|p| p.0.as_str() == Some(k)).map(|p| p.1.clone()).filter(|v| !v.is_sym("None"));
+    let text = |k: &str| get(k).map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_string));
+    let mut out = text("Scheme").map_or(String::new(), |s| s + ":");
+    if let Some(d) = text("Domain") {
+        out.push_str("//");
+        if let Some(u) = text("User") {
+            out.push_str(&(u + "@"));
+        }
+        out.push_str(&d);
+        if let Some(p) = text("Port") {
+            out.push_str(&(String::from(":") + &p));
+        }
+    }
+    match get("Path") {
+        Some(v) if v.is_list() => {
+            let steps: Option<Vec<String>> = (0..v.len()).map(|k| Some(percent(v.at(k)?.as_str()?, true))).collect();
+            let Some(steps) = steps else { return cx.refuse(Kind::Input, "The path of an address is a list of texts") };
+            let path = steps.join("/");
+            // A path behind a domain begins with a stroke
+            if get("Domain").is_some() && !path.is_empty() && !path.starts_with('/') {
+                out.push('/');
+            }
+            out.push_str(&path);
+        }
+        _ => out.push_str(&text("PathString").unwrap_or_default()),
+    }
+    let query = get("Query").filter(|q| q.len() > 0);
+    if let (None, Some(q)) = (&query, text("QueryString")) {
+        out.push_str(&(String::from("?") + &q));
+    }
+    cx.spend(8 * out.len() as u64)?;
+    let end = text("Fragment").map_or(String::new(), |f| String::from("#") + &percent(&f, false));
+    let more = query.into_iter().chain(a.get(1).cloned()).collect::<Vec<_>>();
+    let mut v = Expr::str(out);
+    for q in more {
+        v = cx.value(&Expr::call("URLBuild", vec![v, q]))?;
+    }
+    Ok(Out::Done(Expr::str(v.as_str().unwrap_or("").to_string() + &end)))
 }
 
 // ---------- the stem of a word ----------
