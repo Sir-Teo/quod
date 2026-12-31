@@ -4,7 +4,7 @@
 //! (Loos 1982; Trager 1976 for the primitive element). Coprimality is first tried modulo a
 //! prime where m has a root, which settles most cases without any gcd over K.
 use crate::budget::{spend, unsupported, Res};
-use crate::modp::{big_prime, Fp};
+use quod_poly::modp::{big_prime, Fp};
 use crate::isolate::{real_roots_sqf, Iso};
 use crate::ralg::{identify, iv_add, iv_mul, Iv, RealAlg};
 use crate::zpoly::{resultant_xz, ZPoly};
@@ -54,9 +54,9 @@ impl Field {
                 if mp.len() != self.m.0.len() || f.gcd(&mp, &f.deriv(&mp)).len() > 1 {
                     continue;
                 }
-                let Some((g, _)) = f.distinct_degree(&f.monic(&mp)).into_iter().find(|(g, d)| *d == 1 && g.len() > 1) else { continue };
+                let Some((g, _)) = f.distinct_degree(&f.monic(&mp)).into_iter().flatten().find(|(g, d)| *d == 1 && g.len() > 1) else { continue };
                 let mut lin = vec![];
-                f.equal_degree(&g, 1, &mut lin);
+                let _ = f.equal_degree(&g, 1, &mut lin);
                 if let Some(l) = lin.first().filter(|l| l.len() == 2) {
                     let l = f.monic(l);
                     out.push((f, f.sub(0, l[0])));

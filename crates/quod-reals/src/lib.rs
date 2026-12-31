@@ -15,7 +15,6 @@
 #![forbid(unsafe_code)]
 #![allow(clippy::should_implement_trait, clippy::type_complexity, clippy::manual_is_multiple_of, clippy::needless_range_loop)]
 pub mod budget;
-pub mod modp;
 pub mod zpoly;
 pub mod isolate;
 pub mod ralg;

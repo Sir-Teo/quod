@@ -254,6 +254,65 @@ impl Int {
     pub(crate) fn from_limbs(m: Vec<u64>) -> Int {
         Int::from_mag(false, m)
     }
+    /// The sum of parts\[i\] 2^(64 width i). Every part must be shorter than `width` limbs.
+    pub fn joined(parts: &[Int], width: usize) -> Int {
+        let side = |neg: bool| {
+            let mut v = vec![0; if parts.iter().any(|p| p.is_neg() == neg) { parts.len() * width } else { 0 }];
+            for (p, to) in parts.iter().zip(v.chunks_mut(width)).filter(|x| x.0.is_neg() == neg) {
+                let mut b = [0];
+                let m = p.parts(&mut b).1;
+                to[..m.len()].copy_from_slice(m);
+            }
+            Int::from_mag(false, v)
+        };
+        side(false) - side(true)
+    }
+    /// The first `n` parts from -2^(64 width - 1) to 2^(64 width - 1) of which `joined` makes this number.
+    pub fn split(&self, width: usize, n: usize) -> Vec<Int> {
+        let mut b = [0];
+        let (neg, m) = self.parts(&mut b);
+        let mut up = false;
+        (0..n).map(|i| {
+            let (from, to) = ((i * width).min(m.len()), ((i + 1) * width).min(m.len()));
+            let mut d = m[from..to].to_vec();
+            d.resize(width, 0);
+            let add = |d: &mut Vec<u64>| d.iter_mut().fold(true, |c, x| { let (y, o) = x.overflowing_add(c as u64); *x = y; o });
+            let over = up && add(&mut d);
+            up = over || d[width - 1] >> 63 == 1;
+            if up {
+                d.iter_mut().for_each(|x| *x = !*x);
+                add(&mut d);
+            }
+            Int::from_slice(neg != up, &d)
+        }).collect()
+    }
+    /// Whether it is below 0, and the limbs of the magnitude, lowest first and without zeros at the end.
+    pub fn with_limbs<T>(&self, f: impl FnOnce(bool, &[u64]) -> T) -> T {
+        let mut b = [0];
+        let (neg, m) = self.parts(&mut b);
+        f(neg, m)
+    }
+    /// d0 + r0 (d1 + r1 (d2 + ...)) for the digits d and the radices r, all of them below 2^32.
+    pub fn of_mixed_radix(digits: &[u64], radices: &[u64]) -> Int {
+        let mut v: Vec<u64> = Vec::with_capacity(digits.len() / 2 + 2);
+        let start = digits.len() / 2 * 2;
+        if let Some(d) = digits.get(start) {
+            v.push(*d);
+        }
+        // Two digits at a time make one limb.
+        for i in (0..start).step_by(2).rev() {
+            let (by, mut carry) = ((radices[i] * radices[i + 1]) as u128, (digits[i] + radices[i] * digits[i + 1]) as u128);
+            for x in &mut v {
+                carry += *x as u128 * by;
+                *x = carry as u64;
+                carry >>= 64;
+            }
+            if carry > 0 {
+                v.push(carry as u64);
+            }
+        }
+        Int::from_mag(false, v)
+    }
     /// Sign byte (1 = negative) followed by the little-endian magnitude without leading zeros. Stable across versions.
     pub fn to_le_bytes(&self) -> Vec<u8> {
         let mut b = [0];
@@ -1161,5 +1220,25 @@ mod tests {
         let r = (&f * &f).root(2);
         assert_eq!(r, f);
         assert_eq!((Int::from(3).pow(400) - Int::ONE).root(4), Int::from(3).pow(100) - Int::ONE);
+    }
+    #[test]
+    fn numbers_in_parts() {
+        let half = Int::ONE.shl(127);
+        for parts in [vec![Int::ZERO, half.clone() - Int::ONE, Int::ZERO - half.clone() + Int::ONE, Int::from(-1i64)], vec![Int::from(-1i64); 5], vec![Int::from(-3i64), Int::ONE], vec![Int::ZERO; 3]] {
+            let x = Int::joined(&parts, 2);
+            let plain = parts.iter().rev().fold(Int::ZERO, |a, p| a.shl(128) + p.clone());
+            assert_eq!(x, plain);
+            assert_eq!(x.split(2, parts.len()), parts);
+        }
+    }
+    #[test]
+    fn mixed_radix() {
+        let (r, mut all) = ([4_294_967_291u64, 3, 2_147_483_647, 10, 4_294_967_291, 4_294_967_279, 7], Int::ONE);
+        for n in 0..=r.len() {
+            let top: Vec<u64> = r[..n].iter().map(|x| x - 1).collect();
+            assert_eq!(Int::of_mixed_radix(&top, &r[..n]), all.clone() - Int::ONE);
+            all = all * Int::from(r.get(n).copied().unwrap_or(1));
+        }
+        assert_eq!(Int::of_mixed_radix(&[1, 2, 5], &[3, 10, 7]), Int::from(1 + 3 * (2 + 10 * 5)));
     }
 }
