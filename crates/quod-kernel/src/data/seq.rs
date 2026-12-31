@@ -190,6 +190,30 @@ pub(super) fn listed(cx: &Cx, e: &Expr, name: &str) -> Result<bool, Stop> {
     Ok(e.is_list() || listy(cx, e, name)? && false)
 }
 
+// ---------- one call said with others ----------
+/// The formula `text` with the arguments in the places `a1`, `a2`, ... It is read each time it is needed, which takes a few
+/// microseconds, so that a start does not have to read all of them. Functions in it name their variables with `$` in front,
+/// where no name of a user can be caught.
+pub(crate) fn said(text: &str, a: &[Expr]) -> Out {
+    let place = |t: &Expr| t.as_sym().and_then(|s| a.get(s.name().strip_prefix('a')?.parse::<usize>().ok()?.checked_sub(1)?)).cloned();
+    Out::Eval(quod_expr::parse(text).unwrap_or_else(|e| panic!("{text}: {}", e.msg)).rebuild_with(&place, &mut |t| t))
+}
+/// The same for arguments that depend on something each.
+pub(super) fn told(text: &str, a: &[Val]) -> R {
+    Ok(said(text, &a.iter().map(Val::guarded).collect::<Vec<_>>()))
+}
+/// Evaluate `e`, then go on with its value.
+pub(super) fn after(e: Expr, f: impl FnOnce(&mut Cx, Val) -> R + Send + Sync + 'static) -> R {
+    struct After<F>(F);
+    impl<F: FnOnce(&mut Cx, Val) -> R + Send + Sync> Resume for After<F> {
+        fn resume(self: Box<Self>, cx: &mut Cx, v: Expr) -> R {
+            let v = Val::new(v, cx.came());
+            self.0(cx, v)
+        }
+    }
+    Ok(Out::Then(e, Box::new(After(f))))
+}
+
 // ---------- asking for values ----------
 /// What to do with the values that were asked for.
 struct Batch<F>(F, usize);

@@ -441,6 +441,12 @@ impl<'k> Cx<'k> {
         let stands = |s| is_branch(s) || self.st().reg.as_ref().is_some_and(|r| r.stands(s));
         e.as_sym().is_some_and(|s| !self.is_built_in(s)) || e.as_assoc().is_none() && e.head_sym().is_some_and(stands)
     }
+    /// Is it data with parts of its own, such as a picture, a graph or a relation, that no number stands for? Quantities and
+    /// intervals are numbers of a kind.
+    pub fn is_form(&self, e: &Expr) -> bool {
+        let form = |s: Sym| self.st().reg.as_ref().and_then(|r| r.get(s)).is_some_and(|f| f.attrs & crate::registry::attr::FORM != 0);
+        !e.is_atom() && e.head_sym().is_some_and(|s| matches!(s, sym::RULE | sym::RULE_DELAYED) || form(s) && !matches!(s.name(), "Quantity" | "Interval" | "Entity" | "Around"))
+    }
     /// Charge work. One unit is about one 64-bit multiplication.
     pub fn spend(&self, n: u64) -> R<()> {
         self.st().spend(n)

@@ -2,7 +2,8 @@
 //! number of ways in which it could be matched.
 //!
 //! All ways are followed side by side, one character at a time, best first, so the answer is the one a backtracking matcher
-//! finds. Only a pattern that asks for the same text twice needs to go back; it is charged for every step.
+//! finds. Only a pattern that asks for the same text twice, or has parts that never give back, needs to go back; it is charged
+//! for every step. What has to come before or after a place is a matcher of its own that is asked there.
 use quod_num::work;
 use std::sync::Arc;
 
@@ -78,8 +79,24 @@ pub(super) enum Re {
     /// Remember what matched as number `n`. A second one with the same number has to match the same text.
     Group(u32, Box<Re>),
     Same(u32),
+    /// Is this here (or, with `not`, is it not), before the place or after it? Nothing is taken.
+    Look { re: Box<Re>, behind: bool, not: bool },
+    /// What matches first is kept: `(?>a*)` and `a*+`.
+    Keep(Box<Re>),
 }
 impl Re {
+    /// The number of characters, if every match has the same.
+    fn width(&self) -> Option<usize> {
+        match self {
+            Re::Set(_) => Some(1),
+            Re::At(_) | Re::Look { .. } => Some(0),
+            Re::Seq(v) => v.iter().try_fold(0usize, |n, r| n.checked_add(r.width()?)),
+            Re::Alt(v) => v.split_first().and_then(|(a, v)| a.width().filter(|n| v.iter().all(|r| r.width() == Some(*n)))),
+            Re::Many(r, lo, hi, _) => r.width().filter(|w| *hi == Some(*lo) || *w == 0)?.checked_mul(*lo as usize),
+            Re::Group(_, r) | Re::Keep(r) => r.width(),
+            Re::Same(_) => None,
+        }
+    }
     pub fn text(s: &str) -> Re {
         Re::Seq(s.chars().map(|c| Re::Set(Set::one(c))).collect())
     }
@@ -97,18 +114,33 @@ enum Op {
     Enter(u32),
     Again(u32, u32),
     Same(u32),
+    /// The number of the condition.
+    Look(u32),
+    Keep(u32),
     Done,
+}
+/// A matcher within another one.
+#[derive(Debug)]
+struct Inner {
+    re: Regex,
+    /// How many characters before the place it begins.
+    back: usize,
+    not: bool,
 }
 #[derive(Debug)]
 pub(super) struct Regex {
     ops: Vec<Op>,
     pub groups: usize,
     loops: u32,
+    /// How many loops are within each other at most, and at the moment.
+    nested: u32,
+    within: u32,
     /// If the pattern is a plain text.
     plain: Option<String>,
     fold: bool,
     goes_back: bool,
-    /// What a match can begin with; `None` if it can be empty or begin with a condition.
+    inner: Vec<Inner>,
+    /// What a match can begin with; `None` if it can be empty.
     first: Option<Vec<Set>>,
 }
 /// Most steps of a compiled pattern.
@@ -119,7 +151,7 @@ fn lower(c: char) -> char {
 }
 impl Regex {
     pub fn new(re: &Re, fold: bool) -> Result<Regex, String> {
-        let mut r = Regex { ops: vec![], groups: 1, loops: 0, plain: None, fold, goes_back: false, first: None };
+        let mut r = Regex { ops: vec![], groups: 1, loops: 0, nested: 0, within: 0, plain: None, fold, goes_back: false, inner: vec![], first: None };
         if let Re::Seq(v) = re {
             let one = |r: &Re| if let Re::Set(Set { not: false, ranges, named }) = r { (named.is_empty() && ranges.len() == 1 && ranges[0].0 == ranges[0].1).then(|| ranges[0].0) } else { None };
             r.plain = v.iter().map(one).collect::<Option<String>>().filter(|_| !fold);
@@ -187,8 +219,11 @@ impl Regex {
                         let s = self.push(Op::Jump(0))?;
                         let n = self.loops;
                         self.loops += 1;
+                        self.within += 1;
+                        self.nested = self.nested.max(self.within);
                         self.push(Op::Enter(n))?;
                         self.add(r, deep + 1)?;
+                        self.within -= 1;
                         self.push(Op::Again(n, s as u32))?;
                         self.ops[s] = split(s as u32 + 1, self.ops.len() as u32);
                     }
@@ -213,8 +248,63 @@ impl Regex {
                 self.goes_back = true;
                 self.push(Op::Same(*n))?;
             }
+            Re::Look { re, behind: true, not } if matches!(**re, Re::Alt(ref v) if v.iter().any(|r| r.width() != v[0].width())) => {
+                // Texts of several lengths before a place: one condition for each of them
+                let Re::Alt(v) = &**re else { unreachable!("it was one") };
+                let each: Vec<Re> = v.iter().map(|r| Re::Look { re: Box::new(r.clone()), behind: true, not: *not }).collect();
+                self.add(&if *not { Re::Seq(each) } else { Re::Alt(each) }, deep + 1)?;
+            }
+            Re::Look { re, behind, not } => {
+                let back = if *behind { re.width().ok_or("what comes before a place, (?<=a), needs a fixed number of characters")? } else { 0 };
+                let k = self.within(re, back, *not, deep)?;
+                self.push(Op::Look(k))?;
+            }
+            Re::Keep(re) => {
+                self.goes_back = true;
+                let k = self.within(re, 0, false, deep)?;
+                self.push(Op::Keep(k))?;
+            }
         }
         Ok(())
+    }
+    fn within(&mut self, re: &Re, back: usize, not: bool, deep: u32) -> Result<u32, String> {
+        let mut r = Regex { ops: vec![], groups: self.groups, loops: 0, nested: 0, within: 0, plain: None, fold: self.fold, goes_back: false, inner: vec![], first: None };
+        r.add(re, deep + 1)?;
+        r.push(Op::Done)?;
+        if self.ops.len() + r.ops.len() > LONGEST {
+            return Err("This pattern is too long".into());
+        }
+        self.goes_back |= r.goes_back;
+        self.groups = self.groups.max(r.groups);
+        self.inner.push(Inner { re: r, back, not });
+        Ok(self.inner.len() as u32 - 1)
+    }
+    /// The match of an inner matcher at `k`, given what the groups have so far.
+    fn inside(&self, n: u32, t: &str, k: usize, s: &[Option<usize>]) -> Option<Vec<Option<usize>>> {
+        let x = &self.inner[n as usize];
+        let at = if x.back == 0 { k } else { t[..k].char_indices().rev().nth(x.back - 1)?.0 };
+        if x.re.goes_back { x.re.back(t, at, s) } else { x.re.pike(t, at, true, &mut Machine::default()) }
+    }
+    /// Does a condition hold? The groups in it are remembered.
+    fn looked(&self, n: u32, t: &str, k: usize, s: &mut Slots) -> bool {
+        work::spend(self.inner[n as usize].re.ops.len() as u64);
+        let r = self.inside(n, t, k, s);
+        if self.inner[n as usize].not {
+            return r.is_none();
+        }
+        let Some(r) = r else { return false };
+        if r.iter().skip(2).any(Option::is_some) {
+            Regex::learn(s, &r);
+        }
+        true
+    }
+    fn learn(s: &mut Slots, r: &[Option<usize>]) {
+        let s = Arc::make_mut(s);
+        for g in 1..r.len() / 2 {
+            if r[2 * g + 1].is_some() {
+                (s[2 * g], s[2 * g + 1]) = (r[2 * g], r[2 * g + 1]);
+            }
+        }
     }
     fn beginnings(&self) -> Option<Vec<Set>> {
         let (mut seen, mut todo, mut out) = (vec![false; self.ops.len()], vec![0], vec![]);
@@ -226,8 +316,9 @@ impl Regex {
                 Op::Set(s) => out.push(s.clone()),
                 Op::Split(a, b) => todo.extend([*a as usize, *b as usize]),
                 Op::Jump(a) | Op::Again(_, a) => todo.push(*a as usize),
-                Op::Save(_) | Op::Enter(_) => todo.push(k + 1),
-                Op::At(_) | Op::Same(_) | Op::Done => return None,
+                // A condition takes nothing: what comes after it has to be here
+                Op::Save(_) | Op::Enter(_) | Op::At(_) | Op::Look(_) => todo.push(k + 1),
+                Op::Same(_) | Op::Keep(_) | Op::Done => return None,
             }
         }
         (out.len() < 8).then_some(out)
@@ -256,7 +347,7 @@ impl Regex {
         if self.goes_back {
             let mut k = from;
             loop {
-                if let Some(r) = self.back(t, k) {
+                if let Some(r) = self.back(t, k, &[]) {
                     return Some(r);
                 }
                 if only || k >= t.len() || !work::spend(1) {
@@ -267,9 +358,31 @@ impl Regex {
         }
         self.pike(t, from, only, m)
     }
+    /// Every text that begins at `from` and matches, the longest first.
+    pub fn ends(&self, t: &str, from: usize, m: &mut Machine) -> Vec<Vec<Option<usize>>> {
+        let mut all = vec![];
+        if let Some(p) = &self.plain {
+            all.extend(t[from..].starts_with(p.as_str()).then(|| vec![Some(from), Some(from + p.len())]));
+        } else if self.goes_back {
+            self.back_all(t, from, &[], &mut |r| {
+                if !all.iter().any(|x: &Vec<_>| x[1] == r[1]) {
+                    all.push(r);
+                }
+                false
+            });
+        } else {
+            self.pike_all(t, from, true, m, Some(&mut all));
+        }
+        all.sort_by(|a, b| b[1].cmp(&a[1]));
+        all
+    }
     fn pike(&self, t: &str, from: usize, only: bool, m: &mut Machine) -> Option<Vec<Option<usize>>> {
+        self.pike_all(t, from, only, m, None)
+    }
+    /// With `all` each end is kept, and none keeps the longer ones from being found.
+    fn pike_all(&self, t: &str, from: usize, only: bool, m: &mut Machine, mut all: Option<&mut Vec<Vec<Option<usize>>>>) -> Option<Vec<Option<usize>>> {
         let slots = 2 * self.groups;
-        m.reset(self.ops.len());
+        m.reset(self.ops.len() * (self.nested as usize + 1));
         let (mut now, mut next) = (std::mem::take(&mut m.now), std::mem::take(&mut m.next));
         now.clear();
         let mut best: Option<Slots> = None;
@@ -315,6 +428,10 @@ impl Regex {
                         // Those after it are worse.
                         let mut s = s;
                         Arc::make_mut(&mut s)[1] = Some(k);
+                        if let Some(all) = &mut all {
+                            all.push(s.to_vec());
+                            continue;
+                        }
                         best = Some(s);
                         break;
                     }
@@ -335,52 +452,73 @@ impl Regex {
         (m.now, m.next) = (now, next);
         best.map(|s| s.to_vec())
     }
-    /// Add the step `at` and all that can be reached from it without a character.
+    /// Add the step `at` and all that can be reached from it without a character. A round of a loop that takes nothing ends the
+    /// loop, so it matters which rounds began here: that many of the loops around a step, the inner ones first.
     fn follow(&self, t: &str, k: usize, at: u32, s: Slots, out: &mut Vec<(u32, Slots)>, m: &mut Machine) {
-        m.stack.push((at, s));
-        while let Some((at, mut s)) = m.stack.pop() {
-            // The end of a round leads somewhere else when it is reached for the second time.
-            if std::mem::replace(&mut m.seen[at as usize], m.mark) == m.mark && !matches!(self.ops[at as usize], Op::Again(..)) {
+        m.stack.push((at, 0, s));
+        while let Some((at, new, mut s)) = m.stack.pop() {
+            // What takes a character is the same however it was reached
+            let way = if matches!(self.ops[at as usize], Op::Set(_) | Op::Done) { 0 } else { new as usize };
+            if std::mem::replace(&mut m.seen[way * self.ops.len() + at as usize], m.mark) == m.mark {
                 continue;
             }
             work::spend(1);
             match &self.ops[at as usize] {
-                Op::Jump(a) => m.stack.push((*a, s)),
-                Op::Enter(_) => m.stack.push((at + 1, s)),
+                Op::Jump(a) => m.stack.push((*a, new, s)),
+                Op::Enter(_) => m.stack.push((at + 1, new + 1, s)),
                 // Back at the beginning of a round without a character in between: the loop ends.
-                Op::Again(_, a) => m.stack.push((if m.seen[*a as usize] == m.mark { at + 1 } else { *a }, s)),
+                Op::Again(_, a) => m.stack.push(if new > 0 { (at + 1, new - 1, s) } else { (*a, 0, s) }),
                 Op::Split(a, b) => {
-                    m.stack.push((*b, s.clone()));
-                    m.stack.push((*a, s));
+                    m.stack.push((*b, new, s.clone()));
+                    m.stack.push((*a, new, s));
                 }
                 Op::Save(n) => {
                     Arc::make_mut(&mut s)[*n as usize] = Some(k);
-                    m.stack.push((at + 1, s));
+                    m.stack.push((at + 1, new, s));
                 }
                 Op::At(a) => {
                     if Regex::holds(*a, t, k) {
-                        m.stack.push((at + 1, s));
+                        m.stack.push((at + 1, new, s));
+                    }
+                }
+                Op::Look(n) => {
+                    if self.looked(*n, t, k, &mut s) {
+                        m.stack.push((at + 1, new, s));
                     }
                 }
                 _ => out.push((at, s)),
             }
         }
     }
-    fn back(&self, t: &str, from: usize) -> Option<Vec<Option<usize>>> {
+    fn back(&self, t: &str, from: usize, known: &[Option<usize>]) -> Option<Vec<Option<usize>>> {
+        let mut r = None;
+        self.back_all(t, from, known, &mut |x| {
+            r = Some(x);
+            true
+        });
+        r
+    }
+    /// Gives the matches in order until `f` says that it is enough.
+    fn back_all(&self, t: &str, from: usize, known: &[Option<usize>], f: &mut dyn FnMut(Vec<Option<usize>>) -> bool) {
         let mut s = vec![None; 2 * self.groups + self.loops as usize];
+        let n = known.len().min(2 * self.groups);
+        s[..n].copy_from_slice(&known[..n]);
         s[0] = Some(from);
         // Places to go back to, and the marks as they were there.
         let mut choices = vec![(0u32, from, Arc::new(s))];
         while let Some((mut at, mut k, mut s)) = choices.pop() {
             loop {
                 if !work::spend(2) {
-                    return None;
+                    return;
                 }
                 match &self.ops[at as usize] {
                     Op::Done => {
                         let mut s = s[..2 * self.groups].to_vec();
                         s[1] = Some(k);
-                        return Some(s);
+                        if f(s) {
+                            return;
+                        }
+                        break;
                     }
                     Op::Set(set) => match t[k..].chars().next().filter(|c| set.has(*c)) {
                         Some(c) => {
@@ -405,6 +543,18 @@ impl Regex {
                         Arc::make_mut(&mut s)[*n as usize] = Some(k);
                         at += 1;
                     }
+                    Op::Look(n) => {
+                        if !self.looked(*n, t, k, &mut s) {
+                            break;
+                        }
+                        at += 1;
+                    }
+                    Op::Keep(n) => {
+                        let Some(r) = self.inside(*n, t, k, &s) else { break };
+                        Regex::learn(&mut s, &r);
+                        k = r[1].expect("it ended");
+                        at += 1;
+                    }
                     Op::Same(n) => {
                         let (Some(a), Some(b)) = (s[2 * *n as usize], s[2 * *n as usize + 1]) else { break };
                         work::spend((b - a) as u64 / 8);
@@ -419,7 +569,6 @@ impl Regex {
                 }
             }
         }
-        None
     }
 }
 type Slots = Arc<Vec<Option<usize>>>;
@@ -428,7 +577,7 @@ type Slots = Arc<Vec<Option<usize>>>;
 pub(super) struct Machine {
     now: Vec<(u32, Slots)>,
     next: Vec<(u32, Slots)>,
-    stack: Vec<(u32, Slots)>,
+    stack: Vec<(u32, u32, Slots)>,
     seen: Vec<u64>,
     mark: u64,
 }
@@ -449,10 +598,12 @@ struct Reader<'a> {
     fold: bool,
     dot: bool,
     lines: bool,
+    /// The names of groups.
+    names: Vec<(String, u32)>,
 }
 /// Read a regular expression. The groups get the numbers after `groups`. The second part says whether case is ignored.
 pub(super) fn read(src: &str, groups: u32) -> Result<(Re, bool, u32), String> {
-    let mut r = Reader { c: src.chars().peekable(), groups, fold: false, dot: false, lines: false };
+    let mut r = Reader { c: src.chars().peekable(), groups, fold: false, dot: false, lines: false, names: vec![] };
     let re = r.alternatives(0)?;
     if r.c.next().is_some() {
         return Err("a ) without its (".into());
@@ -489,39 +640,38 @@ impl Reader<'_> {
         s.parse().ok()
     }
     fn repeated(&mut self, a: Re) -> Result<Re, String> {
-        let mut a = a;
-        loop {
-            let (lo, hi) = match self.c.peek() {
-                Some('*') => (0, None),
-                Some('+') => (1, None),
-                Some('?') => (0, Some(1)),
-                Some('{') => {
-                    // Without a number it is an ordinary character.
-                    let mut ahead = self.c.clone();
-                    ahead.next();
-                    if !ahead.peek().is_some_and(|c| c.is_ascii_digit() || *c == ',') {
-                        return Ok(a);
-                    }
-                    self.c.next();
-                    let lo = self.number().unwrap_or(0);
-                    let hi = if self.eat(',') { self.number() } else { Some(lo) };
-                    if self.c.peek() != Some(&'}') || hi.is_some_and(|h| h < lo) || lo > 1000 || hi.is_some_and(|h| h > 1000) {
-                        return Err("a repetition {m,n} needs numbers up to 1000, the smaller one first".into());
-                    }
-                    (lo, hi)
+        let (lo, hi) = match self.c.peek() {
+            Some('*') => (0, None),
+            Some('+') => (1, None),
+            Some('?') => (0, Some(1)),
+            Some('{') => {
+                // Without a number it is an ordinary character.
+                let mut ahead = self.c.clone();
+                ahead.next();
+                if !ahead.peek().is_some_and(|c| c.is_ascii_digit() || *c == ',') {
+                    return Ok(a);
                 }
-                _ => return Ok(a),
-            };
-            if matches!(a, Re::At(_)) {
-                return Err("nothing is there to be repeated".into());
+                self.c.next();
+                let lo = self.number().unwrap_or(0);
+                let hi = if self.eat(',') { self.number() } else { Some(lo) };
+                if self.c.peek() != Some(&'}') || hi.is_some_and(|h| h < lo) || lo > 1000 || hi.is_some_and(|h| h > 1000) {
+                    return Err("a repetition {m,n} needs numbers up to 1000, the smaller one first".into());
+                }
+                (lo, hi)
             }
-            self.c.next();
-            if self.c.peek() == Some(&'+') {
-                return Err("repetitions that never give back, like a++, are not supported".into());
-            }
-            let greedy = !self.eat('?');
-            a = Re::Many(Box::new(a), lo, hi, greedy);
+            _ => return Ok(a),
+        };
+        if matches!(a, Re::At(_)) {
+            return Err("nothing is there to be repeated".into());
         }
+        self.c.next();
+        let keep = self.eat('+');
+        let greedy = keep || !self.eat('?');
+        if self.c.peek().is_some_and(|c| matches!(c, '*' | '+' | '?')) {
+            return Err("a repetition cannot be repeated without ( and )".into());
+        }
+        let a = Re::Many(Box::new(a), lo, hi, greedy);
+        Ok(if keep { Re::Keep(Box::new(a)) } else { a })
     }
     fn atom(&mut self, deep: u32) -> Result<Option<Re>, String> {
         let c = self.c.next().expect("the caller looked");
@@ -533,9 +683,38 @@ impl Reader<'_> {
             '*' | '+' | '?' => return Err(format!("nothing is there to be repeated by {c}")),
             '(' => {
                 let mut n = None;
+                // (before, not) for a condition
+                let mut look = None;
+                let mut keep = false;
                 if self.eat('?') {
                     match self.c.next() {
                         Some(':') => {}
+                        Some('=') => look = Some((false, false)),
+                        Some('!') => look = Some((false, true)),
+                        Some('>') => keep = true,
+                        Some('#') => {
+                            while let Some(c) = self.c.next() {
+                                if c == ')' {
+                                    return Ok(None);
+                                }
+                            }
+                            return Err("a ( without its )".into());
+                        }
+                        Some('<') if self.eat('=') => look = Some((true, false)),
+                        Some('<') if self.eat('!') => look = Some((true, true)),
+                        Some('P') if self.eat('=') => {
+                            let name = self.name(')')?;
+                            return self.named(&name).map(Some);
+                        }
+                        Some(c @ ('<' | 'P')) if c == '<' || self.eat('<') => {
+                            let name = self.name('>')?;
+                            if self.names.iter().any(|x| x.0 == name) {
+                                return Err(format!("two groups are called {name}"));
+                            }
+                            self.groups += 1;
+                            n = Some(self.groups);
+                            self.names.push((name, self.groups));
+                        }
                         Some(f @ ('i' | 's' | 'm')) => {
                             let mut f = Some(f);
                             while let Some(c) = f.filter(|c| *c != ')') {
@@ -549,7 +728,7 @@ impl Reader<'_> {
                             }
                             return if f.is_some() { Ok(None) } else { Err("a ( without its )".into()) };
                         }
-                        _ => return Err("conditions on what comes before or after, like (?=a), are not supported".into()),
+                        _ => return Err("what begins with (? is not known, but for (?:a), (?=a), (?!a), (?<=a), (?<!a), (?>a), (?<name>a) and flags such as (?i) at the beginning".into()),
                     }
                 } else {
                     self.groups += 1;
@@ -559,7 +738,12 @@ impl Reader<'_> {
                 if !self.eat(')') {
                     return Err("a ( without its )".into());
                 }
-                n.map_or(r.clone(), |n| Re::Group(n, Box::new(r)))
+                match (n, look) {
+                    (Some(n), _) => Re::Group(n, Box::new(r)),
+                    (_, Some((behind, not))) => Re::Look { re: Box::new(r), behind, not },
+                    _ if keep => Re::Keep(Box::new(r)),
+                    _ => r,
+                }
             }
             '\\' => match self.c.next() {
                 None => return Err("it ends with \\".into()),
@@ -568,11 +752,25 @@ impl Reader<'_> {
                 Some('A') => Re::At(At::Start),
                 Some('Z') => Re::At(At::LastLine),
                 Some('z') => Re::At(At::End),
+                Some('k') if self.eat('<') => {
+                    let name = self.name('>')?;
+                    self.named(&name)?
+                }
                 Some(d @ '1'..='9') => Re::Same(d as u32 - '0' as u32),
                 Some(c) => Re::Set(self.escape(c)?),
             },
             c => Re::Set(Set::one(c)),
         }))
+    }
+    fn name(&mut self, end: char) -> Result<String, String> {
+        let mut s = String::new();
+        while let Some(c) = self.c.next_if(|c| c.is_alphanumeric() || *c == '_') {
+            s.push(c);
+        }
+        if s.is_empty() || !self.eat(end) { Err("a group needs a name of letters and digits, such as (?<year>...)".into()) } else { Ok(s) }
+    }
+    fn named(&self, name: &str) -> Result<Re, String> {
+        self.names.iter().find(|n| n.0 == name).map(|n| Re::Same(n.1)).ok_or_else(|| format!("no group before this is called {name}"))
     }
     fn escape(&mut self, c: char) -> Result<Set, String> {
         let named = |n, not| Set { named: vec![(n, not)], ..Default::default() };
@@ -693,9 +891,41 @@ mod tests {
         // A round that takes nothing ends the loop, as in Perl and Python.
         assert_eq!(all("(?:b|2*?)*", "b2")[0], "b");
         assert_eq!(all("$", "ab"), [""]);
-        for bad in ["(", ")", "a**+", "*a", "[a", "a{2,1}", r"\q", "(?=a)"] {
+        assert_eq!(all(r"(?<=\$)\d+(?!\d*%)", "$12 $3% 7"), ["12"]);
+        assert_eq!(all(r"(?<!un|a)do", "undo ado do"), ["do"]);
+        assert_eq!(all(r"(?<q>['x]).*?\k<q>", "'a' xbx"), ["'a'", "xbx"]);
+        assert_eq!(all(r"\d(?=(\d{3})+$)", "1234567"), ["1", "4"]);
+        assert_eq!(all("a*+a|b", "aab"), ["b"]);
+        let (r, ..) = read("(?<=a+)b", 0).unwrap();
+        assert!(Regex::new(&r, false).is_err());
+        for bad in ["(", ")", "a**+", "*a", "[a", "a{2,1}", r"\q", "(?=a", "(?~a)", r"\k<x>", "(?<x>a)(?<x>b)"] {
             assert!(read(bad, 0).is_err(), "{bad}");
         }
+    }
+    /// 400 random patterns and texts with what `re.finditer` of Python finds, the groups too: `tests/regex.py` wrote them.
+    #[test]
+    fn as_python() {
+        let mut n = 0;
+        for line in include_str!("../../tests/regex.tsv").lines().filter(|l| !l.starts_with('#')) {
+            let v: Vec<&str> = line.split('\t').collect();
+            let [re, t, want] = v[..] else { panic!("{line}") };
+            let (r, fold, g) = read(re, 0).unwrap_or_else(|e| panic!("{re}: {e}"));
+            let r = Regex::new(&r, fold).unwrap_or_else(|e| panic!("{re}: {e}"));
+            let (mut m, mut k, mut out, mut last) = (Machine::default(), 0, vec![], None);
+            // An empty match is not taken where the one before it ended with something
+            while let Some(f) = r.find(t, k, false, &mut m) {
+                let (a, b) = (f[0].unwrap(), f[1].unwrap());
+                let _ = last.replace(b);
+                out.push((0..=g as usize).map(|i| match (f.get(2 * i).copied().flatten(), f.get(2 * i + 1).copied().flatten()) { (Some(a), Some(b)) => format!("{a}-{b}"), _ => ".".into() }).collect::<Vec<_>>().join(" "));
+                k = if b > a { b } else { b + 1 };
+                if k > t.len() {
+                    break;
+                }
+            }
+            assert_eq!(out.join(";"), want, "{re} on {t}");
+            n += 1;
+        }
+        assert_eq!(n, 400);
     }
     /// The pattern on which matchers that go back take for ever.
     #[test]

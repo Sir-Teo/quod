@@ -106,21 +106,46 @@ pub(super) const FUNCTIONS: &[Function] = &[
         cx.spend(8 * y.saturating_sub(x) as u64)?;
         Ok(Out::Done(Expr::list((x..=y).filter_map(char::from_u32).map(|c| Expr::str(c.to_string())).collect())))
     }).examples(&[("CharacterRange[\"a\",\"c\"]", "{\"a\",\"b\",\"c\"}")]),
-    f("ToCharacterCode", "the numbers of the characters in Unicode").args(1, 1).run(Exact, |cx, a| each(cx, a, "ToCharacterCode", &|cx, s| {
+    f("ToCharacterCode", "the numbers of the characters in Unicode; ToCharacterCode[s, \"UTF-8\"] those of the bytes").args(1, 2).run(Exact, |cx, a| each(cx, a, "ToCharacterCode", &|cx, s| {
         cx.spend(s.len() as u64)?;
+        match a.get(1).map_or(Some(Bytes::None), encoding) {
+            None => return cx.refuse(Kind::Unsupported, "The encodings here are \"UTF-8\", \"UTF-16\", \"ASCII\", \"ISO8859-1\" and \"Unicode\""),
+            Some(Bytes::None) => {}
+            Some(Bytes::Utf8) => return Ok(Some(Expr::ints(s.bytes().map(i64::from).collect()))),
+            Some(Bytes::Utf16) => return Ok(Some(Expr::ints(s.encode_utf16().map(i64::from).collect()))),
+            Some(Bytes::Below(n)) => {
+                if let Some(c) = s.chars().find(|c| *c as u32 >= n) {
+                    return cx.refuse(Kind::Undefined, format!("The character {c} has no number in this encoding"));
+                }
+            }
+        }
         Ok(Some(Expr::ints(s.chars().map(|c| c as i64).collect())))
     })).examples(&[("ToCharacterCode[\"aé\"]", "{97,233}")]),
-    f("FromCharacterCode", "the text made of the characters with these numbers").args(1, 1).run(Exact, |cx, a| {
+    f("FromCharacterCode", "the text made of the characters with these numbers; FromCharacterCode[l, \"UTF-8\"] of bytes").args(1, 2).run(Exact, |cx, a| {
         if a[0].is_list() && a[0].at(0).is_some_and(|x| x.is_list()) {
-            return Ok(Out::Eval(Expr::list(a[0].args().iter().map(|x| Expr::call("FromCharacterCode", vec![x.clone()])).collect())));
+            return Ok(Out::Eval(Expr::list(a[0].args().iter().map(|x| Expr::call("FromCharacterCode", std::iter::once(x.clone()).chain(a[1..].iter().cloned()).collect())).collect())));
         }
+        let Some(by) = a.get(1).map_or(Some(Bytes::None), encoding) else { return cx.refuse(Kind::Unsupported, "The encodings here are \"UTF-8\", \"UTF-16\", \"ASCII\", \"ISO8859-1\" and \"Unicode\"") };
         if cx.is_open(&a[0]) {
             return Ok(Out::Same);
         }
         cx.spend(2 * a[0].len() as u64)?;
         let v: Vec<Expr> = if a[0].is_list() { (0..a[0].len()).map(|k| a[0].at(k).unwrap()).collect() } else { vec![a[0].clone()] };
         let mut s = String::new();
+        if matches!(by, Bytes::Utf8 | Bytes::Utf16) {
+            let n: Option<Vec<u16>> = v.iter().map(|x| u16::try_from(x.as_i64()?).ok().filter(|n| by == Bytes::Utf16 || *n < 256)).collect();
+            let text = n.and_then(|n| if by == Bytes::Utf16 { String::from_utf16(&n).ok() } else { String::from_utf8(n.iter().map(|n| *n as u8).collect()).ok() });
+            return match text {
+                Some(t) => Ok(Out::Done(Expr::str(t))),
+                None => cx.refuse(Kind::Input, "These numbers are no text in this encoding"),
+            };
+        }
         for x in &v {
+            if let Bytes::Below(n) = by {
+                if x.as_i64().is_some_and(|x| x >= n as i64) {
+                    return cx.refuse(Kind::Undefined, format!("{x} is no character in this encoding"));
+                }
+            }
             match x.as_i64().and_then(|n| char::from_u32(u32::try_from(n).ok()?)) {
                 Some(c) => s.push(c),
                 None if x.bloom() != 0 => return Ok(Out::Same),
@@ -131,9 +156,21 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }).examples(&[("FromCharacterCode[{72,105}]", "\"Hi\"")]),
     f("ToUpperCase", "the text in capital letters").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| on_text(cx, &a[0], "ToUpperCase", |_, s| Ok(Expr::str(s.to_uppercase())))).examples(&[("ToUpperCase[\"aé\"]", "\"AÉ\"")]),
     f("ToLowerCase", "the text in small letters").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| on_text(cx, &a[0], "ToLowerCase", |_, s| Ok(Expr::str(s.to_lowercase())))).examples(&[("ToLowerCase[\"AbC\"]", "\"abc\"")]),
-    f("Capitalize", "the text with a capital letter at the beginning").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| on_text(cx, &a[0], "Capitalize", |_, s| Ok(Expr::str(first_letter(s, |c| c.to_uppercase().collect()))))).examples(&[("Capitalize[\"abc\"]", "\"Abc\"")]),
+    f("Capitalize", "the text with a capital letter at the beginning; Capitalize[s, \"AllWords\"] at the beginning of every word").attrs(LISTABLE).args(1, 2).run(Exact, |cx, a| match a.get(1).map(|k| k.as_str()) {
+        Some(Some("AllWords")) => on_text(cx, &a[0], "Capitalize", |_, s| {
+            let (mut out, mut within) = (String::new(), false);
+            for c in s.chars() {
+                if within || !c.is_alphanumeric() { out.push(c) } else { out.extend(c.to_uppercase()) }
+                // The s of "it's" begins no word
+                within = c.is_alphanumeric() || within && matches!(c, '\'' | '\u{2019}');
+            }
+            Ok(Expr::str(out))
+        }),
+        Some(Some("FirstLetter")) => Ok(Out::Eval(Expr::call("Capitalize", vec![a[0].clone()]))),
+        Some(_) => cx.refuse(Kind::Unsupported, "Capitalize knows \"AllWords\" and \"FirstLetter\""),
+        None => on_text(cx, &a[0], "Capitalize", |_, s| Ok(Expr::str(first_letter(s, |c| c.to_uppercase().collect())))),
+    }).examples(&[("Capitalize[\"it's a dog\",\"AllWords\"]", "\"It's A Dog\""), ("Capitalize[\"abc\"]", "\"Abc\"")]),
     f("Decapitalize", "the text with a small letter at the beginning").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| on_text(cx, &a[0], "Decapitalize", |_, s| Ok(Expr::str(first_letter(s, |c| c.to_lowercase().collect()))))).examples(&[("Decapitalize[\"Abc\"]", "\"abc\"")]),
-    f("Alphabet", "the letters from a to z").args(0, 0).run(Exact, |_, _| Ok(Out::Done(Expr::list(('a'..='z').map(|c| Expr::str(c.to_string())).collect())))).examples(&[("Length[Alphabet[]]", "26")]),
     f("StringQ", "is it a text?").args(1, 1).run(Exact, |cx, a| Ok(if cx.is_open(&a[0]) { Out::Same } else { Out::Done(Expr::bool(a[0].as_str().is_some())) })).examples(&[("StringQ[\"a\"]", "True"), ("StringQ[1]", "False")]),
     f("LetterQ", "are all characters letters?").args(1, 1).run(Exact, |cx, a| all_are(cx, a, "LetterQ", Named::Letter)).examples(&[("LetterQ[\"ab\"]", "True"), ("LetterQ[\"a1\"]", "False")]),
     f("DigitQ", "are all characters digits?").args(1, 1).run(Exact, |cx, a| all_are(cx, a, "DigitQ", Named::Digit)).examples(&[("DigitQ[\"12\"]", "True")]),
@@ -217,38 +254,73 @@ pub(super) const FUNCTIONS: &[Function] = &[
         })
     }).examples(&[("StringCases[\"a1b22\",DigitCharacter..]", "{\"1\",\"22\"}"), ("StringCases[\"a1b2\",x_~~\"2\":>x]", "{\"b\"}")]),
     f("StringReplace", "StringReplace[s, p -> t] puts t in place of p").attrs(OPERATOR_LAST).args(2, 4).run(Exact, replace).examples(&[("StringReplace[\"abcb\",\"b\"->\"X\"]", "\"aXcX\"")]),
+    f("StringReplaceList", "StringReplaceList[s, p -> t, n] is the list of the results of putting t in place of p at one place each").args(2, 4).run(Exact, |cx, a| {
+        let (a, o) = settings(cx, a, 2, true)?;
+        let Some(p) = Pattern::of(cx, &a[1], &o)? else { return Ok(Out::Same) };
+        if p.rules.iter().any(|r| r.is_none()) {
+            return cx.refuse(Kind::Input, format!("{} is not a rule such as \"a\" -> \"b\"", a[1].text(60).0));
+        }
+        let Some(n) = most(cx, a.get(2))? else { return Ok(Out::Same) };
+        let r = each(cx, a, "StringReplaceList", &|cx, s| {
+            let mut out = vec![];
+            p.matches(cx, s, o.overlaps, n, &mut |s, k, m| {
+                work::spend(s.len() as u64 / 8);
+                let (x, y, v) = (&s[..m[0].unwrap()], &s[m[1].unwrap()..], p.value(s, k, m));
+                out.push(match v.as_str() {
+                    Some(t) => Expr::str(format!("{x}{t}{y}")),
+                    None => Expr::call("StringExpression", vec![Expr::str(x), v, Expr::str(y)]),
+                });
+            })?;
+            Ok(Some(Expr::list(out)))
+        })?;
+        Ok(match r {
+            Out::Done(v) if p.rules.iter().flatten().any(|r| r.as_str().is_none()) => Out::Eval(v),
+            r => r,
+        })
+    }).examples(&[("StringReplaceList[\"aba\",\"a\"->\"X\"]", "{\"Xba\",\"abX\"}")]),
     f("StringDelete", "StringDelete[s, p] takes p out of s").attrs(OPERATOR_LAST).args(2, 3).run(Exact, |cx, a| {
         let (a, o) = settings(cx, a, 2, false)?;
         let Some(p) = Pattern::of(cx, &a[1], &o)? else { return Ok(Out::Same) };
         each(cx, a, "StringDelete", &|cx, s| Ok(Some(Expr::str(p.split(cx, s, usize::MAX)?.concat()))))
     }).examples(&[("StringDelete[\"abcb\",\"b\"]", "\"ac\"")]),
-    f("StringSplit", "StringSplit[s, p] cuts s at p, or at spaces").args(1, 4).run(Exact, |cx, a| {
+    f("StringSplit", "StringSplit[s, p] cuts s at p, or at spaces; StringSplit[s, p -> e] puts e where it was cut").args(1, 4).run(Exact, |cx, a| {
         let (a, o) = settings(cx, a, 1, false)?;
         let white = Expr::sym("Whitespace");
         let Some(p) = Pattern::of(cx, a.get(1).unwrap_or(&white), &o)? else { return Ok(Out::Same) };
-        if p.rules.iter().any(|r| r.is_some()) {
-            return cx.refuse(Kind::Unsupported, "StringSplit needs patterns without replacements here");
-        }
         let all = a.get(2).is_some_and(|n| n.is(sym::ALL));
         let Some(n) = (if all { Some(usize::MAX) } else { most(cx, a.get(2))? }) else { return Ok(Out::Same) };
         if n == 0 {
             return cx.refuse(Kind::Input, "A text is cut into at least one piece");
         }
-        each(cx, a, "StringSplit", &|cx, s| {
-            let mut v = p.split(cx, s, n - 1)?;
+        let r = each(cx, a, "StringSplit", &|cx, s| {
+            cx.spend(s.len() as u64 / 8)?;
+            let (mut v, mut from) = (vec![], 0);
+            p.matches(cx, s, Overlaps::No, n - 1, &mut |s, k, m| {
+                v.push(Expr::str(&s[from..m[0].unwrap()]));
+                from = m[1].unwrap();
+                if p.rules[k].is_some() {
+                    v.push(p.value(s, k, m));
+                }
+            })?;
+            v.push(Expr::str(&s[from..]));
             if !all {
-                while v.last().is_some_and(|x| x.is_empty()) {
+                let empty = |x: &Expr| x.as_str() == Some("");
+                while v.last().is_some_and(empty) {
                     v.pop();
                 }
-                let k = v.iter().take_while(|x| x.is_empty()).count();
+                let k = v.iter().take_while(|x| empty(x)).count();
                 v.drain(..k);
             }
-            Ok(Some(Expr::list(v.into_iter().map(Expr::str).collect())))
+            Ok(Some(Expr::list(v)))
+        })?;
+        Ok(match r {
+            Out::Done(v) if p.rules.iter().any(|r| r.is_some()) => Out::Eval(v),
+            r => r,
         })
-    }).examples(&[("StringSplit[\"a bc  d\"]", "{\"a\",\"bc\",\"d\"}"), ("StringSplit[\"a,b,,c\",\",\"]", "{\"a\",\"b\",\"\",\"c\"}")]),
+    }).examples(&[("StringSplit[\"a bc  d\"]", "{\"a\",\"bc\",\"d\"}"), ("StringSplit[\"a,b,,c\",\",\"]", "{\"a\",\"b\",\"\",\"c\"}"), ("StringSplit[\"a7b\",x:DigitCharacter:>x<>\"!\"]", "{\"a\",\"7!\",\"b\"}")]),
     f("StringTrim", "StringTrim[s, p] takes p, or spaces, away from both ends").args(1, 2).run(Exact, |cx, a| {
         let Some(e) = a.get(1) else { return each(cx, a, "StringTrim", &|_, s| Ok(Some(Expr::str(s.trim())))) };
-        let o = Settings { fold: false, overlaps: false };
+        let o = Settings { fold: false, overlaps: Overlaps::No };
         let mut names = Names::default();
         let Some(p) = compile(cx, e, &mut names, true, 0)? else { return Ok(Out::Same) };
         let start = build(cx, &Re::Seq(vec![Re::At(At::Start), p.clone()]), o.fold)?;
@@ -281,30 +353,36 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("FullForm", "FullForm[e] shows e as programs see it: FullForm[a + b] is written Plus[a, b]"),
     f("TeXForm", "TeXForm[e] shows e as it is typed in LaTeX"),
     f("Short", "Short[e, n] shows about n lines of e"),
-    f("ToExpression", "ToExpression[s] is the value of what the text s says").attrs(ACTS).args(1, 3).run(Exact, |cx, a| {
+    f("ToExpression", "ToExpression[s] is the value of what the text s says; ToExpression[s, TeXForm] reads LaTeX").attrs(ACTS).args(1, 3).run(Exact, |cx, a| {
         if a[0].is_list() {
             return Ok(Out::Eval(Expr::list((0..a[0].len()).map(|k| Expr::call("ToExpression", std::iter::once(a[0].at(k).unwrap()).chain(a[1..].iter().cloned()).collect())).collect())));
         }
         let Some(s) = a[0].as_str() else { return if a[0].bloom() != 0 { Ok(Out::Same) } else { Ok(Out::Eval(a[0].clone())) } };
         cx.spend(16 * s.len() as u64)?;
+        let tex = match a.get(1).map(|f| f.as_sym().map(|f| f.name())) {
+            None | Some(Some("InputForm" | "StandardForm" | "OutputForm")) => None,
+            Some(Some("TeXForm")) => Some(super::words::from_tex(s).or_else(|e| cx.refuse(Kind::Input, format!("{} cannot be read: {e}", a[0].text(60).0)))?),
+            Some(_) => return cx.refuse(Kind::Unsupported, "ToExpression reads InputForm and TeXForm here"),
+        };
+        let s = tex.as_deref().unwrap_or(s);
         let e = quod_expr::parse(s).or_else(|e| cx.refuse(Kind::Input, format!("{} cannot be read: {}", a[0].text(60).0, e.msg)))?;
         Ok(Out::Eval(match a.get(2) {
             Some(h) => Expr::apply(h.clone(), vec![e]),
             None => e,
         }))
-    }).examples(&[("ToExpression[\"1+2\"]", "3")]),
+    }).examples(&[("ToExpression[\"1+2\"]", "3"), ("ToExpression[\"\\\\frac{a}{4}\",TeXForm]", "a/4")]),
     f("SyntaxQ", "can the text be read as an expression?").args(1, 1).run(Exact, |cx, a| {
         let Some(s) = a[0].as_str() else { return not_text(cx, &a[0], "SyntaxQ") };
         cx.spend(16 * s.len() as u64)?;
         Ok(Out::Done(Expr::bool(quod_expr::parse(s).is_ok())))
     }).examples(&[("SyntaxQ[\"1+\"]", "False")]),
     f("StringForm", "StringForm[\"`1` and `2`\", a, b] is a text with places for a and b"),
-    f("StringTemplate", "StringTemplate[\"`1` and `x`\"][a, <|\"x\" -> b|>] fills the places in the text").on_head(|cx, h, a| {
+    f("StringTemplate", "StringTemplate[\"`1` and `x`\"][a, <|\"x\" -> b|>] fills the places in the text; a program stands between <* and *>").attrs(ACTS).on_head(|cx, h, a| {
         let [t] = h.args() else { return Ok(Out::Same) };
         let Some(t) = t.as_str() else { return Ok(Out::Same) };
         Ok(Out::Done(Expr::str(fill(cx, t, a)?)))
-    }).examples(&[("StringTemplate[\"`` is `x`\"][a,<|\"x\"->1|>]", "\"a is 1\"")]),
-    f("TemplateApply", "TemplateApply[t, {a, b}] fills the places in the template t").args(1, 2).run(Exact, |cx, a| {
+    }).examples(&[("StringTemplate[\"`` is `x`\"][a,<|\"x\"->1|>]", "\"a is 1\""), ("StringTemplate[\"twice `1` is <*2 #*>\"][4]", "\"twice 4 is 8\"")]),
+    f("TemplateApply", "TemplateApply[t, {a, b}] fills the places in the template t").attrs(ACTS).args(1, 2).run(Exact, |cx, a| {
         let Some(t) = a[0].as_str().or_else(|| a[0].args_of("StringTemplate")?.first()?.as_str()) else { return not_text(cx, &a[0], "TemplateApply") };
         let v = match a.get(1) {
             None => vec![],
@@ -335,6 +413,24 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }).examples(&[("HammingDistance[\"abc\",\"abd\"]", "1")]),
 ];
 
+#[derive(Clone, Copy, PartialEq)]
+enum Bytes {
+    None,
+    Utf8,
+    Utf16,
+    /// As in Unicode, up to a number.
+    Below(u32),
+}
+fn encoding(e: &Expr) -> Option<Bytes> {
+    Some(match &*e.as_str()?.to_lowercase().replace(['-', '_', ' '], "") {
+        "unicode" => Bytes::None,
+        "utf8" => Bytes::Utf8,
+        "utf16" => Bytes::Utf16,
+        "ascii" | "printableascii" => Bytes::Below(128),
+        "iso88591" | "latin1" | "isolatin1" => Bytes::Below(256),
+        _ => return None,
+    })
+}
 // ---------- text and its characters ----------
 fn count(s: &str) -> usize {
     work::spend(s.len() as u64 / 32);
@@ -563,21 +659,25 @@ fn both(cx: &mut Cx, a: &[Expr], name: &str) -> Result<Option<(Vec<Expr>, Vec<Ex
 #[derive(Clone, Copy)]
 struct Settings {
     fold: bool,
-    overlaps: bool,
+    overlaps: Overlaps,
+}
+/// Where the search goes on after a match: behind it, one character after its beginning, or there after all other ends of it.
+#[derive(Clone, Copy, PartialEq)]
+enum Overlaps {
+    No,
+    Yes,
+    All,
 }
 /// The options at the end, after at least `least` other arguments.
-fn settings<'a>(cx: &Cx, a: &'a [Expr], least: usize, overlaps: bool) -> Result<(&'a [Expr], Settings), Stop> {
-    let mut o = Settings { fold: false, overlaps };
+fn settings<'a>(_: &Cx, a: &'a [Expr], least: usize, overlaps: bool) -> Result<(&'a [Expr], Settings), Stop> {
+    let mut o = Settings { fold: false, overlaps: if overlaps { Overlaps::Yes } else { Overlaps::No } };
     let mut n = a.len();
     while n > least {
         let Some([k, v]) = a[n - 1].args_if(sym::RULE) else { break };
         match (k.as_sym().map(|s| s.name()), v.is(sym::TRUE), v.is(sym::FALSE) || v.is(sym::ALL)) {
             (Some("IgnoreCase"), yes, no) if yes || no => o.fold = yes,
             (Some("Overlaps"), yes, no) if yes || no => {
-                if v.is(sym::ALL) {
-                    return cx.refuse(Kind::Unsupported, "Overlaps can be True or False here");
-                }
-                o.overlaps = yes;
+                o.overlaps = if yes { Overlaps::Yes } else if v.is(sym::ALL) { Overlaps::All } else { Overlaps::No };
             }
             _ => break,
         }
@@ -729,7 +829,7 @@ fn matches_same(r: &Re) -> bool {
     match r {
         Re::Same(_) => true,
         Re::Seq(v) | Re::Alt(v) => v.iter().any(matches_same),
-        Re::Many(r, ..) | Re::Group(_, r) => matches_same(r),
+        Re::Many(r, ..) | Re::Group(_, r) | Re::Keep(r) | Re::Look { re: r, .. } => matches_same(r),
         _ => false,
     }
 }
@@ -781,7 +881,7 @@ impl Pattern {
         Ok(Some(Pattern { re: build(cx, &re, o.fold || names.fold)?, tags, rules, fills }))
     }
     /// Calls `f` for each match with the text, the number of the pattern, and the places of its groups.
-    fn matches(&self, cx: &Cx, s: &str, overlaps: bool, most: usize, f: &mut dyn FnMut(&str, usize, &[Option<usize>])) -> Result<(), Stop> {
+    fn matches(&self, cx: &Cx, s: &str, overlaps: Overlaps, most: usize, f: &mut dyn FnMut(&str, usize, &[Option<usize>])) -> Result<(), Stop> {
         let mut m = Machine::default();
         let (mut from, mut n) = (0, 0);
         while n < most {
@@ -790,11 +890,21 @@ impl Pattern {
             cx.spend(2)?;
             let Some(r) = r else { break };
             let (a, b) = (r[0].unwrap(), r[1].unwrap());
-            let k = self.tags.iter().position(|t| *t == 0 || r[2 * *t as usize + 1].is_some()).unwrap_or(0);
-            f(s, k, &r);
-            n += 1;
+            let which = |r: &[Option<usize>]| self.tags.iter().position(|t| *t == 0 || r[2 * *t as usize + 1].is_some()).unwrap_or(0);
+            if overlaps == Overlaps::All {
+                for r in self.re.ends(s, a, &mut m) {
+                    if n < most {
+                        f(s, which(&r), &r);
+                        n += 1;
+                    }
+                }
+                cx.spend(2)?;
+            } else {
+                f(s, which(&r), &r);
+                n += 1;
+            }
             let next = |k: usize| s[k..].chars().next().map(|c| k + c.len_utf8());
-            from = match if overlaps || a == b { next(a) } else { Some(b) } {
+            from = match if overlaps != Overlaps::No || a == b { next(a) } else { Some(b) } {
                 Some(k) => k,
                 None => break,
             };
@@ -838,7 +948,7 @@ impl Pattern {
     fn split(&self, cx: &Cx, s: &str, n: usize) -> Result<Vec<String>, Stop> {
         cx.spend(s.len() as u64 / 8)?;
         let (mut out, mut from) = (vec![], 0);
-        self.matches(cx, s, false, n, &mut |s, _, m| {
+        self.matches(cx, s, Overlaps::No, n, &mut |s, _, m| {
             out.push(s[from..m[0].unwrap()].to_string());
             from = m[1].unwrap();
         })?;
@@ -894,7 +1004,7 @@ fn replace(cx: &mut Cx, a: &[Expr]) -> R {
     let r = each(cx, a, "StringReplace", &|cx, s| {
         cx.spend(s.len() as u64 / 8)?;
         let (mut out, mut text, mut from) = (vec![], String::new(), 0);
-        p.matches(cx, s, false, n, &mut |s, k, m| {
+        p.matches(cx, s, Overlaps::No, n, &mut |s, k, m| {
             text.push_str(&s[from..m[0].unwrap()]);
             from = m[1].unwrap();
             let v = p.value(s, k, m);
@@ -989,8 +1099,28 @@ fn riffle(cx: &mut Cx, a: &[Expr]) -> R {
 /// Fill the places of a template: `` for the next argument, `2` for the second, `name` from an association.
 fn fill(cx: &mut Cx, t: &str, a: &[Expr]) -> Result<String, Stop> {
     cx.spend(t.len() as u64)?;
-    if t.contains("<*") {
-        return cx.refuse(Kind::Unsupported, "Templates with expressions between <* and *> are not supported here");
+    // Between <* and *> stands a program, in which # and #name are what was given
+    if let Some((before, rest)) = t.split_once("<*") {
+        let Some((inside, after)) = rest.split_once("*>") else { return cx.refuse(Kind::Input, "A program in the template begins with <* and does not end with *>") };
+        if before.matches('`').count() % 2 != 0 {
+            return cx.refuse(Kind::Input, "A place in the template begins with ` and does not end");
+        }
+        let e = quod_expr::parse(inside).or_else(|e| cx.refuse(Kind::Input, format!("The program {inside} in the template cannot be read: {}", e.msg)))?;
+        // `` counts on over the whole template
+        let used = before.matches("``").count();
+        let first = fill(cx, before, a)?;
+        let v = cx.value(&Expr::apply(Expr::fn1(sym::FUNCTION, e), a.to_vec()))?;
+        let middle = written(cx, &v, false)?;
+        let mut last = String::new();
+        let mut n = used;
+        for (k, piece) in after.split("``").enumerate() {
+            if k > 0 {
+                n += 1;
+                last.push_str(&format!("`{n}`"));
+            }
+            last.push_str(piece);
+        }
+        return Ok(first + &middle + &fill(cx, &last, a)?);
     }
     let (mut out, mut next) = (String::new(), 0);
     let mut parts = t.split('`');

@@ -662,7 +662,7 @@ pub(super) fn replace_part(cx: &mut Cx, a: &[Val]) -> R {
             return if cx.is_open(r.expr()) { Ok(Out::Same) } else { cx.refuse(Kind::Input, format!("{} is not a rule such as 2 -> x", r.expr().text(60).0)) };
         };
         if s.flags() & quod_expr::flag::PATTERN != 0 {
-            return cx.refuse(Kind::Unsupported, "Patterns for positions are not supported here. Use MapIndexed or give the positions");
+            return by_pattern(cx, a);
         }
         let Some(at) = paths(cx, a[0].expr(), s, false)? else { return Ok(Out::Same) };
         cx.spend(64)?;
@@ -679,6 +679,101 @@ pub(super) fn replace_part(cx: &mut Cx, a: &[Val]) -> R {
     cx.owes(&r.prov().level());
     // A delayed right side has not been evaluated.
     if rules.iter().any(|r| r.expr().head_sym() == Some(sym::RULE_DELAYED)) { Ok(Out::Eval(v.again())) } else { give(cx, v) }
+}
+/// `ReplacePart[e, {i_, i_} -> v]`: the rules see the position of every part as deep down as their patterns are long.
+fn by_pattern(cx: &mut Cx, a: &[Val]) -> R {
+    let r = &a[1];
+    let rules: Vec<Val> = if r.is_list() { r.els().collect() } else { vec![r.clone()] };
+    // How many numbers a pattern stands for
+    fn long(p: &Expr) -> Option<Vec<usize>> {
+        match (p.head_sym(), p.args()) {
+            (Some(sym::CONDITION | sym::PATTERN_TEST), [p, ..]) => long(p),
+            (Some(sym::PATTERN), [_, p]) => long(p),
+            (Some(sym::ALTERNATIVES), v) => Some(v.iter().map(long).collect::<Option<Vec<_>>>()?.concat()),
+            (Some(sym::LIST), v) if p.is_list() => {
+                let many = |e: &Expr| e.any(&mut |t| matches!(t.head_name(), Some("BlankSequence" | "BlankNullSequence" | "Repeated" | "RepeatedNull")));
+                (!v.is_empty() && !v.iter().any(many)).then(|| vec![v.len()])
+            }
+            _ => Some(vec![1]),
+        }
+    }
+    // {i_} and i_ mean the same places; the rule is asked for the form that it is written for
+    fn whole(p: &Expr) -> bool {
+        match (p.head_sym(), p.args()) {
+            (Some(sym::CONDITION | sym::PATTERN_TEST), [p, ..]) => whole(p),
+            (Some(sym::PATTERN), [_, p]) => whole(p),
+            _ => p.is_list(),
+        }
+    }
+    let mut deep = vec![];
+    let mut asked = vec![];
+    for r in &rules {
+        let (Some(h @ (sym::RULE | sym::RULE_DELAYED)), [s, v]) = (r.expr().head_sym(), r.expr().args()) else { return cx.refuse(Kind::Input, format!("{} is not a rule such as 2 -> x", r.expr().text(60).0)) };
+        let Some(n) = long(s) else { return cx.refuse(Kind::Unsupported, "A pattern for a position says here how deep it goes: {_, 2}, but not {__}") };
+        deep.extend(n);
+        // Places that are given without a pattern stand for themselves, counted from the end too
+        if s.flags() & quod_expr::flag::PATTERN == 0 && s.any(&mut |t| t.as_i64().is_some_and(|n| n < 0)) {
+            return cx.refuse(Kind::Unsupported, "Beside a pattern the other places are counted from the beginning here");
+        }
+        asked.push((whole(s), Expr::fn2(h, s.clone(), Expr::list(vec![Expr::str("here"), v.clone()]))));
+    }
+    deep.sort_unstable();
+    deep.dedup();
+    let mut at: Vec<Vec<usize>> = vec![];
+    fn down(cx: &Cx, v: &Expr, p: &mut Vec<usize>, deep: &[usize], at: &mut Vec<Vec<usize>>) -> Result<(), Stop> {
+        cx.spend(8 + p.len() as u64)?;
+        if deep.contains(&p.len()) {
+            at.push(p.clone());
+        }
+        if p.len() < *deep.last().unwrap_or(&0) && !view::is_atom(v) {
+            for k in 0..v.len() {
+                p.push(k);
+                down(cx, Val::plain(v.clone()).el(k).expr(), p, deep, at)?;
+                p.pop();
+            }
+        }
+        Ok(())
+    }
+    down(cx, a[0].expr(), &mut vec![], &deep, &mut at)?;
+    cx.spend(64 * at.len() as u64)?;
+    let keyed = |p: &[usize]| {
+        let mut e = a[0].expr().clone();
+        Expr::list(p.iter().map(|k| {
+            let (n, next) = match e.as_assoc().and_then(|a| a.nth(*k)) {
+                Some((name, v)) => (Expr::fn1(sym::KEY, name.clone()), v.clone()),
+                None => (Expr::from(*k as i64 + 1), e.at(*k).unwrap_or(Expr::null())),
+            };
+            e = next;
+            n
+        }).collect())
+    };
+    let ask = |p: &[usize]| {
+        let k = keyed(p);
+        let one = if p.len() == 1 { k.at(0).unwrap() } else { k.clone() };
+        // The first rule that fits is used, each in its own way of writing a place
+        asked.iter().rev().fold(Expr::null(), |rest, (whole, r)| Expr::fn2(sym::REPLACE, if *whole { k.clone() } else { one.clone() }, Expr::list(vec![r.clone(), Expr::fn2(sym::RULE_DELAYED, Expr::fn1(sym::BLANK, Expr::null()).with_args(vec![]), rest)])))
+    };
+    let calls: Vec<Expr> = at.iter().map(|p| ask(p)).collect();
+    let (l, look) = (a[0].clone(), r.firm());
+    batch(calls, move |cx, v| {
+        cx.owes(&look);
+        let new = |k: usize| v.expr().at(k).filter(|x| x.is_list() && x.len() == 2 && x.at(0).and_then(|s| s.as_str().map(|s| s == "here")) == Some(true)).and_then(|x| x.at(1));
+        let hits: Vec<usize> = (0..at.len()).filter(|k| new(*k).is_some()).collect();
+        // A part inside another one that goes is not changed
+        let inside = |p: &[usize]| hits.iter().any(|k| at[*k].len() < p.len() && p.starts_with(&at[*k]));
+        let mut places: Vec<(Vec<usize>, usize)> = hits.iter().filter(|k| !inside(&at[**k])).map(|k| (at[*k].clone(), *k)).collect();
+        places.sort();
+        let p = v.prov().whole();
+        let r = edit(cx, &l, &places, 0, &mut |x, k| {
+            let n = new(k).expect("it was there");
+            match x.as_ref().and_then(|x| x.expr().args_if(sym::RULE)).filter(|r| r.len() == 2 && l.expr().as_assoc().is_some()) {
+                Some([name, _]) => vec![Val::new(Expr::fn2(sym::RULE, name.clone(), n), p.clone())],
+                _ => vec![Val::new(n, p.clone())],
+            }
+        })?;
+        cx.owes(&p);
+        give(cx, r)
+    })
 }
 /// `MapAt[f, e, places]`.
 pub(super) fn map_at(cx: &mut Cx, a: &[Val]) -> R {

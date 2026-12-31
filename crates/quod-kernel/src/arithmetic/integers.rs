@@ -324,6 +324,10 @@ pub(super) fn extreme(cx: &mut Cx, a: &[Expr], max: bool) -> R {
     if let Some(e) = v.iter().find(|e| C::of(e).is_some_and(|c| !c.is_real()) || e.as_str().is_some() || e.is(sym::TRUE) || e.is(sym::FALSE) || e.is(sym::NULL)) {
         return cx.refuse(Kind::Input, format!("{} is no real number, so there is no greatest or least here", e.text(60).0));
     }
+    // A picture, a graph, a relation: handed back it would look like the greatest of its numbers
+    if let Some(e) = v.iter().find(|e| cx.is_form(e)) {
+        return cx.refuse(Kind::Input, format!("{} is no number, so it has no greatest or least", e.text(60).0));
+    }
     if v.contains(&inf(max)) {
         return Ok(Out::Done(inf(max)));
     }

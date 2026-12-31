@@ -88,3 +88,8 @@ pub(crate) fn depth(e: &Expr) -> i64 {
     }
     most
 }
+/// The lengths that an array of machine numbers says it has: `{2, 3}`.
+pub(crate) fn shape(e: &Expr) -> Option<Vec<usize>> {
+    let of = |k| e.at(k).and_then(|n| usize::try_from(n.as_i64()?).ok()).filter(|n| *n > 0);
+    if e.is_list() && e.len() > 0 { (0..e.len()).map(of).collect() } else { None }
+}

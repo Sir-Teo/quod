@@ -40,13 +40,17 @@ pub(super) const FUNCTIONS: &[Function] = &[
         Ok(if cx.is_open(&a[0]) { Out::Same } else { Out::Eval(Expr::list(["Take", "Drop"].map(|h| Expr::call(h, a.to_vec())).to_vec())) })
     }).examples(&[("TakeDrop[{a,b,c},1]", "{{a},{b,c}}")]),
     f("Split", "Split[l] cuts l into runs of equal elements; Split[l, f] where f of neighbours is not True").args(1, 2).parts(split).examples(&[("Split[{a,a,b,a}]", "{{a,a},{b},{a}}"), ("Split[{1,2,4,3},Less]", "{{1,2,4},{3}}")]),
-    f("SplitBy", "SplitBy[l, f] cuts l where the value of f changes").attrs(OPERATOR_LAST).args(2, 2).parts(|cx, a| {
+    f("SplitBy", "SplitBy[l, f] cuts l where the value of f changes; SplitBy[l, {f, g}] cuts each piece again by g").attrs(OPERATOR_LAST).args(2, 2).parts(|cx, a| {
         let v = a[0].clone();
         if !listy(cx, v.expr(), "SplitBy")? {
             return Ok(Out::Same);
         }
         if a[1].is_list() {
-            return cx.refuse(Kind::Unsupported, "SplitBy takes one function here");
+            return match a[1].len() {
+                0 => value(cx, v),
+                1 => told("SplitBy[a1,First[a2]]", a),
+                _ => told("Map[SplitBy[#,Rest[a2]]&,SplitBy[a1,First[a2]]]", a),
+            };
         }
         let c = calls(cx, &a[1], &v)?;
         batch(c, move |cx, k| {
@@ -62,6 +66,13 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("GatherBy", "GatherBy[l, f] puts elements with the same f together").attrs(OPERATOR_LAST).args(2, 2).parts(|cx, a| {
         if !listed(cx, a[0].expr(), "GatherBy")? {
             return Ok(Out::Same);
+        }
+        if a[1].is_list() {
+            return match a[1].len() {
+                0 => value(cx, a[0].clone()),
+                1 => told("GatherBy[a1,First[a2]]", a),
+                _ => told("Map[GatherBy[#,Rest[a2]]&,GatherBy[a1,First[a2]]]", a),
+            };
         }
         Ok(Out::Eval(Expr::fn1(sym::VALUES, Expr::call("GroupBy", vec![a[0].guarded(), a[1].guarded()]))))
     }).examples(&[("GatherBy[{1,2,3},EvenQ]", "{{1,3},{2}}")]),
@@ -114,7 +125,8 @@ pub(super) const FUNCTIONS: &[Function] = &[
             None => 1,
             Some(n) => match n.expr().as_i64().or_else(|| n.expr().args_if(sym::LIST).filter(|v| v.len() == 1).and_then(|v| v[0].as_i64())) {
                 Some(n) => n,
-                None if n.is_list() => return cx.refuse(Kind::Unsupported, "Reverse works at one level at a time here"),
+                None if n.is_list() && n.len() > 1 => return told("Fold[Reverse,a1,a2]", a),
+                None if n.is_list() => return if n.len() == 0 { value(cx, a[0].clone()) } else { Ok(Out::Same) },
                 None => return Ok(Out::Same),
             },
         };
@@ -122,7 +134,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }).examples(&[("Reverse[{a,b,c}]", "{c,b,a}")]),
     f("RotateLeft", "RotateLeft[l, n] moves the first n elements to the end").args(1, 2).parts(|cx, a| rotate(cx, a, 1)).examples(&[("RotateLeft[{a,b,c}]", "{b,c,a}")]),
     f("RotateRight", "RotateRight[l, n] moves the last n elements to the front").args(1, 2).parts(|cx, a| rotate(cx, a, -1)).examples(&[("RotateRight[{a,b,c}]", "{c,a,b}")]),
-    f("Riffle", "Riffle[l, x] puts x between the elements").args(2, 3).parts(riffle).examples(&[("Riffle[{a,b,c},x]", "{a,x,b,x,c}"), ("Riffle[{a,b},{x,y}]", "{a,x,b,y}")]),
+    f("Riffle", "Riffle[l, x] puts x between the elements; Riffle[l, x, n] at every n-th place, and Riffle[l, x, {1, -1, 2}] from the first place to the last").args(2, 3).parts(riffle).examples(&[("Riffle[{a,b,c},x]", "{a,x,b,x,c}"), ("Riffle[{a,b},{x,y}]", "{a,x,b,y}")]),
     f("Transpose", "Transpose[m] makes the rows columns").args(1, 2).parts(transpose).examples(&[("Transpose[{{a,b},{c,d}}]", "{{a,c},{b,d}}")]),
     f("Tuples", "Tuples[l, n] is the list of all lists of n elements of l").args(1, 2).parts(tuples).examples(&[("Tuples[{0,1},2]", "{{0,0},{0,1},{1,0},{1,1}}"), ("Tuples[{{a,b},{c}}]", "{{a,c},{b,c}}")]),
     f("Subsets", "Subsets[l] is the list of all sublists; Subsets[l, {n}] of those with n elements").args(1, 3).parts(subsets).examples(&[("Subsets[{a,b}]", "{{},{a},{b},{a,b}}"), ("Subsets[{a,b,c},{2}]", "{{a,b},{a,c},{b,c}}")]),
@@ -186,18 +198,27 @@ pub(super) const FUNCTIONS: &[Function] = &[
         }
         Ok(Out::Done(view::depth(&a[0]).into()))
     }).examples(&[("Depth[{a,{b}}]", "3")]),
-    f("Level", "Level[e, {n}] is the list of the parts of e at level n").args(2, 2).run(Exact, |cx, a| {
+    f("Level", "Level[e, {n}] is the list of the parts of e at level n; Level[e, {n}, f] is f of all of them; Heads -> True counts the heads as parts").args(2, 4).run(Exact, |cx, a| {
         if cx.is_open(&a[0]) {
             return Ok(Out::Same);
         }
         let Some((lo, hi)) = levels(cx, &a[1])? else { return Ok(Out::Same) };
+        let (mut heads, mut n) = (false, a.len());
+        if let Some([k, v]) = a[n - 1].args_if(sym::RULE).filter(|r| n > 2 && r[0].is_sym("Heads")) {
+            heads = v.is(sym::TRUE);
+            let _ = k;
+            n -= 1;
+        }
+        if n > 3 {
+            return cx.refuse(Kind::Input, "Level takes an expression, its levels, a function and Heads -> True");
+        }
         let mut out = vec![];
-        parts(cx, &a[0], lo, hi, false, &mut |_, e, _| {
+        parts(cx, &a[0], lo, hi, heads, &mut |_, e, _| {
             out.push(e.clone());
             Ok(true)
         })?;
-        Ok(Out::Eval(pack(out)))
-    }).examples(&[("Level[{a,{b}},{2}]", "{b}"), ("Level[a+f[b],{-1}]", "{a,b}")]),
+        Ok(Out::Eval(if n > 2 { Expr::apply(a[2].clone(), out) } else { pack(out) }))
+    }).examples(&[("Level[{a,{b}},{2}]", "{b}"), ("Level[f[a,b],1,Heads->True]", "{f,a,b}"), ("Level[{a,{b}},1,Length]", "Length[a,{b}]"), ("Level[a+f[b],{-1}]", "{a,b}")]),
     f("BlockMap", "BlockMap[f, l, n, d] applies f to the lists of Partition[l, n, d]").args(3, 4).parts(|cx, a| {
         if !listed(cx, a[1].expr(), "BlockMap")? {
             return Ok(Out::Same);
@@ -560,8 +581,29 @@ impl Resume for Classes {
 /// many lists it is, and how many there are.
 fn sets(cx: &mut Cx, a: &[Val], name: &str, keep: fn(bool, usize, usize) -> bool) -> R {
     let (a, o) = options(cx, a, 1, &["SameTest"])?;
-    if !o.is_empty() {
-        return cx.refuse(Kind::Unsupported, format!("{name} compares elements by what they are here. Use DeleteDuplicates with a test"));
+    if let Some((_, t)) = o.into_iter().next().filter(|o| !o.1.is(sym::SAMEQ)) {
+        for x in a {
+            if !listed(cx, x.expr(), name)? {
+                return Ok(Out::Same);
+            }
+        }
+        let has = "AnyTrue[a2,Function[$y,TrueQ[a3[$x,$y]]]]";
+        let text = match (name, a.len()) {
+            ("Union" | "Intersection", 1) => "DeleteDuplicates[Sort[a1],a3]".to_string(),
+            ("Union", _) => "Union[Join[a1,a2],SameTest->a3]".to_string(),
+            ("Intersection", _) => format!("DeleteDuplicates[Select[Union[a1],Function[$x,{has}]],a3]"),
+            ("Complement", 1) => "DeleteDuplicates[Sort[a1],a3]".to_string(),
+            ("Complement", _) => format!("DeleteDuplicates[Select[Union[a1],Function[$x,!{has}]],a3]"),
+            _ => return cx.refuse(Kind::Unsupported, format!("{name} compares elements by what they are here")),
+        };
+        // Two lists at a time, from the left
+        let two = |x: &Expr, y: Option<&Val>| said(&text, &[x.clone(), y.map_or(Expr::null(), Val::guarded), t.clone()]);
+        let mut out = a[0].guarded();
+        for y in a[1..].iter().map(Some).chain((a.len() == 1).then_some(None)) {
+            let Out::Eval(e) = two(&out, y) else { unreachable!("a formula") };
+            out = e;
+        }
+        return Ok(Out::Eval(out));
     }
     for x in a {
         if !listy(cx, x.expr(), name)? {
@@ -673,6 +715,37 @@ fn riffle(cx: &mut Cx, a: &[Val]) -> R {
     let (v, x) = (&a[0], &a[1]);
     if !listed(cx, v.expr(), "Riffle")? {
         return Ok(Out::Same);
+    }
+    if let Some([from, to, n]) = a.get(2).and_then(|n| (n.expr().len() == 3 && n.is_list()).then(|| [0, 1, 2].map(|k| n.expr().at(k).and_then(|x| x.as_i64())))) {
+        let (Some(from @ 1..), Some(to), Some(n @ 2..)) = (from, to, n) else { return cx.refuse(Kind::Input, "Riffle needs the first place, the last one and a step of at least 2, such as {1, -1, 2}") };
+        if to == 0 || to < -2 {
+            return cx.refuse(Kind::Unsupported, "The last place is a number from 1 on here, or -1 for the end and -2 for the place before it");
+        }
+        let xs: Vec<Val> = if x.is_list() { x.els().collect() } else { vec![x.clone()] };
+        if xs.is_empty() {
+            return cx.refuse(Kind::Input, "Riffle needs something to put between the elements");
+        }
+        cx.spend(8 * v.len() as u64)?;
+        let (mut out, mut k, mut left) = (vec![], 0, v.els().peekable());
+        loop {
+            let at = out.len() as i64 + 1;
+            let due = at >= from && (at - from) % n == 0 && (to < 0 || at <= to);
+            if due && (left.peek().is_some() || to == -1 || to > 0) {
+                out.push(xs[k % xs.len()].clone());
+                k += 1;
+            } else if let Some(y) = left.next() {
+                out.push(y);
+            } else {
+                break;
+            }
+            // Without elements only the one place after the last of them is left
+            if left.peek().is_none() && due {
+                break;
+            }
+        }
+        let level = v.prov().level().and(&if x.is_list() { x.prov().level() } else { Prov::NONE });
+        cx.owes(&a[2].firm());
+        return value(cx, list(out, level));
     }
     let n = match a.get(2).map(|n| n.expr().as_i64()) {
         None => 2,
@@ -828,6 +901,7 @@ fn transpose(cx: &mut Cx, a: &[Val]) -> R {
         None => vec![1, 0],
         Some(p) => match (0..p.len()).map(|k| p.expr().at(k)?.as_i64()).collect::<Option<Vec<i64>>>().filter(|_| p.is_list()) {
             Some(p) if p.iter().all(|k| *k >= 1 && *k as usize <= p.len()) && p.iter().collect::<HashSet<_>>().len() == p.len() => p.iter().map(|k| *k as usize - 1).collect(),
+            Some(p) if p == [1, 1] => return told("Diagonal[a1]", a),
             Some(_) => return cx.refuse(Kind::Unsupported, "Transpose needs an order of the levels, with each level once"),
             None => return Ok(Out::Same),
         },
@@ -894,7 +968,7 @@ fn pad(cx: &mut Cx, a: &[Val], left: bool) -> R {
     if !listed(cx, v.expr(), name)? {
         return Ok(Out::Same);
     }
-    let n: Vec<i64> = match a.get(1).map(|n| n.expr()) {
+    let n: Vec<i64> = match a.get(1).map(|n| n.expr()).filter(|n| !n.is_sym("Automatic")) {
         None => {
             // As long as the longest at each level.
             let (mut d, mut row) = (vec![], vec![v.expr().clone()]);

@@ -27,7 +27,7 @@ const fn formula(name: &'static str, usage: &'static str, lo: usize, hi: usize) 
     f(name, usage).attrs(STANDS).args(lo, hi)
 }
 pub(super) const FUNCTIONS: &[Function] = &[
-    f("Quantile", "Quantile[l, q] is the least element that at least the part q of the numbers does not exceed; Quantile[l, q, {{a, b}, {c, d}}] goes between neighbours").args(2, 3).run(Exact, quantile)
+    f("Quantile", "Quantile[l, q] is the least element that at least the part q of the numbers does not exceed; Quantile[l, q, {{a, b}, {c, d}}] goes between neighbours").args(2, 3).run(Exact, |cx, a| if a[0].is_list() && a[0].at(0).is_some_and(|r| r.is_list()) { Ok(said(if a.len() > 2 { "Map[Quantile[#,a2,a3]&,Transpose[a1]]" } else { "Map[Quantile[#,a2]&,Transpose[a1]]" }, a)) } else { quantile(cx, a) })
         .examples(&[("Quantile[{1,2,3,4,5,6,7},1/2]", "4"), ("Quantile[{1,2,3,4},{1/4,3/4}]", "{1,3}"), ("Quantile[{1,2,3,4},1/2,{{1/2,0},{0,1}}]", "5/2")]),
     formula("Quartiles", "the values that divide the numbers in order into four equal parts", 1, 1).examples(&[("Quartiles[{1,2,3,4}]", "{3/2,5/2,7/2}")]),
     formula("InterquartileRange", "the distance from the first to the third quartile", 1, 1).examples(&[("InterquartileRange[{1,2,3,4}]", "2")]),

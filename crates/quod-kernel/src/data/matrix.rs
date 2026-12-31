@@ -117,7 +117,10 @@ pub(super) const FUNCTIONS: &[Function] = &[
         let d = diagonal(cx, &a[0], k)?;
         value(cx, list(d, a[0].prov().level()))
     }).examples(&[("Diagonal[{{a,b},{c,d}}]", "{a,d}"), ("Diagonal[{{a,b},{c,d}},1]", "{b}")]),
-    f("DiagonalMatrix", "DiagonalMatrix[l] has l on the diagonal and 0 elsewhere").args(1, 2).run(Exact, |cx, a| {
+    f("DiagonalMatrix", "DiagonalMatrix[l] has l on the diagonal and 0 elsewhere; DiagonalMatrix[l, k, {m, n}] has m rows and n columns").args(1, 3).run(Exact, |cx, a| {
+        if a.len() > 2 {
+            return Ok(said(if a[2].is_list() { "PadRight[DiagonalMatrix[a1,a2],a3]" } else { "PadRight[DiagonalMatrix[a1,a2],{a3,a3}]" }, a));
+        }
         let Some(k) = a.get(1).map_or(Some(0), |k| k.as_i64()) else { return Ok(Out::Same) };
         if !listed(cx, &a[0], "DiagonalMatrix")? {
             return Ok(Out::Same);
@@ -128,8 +131,9 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("IdentityMatrix", "IdentityMatrix[n] has 1 on the diagonal and 0 elsewhere").args(1, 1).run(Exact, |cx, a| match a[0].as_i64() {
         Some(n) if n < 1 => cx.refuse(Kind::Input, format!("There is no matrix with {n} rows")),
         Some(n) => table(cx, n, |i, j| Expr::from((i == j) as i64)),
+        None if a[0].is_list() && a[0].len() == 2 => Ok(said("Table[Boole[$i==$j],{$i,First[a1]},{$j,Last[a1]}]", a)),
         None => Ok(Out::Same),
-    }).examples(&[("IdentityMatrix[2]", "{{1,0},{0,1}}")]),
+    }).examples(&[("IdentityMatrix[2]", "{{1,0},{0,1}}"), ("IdentityMatrix[{2,3}]", "{{1,0,0},{0,1,0}}")]),
     f("UpperTriangularize", "the matrix with 0 below the diagonal").args(1, 2).run(Exact, |cx, a| triangle(cx, a, |i, j, k| j - i >= k)).examples(&[("UpperTriangularize[{{1,2},{3,4}}]", "{{1,2},{0,4}}")]),
     f("LowerTriangularize", "the matrix with 0 above the diagonal").args(1, 2).run(Exact, |cx, a| triangle(cx, a, |i, j, k| j - i <= k)).examples(&[("LowerTriangularize[{{1,2},{3,4}}]", "{{1,0},{3,4}}")]),
     f("SquareMatrixQ", "is it a matrix with as many rows as columns?").args(1, 1).run(Exact, |cx, a| {
@@ -160,8 +164,21 @@ pub(super) const FUNCTIONS: &[Function] = &[
         // Names that differ may stand for the same.
         Ok(if open.is_empty() { Out::Done(Expr::bool(true)) } else { Out::Eval(Expr::of(sym::AND, open)) })
     }).examples(&[("SymmetricMatrixQ[{{1,2},{2,1}}]", "True"), ("SymmetricMatrixQ[{{1,2},{3,4}}]", "False")]),
+    f("HermitianMatrixQ", "is the matrix the same with rows and columns exchanged and every number replaced by its conjugate?").args(1, 1).run(Exact, |cx, a| {
+        if cx.is_open(&a[0]) {
+            return Ok(Out::Same);
+        }
+        let d = dimensions(cx, &a[0])?;
+        if !a[0].is_list() || d.len() != 2 || d[0] != d[1] {
+            return Ok(Out::Done(Expr::bool(false)));
+        }
+        Ok(said("And@@Flatten[MapThread[Equal,{a1,ConjugateTranspose[a1]},2]]", a))
+    }).examples(&[("HermitianMatrixQ[{{1,I},{-I,1}}]", "True"), ("HermitianMatrixQ[{{1,I},{I,1}}]", "False")]),
     f("Norm", "the length of a vector; Norm[v, p] is the p-norm").args(1, 2).run(Exact, norm).examples(&[("Norm[{3,4}]", "5"), ("Norm[{1,-2},1]", "3"), ("Norm[{1,-2},Infinity]", "2")]),
-    f("Normalize", "a vector divided by its length").args(1, 1).run(Exact, |cx, a| {
+    f("Normalize", "a vector divided by its length; Normalize[v, f] divides by f[v]").args(1, 2).run(Exact, |cx, a| {
+        if a.len() > 1 {
+            return Ok(said("With[{$n=a2[a1]},If[TrueQ[$n==0],a1,a1/$n]]", a));
+        }
         if !listed(cx, &a[0], "Normalize")? {
             return Ok(Out::Same);
         }
