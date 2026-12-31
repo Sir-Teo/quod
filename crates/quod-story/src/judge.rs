@@ -111,7 +111,7 @@ fn stray(w: &World, p: &Poly, used: &[(Kind, Vec<usize>, String)], used_vars: &[
     // "3 more learn it. How many can swim now?"
     if w.asked_now && !state && !w.flows.iter().any(|f| f.verb == *verb) { return true }
     // "10 of the 24 pupils are girls. How many pupils are there?": all of them, with the girls
-    if state && !w.asked_now && !vars.is_empty() && w.flows.is_empty() && w.parts.iter().any(|x| b.person(&x.what) && x.val.p.vars() == vars && x.all.p.vars().iter().any(|v| used_vars.contains(v)) && w.asks.iter().all(|a| a.noun == x.set.noun)) { return false }
+    if state && !w.asked_now && !vars.is_empty() && w.flows.is_empty() && w.parts.iter().any(|x| (b.person(&x.what) || b.person(&x.set.noun) && vars.len() > 1) && vars.iter().any(|v| x.val.p.vars().contains(v)) && vars.iter().all(|v| x.val.p.vars().contains(v) || x.all.p.vars().contains(v)) && x.all.p.vars().iter().any(|v| used_vars.contains(v)) && w.asks.iter().all(|a| a.noun == x.set.noun)) { return false }
     // "12 of the 30 pupils": who asks for the 12 needs no 30; and of a film that ends at 8 how long it lasts is one more thing
     if w.parts.iter().any(|x| p.vars().iter().any(|v| x.all.p.vars().contains(v)) && x.val.p.vars().iter().any(|v| used_vars.contains(v))) { return false }
     if !all.is_empty() && all.iter().all(|x| x.2 == "last") && used.iter().any(|u| u.2 == "last") && w.asks.iter().all(|a| a.form == Form::Clock || w.spans.iter().any(|s| s.dur.as_ref() == Some(&a.val))) { return false }

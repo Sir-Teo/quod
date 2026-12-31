@@ -81,7 +81,9 @@ impl Reader<'_> {
             }
             _ => return no("how many of them was not said"),
         };
-        let val = self.told_var(&format!("{} that are \"{what}\"", show(&set.kind, true)), &val)?;
+        // A share is an amount of its own, so that it cannot be told and then be forgotten
+        let name = format!("{} that are \"{what}\"", show(&set.kind, true));
+        let val = if val.p.constant().is_none() && matches!(s.amt, Amt::Part(_)) { let q = self.w.var(&name, &val.dims, val.dims.is_empty()); self.equal(&q, &val)?; q } else { self.told_var(&name, &val)? };
         let v = if not { self.plus(&set.v, &val, -1)? } else { val.clone() };
         self.w.note(format!("a part of the {}: {}\"{what}\"", show(&set.kind, true), if not { "not " } else { "" }));
         // No part is larger than the whole
