@@ -6,14 +6,17 @@ mod classical;
 mod complex;
 mod counting;
 mod elementary;
+mod given;
 mod integers;
 mod interval;
 pub(crate) mod poly;
 mod precision;
 mod primes;
+mod roots;
 mod simplify;
 mod transform;
 
+use crate::data::seq::said;
 use crate::prov::Basis::*;
 use crate::registry::{attr::*, f, Function, Out, Package};
 use crate::{Cx, Kind, Stop};
@@ -110,7 +113,11 @@ const FUNCTIONS: &[Function] = &[
     f("UnitStep", "0 for negative numbers and 1 from 0 on").args(1, usize::MAX).numeric(&complex::UNIT_STEP).run(Exact, complex::unit_step).examples(&[("UnitStep[{-1,0,Pi}]", "{0,1,1}"), ("UnitStep[1,-1]", "0")]),
     f("NumberQ", "is it a number written out?").args(1, 1).run(Exact, |cx, a| is(cx, a, "NumberQ")),
     f("NumericQ", "is it a number, as Sin[1] is?").args(1, 1).run(Exact, |cx, a| is(cx, a, "NumericQ")).examples(&[("NumericQ[Sin[1]]", "True")]),
-    f("PrimeQ", "is it a prime number?").attrs(LISTABLE).args(1, 1).run(Exact, is_prime).examples(&[("PrimeQ[97]", "True")]),
+    f("PrimeQ", "is it a prime number? PrimeQ[z, GaussianIntegers -> True] asks among the numbers a + b I with whole a and b").attrs(LISTABLE).args(1, 2).run(Exact, |cx, a| match primes::gaussian(cx, a, "PrimeQ")? {
+        Some(true) => Ok(said("With[{$r=Abs[Re[a1]],$i=Abs[Im[a1]]},If[$r==0||$i==0,PrimeQ[$r+$i]&&Mod[$r+$i,4]==3,PrimeQ[$r^2+$i^2]]]", a)),
+        Some(false) => is_prime(cx, &a[..1]),
+        None => Ok(Out::Same),
+    }).examples(&[("PrimeQ[97]", "True")]),
     f("Mod", "Mod[m, n] is the remainder of m divided by n, with the sign of n").args(2, 3).numeric(&integers::MOD).domain("#2 != 0 &").run(Exact, integers::modulo).examples(&[("Mod[-1,3]", "2")]),
     f("Quotient", "the whole part of m/n").attrs(LISTABLE | NUMERIC).args(2, 3).domain("#2 != 0 &").run(Exact, integers::quotient).examples(&[("Quotient[-7,2]", "-4")]),
     f("Floor", "the greatest whole number up to x").args(1, 2).numeric(&integers::FLOOR).run(Exact, |cx, a| integers::rounded(cx, sym::FLOOR, a)).examples(&[("Floor[-5/2]", "-3")]),
@@ -127,7 +134,12 @@ const FUNCTIONS: &[Function] = &[
     f("Gamma", "Gamma[n] is (n - 1)! for whole numbers").args(1, 1).numeric(&integers::GAMMA).run(Exact, |cx, a| integers::factorial(cx, a, -1)).examples(&[("Gamma[5]", "24"), ("Gamma[1/2]", "Sqrt[Pi]")]),
     f("Binomial", "n choose k").attrs(LISTABLE | NUMERIC).args(2, 2).run(Exact, integers::binomial).examples(&[("Binomial[5,2]", "10")]),
     // Polynomials and their quotients.
-    f("Expand", "multiplies out").args(1, 1).run(Exact, |cx, a| map(cx, a, &poly::expand)).examples(&[("Expand[(x+1)^2]", "1+2x+x^2")]),
+    f("Expand", "multiplies out; Expand[e, x] leaves what is free of x as it is, Expand[e, Modulus -> n] takes the coefficients modulo n").args(1, 2).run(Exact, |cx, a| match a.get(1) {
+        None => map(cx, a, &poly::expand),
+        Some(o) if o.args_if(sym::RULE).is_some_and(|r| r[0].is_sym("Modulus")) => Ok(said("PolynomialMod[Expand[a1],Last[a2]]", a)),
+        Some(o) if o.args_if(sym::RULE).is_some() || o.head_name() == Some("DomainOf") => Ok(Out::Same),
+        Some(x) => map(cx, a, &|cx, e| poly::expand_in(cx, e, x)),
+    }).examples(&[("Expand[(x+1)^2]", "1+2x+x^2")]),
     f("ExpandAll", "multiplies out everywhere").args(1, 1).run(Exact, |cx, a| map(cx, a, &poly::expand_all)).examples(&[("ExpandAll[Sin[x(x+1)]]", "Sin[x+x^2]")]),
     f("Factor", "writes a polynomial or a quotient as a product").args(1, 1).run(Exact, |cx, a| map(cx, a, &poly::factor)).examples(&[("Factor[x^2-1]", "(x-1)*(x+1)")]),
     f("FactorTerms", "takes the common number out").args(1, 1).run(Exact, |cx, a| map(cx, a, &poly::factor_terms)).examples(&[("FactorTerms[2x+4]", "2*(x+2)")]),
@@ -138,9 +150,19 @@ const FUNCTIONS: &[Function] = &[
     f("Denominator", "what stands below the line").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| Ok(Out::Done(poly::sides(cx, &a[0])?.1))).examples(&[("Denominator[2x/y]", "y")]),
     f("Collect", "Collect[e, x] puts terms with the same power of x together, Collect[e, x, f] applies f to what they are multiplied with").args(2, 3).run(Exact, |cx, a| map(cx, a, &|cx, e| poly::collect(cx, e, list(&a[1]), a.get(2)))).examples(&[("Collect[a x+b x+c,x]", "c+(a+b)*x")]),
     f("Coefficient", "Coefficient[e, x, n] is what x^n is multiplied with").args(2, 3).run(Exact, poly::coefficient).examples(&[("Coefficient[(x+1)^3,x,2]", "3")]),
-    f("CoefficientList", "the coefficients, beginning with that of x^0").args(2, 2).run(Exact, |cx, a| Ok(Out::Done(poly::coefficient_list(cx, &a[0], list(&a[1]))?))).examples(&[("CoefficientList[(x+1)^2,x]", "{1,2,1}")]),
+    f("CoefficientList", "the coefficients, beginning with that of x^0; CoefficientList[p, x, n] makes n of them").args(2, 3).run(Exact, |cx, a| if a.len() > 2 { Ok(said("PadRight[CoefficientList[a1,a2],Flatten[{a3}]]", a)) } else { Ok(Out::Done(poly::coefficient_list(cx, &a[0], list(&a[1]))?)) }).examples(&[("CoefficientList[(x+1)^2,x]", "{1,2,1}")]),
     f("Exponent", "the highest power of x").args(2, 3).run(Exact, poly::exponent).examples(&[("Exponent[x^3+x,x]", "3")]),
-    f("PolynomialQ", "PolynomialQ[e, x] says whether e is written as a polynomial in x").args(2, 2).run(Exact, |cx, a| Ok(Out::Done(Expr::bool(poly::is_polynomial(cx, &a[0], list(&a[1]))?)))).examples(&[("PolynomialQ[x^2+y,x]", "True")]),
+    f("PolynomialQ", "PolynomialQ[e, x] says whether e is written as a polynomial in x, PolynomialQ[e] in all names of it").args(1, 2).run(Exact, |cx, a| {
+        let names = match a.get(1) {
+            Some(x) => list(x).to_vec(),
+            None => {
+                let mut v: Vec<Expr> = vec![];
+                a[0].visit(&mut |t| { if t.as_sym().is_some_and(|s| !cx.is_built_in(s)) && !v.contains(t) { v.push(t.clone()) } true });
+                v
+            }
+        };
+        Ok(Out::Done(Expr::bool(poly::is_polynomial(cx, &a[0], &names)?)))
+    }).examples(&[("PolynomialQ[x^2+y,x]", "True")]),
     f("Variables", "the names a polynomial is written in").args(1, 1).run(Exact, |cx, a| Ok(Out::Done(poly::variables(cx, &a[0])?))).examples(&[("Variables[x+y^2]", "{x,y}")]),
     f("PolynomialGCD", "the greatest common divisor of polynomials").args(1, usize::MAX).run(Exact, |cx, a| poly::gcd(cx, a, false)).examples(&[("PolynomialGCD[x^2-1,x^2+2x+1]", "x+1")]),
     f("PolynomialLCM", "the least common multiple of polynomials").args(1, usize::MAX).run(Exact, |cx, a| poly::gcd(cx, a, true)).examples(&[("PolynomialLCM[x,x y]", "x*y")]),
@@ -148,8 +170,38 @@ const FUNCTIONS: &[Function] = &[
     f("PolynomialRemainder", "PolynomialRemainder[p, q, x]").args(3, 3).run(Exact, |cx, a| Ok(Out::Done(poly::divide(cx, &a[0], &a[1], &a[2])?.1))).examples(&[("PolynomialRemainder[x^2+1,x-1,x]", "2")]),
     f("PolynomialMod", "the coefficients modulo a number, or the remainder by a polynomial").args(2, 2).run(Exact, poly::reduce).examples(&[("PolynomialMod[5x+7,3]", "2*x+1")]),
     f("Resultant", "Resultant[p, q, x] is 0 where p and q have a common root").args(3, 3).run(Exact, |cx, a| Ok(poly::resultant(cx, &a[0], &a[1], &a[2])?.map_or(Out::Same, Out::Done))).examples(&[("Resultant[x^2-1,x-a,x]", "a^2-1")]),
-    f("Discriminant", "Discriminant[p, x] is 0 where p has a double root").args(2, 2).run(Exact, |cx, a| Ok(poly::discriminant(cx, &a[0], &a[1])?.map_or(Out::Same, Out::Done))).examples(&[("Discriminant[a x^2+b x+c,x]", "b^2-4 a c")]),
+    f("Discriminant", "Discriminant[p, x] is 0 where p has a double root; Discriminant[p, x, Modulus -> n] is taken modulo n").args(2, 3).run(Exact, |cx, a| if let Some(o) = a.get(2) {
+        match o.args_if(sym::RULE) {
+            Some([k, n]) if k.is_sym("Modulus") && n.as_i64().is_some_and(|n| n >= 0) => Ok(said(if n.is_int(0) { "Discriminant[a1,a2]" } else { "PolynomialMod[Discriminant[a1,a2],Last[a3]]" }, a)),
+            _ => cx.refuse(Kind::Unsupported, "Discriminant knows the option Modulus, a whole number"),
+        }
+    } else { Ok(poly::discriminant(cx, &a[0], &a[1])?.map_or(Out::Same, Out::Done)) }).examples(&[("Discriminant[a x^2+b x+c,x]", "b^2-4 a c")]),
     // Other forms of the same thing.
+    f("SymmetricPolynomial", "SymmetricPolynomial[k, {x, y, ...}] is the sum of all products of k of these").args(2, 2).run(Exact, |cx, a| match (a[0].as_i64(), a[1].args_if(sym::LIST)) {
+        (Some(k), Some(v)) if k >= 0 && k as usize <= v.len() => Ok(said("Total[Apply[Times,Subsets[a2,{a1}],{1}]]", a)),
+        (Some(_), Some(_)) => cx.refuse(Kind::Input, "There are not so many names, so there is no product of them"),
+        _ => Ok(Out::Same),
+    }).examples(&[("SymmetricPolynomial[2,{x,y,z}]", "x*y+x*z+y*z")]),
+    f("SymmetricReduction", "SymmetricReduction[f, {x, y}, {p, q}] writes f in p = x + y and q = x y, and gives what is left that is not symmetric").args(2, 3).run(Exact, poly::symmetric).examples(&[("SymmetricReduction[x^2+y^2,{x,y},{p,q}]", "{p^2-2*q,0}")]),
+    f("FromCoefficientRules", "FromCoefficientRules[{{2, 0} -> 1, {0, 1} -> 3}, {x, y}] is x^2 + 3 y").args(2, 2).run(Exact, |cx, a| {
+        let names = list(&a[1]).len();
+        let Some(rules) = a[0].args_if(sym::LIST) else { return if cx.is_open(&a[0]) { Ok(Out::Same) } else { cx.refuse(Kind::Input, "FromCoefficientRules needs a list of rules such as {2} -> 1") } };
+        if rules.iter().any(|r| r.args_if(sym::RULE).is_none_or(|r| !r[0].is_list() || r[0].len() != names)) {
+            return cx.refuse(Kind::Input, format!("Every rule needs a list of {names} exponents, as in {{2}} -> 1"));
+        }
+        Ok(said("Total[Map[Last[#] Times@@(Flatten[{a2}]^First[#])&,a1]]", a))
+    }).examples(&[("FromCoefficientRules[{{2}->1,{0}->3},x]", "x^2+3")]),
+    f("FactorSquareFreeList", "the factors of a polynomial by how often they occur, each without a square, with the number in front first").args(1, 1).run(Exact, |cx, a| poly::square_free(cx, &a[0], true)).examples(&[("FactorSquareFreeList[2 (x+1)^2 (x^2-1)]", "{{2,1},{x-1,1},{x+1,3}}")]),
+    f("FactorSquareFree", "a polynomial as a product of powers of factors without a square, which are not split further").args(1, 1).run(Exact, |cx, a| poly::square_free(cx, &a[0], false)).examples(&[("FactorSquareFree[x^3-x^2-x+1]", "(x-1)^2*(x+1)")]),
+    f("PolynomialExtendedGCD", "PolynomialExtendedGCD[p, q, x] is {g, {s, t}} with s p + t q == g, the greatest common divisor").args(3, 3).run(Exact, |cx, a| if a[2].as_sym().is_some() { poly::extended(cx, a) } else { Ok(Out::Same) }).examples(&[("PolynomialExtendedGCD[x+1,x-1,x]", "{1,{1/2,-1/2}}")]),
+    f("PositiveDefiniteMatrixQ", "is x . m . x greater than 0 for every x but 0?").args(1, 1).run(Exact, |cx, a| given::definite(cx, a, "PositiveDefiniteMatrixQ", |s| s == [true, false, false])).examples(&[("PositiveDefiniteMatrixQ[{{2,1},{1,2}}]", "True"), ("PositiveDefiniteMatrixQ[{{1,2},{2,1}}]", "False")]),
+    f("PositiveSemidefiniteMatrixQ", "is x . m . x never less than 0?").args(1, 1).run(Exact, |cx, a| given::definite(cx, a, "PositiveSemidefiniteMatrixQ", |s| !s[2])).examples(&[("PositiveSemidefiniteMatrixQ[{{1,1},{1,1}}]", "True")]),
+    f("NegativeDefiniteMatrixQ", "is x . m . x less than 0 for every x but 0?").args(1, 1).run(Exact, |cx, a| given::definite(cx, a, "NegativeDefiniteMatrixQ", |s| s == [false, false, true])).examples(&[("NegativeDefiniteMatrixQ[{{-2,1},{1,-2}}]", "True")]),
+    f("NegativeSemidefiniteMatrixQ", "is x . m . x never greater than 0?").args(1, 1).run(Exact, |cx, a| given::definite(cx, a, "NegativeSemidefiniteMatrixQ", |s| !s[0])).examples(&[("NegativeSemidefiniteMatrixQ[{{-1,1},{1,-1}}]", "True")]),
+    f("IndefiniteMatrixQ", "is x . m . x greater than 0 for some x and less than 0 for another?").args(1, 1).run(Exact, |cx, a| given::definite(cx, a, "IndefiniteMatrixQ", |s| s[0] && s[2])).examples(&[("IndefiniteMatrixQ[{{1,2},{2,1}}]", "True")]),
+    f("Root", "Root[f, k] is the k-th root of the polynomial f, as in Root[#^3 - 2 &, 1]: the real ones come first, from the least to the greatest, then the others by their real parts").args(2, 2).run(Exact, roots::root).examples(&[("Root[#^2-2&,2]", "Sqrt[2]")]),
+    f("ToRadicals", "writes Root[f, k] in square roots and the like, where that is possible").args(1, 1).run(Exact, roots::to_radicals).examples(&[("ToRadicals[Root[2#-1&,1]]", "1/2")]),
+    f("RootReduce", "a number made of roots in one way: rational, with one square root, or as Root[f, k]").attrs(LISTABLE).args(1, 1).run(Exact, roots::reduced).examples(&[("RootReduce[7/3]", "7/3")]),
     f("TrigExpand", "takes sums and multiples of angles apart").args(1, 1).run(Exact, |cx, a| transform::run(cx, &a[0], transform::trig_expand)).examples(&[("TrigExpand[Sin[x+y]]", "Cos[y]Sin[x]+Cos[x]Sin[y]")]),
     f("TrigReduce", "writes products of sines and cosines as sums").args(1, 1).run(Exact, |cx, a| transform::run(cx, &a[0], transform::trig_reduce)).examples(&[("TrigReduce[Sin[x]^2]", "1/2-Cos[2x]/2")]),
     f("TrigFactor", "writes sums of sines and cosines as products").args(1, 1).run(Exact, |cx, a| transform::run(cx, &a[0], transform::trig_factor)).examples(&[("TrigFactor[1-Cos[x]]", "2Sin[x/2]^2")]),
@@ -204,6 +256,13 @@ fn is_prime(cx: &mut Cx, a: &[Expr]) -> R {
 }
 /// Whoever asks for 10 digits gets 10 that are right.
 fn numbers(cx: &mut Cx, a: &[Expr]) -> R {
+    // A root is known by its number among all of them, and gets its digits from the radicals
+    if a[0].any(&mut |t| t.head_name() == Some("Root") && t.len() == 2) {
+        let e = cx.value(&Expr::call("ToRadicals", vec![a[0].clone()]))?;
+        if !e.any(&mut |t| t.head_name() == Some("Root")) {
+            return Ok(Out::Eval(Expr::call("N", std::iter::once(e).chain(a[1..].iter().cloned()).collect())));
+        }
+    }
     let d = match a.get(1) {
         None => None,
         Some(d) if d.head_name() == Some("MachinePrecision") || d.as_sym().is_some_and(|s| s.name() == "MachinePrecision") => None,

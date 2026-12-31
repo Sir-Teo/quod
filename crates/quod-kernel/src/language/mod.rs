@@ -166,7 +166,7 @@ const FUNCTIONS: &[Function] = &[
     f("FreeQ", "FreeQ[e, p]: does no part of e match p?").args(1, 4).run(Exact, |cx, a| scan(cx, a, Free)).on_head(turned).examples(&[("FreeQ[a+b,c]", "True")]),
     f("MemberQ", "MemberQ[e, p]: does an element of e match p?").attrs(STANDS).args(1, 4).run(Exact, |cx, a| scan(cx, a, Member)).on_head(turned).examples(&[("MemberQ[{1,2},2]", "True")]),
     f("ReplaceAll", "e /. rules").args(1, 2).parts(search::replace_all).on_head(turned).examples(&[("x^2/.x->3", "9"), ("{1,a}/.n_Integer->n+1", "{2,a}")]),
-    f("ReplaceRepeated", "e //. rules uses the rules until nothing changes any more").attrs(GENERIC).args(1, 2).run(Exact, search::replace_repeated).on_head(turned).examples(&[("f[f[x]]//.f[y_]->y", "x")]),
+    f("ReplaceRepeated", "e //. rules uses the rules until nothing changes any more; MaxIterations -> n stops after n rounds").attrs(GENERIC).args(1, 3).run(Exact, search::replace_repeated).on_head(turned).examples(&[("f[f[x]]//.f[y_]->y", "x")]),
     f("Replace", "Replace[e, rules] uses the rules on e as a whole, and Replace[e, rules, levels] on the parts there").args(1, 4).run(Exact, search::replace).on_head(turned).examples(&[("Replace[{1,x},x->2,{1}]", "{1,2}")]),
     f("ReplaceList", "ReplaceList[e, rules] lists the results of all ways in which the rules fit e").attrs(STANDS).args(1, 3).run(Exact, search::replace_list).on_head(turned).examples(&[("ReplaceList[{a,b},{x__,y__}->{y,x}]", "{{b,a}}")]),
 ];

@@ -760,6 +760,8 @@ fn power_of(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
             Some(_) => stay.push(t.clone()),
             None => match Constant::new(cx, t).and_then(|c| digits::sign(&c)) {
                 Some(1) => out.push(t.clone()),
+                // Where something is known about x and it is real, x^2 comes out of (x^2 y)^(1/2)
+                _ if !cx.facts().all().is_empty() && comes_out(cx, t, x) => out.push(t.clone()),
                 _ => stay.push(t.clone()),
             },
         }
@@ -773,6 +775,12 @@ fn power_of(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
         v.push(raise(cx, &s)?);
     }
     Ok(Some(times(cx, &v)?))
+}
+/// Is `t` an even power of a real number whose power `x` has no root left?
+fn comes_out(cx: &mut Cx, t: &Expr, x: &Expr) -> bool {
+    let (Some([b, k]), Some(q)) = (t.args_if(sym::POWER), x.as_rat()) else { return false };
+    let Some(k) = k.as_int().filter(|k| k.is_even()) else { return false };
+    (&q * &Rat::from(k.clone())).is_int() && cx.decide(&Expr::fn2(sym::ELEMENT, b.clone(), Expr::symbol(sym::REALS))) == Some(true)
 }
 /// Powers of infinities, and powers with one as exponent, as far as they have a value.
 fn endless(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {

@@ -6,7 +6,7 @@
 use super::arith;
 use super::digits::{self, Constant};
 use super::number::C;
-use super::poly;
+use super::{given, poly};
 use super::transform::{self as tr, add, mul, walk, E};
 use crate::language::view;
 use crate::prov::{Basis, Basis::*, Prov, Why};
@@ -133,6 +133,7 @@ const WAYS: &[Way] = &[
     way(For::Any, false, false, grouped),
     way(For::Any, false, false, spread),
     way(For::Any, false, true, squares),
+    way(For::Any, false, true, given::arcs),
     way(For::Trig, false, false, |cx, e| tr::pythagoras(cx, e, 0)),
     way(For::Trig, false, false, |cx, e| tr::pythagoras(cx, e, 1)),
     way(For::Trig, false, false, tr::in_sines),
@@ -601,7 +602,9 @@ pub(super) fn simplify(cx: &mut Cx, a: &[Expr], full: bool) -> Result<Found, Sto
     let run = |cx: &mut Cx| {
         let e = cx.value(&a[0])?;
         let mut s = Search { full, measure, memo: HashMap::new(), left: if full { 1_500_000_000 } else { 150_000_000 } };
-        let got = simple(cx, &mut s, &a[0], &e, 0)?;
+        // Equations that are given come first; from there on it is a question about the shorter form
+        let r = given::reduced(cx, &e)?;
+        let got = if r == e { simple(cx, &mut s, &a[0], &e, 0)? } else { simple(cx, &mut s, &r, &r, 0)? };
         Ok(match got.how {
             How::Proof(p) => Found::Proved(got.v, p),
             How::Basis(b) => Found::Weak(got.v, b),
@@ -790,7 +793,8 @@ fn agree(cx: &mut Cx, e: &Expr, v: &Expr) -> Result<Option<bool>, Stop> {
             names.push(x);
         }
     }
-    let facts: Vec<Expr> = cx.facts().all().iter().map(|c| c.pred.clone()).collect();
+    // No point that is tried satisfies an equation; what is true without it is true with it
+    let facts: Vec<Expr> = cx.facts().all().iter().map(|c| c.pred.clone()).filter(|f| f.head_sym() != Some(sym::EQUAL)).collect();
     for x in facts.iter().flat_map(|f| { let mut v = vec![]; f.visit(&mut |t| { if t.as_sym().is_some_and(|s| !cx.is_built_in(s)) { v.push(t.clone()) } true }); v }) {
         if !names.contains(&x) && !names.iter().any(|n| n.contains(&x)) {
             names.push(x);

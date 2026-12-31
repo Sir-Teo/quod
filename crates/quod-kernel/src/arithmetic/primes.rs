@@ -3,12 +3,13 @@ use super::integers::sure;
 use super::number::C;
 use crate::prov::Basis::{Certified, Exact, Sampled};
 use crate::registry::{attr::LISTABLE, f, Found, Function, Out};
+use crate::data::seq::said;
 use crate::{Cx, Grade, Kind, Stop};
 use quod_expr::{sym, Expr, Sym};
 use quod_num::{prime, Int};
 
 pub(super) const FUNCTIONS: &[Function] = &[
-    f("FactorInteger", "the prime factors and their exponents").attrs(LISTABLE).args(1, 1).search(factor, |a, v, claim| *claim == Expr::fn2(sym::EQUAL, Expr::call("FactorInteger", a.to_vec()), v.clone())).examples(&[("FactorInteger[12]", "{{2,2},{3,1}}"), ("FactorInteger[-6/7]", "{{-1,1},{2,1},{3,1},{7,-1}}")]),
+    f("FactorInteger", "the prime factors and their exponents; FactorInteger[z, GaussianIntegers -> True] those among the numbers a + b I").attrs(LISTABLE).args(1, 2).search(factor, |a, v, claim| *claim == Expr::fn2(sym::EQUAL, Expr::call("FactorInteger", a.to_vec()), v.clone())).examples(&[("FactorInteger[12]", "{{2,2},{3,1}}"), ("FactorInteger[-6/7]", "{{-1,1},{2,1},{3,1},{7,-1}}")]),
     f("Prime", "Prime[n] is the n-th prime number").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| {
         let Some(n) = whole(cx, "Prime", &a[0])? else { return Ok(Out::Same) };
         let Some(k) = n.to_i64().filter(|k| *k > 0) else { return if n.signum() > 0 { far(cx) } else { cx.refuse(Kind::Undefined, "The prime numbers are counted from 1") } };
@@ -56,7 +57,11 @@ pub(super) const FUNCTIONS: &[Function] = &[
         v.sort();
         Ok(Out::Done(Expr::list(v.into_iter().map(Expr::int).collect())))
     }).examples(&[("Divisors[12]", "{1,2,3,4,6,12}")]),
-    f("DivisorSigma", "DivisorSigma[k, n] is the sum of the k-th powers of the divisors").attrs(LISTABLE).args(2, 2).run(Exact, |cx, a| {
+    f("DivisorSigma", "DivisorSigma[k, n] is the sum of the k-th powers of the divisors, and k may be below 0").attrs(LISTABLE).args(2, 2).run(Exact, |cx, a| {
+        // The divisors in the other order: the sum of 1/d^k is the sum of d^k over n^k
+        if a[0].as_i64().is_some_and(|k| (-100_000..0).contains(&k)) && a[1].as_int().is_some() {
+            return Ok(said("DivisorSigma[-a1,a2] Abs[a2]^a1", a));
+        }
         let Some(k) = a[0].as_i64().filter(|k| (0..=100_000).contains(k)) else { return Ok(Out::Same) };
         let Some(fs) = factors(cx, "DivisorSigma", &a[1])? else { return Ok(Out::Same) };
         let one = |(p, e): &(Int, u32)| (0..=*e as u64).fold(Int::ZERO, |s, j| s + p.pow(j * k as u64));
@@ -82,7 +87,17 @@ pub(super) const FUNCTIONS: &[Function] = &[
         let (Some(n), Some(m)) = (a[0].as_rat(), a[1].as_rat().filter(|m| !m.is_zero())) else { return Ok(Out::Same) };
         Ok(Out::Done(Expr::bool((&n / &m).is_int())))
     }).examples(&[("Divisible[12,4]", "True")]),
-    f("Fibonacci", "the Fibonacci numbers 1, 1, 2, 3, 5, ...").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| {
+    f("Fibonacci", "the Fibonacci numbers 1, 1, 2, 3, 5, ...; Fibonacci[n, x] are the polynomials 1, x, x^2 + 1, ...").attrs(LISTABLE).args(1, 2).run(Exact, |cx, a| {
+        if a.len() > 1 {
+            let Some(n) = a[0].as_i64() else { return Ok(Out::Same) };
+            if n.unsigned_abs() > 2000 {
+                return cx.refuse(Kind::Budget, "These polynomials are worked out up to number 2000 here");
+            }
+            // Below 0: the same with the sign of (-1)^(n + 1)
+            let sign = if n < 0 && n % 2 == 0 { -1 } else { 1 };
+            let m = n.unsigned_abs() as i64;
+            return Ok(said("a1 (Mod[a2,2]+Sum[Binomial[a2-$k-1,$k] a3^(a2-2$k-1),{$k,0,Floor[a2/2]-1}])", &[Expr::from(sign), Expr::from(m), a[1].clone()]));
+        }
         let Some(n) = a[0].as_i64().filter(|n| n.unsigned_abs() <= 1_000_000) else { return Ok(Out::Same) };
         cx.spend(1 + n.unsigned_abs() / 100)?;
         let v = fibonacci(n.unsigned_abs()).0;
@@ -101,6 +116,11 @@ fn whole(cx: &Cx, h: &str, x: &Expr) -> Result<Option<Int>, Stop> {
 }
 /// A fraction has the primes of its denominator with exponents below 0, and 1 is written {{1, 1}}.
 fn factor(cx: &mut Cx, a: &[Expr]) -> Result<Found, Stop> {
+    match gaussian(cx, a, "FactorInteger")? {
+        Some(true) => return factor_gaussian(cx, &a[0]),
+        Some(false) => {}
+        None => return Ok(Found::Nothing),
+    }
     let Some(r) = a[0].as_rat() else {
         return if C::of(&a[0]).is_some() { cx.refuse(Kind::Input, format!("FactorInteger needs an integer or a fraction, not {}", a[0].text(60).0)) } else { Ok(Found::Nothing) };
     };
@@ -125,6 +145,95 @@ fn factor(cx: &mut Cx, a: &[Expr]) -> Result<Found, Stop> {
     let (grade, why) = if known { (Grade::Certified, "a primality certificate was found for each") } else { (Grade::Checked, "each passes the Baillie-PSW primality test, which is not a proof") };
     cx.because(Sym::new("FactorInteger"), grade, format!("The factors multiply back exactly, and {why}"));
     Ok(Found::Weak(list, if known { Certified } else { Sampled }))
+}
+/// Is it asked for `GaussianIntegers -> True`? `None`: that is not known yet.
+pub(super) fn gaussian(cx: &Cx, a: &[Expr], h: &str) -> Result<Option<bool>, Stop> {
+    match a.get(1).map(|o| o.args_if(sym::RULE)) {
+        None => Ok(Some(false)),
+        Some(Some([k, v])) if k.is_sym("GaussianIntegers") && (v.is(sym::TRUE) || v.is(sym::FALSE)) => {
+            if v.is(sym::FALSE) {
+                return Ok(Some(false));
+            }
+            match C::of(&a[0]) {
+                Some(z) if z.is_exact() && gauss_parts(&a[0]).is_some() => Ok(Some(true)),
+                Some(_) => cx.refuse(Kind::Input, format!("{h} with GaussianIntegers needs a number a + b I with whole a and b, not {}", a[0].text(60).0)),
+                None => Ok(None),
+            }
+        }
+        _ => cx.refuse(Kind::Unsupported, format!("{h} knows the option GaussianIntegers -> True or False")),
+    }
+}
+fn gauss_parts(e: &Expr) -> Option<(Int, Int)> {
+    let z = C::of(e)?;
+    let whole = |e: Expr| e.as_int().cloned();
+    Some((whole(z.re.expr())?, whole(z.im.expr())?))
+}
+/// The primes `x + y I` with `x > 0` and `y >= 0`, and in front of them what is left of 1, -1, I and -I.
+fn factor_gaussian(cx: &mut Cx, e: &Expr) -> Result<Found, Stop> {
+    let Some((mut a, mut b)) = gauss_parts(e) else { return Ok(Found::Nothing) };
+    if a.is_zero() && b.is_zero() {
+        return cx.refuse(Kind::Undefined, "0 has no prime factorization: every prime divides it");
+    }
+    let norm = &a * &a + &b * &b;
+    let mut out: Vec<(Int, Int, i64)> = vec![];
+    // (a + b I)/(x + y I), if it is whole
+    let over = |a: &Int, b: &Int, x: &Int, y: &Int| {
+        let n = x * x + y * y;
+        let (p, q) = (a * x + b * y, b * x - a * y);
+        ((&p % &n).is_zero() && (&q % &n).is_zero()).then(|| (&p / &n, &q / &n))
+    };
+    let mut known = true;
+    for (p, _) in parted(cx, &norm)? {
+        known &= prime::certify(&p) == Some(true);
+        let four = Int::from(4);
+        let primes = if p == Int::from(2) {
+            vec![(Int::ONE, Int::ONE)]
+        } else if &p % &four == Int::from(3) {
+            vec![(p.clone(), Int::ZERO)]
+        } else {
+            // A square root r of -1 modulo p, then the first remainders of p and r whose squares are below p
+            let k = (&p - &Int::ONE) / four;
+            let minus = &p - &Int::ONE;
+            let mut c = Int::from(2);
+            let r = loop {
+                cx.spend(64)?;
+                let r = c.modpow(&k, &p);
+                if (&r * &r) % &p == minus {
+                    break r;
+                }
+                c = c + Int::ONE;
+            };
+            let (mut x, mut y) = (p.clone(), r);
+            while &y * &y > p {
+                (x, y) = (y.clone(), &x % &y);
+            }
+            let z = &x % &y;
+            let (s, t) = if y < z { (y, z) } else { (z, y) };
+            vec![(s.clone(), t.clone()), (t, s)]
+        };
+        for (x, y) in primes {
+            let mut n = 0;
+            while let Some(q) = over(&a, &b, &x, &y) {
+                cx.spend(16)?;
+                (a, b) = q;
+                n += 1;
+            }
+            if n > 0 {
+                out.push((x, y, n));
+            }
+        }
+    }
+    let gauss = |x: Int, y: Int| Expr::call("Complex", vec![Expr::int(x), Expr::int(y)]);
+    let mut v: Vec<Expr> = vec![];
+    if !(a.is_one() && b.is_zero()) || out.is_empty() {
+        v.push(Expr::list(vec![cx.value(&gauss(a, b))?, Expr::from(1)]));
+    }
+    for (x, y, n) in out {
+        v.push(Expr::list(vec![cx.value(&gauss(x, y))?, Expr::from(n)]));
+    }
+    let (grade, why) = if known { (Grade::Certified, "a certificate was found that the squares of their lengths are made of primes") } else { (Grade::Checked, "the primes below them pass the Baillie-PSW test, which is not a proof") };
+    cx.because(Sym::new("FactorInteger"), grade, format!("The factors divide the number exactly, and {why}"));
+    Ok(Found::Weak(Expr::list(v), if known { Certified } else { Sampled }))
 }
 /// All prime factors of a number above 0, or a refusal that says how far it got.
 fn parted(cx: &Cx, n: &Int) -> Result<Vec<(Int, u32)>, Stop> {

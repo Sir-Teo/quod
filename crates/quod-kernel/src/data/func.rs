@@ -11,7 +11,7 @@ use crate::{Cx, Kind, Stop};
 use quod_expr::{sym, Expr};
 
 pub(super) const FUNCTIONS: &[Function] = &[
-    f("Map", "Map[f, e] applies f to each element").attrs(OPERATOR).args(2, 3).parts(map).examples(&[("Map[f,{a,b}]", "{f[a],f[b]}"), ("Map[f,{{a},{b}},{2}]", "{{f[a]},{f[b]}}")]),
+    f("Map", "Map[f, e] applies f to each element").attrs(OPERATOR).args(2, 4).parts(map).examples(&[("Map[f,{a,b}]", "{f[a],f[b]}"), ("Map[f,{{a},{b}},{2}]", "{{f[a]},{f[b]}}")]),
     f("Apply", "Apply[f, {a, b}] is f[a, b]").attrs(OPERATOR).args(2, 3).parts(apply).examples(&[("Plus@@{1,2,3}", "6")]),
     f("MapApply", "MapApply[f, {{a, b}, ...}] is {f[a, b], ...}").attrs(OPERATOR).args(2, 2).parts(|cx, a| apply_at(cx, &a[0], &a[1], 1, 1)).examples(&[("f@@@{{a,b},{c}}", "{f[a,b],f[c]}")]),
     f("MapIndexed", "MapIndexed[f, l] gives f[element, {position}] for each element; MapIndexed[f, l, {2}] does so two levels down").attrs(OPERATOR).args(2, 3).parts(map_indexed)
@@ -133,6 +133,32 @@ fn map(cx: &mut Cx, a: &[Val]) -> R {
     let (f, v) = (&a[0], &a[1]);
     if cx.is_open(v.expr()) {
         return Ok(Out::Same);
+    }
+    // Heads -> True: a head is a part like the others, one level below the call
+    let mut a = a;
+    if let Some([k, on]) = a.last().and_then(|o| o.expr().args_if(sym::RULE)).filter(|_| a.len() > 2) {
+        if !k.is_sym("Heads") || !(on.is(sym::TRUE) || on.is(sym::FALSE)) {
+            return cx.refuse(Kind::Unsupported, "Map knows the option Heads -> True or False");
+        }
+        let heads = on.is(sym::TRUE);
+        a = &a[..a.len() - 1];
+        if heads {
+            let Some((lo, hi)) = a.get(2).map_or(Ok(Some((1, 1))), |l| levels(cx, l.expr()))? else { return Ok(Out::Same) };
+            if lo < 0 || v.expr().depth() as i64 > DEEPEST {
+                return cx.refuse(Kind::Unsupported, "With heads, the levels are counted from the outside here, and up to 200 of them");
+            }
+            fn go(cx: &Cx, f: &Expr, e: &Expr, at: i64, lo: i64, hi: i64) -> Result<Expr, Stop> {
+                cx.spend(8)?;
+                let r = if view::is_atom(e) || at >= hi {
+                    e.clone()
+                } else {
+                    let h = go(cx, f, e.head(), at + 1, lo, hi)?;
+                    Expr::apply(h, (0..e.len()).map(|k| go(cx, f, &e.at(k).expect("a part"), at + 1, lo, hi)).collect::<Result<_, _>>()?)
+                };
+                Ok(if at >= lo { Expr::apply(f.clone(), vec![r]) } else { r })
+            }
+            return Ok(Out::Eval(guard(go(cx, &f.guarded(), v.expr(), 0, lo, hi)?, v.firm())));
+        }
     }
     let Some((lo, hi)) = a.get(2).map_or(Ok(Some((1, 1))), |l| levels(cx, l.expr()))? else { return Ok(Out::Same) };
     if let Some(l) = a.get(2) {
@@ -677,6 +703,15 @@ fn quantified(cx: &mut Cx, a: &[Val], by: quod_expr::Sym, not: bool) -> R {
     Ok(Out::Eval(guard(if not { Expr::fn1(sym::NOT, r) } else { r }, a[0].prov().level().firm())))
 }
 fn select(cx: &mut Cx, a: &[Val]) -> R {
+    // Select[l -> "Index", f] is Select[l, f -> "Index"]
+    if let Some([l, w]) = a[0].expr().args_if(sym::RULE) {
+        let f = Expr::fn2(sym::RULE, a[1].guarded(), w.clone());
+        let v = [Expr::fn1(sym::FIRST, a[0].guarded()), f];
+        if !l.is_list() && !cx.is_open(l) {
+            return cx.refuse(Kind::Input, "Select needs a list in front of the arrow");
+        }
+        return Ok(Out::Eval(Expr::call("Select", v.into_iter().chain(a[2..].iter().map(Val::guarded)).collect())));
+    }
     let l = a[0].clone();
     if !listy(cx, l.expr(), "Select")? {
         return Ok(Out::Same);

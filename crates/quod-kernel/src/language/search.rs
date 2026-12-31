@@ -613,6 +613,7 @@ struct Repeat {
     rules: Expr,
     last: Expr,
     n: u32,
+    most: Option<u32>,
 }
 impl Resume for Repeat {
     fn resume(mut self: Box<Self>, cx: &mut Cx, v: Expr) -> R {
@@ -622,9 +623,17 @@ impl Resume for Repeat {
         if let Some(a) = v.args_if(sym::SEQUENCE) {
             // They would come apart in a call.
             cx.spend(a.len() as u64)?;
-            return Ok(Out::Eval(Expr::of(sym::SEQUENCE, a.iter().map(|x| Expr::fn2(sym::REPLACE_REPEATED, x.clone(), self.rules.clone())).collect())));
+            return Ok(Out::Eval(Expr::of(sym::SEQUENCE, a.iter().map(|x| {
+                let mut v = vec![x.clone(), self.rules.clone()];
+                v.extend(self.most.map(|m| Expr::fn2(sym::RULE, Expr::sym("MaxIterations"), Expr::from(m.saturating_sub(self.n + 1) as i64))));
+                Expr::of(sym::REPLACE_REPEATED, v)
+            }).collect())));
         }
         self.n += 1;
+        if self.most.is_some_and(|m| self.n >= m) {
+            cx.note(format!("The rules were used {} times, and there may be something left that they fit", self.n));
+            return Ok(Out::Done(v));
+        }
         if self.n >= 65536 {
             return cx.refuse(Kind::Budget, "These rules were used 65536 times, and there is still something left that they fit. Do they ever come to an end?");
         }
@@ -633,14 +642,26 @@ impl Resume for Repeat {
     }
 }
 pub(super) fn replace_repeated(cx: &mut Cx, a: &[Expr]) -> R {
-    let [e, r] = a else { return Ok(Out::Same) };
-    if let Some(v) = several(r, &|r| Expr::fn2(sym::REPLACE_REPEATED, e.clone(), r.clone())) {
+    let (e, r) = match a { [e, r, ..] => (e, r), _ => return Ok(Out::Same) };
+    let most = match a.get(2).map(|o| o.args_if(sym::RULE)) {
+        None => None,
+        Some(Some([k, n])) if k.is_sym("MaxIterations") => match n.as_i64() {
+            Some(n) if n >= 0 => Some(n as u32),
+            None if n.is(sym::INFINITY) => None,
+            _ => return cx.refuse(Kind::Input, "MaxIterations needs a number of rounds: 0, 1, 2, ... or Infinity"),
+        },
+        _ => return cx.refuse(Kind::Unsupported, "ReplaceRepeated knows the option MaxIterations"),
+    };
+    if most == Some(0) {
+        return Ok(Out::Done(e.clone()));
+    }
+    if let Some(v) = several(r, &|r| Expr::of(sym::REPLACE_REPEATED, [&[e.clone(), r.clone()], &a[2..]].concat())) {
         return Ok(Out::Eval(v));
     }
     if rules(cx, r)?.is_none() {
         return Ok(Out::Same);
     }
-    Ok(Out::Then(Expr::fn2(sym::REPLACE_ALL, e.clone(), r.clone()), Box::new(Repeat { rules: r.clone(), last: e.clone(), n: 0 })))
+    Ok(Out::Then(Expr::fn2(sym::REPLACE_ALL, e.clone(), r.clone()), Box::new(Repeat { rules: r.clone(), last: e.clone(), n: 0, most })))
 }
 /// `ReplaceList[e, rules, n]`: the result of every way in which a rule fits the whole expression.
 struct Every {

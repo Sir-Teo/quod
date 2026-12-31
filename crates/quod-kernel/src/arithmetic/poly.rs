@@ -60,7 +60,7 @@ impl Kernels {
             self.find(b, &r, &q, see)
         }).collect()
     }
-    fn see(&mut self, cx: &Cx, e: &Expr) -> Result<bool, Stop> {
+    pub(super) fn see(&mut self, cx: &Cx, e: &Expr) -> Result<bool, Stop> {
         cx.spend(8)?;
         if e.depth() > DEEPEST || e.flags() & (flag::INEXACT | flag::INFINITE | flag::OBJ) != 0 || e.is_list() || e.as_str().is_some() {
             return Ok(false);
@@ -92,7 +92,7 @@ impl Kernels {
         }
         Some((n, d))
     }
-    fn fraction(&mut self, e: &Expr) -> Option<(Poly, Poly)> {
+    pub(super) fn fraction(&mut self, e: &Expr) -> Option<(Poly, Poly)> {
         if !work::spend(20) {
             return None;
         }
@@ -1093,4 +1093,162 @@ pub(super) fn discriminant(cx: &mut Cx, p: &Expr, x: &Expr) -> P<Expr> {
     let mut bare = Cx::bare();
     let v = cancel(&mut bare, &v)?;
     Ok(Some(expand(cx, &v)?))
+}
+
+// ---------- in some of the names, and in symmetric ones ----------
+/// Multiplies out what has `x` in it and leaves the rest as it is.
+pub(super) fn expand_in(cx: &mut Cx, e: &Expr, x: &Expr) -> Result<Expr, Stop> {
+    let has = |t: &Expr| list_of(x).iter().any(|x| t.contains(x));
+    // Each part without x stands as one name while the rest is multiplied out
+    let mut kept: Vec<Expr> = vec![];
+    fn hide(e: &Expr, has: &dyn Fn(&Expr) -> bool, kept: &mut Vec<Expr>) -> Expr {
+        if e.is_atom() || !has(e) && !matches!(e.head_sym(), Some(sym::PLUS | sym::TIMES | sym::POWER)) {
+            return e.clone();
+        }
+        if !has(e) {
+            let k = kept.iter().position(|k| k == e).unwrap_or_else(|| {
+                kept.push(e.clone());
+                kept.len() - 1
+            });
+            return Expr::call("Kept$", vec![Expr::from(k as i64)]);
+        }
+        match e.head_sym() {
+            Some(sym::PLUS | sym::TIMES | sym::POWER) => {
+                let v = e.args().to_vec();
+                // Factors without x belong together, and so do terms
+                let (with, free): (Vec<Expr>, Vec<Expr>) = if e.head_sym() == Some(sym::POWER) { (v, vec![]) } else { v.into_iter().partition(|t| has(t)) };
+                let mut out: Vec<Expr> = with.iter().map(|t| hide(t, has, kept)).collect();
+                if e.head_sym() == Some(sym::TIMES) && free.iter().any(|t| t.head_sym() == Some(sym::PLUS)) {
+                    out.extend(free.iter().map(|t| hide(t, &|_| false, kept)));
+                } else {
+                    out.extend(free);
+                }
+                e.with_args(out)
+            }
+            _ => e.clone(),
+        }
+    }
+    cx.spend(8 * e.size())?;
+    let h = hide(e, &has, &mut kept);
+    let v = expand(cx, &h)?;
+    let back = |t: &Expr| kept.get(usize::try_from(t.args_of("Kept$")?.first()?.as_i64()?).ok()?).cloned();
+    cx.value(&v.rebuild_with(&back, &mut |e| e))
+}
+fn list_of(e: &Expr) -> &[Expr] {
+    e.args_if(sym::LIST).unwrap_or(std::slice::from_ref(e))
+}
+/// Gauss: the leading term of a symmetric polynomial, in the order of the names, has falling exponents, and one product of the
+/// elementary ones has the same.
+pub(super) fn symmetric(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(names) = a[1].args_if(sym::LIST).filter(|v| !v.is_empty()) else { return Ok(Out::Same) };
+    let n = names.len();
+    if (0..n).any(|k| names[k].as_sym().is_none() || names[..k].contains(&names[k])) {
+        return cx.refuse(Kind::Input, "SymmetricReduction needs a list of different names");
+    }
+    let to: Vec<Expr> = match a.get(2) {
+        None => (1..=n).map(|k| cx.value(&Expr::call("SymmetricPolynomial", vec![Expr::from(k as i64), a[1].clone()]))).collect::<Result<_, _>>()?,
+        Some(v) => v.args_if(sym::LIST).unwrap_or(&[]).to_vec(),
+    };
+    if to.len() != n {
+        return cx.refuse(Kind::Input, format!("There are {n} elementary symmetric polynomials of {n} names, and {} were named", to.len()));
+    }
+    let Some((mut k, v)) = several(cx, &[names, std::slice::from_ref(&a[0])].concat())? else { return Ok(Out::Same) };
+    let _ = &mut k;
+    // The names are the first variables, because they were seen first
+    let mut f = v[n].clone();
+    let elementary: Vec<Poly> = (1..=n).map(|k| {
+        let mut p = Poly::zero();
+        for m in 0u32..1 << n.min(16) {
+            if m.count_ones() as usize == k {
+                p = p.plus(Poly::term((0..n).map(|i| m >> i & 1).collect(), Rat::one()));
+            }
+        }
+        p
+    }).collect();
+    if n > 12 {
+        return cx.refuse(Kind::Budget, "SymmetricReduction takes up to 12 names here");
+    }
+    let (mut out, mut rest) = (vec![], Poly::zero());
+    while let Some((m, c)) = f.lead().map(|(m, c)| (m.clone(), c.clone())) {
+        cx.spend(16 * f.len() as u64 + 16)?;
+        let e = |i: usize| m.get(i).copied().unwrap_or(0);
+        let free = Poly::term((0..m.len()).map(|i| if i < n { 0 } else { m[i] }).collect(), c.clone());
+        if (1..n).all(|i| e(i) <= e(i - 1)) {
+            let mut p = free.clone();
+            let mut t = vec![k.write(cx, &free)?];
+            for i in 0..n {
+                let d = e(i) - if i + 1 < n { e(i + 1) } else { 0 };
+                p = cx.afford(p.try_mul(&cx.afford(convert::pow(&elementary[i], d))?))?;
+                t.push(raise(cx, &to[i], &Expr::from(d as i64))?);
+            }
+            f = f.sub(&p);
+            out.push(times(cx, &t)?);
+        } else {
+            let t = Poly::term(m, c);
+            f = f.sub(&t);
+            rest = rest.plus(t);
+        }
+    }
+    let r = k.write(cx, &rest)?;
+    Ok(Out::Done(Expr::list(vec![plus(cx, &out)?, r])))
+}
+/// The factors with the same exponent together.
+pub(super) fn square_free(cx: &mut Cx, e: &Expr, list: bool) -> R {
+    let Some((k, v)) = several(cx, std::slice::from_ref(e))? else { return Ok(Out::Same) };
+    if v[0].is_zero() {
+        return Ok(Out::Done(if list { Expr::list(vec![Expr::list(vec![0.into(), 1.into()])]) } else { 0.into() }));
+    }
+    let (c, fs, full) = factors(cx, &v[0]);
+    cx.spend(0)?;
+    if !full {
+        cx.note("Some of the factors may have squares in them that were not found");
+    }
+    let mut by: std::collections::BTreeMap<u32, Poly> = Default::default();
+    for (f, n) in fs {
+        let p = by.remove(&n).unwrap_or_else(Poly::one);
+        by.insert(n, cx.afford(p.try_mul(&f))?);
+    }
+    let mut out = vec![(Expr::rat(c), 1)];
+    for (n, p) in by {
+        out.push((k.write(cx, &p)?, n as i64));
+    }
+    if list {
+        return Ok(Out::Done(Expr::list(out.into_iter().map(|(p, n)| Expr::list(vec![p, n.into()])).collect())));
+    }
+    let v = out.into_iter().map(|(p, n)| raise(cx, &p, &n.into())).collect::<Result<Vec<_>, _>>()?;
+    Ok(Out::Done(times(cx, &v)?))
+}
+/// Euclid's algorithm with both factors: `s p + t q == g`, and `g` begins with 1.
+pub(super) fn extended(cx: &mut Cx, a: &[Expr]) -> R {
+    let [p, q, x] = a else { return Ok(Out::Same) };
+    let (p, q) = (expand(cx, p)?, expand(cx, q)?);
+    if p.is_int(0) && q.is_int(0) {
+        return Ok(Out::Done(Expr::list(vec![0.into(), Expr::list(vec![0.into(), 0.into()])])));
+    }
+    let (mut r, mut s, mut t) = ([p, q], [Expr::from(1), Expr::from(0)], [Expr::from(0), Expr::from(1)]);
+    while !r[1].is_int(0) {
+        let (d, m) = divide(cx, &r[0], &r[1], x)?;
+        let next = |cx: &mut Cx, v: &[Expr; 2]| {
+            let e = times(cx, &[Expr::from(-1), d.clone(), v[1].clone()])?;
+            let e = plus(cx, &[v[0].clone(), e])?;
+            expand_together(cx, &e)
+        };
+        let (s2, t2) = (next(cx, &s)?, next(cx, &t)?);
+        // The remainder may be 0 without showing it
+        let m = expand_together(cx, &m)?;
+        s = [s[1].clone(), s2];
+        t = [t[1].clone(), t2];
+        r = [r[1].clone(), m];
+    }
+    let lead = polynomial(cx, &r[0], x)?.pop().unwrap_or_else(|| r[0].clone());
+    let inv = raise(cx, &lead, &Expr::from(-1))?;
+    let unit = |cx: &mut Cx, e: &Expr| {
+        let e = times(cx, &[inv.clone(), e.clone()])?;
+        expand_together(cx, &e)
+    };
+    Ok(Out::Done(Expr::list(vec![unit(cx, &r[0])?, Expr::list(vec![unit(cx, &s[0])?, unit(cx, &t[0])?])])))
+}
+fn expand_together(cx: &mut Cx, e: &Expr) -> Result<Expr, Stop> {
+    let e = together(cx, e)?;
+    expand(cx, &e)
 }
