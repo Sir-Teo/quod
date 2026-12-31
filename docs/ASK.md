@@ -255,6 +255,8 @@ An entry has a name and a specimen: a sentence that it reads and that no entry a
 
 `tests/ask/everyday.tsv` has a form of its own, which its first lines explain. It is no test that has to pass but a yardstick: `quod-all everyday` counts how many of its questions are answered right, refused, not understood and answered wrongly.
 
+`tests/depth` is the second yardstick: tasks of every field, in words and in code, chosen without regard to what Quod can do. `quod-all depth` counts them, and [its page](DEPTH.md) says how; a wrong answer there fails a test.
+
 `tests/stories.tsv` holds word problems of two and three sentences with their answers, and others where a word more or less has to end in a refusal; `crates/quod-all/tests/stories.rs` asks them as the web page does.
 
 The files `asked-*` come from people who asked without having seen the program, and from sets of our own. Each line is a question that was once refused or answered badly. They show that a mistake does not come back. They do not show how well new questions are understood, because the readers were written with these questions in sight. To measure that, write new questions and count before you fix anything.

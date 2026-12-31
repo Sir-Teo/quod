@@ -1,0 +1,136 @@
+# Written by scripts/depth/first/calculus.py. Frozen: see docs/DEPTH.md.
+## limits
+Limit[(1 - Cos[3 x])/x^2, x -> 0]	exact 9/2	sympy
+Limit[(Sqrt[x + 9] - 3)/x, x -> 0]	exact 1/6	sympy
+Limit[(1 + 2/x)^(3 x), x -> Infinity]	exact Exp[6]	sympy
+Limit[x^2 Exp[-x], x -> Infinity]	exact 0	sympy
+Limit[1/(x - 2), x -> 2, Direction -> "FromBelow"]	exact -Infinity	sympy
+Limit[x^x, x -> 0, Direction -> "FromAbove"]	exact 1	sympy
+limit of (3x^2 - x)/(5x^2 + 7) as x goes to infinity	exact 3/5	sympy
+Limit[(Tan[x] - x)/x^3, x -> 0]	exact 1/3	sympy
+Limit[n!/3^n, n -> Infinity]	exact Infinity	mpmath
+Limit[5^n/n!, n -> Infinity]	exact 0	mpmath
+Limit[(n!)^(1/n)/n, n -> Infinity]	exact Exp[-1]	mpmath
+Limit[Binomial[n, 3]/n^3, n -> Infinity]	exact 1/6	mpmath
+Limit[Binomial[2 n, n]/4^n Sqrt[n], n -> Infinity]	exact Pi^(-1/2)	mpmath
+Limit[Gamma[x + 2]/(x^2 Gamma[x]), x -> Infinity]	exact 1	mpmath
+Limit[HarmonicNumber[n] - Log[n], n -> Infinity]	exact EulerGamma	mpmath
+Limit[Sin[1/x], x -> 0]	says does not exist || Indeterminate || no limit || -1 & 1	hand
+Limit[x y/(x^2 + 2 y^2), {x, y} -> {0, 0}]	says does not exist || Indeterminate || no limit	hand
+Limit[x^2 y/(x^2 + y^2), {x, y} -> {0, 0}]	exact 0	hand
+## slopes
+D[x^2 Log[x], x]	exact 2*x*Log[x] + x	sympy
+D[Sin[x]/(1 + Cos[x]), x]	exact Cos[x]/(Cos[x] + 1) + Sin[x]^2/(Cos[x] + 1)^2	sympy
+D[Exp[-x^2] Cos[3 x], {x, 2}]	exact (12*x*Sin[3*x] + 2*(2*x^2 - 1)*Cos[3*x] - 9*Cos[3*x])*Exp[-x^2]	sympy
+D[x^3 y^2 + Sin[x y], x, y]	exact 6*x^2*y - x*y*Sin[x*y] + Cos[x*y]	sympy
+D[x^x, x]	exact x^x*(Log[x] + 1)	sympy
+derivative of arctan(2x)	exact 2/(4*x^2 + 1)	sympy
+D[Integrate[Exp[-t^2], {t, 0, x^2}], x]	exact 2*x*Exp[-x^4]	sympy
+D[f[g[x]], x]	says f'[g[x]] g'[x] || g'[x] f'[g[x]] || Derivative[1][f][g[x]] Derivative[1][g][x]	law
+Dt[x y^2 == 6]	says Dt[x] & Dt[y] & y^2 & 2 x y	hand
+ImplicitD[x^2 + x y + y^2 == 7, y, x]	exact (-2*x - y)/(x + 2*y)	sympy
+ImplicitD[x^2 + y^2 == 25, y, {x, 2}]	exact -(x^2 + y^2)/y^3 || -25/y^3	hand
+Grad[x^2 y + z^3, {x, y, z}]	exact {2*x*y, x^2, 3*z^2}	sympy
+Div[{x y, y z, z x}, {x, y, z}]	exact x + y + z	sympy
+Curl[{y z, x^2, z x}, {x, y, z}]	exact {0, y - z, 2*x - z}	sympy
+Laplacian[x^3 y + y^4, {x, y}]	exact 6*x*y + 12*y^2	sympy
+DifferenceQuotient[x^2 - 4 x, {x, h}]	exact h + 2*x - 4	sympy
+D[Abs[x], x] /. x -> -7	exact -1	sympy
+## antiderivatives
+Integrate[x^2 Sin[x], x]	slope {x^2*Sin[x], x}	sympy
+Integrate[1/(x^2 + 6 x + 13), x]	slope {(x^2 + 6*x + 13)^(-1), x}	sympy
+Integrate[(3 x + 2)/(x^2 (x + 1)), x]	slope {(3*x + 2)/(x^2*(x + 1)), x}	sympy
+Integrate[Sqrt[4 - x^2], x]	slope {(4 - x^2)^(1/2), x}	sympy
+Integrate[Exp[2 x] Cos[3 x], x]	slope {Exp[2*x]*Cos[3*x], x}	sympy
+Integrate[1/(1 + Exp[x]), x]	slope {(Exp[x] + 1)^(-1), x}	sympy
+Integrate[Log[x]^2, x]	slope {Log[x]^2, x}	sympy
+Integrate[Sin[x]^3 Cos[x]^2, x]	slope {Sin[x]^3*Cos[x]^2, x}	sympy
+Integrate[x ArcTan[x], x]	slope {x*ArcTan[x], x}	sympy
+Integrate[1/(x^4 + 1), x]	slope {(x^4 + 1)^(-1), x}	sympy
+integrate x*sqrt(x+1) dx	slope {x*(x + 1)^(1/2), x}	sympy
+Integrate[1/(2 + Cos[x]), x]	slope {(Cos[x] + 2)^(-1), x}	sympy
+Integrate[Exp[-x^2], x]	says Erf[x] || erf(x)	hand
+integral of exp(x^2) in elementary functions	says no elementary || not elementary || cannot be written || Erfi || no antiderivative	hand
+## integrals between bounds
+Integrate[x^3 - 2 x, {x, 1, 3}]	exact 12	sympy
+Integrate[1/(1 + x^2), {x, -Infinity, Infinity}]	exact Pi	sympy
+Integrate[x^2 Exp[-3 x], {x, 0, Infinity}]	exact 2/27	sympy
+Integrate[Exp[-2 x^2], {x, -Infinity, Infinity}]	exact (1/2)*2^(1/2)*Pi^(1/2)	sympy
+Integrate[Abs[x - 1], {x, 0, 4}]	exact 5	sympy
+Integrate[Sin[x]^2, {x, 0, Pi}]	exact (1/2)*Pi	sympy
+Integrate[Log[Cos[x]], {x, 0, Pi/2}]	exact -1/2*Pi*Log[2]	mpmath
+Integrate[x/(Exp[x] - 1), {x, 0, Infinity}]	exact (1/6)*Pi^2	mpmath
+Integrate[Sin[x]/x, {x, 0, Infinity}]	exact (1/2)*Pi	sympy
+Integrate[Log[x]/(1 + x^2), {x, 0, 1}]	exact -Catalan	mpmath
+Integrate[1/(1 + x^5), {x, 0, Infinity}]	exact (1/5)*Pi/(5/8 - 1/8*5^(1/2))^(1/2)	mpmath
+Integrate[Cos[x]/(x^2 + 4), {x, -Infinity, Infinity}]	exact (1/2)*Pi*Exp[-2]	sympy
+Integrate[1/x^2, {x, -1, 1}]	says diverges || Infinity || does not converge || infinite	hand
+Integrate[1/x, {x, -1, 2}, PrincipalValue -> True]	says Log[2] || ln(2) || log(2)	hand
+Integrate[x^2 y, {x, 0, 2}, {y, 0, x}]	exact 16/5	sympy
+Integrate[x^2 + y^2, Element[{x, y}, Disk[{0, 0}, 2]]]	exact 8*Pi	sympy
+Integrate[Exp[-a x], {x, 0, Infinity}, Assumptions -> a > 0]	exact a^(-1)	sympy
+area between y = x^2 and y = 2x + 3	exact 32/3	sympy
+volume when y = sqrt(x) from 0 to 4 is rotated about the x axis	exact 8*Pi	sympy
+ArcLength[{3 Cos[t], 3 Sin[t]}, {t, 0, Pi/2}]	exact (3/2)*Pi	sympy
+## series
+Normal[Series[Exp[x] Sin[x], {x, 0, 5}]]	exact -1/30*x^5 + (1/3)*x^3 + x^2 + x	sympy
+Normal[Series[Log[1 + x]/x, {x, 0, 3}]]	exact -1/4*x^3 + (1/3)*x^2 - 1/2*x + 1	sympy
+Normal[Series[1/Sin[x], {x, 0, 3}]]	exact (7/360)*x^3 + (1/6)*x + x^(-1)	sympy
+Normal[Series[Sqrt[x], {x, 4, 2}]]	exact (1/4)*x - 1/64*(x - 4)^2 + 1	sympy
+Normal[Series[BesselJ[1, x], {x, 0, 5}]]	exact (1/384)*x^5 - 1/16*x^3 + (1/2)*x	sympy
+Normal[Series[1/(1 - x y), {x, 0, 2}, {y, 0, 2}]]	exact x^2*y^2 + x*y + 1	hand
+SeriesCoefficient[Cos[x]^2, {x, 0, 6}]	exact -2/45	sympy
+SeriesCoefficient[1/(1 - 3 x), {x, 0, n}]	says 3^n	law
+## sums and products
+Sum[1/(k (k + 3)), {k, 1, Infinity}]	exact 11/18	mpmath
+Sum[k^2/3^k, {k, 1, Infinity}]	exact 3/2	mpmath
+Sum[1/k^4, {k, 1, Infinity}]	exact (1/90)*Pi^4	mpmath
+Sum[(-1)^(k + 1)/k, {k, 1, Infinity}]	exact Log[2]	mpmath
+Sum[1/k!, {k, 0, Infinity}]	exact E	mpmath
+Sum[Zeta[2 k] - 1, {k, 1, Infinity}]	exact 3/4	mpmath
+Product[1 - 1/k^2, {k, 2, Infinity}]	exact 1/2	mpmath
+Product[1 + 1/(k^2 + k), {k, 1, Infinity}]	exact Cosh[(1/2)*3^(1/2)*Pi]/Pi	mpmath
+Sum[k^3, {k, 1, n}]	exact (1/4)*n^2*(n + 1)^2	sympy
+Sum[k Binomial[n, k], {k, 0, n}]	exact 2^(n - 1)*n	sympy
+Sum[Cos[k x], {k, 1, 3}]	exact Cos[x] + Cos[2*x] + Cos[3*x]	sympy
+SumConvergence[1/(k Log[k]), k]	says False || diverges	hand
+SumConvergence[(x - 1)^n/n^2, n]	holds 0 <= x <= 2	hand
+Sum[(-1)^k (k + 1), {k, 0, Infinity}, Regularization -> "Abel"]	exact 1/4	hand
+## differential and difference equations
+DSolve[{y'[x] == -2 y[x] + 6, y[0] == 1}, y[x], x]	roots {{y[x] -> 3 - 2*Exp[-2*x]}}	sympy
+DSolve[{y''[x] + 4 y[x] == 0, y[0] == 1, y'[0] == 2}, y[x], x]	roots {{y[x] -> Sin[2*x] + Cos[2*x]}}	sympy
+DSolve[{y'[x] == x y[x], y[0] == 3}, y[x], x]	roots {{y[x] -> 3*Exp[(1/2)*x^2]}}	sympy
+DSolve[{y'[x] == y[x]^2, y[0] == 1/2}, y[x], x]	roots {{y[x] -> (2 - x)^(-1)}}	sympy
+DSolve[{y''[x] - y[x] == x, y[0] == 0, y'[0] == 0}, y[x], x]	roots {{y[x] -> -x + (1/2)*Exp[x] - 1/2*Exp[-x]}}	sympy
+DSolve[{x^2 y''[x] - 2 y[x] == 0, y[1] == 3, y'[1] == 0}, y[x], x]	roots {{y[x] -> x^2 + 2/x}}	sympy
+DSolve[{y'[x] + y[x]/x == x y[x]^2, y[1] == 1/2}, y[x], x]	roots {{y[x] -> 1/(x*(3 - x))}}	sympy
+DSolve[{y'[x] == y[x] Tan[x], y[0] == 4}, y[x], x]	roots {{y[x] -> 4/Cos[x]}}	sympy
+DSolve[{y''[x] == -y[x], y[0] == 0, y[Pi/2] == 3}, y[x], x]	roots {{y[x] -> 3*Sin[x]}}	sympy
+DSolve[{x'[t] == y[t], y'[t] == -x[t], x[0] == 1, y[0] == 0}, {x[t], y[t]}, t]	roots {{x[t] -> Cos[t], y[t] -> -Sin[t]}}	hand
+DSolve[x^2 y''[x] + x y'[x] + (x^2 - 4) y[x] == 0, y[x], x]	says BesselJ[2, x] & BesselY[2, x]	law
+DSolve[y''[x] == x y[x], y[x], x]	says AiryAi[x] & AiryBi[x]	law
+RSolve[{a[n + 1] == 3 a[n] - 4, a[0] == 5}, a[n], n]	roots {{a[n] -> 2 + 3^(n + 1)}}	hand
+RSolve[{a[n + 2] == a[n + 1] + 6 a[n], a[0] == 2, a[1] == 1}, a[n], n]	roots {{a[n] -> 3^n + (-2)^n}}	hand
+RSolve[{a[n + 1] == b[n], b[n + 1] == a[n], a[0] == 1, b[0] == 1}, {a[n], b[n]}, n]	roots {{a[n] -> 1, b[n] -> 1}}	hand
+DSolve[{D[u[x, t], t] == D[u[x, t], x], u[x, 0] == Sin[x]}, u[x, t], {x, t}]	roots {{u[x, t] -> Sin[x + t]}}	hand
+## transforms
+LaplaceTransform[t^2 Exp[-3 t], t, s]	exact 2/(s + 3)^3	sympy
+LaplaceTransform[Sin[2 t], t, s]	exact 2/(s^2 + 4)	sympy
+InverseLaplaceTransform[1/(s^2 + 2 s + 5), s, t]	exact Exp[-t] Sin[2 t]/2	hand
+LaplaceTransform[UnitStep[t - 2], t, s]	exact Exp[-2 s]/s	hand
+FourierTransform[Exp[-3 Abs[t]], t, w]	exact 3 Sqrt[2/Pi]/(9 + w^2)	hand
+FourierSinCoefficient[x, x, n]	exact -2 (-1)^n/n	hand
+FourierTrigSeries[x, x, 2]	says 2 Sin[x] & Sin[2 x]	hand
+ZTransform[3^n, n, z]	exact z/(z - 3)	sympy
+MellinTransform[Exp[-2 x], x, s]	exact Gamma[s]/2^s	hand
+Convolve[Exp[-x^2], Exp[-x^2], x, y]	exact Sqrt[Pi/2] Exp[-y^2/2]	hand
+GeneratingFunction[n^2, n, x]	exact x*(x + 1)/(1 - x)^3	sympy
+## places in the plane, and residues
+Residue[Exp[z]/(z - 1)^2, {z, 1}]	exact E	sympy
+Residue[Gamma[z], {z, -3}]	exact -1/6	law
+Residue[Exp[2/z], {z, 0}]	exact 2	hand
+FrenetSerretSystem[{Cos[t], Sin[t], t}, t][[1, 1]]	exact 1/2	law
+critical points of x^3 - 12x + 1	says x = -2 & x = 2 || -2 & 2	hand
+tangent line to y = x^3 at x = 2	says y = 12 x - 16	hand
+average value of x^2 on [0, 6]	exact 12	sympy
+inflection points of x^4 - 6x^2	says x = -1 & x = 1 || (-1, -5) & (1, -5) || -1 & 1	hand

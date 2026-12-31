@@ -222,6 +222,7 @@ The contract may still change during wave 1. After it, it is frozen.
 - Begin with `scripts/warm.sh`, and count on 6 GB of disk for each checkout, 12 with a build for the browser.
 - Before you hand in, look at what your change does to answers: `quod-all answers` [before and after](AREAS.md#working-on-an-area).
 - The numbers in the README and in `scripts/sizes.tsv` are not yours. A part that had to grow gets a reason there, and nothing else.
+- `quod-all depth refused FIELD` shows what [the measurement](DEPTH.md) asks of your field and does not get. A fault that you repair leaves `tests/depth/known.tsv`; the lists themselves are frozen.
 
 ### What whoever joins a wave does
 
@@ -230,7 +231,8 @@ The contract may still change during wave 1. After it, it is frozen.
 3. Merge. `scripts/gone.sh` names lines that one side had taken out of the lists that merge by themselves. Cargo writes `Cargo.lock` anew.
 4. The answers again. Every line that changed was somebody's intention, or it is a fault.
 5. `scripts/check.sh`. If a part of the first download has grown too much, its author gets it back or gives the reason: [what an area costs](AREAS.md#what-an-area-costs). Then `quod-all sizes target/costs.tsv > scripts/sizes.tsv`, and only now the numbers in the README and on this page.
-6. Note the free disk and how long building and testing took each author, for the next plan.
+6. `quod-all depth` writes [the table](DEPTH.md) anew. Somebody who has not seen the code adds a list of fresh tasks, which is asked once before anything is repaired.
+7. Note the free disk and how long building and testing took each author, for the next plan.
 
 ## The areas
 

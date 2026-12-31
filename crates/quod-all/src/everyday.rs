@@ -44,7 +44,7 @@ fn plain(t: &str) -> String {
     out
 }
 /// The numbers of a text: value, value of the last digit shown, and what stands behind. 4.5 × 10^4 is both 4.5 and 45000.
-fn numbers(t: &str) -> Vec<(f64, f64, &str)> {
+pub(crate) fn numbers(t: &str) -> Vec<(f64, f64, &str)> {
     let (mut v, b) = (vec![], t.as_bytes());
     let mut k = 0;
     while k < b.len() {

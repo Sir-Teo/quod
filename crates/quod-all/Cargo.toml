@@ -19,6 +19,7 @@ quod-prove.workspace = true
 quod-engine.workspace = true
 quod-areas.workspace = true
 quod-graphics.workspace = true
+quod-special.workspace = true
 
 [build-dependencies]
 # What the areas have is worked out when the program is built: see build.rs
@@ -27,4 +28,3 @@ quod-host.workspace = true
 
 [dev-dependencies]
 quod-data.workspace = true
-quod-special.workspace = true

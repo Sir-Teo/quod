@@ -1,0 +1,84 @@
+# Written by scripts/depth/first/algebra.py. Frozen: see docs/DEPTH.md.
+## equations with one unknown
+Solve[3 x^2 - 7 x + 2 == 0, x]	roots {{x -> 1/3}, {x -> 2}}	sympy
+Solve[x^3 - 6 x^2 + 10 x - 4 == 0, x]	roots {{x -> 2}, {x -> 2^(1/2) + 2}, {x -> 2 - 2^(1/2)}}	sympy
+Solve[x^4 + 5 x^2 + 4 == 0, x]	roots {{x -> I}, {x -> -2*I}, {x -> -I}, {x -> 2*I}}	sympy
+solve 5(x - 2) = 2x + 11	roots {{x -> 7}}	sympy
+Solve[Sqrt[2 x + 3] == x, x]	roots {{x -> 3}}	sympy
+Solve[Abs[2 x - 5] == 9, x, Reals]	roots {{x -> -2}, {x -> 7}}	sympy
+Solve[x Exp[x] == 5, x, Reals]	roots {{x -> 1.3267246652422}}	mpmath
+Solve[2^x == 3^(x - 1), x, Reals]	roots {{x -> Log[3]/Log[3/2]}}	sympy
+Solve[Log[x] + Log[x - 3] == Log[10], x]	roots {{x -> 5}}	sympy
+Solve[Cos[2 x] == Sin[x] && 0 <= x < 2 Pi, x]	roots {{x -> (1/6)*Pi}, {x -> (5/6)*Pi}, {x -> (3/2)*Pi}}	sympy
+Solve[2 Sin[x]^2 == 1 && 0 < x < Pi, x]	roots {{x -> (1/4)*Pi}, {x -> (3/4)*Pi}}	sympy
+Solve[(x + 1)/(x - 2) == 4, x]	roots {{x -> 3}}	sympy
+Solve[x^2 == a^2 + 2 a b + b^2, x]	roots {{x -> a + b}, {x -> -a - b}}	sympy
+Solve[x^3 == 8, x, Reals]	roots {{x -> 2}}	sympy
+Solve[x^2 + 1 == 0, x, Reals]	says {} || no real || no solution || no solutions	hand
+solve x^5 - x - 2 = 0 for real x	close 1.267168304542124	mpmath
+## several equations
+Solve[{4 x - 3 y == 11, 2 x + 5 y == -1}, {x, y}]	roots {{x -> 2, y -> -1}}	sympy
+Solve[{x + y == 5, x y == 4}, {x, y}]	roots {{x -> 1, y -> 4}, {x -> 4, y -> 1}}	sympy
+Solve[{x + y + z == 6, x - y + 2 z == 5, 3 x + y - z == 2}, {x, y, z}]	roots {{x -> 1, y -> 2, z -> 3}}	sympy
+Solve[{x^2 + y^2 == 13, x + y == 5}, {x, y}]	roots {{x -> 2, y -> 3}, {x -> 3, y -> 2}}	sympy
+Solve[{a x + b y == 1, x - y == 0}, {x, y}]	roots {{x -> (a + b)^(-1), y -> (a + b)^(-1)}}	sympy
+NSolve[{x^3 + y == 3, x + y^2 == 3}, {x, y}, Reals]	roots {{x -> 1.182069914570766, y -> 1.348306376692343}, {x -> 1.6106949960892, y -> -1.178687831408639}}	mpmath
+## whole numbers and special domains
+Solve[4 x + 7 y == 61 && x > 0 && y > 0, {x, y}, Integers]	roots {{x -> 3, y -> 7}, {x -> 10, y -> 3}}	python
+Solve[x^2 - y^2 == 45 && x > 0 && y > 0, {x, y}, Integers]	roots {{x -> 7, y -> 2}, {x -> 9, y -> 6}, {x -> 23, y -> 22}}	python
+Reduce[10 x + 15 y == 7, {x, y}, Integers]	says False || no whole || no integer || none	hand
+Solve[x^2 == 2, x, Modulus -> 7]	roots {{x -> 3}, {x -> 4}}	python
+FindInstance[x + y == 11 && x y == 24, {x, y}, Integers]	roots {{x -> 3, y -> 8}} || {{x -> 8, y -> 3}}	hand
+## inequalities and cases
+Reduce[x^2 - 4 x > 5, x]	holds x < -1 || x > 5	hand
+Reduce[(x - 1)/(x + 3) >= 2, x, Reals]	holds -7 <= x < -3	hand
+Reduce[Abs[x - 2] < 3, x, Reals]	holds -1 < x < 5	hand
+solve x^3 < 4x	holds x < -2 || 0 < x < 2	hand
+Reduce[Exp[x] > 5, x, Reals]	holds x > Log[5]	hand
+Reduce[Cos[x] > 1/2 && -Pi < x < Pi, x, Reals]	holds -Pi/3 < x < Pi/3	hand
+Reduce[Exists[x, x^2 + b x + 9 == 0], Reals]	holds b <= -6 || b >= 6	hand
+Resolve[ForAll[x, x^2 + c x + 1 > 0], Reals]	holds -2 < c < 2	hand
+Reduce[y > x^2 && y < x + 2, {x, y}, Reals]	holds y > x^2 && y < x + 2	hand
+FunctionDomain[Log[4 - x^2], x]	holds -2 < x < 2	hand
+FunctionDomain[Sqrt[3 x - 1]/(x - 2), x]	holds x >= 1/3 && x != 2	hand
+FunctionRange[x/(1 + x^2), x, y]	holds -1/2 <= y <= 1/2	hand
+Eliminate[{x == 2 t + 1, y == t^2 - 3}, t]	says (x - 1)^2 || x^2 - 2 x - 4 y || x^2 - 2*x - 4*y - 11 || -11 - 2 x + x^2 - 4 y	hand
+## polynomials
+Factor[x^4 - 13 x^2 + 36]	says x - 2 & x + 2 & x - 3 & x + 3	sympy
+Factor[6 x^2 y - 9 x y^2 + 2 x - 3 y]	says 2 x - 3 y & 3 x y + 1	sympy
+PolynomialGCD[x^4 - 1, x^3 - 2 x^2 + x - 2]	exact x^2 + 1	sympy
+PolynomialQuotientRemainder[2 x^3 + 3 x - 1, x^2 + 2, x]	exact {2*x, -x - 1}	sympy
+Resultant[x^2 - 3 x + a, x - 5, x]	exact a + 10	sympy
+Discriminant[x^3 - 4 x + 2, x]	exact 148	sympy
+Discriminant[x^3 + 2 x + 5, x, Modulus -> 13]	exact 8	sympy
+CoefficientList[(2 x - 1)^4, x]	exact {1, -8, 24, -32, 16}	sympy
+MinimalPolynomial[Sqrt[5] - Sqrt[2], x]	exact x^4 - 14*x^2 + 9	sympy
+ToRadicals[Root[#^4 - 14 #^2 + 9 &, 4]]	exact 2^(1/2) + 5^(1/2)	sympy
+GroebnerBasis[{x - t^2, y - t^3 + 1}, {x, y}, {t}]	says x^3 - y^2 - 2 y - 1 || y^2 + 2 y + 1 - x^3 || -1 + x^3 - 2 y - y^2 || 1 - x^3 + 2 y + y^2	sympy
+InterpolatingPolynomial[{{0, 1}, {1, 4}, {3, 10}, {4, 25}}, x]	exact x^3 - 4*x^2 + 6*x + 1	sympy
+SymmetricReduction[x^2 + y^2, {x, y}, {p, q}]	exact {p^2 - 2 q, 0}	hand
+## rewriting
+Apart[(5 x + 1)/((x - 1) (x + 2)), x]	exact 3/(x + 2) + 2/(x - 1)	sympy
+Together[1/(x - 1) - 1/(x + 1)]	exact 2/(x^2 - 1)	sympy
+Simplify[(x^3 - 27)/(x^2 + 3 x + 9)]	exact x - 3	sympy
+Simplify[Sin[x]^4 - Cos[x]^4]	exact -Cos[2*x]	sympy
+Simplify[a^2 + b, a^2 + b == 8]	exact 8	hand
+FullSimplify[Gamma[n + 3]/Gamma[n + 1]]	exact (n + 1)*(n + 2)	sympy
+FullSimplify[ArcTan[x] + ArcTan[1/x], x > 0]	exact (1/2)*Pi	sympy
+Refine[Sqrt[x^2 y^4], x < 0 && y > 0]	exact -x*y^2	sympy
+PowerExpand[Sqrt[x^2 y^6]]	exact x*y^3	sympy
+TrigExpand[Sin[x + y]]	says Cos[y] Sin[x] + Cos[x] Sin[y] || Sin[x] Cos[y] + Cos[x] Sin[y] || cos(y) sin(x) + cos(x) sin(y)	hand
+TrigReduce[Cos[x]^3]	says Cos[3 x] & Cos[x]	hand
+ComplexExpand[Re[(x + I y)^3], {}]	exact x^3 - 3*x*y^2	sympy
+RootReduce[(1 + Sqrt[3])^2 - 2 Sqrt[3]]	exact 4	sympy
+Expand[(x + 2 y)^3]	exact x^3 + 6*x^2*y + 12*x*y^2 + 8*y^3	sympy
+Collect[a x^2 + b x + 3 x^2 - 5 x, x]	says (a + 3) x^2 || (3 + a) x^2 || x^2 (a + 3) || x^2 (3 + a)	hand
+is (a + b)^3 = a^3 + b^3	says no || false || 8 & 2	hand
+expand (3x - 2)(x + 4) with steps	says steps & 3 x^2 + 10 x - 8	hand
+## largest and smallest values, exactly
+Minimize[x^2 - 6 x + 2 y^2, {x, y}]	says -9 & x = 3 & y = 0 || {-9, {x -> 3, y -> 0}}	hand
+Maximize[{x y, 2 x + y == 12}, {x, y}]	says 18 & x = 3 & y = 6 || {18, {x -> 3, y -> 6}}	hand
+Minimize[x Log[x], x]	says -1/E & x = 1/E || {-1/E, {x -> 1/E}}	hand
+Maximize[{5 x + 4 y, 6 x + 4 y <= 24 && x + 2 y <= 6 && x >= 0 && y >= 0}, {x, y}]	says 21 & x = 3 & y = 3/2 || {21, {x -> 3, y -> 3/2}}	hand
+Minimize[{5 x + 3 y, 4 x + 3 y >= 19 && x >= 0 && y >= 0}, {x, y}, Integers]	says 20 & x = 1 & y = 5 || {20, {x -> 1, y -> 5}}	python
+Minimize[x^2 + a x + 1, x]	says 1 - a^2/4 || (4 - a^2)/4	hand

@@ -1,0 +1,116 @@
+# Written by scripts/depth/first/language.py. Frozen: see docs/DEPTH.md.
+## patterns and rules
+MatchQ[{4, 4, "z"}, {a_, a_, _String}]	value True	hand
+MatchQ[{1, 2, 3}, {x__, y_} /; x + y == 6]	value True	hand
+Cases[{g[1], h[2], g[3, 4], 5}, g[x__] :> {x}]	value {{1}, {3, 4}}	hand
+Cases[{{1, {2}}, 3}, _Integer, Infinity]	value {1, 2, 3}	hand
+Cases[{3, "b", 4.5, u}, Except[_String]]	value {3, 4.5, u}	hand
+ReplaceRepeated[p, w_ :> q[w], MaxIterations -> 2]	value q[q[p]]	hand
+{5, 2, 9, 1} //. {a___, b_, c_, d___} /; b > c :> {a, c, b, d}	value {1, 2, 5, 9}	hand
+ReplaceList[{a, b, c}, {x___, y_, z___} :> {y, {x, z}}]	value {{a, {b, c}}, {b, {a, c}}, {c, {a, b}}}	hand
+f[1, 2, 3] /. f[x_, rest__] :> {x, f[rest]}	value {1, f[2, 3]}	hand
+Replace[{1, 2, {1}}, 1 -> z, {1}]	value {z, 2, {1}}	hand
+Count[{a, b, a, c, a}, a]	value 3	hand
+Position[{x, {y, x}}, x]	value {{1}, {2, 2}}	hand
+DeleteCases[{1, a, 2, b}, _Symbol]	value {1, 2}	hand
+SequenceCases[{1, 2, 5, 6, 9}, {x_, y_} /; y == x + 1]	value {{1, 2}, {5, 6}}	hand
+g[x_Integer?EvenQ] := x/2; g[x_Integer] := 3 x + 1; {g[10], g[7]}	value {5, 22}	hand
+h[n_, k_: 3] := n^k; {h[2], h[2, 5]}	value {8, 32}	hand
+k[x_, OptionsPattern[]] := {x, OptionValue["m"]}; Options[k] = {"m" -> 1}; {k[7], k[7, "m" -> 4]}	value {{7, 1}, {7, 4}}	hand
+## mapping and folding
+Map[f, {{1, 2}, {3}}, {2}]	value {{f[1], f[2]}, {f[3]}}	hand
+MapIndexed[f, {a, b}]	value {f[a, {1}], f[b, {2}]}	hand
+MapIndexed[f, {{a}, {b, c}}, {2}]	value {{f[a, {1, 1}]}, {f[b, {2, 1}], f[c, {2, 2}]}}	hand
+MapThread[f, {{{a}, {b}}, {{1}, {2}}}, 2]	value {{f[a, 1]}, {f[b, 2]}}	hand
+MapAt[f, {a, b, c, d}, {{1}, {-1}}]	value {f[a], b, c, f[d]}	hand
+SubsetMap[Reverse, {p, q, r, s}, {1, 2, 4}]	value {s, q, r, p}	hand
+Comap[{Total, Length}, {3, 4, 8}]	value {15, 3}	hand
+ComapApply[{Plus, Times}, {3, 4}]	value {7, 12}	hand
+Through[{Min, Max}[4, 9, 2]]	value {2, 9}	hand
+Through[(f + g)[x, y], Plus]	value f[x, y] + g[x, y]	hand
+FoldList[Times, 1, {2, 3, 4}]	value {1, 2, 6, 24}	hand
+FoldWhile[Plus, 0, {5, 8, 9, 4}, # < 20 &]	value 22	hand
+FoldWhileList[Plus, 0, {5, 8, 9, 4}, # < 20 &]	value {0, 5, 13, 22}	hand
+SequenceFold[#1 + 2 #2 + #3 &, {1, 1}, {1, 1}]	value 10	hand
+NestList[2 # + 1 &, 1, 4]	value {1, 3, 7, 15, 31}	hand
+NestWhileList[Floor[#/2] &, 50, # > 3 &]	value {50, 25, 12, 6, 3}	hand
+NestWhileList[Mod[3 #, 7] &, 1, Unequal, All]	value {1, 3, 2, 6, 4, 5, 1}	hand
+NestWhile[# + 1 &, 1, # < 100 &, 1, 5]	value 6	hand
+FixedPointList[Floor[#/3] &, 30]	value {30, 10, 3, 1, 0, 0}	hand
+CurryApplied[f, {2, 1}][a][b]	value f[b, a]	hand
+OperatorApplied[f][a][b]	value f[b, a]	hand
+ReverseApplied[f][a, b, c]	value f[c, b, a]	hand
+Composition[f, g, h][x]	value f[g[h[x]]]	hand
+(#1 - #2 &) @@@ {{9, 4}, {3, 8}}	value {5, -5}	hand
+Outer[Plus, {1, 2}, {10, 20}]	value {{11, 21}, {12, 22}}	hand
+Inner[f, {a, b}, {x, y}, g]	value g[f[a, x], f[b, y]]	hand
+Scan[Sow, {4, 5}] // Reap // Last	value {{4, 5}}	hand
+ArrayFilter[Max, {1, 5, 2, 4}, 1]	value {5, 5, 5, 4}	hand
+## lists
+Select[{14, 5, 22, 8}, # > 10 & -> "Index"]	value {1, 3}	hand
+Select[{4, 7, 10, 13}, OddQ, 1]	value {7}	hand
+SelectFirst[{2, 4, 7, 9}, OddQ]	value 7	hand
+Partition[Range[7], 3, 2]	value {{1, 2, 3}, {3, 4, 5}, {5, 6, 7}}	hand
+Partition[Range[5], UpTo[2]]	value {{1, 2}, {3, 4}, {5}}	hand
+SplitBy[{1, 3, 2, 4, 5}, OddQ]	value {{1, 3}, {2, 4}, {5}}	hand
+GatherBy[{"ox", "cat", "ant", "ape", "it"}, StringLength]	value {{"ox", "it"}, {"cat", "ant", "ape"}}	hand
+Tally[{b, a, b, c, b}]	value {{b, 3}, {a, 1}, {c, 1}}	hand
+SortBy[{{2, z}, {1, y}, {2, a}}, First]	value {{1, y}, {2, a}, {2, z}}	hand
+TakeWhile[{2, 4, 5, 6}, EvenQ]	value {2, 4}	hand
+TakeLargestBy[{"fig", "banana", "kiwi"}, StringLength, 2]	value {"banana", "kiwi"}	hand
+Accumulate[{3, -1, 4}]	value {3, 2, 6}	hand
+Differences[{1, 4, 9, 16}, 2]	value {2, 2}	hand
+Riffle[{a, b, c}, x]	value {a, x, b, x, c}	hand
+Tuples[{0, 1}, 2]	value {{0, 0}, {0, 1}, {1, 0}, {1, 1}}	hand
+Subsets[{a, b, c}, {2}]	value {{a, b}, {a, c}, {b, c}}	hand
+Permutations[{1, 1, 2}]	value {{1, 1, 2}, {1, 2, 1}, {2, 1, 1}}	hand
+Complement[{a, b, c, d}, {b}, {d}]	value {a, c}	hand
+Flatten[{{1, {2, 3}}, {4}}, 1]	value {1, {2, 3}, 4}	hand
+Range[10][[2 ;; -2 ;; 3]]	value {2, 5, 8}	hand
+PadLeft[{7, 8}, 5]	value {0, 0, 0, 7, 8}	hand
+RotateLeft[{a, b, c, d}, 3]	value {d, a, b, c}	hand
+Ordering[{30, 10, 20}]	value {2, 3, 1}	hand
+BlockMap[Total, {1, 2, 3, 4, 5, 6}, 2]	value {3, 7, 11}	hand
+Module[{v = {1, 2, 3}}, v[[2]] = x; AppendTo[v, 9]; v]	value {1, x, 3, 9}	hand
+Table[i - j, {i, 3}, {j, i}]	value {{0}, {1, 0}, {2, 1, 0}}	hand
+## associations
+GroupBy[{1, 2, 3, 4, 5, 6}, Mod[#, 3] &, Total]	value <|1 -> 5, 2 -> 7, 0 -> 9|>	hand
+Merge[{<|"u" -> 1|>, <|"u" -> 4, "v" -> 2|>}, Total]	value <|"u" -> 5, "v" -> 2|>	hand
+KeyMap[ToUpperCase, <|"a" -> 1|>]	value <|"A" -> 1|>	hand
+AssociationThread[{"p", "q"}, {3, 4}]["q"]	value 4	hand
+Counts[{x, y, x}]	value <|x -> 2, y -> 1|>	hand
+PositionIndex[{a, b, a}]	value <|a -> {1, 3}, b -> {2}|>	hand
+KeySort[<|3 -> c, 1 -> a|>]	value <|1 -> a, 3 -> c|>	hand
+Lookup[<|"k" -> 1|>, {"k", "n"}, 0]	value {1, 0}	hand
+Dataset[{<|"n" -> "Ed", "s" -> 4|>, <|"n" -> "Fay", "s" -> 9|>}][Select[#s > 5 &], "n"] // Normal	value {"Fay"}	hand
+Query[GroupBy["c"], Total, "v"][{<|"c" -> "r", "v" -> 2|>, <|"c" -> "g", "v" -> 5|>, <|"c" -> "r", "v" -> 6|>}] // Normal	value <|"r" -> 8, "g" -> 5|>	hand
+Query[All, "v"][{<|"v" -> 2|>, <|"v" -> 5|>}]	value {2, 5}	hand
+## programs
+Module[{s = 0}, Do[If[OddQ[i], Continue[]]; s += i, {i, 10}]; s]	value 30	hand
+Module[{n = 27, c = 0}, While[n != 1, n = If[EvenQ[n], n/2, 3 n + 1]; c++]; c]	value 111	hand
+Catch[Do[If[i^2 > 50, Throw[i]], {i, 20}]]	value 8	hand
+Block[{$RecursionLimit = 100}, If[# <= 1, 1, # #0[# - 1]] &[6]]	value 720	hand
+y = 3; g := y^2; Block[{y = 5}, g]	value 25	hand
+Reap[Sow[1, a]; Sow[2, b]; Sow[3, a], b][[2]]	value {{2}}	hand
+Switch[7, _?EvenQ, "even", _?PrimeQ, "prime"]	value "prime"	hand
+Which[2 > 3, a, 4 > 3, b]	value b	hand
+Quiet[Check[1/0, "bad"]]	value "bad"	hand
+Enclose[Confirm[$Failed, "gone"], #["ConfirmationType"] &]	value "Confirm"	hand
+With[{n = 4}, Hold[n + 1]]	value Hold[4 + 1]	hand
+ReleaseHold[Hold[2 + 3]]	value 5	hand
+ToExpression["2^5 + 1"]	value 33	hand
+Compile[{{x, _Real}}, x^2 + 1][1.5]	value 3.25	hand
+Timing[Pause[0.4]; 7][[2]]	value 7	hand
+Timing[Pause[0.4]][[1]] < 0.2	value True	hand
+fib[0] = 0; fib[1] = 1; fib[n_] := fib[n] = fib[n - 1] + fib[n - 2]; fib[100]	value 354224848179261915075	hand
+SetAttributes[q, Listable]; q[{a, b}]	value {q[a], q[b]}	hand
+Attributes[Plus]	value {Flat, Listable, NumericFunction, OneIdentity, Orderless, Protected}	hand
+RecurrenceTable[{a[n + 1] == 2 a[n] - 1, a[1] == 3}, a, {n, 1, 5}]	value {3, 5, 9, 17, 33}	hand
+Function[{x, y}, x^y][3, 4]	value 81	hand
+## asking about the language
+Options[NIntegrate]	says WorkingPrecision	law
+MemberQ[Options[Plot][[All, 1]], PlotRange]	says True	law
+?Sort	says order || sort	law
+what does Accumulate do	says sum || total || running	law
+Information[Sort, "Usage"]	says order || sort	law
+Factr[12]	refuse	law

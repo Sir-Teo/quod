@@ -36,6 +36,7 @@ Several people work on Quod at the same time. Two of them seldom meet in one fil
 | a rule for proofs | a file in `crates/quod-prove/src/ways`; for an area `.proof(...)` at its entry | one line |
 | a test of an entry | the area: examples, `readings.tsv`, its tests | none |
 | an everyday question | its section of `tests/ask/everyday.tsv` | merges by itself |
+| a task for the depth measurement | a new folder under `tests/depth`; [the frozen lists](DEPTH.md#frozen-lists) stay as they are | none |
 | an algorithm behind the bridge | `quod-engine`, `quod-numeric` and the others: plain functions of their arguments | none |
 
 What a crate may know, from the bottom to the top. A test holds the lines marked with a star (`crates/quod-all/tests/rules.rs`):

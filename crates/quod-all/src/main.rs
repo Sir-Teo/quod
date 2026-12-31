@@ -1,4 +1,4 @@
-//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `docs <folder>` (the documentation; `docs --check` only looks for faults), `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`, `size <costs> <core.wasm> <limit> [sizes]` (what each area and each crate costs the first download; it fails above the limit, and if a part has grown much since the join that wrote `sizes`), `sizes <costs>` (that file anew), `everyday [right|refused|unclear|wrong|each] [area]`, `answers <file> [part]...` and `retold <file> [part]...` (what is said to thousands of questions, to compare before and after a change; a part is docs, trust, ask/units or 1/20)
+//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `docs <folder>` (the documentation; `docs --check` only looks for faults), `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`, `size <costs> <core.wasm> <limit> [sizes]` (what each area and each crate costs the first download; it fails above the limit, and if a part has grown much since the join that wrote `sizes`), `sizes <costs>` (that file anew), `everyday [right|refused|unclear|wrong|each] [area]`, `depth` (counts the tasks of tests/depth and writes the table into docs/DEPTH.md), `depth [solved|refused|wrong|each] [field]` (those tasks), `answers <file> [part]...` and `retold <file> [part]...` (what is said to thousands of questions, to compare before and after a change; a part is docs, trust, ask/units or 1/20)
 #![forbid(unsafe_code)]
 use quod_host::{gate, help, page, System};
 fn main() {
@@ -9,7 +9,7 @@ fn main() {
     if a.first().is_some_and(|w| w == "size") { size(&a[1..]) }
     if let [w, costs] = &a[..] { if w == "sizes" { return print!("{}", quod_all::size::sizes(&std::fs::read_to_string(costs).expect("a list of costs"))) } }
     // Where many questions are asked at a time, the seconds that each may take are its own
-    if matches!(a.first().map(String::as_str), Some("docs" | "answers" | "gate" | "teeth" | "check")) { quod_num::work::set_clock(quod_num::Busy::seconds) }
+    if matches!(a.first().map(String::as_str), Some("docs" | "answers" | "gate" | "teeth" | "check" | "depth")) { quod_num::work::set_clock(quod_num::Busy::seconds) }
     // TRIAL=1 answers what waits for an expert, for the expert and the author
     let s = if matches!(a.first().map(String::as_str), Some("gate" | "teeth" | "check")) || std::env::var_os("TRIAL").is_some() { quod_all::trial() } else { quod_all::system() };
     s.left_out.iter().for_each(|(a, why)| eprintln!("The area {a} is left out: {why}"));
@@ -32,6 +32,7 @@ fn main() {
         Some("credits") => help::credits(&t).iter().for_each(|c| println!("{c}")),
         Some("score") => help::score(&t).iter().for_each(|(n, x)| println!("{n:12} {} names ({} planned), {} wordings, {} laws, {} examples, {} reviewed", x[0], x[1], x[2], x[3], x[4], x[5])),
         Some("everyday") => everyday(&a[1..]),
+        Some("depth") => depth(&a[1..]),
         Some("gate") => check(&s, one, &[gated], None),
         Some("teeth") => check(&s, one, &[teeth], None),
         Some("check") => check(&s, one, &[gated, teeth], Some(others)),
@@ -61,7 +62,7 @@ fn main() {
             let all = p.answers.iter().flat_map(|a| std::iter::once(&a.line).chain(&a.cards));
             match all.filter_map(|l| quod_host::draw::svg(l.record.value().ok()?, 400.0, &|e| t.say(e))).next() { Some(x) => println!("{x}"), None => println!("There is no picture") }
         }
-        _ => println!("ask, page, eval, help, docs, complete, about, check, gate, teeth, review, lock, freeze, draw, credits, score, size, everyday, answers or retold"),
+        _ => println!("ask, page, eval, help, docs, complete, about, check, gate, teeth, review, lock, freeze, draw, credits, score, size, everyday, depth, answers or retold"),
     }
 }
 /// `scripts/build-web.sh` asks for it with what `quod-split` wrote.
@@ -127,6 +128,33 @@ fn everyday(only: &[String]) {
     row("areas to come", &|a| !there(a));
     row("all", &|_| true);
     println!("in {:.1} s", start.elapsed().as_secs_f64());
+}
+/// How much of `tests/depth` is solved. All of it writes the table; a field or an outcome shows its tasks and writes nothing.
+fn depth(only: &[String]) {
+    use quod_all::depth::{self, How};
+    let start = std::time::Instant::now();
+    std::panic::set_hook(Box::new(|_| {}));
+    let word = |h: How| format!("{h:?}").to_lowercase();
+    let outcome = |w: &str| ["solved", "refused", "wrong", "each"].contains(&w);
+    let all: Vec<_> = depth::tasks().into_iter().filter(|t| only.iter().all(|w| outcome(w) || *w == t.field || *w == t.list)).collect();
+    if all.is_empty() { println!("There is no such field"); std::process::exit(2) }
+    let told = depth::ask(&all);
+    if only.iter().any(|w| outcome(w)) {
+        told.iter().filter(|t| only.iter().all(|w| !outcome(w) || w == "each" || *w == word(t.how))).for_each(|t| println!("{}\t{}\t{}\t{}\t{}{}", word(t.how), t.task.field, t.task.input.replace('\n', "\\n"), t.task.want, if t.graded && t.how == How::Wrong { "GRADED " } else { "" }, t.said));
+        return;
+    }
+    let table = depth::table(&told);
+    print!("{table}");
+    let known = depth::known();
+    told.iter().filter(|t| t.how == How::Wrong && !known.contains_key(&t.task.input)).for_each(|t| println!("wrong and not known: {}: {}", t.task.input, t.said));
+    if only.is_empty() {
+        let f = depth::folder().join("../../docs/DEPTH.md");
+        let (from, to) = ("<!-- table: quod-all depth writes it -->\n", "<!-- end -->");
+        let text = std::fs::read_to_string(&f).expect("docs/DEPTH.md");
+        let (head, rest) = text.split_once(from).expect("a place for the table");
+        std::fs::write(&f, format!("{head}{from}{table}{to}{}", rest.split_once(to).expect("an end of the table").1)).expect("the file can be written");
+    }
+    println!("{} tasks in {:.1} s", told.len(), start.elapsed().as_secs_f64());
 }
 /// For one area or for all, and the exit code says whether something is wrong. What areas change for others is asked once.
 fn check(s: &System, only: &str, what: &[fn(&System, &str) -> usize], last: Option<fn(&str) -> usize>) {
