@@ -592,16 +592,75 @@ impl Int {
     pub(crate) fn over(&self, g: &Int) -> Option<Int> {
         if g.is_one() { Some(self.clone()) } else { Some(self.try_divrem(g)?.0) }
     }
+    /// The remainder of self^e modulo m between 0 and m, for e >= 0. It cannot be interrupted: see `try_modpow`.
     pub fn modpow(&self, e: &Int, m: &Int) -> Int {
-        let mut b = self.div_floor(m).1;
-        let mut r = Int::ONE.div_floor(m).1;
-        for i in 0..e.bits() {
-            if e.bit(i) {
-                r = (&r * &b).div_floor(m).1;
-            }
-            b = (&b * &b).div_floor(m).1;
+        self.power_modulo(e, m, |_| true).expect("nothing stops it")
+    }
+    /// `modpow`, or `None` when the budget is gone.
+    pub fn try_modpow(&self, e: &Int, m: &Int) -> Option<Int> {
+        self.power_modulo(e, m, crate::work::spend)
+    }
+    fn power_modulo(&self, e: &Int, m: &Int, go: fn(u64) -> bool) -> Option<Int> {
+        let b = self.div_floor(m).1;
+        let n = m.len();
+        // The sign of a negative modulus is that of the remainder: the plain way has it from the division
+        if n < 2 || m.is_neg() || e.bits() < 4 {
+            return Int::by_windows(&b, e, Int::ONE.div_floor(m).1, |a, b| go(8 + 3 * (n * n) as u64).then(|| (a * b).div_floor(m).1));
         }
-        r
+        if m.is_even() || n > 150 {
+            let once = 3 * mul::cost(n as u64, n as u64) + 8;
+            let by = if n > 20 { Some(Divisor::new(m, m.bits(), |a, b| Some(a * b))?) } else { None };
+            return Int::by_windows(&b, e, Int::ONE, |x, y| {
+                let p = go(once).then(|| x * y)?;
+                Some(match &by { Some(d) => d.divide(&p, |a, b| Some(a * b))?.1, None => p.divrem(m).1 })
+            });
+        }
+        // Montgomery: x stands for x B^n, and a product is divided by B^n from below, limb by limb, without a remainder
+        let words = |x: &Int| { let mut v = x.limbs(); v.resize(n, 0); v };
+        let m = words(m);
+        let mut inverse = 1u64;
+        for _ in 0..6 {
+            inverse = inverse.wrapping_mul(2u64.wrapping_sub(m[0].wrapping_mul(inverse)));
+        }
+        let whole = Int::from_limbs(m.clone());
+        let form = |x: &Int| words(&x.shl(64 * n).divrem(&whole).1);
+        let reduced = |mut t: Vec<u64>| {
+            mul::montgomery(&mut t, &m, inverse.wrapping_neg());
+            t.drain(..n);
+            t.truncate(n);
+            t
+        };
+        let r = Int::by_windows(&form(&b), e, form(&Int::ONE), |x, y| {
+            go(8 + 2 * (n * n) as u64).then_some(())?;
+            let mut t = vec![0; 2 * n + 1];
+            mul::product(&mut t[..2 * n], x, if std::ptr::eq(x, y) { x } else { y });
+            Some(reduced(t))
+        })?;
+        let mut t = r;
+        t.resize(2 * n + 1, 0);
+        Some(Int::from_limbs(reduced(t)))
+    }
+    /// b^e by squares, with the powers of b up to the 2^k-th made before: a product for every k bits of e, not for every second.
+    fn by_windows<T: Clone>(b: &T, e: &Int, one: T, mul: impl Fn(&T, &T) -> Option<T>) -> Option<T> {
+        let bits = e.bits();
+        let k = match bits { 0..=16 => 1, 17..=80 => 2, 81..=240 => 3, 241..=700 => 4, 701..=2000 => 5, _ => 6 };
+        let mut powers = vec![one, b.clone()];
+        while powers.len() < 1 << k.min(bits) {
+            powers.push(mul(&powers[powers.len() - 1], b)?);
+        }
+        let digit = |i: usize| (0..k).rev().fold(0, |d, j| d << 1 | e.bit(i * k + j) as usize);
+        let mut places = (0..bits.div_ceil(k)).rev();
+        let mut r = powers[places.next().map_or(0, digit)].clone();
+        for i in places {
+            for _ in 0..k {
+                r = mul(&r, &r)?;
+            }
+            let d = digit(i);
+            if d > 0 {
+                r = mul(&r, &powers[d])?;
+            }
+        }
+        Some(r)
     }
     pub fn bit(&self, i: usize) -> bool {
         let mut b = [0];
@@ -955,6 +1014,37 @@ mod tests {
             assert!(x.abs() <= b.abs() && y.abs() <= a.abs() && (&a % &g).is_zero() && (&b % &g).is_zero());
             assert_eq!((a.gcd(&b), (&a * &c).gcd(&(&b * &c))), (g.clone(), &g * &c.abs()));
         }
+    }
+    /// Powers modulo m against squares and products one bit after the other.
+    #[test]
+    fn powers_modulo() {
+        let plain = |b: &Int, e: &Int, m: &Int| {
+            let (mut b, mut r) = (b.div_floor(m).1, Int::ONE.div_floor(m).1);
+            for i in 0..e.bits() {
+                if e.bit(i) {
+                    r = (&r * &b).div_floor(m).1;
+                }
+                b = (&b * &b).div_floor(m).1;
+            }
+            r
+        };
+        let mut s = 1357924680;
+        for n in [1, 1, 2, 2, 3, 5, 9, 17, 21, 30, 40, 149, 150, 151, 170] {
+            for bits in [0, 1, 3, 4, 5, 63, 64, 90, 300, 710] {
+                let (b, m) = (random(&mut s, n + 1), random(&mut s, n));
+                let e = random(&mut s, bits / 64 + 1).abs().low(bits);
+                for m in [m.clone(), &m + &Int::ONE, -&m, Int::ONE.shl(64 * n) - Int::ONE, Int::ONE.shl(64 * n)] {
+                    if m.is_zero() || n > 100 && bits > 300 {
+                        continue;
+                    }
+                    let r = b.modpow(&e, &m);
+                    assert_eq!(r, plain(&b, &e, &m), "{b} {e} {m}");
+                    assert_eq!(b.try_modpow(&e, &m), Some(r));
+                }
+            }
+        }
+        let long = Int::from(3).pow(3000);
+        assert!(crate::work::limited(1000, || Int::from(2).try_modpow(&long, &long).is_none()).0);
     }
     #[test]
     fn metered_forms_agree() {

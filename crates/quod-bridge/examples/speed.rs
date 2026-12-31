@@ -74,14 +74,19 @@ fn main() {
             let run = || {
                 let mut k = quod_bridge::session();
                 let limits = Limits { bytes: Some(2 << 30), late: quod_num::work::after(MOST), ..Default::default() };
-                let clock = Busy::start();
+                let (clock, wall) = (Busy::start(), std::time::Instant::now());
                 let e = quod_expr::parse(&code).map_err(|e| e.msg);
                 let said = match e { Ok(e) => k.answer(&e, limits).show(), Err(e) => e };
-                (clock.took().as_secs_f64() * 1e3, said)
+                // The system counts in steps of some milliseconds; what is over sooner is hardly ever interrupted
+                let (own, wall) = (clock.took().as_secs_f64() * 1e3, wall.elapsed().as_secs_f64() * 1e3);
+                (if wall < 40.0 { wall } else { own }, said)
             };
             let (first, said) = run();
-            // The best of three where that costs nothing
-            if first < 300.0 { (first.min(run().0).min(run().0), said) } else { (first, said) }
+            // The best of several where that costs nothing
+            let mut best = first;
+            let start = std::time::Instant::now();
+            while first < 300.0 && start.elapsed().as_secs_f64() < 0.1 { best = best.min(run().0) }
+            (best, said)
         }).expect("a thread").join().unwrap_or((f64::NAN, "PANIC".into()));
         sum += ms;
         let more = t.was.map(|w| ms / (w * scale));

@@ -47,6 +47,26 @@ fn school_square(r: &mut [u64], a: &[u64]) {
         c = (t >> 64) as u64;
     }
 }
+/// Divides t, which has 2 n + 1 limbs and is below m^2, by B^n modulo m: leaves the least remainder in the limbs from n on.
+/// `inverse` is -1 / m modulo B.
+pub(crate) fn montgomery(t: &mut [u64], m: &[u64], inverse: u64) {
+    let n = m.len();
+    // What is carried into limb i + n
+    let mut over = 0u64;
+    for i in 0..n {
+        let y = t[i].wrapping_mul(inverse);
+        let c = add_row(&mut t[i..i + n], m, y);
+        let (s, c1) = t[i + n].overflowing_add(c);
+        let (s, c2) = s.overflowing_add(over);
+        t[i + n] = s;
+        over = (c1 | c2) as u64;
+    }
+    t[2 * n] += over;
+    let high = &mut t[n..];
+    if high[n] > 0 || high[..n].iter().rev().ge(m.iter().rev()) {
+        sub_at(high, m);
+    }
+}
 /// r += a, and the carry goes on as far as it has to; what is carried out of `r` is given back.
 fn add_at(r: &mut [u64], a: &[u64]) -> bool {
     let mut c = false;
