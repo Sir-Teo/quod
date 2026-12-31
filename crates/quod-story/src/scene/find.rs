@@ -27,6 +27,8 @@ pub struct Finder<'a> {
     /// The units of the story, for a number that stands alone
     pub units: &'a [Unit],
     pub left: std::cell::Cell<u32>,
+    /// The story speaks of prices or wages: a bare number can be money
+    pub priced: bool,
 }
 type Ways = Vec<(usize, Env)>;
 pub fn dims_of(kind: &str) -> Option<Dims> {
@@ -74,7 +76,7 @@ impl Finder<'_> {
         let one = |x: Option<(usize, Val)>| x.map(|(k, v)| (k, Got::Q(v))).into_iter().collect::<Vec<_>>();
         let count = |r: i64| Got::Q(Val::num(int(r)));
         match kind {
-            "n" => one(self.num(i).filter(|_| !self.t[i].raw.contains('/')).map(|r| (i + 1, Val::num(r)))),
+            "n" => one(self.num(i).filter(|_| !self.t[i].raw.contains('/') && self.w(i + 1) != "percent").map(|r| (i + 1, Val::num(r)))),
             "nth" => match (&self.t[i].k, self.w(i)) { (Kind::Ordinal(k), _) => vec![(i + 1, count(*k))], (_, "first") => vec![(i + 1, count(1))], (_, "second") => vec![(i + 1, count(2))], (_, "third") => vec![(i + 1, count(3))], _ => vec![] },
             "pct" => one(self.num(i).filter(|_| self.w(i + 1) == "percent").map(|r| (i + 2, Val::num(&r / &int(100))))),
             "part" => one(self.part(i).map(|(k, r)| (k, Val::num(r)))),
@@ -160,7 +162,7 @@ impl Finder<'_> {
         }
         if !lax || self.num(i).is_none() { return None }
         let told: Vec<&Unit> = self.units.iter().filter(|u| u.dims == *d).collect();
-        match told.as_slice() { [u] => Some((i + 1, of(&n * &u.size))), [] if *d == dim("money") => Some((i + 1, of(n))), _ => None }
+        match told.as_slice() { [u] => Some((i + 1, of(&n * &u.size))), [] if *d == dim("money") && self.priced => Some((i + 1, of(n))), _ => None }
     }
     /// "a third", "two fifths", "3/4", "half", "20 percent"
     fn part(&self, i: usize) -> Option<(usize, Rat)> {
@@ -210,8 +212,10 @@ impl Finder<'_> {
         while words.len() < 4 {
             let Some(t) = self.t.get(k) else { break };
             let x = t.w.as_str();
-            if t.k != Kind::Word || has(CLOSED, x) || has(PREPS, x) || !x.chars().all(|c| c.is_alphabetic() || c == '-') { break }
+            if t.k != Kind::Word || DAYS.split(' ').chain(MONTHS.split(' ')).any(|d| d == x && d != "may" && d != "march") || has(CLOSED, x) || has(PREPS, x) || !x.chars().all(|c| c.is_alphabetic() || c == '-') { break }
             for n in b.noun(x) {
+                // "Finds 4 books boring": a word of no list is a thing only by itself
+                if !words.is_empty() && !b.known_noun(x) && !det { continue }
                 if n.one.len() < 2 || !b.unit(x).is_empty() && words.is_empty() && !det { continue }
                 // "Ann's age" is a number and no thing
                 if b.is(&n.one, "quantity") { continue }
@@ -241,12 +245,15 @@ impl Finder<'_> {
     pub fn topic(&self, key: &str) -> Topic {
         let b = book();
         let last = key.rsplit(' ').next().unwrap_or(key);
-        let name = b.is(key, "name") || !b.known_noun(last) && self.t.iter().any(|t| t.w == *key && t.cap && !t.first);
+        let name = b.is(key, "name") || !b.known_noun(last) && self.t.iter().any(|t| t.w == *key && t.cap);
         let person = name || self::person(last) || ["mr", "mrs", "ms", "dr"].iter().any(|t| key.starts_with(&format!("{t} ")));
         Topic { key: key.into(), person, sex: sex(key), many: self.t.iter().any(|t| b.noun(&t.w).iter().any(|n| n.many && n.one == last)) }
     }
 }
-fn person(noun: &str) -> bool {
+/// "last" is the last word that counts: a tall painter is a painter
+pub fn person(key: &str) -> bool {
+    let noun = key.rsplit(' ').next().unwrap_or(key);
+    if book().is(key, "name") { return true }
     book().person(noun) || !book().known_noun(noun) && ["er", "or", "ist"].iter().any(|e| noun.ends_with(e))
 }
 pub fn sex(key: &str) -> &'static str {

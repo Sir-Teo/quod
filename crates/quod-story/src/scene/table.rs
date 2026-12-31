@@ -34,6 +34,12 @@ pub enum Act {
     Differ(String, String),
     /// The first is one of the second: roses are flowers
     Kin(String, String),
+    /// Whose things these are: `by A` is the owner or somebody who takes from a place, `self A` the owner and no other,
+    /// `self last` the one who did the last thing
+    By(bool, String),
+    /// `some K`: these are among the things that are counted; `all F`: the counted things are F
+    Some(String),
+    All(String),
     /// A man or a boy, or a woman or a girl
     Sex(&'static str, String),
     Assume(String),
@@ -44,6 +50,7 @@ pub enum Act {
     /// Something about the story that is no number: said now, or said before
     Mark(String),
     Marked(String),
+    Without(String),
     /// Told, and nothing has changed it
     Still(String, Option<String>),
     /// Needed for nothing, and shown as that
@@ -67,6 +74,8 @@ pub struct Scene {
     pub loose: Vec<String>,
     /// Doubts of the great grammar that the words of this scene settle
     pub settles: Vec<String>,
+    /// Only for stories with a sentence that the great grammar could not read; one that it found open stays open
+    pub unread: bool,
 }
 
 struct Lex<'a> { t: Vec<&'a str>, i: usize }
@@ -128,10 +137,15 @@ fn act(s: &str) -> Act {
     if l.take("known") { let n = l.next().into(); return Act::Known(n, l.index()) }
     if l.take("moved") { let n = l.next().into(); return Act::Moved(n, l.index()) }
     if l.take("mark") { return Act::Mark(l.next().into()) }
+    if l.take("without") { return Act::Without(l.next().into()) }
     if l.take("marked") { return Act::Marked(l.next().into()) }
     if l.take("still") { let n = l.next().into(); return Act::Still(n, l.index()) }
     if l.take("aside") { return Act::Aside }
     if l.take("role") { return Act::Role(l.next().into(), l.next().into()) }
+    if l.take("by") { return Act::By(false, l.next().into()) }
+    if l.take("self") { return Act::By(true, l.next().into()) }
+    if l.take("some") { return Act::Some(l.next().into()) }
+    if l.take("all") { return Act::All(l.next().into()) }
     if l.take("male") { return Act::Sex("he", l.next().into()) }
     if l.take("female") { return Act::Sex("she", l.next().into()) }
     if l.take("kin") { return Act::Kin(l.next().into(), l.next().into()) }
@@ -229,6 +243,10 @@ pub fn slots(n: &[Node], v: &mut Vec<(String, String)>) {
 pub fn names(e: &Expr, v: &mut Vec<String>) {
     match e { Expr::Name(n, i) => { v.push(n.clone()); v.extend(i.iter().map(|i| i.trim_start_matches('^').to_string())) } Expr::Bin(_, a, b) => { names(a, v); names(b, v) } Expr::Call(_, x) => x.iter().for_each(|x| names(x, v)), Expr::Num(_) => {} }
 }
+/// The names a sum cannot do without: `or(a[B], l)` can be worked out when nobody was named as B
+pub fn needs(e: &Expr, v: &mut Vec<String>) {
+    match e { Expr::Bin(_, a, b) => { needs(a, v); needs(b, v) } Expr::Call(f, x) if f == "or" => needs(&x[x.len() - 1], v), Expr::Call(_, x) => x.iter().for_each(|x| needs(x, v)), _ => names(e, v) }
+}
 /// A number that a pattern takes and its meaning leaves out would be lost without a word
 fn check(r: &Rule) -> Vec<String> {
     let mut all = vec![];
@@ -243,9 +261,9 @@ fn check(r: &Rule) -> Vec<String> {
         Act::Same(a, b) | Act::Test(_, a, b) => { names(a, &mut used); names(b, &mut used) }
         Act::Role(_, i) => used.push(i.clone()),
         Act::New(_, i) | Act::Known(_, i) | Act::Moved(_, i) | Act::Still(_, i) => used.extend(i.clone()),
-        Act::Sex(_, a) => used.push(a.clone()),
+        Act::Sex(_, a) | Act::By(_, a) | Act::Some(a) | Act::All(a) => used.push(a.clone()),
         Act::Differ(a, b) | Act::Kin(a, b) => used.extend([a.clone(), b.clone()]),
-        Act::Assume(_) | Act::Aside | Act::Mark(_) | Act::Marked(_) => {}
+        Act::Assume(_) | Act::Aside | Act::Mark(_) | Act::Marked(_) | Act::Without(_) => {}
     } }
     all.into_iter().filter(|(n, k)| !(k == "unit" || n == "_" && ["thing", "kind", "who", "period"].contains(&k.as_str()) || used.contains(n))).map(|(n, _)| format!("{n} is lost: {}", r.line)).collect()
 }
@@ -273,6 +291,7 @@ pub fn scenes() -> &'static [Scene] {
                     "set" => { let (n, v) = rest.split_once(" = ").expect("a list"); own.insert(n.trim().into(), v.trim().into()); }
                     "about" => s.about.push(rest.split_whitespace().map(String::from).collect()),
                     "whole" => s.whole.extend(rest.split_whitespace().map(String::from)),
+                    "unread" => s.unread = true,
                     "settles" => s.settles.push(rest.trim().into()),
                     "loose" => s.loose.extend(rest.split_whitespace().map(String::from)),
                     "signed" => s.signed = Some(rest.split_whitespace().map(String::from).collect()),

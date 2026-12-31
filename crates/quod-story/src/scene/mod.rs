@@ -12,7 +12,7 @@ use crate::{say, Line, Reading};
 use find::{dims_of, Env, Finder, Got, Topic};
 use quod_num::Rat;
 use std::collections::BTreeMap;
-use table::{names, scenes, Act, Expr, Rule, Scene};
+use table::{names, needs, scenes, Act, Expr, Rule, Scene};
 
 const MOST: usize = 48;
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -184,7 +184,7 @@ impl State {
             let start = self.w.eqs.len();
             // What only a word that is left out here would say
             let mut v = vec![];
-            match a { Act::Set(_, _, _, e) => names(e, &mut v), Act::Same(a, b) | Act::Test(_, a, b) => { names(a, &mut v); names(b, &mut v) } Act::New(_, Some(i)) | Act::Known(_, Some(i)) => v.push(i.clone()), _ => {} }
+            match a { Act::Set(_, _, _, e) => needs(e, &mut v), Act::Same(a, b) | Act::Test(_, a, b) => { needs(a, &mut v); needs(b, &mut v) } Act::New(_, Some(i)) | Act::Known(_, Some(i)) => v.push(i.clone()), _ => {} }
             if v.iter().any(|n| r.slots.contains(n) && !env.iter().any(|x| x.0 == *n)) { continue }
             self.act(s, a, env, from)?;
             let mut v = vec![];
@@ -216,6 +216,7 @@ impl State {
             Act::Moved(n, of) => if self.vals.get(&State::key(n, of, env)?).is_none_or(|v| v.len() < 2) { return Err(Off) },
             Act::Still(n, of) => if self.vals.get(&State::key(n, of, env)?).is_none_or(|v| v.len() != 1) { return Err(Off) },
             Act::Mark(n) => { let n = n.strip_suffix("_too").map_or((n.as_str(), ""), |n| (n, "loose")); self.roles.insert(format!("mark {}", n.0), n.1.into()); }
+            Act::Without(n) => if self.roles.contains_key(&format!("mark {n}")) { return Err(Off) },
             Act::Marked(n) => match self.roles.get_mut(&format!("mark {n}")) { Some(x) => *x = "seen".into(), None => return Err(Off) },
             Act::Aside => { self.roles.insert(format!("aside {}", self.clause), String::new()); for e in &mut self.w.eqs[from..] { e.from = From::Rule } }
             Act::Set(n, of, up, e) => {
@@ -239,6 +240,23 @@ impl State {
             }
             Act::New(n, of) => if self.has(&State::key(n, of, env)?) { return Err(Off) },
             Act::Known(n, of) => if !self.has(&State::key(n, of, env)?) { return Err(Off) },
+            Act::By(own, a) => {
+                let last = "last subject";
+                let who = if a == "last" { self.roles.get(last).cloned() } else { match env.iter().find(|x| x.0 == *a) { Some((_, Got::K(k))) => Some(k.clone()), _ => return Ok(()) } };
+                let holder = self.roles.get("holder").map(|h| h.trim_matches(['[', ']']).to_string());
+                match (&who, &holder) {
+                    (Some(w), Some(h)) => if w != h && (*own || find::person(h) || !book().known_noun(h.rsplit(' ').next().unwrap_or(h))) { return Err(Off) },
+                    (Some(_), None) => if *own { return Err(Off) },
+                    (None, _) => {}
+                }
+                if let Some(w) = who { self.roles.insert(last.into(), w); }
+            }
+            Act::Some(n) | Act::All(n) => {
+                let Some((_, Got::K(k))) = env.iter().find(|x| x.0 == *n) else { return Ok(()) };
+                let good = self.roles.get("good").ok_or(Off)?.trim_matches(['[', ']']);
+                let fits = if matches!(a, Act::Some(_)) { kin(k, good) } else { kin(good, k) };
+                if !fits && !(find::person(good) && find::person(k)) { return Err(Off) }
+            }
             Act::Sex(sex, a) => match env.iter().find(|x| x.0 == *a) { Some((_, Got::K(k))) if find::sex(k) == *sex => {} _ => return Err(Off) },
             Act::Kin(a, b) => { let (a, b) = (State::key("", &Some(a.clone()), env)?, State::key("", &Some(b.clone()), env)?); if !kin(a.trim_matches(['[', ']']), b.trim_matches(['[', ']'])) { return Err(Off) } }
             Act::Differ(a, b) => if State::key("", &Some(a.clone()), env)? == State::key("", &Some(b.clone()), env)? { return Err(Off) },
@@ -264,9 +282,11 @@ fn kin(one: &str, all: &str) -> bool {
     one == all || one.ends_with(&format!(" {all}")) || !all.contains(' ') && book().is_a(one.rsplit(' ').next().unwrap_or(one), all)
 }
 const BETWEEN: [&[&str]; 14] = [&[",", "and", "then"], &["and", "then"], &[",", "and"], &[",", "but"], &[",", "then"], &[","], &["and"], &["but"], &["then"], &[";"], &[",", "so"], &["while"], &[",", "while"], &["so"]];
-struct Told<'a> { scene: &'a Scene, units: &'a [Unit] }
+/// A bare number in a story with one of these can be an amount of money
+const PRICED: &str = "cost costs price prices pay pays paid earn earns worth wage salary rent bill fee entry change tax interest ticket tickets coin coins value cheaper income budget spend spends discount loan pay-rise raise profit loss";
+struct Told<'a> { scene: &'a Scene, units: &'a [Unit], priced: bool }
 impl Told<'_> {
-    fn finder<'b>(&'b self, t: &'b [Token], st: &'b State) -> Finder<'b> { Finder { t, scene: self.scene, topics: &st.topics, units: self.units, left: std::cell::Cell::new(20000) } }
+    fn finder<'b>(&'b self, t: &'b [Token], st: &'b State) -> Finder<'b> { Finder { t, scene: self.scene, topics: &st.topics, units: self.units, priced: self.priced, left: std::cell::Cell::new(200000) } }
     /// One more clause, by every rule that fits
     fn one(&self, t: &[Token], i: usize, st: &State, rules: &[Rule], ask: bool) -> Vec<(usize, State)> {
         let mut out = vec![];
@@ -314,7 +334,7 @@ impl Told<'_> {
                 n => match env.iter().find(|y| y.0 == *n).map(|y| &y.1) {
                     Some(Got::Units(u)) => a.unit = Some(u.iter().find(|u| u.dims == a.val.dims).ok_or(Off)?.clone()),
                     Some(Got::K(k)) => if a.val.dims.is_empty() { a.noun = k.clone() },
-                    None if n.starts_with(|c: char| c.is_uppercase()) => {}
+                    None if n.starts_with(|c: char| c.is_uppercase()) => if a.val.dims.is_empty() { x.roles.insert("mark whole".into(), String::new()); },
                     _ => { if !a.val.dims.is_empty() { return Err(Off) } a.noun = n.replace('_', " ") }
                 },
             }
@@ -411,9 +431,10 @@ fn all(text: &str, free: &dyn Fn(&Scene) -> bool, mut ends: Option<&mut Vec<Stri
     let mut shown = units.clone();
     if let [u] = units.iter().filter(|u| u.dims == dim("len")).collect::<Vec<_>>().as_slice() { shown.extend(book().unit(&format!("square_{}", u.name)).iter().cloned()) }
     let base = World { units: shown, money: units.iter().find(|u| u.dims == dim("money") && u.size >= int(1)).map_or(String::new(), |u| u.name.clone()), ..World::default() };
+    let priced = toks().any(|t| PRICED.split(' ').any(|p| p == t.w));
     for s in scenes() {
         if !free(s) || !s.about.iter().all(|v| v.iter().any(|a| toks().any(|t| t.w == *a))) { continue }
-        let told = Told { scene: s, units: &units };
+        let told = Told { scene: s, units: &units, priced };
         let mut first = State { w: base.clone(), ..State::default() };
         if clocks { first.w.spans.push(Span { noun: String::new(), start: None, end: None, dur: None, sure: false, at: vec![int(0)], plan: false }) }
         let mut now = vec![first];
@@ -428,8 +449,8 @@ fn all(text: &str, free: &dyn Fn(&Scene) -> bool, mut ends: Option<&mut Vec<Stri
     out
 }
 /// `why` the great grammar did not answer: a doubt about the story itself stays, but for the scenes that settle it
-pub fn read(text: &str, why: &str) -> Option<Reading> {
-    let free = |s: &Scene| !crate::limits::doubt(why) || s.settles.iter().any(|x| why.contains(x));
+pub fn read(text: &str, why: &str, unread: bool) -> Option<Reading> {
+    let free = |s: &Scene| (unread || !s.unread) && (!crate::limits::doubt(why) || s.settles.iter().any(|x| why.contains(x)));
     if !scenes().iter().any(free) { return None }
     let all = all(text, &free, None);
     // The one that names the things that were counted comes first

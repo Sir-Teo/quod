@@ -122,11 +122,11 @@ fn whole(text: &str) -> Outcome {
     let o = grammar_reads(text);
     let why = match &o { Outcome::NotRead { why, .. } | Outcome::Open(why, _) => why.as_str(), Outcome::Clash(..) | Outcome::Two(..) => "", _ => return o };
     // Two readings, and the right one is neither of them
-    if let Outcome::Two(a, b) = &o { if let Some(r) = scene::read(text, why) {
+    if let Outcome::Two(a, b) = &o { if let Some(r) = scene::read(text, why, false) {
         let value = |r: &Reading| r.found.as_ref().map(|f| f.values.clone());
         if value(&r) != value(a) && value(&r) != value(b) { return Outcome::Answer(r) }
     } return o }
-    scene::read(text, why).map_or(o, Outcome::Answer)
+    scene::read(text, why, matches!(o, Outcome::NotRead { .. })).map_or(o, Outcome::Answer)
 }
 /// How the rules of `data/scenes` read a story, for whoever works on them
 pub fn scenes(text: &str) -> Vec<String> {

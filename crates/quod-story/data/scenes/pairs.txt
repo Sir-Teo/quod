@@ -1,0 +1,83 @@
+scene two things and how they differ
+about more less together both each heavier lighter taller shorter longer older cheaper dearer other larger smaller fewer half twice double times
+name b = the bigger one
+name c = the smaller one
+name s = both together
+set is = is|are|has|have|weighs|costs|holds|measures|weigh|cost|gets|get|earns|picks|pick|collects|collected|picked|got|scored|scores|reads|read|sold|sells
+set more = more|heavier|longer|taller|larger|bigger|older|higher|dearer|deeper|wider
+set less = less|lighter|shorter|smaller|younger|lower|cheaper|fewer
+set than = ( than ( the|each other (one) / {_:thing} ) )
+set two = [ two|2 / {_:thing} and {_:thing} / both / they / the ( two ) ]
+q: {x:n} => x
+q: {x:mass} => x
+q: {x:len} => x
+q: {x:vol} => x
+q: {x:money?} => x
+q: {x:n} {K:kind} => role good K; x
+of: twice|double => 2
+of: half => 1 / 2
+of: {n:n} times => n
+say <two> ({_:kind}) (together) @is {x:q} (together|in_all|altogether|heavy|long) => new s; s = x
+say one (of_them) @is {x:q} @more <than> => known s; new d; d = x; test s > x; b = (s + x) / 2; c = (s - x) / 2
+say one (of_them) @is {x:q} @less <than> => known s; new d; d = x; test s > x; b = (s + x) / 2; c = (s - x) / 2
+say the smaller|lighter|shorter|cheaper|younger one @is {x:q} @less <than> => known s; new d; d = x; test s > x; b = (s + x) / 2; c = (s - x) / 2
+say one (of_them) @is {k:of} as heavy|long|tall|big|old|much|many|expensive as the other => known s; new d; d = k; test k > 1; c = s / (k + 1); b = s - s / (k + 1)
+say one (of_them) @is {x:q} (long|heavy|tall|high) => known s; new d; new one; one = x
+ask how_much|how_long|how_heavy|how_old|how_big|how_tall|what|how_many ({_:kind}) does|is|do|did|has (the) lighter|shorter|smaller|cheaper|younger (one|{_:kind}) (weigh|cost|hold|measure|have|get) => known d; c
+ask how_much|how_long|how_heavy|how_old|how_big|how_tall|what|how_many ({_:kind}) does|is|do|did|has (the) heavier|longer|bigger|larger|dearer|older|taller (one|{_:kind}) (weigh|cost|hold|measure|have|get) => known d; b
+ask how_much|how_long|how_heavy|how_big|how_tall|what does|is|did (the) other (one|{_:kind}) (weigh|cost|hold|measure|have|get) => known one; test one < s; s - one
+ask how_much|how_long|how_heavy|how_old|how_big|what does|is each|every (one|{_:kind}) (weigh|cost|hold|measure) => new d; new one; assume Both are the same.; s / 2
+read Two boxes weigh 9 kg together. One is 3 kg heavier. How much does the lighter one weigh? => 3 kg
+twin Two boxes weigh 9 kg together. One is 5 kg heavier. How much does the lighter one weigh? => 2 kg
+read Two shirts cost 36 euros. One of them costs 20 euros. How much does the other shirt cost? => 16 euros
+refuse Two boxes weigh 9 kg together. How much does the lighter one weigh? => nothing tells them apart
+
+scene one is compared with the other
+about more less as fewer heavier lighter dearer cheaper longer shorter taller twice double half third
+settles whether that is each or all together is open
+settles each has that or all together is open
+unread
+name a = the amount of *
+set is = is|are|has|have|weighs|costs|holds|measures|weigh|cost|gets|get|earns|picks|pick|collects|collected|picked|got|scored|scores|bakes|baked
+set more = more|heavier|longer|taller|larger|bigger|dearer|deeper|wider
+set less = less|lighter|shorter|smaller|lower|cheaper|fewer
+set adj = heavy|long|tall|high|wide|big|deep|much|expensive|many
+q: {x:n} => x
+q: {x:mass} => x
+q: {x:len} => x
+q: {x:vol} => x
+q: {x:money?} => x
+q: {x:n} {K:kind} => role good K; x
+of: twice|double => 2
+of: half => 1 / 2
+of: {n:n} times => n
+of: {p:part} (of) => p
+bag: {A:thing} => a[A]
+bag: a|an|one|the {A:kind} => a[A]
+bag: {n:n} {A:kind} => n * a[A]
+say (a|every|each|one) {A:kind} @is {x:q} (@adj) => new a[A]; a[A] = x; l := x
+say {A:thing} (@is) {x:q} (@adj) => new a[A]; a[A] = x; l := x
+say {A:thing} (@is) {x:q} @more (than {B:thing}) => new a[A]; differ A B; known l; a[A] = or(a[B], l) + x; l := or(a[B], l) + x
+say {A:thing} (@is) {x:q} @less (than {B:thing}) => new a[A]; differ A B; known l; a[A] = or(a[B], l) - x; l := or(a[B], l) - x
+say {A:thing} (@is) {k:of} (as) @adj as {B:thing} => new a[A]; differ A B; a[A] = k * a[B]; l := k * a[B]
+say {A:thing} (@is) {k:of} (as) @adj => new a[A]; known l; a[A] = k * l; l := k * l
+say {A:thing} @is {k:of} that|this => new a[A]; known l; a[A] = k * l; l := k * l
+say {A:thing} @is as @adj as {n:n} {B:kind} => new a[A]; differ A B; a[A] = n * a[B]; l := n * a[B]
+say {A:thing} @is {x:q} (,) {k:of} what {B:thing} @is => new a[A]; new a[B]; differ A B; a[A] = x; a[B] = x / k
+say {A:thing} @is {x:q} , {k:of} that|this of {B:thing} => new a[A]; new a[B]; differ A B; a[A] = x; a[B] = x / k
+say {A:thing} @is {x:q} , {y:q} @more than {B:thing} => new a[A]; new a[B]; differ A B; a[A] = x; a[B] = x - y
+say {A:thing} @is {x:q} , {y:q} @less than {B:thing} => new a[A]; new a[B]; differ A B; a[A] = x; a[B] = x + y
+set does = does|do|did|is|are|has|have|will
+set verb = weigh|cost|have|get|measure|hold|earn|pick|bake|collect|score
+ask how_much|how_many|what|how_long|how_heavy|how_tall|how_high|how_big ({K:kind}) @does {x:bag} (@verb) (now|together|in_all|altogether) => test count(a) > 1; x as K
+ask how_much|how_many|what ({K:kind}) @does {x:bag} and {y:bag} (@verb) (now|together|in_all|altogether) => test count(a) > 1; x + y as K
+ask how_much|how_many|what ({K:kind}) @does both|they (@verb) (together|in_all|altogether) => test count(a) = 2; assume Asked is both together.; sum(a) as K
+ask how_much|how_many|what ({K:kind}) @does they|both|all (of them) (@verb) together|in_all|altogether => sum(a) as K
+ask how_much|how_many ({K:kind}) @more @does {A:thing} (@verb) than {B:thing} => differ A B; test a[A] > a[B]; a[A] - a[B] as K
+ask how_many times as @adj as {B:thing} @does {A:thing} => differ A B; a[A] / a[B]
+read Eva has 15 nuts, a third of what Ben has. How many nuts does Ben have? => 45
+read Every bag weighs 3 kg. A box weighs as much as 4 bags. How much do 2 boxes weigh? => 24 kg
+twin Every bag weighs 3 kg. A box weighs as much as 5 bags. How much do 2 boxes weigh? => 30 kg
+read A cat weighs 4 kg and a dog 5 kg more. How much do both weigh? => 13 kg
+read Mo has 12 pencils, 5 fewer than Lu. How many do both have? => 29
+refuse A cat weighs 4 kg and a dog weighs 9 kg. How much does a cow weigh? => no cow

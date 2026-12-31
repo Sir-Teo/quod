@@ -1,0 +1,96 @@
+scene some go and some come
+about has have had there are is was were starts start contains holds of from
+unread
+name v = how many there are
+name w = how many went
+name z = how many came
+name b = how many boxes there are
+name s = how many are in each
+set lose = [ ~stick|glue|hand|lose|eat|sell|spend|drink|donate|discard|smoke / ~give|throw|send|post|cut|pour|take away|off|out / ~use|eat|drink up / ~hand|pour|give out / ~take off|out / ~hand in|back / ~give|send|bring back ]
+set win = [ ~buy|get|win|find|receive|collect|catch|hire|borrow|bake|make|earn|pick / ~pick up / ~put|add|pour|take in / ~get back / ~plant ]
+set leave = [ ~leave|die|break|burst|go|crash|depart / ~leave early|home / ~go home|away / ~get off|out / ~fall down|off|out|over / ~fly|run|swim|drive|roll|walk|hop|sail|jump away|off / ~leak|flow|run|drip|spill out / ~move out|away / ~fail|melt / ~drive|walk|run|fly out ]
+set come = [ ~arrive|join / ~get on|in / ~come|fly|drive|walk|run in|back|along / ~move in / ~flow|run|drip in / are born / ~sit down ]
+set gone = sold|eaten|lost|used|stolen|given_away|thrown_away|lent|broken_off|cut|cut_down|drunk|taken_out|taken_off|taken_away|poured_out|removed|spent|rented_out|let_go|sent_away|closed_down|scrapped|felled|burnt|harvested
+set came = bought|added|delivered|returned|born|poured_in|put_in|planted|found|brought_back|made|baked|built|received|put_back|hired
+set ofs = ( of_them|of_these|of_those / of the {K:kind} )
+set more = ( more|other|new|further|extra / of them / of these )
+set where = ( ( in|at|on|to|from|for|with|into|out_of|among|between {_:thing} ) )
+set to = ( to {_:thing} )
+set when = ( on|at|in|during (the) [monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|night|noon|midnight|weekend / first|second|next day|week|month|year|hour|stop / summer|winter|spring|autumn] / then|later|again|first / the next day / after that )
+set who = ( he|she|it|they|i|we|you )
+set add = [ ~plant|add|insert / ~put|pour in|into / ~put|add ]
+set order = ~order
+set each = ( each|in_each / in each )
+set col = red|blue|green|yellow|white|black|brown|small|big|large|old|new|round|orange|pink|grey|good|full
+set own = has|have|had|owns|holds|contains|keeps|carries|carried|got|picked|bought|collected|baked|made|started_with|starts_with|begins_with
+q: {a:n} => a
+q: {a:mass} => a
+q: {a:vol} => a
+q: {a:len} => a
+q: {a:money} => a
+am: {x:q} <more> => x
+am: {x:q} <more> (of) {K:kind} => some K; x
+am: {n:n} <more> {_:kind} of|with {m:n} {K:kind} (each) => some K; n * m
+am: {p:part} (of ( them / it / the {K:kind} )) => all K; p * v
+st: {a:q} => a
+st: {a:q} (of) {K:kind} => role good K; a
+st: {n:n} {B:kind} of|with {m:n} {K:kind} (each) => role good K; role box B; b := n; s := m; n * m
+st: {a:n} @col and {b:n} @col {K:kind} => role good K; a + b
+st: {a:n} {K:kind} in {n:n} {B:kind} => role good K; role box B; b := n; a
+say {A:thing} @own {a:st} (<where>) => new v; role holder A; self A; v = a
+say there are|were|is|was {a:st} (<where>) => new v; v = a
+say in|on|at {_:thing} (there) are|were|is|was {a:st} => new v; v = a
+say in|on|at {_:thing} {a:st} start|sit|stand|live|work|swim|wait|play => new v; v = a
+say {a:st} are|sit|stand|live|work|swim|wait|play|grow|start (sitting|standing|waiting|playing|swimming) (in|on|at {_:thing}) => new v; v = a
+say {_:thing} starts|leaves|departs|sets_off with {a:st} => new v; v = a
+say {a:st} (of water) are|is in {_:thing} => new v; v = a
+say from|of|out_of {a:st} (,) {x:am} [ <leave> / are|were @gone ] => new v; v = a; w = x; v := v - x
+say from|of|out_of {a:st} (,) {_:who} <lose> {x:am} => new v; v = a; w = x; v := v - x
+say <when> {A:thing} (,) (also) <lose> {x:am} <to> (away|out|off|down) <when> => known v; by A; w := or(w, 0 * x) + x; v := v - x
+say <when> (then|also) <lose> {x:am} <to> (away|out|off|down) <when> => known v; by last; w := or(w, 0 * x) + x; v := v - x
+say <when> {A:thing} (,) (also) <win> {x:am} <to> (in|back|up) <when> => known v; self A; z := or(z, 0 * x) + x; v := v + x
+say <when> (then|also) <win> {x:am} <to> (in|back|up) <when> => known v; self last; z := or(z, 0 * x) + x; v := v + x
+say <when> {A:thing} (also) <add> {x:am} <to> (in|to_it|to_them) <when> => known v; by A; z := or(z, 0 * x) + x; v := v + x
+say {A:thing} orders {x:am} => known v; self A; v := v + x; mark ordered
+say orders {x:am} => known v; self last; v := v + x; mark ordered
+say <when> {x:am} (then|also) <leave> (early) <when> => mark went_too; known v; w := or(w, 0 * x) + x; v := v - x
+say <when> {x:am} (then|also) <come> <when> => known v; z := or(z, 0 * x) + x; v := v + x
+say <when> {x:am} are|were|is|was (then|also) @gone <when> => known v; w := or(w, 0 * x) + x; v := v - x
+say <when> {x:am} (then|also) @gone <when> => known w; w := w + x; v := v - x
+say <when> {x:am} are|were|is|was (then|also) @came <when> => known v; z := or(z, 0 * x) + x; v := v + x
+say {A:thing} <lose> {n:n} {B:kind} => role box B; known s; by A; test n < b; v := (b - n) * s
+say {A:thing} <lose> {n:n} {B:kind} => role box B; known b; new s; by A; test n < b; assume Each of them holds as many as every other one.; v := v - n * v / b
+say {n:n} {B:kind} are|were (then|later) @gone => role box B; known s; test n < b; v := (b - n) * s; b := b - n
+say {n:n} {B:kind} are|were (then|later) @gone => role box B; known b; new s; test n < b; assume Each of them holds as many as every other one.; v := v - n * v / b
+say {A:thing} (<add>|puts|adds) {x:n} (more) ({K:kind}) in|into|to each (of_them) ({B:kind}) => by A; role box B; known b; some K; v := v + x * b
+say {n:n} {P:kind} each have|has|own {a:n} {K:kind} => new v; role good K; role crew P; c = n; v = n * a
+say {n:n} {P:kind} have|has|own {a:n} {K:kind} each => new v; role good K; role crew P; c = n; v = n * a
+say {A:thing} has|have {a:n} {K:kind} and {B:thing} (has|have) {q:n} ({K:kind}) => new v; differ A B; role good K; c = 2; v = a + q
+say each (of_them|one|{P:kind}) (then) <lose> {x:n} ({K:kind}) => role crew P; known c; some K; v := v - c * x
+say they (then) <lose> {x:n} ({K:kind}) each => known c; some K; v := v - c * x
+say each (of_them|one|{P:kind}) (then) <win> {x:n} (more) ({K:kind}) => role crew P; known c; some K; v := v + c * x
+say they (then) <win> {x:n} (more) ({K:kind}) each => known c; some K; v := v + c * x
+set left = ( ( still|now|then ) ( left (over)|there|remaining|altogether|in_all|now|today|in_total|together / in the end|bank ) ( now|then|afterwards ) )
+set does = do|does|did|can|will
+ask how_many|how_much|what ( {F:kind} / {U:unit} ) are|is|were|was|remain|remains|stay|stayed|stays <left> <where> => all F; moved v; v as F
+ask how_many|how_much ( {F:kind} / {U:unit} ) are|is|were|was still <where> => all F; moved v; v as F
+ask how_many|how_much ( {F:kind} / {U:unit} ) @does {A:thing} (still) have|has|keep|own|hold|contain|carry <left> <where> => all F; without went; self A; moved v; v as F
+ask how_many|how_much ( {F:kind} / {U:unit} ) @does they have|own <left> => all F; known c; moved v; v as F
+ask how_many|how_much ( {F:kind} / {U:unit} ) has {A:thing} (still) (got) <left> => all F; without went; self A; moved v; v as F
+ask how_many|how_much ( {F:kind} / {U:unit} ) reach|reached|finish|survive|pass (<where>) => all F; moved v; v as F
+ask how_many ( {F:kind} / {U:unit} ) @does {A:thing} have once|when they arrive|come|are_delivered => all F; without went; self A; marked ordered; v as F
+ask how_many ( {F:kind} / {U:unit} ) are|is in|on each|one|every {B:kind} (now) => all F; role box B; moved v; v / b as F
+ask what|which fraction|part (of {_:thing}) is|are left|there => moved v; v / old(v)
+read Mia has 80 stamps. She sells 25 and buys 10. How many stamps does she have now? => 65
+read A shop has 20 kites. It sells 8 kites and orders 15 more. How many kites does it have once they arrive? => 27
+refuse A shop has 20 kites. It sells 8 kites and orders 15 more. How many kites does it have? => whether they came
+read There were 45 guests at the party. 12 left early and 20 more left at midnight. How many guests stayed? => 13
+twin There were 45 guests at the party. 12 left early and 10 more left at midnight. How many guests stayed? => 23
+read Mel has 18 roses in 3 vases. She puts 2 more roses in each vase. How many roses are in each vase now? => 8
+twin Mel has 18 roses in 3 vases. She puts 2 more roses in each vase. How many roses are there now? => 24
+read A train has 8 coaches with 60 seats each. 3 coaches are taken off. How many seats does the train have now? => 300
+read Five friends each have 4 marbles. Each loses 1 marble. How many marbles do they have now? => 15
+read A tank has 60 litres. 15 litres leak out and then 10 litres are poured in. How many litres are in the tank? => 55 litres
+read A pie has 12 slices. Dad eats a quarter, Mum eats 2 slices. How many slices are left? => 7
+read There are 14 red and 9 blue balloons. 5 red balloons burst. How many balloons are left? => 18
+refuse A shop has 20 kites. Ben buys 8 kites. How many kites are there? => the great grammar's to read, or the shop's
