@@ -330,6 +330,8 @@ impl Search<'_> {
     /// The values that `e` takes at the solutions of the list, as guesses.
     fn guesses(&self, n: &mut Norm, e: &Expr, xs: &[Expr]) -> R<Vec<Frac>> {
         let mut out: Vec<Frac> = vec![];
+        // Two numbers that differ in their first digits are not the same; only the others are compared exactly.
+        let mut near: Vec<Option<Val>> = vec![];
         for s in &self.list {
             let family = s.iter().any(|t| t.1.contains(&Expr::sym(MEMBER)));
             for m in 0..if family { 4 } else { 1 } {
@@ -339,8 +341,11 @@ impl Search<'_> {
                 }
                 match n.norm(&v) {
                     Ok(v) => {
-                        if !out.iter().any(|o| n.same(o, &v).unwrap_or(false)) {
+                        let at = n.value(&v, 200);
+                        let apart = |o: &Option<Val>| matches!((o, &at), (Some(a), Some(b)) if a.differs(b));
+                        if !out.iter().zip(&near).any(|(o, a)| !apart(a) && n.same(o, &v).unwrap_or(false)) {
                             out.push(v);
+                            near.push(at);
                         }
                     }
                     Err(Stop::Restart) => return Err(Stop::Restart),

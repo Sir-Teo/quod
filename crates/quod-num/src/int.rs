@@ -562,13 +562,25 @@ impl Int {
         let len = self.bits() / k as usize;
         // The first half of the digits comes from the root of the first half of the number.
         let half = len / 2;
-        let mut x = if half < 32 { Int::ONE.shl(len + 1) } else { (self.shr(half * k as usize).newton(k, quot)? + Int::ONE).shl(half) };
+        let mut x = if half >= 24 {
+            (self.shr(half * k as usize).newton(k, quot)? + Int::ONE).shl(half)
+        } else if self.bits() < 1000 {
+            // Rounded up by more than the error of a machine number with this exponent
+            let r = self.to_f64().powf(1.0 / k as f64);
+            Int::from((r * (1.0 + 1e-13)) as i64 + 1)
+        } else {
+            Int::ONE.shl(len + 1)
+        };
+        // Numbers not below the root stay so, and the first whose power is not too large is the root.
         loop {
             let y = (&x * &Int::from(k - 1) + quot(self, &x, k)?) / Int::from(k);
             if y >= x {
                 return Some(x);
             }
             x = y;
+            if k == 2 && &x * &x <= *self {
+                return Some(x);
+            }
         }
     }
     /// The product, charged to the meter as it goes. `None` when the budget is gone. Use the `try_` functions wherever a
@@ -1240,5 +1252,19 @@ mod tests {
             all = all * Int::from(r.get(n).copied().unwrap_or(1));
         }
         assert_eq!(Int::of_mixed_radix(&[1, 2, 5], &[3, 10, 7]), Int::from(1 + 3 * (2 + 10 * 5)));
+    }
+    #[test]
+    fn roots_are_floors() {
+        let mut seed = 9u64;
+        for i in 0..3000usize {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let (k, words) = ([2, 2, 2, 3, 5, 17][i % 6], i / 6 % 9);
+            let r = (0..words).fold(Int::from(seed >> (i % 60)), |a, j| a.shl(64) + Int::from(seed.rotate_left(7 * j as u32)));
+            for n in [r.clone(), r.pow(k), (&r.pow(k) - &Int::ONE).abs(), r.pow(k) + Int::ONE] {
+                let x = n.root(k);
+                assert!(x.pow(k) <= n && (&x + &Int::ONE).pow(k) > n, "{n:?} {k}");
+                assert_eq!(n.try_root(k), Some(x));
+            }
+        }
     }
 }

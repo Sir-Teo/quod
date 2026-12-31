@@ -700,6 +700,8 @@ fn reduce(x: f64) -> (i64, Iv) {
     let k4 = k.div_floor(&Int::from(4)).1.to_i64().unwrap_or(0);
     (k4, Iv::new(f(r.lo()).next_down().next_down(), f(r.hi()).next_up().next_up()))
 }
+/// 2^-53
+const U: f64 = f64::EPSILON / 2.0;
 fn sincos_pt(x: f64) -> (Iv, Iv) {
     if !x.is_finite() {
         return (Iv { lo: -1.0, hi: 1.0, ok: false }, Iv { lo: -1.0, hi: 1.0, ok: false });
@@ -717,19 +719,26 @@ fn sincos_pt(x: f64) -> (Iv, Iv) {
         // The error bound of the series below would not hold.
         return (Iv::new(-1.0, 1.0), Iv::new(-1.0, 1.0));
     }
-    let z = r.sqr();
-    // sin r = r - r z/6 (1 - z/20 (1 - z/42 ...)), cos r = 1 - z/2 (1 - z/12 (...)). As |r| < 0.8,
-    // the innermost omitted factors lie in [0.99, 1].
-    let mut s = Iv::new(0.99, 1.0);
-    let mut c = Iv::new(0.99, 1.0);
+    // At the machine number m in the middle of r, in machine numbers with a bound for the error; both functions change by no
+    // more than their argument does. With z = m^2, sin m = m - m z/6 (1 - z/20 (1 - z/42 ...)) and
+    // cos m = 1 - z/2 (1 - z/12 (...)). With u = 2^-53 and z <= 0.6401, a factor 1 - z/d t is wrong by at most u/2 from the
+    // subtraction and z/d times (the error of t and 3.5 u), so by less than u, and by less than 4 u the products z/6 t and
+    // z/2 t; what is left out after 9 terms is below 1e-18 |m|. That makes less than u |m| (rounding of the difference)
+    // + 0.11 * 5 u |m| for the sine and 0.5 u + 0.33 * 5 u for the cosine. The bounds are 3 u |m| and 4 u.
+    let m = r.lo + (r.hi - r.lo) * 0.5;
+    let away = (m - r.lo).max(r.hi - m).next_up();
+    let z = m * m;
+    let (mut s, mut c) = (1.0, 1.0);
     for k in (1..=9).rev() {
+        let k2 = (2 * k) as f64;
         if k > 1 {
-            s = Iv::ONE.sub(s.mul(z).div(Iv::from((2 * k * (2 * k + 1)) as f64)));
+            s = 1.0 - z * s / (k2 * (k2 + 1.0));
         }
-        c = Iv::ONE.sub(c.mul(z).div(Iv::from(((2 * k + 1) * (2 * k + 2)) as f64)));
+        c = 1.0 - z * c / ((k2 + 1.0) * (k2 + 2.0));
     }
-    let s = r.sub(r.mul(z).mul(s).div(Iv::from(6.0)));
-    let c = Iv::ONE.sub(z.scale(0.5).mul(c));
+    let around = |v: f64, e: f64| Iv::new(add_dn(v, -(e + away).next_up()), add_up(v, (e + away).next_up()));
+    let s = around(m - m * (z * s / 6.0), m.abs() * (3.0 * U));
+    let c = around(1.0 - 0.5 * z * c, 4.0 * U);
     let cap = |v: Iv| Iv { lo: v.lo.max(-1.0), hi: v.hi.min(1.0), ok: true };
     let (s, c) = (cap(s), cap(c));
     match q.rem_euclid(4) {
@@ -865,4 +874,41 @@ pub fn erfc(x: f64) -> f64 {
 }
 pub fn erf(x: f64) -> f64 {
     if x.is_nan() { x } else { erf_pt(x).mid() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Sine and cosine against balls of 300 bits: inside, and with the error far from the bound that was worked out for it.
+    #[test]
+    fn sine_and_cosine_hold_the_true_values() {
+        let (p, mut seed, mut worst) = (300, 5u64, [0f64; 2]);
+        for i in 0..40_000u32 {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let t = (seed >> 11) as f64 / (1u64 << 53) as f64;
+            let x = match i % 5 {
+                0 => t * 0.8,
+                1 => t * 100.0,
+                2 => (t * 90.0 - 45.0).exp2(),
+                3 => (t * 1000.0).round() * std::f64::consts::FRAC_PI_4,
+                _ => -t * 1.6e6,
+            };
+            if x == 0.0 {
+                continue;
+            }
+            let b = Ball::rat(&Rat::from_f64(x).unwrap(), p);
+            let (s, c) = sincos_pt(x);
+            for (k, (v, b)) in [(s, b.sin()), (c, b.cos())].into_iter().enumerate() {
+                let at = |n: Int| Rat::new(n, Int::ONE.shl(p));
+                let (lo, hi) = (at(b.lo()), at(b.hi()));
+                let (l, h) = (Rat::from_f64(v.lo).unwrap(), Rat::from_f64(v.hi).unwrap());
+                assert!(l <= lo && hi <= h, "{x:e}: {v:?}");
+                // How much of the bound was needed
+                let need = ((&hi - &Rat::from_f64(v.lo + (v.hi - v.lo) / 2.0).unwrap()).abs().to_f64() / ((v.hi - v.lo) / 2.0)).abs();
+                worst[k] = worst[k].max(need);
+                assert!(v.hi - v.lo <= 24.0 * U, "{x:e}: {v:?}");
+            }
+        }
+        assert!(worst.iter().all(|w| *w < 0.9), "{worst:?}");
+    }
 }

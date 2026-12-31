@@ -152,8 +152,18 @@ impl Ball {
         if self.lo().is_neg() {
             return None;
         }
-        let f = |x: Int| x.shl(self.p * (k as usize - 1)).root(k);
-        Some(Ball::bounds(f(self.lo()), f(self.hi()) + Int::ONE, self.p))
+        let up = |x: Int| x.shl(self.p * (k as usize - 1));
+        let (lo, hi) = (up(self.lo()), up(self.hi()));
+        let r = lo.root(k);
+        // The root grows by no more than along its tangent: hi <= r + (hi - r^k)/(k r^(k-1)). For a wide ball this is worse
+        // than the root of the other end.
+        let far = if self.rad.bits() + 8 < self.mid.bits() && self.p < 1 << 14 {
+            let below = r.pow(k - 1);
+            (&hi - &(&below * &r)) / (&below * &Int::from(k)) + &r + Int::ONE
+        } else {
+            hi.root(k) + Int::ONE
+        };
+        Some(Ball::bounds(r, far, self.p))
     }
     pub fn pi(p: usize) -> Ball {
         Ball::constant(p, crate::rball::pi)
