@@ -382,16 +382,16 @@ impl Reader<'_> {
         if let Some(o) = said.own.as_deref().or(said.of.as_ref().and_then(|o| o.own.as_deref())).filter(|o| o.pron.is_empty()).cloned() { if let [h] = self.owner(&o)?[..] { if who != [h] { source = Some(h) } } }
         let there = within && !self.stocks(None, &goods.kind, Some(&goods.v.dims)).is_empty();
         if there && e.stocks.iter().any(|s| s.3 == "fresh") { return no("these were there before, and are not made now") }
-        let name = if who.is_empty() { String::new() } else { format!("{}: ", self.calls(&who)) };
+        let name = if who.is_empty() { c.verb.clone() } else { self.does(&who, &c.verb) };
         self.w.kind = Some(goods.kind.clone());
         let trades = f.event == "buy" || f.event == "sell";
         if (per.is_some() || t.dur.is_some()) && trades { return no("a time has no place here") }
-        goods.v = self.told_var(&format!("{} ({}{})", show(&goods.kind, true), name.replace(": ", ", "), c.verb), &goods.v)?;
+        goods.v = self.told_var(&format!("{} {}", show(&goods.kind, true), self.does(&who, &c.verb)), &goods.v)?;
         let habit = |v: Val, k: &Kind, tags: &[String]| Flow { event: f.event.clone(), verb: c.verb.clone(), who: who.clone(), slots: vec![("goods".into(), v, k.clone())], tags: tags.to_vec(), habit: true, to: vec![], clock: None };
         if let Some(p) = per {
             // So much in every hour
             let r = Val { dims: join(&goods.v.dims, &dim("time"), -1), ..goods.v.times(&p.recip()) };
-            self.w.note(format!("{name}{} {} in {}", c.verb, self.much(&goods.v, &goods.kind), crate::say::amount(&p, &dim("time"), None, "")));
+            self.w.note(format!("{name} {} in {}", self.much(&goods.v, &goods.kind), crate::say::amount(&p, &dim("time"), None, "")));
             self.w.flows.push(habit(r.clone(), &goods.kind, &t.tags));
             self.w.paces.push((who.clone(), p));
             let Some(d) = &t.dur else { return Ok(()) };
@@ -427,7 +427,7 @@ impl Reader<'_> {
         for (a, b, _) in &e.rules {
             let bill = match (amount(a), amount(b)) {
                 (Some(mut x), None) => {
-                    x.v = self.told_var(&format!("the money for {} {}", show(&goods.kind, true), if who.is_empty() { String::new() } else { format!("({})", self.calls(&who)) }), &x.v)?;
+                    x.v = self.told_var(&format!("the money for {} {}", show(&goods.kind, true), if who.is_empty() { String::new() } else { format!("of {}", self.calls(&who)) }), &x.v)?;
                     // "3 mugs for 12 euros" also tells what one costs
                     if !resold && !crate::trade::differ(&said) && (goods.v.p.constant().is_some() || !goods.kind.noun.is_empty()) { let v = self.worth_of(&goods)?; if self.told_price(&goods) { self.w.eqs_known(String::new()) } else { self.w.equal(&v, &x.v, From::Rule); } }
                     x.v
@@ -442,8 +442,8 @@ impl Reader<'_> {
             if let (true, Some(p)) = (f.event == "buy" && !crate::trade::differ(&said), amount(b)) { self.w.singly.push((goods.kind.clone(), p.v)) }
         }
         if let Some(q) = amount("got") { let v = self.told_var(&format!("{} that come for them", show(&q.kind, true)), &q.v)?; slots.push(("got".into(), v, q.kind)) }
-        let cost = slots.iter().find(|s| s.0 == "bill").map_or(String::new(), |s| format!(", for {}", if s.1.p.constant().is_some() { self.number(&s.1) } else { crate::say::worth(&self.w, &s.1.p) }));
-        self.w.note(format!("{name}{} {}{cost}", c.verb, self.much(&goods.v, &goods.kind)));
+        let cost = if let Some(p) = amount("price").filter(|p| p.v.p.constant().is_some()) { format!(", at {} each", self.number(&p.v)) } else { slots.iter().find(|s| s.0 == "bill" && s.1.p.constant().or(self.known(&s.1)).is_some()).map_or(String::new(), |s| format!(", for {}", self.number(&s.1))) };
+        self.w.note(format!("{name} {}{cost}", self.much(&goods.v, &goods.kind)));
         match c.modal.as_str() {
             "" => {}
             "can" if f.event == "make" => {}
@@ -585,7 +585,7 @@ impl Reader<'_> {
         if !trade(self, "sell").is_empty() { return no("whether the money for it goes back was not said") }
         let bought = trade(self, "buy");
         let verb = self.c.verb.clone();
-        let v = self.told_var(&format!("{} ({}, {verb})", show(&goods.kind, true), self.calls(who)), &goods.v)?;
+        let v = self.told_var(&format!("{} {}", show(&goods.kind, true), self.does(who, &verb)), &goods.v)?;
         let mut slots = vec![("goods".to_string(), v.clone(), goods.kind.clone())];
         let mut who = who.to_vec();
         match bought.as_slice() {
@@ -611,7 +611,7 @@ impl Reader<'_> {
                 let mut from: Vec<Vec<usize>> = self.w.flows.iter().filter(|f| !f.habit && f.to == [w] && f.who.len() == 1 && f.slots.iter().any(|s| self.covers(&goods.kind, &s.2))).map(|f| f.who.clone()).collect();
                 from.dedup();
                 let to = match from.as_slice() { [x] if to.is_empty() => x.clone(), [_, _, ..] if to.is_empty() => return open("to whom this was given back was not said"), _ => to.clone() };
-                self.w.note(format!("{}: {verb} {}", self.call(w), self.much(&goods.v, &goods.kind)));
+                self.w.note(format!("{} {}", self.does(&[w], &verb), self.much(&goods.v, &goods.kind)));
                 let others = !self.stocks(None, &goods.kind, Some(&v.dims)).is_empty();
                 match self.stock(Some(w), &goods.kind, &v.dims)? {
                     Some(i) => self.change(i, &v, false, t)?,
@@ -678,6 +678,8 @@ impl Reader<'_> {
         self.equal(&q.v, &v)
     }
     fn happened(&mut self, f: &Frame, who: &[usize], q: &Q, t: &When, per: Option<Rat>, price: Option<Q>, bill: Option<Q>) -> R<()> {
+        // "4 workers use 12 bricks. How many do 8 workers use?": of so many nothing was said
+        if let Some(Np { amt: Amt::Num(x), noun, .. }) = &self.c.subj { if !noun.is_empty() && *x > int(1) && !self.w.eqs.iter().any(|e| e.p.0.get(&vec![]).is_some_and(|c| c.abs() == *x)) && !self.w.eqs.is_empty() { return open(format!("how much that is for {x} {} was not said", crate::refer::many_of(noun))) } }
         let c = self.c;
         let money = q.v.dims == dim("money");
         if !matches!(c.modal.as_str(), "" | "can" | "must" | "will" | "would") || c.not { return no("what is wanted was not understood here") }
@@ -751,6 +753,9 @@ impl Reader<'_> {
         if let [r] = rates.as_slice() {
             let v = match (&t.dur, per) { (Some(d), None) => r.mul(&self.stretch(who, d)?), (None, Some(p)) => r.mul(&self.stretch(who, &Val::of(p, dim("time")))?),
                 // "She worked for 6 hours"
+                // The hours of somebody else are not hers
+                (None, None) if self.w.flows.iter().any(|f| f.event == "note" && !f.tags.is_empty() && !t.tags.is_empty() && !f.tags.iter().any(|x| t.tags.contains(x))) => return open("for this time or place nothing was said"),
+                (None, None) if self.w.flows.iter().any(|f| f.event == "note" && !f.who.is_empty() && !who.is_empty() && f.who.iter().all(|x| !who.contains(x))) => return open("for how long was not said"),
                 (None, None) => { let v: Vec<Val> = self.w.told.iter().filter(|v| v.dims == dim("time")).cloned().collect(); match v.as_slice() { [d] if v.len() == 1 && self.w.duty.is_none() && r.dims == join(&q.v.dims, &d.dims, -1) => r.mul(d), _ => return open("for how long was not said") } }
                 _ => return open("for how long was not said") };
             self.w.note(format!("the question: how much \"{}\" in that time", c.verb));
@@ -849,7 +854,7 @@ impl Reader<'_> {
                 return self.equal(&q.v, &r.val.mul(&n));
             } }
         }
-        let p = match price { Some(p) => p.v, None => { let Some(i) = self.price(&q.kind, &q.v.dims, false)? else { return open(format!("what a {} costs was not said", show(&q.kind, false))) }; self.level(i, false) } };
+        let p = match price { Some(p) => p.v, None => { let Some(i) = self.price(&q.kind, &q.v.dims, false)? else { return open(format!("what {} costs was not said", a(&show(&q.kind, false)))) }; self.level(i, false) } };
         self.w.note(format!("the question: how many {} the money is enough for", show(&q.kind, true)));
         if !q.v.dims.is_empty() { return self.equal(&p.mul(&q.v), &purse) }
         self.w.wholes.push(Whole { q: q.v.p.vars()[0], a: purse.p, b: p.p, up: false });

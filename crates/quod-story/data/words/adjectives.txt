@@ -64,3 +64,5 @@ born | adj | state, birth
 late, early | adj | state
 such | adj | plain
 triangular, circular, oval, curved, irregular | adj | state
+rectangular | adj | plain, state
+spare, plain, typical, ordinary, usual, standard, individual, separate, single-use, reusable, second-class, first-class, printed, handmade, home-made, homemade, organic, local, original, usable, tasty, salted, roasted, grilled, dried, frozen, canned, tinned, sliced, grated, chopped, electric, electronic, digital, cordless, inflatable, folding | adj | plain

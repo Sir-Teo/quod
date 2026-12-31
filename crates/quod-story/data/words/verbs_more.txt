@@ -1,0 +1,50 @@
+# More ways to say the same events: used, broken, gone, made, travelled
+squeeze | verb | use(who=subj, goods=obj) |
+crush | verb | use(who=subj, goods=obj) |
+nibble | verb | use(who=subj, goods=obj) |
+gobble up | verb | use(who=subj, goods=obj) |
+devour | verb | use(who=subj, goods=obj) |
+munch | verb | use(who=subj, goods=obj) |
+sip | verb | use(who=subj, goods=obj) |
+finish off | verb | use(who=subj, goods=obj) |
+post | verb | lose(who=subj, goods=obj) |
+mail | verb | lose(who=subj, goods=obj) |
+discard | verb | lose(who=subj, goods=obj) |
+misplace | verb | lose(who=subj, goods=obj) |
+bin | verb | lose(who=subj, goods=obj) | binned
+throw out | verb | lose(who=subj, goods=obj) | threw thrown
+get rid of | verb | lose(who=subj, goods=obj) | got
+sell off | verb | lose(who=subj, goods=obj) | sold
+win back | verb | gain(who=subj, goods=obj) | won
+acquire | verb | gain(who=subj, goods=obj) |
+adopt | verb | gain(who=subj, goods=obj) |
+grab | verb | gain(who=subj, goods=obj) | grabbed
+snatch | verb | take(who=subj, goods=obj, from=from) |
+confiscate | verb | take(who=subj, goods=obj, from=from) |
+chip | verb | leave(goods=subj) | chipped
+go bad | verb | leave(goods=subj) | went gone
+go off | verb | leave(goods=subj) | went gone
+rot | verb | leave(goods=subj) | rotted
+shatter | verb | leave(goods=subj) |
+wilt | verb | leave(goods=subj) |
+gallop away | verb | leave(goods=subj, from=from) |
+scamper away | verb | leave(goods=subj, from=from) |
+scurry away | verb | leave(goods=subj, from=from) |
+slip away | verb | leave(goods=subj, from=from) | slipped
+wander off | verb | leave(goods=subj, from=from) |
+gallop off | verb | leave(goods=subj, from=from) |
+drop out | verb | leave(goods=subj, from=of) |
+retire | verb | leave(goods=subj, from=from) |
+resign | verb | leave(goods=subj, from=from) |
+skate | verb | go(who=subj, way=obj) |
+row | verb | go(who=subj, way=obj) |
+paddle | verb | go(who=subj, way=obj) |
+march | verb | go(who=subj, way=obj) |
+gallop | verb | go(who=subj, way=obj) |
+stroll | verb | go(who=subj, way=obj) |
+ski | verb | go(who=subj, way=obj) | skied
+roll | verb | go(who=subj, way=obj) |
+do | verb | go(who=subj, way=obj) | did done
+run | verb | do(who=subj, goods=obj) | ran run
+swim | verb | do(who=subj, goods=obj) | swam swum
+cycle | verb | do(who=subj, goods=obj) |

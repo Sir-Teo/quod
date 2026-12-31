@@ -1,0 +1,15 @@
+# Words of prices that rise and fall. shift: a noun that is asked as a share of what was there before
+rent, fare, fee | noun | bare
+salary/salaries, wage, pension, allowance, insurance, electricity bill, gas bill, water bill, phone bill, subscription, bus fare, train fare, entrance fee, membership fee | noun | price
+increase, rise, raise, decrease, drop, fall, reduction, pay rise | noun | shift
+sales tax, value added tax, vat | noun | extra, bare
+markdown, price cut, rebate | noun | cut
+original, old, normal, regular, former, previous, initial, full, final, total, current | adj | plain
+mark down | verb | change(what=obj, by=by, to=to, up=0) |
+discount | verb | change(what=obj, by=by, to=to, up=0) |
+mark up | verb | change(what=obj, by=by, to=to, up=1) |
+# The shoes cost 60 euros: the pair of them
+shoe, boot, sock, glove, trainer, sneaker, sandal, slipper, skate, ski, mitten, earring | noun | pairs
+# "a deposit of 20 dollars" is 20 dollars
+deposit, gift, present, tip, bonus, prize, fine, grant, scholarship, cheque, loan, debt, share, inheritance, win, taxi fare, savings | noun | paid
+bill, taxi, bus | noun | thing

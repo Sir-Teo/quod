@@ -1,0 +1,36 @@
+# Work that several people or machines can share
+finish, plough, plaster, pave, rake, clear, mow, unload, weed, repair, harvest, dig | verb | note(who=subj) |
+alone | adv | mid, solo
+on their own, on his own, on her own, by himself, by herself | adv | solo
+larger, smaller, bigger | adj | state
+working at the same speed, working at the same pace, if they all work at the same speed, at the same speed, at the same pace, at the same rate, equally fast | adv | even
+hose, pump, tap, pipe, machine, printer, digger, tractor, tub, trench, roof, pool, paddling pool, snow, order | noun | thing
+worker, builder, painter, roofer, gardener, helper, electrician, plumber | noun | is person
+# What is done to a number that is looked for
+add up to | verb | note(who=subj) | adds~up~to added~up~to adding~up~to
+think of | verb | note(who=subj) |
+double | verb | note(who=subj) | doubled
+triple | verb | note(who=subj) | tripled
+halve | verb | note(who=subj) | halved
+add | verb | note(who=subj) |
+subtract | verb | note(who=subj) |
+multiply | verb | note(who=subj) |
+divide | verb | note(who=subj) | divided
+consecutive, middle | adj | state
+number, sum, difference, result, answer | noun | thing
+# How many legs or wheels one has
+chicken, hen, duck, goose, bird, ostrich, turkey, rooster | noun | legs=2
+cow, goat, rabbit, pig, sheep, horse, dog, cat, donkey, pony | noun | legs=4
+spider | noun | legs=8
+car | noun | wheels=4
+bicycle, bike, motorbike, motorcycle, scooter | noun | wheels=2
+tricycle | noun | wheels=3
+vehicle, creature, head, leg, wheel | noun | thing
+# Marks in school, and forms
+mark, test mark, school mark | noun | thing
+fish tank, aquarium, tank, box, crate, sandbox, sandpit, pool, room, trunk | noun | box
+triangle, square, angle, perimeter, fencing, hedge | noun | thing
+identical, same, equal | adj | state
+pancake, waffle, cup, spoon, tablespoon, teaspoon | noun | thing
+shift | noun | thing
+flatmate, roommate, nurse, housemate | noun | is person

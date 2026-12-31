@@ -30,7 +30,9 @@ pub fn number(r: &Rat) -> String {
 }
 fn with(r: &Rat, u: &Unit) -> String {
     let n = r / &u.size;
-    format!("{} {}", number(&n), if n.is_one() { &u.name } else { &u.many })
+    let s = number(&n);
+    let s = if u.dims == dim("money") && s.split_once('.').is_some_and(|x| x.1.len() == 1) { format!("{s}0") } else { s };
+    format!("{s} {}", if n.is_one() { &u.name } else { &u.many })
 }
 fn unit(w: &str) -> &'static Unit {
     &book().unit(w)[0]

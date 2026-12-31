@@ -201,6 +201,8 @@ pub fn judge(world: &World) -> Verdict {
             if !w.asks.iter().any(|a| a.noun == k.noun) && !w.lines.iter().any(|l| matches!(&l.key, Key::Price { kind, .. } if kind.noun == k.noun)) && !w.flows.iter().any(|f| f.slots.iter().any(|s| s.2.noun == k.noun)) { return Verdict::Open(format!("what the {} takes off was not said", crate::refer::show(k, false))) }
         }
     }
+    if w.kept.as_ref().is_some_and(|k| !k.2) { return Verdict::Open("what becomes of those that are not kept was not said".into()) }
+    if w.net && w.extra.is_empty() && w.asks.iter().any(|a| a.val.dims == dim("money")) { return Verdict::Open("how much the tax is was not said".into()) }
     let polys: Vec<Poly> = w.eqs.iter().map(|e| e.p.clone()).collect();
     if polys.len() > crate::solve::MOST { return Verdict::Open("this story is too long".into()) }
     let s = match solve(&polys, &w.wholes) {
@@ -252,6 +254,7 @@ pub fn judge(world: &World) -> Verdict {
     let mut in_use: Vec<usize> = w.eqs.iter().enumerate().filter(|(i, _)| used >> i & 1 == 1).flat_map(|(_, e)| e.p.vars()).collect();
     in_use.sort_unstable();
     in_use.dedup();
+    if w.supposed.is_some_and(|(a, b)| (a..b).all(|i| used >> i & 1 == 0)) { return Verdict::Open("what the part with \"if\" changes was not said".into()) }
     let mut places_used: Vec<_> = in_use.iter().flat_map(|v| places(&w, *v)).collect();
     for f in w.flows.iter().filter(|f| f.slots.iter().any(|s| s.1.p.vars().iter().any(|v| in_use.contains(v)))) { places_used.extend(f.slots.iter().map(|s| (s.2.clone(), f.who.clone(), f.verb.clone()))) }
     // Told later than this, or the same amount once more
@@ -268,7 +271,9 @@ pub fn judge(world: &World) -> Verdict {
                 let n = say::steps(&w, 1 << i).join("");
                 if n.is_empty() || n.contains(ASKED) { continue }
                 if stray(&w, &e.p, &places_used, &in_use, after(i)) && !again(&e.p) && !pair(e) { return Verdict::Open(format!("this was told and has no part in the answer: {n}")) }
-                found.loose.push(n)
+                // How many were bought is told by the way when they were paid for together
+                let paid = |f: &Flow| f.slots.iter().any(|s| s.0 == "goods" && s.1.p.vars().iter().any(|v| e.p.vars().contains(v))) && f.slots.iter().any(|s| s.0 == "bill" && s.1.p.vars().iter().any(|v| in_use.contains(v)));
+                if !w.flows.iter().any(paid) { found.loose.push(n) }
             }
             _ => {}
         }

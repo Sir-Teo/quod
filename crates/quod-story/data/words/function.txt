@@ -34,7 +34,7 @@ mr, mrs, ms, miss, dr, aunt, uncle, team, class, shop, farmer, grandpa, grandma,
 # verbs that people use for the same thing
 stop, rest, pause, halt, stand still, take a break, break down, sleep, have a break | halt | yes
 # work that is done sooner when more people do it
-work | together | paint, build, dig, clean, mow, wash, repair, pack, fold, sew, plant, harvest, pick, load, unload, clear, clear out, tidy, iron, wrap, assemble, peel, fill, empty, drain, sort, stack, polish, decorate, put up, set up, prepare, water, shovel, sweep, rake, plaster, tile, renovate, deliver, count, type, copy, check, print, produce, make, weed, saw, cut, pump, pump out, wallpaper, correct, mark, translate, cover, serve, feed, sign, solve, answer
+work | together | finish, weed, rake, pave, plaster, plough, renovate, paint, build, dig, clean, mow, wash, repair, pack, fold, sew, plant, harvest, pick, load, unload, clear, clear out, tidy, iron, wrap, assemble, peel, fill, empty, drain, sort, stack, polish, decorate, put up, set up, prepare, water, shovel, sweep, rake, plaster, tile, renovate, deliver, count, type, copy, check, print, produce, make, weed, saw, cut, pump, pump out, wallpaper, correct, mark, translate, cover, serve, feed, sign, solve, answer
 give | alike | give away
 eat | alike | eat up
 use | alike | use up
@@ -48,3 +48,6 @@ in the evening, at night, this evening, that evening, at the end of the day, by 
 still | adv | mid, now
 to do something | adv | mid, says nothing about numbers
 since, since then | adv | mid, says nothing about numbers
+overnight, during the evening, in the course of the day, later that day, later that evening, earlier today, earlier | adv | when
+on the walk, on his walk, on her walk, on our walk, at the match, at the party, on the way there, on the way back | adv | when
+hopefully, luckily, unfortunately, sadly, however, though, anyway, in reality, really, normally, usually, by the way, for sure, all by herself, all by himself, for fun, right away, on purpose, by accident, by mistake | adv | mid, says nothing about numbers

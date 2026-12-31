@@ -5,7 +5,12 @@ use quod_story::{read, Outcome};
 #[test]
 fn stories() {
     let (mut told, mut open, mut bad) = (0, 0, vec![]);
-    for l in include_str!("stories.tsv").lines().filter(|l| !l.starts_with('#')) {
+    // One file for every topic, so that several people can add to them at once
+    let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let mut files: Vec<_> = std::fs::read_dir(here.join("stories")).unwrap().map(|f| f.unwrap().path()).collect();
+    files.sort();
+    let all: Vec<String> = files.iter().map(|f| std::fs::read_to_string(f).unwrap()).chain([include_str!("stories.tsv").into()]).collect();
+    for l in all.iter().flat_map(|t| t.lines()).filter(|l| !l.starts_with('#')) {
         let (story, want) = l.split_once('\t').unwrap();
         let got = match read(story) { Outcome::Answer(r) => Some(r.found.as_ref().unwrap().text.join(" and ")), _ => None };
         if want == "refuse" { open += 1 } else { told += 1 }

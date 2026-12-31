@@ -1,7 +1,7 @@
 //! Turns of speech that lean on what the story told before: "all but 9 of them", "in euros?", "the two together". Each is said
 //! again in words the grammar knows; where the story leaves room for something else the sentence stays as it is, and is refused.
 use crate::lex::{int, Kind, Token};
-use crate::words::{dim, Book, Form};
+use crate::words::{Book, Form};
 use quod_num::Rat;
 
 fn word(w: &str) -> Token { Token { w: w.to_lowercase(), raw: w.into(), k: Kind::Word, cap: false, first: false } }
@@ -92,23 +92,6 @@ impl Story<'_> {
         self.t.truncate(g + 1);
         self.t.extend(thing.iter().cloned().chain([word("to"), a, word("and")]).chain(thing.iter().cloned()).chain([word("to"), b]));
     }
-    /// "2 birds fly from the roof to the tree": they leave the one and come to the other
-    fn moves(&mut self) {
-        let n = self.t.len();
-        if n != 9 || self.num(0).is_none() || !self.is(3, "from") || !self.is(4, "the") || !self.is(6, "to") || !self.is(7, "the") || self.many(&self.t[1]).is_none() { return }
-        let past = self.is(2, "flew moved jumped hopped walked ran swam went climbed");
-        if !past && !self.is(2, "fly move jump hop walk run swim go climb") { return }
-        // Both places have to be there already
-        let there = |t: &Token| self.before.iter().any(|s| s.windows(3).any(|x| ["in", "on", "at", "under"].contains(&x[0].w.as_str()) && x[2].w == t.w));
-        if self.t[5].w == self.t[8].w || !there(&self.t[5]) || !there(&self.t[8]) { return }
-        let who = self.t[..2].to_vec();
-        let (a, b) = (self.t[5].clone(), self.t[8].clone());
-        let mut v = who.clone();
-        v.extend([word(if past { "left" } else { "leave" }), word("the"), a, word("and")]);
-        v.extend(who);
-        v.extend([word(if past { "came" } else { "come" }), word("to"), word("the"), b]);
-        self.t = v;
-    }
     /// "Sugar costs $0.90 per pack": a pack of sugar costs that
     fn per_pack(&mut self) {
         let mut i = 0;
@@ -126,17 +109,6 @@ impl Story<'_> {
             i += 1;
         }
         if let Some(t) = self.t.first_mut() { t.first = true }
-    }
-    /// "How much does he pay, in euros?" where nothing but euros was told
-    fn in_unit(&mut self) {
-        let n = self.t.len();
-        if n < 5 || !self.is(n - 2, "in") { return }
-        let all: Vec<&Token> = self.before.iter().flatten().chain(&self.t[..n - 2]).collect();
-        let told: Vec<_> = all.iter().enumerate().filter(|(i, t)| *i > 0 && t.k == Kind::Word && all[i - 1].num().is_some()).flat_map(|(_, t)| self.b.unit(&t.w)).collect();
-        let same = |u: &crate::words::Unit| { let mut v = told.iter().filter(|x| x.dims == u.dims).peekable(); v.peek().is_some() && v.all(|x| x.name == u.name) };
-        if !self.b.unit(self.w(n - 1)).iter().any(|u| u.dims != dim("time") && same(u)) { return }
-        let cut = if self.is(n - 3, ",") { n - 3 } else { n - 2 };
-        self.t.truncate(cut);
     }
     /// "How much does each one pay": each of them. "How many more did he sell this week": than last week, which was told
     fn short(&mut self) {
@@ -168,7 +140,6 @@ impl Story<'_> {
         let two = |s: &Self, all: &str, i: usize| s.is(i, "same") && s.is(i + 1, all);
         if self.asks && (self.is(0, "when") || self.is(0, "after") && self.is(1, "how")) && (0..n).any(|i| two(self, "amount number height length age", i)) { self.why = Some("when two amounts become the same is more than this reader understands".into()) }
         // "20 animals with 56 legs"
-        if !self.asks && (0..n).any(|i| self.num(i).is_some() && self.is(i + 2, "with and") && self.num(i + 3).is_some() && self.is(i + 4, "legs wheels feet heads")) && self.t.iter().any(|t| t.w == "and") { self.why = Some("how the legs or wheels are shared among them is more than this reader understands".into()) }
     }
     /// "How many weeks must she save to buy it", "until she can buy the bike": how many weeks does she need
     fn saving(&mut self) {
@@ -254,6 +225,6 @@ impl Story<'_> {
 }
 pub fn retell(t: Vec<Token>, asks: bool, before: &[Vec<Token>], b: &Book) -> (Vec<Token>, Vec<String>, Option<String>) {
     let mut s = Story { t, asks, before, b, notes: vec![], why: None };
-    if s.asks { s.in_unit(); s.sale_price(); s.short(); s.the_two(); s.left_to(); s.month(); s.saving(); s.beyond() } else { s.all_but(); s.given(); s.to_each(); s.moves(); s.per_pack(); s.paid(); s.in_all(); s.beyond() }
+    if s.asks { s.sale_price(); s.short(); s.the_two(); s.left_to(); s.month(); s.saving(); s.beyond() } else { s.all_but(); s.given(); s.to_each(); s.per_pack(); s.paid(); s.in_all(); s.beyond() }
     (s.t, s.notes, s.why)
 }

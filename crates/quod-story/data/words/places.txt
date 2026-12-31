@@ -1,0 +1,18 @@
+# Things and animals that go from one place to another; both places have to be said
+move | verb | shift(who=subj, goods=obj, from!=from, to!=to/into/onto) |
+shift | verb | shift(who=subj, goods=obj, from!=from, to!=to/into/onto) |
+transfer | verb | shift(who=subj, goods=obj, from!=from, to!=to/into/onto) |
+carry | verb | shift(who=subj, goods=obj, from!=from, to!=to/into/onto) |
+take | verb | shift(who=subj, goods=obj, from!=from, to!=to/into/onto) | took taken
+bring | verb | shift(who=subj, goods=obj, from!=from, to!=to/into/onto) | brought
+put | verb | shift(who=subj, goods=obj, from!=from, to!=to/into/onto) | put
+pour | verb | shift(who=subj, goods=obj, from!=from, to!=to/into) |
+fly | verb | shift(goods=subj, from!=from, to!=to/onto/into) | flew flown
+move | verb | shift(goods=subj, from!=from, to!=to/onto/into) |
+jump | verb | shift(goods=subj, from!=from, to!=to/onto/into) |
+hop | verb | shift(goods=subj, from!=from, to!=to/onto/into) | hopped
+walk | verb | shift(goods=subj, from!=from, to!=to/onto/into) |
+run | verb | shift(goods=subj, from!=from, to!=to/onto/into) | ran run
+swim | verb | shift(goods=subj, from!=from, to!=to/into) | swam swum
+climb | verb | shift(goods=subj, from!=from, to!=to/onto/into) |
+go | verb | shift(goods=subj, from!=from, to!=to/into) | went gone
