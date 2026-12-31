@@ -21,6 +21,7 @@ pub const FORMATS: &[(&str, &[&str], bool, bool)] = &[
     ("Markdown", &["markdown", "md", "markdown table"], false, true),
     ("HTML", &["html", "html table"], false, true),
     ("LaTeX", &["latex", "tex", "latex table"], false, true),
+    ("MathML", &["mathml"], false, true),
     ("SVG", &["svg"], false, true),
     ("XLSX", &["xlsx", "excel", "excel file", "spreadsheet"], true, true),
     ("ZIP", &["zip"], true, true),
@@ -79,6 +80,31 @@ pub fn import_string(cx: &mut Cx, a: &[Expr]) -> R {
     }
     read(cx, f, &part, t)
 }
+pub fn is_separator(e: &Expr) -> bool {
+    let name = |e: &Expr| e.is_sym("FieldSeparators") || e.as_str() == Some("FieldSeparators");
+    e.args_of("Rule").is_some_and(|r| name(&r[0]) && r[1].as_str().is_some_and(|s| s.len() == 1 && s.is_ascii() && !matches!(s, "\"" | "\n" | "\r")))
+}
+/// `ImportString[text, "CSV", "FieldSeparators" -> ";"]`
+pub fn import_separated(cx: &mut Cx, a: &[Expr]) -> R {
+    let (f, part) = wanted(cx, &a[1])?;
+    if !matches!(f, "CSV" | "TSV" | "") || !matches!(&part[..], "" | "Data") {
+        return cx.refuse(No::Input, "A sign between values belongs to CSV and TSV, which are rows of values");
+    }
+    let t = a[0].as_str().unwrap_or("");
+    let sign = a[2].args()[1].as_str().and_then(|s| s.chars().next()).unwrap_or(',');
+    separated(cx, t, sign as u8)
+}
+fn separated(cx: &mut Cx, t: &str, sep: u8) -> R {
+    let cells = t.bytes().filter(|b| matches!(b, b'\n' | b'\t' | b',' | b' ') || *b == sep).count() as u64;
+    cx.spend(20 * t.len() as u64 + 100 * cells)?;
+    cx.rests_on(Basis::Machine);
+    let _room = cx.room(80 * cells)?;
+    match csv::at(t, sep) { Ok(v) => listed(cx, v), Err(m) => cx.refuse(No::Input, m) }
+}
+fn listed(cx: &mut Cx, v: Vec<csv::Row>) -> R {
+    let _room = cx.room(80 * v.iter().map(|r| r.len() as u64).sum::<u64>())?;
+    Ok(Out::Done(Expr::list(v.iter().map(|r| Expr::list(r.iter().map(|c| value(c)).collect())).collect())))
+}
 fn read(cx: &mut Cx, f: &str, part: &str, t: &str) -> R {
     if !matches!(part, "" | "Data" | "Tabular") {
         return cx.refuse(No::Unsupported, say!("There is no part {part} of {f} here. There are Data and Tabular", part, f));
@@ -86,23 +112,20 @@ fn read(cx: &mut Cx, f: &str, part: &str, t: &str) -> R {
     if part == "Tabular" {
         return Ok(Out::Eval(Expr::call("SemanticImportString", vec![Expr::str(t)])));
     }
-    cx.spend(20 * t.len() as u64)?;
+    cx.spend(t.len() as u64)?;
     cx.rests_on(if matches!(f, "Text" | "Lines") { Basis::Exact } else { Basis::Machine });
-    let rows = |cx: &mut Cx, sep: Between| -> R {
-        let cells = t.bytes().filter(|b| matches!(b, b'\n' | b'\t' | b',' | b' ')).count() as u64;
-        cx.spend(100 * cells)?;
-        let _room = cx.room(80 * cells)?;
-        match csv::rows(t, sep) { Ok(v) => Ok(Out::Done(Expr::list(v.iter().map(|r| Expr::list(r.iter().map(|c| value(c)).collect())).collect()))), Err(m) => cx.refuse(No::Input, m) }
-    };
     match f {
         "CSV" => {
             if let Some(other) = sheet::looks_table(t).filter(|s| matches!(s, Between::Sign(c) if *c != ',')) {
                 cx.note(say!("The values of this text seem to stand between {other}, and CSV is read at commas. The format \"Tabular\" finds the sign by itself", other = other.name()));
             }
-            rows(cx, Between::Sign(','))
+            separated(cx, t, b',')
         }
-        "TSV" => rows(cx, Between::Sign('\t')),
-        "Table" => rows(cx, Between::Any),
+        "TSV" => separated(cx, t, b'\t'),
+        "Table" => {
+            cx.spend(40 * t.len() as u64)?;
+            match csv::rows(t, Between::Any) { Ok(v) => listed(cx, v), Err(m) => cx.refuse(No::Input, m) }
+        }
         "JSON" | "RawJSON" => { let j = json::read(cx, t)?; Ok(Out::Done(json::expr(&j, f == "RawJSON"))) }
         "JSONLines" => {
             let v = t.lines().filter(|l| !l.trim().is_empty()).map(|l| json::read(cx, l).map(|j| json::expr(&j, false))).collect::<R<Vec<_>>>()?;
@@ -281,6 +304,11 @@ pub fn export_string(cx: &mut Cx, a: &[Expr]) -> R {
             cx.spend(100 * e.size())?;
             quod_expr::to_tex(e)
         }
+        "MathML" if Table::of(e).is_none() && !matches!(e.head_name(), Some("Association" | "Drawing")) => {
+            cx.spend(100 * e.size())?;
+            quod_expr::to_mathml(e)
+        }
+        "MathML" => return cx.refuse(No::Input, "MathML is for formulas. HTML can hold a table"),
         "LaTeX" => {
             let (v, named) = texts(cx, e, false)?;
             let n = v.iter().map(Vec::len).max().unwrap_or(0);

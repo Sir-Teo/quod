@@ -19,12 +19,15 @@ impl Between {
 }
 /// The rows of a text; an empty line is a row without values.
 pub fn rows(text: &str, sep: Between) -> Result<Vec<Row<'_>>, Say> {
-    let sep = match sep {
-        Between::Sign('|') => return Ok(text.lines().filter(|l| !is_rule(l)).map(barred).collect()),
-        Between::Spaces => return Ok(text.lines().map(|l| spaced(l).into_iter().map(Cow::Borrowed).collect()).collect()),
-        Between::Any => return Ok(text.lines().map(|l| l.split_whitespace().map(Cow::Borrowed).collect()).collect()),
-        Between::Sign(c) => c as u8,
-    };
+    match sep {
+        Between::Sign('|') => Ok(text.lines().filter(|l| !is_rule(l)).map(barred).collect()),
+        Between::Spaces => Ok(text.lines().map(|l| spaced(l).into_iter().map(Cow::Borrowed).collect()).collect()),
+        Between::Any => Ok(text.lines().map(|l| l.split_whitespace().map(Cow::Borrowed).collect()).collect()),
+        Between::Sign(c) => at(text, c as u8),
+    }
+}
+/// The rows of a text with this sign between the values, also where the sign is an upright line.
+pub fn at(text: &str, sep: u8) -> Result<Vec<Row<'_>>, Say> {
     let b = text.as_bytes();
     let (mut out, mut row, mut i, mut line) = (vec![], vec![], 0, 1);
     while i < b.len() {

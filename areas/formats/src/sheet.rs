@@ -42,6 +42,11 @@ pub fn looks_table(t: &str) -> Option<Between> {
 }
 /// The call that a pasted text stands for: a table, JSON, or a question with a table under or above it.
 pub fn pasted(t: &str) -> Option<Expr> {
+    // A call whose text goes over several lines, as in `StringLength["a,b <new line> 1,2"]`, is no table
+    let call = t.trim();
+    if call.len() < 1 << 20 && call.ends_with(']') && call.starts_with(|c: char| c.is_ascii_uppercase()) && call.split(|c: char| !c.is_ascii_alphanumeric()).next().is_some_and(|n| call[n.len()..].starts_with('[')) && quod_expr::parse(call).is_ok() {
+        return None;
+    }
     let table = |t: &str| looks_json(t) || looks_table(t).is_some();
     let read = |t: &str| {
         // JSON that is no table stays what it is
