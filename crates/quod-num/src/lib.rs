@@ -12,6 +12,7 @@
 mod ball;
 mod cball;
 mod cfloat;
+mod counting;
 mod div;
 mod euclid;
 mod int;

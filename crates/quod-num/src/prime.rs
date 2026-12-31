@@ -6,6 +6,7 @@
 //! Factoring runs trial division, perfect powers, Fermat's method, Pollard's rho (Brent),
 //! Pollard's p - 1 and the elliptic curve method under a work budget, and says when a
 //! composite part could not be split.
+pub use crate::counting::{nth_prime, prime_count, primes_between};
 use crate::{work, Int};
 use std::cell::RefCell;
 
@@ -561,7 +562,7 @@ fn with_sieve<T>(m: u64, f: impl FnOnce(&dyn Fn(u64) -> bool) -> T) -> T {
         f(&|x: u64| x == 2 || (x & 1 == 1 && bits[(x / 128) as usize] >> (x / 2 % 64) & 1 == 1))
     })
 }
-fn primes_upto(m: u64) -> Vec<u64> {
+pub(crate) fn primes_upto(m: u64) -> Vec<u64> {
     with_sieve(m + 1, |is| (2..=m).filter(|&x| is(x)).collect())
 }
 /// Pollard's p - 1 with a simple second stage.

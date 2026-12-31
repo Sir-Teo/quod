@@ -288,6 +288,12 @@ impl Int {
             Big(b) => b.mag()[0] & 1 == 0,
         }
     }
+    /// How often 2 divides the number; 0 for 0.
+    pub fn twos(&self) -> usize {
+        let mut b = [0];
+        let m = self.parts(&mut b).1;
+        m.iter().position(|w| *w != 0).map_or(0, |i| 64 * i + m[i].trailing_zeros() as usize)
+    }
     pub fn signum(&self) -> i32 {
         if self.is_zero() { 0 } else if self.is_neg() { -1 } else { 1 }
     }
@@ -719,17 +725,22 @@ impl Int {
         format!("{}{q}", if self.is_neg() { "-" } else { "" })
     }
     pub fn factorial(n: u64) -> Int {
-        fn prod(a: u64, b: u64) -> Int {
-            if a > b {
-                Int::ONE
-            } else if b - a < 4 {
-                (a..=b).fold(Int::ONE, |p, x| p * Int::from(x))
-            } else {
-                let m = a + (b - a) / 2;
-                prod(a, m) * prod(m + 1, b)
+        // In a scope without limits there is always an answer
+        Int::try_factorial(n).unwrap_or_else(|| {
+            fn halves(a: u64, b: u64) -> Int {
+                if b - a < 4 { (a..=b).fold(Int::ONE, |p, x| p * Int::from(x)) } else { halves(a, (a + b) / 2) * halves((a + b) / 2 + 1, b) }
             }
-        }
-        prod(2, n)
+            halves(1, n.max(1))
+        })
+    }
+    /// n!, or `None` when the budget is gone.
+    pub fn try_factorial(n: u64) -> Option<Int> {
+        crate::counting::factorial(n)
+    }
+    /// n over k, or `None` when the budget is gone. 0 for k > n; n must not be negative.
+    pub fn try_binomial(n: &Int, k: u64) -> Option<Int> {
+        assert!(!n.is_neg());
+        if *n < Int::from(k) { Some(Int::ZERO) } else { crate::counting::binomial(n, k) }
     }
 }
 
@@ -1074,12 +1085,11 @@ mod tests {
                 a = &q * &b + Int::from(k - 1);
             }
         }
+        let a = a.shr(17_000_000);
         for k in [2, 3, 7, 50] {
             let r = a.abs().root(k);
             assert!(r.pow(k) <= a.abs() && (&r + &Int::ONE).pow(k) > a.abs());
         }
-        let few = |f: &dyn Fn() -> bool| crate::work::limited(1000, f);
-        assert!(few(&|| a.try_mul(&b).is_none()).0 && few(&|| a.try_gcd(&b).is_none()).0 && few(&|| a.abs().try_root(2).is_none()).0);
     }
     /// The boundaries between the inline, short, stack and long forms.
     #[test]

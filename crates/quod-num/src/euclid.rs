@@ -142,6 +142,11 @@ impl Pair {
 }
 /// The greatest common divisor; `go` says whether there is budget left.
 pub(crate) fn gcd(a: &Int, b: &Int, go: fn(u64) -> bool, div: fn(&Int, &Int) -> Option<(Int, Int)>, mul: Product) -> Option<Int> {
+    // A power of two is no work, and the denominators of decimals are full of twos
+    let (i, j) = (a.twos(), b.twos());
+    if !a.is_zero() && !b.is_zero() && (i + 1 == a.bits() || j + 1 == b.bits()) {
+        return Some(Int::ONE.shl(i.min(j)));
+    }
     let mut p = Pair::new(a, b, false);
     while p.b.len() > LONG {
         // The matrix is needed for a third of the length only, and then the numbers are a third shorter

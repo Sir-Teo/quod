@@ -45,7 +45,7 @@ pub struct RealBall {
 }
 /// Numbers with larger exponents become unknown. That spoils the results they go into and nothing else.
 const ELIM: i64 = 1 << 58;
-/// Exponents up to this size are converted to fractions.
+/// Exponents up to this size are converted to fractions, whatever the number of digits.
 const RAT_LIM: i64 = 1 << 18;
 
 fn shl2(n: &Int, s: i64) -> Int {
@@ -180,10 +180,11 @@ impl RealBall {
     }
     /// The midpoint as a fraction, if its exponent is moderate.
     pub fn mid_rat(&self) -> Option<Rat> {
-        if self.r.is_inf() || self.e.abs() > RAT_LIM {
-            return None;
-        }
-        Some(if self.e >= 0 { Rat::from(self.m.shl(self.e as usize)) } else { Rat::new(self.m.clone(), Int::ONE.shl(-self.e as usize)) })
+        if self.r.is_inf() || self.e.abs() > self.longest() { None } else { Some(Rat::dyadic(self.m.clone(), self.e)) }
+    }
+    /// The longest exponent that is written out: one that a short number has not, or that the digits fill anyway.
+    fn longest(&self) -> i64 {
+        RAT_LIM.max(4 * self.m.bits() as i64)
     }
     /// Floor of the midpoint.
     pub fn mid_floor(&self) -> Option<Int> {
@@ -200,11 +201,16 @@ impl RealBall {
     /// Rational endpoints. A radius very far below the midpoint is rounded up, to keep the
     /// fractions short. None when the exponents are extreme.
     pub fn bounds(&self) -> Option<(Rat, Rat)> {
-        let m = self.mid_rat()?;
+        let most = self.longest();
         let low = if self.m.is_zero() { -RAT_LIM } else { self.e.min(0) - (1 << 14) };
         let (n, e) = self.r.max(if self.r.is_zero() { Mag::ZERO } else { Mag::pow2(low) }).parts();
-        let r = RealBall { m: n, e: if self.r.is_zero() { 0 } else { e }, r: Mag::ZERO }.mid_rat()?;
-        Some((&m - &r, &m + &r))
+        let e = if self.r.is_zero() { self.e } else { e };
+        if self.r.is_inf() || self.e.abs() > most || e.abs() > most + (1 << 14) + 64 {
+            return None;
+        }
+        let least = e.min(self.e);
+        let (m, r) = (self.m.shl((self.e - least) as usize), n.shl((e - least) as usize));
+        Some((Rat::dyadic(&m - &r, least), Rat::dyadic(&m + &r, least)))
     }
     /// Can x lie in the ball? True also in rare cases too close to the edge to tell.
     pub fn contains(&self, x: &Rat) -> bool {
