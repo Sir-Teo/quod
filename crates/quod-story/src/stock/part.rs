@@ -21,6 +21,8 @@ impl Reader<'_> {
         let mut what = vec![c.verb.clone()];
         for o in &c.objs { if o.amt != Amt::No || o.of.is_some() { return no("what they do was not understood") } what.push(self.part_key(o)) }
         what.extend(pps.iter().filter(|p| p.np.amt == Amt::No).map(|p| format!("{} {}", p.prep, p.np.noun)));
+        // "20 percent work at night. How many work by day?"
+        what.extend(t.tags.iter().cloned());
         self.silent(pps, t)?;
         self.part(&s, what.join(" "), c.not, None)
     }

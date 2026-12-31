@@ -10,7 +10,7 @@ fn join(dir: &str, out: &str) {
         for line in fs::read_to_string(&f).expect("text").lines() {
             // The sentences that show how a word is read are for the tests only
             let line = line.trim_end();
-            if line.is_empty() || line.starts_with('#') || dir == "events" && ["read ", "twin ", "refuse "].iter().any(|p| line.starts_with(p)) { continue }
+            if line.is_empty() || line.starts_with('#') || dir != "words" && ["read ", "twin ", "refuse "].iter().any(|p| line.starts_with(p)) { continue }
             s.push_str(line);
             s.push('\n');
         }
@@ -20,4 +20,5 @@ fn join(dir: &str, out: &str) {
 fn main() {
     join("words", "words.txt");
     join("events", "events.txt");
+    join("scenes", "scenes.txt");
 }

@@ -1,0 +1,40 @@
+# Kinds of story with a small grammar of their own. The great grammar reads first; these take what it leaves.
+#
+#   scene NAME            a kind of story. "scene all" is shared by all of them
+#   about WORDS           one of these words is in every such story (several lines: one of each)
+#   name x = TEXT : KIND  what a quantity is called; with a KIND it can be spoken of before it is told
+#   whole x y             quantities that are whole numbers
+#   signed                numbers may be less than nothing here
+#   loose x y             quantities that may be told and not be needed
+#   set L = WORDS         a list: @L is one of its words, also in a|@L (a_b: two words), <L> a piece of pattern
+#   say PATTERN => ACTS   what a sentence says
+#   ask PATTERN => VALUE as FORM     what a question asks: percent, clock, the name of a slot (its unit or its thing), a word
+#   part: PATTERN => VALUE           a phrase that stands for a sum; {a:part} takes it
+#
+# Patterns: a|b one word of these; (x / y) can be there; [x / y] one of these; ~rise|fall any form of these verbs;
+#   {a:n} a number, :part a share ("a third", "20 percent"), :len :mass :vol :area :time :year :money :speed :temp with their units
+#   ("?": or without one, where the story has only one unit for it), :clock, :nth, :day, :each ("a day", "every 3 hours"), :unit,
+#   {A:who} a person, {A:thing} a person or thing, {K:kind} things without an article, {X:phrase} up to five words that come back,
+#   {_:thing} somebody or something that has no part in the sums.
+# Acts: x = SUM it is so; x := SUM from now on; test, new, known, still (told and not changed), moved, differ, role, mark and marked, assume TEXT, aside (needed for nothing).
+#   x[A] is a quantity of A, x[^A] of its opposite (boy, girl). Functions: old first value, sum only count of all x[..], pow, up, down, root, max, min, abs, or, lcm,
+#   gap (between two times of day), in(a, b) how many b are in a. A unit by its name (litre, square_metre) is one of it.
+# Every sentence of a story has to be read by rules of one scene, and every number that is told needs its part in the answer.
+#   read STORY => ANSWER      twin STORY => ANSWER (one thing changed)      refuse STORY => why
+scene all
+set now = ( now|then|today|altogether|at_the_end / in the end )
+set need = need|needs|take|takes|need_to|will_it_take|does_it_take
+set be = is|are|was|were
+set it = it|that|he|she|they
+amt: {a:money?} => a
+amt: {a:mass?} => a
+amt: {a:len?} => a
+amt: {a:vol?} => a
+amt: {a:temp?} => a
+amt: {a:n} => a
+amt: {a:n} {K:kind} => role counted K; a
+times: twice|double => 2
+times: triple|thrice => 3
+times: half => 1 / 2
+times: {a:n} times => a
+times: {a:part} => a

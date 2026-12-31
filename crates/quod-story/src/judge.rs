@@ -155,7 +155,7 @@ fn stray(w: &World, p: &Poly, used: &[(Kind, Vec<usize>, String)], used_vars: &[
     }
     all.is_empty() || all.iter().any(linked) && !all.iter().any(|x| marked(x) || other(x) || event(x) || before(x) || rate(x))
 }
-fn text(w: &World, a: &Ask, r: &Rat) -> Option<String> {
+pub(crate) fn text(w: &World, a: &Ask, r: &Rat) -> Option<String> {
     Some(match &a.form {
         Form::Percent => format!("{} percent", say::number(&(r * &int(100)))),
         Form::Fraction => r.to_string(),

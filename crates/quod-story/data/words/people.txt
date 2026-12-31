@@ -4,6 +4,8 @@ boy, man/men, father, brother, son, uncle, grandfather, grandson, nephew, husban
 girl, woman/women, mother, sister, daughter, aunt, grandmother, granddaughter, niece, wife, waitress, mum, queen, princess, lady | noun | is person, she
 boy | noun | is child, is pupil, is student, pair girl
 girl | noun | is child, is pupil, is student, pair boy
+man | noun | pair woman
+woman | noun | pair man
 pupil, schoolchild/schoolchildren | noun | is child
 family, team, class, group, choir, club, couple, crew, school, band, crowd, company, orchestra, gang | noun | group
 brother, sister, sibling, twin, cousin | noun | is person, kin

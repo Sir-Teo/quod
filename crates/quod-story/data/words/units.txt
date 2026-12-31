@@ -8,6 +8,7 @@ yard | unit | len 0.9144 | yards
 foot | unit | len 0.3048 | feet ft
 inch | unit | len 0.0254 | inches
 gram | unit | mass 1/1000 | g grams gramme grammes
+milligram | unit | mass 1/1000000 | mg milligrams milligramme milligrammes
 kilogram | unit | mass 1 | kg kilograms kilo kilos
 tonne | unit | mass 1000 | tonnes ton tons
 pound_(weight) | unit | mass 0.45359237 | lb pound pounds lbs
@@ -16,7 +17,7 @@ litre | unit | vol 1 | litres liter liters l
 millilitre | unit | vol 1/1000 | ml millilitres milliliter milliliters
 centilitre | unit | vol 1/100 | cl centilitres centiliter
 minute | unit | time 1 | minutes min mins
-second | unit | time 1/60 | seconds sec secs
+second | unit | time 1/60 | seconds sec secs s
 hour | unit | time 60 | hours h hrs
 day | unit | time 1440 | days
 night | unit | time 1440 | nights
