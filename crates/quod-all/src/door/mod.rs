@@ -3,10 +3,13 @@
 //! page (docs/ASK.md).
 //! - `order.rs`: who is asked, in which order;
 //! - `pictures.rs`: what is looked at, and dragged or turned;
-//! - `page.rs`: how the page of an area looks.
+//! - `page.rs`: how the page of an area looks;
+//! - `told.rs`: what a name of the language means.
 mod order;
 mod page;
 mod pictures;
-pub use order::{functions, is_area, open, part, reading, small, stepwise, By};
+mod told;
+pub use order::{functions, is_area, open, part, reading, small, stepwise, By, day};
 pub use page::reason;
+pub use told::{characters, page as told};
 pub use pictures::{drawn, look, look_in, picture, pull, turn, Pulled, WIDTH};

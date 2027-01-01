@@ -82,9 +82,11 @@ impl Door<'_> {
             Boxes::Row(v) => format!("<div class=\"qb-row\">{}</div>", all(v)),
             Boxes::Column(v, s) => format!("<div class=\"qb-column {}\">{}</div>", class(*s), all(v)),
             Boxes::Grid(g) => {
+                // A first line that is all in bold letters names the columns, and a reader that speaks says so
+                let bold = g.rows.len() > 1 && g.rows[0].iter().all(|b| matches!(b, Boxes::Look(l, _) if l.bold) || matches!(b, Boxes::Text(t) if t.is_empty()));
                 let row = |(n, r): (usize, &Vec<Boxes>)| {
                     let cell = |(k, b): (usize, &Boxes)| {
-                        let (tag, scope) = if g.head && n == 0 { ("th", " scope=\"col\"") } else if g.stub && k == 0 { ("th", " scope=\"row\"") } else { ("td", "") };
+                        let (tag, scope) = if g.head && n == 0 { ("th", " scope=\"col\"") } else if g.stub && k == 0 { ("th", " scope=\"row\"") } else if bold && n == 0 { ("td", " role=\"columnheader\"") } else { ("td", "") };
                         // A sentence may have several lines, a figure has one
                         let text = match b { Boxes::Text(t) => Some(&t[..]), Boxes::Of(e) => e.as_str(), _ => None };
                         let long = if text.is_some_and(|t| t.len() > 40) { " qb-long" } else { "" };

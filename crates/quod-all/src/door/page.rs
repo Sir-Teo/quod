@@ -79,7 +79,7 @@ pub(super) fn piece(s: &System, v: &Expr) -> Piece {
 }
 /// Each solution on a line of its own: {{x -> 2, y -> 3}, {x -> 3, y -> 2}} and {x == 2, x == 3}. One of several letters
 /// is one line, x = 3, y = 1.
-fn solutions(s: &System, v: &Expr) -> Option<Vec<Piece>> {
+pub(super) fn solutions(s: &System, v: &Expr) -> Option<Vec<Piece>> {
     let part = |e: &Expr, head: &str| e.args_of(head).filter(|e| e.len() == 2 && e[0].as_sym().is_some()).map(|e| (e[0].clone(), format!("{} = {}", e[0], s.reader.table.say(&e[1]))));
     let all = |v: &Expr, head: &str| v.args_of("List").filter(|v| !v.is_empty())?.iter().map(|e| part(e, head)).collect::<Option<Vec<_>>>();
     let line = |v: &[(Expr, String)]| Piece::from(v.iter().map(|p| p.1.clone()).collect::<Vec<_>>().join(", "));

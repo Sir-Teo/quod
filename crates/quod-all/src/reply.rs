@@ -30,7 +30,6 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("LowpassFilter", "FilterValues[data, \"low pass\", 50, 1000] filters samples taken 1000 times a second"),
     ("HighpassFilter", "FilterValues[data, \"high pass\", 50, 1000] filters samples taken 1000 times a second"),
     ("BandpassFilter", "FilterValues[data, \"band pass\", {50, 100}, 1000] filters samples taken 1000 times a second"),
-    ("ButterworthFilterModel", "FilterDesign[\"low pass\", 50, 1000, 4] is a Butterworth filter of order 4, and FilterPlot draws it"),
     ("Periodogram", "SpectrumPlot[data, 1000] draws the spectrum of samples taken 1000 times a second"),
     ("Spectrogram", "SpectrumOverTime[data, 1000] draws how the spectrum changes"),
     ("FourierDCT", "CosineTransform[data] is the cosine transform"),
@@ -50,6 +49,13 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
     }
     // A proof line by line: its letters are its own, whatever they mean elsewhere here
     if let Some(p) = crate::proofs::sheet(src) { return told(Asked::done(p).finish(k)).map_err(|m| m.unwrap_or("There is no answer".into())) }
+    // A name that has a value in this session is explained by the session
+    let asked = src.trim().trim_start_matches('?');
+    if asked.contains(' ') || !k.valued(Sym::new(asked)) {
+        if let Some(p) = door::told(shared(), src) { return told(p).map_err(|m| m.unwrap_or("There is no answer".into())) }
+    }
+    let named = door::characters(src);
+    let src = named.as_deref().unwrap_or(src);
     let shorter = door::stepwise(src);
     let src = shorter.as_deref().unwrap_or(src);
     if let Some(small) = names::read(k, src).filter(|s| s.last != names::Last::Nothing) {
@@ -95,6 +101,13 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
         (_, Some((name, e))) => bridge::expression(k, &name.map_or(e.clone(), |n| Expr::call("Set", vec![Expr::sym(&n), e.clone()]))),
         _ => bridge::reply(k, typed),
     };
+    // "average value of x^2 on [0, 6]" has brackets and is no call
+    let call = src.trim_start().starts_with(['{', '[', '(']) || src.match_indices('[').any(|(k, _)| src[..k].ends_with(|c: char| c.is_alphanumeric()));
+    // What day it is an area asks the session, which learns it here, and only where somebody needs it
+    let r = match r {
+        Err(m) if call && m.contains("There is no clock here") && cx.today.is_some() => { door::day(k, cx); bridge::reply(k, typed) }
+        r => r,
+    };
     let mut r = match r {
         Ok(mut r) if r.notes.iter().any(|n| n.contains(" is not a function that is known here")) => {
             for n in &mut r.notes {
@@ -115,7 +128,7 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
             None => r,
         },
         // The kernel's own Plot wants a formula. The plotter also asks for one value after the other
-        Err(m) if src.contains('[') => {
+        Err(m) if src.contains('[') && call => {
             let e = quod_expr::parse(typed).ok().filter(|e| e.head_name() == Some("Plot")).ok_or(m.clone())?;
             let e = quod_ask::settled(k, &e);
             let Some(Ok(card)) = door::look_in(k, shared(), "Picture", &e, &e, false) else { return Err(m) };
@@ -174,11 +187,27 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
     if let (true, Some(own)) = (r.question.head_name().is_some_and(|h| h == "SolveFor" || door::is_area(h)), &r.record) {
         r.reason = door::reason(own).into();
     }
+    // 95422/125 km says less than 763.376 km, which then goes first as on the page
+    if let Some([v, u]) = r.value.as_ref().filter(|_| r.words.is_none()).and_then(|v| v.args_of("Quantity")) {
+        if let Some(q) = v.as_rat().filter(|q| !q.is_int() && q.to_string().bytes().filter(u8::is_ascii_digit).count() > 6) {
+            let (unit, million) = (u.as_str().unwrap_or(""), quod_num::Rat::from(1_000_000));
+            let rounds = !(&q * &million).is_int();
+            if let Some(d) = numeric(v) {
+                r.words = Some(format!("{}{d} {unit}", if rounds { "about " } else { "" }));
+                if rounds { r.notes.push(format!("Without rounding: {q} {unit}")) }
+            }
+        }
+    }
     if r.words.is_none() {
         r.words = r.value.as_ref().and_then(|v| measured(v).or_else(|| tested(v)));
     }
     r.notes.extend(dated.map(|d| d.1));
     Ok(r.into())
+}
+/// Six digits after the point, without zeros at the end. Nothing where that would lose more than it shows.
+fn numeric(v: &Expr) -> Option<String> {
+    let x = quod_engine::numeric::eval(v, &[]).filter(|x| x.im == 0.0 && (1e-2..1e12).contains(&x.re.abs()))?.re;
+    Some(format!("{x:.6}").trim_end_matches('0').trim_end_matches('.').into())
 }
 /// Is this a product of single letters?
 fn letters(e: &Expr) -> bool {
@@ -198,7 +227,7 @@ fn pictured(mut r: Reply, card: Card) -> Told {
 }
 /// `DateDifference[Today, DateObject[{2027, 1, 1}]]` with the day in the place of its name, as long as the session has no other
 /// meaning for that. The kernel has no clock, and the person asking has one.
-fn today(k: &Kernel, typed: &str, cx: &Context) -> Option<(Expr, String)> {
+pub(crate) fn today(k: &Kernel, typed: &str, cx: &Context) -> Option<(Expr, String)> {
     let (names, day) = (["Today", "Tomorrow", "Yesterday", "Now"], |d: i64| { let (y, m, d) = quod_ask::utc_day(d); vec![y as i64, m as i64, d as i64] });
     if !names.iter().any(|n| typed.contains(n)) {
         return None;

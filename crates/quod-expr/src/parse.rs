@@ -192,6 +192,7 @@ impl Lexer<'_> {
             '¬' => Some(Tok::Op("!")),
             '∈' => Some(Tok::Op("∈")),
             '\u{F3D2}' => Some(Tok::Op("\u{F3D2}")),
+            '\u{F3D3}' => Some(Tok::Op("\u{F3D3}")),
             '⟨' => Some(Tok::Op("<|")),
             '⟩' => Some(Tok::Op("|>")),
             _ => None,
@@ -428,9 +429,24 @@ const CHARACTERS: &[(&str, char)] = &[
     ("Phi", 'ϕ'), ("CurlyPhi", 'φ'), ("Chi", 'χ'), ("Psi", 'ψ'), ("Omega", 'ω'), ("CapitalGamma", 'Γ'), ("CapitalDelta", 'Δ'), ("CapitalTheta", 'Θ'), ("CapitalLambda", 'Λ'),
     ("CapitalXi", 'Ξ'), ("CapitalPi", 'Π'), ("CapitalSigma", 'Σ'), ("CapitalPhi", 'Φ'), ("CapitalPsi", 'Ψ'), ("CapitalOmega", 'Ω'), ("Infinity", '∞'), ("Degree", '°'),
     ("ExponentialE", 'ⅇ'), ("ImaginaryI", 'ⅈ'), ("Rule", '→'), ("RuleDelayed", '⧴'), ("Function", '↦'), ("Equal", '⩵'), ("NotEqual", '≠'), ("LessEqual", '≤'), ("GreaterEqual", '≥'),
-    ("And", '∧'), ("Or", '∨'), ("Not", '¬'), ("Element", '∈'), ("Distributed", '\u{F3D2}'), ("Times", '×'), ("Divide", '÷'), ("Minus", '−'), ("CenterDot", '·'), ("LeftAssociation", '⟨'), ("RightAssociation", '⟩'),
+    ("And", '∧'), ("Or", '∨'), ("Not", '¬'), ("Element", '∈'), ("Distributed", '\u{F3D2}'), ("Conditioned", '\u{F3D3}'), ("Times", '×'), ("Divide", '÷'), ("Minus", '−'), ("CenterDot", '·'), ("LeftAssociation", '⟨'), ("RightAssociation", '⟩'),
     ("Dash", '–'), ("LongDash", '—'), ("Ellipsis", '…'), ("Euro", '€'), ("Sterling", '£'), ("Copyright", '©'), ("Section", '§'), ("NewLine", '\n'), ("Tab", '\t'), ("Null", '\u{0}'),
 ];
+/// A text with the characters that `\[Alpha]` and the like name. Nothing if it has none that is known, or names them inside quotes.
+pub fn characters(text: &str) -> Option<String> {
+    let (mut out, mut rest, mut some) = (String::new(), text, false);
+    while let Some(k) = rest.find("\\[") {
+        let before = &rest[..k];
+        out += before;
+        rest = &rest[k..];
+        let named = rest.find(']').and_then(|n| Some((n, CHARACTERS.iter().find(|c| c.0 == &rest[2..n] && !c.1.is_control())?.1)));
+        match named.filter(|_| out.matches('"').count() % 2 == 0) {
+            Some((n, c)) => { out.push(c); rest = &rest[n + 1..]; some = true }
+            None => { out += "\\["; rest = &rest[2..] }
+        }
+    }
+    some.then(|| out + rest)
+}
 fn superscript(c: char) -> Option<char> {
     Some(match c {
         '⁰' => '0',
@@ -926,6 +942,7 @@ impl Parser {
                         "∈" => (250, 251, "Element"),
                         // The sign of Mathematica, which has no other character
                         "\u{F3D2}" => (250, 251, "Distributed"),
+                        "\u{F3D3}" => (200, 201, "Conditioned"),
                         "**" => (510, 511, "NonCommutativeMultiply"),
                         "//@" => (620, 620, "MapAll"),
                         "/*" => (642, 643, "RightComposition"),
