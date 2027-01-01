@@ -38,6 +38,7 @@ say {a:n} {K:kind} (@does) {X:phrase} , that is {p:part} (of {_:thing}) => role 
 say (and) of those|these|them {p:part} (@does) {X:phrase} => known l; g[X] = p * l; l := p * l
 say (and) {p:part} of those|these|them (@does) {X:phrase} => known l; g[X] = p * l; l := p * l
 say {p:part} {X:phrase} => known n; never X of rest other remain not no more less; g[X] = p * n; l := p * n
+say {_:thing} is|was watched|visited|seen|used|read by {a:n} {K:kind} (,) (and) {p:part} of them (are|were) {X:phrase} => new n; role all K; n = a; g[X] = p * n; l := p * n
 ask how_many {K:kind} (are) (there) ( in {_:thing} / in all / altogether ) => role all K; n as K
 ask how_many ({K:kind}) (of_them) (@does) {X:phrase} => role all K; known g[X]; g[X] as whole
 ask how_many ({K:kind}) (of_them) {X:phrase} => role all K; known g[X]; g[X] as whole
@@ -58,6 +59,7 @@ read Out of 80 seeds 60 grew. What percentage did not grow? => 25 percent
 read Half of the 24 pupils bike, a third walk. How many come otherwise? => 4
 twin Half of the 24 pupils bike, a quarter walk. How many come otherwise? => 6
 read Half of the 24 pupils bike, a third of the rest walk. How many come otherwise? => 8
+read A film was watched by 80 people, 3/4 of them adults. How many adults were there? => 60
 refuse Of 45 cars 1/3 are red. How many are blue? => nothing said of blue ones
 refuse Of 45 cars 1/3 are red and 1/5 are blue. How many are not red and old? => old ones
 

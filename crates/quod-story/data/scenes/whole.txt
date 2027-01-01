@@ -137,3 +137,21 @@ twin A cat sleeps three quarters of the day. How many hours is it awake? => 6 ho
 read Of 24 hours I sleep 8 and work 7. How many hours are left? => 9 hours
 read In January it rained on 12 days. On how many days did it not rain? => 19
 twin In June it rained on 12 days. On how many days did it not rain? => 18
+
+scene the rest after two parts
+about half third quarter rest
+name n = how much there is in all
+name g = the part that is * 
+q: {x:area} => x
+q: {x:time} => x
+q: {x:n} ({_:kind}) => x
+say a|the {x:time?} {_:kind} is {p:part} {X:phrase} (,) (and) {r:part} {Y:phrase} => differ X Y; n = x; g[X] = p * x; g[Y] = r * x
+say a|the {_:kind} of {x:area} is {p:part} {X:phrase} (,) (and) {r:part} {Y:phrase} => differ X Y; n = x; g[X] = p * x; g[Y] = r * x
+say a|the {_:kind} of {x:area} is {p:part} {X:phrase} (,) {r:part} {Y:phrase} (,) and the rest (is) {Z:phrase} => differ X Y; n = x; g[X] = p * x; g[Y] = r * x; z = n - g[X] - g[Y]; role last Z
+say (and) the rest|remainder (is) {Z:phrase} => known g; role last Z; z = n - sum(g)
+name z = the rest
+ask how_many minutes are (there) left => new z; test count(g) = 2; n - sum(g)
+ask how big|large|long is the {Z:phrase} => role last Z; known z; z
+read A garden of 300 square metres is half lawn, a third beds and the rest path. How big is the path? => 50 square metres
+twin A garden of 360 square metres is half lawn, a third beds and the rest path. How big is the path? => 60 square metres
+read A 90 minute film is 1/3 action and 1/2 talk. How many minutes are left? => 15 minutes

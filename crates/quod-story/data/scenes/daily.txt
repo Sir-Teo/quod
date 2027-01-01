@@ -194,12 +194,14 @@ name f = the first day
 set go = ~run|swim|walk|cycle|ride|read|write|do|save|climb|hike|jog|learn
 q: {x:len} => x
 q: {x:n} {K:kind} => role stuff K; x
+q: {x:n} lengths|laps => mark laps; x
 say {_:who} <go> {x:q} on {D:day} and {y:q} more on every|each following|next|further day => a = x; d = y; f = D; mark dayly_too
 ask how_far does {_:who} (run|swim|walk|cycle|ride|climb|hike|jog) on {E:day} => test E > f; a + d * (E - f)
 ask how_many {K:kind} does {_:who} (run|swim|walk|cycle|ride|read|write|do|climb|learn) on {E:day} => role stuff K; test E > f; a + d * (E - f) as K
+ask how_many lengths|laps does {_:who} (swim|run) on {E:day} => marked laps; test E > f; a + d * (E - f) as whole
 read Tom runs 5 km on Monday and 2 km more on every following day. How far does he run on Thursday? => 11 km
 twin Tom runs 5 km on Monday and 2 km more on every following day. How far does he run on Friday? => 13 km
-read Lisa swims 10 lengths on Monday and 3 lengths more on each following day. How many lengths does she swim on Friday? => 22 lengths
+read Lisa swims 10 lengths on Monday and 3 lengths more on each following day. How many lengths does she swim on Friday? => 22
 
 scene a part of it every day, and the days by name
 about every each day

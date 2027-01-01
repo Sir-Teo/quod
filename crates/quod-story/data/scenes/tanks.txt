@@ -80,7 +80,7 @@ name r = how much flows in one minute
 set tank = pool|tank|cistern|bath|basin|barrel|cellar|pond|bucket
 set full = filled|emptied
 set per = a|per|each|every
-say a|the @tank (of) {x:len} by {y:len} by {z:len} is @full (at|with) {q:vol} @per {u:unit} => v = x * y * z; r = q / u
+say a|the @tank (of) {x:len} by {y:len} by {z:len} is @full (at|with) {q:vol} @per {u:unit} => v = x * y * z * 1000 * litre / (metre * metre * metre); r = q / u
 say a|the @tank of|with {x:vol} is @full by two|2 pipes|pumps|taps with|of {p:vol?} and {q:vol} @per {u:unit} => v = x; r = (p + q) / u
 say a|the @tank of|with {x:vol} is @full at|with {q:vol} @per {u:unit} => v = x; r = q / u
 say a|the pump|pipe|tap empties a|the @tank of|with {x:vol} in {h:time} => v = x; r = x / h; mark out_too

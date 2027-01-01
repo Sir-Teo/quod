@@ -216,3 +216,66 @@ ask how_many (are|is|came|come|stand|finished) behind|after him|her|them|{_:who}
 ask how_many (are|is|came|come|stand|finished) before|ahead_of|in_front_of him|her|them|{_:who} => aside; k - 1 as whole
 read In a race Anna is 3rd and there are 12 runners. How many are behind her? => 9
 twin In a race Anna is 4th and there are 12 runners. How many are behind her? => 8
+
+scene who has more of them
+about who
+name n = how many * has
+q: {x:n} ({K:kind}) => role good K; x
+q: {k:n} {_:kind} of|with {m:n} {K:kind} (each) => role good K; k * m
+say {A:who} has|have|buys|picks|finds|collects|reads|sells {x:q} => n[A] = x
+say {A:who} has|have|buys|picks|finds|collects|reads|sells {x:q} (,) (and|but|while) {B:who} (has|have|buys|picks|finds|collects|reads|sells) {y:q} => differ A B; n[A] = x; n[B] = y
+ask how_many more ({K:kind}) has|does {A:who} (have) than {B:who} => role good K; test n[A] > n[B]; n[A] - n[B] as K
+ask how_many more ({K:kind}) has {A:who} => role good K; test count(n) = 2; test n[A] > sum(n) - n[A]; 2 * n[A] - sum(n) as K
+read Theo has 3 bags with 15 marbles each and Nina has 4 bags with 12 marbles each. How many more marbles has Nina? => 3 marbles
+
+scene layers in a box
+about layers layer rows row
+name n = how many there are
+say in|on a|the {_:thing} (there) are {a:n} layers|rows|shelves of|with {b:n} {K:kind} (each) => role good K; n = a * b
+say a|the {_:thing} (of {_:kind}) has {a:n} layers|rows|shelves of|with {b:n} ({K:kind}) (each) => role good K; n = a * b
+say {_:thing} ~eat|take|remove|sell {x:n} ({K:kind}) (out|away) => role good K; known n; n := n - x
+say {x:n} ({K:kind}) (of them) are|is broken|sold|eaten|bad|missing|empty|closed => role good K; known n; new b; b = x; test x < n
+name b = how many of them are bad
+ask how_many ({K:kind}) are|is (left|still|now) (in the {_:thing}) (left|now) => role good K; moved n; new b; n as K
+ask how_many ({K:kind}) are (still) whole|good|left|fine => role good K; known b; n - b as whole
+read In a box are 4 layers of 6 bars. Ravi eats 3 bars. How many bars are in the box? => 21 bars
+twin In a box are 5 layers of 6 bars. Ravi eats 3 bars. How many bars are in the box? => 27 bars
+read A box of eggs has 2 rows of 5. 3 eggs are broken. How many are whole? => 7
+
+scene the fraction that is left
+about fraction part
+name n = how many pieces there are
+name v = how many are left
+say {A:thing} is|are cut|divided|broken in|into {x:n} (equal) {_:kind} => role it A; n = x; v = x
+say {A:thing} has {x:n} (equal) {_:kind} => role it A; n = x; v = x
+say {_:who} ~eat|take|use|get {x:n} ({_:kind}) (of them) => known n; v := v - x; test v >= 0
+ask what|which fraction|part (of ( it / {A:thing} )) is|are (still) left => role it A; moved v; v / n
+ask what|which fraction|part (of ( it / {A:thing} )) is|was|are eaten|taken|used => role it A; moved v; 1 - v / n
+ask what|which fraction|part (of ( it / {A:thing} )) does|did|has {_:who} eat|take|use|get|eaten => role it A; moved v; 1 - v / n
+read A pizza is cut into 8 pieces. Max eats 3 pieces. What fraction is left? => 5/8
+twin A pizza is cut into 8 pieces. Max eats 3 pieces. What fraction does Max eat? => 3/8
+
+scene where they are from
+about countries others other rest neither
+name n = how many there are
+name g = those from * : n
+whole n g
+say {_:who} has {x:n} {K:kind} => role good K; n = x
+say {p:part} (of them) are|is|come|comes from {X:phrase} => known n; g[X] = p * n
+say {x:n} (of them) are|is|come|comes from {X:phrase} => known n; g[X] = x
+say (and) {x:n} (are) from {X:phrase} => known g; g[X] = x
+ask how_many ({K:kind}) are|come from other|another countries|country|cities|places => role good K; test count(g) >= 2; test sum(g) <= n; n - sum(g) as whole
+read Greg has 50 stamps. Half of them are from Spain and 10 are from Italy. How many are from other countries? => 15
+twin Greg has 50 stamps. Half of them are from Spain and 12 are from Italy. How many are from other countries? => 13
+
+scene one costs so much and the other more
+about one other
+name a = the first price
+name b = the second price
+say {_:who} ~buy|have|get {n:n} {K:kind} => test n = 2; role good K
+say one (of_them) costs {x:money} (,) (and) the other (one) (costs) {y:money} more => a = x; b = x + y
+say one (of_them) costs {x:money} (,) (and) the other (one) (costs) {y:money} less => a = x; b = x - y
+ask how_much|what do|does they|both|he|she|{_:who} (have_to) pay|cost (together|altogether|in_all) => a + b
+ask how_much|what does the other (one) cost => b
+read Tara buys 2 books. One costs 8 euros and the other 5 euros more. How much does she pay? => 21 euros
+twin Tara buys 2 books. One costs 8 euros and the other 5 euros less. How much does she pay? => 11 euros
