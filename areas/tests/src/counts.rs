@@ -175,3 +175,39 @@ pub fn mcnemar(cx: &mut Cx, a: &[Expr]) -> R {
     Result::new("McNemarTest", "exact test of McNemar for pairs").row("changed one way, and the other", list([b, c])).row("P", real(two)).called("P1", "p from the chi-square curve", real(dist::chi((b - c) * (b - c) / (b + c), 1.0)))
         .done(cx, a, two, alpha(&a[1]), "changes in both directions are equally likely", format!("{b} changed one way and {c} the other, more unequal than chance easily explains"), format!("{b} changed one way and {c} the other, no more unequal than chance easily explains"))
 }
+/// Between which borders the true share lies: `ShareInterval[{40, 100}, 19/20, "Wilson"]`.
+pub fn share_interval(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = data(&a[0]);
+    let (k, n, sure) = (v[0], v[1], 1.0 - alpha(&a[1]));
+    let level = 1.0 - sure;
+    let z = dist::normal_place(level / 2.0);
+    let p = k / n;
+    let how = a[2].as_str().unwrap_or("Wilson");
+    let around = |p: f64, n: f64| { let w = z * (p * (1.0 - p) / n).sqrt(); (p - w, p + w) };
+    let (lo, hi) = match how {
+        "Wald" => { if k.min(n - k) < 10.0 { cx.note("With fewer than 10 on one side the textbook formula is poor. Wilson's interval is better there") } around(p, n) }
+        "Agresti-Coull" => { let m = n + z * z; around((k + z * z / 2.0) / m, m) }
+        "exact" => exact(k, n, level),
+        _ => wilson(k, n, z),
+    };
+    cx.note(match how { "Wald" => "By the formula of textbooks: p plus or minus z Sqrt[p (1 - p)/n]", "Agresti-Coull" => "By A. Agresti and B. Coull (1998)", "exact" => "By C. Clopper and E. Pearson (1934), which is wide enough in every case", _ => "By E. Wilson (1927), which stays good for few values and for shares near 0% or 100%" });
+    cx.rests_on(quod_area::Basis::Machine);
+    Ok(quod_area::Out::Done(list([lo.max(0.0), hi.min(1.0)])))
+}
+pub fn way(t: &str) -> Option<Expr> {
+    let t = quod_area::fold(t.trim());
+    let t = t.trim_start_matches("by ").trim_start_matches("the ").trim_end_matches(" interval").trim_end_matches(" method").trim_end_matches(" formula").trim_end_matches("'s");
+    Some(s(match t { "wilson" | "wilson score" | "score" => "Wilson", "wald" | "normal" | "textbook" | "normal approximation" | "simple" => "Wald", "agresti" | "agresti-coull" | "agresti coull" => "Agresti-Coull", "exact" | "clopper-pearson" | "clopper pearson" => "exact", _ => return None }))
+}
+pub fn is_way(e: &Expr) -> bool { matches!(e.as_str(), Some("Wilson" | "Wald" | "Agresti-Coull" | "exact")) }
+/// The chi-square test of a two by two table with the correction of Yates.
+pub fn yates(cx: &mut Cx, a: &[Expr]) -> R {
+    let t = table(&a[0]);
+    let m = sums(cx, &t)?;
+    let gap = (t[0][0] - m.rows[0] * m.cols[0] / m.all).abs();
+    let y: f64 = (0..4).map(|k| (gap - gap.min(0.5)).powi(2) / (m.rows[k / 2] * m.cols[k % 2] / m.all)).sum();
+    let p = dist::chi(y, 1.0);
+    cx.supposes("independent", vec![])?;
+    Result::new("YatesTest", "chi-square test of a table with the correction of Yates").called("Statistic", "chi-square", real(y)).curve("chi2", &[1.0]).fig("DegreesOfFreedom", 1.0).row("P", real(p)).called("N", "counted in all", real(m.all))
+        .done(cx, a, p, alpha(&a[1]), "the row has nothing to do with the column", "Rows and columns go together more than chance easily explains".into(), "Rows and columns go together no more than chance easily explains".into())
+}

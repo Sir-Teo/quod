@@ -108,6 +108,7 @@ poisson mean 3 exactly 5	PoissonChance[3, {5, 5}]
 poisson with mean 3, probability of 5	PoissonChance[3, {5, 5}]	
 chance of at least 1 goals if the average is 2.5	PoissonChance[5/2, {1, Infinity}]	
 normal distribution with mean 5 and sd 2	NormalFacts[5, 2]	In a picture ; Ten random values
+average number waiting in an M/M/1 queue with 3 arrivals and 5 services per hour	PeopleWaiting[3, 5, 1]	
 mean and standard deviation of 3, 5, 10	MeanAndDeviation[{3, 5, 10}]	
 mean and variance of 3, 5, 10	MeanAndVariance[{3, 5, 10}]	
 mean and median of 1, 1, 4	MeanAndMedian[{1, 1, 4}]	

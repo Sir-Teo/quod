@@ -42,6 +42,11 @@ kruskal wallis 1,2,3; 2,4,5; 6,7,8	KruskalWallisTest[{{1, 2, 3}, {2, 4, 5}, {6, 
 friedman test 1,2,3 and 2,4,5 and 6,7,8	FriedmanTest[{{1, 2, 3}, {2, 4, 5}, {6, 7, 8}}, 1/20]	
 ks test 5,7,8 and 9,10,12	KolmogorovSmirnovTest[{{5, 7, 8}, {9, 10, 12}}, 1/20]	The groups
 permutation test 5,7,8 and 9,10,12	PermutationTest[{{5, 7, 8}, {9, 10, 12}}, "two-sided", 1/20]	The groups
+z test of 5, 7, 8, 6 against 5 with variance 4	ZTest[{5, 7, 8, 6}, 4, 5, "two-sided", 1/20]	If the spread comes from the values themselves ; p as an area
+variance test of 5, 7, 8, 6 against 2	VarianceTest[{5, 7, 8, 6}, 2, "two-sided", 1/20]	p as an area
+chi-square test of independence for {{18, 7}, {11, 14}}, with correction	YatesTest[{{18, 7}, {11, 14}}, 1/20]	Counted exactly ; Without it
+chi-square test of independence for {{18, 7}, {11, 14}}, without correction	PlainIndependence[{{18, 7}, {11, 14}}]	What would be expected without a relation ; p as an area
+95% confidence interval for a proportion, 40 of 100, wilson	ShareInterval[{40, 100}, 1/20, "Wilson"]	
 is the correlation between 1,2,3,4 and 2,4,5,9 significant	CorrelationTest[{{1, 2, 3, 4}, {2, 4, 5, 9}}, "two-sided", 1/20]	By ranks ; The points ; p as an area
 is a correlation of 0.4 with 30 people significant	CorrelationTest[2/5, 30, "two-sided", 1/20]	p as an area
 spearman correlation 1,2,3 and 1,2,4	SpearmanRankTest[{{1, 2, 3}, {1, 2, 4}}, "two-sided", 1/20]	The points
