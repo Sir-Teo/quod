@@ -476,12 +476,20 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
             else if h == "ContourPlot" && eq {
                 if !fs.iter().all(|f| f.args_of("Equal").is_some_and(|a| a.len() == 2)) { return Err("Give either equations or functions, not a mixture".into()) }
                 w.equal = o.equal.unwrap_or(square(x, y));
-                equations(&fs, &v, &w, ext)?
+                if o.tell_levels { return Err("ContourLabels are for the lines of a function. A curve given by an equation has no level to write on it; PlotLegends names it".into()) }
+                let mut s = equations(&fs, &v, &w, ext)?;
+                if let (Some(c), View::Flat(f)) = (&o.region, &mut s.view) {
+                    paint::cut1(f, c, ext)?;
+                    f.features.clear();
+                    s.notes.push("Only the part of the curve is drawn that satisfies the RegionFunction.".into());
+                }
+                s
             } else {
                 if fs.len() != 1 { return Err(format!("{h} draws one function at a time")) }
+                let value = f;
                 let mut s = density(f, &v, &w, if h == "ContourPlot" { Some(o.levels.take().unwrap_or(Levels::Auto)) } else { None }, ext)?;
                 if let View::Flat(f) = &mut s.view {
-                    if let Some(c) = &o.region { paint::cut2(f, c, ext)? }
+                    if let Some(c) = &o.region { paint::cut2(f, c, value, &v, ext)? }
                     heights(h, f, &o)?;
                     levels = lined(f, &mut o);
                 }

@@ -5,3 +5,4 @@ languages of Switzerland	German, French, Italian, and 1 more	one of the four is 
 simplify kg m/s^2	g*k*m/s^2	the units were read as letters, and nothing was claimed
 CharacterCounts["level"]["e"]	{"e" -> 2, "l" -> 2, "v" -> 1}["e"]	the value is not taken out of the association
 WordCounts["a rose is a rose"]["rose"]	{"a" -> 2, "rose" -> 2, "is" -> 1}["rose"]	the value is not taken out of the association
+Graph[{1 <-> 2, 2 <-> 3}, VertexStyle -> Red]	a picture without colour red	the vertices are red in the browser, by a colour of the palette that changes with the theme; the measure only knows fixed ones

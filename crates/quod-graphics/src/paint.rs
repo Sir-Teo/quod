@@ -142,20 +142,59 @@ fn cut(m: &mut Mesh, inside: &dyn Fn(&P3) -> bool) {
     }
     m.tri = tri;
 }
-/// The same for colours and contour lines in the plane.
-pub(crate) fn cut2(f: &mut Scene2, c: &Expr, aid: &Aid) -> Result<(), String> {
-    let n = c.args_of("Function").and_then(|a| if let [p, _] = a { Some(p.args_of("List").map_or(1, <[Expr]>::len)) } else { None }).unwrap_or(2);
-    if n > 2 { return Err("RegionFunction gets x and y here: Function[{x, y}, x^2 + y^2 < 2]".into()) }
+/// The part of curves where a condition on the two coordinates holds.
+pub(crate) fn cut1(s: &mut Scene2, c: &Expr, aid: &Aid) -> Result<(), String> {
+    let p = condition(c, 2, aid).map_err(|_| "RegionFunction gets x and y at a curve given by an equation: Function[{x, y}, x > 0]")?;
+    let b = c.args();
+    if let [b] = b { if b.to_string().contains("#3") { return Err("A curve given by an equation has no third number for RegionFunction".into()) } }
+    let inside = |q: P2| p.f(&q) > 0.5;
+    for i in &mut s.items {
+        if let Item::Lines { paths, .. } = i { *paths = paths.iter().flat_map(|l| parts(l, &inside)).collect() }
+        if let Item::Dots { pts, .. } = i { pts.retain(|q| inside(*q)) }
+    }
+    if s.items.iter().any(|i| match i { Item::Lines { paths, .. } => !paths.is_empty(), Item::Dots { pts, .. } => !pts.is_empty(), _ => false }) { Ok(()) } else { Err("No part of the curve satisfies the RegionFunction".into()) }
+}
+/// The pieces of a line inside, each up to the border and not only to its last corner before it.
+fn parts(l: &[P2], inside: &dyn Fn(P2) -> bool) -> Vec<Vec<P2>> {
+    let edge = |a: P2, b: P2| {
+        let at = |t: f64| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        let (mut lo, mut hi) = (0.0, 1.0);
+        for _ in 0..40 { let t = 0.5 * (lo + hi); if inside(at(t)) { lo = t } else { hi = t } }
+        at(lo)
+    };
+    let (mut all, mut now) = (vec![], vec![]);
+    for (k, q) in l.iter().enumerate() {
+        let on = inside(*q);
+        if k > 0 && on && now.is_empty() { now.push(edge(*q, l[k - 1])) }
+        if on { now.push(*q) } else if let Some(p) = now.last().copied() { now.push(edge(p, *q)); all.push(std::mem::take(&mut now)) }
+    }
+    all.push(now);
+    all.retain(|p| p.len() > 1);
+    all
+}
+/// The same for colours and contour lines in the plane. The condition may speak of a third number, which is the value `f` of
+/// the variables `v`.
+pub(crate) fn cut2(s: &mut Scene2, c: &Expr, f: &Expr, v: &[Expr; 2], aid: &Aid) -> Result<(), String> {
+    let at = [Expr::sym("x$"), Expr::sym("y$")];
+    let z = f.subst_raw(&v[0], &at[0]).subst_raw(&v[1], &at[1]);
+    let c = &match c.args_of("Function") {
+        Some([p, b]) if p.args_of("List").is_some_and(|p| p.len() == 3) => {
+            let p = p.args();
+            Expr::call("Function", vec![Expr::list(at.to_vec()), b.subst_raw(&p[0], &at[0]).subst_raw(&p[1], &at[1]).subst_raw(&p[2], &z)])
+        }
+        Some([b]) => Expr::call("Function", vec![b.rebuild_with(&|x| x.args_of("Slot").filter(|a| a.first().and_then(Expr::as_i64) == Some(3)).map(|_| z.clone()), &mut |x| x)]),
+        _ => c.clone(),
+    };
     let p = condition(c, 2, aid)?;
     let inside = |x: f64, y: f64| p.f(&[x, y]) > 0.5;
     let mut some = false;
-    for i in &mut f.items {
+    for i in &mut s.items {
         match i {
             Item::Raster { nx, ny, rect, v, .. } => for j in 0..*ny { for i in 0..*nx {
                 let (x, y) = (rect[0] + (rect[1] - rect[0]) * (i as f64 + 0.5) / *nx as f64, rect[2] + (rect[3] - rect[2]) * (j as f64 + 0.5) / *ny as f64);
                 if inside(x, y) { some |= v[j * *nx + i].is_finite() } else { v[j * *nx + i] = f32::NAN }
             } },
-            Item::Lines { paths, .. } => *paths = paths.iter().flat_map(|p| p.split(|q| !inside(q[0], q[1])).filter(|p| p.len() > 1).map(<[P2]>::to_vec).collect::<Vec<_>>()).collect(),
+            Item::Lines { paths, .. } => *paths = paths.iter().flat_map(|p| parts(p, &|q| inside(q[0], q[1]))).collect(),
             _ => {}
         }
     }

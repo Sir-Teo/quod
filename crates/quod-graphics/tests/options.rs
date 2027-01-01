@@ -168,3 +168,35 @@ fn colours_in_space() {
         assert!(s.surfaces.iter().all(|x| x.paint == Some(Paint::Series(k))) && s.curves[0].1 == Paint::Series(k) && s.points[0].1 == Paint::Series(k), "{name}");
     }
 }
+/// The condition of a region may speak of the place and of the value, as names and as numbers of places.
+#[test]
+fn the_value_has_a_say_in_the_region() {
+    let covered = |c: &str| {
+        let s = flat(&format!("DensityPlot[x + 2 y, {{x, -2, 2}}, {{y, -2, 2}}{c}]"));
+        let Some(Item::Raster { nx, ny, rect, v, .. }) = s.items.iter().find(|i| matches!(i, Item::Raster { .. })) else { panic!("no colours") };
+        let at = |x: f64, y: f64| v[((y - rect[2]) / (rect[3] - rect[2]) * *ny as f64) as usize * nx + ((x - rect[0]) / (rect[1] - rect[0]) * *nx as f64) as usize].is_finite();
+        [at(1.5, 1.5), at(-1.5, 1.5), at(1.5, -1.5), at(-1.5, -1.5)]
+    };
+    assert_eq!(covered(""), [true; 4]);
+    for (c, which) in [
+        ("Function[{x, y, z}, z > 0]", [true, true, false, false]),
+        ("Function[{y, x, h}, h > 2]", [true, false, false, false]),
+        ("Function[{a, b}, a > 0]", [true, false, true, false]),
+        ("#3 < 0 && #1 > 0 &", [false, false, true, false]),
+        ("#2 > 0 &", [true, true, false, false]),
+    ] { assert_eq!(covered(&format!(", RegionFunction -> ({c})")), which, "{c}") }
+}
+/// A curve given by an equation is cut at the border of the region, and what it cannot have is refused.
+#[test]
+fn half_a_circle() {
+    let c = "ContourPlot[x^2 + y^2 == 1, {x, -2, 2}, {y, -2, 2}, ";
+    for f in ["Function[{x, y}, x > 1/2]", "(#1 > 1/2 &)"] {
+        let s = flat(&format!("{c}RegionFunction -> {f}]"));
+        let p: Vec<[f64; 2]> = s.items.iter().filter_map(|i| if let Item::Lines { paths, .. } = i { Some(paths.concat()) } else { None }).flatten().collect();
+        let (lo, top) = (p.iter().map(|q| q[0]).fold(9.0, f64::min), p.iter().map(|q| q[1]).fold(-9.0, f64::max));
+        assert!((lo - 0.5).abs() < 1e-3 && (top - 0.75f64.sqrt()).abs() < 1e-3, "{f}: {lo} {top}");
+    }
+    assert!(of(&format!("{c}RegionFunction -> Function[{{x, y, z}}, z > 0]]")).is_err());
+    assert!(of(&format!("{c}RegionFunction -> Function[{{x, y}}, x > 5]]")).is_err());
+    assert!(of(&format!("{c}ContourLabels -> True]")).is_err());
+}

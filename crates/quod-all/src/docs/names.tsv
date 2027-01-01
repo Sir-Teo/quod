@@ -215,6 +215,7 @@ Key		Key["b"][<|"a" -> 1, "b" -> 2|>]
 KeySort	An association in the order of its keys.
 KeyValuePattern		MatchQ[<|"a" -> 1, "b" -> 2|>, KeyValuePattern[{"a" -> _}]]
 Keys		Keys[<|"a" -> 1, "b" -> 2|>]
+LayeredGraphPlot	A graph in layers, so that its arrows go down.	LayeredGraphPlot[{1 -> 2, 1 -> 3, 3 -> 4, 2 -> 4}]	LayeredGraphPlot[{1 -> 2, 1 -> 3, 3 -> 4}, Left]
 LCM		LCM[4, 6]	LCM[2, 3, 4, 5]
 Label	«Label[t]» is the place among statements that «Goto[t]» goes to.	k = 1; Label[again]; k = 2 k; If[k < 100, Goto[again]]; k
 LaplaceDistribution		Variance[LaplaceDistribution[0, b]]	N[CDF[LaplaceDistribution[0, 1], 2]]
@@ -407,6 +408,7 @@ Trace		Trace[(1 + 2)^2]	Trace[2 3 + 4]
 TraditionalForm		TraditionalForm[x^2/3]
 Transpose		Transpose[{{1, 2, 3}, {4, 5, 6}}]
 TreeForm		TreeForm[a + b^2]	TreeForm[{1, {2, 3}}]
+TreePlot	A tree with its root on top, at another side or in the center.	TreePlot[{1 -> 2, 1 -> 3, 3 -> 4}]	TreePlot[{1 -> 2, 1 -> 3, 3 -> 4}, Center]
 TrigExpand		TrigExpand[Sin[a + b]]	TrigExpand[Cos[3 x]]
 TrigReduce		TrigReduce[Sin[x]^2]	TrigReduce[Sin[x] Cos[x]]
 TwoWayRule	«a <-> b» is a link that leads both ways.	a <-> b
