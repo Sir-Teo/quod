@@ -34,7 +34,7 @@ for q, w in [('Select[{14, 5, 22, 8}, # > 10 & -> "Index"]', '{1, 3}'), ('Select
 topic('associations')
 for q, w in [('GroupBy[{1, 2, 3, 4, 5, 6}, Mod[#, 3] &, Total]', '<|1 -> 5, 2 -> 7, 0 -> 9|>'), ('Merge[{<|"u" -> 1|>, <|"u" -> 4, "v" -> 2|>}, Total]', '<|"u" -> 5, "v" -> 2|>'), ('KeyMap[ToUpperCase, <|"a" -> 1|>]', '<|"A" -> 1|>'),
              ('AssociationThread[{"p", "q"}, {3, 4}]["q"]', '4'), ('Counts[{x, y, x}]', '<|x -> 2, y -> 1|>'), ('PositionIndex[{a, b, a}]', '<|a -> {1, 3}, b -> {2}|>'), ('KeySort[<|3 -> c, 1 -> a|>]', '<|1 -> a, 3 -> c|>'), ('Lookup[<|"k" -> 1|>, {"k", "n"}, 0]', '{1, 0}'),
-             ('Dataset[{<|"n" -> "Ed", "s" -> 4|>, <|"n" -> "Fay", "s" -> 9|>}][Select[#s > 5 &], "n"] // Normal', '{"Fay"}'), ('Query[GroupBy["c"], Total, "v"][{<|"c" -> "r", "v" -> 2|>, <|"c" -> "g", "v" -> 5|>, <|"c" -> "r", "v" -> 6|>}] // Normal', '<|"r" -> 8, "g" -> 5|>'), ('Query[All, "v"][{<|"v" -> 2|>, <|"v" -> 5|>}]', '{2, 5}')]:
+             ('Dataset[{<|"n" -> "Ed", "s" -> 4|>, <|"n" -> "Fay", "s" -> 9|>}][Select[#s > 5 &], "n"] // Normal', '{"Fay"}'), ('Query[GroupBy["c"], Total, "v"][{<|"c" -> "r", "v" -> 2|>, <|"c" -> "g", "v" -> 5|>, <|"c" -> "r", "v" -> 6|>}] // Normal', '{"r" -> 8, "g" -> 5}'), ('Query[All, "v"][{<|"v" -> 2|>, <|"v" -> 5|>}]', '{2, 5}')]:
     t(q, 'value ' + w)
 topic('programs')
 for q, w in [('Module[{s = 0}, Do[If[OddQ[i], Continue[]]; s += i, {i, 10}]; s]', '30'), ('Module[{n = 27, c = 0}, While[n != 1, n = If[EvenQ[n], n/2, 3 n + 1]; c++]; c]', '111'), ('Catch[Do[If[i^2 > 50, Throw[i]], {i, 20}]]', '8'), ('Block[{$RecursionLimit = 100}, If[# <= 1, 1, # #0[# - 1]] &[6]]', '720'),

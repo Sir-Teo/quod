@@ -83,7 +83,7 @@ PositionIndex[{a, b, a}]	value <|a -> {1, 3}, b -> {2}|>	hand
 KeySort[<|3 -> c, 1 -> a|>]	value <|1 -> a, 3 -> c|>	hand
 Lookup[<|"k" -> 1|>, {"k", "n"}, 0]	value {1, 0}	hand
 Dataset[{<|"n" -> "Ed", "s" -> 4|>, <|"n" -> "Fay", "s" -> 9|>}][Select[#s > 5 &], "n"] // Normal	value {"Fay"}	hand
-Query[GroupBy["c"], Total, "v"][{<|"c" -> "r", "v" -> 2|>, <|"c" -> "g", "v" -> 5|>, <|"c" -> "r", "v" -> 6|>}] // Normal	value <|"r" -> 8, "g" -> 5|>	hand
+Query[GroupBy["c"], Total, "v"][{<|"c" -> "r", "v" -> 2|>, <|"c" -> "g", "v" -> 5|>, <|"c" -> "r", "v" -> 6|>}] // Normal	value {"r" -> 8, "g" -> 5}	hand
 Query[All, "v"][{<|"v" -> 2|>, <|"v" -> 5|>}]	value {2, 5}	hand
 ## programs
 Module[{s = 0}, Do[If[OddQ[i], Continue[]]; s += i, {i, 10}]; s]	value 30	hand
