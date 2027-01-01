@@ -513,12 +513,18 @@ pub fn notation(text: &str) -> Option<Notation> {
     // N behind // is the language, and a word before a colon is a word: "mean: 3, 4, 5"
     let code = code || raw.split("//").skip(1).any(|r| r.trim_start().starts_with(|c: char| c.is_ascii_uppercase()));
     let code = code || raw.match_indices(": ").any(|(k, _)| { let w = raw[..k].rsplit(|c: char| !c.is_alphabetic()).next().unwrap_or(""); w.chars().count() > 2 && !raw.contains("lambda") && !raw.contains(['{', ';']) && !raw.contains(":=") });
+    // "A = {1,2,3}, B = {2,4}: union", and a list of names with words: "anna: mon, tue; ben: wed"
+    let code = code || raw.rsplit_once(": ").is_some_and(|(a, b)| !raw.contains("lambda") && !a.ends_with("range") && b.len() > 2 && b.chars().all(|c| c.is_lowercase() || c == ' '));
+    let code = code || raw.contains(": ") && !raw.contains(['(', '[', '{', '=', '\'', '\\']) && !raw.contains("lambda");
+    // Derivatives of named functions, Sin'[x]; chances, P(B|A); cells, =SUM(A1:A9); and sets, A \ B = B \ A
+    let code = code || raw.contains("'[") || raw.contains('|') && ["P(", "Pr(", "p("].iter().any(|p| raw.contains(p)) || raw.match_indices('=').any(|(k, _)| (k == 0 || raw[..k].ends_with(' ')) && raw[k + 1..].bytes().take_while(u8::is_ascii_uppercase).count() > 1);
+    let code = code || raw.contains('\\') && raw.contains('=') && raw.chars().all(|c| c.is_ascii_uppercase() || " \\=()".contains(c)) && raw.split('=').all(|p| p.trim().len() > 1);
     // 3:45 + 1:20 are times, and so is 10:30:15. 1:5 can be a ratio as well
     let time = |w: &str| { let p: Vec<&str> = w.split(':').collect(); matches!(p.len(), 2 | 3) && p.iter().all(|x| !x.is_empty() && x.bytes().all(|c| c.is_ascii_digit())) && p[1..].iter().all(|x| x.len() == 2 && x.parse::<u32>().is_ok_and(|n| n < 60)) };
     let words_: Vec<&str> = raw.split_whitespace().collect();
     let two = |w: &str| w.split_once(':').is_some_and(|(a, b)| [a, b].iter().all(|x| !x.is_empty() && x.bytes().all(|c| c.is_ascii_alphanumeric())));
     let code = code || words_.iter().any(|w| time(w)) && words_.iter().all(|w| time(w) || w.len() == 1 || w.bytes().all(|c| c.is_ascii_digit())) || words_.len() == 1 && two(raw);
-    let named = ["maths:", "math:", "facts:", "everyday:", "matlab", "octave", "dates:"].iter().any(|n| raw.to_lowercase().starts_with(n));
+    let named = ["maths:", "math:", "facts:", "everyday:", "matlab", "octave", "dates:"].iter().any(|n| raw.to_lowercase().starts_with(n)) || raw.to_lowercase().split(|c: char| !c.is_alphabetic()).any(|w| matches!(w, "matlab" | "octave"));
     // Sin[x] is the language
     let call = raw.char_indices().any(|(k, c)| c == '[' && { let w = raw[..k].rsplit(|c: char| !c.is_alphanumeric()).next().unwrap_or(""); w.starts_with(|c: char| c.is_ascii_uppercase()) && w.len() > 1 || matches!(w, "D" | "N") });
     if code || named || call { return None }
@@ -549,6 +555,8 @@ pub fn notation(text: &str) -> Option<Notation> {
         if let Some(q) = w.in_words(&t) { return Ok(q) }
         // A name of a figure or a picture that the table has in words only
         let e = w.expr(&t)?;
+        // The power of one matrix has a reader of its own
+        if let Some([m, n]) = e.args_of("MatrixPower") { if m.variables().is_empty() && n.as_int().is_some() { return Ok(format!("{m}^{n}")) } }
         Ok(e.to_string())
     }), None => Err(No::Quiet) };
     let all: Vec<&T> = lines.iter().flat_map(|l| match l { Line::Value(v) => v.iter().collect::<Vec<_>>(), Line::Set(_, v) | Line::Function(_, _, v) => vec![v] }).collect();
@@ -686,6 +694,8 @@ fn drawing(lines: &[Line]) -> Option<Notation> {
         _ => return None,
     };
     let typed = T::Where(f.clone().into(), v.clone()).text();
+    // flatten {1, {2, 3}}
+    if !v.iter().any(relation) && letter(f).is_some_and(|f| f.chars().count() > 1) { return None }
     if f.any(&|t| matches!(t, T::Where(..))) { return no(format!("Several ranges stand behind one formula in \"{typed}\". Ask for each of them alone."), None) }
     let Some((x, lo, hi)) = span(v) else { return no(format!("The braces in \"{typed}\" are its range in Desmos. Give one letter between two numbers, as in \"y = {} {{0 < x < 3}}\".", f.text()), Some(format!("y = {} {{0 < x < 3}}", f.text()))) };
     if matches!(f, T::Group(p) if p.len() == 2) {
@@ -733,6 +743,9 @@ fn surface(raw: &str) -> Option<Notation> {
     };
     if t.contains(',') || !t.contains('z') { return None }
     let (a, b) = (words::math(l.trim())?, words::math(r.trim())?);
+    // Without a word for a picture, letters on both sides make an identity or an equation to be solved
+    let plotted = drawn.is_some() || low.trim() != t;
+    if !plotted && a.variables().iter().any(|v| b.variables().contains(v)) { return None }
     let powers = |e: &Expr| { let mut n = false; e.visit(&mut |x| { n |= x.head_name().is_some_and(|h| !matches!(h, "Plus" | "Times")) || x.args_of("Times").is_some_and(|v| v.iter().filter(|x| !x.variables().is_empty()).count() > 1); true }); n };
     if a.is_sym("z") && is(&b, &["x", "y"]) && powers(&b) { return to(wave(&b), vec!["Drawn for x and y from -3 to 3".into()]) }
     let whole = Expr::list(vec![a.clone(), b.clone()]);

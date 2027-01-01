@@ -293,13 +293,8 @@ const PAIRS: [(&str, &str); 5] = [("boys", "girls"), ("men", "women"), ("male", 
 
 /// What a reader would take for something else, and what is meant.
 pub(crate) const MEANT: &[(&str, &str)] = &[
-    // A power, a square and a cube of numbers, and not of a circuit or a figure
-    ("is # a power of #", "is $1 an exact power of $2"),
-    ("is # a|an integer|whole|exact|perfect power of #", "is $1 an exact power of $2"),
-    ("is # a square", "is $1 a perfect square"),
     ("(in) how many ways (are) (there) (can|to) (i|we|you) (write|express) # (be) (written) as a|the sum of # (positive) (whole) numbers|integers", "number of partitions of $1 into exactly $2 parts"),
-    ("is # a cube", "is $1 a perfect cube"),
-    ("(how) (many) (of) (the) (whole) numbers|integers (from|between) # to|and # (are) (that) (are) divisible by # and #", "how many numbers from $1 to $2 are divisible by both $3 and $4"),
+    ("how many (of) (the) (whole) numbers|integers (from|between) # to|and # (are) (that) (are) divisible by # and #", "how many numbers from $1 to $2 are divisible by both $3 and $4"),
     ("(a|the|on|if) (a|the) (map) (scale) (of) (is) # (and|,) # on|in the|a map (is|are|means|,) (how) (far|long|much|many) (km|metres|meters) (is|are|in) (that|it) (in) (reality|real-life|really)", "scale $1 map distance $2 real distance"),
     ("how long does|will|would (it) (a|an|the) stone|ball|rock|coin|apple|brick|object|body take|need to fall|drop (from) (down) #", "time to fall $1"),
     // A price that went up is a change and no rate of exchange
@@ -724,6 +719,12 @@ fn matrices(t: &str) -> Option<String> {
     let c = fits(t, "(what) (is) (the) sum|difference of|between (the) (two) (matrices) * and *").into_iter().find(|c| c.iter().all(|m| m.starts_with("{{") && m.ends_with("}}")))?;
     Some(if t.to_lowercase().contains("sum of") { format!("{} + {}", c[0], c[1]) } else { format!("{} + (-1) * {}", c[0], c[1]) })
 }
+/// A power, a square and a cube of numbers, and not of a circuit or a figure.
+fn power(t: &str) -> Option<String> {
+    let whole = |w: &str| !w.is_empty() && w.bytes().all(|c| c.is_ascii_digit() || c == b',' ) && w.split(',').skip(1).all(|p| p.len() == 3);
+    if let Some(c) = fits(t, "is # a|an (integer|whole|exact|perfect) power of #").into_iter().find(|c| whole(c[0]) && whole(c[1])) { return Some(format!("is {} an exact power of {}", c[0], c[1])) }
+    ["square", "cube"].iter().find_map(|k| fits(t, &format!("is # a {k}")).into_iter().find(|c| whole(c[0])).map(|c| format!("is {} a perfect {k}", c[0])))
+}
 /// Balls in boxes where the balls can be told apart and the boxes cannot, or neither of them.
 fn boxes(t: &str) -> Option<String> {
     let c = fits(t, "(in) (how) (many) (number) (of) ways (are) (there) (can) (to) (you|i|we) (put|place|distribute|divide|sort|share) # * balls|objects|things|items|toys|marbles|books (be) (put|placed|distributed) (into|in|among|to) # * boxes|bins|bags|piles|boxes|groups|urns (*)").into_iter().next()?;
@@ -754,7 +755,7 @@ fn sevens(t: &str) -> Option<String> {
 /// What no pattern can say
 fn unlisted(t: &str) -> Option<String> {
     let (low, w) = (t.to_lowercase(), t.split(' ').collect::<Vec<_>>());
-    if let Some(q) = noted(t).or_else(|| matrices(t)).or_else(|| boxes(&low)).or_else(|| sevens(t)).or_else(|| whole_list(&low)).or_else(|| shared(&low, &w)) {
+    if let Some(q) = noted(t).or_else(|| matrices(t)).or_else(|| boxes(&low)).or_else(|| sevens(t)).or_else(|| power(&low)).or_else(|| whole_list(&low)).or_else(|| shared(&low, &w)) {
         return Some(q);
     }
     let one = |x: &str| x.chars().count() == 1 && x.chars().all(char::is_alphabetic);
