@@ -634,10 +634,13 @@ pub fn closed(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> R<Option
     if let Some(v) = steps(cx, &f, x, &lo, hi, 2, &mut needs)? {
         if let Some(value) = tested(cx, &whole, x, &from, hi, &v, &needs)? { return Ok(Some(Closed { value, how: format!("By parts, or with the tangent in the place of {x}. {KNOWN}"), needs })); }
     }
-    // Divided by x: the integral of the Laplace transform over the other letter, as those of (Exp[-a x] - Exp[-b x])/x
-    if lo.is_int(0) && hi.is(sym::INFINITY) && !all {
+    Ok(None)
+}
+/// f = g/x from 0 on: the integral of the Laplace transform of g over the other letter, as for (Exp[-a x] - Exp[-b x])/x.
+pub fn divided(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> R<Option<Closed>> {
+    if lo.is_int(0) && hi.is(sym::INFINITY) && f.contains(x) && f.leaves() <= 200 {
         let p = Expr::sym("\u{1}s");
-        let Some(g) = found(cx, "Expand[Simplify[ff xx]]", &[("ff", &f), ("xx", x)])? else { return Ok(None) };
+        let Some(g) = found(cx, "Expand[Simplify[ff xx]]", &[("ff", f), ("xx", x)])? else { return Ok(None) };
         // It is there only where all exponential functions fall
         let mut needs = vec![];
         let (mut rates, mut odd, mut turning) = (vec![], false, vec![]);
@@ -665,10 +668,10 @@ pub fn closed(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> R<Option
         let mut ends = vec![];
         for to in [Expr::symbol(sym::INFINITY), int(0)] { ends.push(cx.glance(&put("Limit[ww, ss -> aa]", &[("ww", &w), ("ss", &p), ("aa", &to)]), 300_000_000)?); }
         if let [Some(a), Some(b)] = &ends[..] {
-            let mut value = tested(cx, &f, x, &lo, hi, &minus(a, b), &needs)?;
+            let mut value = tested(cx, f, x, lo, hi, &minus(a, b), &needs)?;
             if value.is_none() && !turning.is_empty() {
                 for l in turning { let c = Expr::fn2(sym::GREATER, l, int(0)); if !needs.contains(&c) { needs.push(c); } }
-                value = tested(cx, &f, x, &lo, hi, &minus(a, b), &needs)?;
+                value = tested(cx, f, x, lo, hi, &minus(a, b), &needs)?;
             }
             if let Some(value) = value { return Ok(Some(Closed { value, how: format!("What is divided by {x} has a Laplace transform, and its integral from 0 on is this one. {KNOWN}"), needs })); }
         }
@@ -737,6 +740,7 @@ fn tested(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr, v: &Expr, needs
         // What is said of all numbers holds for negative ones as well. These can only speak against it
         let below = places.iter().any(|p| *p < 0);
         if below && names.is_empty() { break; }
+        if !below && seen >= 2 { continue; }
         let set = |e: &Expr| names.iter().enumerate().fold(e.clone(), |e, (i, n)| at(&e, n, &Expr::frac(places[i % 5], 10)));
         let mut fits = true;
         for c in needs { fits &= cx.glance(&set(c), 2_000_000)?.is_some_and(|c| c.is(sym::TRUE)); }

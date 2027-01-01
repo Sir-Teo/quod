@@ -394,11 +394,21 @@ fn definite(cx: &mut Cx, a: &[Expr], f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -
     if let Some(v) = endless::over_line(cx, f, x, lo, hi)? {
         return Ok(v);
     }
-    let family = crate::families::closed(cx, f, x, lo, hi)?;
-    if let Some(v) = family.filter(|v| !v.needs.iter().any(|c| cx.decide(c) == Some(false))) {
+    // A quotient of polynomials between two numbers is a matter of its antiderivative. Otherwise the families may use a
+    // part of the time, and what comes after them has the rest
+    let bounded = ![lo, hi].iter().any(|e| e.any(&mut |t| t.is(sym::INFINITY)));
+    let rational = !f.any(&mut |t| t.contains(x) && t != x && !t.is_atom() && !matches!(t.head_sym(), Some(sym::PLUS | sym::TIMES)) && !t.args_if(sym::POWER).is_some_and(|p| p[1].as_i64().is_some()));
+    let take = |cx: &mut Cx, part: u64, how: fn(&mut Cx, &Expr, &Expr, &Expr, &Expr) -> Result<Option<crate::families::Closed>, Stop>| -> Result<Option<Found>, Stop> {
+        let ran = work::within(work::Limits { units: Some(work::left() / 3 * part), ..Default::default() }, || how(cx, f, x, lo, hi));
+        cx.spend(0)?;
+        let Some(v) = (if ran.why.is_some() { None } else { ran.value? }) else { return Ok(None) };
+        if v.needs.iter().any(|c| cx.decide(c) == Some(false)) { return Ok(None); }
         v.needs.into_iter().try_for_each(|c| cx.covers(c))?;
         cx.note(v.how);
-        return Ok(Found::Weak(v.value, Basis::Certified));
+        Ok(Some(Found::Weak(v.value, Basis::Certified)))
+    };
+    if !(bounded && rational) {
+        if let Some(v) = take(cx, 1, crate::families::closed)? { return Ok(v); }
     }
     // A power of x beside one of E: where the search ends in a decimal value, the Gamma function has a formula
     let (e, rest): (Vec<&Expr>, Vec<&Expr>) = f.args_if(sym::TIMES).unwrap_or_default().iter().partition(|t| t.args_if(sym::POWER).is_some_and(|p| p[0].is(sym::E)));
@@ -407,6 +417,7 @@ fn definite(cx: &mut Cx, a: &[Expr], f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -
             return Ok(v);
         }
     }
+    if let Some(v) = take(cx, 2, crate::families::divided)? { return Ok(v); }
     Ok(match search(cx, "Integrate", a)? {
         // What was proved is that an antiderivative was differentiated back and has these values at the ends. That it is
         // continuous between them comes from interval arithmetic, not from the checker.
@@ -1101,6 +1112,12 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     let over_integers = a.get(2).is_some_and(|d| d.is_sym("Integers"));
     if name == "Solve" && !over_integers {
         if let Some(v) = crate::within::lambert(cx, a)? {
+            // A name that few know, so its value stands beside it
+            let mut near = vec![];
+            for r in v.args().iter().filter_map(|s| s.args().first().and_then(|r| r.args_if(sym::RULE))) {
+                if let Some(d) = crate::tool::value_of(cx, &r[1])? { near.push(format!("{d:.10}")); }
+            }
+            if !near.is_empty() { cx.note(format!("As decimals: {} = {}. ProductLog[z] is the w with w E^w = z", a[1], near.join(" and "))); }
             return Ok(Found::Weak(v, Basis::Certified));
         }
     }

@@ -34,7 +34,7 @@ pub fn sentence(s: &str) -> String {
 fn give(cx: &mut Cx, o: Outcome, test: impl FnOnce(&mut Cx, &Expr) -> Result<Basis, Stop>) -> F {
     let v = o.value.expect("not refused");
     if v.is_sym("Indeterminate") {
-        return cx.refuse(quod_kernel::Kind::Undefined, "This has no value: what is added up does not come closer to any number");
+        return cx.refuse(quod_kernel::Kind::Undefined, "It diverges, so it has no value: what is added up does not come closer to any number");
     }
     for c in o.conditions {
         cx.covers(c)?;
