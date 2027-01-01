@@ -93,12 +93,13 @@ set is = is|was|shows|showed|reads
 set when = ( at|in|by (the) noon|midnight|night|morning|evening|afternoon|dawn|dusk / today|yesterday|now|tomorrow|then|overnight )
 up: @is {x:temp?} colder|cooler|lower => 0 - x
 up: @is {x:temp?} warmer|higher => x
-up: [ falls|drops|sinks / goes down ] by {x:temp?} => 0 - x
-up: [ rises|climbs / goes up ] by {x:temp?} => x
+up: [ falls|drops|sinks|fell|dropped|sank / goes|went down ] by {x:temp?} => 0 - x
+up: [ rises|climbs|rose|climbed / goes|went up ] by {x:temp?} => x
 say <when> <it> @is {x:temp?} <when> => new t; t = x
 say (then) <at> <it> {x:up} => known t; then W; t := t + x
 say (then) <it> {x:up} <at> => known t; then W; t := t + x
 say <when> <it> @is {x:temp?} <when> and {y:temp?} <when> => new t; t = x; t := y
+say <when> <it> @is {x:temp?} (<when>) (,) and|then (then|it) {y:up} => new t; t = x; t := t + y
 say <when> <it> @is {x:temp?} => known t; t := x
 ask what|how_warm|how_cold|how_high is|was <it> (now|then|afterwards) => moved t; t
 ask what|how_warm|how_cold|how_high is|was <it> at|in (the) {W:phrase} => moved t; then at W; t
@@ -106,6 +107,8 @@ ask by how_much|how_many (degrees) did <it> rise|climb|go_up => moved t; test t 
 ask by how_much|how_many (degrees) did <it> fall|drop|sink|go_down => moved t; test t < old(t); old(t) - t
 read At noon it is 8 degrees. By midnight it is 11 degrees colder. What is the temperature at midnight? => -3 degrees
 twin At noon it is 8 degrees. By midnight it is 5 degrees colder. What is the temperature at midnight? => 3 degrees
+read The temperature was -3 and rose by 8 degrees. What is it now? => 5 degrees
+twin The temperature was -3 and fell by 8 degrees. What is it now? => -11 degrees
 read A thermometer shows -4 degrees in the morning and 7 degrees at noon. By how much did it rise? => 11 degrees
 
 scene seats that are free

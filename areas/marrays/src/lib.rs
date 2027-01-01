@@ -178,7 +178,7 @@ fn pasted(t: &str) -> Option<Expr> {
 /// to everybody, `rand(1, 6)` is a die elsewhere.
 const OWN: &str = "zeros|ones|eye|linspace|logspace|magic|repmat|reshape|numel|cumsum|cumprod|polyfit|polyval|fprintf|sprintf|disp|isempty|isnan|randi|randperm|meshgrid|fliplr|flipud|circshift|nnz|unique|strrep|strsplit|num2str|mat2str|idivide|fix|rem|int8|int16|int32|int64|uint8|uint16|uint32|uint64|ismember|sortrows|trapz|interp1|nchoosek|corrcoef|intmax|intmin|deal|upper|lower";
 /// The same with the bracket, and what else can be nothing but this notation, for the index.
-const SIGNS: &str = "zeros(|ones(|eye(|space(|magic(|repmat(|reshape(|numel(|cumsum(|cumprod(|polyfit(|polyval(|printf(|disp(|isempty(|isnan(|randi(|randperm(|meshgrid(|fliplr(|flipud(|circshift(|nnz(|unique(|strrep(|strsplit(|num2str(|mat2str(|idivide(|fix(|rem(|int8(|int16(|int32(|int64(|ismember(|sortrows(|trapz(|interp1(|nchoosek(|corrcoef(|intmax(|intmin(|deal(|upper(|lower(|([|= rand(|(end|]&;|=&:";
+const SIGNS: &str = "zeros(|ones(|eye(|space(|magic(|repmat(|reshape(|numel(|cumsum(|cumprod(|polyfit(|polyval(|printf(|disp(|isempty(|isnan(|randi(|randperm(|meshgrid(|fliplr(|flipud(|circshift(|nnz(|unique(|strrep(|strsplit(|num2str(|mat2str(|idivide(|fix(|rem(|int8(|int16(|int32(|int64(|ismember(|sortrows(|trapz(|interp1(|nchoosek(|corrcoef(|intmax(|intmin(|deal(|upper(|lower(|([|= rand(|(end|]&;|=&:|[&[&]&]|[&=";
 /// A program on one line: x = linspace(0, 1, 5), det([1 2; 3 4]), s = 'hello'; s(end:-1:1).
 fn line(t: &str) -> Option<Expr> {
     let t = t.trim();

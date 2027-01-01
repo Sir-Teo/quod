@@ -159,7 +159,9 @@ fn dist(q: &mut Q) -> Option<Result<Dist, String>> {
     }
     let df = |q: &mut Q| q.after(&["degrees of freedom", "degree of freedom", "df", "d . f .", "dof", "ν", "nu"]).or_else(|| q.before(&["degrees of freedom", "degree of freedom", "df", "dof"]));
     if let Some(j) = word(q, &["chi squared", "chi square", "chisquare", "chisq", "chi2", "χ", "chi"]) {
-        q.takes(&["²", "2"]);
+        // chi 2 and χ²: the 2 right behind the word, and no other one
+        let squared = matches!(q.raw(j), "²" | "2") && j > 0 && matches!(q.raw(j - 1), "chi" | "χ");
+        let j = if squared { q.mark(j, 1); j + 1 } else { j };
         q.claim("a chi-square distribution");
         let k = match args(q, j).as_deref() { Some([k]) => Some(k.clone()), _ => df(q) };
         let Some(df) = k else { return need("I need the degrees of freedom, for example chi-square with df 3") };

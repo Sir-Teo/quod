@@ -97,6 +97,8 @@ say {A:thing} is|am {n:n} <aged> <now> => a[A] = n
 say {A:thing} is|am {n:n} <aged> [, / and] [that / which] is {t:old} => a[A] = n; t = a[A]
 say {A:thing} is|am {k:n} years older than {t:old} => a[A] = t + k
 say {A:thing} is|am {k:n} years younger than {t:old} => a[A] = t - k
+say {A:thing} is|am {k:n} years older than {t:old} , who|which is {n:n} (<aged>) => t = n; a[A] = t + k
+say {A:thing} is|am {k:n} years younger than {t:old} , who|which is {n:n} (<aged>) => t = n; a[A] = t - k
 say {A:thing} is|am (exactly|just) {k:times} as old as {t:old} => a[A] = k * t
 say {A:thing} is|am (exactly|just) {k:times} as old as {t:old} , who is {n:n} => t = n; a[A] = k * t
 say {A:thing} is|am {k:times} {t:old} => a[A] = k * t
@@ -149,5 +151,7 @@ read Five years ago Ida was half as old as she is today. How old is Ida? => 10
 twin Six years ago Ida was half as old as she is today. How old is Ida? => 12
 read Two brothers are 6 years apart. In 4 years the older will be twice as old as the younger. How old are they now? => 2 and 8
 twin Two brothers are 6 years apart. In 3 years the older will be twice as old as the younger. How old are they now? => 3 and 9
+read Jane is 5 years younger than Mark, who is 32. How old is Jane? => 27
+twin Jane is 5 years older than Mark, who is 32. How old is Jane? => 37
 refuse Tom is 4 years younger than twice Ann's age. How old is Tom? => the age of Ann
 refuse Mum is 41. How old am I? => nothing told

@@ -77,7 +77,7 @@ scene filled or emptied at some speed
 about filled empties filling pump pipe pipes tap litres fill
 name v = how much it holds
 name r = how much flows in one minute
-set tank = pool|tank|cistern|bath|basin|barrel|cellar|pond|bucket
+set tank = swimming_pool|pool|tank|cistern|bath|basin|barrel|cellar|pond|bucket
 set full = filled|emptied
 set per = a|per|each|every
 say a|the @tank (of) {x:len} by {y:len} by {z:len} is @full (at|with) {q:vol} @per {u:unit} => v = x * y * z * 1000 * litre / (metre * metre * metre); r = q / u
@@ -96,6 +96,7 @@ ask how_long does|will it|this take to fill|pump|deliver {x:vol} => x / r
 ask how_long does it|the_pump|the_pipe|the_tap need for {x:vol} => x / r
 read A pool 10 m by 5 m by 2 m is filled at 200 l per minute. How long does it take? => 8 hours 20 minutes
 twin A pool 10 m by 5 m by 1 m is filled at 200 l per minute. How long does it take? => 4 hours 10 minutes
+read A swimming pool of 50000 litres is filled at 40 litres a minute. How long does it take? => 20 hours 50 minutes
 read A cistern of 900 litres is filled by two pipes with 20 and 25 litres a minute. How long does it take? => 20 minutes
 read A pump empties a pool of 9000 litres in 6 hours. How much is in the pool after 2 hours? => 6,000 litres
 twin A pump fills a pool of 9000 litres in 6 hours. How much is in the pool after 2 hours? => 3,000 litres

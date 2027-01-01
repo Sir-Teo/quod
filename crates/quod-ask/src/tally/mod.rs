@@ -362,6 +362,7 @@ mod tests {
             ("One third of a class of 27 wears glasses. How many pupils do not wear glasses?", "18 pupils"),
             ("A parking garage costs 2 euros for the first hour and 1.50 for every further hour. How much are 5 hours?", "8 euros"),
             ("Sam and Lily shared 35 marbles. Sam got 5 more than Lily. How many did Lily get?", "15 marbles"),
+            ("A school orders 350 pencils. 120 arrive on Monday and 95 on Tuesday. How many are still missing?", "135 pencils"),
             ("We need 45 chairs. There are 6 rows with 6 chairs. How many are missing?", "9 chairs"),
             ("A 250 g pack of butter costs 2.20. What does a kilo cost?", "8.8"),
             ("I bought 3 T-shirts at 12 euros and got 6 euros off. What did I pay?", "30 euros"),

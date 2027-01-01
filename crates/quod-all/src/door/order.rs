@@ -33,6 +33,23 @@ fn opened(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, near: boo
         a.page.query = text.trim().into();
         return (a, by);
     }
+    // What other programs write goes first: the readers behind would take its commas, colons and braces for something else
+    match quod_ask::notation(text) {
+        Some(quod_ask::Notation::To(said)) => {
+            let (mut a, by) = after(s, &said.text, cx, brain, near);
+            a.page.query = text.trim().into();
+            a.page.reading.retold(said);
+            return (a, by);
+        }
+        Some(quod_ask::Notation::Stop(message, form)) => {
+            let nearest = form.into_iter().map(|q| Link::new(q.clone(), q)).collect();
+            return (Asked::done(Page { problem: Some(Problem { message, word: None, nearest }), ..Page::of(text) }), By::Before);
+        }
+        None => after(s, text, cx, brain, near),
+    }
+}
+/// Everybody else, once the notation is settled
+fn after(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, near: bool) -> (Asked, By) {
     let shorter = stepwise(text);
     let text = shorter.as_deref().unwrap_or(text);
     if let Some(t) = program(text) {
@@ -572,6 +589,8 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
 pub fn reading(s: &System, text: &str, cx: &Context, brain: &dyn Brain, units: u64) -> Option<Reading> {
     let named = super::characters(text);
     let text = named.as_deref().unwrap_or(text);
+    let noted = quod_ask::notation(text);
+    let text = match &noted { Some(quod_ask::Notation::To(said)) => &said.text, Some(quod_ask::Notation::Stop(..)) => return None, None => text };
     if let Some(n) = crate::names::read(&s.kernel(), text) {
         return Some(small_reading(s, &n));
     }

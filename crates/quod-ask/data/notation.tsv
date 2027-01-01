@@ -1,0 +1,259 @@
+# Calls as other programs write them, and what they are in Quod. The first line that fits is taken.
+#     names(values)    what it is here    a note for the page, if something has to be said
+# A value is a letter that says what may stand there: f g h formulas, e a relation (= < >), x y t s k a letter, a b c d p q r numbers or
+# formulas, n m whole numbers, L a list, M a matrix, F a list of formulas, G a list of relations, X a list of letters, P Q R points,
+# S a text, j a function such as @(x) x^2, with its letter in v. v is else the letter that the formula is about.
+# The second list, matrix or relation of a call is L2, M2, e2. What begins with ~ is a question in words with the values in braces; everything else is the language.
+
+# ---- equations
+solve|solveset|nonlinsolve(f, x)	Solve[f == 0, x]
+solve|solveset(e, x)	Solve[e, x]
+solve(f, x, a)	Solve[f == 0, x]	The third value of solve was not used: every solution is given
+solve|linsolve|nonlinsolve(F, X)	Solve[Thread[F == 0], X]
+solve|linsolve|fsolve(G, X)	Solve[G, X]
+solve|linsolve(F, x, y)	Solve[Thread[F == 0], {x, y}]
+solve(G, x, y)	Solve[G, {x, y}]
+solve(G, x, y, z)	Solve[G, {x, y, z}]
+solve|linsolve(G)	Solve[G]
+solve(e, e, x, y)	Solve[{e, e2}, {x, y}]
+roots|nroots|Roots|Root|allroots|realroots|polroots|real_roots(f)	Solve[f == 0, v]
+roots|nroots|polroots(f, x)	Solve[f == 0, x]
+roots(L)	Solve[Fold[#1*x + #2 &, 0, L] == 0, x]	The list has the coefficients of a polynomial in x, the highest power first
+nsolve|fsolve(f, x)	NSolve[f == 0, x]
+nsolve|fsolve(e, x)	NSolve[e, x]
+nsolve|find_root|findroot|fsolve(f, x, a)	FindRoot[f, {x, a}]
+nsolve|fsolve(e, x, a)	FindRoot[e, {x, a}]
+nsolve|fsolve(f, a)	FindRoot[f, {v, a}]
+Eq(f, g)	f == g
+Int|Integer(a)	a
+Rational|Fraction(n, m)	n/m
+# ---- derivatives
+diff|Diff|derivative|Derivative|D|differentiate(f)	D[f, v]
+diff|Diff|derivative|Derivative|D|differentiate|deriv(f, x)	D[f, x]
+diff|Diff|derivative|Derivative|D|differentiate|deriv(f, x, n)	D[f, {x, n}]
+diff|Diff|derivative|Derivative|D|differentiate(f, x, y)	D[f, x, y]
+diff|derivative|Derivative(f, x, x, x)	D[f, {x, 3}]
+diff|derivative|Derivative(f, (x, n))	D[f, {x, n}]
+diff|Derivative(f, n)	D[f, {v, n}]
+gradient|grad(f, X)	Grad[f, X]
+jacobian(F, X)	D[F, {X}]
+hessian(f, X)	D[f, {X, 2}]
+# ---- integrals
+int|Int|integrate|Integrate|integral|Integral|antiderivative(f)	Integrate[f, v]
+int|Int|integrate|Integrate|integral|Integral|antiderivative(f, x)	Integrate[f, x]
+int|Int|integrate|Integrate|integral|Integral(f, x, a, b)	Integrate[f, {x, a, b}]
+int|Int|integrate|Integrate|integral|Integral(f, (x, a, b))	Integrate[f, {x, a, b}]
+int|Int|integrate|Integrate|integral|Integral(f, x = a..b)	Integrate[f, {x, a, b}]
+int|integrate|Integrate|integral|Integral(f, x, [a, b])	Integrate[f, {x, a, b}]
+int|integrate|Integrate|integral|Integral(f, a, b)	Integrate[f, {v, a, b}]
+int|integrate|integral(f, (x, a, b), (y, c, d))	Integrate[Integrate[f, {x, a, b}], {y, c, d}]
+int|integrate|integral(f, x = a..b, y = c..d)	Integrate[Integrate[f, {x, a, b}], {y, c, d}]
+int|integrate(f, x, y)	Integrate[Integrate[f, x], y]
+quad|integral|nintegrate|NIntegral(j, a, b)	NIntegrate[j, {v, a, b}]
+quad|nintegrate|NIntegral(f, x, a, b)	NIntegrate[f, {x, a, b}]
+quad|nintegrate|NIntegral(f, (x, a, b))	NIntegrate[f, {x, a, b}]
+# ---- limits, series, sums
+limit|Limit|lim(f, x, a)	Limit[f, x -> a]
+limit|Limit|lim(f, x = a)	Limit[f, x -> a]
+limit|Limit|lim(f, (x, a))	Limit[f, x -> a]
+limit|Limit|lim(f, x -> a)	Limit[f, x -> a]
+limit|Limit|lim(f, x, a, "+")	Limit[f, x -> a, Direction -> "FromAbove"]
+limit|Limit|lim(f, x, a, "right")	Limit[f, x -> a, Direction -> "FromAbove"]
+limit|Limit|lim(f, x = a, right)	Limit[f, x -> a, Direction -> "FromAbove"]
+limit|Limit|lim(f, x, a, plus)	Limit[f, x -> a, Direction -> "FromAbove"]
+limit|Limit|lim(f, x, a, "-")	Limit[f, x -> a, Direction -> "FromBelow"]
+limit|Limit|lim(f, x, a, "left")	Limit[f, x -> a, Direction -> "FromBelow"]
+limit|Limit|lim(f, x = a, left)	Limit[f, x -> a, Direction -> "FromBelow"]
+limit|Limit|lim(f, x, a, minus)	Limit[f, x -> a, Direction -> "FromBelow"]
+limit|Limit|lim(f, a)	Limit[f, v -> a]
+limit|Limit|lim(f)	Limit[f, v -> 0]	No place was given, and MATLAB takes 0 then
+series(f, x, a, n)	Series[f, {x, a, n - 1}]	The last value of series is the power that is left out, as in SymPy and Maple
+series(f, x = a, n)	Series[f, {x, a, n - 1}]	The last value of series is the power that is left out, as in SymPy and Maple
+series(f, x, a)	Series[f, {x, a, 5}]	The terms up to the fifth power are shown, as in SymPy
+series(f, x)	Series[f, {x, 0, 5}]	The terms up to the fifth power are shown, as in SymPy
+series(f)	Series[f, {v, 0, 5}]	The terms up to the fifth power are shown, as in SymPy
+taylor(f)	Series[f, {v, 0, 5}]	The terms up to the fifth power are shown, as in MATLAB
+taylor(f, x)	Series[f, {x, 0, 5}]	The terms up to the fifth power are shown, as in MATLAB
+taylor(f, x, "Order", n)	Series[f, {x, 0, n - 1}]	Order in MATLAB is the first power that is left out
+taylor(f, x, a, "Order", n)	Series[f, {x, a, n - 1}]	Order in MATLAB is the first power that is left out
+taylor(f, x = a, n)	Series[f, {x, a, n - 1}]	The last value is the power that is left out, as in Maple
+taylor|Taylor|TaylorSeries(f, x, a, n)	Series[f, {x, a, n}]	The terms up to this power are shown, as in Maxima and SageMath
+TaylorPolynomial|Taylor(f, a, n)	Series[f, {v, a, n}]
+taylor(f, x, a)	Series[f, {x, a, 5}]	The terms up to the fifth power are shown, as in MATLAB
+sum|Sum|summation|symsum|nsum(f, k, a, b)	Sum[f, {k, a, b}]
+sum|Sum|summation|symsum|nsum(f, (k, a, b))	Sum[f, {k, a, b}]
+sum|Sum|summation|symsum|add(f, k = a..b)	Sum[f, {k, a, b}]
+sum|Sum|sumalt(k = a, b, f)	Sum[f, {k, a, b}]
+sum|Sum(f, k = a, b)	Sum[f, {k, a, b}]
+product|Product|prod|symprod|mul(f, k, a, b)	Product[f, {k, a, b}]
+product|Product|prod|symprod|mul(f, (k, a, b))	Product[f, {k, a, b}]
+product|Product|prod|symprod|mul(f, k = a..b)	Product[f, {k, a, b}]
+product|Product|prod(k = a, b, f)	Product[f, {k, a, b}]
+# ---- formulas
+subs|substitute|eval|evaluate(f, x, a)	f /. x -> a
+subs|substitute|eval|evaluate(f, x = a)	f /. x -> a
+subs|substitute(x = a, f)	f /. x -> a
+subs(a, x, f)	f /. x -> a
+factor|factorise|factorize(f, x)	Factor[f]
+factorise|factorize(f)	Factor[f]
+ratsimp|fullratsimp|radsimp|normal|cancel|ratnormal(f)	Simplify[f]
+trigsimp|fullsimplify|FullSimplify|powsimp(f)	Simplify[f]
+trigexpand|expand_trig(f)	TrigExpand[f]
+together(f)	Together[f]
+collect(f, x)	Collect[f, x]
+apart|partfrac|PartialFractions(f)	Apart[f]
+apart|partfrac|PartialFractions(f, x)	Apart[f, x]
+coeff|coefficient|Coeff(f, x, n)	Coefficient[f, x, n]
+degree(f, x)	Exponent[f, x]
+resultant(f, g, x)	Resultant[f, g, x]
+discriminant|poldisc(f, x)	Discriminant[f, x]
+poldisc|discriminant(f)	Discriminant[f, v]
+quo(f, g, x)	PolynomialQuotient[f, g, x]
+rem(f, g, x)	PolynomialRemainder[f, g, x]
+N|n|evalf|vpa|numeric(a)	N[a]
+evalf|vpa|N|n|numeric(a, n)	N[a, n]
+float|bfloat(a)	N[a]
+latex(f)	TeXForm[f]
+groebner|groebner_basis(F)	GroebnerBasis[F, X]
+groebner|groebner_basis(F, X)	GroebnerBasis[F, X]
+groebner|groebner_basis(F, x, y)	GroebnerBasis[F, {x, y}]
+piecewise(e, a, e, b, c)	Piecewise[{{a, e}, {b, e2}}, c]
+piecewise(e, a, b)	Piecewise[{{a, e}}, b]
+# ---- transforms and differential equations
+laplace|laplace_transform(f)	LaplaceTransform[f, t, s]
+laplace|laplace_transform(f, t, s)	LaplaceTransform[f, t, s]
+ilaplace|invlaplace|inverse_laplace_transform(f)	InverseLaplaceTransform[f, s, t]
+ilaplace|invlaplace|inverse_laplace_transform(f, s, t)	InverseLaplaceTransform[f, s, t]
+# ---- whole numbers
+isprime|is_prime|isPrime|primep|ispseudoprime|IsPrime(a)	PrimeQ[a]
+ifactor|factorint|factorinteger|primefactors|PrimeFactors(a)	FactorInteger[a]
+nextprime|next_prime|NextPrime(a)	NextPrime[a]
+prevprime|precprime|prev_prime|previous_prime|PreviousPrime(a)	NextPrime[a, -1]
+ithprime|nthprime(n)	Prime[n]
+primepi|numprimes(a)	PrimePi[a]
+totient|eulerphi|euler_phi|phi(n)	EulerPhi[n]
+divisors|Divisors(n)	Divisors[n]
+divisor_count|numdiv|tau(n)	DivisorSigma[0, n]
+divisor_sigma|sigma(n)	DivisorSigma[1, n]
+znprimroot|primitive_root(n)	PrimitiveRoot[n]
+pow(a, b)	a^b
+pow|powermod|power_mod|powmod(a, b, m)	PowerMod[a, b, m]
+mod_inverse|modinv|invmod(a, m)	PowerMod[a, -1, m]
+legendre_symbol|kronecker(a, n)	JacobiSymbol[a, n]
+contfrac|continued_fraction|ContinuedFraction(a)	ContinuedFraction[a, 20]	The first 20 places are shown
+comb|nCr|ncr|choose|Choose(a, b)	Binomial[a, b]
+perm|nPr|npr(n, m)	n!/(n - m)!
+log(a, b)	Log[b, a]	The second number is the base, as in Python and spreadsheets
+logb|Log(a, b)	Log[b, a]	The second number is the base
+nthroot|NthRoot|surd|root(a, n)	Surd[a, n]
+hypot(a, b)	Sqrt[a^2 + b^2]
+radians|deg2rad(a)	a*Pi/180
+degrees|rad2deg(a)	a*180/Pi
+divmod(a, b)	{Quotient[a, b], Mod[a, b]}
+fmod(a, b)	Mod[a, b]
+factorial2(n)	n!!
+# ---- lists
+total(L)	Total[L]
+sum|np.sum|fsum(L)	~ sum of {L}
+mean|average|avg|np.mean|np.average(L)	~ mean of {L}
+median|np.median(L)	~ median of {L}
+mode|np.mode(L)	~ mode of {L}
+std|stdev|np.stdev(L)	~ sample standard deviation of {L}
+np.std|pstdev(L)	~ population standard deviation of {L}	NumPy divides by n unless ddof = 1 is given
+np.std(L, ddof = 0)	~ population standard deviation of {L}
+np.var(L, ddof = 0)	~ population variance of {L}
+np.std(L, ddof = 1)	~ sample standard deviation of {L}
+var|variance|np.variance(L)	~ sample variance of {L}
+std|stdev(L, 1)	~ population standard deviation of {L}	With a 1 behind it MATLAB divides by n
+var(L, 1)	~ population variance of {L}	With a 1 behind it MATLAB divides by n
+std|stdev(L, 0)	~ sample standard deviation of {L}
+var(L, 0)	~ sample variance of {L}
+np.var|pvariance(L)	~ population variance of {L}	NumPy divides by n unless ddof = 1 is given
+np.var(L, ddof = 1)	~ sample variance of {L}
+max|np.max|np.amax(L)	Max[L]
+min|np.min|np.amin(L)	Min[L]
+prod|np.prod(L)	Apply[Times, L]
+len|length|numel|np.size(L)	Length[L]
+sorted|np.sort(L)	Sort[L]
+np.cumsum(L)	Accumulate[L]
+np.diff(L)	Differences[L]
+np.dot|np.inner|DotProduct|dot(L, L)	Dot[L, L2]
+np.cross|CrossProduct(L, L)	Cross[L, L2]
+np.array|array|list|np.asarray|Matrix|matrix|np.matrix|vector(L)	L
+np.array|Matrix|matrix|np.asarray|np.matrix|mat(M)	M
+np.arange(n)	Range[0, n - 1]
+np.arange(n, m)	Range[n, m - 1]
+np.linspace(a, b, n)	Subdivide[a, b, n - 1]
+histogram|Histogram(L)	Histogram[L]
+bar(L)	BarChart[L]
+# ---- matrices
+Determinant|np.det|determinant(M)	Det[M]
+Inverse|np.inv|inverse(M)	Inverse[M]
+Transpose|np.transpose|transpose(M)	Transpose[M]
+eigenvals|eigenvalues|Eigenvalues|np.eigvals|eigvals(M)	Eigenvalues[M]
+eigenvects|eigenvectors|Eigenvectors(M)	Eigensystem[M]
+rref|ReducedRowEchelonForm(M)	RowReduce[M]
+np.matmul|np.dot(M, M)	Dot[M, M2]
+np.solve|linsolve|LinearSolve(M, L)	LinearSolve[M, L]
+charpoly|CharacteristicPolynomial(M)	CharacteristicPolynomial[M, x]
+det(M)	Det[M]
+inv(M)	Inverse[M]
+rank(M)	MatrixRank[M]
+trace(M)	Tr[M]
+# ---- chance
+normpdf(a)	PDF[NormalDistribution[0, 1], a]
+normpdf(a, b, c)	PDF[NormalDistribution[b, c], a]
+normcdf(a)	CDF[NormalDistribution[0, 1], a]
+normcdf(a, b, c)	CDF[NormalDistribution[b, c], a]	Read as in MATLAB: the value, the mean and the standard deviation
+norminv|invNorm(a)	Quantile[NormalDistribution[0, 1], a]
+norminv|invNorm(a, b, c)	Quantile[NormalDistribution[b, c], a]
+binopdf(a, n, p)	PDF[BinomialDistribution[n, p], a]
+binocdf(a, n, p)	CDF[BinomialDistribution[n, p], a]
+poisspdf(a, b)	PDF[PoissonDistribution[b], a]
+poisscdf(a, b)	CDF[PoissonDistribution[b], a]
+exppdf(a, b)	PDF[ExponentialDistribution[1/b], a]	The second value is the mean, as in MATLAB
+expcdf(a, b)	CDF[ExponentialDistribution[1/b], a]	The second value is the mean, as in MATLAB
+tcdf(a, b)	CDF[StudentTDistribution[b], a]
+tpdf(a, b)	PDF[StudentTDistribution[b], a]
+tinv(a, b)	Quantile[StudentTDistribution[b], a]
+chi2cdf(a, b)	CDF[ChiSquareDistribution[b], a]
+chi2pdf(a, b)	PDF[ChiSquareDistribution[b], a]
+chi2inv(a, b)	Quantile[ChiSquareDistribution[b], a]
+fcdf(a, b, c)	CDF[FRatioDistribution[b, c], a]
+unifcdf(a, b, c)	CDF[UniformDistribution[{b, c}], a]
+gamcdf(a, b, c)	CDF[GammaDistribution[b, c], a]
+# ---- signals and control
+fft|np.fft(L)	Fourier[L, FourierParameters -> {1, -1}]
+ifft|np.ifft(L)	InverseFourier[L, FourierParameters -> {1, -1}]
+# ---- pictures
+plot|Plot|graph|ezplot|fplot(f)	Plot[f, {v, -10, 10}]
+plot|ezplot|fplot(f, x = a..b)	Plot[f, {x, a, b}]
+plot|ezplot|fplot(f, (x, a, b))	Plot[f, {x, a, b}]
+plot|ezplot|fplot(f, [a, b])	Plot[f, {v, a, b}]
+plot|ezplot|fplot(f, x, a, b)	Plot[f, {x, a, b}]
+plot|ezplot|fplot(j, [a, b])	Plot[j, {v, a, b}]
+plot|ezplot|fplot(j)	Plot[j, {v, -5, 5}]
+plot3d(f, x = a..b, y = c..d)	Plot3D[f, {x, a, b}, {y, c, d}]
+plot3d(f, (x, a, b), (y, c, d))	Plot3D[f, {x, a, b}, {y, c, d}]
+fsurf|ezsurf(j)	Plot3D[j, {x, -5, 5}, {y, -5, 5}]
+fsurf|ezsurf(f)	Plot3D[f, {x, -5, 5}, {y, -5, 5}]
+fcontour|ezcontour(j)	ContourPlot[j, {x, -5, 5}, {y, -5, 5}]
+# ---- figures
+Circle|circle(P, a)	~ circle with centre {P} and radius {a}
+Sphere(P, a)	Graphics3D[Sphere[P, a]]
+Polygon|polygon|Triangle(P, Q, R)	~ polygon {P}, {Q}, {R}
+Polygon|polygon(P, Q, R, W)	~ polygon {P}, {Q}, {R}, {W}
+Polygon|polygon(P, Q, R, W, U)	~ polygon {P}, {Q}, {R}, {W}, {U}
+Distance|distance|dist(P, Q)	~ distance between {P} and {Q}
+Segment(P, Q)	~ distance between {P} and {Q}
+Midpoint|midpoint|Center(P, Q)	~ midpoint of {P} and {Q}
+Line|line(P, Q)	~ line through {P} and {Q}
+Slope|slope(P, Q)	~ slope of the line through {P} and {Q}
+Intersect|intersect|Intersection|intersection(e, e)	~ intersection of {e} and {e2}
+Intersect|intersect|Intersection|intersection(f, g)	~ intersection of y = {f} and y = {g}
+Tangent|tangent(a, f)	~ tangent to {f} at x = {a}
+Angle|angle(P, Q, R)	~ angle at {Q} between {P} and {R}
+Extremum|Extrema(f)	~ extrema of {f}
+Inflection|InflectionPoint(f)	~ inflection points of {f}
+Asymptote(f)	~ asymptotes of {f}
+FitLine|linregress(P, Q)	~ line through {P} and {Q}
