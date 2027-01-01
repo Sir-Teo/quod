@@ -297,10 +297,19 @@ pub struct Session {
     // The sequential mode
     log: Vec<String>,
     history: Vec<(u32, Value)>,
-    writers: HashMap<&'static str, (String, u64)>,
+    writers: HashMap<&'static str, Written>,
     later: HashMap<&'static str, Names>,
-    seen: HashMap<String, Vec<(&'static str, u64)>>,
+    /// What the names a cell read had for a meaning when it ran; "" is none.
+    seen: HashMap<String, Vec<(&'static str, String)>>,
     clock: u64,
+}
+/// Who gave a name its meaning last, and a fingerprint of that meaning. Two fingerprints are the same only if the definitions are:
+/// so a cell holds again when a name has lost a meaning that it got in the meantime, or has its old one back.
+struct Written {
+    cell: String,
+    /// What the cell did, whatever the name meant before.
+    did: String,
+    means: String,
 }
 const CACHE: usize = 400;
 const UNDO: usize = 500;
@@ -470,6 +479,18 @@ impl Session {
                 setters.entry(d.name).or_default().push((k, d.clause.as_deref(), None));
                 for c in d.changes.iter().filter(|c| **c != d.name) {
                     setters.entry(c).or_default().push((k, None, None));
+                }
+            }
+        }
+        if !seq {
+            // Here a name means what its one cell says, in whatever order the cells run, and nothing is left for Clear to do
+            for (k, a) in info.iter().enumerate() {
+                for n in cleared(&a.statements) {
+                    let Some(v) = setters.get_mut(n).filter(|v| v.iter().any(|x| x.0 != k)) else { continue };
+                    v.retain(|x| x.0 != k);
+                    if let Some(j) = v.iter().map(|x| x.0).find(|j| !cleared(&info[*j].statements).contains(n)) {
+                        problems[k].get_or_insert(format!("{n} has the meaning that {} gives it, for every cell of this notebook. To clear {n}, take that cell out; to work in the order of running, switch the notebook to Mathematica order.", self.who(j)));
+                    }
                 }
             }
         }
@@ -673,7 +694,7 @@ impl Session {
                 return Status::Stale;
             }
             let Some(seen) = self.seen.get(&c.id) else { return Status::Saved };
-            seen.iter().all(|(n, v)| self.writers.get(n).map_or(*v == 0, |w| w.1 == *v || w.0 == c.id))
+            seen.iter().all(|(n, v)| self.writers.get(n).map_or(v.is_empty(), |w| w.means == *v || w.cell == c.id))
         };
         match (ok, self.is_failed(k)) {
             (false, _) => Status::Stale,
@@ -1364,7 +1385,7 @@ impl Session {
                     }
                 }
             }
-            let seen = names.into_iter().map(|n| (n, self.writers.get(n).map_or(0, |w| w.1))).collect();
+            let seen = names.into_iter().map(|n| (n, self.means(n))).collect();
             self.seen.insert(id.clone(), seen);
         }
         let stamp = if self.nb.mode == Mode::Sequential { Some(seq_stamp(&self.nb.cells[k])) } else { self.graph().stamps[k].clone() };
@@ -1380,20 +1401,14 @@ impl Session {
         let seq = self.nb.mode == Mode::Sequential;
         let value = if run.failed { Value::Nothing } else { run.values.last().cloned().unwrap_or(Value::Nothing) };
         self.values.insert(run.id.clone(), value.clone());
+        let stamp = run.stamp.clone();
+        if seq {
+            self.note(&run, stamp.as_deref().unwrap_or(""));
+        }
         let c = &mut self.nb.cells[k];
-        let stamp = run.stamp;
         if !run.failed {
             if let Some(s) = &stamp {
                 self.loaded.insert(run.id.clone(), s.clone());
-            }
-        }
-        if seq {
-            self.clock += 1;
-            for d in &a.defs {
-                for n in d.changes.iter().copied().chain([d.name]) {
-                    self.writers.insert(n, (run.id.clone(), self.clock));
-                }
-                self.later.insert(d.name, d.later.clone());
             }
         }
         if run.silent && !run.failed {
@@ -1430,6 +1445,43 @@ impl Session {
             self.settle(&run.id);
         }
     }
+    /// What a name means now, in the order of running.
+    fn means(&self, n: &str) -> String {
+        self.writers.get(n).map_or(String::new(), |w| w.means.clone())
+    }
+    /// Remember what a run has done to the names, in the order of running. The same text with the same values, read by a cell that
+    /// saw the same meanings, gives the same definitions again; what cannot be told apart that way counts as new.
+    fn note(&mut self, run: &Run, stamp: &str) {
+        let a = &run.analysis;
+        self.clock += 1;
+        let now = self.clock.to_string();
+        let unsure = run.failed || a.volatile || a.statements.len() != run.values.len() || a.statements.iter().zip(&run.values).any(|(s, v)| !matches!(v, Value::Text(_)) && !matches!(s.expr.head_name(), Some("SetDelayed" | "Clear" | "ClearAll" | "Unset" | "Remove")));
+        let mut key = vec![stamp];
+        key.extend(unsure.then_some(now.as_str()));
+        key.extend(self.seen.get(&run.id).into_iter().flatten().flat_map(|(n, m)| [*n, m.as_str()]));
+        key.extend(run.values.iter().filter_map(|v| if let Value::Text(t) = v { Some(t.as_str()) } else { None }));
+        let did = hash(&key);
+        let gone = cleared(&a.statements);
+        for d in &a.defs {
+            for n in d.changes.iter().copied().chain([d.name]) {
+                if gone.contains(n) && !run.failed {
+                    self.writers.remove(n);
+                    self.later.remove(n);
+                    continue;
+                }
+                // The same once more, on top of itself
+                if self.writers.get(n).is_some_and(|w| w.cell == run.id && w.did == did) {
+                    continue;
+                }
+                // `f[0] = 1` adds to what f was; a cell may also clear it first and then say something
+                let means = hash(&[&did, if d.clause.is_some() || n != d.name { &now } else { "" }]);
+                self.writers.insert(n, Written { cell: run.id.clone(), did: did.clone(), means });
+            }
+            if !gone.contains(d.name) {
+                self.later.insert(d.name, d.later.clone());
+            }
+        }
+    }
     /// Run all requested work with an engine at hand. `go_on` is asked between requests;
     /// when it says no, the current cell is marked as stopped. Returns false in that case.
     pub fn run_with(&mut self, en: &mut impl Evaluator, mut go_on: impl FnMut() -> bool) -> bool {
@@ -1452,6 +1504,21 @@ impl Session {
         }
         true
     }
+}
+/// The names that have no meaning any more when these statements are through.
+fn cleared(v: &[Statement]) -> Names {
+    let mut gone = Names::new();
+    for s in v {
+        if matches!(s.expr.head_name(), Some("Clear" | "ClearAll" | "Unset" | "Remove")) {
+            gone.extend(s.expr.args().iter().filter_map(|x| x.as_sym()).map(|x| x.name()));
+        } else if !gone.is_empty() {
+            s.expr.any(&mut |t| {
+                t.as_sym().map(|x| gone.remove(x.name()));
+                false
+            });
+        }
+    }
+    gone
 }
 fn seq_stamp(c: &Cell) -> String {
     let mut key = vec![c.kind.name(), &c.source];
