@@ -651,7 +651,7 @@ fn around(cx: &mut Cx, p: &[Expr], how: &Expr, ends: Option<(usize, usize)>) -> 
     let there: f64 = v.windows(2).map(|w| near[w[0] * n + w[1]]).sum();
     if ends.is_none() && n > 2 && v[1] > v[n - 1] && (back - there).abs() <= 1e-12 * there { v.reverse() }
     let sum = cx.value(&Expr::call("Plus", v.windows(2).map(|w| long[w[0] * n + w[1]].clone()).collect()))?;
-    cx.note(if ends.is_some() { "The length first, then the numbers of the places in the order of the way" } else { "The length first, then the numbers of the places in the order of the round" });
+    cx.note(if ends.is_some() { "The length first, then the numbers of the places in the order of the way" } else if towns { "The length first, then the towns in the order of the round" } else { "The length first, then the numbers of the places in the order of the round" });
     cx.note("All orders were compared by their lengths to 15 digits, and none is shorter");
     done(Expr::list(vec![sum, Expr::list(v.into_iter().map(|k| whole(k + 1)).collect())]))
 }
