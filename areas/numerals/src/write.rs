@@ -84,6 +84,18 @@ pub fn in_base(cx: &mut Cx, a: &[Expr]) -> R {
     let r = rational(cx, &a[0])?;
     into_base(cx, &r, small(&a[1]))
 }
+pub fn in_bases(cx: &mut Cx, a: &[Expr]) -> R {
+    let r = rational(cx, &a[0])?;
+    let mut v = vec![];
+    for b in a[1].args() {
+        if !read::is_base(b) { return cx.refuse(No::Input, say!("A base is a whole number from 2 to 36")) }
+        let n = small(b);
+        let name = match n { 2 => "binary".to_string(), 8 => "octal".into(), 10 => "decimal".into(), 16 => "hexadecimal".into(), n => format!("base {n}") };
+        let Out::Done(t) = into_base(cx, &r, n)? else { return Ok(Out::Same) };
+        v.push(Expr::call("Rule", vec![Expr::str(&name), t]));
+    }
+    Ok(Out::Done(Expr::list(v)))
+}
 fn number_from(cx: &mut Cx, t: &Expr, b: u32) -> R<Rat> {
     let t = t.as_str().unwrap_or("");
     cx.spend((t.len() * t.len()) as u64 / 8 + 100)?;

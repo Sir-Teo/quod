@@ -68,7 +68,8 @@ fn asked(low: &str) -> bool {
     let small = |w: &str| matches!(w, "the" | "number" | "numbers" | "as" | "a" | "an" | "decimal" | "integer" | "value") || ORDERS.contains(&w);
     w.last().is_some_and(|l| matches!(*l, "and" | "or" | "in" | "to" | "as" | "both" | "into" | "then"))
         || w.windows(2).any(|p| matches!(p[0], "in" | "to" | "into" | "as") && CODES.contains(&p[1]))
-        || w.first().is_some_and(|f| ORDERS.contains(f)) && w.iter().any(|w| w.starts_with(|c: char| c.is_ascii_digit())) && w.iter().all(|w| small(w) || w.chars().all(|c| !c.is_alphabetic()))
+        || w.first().is_some_and(|f| matches!(*f, "and" | "or"))
+        || w.first().is_some_and(|f| small(f)) && w.iter().any(|w| w.starts_with(|c: char| c.is_ascii_digit())) && w.iter().all(|w| small(w) || w.chars().all(|c| !c.is_alphabetic()))
 }
 /// What is looked for in a text or taken out of it: a letter, a word, or anything in quotes.
 pub fn piece(t: &str) -> Option<Expr> {

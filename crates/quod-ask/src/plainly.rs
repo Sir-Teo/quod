@@ -312,6 +312,7 @@ pub(crate) const TURNED: &[Teller] = &[
     Teller { name: "aloud", specimen: "twice the sum of 3 and 4", read: |t| crate::aloud::read(t).into() },
     Teller { name: "meant", specimen: "two thirds of 90 plus 6", read: |t| crate::said::meant(t).into() },
     Teller { name: "sentences", specimen: "is 2/4 fully simplified", read: |t| crate::sentences::turned(t).into() },
+    Teller { name: "bases", specimen: "write 2027 in binary and in hexadecimal", read: |t| bases(t).into() },
     Teller { name: "comma", specimen: "mean of 1,5; 2,5", read: |t| comma(t).into() },
     Teller { name: "pause", specimen: "which is longer, the Rhine or the Danube", read: |t| pause(t).into() },
     Teller { name: "powers", specimen: "1500 sq ft in m2", read: |t| powers(t).into() },
@@ -357,6 +358,21 @@ fn one_line(t: &str) -> Option<String> {
         q.to_string()
     };
     (v.len() > 1 && v.iter().all(|r| cells(r) == n) && question.contains(' ')).then(|| format!("{}\n{}\n{question}", head.trim(), v.join("\n")))
+}
+/// "write 2027 in binary and in hexadecimal": one number and several bases. Taken apart, the second base would be the one it is written in.
+fn bases(t: &str) -> Option<String> {
+    let low = t.trim_end_matches(['.', '!']).to_lowercase();
+    let r = ["what is ", "write down ", "write ", "give ", "put ", "express ", "represent ", "convert ", "change ", "turn ", "show "].iter().find_map(|w| low.strip_prefix(w)).unwrap_or(&low);
+    let r = r.strip_prefix("the number ").unwrap_or(r);
+    let (n, to) = [" in ", " to ", " into "].iter().filter_map(|w| r.split_once(w)).min_by_key(|x| x.0.len())?;
+    let n = n.replace(',', "");
+    if !n.starts_with(|c: char| c.is_ascii_digit() || c == '-') || !n.chars().all(|c| c.is_ascii_digit() || matches!(c, '-' | '.' | '/')) { return None }
+    let base = |p: &str| -> Option<i64> {
+        let p = ["in ", "to ", "into ", "as "].iter().find_map(|w| p.trim().strip_prefix(w)).unwrap_or(p.trim());
+        match p { "binary" => Some(2), "octal" => Some(8), "decimal" => Some(10), "hex" | "hexadecimal" => Some(16), p => p.strip_prefix("base ")?.parse().ok().filter(|b| (2..=36).contains(b)) }
+    };
+    let all: Vec<i64> = to.replace(" and ", ",").split(',').filter(|p| !p.trim().is_empty()).map(base).collect::<Option<_>>()?;
+    (all.len() > 1).then(|| format!("InBases[{n}, {{{}}}]", all.iter().map(i64::to_string).collect::<Vec<_>>().join(", ")))
 }
 /// "who is older, joe biden or donald trump": the comma belongs to none of the names.
 fn pause(t: &str) -> Option<Pair> {
