@@ -1,0 +1,12 @@
+# Written by people who had not seen the code, and asked once before anything was repaired: see docs/DEPTH.md. Frozen.
+## calculus of every kind
+D[x^2 Exp[-3x], x]	value (2 x - 3 x^2) Exp[-3 x]	sympy
+What is the integral of x sin(2x) from 0 to pi/2?	exact Pi/4	sympy
+Limit[(1 - Cos[5x])/x^2, x -> 0]	exact 25/2	sympy
+Series[Log[1 + Sin[x]], {x, 0, 4}]	says x - x^2/2 + x^3/6 - x^4/12 + O[x^5]	sympy
+Find the inflection points and the minimum of f(x) = x^4 - 4x^3 + 10.	says 10 & -6 & -17	sympy
+How large is the area enclosed between the curves y = x^2 - 2x and y = 4 - x^2?	exact 9	sympy
+DSolve[{y''[x] + 4 y'[x] + 13 y[x] == 0, y[0] == 2, y'[0] == -1}, y[x], x]	value y[x] -> Exp[-2 x] (2 Cos[3 x] + Sin[3 x]) || y -> Exp[-2 x] (2 Cos[3 x] + Sin[3 x]) || Exp[-2 x] (2 Cos[3 x] + Sin[3 x])	sympy
+Integrate[Log[x]/(x^2 + 9), {x, 0, Infinity}]	exact Pi Log[3]/6	python
+Calculate the integral of 1/(x - 2) from x = 0 to x = 5.	says diverges	sympy
+Which points of the curve x^2 + x y + y^2 = 12 lie nearest to the origin and which lie farthest, and how far away are they?	says 2*Sqrt[2] & 2*Sqrt[6]	python

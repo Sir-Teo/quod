@@ -33,6 +33,37 @@ The list `first`:
 | words | 73 | 73 (100 %) | 0 | 0 | 0 |
 | **All** | 1134 | 1109 (97 %) | 25 | 0 | 0 |
 
+The list `strangers`:
+
+| Field | Tasks | Solved | Refused | Wrong | of these with a grade |
+|---|---|---|---|---|---|
+| notation | 200 | 195 (97 %) | 5 | 0 | 0 |
+| stories | 200 | 73 (36 %) | 127 | 0 | 0 |
+| **All** | 400 | 268 (67 %) | 132 | 0 | 0 |
+
+The list `wave12`:
+
+| Field | Tasks | Solved | Refused | Wrong | of these with a grade |
+|---|---|---|---|---|---|
+| algebra | 10 | 9 (90 %) | 1 | 0 | 0 |
+| calculus | 10 | 7 (70 %) | 3 | 0 | 0 |
+| chance | 10 | 5 (50 %) | 5 | 0 | 0 |
+| data | 10 | 6 (60 %) | 4 | 0 | 0 |
+| dates | 10 | 5 (50 %) | 5 | 0 | 0 |
+| graphs | 10 | 6 (60 %) | 4 | 0 | 0 |
+| knowledge | 10 | 5 (50 %) | 5 | 0 | 0 |
+| language | 10 | 7 (70 %) | 3 | 0 | 0 |
+| matrices | 10 | 8 (80 %) | 2 | 0 | 0 |
+| money | 10 | 5 (50 %) | 5 | 0 | 0 |
+| numbers | 10 | 8 (80 %) | 2 | 0 | 0 |
+| numerics | 10 | 6 (60 %) | 4 | 0 | 0 |
+| plots | 10 | 8 (80 %) | 2 | 0 | 0 |
+| science | 10 | 4 (40 %) | 6 | 0 | 0 |
+| shapes | 10 | 5 (50 %) | 5 | 0 | 0 |
+| texts | 10 | 6 (60 %) | 4 | 0 | 0 |
+| words | 10 | 2 (20 %) | 8 | 0 | 0 |
+| **All** | 170 | 102 (60 %) | 68 | 0 | 0 |
+
 <!-- end -->
 
 The share of solved tasks says something about this list and is no grade for a field: the lists are not equally hard. What is worth reading is how a line changes from wave to wave, and the column *Wrong*.
@@ -84,6 +115,49 @@ A line is question, truth and who found it. The kinds of truth:
 - `Query[GroupBy["c"], Total, "v"][...] // Normal` wanted the association. `Normal` makes a list of rules of an association (the page of `Normal` in the reference of the Wolfram Language), so it wants `{"r" -> 8, "g" -> 5}` now.
 
 People build towards a list that they know, so a high number on it proves less and less. Therefore each wave ends with a new one: somebody who has not seen the code writes about 100 tasks into a new folder, `tests/depth/wave12` for example, one file per field as in `first`. They are asked once before anything is repaired, and that table stays on this page. Then the folder is frozen: the failing test prints the lines for `frozen.tsv`, those of its known faults among them.
+
+## First contact with strangers, wave 12
+
+At the end of wave 12 people who had not seen the code wrote 570 questions with their truths: 170 tasks of depth, ten for each field (`tests/depth/wave12`), 200 stories of everyday life and 200 lines in the notation of other programs (`tests/depth/strangers`). They were asked once before anything was repaired. These are the figures that say something about a stranger's first question, and they are far lower than those of the list `first`, towards which we had built:
+
+| Field | Tasks | Solved | Refused | Wrong | of these with a grade |
+|---|---|---|---|---|---|
+| algebra | 10 | 9 | 1 | 0 | 0 |
+| calculus | 10 | 7 | 3 | 0 | 0 |
+| chance | 10 | 5 | 5 | 0 | 0 |
+| data | 10 | 6 | 4 | 0 | 0 |
+| dates | 10 | 5 | 5 | 0 | 0 |
+| graphs | 10 | 6 | 4 | 0 | 0 |
+| knowledge | 10 | 3 | 7 | 0 | 0 |
+| language | 10 | 7 | 3 | 0 | 0 |
+| matrices | 10 | 8 | 2 | 0 | 0 |
+| money | 10 | 5 | 5 | 0 | 0 |
+| numbers | 10 | 7 | 2 | 1 | 1 |
+| numerics | 10 | 6 | 3 | 1 | 1 |
+| plots | 10 | 8 | 2 | 0 | 0 |
+| science | 10 | 3 | 6 | 1 | 1 |
+| shapes | 10 | 5 | 5 | 0 | 0 |
+| texts | 10 | 6 | 4 | 0 | 0 |
+| words | 10 | 2 | 8 | 0 | 0 |
+| **All** | 170 | 98 (57 %) | 69 | 3 | 3 |
+
+| Set | Questions | Right | Rightly refused | Refused although there is an answer | Another reading, named | Wrong | of these with a grade |
+|---|---|---|---|---|---|---|---|
+| depth | 170 | 85 | 13 | 69 | 0 | 3 | 3 |
+| stories | 200 | 12 | 57 | 127 | 1 | 3 | 0 |
+| notation | 200 | 141 | 4 | 48 | 2 | 5 | 3 |
+| **All** | 570 | 238 | 74 | 244 | 3 | 11 | 6 |
+
+Of the 493 questions that have an answer 48 % were answered rightly. Solved in the first table counts a right refusal as well. The eleven wrong answers are repaired, each at its cause:
+
+- A question that one reader only echoed had a grade. Now nothing is claimed for what was typed, and a sentence with a formula in it is no calculation.
+- "calcium phosphate, Ca3(PO4)2" was compared as two substances. A name and its formula are one thing.
+- "in binary and in hexadecimal" was turned into the codes of its letters. One number may be asked for in several bases.
+- `[1,3...9]` inside a call lost its step. `\sqrt[3]{-27}` is the real root, as it is typeset. `Element({4, 7, 9}, 2)` is the second element.
+- `f(x) := x² - 1; f(5)` and `ev(..., x = 3, y = 4)` gave back a part of what was typed.
+- Change was given on prices with no money handed over; an age was a number of things; a mean that was told was taken for one of the data.
+
+The questions are in the tables in the notation of this page. One truth of the strangers was corrected: the decimal of `Integrate[Log[x]/(x^2 + 9), {x, 0, Infinity}]` is 0.575232, and its exact value Pi Log[3]/6 was right. Three questions depend on what nobody says, and there both readings count: `2^3^2` is 64 in MATLAB and 512 elsewhere, `\log(1000)` is 3 in Desmos, and 03/04/2027 is a day in April or in March; the page names the other reading each time. For the pictures the table only asks that there is one: a person looked at the curves. No wrong answer of these lists is left, so `known.tsv` got no line. One task, a parabola through five points, stands in `first` with the same numbers; it stays in both lists.
 
 ## What this does not measure
 

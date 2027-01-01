@@ -1,0 +1,12 @@
+# Written by people who had not seen the code, and asked once before anything was repaired: see docs/DEPTH.md. Frozen.
+## words of every kind
+I went to bed at 10:45 pm and got up at 6:20 am. How long was I in bed?	says 7 h & 35 min || 455 min	hand
+A pancake recipe for 4 people needs 350 g of flour. How much flour do I need for 7 people?	says 612.5	hand
+What is a third of half of ninety?	value 15	hand
+A goods train leaves at 9:12 at a steady 80 km/h. An express leaves the same station at 9:42 on the parallel track at a steady 110 km/h. When does the express catch up, and how far from the station?	says 11:02 & 146.67 || 11:02 & 440/3	hand
+My car uses 5.8 litres per 100 km. What is that in miles per US gallon?	says 40.55 || 40.6	hand
+I am three times as old as my daughter. In 12 years I will be twice as old as she is. How old are we now?	says 36 & 12	hand
+Ana paints the fence alone in 6 hours, Ben alone in 9 hours. They start together, but Ana leaves after 2 hours. How much longer does Ben need?	says 4 h || 4	python
+What is the smaller angle between the hands of a clock at ten to five, and when after that do the hands first stand at a right angle?	says 155 & 5:10:54.5 || 155 & 5:10:55	python
+How long will it take to fill my pool with the garden hose?	refuse	hand
+I have 12 litres of a 30% syrup mix. How much of it must I pour away and replace with pure syrup to get 12 litres at 50%?	says 24/7 || 3.43	python

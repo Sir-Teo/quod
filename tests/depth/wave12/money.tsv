@@ -1,0 +1,12 @@
+# Written by people who had not seen the code, and asked once before anything was repaired: see docs/DEPTH.md. Frozen.
+## money of every kind
+A tool costs 249.50 euros before tax. What do I pay with 18% VAT?	says 294.41	python
+Round[1299*0.85*1.21, 0.01]	value 66801/50	hand
+A jacket for 80 euros is reduced by 30%, and at the till I get another 10% off the reduced price. What does it cost, and how many percent do I save in total?	says 50.40 & 37	python
+I borrow 12,000 euros for 4 years at a nominal yearly rate of 6.9%, with equal payments at the end of each month. What is the monthly payment and how much interest do I pay in all?	says 286.80 & 1766.33 || 286.8 & 1766.33	hand
+TimeValue[Annuity[300, 24], 0.005, 24]	close(2e-6) 7629.59	python
+EffectiveInterest[0.199, 1/12]	close(1e-5) 0.218192	hand
+We have fixed costs of 18,400 dollars, each unit sells for 32.50 and costs 19.75 to make. How many units must we sell before we stop making a loss?	says 1444	hand
+A card balance of 3,200 dollars is charged 1.6% interest each month, and right after that I pay 110 dollars. I buy nothing more. After how many months is the debt gone, and how big is the last payment?	says 40 & 50.65	python
+FindRoot[-9000 + 2500/(1 + r) + 3400/(1 + r)^2 + 4600/(1 + r)^3 == 0, {r, 0.1}]	close(2e-5) {r -> 0.073364}	python
+Convert 250 US dollars to Swiss francs at the exchange rate of 3 March 2031.	refuse	hand

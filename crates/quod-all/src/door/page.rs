@@ -209,7 +209,7 @@ pub(super) fn show(s: &System, p: &page::Page) -> Page {
             // A text that was only recognised comes back as it was typed: that answers nothing, so nothing is claimed
             let plain = |t: &str| t.trim().trim_end_matches(['.', '?', '!']).to_string();
             let back = v.as_str().is_some_and(|t| plain(t) == plain(&p.query));
-            let (grade, reason) = if back { (Grade::NO_CLAIM, "This is what was typed. What follows from it stands below".into()) } else { (Grade::of(rec.grade()), reason(rec).into()) };
+            let (grade, reason) = if back { (Grade::NO_CLAIM, "Nothing was left to work out behind what was read".into()) } else { (Grade::of(rec.grade()), reason(rec).into()) };
             out.answer = Some(Answer { title, lines, value: Some(v.clone()), decimal, unit: None, grade, reason, conditions });
         }
     }

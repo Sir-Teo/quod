@@ -654,11 +654,31 @@ fn counted(v: &[String]) -> String {
     match v { [a] => a.clone(), [v @ .., l] => format!("{} and {l}", v.join(", ")), [] => String::new() }
 }
 
+/// What `CountryData["BurkinaFaso", "CapitalCity"]` asks for, in words. A property that is not in the list is left as it is.
+const COUNTRY: &[(&str, &str)] = &[
+    ("CapitalCity", "capital of"), ("Capital", "capital of"), ("BorderingCountries", "countries bordering"), ("Population", "population of"), ("Area", "area of"), ("CurrencyName", "currency of"), ("Currency", "currency of"),
+    ("Languages", "languages of"), ("GDP", "gdp of"), ("GDPPerCapita", "gdp per capita of"), ("LifeExpectancy", "life expectancy in"), ("CallingCode", "calling code of"), ("Continent", "continent of"), ("HighestPoint", "highest point of"),
+    ("UnemploymentFraction", "unemployment rate of"), ("InternetCode", "internet domain of"), ("CoastlineLength", "coastline of"), ("LargestCities", "largest cities of"), ("PopulationDensity", "population density of"), ("InflationRate", "inflation rate in"),
+];
+fn country(t: &str) -> Option<String> {
+    let (name, what) = t.trim().strip_prefix("CountryData[")?.strip_suffix(']')?.split_once(',')?;
+    let text = |x: &str| x.trim().strip_prefix('"').and_then(|x| x.strip_suffix('"')).filter(|x| !x.is_empty() && x.chars().all(|c| c.is_alphabetic() || matches!(c, ' ' | '-' | '\''))).map(String::from);
+    let (name, what) = (text(name)?, text(what)?);
+    let words = COUNTRY.iter().find(|c| c.0 == what)?.1;
+    // BurkinaFaso is Burkina Faso
+    let mut spaced = String::new();
+    for (k, c) in name.chars().enumerate() {
+        if k > 0 && c.is_uppercase() && !spaced.ends_with([' ', '-', '\'']) { spaced.push(' ') }
+        spaced.push(c);
+    }
+    Some(format!("{words} {spaced}"))
+}
 /// What a text in the notation of another program says in Quod, or why that cannot be answered. Nothing for everything else.
 pub fn notation(text: &str) -> Option<Notation> {
     let raw = text.trim();
     if raw.len() > 2000 || raw.is_empty() { return None }
     if let Some(n) = surface(raw) { return Some(n) }
+    if let Some(text) = country(raw) { return Some(Notation::To(Said { text, ..Said::default() }.by("notation", "country"))) }
     if let Some(t) = spell::usual(raw) { return if t.contains("If[") { None } else { notation(&t) }.or_else(|| {
         // The readers behind this one know no colons
         let t = spell::written(raw).unwrap_or(t);

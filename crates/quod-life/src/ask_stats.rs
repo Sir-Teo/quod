@@ -151,7 +151,7 @@ fn summary(q: &mut Q) -> Out {
     // "The mean of five numbers is 8. What is their median?": a statistic that is told, with how many values there are. Neither is one of them
     if let [n, k] = at[..] {
         let told = want.iter().rposition(|w| w.0 < n);
-        if let (true, Some(told), true) = (want.len() > 1, told, k > 1 && matches!(q.raw(k - 1), "is" | "was" | "equals") && q.raw(n - 1) == "of") {
+        if let (true, Some(told), true) = (want.len() > 1, told, n > 0 && k > n && matches!(q.raw(k - 1), "is" | "was" | "equals") && q.raw(n - 1) == "of") {
             q.claim("a question about a list of numbers");
             // With the mean and how many there are, the sum is known: others work that out
             if want[told].1 == What::Mean && want.iter().enumerate().all(|(i, w)| i == told || w.1 == What::Sum) { return None }

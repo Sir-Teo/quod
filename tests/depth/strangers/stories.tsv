@@ -1,0 +1,216 @@
+# Written by people who had not seen the code, and asked once before anything was repaired: see docs/DEPTH.md. Frozen.
+## shop
+Three notebooks and one pen come to £7.45. The pen on its own is £1.30, so what does a single notebook cost?	says 2.05	hand
+A jacket marked $80 is reduced by 15%, and at the till another 10% comes off the reduced price. What do I hand over?	says 61.20	hand
+Our corner shop sells eggs in boxes of 6 for €2.10 or boxes of 15 for €4.95. I need exactly 30 eggs. How much do I save by taking only the big boxes instead of only the small ones?	says 0.60	hand
+Mo had a ten-pound note. He bought four erasers at 85p each and a ruler for £1.15. What change did he get?	says 5.45 || 545	hand
+After a 20% price rise the kettle in the window costs $42. What was it before?	says 35	hand
+If 250 g of cheese is €3.20, what would 700 g of the same cheese be?	says 8.96	hand
+48 candles stand on the shelf, sold only in packs of four at 5 dollars a pack. How much money is in the till if they all go?	says 60	hand
+"Buy two, get a third one free" is the offer on shampoo that normally costs £3.60 a bottle. I want 7 bottles. What is the least I can pay?	says 18	hand
+A greengrocer pays €60 for 40 melons, throws 4 rotten ones away and sells the others for €2.50 each. What profit does he make on them?	says 30	hand
+price tag says $25, sales tax of 8% gets added at the register, total?	says 27	hand
+The receipt reads £54 including 20% VAT. How many pounds of that are the VAT?	says 9	hand
+There are 31 coins in the charity jar, all of them either 10p or 50p, worth £7.50 altogether. How many are 50p pieces?	says 11	hand
+Two coffees and three teas cost $13.00; three coffees and one tea cost $12.50. What does one coffee cost?	says 3.50	hand
+You get one stamp for every full €5 on a bill, and each bill counts by itself. My bills were €12, €23.50 and €9.99. How many stamps is that?	says 7	hand
+From a 12 m roll of ribbon the assistant cuts pieces 35 cm long. How many whole pieces does she get, and how many centimetres are left?	says 34 & 10	hand
+A 24-pack of water is $7.20 and a 9-pack is $2.97. By how many cents per bottle is the 24-pack cheaper?	says 3 || 0.03	hand
+I put three books at €11.90 each on a €50 gift card. What is still on the card?	says 14.30	hand
+Rice is sold loose at £1.80 a kilo. How much rice will £4.50 buy me?	says 2.5 || 2500	hand
+The sandals went down from 65 dollars to 52 dollars. What percentage reduction is that?	says 20	hand
+Single T-shirts are €9. A pack of three is €25, and today packs have an extra 10% off. How much cheaper is the pack than three singles today?	says 4.50	hand
+## travel
+Our train pulls out at 09:48 and gets in at 13:05 the same day, same time zone. How long are we on it?	says 3 h & 17 min || 197 min || 3:17	hand
+The car used 19 litres of petrol over 304 km. What is that in litres per 100 km?	says 6.25	hand
+We drove 150 km to the coast at a steady 60 km/h and came back by the same road at 100 km/h. What was our average speed for the whole journey?	says 75	hand
+Two trains 420 km apart set off towards each other at the same moment, one doing 80 km/h, the other 60 km/h. After how many hours do they meet?	says 3	hand
+A plane takes off at 22:40 local time and flies for 7 hours 35 minutes to a city whose clocks are 3 hours ahead. What do the clocks there say when it lands?	says 09:15 || 9:15	hand
+On a 1:25,000 walking map the path measures 14 cm. How many kilometres is it really?	says 3.5	hand
+Cycling 18 km took me 50 minutes. Speed in km/h please	says 21.6	hand
+From 6:05 in the morning a bus leaves every 12 minutes. I arrive at the stop at 8:20. How many minutes until the next one?	says 9	hand
+There is room for 42 cars on the ferry and 155 cars are queuing. How many crossings does it need to bring all of them over?	says 4	hand
+Hiring the van costs 35 euros a day plus 20 cents a kilometre. What is the bill for 4 days and 310 km?	says 202	hand
+At an exchange rate of 1 euro = 1.12 dollars and with no fee, how many euros do I get for 280 dollars?	says 250	hand
+Ida starts walking at 9:00 at 4 km/h. At 10:30 her brother cycles after her from the same spot at 16 km/h. At what time does he reach her?	says 11:00	hand
+The mileage counter stood at 45,872 km when we left and 46,310 km three days later. How far did we go per day on average?	says 146	hand
+A goods train 180 m long rolls at 72 km/h through a tunnel of 420 m. How many seconds pass between the engine entering and the last wagon coming out?	says 30	hand
+Downstream our boat covers 24 km in 2 hours, and back upstream the same stretch takes 3 hours with the engine running just the same. How fast is the current?	says 2	hand
+A double room is €92 a night. On top comes a tourist tax of €3.50 per person per night. What do two people pay for 4 nights?	says 396	hand
+The trip is 640 miles. We did two fifths on Monday and a quarter of what remained on Tuesday. How many miles are still ahead of us?	says 288	hand
+we check in on 28 March 2027 and check out on 14 April 2027, how many nights is that	says 17	hand
+The lift was on floor 3, rose 8 floors, dropped 12 and climbed 5 again. On which floor is it now?	says 4	hand
+My tank holds 48 litres and was full when I started. The car burns 6 litres every 100 km. How much fuel is in it after 550 km?	says 15	hand
+## work
+Jenna earns £14.50 an hour. Last week she put in 37 and a half hours. What did she earn before deductions?	says 543.75	hand
+The first 40 hours of the week pay $16 each, and every hour after that pays time and a half. I worked 46 hours. How much do I get?	says 784	hand
+Ana needs 6 hours to paint the hall on her own, Ben needs 3. If they paint side by side without getting in each other's way, how long will it take?	says 2	hand
+Five identical machines turn out 300 parts in 4 hours. How many parts do eight of them make in 6 hours?	says 720	hand
+Seven people come to a meeting and everybody shakes hands once with everybody else. How many handshakes are there?	says 21	hand
+The printer manages 24 pages a minute. How many minutes will three copies of a 56-page report keep it busy?	says 7	hand
+Night shift runs from 21:30 to 06:00 with an unpaid break of 45 minutes. How many hours are paid?	says 7.75 || 7 h & 45 min	hand
+At 65 words a minute, how long does it take to type up a 2,600-word article?	says 40	hand
+A salesman has a base wage of $1,200 and gets 3% on everything he sells above $5,000. This month he sold for $13,000. What is he paid?	says 1,440	hand
+The five of us in the office are 36 years old on average. Then Gerda joined, and the average went up to 38. How old is Gerda?	says 48	hand
+Pallets stand in the warehouse in 12 rows of 8 and are stacked three high. Each carries 40 boxes. How many boxes is that?	says 11,520	hand
+Tips of $156 are shared between three waiters in the ratio 3:4:6. How much goes to the one with the largest share?	says 72	hand
+One guard checks the gate every 6 days and another every 8 days. Both were there today. In how many days will they next be there on the same day?	says 24	hand
+The pump can fill the basin in 40 minutes; the open drain would empty it in 60. Somebody forgot to close the drain. How long does filling the empty basin take now?	says 120 || 2 h	hand
+My monthly pay went from 2,400 to 2,508 euros. What percent rise is that?	says 4.5	hand
+Six workers dig the trench in 10 days. How many days would four of them need, all working at the same pace?	says 15	hand
+An invoice for €1,250 may be paid with 2% off if the money arrives within a week. It did. What was transferred?	says 1,225	hand
+Parcels ride a 30 m conveyor belt that moves 0.4 m every second. How long is each parcel on it?	says 75 || 1 min & 15 s	hand
+From nine club members we need a chair and a secretary, and nobody may hold both posts. In how many ways can the two posts be filled?	says 72	hand
+We print address labels 14 to a sheet and have to send out 1,000 letters. How many sheets go into the printer?	says 72	hand
+The first row of the theatre has 18 seats and each row behind it has two more than the one in front. There are 12 rows. How many tickets can be sold for one evening?	says 348	hand
+## cooking
+The pancake recipe is for 4 people and takes 300 g of flour. Ten are coming. How much flour?	says 750	hand
+The cake went in at ten to four in the afternoon and needs an hour and twenty-five minutes. When do I take it out?	says 17:15 || 5:15	hand
+I'm making half the recipe and it calls for 3/4 cup of milk. How much milk do I pour?	says 3/8 || 0.375	hand
+Roast for 20 minutes per 500 g, plus 20 minutes at the end. Our joint weighs 1.75 kg, so how long in total?	says 90 || 1 h & 30 min	hand
+Cordial is mixed one part syrup to seven parts water. How many millilitres of syrup go into 2 litres of finished drink?	says 250	hand
+2 eggs make 12 muffins. eggs for 30 muffins?	says 5	hand
+A baker shapes 2.4 kg of dough into rolls of 80 g apiece. How many rolls lie on the tray?	says 30	hand
+Grandma's American cookbook says to bake at 350 °F. My oven dial is in Celsius; what do I set?	says 176.67 || 177	hand
+Three teaspoons fill one tablespoon. I only have a teaspoon and the sauce needs 4 tablespoons and 2 teaspoons of soy. How many teaspoons do I measure out?	says 14	hand
+How many times as much pizza is there in one round pizza 30 cm across as in one 20 cm across, if both are equally thick?	says 2.25 || 9/4	hand
+While it boils, jam loses 30% of its weight. I start with 5 kg of fruit and sugar. What weight of jam do I end up with?	says 3.5	hand
+Out of a pan holding 2.5 litres of chutney I fill six jars of 350 ml to the top. What stays in the pan?	says 400 || 0.4	hand
+Stir 200 ml of a drink with 10% juice into 300 ml of one with 20% juice. What percentage of juice has the mixture?	says 16	hand
+The children ate a third of the cake; later their father ate a quarter of what was left. What fraction of the whole cake is there now?	says 1/2 || 0.5 || 50 %	hand
+For two loaves I use flour for £1.20, yeast for 35p and electricity for 25p. The same loaf costs £2.90 at the baker's. What do I save on each loaf?	says 2.00	hand
+The beans must soak 12 hours and then cook for an hour and a half. We eat at 7 in the evening. What is the latest time of day to put them in water?	says 5:30 || 05:30	hand
+Eleven guests, three slices each, and every pizza is cut in eight. How many pizzas do I have to order?	says 5	hand
+5 grams of cinnamon are spread evenly through 40 biscuits. How many milligrams are in one biscuit?	says 125 || 0.125	hand
+Flour, butter and sugar go into the shortbread 3:2:1 by weight. How much butter is in 900 g of dough?	says 300	hand
+A full kettle holds 1.7 litres and a mug takes 220 ml. How many mugs can I fill completely with one kettle?	says 7	hand
+## school
+I think of a number, double it and add 9, and I get 31. What was my number?	says 11	hand
+Three whole numbers in a row add up to 84. Which is the largest?	says 29	hand
+There are 28 children in the class and four more girls than boys. How many girls?	says 16	hand
+Dad is 38, I am 10. In how many years will he be exactly three times as old as me?	says 4	hand
+Lena is now twice as old as Tom, and six years ago she was three times as old as him. What age is Lena?	says 24	hand
+In the shed stand 17 cycles, some with two wheels and some with three. Counting wheels, I get 41. How many tricycles are there?	says 7	hand
+A rectangle is twice as long as it is wide, and its perimeter is 54 cm. Find its area.	says 162	hand
+A kite flies 24 m above flat ground at the end of a taut 25 m string held at ground level. How far is it from the boy to the point right under the kite?	says 7	hand
+My first three tests gave 72, 85 and 91 points. What do I need on the fourth to bring the average to exactly 85?	says 92	hand
+Tim reads 24 pages every evening. On which evening does he finish a book of 312 pages?	says 13	hand
+A printer numbers the pages of a booklet from 1 to 120. How many digits does he print altogether?	says 252	hand
+Five red and three blue marbles are in a bag. I take out two without looking and without putting any back. What is the chance that both are red?	says 5/14 || 0.357	hand
+You roll two ordinary dice. How likely is a total of nine?	says 1/9 || 0.111	hand
+In how many different orders can the letters of the word PAPER be written, the two P's looking alike?	says 60	hand
+A wooden cube is painted red all over and then sawn into 64 equal little cubes. How many of them have exactly one red face?	says 24	hand
+What is the smaller angle between the hands of a clock at half past three?	says 75	hand
+Three eighths of the pupils come by bike, which makes 21 children. How many pupils are there?	says 56	hand
+A stick of 1.5 m throws a shadow 2 m long. At the same moment the shadow of a tree next to it is 12 m. How tall is the tree?	says 9	hand
+At dawn it was -7 °C. By noon it had warmed up by 12 degrees, and by evening it had cooled by 9. What did the thermometer show in the evening?	says -4	hand
+The digits of a two-digit number add to 11. Write them the other way round and the number is 27 bigger. What is the number?	says 47	hand
+One adult must come along for every 8 pupils or part of 8. How many adults does an outing with 130 pupils need?	says 17	hand
+A patch of duckweed doubles in area every day and covers the pond completely on day 20. On which day did it cover a quarter of the pond?	says 18	hand
+A pool is 25 m long, 10 m wide and 1.6 m deep everywhere. How many litres of water fill it to the brim?	says 400,000 || 400 m^3	hand
+A sheet of paper is 0.1 mm thick. I fold it in half eight times. How thick is the little packet?	says 25.6 || 2.56	hand
+A snail wants to get over a 12 m wall. Each day it climbs 4 m, each night it slides back 1 m. On which day does it reach the top?	says 4	hand
+Anna and Bea share stamps in the ratio 5 to 3, and Anna has 18 more than Bea. How many stamps are there altogether?	says 72	hand
+## home
+I'm putting up a straight fence of 20 m with a post every 2.5 m and one at each end. How many posts do I buy?	says 9	hand
+The bedroom wall is 5 m by 2.4 m with a door of 2 m by 0.9 m that stays unpainted. One litre covers 10 m², and I want two coats. How much paint is that?	says 2.04	hand
+Square tiles of 30 cm, no gaps, floor 3.6 m by 2.7 m. How many tiles?	says 108	hand
+A tap drips 4 ml a minute. How many litres go down the drain in a full day?	says 5.76	hand
+The 9 watt lamp in the hall burns 5 hours a day. How many kilowatt-hours is that in 30 days?	says 1.35	hand
+Three siblings split a phone bill of $87. The eldest pays twice as much as each of the other two. What is the eldest's share?	says 43.50	hand
+Each volume of the encyclopedia is 2.5 cm thick. How many fit side by side on a shelf 90 cm wide?	says 36	hand
+My phone went from 80% to 62% in 45 minutes. If it keeps draining like that, how many minutes until it hits zero?	says 155 || 2 h & 35 min	hand
+A rug of 2 m by 3 m lies in a room of 4 m by 5 m. What fraction of the floor is under the rug?	says 3/10 || 0.3	hand
+Kim has €12 and puts €3.50 aside every week for a scooter at €68. After how many weeks can she buy it?	says 16	hand
+Ten black, ten white and ten grey socks lie loose in a drawer and the light is broken. How many must I take out to be certain of two of the same colour?	says 4	hand
+The alarm code has four digits, none used twice, and may begin with 0. How many codes are possible?	says 5040	hand
+## garden
+The flower bed is a circle with a radius of 1.5 m. How much edging goes once round it?	says 9.42	hand
+Round a lawn of 18 m by 12 m we lay a path one metre wide, on the outside, with square corners. How many square metres of path?	says 64	hand
+Usually 80% of these seeds come up. How many should I sow if I want to count on about 60 plants?	says 75	hand
+How long must a hose giving 15 litres a minute run to fill a paddling pool of 1.2 cubic metres?	says 80 || 1 h & 20 min	hand
+Mix two parts compost with three parts soil. I need 45 litres of the mixture, so how much soil?	says 27	hand
+A goat is tied to a peg in the middle of a large meadow with 3 m of rope. Over what area can it graze?	says 28.27 || 9 Pi	hand
+## sport
+Three points for a win, one for a draw, none for a defeat. Our team has played 20 matches, lost 5 and has 37 points. How many did it win?	says 11	hand
+How many times round a 400 m track is a 5 km race?	says 12.5	hand
+Nora runs every kilometre in 5 minutes 24 seconds. What is her time for 10 km?	says 54	hand
+Eight teams form a league; each pair meets twice, home and away. How many games does the season have?	says 56	hand
+37 players enter a knockout tournament, one defeat and you are out, no third-place match. How many matches until there is a winner?	says 36	hand
+Our four relay swimmers took 58.2, 57.9, 59.4 and 56.5 seconds. What was the team's time in minutes and seconds?	says 3 min & 52 s || 232	hand
+Jay scored 33 points with 14 baskets, all of them twos or threes. How many were threes?	says 5	hand
+The pool is 25 m long. How many lengths make a mile and a half? No, sorry, one and a half kilometres.	says 60	hand
+Two runners start together in the same direction round a 400 m track, one at 5 m/s, the other at 4.2 m/s. After how many seconds does the faster one first lap the other?	says 500 || 8 min & 20 s	hand
+The jumpers cleared 12, 7, 19, 7 and 15 hurdles without a fault. What is the median?	says 12	hand
+## time
+If the first of March falls on a Tuesday, what day of the week is the first of April?	says Friday	hand
+How many days after 15 February 2028 is 10 March 2028?	says 24	hand
+Grandad's clock loses 4 minutes a day. He set it right on Monday at noon. What does it show on Thursday of that week when it is really noon?	says 11:48	hand
+The programme starts at 19:45 with 20 minutes of adverts, then comes the film, 2 hours 18 minutes. When are we out?	says 22:23 || 10:23	hand
+How many seconds are there in a fortnight?	says 1,209,600	hand
+## trap-irrelevant
+A bakery van carries 18 trays of rolls and 7 trays of buns. What is the driver's shoe size?	refuse	hand
+In a choir of 25 there are 15 women and 10 men. How many of them wear glasses?	refuse	hand
+## missing
+Nadia paid for a bag of cherries with a 20-euro note. How much change did she get?	refuse	hand
+45 children and some adults are on the bus. How many people is that?	refuse	hand
+Our train does a steady 90 km/h. When will it arrive?	refuse	hand
+The perimeter of a rectangle is 30 cm. What is its area?	refuse	hand
+Two numbers add up to 20. What is the larger one?	refuse	hand
+Five friends split the restaurant bill evenly. What does each of them pay?	refuse	hand
+Jonas is four years older than Mia. How old is Mia?	refuse	hand
+There are 6 red beads and a few green ones in the tin. What is the probability of drawing a red one?	refuse	hand
+For 4 people the recipe takes 200 g of flour. How much sugar do I need for 6?	refuse	hand
+The sofa is now 30% cheaper. What does it cost?	refuse	hand
+Ivo saved 12 dollars by buying his coat in the sale. What was the price before?	refuse	hand
+My flight leaves London at 10:00 and lands at 13:00 local time. How long am I in the air?	refuse	hand
+Pia has three times as many marbles as Otto. How many marbles does Pia have?	refuse	hand
+Four painters do up the whole house in six days. How long does the kitchen window take?	refuse	hand
+There are fewer than 10 sweets in the box. Shared among three children, one is left over. How many sweets are in the box?	refuse	hand
+The mean of five numbers is 8. What is their median?	refuse	hand
+Bob lives 3 km from the school and Ann 5 km from it. How far is it from Bob's house to Ann's?	refuse	hand
+There is a 50% chance of rain on Saturday and a 50% chance on Sunday. What is the chance that it rains at the weekend?	refuse	hand
+Of our guests 40% like tea and 70% like coffee. What percentage like both?	refuse	hand
+A shirt and a tie together are 50 dollars. How much is the tie?	refuse	hand
+Out of 30 pupils 18 play football and 5 play chess. How many play neither?	refuse	hand
+One litre of varnish is enough for 12 square metres. How much do I need for my fence?	refuse	hand
+Two trains start towards each other at 80 and 100 km/h. How long until they meet?	refuse	hand
+The taxi asks a basic fare and then 2 euros per kilometre. What does a ride of 7 km cost?	refuse	hand
+How many sweets are in the jar on the teacher's desk?	refuse	hand
+We made 20% profit on the vase. How many dollars is that?	refuse	hand
+I work 8 hours a day, 5 days a week. What is my weekly pay?	refuse	hand
+One pizza is large, the other small, and both cost the same. How many times as much pizza do I get with the large one?	refuse	hand
+Parking costs $4 for the first hour. I left the car there for three hours. What do I pay?	refuse	hand
+## impossible
+A triangular vegetable patch has sides of 3 m, 4 m and 9 m. What area does it cover?	refuse	hand
+Hens and goats in the yard have 10 heads and 45 legs between them, and no animal is missing a leg. How many goats are there?	refuse	hand
+The rent is due on 30 February 2027. Which weekday is that?	refuse	hand
+Each of three tests is marked out of 100 and there are no bonus points. I got 70 and 80 on the first two. What mark on the third gives me an average of 95?	refuse	hand
+I drove 80 km to my aunt at an average of 40 km/h. How fast must I drive back the same way so that the whole trip averages 80 km/h?	refuse	hand
+Seventeen raw eggs are to go into three boxes, the same number in each, none broken and none left over. How many per box?	refuse	hand
+Which two consecutive whole numbers have the sum 50?	refuse	hand
+I have four British coins in my pocket, worth 3p in all. Which coins are they?	refuse	hand
+The angles of a flat triangular sign are 70°, 60° and 80°. How big is the largest outside angle?	refuse	hand
+A right-angled sail has a longest side of 5 m and another side of 7 m. How long is the third side?	refuse	hand
+A jug holds 2 litres at most and already contains 1.5. I add another 0.8 litres and nothing spills. How much is in the jug?	refuse	hand
+Ruth has 12 plums and no more, and gives 15 of them to her neighbour. How many plums has she left?	refuse	hand
+What two-digit number has digits that add up to 20?	refuse	hand
+Sam is 5 years older than Kim, Kim is 3 years older than Lee, and Lee is 2 years older than Sam. How old is Sam?	refuse	hand
+An empty 200-litre barrel gets 5 litres a minute from the hose but leaks 8 litres a minute through a hole in the bottom. After how many minutes is it full?	refuse	hand
+How many litres of a 20% juice drink must I pour into 10 litres of a 30% one to get 45%?	refuse	hand
+On a straight bench Ali sits left of Ben, Ben left of Cem and Cem left of Ali, all seen from the front. Who is in the middle?	refuse	hand
+## two meanings
+It is Wednesday 6 January 2027 and the plumber said he will come next Friday. What date is that?	refuse	hand
+How many days is it from 1 January 2027 to 03/04/2027?	says 92 days	hand
+It is 20 to Kingsbridge, the old signpost says, but not whether miles or kilometres. At 50 km/h, how long does it take?	refuse	hand
+A cookbook from I don't know which country wants one pint of milk. Exactly how many millilitres is that?	refuse	hand
+The hands of the kitchen clock show twenty past seven. How long is it until nine in the evening?	refuse	hand
+Two coaches leave the same depot at noon, one at 50 km/h and one at 70 km/h. How far apart are they at two o'clock?	refuse	hand
+The club has a bimonthly newsletter. How many issues come out in a year?	refuse	hand
+Quick, out loud: half of twelve plus four, what is it?	refuse	hand
+Tom has three brothers and Lea has three brothers. How many different brothers is that?	refuse	hand
+## not proportional
+At the age of 6 Karl was 1.15 m tall. How tall is he at 18?	refuse	hand
+A sprinter does 100 m in 11 seconds. What is his time for the marathon?	refuse	hand
+## not determined
+Bulbs of this make last 1000 hours on average. After exactly how many hours will mine go out?	refuse	hand

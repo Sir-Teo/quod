@@ -13,8 +13,9 @@ fn the_lists_are_as_they_were_frozen() {
     let tasks = depth::tasks();
     let bad: Vec<String> = tasks.iter().filter_map(|t| depth::unusable(t).map(|why| format!("{}: {why}", t.input))).collect();
     assert!(bad.is_empty(), "{} tasks cannot be judged:\n{}", bad.len(), bad.join("\n"));
+    // Within one list. Whoever writes a later one has not seen the earlier ones and may hit upon the same task
     let mut met = BTreeSet::new();
-    let twice: Vec<&str> = tasks.iter().filter(|t| !met.insert(&t.input)).map(|t| t.input.as_str()).collect();
+    let twice: Vec<&str> = tasks.iter().filter(|t| !met.insert((&t.list, &t.input))).map(|t| t.input.as_str()).collect();
     assert!(twice.is_empty(), "asked twice: {twice:?}");
     let now: BTreeSet<String> = depth::files().iter().map(|(list, field, text)| format!("{list}/{field}\t{}\t{}", tasks.iter().filter(|t| t.list == *list && t.field == *field).count(), depth::print(text))).collect();
     let was: BTreeSet<String> = frozen().into_iter().filter(|l| !l.starts_with("known\t")).collect();

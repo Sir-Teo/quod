@@ -1,0 +1,12 @@
+# Written by people who had not seen the code, and asked once before anything was repaired: see docs/DEPTH.md. Frozen.
+## numbers of every kind
+FactorInteger[97020]	value {{2, 2}, {3, 2}, {5, 1}, {7, 2}, {11, 1}}	sympy
+{GCD[252, 198], LCM[252, 198]}	value {18, 2772}	python
+Write 2027 in binary and in hexadecimal.	says 11111101011 & 7EB	python
+PowerMod[7, 222, 1000]	value 49	hand
+DivisorSigma[1, 720]	value 2418	sympy
+ChineseRemainder[{2, 3, 4}, {5, 7, 11}]	value 367	sympy
+Which digit stands in the 2027th place after the decimal point of 5/13?	value 1	hand
+PrimePi[10^6] - PrimePi[9*10^5]	value 7224	sympy
+Find the smallest positive whole numbers x and y with x^2 - 53 y^2 = 1.	says 66249 & 9100	hand
+IntegerExponent[2027!, 12]	value 1009	hand

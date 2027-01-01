@@ -1,0 +1,12 @@
+# Written by people who had not seen the code, and asked once before anything was repaired: see docs/DEPTH.md. Frozen.
+## plots of every kind
+Plot[x^3 - 3x, {x, -3, 3}]	drawn picture	sympy
+Draw y = 2^x and y = x^2 together for x from -2 to 5.	drawn picture	mpmath
+Make a bar chart of our sales: Monday 12, Tuesday 19, Wednesday 7, Thursday 15, Friday 23.	drawn Monday & Tuesday & Wednesday & Thursday & Friday	hand
+ParametricPlot[{Sin[3t], Sin[2t]}, {t, 0, 2 Pi}]	drawn picture	python
+PolarPlot[1 + 2 Cos[t], {t, 0, 2 Pi}]	drawn picture	hand
+Plot[1/(x^2 - 4), {x, -5, 5}]	drawn picture	sympy
+Show a histogram of the waiting times 3, 7, 8, 12, 13, 14, 18, 21, 22, 22, 26, 35 minutes with classes 10 minutes wide starting at 0.	drawn picture	python
+ContourPlot[x^3 + y^3 == 3 x y, {x, -3, 3}, {y, -3, 3}]	drawn picture	hand
+StreamPlot[{y, -Sin[x]}, {x, -7, 7}, {y, -3, 3}]	drawn picture	hand
+Plot y = sqrt(x - 5) + sqrt(2 - x) for real x.	refuse	sympy

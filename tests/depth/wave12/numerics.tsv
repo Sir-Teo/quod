@@ -1,0 +1,12 @@
+# Written by people who had not seen the code, and asked once before anything was repaired: see docs/DEPTH.md. Frozen.
+## numerics of every kind
+N[Pi^E, 20]	digits 22.459157718361045473	mpmath
+Give the cube root of 100 to eight decimal places.	says 4.64158883	mpmath
+NSolve[x^3 + x - 7 == 0, x, Reals]	close(1e-5) {{x -> 1.739204}} || {x -> 1.739204}	python
+FindRoot[Cos[x] == x/2, {x, 1}]	close(2e-6) {x -> 1.029867}	mpmath
+NIntegrate[Exp[-x^2] Cos[3x], {x, 0, 2}]	close(1e-5) 0.0900092	mpmath
+Apply Newton's method to x^3 - 3x - 1 = 0, starting at x = 2. Give the first three iterates to ten decimals.	says 1.8888888889 & 1.8794515670 & 1.8793852448 || 1.8888888889 & 1.879451567 & 1.8793852448	python
+Approximate the integral of 1/x from 1 to 3 with Simpson's rule and four subintervals. How far is the result from the exact value?	says 1.1 & 0.00139 || 1.1 & 0.001388	python
+NDSolveValue[{y'[t] == t - y[t]^2, y[0] == 1}, y[2], {t, 0, 2}]	close(1e-5) 1.251316	python
+NSum[1/(n Log[n]^2), {n, 2, Infinity}]	close(1e-4) 2.10974280	hand
+Work out (1 - cos x)/x^2 at x = 0.000000001 to six correct digits.	says 0.500000 || 0.5 || 1/2	mpmath

@@ -1,0 +1,12 @@
+# Written by people who had not seen the code, and asked once before anything was repaired: see docs/DEPTH.md. Frozen.
+## graphs of every kind
+EdgeCount[CompleteGraph[9]]	value 36	python
+Every pair of 7 computers is joined by its own cable. How many cables can I remove at most so that all computers are still connected to one another?	value 15	python
+GraphDistance[CycleGraph[11], 1, 7]	value 5	python
+FindShortestPath[Graph[{1 <-> 2, 1 <-> 3, 3 <-> 2, 2 <-> 4, 3 <-> 5, 4 <-> 5, 5 <-> 6, 4 <-> 6}, EdgeWeight -> {7, 3, 2, 4, 9, 1, 6, 8}], 1, 6]	value {1, 3, 2, 4, 5, 6}	python
+Six villages are to be connected by water pipes as cheaply as possible. Possible pipes and costs: A-B 14, A-C 9, B-C 11, B-D 8, C-D 15, C-E 12, D-E 7, D-F 16, E-F 10. Which pipes should be built and what is the total cost?	says 45 & A-C & B-C & B-D & D-E & E-F	python
+ChromaticPolynomial[CycleGraph[5], k]	value (k - 1)^5 - (k - 1)	python
+ConnectedComponents[Graph[{1 -> 2, 2 -> 3, 3 -> 1, 3 -> 4, 4 -> 5, 5 -> 6, 6 -> 4, 6 -> 7}]]	says {1, 2, 3} & {4, 5, 6} & {7}	python
+Water flows through one-way pipes with these capacities in litres per second: S to A 16, S to B 13, A to C 11, B to A 5, B to D 14, C to B 6, C to T 17, D to C 7, D to T 4. What is the greatest possible flow from S to T?	says 21	python
+Three hubs are each linked to all of four offices, with no other links. In how many ways can I choose 6 of the 12 links so that all seven places stay connected?	value 432	hand
+Draw a simple network with six nodes whose numbers of links are 5, 5, 4, 3, 2 and 1.	refuse	python

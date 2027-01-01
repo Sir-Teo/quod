@@ -1,0 +1,12 @@
+# Written by people who had not seen the code, and asked once before anything was repaired: see docs/DEPTH.md. Frozen.
+## science of every kind
+A stone falls from rest without air resistance. How fast is it after 3 seconds and how far has it fallen? Use g = 9.81 m/s^2.	says 29.43 m/s & 44.145 m || 29.43 m/s & 44.1 m	hand
+UnitConvert[Quantity[65, "Miles"/"Hours"], "Meters"/"Seconds"]	says 29.0576 m/s || 18161/625 m/s	hand
+What is the molar mass of calcium phosphate, Ca3(PO4)2?	says 310.17 g/mol || 310.18 g/mol	hand
+Balance the reaction KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2.	says 2 KMnO4 + 16 HCl & 2 KCl + 2 MnCl2 + 8 H2O + 5 Cl2	sympy
+What is the pH of a 0.050 mol/L acetic acid solution with Ka = 1.8 x 10^-5 at 25 degrees Celsius?	says 3.027	hand
+Which wavelength does light have whose photons carry 2.5 eV of energy?	says 495.94 nm	python
+UnitConvert[Quantity[5, "Kilograms"], "Meters"]	refuse	hand
+How long does a satellite need for one circular orbit 700 km above the Earth's surface?	says 98.6 || 98.8 || 1.64 hours	hand
+I throw a ball from a 12 m high ledge at 20 m/s, 35 degrees above the horizontal. Without air resistance, how long does it fly and how far from the foot of the ledge does it land on the flat ground below? Use g = 9.81 m/s^2.	says 3.12 & 51.15	hand
+30 g of ice at 0 degrees Celsius is put into 250 g of water in a 150 g copper cup, both at 30 degrees. Nothing is lost to the surroundings. What is the final temperature? Use 4186 J/(kg K) for water, 385 J/(kg K) for copper and 334 kJ/kg for melting.	says 18.79	hand

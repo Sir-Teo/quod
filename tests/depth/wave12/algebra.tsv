@@ -1,0 +1,12 @@
+# Written by people who had not seen the code, and asked once before anything was repaired: see docs/DEPTH.md. Frozen.
+## algebra of every kind
+Expand[(2x - 3y)^3]	value 8 x^3 - 36 x^2 y + 54 x y^2 - 27 y^3	sympy
+Solve[3 (x - 4) == 7 - 2 (x + 1), x]	roots {{x -> 17/5}}	sympy
+Factor 6x^2 - 11x - 35.	value (2 x - 7) (3 x + 5)	hand
+Solve[Sqrt[2x + 7] == x - 4, x]	roots {{x -> 9}}	sympy
+For which values of k does x^2 + (k - 3)x + k = 0 have exactly one real solution?	roots {{k -> 1}, {k -> 9}}	sympy
+Reduce[Abs[3x - 5] > 2x + 1 && x > -4, x, Reals]	holds -4 < x < 4/5 || x > 6	hand
+Split (5x^2 - x + 4)/((x - 1)(x^2 + 3)) into partial fractions.	value 2/(x - 1) + (3 x + 2)/(x^2 + 3)	sympy
+Resultant[x^3 - 2x + a, x^2 + a x - 3, x]	value -a^4 - 3	sympy
+MinimalPolynomial[Sqrt[3] + 2^(1/3), x]	value x^6 - 9 x^4 - 4 x^3 + 27 x^2 - 36 x - 23	sympy
+The equation x^3 - 4x^2 + 2x + 5 = 0 has three roots p, q and r. What is p^4 + q^4 + r^4?	value 56	python

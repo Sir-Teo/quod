@@ -1,0 +1,12 @@
+# Written by people who had not seen the code, and asked once before anything was repaired: see docs/DEPTH.md. Frozen.
+## chance of every kind
+I roll a fair die three times. How likely is it that I see a 5 or a 6 at least once?	value 19/27	python
+PDF[BinomialDistribution[12, 1/4], 3]	value 1082565/4194304	python
+A bag holds 5 red and 7 blue marbles. I take out three without putting any back. What is the chance that all three have the same colour?	value 9/44	python
+Probability[x > 3, x \[Distributed] PoissonDistribution[2.5]]	close(1e-4) 0.242424	python
+Machine A makes 60% of our bolts and 2% of its bolts are faulty. Machine B makes the rest and 5% of its bolts are faulty. I pick up a faulty bolt. What is the probability that it came from machine A?	value 3/8	python
+Expectation[x^3, x \[Distributed] ExponentialDistribution[2]]	value 3/4	python
+Quantile[NormalDistribution[70, 8], 0.9]	close(2e-5) 80.25241	python
+How many rolls of a fair die does it take on average until the sequence 5, 6, 5 appears in three consecutive rolls?	value 222	hand
+Ada and Ben each arrive at a cafe at a random moment between noon and one o'clock, independently. Ada waits 10 minutes for Ben, Ben waits 20 minutes for Ada, even past one o'clock. What is the probability that they meet?	value 31/72	hand
+Event A has probability 0.7 and event B has probability 0.6. What is the probability that both happen?	refuse	hand
