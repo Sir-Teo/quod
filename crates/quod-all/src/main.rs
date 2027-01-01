@@ -1,4 +1,4 @@
-//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `docs <folder>` (the documentation; `docs --check` only looks for faults), `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`, `size <costs> <core.wasm> <limit> [sizes]` (what each area and each crate costs the first download; it fails above the limit, and if a part has grown much since the join that wrote `sizes`), `sizes <costs>` (that file anew), `everyday [right|refused|unclear|wrong|each] [area]`, `depth` (counts the tasks of tests/depth and writes the table into docs/DEPTH.md), `depth [solved|refused|wrong|each] [field]` (those tasks), `answers <file> [part]...` and `retold <file> [part]...` (what is said to thousands of questions, to compare before and after a change; a part is docs, trust, ask/units or 1/20)
+//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `docs <folder>` (the documentation; `docs --check` only looks for faults), `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`, `size <costs> <core.qz> <limit> [sizes]` (what each area and each crate costs the first download; it fails above the limit, and if a part has grown much since the join that wrote `sizes`), `sizes <costs>` (that file anew), `everyday [right|refused|unclear|wrong|each] [area]`, `depth` (counts the tasks of tests/depth and writes the table into docs/DEPTH.md), `depth [solved|refused|wrong|each] [field]` (those tasks), `answers <file> [part]...` and `retold <file> [part]...` (what is said to thousands of questions, to compare before and after a change; a part is docs, trust, ask/units or 1/20)
 #![forbid(unsafe_code)]
 use quod_host::{gate, help, page, System};
 fn main() {
@@ -68,9 +68,9 @@ fn main() {
 /// `scripts/build-web.sh` asks for it with what `quod-split` wrote.
 fn size(a: &[String]) -> ! {
     let read = |f: &String| std::fs::read_to_string(f).unwrap_or_else(|e| { println!("{f}: {e}"); std::process::exit(2) });
-    let [costs, core, limit, last @ ..] = a else { println!("size <costs> <core.wasm> <limit> [sizes]"); std::process::exit(2) };
+    let [costs, core, limit, last @ ..] = a else { println!("size <costs> <core.qz> <limit> [sizes]"); std::process::exit(2) };
     let costs = read(costs);
-    let (text, fits) = quod_all::size::report(&costs, &std::fs::read(core).expect("the first half"), limit.parse().expect("a number of bytes"));
+    let (text, fits) = quod_all::size::report(&costs, &std::fs::read(core).expect("the first part"), limit.parse().expect("a number of bytes"));
     print!("{text}");
     let grown = last.first().map_or(vec![], |f| quod_all::size::grown(&costs, &read(f)));
     grown.iter().for_each(|g| println!("{g}. If that has to be, its line in {} gets the reason; target/heavy.tsv has its functions", last[0]));

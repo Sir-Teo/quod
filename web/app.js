@@ -29,69 +29,7 @@ const link = q => `#q=${encodeURIComponent(q)}`;
 const ask = (text, q, props) => el('a', { href: link(q), ...props }, text);
 
 // ---------- the engine ----------
-const engine = {
-  module: null, rest: null, coming: null, far: '', worker: null, seq: 0, open: new Map(),
-  files: new Map(), // what calculations may read, by name
-  async load(tell) {
-    this.module = await QuodCards.compiled('core.wasm', tell);
-    this.start();
-  },
-  /** The other half of the engine, fetched once. If that fails, the next question that needs it tries again. */
-  more() {
-    return this.coming ??= QuodCards.compiled('rest.wasm', t => { this.far = t; }).then(m => {
-      this.rest = m;
-      this.worker.postMessage({ rest: m });
-    }, e => { this.coming = null; throw e; });
-  },
-  /** A question needs the other half, and it is not there yet: as soon as it is, everything open is asked again. */
-  async wait() {
-    this.worker.terminate();
-    this.start();
-    const w = this.worker, open = [...this.open];
-    const tell = waiting => open.forEach(([, o]) => o.msg.kind === 'ask' && o.hear({ waiting }));
-    tell(true);
-    try { await this.more(); } catch {
-      if (this.worker === w) this.stop({ crash: 'This question needs a part of the engine that could not be loaded. Ask again when there is a connection.', missing: true });
-      return;
-    }
-    if (this.worker !== w) return;
-    tell(false);
-    for (const [id, o] of open) w.postMessage({ id, ...o.msg });
-  },
-  start() {
-    const w = this.worker = new Worker('worker.js');
-    this.worker.onmessage = ({ data }) => {
-      if (data.wait) { if (this.worker === w) this.wait(); return; }
-      this.open.get(data.id)?.hear(data);
-      // An engine that broke off in the middle of something is not asked again
-      if (data.crash && this.worker === w) this.stop({});
-    };
-    this.worker.onerror = e => { e.preventDefault(); this.stop({ crash: e.message || 'the worker did not start' }); };
-    this.worker.postMessage({ wasm: this.module, rest: this.rest });
-    for (const [name, bytes] of this.files) this.worker.postMessage({ kind: 'lend', name, bytes });
-  },
-  /** Let calculations read a file; without bytes, no longer. A new worker gets it as well. */
-  lend(name, bytes) {
-    if (bytes) this.files.set(name, bytes); else this.files.delete(name);
-    this.worker?.postMessage({ kind: 'lend', name, bytes });
-  },
-  /** Send a request; `hear` gets every reply until it returns true. */
-  send(msg, hear) {
-    const id = ++this.seq;
-    this.open.set(id, { msg, hear: data => { if (hear(data)) this.open.delete(id); } });
-    this.worker.postMessage({ id, ...msg });
-  },
-  /** The one reply to a request. */
-  reply(msg) { return new Promise(ok => this.send(msg, r => { ok(r); return true; })); },
-  /** End what is running. The compiled engine is at hand, so a new worker is ready in a moment. */
-  stop(why) {
-    const open = [...this.open.values()];
-    this.open.clear();
-    this.worker.terminate();
-    this.start();
-    for (const o of open) o.hear(why);
-  },
-};
+const engine = QuodEngine();
 const day = () => { const d = new Date(), two = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
 const who = () => ({ today: day(), locale: navigator.language || '' });
 
@@ -195,7 +133,7 @@ function compute() {
   engine.send({ kind: 'ask', text: me.whole || me.text, ...who() }, r => {
     if (now !== me) return true;
     me.heard = performance.now();
-    if ('waiting' in r) { me.waiting = r.waiting; me.sent = me.heard; me.cards = []; return false; }
+    if ('waiting' in r) { me.waiting = r.waiting; me.fetched ||= r.waiting; return false; }
     if (r.crash) {
       me.missing = r.missing;
       me.why = r.missing ? r.crash : 'This question needed more room than the engine has.';
@@ -218,7 +156,7 @@ function compute() {
     const s = (performance.now() - me.sent) / 1000, quiet = (performance.now() - me.heard) / 1000;
     if (!me.waiting && quiet > (me.page ? NEXT : FIRST)) { stop(`Stopped after ${Math.round(quiet)} seconds.`); return; }
     if (s < 0.2) return;
-    const text = `${me.waiting ? `Loading more of the engine${engine.far && `, ${engine.far}`}` : me.page ? 'More is being worked out' : 'Working'}${s < 2 ? '' : `, ${Math.floor(s)} s`}`;
+    const text = `${me.page ? 'More is being worked out' : me.fetched ? 'Loading what this question needs' : 'Working'}${s < 2 ? '' : `, ${Math.floor(s)} s`}`;
     const p = page.querySelector(':scope > .pending');
     if (!me.page && (!p || page.firstChild !== p)) { page.replaceChildren(pending(text)); reading.replaceChildren(); } else if (p) p.textContent = text;
     if (s > 1.5 && !told && !me.page) { told = true; say('Working'); }
@@ -528,7 +466,7 @@ if (!now && !touch.matches) q.focus();
   tell('');
   document.documentElement.dataset.ready = 'yes';
   if (now) compute(); else peek();
-  engine.more().catch(() => { /* asked for again when it is needed */ });
+  engine.more().catch(() => { /* fetched when it is needed */ });
   // Only now, so that the copy for offline use comes from what was just loaded
   if (navigator.serviceWorker && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { /* it works without */ });
 })();

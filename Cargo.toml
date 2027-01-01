@@ -38,6 +38,7 @@ quod-area = { path = "crates/quod-area" }
 quod-host = { path = "crates/quod-host" }
 quod-all = { path = "crates/quod-all" }
 quod-areas = { path = "crates/quod-areas" }
+quod-unpack = { path = "crates/quod-unpack" }
 
 [profile.release]
 opt-level = 3
@@ -63,6 +64,10 @@ opt-level = "z"
 strip = false
 
 [profile.web.package.quod-num]
+opt-level = 3
+
+# Every visitor waits for it
+[profile.web.package.quod-unpack]
 opt-level = 3
 
 [profile.web.package.quod-poly]

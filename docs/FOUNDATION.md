@@ -35,12 +35,12 @@ quod-bridge  the searches of the engine and the feature crates for the kernel  u
                                                                                     sums reals numeric
 ```
 
-Dependencies only point upwards in this list. `quod-check` must never depend on `quod-kernel` or `quod-engine`, or the checker would trust what it checks. There is no third-party code anywhere, and `#![forbid(unsafe_code)]` stands in every crate but three. Each of those denies it and has one file that is allowed to use it; `unsafe_code_is_in_three_files` in `quod-kernel/tests/rules.rs` lists the files and fails for any other.
+Dependencies only point upwards in this list. `quod-check` must never depend on `quod-kernel` or `quod-engine`, or the checker would trust what it checks. There is no third-party code anywhere, and `#![forbid(unsafe_code)]` stands in every crate but four. Each of those denies it and has one file that is allowed to use it; `unsafe_code_is_in_four_files` in `quod-kernel/tests/rules.rs` lists the files and fails for any other.
 
 | File | What it needs | Why it stays |
 |---|---|---|
 | `quod-numeric/src/x86.rs` | processor instructions for the innermost loop of the matrix product, behind two safe types that only exist where the processor has them | the compiler does not use wide registers for this loop by itself, and all of dense linear algebra waits for it; the results have the same bits as those of the portable version beside it |
-| `quod-wasm/src/wire.rs`, `quod-notebook/src/wire.rs` | functions with fixed names (`#[no_mangle]`), so that a web page can find them | the only way in; there is no `unsafe` block in them. The first also declares the clock that the page lends (`safe fn quod_now`), and a declaration of something outside has to be marked |
+| `quod-wasm/src/wire.rs`, `quod-notebook/src/wire.rs`, `quod-unpack/src/wire.rs` | functions with fixed names (`#[no_mangle]`), so that a web page can find them | the only way in; there is no `unsafe` block in them. The first also declares the clock that the page lends (`safe fn quod_now`), and a declaration of something outside has to be marked |
 
 ## Expressions
 
@@ -114,6 +114,7 @@ The meter is the only state outside values that can influence a computation, and
 | `quod-num` | the meter, the precision, tables of constants and primes | for good |
 | `quod-expr/src/expr.rs` | expressions waiting to be dropped | for good |
 | `quod-wasm/src/wire.rs`, `quod-notebook/src/wire.rs` | the one session of a page, and the buffers to talk to it | for good |
+| `quod-unpack/src/wire.rs` | the one file that is being unpacked | as long as the module lives, which is for that file |
 | `quod-reals/src/modp.rs` | a table of primes | for good |
 | `quod-engine/src/integrate.rs` | the last eight definite integrals, because each is asked for twice: when it is found, and when it is tested. One that ran out of budget is not kept | for good |
 | `quod-prove/src/sheet.rs` | verdicts on lines of a proof that is being written, so that a new line does not work out the older ones again; each depends only on the line and what stands above it | for good |
@@ -626,6 +627,19 @@ What was wrong: every start parsed all signatures, wordings, laws and units, and
 *What was in the first half for nothing.* 145 KB of the first download, 3.18 to 3.03 MB, went without a change to any answer. Dates, times and drawings were values of a form that the index did not know, so seven questions such as `easter 2027` showed them to every kind and opened some 900 entries each; the index knows these forms now, and 1,770 entries are in the first half instead of 2,420 (96 KB). The table of the kernel's functions was a `const` and stood there three times; as a `static` it stands there once (about 40 KB). The table for the check sum of links is computed, the table of known sentences for proofs is read only if a question has one of its words, and a name of a mechanical system is looked for in a list of names. The page is ready as fast as before from the own machine, and on a line of 8 Mbit/s the first answer comes about 0.1 s earlier (4.2 instead of 4.3 s, ten questions in Chromium). What is left to gain is mostly in `quod_ask`: 371 KB, of which the deep part of the stories is run by fewer than ten everyday questions that are no stories.
 
 *With the second reader of stories* the first half has 7.61 and 3.06 MB, 26 KB more than before it, the other half 29.9 and 11.3 MB. `quod-story` costs the first download 9 KB: of its 811 KB everyday questions run 10, the part that takes a text into sentences to see whether it is a story. Its grammar and its lists of words wait in the other half. So a story waits for both halves.
+
+*A core, and parts on demand.* Whoever looked at the two halves with questions that are not in the list saw that the list had hidden something: of 239 fresh questions, as people type them, the first half alone answered about 20. Everybody else waited for all 14.5 MB, half a minute on a line of 8 Mbit/s. Now there are the core and 252 parts by subject, and a question fetches those it comes to, 10 in the middle with about 1.0 MB, and they stay. Each measured on the same machine, shared with other work, in Chromium with a line of 8 Mbit/s, 0.1 s delay and a processor slowed four times (`node scripts/first-answer.js`):
+
+| | before | now |
+|---|---|---|
+| first download of the engine | 3.07 MB | 2.34 MB |
+| everything | 14.5 MB | 12.7 MB |
+| first visit, the answer to an everyday question (the middle of three) | 5.8 s | 4.0 s |
+| first visit, the answer to a fresh question (the middle of five) | 27.7 s | 5.1 s |
+| second visit, everyday | 2.4 s | 2.2 s |
+| second visit, fresh | 13.5 s | 1.9 s |
+
+What did it: the parts themselves; a packer that follows the instructions of WebAssembly (`crates/quod-unpack`), a quarter to a third smaller than `gzip -9`; the core asked for in the head of the page, before any script runs; a worker that starts while the core comes in; the unpacked core kept for the next visit. A question that nobody understands fetches 1.2 MB, because the entries of all areas are looked through for something like it. In making it, a function that gives several values to another module lost some of them in the optimizing compiler of a browser engine, now and then and only after it had run for a while; so a piece that is cut out of a function gives one value back and the others in globals.
 
 *An area that is left out costs everything its index.* When two areas have a kind of the same name, one of them is left out at the start with a note; the index that was made with the program then fits no longer and is made anew at every start, which reads the tables of all areas. Such a build looks smaller and is slower. `every_area_is_sound` fails for it, so run it after every join and not only at the end.
 

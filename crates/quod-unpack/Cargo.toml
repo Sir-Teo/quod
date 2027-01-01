@@ -1,0 +1,13 @@
+[package]
+name = "quod-unpack"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+# The way in for web/unpack.js. Off by default, so that a program which links this crate does not export these names
+wire = []

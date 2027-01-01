@@ -30,6 +30,8 @@ struct All<'a> {
     types: Vec<usize>,
     imported: usize,
     globals: usize,
+    /// The types of those that are made here, to hand on values.
+    wires: std::cell::RefCell<Vec<u8>>,
     /// Where each body begins and ends in its section.
     bodies: Vec<(usize, usize)>,
 }
@@ -87,7 +89,7 @@ impl Out {
 impl<'a> All<'a> {
     fn read(b: &'a [u8]) -> All<'a> {
         let mut r = In(b, 8);
-        let mut a = All { sections: vec![], sigs: vec![], types: vec![], imported: 0, globals: 0, bodies: vec![] };
+        let mut a = All { sections: vec![], sigs: vec![], types: vec![], imported: 0, globals: 0, wires: Default::default(), bodies: vec![] };
         while r.more() {
             let id = r.byte();
             let n = r.n();
@@ -271,6 +273,13 @@ impl<'a> All<'a> {
         }
         (starts, parts)
     }
+    /// The global that hands on the `n`th value of this type.
+    fn wire(&self, t: u8, n: usize) -> usize {
+        let mut all = self.wires.borrow_mut();
+        let k = (0..).filter(|k| all.get(*k).is_none_or(|x| *x == t)).nth(n).unwrap_or(0);
+        if k == all.len() { all.push(t); }
+        self.globals + k
+    }
     /// Takes a part out: what stands in its place, the new function, and its type. `locals`: the types of those of the function,
     /// to which the call may add. Nothing if it is no gain, or if it would have to hand on values in a way that hardly occurs.
     fn taken(&self, k: usize, p: &Part, notes: &[Note], locals: &mut Vec<u8>, number: usize) -> Option<(Vec<u8>, Out, Sig)> {
@@ -317,10 +326,11 @@ impl<'a> All<'a> {
         // Whoever returns has no use for them
         let changed: Vec<usize> = if falls || exits.iter().any(|x| *x != function) { set.iter().copied().filter(kept).collect() } else { vec![] };
         let alone: Vec<usize> = here.iter().copied().filter(|l| !kept(l)).collect();
-        let mut sig: Sig = (gets.iter().map(|l| count[*l]).collect(), changed.iter().map(|l| count[*l]).chain(value).collect());
-        if ways > 1 {
-            sig.1.push(0x7f);
-        }
+        // One value comes back as the result, the others in globals: the optimizing compiler of a browser was seen to lose values
+        // when a function of another module gave more of them than there are registers for
+        let mut gives: Vec<u8> = changed.iter().map(|l| count[*l]).chain(value).chain((ways > 1).then_some(0x7f)).collect();
+        let sig: Sig = (gets.iter().map(|l| count[*l]).collect(), gives.pop().into_iter().collect());
+        let wires: Vec<usize> = gives.iter().enumerate().map(|(k, t)| self.wire(*t, gives[..k].iter().filter(|x| *x == t).count())).collect();
         // The new function
         let new: BTreeMap<usize, usize> = gets.iter().chain(&alone).enumerate().map(|(n, l)| (*l, n)).collect();
         let (result, way) = (new.len(), new.len() + value.is_some() as usize);
@@ -369,10 +379,10 @@ impl<'a> All<'a> {
         if ways > 1 {
             o.b.push(0x0b);
         }
-        changed.iter().for_each(|l| o.op(0x20, new[l]));
-        value.iter().for_each(|_| o.op(0x20, result));
-        if ways > 1 {
-            o.op(0x20, way);
+        let out = changed.iter().map(|l| new[l]).chain(value.map(|_| result)).chain((ways > 1).then_some(way));
+        for (k, l) in out.enumerate() {
+            o.op(0x20, l);
+            wires.get(k).into_iter().for_each(|g| o.op(0x24, *g));
         }
         o.b.push(0x0b);
         // The call in its place
@@ -381,8 +391,12 @@ impl<'a> All<'a> {
         c.op(0x10, number);
         let mut more = |t: u8| { locals.push(t); locals.len() - 1 };
         let (way, result) = ((ways > 1).then(|| more(0x7f)), value.map(&mut more));
-        way.iter().chain(&result).for_each(|l| c.op(0x21, *l));
-        changed.iter().rev().for_each(|l| c.op(0x21, *l));
+        let back: Vec<usize> = changed.iter().copied().chain(result).chain(way).collect();
+        back.last().into_iter().for_each(|l| c.op(0x21, *l));
+        for (g, l) in wires.iter().zip(&back) {
+            c.op(0x23, *g);
+            c.op(0x21, *l);
+        }
         for (k, l) in exits.iter().enumerate() {
             let last = !falls && k + 1 == exits.len();
             if let Some(way) = way.filter(|_| !last) {
@@ -457,21 +471,26 @@ pub fn marked(b: &[u8], names: &[String]) -> (Vec<u8>, String) {
     }
     (out, list)
 }
-/// The module with every part that no mark in `hit` stands in as a function of its own, and the functions that are run.
-pub fn apart(b: &[u8], hit: &BTreeSet<usize>) -> (Vec<u8>, BTreeSet<usize>) {
+/// The module with the branches that are wanted less often than the function around them as functions of their own, and for each
+/// function the list that it belongs to, or how many there are if it has no mark of any. What is in the first list is wanted most
+/// often, then what is in the second; all others are wanted equally seldom, and what is in none of them even less.
+pub fn apart(b: &[u8], lists: &[BTreeSet<usize>]) -> (Vec<u8>, Vec<usize>) {
     let mut a = All::read(b);
     let notes = a.notes();
     let mut mark = 0;
-    let (mut bodies, mut fresh, mut types, mut run) = (vec![], vec![], vec![], BTreeSet::new());
+    let none = lists.len();
+    let by: BTreeMap<usize, usize> = lists.iter().enumerate().rev().flat_map(|(n, l)| l.iter().map(move |k| (*k, n))).collect();
+    let of = |k: usize| by.get(&k).copied().unwrap_or(none);
+    let level = |n: usize| if n == none { 3 } else { n.min(2) };
+    let (mut bodies, mut fresh, mut types, mut tier, mut tiers) = (vec![], vec![], vec![], vec![0; a.imported], vec![]);
     for k in 0..a.bodies.len() {
         let (from, to) = a.bodies[k];
         let first = mark;
-        let mut parts = a.body(k, &mut || { mark += 1; !hit.contains(&(mark - 1)) }).1;
-        if hit.contains(&first) {
-            run.insert(a.imported + k);
-        }
+        let own = of(first);
+        let (starts, mut parts) = a.body(k, &mut || { mark += 1; level(of(mark - 1)) > level(own) });
+        tier.push(own);
         let mut o = Out::default();
-        if !hit.contains(&first) || parts.is_empty() {
+        if own == none || parts.is_empty() {
             o.copy(a.section(10), &notes, from, to);
             bodies.push(o);
             continue;
@@ -489,6 +508,7 @@ pub fn apart(b: &[u8], hit: &BTreeSet<usize>) -> (Vec<u8>, BTreeSet<usize>) {
                 inner.copy(a.section(10), &notes, at, p.from);
                 inner.b.extend(call);
                 at = p.to;
+                tiers.push(starts.iter().enumerate().filter(|(_, s)| (p.from..p.to).contains(s)).map(|(j, _)| of(first + j)).min().unwrap_or(none));
                 fresh.push(new);
                 types.push(a.sigs.iter().position(|s| *s == sig).unwrap_or_else(|| { a.sigs.push(sig); a.sigs.len() - 1 }));
             }
@@ -516,6 +536,17 @@ pub fn apart(b: &[u8], hit: &BTreeSet<usize>) -> (Vec<u8>, BTreeSet<usize>) {
     for (id, old) in &a.sections {
         let (mut r, mut b) = (In(old, 0), vec![]);
         match id {
+            6 => {
+                let wires = a.wires.borrow();
+                u(&mut b, (r.n() + wires.len()) as u64);
+                b.extend(&old[r.1..]);
+                // Each begins as 0
+                for t in wires.iter() {
+                    b.extend([*t, 1, 0x41 + 0x7f - t]);
+                    b.extend(vec![0; match t { 0x7d => 4, 0x7c => 8, _ => 1 }]);
+                    b.push(0x0b);
+                }
+            }
             1 => {
                 u(&mut b, a.sigs.len() as u64);
                 for s in &a.sigs {
@@ -558,7 +589,8 @@ pub fn apart(b: &[u8], hit: &BTreeSet<usize>) -> (Vec<u8>, BTreeSet<usize>) {
         }
         section(&mut out, *id, &b);
     }
-    (out, run)
+    tier.extend(tiers);
+    (out, tier)
 }
 #[cfg(test)]
 mod tests {
@@ -585,16 +617,18 @@ mod tests {
         let (marked, list) = marked(&all, &["f".into()]);
         assert_eq!(list, "f 2 5 88 14\n");
         assert_eq!(All::read(&marked).globals, 1);
-        let (new, run) = apart(&all, &[0, 1, 3].into());
+        let (new, tier) = apart(&all, &[[0, 1, 3].into(), [].into(), [].into(), [2].into()]);
         let n = All::read(&new);
-        assert_eq!((n.bodies.len(), run), (2, [0].into()));
+        assert_eq!((n.bodies.len(), tier), (2, vec![0, 3]));
+        // What only others run is cut by them
+        assert_eq!(apart(&all, &[[].into(), [0, 1, 3].into(), [].into()]), (new.clone(), vec![1, 3]));
         // It gets x and y, because both are named outside of it as well, and returns y
         assert_eq!(n.sig(1), &(vec![0x7f, 0x7f], vec![0x7f]));
         assert!(n.bodies[0].1 - n.bodies[0].0 < 40);
         // get x, call, keep, return: the places are the same as before
         assert_eq!(n.body(0, &mut || false).0.len(), 4);
         // Everything is come to, or nothing: then no part is taken out
-        assert_eq!((All::read(&apart(&all, &[0, 1, 2, 3].into()).0).bodies.len(), apart(&all, &BTreeSet::new()).1.len()), (1, 0));
+        assert_eq!((All::read(&apart(&all, &[(0..4).collect(), [].into(), [].into()]).0).bodies.len(), apart(&all, &[])), (1, (all.clone(), vec![0])));
     }
     /// A part of a loop that leaves it in two ways and changes a local has to say which way it went.
     #[test]
@@ -602,15 +636,16 @@ mod tests {
         let mut all = HEAD.to_vec();
         section(&mut all, 1, &[1, 0x60, 1, 0x7f, 0]);
         section(&mut all, 3, &[1, 0]);
+        section(&mut all, 6, &[0]);
         let step = [0x20, 0, 0x41, 1, 0x6b, 0x21, 0].repeat(12);
         // block loop (x; if step.. (x; br_if out) (x; br_if again) end) end end
         let body = [&[0, 2, 0x40, 3, 0x40, 0x20, 0, 4, 0x40][..], &step, &[0x20, 0, 0x0d, 2, 0x20, 0, 0x0d, 1, 0x0b, 0x0b, 0x0b, 0x0b]].concat();
         section(&mut all, 10, &[&[1, body.len() as u8], &body[..]].concat());
         let starts = All::read(&all).body(0, &mut || false).0.len();
-        let n = apart(&all, &(0..starts).filter(|k| *k != 3).collect()).0;
+        let n = apart(&all, &[(0..starts).filter(|k| *k != 3).collect(), [].into(), [].into()]).0;
         let n = All::read(&n);
-        assert_eq!(n.sig(1), &(vec![0x7f], vec![0x7f, 0x7f]), "x, and x and the way");
+        assert_eq!((n.sig(1), n.globals), (&(vec![0x7f], vec![0x7f]), 1), "gets x, gives the way, and x in a global");
         let ops: Vec<u8> = { let mut r = In(n.section(10), n.locals(0).1); std::iter::from_fn(|| (r.1 < n.bodies[0].1).then(|| n.next(&mut r).op)).collect() };
-        assert_eq!(ops, [2, 3, 0x20, 4, 0x20, 0x10, 0x21, 0x21, 0x20, 0x41, 0x46, 0x0d, 0x20, 0x41, 0x46, 0x0d, 0x0b, 0x0b, 0x0b, 0x0b]);
+        assert_eq!(ops, [2, 3, 0x20, 4, 0x20, 0x10, 0x21, 0x23, 0x21, 0x20, 0x41, 0x46, 0x0d, 0x20, 0x41, 0x46, 0x0d, 0x0b, 0x0b, 0x0b, 0x0b]);
     }
 }

@@ -1,6 +1,6 @@
 'use strict';
 // The notebook page. All decisions about the document (what depends on what, what is out of
-// date, undo, files) are made by the core in notebook.wasm; the engine in core.wasm and rest.wasm runs in
+// date, undo, files) are made by the core, the part `notebook`; the engine (see engine.js) runs in
 // a worker so that it can be stopped. This file draws and listens.
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => {
@@ -26,12 +26,17 @@ const keep = {
 
 // ---------- the parts of a single-file page ----------
 const part = id => document.getElementById(id);
-const ALONE = !!part('quod-core');
+const ALONE = !!part('quod-engine');
 const unhide = t => t.replace(/&lt;/g, '<').replace(/&amp;/g, '&');
 function unbase64(t) {
   const s = atob(t.trim()), b = new Uint8Array(s.length);
   for (let i = 0; i < b.length; i++) b[i] = s.charCodeAt(i);
   return b;
+}
+function base64(b) {
+  const v = [];
+  for (let k = 0; k < b.length; k += 24576) v.push(btoa(String.fromCharCode(...b.subarray(k, k + 24576))));
+  return v.join('');
 }
 // RFC 1951, the counterpart of pack.rs
 function inflate(src) {
@@ -101,9 +106,9 @@ function inflate(src) {
   }
   return out.subarray(0, n);
 }
-/** The modules, and where a saved page has them. */
-const MODULES = { 'notebook.wasm': 'quod-core', 'core.wasm': 'quod-engine', 'rest.wasm': 'quod-rest' };
-const load = async (name, tell) => ALONE ? inflate(unbase64(part(MODULES[name]).textContent)) : new Uint8Array(await (await QuodCards.fetched(name, tell)).arrayBuffer());
+// A saved page has its engine in itself: a line for each file, with its name and its content
+const carried = ALONE ? new Map(part('quod-engine').textContent.split('\n').filter(Boolean).map(l => l.split(' '))) : null;
+if (ALONE) QuodParts.inside = f => unbase64(carried.get(f));
 
 // ---------- the core ----------
 let nb;
@@ -144,37 +149,35 @@ function core(cmd) {
 }
 
 // ---------- the engine ----------
-// The engine is in two halves; how they are put together is said in worker.js.
-const WORKER = `let w, core, rest, line = Promise.resolve();
-function join() {
-  const from = Object.entries(w).find(e => e[0].startsWith('quod-'))[1].value, all = { ...w };
-  for (let k = from; k < w.table.length; k++) all[(k - from).toString(16)] = w.table.get(k);
-  // Halves of two engines do not fit
-  try { new WebAssembly.Instance(rest, { core: all }); } catch { throw new Error('Quod was renewed on the server since this page was opened. Reload the page.'); }
-}
-// Until the second half is here, what changed the engine is kept. A request that comes to a function of the second half breaks
-// off in the middle and leaves the engine unusable: then it begins anew with both halves, hears the same again, and goes on
-let heard = [], waiting = null;
-async function fresh() {
-  w = (await WebAssembly.instantiate(core, { env: { quod_now: () => performance.now() / 1000, quod_pack: pack } })).exports;
-  if (rest) join();
-}
-// Tables that few questions need, by name: those that came with the page, and those that were fetched
-let packs = new Map(), beside;
+// The engine is in parts; how they are put together is said in join.js. Here a file is either in the page itself, `carried`, or
+// beside it, `beside`, and it is fetched when a cell comes to it.
+const WORKER = `const QuodJoin = ${QuodJoin};
+${unbase64}
+let w, packs, beside, carried, now = 0;
 const input = b => { const p = w.quod_input(b.length); new Uint8Array(w.memory.buffer, p, b.length).set(b); };
-function pack(at, n) {
-  const name = dec.decode(new Uint8Array(w.memory.buffer, at, n));
+function fetched(file, what) {
+  postMessage({ id: now, wait: true });
+  const r = new XMLHttpRequest();
+  r.open('GET', beside + file, false);
+  r.responseType = 'arraybuffer';
+  r.timeout = 60000;
+  try { r.send(); } catch { /* no connection */ }
+  postMessage({ id: now, again: true });
+  if (r.status === 404) throw new Error('Quod was renewed on the server since this page was opened. Reload the page');
+  if (r.status !== 200) throw new Error('This needs ' + what + ' that is not on this device yet. Run it again when there is a connection');
+  return new Uint8Array(r.response);
+}
+function pack(name) {
   if (!packs.has(name)) {
     if (!beside) throw new Error('This needs a table that was not used before the notebook was saved as one page. Open it in Quod on the web once, and save it again');
-    const r = new XMLHttpRequest();
-    r.open('GET', beside + name + '.pack', false);
-    r.responseType = 'arraybuffer';
-    try { r.send(); } catch { /* no connection */ }
-    if (r.status !== 200) throw new Error('This needs a table that is not on this device yet. Run it again when there is a connection');
-    packs.set(name, new Uint8Array(r.response));
+    packs.set(name, fetched('packs/' + name + '.pack', 'a table'));
     postMessage({ pack: name, bytes: packs.get(name) });
   }
-  input(packs.get(name));
+  return packs.get(name);
+}
+function get(name) {
+  const file = 'parts/' + name + '.part';
+  return carried ? unbase64(carried.get(file)) : fetched(file, 'a part of the engine');
 }
 const enc = new TextEncoder(), dec = new TextDecoder();
 function call(f, t, arg) {
@@ -189,66 +192,57 @@ function act(data) {
   const [f, t] = data.records ? ['quod_stale', data.records] : data.pull ? ['quod_pull', data.pull] : data.turn ? ['quod_turn', data.turn] : data.plot ? ['quod_plot', data.plot] : data.names ? ['quod_names', ''] : data.value ? ['quod_value', data.value] : ['quod_answer', data.who + '\\n' + data.text];
   return call(f, t, data.svg ? 1 : 0);
 }
-function answer(data) {
-  // A file that is lent while a cell waits is read by the engine that comes, and must not take the place of the cell
-  if (waiting && data.lend) { heard.push(data); return; }
-  try {
-    const out = act(data);
-    if (!rest) { if (data.reset) heard = heard.filter(d => d.lend); if (data.lend || data.text != null || data.turn) heard.push(data); }
-    if (!data.lend) postMessage({ id: data.id, out });
-  } catch (e) {
-    // A table that cannot be had is an error like others; what WebAssembly itself breaks off may lack the second half
-    if (!rest && !(e instanceof Error && e.constructor === Error)) { waiting = data; postMessage({ id: data.id, wait: true }); }
-    else postMessage({ id: data.id, crash: String(e && e.message || e) });
-  }
-}
-onmessage = ({ data }) => { line = line.then(async () => {
-  if (data.wasm) { ({ packs, beside } = data); [core, rest] = await Promise.all([data.wasm, data.rest].map(b => b && WebAssembly.compile(b))); await fresh(); return; }
-  if (data.rest) {
-    rest = await WebAssembly.compile(data.rest);
-    if (waiting) { await fresh(); for (const d of heard) act(d); } else join();
-    heard = [];
-    if (waiting) { const d = waiting; waiting = null; postMessage({ id: d.id, again: true }); answer(d); }
+let trouble = null;
+onmessage = ({ data }) => {
+  if (data.core) {
+    ({ packs, beside, carried } = data);
+    try { w = QuodJoin({ ...data, get, pack, fresh: (part, module) => postMessage({ part, module }) }); } catch (e) { trouble = e; }
     return;
   }
-  answer(data);
-}).catch(e => { setTimeout(() => { throw e; }); }); };`;
+  now = data.id;
+  try {
+    if (trouble) throw trouble;
+    const out = act(data);
+    if (!data.lend) postMessage({ id: data.id, out });
+  } catch (e) { postMessage({ id: data.id, crash: String(e && e.message || e) }); }
+};`;
 const engine = {
-  core: null, wasm: null, rest: null, // the bytes of the modules, for new workers and saved pages
-  packs: new Map(), // the tables that were needed so far, for the same
+  core: null, tool: null, // the modules, for new workers
+  parts: new Map(), // those that were fetched so far, by name
+  packs: new Map(), // the tables that were needed so far
   files: new Map(), // what calculations may read
+  kept: null, // until all parts are on the device
   worker: null, seq: 0, open: null, up: null,
-  /** The first half does what most cells need. The second comes behind it, and a cell that needs it waits. */
   start() {
     if (!this.up) loading('the engine');
-    return this.up ??= load('core.wasm', far => loading('the engine', far)).then(wasm => { this.wasm = wasm; this.boot(); this.whole().catch(() => {}); }, e => { this.up = null; throw e; }).finally(() => loading(''));
-  },
-  coming: null,
-  whole() {
-    return this.coming ??= load('rest.wasm', far => { if (this.open?.waits) loading('the rest of the engine', far); }).then(rest => { this.rest = rest; this.worker.postMessage({ rest }); }, e => {
-      this.coming = null;
-      if (this.open?.waits) { loading(''); this.stop(`This needs the second half of the engine, and it could not be loaded. ${e.message}`); }
-      throw e;
-    });
+    return this.up ??= Promise.all([QuodParts.module('core', far => loading('the engine', far), { keep: true, held: true }), QuodParts.unpack()]).then(([core, tool]) => {
+      Object.assign(this, { core, tool });
+      this.boot();
+      this.kept = QuodParts.keep(core, () => !!this.open).catch(() => { /* fetched when it is needed */ });
+    }, e => { this.up = null; throw e; }).finally(() => loading(''));
   },
   boot() {
     const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
     const w = this.worker = new Worker(url);
-    w.onmessage = ({ data }) => { if (w !== this.worker) return; if (data.pack) { this.packs.set(data.pack, data.bytes); return; } const f = this.open; if (f && f.id === data.id) {
-      if (data.wait) { clearTimeout(f.timer); f.waits = true; loading('the rest of the engine', ''); draw(); this.whole().catch(() => {}); return; }
-      if (data.again) { f.waits = false; loading(''); f.arm(); return; }
-      this.open = null; clearTimeout(f.timer); f.done(data);
-    } };
+    w.onmessage = ({ data }) => {
+      if (w !== this.worker) return;
+      if (data.pack) { this.packs.set(data.pack, data.bytes); return; }
+      if (data.part) { this.parts.set(data.part, data.module); return; }
+      const f = this.open;
+      if (!f || f.id !== data.id) return;
+      // What is waited for does not count as time that the cell took
+      if (data.wait) { clearTimeout(f.timer); loading('what this needs', ''); return; }
+      if (data.again) { f.arm(); return; }
+      this.open = null; clearTimeout(f.timer); loading(''); f.done(data);
+    };
     w.onerror = e => this.fail(e.message || 'The engine could not start.');
-    w.postMessage({ wasm: this.wasm, rest: this.rest, packs: this.packs, beside: ALONE ? '' : new URL('packs/', location.href).href });
+    w.postMessage({ core: this.core, tool: this.tool, parts: this.parts, packs: this.packs, carried, beside: ALONE ? '' : new URL('.', location.href).href });
     for (const [lend, bytes] of this.files) w.postMessage({ lend, bytes });
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   },
   /** One request after the other. A picture that is dragged asks as well. */
   async ask(msg) {
     try { await this.start(); } catch (e) { return { why: `The engine could not be loaded. ${e.message}` }; }
-    // These two look at every function there is
-    if (msg.names || msg.records) try { await this.whole(); } catch { return {}; }
     if (this.cut != null) { const why = this.cut; this.cut = null; return { why }; }
     while (this.open) await this.open.over;
     const over = new Promise(done => {
@@ -261,7 +255,7 @@ const engine = {
     return over;
   },
   cut: null, // why it was stopped before it was there
-  stop(why) { if (!this.worker) { if (pumping) this.cut = why; return; } this.worker.terminate(); if (this.open?.waits) loading(''); this.boot(); this.fail(why); },
+  stop(why) { if (!this.worker) { if (pumping) this.cut = why; return; } this.worker.terminate(); loading(''); this.boot(); this.fail(why); },
   fail(why) { const f = this.open; this.open = null; if (f) { clearTimeout(f.timer); f.done({ why }); } },
 };
 /** Which answers from the file were made with a function that has changed since? */
@@ -1855,13 +1849,13 @@ async function save(name, mime, text, again) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
   banner(`Saved ${name} to your downloads.`, [], 4000);
 }
-/** The texts this very page was made of. They are read when it opens and kept, as the modules are: saving needs no connection
-    and nothing from the server, which may have another version by then. */
+/** The texts this very page was made of. They are read when it opens and kept, and so are the parts of the engine in time: then
+    saving needs no connection and nothing from the server, which may have another version by then. */
 let made = null;
 const texts = () => made ??= (async () => {
   const text = async f => { const r = await fetch(f); if (!r.ok) throw new Error(`${f} could not be read`); return r.text(); };
   const all = async fs => (await Promise.all(fs.map(text))).join('\n');
-  const [shell, style, app] = await Promise.all([text('notebook.html'), all(['cards.css', 'notebook.css']), all(['plot.js', 'plot3d.js', 'cards.js', 'notebook.js'])]);
+  const [shell, style, app] = await Promise.all([text('notebook.html'), all(['cards.css', 'notebook.css']), all(['unpack.js', 'join.js', 'engine.js', 'plot.js', 'plot3d.js', 'cards.js', 'notebook.js'])]);
   return { shell, style, app };
 })().catch(e => { made = null; throw e; });
 /** The tables that this notebook has needed, a line for each: name and content. */
@@ -1872,10 +1866,12 @@ async function savePage(again) {
   await new Promise(r => setTimeout(r, 30));
   try {
     let parts;
-    if (ALONE) parts = { shell: unhide(part('quod-shell').textContent), style: part('quod-style').textContent, app: APP, core: part('quod-core').textContent, engine: part('quod-engine').textContent, rest: part('quod-rest').textContent, packs: kept() };
-    else await engine.start();
-    await engine.whole();
-    parts ??= { ...await texts(), core: send(engine.core, 'nb_squeeze'), engine: send(engine.wasm, 'nb_squeeze'), rest: send(engine.rest, 'nb_squeeze'), packs: kept() };
+    if (ALONE) parts = { shell: unhide(part('quod-shell').textContent), style: part('quod-style').textContent, app: APP, engine: part('quod-engine').textContent, packs: kept() };
+    else {
+      await engine.start();
+      const all = await QuodParts.parts(engine.core, far => banner(`Packing the notebook and its engine into one page. ${far} parts are here…`));
+      parts = { ...await texts(), engine: [...QuodParts.packed, ...all].map(([f, b]) => `${f} ${base64(b)}`).join('\n'), packs: kept() };
+    }
     const r = core({ do: 'pack', parts });
     if (r.error) throw new Error(r.error);
     await save(r.name, 'text/html', r.text, again);
@@ -2168,8 +2164,7 @@ const off = on => ['#run-all', '#menu', '#palette-toggle'].forEach(s => { $(s).d
   try {
     off(true);
     loading('the notebook', '');
-    engine.core = await load('notebook.wasm', far => loading('the notebook', far));
-    nb = (await WebAssembly.instantiate(engine.core, {})).instance.exports;
+    nb = (await WebAssembly.instantiate(await QuodParts.module('notebook', far => loading('the notebook', far), { keep: true, held: true }), {})).exports;
     loading('');
     off(false);
     for (const l of ALONE ? part('quod-packs').textContent.split('\n').filter(Boolean) : []) { const [n, t] = l.split(' '); engine.packs.set(n, inflate(unbase64(t))); }
