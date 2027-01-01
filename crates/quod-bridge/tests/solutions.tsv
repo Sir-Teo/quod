@@ -71,7 +71,7 @@ N[Khinchin,20]	Khinchin	none
 # No digit beyond the bounds
 NIntegrate[Floor[x], {x, 0, 10}]	45.	certified	
 NIntegrate[5 x,{x,0,Sqrt[18]}]	45.	certified	
-FindMinimum[x^2-3x+Exp[x],{x,1}]	{0.38205474017255, {x -> 0.594204958508772}}	certified	
+FindMinimum[x^2-3x+Exp[x],{x,1}]	{0.38205474017255, {x -> 0.59420495850877}}	certified	
 # Corners, where both rules of a quadrature may be wrong by the same
 Integrate[Abs[x^2-2],{x,-3,4}]	3 + 4*Sqrt[2] + 4*(10 + Sqrt[2])/3	certified	
 Integrate[Abs[x^2-2] Exp[x],{x,0,2}]	-2*Sqrt[2]*(Sqrt[2] - 2)*E^Sqrt[2]	certified	
@@ -88,3 +88,20 @@ SinIntegral[-Infinity]	-Pi/2	exact
 FresnelS[Infinity]	1/2	exact	
 N[CDF[LogNormalDistribution[0,1],0],20]	0	certified	
 UnitConvert[Quantity[30,"PoundsPerSquareInch"],"Bars"]	Quantity[26689329691563/12903200000000, "bar"]	exact	
+# Series of a high order: the coefficient of x^100 is B(100)/100!
+Coefficient[Normal[Series[x/(E^x-1),{x,0,100}]],x,100] == BernoulliB[100]/100!	True wherever both sides are defined	checked	
+Series[1/(1+x+x^2),{x,0,6}]	1 - x + x^3 - x^4 + x^6 + O[x^7]	checked	
+Series[Sqrt[1+x^2]/x,{x,0,5}]	1/x + x/2 - x^3/8 + x^5/16 + O[x^6]	checked	
+Series[E^(x/(1-x)),{x,0,4}]	1 + x + 3*x^2/2 + 13*x^3/6 + 73*x^4/24 + O[x^5]	checked	
+SeriesCoefficient[1/(1-x-x^2),{x,0,90}] == Fibonacci[91]	True wherever both sides are defined	certified	
+# Zeta functions and their like one step after another from 1 or 1/2
+PolyGamma[1,7]	Pi^2/6 - 5369/3600	exact	
+PolyGamma[3,4]	Pi^4/15 - 1393/216	exact	
+Zeta[2,10]	Pi^2/6 - 9778141/6350400	exact	
+Zeta[3,5/2]	7*Zeta[3] - 224/27	exact	
+DirichletEta[5]	15*Zeta[5]/16	exact	
+Pochhammer[67/5,8]	2412075306807936/390625	exact	
+N[Pochhammer[1/3,1/2],20]	0.42135607640257721391	certified	
+Pochhammer[-3,2]	6	exact	
+# Every number within the bounds is rounded to what is shown
+NIntegrate[x^21,{x,0,1}]	0.045454545455	certified	

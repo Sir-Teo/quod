@@ -77,7 +77,7 @@ pub fn search(h: &str, a: &[Expr], said: &mut Vec<String>) -> Found {
         ("Series", [e, sp]) => {
             let Some([x, p, n]) = sp.args_of("List") else { return err("Write series as Series[f, {x, a, n}]") };
             let Some(n) = n.as_i64() else { return Ok(None) };
-            let Some(r) = series::expand_at(e, x, p, n.min(60)) else { return Ok(None) };
+            let Some(r) = series::expand_at(e, x, p, n.min(series::MOST / 2)).or_else(|| (n > 60).then(|| series::expand_at(e, x, p, 60))?) else { return Ok(None) };
             let t = if is_infinite(p) { powi(x, -1) } else { sub(x, p) };
             let mut v: Vec<Expr> = r.t.iter().map(|(k, c)| mul(&sp::simplify(c), &power(&t, &Expr::rat(k.clone())))).collect();
             if let Some(o) = r.order {

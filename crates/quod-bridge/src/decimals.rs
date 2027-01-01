@@ -129,12 +129,13 @@ pub fn quadrature(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Resu
     // No digit is shown that the bounds leave open
     Ok(Some(Found::Weak(Expr::real(if b == Basis::Certified { certain(r.value, r.error) } else { r.value }), b)))
 }
-/// `v` with the digits that are right up to one unit in the last, if it is off by no more than `e`.
+/// `v` with the digits that are right, if it is off by no more than `e`: every number that it may be is rounded to these.
 pub fn certain(v: f64, e: f64) -> f64 {
     if v == 0.0 || e <= 0.0 || !v.is_finite() { return v; }
-    // Rounding adds half a unit, so the error may be half of one
-    let known = v.abs().log10().floor() - (2.0 * e).log10().ceil();
-    if (0.0..16.0).contains(&known) { format!("{:.*e}", known as usize, v).parse().unwrap_or(v) } else { v }
+    (0..16).rev().find_map(|k| {
+        let (a, b) = (format!("{:.k$e}", v - e), format!("{:.k$e}", v + e));
+        if a == b { a.parse().ok() } else { None }
+    }).unwrap_or(v)
 }
 /// The same where the value is known to lie in `b`.
 fn inside(v: f64, b: &quod_numeric::Iv) -> f64 {
