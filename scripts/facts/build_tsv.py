@@ -231,7 +231,19 @@ LANG = ("en English|fr French|es Spanish|pt Portuguese|de German|ar Arabic|ru Ru
         "ms Malay|tl Tagalog|sw Swahili|am Amharic|so Somali|uk Ukrainian|be Belarusian|lt Lithuanian|lv Latvian|et Estonian|sl Slovenian|hr Croatian|sr Serbian|bs Bosnian|mk Macedonian|sq Albanian|hy Armenian|"
         "ka Georgian|az Azerbaijani|kk Kazakh|ky Kyrgyz|uz Uzbek|tg Tajik|tk Turkmen|mn Mongolian|ps Pashto|ne Nepali|si Sinhala|ta Tamil|km Khmer|lo Lao|my Burmese|dz Dzongkha|dv Dhivehi|mt Maltese|lb Luxembourgish|"
         "ca Catalan|ga Irish|af Afrikaans|zu Zulu|xh Xhosa|st Sotho|tn Tswana|sn Shona|rw Kinyarwanda|rn Kirundi|mg Malagasy|ny Chichewa|ti Tigrinya|ku Kurdish|ht Haitian Creole|mi Maori|sm Samoan|to Tongan|fj Fijian|"
-        "gn Guarani|qu Quechua|ay Aymara|la Latin|fo Faroese|kl Greenlandic|ss Swati|cnr Montenegrin|bi Bislama|na Nauruan|mh Marshallese|niu Niuean|tvl Tuvaluan|tkl Tokelauan|sg Sango|fil Filipino|gil Gilbertese|pau Palauan|tpi Tok Pisin|ch Chamorro|pap Papiamento|nr Southern Ndebele|nso Northern Sotho|ts Tsonga|ve Venda")
+        "gn Guarani|qu Quechua|ay Aymara|la Latin|fo Faroese|kl Greenlandic|ss Swati|cnr Montenegrin|bi Bislama|na Nauruan|mh Marshallese|niu Niuean|tvl Tuvaluan|tkl Tokelauan|sg Sango|fil Filipino|gil Gilbertese|pau Palauan|tpi Tok Pisin|ch Chamorro|pap Papiamento|nr Southern Ndebele|nso Northern Sotho|ts Tsonga|ve Venda|"
+        "mos Mossi|rom Romani|rmm Romani|iu Inuktitut|ln Lingala|ktu Kituba|kg Kongo|lua Luba-Lulua|rm Romansh|yue Cantonese|wuu Wu Chinese|dta Daur|ug Uyghur|za Zhuang|aa Afar|mey Hassaniya Arabic|"
+        "tig Tigre|kun Kunama|gl Galician|eu Basque|oc Occitan|om Oromo|sid Sidamo|smn Inari Sami|chk Chuukese|pon Pohnpeian|yap Yapese|kos Kosraean|uli Ulithian|woe Woleaian|nkr Nukuoro|"
+        "kpg Kapingamarangi|frp Arpitan|br Breton|co Corsican|cy Welsh|gd Scottish Gaelic|nrf Norman|ak Akan|ee Ewe|tw Twi|mnk Mandinka|wof Gambian Wolof|wo Wolof|ff Fula|pov Guinea-Bissau Creole|"
+        "cab Garifuna|miq Miskito|jv Javanese|gv Manx|te Telugu|mr Marathi|gu Gujarati|kn Kannada|ml Malayalam|or Odia|pa Punjabi|as Assamese|bh Bihari languages|sat Santali|ks Kashmiri|sd Sindhi|"
+        "kok Konkani|doi Dogri|mni Manipuri|sit other Sino-Tibetan languages|sa Sanskrit|lus Mizo|inc other Indic languages|sc Sardinian|ber Berber languages|gag Gagauz|bm Bambara|fuc Pulaar|snk Soninke|"
+        "bho Bhojpuri|yao Yao|tum Tumbuka|swk Malawi Sena|vmw Makhuwa|hz Herero|naq Khoekhoe|ha Hausa|kr Kanuri|dje Zarma|yo Yoruba|ig Igbo|fy West Frisian|se Northern Sami|sma Southern Sami|bal Balochi|"
+        "ty Tahitian|ho Hiri Motu|meu Motu|ceb Cebuano|ilo Ilocano|hil Hiligaynon|war Waray|pam Kapampangan|bik Bikol|bcl Central Bikol|pag Pangasinan|mrw Maranao|tsg Tausug|mdh Maguindanao|cbk Chavacano|"
+        "krj Kinaray-a|sgd Surigaonon|msb Masbatenyo|akl Aklanon|ibg Ibanag|yka Yakan|mta Cotabato Manobo|abx Inabaknon|brh Brahui|mwl Mirandese|sov Sonsorol|tox Tobian|tt Tatar|xal Kalmyk|"
+        "cau other Caucasian languages|ady Adyghe|kv Komi|ce Chechen|tyv Tuvan|cv Chuvash|udm Udmurt|tut other Altaic languages|mns Mansi|bua Buryat|myv Erzya|mdf Moksha|chm Mari|ba Bashkir|inh Ingush|"
+        "kbd Kabardian|krc Karachay-Balkar|av Avar|sah Yakut|nog Nogai|fia Nobiin|cmn Mandarin Chinese|sh Serbo-Croatian|men Mende|tem Temne|srn Sranan Tongo|hns Caribbean Hindustani|arc Aramaic|sre Sara|"
+        "hna Mina|kbp Kabiye|dag Dagbani|tet Tetum|diq Zaza|nan Southern Min|hak Hakka|lg Luganda|haw Hawaiian|wls Wallisian|fud Futunan|bem Bemba|loz Lozi|lun Lunda|lue Luvale|toi Tonga of Zambia|"
+        "nd Northern Ndebele")
 LANG = dict(x.split(" ", 1) for x in LANG.split("|"))
 
 IND = [  # code, key, name, unit, significant digits kept in the yearly history (0 = latest year only), finest decimal
@@ -281,12 +293,12 @@ def countries():
         # without a preferred rank keep the roles; with one the capital is simply that city
         alone = len(wc) == 1
         wc = "|".join(n + ("" if alone or not r else "=" + "/".join(sorted(r))) for n, r in wc.items())
-        langs, missing = [], 0
+        langs = []
         for l in g[15].split(","):
             n = LANG.get(l.split("-")[0])
-            if l and not n: missing += 1
+            # a language is a fact like the others: whoever adds a source with a new one names it
+            if l and not n: raise SystemExit(f'no name for the language {l} of {iso}')
             if n and n not in langs: langs.append(n)
-        if missing: langs.append(f"+{missing}")
         a = min(area[iso])[1] if iso in area else ""
         p = pop.get(iso)
         rows.append([iso, g[1], RENAME.get(iso, g[4].strip()), ALIAS.get(iso, ""), CONT[g[8]], g[5], wc,

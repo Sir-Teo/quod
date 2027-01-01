@@ -228,10 +228,7 @@ fn country_fact(key: &str, c: &'static Country, year: Option<i32>) -> Result<Fac
             let (what, text) = match key {
                 "currency" => ("currency", format!("{} ({})", c.currency_name, c.currency)),
                 "phone" => ("calling code", format!("+{}", c.phone.replace(" and ", " and +"))),
-                "languages" => (
-                    "languages",
-                    c.languages.iter().map(|l| l.strip_prefix('+').map_or(l.to_string(), |n| format!("and {n} more"))).collect::<Vec<_>>().join(", "),
-                ),
+                "languages" => ("languages", c.languages.join(", ")),
                 "neighbours" => ("neighbours", c.neighbours.iter().map(|n| country_name(n)).collect::<Vec<_>>().join(", ")),
                 "continent" => ("continent", c.continent.into()),
                 "tld" => ("internet domain", c.tld.into()),

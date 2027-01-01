@@ -187,7 +187,7 @@ pub struct Country {
     pub currency_name: &'static str,
     pub phone: &'static str,
     pub tld: &'static str,
-    /// a last entry "+3" means three more that have no name here
+    /// GeoNames, each with its name. None is left out
     pub languages: Vec<&'static str>,
     pub neighbours: Vec<&'static str>,
 }
@@ -334,6 +334,14 @@ mod tests {
         assert!(countries().iter().all(|c| c.neighbours.iter().all(|n| index(n).is_some())));
     }
 
+    /// A list of languages is never cut, and each has a name
+    #[test]
+    fn every_language_is_named() {
+        for c in countries() { assert!(c.languages.iter().all(|l| l.starts_with(char::is_alphabetic)), "{} {:?}", c.iso2, c.languages) }
+        let of = |iso: &str| countries().iter().find(|c| c.iso2 == iso).expect("a country").languages.join(", ");
+        assert_eq!(of("CH"), "German, French, Italian, Romansh");
+        assert!(countries().iter().any(|c| c.iso2 == "ZA" && c.languages.len() > 9));
+    }
     #[test]
     fn latest_values_equal_the_table() {
         let t = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/data/latest.tsv")).unwrap();
