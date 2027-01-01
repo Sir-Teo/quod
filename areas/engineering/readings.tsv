@@ -29,6 +29,7 @@ shear stress in a 20 mm pin with 10 kN	ShearStress[Quantity[10, "kN"], Quantity[
 bending stress with 1.2 kN*m and 120 cm^3	BendingStress[Quantity[6/5, "kN*m"], Quantity[120, "cm^3"]]	
 stress in a 20 mm shaft with 100 N*m	ShaftStress[Quantity[100, "N*m"], Quantity[20, "mm"]]	As a decimal
 buckling load of a 2 m column with e 200 GPa and i 100 cm^4	EulerLoad[Quantity[200, "GPa"], Quantity[100, "cm^4"], Quantity[2, "m"], 1]	As a decimal
+euler buckling load of a steel column 4 m long pinned at both ends with e 210 GPa and i 800 cm^4	LoadOfHeldColumn[Quantity[4, "m"], 1, Quantity[210, "GPa"], Quantity[800, "cm^4"]]	As a decimal
 hoop stress in a 100 mm pipe with 2 mm wall at 10 bar	HoopStress[Quantity[10, "bar"], Quantity[100, "mm"], Quantity[2, "mm"]]	
 safety factor with yield strength 250 MPa and stress 100 MPa	SafetyFactor[Quantity[250, "MPa"], Quantity[100, "MPa"]]	
 mechanical properties of aluminium 6061	MaterialCard["aluminium 6061-T6"]	

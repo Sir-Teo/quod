@@ -70,6 +70,7 @@ snell's law from 1.5 to 1 at 60 degrees	Refraction[Quantity[60, "degrees"], 1, 3
 angle of refraction when light goes from glass (n=1.5) into air at 60 degrees	Refraction[Quantity[60, "degrees"], "air", 3/2]	The rays
 critical angle of 1.5	CriticalAngle[3/2, "air"]	
 critical angle of water	CriticalAngle["water", "air"]	
+critical angle from glass 1.5 to air	CriticalAngle[3/2, "air"]	
 critical angle glass air	CriticalAngle[{"glass", "air"}]	
 brewster angle of water	BrewsterAngle["water", "air"]	
 brewster angle for glass n=1.5	BrewsterAngle[3/2, "air"]	

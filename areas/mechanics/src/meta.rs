@@ -192,6 +192,22 @@ const LAWS: &[(&str, &str, &str)] = &[
     ("stefan boltzmann law", "P == s A T^4", "P power that is radiated, s Stefan-Boltzmann constant, A surface, T temperature in kelvins"), ("wiens law|wiens displacement law", "l == b/T", "l wavelength of the greatest brightness, b Wien's constant, T temperature in kelvins"),
     ("beer lambert law|beers law", "A == e c l", "A absorbance, e molar absorptivity, c concentration, l length of the path"), ("faradays law", "U == -n DPhi/Dt", "U voltage, n number of turns, DPhi change of the magnetic flux, Dt time for it"),
     ("mass energy equivalence|einsteins formula", "E1 == m c^2", "E1 energy, m mass, c speed of light"),
+    ("braggs law|bragg condition", "n l == 2 d Sin[t]", "n order of the reflection, l wavelength, d distance of the planes, t angle between ray and plane"),
+    ("lens|thin lens|lens equation|thin lens equation|mirror|mirror equation", "1/f == 1/u + 1/v", "f focal length, u distance of the object, v distance of the image (below 0 for a virtual one)"),
+    ("lens power|power of a lens", "P == 1/f", "P power in diopters, f focal length in metres"), ("lensmakers equation|lens makers equation", "1/f == (n - 1) (1/r1 - 1/r2)", "f focal length, n refractive index, r1 first radius, r2 second radius"),
+    ("bernoullis law|bernoulli equation|bernoullis equation|bernoullis principle", "p1 + r v1^2/2 + r g h1 == p2 + r v2^2/2 + r g h2", "p1 first pressure, p2 second pressure, v1 first speed, v2 second speed, h1 first height, h2 second height, r density, g standard gravity"),
+    ("poiseuilles law|hagen poiseuille law|hagen poiseuille equation", "Q == Pi r^4 Dp/(8 m l)", "Q volume that flows in a unit of time, r radius of the pipe, Dp difference of the pressures, m viscosity, l length of the pipe"),
+    ("stokes law|stokes drag", "F == 6 Pi m r v", "F force on a small sphere, m viscosity, r radius, v speed"), ("torricellis law|torricellis theorem", "v == Sqrt[2 g h]", "v speed of the liquid that flows out, g standard gravity, h height of the liquid above the hole"),
+    ("archimedes principle|archimedes law", "F == r V g", "F buoyancy, r density of the liquid, V volume under the surface, g standard gravity"), ("lorentz force|magnetic force", "F == q v B Sin[t]", "F force of the magnetic field, q charge, v speed, B magnetic flux density, t angle between speed and field"),
+    ("photon energy|energy of a photon|planck einstein relation|planck relation", "E1 == h f", "E1 energy, h Planck constant, f frequency"), ("photoelectric effect|photoelectric equation", "K1 == h f - W", "K1 greatest kinetic energy of an electron, h Planck constant, f frequency of the light, W work function"),
+    ("de broglie wavelength|de broglie equation|de broglie relation", "l == h/(m v)", "l wavelength, h Planck constant, m mass, v speed"), ("uncertainty principle|heisenbergs uncertainty principle|heisenberg uncertainty principle", "Dx Dp >= h/(4 Pi)", "Dx uncertainty of the place, Dp uncertainty of the momentum, h Planck constant"),
+    ("rydberg equation|rydberg formula", "1/l == R (1/n1^2 - 1/n2^2)", "l wavelength, R Rydberg constant, n1 lower level, n2 upper level"), ("schwarzschild radius", "r == 2 G m/c^2", "r radius, G constant of gravitation, m mass, c speed of light"),
+    ("hubbles law|hubble lemaitre law", "v == H d", "v speed at which a galaxy recedes, H Hubble constant, d distance"), ("inverse square law", "J == P/(4 Pi r^2)", "J intensity, P power of the source, r distance"), ("maluss law|malus law", "J1 == J0 Cos[t]^2", "J1 intensity behind the filter, J0 intensity before it, t angle between light and filter"),
+    ("doppler effect|doppler shift|doppler equation", "f1 == f (c + v1)/(c - v2)", "f1 frequency that is heard, f frequency that is sent, c speed of sound, v1 speed of the listener towards the source, v2 speed of the source towards the listener"),
+    ("radioactive decay|law of radioactive decay", "N1 == N0 2^(-t/h)", "N1 amount that is left, N0 amount at the start, t time, h half-life"), ("arrhenius equation|arrhenius law", "k == A Exp[-Q/(R T)]", "k rate constant, A frequency factor, Q activation energy, R gas constant, T temperature in kelvins"),
+    ("henderson hasselbalch equation", "pH == pKa + Log[10, c1/c2]", "pH pH of the buffer, pKa pKa of the acid, c1 concentration of the base, c2 concentration of the acid"), ("gibbs free energy|gibbs energy|gibbs equation", "DG == DH - T DS", "DG change of the free energy, DH change of the enthalpy, DS change of the entropy, T temperature in kelvins"),
+    ("capacitance", "C1 == q/U", "C1 capacitance, q charge, U voltage"), ("resistance in parallel|resistors in parallel|parallel resistance", "1/R == 1/R1 + 1/R2", "R resistance of both together, R1 first resistance, R2 second resistance"), ("resistance in series|resistors in series|series resistance", "R == R1 + R2", "R resistance of both together, R1 first resistance, R2 second resistance"),
+    ("bmi|body mass index", "B == m/h^2", "B body mass index, m mass in kilograms, h height in metres"),
 ];
 /// These laws of mechanics have the name of a person too.
 const ALSO: &[(&str, &str)] = &[("newtons second law", "NewtonForce"), ("hookes law", "SpringForce"), ("newtons law of gravitation", "GravityForce"), ("newtons law of universal gravitation", "GravityForce"), ("keplers third law", "OrbitPeriod")];
@@ -208,7 +224,7 @@ pub fn is_formula(e: &Expr) -> bool {
 pub fn read_formula(t: &str) -> Option<Expr> {
     let t = plain(t);
     // Hooke's law
-    [format!("{t} law"), t.clone()].into_iter().find(|t| law(t).is_some()).map(Expr::str).or_else(|| [format!("{t} law"), t].into_iter().find(|t| found(t).is_some()).map(Expr::str))
+    ["", " law", " equation", " principle"].iter().map(|w| format!("{t}{w}")).find(|t| law(t).is_some()).map(Expr::str).or_else(|| [format!("{t} law"), t].into_iter().find(|t| found(t).is_some()).map(Expr::str))
 }
 /// `MassDensity` as `mass density`
 fn spaced(kind: &str) -> String {
@@ -418,6 +434,8 @@ pub fn mixed(cx: &mut Cx, a: &[Expr]) -> R {
         let shown = if v.as_real().is_some() && i + 1 == units.len() { Expr::real(take.to_f64()) } else { Expr::rat(take) };
         out.push(call("Quantity", vec![if minus { cx.value(&call("Times", vec![Expr::from(-1), shown]))? } else { shown }, Expr::str(short(n))]));
     }
+    let said: Vec<String> = out.iter().filter_map(|q| q.args_of("Quantity")).map(|q| format!("{} {}", q[0], q[1].as_str().unwrap_or(""))).collect();
+    cx.note(say!("In one line: {said}", said = said.join(" ")));
     Ok(Out::Done(Expr::list(out)))
 }
 /// A product such as `kg m/s^2` in which something can only be a unit.

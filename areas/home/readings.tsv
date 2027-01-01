@@ -132,3 +132,5 @@ shirt size 41 in us	ShirtSize[41]
 ring size us 7	RingSizeIn[{"US", 7}]	
 ring size for 17.3 mm diameter	RingSizeOf[Quantity[173/10, "mm"]]	
 ring size 54 mm	RingSizeOf[Quantity[54, "mm"]]	
+roof pitch 30 degrees, half span 5 m, length of the rafter	RafterLength[Quantity[5, "m"], Quantity[30, "degrees"]]	As a decimal
+ridge height with a pitch of 45 degrees and a run of 4 m	RidgeHeight[Quantity[4, "m"], Quantity[45, "degrees"]]	
