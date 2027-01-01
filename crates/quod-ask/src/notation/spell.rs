@@ -2,11 +2,58 @@
 //! three dots in brackets, a semicolon between the values of a function. The text goes on with the signs that `tree` knows.
 
 /// The text with the usual signs, if it had others.
-pub(super) fn usual(raw: &str) -> Option<String> {
-    let all: [fn(&str) -> Option<String>; 15] = [sums, digits, maps, modules, arrows, vectors, named, indices, dots, semicolons, domain, dollar, ode, choice, builder];
+pub(super) fn usual(raw: &str) -> Option<String> { spelt(raw, dots) }
+/// The same for readers that know no range with colons: 1:2:9 would be three numbers to them, so that each value is written out.
+pub(super) fn written(raw: &str) -> Option<String> { spelt(raw, |t| counted(t).map(|(a, v, b)| format!("{a}[{}]{b}", v.iter().map(i64::to_string).collect::<Vec<_>>().join(", ")))) }
+fn spelt(raw: &str, dots: fn(&str) -> Option<String>) -> Option<String> {
+    let all: [fn(&str) -> Option<String>; 20] = [sums, operators, maxima, domains, digits, maps, modules, arrows, vectors, named, indices, places, dots, semicolons, domain, dollar, ode, choice, builder, remove];
     let mut t = raw.to_string();
     for f in all { if let Some(x) = f(&t) { t = x } }
     (t != raw).then_some(t)
+}
+/// `\operatorname{total}\left([1,3...9]\right)` of Desmos: the name of a function as it is.
+fn operators(raw: &str) -> Option<String> {
+    // \left\{3>2:5,7\right\}: the braces of a function in pieces
+    if raw.starts_with("\\left\\{") || raw.starts_with("\\{") { return Some(raw.replace("\\left", "").replace("\\right", "").replace("\\{", "{").replace("\\}", "}")).filter(|t| !t.contains('\\')) }
+    let k = raw.find("\\operatorname{")?;
+    let end = closing(raw, k + 13)?;
+    let name = &raw[k + 14..end];
+    let rest = raw[end + 1..].trim_start();
+    if name.is_empty() || !name.chars().all(char::is_alphanumeric) || !(rest.starts_with('(') || rest.starts_with("\\left(")) { return None }
+    let t = format!("{}{name}{}", &raw[..k], rest.replace("\\left", "").replace("\\right", ""));
+    Some(operators(&t).unwrap_or(t))
+}
+/// `f(x) := x^2 + x$ f(6);` and `a: 5$ b: 2*a + 1$ a*b;` of Maxima: a dollar sign ends a statement, and a colon gives a value.
+fn maxima(raw: &str) -> Option<String> {
+    if raw.contains(['"', '\\', '\'', '\n']) || raw.contains("](") { return None }
+    let ends = |k: usize| raw[k + 1..].chars().next().is_none_or(|c| c == ' ') && !raw[..k].ends_with([' ', '$']) && k > 0;
+    let dollars = raw.contains('$') && raw.match_indices('$').all(|(k, _)| ends(k));
+    if !dollars && !raw.contains(';') { return None }
+    let parts: Vec<&str> = raw.split(|c| c == ';' || dollars && c == '$').map(str::trim).filter(|p| !p.is_empty()).collect();
+    let name = |p: &str| p.split_once(':').filter(|(n, v)| !v.starts_with('=') && !v.trim().is_empty() && n.chars().count() < if dollars { 20 } else { 2 } && n.starts_with(|c: char| c.is_ascii_alphabetic()) && n.chars().all(word)).map(|(n, v)| format!("{n} = {}", v.trim()));
+    let any = parts.iter().any(|p| name(p).is_some());
+    if parts.len() < 2 || !(any || dollars && parts.iter().any(|p| p.contains(":="))) || parts.iter().any(|p| p.contains("->")) { return None }
+    Some(parts.iter().map(|p| name(p).unwrap_or_else(|| p.to_string())).collect::<Vec<_>>().join("; "))
+}
+/// `solveset(x**2 - 9, x, domain=S.Reals)` and `series(...).removeO()` of SymPy
+fn domains(raw: &str) -> Option<String> {
+    let t = raw.replace("domain=S.", "").replace("domain = S.", "").replace("S.Reals", "Reals").replace("S.Integers", "Integers");
+    (t != raw && t.contains("solveset(")).then_some(t)
+}
+fn remove(raw: &str) -> Option<String> {
+    let t = raw.trim().strip_suffix(".removeO()")?;
+    (t.starts_with("series(") && closing(t, 6) == Some(t.len() - 1)).then(|| format!("removeO({t})"))
+}
+/// `[4, 9, 16, 25][2...3]`: places are counted from 1 in Desmos, and both ends belong to it.
+fn places(raw: &str) -> Option<String> {
+    let t = raw.trim();
+    if !t.starts_with('[') || !t.ends_with(']') { return None }
+    let end = closing(t, 0)?;
+    let (a, b) = t[end + 1..].strip_prefix('[')?.strip_suffix(']')?.split_once("...")?;
+    let list = &t[1..end];
+    let n = list.split(',').count();
+    let (a, b): (usize, usize) = (a.trim().parse().ok()?, if b.trim().is_empty() { n } else { b.trim().parse().ok()? });
+    (!list.contains(['[', ':', '(', '.']) && a > 0 && a <= b && b <= n).then(|| format!("{{{list}}}[[{a} ;; {b}]]"))
 }
 fn word(c: char) -> bool { c.is_alphanumeric() || c == '_' }
 /// The place of the bracket that closes the one at `k`.
@@ -114,6 +161,12 @@ fn indices(raw: &str) -> Option<String> {
     if raw.contains('\\') { return None }
     let mut t = raw.to_string();
     let mut from = 0;
+    // x^{2} is no list with one value
+    while let Some(k) = t.find("^{") {
+        let end = closing(&t, k + 1)?;
+        if t[k + 2..end].contains([',', '{']) || end == k + 2 { return None }
+        t = format!("{}^({}){}", &t[..k], &t[k + 2..end], &t[end + 1..]);
+    }
     while let Some(k) = t[from..].find("_{").map(|k| k + from) {
         let end = t[k..].find('}')? + k;
         let (name, one) = (&t[k + 2..end], { let mut c = t[..k].chars().rev(); c.next().is_some_and(char::is_alphabetic) && !c.next().is_some_and(word) });
@@ -121,23 +174,28 @@ fn indices(raw: &str) -> Option<String> {
     }
     (t != raw).then_some(t)
 }
-/// `[1...5]` and `[1, 3, ..., 11]` of Desmos
-fn dots(raw: &str) -> Option<String> {
+/// `[1...5]` and `[1, 3, ..., 11]` of Desmos: the first value, the step and the last one, and what stands around the list.
+fn run(raw: &str) -> Option<(String, [i64; 3], &str)> {
     let k = raw.find("...")?;
     let open = raw[..k].rfind('[')?;
     let end = closing(raw, open)?;
     let whole = |x: &str| x.trim().parse::<i64>().ok();
-    let last = whole(&raw[k + 3..end].trim_start_matches([',', ' ']).to_string())?;
+    let last = whole(raw[k + 3..end].trim_start_matches([',', ' ']))?;
     let first: Vec<i64> = raw[open + 1..k].trim_end_matches([',', ' ']).split(',').map(whole).collect::<Option<_>>()?;
-    let range = match &first[..] {
-        [a] => format!("{a}:{last}"),
-        [a, r @ ..] => { let d = r[0] - a; if d == 0 || !first.windows(2).all(|w| w[1] - w[0] == d) || (last - a) % d != 0 { return None } format!("{a}:{d}:{last}") }
-        _ => return None,
-    };
+    let step = match &first[..] { [_] => 1, [a, r @ ..] => { let d = r[0] - a; if d == 0 || !first.windows(2).all(|w| w[1] - w[0] == d) || (last - a) % d != 0 { return None } d } _ => return None };
     // [n^2 for n = [1...5]]
     let mut head = raw[..open].to_string();
     if let Some((h, n)) = raw[..open].rsplit_once(" for ") { if let Some(n) = n.trim_end().strip_suffix('=').map(str::trim).filter(|n| n.chars().count() == 1) { head = format!("{h} for {n} in ") } }
-    Some(format!("{head}[{range}]{}", &raw[end + 1..]))
+    Some((head, [first[0], step, last], &raw[end + 1..]))
+}
+fn dots(raw: &str) -> Option<String> {
+    let (head, [a, d, b], rest) = run(raw)?;
+    Some(if d == 1 { format!("{head}[{a}:{b}]{rest}") } else { format!("{head}[{a}:{d}:{b}]{rest}") })
+}
+/// The values of such a list, if they are not too many to be written down.
+fn counted(raw: &str) -> Option<(String, Vec<i64>, &str)> {
+    let (head, [a, d, b], rest) = run(raw)?;
+    ((b - a) / d < 100).then(|| (head, (0..=(b - a) / d).map(|k| a + k * d).collect(), rest))
 }
 /// `ROUND(3.14159;2)`: where the comma belongs to the number, a semicolon stands between the values.
 fn semicolons(raw: &str) -> Option<String> {

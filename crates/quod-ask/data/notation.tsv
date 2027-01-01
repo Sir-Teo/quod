@@ -7,10 +7,12 @@
 
 # ---- equations
 solve|solveset|nonlinsolve(f, x)	Solve[f == 0, x]
-solve|solveset(e, x)	Solve[e, x]
+solve|solveset|Solve|Solutions(e, x)	Solve[e, x]
+solveset(f, x, Reals)	Solve[f == 0, x, Reals]
+solveset(e, x, Reals)	Solve[e, x, Reals]
 solve(f, x, a)	Solve[f == 0, x]	The third value of solve was not used: every solution is given
-solve|linsolve|nonlinsolve(F, X)	Solve[Thread[F == 0], X]
-solve|linsolve|fsolve(G, X)	Solve[G, X]
+solve|linsolve|nonlinsolve|Solve|NSolve|Solutions(F, X)	Solve[Thread[F == 0], X]
+solve|linsolve|fsolve|Solve|Solutions(G, X)	Solve[G, X]
 solve|linsolve(F, x, y)	Solve[Thread[F == 0], {x, y}]
 solve(G, x, y)	Solve[G, {x, y}]
 solve(G, x, y, z)	Solve[G, {x, y, z}]
@@ -96,6 +98,9 @@ product|Product|prod(k = a, b, f)	Product[f, {k, a, b}]
 subs|substitute|eval|evaluate(f, x, a)	f /. x -> a
 subs|substitute|eval|evaluate(f, x = a)	f /. x -> a
 subs|substitute(x = a, f)	f /. x -> a
+subs|ev|eval(f, x = a, y = b)	f /. {x -> a, y -> b}
+subs|ev|eval(f, x = a, y = b, z = c)	f /. {x -> a, y -> b, z -> c}
+ev(f, x = a)	f /. x -> a
 subs(a, x, f)	f /. x -> a
 factor|factorise|factorize(f, x)	Factor[f]
 factorise|factorize(f)	Factor[f]
@@ -116,6 +121,8 @@ rem(f, g, x)	PolynomialRemainder[f, g, x]
 N|evalf|vpa|numeric(a)	N[a]
 evalf|vpa|N|numeric(a, n)	N[a, n]
 float|bfloat(a)	N[a]
+removeO(f)	Normal[f]
+nsimplify(a)	Rationalize[a]
 latex(f)	TeXForm[f]
 groebner|groebner_basis(F)	GroebnerBasis[F, X]
 groebner|groebner_basis(F, X)	GroebnerBasis[F, X]
@@ -153,6 +160,11 @@ hypot(a, b)	Sqrt[a^2 + b^2]
 radians|deg2rad(a)	a*Pi/180
 degrees|rad2deg(a)	a*180/Pi
 divmod(a, b)	{Quotient[a, b], Mod[a, b]}
+irem(a, b)	a - b*IntegerPart[a/b]
+iquo(a, b)	IntegerPart[a/b]
+dec2bin(n)	IntegerString[n, 2]
+dec2hex(n)	ToUpperCase[IntegerString[n, 16]]
+dec2base(n, m)	ToUpperCase[IntegerString[n, m]]
 fmod(a, b)	Mod[a, b]
 factorial2(n)	n!!
 # ---- lists
@@ -181,6 +193,12 @@ min|np.min|np.amin(L)	Min[L]
 prod|np.prod(L)	Apply[Times, L]
 seq|Sequence|Seq(f, k, a, b)	Table[f, {k, a, b}]
 seq|sequence(f, x = a..b)	Table[f, {x, a, b}]
+makelist(f, k, a, b)	Table[f, {k, a, b}]
+makelist(f, k, L)	Table[f, {k, L}]
+Sequence(f, k, a, b, c)	Table[f, {k, a, b, c}]
+Element|element(L, n)	Part[L, n]	The number is the place in the list, counted from 1 as GeoGebra does
+Element|element(M, n, m)	Part[M, n, m]	The numbers are the row and the column, counted from 1 as GeoGebra does
+Take(L, n, m)	Take[L, {n, m}]	From one place to another, counted from 1 as GeoGebra does
 seq(a, b, by = c)	Range[a, b, c]
 seq(a, b)	Range[a, b]
 rep(a, n)	ConstantArray[a, n]
@@ -192,7 +210,7 @@ plot(L, L)	ListLinePlot[Transpose[{L, L2}]]
 bin(n)	BaseForm[n, 2]
 hex(n)	BaseForm[n, 16]
 oct(n)	BaseForm[n, 8]
-sorted|np.sort(L)	Sort[L]
+sorted|sort|np.sort|Sort(L)	Sort[L]
 np.cumsum(L)	Accumulate[L]
 np.diff(L)	Differences[L]
 np.dot|np.inner|DotProduct|dot(L, L)	Dot[L, L2]
@@ -201,6 +219,29 @@ np.array|array|list|np.asarray|Matrix|matrix|np.matrix|vector(L)	L
 np.array|Matrix|matrix|np.asarray|np.matrix|mat(M)	M
 np.arange(n)	Range[0, n - 1]
 np.arange(n, m)	Range[n, m - 1]
+np.round|np.around|np.rint(a)	Round[a]	A half goes to the even neighbour, as in NumPy
+np.sum(M)	Total[Flatten[M]]
+np.sum(M, axis = 0)	Total[M]
+np.sum(M, axis = 1)	Map[Total, M]
+np.mean(M)	Mean[Flatten[M]]
+np.mean(M, axis = 0)	Mean[M]
+np.mean(M, axis = 1)	Map[Mean, M]
+np.max|np.amax(M)	Max[M]
+np.min|np.amin(M)	Min[M]
+np.max|np.amax(M, axis = 0)	Map[Max, Transpose[M]]
+np.max|np.amax(M, axis = 1)	Map[Max, M]
+np.min|np.amin(M, axis = 0)	Map[Min, Transpose[M]]
+np.min|np.amin(M, axis = 1)	Map[Min, M]
+np.cumsum(M)	Accumulate[Flatten[M]]
+np.reshape(L, (n, m))	ArrayReshape[L, {n, m}]
+np.reshape(L, n, m)	ArrayReshape[L, {n, m}]
+np.polyfit(L, L, n)	Reverse[LeastSquares[Map[Function[x, Table[If[i == 0, 1, x^i], {i, 0, n}]], L], L2]]	The highest power comes first
+np.zeros(n)	ConstantArray[0, n]
+np.ones(n)	ConstantArray[1, n]
+np.eye|np.identity(n)	IdentityMatrix[n]
+np.trace(M)	Tr[M]
+np.argmax(L)	First[Ordering[L, -1]] - 1	The place is counted from 0, as in Python
+np.argmin(L)	First[Ordering[L, 1]] - 1	The place is counted from 0, as in Python
 np.linspace(a, b, n)	Subdivide[a, b, n - 1]
 histogram|Histogram(L)	Histogram[L]
 bar(L)	BarChart[L]
@@ -282,6 +323,9 @@ fcontour|ezcontour(j)	ContourPlot[j, {x, -5, 5}, {y, -5, 5}]
 # ---- figures
 Circle|circle(P, a)	~ circle with centre {P} and radius {a}
 Sphere(P, a)	Graphics3D[Sphere[P, a]]
+Area|area(P, Q, R)	~ area of the triangle {P}, {Q}, {R}
+Area|area(P, Q, R, W)	~ area of the polygon {P}, {Q}, {R}, {W}
+Area|area(P, Q, R, W, U)	~ area of the polygon {P}, {Q}, {R}, {W}, {U}
 Polygon|polygon|Triangle(P, Q, R)	~ polygon {P}, {Q}, {R}
 Polygon|polygon(P, Q, R, W)	~ polygon {P}, {Q}, {R}, {W}
 Polygon|polygon(P, Q, R, W, U)	~ polygon {P}, {Q}, {R}, {W}, {U}

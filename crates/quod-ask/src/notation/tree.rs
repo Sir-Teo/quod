@@ -32,6 +32,8 @@ pub enum T {
     Each(Box<T>, String, Box<T>),
     /// `:` alone
     All,
+    /// `1:`, `:3` and `::-1` of Python: the first place, the one behind the last, the step
+    Cut(Vec<Option<T>>),
 }
 /// A statement: what gets a name or is a function, and the rest.
 #[derive(Clone, Debug, PartialEq)]
@@ -52,6 +54,10 @@ const SHARE: &str = "of|off|discount|tax|taxes|vat|gst|per|pa|p|a|an|interest|in
 /// The text without what stands behind a comment sign, and whether there was one. `x = 3 % three`, `x = 3 # three`.
 pub fn bare(t: &str) -> (String, bool) {
     let mut cut = false;
+    // /* as Maxima and C have it */
+    let mut whole = t.to_string();
+    while let Some((a, b)) = whole.find("/*").and_then(|a| Some((a, whole[a..].find("*/")? + a + 2))) { whole.replace_range(a..b, ""); cut = true }
+    let t = &whole;
     let one = |l: &str, cut: &mut bool| -> String {
         let mut quote = None;
         for (k, c) in l.char_indices() {
@@ -66,6 +72,9 @@ pub fn bare(t: &str) -> (String, bool) {
                     let blank = l[..k].ends_with([' ', ';', '\t']) || k == 0;
                     // Behind a value with a name, or on a line that is a statement already
                     let named = before.ends_with(';') || before.is_empty() || before.split_once('=').is_some_and(|(n, v)| !v.trim().is_empty() && !v.starts_with('=') && n.trim().chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '(' | ')')) && !n.contains(' '.to_string().repeat(2).as_str()));
+                    // Behind a whole call: abs(3 - 4i) % modulus
+                    let call = before.ends_with([')', ']']) && before.find(['(', '[']).is_some_and(|k| before[..k].chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '.'))) && !rest.contains(char::is_numeric);
+                    let named = named || call;
                     let says = word.chars().count() > 1 && !SHARE.split('|').any(|w| w == word) && !rest.contains(['=', '*', '/', '^']);
                     if blank && named && says { *cut = true; return before.to_string() }
                 }
@@ -157,7 +166,10 @@ impl P {
             let n = self.name().to_string();
             self.k += 1;
             if n.is_empty() || !self.word("in") { return None }
-            a = T::Each(Box::new(a), n, Box::new(self.free(false, P::range)?));
+            let mut over = self.free(false, P::range)?;
+            // for n in range(1, 8) if n % 2 == 1
+            if self.word("if") { let c = self.free(false, P::or)?; over = T::Call(THOSE.into(), vec![T::Name(n.clone()), over, c]) }
+            a = T::Each(Box::new(a), n, Box::new(over));
         }
         Some(a)
     }
@@ -198,7 +210,9 @@ impl P {
     fn product(&mut self) -> O<T> {
         let mut a = self.unary()?;
         loop {
-            if let Some(o) = self.sign(&["*", "/", ".*", "./", "\\", ".\\", "//", "%"]) { let b = self.unary()?; a = T::Two(o.into(), a.into(), b.into()); continue }
+            // `A . B` of Maxima and `A @ B` of Python are products of matrices
+            let apart = self.t.get(self.k).is_some_and(|t| t.before && t.after);
+            if let Some(o) = self.sign(if apart { &["*", "/", ".*", "./", "\\", ".\\", "//", "%", ".", "@"] } else { &["*", "/", ".*", "./", "\\", ".\\", "//", "%"] }) { let b = self.unary()?; a = T::Two(o.into(), a.into(), b.into()); continue }
             // 2x, 2(x + 1), (x + 1)(x - 2), x y: a product without a sign. Two words side by side are a sentence
             let Some(t) = self.t.get(self.k).filter(|t| !(self.rows && t.before)) else { break };
             let short = |t: &T| matches!(t, T::Num(_) | T::Group(_) | T::Call(..)) || matches!(t, T::Name(n) if n.chars().count() == 1) || matches!(t, T::Two(..) | T::Behind(..));
@@ -285,9 +299,37 @@ impl P {
             if self.eat(end) { return Some(v) }
             if !v.is_empty() { self.need(",")?; while self.t.get(self.k).is_some_and(|t| t.k == K::Line) { self.k += 1 } }
             if self.op() == ":" && self.t.get(self.k + 1).is_some_and(|t| matches!(t.k, K::Op("," | ")"))) { self.k += 1; v.push(T::All); continue }
+            if let Some(c) = self.cut(end) { v.push(c); continue }
             v.push(self.expr()?);
         }
     }
+    /// A slice in which something is left out.
+    fn cut(&mut self, end: &str) -> Option<T> {
+        if end != "]" { return None }
+        let (from, mut v) = (self.k, vec![None]);
+        while !matches!(self.op(), "," | "]") {
+            if self.eat(":") { v.push(None); continue }
+            match self.sum() { Some(x) if v.last().is_some_and(Option::is_none) => *v.last_mut()? = Some(x), _ => { self.k = from; return None } }
+        }
+        // With both ends it is a range like any other
+        if !matches!(v.len(), 2 | 3) || v.iter().all(Option::is_some) { self.k = from; return None }
+        Some(T::Cut(v))
+    }
+}
+/// The name of those values of a list for which a condition holds; nobody can type it.
+pub const THOSE: &str = "\u{2016}those";
+/// Powers that stand above the line: with a sign and brackets.
+fn raised(t: &str) -> String {
+    const UP: [char; 11] = ['\u{2070}', '\u{b9}', '\u{b2}', '\u{b3}', '\u{2074}', '\u{2075}', '\u{2076}', '\u{2077}', '\u{2078}', '\u{2079}', '\u{207b}'];
+    let (mut o, mut on) = (String::new(), false);
+    for c in t.chars() {
+        match UP.iter().position(|u| *u == c) {
+            Some(k) => { if !on { o += "^(" } on = true; if k == 10 { o.push('-') } else { o += &k.to_string() } }
+            None => { if on { o.push(')') } on = false; o.push(c) }
+        }
+    }
+    if on { o.push(')') }
+    o
 }
 const MODULES: [&str; 11] = ["np", "numpy", "math", "Math", "sp", "sympy", "sym", "scipy", "statistics", "plt", "st"];
 
@@ -295,6 +337,7 @@ const MODULES: [&str; 11] = ["np", "numpy", "math", "Math", "sp", "sympy", "sym"
 /// left out; the second value tells whether there were any.
 pub fn read(t: &str) -> Option<(Vec<Line>, bool)> {
     if t.len() > 2000 { return None }
+    let t = &raised(t);
     let mut declared = false;
     // One statement after the other: at a line end and a semicolon outside of brackets
     let (mut parts, mut depth, mut quote, mut from) = (vec![], 0i32, None, 0);
@@ -355,7 +398,7 @@ impl T {
             T::Call(n, v) => format!("{n}({})", list(v)),
             T::Method(a, n, v) => format!("{}.{n}{}", a.text(), v.as_ref().map_or(String::new(), |v| format!("({})", list(v)))),
             T::Index(a, v) => format!("{}[{}]", a.text(), list(v)),
-            T::Two(o, a, b) => { let o = match o.as_str() { "**" | ".^" | ".**" => "^", ".*" => "*", "./" => "/", o => o }; if matches!(o, "+" | "-" | "%" | "//" | "&" | "|" | "&&" | "||" | "\\") { format!("{} {o} {}", a.text(), b.text()) } else { format!("{}{o}{}", a.text(), b.text()) } }
+            T::Two(o, a, b) => { let o = match o.as_str() { "**" | ".^" | ".**" => "^", ".*" => "*", "./" => "/", o => o }; if matches!(o, "+" | "-" | "%" | "//" | "&" | "|" | "&&" | "||" | "\\" | "." | "@") { format!("{} {o} {}", a.text(), b.text()) } else { format!("{}{o}{}", a.text(), b.text()) } }
             T::Sign(o, a) => format!("{o}{}", a.text()),
             T::Behind(a, o) => format!("{}{o}", a.text()),
             T::Chain(v, o) => v.iter().zip(o.iter().map(String::as_str).chain([""])).map(|(a, o)| if o.is_empty() { a.text() } else { format!("{} {} ", a.text(), match o { "==" => "=", "~=" | "<>" => "!=", o => o }) }).collect(),
@@ -364,6 +407,7 @@ impl T {
             T::Makes(a, b) => format!("{} -> {}", a.join(", "), b.text()),
             T::Each(a, n, l) => format!("{} for {n} in {}", a.text(), l.text()),
             T::All => ":".into(),
+            T::Cut(v) => v.iter().map(|p| p.as_ref().map_or(String::new(), T::text)).collect::<Vec<_>>().join(":"),
         }
     }
     pub fn below(&self) -> Vec<&T> {
@@ -371,6 +415,7 @@ impl T {
             T::Num(_) | T::Name(_) | T::Text(_) | T::All => vec![],
             T::Group(v) | T::Braces(v) | T::Call(_, v) | T::Chain(v, _) | T::Range(v, _) => v.iter().collect(),
             T::Rows(r, _) => r.iter().flatten().collect(),
+            T::Cut(v) => v.iter().flatten().collect(),
             T::Method(a, _, v) => std::iter::once(&**a).chain(v.iter().flatten()).collect(),
             T::Index(a, v) | T::Where(a, v) => std::iter::once(&**a).chain(v).collect(),
             T::Two(_, a, b) | T::Each(a, _, b) => vec![a, b],

@@ -252,6 +252,12 @@ fn condition(c: &Expr) -> Piece {
         _ => Piece::from(c),
     }
 }
+/// `F[{a, b}, 2]` became `{F[a, 2], F[b, 2]}`, and no `F` of it has a value: a number, or something with letters, is one.
+fn back(e: &Expr, r: &Expr) -> bool {
+    let Some(h) = e.head_name() else { return false };
+    fn all(r: &Expr, h: &str) -> bool { match r.head_name() { Some("List" | "And" | "Or" | "Not") => !r.args().is_empty() && r.args().iter().all(|x| all(x, h)), g => g == Some(h) } }
+    r.head_name() != Some(h) && !matches!(h, "List" | "And" | "Or" | "Not") && all(r, h) && r.variables().is_empty() && quod_engine::numeric::digits(r.args().first().unwrap_or(r), 5).is_none() && !r.any(&mut |t| matches!(t.head_name(), Some("Equal" | "Less" | "Greater" | "LessEqual" | "GreaterEqual" | "Unequal")))
+}
 /// A finished answer of the evaluator as a page. Its grade and conditions are taken over as they are.
 pub fn from_kernel(a: reply::Reply, area: &'static str, text: Option<&str>) -> Found {
     // Units are read as they were typed; the call that stands for them is for the notebook
@@ -285,7 +291,9 @@ pub fn from_kernel(a: reply::Reply, area: &'static str, text: Option<&str>) -> F
         f.subjects = subjects(e, a.result.as_ref());
     }
     let conditions = grouped(&a.conditions).iter().map(condition).collect();
-    f = f.answer(&a.title, line, Grade::of(a.grade), a.reason.clone());
+    // A call that was only handed on to the parts of a list, and came back from each, was not worked out
+    let handed = match (&input, &a.result) { (Some(e), Some(r)) => back(e, r), _ => false };
+    f = if handed { f.answer(&a.title, line, Grade::NO_CLAIM, "This is not worked out here, and nothing is claimed about it") } else { f.answer(&a.title, line, Grade::of(a.grade), a.reason.clone()) };
     let v = a.value.or(a.result);
     if let Some(p) = &mut f.answer {
         p.decimal = a.decimal.map(|d| short(&d, 10)).filter(|d| !d.is_empty()).or_else(|| v.as_ref().filter(|_| a.words.is_none()).and_then(|v| decimal(v, 10)));

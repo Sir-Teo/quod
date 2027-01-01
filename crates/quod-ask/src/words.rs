@@ -252,6 +252,8 @@ pub fn latex(t: &str) -> String {
             }
         }
     }
+    // An equation, a function or a range with negative numbers wants the root that is a real number there
+    if t.contains("\\sqrt[") && (t.contains('=') && !t.contains("\\sum") || t.contains("_{-") || t.contains("\\to -") || t.contains("\\to-")) { t = t.replace("\\sqrt[", "\\realroot[") }
     let c: Vec<char> = t.chars().collect();
     tex(&c).replace(ROW, ", ").split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -275,6 +277,16 @@ fn braces(c: &[char], mut k: usize) -> Option<(&[char], usize)> {
         }
     }
     None
+}
+/// \sqrt[3]{-27} is -3: a typeset root with an odd number in its corner is the real one, which the power 1/3 of a negative number is not.
+fn root(a: &str, n: &str, real: bool) -> String {
+    let odd = n.trim().parse::<u32>().ok().filter(|n| n % 2 == 1 && *n > 1);
+    let below = || constant(a).and_then(|e| quod_engine::numeric::real(&e)).is_some_and(|x| x < 0.0);
+    match odd {
+        Some(3) if real || below() => format!("cbrt({a})"),
+        Some(n) if real || below() => format!("surd({a}, {n})"),
+        _ => format!("({a})^(1/({n}))"),
+    }
 }
 fn tex(c: &[char]) -> String {
     let mut o = String::new();
@@ -317,7 +329,9 @@ fn tex(c: &[char]) -> String {
         let word = match name.as_str() {
             "frac" => one().and_then(|(a, j)| braces(c, j).map(|(b, j)| (format!("(({})/({}))", tex(a), tex(b)), j))),
             "binom" => one().and_then(|(a, j)| braces(c, j).map(|(b, j)| (format!("binomial({}, {})", tex(a), tex(b)), j))),
-            "sqrt" if c.get(j) == Some(&'[') => c[j..].iter().position(|c| *c == ']').and_then(|n| braces(c, j + n + 1).map(|(a, q)| (format!("({})^(1/({}))", tex(a), tex(&c[j + 1..j + n])), q))),
+            "sqrt" if c.get(j) == Some(&'[') => c[j..].iter().position(|c| *c == ']').and_then(|n| braces(c, j + n + 1).map(|(a, q)| (root(&tex(a), &tex(&c[j + 1..j + n]), false), q))),
+            // The same where negative numbers stand below it or in the answer
+            "realroot" => c[j..].iter().position(|c| *c == ']').and_then(|n| braces(c, j + n + 1).map(|(a, q)| (root(&tex(a), &tex(&c[j + 1..j + n]), true), q))),
             "sqrt" => one().map(|(a, j)| (format!("sqrt({})", tex(a)), j)),
             "text" | "mathrm" | "operatorname" | "mathbf" | "textbf" => one().map(|(a, j)| (format!("{} ", tex(a)), j)),
             "begin" => one().and_then(|(kind, j)| {

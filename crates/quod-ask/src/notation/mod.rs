@@ -14,7 +14,7 @@ use crate::teller::Said;
 use crate::words;
 use quod_expr::Expr;
 use std::sync::OnceLock;
-use tree::{Line, T};
+use tree::{Line, T, THOSE};
 
 /// What became of a text.
 #[derive(Clone, Debug, PartialEq)]
@@ -62,6 +62,23 @@ struct Work {
     notes: Vec<String>,
     /// Letters that stand for a part of a formula which is read by itself
     holes: Vec<(String, Expr)>,
+    /// Whose customs hold, where the text shows it
+    way: Way,
+}
+/// What a program does in its own way. Nothing of it is taken for granted: another word in the text has to show whose notation it is.
+#[derive(Clone, Copy, Default)]
+struct Way {
+    /// `np.` stands in the text: places from 0, signs between arrays belong to single values
+    np: bool,
+    /// `:=` of Maple: places from 1
+    one: bool,
+    /// `matrix([1, 2], [3, 4])` of Maxima: `*` belongs to single values
+    each: bool,
+    /// A condition of Python, in which `%` is a remainder
+    rest: bool,
+}
+impl Work {
+    fn new() -> Work { Work { names: vec![], foreign: false, notes: vec![], holes: vec![], way: Way::default() } }
 }
 fn is_list(t: &T) -> bool { matches!(t, T::Rows(..)) || matches!(t, T::Group(v) if v.len() == 1 && is_list(&v[0])) || matches!(t, T::Range(..)) }
 fn letter(t: &T) -> Option<&str> { if let T::Name(n) = t { Some(n) } else { None } }
@@ -69,7 +86,7 @@ fn letter(t: &T) -> Option<&str> { if let T::Name(n) = t { Some(n) } else { None
 fn number(t: &T) -> Option<String> {
     match t { T::Num(n) => Some(n.clone()), T::Sign(s, a) if s == "-" => Some(format!("-{}", number(a)?)), T::Group(v) if v.len() == 1 => number(&v[0]), _ => None }
 }
-fn relation(t: &T) -> bool { matches!(t, T::Chain(..)) || matches!(t, T::Call(n, _) if n == "Eq") || matches!(t, T::Group(v) if v.len() == 1 && relation(&v[0])) }
+fn relation(t: &T) -> bool { matches!(t, T::Sign(o, a) if matches!(o.as_str(), "~" | "!") && relation(a)) || matches!(t, T::Two(o, a, b) if matches!(o.as_str(), "&" | "&&" | "|" | "||") && relation(a) && relation(b)) || matches!(t, T::Chain(..)) || matches!(t, T::Call(n, _) if n == "Eq") || matches!(t, T::Group(v) if v.len() == 1 && relation(&v[0])) }
 /// The values of a list, a group or a set
 fn values(t: &T) -> Option<Vec<T>> {
     match t { T::Rows(r, _) if r.len() == 1 => Some(r[0].clone()), T::Group(v) if v.len() == 1 => values(&v[0]), T::Group(v) | T::Braces(v) => Some(v.clone()), _ => None }
@@ -102,6 +119,24 @@ impl Work {
                 let a = self.all(a, d)?;
                 // A list or matrix of Python is the list in its brackets
                 if let (true, [l], None) = (["np.array", "array", "np.asarray", "Matrix", "matrix", "np.matrix", "list"].contains(&n.as_str()), &a[..], self.value(n)) { if matches!(l, T::Rows(..) | T::Range(_, true)) { self.foreign = true; return Ok(l.clone()) } }
+                // matrix([1, 2], [3, 4]) of Maxima has a list for each row
+                if n == "matrix" && a.len() > 1 && a.iter().all(|t| matches!(t, T::Rows(r, _) if r.len() == 1)) { self.foreign = true; return Ok(T::Rows(a.iter().filter_map(values).collect(), false)) }
+                if n == "np.where" && a.len() == 3 && self.value(n).is_none() { if let Some(v) = mask(&a[0]) { self.foreign = true; let at = |t: &T, k: usize| if is_list(t) { values(t).and_then(|v| v.get(k).cloned()) } else { Some(t.clone()) }; return v.iter().enumerate().map(|(k, yes)| at(&a[if *yes { 1 } else { 2 }], k)).collect::<Option<_>>().map(|v| T::Rows(vec![v], false)).ok_or(No::Quiet) } }
+                if let (Some(f), None, true) = (n.strip_prefix("np."), self.value(n), rows(n).next().is_none()) {
+                    const EACH: &str = "sin cos tan sinh cosh tanh arcsin arccos arctan exp sqrt abs sign floor ceil log10 log2 log";
+                    if let ([x], true) = (&a[..], EACH.split(' ').any(|w| w == f)) {
+                        self.foreign = true;
+                        let f = if f == "log" { "ln" } else { f };
+                        let one = |t: &T| T::Call(f.into(), vec![t.clone()]);
+                        return Ok(if let Some(m) = matrix(x) { T::Rows(vec![m.iter().map(|r| T::Rows(vec![r.iter().map(one).collect()], false)).collect()], false) } else if let (true, Some(v)) = (is_list(x), values(x)) { T::Rows(vec![v.iter().map(one).collect()], false) } else { one(x) });
+                    }
+                }
+                // np.arange(2, 11, 3) is a list that can be counted out
+                if let ("np.arange", Some(v)) = (n.as_str(), a.iter().map(|t| number(t)?.parse::<i64>().ok()).collect::<Option<Vec<_>>>()) {
+                    let (from, to, by) = match v[..] { [n] => (0, n, 1), [m, n] => (m, n, 1), [m, n, k] if k != 0 => (m, n, k), _ => return Err(No::Quiet) };
+                    let k = ((to - from) as f64 / by as f64).ceil();
+                    if k >= 0.0 && k <= 200.0 { self.foreign = true; self.say("arange counts as in Python, where the end is left out"); return Ok(T::Rows(vec![(0..k as i64).map(|i| { let x = from + i * by; if x < 0 { T::Sign("-".into(), T::Num((-x).to_string()).into()) } else { T::Num(x.to_string()) } }).collect()], false)) }
+                }
                 // range(1, 11) of Python is no spread of two values
                 if n == "range" && (1..4).contains(&a.len()) && self.value(n).is_none() && !a.iter().any(|t| t.any(&|t| is_list(t))) {
                     self.foreign = true;
@@ -129,7 +164,7 @@ impl Work {
                 let f = self.settled(f, d)?;
                 match &f {
                     T::Group(v) if matches!(&v[..], [T::Makes(p, _)] if p.len() == a.len()) => { let T::Makes(p, b) = &v[0] else { return Err(No::Quiet) }; self.foreign = true; return self.put(p, &a, b, d) }
-                    v if is_list(v) => return self.place(&f.text(), v, &a, 0),
+                    v if is_list(v) || matrix(v).is_some() => return self.place(&f.text(), v, &a, 0),
                     _ => T::Index(f.into(), a),
                 }
             }
@@ -140,13 +175,17 @@ impl Work {
                 self.foreign = true;
                 match (n.as_str(), v) {
                     ("T", None) => T::Call("Transpose".into(), all),
-                    (_, Some(_)) => T::Call(n.clone(), all),
+                    // a.sum() of NumPy is np.sum(a)
+                    (_, Some(_)) => { let own = format!("np.{n}"); T::Call(if self.way.np && rows(&own).next().is_some() { own } else { n.clone() }, all) }
                     _ => return Err(No::Quiet),
                 }
             }
             T::Num(_) | T::Text(_) | T::All => t.clone(),
+            T::Cut(v) => T::Cut(v.iter().map(|x| x.as_ref().map(|x| self.settled(x, d)).transpose()).collect::<R<_>>()?),
             T::Group(v) => T::Group(self.all(v, d)?),
             T::Braces(v) => T::Braces(self.all(v, d)?),
+            // [1:2:9] in square brackets is the range itself
+            T::Rows(r, _) if r.len() == 1 && matches!(&r[0][..], [T::Range(v, _)] if !matches!(v[0], T::Text(_))) => self.settled(&r[0][0], d)?,
             T::Rows(r, s) => T::Rows(r.iter().map(|r| self.all(r, d)).collect::<R<_>>()?, *s),
             T::Two(o, a, b) => T::Two(o.clone(), self.settled(a, d)?.into(), self.settled(b, d)?.into()),
             T::Sign(o, a) => T::Sign(o.clone(), self.settled(a, d)?.into()),
@@ -170,6 +209,18 @@ impl Work {
         Ok(T::Group(vec![b?]))
     }
     fn place(&mut self, name: &str, v: &T, a: &[T], first: i64) -> R<T> {
+        let first = if first == 0 && self.way.one { 1 } else { first };
+        // What counts from 0 is known if the text says np., and if it asks for the place 0
+        if first == 0 && (self.way.np || a.len() > 1 && a.iter().any(|t| number(t).is_some_and(|n| n == "0" || n.starts_with('-'))) || a.iter().any(|t| matches!(t, T::Cut(_)))) {
+            if let Some(t) = sliced(v, a) { self.foreign = true; self.say("Places are counted from 0 and the end of a slice is left out, as in Python"); return Ok(t) }
+        }
+        if let (Some(m), [i, j]) = (matrix(v), a) {
+            let at = |t: &T, by: usize| number(t).and_then(|n| n.parse::<usize>().ok()).and_then(|k| k.checked_sub(by));
+            let cell = |by: usize| m.get(at(i, by)?)?.get(at(j, by)?).cloned();
+            if first == 1 { self.foreign = true; return cell(1).ok_or(No::Quiet) }
+            if let Some(one) = cell(1) { let q = format!("{}[[{}, {}]]", braced(&m).text(), i.text(), j.text()); return stop(format!("Programs count places in two ways. Counted from 1, as in Maple, this is {}{}. In Quod {q} is {}.", one.text(), cell(0).map_or(String::new(), |z| format!("; counted from 0, as in Python, it is {}", z.text())), one.text()), Some(q)) }
+            return Err(No::Quiet);
+        }
         let all = values(v).ok_or(No::Quiet)?;
         let [one] = a else { return Err(No::Quiet) };
         // x[1:3] leaves the last one out in Python and has it in R and Julia
@@ -186,7 +237,7 @@ impl Work {
         let n = all.len() as i64;
         if first == 1 {
             return match usize::try_from(k - 1).ok().and_then(|k| all.get(k)) {
-                Some(t) => { self.say(format!("{name}({k}) is the value at place {k} of {name}, counted from 1 as MATLAB does")); Ok(t.clone()) }
+                Some(t) => { self.say(if self.way.one { format!("[{k}] is the value at place {k}, counted from 1 as Maple does") } else { format!("{name}({k}) is the value at place {k} of {name}, counted from 1 as MATLAB does") }); Ok(t.clone()) }
                 None => stop(format!("There is no place {k}: {name} has {n} value{}, and the first one is {name}(1).", if n == 1 { "" } else { "s" }), None),
             };
         }
@@ -225,6 +276,14 @@ impl Work {
             T::Each(a, n, l) => {
                 self.foreign = true;
                 let over = match &**l {
+                    T::Call(h, v) if h == THOSE => {
+                        let [x, l, c] = &v[..] else { return Err(No::Quiet) };
+                        let l = self.expr(l)?;
+                        let old = std::mem::replace(&mut self.way.rest, true);
+                        let c = self.expr(c);
+                        self.way.rest = old;
+                        vec![Expr::call("Select", vec![l, Expr::call("Function", vec![self.expr(x)?, c?])])]
+                    }
                     T::Call(f, v) if f == "range" && (v.len() == 1 || v.len() == 2) => { let one = Expr::int(1.into()); let e: Vec<Expr> = v.iter().map(|x| self.expr(x)).collect::<R<_>>()?; let last = words::math(&format!("({}) - 1", v[v.len() - 1].text())).unwrap_or(one); vec![if e.len() == 2 { e[0].clone() } else { Expr::int(0.into()) }, last] }
                     T::Range(v, _) if v.len() == 2 => vec![self.expr(&v[0])?, self.expr(&v[1])?],
                     l => vec![self.expr(l)?],
@@ -239,11 +298,14 @@ impl Work {
             }
             T::Two(o, a, b) if is_list(a) || is_list(b) || matrix(a).is_some() || matrix(b).is_some() => self.lists(o, a, b),
             T::Two(o, a, b) if matches!(o.as_str(), "&" | "&&" | "|" | "||") => if relation(a) && relation(b) { self.foreign = true; Ok(Expr::call(if o.starts_with('&') { "And" } else { "Or" }, vec![self.expr(a)?, self.expr(b)?])) } else { Err(No::Quiet) },
+            T::Sign(o, a) if matches!(o.as_str(), "~" | "!") && relation(a) => { self.foreign = true; Ok(Expr::call("Not", vec![self.expr(a)?])) }
             T::Call(..) | T::Two(..) | T::Sign(..) | T::Behind(..) | T::Num(_) | T::Name(_) => {
                 if let T::Call(n, a) = t { if let Some(e) = self.call(n, a)? { return Ok(e) } }
                 // A class of remainders, as PARI writes it
                 if let T::Two(o, a, n) = t { if let (T::Call(h, v), "^" | "**", Some(k)) = (&**a, o.as_str(), number(n)) { if let ([a, m], "Mod") = (&v[..], h.as_str()) { self.foreign = true; self.say("Mod(a, m) is the remainder class of a modulo m, as in PARI, and its powers are reduced too"); return Ok(Expr::call("PowerMod", vec![self.expr(a)?, self.expr(&T::Num(k))?, self.expr(m)?])) } } }
                 if matches!(t, T::Sign(_, a) if is_list(a)) { let T::Sign(s, a) = t else { return Err(No::Quiet) }; return if s == "-" { Ok(Expr::call("Times", vec![Expr::int((-1).into()), self.expr(a)?])) } else { Err(No::Quiet) } }
+                // The stroke of MATLAB turns i into -i as well
+                if let (T::Behind(a, o), true) = (t, t.any(&|t| matches!(letter(t), Some("i" | "j")))) { if let ("'", T::Rows(r, _)) = (o.as_str(), &**a) { self.foreign = true; self.say("The stroke ' exchanges rows and columns and turns i into -i, as in MATLAB"); let m = Expr::list(r.iter().map(|r| list(self, r)).collect::<R<_>>()?); return Ok(Expr::call("ConjugateTranspose", vec![m])) } }
                 if let T::Behind(a, o) = t { if o != "!" && matrix(a).is_some() { self.foreign = true; return Ok(Expr::call("Transpose", vec![self.expr(a)?])) } }
                 let at = self.holes.len();
                 let text = self.formula(t)?;
@@ -266,12 +328,31 @@ impl Work {
     fn lists(&mut self, o: &str, a: &T, b: &T) -> R<Expr> {
         let size = |t: &T| matrix(t).map(|m| (m.len(), m[0].len())).or_else(|| values(t).filter(|_| is_list(t)).map(|v| (1, v.len())));
         let (m, n) = (size(a), size(b));
+        let single = |t: &T| !is_list(t) && matrix(t).is_none();
+        // Value by value, as NumPy does between arrays and Maxima between matrices
+        let between = (self.way.np || self.way.each) && !single(a) && !single(b) && matches!(o, "*" | "/" | "**" | "^" | "+" | "-" | ".*" | "./" | ".^");
+        // Each value to the power, and no product of matrices
+        if let (true, "**" | "^", Some(x), true) = (self.way.np, o, matrix(a), single(b)) {
+            self.foreign = true;
+            return Ok(Expr::list(x.iter().map(|r| Ok(Expr::list(r.iter().map(|x| self.expr(&T::Two("^".into(), T::Group(vec![x.clone()]).into(), T::Group(vec![b.clone()]).into()))).collect::<R<_>>()?))).collect::<R<_>>()?));
+        }
+        if between {
+            if let (Some(x), Some(y)) = (matrix(a).or_else(|| values(a).map(|v| vec![v])), matrix(b).or_else(|| values(b).map(|v| vec![v]))) {
+                // One row goes with each row of a matrix, as NumPy has it
+                let y = if y.len() == 1 && x.len() > 1 && matrix(b).is_none() { vec![y[0].clone(); x.len()] } else { y };
+                if x.len() != y.len() || x.iter().zip(&y).any(|(x, y)| x.len() != y.len()) { return stop(format!("The two do not have the same size: {} and {}.", a.text(), b.text()), None) }
+                self.foreign = true;
+                let o = o.trim_start_matches('.');
+                let m: Vec<Expr> = x.iter().zip(&y).map(|(x, y)| Ok(Expr::list(x.iter().zip(y).map(|(x, y)| self.expr(&T::Two(o.into(), T::Group(vec![x.clone()]).into(), T::Group(vec![y.clone()]).into()))).collect::<R<_>>()?))).collect::<R<_>>()?;
+                return Ok(if matrix(a).is_none() && matrix(b).is_none() { m[0].clone() } else { Expr::list(m) });
+            }
+        }
         // A range has a size that is known only when it has been counted
         let same = m.is_none() || n.is_none() || m == n;
         let single = !is_list(a) && matrix(a).is_none() || !is_list(b) && matrix(b).is_none();
         if !same && matches!(o, "+" | "-" | ".*" | "./") { return stop(format!("The two lists do not have the same size: {} and {}.", a.text(), b.text()), None) }
         // Entry by entry: in Quod's own notation two matrices side by side are their product
-        if o.starts_with('.') && (m.is_some_and(|m| m.0 > 1) || n.is_some_and(|n| n.0 > 1)) { return Err(No::Quiet) }
+        if o.starts_with('.') && o.len() > 1 && (m.is_some_and(|m| m.0 > 1) || n.is_some_and(|n| n.0 > 1)) { return Err(No::Quiet) }
         let (x, y) = (self.expr(a)?, self.expr(b)?);
         let inv = |e: Expr| Expr::call("Power", vec![e, Expr::int((-1).into())]);
         let e = match o {
@@ -282,9 +363,11 @@ impl Work {
             "./" => Expr::call("Times", vec![x, inv(y)]),
             "/" if !is_list(b) && matrix(b).is_none() => Expr::call("Times", vec![x, inv(y)]),
             ".^" | ".**" => Expr::call("Power", vec![x, y]),
+            "**" | "^" if self.way.np && single => Expr::call("Power", vec![x, y]),
+            "@" | "." if m.is_none() || n.is_none() || matrix(a).map_or(m.map(|m| m.1), |_| m.map(|m| m.1)) == if matrix(b).is_some() { n.map(|n| n.0) } else { n.map(|n| n.1) } => { self.foreign = true; Expr::call("Dot", vec![x, y]) }
             "*" if matrix(a).is_some() && matrix(b).is_some() && m.map(|m| m.1) == n.map(|n| n.0) => Expr::call("Dot", vec![x, y]),
             "/" if matrix(a).is_some() && matrix(b).is_some() => Expr::call("Dot", vec![x, Expr::call("Inverse", vec![y])]),
-            "^" if matrix(a).is_some() => Expr::call("MatrixPower", vec![x, y]),
+            "^" | "**" if matrix(a).is_some() => Expr::call("MatrixPower", vec![x, y]),
             _ => return Err(No::Quiet),
         };
         self.foreign |= !matches!(o, "+" | "-") || !single;
@@ -305,7 +388,8 @@ impl Work {
             T::Behind(a, o) if o == "!" => format!("{}!", self.formula(a)?),
             T::Two(o, a, b) => match o.as_str() {
                 "//" => { self.foreign = true; let e = self.expr(&T::Two("/".into(), T::Group(vec![(**a).clone()]).into(), T::Group(vec![(**b).clone()]).into()))?; self.say("// divides and rounds down, as in Python"); hole(self, Expr::call("Floor", vec![e]))? }
-                "%" | "&" | "&&" | "|" | "||" | "\\" | ".\\" => return Err(No::Quiet),
+                "%" if self.way.rest => { let e = Expr::call("Mod", vec![self.expr(a)?, self.expr(b)?]); hole(self, e)? }
+                "%" | "." | "@" | "&" | "&&" | "|" | "||" | "\\" | ".\\" => return Err(No::Quiet),
                 _ => {
                     if o.starts_with('.') { self.foreign = true; }
                     let (x, y) = (self.formula(a)?, self.formula(b)?);
@@ -393,8 +477,8 @@ impl Work {
                     "f" | "g" | "h" | "a" | "b" | "c" | "d" | "p" | "q" | "r" => scalar(t),
                     "e" => relation(t),
                     "x" | "y" | "z" | "t" | "s" | "k" => letter(t).is_some_and(|n| !matches!(n, "pi" | "oo" | "inf" | "end")),
-                    "n" | "m" => number(t).is_some_and(|n| n.parse::<i64>().is_ok()),
-                    "L" => matrix(t).is_none() && (matches!(t, T::Range(..) | T::Each(..)) || is_list(t) && many(&scalar)) || matches!(t, T::Two(..)) && t.any(&is_list) && !t.any(&|t| matrix(t).is_some()),
+                    "n" | "m" | "i" => number(t).is_some_and(|n| n.parse::<i64>().is_ok()),
+                    "L" => matrix(t).is_none() && (matches!(t, T::Range(..) | T::Each(..)) || (is_list(t) || matches!(t, T::Braces(_))) && many(&scalar)) || matches!(t, T::Two(..)) && t.any(&is_list) && !t.any(&|t| matrix(t).is_some()),
                     "M" => matrix(t).is_some(),
                     "F" => many(&scalar),
                     "G" => many(&relation),
@@ -470,6 +554,48 @@ impl Work {
     }
 }
 
+/// `a > 5` for a list of numbers: what holds for each
+fn mask(t: &T) -> Option<Vec<bool>> {
+    let T::Chain(v, o) = (match t { T::Group(v) if v.len() == 1 => &v[0], t => t }) else { return None };
+    let ([l, r], [o]) = (&v[..], &o[..]) else { return None };
+    let num = |t: &T| number(t)?.parse::<f64>().ok();
+    let all: Vec<f64> = values(l).filter(|_| is_list(l) && matrix(l).is_none())?.iter().map(num).collect::<Option<_>>()?;
+    let n = num(r)?;
+    Some(all.iter().map(|a| match o.as_str() { "<" => *a < n, ">" => *a > n, "<=" => *a <= n, ">=" => *a >= n, "!=" | "~=" | "<>" => *a != n, _ => *a == n }).collect())
+}
+/// The part of a list or matrix that Python takes: `[1]`, `[1:3]`, `[::-1]`, `[:, 1]`, `[a > 5]`.
+fn sliced(v: &T, a: &[T]) -> Option<T> {
+    /// The places, and whether it is one alone
+    fn places(t: &T, n: usize) -> Option<(Vec<usize>, bool)> {
+        let n = n as i64;
+        let whole = |t: &T| number(t)?.parse::<i64>().ok();
+        let end = |k: i64| if k < 0 { (k + n).max(-1) } else { k.min(n) };
+        let (from, to, by) = match t {
+            T::All => (None, None, 1),
+            T::Range(v, false) => match &v[..] { [a, b] => (Some(whole(a)?), Some(whole(b)?), 1), [a, b, s] => (Some(whole(a)?), Some(whole(b)?), whole(s)?), _ => return None },
+            T::Cut(v) => { let at = |k: usize| match v.get(k) { Some(Some(t)) => whole(t).map(Some), _ => Some(None) }; (at(0)?, at(1)?, at(2)?.unwrap_or(1)) }
+            T::Chain(..) => return mask(t).filter(|m| m.len() as i64 == n).map(|m| (m.iter().enumerate().filter(|x| *x.1).map(|x| x.0).collect(), false)),
+            t => { let k = whole(t)?; let k = if k < 0 { k + n } else { k }; return (0..n).contains(&k).then(|| (vec![k as usize], true)) }
+        };
+        if by == 0 { return None }
+        let (mut k, to) = if by > 0 { (from.map_or(0, |k| end(k).max(0)), to.map_or(n, end)) } else { (from.map_or(n - 1, |k| end(k).min(n - 1)), to.map_or(-1, end)) };
+        let mut v = vec![];
+        while k >= 0 && k < n && (by > 0 && k < to || by < 0 && k > to) { v.push(k as usize); k += by }
+        Some((v, false))
+    }
+    let row = |v: Vec<T>| T::Rows(vec![v], false);
+    if let Some(m) = matrix(v) {
+        if m.iter().any(|r| r.len() != m[0].len()) { return None }
+        let (i, one) = places(a.first()?, m.len())?;
+        let (j, single) = match a { [_] => ((0..m[0].len()).collect(), false), [_, j] => places(j, m[0].len())?, _ => return None };
+        let cells: Vec<Vec<T>> = i.iter().map(|i| j.iter().map(|j| m[*i][*j].clone()).collect()).collect();
+        return match (one, single) { (true, true) => Some(cells[0][0].clone()), (true, false) => Some(row(cells[0].clone())), (false, true) => Some(row(cells.into_iter().flatten().collect())), _ => Some(T::Rows(vec![cells.into_iter().map(row).collect()], false)) };
+    }
+    let ([t], all) = (a, values(v)?) else { return None };
+    let (k, one) = places(t, all.len())?;
+    Some(if one { all[k[0]].clone() } else { row(k.iter().map(|k| all[*k].clone()).collect()) })
+}
+
 /// `tf([1 3], [1 2 5])` as a fraction in s
 fn transfer(t: &T) -> Option<String> {
     let T::Call(n, a) = t else { return None };
@@ -534,10 +660,14 @@ pub fn notation(text: &str) -> Option<Notation> {
     if raw.len() > 2000 || raw.is_empty() { return None }
     if let Some(n) = surface(raw) { return Some(n) }
     if let Some(t) = spell::usual(raw) { return if t.contains("If[") { None } else { notation(&t) }.or_else(|| {
+        // The readers behind this one know no colons
+        let t = spell::written(raw).unwrap_or(t);
         // A list alone stands in braces here
         let list = t.strip_prefix('[').and_then(|r| r.strip_suffix(']')).filter(|r| !r.contains(['[', ']', ';'])).map(|r| format!("{{{r}}}"));
         Some(Notation::To(Said { text: list.unwrap_or(t), ..Said::default() }.by("notation", "spelling")))
     }) }
+    // 2 + 3; asks what 2 + 3 is, although a program would not show it
+    if let Some(t) = raw.strip_suffix(';').filter(|t| !t.contains([';', '\n', '=', '[', '"', ':'])) { if let Some(e) = words::math(t).filter(|e| !e.is_atom()) { return notation(t).or_else(|| Some(Notation::To(Said { text: shown(&e, &T::Name(t.trim().into())), ..Said::default() }.by("notation", "end")))) } }
     // 1 : 2 : 3 with room around its colons is a ratio, and 1:2:9 counts
     let apart: Vec<&str> = raw.split(" : ").collect();
     if apart.len() > 1 && apart.iter().all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit() || c == b'.')) {
@@ -550,7 +680,8 @@ pub fn notation(text: &str) -> Option<Notation> {
     if !raw.to_lowercase().contains("matlab") && raw.match_indices('@').any(|(k, _)| raw[k + 1..].starts_with(|c: char| c.is_alphabetic())) && ["fzero(", "integral(", "arrayfun(", "cellfun(", "quad("].iter().any(|f| raw.contains(f)) { return Some(Notation::To(Said { text: format!("matlab code\n{raw}"), notes: vec!["Read as a program in the notation of MATLAB".into()], ..Said::default() }.by("notation", "function"))) }
     // Most questions are sentences, and have none of these
     if !raw.contains(['(', '[', '{', '%', '#', '\\', ':', '&', '|', '\'']) && !raw.contains("//") && !raw.contains("->") && !raw.contains(".*") && !raw.contains("./") && !raw.contains(".^") && !raw.contains("\" +") { return None }
-    let code = raw.contains("[[") && !raw.contains("([[") && !raw.starts_with("[[") || raw.contains(":=") && raw.contains("_") || raw.contains("/.") && !raw.contains("./.") || raw.contains("=>") || raw.contains("<->");
+    // L[[2]] is a place in the language, and M := [[1, 2], [3, 4]] a list of rows
+    let code = raw.contains("[[") && !raw.contains("([[") && raw.match_indices("[[").any(|(k, _)| raw[..k].trim_end().ends_with(|c: char| c.is_alphanumeric() || matches!(c, ')' | '}' | ']' | '$' | '"'))) || raw.contains(":=") && raw.contains("_") || raw.contains("/.") && !raw.contains("./.") || raw.contains("=>") || raw.contains("<->");
     // N behind // is the language, and a word before a colon is a word: "mean: 3, 4, 5"
     let code = code || raw.split("//").skip(1).any(|r| r.trim_start().starts_with(|c: char| c.is_ascii_uppercase()));
     let code = code || raw.match_indices(": ").any(|(k, _)| { let w = raw[..k].rsplit(|c: char| !c.is_alphabetic()).next().unwrap_or(""); w.chars().count() > 2 && !raw.contains("lambda") && !raw.contains(['{', ';']) && !raw.contains(":=") });
@@ -576,12 +707,15 @@ pub fn notation(text: &str) -> Option<Notation> {
     let to = |s: Said| Some(Notation::To(s.by("notation", "")));
     let said = |t: String, notes: Vec<String>| to(Said { text: t, notes, ..Said::default() });
     let Some((lines, declared)) = tree::read(&t) else { return in_sentence(&t).and_then(|(t, n)| said(t, n)) };
-    let mut w = Work { names: vec![], foreign: declared, notes: vec![], holes: vec![] };
+    let mut w = Work { foreign: declared, ..Work::new() };
+    w.way = Way { np: raw.contains("np."), one: raw.contains(":="), each: raw.contains("matrix(["), rest: false };
     if let Some(n) = drawing(&lines) { return Some(n) }
     if let Some(n) = points(&lines).or_else(|| valued(&lines)) { return Some(n) }
     let (last, before) = lines.split_last()?;
     for l in before {
         match l {
+            // The array itself, and not the call that makes it
+            Line::Set(n, v) if w.way.np => { let v = w.settle(v).unwrap_or(v.clone()); w.names.push((n.clone(), Val::Is(v))) }
             Line::Set(n, v) => w.names.push((n.clone(), Val::Is(v.clone()))),
             Line::Function(n, a, b) => w.names.push((n.clone(), Val::Does(a.clone(), b.clone()))),
             // hold on, or a result that nobody asked to see
@@ -674,7 +808,7 @@ fn valued(lines: &[Line]) -> Option<Notation> {
     let whole = words::math(&f.text())?;
     let has = |n: &str| whole.variables().iter().any(|v| v.is_sym(n));
     if !has("x") || !given.iter().all(|(n, _)| has(n)) { return None }
-    let mut w = Work { names: vec![], foreign: false, notes: vec![], holes: vec![] };
+    let mut w = Work::new();
     let mut e = whole.clone();
     for (n, t) in &given { e = e.subst_raw(&Expr::sym(n), &w.expr(t).ok()?) }
     let notes = vec![format!("With {}", given.iter().map(|(n, t)| format!("{n} = {}", t.text())).collect::<Vec<_>>().join(", "))];
@@ -693,6 +827,8 @@ fn strange(t: &T) -> Option<Notation> {
         // {"a": 1, "b": 2}
         T::Braces(v) | T::Group(v) if !v.is_empty() && v.iter().all(|t| matches!(t, T::Range(r, _) if r.len() == 2 && matches!(r[0], T::Text(_)))) => { let q = format!("<|{}|>", v.iter().map(|t| if let T::Range(r, _) = t { format!("{} -> {}", r[0].text(), r[1].text()) } else { String::new() }).collect::<Vec<_>>().join(", ")); no(format!("A list with names is written with arrows here, as in {q}."), Some(q)) }
         T::Where(_, v) if v.iter().any(relation) => no("The braces behind a formula are its range in Desmos. They are understood with one letter between two numbers, as in \"y = 2x + 1 {0 < x < 3}\".".into(), Some("y = 2x + 1 {0 < x < 3}".into())),
+        // ev(x^2 + y, x = 3): letters side by side would be a product
+        T::Call(n, a) if n.chars().count() > 1 && a.len() > 1 && !relation(&a[0]) && a[1..].iter().any(|t| matches!(t, T::Chain(v, o) if o.len() == 1 && o[0] == "=" && letter(&v[0]).is_some_and(|n| n.chars().count() > 1))) && rows(n).next().is_none() && n.starts_with(char::is_lowercase) => no(format!("{n} is not known here with the values in its brackets."), None),
         T::Call(n, a) if a.len() > 1 && a.iter().any(|t| matches!(t, T::Range(..))) => no(format!("A range with a colon was not understood in the brackets of {n}."), None),
         _ => None,
     };
@@ -723,7 +859,7 @@ fn ten(t: &T, sign: char) -> String { match number(t).and_then(|n| n.parse::<f64
 fn drawing(lines: &[Line]) -> Option<Notation> {
     let [l] = lines else { return None };
     let t = match l { Line::Set(n, v) if n == "y" || n == "r" || n.chars().count() == 1 && matches!(v, T::Braces(_)) => v.clone(), Line::Function(_, a, v) if a.len() == 1 => v.clone(), Line::Value(v) if v.len() == 1 => v[0].clone(), _ => return None };
-    let mut w = Work { names: vec![], foreign: false, notes: vec![], holes: vec![] };
+    let mut w = Work::new();
     let to = |text: String, notes: Vec<String>| Some(Notation::To(Said { text, notes, ..Said::default() }.by("notation", "braces")));
     let no = |why: String, form: Option<String>| Some(Notation::Stop(why, form));
     if let T::Braces(v) = &t {
@@ -734,6 +870,11 @@ fn drawing(lines: &[Line]) -> Option<Notation> {
         let all: Vec<(T, T)> = std::iter::once(Some(first)).chain(rest.into_iter().map(piece)).collect::<Option<_>>()?;
         let mut pairs = vec![];
         for (c, f) in &all { pairs.push(Expr::list(vec![w.expr(f).ok()?, w.expr(c).ok()?])) }
+        // {3 > 2: 5, 7} has no letter: one of the values
+        if pairs.iter().all(|p| p.variables().is_empty()) && other.is_none_or(|f| w.expr(f).is_ok_and(|e| e.variables().is_empty())) {
+            let other = match other { Some(f) => w.expr(f).ok()?, None => Expr::sym("Indeterminate") };
+            return to(Expr::call("Piecewise", vec![Expr::list(pairs), other]).to_string(), vec![]);
+        }
         let x = quod_engine::natural::main_var(&pairs[0].args()[1])?;
         // Between the pieces there is nothing, and not zero
         let other = match other { Some(f) => w.expr(f).ok()?, None => Expr::sym("Indeterminate") };

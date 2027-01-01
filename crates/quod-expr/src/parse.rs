@@ -468,7 +468,7 @@ pub(crate) const FUNCS: &[(&str, &str)] = &[
     ("arcsin", "ArcSin"), ("asin", "ArcSin"), ("arccos", "ArcCos"), ("acos", "ArcCos"), ("arctan", "ArcTan"),
     ("atan", "ArcTan"), ("sinh", "Sinh"), ("cosh", "Cosh"), ("tanh", "Tanh"), ("arcsinh", "ArcSinh"),
     ("asinh", "ArcSinh"), ("arccosh", "ArcCosh"), ("acosh", "ArcCosh"), ("arctanh", "ArcTanh"), ("atanh", "ArcTanh"),
-    ("ln", "Log"), ("log", "Log"), ("exp", "Exp"), ("sqrt", "Sqrt"), ("cbrt", "Cbrt"), ("abs", "Abs"),
+    ("ln", "Log"), ("log", "Log"), ("exp", "Exp"), ("sqrt", "Sqrt"), ("cbrt", "Cbrt"), ("surd", "Surd"), ("abs", "Abs"),
     ("sign", "Sign"), ("sgn", "Sign"), ("floor", "Floor"), ("ceil", "Ceiling"), ("ceiling", "Ceiling"),
     ("round", "Round"), ("gamma", "Gamma"), ("erf", "Erf"), ("gcd", "GCD"), ("lcm", "LCM"), ("max", "Max"),
     ("min", "Min"), ("factorial", "Factorial"), ("binomial", "Binomial"), ("mod", "Mod"), ("det", "Det"),
