@@ -235,6 +235,14 @@ def limits(r):
     yield both(f, at, 'limit from one side', side)
     f, at = r.choice([(f'Abs[x]/x', '0'), (f'Exp[1/x]', '0'), (f'Sin[{a}/x]', '0'), (f'1/(x - {a})', f'{a}'), (f'Sin[{a}*x]', 'Infinity'), (f'Floor[x]', f'{a}'), (f'x*Sin[x]', 'Infinity'), (f'ArcTan[1/(x - {a})]', f'{a}'), (f'Cos[x]^2', 'Infinity'), (f'Sign[x]*(x + {a})', '0'), (f'1/(1 + 2^(1/x))', '0'), (f'Mod[x, {a}]', 'Infinity'), (f'(-1)^Floor[x]', 'Infinity'), (f'Tan[x]', 'Infinity')])
     yield diverges(f'Limit[{f}, x -> {at}]', 'limit that does not exist', ())
+    k = r.randint(0, 2)
+    if k == 0:
+        yield diverges(f'Limit[{r.choice([f"Exp[-{a}*I*x]", f"Exp[{a}*I*x] + {b}", f"{b} + Exp[-I*x]", f"Exp[I*x/{a + 1}]"])}, x -> Infinity]', 'limit of a wave in complex form', ())
+    elif k == 1:
+        f, truth = r.choice([(f'Exp[(-{a} + {b}*I)*x]', '0'), (f'Exp[-{a}*I*x]/x', '0'), (f'(1 + {a}*I/x)^x', f'Exp[{a}*I]'), (f'(x + {a}*I)/({b}*x - I)', f'1/{b}'), (f'(I/{a + 1})^x', '0'), (f'x*(Exp[{a}*I/x] - 1)', f'{a}*I')])
+        yield Case(f'Limit[{f}, x -> Infinity]', constant(read(truth)), 'number', 'limit with the imaginary unit')
+    else:
+        yield diverges(f'Limit[{r.choice([f"Exp[-k*x]/x^{n}", f"Exp[-k*x]/x", f"x*Exp[-k*x]", f"Exp[-k*x]/(x + {b})"])}, x -> Infinity] /. k -> -{a}', 'limit with a letter outside its range', ('Infinity',))
     f = r.choice([f'Exp[x + Exp[-x]] - Exp[x]', f'Exp[x]*(Exp[1/x - Exp[-x]] - Exp[1/x])', f'Log[Log[x*Exp[x*Exp[x]] + 1]]/x', f'Log[Exp[x] + {a}]/x', f'x^{n}/Exp[Sqrt[x]]', f'Exp[Sqrt[Log[x]]]/x^(1/{a})', f'x - Log[Cosh[x]]', f'Log[x]^Log[x]/x^{n}', f'(Log[x + {a}] - Log[x])*x^(3/2)', f'Exp[Log[Log[x]]]/Log[x]', f'Log[x + Exp[x]]/Log[x^{n} + Exp[{a}*x]]', f'Exp[-x]*Exp[x + 1/x]', f'(x + Exp[x])^(1/x)', f'Sqrt[x + Sqrt[x]] - Sqrt[x]'])
     yield both(f, 'Infinity', 'limit of nested growth')
     f, truth = r.choice([(f'n!/n^n', '0'), (f'(n!)^(1/n)/n', 'Exp[-1]'), (f'{a}^n/n!', '0'), (f'n*Sin[{a}/n]', f'{a}'), (f'n^(1/n)', '1'), (f'(1 + {a}/n)^n', f'Exp[{a}]'), (f'Sqrt[n + {a}] - Sqrt[n]', '0'), (f'HarmonicNumber[n] - Log[n]', 'EulerGamma'), (f'Binomial[2*n, n]*Sqrt[n]/4^n', '1/Sqrt[Pi]'), (f'n!*Exp[n]/(n^n*Sqrt[n])', 'Sqrt[2*Pi]'), (f'Gamma[n + {a}]/(Gamma[n]*n^{a})', '1'), (f'(-1)^n/n', '0'), (f'(2^n + {a + 2}^n)^(1/n)', f'{a + 2}'), (f'Zeta[n]', '1'), (f'n*(Log[n + {a}] - Log[n])', f'{a}'), (f'Erf[n]*{a}', f'{a}')])
