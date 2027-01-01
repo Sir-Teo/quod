@@ -421,3 +421,87 @@ pub fn expected(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("This is the mean over many rounds, and no single round has to give it. The standard deviation of one round is {sd}", sd = { let x = var.to_f64().sqrt(); let t = format!("{x:.3}"); t.trim_end_matches('0').trim_end_matches('.').to_string() }));
     Ok(Out::Done(Expr::rat(m)))
 }
+/// Without looking: the longest row of draws that still misses, and one more.
+pub fn sure_draws(cx: &mut Cx, a: &[Expr]) -> R {
+    let v: Vec<(&str, i64)> = a[0].args().iter().filter_map(|r| r.args_of("Rule")).filter_map(|r| Some((r[0].as_str()?, n(&r[1])))).collect();
+    let all: i64 = v.iter().map(|x| x.1).sum();
+    cx.spend(1)?;
+    let most = match a[1].args_of("List") {
+        None => {
+            let Some(least) = v.iter().min_by_key(|x| x.1).filter(|x| x.1 > 0) else { return cx.refuse(No::Input, "Of one sort there is nothing, so one of each is never drawn") };
+            cx.note(say!("At worst everything but the {k} {name} comes first", k = least.1, name = least.0.to_string()));
+            all - least.1
+        }
+        Some([w, k]) if w.as_str() == Some("same") => {
+            let k = n(k);
+            if v.iter().all(|x| x.1 < k) { return cx.refuse(No::Input, say!("There are never {k} of one sort in it", k = k)) }
+            cx.note(say!("At worst {m} of every sort come first, or all there are of it", m = k - 1));
+            v.iter().map(|x| x.1.min(k - 1)).sum()
+        }
+        Some([w, k]) => {
+            let name = w.as_str().unwrap_or("").to_string();
+            let Some(x) = v.iter().find(|x| x.0 == name) else { return cx.refuse(No::Input, say!("There is nothing {name} in it", name = name)) };
+            if x.1 < n(k) { return cx.refuse(No::Input, say!("There are only {have} {name} in it", have = x.1, name = name)) }
+            cx.note(say!("At worst all {o} others come first", o = all - x.1));
+            all - x.1 + n(k) - 1
+        }
+        _ => return Ok(Out::Same),
+    };
+    cx.note("This counts on the worst luck. With more luck fewer are enough");
+    Ok(Out::Done(Expr::from(most + 1)))
+}
+/// The cards of a kind as 52 bits: 13 ranks from ace to two, times hearts, diamonds, spades and clubs.
+fn mask(name: &str) -> Option<u64> {
+    const RANKS: [&str; 13] = ["ace", "king", "queen", "jack", "ten", "nine", "eight", "seven", "six", "five", "four", "three", "two"];
+    let of = |f: &dyn Fn(usize, usize) -> bool| (0..52).filter(|k| f(k % 13, k / 13)).fold(0u64, |m, k| m | 1 << k);
+    let suit = |t: &str| ["heart", "diamond", "spade", "club"].iter().position(|s| *s == t || t.strip_suffix('s') == Some(*s));
+    if name.contains(" or ") { return name.split(" or ").map(mask).try_fold(0, |a, m| Some(a | m?)) }
+    if let Some((r, s)) = name.split_once(" of ") { let (r, s) = (RANKS.iter().position(|x| *x == r)?, suit(s)?); return Some(of(&|a, b| a == r && b == s)) }
+    if let Some(s) = suit(name) { return Some(of(&|_, b| b == s)) }
+    if let Some(r) = RANKS.iter().position(|x| *x == name) { return Some(of(&|a, _| a == r)) }
+    if let Some((c, r)) = name.split_once(' ').filter(|c| matches!(c.0, "red" | "black")) { let red = c == "red"; let all = of(&|_, b| (b < 2) == red); return if r == "card" { Some(all) } else { Some(all & mask(r)?) } }
+    matches!(name, "face card" | "picture card" | "court card").then(|| of(&|a, _| (1..4).contains(&a)))
+}
+pub fn in_order(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(v) = a[0].args().iter().map(|e| mask(e.as_str()?)).collect::<Option<Vec<u64>>>() else { return cx.refuse(No::Unsupported, "One of these is no kind of card that is known here") };
+    if v.len() > 8 { return cx.refuse(No::Unsupported, "At most 8 cards in a row can be asked about") }
+    let back = a[1].is_sym("True");
+    let all: i64 = (0..v.len() as i64).map(|k| if back { 52 } else { 52 - k }).product();
+    cx.spend(200_000)?;
+    let ways = if back { v.iter().map(|m| m.count_ones() as i64).product() } else { apart(&v) };
+    cx.note(say!("Kinds: {k}, of 52 cards", k = a[0].args().iter().zip(&v).map(|(e, m)| format!("{} {}", m.count_ones(), e.as_str().unwrap_or(""))).collect::<Vec<_>>().join(", ")));
+    cx.note(if back { "Each card is put back before the next" } else { "The cards are not put back" });
+    let p = Rat::frac(ways, all);
+    note(cx, &p);
+    Ok(Out::Done(Expr::rat(p)))
+}
+/// In how many ways each place gets a card of its set, no card twice: over all ways to let places share a card,
+/// each group of k counted (-1)^(k-1) (k-1)! times.
+fn apart(v: &[u64]) -> i64 {
+    fn go(v: &[u64], k: usize, groups: &mut Vec<(u64, i64)>) -> i64 {
+        if k == v.len() { return groups.iter().map(|(m, n)| m.count_ones() as i64 * (1..*n).map(|j| -j).product::<i64>()).product() }
+        let mut s = 0;
+        for g in 0..groups.len() { let old = groups[g]; groups[g] = (old.0 & v[k], old.1 + 1); s += go(v, k + 1, groups); groups[g] = old }
+        groups.push((v[k], 1));
+        s += go(v, k + 1, groups);
+        groups.pop();
+        s
+    }
+    go(v, 0, &mut vec![])
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Against trying all rows of up to three cards.
+    #[test]
+    fn rows_of_cards_by_trying_all() {
+        let kinds = ["ace", "heart", "red card", "black king", "face card", "ace of spades", "ten or club", "queen"];
+        for a in kinds { for b in kinds { for c in kinds {
+            let m = [a, b, c].map(|k| mask(k).expect(k));
+            let hit = |m: u64, k: u32| m >> k & 1 == 1;
+            let mut n = 0;
+            for i in 0..52 { for j in 0..52 { for k in 0..52 { n += (i != j && j != k && i != k && hit(m[0], i) && hit(m[1], j) && hit(m[2], k)) as i64 } } }
+            assert_eq!(apart(&m), n, "{a} {b} {c}");
+        } } }
+    }
+}
