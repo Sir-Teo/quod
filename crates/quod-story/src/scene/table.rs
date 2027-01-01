@@ -40,6 +40,10 @@ pub enum Act {
     /// `some K`: these are among the things that are counted; `all F`: the counted things are F
     Some(String),
     All(String),
+    /// `then W`: the time of what changed last, `then at W`: the question is about that time
+    Then(bool, String),
+    /// None of these, by the word: `never K brush ladder`
+    Never(String, Vec<String>),
     /// A man or a boy, or a woman or a girl
     Sex(&'static str, String),
     Assume(String),
@@ -144,6 +148,8 @@ fn act(s: &str) -> Act {
     if l.take("role") { return Act::Role(l.next().into(), l.next().into()) }
     if l.take("by") { return Act::By(false, l.next().into()) }
     if l.take("self") { return Act::By(true, l.next().into()) }
+    if l.take("then") { let at = l.take("at"); return Act::Then(at, l.next().into()) }
+    if l.take("never") { let n = l.next().to_string(); let mut v = vec![]; while l.i < l.t.len() { v.push(l.next().to_string()) } return Act::Never(n, v) }
     if l.take("some") { return Act::Some(l.next().into()) }
     if l.take("all") { return Act::All(l.next().into()) }
     if l.take("male") { return Act::Sex("he", l.next().into()) }
@@ -261,7 +267,7 @@ fn check(r: &Rule) -> Vec<String> {
         Act::Same(a, b) | Act::Test(_, a, b) => { names(a, &mut used); names(b, &mut used) }
         Act::Role(_, i) => used.push(i.clone()),
         Act::New(_, i) | Act::Known(_, i) | Act::Moved(_, i) | Act::Still(_, i) => used.extend(i.clone()),
-        Act::Sex(_, a) | Act::By(_, a) | Act::Some(a) | Act::All(a) => used.push(a.clone()),
+        Act::Then(_, a) | Act::Never(a, _) | Act::Sex(_, a) | Act::By(_, a) | Act::Some(a) | Act::All(a) => used.push(a.clone()),
         Act::Differ(a, b) | Act::Kin(a, b) => used.extend([a.clone(), b.clone()]),
         Act::Assume(_) | Act::Aside | Act::Mark(_) | Act::Marked(_) | Act::Without(_) => {}
     } }

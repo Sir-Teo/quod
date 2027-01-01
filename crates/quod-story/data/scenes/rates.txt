@@ -12,13 +12,13 @@ q: {x:len} => x
 q: {x:time} => x
 q: {x:money} => x
 say {_:thing} <need> {x:q} (of) ({K:kind}) <for> {P:kind} => new u; role stuff K; role goods P; u = x
-say {_:thing} <need> {x:n} {K:kind} <for> {P:kind} => new u; role stuff K; role goods P; u = x
+say {_:thing} <need> {x:n} {K:kind} <for> {P:kind} => new u; never K brush ladder hammer knife saw bucket pan pot oven tool person worker day hour minute; role stuff K; role goods P; u = x
 say {_:thing} <need> {x:q} (of) ({K:kind}) for {k:n} {P:kind} => new u; role stuff K; role goods P; u = x / k
-say {_:thing} <need> {x:n} {K:kind} for {k:n} {P:kind} => new u; role stuff K; role goods P; u = x / k
+say {_:thing} <need> {x:n} {K:kind} for {k:n} {P:kind} => new u; never K brush ladder hammer knife saw bucket pan pot oven tool person worker day hour minute; role stuff K; role goods P; u = x / k
 say for {k:n} {P:kind} {_:who} <need> {x:q} (of) ({K:kind}) => new u; role stuff K; role goods P; u = x / k
-say for {k:n} {P:kind} {_:who} <need> {x:n} {K:kind} => new u; role stuff K; role goods P; u = x / k
+say for {k:n} {P:kind} {_:who} <need> {x:n} {K:kind} => new u; never K brush ladder hammer knife saw bucket pan pot oven tool person worker day hour minute; role stuff K; role goods P; u = x / k
 say (a|one|each|every) {P:kind} <need> {x:q} (of) ({K:kind}) => new u; role stuff K; role goods P; u = x
-say (a|one|each|every) {P:kind} <need> {x:n} {K:kind} => new u; role stuff K; role goods P; u = x
+say (a|one|each|every) {P:kind} <need> {x:n} {K:kind} => new u; never K brush ladder hammer knife saw bucket pan pot oven tool person worker day hour minute; role stuff K; role goods P; u = x
 say {_:thing} <need> {x:q} (of) ({K:kind}) for each of {k:n} {P:kind} => new u; new n; role stuff K; role goods P; u = x; n = k
 say (a|one|each|every|the) {P:kind} <hold> {x:n} {K:kind} (per|for_each {P:kind} / each) => new u; role stuff K; role goods P; mark whole_too; u = x
 say (a|one|each|every|the) {_:kind} <hold> {x:n} {K:kind} per {P:kind} => new u; role stuff K; role goods P; mark whole_too; u = x

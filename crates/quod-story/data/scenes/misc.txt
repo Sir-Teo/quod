@@ -1,0 +1,135 @@
+scene every third one
+about every 1 one second third fourth fifth sixth tenth
+name n = how many there are
+name k = every which one
+name m = how many of them
+set does = is|are|has|have|gets|get|plays|play|wears|wear|comes|come|goes|go|wins|win|likes|like|can|speaks|speak|owns|own|walks|walk|sings|sing|learns|learn|failed|fails
+set give = gets|get|wins|win|receives|receive
+say {_:thing} (has|have|contains|of|with) {a:n} {K:kind} => new n; role good K; n = a
+say there are {a:n} {K:kind} (in {_:thing}) => new n; role good K; n = a
+say every {q:nth} {K:kind} @does {X:phrase} => known n; role good K; role what X; k = q; m = n / q
+say every {q:nth} (one) (of_them) @does {X:phrase} => known n; role what X; k = q; m = n / q
+say 1|one in {q:n} ({K:kind}) @does {X:phrase} => known n; role good K; role what X; k = q; m = n / q
+say every {q:nth} {K:kind} of {a:n} @does {X:phrase} => new n; role good K; role what X; n = a; k = q; m = a / q
+say every {q:nth} of {a:n} {K:kind} @does {X:phrase} => new n; role good K; role what X; n = a; k = q; m = a / q
+set verb = ( @does|do|does )
+ask how_many ({K:kind}) (do|does|will) @does {X:phrase} => role good K; role what X; m as whole
+ask how_many ({K:kind}) (do|does|did|are|is|have) [not (@does) {X:phrase} / (have) no {X:phrase}] => role good K; role what X; n - m as whole
+ask how_many {X:phrase} (are that|are there|is that|are given|are needed) => role what X; m as whole
+ask how_many ({K:kind}) [have none / do not / are not] => role good K; n - m as whole
+read A class has 24 pupils. Every third pupil plays the piano. How many pupils play the piano? => 8
+twin A class has 24 pupils. Every fourth pupil plays the piano. How many pupils play the piano? => 6
+read Every 3rd of 60 visitors gets a gift. How many gifts? => 20
+read Every second pupil of 26 has a bike. How many have none? => 13
+refuse A class has 25 pupils. Every third pupil plays the piano. How many pupils play the piano? => it does not come out even
+refuse A class has 24 pupils. Every third pupil plays the piano. How many pupils play football? => something else
+
+scene how much is missing
+about needs need wants want missing more win won lose lost find found before after had goal
+unread
+name g = what is needed
+name h = what there is
+set who = he|she|it|they|i|we|you
+set verb = ~need|want
+set got = win|find|get|buy|receive|collect|gain
+set gone = lose|give_away|spend|sell|eat
+q: {x:n} => x
+q: {x:money} => x
+q: {x:mass} => x
+q: {x:len} => x
+q: {x:n} {K:kind} => role good K; x
+say {A:thing} <verb> {x:q} (for (a|the|his|her|my|our {_:kind})) => role who A; new g; g = x
+say {A:thing} <verb> to buy a|the {_:kind} for {x:q} => role who A; new g; g = x
+say {A:thing} (already|only) has|have (already|only|saved|collected) {x:q} (so_far|already|now) => role who A; known g; new h; h = x
+say {A:thing} (already|only) has|have (already|only|saved|collected) {x:q} (so_far|already|now) => role who A; new g; new h; h = x
+say after a|the {_:kind} {A:thing} has|have {x:q} => role who A; known h; new g; g = x; mark later
+say now {A:thing} has|have {x:q} => role who A; known h; new g; g = x; mark later
+say {A:thing} now has|have {x:q} => role who A; known h; new g; g = x; mark later
+say (and) then {A:thing} has|have {x:q} => role who A; known h; new g; g = x; mark later
+ask how_much|how_many (money|{K:kind}) (more) (does|is|are|do) {A:thing} (still|more) ( need|missing|short|lack / have to save ) (still|more) => role who A; without later; test g > h; g - h as K
+ask how_much|how_many (money|{K:kind}) is|are (still) missing => without later; test g > h; g - h as K
+ask how_much|how_many ({K:kind}) did {A:thing} @got (there) => role who A; marked later; test g > h; assume Nothing else was added or lost.; g - h as K
+ask how_much|how_many ({K:kind}) did {A:thing} @gone => role who A; marked later; test g < h; assume Nothing else was added or lost.; h - g as K
+read Kim needs 40 euros for a game. She has 26 euros. How much money is she missing? => 14 euros
+twin Kim needs 40 euros for a game. She has 30 euros. How much money is she missing? => 10 euros
+read Leo has 6 marbles. After a game he has 15 marbles. How many marbles did he win? => 9
+refuse Kim needs 40 euros for a game. She has 46 euros. How much money is she missing? => nothing is missing
+refuse Leo has 16 marbles. After a game he has 15 marbles. How many marbles did he win? => he lost
+
+scene at every stop
+about stop stops station stations floor
+name v = how many are in it
+name d = how many more after every stop
+name c = how many stops there are
+whole v c
+signed d
+set on = [ get|got|climb|climbs|gets on|in / board / join ]
+set off = [ get|got|climb|climbs|gets off|out / leave ]
+set people = ( people|passengers|children|persons|more )
+set place = stop|station|floor
+say {_:thing} starts|leaves|sets_off with {a:n} <people> (on_board) => new v; v = a
+say {_:thing} starts|leaves|sets_off|is empty (at first) => new v; v = 0
+say there are {a:n} <people> on|in {_:thing} (at first) => new v; v = a
+say at each|every @place {x:n} <people> <on> (and {y:n} <people> <off>) => new d; d = x - or(y, 0)
+say at each|every @place {x:n} <people> <off> (and {y:n} <people> <on>) => new d; d = or(y, 0) - x
+say {_:thing} stops|stopped {k:n} times => new c; c = k
+say there are {k:n} stops|stations => new c; c = k
+ask how_many <people> (are|is) (now) ( on|in {_:thing} ) (there) after {k:n} stops|stations => new c; v + d * k as whole
+ask how_many <people> (are|is) (on|in {_:thing}) (at_the_end|in_the_end|now) => known c; v + d * c as whole
+ask how_many <people> got|get|board|boarded (on) (in_all|altogether|in_total) => known c; new v; test d > 0; d * c as whole
+read A bus starts with 12 people. At each stop 3 people get on. How many people are on the bus after 4 stops? => 24
+twin A bus starts with 12 people. At each stop 3 people get off. How many people are on the bus after 4 stops? => 0
+read At each station 12 people get on and 5 get off. The train starts empty. How many are on it after 3 stations? => 21
+read A bus stops 12 times. At each stop 3 people get on. How many got on in all? => 36
+refuse A bus starts with 12 people. At each stop 5 people get off. How many people are on the bus after 4 stops? => fewer than nobody
+
+scene the temperature
+about degrees warmer colder
+name t = the temperature
+signed
+set at = ( at|by|in|during|until (the) {W:phrase} )
+set it = [ it / a|the temperature|thermometer ]
+set is = is|was|shows|showed|reads
+set when = ( at|in|by (the) noon|midnight|night|morning|evening|afternoon|dawn|dusk / today|yesterday|now|tomorrow|then|overnight )
+up: @is {x:temp?} colder|cooler|lower => 0 - x
+up: @is {x:temp?} warmer|higher => x
+up: [ falls|drops|sinks / goes down ] by {x:temp?} => 0 - x
+up: [ rises|climbs / goes up ] by {x:temp?} => x
+say <when> <it> @is {x:temp?} <when> => new t; t = x
+say (then) <at> <it> {x:up} => known t; then W; t := t + x
+say (then) <it> {x:up} <at> => known t; then W; t := t + x
+say <when> <it> @is {x:temp?} <when> and {y:temp?} <when> => new t; t = x; t := y
+say <when> <it> @is {x:temp?} => known t; t := x
+ask what|how_warm|how_cold|how_high is|was <it> (now|then|afterwards) => moved t; t
+ask what|how_warm|how_cold|how_high is|was <it> at|in (the) {W:phrase} => moved t; then at W; t
+ask by how_much|how_many (degrees) did <it> rise|climb|go_up => moved t; test t > old(t); t - old(t)
+ask by how_much|how_many (degrees) did <it> fall|drop|sink|go_down => moved t; test t < old(t); old(t) - t
+read At noon it is 8 degrees. By midnight it is 11 degrees colder. What is the temperature at midnight? => -3 degrees
+twin At noon it is 8 degrees. By midnight it is 5 degrees colder. What is the temperature at midnight? => 3 degrees
+read A thermometer shows -4 degrees in the morning and 7 degrees at noon. By how much did it rise? => 11 degrees
+
+scene seats that are free
+about seats places rooms beds tables free taken
+name n = how many there are
+name k = how many are taken
+whole n k
+set people = ( people|passengers|children|persons|guests|cars|visitors )
+set free = free|empty|vacant|left
+set seat = seats|places|spaces|chairs|tables
+set taken = taken|occupied|used|full|booked|reserved|sold
+p: {x:n} => x
+p: {x:part} => x * n
+say {_:thing} has {a:n} @seat => new n; n = a
+say of {a:n} @seat [ {x:n} / {y:part} ] are @taken => new n; n = a; k = or(x, y * a)
+say {x:p} (@seat) (of_them|of_the_seats|of_the_places) are @taken => known n; new k; k = x
+say {x:n} (of_them|of_the_seats|of_the_places) are @free => known n; new k; k = n - x
+say (then) (at_the_next_stop) {x:n} <people> ~leave|get|go (off|out|away) => known k; k := k - x
+say (then) (at_the_next_stop) {x:n} (more) <people> ~arrive|come|get|sit (on|in|down) => known k; k := k + x
+ask how_many (@seat) are (still|now|then) @free (now|then) => known k; n - k as whole
+ask how_many (@seat) are (still|now|then) @taken (now|then) => known k; k as whole
+ask what|which percent|percentage (of ( the @seat / them )) is|are @free => known k; 1 - k / n as percent
+read A bus has 52 seats. 38 seats are taken. 6 people get off. How many seats are free? => 20
+twin A bus has 52 seats. 38 seats are taken. 6 people get on. How many seats are free? => 8
+read A car park has 120 places. Half are taken and 15 cars leave. How many places are free? => 75
+read Of 90 seats 2/3 are taken. 12 people leave. How many seats are free? => 42
+refuse A bus has 52 seats. 38 seats are taken. 16 people get on. How many seats are free? => too many for the bus

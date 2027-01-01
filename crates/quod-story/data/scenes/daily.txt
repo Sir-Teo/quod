@@ -62,6 +62,7 @@ ask how_long is|are|does it enough|last|take until it|they is|are @gone => test 
 ask how_long does it take until it is|it's full => known g; test r > 0; (g - v) / r
 ask how_many|how_much ({K:kind}) (@does) <left> (<who>) <left> (<left>) (now) => role whose A; moved v; v as K
 ask how_many|how_much ({K:kind}) (@does) <left> (<who>) <left> after|in {n:time} => role whose A; new v; test r > 0; assume There is nothing at first, for nothing else is said.; r * n as K
+ask how_much|how_many ({K:kind}) has|have|does|do|will <who> (saved|save|earned|collected|put_aside|spent) after|in {n:time} => role whose A; new v; test r > 0; r * n as K
 ask how_long until|till it|they is|are @gone => test r < 0; v / (0 - r)
 ask <wait> is|are|will|does <who> (be) @gone => role whose A; test r < 0; v / (0 - r)
 ask (after) how_many {U:unit} (until|does|do|is|will|are|later) (<who>) (is|be|last|are) @gone|last|enough => role whose A; test r < 0; test down(v / (0 - r) / u) = v / (0 - r) / u; v / (0 - r) as U

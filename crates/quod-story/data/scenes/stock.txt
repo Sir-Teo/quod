@@ -70,7 +70,7 @@ say each (of_them|one|{P:kind}) (then) <lose> {x:n} ({K:kind}) => role crew P; k
 say they (then) <lose> {x:n} ({K:kind}) each => known c; some K; v := v - c * x
 say each (of_them|one|{P:kind}) (then) <win> {x:n} (more) ({K:kind}) => role crew P; known c; some K; v := v + c * x
 say they (then) <win> {x:n} (more) ({K:kind}) each => known c; some K; v := v + c * x
-set left = ( ( still|now|then ) ( left (over)|there|remaining|altogether|in_all|now|today|in_total|together / in the end|bank ) ( now|then|afterwards ) )
+set left = ( ( still|now|then ) ( left (over) / there|remaining|altogether|in_all|now|today|in_total|together / in the end|bank ) ( now|then|afterwards ) )
 set does = do|does|did|can|will
 ask how_many|how_much|what ( {F:kind} / {U:unit} ) are|is|were|was|remain|remains|stay|stayed|stays <left> <where> => all F; moved v; v as F
 ask how_many|how_much ( {F:kind} / {U:unit} ) are|is|were|was still <where> => all F; moved v; v as F

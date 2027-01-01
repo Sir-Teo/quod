@@ -62,6 +62,7 @@ set all = pupils|students|children|people|members|guests|kids|visitors|players|t
 set ill = [ ill|absent|sick|missing|away / not there ] ( today )
 say <grp> {t:n} (@all) (,) (and) ( has|have|with|there_are ) {b:n} (are) {K:kind} => new n; new a[K]; n = t; a[K] = b; a[^K] = n - b
 say <grp> {t:n} (@all) (,) (and) ( has|have|with|there_are|are ) {p:part} (of_them) (are) {K:kind} => new n; new a[K]; n = t; a[K] = p * n; a[^K] = n - a[K]
+say there are {t:n} @all in {_:thing} => new n; n = t
 say <grp> (has) {t:n} (@all) (in {_:thing}) => new n; n = t
 say (in|of {_:thing}) (,) {p:part} ( of them / of the {_:kind} ) are {K:kind} => new a[K]; a[K] = p * n; a[^K] = n - a[K]
 say {p:part} of the {t:n} @all are {K:kind} => new n; new a[K]; n = t; a[K] = p * t; a[^K] = n - a[K]
@@ -69,6 +70,7 @@ say (there are) {b:n} (of_them) (are) {K:kind} => new a[K]; a[K] = b; a[^K] = n 
 say (there are) {b:n} (of_them) (are) {K:kind} => known a[K]; a[K] = b
 say <grp> {t:n} (@all) (has|with) {m:n} more {K:kind} than {L:kind} => new n; differ K L; n = t; a[^L] = a[L] + m; a[K] + a[L] = n
 say {b:n} (of the) {K:kind} are <ill> => new d; role ill K; d = b
+say there are {m:n} more {K:kind} than {L:kind} => known n; new a; differ K L; a[^L] = a[L] + m; a[K] + a[L] = n
 ask how_many (@all) (are) (there) ( in {_:thing} / in all ) => new d; n as whole
 ask how_many {K:kind} (are) (there) ( in {_:thing} / in all ) => new d; known a[K]; a[K] as K
 ask how_many more {K:kind} than {L:kind} (are) (there) (in {_:thing}) => new d; differ K L; a[K] - a[L] as K
@@ -84,5 +86,6 @@ read Of 30 pupils 40% are boys. 3 boys are ill. How many boys are there today? =
 read There are 26 pupils, half of them girls. 3 girls are ill. How many pupils are there today? => 23
 read A club has 60 members. 24 are women. What percentage are men? => 60 percent
 read A class of 28 has 4 more girls than boys. How many girls are there? => 16
+read There are 33 pupils in a class. There are 5 more girls than boys. How many boys are in the class? => 14
 refuse Of 30 pupils 40% are boys. 3 pupils are ill. How many boys are there today? => who is ill
 refuse A class of 27 has 4 more girls than boys. How many girls are there? => no whole number

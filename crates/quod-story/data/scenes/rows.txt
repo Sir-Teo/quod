@@ -23,6 +23,8 @@ say a|one {K:thing} [stands|is / is|are planted|put|placed|set] every {y:len} <b
 say {A:thing} [of {x:len} / {x:len} long] is|are cut|sawn|sawed|divided into {k:n} (equal|equally_long) pieces|parts => role rope A; new m; l = x; m = k
 say {A:thing} is|are cut|sawn|sawed|divided into {k:n} (equal|equally_long) pieces|parts => role rope A; new m; m = k
 say each|every|one cut|saw_cut (takes|needs) {x:time} => t = x
+say {_:thing} has {a:n} {K:kind} => role post K; new n; n = a
+say (the) {K:kind} are|stand {x:len} apart (from each other) => role post K; known n; new g; g = x; l = (n - 1) * x
 ask how_far apart are they|{K:kind} => role post K; g
 ask how_far is (it from) one {K:thing} from|to the next => role post K; g
 ask how_long is the row|line|fence|ladder|road => l
@@ -34,6 +36,7 @@ ask how_long does it|this|that|he|she take|need (in all|to cut|saw it) => (m - 1
 read There are 10 trees along a 90 m road, one at each end. How far apart are they? => 10 m
 twin There are 11 trees along a 90 m road, one at each end. How far apart are they? => 9 m
 read Ten posts stand in a row, 3 m apart. How long is the row? => 27 m
+read A fence has 11 posts. The posts are 3 m apart. How long is the fence? => 30 m
 read A ladder has 12 rungs 30 cm apart. How far is the first from the last? => 330 cm
 read A road of 100 m gets a tree every 10 m on both sides, ends too. How many trees? => 22
 twin A road of 100 m gets a tree every 10 m, ends too. How many trees? => 11

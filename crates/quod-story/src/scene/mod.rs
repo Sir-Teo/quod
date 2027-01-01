@@ -257,6 +257,11 @@ impl State {
                 let fits = if matches!(a, Act::Some(_)) { kin(k, good) } else { kin(good, k) };
                 if !fits && !(find::person(good) && find::person(k)) { return Err(Off) }
             }
+            Act::Then(at, n) => {
+                let w = env.iter().find_map(|x| match &x.1 { Got::K(k) if x.0 == *n => Some(k.clone()), _ => None }).unwrap_or_default();
+                if *at { if self.roles.get("last time") != Some(&w) { return Err(Off) } } else { self.roles.insert("last time".into(), w); }
+            }
+            Act::Never(n, v) => if let Some((_, Got::K(k))) = env.iter().find(|x| x.0 == *n) { if v.iter().any(|w| k.rsplit(' ').next() == Some(w)) { return Err(Off) } },
             Act::Sex(sex, a) => match env.iter().find(|x| x.0 == *a) { Some((_, Got::K(k))) if find::sex(k) == *sex => {} _ => return Err(Off) },
             Act::Kin(a, b) => { let (a, b) = (State::key("", &Some(a.clone()), env)?, State::key("", &Some(b.clone()), env)?); if !kin(a.trim_matches(['[', ']']), b.trim_matches(['[', ']'])) { return Err(Off) } }
             Act::Differ(a, b) => if State::key("", &Some(a.clone()), env)? == State::key("", &Some(b.clone()), env)? { return Err(Off) },
@@ -301,7 +306,12 @@ impl Told<'_> {
                 if !ask { let (all, mut v) = (env.iter().map(|x| x.0.clone()).collect::<Vec<_>>(), vec![]); x.places(&all, &env, &x.clause.to_string(), &mut v); for (k, t) in v { x.told.insert(k, (t, 0)); } }
                 if x.acts(self.scene, r, &env).is_err() { continue }
                 if ask && self.question(&mut x, r, &env).is_err() { continue }
-                for (_, g) in &env { if let Got::K(k) = g { x.topics.retain(|t| t.key != *k); x.topics.push(f.topic(k)) } }
+                for (_, g) in &env { if let Got::K(k) = g {
+                    // A name keeps what is known of it: "she" is still Kim when the sentence says "she"
+                    let old = x.topics.iter().position(|t| t.key == *k).map(|i| x.topics.remove(i));
+                    let new = f.topic(k);
+                    x.topics.push(old.map_or(new.clone(), |o| Topic { many: o.many || new.many, ..o }))
+                } }
                 let n = x.w.now;
                 let mask = (from..x.w.eqs.len()).fold(0, |m: Used, i| m | 1 << i);
                 if ask { x.w.read.push((n, "what is asked".into())) } else {
@@ -408,6 +418,8 @@ fn all(text: &str, free: &dyn Fn(&Scene) -> bool, mut ends: Option<&mut Vec<Stri
     // "A model at 1:18" speaks of no time of day
     let scale = story.iter().flat_map(|s| &s.toks).any(|t| ["model", "scale", "map", "ratio"].contains(&t.w.as_str()));
     if scale { for t in story.iter_mut().flat_map(|s| &mut s.toks) { if let (Kind::Time(..), Some((a, b))) = (&t.k, t.raw.split_once(':')) { if let (Ok(a), Ok(b)) = (a.parse::<i64>(), b.parse::<i64>()) { t.k = Kind::Ratio(vec![int(a), int(b)]) } } } }
+    // "-4 degrees"
+    for t in story.iter_mut().flat_map(|s| &mut s.toks) { if t.k == Kind::Word { if let Some(n) = t.raw.strip_prefix(['-', '−']).and_then(|n| n.parse::<i64>().ok()) { t.k = Kind::Num(int(-n)) } } }
     // "2:3" as the patterns write it: 2 : 3
     for s in &mut story { s.toks = s.toks.iter().flat_map(|t| match &t.k {
         Kind::Ratio(v) => v.iter().enumerate().flat_map(|(i, r)| {

@@ -19,7 +19,7 @@ pub enum Got {
 pub type Env = Vec<(String, Got)>;
 /// Somebody or something the story spoke of: the name, whether it is a person, "he" or "she", and more than one
 #[derive(Clone, Debug, PartialEq)]
-pub struct Topic { pub key: String, pub person: bool, pub sex: &'static str, pub many: bool }
+pub struct Topic { pub key: String, pub person: bool, pub either: bool, pub sex: &'static str, pub many: bool }
 pub struct Finder<'a> {
     pub t: &'a [Token],
     pub scene: &'a Scene,
@@ -94,7 +94,7 @@ impl Finder<'_> {
                 let mut v = vec![];
                 for k in i..(i + 5).min(self.t.len()) {
                     let t = &self.t[k];
-                    if t.k != Kind::Word || ["and", "but", "then", "not", "of", "more", "than", "less", "each", "percent"].contains(&t.w.as_str()) { break }
+                    if t.k != Kind::Word && !["noon", "midnight"].contains(&t.w.as_str()) || ["and", "but", "then", "not", "of", "more", "than", "less", "each", "percent"].contains(&t.w.as_str()) { break }
                     if !["the", "a", "an", "are", "is", "do", "does", "have", "has"].contains(&t.w.as_str()) { words.push(book().verb(&t.w).first().map(|x| book().senses[x.0].word.clone()).filter(|_| !book().known_noun(&t.w)).or_else(|| book().noun(&t.w).first().map(|n| n.one.clone())).unwrap_or(t.w.clone())) }
                     if !words.is_empty() { v.push((k + 1, Got::K(words.join(" ")))) }
                 }
@@ -189,7 +189,7 @@ impl Finder<'_> {
         if amount && w == "my" && kind != "kind" { return got(i + 1, "i".into()) }
         let named = w == "her" && !amount && !b.noun(self.w(i + 1)).is_empty() && !has(CLOSED, self.w(i + 1));
         if (["he", "she", "it", "they", "him", "her", "them"].contains(&w) || amount && w == "his") && kind != "kind" && !named {
-            let fits = |t: &&Topic| match w { "it" => !t.person && !t.many, "he" | "him" | "his" => t.person && !t.many && t.sex != "she", "she" | "her" => t.person && !t.many && t.sex != "he", _ => t.many };
+            let fits = |t: &&Topic| match w { "it" => (!t.person || t.either) && !t.many, "he" | "him" | "his" => (t.person || t.either) && !t.many && t.sex != "she", "she" | "her" => (t.person || t.either) && !t.many && t.sex != "he", _ => t.many };
             let v: Vec<&Topic> = self.topics.iter().filter(fits).collect();
             return if let [t] = v.as_slice() { got(i + 1, t.key.clone()) } else { vec![] };
         }
@@ -247,7 +247,9 @@ impl Finder<'_> {
         let last = key.rsplit(' ').next().unwrap_or(key);
         let name = b.is(key, "name") || !b.known_noun(last) && self.t.iter().any(|t| t.w == *key && t.cap);
         let person = name || self::person(last) || ["mr", "mrs", "ms", "dr"].iter().any(|t| key.starts_with(&format!("{t} ")));
-        Topic { key: key.into(), person, sex: sex(key), many: self.t.iter().any(|t| b.noun(&t.w).iter().any(|n| n.many && n.one == last)) }
+        // "A caterer" and "a tower": words of no list, and either can be meant
+        let either = !name && !b.known_noun(last) && self::person(last);
+        Topic { key: key.into(), person, either, sex: sex(key), many: self.t.iter().any(|t| b.noun(&t.w).iter().any(|n| n.many && n.one == last)) }
     }
 }
 /// "last" is the last word that counts: a tall painter is a painter
