@@ -140,7 +140,7 @@ pub fn sheet<'a>(s: &'a System, name: &str) -> Option<Sheet<'a>> {
     // The usage of a function that is only in areas is that of their first entry
     let kernel = function.filter(|f| forms.iter().all(|x| matches!(x.does, Does::Known) || x.usage != f.usage()));
     let usage = kernel.map_or("", |f| if f.usage() == NAME { "" } else { f.usage() });
-    let own_line = fields(NAMES).find(|l| l[0] == name && kernel.is_some());
+    let own_line = fields(NAMES).find(|l| l[0] == name);
     let mut calls = vec![];
     // Entries about the names of the kernel are written for people, so they come first
     let (known, others): (Vec<&Form>, Vec<&Form>) = forms.iter().partition(|f| matches!(f.does, Does::Known));

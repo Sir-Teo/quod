@@ -202,6 +202,9 @@ fn shows(svg: &str, what: &str) -> bool {
     let what = what.trim();
     if let Some(c) = what.strip_prefix("colour ") {
         let hue = |r: u8, g: u8, b: u8| match c { "red" => r > 150 && g < 100 && b < 100, "green" => g > 100 && r < 100 && b < 120, "blue" => b > 150 && r < 100 && g < 130, "orange" => r > 200 && (90..190).contains(&g) && b < 90, _ => false };
+        // A drawing names its colours by the variables of the page, web/notebook.css: a curve is red there as well as here
+        const PAGE: [&str; 8] = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+        let svg = PAGE.iter().enumerate().fold(svg.to_string(), |t, (k, c)| t.replace(&format!("var(--series{})", k + 1), c));
         return svg.match_indices('#').any(|(k, _)| {
             let t: String = svg[k + 1..].chars().take_while(char::is_ascii_hexdigit).collect();
             let t = if t.len() == 3 { t.chars().flat_map(|c| [c, c]).collect() } else { t };
