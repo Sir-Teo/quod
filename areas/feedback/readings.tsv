@@ -13,6 +13,7 @@ poles of 1/(s^2+3s+2)	FunctionPoles[1/(s^2 + 3*s + 2), s] ; SystemPoles[LinearSy
 damping ratio of 1/(s^2+2s+25)	PoleDamping[LinearSystem[{"transfer", {{1}}, {{1, 2, 25}}}, {"variable" -> "s"}]]	
 pole zero plot of (s+2)/(s^2+2s+5)	PoleZeroPlot[LinearSystem[{"transfer", {{1, 2}}, {{1, 2, 5}}}, {"variable" -> "s"}]]	
 step response of 1/(s^2+s+1)	StepResponse[LinearSystem[{"transfer", {{1}}, {{1, 1, 1}}}, {"variable" -> "s"}]]	Formula ; Picture
+response of 1/(s+1) to e^(-t)	OutputResponse[LinearSystem[{"transfer", {{1}}, {{1, 1}}}, {"variable" -> "s"}], E^(-t), t]	
 impulse response of 1/(s+2)	ImpulseFormula[LinearSystem[{"transfer", {{1}}, {{1, 2}}}, {"variable" -> "s"}]]	Picture
 plot the step response of 1/(s^2+s+1)	StepPlot[LinearSystem[{"transfer", {{1}}, {{1, 1, 1}}}, {"variable" -> "s"}]]	
 draw the impulse response of 1/(s^2+s+1)	ImpulsePlot[LinearSystem[{"transfer", {{1}}, {{1, 1, 1}}}, {"variable" -> "s"}]]	
@@ -35,3 +36,4 @@ pid for 200 % overshoot for 1/(s^2+3s+2)	PIDForOvershoot[LinearSystem[{"transfer
 ziegler nichols for 1/(s(s+1)(s+5))	ZieglerNichols[LinearSystem[{"transfer", {{1}}, {{1, 6, 5, 0}}}, {"variable" -> "s"}]]	
 ziegler nichols ku 10 tu 2	ZieglerNicholsRule[10, Quantity[2, "s"]]	
 ziegler nichols with critical gain 10 and period 2 s	ZieglerNicholsRule[10, Quantity[2, "s"]]	
+butterworth filter of order 2	ButterworthFilterModel[2, 1]	

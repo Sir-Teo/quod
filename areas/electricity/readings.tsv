@@ -38,6 +38,7 @@ draw 100 ohm and 200 ohm in series	SeriesDrawing[{Quantity[100, "ohm"], Quantity
 draw 100 ohm and 200 ohm in parallel	ParallelDrawing[{Quantity[100, "ohm"], Quantity[200, "ohm"]}]	
 voltage divider 10k 4.7k at 12 v	VoltageDivider[Quantity[12, "V"], Quantity[10, "kohm"], Quantity[47/10, "kohm"]]	
 voltage divider with 1k and 2k from 9 V	VoltageDivider[Quantity[9, "V"], Quantity[1, "kohm"], Quantity[2, "kohm"]]	
+voltage divider 12 V, 10k and 4.7k, output	VoltageDivider[Quantity[12, "V"], Quantity[10, "kohm"], Quantity[47/10, "kohm"]]	
 voltage divider 1k and 1k at 10 v with a load of 1k	LoadedDivider[Quantity[10, "V"], Quantity[1, "kohm"], Quantity[1, "kohm"], Quantity[1, "kohm"]]	
 current divider 3 A into 10 and 20 ohm	CurrentDivider[Quantity[3, "A"], {Quantity[10, "ohm"], Quantity[20, "ohm"]}]	
 wheatstone bridge r1 = 1 kohm r2 = 2 kohm r3 = 500 ohm	BridgeResistor[Quantity[1, "kohm"], Quantity[2, "kohm"], Quantity[500, "ohm"]]	

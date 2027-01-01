@@ -5,4 +5,5 @@ languages of Switzerland	German, French, Italian, and 1 more	one of the four is 
 simplify kg m/s^2	g*k*m/s^2	the units were read as letters, and nothing was claimed
 CharacterCounts["level"]["e"]	{"e" -> 2, "l" -> 2, "v" -> 1}["e"]	the value is not taken out of the association
 WordCounts["a rose is a rose"]["rose"]	{"a" -> 2, "rose" -> 2, "is" -> 1}["rose"]	the value is not taken out of the association
+butterworth filter of order 2	1/(s^2 + Sqrt[2]*s + 1)	true: the same polynomial, written Sqrt[2]*s where the comparison of texts looks for 1.414 or sqrt(2) s
 Query[GroupBy["c"], Total, "v"][{<|"c" -> "r", "v" -> 2|>, <|"c" -> "g", "v" -> 5|>, <|"c" -> "r", "v" -> 6|>}] // Normal	r = 8 ; g = 5	the values and keys are right; the task wants the association itself, and Normal makes the list of its rules
