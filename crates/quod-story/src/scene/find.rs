@@ -166,7 +166,11 @@ impl Finder<'_> {
         }
         if !lax || self.num(i).is_none() { return None }
         let told: Vec<&Unit> = self.units.iter().filter(|u| u.dims == *d).collect();
-        match told.as_slice() { [u] => Some((i + 1, of(&n * &u.size))), [] if *d == dim("money") && self.priced => Some((i + 1, of(n))), _ => None }
+        match told.as_slice() {
+            // "Milk costs 90 cents and bread 2.10": that is no number of cents
+            [u] if *d == dim("money") && u.size < int(1) && !n.is_int() => Some((i + 1, of(n))),
+            [u] if *d == dim("money") && u.size < int(1) && n < int(10) && self.t.windows(2).any(|w| unit_of(&w[1].w, d).is_some() && w[0].num().is_some_and(|m| *m >= int(10))) => None,
+            [u] => Some((i + 1, of(&n * &u.size))), [] if *d == dim("money") && self.priced => Some((i + 1, of(n))), _ => None }
     }
     /// "a third", "two fifths", "3/4", "half", "20 percent"
     fn part(&self, i: usize) -> Option<(usize, Rat)> {

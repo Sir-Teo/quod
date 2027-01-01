@@ -1,0 +1,59 @@
+# So many fit in, and how many of them are needed
+scene how many are needed for all
+settles whether each holds that or all together is open
+about buses bus trips trip boxes box packs pack lift boat bags tables cars crates vans ride rides boxes cans tins cartons minibuses jars crates
+name k = how many go into one
+name n = how many there are
+name t = how many are needed
+set can = can (carry|hold|take|transport)
+set want = want|wants|wait|waits|need|have|must|are
+set to = ( to (go|get|travel|cross|ride|be) (up|down|across|over|there|home|carried|moved) / waiting / for it )
+say a|the|each|every|one|this {B:kind} [can carry|hold|take|transport|seat / carries|holds|takes|seats|has|contains|transports] {x:n} {K:kind} (at once|a time|each time) => new k; role box B; role good K; k = x; test x > 0
+say {B:kind} hold|have|take|carry|contain|seat {x:n} ({K:kind}) (each) => new k; role box B; role good K; k = x
+say {K:kind} [come / are (only) (sold|packed)] (only) in {B:kind} of {x:n} => new k; role box B; role good K; k = x
+say there are {x:n} {K:kind} (waiting) => new n; role good K; n = x
+say {x:n} {K:kind} @want <to> => new n; role good K; n = x
+say {x:n} {K:kind} (are) (to) (be) packed (into|in) (boxes|them) => new n; role good K; n = x
+say [i|we|you|he|she / {_:who}] need|needs|want|wants|must_have {x:n} ({K:kind}) => new n; role good K; n = x; mark buys_too
+say [i|we|you|he|she / {_:who}] has|have {x:n} ({K:kind}) => new n; role good K; n = x
+say {x:n} {K:kind} ~travel|go|drive|ride|sit|sleep|stay|eat in|at {B:kind} of|for|with {m:n} (seats|people|places|beds|{_:kind}) (each) => new n; new k; role box B; role good K; n = x; k = m; mark seats_too
+ask how_many {B:kind} (are|is|does|do|must|will|should) (needed|necessary|there|you|we|i|he|she|they|it|{_:who}) (need|be_needed|take|buy|have_to_buy) ( for|to all|everyone|everybody|them|that|it|carry_them_all ) => role box B; known n; known k; up(n / k) as B
+ask how_many {B:kind} (can be) (are) full|filled => role box B; known n; known k; down(n / k) as B
+ask how_many times (does|must|will) (it|the {B:kind}) (have_to|need_to) (go|run|drive|cross|ride) => role box B; known n; up(n / k) as whole
+ask how_many seats|places|beds (stay|are|remain|will_be|stayed|remained) empty|free|left => marked seats; known n; k * up(n / k) - n as whole
+ask how_many {B:kind} (are needed) for {x:n} {_:kind} with {m:n} seats|places|beds each => new n; new k; role box B; up(x / m) as B
+ask how_many ({K:kind}) (are|is|do) (still) (waiting|wait|left|there) after {m:n} trips|rides|{B:kind} => role good K; role box B; known n; test m * k < n; n - m * k as whole
+ask how_many ({K:kind}) (are|is|go|goes|ride|sit) (in|on|there_in) the last one|trip|ride|bus|boat|lift (if it|the_boat|the_bus|the_lift is (always) full before) => role good K; known n; n - k * (up(n / k) - 1) as whole
+ask how_many ({K:kind}) (are|is) left (over) => role good K; known n; marked buys; k * up(n / k) - n as whole
+ask how_many ({K:kind}) (are|is) left (over) => role good K; known n; without buys; n - k * down(n / k) as whole
+set it = [ it / the {_:kind} ]
+ask how_many trips|rides|times|journeys|goes|turns (are|is|does|do|must) (needed|necessary|there|they|it) (need|make|take) => known n; known k; up(n / k) as whole
+ask how_many packs|boxes|bags (do|must|does) (i|he|she|we|you) (have_to) (buy|need) => known n; known k; up(n / k) as whole
+read A lift can carry 8 people. 30 people want to go up. How many trips are needed? => 4
+twin A lift can carry 8 people. 35 people want to go up. How many trips are needed? => 5
+read Pencils come in packs of 8. I need 50. How many packs? => 7
+read There are 50 eggs. Boxes hold 12. How many boxes are full? => 4
+read 200 people travel in buses of 45 seats. How many seats stay empty? => 25
+read How many buses for 100 people with 30 seats each? => 4
+read A lift takes 6 people. 20 people wait. How many are still waiting after 2 trips? => 8
+read A boat holds 6 people. 20 people want to cross. How many people go on the last trip if the boat is always full before? => 2
+read Buns come in bags of 8. Mia needs 30 buns. How many buns are left over? => 2
+read Buns come in bags of 8. Mia has 30 buns. How many buns are left over? => 6
+refuse A lift can carry 8 people. How many trips are needed? => for how many
+
+scene packs of so many for a price
+about cost costs are
+about for
+name p = the price of one
+name k = how many for that price
+set money = ( euros )
+say {K:kind} cost|are {x:n} for {m:money} => new p; role good K; k = x; p = m / x
+say {K:kind} are sold {x:n} for {m:money} => new p; role good K; k = x; p = m / x
+say {x:n} {K:kind} cost {m:money} (together|in_all) => new p; role good K; k = x; p = m / x
+ask how_many ({K:kind}) (can|do|does) (i|we|you|he|she|one) (buy|get) (for|with) {m:money} => role good K; test down(m / (p * k)) = m / (p * k); m / p as whole
+ask what|how_much do|does {x:n} ({K:kind}) cost => role good K; test down(x / k) = x / k; x * p
+ask how_much do i|we|you pay for {x:n} ({K:kind}) => role good K; test down(x / k) = x / k; x * p
+read Oranges cost 3 for 2 euros. How many do I get for 10 euros? => 15
+twin Oranges cost 3 for 2 euros. How many do I get for 12 euros? => 18
+read Pencils cost 5 for 2 euros. What do 20 pencils cost? => 8 euros
+refuse Oranges cost 3 for 2 euros. How many do I get for 9 euros? => half a pack

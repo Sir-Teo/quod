@@ -12,18 +12,18 @@ set off = tax|taxes|insurance|rent|pension|contributions|fees|food
 set get = [ earn|earns|get|gets|make|makes / am|is|are paid ]
 set keep = [ keep|have|get / take home / (is|are) left|over ]
 set tog = ( in all / altogether / in total )
-say <who> <get> {m:money} {T:each} => role who A; new r; r = m / T; u = T
-say <who> (works|work) {n:time} at|for {m:money} {T:each} => role who A; new r; new h; r = m / T; u = T; h = n
-say <who> <get> {m:money} {T:each} and {x:money} bonus => role who A; new r; r = m / T; u = T; b = x
-say <who> <get> {m:money} {T:each} (and) ~work {n:time} {P:each} => role who A; new r; r = m / T * n / P; u = P
-say <who> <get> {m:money} {T:each} (and|,) (but) pays|pay {p:part} @off => role who A; new r; r = m / T; u = T; o = p
-say <who> <get> {m:money} {T:each} and saves|save {p:part} (of it) => role who A; new r; r = m / T; u = T; s = p
-say <who> <get> {m:money} => role who A; new r; new w; w = m
-say the salary|pay|wage is {m:money} {T:each} => new r; r = m / T; u = T
-say (there is) (a) bonus|tip of {x:money} => known r; b = x
+say <who> <get> {m:money?} {T:each} => role who A; new r; r = m / T; u = T
+say <who> (works|work) {n:time} at|for {m:money?} {T:each} => role who A; new r; new h; r = m / T; u = T; h = n
+say <who> <get> {m:money?} {T:each} and {x:money?} bonus => role who A; new r; r = m / T; u = T; b = x
+say <who> <get> {m:money?} {T:each} (and) ~work {n:time} {P:each} => role who A; new r; r = m / T * n / P; u = P
+say <who> <get> {m:money?} {T:each} (and|,) (but) pays|pay {p:part} @off => role who A; new r; r = m / T; u = T; o = p
+say <who> <get> {m:money?} {T:each} and saves|save {p:part} (of it) => role who A; new r; r = m / T; u = T; s = p
+say <who> <get> {m:money?} => role who A; new r; new w; w = m
+say the salary|pay|wage is {m:money?} {T:each} => new r; r = m / T; u = T
+say (there is) (a) bonus|tip of {x:money?} => known r; b = x
 say <who> ~work {n:time} => role who A; known r; new h; h = n
 say <who> ~work {n:time} {P:each} => role who A; known r; r := r * n / P; u := P
-say <who> saves|save {p:part} of his|her|my|the|their salary|income|pay|wage of {m:money} (a month|year|week) => role who A; new w; w = m; s = p
+say <who> saves|save {p:part} of his|her|my|the|their salary|income|pay|wage of {m:money?} (a month|year|week) => role who A; new w; w = m; s = p
 say <who> saves|save {p:part} (of it|that) => role who A; s = p
 say (the) @off is|are|takes|costs {p:part} (and (the) @off (is|are) {q:part}) => o := or(o, 0) + p + or(q, 0)
 say {p:part} @off => o := or(o, 0) + p
@@ -62,20 +62,20 @@ set does = does|do|did|will|is|must
 set who = [ i|we|you|he|she|they / {_:who} ]
 set for = [ for each|every|a|an|one / for|per|each|every / a|an ]
 set more = ( further|other|more|additional|extra )
-say {_:thing} @is {a:money} ( a month / as a basic fee ) plus|and {b:money} <for> {K:kind} => role good K; new f; f = a; p = b
-say {_:thing} @is {a:money} (a month) plus|and {b:money} {T:each} => new f; f = a; p = b / T
-say {_:thing} @is {a:money} (a month) => new f; f = a
-say <who> pay|pays {a:money} a month and {b:money} <for> {K:kind} => role good K; new f; f = a; p = b
-say {_:thing} @is {a:money} (,) (and) each|every {K:kind} (@is) {b:money} (more|extra) => role good K; new f; f = a; new p; p = b
-say (and) each|every {K:kind} (@is) {b:money} (more|extra) => role good K; known f; new p; p = b
-say [ a|an|one / the first ] {u:unit} (of {_:kind}) @is {a:money} (,) (and) each|every further|other|more|additional|extra {v:unit} (@is) {b:money} => new f; test u = v; f = a - b; p = b / u; c = u
-say {_:thing} @is {a:money} for the first {u:unit} (,) (and) {b:money} <for> further|other|more|additional|extra ({v:unit}) => new f; test or(v, u) = u; f = a - b; p = b / u; c = u
+say {_:thing} @is {a:money?} ( a month / as a basic fee ) plus|and {b:money?} <for> {K:kind} => role good K; new f; f = a; p = b
+say {_:thing} @is {a:money?} (a month) plus|and {b:money?} {T:each} => new f; f = a; p = b / T
+say {_:thing} @is {a:money?} (a month) => new f; f = a
+say <who> pay|pays {a:money?} a month and {b:money?} <for> {K:kind} => role good K; new f; f = a; p = b
+say {_:thing} @is {a:money?} (,) (and) each|every {K:kind} (@is) {b:money?} (more|extra) => role good K; new f; f = a; new p; p = b
+say (and) each|every {K:kind} (@is) {b:money?} (more|extra) => role good K; known f; new p; p = b
+say [ a|an|one / the first ] {u:unit} (of {_:kind}) @is {a:money?} (,) (and) each|every further|other|more|additional|extra {v:unit} (@is) {b:money?} => new f; test u = v; f = a - b; p = b / u; c = u
+say {_:thing} @is {a:money?} for the first {u:unit} (,) (and) {b:money?} <for> further|other|more|additional|extra ({v:unit}) => new f; test or(v, u) = u; f = a - b; p = b / u; c = u
 say <who> ~talk|drive|ride|go|stay|park|call (for) {x:len} => new n; n = x
 say <who> ~talk|drive|ride|go|stay|park|call (for) {x:time} => new n; n = x
 say <who> ~see|buy|take|order|watch|visit|use|send {x:n} {K:kind} => role good K; new n; n = x
-say <who> pay|pays {m:money} => known p; new n; new t; t = m
-say the|my|his|her|our bill is|was|comes_to {m:money} => known p; new n; new t; t = m
-say a month costs {m:money} => known p; new n; new t; t = m
+say <who> pay|pays {m:money?} => known p; new n; new t; t = m
+say the|my|his|her|our bill is|was|comes_to {m:money?} => known p; new n; new t; t = m
+say a month costs {m:money?} => known p; new n; new t; t = m
 ask what|how_much (@does) ({_:thing} of|for) {x:len} ( cost ) => new n; new t; f + p * x
 ask what|how_much (@does) ({_:thing} of|for) {x:time} ( cost ) => new n; new t; test down(x / or(c, minute)) = x / or(c, minute); f + p * x
 ask what|how_much (@does) {_:thing} with {x:n} {K:kind} cost => role good K; new n; new t; f + p * x

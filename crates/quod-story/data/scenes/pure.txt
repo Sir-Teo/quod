@@ -70,8 +70,8 @@ refuse The sum of three consecutive even numbers is 75. What is the largest? => 
 
 scene the digits of a number
 about digit digits two-digit
-name a = the first digit
-name b = the second digit
+name a = the first digit : n
+name b = the second digit : n
 whole a b
 set num = the|this|a number
 set swap = [ (the|its|both) digits are swapped|reversed|exchanged|interchanged / you|we|i swap|reverse|exchange (the|its) digits ]

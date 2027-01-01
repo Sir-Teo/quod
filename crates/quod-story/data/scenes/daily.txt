@@ -162,3 +162,25 @@ say {A:thing} doubles (its {_:kind}) {T:each} and is|are full after {n:n} days =
 ask when|on_what_day|on_which_day was|is|did|does it|{A:thing} (cover|fill) (the) half ( full / covered / the {_:thing} ) => role who A; f - 1
 read A lily pad doubles each day and covers the lake on day 48. When was it half covered? => 47
 read A lake doubles its lilies every day and is full after 48 days. When was it half full? => 47
+
+scene the same every day
+about day days hour hours minute minutes week weeks month months daily year
+name v = what there is at first
+name r = what goes in that time
+name d = what it costs or gives for one
+set who = [ he|she|i|we|it|they / {_:thing} ]
+set hold = has|have|had|holds|contains|weighs|starts_with|saved
+set off = uses|use|needs|eats|loses|lose|spends|spend|prints|print|drinks|sells|burns
+q: {x:mass} (of {_:kind}) => x
+q: {x:vol} => x
+q: {x:money} => x
+q: {x:n} ({K:kind}) => role stuff K; x
+say <who> (has) @hold {x:q} (already) => new v; v = x
+say a|the pack|bag|box|sack|stock|tank|bottle of {x:q} (costs {m:money}) => new v; v = x; cost = m; mark cost_too
+say <who> @off {x:q} (of {_:kind}) {T:each} => new r; r = x / T; u = T
+name u = the time it takes
+name cost = what it all costs
+ask how_long does|will the pack|bag|box|sack|stock|bottle last => known v; known r; v / r
+ask how_many {U:unit} does|will a|the {_:thing} (of {x:q}) last => or(x, v) / r as U
+read A pack of 500 sheets costs 4 euros. I print 40 sheets a day. How long does the pack last? => 12.5 days
+read Anna has 100 kg of flour. She uses 15 kg a day. How long will the stock last? => 6 2/3 days

@@ -265,7 +265,7 @@ impl State {
                 let w = env.iter().find_map(|x| match &x.1 { Got::K(k) if x.0 == *n => Some(k.clone()), _ => None }).unwrap_or_default();
                 if *at { if self.roles.get("last time") != Some(&w) { return Err(Off) } } else { self.roles.insert("last time".into(), w); }
             }
-            Act::Never(n, v) => if let Some((_, Got::K(k))) = env.iter().find(|x| x.0 == *n) { if v.iter().any(|w| k.rsplit(' ').next() == Some(w)) { return Err(Off) } },
+            Act::Never(n, v) => if let Some((_, Got::K(k))) = env.iter().find(|x| x.0 == *n) { if k.split(' ').any(|x| v.iter().any(|w| w == x)) { return Err(Off) } },
             Act::Only(n, v) => if let Some((_, Got::K(k))) = env.iter().find(|x| x.0 == *n) { if !v.contains(k) { return Err(Off) } },
             Act::Sex(sex, a) => match env.iter().find(|x| x.0 == *a) { Some((_, Got::K(k))) if find::sex(k) == *sex => {} _ => return Err(Off) },
             Act::Kin(a, b) => { let (a, b) = (State::key("", &Some(a.clone()), env)?, State::key("", &Some(b.clone()), env)?); if !kin(a.trim_matches(['[', ']']), b.trim_matches(['[', ']'])) { return Err(Off) } }

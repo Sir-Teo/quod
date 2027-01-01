@@ -1,0 +1,98 @@
+# One percentage after the other, profit and loss, instalments
+scene worth less and less
+about loses lose loss gains rises falls bounces value worth rose fell drops discount off less cheaper voucher tax plus adds up reduced raised
+name v = what it is now
+name u = what it was at first
+set yr = ( in|during (the|its) first|second|third|next|following|last (year|month|week) / in|during|on (the) monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december|spring|summer|autumn|winter / this|last|next year )
+set it = ( it|this / the price|value|salary|rent / he|she|i|we|they )
+set down = loses|lose|lost|falls|fell|drops|dropped|sinks|decreases|shrinks|fall|drop ( by )
+set up = gains|gained|rises|rose|grows|grew|increases|increased|climbs|climbed|rise|grow ( by )
+set val = ( of (its|the) value|price|worth|weight )
+set then = ( then|later|afterwards|next|finally|after_that )
+say {A:thing} (costs|cost|is|was|weighs|weighed) (worth) {m:money?} => role it A; new v; v = m; u = m
+say {A:thing} (weighs|weighed) {m:mass?} => role it A; new v; v = m; u = m
+say a|the|her|his|my {A:thing} of {m:money?} <up> {p:part} <val> <yr> => role it A; new v; u = m; v = m; v := m * (1 + p)
+say a|the|her|his|my {A:thing} of {m:money?} <down> {p:part} <val> <yr> => role it A; new v; u = m; v = m; v := m * (1 - p)
+say <then> <it> <then> <down> {p:part} <val> <yr> => known v; v := v * (1 - p); mark fell_too
+say <then> <it> <then> <up> {p:part} <val> <yr> => known v; v := v * (1 + p); mark rose_too
+say <then> <it> <then> <down> {x:money?} => known v; v := v - x
+say <then> <it> <then> <up> {x:money?} => known v; v := v + x
+say <then> <it> <then> <down> {x:mass?} => known v; v := v - x
+say <then> <it> <then> <up> {x:mass?} => known v; v := v + x
+say (and) <then> {p:part} <val> <yr> => marked fell; without rose; known v; v := v * (1 - p)
+say (and) <then> {p:part} <val> <yr> => marked rose; without fell; known v; v := v * (1 + p)
+say with a|the|my (voucher|card|coupon) [i|we|you|he|she / {_:who}] pay|pays|gets|get {p:part} less|off => known v; v := v * (1 - p)
+say (and) <then> {x:money} less|off => known v; v := v - x
+say (and) <then> {p:part} less|off => known v; v := v * (1 - p)
+say {A:thing} costs {m:money} plus {p:part} tax|vat (and|,) minus {x:money} (voucher|discount) => role it A; new v; u = m; v = m; v := m * (1 + p) - x
+say {A:thing} costs {m:money} plus {p:part} tax|vat => role it A; new v; u = m; v = m; v := m * (1 + p)
+say minus {x:money} (voucher|discount|off) => known v; v := v - x
+say a|the shop adds {p:part} to (the|a) cost (price) of {m:money?} => new v; u = m; v = m; v := m * (1 + p)
+say <then> (it|the_shop|he|she) gives|takes {p:part} (off|discount) => known v; v := v * (1 - p)
+ask what|how_much is|was it|this|she|he|{A:thing} (now|then) (worth) (now|then|at_the_end|in_the_end|after_that) => role it A; moved v; v
+ask what|how_much does|do|must|will he|she|i|we|it|{A:thing} (have_to) pay|cost|weigh (now|then|in_the_end) => role it A; moved v; v
+ask what|how_much is the (new) price|value|salary|rent (now|then) => moved v; v
+ask what|how_much is the profit|gain => moved v; test v > u; v - u
+ask what|how_much is the loss => moved v; test v < u; u - v
+read A car costs 20000 euros and loses 20% in the first year and 15% in the second year. What is it worth? => 13,600 euros
+twin A car costs 20000 euros and loses 10% in the first year and 15% in the second year. What is it worth? => 15,300 euros
+read A bike costs 400 euros. It loses 20% of its value in the first year and 10% in the second. What is it worth? => 288 euros
+read Tom weighs 80 kg, loses 5 kg and gains 2 kg. What does he weigh? => 77 kg
+read A pullover costs 45 euros. With a voucher Tina pays 10% less and then 5 euros less. What does she pay? => 35.50 euros
+read A sofa costs 500 euros plus 20% tax minus 50 euros voucher. What do I pay? => 550 euros
+refuse A car costs 20000 euros and loses 20% in the first year and some in the second year. What is it worth? => how much in the second
+
+scene bought and sold again
+about profit loss sells sell sold gain earns
+name a = what was paid for it
+name b = what it is sold for
+set sell = sells|sell|sold
+say a|the|{_:who} (shop) ~buy a|an|the {K:thing} for {m:money?} => new a; role it K; a = m
+say (and) (he|she|it|i) @sell it (again) for {p:part} less|cheaper => known a; b = a * (1 - p)
+say (and) (he|she|it|i) @sell it (again) for {p:part} more|dearer => known a; b = a * (1 + p)
+say (and) (he|she|it|i) @sell it (again) with|at a loss of {p:part} => known a; b = a * (1 - p)
+say (and) (he|she|it|i) @sell it (again) with|at a profit|gain of {p:part} => known a; b = a * (1 + p)
+say (and) (he|she|it|i) @sell it (again) for {m:money?} => known a; b = m
+say a|the|{_:who} (shop) earns|makes {p:part} on a|an|the {K:thing} bought for {m:money?} => new a; role it K; a = m; b = m * (1 + p)
+ask for how_much|what does|did|do he|she|it|i (the_shop) sell it => known a; b
+ask what does|did|do he|she|it|i sell it for => known a; b
+ask what|how_much is|was the profit|gain => test b > a; b - a
+ask what|how_much is|was the|his|her loss => test b < a; a - b
+ask how_much does|did he|she|it lose => test b < a; a - b
+ask how_much does|did he|she|it earn|gain|make => test b > a; b - a
+read A shop buys a lamp for 40 euros and sells it for 25% less. What is the loss? => 10 euros
+twin A shop buys a lamp for 40 euros and sells it for 25% more. What is the profit? => 10 euros
+read Toni buys a bike for 350 euros and sells it with a loss of 20%. For how much does he sell it? => 280 euros
+read A shop earns 20% on a coat bought for 50 euros. What does it sell it for? => 60 euros
+refuse A shop buys a lamp for 40 euros and sells it for 25% more. What is the loss? => there is none
+
+scene paid in instalments
+about instalments installments months monthly interest loan
+name s = the price
+name n = how many payments there are
+name t = all that is paid
+say {_:thing} costs|of {m:money} in {k:n} (monthly) instalments|installments|payments with {p:part} extra|interest|on_top|more => s = m; n = k; t = m * (1 + p)
+say a loan of {m:money} is paid back in {k:n} (monthly) instalments|installments|payments|months with {p:part} extra|interest|on_top|more => s = m; n = k; t = m * (1 + p)
+say a loan of {m:money} costs {p:part} (interest) a|per year => s = m; r = m * p
+name r = the interest for a year
+ask how_much is each (one|instalment|installment|payment) => new r; t / n
+ask how_much (is it|do i|we|you pay|is paid) a|per|each|every month => new r; t / n
+ask how_much interest (is|must|do) (it|that|i|we) (pay|paid) (for|in|after) {k:n} months => r * k / 12
+ask how_much interest (is|must|do) (it|that|i|we) (pay|paid) (for|in|after) a|one year => r
+read A TV costs 480 euros in 12 instalments with 5% extra. How much is each? => 42 euros
+twin A TV costs 480 euros in 12 instalments with 10% extra. How much is each? => 44 euros
+read A loan of 1000 euros is paid back in 10 months with 5% on top. How much a month? => 105 euros
+read A loan of 1000 euros costs 5% a year. How much interest in 3 months? => 12.50 euros
+
+scene up one time and down the other
+about goes went rose fell from
+loose a
+name a = the first
+name b = the second
+name c = the third
+set what = [ a|the price|value|share|rent|fare|number|cost / {_:thing} ]
+say <what> goes|went|rises|fell|falls|rose from {x:money?} to {y:money?} and then (back|up|down) to {z:money?} => a = x; b = y; c = z
+say <what> goes|went from {x:n} to {y:n} (and) (then|back) to {z:n} => a = x; b = y; c = z
+ask by how_many|what percent|percentage did it rise|change|grow|go_up (the) second time => aside; test c > b; c / b - 1 as percent
+ask by how_many|what percent|percentage did it fall|change|drop|go_down (the) second time => aside; test c < b; 1 - c / b as percent
+read A price goes from 80 to 60 and then back to 90 euros. By how many percent did it rise the second time? => 50 percent

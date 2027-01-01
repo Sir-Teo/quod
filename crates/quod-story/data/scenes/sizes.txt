@@ -65,7 +65,7 @@ ask how_far away is|are {A:thing} (now) (in a straight line) => role who A; root
 ask how_far is|are {A:thing} (now) (away) from where he|she|they|it started => role who A; root(a * a + b * b)
 read A man walks 3 km north and 4 km east. How far is he from the start? => 5 km
 twin A man walks 6 km north and 8 km east. How far is he from the start? => 10 km
-refuse A man walks 3 km north and 4 km south. How far is he from the start? => 1 km, no corner
+read A man walks 3 km north and 4 km south. How far is he from the start? => 1 kilometre
 
 scene how they compare
 about taller shorter heavier lighter older younger warmer colder less more larger smaller higher longer fewer

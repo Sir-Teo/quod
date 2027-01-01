@@ -115,3 +115,25 @@ ask how_many|what ({K:kind}) (@does) (it|they|he|she) (was|were|sell|make|have) 
 read A shop sold 120 tickets, 25% more than yesterday. How many yesterday? => 96
 twin A shop sold 120 tickets, 20% more than yesterday. How many yesterday? => 100
 read 120 is 25% more than yesterday. What was yesterday? => 96
+
+scene the rest of the day or the year
+about day hours month year january february march april may june july august september october november december week
+name n = how much there is in all
+name v = what is left of it
+set mon31 = january|march|may|july|august|october|december
+set mon30 = april|june|september|november
+set do = sleep|sleeps|work|works|play|plays|rest|rests|rained|snowed|trains|train
+say (of 24 hours|the_day) (,) [he|she|it|i|we / {_:thing}] @do {x:n} (hours) => v = 24 - x; mark hour
+say (and) (he|she|it|i|we) @do {x:n} (hours) => marked hour; known v; v := v - x
+say {_:thing} @do {p:part} of the|a day => v = 24 * (1 - p); mark hour
+say in @mon31 it rained|snowed on {x:n} days => v = 31 - x; mark day_s
+say in @mon30 it rained|snowed on {x:n} days => v = 30 - x; mark day_s
+ask how_many hours are left => marked hour; v as hour
+ask how_many hours (a|per day) is|am (it|he|she|i) awake => marked hour; v as hour
+ask how_many hours is|are it|he|she|they awake (a|per|each|every day) => marked hour; v as hour
+ask on how_many days did it not rain|snow => marked day_s; v as whole
+read A cat sleeps two thirds of the day. How many hours is it awake? => 8 hours
+twin A cat sleeps three quarters of the day. How many hours is it awake? => 6 hours
+read Of 24 hours I sleep 8 and work 7. How many hours are left? => 9 hours
+read In January it rained on 12 days. On how many days did it not rain? => 19
+twin In June it rained on 12 days. On how many days did it not rain? => 18

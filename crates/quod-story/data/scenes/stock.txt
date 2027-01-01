@@ -1,5 +1,5 @@
 scene some go and some come
-about has have had there are is was were starts start contains holds of from
+about has have had there are is was were starts start contains holds of from sells sold
 unread
 settles  for one 
 name v = how many there are
@@ -77,6 +77,16 @@ say each (of_them|one|{P:kind}) (then) <win> {x:n} (more) ({K:kind}) => role cre
 say they (then) <win> {x:n} (more) ({K:kind}) each => known c; some K; v := v + c * x
 set left = ( ( still|now|then ) ( left (over) / there|remaining|altogether|in_all|now|today|in_total|together / in the end|bank ) ( now|then|afterwards ) )
 set does = do|does|did|can|will
+say <when> {A:thing} ~cut|lay|let {p:part} (of (the|its) {_:kind}) (off|go) => known v; by A; w := or(w, 0 * v) + p * v; v := v - p * v
+say <when> {A:thing} (also) <lose> as many (again) <to> <when> => known w; by A; test w = old(w); v := v - w; w := 2 * w
+say <when> (then|also) <lose> as many (again) <to> <when> => known w; by last; test w = old(w); v := v - w; w := 2 * w
+say {A:thing} @own {n:n} {B:kind} of|with {m:n} {K:kind} (each) and {l:n} single|loose|extra|more (ones|{_:kind}) => new v; role box B; role holder A; self A; role good K; v = n * m; v := v + l
+say {A:thing} ~take|eat|remove|sell {x:n} ({K:kind}) out_of|from each ({B:kind}) => role box B; known b; known s; some K; by A; test x <= s; v := (s - x) * b
+say {A:thing} (also) ~sell|eat|give|use all but|except {x:n} (of them) => known v; by A; w := or(w, 0 * x) + v - x; v := x; mark went_too
+say <when> (then|also) ~give as many (again) to {_:thing} => known w; by last; test w = old(w); v := v - w; w := 2 * w
+say {A:thing} of|with {a:n} {K:kind} ~cut|sack|dismiss {p:part} (of them) => new v; role holder A; self A; role good K; v = a; w = p * a; v := v - p * v
+say {A:thing} of|with {a:n} {K:kind} ~lay|let {p:part} (of them) off|go => new v; role holder A; self A; role good K; v = a; w = p * a; v := v - p * v
+say {A:thing} of|with {a:n} {K:kind} ~let go {p:part} (of them) => new v; role holder A; self A; role good K; v = a; w = p * a; v := v - p * v
 ask how_many|how_much|what ( {F:kind} / {U:unit} ) are|is|were|was|remain|remains|stay|stayed|stays <left> <where> => all F; moved v; v as F
 ask how_many|how_much ( {F:kind} / {U:unit} ) are|is|were|was still <where> => all F; moved v; v as F
 ask how_many|how_much ( {F:kind} / {U:unit} ) @does {A:thing} (still) have|has|keep|own|hold|contain|carry <left> <where> => all F; without went; self A; moved v; v as F
@@ -86,8 +96,18 @@ ask how_many|how_much ( {F:kind} / {U:unit} ) reach|reached|finish|survive|pass 
 ask how_many ( {F:kind} / {U:unit} ) @does {A:thing} have once|when they arrive|come|are_delivered => all F; without went; self A; marked ordered; v as F
 ask how_many ( {F:kind} / {U:unit} ) are|is in|on each|one|every {B:kind} (now) => all F; role box B; moved v; v / b as F
 ask what|which fraction|part (of {_:thing}) is|are left|there => moved v; v / old(v)
+ask how_many ({F:kind}) are|is (there) (still) in the {B:kind} (now|then|together|altogether|in_all) => all F; role box B; moved v; v as F
+ask how_many|how_much ({F:kind}) did|does|has {A:thing} sell|eat|give|use|lose|sold|eaten|given|used|lost (away) => all F; by A; known w; new z; w as F
+ask how_many ({F:kind}) work|live|are there (now|today|then) => all F; moved v; v as whole
 read Mia has 80 stamps. She sells 25 and buys 10. How many stamps does she have now? => 65
 read A shop has 20 kites. It sells 8 kites and orders 15 more. How many kites does it have once they arrive? => 27
+read Tom has 15 sweets. He eats 3 and gives as many to Ben. How many are left? => 9
+twin Tom has 15 sweets. He eats 4 and gives as many to Ben. How many are left? => 7
+read A baker bakes 40 rolls and sells all but 7. How many did he sell? => 33
+twin A baker bakes 40 rolls and sells all but 9. How many did he sell? => 31
+read Lea has 3 boxes with 8 pencils each and 5 loose ones. How many pencils does she have? => 29
+read Lea has 3 boxes with 8 pencils each. She takes 2 out of each box. How many are in the boxes? => 18
+read A company with 80 workers cuts 15% and then hires 7. How many work there? => 75
 refuse A shop has 20 kites. It sells 8 kites and orders 15 more. How many kites does it have? => whether they came
 read There were 45 guests at the party. 12 left early and 20 more left at midnight. How many guests stayed? => 13
 twin There were 45 guests at the party. 12 left early and 10 more left at midnight. How many guests stayed? => 23

@@ -210,3 +210,35 @@ read Six boxes of chalk have 72 pieces. How many pieces are in 10 boxes? => 120
 twin Six boxes of chalk have 72 pieces. How many pieces are in 11 boxes? => 132
 read 100 jars are packed in boxes of 12. How many jars are in the last box? => 4
 twin 108 jars are packed in boxes of 12. How many jars are in the last box? => 12
+
+scene full and half full
+about full empty weighs without
+name a = what it weighs full
+name b = what it weighs half full or empty
+q: {x:mass} => x
+say a|the full {K:thing} weighs {x:q} => role it K; a = x
+say half full it weighs {y:q} => b = y; mark half
+say a|the half full {K:thing} weighs {y:q} => role it K; b = y; mark half
+say a|the {K:thing} with|full_of {W:kind} weighs {x:q} => role it K; role stuff W; a = x
+say without (the) {W:kind} it weighs {y:q} => role stuff W; b = y; mark bare
+say (the) empty (it) (weighs) {y:q} => b = y; mark bare
+ask how_much does|is the empty {K:thing} (weigh) => role it K; marked half; 2 * b - a
+ask how heavy is the empty {K:thing} => role it K; marked half; 2 * b - a
+ask how heavy is the {W:kind} => role stuff W; marked bare; test a > b; a - b
+ask how_much does the {W:kind} weigh => role stuff W; marked bare; test a > b; a - b
+read A full bottle weighs 900 g. Half full it weighs 500 g. How much does the empty bottle weigh? => 100 g
+read A bucket with water weighs 13 kg. Without water it weighs 1.5 kg. How heavy is the water? => 11.5 kg
+
+scene two who are as fast or not
+about faster slower seconds minutes
+name t = the time of *
+name way = the way
+loose way
+say {A:who} runs|swims|cycles|rides|walks in {x:time} => t[A] = x
+say {A:who} runs|swims|cycles|rides|walks {l:len} in {x:time} => way = l; t[A] = x
+say {B:who} is {y:time} faster (than {A:who}) => known t; differ A B; t[B] = or(t[A], only(t)) - y
+say {B:who} is {y:time} slower (than {A:who}) => known t; differ A B; t[B] = or(t[A], only(t)) + y
+ask how_long does {B:who} need|take (for it) => t[B]
+read Ben runs 100 m in 14 seconds. Al is 2 seconds faster. How long does Al need? => 12 seconds
+twin Ben runs 100 m in 14 seconds. Al is 2 seconds slower. How long does Al need? => 16 seconds
+

@@ -74,14 +74,23 @@ say <who> ~buy|plant|have|own|order|bake|make|see|count|keep|draw|pick {k:of} as
 say <who> has|have {x:n} {X:phrase} {K:kind} and {k:of} as many {Y:phrase} ones => role good K; new a; differ X Y; a[X] = x; a[Y] = k * x
 set does = does|do|did|is|are|has|have|will
 set verb = weigh|cost|have|get|measure|hold|earn|pick|bake|collect|score
+say {A:thing} (@is) just|exactly as @adj => new a[A]; known l; a[A] = l
+say {A:thing} (@is) as @adj as {B:thing} => new a[A]; differ A B; a[A] = a[B]; l := a[B]
+say {A:thing} (@is) as @adj as {B:thing} and {C:thing} together => new a[A]; differ A B; differ A C; differ B C; a[A] = a[B] + a[C]
+say <who> ~sell|eat|lose|give|slaughter|throw (away) {p:part} of the {K:kind} => known a[K]; a[K] := a[K] * (1 - p); mark fewer_too
+say <who> ~sell|eat|lose|give|slaughter|throw (away) {x:n} (of the) {K:kind} => known a[K]; a[K] := a[K] - x; mark fewer_too
+say {A:thing} @is {x:q} (,) (and) {B:thing} (@is) as @adj as {C:thing} and {D:thing} together => new a[A]; new a[B]; differ A B; differ B C; differ B D; differ C D; a[A] = x; a[B] = a[C] + a[D]
 ask how_much|how_many|what|how_long|how_heavy|how_tall|how_high|how_big ({K:kind}) @does {x:bag} (@verb) (now|together|in_all|altogether) => test count(a) > 1; x as K
 ask how_much|how_many|what ({K:kind}) @does {x:bag} and {y:bag} (@verb) (now|together|in_all|altogether) => test count(a) > 1; x + y as K
 ask how_much|how_many|what ({K:kind}) @does both|they (@verb) (together|in_all|altogether) => test count(a) = 2; assume Asked is both together.; sum(a) as K
+ask how_many|how_much (marbles) have|has they|both together|altogether => test count(a) = 2; sum(a)
 ask how_much|how_many|what ({K:kind}) @does they|both|all (of them) (@verb) together|in_all|altogether => sum(a) as K
 ask how_much|how_many ({K:kind}) @more @does {A:thing} (@verb) than {B:thing} => differ A B; test a[A] > a[B]; a[A] - a[B] as K
 ask how_many times as @adj as {B:thing} @does {A:thing} => differ A B; a[A] / a[B]
 ask how_many {K:kind} @does <who> (~buy|plant|have|own|order|bake|make|see|count|keep|draw|pick|@verb) ( in_all|altogether ) => new l; known a[K]; a[K] as K
 ask how_many {K:kind} @does [ he|she|they|i|we|it / the {_:kind} ] (~buy|plant|have|own|order|bake|make|see|count|keep|draw|pick|@verb) ( in_all|altogether ) => role good K; new a[K]; new l; test count(a) > 1; sum(a) as K
+ask how_many {K:kind} are|is (there) left|now => known a[K]; moved a[K]; a[K] as K
+ask how_many|how_much (does|has|have|did|do) {A:thing} (@verb) => test count(a) > 1; known a[A]; a[A]
 read Eva has 15 nuts, a third of what Ben has. How many nuts does Ben have? => 45
 read Every bag weighs 3 kg. A box weighs as much as 4 bags. How much do 2 boxes weigh? => 24 kg
 twin Every bag weighs 3 kg. A box weighs as much as 5 bags. How much do 2 boxes weigh? => 30 kg
@@ -89,4 +98,8 @@ read A school buys 24 tables and 4 times as many chairs. How many chairs does it
 read The shop has 3 red bikes and twice as many green ones. How many bikes does the shop have? => 9
 read A cat weighs 4 kg and a dog 5 kg more. How much do both weigh? => 13 kg
 read Mo has 12 pencils, 5 fewer than Lu. How many do both have? => 29
+read A farmer has 12 cows and twice as many sheep. He sells a third of the sheep. How many sheep are left? => 16
+twin A farmer has 12 cows and twice as many sheep. He sells a quarter of the sheep. How many sheep are left? => 18
+read Tom has 12 marbles. Ben has 3 marbles. Ann has as many as Tom and Ben together. How many marbles does Ann have? => 15
+read Tom has 12 marbles and Ann has just as many. How many have they together? => 24
 refuse A cat weighs 4 kg and a dog weighs 9 kg. How much does a cow weigh? => no cow

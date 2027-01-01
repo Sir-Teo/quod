@@ -36,7 +36,7 @@ say {K:thing} (@is) {k:of} of|as that|this|much => known l; new p[K]; p[K] = k *
 say {K:thing} (@is) {k:of} (as) much|expensive => known l; new p[K]; p[K] = k * l; l := k * l
 say {K:thing} (@is) {k:of} (as) much|expensive as {L:thing} => differ K L; new p[K]; p[K] = k * p[L]; l := k * p[L]
 say {K:thing} (@is) {k:of} the price of {L:thing} => differ K L; new p[K]; p[K] = k * p[L]; l := k * p[L]
-say {K:thing} (@is) {m:money?} (more|dearer / more expensive) (than {L:thing}) => known l; new p[K]; p[K] = or(p[L], l) + m; l := or(p[L], l) + m
+say {K:thing} (@is) {m:money?} [ more|dearer / more expensive ] (than {L:thing}) => known l; new p[K]; p[K] = or(p[L], l) + m; l := or(p[L], l) + m
 say {K:thing} (@is) {m:money?} less|cheaper (than {L:thing}) => known l; new p[K]; p[K] = or(p[L], l) - m; l := or(p[L], l) - m
 say {K:thing} (@is) {q:part} cheaper|less (than {L:thing}) => known l; new p[K]; p[K] = or(p[L], l) * (1 - q); l := or(p[L], l) * (1 - q)
 say {K:thing} (@is) {q:part} dearer|more (expensive) (than {L:thing}) => known l; new p[K]; p[K] = or(p[L], l) * (1 + q); l := or(p[L], l) * (1 + q)
@@ -60,6 +60,8 @@ ask what @does both ( pairs|together / of them ) cost (together) => known p[seco
 ask what|how_much @does it|that cost for {x:bag} => x
 ask what|how_much is the income|takings|revenue => known group; group
 ask how_much (money) @does {_:thing} take|earn|get (in) => known group; group
+ask how_much|what (is it) for {x:bag} => x
+ask what does {x:bag} come to => x
 read Tickets cost 12 euros, children pay half. What do 2 adults and 3 children pay? => 42 euros
 twin Tickets cost 12 euros, children pay 4. What do 2 adults and 3 children pay? => 36 euros
 read The entry is 7 euros, children pay 4. A group of 3 adults and 10 children comes. What do they pay? => 61 euros
@@ -68,6 +70,7 @@ twin A sofa costs 600 euros, a chair a third of that. What do a sofa and 4 chair
 read A pair of shoes costs 80 euros. A second pair is 25% cheaper. What do both pairs cost? => 140 euros
 read A pen costs 2 euros, a book 3 times as much. What do 4 pens and 2 books cost? => 20 euros
 read A theatre sells 200 tickets for adults at 15 euros and 80 for children at 9 euros. What is the income? => 3,720 euros
+read Milk costs 90 cents and bread 2.10 euros. How much for 2 milk and one bread? => 3.90 euros
 refuse Tickets cost 12 euros, children pay half. What do 2 dogs pay? => nothing said of dogs
 refuse A sofa costs 600 euros, a chair a quarter of that. What does a table cost? => no table
 
@@ -152,3 +155,39 @@ read A taxi costs 4 euros and 2 euros per km. I paid 18 euros. How far did I go?
 twin A taxi costs 4 euros plus 2 euros per km. What do 10 km cost? => 24 euros
 read One kilo of cherries costs 6 euros. How many grams do I get for 4.50 euros? => 750
 refuse Apples are 1.50 per kilo. What do 3 litres cost? => kilos and litres
+
+scene every so manieth is free
+about free every
+name p = the price of one
+name k = which one is free
+say (a|one|every) {K:thing} costs|is {m:money?} => role good K; p = m
+say {K:kind} cost|are {m:money?} each => role good K; p = m
+say every|each {t:nth} (one|{K:kind}) is free => role good K; k = t
+ask what|how_much do|does {x:n} ({K:kind}) cost => role good K; known k; (x - down(x / k)) * p
+ask what|how_much do i|we|you pay for {x:n} ({K:kind}) => role good K; known k; (x - down(x / k)) * p
+read Coffee costs 3 euros. Every tenth is free. What do 20 cost? => 54 euros
+twin Coffee costs 3 euros. Every tenth is free. What do 10 cost? => 27 euros
+
+scene with something for each
+about fitting breakfast delivery setup each per
+name p = the price of one
+name q = what comes on top for each
+name n = how many there are
+say a|an|one|the {K:thing} costs|is {x:money?} (,) (and) fitting|delivery|engraving|wrapping|lessons (costs|is) {y:money?} per|for_each|each ({K:kind}) => role good K; p = x; q = y
+say a|the (hotel) room|flat|cabin costs|is {x:money?} a|per night (and|,) (breakfast) (is|costs) {y:money?} (per|a|for_each person|guest) => p = x; q = y
+say (a|the) breakfast is|costs {y:money?} per|a|for_each person|guest => known p; q = y; mark eat
+say a|the (hotel) room|flat|cabin costs|is {x:money?} a|per night => p = x; mark night
+ask what|how_much do|does {n0:n} ({K:kind}) cost with fitting|delivery|engraving|wrapping|them|it => role good K; without night; n0 * (p + q)
+ask what|how_much do|does {m:n} people|guests|persons pay (in_all) for {n0:n} nights with breakfast => marked night; marked eat; n0 * (p + m * q)
+read A tyre costs 70 euros, fitting 10 euros per tyre. What do 4 tyres cost with fitting? => 320 euros
+twin A tyre costs 80 euros, fitting 10 euros per tyre. What do 4 tyres cost with fitting? => 360 euros
+read A hotel room costs 90 euros a night. Breakfast is 12 euros per person. What do 2 people pay for 3 nights with breakfast? => 342 euros
+
+scene a box against single ones
+about single singly separately
+name p = the price of one in the box
+name q = the price of a single one
+say a|the {_:kind} of {x:n} {K:kind} costs {m:money?} => role good K; p = m / x
+say a|one single {K:kind} costs {m:money?} => role good K; q = m
+ask how_much do|does i|we|you|one save (per|for_each|for_every|on_each ({K:kind}) ) with|in|by|buying (the|a) {_:kind} => role good K; test q > p; q - p
+read A box of 12 pencils costs 6 euros. A single pencil costs 0.60 euros. How much do I save per pencil with the box? => 0.10 euros

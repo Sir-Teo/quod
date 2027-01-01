@@ -1,0 +1,45 @@
+# Up and down, to and fro
+scene up and down the stairs
+about floor floors rungs steps stairs ladder lift elevator
+name n = how many there are
+name v = where it is
+signed v
+set go = goes|go|climbs|climb|walks|walk|rides|ride|moves|move|comes|come
+set who = [ he|she|it|i|we|they / {_:thing} ]
+set unit = ( floors|floor|rungs|rung|steps|step|stairs )
+say {_:thing} is|am on (the) floor {x:n} => new v; v = x; mark floor_too
+say {_:thing} is|am on the {x:nth} floor|step|rung => new v; v = x; mark floor_too
+say {_:thing} has {x:n} rungs|steps|stairs|floors => new n; n = x; v = 0; mark ladder_too
+say <who> is|am|stand|stands on the {x:nth} rung|step => known n; v := x
+say (then) (<who>) (then) (@go) up|down_again ( again ) {x:n} <unit> => known v; v := v + x
+say (then) (<who>) (then) (@go) {x:n} <unit> up => known v; v := v + x
+say (then) (<who>) (then) (@go) down {x:n} <unit> => known v; v := v - x; test v >= 0
+say (then) (<who>) (then) (@go) {x:n} <unit> down => known v; v := v - x; test v >= 0
+ask on|at which|what floor|step|rung is|am <who> <now> => moved v; v
+ask where is <who> <now> => marked floor; moved v; v
+ask how_many (rungs|steps|stairs|floors) are|is (there|still) above me|him|her|it => known n; moved v; test v <= n; n - v as whole
+ask how_many more (rungs|steps|stairs) (are there|is it) (to_the_top|until_the_top) => known n; moved v; test v <= n; n - v as whole
+read A lift is on floor 3. It goes up 5 floors, down 2 and up 1. On which floor is it? => 7
+twin A lift is on floor 3. It goes up 5 floors, down 2 and up 4. On which floor is it? => 10
+read A ladder has 15 rungs. I go up 6 rungs, down 2 and up 5. How many rungs are above me? => 6
+refuse A lift goes up 5 floors, down 2 and up 1. On which floor is it? => where it began
+
+scene to and fro
+about north south east west
+name x = how far north
+name y = how far east
+name s = the whole way
+signed x y
+set go = walks|goes|drives|rides|runs|flies|sails|cycles|walk|go|drive|ride|run|moves
+set who = ( then ) ( he|she|it|they|i|we / {_:thing} ) ( then )
+set dir = ( to_the|due )
+say <who> (@go) {l:len} <dir> north => x := or(x, 0 * l) + l; y := or(y, 0 * l); s := or(s, 0 * l) + l
+say <who> (@go) {l:len} <dir> south => x := or(x, 0 * l) - l; y := or(y, 0 * l); s := or(s, 0 * l) + l
+say <who> (@go) {l:len} <dir> east => y := or(y, 0 * l) + l; x := or(x, 0 * l); s := or(s, 0 * l) + l
+say <who> (@go) {l:len} <dir> west => y := or(y, 0 * l) - l; x := or(x, 0 * l); s := or(s, 0 * l) + l
+set from = ( from the start|beginning|starting_point / from where he|she|it started / from home / away / now / then )
+ask how_far is|are|am he|she|it|they|i|{_:thing} <from> <from> => root(x * x + y * y)
+ask how_far does|did|has he|she|it|they|{_:thing} walk|go|drive|ride|run|fly|sail|walked|gone (in_all|altogether|in_total) => s
+read A man walks 3 km north and then 4 km south. How far is he from the start? => 1 km
+twin A man walks 3 km north and then 4 km east. How far is he from the start? => 5 km
+read A ship sails 6 km east, 8 km north and 6 km west. How far is it from the start? => 8 km
