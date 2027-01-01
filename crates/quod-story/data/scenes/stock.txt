@@ -101,6 +101,7 @@ say <when> (then|also) ~take|get|buy|make {k:times} as many (new|more|{_:kind}) 
 say <when> (then|also) ~give {p:part} of the ones|{_:kind} <who> had at first|the_beginning to {_:who} => known v; by last; v := v - p * old(v)
 say <when> (then|also) ~give {p:part} of the ones|{_:kind} <who> had at first|the_beginning (away) => known v; by last; v := v - p * old(v)
 say <when> {x:am} are|were|is|was [ lent|rented|given|taken out ] => known v; w := or(w, 0 * x) + x; v := v - x
+say <when> {x:am} are|were|is|was [moved|taken|brought|sent|sold to (another) {_:thing} / moved|taken|brought|sent away] => known v; w := or(w, 0 * x) + x; v := v - x
 ask how_many|how_much|what ( {F:kind} / {U:unit} ) are|is|were|was|remain|remains|stay|stayed|stays <left> <where> => all F; moved v; v as F
 ask how_many|how_much ( {F:kind} / {U:unit} ) are|is|were|was still <where> => all F; moved v; v as F
 ask how_many|how_much ( {F:kind} / {U:unit} ) @does {A:thing} (still) have|has|keep|own|hold|contain|carry <left> <where> => all F; without went; self A; moved v; v as F
@@ -129,6 +130,8 @@ read A bus with 32 people stops. 7 get off and 11 get on. At the next stop 5 get
 read An aquarium has 25 fish. 4 fish die and 6 are born. How many fish are in the aquarium? => 27
 read A library has 340 books. 85 are lent out and 20 come back. How many books are in the library? => 275 books
 read In a shop there are 70 shirts. On Monday 12 are sold, on Tuesday 9 are sold. How many shirts are left? => 49 shirts
+read The zoo has 18 monkeys. 5 monkeys are moved to another zoo and 3 are born. How many monkeys does the zoo have? => 16 monkeys
+twin The zoo has 18 monkeys. 5 monkeys are moved to another zoo and 4 are born. How many monkeys does the zoo have? => 17 monkeys
 refuse A shop has 20 kites. It sells 8 kites and orders 15 more. How many kites does it have? => whether they came
 read There were 45 guests at the party. 12 left early and 20 more left at midnight. How many guests stayed? => 13
 twin There were 45 guests at the party. 12 left early and 10 more left at midnight. How many guests stayed? => 23

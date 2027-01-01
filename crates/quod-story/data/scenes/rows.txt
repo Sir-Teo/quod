@@ -154,6 +154,7 @@ name s = the area
 name e = the edge
 name f = how many times as long as wide it is
 name g = how much longer than wide it is
+name cost = what it costs
 say {A:thing} [is|of / is|has] ( {x:len} long / {x:len} ) [by|and / ,] {y:len} (wide) => role form A; a = x; b = y; s = x * y
 say {A:thing} {x:len} by {y:len} => role form A; a = x; b = y; s = x * y
 say {A:thing} is {x:len} long and {k:times} as wide => role form A; test k < 1; a = x; b = k * x; s = a * b
@@ -181,6 +182,8 @@ say {A:thing} has an area of {q:area} and is {x:len} wide => role form A; new a;
 say a|the square (has|with) a perimeter of {x:len} => new e; e = x / 4; s = x * x / 16
 say the|a side|edge of|in a|the square is {x:len} (long) => new e; e = x; s = x * x
 say a|the square has|with (a) side|sides|side_length|edge of {x:len} => new e; e = x; s = x * x
+say {A:thing} of {x:len} by {y:len} costs {m:money} per square_metre|m2|m² => role form A; s = x * y; cost = m * in(s, square_metre)
+say {A:thing} (is|measures) {x:len} by {y:len} and costs {m:money} per square_metre|m2|m² => role form A; s = x * y; cost = m * in(s, square_metre)
 ask what is its|the area ( of {A:thing} ) => role form A; new cost; s
 ask how (big|large) is it|{A:thing} => role form A; new cost; new vol; s
 ask what is the price per square_metre|m2|m² => cost / in(s, square_metre)
@@ -198,6 +201,7 @@ ask how_long are the|its sides => role form A; b, a
 ask what is its|the area => known e; s
 ask what is its|the perimeter ( of {A:thing} ) => role form A; known a; 2 * (a + b)
 ask how_big|how_large is its|the area => known e; s
+ask how_much|what does it|{A:thing} cost => role form A; cost
 read A garden is 10 m long and half as wide. What is its area? => 50 m²
 twin A garden is 10 m long and 4 m narrower. What is its area? => 60 m²
 read A square has the same area as a rectangle of 4 by 9 cm. What is its side? => 6 cm
@@ -216,5 +220,7 @@ twin A square has a perimeter of 20 cm. What is its area? => 25 cm²
 read A garden is 20 m by 15 m. How long is a fence around the garden? => 70 metres
 read The side of a square is 7 cm. How big is its area? => 49 cm²
 twin The side of a square is 8 cm. How big is its area? => 64 cm²
+read A carpet of 3 m by 4 m costs 25 euros per square metre. How much does it cost? => 300 euros
+twin A carpet of 3 m by 5 m costs 25 euros per square metre. How much does it cost? => 375 euros
 refuse A square room has an area of 30 m². How long is its wall? => no plain number
 refuse A garden is 5 m longer than wide. How long is the fence around it? => how wide it is

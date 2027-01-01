@@ -167,3 +167,13 @@ say a|the recipe|dish|soup|salad|stew|cake|meal for {n:n} ({P:kind}) needs|takes
 ask how_much|how_many ({S:kind}) is|are|do|does (needed|i|we|you|she|he) (need|take) for {m:n} ({P:kind}) => role crew P; role stuff S; q * m / k as S
 read A recipe for 4 people needs 600 g of potatoes. How much is needed for 7 people? => 1,050 g
 twin A recipe for 4 people needs 600 g of potatoes. How much is needed for 6 people? => 900 g
+
+scene so much flour for one cake
+about recipe cake needs dough
+name q = for one of them
+say a|one|the {_:kind} recipe needs|takes|uses {x:mass} of {S:kind} => role stuff S; q = x; assume The recipe is for one of them.
+say a|one|each|every {_:kind} needs|takes|uses {x:mass} of {S:kind} => role stuff S; q = x
+ask how_much {S:kind} is|are needed for {m:n} {_:kind} => role stuff S; q * m
+ask how_much {S:kind} does|do i|we|you|she|he|one need for {m:n} {_:kind} => role stuff S; q * m
+read A cake recipe needs 250 g of flour. How much flour is needed for 3 cakes? => 750 g
+twin A cake recipe needs 250 g of flour. How much flour is needed for 4 cakes? => 1,000 g

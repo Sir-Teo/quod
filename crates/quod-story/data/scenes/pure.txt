@@ -13,7 +13,7 @@ set each = ( number|numbers )
 say <two> numbers have the|a sum {x:n} and the|a difference {y:n} => a + b = x; a - b = y
 say <two> numbers have the|a sum of {x:n} and a|the difference of {y:n} => a + b = x; a - b = y
 say the sum of two numbers is {x:n} => a + b = x
-say two numbers add up to|sum to {x:n} => a + b = x
+say two numbers [add up to / sum to / make] {x:n} => a + b = x
 say (and) their|the difference (between them) is {y:n} => a - b = y
 say their|the sum is {x:n} => a + b = x
 say one (number|of_them) is {y:n} more|larger|greater|bigger than the other (one|number) => a = b + y
@@ -27,17 +27,20 @@ say a|one number is {y:n} more|larger|greater than another (one|number) => b = a
 say the|a difference between|of two numbers is {y:n} (,) and|but their|the sum is {x:n} => a + b = x; a - b = y
 say the|a sum of two numbers is {x:n} (,) and|but their|the difference is {y:n} => a + b = x; a - b = y
 say the|a difference between|of two numbers is {y:n} => a - b = y
+say one (number|of_them) is {k:n} times the other (one|number) => a = k * b
 ask what|which (are) (the) (two) numbers (are) (they|these) => a, b
 ask what are they|these => a, b
 ask find the|both|these|two numbers => a, b
 ask what|which is the larger|bigger|greater (number|one|of_them) => max(a, b)
 ask what|which is the smaller (number|one|of_them) => min(a, b)
+ask what|which is the bigger|greatest|biggest|largest (number|one|of_them) => max(a, b)
 read Two numbers have the sum 41 and the difference 9. What are they? => 25 and 16
 twin Two numbers have the sum 41 and the difference 7. What are they? => 24 and 17
 read A number is 5 more than twice another. Their sum is 50. What are the numbers? => 15 and 35
 twin A number is 5 less than twice another. Their sum is 40. What are the numbers? => 15 and 25
 read The sum of two numbers is 30. One is twice the other. What is the smaller number? => 10
 read The difference of two numbers is 12 and their sum is 50. What are the numbers? => 31 and 19
+read Two numbers add up to 90. One is 5 times the other. What is the bigger number? => 75
 refuse The sum of two numbers is 30. What are the numbers? => one thing more
 refuse Two numbers have the sum 41 and the difference 9. What is their product? => something else
 

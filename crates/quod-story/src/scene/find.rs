@@ -209,6 +209,8 @@ impl Finder<'_> {
         // "Tom's bike"
         if !det && self.t[i].cap && self.w(i + 1) == "'s" { owner = format!("{} ", self.w(i)); k = i + 2 }
         let mut out = if owner.is_empty() || kind == "kind" { vec![] } else { got(i + 1, w.into()) };
+        // "Farmer Jones"
+        if !det && owner.is_empty() && kind != "kind" && self.t[i].cap && b.is(w, "title") && self.t.get(i + 1).is_some_and(|n| n.k == Kind::Word && n.cap && !b.known_noun(&n.w)) && self.w(i + 2) != "'s" { return got(i + 2, format!("{w} {}", self.w(i + 1))) }
         if !det && owner.is_empty() && self.t[i].cap && (!self.t[i].first || !b.known_noun(w)) && !b.knows(w) | b.is(w, "name") {
             // "Mr Berg"
             let two = ["mr", "mrs", "ms", "dr"].contains(&w);

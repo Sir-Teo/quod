@@ -38,6 +38,9 @@ say (and) of those|these|them {p:part} (@does) {X:phrase} => known n; g[X] = p *
 say (and) {p:part} of those|these|them (@does) {X:phrase} => known n; g[X] = p * or(l, n); l := p * or(l, n)
 say {p:part} {X:phrase} => known n; never X of rest other remain not no more less; g[X] = p * n; l := p * n
 say {_:thing} is|was watched|visited|seen|used|read by {a:n} {K:kind} (,) (and) {p:part} of them (are|were) {X:phrase} => new n; role all K; n = a; g[X] = p * n; l := p * n
+say {p:part} (of) the {a:n} {K:kind} (@does) {X:phrase} and {b:n} (of_them) (@does) {Y:phrase} => new n; role all K; n = a; differ X Y; g[X] = p * n; g[Y] = b
+say (out) of the {a:n} {K:kind} {c:n} (@does) {X:phrase} and {b:n} (of_them) (@does) {Y:phrase} => new n; role all K; n = a; differ X Y; g[X] = c; g[Y] = b
+say (and) the others|rest {X:phrase} => known n; g[X] = n - sum(g)
 ask how_many {K:kind} (are) (there) ( in {_:thing} / in all / altogether ) => role all K; n as K
 ask how_many ({K:kind}) (of_them) (@does) {X:phrase} => role all K; known g[X]; g[X] as whole
 ask how_many ({K:kind}) (of_them) {X:phrase} => role all K; known g[X]; g[X] as whole
@@ -62,6 +65,8 @@ read Half of the 24 pupils bike, a third of the rest walk. How many come otherwi
 read A film was watched by 80 people, 3/4 of them adults. How many adults were there? => 60
 read 60% of the 150 guests drink coffee and a third of these take sugar. How many take sugar? => 30
 twin 60% of the 150 guests drink coffee and half of these take sugar. How many take sugar? => 45
+read A third of the 27 pupils walk to school and 9 take the bus. The others cycle. How many cycle? => 9
+twin A third of the 27 pupils walk to school and 8 take the bus. The others cycle. How many cycle? => 10
 refuse Of 45 cars 1/3 are red. How many are blue? => nothing said of blue ones
 refuse Of 45 cars 1/3 are red and 1/5 are blue. How many are not red and old? => old ones
 

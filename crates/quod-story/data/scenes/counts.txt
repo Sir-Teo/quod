@@ -291,3 +291,185 @@ ask how_far does|did|is he|she|{_:who} (swim|run|walk|cycle|ride|that) (in_all|a
 ask how_many {U:unit} does|did|is he|she|{_:who} (swim|run|walk|cycle|ride|that) (in_all|altogether) => d as U
 read A swimmer swims 40 lengths of 25 m. How far does he swim? => 1,000 metres
 twin A swimmer swims 30 lengths of 25 m. How far does he swim? => 750 metres
+
+scene so many of one, and the other by comparison
+about twice times half more fewer many
+name a = how many * there are : n
+say {_:thing} has|owns|keeps|sells {x:n} {A:kind} and {k:times} as many {B:kind} => differ A B; a[A] = x; a[B] = k * x
+say {_:thing} has|owns|keeps|sells {x:n} {A:kind} and {y:n} more {B:kind} (than {A:kind}) => differ A B; a[A] = x; a[B] = x + y
+say {_:thing} has|owns|keeps|sells {x:n} {A:kind} and {y:n} fewer {B:kind} (than {A:kind}) => differ A B; test x >= y; a[A] = x; a[B] = x - y
+say (on|in) ({_:thing}) there are {x:n} {A:kind} and {k:times} as many {B:kind} => differ A B; a[A] = x; a[B] = k * x
+say (on|in) ({_:thing}) there are {k:times} as many {A:kind} as {B:kind} => differ A B; a[A] = k * a[B]; mark ratio_too
+say {_:thing} has|owns|keeps {k:times} as many {A:kind} as {B:kind} => differ A B; a[A] = k * a[B]; mark ratio_too
+say there are {x:n} {_:kind} in_all|altogether|together => new t; t = x; t = sum(a)
+say together|altogether they are|there_are {x:n} ({_:kind}) => new t; t = x; t = sum(a)
+name t = all together
+ask how_many {B:kind} are|is there => a[B] as B
+ask how_many {B:kind} does {_:thing} have|own|keep => a[B] as B
+ask how_many (animals|things|pieces|birds|flowers|trees|fruits|people|toys|vehicles) does {_:thing} have|own|keep (in_all|altogether|together) => sum(a) as whole
+ask how_many (animals|things|pieces|birds|flowers|trees|fruits|people|toys|vehicles) are|is there (in_all|altogether|together) => sum(a) as whole
+read Farmer Jones has 23 cows and twice as many sheep. How many animals does he have? => 69
+twin Farmer Jones has 24 cows and twice as many sheep. How many animals does he have? => 72
+read On a farm there are 4 times as many hens as ducks. There are 60 birds in all. How many ducks are there? => 12 ducks
+twin On a farm there are 3 times as many hens as ducks. There are 60 birds in all. How many ducks are there? => 15 ducks
+refuse On a farm there are 4 times as many hens as ducks. There are 60 cows. How many ducks are there? => cows are neither
+refuse On a farm there are 4 times as many hens as ducks. How many ducks are there? => one number more
+
+scene what is made from two drinks
+about made mixed juice water milk syrup lemonade punch
+name v = how much there is
+name c = how much one holds
+say {_:thing} is made|mixed from|of|with {x:vol} (of) {_:kind} and {y:vol} (of) {_:kind} => v = x + y
+say {_:who} ~mix {x:vol} (of) {_:kind} with|and {y:vol} (of) {_:kind} => v = x + y
+say {_:who} ~mix {x:vol} (of) {_:kind} (,) {y:vol} (of) {_:kind} and {z:vol} (of) {_:kind} => v = x + y + z
+say one|a|each {B:thing} holds|takes {y:vol} => role cup B; c = y
+ask how_many {y:vol} {B:kind} can (be|i|you|he|she|we) (filled|fill) (from_it|with_it) => down(v / y) as B
+ask how_many {B:kind} of|with|holding {y:vol} (each) can (be|i|you|he|she|we) (filled|fill) (from_it|with_it) => down(v / y) as B
+ask how_many {B:kind} can (be|i|you|he|she|we) (filled|fill) (from_it|with_it) => role cup B; known c; down(v / c) as B
+ask how_much is that|it (altogether|in_all|together) => v
+ask how_many litres is|are that|it|there (altogether|in_all|together) => v / litre
+read A lemonade is made from 2 litres of juice and 3 litres of water. How many 0.5 litre glasses can be filled? => 10 glasses
+twin A lemonade is made from 2 litres of juice and 2 litres of water. How many 0.5 litre glasses can be filled? => 8 glasses
+
+scene some are spoiled
+about burns burnt burned breaks drops spoils good whole
+name n = how many there are
+name g = how many are spoiled
+say {_:who} ~bake|make|have|buy|produce {x:n} {_:kind} of|with {y:n} {K:kind} (each) => role good K; n = x * y
+say {_:who} ~bake|make|have|buy|produce {x:n} {K:kind} => role good K; n = x
+say {_:who} ~burn|break|drop|spoil|ruin|tear {x:n} ( {_:kind} / of_them ) => known n; g = x
+say {x:n} ( {_:kind} / of_them ) are burnt|burned|broken|spoiled|ruined|torn => known n; g = x
+ask how_many good|whole|usable ({K:kind}) are|is|does|do|has (there|left|{_:who}) (have) (left) => role good K; known g; test g <= n; n - g as K
+ask how_many ({K:kind}) are good|whole|usable|all_right => role good K; known g; test g <= n; n - g as K
+read Erik bakes 5 trays of 12 biscuits. He burns 7 biscuits. How many good biscuits are there? => 53 biscuits
+twin Erik bakes 5 trays of 12 biscuits. He burns 8 biscuits. How many good biscuits are there? => 52 biscuits
+
+scene every third one
+about every each third second fourth fifth tenth
+name n = how many there are
+name g = how many are * of them
+set bad = broken|out|faulty|empty|dead|bad|rotten|dark
+set good = work|shine|burn|are_lit|are_good
+say every {k:nth} (one) of (the) {x:n} {K:kind} is @bad => role good K; test down(x / k) = x / k; n = x; g = x / k
+say there are {x:n} {K:kind} => role good K; n = x
+say every {k:nth} (one|{_:kind}) (of_them) is @bad => known n; test down(n / k) = n / k; g = n / k
+ask how_many {K:kind} are @bad => role good K; known g; g as K
+ask how_many {K:kind} (still) @good => role good K; known g; n - g as K
+ask how_many {K:kind} are not @bad => role good K; known g; n - g as K
+read Every third of the 36 lamps is broken. How many lamps work? => 24 lamps
+twin Every fourth of the 36 lamps is broken. How many lamps work? => 27 lamps
+
+scene points for right and for wrong ones
+about points point right correct wrong
+name r = the points for a right one
+name w = what a wrong one brings
+name p = the points
+signed w p
+set right = right|correct
+set ans = ( answer|one|answers|ones|question|questions )
+say (in {_:thing}) (there are|you_get|one_gets) {a:n} points for a|each|every @right <ans> and minus {b:n} (points) for a|each|every wrong <ans> => r = a; w = 0 - b
+say (in {_:thing}) each|every|a @right <ans> gives|brings|is_worth {a:n} points and each|every|a wrong <ans> minus {b:n} (points) => r = a; w = 0 - b
+say (in {_:thing}) each|every|a @right <ans> gives|brings|is_worth {a:n} points and each|every|a wrong <ans> costs {b:n} (points) => r = a; w = 0 - b
+say (in {_:thing}) (there are|you_get|one_gets) {a:n} points for a|each|every @right <ans> and {b:n} (points) are [deducted / taken off|away] for a|each|every wrong <ans> => r = a; w = 0 - b
+say {_:who} has|gives|gets {x:n} @right (<ans>) and {y:n} wrong <ans> => known r; p = x * r + y * w
+ask how_many points does {_:who} have|get|score => p as whole
+ask what is his|her|the score => p as whole
+read In a quiz there are 5 points for a right answer and minus 2 for a wrong one. Ben has 8 right and 4 wrong answers. How many points does he have? => 32
+twin In a quiz there are 5 points for a right answer and minus 2 for a wrong one. Ben has 8 right and 5 wrong answers. How many points does he have? => 30
+
+scene a ball that jumps lower each time
+about bounces bounce ball jumps rebounds
+name h = from where it falls
+name q = the part of it that it reaches again
+say {_:thing} falls|drops|is_dropped from {x:len} => h = x
+say {_:thing} falls|drops|is_dropped from a height of {x:len} => h = x
+say (each_time|every_time) (it|{_:thing}) (bounces|jumps|rebounds) (back|up) to {p:part} (of) (the|its) (height|last_height|previous_height|height_before) (each_time|every_time|again) => q = p; test p < 1
+ask how_high does|will|is it bounce|jump|rebound|rise (up|back) after the {n:nth} time|bounce|impact => h * pow(q, n)
+ask how_high does|will|is it bounce|jump|rebound|rise (up|back) the {n:nth} time => h * pow(q, n)
+read A ball falls from 8 m. It bounces back to half the height each time. How high does it bounce after the third time? => 1 metre
+twin A ball falls from 8 m. It bounces back to half the height each time. How high does it bounce after the second time? => 2 metres
+
+scene to work and back, so many days
+about every back both week days morning day evening
+name l = the way of one day
+name d = on how many days a week
+set go = drives|rides|walks|cycles|jogs|runs|swims|travels|goes
+set do = drive|ride|walk|cycle|jog|run|swim|travel|go
+set each = every|each [day / morning|evening|afternoon]
+set to = ( to (the) work|school|office|station|town )
+say {_:who} @go {x:len} <to> and back <each> => l = 2 * x
+say {_:who} @go {x:len} <to> and back on {n:n} days (a_week|every_week) => l = 2 * x; d = n
+say <each> {_:who} @go {x:len} <to> and back => l = 2 * x
+say {_:who} @go {x:len} <each> => l = x
+say <each> {_:who} @go {x:len} => l = x
+say {_:who} @go {x:len} to (the) work|school|office|station|town => l = x; mark one_way
+ask how_far does|do he|she|{_:who} @do in a|one week => without one_way; new d; assume Every day of the week is meant.; 7 * l
+ask how_far does|do he|she|{_:who} @do in a|one week => without one_way; known d; d * l
+ask how_far does|do he|she|{_:who} @do in {n:n} days => without one_way; new d; n * l
+ask how_many {U:unit} does|do he|she|{_:who} @do in {n:n} days => without one_way; new d; n * l as U
+ask how_many {U:unit} does|do he|she|{_:who} @do in a|one week => without one_way; known d; d * l as U
+read Mr Lang drives 45 km to work and back every day. How far does he drive in 5 days? => 450 km
+twin Mr Lang drives 45 km to work and back every day. How far does he drive in 6 days? => 540 km
+read Kira jogs 2.5 km every morning. How far does she jog in a week? => 17.5 km
+
+scene a fare there and back
+about back both ticket ride fare costs
+name p = one ride
+name n = how many rides
+set to = [ to (the) work|school|office|town / to|into {_:thing} ]
+say (a|one|the) (single) (bus|train|tram) ride|ticket|fare|trip costs|is {m:money} => p = m
+say {_:who} rides|drives|travels|goes|commutes <to> and back on {k:n} days (a_week|every_week) => n = 2 * k
+say {_:who} rides|drives|travels|goes|commutes <to> and back {k:n} times (a_week|every_week) => n = 2 * k
+ask how_much|what does he|she|{_:who} pay|spend (for_that|altogether|in_all|a_week|in_a_week) => n * p
+read The bus ride costs 1.80 euros. Ali rides to work and back on 5 days. How much does he pay? => 18 euros
+twin The bus ride costs 1.90 euros. Ali rides to work and back on 5 days. How much does he pay? => 19 euros
+
+scene a course with so many lessons
+about lessons lesson course hours sessions season
+name m = what it costs in all
+name n = how many there are
+say {_:thing} costs {x:money} for {k:n} {K:kind} => role good K; m = x; n = k
+say {_:thing} of|with {k:n} {K:kind} costs {x:money} => role good K; m = x; n = k
+ask how_much|what does one|a|each|every {K:kind} cost => role good K; m / n
+ask how_much|what is one|a|each {K:kind} => role good K; m / n
+read A swimming course costs 96 euros for 8 lessons. How much does one lesson cost? => 12 euros
+twin A swimming course costs 88 euros for 8 lessons. How much does one lesson cost? => 11 euros
+
+scene pocket money for something
+about pocket money save saves gets week month
+name r = what comes in one minute
+name u = the time for that
+name g = what is wanted
+say {_:who} gets|receives|has {m:money} (pocket) (money) {T:each} => r = m / T; u = T
+ask how_long must|does|do|should he|she|{_:who} (have to) save (up) for {_:thing} of|for|at {x:money} => assume All of it is saved, and there is nothing at first.; up(x / (r * u)) * u
+ask how_many {U:unit} must|does|do|should he|she|{_:who} (have to) save (up) for {_:thing} of|for|at {x:money} => assume All of it is saved, and there is nothing at first.; up(x / (r * u)) * u as U
+read Selma gets 6 euros pocket money a week. How long must she save for a game of 42 euros? => 7 weeks
+twin Selma gets 7 euros pocket money a week. How long must she save for a game of 42 euros? => 6 weeks
+
+scene how many packs make so much
+about packs bags bottles cans boxes make pack bag bottle can box
+name c = how much is in one
+q: {x:mass} => x
+q: {x:vol} => x
+say a|one|each {B:kind} (of {_:kind}) weighs|holds|contains|has {x:q} => role box B; c = x
+ask how_many {B:kind} make|are|give {y:q} => role box B; test down(y / c) = y / c; y / c as B
+ask how_many {B:kind} are needed for {y:q} => role box B; up(y / c) as B
+read A pack of rice weighs 500 g. How many packs make 6 kg? => 12 packs
+twin A pack of rice weighs 500 g. How many packs make 5 kg? => 10 packs
+
+scene so much of it for each parcel
+about needs need each every enough roll
+name l = how much there is
+name k = how much for one
+q: {x:len} => x
+q: {x:mass} => x
+q: {x:vol} => x
+say {_:thing} (of {_:kind}) is {x:len} long => l = x
+say {_:who} has {x:q} of {_:kind} => l = x
+say there are|is {x:q} of {_:kind} => l = x
+say each|every|one|a {B:kind} needs|takes {y:q} (of {_:kind}) => role good B; k = y
+say for each|every|one|a {B:kind} {_:who} needs {y:q} (of {_:kind}) => role good B; k = y
+ask how_many {B:kind} can (be|he|she|i|we|{_:who}) [ taped|wrapped|made|tied|sewn|baked|packed|filled|cooked / tape|wrap|make|tie|sew|bake|pack|fill|cook ] (with_it|from_it) => role good B; down(l / k) as B
+ask for how_many {B:kind} is it|that enough => role good B; down(l / k) as B
+read A roll of tape is 15 m long. Each parcel needs 1.2 m. How many parcels can be taped? => 12 parcels
+twin A roll of tape is 18 m long. Each parcel needs 1.2 m. How many parcels can be taped? => 15 parcels
