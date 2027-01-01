@@ -479,6 +479,111 @@ fn leading(cx: &mut Cx, f: &Expr, x: &Expr, more: bool) -> R<Option<Expr>> {
 }
 /// Limits towards Infinity of harmonic numbers and their like, and of a sign that changes all the time.
 pub fn limit(cx: &mut Cx, f: &Expr, x: &Expr, to: &Expr) -> F {
+    match one_limit(cx, f, x, to)? { Found::Nothing => {} r => return Ok(r) }
+    if let Some(g) = split_logs(cx, f, x, to)? {
+        if let Some(v) = cx.glance(&put("Limit[gg, xx -> aa]", &[("gg", &g), ("xx", x), ("aa", to)]), 200_000_000)?.filter(|v| !has_head(v, "Limit")) { return Ok(Found::Weak(v, Basis::Certified)); }
+    }
+    if to.is(sym::INFINITY) { if let Some(v) = by_growth(cx, f, x)? { return Ok(Found::Weak(v, Basis::Certified)); } }
+    if to.is_int(0) {
+        // As 1/x grows. That it goes to 0 is true for complex powers, from the left, as well
+        let log = Expr::fn1(sym::LOG, x.clone());
+        let g = at(&at(&at(f, &log, &Expr::sym("\u{1}l")), x, &put("1/xx", &[("xx", x)])), &Expr::sym("\u{1}l"), &minus(&int(0), &log));
+        if let Some(g) = found(cx, "PowerExpand[gg]", &[("gg", &g)])? { if let Some(v) = by_growth(cx, &g, x)?.filter(|v| v.is_int(0)) { return Ok(Found::Weak(v, Basis::Certified)); } }
+    }
+    Ok(Found::Nothing)
+}
+/// A limit that is claimed for all letters, such as 0 for a^x/x, is wrong if it is another one for some number in their place.
+/// This can only take a claim away: that none of these numbers speaks against it is no proof.
+pub fn contradicted(cx: &mut Cx, f: &Expr, x: &Expr, to: &Expr, how: Option<&Expr>, v: &Expr) -> R<Option<String>> {
+    let names: Vec<Expr> = letters(f).into_iter().filter(|l| l != x).collect();
+    if names.is_empty() || names.len() > 4 || x.as_sym().is_none() { return Ok(None); }
+    const TRY: [(i64, i64); 6] = [(2, 7), (41, 1), (-9, 7), (1, 50), (13, 9), (-37, 1)];
+    for k in 0..3 {
+        let (mut g, mut want, mut end, mut said) = (f.clone(), v.clone(), to.clone(), vec![]);
+        for (i, n) in names.iter().enumerate() {
+            let fits = (0..TRY.len()).map(|j| TRY[(k + i + j) % TRY.len()]).map(|(p, q)| Expr::frac(p, q)).find(|c| {
+                [sym::GREATER, sym::LESS, sym::UNEQUAL].iter().all(|h| cx.decide(&Expr::fn2(*h, n.clone(), c.clone())) != Some(true)) && cx.decide(&Expr::fn2(sym::EQUAL, n.clone(), c.clone())) != Some(false)
+                    && [sym::GREATER, sym::LESS].iter().all(|h| cx.decide(&Expr::fn2(*h, n.clone(), int(0))) != Some(true) || cx.decide(&Expr::fn2(*h, c.clone(), int(0))) == Some(true))
+                    && (cx.decide(&Expr::call("Element", vec![n.clone(), Expr::sym("Integers")])) != Some(true) || c.as_i64().is_some())
+            });
+            let Some(c) = fits else { return Ok(None) };
+            (g, want, end) = (at(&g, n, &c), at(&want, n, &c), at(&end, n, &c));
+            said.push(format!("{n} = {c}"));
+        }
+        let Some(r) = cx.glance(&Expr::call("Limit", [vec![g, Expr::fn2(sym::RULE, x.clone(), end)], how.cloned().into_iter().collect()].concat()), 100_000_000)? else { continue };
+        let Some(w) = cx.glance(&want, 20_000_000)? else { continue };
+        if r == w || [&r, &w].iter().any(|e| ["Limit", "Interval"].iter().any(|h| has_head(e, h)) || e.any(&mut |t| ["Indeterminate", "ComplexInfinity", "I"].iter().any(|n| t.is_sym(n)))) { continue; }
+        let (a, b) = (r.any(&mut |t| t.is(sym::INFINITY)), w.any(&mut |t| t.is(sym::INFINITY)));
+        let differ = if a || b { a != b || crate::improper::is_up(&r).is_some() && crate::improper::is_up(&w).is_some() } else {
+            match (crate::tool::value_of(cx, &r)?, crate::tool::value_of(cx, &w)?) { (Some(r), Some(w)) => (r - w).abs() > 1e-7 * (1.0 + r.abs()), _ => false }
+        };
+        if differ { return Ok(Some(format!("This limit depends on the letters: with {} it is {}, which is not what holds for other values. Say what is known about them, as in Assumptions -> {} > 1", said.join(", "), r.text(60).0, names[0]))); }
+    }
+    Ok(None)
+}
+/// Exp[c x^k] is nothing against x^p below it, and that nothing against Log[x]^q: the first exponent with a sign decides.
+fn by_growth(cx: &mut Cx, f: &Expr, x: &Expr) -> R<Option<Expr>> {
+    let (mut up, mut p, mut q, mut front) = (vec![], vec![], vec![], vec![]);
+    let log = Expr::fn1(sym::LOG, x.clone());
+    for g in crate::families::factors(f) {
+        if !g.contains(x) { front.push(g); continue; }
+        let (b, e) = match g.args_if(sym::POWER) { Some([b, e]) => (b.clone(), e.clone()), _ => (g.clone(), int(1)) };
+        if !b.contains(x) { up.push(Expr::of(sym::TIMES, vec![e, Expr::fn1(sym::LOG, b)])); } else if e.contains(x) { return Ok(None); } else if b == *x { p.push(e); } else if b == log { q.push(e); } else { return Ok(None); }
+    }
+    let mut signs = vec![];
+    // b^(c x) alone: the sign of Log[b] is which side of 1 the base is on
+    let alone = match &up[..] { [u] => u.args_if(sym::TIMES).and_then(|v| v.iter().position(|t| t.args_if(sym::LOG).is_some_and(|b| !b[0].is(sym::E))).map(|k| (v[k].args()[0].clone(), Expr::of(sym::TIMES, v.iter().enumerate().filter(|(i, _)| *i != k).map(|(_, t)| t.clone()).collect())))), _ => None };
+    if let Some((b, e)) = alone {
+        let Some(c) = found(cx, "Coefficient[Expand[ee], xx]", &[("ee", &e), ("xx", x)])? else { return Ok(None) };
+        if found(cx, "Expand[ee - cc xx]", &[("ee", &e), ("cc", &c), ("xx", x)])?.is_none_or(|r| r.contains(x)) { return Ok(None); }
+        let mut known = |h, e: &Expr, v: i64| cx.decide(&Expr::fn2(h, e.clone(), int(v))) == Some(true);
+        let side = if known(sym::GREATER, &b, 0) && known(sym::LESS, &b, 1) { -1 } else if known(sym::GREATER, &b, 1) { 1 } else { return Ok(None) };
+        let way = if known(sym::GREATER, &c, 0) { 1 } else if known(sym::LESS, &c, 0) { -1 } else { return Ok(None) };
+        signs.push(int(side * way));
+    } else if !up.is_empty() {
+        let Some(c) = found(cx, "CoefficientList[Expand[uu], xx]", &[("uu", &Expr::of(sym::PLUS, up)), ("xx", x)])?.and_then(|c| elements(&c)) else { return Ok(None) };
+        signs.extend(c.into_iter().skip(1).rev());
+    }
+    for v in [p, q] { if !v.is_empty() { signs.push(Expr::of(sym::PLUS, v)); } }
+    for s in signs {
+        let s = cx.value(&s)?;
+        if cx.decide(&Expr::fn2(sym::LESS, s.clone(), int(0))) == Some(true) { return Ok(Some(int(0))); }
+        if cx.decide(&Expr::fn2(sym::GREATER, s.clone(), int(0))) == Some(true) {
+            let front = Expr::of(sym::TIMES, front);
+            for (h, v) in [(sym::GREATER, 1), (sym::LESS, -1)] { if cx.decide(&Expr::fn2(h, front.clone(), int(0))) == Some(true) { return Ok(Some(cx.value(&Expr::of(sym::TIMES, vec![int(v), Expr::symbol(sym::INFINITY)]))?)); } }
+            return Ok(None);
+        }
+        if !s.is_int(0) { return Ok(None); }
+    }
+    Ok(None)
+}
+/// Log[Cosh[u]] as u + Log[(1 + Exp[-2 u])/2], and Log[a + Exp[u]] as u + Log[1 + a Exp[-u]], where u grows.
+fn split_logs(cx: &mut Cx, f: &Expr, x: &Expr, to: &Expr) -> R<Option<Expr>> {
+    if !to.is(sym::INFINITY) { return Ok(None); }
+    let mut all: Vec<(Expr, Expr, Expr)> = vec![];
+    f.visit(&mut |t| {
+        if let Some([w]) = t.args_if(sym::LOG) {
+            match (w.head_name(), w.args()) {
+                (Some("Cosh"), [u]) => all.push((t.clone(), u.clone(), put("uu + Log[(1 + Exp[-2 uu])/2]", &[("uu", u)]))),
+                (Some("Sinh"), [u]) => all.push((t.clone(), u.clone(), put("uu + Log[(1 - Exp[-2 uu])/2]", &[("uu", u)]))),
+                (Some("Plus"), v) => if let Some(u) = v.iter().find_map(|e| e.args_if(sym::POWER).filter(|p| p[0].is(sym::E) && p[1].contains(x)).map(|p| p[1].clone())) {
+                    let with = Expr::of(sym::PLUS, v.iter().map(|e| put("Expand[ee Exp[-uu]]", &[("ee", e), ("uu", &u)])).collect());
+                    all.push((t.clone(), u.clone(), put("uu + Log[ww]", &[("uu", &u), ("ww", &with)])));
+                }
+                _ => {}
+            }
+        }
+        true
+    });
+    let mut g = f.clone();
+    for (t, u, w) in &all {
+        if !cx.glance(&put("Limit[uu, xx -> Infinity]", &[("uu", u), ("xx", x)]), 30_000_000)?.is_some_and(|v| v.is(sym::INFINITY)) { continue; }
+        g = at(&g, t, w);
+    }
+    if g == *f { return Ok(None); }
+    Ok(found(cx, "Expand[gg]", &[("gg", &g)])?.filter(|g| g != f))
+}
+fn one_limit(cx: &mut Cx, f: &Expr, x: &Expr, to: &Expr) -> F {
     if !to.is(sym::INFINITY) {
         if to.any(&mut |t| t.is(sym::INFINITY)) || to.contains(x) { return Ok(Found::Nothing); }
         // The functions as they are near that place. If more orders change nothing, there are enough
@@ -804,6 +909,369 @@ fn mellin(cx: &mut Cx, a: &[Expr]) -> F {
     if unfinished(&v) { return Ok(Found::Nothing); }
     Ok(Found::Weak(v, Basis::Certified))
 }
+/// Zeta[s, z] and Zeta[s, 1 - z] differ, or add up, by a derivative of the cotangent.
+pub fn reflected(cx: &mut Cx, v: Expr) -> R<Expr> {
+    let mut all: Vec<(i64, quod_num::Rat)> = vec![];
+    v.visit(&mut |t| { if let Some([s, z]) = t.args_of("Zeta") { if let (Some(s), Some(z)) = (s.as_i64(), z.as_rat()) { all.push((s, z.clone())); } } true });
+    let mut w = v.clone();
+    for (s, z) in &all {
+        let other = quod_num::Rat::from(1) - z;
+        if !(2..=9).contains(s) || *z >= quod_num::Rat::frac(1, 2) || !all.contains(&(*s, other.clone())) { continue; }
+        let x = Expr::sym("\u{1}z");
+        let with = &[("ss", &int(*s)), ("xx", &x), ("zz", &Expr::rat(z.clone()))];
+        let Some(r) = found(cx, "Simplify[-Pi/(ss - 1)! (D[Cot[Pi xx], {xx, ss - 1}] /. xx -> zz)]", with)? else { continue };
+        let zeta = |a: &quod_num::Rat| Expr::call("Zeta", vec![int(*s), Expr::rat(a.clone())]);
+        w = at(&w, &zeta(&other), &put("rr - (-1)^ss ww", &[("rr", &r), ("ss", &int(*s)), ("ww", &zeta(z))]));
+    }
+    if w == v { return Ok(v); }
+    Ok(match found(cx, "Simplify[Expand[ww]]", &[("ww", &w)])? { Some(w) if w.leaves() < v.leaves() => w, _ => v })
+}
+/// The first term of a series, or the function with what is known of Gamma and its like; the quotient has to go to 1.
+fn asymptotic(cx: &mut Cx, a: &[Expr]) -> F {
+    if let Some([x, p, n]) = a[1].args_if(sym::LIST) { return Ok(Found::Again(put("Normal[Series[ff, {xx, pp, nn}]]", &[("ff", &a[0]), ("xx", x), ("pp", p), ("nn", n)]))); }
+    let Some([x, p]) = a[1].args_if(sym::RULE) else { return cx.refuse(Kind::Input, "Asymptotic needs a place such as x -> 0 or x -> Infinity, or {x, 0, 3} for more terms") };
+    unknown(cx, x)?;
+    let f = &a[0];
+    let mut tries = vec![];
+    let far = p.is(sym::INFINITY);
+    let near = f.rebuild_with(&|_| None, &mut |t| {
+        let way = match (t.head_name(), t.args()) {
+            (Some("Gamma"), [_]) if far => "Sqrt[2 Pi/uu] (uu/E)^uu",
+            (Some("Factorial"), [_]) if far => "Sqrt[2 Pi uu] (uu/E)^uu",
+            (Some("LogGamma"), [_]) if far => "uu Log[uu]",
+            (Some("HarmonicNumber"), [_]) if far => "Log[uu]",
+            (Some("PolyGamma"), [o, _]) if far && o.is_int(0) => "Log[uu]",
+            (Some("Erfc"), [_]) if far => "Exp[-uu^2]/(uu Sqrt[Pi])",
+            (Some("BesselK"), [_, _]) if far => "Sqrt[Pi/(2 uu)] Exp[-uu]",
+            (Some("BesselI"), [_, _]) if far => "Exp[uu]/Sqrt[2 Pi uu]",
+            (Some("ExpIntegralEi"), [_]) if far => "Exp[uu]/uu",
+            (Some("LogIntegral"), [_]) if far => "uu/Log[uu]",
+            (Some("PrimePi"), [_]) if far => "uu/Log[uu]",
+            (Some("Prime"), [_]) if far => "uu Log[uu]",
+            (Some("Binomial"), [n, k]) if far && *n == quod_engine::simplify::simplify(&Expr::of(sym::TIMES, vec![int(2), k.clone()])) => return put("4^kk/Sqrt[Pi kk]", &[("kk", k)]),
+            _ => return t,
+        };
+        if t.contains(x) { put(way, &[("uu", &t.args()[t.len() - 1])]) } else { t }
+    });
+    // Known without a limit that is computed here
+    let plain = matches!(f.head_name(), Some("PrimePi" | "Prime")) && f.args() == std::slice::from_ref(x);
+    if near != *f { if let Some(v) = found(cx, "Simplify[vv]", &[("vv", &near)])? { if plain { return Ok(Found::Weak(v, Basis::Unchecked)); } tries.push(v); } }
+    for n in [1, 2, 4, 8] {
+        let Some(s) = cx.glance(&put("Normal[Series[ff, {xx, pp, nn}]]", &[("ff", f), ("xx", x), ("pp", p), ("nn", &int(n))]), 100_000_000)? else { break };
+        if has_head(&s, "Series") { break; }
+        if s.is_int(0) { continue; }
+        // The one term that the others are nothing against
+        let ts = s.args_if(sym::PLUS).map_or(vec![s.clone()], |v| v.to_vec());
+        tries.extend(ts);
+        break;
+    }
+    if let Some(ts) = f.args_if(sym::PLUS) { tries.extend(ts.to_vec()); }
+    tries.push(f.clone());
+    for v in tries {
+        if v.is_int(0) { continue; }
+        let r = if v == *f { Some(int(1)) } else { cx.glance(&put("Limit[Simplify[ff/vv], xx -> pp]", &[("ff", f), ("vv", &v), ("xx", x), ("pp", p)]), 300_000_000)? };
+        if r.is_some_and(|r| r.is_int(1)) {
+            cx.note(format!("The quotient of both goes to 1 for {x} -> {p}."));
+            return Ok(Found::Weak(v, Basis::Certified));
+        }
+    }
+    Ok(Found::Nothing)
+}
+/// Newton's method with series: each step doubles the number of terms that are right.
+fn perturbed(cx: &mut Cx, a: &[Expr]) -> F {
+    let (x, only) = match a[1].args_if(sym::RULE) { Some([x, b]) => (x.clone(), Some(b.clone())), _ => (a[1].clone(), None) };
+    let (Some([l, r]), Some([e, p, n])) = (a[0].args_if(sym::EQUAL), a[2].args_if(sym::LIST)) else { return cx.refuse(Kind::Input, "AsymptoticSolve needs an equation, its unknown and a range such as {e, 0, 2}") };
+    let Some(top) = n.as_i64().filter(|n| (0..=12).contains(n)) else { return cx.refuse(Kind::Input, "The highest power is from 0 to 12 here") };
+    let f = minus(l, r);
+    let starts = match only { Some(b) => vec![b], None => {
+        let Some(s) = found(cx, "xx /. Solve[qq, xx]", &[("xx", &x), ("qq", &equal(&at(&f, e, p), &int(0)))])?.and_then(|s| elements(&s)) else { return Ok(Found::Nothing) };
+        s
+    } };
+    let Some(d) = found(cx, "D[ff, xx]", &[("ff", &f), ("xx", &x)])? else { return Ok(Found::Nothing) };
+    let mut out: Vec<Expr> = vec![];
+    for b in starts {
+        if out.iter().any(|o| o.args()[0].args()[1] == b) { continue; }
+        let zero = |cx: &mut Cx, g: &Expr| -> R<Option<bool>> { Ok(found(cx, "Simplify[gg]", &[("gg", &at(&at(g, e, p), &x, &b))])?.map(|v| v.is_int(0))) };
+        if zero(cx, &f)? != Some(true) { return cx.refuse(Kind::Input, format!("{} does not solve the equation for {e} = {p}", b.text(60).0)); }
+        if zero(cx, &d)? != Some(false) { return cx.refuse(Kind::Unsupported, format!("Several solutions start together at {}: they are no series in whole powers of {e}", b.text(60).0)); }
+        let mut v = b.clone();
+        let mut k = 1;
+        loop {
+            let to = k.min(top);
+            let step = put("Normal[Series[vv - ff/dd, {ee, pp, nn}]]", &[("vv", &v), ("ff", &at(&f, &x, &v)), ("dd", &at(&d, &x, &v)), ("ee", e), ("pp", p), ("nn", &int(to))]);
+            let Some(w) = found(cx, "Collect[Expand[ss], ee, Simplify]", &[("ss", &step), ("ee", e)])? else { return Ok(Found::Nothing) };
+            if k >= top && w == v || top == 0 { break; }
+            v = w;
+            k *= 2;
+            if k > 200 { return Ok(Found::Nothing); }
+        }
+        // What is left over starts above the last power
+        let left = put("Normal[Series[ff, {ee, pp, nn}]]", &[("ff", &at(&f, &x, &v)), ("ee", e), ("pp", p), ("nn", n)]);
+        if found(cx, "Simplify[gg]", &[("gg", &left)])?.is_none_or(|g| !g.is_int(0)) { return Ok(Found::Nothing); }
+        out.push(list(vec![rule(&x, &v)]));
+    }
+    cx.note(format!("Put into the equation, nothing is left up to the power {top} of {e}."));
+    Ok(Found::Weak(list(out), Basis::Certified))
+}
+/// By the exact limit, or by values closer and closer whose errors are extrapolated away.
+fn numeric_limit(cx: &mut Cx, a: &[Expr]) -> F {
+    let Some([x, p]) = a[1].args_if(sym::RULE) else { return cx.refuse(Kind::Input, "NLimit needs a place such as x -> 0") };
+    if let Some(v) = cx.glance(&put("N[Limit[ff, xx -> pp]]", &[("ff", &a[0]), ("xx", x), ("pp", p)]), 400_000_000)?.filter(|v| !has_head(v, "Limit")) { return Ok(Found::Weak(v, Basis::Machine)); }
+    let f = if p.is(sym::INFINITY) { at(&a[0], x, &put("1/xx", &[("xx", x)])) } else { at(&a[0], x, &put("pp + xx", &[("pp", p), ("xx", x)])) };
+    let Ok(g) = cx.compile(std::slice::from_ref(&f), std::slice::from_ref(x)) else { return Ok(Found::Nothing) };
+    let mut row: Vec<f64> = vec![];
+    let mut last = f64::NAN;
+    for k in 0..14 {
+        let Some(mut v) = g.run(&[0.5f64.powi(k + 1)]).map(|v: Vec<f64>| v[0]).filter(|v| v.is_finite()) else { return Ok(Found::Nothing) };
+        for (j, r) in row.iter_mut().enumerate() { let old = std::mem::replace(r, v); v += (v - old) / (2f64.powi(j as i32 + 1) - 1.0); }
+        row.push(v);
+        if (v - last).abs() <= 1e-9 * (1.0 + v.abs()) { return Ok(Found::Weak(Expr::real(v), Basis::Machine)); }
+        last = v;
+    }
+    cx.refuse(Kind::Unsupported, "The values near this place do not settle on a number")
+}
+/// The letter, the place, the first power that is left out, and the coefficients below it of a series in whole powers.
+fn taken(cx: &mut Cx, s: &Expr) -> R<Option<(Expr, Expr, i64, Vec<Expr>)>> {
+    let Some(o) = s.args_if(sym::PLUS).and_then(|v| v.iter().find(|t| t.head_name() == Some("O"))) else { return Ok(None) };
+    let (b, k) = match o.args() { [t] => match t.args_if(sym::POWER) { Some([b, k]) => (b.clone(), k.as_i64()), _ => (t.clone(), Some(1)) }, _ => return Ok(None) };
+    let [x] = &b.variables()[..] else { return Ok(None) };
+    let (x, Some(k)) = (x.clone(), k.filter(|k| (1..=60).contains(k))) else { return Ok(None) };
+    let a = quod_engine::simplify::simplify(&minus(&x, &b));
+    if a.contains(&x) { return Ok(None); }
+    let rest = Expr::of(sym::PLUS, s.args().iter().filter(|t| *t != o).cloned().collect());
+    let u = Expr::sym("\u{1}u");
+    let Some(c) = found(cx, "With[{c = CoefficientList[Expand[ss], uu]}, If[PolynomialQ[Expand[ss], uu], c, 0]]", &[("ss", &at(&rest, &x, &put("aa + uu", &[("aa", &a), ("uu", &u)]))), ("uu", &u)])?.and_then(|c| elements(&c)) else { return Ok(None) };
+    let c = (0..k as usize).map(|i| c.get(i).cloned().unwrap_or(int(0))).collect();
+    Ok(Some((x, a, k, c)))
+}
+fn series_of(c: &[Expr], t: &Expr) -> Expr {
+    let mut v: Vec<Expr> = c.iter().enumerate().map(|(k, c)| if k == 0 { c.clone() } else { Expr::of(sym::TIMES, vec![c.clone(), Expr::fn2(sym::POWER, t.clone(), int(k as i64))]) }).collect();
+    v.push(Expr::call("O", vec![Expr::fn2(sym::POWER, t.clone(), int(c.len() as i64))]));
+    Expr::of(sym::PLUS, v)
+}
+/// c times d without the powers from c.len() on.
+fn short_product(cx: &mut Cx, c: &[Expr], d: &[Expr]) -> R<Vec<Expr>> {
+    (0..c.len()).map(|n| cx.value(&Expr::call("Expand", vec![Expr::of(sym::PLUS, (0..=n).map(|i| Expr::of(sym::TIMES, vec![c[i].clone(), d[n - i].clone()])).collect())]))).collect()
+}
+fn inverse_series(cx: &mut Cx, a: &[Expr]) -> F {
+    let Some((x, p, k, c)) = taken(cx, &a[0])? else { return cx.refuse(Kind::Input, "InverseSeries needs a series in whole powers, as Series gives it") };
+    if c.len() < 2 || c[1].is_int(0) { return cx.refuse(Kind::Undefined, "Without a first power the function has no inverse with a series in whole powers there"); }
+    let y = a.get(1).cloned().unwrap_or(x);
+    // Lagrange: the coefficient of y^n is that of u^(n - 1) in (u/(f(u) - f(0)))^n, divided by n
+    let n = k as usize;
+    let mut q: Vec<Expr> = vec![];
+    for i in 0..n - 1 {
+        let s = Expr::of(sym::PLUS, [vec![int((i == 0) as i64)], (1..=i).map(|j| Expr::of(sym::TIMES, vec![int(-1), c[j + 1].clone(), q[i - j].clone()])).collect()].concat());
+        q.push(cx.value(&put("Simplify[ss/cc]", &[("ss", &s), ("cc", &c[1])]))?);
+    }
+    let (mut out, mut pow) = (vec![p], q.clone());
+    for m in 1..n {
+        out.push(cx.value(&put("Simplify[cc/mm]", &[("cc", &pow[m - 1]), ("mm", &int(m as i64))]))?);
+        if m + 1 < n { pow = short_product(cx, &pow, &q)?; }
+    }
+    Ok(Found::Again(series_of(&out, &minus(&y, &c[0]))))
+}
+fn compose_series(cx: &mut Cx, a: &[Expr]) -> F {
+    let (Some((_, p, k, c)), Some((y, q, m, d))) = (taken(cx, &a[0])?, taken(cx, &a[1])?) else { return cx.refuse(Kind::Input, "ComposeSeries needs two series in whole powers, as Series gives them") };
+    if quod_engine::simplify::simplify(&minus(&d[0], &p)) != int(0) { return cx.refuse(Kind::Undefined, format!("The second series starts at {}, and the first one is about {}", d[0].text(40).0, p.text(40).0)); }
+    // The first power of the second series that is there says how far the first one reaches
+    let low = d.iter().skip(1).position(|c| !c.is_int(0)).map_or(m, |i| i as i64 + 1);
+    let n = m.min(k * low) as usize;
+    let mut e: Vec<Expr> = (0..n).map(|i| if i == 0 { int(0) } else { d[i].clone() }).collect();
+    e.truncate(n);
+    let mut out = vec![int(0); n];
+    for c in c.iter().rev() { out = short_product(cx, &out, &e)?; out[0] = cx.value(&Expr::fn2(sym::PLUS, out[0].clone(), c.clone()))?; }
+    Ok(Found::Again(series_of(&out, &minus(&y, &q))))
+}
+fn pade(cx: &mut Cx, a: &[Expr]) -> F {
+    let Some([x, p, d]) = a[1].args_if(sym::LIST) else { return cx.refuse(Kind::Input, "PadeApproximant needs {x, a, {m, n}}") };
+    let degrees = match d.args_if(sym::LIST) { Some([m, n]) => m.as_i64().zip(n.as_i64()), None => d.as_i64().map(|d| (d, d)), _ => None };
+    let Some((m, n)) = degrees.filter(|(m, n)| (0..=15).contains(m) && (0..=15).contains(n)) else { return cx.refuse(Kind::Input, "The degrees are from 0 to 15 here") };
+    let Some(c) = found(cx, "Table[SeriesCoefficient[ff, {xx, pp, kk}], {kk, 0, nn}]", &[("ff", &a[0]), ("xx", x), ("pp", p), ("nn", &int(m + n)), ("kk", &Expr::sym("\u{1}k"))])?.and_then(|c| elements(&c)).filter(|c| !c.iter().any(|c| has_head(c, "SeriesCoefficient"))) else { return Ok(Found::Nothing) };
+    let co = |k: i64| if k < 0 { int(0) } else { c[k as usize].clone() };
+    // q0 = 1, and the powers m + 1 to m + n of f q are 0
+    let q = if n == 0 { vec![] } else {
+        let rows = list((1..=n).map(|i| list((1..=n).map(|j| co(m + i - j)).collect())).collect());
+        let right = list((1..=n).map(|i| minus(&int(0), &co(m + i))).collect());
+        match cx.quietly(&Expr::call("LinearSolve", vec![rows, right]), 200_000_000)?.and_then(|q| elements(&q)) { Some(q) => q, None => return cx.refuse(Kind::Undefined, "There is no such quotient with these degrees") }
+    };
+    let q: Vec<Expr> = std::iter::once(int(1)).chain(q).collect();
+    let t = minus(x, p);
+    let poly = |v: &[Expr]| Expr::of(sym::PLUS, v.iter().enumerate().map(|(k, c)| if k == 0 { c.clone() } else { Expr::of(sym::TIMES, vec![c.clone(), Expr::fn2(sym::POWER, t.clone(), int(k as i64))]) }).collect());
+    let mut up = vec![];
+    for k in 0..=m { up.push(cx.value(&Expr::call("Expand", vec![Expr::of(sym::PLUS, (0..=k.min(n)).map(|j| Expr::of(sym::TIMES, vec![q[j as usize].clone(), co(k - j)])).collect())]))?); }
+    Ok(Found::Again(Expr::of(sym::TIMES, vec![poly(&up), Expr::fn2(sym::POWER, poly(&q), int(-1))])))
+}
+fn coefficient_arrays(cx: &mut Cx, a: &[Expr]) -> F {
+    let xs = elements(&a[1]).unwrap_or(vec![a[1].clone()]);
+    for x in &xs { unknown(cx, x)?; }
+    let single = !a[0].is_list();
+    let ps: Vec<Expr> = elements(&a[0]).unwrap_or(vec![a[0].clone()]).iter().map(|p| p.args_if(sym::EQUAL).filter(|q| q.len() == 2).map_or(p.clone(), |q| minus(&q[0], &q[1]))).collect();
+    let (pl, xl) = (list(ps.clone()), list(xs.clone()));
+    let Some(d) = found(cx, "If[TrueQ[And @@ Table[PolynomialQ[p, xs], {p, pp}]], Max[Table[Exponent[Expand[p /. Thread[xs -> tt xs]], tt], {p, pp}]], -1]", &[("pp", &pl), ("xs", &xl), ("tt", &Expr::sym("\u{1}t"))])? else { return Ok(Found::Nothing) };
+    let Some(d) = d.as_i64().or(Some(0).filter(|_| d.any(&mut |t| t.is(sym::INFINITY)))).filter(|d| *d >= 0) else { return cx.refuse(Kind::Unsupported, "CoefficientArrays needs polynomials of the letters") };
+    if (xs.len() as f64).powi(d as i32) * ps.len() as f64 > 2e4 { return cx.refuse(Kind::Budget, "These arrays have more than 20000 parts"); }
+    let zero = |e: Expr| xs.iter().fold(e, |e, x| at(&e, x, &int(0)));
+    // The product x y stands once, where the letters come in their order
+    fn build(cx: &mut Cx, p: &Expr, xs: &[Expr], d: usize, from: &mut Vec<usize>, zero: &dyn Fn(Expr) -> Expr) -> R<Expr> {
+        if from.len() == d {
+            if from.windows(2).any(|w| w[0] > w[1]) { return Ok(int(0)); }
+            let mut e = p.clone();
+            for (i, x) in xs.iter().enumerate() {
+                let k = from.iter().filter(|f| **f == i).count() as i64;
+                e = put("Coefficient[ee, xx, kk]", &[("ee", &e), ("xx", x), ("kk", &int(k))]);
+            }
+            let e = cx.value(&e)?;
+            return cx.value(&zero(e));
+        }
+        let mut v = vec![];
+        for i in 0..xs.len() { from.push(i); v.push(build(cx, p, xs, d, from, zero)?); from.pop(); }
+        Ok(list(v))
+    }
+    let mut out = vec![];
+    for k in 0..=d as usize {
+        let mut rows = vec![];
+        for p in &ps { let p = cx.value(&Expr::call("Expand", vec![p.clone()]))?; rows.push(build(cx, &p, &xs, k, &mut vec![], &zero)?); }
+        out.push(if single { rows.remove(0) } else { list(rows) });
+    }
+    Ok(Found::Again(list(out)))
+}
+/// Over all complex numbers: the minimal polynomial has no zero twice.
+fn diagonalizable(cx: &mut Cx, a: &[Expr]) -> F {
+    if square(cx, &a[0], "DiagonalizableMatrixQ", 12)?.is_none() { return Ok(Found::Nothing); }
+    if !a[0].variables().is_empty() || elements(&a[0]).is_some_and(|r| r.iter().any(|r| r.any(&mut |t| t.as_real().is_some()))) { return cx.refuse(Kind::Unsupported, "DiagonalizableMatrixQ needs exact numbers: a decimal that is off by a little changes the answer"); }
+    let x = Expr::sym("\u{1}x");
+    let Some(p) = found(cx, "MatrixMinimalPolynomial[mm, xx]", &[("mm", &a[0]), ("xx", &x)])? else { return Ok(Found::Nothing) };
+    if found(cx, "Exponent[pp, xx]", &[("pp", &p), ("xx", &x)])?.is_some_and(|d| d.is_int(1)) { return Ok(Found::Weak(Expr::bool(true), Basis::Certified)); }
+    let Some(d) = found(cx, "Simplify[Discriminant[pp, xx]]", &[("pp", &p), ("xx", &x)])? else { return Ok(Found::Nothing) };
+    Ok(match cx.decide(&Expr::fn2(sym::UNEQUAL, d.clone(), int(0))) { Some(t) => Found::Weak(Expr::bool(t), Basis::Certified), None => Found::Nothing })
+}
+/// The product of (x^d - 1)^MoebiusMu[n/d] over the divisors d.
+fn cyclotomic(cx: &mut Cx, a: &[Expr]) -> F {
+    let Some(n) = a[0].as_i64() else { return Ok(Found::Nothing) };
+    if !(1..=20_000).contains(&n) { return cx.refuse(Kind::Input, "Cyclotomic needs a whole number from 1 to 20000"); }
+    let n = n as usize;
+    let mu = |mut k: usize| { let (mut m, mut p) = (1i64, 2); while k > 1 { if k % p == 0 { k /= p; if k % p == 0 { return 0; } m = -m; } p += 1; } m };
+    let ds: Vec<(usize, i64)> = (1..=n).filter(|d| n % d == 0).map(|d| (d, mu(n / d))).filter(|d| d.1 != 0).collect();
+    cx.spend(ds.len() as u64 * 4 * n as u64)?;
+    let mut c: Vec<i128> = vec![1];
+    for (d, _) in ds.iter().filter(|d| d.1 == 1) { let mut r = vec![0; c.len() + d]; for (i, v) in c.iter().enumerate() { r[i + d] += v; r[i] -= v; } c = r; }
+    for (d, _) in ds.iter().filter(|d| d.1 == -1) { let m = c.len() - d; let mut q = vec![0i128; m]; for i in 0..m { q[i] = (if i >= *d { q[i - d] } else { 0 }) - c[i]; } c = q; }
+    let x = &a[1];
+    Ok(Found::Again(Expr::of(sym::PLUS, c.iter().enumerate().filter(|c| *c.1 != 0).map(|(k, v)| Expr::of(sym::TIMES, vec![int(*v as i64), Expr::fn2(sym::POWER, x.clone(), int(k as i64))])).collect())))
+}
+type Row = Vec<quod_num::Rat>;
+fn rats(cx: &mut Cx, p: &Expr, x: &Expr) -> R<Option<Row>> {
+    Ok(found(cx, "CoefficientList[pp, xx]", &[("pp", p), ("xx", x)])?.and_then(|c| elements(&c)).and_then(|c| c.iter().map(|c| c.as_rat()).collect()))
+}
+fn product(a: &Row, b: &Row) -> Row {
+    let mut r = vec![quod_num::Rat::from(0); a.len() + b.len() - 1];
+    for (i, x) in a.iter().enumerate() { for (j, y) in b.iter().enumerate() { r[i + j] = &r[i + j] + &(x * y); } }
+    r
+}
+/// f = g(h) with h of degree s: the highest coefficients of f give those of h one after the other, and f written in powers of h
+/// must have numbers as digits.
+fn composed(f: &Row) -> Option<(Row, Row)> {
+    let n = f.len() - 1;
+    let zero = quod_num::Rat::from(0);
+    for s in (2..n).filter(|s| n % s == 0) {
+        let r = n / s;
+        let mut h = vec![zero.clone(); s + 1];
+        h[s] = 1.into();
+        for k in 1..s {
+            let p = (1..r).fold(h.clone(), |p, _| product(&p, &h));
+            h[s - k] = (&(&f[n - k] / &f[n]) - &p[n - k]) / quod_num::Rat::from(r as i64);
+        }
+        let (mut g, mut rest) = (vec![], f.clone());
+        let mut fine = true;
+        while !rest.is_empty() {
+            let mut q = vec![zero.clone(); rest.len().saturating_sub(s)];
+            for i in (s..rest.len()).rev() { let c = rest[i].clone(); q[i - s] = c.clone(); for j in 0..=s { rest[i - s + j] = &rest[i - s + j] - &(&c * &h[j]); } }
+            fine &= rest.iter().skip(1).all(|c| c.is_zero());
+            g.push(rest[0].clone());
+            rest = q;
+        }
+        if fine { return Some((g, h)); }
+    }
+    None
+}
+fn decompose(cx: &mut Cx, a: &[Expr]) -> F {
+    let Some(f) = rats(cx, &a[0], &a[1])?.filter(|f| f.len() > 1 && f.len() <= 200) else { return cx.refuse(Kind::Unsupported, format!("{} is no polynomial of {} with fractions and a degree from 1 to 199", a[0].text(60).0, a[1])) };
+    cx.spend(f.len().pow(3) as u64 * 20)?;
+    let mut parts = vec![f];
+    while let Some((g, h)) = composed(&parts[0]) { parts[0] = g; parts.insert(1, h); }
+    let write = |f: &Row| Expr::of(sym::PLUS, f.iter().enumerate().map(|(k, c)| Expr::of(sym::TIMES, vec![Expr::rat(c.clone()), Expr::fn2(sym::POWER, a[1].clone(), int(k as i64))])).collect());
+    Ok(Found::Again(list(parts.iter().map(write).collect())))
+}
+/// Determinants of what is left of Sylvester's matrix without its outermost rows and columns.
+fn subresultants(cx: &mut Cx, a: &[Expr]) -> F {
+    let mut of = vec![];
+    for p in &a[..2] { let Some(mut c) = found(cx, "CoefficientList[pp, xx]", &[("pp", p), ("xx", &a[2])])?.and_then(|c| elements(&c)).filter(|c| !c.is_empty()) else { return Ok(Found::Nothing) }; c.reverse(); of.push(c); }
+    let (m, n) = (of[0].len() - 1, of[1].len() - 1);
+    if m + n > 40 { return cx.refuse(Kind::Budget, "The degrees are above 40 together"); }
+    let mut out = vec![];
+    for j in 0..=m.min(n) {
+        let size = m + n - 2 * j;
+        let row = |c: &[Expr], k: usize| list((0..size).map(|i| if i >= k { c.get(i - k).cloned().unwrap_or(int(0)) } else { int(0) }).collect());
+        let rows: Vec<Expr> = (0..n - j).map(|k| row(&of[0], k)).chain((0..m - j).map(|k| row(&of[1], k))).collect();
+        out.push(if size == 0 { int(1) } else { cx.value(&Expr::call("Expand", vec![Expr::call("Det", vec![list(rows)])]))? });
+    }
+    Ok(Found::Again(list(out)))
+}
+fn square(cx: &mut Cx, e: &Expr, name: &str, most: usize) -> R<Option<Vec<Vec<Expr>>>> {
+    let Some(m) = elements(e).and_then(|r| r.iter().map(elements).collect::<Option<Vec<_>>>()) else { return Ok(None) };
+    if m.is_empty() || m.iter().any(|r| r.len() != m.len()) { return cx.refuse(Kind::Input, format!("{name} needs a square matrix")); }
+    if m.len() > most { return cx.refuse(Kind::Budget, format!("{name} works up to {most} rows here")); }
+    Ok(Some(m))
+}
+fn adjugate(cx: &mut Cx, a: &[Expr]) -> F {
+    let Some(m) = square(cx, &a[0], "Adjugate", 10)? else { return Ok(Found::Nothing) };
+    let n = m.len();
+    if n == 1 { return Ok(Found::Again(list(vec![list(vec![int(1)])]))); }
+    let minor = |i: usize, j: usize| Expr::of(sym::TIMES, vec![int(if (i + j) % 2 == 0 { 1 } else { -1 }), Expr::call("Det", vec![list((0..n).filter(|r| *r != i).map(|r| list((0..n).filter(|c| *c != j).map(|c| m[r][c].clone()).collect())).collect())])]);
+    Ok(Found::Again(list((0..n).map(|i| list((0..n).map(|j| minor(j, i)).collect())).collect())))
+}
+/// Row by row, for every set of columns that are used: n 2^n products in place of n!.
+fn permanent(cx: &mut Cx, a: &[Expr]) -> F {
+    let Some(m) = square(cx, &a[0], "Permanent", 14)? else { return Ok(Found::Nothing) };
+    let n = m.len();
+    if n > 7 && !a[0].variables().is_empty() { return cx.refuse(Kind::Budget, "Permanent works with letters up to 7 rows"); }
+    let mut by: Vec<Expr> = vec![int(0); 1 << n];
+    by[0] = int(1);
+    for set in 1usize..1 << n {
+        let row = &m[set.count_ones() as usize - 1];
+        let v = Expr::of(sym::PLUS, (0..n).filter(|c| set >> c & 1 == 1).map(|c| Expr::of(sym::TIMES, vec![row[c].clone(), by[set & !(1 << c)].clone()])).collect());
+        by[set] = cx.value(&v)?;
+    }
+    Ok(Found::Again(Expr::call("Expand", vec![by.pop().unwrap()])))
+}
+/// With a power k from which on the rank stays the same: m^k . (m^(2 k + 1))^+ . m^k.
+fn drazin(cx: &mut Cx, a: &[Expr]) -> F {
+    let Some(m) = square(cx, &a[0], "DrazinInverse", 12)? else { return Ok(Found::Nothing) };
+    let (e, n) = (&a[0], int(m.len() as i64));
+    let Some(d) = found(cx, "With[{p = MatrixPower[mm, nn]}, p . PseudoInverse[MatrixPower[mm, 2 nn + 1]] . p]", &[("mm", e), ("nn", &n)])?.filter(|d| elements(d).is_some()) else { return Ok(Found::Nothing) };
+    // Its three laws
+    let fits = found(cx, "Max[Abs[N[Flatten[{mm . dd - dd . mm, dd . mm . dd - dd, MatrixPower[mm, nn + 1] . dd - MatrixPower[mm, nn]}]]]] < 10^-7", &[("mm", e), ("dd", &d), ("nn", &n)])?;
+    Ok(if fits.is_some_and(|t| t.is(sym::TRUE)) { Found::Weak(d, Basis::Certified) } else { Found::Nothing })
+}
+/// The first power of the matrix that is a sum of the lower ones.
+fn least_polynomial(cx: &mut Cx, a: &[Expr]) -> F {
+    let Some(m) = square(cx, &a[0], "MatrixMinimalPolynomial", 12)? else { return Ok(Found::Nothing) };
+    let mut rows = vec![];
+    for k in 0..=m.len() {
+        let Some(r) = found(cx, "Flatten[MatrixPower[mm, kk]]", &[("mm", &a[0]), ("kk", &int(k as i64))])? else { return Ok(Found::Nothing) };
+        rows.push(r);
+        let Some(z) = found(cx, "NullSpace[Transpose[rr]]", &[("rr", &list(rows.clone()))])?.and_then(|z| elements(&z)) else { return Ok(Found::Nothing) };
+        if let Some(c) = z.first().and_then(elements) {
+            let p = Expr::of(sym::PLUS, c.iter().enumerate().map(|(k, c)| put("cc/dd xx^kk", &[("cc", c), ("dd", &c_last(&z[0])), ("xx", &a[1]), ("kk", &int(k as i64))])).collect());
+            return Ok(Found::Again(Expr::call("Expand", vec![p])));
+        }
+    }
+    Ok(Found::Nothing)
+}
+fn c_last(e: &Expr) -> Expr {
+    e.args().last().cloned().unwrap_or(int(1))
+}
 /// The different real zeros and how often each is one.
 fn real_zeros(cx: &mut Cx, p: &Expr, x: &Expr) -> R<Vec<(quod_reals::ralg::RealAlg, u32)>> {
     let cs: Option<Vec<quod_num::Rat>> = found(cx, "CoefficientList[pp, xx]", &[("pp", p), ("xx", x)])?.and_then(|c| elements(&c)).and_then(|c| c.iter().map(crate::decimals::exactly).collect());
@@ -972,5 +1440,22 @@ pub const FUNCTIONS: &[Function] = &[
     f("CountRoots", "CountRoots[p, x] is the number of real zeros of a polynomial, each as often as it is one; CountRoots[p, {x, a, b}] counts those from a to b", 2, 2).search(count_roots, claims::never).examples(&[("CountRoots[x^5-3x+1,x]", "3"), ("CountRoots[(x-1)^2(x+2),{x,0,5}]", "2")]),
     f("RootIntervals", "RootIntervals[p] gives for each different real zero of a polynomial an interval that has no other, and how often it is one", 1, 1).search(root_intervals, claims::never).examples(&[("Length[First[RootIntervals[x^5-3x+1]]]", "3"), ("RootIntervals[(x-1)^2(x+2)]", "{{{-2,-2},{1,1}},{1,2}}")]),
     f("PathLength", "PathLength[f, {x, a, b}] is the length of the graph of f, PathLength[{x, y}, {t, a, b}] the length of the way of a point, and PathLength[Circle[{0, 0}, r]] the length of a figure", 1, 3).attrs(HOLD_FIRST).binds(ranged).search(length, claims::never).examples(&[("PathLength[{3 Cos[t],3 Sin[t]},{t,0,Pi/2}]", "3 Pi/2")]),
+    f("Asymptotic", "Asymptotic[f, x -> a] is the simplest function that f comes close to near a: the quotient of both goes to 1; Asymptotic[f, {x, a, n}] is the series up to the power n", 2, 2).search(asymptotic, claims::never).examples(&[("Asymptotic[Sin[x]-x,x->0]", "-x^3/6"), ("Asymptotic[HarmonicNumber[n],n->Infinity]", "Log[n]")]),
+    f("DiscreteAsymptotic", "DiscreteAsymptotic[f, n -> Infinity] is the simplest function that the sequence f comes close to", 2, 2).search(asymptotic, claims::never).examples(&[("DiscreteAsymptotic[Binomial[2n,n],n->Infinity]", "4^n/Sqrt[Pi n]")]),
+    f("AsymptoticSolve", "AsymptoticSolve[equation, x, {e, 0, n}] gives the solutions x of an equation with a small number e as series in e up to the power n; x -> b in place of x only the one that starts at b", 3, 3).search(perturbed, claims::never).examples(&[("AsymptoticSolve[x^2+e x-1==0,x->1,{e,0,2}]", "{{x->1-e/2+e^2/8}}")]),
+    f("NLimit", "NLimit[f, x -> a] is a limit as a decimal", 2, 2).search(|cx, a| numeric_limit(cx, a), claims::never).examples(&[("NLimit[Sin[x]/x,x->0]", "1.")]),
+    f("ND", "ND[f, x, a] is the slope of f at a as a decimal, ND[f, {x, n}, a] the n-th derivative there", 3, 3).search(|_, a| Ok(Found::Again(put("N[D[ff, xx] /. yy -> aa]", &[("ff", &a[0]), ("xx", &a[1]), ("yy", &a[1].args_if(sym::LIST).and_then(|v| v.first().cloned()).unwrap_or(a[1].clone())), ("aa", &a[2])]))), claims::never).examples(&[("ND[x^3,x,2]", "12.")]),
+    f("Cyclotomic", "Cyclotomic[n, x] is the polynomial whose zeros are the primitive n-th roots of 1", 2, 2).search(cyclotomic, claims::never).examples(&[("Cyclotomic[12,x]", "x^4-x^2+1")]),
+    f("Decompose", "Decompose[p, x] writes a polynomial as polynomials put into one another: the first one of the second one and so on", 2, 2).search(decompose, claims::never).examples(&[("Decompose[x^4+2x^2+3,x]", "{x^2+2x+3,x^2}")]),
+    f("Subresultants", "Subresultants[p, q, x] are the principal subresultants: as many of the first ones are 0 as the polynomials have zeros in common", 3, 3).search(subresultants, claims::never).examples(&[("Subresultants[x^2-1,x^3-1,x]", "{0,1,1}")]),
+    f("Adjugate", "Adjugate[m] has the minors of a square matrix with their signs, turned over: m . Adjugate[m] is Det[m] times the unit matrix", 1, 1).search(adjugate, claims::never).examples(&[("Adjugate[{{1,2},{3,4}}]", "{{4,-2},{-3,1}}")]),
+    f("Permanent", "Permanent[m] is the determinant with a plus before every product", 1, 1).search(permanent, claims::never).examples(&[("Permanent[{{1,2},{3,4}}]", "10")]),
+    f("DrazinInverse", "DrazinInverse[m] inverts a square matrix where it can be inverted and is 0 on what a power of it sends to 0", 1, 1).search(drazin, claims::never).examples(&[("DrazinInverse[{{1,1},{0,0}}]", "{{1,1},{0,0}}")]),
+    f("MatrixMinimalPolynomial", "MatrixMinimalPolynomial[m, x] is the polynomial of least degree that gives 0 for the matrix in the place of x", 2, 2).search(least_polynomial, claims::never).examples(&[("MatrixMinimalPolynomial[{{2,0},{0,2}},x]", "x-2")]),
+    f("PadeApproximant", "PadeApproximant[f, {x, a, {m, n}}] is the quotient of a polynomial of degree m by one of degree n whose series at a is that of f up to the power m + n", 2, 2).search(pade, claims::never).examples(&[("PadeApproximant[Exp[x],{x,0,{1,1}}]", "(1+x/2)/(1-x/2)")]),
+    f("InverseSeries", "InverseSeries[s] is the series of the inverse function; InverseSeries[s, y] writes it with the letter y", 1, 2).search(inverse_series, claims::never).examples(&[("Normal[InverseSeries[Series[Sin[x],{x,0,3}]]]", "x+x^3/6")]),
+    f("ComposeSeries", "ComposeSeries[s, t] puts the series t into the series s", 2, 2).search(compose_series, claims::never).examples(&[("Normal[ComposeSeries[Series[Exp[x],{x,0,2}],Series[Sin[x],{x,0,2}]]]", "1+x+x^2/2")]),
+    f("CoefficientArrays", "CoefficientArrays[{equations or polynomials}, {x, y}] are the constants, the coefficients of the letters, those of their products and so on: m0 + m1 . {x, y} + ({x, y} . m2 . {x, y}) + ...", 2, 2).search(coefficient_arrays, claims::never).examples(&[("CoefficientArrays[{x+2y==3,4x-y==2},{x,y}]", "{{-3,-2},{{1,2},{4,-1}}}")]),
+    f("DiagonalizableMatrixQ", "has the square matrix as many independent eigenvectors as rows?", 1, 1).search(diagonalizable, claims::never).examples(&[("DiagonalizableMatrixQ[{{1,1},{0,1}}]", "False"), ("DiagonalizableMatrixQ[{{1,1},{0,2}}]", "True")]),
     f("Convolve", "Convolve[f, g, x, y] is the integral of f(x) g(y - x) over all x", 4, 4).binds(|a| vec![a[2].clone()]).search(convolve, claims::never).examples(&[("Convolve[E^(-x^2),E^(-x^2),x,y]", "Sqrt[Pi/2] E^(-y^2/2)")]),
 ];

@@ -278,3 +278,71 @@ LinearSolve[N[Table[1/(i+j-1),{i,8},{j,8}],40],Table[1,{8}]]	{-8.0,504.0,-7560.0
 DSolveValue[{y'[x]==If[x<1,1,0],y[0]==0},y[x],x]/.x->{0.5,2.5}	{0.49999999999999822,0.99999999999999645}	1e-08
 DSolveValue[{y''[x]+y[x]==Piecewise[{{1,0<=x<1}}],y[0]==0,y'[0]==0},y[x],x]/.x->{0.5,2.5}	{0.12241743810962448,0.87188081721466104}	1e-08
 DSolveValue[{y''[x]+3y'[x]+2y[x]==Piecewise[{{x,x<1},{1,x<2}},3],y[0]==0,y'[0]==1},y[x],x]/.x->{0.5,1.5,3.5}	{0.25321201796095671,0.36946568541725794,1.0823811505845833}	1e-08
+# Product logarithms, divided by x, regions by Boole, odd sums of turns
+x/.Solve[x Exp[x]==2,x]	{0.85260550201372549}	1e-09
+x/.Solve[x Exp[x]==-1/5,x]	{-2.5426413577735263,-0.25917110181907376}	1e-09
+x/.Solve[2^x==4x,x]	{0.30990693238069054,4.0}	1e-09
+x/.Solve[x^x==5,x]	{2.1293724827601567}	1e-09
+x/.Solve[(2x+1)Exp[-x]==1/2,x]	{-0.31812138081044063,2.477316880325966}	1e-09
+({x,y}/.NSolve[{x^2+y^2==4,Exp[x]+y==1},{x,y},Reals])	{{-1.8162640688251506,0.83736779989124777},{1.0041687384746592,-1.7296372870258698}}	1e-08
+Integrate[(Exp[-x]-Exp[-3x])/x,{x,0,Infinity}]	1.0986122886681097	1e-09
+Integrate[Exp[-2x]Sin[3x]/x,{x,0,Infinity}]	0.98279372324732907	1e-09
+Integrate[(1-Cos[x])Exp[-x]/x,{x,0,Infinity}]	0.34657359027997265	1e-09
+Integrate[Boole[x^2+y^2<=1]Exp[-x^2-y^2],{x,-Infinity,Infinity},{y,-Infinity,Infinity}]	1.9858653037988715	1e-09
+Integrate[x Boole[y<x^2],{x,0,1},{y,0,1}]	0.25	1e-09
+Sum[(-1)^k/(2k+1)^3,{k,0,Infinity}]	0.96894614625936938	1e-09
+Sum[1/(3k+1)^3-1/(3k+2)^3,{k,0,Infinity}]	0.88402381175007986	1e-09
+# Close to a point, and with a small number in the equation
+Asymptotic[Sin[x]-x,x->0]/.x->2	-1.3333333333333333	1e-09
+Asymptotic[n!,n->Infinity]/.n->3	5.836209591345864	1e-09
+Asymptotic[Sqrt[x^2+x]-x,x->Infinity]	0.5	1e-09
+x/.AsymptoticSolve[x^3-x+e==0,x->1,{e,0,3}]/.e->1	{-0.375}	1e-09
+x/.AsymptoticSolve[x==e Cos[x],x->0,{e,0,5}]/.e->2	{15.333333333333333}	1e-07
+# More of polynomials and matrices, against sympy
+Cyclotomic[105,x]/.x->2	473474689919911.0	1e-09
+Cyclotomic[30,x]/.x->3	8401.0	1e-09
+Length[Decompose[Expand[(x^2+2x)^3-5(x^2+2x)+7],x]]	2.0	1e-09
+Adjugate[{{2,-1,3},{0,4,1},{5,2,-2}}]	{{-10.0,4.0,-13.0},{5.0,-19.0,-2.0},{-20.0,-9.0,8.0}}	1e-09
+Permanent[{{2,-1,3},{0,4,1},{5,2,-2}}]	43.0	1e-09
+MatrixMinimalPolynomial[{{2,1,0},{0,2,0},{0,0,2}},x]/.x->5	9.0	1e-09
+DrazinInverse[{{1,2,0},{0,0,3},{0,0,0}}]	{{1.0,2.0,6.0},{0.0,0.0,0.0},{0.0,0.0,0.0}}	1e-09
+Subresultants[x^3-2x+1,x^2-1,x]	{0.0,-1.0,1.0}	1e-09
+Module[{u,s,v},{u,s,v}=SingularValueDecomposition[{{1,0,1},{0,1,0}}];u.s.Transpose[v]]	{{1.0,0.0,1.0},{0.0,1.0,0.0}}	1e-09
+SingularValueDecomposition[{{1,2},{3,4}}][[2,1,1]]	5.4649857042190426	1e-09
+ComplexExpand[Abs[a+I b]^2]/.{a->3,b->4}	25.0	1e-09
+NLimit[(Exp[x]-1)/x,x->0]	1.0	1e-09
+ND[Exp[Sin[x]],x,1]	1.2533807674934468	1e-09
+# Series turned around and into one another, quotients, waves under a bell, letters with a sign
+Normal[InverseSeries[Series[Sin[x],{x,0,7}]]]/.x->1	1.2863095238095238	1e-09
+Normal[InverseSeries[Series[x Exp[x],{x,0,5}]]]/.x->1	4.0416666666666667	1e-09
+Normal[ComposeSeries[Series[Exp[x],{x,0,4}],Series[Sin[x],{x,0,4}]]]/.x->2	3.0	1e-09
+PadeApproximant[Log[1+x],{x,0,{3,2}}]/.x->2	1.1014492753623188	1e-09
+Integrate[Exp[-3x^2]Cos[2x],{x,-Infinity,Infinity}]	0.73324562719005867	1e-09
+Integrate[x^2Exp[-x^2+x]Sin[3x+1],{x,-Infinity,Infinity}]	-0.5036003874717407	1e-09
+Limit[Log[x]/x^a,x->Infinity,Assumptions->a>0]	0.0	1e-09
+Limit[x^a Exp[-b x],x->Infinity,Assumptions->a>0&&b>0]	0.0	1e-09
+Limit[x-Log[Cosh[x]],x->Infinity]	0.69314718055994531	1e-09
+Limit[Log[3+Exp[2x]]-2x,x->Infinity]	0.0	1e-09
+Sum[k!/(2k+1)!!,{k,0,Infinity}]	1.5707963267948966	1e-09
+# Waves that are not even, equations of lists, coefficients as arrays
+NIntegrate[Sin[1/x],{x,0,1}]	0.50406706190692837	1e-08
+NIntegrate[Sin[x^2],{x,0,Infinity}]	0.62665706865775013	1e-07
+NIntegrate[Cos[x^3],{x,0,Infinity}]	0.77334294207798985	1e-07
+{x,y}/.Solve[{{1,2},{3,4}}.{x,y}=={5,6},{x,y}]	{{-4.0,4.5}}	1e-09
+{x,y}/.FindRoot[{x^2+y^2==4,x y==1},{x,2},{y,0.5}]	{1.9318516525781366,0.51763809020504152}	1e-09
+CoefficientArrays[x^2+3x y-y+5,{x,y}]	{5,{0,-1},{{1,3},{0,0}}}	1e-09
+Limit[x^a Log[x],x->0,Assumptions->a>0]	0.0	1e-09
+# Regions whose edges say something without words, against a count by planes
+Integrate[Boole[x+y+z<1],{x,0,1},{y,0,1},{z,0,1}]	0.16666666666666667	1e-09
+Integrate[1,Element[{x,y,z},ImplicitRegion[x+y+z<3/2&&0<=x<=1&&0<=y<=1&&0<=z<=1,{x,y,z}]]]	0.5	1e-09
+Integrate[x,Element[{x,y,z},ImplicitRegion[x+2y+3z<2&&0<=x<=1&&0<=y<=1&&0<=z<=1,{x,y,z}]]]	0.076388888888888889	1e-09
+Integrate[1,Element[{x,y},ImplicitRegion[x^2<y<x+2&&y<3,{x,y}]]]	4.1307682818044213	1e-09
+# Limits of powers whose base is on a known side of 1
+Limit[a^x,x->Infinity,Assumptions->0<a<1]	0.0	1e-09
+If[Limit[a^x,x->Infinity,Assumptions->a>1]==Infinity,1,0]	1.0	1e-09
+If[Limit[(a-1)^x,x->Infinity,Assumptions->a>2]==Infinity,1,0]	1.0	1e-09
+If[Limit[a^(2x)/x,x->Infinity,Assumptions->a>1]==Infinity,1,0]	1.0	1e-09
+Limit[x^5 a^(-x),x->Infinity,Assumptions->a>1]	0.0	1e-09
+# Integrals that have a value only for some letters
+Integrate[a^x/3^x,{x,0,Infinity},Assumptions->0<a<3]/.a->2	2.4663034623764317	1e-09
+Integrate[Exp[-a x]Sin[b x]/x,{x,0,Infinity},Assumptions->a>0&&b>0]/.{a->2,b->3}	0.98279372324732907	1e-09

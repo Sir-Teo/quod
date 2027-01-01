@@ -611,6 +611,12 @@ pub fn closed(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> R<Option
         let Some(g) = found(cx, "Simplify[ff + (ff /. xx -> -xx)]", &[("ff", f), ("xx", x)])? else { return Ok(None) };
         (g, int(0))
     } else { (f.clone(), lo.clone()) };
+    if all {
+        let mut more = vec![];
+        if let Some(v) = bell(cx, &whole, x, &mut more)? {
+            if let Some(value) = tested(cx, &whole, x, &from, hi, &v, &more)? { return Ok(Some(Closed { value, how: "The integral of Exp[-a x^2 + b x] is Sqrt[Pi/a] Exp[b^2/(4 a)], with powers of x as derivatives by b and with Cos and Sin as parts of an exponential of an imaginary number.".into(), needs: more })); }
+        }
+    }
     let mut more = vec![];
     if lo.is_int(0) && hi.is(sym::INFINITY) && has_head(&f, "Sin") | has_head(&f, "Cos") {
         if let Some(v) = waves(cx, &f, x, &mut more)? {
@@ -628,7 +634,72 @@ pub fn closed(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> R<Option
     if let Some(v) = steps(cx, &f, x, &lo, hi, 2, &mut needs)? {
         if let Some(value) = tested(cx, &whole, x, &from, hi, &v, &needs)? { return Ok(Some(Closed { value, how: format!("By parts, or with the tangent in the place of {x}. {KNOWN}"), needs })); }
     }
+    // Divided by x: the integral of the Laplace transform over the other letter, as those of (Exp[-a x] - Exp[-b x])/x
+    if lo.is_int(0) && hi.is(sym::INFINITY) && !all {
+        let p = Expr::sym("\u{1}s");
+        let Some(g) = found(cx, "Expand[Simplify[ff xx]]", &[("ff", &f), ("xx", x)])? else { return Ok(None) };
+        // It is there only where all exponential functions fall
+        let mut needs = vec![];
+        let (mut rates, mut odd, mut turning) = (vec![], false, vec![]);
+        for t in g.args_if(sym::PLUS).unwrap_or(std::slice::from_ref(&g)) {
+            let mut up = vec![];
+            for t in factors(t) {
+                if !t.contains(x) { continue; }
+                match (t.head_name(), t.args()) {
+                    (Some("Power"), [b, u]) if !b.contains(x) => up.push(if b.is(sym::E) { u.clone() } else { times(vec![u.clone(), Expr::fn1(sym::LOG, b.clone())]) }),
+                    (Some("Cos" | "Sin"), [_]) => turning.extend(letters(&t).into_iter().filter(|l| l != x)),
+                    _ if letters(&t).iter().all(|l| l == x) => {}
+                    _ => odd = true,
+                }
+            }
+            let up = plus(up);
+            if letters(&up).iter().any(|l| l != x) { rates.push(up); }
+        }
+        if odd { return Ok(None); }
+        for u in rates {
+            let Some(k) = found(cx, "Simplify[-D[uu, xx]]", &[("uu", &u), ("xx", x)])?.filter(|k| !k.contains(x)) else { return Ok(None) };
+            needs.push(Expr::fn2(sym::GREATER, k, int(0)));
+        }
+        let Some(t) = found(cx, "LaplaceTransform[gg, xx, ss]", &[("gg", &g), ("xx", x), ("ss", &p)])?.filter(|t| !has_head(t, "LaplaceTransform")) else { return Ok(None) };
+        let Some(w) = found(cx, "Simplify[Integrate[tt, ss]]", &[("tt", &t), ("ss", &p)])? else { return Ok(None) };
+        let mut ends = vec![];
+        for to in [Expr::symbol(sym::INFINITY), int(0)] { ends.push(cx.glance(&put("Limit[ww, ss -> aa]", &[("ww", &w), ("ss", &p), ("aa", &to)]), 300_000_000)?); }
+        if let [Some(a), Some(b)] = &ends[..] {
+            let mut value = tested(cx, &f, x, &lo, hi, &minus(a, b), &needs)?;
+            if value.is_none() && !turning.is_empty() {
+                for l in turning { let c = Expr::fn2(sym::GREATER, l, int(0)); if !needs.contains(&c) { needs.push(c); } }
+                value = tested(cx, &f, x, &lo, hi, &minus(a, b), &needs)?;
+            }
+            if let Some(value) = value { return Ok(Some(Closed { value, how: format!("What is divided by {x} has a Laplace transform, and its integral from 0 on is this one. {KNOWN}"), needs })); }
+        }
+    }
     Ok(None)
+}
+/// c x^n Exp[-a x^2 + b x + d] with Cos[k x + e] or Sin[k x + e], over all numbers.
+fn bell(cx: &mut Cx, f: &Expr, x: &Expr, needs: &mut Vec<Expr>) -> R<Option<Expr>> {
+    let (mut front, mut up, mut wave, mut n) = (vec![], vec![], None, 0);
+    for g in factors(f) {
+        if !g.contains(x) { front.push(g); continue; }
+        match (g.head_name(), g.args()) {
+            (Some("Power"), [b, p]) if !b.contains(x) => up.push(if b.is(sym::E) { p.clone() } else { times(vec![p.clone(), Expr::fn1(sym::LOG, b.clone())]) }),
+            (Some("Power"), [b, p]) if b == x => match p.as_i64() { Some(p) if (1..=12).contains(&p) => n += p, _ => return Ok(None) },
+            (Some("Cos" | "Sin"), [u]) if wave.is_none() => wave = Some((g.head_name() == Some("Cos"), u.clone())),
+            _ if g == *x => n += 1,
+            _ => return Ok(None),
+        }
+    }
+    let Some((cos, u)) = wave else { return Ok(None) };
+    if up.is_empty() { return Ok(None); }
+    let Some(cs) = found(cx, "{CoefficientList[Expand[pp], xx], CoefficientList[Expand[uu], xx]}", &[("pp", &plus(up)), ("uu", &u), ("xx", x)])?.and_then(|c| crate::decimals::elements(&c)) else { return Ok(None) };
+    let (Some(p), Some(u)) = (crate::decimals::elements(&cs[0]), crate::decimals::elements(&cs[1])) else { return Ok(None) };
+    let ([d, b, m], [e, k]) = (&p[..], &u[..]) else { return Ok(None) };
+    let Some(a) = found(cx, "-mm", &[("mm", m)])? else { return Ok(None) };
+    needs.push(Expr::fn2(sym::GREATER, a.clone(), int(0)));
+    let t = Expr::sym("\u{1}t");
+    let w = put("Simplify[ComplexExpand[part[Simplify[D[Exp[tt^2/(4 aa)], {tt, nn}] /. tt -> bb + I kk] (Cos[ee] + I Sin[ee])]]]", &[("tt", &t), ("aa", &a), ("nn", &int(n)), ("bb", b), ("kk", k), ("ee", e)]);
+    let w = at(&w, &Expr::sym("part"), &Expr::sym(if cos { "Re" } else { "Im" }));
+    let Some(w) = found(cx, "ww", &[("ww", &w)])? else { return Ok(None) };
+    Ok(Some(times(vec![times(front), put("Sqrt[Pi/aa] Exp[dd]", &[("aa", &a), ("dd", d)]), w])))
 }
 /// Half the sum of the function and its mirror image has the same integral.
 fn mirrored(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> R<Option<(Expr, String)>> {
@@ -662,12 +733,15 @@ fn tested(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr, v: &Expr, needs
     }
     let names: Vec<Expr> = letters(&Expr::list(vec![f.clone(), v.clone(), lo.clone(), hi.clone()])).into_iter().filter(|l| l != x).collect();
     let mut seen = 0;
-    for places in [[7, 13, 9, 11, 5], [12, 5, 15, 8, 17], [3, 8, 6, 4, 9], [31, 24, 18, 27, 22]] {
+    for places in [[7, 13, 9, 11, 5], [12, 5, 15, 8, 17], [3, 8, 6, 4, 9], [31, 24, 18, 27, 22], [7, -13, 9, -11, 5], [-12, 25, -15, 8, -17], [-31, -24, -18, -27, -22]] {
+        // What is said of all numbers holds for negative ones as well. These can only speak against it
+        let below = places.iter().any(|p| *p < 0);
+        if below && names.is_empty() { break; }
         let set = |e: &Expr| names.iter().enumerate().fold(e.clone(), |e, (i, n)| at(&e, n, &Expr::frac(places[i % 5], 10)));
         let mut fits = true;
         for c in needs { fits &= cx.glance(&set(c), 2_000_000)?.is_some_and(|c| c.is(sym::TRUE)); }
         if !fits { continue; }
-        let Some(w) = value_of(cx, &set(&v))? else { return Ok(None) };
+        let Some(w) = value_of(cx, &set(&v))? else { if below { continue; } return Ok(None) };
         // Each half by itself: the two halves of 1/x or of Sin[x] cancel, but neither has a value
         let middle = if hi.is(sym::INFINITY) && lo.any(&mut |t| t.is(sym::INFINITY)) { int(0) } else if hi.is(sym::INFINITY) { plus(vec![set(lo), int(1)]) } else { times(vec![Expr::frac(1, 2), plus(vec![set(lo), set(hi)])]) };
         let mut n = Some(0.0);
@@ -677,8 +751,8 @@ fn tested(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr, v: &Expr, needs
         }
         let Some(n) = n else { continue };
         if (w - n).abs() > 1e-6 * (1e-3 + n.abs()) { return Ok(None); }
-        seen += 1;
-        if names.is_empty() || seen == 2 { return Ok(Some(v)); }
+        seen += !below as i32;
+        if names.is_empty() { return Ok(Some(v)); }
     }
     Ok((seen > 0).then_some(v))
 }

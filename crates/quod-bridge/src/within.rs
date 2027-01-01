@@ -132,7 +132,8 @@ pub fn rules(r: &Expr, xs: &[Expr]) -> Option<Expr> {
     for p in &all {
         let qs = parts(p);
         let mut of: Vec<(Expr, Expr)> = vec![];
-        for q in &qs {
+        // C[1] stands for any whole number
+        for q in qs.iter().filter(|q| !q.args_if(sym::ELEMENT).is_some_and(|e| e[0].head_name() == Some("C") && e[1].is(sym::INTEGERS))) {
             let [l, v] = q.args_if(sym::EQUAL)? else { return None };
             if !xs.contains(l) { return None; }
             of.push((l.clone(), v.clone()));
@@ -166,6 +167,9 @@ pub fn other(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         return points(cx, &a[0], &crate::decimals::elements(&a[1]).unwrap_or(vec![a[1].clone()]), false);
     }
     if name == "NSolve" {
+        if let r @ Found::Weak(..) = crossing(cx, a)? {
+            return Ok(r);
+        }
         if let r @ Found::Weak(..) = system(cx, a)? {
             return Ok(r);
         }
@@ -178,6 +182,128 @@ pub fn other(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         Found::Weak(v, _) if name == "NSolve" => Found::Weak(cx.value(&Expr::fn1(sym::N, v))?, Basis::Machine),
         r => r,
     })
+}
+/// Two equations of two unknowns that are no polynomials, over the real numbers: one of them gives one unknown by the other, and
+/// the zeros of what remains are found where its sign changes.
+fn crossing(cx: &mut Cx, a: &[Expr]) -> F {
+    let xs = crate::calculus::unknowns(a);
+    let qs = parts(&a[0]);
+    let (eqs, rest): (Vec<Expr>, Vec<Expr>) = qs.into_iter().partition(|q| q.head_sym() == Some(sym::EQUAL) && q.len() == 2);
+    if xs.len() != 2 || eqs.len() != 2 || a.get(2).is_some_and(|d| !d.is(sym::REALS)) || a[0].variables().iter().any(|v| !xs.contains(v)) { return Ok(Found::Nothing); }
+    if cx.glance(&put("PolynomialQ[qq, vv]", &[("qq", &Expr::list(eqs.iter().map(|q| minus(&q.args()[0], &q.args()[1])).collect())), ("vv", &a[1])]), 5_000_000)?.is_some_and(|t| t.is(sym::TRUE)) { return Ok(Found::Nothing); }
+    for (i, k) in [(0, 1), (0, 0), (1, 1), (1, 0)] {
+        let (x, y) = (&xs[1 - k], &xs[k]);
+        let Some(v) = cx.glance(&put("Solve[qq, yy]", &[("qq", &eqs[i]), ("yy", y)]), 100_000_000)?.as_ref().and_then(values) else { continue };
+        if v.is_empty() || v.iter().any(|v| unfinished(v) || v.any(&mut |t| t.head_name() == Some("C"))) { continue; }
+        let other = minus(&eqs[1 - i].args()[0], &eqs[1 - i].args()[1]);
+        let mut out: Vec<(f64, f64)> = vec![];
+        let (lo, hi, ..) = span(cx, &rest, x)?;
+        for v in &v {
+            let Ok(p) = cx.compile(&[at(&other, y, v), v.clone()], std::slice::from_ref(x)) else { return Ok(Found::Nothing) };
+            let g = |t: f64| p.run(&[t]).map_or(f64::NAN, |v: Vec<f64>| v[0]);
+            let n = 20_000;
+            cx.spend(n as u64 * p.len() as u64)?;
+            let place = |k: usize| { let t = (k as f64 + 0.37) / n as f64; let t = if lo.is_finite() && hi.is_finite() { return lo + (hi - lo) * t; } else { 2.0 * t - 1.0 }; let u = t / (1.0 - t * t); if lo.is_finite() { lo + u.exp() } else if hi.is_finite() { hi - u.exp() } else { u } };
+            let mut before: Option<(f64, f64)> = None;
+            for k in 0..n {
+                let (t, w) = (place(k), g(place(k)));
+                if let Some((s, z)) = before {
+                    if z * w <= 0.0 {
+                        let (mut a, mut b, mut fa) = (s, t, z);
+                        for _ in 0..100 { let m = (a + b) / 2.0; let fm = g(m); if fm.is_nan() { break; } if fm * fa <= 0.0 { b = m } else { a = m; fa = fm } }
+                        let r: Option<Vec<f64>> = p.run(&[b]);
+                        if let Some(r) = r { if r[0].abs() <= 1e-6 * (z.abs() + w.abs() + 1e-300) && r[1].is_finite() { out.push((b, r[1])); } }
+                    }
+                }
+                before = if w.is_finite() { Some((t, w)) } else { None };
+            }
+        }
+        let point = |o: &(f64, f64)| { let (p, q) = if k == 1 { (o.0, o.1) } else { (o.1, o.0) }; [p, q] };
+        let mut all = vec![];
+        for o in &out {
+            let p = point(o);
+            let mut fits = true;
+            for q in &rest { fits &= cx.glance(&at(&at(q, &xs[0], &Expr::real(p[0])), &xs[1], &Expr::real(p[1])), 1_000_000)?.is_some_and(|t| t.is(sym::TRUE)); }
+            if fits && !all.iter().any(|a: &[f64; 2]| (a[0] - p[0]).abs() + (a[1] - p[1]).abs() < 1e-9 * (1.0 + p[0].abs() + p[1].abs())) { all.push(p); }
+        }
+        if all.is_empty() { continue; }
+        all.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+        cx.note(format!("These are the real solutions that were found: {} changes its sign there. One where it only touches 0 would be missed.", at(&other, y, &v[0]).text(80).0));
+        return Ok(Found::Weak(Expr::list(all.iter().map(|p| Expr::list(vec![rule(&xs[0], &Expr::real(p[0])), rule(&xs[1], &Expr::real(p[1]))])).collect()), Basis::Machine));
+    }
+    Ok(Found::Nothing)
+}
+/// `(a x + b) E^(c x) == k` and `a x + b == k E^(c x)`, `x^x == k` and `x Log[x] == k`: by ProductLog, with both of its real
+/// branches where both have a value. Each solution is put into the equation.
+pub fn lambert(cx: &mut Cx, a: &[Expr]) -> R<Option<Expr>> {
+    let [q, x, ..] = a else { return Ok(None) };
+    let (Some([l, r]), true) = (q.args_if(sym::EQUAL), x.as_sym().is_some()) else { return Ok(None) };
+    if a.get(2).is_some_and(|d| !d.is(sym::REALS)) || q.leaves() > 60 || !q.any(&mut |t| t.args_if(sym::POWER).is_some_and(|p| p[1].contains(x)) || t.head_sym() == Some(sym::LOG) && t.contains(x)) { return Ok(None); }
+    let w = |k: &Expr, low: bool| if low { Expr::call("ProductLog", vec![int(-1), k.clone()]) } else { Expr::call("ProductLog", vec![k.clone()]) };
+    let d = minus(l, r);
+    let mut out: Vec<Expr> = vec![];
+    // x^x == k, x Log[x] == k
+    let (side, k) = if r.contains(x) { (r, l) } else { (l, r) };
+    if k.contains(x) && side.contains(x) || !k.contains(x) {
+        let y = if *side == Expr::fn2(sym::POWER, x.clone(), x.clone()) { Some(Expr::fn1(sym::LOG, k.clone())) } else if *side == Expr::of(sym::TIMES, vec![x.clone(), Expr::fn1(sym::LOG, x.clone())]) { Some(k.clone()) } else { None };
+        if let Some(y) = y.filter(|_| !k.contains(x)) { for low in [true, false] { out.push(put("Exp[ww]", &[("ww", &w(&y, low))])); } }
+    }
+    if out.is_empty() {
+        if q.any(&mut |t| t.head_sym() == Some(sym::LOG) && t.contains(x)) { return Ok(None); }
+        // All powers with x above as u = E^x
+        let u = Expr::sym("\u{1}u");
+        let fine = std::cell::Cell::new(true);
+        let e = d.rebuild_with(&|_| None, &mut |t| match t.args_if(sym::POWER) {
+            Some([b, p]) if p.contains(x) && !b.contains(x) => {
+                let p = if *b == Expr::symbol(sym::E) { p.clone() } else { Expr::of(sym::TIMES, vec![Expr::fn1(sym::LOG, b.clone()), p.clone()]) };
+                let (c, rest) = (quod_engine::simplify::simplify(&Expr::call("D", vec![p.clone(), x.clone()])), at(&p, x, &int(0)));
+                let _ = &c; let slope = minus(&at(&p, x, &int(1)), &rest);
+                let slope = quod_engine::simplify::simplify(&slope);
+                let straight = quod_engine::simplify::simplify(&quod_engine::simplify::expand(&minus(&p, &quod_engine::arith::add(&Expr::of(sym::TIMES, vec![slope.clone(), x.clone()]), &rest)))).is_int(0);
+                if !straight { fine.set(false); }
+                put("Exp[rr] uu^cc", &[("rr", &rest), ("uu", &u), ("cc", &slope)])
+            }
+            _ => t,
+        });
+        if !fine.get() || !e.contains(&u) { return Ok(None); }
+        // (a x + b) u^c + m x + n
+        let mut c: Option<Expr> = None;
+        e.visit(&mut |t| { if let Some([b, p]) = t.args_if(sym::POWER) { if *b == u { if c.as_ref().is_some_and(|c| c != p) { fine.set(false); } c = Some(p.clone()); } } true });
+        let Some(c) = c.filter(|_| fine.get()) else { return Ok(None) };
+        let e = at(&e, &Expr::fn2(sym::POWER, u.clone(), c.clone()), &u);
+        let Some(cs) = found(cx, "{CoefficientList[Coefficient[Expand[ee], uu, 1], xx], CoefficientList[Coefficient[Expand[ee], uu, 0], xx], PolynomialQ[ee, {uu, xx}]}", &[("ee", &e), ("uu", &u), ("xx", x)])? else { return Ok(None) };
+        let [p, z, t] = cs.args() else { return Ok(None) };
+        let (Some(p), Some(z), true) = (crate::decimals::elements(p), crate::decimals::elements(z), t.is(sym::TRUE)) else { return Ok(None) };
+        // u (a x + b) == k E^(-c x) turned around, or as it is
+        let (a_, b, k, c) = match (&p[..], &z[..]) {
+            ([b, a_], [n]) => (a_.clone(), b.clone(), minus(&int(0), n), c),
+            ([m], [b, a_]) => (a_.clone(), b.clone(), minus(&int(0), m), minus(&int(0), &c)),
+            _ => return Ok(None),
+        };
+        let with = &[("aa", &a_), ("bb", &b), ("kk", &k), ("cc", &c)];
+        let Some(y) = found(cx, "Simplify[kk cc/aa Exp[bb cc/aa]]", with)? else { return Ok(None) };
+        for low in [true, false] { out.push(put("ww/cc - bb/aa", &[("ww", &w(&y, low)), ("cc", &c), ("bb", &b), ("aa", &a_)])); }
+        if !letters(&y).is_empty() {
+            cx.note("ProductLog[k, z] for other whole k gives the other solutions.");
+            return Ok(found(cx, "Simplify[vv]", &[("vv", &out[1])])?.map(|v| Expr::list(vec![Expr::list(vec![rule(x, &v)])])));
+        }
+    }
+    let mut good: Vec<(f64, Expr)> = vec![];
+    for v in out {
+        let Some(n) = value_of(cx, &v)? else { continue };
+        if !n.is_finite() || good.iter().any(|g| (g.0 - n).abs() < 1e-7) { continue; }
+        // 4, where that is the solution
+        let mut v = v;
+        for m in 1..=12i64 { let t = n * m as f64; if (t - t.round()).abs() < 1e-9 * (1.0 + t.abs()) && t.abs() < 1e6 { let f = Expr::frac(t.round() as i64, m); if cx.glance(&at(q, x, &f), 5_000_000)?.is_some_and(|t| t.is(sym::TRUE)) { v = f; } break; } }
+        let Some((p, q)) = value_of(cx, &at(l, x, &v))?.zip(value_of(cx, &at(r, x, &v))?) else { return Ok(None) };
+        if (p - q).abs() > 1e-9 * (1.0 + p.abs() + q.abs()) { return Ok(None); }
+        let v = if v.as_rat().is_some() { v } else { found(cx, "Simplify[vv]", &[("vv", &v)])?.unwrap_or(v) };
+        good.push((n, v));
+    }
+    if good.is_empty() { return Ok(None); }
+    good.sort_by(|a, b| a.0.total_cmp(&b.0));
+    cx.note("These are the real solutions.");
+    Ok(Some(Expr::list(good.into_iter().map(|g| Expr::list(vec![rule(x, &g.1)])).collect())))
 }
 /// Whole numbers tried one by one: all that fit between the bounds that the conditions give, or, with `one`, the first
 /// that is found, in growing boxes around 0. Every point that is given was put into the conditions exactly.

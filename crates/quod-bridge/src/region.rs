@@ -25,6 +25,40 @@ fn list(e: &Expr) -> Option<Vec<Expr>> {
 fn letter(k: usize) -> Expr {
     Expr::sym(&format!("\u{1}p{k}"))
 }
+/// `Integrate[Boole[conditions] f, {x, a, b}, {y, c, d}]` as the integral of f over the region that the conditions describe.
+pub fn masked(cx: &mut Cx, a: &[Expr]) -> R<Option<(Expr, Vec<Expr>, Expr)>> {
+    let mut qs = vec![];
+    let mut rest = vec![];
+    for g in crate::families::factors(&a[0]) { match g.args_of("Boole") { Some([c]) => qs.extend(crate::within::parts(c)), _ => rest.push(g) } }
+    if qs.is_empty() { return Ok(None); }
+    let mut xs = vec![];
+    let squares = qs.len() == 1;
+    let mut open = true;
+    for r in &a[1..] {
+        let Some([x, lo, hi]) = r.args_if(sym::LIST) else { return Ok(None) };
+        let (lo, hi) = (cx.value(lo)?, cx.value(hi)?);
+        xs.push(x.clone());
+        for (b, less) in [(lo, true), (hi, false)] {
+            if b.any(&mut |t| t.is(sym::INFINITY)) { continue; }
+            open = false;
+            qs.push(if less { Expr::fn2(sym::LESS_EQUAL, b, x.clone()) } else { Expr::fn2(sym::LESS_EQUAL, x.clone(), b) });
+        }
+    }
+    let f = times(rest);
+    // The inside of a circle is best described by its radius
+    if squares && open && xs.len() <= 3 {
+        if let Some([(l, op, r)]) = crate::within::links(&qs[0]).as_deref() {
+            let (l, r) = if op.starts_with("Less") { (l, r) } else { (r, l) };
+            let all = sum(xs.iter().map(|x| Expr::fn2(sym::POWER, x.clone(), int(2))).collect());
+            if let Some(k) = found(cx, "Expand[rr - ll + aa]", &[("rr", r), ("ll", l), ("aa", &all)])?.filter(|k| !xs.iter().any(|x| k.contains(x))) {
+                let (zero, k) = (Expr::list(vec![int(0); xs.len()]), Expr::fn1(sym::SQRT, k));
+                return Ok(Some((f, xs.clone(), Expr::call(if xs.len() == 2 { "Disk" } else { "Ball" }, vec![zero, k]))));
+            }
+        }
+    }
+    let region = Expr::call("ImplicitRegion", vec![Expr::of(sym::AND, qs), Expr::list(xs.clone())]);
+    Ok(pieces(cx, &region, &xs)?.map(|_| (f, xs, region)))
+}
 /// The letters and the region of `Element[{x, y}, region]`.
 pub fn spec(e: &Expr) -> Option<(Vec<Expr>, Expr)> {
     // That a list is in a region is said of each of its letters once the kernel has looked at it
@@ -220,6 +254,9 @@ fn edges(q: &Expr, x: &Expr, lo: &mut Vec<Expr>, hi: &mut Vec<Expr>) -> Option<(
 }
 /// The parts of the region that inequalities describe, each between edges that depend on the letters before.
 pub fn described(cx: &mut Cx, rule: &Expr, xs: &[Expr]) -> R<Option<Vec<Piece>>> {
+    split(cx, rule, xs, 0)
+}
+fn split(cx: &mut Cx, rule: &Expr, xs: &[Expr], deep: usize) -> R<Option<Vec<Piece>>> {
     let Some(r) = cx.quietly(&put("Reduce[rr, vv, Reals]", &[("rr", rule), ("vv", &Expr::list(xs.to_vec()))]), 600_000_000)? else { return Ok(None) };
     if r.is(sym::FALSE) { return Ok(Some(vec![])); }
     // And and Or multiplied out
@@ -235,6 +272,8 @@ pub fn described(cx: &mut Cx, rule: &Expr, xs: &[Expr]) -> R<Option<Vec<Piece>>>
     let mut out = vec![];
     'part: for p in all {
         let mut ranges = vec![];
+        // 0 <= z < 1 - x - y says without words that x + y < 1. An integral would go backwards where that is not so
+        let mut unsaid = vec![];
         for (k, x) in xs.iter().enumerate() {
             let (mut lo, mut hi) = (vec![], vec![]);
             for q in p.iter().filter(|q| q.contains(x) && !xs[k + 1..].iter().any(|y| q.contains(y))) {
@@ -242,8 +281,21 @@ pub fn described(cx: &mut Cx, rule: &Expr, xs: &[Expr]) -> R<Option<Vec<Piece>>>
                 if q.head_sym() == Some(sym::EQUAL) { continue 'part; }
                 if edges(q, x, &mut lo, &mut hi).is_none() { return Ok(None); }
             }
+            let before: Vec<Expr> = p.iter().filter(|q| !xs[k..].iter().any(|y| q.contains(y))).cloned().collect();
+            for l in &lo { for h in &hi {
+                if !xs.iter().any(|x| l.contains(x) || h.contains(x)) { continue; }
+                let back = Expr::of(sym::AND, [before.clone(), vec![Expr::fn2(sym::LESS, h.clone(), l.clone())]].concat());
+                let none = cx.quietly(&put("Reduce[rr, vv, Reals]", &[("rr", &back), ("vv", &Expr::list(xs[..k].to_vec()))]), 600_000_000)?.is_some_and(|r| r.is(sym::FALSE));
+                if !none { unsaid.push(Expr::fn2(sym::LESS_EQUAL, l.clone(), h.clone())); }
+            } }
             let one = |mut v: Vec<Expr>, name: &str, none: &str| match v.len() { 0 => put(none, &[]), 1 => v.remove(0), _ => Expr::call(name, v) };
             ranges.push((x.clone(), one(lo, "Max", "-Infinity"), one(hi, "Min", "Infinity")));
+        }
+        if !unsaid.is_empty() {
+            if deep > 2 { return Ok(None); }
+            let Some(v) = split(cx, &Expr::of(sym::AND, [p, unsaid].concat()), xs, deep + 1)? else { return Ok(None) };
+            out.extend(v);
+            continue;
         }
         out.push(Piece { at: xs.to_vec(), unit: int(1), ranges });
     }

@@ -433,6 +433,27 @@ pub(super) fn expand(cx: &mut Cx, a: &[Expr]) -> R {
     if let Some(v) = inner {
         return Ok(Out::Done(super::poly::expand(cx, &v)?));
     }
+    // The same inside of a formula: Abs[x + I y]^2
+    let mut inside: Vec<Expr> = vec![];
+    x.visit(&mut |t| {
+        if t != x && t.len() == 1 && matches!(t.head_sym().map(|s| s.name()), Some("Abs" | "Arg" | "Re" | "Im")) && !inside.contains(t) { inside.push(t.clone()); }
+        true
+    });
+    let mut y = x.clone();
+    for t in inside {
+        let z = &t.args()[0];
+        let v = match t.head_sym().map(|s| s.name()) {
+            _ if is_real(cx, z) => None,
+            Some("Abs") => modulus(cx, z)?,
+            Some("Arg") => angle(cx, z)?,
+            Some("Re") => parts(cx, z)?.map(|p| p.0),
+            _ => parts(cx, z)?.map(|p| p.1),
+        };
+        if let Some(v) = v { y = y.subst_raw(&t, &v); }
+    }
+    if y != *x {
+        return Ok(Out::Eval(Expr::call("ComplexExpand", [vec![y], a[1..].to_vec()].concat())));
+    }
     if let Some(v) = whole(cx, x)? {
         return Ok(Out::Done(v));
     }

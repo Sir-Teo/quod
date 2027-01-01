@@ -266,7 +266,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("SingularValueDecomposition", "{u, w, v} with m == u . w . ConjugateTranspose[v], where w has the singular values on its diagonal").args(1, 1).run(Exact, |cx, a| match machine::given(cx, &a[0], "SingularValueDecomposition")? {
         Some(m) => machine::svd(cx, &m),
         None => match matrix(cx, &a[0], "SingularValueDecomposition")? {
-            Some(_) => cx.refuse(Kind::Unsupported, "SingularValueDecomposition needs machine numbers here, as in SingularValueDecomposition[N[m]]"),
+            Some(m) => exact_svd(cx, &a[0], &m),
             None => Ok(Out::Same),
         },
     }).examples(&[("SingularValueDecomposition[{{0.,2.},{0.,0.}}][[2]]", "{{2.,0.},{0.,0.}}")]),
@@ -537,6 +537,54 @@ fn by_hand(cx: &mut Cx, mut a: Vec<Vec<Expr>>, wide: usize) -> Result<(Vec<Vec<E
 fn shortest(cx: &mut Cx, e: Expr) -> Result<Expr, Stop> {
     let v = cx.value(&e)?;
     if v.is_atom() || C::of(&v).is_some() { Ok(v) } else { cx.value(&Expr::call("Simplify", vec![v])) }
+}
+/// From the eigenvectors of the smaller one of `m^T . m` and `m . m^T`: the other side is `m . v / s`, and what is missing of it
+/// is perpendicular to what is there.
+fn exact_svd(cx: &mut Cx, e: &Expr, m: &Rows) -> R {
+    let (rows, wide) = (m.rows.len(), m.wide);
+    if rows > 6 || wide > 6 || m.rows.iter().flatten().any(|x| x.as_rat().is_none()) {
+        return cx.refuse(Kind::Unsupported, "SingularValueDecomposition works exactly for small matrices of fractions, and with machine numbers for others, as in SingularValueDecomposition[N[m]]");
+    }
+    let flip = wide > rows;
+    let call = |h: &str, v: Vec<Expr>| Expr::call(h, v);
+    let t = call("Transpose", vec![e.clone()]);
+    let (a, b) = if flip { (t, e.clone()) } else { (e.clone(), t) };
+    let g = cx.value(&Expr::call("Dot", vec![b, a.clone()]))?;
+    let both = cx.value(&call("Eigensystem", vec![g]))?;
+    let (Some(l), Some(v)) = (both.at(0), both.at(1)) else { return Ok(Out::Same) };
+    // Equal eigenvalues stand side by side, and only their vectors may still be at an angle
+    let v = cx.value(&call("Simplify", vec![call("Orthogonalize", vec![v])]))?;
+    let n = rows.min(wide);
+    let mut pairs: Vec<(Expr, Expr)> = vec![];
+    for k in 0..n {
+        let (Some(l), Some(v)) = (l.at(k), v.at(k)) else { return Ok(Out::Same) };
+        pairs.push((cx.value(&Expr::fn1(sym::SQRT, l))?, v));
+    }
+    let mut left = vec![];
+    for (s, v) in &pairs {
+        if s.is_int(0) { continue; }
+        let u = Expr::of(sym::TIMES, vec![Expr::call("Dot", vec![a.clone(), v.clone()]), Expr::fn2(sym::POWER, s.clone(), Expr::from(-1))]);
+        left.push(cx.value(&call("Simplify", vec![u]))?);
+    }
+    let size = rows.max(wide);
+    if left.len() < size {
+        let more = if left.is_empty() { call("IdentityMatrix", vec![Expr::from(size as i64)]) } else { call("Orthogonalize", vec![call("NullSpace", vec![Expr::list(left.clone())])]) };
+        let more = cx.value(&call("Simplify", vec![more]))?;
+        for k in 0.. { let Some(r) = more.at(k) else { break }; left.push(r); }
+    }
+    let all: Vec<Expr> = pairs.iter().map(|p| p.1.clone()).collect();
+    let (u, v) = if flip { (all, left) } else { (left, all) };
+    let w = Expr::list((0..rows).map(|i| Expr::list((0..wide).map(|j| if i == j { pairs[i].0.clone() } else { Expr::from(0) }).collect())).collect());
+    let turned = |v: Vec<Expr>| call("Transpose", vec![Expr::list(v)]);
+    let (u, v) = (cx.value(&turned(u))?, cx.value(&turned(v))?);
+    // Both are turns, and the product is the matrix
+    let plain = |e: &Expr| call("N", vec![e.clone()]);
+    let back = call("Dot", vec![plain(&u), plain(&w), call("Transpose", vec![plain(&v)])]);
+    let off = cx.value(&call("Max", vec![call("Abs", vec![Expr::fn2(sym::PLUS, back, Expr::fn2(sym::TIMES, Expr::from(-1), plain(e)))])]))?;
+    if off.as_real().or(off.as_i64().map(|k| k as f64)).is_none_or(|x| x > 1e-9) {
+        return cx.refuse(Kind::Unsupported, "The eigenvectors have no short formulas here. Ask for SingularValueDecomposition[N[m]]");
+    }
+    Ok(Out::Done(Expr::list(vec![u, w, v])))
 }
 /// The rows right of a square matrix after elimination, for decimals with many digits. Every step is done with enclosures, so
 /// the digits that are given are certain.

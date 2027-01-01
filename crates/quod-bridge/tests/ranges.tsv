@@ -223,3 +223,11 @@ Expectation[x+1,Distributed[x,UniformDistribution[{-1,0}]]]	1/2
 Expectation[Max[x,a],Distributed[x,UniformDistribution[{0,1}]]]/.a->1/2	5/8
 PDF[BinomialDistribution[3,0],0]	1
 Integrate[Cos[a x]/(b^2+x^2),{x,-Infinity,Infinity}]	Pi E^(-Abs[a] Abs[b])/Abs[b]	Element[b, Reals]; Abs[b] != 0; b != 0
+# A limit that is one thing for small letters and another for large ones
+Limit[a^x/x,x->Infinity]	!depends on the letters
+Limit[a^x Exp[-2x],x->Infinity]	!depends on the letters
+Limit[a^x/3^x,x->Infinity]	!depends on the letters
+Limit[(a-1)^x,x->Infinity,Assumptions->a>1]	-
+Limit[a^n/n!,n->Infinity]	0
+# Conditions without which there is no integral
+Integrate[a^x,{x,0,Infinity}]	-1/Log[a]	-Log[a] > 0
