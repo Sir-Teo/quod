@@ -133,6 +133,10 @@ fn measure(cx: &mut Cx, a: &[Expr]) -> R {
     }
 }
 fn convert(cx: &mut Cx, a: &[Expr]) -> R {
+    // The base units of a quantity alone are found by the area mechanics
+    if a.len() < 2 {
+        return Ok(Out::Same);
+    }
     if let Some(u) = crate::spelling::unit_of(&a[1]) {
         return Ok(Out::Eval(Expr::call("UnitConvert", vec![a[0].clone(), Expr::str(&u)])));
     }
@@ -239,7 +243,7 @@ pub const FUNCTIONS: &[Function] = &[
     Function::new("Cone", "Cone[{{0, 0, 0}, {0, 0, 4}}, 3] is a cone by the middle of its base, its tip and its radius"),
     Function::new("Tetrahedron", "Tetrahedron[{p1, p2, p3, p4}] is a pyramid by its four corners"),
     Function::new("Quantity", "Quantity[5, \"km\"] is a number with a unit; Quantity[\"5 km + 3 m\"] works out what is written").attrs(FORM).args(1, 2).run(Basis::Exact, measure).examples(&[("Quantity[5,\"Kilonewtons\"/\"Meters\"]", "Quantity[5,\"kN/m\"]"), ("Quantity[\"2 km + 500 m\"]", "Quantity[5/2,\"km\"]")]),
-    Function::new("UnitConvert", "UnitConvert[quantity, unit] is the same in another unit: UnitConvert[Quantity[1, \"m/s\"], \"km/h\"]").args(2, 2).run(Basis::Exact, convert).examples(&[("UnitConvert[Quantity[1.5,\"Meters\"/\"Seconds\"],\"KilometersPerHour\"]", "Quantity[5.4,\"km/h\"]"), ("UnitConvert[Quantity[1,\"mi\"],\"km\"]", "Quantity[201168/125000,\"km\"]")]),
+    Function::new("UnitConvert", "UnitConvert[quantity, unit] is the same in another unit: UnitConvert[Quantity[1, \"m/s\"], \"km/h\"]").args(1, 2).run(Basis::Exact, convert).examples(&[("UnitConvert[Quantity[1.5,\"Meters\"/\"Seconds\"],\"KilometersPerHour\"]", "Quantity[5.4,\"km/h\"]"), ("UnitConvert[Quantity[1,\"mi\"],\"km\"]", "Quantity[201168/125000,\"km\"]")]),
     Function::new("CityPosition", "CityPosition[\"Berlin\"] is {name with country, country, latitude, longitude, zone of time} of a town, in degrees").args(1, 1).run(Basis::Exact, city).examples(&[("CityPosition[\"Berlin\"]", "{\"Berlin, Germany\", \"Germany\", 1313/25, 1341/100, \"Europe/Berlin\"}")]),
     Function::new("CountryPosition", "CountryPosition[\"France\"] is {name, two letters, continent, capital, its latitude and longitude, the letters of the neighbours} of a country, and {} if there is none of this name").args(1, 1).run(Basis::Sourced, country_position).examples(&[("CountryPosition[\"holland\"][[1]]", "\"Netherlands\""), ("CountryPosition[\"Paris\"]", "{}")]),
     Function::new("TownsNear", "TownsNear[latitude, longitude, kilometres, people] is {name with country, country, latitude, longitude, people} of the towns of at least this size around a place, nearest first").args(4, 4).run(Basis::Sourced, towns_near).examples(&[("TownsNear[52.5, 13.4, 10, 1000000][[1, 1]]", "\"Berlin, Germany\"")]),

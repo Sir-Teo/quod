@@ -9,7 +9,7 @@
 //! on paper; a formula can belong to several substances
 //! Later: solubility, equilibrium constants, cells, structures and shapes of molecules, organic names, pH of foods
 #![forbid(unsafe_code)]
-use quod_area::{Area, Basis::Exact, Basis::Sampled, Basis::Sourced, Entry};
+use quod_area::{Area, Basis::Exact, Basis::Machine, Basis::Sampled, Basis::Sourced, Entry};
 mod acid;
 mod amount;
 mod atom;
@@ -190,6 +190,10 @@ pub const AREA: Area = Area::new("solutions", "Solutions and reactions", &[
             ("ph of 0.1 M acetic acid and 0.1 M sodium acetate", "119/25"), ("ph of 50 ml of 0.1 M HCl and 30 ml of 0.1 M NaOH", "8/5"), ("ph of 0.1 M sodium bicarbonate", "417/50"), ("SolutionPH[{{Quantity[1/10, \"mol/L\"], \"CuSO4\"}}]", "refused metal ion"), ("ph of 0.1 M glucose", "refused No acid constant"),
             ("buffer 0.1 M acetic acid 0.2 M sodium acetate ph", "253/50"), ("ph of 0.1 M CaCO3", "refused hardly dissolves"), ("ph of 0.1 M calcium phosphate", "refused hardly dissolves"), ("ph of 0.1 M benzoic acid", "refused hardly dissolves"), ("ph of 0.001 M benzoic acid", "183/50"),
         ]).revision(2),
+    Entry::kind("BufferPart", "one side of a buffer with its concentration: 0.1 M acetic acid", acid::is_part).read(acid::read_part).samples(&[("0.1 m acetic acid", "{Quantity[1/10, \"mol/L\"], \"acetic acid\"}"), ("0.2 m acetate", "{Quantity[1/5, \"mol/L\"], \"acetate\"}")]),
+    Entry::run("BufferPH[first: BufferPart, second: BufferPart, pka: Number] -> Number", "the pH of a buffer from a given pKa: pKa + log10(base/acid)", Machine, acid::buffer).cite("Henderson 1908, Hasselbalch 1917; IUPAC Gold Book, buffer solution")
+        .ask(&["(ph|ph value|the ph) of [a] [buffer] [(of|with|made of|from)] {first} (and|with) {second} (with|and|,|for|if|when) [(a|the)] pka [(of|is|=)] {pka}", "[a] buffer (of|with|made of|from) {first} (and|with) {second} (with|and|,) [(a|the)] pka [(of|is|=)] {pka} [(,|:)] [(what is the|find the|calculate the)] ph", "buffer ph & {first} & {second} & pka [(of|is|=)] {pka}"])
+        .examples(&[("ph of a buffer of 0.1 M acetic acid and 0.2 M acetate with pKa 4.76", "506/100"), ("ph of a buffer of 0.3 M sodium acetate and 0.3 M acetic acid with pKa 4.76", "476/100"), ("ph of a buffer of 0.1 M ammonium chloride and 0.1 M ammonia with pka 9.25", "925/100"), ("BufferPH[{Quantity[1/10, \"mol/L\"], \"x\"}, {Quantity[1/10, \"mol/L\"], \"y\"}, 5]", "refused which of the two is the acid")]),
     Entry::run("PHAfterWater[solution: ChemSolution, water: Volume] -> Number", "the pH of a solution after water was added", Sourced, acid::ph_watered).cite(USGS).ask(&["(ph|the ph) (of|when|if|after|) {solution} (and|with|plus|mixed with|diluted with) {water} [of] water", "(ph|the ph) (when|if|after) {water} [of] water (is|are) added to {solution}"])
         .examples(&[("ph of 10 ml 0.1 M HCl and 990 ml water", "3"), ("PHAfterWater[{Quantity[1, \"mol/L\"], \"HCl\"}, Quantity[1, \"L\"]]", "refused how much of the solution")]),
     Entry::run("PHOfTwo[v: Volume, a: PHValue, w: Volume, b: PHValue] -> Number", "the pH of two mixed solutions of strong acids or bases, of which only the pH is known", Exact, acid::ph_of_two).cite("what H+ and OH- there is adds up; US EPA, pH").ask(&["(mix|mixing|ph of|ph when mixing) {v} (of|at|) ph {a} (and|with) {w} (of|at|) ph {b} [ph]"])

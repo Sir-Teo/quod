@@ -167,8 +167,15 @@ fn formulas() -> impl Iterator<Item = &'static Entry> {
 /// The entry that a name belongs to: `kinetic energy`, `pendulum`, `braking distance`, `period of a pendulum`. What the
 /// formula gives comes first, then a letter of a system whose words say enough: `time` alone could be anything.
 fn found(name: &str) -> Option<&'static Entry> {
+    // "KineticEnergy"
+    let joined = (!name.contains(' ') && name.chars().skip(1).any(char::is_uppercase)).then(|| spaced(name));
+    let name = joined.as_deref().unwrap_or(name);
     let of = |e: &&'static Entry, thing: &str| names(e).any(|n| n == thing);
     let letter = |e: &&'static Entry, w: &str| matches!(e.body, Body::System(l, _) if l.iter().any(|l| l.1.split('|').any(|n| n == w)));
+    let person = folded(name);
+    if let Some(e) = ALSO.iter().find(|a| a.0 == person).and_then(|a| formulas().find(|e| e.sig.split('[').next() == Some(a.1))) {
+        return Some(e);
+    }
     let whole = formulas().find(|e| of(e, name)).or_else(|| formulas().find(|e| name.contains(' ') && letter(e, name)));
     whole.or_else(|| {
         let (what, thing) = name.split_once(" of ")?;
@@ -176,13 +183,32 @@ fn found(name: &str) -> Option<&'static Entry> {
         formulas().find(|e| of(e, &thing) && letter(e, what))
     })
 }
+/// Laws from outside mechanics that books call by the name of a person: what they say, and what their letters mean.
+const LAWS: &[(&str, &str, &str)] = &[
+    ("ohms law", "U == R I1", "U voltage, R resistance, I1 current"), ("ideal gas law|ideal gas equation", "p V == n R T", "p pressure, V volume, n amount of substance, R gas constant, T temperature in kelvins"),
+    ("boyles law", "p1 V1 == p2 V2", "p1 first pressure, V1 first volume, p2 second pressure, V2 second volume"), ("charless law|charles law", "V1/T1 == V2/T2", "V1 first volume, T1 first temperature in kelvins, V2 second volume, T2 second temperature in kelvins"),
+    ("gay lussacs law", "p1/T1 == p2/T2", "p1 first pressure, T1 first temperature in kelvins, p2 second pressure, T2 second temperature in kelvins"), ("coulombs law", "F == k q1 q2/r^2", "F force, k the Coulomb constant, q1 first charge, q2 second charge, r distance"),
+    ("snells law|law of refraction", "n1 Sin[t1] == n2 Sin[t2]", "n1 first refractive index, t1 angle of the ray that comes in, n2 second refractive index, t2 angle of the ray that goes on"), ("joules law|joules first law", "P == I1^2 R", "P power, I1 current, R resistance"),
+    ("stefan boltzmann law", "P == s A T^4", "P power that is radiated, s Stefan-Boltzmann constant, A surface, T temperature in kelvins"), ("wiens law|wiens displacement law", "l == b/T", "l wavelength of the greatest brightness, b Wien's constant, T temperature in kelvins"),
+    ("beer lambert law|beers law", "A == e c l", "A absorbance, e molar absorptivity, c concentration, l length of the path"), ("faradays law", "U == -n DPhi/Dt", "U voltage, n number of turns, DPhi change of the magnetic flux, Dt time for it"),
+    ("mass energy equivalence|einsteins formula", "E1 == m c^2", "E1 energy, m mass, c speed of light"),
+];
+/// These laws of mechanics have the name of a person too.
+const ALSO: &[(&str, &str)] = &[("newtons second law", "NewtonForce"), ("hookes law", "SpringForce"), ("newtons law of gravitation", "GravityForce"), ("newtons law of universal gravitation", "GravityForce"), ("keplers third law", "OrbitPeriod")];
+fn folded(t: &str) -> String {
+    quod_area::fold(t).replace(['\'', '\u{2019}'], "").replace('-', " ")
+}
+fn law(t: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
+    let joined = if t.contains(' ') { folded(t) } else { folded(&spaced(t)) };
+    LAWS.iter().find(|l| l.0.split('|').any(|n| n == joined))
+}
 pub fn is_formula(e: &Expr) -> bool {
-    e.as_str().is_some_and(|t| found(t).is_some())
+    e.as_str().is_some_and(|t| found(t).is_some() || law(t).is_some())
 }
 pub fn read_formula(t: &str) -> Option<Expr> {
     let t = plain(t);
     // Hooke's law
-    [format!("{t} law"), t].into_iter().find(|t| found(t).is_some()).map(Expr::str)
+    [format!("{t} law"), t.clone()].into_iter().find(|t| law(t).is_some()).map(Expr::str).or_else(|| [format!("{t} law"), t].into_iter().find(|t| found(t).is_some()).map(Expr::str))
 }
 /// `MassDensity` as `mass density`
 fn spaced(kind: &str) -> String {
@@ -197,6 +223,13 @@ const CONSTANTS: [(&str, &str, &str); 3] = [(g!(), "g", "standard gravity"), (bi
 pub fn formula(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(5000)?;
     let name = a[0].as_str().unwrap_or("");
+    let joined = (!name.contains(' ') && name.chars().skip(1).any(char::is_uppercase)).then(|| spaced(name));
+    let name = joined.as_deref().unwrap_or(name);
+    if let (None, Some((_, f, letters))) = (found(name), law(name)) {
+        let mut lines = vec![quod_expr::parse(f).unwrap_or_else(|_| Expr::str(*f))];
+        lines.extend(letters.split(", ").filter_map(|l| l.split_once(' ')).map(|(l, w)| rule(Expr::str(l), Expr::str(w))));
+        return Ok(Out::Done(cx.value(&Expr::list(lines))?));
+    }
     let Some(e) = found(name) else { return cx.refuse(No::Unsupported, say!("No formula for {name} is known here", name)) };
     let read = |t: &str| quod_expr::parse(t).unwrap_or_else(|_| Expr::str(t));
     let (mut lines, mut words): (Vec<Expr>, Vec<Expr>) = (vec![], vec![]);
@@ -285,4 +318,116 @@ pub fn combinations(cx: &mut Cx, a: &[Expr]) -> R {
     }
     cx.note("Each line is one product, by the powers of its factors. Any products of them have no unit either");
     Ok(Out::Done(Expr::list(out)))
+}
+
+// ---------- quantities in other units ----------
+
+fn split(cx: &mut Cx, q: &Expr) -> R<(Expr, String, unit::Unit)> {
+    match (q.args(), unit::of(q)) {
+        ([v, u], Some(k)) => Ok((v.clone(), u.as_str().unwrap_or("").into(), k)),
+        _ => cx.refuse(No::Input, "This is no quantity with a unit that is known here, such as Quantity[3, \"m/s\"]"),
+    }
+}
+/// So much in metres, kilograms, seconds and the other base units; money and data stay what they are.
+pub fn to_base(cx: &mut Cx, a: &[Expr]) -> R {
+    let (v, u, k) = split(cx, &a[0])?;
+    let Some(b) = base_of(&u) else { return Ok(Out::Done(a[0].clone())) };
+    let v = cx.value(&k.base(v))?;
+    Ok(Out::Done(call("Quantity", vec![v, Expr::str(b)])))
+}
+/// How many factors a unit is written with.
+fn length(u: &str) -> usize {
+    u.split(['*', '/']).filter(|p| !p.trim_matches(['(', ')', '1', ' ']).is_empty()).count()
+}
+/// One unit with a name for a product of several: J for W*s.
+pub fn simplify(cx: &mut Cx, a: &[Expr]) -> R {
+    let (v, u, k) = split(cx, &a[0])?;
+    if k.dim == unit::NONE {
+        return Ok(Out::Eval(k.base(v)));
+    }
+    if length(&u) < 2 || k.coin.is_some() {
+        return Ok(Out::Done(a[0].clone()));
+    }
+    let named = ["N", "Pa", "J", "W", "V", "ohm", "C", "F", "S", "T", "Wb", "H", "lm", "lx"].into_iter().find(|n| unit::unit(n).is_some_and(|x| x.dim == k.dim));
+    let base = base_of(&u).filter(|b| length(b) < length(&u));
+    let Some(to) = named.map(String::from).or(base) else { return Ok(Out::Done(a[0].clone())) };
+    if to == "J" && u.contains('m') && u.contains('N') {
+        cx.note("A torque in newton metres has the same unit, and nobody calls that one joule");
+    }
+    let Some(w) = unit::unit(&to) else { return Ok(Out::Done(a[0].clone())) };
+    let v = cx.value(&w.show(k.base(v)))?;
+    Ok(Out::Done(call("Quantity", vec![v, Expr::str(to)])))
+}
+pub fn dimensions_of(cx: &mut Cx, a: &[Expr]) -> R {
+    let (_, u, _) = split(cx, &a[0])?;
+    dimensions(cx, &[Expr::str(u)])
+}
+/// Do all of these measure the same? Quantities and units in quotes; a plain number has no unit.
+pub fn same_kind(cx: &mut Cx, a: &[Expr]) -> R {
+    let given: Vec<&Expr> = a.iter().filter(|e| !e.is_sym("None")).collect();
+    let mut dims = vec![];
+    for e in given {
+        let u = match e.as_str() { Some(t) => unit::unit(t), None => unit::of(e) };
+        let Some(u) = u else { return cx.refuse(No::Input, say!("{u} is no unit that is known here", u = e)) };
+        dims.push((u.dim, u.coin));
+    }
+    Ok(Out::Done(Expr::bool(dims.windows(2).all(|w| w[0].0 == w[1].0))))
+}
+/// The units of `MixedUnit[{"h", "min", "s"}]`.
+fn mixed_parts(e: &Expr) -> Option<Vec<&str>> {
+    let [l] = e.args_of("MixedUnit")? else { return None };
+    l.is_list().then(|| l.args().iter().map(Expr::as_str).collect::<Option<Vec<_>>>()).flatten().filter(|v| (2..=6).contains(&v.len()))
+}
+pub fn is_mixed(e: &Expr) -> bool {
+    mixed_parts(e).is_some()
+}
+/// Whole numbers of all units but the last: 1 h, 23 min, 20 s.
+/// `Hours` is h, where a unit has a symbol.
+fn short(n: &str) -> &str {
+    let low = n.to_lowercase();
+    let is = |w: &str| w == low || low.strip_suffix('s') == Some(w);
+    if n.len() < 4 { return n }
+    unit::table::UNITS.iter().find(|u| !u.0.is_empty() && u.1.split(' ').any(is)).and_then(|u| u.0.split(' ').next()).unwrap_or(n)
+}
+pub fn mixed(cx: &mut Cx, a: &[Expr]) -> R {
+    let (v, u, k) = split(cx, &a[0])?;
+    let Some(names) = mixed_parts(&a[1]) else { return Ok(Out::Same) };
+    let mut units = vec![];
+    for n in &names {
+        let Some(x) = unit::unit(n).filter(|x| x.zero.is_zero() && x.pi == k.pi) else { return cx.refuse(No::Input, say!("The unit {n} is not known here", n = *n)) };
+        if x.dim != k.dim || x.coin != k.coin {
+            return cx.refuse(No::Input, say!("{a} and {b} are units of different things", a = u.as_str(), b = *n));
+        }
+        units.push((x, *n));
+    }
+    if units.windows(2).any(|w| w[0].0.factor <= w[1].0.factor) {
+        return cx.refuse(No::Input, "Write the largest unit first and the smallest one last");
+    }
+    let v = cx.value(&v)?;
+    let Some(r) = v.as_rat().or_else(|| v.as_real().and_then(quod_num::Rat::from_f64)).filter(|_| k.zero.is_zero()) else { return cx.refuse(No::Input, "Only a number can be split into whole units") };
+    let mut left = &r * &k.factor;
+    let minus = left.is_neg();
+    if minus {
+        left = -&left;
+    }
+    let mut out = vec![];
+    for (i, (x, n)) in units.iter().enumerate() {
+        let all = &left / &x.factor;
+        let take = if i + 1 == units.len() { all } else { all.floor().into() };
+        left = &left - &(&take * &x.factor);
+        let shown = if v.as_real().is_some() && i + 1 == units.len() { Expr::real(take.to_f64()) } else { Expr::rat(take) };
+        out.push(call("Quantity", vec![if minus { cx.value(&call("Times", vec![Expr::from(-1), shown]))? } else { shown }, Expr::str(short(n))]));
+    }
+    Ok(Out::Done(Expr::list(out)))
+}
+/// A product such as `kg m/s^2` in which something can only be a unit.
+pub fn read_product(t: &str) -> Option<Expr> {
+    let sure = t.split(|c: char| !c.is_alphabetic()).any(|w| matches!(w, "kg" | "mol" | "Pa" | "kPa" | "MPa" | "kJ" | "kW" | "Hz" | "ohm" | "lb" | "ft" | "km"));
+    read_unit(t).filter(|u| sure && u.as_str().is_some_and(|u| length(u) > 1))
+}
+pub fn is_product(e: &Expr) -> bool {
+    is_unit(e) && e.as_str().is_some_and(|u| length(u) > 1)
+}
+pub fn around_list(_: &mut Cx, a: &[Expr]) -> R {
+    Ok(Out::Eval(call("MeanAround", vec![a[0].clone()])))
 }

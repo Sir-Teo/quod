@@ -9,6 +9,7 @@
 //! are the lowest that a standard promises and never those of the piece in the hand; what is safe is for an engineer to say
 //! Later: fits by ISO 286, bolted joints, fatigue
 #![forbid(unsafe_code)]
+use quod_expr::Expr;
 use quod_area::{Area, Basis, Entry};
 mod beam;
 mod lumber;
@@ -123,6 +124,10 @@ pub const AREA: Area = Area::new("engineering", "Engineering", &[
     Entry::relation("EulerLoad[young: Stress, second: SecondMomentOfArea, length: Length, held: Number = 1] -> Force", "the push at which a slender column bends out to the side", "Pi^2 young second/(held length)^2").cite("MIL-HDBK-5J (31 January 2003), 1.3.8(b): the first solution of E I y'' = -F y").taken("For a slender straight column pushed exactly along its middle. Held is 1 for two hinged ends, 2 for one fixed and one free end, 1/2 for two fixed ones. Real columns fail earlier, and short ones are crushed instead. A formula from a textbook, and no design approval.").letters(&[("young", "young's modulus|youngs modulus|modulus"), ("second", "second moment of area|moment of inertia|second moment"), ("length", "length|height"), ("held", "effective length factor|length factor")]).units(&["kN"])
         .ask(&["euler load|euler buckling load|buckling load|critical load|euler buckling", "(euler load|buckling load|euler buckling load|critical buckling load) (of|for) a {length} column (with|of) (e|young's modulus|) {young} and (i|second moment of area|) {second}"])
         .examples(&[("EulerLoad[Quantity[200, \"GPa\"], Quantity[100, \"cm^4\"], Quantity[2, \"m\"]]", "Quantity[50 Pi^2, \"kN\"]"), ("buckling load of a 2 m column with e 200 GPa and i 100 cm^4", "Quantity[50 Pi^2, \"kN\"]")]),
+    Entry::kind("ColumnEnds", "how a column is held: pinned at both ends, fixed at the bottom and free at the top", |e| e.as_rat().is_some_and(|r| r.to_f64() > 0.0 && r.to_f64() <= 10.0)).read(held).samples(&[("pinned at both ends", "1"), ("fixed at both ends", "1/2")]),
+    Entry::means("LoadOfHeldColumn[length: Length, held: ColumnEnds, young: Stress, second: SecondMomentOfArea] -> Force", "the push at which a slender column buckles, by how its ends are held", "EulerLoad[young, second, length, held]")
+        .ask(&["[(calculate the|find the|the)] (euler buckling load|buckling load|euler load|critical load|critical buckling load|euler buckling) [(of|for)] [(a|the)] [slender] [(steel|aluminium|aluminum|wooden|timber|)] (column|strut|post|rod|bar) {length} [(long|high|tall)] & {held} & [(and|with)] (e|e =|young's modulus|youngs modulus|modulus) [(of|=)] {young} & [(and|with)] (i|i =|second moment of area|moment of inertia|second moment) [(of|=)] {second}"])
+        .examples(&[("euler buckling load of a steel column 4 m long pinned at both ends with e 210 GPa and i 800 cm^4", "Quantity[105 Pi^2, \"kN\"]"), ("LoadOfHeldColumn[Quantity[2, \"m\"], 2, Quantity[200, \"GPa\"], Quantity[100, \"cm^4\"]]", "Quantity[25 Pi^2/2, \"kN\"]")]),
     Entry::relation("HoopStress[p: GaugePressure, d: Length, wall: Length] -> Stress", "the stress around a thin pipe or vessel under pressure", "p d/(2 wall)").cite("Half of the pipe is held by its two walls: p d = 2 t s").taken("For a wall thinner than about a tenth of the radius, away from ends and welds. A formula from a textbook, and no design approval: vessels under pressure burst with great force and are a matter for an inspector.").letters(&[("p", "pressure"), ("d", "inside diameter|diameter"), ("wall", "wall thickness|wall|thickness")]).valid(&["wall <= d/10"])
         .ask(&["hoop stress|pipe stress|barlow formula|barlow's formula|circumferential stress", "(hoop stress|stress) in a {d} pipe (with|and) [a] {wall} [thick] wall (at|under|and) {p}", "hoop stress [in] [a] [for] [pipe] {d} [(pipe|diameter|diameter pipe)] [(with|and)] {wall} [wall] [at] {p}"]).examples(&[("hoop stress in a 100 mm pipe with 2 mm wall at 10 bar", "Quantity[25, \"MPa\"]")]),
     Entry::relation("SafetyFactor[strength: Stress, stress: Stress] -> Number", "how many times the strength is as large as the stress", "strength/stress").cite("definition").taken("Only the quotient of the two figures. Which factor is enough is laid down in the rules for the thing that is built, and an engineer applies them. It is not worked out here for lifting, for climbing or for anything over people. No design approval.").letters(&[("strength", "strength|yield strength|tensile strength"), ("stress", "stress|working stress|actual stress")])
@@ -241,3 +246,13 @@ pub const AREA: Area = Area::new("engineering", "Engineering", &[
     Entry::planned("FatigueLife[stress: Stress, material: Material] -> Any", "how many changes of load a part bears before it cracks").ask(&["fatigue life of {material} at {stress}"]),
     Entry::planned("WeldStrength[size: Length, length: Length] -> Any", "what a weld bears: a matter of the codes and of a tested welder").ask(&["(weld strength|strength of a weld|fillet weld) [of] {size} [and] [x] {length}"]),
 ]);
+/// The part of its length over which a held column bends like one with two hinges.
+fn held(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_start_matches("and ").trim_start_matches("with ");
+    Some(match t {
+        "pinned at both ends" | "hinged at both ends" | "both ends pinned" | "both ends hinged" | "pinned ends" | "hinged ends" | "pinned-pinned" | "pinned at the ends" | "simply supported" => Expr::from(1),
+        "fixed at both ends" | "clamped at both ends" | "both ends fixed" | "both ends clamped" | "fixed ends" | "fixed-fixed" | "built in at both ends" => Expr::frac(1, 2),
+        "fixed at one end and free at the other" | "fixed at the bottom and free at the top" | "fixed at the base and free at the top" | "one end fixed and the other free" | "fixed-free" => Expr::from(2),
+        _ => return None,
+    })
+}

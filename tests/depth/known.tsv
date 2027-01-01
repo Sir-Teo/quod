@@ -1,6 +1,4 @@
 # Wrong answers that are known: question, reason. Whoever repairs one takes its line out. No line may be added: a new
 # wrong answer is repaired or refused. docs/DEPTH.md
 ComplexExpand[Re[(x + I y)^3], {}]	the second place was taken for the result: the answer is the empty list, with a grade
-hebrew new year 2027	the words 'new year' are read as 1 January, and its Hebrew date is given
 margin of a thing bought for 40 and sold for 64	the gain is given as a share of the price paid, 60 %; the margin is the share of the selling price, 37.5 %
-how many pints are in 3 uk gallons	UK gallons are counted in US pints, and the page does not say so
