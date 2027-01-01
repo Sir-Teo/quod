@@ -413,6 +413,8 @@ impl Reader<'_> {
     fn job_time(&mut self, s: &Np, d: &Val, t: &When) -> R<()> {
         let Some((verb, kind, all)) = self.w.job.clone() else { return no("which work this is was not said") };
         let q = Q { v: all.clone(), kind: kind.clone() };
+        // "After 5 days 2 men leave. How long do 3 men take": for the whole of it, or for the rest
+        if self.asked && self.w.flows.iter().any(|f| ["leave", "arrive"].contains(&f.event.as_str())) { return no("how much of the work was left when they went or came was not understood") }
         // More musicians are not faster with a song, and nobody is done sooner with a book because another reads it too
         let alone = if ["need", "take"].contains(&verb.as_str()) { !self.b.flag(&kind.noun, "work") } else { !self.b.sense("work", "together").is_some_and(|s| s.has(&verb)) };
         let one = |r: &Self| s.and.is_empty() && !t.joint && !["they", "we"].contains(&s.pron.as_str()) && !matches!(&s.amt, Amt::Num(n) if !n.is_one()) && r.all_named(s).is_none();

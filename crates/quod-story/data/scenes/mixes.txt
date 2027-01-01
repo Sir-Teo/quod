@@ -1,0 +1,111 @@
+# How strong a mixture is, and what is left when something dries
+scene a mixture of two strengths
+about strength concentration mix mixed mixes added
+name m = how much of it there is
+name q = how much of the stuff is in it
+set what = [ strength|concentration|percentage (of (the|this) mixture|solution|result|it) / the|this mixture's strength|concentration ]
+qty: {x:mass} => x
+qty: {x:vol} => x
+say {x:qty} (of) (a) {p:part} {A:kind} is|are mixed|added with|to {y:qty} (of) (a) {r:part} {B:kind} => m = x + y; q = x * p + y * r; role same A; role same B
+say {_:who} ~mix|add {x:qty} (of) (a) {p:part} {A:kind} with|and|to {y:qty} (of) (a) {r:part} {B:kind} => m = x + y; q = x * p + y * r; role same A; role same B
+say {x:qty} (of) (a) {p:part} {_:kind} is|are mixed|added with|to {y:qty} (of) (pure) water => m = x + y; q = x * p
+say {_:who} ~mix|add {x:qty} (of) (a) {p:part} {_:kind} with|and {y:qty} (of) (pure) water => m = x + y; q = x * p
+say {_:who} ~add {y:qty} (of) (pure) water to {x:qty} (of) (a) {p:part} {_:kind} => m = x + y; q = x * p
+say {y:qty} (of) (pure) water is|are added to {x:qty} (of) (a) {p:part} {_:kind} => m = x + y; q = x * p
+ask what is the <what> => q / m as percent
+ask how strong is the|this mixture|solution|result|it => q / m as percent
+ask what percentage (of {_:kind}) does the|this mixture|solution have|contain => q / m as percent
+read 200 g of 10% brine are mixed with 300 g of 20% brine. What is the strength of the mixture? => 16 percent
+twin 200 g of 10% brine are mixed with 300 g of 25% brine. What is the strength of the mixture? => 19 percent
+read Ann mixes 2 litres of 30% syrup with 4 litres of water. What is the concentration of the mixture? => 10 percent
+refuse 200 g of 10% brine are mixed with some 20% brine. What is the strength of the mixture? => how much
+
+scene what dries loses only water
+about water
+about dried dry dries
+name w = the part of water in * : n
+name f = how much there is of *
+say fresh {K:kind} are|is|contain|contains|have|has {p:part} (of) water (,) (and|but|while) dried|dry (ones|{K:kind}) (are|contain|have|only|still) {q:part} (water) => role good K; w[fresh] = p; w[dry] = q; test p > q
+say {K:kind} are|is|contain|contains|have|has {p:part} (of) water when|if fresh (,) (and|but) {q:part} when|if dried|dry => role good K; w[fresh] = p; w[dry] = q; test p > q
+ask how_many {U:unit} (of) dried|dry (ones|{K:kind}) do|does|can (you|we|one|come) (get|come|be_made) (from|out_of) {x:mass} (of) fresh (ones|{K:kind}) => role good K; x * (1 - w[fresh]) / (1 - w[dry]) as U
+ask how_many {U:unit} (of) dried|dry (ones|{K:kind}) come|comes from|out_of {x:mass} (of) fresh (ones|{K:kind}) => role good K; x * (1 - w[fresh]) / (1 - w[dry]) as U
+ask how_many {U:unit} (of) fresh (ones|{K:kind}) are|do|does|is (needed|you|we|one) (need) for {x:mass} (of) dried|dry (ones|{K:kind}) => role good K; x * (1 - w[dry]) / (1 - w[fresh]) as U
+ask how_much do|does|will {x:mass} (of) fresh (ones|{K:kind}) weigh when|after|once (they are) dried|dry|drying => role good K; x * (1 - w[fresh]) / (1 - w[dry])
+read Fresh plums are 80% water, dried ones 20%. How many kg of dried plums come from 12 kg of fresh ones? => 3 kg
+twin Fresh plums are 80% water, dried ones 20%. How many kg of fresh plums are needed for 3 kg of dried ones? => 12 kg
+refuse Fresh plums are 80% water. How many kg of dried plums come from 12 kg of fresh ones? => how much water is left in them
+
+scene taken without looking
+about likely probability chance thrown tossed heads tails coin dice die
+name n = how many there are
+name c = how many are *
+name k = how many are taken
+name h = how likely one row of throws is
+say {_:thing} has|holds|contains {a:n} {X:phrase} and {b:n} {Y:phrase} {K:kind} => role good K; differ X Y; n = a + b; c[X] = a; c[Y] = b
+say there are|in {a:n} {X:phrase} and {b:n} {Y:phrase} {K:kind} in {_:thing} => role good K; differ X Y; n = a + b; c[X] = a; c[Y] = b
+say [i|you|we / {_:who}] ~take|draw|pull|pick {m:n} ({K:kind}) (out) [ without looking|replacement / at random / blindly / at once ] => role good K; k = m
+say [i|you|we / {_:who}] ~take|draw|pull|pick a|an|one ({K:kind}) (out) [ without looking / at random / blindly ] => role good K; k = 1
+say a|the (fair) coin is|are thrown|tossed|flipped {m:n} times => k = m; h = pow(1 / 2, m)
+say [i|you|we / {_:who}] ~throw|toss|flip a|the (fair) coin {m:n} times => k = m; h = pow(1 / 2, m)
+say one (ball|{_:kind}) (of_them) is drawn|taken|picked|pulled (out) at random|without_looking|blindly => k = 1
+say two|2 (balls|{_:kind}) (of_them) are drawn|taken|picked|pulled (out) at random|without_looking|blindly|at_once => k = 2
+say in {_:thing} there|are (are) {a:n} {X:phrase} (,) (and) {b:n} {Y:phrase} (,) and {d:n} {Z:phrase} {K:kind} => role good K; differ X Y; differ X Z; differ Y Z; n = a + b + d; c[X] = a; c[Y] = b; c[Z] = d
+say {_:thing} has|holds|contains {a:n} {X:phrase} (,) (and) {b:n} {Y:phrase} (,) and {d:n} {Z:phrase} {K:kind} => role good K; differ X Y; differ X Z; differ Y Z; n = a + b + d; c[X] = a; c[Y] = b; c[Z] = d
+say in {_:thing} there|are (are) {a:n} {X:phrase} and {b:n} {Y:phrase} {K:kind} => role good K; differ X Y; n = a + b; c[X] = a; c[Y] = b
+ask how likely are they|both|the_two (both) {X:phrase} => test k = 2; known c[X]; c[X] * (c[X] - 1) / (n * (n - 1))
+ask how likely is it that they|both|the_two are (both) {X:phrase} => test k = 2; known c[X]; c[X] * (c[X] - 1) / (n * (n - 1))
+ask what is the probability|chance that (they|both|the_two) are (both) {X:phrase} => test k = 2; known c[X]; c[X] * (c[X] - 1) / (n * (n - 1))
+ask what is the probability|chance that (it|{K:thing}) is {X:phrase} => role good K; test k = 1; known c[X]; c[X] / n
+ask how likely is (it|{K:thing}) (to_be) {X:phrase} => role good K; test k = 1; known c[X]; c[X] / n
+ask how likely are|is {x:n} heads|tails (in_a_row) => known h; test x = k; h
+ask what is the probability|chance of|for {x:n} heads|tails (in_a_row) => known h; test x = k; h
+ask what is the probability|chance [to draw|take|pick|get / of drawing|taking|picking|getting] a|an {X:phrase} (one|{K:kind}) => role good K; new k; known c[X]; c[X] / n
+ask how likely is it to draw|take|pick|get a|an {X:phrase} (one|{K:kind}) => role good K; new k; known c[X]; c[X] / n
+read A bag has 5 red and 7 green sweets. I take two without looking. How likely are both green? => 7/22
+twin A bag has 5 red and 7 green sweets. I take two without looking. How likely are both red? => 5/33
+read A box has 3 blue and 9 red pens. Tom takes one at random. What is the probability that it is blue? => 0.25
+read A coin is thrown 3 times. How likely are 3 heads? => 0.125
+twin A coin is thrown 4 times. How likely are 4 heads? => 0.0625
+read A bag contains 4 red and 6 blue balls. One is drawn at random. What is the probability that it is red? => 0.4
+twin A bag contains 4 red and 6 blue balls. Two are drawn at random. What is the probability that both are red? => 2/15
+read In a box there are 5 red, 3 green and 2 white balls. What is the probability to draw a green one? => 0.3
+twin In a box there are 5 red, 3 green and 2 white balls. What is the probability to draw a red one? => 0.5
+refuse A bag has 5 red and 7 green sweets. I take two without looking. How likely are both yellow? => there are none
+refuse A coin is thrown 4 times. How likely are 3 heads? => not all of them
+
+scene so many of two prices
+about cost costs euros euro cents dollars pounds
+about tickets ticket sold pay bought visitors stamps coins notes
+unread
+settles price of one or of all
+name p = the price of one *
+name n = how many there are
+name s = what they cost in all
+name a = how many of one kind
+set is = cost|costs|are|is|pay|pays
+say {A:thing} (tickets) @is {x:money?} and {B:thing} (tickets) (@is) {y:money?} (each) => differ A B; p[A] = x; p[B] = y
+say a|an {A:thing} (ticket) @is {x:money?} and|, a|an {B:thing} (ticket) (@is) {y:money?} => differ A B; p[A] = x; p[B] = y
+say {k:n} {_:kind} (are|were|was) (sold|bought) for {m:money} (in_all|altogether|together) => n = k; s = m; mark all_too
+say {k:n} {_:kind} ~pay|cost|bring {m:money} (in_all|altogether|together) => n = k; s = m; mark all_too
+say {_:who} ~buy|sell {k:n} {_:kind} for {m:money} (in_all|altogether|together) => n = k; s = m; mark all_too
+ask how_many {A:thing} (tickets) (are|were|was|did|does|do) (there|sold|bought|among_them) ({_:who} (buy|sell)) => known p[A]; test count(p) = 2; x = (s - n * (sum(p) - p[A])) / (p[A] - (sum(p) - p[A])); test x >= 0; test x <= n; test down(x) = x; x as whole
+read Adult tickets cost 9 euros and child tickets 5 euros. 40 tickets were sold for 284 euros. How many child tickets were sold? => 19
+twin Adult tickets cost 9 euros and child tickets 5 euros. 40 tickets were sold for 284 euros. How many adult tickets were sold? => 21
+refuse Adult tickets cost 9 euros and child tickets 5 euros. 40 tickets were sold for 285 euros. How many child tickets were sold? => it does not come out even
+
+scene a price that is brought down twice
+about reduced reduction discount cheaper off card voucher coupon
+name p = what is paid
+set by = is|gets reduced|lowered|cut by
+say {A:thing} costs {m:money} => role it A; p = m
+say ( it|the_price / {A:thing} ) <by> {q:part} => role it A; known p; p := p * (1 - q)
+say ( it|the_price / {A:thing} ) <by> {q:part} (,) and with a|the {_:kind} another {m:money} are|is taken_off|deducted => role it A; known p; p := p * (1 - q) - m
+say there is|are|i|we|you (get|have) {q:part} (off|discount) => known p; p := p * (1 - q)
+say with a|the|my {_:kind} (i|we|you|there) (get|are|is) another|a_further {q:part} (off|discount) => known p; p := p * (1 - q)
+say with a|the|my {_:kind} (i|we|you|there) (get|are|is) another|a_further {m:money} (off|discount) => known p; p := p - m
+say (then) another|a_further {m:money} are|is taken_off|deducted (with {_:thing}) => known p; p := p - m
+say (then) another|a_further {q:part} are|is taken_off|deducted (with {_:thing}) => known p; p := p * (1 - q)
+ask what|how_much do|does|must i|we|you|he|she (have to) pay (now|in_the_end|for it) => moved p; p
+ask what|how_much does|is it|{A:thing} (cost) (now|then|in_the_end) => role it A; moved p; p
+read A jacket costs 90 euros. It is reduced by 30 percent, and with a card another 5 euros are taken off. What do I pay? => 58 euros
+twin A jacket costs 80 euros. It is reduced by 30 percent, and with a card another 5 euros are taken off. What do I pay? => 51 euros

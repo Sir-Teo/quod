@@ -111,7 +111,7 @@ fn stray(w: &World, p: &Poly, used: &[(Kind, Vec<usize>, String)], used_vars: &[
     // "3 more learn it. How many can swim now?"
     if w.asked_now && !state && !w.flows.iter().any(|f| f.verb == *verb) { return true }
     // "10 of the 24 pupils are girls. How many pupils are there?": all of them, with the girls
-    if state && !w.asked_now && !vars.is_empty() && w.flows.is_empty() && w.parts.iter().any(|x| b.person(&x.what) && x.val.p.vars() == vars && x.all.p.vars().iter().any(|v| used_vars.contains(v)) && w.asks.iter().all(|a| a.noun == x.set.noun)) { return false }
+    if state && !w.asked_now && !vars.is_empty() && w.flows.is_empty() && w.parts.iter().any(|x| (b.person(&x.what) || b.person(&x.set.noun) && vars.len() > 1) && vars.iter().any(|v| x.val.p.vars().contains(v)) && vars.iter().all(|v| x.val.p.vars().contains(v) || x.all.p.vars().contains(v)) && x.all.p.vars().iter().any(|v| used_vars.contains(v)) && w.asks.iter().all(|a| a.noun == x.set.noun)) { return false }
     // "12 of the 30 pupils": who asks for the 12 needs no 30; and of a film that ends at 8 how long it lasts is one more thing
     if w.parts.iter().any(|x| p.vars().iter().any(|v| x.all.p.vars().contains(v)) && x.val.p.vars().iter().any(|v| used_vars.contains(v))) { return false }
     if !all.is_empty() && all.iter().all(|x| x.2 == "last") && used.iter().any(|u| u.2 == "last") && w.asks.iter().all(|a| a.form == Form::Clock || w.spans.iter().any(|s| s.dur.as_ref() == Some(&a.val))) { return false }
@@ -155,7 +155,7 @@ fn stray(w: &World, p: &Poly, used: &[(Kind, Vec<usize>, String)], used_vars: &[
     }
     all.is_empty() || all.iter().any(linked) && !all.iter().any(|x| marked(x) || other(x) || event(x) || before(x) || rate(x))
 }
-fn text(w: &World, a: &Ask, r: &Rat) -> Option<String> {
+pub(crate) fn text(w: &World, a: &Ask, r: &Rat) -> Option<String> {
     Some(match &a.form {
         Form::Percent => format!("{} percent", say::number(&(r * &int(100)))),
         Form::Fraction => r.to_string(),
@@ -167,7 +167,12 @@ fn text(w: &World, a: &Ask, r: &Rat) -> Option<String> {
             let small = w.units.iter().filter(|u| u.dims == a.val.dims && !u.dims.contains_key("money") && !u.dims.contains_key("time")).find(|u| (r / &u.size).is_int());
             // A way at so many km/h is told in km; 0.3 m of a ribbon of 180 cm in cm
             let way = (a.val.dims == dim("len") && small.is_none()).then(|| w.units.iter().any(|u| u.name == "km/h")).filter(|x| *x).and_then(|_| crate::words::book().unit("km").first());
-            let u = a.unit.as_ref().or(small).or(way).or(seen);
+            // Six men need five days, so four need 7.5 days: a day of work has no 24 hours
+            let times: Vec<&crate::words::Unit> = w.units.iter().filter(|u| u.dims == dim("time")).collect();
+            let long = a.val.dims == dim("time") && *r > int(1440) && !times.is_empty() && times.iter().all(|u| u.size >= int(1440));
+            // Told in weeks: in weeks, if there are so many whole ones
+            let day = long.then(|| times.iter().copied().filter(|u| (r / &u.size).is_int()).max_by(|a, b| a.size.cmp(&b.size)).or(crate::words::book().unit("day").first())).flatten();
+            let u = a.unit.as_ref().or(day).or(small).or(way).or(seen);
             let n = say::amount(r, &a.val.dims, u, &w.money);
             let k = Kind { noun: a.noun.clone(), marks: vec![] };
             // "7 cakes", though cake can also be weighed
@@ -263,6 +268,10 @@ pub fn judge(world: &World) -> Verdict {
     // "2 birds leave the roof and 2 birds come to the tree": who asks for the roof needs only the first
     let moved = |p: &Poly, n: &str| p.vars().iter().any(|v| w.flows.iter().any(|f| f.event == n && f.slots.iter().any(|s| s.1.p.vars().contains(v))));
     let pair = |e: &Eq| w.eqs.iter().enumerate().any(|(k, x)| used >> k & 1 == 1 && x.from == e.from && x.p.0.get(&vec![]) == e.p.0.get(&vec![]) && (moved(&x.p, "leave") && moved(&e.p, "arrive") || moved(&x.p, "arrive") && moved(&e.p, "leave")));
+    // "230 of them walk, 95 cycle and the others come by bus. How many do not walk?": one sentence tells all the parts, and not
+    // each of them is needed. Two parts alone may overlap: "5 are empty and 3 are broken"
+    let beside = |e: &Eq| matches!(e.p.vars().as_slice(), [v] if w.parts.iter().any(|a| a.val.p.vars() == [*v] && w.parts.iter().filter(|b| b.set == a.set).count() > 2
+        && w.parts.iter().any(|b| b.set == a.set && b.what != a.what && w.eqs.iter().enumerate().any(|(k, x)| used >> k & 1 == 1 && x.from == e.from && x.p.vars() == b.val.p.vars()))));
     for (i, e) in w.eqs.iter().enumerate() {
         let inside = used >> i & 1 == 1;
         match &e.from {
@@ -270,7 +279,7 @@ pub fn judge(world: &World) -> Verdict {
             From::Said(_) if !inside => {
                 let n = say::steps(&w, 1 << i).join("");
                 if n.is_empty() || n.contains(ASKED) { continue }
-                if stray(&w, &e.p, &places_used, &in_use, after(i)) && !again(&e.p) && !pair(e) { return Verdict::Open(format!("this was told and has no part in the answer: {n}")) }
+                if stray(&w, &e.p, &places_used, &in_use, after(i)) && !again(&e.p) && !pair(e) && !beside(e) { return Verdict::Open(format!("this was told and has no part in the answer: {n}")) }
                 // How many were bought is told by the way when they were paid for together
                 let paid = |f: &Flow| f.slots.iter().any(|s| s.0 == "goods" && s.1.p.vars().iter().any(|v| e.p.vars().contains(v))) && f.slots.iter().any(|s| s.0 == "bill" && s.1.p.vars().iter().any(|v| in_use.contains(v)));
                 if !w.flows.iter().any(paid) { found.loose.push(n) }

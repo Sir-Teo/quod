@@ -1,0 +1,117 @@
+# A thing is bought and sold. The margin is a share of the selling price, the markup one of the price paid.
+frame Buying and selling
+key margin markup profit gain loss sold sell sells selling bought cost
+q cost money price paid
+q price money selling price
+q gain money profit
+q margin percent margin
+q markup percent profit as a share of the price paid
+q loss money loss
+q lost percent loss as a share of the price paid
+rule gain = price - cost
+rule gain = price*margin
+rule gain = cost*markup
+rule gain = -loss
+rule price = cost + gain
+rule price = cost/(1 - margin)
+rule price = cost*(1 + markup)
+rule price = cost - loss
+rule price = gain/margin
+rule cost = price - gain
+rule cost = price*(1 - margin)
+rule cost = price/(1 + markup)
+rule cost = price + loss
+rule cost = gain/markup
+rule cost = loss/lost
+rule cost = price/(1 - lost)
+rule price = cost*(1 - lost)
+rule margin = gain/price
+rule margin = markup/(1 + markup)
+rule markup = gain/cost
+rule markup = margin/(1 - margin)
+rule loss = cost - price
+rule loss = cost*lost
+rule lost = loss/cost
+check cost > 0 | The price paid has to be more than 0
+check price > 0 | The selling price has to be more than 0
+check margin < 1 | A margin is a share of the selling price, so it is below 100% as long as the thing cost something
+check loss >= 0 | The selling price is higher than the price paid, so there is a profit and no loss. Ask for the profit
+note margin | The margin is the profit as a share of the selling price. As a share of the price paid it is the markup.
+note markup | This is the profit as a share of the price paid, the markup. As a share of the selling price it is the margin.
+tell [i|we|you|he|she|they|[a|an|the] <thing>] [have|has] (bought|buy|buys|buying|purchased|purchase|purchasing|acquired) [it|them|one|[a|an|the|some|my] <thing>] (for|at) {cost} [each|apiece|per piece]
+tell [<thing>] [is|was] bought (for|at) {cost}
+tell [i|we|you|he|she|they] (paid|pay) {cost} for (it|them|[a|an|the|some|my] <thing>)
+tell (purchase price|cost price|buying price|wholesale price|cost|costs|unit cost|cost of goods|cost of goods sold|cogs) [is|are|was|of|:] {cost}
+tell [<thing>] [that|which] (cost|costs) [me|us|you] {cost}
+tell on a cost of {cost}
+tell on [something|[a|an|the|my] <thing>] (that costs|which costs|costing|worth) [me] {cost}
+tell on {cost} cost
+tell [i|we|you|he|she|they|[a|an|the] <thing>] (sold|sell|selling|resold|resell|reselling|sells) [it|them|one|[a|an|the|some|my] <thing>] [again] (for|at) {price} [each|apiece|per piece]
+tell [<thing>] [that|which] [is|was] (sold|sells) (for|at) {price}
+tell [i|we|you|he|she|they] (sold|sell|selling|sells|resold|resell) [it|them|one|[a|an|the|some|my] <thing>]
+tell [on] [a|an] (sale|sales) of {price}
+tell [a|an|the] <thing> (has|makes|takes|adds|wants) [a|an] {margin} [profit|gross|net] margin
+tell (selling price|sale price|sales price|sell price|retail price|revenue|sales|turnover|price) [is|are|was|of|:] {price}
+tell [if] (at|for|with|has|have|want|i want|we want|i need|we need) [a|an] [profit|gross|net|sales] margin [of|is|:] {margin}
+tell [profit|gross|net|sales] margin [is|of|:] {margin}
+tell [at|for|with] [a|an] {margin} [profit|gross|net|sales] margin
+tell [at|for|with] [a|an] (markup|mark-up) [is|of|:] {markup}
+tell [at|for|with] [a|an] {markup} (markup|mark-up)
+tell (at|for|with|made|make|makes) [a|an] (profit|gain) [is|of|:] {markup}
+tell (at|for|with|made|make|makes) [a|an] {markup} (profit|gain)
+tell (profit|gain) [is|of|:] {gain}
+tell (at|for|with|made|make|makes) [a|an] (profit|gain) of {gain}
+tell (at|with|made|make|makes) [a|an] loss of ({loss}|{lost})
+tell at [a|an] {lost} loss
+ask margin: [profit|gross|net|sales|gross profit|net profit] margin [in (percent|%)] [(do|did) (i|we) (make|have|get)] [(of|on|for) [a|an|the|my|something|<thing>] [<thing>]]
+ask margin: [profit|gross|net] margin percentage
+ask markup: [percentage|percent] (markup|mark-up) [percentage|percent|in percent|in %] [(of|on|for) [a|an|the|my|something] [<thing>]]
+ask markup: (profit|gain|return) (in percent|percent|percentage|in %|%|as a percentage|as a percent) [(of|on) [the] (cost|cost price|purchase price)] [(of|on|for) [a|an|the|my|something] [<thing>]]
+ask markup: (percent|percentage|%) (profit|gain|return) [(do|did|will|would) (i|we|you|he|she|they) (make|have|get)] [(of|on|for) [a|an|the|my|something] [<thing>]]
+ask markup: (percent|percentage|%) of profit
+ask markup: [total|percent|percentage] (return|roi|return on investment|rate of return) [in percent|in %]
+ask markup: how many percent [profit|gain] [(do|did|will|would|is) (i|we|you|he|she|they) (make|gain|earn|win)]
+ask gain: [total|net|gross] (profit|gain) [(do|did|will|would) (i|we|you|he|she|they) (make|have|get)] [(of|on|for) [a|an|the|my|something] [<thing>]]
+ask gain: how much profit [is (there|it|that)]
+ask gain: how much [profit|gain|money] (do|did|will|would) (i|we|you|he|she|they) (make|gain|earn)
+ask loss: [total] loss [(of|on|for) [a|an|the|my|something] [<thing>]]
+ask loss: how much [money] (do|did|will|would) (i|we|you|he|she|they) lose
+ask lost: loss (in percent|percent|percentage|in %|%|as a percentage) [(of|on|for) [a|an|the|my|something] [<thing>]]
+ask lost: (percent|percentage|%) loss [(of|on|for) [a|an|the|my|something] [<thing>]]
+ask lost: how many percent (do|did|will|would) (i|we|you|he|she|they) lose
+ask price: (selling price|sale price|sales price|sell price|retail price) [(should|must|do|would) (i|we|you) (ask|charge|set|take|need)]
+ask price: (should|must|do) (i|we) (charge|sell it for|sell it at|sell for|ask)
+ask price: how much (should|must|do) (i|we) (charge|sell it for|sell it at|sell for|ask)
+ask price: [selling] price
+ask price: how much (did|do|will|would) (i|we|you|he|she|they) (get|receive) [for (it|them)]
+ask price: (did|do|will|would) (i|we|you|he|she|they) (get|receive) for (it|them)
+ask price: [selling] price (should|must|do|would) (i|we) (charge|ask|set|take|ask for|sell it for|sell it at|need)
+ask cost: (purchase price|cost price|buying price|wholesale price|cost) [of [a|an|the] <thing>]
+ask cost: (did|do) (i|we|you|he|she|they) pay [for (it|them)]
+= I bought shares for 1200 and sold them for 1500, what is my return? | 25%
+= I paid 40 for it and sold it for 64, margin | 37.5%
+= I want a margin of 30% on a product that costs 70. What price should I charge? | 100
+= I bought a phone for 300 and sold it at a loss of 20%. How much did I get? | 240
+= A dealer buys a car for 8000 euros and sells it for 9500 euros. What is his profit in percent? | 18.75%
+= bought for 90, sold with 20% profit, selling price | 108
+= how much profit on a sale of 90 with 20% margin | 18
+= a shop makes 30% margin and sells at 100, what did they pay | 70
+= margin of a thing bought for 40 and sold for 64 | 37.5%
+= What is the margin on a bike bought for 120 euros and sold for 200 euros? | 40%
+= bought at 80 sold at 92, gain in percent | 15%
+= I buy at 60 and sell at 75. What percentage profit do I make? | 25%
+= what is my margin if I buy at 20 and sell at 25 | 20%
+= markup on something that costs 40 and sells for 50 | 25%
+= loss if bought for 90 and sold for 72 | 18
+= bought for 50 sold for 40 loss in percent | 20%
+= profit when bought for 120 and sold for 150 | 30
+= cost if the price is 50 and the margin is 40% | 30
+= selling price for a margin of 20% on a cost of 40 | 50
+= selling price with a 25% markup on a cost of 80 | 100
+= sold for 60 with a profit of 20%, what was the purchase price | 50
+= margin if bought for 64 and sold for 40 | -60%
+= cost price 12, selling price 30, profit | 18
+= what is the margin with a markup of 25%, cost 80 | 20%
+! margin of error for 400 people
+! bought for 40 and sold for 64 with 20% tax, margin
+! bought 3 for 40 and sold for 64, margin

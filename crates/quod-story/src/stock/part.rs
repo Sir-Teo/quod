@@ -14,6 +14,8 @@ impl Reader<'_> {
         if !(matches!(s.amt, Amt::Num(_) | Amt::Part(_) | Amt::Ask | Amt::AskPart(_)) || s.other) || !t.plain() || t.joint || !matches!(c.modal.as_str(), "" | "can") { return no(format!("what \"{}\" changes was not understood", c.verb)) }
         // "230 of them come by bus, 95 walk"
         let row = self.w.parts.last().is_some_and(|p| self.w.kind.as_ref() == Some(&p.set)) && self.w.flows.iter().all(|f| f.habit);
+        // "9 walk to school and 7 take the bus. The others cycle": the others are pupils, and no buses
+        if s.other && self.w.parts.last().is_some_and(|p| self.b.person(&p.set.noun) && self.w.kind.as_ref().is_some_and(|k| !self.b.person(&k.noun))) { return no("who the others are was not understood") }
         if !row && c.short && c.objs.is_empty() && matches!(s.amt, Amt::Num(_)) && s.noun.is_empty() && s.of.is_none() { return no("who does this was not said") }
         // "5 boats came", "21 drove away": something changes, and that is no part of those that are there
         let moves = ["arrive", "leave", "lose", "use", "take", "move", "make"].iter().any(|e| self.b.frames_of(&c.senses, e));
@@ -21,6 +23,8 @@ impl Reader<'_> {
         let mut what = vec![c.verb.clone()];
         for o in &c.objs { if o.amt != Amt::No || o.of.is_some() { return no("what they do was not understood") } what.push(self.part_key(o)) }
         what.extend(pps.iter().filter(|p| p.np.amt == Amt::No).map(|p| format!("{} {}", p.prep, p.np.noun)));
+        // "20 percent work at night. How many work by day?"
+        what.extend(t.tags.iter().cloned());
         self.silent(pps, t)?;
         self.part(&s, what.join(" "), c.not, None)
     }
@@ -81,7 +85,9 @@ impl Reader<'_> {
             }
             _ => return no("how many of them was not said"),
         };
-        let val = self.told_var(&format!("{} that are \"{what}\"", show(&set.kind, true)), &val)?;
+        // A share is an amount of its own, so that it cannot be told and then be forgotten
+        let name = format!("{} that are \"{what}\"", show(&set.kind, true));
+        let val = if val.p.constant().is_none() && matches!(s.amt, Amt::Part(_)) { let q = self.w.var(&name, &val.dims, val.dims.is_empty()); self.equal(&q, &val)?; q } else { self.told_var(&name, &val)? };
         let v = if not { self.plus(&set.v, &val, -1)? } else { val.clone() };
         self.w.note(format!("a part of the {}: {}\"{what}\"", show(&set.kind, true), if not { "not " } else { "" }));
         // No part is larger than the whole

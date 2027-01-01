@@ -1,10 +1,10 @@
-//! Every event has specimens beside its rules: `read` and `twin` (nearly the same words, another answer) have to come out,
+//! Every event and every scene has specimens beside its rules: `read` and `twin` (nearly the same words, another answer) have to come out,
 //! and `refuse` must not be answered.
 use quod_story::{read, Outcome};
 
 fn files() -> Vec<String> {
-    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/data/events");
-    std::fs::read_dir(dir).unwrap().map(|f| std::fs::read_to_string(f.unwrap().path()).unwrap()).collect()
+    let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
+    ["events", "scenes"].iter().flat_map(|d| std::fs::read_dir(here.join(d)).unwrap()).map(|f| std::fs::read_to_string(f.unwrap().path()).unwrap()).collect()
 }
 fn said(o: &Outcome) -> String {
     match o {
@@ -35,6 +35,6 @@ fn specimens() {
             if if how == "refuse" { answered } else { !answered || !same(&got, want) } { bad.push(format!("{how} {story}\n   want {want}, got {got}")) }
         }
     }
-    assert!(n > 100, "only {n} specimens");
+    assert!(n > 500, "only {n} specimens");
     assert!(bad.is_empty(), "{} of {n}:\n{}", bad.len(), bad.join("\n"));
 }

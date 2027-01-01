@@ -1,0 +1,103 @@
+scene how full it is
+about full litres litre l ml empty water tank pot bucket holds battery
+name c = how much fits in
+name v = how much is in it
+set in = ( in it|there|the {_:kind} )
+set half = ( a|the )
+set out = [ take|takes|pour|pours|dump|dumps|drink|drinks|pump|pumps|use|uses|drain|drains|spill|spills|scoop|scoops out|off|away / drink|drinks|use|uses|spill|spills|remove|removes ]
+set gone = used|taken|drunk|pumped|drained|poured|spilled|removed|taken_out|poured_out|pumped_out|drained_off|gone
+set who = [ he|she|they|i|we|you / {_:thing} ]
+set of = ( of it / of the {_:kind} / {_:kind} )
+q: {p:part} => p * v
+q: half => v / 2
+p: {p:part} => p
+p: half => 1 / 2
+say {A:thing} (of|with) {m:vol} is {x:p} full => role it A; new c; new v; c = m; v = x * m; mark both_too
+say {A:thing} holds|takes|fits|has|contains {m:vol} (,) (and) is {x:p} full => role it A; new c; new v; c = m; v = x * m; mark both_too
+say {A:thing} holds|takes|fits {m:vol} (when_full) => role it A; new c; c = m; mark both_too
+say {A:thing} is {x:p} full => role it A; known c; new v; v = x * c; mark both_too
+say {A:thing} is {x:p} full with|at {m:vol} => role it A; new c; new v; v = m; c = m / x
+say there are {m:vol} in {A:thing} and it is {x:p} full => role it A; new c; new v; v = m; c = m / x
+say {A:thing} has|contains {m:vol} (of {_:kind}) => role it A; new c; new v; v = m
+say <who> <out> {m:vol} <of> <in> => known v; v := v - m
+say <who> <out> {x:q} <of> <in> => known v; v := v - x
+say (then) {m:vol} <of> are|is @gone => known v; v := v - m
+say (then) {x:q} <of> is|are @gone => known v; v := v - x
+say (then|and) <who> ~pour|add|put|fill (in) {m:vol} ( more|of {_:kind} ) (in|back|into_it|to_it) => known v; v := v + m
+say <who> <out> {x:q} <of> (,) (and) (then) ~pour|add|put|fill (in) {m:vol} ( more|of {_:kind} ) (in|back) => known v; v := v - x + m
+say <who> <out> {y:vol} <of> (,) (and) (then) ~pour|add|put|fill (in) {m:vol} ( more|of {_:kind} ) (in|back) => known v; v := v - y + m
+ask how_much|how_many ( {_:kind} / {U:unit} ( of {_:kind} ) ) fits|fit|does {A:thing} (hold|take)  => role it A; known c; without both; test v > 0; c as U
+ask how_much|how_many ( {_:kind} / {U:unit} ( of {_:kind} ) ) fits|fit|does {A:thing} (hold|take) [ in all / altogether / when full ] => role it A; known c; test v > 0; c as U
+ask how_much|how_many ( {_:kind} / {U:unit} ( of {_:kind} ) ) fit|fits in {A:thing}  => role it A; known c; without both; test v > 0; c as U
+ask how_much|how_many ( {_:kind} / {U:unit} ( of {_:kind} ) ) fit|fits in {A:thing} [ in all / altogether / when full ] => role it A; known c; test v > 0; c as U
+ask how_much|how_many ( {_:kind} / {U:unit} ( of {_:kind} ) ) fits|fit  => known c; without both; test v > 0; c as U
+ask how_much|how_many ( {_:kind} / {U:unit} ( of {_:kind} ) ) fits|fit [ in all / altogether ] => known c; test v > 0; c as U
+ask how_much|how_many ( {_:kind} / {U:unit} ( of {_:kind} ) ) is|are (still|now|then) left|in|there|remaining (it|{A:thing}) (now|then) => role it A; v as U
+ask how_much|how_many ( {_:kind} / {U:unit} ( of {_:kind} ) ) does it contain|hold (now|then) => moved v; v as U
+ask how_much|how_many ( {_:kind} / {U:unit} ( of {_:kind} ) ) is|are (still) missing => known c; test c > v; c - v as U
+ask how_much|how_many ( {_:kind} / {U:unit} ( of {_:kind} ) ) more fits|fit|can|go|goes (be_added|be_poured_in|in) => known c; test c > v; c - v as U
+ask how_much|how_many (more) ( {_:kind} / {U:unit} ( of {_:kind} ) ) ( are needed|is_needed|does it need|do i|does {_:who} need ) to fill it|{A:thing} (up) => role it A; known c; test c > v; c - v as U
+ask how full is it|{A:thing} (now|then) => role it A; known c; moved v; v / c as percent
+read A tank is 3/4 full with 60 litres. How much fits in all? => 80 litres
+twin A tank is 2/3 full with 60 litres. How much fits in all? => 90 litres
+read A pot of 3 l is two thirds full. I take out half a litre. How much is in it? => 1.5 litres
+read A pot of 3 l is two thirds full. I take out half of it. How much is in it? => 1 litre
+read A bucket has 10 litres. She pours out 1/5 and then adds 3 litres. How much is in it? => 11 litres
+read A pot of 5 litres is 40% full. How many litres are missing? => 3 litres
+read A tank of 60 litres is 3/4 full. A third of the water is used. How many litres are left? => 30 litres
+refuse A tank is 3/4 full. How much fits in all? => no litres
+refuse A tank holds 80 litres and is half full. How many litres fit in the tank? => all of it or what still fits
+refuse A pot of 3 l is two thirds full. I take out 5 litres. How much is in it? => there are not so many
+
+scene it loads so much
+about more carry carries hold holds fit fits places
+name c = how much there is room for
+name v = how much is in
+q: {x:mass} => x
+q: {x:n} {K:kind} => role good K; x
+q: {n:n} {_:kind} of {m:mass} (each) => n * m
+q: {n:n} {_:kind} with {m:n} {K:kind} (each) => role good K; n * m
+set load = loaded|in|in_it|on_board|already_in|aboard
+say {A:thing} can carry|hold|take {x:q} => role it A; new c; c = x
+say {A:thing} holds|carries|takes|fits {x:q} => role it A; new c; c = x
+say {_:who} have|has {k:n} {A:kind} and {x:q} => role it A; c := k * c; v = x
+say {x:q} are|is (already) @load => known c; v := or(v, 0) + x
+say there are (already) {x:q} (in it|on_it|on_board) => known c; v := or(v, 0) + x
+say {_:who} ~load|put|pack (in) {x:q} (in|on_it|into_it) => known c; v := or(v, 0) + x
+say {x:q} are|is on|in it => known c; v := or(v, 0) + x
+ask how_much|how_many more ({K:kind}) can|could|will|does it|{A:thing}|they carry|hold|take|fit => role it A; test c >= v; c - v as K
+ask how_much|how_many more ({K:kind}) fit|fits|can (be loaded) (in|on) (it|them) => test c >= v; c - v as K
+read A van can carry 900 kg. 7 boxes of 80 kg are loaded. How much more can it carry? => 340 kg
+twin A van can carry 900 kg. 8 boxes of 80 kg are loaded. How much more can it carry? => 260 kg
+read A shelf holds 25 books. I have 4 shelves and 87 books. How many more books fit? => 13
+read A bridge can carry 3 tonnes. Two cars of 1200 kg are on it. How much more can it carry? => 600 kg
+refuse A van can carry 500 kg. 7 boxes of 80 kg are loaded. How much more can it carry? => too much on it
+
+scene filled or emptied at some speed
+about filled empties filling pump pipe pipes tap litres fill
+name v = how much it holds
+name r = how much flows in one minute
+set tank = pool|tank|cistern|bath|basin|barrel|cellar|pond|bucket
+set full = filled|emptied
+set per = a|per|each|every
+say a|the @tank (of) {x:len} by {y:len} by {z:len} is @full (at|with) {q:vol} @per {u:unit} => v = x * y * z * 1000 * litre / (metre * metre * metre); r = q / u
+say a|the @tank of|with {x:vol} is @full by two|2 pipes|pumps|taps with|of {p:vol?} and {q:vol} @per {u:unit} => v = x; r = (p + q) / u
+say a|the @tank of|with {x:vol} is @full at|with {q:vol} @per {u:unit} => v = x; r = q / u
+say a|the pump|pipe|tap empties a|the @tank of|with {x:vol} in {h:time} => v = x; r = x / h; mark out_too
+say a|the pump|pipe|tap fills a|the @tank of|with {x:vol} in {h:time} => v = x; r = x / h; mark in_too
+say a|the @tank is @full by a|the|one pump|pipe|tap at|with {q:vol} @per {u:unit} => r = q / u
+say a|the pump|pipe|tap fills|delivers|gives {q:vol} @per {u:unit} => r = q / u
+say a|the pump|pipe|tap ~fill a|the @tank at|with {q:vol} @per {u:unit} => r = q / u
+ask how_long does|will it|that|this take => v / r
+ask how_much (water) is (still|left) in the @tank after {h:time} => marked out; test v > r * h; v - r * h
+ask how_much (water) is in the @tank after {h:time} => marked in; test v > r * h; r * h
+ask how_much (water) flows (in|out) in {h:time} => marked out; test v > r * h; r * h
+ask how_long does|will it|this take to fill|pump|deliver {x:vol} => x / r
+ask how_long does it|the_pump|the_pipe|the_tap need for {x:vol} => x / r
+read A pool 10 m by 5 m by 2 m is filled at 200 l per minute. How long does it take? => 8 hours 20 minutes
+twin A pool 10 m by 5 m by 1 m is filled at 200 l per minute. How long does it take? => 4 hours 10 minutes
+read A cistern of 900 litres is filled by two pipes with 20 and 25 litres a minute. How long does it take? => 20 minutes
+read A pump empties a pool of 9000 litres in 6 hours. How much is in the pool after 2 hours? => 6,000 litres
+twin A pump fills a pool of 9000 litres in 6 hours. How much is in the pool after 2 hours? => 3,000 litres
+read A tank is filled by a pump at 12 litres a minute. How long does it take to fill 300 litres? => 25 minutes
+twin A tank is filled by a pump at 15 litres a minute. How long does it take to fill 300 litres? => 20 minutes

@@ -2,8 +2,6 @@
 # wrong answer is repaired or refused. docs/DEPTH.md
 EdgeCount[NestGraph[{2 #, 2 # + 1} &, 1, 3]]	NestGraph is unknown, and the edges of the unknown expression are counted as 0
 hebrew new year 2027	the words 'new year' are read as 1 January, and its Hebrew date is given
-margin of a thing bought for 40 and sold for 64	the gain is given as a share of the price paid, 60 %; the margin is the share of the selling price, 37.5 %
-how many pints are in 3 uk gallons	UK gallons are counted in US pints, and the page does not say so
 BarChart[{{2, 5}, {4, 1}}, ChartLabels -> {{"spring", "autumn"}, {"m", "f"}}]	names of groups and of bars are dropped without a word
 Total[Flatten[ImageData[Binarize[Image[{{0.2, 0.8}, {0.6, 0.4}}], 0.5]]]]	ImageData gives 0 to 255 where the numbers of a picture go from 0 to 1
 Max[MorphologicalComponents[Image[{{1, 0, 1}, {1, 0, 0}, {0, 0, 1}}]]]	the largest entry is right now, but the picture is read the other way round: most of its edge is bright, so its shapes are taken for the ground

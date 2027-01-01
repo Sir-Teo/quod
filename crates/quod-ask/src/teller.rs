@@ -128,7 +128,7 @@ mod tests {
         assert_eq!((&p.reading.conventions[..], p.reading.by[0]), (&["Not used in the answer: \"blue\"".to_string()][..], ("late", "a pattern")));
         assert!(!graded(&mut p));
         let mut p = answered();
-        p.reading.inherit(&Reading { corrected: vec![("factr".into(), "factor".into())], ..Reading::default() });
+        p.reading.inherit(&Reading { corrected: vec![("friction".into(), "fraction".into())], ..Reading::default() });
         assert!(!graded(&mut p));
         // Another wording with a place for each word costs nothing
         let mut p = answered();

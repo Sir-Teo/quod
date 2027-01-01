@@ -241,7 +241,7 @@ fn traps() {
         ("Lars is 10 years old. His brother is 3 years older and his sister is 2 years younger. How old is his sister?", "refuse"),
         ("There are 20 cars in the car park. 8 are red. 5 leave. How many red cars are in the car park now?", "refuse"),
         ("A man has 5 daughters. Each daughter has one brother. How many children does the man have?", "refuse"),
-        ("If 3 shirts dry in 2 hours, how long do 6 shirts take to dry?", "refuse"),
+        ("If 3 shirts dry in 2 hours, how long do 6 shirts take to dry?", "2 hours"),
         ("Peter buys a book for 8 euros. He pays with a 10 euro note and gets 3 euros back. How much did the book cost?", "refuse"),
         ("I babysat for 12 euros an hour. How much did I earn?", "refuse"),
         // the singular of a word that is in no list

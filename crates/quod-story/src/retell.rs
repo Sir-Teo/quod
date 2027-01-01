@@ -61,6 +61,75 @@ impl Story<'_> {
         self.notes.push(format!("all the {}: {}", thing.w, shown(&x)));
         self.t.splice(n - 2..n, [number(&x), thing]);
     }
+    /// "Sells 12 in the morning and double that in the afternoon", "eats 4 and the same number again": how much that is.
+    /// The amount is the only one told before it; with two of them it is open which is meant
+    fn that_much(&mut self) {
+        // "5 red pens and the same number of blue pens", "Ann has the same number of pens"
+        while let Some(i) = (1..self.t.len()).find(|i| self.w(*i) == "the" && self.w(i + 1) == "same" && self.is(i + 2, "number amount") && self.w(i + 3) == "of") {
+            let Some(noun) = (i + 4..i + 6).find_map(|k| self.t.get(k).and_then(|t| self.many(t))) else { break };
+            let mut before = self.amounts(&self.t[..i]);
+            if before.is_empty() { before = self.before.last().map_or(vec![], |s| self.amounts(s)) }
+            let own = |x: &(Rat, Vec<Token>)| x.1.first().and_then(|t| self.many(t)).as_ref() == Some(&noun);
+            if before.iter().any(own) { before.retain(own) }
+            let [(n, _)] = before.as_slice() else {
+                if !before.is_empty() { self.why = Some("whether that is as many as the last amount or as all before it is open".into()) }
+                return;
+            };
+            let n = n.clone();
+            self.notes.push(format!("the same number: {}", shown(&n)));
+            self.t.splice(i..i + 4, [number(&n)]);
+        }
+        while let Some((i, e, times)) = (1..self.t.len()).find_map(|i| self.as_that(i).map(|(e, r)| (i, e, r))) {
+            let mut before: Vec<(Rat, Vec<Token>)> = self.amounts(&self.t[..i]);
+            if before.is_empty() { before = self.before.last().map_or(vec![], |s| self.amounts(s)) }
+            let Some(times) = times else { self.why = Some(format!("whether \"{}\" counts the first amount once more is open", self.t[i..e].iter().map(|t| t.raw.as_str()).collect::<Vec<_>>().join(" "))); return };
+            let [(n, thing)] = before.as_slice() else {
+                if before.is_empty() { self.why = Some("which amount is meant with \"that\" was not understood".into()) } else { self.why = Some("whether \"that\" is the last amount or all before it is open".into()) }
+                return;
+            };
+            let x = n * &times;
+            self.notes.push(format!("{} times {}: {}", shown(&times), shown(n), shown(&x)));
+            let new: Vec<Token> = [number(&x)].into_iter().chain(thing.iter().cloned()).collect();
+            self.t.splice(i..e, new);
+        }
+    }
+    /// The amounts of a row of words, each with its noun or unit
+    fn amounts(&self, t: &[Token]) -> Vec<(Rat, Vec<Token>)> {
+        let mut v = vec![];
+        for (i, x) in t.iter().enumerate() {
+            let Some(n) = x.num() else { continue };
+            // "5 red pens": the noun can stand behind one other word
+            let of = |k: usize| t.get(k).filter(|y| self.many(y).is_some() || !self.b.unit(&y.w).is_empty());
+            let thing = of(i + 1).or_else(|| of(i + 2).filter(|_| self.b.is(&t[i + 1].w, "adj")));
+            v.push((n.clone(), thing.cloned().into_iter().collect()));
+        }
+        v
+    }
+    /// "Double that", "the same number again", "as many again": where it ends and how many times the amount before. No number
+    /// inside: it can be meant in two ways
+    fn as_that(&self, i: usize) -> Option<(usize, Option<Rat>)> {
+        let end = |k: usize| k >= self.t.len() || self.t[k].mark() || self.is(k, "in on at the and then to during after before for next");
+        let times = |i: usize| -> Option<(Rat, usize)> {
+            Some(match self.w(i) { "double" | "twice" => (int(2), i + 1), "triple" => (int(3), i + 1), "half" => (Rat::frac(1, 2), i + 1), _ => { let n = self.num(i)?; if self.w(i + 1) == "times" { (n, i + 2) } else { return None } } })
+        };
+        if let Some((r, k)) = times(i) {
+            let k = if self.w(k) == "of" { k + 1 } else { k };
+            if self.is(k, "that") {
+                let k = if self.is(k + 1, "number amount sum") { k + 2 } else { k + 1 };
+                if end(k) { return Some((k, Some(r))) }
+            }
+            // "Half as many again" is one and a half times it, or half of it
+            if self.w(k) == "as" && self.is(k + 1, "many much") && self.w(k + 2) == "again" { return Some((k + 3, None)) }
+        }
+        if self.w(i) == "the" && self.w(i + 1) == "same" {
+            let k = if self.is(i + 2, "number amount sum") { i + 3 } else { i + 2 };
+            // "The same number of girls" counts something else
+            if self.w(k) == "again" && end(k + 1) { return Some((k + 1, Some(int(1)))) }
+            if k == i + 3 && end(k) && self.is(i.wrapping_sub(1), "and") { return Some((k, Some(int(1)))) }
+        }
+        if self.w(i) == "as" && self.is(i + 1, "many much") && self.w(i + 2) == "again" && end(i + 3) { return Some((i + 3, Some(int(1)))) }
+        None
+    }
     /// "Tom is given 2 apples by Anna": Anna gives them to him
     fn given(&mut self) {
         let n = self.t.len();
@@ -225,6 +294,6 @@ impl Story<'_> {
 }
 pub fn retell(t: Vec<Token>, asks: bool, before: &[Vec<Token>], b: &Book) -> (Vec<Token>, Vec<String>, Option<String>) {
     let mut s = Story { t, asks, before, b, notes: vec![], why: None };
-    if s.asks { s.sale_price(); s.short(); s.the_two(); s.left_to(); s.month(); s.saving(); s.beyond() } else { s.all_but(); s.given(); s.to_each(); s.per_pack(); s.paid(); s.in_all(); s.beyond() }
+    if s.asks { s.sale_price(); s.short(); s.the_two(); s.left_to(); s.month(); s.saving(); s.beyond() } else { s.that_much(); s.all_but(); s.given(); s.to_each(); s.per_pack(); s.paid(); s.in_all(); s.beyond() }
     (s.t, s.notes, s.why)
 }

@@ -29,6 +29,12 @@ pub struct Show<'a>(pub &'a Story);
 impl Show<'_> {
     /// The unit in which such an amount was typed
     fn unit(&self, u: &Units, ask: bool) -> Option<Unit> {
+        // The side was told in cm, so the area is wanted in cm²
+        if let Some((n, 2)) = u.iter().next().filter(|x| u.len() == 1 && *x.0 == "m") {
+            let side = self.0.facts.iter().filter_map(|f| f.unit.as_ref()).find(|x| x.u == one(n));
+            let other = self.0.facts.iter().filter_map(|f| f.unit.as_ref()).chain(self.0.ask.unit.iter()).any(|x| x.u == *u);
+            if let Some(x) = side.filter(|_| !other) { return Some(Unit { u: u.clone(), size: &x.size * &x.size, name: if x.name.len() < 3 { format!("{}²", x.name) } else { format!("square {}", x.name) } }) }
+        }
         let own = self.0.ask.unit.iter().filter(|_| ask);
         own.chain(self.0.facts.iter().filter_map(|f| f.unit.as_ref())).chain(self.0.facts.iter().filter_map(|f| f.per.as_ref())).chain(self.0.ask.unit.iter().filter(|x| x.u == one("l"))).find(|x| x.u == *u).cloned().or_else(|| {
             let (size, name) = if *u == one("m") { let typed = |c: char| self.0.facts.iter().any(|f| f.unit.as_ref().is_some_and(|u| u.name.starts_with(c))); if typed('k') { (int(1000), "km") } else if self.0.facts.iter().any(|f| f.unit.as_ref().is_some_and(|u| u.name == "mph")) { (Rat::frac(1609344, 1000), "miles") } else { (int(1), "m") } } else if *u == Units::from([("m".into(), 2)]) { (int(1), "m²") } else if *u == Units::from([("m".into(), 3)]) { (int(1), "m³") } else if *u == one("l") { (int(1), "litres") } else if *u == one("s") { if self.0.facts.iter().any(|f| f.unit.as_ref().is_some_and(|u| u.name.ends_with('h'))) { (int(3600), "hours") } else { (int(60), "minutes") } }

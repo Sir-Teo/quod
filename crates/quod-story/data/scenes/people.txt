@@ -1,0 +1,146 @@
+scene parts of a group
+about of girls boys are rest others half third quarter percent out
+name n = how many there are in all : n
+name g = those with "*" : n
+name r = the rest : n
+whole n g r
+set in = ( ( in|from|out_of|of ) ( a|the|this|our|my {_:thing} (of|with) ) )
+set grp = [ a|the|one|our|my {_:thing} [has|have|of|with] / there are / in a|the|one|our|my {_:thing} (there) (are|of) ]
+set who = [ of them / of the {K:kind} ]
+set does = are|do|does|did|is|were|have|has|come|came|go|went|walk|like|play|played|speak|learn|wear|want|own|grew|grow
+set not = [ do|did|does|are|is|were|have|has not / is|are|have|has no ]
+set opp = girl|boy|man|woman|adult|child
+other: {X:phrase} => n - g[X]
+name l = those that were told last
+say <grp> {a:n} {K:kind} => new n; role all K; n = a
+say in|of a|the {_:thing} of {a:n} ({K:kind}) (,) {p:part} (@does) {X:phrase} => new n; role all K; n = a; g[X] = p * n; l := p * n
+say in|of a|the {_:thing} of {a:n} ({K:kind}) (,) {b:n} (@does) {X:phrase} => new n; role all K; n = a; g[X] = b; l := b
+say <grp> {a:n} {K:kind} (,) (and) [half|{p:part}] (of_them) (@does) {X:phrase} => new n; role all K; n = a; g[X] = or(p, 1 / 2) * n; l := or(p, 1 / 2) * n
+say <grp> {a:n} {K:kind} , (and) {b:n} of_them (@does) {X:phrase} => new n; role all K; n = a; g[X] = b; l := b
+say of|out_of|from (the) {a:n} {K:kind} (,) {b:n} (@does) {X:phrase} => new n; role all K; n = a; g[X] = b; l := b
+say of|out_of|from (the) {a:n} {K:kind} (,) {p:part} (@does) {X:phrase} => new n; role all K; n = a; g[X] = p * n; l := p * n
+say {p:part} (of) the {a:n} {K:kind} (@does) {X:phrase} => new n; role all K; n = a; g[X] = p * n; l := p * n
+say {b:n} (out) of (the) {a:n} {K:kind} (@does) {X:phrase} => new n; role all K; n = a; test b < a; g[X] = b; l := b
+say {p:part} <who> (@does) {X:phrase} => role all K; g[X] = p * n; l := p * n
+say {p:part} @does {X:phrase} => known n; g[X] = p * n; l := p * n
+say {b:n} <who> (@does) {X:phrase} => role all K; test b < n; g[X] = b; l := b
+say {b:n} @does {X:phrase} => known n; test b < n; g[X] = b; l := b
+say {p:part} of the rest|others|remaining|remainder ({K:kind}) (@does) {X:phrase} => role all K; g[X] = p * (n - sum(g)); l := p * (n - sum(g))
+say {b:n} by|on|in|with {X:phrase} => known g; g[X] = b; l := b
+say {p:part} by|on|in|with {X:phrase} => known g; g[X] = p * n; l := p * n
+say (and) the rest|others|remaining|remainder ({K:kind}) (@does) ({X:phrase}) => known g; role all K; new r; g[X] = n - sum(g); l := n - sum(g)
+say in a|the class {p:part} (@does) {X:phrase} => g[X] = p * n; l := p * n
+say {p:part} of the {K:kind} (in {_:thing}) (@does) {X:phrase} => role all K; g[X] = p * n; l := p * n
+say there are {a:n} {X:phrase} => known g; g[X] = a; l := a
+say {a:n} (of_them) are {X:phrase} => known g; g[X] = a; l := a
+say {a:n} {K:kind} (@does) {X:phrase} , that is {p:part} (of {_:thing}) => role all K; g[X] = a; g[X] = p * n
+say (and) of those|these|them {p:part} (@does) {X:phrase} => known n; g[X] = p * or(l, n); l := p * or(l, n)
+say (and) {p:part} of those|these|them (@does) {X:phrase} => known n; g[X] = p * or(l, n); l := p * or(l, n)
+say {p:part} {X:phrase} => known n; never X of rest other remain not no more less; g[X] = p * n; l := p * n
+say {_:thing} is|was watched|visited|seen|used|read by {a:n} {K:kind} (,) (and) {p:part} of them (are|were) {X:phrase} => new n; role all K; n = a; g[X] = p * n; l := p * n
+say {p:part} (of) the {a:n} {K:kind} (@does) {X:phrase} and {b:n} (of_them) (@does) {Y:phrase} => new n; role all K; n = a; differ X Y; g[X] = p * n; g[Y] = b
+say (out) of the {a:n} {K:kind} {c:n} (@does) {X:phrase} and {b:n} (of_them) (@does) {Y:phrase} => new n; role all K; n = a; differ X Y; g[X] = c; g[Y] = b
+say (and) the others|rest {X:phrase} => known n; g[X] = n - sum(g)
+ask how_many {K:kind} (are) (there) ( in {_:thing} / in all / altogether ) => role all K; n as K
+ask how_many ({K:kind}) (of_them) (@does) {X:phrase} => role all K; known g[X]; g[X] as whole
+ask how_many ({K:kind}) (of_them) {X:phrase} => role all K; known g[X]; g[X] as whole
+ask how_many ({K:kind}) (of_them) <not> {X:phrase} => role all K; known g[X]; test count(g) = 1; n - g[X] as whole
+ask how_many ({K:kind}) (of_them) (@does) neither {X:phrase} nor {Y:phrase} => role all K; known g[X]; known g[Y]; test count(g) = 2; n - g[X] - g[Y] as whole
+ask how_many ({K:kind}) (of_them) [come|go|travel|do otherwise / do something else / do none of this / are left (over) / remain / are neither] => role all K; test count(g) = 2; n - sum(g) as whole
+ask what percent|percentage (of_them) <not> {X:phrase} => known g[X]; test count(g) = 1; 1 - g[X] / n as percent
+ask what percent|percentage (of_them) (@does) {X:phrase} => known g[X]; g[X] / n as percent
+ask what|which percent|percentage (of the {K:kind}) (@does) {X:phrase} => role all K; known g[X]; g[X] / n as percent
+ask how_many ({K:kind}) (of_them) (@does) not {X:phrase} => role all K; known g[X]; test count(g) = 1; n - g[X] as whole
+ask how_many do something else|none_of_this|neither => test count(g) = 2; n - sum(g) as whole
+ask how_many (of_them) come|go|travel|do otherwise => test count(g) = 2; n - sum(g) as whole
+ask how_many more {X:phrase} than {Y:phrase} (ones|{_:kind}) (are) (there) => differ X Y; known g[X]; known g[Y]; test g[X] > g[Y]; g[X] - g[Y] as whole
+ask how_many {X:phrase} (are|were) there (in_all) => known g[X]; g[X] as whole
+read Of 32 pupils a quarter come by car, 9 by bus and the rest walk. How many walk? => 15
+twin Of 32 pupils a quarter come by car, 11 by bus and the rest walk. How many walk? => 13
+read Of 45 cars 1/3 are red and 1/5 are blue. How many are neither red nor blue? => 21
+read Out of 80 seeds 60 grew. What percentage did not grow? => 25 percent
+read Half of the 24 pupils bike, a third walk. How many come otherwise? => 4
+twin Half of the 24 pupils bike, a quarter walk. How many come otherwise? => 6
+read Half of the 24 pupils bike, a third of the rest walk. How many come otherwise? => 8
+read A film was watched by 80 people, 3/4 of them adults. How many adults were there? => 60
+read 60% of the 150 guests drink coffee and a third of these take sugar. How many take sugar? => 30
+twin 60% of the 150 guests drink coffee and half of these take sugar. How many take sugar? => 45
+read A third of the 27 pupils walk to school and 9 take the bus. The others cycle. How many cycle? => 9
+twin A third of the 27 pupils walk to school and 8 take the bus. The others cycle. How many cycle? => 10
+refuse Of 45 cars 1/3 are red. How many are blue? => nothing said of blue ones
+refuse Of 45 cars 1/3 are red and 1/5 are blue. How many are not red and old? => old ones
+
+scene boys and girls
+settles pupils for one class
+about girls boys men women adults children
+name n = how many there are in all : n
+name a = the number of * : n
+name d = those who are not there
+whole n a d
+loose a
+set grp = [ a|the|one|our|my|this {_:thing} (of|has|have|with) / there are / in a|the|one|our|my {_:thing} (there) (are|of) / of ]
+set all = pupils|students|children|people|members|guests|kids|visitors|players|passengers
+set staff = workers|employees|teachers
+set ill = [ ill|absent|sick|missing|away / not there ] ( today )
+say <grp> {t:n} (@all) (,) (and) ( has|have|with|there_are ) {b:n} (are) {K:kind} => new n; new a[K]; n = t; a[K] = b; a[^K] = n - b
+say <grp> {t:n} (@all) (,) (and) ( has|have|with|there_are|are ) {p:part} (of_them) (are) {K:kind} => new n; new a[K]; n = t; a[K] = p * n; a[^K] = n - a[K]
+say there are {t:n} @all in {_:thing} => new n; n = t
+say <grp> (has) {t:n} (@all) (in {_:thing}) => new n; n = t
+say (in|of {_:thing}) (,) {p:part} ( of them / of the {_:kind} ) are {K:kind} => new a[K]; a[K] = p * n; a[^K] = n - a[K]
+say {p:part} of the {t:n} @all are {K:kind} => new n; new a[K]; n = t; a[K] = p * t; a[^K] = n - a[K]
+say (there are) {b:n} (of_them) (are) {K:kind} => new a[K]; a[K] = b; a[^K] = n - a[K]
+say (there are) {b:n} (of_them) (are) {K:kind} => known a[K]; a[K] = b
+say <grp> {t:n} (@all) (has|with) {m:n} more {K:kind} than {L:kind} => new n; differ K L; n = t; a[^L] = a[L] + m; a[K] + a[L] = n
+say {b:n} (of the) {K:kind} are <ill> => new d; role ill K; d = b
+say there are {m:n} more {K:kind} than {L:kind} => known n; new a; differ K L; a[^L] = a[L] + m; a[K] + a[L] = n
+say <grp> {t:n} (@all) (,) (and) {x:n} (out) of every {y:n} (of_them) (are) {K:kind} => new n; new a[K]; n = t; a[K] = n * x / y; a[^K] = n - a[K]
+say {x:n} (out) of every {y:n} (of_them) are {K:kind} => known n; new a[K]; a[K] = n * x / y; a[^K] = n - a[K]
+say <grp> {t:n} (@all) (,) {m:n} more are {K:kind} than {L:kind} => new n; differ K L; n = t; a[^L] = a[L] + m; a[K] + a[L] = n
+ask how_many (pupils|students|children|people|members|kids) (are) (there) ( in {_:thing} / in all ) => new d; n as whole
+ask how_many {K:kind} (are) (there) ( in {_:thing} / in all ) => new d; known a[K]; a[K] as K
+ask how_many more {K:kind} than {L:kind} (are) (there) (in {_:thing}) => new d; differ K L; a[K] - a[L] as K
+ask how_many {K:kind} are [here|present / there today / present|here today] => known d; role ill K; a[K] - d as K
+ask how_many @all are [here|present / there today / present|here today] => known d; n - d as whole
+ask what|which percent|percentage ( of them / of the {_:kind} ) are|is {K:kind} => a[K] / n as percent
+read A school has 600 pupils, 48% boys. How many more girls than boys? => 24
+twin A school has 600 pupils, 45% boys. How many more girls than boys? => 60
+read In a class 60% are girls. There are 12 boys. How many children are in the class? => 30
+twin In a class 60% are girls. There are 12 girls. How many children are in the class? => 20
+read Half of the 26 pupils are girls, and 3 girls are ill. How many girls are there today? => 10
+read Of 30 pupils 40% are boys. 3 boys are ill. How many boys are there today? => 9
+read There are 26 pupils, half of them girls. 3 girls are ill. How many pupils are there today? => 23
+read A club has 60 members. 24 are women. What percentage are men? => 60 percent
+read A class of 28 has 4 more girls than boys. How many girls are there? => 16
+read There are 33 pupils in a class. There are 5 more girls than boys. How many boys are in the class? => 14
+read A class has 28 pupils, 3 of every 7 are boys. How many girls are there? => 16
+twin A class has 35 pupils, 3 of every 7 are boys. How many girls are there? => 20
+read In a class of 28 pupils 4 more are girls than boys. How many girls are there? => 16
+twin In a class of 28 pupils 6 more are girls than boys. How many girls are there? => 17
+refuse Of 30 pupils 40% are boys. 3 pupils are ill. How many boys are there today? => who is ill
+refuse A class of 27 has 4 more girls than boys. How many girls are there? => no whole number
+
+scene both, one or none of two
+settles each has that or all together is open
+about both either neither none pet sports languages
+name n = how many there are
+name a = those with the first
+name b = those with the second
+name c = those with both
+loose n
+set grp2 = [ in|of a|the|one|our|my {_:thing} of {n0:n} ({_:kind}) (,) / of (the) {n0:n} {_:kind} (,) ]
+set have = have|has|play|speak|like|learn|own|take|eat|drink|do|read
+say <grp2> {x:n} ({_:kind}) @have (a|an) {X:phrase} (,) (and) {y:n} @have (a|an) {Y:phrase} => differ X Y; n = n0; a = x; b = y
+say (in|of a|the|one|our|my {_:thing}) (,) {x:n} ({_:kind}) @have (a|an) {X:phrase} (,) (and) {y:n} @have (a|an) {Y:phrase} => differ X Y; a = x; b = y
+say <grp2> {x:n} ({_:kind}) @have (a|an) {X:phrase} => role first X; n = n0; a = x
+say (in|of a|the|one|our|my {_:thing}) (,) {x:n} ({_:kind}) @have (a|an) {X:phrase} => role first X; a = x
+say {y:n} @have (a|an) {Y:phrase} => role second Y; known a; new b; b = y
+say {z:n} ({_:kind}) @have|do both => known a; known b; c = z
+say {z:n} (of them) @have|do both => known a; known b; c = z
+set does = have|has|play|speak|like|learn|own|take|eat|drink|do|read
+ask how_many ({_:kind}) @does (at_least_one|either|a|any) (pet|pets|sport|language|instrument|of_them|of_the_two) => test c <= a; test c <= b; a + b - c as whole
+ask how_many ({_:kind}) @does neither|none|no_pet|no_sport (of_them|of_the_two|of_these) => test c <= a; test c <= b; known n; test n >= a + b - c; n - a - b + c as whole
+ask how_many ({_:kind}) @does only|just|exactly one (of_them|of_the_two|pet|sport|language) => test c <= a; test c <= b; a + b - 2 * c as whole
+read In a class 12 children have a dog, 8 have a cat and 3 have both. How many have a pet? => 17
+twin In a class 12 children have a dog, 8 have a cat and 5 have both. How many have a pet? => 15
+read Of 30 pupils 12 play chess, 15 play football and 5 play both. How many play neither? => 8
+refuse In a class 12 children have a dog, 8 have a cat and 3 have both. How many play neither? => not how many there are

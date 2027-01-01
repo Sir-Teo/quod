@@ -273,7 +273,13 @@ impl Reader<'_> {
             for s in f.slots.iter().filter(|s| s.0 == "goods" && self.covers(&kind, &s.2)) {
                 for (w, g, up, _, _) in &e.stocks {
                     let his = who.is_none_or(|w| f.who.first() == Some(&w) || !self.w.ents[w].person);
-                    if g == "goods" && w == "who" && his { let d = self.stretch(&f.who, d)?; v = self.plus(&v, &s.1.mul(&d), if *up { 1 } else { -1 })?; n += 1 }
+                    if g != "goods" || w != "who" || !his { continue }
+                    // "A pack has 20 tablets. I take 3 a day": out of the pack, and not into it
+                    let from = *up && !f.who.is_empty() && who.is_none_or(|w| f.who != [w]);
+                    if from && f.event != "take" { return open(format!("whether that is added to the {} was not said", show(&kind, true))) }
+                    let d = self.stretch(&f.who, d)?;
+                    v = self.plus(&v, &s.1.mul(&d), if *up && !from { 1 } else { -1 })?;
+                    n += 1
                 }
             }
         }

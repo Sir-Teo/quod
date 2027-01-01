@@ -21,6 +21,9 @@ impl<'a> Grammar<'a> {
             if !(t.cap && !t.first && !self.b.known_noun(&t.w)) {
                 // "A crate can hold 20 bottles" is about a crate and no can
                 let may = t.w == "can" && !marks.is_empty() && self.t.get(j + 1).is_some_and(|n| n.k == Kind::Word && self.b.verb(&n.w).iter().any(|(_, f)| *f == Form::Base) && !has(PREPS, &n.w));
+                // "9 take the bus": nine of them take it, and there are no nine "take"
+                let does = j == i && i > 0 && self.is(j + 1, "the a an") && self.num(i - 1).is_some() && !self.b.known_noun(&t.w) && !t.w.ends_with('s') && self.b.verb(&t.w).iter().any(|(_, f)| *f == Form::Base);
+                let may = may || does;
                 if !may { for n in self.b.noun(&t.w) { r.push(((marks.clone(), n), j + 1)) } }
             }
             let nouns = self.b.noun(&t.w);

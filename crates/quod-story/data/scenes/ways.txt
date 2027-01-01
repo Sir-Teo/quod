@@ -1,0 +1,178 @@
+scene one who travels
+about km mile miles m metre metres km/h mph
+name s = the way
+name t = the time on the way
+name p = the time of rest
+name v = the speed
+set ride = ride|rides|rode|drive|drives|drove|walk|walks|walked|cycle|cycles|cycled|run|runs|ran|go|goes|went|travel|travels|travelled|fly|flies|flew|sail|sails|sailed|hike|hikes|hiked|swim|swims|swam|jog|jogs
+set at = at|with ( a speed of )
+set then = ( then|again )
+set rest = [ rest|rests|rested|stop|stops|stopped|pause|pauses / has|takes|makes a break|rest|pause of / waits ]
+name v2 = the speed on the way back
+name slow = the time it took at first
+loose slow
+say {A:thing} @ride {l:len} (there|to_work|to_school) in {h:time} => role who A; new s; s = l; t = h; v = l / h
+say {A:thing} @ride {l:len} (there) at {k:speed} => role who A; new s; s = l; t = l / k; v = k
+say {A:thing} @ride {h:time} at {k:speed} => role who A; new s; s = k * h; t = h; v = k
+say {A:thing} @ride (for) {h:time} at {k:speed} => role who A; new s; s = k * h; t = h; v = k
+say {A:thing} @ride (at) {k:speed} for {h:time} => role who A; new s; s = k * h; t = h; v = k
+say {A:thing} @ride {l:len} there at {k:speed} and back at {q:speed} => role who A; new s; s = 2 * l; t = l / k + l / q
+say {A:thing} @ride {l:len} there in {h:time} and back in {g:time} => role who A; new s; s = 2 * l; t = h + g
+say (then|he|she|it) <then> (@ride) (another|a_further) {l:len} in {h:time} => known s; s := s + l; t := t + h
+say (then|he|she|it) <then> (@ride) (another|a_further) {l:len} at {k:speed} => known s; s := s + l; t := t + l / k
+say (then|he|she|it) <then> @ride (for) (another|a_further) {h:time} at {k:speed} => known s; s := s + k * h; t := t + h
+say (then|he|she|it) <then> @ride another {h:time} => known v; known s; s := s + v * h; t := t + h
+say (he|she|it) (then) <rest> (for) {h:time} => known s; p := or(p, 0) + h
+say (then|he|she|it) <rest> (for) {h:time} [and / , / , and / , then / and then] <then> @ride (for) {g:time} at {k:speed} => known s; p := or(p, 0) + h; s := s + k * g; t := t + g; aside
+say (then|he|she|it) <rest> (for) {h:time} [and / , / , and / , then / and then] <then> @ride (another|a_further) {l:len} at {k:speed} => known s; p := or(p, 0) + h; s := s + l; t := t + l / k; aside
+say {A:who} walk|walks|walked|ride|rides|drive|drives|cycle|cycles|go|goes|run|runs ( there|to_work|to_school / to the {_:thing} ) at {k:speed} and @ride (home|back) (back) at {q:speed} => role who A; new s; v = k; v2 = q; mark back
+say the|this way|distance|road|route is {l:len} (long) (each_way|one_way) => marked back; s = 2 * l; t = l / v + l / v2
+say a|the journey|trip|way|tour|ride|route|drive|flight of {l:len} takes {h:time} => new s; s = l; t = h; mark trip_too
+say a|the journey|trip|way|tour|ride|route|drive|flight of {l:len} takes {h:time} => new s; s = l; slow = h
+ask how_far does|did|has {A:thing} (still) (@ride|gone|come|get|got|walked|driven|ridden|travelled) (in all|total / altogether) => role who A; s
+ask how_long does|did {A:thing} (@ride|take|need) (for {W:thing}) (in all|total / altogether) => role who A; test W > 0; t + p
+ask how_long does|did {A:thing} @ride (in all|total / altogether) => role who A; t
+ask how_long does|did {A:thing} [take|need / @ride] (in all|total / altogether) => role who A; new p; t
+ask how_long does|did the whole trip|journey|tour|ride|way take|last (in all) => t + or(p, 0)
+ask what is|was his|her|its|the average speed => new p; s / t
+ask what is|was his|her|its|the average speed for|of|on the whole|entire|total trip|journey|tour|way|ride => s / (t + or(p, 0))
+ask how_long does|do|did|am {A:who} (@ride|on_the_way) (in_total|in_all|altogether) => role who A; marked back; t
+ask how_long does|will it take at {k:speed} => known s; aside; s / k
+read A cyclist rides 30 km there at 15 km/h and back at 10 km/h. How long does he ride? => 5 hours
+read A cyclist rides 24 km there at 12 km/h and back at 24 km/h. What is his average speed? => 16 km/h
+read A car drives 2 hours at 80 km/h, stops for 30 minutes and drives 1 hour at 50 km/h. How far has it gone? => 210 km
+read A cyclist rides 40 km in 3 hours, then rests an hour, then 30 km in 3 hours. What is his average speed for the whole trip? => 10 km/h
+twin A cyclist rides 40 km in 3 hours, then 30 km in 4 hours. What is his average speed for the whole trip? => 10 km/h
+read I walk to work at 5 km/h and cycle back at 15 km/h. The way is 3 km. How long do I travel in total? => 48 minutes
+twin I walk to work at 5 km/h and cycle back at 20 km/h. The way is 4 km. How long do I travel in total? => 1 hour
+read A journey of 360 km takes 4 hours. How long does it take at 120 km/h? => 3 hours
+twin A journey of 360 km takes 4 hours. How long does it take at 90 km/h? => 4 hours
+refuse A cyclist rides 40 km in 3 hours, then rests an hour, then 30 km in 3 hours. What is his average speed? => with the rest or without
+refuse A car drives 2 hours at 80 km/h, stops for 30 minutes and drives on. How far has it gone? => no number for the rest
+
+scene two who move
+about apart meet catch overtake between other towards other another
+name d = the way between them at first
+name a = the speed of the first
+name b = the speed of the second
+name w = how fast the way between them changes
+signed w
+name l = the head start
+set go = start|leave|ride|walk|drive|run|sail|fly|travel|cycle|set_off|go|set_out|depart
+set toward = [ towards|toward each other / towards|toward one another / to meet each other ]
+set same = [ the same way|direction / in the same direction / one behind the other ]
+set away = [ in opposite directions / away from each other ]
+set two = [ two|both|the ({K:kind}) / {A:thing} and {B:thing} / they ]
+set at = at ( speeds of )
+set where = ( from {_:thing} / from the same place|point|town|harbour|station / at the same time / together )
+name h = when the first starts
+name k = when the second starts
+say <two> (@go) (are) {x:len} apart => role one A; role other B; role kinds K; d = x
+say <two> @go {x:len} apart (from each other) and @go <toward> <at> {p:speed} and (at) {q:speed} => role one A; role other B; role kinds K; new w; d = x; a = p; b = q; w = p + q
+say <two> @go <toward> <at> {p:speed} and (at) {q:speed} from {x:len} apart => role one A; role other B; role kinds K; new w; d = x; a = p; b = q; w = p + q
+say <two> @go <toward> <at> {p:speed} and (at) {q:speed} => role one A; role other B; role kinds K; new w; a = p; b = q; w = p + q
+say <two> @go <toward> => role kinds K; role one A; role other B; mark toward
+say one @go|goes|rides|walks|drives|runs|flies|travels|cycles (at) {p:speed} (,) (and) the other|second (one) (at) {q:speed} => marked toward; new w; a = p; b = q; w = p + q
+say <two> @go <where> <away> <at> {p:speed} and (at) {q:speed} => role one A; role other B; role kinds K; new w; a = p; b = q; w = 0 - p - q
+say <two> @go <where> <at> {p:speed} and (at) {q:speed} <away> => role one A; role other B; role kinds K; new w; a = p; b = q; w = 0 - p - q
+say <two> @go <where> <same> <at> {p:speed} and (at) {q:speed} => role one A; role other B; role kinds K; new w; a = p; b = q; w = 0 - abs(p - q)
+say <two> @go {_:thing} (,) one north|south at {p:speed} (,) (and) one|the_other east|west at {q:speed} => role one A; role other B; role kinds K; new w; a = p; b = q; w = 0 - root(p * p + q * q)
+say {A:thing} [drives|rides|walks|runs|goes|sails|flies|travels / starts|leaves|sets_off] at {p:speed} => new a; role first A; a = p
+say {t:time} later {B:thing} [follows|starts|leaves|sets_off / drives|rides|goes|runs after him|her|it] ({A:thing}) (him|her|it) at {q:speed} => role first A; role later B; known a; new w; b = q; d = a * t; test b > a; w = b - a
+say {B:thing} [follows|starts|leaves|sets_off] {t:time} later at {q:speed} => role later B; known a; new w; b = q; d = a * t; test b > a; w = b - a
+set meet = [ meet / meet each other / pass each other ]
+say {n:n} {K:kind} @go (at the same time) from {_:kind} {x:len} apart and @go <toward> <at> {p:speed} and (at) {q:speed} => test n = 2; role kinds K; new w; d = x; a = p; b = q; w = p + q
+say {A:thing} [drives|rides|walks|runs|goes|sails|flies|travels / starts|leaves|sets_off] at {c:clock} (and @go|goes|drives|rides|walks|runs) at {p:speed} => role first A; new a; a = p; h = c
+say {B:thing} [follows|starts|leaves|sets_off] ( (from) the same place|point|town|way / {_:who} / him|her|it ) at {c:clock} (and @go|goes|drives|rides|walks|runs) at {q:speed} (the same way / after him|her|it) => role later B; known a; new w; b = q; d = a * gap(h, c); test b > a; w = b - a; k = c
+ask when|after_how_long|after_how_many_hours|after_how_many_minutes do <two> <meet> => role one A; role other B; role kinds K; test w > 0; test d > 0; d / w
+ask how_long (does it take|is it) until <two> <meet> => role one A; role other B; role kinds K; test w > 0; test d > 0; d / w
+ask how_far (has|does) the first (one / the first {K:kind}) (gone|walked|ridden|driven|walk|go|ride|drive|travelled) when they <meet> => role kinds K; test w > 0; test d > 0; a * d / w
+ask how_far (has|does) the second (one / the first {K:kind}) (gone|walked|ridden|driven|walk|go|ride|drive|travelled) when they <meet> => role kinds K; test w > 0; test d > 0; b * d / w
+ask how_far apart are|will ( <two> ) (be) after|in {t:time} => role one A; role other B; role kinds K; test w < 0; or(d, 0) - w * t
+ask how_far apart after {t:time} => test w < 0; or(d, 0) - w * t
+ask when|after_how_long does|will [{B:thing} / he|she|it] catch|overtake|reach (up with|to) [{A:thing} / him|her|it] => role first A; role later B; test w > 0; test d > 0; d / w
+ask after how_many {u:unit} does|will [{B:thing} / he|she|it] catch|overtake|reach (up with|to) [{A:thing} / him|her|it] => role first A; role later B; test w > 0; test d > 0; d / w as u
+ask at what_time does|will [{B:thing} / he|she|it] catch|overtake|reach (up with|to) [{A:thing} / him|her|it] => role first A; role later B; known k; k + d / w as clock
+ask when does|will [{B:thing} / he|she|it] catch|overtake|reach (up with|to) [{A:thing} / him|her|it] => role first A; role later B; known k; k + d / w as clock
+read Two trains leave together the same way at 90 km/h and 70 km/h. How far apart are they after 3 hours? => 60 km
+read Two cars start 180 km apart and drive towards each other at 50 km/h and 40 km/h. When do they meet? => 2 hours
+twin Two cars start 180 km apart and drive towards each other at 50 km/h and 70 km/h. When do they meet? => 1 hour 30 minutes
+read Two ships leave a harbour, one north at 9 km/h, one east at 12 km/h. How far apart after 2 hours? => 30 km
+read Ann walks at 4 km/h. 2 hours later Ben follows her at 12 km/h. When does he catch up with her? => 1 hour
+read Jan leaves at 8:00 at 60 km/h. Eva leaves the same place at 9:00 at 90 km/h. At what time does she catch up with him? => 11:00
+twin Jan leaves at 8:00 at 60 km/h. Eva leaves the same place at 9:00 at 120 km/h. At what time does she catch up with him? => 10:00
+refuse Ann walks at 12 km/h. 2 hours later Ben follows her at 4 km/h. When does he catch up with her? => never
+refuse Two cars start 180 km apart at 50 km/h and 40 km/h. When do they meet? => in which direction
+
+scene wind and stream
+about wind river stream current upstream downstream
+name b = the speed in still air or water
+name c = the speed of the stream or the wind
+signed c
+set flow = [ the river|stream|current|water (flows|runs|moves) (at|has|is) / the wind blows|is (at) ]
+set go = go|goes|fly|flies|swim|swims|row|rows|travel|travels|sail|sails|drive|drives|make|makes
+say {A:thing} @go (at) {p:speed} (in still water|air / without wind) => role it A; b = p
+say <flow> {q:speed} => c = q
+say {A:thing} @go {l:len} against (a|the) wind of {q:speed} at {p:speed} => role it A; b = p; c = q; way = l
+say {A:thing} @go {l:len} with (a|the) wind of {q:speed} at {p:speed} => role it A; b = p; c = 0 - q; way = l
+set long = [ how_long (does|will) (<it>) (take|need) / how_long does|will {A:thing} take|need / how_long ]
+say {A:thing} @go {l:len} against (a|the) wind|current|stream of {q:speed} and|, @go|needs|takes (in) {t:time} (for it) => role it A; c = q; b = l / t + q
+say {A:thing} @go {l:len} with (a|the) wind|current|stream of {q:speed} and|, @go|needs|takes (in) {t:time} (for it) => role it A; c = q; b = l / t - q
+ask <long> for|to_go {l:len} (upstream / against the stream|current|wind) => role it A; test b > c; test c > 0; l / (b - c)
+ask <long> for|to_go {l:len} (downstream / with the stream|current|wind) => role it A; test b > 0; l / (b + c)
+ask <long> for {l:len} against (a|the) wind of {q:speed} => role it A; test b > q; l / (b - q)
+ask <long> for {l:len} with (a|the) wind of {q:speed} => role it A; l / (b + q)
+ask <long> => role it A; way / (b - c)
+ask how fast would|does|is it|{A:thing} (be|go|fly|swim) without (the|a) wind|current|stream => role it A; aside; b
+ask how fast would|does|is it|{A:thing} (be|go|fly|swim|row) in still air|water => role it A; aside; b
+read A boat goes 12 km/h in still water, the river 3 km/h. How long for 30 km downstream? => 2 hours
+twin A boat goes 12 km/h in still water, the river 3 km/h. How long for 27 km upstream? => 3 hours
+read A plane flies 900 km/h. How long for 4000 km against a wind of 100 km/h? => 5 hours
+twin A plane flies 900 km/h. How long for 4000 km with a wind of 100 km/h? => 4 hours
+read A plane flies 2400 km against a wind of 50 km/h and needs 4 hours. How fast would it be without wind? => 650 km/h
+twin A plane flies 2400 km with a wind of 50 km/h and needs 4 hours. How fast would it be without wind? => 550 km/h
+refuse A boat goes 12 km/h in still water, the river 3 km/h. How long for 30 km? => which way
+
+scene a train that passes something
+about pass passes bridge tunnel pole
+name l = the length of the train
+name v = its speed
+set over = pass|passes|cross|crosses
+say {A:thing} is {x:len} long and goes|drives|runs|travels (at) {k:speed} => role it A; l = x; v = k
+say {A:thing} is {x:len} long => role it A; l = x
+say {A:thing} goes|drives|runs|travels (at) {k:speed} => role it A; v = k
+say {A:thing} of {x:len} <over> a|the pole|signal|post|tree in {t:time} => role it A; l = x; v = x / t
+ask how fast is {A:thing} => role it A; v
+ask how_long does {A:thing} need|take (for|to_cross|to_pass) a|the {y:len} (long) bridge|tunnel => role it A; (l + y) / v
+ask how_long does {A:thing} need|take (for|to_cross|to_pass) a|the bridge|tunnel of {y:len} => role it A; (l + y) / v
+ask how_long does {A:thing} need|take (for|to_cross|to_pass) a|the pole|signal|post|tree => role it A; l / v
+read The train is 200 m long and goes 72 km/h. How long does it need for a 400 m tunnel? => 30 seconds
+twin The train is 200 m long and goes 72 km/h. How long does it need for a 200 m tunnel? => 20 seconds
+read A train of 150 m passes a pole in 6 s. How fast is it? => 90 km/h
+refuse The train goes 72 km/h. How long does it need for a 400 m tunnel? => how long the train is
+
+scene out of a hole
+about well hole pit shaft wall
+name h = how deep it is
+name u = how far it comes up
+name d = how far it slides back
+set day = [ by|a|per|each|every day / each|every morning / during the day / daily ]
+set night = [ at|by|a|per|each|every night / each|every evening / during|in the night ]
+set up = climbs|jumps|crawls|creeps|goes
+set back = slides|slips|falls|sinks|drops
+say {A:thing} ( climbs|falls|sits|is|crawls ) ( in|into|at ) ( the bottom of ) a|the {x:len} (deep) well|hole|pit|shaft => role it A; h = x
+say a|the well|hole|pit|shaft is {x:len} deep => h = x
+say {A:thing} <up> (up) {x:len} (up) <day> (,) (and|but) <back> (back|down) {y:len} (back|down) <night> (in|out_of|from a|the {z:len} (deep) well|hole|pit|shaft) => role it A; u = x; d = y; h = z
+say <day> it|he|she <up> (up) {x:len} (,) (and|but) <night> it|he|she <back> (back|down) {y:len} (back|down) => u = x; d = y
+say <day> it|he|she <up> (up) {x:len} => u = x
+say <night> it|he|she <back> (back|down) {y:len} (back|down) => d = y
+say a|the well|hole|pit|shaft|wall is {x:len} deep|high => h = x
+ask when|on_which_day is|does|will {A:thing} (get|come|be|reach) [out / the top / at the top] => role it A; test u > d; test h > u; up((h - u) / (u - d)) + 1
+ask after|in how_many days is|does|will {A:thing} (get|come|be|reach) [out / the top / at the top] => role it A; test u > d; test h > u; up((h - u) / (u - d)) + 1 as days
+ask how_many days does {A:thing} need|take (to (get|come) out / to reach the top / until it is out) => role it A; test u > d; test h > u; up((h - u) / (u - d)) + 1 as days
+ask on_which|what day does|is|will it|{A:thing} (get|come|be|reach) [out / the top / at the top] => role it A; test u > d; test h > u; up((h - u) / (u - d)) + 1
+read A snail climbs 3 m by day and slides 2 m at night in a 10 m well. When is it out? => 8
+twin A snail climbs 4 m by day and slides 2 m at night in a 10 m well. When is it out? => 4
+read A frog falls into a 5 m well. It jumps up 2 m a day and slides back 1 m a night. After how many days is it out? => 4
+read A snail climbs 3 m by day and slips 2 m by night. The well is 10 m deep. On which day does it get out? => 8
+refuse A snail climbs 2 m by day and slides 2 m at night in a 10 m well. When is it out? => never

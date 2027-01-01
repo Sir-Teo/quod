@@ -1,0 +1,241 @@
+scene so much at first and something every time
+about day days hour hours minute minutes week weeks month months year years daily night weekly station stop
+name v = how much there is at first
+name r = how much more there is after one minute
+name u = the time for that
+name g = what is wanted
+signed r
+set has = [ has|weighs|holds|contains|owns|with|of / is|was (filled) with / is ]
+set long = ( long|high|tall|deep|big|thick|old )
+set more = gets|get|gains|gain|buys|buy|adds|add|receives|receive|plants|makes|make|grows|grow|arrive|arrives|join|joins|hires|hire|puts_in|orders|finds|bakes|builds|produces|lays|lay
+set less = loses|lose|sells|sell|uses|use|spends|spend|eats|eat|burns|burn|gives_away|drinks|drink|consumes|consume|leave|leaves|die|dies|needs|need|sinks|sink|falls|shrinks|shrink|leaks|throws_away|melts|reads|read|repairs|empties
+set new = ( new|old|fresh|more|other ) ( ones|pages|people )
+set from = ( from|in|of|to|at|into|out_of|on {_:thing} )
+set filled = ( already|now|at_first|still )
+set save = ( away|out|off|up|down )
+set gone = sold|used|eaten|taken|lost|needed|burnt|burned|drunk|thrown_away|taken_out|spent
+set come = added|bought|delivered|born|planted|put_in|made|poured_in
+set K = ( {K:kind} )
+up: saves|save|collects|collect|puts_aside <save> {x:amt} <new> <save> <from> => mark kept_too; x
+up: @more <save> {x:amt} <new> ( longer|taller|higher ) <save> <from> => x
+do: @less <save> {x:amt} <new> <save> <from> => x
+e: {a:up} => a
+e: {b:do} => 0 - b
+e: {a:up} (,) and|but|while {b:do} => a - b
+e: {b:do} (,) and|but|while {a:up} => a - b
+e: {x:amt} <new> are|is @gone => 0 - x
+e: {x:amt} <new> are|is @come => x
+e: {x:amt} flow|flows|run|runs|leak|leaks|evaporate|evaporates (out|away) <from> => 0 - x
+e: {x:amt} flow|flows|run|runs|drip|drips in|into (it|{_:thing}) => x
+e: {x:n} ({_:kind}) leave|die|move_away <from> => 0 - x
+e: {x:n} ({_:kind}) arrive|come|join|move_in|are_born <from> => x
+e: {x:n} ({_:kind}) leave|die|move_away <from> and {y:n} ({_:kind}) arrive|come|join|move_in|are_born => y - x
+e: {x:n} ({_:kind}) are_born and {y:n} die => x - y
+say {A:thing} <filled> <has> {m:amt} <long> <filled> => role whose A; new v; v = m
+say {A:thing} <filled> <has> {m:amt} (in {_:thing}) => role whose A; new v; v = m
+say there are {m:n} {K:kind} (in {_:thing}) => new v; role counted K; v = m
+say in {A:thing} there|are (are|is) {m:amt} => role whose A; new v; v = m
+say {A:thing} is|was {m:amt} <long> and|, {b:do} {T:each} => role whose A; new v; v = m; r := or(r, 0) - b / T; u := T
+say {A:thing} (of|with|has) {m:amt} <long> {b:do} {T:each} => role whose A; new v; v = m; r := or(r, 0) - b / T; u := T
+say {A:thing} (of|with|has) {m:amt} <long> {b:up} {T:each} => role whose A; new v; v = m; r := or(r, 0) + b / T; u := T
+say {A:thing} {x:e} {T:each} => role whose A; r := or(r, 0) + x / T; u := T
+say {T:each} {A:thing} {x:e} => role whose A; r := or(r, 0) + x / T; u := T
+say {x:e} {T:each} => r := or(r, 0) + x / T; u := T
+say {T:each} {x:e} => r := or(r, 0) + x / T; u := T
+say {T:each} {x:n} ({K:kind}) leave|die a|the {A:thing} of {m:n} ({_:kind}) and {y:n} arrive|come|are_born => role whose A; role counted K; new v; v = m; r := or(r, 0) + (y - x) / T; u := T
+say {A:thing} {x:e} {T:each} for {h:time} => role whose A; known v; v := v + x * in(h, T)
+say {x:e} {T:each} for {h:time} => known v; v := v + x * in(h, T)
+say after {h:time} [ the hole|tap|leak|pump is [closed|stopped / turned off] / it stops ] => known v; v := v + r * h; r := 0 * r
+say [he|she|it|i / {A:thing}] wants|want to have {m:amt} => role whose A; g = m
+say [he|she|it|i / {A:thing}] wants|want to buy {_:thing} for {m:money?} => role whose A; g = m
+say [he|she|it|i / {A:thing}] wants|want a|an|the {_:kind} for {m:money?} => role whose A; g = m
+say {A:thing} starts|begins|is|was full|empty => role whose A; mark full_too
+set does = does|do|is|are|will|has|have|can
+set it = it|he|she|they|i|we
+set who = [ @it / {A:thing} ]
+set left = ( there|left|in_it|then|in_stock|remaining|long|high|tall|deep|have|has|be|live|there_be|alive )
+set gone = empty|gone|used_up|eaten_up|over|burnt_down|sold_out|finished
+set wait = [ how_long / after what|how_much time / when ]
+ask how_many|how_much ({K:kind}) (@does) <left> (<who>) <left> (<left>) after|in {n:time} => role whose A; known r; v + r * n as K
+ask how_long|how_high|how_tall|how_deep|how_old is <who> after|in {n:time} => role whose A; known r; v + r * n
+ask how_many|how_much ({K:kind}) are|is (left) in {_:thing} after|in {n:time} => known r; v + r * n as K
+ask how_many|how_much|what does <who> have|hold|contain|weigh after|in {n:time} => role whose A; known r; v + r * n
+ask how_long does|do|will|can <who> last => role whose A; test r < 0; v / (0 - r)
+ask how_long do|does {_:thing} last <who> => role whose A; test r < 0; v / (0 - r)
+ask how_long is|are|does it enough|last|take until it|they is|are @gone => test r < 0; v / (0 - r)
+ask how_long does it take until it is|it's full => known g; test r > 0; (g - v) / r
+ask how_many|how_much ({K:kind}) (@does) <left> (<who>) <left> (<left>) (now) => role whose A; moved v; v as K
+ask how_many|how_much ({K:kind}) (@does) <left> (<who>) <left> after|in {n:time} => role whose A; new v; test r > 0; assume There is nothing at first, for nothing else is said.; r * n as K
+ask how_much|how_many ({K:kind}) has|have|does|do|will <who> (saved|save|collected|put_aside) after|in {n:time} => role whose A; marked kept; new v; test r > 0; r * n as K
+ask how_long until|till it|they is|are @gone => test r < 0; v / (0 - r)
+ask <wait> is|are|will|does <who> (be) @gone => role whose A; test r < 0; v / (0 - r)
+ask (after) how_many {U:unit} (until|does|do|is|will|are|later) (<who>) (is|be|last|are) @gone|last|enough => role whose A; test r < 0; test down(v / (0 - r) / u) = v / (0 - r) / u; v / (0 - r) as U
+ask how_many {U:unit} does|do|will|can <who> last => role whose A; test r < 0; test down(v / (0 - r) / u) = v / (0 - r) / u; v / (0 - r) as U
+ask how_many {U:unit} does|do|will|can {_:thing} last <who> => role whose A; test r < 0; test down(v / (0 - r) / u) = v / (0 - r) / u; v / (0 - r) as U
+ask <wait> does|do|will|has|have|is|are|can <who> (have|has|be|reach|weigh|hold|contain) {m:amt} <long> => role whose A; test (m - v) / r > 0; (m - v) / r
+ask (after) how_many {U:unit} does|do|will|has|have|is|are|can <who> (have|has|be|reach|weigh|hold|contain) {m:amt} <long> => role whose A; test (m - v) / r > 0; test down((m - v) / r / u) = (m - v) / r / u; (m - v) / r as U
+ask <wait> is|are|will|does <who> (be) half (as) long|full|empty|gone|high|burnt => role whose A; test r < 0; v / 2 / (0 - r)
+ask (after) how_many {U:unit} is|are|will|does <who> (be) half (as) long|full|empty|gone|high|burnt => role whose A; test r < 0; test down(v / 2 / (0 - r) / u) = v / 2 / (0 - r) / u; v / 2 / (0 - r) as U
+ask <wait> does|do|can|will <who> (have) [the money / enough (money) / buy it / afford it / have it] => role whose A; test (g - or(v, 0)) / r > 0; assume The saving starts with nothing, if nothing else is said.; (g - or(v, 0)) / r
+ask (after) how_many {U:unit} does|do|can|will <who> (have) [the money / enough (money) / buy it / afford it / have it / need (for it|that) / have to save] => role whose A; test (g - or(v, 0)) / r > 0; up((g - or(v, 0)) / r / u) * u as U
+ask after how_many {U:unit} does|do|will <who> have {m:amt} => role whose A; new v; test r > 0; assume There is nothing at first, for nothing else is said.; test down(m / r / u) = m / r / u; m / r as U
+ask when does|do|will <who> have {m:amt} => role whose A; new v; test r > 0; assume There is nothing at first, for nothing else is said.; m / r
+read A shop has 40 bikes. It sells 5 a day and gets 2 new ones a day. How many after 4 days? => 28
+twin A shop has 40 bikes. It sells 5 a day and gets 3 new ones a day. How many after 4 days? => 32
+read A candle 20 cm long burns 2 cm an hour. After how many hours is it half as long? => 5 hours
+read A candle is 20 cm long. It burns down 4 cm an hour. How long is it after 3 hours? => 8 cm
+read Every day 5 people leave a village of 200 and 2 arrive. How many live there after 10 days? => 170
+read A tank with 100 l loses 5 l an hour, after 4 hours the hole is closed. How much is left? => 80 litres
+twin A tank with 100 l loses 5 l an hour. How long until it is empty? => 20 hours
+read Ben has 10 apples. He buys 4 more each day for 3 days. How many has he? => 22
+read Tom has 20 euros. He saves 5 euros a week. When does he have 90 euros? => 14 weeks
+read Each week Tom gets 10 euros and spends 6. How much does he have after 8 weeks? => 32 euros
+read Mira saves 15 euros a month. After how many months does she have 165 euros? => 11 months
+read A tank contains 150 litres. 12 litres flow out every minute. How much is in the tank after 5 minutes? => 90 litres
+read A baby weighs 3.4 kg. It gains 200 g a week. How much does it weigh after 4 weeks? => 4,200 g
+read A candle is 24 cm tall and burns down 3 cm an hour. After how many hours is it gone? => 8 hours
+refuse A shop has 40 bikes. It sells 5 a day and gets 2 new ones a day. How many does it sell? => something else is asked
+refuse A shop has 40 bikes. It sells 7 a day. How many days does it last? => it does not come out even
+
+scene more of it each time
+about more less fewer further longer later earlier
+name a = the first one : n
+name d = how much more it is each time
+name f = the first day
+name c = the time from one to the next
+signed d
+set do = [ ~run|walk|read|save|swim|do|write|learn|jump|bake|eat|lift|cycle|ride|get|earn|pay|sell|solve|train|drive|make|knit|plant|collect|practise|hike / ~run|go / ~put (away|aside|in) ]
+set first = [ on|in the first day|week|month|night|evening|year|hour / on|in day|week|month|night one|1 / (the) first day|week|month / at first ]
+set than = ( than the day|week|month|year before / than on the day before / than before )
+set who = ( he|she|it|they|i|we / {A:thing} )
+set more = more|longer|further|farther
+set less = less|fewer|shorter
+set time = ( minutes|pages|km|kilometres )
+say {A:thing} <do> {x:amt} (up|away) <first> => role who A; new a; a = x; f = 1
+say <first> {A:thing} <do> {x:amt} (up|away) => role who A; new a; a = x; f = 1
+say {A:thing} <do> {x:amt} (up|away) on|in {w:day} => role who A; new a; a = x; f = w; mark named
+say on|in {w:day} {A:thing} <do> {x:amt} => role who A; new a; a = x; f = w; mark named
+say <who> (<do>) {x:amt} @more {T:each} <than> => role who A; known a; new d; d = x; c = T
+say <who> (<do>) {x:amt} {_:kind} @more {T:each} <than> => role who A; known a; new d; d = x; c = T
+say <who> (<do>) {x:amt} @less {T:each} <than> => role who A; known a; new d; d = 0 - x; c = T
+say {T:each} <who> (<do>) {x:amt} @more <than> => role who A; known a; new d; d = x; c = T
+say {T:each} <who> (<do>) {x:amt} @less <than> => role who A; known a; new d; d = 0 - x; c = T
+say {T:each} (after that) <who> (<do>) {x:amt} @more <than> => role who A; known a; new d; d = x; c = T
+set all = [ in all / altogether / in total / together / total ]
+set does = does|do|did|has|have|will|is|are
+set what = how_far|how_long|how_much|how_many|what
+ask @what ({K:kind}) (@does) (<who>) (<do>) on|in the {n:nth} {T:period} => role who A; known d; test f = 1; test c = T; test a + d * (n - 1) >= 0; a + d * (n - 1) as K
+ask @what ({K:kind}) (@does) (<who>) (<do>) on|in {T:period} {n:n} => role who A; known d; test f = 1; test c = T; test a + d * (n - 1) >= 0; a + d * (n - 1) as K
+ask @what ({K:kind}) (@does) (<who>) (<do>) on|in {n:day} => role who A; known d; marked named; test in(c, minute) = 1440; test n < 7; test n > f; test n < f + 7; test a + d * (n - f) >= 0; a + d * (n - f) as K
+ask @what ({K:kind}) (@does) (<who>) (<do>) on|in {n:day} => role who A; known d; marked named; test in(c, year) * 12 = 1; test n >= 100; test n > f; test n < f + 12; test a + d * (n - f) >= 0; a + d * (n - f) as K
+ask @what ({K:kind}) (@does) (<who>) (<do>) in {t:time} (<all>) => role who A; known d; test down(t / c) = t / c; test a + d * (t / c - 1) >= 0; (a + d * (t / c - 1) / 2) * (t / c) as K
+ask @what ({K:kind}) (@does) (<who>) (<do>) <all> in {t:time} => role who A; known d; test down(t / c) = t / c; test a + d * (t / c - 1) >= 0; (a + d * (t / c - 1) / 2) * (t / c) as K
+ask on which day (@does) <who> (<do>) {m:amt} (@what) => role who A; known d; test f = 1; test down((m - a) / d) = (m - a) / d; (m - a) / d + 1
+read Tom reads 15 pages on day one and 5 more each day. How many on day 4? => 30
+twin Tom reads 15 pages on day one and 6 more each day. How many on day 4? => 33
+read Tom runs 5 km on Monday and 2 km more each day. How far does he run on Wednesday? => 9 km
+twin Tom runs 5 km on Monday and 2 km more each day. How far does he run on Friday? => 13 km
+read Ina reads 10 pages on the first day and 5 pages more every day. How many pages does she read on the fourth day? => 25
+read Ann saves 10 euros in January and 5 euros more each month. How much does she save in April? => 25 euros
+read Lea swims 200 m on the first day and 50 m more each day. How far does she swim in 4 days in all? => 1,100 metres
+refuse Tom reads 15 pages on day one and 5 more each day. How many on Friday? => which day the first was
+refuse Tom reads 15 pages on day one and 5 each day. How many on day 4? => more or not
+
+scene twice as much each time
+about 2 4 3 9 doubles doubled doubling double
+name a = the first one : n
+name q = the factor
+name m = at the end
+name c = the time from one to the next
+say {A:thing} (~save|get|put|give|pay|receive|earn) {x:amt} , (then) {y:amt} , (then) {z:amt} (and) (so on) => role who A; test y / x = z / y; test y != x; new a; a = x; q = y / x; assume Each time it is as many times as much as the time before.
+say {A:thing} (~save|get|put|give|pay|receive|earn) {x:amt} , (then) {y:amt} , (then) {z:amt} and so on => role who A; test y / x = z / y; test y != x; new a; a = x; q = y / x; assume Each time it is as many times as much as the time before.
+say {A:thing} (~save|get|put|give|pay|receive|earn) {x:amt} on (the) [first day / day one|1] and twice|double as much|many {T:each} => role who A; new a; a = x; q = 2; c = T; aside
+ask how_much|how_many ({K:kind}) (does|do|is|are) (he|she|it|i|they) (~save|get|put|give|pay|receive|earn) on day {n:n} => a * pow(q, n - 1) as K
+ask how_much|how_many ({K:kind}) (does|do|is|are) (he|she|it|i|they) (~save|get|put|give|pay|receive|earn) on the {n:nth} day => a * pow(q, n - 1) as K
+read Tom saves 1 cent, then 2, then 4 and so on. How much on day 10? => 512 cents
+twin Tom saves 1 cent, then 3, then 9 and so on. How much on day 5? => 81 cents
+refuse Tom saves 1 cent, then 2, then 3 and so on. How much on day 10? => another kind of row
+
+scene full on that day
+about doubles doubled
+name f = the day it is full
+name T = the time in which it doubles
+say {A:thing} doubles (its {_:kind}) {T:each} and covers|fills (the|a {_:thing}) on day {n:n} => role who A; test in(T, minute) = 1440; f = n
+say {A:thing} doubles (its {_:kind}) {T:each} and is|are full after {n:n} days => role who A; test in(T, minute) = 1440; f = n
+ask when|on_what_day|on_which_day was|is|did|does it|{A:thing} (cover|fill) (the) half ( full / covered / the {_:thing} ) => role who A; f - 1
+read A lily pad doubles each day and covers the lake on day 48. When was it half covered? => 47
+read A lake doubles its lilies every day and is full after 48 days. When was it half full? => 47
+
+scene the same every day
+about day days hour hours minute minutes week weeks month months daily year
+name v = what there is at first
+name r = what goes in that time
+name d = what it costs or gives for one
+set who = [ he|she|i|we|it|they / {_:thing} ]
+set hold = has|have|had|holds|contains|weighs|starts_with|saved
+set off = uses|use|needs|eats|loses|lose|spends|spend|prints|print|drinks|sells|burns
+q: {x:mass} (of {_:kind}) => x
+q: {x:vol} => x
+q: {x:money} => x
+q: {x:n} ({K:kind}) => role stuff K; x
+say <who> (has) @hold {x:q} (already) => new v; v = x
+say a|the pack|bag|box|sack|stock|tank|bottle of {x:q} (costs {m:money}) => new v; v = x; cost = m; mark cost_too
+say <who> @off {x:q} (of {_:kind}) {T:each} => new r; r = x / T; u = T
+name u = the time it takes
+name cost = what it all costs
+loose cost
+ask how_long does|will the pack|bag|box|sack|stock|bottle last => known v; known r; v / r
+ask how_many {U:unit} does|will a|the {_:thing} (of {x:q}) last => or(x, v) / r as U
+read A pack of 500 sheets costs 4 euros. I print 40 sheets a day. How long does the pack last? => 12.5 days
+read Anna has 100 kg of flour. She uses 15 kg a day. How long will the stock last? => 6 2/3 days
+
+scene more every day of the week
+about following next more
+name a = how much on the first day
+name d = how much more every day
+name f = the first day
+set go = ~run|swim|walk|cycle|ride|read|write|do|save|climb|hike|jog|learn
+q: {x:len} => x
+q: {x:n} {K:kind} => role stuff K; x
+q: {x:n} lengths|laps => mark laps; x
+say {_:who} <go> {x:q} on {D:day} and {y:q} more on every|each following|next|further day => a = x; d = y; f = D; mark dayly_too
+ask how_far does {_:who} (run|swim|walk|cycle|ride|climb|hike|jog) on {E:day} => test E > f; a + d * (E - f)
+ask how_many {K:kind} does {_:who} (run|swim|walk|cycle|ride|read|write|do|climb|learn) on {E:day} => role stuff K; test E > f; a + d * (E - f) as K
+ask how_many lengths|laps does {_:who} (swim|run) on {E:day} => marked laps; test E > f; a + d * (E - f) as whole
+read Tom runs 5 km on Monday and 2 km more on every following day. How far does he run on Thursday? => 11 km
+twin Tom runs 5 km on Monday and 2 km more on every following day. How far does he run on Friday? => 13 km
+read Lisa swims 10 lengths on Monday and 3 lengths more on each following day. How many lengths does she swim on Friday? => 22
+
+scene a part of it every day, and the days by name
+about every each day
+name p = the part that goes in a day
+name a = how much on the first day
+name f = the first day
+say {A:thing} loses {q:part} of its water|weight|value|content|air every|each day => role it A; p = q
+say on {D:day} it has|weighs|holds|contains {x:vol} => f = D; a = x
+say on {D:day} it has|weighs|holds|contains {x:mass} => f = D; a = x
+ask how_much is (there|still) left|in_it on {E:day} => test E > f; a * pow(1 - p, E - f)
+read A tank loses a tenth of its water every day. On Monday it has 1000 litres. How much is left on Wednesday? => 810 litres
+twin A tank loses a tenth of its water every day. On Monday it has 1000 litres. How much is left on Tuesday? => 900 litres
+
+scene so long a day, on some day longer
+about day sunday saturday twice week
+name t = how long on other days
+name k = how much longer on that day
+set do = practises|practise|reads|read|runs|run|trains|train|works|work|plays|play|sleeps|sleep|walks|walk|swims
+say {_:who} @do (for) {x:time} a|every|each day (,) (but|and) on {_:day} {q:times} as long|much => t = x; k = q
+say {_:who} @do (for) {x:time} a|every|each day (,) (but|and) on {_:day} {y:time} => t = x; k = y / x
+ask how_long does {_:who} practise|read|run|train|work|play|sleep|walk|swim in a|one week => 6 * t + k * t
+ask how_long does {_:who} practise|read|run|train|work|play|sleep|walk|swim a|per|every|each week => 6 * t + k * t
+read Zoe practises 25 minutes a day, on Sunday twice as long. How long does she practise in a week? => 3 hours 20 minutes
+
+scene a part of it goes every hour
+about leaves decays goes evaporates body disappears
+name p = the part that goes in that time
+name u = the time
+say of a|the {_:thing} {q:part} leaves|goes|decays|disappears (from) (the body|blood) {T:each} => p = q; u = T
+say {q:part} of a|the {_:thing} leaves|goes|decays|disappears|evaporates (from) (the body|blood) {T:each} => p = q; u = T
+ask how_much of {m:mass} is|are (still) left|there after {t:time} => m * pow(1 - p, t / u)
+ask how_much of {m:vol} is|are (still) left|there after {t:time} => m * pow(1 - p, t / u)
+read Of a medicine 25% leaves the body every hour. How much of 80 mg is left after 2 hours? => 45 mg
+twin Of a medicine 50% leaves the body every hour. How much of 80 mg is left after 3 hours? => 10 mg

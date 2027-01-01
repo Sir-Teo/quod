@@ -1,0 +1,179 @@
+scene so much for each of them
+about for per each every needs need takes uses use one a holds seats carries carry hold feeds
+name u = how much for one
+name n = how many of them
+set need = ~need|use|take|require|eat|drink|get|want|burn|give|plan|consume
+set hold = ~hold|seat|carry|take|feed|fit|transport
+set for = [ for|per|to a|an|one|1|each|every / per / each|every / on|in|with one|a|an ]
+set does = do|does|did|will|can
+q: {x:mass} => x
+q: {x:vol} => x
+q: {x:len} => x
+q: {x:time} => x
+q: {x:money} => x
+say {_:thing} <need> {x:q} (of) ({K:kind}) <for> {P:kind} => new u; role stuff K; role goods P; u = x
+say {_:thing} <need> {x:n} {K:kind} <for> {P:kind} => new u; never K brush ladder hammer knife saw bucket pan pot oven tool person worker day hour minute; role stuff K; role goods P; u = x
+say {_:thing} <need> {x:q} (of) ({K:kind}) for {k:n} {P:kind} => new u; role stuff K; role goods P; u = x / k
+say {_:thing} <need> {x:n} {K:kind} for {k:n} {P:kind} => new u; never K brush ladder hammer knife saw bucket pan pot oven tool person worker day hour minute; role stuff K; role goods P; u = x / k
+say for {k:n} {P:kind} {_:who} <need> {x:q} (of) ({K:kind}) => new u; role stuff K; role goods P; u = x / k
+say for {k:n} {P:kind} {_:who} <need> {x:n} {K:kind} => new u; never K brush ladder hammer knife saw bucket pan pot oven tool person worker day hour minute; role stuff K; role goods P; u = x / k
+say (a|one|each|every) {P:kind} <need> {x:q} (of) ({K:kind}) => new u; role stuff K; role goods P; u = x
+say (a|one|each|every) {P:kind} <need> {x:n} {K:kind} => new u; never K brush ladder hammer knife saw bucket pan pot oven tool person worker day hour minute; role stuff K; role goods P; u = x
+say {_:thing} <need> {x:q} (of) ({K:kind}) for each of {k:n} {P:kind} => new u; new n; role stuff K; role goods P; u = x; n = k
+say (a|one|each|every|the) {P:kind} <hold> {x:n} {K:kind} (per|for_each {P:kind} / each) => new u; role stuff K; role goods P; mark whole_too; u = x
+say (a|one|each|every|the) {_:kind} <hold> {x:n} {K:kind} per {P:kind} => new u; role stuff K; role goods P; mark whole_too; u = x
+say [ {_:thing} has / there is|are|was ] {x:q} (of) ({K:kind}) => new h; role stuff K; h = x
+say [ {_:thing} has / there is|are|was ] {x:n} {K:kind} => new h; role stuff K; h = x
+say {_:thing} (of {_:kind}) is|has {x:len} ( long / of {_:kind} ) => new h; h = x
+say {_:thing} [bakes|makes|cooks|builds|sews|knits|produces] {k:n} {P:kind} => known u; new n; role goods P; n = k
+say {_:thing} ~water|feed|fill|give|serve|pour|bake|wash|paint|cover {k:n} {P:kind} with {x:q} (of {K:kind}) each => new u; new n; role goods P; role stuff K; u = x; n = k
+say {_:thing} ~load|carry|lift|pack|move {k:n} {P:kind} => known u; new n; role goods P; n = k
+say (a|one|each|every) {P:kind} ~weigh {x:mass} => new u; role goods P; u = x; mark weight_too
+ask how_much|how_many|what ({K:kind}) (is|are) @does|is|are {_:thing} (<need>|needed) (have to) (<need>) for {k:n} {P:kind} => role stuff K; role goods P; new h; new n; u * k as K
+ask how_much|how_many ({K:kind}) @does {k:n} {P:kind} <need> => role stuff K; role goods P; new h; new n; u * k as K
+ask how_much|how_many ({K:kind}) is|are (needed|used) (for) {k:n} {P:kind} (needed|used) => role stuff K; role goods P; new h; new n; u * k as K
+ask how_many {K:kind} (can|do|does|will|could) (<hold>|sit|fit|ride|travel|be_carried) (on|in|into|with) {k:n} {P:kind} (<hold>) => role stuff K; role goods P; new h; new n; u * k as K
+ask how_many {P:kind} (are|do|does|must|will) ({_:thing}) (<need>|needed|necessary|order) (for) {k:n} {K:kind} (<need>) => role stuff K; role goods P; new h; new n; up(k / u) as P
+ask how_many {P:kind} can|could|does|will {_:thing} (bake|make|cook|build|sew|knit|produce|fill|get|cut) => role goods P; known h; down(h / u) as P
+ask how_much|how_many ({K:kind}) is|are left (over) => role stuff K; known h; known n; test h >= u * n; h - u * n as K
+ask how_much|how_many ({K:kind}) does {_:thing} (still) have (left) after {k:n} {P:kind} => role stuff K; role goods P; known h; new n; test h >= u * k; h - u * k as K
+ask how_many {P:kind} can {_:thing} (bake|make|cook|build|sew|knit|produce|fill|get|cut) and how_many {K:kind} are|is|does|remain|will (he|she|it|they) (have|be) left (over) => role goods P; role stuff K; known h; down(h / u), h - u * down(h / u)
+ask how_much|how_many ({K:kind}) @does [ he|she|it|they|i|we / {_:thing} ] use|need|give|pour|eat ( in_all|altogether ) => new h; known n; role stuff K; u * n as K
+ask how_many {U:unit} is that|it (in_all|altogether|together) => known n; new h; u * n as U
+ask how_much is that|it (in_all|altogether|together) => known n; new h; u * n
+ask how_much|what does|do that|it|they|the_load weigh (in_all|altogether|together) => known n; new h; u * n
+read A baker uses 250 g of flour for one loaf. How much flour does he need for 12 loaves? => 3,000 g
+twin A baker uses 250 g of flour for two loaves. How much flour does he need for 12 loaves? => 1,500 g
+read A bench seats 4 people. How many people can sit on 15 benches? => 60
+read The ferry carries 12 cars per trip. How many trips are needed for 50 cars? => 5
+read A cook needs 3 eggs for one cake. He has 14 eggs. How many eggs does he have left after 4 cakes? => 2
+read A roll of tape is 20 m long. Jo uses 1.5 m for each of 9 parcels. How much tape is left? => 6.5 metres
+read A cook has 20 eggs. Every cake needs 3 eggs. How many cakes can he bake and how many eggs are left? => 6 and 2
+read There are 50 eggs. A box holds 12 eggs. How many boxes can she fill? => 4
+refuse A baker uses 250 g of flour for one loaf. How much sugar does he need for 12 loaves? => sugar is no flour
+read A gardener waters 24 roses with 3 litres each. How much water does he use? => 72 litres
+read Every box weighs 2.5 kg. A lorry loads 180 boxes. How many kilograms is that? => 450
+refuse A cook needs 3 eggs for one cake. How many eggs does he need for 4 pies? => pies are no cakes
+
+scene so many of them use so much in that time
+about in day days hour hours minute minutes week weeks a per
+name r = how much one of them does in one minute
+name h = the time that was told
+set do = ~eat|drink|use|lay|catch|make|pack|bake|build|produce|read|knit|sew|pick|fill|burn|need|give|collect|clean|paint|write
+set does = do|does|did|will|can
+q: {x:mass} => x
+q: {x:vol} => x
+q: {x:len} => x
+q: {x:n} {K:kind} => role stuff K; x
+say {n:n} {A:kind} <do> {x:q} (of {K:kind}) (in) {t:time} => new r; role who A; role stuff K; r = x / n / t; h = t; assume Every one of them does as much as the others, all the time.
+say {n:n} {A:kind} <do> {x:q} (of {K:kind}) {T:each} => new r; role who A; role stuff K; r = x / n / T; h = T; assume Every one of them does as much as the others, all the time.
+say {A:thing} <do> {x:q} (of {K:kind}) in {t:time} => new r; role who A; role stuff K; r = x / t; h = t
+say {A:thing} <do> {x:q} (of {K:kind}) {T:each} => new r; role who A; role stuff K; r = x / T; h = T
+ask how_much|how_many ({K:kind}) @does {n:n} {A:kind} <do> in {t:time} => role who A; role stuff K; test max(in(h, minute) - 1440, 1439 - in(t, minute)) >= 0; r * n * t as K
+ask how_much|how_many ({K:kind}) @does a|one|the {A:kind} <do> in {t:time} => role who A; role stuff K; test max(in(h, minute) - 1440, 1439 - in(t, minute)) >= 0; r * t as K
+ask how_much|how_many ({K:kind}) @does {A:thing} <do> in {t:time} => role who A; role stuff K; test max(in(h, minute) - 1440, 1439 - in(t, minute)) >= 0; r * t as K
+ask how_long|how_many_days (does|do|will) (a|the) {_:thing} (of|with) {x:q} (of {K:kind}) last (for {n:n} {A:kind}) => role who A; role stuff K; x / (r * or(n, 1))
+ask how_many {U:unit} does|do|will (a|the) {_:thing} (of|with) {x:q} (of {K:kind}) last (for {n:n} {A:kind}) => role who A; role stuff K; x / (r * or(n, 1)) as U
+ask how_long do|does|will {x:q} last (for {n:n} {A:kind}) => role who A; role stuff K; x / (r * or(n, 1))
+ask how_long does|do {n:n} {A:kind} need|take for {x:q} => role who A; x / (r * n)
+read Two cats eat 6 tins in 3 days. How many tins does one cat eat in 5 days? => 5
+twin Two cats eat 6 tins in 3 days. How many tins do 4 cats eat in 5 days? => 20
+read A mouse eats 15 g of grain a day. How many days does a bag of 600 g last? => 40 days
+read A rabbit eats 2 carrots a day. How long do 15 carrots last for 3 rabbits? => 2.5 days
+refuse Tom reads 20 pages in an hour. How many pages does he read in a day? => nobody reads all day
+refuse Two cats eat 6 tins in 3 days. How many tins does a dog eat in 5 days? => nothing said of dogs
+
+scene full and empty
+about weighs weigh weighed full empty content contents inside alone tare tin tins
+name f = the weight with what is in it
+name e = the weight without
+name n = how many are in it
+set thing = ( box|crate|basket|bottle|jar|bag|truck|tin|jug|glass|suitcase|barrel|bucket|can )
+say {A:thing} weighs {x:mass} full|(when_full) (,) (and) ({y:mass} empty) => new f; role it A; f = x; e = y
+say {A:thing} weighs {x:mass} full (,) (and) {y:mass} empty => new f; role it A; f = x; e = y
+say (a|the) full {A:kind} weighs {x:mass} => new f; role it A; f = x
+say (a|the) empty {A:kind} (alone) weighs {y:mass} => new e; role it A; e = y
+say (a|the) {A:kind} alone|itself|when_empty|empty weighs {y:mass} => new e; role it A; e = y
+say (a|the) {A:kind} (alone) weighs {y:mass} (when) alone|empty => new e; role it A; e = y
+say {A:thing} (with|of) {k:n} {K:kind} weighs {x:mass} => new f; never A box crate basket bottle jar truck tin jug glass suitcase barrel bucket can case; role it A; role good K; f = x; n = k
+say {A:thing} (with|of) {k:n} {K:kind} weighs {x:mass} => new f; just A box crate basket bottle jar truck tin jug glass suitcase barrel bucket can case; role it A; role good K; f = x; n = k; mark heavy_too
+say {A:thing} (full of|with|of) {_:kind} weighs {x:mass} => new f; role it A; f = x
+say {A:thing} weighs {x:mass} => new f; role it A; f = x
+say {A:thing} weighs {x:mass} , of_which {y:mass} (are|is) (the|for the) [{A:thing} / packaging|packing|container] (itself) => new f; role it A; f = x; e = y
+say it|{_:who} loads|carries|takes {k:n} {_:kind} of {m:mass} (each) => known e; e := e + k * m; mark loaded
+say {A:thing} weighs {y:mass} empty => new e; role it A; e = y
+ask how_much does|do the [ content|contents|filling|load / {_:kind} in|inside it / {_:kind} in|inside the {A:kind} / {_:kind} alone ] weigh => role it A; new n; test f > e; f - e
+ask how_heavy is|are the content|contents|filling|load => test f > e; f - e
+ask how_much does|do the content|contents of {k:n} {A:kind} weigh => role it A; test f > e; k * (f - e)
+ask how_much does|do one|a|each|every {K:kind} weigh => role good K; known e; test f > e; (f - e) / n
+ask how_much does|do one|a|each|every {K:kind} weigh => role good K; new e; without heavy; assume The weight of what they are in is not counted.; f / n
+ask how_much does it|{A:thing} weigh now|then|altogether|in_all|loaded => role it A; marked loaded; e
+read A crate weighs 24 kg. The empty crate weighs 3 kg. How much do the apples in it weigh? => 21 kg
+twin A crate weighs 24 kg. The empty crate weighs 4 kg. How much do the apples in it weigh? => 20 kg
+read A box weighs 12 kg full and 2 kg empty. How much does the content weigh? => 10 kg
+read A box with 8 cans weighs 5 kg. The box alone weighs 1 kg. How much does one can weigh? => 0.5 kg
+read A bag of 12 apples weighs 1.8 kg. How much does one apple weigh? => 0.15 kg
+read A truck weighs 7.5 tonnes empty. It loads 40 crates of 65 kg. How much does it weigh now? => 10,100 kg
+refuse A box with 20 oranges weighs 5 kg. How much does one orange weigh? => how heavy the box is
+refuse A crate weighs 24 kg. How much do the apples in it weigh? => how heavy the crate is
+
+scene two kinds and what each of them does
+settles is meant for the same time was not said
+about day hour week minute
+name r = what one * does in that time
+name c = how many * there are
+name u = the time it is told for
+set do = gives|give|eats|eat|needs|need|drinks|drink|lays|lay|makes|make|uses|use|digs|dig|paints|paint|produces|builds|plants|packs|picks|fills
+q: {x:mass} => x
+q: {x:vol} => x
+q: {x:len} => x
+q: {x:n} ({K:kind}) => role stuff K; x
+say a|an|one|the|every|each {A:kind} @do {x:q} (of {_:kind}) {T:each} (,) (and) a|an|one|the|every|each {B:kind} (@do) {y:q} => differ A B; r[A] = x / T; r[B] = y / T; u = T
+say a|an|one|the|every|each {A:kind} @do {x:q} (of {_:kind}) {T:each} (,) (and) a|an|one|the|every|each {B:kind} (@do) {k:times} (of) that|this|as_much => differ A B; r[A] = x / T; r[B] = k * x / T; u = T
+say one {_:kind} @do {x:q} {T:each} (,) (and) another|the_other {y:q} => r[one] = x / T; r[two] = y / T; u = T
+ask how_much|how_many ({F:kind}) do|does {m:n} {A:kind} and {n:n} {B:kind} @do {T:each} => differ A B; known r[A]; known r[B]; (m * r[A] + n * r[B]) * T as F
+ask how_much|how_many ({F:kind}) do|does both|they (both) @do {T:each} => test count(r) = 2; sum(r) * T as F
+ask how_much|how_many ({F:kind}) do|does {m:n} {A:kind} and {n:n} {B:kind} @do {T:each} => differ A B; known r[A]; known r[B]; test in(u, days) >= 1; (m * r[A] + n * r[B]) * T as F
+ask how_much|how_many ({F:kind}) do|does {m:n} {A:kind} and {n:n} {B:kind} @do in {t:time} => differ A B; known r[A]; known r[B]; test max(in(u, minute) - 1440, 1439 - in(t, minute)) >= 0; (m * r[A] + n * r[B]) * t as F
+ask how_much|how_many ({F:kind}) do|does both|they (both) @do in {t:time} => test count(r) = 2; test max(in(u, minute) - 1440, 1439 - in(t, minute)) >= 0; sum(r) * t as F
+ask how_much|how_many ({F:kind}) do|does both|they (both) @do together|altogether in {t:time} => test count(r) = 2; test max(in(u, minute) - 1440, 1439 - in(t, minute)) >= 0; sum(r) * t as F
+read A cow gives 25 litres a day and a goat 3 litres. How much do 4 cows and 10 goats give in a week? => 910 litres
+twin A cow gives 25 litres a day and a goat 3 litres. How much do 4 cows and 10 goats give a day? => 130 litres
+read A dog eats 300 g a day and a cat half of that. How much do both eat in a week? => 3,150 g
+read One worker lays 50 bricks an hour and another 70. How many do they lay together in 8 hours? => 960
+refuse A cow gives 25 litres a day. How much do 4 cows and 10 goats give in a week? => nothing said of goats
+
+scene so much in that time, and then for another time or way
+about takes take minutes hours hour minute seconds uses use
+name r = how much in one minute
+set verb = mow|paint|drive|fill|cover|read|type|print|walk|ride|swim|run|cycle
+q: {x:area} => x
+q: {x:len} => x
+q: {x:vol} => x
+say a|the {K:thing} of {x:q} takes {t:time} (to @verb) => role job K; r = x / t
+say a|the {K:thing} of {x:q} is|are mowed|painted|filled|read in {t:time} => role job K; r = x / t
+ask how_long does|will a|the {K:thing} of {y:q} take => role job K; assume It goes on at the same speed.; y / r
+read A lawn of 200 m² takes 40 minutes to mow. How long does a lawn of 350 m² take? => 1 hour 10 minutes
+twin A lawn of 200 m² takes 40 minutes to mow. How long does a lawn of 300 m² take? => 1 hour
+
+scene a recipe for more or fewer
+about recipe needs need needed makes serves cake soup
+name k = for how many it is
+name q = how much they need
+q: {x:mass} => x
+q: {x:vol} => x
+q: {x:n} ({K:kind}) => role stuff K; x
+say a|the recipe|dish|soup|salad|stew|cake|meal for {n:n} ({P:kind}) needs|takes|uses {x:q} (of {S:kind}) => k = n; role crew P; role stuff S; q = x
+ask how_much|how_many ({S:kind}) is|are|do|does (needed|i|we|you|she|he) (need|take) for {m:n} ({P:kind}) => role crew P; role stuff S; q * m / k as S
+read A recipe for 4 people needs 600 g of potatoes. How much is needed for 7 people? => 1,050 g
+twin A recipe for 4 people needs 600 g of potatoes. How much is needed for 6 people? => 900 g
+
+scene so much flour for one cake
+about recipe cake needs dough
+name q = for one of them
+say a|one|the {_:kind} recipe needs|takes|uses {x:mass} of {S:kind} => role stuff S; q = x; assume The recipe is for one of them.
+say a|one|each|every {_:kind} needs|takes|uses {x:mass} of {S:kind} => role stuff S; q = x
+ask how_much {S:kind} is|are needed for {m:n} {_:kind} => role stuff S; q * m
+ask how_much {S:kind} does|do i|we|you|she|he|one need for {m:n} {_:kind} => role stuff S; q * m
+read A cake recipe needs 250 g of flour. How much flour is needed for 3 cakes? => 750 g
+twin A cake recipe needs 250 g of flour. How much flour is needed for 4 cakes? => 1,000 g

@@ -588,7 +588,7 @@ Nele has 15 keys. She loses 4 keys. Then she finds them. How many keys does she 
 Nele has 15 keys. She loses 4 keys. Then she finds one of them. How many keys does she have?	12 keys
 Nele has 15 keys. She loses 4 keys. Then she finds 2 keys. How many keys does she have?	13 keys
 A shirt costs 40 euros. Shirts are half price today. How much does a shirt cost today?	20 euros
-A shirt costs 40 euros. The second shirt is half price. How much do 2 shirts cost?	refuse
+A shirt costs 40 euros. The second shirt is half price. How much do 2 shirts cost?	60 euros
 A shirt costs 40 euros. Lea buys 2 shirts. The second is half price. How much does she pay?	refuse
 A shirt costs 40 euros. Lea buys 2 shirts and gets a discount. How much does she pay?	refuse
 A shirt costs 40 euros. Lea buys 2 shirts with a discount. How much does she pay?	refuse
@@ -628,7 +628,7 @@ Emil has 20 coins and his sister has 30 coins. He loses 5 of his sister's coins.
 Emil has 20 coins. He sells 8 coins. He sells 3 of them to Paul. How many coins does he have left?	12 coins
 Emil has 20 coins. He sells 8 coins. He sells 3 coins to Paul. How many coins does he have left?	9 coins
 Emil has 20 coins. He sells 8 coins, 3 of them to Paul. How many coins does he have left?	12 coins
-Emil has 20 coins. He sells 8 coins and buys 3 of them back. How many coins does he have now?	refuse
+Emil has 20 coins. He sells 8 coins and buys 3 of them back. How many coins does he have now?	15 coins
 There are 40 books on the shelf. Emil takes 10 books. He reads 4 of them. How many books are on the shelf?	30 books
 There are 40 books on the shelf. Emil takes 10 books. He reads 4 of them. How many books did he read?	4 books
 There are 40 books on the shelf. Emil takes 10 books. He puts back 4 of them. How many books are on the shelf?	refuse
@@ -646,8 +646,8 @@ Three men need 8 hours to eat a cake. How long do 4 men need?	refuse
 Three friends watch a film in 2 hours. How long do 6 friends need for the film?	refuse
 Three friends need 2 hours for a game. How long do 6 friends need for the game?	refuse
 One shirt needs 3 hours to dry. How long do 4 shirts need?	refuse
-4 shirts dry in 3 hours. How long do 8 shirts need?	refuse
-One candle burns for 5 hours. How long do 3 candles burn?	refuse
+4 shirts dry in 3 hours. How long do 8 shirts need?	3 hours
+One candle burns for 5 hours. How long do 3 candles burn?	5 hours
 An egg needs 6 minutes to cook. How long do 3 eggs need?	refuse
 One pump empties a pool in 6 hours. How long do 3 pumps need for 2 pools?	refuse
 A crane can lift 12 pallets. How many pallets can 3 cranes lift?	refuse
@@ -762,7 +762,7 @@ Henry owes his sister 45 dollars. He pays back 18 dollars. How much does he stil
 Henry owes his sister 45 dollars. He gives her 18 dollars. How much does he still owe her?	refuse
 Henry owes his sister 45 dollars. His sister pays him 18 dollars. How much does he still owe her?	refuse
 Henry owes his sister 45 dollars. He pays back a third of it. How much does he still owe?	30 dollars
-Henry owes his sister 45 dollars and his brother 20 dollars. How much does he owe?	refuse
+Henry owes his sister 45 dollars and his brother 20 dollars. How much does he owe?	65 dollars
 Henry has 50 dollars. He owes his sister 45 dollars. How much money does he have?	refuse
 Henry has 50 dollars. He owes his sister 45 dollars. He pays back 20 dollars. How much money does he have left?	refuse
 Henry owes his sister 45 dollars. He pays back 18 dollars. He borrows 10 dollars from her. How much does he owe her?	refuse
@@ -772,7 +772,7 @@ Henry owes his sister 45 dollars. He pays back 50 dollars. How much does he stil
 Nora owes Ben 12 euros. Ben owes Nora 5 euros. How much does Nora owe Ben?	refuse
 Nils sleeps from 21:30 to 6:45. How long does he sleep?	9 hours 15 minutes
 Nils sleeps from 9:30 to 6:45. How long does he sleep?	9 hours 15 minutes
-Nils works from 9:30 to 16:45 with a break of 1 hour. How long does he work?	refuse
+Nils works from 9:30 to 16:45 with a break of 1 hour. How long does he work?	6 hours 15 minutes
 Nils works from 9:30 to 16:45 every day. How long does he work in 5 days?	refuse
 Nils works from 9:30 to 16:45. He earns 12 euros an hour. How much does he earn?	refuse
 Nils works from 8:00 to 12:00 and from 13:00 to 17:00. How long does he work?	refuse
@@ -927,7 +927,7 @@ Robert has 60 books. He puts 9 books on each of 5 shelves. How many books are le
 Selma plants 6 beans in each of 9 pots. 5 beans do not grow. How many beans grow?	refuse
 Selma plants 6 beans and 2 peas in each of 9 pots. How many peas does she plant?	refuse
 Selma plants 6 beans in each of her 9 pots. How many beans does she plant?	54 beans
-Of the 40 cakes, 12 are sold on Monday and 5 on Tuesday. How many cakes are left?	refuse
+Of the 40 cakes, 12 are sold on Monday and 5 on Tuesday. How many cakes are left?	23
 Of the 40 cakes, 12 are left. How many cakes were sold?	28 cakes
 Of the 40 cakes Tom bakes, 12 are sold. How many cakes are left?	refuse
 Of the 40 pupils, 3 more girls than boys play. How many boys play?	refuse
@@ -956,7 +956,7 @@ Simon cycled 23 km. Ida walked 5 km. How much further did Simon go?	18 km
 Simon cycled 23 km and walked 5 km. Ida cycled 20 km. How much further did Simon cycle?	refuse
 Ann's shirt costs 40 dollars. It is reduced by 25%. How much is the new price higher than the old price?	refuse
 A shirt costs 40 dollars. A new shirt costs 50 dollars. What is the new price?	refuse
-A tin of paint covers 15 square metres. A wall has 90 square metres. How many tins are needed?	refuse
+A tin of paint covers 15 square metres. A wall has 90 square metres. How many tins are needed?	6
 A tin of paint covers 15 square metres. Tom has 2 tins. How many tins are needed to paint 90 square metres?	refuse
 A tin of paint covers 15 square metres. How many more tins are needed to paint 90 square metres?	refuse
 A tank holds 500 litres. It is half full. How many more litres are needed to fill it?	250 litres

@@ -70,7 +70,7 @@ pub fn single(w: &str) -> Option<String> {
     for e in ["ches", "shes", "xes", "sses", "zzes"] { if w.ends_with(e) { return Some(w[..w.len() - 2].into()) } }
     w.strip_suffix('s').map(String::from)
 }
-fn verb_forms(w: &str, told: &[&str]) -> Vec<(String, Form)> {
+pub(crate) fn verb_forms(w: &str, told: &[&str]) -> Vec<(String, Form)> {
     let (head, tail) = w.split_once(' ').map_or((w, ""), |(a, b)| (a, b));
     let b = head.as_bytes();
     let n = b.len();
@@ -166,6 +166,10 @@ impl Book {
     }
     pub fn verb(&self, w: &str) -> &[(usize, Form)] {
         self.verbs.get(w).map_or(&[], |v| v)
+    }
+    /// Every form of a verb that is in the lists, but for the one with "ing"
+    pub fn forms_of(&self, verb: &str) -> Vec<String> {
+        self.verbs.iter().filter(|(_, v)| v.iter().any(|(i, f)| *f != Form::Ing && self.senses[*i].word == verb)).map(|(w, _)| w.clone()).collect()
     }
     pub fn knows(&self, w: &str) -> bool {
         self.nouns.contains_key(w) || self.other.contains_key(w) || self.verbs.contains_key(w) || self.units.contains_key(w) || crate::grammar::has(crate::grammar::CLOSED, w) || crate::grammar::has(crate::grammar::PREPS, w)

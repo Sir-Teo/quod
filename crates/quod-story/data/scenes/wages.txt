@@ -1,0 +1,124 @@
+scene wages, tax and what is kept
+about earns earn earned paid salary wage gets tax bonus save saves keep insurance rent works
+name r = the pay for one minute
+name b = a bonus
+name w = the pay in all
+name s = the part that is saved
+name o = the part that goes off
+name h = how long the work is
+name u = the time the pay is for
+set who = [ i|he|she|we|they|you / {A:thing} ]
+set off = tax|taxes|insurance|rent|pension|contributions|fees|food
+set get = [ earn|earns|get|gets|make|makes / am|is|are paid ]
+set keep = [ keep|have|get / take home / (is|are) left|over ]
+set tog = ( in all / altogether / in total )
+name z = what is spent in one minute
+say <who> <get> {m:money?} {T:each} => role who A; new r; r = m / T; u = T
+say <who> (works|work) {n:time} at|for {m:money?} {T:each} => role who A; new r; new h; r = m / T; u = T; h = n
+say <who> <get> {m:money?} {T:each} and {x:money?} bonus => role who A; new r; r = m / T; u = T; b = x
+say <who> <get> {m:money?} {T:each} (and) ~work {n:time} {P:each} => role who A; new r; r = m / T * n / P; u = P
+say <who> <get> {m:money?} {T:each} (and|,) (but) pays|pay {p:part} @off => role who A; new r; r = m / T; u = T; o = p
+say <who> <get> {m:money?} {T:each} and saves|save {p:part} (of it) => role who A; new r; r = m / T; u = T; s = p
+say <who> <get> {m:money?} => role who A; new r; new w; w = m
+say the salary|pay|wage is {m:money?} {T:each} => new r; r = m / T; u = T
+say (there is) (a) bonus|tip of {x:money?} => known r; b = x
+say <who> ~work {n:time} => role who A; known r; new h; h = n
+say <who> ~work {n:time} {P:each} => role who A; known r; r := r * n / P; u := P
+say <who> saves|save {p:part} of his|her|my|the|their salary|income|pay|wage of {m:money?} (a month|year|week) => role who A; new w; w = m; s = p
+say <who> saves|save {p:part} (of it|that) => role who A; s = p
+say (the) @off is|are|takes|costs {p:part} (and (the) @off (is|are) {q:part}) => o := or(o, 0) + p + or(q, 0)
+say {p:part} @off => o := or(o, 0) + p
+say {p:part} goes|go to|for|on @off (and {q:part} to|for|on @off) => o := or(o, 0) + p + or(q, 0)
+say <who> pays|pay {p:part} @off (and {q:part} @off) => role who A; o := or(o, 0) + p + or(q, 0)
+say <who> <get> {m:money?} {T:each} and spends|spend {x:money?} (of it) => role who A; new r; new s; r = m / T; u = T; z = x / T
+say <who> <get> {m:money?} {T:each} and spends|spend {x:money?} {P:each} => role who A; new r; new s; r = m / T; u = T; z = x / P
+say <who> <get> {m:money?} [in|for a|one week|day|month of|with / for|in] {n:time} => role who A; new r; r = m / n; mark by_hours
+ask how_much|what (money) (does|do|will|is|are) (<who>) <keep> (of it|now) => role who A; new s; new r; known o; assume Every part is counted from the whole pay.; w * (1 - o)
+ask how_much|what (money) (does|do|will|is|are) (<who>) <keep> after {t:time} => role who A; new s; new h; known o; test down(t / u) = t / u; test max(or(in(u, minute), 20000) - 10080, 10079 - or(in(t, minute), 20000)) >= 0; r * t * (1 - o) + or(b, 0)
+ask how_much|what (money) (does|do|will|is|are) (<who>) <keep> => role who A; new s; known r; known h; known o; r * h * (1 - o) + or(b, 0)
+ask how_much|what (money) (does|do|will) <who> earn|get|make for|in|after {t:time} (of work|altogether) => role who A; new s; new h; new o; test down(t / u) = t / u; test max(or(in(u, minute), 20000) - 10080, 10079 - or(in(t, minute), 20000)) >= 0; test max(or(in(u, minute), 20000) - 1440, 1439 - or(in(t, minute), 20000)) >= 0; r * t + or(b, 0)
+ask how_much|what (money) (does|do|will) <who> (earn|get|make) ( for it|that ) => role who A; new s; new o; r * h + or(b, 0)
+ask how_much|what (money) does|do|will <who> save in|after {t:time} => role who A; new o; known s; test down(t / u) = t / u; test max(or(in(u, minute), 20000) - 10080, 10079 - or(in(t, minute), 20000)) >= 0; r * t * s
+ask how_much|what (money) does|do|can <who> spend => role who A; new o; new r; known s; w * (1 - s)
+ask how_much|what (money) does|do|can <who> spend (a|each|every month) => role who A; new o; known s; test u = month; r * month * (1 - s)
+ask how_much|what (money) does|do|will <who> save (in|after) {t:time} => role who A; new o; known z; test r > z; test down(t / u) = t / u; (r - z) * t
+ask how_much|what (money) does|do|will <who> save {P:each} => role who A; new o; known z; test r > z; test down(P / u) = P / u; (r - z) * P
+ask how_much|what (money) does|do|did <who> (earn|get|make) {P:each} => role who A; marked by_hours; new o; new s; r * P
+read A cook earns 15 euros an hour and 20 euros bonus. What does he get for 6 hours? => 110 euros
+twin A cook earns 15 euros an hour and 20 euros bonus. What does he get for 5 hours? => 95 euros
+read I earn 2500 euros a month and save 20%. How much do I save in a year? => 6,000 euros
+read A worker gets 100 euros a day and pays 20% tax. What does he keep after 5 days? => 400 euros
+read Ben earns 3000 euros. Tax is 20% and insurance is 10%. What does he keep? => 2,100 euros
+read Ben earns 3000 euros. 20% goes to tax and 10% to insurance. What is left? => 2,100 euros
+read Tom works 38 hours at 15 euros per hour, 20% tax. How much is left? => 456 euros
+read Olga saves 15% of her salary of 2400 euros. How much does she spend? => 2,040 euros
+read Ann earns 14 euros an hour and works 7 hours a day. What does she earn in 5 days? => 490 euros
+read A worker earns 2400 euros a month and spends 1850 euros. How much does he save in a year? => 6,600 euros
+twin A worker earns 2400 euros a month and spends 1950 euros. How much does he save in a year? => 5,400 euros
+read Vera earns 608 euros in a week of 38 hours. How much does she earn per hour? => 16 euros
+twin Vera earns 646 euros in a week of 38 hours. How much does she earn per hour? => 17 euros
+refuse Ben earns 3000 euros. Tax is 20%. How much does he save? => saving is not said
+refuse Ann earns 14 euros an hour and works 7 hours a day. What does she earn in a week? => how many days a week she works
+refuse Ben earns 14 euros an hour. What does he earn in 5 days? => how long he works a day
+refuse A worker earns 2400 euros a month. How much does he save in a year? => what he spends
+
+scene something fixed and so much for each
+about plus each every per first further more topping base fee for
+name f = what is paid in any case
+name p = the price for each one more
+name n = how many there are
+name t = what is paid
+name c = the time that is paid at once
+set is = is|are|cost|costs|charges|charge|takes
+set does = does|do|did|will|is|must
+set who = [ i|we|you|he|she|they / {_:who} ]
+set for = [ for each|every|a|an|one / for|per|each|every / a|an ]
+set more = ( further|other|more|additional|extra )
+say {_:thing} @is {a:money?} ( a month / as a basic fee ) plus|and {b:money?} <for> {K:kind} => role good K; new f; f = a; p = b
+say {_:thing} @is {a:money?} (a month) plus|and {b:money?} {T:each} => new f; f = a; p = b / T
+say {_:thing} @is {a:money?} (a month) => new f; f = a
+say <who> pay|pays {a:money?} a month and {b:money?} <for> {K:kind} => role good K; new f; f = a; p = b
+say {_:thing} @is {a:money?} (,) (and) each|every {K:kind} (@is) {b:money?} (more|extra) => role good K; new f; f = a; new p; p = b
+say (and) each|every {K:kind} (@is) {b:money?} (more|extra) => role good K; known f; new p; p = b
+say [ a|an|one / the first ] {u:unit} (of {_:kind}) @is {a:money?} (,) (and) each|every further|other|more|additional|extra {v:unit} (@is) {b:money?} => new f; test u = v; f = a - b; p = b / u; c = u
+say {_:thing} @is {a:money?} for the first {u:unit} (,) (and) {b:money?} <for> further|other|more|additional|extra ({v:unit}) => new f; test or(v, u) = u; f = a - b; p = b / u; c = u
+say <who> ~talk|drive|ride|go|stay|park|call (for) {x:len} => new n; n = x
+say <who> ~talk|drive|ride|go|stay|park|call (for) {x:time} => new n; n = x
+say <who> ~see|buy|take|order|watch|visit|use|send {x:n} {K:kind} => role good K; new n; n = x
+say <who> pay|pays {m:money?} => known p; new n; new t; t = m
+say the|my|his|her|our bill is|was|comes_to {m:money?} => known p; new n; new t; t = m
+say a month costs {m:money?} => known p; new n; new t; t = m
+ask what|how_much (@does) ({_:thing} of|for) {x:len} ( cost ) => new n; new t; f + p * x
+ask what|how_much (@does) ({_:thing} of|for) {x:time} ( cost ) => new n; new t; test down(x / or(c, minute)) = x / or(c, minute); f + p * x
+ask what|how_much (@does) {_:thing} with {x:n} {K:kind} cost => role good K; new n; new t; f + p * x
+ask what|how_much @does <who> (have to) pay ( for it / this month / in all / altogether ) => new t; known n; f + p * n
+ask what|how_much is my|his|her|the|our bill => new t; known n; f + p * n
+ask how_long|how_far was|is|did <who> (there|park|stay|drive|go|talk) => known t; test t > f; (t - f) / p
+ask how_many {U:unit} (was|were|are|did|do|does|is) ( used|talked|driven / <who> talk|use|drive|ride ) => known t; test t > f; (t - f) / p as U
+ask how_many {K:kind} (was|were|are|did|do|does|is) ( used|bought|watched|sent / <who> buy|watch|see|send|use|take|order ) => known t; role good K; test t > f; (t - f) / p as K
+read A taxi costs 4 euros plus 2 euros per km. What do 10 km cost? => 24 euros
+twin A taxi costs 4 euros plus 3 euros per km. What do 10 km cost? => 34 euros
+read Tom pays 10 euros a month and 5 euros for each film. He sees 3 films. What does he pay this month? => 25 euros
+read A phone plan costs 9 euros a month and 0.05 euros per minute. I talk 120 minutes. What is my bill? => 15 euros
+read A pizza costs 9 euros and each topping 1.50 euros. What does a pizza with 3 toppings cost? => 13.50 euros
+read An hour of parking costs 2 euros, each further hour 1.50 euros. What do 4 hours cost? => 6.50 euros
+read A car park charges 3 euros for the first hour and 2 euros for each more. I pay 11 euros. How long was I there? => 5 hours
+read A phone plan costs 10 euros a month plus 0.08 euros a minute. The bill was 22.40 euros. How many minutes were used? => 155 minutes
+twin A phone plan costs 10 euros a month plus 0.08 euros a minute. The bill was 18.40 euros. How many minutes were used? => 105 minutes
+refuse A taxi costs 4 euros plus 2 euros per km. What does a bus cost? => no bus
+refuse Tom pays 10 euros a month and 5 euros for each film. What does he pay this month? => how many films
+
+scene paid twice as much on some day
+about hour hours double twice
+about earns gets paid
+name p = the wage for an hour
+name k = how many times as much that day
+set day = sunday|sundays|saturday|saturdays|holidays|weekends|the_weekend|a_holiday
+say {_:thing} (is) earns|gets|paid {m:money?} an|per hour (,) (and) {q:times} (as much|that) on @day => p = m / hour; k = q
+say he|she|they|{_:who} works|work (for) {h:time} on @day => known k; known p; g = p * k * h
+say {_:thing} (is) earns|gets|paid {m:money?} an|per hour (,) (and) {q:times} (as much|that) for overtime => p = m / hour; k = q; mark over
+say he|she|they|{_:who} works|work {h:time} and {t:time} overtime => marked over; g = p * h + p * k * t
+name g = what that makes
+ask what|how_much does|do he|she|they|{_:who} get|earn|receive (for that|it / for that|this|the day / in_all|altogether) => g
+read A man is paid 12 euros an hour and double on Sunday. He works 5 hours on Sunday. What does he get? => 120 euros
+twin A man is paid 12 euros an hour and double on Sunday. He works 4 hours on Sunday. What does he get? => 96 euros

@@ -10,14 +10,17 @@ fn join(dir: &str, out: &str) {
         for line in fs::read_to_string(&f).expect("text").lines() {
             // The sentences that show how a word is read are for the tests only
             let line = line.trim_end();
-            if line.is_empty() || line.starts_with('#') || dir == "events" && ["read ", "twin ", "refuse "].iter().any(|p| line.starts_with(p)) { continue }
+            if line.is_empty() || line.starts_with('#') || dir != "words" && ["read ", "twin ", "refuse "].iter().any(|p| line.starts_with(p)) { continue }
             s.push_str(line);
             s.push('\n');
         }
     }
+    // A line that is not finished goes on in the next one
+    if dir == "scenes" { s = s.replace("\n  ", " ") }
     fs::write(Path::new(&env::var("OUT_DIR").expect("OUT_DIR")).join(out), s).expect("written");
 }
 fn main() {
     join("words", "words.txt");
     join("events", "events.txt");
+    join("scenes", "scenes.txt");
 }

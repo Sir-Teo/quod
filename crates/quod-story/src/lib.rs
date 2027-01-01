@@ -4,6 +4,10 @@
 //! equations between named quantities (`world`). The answer is what the equations fix (`solve`), and it is given only if every
 //! word had its part and all ways to read the story give the same (`judge`). Words and events are lists in `data/`.
 //!
+//! What the grammar leaves open may be a story of a kind that has rules of its own: `scene` reads the little grammars in
+//! `data/scenes/`, each with its specimens. There, too, every word and every number needs its part, one scene has to read the
+//! whole story, and two that differ give no answer.
+//!
 //! A new subject is one file in `topic/` with its state in `world.rs`, one line in the table of `clause/rules.rs`, its words in
 //! a file of `data/words/`, and its stories in a file of `tests/stories/`, with refusals that lie close to what is answered.
 #![forbid(unsafe_code)]
@@ -20,6 +24,7 @@ mod rank;
 mod refer;
 mod retell;
 mod say;
+mod scene;
 mod solve;
 mod stock;
 mod time;
@@ -113,10 +118,29 @@ pub fn read(text: &str) -> Outcome {
             let (sentence, why) = limits::beyond(&before.lines, &why).unwrap();
             Outcome::NotRead { sentence, why, before }
         }
+        Outcome::Answer(r) => match r.lines.split_last().and_then(|(q, told)| limits::untold(&told.iter().map(|l| l.sentence.as_str()).collect::<Vec<_>>(), &q.sentence)) {
+            Some(why) => Outcome::Open(why, Reading { found: None, ..r }),
+            None => Outcome::Answer(r),
+        },
         o => o,
     }
 }
+/// The great grammar first; what it cannot read may be a story of a kind that has rules of its own
 fn whole(text: &str) -> Outcome {
+    let o = grammar_reads(text);
+    let why = match &o { Outcome::NotRead { why, .. } | Outcome::Open(why, _) => why.as_str(), Outcome::Clash(..) | Outcome::Two(..) => "", _ => return o };
+    // Two readings, and the right one is neither of them
+    if let Outcome::Two(a, b) = &o { if let Some(r) = scene::read(text, why, false) {
+        let value = |r: &Reading| r.found.as_ref().map(|f| f.values.clone());
+        if value(&r) != value(a) && value(&r) != value(b) { return Outcome::Answer(r) }
+    } return o }
+    scene::read(text, why, matches!(o, Outcome::NotRead { .. } | Outcome::Clash(..))).map_or(o, Outcome::Answer)
+}
+/// How the rules of `data/scenes` read a story, for whoever works on them
+pub fn scenes(text: &str) -> Vec<String> {
+    scene::trace(text)
+}
+fn grammar_reads(text: &str) -> Outcome {
     if !is_story(text) { return rank::read(&lex::sentences(text)).unwrap_or(Outcome::NotStory) }
     let all = lex::sentences(text);
     let texts: Vec<String> = all.iter().map(|s| s.text.clone()).collect();

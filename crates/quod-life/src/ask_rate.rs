@@ -157,11 +157,14 @@ fn chain(q: &mut Q) -> Out {
     q.claim("a chain of percentage changes");
     q.allow(&["then", "and", "again", "first", "after", "price", "stock", "value", "followed", "goes", "go", "another", "result"]);
     let k = moves.iter().fold(r(1), |k, (up, p)| k * if *up { r(1) + p } else { r(1) - p });
-    let x = &v * &k;
+    // "grew 5% and then 10% to 2100": that is the end, and the beginning is asked for
+    let end = base[0] > first && q.raw(base[0] - 1) == "to";
+    if end && (k.is_zero() || part) { return None }
+    let (v, x) = if end { (&v / &k, v) } else { (v.clone(), &v * &k) };
     if part && moves.iter().any(|m| m.0 != moves[0].0) { return None }
     let said = moves.iter().map(|(up, p)| format!("{} {}", if *up { "up" } else { "down" }, pct(p))).collect::<Vec<_>>().join(", then ");
     let whole = |x: &Rat| ans(if part { "The change" } else { "Percentage changes in a row" }, format!("{}{} {said}", if part { "what changes in " } else { "" }, say(x, cur)));
-    let mut a = give(whole(&v), &if part { (&x - &v).abs() } else { x.clone() }, cur);
+    let mut a = if end { give(ans("Before the changes", format!("what becomes {} when it goes {said}", say(&x, cur))), &v, cur) } else { give(whole(&v), &if part { (&x - &v).abs() } else { x.clone() }, cur) };
     let mut t = v.clone();
     for (up, p) in &moves {
         let f = if *up { r(1) + p } else { r(1) - p };

@@ -11,6 +11,7 @@ use quod_num::Rat;
 impl Reader<'_> {
     /// "How many still fit in": what it holds less what is in it
     pub fn room(&mut self, goods: Option<Np>, pps: &mut Vec<Pp>, t: &mut When) -> R<()> {
+        let still = goods.as_ref().is_some_and(|g| g.more != 0) || t.left || t.now || t.then;
         let Some(g) = goods.filter(asks) else { return no("what fits was not understood") };
         if !t.plain() || self.c.not || !["can", "could"].contains(&self.c.modal.as_str()) && g.more == 0 && !self.c.verb.starts_with("fit") { return no("what fits was not understood") }
         self.silent(pps, t)?;
@@ -20,6 +21,7 @@ impl Reader<'_> {
         let mut v = vec![];
         for l in &self.w.lines { if let Key::Stock { who: Some(h), .. } = &l.key { if self.w.ents[*h].noun == r.per.noun && l.lv[0].dims == q.v.dims && l.lv.last() != Some(&r.val) && l.told.contains(&true) { v.push(l.lv.last().unwrap().clone()) } } }
         let [x] = v.as_slice() else { return open("how much is in it already was not said") };
+        if !still { return open("whether all that it can hold or what still fits is asked") }
         let v = self.plus(&r.val, x, -1)?;
         self.w.note("the question: what it holds less what is in it".into());
         self.equal(&q.v, &v)

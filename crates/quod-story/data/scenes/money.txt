@@ -1,0 +1,123 @@
+scene a value that goes up and down
+about % percent half halved doubled third quarter fifth tenth 1/2 1/3 1/4 1/5 1/10 2/3 3/4 double doubles halves triples doubling percentage
+name v = the value
+name g = the factor for each time
+name t = the time for that
+set now = [ now|today ]
+set again = ( another|again|further )
+set by = ( by (a|the) )
+set value = ( ( of|in ) ( its|the|his|her|their|this ) ( value|price|weight|height|size ) )
+set when = ( ( in|on|during ) ( the ) [first|second|third|next|following|same|last] ( year|month|week|day|time|quarter|half ) / this|last|next year|month|week / in|on monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december / after that / overnight )
+set price = [ ( a|the|its|his|her|my|our|their ( new|old|monthly|total|hourly ) ) price|value|rent|salary|pay|wage|worth|turnover|population|weight|income / it / that / this ]
+set who = i|he|she|we|they
+set per = ( a|per|each month|year|week|hour|day / in ( the ) month|rent|total )
+set long = ( long|high|tall|deep|wide )
+ch: ~rise|increase|grow/grew/grown|climb|gain|jump|swell <again> <by> <again> {p:part} <value> => 1 + p
+ch: ~fall|drop|lose|sink|shrink/shrank/shrunk|decrease|decline <again> <by> <again> {p:part} <value> => 1 - p
+ch: ~go up <by> <again> {p:part} => 1 + p
+ch: ~go down <by> <again> {p:part} => 1 - p
+ch: (is / was / gets) <again> raised|increased|lifted <again> by <again> {p:part} => 1 + p
+ch: (is / was / gets) <again> [reduced|cut|lowered|decreased|discounted|slashed|trimmed|shortened / marked down] <again> by <again> {p:part} => 1 - p
+ch: (is / was / gets) (then) halved => 1 / 2
+ch: (is / was / gets) (then) doubled => 2
+ch: (is / was / gets) (then) tripled => 3
+ch: ~halve => 1 / 2
+ch: ~double => 2
+ch: ~triple => 3
+ch: is {p:part} off => 1 - p
+rise: a|an {p:part} (pay|price|rent) raise|rise|increase => 1 + p
+rise: a|an (pay|price|rent) raise|rise|increase of {p:part} => 1 + p
+rise: a|an {p:part} (pay|price|rent) cut|reduction|discount|decrease|drop => 1 - p
+rise: a|an (pay|price|rent) cut|reduction|discount|decrease|drop of {p:part} => 1 - p
+say {A:thing} (now|first) [is|was|costs|cost|weighs|weighed|weigh|has|had|earns|earned|makes / is|was worth] {m:amt} <long> <per> => role it A; v = m
+say (at first) <price> [is|was|goes|went] (at) {m:amt} <long> <per> => v = m
+say the price|rent|salary|value of {A:thing} [is|was] {m:amt} <per> => role it A; v = m
+say <who> [earn|earns|get|gets|earned|pay|pays|make|makes / am|is paid] {m:amt} <per> => v = m
+say {A:thing} {c:ch} <when> => role it A; v := v * c
+say {A:thing} (worth|of|for|weighing) {m:amt} {c:ch} <when> => role it A; v = m; v := v * c
+say <price> (of|at) {m:amt} {c:ch} <when> => new v; v = m; v := v * c
+say <price> (of|at) {m:amt} {c:ch} {T:each} => new v; v = m; g = c; t = T
+say <price> {c:ch} <when> => v := v * c
+say {c:ch} <when> => moved v; v := v * c
+say {c:ch} <when> => known v; new g; v := v * c
+say {A:thing} ~lose|drop|fall <by> {p:part} <value> <when> and {q:part} <value> [<when> / (on) the second] => role it A; v := v * (1 - p); v := v * (1 - q)
+say {A:thing} ~gain|rise|grow/grew/grown|increase <by> {p:part} <value> <when> and {q:part} <value> [<when> / (on) the second] => role it A; v := v * (1 + p); v := v * (1 + q)
+say after {n:n} cuts|reductions|discounts of {p:part} each => v := v * pow(1 - p, n)
+say after {n:n} rises|raises|increases of {p:part} each => v := v * pow(1 + p, n)
+say after {c:rise} (there) => v := v * c
+say <who> got|get|gets|received {c:rise} => v := v * c
+say {c:rise} brings|brought|takes|lifts|lowers <price> to {m:amt} <per> => v := v * c; v = m
+say now ( [ <price> / {A:thing} ] ) [costs|cost|weighs|earns|makes|earn|make|pay|is|get / is worth] {m:amt} <long> <per> => role it A; moved v; mark now_too; v = m
+say ( [ <price> / <who> / {A:thing} ] ) [costs|cost|weighs|earns|makes|earn|make|pay|is|get / is worth] <now> {m:amt} <long> <per>  => role it A; moved v; mark now_too; v = m
+say ( [ <price> / <who> / {A:thing} ] ) [costs|cost|weighs|earns|makes|earn|make|pay|is|get / is worth]  {m:amt} <long> <per>  => role it A; moved v; v = m
+say ( [ <price> / <who> / {A:thing} ] ) is|are|costs|weighs|earns|earn now {m:amt} <long> <per> => role it A; still v; v := m
+say ( [ <price> / <who> / {A:thing} ] ) now is|are|costs|weighs|earns|earn {m:amt} <long> <per> => role it A; still v; v := m
+say ( [ <price> / <who> / {A:thing} ] ) is|are|costs|weighs|earns|earn {m:amt} <long> <per> now|today => role it A; still v; v := m
+say after {c:rise} (,) [ <price> / <who> / {A:thing} ] [is|costs|earn|earns|make|makes|weighs|get|gets|pay] {m:amt} <per> => role it A; v := v * c; mark now_too; v = m
+say {A:thing} ~rise|increase|climb|jump|grow/grew/grown from {a:amt} to {b:amt} => role it A; test b > a; new v; v = a; v := b
+say {A:thing} ~fall|drop|sink|decrease|shrink/shrank/shrunk from {a:amt} to {b:amt} => role it A; test b < a; new v; v = a; v := b
+say {A:thing} ~go up from {a:amt} to {b:amt} => role it A; test b > a; new v; v = a; v := b
+say {A:thing} ~go down from {a:amt} to {b:amt} => role it A; test b < a; new v; v = a; v := b
+say {A:thing} [was|is] [raised|increased] from {a:amt} to {b:amt} => role it A; test b > a; new v; v = a; v := b
+say {A:thing} [was|is] [reduced|cut|lowered|decreased] from {a:amt} to {b:amt} => role it A; test b < a; new v; v = a; v := b
+say from {a:amt} <who> went down to {b:amt} => test b < a; new v; v = a; v := b
+say {A:thing} {c:ch} {T:each} => role it A; g = c; t = T
+say <price> {c:ch} {T:each} => g = c; t = T
+say {c:ch} {T:each} => known v; g = c; t = T
+say {A:thing} (worth|of|weighing) {m:amt} {c:ch} {T:each} => role it A; v = m; g = c; t = T
+say {m:amt} (of {K:kind}) {c:ch} {T:each} => role counted K; new v; v = m; g = c; t = T
+say {m:amt} (of {K:kind}) decay|decays by {p:part} {T:each} => role counted K; new v; v = m; g = 1 - p; t = T
+say {A:thing} {c:ch} {T:each} for {n:time} => role it A; v := v * pow(c, in(n, T))
+say {T:every} {p:part} (of them) ~die|leave|disappear => g = 1 - p; t = T
+say {T:every} {A:thing} {c:ch} => role it A; g = c; t = T
+say the number of {K:kind} {c:ch} {T:each} => role counted K; g = c; t = T
+say there are {a:amt} (of them) (now|today / at first / at the start / at the beginning) => new v; v = a
+say on monday|tuesday|wednesday|thursday|friday|saturday|sunday <price> has|weighs|is {m:amt} => new v; v = m
+say the number of {K:kind} (in {_:thing}) ~rise|increase|climb|grow from {a:amt} to {b:amt} => role counted K; test b > a; new v; v = a; v := b
+say the number of {K:kind} (in {_:thing}) ~fall|drop|sink|decrease|shrink from {a:amt} to {b:amt} => role counted K; test b < a; new v; v = a; v := b
+say {_:who} ~buy {A:thing} for {a:money} and ~sell it|them for {b:money} => role it A; new v; v = a; v := b
+set state = ( now|then|worth|left|cost|altogether|high|tall|long|together / in the end / at the end / after that )
+set does = is|does|do|will|are|would
+set ask = what|how_much|how_tall|how_high|how_long|how_heavy|how_many
+set it = [ it|he|she|i|they|we|that|there / {A:thing} / <price> ]
+set verb = ( be|cost|weigh|earn|get|pay|make|worth )
+ask <ask> (now|then) ( <does> ) ( <it> ) <verb> <state> => role it A; moved v; v
+ask <ask> (now|then) ( <does> ) ( <it> ) ( <does> ) <verb> <state> => role it A; moved v; new g; v
+ask <ask> did|was|does|is|do <it> ( <verb> ) [before|originally|earlier / at first / in the beginning / before that] => role it A; moved v; old(v)
+ask <ask> did|was <it> ( <verb> ) => role it A; marked now; moved v; old(v)
+ask <ask> did|was <it> ( <verb> ) [then / in the end / at the end / after that] => role it A; moved v; v
+ask what was it before => moved v; old(v)
+ask what was|is the old|original|former price|value|salary|pay|rent => moved v; old(v)
+ask how_much|what is|was the profit|gain => moved v; test v > old(v); v - old(v)
+ask how_much|what is|was the loss => moved v; test v < old(v); old(v) - v
+ask by how_many percent => moved v; test v != old(v); abs(v / old(v) - 1) as percent
+ask by how_many percent did <it> rise|increase|grow|climb => role it A; moved v; test v > old(v); v / old(v) - 1 as percent
+ask by how_many percent did <it> fall|drop|sink|decrease|shrink => role it A; moved v; test v < old(v); 1 - v / old(v) as percent
+ask how_many|how_much percent [did <it> lose / cheaper is <it> / less is <it> / did <it> fall|drop] => role it A; moved v; test v < old(v); 1 - v / old(v) as percent
+ask <ask> ( <does> ) ( <it> ) ( <does> ) <verb> (there|high|tall|left) after|in {n:time} => role it A; known g; v * pow(g, in(n, t))
+ask <ask> ( {K:kind} ) (<does>) ( there|left / <it> ) after|in {n:time} => role it A; known g; v * pow(g, in(n, t)) as K
+ask by what percentage|percent did ( it / {A:thing} ) rise|increase|grow|climb => role it A; moved v; test v > old(v); v / old(v) - 1 as percent
+ask by what percentage|percent did ( it / {A:thing} ) fall|drop|sink|decrease|shrink => role it A; moved v; test v < old(v); 1 - v / old(v) as percent
+ask what|how_many percentage|percent does|did (he|she) lose => moved v; test v < old(v); 1 - v / old(v) as percent
+ask what|how_many percentage|percent does|did (he|she) gain|make|earn => moved v; test v > old(v); v / old(v) - 1 as percent
+read A price of 300 euros goes up 10% and then drops 20%. What is it now? => 264 euros
+twin A price of 300 euros drops 10% and then goes up 20%. What is it now? => 324 euros
+read After a 10% raise I earn 3300. What did I earn before? => 3,000
+twin After a 10% pay cut I earn 2700. What did I earn before? => 3,000
+read I got a 5% raise and now earn 2100 euros. What did I earn before? => 2,000 euros
+read A salary of 2000 rises by 5% each year. What is it after 2 years? => 2,205
+twin A salary of 2000 falls by 5% each year. What is it after 2 years? => 1,805
+read A share is worth 60 euros. It rises by 20% and then sinks by 10%. What is it worth now? => 64.80 euros
+read The number of visitors rose from 400 to 460. By what percentage did it rise? => 15 percent
+read Olaf buys a phone for 250 euros and sells it for 200 euros. What percentage does he lose? => 20 percent
+read 80 mg lose 50% every hour. How much is left after 3 hours? => 10 mg
+twin 80 mg lose 25% every hour. How much is left after 2 hours? => 45 mg
+read The number of bacteria doubles every 2 hours. There are 300 now. How many after 8 hours? => 4,800
+read A coat was 200 euros. After two cuts of 10% each, what does it cost? => 162 euros
+read A shirt was 50 euros and is now 40. How much percent cheaper is it? => 20 percent
+read A 5% raise brings my pay to 4200 euros. What was it before? => 4,000 euros
+read Sales rose from 250 to 300 cars. By how many percent? => 20 percent
+refuse A coat was 200 euros. It is reduced by 20%. A hat costs 30 euros. What does it cost now? => the hat has no part
+refuse A salary rises by 5% each year. What is it after 2 years? => no beginning
+refuse A shirt costs 30 euros. What did it cost before? => nothing changed
+refuse A salary of 2000 rises by 5% each year. What is it after 30 months? => half a year is not in the rule

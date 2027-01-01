@@ -371,6 +371,6 @@ mod tests {
         lost.retold(Said { left: vec!["blue".into()], ..Said::from("2 + 2".to_string()) });
         assert_eq!(grade(Reading::default()), Some(Grade::Exact));
         assert_eq!(grade(lost), Some(Grade::NoClaim));
-        assert_eq!(grade(Reading { corrected: vec![("factr".into(), "factor".into())], ..Reading::default() }), Some(Grade::NoClaim));
+        assert_eq!(grade(Reading { corrected: vec![("friction".into(), "fraction".into())], ..Reading::default() }), Some(Grade::NoClaim));
     }
 }

@@ -29,6 +29,29 @@ pub fn never(sentence: &str) -> Option<String> {
     let only = (0..w.len()).any(|i| w[i] == "only" && number(after(i)) && i + 2 == w.len());
     (one && only).then(|| "how one of them differs from the others was not understood".into())
 }
+/// A question that takes for granted what the story never told: "Leo has 6 marbles. How many did he win?" The 6 is the only number
+/// at hand, and it is not the answer.
+pub fn untold(told: &[&str], asks: &str) -> Option<String> {
+    let (all, asks) = (told.iter().map(|s| words(s)).collect::<Vec<_>>(), words(asks));
+    let said = |v: &[&str]| all.iter().flatten().any(|w| v.contains(&w.as_str()));
+    let asked = |v: &[&str]| asks.iter().find(|w| v.contains(&w.as_str())).cloned();
+    let numbers = all.iter().flatten().filter(|w| number(w)).count();
+    let still = !said(&["and", "but"]) && all.iter().all(|w| w.iter().any(|x| ["has", "have", "had", "is", "are", "was", "were"].contains(&x.as_str())));
+    if let Some(v) = asked(&["win", "lose", "find", "buy", "get", "receive", "collect", "pick", "add", "sell", "eat", "spend"]).filter(|_| asks.contains(&"did".into()) && still && numbers == 1 && all.len() == 1) { return Some(format!("whether there was anything to \"{v}\" was not said")) }
+    if asks.windows(2).any(|w| w[0] == "the" && w[1] == "other") && !said(&["one", "first", "other", "another", "half", "second", "than", "same", "each", "both", "1"]) { return Some("whether the two are alike was not said".into()) }
+    // "A hen lays 5 eggs a week. How many do the hens lay?"
+    let one_of = |w: &String| w.strip_suffix('s').is_some_and(|x| all.iter().any(|s| s.len() > 1 && s[0] == "a" && s[1] == x) && !all.iter().flatten().any(|y| y == w));
+    if let Some(w) = asks.windows(2).find(|w| w[0] == "the" && one_of(&w[1]) && !said(&["another", "other", "two", "both", "second"])) { return Some(format!("whether there is more than one of the {} was not said", w[1])) }
+    // "60 people are in the first coach. How many are on the train?"
+    let nth = ["first", "second", "third", "last"];
+    let place = |w: &[String]| w.windows(4).any(|x| x[0] == "in" && x[1] == "the" && nth.contains(&x[2].as_str()) && ["coach", "carriage", "wagon", "row", "box", "bag", "room", "shelf", "house", "bus", "boat", "class", "table", "field", "basket", "page", "group"].contains(&x[3].as_str()));
+    if all.iter().filter(|w| place(w)).count() == 1 && !asks.iter().any(|w| nth.contains(&w.as_str()) || w == "other" || w == "others" || w == "rest") && !said(&["other", "others", "every", "each", "next", "rest", "another"]) && asks.iter().any(|w| ["in", "on", "altogether"].contains(&w.as_str())) { return Some("whether it is the same in the others was not said".into()) }
+    let (boys, girls) = (["boys", "boy"], ["girls", "girl"]);
+    let children = ["children", "pupils", "students", "kids"];
+    if let Some(c) = asked(&children).filter(|_| said(&boys) != said(&girls) && !said(&children) && numbers == 1 && all.len() == 1 && asks.iter().all(|w| w != "least")) { return Some(format!("whether these are all the {c} was not said")) }
+    if asks.windows(2).any(|w| w[0] == "more") && asked(&["fit", "fits"]).is_some() && numbers == 1 && !said(&["full", "half", "empty"]) { return Some("whether something is there already was not said".into()) }
+    None
+}
 /// The sentence that is too much, and why
 pub fn beyond(lines: &[Line], open: &str) -> Option<(String, String)> {
     let all: Vec<Vec<String>> = lines.iter().map(|l| words(&l.sentence)).collect();

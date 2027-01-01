@@ -850,7 +850,10 @@ fn remainders(t: &str) -> Option<Pair> {
 }
 /// "How many tiles of 20 cm by 20 cm do I need for a floor of 4 m by 3 m?"
 fn tiled(t: &str) -> Option<Pair> {
-    let c = fits(t, "how many tiles (of) # by|x # (do|are) (i|we|needed) (need) (for|to-cover) (a|the) (floor|room|wall|bathroom|kitchen) (of) # by|x #").into_iter().find(|c| c.iter().all(|x| x.split(' ').count() < 3 && x.starts_with(|c: char| c.is_ascii_digit())))?;
+    // "30x30 cm" is two sides, and so is "30 x 30 cm"
+    let w: Vec<String> = t.split(' ').flat_map(|w| match w.split_once(['x', '×']) { Some((a, b)) if number(a) && number(b.trim_end_matches(['?', '.'])) => vec![a.to_string(), "x".into(), b.to_string()], _ => vec![w.to_string()] }).collect();
+    let t = &w.join(" ");
+    let c = fits(t, "how many tiles (of) (size) # by|x # (do|are) (i|we|needed) (need) (for|to-cover) (a|the) (floor|room|wall|bathroom|kitchen) (of) # by|x #").into_iter().find(|c| c.iter().all(|x| x.split(' ').count() < 3 && x.starts_with(|c: char| c.is_ascii_digit())))?;
     let unit = |k: usize| c[k].split_once(' ').map(|x| x.1.trim());
     let full = |k: usize, l: usize| format!("{}{}", c[k], if unit(k).is_none() { unit(l).map_or(String::new(), |u| format!(" {u}")) } else { String::new() });
     Some((format!("how many tiles for {} x {} with {} x {} tiles", full(2, 3), c[3].trim_end_matches('?'), full(0, 1), c[1]), None))

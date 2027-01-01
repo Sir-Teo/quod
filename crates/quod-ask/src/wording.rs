@@ -177,7 +177,6 @@ pub(crate) const SAME: &[(&str, &str)] = &[
     ("(use) (find|approximate) (a|the) (numerical) root|zero|solution (of|to) * near|close-to|around (x) (=) *", "newton's method for $1 starting at $2"),
     ("(what|find|calculate) (is) (the) slope|gradient (of) (the) (curve|graph|line|function|tangent) (to) (the) (curve) * at|when|where (the) (point) (where) x = *", "derivative of $1 at $2"),
     ("(what|find) (is) (the) number of primes|prime (numbers) up-to|below|under|less-than|smaller-than *", "how many primes below $1"),
-    ("(what|find) (is) (the) number of (distinct|different) prime factors of *", "prime factorization of $1"),
     ("(find|solve) (x|theta) (if|when|given|where|for) (that) * (and|where|when|if|given|with) (x|theta) (is) (an) acute (angle)", "solve $1 for 0 < x < 90 degrees"),
     ("(find|solve) (x|theta) (if|when|given|where|for) (that) * (and|where|when|if|given|with) (x|theta) (is) (an) obtuse (angle)", "solve $1 for 90 < x < 180 degrees"),
     ("(find|solve) (x|theta) (if|when|given|where|for) (that) * (and|where|when|if|given|with) (x|theta) (is) (a) reflex (angle)", "solve $1 for 180 < x < 360 degrees"),
@@ -772,7 +771,9 @@ pub fn decline(t: &str) -> Option<String> {
     if !fits(&lo, "(what) (is) (the) biggest|largest|highest|greatest (possible) number (there) (is) (in) (the) (world)").is_empty() {
         return Some("There is no largest number: adding 1 always gives a larger one".into());
     }
-    if has_word(&lo, &["paracetamol", "ibuprofen", "aspirin", "tablets", "pills", "medicine", "dose", "dosage", "overdose", "headache", "antibiotic", "antibiotics", "painkiller", "painkillers", "symptoms"]) {
+    // What a medicine is made of is chemistry. How much of it, and for whom, is not
+    let chemistry = has_word(&lo, &["structure", "structural", "draw", "molecule", "molecular", "formula", "molar", "smiles", "atoms", "synthesis", "compound", "iupac", "mol", "moles"]) && !has_word(&lo, &["take", "dose", "dosage", "overdose", "tablets", "pills", "headache", "symptoms", "safe", "patient", "child", "baby", "daily", "day", "day?", "hours", "i", "my"]);
+    if !chemistry && has_word(&lo, &["paracetamol", "ibuprofen", "aspirin", "tablets", "pills", "medicine", "dose", "dosage", "overdose", "headache", "antibiotic", "antibiotics", "painkiller", "painkillers", "symptoms"]) {
         return Some("Quod gives no medical advice. Follow the leaflet in the packet, or ask a pharmacist or a doctor".into());
     }
     if has_word(&lo, &["drive", "driving"]) && has_word(&lo, &["beer", "beers", "wine", "drinks", "alcohol", "pints", "drinking", "drunk"]) {

@@ -1,0 +1,38 @@
+# The same amount is put aside every month, and the interest is added every month.
+frame Saving every month
+key month monthly save saving savings deposit invest investing
+q pay money amount every month
+q rate percent interest a year
+q years time time
+q end money amount at the end
+q paid money paid in
+q gain money interest earned
+rule end = pay*((1 + rate/12)^(12*years) - 1)/(rate/12)
+rule pay = end*(rate/12)/((1 + rate/12)^(12*years) - 1)
+rule years = Log[1 + end*(rate/12)/pay]/(12*Log[1 + rate/12])
+rule paid = 12*years*pay
+rule gain = end - paid
+check rate > 0 | The rate has to be more than 0. Without interest it is the amount times the number of months
+check pay > 0 | The amount has to be more than 0
+check years > 0 | It is there from the start
+note end | Each payment is made at the end of its month.
+note pay | Each payment is made at the end of its month.
+else end
+tell [if] [i|we|you|by] [save|put aside|put away|set aside|invest|deposit|saving|investing|depositing|putting aside|savings of|a deposit of] {pay} (a|each|every|per) month
+tell [with] monthly (savings|deposits|payments|deposit|payment|investment) of {pay}
+tell for {years}
+tell over {years}
+tell (at|with|earning) [an|a] [annual|yearly] [interest] [rate] [of] {rate} [interest|annual interest|yearly interest] [a year|per year|each year|yearly|annually|per annum|annual]
+tell [to] (get|have|reach|save|save up|accumulate) {end} [in {years}]
+tell in {years}
+ask end: how much [money] (do|will|would) (i|we|you) have [saved] [then|at the end|in the end|after that] [after {years}]
+ask end: how much is (it|that) [then|at the end|in the end]
+ask end: (amount|value|balance|total) [at the end|in the end]
+ask pay: how much (must|do|should) (i|we|you) [have to|need to] (save|put aside|put away|set aside|invest|deposit) (a|each|every|per) month
+ask pay: (monthly savings|monthly deposit|monthly payment) [needed]
+ask years: how long [does it take|until (i|we) have|until]
+= 100 a month for 20 years at 4% | 36,677.46
+= if I save 50 euros a month for 5 years at 2% how much do I have | €3,152.37
+= how much do I have to save each month to have 20000 in 10 years at 3% | 143.12
+! 15.99 a month for a year
+! 100 a month for 20 years at 4% with 5000 to start

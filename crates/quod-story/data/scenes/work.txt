@@ -1,0 +1,86 @@
+scene the same work with more or fewer hands
+about need needs take takes would last lasts do does
+name w = the whole work, in time of one
+name k = how many there were
+name d = the time they had
+set need = need|needs|take|takes
+set can = do|does|will|would|can
+set work = dig|build|paint|clean|fill|empty|pump|lay|harvest|pick|plant|mow|repair|tidy|cut|unload|load|wash|weed|sweep|plough|finish|do|complete|drain|assemble|pave|dug|built|painted|cleaned|filled|emptied|laid|picked|planted|repaired|unloaded|loaded|washed|harvested
+set job = ( ( to @work ) [ {T:thing} / it / the ( same ) job|work ] ( with|together ) )
+set same = ( ( equally_fast|working / at the same rate|speed|pace ) )
+say {a:n} {K:kind} (can) @work {T:thing} in {t:time} => role hands K; role work T; new w; k = a; w = a * t; assume All of them work equally fast.
+say {a:n} {K:kind} <need> {t:time} (to @work {T:thing}) => role hands K; role work T; new w; k = a; w = a * t; assume All of them work equally fast.
+say {a:n} {K:kind} <need> {t:time} for {T:thing} => role hands K; role work T; new w; k = a; w = a * t; assume All of them work equally fast.
+say {T:thing} takes {a:n} {K:kind} {t:time} (to @work) => role hands K; role work T; new w; k = a; w = a * t; assume All of them work equally fast.
+say it takes {a:n} {K:kind} {t:time} to @work {T:thing} => role hands K; role work T; new w; k = a; w = a * t; assume All of them work equally fast.
+say {T:thing} ( of {_:kind} ) lasts ( for ) {a:n} {K:kind} (for) {t:time} => role hands K; role work T; new w; k = a; w = a * t; assume All of them need the same.
+say {T:thing} is enough for {a:n} {K:kind} for {t:time} => role hands K; role work T; new w; k = a; w = a * t; assume All of them need the same.
+say after {s:time?} {m:n} ( of them / {K:kind} ) leave|left|stop (work|working) => role hands K; new d; d = s; w := w - k * s; k := k - m
+say after {s:time?} {m:n} [more ({K:kind}) / {K:kind}] join|come|arrive|help (them) => role hands K; new d; d = s; w := w - k * s; k := k + m
+ask how_long <can> {b:n} ( of them / {K:kind} ) <need> <job> <same> => role hands K; role work T; still w; w / b
+ask how_long <can> it take {b:n} ( of them / {K:kind} ) <job> => role hands K; role work T; still w; w / b
+ask how_long <can> {b:n} {K:kind} @work <job> => role hands K; role work T; still w; w / b
+ask how_long <can> {b:n} {K:kind} <need> for {T:thing} => role hands K; role work T; still w; w / b
+ask how_long <can> [it / {T:thing}] last ( for ) {b:n} ({K:kind}) => role hands K; role work T; still w; w / b
+ask how_long|how_many_more {u:unit} (<can>) [ the others|rest|remaining ({K:kind}) / it / they ] (still|then) <need> (for [ the rest / {T:thing} ]) <job> => role hands K; role work T; moved w; w / k as u
+ask how_long (<can>) [ the others|rest|remaining ({K:kind}) / it / they ] (still|then) <need> (for [ the rest / {T:thing} ]) <job> => role hands K; role work T; moved w; w / k
+ask how_many {K:kind} (<can>) ( <need> / be needed ) (to @work [ {T:thing} / it ]) in {t:time} => role hands K; role work T; still w; w / t as K
+ask how_many {K:kind} [are|is] needed (to @work [ {T:thing} / it ]) in {t:time} => role hands K; role work T; still w; w / t as K
+read 6 men dig a trench in 10 days. After 5 days 2 men leave. How long does the rest take? => 7.5 days
+read Hay lasts 6 cows 12 days. How long does it last for 4 cows? => 18 days
+twin Hay lasts 6 cows 12 days. How long does it last for 9 cows? => 8 days
+read A wall takes 3 men 8 days. How long do 4 men need? => 6 days
+read Two pumps empty a cellar in 9 hours. How long would three pumps need? => 6 hours
+refuse Two pumps empty a cellar in 9 hours. How long would three men need? => men are no pumps
+refuse Two pumps empty a cellar in 9 hours. How long would three pumps need for a pool? => another work
+refuse 6 men dig a trench in 10 days. After 5 days 2 men leave. How long do 3 men take? => the leavers have no part
+
+scene two with different speeds of work
+about together both other another plug drain taps
+name r = the part of the work in one minute by *
+signed r
+set can = do|does|will|would
+set need = need|needs|take|takes
+set one = [ {A:thing} / the first one / the first {K:kind} / the first / one ( {K:kind} ) / one of them ]
+set other = [ his|her {_:kind} /  another|other ({K:kind}) / the other|second ({K:kind}) / the other|second one / {B:thing} ]
+set do = fill|fills|empty|empties|paint|paints|mow|mows|build|builds|dig|digs|clean|cleans|do|does|finish|finishes|repair|repairs|wash|washes|tidy|tidies
+set out = empties|drains
+set thing = [ it / {T:thing} ]
+say (if) <one> (alone) @do <thing> in {t:time} (alone) => role kinds K; role one A; role work T; new r[one]; r[one] = 1 / t
+say (if) <one> (alone) @do <thing> in {t:time} (alone) (,) (and|while) <other> (alone) ( does it / @do it ) in {s:time?} => role other B; role kinds K; role one A; role work T; new r[one]; r[one] = 1 / t; r[two] = 1 / s
+say <one> (alone) @do <thing> in {t:time} (alone) , (and) his|her {_:thing} (alone) in {s:time?} => role kinds K; role one A; role work T; new r[one]; r[one] = 1 / t; r[two] = 1 / s
+say <one> <need> {t:time} (to @do <thing>) (alone) => role kinds K; role one A; role work T; new r[one]; r[one] = 1 / t
+say <one> <need> {t:time} (to @do <thing>) (alone) (,) (and) <other> (<need>) {s:time?} => role other B; role kinds K; role one A; role work T; new r[one]; r[one] = 1 / t; r[two] = 1 / s
+say <other> (alone) (needs|takes) (only) {s:time?} => role kinds K; role other B; known r[one]; r[two] = 1 / s
+say <other> (alone) ( @do it ) in {s:time?} => role kinds K; role other B; known r[one]; r[two] = 1 / s
+say (when it is full) (,) ({_:thing}) <out> <thing> in {s:time?} => role work T; known r[one]; r[drain] = 0 - 1 / s
+say {T:thing} (@do) fills in {t:time} and empties in {s:time?} => role work T; r[one] = 1 / t; r[drain] = 0 - 1 / s
+say <one> fills {T:thing} in {t:time} (,) (and) {_:thing} <out> it in {s:time?} => role kinds K; role one A; role work T; r[one] = 1 / t; r[drain] = 0 - 1 / s
+say {T:thing} holds {v:vol} => aside; role work T; vol = v
+say {T:thing} is|are filled|emptied|painted|built|dug by a|an|one {_:kind} in {t:time} and by another|a_second (one|{_:kind}) in {s:time} => role work T; new r; r[one] = 1 / t; r[two] = 1 / s
+set all = [ both|they (of_them) ({K:kind}) / the two ({K:kind}) / {A:thing} and {B:thing} ]
+say {n:n} {K:kind} (can) @do {T:thing} (alone) in {t:time?} and {s:time} (alone|respectively) => role kinds K; role work T; test n = 2; new r; r[one] = 1 / t; r[two] = 1 / s
+say <one> (alone) @do <thing> in {t:time} (,) (and|while) the {_:thing} @out|empties it in {s:time?} => role kinds K; role one A; role work T; r[one] = 1 / t; r[drain] = 0 - 1 / s
+say both are|stay|run open|on|together => known r[drain]; mark open_too
+ask how_long <can> <all> <need> (together) (to @do <thing>) => role kinds K; role one A; role other B; role work T; test count(r) >= 2; new r[drain]; 1 / sum(r)
+ask how_long <can> <all> together <need> (to @do <thing>) => role kinds K; role one A; role other B; role work T; test count(r) >= 2; new r[drain]; 1 / sum(r)
+ask how_long <can> <all> <need> to @do <thing> together => role kinds K; role one A; role other B; role work T; test count(r) >= 2; new r[drain]; 1 / sum(r)
+ask how_long <can> it take (them|both) (together) (to @do <thing>) (together) => role work T; test count(r) >= 2; new r[drain]; 1 / sum(r)
+ask how_long together => test count(r) >= 2; new r[drain]; 1 / sum(r)
+ask how_long (<can> it take) (to fill) ({T:thing}) (it) with the plug|drain out|open => role work T; known r[drain]; test sum(r) > 0; 1 / sum(r)
+ask how_long <can> it take to fill <thing> [ if|when both are|run open / if|when both run / with both open ] => role work T; known r[drain]; test sum(r) > 0; 1 / sum(r)
+ask how_long (does it take|is it) until <thing> is full => role work T; known r[drain]; marked open; test sum(r) > 0; 1 / sum(r)
+ask when is <thing> full => role work T; known r[drain]; marked open; test sum(r) > 0; 1 / sum(r)
+ask how_long do they need (together|both) => test count(r) >= 2; new r[drain]; 1 / sum(r)
+read A worker paints a room in 6 hours, his friend in 3. How long together? => 2 hours
+read A pool is filled by a pump in 6 hours and by another in 3 hours. How long do both together need? => 2 hours
+read A tank holds 240 litres. One pipe fills it in 6 hours, another in 3 hours. How long do both need together? => 2 hours
+read A bath fills in 12 minutes and empties in 18 minutes. How long to fill with the plug out? => 36 minutes
+twin A bath fills in 12 minutes and empties in 20 minutes. How long to fill with the plug out? => 30 minutes
+read Two pumps empty a pool in 6 and 12 hours. How long do they need together? => 4 hours
+twin Two pumps empty a pool in 6 and 3 hours. How long do they need together? => 2 hours
+read A tap fills a bath in 12 minutes, the drain empties it in 20. Both are open. How long until it is full? => 30 minutes
+twin A tap fills a bath in 12 minutes, the drain empties it in 15. Both are open. How long until it is full? => 1 hour
+refuse A bath fills in 18 minutes and empties in 12 minutes. How long to fill with the plug out? => it never fills
+refuse One pipe fills a tank in 6 hours. How long do both need together? => the other is missing
+refuse A tap fills a bath in 12 minutes, the drain empties it in 20. How long until it is full? => with the drain open or not

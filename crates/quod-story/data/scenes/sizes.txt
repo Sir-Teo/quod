@@ -1,0 +1,108 @@
+scene shadows, models and maps
+about shadow shadows : scale map model
+name h = the height of *
+name s = the shadow of *
+name k = how many times as large it really is
+set cast = casts|has|throws
+set high = tall|high|long
+set who = {A:thing}
+say {A:thing} {x:len} high|tall @cast a {y:len} (long) shadow => h[A] = x; s[A] = y
+say a|the {x:len} (high|tall) {A:thing} @cast a (shadow of) {y:len} (long) (shadow) => h[A] = x; s[A] = y
+say {A:thing} of {x:len} @cast a {y:len} (long) shadow => h[A] = x; s[A] = y
+say {A:thing} of {x:len} @cast a shadow of {y:len} => h[A] = x; s[A] = y
+say {A:thing} @cast a {y:len} (long) shadow => s[A] = y
+say {A:thing} @cast a shadow of {y:len} => s[A] = y
+say the shadow of {A:thing} is {y:len} (long) => s[A] = y
+say {A:thing} is {x:len} (@high) and (casts|has) (his|her|its|a) shadow (is|of) {y:len} (long) => h[A] = x; s[A] = y
+say {A:thing} is {x:len} (@high) and (casts|has) a {y:len} (long) shadow => h[A] = x; s[A] = y
+say {A:thing} @cast a shadow of {y:len} (,) while|and|when|, a|the {B:kind} of {x:len} @cast one (of) {z:len} => differ A B; s[A] = y; h[B] = x; s[B] = z
+say {A:thing} @cast a {y:len} (long) shadow (,) while|and|when|, a|the {x:len} (high|tall|long) {B:kind} @cast one (of) {z:len} => differ A B; s[A] = y; h[B] = x; s[B] = z
+ask how_high|how_tall|how_long is it|{A:thing} => test count(h) = 1; test count(s) = 2; assume Both stand upright in the same sunlight.; s[A] * only(h) / (sum(s) - s[A])
+read A flagpole casts an 8 m shadow. A 1.5 m boy casts a 2 m shadow. How tall is the flagpole? => 6 metres
+twin A flagpole casts a 12 m shadow. A 1.5 m boy casts a 2 m shadow. How tall is the flagpole? => 9 metres
+read A man is 1.80 m and his shadow 2.4 m. A tower has a shadow of 40 m. How high is it? => 30 metres
+read A tree casts a shadow of 12 m while a stick of 1.5 m casts one of 2 m. How tall is the tree? => 9 metres
+twin A tree casts a shadow of 16 m while a stick of 1.5 m casts one of 2 m. How tall is the tree? => 12 metres
+refuse A flagpole casts an 8 m shadow. How tall is the flagpole? => nothing to compare it with
+
+scene a map or a model
+about : scale map model
+name k = how many times as large it really is
+name a = on the map or the model
+name b = in truth
+set map = map|plan|drawing|model
+set real = ( ( in|really (reality|truth|nature) ) / real|actual|true )
+set scale = [ at|in|on|with a scale of|1 / at|in ]
+say {_:thing} (is|has) (at|in|with|to) (a|the) (scale) (of|is) 1 : {x:n} => new k; k = x
+say the scale (of {_:thing}) is 1 : {x:n} => new k; k = x
+say {A:thing} (is) (at|in|on) (a scale of) 1 : {x:n} is {y:len} long => role it A; new k; k = x; a = y; mark long
+say {A:thing} (is) (at|in|on) (a scale of) 1 : {x:n} is {y:len} high|tall => role it A; new k; k = x; a = y; mark high
+say {A:thing} (is) (at|in|on) (a scale of) 1 : {x:n} is {y:len} wide => role it A; new k; k = x; a = y; mark wide
+say on a|the (road|city|hiking) map (at|in|with|of) (a scale of) 1 : {x:n} {_:thing} (are|is|measure|measures|have) {y:len} (long|apart) => new k; k = x; a = y
+say on a|the (road|city|hiking) map (at|in|with|of) (a scale of) 1 : {x:n} the way|distance|road is {y:len} (long) => new k; k = x; a = y
+say on a|the @map {y:len} are|is {z:len} (in reality) => new k; k = z / y
+say {y:len} on a|the @map are|is|means|mean|stands_for|stand_for {z:len} (in reality) => new k; k = z / y
+say {_:thing} are|is {y:len} (long|apart) (on|in the|a @map) => new a; a = y
+say {_:thing} are|is {y:len} (long|apart) on the @map => new a; a = y
+say {_:thing} are|is {y:len} (long|apart) in reality => new b; b = y
+say {_:thing} are|is {y:len} apart|away (on the (road|ground)) => new b; b = y
+say on a|the (road) map they|it are|is {y:len} (long) (apart) => new a; a = y
+ask how_long is|are (the) (real|actual) ( it / {_:thing} ) (apart|away) (really|in_reality|in_truth) => marked long; a * k
+ask how_high|how_tall is|are (the) (real|actual) ( it / {_:thing} ) (apart|away) (really|in_reality|in_truth) => marked high; a * k
+ask how_wide is|are (the) (real|actual) ( it / {_:thing} ) (apart|away) (really|in_reality|in_truth) => marked wide; a * k
+ask how_far is|are (the) (real|actual) ( it / {_:thing} ) (apart|away) (really|in_reality|in_truth) => a * k
+ask how_far apart are they|{_:thing} (really|in_reality) => a * k
+ask how_far is|are ( it / {_:thing} / that ) (apart) in_reality|really => a * k
+ask how_long|how_far is ( it / {_:thing} ) on the @map => b / k
+ask how_long|how_far|what is {z:len} (in reality) on the @map => z / k
+read A model car at 1:18 is 25 cm long. How long is the car? => 450 cm
+twin A model car at 1:20 is 25 cm long. How long is the car? => 500 cm
+refuse A model car at 1:18 is 25 cm long. How wide is the car? => long is not wide
+
+scene two ways at a corner
+about north south east west
+name a = the way to the north or south
+name b = the way to the east or west
+set go = ~walk|go|drive|ride|sail|fly|cycle|run|hike
+say {A:thing} <go> {x:len} (to the) north|south (,) (and) (then) {y:len} (to the) east|west => role who A; a = x; b = y
+say {A:thing} <go> {x:len} (to the) east|west (,) (and) (then) {y:len} (to the) north|south => role who A; a = x; b = y
+ask how_far is|are {A:thing} (away) from the start|home|starting_point|beginning (now) (in a straight line) => role who A; root(a * a + b * b)
+ask how_far away is|are {A:thing} (now) (in a straight line) => role who A; root(a * a + b * b)
+ask how_far is|are {A:thing} (now) (away) from where he|she|they|it started => role who A; root(a * a + b * b)
+read A man walks 3 km north and 4 km east. How far is he from the start? => 5 km
+twin A man walks 6 km north and 8 km east. How far is he from the start? => 10 km
+read A man walks 3 km north and 4 km south. How far is he from the start? => 1 kilometre
+
+scene how they compare
+about taller shorter heavier lighter older younger warmer colder less more larger smaller higher longer fewer
+name h = the size of * : len
+set more = taller|heavier|warmer|higher|longer|larger|bigger|deeper|wider|thicker|more
+set less = shorter|lighter|colder|lower|smaller|less|thinner|cooler|fewer
+set high = tall|high|long|deep|wide
+say {A:thing} is|measures {x:len} (@high) => new h[A]; h[A] = x
+say {A:thing} is {x:len} @more than {B:thing} => differ A B; h[A] = h[B] + x
+say {A:thing} is {x:len} @less than {B:thing} => differ A B; h[A] = h[B] - x
+say {A:thing} is {x:len} @more than {B:thing} (,) who is {y:len} (@high) => differ A B; h[B] = y; h[A] = h[B] + x
+say {A:thing} is {x:len} @less than {B:thing} (,) who is {y:len} (@high) => differ A B; h[B] = y; h[A] = h[B] - x
+ask how @high is {A:thing} => test count(h) > 1; h[A]
+ask how_tall|how_high|how_long|how_deep|how_wide is {A:thing} => test count(h) > 1; h[A]
+ask how much @more is {A:thing} than {B:thing} => differ A B; test h[A] > h[B]; h[A] - h[B]
+ask how much @less is {A:thing} than {B:thing} => differ A B; test h[A] < h[B]; h[B] - h[A]
+ask how_much taller|higher|longer is {A:thing} than {B:thing} => differ A B; test h[A] > h[B]; h[A] - h[B]
+ask how_much shorter|lower is {A:thing} than {B:thing} => differ A B; test h[A] < h[B]; h[B] - h[A]
+read Rob is 3 cm shorter than Sam. Sam is 8 cm taller than Tim, who is 160 cm tall. How tall is Rob? => 165 cm
+twin Rob is 3 cm taller than Sam. Sam is 8 cm taller than Tim, who is 160 cm tall. How tall is Rob? => 171 cm
+refuse Rob is 3 cm shorter than Sam. Sam is 8 cm taller than Tim. How tall is Rob? => no height
+
+scene today and yesterday
+about today yesterday
+name h = how much it was * : n
+say today it|there is|are {x:amt} (,) that|which is {y:amt} less|colder|fewer than yesterday => h[today] = x; h[yesterday] = x + y
+say today it|there is|are {x:amt} (,) that|which is {y:amt} more|warmer than yesterday => h[today] = x; h[yesterday] = x - y
+say yesterday it|there was|were {x:amt} => h[yesterday] = x
+say today it is {y:amt} warmer|more => known h[yesterday]; h[today] = h[yesterday] + y
+say today it is {y:amt} colder|less|cooler => known h[yesterday]; h[today] = h[yesterday] - y
+ask how warm|cold|much|many was|were it|there yesterday => h[yesterday]
+ask how_warm|how_cold|how_much|how_many|what was|were (it|there|the_temperature) yesterday => h[yesterday]
+ask how_warm|how_cold|how_much|how_many|what is|are (it|there|the_temperature) today => h[today]
+read Today it is 24 degrees, that is 6 less than yesterday. How warm was it yesterday? => 30 degrees

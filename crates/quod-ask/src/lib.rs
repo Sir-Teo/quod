@@ -18,6 +18,7 @@ mod abroad;
 mod adapt;
 mod aloud;
 mod argue;
+mod asks;
 mod brain;
 mod calc;
 mod cards;
@@ -80,7 +81,7 @@ pub use told::told;
 pub use plainly::{others, turned};
 pub use teller::{By, Said};
 pub use suggest::{close, otherwise, EXAMPLES};
-pub use words::{doubtful, fits, known, nearest, respell};
+pub use words::{doubtful, fits, known, nearest, respell, sure};
 
 use cards::Task;
 use std::collections::VecDeque;

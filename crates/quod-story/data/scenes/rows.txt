@@ -1,0 +1,226 @@
+scene posts, trees and cuts
+about posts trees post tree lamps poles pole rungs cuts cut sawn pieces parts flags stakes lanterns bushes row fence saw
+name n = how many there are
+name g = the way from one to the next : len
+name l = the whole length
+name m = the number of pieces
+name t = the time for one cut
+loose l
+whole n m
+set stand = stand|stands|are|grow|grows|is|are_planted|are_placed|are_put|are_set
+set road = [ along|beside|on|at a|the {l0:len} (long) {_:thing} / along|beside|on|at a|the {_:thing} of {l0:len} / in a row of {l0:len} / in a line of {l0:len} / in a row|line {l0:len} long ]
+set ends = [ one at each end / with one at each end / one at both ends / including both ends / ends too / including the ends / also at the ends / from end to end ]
+set both = [ on both sides (of {_:thing}) / on each side (of {_:thing}) ]
+say there are {a:n} {K:kind} <road> (,) (and) <ends> => role post K; new n; n = a; l = l0; l = (n - 1) * g
+say {a:n} {K:kind} @stand <road> (,) (and) <ends> => role post K; new n; n = a; l = l0; l = (a - 1) * g
+say {a:n} {K:kind} @stand in a row|line (,) {x:len} apart => role post K; new n; n = a; g = x; l = (a - 1) * x
+say {_:thing} has {a:n} {K:kind} (,) (each) {x:len} apart => role post K; new n; n = a; g = x; l = (a - 1) * x
+say {_:thing} of {x:len} gets a|one {K:thing} every {y:len} (,) (and) <ends> => role post K; new g; g = y; l = x; n = x / y + 1
+say {_:thing} of {x:len} gets a|one {K:thing} every {y:len} <both> (,) (and) <ends> => role post K; new g; g = y; l = x; n = 2 * (x / y + 1); assume On each side there is one at both ends.
+say a|one {K:thing} [stands|is / is|are planted|put|placed|set] every {y:len} <road> => role post K; new g; g = y; l = l0; n = l0 / y + 1; assume There is one at both ends.
+say a|one {K:thing} [stands|is / is|are planted|put|placed|set] every {y:len} <both> of a|the {_:thing} of {x:len} => role post K; new g; g = y; l = x; n = 2 * (x / y + 1); assume On each side there is one at both ends.
+say a|one {K:thing} [stands|is / is|are planted|put|placed|set] every {y:len} <both> of a|the {x:len} (long) {_:thing} => role post K; new g; g = y; l = x; n = 2 * (x / y + 1); assume On each side there is one at both ends.
+say {A:thing} [of {x:len} / {x:len} long] is|are cut|sawn|sawed|divided into {k:n} (equal|equally_long) pieces|parts => role rope A; new m; l = x; m = k
+say {A:thing} is|are cut|sawn|sawed|divided into {k:n} (equal|equally_long) pieces|parts => role rope A; new m; m = k
+say each|every|one cut|saw_cut (takes|needs) {x:time} => t = x
+say {_:thing} has {a:n} {K:kind} => role post K; new n; n = a
+say (the) {K:kind} are|stand {x:len} apart (from each other) => role post K; known n; new g; g = x; l = (n - 1) * x
+say {_:thing} is {x:len} long and|, (it) has|gets|needs a|one {K:thing} every {y:len} (,) (and) (also) at both ends => role post K; new g; g = y; l = x; n = x / y + 1
+say {_:thing} is {x:len} long and|, (it) has|gets|needs a|one {K:thing} every {y:len} (,) (and) <ends> => role post K; new g; g = y; l = x; n = x / y + 1
+say {_:thing} of {x:len} has|gets|needs a|one {K:thing} every {y:len} (,) (and) (also) at both ends => role post K; new g; g = y; l = x; n = x / y + 1
+say {A:thing} (of {x:len}) is|are cut|sawn|divided into pieces|parts of {y:len} (each) => role rope A; new m; l = x; m = x / y
+say {A:thing} (of {x:len}) is|are cut|sawn|divided into {y:len} (long) pieces|parts => role rope A; new m; l = x; m = x / y
+say along|beside|on a|the {x:len} (long) {_:thing} there is|stands a|one {K:thing} every {y:len} (,) (and) (also) at both ends => role post K; new g; g = y; l = x; n = x / y + 1
+say along|beside|on a|the {x:len} (long) {_:thing} there is|stands a|one {K:thing} every {y:len} (,) (and) <ends> => role post K; new g; g = y; l = x; n = x / y + 1
+say along|beside|on a|the {_:thing} of {x:len} there is|stands a|one {K:thing} every {y:len} (,) (and) <ends> => role post K; new g; g = y; l = x; n = x / y + 1
+ask how_far apart are they|{K:kind} => role post K; g
+ask how_far is (it from) one {K:thing} from|to the next => role post K; g
+ask how_long is the row|line|fence|ladder|road => l
+ask how_far is|are the first (one|{K:thing}) from the last (one|{K:thing}) => role post K; l
+ask how_far is|is_it from the first to the last (one|{K:thing}) => role post K; l
+ask how_many {K:kind} (are|do|does) (there|needed|planted|you|they|it|stand|one) (need|get|have) => role post K; n as K
+ask how_many cuts (are|do|does) (there|needed|necessary|you|they|he|she|one) (need|make) => m - 1 as cut
+ask how_long does it|this|that|he|she take|need (in all|to cut|saw it) => (m - 1) * t
+read There are 10 trees along a 90 m road, one at each end. How far apart are they? => 10 metres
+twin There are 11 trees along a 90 m road, one at each end. How far apart are they? => 9 metres
+read Ten posts stand in a row, 3 m apart. How long is the row? => 27 metres
+read A fence has 11 posts. The posts are 3 m apart. How long is the fence? => 30 metres
+read A ladder has 12 rungs 30 cm apart. How far is the first from the last? => 330 cm
+read A road of 100 m gets a tree every 10 m on both sides, ends too. How many trees? => 22
+twin A road of 100 m gets a tree every 10 m, ends too. How many trees? => 11
+read A rope of 20 m is cut into 5 equal pieces. How many cuts are needed? => 4
+read A log is sawn into 5 pieces. Each cut takes 3 minutes. How long does it take? => 12 minutes
+twin A log is sawn into 6 pieces. Each cut takes 3 minutes. How long does it take? => 15 minutes
+read A fence is 60 m long and has a post every 4 m, also at both ends. How many posts are there? => 16 posts
+twin A hedge is 60 m long and has a lamp every 5 m, one at each end. How many lamps are there? => 13 lamps
+read A rope of 24 m is cut into pieces of 3 m. How many cuts are needed? => 7
+read Along a 100 m road there is a tree every 10 m, also at both ends. How many trees are there? => 11 trees
+twin Along a 120 m road there is a tree every 10 m, also at both ends. How many trees are there? => 13 trees
+refuse There are 10 trees along a 90 m road. How far apart are they? => at the ends or not
+refuse A road of 95 m gets a tree every 10 m, ends too. How many trees? => it does not come out even
+refuse A fence is 60 m long and has a post every 4 m. How many posts are there? => at the ends or not
+refuse Along a 100 m road there is a tree every 10 m. How many trees are there? => whether there is one at both ends
+
+scene pieces and what is left over
+about pieces cut cuts parcels wrap
+name l = the whole length
+name g = the length of one piece
+set cut = [ is|are cut|sawn|divided / ~cut|saw ]
+say {A:thing} [of {x:len} / {x:len} long] is|are cut|sawn|divided into pieces of {y:len} (each) => role rope A; l = x; g = y
+say {A:thing} [of {x:len} / {x:len} long] is|are cut|sawn|divided into {y:len} (long) pieces => role rope A; l = x; g = y
+say a|the {x:len} (long) {A:thing} is|are cut|sawn|divided into {y:len} (long) pieces => role rope A; l = x; g = y
+say a|the {x:len} (long) {A:thing} is|are cut|sawn|divided into pieces of {y:len} (each) => role rope A; l = x; g = y
+say {_:thing} ~cut|saw a|the {x:len} (long) {A:thing} into pieces of {y:len} (each) => role rope A; l = x; g = y
+say {_:thing} ~cut|saw a|the {x:len} (long) {A:thing} into {y:len} (long) pieces => role rope A; l = x; g = y
+ask how_much|what_length (of {A:thing}) is left (over) => role rope A; test l > g; l - g * down(l / g)
+ask how_long is the piece|rest|remainder [left (over) / that is left (over)] => test l > g; l - g * down(l / g)
+ask how_long is the rest|remainder => test l > g; l - g * down(l / g)
+ask how_many (whole) pieces are|can there|you|he|she (get|cut|be|have) => test l > g; down(l / g) as piece
+ask how_many (whole|full) pieces are|can (there|you|he|she) (get|cut|be|have) and how_much|what (is|remains) left|over|remains (over) => test l > g; down(l / g), l - g * down(l / g)
+ask how_many (whole|full) pieces are|can (there|you|he|she) (get|cut|be|have) and how_long is the rest|remainder => test l > g; down(l / g), l - g * down(l / g)
+read A rope of 30 m is cut into pieces of 4 m. How long is the piece left over? => 2 metres
+twin A rope of 31 m is cut into pieces of 4 m. How long is the piece left over? => 3 metres
+read A 3 m plank is cut into 40 cm pieces. How much is left over? => 20 cm
+read A rope of 18 m is cut into pieces of 2.5 m. How many whole pieces are there and how much is left? => 7 and 0.5 metres
+twin A rope 10 m long is cut into pieces of 80 cm. How many pieces are there and how much is left over? => 12 and 40 cm
+refuse A rope is cut into pieces of 4 m. How long is the piece left over? => how long the rope was
+
+scene two pieces
+about pieces parts
+name a = the longer piece : len
+name b = the shorter piece : len
+name l = the whole
+set into = into two|2 (pieces|parts)
+set of = [ {A:thing} [of {x:len} / {x:len} long] is|are cut|sawn|divided|broken / {A:thing} [of {x:len} / {x:len} long] breaks / a|the {x:len} (long) {A:thing} is|are cut|sawn|divided|broken ]
+name c1 = one piece
+name c2 = the other piece
+say <of> into two|2 pieces|parts , one {y:len} longer than the other => role rope A; l = x; a = b + y; a + b = l
+say <of> into two|2 pieces|parts , one {y:len} shorter than the other => role rope A; l = x; a = b + y; a + b = l
+say <of> into two|2 pieces|parts , one {k:times} as long as the other => role rope A; test k > 1; l = x; a = k * b; a + b = l
+say <of> into two|2 pieces|parts => role rope A; l = x; a + b = l
+say one (piece|part) is {y:len} longer than the other => a = b + y
+say one (piece|part) is {y:len} shorter than the other => a = b + y
+say one (piece|part) is {k:times} as long as the other => test k > 1; a = k * b
+say one (piece|part) is {x:len} (long) (,) (and) the other (piece|one|part) (is) {y:len} longer => c1 = x; c2 = x + y
+say one (piece|part) is {x:len} (long) (,) (and) the other (piece|one|part) (is) {y:len} shorter => c1 = x; c2 = x - y
+say one (piece|part) is {x:len} (long) => c1 = x
+say {A:thing} is|are cut|sawn|divided|broken into two|2 pieces|parts => role rope A; mark two_too
+ask how_long is the longer|long|bigger|larger (piece|part|one) => a
+ask how_long is the shorter|short|smaller (piece|part|one) => b
+ask how_long are the (two) pieces|parts => a, b
+ask how_long was|is {A:thing} (at_first|before) => role rope A; new l; c1 + c2
+ask how_long is the other|second (one|piece|part) => new c2; l - c1
+read A rope of 20 m is cut into two pieces, one 4 m longer than the other. How long is the shorter piece? => 8 metres
+twin A rope of 20 m is cut into two pieces, one 4 m longer than the other. How long is the longer piece? => 12 metres
+read A rope 24 m long is cut into two pieces, one twice as long as the other. How long is the longer piece? => 16 metres
+read A rope is cut into two pieces. One is 7 m, the other is 5 m longer. How long was the rope? => 19 metres
+read A stick of 90 cm breaks into 2 pieces. One is 35 cm long. How long is the other? => 55 cm
+refuse A rope of 20 m is cut into two pieces. How long is the shorter piece? => how they differ
+
+scene the border of a rectangle
+about by around round
+name a = the length
+name b = the width
+name w = how wide the border is
+set path = path|frame|border|hedge|strip|edge|margin|walk|way|mat
+set round = goes|runs|is|leads|lies|gets|has
+set lane = ~run|go|lead|lie
+say {A:thing} (is) {x:len} (long) by|times {y:len} (wide) => role inner A; a = x; b = y
+say {A:thing} (is) {x:len} long and {y:len} wide => role inner A; a = x; b = y
+say {A:thing} of {x:len} by {y:len} => role inner A; a = x; b = y
+say {A:thing} (of) {x:len} by {y:len} gets|has a (wooden) @path {z:len} wide => role inner A; a = x; b = y; w = z; mark out
+say {A:thing} (of) {x:len} by {y:len} gets|has a (wooden) @path of {z:len} => role inner A; a = x; b = y; w = z; mark out
+say a|the @path {z:len} wide @round (all) around|round it|{A:thing} outside|on_the_outside => role inner A; w = z; mark out
+say outside a|the @path {z:len} wide @round (all) around|round it|{A:thing} => role inner A; w = z; mark out
+say a|the @path {z:len} wide @round (all) around|round it|{A:thing} inside|on_the_inside => role inner A; w = z; mark in
+say a|the @path {z:len} wide @round|run|runs (all) around|round a|the {A:thing} of {x:len} by {y:len} => role inner A; a = x; b = y; w = z; mark out
+ask how (big|large) is the @path => marked out; (a + 2 * w) * (b + 2 * w) - a * b
+ask what is the area of the @path => marked out; (a + 2 * w) * (b + 2 * w) - a * b
+ask how (big|large) is the @path => marked in; test a > 2 * w; test b > 2 * w; a * b - (a - 2 * w) * (b - 2 * w)
+ask what is the area of the @path => marked in; test a > 2 * w; test b > 2 * w; a * b - (a - 2 * w) * (b - 2 * w)
+read A garden is 12 m by 8 m. A path 1 m wide goes round it inside. How big is the path? => 36 m²
+twin A garden is 12 m by 8 m. A path 1 m wide goes round it outside. How big is the path? => 44 m²
+read A picture 20 by 30 cm gets a frame 2 cm wide. What is the area of the frame? => 216 cm²
+read A path 1 m wide runs around a lawn of 10 m by 6 m. What is the area of the path? => 36 m²
+twin A path 2 m wide runs around a lawn of 10 m by 6 m. What is the area of the path? => 80 m²
+refuse A garden is 12 m by 8 m. A path 1 m wide goes round it. How big is the path? => inside or outside
+
+scene the size of a rectangle or a box
+about by long longer wide wider square area cube cubes edges carpet
+name a = the length
+name b = the width
+name c = the depth
+name s = the area
+name e = the edge
+name f = how many times as long as wide it is
+name g = how much longer than wide it is
+name cost = what it costs
+say {A:thing} [is|of / is|has] ( {x:len} long / {x:len} ) [by|and / ,] {y:len} (wide) => role form A; a = x; b = y; s = x * y
+say {A:thing} {x:len} by {y:len} => role form A; a = x; b = y; s = x * y
+say {A:thing} is {x:len} long and {k:times} as wide => role form A; test k < 1; a = x; b = k * x; s = a * b
+say {A:thing} is {x:len} long and {y:len} [shorter in width / narrower / less wide] => role form A; a = x; b = x - y; s = a * b
+say {A:thing} is {x:len} wide and {y:len} longer => role form A; b = x; a = x + y; s = a * b
+say {A:thing} is {x:len} wide and {k:times} as long => role form A; test k > 1; b = x; a = k * x; s = a * b
+say {A:thing} (of {x:len} by {y:len}) costs {m:money} => role form A; s = x * y; cost = m
+say {A:thing} is doubled in both sides|directions => role form A; a := 2 * a; b := 2 * b; s := 4 * s
+say {A:thing} {x:n} by {y:n} is doubled in both sides|directions => role form A; a = 2 * x; b = 2 * y; s = a * b
+say a square (has|with) the same area as a rectangle of {x:len} by {y:len} => new e; s = x * y; e = root(s)
+say a square (room|garden|field|tile|plate|table) has an area of {q:area} => new e; s = q; e = root(s)
+say {W:thing} is|stands {z:len} deep|high in {A:thing} (of) {x:len} by {y:len} => role form A; role stuff W; c = z; a = x; b = y; vol = x * y * z
+say {A:thing} has edges of {x:len} (each) => role cube A; e = x
+say the edge of {A:thing} is {x:len} (long) => role cube A; e = x
+say a square {_:kind} has an area of {q:area} => new e; s = q; e = root(s)
+say {A:thing} (is) {x:len} long|wide and {y:len} wide|high (and rectangular) => role form A; new a; a = x; b = y; s = x * y
+say {A:thing} is {y:len} longer than (it is) wide and has an area of {q:area} => role form A; new a; b = (root(y * y + 4 * q) - y) / 2; a = b + y; s = q
+say {A:thing} is {k:times} as long as (it is) wide and has an area of {q:area} => role form A; new a; test k > 1; b = root(q / k); a = k * b; s = q
+say {A:thing} is {k:times} as long as (it is) wide => role form A; new a; test k > 1; mark longer; f = k
+say {A:thing} is {y:len} longer than (it is) wide => role form A; new a; mark more; g = y
+say (its|the) area is {q:area} => marked more; b = (root(g * g + 4 * q) - g) / 2; a = b + g; s = q
+say (its|the) area is {q:area} => marked longer; b = root(q / f); a = f * b; s = q
+say {A:thing} has an area of {q:area} and is {x:len} long => role form A; new a; a = x; s = q; b = q / x
+say {A:thing} has an area of {q:area} and is {x:len} wide => role form A; new a; b = x; s = q; a = q / x
+say a|the square (has|with) a perimeter of {x:len} => new e; e = x / 4; s = x * x / 16
+say the|a side|edge of|in a|the square is {x:len} (long) => new e; e = x; s = x * x
+say a|the square has|with (a) side|sides|side_length|edge of {x:len} => new e; e = x; s = x * x
+say {A:thing} of {x:len} by {y:len} costs {m:money} per square_metre|m2|m² => role form A; s = x * y; cost = m * in(s, square_metre)
+say {A:thing} (is|measures) {x:len} by {y:len} and costs {m:money} per square_metre|m2|m² => role form A; s = x * y; cost = m * in(s, square_metre)
+ask what is its|the area ( of {A:thing} ) => role form A; new cost; s
+ask how (big|large) is it|{A:thing} => role form A; new cost; new vol; s
+ask what is the price per square_metre|m2|m² => cost / in(s, square_metre)
+ask how_long is its|the wall|side|edge (of {_:thing}) => e
+ask what is|are its|the side|edge|sides => e
+ask how_much wire is needed for all edges => 12 * e
+ask how_long are all edges together => 12 * e
+ask how_many litres is that|it => vol * 1000 * litre / (metre * metre * metre)
+ask how_long is a|the fence|edge|border|rope|ribbon|hedge (all) around|round ( it / {A:thing} ) => role form A; known a; 2 * (a + b)
+ask how_long is one|a|each side (of {_:thing}) => e
+ask how wide is (it|{A:thing}) => role form A; b
+ask how long is (it|{A:thing}) => role form A; a
+ask what are the|its sides => role form A; b, a
+ask how_long are the|its sides => role form A; b, a
+ask what is its|the area => known e; s
+ask what is its|the perimeter ( of {A:thing} ) => role form A; known a; 2 * (a + b)
+ask how_big|how_large is its|the area => known e; s
+ask how_much|what does it|{A:thing} cost => role form A; cost
+read A garden is 10 m long and half as wide. What is its area? => 50 m²
+twin A garden is 10 m long and 4 m narrower. What is its area? => 60 m²
+read A square has the same area as a rectangle of 4 by 9 cm. What is its side? => 6 cm
+read A square room has an area of 36 m². How long is its wall? => 6 metres
+read A rectangular garden is 18 m long and 12 m wide. How long is the fence around it? => 60 metres
+read A square field has an area of 225 square metres. How long is one side? => 15 metres
+read A cube has edges of 4 cm. How much wire is needed for all edges? => 48 cm
+read A rectangle 4 by 6 is doubled in both sides. What is its area? => 96
+read A garden is 5 m longer than wide and has an area of 84 m^2. How long is the fence around it? => 38 metres
+twin A garden is 2 m longer than wide and has an area of 80 m^2. How long is the fence around it? => 36 metres
+read A field is twice as long as it is wide. Its area is 200 m^2. How wide is the field? => 10 metres
+read A room has an area of 24 m^2 and is 6 m long. How wide is it? => 4 metres
+read A rectangle is 3 cm longer than wide and has an area of 70 cm². What are the sides? => 7 cm and 10 cm
+read A square has a perimeter of 36 cm. What is its area? => 81 cm²
+twin A square has a perimeter of 20 cm. What is its area? => 25 cm²
+read A garden is 20 m by 15 m. How long is a fence around the garden? => 70 metres
+read The side of a square is 7 cm. How big is its area? => 49 cm²
+twin The side of a square is 8 cm. How big is its area? => 64 cm²
+read A carpet of 3 m by 4 m costs 25 euros per square metre. How much does it cost? => 300 euros
+twin A carpet of 3 m by 5 m costs 25 euros per square metre. How much does it cost? => 375 euros
+refuse A square room has an area of 30 m². How long is its wall? => no plain number
+refuse A garden is 5 m longer than wide. How long is the fence around it? => how wide it is

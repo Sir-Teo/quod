@@ -1,0 +1,67 @@
+# What a car needs for a way. The unit of the answer is the one that was asked for.
+frame Fuel for a distance
+key mpg km/l l/100km mpg-us mpg-uk fuel petrol gas gasoline diesel litres liters gallons litre liter gallon consumption
+q distance in:km distance
+q use in:l/100km fuel used per distance
+q fuel in:l fuel
+q litre money price of a litre
+q gallon money price of a gallon
+q cost money cost of the fuel
+rule fuel = distance*use/100
+rule use = fuel/distance*100
+rule distance = fuel/use*100
+rule cost = fuel*litre
+rule cost = fuel*125000000/473176473*gallon
+rule fuel = cost/litre
+rule fuel = cost/gallon*473176473/125000000
+in gallons fuel mpg
+in uk gallons fuel mpg-uk
+in uk gallons fuel uk-mpg
+in miles distance mpg
+in miles distance mpg-uk
+check distance > 0 | The distance has to be more than 0
+check use > 0 | The fuel used has to be more than 0
+tell [for|to drive|to go|to travel|driving|drive|going|on|over|drives|drove|goes|travels|went|needs for] [a|an|the] {distance} [trip|drive|journey|ride|way|road trip]
+tell [i|we|you|it|my car|a car|the car|car|that|which] [drive|drives|drove] {distance} (with|on|using|from) {fuel} [of] [fuel|petrol|gas|gasoline|diesel]
+tell {fuel} [of] [fuel|petrol|gas|gasoline|diesel] (lasts|last|lasted|is enough for|are enough for|was enough for|were enough for|for|takes me|takes us|take me|gets me) [for] {distance}
+tell (used|uses|using|burned|burns|needs|needed|with|on|from|and) {fuel} [of] [fuel|petrol|gas|gasoline|diesel]
+tell [at|with|using|uses|needs|if] [my car|the car|a car|it|that|which] [that|which] [gets|uses|needs|does|has|makes] [an|a] [economy|consumption|fuel consumption|fuel economy|mileage] [of] {use}
+tell [at|with|if|when] [the] [fuel|petrol|gas|gasoline|diesel|it] [is|costs|cost|at|for] {litre} (a|per|for a|each) (litre|liter|l)
+tell [at|with|if|when] [the] [fuel|petrol|gas|gasoline|diesel|litre|liter] [price] [is|costs|cost|at|for|of] {litre}
+tell [at|with|if|when] [fuel|petrol|gas|gasoline|diesel|it] [is|costs|cost|at|for] {gallon} (a|per|for a|each) (gallon|gal)
+ask use: [fuel|petrol|gas] [economy|consumption|use|mileage] [of] {use} (in|to|as|into) [the] {use:unit}
+ask use: {use:unit}
+ask use: how many {use:unit} [is|are] {use}
+ask use: how many {use:unit} (is|are) (that|this|it)
+tell [my car|the car|a car|it] [does|gets|has|makes] {use}
+ask use: [fuel|petrol|gas] (consumption|economy|mileage) [in {use:unit}]
+ask fuel: how (many|much) {fuel:unit} [of] [fuel|petrol|gas|gasoline|diesel] [(do|will|would) (i|we|you) (need|use|burn)|does (it|the car|my car|a car) (need|use|burn|take)|(is|are) needed]
+ask fuel: {fuel:unit} [of] [fuel|petrol|gas|gasoline|diesel] [needed|used]
+ask fuel: how much (fuel|petrol|gas|gasoline|diesel) [(do|will|would) (i|we|you) (need|use|burn)|does (it|the car|my car|a car) (need|use|burn|take)|is needed]
+ask distance: how far (can|could|will|would) (i|we|you|it|the car|my car|a car) (go|drive|get|travel|come) [with|on] {fuel} [of] [fuel|petrol|gas|gasoline|diesel]
+ask distance: how many {distance:unit} (can|could|will|would) (i|we|you|it|the car|my car|a car) (go|drive|get|travel|come) [with|on] {fuel} [of] [fuel|petrol|gas|gasoline|diesel]
+ask cost: [fuel|petrol|gas|total] cost [of|for]
+ask cost: (does|do|will|would) {distance} cost [me]
+ask cost: how much (does|do|will|would) {distance} cost [me]
+ask cost: how much (does it|will it|would it|do i pay) [cost] [to]
+ask cost: how much (does|will|would) [the] (fuel|petrol|gas) cost
+ask cost: how much is the (fuel|petrol|gas)
+ask cost: does (it|the fuel|the petrol|the gas) cost [to]
+= fuel 40 mpg in l per 100 km | 5.88036 litres per 100 km
+= how many litres do I need for 300 miles at 30 mpg | 37.8541 litres
+= how many gallons for 300 miles at 30 mpg | 10 gallons
+= how much gas for 300 miles at 25 mpg | 12 gallons
+= how far can I drive on 12 gallons at 30 mpg | 360 miles
+= gas cost 300 miles 25 mpg $3.50 per gallon | $42.00
+= litres per 100 km if 45 l lasts 750 km | 6 litres per 100 km
+= how many litres for 250 km at 6 l per 100 km | 15 litres
+= how far can I drive with 40 l at 8 l/100km | 500 km
+= how many miles can I drive on 12 gallons at 30 mpg | 360 miles
+= fuel consumption in mpg, 450 km with 30 l | 35.2822 miles per gallon (US)
+= fuel cost for 400 km at 7 l/100km if petrol is 1.80 euros a litre | €50.40
+= what does 120 km cost at 6 l/100km and 1.90 per litre | 13.68
+= my car does 45 mpg. How many litres per 100 km is that? | 5.22699 litres per 100 km
+= 30 mpg uk in l/100km | 9.41603 litres per 100 km
+= 15 km per litre in l/100km | 6.66667 litres per 100 km
+! how many litres in 3 gallons
+! how many litres for 250 km at 6 l per 100 km with a trailer

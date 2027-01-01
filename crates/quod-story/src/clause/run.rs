@@ -23,6 +23,8 @@ impl Reader<'_> {
             if self.b.flag(&n.noun, "cut") && ["on", "for"].contains(&p.prep.as_str()) && !p.np.noun.is_empty() { self.w.named.push(("off".into(), p.np.noun.clone(), String::new())) }
         } }
         if c.objs.iter().chain(&c.subj).any(|n| self.b.flag(&n.noun, "cut")) { for p in c.pps.iter().filter(|p| ["on", "for"].contains(&p.prep.as_str()) && !p.np.noun.is_empty()) { self.w.named.push(("off".into(), p.np.noun.clone(), String::new())) } }
+        // "I got a 5% raise": what it raises is not a part of what was there
+        if c.objs.iter().any(|o| matches!(o.amt, Amt::Part(_)) && ["raise", "rise", "increase", "cut", "reduction"].contains(&o.noun.as_str()) && o.of.is_none()) { return no("what this raises or lowers was not understood") }
         let mut pps = c.pps.clone();
         if !self.w.asking { let v = where_told(c); self.w.places.extend(v) }
         let old = self.w.shift.take();
@@ -81,6 +83,8 @@ impl Reader<'_> {
             self.w.down |= c.modal == "can" || c.modal == "could" || t.full;
         }
         self.w.down |= t.full;
+        // "A shirt costs 30 euros. What did it cost before?"
+        if c.wh != Wh::No && t.earlier && !self.w.lines.iter().any(|l| l.changed || l.lv.len() > 1) && self.w.flows.len() < 2 { return open("what was before that was not said") }
         if t.mean && self.mean_asked(&mut pps, &mut t)? { self.w.quest = (self.subject.clone(), c.verb.clone(), false); return Ok(()) }
         if std::mem::take(&mut self.w.since) && ["have", "be"].contains(&c.verb.as_str()) { t.now = true }
         // "How many nuts do they have in all"

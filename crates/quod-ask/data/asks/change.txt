@@ -1,0 +1,71 @@
+# Something grows or falls by a share of what it was.
+frame A change in percent
+key service tip vat tax grew grow grows grown rose rise rises risen increase increased increases increasing fell fall falls fallen drop dropped drops decrease decreased decreases discount reduction reduced off up down percent change raise cheaper sale inflation shrank shrunk climbed jumped sank lost
+q before number value before
+q after number value after
+q part percent change
+q drop percent decrease
+q by number difference
+rule part = after/before - 1
+rule part = -drop
+rule part = by/before
+rule after = before*(1 + part)
+rule after = before + by
+rule before = after/(1 + part)
+rule before = after - by
+rule before = by/part
+rule by = after - before
+rule drop = -part
+check before > 0 | A change in percent needs a value above 0 to start from
+check part > -1 | Nothing can fall by 100% or more and still be there
+else before after part
+tell [price|rent|cost|number of <thing>|<thing>] [has|have] (grew|grown|grows|rose|risen|rises|increased|increases|went up|gone up|goes up|climbed|jumped|up) [by] {part} [to {after}]
+tell [price|rent|cost|number of <thing>|<thing>] [has|have] (fell|fallen|falls|dropped|drops|decreased|decreases|went down|gone down|goes down|sank|shrank|shrunk|down|reduced) [by] {drop} [to {after}]
+tell [price|rent|cost|number of <thing>|<thing>] [was|were|is|are] (raised|increased) by {part} [to {after}]
+tell [price|rent|cost|number of <thing>|<thing>] [was|were|is|are] (reduced|lowered|cut|decreased|discounted) by {drop} [to {after}]
+tell [price|rent|cost|number of <thing>|<thing>] [has|have] (grew|grown|grows|rose|risen|rises|increased|increases|went up|gone up|goes up|climbed|jumped|fell|fallen|falls|dropped|drops|decreased|decreases|went down|gone down|goes down|sank|shrank|shrunk|changed|changes) from {before} to {after}
+tell [it|and] (is|are|costs|cost) now {after}
+tell now [it] (is|are|costs|cost) {after}
+tell [the|my] (bill|meal|price|total|restaurant bill) [is|was|of|comes to|came to] {before}
+tell (with|plus|and) {part} (service|tip|vat|tax|sales tax) [on top|added|charge]
+tell [and] {part} (service|tip|vat|tax|sales tax) (is|are) added
+ask after: [how much|what] (do|does|must|should|will) (i|we|he|she) [have to] pay [in all|in total|altogether]
+tell from {before} [<thing>] to {after} [<thing>]
+tell after [a|an] {part} (increase|rise|raise|growth|pay rise|price increase) [(it|[the|my|a|an] (price|rent|cost|<thing>)) (is|costs|cost|was|are)] [now] {after}
+tell after [a|an] {drop} (decrease|drop|fall|discount|reduction|price cut|cut) [(it|[the|my|a|an] (price|rent|cost|<thing>)) (is|costs|cost|was|are)] [now] {after}
+tell after [a|an] (increase|rise|raise) of {part} [(it|[the|my|a|an] (price|rent|cost|<thing>)) (is|costs|cost|was|are)] [now] {after}
+tell after [a|an] (decrease|drop|fall|discount|reduction) of {drop} [(it|[the|my|a|an] (price|rent|cost|<thing>)) (is|costs|cost|was|are)] [now] {after}
+tell (it|[the|my|a|an] (price|rent|cost|<thing>)) (is|costs|cost|was|are) [now] {after} [now] after {drop} off
+tell after {drop} off [(it|[the|my|a|an] (price|rent|cost|<thing>)) (is|costs|cost|was|are)] [now] {after}
+tell (it|[the|my|a|an] (price|rent|cost|<thing>)) (is|costs|cost|was|are) [now] {after} [now] after [a|an] {drop} (decrease|drop|fall|discount|reduction|price cut|cut)
+tell (it|[the|my|a|an] (price|rent|cost|<thing>)) (is|costs|cost|was|are) [now] {after} [now] after [a|an] {part} (increase|rise|raise|price increase)
+ask before: (original|old|former|previous|regular|full|starting|initial|first) (price|cost|value|amount|salary|number|rent|population|size|wage|<thing>)
+ask before: (was|were) (it|they|the <thing>|the price|the original|the original price|the old price) [before|originally|at first|before that]
+ask before: (did) (it|they|the <thing>) cost (before|originally|at first|before that)
+ask before: how (much|many) (was|were) (it|they|the <thing>) (before|originally|at first)
+ask after: new (price|value|amount|salary|number|rent|population|size|wage|<thing>)
+ask after: (is|are) (it|they|the <thing>) now
+ask part: (percent|percentage|%) (change|increase|growth|rise|raise)
+ask part: (change|increase|growth|rise|raise) (in percent|percent|percentage|in %|%|as a percentage)
+ask part: [by] how many percent [is (it|that)] [more]
+ask part: by what (percentage|percent)
+ask drop: (percent|percentage|%) (decrease|drop|fall|discount|reduction|off)
+ask drop: (discount|reduction)
+ask drop: (decrease|drop|fall|discount|reduction) (in percent|percent|percentage|in %|%|as a percentage)
+= a shirt costs 40 after 20% off. What was the original price? | 50
+= my electricity bill rose from 80 to 92, by what percent | 15%
+= the number of members fell by 12% to 440 | 500
+= the price was reduced by 15% and is now 68. What was it before? | 80
+= The bill is 84 with 5% service on top. What do I pay? | 88.2
+= The price is 50 plus 20% vat. How much do I pay? | 60
+= population grew 5% to 2100 | 2,000
+= sales rose 20% to 360 | 300
+= after a 25% discount it costs 60 | 80
+= after a 20% increase the rent is 960, what was it before | 800
+= salary went up from 2500 to 2650, how many percent | 6%
+= The price fell by 10% to 45. What was the old price? | 50
+= the town grew from 4000 to 5000, percentage increase | 25%
+= it costs 84 after a 30% discount. What was the original price? | 120
+= from 80 to 60, percent decrease | 25%
+! the temperature rose 5 degrees to 20 degrees
+! sales rose 20% to 360 and then fell 10%
