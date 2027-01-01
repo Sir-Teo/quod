@@ -102,6 +102,8 @@ impl State {
             Expr::Name(n, None) if env.iter().any(|x| x.0 == *n) => match &env.iter().find(|x| x.0 == *n).unwrap().1 {
                 Got::Q(v) => v.clone(),
                 Got::Sum(x) => { let x = x.clone(); self.acts(s, &x.0, &x.1)?; self.eval(s, &x.0.out[0], &x.1)? }
+                // "each further hour": one of this unit
+                Got::Units(u) if u.len() == 1 => Val::of(u[0].size.clone(), u[0].dims.clone()),
                 _ => return Err(Off),
             },
             Expr::Name(n, of) => {
