@@ -154,3 +154,55 @@ ask how_long is it|the_rest|{A:thing} now => role it A; known g; test g <= l; l 
 ask how_long is the rest|remainder|piece_left => known g; test g <= l; l - g
 read A cable is 48 m long. An electrician cuts off 3 pieces of 7 m. How much cable is left? => 27 metres
 twin A roll of wire is 50 m long. Peter cuts off 7 pieces of 4 m. How much wire is left? => 22 metres
+
+scene seats that stay empty
+about seats seat chairs chair places tickets empty free
+name n = how many there are
+name t = how many are taken
+set when = ( on (the) [monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend] / today|yesterday / in the morning|afternoon|evening )
+say {_:thing} has {x:n} rows with|of {y:n} {S:kind} (each) => role seats S; n = x * y
+say {_:thing} has {x:n} {S:kind} => role seats S; n = x
+say <when> {y:n} tickets|people|visitors|guests (were|are|was|is) sold|came|come|there => known n; t = y
+say {y:n} tickets (were|are) sold <when> => known n; t = y
+say {y:n} people|visitors|guests came|come <when> => known n; t = y
+ask how_many {S:kind} stayed|stay|remained|remain|were|are (left) empty|free|unsold => role seats S; known t; test t <= n; n - t as S
+read A cinema has 14 rows with 22 seats each. On Sunday 251 tickets were sold. How many seats stayed empty? => 57 seats
+twin A cinema has 14 rows with 22 seats each. On Sunday 241 tickets were sold. How many seats stayed empty? => 67 seats
+
+scene a bus with people and its stops
+about stop bus train tram people passengers
+name v = how many are in it
+name r = how many more at each stop
+say at each|every stop {x:n} (people|passengers) get|come on|in ({_:thing}) => r = x
+say at each|every stop {x:n} (people|passengers) get|come on|in ({_:thing}) and {y:n} (people|passengers) (get) off|out => r = x - y
+say there were|are {x:n} people|passengers on|in {_:thing} => v = x
+say {_:thing} starts|leaves|sets_off with {x:n} people|passengers => v = x
+ask how_many (people|passengers) are on|in {_:thing} after {n:n} stops => known v; test v + r * n >= 0; v + r * n as whole
+read At each stop 4 people get on a bus. There were 12 people on the bus. How many people are on the bus after 5 stops? => 32
+twin At each stop 4 people get on a bus. There were 15 people on the bus. How many people are on the bus after 5 stops? => 35
+
+scene so much in one box, and some taken out
+about box boxes holds crate crates bag bags packs tin tins
+name k = how many are in one
+name n = how many there are
+say (a|one|each|every) {B:kind} holds|contains|has {x:n} {K:kind} => role box B; role good K; k = x
+say {_:who} has|buys {y:n} {B:kind} => role box B; known k; n = k * y
+say {_:who} takes|eats|sells|uses|gives {x:n} ({_:kind}) (out|away) => known n; n := n - x; test n >= 0
+ask how_many {K:kind} are|is left => role good K; moved n; n as K
+ask how_many {K:kind} does {_:who} have (left|now) => role good K; moved n; n as K
+read A box holds 12 apples. Paul has 8 boxes. He takes 5 apples out. How many apples are left? => 91 apples
+twin A box holds 12 apples. Paul has 8 boxes. He takes 6 apples out. How many apples are left? => 90 apples
+
+scene bad ones go, and some are eaten
+about bad rotten broken good left
+settles this is about is open
+name n = how many there are
+name b = how many are bad
+say {_:thing} has|holds|contains {x:n} {K:kind} (, of_which {y:n} are bad|rotten|broken) => role good K; n = x; b = or(y, 0)
+say {y:n} of_them are bad|rotten|broken => known n; b := y
+say {_:who} throws the bad|rotten|broken (ones|{_:kind}) away|out => n := n - b; mark away_too
+say {_:who} throws the bad|rotten|broken (ones|{_:kind}) away|out and eats|sells|uses {x:n} (good) (ones|{_:kind}) => n := n - b - x; test n >= 0
+say {_:who} eats|sells|uses {x:n} (good) (ones|{_:kind}) => known n; n := n - x; test n >= 0
+ask how_many {K:kind} are|is left => role good K; moved n; n as K
+read A crate has 48 nuts. 5 of them are bad. Leo throws the bad nuts away. He eats 7 good ones. How many nuts are left? => 36 nuts
+twin A crate has 48 nuts. 5 of them are bad. Leo throws the bad nuts away. He eats 8 good ones. How many nuts are left? => 35 nuts

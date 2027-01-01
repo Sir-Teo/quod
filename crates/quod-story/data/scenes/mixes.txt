@@ -58,10 +58,10 @@ ask how likely are|is {x:n} heads|tails (in_a_row) => known h; test x = k; h
 ask what is the probability|chance of|for {x:n} heads|tails (in_a_row) => known h; test x = k; h
 read A bag has 5 red and 7 green sweets. I take two without looking. How likely are both green? => 7/22
 twin A bag has 5 red and 7 green sweets. I take two without looking. How likely are both red? => 5/33
-read A box has 3 blue and 9 red pens. Tom takes one at random. What is the probability that it is blue? => 1/4
-read A coin is thrown 3 times. How likely are 3 heads? => 1/8
-twin A coin is thrown 4 times. How likely are 4 heads? => 1/16
-read A bag contains 4 red and 6 blue balls. One is drawn at random. What is the probability that it is red? => 2/5
+read A box has 3 blue and 9 red pens. Tom takes one at random. What is the probability that it is blue? => 0.25
+read A coin is thrown 3 times. How likely are 3 heads? => 0.125
+twin A coin is thrown 4 times. How likely are 4 heads? => 0.0625
+read A bag contains 4 red and 6 blue balls. One is drawn at random. What is the probability that it is red? => 0.4
 twin A bag contains 4 red and 6 blue balls. Two are drawn at random. What is the probability that both are red? => 2/15
 refuse A bag has 5 red and 7 green sweets. I take two without looking. How likely are both yellow? => there are none
 refuse A coin is thrown 4 times. How likely are 3 heads? => not all of them

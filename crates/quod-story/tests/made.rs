@@ -27,13 +27,13 @@ const MADE: &[Made] = &[
         from: [(3, 9), (4, 9), (2, 9)], is: |a, b, c| (a * b, c), events: &[] },
     Made { ways: &["A crate has {a} GOODS, of which {b} are bad. WHO throws the bad GOODS away and eats {c} good ones. How many GOODS are left?", "A crate has {a} GOODS. {b} of them are bad. WHO throws the bad GOODS away. PRO eats {c} good ones. How many GOODS are left?"],
         from: [(40, 60), (2, 9), (3, 9)], is: |a, b, c| (a - b - c, 1), events: &[] },
-    Made { ways: &["WHO reads {a} pages on Monday, {b} pages more on Tuesday and {c} pages on Wednesday. How many pages in all?", "WHO reads {a} pages on Monday. On Tuesday PRO reads {b} more pages. On Wednesday PRO reads {c} pages. How many pages does PRO read in all?"],
+    Made { ways: &["WHO reads {a} pages on Monday, {b} pages more on Tuesday and {c} pages on Wednesday. How many pages in all?", "WHO reads {a} pages on Monday. On Tuesday PRO reads {b} pages more. On Wednesday PRO reads {c} pages. How many pages does PRO read in all?"],
         from: [(20, 40), (3, 9), (11, 19)], is: |a, b, c| (2 * a + b + c, 1), events: &[] },
     Made { ways: &["A bus starts with {a} people. At each stop {b} people get on. How many people are on the bus after {c} stops?", "At each stop {b} people get on a bus. There were {a} people on the bus. How many people are on the bus after {c} stops?"],
         from: [(7, 20), (2, 6), (3, 9)], is: |a, b, c| (a + b * c, 1), events: &[] },
     Made { ways: &["A garden is {a} m long and {b} m narrower. What is its area?"], from: [(20, 30), (2, 9), (1, 1)], is: |a, b, _| (a * (a - b), 1), events: &[] },
     Made { ways: &["Two boxes weigh {a} kg together. One is {b} kg heavier. How much does the lighter one weigh?"], from: [(21, 40), (2, 9), (1, 1)], is: |a, b, _| (a - b, 2), events: &[] },
-    Made { ways: &["A train leaves at {a}:00 and arrives {b} hours later. It stops for {c} minutes on the way. How long does it drive?", "A coach leaves at {a}:00 and arrives at {a}:55. It stops for {c} minutes on the way. How long does it drive?"], from: [(13, 18), (1, 1), (7, 20)], is: |_, _, c| (55 - c, 1), events: &[] },
+    Made { ways: &["A train leaves at {a}:00 and arrives 55 minutes later. It stops for {c} minutes on the way. How long does it drive?", "A coach leaves at {a}:00 and arrives at {a}:55. It stops for {c} minutes on the way. How long does it drive?"], from: [(13, 18), (1, 1), (7, 20)], is: |_, _, c| (55 - c, 1), events: &[] },
 ];
 struct Chance(u64);
 impl Chance {

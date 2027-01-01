@@ -252,8 +252,8 @@ say {_:who} ~eat|take|use|get {x:n} ({_:kind}) (of them) => known n; v := v - x;
 ask what|which fraction|part (of ( it / {A:thing} )) is|are (still) left => role it A; moved v; v / n
 ask what|which fraction|part (of ( it / {A:thing} )) is|was|are eaten|taken|used => role it A; moved v; 1 - v / n
 ask what|which fraction|part (of ( it / {A:thing} )) does|did|has {_:who} eat|take|use|get|eaten => role it A; moved v; 1 - v / n
-read A pizza is cut into 8 pieces. Max eats 3 pieces. What fraction is left? => 5/8
-twin A pizza is cut into 8 pieces. Max eats 3 pieces. What fraction does Max eat? => 3/8
+read A pizza is cut into 8 pieces. Max eats 3 pieces. What fraction is left? => 0.625
+twin A pizza is cut into 8 pieces. Max eats 3 pieces. What fraction does Max eat? => 0.375
 
 scene where they are from
 about countries others other rest neither
@@ -289,5 +289,5 @@ say {_:who} swims|runs|walks|cycles|rides {n:n} lengths|laps|rounds => known l; 
 name l = one of them
 ask how_far does|did|is he|she|{_:who} (swim|run|walk|cycle|ride|that) (in_all|altogether) => d
 ask how_many {U:unit} does|did|is he|she|{_:who} (swim|run|walk|cycle|ride|that) (in_all|altogether) => d as U
-read A swimmer swims 40 lengths of 25 m. How far does he swim? => 1 kilometre
+read A swimmer swims 40 lengths of 25 m. How far does he swim? => 1,000 metres
 twin A swimmer swims 30 lengths of 25 m. How far does he swim? => 750 metres

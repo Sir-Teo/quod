@@ -135,9 +135,9 @@ read Tina is 12. Her brother is half her age. How old will her brother be when T
 read In 3 years Sue will be 4 times as old as her cat, which is 5 now. How old is Sue? => 29
 read Two years ago Ida was half as old as Max. Max is 20. How old is Ida? => 11
 twin Ida is half as old as Max. Max is 20. How old is Ida? => 10
-read Five years ago Ida was half as old as she is today. How old is Ida? => 10 years
-twin Six years ago Ida was half as old as she is today. How old is Ida? => 12 years
-read Two brothers are 6 years apart. In 4 years the older will be twice as old as the younger. How old are they now? => 2 years and 8 years
-twin Two brothers are 6 years apart. In 3 years the older will be twice as old as the younger. How old are they now? => 3 years and 9 years
+read Five years ago Ida was half as old as she is today. How old is Ida? => 10
+twin Six years ago Ida was half as old as she is today. How old is Ida? => 12
+read Two brothers are 6 years apart. In 4 years the older will be twice as old as the younger. How old are they now? => 2 and 8
+twin Two brothers are 6 years apart. In 3 years the older will be twice as old as the younger. How old are they now? => 3 and 9
 refuse Tom is 4 years younger than twice Ann's age. How old is Tom? => the age of Ann
 refuse Mum is 41. How old am I? => nothing told

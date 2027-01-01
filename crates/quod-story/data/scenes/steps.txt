@@ -40,6 +40,6 @@ say <who> (@go) {l:len} <dir> west => y := or(y, 0 * l) - l; x := or(x, 0 * l); 
 set from = ( from the start|beginning|starting_point / from where he|she|it started / from home / away / now / then )
 ask how_far is|are|am he|she|it|they|i|{_:thing} <from> <from> => root(x * x + y * y)
 ask how_far does|did|has he|she|it|they|{_:thing} walk|go|drive|ride|run|fly|sail|walked|gone (in_all|altogether|in_total) => s
-read A man walks 3 km north and then 4 km south. How far is he from the start? => 1 km
+read A man walks 3 km north and then 4 km south. How far is he from the start? => 1 kilometre
 twin A man walks 3 km north and then 4 km east. How far is he from the start? => 5 km
 read A ship sails 6 km east, 8 km north and 6 km west. How far is it from the start? => 8 km

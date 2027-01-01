@@ -762,7 +762,7 @@ Henry owes his sister 45 dollars. He pays back 18 dollars. How much does he stil
 Henry owes his sister 45 dollars. He gives her 18 dollars. How much does he still owe her?	refuse
 Henry owes his sister 45 dollars. His sister pays him 18 dollars. How much does he still owe her?	refuse
 Henry owes his sister 45 dollars. He pays back a third of it. How much does he still owe?	30 dollars
-Henry owes his sister 45 dollars and his brother 20 dollars. How much does he owe?	refuse
+Henry owes his sister 45 dollars and his brother 20 dollars. How much does he owe?	65 dollars
 Henry has 50 dollars. He owes his sister 45 dollars. How much money does he have?	refuse
 Henry has 50 dollars. He owes his sister 45 dollars. He pays back 20 dollars. How much money does he have left?	refuse
 Henry owes his sister 45 dollars. He pays back 18 dollars. He borrows 10 dollars from her. How much does he owe her?	refuse
@@ -772,7 +772,7 @@ Henry owes his sister 45 dollars. He pays back 50 dollars. How much does he stil
 Nora owes Ben 12 euros. Ben owes Nora 5 euros. How much does Nora owe Ben?	refuse
 Nils sleeps from 21:30 to 6:45. How long does he sleep?	9 hours 15 minutes
 Nils sleeps from 9:30 to 6:45. How long does he sleep?	9 hours 15 minutes
-Nils works from 9:30 to 16:45 with a break of 1 hour. How long does he work?	refuse
+Nils works from 9:30 to 16:45 with a break of 1 hour. How long does he work?	6 hours 15 minutes
 Nils works from 9:30 to 16:45 every day. How long does he work in 5 days?	refuse
 Nils works from 9:30 to 16:45. He earns 12 euros an hour. How much does he earn?	refuse
 Nils works from 8:00 to 12:00 and from 13:00 to 17:00. How long does he work?	refuse
@@ -956,7 +956,7 @@ Simon cycled 23 km. Ida walked 5 km. How much further did Simon go?	18 km
 Simon cycled 23 km and walked 5 km. Ida cycled 20 km. How much further did Simon cycle?	refuse
 Ann's shirt costs 40 dollars. It is reduced by 25%. How much is the new price higher than the old price?	refuse
 A shirt costs 40 dollars. A new shirt costs 50 dollars. What is the new price?	refuse
-A tin of paint covers 15 square metres. A wall has 90 square metres. How many tins are needed?	refuse
+A tin of paint covers 15 square metres. A wall has 90 square metres. How many tins are needed?	6
 A tin of paint covers 15 square metres. Tom has 2 tins. How many tins are needed to paint 90 square metres?	refuse
 A tin of paint covers 15 square metres. How many more tins are needed to paint 90 square metres?	refuse
 A tank holds 500 litres. It is half full. How many more litres are needed to fill it?	250 litres

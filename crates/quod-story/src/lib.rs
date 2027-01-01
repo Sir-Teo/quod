@@ -4,6 +4,10 @@
 //! equations between named quantities (`world`). The answer is what the equations fix (`solve`), and it is given only if every
 //! word had its part and all ways to read the story give the same (`judge`). Words and events are lists in `data/`.
 //!
+//! What the grammar leaves open may be a story of a kind that has rules of its own: `scene` reads the little grammars in
+//! `data/scenes/`, each with its specimens. There, too, every word and every number needs its part, one scene has to read the
+//! whole story, and two that differ give no answer.
+//!
 //! A new subject is one file in `topic/` with its state in `world.rs`, one line in the table of `clause/rules.rs`, its words in
 //! a file of `data/words/`, and its stories in a file of `tests/stories/`, with refusals that lie close to what is answered.
 #![forbid(unsafe_code)]
@@ -114,6 +118,10 @@ pub fn read(text: &str) -> Outcome {
             let (sentence, why) = limits::beyond(&before.lines, &why).unwrap();
             Outcome::NotRead { sentence, why, before }
         }
+        Outcome::Answer(r) => match r.lines.split_last().and_then(|(q, told)| limits::untold(&told.iter().map(|l| l.sentence.as_str()).collect::<Vec<_>>(), &q.sentence)) {
+            Some(why) => Outcome::Open(why, Reading { found: None, ..r }),
+            None => Outcome::Answer(r),
+        },
         o => o,
     }
 }

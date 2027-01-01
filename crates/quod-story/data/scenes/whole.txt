@@ -152,6 +152,6 @@ say (and) the rest|remainder (is) {Z:phrase} => known g; role last Z; z = n - su
 name z = the rest
 ask how_many minutes are (there) left => new z; test count(g) = 2; n - sum(g)
 ask how big|large|long is the {Z:phrase} => role last Z; known z; z
-read A garden of 300 square metres is half lawn, a third beds and the rest path. How big is the path? => 50 square metres
-twin A garden of 360 square metres is half lawn, a third beds and the rest path. How big is the path? => 60 square metres
+read A garden of 300 square metres is half lawn, a third beds and the rest path. How big is the path? => 50 m²
+twin A garden of 360 square metres is half lawn, a third beds and the rest path. How big is the path? => 60 m²
 read A 90 minute film is 1/3 action and 1/2 talk. How many minutes are left? => 15 minutes
