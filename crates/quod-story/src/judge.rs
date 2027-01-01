@@ -268,6 +268,10 @@ pub fn judge(world: &World) -> Verdict {
     // "2 birds leave the roof and 2 birds come to the tree": who asks for the roof needs only the first
     let moved = |p: &Poly, n: &str| p.vars().iter().any(|v| w.flows.iter().any(|f| f.event == n && f.slots.iter().any(|s| s.1.p.vars().contains(v))));
     let pair = |e: &Eq| w.eqs.iter().enumerate().any(|(k, x)| used >> k & 1 == 1 && x.from == e.from && x.p.0.get(&vec![]) == e.p.0.get(&vec![]) && (moved(&x.p, "leave") && moved(&e.p, "arrive") || moved(&x.p, "arrive") && moved(&e.p, "leave")));
+    // "230 of them walk, 95 cycle and the others come by bus. How many do not walk?": one sentence tells all the parts, and not
+    // each of them is needed. Two parts alone may overlap: "5 are empty and 3 are broken"
+    let beside = |e: &Eq| matches!(e.p.vars().as_slice(), [v] if w.parts.iter().any(|a| a.val.p.vars() == [*v] && w.parts.iter().filter(|b| b.set == a.set).count() > 2
+        && w.parts.iter().any(|b| b.set == a.set && b.what != a.what && w.eqs.iter().enumerate().any(|(k, x)| used >> k & 1 == 1 && x.from == e.from && x.p.vars() == b.val.p.vars()))));
     for (i, e) in w.eqs.iter().enumerate() {
         let inside = used >> i & 1 == 1;
         match &e.from {
@@ -275,7 +279,7 @@ pub fn judge(world: &World) -> Verdict {
             From::Said(_) if !inside => {
                 let n = say::steps(&w, 1 << i).join("");
                 if n.is_empty() || n.contains(ASKED) { continue }
-                if stray(&w, &e.p, &places_used, &in_use, after(i)) && !again(&e.p) && !pair(e) { return Verdict::Open(format!("this was told and has no part in the answer: {n}")) }
+                if stray(&w, &e.p, &places_used, &in_use, after(i)) && !again(&e.p) && !pair(e) && !beside(e) { return Verdict::Open(format!("this was told and has no part in the answer: {n}")) }
                 // How many were bought is told by the way when they were paid for together
                 let paid = |f: &Flow| f.slots.iter().any(|s| s.0 == "goods" && s.1.p.vars().iter().any(|v| e.p.vars().contains(v))) && f.slots.iter().any(|s| s.0 == "bill" && s.1.p.vars().iter().any(|v| in_use.contains(v)));
                 if !w.flows.iter().any(paid) { found.loose.push(n) }

@@ -14,6 +14,8 @@ impl Reader<'_> {
         if !(matches!(s.amt, Amt::Num(_) | Amt::Part(_) | Amt::Ask | Amt::AskPart(_)) || s.other) || !t.plain() || t.joint || !matches!(c.modal.as_str(), "" | "can") { return no(format!("what \"{}\" changes was not understood", c.verb)) }
         // "230 of them come by bus, 95 walk"
         let row = self.w.parts.last().is_some_and(|p| self.w.kind.as_ref() == Some(&p.set)) && self.w.flows.iter().all(|f| f.habit);
+        // "9 walk to school and 7 take the bus. The others cycle": the others are pupils, and no buses
+        if s.other && self.w.parts.last().is_some_and(|p| self.b.person(&p.set.noun) && self.w.kind.as_ref().is_some_and(|k| !self.b.person(&k.noun))) { return no("who the others are was not understood") }
         if !row && c.short && c.objs.is_empty() && matches!(s.amt, Amt::Num(_)) && s.noun.is_empty() && s.of.is_none() { return no("who does this was not said") }
         // "5 boats came", "21 drove away": something changes, and that is no part of those that are there
         let moves = ["arrive", "leave", "lose", "use", "take", "move", "make"].iter().any(|e| self.b.frames_of(&c.senses, e));
