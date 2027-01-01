@@ -144,8 +144,10 @@ pub fn read(t: &str) -> Option<Expr> {
         return Some(if apart(&c) { expr(&product(&c)) } else { cycle_call("CycleProduct", &c) });
     }
     if matches!(t, "identity" | "the identity") { return Some(expr(&vec![])) }
+    // 1 2; 3 4 has rows: a matrix, and no new order of four numbers
+    if t.contains(';') { return None }
     let bare = t.strip_prefix(['[', '{']).and_then(|t| t.strip_suffix([']', '}'])).unwrap_or(t);
-    let e = ints(&bare.split([',', ' ', ';']).filter(|w| !w.is_empty()).map(|w| w.parse().ok()).collect::<Option<Vec<i64>>>()?);
+    let e = ints(&bare.split([',', ' ']).filter(|w| !w.is_empty()).map(|w| w.parse().ok()).collect::<Option<Vec<i64>>>()?);
     (e.len() > 1 && row(&e).is_some()).then_some(e)
 }
 fn cycles_of(t: &str) -> Option<Vec<Vec<u32>>> {

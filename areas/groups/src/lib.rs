@@ -31,7 +31,7 @@ const GROUP: &str = "~|₀|₁|₂|₃|₄|₅|₆|₇|₈|₉|group|cube|symmet
 
 pub const AREA: Area = Area::new("groups", "Permutations, symmetry and groups", &[
     // ---------- permutations ----------
-    Entry::kind("Permutation", "a new order of the numbers 1 to n: cycles as (1 3 2)(4 5), or the row 3 1 2", perm::is).read(perm::read).short(perm::said).said(perm::said).only("(~|()|~)|~ )|~ ~|~,|~ ,|~;|~ ;|identity").samples(&[("(1 3 2)(4 5)", "Cycles[{{1, 3, 2}, {4, 5}}]"), ("(1 2 3)(2 3 4)", "CycleProduct[{{1, 2, 3}, {2, 3, 4}}]"), ("3 1 2", "{3, 1, 2}"), ("(123)(45)", "Cycles[{{1, 2, 3}, {4, 5}}]")]),
+    Entry::kind("Permutation", "a new order of the numbers 1 to n: cycles as (1 3 2)(4 5), or the row 3 1 2", perm::is).read(perm::read).short(perm::said).said(perm::said).only("(~|()|~)|~ )|~ ~|~,|~ ,|identity").samples(&[("(1 3 2)(4 5)", "Cycles[{{1, 3, 2}, {4, 5}}]"), ("(1 2 3)(2 3 4)", "CycleProduct[{{1, 2, 3}, {2, 3, 4}}]"), ("3 1 2", "{3, 1, 2}"), ("(123)(45)", "Cycles[{{1, 2, 3}, {4, 5}}]")]),
     Entry::value("Cycles", "a permutation by its cycles: Cycles[{{1, 3, 2}, {4, 5}}] takes 1 to 3, 3 to 2, 2 to 1 and swaps 4 and 5").formed(perm::is_cycles).short(perm::said).said(perm::said),
     Entry::run("CycleProduct[cycles: List] -> Permutation", "cycles done one after the other from the left, as cycles that share no number", Exact, perm::one_after_the_other).cite(SYMPY).examples(&[("(1 2 3)(2 3 4)", "Cycles[{{1, 3}, {2, 4}}]"), ("CycleProduct[{{1, 2}, {1, 3}}]", "Cycles[{{1, 2, 3}}]"), ("CycleProduct[{{1, 1}, {1, 2}}]", "refused")]),
     Entry::value("CycleProduct", "cycles that share numbers, as they are typed: (1 2 3)(2 3 4)").formed(perm::is_product).short(perm::said).said(perm::said),
