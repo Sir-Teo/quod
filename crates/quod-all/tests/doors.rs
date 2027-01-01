@@ -187,3 +187,67 @@ fn another_one_like_this() {
     let none = quod_all::reply(&mut quod_all::shared().kernel(), "another one like this", &Context::default());
     assert!(none.is_err_and(|m| m.contains("no exercise here")));
 }
+/// The lines of code among the tasks of tests/depth, asked on the page and in the notebook: what is solved here is solved there.
+/// A difference is a fault, and the ones that are known stand in the list, with the reason.
+#[test]
+fn code_is_answered_alike_at_both_doors() {
+    use quod_all::depth::{ask, ask_in_notebook, tasks, How};
+    const KNOWN: &[(&str, &str)] = &[("Plot[x^3 - 3 x, {x, -2, 2}]", "the notebook draws a plain Plot itself, from the points of the kernel, and has no picture in the reply")];
+    let code: Vec<_> = tasks().into_iter().filter(|t| t.input.contains('[') && quod_expr::parse(t.input.rsplit('\n').next().unwrap_or("")).is_ok()).collect();
+    assert!(code.len() > 500, "{}", code.len());
+    let (page, cell) = (ask(&code), ask_in_notebook(&code));
+    let differ: Vec<String> = page.iter().zip(&cell).filter(|(p, c)| (p.how == How::Solved) != (c.how == How::Solved)).map(|(p, c)| format!("{}\n  {:?} on the page: {}\n  {:?} in the notebook: {}", p.task.input, p.how, p.said, c.how, c.said)).collect();
+    let new: Vec<&String> = differ.iter().filter(|d| !KNOWN.iter().any(|k| d.starts_with(&format!("{}\n", k.0)))).collect();
+    assert!(new.is_empty(), "{} of {} differ\n{}", new.len(), code.len(), new.iter().map(|t| t.as_str()).collect::<Vec<_>>().join("\n"));
+    let gone: Vec<&str> = KNOWN.iter().map(|k| k.0).filter(|k| !differ.iter().any(|d| d.starts_with(&format!("{k}\n")))).collect();
+    assert!(gone.is_empty(), "these no longer differ, so they leave the list: {gone:?}");
+}
+/// A call of a name that nobody knows comes back as it is, at both doors, and nothing vouches for it.
+#[test]
+fn unknown_names_have_no_grade() {
+    let (one, two, three) = (["Blor", "Quil", "Fazzle", "Dram", "Snor", "Vexi", "Wobb", "Trill", "Gmorf", "Zint"], ["ify", "Transform", "Solve", "Matrix", "Plotter", "Sum"], ["2", "x^2, x", "{1, 2, 3}", "\"text\"", "x == 2, {x, 0, 1}"]);
+    let mut n = 0;
+    let mut wrong = vec![];
+    for k in 0..one.len() * two.len() * three.len() {
+        let (a, b, c) = (one[k % one.len()], two[k / one.len() % two.len()], three[k / one.len() / two.len()]);
+        let q = format!("{a}{b}[{c}]");
+        n += 1;
+        let p = page(&q);
+        if let Some(a) = p.answer.filter(|a| ![quod_ask::Grade::NO_CLAIM, quod_ask::Grade::UNVERIFIED].contains(&a.grade)) { wrong.push(format!("{q} on the page: {} [{:?}]", a.lines.iter().map(|l| l.text.as_str()).collect::<String>(), a.grade)) }
+        if let Ok(t) = quod_all::reply(&mut quod_all::shared().kernel(), &q, &Context::default()) {
+            if !matches!(t.reply.grade, quod_kernel::Grade::NoClaim | quod_kernel::Grade::Unverified) { wrong.push(format!("{q} in the notebook: {} [{:?}]", t.reply.shown(), t.reply.grade)) }
+        }
+    }
+    assert_eq!(n, 300);
+    assert!(wrong.is_empty(), "{} of them\n{}", wrong.len(), wrong.join("\n"));
+}
+#[test]
+fn what_a_name_means() {
+    for (q, has) in [("?Factor", "product"), ("what does Factor do", "product"), ("how do I use NIntegrate", "integral"), ("what does Accumulate do", "sum")] {
+        let [on, cell] = both(q);
+        assert_eq!(on, cell, "{q}");
+        assert!(on.to_lowercase().contains(has), "{q}: {on}");
+        assert!(page(q).cards.iter().any(|c| c.id == "examples"), "{q}");
+    }
+    // A definition of the session is explained by the session
+    let mut k = quod_all::shared().kernel();
+    told(&mut k, "Twice[x_] := 2 x");
+    assert!(told(&mut k, "?Twice").reply.shown().contains("2*x"));
+}
+#[test]
+fn letters_with_names_and_sets() {
+    for (q, want) in [("\\[Alpha] + \\[Alpha]", "2*α"), ("Sin[\\[Pi]/6]", "1/2"), ("arcsin 1/2 in degrees", "30"), ("arcsin(1/2) in degrees", "30"), ("voltage divider 12 V, 10k and 4.7k, output", "about 3.83673 V")] {
+        assert_eq!(both(q), [want, want], "{q}");
+    }
+    assert!(both("A u {} = A").iter().all(|t| t.contains("for every set A: A ∪ ∅ = A")), "{:?}", both("A u {} = A"));
+}
+/// Money that somebody pays is no current, and no door makes a circuit of it.
+#[test]
+fn a_bill_is_no_circuit() {
+    for q in ["I pay with 50 for 38.25", "I paid 20 for 3 books", "Lena has 12 V-shaped cards", "a ticket costs 12 and I have 4"] {
+        let p = page(q);
+        let said = p.answer.iter().flat_map(|a| a.lines.iter().map(|l| l.text.clone())).chain([p.reading.text, p.reading.area.to_string()]).collect::<String>();
+        let cell = quod_all::reply(&mut quod_all::shared().kernel(), q, &Context::default()).map_or(String::new(), |t| t.reply.shown());
+        assert!([said, cell].iter().all(|t| !t.contains("ircuit") && !t.contains("ohm")), "{q}");
+    }
+}

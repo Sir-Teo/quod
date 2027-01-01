@@ -7,6 +7,8 @@
 <meta name="description" content="Text, exact mathematics and live code in one document that carries its own engine.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 1h8v14H4' fill='none' stroke='%23006c10' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preload" href="notebook.qz" as="fetch" crossorigin>
+<link rel="preload" href="unpack.wasm" as="fetch" crossorigin>
 <link rel="stylesheet" href="cards.css">
 <link rel="stylesheet" href="notebook.css">
 </head>
@@ -53,6 +55,9 @@
 </dialog>
 <div id="say" class="sr" aria-live="polite"></div>
 <noscript>This notebook needs JavaScript and WebAssembly. Its text is stored in the page source and can be read there.</noscript>
+<script src="unpack.js"></script>
+<script src="join.js"></script>
+<script src="engine.js"></script>
 <script src="plot.js"></script>
 <script src="plot3d.js"></script>
 <script src="cards.js"></script>

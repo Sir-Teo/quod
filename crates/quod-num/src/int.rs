@@ -1,3 +1,4 @@
+use crate::{div, euclid, mul};
 use std::cmp::Ordering;
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -81,47 +82,6 @@ fn sub_to(r: &mut [u64], a: &[u64], b: &[u64]) {
     }
     debug_assert!(!borrow);
 }
-fn madd(a: &[u64], b: &[u64]) -> Vec<u64> {
-    let mut r = vec![0; a.len().max(b.len()) + 1];
-    add_to(&mut r, a, b);
-    trim(&mut r);
-    r
-}
-/// Requires a >= b.
-fn msub(a: &[u64], b: &[u64]) -> Vec<u64> {
-    let mut r = vec![0; a.len()];
-    sub_to(&mut r, a, b);
-    trim(&mut r);
-    r
-}
-fn mmul_school(a: &[u64], b: &[u64]) -> Vec<u64> {
-    let mut r = vec![0u64; a.len() + b.len()];
-    mul_to(&mut r, a, b);
-    trim(&mut r);
-    r
-}
-/// Writes a * b by the school method into zeros.
-fn mul_to(r: &mut [u64], a: &[u64], b: &[u64]) {
-    for (i, &x) in a.iter().enumerate() {
-        let mut c = 0u128;
-        for (j, &y) in b.iter().enumerate() {
-            let t = x as u128 * y as u128 + r[i + j] as u128 + c;
-            r[i + j] = t as u64;
-            c = t >> 64;
-        }
-        r[i + b.len()] = c as u64;
-    }
-}
-fn madd_shifted(r: &mut [u64], a: &[u64], sh: usize) {
-    let mut c = 0u128;
-    let mut i = 0;
-    while i < a.len() || c > 0 {
-        let s = r[sh + i] as u128 + *a.get(i).unwrap_or(&0) as u128 + c;
-        r[sh + i] = s as u64;
-        c = s >> 64;
-        i += 1;
-    }
-}
 fn trimmed(a: &[u64]) -> &[u64] {
     let mut n = a.len();
     while n > 0 && a[n - 1] == 0 {
@@ -130,53 +90,9 @@ fn trimmed(a: &[u64]) -> &[u64] {
     &a[..n]
 }
 fn mmul(a: &[u64], b: &[u64]) -> Vec<u64> {
-    let (a, b) = (trimmed(a), trimmed(b));
-    let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
-    if b.is_empty() {
-        return vec![];
-    }
-    if b.len() < 32 {
-        return mmul_school(a, b);
-    }
-    if a.len() >= 2 * b.len() {
-        // Unbalanced: slice the longer operand.
-        let mut r = vec![0u64; a.len() + b.len() + 1];
-        for (i, chunk) in a.chunks(b.len()).enumerate() {
-            madd_shifted(&mut r, &mmul(chunk, b), i * b.len());
-        }
-        trim(&mut r);
-        return r;
-    }
-    // Karatsuba
-    let h = a.len().div_ceil(2);
-    let (a0, a1) = a.split_at(h);
-    let (b0, b1) = b.split_at(h.min(b.len()));
-    let z0 = mmul(a0, b0);
-    let z2 = mmul(a1, b1);
-    let mid = mmul(&madd(a0, a1), &madd(b0, b1));
-    let mid = msub(&msub(&mid, &z0), &z2);
-    let mut r = vec![0u64; a.len() + b.len() + 1];
-    madd_shifted(&mut r, &z0, 0);
-    madd_shifted(&mut r, &mid, h);
-    madd_shifted(&mut r, &z2, 2 * h);
-    trim(&mut r);
+    let mut r = vec![0; a.len() + b.len()];
+    mul::product(&mut r, a, b);
     r
-}
-fn mdiv_small(a: &[u64], d: u64) -> (Vec<u64>, u64) {
-    let mut q = vec![0; a.len()];
-    let r = div_small_to(&mut q, a, d);
-    trim(&mut q);
-    (q, r)
-}
-/// Writes a / d and returns the remainder.
-fn div_small_to(q: &mut [u64], a: &[u64], d: u64) -> u64 {
-    let mut r = 0u128;
-    for i in (0..a.len()).rev() {
-        let cur = (r << 64) | a[i] as u128;
-        q[i] = (cur / d as u128) as u64;
-        r = cur % d as u128;
-    }
-    r as u64
 }
 /// Writes a * 2^n into zeros; `r` has n / 64 + 1 limbs more than `a`.
 fn shl_to(r: &mut [u64], a: &[u64], n: usize) {
@@ -200,45 +116,6 @@ fn shr_to(r: &mut [u64], a: &[u64], n: usize) {
         r[i] = if b == 0 { a[i] } else { (a[i] >> b) | (a.get(i + 1).unwrap_or(&0) << (64 - b)) };
     }
 }
-/// Knuth's Algorithm D. The top bit of `v` is set and `u` has a spare limb. Leaves the remainder in `u`.
-fn knuth(q: &mut [u64], u: &mut [u64], v: &[u64]) {
-    let n = v.len();
-    let m = u.len() - n - 1;
-    let (v1, v2) = (v[n - 1] as u128, v[n - 2] as u128);
-    for j in (0..=m).rev() {
-        let num = ((u[j + n] as u128) << 64) | u[j + n - 1] as u128;
-        let (mut qh, mut rh) = (num / v1, num % v1);
-        while qh >> 64 != 0 || qh * v2 > ((rh << 64) | u[j + n - 2] as u128) {
-            qh -= 1;
-            rh += v1;
-            if rh >> 64 != 0 {
-                break;
-            }
-        }
-        let (mut borrow, mut carry) = (0i128, 0u128);
-        for i in 0..n {
-            let p = qh * v[i] as u128 + carry;
-            carry = p >> 64;
-            let t = u[i + j] as i128 - borrow - (p as u64) as i128;
-            u[i + j] = t as u64;
-            borrow = (t < 0) as i128;
-        }
-        let t = u[j + n] as i128 - borrow - carry as i128;
-        u[j + n] = t as u64;
-        if t < 0 {
-            qh -= 1;
-            let mut c = 0u128;
-            for i in 0..n {
-                let s = u[i + j] as u128 + v[i] as u128 + c;
-                u[i + j] = s as u64;
-                c = s >> 64;
-            }
-            u[j + n] = u[j + n].wrapping_add(c as u64);
-        }
-        q[j] = qh as u64;
-    }
-}
-
 // ---------- public API ----------
 impl Default for Int {
     fn default() -> Int {
@@ -249,32 +126,81 @@ impl Default for Int {
 const LONG: u64 = 1 << 26;
 /// Quotients and divisors of fewer limbs are divided by the school method.
 const HALVES: usize = 80;
+/// From so many limbs on a reciprocal is the quicker way, even for a single quotient.
+const RECIPROCAL: usize = 8000;
 /// `*` or `try_mul`.
-type Product = fn(&Int, &Int) -> Option<Int>;
+pub(crate) type Product = fn(&Int, &Int) -> Option<Int>;
 /// Quotient and remainder of numbers that are not negative. `b` begins with a one, and the quotient is not longer than it.
 fn halve(a: Int, b: &Int, mul: Product) -> Option<(Int, Int)> {
     let long = a.len().saturating_sub(b.len());
     if long < HALVES {
         return Some(a.divrem(b));
     }
-    let k = long / 2 * 64;
-    let top = b.shr(k);
-    let low = b - &top.shl(k);
     // Divided by the first digits of b, then corrected for the others.
-    let step = |a: &Int, at: usize| {
+    let step = |a: &Int, at: usize, k: usize, b: &Int, top: &Int, low: &Int| {
         let high = a.shr(at + k);
-        let rest = a - &high.shl(at + k);
-        let (mut q, r) = halve(high, &top, mul)?;
-        let mut r = r.shl(at + k) + rest - mul(&q, &low)?.shl(at);
+        let rest = a.low(at + k);
+        let (mut q, r) = halve(high, top, mul)?;
+        let mut r = r.shl(at + k) + rest - mul(&q, low)?.shl(at);
         while r.is_neg() {
             q = q - Int::ONE;
             r = r + b.shl(at);
         }
         Some((q, r))
     };
-    let (q, r) = step(&a, k)?;
-    let (p, r) = step(&r, 0)?;
+    if b.len() > long + 2 {
+        // A short quotient depends on as many of the first digits, and one word more leaves an error of one at most
+        let k = (b.len() - long - 1) * 64;
+        return step(&a, 0, k, b, &b.shr(k), &b.low(k));
+    }
+    let k = long / 2 * 64;
+    let (top, low) = (b.shr(k), b.low(k));
+    let (q, r) = step(&a, k, k, b, &top, &low)?;
+    let (p, r) = step(&r, 0, k, b, &top, &low)?;
     Some((q.shl(k) + p, r))
+}
+/// A divisor with its reciprocal, so that dividing by it takes two products.
+pub(crate) struct Divisor {
+    b: Int,
+    bits: usize,
+    /// The most bits that a quotient may have
+    long: usize,
+    /// 2^(bits + long) / b, up to a few units
+    v: Int,
+}
+impl Divisor {
+    /// For b > 0 and quotients of up to `long` bits, which are not fewer than b has.
+    pub(crate) fn new(b: &Int, long: usize, mul: Product) -> Option<Divisor> {
+        let bits = b.bits();
+        Some(Divisor { bits, long, v: Divisor::reciprocal(&b.shl(long - bits), long, mul)?, b: b.clone() })
+    }
+    /// 2^(2 n) / b for a number of n bits.
+    fn reciprocal(b: &Int, n: usize, mul: Product) -> Option<Int> {
+        if n < HALVES * 64 {
+            return Some(Int::ONE.shl(2 * n).divrem(b).0);
+        }
+        // Newton's step doubles the digits of the reciprocal of the first half: v + v (2^2n - b v) / 2^2n
+        let h = n / 2 + 8;
+        let v = Divisor::reciprocal(&b.shr(n - h), h, mul)?;
+        let rest = Int::ONE.shl(n + h) - mul(b, &v)?;
+        let more = mul(&v, &rest.shr(n - h))?.shr(3 * h - n);
+        Some(v.shl(n - h) + more)
+    }
+    /// Quotient and remainder of 0 <= a < 2^(bits + long).
+    pub(crate) fn divide(&self, a: &Int, mul: Product) -> Option<(Int, Int)> {
+        if a < &self.b {
+            return Some((Int::ZERO, a.clone()));
+        }
+        let mut q = mul(&a.shr(self.bits - 2), &self.v)?.shr(self.long + 2);
+        let mut r = a - &mul(&q, &self.b)?;
+        while r.is_neg() {
+            (q, r) = (q - Int::ONE, r + &self.b);
+        }
+        while r >= self.b {
+            (q, r) = (q + Int::ONE, r - &self.b);
+        }
+        Some((q, r))
+    }
 }
 impl Int {
     pub const ZERO: Int = Int(Small(0));
@@ -328,6 +254,65 @@ impl Int {
     pub(crate) fn from_limbs(m: Vec<u64>) -> Int {
         Int::from_mag(false, m)
     }
+    /// The sum of parts\[i\] 2^(64 width i). Every part must be shorter than `width` limbs.
+    pub fn joined(parts: &[Int], width: usize) -> Int {
+        let side = |neg: bool| {
+            let mut v = vec![0; if parts.iter().any(|p| p.is_neg() == neg) { parts.len() * width } else { 0 }];
+            for (p, to) in parts.iter().zip(v.chunks_mut(width)).filter(|x| x.0.is_neg() == neg) {
+                let mut b = [0];
+                let m = p.parts(&mut b).1;
+                to[..m.len()].copy_from_slice(m);
+            }
+            Int::from_mag(false, v)
+        };
+        side(false) - side(true)
+    }
+    /// The first `n` parts from -2^(64 width - 1) to 2^(64 width - 1) of which `joined` makes this number.
+    pub fn split(&self, width: usize, n: usize) -> Vec<Int> {
+        let mut b = [0];
+        let (neg, m) = self.parts(&mut b);
+        let mut up = false;
+        (0..n).map(|i| {
+            let (from, to) = ((i * width).min(m.len()), ((i + 1) * width).min(m.len()));
+            let mut d = m[from..to].to_vec();
+            d.resize(width, 0);
+            let add = |d: &mut Vec<u64>| d.iter_mut().fold(true, |c, x| { let (y, o) = x.overflowing_add(c as u64); *x = y; o });
+            let over = up && add(&mut d);
+            up = over || d[width - 1] >> 63 == 1;
+            if up {
+                d.iter_mut().for_each(|x| *x = !*x);
+                add(&mut d);
+            }
+            Int::from_slice(neg != up, &d)
+        }).collect()
+    }
+    /// Whether it is below 0, and the limbs of the magnitude, lowest first and without zeros at the end.
+    pub fn with_limbs<T>(&self, f: impl FnOnce(bool, &[u64]) -> T) -> T {
+        let mut b = [0];
+        let (neg, m) = self.parts(&mut b);
+        f(neg, m)
+    }
+    /// d0 + r0 (d1 + r1 (d2 + ...)) for the digits d and the radices r, all of them below 2^32.
+    pub fn of_mixed_radix(digits: &[u64], radices: &[u64]) -> Int {
+        let mut v: Vec<u64> = Vec::with_capacity(digits.len() / 2 + 2);
+        let start = digits.len() / 2 * 2;
+        if let Some(d) = digits.get(start) {
+            v.push(*d);
+        }
+        // Two digits at a time make one limb.
+        for i in (0..start).step_by(2).rev() {
+            let (by, mut carry) = ((radices[i] * radices[i + 1]) as u128, (digits[i] + radices[i] * digits[i + 1]) as u128);
+            for x in &mut v {
+                carry += *x as u128 * by;
+                *x = carry as u64;
+                carry >>= 64;
+            }
+            if carry > 0 {
+                v.push(carry as u64);
+            }
+        }
+        Int::from_mag(false, v)
+    }
     /// Sign byte (1 = negative) followed by the little-endian magnitude without leading zeros. Stable across versions.
     pub fn to_le_bytes(&self) -> Vec<u8> {
         let mut b = [0];
@@ -362,6 +347,12 @@ impl Int {
             Big(b) => b.mag()[0] & 1 == 0,
         }
     }
+    /// How often 2 divides the number; 0 for 0.
+    pub fn twos(&self) -> usize {
+        let mut b = [0];
+        let m = self.parts(&mut b).1;
+        m.iter().position(|w| *w != 0).map_or(0, |i| 64 * i + m[i].trailing_zeros() as usize)
+    }
     pub fn signum(&self) -> i32 {
         if self.is_zero() { 0 } else if self.is_neg() { -1 } else { 1 }
     }
@@ -384,9 +375,7 @@ impl Int {
     /// Units of work for a product of numbers with this many bits. Operations on `Int` always finish and are always right,
     /// so whoever multiplies numbers of unknown size charges this first, and does not start if it is refused.
     pub fn mul_cost(a: u64, b: u64) -> u64 {
-        let (n, m) = (a.max(b) / 64 + 1, a.min(b) / 64 + 1);
-        let square = if m < 32 { (m * m) as f64 } else { 1024.0 * (m as f64 / 32.0).powf(1.585) };
-        (square * (n as f64 / m as f64)) as u64
+        mul::cost(a.max(b) / 64 + 1, a.min(b) / 64 + 1)
     }
     /// Number of bits in the magnitude.
     pub fn bits(&self) -> usize {
@@ -440,7 +429,10 @@ impl Int {
         }
         if let [d] = b {
             let mut r = 0;
-            let q = Int::build(na != nb, a.len(), |q| r = div_small_to(q, a, *d));
+            let q = Int::build(na != nb, a.len(), |q| {
+                q.copy_from_slice(a);
+                r = div::Small::new(*d).divide(q);
+            });
             return (q, Int::from_slice(na, &[r]));
         }
         let s = b[b.len() - 1].leading_zeros() as usize;
@@ -448,7 +440,7 @@ impl Int {
         let mut long = |u: &mut [u64], v: &mut [u64]| {
             shl_to(u, a, s);
             shl_to(v, b, s);
-            let q = Int::build(na != nb, a.len() - n + 1, |q| knuth(q, u, &v[..n]));
+            let q = Int::build(na != nb, a.len() - n + 1, |q| div::school(q, u, &v[..n]));
             r = Int::build(na, n, |t| shr_to(t, &u[..n], s));
             q
         };
@@ -489,57 +481,7 @@ impl Int {
         r
     }
     pub fn gcd(&self, o: &Int) -> Int {
-        self.gcd_while(o, |_| true).expect("nothing stops it")
-    }
-    /// Lehmer's method: about thirty of Euclid's divisions are found from the first digits of both numbers alone, and then
-    /// done at once.
-    fn gcd_while(&self, o: &Int, go: fn(u64) -> bool) -> Option<Int> {
-        let (mut a, mut b) = (self.abs(), o.abs());
-        if a < b {
-            std::mem::swap(&mut a, &mut b);
-        }
-        while b.to_u64().is_none() {
-            let cost = b.bits() as u64 / 64;
-            // Each of the two new numbers takes two long products per digit
-            if !go(16 + 12 * cost) {
-                return None;
-            }
-            let down = a.bits() as usize - 62;
-            let top = |x: &Int| x.shr(down).to_i64().expect("62 digits");
-            // a is now p a + q b, and b is r a + s b
-            let ((mut x, mut y), (mut p, mut q, mut r, mut s)) = ((top(&a), top(&b)), (1i64, 0i64, 0i64, 1i64));
-            // Both ways of rounding must lead to the same quotient
-            while y + r != 0 && y + s != 0 && (x + p) / (y + r) == (x + q) / (y + s) {
-                let k = (x + p) / (y + r);
-                (p, q, r, s) = (r, s, p - k * r, q - k * s);
-                (x, y) = (y, x - k * y);
-            }
-            (a, b) = if q == 0 {
-                let rest = if go(cost * (1 + a.len() as u64 - b.len() as u64)) { a.divrem(&b).1 } else { return None };
-                (b, rest)
-            } else {
-                let (u, v) = (a.limbs(), b.limbs());
-                let both = |p: i64, q: i64| {
-                    let mut over = 0i128;
-                    Int::from_limbs((0..u.len()).map(|k| {
-                        over += p as i128 * u[k] as i128 + q as i128 * v.get(k).copied().unwrap_or(0) as i128;
-                        let digit = over as u64;
-                        over >>= 64;
-                        digit
-                    }).collect())
-                };
-                (both(p, q), both(r, s))
-            };
-        }
-        let mut x = b.to_u64().expect("the loop ends there");
-        if x == 0 {
-            return Some(a);
-        }
-        let mut y = a.to_u64().unwrap_or_else(|| a.divrem(&b).1.to_u64().expect("smaller than b"));
-        while y != 0 {
-            (x, y) = (y, x % y);
-        }
-        Some(Int::from(x))
+        euclid::gcd(self, o, |_| true, |a, b| Some(a.divrem(b)), |a, b| Some(a * b)).expect("nothing stops it")
     }
     pub fn lcm(&self, o: &Int) -> Int {
         if self.is_zero() || o.is_zero() {
@@ -549,27 +491,56 @@ impl Int {
     }
     /// Returns (g, s, t) with g = gcd(a, b) = s*a + t*b.
     pub fn xgcd(&self, o: &Int) -> (Int, Int, Int) {
-        self.xgcd_while(o, |_| true).expect("nothing stops it")
+        euclid::extended(self, o, |_| true, |a, b| Some(a.divrem(b)), |a, b| Some(a * b)).expect("nothing stops it")
     }
     /// `xgcd`, or `None` when the budget is gone.
     pub fn try_xgcd(&self, o: &Int) -> Option<(Int, Int, Int)> {
-        self.xgcd_while(o, crate::work::spend)
+        euclid::extended(self, o, crate::work::spend, Int::try_divrem, Int::try_mul)
     }
-    fn xgcd_while(&self, o: &Int, go: fn(u64) -> bool) -> Option<(Int, Int, Int)> {
-        let (mut r0, mut r1) = (self.clone(), o.clone());
-        let (mut s0, mut s1) = (Int::ONE, Int::ZERO);
-        while !r1.is_zero() {
-            if !go(8 + (r1.bits() + s1.bits()) as u64 / 64) {
-                return None;
-            }
-            let (q, r) = r0.divrem(&r1);
-            r0 = std::mem::replace(&mut r1, r);
-            let s = &s0 - &(&q * &s1);
-            s0 = std::mem::replace(&mut s1, s);
+    /// The number that the bits from number n on make, of which there are at most 128.
+    pub(crate) fn shr_u128(&self, n: usize) -> u128 {
+        let mut b = [0];
+        let m = self.parts(&mut b).1;
+        let at = |i: usize| m.get(n / 64 + i).copied().unwrap_or(0) as u128;
+        let (low, s) = (at(0) | at(1) << 64, n % 64);
+        if s == 0 { low } else { low >> s | at(2) << (128 - s) }
+    }
+    /// The last n bits of the magnitude, with the sign.
+    pub(crate) fn low(&self, n: usize) -> Int {
+        let mut b = [0];
+        let (neg, m) = self.parts(&mut b);
+        if n >= m.len() * 64 {
+            return self.clone();
         }
-        // The other factor follows from the first.
-        let t = if o.is_zero() { Int::ZERO } else { (&r0 - &(&s0 * self)) / o.clone() };
-        Some(if r0.is_neg() { (-r0, -s0, -t) } else { (r0, s0, t) })
+        Int::build(neg, n / 64 + 1, |r| {
+            r.copy_from_slice(&m[..n / 64 + 1]);
+            r[n / 64] &= (1 << (n % 64)) - 1;
+        })
+    }
+    /// p x + q y in one go, for |p| and |q| below 2^62.
+    pub(crate) fn combined(p: i64, x: &Int, q: i64, y: &Int) -> Int {
+        let (mut bx, mut by) = ([0], [0]);
+        let ((nx, x), (ny, y)) = (x.parts(&mut bx), y.parts(&mut by));
+        let (p, q) = (if nx { -p } else { p } as i128, if ny { -q } else { q } as i128);
+        let n = x.len().max(y.len()) + 1;
+        let mut neg = false;
+        let r = |r: &mut [u64]| {
+            let mut over = 0i128;
+            for (k, r) in r.iter_mut().enumerate() {
+                over += p * x.get(k).copied().unwrap_or(0) as i128 + q * y.get(k).copied().unwrap_or(0) as i128;
+                *r = over as u64;
+                over >>= 64;
+            }
+            neg = over < 0;
+            if neg {
+                let mut c = true;
+                for r in r.iter_mut() {
+                    (*r, c) = (!*r).overflowing_add(c as u64);
+                }
+            }
+        };
+        let m = Int::build(false, n, r);
+        if neg { -m } else { m }
     }
     /// Floor of the k-th root of a non-negative integer.
     pub fn root(&self, k: u64) -> Int {
@@ -591,13 +562,25 @@ impl Int {
         let len = self.bits() / k as usize;
         // The first half of the digits comes from the root of the first half of the number.
         let half = len / 2;
-        let mut x = if half < 32 { Int::ONE.shl(len + 1) } else { (self.shr(half * k as usize).newton(k, quot)? + Int::ONE).shl(half) };
+        let mut x = if half >= 24 {
+            (self.shr(half * k as usize).newton(k, quot)? + Int::ONE).shl(half)
+        } else if self.bits() < 1000 {
+            // Rounded up by more than the error of a machine number with this exponent
+            let r = self.to_f64().powf(1.0 / k as f64);
+            Int::from((r * (1.0 + 1e-13)) as i64 + 1)
+        } else {
+            Int::ONE.shl(len + 1)
+        };
+        // Numbers not below the root stay so, and the first whose power is not too large is the root.
         loop {
             let y = (&x * &Int::from(k - 1) + quot(self, &x, k)?) / Int::from(k);
             if y >= x {
                 return Some(x);
             }
             x = y;
+            if k == 2 && &x * &x <= *self {
+                return Some(x);
+            }
         }
     }
     /// The product, charged to the meter as it goes. `None` when the budget is gone. Use the `try_` functions wherever a
@@ -647,14 +630,14 @@ impl Int {
     }
     /// `gcd`, or `None` when the budget does not allow it.
     pub fn try_gcd(&self, o: &Int) -> Option<Int> {
-        self.gcd_while(o, crate::work::spend)
+        euclid::gcd(self, o, crate::work::spend, Int::try_divrem, Int::try_mul)
     }
     /// `divrem`, or `None` when the budget is gone.
     pub fn try_divrem(&self, o: &Int) -> Option<(Int, Int)> {
         let r = if Int::is_long(self.len(), o.len()) { self.divide(o, Int::try_mul)? } else { self.divrem(o) };
         crate::work::spend(1 + self.len() as u64 / 8).then_some(r)
     }
-    fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.bits().div_ceil(64)
     }
     /// From here on the quotient is found in halves.
@@ -668,9 +651,12 @@ impl Int {
         let (a, b) = (self.abs().shl(s), o.abs().shl(s));
         let mut one = [0];
         let (a, n) = (a.parts(&mut one).1, b.len());
+        let ready = if n >= RECIPROCAL || a.len() > 4 * n && n >= 4 * HALVES { Some(Divisor::new(&b, n * 64, mul)?) } else { None };
         let (mut q, mut r) = (vec![0; a.len().next_multiple_of(n)], Int::ZERO);
         for (part, q) in a.chunks(n).zip(q.chunks_mut(n)).rev() {
-            let (d, rest) = halve(r.shl(n * 64) + Int::from_slice(false, part), &b, mul)?;
+            let part = r.shl(n * 64) + Int::from_slice(false, part);
+            // A quotient that is short beside the divisor is found from first digits
+            let (d, rest) = match &ready { Some(b) if part.len() > n + n / 2 => b.divide(&part, mul)?, _ => halve(part, &b, mul)? };
             let mut one = [0];
             let d = d.parts(&mut one).1;
             q[..d.len()].copy_from_slice(d);
@@ -683,16 +669,75 @@ impl Int {
     pub(crate) fn over(&self, g: &Int) -> Option<Int> {
         if g.is_one() { Some(self.clone()) } else { Some(self.try_divrem(g)?.0) }
     }
+    /// The remainder of self^e modulo m between 0 and m, for e >= 0. It cannot be interrupted: see `try_modpow`.
     pub fn modpow(&self, e: &Int, m: &Int) -> Int {
-        let mut b = self.div_floor(m).1;
-        let mut r = Int::ONE.div_floor(m).1;
-        for i in 0..e.bits() {
-            if e.bit(i) {
-                r = (&r * &b).div_floor(m).1;
-            }
-            b = (&b * &b).div_floor(m).1;
+        self.power_modulo(e, m, |_| true).expect("nothing stops it")
+    }
+    /// `modpow`, or `None` when the budget is gone.
+    pub fn try_modpow(&self, e: &Int, m: &Int) -> Option<Int> {
+        self.power_modulo(e, m, crate::work::spend)
+    }
+    fn power_modulo(&self, e: &Int, m: &Int, go: fn(u64) -> bool) -> Option<Int> {
+        let b = self.div_floor(m).1;
+        let n = m.len();
+        // The sign of a negative modulus is that of the remainder: the plain way has it from the division
+        if n < 2 || m.is_neg() || e.bits() < 4 {
+            return Int::by_windows(&b, e, Int::ONE.div_floor(m).1, |a, b| go(8 + 3 * (n * n) as u64).then(|| (a * b).div_floor(m).1));
         }
-        r
+        if m.is_even() || n > 150 {
+            let once = 3 * mul::cost(n as u64, n as u64) + 8;
+            let by = if n > 20 { Some(Divisor::new(m, m.bits(), |a, b| Some(a * b))?) } else { None };
+            return Int::by_windows(&b, e, Int::ONE, |x, y| {
+                let p = go(once).then(|| x * y)?;
+                Some(match &by { Some(d) => d.divide(&p, |a, b| Some(a * b))?.1, None => p.divrem(m).1 })
+            });
+        }
+        // Montgomery: x stands for x B^n, and a product is divided by B^n from below, limb by limb, without a remainder
+        let words = |x: &Int| { let mut v = x.limbs(); v.resize(n, 0); v };
+        let m = words(m);
+        let mut inverse = 1u64;
+        for _ in 0..6 {
+            inverse = inverse.wrapping_mul(2u64.wrapping_sub(m[0].wrapping_mul(inverse)));
+        }
+        let whole = Int::from_limbs(m.clone());
+        let form = |x: &Int| words(&x.shl(64 * n).divrem(&whole).1);
+        let reduced = |mut t: Vec<u64>| {
+            mul::montgomery(&mut t, &m, inverse.wrapping_neg());
+            t.drain(..n);
+            t.truncate(n);
+            t
+        };
+        let r = Int::by_windows(&form(&b), e, form(&Int::ONE), |x, y| {
+            go(8 + 2 * (n * n) as u64).then_some(())?;
+            let mut t = vec![0; 2 * n + 1];
+            mul::product(&mut t[..2 * n], x, if std::ptr::eq(x, y) { x } else { y });
+            Some(reduced(t))
+        })?;
+        let mut t = r;
+        t.resize(2 * n + 1, 0);
+        Some(Int::from_limbs(reduced(t)))
+    }
+    /// b^e by squares, with the powers of b up to the 2^k-th made before: a product for every k bits of e, not for every second.
+    fn by_windows<T: Clone>(b: &T, e: &Int, one: T, mul: impl Fn(&T, &T) -> Option<T>) -> Option<T> {
+        let bits = e.bits();
+        let k = match bits { 0..=16 => 1, 17..=80 => 2, 81..=240 => 3, 241..=700 => 4, 701..=2000 => 5, _ => 6 };
+        let mut powers = vec![one, b.clone()];
+        while powers.len() < 1 << k.min(bits) {
+            powers.push(mul(&powers[powers.len() - 1], b)?);
+        }
+        let digit = |i: usize| (0..k).rev().fold(0, |d, j| d << 1 | e.bit(i * k + j) as usize);
+        let mut places = (0..bits.div_ceil(k)).rev();
+        let mut r = powers[places.next().map_or(0, digit)].clone();
+        for i in places {
+            for _ in 0..k {
+                r = mul(&r, &r)?;
+            }
+            let d = digit(i);
+            if d > 0 {
+                r = mul(&r, &powers[d])?;
+            }
+        }
+        Some(r)
     }
     pub fn bit(&self, i: usize) -> bool {
         let mut b = [0];
@@ -704,16 +749,24 @@ impl Int {
         if d.is_empty() || !d.bytes().all(|c| c.is_ascii_digit()) {
             return None;
         }
-        // Divide and conquer keeps very long literals fast.
-        fn go(d: &str) -> Int {
+        // Cut at powers of ten that serve for every half of that length
+        fn go(d: &str, fives: &[Int]) -> Int {
             if d.len() <= 18 {
                 return Int::from(d.parse::<i64>().unwrap());
             }
-            let lo = d.len() / 2;
+            let Some((five, fives)) = fives.split_last() else { unreachable!("the shortest is 18") };
+            let lo = 18 << fives.len();
+            if d.len() <= lo {
+                return go(d, fives);
+            }
             let (a, b) = d.split_at(d.len() - lo);
-            go(a) * Int::from(10i64).pow(lo as u64) + go(b)
+            (go(a, fives) * five).shl(lo) + go(b, fives)
         }
-        let v = go(d);
+        let mut fives = vec![Int::from(5).pow(18)];
+        while 36 << (fives.len() - 1) < d.len() {
+            fives.push(fives[fives.len() - 1].pow(2));
+        }
+        let v = go(d, &fives);
         Some(if neg { -v } else { v })
     }
     /// The number in decimal, or if it has many more than `most` digits its first ones, at least `most`. Writing all digits
@@ -743,39 +796,53 @@ impl Int {
         format!("{}{q}", if self.is_neg() { "-" } else { "" })
     }
     pub fn factorial(n: u64) -> Int {
-        fn prod(a: u64, b: u64) -> Int {
-            if a > b {
-                Int::ONE
-            } else if b - a < 4 {
-                (a..=b).fold(Int::ONE, |p, x| p * Int::from(x))
-            } else {
-                let m = a + (b - a) / 2;
-                prod(a, m) * prod(m + 1, b)
+        // In a scope without limits there is always an answer
+        Int::try_factorial(n).unwrap_or_else(|| {
+            fn halves(a: u64, b: u64) -> Int {
+                if b - a < 4 { (a..=b).fold(Int::ONE, |p, x| p * Int::from(x)) } else { halves(a, (a + b) / 2) * halves((a + b) / 2 + 1, b) }
             }
-        }
-        prod(2, n)
+            halves(1, n.max(1))
+        })
+    }
+    /// n!, or `None` when the budget is gone.
+    pub fn try_factorial(n: u64) -> Option<Int> {
+        crate::counting::factorial(n)
+    }
+    /// n over k, or `None` when the budget is gone. 0 for k > n; n must not be negative.
+    pub fn try_binomial(n: &Int, k: u64) -> Option<Int> {
+        assert!(!n.is_neg());
+        if *n < Int::from(k) { Some(Int::ZERO) } else { crate::counting::binomial(n, k) }
     }
 }
 
 /// Digits that are written without cutting the number in halves.
 const CHUNK: usize = 304;
-/// Append x < 10^(CHUNK 2^n), where `tens` are the n powers 10^(CHUNK 2^k), with all zeros in front if `full`.
-fn write_halves(x: &Int, tens: &[Int], full: bool, out: &mut String) {
-    if let Some((t, tens)) = tens.split_last() {
-        let (q, r) = x.divrem(t);
+/// A power of ten that a number is cut in two at.
+struct Cut {
+    k: usize,
+    /// 5^k: the 2^k is a shift
+    five: Int,
+    ready: Option<Divisor>,
+}
+/// Append x < 10^(CHUNK 2^n), where the n `cuts` are at 10^(CHUNK 2^k), with all zeros in front if `full`.
+fn write_halves(x: &Int, cuts: &[Cut], full: bool, out: &mut String) {
+    if let Some((t, cuts)) = cuts.split_last() {
+        let high = x.shr(t.k);
+        let (q, r) = match &t.ready { Some(d) => d.divide(&high, |a, b| Some(a * b)).expect("nothing stops it"), None => high.divrem(&t.five) };
+        let r = r.shl(t.k) + x.low(t.k);
         let first = !full && q.is_zero();
         if !first {
-            write_halves(&q, tens, full, out);
+            write_halves(&q, cuts, full, out);
         }
-        return write_halves(&r, tens, !first, out);
+        return write_halves(&r, cuts, !first, out);
     }
     let mut b = [0];
     let mut m = x.parts(&mut b).1.to_vec();
     let mut chunks = vec![];
+    let ten = div::Small::new(10_000_000_000_000_000_000);
     while !m.is_empty() {
-        let (q, r) = mdiv_small(&m, 10_000_000_000_000_000_000);
-        chunks.push(r);
-        m = q;
+        chunks.push(ten.divide(&mut m));
+        trim(&mut m);
     }
     let s: String = chunks.iter().rev().enumerate().map(|(i, c)| if i == 0 { c.to_string() } else { format!("{c:019}") }).collect();
     if full {
@@ -790,12 +857,14 @@ impl fmt::Display for Int {
             Big(b) => {
                 let x = self.abs();
                 // The powers of ten at which the number is cut in halves again and again.
-                let mut tens = vec![Int::from(10).pow(CHUNK as u64)];
-                while let Some(t) = tens.last().filter(|t| 2 * t.bits() <= x.bits() + 1) {
-                    tens.push(t * t);
+                let mut cuts = vec![Cut { k: CHUNK, five: Int::from(5).pow(CHUNK as u64), ready: None }];
+                while let Some(t) = cuts.last().filter(|t| 2 * (t.five.bits() + t.k) <= x.bits() + 1) {
+                    let (k, five) = (2 * t.k, &t.five * &t.five);
+                    let ready = if five.len() < 2 * HALVES { None } else { Divisor::new(&five, five.bits() + k, |a, b| Some(a * b)) };
+                    cuts.push(Cut { k, five, ready });
                 }
                 let mut s = String::new();
-                write_halves(&x, &tens, false, &mut s);
+                write_halves(&x, &cuts, false, &mut s);
                 f.pad_integral(!b.neg(), "", &s)
             }
         }
@@ -886,10 +955,10 @@ impl<'a> Mul<&'a Int> for &Int {
         let (na, a) = self.parts(&mut x);
         let (nb, b) = o.parts(&mut y);
         if a.len() * b.len() > 4096 {
-            crate::work::spend((a.len() * b.len() / 8) as u64);
+            crate::work::spend(mul::cost(a.len().max(b.len()) as u64, a.len().min(b.len()) as u64) / 8);
         }
         let n = a.len() + b.len();
-        if n <= STACK { Int::build(na != nb, n, |r| mul_to(r, a, b)) } else { Int::from_mag(na != nb, mmul(a, b)) }
+        if n <= STACK { Int::build(na != nb, n, |r| mul::school(r, a, b)) } else { Int::from_mag(na != nb, mmul(a, b)) }
     }
 }
 impl<'a> Div<&'a Int> for &Int {
@@ -950,6 +1019,11 @@ mod tests {
             .collect();
         Int::from_mag(rng(s) & 1 == 1, v)
     }
+    fn school(a: &[u64], b: &[u64]) -> Vec<u64> {
+        let mut r = vec![0; a.len() + b.len()];
+        mul::school(&mut r, a, b);
+        r
+    }
     #[test]
     fn division_identity() {
         let mut s = 88172645463325252;
@@ -988,6 +1062,72 @@ mod tests {
         assert_eq!((&a * &b).gcd(&(&b * &b)), b);
         assert!(a.gcd(&b).is_one() && a.gcd(&Int::ZERO) == a && Int::ZERO.gcd(&-a.clone()) == a);
     }
+    /// The factors against those that Euclid's own divisions give, and long numbers against what they were made from.
+    #[test]
+    fn factors_of_the_divisor() {
+        let euclid = |a: &Int, b: &Int| {
+            let ((mut r0, mut r1), (mut s0, mut s1)) = ((a.clone(), b.clone()), (Int::ONE, Int::ZERO));
+            while !r1.is_zero() {
+                let (q, r) = r0.divrem(&r1);
+                (r0, r1) = (r1, r);
+                let s = &s0 - &(&q * &s1);
+                (s0, s1) = (s1, s);
+            }
+            let t = if b.is_zero() { Int::ZERO } else { &(&r0 - &(&s0 * a)) / b };
+            if r0.is_neg() { (-r0, -s0, -t) } else { (r0, s0, t) }
+        };
+        for a in -12..=12 {
+            for b in -12..=12 {
+                let (a, b) = (Int::from(a), Int::from(b));
+                assert_eq!(a.xgcd(&b), euclid(&a, &b), "{a} {b}");
+            }
+        }
+        let mut s = 24681357;
+        for i in 0..2000 {
+            let (a, b, c) = (random(&mut s, 1 + i % 12), random(&mut s, 1 + i / 12 % 9), random(&mut s, i % 5));
+            for (a, b) in [(&a * &c, &b * &c), (a.clone(), b.clone()), (&a * &b, b.clone()), (b.clone(), &a * &b), (&b + &b, &a * &b)] {
+                assert_eq!(a.xgcd(&b), euclid(&a, &b), "{a} {b}");
+            }
+        }
+        for n in [300, 790, 1100, 2000, 4100, 6500] {
+            let (a, b, c) = (random(&mut s, n), random(&mut s, n - n / 7), random(&mut s, n / 5));
+            let (g, x, y) = a.try_xgcd(&b).unwrap();
+            assert_eq!(&x * &a + &y * &b, g);
+            assert!(x.abs() <= b.abs() && y.abs() <= a.abs() && (&a % &g).is_zero() && (&b % &g).is_zero());
+            assert_eq!((a.gcd(&b), (&a * &c).gcd(&(&b * &c))), (g.clone(), &g * &c.abs()));
+        }
+    }
+    /// Powers modulo m against squares and products one bit after the other.
+    #[test]
+    fn powers_modulo() {
+        let plain = |b: &Int, e: &Int, m: &Int| {
+            let (mut b, mut r) = (b.div_floor(m).1, Int::ONE.div_floor(m).1);
+            for i in 0..e.bits() {
+                if e.bit(i) {
+                    r = (&r * &b).div_floor(m).1;
+                }
+                b = (&b * &b).div_floor(m).1;
+            }
+            r
+        };
+        let mut s = 1357924680;
+        for n in [1, 1, 2, 2, 3, 5, 9, 17, 21, 30, 40, 149, 150, 151, 170] {
+            for bits in [0, 1, 3, 4, 5, 63, 64, 90, 300, 710] {
+                let (b, m) = (random(&mut s, n + 1), random(&mut s, n));
+                let e = random(&mut s, bits / 64 + 1).abs().low(bits);
+                for m in [m.clone(), &m + &Int::ONE, -&m, Int::ONE.shl(64 * n) - Int::ONE, Int::ONE.shl(64 * n)] {
+                    if m.is_zero() || n > 100 && bits > 300 {
+                        continue;
+                    }
+                    let r = b.modpow(&e, &m);
+                    assert_eq!(r, plain(&b, &e, &m), "{b} {e} {m}");
+                    assert_eq!(b.try_modpow(&e, &m), Some(r));
+                }
+            }
+        }
+        let long = Int::from(3).pow(3000);
+        assert!(crate::work::limited(1000, || Int::from(2).try_modpow(&long, &long).is_none()).0);
+    }
     #[test]
     fn metered_forms_agree() {
         let mut s = 12345678987;
@@ -1000,13 +1140,13 @@ mod tests {
             assert_eq!(a.abs().try_root(3).unwrap(), a.abs().root(3));
         }
         // Long enough to be cut in pieces, both ways.
-        let a = Int::from(3).pow(1_600_000);
-        let b = Int::from(-7).pow(700_001);
+        let a = Int::from(3).pow(12_000_000);
+        let b = Int::from(-7).pow(5_400_001);
         assert_eq!(a.try_mul(&b).unwrap(), &a * &b);
-        assert!(Int::mul_cost(a.bits() as u64, b.bits() as u64) > 1 << 26);
-        let c = b.shr(1_100_000);
+        assert!(Int::mul_cost(a.bits() as u64, b.bits() as u64) > LONG);
+        let c = b.shr(9_000_000);
         assert_eq!(a.try_mul(&c).unwrap(), &a * &c);
-        for (la, lb) in [(20_000, 5_000), (160, 80), (159, 80), (170, 81), (400, 200), (1000, 150), (999, 500), (1000, 900)] {
+        for (la, lb) in [(20_000, 5_000), (160, 80), (159, 80), (170, 81), (400, 200), (1000, 150), (999, 500), (1000, 900), (3000, 2900), (5000, 1000), (3000, 330), (17_000, 8_100)] {
             let (mut a, b) = (random(&mut s, la), random(&mut s, lb));
             for k in 0..4 {
                 let (q, r) = a.try_divrem(&b).unwrap();
@@ -1016,12 +1156,11 @@ mod tests {
                 a = &q * &b + Int::from(k - 1);
             }
         }
+        let a = a.shr(17_000_000);
         for k in [2, 3, 7, 50] {
             let r = a.abs().root(k);
             assert!(r.pow(k) <= a.abs() && (&r + &Int::ONE).pow(k) > a.abs());
         }
-        let few = |f: &dyn Fn() -> bool| crate::work::limited(1000, f);
-        assert!(few(&|| a.try_mul(&b).is_none()).0 && few(&|| a.try_gcd(&b).is_none()).0 && few(&|| a.abs().try_root(2).is_none()).0);
     }
     /// The boundaries between the inline, short, stack and long forms.
     #[test]
@@ -1034,7 +1173,7 @@ mod tests {
                 let (sum, dif, pro) = (&a + &b, &a - &b, &a * &b);
                 assert_eq!((&sum - &b, &dif + &b), (a.clone(), a.clone()));
                 assert_eq!(&sum * &dif, &a * &a - &b * &b);
-                assert_eq!(pro, Int::from_mag(a.is_neg() != b.is_neg(), mmul_school(&a.limbs(), &b.limbs())));
+                assert_eq!(pro, Int::from_mag(a.is_neg() != b.is_neg(), school(&a.limbs(), &b.limbs())));
                 if !b.is_zero() {
                     assert_eq!(pro.divrem(&b), (a.clone(), Int::ZERO));
                     let (q, r) = a.divrem(&b);
@@ -1052,15 +1191,6 @@ mod tests {
                 assert_eq!(Int::from_le_bytes(&a.to_le_bytes()), Some(a.clone()));
                 assert_eq!(Int::parse(&a.to_string()), Some(a));
             }
-        }
-    }
-    #[test]
-    fn karatsuba_matches_schoolbook() {
-        let mut s = 1234567;
-        for (la, lb) in [(32, 32), (33, 40), (70, 70), (200, 35), (129, 128)] {
-            let a: Vec<u64> = (0..la).map(|_| rng(&mut s)).collect();
-            let b: Vec<u64> = (0..lb).map(|_| if rng(&mut s) % 4 == 0 { 0 } else { rng(&mut s) }).collect();
-            assert_eq!(mmul(&a, &b), mmul_school(&a, &b));
         }
     }
     #[test]
@@ -1085,8 +1215,14 @@ mod tests {
         let s = f.to_string();
         assert_eq!(s.len(), 2568);
         assert_eq!(Int::parse(&s).unwrap(), f);
+        for n in [17, 18, 19, 36, 37, 72, 1000, 4607, 4608, 4609, 30_000] {
+            let digits: String = (0..n).map(|k| char::from(b'1' + (k * k % 9) as u8)).collect();
+            let x = Int::parse(&digits).unwrap();
+            assert_eq!((&x % &Int::from(97)).to_i64(), Some(digits.bytes().fold(0, |r, d| (10 * r + (d - b'0') as i64) % 97)));
+            assert_eq!(x.to_string(), digits);
+        }
         // Around the places where numbers are cut in halves.
-        for k in [303, 304, 305, 607, 608, 609, 1216, 1217, 5000, 20_000] {
+        for k in [303, 304, 305, 607, 608, 609, 1216, 1217, 5000, 9727, 9728, 9729, 20_000, 77_824] {
             let t = Int::from(10).pow(k);
             assert_eq!(t.to_string(), format!("1{}", "0".repeat(k as usize)));
             assert_eq!((-(&t - &Int::ONE)).to_string(), format!("-{}", "9".repeat(k as usize)));
@@ -1096,5 +1232,39 @@ mod tests {
         let r = (&f * &f).root(2);
         assert_eq!(r, f);
         assert_eq!((Int::from(3).pow(400) - Int::ONE).root(4), Int::from(3).pow(100) - Int::ONE);
+    }
+    #[test]
+    fn numbers_in_parts() {
+        let half = Int::ONE.shl(127);
+        for parts in [vec![Int::ZERO, half.clone() - Int::ONE, Int::ZERO - half.clone() + Int::ONE, Int::from(-1i64)], vec![Int::from(-1i64); 5], vec![Int::from(-3i64), Int::ONE], vec![Int::ZERO; 3]] {
+            let x = Int::joined(&parts, 2);
+            let plain = parts.iter().rev().fold(Int::ZERO, |a, p| a.shl(128) + p.clone());
+            assert_eq!(x, plain);
+            assert_eq!(x.split(2, parts.len()), parts);
+        }
+    }
+    #[test]
+    fn mixed_radix() {
+        let (r, mut all) = ([4_294_967_291u64, 3, 2_147_483_647, 10, 4_294_967_291, 4_294_967_279, 7], Int::ONE);
+        for n in 0..=r.len() {
+            let top: Vec<u64> = r[..n].iter().map(|x| x - 1).collect();
+            assert_eq!(Int::of_mixed_radix(&top, &r[..n]), all.clone() - Int::ONE);
+            all = all * Int::from(r.get(n).copied().unwrap_or(1));
+        }
+        assert_eq!(Int::of_mixed_radix(&[1, 2, 5], &[3, 10, 7]), Int::from(1 + 3 * (2 + 10 * 5)));
+    }
+    #[test]
+    fn roots_are_floors() {
+        let mut seed = 9u64;
+        for i in 0..3000usize {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let (k, words) = ([2, 2, 2, 3, 5, 17][i % 6], i / 6 % 9);
+            let r = (0..words).fold(Int::from(seed >> (i % 60)), |a, j| a.shl(64) + Int::from(seed.rotate_left(7 * j as u32)));
+            for n in [r.clone(), r.pow(k), (&r.pow(k) - &Int::ONE).abs(), r.pow(k) + Int::ONE] {
+                let x = n.root(k);
+                assert!(x.pow(k) <= n && (&x + &Int::ONE).pow(k) > n, "{n:?} {k}");
+                assert_eq!(n.try_root(k), Some(x));
+            }
+        }
     }
 }

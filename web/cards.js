@@ -192,8 +192,11 @@ const CARDS = {
   sources(c, area) {
     const by = new Map();
     for (const s of c.sources) { const k = s.source + s.url; if (!by.has(k)) by.set(k, []); by.get(k).push(s); }
+    const said = v => prose(v.map(s => `${[s.claim, s.value].filter(Boolean).join(': ')}${s.valid ? ` (${s.valid})` : ''}`).filter(Boolean).join('; '), area);
+    // A table of all elements has a claim for each of them: the first ones are shown, and the rest where somebody asks for it
+    const claims = v => v.length < 9 ? el('p', { className: 'claims' }, said(v)) : el('div', { className: 'claims' }, said(v.slice(0, 5)), '; ', el('details', { className: 'why' }, el('summary', {}, `${v.length - 5} more`), said(v.slice(5))));
     return [[el('a', { href: 'credits.html' }, 'All sources')], el('div', { className: 'sources' }, [...by.values()].map(v => el('div', {},
-      el('p', { className: 'claims' }, prose(v.map(s => `${[s.claim, s.value].filter(Boolean).join(': ')}${s.valid ? ` (${s.valid})` : ''}`).filter(Boolean).join('; '), area)),
+      claims(v),
       el('p', {}, /^https?:/.test(v[0].url) ? el('a', { href: v[0].url, rel: 'noopener noreferrer' }, v[0].source) : v[0].source, `. ${v[0].licence ? sentence(v[0].licence) : ''}${v[0].retrieved ? ` Retrieved ${v[0].retrieved}.` : ''}`))))];
   },
   // The words of the checker stay as they are: nothing may stand between them and the reader
@@ -555,6 +558,8 @@ function moved(scene, values) {
   }, scene.source);
 }
 function picture(box, c) {
+  // What draws comes last, so that nobody waits for it
+  if (!window.QuodPlot?.mount || !window.QuodPlot3D) { addEventListener('DOMContentLoaded', () => { if (box.isConnected) picture(box, c); }, { once: true }); return; }
   const scene = c.kind === 'bars' ? columns(c) : c.scene;
   if (c.kind !== 'plot' || !scene.source) { pictures.set(c, QuodPlot.mount(box, readable(scene))); return; }
   sources.set(c, scene.source);
@@ -747,19 +752,3 @@ function numberLine(spans) {
 }
 return { el, math, human, prose, piece, inline, sentence, because, GRADES, mark, copy, wide, reach, broken, whole, CARDS, picture, knob, turned, lent };
 };
-/** A file of the engine as it comes in; `tell` hears how much of it is there, as "2.1 of 6.8 MB". */
-QuodCards.fetched = async (file, tell = () => {}) => {
-  const r = await fetch(file);
-  if (!r.ok) throw new Error(r.status === 404 ? `${file} is missing. Run scripts/build-web.sh.` : `The server answered ${r.status}.`);
-  let got = 0, all = +r.headers.get('content-length');
-  if (r.headers.get('content-encoding')) {
-    // Of a packed file the server says the packed size. Asked for one byte, it says how many there are
-    all = 0;
-    fetch(file, { headers: { Range: 'bytes=0-0' } }).then(o => { all = +(o.headers.get('content-range') || '').split('/')[1] || 0; o.body.cancel(); }, () => { /* then without it */ });
-  }
-  const mb = n => (n / 1e6).toFixed(1);
-  const count = new TransformStream({ transform(c, out) { got += c.length; tell(`${mb(got)}${all ? ` of ${mb(all)}` : ''} MB`); out.enqueue(c); } });
-  return new Response(r.body.pipeThrough(count), { headers: { 'Content-Type': 'application/wasm' } });
-};
-/** The same as a module, compiled while it comes in. */
-QuodCards.compiled = (file, tell) => WebAssembly.compileStreaming(QuodCards.fetched(file, tell));

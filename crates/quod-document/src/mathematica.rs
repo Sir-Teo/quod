@@ -636,6 +636,13 @@ fn tidy_code(t: &str) -> String {
     v.join("\n").trim().to_string()
 }
 
+/// Does this line end in an operator that wants something after it? The `&` of a function, `x++` and `x--` stand behind what they
+/// belong to and want nothing.
+fn goes_on(l: &str) -> bool {
+    let l = l.trim_end();
+    let function = l.ends_with('&') && !l.ends_with("&&");
+    !function && !["++", "--"].iter().any(|o| l.ends_with(o)) && (l.ends_with([',', '+', '-', '*', '/', '^', '=', '&', '|', '<', '>', '@', '~', '(', '[', '{']) || l.ends_with("/;"))
+}
 /// Read a package or script. Special comments such as `(* ::Section:: *)` mark cells;
 /// otherwise a blank line between complete statements starts a new one.
 pub fn read_wl(src: &str) -> Result<(Notebook, Vec<String>), String> {
@@ -678,7 +685,7 @@ pub fn read_wl(src: &str) -> Result<(Notebook, Vec<String>), String> {
             }
             continue;
         }
-        if l.is_empty() && !code.is_empty() && code::bracket_error(&code.join("\n")).is_none() && !code.last().is_some_and(|l| l.ends_with([',', '+', '-', '*', '/', '=', '&', '|', '(', '['])) {
+        if l.is_empty() && !code.is_empty() && code::bracket_error(&code.join("\n")).is_none() && !code.last().is_some_and(|l| goes_on(l)) {
             flush(&mut code, &mut n);
             continue;
         }
@@ -790,5 +797,17 @@ mod tests {
         // Writing and reading again keeps the cells
         let (m, _) = read_wl(&write_wl(&n)).unwrap();
         assert_eq!(m, n);
+    }
+    #[test]
+    fn a_function_ends_its_cell() {
+        let cells = |t: &str| read_wl(t).unwrap().0.cells.iter().map(|c| c.source.clone()).collect::<Vec<_>>();
+        assert_eq!(cells("square = #^2 &\n\nsquare[3]\n"), ["square = #^2 &", "square[3]"]);
+        assert_eq!(cells("n++\n\nn--\n\nn"), ["n++", "n--", "n"]);
+        // These want something after them
+        for t in ["a = b &&\n\nc", "a = b +\n\nc", "f /@\n\n{1, 2}", "f[x_] := x /;\n\nx > 0", "a ->\n\n3"] {
+            assert_eq!(cells(t).len(), 1, "{t}");
+        }
+        let nb = "Notebook[{Cell[BoxData[RowBox[{\"f\", \"=\", RowBox[{SuperscriptBox[\"#\", \"2\"], \"&\"}]}]], \"Input\"], Cell[BoxData[RowBox[{\"f\", \"[\", \"3\", \"]\"}]], \"Input\"]}]";
+        assert_eq!(read_nb(nb).unwrap().0.cells.len(), 2);
     }
 }

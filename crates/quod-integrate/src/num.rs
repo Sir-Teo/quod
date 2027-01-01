@@ -1,6 +1,5 @@
 //! Machine-precision complex evaluation, used only to pick signs and as the fallback check.
 use quod_expr::{Expr, Node};
-use quod_num::Rat;
 use std::f64::consts::PI;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -118,47 +117,66 @@ pub fn eval(e: &Expr, env: &[(Expr, f64)]) -> Option<C> {
         }
         Node::Fn(h, a) => (h.as_sym()?.name(), a),
     };
-    match (h, a.len()) {
-        ("Plus", _) => return a.iter().try_fold(c(0.0, 0.0), |s, x| Some(s.add(eval(x, env)?))),
-        ("Times", _) => return a.iter().try_fold(ONE, |s, x| Some(s.mul(eval(x, env)?))),
-        ("Power", 2) => {
-            if a[0].is_sym("E") {
-                return Some(eval(&a[1], env)?.exp());
-            }
-            let b = eval(&a[0], env)?;
-            if a[1].as_rat().is_some_and(|r| r == Rat::frac(1, 2)) {
-                return Some(b.sqrt());
-            }
-            if a[1].as_rat().is_some_and(|r| r == Rat::frac(-1, 2)) {
-                return Some(b.sqrt().inv());
-            }
-            return Some(b.pow(eval(&a[1], env)?));
+    if h == "Power" && a.len() == 2 && a[0].is_sym("E") {
+        return Some(eval(&a[1], env)?.exp());
+    }
+    if a.len() == 1 && !crate::ops::SPECIAL.contains(&h) {
+        return joined(h, a, &[eval(&a[0], env)?]);
+    }
+    if a.len() < 5 {
+        let mut v = [ONE; 4];
+        for (v, x) in v.iter_mut().zip(a) {
+            *v = eval(x, env)?;
         }
-        _ => {}
+        return joined(h, a, &v[..a.len()]);
     }
-    if crate::ops::SPECIAL.contains(&h) {
-        let v: Option<Vec<C>> = a.iter().map(|x| eval(x, env)).collect();
-        return Some(opaque(h, &v?));
-    }
-    if a.len() != 1 {
+    joined(h, a, &a.iter().map(|x| eval(x, env)).collect::<Option<Vec<C>>>()?)
+}
+/// Whether an exponent is 1/2 (true) or -1/2 (false).
+fn half(e: &Expr) -> Option<bool> {
+    let (Node::Rat(r) | Node::Dec(r, _)) = e.node() else { return None };
+    if r.den().to_i64() != Some(2) {
         return None;
     }
-    unary(h, eval(&a[0], env)?)
+    match r.num().to_i64()? {
+        1 => Some(true),
+        -1 => Some(false),
+        _ => None,
+    }
+}
+/// The value of h[a...] from those of the arguments.
+fn joined(h: &str, a: &[Expr], v: &[C]) -> Option<C> {
+    match (h, v) {
+        ("Plus", _) => Some(v.iter().fold(c(0.0, 0.0), |s, x| s.add(*x))),
+        ("Times", _) => Some(v.iter().fold(ONE, |s, x| s.mul(*x))),
+        ("Power", [b, n]) => Some(if a[0].is_sym("E") {
+            n.exp()
+        } else {
+            match half(&a[1]) {
+                Some(true) => b.sqrt(),
+                Some(false) => b.sqrt().inv(),
+                None => b.pow(*n),
+            }
+        }),
+        _ if crate::ops::SPECIAL.contains(&h) => Some(opaque(h, v)),
+        (_, [x]) => unary(h, *x),
+        _ => None,
+    }
 }
 /// Value of e and an estimate of its rounding error, by pushing the error of each part
 /// through the operation that uses it.
 pub fn eval_err(e: &Expr, env: &[(Expr, f64)]) -> Option<(C, f64)> {
     const U: f64 = 2.3e-16;
-    let v = eval(e, env)?;
     let a = e.args();
-    if a.is_empty() || !v.finite() {
-        return Some((v, U * v.abs()));
-    }
-    let h = e.head_name()?;
-    if crate::ops::SPECIAL.contains(&h) || h == "RootSum" {
-        return Some((v, U * v.abs()));
-    }
+    let head = if a.is_empty() { None } else { e.head_name() };
+    let Some(h) = head.filter(|h| *h != "RootSum" && !crate::ops::SPECIAL.contains(h)) else {
+        return eval(e, env).map(|v| (v, U * v.abs()));
+    };
     let p: Vec<(C, f64)> = a.iter().map(|t| eval_err(t, env)).collect::<Option<_>>()?;
+    let v = joined(h, a, &p.iter().map(|t| t.0).collect::<Vec<_>>())?;
+    if !v.finite() {
+        return Some((v, U * v.abs()));
+    }
     // how far the value moves when an argument moves by its error
     let moved = |w: Option<C>| w.filter(|w| w.finite()).map_or(f64::INFINITY, |w| w.sub(v).abs());
     let push = |g: &dyn Fn(C) -> Option<C>, (u, d): (C, f64)| {
@@ -169,7 +187,7 @@ pub fn eval_err(e: &Expr, env: &[(Expr, f64)]) -> Option<(C, f64)> {
         ("Plus", _) => p.iter().map(|t| t.1 + U * t.0.abs()).sum(),
         ("Times", _) => (0..p.len()).map(|k| p.iter().enumerate().map(|(j, t)| if j == k { t.1 + U * t.0.abs() } else { t.0.abs() + t.1 }).product::<f64>()).sum(),
         ("Power", [b, n]) => {
-            let root = a[1].as_rat().is_some_and(|r| r == Rat::frac(1, 2) || r == Rat::frac(-1, 2));
+            let root = half(&a[1]).is_some();
             let f = |b: C, n: C| if root { let s = b.sqrt(); if n.re < 0.0 { s.inv() } else { s } } else { b.pow(n) };
             if a[0].is_sym("E") { push(&|n| Some(n.exp()), *n) } else if a[1].is_number() { push(&|b| Some(f(b, n.0)), *b) } else { push(&|b| Some(f(b, n.0)), *b) + push(&|n| Some(f(b.0, n)), *n) }
         }

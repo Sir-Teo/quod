@@ -1145,6 +1145,9 @@ dependencies = [
 [[package]]
 name = "quod-split"
 version = "0.1.0"
+dependencies = [
+ "quod-unpack",
+]
 
 [[package]]
 name = "quod-story"
@@ -1162,6 +1165,10 @@ dependencies = [
  "quod-num",
  "quod-poly",
 ]
+
+[[package]]
+name = "quod-unpack"
+version = "0.1.0"
 
 [[package]]
 name = "quod-wasm"

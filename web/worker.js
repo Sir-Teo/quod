@@ -1,34 +1,31 @@
 // Runs the engine off the main thread, so that a long computation can be stopped by ending this worker.
 // The page compiles the engine once and sends it here, so a new worker starts at once.
 'use strict';
-let wasm, ready;
-// The engine comes in two halves: `core.wasm` has what everyday questions need, `rest.wasm` everything else. The page sends
-// the second one when it has it. It takes what it needs of the first one out of the table of functions, from the place that
-// the global with the number of the engine says, and puts its own functions into the empty places. A question that comes to
-// an empty place breaks off, and the page asks it again when both halves are here.
-let half = 'late';
-function join(rest) {
-  const from = Object.entries(wasm).find(e => e[0].startsWith('quod-'))[1].value, all = { ...wasm };
-  for (let k = from; k < wasm.table.length; k++) all[(k - from).toString(16)] = wasm.table.get(k);
-  // Halves of two engines do not fit: then the page was renewed on the server between one and the other
-  try { new WebAssembly.Instance(rest, { core: all }); half = 'here'; } catch { half = 'another'; }
-}
+importScripts('join.js');
+let wasm, trouble = null;
 class Missing extends Error {}
-const RENEWED = 'Quod was renewed on the server since this page was opened. Reload the page.';
-// A table that few questions need lies beside the engine as a pack and is fetched when a question reads it. The worker waits
-// for it on the spot, so that nothing has to be asked again. Its name has a number made of the content: it never belongs to
+// Parts of the engine and tables lie beside it, one file each, and are fetched when a question comes to them. The worker waits
+// on the spot, so that nothing has to be asked again. Their names have a number made of the content: a file never belongs to
 // another engine, and a copy that is kept is always the right one (sw.js).
-function pack(at, n) {
-  const name = dec.decode(new Uint8Array(wasm.memory.buffer, at, n)), r = new XMLHttpRequest();
-  r.open('GET', `packs/${name}.pack`, false);
+function fetched(file, what) {
+  postMessage({ waiting: true });
+  const r = new XMLHttpRequest();
+  r.open('GET', file, false);
   r.responseType = 'arraybuffer';
+  r.timeout = 60000;
   try { r.send(); } catch { /* no connection */ }
-  if (r.status === 404) throw new Missing(RENEWED);
-  if (r.status !== 200) throw new Missing('This question needs a table that is not on this device yet. Ask again when there is a connection.');
-  input(new Uint8Array(r.response));
+  postMessage({ waiting: false });
+  if (r.status === 404) throw new Missing('Quod was renewed on the server since this page was opened. Reload the page.');
+  if (r.status !== 200) throw new Missing(`This question needs ${what} that is not on this device yet. Ask again when there is a connection.`);
+  return new Uint8Array(r.response);
 }
-// WebAssembly has no clock of its own. With this one the engine stops by itself after ten seconds and says so.
-const HOST = { env: { quod_now: () => performance.now() / 1000, quod_pack: pack } };
+/** What `data` has: the core and what unpacks the parts, and the parts that were fetched for an earlier worker. */
+const begin = ({ core, tool, parts }) => QuodJoin({
+  core, tool, parts,
+  get: name => fetched(`parts/${name}.part`, 'a part of the engine'),
+  pack: name => fetched(`packs/${name}.pack`, 'a table'),
+  fresh: (part, module) => postMessage({ part, module }),
+});
 const enc = new TextEncoder(), dec = new TextDecoder();
 function input(b) {
   const p = wasm.quod_input(b.length);
@@ -42,10 +39,7 @@ function call(name, text, arg) {
 }
 /** Who asks: the date, the language, and the time for a question about other places. */
 const head = (today, locale) => `${today} ${locale} ${Math.floor(Date.now() / 1000)}`;
-const failed = (id, e) => {
-  if (half === 'another' && !(e instanceof Missing)) e = new Missing(RENEWED);
-  postMessage({ id, crash: String(e && e.message || e), missing: e instanceof Missing, wait: half === 'late' && !(e instanceof Missing) });
-};
+const failed = (id, e) => postMessage({ id, crash: String(e && e.message || e), missing: e instanceof Missing });
 // The cards of a page follow one by one. In between, a new question can take over.
 let asked = 0;
 function cards(id) {
@@ -100,9 +94,7 @@ const KINDS = {
     postMessage({ id, ...call('quod_plot', `${box.join(' ')}\n${source}`, svg ? 1 : 0) });
   },
 };
-onmessage = async ({ data }) => {
-  if (data.wasm) ready = WebAssembly.instantiate(data.wasm, HOST).then(m => { wasm = m.exports; });
-  if (data.rest) ready = ready.then(() => join(data.rest));
-  if (!data.kind) return;
-  try { await ready; KINDS[data.kind](data); } catch (e) { failed(data.id, e); }
+onmessage = ({ data }) => {
+  if (data.core) { try { wasm = begin(data); } catch (e) { trouble = e; } return; }
+  try { if (trouble) throw trouble; KINDS[data.kind](data); } catch (e) { failed(data.id, e); }
 };

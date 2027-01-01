@@ -6,6 +6,7 @@
 //! Factoring runs trial division, perfect powers, Fermat's method, Pollard's rho (Brent),
 //! Pollard's p - 1 and the elliptic curve method under a work budget, and says when a
 //! composite part could not be split.
+pub use crate::counting::{nth_prime, prime_count, primes_between};
 use crate::{work, Int};
 use std::cell::RefCell;
 
@@ -357,6 +358,9 @@ pub fn is_provable_range(n: &Int) -> bool {
 /// Deterministic below 3.3e24; Baillie-PSW above. `Some(false)` is always a proof. `None` when the meter ran out before it
 /// was known, which cannot happen below 2^64.
 pub fn is_prime(n: &Int) -> Option<bool> {
+    if let Some(n) = n.to_u64() {
+        return Some(word_is_prime(n));
+    }
     if *n < Int::from(2) {
         return Some(false);
     }
@@ -380,6 +384,58 @@ pub fn is_prime(n: &Int) -> Option<bool> {
         }
     }
     ring!(n, probable, big)
+}
+thread_local! {
+    static BELOW: std::cell::RefCell<Vec<u64>> = const { std::cell::RefCell::new(vec![]) };
+}
+/// The i-th prime number counting down from 2^31, beginning with 2^31 - 1: for calculations modulo many primes.
+pub fn below_2_31(i: usize) -> u64 {
+    BELOW.with(|c| {
+        let mut v = c.borrow_mut();
+        while v.len() <= i {
+            let mut q = v.last().map_or((1 << 31) - 1, |x| x - 2);
+            while !word_is_prime(q) {
+                q -= 2;
+            }
+            v.push(q);
+        }
+        v[i]
+    })
+}
+/// Miller's test with bases that leave no composite number of one word: 2, 3, 5 and 7 up to 3 215 031 751, with 11 and 13 up
+/// to 3 474 749 660 383, and the first twelve primes beyond that (Jaeschke 1993; Sorenson and Webster 2015).
+fn word_is_prime(n: u64) -> bool {
+    for p in SMALL {
+        if n <= p || n % p == 0 {
+            return n == p;
+        }
+    }
+    if n < 41 * 41 {
+        return true;
+    }
+    // Montgomery's products: a b / 2^64 modulo n
+    let inverse = (0..5).fold(n.wrapping_mul(3) ^ 2, |x, _| x.wrapping_mul(2u64.wrapping_sub(n.wrapping_mul(x))));
+    let mul = |a: u64, b: u64| {
+        let t = a as u128 * b as u128;
+        let m = (t as u64).wrapping_mul(inverse) as u128 * n as u128;
+        let (r, below) = ((t >> 64) as u64).overflowing_sub((m >> 64) as u64);
+        if below { r.wrapping_add(n) } else { r }
+    };
+    let one = (u64::MAX % n + 1) % n;
+    let square = ((1u128 << 64) % n as u128 * ((1u128 << 64) % n as u128) % n as u128) as u64;
+    let (twos, minus) = ((n - 1).trailing_zeros(), n - one);
+    let odd = (n - 1) >> twos;
+    let many = if n < 3_215_031_751 { 4 } else if n < 3_474_749_660_383 { 6 } else { 12 };
+    SMALL[..many].iter().all(|b| {
+        let (b, mut x) = (mul(*b, square), one);
+        for i in (0..64 - odd.leading_zeros()).rev() {
+            x = mul(x, x);
+            if odd >> i & 1 == 1 {
+                x = mul(x, b);
+            }
+        }
+        x == one || (0..twos).any(|_| { let last = x == minus; x = mul(x, x); last })
+    })
 }
 /// Some(true) when n is proved prime, Some(false) when proved composite, None when neither
 /// could be done within the default work budget.
@@ -561,7 +617,7 @@ fn with_sieve<T>(m: u64, f: impl FnOnce(&dyn Fn(u64) -> bool) -> T) -> T {
         f(&|x: u64| x == 2 || (x & 1 == 1 && bits[(x / 128) as usize] >> (x / 2 % 64) & 1 == 1))
     })
 }
-fn primes_upto(m: u64) -> Vec<u64> {
+pub(crate) fn primes_upto(m: u64) -> Vec<u64> {
     with_sieve(m + 1, |is| (2..=m).filter(|&x| is(x)).collect())
 }
 /// Pollard's p - 1 with a simple second stage.
@@ -831,6 +887,33 @@ mod tests {
     }
     fn int(s: &str) -> Int {
         Int::parse(s).unwrap()
+    }
+    #[test]
+    fn one_word_primes() {
+        assert_eq!([0, 1, 2].map(below_2_31), [2_147_483_647, 2_147_483_629, 2_147_483_587]);
+        let mut sieve = vec![true; 200_000];
+        for i in 2..450 {
+            (i * i..200_000).step_by(i).for_each(|j| sieve[j] = false);
+        }
+        for (n, prime) in sieve.iter().enumerate().skip(2) {
+            assert_eq!(word_is_prime(n as u64), *prime, "{n}");
+        }
+        assert!(!word_is_prime(0) && !word_is_prime(1));
+        // Strong pseudoprimes to the bases 2 to 7, to 13 and to 31, and Carmichael numbers
+        for n in [3_215_031_751, 3_474_749_660_383, 341_550_071_728_321, 3_825_123_056_546_413_051, 1_122_004_669_633, 9_746_347_772_161, u64::MAX] {
+            assert!(!word_is_prime(n), "{n}");
+        }
+        for n in [18_446_744_073_709_551_557, 9_223_372_036_854_775_783, 4_294_967_291, 4_294_967_311, 1_000_000_007, 999_999_999_989] {
+            assert!(word_is_prime(n), "{n}");
+        }
+        let mut seed = 3u64;
+        for i in 0..3000 {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let n = Int::from(seed >> (i % 40) | 1);
+            if n > Int::from(41 * 41) && SMALL.iter().all(|p| !n.divrem(&Int::from(*p)).1.is_zero()) {
+                assert_eq!(Some(word_is_prime(n.to_u64().unwrap())), ring!(&n, probable, false), "{n:?}");
+            }
+        }
     }
     #[test]
     fn primes() {

@@ -240,8 +240,11 @@ pub fn nth_derivative(big_f: &Expr, x: &Expr, n: u32, f: &Expr) -> Option<Proof>
         (put(big_f), put(f), letter)
     } else { (big_f.clone(), f.clone(), x.clone()) };
     let mut d = from;
-    for _ in 0..n {
+    for k in 1..=n {
         d = diff(&d, &letter)?;
+        if k > 1 {
+            d = diff::gathered(&d).unwrap_or(d);
+        }
     }
     let by = if n == 1 { x.clone() } else { Expr::list(vec![x.clone(), Expr::from(n as i64)]) };
     let back = |e: &Expr| if formal { e.rebuild_with(&|t| (*t == letter).then(|| x.clone()), &mut |t| t) } else { e.clone() };

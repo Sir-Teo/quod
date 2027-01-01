@@ -443,23 +443,23 @@ function look() {
       await c.close();
     }
   });
-  await test('half of the engine is late, then missing', async () => {
+  await test('the parts of the engine are late, then missing', async () => {
     const c = await browser.newContext({ serviceWorkers: 'block' }), s = await c.newPage();
     let come, lost = false;
     const late = new Promise(ok => { come = ok; });
-    await s.route('**/rest.wasm', async r => { if (lost) return r.abort(); await late; return r.continue(); });
+    await s.route(/\/parts\//, async r => { if (lost) return r.abort(); await late; return r.continue(); });
     await s.goto(`${home}#q=2%2B2`);
     await answered(s, '2+2');
     same('with the core', await s.evaluate(() => document.querySelector('.result').textContent), '4');
     const hard = 'Reduce[x^2 + a x + 1 == 0, x]';
     await s.fill('#q', hard); await s.press('#q', 'Enter');
-    await s.waitForFunction(() => /Loading more of the engine/.test(document.querySelector('#page').textContent));
+    await s.waitForFunction(() => /Loading what this question needs/.test(document.querySelector('#page').textContent));
     come();
     await answered(s, hard);
-    same('asked again', await s.evaluate(() => !!now.page && !now.why), true);
+    same('it came', await s.evaluate(() => !!now.page && !now.why), true);
     lost = true;
     await s.reload(); await answered(s, hard);
-    same('without the rest', await s.evaluate(() => now.why), 'This question needs a part of the engine that could not be loaded. Ask again when there is a connection.');
+    same('without the parts', await s.evaluate(() => now.why), 'This question needs a part of the engine that is not on this device yet. Ask again when there is a connection.');
     lost = false;
     await s.fill('#q', '2+3'); await s.press('#q', 'Enter'); await answered(s, '2+3');
     await s.fill('#q', hard); await s.press('#q', 'Enter'); await answered(s, hard);
@@ -522,7 +522,7 @@ function look() {
     await p.goto(home); await p.fill('#q', 'calories in 2 eggs'); await p.press('#q', 'Enter'); await answered(p, 'calories in 2 eggs');
     await p.goto(home);
     same('what the service worker answers for', await p.evaluate(async () => (await navigator.serviceWorker.ready).scope), home);
-    await p.waitForFunction(async () => !!await caches.match('notebook.wasm') && !!navigator.serviceWorker.controller, null, { timeout: 60000 });
+    await p.waitForFunction(async () => !!await caches.match('notebook.qz') && !!navigator.serviceWorker.controller, null, { timeout: 60000 });
     await p.context().setOffline(true);
     await p.goto(`${home}#q=2%5E10`);
     await p.reload();
@@ -543,7 +543,7 @@ function look() {
     s.on('console', m => { if (m.type() === 'error') fault(name, m.text()); });
     await s.goto(`file://${file}`);
     await s.waitForSelector('html[data-ready]', { timeout: 60000 });
-    // The first is answered by the first half of the engine, the second needs the other one
+    // The first is answered by the core, the second needs parts
     for (const [q, want, kind = 'code'] of [['2^64 + 1', '18446744073709551617'], ['Reduce[x^2 + a x + 1 == 0, x]', 'a'], ...table]) {
       const id = await s.evaluate(([kind, q]) => { const id = insert(cells.size, kind, q); run([id]); return id; }, [kind, q]);
       await s.waitForFunction(([id, want]) => { const o = document.querySelector(`#doc [data-id="${id}"] .out`); return o && o.textContent.includes(want) && !/could not|crash/i.test(o.textContent); }, [id, want], { timeout: 60000 });
@@ -564,7 +564,7 @@ function look() {
     const c = await browser.newContext({ serviceWorkers: 'block' }), s = await c.newPage();
     await s.goto(`${home}notebook.html`);
     await s.waitForSelector('html[data-ready]', { timeout: 60000 });
-    await s.evaluate(() => texts());
+    await s.evaluate(async () => { await texts(); await engine.start(); await engine.kept; });
     await c.setOffline(true);
     await alone(s, 'saved after the connection was lost');
     await c.close();
@@ -950,19 +950,19 @@ function look() {
   await test('the notebook can be read before its engine is there', async () => {
     const c = await browser.newContext({ serviceWorkers: 'block' }), p = await c.newPage();
     let come; const late = new Promise(ok => { come = ok; });
-    await p.route('**/rest.wasm', async r => { await late; await r.continue(); });
+    await p.route(/\/parts\//, async r => { await late; await r.continue(); });
     await p.goto(`${home}notebook.html`);
     await p.waitForSelector('html[data-ready]', { timeout: 60000 });
     if (await p.locator('.cell').count() < 5) fault('the notebook', 'its cells are not shown');
-    // The first half of the engine works out this notebook alone, and no line says that something is missing
+    // The core works out this notebook alone, and no line says that something is missing
     const has = t => p.waitForFunction(t => [...document.querySelectorAll('#doc .result')].some(n => n.textContent.includes(t)), t, { timeout: 60000 });
     await has('2.006');
     same('nothing is missing', await p.textContent('#loading'), '');
-    // A cell that needs the second half waits for it, and what was defined before it is still known afterwards
+    // A cell that needs a part waits for it, and what was defined before it is still known afterwards
     await p.evaluate(() => { insert(S.order.length, 'code', 'half = 21'); run([S.order.at(-1)]); });
     await has('21');
     await p.evaluate(() => { insert(S.order.length, 'code', '{2 half, Series[Gamma[x], {x, 0, 1}], PartitionsP[50], AiryAi[1.0]}'); run([S.order.at(-1)]); });
-    await p.waitForFunction(() => /Loading the rest/.test(document.querySelector('#loading').textContent), null, { timeout: 20000 });
+    await p.waitForFunction(() => /Loading what this needs/.test(document.querySelector('#loading').textContent), null, { timeout: 20000 });
     come();
     await has('204226');
     await has('42');

@@ -14,61 +14,26 @@ const said = el('div', { className: 'sr' });
 said.setAttribute('role', 'status');
 document.body.append(said);
 const say = t => { said.textContent = t; };
-const script = src => new Promise((ok, no) => document.head.append(el('script', { src: WEB + src, onload: ok, onerror: () => no(Error(`${src} is missing`)) })));
+const scripts = new Map();
+const script = src => {
+  if (!scripts.has(src)) scripts.set(src, new Promise((ok, no) => document.head.append(el('script', { src: WEB + src, onload: ok, onerror: () => { scripts.delete(src); no(Error(`${src} is missing`)); } }))));
+  return scripts.get(src);
+};
 
 // ---------- the engine ----------
-// As in app.js: the first half answers most questions, the second one is fetched behind it, and one worker does the work.
+// It is that of the Ask page (engine.js), and comes once, with the parts of an answer that cards.js draws.
 const engine = {
-  ready: null, module: null, rest: null, coming: null, worker: null, seq: 0, open: new Map(),
-  /** Once, with the parts of an answer that cards.js draws. */
+  ready: null, worker: null,
   load(tell) {
     return this.ready ??= (async () => {
-      const cards = script('plot.js').then(() => script('plot3d.js')).then(() => script('cards.js'));
-      const r = await fetch(`${WEB}core.wasm`);
-      if (!r.ok) throw Error(r.status === 404 ? 'The engine is missing here. Run scripts/build-web.sh.' : `The server answered ${r.status}.`);
-      const all = r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length');
-      let got = 0;
-      const count = new TransformStream({ transform(c, out) { got += c.length; tell(got, all); out.enqueue(c); } });
-      this.module = await WebAssembly.compileStreaming(new Response(r.body.pipeThrough(count), { headers: { 'Content-Type': 'application/wasm' } }));
+      const cards = Promise.all([script('plot.js').then(() => script('plot3d.js')), script('cards.js')]);
+      cards.catch(() => { /* said below */ });
+      await script('engine.js');
+      const { load, ...all } = QuodEngine();
+      Object.assign(this, all);
+      await load.call(this, tell);
       await cards;
-      this.start();
-      this.more().catch(() => { /* asked for again when it is needed */ });
     })().catch(e => { this.ready = null; throw e; });
-  },
-  more() {
-    return this.coming ??= WebAssembly.compileStreaming(fetch(`${WEB}rest.wasm`)).then(m => { this.rest = m; this.worker.postMessage({ rest: m }); }, e => { this.coming = null; throw e; });
-  },
-  start() {
-    const w = this.worker = new Worker(`${WEB}worker.js`);
-    w.onmessage = ({ data }) => {
-      if (this.worker !== w) return;
-      if (data.wait) { this.again(); return; }
-      this.open.get(data.id)?.hear(data);
-      if (data.crash) this.stop({});
-    };
-    w.onerror = e => { e.preventDefault(); this.stop({ crash: e.message || 'the worker did not start' }); };
-    w.postMessage({ wasm: this.module, rest: this.rest });
-  },
-  /** A question needs the second half, which is still on its way: everything open is asked once more when it is there. */
-  async again() {
-    this.worker.terminate();
-    this.start();
-    const w = this.worker, open = [...this.open];
-    try { await this.more(); } catch { this.stop({ crash: 'This needs a part of the engine that could not be loaded. Try again when there is a connection.' }); return; }
-    if (this.worker === w) for (const [id, o] of open) w.postMessage({ id, ...o.msg });
-  },
-  send(msg, hear) {
-    const id = ++this.seq;
-    this.open.set(id, { msg, hear: data => { if (hear(data)) this.open.delete(id); } });
-    this.worker.postMessage({ id, ...msg });
-  },
-  reply(msg) { return new Promise(ok => this.send(msg, r => { ok(r); return true; })); },
-  stop(why) {
-    const open = [...this.open.values()];
-    this.open.clear();
-    this.worker.terminate();
-    this.start();
-    for (const o of open) o.hear(why);
   },
 };
 // Beside the notebook an example goes into it, and other pages open next to it
@@ -156,7 +121,7 @@ function live(box) {
     const end = () => { clearInterval(clock); note.textContent = ''; out.removeAttribute('aria-busy'); run.textContent = 'Run'; run.classList.remove('stop'); if (busy === box) busy = null; };
     const fail = m => { out.replaceChildren(el('p', { className: 'no' }, el('b', {}, 'No answer.'), ' ', m)); say(m); };
     try {
-      await engine.load((got, all) => { note.textContent = `Loading the engine, this once: ${(got / 1e6).toFixed(1)}${all ? ` of ${(all / 1e6).toFixed(1)}` : ''} MB`; });
+      await engine.load(far => { note.textContent = `Loading the engine, this once: ${far}`; });
     } catch (e) { fail(navigator.onLine ? e.message : 'There is no connection, and the engine was not loaded before.'); end(); return; }
     note.textContent = '';
     if (busy !== box) { end(); return; }
@@ -172,6 +137,7 @@ function live(box) {
       reach(node);
     };
     engine.send({ kind: 'ask', text: q, today: day(), locale: navigator.language || '' }, r => {
+      if ('waiting' in r) return false;
       if (r.crash || !(r.out || r.card || r.done)) {
         if (!some && r.crash) fail(r.crash); else if (r.crash) out.append(el('p', { className: 'dim' }, r.crash));
         end();

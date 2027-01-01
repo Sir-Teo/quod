@@ -24,6 +24,12 @@ pub fn with_prec<T>(p: usize, f: impl FnOnce() -> T) -> T {
 fn charge(n: u64) {
     work::spend(n);
 }
+/// From so many words on an operation stops where the budget ends. What is left then is unknown.
+const LONG: u64 = 4096;
+/// Units for a product of numbers of so many words.
+fn product(a: u64, b: u64) -> u64 {
+    if a * b <= 1024 { a * b } else { crate::mul::cost(a.max(b), a.min(b)) }
+}
 fn spent(n: u64) -> bool {
     !work::spend(n)
 }
@@ -41,7 +47,7 @@ pub struct RealBall {
 }
 /// Numbers with larger exponents become unknown. That spoils the results they go into and nothing else.
 const ELIM: i64 = 1 << 58;
-/// Exponents up to this size are converted to fractions.
+/// Exponents up to this size are converted to fractions, whatever the number of digits.
 const RAT_LIM: i64 = 1 << 18;
 
 fn shl2(n: &Int, s: i64) -> Int {
@@ -176,10 +182,11 @@ impl RealBall {
     }
     /// The midpoint as a fraction, if its exponent is moderate.
     pub fn mid_rat(&self) -> Option<Rat> {
-        if self.r.is_inf() || self.e.abs() > RAT_LIM {
-            return None;
-        }
-        Some(if self.e >= 0 { Rat::from(self.m.shl(self.e as usize)) } else { Rat::new(self.m.clone(), Int::ONE.shl(-self.e as usize)) })
+        if self.r.is_inf() || self.e.abs() > self.longest() { None } else { Some(Rat::dyadic(self.m.clone(), self.e)) }
+    }
+    /// The longest exponent that is written out: one that a short number has not, or that the digits fill anyway.
+    fn longest(&self) -> i64 {
+        RAT_LIM.max(4 * self.m.bits() as i64)
     }
     /// Floor of the midpoint.
     pub fn mid_floor(&self) -> Option<Int> {
@@ -196,11 +203,16 @@ impl RealBall {
     /// Rational endpoints. A radius very far below the midpoint is rounded up, to keep the
     /// fractions short. None when the exponents are extreme.
     pub fn bounds(&self) -> Option<(Rat, Rat)> {
-        let m = self.mid_rat()?;
+        let most = self.longest();
         let low = if self.m.is_zero() { -RAT_LIM } else { self.e.min(0) - (1 << 14) };
         let (n, e) = self.r.max(if self.r.is_zero() { Mag::ZERO } else { Mag::pow2(low) }).parts();
-        let r = RealBall { m: n, e: if self.r.is_zero() { 0 } else { e }, r: Mag::ZERO }.mid_rat()?;
-        Some((&m - &r, &m + &r))
+        let e = if self.r.is_zero() { self.e } else { e };
+        if self.r.is_inf() || self.e.abs() > most || e.abs() > most + (1 << 14) + 64 {
+            return None;
+        }
+        let least = e.min(self.e);
+        let (m, r) = (self.m.shl((self.e - least) as usize), n.shl((e - least) as usize));
+        Some((Rat::dyadic(&m - &r, least), Rat::dyadic(&m + &r, least)))
     }
     /// Can x lie in the ball? True also in rare cases too close to the edge to tell.
     pub fn contains(&self, x: &Rat) -> bool {
@@ -344,8 +356,14 @@ impl RealBall {
         s = s.max(0);
         s += (self.e - s) & 1;
         let t = self.m.shl(s as usize);
-        charge(1000 + 30 * (t.bits() as u64 / 64).pow(2));
-        let q = t.root(2);
+        let w = t.bits() as u64 / 128 + 1;
+        let q = if w > LONG {
+            let Some(q) = t.try_root(2) else { return RealBall::unknown() };
+            q
+        } else {
+            charge(1000 + 12 * product(w, w));
+            t.root(2)
+        };
         let e = (self.e - s) / 2;
         let exact = &q * &q == t;
         // |sqrt(m + d) - sqrt(m)| <= |d| / sqrt(m)
@@ -367,9 +385,6 @@ impl RealBall {
     /// Midpoint as fixed point with `wp` fractional bits, truncated (error below one unit).
     fn fixed(&self, wp: usize) -> Int {
         shl2(&self.m, self.e + wp as i64)
-    }
-    fn from_fixed(m: Int, wp: usize, ulps: i64) -> RealBall {
-        RealBall::new(m, -(wp as i64), Mag::of_int(&Int::from(ulps), -(wp as i64), true))
     }
     pub fn exp(&self) -> RealBall {
         if !self.is_finite() {
@@ -393,6 +408,9 @@ impl RealBall {
             // More than 2^50 digits. Nothing is known about it; the rest of the computation goes on.
             return RealBall::unknown();
         }
+        if p >= BURST {
+            return self.exp_burst();
+        }
         // x = k log 2 + 2^s r, Taylor series for e^r, then s squarings.
         let s = 4 + ((p as f64) * 0.6).sqrt() as usize;
         let wp = p + s + 24;
@@ -409,11 +427,12 @@ impl RealBall {
         let one = Int::ONE.shl(wp);
         let (mut t, mut sum, mut n) = (one.clone(), one, 1i64);
         let w = (wp / 64 + 1) as u64;
+        let w2 = product(w, w);
         while !t.is_zero() {
             t = (&t * &r).shr(wp) / Int::from(n);
             sum = sum + &t;
             n += 1;
-            if spent(w * w + 200) {
+            if spent(w2 + 200) {
                 return RealBall::unknown();
             }
         }
@@ -421,11 +440,40 @@ impl RealBall {
         // truncations and the error of r) and the tail is below one unit.
         for _ in 0..s {
             sum = (&sum * &sum).shr(wp);
-            charge(w * w + 200);
+            charge(w2 + 200);
         }
         // Squaring at most doubles the relative error; |e^r| stays below 1.5 throughout.
         let err = Mag::from_f64((4 * n + 8) as f64 * 4.0).shl(s as i64 - wp as i64);
         RealBall::new(sum, -(wp as i64), err).mul_2k(k)
+    }
+    /// The same for many digits.
+    fn exp_burst(&self) -> RealBall {
+        let p = prec();
+        let wp = p + 48;
+        let up = wp + self.top().max(0) as usize;
+        let l2 = with_prec(up + 8, ln2);
+        if !l2.is_finite() {
+            return l2;
+        }
+        let k = with_prec(64, || near((self / &ln2()).to_f64()));
+        with_prec(wp, || {
+            // Between -0.35 and 0.35, up to 2 |k| + 2 units of 2^-up
+            let r = self.fixed(up) - l2.fixed(up) * Int::from(k);
+            let left = Mag::from_f64(2.0 * k.abs() as f64 + 2.0).shl(-(up as i64));
+            let mut e = RealBall::one();
+            for (m, d) in pieces(&r, up, wp) {
+                // The sum of m^n / (2^(d n) n!), up to the first term below 2^-wp
+                let n = terms(&m, d, wp, |n| n as f64);
+                let ([p, q, t], tail) = burst(&m, d, n, &|k| Int::from(k));
+                e = &e * &(&t / &q).mul_2k(-(d as i64 * n)).add_i(1).plus_error(tail);
+                if !p.is_finite() || exhausted() {
+                    return RealBall::unknown();
+                }
+            }
+            // e^left - 1 < 2 left
+            e.plus_error(e.abs_up().mul(left.shl(1)))
+        })
+        .mul_2k(k)
     }
     pub fn sin_cos(&self) -> (RealBall, RealBall) {
         if !self.is_finite() || self.r.top() > 4 {
@@ -458,6 +506,9 @@ impl RealBall {
             let b = RealBall::error(Mag::pow2(0));
             return (b.clone(), b);
         }
+        if p >= BURST {
+            return self.sin_cos_burst();
+        }
         let s = 4 + ((p as f64) * 0.4).sqrt() as usize;
         let wp = p + s + 24 + (-top).max(0) as usize;
         let up = wp + 4 + top.max(0) as usize;
@@ -473,13 +524,14 @@ impl RealBall {
         let one = Int::ONE.shl(wp);
         let (mut a, mut b, mut c, mut d) = (one.clone(), r.clone(), one, r);
         let (mut n, w) = (1i64, (wp / 64 + 1) as u64);
+        let w2 = product(w, w);
         while !b.is_zero() || !a.is_zero() {
             a = -((&a * &r2).shr(wp) / Int::from((2 * n - 1) * (2 * n)));
             b = -((&b * &r2).shr(wp) / Int::from((2 * n) * (2 * n + 1)));
             c = c + &a;
             d = d + &b;
             n += 1;
-            if spent(2 * w * w + 400) {
+            if spent(2 * w2 + 400) {
                 return (RealBall::unknown(), RealBall::unknown());
             }
         }
@@ -487,17 +539,46 @@ impl RealBall {
             let t = (&c * &d).shr(wp - 1);
             c = (&c * &c).shr(wp) - (&d * &d).shr(wp);
             d = t;
-            charge(3 * w * w + 400);
+            charge(3 * w2 + 400);
         }
         // |z| = 1, so each complex squaring doubles the error and adds at most 4 units.
         let err = Mag::from_f64((8 * n + 16) as f64 * 2.0).shl(s as i64 - wp as i64);
         let f = |m: Int| RealBall::new(m, -(wp as i64), err);
-        match k.div_floor(&Int::from(4)).1.to_i64().unwrap_or(0) {
-            0 => (f(d), f(c)),
-            1 => (f(c), f(-d)),
-            2 => (f(-d), f(-c)),
-            _ => (f(-c), f(d)),
+        turned(&k, f(d), f(c))
+    }
+    /// The same for many digits.
+    fn sin_cos_burst(&self) -> (RealBall, RealBall) {
+        let top = self.top();
+        let wp = prec() + 48 + (-top).max(0) as usize;
+        let up = wp + top.max(0) as usize;
+        let h = with_prec(up + 8, || pi().mul_2k(-1));
+        if !h.is_finite() {
+            return (h.clone(), h);
         }
+        let (h, x) = (h.fixed(up), self.fixed(up));
+        let k = (x.shl(1) + &h).div_floor(&h.shl(1)).0;
+        // At most pi/4, up to 2 |k| + 2 units
+        let r = x - &h * &k;
+        let left = Mag::of_int(&(k.abs().shl(1) + Int::from(2)), -(up as i64), true);
+        let (s, c) = with_prec(wp, || {
+            let (mut s, mut c) = (RealBall::zero(), RealBall::one());
+            for (m, d) in pieces(&r, up, wp) {
+                // sin y = y (1 + the sum of (-y^2)^n / ((2 n + 1)!))
+                let m2 = -(&m * &m);
+                let n = terms(&m2, 2 * d, wp, |n| (4.0 * n as f64) * n as f64);
+                let ([_, q, t], tail) = burst(&m2, 2 * d, n, &|k| Int::from(2 * k) * Int::from(2 * k + 1));
+                let y = RealBall::int(&m).mul_2k(-(d as i64));
+                let sy = &y * &(&t / &q).mul_2k(-(2 * d as i64 * n)).add_i(1).plus_error(tail);
+                // |y| < 1, so the cosine is positive and far from 0
+                let cy = (&RealBall::one() - &sy.sqr()).sqrt();
+                (s, c) = (&(&s * &cy) + &(&c * &sy), &(&c * &cy) - &(&s * &sy));
+                if !s.is_finite() || exhausted() {
+                    return (RealBall::unknown(), RealBall::unknown());
+                }
+            }
+            (s.plus_error(left), c.plus_error(left))
+        });
+        turned(&k, s, c)
     }
     /// Natural logarithm of a positive ball; unknown if the ball touches zero.
     pub fn ln(&self) -> RealBall {
@@ -594,6 +675,61 @@ impl RealBall {
         RealBall::atan2(self, &RealBall::one())
     }
 }
+/// Sine and cosine of x + k pi/2 from those of x.
+fn turned(k: &Int, s: RealBall, c: RealBall) -> (RealBall, RealBall) {
+    match k.div_floor(&Int::from(4)).1.to_i64().unwrap_or(0) {
+        0 => (s, c),
+        1 => (c, -s),
+        2 => (-s, -c),
+        _ => (-c, s),
+    }
+}
+/// From so many bits on the exponential function and the sine are found piece by piece ("bit burst"): x is a sum of numbers
+/// m / 2^d with 32, 32, 64, 128, ... bits, and the smaller such a number is, the fewer terms of its series are needed. So
+/// all pieces are about equally dear, and summed by halves the whole is the work of a few dozen long products.
+const BURST: usize = 12_000;
+fn pieces(r: &Int, up: usize, wp: usize) -> Vec<(Int, usize)> {
+    let (mut v, mut from, mut to) = (vec![], 0, 32);
+    while from < up {
+        // What comes after wp bits is left to the last piece, which has few terms anyway
+        let to_ = if to >= wp { up } else { to };
+        let m = r.low(up - from).shr(up - to_);
+        if !m.is_zero() {
+            v.push((m, to_));
+        }
+        (from, to) = (to_, 2 * to_);
+    }
+    v
+}
+/// So many terms (m / 2^d)^n / (f(1) ... f(n)) until they are below 2^-wp. |m / 2^d| < 1.
+fn terms(m: &Int, d: usize, wp: usize, f: impl Fn(i64) -> f64) -> i64 {
+    let small = (d - m.bits().min(d)) as f64;
+    let (mut n, mut bits) = (0, 0.0);
+    while bits < wp as f64 + 2.0 {
+        n += 1;
+        bits += small + f(n).log2();
+    }
+    n.max(2)
+}
+/// p, q, t with t / (q 2^(d n)) = the sum of (m / 2^d)^k / (f(1) ... f(k)) for k from 1 to n, and a bound for what comes after:
+/// from the third on the terms shrink by more than a half each.
+fn burst(m: &Int, d: usize, n: i64, f: &impl Fn(i64) -> Int) -> ([RealBall; 3], Mag) {
+    fn go(a: i64, b: i64, m: &Int, d: i64, f: &impl Fn(i64) -> Int) -> [RealBall; 3] {
+        if b - a == 1 {
+            let m = RealBall::int(m);
+            return [m.clone(), RealBall::int(&f(a)), m];
+        }
+        if exhausted() {
+            return [RealBall::unknown(), RealBall::unknown(), RealBall::unknown()];
+        }
+        let c = a + (b - a) / 2;
+        let ([p1, q1, t1], [p2, q2, t2]) = (go(a, c, m, d, f), go(c, b, m, d, f));
+        [&p1 * &p2, &q1 * &q2, &(&t1 * &q2).mul_2k(d * (b - c)) + &(&p1 * &t2)]
+    }
+    let r = go(1, n + 1, m, d as i64, f);
+    let last = r[0].abs_up().div(r[1].abs_low()).shl(-(d as i64 * n));
+    (r, last)
+}
 /// Quotient of two exact dyadics.
 fn quotient(a: &Int, ea: i64, b: &Int, eb: i64) -> RealBall {
     if b.is_zero() {
@@ -604,8 +740,13 @@ fn quotient(a: &Int, ea: i64, b: &Int, eb: i64) -> RealBall {
     }
     let s = (prec() as i64 + 4 + b.bits() as i64 - a.bits() as i64).max(0);
     let (la, lb) = ((a.bits() as u64 + s as u64) / 64 + 1, b.bits() as u64 / 64 + 1);
-    charge(200 + 2 * lb * la.saturating_sub(lb).max(1));
-    let (q, r) = a.shl(s as usize).divrem(b);
+    let (q, r) = if la > LONG {
+        let Some(d) = a.shl(s as usize).try_divrem(b) else { return RealBall::unknown() };
+        d
+    } else {
+        charge(200 + 2 * product(lb, la.saturating_sub(lb).max(1)));
+        a.shl(s as usize).divrem(b)
+    };
     let e = ea - eb - s;
     if r.is_zero() {
         // Exact: undo the shift where possible so integers stay short.
@@ -668,13 +809,19 @@ impl Mul<&RealBall> for &RealBall {
             return if self.is_finite() && o.is_finite() { RealBall::zero() } else { RealBall::unknown() };
         }
         let (la, lb) = (self.m.bits() as u64 / 64 + 1, o.m.bits() as u64 / 64 + 1);
-        charge(150 + la * lb);
+        let m = if la.min(lb) > LONG {
+            let Some(m) = self.m.try_mul(&o.m) else { return RealBall::unknown() };
+            m
+        } else {
+            charge(150 + product(la, lb));
+            &self.m * &o.m
+        };
         let r = if self.r.is_zero() && o.r.is_zero() {
             Mag::ZERO
         } else {
             self.mid_up().mul(o.r).add(o.mid_up().mul(self.r)).add(self.r.mul(o.r))
         };
-        RealBall::new(&self.m * &o.m, self.e + o.e, r)
+        RealBall::new(m, self.e + o.e, r)
     }
 }
 impl Div<&RealBall> for &RealBall {
@@ -708,31 +855,47 @@ fn constant(name: &'static str, f: fn() -> RealBall) -> RealBall {
     }
     RealBall::new(v.m, v.e, v.r)
 }
-/// 1/n + 1/(3 n^3) + ... (alternating signs if `alt`) in fixed point: atanh(1/n) or atan(1/n).
-fn inverse_series(n: i64, alt: bool) -> RealBall {
-    let wp = prec() + 32;
-    let n2 = Int::from(n * n);
-    let (mut t, mut s, mut k) = (Int::ONE.shl(wp) / Int::from(n), Int::ZERO, 0i64);
-    while !t.is_zero() {
-        let u = &t / &Int::from(2 * k + 1);
-        s = if alt && k % 2 == 1 { s - u } else { s + u };
-        t = &t / &n2;
-        k += 1;
-        if spent(wp as u64 / 8 + 40) {
-            return RealBall::unknown();
-        }
+/// p, q, b, t with t / (b q) = the sum over k in [from, to) of a(k) / b(k) times p(j) / q(j) for all j <= k, where `f` gives p, q, b
+/// and a. Summed by halves; products are exact while they are short and rounded, with their error, beyond that.
+fn series(from: i64, to: i64, f: &impl Fn(i64) -> [Int; 4]) -> [RealBall; 4] {
+    if to - from == 1 {
+        let [p, q, b, a] = f(from).map(|x| RealBall::int(&x));
+        let t = &p * &a;
+        return [p, q, b, t];
     }
-    // Two truncations per term, and a tail below two units.
-    RealBall::from_fixed(s, wp, 2 * k + 4)
+    if exhausted() {
+        return [RealBall::unknown(), RealBall::unknown(), RealBall::unknown(), RealBall::unknown()];
+    }
+    let m = from + (to - from) / 2;
+    let ([p1, q1, b1, t1], [p2, q2, b2, t2]) = (series(from, m, f), series(m, to, f));
+    [&p1 * &p2, &q1 * &q2, &b1 * &b2, &(&(&t1 * &q2) * &b2) + &(&(&p1 * &b1) * &t2)]
 }
-/// Pi by Machin's formula 16 atan(1/5) - 4 atan(1/239).
+/// Pi by the series of the Chudnovsky brothers:
+/// 1/pi = 12 sum (-1)^k (6k)! (13591409 + 545140134 k) / ((3k)! k!^3 640320^(3k + 3/2)).
 pub fn pi() -> RealBall {
-    constant("Pi", || &inverse_series(5, true).mul_i(16) - &inverse_series(239, true).mul_i(4))
+    constant("Pi", || {
+        // (6k)! / ((3k)! k!^3) < 1728^k, so that every term has 47 bits less than the one before
+        let n = (prec() / 47 + 2) as i64;
+        let int = Int::from;
+        let [_, q, _, t] = series(0, n, &|k| {
+            let a = int(13591409) + int(545140134) * int(k);
+            // 640320^3 / 24
+            if k == 0 { [int(1), int(1), int(1), a] } else { [-(int((6 * k - 5) * (2 * k - 1)) * int(6 * k - 1)), int(k).pow(3) * int(10939058860032000), int(1), a] }
+        });
+        let tail = Mag::pow2(64 - 47 * n);
+        &(&RealBall::from(10005).sqrt().mul_i(426880) * &q) / &t.plus_error(q.abs_up().mul(tail))
+    })
 }
 /// log 2 = 18 atanh(1/26) - 2 atanh(1/4801) + 8 atanh(1/8749).
 pub fn ln2() -> RealBall {
     constant("ln2", || {
-        let a = |n| inverse_series(n, false);
+        // atanh(1/n) = 1/n + 1/(3 n^3) + 1/(5 n^5) + ...
+        let a = |n: i64| {
+            let bits = 2.0 * (n as f64).log2();
+            let terms = (prec() as f64 / bits) as i64 + 2;
+            let [_, q, b, t] = series(0, terms, &|k| [Int::ONE, Int::from(if k == 0 { n } else { n * n }), Int::from(2 * k + 1), Int::ONE]);
+            (&t / &(&q * &b)).plus_error(Mag::pow2(-(terms as f64 * bits) as i64))
+        };
         &(&a(26).mul_i(18) - &a(4801).mul_i(2)) + &a(8749).mul_i(8)
     })
 }
@@ -776,40 +939,22 @@ pub fn euler_gamma() -> RealBall {
         (&(&u / &w) - &RealBall::from(n).ln()).plus_error(Mag::pow2(2 - (n as f64 * 5.7707) as i64))
     })
 }
-/// Ramanujan: G = (3/8) sum 1/(C(2k,k) (2k+1)^2) + (pi/8) log(2 + sqrt 3). Terms fall by more
-/// than a factor 3, so the tail is below the last term.
+/// Ramanujan: G = (3/8) sum 1/(C(2k,k) (2k+1)^2) + (pi/8) log(2 + sqrt 3). C(2k,k) (2k+1) is at least 4^k.
 pub fn catalan() -> RealBall {
     constant("Catalan", || {
-        let wp = prec() + 32;
-        let (mut t, mut s, mut k) = (Int::ONE.shl(wp), Int::ZERO, 0i64);
-        while !t.is_zero() {
-            s = s + &t / &Int::from((2 * k + 1) * (2 * k + 1));
-            // C(2k+2,k+1) = C(2k,k) * 2(2k+1)/(k+1)
-            t = &t * &Int::from(k + 1) / Int::from(2 * (2 * k + 1));
-            k += 1;
-            if spent(wp as u64 / 8 + 60) {
-                return RealBall::unknown();
-            }
-        }
+        let n = prec() as i64 / 2 + 2;
+        // C(2k,k) = C(2k-2,k-1) 2 (2k-1) / k
+        let [_, q, b, t] = series(0, n, &|k| [Int::from(k.max(1)), Int::from(if k == 0 { 1 } else { 2 * (2 * k - 1) }), Int::from(2 * k + 1).pow(2), Int::ONE]);
         let l = RealBall::from(3).sqrt().add_i(2).ln();
-        &RealBall::from_fixed(s, wp, 4 * k + 4).mul_i(3).mul_2k(-3) + &(&pi() * &l).mul_2k(-3)
+        &(&t / &(&q * &b)).plus_error(Mag::pow2(1 - 2 * n)).mul_i(3).mul_2k(-3) + &(&pi() * &l).mul_2k(-3)
     })
 }
-/// Zeta(3) = (5/2) sum (-1)^(k-1) / (k^3 C(2k,k)); alternating, so the tail is below the last term.
+/// Zeta(3) = (5/2) sum (-1)^(k-1) / (k^3 C(2k,k)), where C(2k,k) k is at least 4^k / 4.
 pub fn zeta3() -> RealBall {
     constant("Zeta3", || {
-        let wp = prec() + 32;
-        let (mut t, mut s, mut k) = (Int::ONE.shl(wp - 1), Int::ZERO, 1i64);
-        while !t.is_zero() {
-            let u = &t / &Int::from(k * k) / Int::from(k);
-            s = if k % 2 == 1 { s + u } else { s - u };
-            t = &t * &Int::from(k + 1) / Int::from(2 * (2 * k + 1));
-            k += 1;
-            if spent(wp as u64 / 8 + 60) {
-                return RealBall::unknown();
-            }
-        }
-        RealBall::from_fixed(s, wp, 4 * k + 4).mul_i(5).mul_2k(-1)
+        let n = prec() as i64 / 2 + 3;
+        let [_, q, b, t] = series(1, n, &|k| [Int::from(if k == 1 { 1 } else { -k }), Int::from(2 * (2 * k - 1)), Int::from(k).pow(3), Int::ONE]);
+        (&t / &(&q * &b)).plus_error(Mag::pow2(3 - 2 * n)).mul_i(5).mul_2k(-1)
     })
 }
 /// Bernoulli numbers B_2, B_4, ..., B_2n at least, exactly, as (numerator, denominator). `None` when the meter runs out.
@@ -868,4 +1013,65 @@ pub fn bernoulli(n: usize) -> Option<Rc<Vec<(Int, Int)>>> {
     let v = Rc::new(v);
     BERN.with(|b| *b.borrow_mut() = v.clone());
     Some(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Two ways to the same number, both with an honest error, meet; and the error is as small as was asked for.
+    #[test]
+    fn many_digits_agree_with_few() {
+        let same = |a: &RealBall, b: &RealBall, p: usize| {
+            assert!(a.overlaps(b), "{a:?} {b:?}");
+            let size = a.abs_up().max(Mag::pow2(-1));
+            assert!((a - b).abs_up() <= size.mul(Mag::pow2(4 - p as i64)), "{p}: {a:?} {b:?}");
+        };
+        for p in [70, 700, 5000] {
+            for (a, b) in [(1, 3), (-7, 5), (355, 113), (1, 1 << 40), (-123456789, 1000), (22, 7), (1, 1), (0, 1)] {
+                let (x, y) = with_prec(p, || (RealBall::frac(a, b), RealBall::frac(a, b)));
+                let (x, y) = (x.mid(), y.mid());
+                with_prec(p, || {
+                    if a != 0 {
+                        let (e, f) = (x.exp_burst(), y.exp_mid());
+                        same(&e, &f, p);
+                        assert!(e.rel_bits() > p as f64 - 4.0);
+                        let ((s, c), (t, d)) = (x.sin_cos_burst(), y.sin_cos_mid());
+                        same(&s, &t, p);
+                        same(&c, &d, p);
+                    }
+                });
+            }
+        }
+        with_prec(BURST + 10, || {
+            let x = RealBall::frac(10, 7);
+            same(&x.exp().ln(), &x, BURST);
+            let (s, c) = x.sin_cos();
+            same(&(&s.sqr() + &c.sqr()), &RealBall::one(), BURST);
+            same(&RealBall::atan2(&s, &c), &x, BURST - 5);
+        });
+    }
+    /// The constants against other series for them.
+    #[test]
+    fn constants_by_other_ways() {
+        for p in [64, 1000, 20_000] {
+            with_prec(p, || {
+                let at = |a, b| RealBall::frac(a, b).atan();
+                let machin = &at(1, 5).mul_2k(4) - &at(1, 239).mul_2k(2);
+                assert!(pi().overlaps(&machin) && pi().rel_bits() > p as f64 - 8.0);
+                let r = RealBall::from(3);
+                // log 3 = log 2 + log(3/2)
+                assert!((&ln2() + &RealBall::frac(3, 2).ln()).overlaps(&r.ln()) && ln2().rel_bits() > p as f64 - 8.0);
+            });
+        }
+        // Sixty digits as they stand in tables
+        let known = |t: &str| Rat::parse(t).expect("a decimal");
+        for (x, t) in [(zeta3 as fn() -> RealBall, "1.202056903159594285399738161511449990764986292340498881792271"), (catalan, "0.915965594177219015054603514932384110774149374281672134266498")] {
+            for p in [230, 3000] {
+                let (near, x) = (known(t), with_prec(p, x));
+                assert!(x.rel_bits() > p as f64 - 8.0);
+                let gap = x.mid_rat().expect("finite") - &near;
+                assert!(gap.abs() < Rat::new(Int::ONE, Int::from(10).pow(59)), "{x:?}");
+            }
+        }
+    }
 }

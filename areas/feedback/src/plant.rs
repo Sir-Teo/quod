@@ -174,7 +174,7 @@ pub fn value(e: &Expr) -> Option<Rat> {
 fn row(e: &Expr) -> Option<Vec<Expr>> {
     e.is_list().then(|| e.args().to_vec())
 }
-fn matrix(e: &Expr) -> Option<Vec<Vec<Rat>>> {
+pub fn matrix(e: &Expr) -> Option<Vec<Vec<Rat>>> {
     let m: Option<Vec<Vec<Rat>>> = row(e)?.iter().map(|r| row(r)?.iter().map(value).collect()).collect();
     m.filter(|m| !m.is_empty() && m.iter().all(|r| r.len() == m[0].len() && !r.is_empty()))
 }

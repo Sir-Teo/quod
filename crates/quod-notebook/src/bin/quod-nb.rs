@@ -119,14 +119,14 @@ fn go() -> Result<(), String> {
         }
         "pack" => {
             let w = Path::new(&web);
-            let module = |f: &str| read(&w.join(f)).map(|b| pack::squeeze(&b));
-            let (core, engine, rest) = (module("notebook.wasm")?, module("core.wasm")?, module("rest.wasm")?);
+            let inside = |folder: &str, end: &str| { let mut v: Vec<_> = std::fs::read_dir(w.join(folder)).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == end)).collect(); v.sort(); v };
+            let parts = inside("parts", "part").iter().map(|p| format!("parts/{}", p.file_name().unwrap_or_default().to_string_lossy())).collect::<Vec<_>>();
+            let engine = pack::ENGINE.iter().copied().chain(parts.iter().map(String::as_str)).map(|f| Ok(format!("{f} {}", pack::base64(&read(&w.join(f))?)))).collect::<Result<Vec<_>, String>>()?.join("\n");
             // Which of the tables the notebook will want nobody knows here, so all of them go along
-            let mut packs = std::fs::read_dir(w.join("packs")).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "pack")).map(|p| Ok(format!("{} {}", p.file_stem().unwrap_or_default().to_string_lossy(), pack::squeeze(&read(&p)?)))).collect::<Result<Vec<_>, String>>()?;
-            packs.sort();
+            let packs = inside("packs", "pack").iter().map(|p| Ok(format!("{} {}", p.file_stem().unwrap_or_default().to_string_lossy(), pack::squeeze(&read(p)?)))).collect::<Result<Vec<_>, String>>()?;
             let all = |v: &[&str]| v.iter().map(|f| text(&w.join(f))).collect::<Result<Vec<_>, _>>().map(|v| v.join("\n"));
             let (shell, style, app) = (text(&w.join("notebook.html"))?, all(&pack::STYLES)?, all(&pack::SCRIPTS)?);
-            pack::single_file(&n, &pack::Parts { shell: &shell, style: &style, app: &app, core: &core, engine: &engine, rest: &rest, packs: &packs.join("\n") })?
+            pack::single_file(&n, &pack::Parts { shell: &shell, style: &style, app: &app, engine: &engine, packs: &packs.join("\n") })?
         }
         c => return Err(format!("Unknown command {c}\n\n{HELP}")),
     };

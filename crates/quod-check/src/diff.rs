@@ -1,6 +1,8 @@
 //! A deliberately plain differentiator, separate from the engine's.
 use crate::{names, prover};
 use quod_expr::{Expr, Node};
+use quod_num::Rat;
+use std::collections::{BTreeMap, HashMap};
 
 fn c(h: &str, a: &[&Expr]) -> Expr {
     Expr::call(h, a.iter().map(|x| (*x).clone()).collect())
@@ -33,6 +35,79 @@ fn pow(a: &Expr, n: i64) -> Expr {
 }
 fn neg(a: Expr) -> Expr {
     mul(Expr::from(-1), a)
+}
+/// The sum with equal products put together, so that a derivative taken again and again does not grow threefold with each
+/// step. Only laws that hold for all numbers are used: products of sums multiplied out, factors reordered, numbers
+/// multiplied, and b^m b^n = b^(m + n) for whole m and n of the same sign. What a function is applied to is left alone.
+/// `None`: more than a few thousand products.
+pub(crate) fn gathered(e: &Expr) -> Option<Expr> {
+    const MOST: usize = 4000;
+    // A number and, in order, (factor above or below the line, power)
+    type Product = (Vec<((usize, bool), i64)>, Rat);
+    fn products(e: &Expr, ids: &mut (HashMap<Expr, usize>, Vec<Expr>)) -> Option<Vec<Product>> {
+        if let Some(r) = e.as_rat().filter(|_| matches!(e.node(), Node::Int(_) | Node::Rat(_))) {
+            return Some(vec![(vec![], r.clone())]);
+        }
+        match (e.head_name(), e.args()) {
+            (Some("Plus"), a) => {
+                let mut all = vec![];
+                for t in a {
+                    all.extend(products(t, ids)?);
+                    if all.len() > MOST {
+                        return None;
+                    }
+                }
+                Some(all)
+            }
+            (Some("Times"), a) => {
+                let mut all: Vec<Product> = vec![(vec![], Rat::one())];
+                for t in a {
+                    let by = products(t, ids)?;
+                    if all.len() * by.len() > MOST || !quod_num::work::spend(16 * (all.len() * by.len()) as u64) {
+                        return None;
+                    }
+                    all = all.iter().flat_map(|(f, c)| by.iter().map(move |(g, d)| {
+                        let mut f = f.clone();
+                        for (k, n) in g {
+                            match f.binary_search_by_key(k, |x| x.0) {
+                                Ok(i) => f[i].1 += n,
+                                Err(i) => f.insert(i, (*k, *n)),
+                            }
+                        }
+                        (f, c * d)
+                    })).collect();
+                }
+                Some(all)
+            }
+            (head, a) => {
+                let (b, n) = match (head, a) {
+                    (Some("Power"), [b, n]) => n.as_i64().filter(|n| *n != 0 && n.abs() < 1 << 20).map_or((e, 1), |n| (b, n)),
+                    _ => (e, 1),
+                };
+                let id = match ids.0.get(b) {
+                    Some(id) => *id,
+                    None => {
+                        ids.1.push(b.clone());
+                        ids.0.insert(b.clone(), ids.1.len() - 1);
+                        ids.1.len() - 1
+                    }
+                };
+                Some(vec![(vec![((id, n < 0), n)], Rat::one())])
+            }
+        }
+    }
+    let mut ids = Default::default();
+    let mut all: BTreeMap<Vec<((usize, bool), i64)>, Rat> = BTreeMap::new();
+    for (f, c) in products(e, &mut ids)? {
+        let s = all.entry(f).or_insert_with(Rat::zero);
+        *s = &*s + &c;
+    }
+    Some(sum(all.into_iter().map(|(f, c)| {
+        let v = f.into_iter().map(|((i, _), n)| if n == 1 { ids.1[i].clone() } else { pow(&ids.1[i], n) });
+        // One that cancels stays, as 0 times it: the checker looks whether it means anything.
+        let all: Vec<Expr> = std::iter::once(Expr::rat(c.clone())).chain(v).collect();
+        if c.is_zero() && all.len() > 1 { Expr::call("Times", all) } else { prod(all) }
+    }).collect()))
 }
 /// d e / d x as an unsimplified expression. `x` must be a symbol that can vary. The result
 /// equals the derivative wherever both exist, on branch cuts included.
@@ -125,5 +200,26 @@ fn go(e: &Expr, x: &Expr) -> Option<Expr> {
             chain(Expr::apply(Expr::apply(Expr::call("Derivative", vec![Expr::from(k + 1)]), vec![f]), vec![u.clone()]))
         }
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Derivatives of high order, gathered after each step and not, are equal for the checker.
+    #[test]
+    fn gathering_changes_no_value() {
+        let x = Expr::sym("x");
+        for t in ["Exp[Sin[x]] Log[x + 1]", "(x^2 + 1)^(-2) Sin[3 x] (x + Cos[x])", "x^5 E^(-x^2)", "x^x + ArcTan[x]/x", "Sqrt[x^2 + 2] (a x + 1)^3", "7", "x - x + 0/x"] {
+            let f = quod_expr::parse(t).unwrap();
+            let (mut plain, mut small) = (f.clone(), f.clone());
+            for n in 0..4 {
+                assert!(crate::equal(&plain, &small).is_some(), "{t}, {n}: {plain} against {small}");
+                plain = go(&plain, &x).unwrap();
+                small = gathered(&go(&small, &x).unwrap()).unwrap();
+            }
+        }
+        let e = quod_expr::parse("x y - y x + 2 (x + y) (x - y) + x^2/x").unwrap();
+        assert_eq!(gathered(&e).unwrap().to_string().matches("x").count(), 4, "{}", gathered(&e).unwrap());
     }
 }

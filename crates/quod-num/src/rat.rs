@@ -57,11 +57,19 @@ impl Rat {
         assert!(!n.is_zero(), "zero denominator");
         Some(if n.is_neg() { Rat { n: -d, d: -n } } else { Rat { n: d, d: n } })
     }
+    /// n 2^e in lowest terms, without a gcd.
+    pub fn dyadic(n: Int, e: i64) -> Rat {
+        if e >= 0 || n.is_zero() {
+            return Rat::from(n.shl(e.max(0) as usize));
+        }
+        let twos = n.twos().min(-e as usize);
+        Rat { n: n.shr(twos), d: Int::ONE.shl(-e as usize - twos) }
+    }
     /// n / 10^k in lowest terms, without a general gcd.
     pub fn decimal(mut n: Int, mut k: u64) -> Rat {
         let mut d = Int::from(10).pow(k);
         let five = Int::from(5);
-        let twos = (0..).find(|&i| n.is_zero() || n.bit(i)).unwrap().min(k as usize);
+        let twos = n.twos().min(k as usize);
         n = n.shr(twos);
         d = d.shr(twos);
         while k > 0 && !n.is_zero() {
@@ -257,6 +265,16 @@ mod tests {
         assert_eq!(Rat::decimal(Int::from(-1250), 4), Rat::frac(-1, 8));
         assert_eq!(Rat::decimal(Int::from(3), 1), Rat::frac(3, 10));
         assert_eq!(Rat::new(Int::from(10).pow(300), Int::from(10).pow(299) * Int::from(3)).to_f64(), 10.0 / 3.0);
+    }
+    #[test]
+    fn powers_of_two() {
+        for n in [0, 1, -1, 12, -40, i64::MIN, i64::MAX] {
+            for e in [-200, -64, -3, -1, 0, 1, 70] {
+                let two = |k: i64| Int::from(2).pow(k as u64);
+                let r = if e < 0 { Rat::new(Int::from(n), two(-e)) } else { Rat::from(Int::from(n) * two(e)) };
+                assert_eq!(Rat::dyadic(Int::from(n), e), r, "{n} {e}");
+            }
+        }
     }
     #[test]
     fn metered_forms_agree() {

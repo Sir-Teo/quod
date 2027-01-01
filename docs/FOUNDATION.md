@@ -35,12 +35,12 @@ quod-bridge  the searches of the engine and the feature crates for the kernel  u
                                                                                     sums reals numeric
 ```
 
-Dependencies only point upwards in this list. `quod-check` must never depend on `quod-kernel` or `quod-engine`, or the checker would trust what it checks. There is no third-party code anywhere, and `#![forbid(unsafe_code)]` stands in every crate but three. Each of those denies it and has one file that is allowed to use it; `unsafe_code_is_in_three_files` in `quod-kernel/tests/rules.rs` lists the files and fails for any other.
+Dependencies only point upwards in this list. `quod-check` must never depend on `quod-kernel` or `quod-engine`, or the checker would trust what it checks. There is no third-party code anywhere, and `#![forbid(unsafe_code)]` stands in every crate but four. Each of those denies it and has one file that is allowed to use it; `unsafe_code_is_in_four_files` in `quod-kernel/tests/rules.rs` lists the files and fails for any other.
 
 | File | What it needs | Why it stays |
 |---|---|---|
 | `quod-numeric/src/x86.rs` | processor instructions for the innermost loop of the matrix product, behind two safe types that only exist where the processor has them | the compiler does not use wide registers for this loop by itself, and all of dense linear algebra waits for it; the results have the same bits as those of the portable version beside it |
-| `quod-wasm/src/wire.rs`, `quod-notebook/src/wire.rs` | functions with fixed names (`#[no_mangle]`), so that a web page can find them | the only way in; there is no `unsafe` block in them. The first also declares the clock that the page lends (`safe fn quod_now`), and a declaration of something outside has to be marked |
+| `quod-wasm/src/wire.rs`, `quod-notebook/src/wire.rs`, `quod-unpack/src/wire.rs` | functions with fixed names (`#[no_mangle]`), so that a web page can find them | the only way in; there is no `unsafe` block in them. The first also declares the clock that the page lends (`safe fn quod_now`), and a declaration of something outside has to be marked |
 
 ## Expressions
 
@@ -114,6 +114,7 @@ The meter is the only state outside values that can influence a computation, and
 | `quod-num` | the meter, the precision, tables of constants and primes | for good |
 | `quod-expr/src/expr.rs` | expressions waiting to be dropped | for good |
 | `quod-wasm/src/wire.rs`, `quod-notebook/src/wire.rs` | the one session of a page, and the buffers to talk to it | for good |
+| `quod-unpack/src/wire.rs` | the one file that is being unpacked | as long as the module lives, which is for that file |
 | `quod-reals/src/modp.rs` | a table of primes | for good |
 | `quod-engine/src/integrate.rs` | the last eight definite integrals, because each is asked for twice: when it is found, and when it is tested. One that ran out of budget is not kept | for good |
 | `quod-prove/src/sheet.rs` | verdicts on lines of a proof that is being written, so that a new line does not work out the older ones again; each depends only on the line and what stands above it | for good |
@@ -633,11 +634,26 @@ What was wrong: every start parsed all signatures, wordings, laws and units, and
 
 *With the second reader of stories* the first half has 7.61 and 3.06 MB, 26 KB more than before it, the other half 29.9 and 11.3 MB. `quod-story` costs the first download 9 KB: of its 811 KB everyday questions run 10, the part that takes a text into sentences to see whether it is a story. Its grammar and its lists of words wait in the other half. So a story waits for both halves.
 
+*A core, and parts on demand.* Whoever looked at the two halves with questions that are not in the list saw that the list had hidden something: of 239 fresh questions, as people type them, the first half alone answered about 20. Everybody else waited for all 14.5 MB, half a minute on a line of 8 Mbit/s. Now there are the core and 252 parts by subject, and a question fetches those it comes to, 9 on average with about 1.2 MB, and they stay. Each measured on the same machine, shared with other work, in Chromium with a line of 8 Mbit/s, 0.1 s delay and a processor slowed four times (`node scripts/first-answer.js`):
+
+| | before | now |
+|---|---|---|
+| first download of the engine | 3.07 MB | 2.34 MB |
+| everything | 14.5 MB | 12.7 MB |
+| first visit, the answer to an everyday question (the middle of ten) | 4.2 s | 3.1 s |
+| first visit, the answer to a fresh question (the middle of five) | 27.3 s | 5.3 s |
+| second visit, everyday | 1.5 s | 1.2 s |
+| second visit, fresh | 12.8 s | 1.5 s |
+
+What did it: the parts themselves; a packer that follows the instructions of WebAssembly (`crates/quod-unpack`), a quarter to a third smaller than `gzip -9`; the core asked for in the head of the page, before any script runs; a worker that starts while the core comes in; the unpacked core kept for the next visit. A question that nobody understands fetches 1.2 MB, because the entries of all areas are looked through for something like it. In making it, a function that gives several values to another module lost some of them in the optimizing compiler of a browser engine, now and then and only after it had run for a while; so a piece that is cut out of a function gives one value back and the others in globals.
+
 *An area that is left out costs everything its index.* When two areas have a kind of the same name, one of them is left out at the start with a note; the index that was made with the program then fits no longer and is made anew at every start, which reads the tables of all areas. Such a build looks smaller and is slower. `every_area_is_sound` fails for it, so run it after every join and not only at the end.
 
 Building for size does not make the page slower than it was, because reading a question now opens about six entries and not three hundred: the first cards of the 108 questions typed in `scripts/hot.js` take 0.54 s together in Node on a machine shared with other work, 4 ms in the middle, and took about 0.9 s before. Of the 418 questions there, 383 are answered by the first half alone, and 9 of them fetch a table. While somebody types, no table was meant to be fetched, but the list of cities was, for nearly every question; that is repaired. Reading the lists of areas at every start (about a third of `ask 2+2` now) grows with their number and is the next thing to look at.
 
 The module of the notebook's document is 2.1 MB. With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement.
+
+*Heavy calculations.* `scripts/speed.sh` works out 63 ordinary tasks at three sizes (long products, factors of polynomials, determinants, integrals, sums, equations) and compares the times with tests/speed/tasks.tsv; a task that became three times slower makes it fail. The times are scaled by a small calculation of the machine's pace, and `--write` sets them anew. Long integers are multiplied by transforms, divided by reciprocals, and their common divisors found by halves; factors and common divisors of polynomials in one variable, determinants, row reductions and characteristic polynomials of whole matrices are found modulo primes of one word and accepted only with a bound or an exact test. At the largest sizes a product takes 104 ms instead of 952, the factors of a dense polynomial 39 instead of 335, a common divisor of polynomials 8 instead of 3235, 100,000 digits of Pi 80 ms where the budget ended before.
 
 Mathematica was not available for comparison.
 

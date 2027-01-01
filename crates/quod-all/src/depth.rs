@@ -311,14 +311,44 @@ fn told(task: &Task, brain: &mut quod_kernel::Kernel) -> Told {
     let graded = page.answer.as_ref().is_some_and(|a| ![Grade::NO_CLAIM, Grade::UNVERIFIED].contains(&a.grade));
     Told { task: task.clone(), how, graded, said: said.replace(['\n', '\t'], " ") }
 }
+/// The same from the door of the notebook and the terminal, with what it shows put on a page.
+fn told_in_notebook(task: &Task, brain: &mut quod_kernel::Kernel) -> Told {
+    let page = match crate::reply(brain, &task.input, &everyday::context()) {
+        Ok(t) => {
+            let (r, shown) = (&t.reply, t.reply.shown());
+            let value = r.value.clone().or(r.result.clone()).or(t.formula.clone());
+            let answer = quod_ask::Answer { title: r.title.clone(), lines: vec![shown.as_str().into()], value, decimal: r.decimal.as_ref().map(|d| d.to_string()), unit: None, grade: Grade::of(r.grade), reason: r.reason.clone(), conditions: vec![] };
+            Page { answer: Some(answer).filter(|_| !shown.is_empty()), cards: t.cards, ..Page::of(&task.input) }
+        }
+        Err(m) => Page { problem: Some(quod_ask::Problem { message: m, word: None, nearest: vec![] }), ..Page::of(&task.input) },
+    };
+    let (how, said) = judge(task, &page);
+    let graded = page.answer.as_ref().is_some_and(|a| ![Grade::NO_CLAIM, Grade::UNVERIFIED].contains(&a.grade));
+    Told { task: task.clone(), how, graded, said: said.replace(['\n', '\t'], " ") }
+}
 /// Every task with what became of it, in their order.
 pub fn ask(all: &[Task]) -> Vec<Told> {
+    each(all, told)
+}
+/// The same as `ask`, for the notebook and the terminal.
+pub fn ask_in_notebook(all: &[Task]) -> Vec<Told> {
+    each(all, told_in_notebook)
+}
+/// A kernel with a clock, as the page and the terminal lend it one.
+fn kernel() -> quod_kernel::Kernel {
+    static START: std::sync::LazyLock<std::time::Instant> = std::sync::LazyLock::new(std::time::Instant::now);
+    let (mut k, mut shelf) = (crate::shared().kernel(), quod_host::shelf::Shelf::new("There are no files here"));
+    shelf.clock = Some(|| START.elapsed().as_secs_f64());
+    k.lend_outside(std::sync::Arc::new(shelf));
+    k
+}
+fn each(all: &[Task], told: fn(&Task, &mut quod_kernel::Kernel) -> Told) -> Vec<Told> {
     let (next, out) = (AtomicUsize::new(0), Mutex::new(vec![]));
     let work = || loop {
         let k = next.fetch_add(1, Ordering::Relaxed);
         let Some(t) = all.get(k) else { return };
         // A new kernel each time: what one task defines is not there for the next. One that stops the program is wrong
-        let one = std::panic::catch_unwind(|| told(t, &mut crate::shared().kernel())).unwrap_or_else(|_| Told { task: t.clone(), how: How::Wrong, graded: false, said: "the program stopped".into() });
+        let one = std::panic::catch_unwind(|| told(t, &mut kernel())).unwrap_or_else(|_| Told { task: t.clone(), how: How::Wrong, graded: false, said: "the program stopped".into() });
         out.lock().expect("nobody panics").push((k, one));
     };
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get());

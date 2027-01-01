@@ -1,8 +1,6 @@
 //! Rigorous real arithmetic: a ball is a midpoint and a radius, and every operation
 //! enlarges the radius enough that the true value is always inside.
 use crate::{work, Int, Rat};
-use std::cell::RefCell;
-use std::collections::HashMap;
 
 /// The interval [(mid - rad)/2^p, (mid + rad)/2^p]. Operands must share the same `p`.
 #[derive(Clone, Debug)]
@@ -81,8 +79,8 @@ impl Ball {
     }
     pub fn mul(&self, o: &Ball) -> Ball {
         debug_assert_eq!(self.p, o.p);
-        let size = (self.mid.bits() / 64 + 1) as u64 * (o.mid.bits() / 64 + 1) as u64;
-        if size > 64 && !work::spend(size) {
+        let (n, m) = (self.mid.bits() as u64, o.mid.bits() as u64);
+        if n + m > 1024 && !work::spend(Int::mul_cost(n, m)) {
             return Ball::wide(self.p);
         }
         let e = &self.mid.abs() * &o.rad + &o.mid.abs() * &self.rad + &self.rad * &o.rad;
@@ -154,56 +152,28 @@ impl Ball {
         if self.lo().is_neg() {
             return None;
         }
-        let f = |x: Int| x.shl(self.p * (k as usize - 1)).root(k);
-        Some(Ball::bounds(f(self.lo()), f(self.hi()) + Int::ONE, self.p))
+        let up = |x: Int| x.shl(self.p * (k as usize - 1));
+        let (lo, hi) = (up(self.lo()), up(self.hi()));
+        let r = lo.root(k);
+        // The root grows by no more than along its tangent: hi <= r + (hi - r^k)/(k r^(k-1)). For a wide ball this is worse
+        // than the root of the other end.
+        let far = if self.rad.bits() + 8 < self.mid.bits() && self.p < 1 << 14 {
+            let below = r.pow(k - 1);
+            (&hi - &(&below * &r)) / (&below * &Int::from(k)) + &r + Int::ONE
+        } else {
+            hi.root(k) + Int::ONE
+        };
+        Some(Ball::bounds(r, far, self.p))
     }
     pub fn pi(p: usize) -> Ball {
-        thread_local!(static C: RefCell<HashMap<usize, Ball>> = RefCell::new(HashMap::new()));
-        if let Some(b) = C.with(|c| c.borrow().get(&p).cloned()) {
-            return b;
-        }
-        let r = Ball::chudnovsky(p);
-        C.with(|c| c.borrow_mut().insert(p, r.clone()));
-        r
-    }
-    /// Pi by the Chudnovsky series, summed by binary splitting:
-    /// 1/pi = 12 sum (-1)^k (6k)! (13591409 + 545140134 k) / ((3k)! k!^3 640320^(3k + 3/2)).
-    fn chudnovsky(p: usize) -> Ball {
-        // (P, Q, T) for the terms a..b
-        fn split(a: u64, b: u64) -> (Int, Int, Int) {
-            if b == a + 1 {
-                let (p, q) = if a == 0 {
-                    (Int::ONE, Int::ONE)
-                } else {
-                    let p = Int::from((6 * a - 5) * (2 * a - 1)) * Int::from(6 * a - 1);
-                    (p, Int::from(a).pow(3) * Int::from(10939058860032000u64)) // 640320^3 / 24
-                };
-                let t = &p * &(Int::from(13591409) + Int::from(545140134u64) * Int::from(a));
-                return (p, q, if a % 2 == 1 { -t } else { t });
-            }
-            let m = (a + b) / 2;
-            let (p1, q1, t1) = split(a, m);
-            let (p2, q2, t2) = split(m, b);
-            (&p1 * &p2, &q1 * &q2, &t1 * &q2 + &p1 * &t2)
-        }
-        // Each term adds more than 47 bits; the tail after n terms is below 2^-(47 n).
-        let wp = p + 64;
-        let n = (wp / 47 + 2) as u64;
-        let (_, q, t) = split(0, n);
-        let s = Int::from(10005).shl(2 * wp).root(2); // within one unit of sqrt(10005) 2^wp
-        let mid = (Int::from(426880) * s * q) / t;
-        Ball { mid, rad: Int::from(4), p: wp }.reprec(p)
+        Ball::constant(p, crate::rball::pi)
     }
     fn ln2(p: usize) -> Ball {
-        thread_local!(static C: RefCell<HashMap<usize, Ball>> = RefCell::new(HashMap::new()));
-        if let Some(b) = C.with(|c| c.borrow().get(&p).cloned()) {
-            return b;
-        }
-        let r = Ball::from_i64(1, p + 32).div_small(3).atanh_series().mul_small(2).reprec(p);
-        if !work::stopped() {
-            C.with(|c| c.borrow_mut().insert(p, r.clone())); // a value cut short by the budget is not kept
-        }
-        r
+        Ball::constant(p, crate::rball::ln2)
+    }
+    /// The constants are kept there, to the most digits that were asked for.
+    fn constant(p: usize, f: fn() -> crate::RealBall) -> Ball {
+        crate::rball::with_prec(p + 16, f).to_ball(p).unwrap_or_else(|| Ball::wide(p))
     }
     /// Sum of s^k x^(2k+1)/(2k+1); needs |x| <= 1/2 so the tail is below the last term.
     fn odd_series(&self, alternate: bool) -> Ball {

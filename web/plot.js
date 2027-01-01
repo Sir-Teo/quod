@@ -350,8 +350,8 @@ function plane(host, first, opts) {
     cache.clear();
   }
   /** The colour of the filled shape that the words of `i` stand on: they have to be read there and not on the page. */
-  const under = i => {
-    const holds = p => { let r = false; for (let k = 0, j = p.length - 2; k < p.length; j = k, k += 2) if (p[k + 1] > i.at[1] !== p[j + 1] > i.at[1] && i.at[0] < (p[j] - p[k]) * (i.at[1] - p[k + 1]) / (p[j + 1] - p[k + 1]) + p[k]) r = !r; return r; };
+  const under = (i, x, y) => {
+    const holds = p => { let r = false; for (let k = 0, j = p.length - 2; k < p.length; j = k, k += 2) { const a = X(p[k]), b = Y(p[k + 1]), c = X(p[j]), d = Y(p[j + 1]); if (b > y !== d > y && x < (c - a) * (y - b) / (d - b) + a) r = !r; } return r; };
     const a = scene.items.slice(0, scene.items.indexOf(i)).findLast(a => a.k === 'area' && (a.a ?? 1) > 0.9 && a.p.filter(holds).length % 2);
     return a && paint(a.c);
   };
@@ -568,7 +568,15 @@ function plane(host, first, opts) {
         g.fillText(t, x, y + 0.35 * e + (k - (lines.length - 1) / 2) * (e + 2));
       });
     },
-    text(i) { const u = under(i); g.fillStyle = legible(paint(i.c), u ? null : ink.ink, u || ink.bg); g.font = `14px ${ink.font}`; g.textAlign = ['right', 'center', 'left'][i.anchor + 1]; g.fillText(i.t, X(i.at[0]), Y(i.at[1]) + 5); },
+    // Words may have a size of their own, grow with the picture (`tall`, in its units) and stand beside their place by some pixels
+    text(i) {
+      const size = i.tall ? Math.abs(Y(0) - Y(i.tall)) : i.s || 14, x = X(i.at[0]) + (i.dx || 0), y = Y(i.at[1]) + (i.dy || 0);
+      g.font = `${size}px ${ink.font}`;
+      const u = under(i, x + i.anchor * g.measureText(i.t).width / 2, y);
+      g.fillStyle = legible(paint(i.c), u ? null : ink.ink, u || ink.bg);
+      g.textAlign = ['right', 'center', 'left'][i.anchor + 1];
+      g.fillText(i.t, x, y + 0.36 * size);
+    },
     arrow(i) {
       DRAW.line({ ...i, p: [i.p] });
       const n = i.p.length, x = X(i.p[n - 2]), y = Y(i.p[n - 1]), dx = x - X(i.p[n - 4]), dy = y - Y(i.p[n - 3]), m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m, k = 7 + 2 * (i.w || 2);

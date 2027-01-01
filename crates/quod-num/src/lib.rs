@@ -12,9 +12,13 @@
 mod ball;
 mod cball;
 mod cfloat;
+mod counting;
+mod div;
+mod euclid;
 mod int;
 pub mod iv;
 mod mag;
+mod mul;
 pub mod prime;
 mod rat;
 pub mod rball;

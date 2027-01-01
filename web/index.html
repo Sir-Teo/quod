@@ -11,10 +11,13 @@
 <script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="cards.css">
-<script src="plot.js" defer></script>
-<script src="plot3d.js" defer></script>
+<link rel="preload" href="core.qz" as="fetch" crossorigin>
+<link rel="preload" href="unpack.wasm" as="fetch" crossorigin>
+<script src="engine.js" defer></script>
 <script src="cards.js" defer></script>
 <script src="app.js" defer></script>
+<script src="plot.js" defer></script>
+<script src="plot3d.js" defer></script>
 </head>
 <body>
 <button id="skip" class="skip" type="button">Skip to the page</button>
@@ -45,7 +48,6 @@
   <article id="page" aria-label="Answer" hidden></article>
   <article id="start" tabindex="-1">
     <p class="lede">Mathematics, units, money, dates and facts, in your own words or as a formula. The answer comes with its steps and a mark that says <a href="credits.html#marks">how far it was checked</a>. Nothing you type leaves this device.</p>
-    <!-- The first three are drawn by the half of the engine that is there first -->
     <ul class="pictures" aria-label="Pictures to try">
       <li><a href="#q=plot%20sin%20x"><svg viewBox="0 0 150 96" aria-hidden="true"><path class="base" d="M0 48H150M75 0V96"/><path d="M3.0 48.0L5.4 40.9L7.8 34.2L10.2 28.0L12.6 22.7L15.0 18.6L17.4 15.7L19.8 14.2L22.2 14.2L24.6 15.7L27.0 18.6L29.4 22.7L31.8 28.0L34.2 34.2L36.6 40.9L39.0 48.0L41.4 55.1L43.8 61.8L46.2 68.0L48.6 73.3L51.0 77.4L53.4 80.3L55.8 81.8L58.2 81.8L60.6 80.3L63.0 77.4L65.4 73.3L67.8 68.0L70.2 61.8L72.6 55.1L75.0 48.0L77.4 40.9L79.8 34.2L82.2 28.0L84.6 22.7L87.0 18.6L89.4 15.7L91.8 14.2L94.2 14.2L96.6 15.7L99.0 18.6L101.4 22.7L103.8 28.0L106.2 34.2L108.6 40.9L111.0 48.0L113.4 55.1L115.8 61.8L118.2 68.0L120.6 73.3L123.0 77.4L125.4 80.3L127.8 81.8L130.2 81.8L132.6 80.3L135.0 77.4L137.4 73.3L139.8 68.0L142.2 61.8L144.6 55.1L147.0 48.0"/></svg>plot sin x</a></li>
       <li><a href="#q=right%20triangle%20with%20legs%203%20and%204"><svg viewBox="0 0 150 96" aria-hidden="true"><path d="M23 86V8L127 86z"/><path class="thin" d="M23 76H33V86"/></svg>right triangle with legs 3 and 4</a></li>

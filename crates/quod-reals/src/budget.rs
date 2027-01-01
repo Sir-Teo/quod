@@ -83,7 +83,7 @@ pub(crate) fn spend(n: u64) -> Res<()> {
     if work::spend(n) { Ok(()) } else { Err(out()) }
 }
 #[cold]
-fn out() -> Refusal {
+pub(crate) fn out() -> Refusal {
     Refusal {
         kind: Kind::Budget,
         reason: "This can be decided exactly, but it needs more work than the limit allows.".into(),

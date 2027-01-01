@@ -12,9 +12,9 @@ fn sources(d: &Path, out: &mut Vec<PathBuf>) {
 }
 /// Every crate forbids `unsafe`. Those that need an exception have it in one file, and docs/FOUNDATION.md says why.
 #[test]
-fn unsafe_code_is_in_three_files() {
+fn unsafe_code_is_in_four_files() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    let allowed = ["quod-notebook/src/wire.rs", "quod-numeric/src/x86.rs", "quod-wasm/src/wire.rs"];
+    let allowed = ["quod-notebook/src/wire.rs", "quod-numeric/src/x86.rs", "quod-unpack/src/wire.rs", "quod-wasm/src/wire.rs"];
     let mut files = vec![];
     sources(crates, &mut files);
     sources(&crates.with_file_name("areas"), &mut files);
@@ -50,6 +50,7 @@ fn no_second_kernel_and_no_hidden_state() {
         ("quod-wasm/src/wire.rs", "the one session of a page"),
         ("quod-reals/src/modp.rs", "a table of primes"),
         ("quod-notebook/src/wire.rs", "the one session of a page"),
+        ("quod-unpack/src/wire.rs", "the one file that is being unpacked"),
         ("quod-prove/src/sheet.rs", "verdicts on the lines of a proof that is being written: a pure function of the line and what stands above it"),
         ("quod-work/src/real.rs", "the budget of one report and signs already found, both reset when a report starts"),
     ];

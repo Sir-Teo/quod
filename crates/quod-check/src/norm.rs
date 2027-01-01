@@ -7,7 +7,7 @@ use crate::{names, num};
 use quod_expr::{Expr, Node};
 use quod_num::{prime, Ball, Int, Rat};
 use quod_poly::{Mono, Poly};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 mod whole;
 pub(crate) use whole::{every_solution, Domain, Question, WHOLE};
 
@@ -95,6 +95,9 @@ impl Val {
         let m = self.re.powi(2)?.add(&b.powi(2)?).inv()?;
         Some(Val { re: self.re.mul(&m), im: Some(b.neg().mul(&m)) })
     }
+    pub fn differs(&self, o: &Val) -> bool {
+        self.add(&o.mul(&Val::real(Ball::from_i64(-1, o.re.p)))).nonzero()
+    }
     pub fn nonzero(&self) -> bool {
         !self.re.contains_zero() || self.im.as_ref().is_some_and(|b| !b.contains_zero())
     }
@@ -105,6 +108,8 @@ pub(crate) struct Norm {
     hints: Vec<i64>,
     /// Work done so far, in products of terms with short coefficients.
     work: Cell<usize>,
+    /// The values of the kernels at the usual precisions. A kernel never changes once it is there.
+    values: RefCell<Vec<(usize, Vec<Option<Option<Val>>>)>>,
     /// Conditions under which the rules used are valid.
     pub given: Vec<Expr>,
 }
@@ -248,8 +253,15 @@ impl Norm {
     // ----- enclosures of constants -----
     /// A rigorous enclosure at precision `p`; None if `u` has variables or an unsupported part.
     pub fn value(&self, u: &Frac, p: usize) -> Option<Val> {
-        let mut seen = vec![None; self.k.len()];
-        self.value_in(u, p, &mut seen)
+        let at = self.values.borrow().iter().position(|s| s.0 == p);
+        let mut seen = at.map_or(vec![], |i| self.values.borrow_mut().swap_remove(i).1);
+        seen.resize(self.k.len(), None);
+        let v = self.value_in(u, p, &mut seen);
+        // One that the budget has stopped says nothing.
+        if p <= 300 && !quod_num::work::stopped() {
+            self.values.borrow_mut().push((p, seen));
+        }
+        v
     }
     fn value_in(&self, u: &Frac, p: usize, seen: &mut Vec<Option<Option<Val>>>) -> Option<Val> {
         let mut side = |q: &Poly| -> Option<Val> {

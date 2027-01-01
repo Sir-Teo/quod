@@ -2,13 +2,14 @@
 #![forbid(unsafe_code)]
 mod factor;
 pub mod groebner;
-mod modp;
+pub mod modp;
+pub mod whole;
 pub mod convert;
 pub mod dense;
 pub mod finite;
 pub mod linear;
 pub mod sparse;
-pub use factor::{factor, factor_full, squarefree};
+pub use factor::{factor, factor_full, factor_whole, squarefree};
 pub use groebner::{groebner, Basis, Order};
 
 use quod_num::{work, Int, Integers, Rat, Ring, SmallInts};
@@ -399,6 +400,11 @@ impl Poly {
                 _ => {}
             }
         }
+        let mut vars = (0..n).filter(|&v| self.has_var(v));
+        if let (Some(v), None) = (vars.next(), vars.next()) {
+            let (a, b) = (self.whole(v)?, o.whole(v)?);
+            return whole::gcd(&a, &b).map(|g| Poly::of_whole(&g, v));
+        }
         let v = (0..n).filter(|&v| self.has_var(v)).min_by_key(|&v| self.degree(v).min(o.degree(v))).unwrap();
         let (ca, cb) = (self.content_in(v)?, o.content_in(v)?);
         let mut a = self.try_div(&ca)?.try_primitive()?;
@@ -506,6 +512,22 @@ impl Poly {
             r.add_term(m, c.clone());
         }
         r
+    }
+    /// The primitive whole coefficients of a polynomial in `v` alone.
+    fn whole(&self, v: usize) -> Option<whole::Z> {
+        let mut r = vec![Int::ZERO; self.degree(v) as usize + 1];
+        for (m, c) in self.try_primitive()?.t {
+            r[m.get(v).copied().unwrap_or(0) as usize] = c.num().clone();
+        }
+        Some(r)
+    }
+    fn of_whole(a: &[Int], v: usize) -> Poly {
+        let term = |(i, c): (usize, &Int)| {
+            let mut m = vec![0; if i > 0 { v + 1 } else { 0 }];
+            m.last_mut().into_iter().for_each(|e| *e = i as u32);
+            (m, c.clone().into())
+        };
+        Poly { t: a.iter().enumerate().filter(|x| !x.1.is_zero()).map(term).collect() }
     }
     /// Univariate division with remainder over the rationals (variable `v` only).
     pub fn divrem_uni(&self, o: &Poly, v: usize) -> (Poly, Poly) {

@@ -1,10 +1,10 @@
 //! Dense univariate polynomials with integer coefficients, lowest degree first and trimmed,
-//! so the zero polynomial is empty. GCD and resultants are modular (Brown 1971, Collins 1971);
-//! factoring is Zassenhaus with Hensel lifting (von zur Gathen & Gerhard, Modern Computer
-//! Algebra, ch. 15).
-use crate::budget::{spend, Res};
-use crate::modp::{big_prime, Crt, Fp, P};
+//! so the zero polynomial is empty. Resultants are modular (Collins 1971); greatest
+//! common divisors and factors come from `quod-poly`.
+use crate::budget::{out, spend, Res};
 use quod_num::{Int, Rat};
+use quod_poly::modp::{big_prime, Crt, Fp, P};
+use quod_poly::whole;
 use std::cmp::Ordering;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
@@ -65,6 +65,11 @@ impl ZPoly {
     pub fn mul(&self, o: &ZPoly) -> ZPoly {
         if self.is_zero() || o.is_zero() {
             return ZPoly::default();
+        }
+        if self.0.len().min(o.0.len()) > 8 {
+            if let Some(r) = whole::mul(&self.0, &o.0) {
+                return ZPoly(r);
+            }
         }
         let mut r = vec![Int::ZERO; self.0.len() + o.0.len() - 1];
         for (i, a) in self.0.iter().enumerate() {
@@ -261,8 +266,8 @@ impl ZPoly {
         if a.deg() == 0 || b.deg() == 0 {
             return Ok(ZPoly::constant(c));
         }
-        let g = gcd_prim(&a, &b)?;
-        Ok(g.scale(&c).prim())
+        let g = whole::gcd(&a.0, &b.0).ok_or_else(out)?;
+        Ok(ZPoly(g).scale(&c).prim())
     }
     /// Squarefree part, primitive.
     pub fn squarefree_part(&self) -> Res<ZPoly> {
@@ -348,49 +353,6 @@ impl ZPoly {
     }
     pub fn cmp_deg(&self, o: &ZPoly) -> Ordering {
         self.0.len().cmp(&o.0.len()).then_with(|| self.0.iter().rev().cmp(o.0.iter().rev()))
-    }
-}
-
-fn unlucky(a: &ZPoly, b: &ZPoly, f: &Fp) -> bool {
-    f.int(&a.lc()) == 0 || f.int(&b.lc()) == 0
-}
-/// Brown's dense modular gcd for primitive inputs of positive degree.
-fn gcd_prim(a: &ZPoly, b: &ZPoly) -> Res<ZPoly> {
-    let lg = a.lc().gcd(&b.lc());
-    let mut best: Option<(usize, Crt)> = None;
-    let mut i = 0;
-    loop {
-        let f = big_prime(i);
-        i += 1;
-        spend(cost(&a.0) + cost(&b.0) + (a.0.len() * b.0.len()) as u64)?;
-        if unlucky(a, b, &f) {
-            continue;
-        }
-        let g = f.gcd(&a.modp(&f), &b.modp(&f));
-        let d = g.len() - 1;
-        if d == 0 {
-            return Ok(ZPoly::from_i64(&[1]));
-        }
-        let g = f.scale(&g, f.int(&lg));
-        let mut g = g.clone();
-        g.resize(d + 1, 0);
-        match &mut best {
-            Some((bd, _)) if d > *bd => continue,
-            Some((bd, crt)) if d == *bd => {
-                let same = crt.push(&f, &g);
-                if same {
-                    let cand = ZPoly::new(crt.v.clone()).prim();
-                    if a.div_exact(&cand).is_some() && b.div_exact(&cand).is_some() {
-                        return Ok(cand);
-                    }
-                }
-            }
-            _ => {
-                let mut crt = Crt::new(d + 1);
-                crt.push(&f, &g);
-                best = Some((d, crt));
-            }
-        }
     }
 }
 
@@ -506,158 +468,8 @@ pub fn factor_sqf(f: &ZPoly) -> Res<Vec<ZPoly>> {
             return Ok(vec![f]);
         }
     }
-    // distinct-degree factorisation modulo a few primes; split only for the best one
-    let mut best: Option<(Fp, Vec<(P, usize)>, usize)> = None;
-    let mut tries = 0;
-    let mut i = 0;
-    while tries < 5 {
-        let fp = big_prime(i + 3);
-        i += 1;
-        spend((n * n) as u64 * 40)?;
-        if fp.int(&lc) == 0 {
-            continue;
-        }
-        let g = f.modp(&fp);
-        if fp.gcd(&g, &fp.deriv(&g)).len() != 1 {
-            continue;
-        }
-        tries += 1;
-        spend(6 * (n * n * n) as u64)?;
-        let m = fp.monic(&g);
-        let dd = fp.distinct_degree(&m);
-        let count: usize = dd.iter().map(|(h, d)| (h.len() - 1) / d).sum();
-        if count == 1 {
-            return Ok(vec![f]);
-        }
-        if best.as_ref().is_none_or(|b| count < b.2) {
-            best = Some((fp, dd, count));
-        }
-    }
-    let (fp, dd, _) = best.expect("a prime was found");
-    let mut fs = vec![];
-    for (h, d) in dd {
-        spend(6 * (n * n * n) as u64)?;
-        fp.equal_degree(&h, d, &mut fs);
-    }
-    // Factor coefficients are bounded by 2^n |f|_2 (Mignotte); lift beyond twice that times lc.
-    let bound = (f.norm2() * lc.abs()).shl(n + 1);
-    let p = Int::from(fp.p);
-    let (mut k, mut pk) = (1u32, p.clone());
-    while pk <= bound {
-        pk = &pk * &p;
-        k += 1;
-    }
-    let lifted = hensel(&f, fs, &fp, k, &pk)?;
-    recombine(&f, lifted, &pk)
-}
-fn zmods(a: &[Int], m: &Int) -> Vec<Int> {
-    let half = m.shr(1);
-    let mut r: Vec<Int> = a
-        .iter()
-        .map(|c| {
-            let x = c.div_floor(m).1;
-            if x > half { x - m } else { x }
-        })
-        .collect();
-    trim(&mut r);
-    r
-}
-/// Lift f = lc * prod(fs) mod p to mod p^k, one factor at a time; returns monic lifts.
-fn hensel(f: &ZPoly, fs: Vec<P>, fp: &Fp, k: u32, pk: &Int) -> Res<Vec<ZPoly>> {
-    let mut out = vec![];
-    let mut target = ZPoly::new(zmods(&f.0, pk));
-    let pi = Int::from(fp.p);
-    let int = |a: &P| -> ZPoly { ZPoly::new(a.iter().map(|&c| Int::from(c)).collect()) };
-    for i in 0..fs.len() - 1 {
-        let g0 = &fs[i];
-        let lc = fp.int(&target.lc());
-        let h0 = fs[i + 1..].iter().fold(vec![lc], |a, b| fp.pmul(&a, b));
-        let (s, t) = fp.bezout(g0, &h0);
-        let (mut g, mut h) = (int(g0), int(&h0));
-        let hn = h.0.len();
-        h.0[hn - 1] = target.lc();
-        let mut q = pi.clone();
-        for _ in 1..k {
-            spend(((target.0.len()) * (target.0.len())) as u64 * 4 + cost(&target.0))?;
-            let e = target.sub(&g.mul(&h));
-            let e: Vec<Int> = e.0.iter().map(|c| c.div_floor(pk).1.div_floor(&q).0).collect();
-            let e = fp.poly(&e);
-            let (quo, dg) = fp.divrem(&fp.pmul(&t, &e), g0);
-            let dh = fp.padd(&fp.pmul(&s, &e), &fp.pmul(&quo, &h0));
-            g = g.add(&int(&dg).scale(&q));
-            let mut dhz = int(&dh).scale(&q);
-            dhz.0.truncate(h.0.len());
-            h = h.add(&dhz);
-            q = &q * &pi;
-            g = ZPoly::new(zmods(&g.0, pk));
-            h = ZPoly::new(zmods(&h.0, pk));
-        }
-        out.push(g);
-        target = h;
-    }
-    let inv = target.lc().xgcd(pk).1;
-    out.push(ZPoly::new(zmods(&target.scale(&inv).0, pk)));
-    Ok(out)
-}
-fn subsets(n: usize, k: usize) -> impl Iterator<Item = Vec<usize>> {
-    let mut idx: Option<Vec<usize>> = if k <= n { Some((0..k).collect()) } else { None };
-    std::iter::from_fn(move || {
-        let cur = idx.clone()?;
-        let mut nx = cur.clone();
-        let mut i = k;
-        idx = loop {
-            if i == 0 {
-                break None;
-            }
-            i -= 1;
-            if nx[i] < n - k + i {
-                nx[i] += 1;
-                for j in i + 1..k {
-                    nx[j] = nx[j - 1] + 1;
-                }
-                break Some(nx);
-            }
-        };
-        Some(cur)
-    })
-}
-fn recombine(f: &ZPoly, mut lifted: Vec<ZPoly>, pk: &Int) -> Res<Vec<ZPoly>> {
-    let (mut rest, mut out, mut size) = (f.clone(), vec![], 1);
-    while size * 2 <= lifted.len() {
-        let mut found = None;
-        for s in subsets(lifted.len(), size) {
-            spend(8 + lifted.len() as u64)?;
-            let l = rest.lc();
-            // Constant-term test first: it rules out almost every wrong subset cheaply.
-            let c0 = s.iter().fold(l.clone(), |a, &i| (&a * &lifted[i].coef(0)).div_floor(pk).1);
-            let c0 = zmods(&[c0], pk).pop().unwrap_or(Int::ZERO);
-            if c0.is_zero() || !(&l * &rest.0[0]).divrem(&c0).1.is_zero() {
-                continue;
-            }
-            let g = s.iter().fold(ZPoly::constant(l), |a, &i| ZPoly::new(zmods(&a.mul(&lifted[i]).0, pk)));
-            let g = g.prim();
-            if let Some(q) = rest.div_exact(&g) {
-                found = Some((s, g, q));
-                break;
-            }
-        }
-        match found {
-            Some((s, g, q)) => {
-                out.push(g);
-                rest = q.prim();
-                let mut i = 0;
-                lifted.retain(|_| {
-                    i += 1;
-                    !s.contains(&(i - 1))
-                });
-            }
-            None => size += 1,
-        }
-    }
-    if rest.deg() > 0 {
-        out.push(rest);
-    }
-    Ok(out)
+    let (fs, full) = quod_poly::factor_whole(&f.0);
+    if full { Ok(fs.into_iter().map(ZPoly).collect()) } else { Err(out()) }
 }
 
 /// Sturm sequence of a squarefree polynomial.

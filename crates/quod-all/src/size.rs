@@ -13,13 +13,13 @@ pub fn parts(costs: &str) -> Vec<(usize, usize, usize, String)> {
     v.sort_by(|a, b| b.cmp(a));
     v
 }
-/// The table of it, and whether the whole stays within the limit.
+/// The table of it, and whether the whole stays within the limit; `core` is the first part as it is fetched.
 pub fn report(costs: &str, core: &[u8], limit: usize) -> (String, bool) {
     let v = parts(costs);
     let row = |p: &(usize, usize, usize, String)| format!("{:9}{:9}{:9}  {}\n", p.0, p.1, p.2, p.3);
     let (areas, rest): (Vec<_>, Vec<_>) = v.iter().partition(|p| !p.3.starts_with("quod_") && !matches!(&p.3[..], "rust" | "several"));
     let sum = |v: &[&(usize, usize, usize, String)]| v.iter().map(|p| p.0).sum::<usize>();
-    let whole = deflate(core).len();
+    let whole = core.len();
     let mut t = format!("{:>9}{:>9}{:>9}  of the first download, compressed, code and data\n", "bytes", "code", "data");
     rest.iter().chain(&areas).for_each(|p| t += &row(p));
     t += &format!("{} areas together {}, {} on average; everything else {}\n", areas.len(), sum(&areas), sum(&areas) / areas.len().max(1), sum(&rest));
@@ -51,9 +51,9 @@ pub fn sizes(costs: &str) -> String {
 #[test]
 fn a_part_too_much_is_noticed() {
     let costs = "food\t2\t3\t0001020304\nquod_expr\t1\t0\tff\n";
-    let (t, fits) = report(costs, &[7; 5000], 20);
+    let (t, fits) = report(costs, &[7; 50], 20);
     assert!(!fits && t.contains("  food") && t.contains("1 areas together"), "{t}");
-    assert!(report(costs, &[7; 5000], 200).1);
+    assert!(report(costs, &[7; 50], 200).1);
 }
 #[test]
 fn a_part_that_grows_is_noticed() {

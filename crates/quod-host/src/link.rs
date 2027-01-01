@@ -592,8 +592,26 @@ impl quod_kernel::Shelf for Calls {
 pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Tamper>>) -> Result<Arc<Registry>, Bad> {
     let mut new = vec![Function::new("Quantity", "Quantity[v, unit] is a measured or defined amount").attrs(attr::FORM), Function::new("Entity", "Entity[table, name] is a row of a table of facts").body(Box::leak(Box::new(Key(table.clone())))).attrs(attr::FORM)];
     new.push(Function::new("SolveFor", "SolveFor[\"Circle\", \"area\", {\"radius\" -> 5}] is what follows from the formulas behind a name; without the second argument, everything").args(2, 3).attrs(attr::STANDS).body(Box::leak(Box::new(Turned(table.clone(), tamper.clone())))));
+    new.push(Function::new("DefaultOptions", "DefaultOptions[f] are the options that f has by itself, with the values they have when nobody gives one").args(1, 2).body(Box::leak(Box::new(Defaults(table.clone())))).examples(&[("DefaultOptions[PulseZones]", "{Resting -> 0}")]));
     let more = Package { name: "areas", version: "0", functions: Vec::leak(new), prelude: table.index.text(Part::Prelude) };
     quod_bridge::shelved(&[more], Box::new(Calls { table: table.clone(), world, tamper })).map_err(|text| Bad { area: "basics", text })
+}
+/// `DefaultOptions[f]` for a function of an area: what its signature says. `Options[f]` asks here when a program has set none.
+struct Defaults(Arc<Table>);
+impl Body for Defaults {
+    fn call(&self, cx: &mut Cx, a: &[Expr]) -> R {
+        let t = &*self.0;
+        let Some(f) = a[0].as_sym().map(|s| s.name()) else { return out(Out::Same) };
+        let mut all: Vec<(&str, &Expr)> = vec![];
+        for p in t.named(f).flat_map(|k| &t.at(k).params).filter(|p| p.option) {
+            if let Some(d) = p.default.as_ref().filter(|_| all.iter().all(|o| o.0 != p.name)) { all.push((p.name, d)) }
+        }
+        if all.is_empty() {
+            return cx.refuse(Kind::Unsupported, format!("There is no list of the options of {f} here. \"what does {f} do\" explains it"));
+        }
+        let asked = |n: &str| a.get(1).is_none_or(|w| w.args_of("List").unwrap_or(std::slice::from_ref(w)).iter().any(|w| w.as_str().or_else(|| w.as_sym().map(|s| s.name())) == Some(n)));
+        out(Out::Done(Expr::list(all.into_iter().filter(|o| asked(o.0)).map(|(n, d)| Expr::call("Rule", vec![Expr::sym(n), d.clone()])).collect())))
+    }
 }
 /// `SolveFor["KineticEnergy", "v", {"m" -> Quantity[2, "kg"], "KineticEnergy" -> Quantity[9, "J"]}]`
 struct Turned(Arc<Table>, Option<Arc<Tamper>>);

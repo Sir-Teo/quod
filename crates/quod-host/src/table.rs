@@ -565,6 +565,10 @@ impl Table {
     }
     /// How a layout is built, if it is one.
     pub fn boxes(&self, e: &Expr) -> Option<quod_area::layout::Boxes> {
+        // The rows of a Dataset look as a table of them does
+        if let Some([rows]) = e.args_of("Dataset").filter(|a| a[0].args_of("List").is_some_and(|l| !l.is_empty())) {
+            return self.boxes(&Expr::call("TableForm", vec![rows.clone()]));
+        }
         self.kinds[self.kind(e.head_name()?).ok()?].def.boxes?(e)
     }
     /// Is it a call that the library for pictures draws? A plain Plot is a function of the kernel, and one with options is not.
@@ -756,7 +760,7 @@ impl Form {
     /// The arguments in the places of the parameters, if there are as many as the form takes.
     pub fn given(&self, args: &[Expr]) -> Option<Vec<Expr>> {
         let args = args.get(self.prefix.len()..).filter(|_| args[..self.prefix.len()] == self.prefix[..])?;
-        let is_option = |a: &Expr| a.args_of("Rule").and_then(|r| r[0].as_sym()).and_then(|s| self.params.iter().position(|p| p.option && p.name == s.name()));
+        let is_option = |a: &Expr| a.args_of("Rule").and_then(|r| { let n = r[0].as_str().or_else(|| r[0].as_sym().map(|s| s.name()))?; self.params.iter().position(|p| p.option && p.name == n) });
         let (mut plain, mut out) = (args.iter().filter(|a| is_option(a).is_none()), vec![]);
         for (k, p) in self.params.iter().enumerate() {
             let set = args.iter().filter(|a| is_option(a) == Some(k)).filter_map(|a| a.args().get(1)).next();

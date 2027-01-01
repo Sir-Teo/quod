@@ -389,6 +389,51 @@ fn mathematica_order() {
     assert_eq!(l.see()[2], "102");
 }
 #[test]
+fn a_mark_goes_when_the_change_is_undone() {
+    let mut l = Lab::new(Mode::Sequential, &["x + 1", "x = 3", "Clear[x]", "x + 2"]);
+    l.run(0);
+    assert_eq!(l.status(), "fresh new new new");
+    l.run(1);
+    assert_eq!(l.status(), "stale fresh new new");
+    l.run(3).run(2);
+    // Without a meaning x is what it was for the first cell, and not for the last one
+    assert_eq!(l.status(), "fresh fresh fresh stale");
+    // The same value again, from the same cell and then from another one that says the same
+    l.run(1).run(3);
+    assert_eq!(l.status(), "stale fresh fresh fresh");
+    l.set(1, "x = 4").run(1);
+    assert_eq!(l.status(), "stale fresh fresh stale");
+    l.set(1, "x = 3").run(1);
+    assert_eq!(l.status(), "stale fresh fresh fresh");
+    // Cleared and set in one cell is set; a failed cell has settled nothing
+    l.set(2, "Clear[x]; x = 5").run(2);
+    assert_eq!(l.status(), "stale fresh fresh stale");
+    l.set(2, "Clear[x]; Fail[1]").run(2);
+    assert_eq!(l.status().split(' ').next(), Some("stale"));
+}
+#[test]
+fn clearing_a_name_breaks_no_other_cell() {
+    let mut l = Lab::new(R, &["x + 1", "x = 3", "Clear[x]"]);
+    l.all();
+    assert_eq!(l.see()[..2], ["4", "3"]);
+    assert!(l.see()[2].starts_with("! x has the meaning that"), "{}", l.see()[2]);
+    l.set(1, "2").all();
+    assert_eq!(l.status(), "fresh fresh fresh");
+}
+#[test]
+fn what_a_name_means_follows_the_order_of_running() {
+    let mut l = Lab::new(Mode::Sequential, &["a = 1", "b = a + 1", "b * 10", "f[n_] := n + a", "f[1]"]);
+    l.all();
+    assert_eq!(l.status(), "fresh fresh fresh fresh fresh");
+    // b = a + 1 says something else when a is another number, although its text is the same
+    l.set(0, "a = 5").run(0);
+    assert_eq!(l.status(), "fresh stale fresh fresh stale");
+    l.run(1);
+    assert_eq!(l.status(), "fresh fresh stale fresh stale");
+    l.set(0, "a = 1").run(0).run(1);
+    assert_eq!(l.status(), "fresh fresh fresh fresh fresh");
+}
+#[test]
 fn mathematica_order_recovers_from_a_stop() {
     let mut l = Lab::new(Mode::Sequential, &["a = 1", "a = a + 1", "a"]);
     l.all();

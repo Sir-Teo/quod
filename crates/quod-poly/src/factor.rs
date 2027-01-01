@@ -1,7 +1,8 @@
 //! Factorization over the rationals: Yun squarefree decomposition, then Zassenhaus
 //! (modular factorization, Hensel lifting, recombination). With several variables, one of
 //! them is set to a large number, and the factors are read off the digits of theirs.
-use crate::modp::{self, P};
+use crate::modp::{Fp, P};
+use crate::whole::{self, Z};
 use crate::Poly;
 use quod_num::{prime, work, Int, Rat};
 
@@ -73,7 +74,7 @@ fn irreducibles(f: &Poly) -> (Vec<Poly>, bool) {
     if vars.len() == 1 {
         let v = vars[0];
         let cs: Vec<Int> = f.primitive().1.univariate(v).unwrap().iter().map(|c| c.num().clone()).collect();
-        let (fs, full) = factor_z(&cs);
+        let (fs, full) = factor_whole(&cs);
         return (fs.iter().map(|g| Poly::from_univariate(&g.iter().cloned().map(Rat::from).collect::<Vec<_>>(), v)).collect(), full);
     }
     // Linear in some variable and primitive in it: already irreducible.
@@ -266,18 +267,8 @@ fn subsets(n: usize, k: usize) -> impl Iterator<Item = Vec<usize>> {
 }
 
 // ---------- integer polynomials, lowest degree first ----------
-type Z = Vec<Int>;
-fn zmul(a: &Z, b: &Z) -> Z {
-    let mut r = vec![Int::ZERO; a.len() + b.len() - 1];
-    for (i, x) in a.iter().enumerate() {
-        for (j, y) in b.iter().enumerate() {
-            r[i + j] = &r[i + j] + &(x * y);
-        }
-    }
-    r
-}
 /// Symmetric residues modulo m.
-fn zmod(a: &Z, m: &Int) -> Z {
+fn symmetric(a: &[Int], m: &Int) -> Z {
     let half = m.shr(1);
     let mut r: Z = a
         .iter()
@@ -286,41 +277,11 @@ fn zmod(a: &Z, m: &Int) -> Z {
             if x > half { x - m } else { x }
         })
         .collect();
-    while r.last().is_some_and(|c| c.is_zero()) {
-        r.pop();
-    }
-    r
-}
-fn zprim(a: &Z) -> Z {
-    let g = a.iter().fold(Int::ZERO, |g, c| g.gcd(c));
-    let g = if a.last().unwrap().is_neg() { -g } else { g };
-    a.iter().map(|c| c / &g).collect()
-}
-fn zdiv(a: &Z, b: &Z) -> Option<Z> {
-    if a.len() < b.len() {
-        return None;
-    }
-    let mut r = a.clone();
-    let mut q = vec![Int::ZERO; a.len() - b.len() + 1];
-    for i in (0..q.len()).rev() {
-        let (c, m) = r[i + b.len() - 1].divrem(b.last().unwrap());
-        if !m.is_zero() {
-            return None;
-        }
-        for (j, y) in b.iter().enumerate() {
-            r[i + j] = &r[i + j] - &(&c * y);
-        }
-        q[i] = c;
-    }
-    if r.iter().all(|c| c.is_zero()) { Some(q) } else { None }
-}
-fn to_p(a: &Z, p: u64) -> P {
-    let mut r: P = a.iter().map(|c| modp::reduce_int(c, p)).collect();
-    modp::trim(&mut r);
+    whole::trim(&mut r);
     r
 }
 /// The factors of x^n - 1 and x^n + 1: cyclotomic polynomials.
-fn roots_of_unity(f: &Z) -> Option<Vec<Z>> {
+fn roots_of_unity(f: &[Int]) -> Option<Vec<Z>> {
     let n = f.len() - 1;
     if !f[n].is_one() || !f[0].abs().is_one() || f[1..n].iter().any(|c| !c.is_zero()) {
         return None;
@@ -371,93 +332,115 @@ fn quadratic(a: &Int, b: &Int, c: &Int) -> Option<Vec<Z>> {
     }
     let r = d.root(2);
     let two = a.shl(1);
-    (&r * &r == d).then(|| [-&r, r].iter().map(|r| zprim(&vec![b + r, two.clone()])).collect())
+    if &r * &r != d {
+        return None;
+    }
+    [-&r, r].iter().map(|r| whole::primitive(&[b + r, two.clone()])).collect()
 }
-/// Factor a primitive squarefree integer polynomial with positive leading coefficient.
-fn factor_z(f: &Z) -> (Vec<Z>, bool) {
+/// The sums of some of these degrees, as bits.
+fn degrees(parts: impl Iterator<Item = usize>, n: usize) -> Vec<bool> {
+    let mut can = vec![false; n + 1];
+    can[0] = true;
+    for d in parts {
+        (d..=n).rev().for_each(|i| can[i] |= can[i - d]);
+    }
+    can
+}
+/// The irreducible factors, primitive and with positive leading coefficients, of a polynomial of positive degree that is
+/// primitive and squarefree with a positive leading coefficient, and whether they are known to be irreducible: false when
+/// the budget ran out.
+pub fn factor_whole(f: &[Int]) -> (Vec<Z>, bool) {
     let n = f.len() - 1;
     if n <= 1 {
-        return (vec![f.clone()], true);
+        return (vec![f.to_vec()], true);
     }
     if let Some(fs) = roots_of_unity(f) {
         return (fs, true);
     }
-    if let [c, b, a] = &f[..] {
-        return (quadratic(a, b, c).unwrap_or_else(|| vec![f.clone()]), true);
+    if let [c, b, a] = f {
+        return (quadratic(a, b, c).unwrap_or_else(|| vec![f.to_vec()]), true);
     }
-    let lc = f.last().unwrap().clone();
-    let mut best: Option<(u64, Vec<P>)> = None;
-    let mut p = Int::from(1i64 << 30);
-    let mut tries = 0;
-    loop {
+    zassenhaus(f).unwrap_or_else(|| (vec![f.to_vec()], false))
+}
+fn zassenhaus(f: &[Int]) -> Option<(Vec<Z>, bool)> {
+    let (n, lc) = (f.len() - 1, f.last()?.clone());
+    // The degrees that a factor can have are sums of degrees of factors modulo each prime. The prime with the fewest
+    // factors is the one to go on with.
+    let mut can = vec![true; n + 1];
+    let mut best: Option<(usize, Fp, Vec<(P, usize)>)> = None;
+    let (mut p, mut tries) = (Int::from(1i64 << 30), 0);
+    while tries < 4 {
         // A stopped computation knows nothing about the factors it has, nor that `f` is squarefree. If it is not, no
         // prime will do.
-        if work::stopped() {
-            return (vec![f.clone()], false);
-        }
-        if tries == 4 {
-            break;
-        }
+        work::spend((n * n) as u64 + 100).then_some(())?;
         p = prime::next_prime(&p).expect("primes of one word are always found");
-        let q = p.to_u64().unwrap();
-        let g = to_p(f, q);
-        if g.len() != f.len() {
-            continue;
-        }
-        let dg: P = {
-            let mut d: P = g.iter().enumerate().skip(1).map(|(i, &c)| modp::mulm(c, i as u64, q)).collect();
-            modp::trim(&mut d);
-            d
-        };
-        if modp::gcd(&g, &dg, q).len() != 1 {
+        let q = Fp::new(p.to_u64()?);
+        let g = q.poly(f);
+        if g.len() != f.len() || q.gcd(&g, &q.deriv(&g)).len() != 1 {
             continue;
         }
         tries += 1;
-        let Some(fs) = modp::factor(&modp::monic(&g, q), q) else { return (vec![f.clone()], false) };
-        if fs.len() == 1 {
-            return (vec![f.clone()], true);
+        let groups = q.distinct_degree(&q.monic(&g))?;
+        let all = || groups.iter().flat_map(|(h, d)| std::iter::repeat_n(*d, (h.len() - 1) / d));
+        can.iter_mut().zip(degrees(all(), n)).for_each(|(x, y)| *x &= y);
+        if can[1..n].iter().all(|x| !x) {
+            return Some((vec![f.to_vec()], true));
         }
-        if best.as_ref().is_none_or(|b| fs.len() < b.1.len()) {
-            best = Some((q, fs));
+        let count = all().count();
+        if best.as_ref().is_none_or(|b| count < b.0) {
+            best = Some((count, q, groups));
         }
     }
-    let (p, fs) = best.unwrap();
+    let (_, q, groups) = best?;
+    let mut fs = vec![];
+    for (h, d) in &groups {
+        q.equal_degree(h, *d, &mut fs)?;
+    }
     // Mignotte: any factor has coefficients below 2^n * |f|_2; double it for signs, times lc.
     let norm = f.iter().fold(Int::ZERO, |a, c| a + c * c).root(2) + Int::ONE;
     let bound = (norm * lc.abs()).shl(n + 1);
-    let (mut k, mut pk) = (1u32, Int::from(p));
+    let (mut k, mut pk, step) = (1u32, Int::from(q.p), Int::from(q.p));
     while pk <= bound {
-        pk = pk * Int::from(p);
+        pk = &pk * &step;
         k += 1;
     }
-    let Some(mut lifted) = lift(f, fs, p, k, &pk) else { return (vec![f.clone()], false) };
+    let mut lifted = vec![];
+    lift(&symmetric(f, &pk), &fs, &q, k, &pk, &mut lifted)?;
     // Recombine modular factors into true ones, smallest subsets first.
-    let (mut rest, mut out, mut size) = (f.clone(), vec![], 1);
+    let (mut rest, mut out, mut size) = (f.to_vec(), vec![], 1);
     let (mut budget, mut full) = (400_000usize, true);
+    let pair = 8 + Int::mul_cost(pk.bits() as u64 / 64 + 1, pk.bits() as u64 / 64 + 1);
     while size * 2 <= lifted.len() {
         let mut found = None;
         for s in subsets(lifted.len(), size) {
             budget = budget.saturating_sub(1);
-            if budget == 0 || !work::spend(8 + (size * pk.bits() / 32) as u64) {
+            if budget == 0 || !work::spend(8) {
                 full = false;
                 break;
             }
-            let l = rest.last().unwrap().clone();
+            if !can[s.iter().map(|&i| lifted[i].len() - 1).sum::<usize>()] {
+                continue;
+            }
+            if !work::spend(size as u64 * pair) {
+                full = false;
+                break;
+            }
+            let l = rest.last()?.clone();
             // Cheap filter on the constant term.
-            let c0 = s.iter().fold(l.clone(), |a, &i| (a * lifted[i].first().unwrap().clone()).div_floor(&pk).1);
-            let c0 = zmod(&vec![c0], &pk).pop().unwrap_or(Int::ZERO);
+            let c0 = s.iter().fold(l.clone(), |a, &i| (&a * &lifted[i][0]).div_floor(&pk).1);
+            let c0 = symmetric(&[c0], &pk).pop().unwrap_or(Int::ZERO);
             if c0.is_zero() || !(&l * &rest[0]).divrem(&c0).1.is_zero() {
                 continue;
             }
-            // Schoolbook products of numbers as long as `pk`.
-            let words = pk.bits() as u64 / 64 + 1;
-            if !work::spend((rest.len() * lifted.len()) as u64 * size as u64 * words * (words + 8)) {
+            let g = s.iter().try_fold(vec![l], |a, &i| {
+                work::spend(rest.len() as u64 * pair).then_some(())?;
+                Some(symmetric(&whole::mul(&a, &lifted[i])?, &pk))
+            });
+            let Some(g) = g.and_then(|g| whole::primitive(&g)) else {
                 full = false;
                 break;
-            }
-            let g = s.iter().fold(vec![l], |a, &i| zmod(&zmul(&a, &lifted[i]), &pk));
-            let g = zprim(&g);
-            if let Some(q) = zdiv(&rest, &g) {
+            };
+            if let Some(q) = whole::divide(&rest, &g) {
                 found = Some((s, g, q));
                 break;
             }
@@ -478,52 +461,113 @@ fn factor_z(f: &Z) -> (Vec<Z>, bool) {
     if rest.len() > 1 {
         out.push(rest);
     }
-    (out, full)
+    // A division that the budget stopped looks like one that did not come out even.
+    Some((out, full && !work::stopped()))
 }
-/// Hensel-lift f = lc * prod(fs) from modulo p to modulo p^k; returns monic factors, or `None` when the budget is gone.
-fn lift(f: &Z, fs: Vec<P>, p: u64, k: u32, pk: &Int) -> Option<Vec<Z>> {
-    let mut out = vec![];
-    let mut target = zmod(f, pk);
-    let pi = Int::from(p);
-    for i in 0..fs.len() - 1 {
-        let g0 = &fs[i];
-        let lc = modp::reduce_int(target.last().unwrap(), p);
-        let h0 = fs[i + 1..].iter().fold(vec![lc], |a, b| modp::mul(&a, b, p));
-        let (s, t) = modp::bezout(g0, &h0, p);
-        let int = |a: &P| -> Z { a.iter().map(|&c| Int::from(c)).collect() };
-        let (mut g, mut h) = (int(g0), int(&h0));
-        *h.last_mut().unwrap() = target.last().unwrap().clone();
-        let mut q = pi.clone();
-        for _ in 1..k {
-            if !work::spend((g.len() * h.len()) as u64 * (4 + q.bits() as u64 / 32)) {
-                return None;
+/// The remainder of `a` by the monic `b` modulo m, and the quotient.
+fn divided(a: &[Int], b: &[Int], m: &Int) -> Option<(Z, Z)> {
+    let (mut r, top) = (a.to_vec(), b.len() - 1);
+    let mut q = vec![Int::ZERO; (r.len() + 1).saturating_sub(b.len())];
+    let words = m.bits() as u64 / 64 + 1;
+    for i in (0..q.len()).rev() {
+        let c = r[i + top].div_floor(m).1;
+        if !c.is_zero() {
+            work::spend(b.len() as u64 * (4 + Int::mul_cost(words, words))).then_some(())?;
+            for (x, y) in r[i..i + top].iter_mut().zip(b) {
+                *x = &*x - &(&c * y);
             }
-            let gh = zmul(&g, &h);
-            let e: Z = (0..target.len().max(gh.len()))
-                .map(|j| {
-                    let a = target.get(j).cloned().unwrap_or(Int::ZERO);
-                    let b = gh.get(j).cloned().unwrap_or(Int::ZERO);
-                    (a - b).div_floor(pk).1 / &q
+        }
+        q[i] = c;
+    }
+    r.truncate(top);
+    Some((symmetric(&q, m), symmetric(&r, m)))
+}
+fn combined(a: &[Int], b: &[Int], minus: bool, m: &Int) -> Z {
+    let zero = Int::ZERO;
+    let at = |v: &[Int], i| -> Int { v.get(i).unwrap_or(&zero).clone() };
+    symmetric(&(0..a.len().max(b.len())).map(|i| if minus { at(a, i) - at(b, i) } else { at(a, i) + at(b, i) }).collect::<Vec<_>>(), m)
+}
+/// The factors modulo p^k, monic, of f = lc * prod(fs) modulo p, by halves of the list, each step doubling the exponent (von
+/// zur Gathen and Gerhard, Modern Computer Algebra, algorithm 15.10). `None`: the budget is gone.
+fn lift(f: &Z, fs: &[P], p: &Fp, k: u32, pk: &Int, out: &mut Vec<Z>) -> Option<()> {
+    if fs.len() == 1 {
+        let inv = f.last()?.xgcd(pk).1;
+        out.push(symmetric(&f.iter().map(|c| c * &inv).collect::<Vec<_>>(), pk));
+        return Some(());
+    }
+    let (left, right) = fs.split_at(fs.len() / 2);
+    let lc = p.int(f.last()?);
+    let a = left.iter().fold(vec![lc], |a, b| p.pmul(&a, b));
+    let b = right.iter().fold(vec![1], |a, b| p.pmul(&a, b));
+    let (s, t) = p.bezout(&a, &b);
+    let whole = |a: &P| -> Z { a.iter().map(|&c| Int::from(c)).collect() };
+    let (mut g, mut h, mut s, mut t) = (whole(&a), whole(&b), whole(&s), whole(&t));
+    // The exponents on the way to k: each is at most twice the one before.
+    let mut steps = vec![k];
+    while steps.last() != Some(&1) {
+        steps.push(steps.last()?.div_ceil(2));
+    }
+    for (i, e) in steps.iter().rev().skip(1).enumerate() {
+        let m = &Int::from(p.p).pow(*e as u64);
+        let e = combined(f, &whole::mul(&g, &h)?, true, m);
+        let (q, r) = divided(&whole::mul(&s, &e)?, &h, m)?;
+        let te = combined(&whole::mul(&t, &e)?, &whole::mul(&q, &g)?, false, m);
+        (g, h) = (combined(&g, &te, false, m), combined(&h, &r, false, m));
+        if i + 2 < steps.len() {
+            let sums = combined(&whole::mul(&s, &g)?, &whole::mul(&t, &h)?, false, m);
+            let b = combined(&sums, &[Int::ONE], true, m);
+            let (c, d) = divided(&whole::mul(&s, &b)?, &h, m)?;
+            let tb = combined(&whole::mul(&t, &b)?, &whole::mul(&c, &g)?, false, m);
+            (s, t) = (combined(&s, &d, true, m), combined(&t, &tb, true, m));
+        }
+    }
+    lift(&g, left, p, k, pk, out)?;
+    lift(&h, right, p, k, pk, out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn poly(a: &[i64]) -> Z {
+        a.iter().map(|x| Int::from(*x)).collect()
+    }
+    /// Factors that Eisenstein's criterion proves irreducible, multiplied and found again.
+    #[test]
+    fn products_of_irreducible_factors() {
+        let mut seed = 7u64;
+        let mut next = |m: u64| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (seed >> 33) % m
+        };
+        for round in 0..60 {
+            let mut parts: Vec<Z> = (0..2 + round % 5)
+                .map(|_| {
+                    let (p, n) = ([2i64, 3, 5, 7][next(4) as usize], 1 + next(12) as usize);
+                    let mut f = vec![p * (p * next(40) as i64 + 1) * if next(2) == 0 { 1 } else { -1 }];
+                    f.extend((1..n).map(|_| p * (next(2001) as i64 - 1000)));
+                    f.push(p * next(if round % 3 == 0 { 1 } else { 50 }) as i64 + 1);
+                    whole::primitive(&poly(&f)).unwrap()
                 })
                 .collect();
-            let e = to_p(&e, p);
-            let (quo, dg) = modp::divrem(&modp::mul(&t, &e, p), g0, p);
-            let dh = modp::add(&modp::mul(&s, &e, p), &modp::mul(&quo, &h0, p), p);
-            for (j, c) in dg.iter().enumerate() {
-                g[j] = &g[j] + &(&q * &Int::from(*c));
-            }
-            for (j, c) in dh.iter().enumerate() {
-                if j < h.len() {
-                    h[j] = &h[j] + &(&q * &Int::from(*c));
-                }
-            }
-            q = q * &pi;
+            parts.sort();
+            parts.dedup();
+            let f = parts.iter().fold(poly(&[1]), |a, b| whole::mul(&a, b).unwrap());
+            let (mut found, full) = factor_whole(&f);
+            found.sort();
+            assert_eq!((found, full), (parts, true), "round {round}");
         }
-        out.push(zmod(&g, pk));
-        target = zmod(&h, pk);
     }
-    // The last factor still carries the leading coefficient; make it monic modulo p^k.
-    let inv = target.last().unwrap().xgcd(pk).1;
-    out.push(zmod(&target.iter().map(|c| c * &inv).collect(), pk));
-    Some(out)
+    /// Irreducible ones that have only factors of low degree modulo every prime (Swinnerton-Dyer).
+    #[test]
+    fn many_factors_modulo_every_prime() {
+        // from the squares of the roots: x^4 - 10 x^2 + 1, and with sqrt(5) also
+        let f = poly(&[1, 0, -10, 0, 1]);
+        let g = poly(&[576, 0, -960, 0, 352, 0, -40, 0, 1]);
+        for h in [&f, &g] {
+            assert_eq!(factor_whole(h), (vec![h.clone()], true));
+        }
+        let (mut fs, full) = factor_whole(&whole::mul(&f, &g).unwrap());
+        fs.sort_by_key(Vec::len);
+        assert_eq!((fs, full), (vec![f, g], true));
+    }
 }

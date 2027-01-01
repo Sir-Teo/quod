@@ -1,6 +1,8 @@
 target/
 .DS_Store
 web/*.wasm
+web/*.qz
+web/parts/
 web/docs/
 web/packs/
 __pycache__/

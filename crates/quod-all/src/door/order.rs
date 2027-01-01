@@ -1,5 +1,5 @@
 //! Who is asked, in which order: the areas, the older readers, and the same question in other words.
-use super::{page::{area, condition, conditions, of_table, owner, piece, reason, rounded, show, with_files}, pictures::drawn};
+use super::{page::{area, condition, conditions, of_table, owner, piece, reason, rounded, show, solutions, with_files}, pictures::drawn};
 use crate::names::{gathered, typed, Last, Small};
 use quod_area::document::live;
 use quod_ask::{Answer, Asked, Body, Brain, Card, Context, Grade, Link, Page, Piece, Problem, Reading, Row};
@@ -27,7 +27,12 @@ pub fn part(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> Aske
     a
 }
 fn opened(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, near: bool) -> (Asked, By) {
-    if let Some(p) = crate::proofs::sheet(text) { return (Asked::done(p), By::Areas) }
+    if let Some(p) = crate::proofs::sheet(text).or_else(|| super::told(s, text)) { return (Asked::done(p), By::Areas) }
+    if let Some(t) = super::characters(text) {
+        let (mut a, by) = opened(s, &t, cx, brain, near);
+        a.page.query = text.trim().into();
+        return (a, by);
+    }
     let shorter = stepwise(text);
     let text = shorter.as_deref().unwrap_or(text);
     if let Some(t) = program(text) {
@@ -61,12 +66,37 @@ fn opened(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, near: boo
             (a, by)
         }
     };
+    if near {
+        if let Some(p) = by_kernel(s, text, &a.page, cx, brain) { a = Asked::done(p) }
+    }
     a.page = drawn(s, a.page);
     if let Some(exact) = a.page.answer.as_mut().and_then(quod_ask::Answer::readable) {
         let grade = a.page.answer.as_ref().map_or(Grade::NO_CLAIM, |a| a.grade);
         a.page.cards.push(Card::new("exactly", "Exactly", Body::Rows(vec![Row { label: "Without rounding".into(), value: exact, grade, query: None }])));
     }
     (a, by)
+}
+/// A call that the readers of this page cannot answer, and the kernel can: the notebook asks it at once, and the page does here.
+fn by_kernel(s: &System, text: &str, p: &Page, cx: &Context, brain: &mut dyn Brain) -> Option<Page> {
+    let typed = quod_expr::parse(text.trim()).ok().filter(|_| text.contains('['))?;
+    let h = typed.head_name().filter(|h| h.starts_with(|c: char| c.is_ascii_uppercase()))?;
+    // A picture without one of its curves is no answer, and why it is not drawn has been said
+    if s.reader.table.picture(&typed) { return None }
+    let open = |v: &Expr| v.any(&mut |t| t.head_name() == Some(h));
+    let shown = p.cards.iter().any(|c| matches!(c.body, Body::Plot(_) | Body::Drawing { .. } | Body::Layout { .. } | Body::Table { .. }));
+    if shown || p.answer.as_ref().is_some_and(|a| a.value.as_ref().is_none_or(|v| !open(v))) {
+        return None;
+    }
+    let (e, day) = crate::reply::today(&brain.kernel(), text.trim(), cx).map_or((typed.clone(), None), |(e, n)| (e, Some(n)));
+    let r = brain.answer(&e).ok()?;
+    let v = r.value.clone().filter(|v| !open(v) && !v.is_sym("Null"))?;
+    let grade = Grade::of(r.grade);
+    let lines = solutions(s, &v).unwrap_or_else(|| vec![piece(s, &v)]);
+    let decimal = r.decimal.as_ref().map(|d| d.to_string()).filter(|d| lines.iter().all(|l| l.text != *d));
+    let answer = Answer { title: r.title.clone(), lines, value: Some(v), decimal, unit: None, grade, reason: r.reason.clone(), conditions: r.conditions.iter().map(condition).collect() };
+    let notes: Vec<String> = day.into_iter().chain(r.notes.iter().cloned()).collect();
+    let notes = (!notes.is_empty()).then(|| Card::new("notes", "Notes", Body::Notes(notes)));
+    Some(Page { answer: Some(answer), cards: notes.into_iter().chain([Card::new("code", "For the notebook", Body::Code(text.trim().into()))]).collect(), reading: Reading { text: s.reader.echo(&typed), ..Reading::default() }, ..Page::of(text) })
 }
 /// Several lines of the language on one: they are a program, and neither working to be checked nor a pasted table.
 fn program(text: &str) -> Option<String> {
@@ -184,7 +214,11 @@ fn column(text: &str) -> Option<String> {
     (rest.len() > 1 && !text.contains(['=', '[', '{', ';']) && text.lines().all(|l| l.matches('"').count() % 2 == 0)).then(|| format!("{first} {}", rest.join(", ")))
 }
 /// Areas have no clock. What day it is, and the time in UTC, are values with a name in the session that answers.
-fn dated(mut k: Kernel, cx: &Context) -> Kernel {
+pub fn dated(mut k: Kernel, cx: &Context) -> Kernel {
+    day(&mut k, cx);
+    k
+}
+pub fn day(k: &mut Kernel, cx: &Context) {
     let mut set = |name: &str, v: Vec<i64>| _ = k.answer(&Expr::call("Set", vec![Expr::sym(name), Expr::call("DateObject", vec![Expr::ints(v)])]), page::limits(100_000));
     if let Some((y, m, d)) = cx.today {
         set("$Today", vec![y as i64, m as i64, d as i64]);
@@ -193,7 +227,6 @@ fn dated(mut k: Kernel, cx: &Context) -> Kernel {
         let ((y, m, d), t) = (quod_ask::utc_day(t.div_euclid(86400)), t.rem_euclid(86400));
         set("$Now", vec![y as i64, m as i64, d as i64, t / 3600, t / 60 % 60, t % 60]);
     }
-    k
 }
 fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool, near: bool) -> (Asked, By) {
     if let Some(m) = quod_ask::never(text) {
@@ -258,7 +291,7 @@ fn once(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain, last: bool,
             (a, by) = (Asked::done(p), By::Areas);
         }
     }
-    // Other words change nothing about a price of today or kilograms in metres, and the last wordings wait in the second half
+    // Other words change nothing about a price of today or kilograms in metres, and the last wordings are not in the core of the page's engine
     let settled = |m: &str| ["no live", "different things", "converted to the other"].iter().any(|t| m.contains(t)) && quod_ask::story(text).is_none();
     if last && a.page.problem.as_ref().is_some_and(|p| !settled(&p.message)) {
         // Where an area has refused, only an answer is better, and that of the dictionary is not: "people do not agree which are the big cats"
@@ -537,6 +570,8 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
 }
 /// How the text would be read, for showing it while somebody types.
 pub fn reading(s: &System, text: &str, cx: &Context, brain: &dyn Brain, units: u64) -> Option<Reading> {
+    let named = super::characters(text);
+    let text = named.as_deref().unwrap_or(text);
     if let Some(n) = crate::names::read(&s.kernel(), text) {
         return Some(small_reading(s, &n));
     }

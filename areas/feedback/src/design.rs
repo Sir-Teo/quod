@@ -158,7 +158,7 @@ pub fn damping_of_margin(cx: &mut Cx, a: &[Expr]) -> R {
 
 // ---------- states ----------
 
-fn need_states(cx: &mut Cx, e: &Expr) -> R<[M; 4]> {
+pub fn need_states(cx: &mut Cx, e: &Expr) -> R<[M; 4]> {
     if let Some(m) = states(e) { cx.spend(3000 * (m[0].len() as u64 + 1).pow(4))?; return Ok(m) }
     let g = in_time(cx, e)?;
     cx.note("The states are those of the usual controllable form: they are chosen here and need not be things that one can measure");
