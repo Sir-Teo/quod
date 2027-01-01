@@ -79,8 +79,14 @@ def equal(a, b, slack=0):
 
 # ---- the kinds
 
+TINY = 'less than 10^-15'
+
 def number(case, q, j):
     a, b = resolve(q), resolve(j)
+    # A chance that no machine number holds: Quod says what it is below, and the judge says 0 or the tiny number itself
+    if show(a).strip('"') == TINY and isinstance(b, Num):
+        ok = 0 <= b.re and b.re + b.ere < 1e-15 and b.im == 0
+        return Result(ok, '' if ok else f'{TINY} against {show(b)}')
     if isinstance(a, list) or isinstance(b, list):
         return Result(False, f'a list where one value was expected: {show(a)[:80]} and {show(b)[:80]}')
     return equal(a, b, case.abs)

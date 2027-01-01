@@ -553,8 +553,11 @@ for _ in range(n):
     yield Case(f'TestValue[BinomialTest[{{{k}, {n}}}, {q(pr)}, "{side}"], "P"]', [R(f'binom.test({k},{n},{p(pr)},{alt})$p.value', digits=8), python(f'scipy.stats.binomtest({k},{n},{p(pr)},{sp}).pvalue', digits=8)], 'number', 'binomial test', rel=1e-9, abs=1e-14)
     n1, n2 = r.randint(50, 5000), r.randint(50, 5000)
     k1, k2 = r.randint(1, n1 // 5 + 1), r.randint(1, n2 // 5 + 1)
-    yield from both(f'TwoSharesTest[{{{k1}, {n1}}}, {{{k2}, {n2}}}]', None, f'(lambda s: (({k1}/{n1}-{k2}/{n2})/s, 2*scipy.stats.norm.sf(abs({k1}/{n1}-{k2}/{n2})/s)))(np.sqrt(({k1}+{k2})/({n1}+{n2})*(1-({k1}+{k2})/({n1}+{n2}))*(1/{n1}+1/{n2})))', 'two shares')
-    yield Case(f'TestValue[TwoSharesTest[{{{k1}, {n1}}}, {{{k2}, {n2}}}], "P"]', [R(f'prop.test(c({k1},{k2}),c({n1},{n2}),correct=FALSE)$p.value', digits=8)], 'number', 'two shares, R', rel=1e-8, abs=1e-15)
+    if min(k1 + k2, n1 + n2 - k1 - k2) * min(n1, n2) >= 5 * (n1 + n2):
+        yield from both(f'TwoSharesTest[{{{k1}, {n1}}}, {{{k2}, {n2}}}]', None, f'(lambda s: (({k1}/{n1}-{k2}/{n2})/s, 2*scipy.stats.norm.sf(abs({k1}/{n1}-{k2}/{n2})/s)))(np.sqrt(({k1}+{k2})/({n1}+{n2})*(1-({k1}+{k2})/({n1}+{n2}))*(1/{n1}+1/{n2})))', 'two shares')
+        yield Case(f'TestValue[TwoSharesTest[{{{k1}, {n1}}}, {{{k2}, {n2}}}], "P"]', [R(f'prop.test(c({k1},{k2}),c({n1},{n2}),correct=FALSE)$p.value', digits=8)], 'number', 'two shares, R', rel=1e-8, abs=1e-15)
+    else:  # the normal curve is no good for so few: Quod counts after Fisher then, and says so
+        yield Case(f'TestValue[TwoSharesTest[{{{k1}, {n1}}}, {{{k2}, {n2}}}], "P"]', [R(f'fisher.test(rbind(c({k1},{n1 - k1}),c({k2},{n2 - k2})))$p.value', digits=8), python(f'scipy.stats.fisher_exact([[{k1},{n1 - k1}],[{k2},{n2 - k2}]])[1]', digits=8)], 'number', 'two shares, few', rel=1e-8)
     yield Case(f'TestValue[TwoCountsTest[{k1}, {k2}], "P"]', [R(f'binom.test({k1},{k1 + k2})$p.value', digits=8)], 'number', 'two counts', rel=1e-8)
     a2, b2 = [F(v, 10) for v in r.sample(range(10, 90), r.randint(3, 8))], [F(v, 10) + F(1, 20) for v in r.sample(range(20, 120), r.randint(3, 8))]
     yield Case(f'TestValue[MannWhitneyTest[{{{braces(a2)}, {braces(b2)}}}, "{side}"], "P"]', [R(f'wilcox.test({rvec(a2)},{rvec(b2)},exact=TRUE,{alt})$p.value'), python(f'scipy.stats.mannwhitneyu({pvec(a2)},{pvec(b2)},method="exact",{sp}).pvalue')], 'number', 'Mann-Whitney', rel=1e-9)
@@ -838,9 +841,13 @@ UNITS = [
     [('bytes', 'byte', 'byte'), ('bits', 'bit', 'bit'), ('KB', 'kilobyte', 'kilobyte'), ('MB', 'megabyte', 'megabyte'), ('GB', 'gigabyte', 'gigabyte'), ('GiB', 'gibibyte', 'gibibyte'), ('MiB', 'mebibyte', 'mebibyte'), ('TB', 'terabyte', 'terabyte')],
 ]
 
+UK = {'gallons': ('brgallon', 'imperial_gallon'), 'quarts': ('brquart', 'imperial_quart'), 'pints': ('brpint', 'imperial_pint'), 'fluid ounces': ('brfloz', 'imperial_fluid_ounce')}
+
 def measures(r):
     for family in UNITS:
         (qa, ua, pa), (qb, ub, pb) = r.sample(family, 2)
+        if 'uk gallons' in (qa, qb):  # beside a British measure the others with two sizes are British as well, and Quod says so
+            (ua, pa), (ub, pb) = (UK.get(n, (u, t)) for n, u, t in ((qa, ua, pa), (qb, ub, pb)))
         v = r.choice([F(r.randint(1, 500)), F(r.randint(1, 9999), 100), F(r.randint(1, 99), 10 ** 6), F(r.randint(1, 99) * 10 ** 8)])
         judges = [python(f'pint.UnitRegistry().Quantity({p(v)},"{pa}").to("{pb}").magnitude', digits=9)] if pa and pb else []  # the BTU of both programs is rounded to 1055.056 J, so it is written out
         judges.append(units(f'{d(v)} {ua} -> {ub}', digits=9))
