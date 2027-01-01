@@ -209,5 +209,7 @@ pub fn said(e: &Expr) -> String {
     colour(e).map_or(String::new(), |c| match name(c) { Some(n) => format!("{n} ({})", web(c)), None => web(c) })
 }
 pub fn short(e: &Expr) -> String {
-    colour(e).map_or(String::new(), |c| { let [r, g, b] = bytes(c); format!("{} = rgb({r}, {g}, {b})", web(c)) })
+    // A colour in the numbers of the wheel was asked for in them, so they stand first
+    let wheel = e.args_of("Hue").map_or(String::new(), |a| format!("Hue[{}] = ", a.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")));
+    colour(e).map_or(String::new(), |c| { let [r, g, b] = bytes(c); format!("{wheel}{} = rgb({r}, {g}, {b})", web(c)) })
 }
