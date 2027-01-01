@@ -233,9 +233,29 @@ fn capital(n: &str) -> bool {
     let mut c = n.chars();
     c.next().is_some_and(|c| c.is_ascii_uppercase()) && c.as_str().chars().all(|c| c.is_ascii_digit())
 }
+/// `{5, 2} - {1, 1}` and `{{5, 2}, {3, 4}} - {{1, 1}, {1, 1}}`: two lists of one length take away entry by entry, as in every
+/// calculation with vectors and matrices. Sets of different sizes, or the word "set", make it a difference of sets.
+fn entry_by_entry(t: &str) -> bool {
+    let low = t.to_lowercase();
+    if ["set", "venn", "∪", "∩", "union", "intersect", "element"].iter().any(|w| low.contains(w)) { return false }
+    t.match_indices(['-', '−']).any(|(k, sign)| {
+        let (a, b) = (t[..k].trim_end(), t[k + sign.len()..].trim_start());
+        if !a.ends_with('}') || !b.starts_with('{') { return false }
+        let count = |it: &mut dyn Iterator<Item = char>| -> Option<usize> {
+            let (mut deep, mut n) = (0i32, 1);
+            for c in it {
+                match c { '{' => deep += 1, '}' => deep -= 1, ',' if deep.abs() == 1 => n += 1, _ => {} }
+                if deep == 0 { return Some(n) }
+            }
+            None
+        };
+        count(&mut a.chars().rev()).is_some_and(|n| n > 1 && count(&mut b.chars()) == Some(n))
+    })
+}
 /// `A = {1, 2}, B = {2, 3}: A ∪ B`, `({1,2} ∪ {3}) ∩ {2,3}`, with "Venn diagram" for the picture.
 pub fn sets(t: &str) -> Option<Expr> {
     if t.len() > 3000 || !t.contains('{') && !t.contains('∅') { return None }
+    if entry_by_entry(t) { return None }
     let mut t = apart(&t.replace('\n', ", "));
     // "is {1, 2} equal to {2, 1}"
     let low = t.to_ascii_lowercase();

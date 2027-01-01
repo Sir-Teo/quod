@@ -143,7 +143,17 @@ pub fn character_counts(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn word_counts(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("Capitals and small letters are counted together");
     let low = passage(cx, &a[0])?.to_lowercase();
-    counted(cx, tally(words(&low).into_iter()))
+    let w = words(&low);
+    let Some(n) = a[1].as_i64().and_then(|n| usize::try_from(n).ok()).filter(|n| (1..=100).contains(n)) else { return cx.refuse(No::Input, "A run has between 1 and 100 words") };
+    if n == 1 { return counted(cx, tally(w.into_iter())) }
+    if w.len() < n { return cx.refuse(No::Input, say!("This text has only {k} words", k = w.len())) }
+    // The first runs first where they come equally often
+    let mut v: Vec<(&[&str], i64)> = vec![];
+    cx.spend((w.len() * n) as u64)?;
+    let mut at = std::collections::HashMap::new();
+    for r in w.windows(n) { let k = *at.entry(r).or_insert_with(|| { v.push((r, 0)); v.len() - 1 }); v[k].1 += 1 }
+    v.sort_by_key(|r| std::cmp::Reverse(r.1));
+    Ok(Out::Done(Expr::list(v.into_iter().map(|(r, k)| Expr::call("Rule", vec![Expr::list(r.iter().map(|t| Expr::str(*t)).collect()), Expr::from(k)])).collect())))
 }
 /// The largest counts as bars.
 pub fn bars(cx: &mut Cx, a: &[Expr]) -> R {

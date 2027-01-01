@@ -73,3 +73,6 @@ how many hexagons are on a soccer ball	FacesOfKind["truncated icosahedron", "hex
 euler characteristic of a cube	EulerCharacteristic["cube"]	
 mesh of a snub cube	PolyhedronMesh["snub cube", 1]	In numbers ; Picture
 mesh of a dodecahedron	PolyhedronMesh["dodecahedron", 1]	In numbers ; Picture
+how many faces, edges and corners has a truncated cube	PolyhedronTally["truncated cube"]	
+how many edges, vertices and faces does a dodecahedron have	PolyhedronTally["dodecahedron"]	
+angle between the diagonals of a cube	CubeDiagonalAngle[]	

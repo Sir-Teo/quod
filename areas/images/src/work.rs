@@ -493,8 +493,9 @@ pub fn edges(cx: &mut Cx, a: &[Expr]) -> R {
 }
 // ---------- shapes on a ground ----------
 struct Shape { size: usize, sum: [f64; 2], lo: [usize; 2], hi: [usize; 2] }
-/// Numbers the shapes from the top on, 0 for the ground, which is the side of the threshold that most of the edge has.
-fn shapes(cx: &mut Cx, e: &Expr, white: bool) -> R<(Vec<i64>, Vec<Shape>, usize, usize)> {
+/// Numbers the shapes from the top on, 0 for the ground: what is black if `black`, else the side of the threshold that most of
+/// the edge has.
+fn shapes(cx: &mut Cx, e: &Expr, black: bool) -> R<(Vec<i64>, Vec<Shape>, usize, usize)> {
     let p = pic(cx, e)?;
     let _room = asked(cx, p.wide, p.high, 32)?;
     let (w, h, l) = (p.wide, p.high, light(&p));
@@ -502,12 +503,9 @@ fn shapes(cx: &mut Cx, e: &Expr, white: bool) -> R<(Vec<i64>, Vec<Shape>, usize,
     let mut mark: Vec<i64> = l.iter().map(|x| (*x > t) as i64).collect();
     let rim: Vec<i64> = (0..w).flat_map(|x| [x, (h - 1) * w + x]).chain((0..h).flat_map(|y| [y * w, y * w + w - 1])).map(|k| mark[k]).collect();
     let bright = 2 * rim.iter().sum::<i64>() > rim.len() as i64;
-    let one = l.iter().all(|x| *x == l[0]);
-    // In a picture of black and white alone the white points are the ones that were chosen
-    let two = white && l.iter().all(|x| *x == 0 || *x == 255);
-    let (bright, one) = (bright && !two, one && !(two && l[0] == 255));
-    if two && one { return Ok((vec![0; w * h], vec![], w, h)) }
-    if two { mark = l.iter().map(|x| (*x == 255) as i64).collect() }
+    let one = !black && l.iter().all(|x| *x == l[0]);
+    let bright = bright && !black;
+    if black { mark = l.iter().map(|x| (*x > 0) as i64).collect() }
     mark.iter_mut().for_each(|m| *m = if one || (*m == 1) == bright { 0 } else { -1 });
     let mut all: Vec<Shape> = vec![];
     let mut open = vec![];
@@ -527,7 +525,7 @@ fn shapes(cx: &mut Cx, e: &Expr, white: bool) -> R<(Vec<i64>, Vec<Shape>, usize,
         }
         all.push(s);
     }
-    if one { cx.note("This picture has one colour only") } else if two { cx.note("The white points are the shapes and black is the ground. Points that touch, also at a corner, belong together") } else { cx.note(say!("The ground is what is {side} than {t} of 255, as most of the edge of the picture is. Points that touch, also at a corner, belong together", side = if bright { "brighter" } else { "darker" }, t = t as i64)) }
+    if one { cx.note("This picture has one colour only") } else if black { cx.note("Black is the ground and everything else is a shape. Points that touch, also at a corner, belong together") } else { cx.note(say!("The ground is what is {side} than {t} of 255, as most of the edge of the picture is. Points that touch, also at a corner, belong together", side = if bright { "brighter" } else { "darker" }, t = t as i64)) }
     Ok((mark, all, w, h))
 }
 pub fn components(cx: &mut Cx, a: &[Expr]) -> R {

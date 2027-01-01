@@ -5,7 +5,7 @@
 //! `{"every", start, step}`. From a number the step is a number above 0, and from a date a time or one of the words Day,
 //! Week, Month, Quarter and Year, which go by the calendar. `Missing[]` among the values is a gap. `about` has rules:
 //! `"unit"` of the values, `"clock"`, the unit of times that are no dates, and `"zone"`.
-use crate::{forms::said, tables, tables::Column, unit, Cx, No, Out, R};
+use crate::{forms::said, say, tables, tables::Column, unit, Cx, No, Out, R};
 use quod_expr::{Data, Expr};
 
 /// The steps that go by the calendar.
@@ -220,6 +220,28 @@ pub(crate) fn times(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub(crate) fn values(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(Expr::list(both(cx, &a[0])?.1)))
+}
+/// The value at a time. Between two values it is taken from the straight line, which is said.
+pub(crate) fn at(cx: &mut Cx, a: &[Expr]) -> R {
+    let (t, v) = both(cx, &a[0])?;
+    cx.spend(20 * t.len() as u64)?;
+    // Numbers, days or lengths of time from the first moment
+    let since = |cx: &mut Cx, x: &Expr| -> R<Option<quod_num::Rat>> {
+        let d = cx.value(&Expr::call("Subtract", vec![x.clone(), t[0].clone()]))?;
+        Ok(match d.args_of("Quantity") { Some([n, u]) => match unit::unit(u.as_str().unwrap_or("")) { Some(u) if u.pi == 0 => n.as_rat().map(|n| &n * &u.factor), _ => None }, _ => d.as_rat() })
+    };
+    let Some(x) = since(cx, &a[1])? else { return cx.refuse(No::Input, say!("{x} is no time of this series", x = a[1])) };
+    let mut all = vec![];
+    for k in &t { match since(cx, k)? { Some(r) => all.push(r), None => return cx.refuse(No::Unsupported, "The times of this series cannot be compared with one another") } }
+    let k = all.partition_point(|r| *r < x);
+    let gap = |e: &Expr| e.args_of("Missing").is_some();
+    if k < all.len() && all[k] == x { return if gap(&v[k]) { cx.refuse(No::Undefined, "There is a gap in the series at this time") } else { Ok(Out::Done(v[k].clone())) } }
+    if k == 0 || k == all.len() { return cx.refuse(No::Undefined, "The series begins and ends elsewhere, and nothing is known of this time") }
+    if gap(&v[k - 1]) || gap(&v[k]) { return cx.refuse(No::Undefined, "There is a gap in the series around this time") }
+    cx.note("There is no value at this time. This is the one on the straight line between its neighbours");
+    let share = Expr::rat(&(&x - &all[k - 1]) / &(&all[k] - &all[k - 1]));
+    let step = Expr::call("Times", vec![share, Expr::call("Subtract", vec![v[k].clone(), v[k - 1].clone()])]);
+    Ok(Out::Done(cx.value(&Expr::call("Plus", vec![v[k - 1].clone(), step]))?))
 }
 pub(crate) fn long(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(1)?;

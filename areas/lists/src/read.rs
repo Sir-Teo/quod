@@ -207,7 +207,8 @@ pub fn items(t: &str) -> Option<Expr> {
     if let Some((_, rest)) = t.split_once(char::is_whitespace).filter(|(w, rest)| many(w.trim_end_matches(':')) && listed(rest.trim(), false, false).is_some_and(figures)) {
         t = rest.trim();
     }
-    if t.is_empty() {
+    // [1 2; 3 4] and [5 6; 7 8] are matrices: the semicolon begins a row, and what stands in their rows is no one list
+    if t.is_empty() || t.matches('[').count() > 1 && t.contains(';') {
         return None;
     }
     if let Some(s) = span(t) {

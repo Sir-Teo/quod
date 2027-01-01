@@ -39,7 +39,7 @@ force to accelerate 800 kg from 0 to 72 km/h in 10 s	says 1600 N	hand
 FormulaData["KineticEnergy"]	says m v^2/2 || 1/2 m v^2 || (m v^2)/2	law
 formula for the orbital speed	says sqrt || G M/r	law
 pressure at 35 m under water	says ~3.5 bar || ~4.5 bar	law
-euler buckling load of a steel column 4 m long, pinned at both ends, E = 210 GPa, I = 800 cm^4	says 1036.0 kN	python
+euler buckling load of a steel column 4 m long, pinned at both ends, E = 210 GPa, I = 800 cm^4	says 1036.3 kN	python
 roof pitch 30 degrees, half span 5 m, length of the rafter	says 5.774 m	hand
 ## heat, light and small things
 density of water at 60 C	says ~983	source

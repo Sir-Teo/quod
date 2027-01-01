@@ -686,7 +686,8 @@ impl Table {
                     }
                     // 70°, and with its unit in letters behind a formula
                     let degrees = matches!(u.as_str(), Some("deg" | "°")) && (v.as_rat().is_some() || v.as_real().is_some());
-                    if degrees { format!("{number}°") } else { format!("{number} {}", u.as_str().unwrap_or("")) }
+                    let unit = match u.as_str().unwrap_or("") { "degC" => "°C", "degF" => "°F", u => u };
+                    if degrees { format!("{number}°") } else { format!("{number} {unit}") }
                 }
                 (_, Some([_, n])) => n.as_str().unwrap_or("").into(),
                 _ if e.is_list() && e.len() < 40 => format!("{{{}}}", self.members(e).join(", ")),

@@ -14,24 +14,24 @@ The list `first`:
 
 | Field | Tasks | Solved | Refused | Wrong | of these with a grade |
 |---|---|---|---|---|---|
-| algebra | 76 | 55 (72 %) | 20 | 1 | 1 |
-| calculus | 126 | 97 (76 %) | 29 | 0 | 0 |
-| chance | 71 | 37 (52 %) | 34 | 0 | 0 |
-| data | 52 | 35 (67 %) | 17 | 0 | 0 |
-| dates | 56 | 31 (55 %) | 24 | 1 | 1 |
-| graphs | 36 | 16 (44 %) | 19 | 1 | 0 |
-| knowledge | 39 | 34 (87 %) | 5 | 0 | 0 |
-| language | 109 | 86 (78 %) | 23 | 0 | 0 |
-| matrices | 47 | 40 (85 %) | 7 | 0 | 0 |
-| money | 40 | 24 (60 %) | 15 | 1 | 1 |
-| numbers | 82 | 71 (86 %) | 11 | 0 | 0 |
-| numerics | 51 | 28 (54 %) | 23 | 0 | 0 |
-| plots | 79 | 38 (48 %) | 38 | 3 | 1 |
-| science | 87 | 58 (66 %) | 28 | 1 | 1 |
-| shapes | 46 | 25 (54 %) | 21 | 0 | 0 |
-| texts | 64 | 40 (62 %) | 24 | 0 | 0 |
-| words | 73 | 35 (47 %) | 38 | 0 | 0 |
-| **All** | 1134 | 750 (66 %) | 376 | 8 | 5 |
+| algebra | 76 | 76 (100 %) | 0 | 0 | 0 |
+| calculus | 126 | 125 (99 %) | 1 | 0 | 0 |
+| chance | 71 | 70 (98 %) | 1 | 0 | 0 |
+| data | 52 | 46 (88 %) | 6 | 0 | 0 |
+| dates | 56 | 56 (100 %) | 0 | 0 | 0 |
+| graphs | 36 | 36 (100 %) | 0 | 0 | 0 |
+| knowledge | 39 | 38 (97 %) | 1 | 0 | 0 |
+| language | 109 | 107 (98 %) | 2 | 0 | 0 |
+| matrices | 47 | 47 (100 %) | 0 | 0 | 0 |
+| money | 40 | 37 (92 %) | 3 | 0 | 0 |
+| numbers | 82 | 74 (90 %) | 8 | 0 | 0 |
+| numerics | 51 | 51 (100 %) | 0 | 0 | 0 |
+| plots | 79 | 79 (100 %) | 0 | 0 | 0 |
+| science | 87 | 85 (97 %) | 2 | 0 | 0 |
+| shapes | 46 | 46 (100 %) | 0 | 0 | 0 |
+| texts | 64 | 62 (96 %) | 2 | 0 | 0 |
+| words | 73 | 73 (100 %) | 0 | 0 | 0 |
+| **All** | 1134 | 1108 (97 %) | 26 | 0 | 0 |
 
 <!-- end -->
 
@@ -80,7 +80,8 @@ A line is question, truth and who found it. The kinds of truth:
 
 `tests/depth/frozen.tsv` holds the number of tasks and a fingerprint of each file, so a change is always seen. A frozen list is not made longer, easier or shorter. A truth is changed only if it was false; then the fingerprint changes too, and the reason is written here:
 
-- none so far
+- `euler buckling load of a steel column 4 m long ...` wanted 1036.0 kN. π² · 210 GPa · 800 cm⁴ / (4 m)² is 1036.308 kN (mpmath): the script had rounded to four digits and then written a fifth. It wants 1036.3 kN now.
+- `Query[GroupBy["c"], Total, "v"][...] // Normal` wanted the association. `Normal` makes a list of rules of an association (the page of `Normal` in the reference of the Wolfram Language), so it wants `{"r" -> 8, "g" -> 5}` now.
 
 People build towards a list that they know, so a high number on it proves less and less. Therefore each wave ends with a new one: somebody who has not seen the code writes about 100 tasks into a new folder, `tests/depth/wave12` for example, one file per field as in `first`. They are asked once before anything is repaired, and that table stays on this page. Then the folder is frozen: the failing test prints the lines for `frozen.tsv`, those of its known faults among them.
 

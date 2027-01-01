@@ -122,11 +122,11 @@ impl Zeros {
         out.sort();
         out
     }
-    /// One zero lies in (a, b]: narrow it down, and take the simplest fraction inside if it is the zero itself.
+    /// One zero lies in (a, b], and a may be another one: narrow it down, and take the simplest fraction inside if it is the zero itself.
     fn closer(&self, mut a: Rat, mut b: Rat) -> (Rat, Rat) {
         for k in 0..70 {
             if at(&self.p, &b).is_zero() { return (b.clone(), b) }
-            if k % 8 == 7 { let s = simplest(&a, &b); if at(&self.p, &s).is_zero() { return (s.clone(), s) } }
+            if k % 8 == 7 { let s = simplest(&a, &b); if s != a && at(&self.p, &s).is_zero() { return (s.clone(), s) } }
             let m = &(&a + &b) * &Rat::frac(1, 2);
             if self.between(&a, &m) == 1 { b = m } else { a = m }
         }
@@ -241,6 +241,11 @@ mod tests {
         assert_eq!(z.len(), 3);
         assert_eq!(z[1], (Rat::frac(1, 3), Rat::frac(1, 3)));
         assert!((z[2].0.to_f64() - 2f64.sqrt()).abs() < 1e-15 && (z[0].1.to_f64() + 2f64.sqrt()).abs() < 1e-15);
+        // The lower end of an interval is 0 and a zero itself: the next one is not it
+        let z = Zeros::new(&mul(&p(&[1, 0]), &p(&[10000, -3]))).all();
+        assert_eq!(z, [(Rat::zero(), Rat::zero()), (Rat::frac(3, 10000), Rat::frac(3, 10000))]);
+        let z = Zeros::new(&mul(&p(&[1, 0]), &p(&[100, 0, -2]))).all();
+        assert!(z.len() == 3 && (z[2].0.to_f64() - 2f64.sqrt() / 10.0).abs() < 1e-15);
         assert_eq!(simplest(&Rat::frac(31, 100), &Rat::frac(34, 100)), Rat::frac(1, 3));
         assert!(roots(&from(&[(-1, 2), (-1, 2), (3, 0)])).iter().zip([c64(3.0, 0.0), c64(-1.0, 2.0), c64(-1.0, 2.0), c64(-1.0, -2.0), c64(-1.0, -2.0)]).all(|(a, b)| size(*a - b) < 1e-9));
     }

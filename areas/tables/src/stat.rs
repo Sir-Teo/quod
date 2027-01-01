@@ -294,6 +294,20 @@ pub fn aggregate(cx: &mut Cx, a: &[Expr]) -> R {
     done(cx, Table::new(columns))
 }
 /// `PivotTable[table, "sum", "price", "city", "year"]`: a row for each city and a column for each year.
+/// What the language calls a statistic.
+const FIGURES: &[(&str, &str)] = &[("Total", "sum"), ("Mean", "mean"), ("Median", "median"), ("Min", "smallest"), ("Max", "largest"), ("Length", "count"), ("StandardDeviation", "standard deviation")];
+fn figure_of(e: &Expr) -> Option<(&str, &'static str)> {
+    let [c, f] = e.args_of("Rule")? else { return None };
+    Some((c.as_str()?, FIGURES.iter().find(|x| f.is_sym(x.0) || f.as_str() == Some(x.1))?.1))
+}
+pub fn is_figure(e: &Expr) -> bool {
+    figure_of(e).is_some()
+}
+/// `PivotTable[table, "row", "column", "value" -> Total]`
+pub fn pivot_of(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some((c, f)) = figure_of(&a[3]) else { return cx.refuse(No::Input, "The last argument is a column with its figure, such as \"price\" -> Mean") };
+    pivot(cx, &[a[0].clone(), Expr::str(f), Expr::str(c), a[1].clone(), a[2].clone()])
+}
 pub fn pivot(cx: &mut Cx, a: &[Expr]) -> R {
     let t = table(cx, &a[0])?;
     let [what, of, down, across] = [1, 2, 3, 4].map(|k| a[k].as_str().unwrap_or(""));

@@ -238,7 +238,7 @@ fn runs(cx: &mut Cx, a: &[Expr]) -> R<Vec<usize>> {
     Ok(l.windows(run.len()).enumerate().filter(|(_, w)| *w == &run[..]).map(|x| x.0).collect())
 }
 /// The list cut into runs that match, with what each becomes, and the elements between them.
-fn matched(cx: &mut Cx, a: &[Expr]) -> R<Vec<(Expr, bool)>> {
+fn matched(cx: &mut Cx, a: &[Expr], again: bool) -> R<Vec<(Expr, bool)>> {
     let rules: Vec<Expr> = if a[1].is_list() && a[1].args().iter().any(is_rule) { a[1].args().to_vec() } else { vec![a[1].clone()] };
     let (v, mut out, mut k) = (a[0].args(), vec![], 0);
     'place: while k < v.len() {
@@ -250,7 +250,8 @@ fn matched(cx: &mut Cx, a: &[Expr]) -> R<Vec<(Expr, bool)>> {
                 if cx.value(&Expr::call("MatchQ", vec![run.clone(), pattern]))?.is_sym("True") {
                     let to = if is_rule(r) { cx.value(&Expr::call("Replace", vec![run, r.clone()]))? } else { run };
                     out.push((to, true));
-                    k = end;
+                    // With overlaps the next run may begin inside of this one
+                    k = if again { k + 1 } else { end };
                     continue 'place;
                 }
             }
@@ -264,14 +265,14 @@ fn is_rule(e: &Expr) -> bool {
     e.args_of("Rule").or_else(|| e.args_of("RuleDelayed")).is_some_and(|a| a.len() == 2)
 }
 pub fn sequence_cases(cx: &mut Cx, a: &[Expr]) -> R {
-    let v = matched(cx, a)?;
+    let v = matched(cx, a, a[2].is_sym("True"))?;
     done(v.into_iter().filter(|m| m.1).map(|m| m.0).collect())
 }
 pub fn sequence_replace(cx: &mut Cx, a: &[Expr]) -> R {
     if !is_rule(&a[1]) && !(a[1].is_list() && !a[1].is_empty() && a[1].args().iter().all(is_rule)) {
         return cx.refuse(No::Input, "This needs a rule, such as {1, 2} -> x");
     }
-    let v = matched(cx, a)?;
+    let v = matched(cx, a, false)?;
     done(v.into_iter().map(|m| m.0).collect())
 }
 pub fn array_rules(cx: &mut Cx, a: &[Expr]) -> R {
@@ -329,6 +330,8 @@ pub fn times(cx: &mut Cx, a: &[Expr]) -> R {
     }
     let one = same(&|t| [format!("{t}s"), format!("{t}es"), t.strip_suffix('y').map_or(String::new(), |t| format!("{t}ies"))].contains(&w));
     match any + one {
+        // Words are not looked for among numbers: the question meant something else
+        0 if !a[0].is_empty() && a[0].args().iter().all(|e| letters(e).is_none()) => cx.refuse(No::Input, say!("The list has only numbers and no words, so {w} cannot be counted in it", w)),
         0 if a[0].args().iter().any(|e| letters(e).is_none()) || !w.ends_with('s') => { cx.note(say!("{w} is not in this list", w)); Ok(Out::Done(Expr::from(0))) }
         0 => cx.refuse(No::Input, say!("None of them is called {w}. Whether they belong to {w} is not known here", w)),
         k => Ok(Out::Done(Expr::from(k))),

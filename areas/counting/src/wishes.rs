@@ -105,6 +105,34 @@ pub fn numbers_with(cx: &mut Cx, a: &[Expr]) -> R {
     told(cx, v)
 }
 
+/// 7s, 7's, sevens, the digit 7
+pub fn read_digit(t: &str) -> Option<Expr> {
+    const NAMES: [&str; 10] = ["zeros", "ones", "twos", "threes", "fours", "fives", "sixes", "sevens", "eights", "nines"];
+    let t = fold(t.trim());
+    let digit = |t: &str| t.parse::<i64>().ok().filter(|d| t.len() == 1 && *d >= 0);
+    let d = NAMES.iter().position(|n| *n == t).map(|k| k as i64).or_else(|| digit(t.strip_prefix("the digit ").or_else(|| t.strip_prefix("digit "))?)).or_else(|| digit(t.strip_suffix("'s").or_else(|| t.strip_suffix("’s")).or_else(|| t.strip_suffix('s'))?));
+    d.map(Expr::from)
+}
+/// How often a digit is written in 1, 2, ..., n: place by place.
+pub fn written(n: i64, d: i64) -> i64 {
+    let (mut all, mut p) = (0, 1i64);
+    while p <= n {
+        let (high, here, low) = (n / p / 10, n / p % 10, n % p);
+        // A number does not begin with 0
+        let high = if d == 0 { high - 1 } else { high };
+        if d > 0 || high >= 0 { all += high * p + if here > d { p } else if here == d { low + 1 } else { 0 } }
+        p *= 10;
+    }
+    all
+}
+pub fn digit_written(cx: &mut Cx, a: &[Expr]) -> R {
+    let (d, hi, lo) = (whole(cx, &a[0], 0, 9, "The digit")?, whole(cx, &a[1], 1, 1_000_000_000_000_000, "The last number")?, whole(cx, &a[2], 1, 1_000_000_000_000_000, "The first number")?);
+    if lo > hi { return cx.refuse(No::Input, "The first number has to be the smaller one") }
+    cx.spend(200)?;
+    cx.note(say!("Every place counts: a number with two {d}s in it counts twice", d));
+    told(cx, int(written(hi, d) - written(lo - 1, d)))
+}
+
 // ---------- a round table, teams, matches ----------
 pub fn round_together(cx: &mut Cx, a: &[Expr]) -> R {
     let n = whole(cx, &a[0], 2, 5000, "How many people there are")?;

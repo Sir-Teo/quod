@@ -192,7 +192,8 @@ fn another_one_like_this() {
 #[test]
 fn code_is_answered_alike_at_both_doors() {
     use quod_all::depth::{ask, ask_in_notebook, tasks, How};
-    const KNOWN: &[(&str, &str)] = &[("Plot[x^3 - 3 x, {x, -2, 2}]", "the notebook draws a plain Plot itself, from the points of the kernel, and has no picture in the reply")];
+    const KNOWN: &[(&str, &str)] = &[("Plot[x^3 - 3 x, {x, -2, 2}]", "the notebook draws a plain Plot itself, from the points of the kernel, and has no picture in the reply"),
+        ("Molecule[\"caffeine\"]", "the notebook gives the value, and the page what is known of it beside it")];
     let code: Vec<_> = tasks().into_iter().filter(|t| t.input.contains('[') && quod_expr::parse(t.input.rsplit('\n').next().unwrap_or("")).is_ok()).collect();
     assert!(code.len() > 500, "{}", code.len());
     let (page, cell) = (ask(&code), ask_in_notebook(&code));

@@ -132,12 +132,21 @@ pub fn said_left(e: &Expr) -> String {
 }
 pub fn carbon_age(cx: &mut Cx, a: &[Expr]) -> R {
     let k = (1.0 / share(cx, &a[0])?).log2();
-    let age = CARBON * k;
+    // The half-life that the question gives counts, and is 5700 years where it gives none
+    above(cx, &a[1])?;
+    let told = si(cx, &a[1])? / YEAR;
+    let own = (told - CARBON).abs() < 1e-6 * CARBON;
+    if !own && !(5000.0..6500.0).contains(&told) { return cx.refuse(No::Input, "This is not the half-life of carbon-14, which is about 5700 years. For another isotope ask after which time a part of it is left") }
+    let age = told * k;
     if age > 50_000.0 {
         return cx.refuse(No::Input, "So little carbon-14 is left that it cannot be told from the traces that come in later. Radiocarbon dating reaches back about 50,000 years");
     }
-    source(cx, "F. G. Kondev, M. Wang, W. J. Huang, S. Naimi, G. Audi: The NUBASE2020 evaluation of nuclear physics properties, Chinese Physics C 45 (2021) 030001", "the half-life of carbon-14, 5700 ± 30 years".into(), "CC BY 3.0");
-    cx.note("The measured half-life of carbon-14, 5700 ± 30 years; with the 5730 years of many school books it is half a percent more");
+    if own {
+        source(cx, "F. G. Kondev, M. Wang, W. J. Huang, S. Naimi, G. Audi: The NUBASE2020 evaluation of nuclear physics properties, Chinese Physics C 45 (2021) 030001", "the half-life of carbon-14, 5700 ± 30 years".into(), "CC BY 3.0");
+        cx.note("The measured half-life of carbon-14, 5700 ± 30 years; with the 5730 years of many school books it is half a percent more");
+    } else {
+        cx.note(say!("Worked out with the half-life that was told, {t} years. Measured are 5700 ± 30 years", t = digits(told, 5)));
+    }
     cx.note("Laboratories give radiocarbon years, counted with 5568 years by agreement, and turn them into calendar years with the rings of old trees, because there was not always as much carbon-14 in the air. A real date can differ by several hundred years");
     done(list(vec![rule("age", of(age, 4, "yr")), rule("radiocarbon years", of(LIBBY * k, 4, "yr"))]))
 }

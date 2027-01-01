@@ -1,5 +1,5 @@
 //! Sums that need no table: pay, what comes back every month, a bill for several people, offers, coins, markup and break-even.
-use crate::ask::{linked, price, read_price, Piece};
+use crate::ask::{linked, price, read_price, written, Piece};
 use crate::past::round;
 use quod_area::unit::quantity;
 use quod_area::{say, Cx, No, Out, R};
@@ -22,7 +22,7 @@ fn sum(cx: &Cx, e: &Expr) -> R<(Rat, String)> {
     match price(e) { Some(p) => Ok(p), None => cx.refuse(No::Input, "This needs an amount of money, written as a number or as Quantity[20, \"EUR\"]") }
 }
 fn number(cx: &Cx, e: &Expr) -> R<Rat> {
-    match e.as_rat() { Some(r) => Ok(r), None => cx.refuse(No::Input, "This needs a number written out") }
+    match written(e) { Some(r) => Ok(r), None => cx.refuse(No::Input, "This needs a number written out") }
 }
 /// How often a year; a year has 52 weeks here, as pay slips have it.
 fn often(e: &str) -> Option<Rat> {
@@ -235,7 +235,7 @@ pub fn recurring(cx: &mut Cx, a: &[Expr]) -> R {
     if n <= int(0) { return cx.refuse(No::Input, "The time has to be longer than 0") }
     let times = &times * &n;
     if !times.is_int() {
-        cx.note(say!("Counted as {n} times on average", n = Expr::rat(round(&times, 2))));
+        cx.note(say!("Counted as {n} times on average", n = shown(&times, 2)));
     } else if from != "month" || to != "year" {
         cx.note(say!("Counted as {n} times", n = Expr::rat(times.clone())));
     }
@@ -273,13 +273,20 @@ pub fn is_percent(e: &Expr) -> bool {
 }
 /// `40 %` as 0.4
 fn share(e: &Expr) -> Option<Rat> {
-    match e.args_of("Quantity") { Some([v, u]) if u.as_str() == Some("%") => Some(&v.as_rat()? * &Rat::frac(1, 100)), _ => None }
+    match e.args_of("Quantity") { Some([v, u]) if u.as_str() == Some("%") => Some(&written(v)? * &Rat::frac(1, 100)), _ => None }
 }
 pub fn part(cx: &Cx, e: &Expr) -> R<Rat> {
     match share(e) { Some(r) => Ok(r), None => cx.refuse(No::Input, "This needs a percentage, such as Quantity[18, \"%\"]") }
 }
 fn percent(r: &Rat) -> Expr {
-    quantity(Expr::rat(round(&(r * &int(100)), 2)), "%")
+    quantity(shown(&(r * &int(100)), 2), "%")
+}
+/// The number itself if it ends after so many places, else a decimal: a rounded number is no fraction.
+fn shown(r: &Rat, places: i64) -> Expr {
+    let v = round(r, places);
+    if v == *r { return Expr::rat(v) }
+    let front = v.abs().floor().to_string();
+    Expr::dec(v, (places as usize + if front == "0" { 0 } else { front.len() }) as u32)
 }
 /// Of every `get` things `pay` are paid.
 pub fn offer(cx: &mut Cx, a: &[Expr]) -> R {
@@ -359,10 +366,10 @@ pub fn effective(cx: &mut Cx, a: &[Expr]) -> R {
     if !(1..=366).contains(&n) || r > int(10) { return cx.refuse(No::Input, "Interest can be added between once and 366 times a year, at a rate of up to 1000 %") }
     let v = &(&int(1) + &(&r * &Rat::frac(1, n))).pow(n) - &int(1);
     cx.note(say!("Each of {n} times a year {p} is added, and earns interest from then on", n = Expr::from(n), p = percent_long(&(&r * &Rat::frac(1, n)))));
-    Ok(Out::Done(quantity(Expr::rat(round(&(&v * &int(100)), 4)), "%")))
+    Ok(Out::Done(quantity(shown(&(&v * &int(100)), 4), "%")))
 }
 fn percent_long(r: &Rat) -> Expr {
-    quantity(Expr::rat(round(&(r * &int(100)), 4)), "%")
+    quantity(shown(&(r * &int(100)), 4), "%")
 }
 pub fn read_times(t: &str) -> Option<Expr> {
     let t = t.trim().to_lowercase();

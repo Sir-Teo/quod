@@ -416,9 +416,15 @@ impl Func {
     pub fn study(&self, a: f64, b: f64, max: usize) -> Study {
         let max = self.f.allow(max);
         let (breaks, gaps, k1) = self.breaks(a, b, max);
-        let (roots, k2, flat_zero) = self.zeros(0, a, b, max);
-        let (mut turns, k3, _) = self.zeros(1, a, b, max);
+        let (mut roots, mut k2, flat_zero) = self.zeros(0, a, b, max);
+        let (mut turns, mut k3, _) = self.zeros(1, a, b, max);
         turns.retain(|z| z.turn.0 * z.turn.1 < 0);
+        // A polynomial of degree n has at most n roots and n - 1 turning points. More are rounding noise around a multiple root:
+        // none of them is shown then, and the study is not complete.
+        if let Some(n) = degree(&self.e, &self.x).filter(|n| *n > 0) {
+            if roots.len() > n { roots.clear(); k2 = false }
+            if turns.len() >= n { turns.clear(); k3 = false }
+        }
         Study { breaks, gaps, roots, turns, complete: k1 && k2 && k3, flat_zero }
     }
 
@@ -450,6 +456,17 @@ impl Func {
         let r = if p != 0.0 { q / p } else { 0.0 };
         let l = if r.abs() < 0.5 { c + q * r / (1.0 - r) } else { c };
         Some((if l.abs() < 0.2 * c.abs() || l.abs() < 1e-9 { 0.0 } else { snap(l) }, Grade::Estimate))
+    }
+}
+/// The degree of a polynomial as it is written, without multiplying it out: an upper bound.
+fn degree(e: &Expr, x: &Expr) -> Option<usize> {
+    if e == x { return Some(1) }
+    if !e.contains(x) { return Some(0) }
+    match (e.head_name(), e.args()) {
+        (Some("Plus"), a) => a.iter().map(|t| degree(t, x)).try_fold(0, |m, d| Some(m.max(d?))),
+        (Some("Times"), a) => a.iter().map(|t| degree(t, x)).try_fold(0usize, |m, d| m.checked_add(d?)),
+        (Some("Power"), [b, n]) => degree(b, x)?.checked_mul(n.as_i64().filter(|n| *n >= 0)? as usize),
+        _ => None,
     }
 }
 /// Text of an exact number, if it is short.

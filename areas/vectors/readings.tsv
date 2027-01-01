@@ -16,6 +16,8 @@ projection of (1, 2) onto (3, 4)	Projection[{1, 2}, {3, 4}]	How long, with its s
 project (1, 2, 3) onto (4, 5, 6)	Projection[{1, 2, 3}, {4, 5, 6}]	How long, with its sign
 scalar projection of (3, 4) onto (1, 1)	ScalarProjection[{3, 4}, {1, 1}]	As a decimal
 component of (1, 2) along (-1, 0)	ScalarProjection[{1, 2}, {-1, 0}]	
+add the matrices {{1, 2}, {3, 4}} and {{5, 6}, {7, 8}}	MatrixSum[{{{1, 2}, {3, 4}}, {{5, 6}, {7, 8}}}]	
+difference of {{1, 2}, {3, 4}} and {{5, 6}, {7, 8}}	MatrixDifference[{{1, 2}, {3, 4}}, {{5, 6}, {7, 8}}]	
 add the vectors (1, 2) and (3, 4)	VectorSum[{{1, 2}, {3, 4}}]	Its direction ; Picture
 resultant of (1, 2, 0), (0, -1, 4) and (2, 2, 2)	VectorSum[{{1, 2, 0}, {0, -1, 4}, {2, 2, 2}}]	Its direction
 subtract the vector (1, 2) from (5, 3)	VectorDifference[{5, 3}, {1, 2}]	

@@ -9,6 +9,8 @@ fill the gaps in 12, 15, ?, 21	FillGaps[TimeSeries[{"every", 1, 1}, {12, 15, Mis
 fill missing values in 4, ?, ?, 10 with the last value	FillGaps[TimeSeries[{"every", 1, 1}, {4, Missing[], Missing[], 10}, {}], "last value"]	In the course of time
 estimate the missing value in 10, ?, 20	GapGuess[TimeSeries[{"every", 1, 1}, {10, Missing[], 20}, {}], "line"]	The whole series
 temperature each day was 12, 14, missing, 15, 17. fill the gap	GapGuess[TimeSeries[{"every", 1, 1}, {12, 14, Missing[], 15, 17}, {}], "line"]	The whole series
+index number of 84 with base 70	IndexNumber[70, 84, 100]	
+index with base 2020 = 100 of 50 in 2020 and 65 in 2024	IndexOfYears[2020, 100, 50, 2020, 65, 2024]	
 time series 100, 120, 90	SeriesOverview[{100, 120, 90}]	From value to value
 is there a trend in 5, 7, 6, 9, 11	TrendTest[{5, 7, 6, 9, 11}]	Going on like this ; Picture
 plot the time series and its trend of 5, 7, 6, 9, 11	TrendPicture[{5, 7, 6, 9, 11}]	

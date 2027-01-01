@@ -15,7 +15,8 @@
 //! somebody taps on it or cannot see it; `"of" -> expression`, what it stands for. Rules that a door does not know are kept.
 //!
 //! Colours are names of [`COLOURS`], so that a picture can be drawn on any ground. The tints, blue, green, yellow and orange,
-//! are for areas with words on them, such as the sea and the countries of a map. Options: `"range" -> {{x0, x1}, {y0, y1}}`
+//! are for areas with words on them, such as the sea and the countries of a map. The shades are one colour from weak to strong,
+//! for numbers that are shown by areas. Options: `"range" -> {{x0, x1}, {y0, y1}}`
 //! (needed), `"axes" -> True`, `"stretch" -> True` (one unit need not be as long both ways), `"title" -> "..."`, and
 //! `"say" -> "..."`, one sentence for somebody who does not see the picture. `"sound" -> "..."` is a WAV file in Base64: the
 //! page puts a button beside the picture that plays it, and never plays it by itself.
@@ -43,7 +44,7 @@
 use crate::Say;
 use quod_expr::Expr;
 
-pub const COLOURS: &[&str] = &["ink", "dim", "faint", "ground", "good", "bad", "series1", "series2", "series3", "series4", "series5", "series6", "series7", "series8", "tint1", "tint2", "tint3", "tint4"];
+pub const COLOURS: &[&str] = &["ink", "dim", "faint", "ground", "good", "bad", "series1", "series2", "series3", "series4", "series5", "series6", "series7", "series8", "tint1", "tint2", "tint3", "tint4", "shade1", "shade2", "shade3", "shade4"];
 type P = [f64; 2];
 
 pub fn num(e: &Expr) -> Option<f64> {

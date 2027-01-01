@@ -83,7 +83,7 @@ stunde	German	before the metre	2.3 to 3.4 mi
 klafter	Austrian	before the metre	2.0740 yd	
 *foot,fuss	Austrian	before the metre, Vienna	1.037 ft	
 *mile,postal mile	Austrian	before the metre	4.714 mi	
-*mile,mil	Danish	before the metre	4.680 mi	
+*mile,*mil	Danish	before the metre	4.680 mi	
 *foot,fod	Danish	before the metre	1.0297 ft	
 *foot,fot	Swedish	before the metre	11.689 in	
 el,ell	Dutch	before the metre	27.08 in	

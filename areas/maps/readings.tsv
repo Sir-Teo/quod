@@ -26,6 +26,7 @@ geohash of 57.64911, 10.40744	GeohashOf[{5764911/100000, 130093/12500}, 9]
 geohash of paris	GeohashOf["paris", 9]	
 geohash u4pruydqqvj	FromGeohash["u4pruydqqvj"]	On the map
 which country is at 48.86 N 2.35 E	GeoCountry[GeoPosition[{2443/50, 47/20}]]	
+map of africa coloured by life expectancy	CountryValueMap["Africa", "life"]	
 height of everest	MountainHeight["Mount Everest"]	In short ; On the map
 how high is mont blanc	MountainHeight["Mont Blanc"]	In short ; On the map
 how long is the danube	RiverLength["Danube"]	On the map

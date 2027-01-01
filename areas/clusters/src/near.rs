@@ -92,3 +92,63 @@ pub fn average(cx: &mut Cx, a: &[Expr]) -> R {
     if cut(&v, k) { cx.note("The next point is just as near as the last one that was counted; the one that stands first in the data was taken") }
     Ok(Out::Done(real(crate::kmeans::mean(&v[..k].iter().map(|x| y[x.0]).collect::<Vec<_>>()))))
 }
+
+// ---------- as the language has them ----------
+pub fn is_row(e: &Expr) -> bool {
+    e.is_list() && e.len() > 1 && (0..e.len()).all(|k| e.at(k).is_some_and(|x| num(&x).is_some()))
+}
+/// The best division of numbers on a line: the groups lie side by side there, so each step asks where the last one begins.
+pub fn groups(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(k) = a[1].as_i64().filter(|k| *k > 0 && is_row(&a[0])) else { return cx.refuse(No::Input, "This would choose a method without saying which. Ask by name for KMeans, HierarchicalClusters or DBSCAN. Only numbers on a line and a number of groups, FindClusters[{1, 2, 9}, 2], have one best answer") };
+    let (n, k) = (a[0].len(), k as usize);
+    if k > n { return cx.refuse(No::Input, say!("{n} numbers make at most {n} groups", n)) }
+    if n > 3000 || k > 200 { return cx.refuse(No::Unsupported, "Up to 3000 numbers and 200 groups are taken") }
+    cx.spend((n * n * k) as u64)?;
+    let v: Vec<(usize, Expr, f64)> = { let mut v: Vec<_> = (0..n).filter_map(|i| { let x = a[0].at(i)?; let f = num(&x)?; Some((i, x, f)) }).collect(); v.sort_by(|a, b| a.2.total_cmp(&b.2)); v };
+    // Around the middle one, so that large numbers lose nothing
+    let m = v[n / 2].2;
+    let (mut s, mut q) = (vec![0.0; n + 1], vec![0.0; n + 1]);
+    for i in 0..n { let x = v[i].2 - m; s[i + 1] = s[i] + x; q[i + 1] = q[i] + x * x }
+    let cost = |i: usize, j: usize| (q[j] - q[i] - (s[j] - s[i]).powi(2) / (j - i) as f64).max(0.0);
+    let mut best: Vec<f64> = (0..=n).map(|j| if j == 0 { 0.0 } else { cost(0, j) }).collect();
+    let mut from = vec![vec![0usize; n + 1]; k + 1];
+    let mut equal = false;
+    for g in 2..=k {
+        let mut next = vec![f64::INFINITY; n + 1];
+        for j in g..=n {
+            for i in g - 1..j {
+                let c = best[i] + cost(i, j);
+                if j == n && g == k && (c - next[j]).abs() <= 1e-12 * (1.0 + c) { equal = true }
+                if c < next[j] - 1e-12 * (1.0 + c) { next[j] = c; from[g][j] = i; if j == n && g == k { equal = false } }
+            }
+        }
+        best = next;
+    }
+    let (mut parts, mut j) = (vec![], n);
+    for g in (1..=k).rev() { let i = if g == 1 { 0 } else { from[g][j] }; parts.push(&v[i..j]); j = i }
+    // Each group in the order of the data, and the groups by their first ones
+    let mut out: Vec<Vec<&(usize, Expr, f64)>> = parts.into_iter().map(|p| { let mut p: Vec<_> = p.iter().collect(); p.sort_by_key(|x| x.0); p }).collect();
+    out.sort_by_key(|p| p[0].0);
+    cx.note("The groups are those for which the squares of the distances from the mean of each group add up to the least. This is the measure of KMeans, and here every division was compared");
+    if equal { cx.note("Another division is just as good") }
+    Ok(Out::Done(list(out.into_iter().map(|p| list(p.into_iter().map(|x| x.1.clone()).collect())).collect())))
+}
+pub fn are_rules(e: &Expr) -> bool {
+    e.is_list() && e.len() > 1 && e.args().iter().all(|r| r.args_of("Rule").is_some_and(|r| r[1].as_str().is_some() && (num(&r[0]).is_some() || is_row(&r[0]))))
+}
+pub fn classify(cx: &mut Cx, a: &[Expr]) -> R {
+    match a[2].as_str() {
+        Some("NearestNeighbors" | "NearestNeighbours") if are_rules(&a[0]) && !a[1].is_sym("Automatic") => {}
+        Some("NearestNeighbors" | "NearestNeighbours") => return cx.refuse(No::Input, "Examples with their classes and a new point are needed: Classify[{1 -> \"low\", 9 -> \"high\"}, 2, Method -> \"NearestNeighbors\"]"),
+        Some("") => return cx.refuse(No::Input, "This would choose a method without saying which. Name one, Method -> \"NearestNeighbors\", or ask for DecisionTree, RandomForest or NeighbourVote"),
+        _ => return cx.refuse(No::Unsupported, "Method is \"NearestNeighbors\" here. DecisionTree and RandomForest are functions of their own"),
+    }
+    let point = |e: &Expr| if e.is_list() { e.clone() } else { list(vec![e.clone()]) };
+    let data = list(a[0].args().iter().filter_map(|r| r.args_of("Rule")).map(|r| list(vec![point(&r[0]), r[1].clone()])).collect());
+    let k = a[0].len().min(3) as i64;
+    let v = cx.value(&Expr::call("NeighbourVote", vec![data, point(&a[1]), Expr::from(k)]))?;
+    let class = cx.value(&Expr::call("ClusterValue", vec![v, s("Class")]))?;
+    if class.as_str().is_none() { return cx.refuse(No::Undefined, "No decision: two classes have equally many of the nearest examples") }
+    cx.note(say!("The {k} nearest examples have voted. With another number it can turn out otherwise", k));
+    Ok(Out::Done(class))
+}

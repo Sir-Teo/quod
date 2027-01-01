@@ -1,5 +1,5 @@
 //! Everything small is written out and counted, by programs that know no formula.
-use crate::{money, parts, paths, rule, ways};
+use crate::{money, parts, paths, rule, ways, wishes};
 use quod_expr::Expr;
 use quod_num::{Int, Rat};
 
@@ -255,6 +255,28 @@ fn groups_and_teams() {
         v.dedup();
         assert_eq!(says(ways::share_alike, &format!("{n}, {k}, {least}")), v.len().to_string());
     } } }
+    // Boxes without names: placements that become the same when the boxes change places count once
+    for n in 1..6usize { for k in 1..5usize { for filled in [false, true] { for alike in [false, true] {
+        let mut v: Vec<Vec<Vec<usize>>> = rows(n, k).iter().map(|r| {
+            let mut b: Vec<Vec<usize>> = (0..k).map(|t| (0..n).filter(|x| r[*x] == t).map(|x| if alike { 0 } else { x }).collect()).collect();
+            b.sort();
+            b
+        }).filter(|b: &Vec<Vec<usize>>| !filled || b.iter().all(|x| !x.is_empty())).collect();
+        v.sort();
+        v.dedup();
+        let word = |b: bool| if b { "True" } else { "False" };
+        assert_eq!(says(ways::same_boxes, &format!("{n}, {k}, {}, {}", word(alike), word(filled))), v.len().to_string());
+    } } } }
+}
+#[test]
+fn digits_that_are_written_down() {
+    for d in 0..10i64 {
+        let mut sum = 0;
+        for n in 1..2400i64 {
+            sum += n.to_string().bytes().filter(|b| i64::from(b - b'0') == d).count() as i64;
+            assert_eq!(wishes::written(n, d), sum, "{d} up to {n}");
+        }
+    }
 }
 #[test]
 fn stairs_tasks_and_shapes() {

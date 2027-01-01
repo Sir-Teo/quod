@@ -82,6 +82,12 @@ pub fn convert(cx: &mut Cx, a: &[Expr]) -> R {
         "oklab" | "oklch" => cx.note("As CSS writes it: lightness from 0 to 1; equal steps look about equally large, which HSL does not do"),
         "grey" => { let y = space::bright(c); cx.note("The grey that is as bright for the eye"); return done(space::curved([y; 3])) }
         "rgb" => return done(c),
+        // As a colour of the language, with numbers from 0 to 1, where a word for people has degrees and percents
+        "Hue" => {
+            let [h, s, v] = space::hsv(c);
+            let n = |x: f64| if (x - x.round()).abs() < 1e-12 { Expr::from(x.round() as i64) } else { Expr::real(x) };
+            return Ok(Out::Done(Expr::call("Hue", vec![n(h / 360.0), n(s), n(v)])));
+        }
         _ => {}
     }
     text(&written(c, s))
@@ -133,7 +139,7 @@ pub fn no_wave(_: &mut Cx, a: &[Expr]) -> R {
     let why = match t { "white" => "it is a mixture of many wavelengths at once", "black" => "it is the absence of light", "grey" | "gray" => "it is weak white, a mixture of many wavelengths", "brown" | "beige" => "it is weak orange light beside something brighter", _ => "the eye sees it when red and blue light arrive together and green is missing" };
     text(&format!("There is no wavelength of {t}: {why}. The colours with a wavelength of their own are those of the rainbow, from violet near 400 nm to red near 700 nm"))
 }
-const SYSTEMS: &[(&str, &[&str])] = &[("rgb", &["rgb"]), ("hex", &["hex", "html", "hexadecimal"]), ("hsl", &["hsl"]), ("hsv", &["hsv", "hsb"]), ("cmyk", &["cmyk"]), ("lab", &["lab", "cielab", "cie lab"]), ("lch", &["lch", "hcl", "cielch"]), ("xyz", &["xyz", "ciexyz"]), ("oklab", &["oklab"]), ("oklch", &["oklch"]), ("grey", &["grey", "gray", "grayscale", "greyscale", "black and white"])];
+const SYSTEMS: &[(&str, &[&str])] = &[("rgb", &["rgb"]), ("hex", &["hex", "html", "hexadecimal"]), ("hsl", &["hsl"]), ("hsv", &["hsv", "hsb"]), ("Hue", &[]), ("cmyk", &["cmyk"]), ("lab", &["lab", "cielab", "cie lab"]), ("lch", &["lch", "hcl", "cielch"]), ("xyz", &["xyz", "ciexyz"]), ("oklab", &["oklab"]), ("oklch", &["oklch"]), ("grey", &["grey", "gray", "grayscale", "greyscale", "black and white"])];
 pub fn system(t: &str) -> Option<Expr> {
     let low = t.trim().trim_matches('"').to_lowercase();
     SYSTEMS.iter().find(|s| s.1.contains(&&*low)).map(|s| Expr::str(s.0))

@@ -81,7 +81,7 @@ impl Q {
         while j < self.w.len() && !self.used[j] && in_list(PLAIN, &self.w[j]) { self.used[j] = true; j += 1 }
         // "3 of the boys"
         if self.w.get(j).is_some_and(|w| w == "of") && self.w.get(j + 1).is_some_and(|w| w == "the" || w == "them" || w == "these") { self.used[j] = true; self.used[j + 1] = true; j += 2; if self.w[j - 1] == "them" { return (n, String::new()) } }
-        while j < self.w.len() && self.used[j] && in_list("identical|indistinguishable|equal|alike|distinct|distinguishable|same", &self.w[j]) { j += 1 }
+        while j < self.w.len() && self.used[j] && in_list("identical|indistinguishable|equal|alike|distinct|distinguishable|same|different|labelled|labeled|unlabelled|unlabeled|indistinct|distinctive", &self.w[j]) { j += 1 }
         // "3 pairs of pants" are three to choose from
         if self.w.get(j).is_some_and(|w| w == "pairs") && self.w.get(j + 1).is_some_and(|w| w == "of") { self.used[j..j + 2].fill(true); j += 2 }
         let noun = |w: &str| w.chars().all(char::is_alphabetic) && w.len() > 2 && !in_list(NO_NOUN, w) && number(w).is_none();
@@ -161,7 +161,7 @@ pub fn sentence(t: &str) -> Option<Expr> {
 }
 const NEGATIVE: &str = "not|never|no|none|nobody|noone|cannot|cant|wont|dont|doesnt|isnt|arent|shouldnt|mustnt|refuse|refuses|avoid|avoiding|hate|hates|dislike|dislikes|unwilling|without|except|neither|only|apart|separated|wrong";
 /// The heads of what is read here.
-const HEADS: &[&str] = &["ArrangementCount", "AlikeArrangements", "OrderedChoices", "RoundTableSeatings", "WordArrangements", "TogetherArrangements", "ApartArrangements", "NotTogetherArrangements", "BlockArrangements", "AlternatingArrangements", "NobodyGetsOwn", "ChoiceCount", "ChoicesWithRepeats", "ScoopChoices", "SubsetCount", "GroupChoices", "ConditionedChoices", "OneOfEach", "TeamSplits", "EqualTeams", "CodeCount", "DigitNumbers", "HandshakeCount", "HandshakePeople", "ShareAlike", "ShareDifferent", "ShareWays", "DrawsToBeSure", "ChangeWays", "StairWays", "GridPaths", "GridWays", "DominoTilings", "TaskOrders", "LetterWish", "CodesWithSome", "NumbersWithDigit", "RoundTogether", "RoundApart", "ChoicesWithMust", "ChoicesNotBoth", "MatchCount"];
+const HEADS: &[&str] = &["ArrangementCount", "AlikeArrangements", "OrderedChoices", "RoundTableSeatings", "WordArrangements", "TogetherArrangements", "ApartArrangements", "NotTogetherArrangements", "BlockArrangements", "AlternatingArrangements", "NobodyGetsOwn", "ChoiceCount", "ChoicesWithRepeats", "ScoopChoices", "SubsetCount", "GroupChoices", "ConditionedChoices", "OneOfEach", "TeamSplits", "EqualTeams", "CodeCount", "DigitNumbers", "HandshakeCount", "HandshakePeople", "ShareAlike", "ShareDifferent", "ShareWays", "SameBoxes", "DrawsToBeSure", "ChangeWays", "StairWays", "GridPaths", "GridWays", "DominoTilings", "TaskOrders", "LetterWish", "CodesWithSome", "NumbersWithDigit", "RoundTogether", "RoundApart", "ChoicesWithMust", "ChoicesNotBoth", "MatchCount"];
 pub fn is_sentence(e: &Expr) -> bool {
     e.head_name().is_some_and(|h| HEADS.contains(&h))
 }
@@ -537,8 +537,27 @@ fn shared(q: &mut Q) -> Option<Expr> {
         if !q.take("each|everyone|everybody|every") { return None }
     }
     if few > 0 { q.drop("each|every|everyone|child|person|box|gets|get|must|contains|has|contain|so that|kid|friend|such that") }
+    // "5 distinct balls into 3 identical boxes": each word belongs to the number before it, and boxes that are alike are
+    // counted in another way than boxes that differ
+    const LIKE: &str = "identical|indistinguishable|alike|unlabeled|unlabelled|indistinct";
+    const UNLIKE: &str = "distinct|distinguishable|different|labeled|labelled|distinctive";
+    let said = |q: &Q, k: usize, all: &str| (k + 1..(k + 3).min(q.w.len())).take_while(|j| q.n(*j).is_none()).any(|j| in_list(all, &q.w[j]));
+    if let [a, b] = q.numbers()[..] {
+        if said(q, b, LIKE) {
+            // Whether the things are alike decides, so it has to be said
+            let (same, differ) = (said(q, a, LIKE), said(q, a, UNLIKE));
+            if same == differ || few > 1 { return None }
+            q.drop(LIKE);
+            q.drop(UNLIKE);
+            let (n, k) = (q.thing(a).0, q.thing(b).0);
+            q.drop("into|in|among|between|boxes|box|all|so that");
+            return Some(Expr::call("SameBoxes", vec![Expr::from(n), Expr::from(k), Expr::bool(same), Expr::bool(few > 0)]));
+        }
+        // Boxes that differ are what is counted below, and the word is about the boxes alone
+        if said(q, b, UNLIKE) { for j in b + 1..(b + 3).min(q.w.len()) { if in_list(UNLIKE, &q.w[j]) { q.used[j] = true } } }
+    }
     let alike = q.take("identical|indistinguishable|equal|the same|alike|same");
-    let other = !alike && (q.take("distinct|distinguishable") || q.w.windows(2).enumerate().any(|(k, p)| q.n(k).is_some() && p[1] == "different"));
+    let other = !alike && (q.take("distinct|distinguishable|labelled|labeled") || q.w.windows(2).enumerate().any(|(k, p)| q.n(k).is_some() && p[1] == "different"));
     let [a, b] = q.numbers()[..] else { return None };
     let ((n, s), (k, t)) = (q.thing(a), q.thing(b));
     // People are not shared out, and pairs get nothing

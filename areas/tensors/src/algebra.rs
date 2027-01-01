@@ -65,6 +65,22 @@ pub fn product(cx: &mut Cx, a: &[Expr]) -> R {
     done(build(&v, &s))
 }
 pub fn contract(cx: &mut Cx, a: &[Expr]) -> R {
+    let all = if a[1].at(0).is_some_and(|p| p.is_list()) { part(&a[1]) } else { vec![a[1].clone()] };
+    let mut left: Vec<i64> = (1..=sizes(&a[0]).unwrap_or_default().len() as i64).collect();
+    let (mut t, mut seen) = (a[0].clone(), vec![]);
+    for p in all {
+        // A pair names the places in the whole table, and every sum takes two of them away
+        let v: Vec<i64> = part(&p).iter().filter_map(Expr::as_i64).collect();
+        if v.len() != p.len() || v.len() != 2 { return cx.refuse(No::Input, "Two indices are summed over together, so each pair has two places: TensorContract[t, {{1, 3}, {2, 4}}]") }
+        if v.iter().any(|x| seen.contains(x)) { return cx.refuse(No::Input, "Each index can be summed over only once") }
+        let here: Vec<Expr> = v.iter().map(|x| Expr::from(left.iter().position(|y| y == x).map_or(0, |k| k as i64 + 1))).collect();
+        t = one_pair(cx, &[t, Expr::list(here)])?;
+        seen.extend(&v);
+        left.retain(|x| !v.contains(x));
+    }
+    done(t)
+}
+fn one_pair(cx: &mut Cx, a: &[Expr]) -> R<Expr> {
     let s = sizes(&a[0]).unwrap_or_default();
     let mut v = vec![];
     leaves(&a[0], &mut v);
@@ -78,7 +94,7 @@ pub fn contract(cx: &mut Cx, a: &[Expr]) -> R {
         let t = (0..s[i]).map(|m| { let mut f = vec![m; s.len()]; for (r, x) in rest.iter().zip(&k) { f[*r] = *x } v[number(&f, &s)].clone() }).collect();
         out.push(sum(cx, t)?);
     }
-    done(build(&out, &small))
+    Ok(build(&out, &small))
 }
 pub fn rank(cx: &mut Cx, a: &[Expr]) -> R {
     let s = sizes(&a[0]).unwrap_or_default();

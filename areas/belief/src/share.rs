@@ -80,7 +80,11 @@ pub fn sure(cx: &mut Cx, a: &[Expr]) -> R {
     }
     cx.rests_on(Machine);
     let c = beta(&ab);
-    Ok(Out::Done(Expr::real((c.below(hi.to_f64()) - c.below(lo.to_f64())).clamp(0.0, 1.0))))
+    // Above the average from above, where 1 minus a number close to 1 would lose its digits
+    let above = Beta { a: c.b, b: c.a };
+    let up = |x: &Rat| above.below((&Rat::one() - x).to_f64());
+    let p = if lo > &ab.0 / &(&ab.0 + &ab.1) { up(&lo) - up(&hi) } else { c.below(hi.to_f64()) - c.below(lo.to_f64()) };
+    Ok(Out::Done(Expr::real(p.clamp(0.0, 1.0))))
 }
 pub fn choose(n: i64, k: i64) -> Rat {
     (0..k.min(n - k)).fold(Rat::one(), |t, i| &(&t * &Rat::from(n - i)) / &Rat::from(i + 1))

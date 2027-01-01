@@ -8,6 +8,11 @@ use quod_num::{Int, Rat};
 pub fn is_divisors(e: &Expr) -> bool {
     wholes(e).is_some_and(|v| (1..=12).contains(&v.len()) && v.iter().all(|n| (1..=1_000_000_000).contains(n)))
 }
+/// 3 or 5; 2, 3 and 7
+pub fn read_divisors(t: &str) -> Option<Expr> {
+    let v = t.replace(" or ", ",").replace(" and ", ",").replace(" nor ", ",").split(',').map(|w| crate::read::number(w).map(Expr::from)).collect::<Option<Vec<_>>>()?;
+    (v.len() > 1).then(|| Expr::list(v))
+}
 pub fn is_how(e: &Expr) -> bool {
     matches!(e.as_str(), Some("any" | "all" | "none"))
 }
@@ -38,6 +43,7 @@ pub fn divisible_count(cx: &mut Cx, a: &[Expr]) -> R {
         cx.step("TakeTwice", text(format!("divisible by both, that is by {}: {}", lcm(*p, *q), hi / lcm(*p, *q))), Expr::from(some(hi, &by)));
         if how == "none" { cx.step("TheOthers", text(format!("{hi} - {}", some(hi, &by))), Expr::from(r)) }
     }
+    if by.len() > 1 { cx.note(match how { "all" => "Counted is what all of these numbers divide", "none" => "Counted is what none of these numbers divides", _ => "Counted is what at least one of these numbers divides" }) }
     cx.note(say!("Counted are the whole numbers from {lo} to {hi}, both ends with them", lo, hi));
     done(Expr::from(r))
 }

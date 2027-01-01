@@ -434,3 +434,14 @@ fn a_flat_spot_is_one_point() {
         assert!(!s.notes.iter().any(|n| n.contains("too many")), "{f}: {:?}", s.notes);
     }
 }
+/// Around a root that counts three times the digits are noise. A polynomial of degree n has at most n roots and n - 1 turning points.
+#[test]
+fn noise_at_a_multiple_root_is_no_crowd_of_points() {
+    for f in ["(x + 2)^3", "x^3 + 6 x^2 + 12 x + 8", "(x - 1)^5"] {
+        for w in [0.01, 5.0, 10.0, 60.0] {
+            let s = ok(&format!("Plot[{f}, {{x, -{w} - 2, {w} + 1}}]"));
+            assert!(xs(&s, Kind::Root).len() <= 1 && xs(&s, Kind::Min).len() + xs(&s, Kind::Max).len() == 0, "{f}: {:?}", flat(&s).features);
+            assert!(!s.notes.iter().any(|n| n.contains("too many")), "{f}: {:?}", s.notes);
+        }
+    }
+}

@@ -72,6 +72,8 @@ pub fn vector(t: &str) -> Option<Expr> {
     if let Some(v) = letters(t) { return Some(v) }
     let r = inside(t)?;
     let parts = if r.contains(',') { split(r, ',') } else if r.contains(';') { split(r, ';') } else { r.split_whitespace().collect() };
+    // [1 2; 3 4] and [1, 2; 3, 4] have rows and columns
+    if r.contains(';') && (r.contains(',') || parts.iter().any(|p| p.split_whitespace().count() > 1 && p.split_whitespace().all(|w| w.parse::<f64>().is_ok()))) { return None }
     let v: Vec<Expr> = parts.into_iter().map(formula).collect::<Option<_>>()?;
     Some(Expr::list(v)).filter(is_vector)
 }
@@ -100,8 +102,9 @@ pub fn plane(t: &str) -> Option<Expr> {
 pub fn several(t: &str) -> Option<Expr> {
     let t = cut(t, &["the", "vectors", "points", "set", "list"]);
     let t = inside(t).filter(|r| r.starts_with(['(', '{', '[', '<'])).unwrap_or(t);
-    let t = t.replace(" and ", ", ").replace(';', ",").replace(",,", ",").replace(", ,", ",");
-    let mut parts = split(&t, ',');
+    let t = t.replace(" and ", ", ").replace(",,", ",").replace(", ,", ",");
+    // Between the vectors a semicolon is as good as a comma; within one it is left to `vector`
+    let mut parts: Vec<&str> = split(&t, ';').into_iter().flat_map(|p| split(p, ',')).collect();
     // "(1, 2) (3, 4)" has only a gap between them
     if parts.len() == 1 { parts = split(&t, ' ').into_iter().filter(|p| !p.is_empty()).collect(); }
     let v: Vec<Expr> = parts.into_iter().map(vector).collect::<Option<_>>()?;
@@ -125,6 +128,19 @@ pub fn matrix(t: &str) -> Option<Expr> {
         r.split([';', '\n']).map(|l| if l.contains(',') { split(l, ',').into_iter().map(formula).collect::<Option<Vec<_>>>() } else { l.split_whitespace().map(formula).collect() }).collect::<Option<_>>()?
     } else { return None };
     Some(Expr::list(rows.into_iter().map(Expr::list).collect())).filter(is_matrix)
+}
+/// Two matrices or more, with "and", "+" or a comma between them.
+pub fn matrices(t: &str) -> Option<Expr> {
+    let t = cut(t, &["the", "matrices", "matrix"]).replace(" and ", ", ").replace(",,", ",").replace(", ,", ",");
+    let v: Vec<Expr> = split(&t, ',').into_iter().map(matrix).collect::<Option<_>>()?;
+    Some(Expr::list(v)).filter(is_matrices)
+}
+pub fn is_matrices(e: &Expr) -> bool {
+    e.is_list() && (2..=50).contains(&e.len()) && { let v = part(e); v.iter().all(|m| is_matrix(m) && m.len() == v[0].len() && m.at(0).map(|r| r.len()) == v[0].at(0).map(|r| r.len())) }
+}
+pub fn said_matrices(e: &Expr) -> String {
+    let v: Vec<String> = part(e).iter().map(said_matrix).collect();
+    v.split_last().map_or(String::new(), |(l, r)| format!("{} and {l}", r.join(", ")))
 }
 pub fn is_matrix(e: &Expr) -> bool {
     e.is_list() && !e.is_empty() && e.len() <= 200 && { let v = part(e); v.iter().all(|r| r.is_list() && !r.is_empty() && r.len() == v[0].len() && part(r).iter().all(plain)) }

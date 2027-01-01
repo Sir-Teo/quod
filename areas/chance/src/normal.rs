@@ -1,7 +1,7 @@
 //! The normal distribution, as it is asked about for heights, marks and IQ, and the distribution of Poisson for rare events.
 use crate::exact::*;
 use crate::read::*;
-use crate::trial::note;
+use crate::trial::{note, note_both};
 use quod_area::draw::Picture;
 use quod_area::{say, Basis, Cx, No, Out, R};
 use quod_expr::Expr;
@@ -33,7 +33,8 @@ pub fn chance(cx: &mut Cx, a: &[Expr]) -> R {
         cx.step("DistanceInDeviations", s(&format!("({} - {}) / {}", short(*v), short(m), short(d))), Expr::real(*z));
     }
     cx.rests_on(Basis::Machine);
-    note(cx, p);
+    // What lies outside is small where nearly all is inside, and has its digits only if it is added up by itself
+    note_both(cx, p, if x < 0.0 && y > 0.0 { above(-x) + above(y) } else { 1.0 - p });
     cx.note("This holds as far as the values follow a normal distribution. Real ones often do in the middle and not far out");
     Ok(Out::Done(Expr::real(p)))
 }
