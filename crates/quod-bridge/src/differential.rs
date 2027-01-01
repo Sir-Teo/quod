@@ -116,8 +116,8 @@ pub fn more(cx: &mut Cx, a: &[Expr]) -> F {
     }
     // Solutions as curves are equations, and not rules
     if v.args().iter().any(|s| !s.is_list()) {
-        cx.note(format!("No short formula for {y} itself was found. What stays constant along each solution is said by {}", v.text(200).0));
-        return Ok(Found::Nothing);
+        cx.note(format!("No short formula for {y} itself was found. This is what stays constant along each solution, C[1] being any number."));
+        return Ok(Found::Again(v));
     }
     Ok(Found::Again(if y.is_atom() {
         Expr::list(v.args().iter().map(|s| Expr::list(s.args().iter().map(|r| match r.args_if(sym::RULE) { Some([l, f]) if *l.head() == n => rule(y, &Expr::fn2(sym::FUNCTION, x.clone(), f.clone())), _ => r.clone() }).collect())).collect())

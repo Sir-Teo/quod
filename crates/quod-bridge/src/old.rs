@@ -90,7 +90,12 @@ fn grade(cx: &mut Cx, name: &str, a: &[Expr], v: Expr, verdict: Verdict, out: An
     if verdict.is_contradicted() {
         return cx.refuse(Kind::Unsupported, out.words.unwrap_or("A value was found, but an independent test disagrees with it, so it is not shown".into()));
     }
-    for c in out.conditions.iter().chain(&verdict.conditions) {
+    // What a vector was divided by must not be 0
+    let mut divided = vec![];
+    if matches!(name, "Eigenvectors" | "Eigensystem") {
+        v.visit(&mut |t| { if let Some([b, k]) = t.args_if(sym::POWER) { if k.as_rat().is_some_and(|k| k.is_neg()) && !b.variables().is_empty() { divided.push(Expr::fn2(sym::UNEQUAL, b.clone(), 0.into())); } } true });
+    }
+    for c in out.conditions.iter().chain(&verdict.conditions).chain(&divided) {
         let Some(c) = &needed(cx, c)? else { continue };
         // A derivative that is not defined somewhere is no matter of the formula for it.
         if name == "D" { cx.need(c.clone())? } else { cx.covers(c.clone())? }

@@ -33,6 +33,9 @@ pub fn sentence(s: &str) -> String {
 /// The value with its conditions. `test` says how well it stood an independent test.
 fn give(cx: &mut Cx, o: Outcome, test: impl FnOnce(&mut Cx, &Expr) -> Result<Basis, Stop>) -> F {
     let v = o.value.expect("not refused");
+    if v.is_sym("Indeterminate") {
+        return cx.refuse(quod_kernel::Kind::Undefined, "This has no value: what is added up does not come closer to any number");
+    }
     for c in o.conditions {
         cx.covers(c)?;
     }
@@ -162,6 +165,7 @@ fn recurrence(cx: &mut Cx, a: &[Expr], name: &str) -> F {
     if name == "RSolve" && a[1].is_list() && !a[1].is_empty() {
         return match a[1].args() { [f] => recurrence(cx, &[a[0].clone(), f.clone(), a[2].clone()], name), _ => crate::forms::sequences(cx, a) };
     }
+    if let Some(v) = if name == "RSolve" { crate::calculus::elsewhere(cx, name, a)? } else { None } { return Ok(v); }
     let (f, n) = (a[1].head().clone(), a[2].clone());
     let f = if a[1].is_atom() { a[1].clone() } else { f };
     if let Some(v) = crate::forms::curved(cx, &a[0], &f, &n)? {

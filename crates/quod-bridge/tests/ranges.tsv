@@ -231,3 +231,9 @@ Limit[(a-1)^x,x->Infinity,Assumptions->a>1]	-
 Limit[a^n/n!,n->Infinity]	0
 # Conditions without which there is no integral
 Integrate[a^x,{x,0,Infinity}]	-1/Log[a]	-Log[a] > 0
+Sum[1/(k+a),{k,1,Infinity}]	!has no value
+Limit[(a x+1)^5/(x^5+1),x->Infinity]	a^5
+Limit[(a x^2+1)/(b x^2+b),x->Infinity]	a/b
+Limit[(a x^2+x)/(x+b),x->Infinity]	-
+Limit[(a x^2+x)/(x+b),x->Infinity,Assumptions->a<0]	-Infinity	a < 0
+Eigenvectors[{{a,1},{0,b}}]	{{-1/(a-b),1},{1,0}}	a - b != 0

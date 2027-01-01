@@ -479,6 +479,7 @@ fn leading(cx: &mut Cx, f: &Expr, x: &Expr, more: bool) -> R<Option<Expr>> {
 }
 /// Limits towards Infinity of harmonic numbers and their like, and of a sign that changes all the time.
 pub fn limit(cx: &mut Cx, f: &Expr, x: &Expr, to: &Expr) -> F {
+    if to.is(sym::INFINITY) { match of_quotient(cx, f, x)? { Found::Nothing => {} r => return Ok(r) } }
     match one_limit(cx, f, x, to)? { Found::Nothing => {} r => return Ok(r) }
     if let Some(g) = split_logs(cx, f, x, to)? {
         if let Some(v) = cx.glance(&put("Limit[gg, xx -> aa]", &[("gg", &g), ("xx", x), ("aa", to)]), 200_000_000)?.filter(|v| !has_head(v, "Limit")) { return Ok(Found::Weak(v, Basis::Certified)); }
@@ -582,6 +583,22 @@ fn split_logs(cx: &mut Cx, f: &Expr, x: &Expr, to: &Expr) -> R<Option<Expr>> {
     }
     if g == *f { return Ok(None); }
     Ok(found(cx, "Expand[gg]", &[("gg", &g)])?.filter(|g| g != f))
+}
+/// A quotient of polynomials with letters in them, far out: the coefficients of the highest powers.
+fn of_quotient(cx: &mut Cx, f: &Expr, x: &Expr) -> F {
+    if !f.contains(x) || letters(f).iter().all(|l| l == x) { return Ok(Found::Nothing); }
+    let Some(r) = found(cx, "With[{t = Together[ff]}, If[PolynomialQ[Numerator[t], xx] && PolynomialQ[Denominator[t], xx], {CoefficientList[Expand[Numerator[t]], xx], CoefficientList[Expand[Denominator[t]], xx]}, 0]]", &[("ff", f), ("xx", x)])?.and_then(|r| elements(&r)) else { return Ok(Found::Nothing) };
+    let [p, q] = &r[..] else { return Ok(Found::Nothing) };
+    let (Some(p), Some(q)) = (elements(p), elements(q)) else { return Ok(Found::Nothing) };
+    let (Some(up), Some(low)) = (p.last(), q.last()) else { return Ok(Found::Nothing) };
+    if p.len() <= q.len() {
+        let v = if p.len() < q.len() { int(0) } else { cx.value(&put("Simplify[uu/ll]", &[("uu", up), ("ll", low)]))? };
+        if !low.variables().is_empty() { cx.covers(Expr::fn2(sym::UNEQUAL, low.clone(), int(0)))?; }
+        return Ok(Found::Weak(v, Basis::Certified));
+    }
+    let s = cx.value(&Expr::of(sym::TIMES, vec![up.clone(), low.clone()]))?;
+    for (h, v) in [(sym::GREATER, 1), (sym::LESS, -1)] { if cx.decide(&Expr::fn2(h, s.clone(), int(0))) == Some(true) { return Ok(Found::Weak(cx.value(&Expr::of(sym::TIMES, vec![int(v), Expr::symbol(sym::INFINITY)]))?, Basis::Certified)); } }
+    Ok(Found::Nothing)
 }
 fn one_limit(cx: &mut Cx, f: &Expr, x: &Expr, to: &Expr) -> F {
     if !to.is(sym::INFINITY) {
@@ -1030,6 +1047,48 @@ fn numeric_limit(cx: &mut Cx, a: &[Expr]) -> F {
     }
     cx.refuse(Kind::Unsupported, "The values near this place do not settle on a number")
 }
+/// A series with Fibonacci or Lucas numbers, by powers of (1 + Sqrt[5])/2 and (1 - Sqrt[5])/2.
+pub fn golden(cx: &mut Cx, f: &Expr, k: &Expr, lo: &Expr) -> R<Option<Expr>> {
+    let g = f.rebuild_with(&|_| None, &mut |t| match t.args() {
+        [n] if n.contains(k) && t.head_name() == Some("Fibonacci") => put("(((1 + Sqrt[5])/2)^nn - ((1 - Sqrt[5])/2)^nn)/Sqrt[5]", &[("nn", n)]),
+        [n] if n.contains(k) && t.head_name() == Some("LucasL") => put("((1 + Sqrt[5])/2)^nn + ((1 - Sqrt[5])/2)^nn", &[("nn", n)]),
+        _ => t,
+    });
+    let Some(g) = found(cx, "Expand[gg]", &[("gg", &g)])? else { return Ok(None) };
+    let mut all = vec![];
+    for t in g.args_if(sym::PLUS).unwrap_or(std::slice::from_ref(&g)) {
+        // b^(c k) as one base, so that the sum is a geometric one
+        let t = cx.value(&put("FullSimplify[PowerExpand[tt]]", &[("tt", t)]))?;
+        let Some(v) = found(cx, "Sum[tt, {kk, aa, Infinity}]", &[("tt", &t), ("kk", k), ("aa", lo)])? else { return Ok(None) };
+        all.push(v);
+    }
+    let Some(v) = found(cx, "FullSimplify[vv]", &[("vv", &Expr::of(sym::PLUS, all))])? else { return Ok(None) };
+    if !letters(&list(vec![f.clone(), v.clone()])).iter().all(|l| l == k) { return Ok(None); }
+    let first = put("N[Sum[ff, {kk, aa, aa + 400}]]", &[("ff", f), ("kk", k), ("aa", lo)]);
+    let Some(w) = cx.glance(&first, 200_000_000)? else { return Ok(None) };
+    Ok(match (value_of(cx, &w)?, value_of(cx, &v)?) { (Some(w), Some(u)) if (w - u).abs() < 1e-9 * (1.0 + u.abs()) => Some(v), _ => None })
+}
+/// Where the place or the function has letters: (x - a)^k f has a value at a for some k, and its derivative is the residue.
+fn residue(cx: &mut Cx, a: &[Expr]) -> F {
+    let Some([x, p]) = a[1].args_if(sym::LIST) else { return Ok(Found::Nothing) };
+    if x.as_sym().is_none() || p.contains(x) || p.any(&mut |t| t.is(sym::INFINITY) || t.is_sym("ComplexInfinity")) || letters(&list(vec![a[0].clone(), p.clone()])).iter().all(|l| l == x) { return Ok(Found::Nothing); }
+    let Some(parts) = found(cx, "With[{t = Together[ff]}, {Numerator[t], Denominator[t]}]", &[("ff", &a[0])])?.and_then(|v| elements(&v)) else { return Ok(Found::Nothing) };
+    let (mut low, mut k) = (parts[1].clone(), 0);
+    if [&parts[0], &low].iter().any(|e| found(cx, "PolynomialQ[ee, xx]", &[("ee", e), ("xx", x)]).ok().flatten().is_none_or(|v| !v.is(sym::TRUE))) { return Ok(Found::Nothing); }
+    // The factor x - a taken out of the denominator as often as it goes
+    let left = loop {
+        let Some(v) = found(cx, "Simplify[Expand[ll /. xx -> pp]]", &[("ll", &low), ("xx", x), ("pp", p)])? else { return Ok(Found::Nothing) };
+        if !v.is_int(0) { break v; }
+        k += 1;
+        let Some(q) = found(cx, "PolynomialQuotient[ll, xx - pp, xx]", &[("ll", &low), ("xx", x), ("pp", p)])?.filter(|_| k <= 12) else { return Ok(Found::Nothing) };
+        low = q;
+    };
+    if k == 0 { return Ok(Found::Weak(int(0), Basis::Certified)); }
+    let v = put("Simplify[(D[nn/ll, {xx, kk}] /. xx -> pp)/kk!]", &[("nn", &parts[0]), ("ll", &low), ("xx", x), ("kk", &int(k - 1)), ("pp", p)]);
+    let Some(v) = found(cx, "vv", &[("vv", &v)])? else { return Ok(Found::Nothing) };
+    if !left.variables().is_empty() { cx.covers(Expr::fn2(sym::UNEQUAL, left, int(0)))?; }
+    Ok(Found::Weak(v, Basis::Certified))
+}
 /// The letter, the place, the first power that is left out, and the coefficients below it of a series in whole powers.
 fn taken(cx: &mut Cx, s: &Expr) -> R<Option<(Expr, Expr, i64, Vec<Expr>)>> {
     let Some(o) = s.args_if(sym::PLUS).and_then(|v| v.iter().find(|t| t.head_name() == Some("O"))) else { return Ok(None) };
@@ -1452,7 +1511,8 @@ pub const FUNCTIONS: &[Function] = &[
     f("Permanent", "Permanent[m] is the determinant with a plus before every product", 1, 1).search(permanent, claims::never).examples(&[("Permanent[{{1,2},{3,4}}]", "10")]),
     f("DrazinInverse", "DrazinInverse[m] inverts a square matrix where it can be inverted and is 0 on what a power of it sends to 0", 1, 1).search(drazin, claims::never).examples(&[("DrazinInverse[{{1,1},{0,0}}]", "{{1,1},{0,0}}")]),
     f("MatrixMinimalPolynomial", "MatrixMinimalPolynomial[m, x] is the polynomial of least degree that gives 0 for the matrix in the place of x", 2, 2).search(least_polynomial, claims::never).examples(&[("MatrixMinimalPolynomial[{{2,0},{0,2}},x]", "x-2")]),
-    f("PadeApproximant", "PadeApproximant[f, {x, a, {m, n}}] is the quotient of a polynomial of degree m by one of degree n whose series at a is that of f up to the power m + n", 2, 2).search(pade, claims::never).examples(&[("PadeApproximant[Exp[x],{x,0,{1,1}}]", "(1+x/2)/(1-x/2)")]),
+    f("ResidueAt", "ResidueAt[f, {x, a}] is the coefficient of 1/(x - a) in the series of f at a, also where a or f has letters", 2, 2).attrs(HOLD_FIRST).nearly().binds(crate::calculus::expanding).search(residue, claims::never).examples(&[("ResidueAt[1/(x^2+a^2),{x,I a}]", "-I/(2 a)")]),
+    f("PadeApproximant", "PadeApproximant[f, {x, a, {m, n}}] is the quotient of a polynomial of degree m by one of degree n whose series at a is that of f up to the power m + n", 2, 2).attrs(HOLD_FIRST).nearly().binds(crate::calculus::expanding).search(pade, claims::never).examples(&[("PadeApproximant[Exp[x],{x,0,{1,1}}]", "(1+x/2)/(1-x/2)")]),
     f("InverseSeries", "InverseSeries[s] is the series of the inverse function; InverseSeries[s, y] writes it with the letter y", 1, 2).search(inverse_series, claims::never).examples(&[("Normal[InverseSeries[Series[Sin[x],{x,0,3}]]]", "x+x^3/6")]),
     f("ComposeSeries", "ComposeSeries[s, t] puts the series t into the series s", 2, 2).search(compose_series, claims::never).examples(&[("Normal[ComposeSeries[Series[Exp[x],{x,0,2}],Series[Sin[x],{x,0,2}]]]", "1+x+x^2/2")]),
     f("CoefficientArrays", "CoefficientArrays[{equations or polynomials}, {x, y}] are the constants, the coefficients of the letters, those of their products and so on: m0 + m1 . {x, y} + ({x, y} . m2 . {x, y}) + ...", 2, 2).search(coefficient_arrays, claims::never).examples(&[("CoefficientArrays[{x+2y==3,4x-y==2},{x,y}]", "{{-3,-2},{{1,2},{4,-1}}}")]),

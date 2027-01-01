@@ -556,6 +556,10 @@ fn limit(cx: &mut Cx, a: &[Expr]) -> F {
         *e = cx.with_assumed(e, &[])?;
         *e = cx.value(e)?;
     }
+    if let (Some(v), false) = (now[0].args_if(sym::LIST), now[1..].iter().any(|x| x.is_list())) {
+        let all = v.iter().map(|f| Expr::call("Limit", [vec![f.clone()], now[1..].to_vec()].concat())).collect();
+        return Ok(Found::Again(Expr::list(all)));
+    }
     if now.iter().any(|x| x.is_list()) {
         return Ok(if now == a { Found::Nothing } else { Found::Again(Expr::call("Limit", now)) });
     }
@@ -674,6 +678,11 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
             let at = Expr::fn2(sym::PLUS, lo.clone(), k.clone());
             return Ok(Found::Again(Expr::call(name, vec![a[0].subst_raw(&k, &at), Expr::list(vec![k, Expr::from(0), steps])])));
         }
+    }
+    // Fibonacci numbers are powers of the golden ratio. The formula is compared with the first terms
+    let golden = |t: &Expr| matches!(t.head_name(), Some("Fibonacci" | "LucasL")) && t.len() == 1 && t.contains(&k);
+    if name == "Sum" && hi.is(sym::INFINITY) && a[0].any(&mut |t| golden(t)) {
+        if let Some(v) = crate::forms::golden(cx, &a[0], &k, &lo)? { return Ok(Found::Weak(v, Basis::Sampled)); }
     }
     // (2 k + 1)!! = (2 k + 1)!/(2^k k!)
     let twice = |u: &Expr| quod_engine::simplify::simplify(&quod_engine::simplify::expand(&Expr::call("Subtract", vec![u.clone(), Expr::fn2(sym::TIMES, 2.into(), k.clone())]))).as_i64();
@@ -1159,9 +1168,27 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         _ => Found::Weak(rounded, Basis::Machine),
     })
 }
+/// y[2] in the place of y[x]: the solution at x, and then its value there.
+pub fn elsewhere(cx: &mut Cx, name: &str, a: &[Expr]) -> Result<Option<Found>, Stop> {
+    let [_, y, x] = a else { return Ok(None) };
+    let ([at], true) = (y.args(), y.head().as_sym().is_some() && !y.is_list() && !x.is_list()) else { return Ok(None) };
+    if at == x { return Ok(None); }
+    let at = cx.value(at)?;
+    if at == *x { return Ok(Some(Found::Again(Expr::call(name, vec![a[0].clone(), Expr::apply(y.head().clone(), vec![x.clone()]), x.clone()])))); }
+    let v = cx.value(&Expr::call(name, vec![a[0].clone(), Expr::apply(y.head().clone(), vec![x.clone()]), x.clone()]))?;
+    let Some(all) = v.args_if(sym::LIST) else { return Ok(Some(Found::Nothing)) };
+    let mut out = vec![];
+    for s in all {
+        let Some([r]) = s.args_if(sym::LIST) else { return Ok(Some(Found::Nothing)) };
+        let Some([_, f]) = r.args_if(sym::RULE) else { return Ok(Some(Found::Nothing)) };
+        out.push(Expr::list(vec![Expr::fn2(sym::RULE, y.clone(), f.subst_raw(x, &at))]));
+    }
+    Ok(Some(Found::Again(Expr::list(out))))
+}
 fn differential(cx: &mut Cx, a: &[Expr]) -> F {
     let xs = a[2].args_if(sym::LIST).map_or(vec![a[2].clone()], |v| v.to_vec());
     xs.iter().try_for_each(|x| unknown(cx, x))?;
+    if let Some(v) = elsewhere(cx, "DSolve", a)? { return Ok(v); }
     let e = open(cx, &a[0], &xs)?;
     let v = one_form(&cx.value(&e)?);
     if v != a[0] {
@@ -1244,7 +1271,7 @@ pub fn bound(a: &[Expr]) -> Vec<Expr> {
 fn approaching(a: &[Expr]) -> Vec<Expr> {
     a.get(1).and_then(|r| r.args_if(sym::RULE)?.first().cloned()).into_iter().collect()
 }
-fn expanding(a: &[Expr]) -> Vec<Expr> {
+pub fn expanding(a: &[Expr]) -> Vec<Expr> {
     a.get(1).and_then(|r| r.args_if(sym::LIST)?.first().cloned()).into_iter().collect()
 }
 pub fn unknowns(a: &[Expr]) -> Vec<Expr> {
