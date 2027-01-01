@@ -550,3 +550,19 @@ pub fn minus(cx: &mut Cx, a: &[Expr]) -> R {
     let Some([_, d]) = a[1].args_of("Times") else { return Ok(Out::Same) };
     date_difference(cx, &[d.clone(), a[0].clone(), Expr::sym("Automatic")])
 }
+fn before(a: &[Expr]) -> std::cmp::Ordering {
+    let t = |e: &Expr| { let (n, s) = get(e); n * DAY + s.unwrap_or(0) };
+    t(&a[0]).cmp(&t(&a[1]))
+}
+pub fn earlier(_: &mut Cx, a: &[Expr]) -> R {
+    done(Expr::bool(before(a).is_lt()))
+}
+pub fn later(_: &mut Cx, a: &[Expr]) -> R {
+    done(Expr::bool(before(a).is_gt()))
+}
+pub fn not_later(_: &mut Cx, a: &[Expr]) -> R {
+    done(Expr::bool(before(a).is_le()))
+}
+pub fn not_earlier(_: &mut Cx, a: &[Expr]) -> R {
+    done(Expr::bool(before(a).is_ge()))
+}

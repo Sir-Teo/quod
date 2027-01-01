@@ -648,7 +648,7 @@ impl Reader {
             let (h, a) = (e.as_sym().map(|s| s.name()).filter(|s| s.starts_with('$')).or(e.head_name())?, e.args());
             // Numbers and formulas have these as well, and mean the area only with a domain or an option for one
             let over = |x: &Expr| x.args_of("Rule").is_some_and(|r| r[0].is_sym("Over") || r[0].is_sym("Modulus")) || x.head_name() == Some("Domain");
-            if matches!(h, "Plus" | "Times" | "Power") || quod_kernel::OVER.contains(&h) && !a.last().is_some_and(over) { return None }
+            if matches!(h, "Plus" | "Times" | "Power" | "Less" | "Greater" | "LessEqual" | "GreaterEqual") || quod_kernel::OVER.contains(&h) && !a.last().is_some_and(over) { return None }
             let k = if h == "SolveFor" { self.table.form(a.first()?.as_str()?).map(|f| f.name)? } else { h };
             self.table.named(k).find(|k| !matches!(self.table.at(*k).does, Does::Known) && self.table.at(*k).area != quod_area::BASICS.name)
         };
